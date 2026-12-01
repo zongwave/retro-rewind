@@ -52,14 +52,28 @@
   bank0/1/3/4/6 是未到达的关卡代码，零命中=仅静态转写）。README.md 记验收判据与
   oracle 非同源限制（jsnes ISB=SBC 语义、0x6C jmpi 按 abs、reset 7 周期通用序列）。
 
-## 下一步
-1. **扩大动态覆盖**：加长/加深输入带打到过关（bank0/1/3/4/6 的关卡代码零命中）；
-   可写"自动寻路"带或分段落点带；每加一条带 = 一次 3600+N 帧 xcheck。
-2. 翻译层 step-2：把**已命中的 342 块**渲染成带地址注释的可读 JS 函数（当前是
-   预解码 opcode 数组），逐函数重跑 xcheck；LEDGER 升级为例级"函数↔地址↔证据"。
-3. idiomatic 可玩层（在覆盖与翻译全绿后按需）。
-4. 保持：核改动后复跑 Klaus + apu_xcheck 3000 + machine_xcheck 3000 --buf +
-   两 tape 3600 --buf（各加 --translated；全套 ~3 分钟）。
+## 已完成：翻译层 step-2 + 可玩壳（`d5925ef`，前一步 `609b73d`）
+- 运行时入口回灌：xcheck `--dump-entries` 采集解释器落入的物理入口（6177 个）→
+  tr_gen 重生成 → 块 10121/静态 21901 指令；5 条验收带（idle3000、script/fuzz3600、
+  long/fuzz_long20000）翻译执行覆盖均 **99.9%** 且逐帧+帧缓冲 byte-exact。
+- `tools/tr_render.js` → `translated/js/banks.gen.js`：10121 个**可读 JS 函数**
+  （每指令一行+反汇编注释），语义在 `cpu.tr(op)`（注意：不能叫 x，被 X 寄存器
+  实例字段遮蔽——已踩坑）。machine.enableTranslated({rendered}) + xcheck `--rendered`：
+  生成的函数直接驱动游戏，5 组对拍全绿；Klaus 复验 PASS。
+- `play.html`+`dd2-bundle.js`+`tools/build_bundle.js`：浏览器可玩壳（canvas、键盘、
+  60FPS），headless 截图确认标题页渲染；hub 已挂卡片。
+- LEDGER.md：长带命中 6604/10121 块；bank0/1/3 零命中（深层关卡未到达）。
 
-## 未提交
-- `doubledragon_js/PIXEL_STATUS.md` 有一版重写（用户同意保持不提交）。
+## 下一步
+1. **更深关卡覆盖**：过关导向输入带（或分段带：从不同游戏进度点起跑）打到
+   bank0/1/3；每新带 = dump-entries → tr_gen → tr_render → 全套 xcheck。
+2. tr% 从 99.9→~100%：对新带再迭代一轮入口回灌（收敛很快）。
+3. 生成函数的进一步人工化（变量命名、routine 分组注释）——纯文档质量，按需。
+4. idiomatic 可玩层（全绿后按需）。
+5. 每次核改动后的固定回归：Klaus + apu_xcheck 3000 + 5 条 machine_xcheck
+   （各 ×3 模式：裸/ --translated / --rendered；全套 ~12 分钟）。
+
+## 环境补充
+- 静态服务器跑可玩壳：games 根目录 `python3 -m http.server` → `/doubledragon_asm/play.html`；
+  headless 板测脚本范式见 /tmp/playcheck.js（puppeteer+playwright chromium arm64）。
+- tr_gen/ledger 跑完不要 cat meta.json（45K token 刷屏教训）。
