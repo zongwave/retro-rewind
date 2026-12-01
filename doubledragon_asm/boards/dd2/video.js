@@ -252,12 +252,14 @@ class Ppu{
     this.dot=0;let line=this.line+1;
     if(line===262){line=0;this.oddFrame=!this.oddFrame;}
     this.line=line;this.scanline=line>=241?line-241:line+21;
-    if(line===0){this._endFrame();this.frameEnded=true;}
   }
   _startVBlank(){
     if(!this.nmiSuppressed){this.vblankFlag=1;this._updateNmi();}
     this.nmiSuppressed=false;
     if(this.openBusFrames>0){this.openBusFrames--;if(this.openBusFrames===0)this.openBus=0;}
+    // The oracle completes the frame buffer and ends the frame at
+    // the start of VBlank (241.1), not at the end of the prerender line.
+    this._endFrame();this.frameEnded=true;
   }
   _blank(line,x){
     const v=this.v&0x3fff;

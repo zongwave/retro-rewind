@@ -48,14 +48,16 @@ const WR=new Set(["sta","stx","sty","sax","asl","lsr","rol","ror","dec","inc",
 class Cpu{
   constructor(bus){
     this.bus=bus;
-    this.a=0;this.x=0;this.y=0;this.sp=0;this.pc=0;
-    this.c=0;this.z=1;this.i=1;this.d=0;this.v=0;this.n=0;
+    this.a=0;this.x=0;this.y=0;this.sp=0;this.pc=0x8000; // oracle inits PC at $8000; reset's dummy fetches read from there
+    this.c=0;this.z=1;this.i=1;this.d=0;this.v=0;this.n=0;this.b=1; // b: bit-4 shadow; never written after reset (PLP/RTI ignore bits 4/5, pushes don't touch it)
     this.accesses=0;this.crashed=false;this.resetPending=false;
     this.pendingNmi=false;this.pendingIrq=false;this.dataBus=0;
     this.onEnd=null;this.onTakenBranch=null;this.hijackNmi=null;this.releaseIrq=null;
   }
-  get status(){ return 0x20|(this.n?0x80:0)|(this.v?0x40:0)|(this.d?8:0)|(this.i?4:0)|(this.z?2:0)|(this.c?1:0); }
-  set status(s){ this.c=s&1;this.z=s&2?1:0;this.i=s&4?1:0;this.d=s&8?1:0;this.v=s&0x40?1:0;this.n=s&0x80?1:0; }
+  get status(){ return 0x20|(this.n?0x80:0)|(this.v?0x40:0)|(this.d?8:0)|(this.b?0x10:0)|(this.i?4:0)|(this.z?2:0)|(this.c?1:0); }
+  set status(s){ this.c=s&1;this.z=s&2?1:0;this.i=s&4?1:0;this.d=s&8?1:0;this.b=s&0x10?1:0;this.v=s&0x40?1:0;this.n=s&0x80?1:0; }
+  // PLP/RTI: bits 4/5 (B and unused) are ignored when pulling status from the stack.
+  setFlagsFromStack(s){ this.c=s&1;this.z=s&2?1:0;this.i=s&4?1:0;this.d=s&8?1:0;this.v=s&0x40?1:0;this.n=s&0x80?1:0; }
 
   read(a){ this.accesses++; this.dataBus=this.bus.read(a&0xFFFF)&0xFF; return this.dataBus; }
   write(a,v){ this.accesses++; this.dataBus=v&0xFF; this.bus.write(a&0xFFFF,this.dataBus); }
@@ -126,6 +128,9 @@ class Cpu{
   step(){
     if(this.crashed) return 0;
     if(this.resetPending){ this.resetPending=false; this.sp=0;
+      // The oracle's reset runs the generic interrupt sequence, so
+      // it includes the two dummy opcode fetches (7 cycles total).
+      this.read(this.pc); this.read(this.pc);
       this.read(0x100|this.sp); this.sp=(this.sp-1)&0xFF;
       this.read(0x100|this.sp); this.sp=(this.sp-1)&0xFF;
       this.read(0x100|this.sp); this.sp=(this.sp-1)&0xFF;
@@ -206,11 +211,11 @@ class Cpu{
         const lo=this.pull(); const hi=this.pull(); this.pc=((hi<<8)|lo);
         this.read(this.pc); this.pc=(this.pc+1)&0xFFFF; return; }
       case "rti": { this.read(this.pc); this.read(0x100|this.sp);
-        this.status=this.pull(); const lo=this.pull(); const hi=this.pull();
+        this.setFlagsFromStack(this.pull()); const lo=this.pull(); const hi=this.pull();
         this.pc=(hi<<8)|lo; return; }
       case "brk": { this.fetch(); this.interruptSequence(0xFFFE,true); return; }
       case "php": { this.read(this.pc); this.push(this.status|0x30); return; }
-      case "plp": { this.read(this.pc); this.read(0x100|this.sp); this.status=this.pull(); return; }
+      case "plp": { this.read(this.pc); this.read(0x100|this.sp); this.setFlagsFromStack(this.pull()); return; }
       case "pha": { this.read(this.pc); this.push(this.a); return; }
       case "pla": { this.read(this.pc); this.read(0x100|this.sp);
         this.a=this.pull(); this.nz(this.a); return; }

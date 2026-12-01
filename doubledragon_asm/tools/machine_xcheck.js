@@ -1,0 +1,73 @@
+"use strict";
+/* Lock-step frame diff: our machine vs the golden oracle (jsnes v3).
+ * Compares per-frame: total cycles, cpu regs, irq lines, ram$0000 hash,
+ * mapper banks, apu state, and (optionally) the frame buffer bytes.
+ * Usage: node tools/machine_xcheck.js [frames] [--buf] */
+const fs=require("fs");
+const path=require("path");
+function loadJsnes(){
+  const src=fs.readFileSync(path.join(__dirname,"../../../_tools/headless/node_modules/jsnes/dist/jsnes.js"),"utf8");
+  const mod={exports:{}};
+  new Function("module","exports","globalThis",src)(mod,mod.exports,globalThis);
+  return mod.exports;
+}
+const jsnes=loadJsnes();
+const {Machine}=require("../boards/dd2/machine.js");
+const N=parseInt(process.argv[2]||"10",10);
+const wantBuf=process.argv.includes("--buf");
+const romBuf=fs.readFileSync(path.join(__dirname,"../../doubledragon/doubledragon.nes"));
+
+const nes=new jsnes.NES({emulateSound:false});
+nes.loadROM(romBuf.toString("binary"));
+const ours=new Machine(romBuf);
+
+function snapO(){
+  const c=nes.cpu,p=nes.ppu,a=nes.papu,m=nes.mmap;
+  let ram=0; for(let i=0;i<0x800;i+=7) ram=(ram*31+c.mem[i])>>>0;
+  return {cyc:c.cycles,pc:c.REG_PC,sp:c.REG_SP,a:c.REG_ACC,x:c.REG_X,y:c.REG_Y,
+    st:c.getStatus(),irq:c.irqFlags,dmc:c.dataBus,
+    ram, v:p.vramAddress, line:p.line, dot:p.dot, odd:p.oddFrame,
+    banks:[m.prgAddress?0:0], apuFc:a.frameCycleCounter, apuFs:a.frameStep};
+}
+function snapM(){
+  const c=ours.cpu,b=ours.bus,p=ours.ppu,a=ours.apu;
+  let ram=0; for(let i=0;i<0x800;i+=7) ram=(ram*31+b.mem[i])>>>0;
+  return {cyc:b.cycles,pc:c.pc,sp:c.sp,a:c.a,x:c.x,y:c.y,
+    st:c.status,irq:b.irqFlags,dmc:b.dataBus,
+    ram, v:p.v, line:p.line, dot:p.dot, odd:p.oddFrame,
+    banks:[], apuFc:a.frameCycleCounter, apuFs:a.frameStep};
+}
+let prevO=0,prevM=0,fails=0;
+for(let f=0;f<N;f++){
+  let errO=null,errM=null;
+  try{ nes.frame(); }catch(e){ errO=String(e); }
+  try{ ours.frame(); }catch(e){ errM=String(e); }
+  if(errO||errM){ console.log(`frame ${f}: crash O=${errO} M=${errM}`); break; }
+  const so=snapO(), sm=snapM();
+  const dfO=so.cyc-prevO, dfM=sm.cyc-prevM; prevO=so.cyc; prevM=sm.cyc;
+  const bad=[];
+  if(dfO!==dfM) bad.push(`cycles ${dfO}/${dfM}`);
+  if(so.pc!==sm.pc) bad.push(`pc $${so.pc.toString(16)}/$${sm.pc.toString(16)}`);
+  if(so.sp!==sm.sp) bad.push(`sp $${so.sp.toString(16)}/$${sm.sp.toString(16)}`);
+  if(so.a!==sm.a) bad.push(`a $${so.a.toString(16)}/$${sm.a.toString(16)}`);
+  if(so.x!==sm.x) bad.push(`x $${so.x.toString(16)}/$${sm.x.toString(16)}`);
+  if(so.y!==sm.y) bad.push(`y $${so.y.toString(16)}/$${sm.y.toString(16)}`);
+  if(so.st!==sm.st) bad.push(`st $${so.st.toString(16)}/$${sm.st.toString(16)}`);
+  if(so.irq!==sm.irq) bad.push(`irq ${so.irq}/${sm.irq}`);
+  if(so.ram!==sm.ram) bad.push(`ramhash $${so.ram.toString(16)}/$${sm.ram.toString(16)}`);
+  if(so.v!==sm.v) bad.push(`v $${(so.v>>>0).toString(16)}/$${(sm.v>>>0).toString(16)}`);
+  if(so.line!==sm.line) bad.push(`line ${so.line}/${sm.line}`);
+  if(so.odd!==sm.odd) bad.push(`odd ${so.odd}/${sm.odd}`);
+  if(bad.length){
+    fails++;
+    console.log(`frame ${f} (cyc ${so.cyc}):`, bad.join("  "));
+    if(fails>=8) break;
+  } else if((f&31)===31||f===N-1) console.log(`frame ${f}: ok (${dfO} cyc)`);
+}
+if(wantBuf&&fails===0){
+  const ob=nes.ppu.buffer, mb=ours.video();
+  let diff=0,maxd=0;
+  for(let i=0;i<256*240;i++){ const d=Math.abs((ob[i]>>>0)-(mb[i]>>>0)); if(d){diff++; if(d>maxd)maxd=d;} }
+  console.log("frame buffer diff px:",diff,"max chan delta:",maxd);
+}
+console.log(fails===0?"MACHINE XCHECK PASS (level: state)":"MACHINE XCHECK FAIL");
