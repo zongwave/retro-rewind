@@ -24,3 +24,26 @@ const u=dense();let cur=0;
 for(let f=0;f<N;f++){ if(f%8===0){const r=rnd();cur=r<0.35?0:1+Math.floor(rnd()*255);} u[f]=cur; }
 fs.writeFileSync("tapes/tape_fuzz.json",JSON.stringify({frames:u}));
 console.log("tapes written:",N,"frames each");
+
+// --- long play tapes (20000 frames ≈ 5.5 min): advance through levels
+const L=20000;
+function denseL(){return new Array(L).fill(0);}
+const p=denseL();
+function holdP(f0,n,bits){for(let i=0;i<n&&f0+i<L;i++)p[f0+i]|=bits;}
+// re-enter game after deaths/attract timeouts
+for(let f=1300;f<L;f+=240){ holdP(f,4,STA); }
+// mostly advance right; mash attack; periodic up/down for stairs & high/low hits
+const r2=mulberry32(0xBEEF);
+let dir=RT;
+for(let f=1400;f<19800;f++){
+  if(f%180===0) dir=(r2()<0.75)?RT:LF;         // prefer forward
+  p[f]|=dir;
+  if(f%4<2) p[f]|=((f/4|0)%2)?A:B;              // mash punch/kick
+  if(f%97<5) p[f]|=UP;
+  if(f%211<5) p[f]|=DN;
+}
+fs.writeFileSync("tapes/tape_long.json",JSON.stringify({frames:p}));
+const q=denseL(); const r3=mulberry32(0xFEEDFACE); let cur3=0;
+for(let f=0;f<L;f++){ if(f%8===0){const v=r3(); cur3=v<0.35?0:1+Math.floor(r3()*255);} q[f]=cur3; }
+fs.writeFileSync("tapes/tape_fuzz_long.json",JSON.stringify({frames:q}));
+console.log("long tapes written:",L);

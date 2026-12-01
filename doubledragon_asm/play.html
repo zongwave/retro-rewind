@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>双截龙 II — doubledragon_asm（ROM→JS 逐指令复刻 + jsnes 对拍验证）</title>
+<style>
+ body{background:#111;color:#ccc;font:14px/1.5 system-ui,sans-serif;display:flex;flex-direction:column;align-items:center}
+ canvas{image-rendering:pixelated;border:1px solid #444;margin-top:12px}
+ #hud{margin:8px;color:#888}
+ b{color:#fc6}
+</style>
+</head>
+<body>
+<h3>双截龙 II · 自研 JS 全机（与 jsnes oracle 逐帧 byte-exact 验证）</h3>
+<canvas id="c" width="256" height="240" style="width:512px;height:480px"></canvas>
+<div id="hud">方向键=十字键 Z=A X=B Enter=Start Shift=Select 　帧数 <b id="f">0</b> FPS <b id="fps">-</b></div>
+<script src="dd2-bundle.js"></script>
+<script>
+(async function(){
+  const resp=await fetch("../doubledragon/doubledragon.nes");
+  const rom=new Uint8Array(await resp.arrayBuffer());
+  const m=DD2.machine(rom);
+  const cv=document.getElementById("c"), ctx=cv.getContext("2d");
+  const img=ctx.createImageData(256,240);
+  const map={ArrowUp:[4,16],ArrowDown:[5,32],ArrowLeft:[6,64],ArrowRight:[7,128],
+             KeyZ:[0,1],KeyX:[1,2],Enter:[3,8],ShiftLeft:[2,4],ShiftRight:[2,4]};
+  let bits=0;
+  addEventListener("keydown",e=>{ const b=map[e.code]; if(b){bits|=b[1]; e.preventDefault();} });
+  addEventListener("keyup",e=>{ const b=map[e.code]; if(b){bits&=~b[1]; e.preventDefault();} });
+  const fEl=document.getElementById("f"), fpsEl=document.getElementById("fps");
+  let last=performance.now(), acc=0, frames=0, fpsT=last;
+  function loop(now){
+    requestAnimationFrame(loop);
+    acc+=now-last; last=now;
+    if(acc>250) acc=16.67;                       // 切后台回来不追帧
+    while(acc>=16.667){
+      m.bus.setButtons(1,bits); m.frame(); frames++;
+      acc-=16.667;
+      const buf=m.video();
+      const d=img.data;
+      for(let i=0,p=0;i<256*240;i++,p+=4){ const v=buf[i]; d[p]=v&255; d[p+1]=(v>>8)&255; d[p+2]=(v>>16)&255; d[p+3]=255; }
+      ctx.putImageData(img,0,0);
+      fEl.textContent=frames;
+      if(now-fpsT>1000){ fpsEl.textContent=Math.round(frames*1000/(now-fpsT)); }
+    }
+  }
+  requestAnimationFrame(t=>{ last=t; requestAnimationFrame(loop); });
+})();
+</script>
+</body>
+</html>

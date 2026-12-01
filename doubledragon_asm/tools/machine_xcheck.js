@@ -28,6 +28,8 @@ nes.loadROM(romBuf.toString("binary"));
 const ours=new Machine(romBuf);
 const trOn=process.argv.includes("--translated");
 if(trOn) ours.enableTranslated(require("path").join(__dirname,"../translated/blocks.json"));
+const dumpEnt=process.argv.includes("--dump-entries");
+if(dumpEnt) ours.cpu.traceEntries={};
 
 function snapO(){
   const c=nes.cpu,p=nes.ppu,a=nes.papu,m=nes.mmap;
@@ -81,4 +83,10 @@ if(wantBuf&&fails===0){
 }
 if(trOn){ const t=ours.cpu.trInstr, i=ours.cpu.intInstr;
   console.log(`translated instrs executed: ${t} / ${t+i} (${(100*t/(t+i)).toFixed(1)}%)`); }
+if(dumpEnt){ const entPath=path.join(__dirname,"../translated/dyn_entries.json");
+  let merged={}; try{ merged=JSON.parse(fs.readFileSync(entPath,"utf8")).entries||{}; }catch(e){}
+  Object.assign(merged,ours.cpu.traceEntries);
+  fs.writeFileSync(entPath,JSON.stringify({entries:merged}));
+  ours.cpu.traceEntries=merged;
+  console.log("dynamic entries dumped:",Object.keys(merged).length); }
 console.log(fails===0?"MACHINE XCHECK PASS (level: state)":"MACHINE XCHECK FAIL");

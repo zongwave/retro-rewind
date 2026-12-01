@@ -6,16 +6,16 @@
 const fs=require("fs"), path=require("path");
 const {Machine}=require("../boards/dd2/machine.js");
 const rom=fs.readFileSync(path.join(__dirname,"../../doubledragon/doubledragon.nes"));
-const tape=JSON.parse(fs.readFileSync(path.join(__dirname,"../tapes/tape_script.json"),"utf8")).frames;
+const tape=JSON.parse(fs.readFileSync(path.join(__dirname,"../tapes/tape_long.json"),"utf8")).frames;
 const meta=JSON.parse(fs.readFileSync(path.join(__dirname,"../translated/meta.json"),"utf8"));
 const m=new Machine(rom);
 m.enableTranslated(path.join(__dirname,"../translated/blocks.json"));
 m.cpu.blockHits={};
 for(let f=0;f<tape.length;f++){ m.bus.setButtons(1,tape[f]|0); m.frame(); }
 const hits=m.cpu.blockHits, blocks=m.cpu.blocks;
-const N=3600;
+const N=20000;
 let out="# LEDGER — ROM→JS 翻译台账（tools/tr_gen.js 生成 + 运行时命中证据）\n\n";
-out+=`验收运行：tapes/tape_script.json，${N} 帧，全程与 oracle 逐帧 byte-exact\n`;
+out+=`验收运行：tapes/tape_long.json，${N} 帧，全程与 oracle 逐帧 byte-exact\n`;
 out+=`（machine_xcheck --translated --tape 判据；命中=至少执行过一次，未命中块仅静态转写）。\n\n`;
 out+=`| bank | 块数 | 静态指令 | 执行块 | 执行指令 | 执行块占比 |\n|---|---|---|---|---|---|\n`;
 let hot=Object.entries(hits).sort((a,b)=>b[1]-a[1]);

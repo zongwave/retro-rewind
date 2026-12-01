@@ -53,9 +53,14 @@ for(let bank=0;bank<prg16;bank++){
     }
     cur+=len;
   }
-  // build blocks from labels (+ bank start)
+  // runtime-discovered entries (from xcheck --dump-entries), keyed by phys offset
+let dyn={};
+try{ dyn=JSON.parse(fs.readFileSync(path.join(__dirname,"../translated/dyn_entries.json"),"utf8")).entries||{}; }catch(e){}
+// build blocks from labels (+ bank start)
   let nb=0,nops=0; const bmeta={};
-  for(const la of [...labels].sort((a,b)=>a-b)){
+  const entries=new Set(labels);
+  for(const k in dyn){ const p=+k; if(p>=base&&p<base+0x4000) entries.add(p-base); }
+  for(const la of [...entries].sort((a,b)=>a-b)){
     if(data[la]||la+1>0x4000) continue;
     const ops=[]; let o=la;
     for(;;){
@@ -63,16 +68,16 @@ for(let bank=0;bank<prg16;bank++){
       const op=rom[o];
       ops.push(op); o+=LEN[MD[op]]; nops++;
       if(STOP.has(MN[op])) break;
-      if(o>=0x4000||labels.has(o)||data[o]) break;
+      if(o>=0x4000||entries.has(o)) break; // data marks don't stop blocks: executed bytes are ROM truth anyway
     }
     if(ops.length){ blocks[base+la]=ops; nb++;
-      bmeta[base+la]={name:"L"+(la+origin).toString(16).toUpperCase(),
+      bmeta[base+la]={name:(labels.has(la)?"L":"E")+(la+origin).toString(16).toUpperCase(),
         cpu:"$"+(la+origin).toString(16).toUpperCase(), n:ops.length}; }
   }
-  meta.banks[bank]={labels:labels.size, blocks:nb, instrs:nops, blockMeta:bmeta};
+  meta.banks[bank]={labels:labels.size, dyn:entries.size-labels.size, blocks:nb, instrs:nops, blockMeta:bmeta};
 }
 fs.writeFileSync(path.join(__dirname,"../translated/blocks.json"),JSON.stringify(blocks));
 fs.writeFileSync(path.join(__dirname,"../translated/meta.json"),JSON.stringify(meta));
 let tot=0; for(const b in meta.banks) tot+=meta.banks[b].instrs;
 console.log("blocks:",Object.keys(blocks).length,"translated instrs:",tot,"warns:",warns);
-console.log(JSON.stringify(meta.banks));
+// (meta summary omitted; see translated/meta.json)

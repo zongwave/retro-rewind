@@ -56,7 +56,7 @@ class Cpu{
     this.accesses=0;this.crashed=false;this.resetPending=false;
     this.pendingNmi=false;this.pendingIrq=false;this.dataBus=0;
     // translated-block fast path (wired by machine; null = pure interpreter)
-    this.blocks=null;this.physOf=null;this.blockStop=null;this.trInstr=0;this.intInstr=0;this.blockHits=null;
+    this.blocks=null;this.physOf=null;this.blockStop=null;this.trInstr=0;this.intInstr=0;this.blockHits=null;this.traceEntries=null;
     this.onEnd=null;this.onTakenBranch=null;this.hijackNmi=null;this.releaseIrq=null;
   }
   get status(){ return 0x20|(this.n?0x80:0)|(this.v?0x40:0)|(this.d?8:0)|(this.b?0x10:0)|(this.i?4:0)|(this.z?2:0)|(this.c?1:0); }
@@ -148,6 +148,7 @@ class Cpu{
       const ph=this.physOf(this.pc);
       const blk=ph>=0?this.blocks[ph]:null;
       if(blk){ if(this.blockHits&&!this.blockHits[ph]) this.blockHits[ph]=1; else if(this.blockHits) this.blockHits[ph]++; this.runBlock(blk); return; }
+      if(this.traceEntries&&ph>=0) this.traceEntries[ph]=1;
     }
     this.intInstr++;
     const op=this.fetch(), e=T[op], cm=e.indexOf(','), mn=e.slice(0,cm), md=e[cm+1];
