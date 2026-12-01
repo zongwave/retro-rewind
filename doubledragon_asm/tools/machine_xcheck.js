@@ -15,6 +15,12 @@ const jsnes=loadJsnes();
 const {Machine}=require("../boards/dd2/machine.js");
 const N=parseInt(process.argv[2]||"10",10);
 const wantBuf=process.argv.includes("--buf");
+const tapeIdx=process.argv.indexOf("--tape");
+const tape=tapeIdx>=0?JSON.parse(fs.readFileSync(process.argv[tapeIdx+1],"utf8")).frames:null;
+function oracleButtons(bits){
+  const keys=[0,1,2,3,4,5,6,7]; // A,B,Select,Start,Up,Down,Left,Right
+  for(const k of keys){ if((bits>>k)&1) nes.controllers[1].buttonDown(k); else nes.controllers[1].buttonUp(k); }
+}
 const romBuf=fs.readFileSync(path.join(__dirname,"../../doubledragon/doubledragon.nes"));
 
 const nes=new jsnes.NES({emulateSound:false});
@@ -39,6 +45,7 @@ function snapM(){
 }
 let prevO=0,prevM=0,fails=0;
 for(let f=0;f<N;f++){
+  if(tape){ const bits=tape[f]|0; oracleButtons(bits); ours.bus.setButtons(1,bits); }
   let errO=null,errM=null;
   try{ nes.frame(); }catch(e){ errO=String(e); }
   try{ ours.frame(); }catch(e){ errM=String(e); }
