@@ -26,6 +26,8 @@ const romBuf=fs.readFileSync(path.join(__dirname,"../../doubledragon/doubledrago
 const nes=new jsnes.NES({emulateSound:false});
 nes.loadROM(romBuf.toString("binary"));
 const ours=new Machine(romBuf);
+const trOn=process.argv.includes("--translated");
+if(trOn) ours.enableTranslated(require("path").join(__dirname,"../translated/blocks.json"));
 
 function snapO(){
   const c=nes.cpu,p=nes.ppu,a=nes.papu,m=nes.mmap;
@@ -77,4 +79,6 @@ if(wantBuf&&fails===0){
   for(let i=0;i<256*240;i++){ const d=Math.abs((ob[i]>>>0)-(mb[i]>>>0)); if(d){diff++; if(d>maxd)maxd=d;} }
   console.log("frame buffer diff px:",diff,"max chan delta:",maxd);
 }
+if(trOn){ const t=ours.cpu.trInstr, i=ours.cpu.intInstr;
+  console.log(`translated instrs executed: ${t} / ${t+i} (${(100*t/(t+i)).toFixed(1)}%)`); }
 console.log(fails===0?"MACHINE XCHECK PASS (level: state)":"MACHINE XCHECK FAIL");

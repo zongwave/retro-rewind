@@ -63,6 +63,16 @@ class Machine {
     this.ppu.setMirroring(rom.mirrorBit?MIRROR.VERTICAL:MIRROR.HORIZONTAL);
     cpu.resetPending=true;
   }
+  // Enable the translated-block fast path from translated/blocks.json
+  // (keyed by physical PRG offset). Dispatch is by current bank mapping.
+  enableTranslated(blocksPath){
+    const blocks=JSON.parse(require("fs").readFileSync(blocksPath,"utf8"));
+    this.cpu.blocks=blocks;
+    const mmc3=this.mmc3;
+    this.cpu.physOf=(a)=>{ if(a<0x8000) return -1;
+      return mmc3.prg[(a-0x8000)>>13]*0x2000+(a&0x1FFF); };
+    this.cpu.blockStop=()=>this.ppu.frameEnded;
+  }
   setButtons(c,bits){ this.bus.setButtons(c,bits); }
   frame(){
     const cpu=this.cpu, ppu=this.ppu;

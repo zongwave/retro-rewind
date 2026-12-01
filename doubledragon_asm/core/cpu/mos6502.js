@@ -42,6 +42,9 @@ beq,r sbc,J nop,i isb,J nop,X sbc,X inc,X isb,X sed,m sbc,B nop,m isb,B nop,A sb
 const T=SPEC.split(/\n/).flatMap(r=>r.trim().split(/\s+/)).filter(Boolean);
 if(T.length!==256) throw new Error("SPEC must have 256 entries, got "+T.length);
 
+const MNP=T.map(e=>e.slice(0,e.indexOf(',')));
+const MDP=T.map(e=>e.slice(e.indexOf(',')+1));
+
 const WR=new Set(["sta","stx","sty","sax","asl","lsr","rol","ror","dec","inc",
   "slo","sre","rla","rra","dcp","isb","sha","shx","shy","las"]);
 
@@ -52,6 +55,8 @@ class Cpu{
     this.c=0;this.z=1;this.i=1;this.d=0;this.v=0;this.n=0;this.b=1; // b: bit-4 shadow; never written after reset (PLP/RTI ignore bits 4/5, pushes don't touch it)
     this.accesses=0;this.crashed=false;this.resetPending=false;
     this.pendingNmi=false;this.pendingIrq=false;this.dataBus=0;
+    // translated-block fast path (wired by machine; null = pure interpreter)
+    this.blocks=null;this.physOf=null;this.blockStop=null;this.trInstr=0;this.intInstr=0;this.blockHits=null;
     this.onEnd=null;this.onTakenBranch=null;this.hijackNmi=null;this.releaseIrq=null;
   }
   get status(){ return 0x20|(this.n?0x80:0)|(this.v?0x40:0)|(this.d?8:0)|(this.b?0x10:0)|(this.i?4:0)|(this.z?2:0)|(this.c?1:0); }
@@ -139,9 +144,31 @@ class Cpu{
       this.postInterrupt=true; return; }
     if(this.pendingNmi||this.pendingIrq){ this.pendingNmi=this.pendingIrq=false;
       this.interruptSequence(0xFFFE,false); return; }
+    if(this.blocks){
+      const ph=this.physOf(this.pc);
+      const blk=ph>=0?this.blocks[ph]:null;
+      if(blk){ if(this.blockHits&&!this.blockHits[ph]) this.blockHits[ph]=1; else if(this.blockHits) this.blockHits[ph]++; this.runBlock(blk); return; }
+    }
+    this.intInstr++;
     const op=this.fetch(), e=T[op], cm=e.indexOf(','), mn=e.slice(0,cm), md=e[cm+1];
     this.exec(mn,md,op);
     if(this.onEnd) this.onEnd();
+  }
+
+  // Pre-decoded straight-line run generated from the ROM disassembly
+  // (tools/tr_gen.js). Executes the exact opcode bytes the interpreter would
+  // fetch at these physical PRG offsets; stops like a single step() boundary:
+  // pending interrupt, frame end, crash, or block end.
+  runBlock(blk){
+    for(let k=0;k<blk.length;k++){
+      const op=this.fetch();
+      if(op!==blk[k]){ this.crashed=true; this.blockMismatch="pc$"+((this.pc-1)&0xFFFF).toString(16)+" want "+blk[k]+" got "+op; return; }
+      this.exec(MNP[op],MDP[op],op);
+      this.trInstr++;
+      if(this.onEnd) this.onEnd();
+      if(this.pendingIrq||this.pendingNmi||this.crashed) return;
+      if(this.blockStop&&this.blockStop()) return;
+    }
   }
 
   branch(cond){
