@@ -41,14 +41,25 @@
   可能含中断序列，分组差异是伪影）。
 - 环境：aarch64 node v22；`rm` 禁用。
 
-## 下一步（未开工）
-1. **LEDGER.md + 逐 routine 翻译层**（arcade-js 核心交付）：从 `bank0-7.asm` 逐例转写为
-   带地址注释的 JS（每例一个函数、寄存器/内存语义 1:1），以"翻译件插回机器后与 oracle
-   继续 byte-exact"为例例验收；ledger 记录 地址↔函数↔状态↔验收。
-2. idiomatic 可玩层（在 1 全部绿灯后按需）；README 记录 oracle 非同源限制
-   （如 jsnes ISB 实为 SBC 语义、Klaus 基准 access 数随总线模型变化）。
-3. 保持：任何机器核改动后必须复跑 Klaus + apu_xcheck 3000 + machine_xcheck 3000 --buf
-   + 两 tape 3600 --buf（全套 ~2 分钟）。
+## 已完成：翻译层 step-1（`44c370f`）
+- `tools/tr_gen.js`：da65 asm 仅供代码/数据边界+入口标签，块内容由**真 ROM 字节自解码**
+  （bus 语义构造性保真）→ `translated/blocks.json`（物理 PRG 偏移键控，3974 块/12092 指令；
+  bank7 asm 基址是 $C000 不是 $8000）。
+- CPU `runBlock` 快速路径：逐指令 fetch 校验 opcode；在 pendingIrq/pendingNmi/帧结束/
+  crashed/块尾停下——与解释器同粒度，中断时序不变。machine.enableTranslated；
+  xcheck `--translated`；脚本带 **97.2%** 指令走翻译路径仍 byte-exact（fuzz 77.3%）。
+- `LEDGER.md`（tools/ledger.js 生成）：3600 帧脚本带命中 342/3974 块（集中在 bank5/7；
+  bank0/1/3/4/6 是未到达的关卡代码，零命中=仅静态转写）。README.md 记验收判据与
+  oracle 非同源限制（jsnes ISB=SBC 语义、0x6C jmpi 按 abs、reset 7 周期通用序列）。
+
+## 下一步
+1. **扩大动态覆盖**：加长/加深输入带打到过关（bank0/1/3/4/6 的关卡代码零命中）；
+   可写"自动寻路"带或分段落点带；每加一条带 = 一次 3600+N 帧 xcheck。
+2. 翻译层 step-2：把**已命中的 342 块**渲染成带地址注释的可读 JS 函数（当前是
+   预解码 opcode 数组），逐函数重跑 xcheck；LEDGER 升级为例级"函数↔地址↔证据"。
+3. idiomatic 可玩层（在覆盖与翻译全绿后按需）。
+4. 保持：核改动后复跑 Klaus + apu_xcheck 3000 + machine_xcheck 3000 --buf +
+   两 tape 3600 --buf（各加 --translated；全套 ~3 分钟）。
 
 ## 未提交
 - `doubledragon_js/PIXEL_STATUS.md` 有一版重写（用户同意保持不提交）。
