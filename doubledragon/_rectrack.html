@@ -1,0 +1,30 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>rectrack</title></head><body>
+<div id="nes"></div>
+<script src="jsnes.min.js"></script>
+<script src="js/game.js"></script>
+<script>
+"use strict";
+// 页内同步逐帧记录器：在真实 ROM 上，以按住方向键/出拳驱动，逐 NES 帧记录"动画槽"OAM 值
+window.__RT={
+  btn(k,d){ if(d)window.__nes.buttonDown(1,k); else window.__nes.buttonUp(1,k); },
+  // 记录 n 帧；期间保持给定按键(数组)。返回每帧的 OAM 形态
+  rec(n, held){
+    const fr=[];
+    for(let i=0;i<n;i++){
+      window.__nes.frame();
+      const ppu=window.__nes.ppu, sm=ppu.spriteMem;
+      const o=[];
+      for(let s=0;s<64;s++){ const b=s*4,y=sm[b],t=sm[b+1],a=sm[b+2],x=sm[b+3];
+        if(y<239&&y>0&&x<256&&x>0) o.push({s,y,x,t,a}); }
+      fr.push({f:i, o});
+    }
+    return fr;
+  },
+  // 站定不动: 保持 A 按下(人物站姿态)或不按键
+  idle(n){ return this.rec(n, []); },
+  // 按住右走
+  walkR(n){ this.btn(7,true); const fr=this.rec(n, []); this.btn(7,false); return fr; },
+  // 出拳: B 键(NES B=踢? 需确认 DD2 X=拳=A按钮) — DD2 里 A=拳, B=踢; 用 A 触发拳
+  punch(n){ this.btn(0,true); const fr=this.rec(n, []); this.btn(0,false); return fr; }
+};
+</script></body></html>

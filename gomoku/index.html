@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='14' fill='%230f172a'/><rect x='10' y='10' width='80' height='80' fill='%23d9a066' stroke='%23926a3b' stroke-width='3'/><g fill='%23926a3b'><circle cx='30' cy='30' r='3'/><circle cx='70' cy='30' r='3'/><circle cx='30' cy='70' r='3'/><circle cx='70' cy='70' r='3'/><circle cx='50' cy='50' r='3'/></g><circle cx='50' cy='26' r='12' fill='%231a1a1a'/><circle cx='36' cy='58' r='12' fill='%23f8fafc'/></svg>">
+<title>五子棋 · Gomoku</title>
+<style>
+  :root{ --bg:#0f172a; --panel:#1e293b; --panel2:#273449; --line:#334155;
+    --thick:#94a3b8; --txt:#e2e8f0; --dim:#64748b; --accent:#fbbf24; }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1000px 500px at 15% -10%, rgba(251,191,36,.10), transparent 60%),
+      radial-gradient(900px 500px at 110% 110%, rgba(74,222,128,.08), transparent 55%),
+      var(--bg);
+    color:var(--txt); min-height:100vh; user-select:none; overflow-x:hidden;
+    font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  }
+  .wrap{max-width:640px;margin:0 auto;padding:14px 12px 30px;}
+  header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;flex-wrap:wrap;}
+  header h1{font-size:21px;margin:0;letter-spacing:2px;}
+  header h1 span{color:var(--accent);}
+  .stat{display:flex;gap:12px;font-size:12px;color:var(--dim);}
+  .stat b{display:block;color:var(--txt);font-size:15px;font-variant-numeric:tabular-nums;}
+  .hdrbtns{display:flex;gap:8px;align-items:center;}
+  .home,.mute{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:8px;
+    height:32px;padding:0 12px;font-size:13px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:4px;}
+  .home:hover,.mute:hover{background:var(--panel2);border-color:var(--thick);}
+  .board-holder{display:flex;justify-content:center;}
+  canvas#game{width:min(94vw,560px);height:auto;display:block;cursor:pointer;border-radius:12px;}
+  .turnbar{display:flex;align-items:center;justify-content:center;gap:10px;margin:8px 0;font-size:15px;}
+  .turnbar .disc{width:22px;height:22px;border-radius:50%;display:inline-block;}
+  .disc.black{background:#16181d;border:2px solid #94a3b8;}
+  .disc.white{background:#f8fafc;border:2px solid #64748b;}
+  .toolbar{display:flex;gap:8px;margin:6px 0 10px;justify-content:center;flex-wrap:wrap;}
+  .toolbar button,.toolbar select{background:var(--panel);color:var(--txt);border:1px solid var(--line);
+    border-radius:8px;height:34px;padding:0 12px;font-size:13px;cursor:pointer;}
+  .toolbar button:hover{background:var(--panel2);}
+  .help{margin-top:10px;font-size:12px;color:var(--dim);line-height:1.9;background:var(--panel);
+    border:1px solid var(--line);border-radius:10px;padding:8px 12px;text-align:center;}
+  .foot{text-align:center;color:var(--dim);font-size:12px;margin-top:12px;}
+  .foot a{color:var(--accent);text-decoration:none;}
+  .overlay{position:fixed;inset:0;background:rgba(5,8,20,.8);backdrop-filter:blur(3px);
+    display:flex;align-items:center;justify-content:center;z-index:20;flex-direction:column;gap:12px;}
+  .overlay.hidden{display:none;}
+  .overlay .card{background:var(--panel);border:2px solid var(--thick);border-radius:16px;
+    padding:24px 32px;text-align:center;min-width:min(80vw,340px);}
+  .overlay h2{margin:0 0 8px;letter-spacing:2px;}
+  .overlay .sub{color:var(--dim);font-size:13px;margin-bottom:14px;line-height:1.7;}
+  .overlay .sub b{color:var(--txt);}
+  .btn{background:var(--accent);border:1px solid var(--accent);color:#241d02;border-radius:10px;
+    height:42px;padding:0 20px;font-size:15px;font-weight:700;cursor:pointer;margin:4px;}
+  .btn.ghost{background:var(--panel2);border-color:var(--thick);color:var(--txt);font-weight:600;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>五子棋<span> · GOMOKU</span></h1>
+    <div class="stat">
+      <div>黑<span class="disc black" style="width:12px;height:12px;vertical-align:-1px"></span> <b id="sBlack">0</b></div>
+      <div>白<span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#f8fafc;border:1px solid #64748b;vertical-align:-1px"></span> <b id="sWhite">0</b></div>
+      <div>盘数<b id="sGames">0</b></div>
+    </div>
+    <div class="hdrbtns">
+      <a class="home" href="../" title="返回游戏驿站首页">🏠 首页</a>
+      <button class="mute" id="btnMute" title="声音开关">🔊</button>
+    </div>
+  </header>
+
+  <div class="turnbar" id="turnBar"><span class="disc black" id="turnDisc"></span><span id="turnText">黑棋回合</span></div>
+  <div class="board-holder"><canvas id="game" width="560" height="560"></canvas></div>
+
+  <div class="toolbar">
+    <button id="btnUndo">↩ 悔棋 (Z)</button>
+    <button id="btnRestart">↻ 新开局</button>
+    <label style="font-size:13px;color:var(--dim);display:flex;align-items:center;gap:6px">
+      <select id="modeSel">
+        <option value="2p">双人对战</option>
+        <option value="ai">人机对战（执黑）</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="help">
+    <b>黑白双方轮流落子</b>，横向/纵向/斜向先连成五子者胜。<br>
+    悔棋 Z · 新开局 N · 人机模式下你执黑先行（AI 执白）。
+  </div>
+  <div class="foot">
+    本地运行 · <a href="../">🏠 返回游戏驿站首页</a>
+  </div>
+</div>
+
+<div class="overlay" id="ovlMenu">
+  <div class="card">
+    <h2>⚫⚪ 五子棋</h2>
+    <div class="sub">经典五子棋 · 双人同屏对战 / 人机对战<br>历史战绩 <b id="mnRec">—</b></div>
+    <button class="btn" id="btnStart2P">双人对战</button>
+    <button class="btn ghost" id="btnStartAI">人机对战（执黑）</button>
+  </div>
+</div>
+<div class="overlay hidden" id="ovlDraw">
+  <div class="card">
+    <h2 style="color:var(--dim)">🤝 和棋</h2>
+    <div class="sub">棋盘已满，无人连成五子</div>
+    <div class="btnrow">
+      <button class="btn" id="btnDrawAgain">再来一局</button>
+      <button class="btn ghost" id="btnDrawMenu">菜单</button>
+    </div>
+  </div>
+</div>
+<div class="overlay hidden" id="ovlWin">
+  <div class="card">
+    <h2 id="winTitle" style="color:var(--accent)">⚫ 黑棋获胜</h2>
+    <div class="sub" id="winSub">连成五子！</div>
+    <div class="btnrow">
+      <button class="btn" id="btnAgain">再来一局</button>
+      <button class="btn ghost" id="btnMenu">菜单</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* =====================================================================
+   五子棋 · Gomoku（Canvas 单文件，无依赖）
+   15×15 · 双人/人机(简易启发式 AI) · 五子连珠检测 · 悔棋 · 战绩本地存档
+   ===================================================================== */
+const N=15, CELL=34, M=25, CV=560;
+const EMPTY=0, BLACK=1, WHITE=2;
+const STARS=[[3,3],[3,11],[11,3],[11,11],[7,7]];  // 星位
+const DIRS=[[1,0],[0,1],[1,1],[1,-1]];            // 东南/南/东南/东北
+
+const cv=document.getElementById("game");
+const ctx=cv.getContext("2d");
+const $=id=>document.getElementById(id);
+const el={sBlack:$("sBlack"),sWhite:$("sWhite"),sGames:$("sGames"),mnRec:$("mnRec"),
+          turnDisc:$("turnDisc"),turnText:$("turnText")};
+
+const G={
+  state:"menu", mode:"2p",           // menu | play | win
+  board:new Int8Array(N*N),          // 0空 1黑 2白
+  turn:BLACK, hist:[],               // {r,c,color}
+  winner:0, winLine:[], busy:false,  // busy: AI 思考中
+  black:+(localStorage.getItem("gomoku.b")||0),
+  white:+(localStorage.getItem("gomoku.w")||0),
+  games:+(localStorage.getItem("gomoku.g")||0),
+  t:0,
+};
+
+/* ---------- 坐标 ---------- */
+function xyToCell(px,py){
+  const c=Math.round((px-M)/CELL), r=Math.round((py-M)/CELL);
+  if(r<0||r>=N||c<0||c>=N) return null;
+  return {r,c};
+}
+function cellXY(r,c){ return {x:M+c*CELL, y:M+r*CELL}; }
+
+/* ---------- 胜负判定 ---------- */
+function checkAt(r,c,color){
+  if(G.board[r*N+c]!==color) return null;
+  for(const [dr,dc] of DIRS){
+    let cnt=1, line=[{r,c}];
+    for(let s=1;s<5;s++){
+      const rr=r+dr*s, cc=c+dc*s;
+      if(rr<0||rr>=N||cc<0||cc>=N||G.board[rr*N+cc]!==color) break;
+      cnt++; line.push({r:rr,c:cc});
+    }
+    for(let s=1;s<5;s++){
+      const rr=r-dr*s, cc=c-dc*s;
+      if(rr<0||rr>=N||cc<0||cc>=N||G.board[rr*N+cc]!==color) break;
+      cnt++; line.unshift({r:rr,c:cc});
+    }
+    if(cnt>=5){ return {winner:color, line:line.slice(0,5)}; }
+  }
+  return null;
+}
+function fullScan(){
+  for(let r=0;r<N;r++) for(let c=0;c<N;c++){
+    if(G.board[r*N+c]!==EMPTY){
+      const w=checkAt(r,c,G.board[r*N+c]);
+      if(w) return w;
+    }
+  }
+  return null;
+}
+
+/* ---------- 落子 ---------- */
+function place(r,c){
+  if(G.state!=="play") return;
+  if(G.board[r*N+c]!==EMPTY) return;
+  G.board[r*N+c]=G.turn;
+  G.hist.push({r,c,color:G.turn});
+  snd.place();
+  const w=checkAt(r,c,G.turn);
+  if(w){ onWin(w); return; }
+  if(isFull()){ G.winner=0; G.games++; saveRec(); snd.win(); setState("draw"); return; }
+  G.turn=G.turn===BLACK?WHITE:BLACK;
+  updateTurn();
+  if(G.mode==="ai"&&G.turn===WHITE) aiMove();
+}
+function isFull(){
+  for(let i=0;i<N*N;i++) if(G.board[i]===EMPTY) return false;
+  return true;
+}
+function onWin(w){
+  G.winner=w.winner; G.winLine=w.line;
+  if(w.winner===BLACK) G.black++; else G.white++;
+  G.games++; saveRec(); updateHUD();
+  snd.win();
+  setState("win");
+}
+function undo(){
+  if(G.state!=="play"||G.hist.length===0) return;
+  const step=G.hist.pop();
+  G.board[step.r*N+step.c]=EMPTY;
+  if(G.mode==="ai"){
+    // 人机模式：同步 AI 应手后步序为 [人类黑, AI白]，悔棋一并撤回两子并回到黑棋
+    if(G.hist.length&&G.hist[G.hist.length-1].color===BLACK){
+      const h=G.hist.pop(); G.board[h.r*N+h.c]=EMPTY;
+    }
+    G.turn=BLACK;
+  } else {
+    G.turn=G.turn===BLACK?WHITE:BLACK;   // 双人：回到上一手落子方
+  }
+  updateTurn(); snd.move();
+}
+
+/* ---------- AI（简易启发式） ---------- */
+function scoreCell(r,c,color){
+  let total=0;
+  for(const [dr,dc] of DIRS){
+    // 数连续（含本点）: 回看 + 前看
+    let cnt2=1;
+    for(let s=1;s<=6;s++){ const rr=r-dr*s,cc=c-dc*s;
+      if(rr<0||rr>=N||cc<0||cc>=N||G.board[rr*N+cc]!==color) break; cnt2++; }
+    let forw=1;
+    for(let s=1;s<=6;s++){ const rr=r+dr*s,cc=c+dc*s;
+      if(rr<0||rr>=N||cc<0||cc>=N||G.board[rr*N+cc]!==color) break; forw++; }
+    const run=cnt2+forw-1;
+    // 两端开放度
+    const freeBack = r-dr>=0&&c-dc>=0&&r-dr<N&&c-dc<N&&G.board[(r-dr)*N+(c-dc)]===EMPTY;
+    const rr0=r+dr*run, cc0=c+dc*run;
+    const freeFwd = rr0>=0&&rr0<N&&cc0>=0&&cc0<N&&G.board[rr0*N+cc0]===EMPTY;
+    const opens=(freeBack?1:0)+(freeFwd?1:0);
+    let v=0;
+    if(run>=5) v=1000000;
+    else if(run===4){ v= opens===2?100000: (opens===1?10000:1000); }
+    else if(run===3){ v= opens===2?8000: (opens===1?1000:100); }
+    else if(run===2){ v= opens===2?500:(opens===1?100:10); }
+    else if(run===1){ v= opens===2?50:5; }
+    total+=v;
+  }
+  return total;
+}
+function aiMove(){
+  if(G.state!=="play"||G.turn!==WHITE) return;
+  try{
+    let best=-1, bestScore=-1, cands=[];
+    for(let r=0;r<N;r++) for(let c=0;c<N;c++){
+      if(G.board[r*N+c]!==EMPTY) continue;
+      const attack=scoreCell(r,c,WHITE);
+      const defense=scoreCell(r,c,BLACK)*0.92;
+      const sc=attack+defense + (Math.random()*30);
+      if(sc>bestScore){ bestScore=sc; cands=[{r,c,sc}]; }
+      else if(sc===bestScore) cands.push({r,c,sc});
+    }
+    if(cands.length){
+      const pick=cands[Math.min(cands.length-1,gmRand(cands.length))];
+      place(pick.r,pick.c);                      // 同步落子，绝无 setTimeout 丢失
+    }
+    else if(isFull()){ /* 和棋：交给 place 内 isFull 分支 */ }
+  } catch(e){}
+}
+function gmRand(n){ return (Math.random()*n)|0; }
+
+/* ---------- 音频 ---------- */
+let AC=null, muted=localStorage.getItem("gomoku.mute")==="1";
+const snd={
+  ensure(){ if(!AC){ try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } if(AC&&AC.state==="suspended")AC.resume(); },
+  tone(f,d,ty,v){ if(muted)return; const a=AC; if(!a)return;
+    const o=a.createOscillator(),g=a.createGain(); o.type=ty||"triangle";
+    o.frequency.setValueAtTime(f,a.currentTime);
+    g.gain.setValueAtTime(v||0.05,a.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001,a.currentTime+d);
+    o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime+d+0.02); },
+  place(){ this.tone(520,0.05,"triangle",0.06); },
+  move(){ this.tone(700,0.04,"triangle",0.03); },
+  win(){ [523,659,784,1046].forEach((f,i)=>setTimeout(()=>this.tone(f,0.16,"triangle",0.06),i*120)); },
+};
+
+/* ---------- 渲染 ---------- */
+function drawBoard(){
+  // 背景
+  ctx.fillStyle="#2a2016"; ctx.fillRect(0,0,CV,CV);
+  const g=ctx.createRadialGradient(CV/2,CV/2,60,CV/2,CV/2,CV/1.2);
+  g.addColorStop(0,"#5a4228"); g.addColorStop(1,"#3a2b19");
+  ctx.fillStyle=g; ctx.fillRect(0,0,CV,CV);
+  // 棋盘格
+  ctx.strokeStyle="#241a10"; ctx.lineWidth=1.4;
+  for(let i=0;i<N;i++){
+    const p=M+i*CELL;
+    ctx.beginPath(); ctx.moveTo(M,p); ctx.lineTo(M+(N-1)*CELL,p); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(p,M); ctx.lineTo(p,M+(N-1)*CELL); ctx.stroke();
+  }
+  // 边框
+  ctx.strokeStyle="#1c140c"; ctx.lineWidth=4;
+  ctx.strokeRect(M-4,M-4,(N-1)*CELL+8,(N-1)*CELL+8);
+  // 星位
+  ctx.fillStyle="#1c140c";
+  for(const [r,c] of STARS){ const p=cellXY(r,c); ctx.beginPath(); ctx.arc(p.x,p.y,4,0,7); ctx.fill(); }
+}
+function drawStone(r,c,color,last,win){
+  const p=cellXY(r,c);
+  const rad=CELL*0.43;
+  // 阴影
+  ctx.fillStyle="rgba(0,0,0,.45)";
+  ctx.beginPath(); ctx.arc(p.x+2,p.y+3,rad,0,7); ctx.fill();
+  const g=ctx.createRadialGradient(p.x-rad*0.35,p.y-rad*0.35,rad*0.15,p.x,p.y,rad);
+  if(color===BLACK){ g.addColorStop(0,"#4a4f58"); g.addColorStop(1,"#101216"); }
+  else { g.addColorStop(0,"#ffffff"); g.addColorStop(1,"#d3d9e6"); }
+  ctx.fillStyle=g;
+  ctx.beginPath(); ctx.arc(p.x,p.y,rad,0,7); ctx.fill();
+  if(win){ ctx.strokeStyle="#fbbf24"; ctx.lineWidth=3.2; ctx.beginPath(); ctx.arc(p.x,p.y,rad+3,0,7); ctx.stroke(); }
+  else if(last){ ctx.strokeStyle="rgba(255,80,80,.9)"; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(p.x,p.y,rad+2,0,7); ctx.stroke(); }
+}
+function render(){
+  drawBoard();
+  for(let r=0;r<N;r++) for(let c=0;c<N;c++){
+    const v=G.board[r*N+c];
+    if(v!==EMPTY){
+      const last=G.hist.length&&G.hist[G.hist.length-1].r===r&&G.hist[G.hist.length-1].c===c;
+      const win=G.winLine.some(w=>w.r===r&&w.c===c);
+      drawStone(r,c,v,last,win);
+    }
+  }
+  G.t++;
+}
+function frame(ts){
+  const dt=Math.min(0.05,(ts-(G._last||ts))/1000||0.016);
+  G._last=ts; G.t+=dt;
+  aiWatchdog(dt);          // AI 兜底：任何原因导致 AI 未落子则强制应手
+  render();
+  requestAnimationFrame(frame);
+}
+function aiWatchdog(dt){
+  if(G.state==="play"&&G.mode==="ai"&&G.turn===WHITE){
+    G._aiWatch=(G._aiWatch||0)+dt;
+    if(G._aiWatch>0.8){ G._aiWatch=0; aiMove(); }
+  } else { G._aiWatch=0; }
+}
+
+/* ---------- 交互 ---------- */
+cv.addEventListener("mousedown",e=>{ snd.ensure(); const rect=cv.getBoundingClientRect();
+  const sx=(e.clientX-rect.left)*CV/rect.width, sy=(e.clientY-rect.top)*CV/rect.height;
+  handleTap(sx,sy); });
+cv.addEventListener("touchstart",e=>{ e.preventDefault(); snd.ensure(); const t=e.touches[0];
+  const rect=cv.getBoundingClientRect();
+  handleTap((t.clientX-rect.left)*CV/rect.width,(t.clientY-rect.top)*CV/rect.height); },{passive:false});
+function handleTap(sx,sy){
+  if(G.state==="menu") return;
+  if(G.state!=="play") return;
+  if(G.mode==="ai"&&G.turn===WHITE) return;   // AI(白)回合，玩家不可落子
+  const cell=xyToCell(sx,sy); if(!cell) return;
+  place(cell.r,cell.c);
+}
+document.addEventListener("keydown",(e)=>{
+  if(e.code==="KeyZ"&&!e.repeat) undo();
+  if(e.code==="KeyN"&&!e.repeat) startGame();
+  if(e.code==="Space"||e.code==="Enter"){ if(document.activeElement&&document.activeElement.blur)document.activeElement.blur(); }
+});
+
+/* ---------- 状态/UI ---------- */
+function resetBoard(){
+  G.board=new Int8Array(N*N); G.hist=[]; G.turn=BLACK; G.winner=0;
+  G.winLine=[]; G.busy=false;
+}
+function startGame(){ snd.ensure(); resetBoard(); G.state="play"; setState("play"); }
+function setState(s){
+  G.state=s;
+  for(const id of ["ovlMenu","ovlWin","ovlDraw"]) $(id).classList.add("hidden");
+  if(s==="menu"){ updateMenu(); $("ovlMenu").classList.remove("hidden"); }
+  else if(s==="draw"){ G.games+=0; updateHUD(); $("ovlDraw").classList.remove("hidden"); }
+  else if(s==="win"){
+    const winName=G.winner===BLACK?"黑棋":"白棋";
+    $("winTitle").textContent=(G.winner===BLACK?"⚫":"⚪")+" "+winName+"获胜";
+    $("winSub").textContent=(G.winner===BLACK?"黑棋":"白棋")+"已连成五子！ 恭喜！";
+    updateHUD();
+    $("ovlWin").classList.remove("hidden");
+  }
+  updateTurn(); updateHUD();
+}
+function updateTurn(){
+  if(G.mode==="ai"&&G.turn===WHITE){ el.turnText.textContent="AI（白）思考中…"; }
+  else { const name=G.turn===BLACK?"黑棋":"白棋"; el.turnText.textContent=name+"回合"; }
+  el.turnDisc.className="disc "+(G.turn===BLACK?"black":"white");
+}
+function updateHUD(){ el.sBlack.textContent=G.black; el.sWhite.textContent=G.white; el.sGames.textContent=G.games; }
+function updateMenu(){ el.mnRec.textContent=(G.black&&G.white)?("黑 "+G.black+" : "+G.white+" 白 · 共 "+G.games+" 盘"):"暂无战绩"; }
+function saveRec(){
+  localStorage.setItem("gomoku.b",String(G.black));
+  localStorage.setItem("gomoku.w",String(G.white));
+  localStorage.setItem("gomoku.g",String(G.games));
+}
+
+/* ---------- 按钮 ---------- */
+$("btnStart2P").addEventListener("click",()=>{ G.mode="2p"; $("modeSel").value="2p"; startGame(); });
+$("btnStartAI").addEventListener("click",()=>{ G.mode="ai"; $("modeSel").value="ai"; startGame(); });
+$("btnUndo").addEventListener("click",undo);
+$("btnRestart").addEventListener("click",()=>{ startGame(); });
+$("btnAgain").addEventListener("click",()=>{ startGame(); });
+$("btnDrawAgain").addEventListener("click",()=>{ startGame(); });
+$("btnDrawMenu").addEventListener("click",()=>setState("menu"));
+$("btnMenu").addEventListener("click",()=>setState("menu"));
+$("btnMute").addEventListener("click",()=>{ muted=!muted; localStorage.setItem("gomoku.mute",muted?"1":"0"); $("btnMute").textContent=muted?"🔇":"🔊"; });
+$("btnMute").textContent=muted?"🔇":"🔊";
+$("modeSel").addEventListener("change",e=>{
+  const m=e.target.value;
+  if(m!==G.mode){ G.mode=m; startGame(); }
+});
+
+/* ---------- 测试钩子 ---------- */
+window.__GOMOKU={
+  getState:()=>({state:G.state,mode:G.mode,turn:G.turn,winner:G.winner,
+                 black:G.black,white:G.white,games:G.games,
+                 board:[...G.board],hist:G.hist.length,busy:G.busy,
+                 winLine:G.winLine}),
+  start:(mode)=>{ G.mode=mode||"2p"; startGame(); },
+  undo:undo,
+  test:{
+    set:(r,c,col)=>{ if(r>=0&&r<N&&c>=0&&c<N) G.board[r*N+c]=col; },
+    check:()=>fullScan(),
+    place:(r,c)=>place(r,c),
+    setTurn:c=>{ G.turn=c; updateTurn(); },
+    aiStep:()=>{ if(G.turn===WHITE){ G.busy=false; aiMove(); } },
+  },
+};
+
+/* ---------- 启动 ---------- */
+setState("menu");
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

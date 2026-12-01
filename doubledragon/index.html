@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>双截龙 II · Double Dragon II（NES 真机）</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='14' fill='%230f172a'/><rect x='18' y='26' width='64' height='46' rx='8' fill='%23d9f7ff' stroke='%23f97316' stroke-width='5'/><circle cx='34' cy='40' r='5' fill='%23222'/><circle cx='52' cy='40' r='5' fill='%23222'/><rect x='28' y='50' width='30' height='5' fill='%23222'/><rect x='64' y='30' width='8' height='18' rx='4' fill='%23f97316'/></svg>">
+<style>
+  :root{--bg:#0f172a;--panel:#1e293b;--panel2:#273449;--line:#334155;--txt:#e2e8f0;--dim:#64748b;--accent:#fb923c;}
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:radial-gradient(1000px 500px at 15% -10%,rgba(249,115,22,.12),transparent 60%),var(--bg);
+    color:var(--txt);min-height:100vh;font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;}
+  .wrap{max-width:800px;margin:0 auto;padding:14px 12px 30px;text-align:center;}
+  header{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  header h1{font-size:20px;margin:0;letter-spacing:2px;}header h1 span{color:var(--accent);}
+  .tag{display:inline-block;font-size:11px;padding:2px 8px;border:1px solid var(--accent);color:var(--accent);border-radius:10px;margin-left:6px;}
+  .toolbar{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:12px 0;}
+  button{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:8px;height:36px;padding:0 14px;font-size:14px;cursor:pointer;}
+  button:hover{background:var(--panel2);border-color:var(--accent);}
+  button.on{background:var(--accent);color:#241303;font-weight:600;border-color:var(--accent);}
+  .frm{border:3px solid #334155;border-radius:12px;overflow:hidden;background:#000;}
+  #nes{width:min(96vw,600px);aspect-ratio:4/3;margin:0 auto;position:relative;image-rendering:pixelated;background:#000;}
+  #nes canvas{width:100%!important;height:100%!important;image-rendering:pixelated;}
+  /* ===== 双人触屏手柄 ===== */
+  .pads{display:none;justify-content:center;gap:26px;flex-wrap:wrap;margin-top:14px;}
+  .pads.show{display:flex;}
+  .pad{border:1px solid var(--line);border-radius:14px;background:rgba(24,32,44,.7);padding:10px 12px;-webkit-user-select:none;user-select:none;touch-action:none;}
+  .pad .lab{font-size:11px;color:var(--dim);margin-bottom:6px;}
+  .pad .row{display:flex;gap:8px;justify-content:center;}
+  .pad .dpad{display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,44px);gap:4px;justify-content:center;}
+  .pad .dpad button{width:44px;height:42px;font-size:16px;background:#253246;border-radius:10px;}
+  .pad .dpad .k-up{grid-column:2;grid-row:1;background:#2c5c7c;border-color:#38bdf8;}
+  .pad .dpad .k-left{grid-column:1;grid-row:2;}
+  .pad .dpad .k-right{grid-column:3;grid-row:2;}
+  .pad .dpad .k-down{grid-column:2;grid-row:3;}
+  .pad .fa{display:flex;gap:8px;margin-top:8px;justify-content:center;}
+  .pad .fa button{width:62px;height:52px;}
+  .pad .fs{display:flex;gap:8px;margin-top:8px;justify-content:center;}
+  .pad .fs button{height:32px;padding:0 10px;font-size:12px;}
+  .pad2 .dpad .k-up{background:#7c3d1d;border-color:#fb923c;}
+  .info{font-size:12px;color:var(--dim);line-height:1.9;margin-top:12px;}
+  .info b{color:var(--txt);}
+  .foot{margin-top:14px;color:var(--dim);font-size:12px;} .foot a{color:var(--accent);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>双截龙 <span>II · REVENGE</span> <span class="tag">NES 真机 · ROM 模拟</span></h1>
+    <div class="foot" style="margin:0"><a href="../">🏠 返回游戏驿站</a></div>
+  </header>
+
+  <div class="toolbar">
+    <button id="btnStart">▶ 开始游戏</button>
+    <button id="btnPause" disabled>⏸ 暂停</button>
+    <button id="btnShot" disabled>📷 截图</button>
+    <button id="btnPad">🎮 触屏手柄</button>
+  </div>
+
+  <div class="frm"><div id="nes"></div></div>
+
+  <!-- 双人触屏手柄: P1 左 / P2 右 -->
+  <div class="pads" id="pads">
+    <div class="pad pad1">
+      <div class="lab">P1 触屏手柄</div>
+      <div class="dpad">
+        <button class="k-up" data-k="Up">▲</button>
+        <button class="k-left" data-k="Left">◀</button>
+        <button class="k-right" data-k="Right">▶</button>
+        <button class="k-down" data-k="Down">▼</button>
+      </div>
+      <div class="fa">
+        <button data-k="B">B<br><small>踢</small></button>
+        <button data-k="A">A<br><small>拳</small></button>
+      </div>
+      <div class="fs">
+        <button data-k="Select">SELECT</button>
+        <button data-k="Start">START</button>
+      </div>
+    </div>
+
+    <div class="pad pad2">
+      <div class="lab">P2 触屏手柄（同屏双打）</div>
+      <div class="dpad">
+        <button class="k-up" data-k="Up">▲</button>
+        <button class="k-left" data-k="Left">◀</button>
+        <button class="k-right" data-k="Right">▶</button>
+        <button class="k-down" data-k="Down">▼</button>
+      </div>
+      <div class="fa">
+        <button data-k="B">B<br><small>踢</small></button>
+        <button data-k="A">A<br><small>拳</small></button>
+      </div>
+      <div class="fs">
+        <button data-k="Select">SELECT</button>
+        <button data-k="Start">START</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="info">
+    <b>P1</b> 方向键 移动 · <b>X</b>(A) 拳 · <b>Z</b>(B) 踢 · <b>Enter</b> 开始 · <b>Ctrl</b> 选择<br>
+    <b>P2</b> 小键盘 8246 移动 · <b>7</b>A · <b>9</b>B · <b>1</b>Start · <b>3</b>Select ·（或开 <b>🎮 触屏手柄</b> 双人同屏）<br>
+    （注：实测此版 <b>X=拳、Z=踢</b>，跳跃未发现独立按键——若你试出跳键请告知，我立刻同步到说明与触屏。）<br>本页模拟 NES《Double Dragon II : The Revenge》(U) 原版 ROM（MMC3）。
+  </div>
+  <div class="foot">个人学习用途</div>
+</div>
+
+<script src="jsnes.min.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

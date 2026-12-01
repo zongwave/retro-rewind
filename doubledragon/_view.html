@@ -1,0 +1,43 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>view</title></head><body>
+<script src="jsnes.min.js"></script>
+<script>
+"use strict";
+let nes=null, buf=null;
+async function boot(){
+  const r=await fetch('doubledragon.nes'); const ab=await r.arrayBuffer();
+  const u=new Uint8Array(ab); let bin=''; for(let i=0;i<u.length;i++) bin+=String.fromCharCode(u[i]);
+  nes=new window.jsnes.NES({onFrame:fb=>{buf=fb.slice();},emulateSound:false}); nes.loadROM(bin);
+}
+function xc(i){ return [(i>>16)&255,(i>>8)&255,i&255]; }
+function press(k,hold,frames){ nes.buttonDown(1,k); for(let i=0;i<(hold??6);i++)nes.frame(); nes.buttonUp(1,k); for(let i=0;i<(frames??30);i++)nes.frame(); }
+function frames(n){ for(let i=0;i<n;i++)nes.frame(); }
+// rich ascii: brightness map with hue chars
+function ascii(){
+  if(!buf) return '(no frame)';
+  const W=256,H=240; const rows=[];
+  for(let y=0;y<H;y+=2){
+    let line='';
+    for(let x=0;x<W;x+=2){
+      const [r,g,b]=xc(buf[y*W+x]);
+      const mx=Math.max(r,g,b), mn=Math.min(r,g,b);
+      let c;
+      if(mx<24) c=' ';
+      else if(mx-mn<18) c= mx>200?'W': mx>120?'+': mx>60?'.':':';
+      else if(mx===r) c= r>200?'R': r>120?'r': r>60?'o':'.';
+      else if(mx===g) c= g>200?'G': g>120?'g': g>60?'t':'.';
+      else c= b>200?'B': b>120?'b': b>60?'c':'.';
+      line+=c;
+    }
+    rows.push(line);
+  }
+  return rows.join('\n');
+}
+function png(){
+  if(!buf)return null;
+  const W=256,H=240; const c=document.createElement('canvas'); c.width=W;c.height=H;
+  const g=c.getContext('2d'); const im=g.createImageData(W,H);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){ const [r,gr,bl]=xc(buf[y*W+x]); const j=(y*W+x)*4; im.data[j]=r;im.data[j+1]=gr;im.data[j+2]=bl;im.data[j+3]=255; }
+  g.putImageData(im,0,0); return c.toDataURL('image/png');
+}
+window.__V={boot,ready:()=>!!nes,frames,press,ascii,png};
+</script></body></html>

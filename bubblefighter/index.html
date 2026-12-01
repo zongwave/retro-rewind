@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>泡泡堂 · Bubble Fighter</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='14' fill='%230f172a'/><circle cx='34' cy='36' r='22' fill='%2338bdf8' stroke='%230ea5e9'/><circle cx='34' cy='32' r='6' fill='%23bae6fd'/><circle cx='70' cy='56' r='16' fill='%23fb923c' stroke='%23f97316'/><rect x='10' y='70' width='80' height='12' rx='6' fill='%23e2e8f0'/></svg>">
+<style>
+:root{ --bg:#0f172a;--panel:#1e293b;--panel2:#273449;--line:#334155;--txt:#e2e8f0;--dim:#64748b;--accent:#38bdf8; }
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;}
+body{background:radial-gradient(1000px 500px at 15% -10%,rgba(56,189,248,.13),transparent 60%),radial-gradient(900px 500px at 110% 110%,rgba(251,191,36,.10),transparent 60%),var(--bg);
+color:var(--txt);min-height:100vh;user-select:none;font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;}
+.wrap{max-width:620px;margin:0 auto;padding:16px 12px 40px;}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+header h1{font-size:21px;margin:0;letter-spacing:2px;}header h1 span{color:var(--accent);}
+.stat{display:flex;gap:12px;font-size:12px;color:var(--dim);}
+.stat b{display:block;color:var(--txt);font-size:15px;}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;}
+button{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:8px;height:34px;padding:0 12px;font-size:14px;cursor:pointer;}
+button:hover{background:var(--panel2);border-color:var(--accent);}
+.stage-wrap{position:relative;}
+canvas#game{width:100%;height:auto;display:block;background:#101418;border:2px solid #334155;border-radius:10px;}
+.touch{display:flex;justify-content:center;gap:6px;margin-top:10px;flex-wrap:wrap;}
+.touch button{width:52px;height:46px;font-size:17px;}
+.touch button.bomb{background:#3d2208;border-color:#fbbf24;font-weight:700;width:auto;padding:0 16px;}
+.help{font-size:12px;color:var(--dim);line-height:1.8;margin-top:10px;text-align:center;}
+.help b{color:var(--txt);}
+.overlay{display:flex;position:absolute;inset:0;align-items:center;justify-content:center;background:rgba(6,10,20,.72);border-radius:10px;}
+.overlay.hidden{display:none;}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px 30px;min-width:280px;text-align:center;}
+.card h2{margin:0 0 10px;font-size:22px;letter-spacing:2px;}
+.card .sub{color:var(--dim);font-size:13px;line-height:1.8;margin-bottom:16px;}.card .sub b{color:var(--txt);}
+.btnrow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;}
+button.btn{height:40px;padding:0 20px;font-size:15px;}
+.foot{margin-top:12px;text-align:center;color:var(--dim);font-size:12px;}.foot a{color:var(--accent);text-decoration:none;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>泡泡堂 <span>· BUBBLE FIGHTER</span></h1>
+    <div class="stat"><div>分数<br><b id="sScore">0</b></div><div>最高<br><b id="sHi">0</b></div><div>关卡<br><b id="sStage">1</b></div></div>
+  </header>
+  <div class="toolbar">
+    <button id="btnPause">⏸ 暂停</button><button id="btnMute">🔊</button>
+  </div>
+  <div class="stage-wrap">
+    <canvas id="game" width="520" height="480"></canvas>
+    <div class="overlay hidden" id="ovlMenu">
+      <div class="card">
+        <h2>🧼 泡泡堂 <span>· 炸弹清场</span></h2>
+        <div class="sub">放泡泡困住敌人，等它爆！炸碎软块拿道具（靴提速/拳加范围/⚡加连炸）。<br>
+          操作：<b>WASD/方向键</b> 移动 · <b>空格/点击</b> 放泡泡<br>
+          最高分 <b id="mnHi">0</b> · 最远 <b id="mnStage">未通关</b></div>
+        <div class="btnrow"><button class="btn" id="btnStart">▶ 开始游戏</button></div>
+      </div>
+    </div>
+    <div class="overlay hidden" id="ovlPause">
+      <div class="card"><h2>⏸ 已暂停</h2><div class="btnrow"><button class="btn" id="btnResume">继续</button><button class="btn ghost" id="btnRestart">重开本关</button></div></div>
+    </div>
+    <div class="overlay hidden" id="ovlOver">
+      <div class="card"><h2>💥 被炸飞啦</h2>
+        <div class="sub">得分 <b id="ovScore">0</b> · 最高 <b id="ovHi">0</b> · 最远 <b id="ovStage">0</b> 关</div>
+        <div class="btnrow"><button class="btn" id="btnAgain">↻ 再来</button><button class="btn ghost" id="btnOverMenu">🏠 菜单</button></div>
+      </div>
+    </div>
+    <div class="overlay hidden" id="ovlClear">
+      <div class="card"><h2>🎉 清场！</h2>
+        <div class="sub">进入第 <b id="clStage">2</b> 关 · 得分 <b id="clScore">0</b></div>
+        <div class="btnrow"><button class="btn" id="btnNext">下一关 ▶</button><button class="btn ghost" id="btnClMenu">🏠 菜单</button></div>
+      </div>
+    </div>
+  </div>
+  <div class="touch">
+    <button data-k="KeyW">▲</button><button data-k="KeyS">▼</button><button data-k="KeyA">◀</button><button data-k="KeyD">▶</button>
+    <button data-k="ArrowUp">▲</button><button data-k="ArrowDown">▼</button><button data-k="ArrowLeft">◀</button><button data-k="ArrowRight">▶</button>
+    <button class="bomb" data-k="Space">💣 放泡泡</button>
+  </div>
+  <div class="help"><b>WASD/方向键</b> 移动 · <b>空格/点击</b> 放泡泡 · <b>P</b> 暂停<br>泡泡先困再爆：趁膨胀逃开！炸碎软块可能掉 <b style="color:#38bdf8">靴🦿提速</b> <b style="color:#a78bfa">拳🦾加范围</b> <b style="color:#fbbf24">⚡加连炸</b></div>
+  <div class="foot">本地运行 · <a href="../">🏠 返回游戏驿站首页</a></div>
+</div>
+
+<script src="js/game.js"></script>
+</body>
+</html>

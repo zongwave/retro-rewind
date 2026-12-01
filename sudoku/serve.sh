@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# 数独 Web 服务 —— 本地服务
+# 用法: ./serve.sh start|stop|status
+set -u
+DIR="$(cd "$(dirname "$0")" && pwd)"
+PORT="${SUDOKU_PORT:-8080}"
+PIDFILE="$DIR/.httpd.pid"
+LOG="$DIR/httpd.log"
+
+start(){
+  if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE" 2>/dev/null)" 2>/dev/null; then
+    echo "已在运行 PID=$(cat "$PIDFILE")"; return
+  fi
+  setsid python3 -m http.server "$PORT" --bind 0.0.0.0 --directory "$DIR" \
+    </dev/null >>"$LOG" 2>&1 &
+  echo $! > "$PIDFILE"
+  sleep 1
+  echo "已启动 PID=$(cat "$PIDFILE")  http://localhost:$PORT/"
+}
+stop(){
+  if [ -f "$PIDFILE" ]; then
+    kill "$(cat "$PIDFILE")" 2>/dev/null && echo "已停止"
+    : > "$PIDFILE"
+  else echo "未在运行"; fi
+}
+status(){
+  if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE" 2>/dev/null)" 2>/dev/null; then
+    echo "运行中 PID=$(cat "$PIDFILE")  http://localhost:$PORT/"
+  else echo "未运行"; fi
+}
+case "${1:-status}" in
+  start|stop|status) "$1" ;;
+  *) echo "用法: $0 start|stop|status"; exit 1 ;;
+esac
