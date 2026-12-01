@@ -11,8 +11,15 @@ ROM → JS 逐指令转写 + 自研全机模拟器，以 jsnes v3 为 golden ora
 - `tools/machine_xcheck.js` — 与 oracle 逐帧锁步对拍（状态 + `--buf` 帧缓冲逐像素，
   `--tape` 输入带，`--translated` 启用翻译层）。
 - `tools/tr_gen.js` — 从 da65 反汇编取"代码/数据边界+入口标签"，用真 ROM 字节自解码
-  生成 `translated/blocks.json`（按物理 PRG 偏移键控的预解码指令块）。
-- `tools/ledger.js` → `LEDGER.md` — 翻译台账 + 运行时命中证据。
+  生成 `translated/blocks.json`（按物理 PRG 偏移键控的预解码指令块，当前 10151 块/21931 条）；
+  运行时证明执行过、但被 da65 误判成 `.byte` 的入口也建块。顺带做上面的 da65 静态对照。
+- `tools/ledger.js` → `LEDGER.md` — 翻译台账 + 运行时命中证据（`--tape`/帧数可选）。
+- `tools/window_exec.js` — PRG 可观测性三分法：某个 8K bank 是否被**映射**过、是否**执行**过
+  指令、被映射时有多少字节被**读作数据**（`--reads`）。回答"某个 bank 命中 0%"到底是
+  没映射、只当数据、还是真没走到，不能只看 LEDGER 一张表。
+- `tools/int_split.js` — 剩余解释器指令归因（RAM 存根 vs PRG 未建块地址），
+  把"tr% 为什么不是 100%"变成可核对的数字。
+- `evidence/` — 上述两个工具的证据快照（含重生成命令行）。
 - `translated/dyn_entries.json` — 运行时发现的块入口（`machine_xcheck --dump-entries`
   采集，回灌 `tr_gen.js` 再生成），把翻译执行覆盖从 ~85% 推到 99.9%。
 - `tools/tr_render.js` → `translated/js/banks.gen.js` — 把翻译块渲染成**可读 JS 函数**
@@ -31,14 +38,31 @@ node tools/machine_xcheck.js 3600 --buf --tape tapes/tape_script.json
 node tools/machine_xcheck.js 3600 --buf --tape tapes/tape_fuzz.json
 node tools/machine_xcheck.js 20000 --buf --tape tapes/tape_long.json
 node tools/machine_xcheck.js 20000 --buf --tape tapes/tape_fuzz_long.json
-# 以上各加 --translated 再跑一遍：翻译块执行覆盖 99.9% 且仍 byte-exact
+# 以上各加 --translated 再跑一遍：tr% 99.9 且仍 byte-exact
 # 再加 --rendered：由 generated JS 函数(translated/js/banks.gen.js)驱动，仍 byte-exact
-# 改核后重新采入口：跑长带加 --dump-entries，再 node tools/tr_gen.js 重生成
+# 改核后重新采入口：跑长带加 --dump-entries，再 node tools/tr_gen.js && node tools/tr_render.js
+# 口径核对（不改模拟器，只出证据）：
+node tools/window_exec.js 20000 --tape tapes/tape_long.json --reads   # 映射/执行/被读
+node tools/int_split.js 20000 --tape tapes/tape_long.json             # 解释器指令归因
+node tools/ledger.js                                                 # 重写 LEDGER.md
 ```
 
 ## 已知限制（如实记录）
 - oracle 与真机并非同源：jsnes 若干语义与 NMOS 真机不同（例：ISB 实为 SBC 语义、
   0x6C JMP (ind) 按 abs 处理——见 SPEC 表 jmpi 项、reset 走通用 7 周期序列）。
   本项目以"与 oracle 无差错"为验收线；与真机的差异在 README 层面承认而非掩盖。
+- **ROM 取指的转写覆盖**：`tools/int_split.js` 显示 tape_long 20000 帧内 PRG(pc>=0x8000)
+  解释器指令为 0，即这条长轨迹的每条 ROM 取指都由转写块执行；tape_script 3600 帧还剩
+  22 条（同一 CPU 地址在另一种 bank 映射下落到未建块的物理地址，见 `evidence/int_split.txt`）。
+  剩余的 tr% 缺口全在 `$07F0: STA $4000 / $07F3: RTS` 这个由游戏自己写进 RAM 的存根上——
+  它没有 ROM 字节可转写，按设计留在解释器路径，因此 tr% 的天花板本来就是 99.9x%。
+- **不是所有 PRG 都是代码**：16 个 8K bank 在验证轨迹内全部被映射过，其中 8 个执行 0 条
+  指令（LEDGER 的 bank0/bank1/bank3 三个 16K 单元命中 0%），但 bank0/1/3 分别有
+  830/489/2488 字节被读作数据（`evidence/window_exec_tape_long.txt`）。它们是数据窗口或
+  本轨迹未走到的代码，静态转写照旧完成，只是没有执行证据。
 - LEDGER 未命中块（深层关卡/未到达分支）只有静态转写证据，无执行证据。
+  静态侧的交叉验证：`tr_gen` 把自解码结果与 da65 线性反汇编逐条对照，55135 条可比指令
+  中 54952 条助记符同名，唯一差异分类是 `jmp/jmpi`×183（我们给 0x6C 起的名字不同，
+  与 jsnes 的 abs 语义口径一致），label 游标 resync 0 次、无法解析行 0 次
+  （`translated/meta.json` 的 `static` 段）。
 - 帧缓冲对拍为 RGB 数值逐字节相等；音频不做采样级对拍（APU 走寄存器/状态镜像）。

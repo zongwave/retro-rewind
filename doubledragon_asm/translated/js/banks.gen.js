@@ -5862,6 +5862,11 @@ M[32702]=function LBFBE(cpu){
 
 // ================= bank2 (physical $8000.., disasm base $8000) ================
 
+// — entry E8000 @cpu $8000 (phys $8000, 1 instr) —
+M[32768]=function E8000(cpu){
+  if(cpu.tr(0x4c)) return;  // JMP  $800E            ; $8000: 4C 0E 80
+};
+
 // — entry E8003 @cpu $8003 (phys $8003, 1 instr) —
 M[32771]=function E8003(cpu){
   if(cpu.tr(0x4c)) return;  // JMP  $AD00            ; $8003: 4C 00 AD
@@ -5870,6 +5875,11 @@ M[32771]=function E8003(cpu){
 // — entry E8006 @cpu $8006 (phys $8006, 1 instr) —
 M[32774]=function E8006(cpu){
   if(cpu.tr(0x4c)) return;  // JMP  $A800            ; $8006: 4C 00 A8
+};
+
+// — entry L800E @cpu $800E (phys $800e, 1 instr) —
+M[32782]=function L800E(cpu){
+  if(cpu.tr(0x20)) return;  // JSR  $A073            ; $800E: 20 73 A0
 };
 
 // — entry E8011 @cpu $8011 (phys $8011, 1 instr) —
@@ -8273,6 +8283,11 @@ M[35200]=function E8980(cpu){
   if(cpu.tr(0x95)) return;  // STA  $C7,x            ; $8980: 95 C7
 };
 
+// — entry E8982 @cpu $8982 (phys $8982, 1 instr) —
+M[35202]=function E8982(cpu){
+  if(cpu.tr(0xa9)) return;  // LDA  #$0B             ; $8982: A9 0B
+};
+
 // — entry E8984 @cpu $8984 (phys $8984, 1 instr) —
 M[35204]=function E8984(cpu){
   if(cpu.tr(0x9d)) return;  // STA  $0325,x          ; $8984: 9D 25 03
@@ -8667,6 +8682,11 @@ M[35552]=function L8AE0(cpu){
   if(cpu.tr(0xb5)) return;  // LDA  $55,x            ; $8AE0: B5 55
   if(cpu.tr(0xc9)) return;  // CMP  #$03             ; $8AE2: C9 03
   if(cpu.tr(0x90)) return;  // BCC  → $8AF0 (L8AF0)  ; $8AE4: 90 0A
+};
+
+// — entry E8AE6 @cpu $8AE6 (phys $8ae6, 1 instr) —
+M[35558]=function E8AE6(cpu){
+  if(cpu.tr(0xa9)) return;  // LDA  #$7F             ; $8AE6: A9 7F
 };
 
 // — entry E8AE8 @cpu $8AE8 (phys $8ae8, 1 instr) —
@@ -9568,6 +9588,11 @@ M[36620]=function L8F0C(cpu){
   if(cpu.tr(0xb9)) return;  // LDA  $8F36,y          ; $8F1F: B9 36 8F
   if(cpu.tr(0x85)) return;  // STA  $2C              ; $8F22: 85 2C
   if(cpu.tr(0x20)) return;  // JSR  $9F98            ; $8F24: 20 98 9F
+};
+
+// — entry L8F27 @cpu $8F27 (phys $8f27, 1 instr) —
+M[36647]=function L8F27(cpu){
+  if(cpu.tr(0x20)) return;  // JSR  $9DE5            ; $8F27: 20 E5 9D
 };
 
 // — entry L8F28 @cpu $8F28 (phys $8f28, 1 instr) —
@@ -11685,6 +11710,11 @@ M[40641]=function E9EC1(cpu){
   if(cpu.tr(0x85)) return;  // STA  $29              ; $9EC1: 85 29
 };
 
+// — entry E9EC3 @cpu $9EC3 (phys $9ec3, 1 instr) —
+M[40643]=function E9EC3(cpu){
+  if(cpu.tr(0xbd)) return;  // LDA  $9EE8,x          ; $9EC3: BD E8 9E
+};
+
 // — entry E9EC6 @cpu $9EC6 (phys $9ec6, 1 instr) —
 M[40646]=function E9EC6(cpu){
   if(cpu.tr(0x85)) return;  // STA  $2A              ; $9EC6: 85 2A
@@ -11833,6 +11863,11 @@ M[40782]=function E9F4E(cpu){
 // — entry E9F50 @cpu $9F50 (phys $9f50, 1 instr) —
 M[40784]=function E9F50(cpu){
   if(cpu.tr(0x99)) return;  // STA  $0089,y          ; $9F50: 99 89 00
+};
+
+// — entry E9F53 @cpu $9F53 (phys $9f53, 1 instr) —
+M[40787]=function E9F53(cpu){
+  if(cpu.tr(0xb9)) return;  // LDA  $0092,y          ; $9F53: B9 92 00
 };
 
 // — entry E9F56 @cpu $9F56 (phys $9f56, 1 instr) —
@@ -12444,6 +12479,11 @@ M[41163]=function LA0CB(cpu){
 // — entry LA0CE @cpu $A0CE (phys $a0ce, 1 instr) —
 M[41166]=function LA0CE(cpu){
   if(cpu.tr(0x60)) return;  // RTS                   ; $A0CE: 60
+};
+
+// — entry LA0D7 @cpu $A0D7 (phys $a0d7, 1 instr) —
+M[41175]=function LA0D7(cpu){
+  if(cpu.tr(0xad)) return;  // LDA  $0435            ; $A0D7: AD 35 04
 };
 
 // — entry EA0DA @cpu $A0DA (phys $a0da, 1 instr) —
@@ -13214,6 +13254,11 @@ M[43067]=function EA83B(cpu){
 // — entry EA83E @cpu $A83E (phys $a83e, 1 instr) —
 M[43070]=function EA83E(cpu){
   if(cpu.tr(0x8a)) return;  // TXA                   ; $A83E: 8A
+};
+
+// — entry EA83F @cpu $A83F (phys $a83f, 1 instr) —
+M[43071]=function EA83F(cpu){
+  if(cpu.tr(0xa2)) return;  // LDX  #$20             ; $A83F: A2 20
 };
 
 // — entry LA840 @cpu $A840 (phys $a840, 1 instr) —
@@ -14737,6 +14782,11 @@ M[44287]=function LACFF(cpu){
   if(cpu.tr(0x60)) return;  // RTS                   ; $ACFF: 60
 };
 
+// — entry LAD00 @cpu $AD00 (phys $ad00, 1 instr) —
+M[44288]=function LAD00(cpu){
+  if(cpu.tr(0x20)) return;  // JSR  $BF00            ; $AD00: 20 00 BF
+};
+
 // — entry EAD03 @cpu $AD03 (phys $ad03, 1 instr) —
 M[44291]=function EAD03(cpu){
   if(cpu.tr(0xa5)) return;  // LDA  $34              ; $AD03: A5 34
@@ -15240,6 +15290,11 @@ M[44565]=function EAE15(cpu){
   if(cpu.tr(0xa5)) return;  // LDA  $1A              ; $AE15: A5 1A
 };
 
+// — entry EAE17 @cpu $AE17 (phys $ae17, 1 instr) —
+M[44567]=function EAE17(cpu){
+  if(cpu.tr(0x85)) return;  // STA  $11              ; $AE17: 85 11
+};
+
 // — entry LAE18 @cpu $AE18 (phys $ae18, 2 instr) —
 M[44568]=function LAE18(cpu){
   if(cpu.tr(0x11)) return;  // ORA  ($A5),y          ; $AE18: 11 A5
@@ -15289,6 +15344,11 @@ M[44600]=function EAE38(cpu){
 // — entry EAE3A @cpu $AE3A (phys $ae3a, 1 instr) —
 M[44602]=function EAE3A(cpu){
   if(cpu.tr(0xb5)) return;  // LDA  $43,x            ; $AE3A: B5 43
+};
+
+// — entry EAE3C @cpu $AE3C (phys $ae3c, 1 instr) —
+M[44604]=function EAE3C(cpu){
+  if(cpu.tr(0x30)) return;  // BMI  → $AE65 (LAE65)  ; $AE3C: 30 27
 };
 
 // — entry EAE3E @cpu $AE3E (phys $ae3e, 1 instr) —
@@ -28790,6 +28850,11 @@ M[77958]=function EB086(cpu){
   if(cpu.tr(0xb0)) return;  // BCS  → $B08E (LB08E)  ; $B086: B0 06
 };
 
+// — entry EB088 @cpu $B088 (phys $13088, 1 instr) —
+M[77960]=function EB088(cpu){
+  if(cpu.tr(0xc9)) return;  // CMP  #$28             ; $B088: C9 28
+};
+
 // — entry LB089 @cpu $B089 (phys $13089, 1 instr) —
 M[77961]=function LB089(cpu){
   if(cpu.tr(0x28)) return;  // PLP                   ; $B089: 28
@@ -30321,7 +30386,12 @@ M[79260]=function LB59C(cpu){
   if(cpu.tr(0xa9)) return;  // LDA  #$00             ; $B59C: A9 00
   if(cpu.tr(0x85)) return;  // STA  $29              ; $B59E: 85 29
   if(cpu.tr(0xbd)) return;  // LDA  $0448,x          ; $B5A0: BD 48 04
-  if(cpu.tr(0x10)) return;  // BPL  → $B5AD          ; $B5A3: 10 08
+  if(cpu.tr(0x10)) return;  // BPL  → $B5AD (LB5AD)  ; $B5A3: 10 08
+};
+
+// — entry LB5AD @cpu $B5AD (phys $135ad, 1 instr) —
+M[79277]=function LB5AD(cpu){
+  if(cpu.tr(0xb5)) return;  // LDA  $C1,x            ; $B5AD: B5 C1
 };
 
 // — entry LB5AE @cpu $B5AE (phys $135ae, 1 instr) —
@@ -32304,14 +32374,29 @@ M[82071]=function L8097(cpu){
   if(cpu.tr(0x20)) return;  // JSR  $8503            ; $809A: 20 03 85
 };
 
+// — entry E809D @cpu $809D (phys $1409d, 1 instr) —
+M[82077]=function E809D(cpu){
+  if(cpu.tr(0xae)) return;  // LDX  $0738            ; $809D: AE 38 07
+};
+
 // — entry E80A0 @cpu $80A0 (phys $140a0, 1 instr) —
 M[82080]=function E80A0(cpu){
   if(cpu.tr(0xca)) return;  // DEX                   ; $80A0: CA
 };
 
+// — entry E80A1 @cpu $80A1 (phys $140a1, 1 instr) —
+M[82081]=function E80A1(cpu){
+  if(cpu.tr(0xe0)) return;  // CPX  #$03             ; $80A1: E0 03
+};
+
 // — entry E80A3 @cpu $80A3 (phys $140a3, 1 instr) —
 M[82083]=function E80A3(cpu){
   if(cpu.tr(0xd0)) return;  // BNE  → $8097 (L8097)  ; $80A3: D0 F2
+};
+
+// — entry L80A5 @cpu $80A5 (phys $140a5, 1 instr) —
+M[82085]=function L80A5(cpu){
+  if(cpu.tr(0x4c)) return;  // JMP  $8167            ; $80A5: 4C 67 81
 };
 
 // — entry L80A8 @cpu $80A8 (phys $140a8, 1 instr) —
@@ -32328,6 +32413,11 @@ M[82089]=function L80A9(cpu){
 // — entry L80AB @cpu $80AB (phys $140ab, 1 instr) —
 M[82091]=function L80AB(cpu){
   if(cpu.tr(0xaa)) return;  // TAX                   ; $80AB: AA
+};
+
+// — entry L80AC @cpu $80AC (phys $140ac, 1 instr) —
+M[82092]=function L80AC(cpu){
+  if(cpu.tr(0xbd)) return;  // LDA  $8A00,x          ; $80AC: BD 00 8A
 };
 
 // — entry L80AE @cpu $80AE (phys $140ae, 1 instr) —
@@ -32839,6 +32929,11 @@ M[82433]=function L8201(cpu){
 // — entry L8204 @cpu $8204 (phys $14204, 1 instr) —
 M[82436]=function L8204(cpu){
   if(cpu.tr(0x60)) return;  // RTS                   ; $8204: 60
+};
+
+// — entry L8205 @cpu $8205 (phys $14205, 1 instr) —
+M[82437]=function L8205(cpu){
+  if(cpu.tr(0xde)) return;  // DEC  $074C,x          ; $8205: DE 4C 07
 };
 
 // — entry L8208 @cpu $8208 (phys $14208, 1 instr) —
@@ -35278,6 +35373,11 @@ M[84127]=function L889F(cpu){
 // — entry L88AD @cpu $88AD (phys $148ad, 1 instr) —
 M[84141]=function L88AD(cpu){
   if(cpu.tr(0x60)) return;  // RTS                   ; $88AD: 60
+};
+
+// — entry L88AE @cpu $88AE (phys $148ae, 1 instr) —
+M[84142]=function L88AE(cpu){
+  if(cpu.tr(0xbd)) return;  // LDA  $07C5,x          ; $88AE: BD C5 07
 };
 
 // — entry E88B1 @cpu $88B1 (phys $148b1, 1 instr) —
@@ -38164,6 +38264,11 @@ M[98997]=function E82B5(cpu){
   if(cpu.tr(0xae)) return;  // LDX  $0435            ; $82B5: AE 35 04
 };
 
+// — entry E82B8 @cpu $82B8 (phys $182b8, 1 instr) —
+M[99000]=function E82B8(cpu){
+  if(cpu.tr(0xdd)) return;  // CMP  $82C8,x          ; $82B8: DD C8 82
+};
+
 // — entry L82B9 @cpu $82B9 (phys $182b9, 4 instr) —
 M[99001]=function L82B9(cpu){
   if(cpu.tr(0xc8)) return;  // INY                   ; $82B9: C8
@@ -39249,6 +39354,11 @@ M[99718]=function E8586(cpu){
   if(cpu.tr(0x60)) return;  // RTS                   ; $8586: 60
 };
 
+// — entry L8587 @cpu $8587 (phys $18587, 1 instr) —
+M[99719]=function L8587(cpu){
+  if(cpu.tr(0xa9)) return;  // LDA  #$00             ; $8587: A9 00
+};
+
 // — entry L8588 @cpu $8588 (phys $18588, 1 instr) —
 M[99720]=function L8588(cpu){
   if(cpu.tr(0x00)) return;  // BRK                   ; $8588: 00
@@ -40043,6 +40153,11 @@ M[100352]=function L8800(cpu){
   if(cpu.tr(0x20)) return;  // JSR  $881B            ; $8800: 20 1B 88
 };
 
+// — entry E8803 @cpu $8803 (phys $18803, 1 instr) —
+M[100355]=function E8803(cpu){
+  if(cpu.tr(0x20)) return;  // JSR  $955A            ; $8803: 20 5A 95
+};
+
 // — entry L8805 @cpu $8805 (phys $18805, 2 instr) —
 M[100357]=function L8805(cpu){
   if(cpu.tr(0x95)) return;  // STA  $20,x            ; $8805: 95 20
@@ -40156,6 +40271,11 @@ M[100405]=function E8835(cpu){
 // — entry E8836 @cpu $8836 (phys $18836, 1 instr) —
 M[100406]=function E8836(cpu){
   if(cpu.tr(0xbd)) return;  // LDA  $884D,x          ; $8836: BD 4D 88
+};
+
+// — entry E8839 @cpu $8839 (phys $18839, 1 instr) —
+M[100409]=function E8839(cpu){
+  if(cpu.tr(0x85)) return;  // STA  $29              ; $8839: 85 29
 };
 
 // — entry L883A @cpu $883A (phys $1883a, 3 instr) —
@@ -42460,6 +42580,11 @@ M[103773]=function E955D(cpu){
 // — entry E955E @cpu $955E (phys $1955e, 1 instr) —
 M[103774]=function E955E(cpu){
   if(cpu.tr(0x0a)) return;  // ASL  a                ; $955E: 0A
+};
+
+// — entry E955F @cpu $955F (phys $1955f, 1 instr) —
+M[103775]=function E955F(cpu){
+  if(cpu.tr(0x85)) return;  // STA  $29              ; $955F: 85 29
 };
 
 // — entry L9560 @cpu $9560 (phys $19560, 2 instr) —
@@ -45564,6 +45689,11 @@ M[111480]=function LB378(cpu){
   if(cpu.tr(0xc9)) return;  // CMP  #$03             ; $B378: C9 03
 };
 
+// — entry EB37A @cpu $B37A (phys $1b37a, 1 instr) —
+M[111482]=function EB37A(cpu){
+  if(cpu.tr(0xf0)) return;  // BEQ  → $B37F          ; $B37A: F0 03
+};
+
 // — entry EB37C @cpu $B37C (phys $1b37c, 1 instr) —
 M[111484]=function EB37C(cpu){
   if(cpu.tr(0x4c)) return;  // JMP  $B5AF            ; $B37C: 4C AF B5
@@ -47219,6 +47349,11 @@ M[114634]=function LBFCA(cpu){
 
 // ================= bank7 (physical $1c000.., disasm base $C000) ================
 
+// — entry LC000 @cpu $C000 (phys $1c000, 1 instr) —
+M[114688]=function LC000(cpu){
+  if(cpu.tr(0x4c)) return;  // JMP  $E2E6            ; $C000: 4C E6 E2
+};
+
 // — entry LC001 @cpu $C001 (phys $1c001, 2 instr) —
 M[114689]=function LC001(cpu){
   if(cpu.tr(0xe6)) return;  // INC  $E2              ; $C001: E6 E2
@@ -48458,6 +48593,11 @@ M[115536]=function EC350(cpu){
 // — entry EC352 @cpu $C352 (phys $1c352, 1 instr) —
 M[115538]=function EC352(cpu){
   if(cpu.tr(0x18)) return;  // CLC                   ; $C352: 18
+};
+
+// — entry EC353 @cpu $C353 (phys $1c353, 1 instr) —
+M[115539]=function EC353(cpu){
+  if(cpu.tr(0x65)) return;  // ADC  $0D              ; $C353: 65 0D
 };
 
 // — entry LC354 @cpu $C354 (phys $1c354, 1 instr) —
@@ -56870,6 +57010,11 @@ M[125438]=function EE9FE(cpu){
   if(cpu.tr(0x85)) return;  // STA  $0C              ; $E9FE: 85 0C
 };
 
+// — entry LEA00 @cpu $EA00 (phys $1ea00, 1 instr) —
+M[125440]=function LEA00(cpu){
+  if(cpu.tr(0xa4)) return;  // LDY  $0B              ; $EA00: A4 0B
+};
+
 // — entry EEA02 @cpu $EA02 (phys $1ea02, 1 instr) —
 M[125442]=function EEA02(cpu){
   if(cpu.tr(0xae)) return;  // LDX  $04A7            ; $EA02: AE A7 04
@@ -56941,7 +57086,7 @@ M[125473]=function LEA21(cpu){
   if(cpu.tr(0xe6)) return;  // INC  $0C              ; $EA23: E6 0C
   if(cpu.tr(0xe6)) return;  // INC  $0B              ; $EA25: E6 0B
   if(cpu.tr(0xc6)) return;  // DEC  $1C              ; $EA27: C6 1C
-  if(cpu.tr(0xd0)) return;  // BNE  → $EA00          ; $EA29: D0 D5
+  if(cpu.tr(0xd0)) return;  // BNE  → $EA00 (LEA00)  ; $EA29: D0 D5
 };
 
 // — entry LEA2B @cpu $EA2B (phys $1ea2b, 1 instr) —
@@ -61288,6 +61433,11 @@ M[130124]=function EFC4C(cpu){
 // — entry EFC4F @cpu $FC4F (phys $1fc4f, 1 instr) —
 M[130127]=function EFC4F(cpu){
   if(cpu.tr(0x4c)) return;  // JMP  $FC2F            ; $FC4F: 4C 2F FC
+};
+
+// — entry EFC52 @cpu $FC52 (phys $1fc52, 1 instr) —
+M[130130]=function EFC52(cpu){
+  if(cpu.tr(0xad)) return;  // LDA  $BFFF            ; $FC52: AD FF BF
 };
 
 // — entry EFC55 @cpu $FC55 (phys $1fc55, 1 instr) —
