@@ -26,15 +26,25 @@
   CHR 图块 128KB、palette、以及被当数据读的码段（见 §4 的 830/489/2488 字节）属于
   资产/常量，转成 JS 数据表即可，运行时以数据形式存在。
 
-## 2. 阶段
-- M0（已完成，降级为 oracle/闸门基础设施）：自写 NES 全机 + jsnes 逐帧逐像素 byte-exact
-  对拍 + 输入带 + 覆盖率观测。**它的身份是 arcade-js 里 MAME 的角色，不再是交付物本身。**
-- M1：`tools/compile_prg.js` —— 6502→JS 真编译器。每指令发 JS 语句；分支/跳转→JS 控制流或
-  函数边界；操作数烘焙成立量；未定义码/KIL/自改码显式报错而非静默。产物 `game/gen/*.js`。
-  验收 = G1 的抹零实验 + 与 oracle 逐帧对拍。
-- M2：数据段/CHR → JS 数据表（`game/data/*.js`），运行时不再需要 .nes 文件（网络面板可证）。
-- M3：地道层改名/注释 + 每例程 equivalence 闸门 + `equivalence-debt.txt`；play.html 换成
-  编译产物驱动；hub 卡片与 README/LEDGER 措辞按新口径重写（不得再出现"byte-exact 所以完成"）。
+## 2. 阶段（2026-12-01 更新：M1/M2/M3 达成，G1 过闸；G2 挂账）
+- M0 ✅ oracle/闸门基础设施（自研全机+jsnes 对拍+输入带），身份=oracle 侧，非交付物。
+- M1 ✅ `tools/compile_prg.js` → `game/gen/dd2.prg.gen.js`：**每指令一函数**的编译产物
+  （29177 函数 / 39210 条展开 / 操作数字面量 / `c.edge()` 每指令边界采样中断与帧尾 /
+  静态流闭合补全 reset $FF85 中段等无标签入口 / `dd2.codeconst.gen.js` 编译期字节镜像
+  供抹零后助读取真值）。CPU 编译派发的硬约束：pc>=$8000 缺函数直接抛，**无解释器兜底**。
+- M2 ✅ `tools/gen_romdata.js` → 数据镜像（头+CHR+PRG 数据段，代码字节已抹 0xFF）。
+  `DD2.machineCompiled()`（bundle）+ `play.html` + `doubledragon_js/index.html` 全部
+  **零 .nes 请求**（puppeteer 网络面板实证 0 个 .nes 请求）。
+- M3 ✅（措辞部分待打磨）：可玩入口=hub"双截龙 II · JS"卡（doubledragon_js/index.html，
+  编译版）；旧手作版退 legacy.html 并挂横幅。README/本文件已按"运行时零 ROM 代码"口径重写。
+- G1 ✅ 抹零实验=常态化回归项：`machine_xcheck --compiled`（对照机 PRG 代码已抹除）
+  对 jsnes oracle：idle 3000 / script 3600 / fuzz 3600 / long 20000 / fuzz_long 20000
+  全部逐帧 CPU 状态+帧缓冲 0px 差异；`compile_diff`（编译 vs 裸解释器逐指令含 dataBus）
+  600 帧 + script 3600 + long 20000 零分歧。浏览器页面状态与 node 逐帧 RAM-hash 全等。
+- G2 ⏸ 地道层未做，全额挂账 `doubledragon_asm/tools/equivalence-debt.txt`；
+  下一步：挑例程组做用途命名改写 + 建 `tools/routine_equiv.js` 单例程闸门。
+- 生成链（改动后重跑顺序）：`tr_gen`（如需扩入口）→ `compile_prg` → `gen_romdata`
+  → `build_bundle`（同步两处 bundle）→ §4 全套回归。
 
 ## 3. M0 已验证事实（oracle 侧，仍然有效；核改动后要重跑）
 - 自研全机 vs jsnes v3：idle 3000 / script 3600 / fuzz 3600 / long 20000 / fuzz_long 20000 帧，

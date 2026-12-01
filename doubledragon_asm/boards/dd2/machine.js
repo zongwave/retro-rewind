@@ -80,6 +80,39 @@ class Machine {
       return mmc3.prg[(a-0x8000)>>13]*0x2000+(a&0x1FFF); };
     this.cpu.blockStop=()=>this.ppu.frameEnded;
   }
+  // 打开编译产物：游戏逻辑改由 tools/compile_prg.js 生成的 JS 驱动。
+  // 关键动作是把这台机器的 PRG **代码字节从内存里抹掉**（填 0xFF）：
+  // 抹完还能与 oracle（另一份完整 ROM 的 jsnes）逐帧一致，才证明执行的真的是 JS。
+  // 被当作数据读的字节（跳表/图块/常量表）不在抹除范围内——那是数据，不是程序。
+  enableCompiled(genPath,opts){
+    const M=typeof genPath==="string"?require(genPath):genPath;
+    const cc=!opts||!opts.codeConst?null:(Array.isArray(opts.codeConst)?opts.codeConst:require(opts.codeConst));
+    if(opts&&opts.codeConst){
+      this.bus.codeConst=Array.isArray(cc)?Int16Array.from(cc):
+        new Int16Array(this.romInfo.prg8k.length*8192).fill(-1).map((v,i)=>cc[i]!==undefined?cc[i]:-1);
+    }
+    let erased=0;
+    if(!opts||opts.erase!==false){
+      let ranges=opts&&opts.ranges;
+      if(!ranges||typeof ranges==="string"){
+        const fs=require("fs"), path=require("path");
+        ranges=JSON.parse(fs.readFileSync(typeof ranges==="string"?ranges:
+          path.join(__dirname,"../../game/gen/dd2.code.ranges.json"),"utf8"));
+      }
+      const prg8k=this.romInfo.prg8k;
+      for(const [s,e] of ranges){ let p=s;
+        while(p<e){ const b=p>>13, off=p&0x1FFF, endOff=Math.min(e-(b<<13),8192);
+          prg8k[b].fill(0xFF,off,endOff); erased+=endOff-off; p+=endOff-off; } }
+    }
+    this.erasedCodeBytes=erased;
+    this.mmc3.reloadPrg();                       // 当前窗口里的代码也一起变 0xFF
+    const mmc3=this.mmc3;
+    this.cpu.compiled=M; this.cpu.blocks=null; this.cpu.trInstr=0; this.cpu.intInstr=0;
+    if(!this.cpu.physOf) this.cpu.physOf=(a)=>{ if(a<0x8000) return -1;
+      return mmc3.prg[(a-0x8000)>>13]*0x2000+(a&0x1FFF); };
+    this.cpu.blockStop=()=>this.ppu.frameEnded;
+    return {functions:Object.keys(M).length, erased};
+  }
   setButtons(c,bits){ this.bus.setButtons(c,bits); }
   frame(){
     const cpu=this.cpu, ppu=this.ppu;

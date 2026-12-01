@@ -29,6 +29,26 @@ ROM → JS 逐指令转写 + 自研全机模拟器，以 jsnes v3 为 golden ora
   在游戏根目录起静态服务器后打开 `/doubledragon_asm/play.html`）。
 - `tapes/` — 输入带（脚本带 + 种子 fuzz 带）；`tools/make_tapes.js` 可再生成。
 
+## 编译层（M1/M2：游戏逻辑 = 生成的 JS，运行时零 ROM 代码）
+- `tools/compile_prg.js` → `game/gen/`：
+  - `dd2.prg.gen.js` — **每条 6502 指令一个 JS 函数**（29177 个），操作数/地址/分支偏移
+    全是字面量，运行期不取指、不译码；中断/帧尾在每条指令边界经 `c.edge()` 采样，
+    与逐指令执行的 oracle 同一语义。入口集做**静态流闭合**（块落穿/分支目标/JSR 返回，
+    覆盖 reset $FF85 中段这类反汇编无标签、动态轨迹抓不到的入口）。
+  - `dd2.codeconst.gen.js` — 被编译代码字节的编译期常量镜像：内存镜像抹掉这些字节后，
+    RTS 尾随助读等仍从这里取真值（数据，不是程序）。
+  - `dd2.code.ranges.json` — 被编译的代码字节区间（抹零实验的抹除清单，58869 字节）。
+- `tools/gen_romdata.js` → `game/gen/dd2.romdata.gen.js` — **数据镜像**（NES 头+CHR+PRG 数据段，
+  代码字节已抹成 0xFF）。页面据此做到零 .nes 请求（M2）。
+- `boards/dd2/machine.js enableCompiled()` — 装编译产物 + 抹除内存镜像里的 PRG 代码段。
+  **抹零即实验**：`machine_xcheck --compiled` 的对照机（本机）里 PRG 代码根本不存在，
+  仍与跑真 ROM 的 jsnes 逐帧逐像素一致 ⇒ 执行的是 JS，不是 ROM。
+- `tools/compile_diff.js` — 编译产物 vs 裸解释器**逐指令**差分（含数据总线电平），
+  默认抹零；跑 600 帧/输入带定位语义偏差用。
+- `play.html` / `../doubledragon_js/index.html` — 编译版可玩页（`node tools/build_bundle.js`
+  重打包并同步两处）。
+- 旧"翻译层"(`translated/`+`tr_render`) 保留为 oracle 侧的分析/对照设施，不是交付物。
+
 ## 验收判据（全绿才算数）
 ```
 node _tests/_klaus6502.js                              # accesses=96241367
@@ -38,6 +58,12 @@ node tools/machine_xcheck.js 3600 --buf --tape tapes/tape_script.json
 node tools/machine_xcheck.js 3600 --buf --tape tapes/tape_fuzz.json
 node tools/machine_xcheck.js 20000 --buf --tape tapes/tape_long.json
 node tools/machine_xcheck.js 20000 --buf --tape tapes/tape_fuzz_long.json
+node tools/machine_xcheck.js 3000 --buf --compiled
+node tools/machine_xcheck.js 3600 --buf --compiled --tape tapes/tape_script.json
+node tools/machine_xcheck.js 3600 --buf --compiled --tape tapes/tape_fuzz.json
+node tools/machine_xcheck.js 20000 --buf --compiled --tape tapes/tape_long.json
+node tools/machine_xcheck.js 20000 --buf --compiled --tape tapes/tape_fuzz_long.json
+node tools/compile_diff.js 600          # 逐指令（含 dataBus），默认抹零
 # 以上各加 --translated 再跑一遍：tr% 99.9 且仍 byte-exact
 # 再加 --rendered：由 generated JS 函数(translated/js/banks.gen.js)驱动，仍 byte-exact
 # 改核后重新采入口：跑长带加 --dump-entries，再 node tools/tr_gen.js && node tools/tr_render.js

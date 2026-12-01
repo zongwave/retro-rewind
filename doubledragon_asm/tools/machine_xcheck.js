@@ -29,6 +29,12 @@ const ours=new Machine(romBuf);
 const trOn=process.argv.includes("--translated");
 if(trOn) ours.enableTranslated(require("path").join(__dirname,"../translated/blocks.json"),
   process.argv.includes("--rendered")?{rendered:require("path").join(__dirname,"../translated/js/banks.gen.js")}:null);
+const cmpOn=process.argv.includes("--compiled");
+const noErase=process.argv.includes("--no-erase");
+if(cmpOn){ const r=ours.enableCompiled(require("path").join(__dirname,"../game/gen/dd2.prg.gen.js"),
+    {codeConst:require("path").join(__dirname,"../game/gen/dd2.codeconst.gen.js"),
+     ranges:require("path").join(__dirname,"../game/gen/dd2.code.ranges.json"), erase:!noErase});
+  console.log("compiled mode:",r.functions,"JS 函数, 抹除 PRG 代码字节",r.erased); }
 const dumpEnt=process.argv.includes("--dump-entries");
 if(dumpEnt) ours.cpu.traceEntries={};
 
@@ -84,6 +90,8 @@ if(wantBuf&&fails===0){
 }
 if(trOn){ const t=ours.cpu.trInstr, i=ours.cpu.intInstr;
   console.log(`translated instrs executed: ${t} / ${t+i} (${(100*t/(t+i)).toFixed(1)}%)`); }
+if(cmpOn){ const e=ours.cpu.cmpEdges, i=ours.cpu.intInstr;
+  console.log(`编译 JS 执行的指令≈${e} 解释器(RAM 存根) ${i}  编译块 ${ours.cpu.cmpBlocks}`); }
 if(dumpEnt){ const entPath=path.join(__dirname,"../translated/dyn_entries.json");
   let merged={}; try{ merged=JSON.parse(fs.readFileSync(entPath,"utf8")).entries||{}; }catch(e){}
   Object.assign(merged,ours.cpu.traceEntries);

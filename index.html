@@ -279,7 +279,7 @@
         </svg>
       </div>
       <h2>双截龙 II · JS</h2>
-      <div class="desc">纯 JS 自主复刻 + 真机素材（英雄/敌人图集 + 街道关背景直接采自原 ROM）：双人、刀鞭枪、6 敌、4 关与 Willy。</div>
+      <div class="desc">arcade-js 路线复刻：PRG 全部 39210 条 6502 指令编译成 29177 个真 JS 函数（操作数是字面量），页面零 .nes 请求；与 jsnes 跑原 ROM 逐帧对拍 2 万帧 0 像素差。旧手作原型见 legacy.html。</div>
       <div class="go">进入游戏 →</div>
     </a>
     <a class="card small" href="./doubledragon_asm/play.html">
@@ -291,7 +291,7 @@
         </svg>
       </div>
       <h2>双截龙 II · ROM→JS 逐指令</h2>
-      <div class="desc">arcade-js 路线：自研 6502+MMC3+2C02+APU 全机跑原 ROM，boot 到关卡 2 万帧与 jsnes oracle 逐帧/逐像素 byte-exact，输入带回归 + 翻译台账（LEDGER）。</div>
+      <div class="desc">工程视图：自研 6502+MMC3+2C02+APU 全机 + ROM→JS 编译层。游戏逻辑由生成的 JS 驱动（镜像中 PRG 代码字节已抹除），与 jsnes oracle 五带 2 万帧逐像素 byte-exact；输入带回归 + 翻译台账（LEDGER）。</div>
       <div class="go">进入游戏 →</div>
     </a>
 

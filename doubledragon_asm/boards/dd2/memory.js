@@ -35,6 +35,7 @@ class Bus {
     this.resetPending=false;
     // DMA unit state
     this.dmaNeedHalt=false; this.dmcDmaRunning=false; this.dmcDmaAbort=false;
+    this.codeConst=null;   // Int16Array(phys)->code byte | -1，由 machine.enableCompiled() 装上
     this.dmcNeedDummy=false; this.oamDmaRunning=false; this.oamDmaPage=0;
     this.abortedDmaCycle=-1; this.lastDmaEndCycle=-1; this._lastDmaReadAddr=0;
     // controllers
@@ -52,7 +53,13 @@ class Bus {
     }
   }
   // ------------------------------------------------------------------ bus
-  read(addr){
+  // constVal：编译产物(游戏已编译成 JS)用的"指令流常量替换"通道。
+  // 6502 取指周期（操作数助读周期、隐含指令的尾随 PC 助读）在总线上是真的发生
+  // 一次读——周期数、APU/PPU 推进、数据总线电平都得照旧；但字节值不再从内存镜像取，
+  // 而是由编译期已知的常量（JS 里的字面量/常量表）提供。这样"代码被抹成 0xFF"
+  // 也照样逐帧复现：驱动执行的只有生成的 JS，内存里那片 PRG 不再是程序。
+  // 未提供 constVal 时行为与旧实现逐字节一致（对拍基线不受影响）。
+  read(addr,constVal){
     if(this.dmaNeedHalt) this._runDma(addr);
     this.cycles++;
     if(this.cycles>=this.apu.nextEventCycle) this.apu.catchUp(this.cycles);
@@ -60,8 +67,14 @@ class Bus {
     if(addr<0x2000){
       value=this.dataBus=this.mem[addr&0x7ff];
     } else if(addr>=0x8000){
-      // MMC3 copies PRG banks into mem, so reads don't reach the mapper.
-      value=this.dataBus=this.mem[addr];
+      if(constVal!==undefined) value=this.dataBus=constVal&0xFF;
+      else{
+        // MMC3 copies PRG banks into mem, so reads don't reach the mapper.
+        let v=this.mem[addr];
+        if(this.codeConst){ const cc=this.codeConst[this.mmc3.prg[(addr-0x8000)>>13]*0x2000+(addr&0x1FFF)];
+          if(cc>=0) v=cc; }
+        value=this.dataBus=v;
+      }
     } else if(addr===0x4015){
       // Internal to the 2A03: doesn't update the external data bus.
       value=this._regLoad(addr);

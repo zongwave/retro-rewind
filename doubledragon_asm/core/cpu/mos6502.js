@@ -57,6 +57,9 @@ class Cpu{
     this.pendingNmi=false;this.pendingIrq=false;this.dataBus=0;
     // translated-block fast path (wired by machine; null = pure interpreter)
     this.blocks=null;this.physOf=null;this.blockStop=null;this.trInstr=0;this.intInstr=0;this.blockHits=null;this.traceEntries=null;
+    // 编译产物路径（tools/compile_prg.js 生成的 JS 游戏逻辑）：非 null 时 pc>=$8000
+    // 一律由生成的函数执行，**没有解释器兜底**，缺函数直接抛。
+    this.compiled=null;this.cmpEdges=0;this.cmpBlocks=0;
     this.onEnd=null;this.onTakenBranch=null;this.hijackNmi=null;this.releaseIrq=null;
   }
   get status(){ return 0x20|(this.n?0x80:0)|(this.v?0x40:0)|(this.d?8:0)|(this.b?0x10:0)|(this.i?4:0)|(this.z?2:0)|(this.c?1:0); }
@@ -67,6 +70,10 @@ class Cpu{
   read(a){ this.accesses++; this.dataBus=this.bus.read(a&0xFFFF)&0xFF; return this.dataBus; }
   write(a,v){ this.accesses++; this.dataBus=v&0xFF; this.bus.write(a&0xFFFF,this.dataBus); }
   fetch(){ const v=this.read(this.pc); this.pc=(this.pc+1)&0xFFFF; return v; }
+  // 编译产物专用：同一个取指周期（accesses/数据总线/PPU 点距一样），但字节值来自
+  // 编译期常量而不是内存镜像。游戏编译成 JS 后，指令的操作数就是 JS 里的字面量。
+  readConst(a,v){ this.accesses++; this.dataBus=this.bus.read(a&0xFFFF,v)&0xFF; return this.dataBus; }
+  fetchConst(v){ const x=this.readConst(this.pc,v); this.pc=(this.pc+1)&0xFFFF; return x; }
   push(v){ this.write(0x100|this.sp,v); this.sp=(this.sp-1)&0xFF; }
   pull(){ this.sp=(this.sp+1)&0xFF; return this.read(0x100|this.sp); }
   nz(v){ v&=0xFF; this.z=v?0:1; this.n=v>>7; }
@@ -144,6 +151,17 @@ class Cpu{
       this.postInterrupt=true; return; }
     if(this.pendingNmi||this.pendingIrq){ this.pendingNmi=this.pendingIrq=false;
       this.interruptSequence(0xFFFE,false); return; }
+    if(this.compiled){
+      if(this.pc>=0x8000){
+        const ph=this.physOf(this.pc);
+        const fn=ph>=0?this.compiled[ph]:null;
+        if(!fn) throw new Error("compiled mode: pc$"+this.pc.toString(16)+
+          " (phys "+(ph<0?"ram":ph)+") 没有对应的编译产物——不允许退回解释器执行 ROM");
+        this.cmpBlocks++; fn(this); return;
+      }
+      // pc<0x8000：游戏启动时自己写进 RAM 的存根（$07F0 STA $4000 / $07F3 RTS），
+      // 没有 ROM 字节可编译，按设计留在解释器路径。
+    }
     if(this.blocks){
       const ph=this.physOf(this.pc);
       const blk=ph>=0?this.blocks[ph]:null;
@@ -175,6 +193,11 @@ class Cpu{
     if(this.onEnd) this.onEnd();
     return this.crashed||this.pendingIrq||this.pendingNmi||(this.blockStop?this.blockStop():false);
   }
+
+  // 编译块的指令间边界：与解释器 runBlock 完全同一顺序——
+  // 先补 onEnd（机器在这里采样中断），再看中断/崩溃/帧结束。
+  edge(){ this.cmpEdges++; if(this.onEnd)this.onEnd();
+    return this.crashed||this.pendingNmi||this.pendingIrq||(this.blockStop&&this.blockStop()); }
 
   runBlock(blk){
     for(let k=0;k<blk.length;k++){
