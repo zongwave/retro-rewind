@@ -147,7 +147,8 @@ class Cpu{
     if(this.blocks){
       const ph=this.physOf(this.pc);
       const blk=ph>=0?this.blocks[ph]:null;
-      if(blk){ if(this.blockHits&&!this.blockHits[ph]) this.blockHits[ph]=1; else if(this.blockHits) this.blockHits[ph]++; this.runBlock(blk); return; }
+      if(blk){ if(this.blockHits&&!this.blockHits[ph]) this.blockHits[ph]=1; else if(this.blockHits) this.blockHits[ph]++;
+        if(typeof blk==="function") blk(this); else this.runBlock(blk); return; }
       if(this.traceEntries&&ph>=0) this.traceEntries[ph]=1;
     }
     this.intInstr++;
@@ -160,6 +161,21 @@ class Cpu{
   // (tools/tr_gen.js). Executes the exact opcode bytes the interpreter would
   // fetch at these physical PRG offsets; stops like a single step() boundary:
   // pending interrupt, frame end, crash, or block end.
+  // Entry point used by the generated transliterated JS functions
+  // (translated/js/banks.gen.js, tools/tr_render.js; named `tr` because `x`
+  // is taken by the X register): execute exactly the
+  // instruction whose opcode byte is `op`, with the same bus access sequence
+  // the interpreter would perform. Returns true when the enclosing block must
+  // stop (pending interrupt, frame end, crash) - mirroring one step() boundary.
+  tr(op){
+    const f=this.fetch();
+    if(f!==op){ this.crashed=true; this.blockMismatch="pc$"+((this.pc-1)&0xFFFF).toString(16)+" want "+op+" got "+f; return true; }
+    this.exec(MNP[op],MDP[op],op);
+    this.trInstr++;
+    if(this.onEnd) this.onEnd();
+    return this.crashed||this.pendingIrq||this.pendingNmi||(this.blockStop?this.blockStop():false);
+  }
+
   runBlock(blk){
     for(let k=0;k<blk.length;k++){
       const op=this.fetch();

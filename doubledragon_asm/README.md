@@ -15,6 +15,9 @@ ROM → JS 逐指令转写 + 自研全机模拟器，以 jsnes v3 为 golden ora
 - `tools/ledger.js` → `LEDGER.md` — 翻译台账 + 运行时命中证据。
 - `translated/dyn_entries.json` — 运行时发现的块入口（`machine_xcheck --dump-entries`
   采集，回灌 `tr_gen.js` 再生成），把翻译执行覆盖从 ~85% 推到 99.9%。
+- `tools/tr_render.js` → `translated/js/banks.gen.js` — 把翻译块渲染成**可读 JS 函数**
+  （每条指令一行，带反汇编注释；语义在 `cpu.tr(op)`）。xcheck `--rendered` 让游戏
+  直接由这些生成的函数驱动，仍与 oracle byte-exact。
 - `play.html` + `dd2-bundle.js` — 浏览器可玩壳（`node tools/build_bundle.js` 重打包；
   在游戏根目录起静态服务器后打开 `/doubledragon_asm/play.html`）。
 - `tapes/` — 输入带（脚本带 + 种子 fuzz 带）；`tools/make_tapes.js` 可再生成。
@@ -29,6 +32,7 @@ node tools/machine_xcheck.js 3600 --buf --tape tapes/tape_fuzz.json
 node tools/machine_xcheck.js 20000 --buf --tape tapes/tape_long.json
 node tools/machine_xcheck.js 20000 --buf --tape tapes/tape_fuzz_long.json
 # 以上各加 --translated 再跑一遍：翻译块执行覆盖 99.9% 且仍 byte-exact
+# 再加 --rendered：由 generated JS 函数(translated/js/banks.gen.js)驱动，仍 byte-exact
 # 改核后重新采入口：跑长带加 --dump-entries，再 node tools/tr_gen.js 重生成
 ```
 

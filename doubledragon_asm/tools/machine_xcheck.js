@@ -27,7 +27,8 @@ const nes=new jsnes.NES({emulateSound:false});
 nes.loadROM(romBuf.toString("binary"));
 const ours=new Machine(romBuf);
 const trOn=process.argv.includes("--translated");
-if(trOn) ours.enableTranslated(require("path").join(__dirname,"../translated/blocks.json"));
+if(trOn) ours.enableTranslated(require("path").join(__dirname,"../translated/blocks.json"),
+  process.argv.includes("--rendered")?{rendered:require("path").join(__dirname,"../translated/js/banks.gen.js")}:null);
 const dumpEnt=process.argv.includes("--dump-entries");
 if(dumpEnt) ours.cpu.traceEntries={};
 

@@ -65,8 +65,15 @@ class Machine {
   }
   // Enable the translated-block fast path from translated/blocks.json
   // (keyed by physical PRG offset). Dispatch is by current bank mapping.
-  enableTranslated(blocksPath){
+  enableTranslated(blocksPath,opts){
     const blocks=JSON.parse(require("fs").readFileSync(blocksPath,"utf8"));
+    if(opts&&opts.rendered){
+      // Replace the opcode-array blocks with the generated transliterated JS
+      // functions (translated/js/banks.gen.js); byte-identical semantics,
+      // machine_xcheck proves it against the oracle.
+      const fns=require(opts.rendered);
+      for(const k in blocks) if(typeof fns[k]==="function") blocks[k]=fns[k];
+    }
     this.cpu.blocks=blocks;
     const mmc3=this.mmc3;
     this.cpu.physOf=(a)=>{ if(a<0x8000) return -1;
