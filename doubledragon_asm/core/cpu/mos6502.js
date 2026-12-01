@@ -1,14 +1,27 @@
 "use strict";
-/* NMOS 6502 (2A03) core — written from spec for the DD2 arcade-js-style port.
- * Bus contract: bus.read(addr)/bus.write(addr,val), exactly one call per bus
- * access (dummy reads included, NMOS patterns). The machine advances the PPU
- * from CPU access count (+3 dots/access), jsnes-style. Verified by Klaus
- * Dormann's 6502_functional_test.bin via _tests/_klaus6502.js.
- * Undocumented opcodes: functional subset; KIL sets crashed; quirks
- * (AHX phantom bytes, ARR/AXS flag edges) simplified — see README "known gaps". */
-
-// 256-entry explicit spec: "mnem,mode". modes:
-// m=imp i=imm z=zp X=zpx Y=zpy a=abs A=abx B=aby I=(zp,x) J=(zp),y r=rel c=acc p=(ind)
+/* NMOS 6502 (2A03) core — jsnes-cycle-parallel model.
+ *
+ * Bus contract: exactly one bus.read/bus.write call per 2A03 cycle, with the
+ * *same access sequence* as the golden oracle (jsnes v3 emulate()): implied
+ * opcodes end with a discarded read of PC; zp,x/y do a dummy read of the
+ * unindexed base; abs,x/y and (zp),y do a fixup dummy on page-cross or store;
+ * RMW reads, writes back the old byte, then writes the new one; JSR/RTS/RTI/
+ * PLA/PLP carry their stack dummies; branches do their taken/cross dummies.
+ * The machine derives all PPU/APU timing from these calls (+3 dots per
+ * access), so access-count parity with the oracle IS the timing contract.
+ *
+ * Flag/ALU semantics are the Klaus-Dormann-verified logic from the hwref core
+ * (see mos6502_hwref.js, still green on _tests/_klaus6502.js semantics); only
+ * the bus choreography and the jsnes-defined undocumented-op quirks
+ * (ARR's C/V, ALR, ANE mask) follow the oracle here.
+ *
+ * Interrupts: the machine owns the two-generation NMI/IRQ sampling
+ * (prevNeedNmi/prevRunIrq, cycle-end). At instruction end it calls
+ * cpu.onEnd() and may set cpu.pendingNmi/pendingIrq; the next step() runs
+ * the 7-cycle interrupt sequence (2 dummy fetches, PC/status pushes with
+ * NMI hijack, vector reads). Taken branches call cpu.onTakenBranch() so the
+ * machine can implement the "branch swallows a fresh IRQ" quirk.
+ */
 const SPEC=`brk,m ora,I kil,m slo,I nop,z ora,z asl,z slo,z php,m ora,i asl,c anc,i nop,a ora,a asl,a slo,a
 bpl,r ora,J kil,m slo,J nop,X ora,X asl,X slo,X clc,m ora,B nop,m nop,B nop,A ora,A asl,A slo,A
 jsr,a and,I kil,m rla,I bit,z and,z rol,z rla,z plp,m and,i rol,c anc,i bit,a and,a rol,a rla,a
@@ -26,63 +39,70 @@ bne,r cmp,J nop,i dcp,J nop,X cmp,X dec,X dcp,X cld,m cmp,B nop,m nop,B nop,A cm
 cpx,i sbc,I nop,i isb,I cpx,z sbc,z inc,z isb,z inx,m sbc,i nop,m isb,i cpx,a sbc,a inc,a isb,a
 beq,r sbc,J nop,i isb,J nop,X sbc,X inc,X isb,X sed,m sbc,B nop,m isb,B nop,A sbc,A inc,A isb,B
 `;
-
 const T=SPEC.split(/\n/).flatMap(r=>r.trim().split(/\s+/)).filter(Boolean);
 if(T.length!==256) throw new Error("SPEC must have 256 entries, got "+T.length);
 
-class Cpu {
+const WR=new Set(["sta","stx","sty","sax","asl","lsr","rol","ror","dec","inc",
+  "slo","sre","rla","rra","dcp","isb","sha","shx","shy","las"]);
+
+class Cpu{
   constructor(bus){
     this.bus=bus;
-    this.a=0;this.x=0;this.y=0;this.sp=0xFD;this.pc=0;
-    this.c=1;this.z=1;this.i=1;this.d=0;this.v=0;this.n=1;
-    this.accesses=0;this.cycles=0;this.crashed=false;
-    this.irqLine=false;this.nmiPending=false;this.dataBus=0;this._cross=false;
+    this.a=0;this.x=0;this.y=0;this.sp=0;this.pc=0;
+    this.c=0;this.z=1;this.i=1;this.d=0;this.v=0;this.n=0;
+    this.accesses=0;this.crashed=false;this.resetPending=false;
+    this.pendingNmi=false;this.pendingIrq=false;this.dataBus=0;
+    this.onEnd=null;this.onTakenBranch=null;this.hijackNmi=null;this.releaseIrq=null;
   }
   get status(){ return 0x20|(this.n?0x80:0)|(this.v?0x40:0)|(this.d?8:0)|(this.i?4:0)|(this.z?2:0)|(this.c?1:0); }
   set status(s){ this.c=s&1;this.z=s&2?1:0;this.i=s&4?1:0;this.d=s&8?1:0;this.v=s&0x40?1:0;this.n=s&0x80?1:0; }
-  reset(){ this.sp=0xFD; this.i=1; this.d=0; this.pc=this.vec(0xFFFC); }
-  nmi(){ this.nmiPending=true; }
-  setIRQ(v){ this.irqLine=!!v; }
 
-  read(a){ a&=0xFFFF; this.accesses++; this.cycles++; return this.dataBus=this.bus.read(a)&0xFF; }
-  write(a,v){ a&=0xFFFF; this.accesses++; this.cycles++; this.dataBus=v&0xFF; this.bus.write(a,v&0xFF); }
-  vec(a){ const lo=this.read(a); const hi=this.read(a+1); return (hi<<8)|lo; }
+  read(a){ this.accesses++; this.dataBus=this.bus.read(a&0xFFFF)&0xFF; return this.dataBus; }
+  write(a,v){ this.accesses++; this.dataBus=v&0xFF; this.bus.write(a&0xFFFF,this.dataBus); }
   fetch(){ const v=this.read(this.pc); this.pc=(this.pc+1)&0xFFFF; return v; }
-  fetch16(){ const lo=this.fetch(); return (this.fetch()<<8)|lo; }
   push(v){ this.write(0x100|this.sp,v); this.sp=(this.sp-1)&0xFF; }
   pull(){ this.sp=(this.sp+1)&0xFF; return this.read(0x100|this.sp); }
-  push16v(v){ this.push(v>>8); this.push(v&0xFF); }
-  pull16v(){ const lo=this.pull(); return (this.pull()<<8)|lo; }
   nz(v){ v&=0xFF; this.z=v?0:1; this.n=v>>7; }
 
-  ea(mode){
-    switch(mode){
-      case 'i': return this.fetch();
+  // ea(mode, write) -> effective address, performing the oracle's addressing
+  // bus cycles. _cross flags a page crossing for load-cycle purposes.
+  ea(md,w){
+    switch(md){
       case 'z': return this.fetch();
-      case 'X': return (this.fetch()+this.x)&0xFF;
-      case 'Y': return (this.fetch()+this.y)&0xFF;
-      case 'a': return this.fetch16();
-      case 'A': { const b=this.fetch16(), a=(b+this.x)&0xFFFF; this._cross=(a&0xFF00)!==(b&0xFF00); if(this._cross)this.read((b&0xFF00)|(a&0xFF)); return a; }
-      case 'B': { const b=this.fetch16(), a=(b+this.y)&0xFFFF; this._cross=(a&0xFF00)!==(b&0xFF00); if(this._cross)this.read((b&0xFF00)|(a&0xFF)); return a; }
-      case 'I': { const p=(this.fetch()+this.x)&0xFF; this.read(p); const lo=this.read(p), hi=this.read((p+1)&0xFF); return (hi<<8)|lo; }
-      case 'J': { const p=this.fetch(); this.read(p); const lo=this.read(p), hi=this.read((p+1)&0xFF); const b=(hi<<8)|lo, a=(b+this.y)&0xFFFF; this._cross=(a&0xFF00)!==(b&0xFF00); if(this._cross)this.read((b&0xFF00)|(a&0xFF)); return a; }
-      case 'r': { let o=this.fetch(); if(o>127)o-=256; this._brTarget=(this.pc+o)&0xFFFF; this._brCross=((this._brTarget>>8)!==(this.pc>>8)); return o; }
+      case 'X': { const b=this.fetch(); this.read(b); return (b+this.x)&0xFF; }
+      case 'Y': { const b=this.fetch(); this.read(b); return (b+this.y)&0xFF; }
+      case 'a': { const lo=this.fetch(); return (this.fetch()<<8)|lo; }
+      case 'A': case 'B': {
+        const lo=this.fetch(), hi=this.fetch(), base=(hi<<8)|lo;
+        const a=(base+(md==='A'?this.x:this.y))&0xFFFF;
+        this._cross=((a&0xFF00)!==(base&0xFF00));
+        if(this._cross||w) this.read((base&0xFF00)|(a&0xFF));
+        return a;
+      }
+      case 'I': { const z=this.fetch(); this.read(z); const p=(z+this.x)&0xFF;
+        const lo=this.read(p); return (this.read((p+1)&0xFF)<<8)|lo; }
+      case 'J': { const p=this.fetch(); const lo=this.read(p); const hi=this.read((p+1)&0xFF);
+        const base=(hi<<8)|lo, a=(base+this.y)&0xFFFF;
+        this._cross=((a&0xFF00)!==(base&0xFF00));
+        if(this._cross||w) this.read((base&0xFF00)|(a&0xFF));
+        return a; }
       default: return 0;
     }
   }
-  opnd(md){ return md==='i'?this.fetch():this.read(this.ea(md)); }
+  opnd(md){ return md==='i'?this.fetch():this.read(this.ea(md,false)); }
+  rmw(md){ const a=this.ea(md,true); const v=this.read(a); this.write(a,v);
+    const F=this._rmwFn; const nv=F(v); this.write(a,nv); return nv; }
 
-  interrupt(vec,brk){ this.push16v(this.pc); this.push(this.status|(brk?0x10:0)|0x20); this.i=1; this.d=0; this.pc=this.vec(vec); }
-  rmw(a,fn){ const v0=this.read(a); this.write(a,v0); const v=fn(v0); this.write(a,v); return v; }
-
-  adc(v){ if(this.d){ const a0=this.a; this.a0=a0; let lo=(this.a&0xF)+(v&0xF)+this.c, hi=(this.a>>4)+(v>>4);
+  adc(v){ if(this.d){ const a0=this.a; let lo=(this.a&0xF)+(v&0xF)+this.c, hi=(this.a>>4)+(v>>4);
       if(lo>9){hi++;lo+=6;} if(hi>9)hi+=6; this.c=hi>0xF?1:0;
-      this.a=((hi<<4)|(lo&0xF))&0xFF; this.v=((~(this.a0^v)&(this.a0^this.a))>>7)&1; this.nz(this.a); return; }
+      this.a=((hi<<4)|(lo&0xF))&0xFF;
+      this.v=((~(a0^v)&(a0^this.a))>>7)&1; this.nz(this.a); return; }
     const t=this.a+v+this.c; this.c=t>255?1:0;
     this.v=((~(this.a^v)&(this.a^(t&0xFF)))>>7)&1; this.a=t&0xFF; this.nz(this.a); }
-  sbc(v){ if(this.d){ let lo=(this.a&0xF)-(v&0xF)-(1-this.c), hi=(this.a>>4)-(v>>4);
+  sbc(v){ if(this.d){ const a0=this.a; let lo=(this.a&0xF)-(v&0xF)-(1-this.c), hi=(this.a>>4)-(v>>4);
       if(lo<0){lo+=10;hi--;} let cc; if(hi<0){hi+=10;cc=0;}else cc=1;
-      this.a=((hi<<4)|lo)&0xFF; this.c=cc; this.nz(this.a); return; }
+      this.a=((hi<<4)|lo)&0xFF; this.c=cc;
+      this.v=(((a0^v)&(a0^this.a))>>7)&1; this.nz(this.a); return; }
     const t=this.a+(~v&0xFF)+this.c; this.c=t>255?1:0;
     this.v=(((this.a^v)&(this.a^(t&0xFF)))>>7)&1; this.a=t&0xFF; this.nz(this.a); }
   cmp(r,v){ this.c=r>=v?1:0; this.nz(r-v); }
@@ -91,52 +111,63 @@ class Cpu {
   rol(v){ const c=this.c; this.c=v>>7; v=((v<<1)|c)&0xFF; this.nz(v); return v; }
   ror(v){ const c=this.c; this.c=v&1; v=(v>>1)|(c<<7); this.nz(v); return v; }
 
-  step(){
-    if(this.crashed) return 4;
-    if(this.nmiPending){ this.nmiPending=false; this.read(this.pc); this.read(this.pc); this.interrupt(0xFFFA,false); return 7; }
-    if(this.irqLine&&!this.i){ this.read(this.pc); this.read(this.pc); this.interrupt(0xFFFE,false); return 7; }
-    const op=this.fetch(), e=T[op], cm=e.indexOf(',');
-    this._cross=false;
-    return this.exec(op,e.slice(0,cm),e[cm+1]);
+  interruptSequence(vector,isBrk){
+    if(!isBrk){ this.read(this.pc); this.read(this.pc); }
+    this.push(this.pc>>8); this.push(this.pc&0xFF);
+    if(this.hijackNmi&&this.hijackNmi()){ vector=0xFFFA; }
+    else if(!isBrk&&this.releaseIrq) this.releaseIrq();
+    this.push((this.status&0xcf)|(isBrk?0x30:0x20));
+    this.i=1;
+    const lo=this.read(vector); const hi=this.read(vector+1);
+    this.pc=(hi<<8)|lo;
+    this.postInterrupt=true; // machine clears prevNeedNmi/prevRunIrq
   }
-  branch(cond){ const off=this.ea('r'); if(!cond){ this.read(this.pc); return 2; }
-    this.pc=this._brTarget; this.cycles++; if(this._brCross)this.cycles++; this.read(this.pc); return 3; }
 
-  // load/store/alu base cycles for non-acc/imm modes
-  lc(md){ if(md==='a')return 4; if(md==='A'||md==='B'||md==='J')return this._cross?5:4; if(md==='I')return 6; return 4; }
+  step(){
+    if(this.crashed) return 0;
+    if(this.resetPending){ this.resetPending=false; this.sp=0;
+      this.read(0x100|this.sp); this.sp=(this.sp-1)&0xFF;
+      this.read(0x100|this.sp); this.sp=(this.sp-1)&0xFF;
+      this.read(0x100|this.sp); this.sp=(this.sp-1)&0xFF;
+      const lo=this.read(0xFFFC); const hi=this.read(0xFFFD);
+      this.pc=(hi<<8)|lo; this.i=1;
+      this.postInterrupt=true; return; }
+    if(this.pendingNmi||this.pendingIrq){ this.pendingNmi=this.pendingIrq=false;
+      this.interruptSequence(0xFFFE,false); return; }
+    const op=this.fetch(), e=T[op], cm=e.indexOf(','), mn=e.slice(0,cm), md=e[cm+1];
+    this.exec(mn,md,op);
+    if(this.onEnd) this.onEnd();
+  }
 
-  exec(op,mn,md){
-    if(md==='i'){ // one accessor helper for plain loads via ea not used; LD handles i
-      const LD=(r)=>{ const v=this.fetch(); r(v); this.nz(v); this.cycles++; return 2; };
-      switch(mn){
-        case "lda": return LD(v=>this.a=v);
-        case "ldx": return LD(v=>this.x=v);
-        case "ldy": return LD(v=>this.y=v);
-        case "lax": return LD(v=>{this.a=v;this.x=v;});
-        default: break;
-      }
-    }
-    const LD=(r)=>{ const v=this.read(this.ea(md)); r(v); this.nz(v); this.cycles++; return this.lc(md); };
+  branch(cond){
+    const off=this.fetch();
+    if(!cond) return;
+    if(this.onTakenBranch) this.onTakenBranch();
+    this.read(this.pc);
+    const t=(this.pc+(off<0x80?off:off-256))&0xFFFF;
+    if((t&0xFF00)!==(this.pc&0xFF00)) this.read((this.pc&0xFF00)|(t&0xFF));
+    this.pc=t;
+  }
+
+  exec(mn,md,op){
+    const W=WR.has(mn);
     switch(mn){
-      case "lda": return LD(v=>this.a=v);
-      case "ldx": return LD(v=>this.x=v);
-      case "ldy": return LD(v=>this.y=v);
-      case "lax": return LD(v=>{this.a=v;this.x=v;});
+      case "lda": { const v=this.opnd(md); this.a=v; this.nz(v); return; }
+      case "ldx": { const v=this.opnd(md); this.x=v; this.nz(v); return; }
+      case "ldy": { const v=this.opnd(md); this.y=v; this.nz(v); return; }
+      case "lax": { const v=this.opnd(md); this.a=this.x=v; this.nz(v); return; }
       case "sta": case "stx": case "sty": case "sax": {
         const v=mn==="sta"?this.a:mn==="stx"?this.x:mn==="sty"?this.y:(this.a&this.x);
-        const a=this.ea(md);
-        if(md==='X'||md==='Y'){ const v0=this.read(a); this.write(a,v0); this.write(a,v); this.cycles++; return 5; }
-        this.write(a,v); this.cycles++;
-        return md==='A'||md==='B'?5:md==='a'?4:md==='I'||md==='J'?6:md==='i'?2:4; }
-      case "ora": { const v=this.opnd(md); this.a|=v; this.nz(this.a); this.cycles++; return md==='i'?2:this.lc(md); }
-      case "and": { const v=this.opnd(md); this.a&=v; this.nz(this.a); this.cycles++; return md==='i'?2:this.lc(md); }
-      case "eor": { const v=this.opnd(md); this.a^=v; this.nz(this.a); this.cycles++; return md==='i'?2:this.lc(md); }
-      case "adc": { const v=this.opnd(md); this.adc(v); this.cycles++; return md==='i'?2:this.lc(md)+(this.d?1:0); }
-      case "sbc": { const v=this.opnd(md); this.sbc(v); this.cycles++; return md==='i'?2:this.lc(md)+(this.d?1:0); }
-      case "cmp": { const v=this.opnd(md); this.cmp(this.a,v); this.cycles++; return md==='i'?2:this.lc(md); }
-      case "cpx": { const v=this.opnd(md); this.cmp(this.x,v); this.cycles++; return md==='i'?2:md==='a'?4:3; }
-      case "cpy": { const v=this.opnd(md); this.cmp(this.y,v); this.cycles++; return md==='i'?2:md==='a'?4:3; }
-      case "axs":  { const v=this.opnd(md); const w=this.a&this.x,t=w-v; this.c=w>=v?1:0; this.x=t&0xFF; this.nz(this.x); this.cycles++; return md==='i'?2:md==='a'?4:4; }
+        this.write(this.ea(md,true),v); return; }
+      case "ora": { const v=this.opnd(md); this.a|=v; this.nz(this.a); return; }
+      case "and": { const v=this.opnd(md); this.a&=v; this.nz(this.a); return; }
+      case "eor": { const v=this.opnd(md); this.a^=v; this.nz(this.a); return; }
+      case "adc": { this.adc(this.opnd(md)); return; }
+      case "sbc": { this.sbc(this.opnd(md)); return; }
+      case "cmp": { this.cmp(this.a,this.opnd(md)); return; }
+      case "cpx": { this.cmp(this.x,this.opnd(md)); return; }
+      case "cpy": { this.cmp(this.y,this.opnd(md)); return; }
+      case "axs":  { const v=this.opnd(md); const t=(this.a&this.x)-v; this.c=t>=0?1:0; this.x=t&0xFF; this.nz(this.x); return; }
       case "bpl": return this.branch(this.n===0);
       case "bmi": return this.branch(this.n===1);
       case "bvc": return this.branch(this.v===0);
@@ -147,53 +178,65 @@ class Cpu {
       case "beq": return this.branch(this.z===1);
       case "asl": case "lsr": case "rol": case "ror": {
         const F={asl:v=>this.asl(v),lsr:v=>this.lsr(v),rol:v=>this.rol(v),ror:v=>this.ror(v)}[mn];
-        if(md==='c'){ this.a=F(this.a); this.cycles++; return 2; }
-        const a=this.ea(md); this.rmw(a,F); this.cycles++; return md==='a'||md==='X'?7:6; }
-      case "dec": { const a=this.ea(md); this.rmw(a,v=>{const r=(v-1)&0xFF;this.nz(r);return r;}); this.cycles++; return md==='a'||md==='X'?6:5; }
-      case "inc": { const a=this.ea(md); this.rmw(a,v=>{const r=(v+1)&0xFF;this.nz(r);return r;}); this.cycles++; return md==='a'||md==='X'?6:5; }
-      case "slo": { const a=this.ea(md); this.rmw(a,v=>{v=this.asl(v);this.a|=v;this.nz(this.a);return v;}); this.cycles++; return md==='a'||md==='X'?6:5; }
-      case "sre": { const a=this.ea(md); this.rmw(a,v=>{v=this.lsr(v);this.a^=v;this.nz(this.a);return v;}); this.cycles++; return md==='a'||md==='X'?6:5; }
-      case "rla": { const a=this.ea(md); this.rmw(a,v=>{v=this.rol(v);this.a&=v;this.nz(this.a);return v;}); this.cycles++; return md==='a'||md==='X'?6:5; }
-      case "rra": { const a=this.ea(md); this.rmw(a,v=>{v=this.ror(v);this.adc(v);return v;}); this.cycles++; return md==='a'||md==='X'?6:5; }
-      case "dcp": { const a=this.ea(md); this.rmw(a,v=>{v=(v-1)&0xFF;this.cmp(this.a,v);return v;}); this.cycles++; return md==='a'||md==='X'?6:5; }
-      case "isb": { const a=this.ea(md); this.rmw(a,v=>{v=(v+1)&0xFF;this.adc(v);return v;}); this.cycles++; return md==='a'||md==='X'?6:5; }
-      case "anc": { this.a&=this.fetch(); this.nz(this.a); this.c=this.n; this.cycles++; return 2; }
-      case "alr": { this.a&=this.fetch(); this.lsr(this.a); this.cycles++; return 2; }
-      case "arr": { this.a&=this.fetch(); this.lsr(this.a); this.cycles++; return 2; }
-      case "xaa": { this.a=(this.a&this.x)&this.fetch(); this.nz(this.a); this.cycles++; return 2; }
-      case "bit": { const v=this.opnd(md); this.v=(v>>6)&1; this.z=(v&this.a)?0:1; this.n=v>>7; this.cycles++; return md==='a'?4:3; }
-      case "jmp": { this.pc=this.fetch16(); this.cycles+=2; return 3; }
-      case "jmpi":{ const a=this.fetch16(); const lo=this.read(a), hi=this.read((a&0xFF00)|((a+1)&0xFF)); this.pc=(hi<<8)|lo; this.cycles+=4; return 5; }
-      case "jsr": { const t=this.fetch16(); this.push16v((this.pc-1)&0xFFFF); this.pc=t; this.cycles+=2; return 6; }
-      case "rts": { const v=this.pull16v(); this.read(v); this.pc=(v+1)&0xFFFF; this.cycles+=2; return 6; }
-      case "rti": { this.status=this.pull(); this.pc=this.pull16v(); this.cycles+=2; return 6; }
-      case "brk": { this.fetch(); this.interrupt(0xFFFE,true); this.cycles+=3; return 7; }
-      case "php": { this.push(this.status|0x30); this.cycles++; return 3; }
-      case "plp": { this.status=this.pull(); this.cycles+=3; return 4; }
-      case "pha": { this.push(this.a); this.cycles++; return 3; }
-      case "pla": { this.a=this.pull(); this.nz(this.a); this.cycles+=3; return 4; }
-      case "tay": this.y=this.a; this.nz(this.y); this.cycles++; return 2;
-      case "tax": this.x=this.a; this.nz(this.x); this.cycles++; return 2;
-      case "txa": this.a=this.x; this.nz(this.a); this.cycles++; return 2;
-      case "tya": this.a=this.y; this.nz(this.a); this.cycles++; return 2;
-      case "tsx": this.x=this.sp; this.nz(this.x); this.cycles++; return 2;
-      case "txs": this.sp=this.x; this.cycles++; return 2;
-      case "iny": this.y=(this.y+1)&0xFF; this.nz(this.y); this.cycles++; return 2;
-      case "dey": this.y=(this.y-1)&0xFF; this.nz(this.y); this.cycles++; return 2;
-      case "inx": this.x=(this.x+1)&0xFF; this.nz(this.x); this.cycles++; return 2;
-      case "dex": this.x=(this.x-1)&0xFF; this.nz(this.x); this.cycles++; return 2;
-      case "clc": this.c=0; this.cycles++; return 2;
-      case "sec": this.c=1; this.cycles++; return 2;
-      case "cli": this.i=0; this.cycles++; return 2;
-      case "sei": this.i=1; this.cycles++; return 2;
-      case "clv": this.v=0; this.cycles++; return 2;
-      case "cld": this.d=0; this.cycles++; return 2;
-      case "sed": this.d=1; this.cycles++; return 2;
-      case "las": { const a=this.ea(md); const v=this.read(a)&this.sp; this.sp=this.a=this.x=v; this.nz(v); this.cycles+=3; return 4; }
-      case "nop": { if(md==='m'){this.cycles++;return 2;} if(md==='i')this.fetch(); else this.read(this.ea(md)); this.cycles++; return md==='a'||md==='A'?4:md==='i'?2:3; }
-      case "kil": this.crashed=true; this.cycles+=4; return 4;
+        if(md==='c'){ this.read(this.pc); this.a=F(this.a); return; }
+        this._rmwFn=F; this.rmw(md); return; }
+      case "dec": this._rmwFn=v=>{const r=(v-1)&0xFF;this.nz(r);return r;}; this.rmw(md); return;
+      case "inc": this._rmwFn=v=>{const r=(v+1)&0xFF;this.nz(r);return r;}; this.rmw(md); return;
+      case "slo": this._rmwFn=v=>{v=this.asl(v);this.a|=v;this.nz(this.a);return v;}; this.rmw(md); return;
+      case "sre": this._rmwFn=v=>{v=this.lsr(v);this.a^=v;this.nz(this.a);return v;}; this.rmw(md); return;
+      case "rla": this._rmwFn=v=>{v=this.rol(v);this.a&=v;this.nz(this.a);return v;}; this.rmw(md); return;
+      case "rra": this._rmwFn=v=>{v=this.ror(v);this.adc(v);return v;}; this.rmw(md); return;
+      case "dcp": this._rmwFn=v=>{v=(v-1)&0xFF;this.cmp(this.a,v);return v;}; this.rmw(md); return;
+      case "isb": this._rmwFn=v=>{v=(v+1)&0xFF;this.adc(v);return v;}; this.rmw(md); return;
+      case "anc": { this.a&=this.fetch(); this.nz(this.a); this.c=this.n; return; }
+      case "alr": { this.a=this.lsr(this.a&this.fetch()); return; }
+      case "arr": { const t=this.a&this.fetch();
+        this.a=((t>>1)|(this.c<<7))&0xFF; this.nz(this.a);
+        this.c=this.a>>6; this.v=((this.a>>6)^(this.a>>5))&1; return; }
+      case "xaa": { this.a=this.a&this.x&this.fetch(); this.nz(this.a); return; }
+      case "bit": { const v=this.opnd(md); this.v=(v>>6)&1; this.z=(v&this.a)?0:1; this.n=v>>7; return; }
+      case "jmp": { this.pc=md==='p'?this.ind():this.fetch16(); return; }
+      case "jmpi":{ const lo=this.fetch(),hi=this.fetch(),ptr=(hi<<8)|lo;
+        const l=this.read(ptr); const h=this.read((ptr&0xFF00)|((ptr+1)&0xFF));
+        this.pc=(h<<8)|l; return; }
+      case "jsr": { const lo=this.fetch(); this.read(0x100|this.sp);
+        const r=this.pc; this.push(r>>8); this.push(r&0xFF);
+        const hi=this.read(this.pc); this.pc=(hi<<8)|lo; return; }
+      case "rts": { this.read(this.pc); this.read(0x100|this.sp);
+        const lo=this.pull(); const hi=this.pull(); this.pc=((hi<<8)|lo);
+        this.read(this.pc); this.pc=(this.pc+1)&0xFFFF; return; }
+      case "rti": { this.read(this.pc); this.read(0x100|this.sp);
+        this.status=this.pull(); const lo=this.pull(); const hi=this.pull();
+        this.pc=(hi<<8)|lo; return; }
+      case "brk": { this.fetch(); this.interruptSequence(0xFFFE,true); return; }
+      case "php": { this.read(this.pc); this.push(this.status|0x30); return; }
+      case "plp": { this.read(this.pc); this.read(0x100|this.sp); this.status=this.pull(); return; }
+      case "pha": { this.read(this.pc); this.push(this.a); return; }
+      case "pla": { this.read(this.pc); this.read(0x100|this.sp);
+        this.a=this.pull(); this.nz(this.a); return; }
+      case "tay": this.read(this.pc); this.y=this.a; this.nz(this.y); return;
+      case "tax": this.read(this.pc); this.x=this.a; this.nz(this.x); return;
+      case "txa": this.read(this.pc); this.a=this.x; this.nz(this.a); return;
+      case "tya": this.read(this.pc); this.a=this.y; this.nz(this.a); return;
+      case "tsx": this.read(this.pc); this.x=this.sp; this.nz(this.x); return;
+      case "txs": this.read(this.pc); this.sp=this.x; return;
+      case "iny": this.read(this.pc); this.y=(this.y+1)&0xFF; this.nz(this.y); return;
+      case "dey": this.read(this.pc); this.y=(this.y-1)&0xFF; this.nz(this.y); return;
+      case "inx": this.read(this.pc); this.x=(this.x+1)&0xFF; this.nz(this.x); return;
+      case "dex": this.read(this.pc); this.x=(this.x-1)&0xFF; this.nz(this.x); return;
+      case "clc": this.read(this.pc); this.c=0; return;
+      case "sec": this.read(this.pc); this.c=1; return;
+      case "cli": this.read(this.pc); this.i=0; return;
+      case "sei": this.read(this.pc); this.i=1; return;
+      case "clv": this.read(this.pc); this.v=0; return;
+      case "cld": this.read(this.pc); this.d=0; return;
+      case "sed": this.read(this.pc); this.d=1; return;
+      case "las": { const v=this.read(this.ea(md,true))&this.sp; this.a=this.x=this.sp=v; this.nz(v); return; }
+      case "nop": { if(md==='m'){this.read(this.pc);return;} if(md==='i')this.fetch(); else this.read(this.ea(md,false)); return; }
+      case "kil": this.crashed=true; return;
       default: throw new Error("unimplemented mnemonic "+mn+" (op $"+op.toString(16)+")");
     }
   }
+  fetch16(){ const lo=this.fetch(); return (this.fetch()<<8)|lo; }
 }
 module.exports={Cpu};
