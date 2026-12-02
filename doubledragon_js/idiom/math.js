@@ -38,10 +38,21 @@ const div16_by_240 = {
   doc: "9 轮移位相减长除 /240：余数留 $2C，商在 $04/$05，A=商低字节。",
 };
 
-module.exports = makeDomain("math", [mul8_shift_add, rot24_left_by_y, div16_by_240],
+// $C8FE：div16_by_240 的另一入口前奏（$C8FB 恢复尾的前驱族）：
+// 商窗口 $04/$05 清零、轮数 X=#9，落穿已证 $C906 长除本体。
+const div_preamble_c8fe = {
+  name: "div_preamble_c8fe",
+  entryPhys: 0x1c8fe,
+  spans: [[0x1c8fe, 0x1c906]],
+  doc: "$04=$05=0、X=#9 后落穿已证 div16_by_240——除法前奏。",
+};
+
+module.exports = makeDomain("math", [mul8_shift_add, rot24_left_by_y, div16_by_240,
+  div_preamble_c8fe],
   {
     0x148dd: makeShell(()=>MT.gen[0x148dd], 0x148dd, mul8_shift_add.spans, "__idio_88dd"),
     0xab12: makeShell(()=>MT.gen[0xab12], 0xab12, rot24_left_by_y.spans, "__idio_ab12"),
     0x1c906: makeShell(()=>MT.gen[0x1c906], 0x1c906, div16_by_240.spans, "__idio_c906"),
+    0x1c8fe: makeShell(()=>MT.gen[0x1c8fe], 0x1c8fe, div_preamble_c8fe.spans, "__idio_c8fe"),
   });
 const MT=module.exports;

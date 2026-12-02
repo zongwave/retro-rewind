@@ -112,11 +112,21 @@ const restore_tail_c8fb = {
   doc: "PLA TAY RTS——写梯族共享 Y 恢复尾。",
 };
 
+// $CF14：PPU 单字节写+游标推进。$2C→$2006（高）、$2B→$2006（低）、
+// $1A→$2007 写一字节；随 $2B:$2C++（16 位带进位）RTS。
+// 前驱 $CEF0 段（属性流缓冲 $05BD 写+弹栈）落穿进入。
+const ppu_write_bump_cf14 = {
+  name: "ppu_write_bump_cf14",
+  entryPhys: 0x1cf14,
+  spans: [[0x1cf14, 0x1cf31]],
+  doc: "$2C/$2B 锁存 $2006、$1A 写 $2007；$2B:$2C++ RTS。",
+};
+
 module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
   ppu_mask_set_18, ppu_mask_set_10, ppu_mask_clr_f8, ppu_mask_set_08,
   ppu_addr_prime, ppu_bulk_write, page4_fill_shift, oam_shadow_merge,
   oam_dma_trigger_fe62, ppu_mode_toggle_f5e0,
-  restore_tail_c8fb],
+  restore_tail_c8fb, ppu_write_bump_cf14],
   {
     0x1c670: makeShell(()=>P.gen[0x1c670], 0x1c670, ppu_stream_update.spans, "__idio_c670"),
     0x1fcd0: makeShell(()=>P.gen[0x1fcd0], 0x1fcd0, ppu_park_spin.spans, "__idio_fcd0"),
@@ -131,5 +141,6 @@ module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
     0x1fe62: makeShell(()=>P.gen[0x1fe62], 0x1fe62, oam_dma_trigger_fe62.spans, "__idio_fe62"),
     0x1f5e0: makeShell(()=>P.gen[0x1f5e0], 0x1f5e0, ppu_mode_toggle_f5e0.spans, "__idio_f5e0"),
     0x1c8fb: makeShell(()=>P.gen[0x1c8fb], 0x1c8fb, restore_tail_c8fb.spans, "__idio_c8fb"),
+    0x1cf14: makeShell(()=>P.gen[0x1cf14], 0x1cf14, ppu_write_bump_cf14.spans, "__idio_cf14"),
   });
 const P=module.exports;

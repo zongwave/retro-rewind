@@ -716710,6 +716710,45 @@ const screenoff_records_e7a2 = {
   doc: "$BFFF 应答+JSR $D83E+$04A7←#$FC+$0B/$0D 清零；$E7B4 起让位已证 collect_sort_entities。",
 };
 
+// —— 第二十五批（2026-12-02）：bank6 $804F 槽扫描、bank7 $DBE3 对索引、
+// bank5 $83B1/$8270、bank4 $8556 ——
+// $804F：七槽激活扫描环。$3B≤x<7 逐槽：$3C,x 负（激活）→JSR $FC83；
+// INC $3B 自环至 ≥7 RTS。前驱 $8040 段置 $3B=#4 后落穿进入。
+const slot_sweep_804f = {
+  name: "slot_sweep_804f",
+  entryPhys: 0x1804f,
+  spans: [[0x1804f, 0x18061]],
+  doc: "x=$3B..6 激活槽($3C,x 负)→JSR $FC83；INC $3B 自环至 ≥7 RTS。",
+};
+// $DBE3：成对槽索引推进。INX INX（对宽 2）；TXA LSR A（÷2 取对号）TAY RTS。
+const x2_pair_advance_dbe3 = {
+  name: "x2_pair_advance_dbe3",
+  entryPhys: 0x1dbe3,
+  spans: [[0x1dbe3, 0x1dbe9]],
+  doc: "X+=2；Y=X≫1 RTS——成对条目索引推进尾（C 取 X bit0）。",
+};
+// $83B1：bank5 记录写梯公共尾：INY、CLC、RTS（调用方以 C 判继续）。
+const inc_y_carry_ok_83b1 = {
+  name: "inc_y_carry_ok_83b1",
+  entryPhys: 0x143b1,
+  spans: [[0x143b1, 0x143b4]],
+  doc: "INY CLC RTS——写梯成功尾。",
+};
+// $8556：$8507 $0422 派发门的未命中出口：CLC RTS。
+const clc_rts_8556 = {
+  name: "clc_rts_8556",
+  entryPhys: 0x10556,
+  spans: [[0x10556, 0x10558]],
+  doc: "CLC RTS——$8507 派发门未命中尾。",
+};
+// $8270：CPX #$04 双分支跳板：≥4→$829B；<4→$82AA（无落穿）。
+const slot_x_bounds_gate_8270 = {
+  name: "slot_x_bounds_gate_8270",
+  entryPhys: 0x14270,
+  spans: [[0x14270, 0x14276]],
+  doc: "CPX #4：CS→$829B、CC→$82AA 双分支跳板。",
+};
+
 module.exports = makeDomain("entities",
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
    player_cmd_dispatch, object_script_engine, proximity_hit_detect,
@@ -716733,7 +716772,9 @@ module.exports = makeDomain("entities",
    script_dispatch_jmpi_8317, slot_loop_restore_a228, slot7_loop_tail_a310,
    noop_rts_8195, slot_flag_gate_8196, slot_gate_trampoline_8003,
    ret_iny_sec_8298, ret_iny_clc_82a6, slot_empty_gate_a2ab,
-   clear_high_bits_8500, slot_flag_reset_85ab, screenoff_records_e7a2],
+   clear_high_bits_8500, slot_flag_reset_85ab, screenoff_records_e7a2,
+   slot_sweep_804f, x2_pair_advance_dbe3, inc_y_carry_ok_83b1,
+   clc_rts_8556, slot_x_bounds_gate_8270],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -716811,6 +716852,11 @@ module.exports = makeDomain("entities",
     0x10500: makeShell(()=>D.gen[0x10500], 0x10500, clear_high_bits_8500.spans, "__idio_8500"),
     0x105ab: makeShell(()=>D.gen[0x105ab], 0x105ab, slot_flag_reset_85ab.spans, "__idio_85ab"),
     0x1e7a2: makeShell(()=>D.gen[0x1e7a2], 0x1e7a2, screenoff_records_e7a2.spans, "__idio_e7a2"),
+    0x1804f: makeShell(()=>D.gen[0x1804f], 0x1804f, slot_sweep_804f.spans, "__idio_804f"),
+    0x1dbe3: makeShell(()=>D.gen[0x1dbe3], 0x1dbe3, x2_pair_advance_dbe3.spans, "__idio_dbe3"),
+    0x143b1: makeShell(()=>D.gen[0x143b1], 0x143b1, inc_y_carry_ok_83b1.spans, "__idio_83b1"),
+    0x10556: makeShell(()=>D.gen[0x10556], 0x10556, clc_rts_8556.spans, "__idio_8556"),
+    0x14270: makeShell(()=>D.gen[0x14270], 0x14270, slot_x_bounds_gate_8270.spans, "__idio_8270"),
   });
 const D=module.exports;
 
@@ -717000,11 +717046,22 @@ const div16_by_240 = {
   doc: "9 轮移位相减长除 /240：余数留 $2C，商在 $04/$05，A=商低字节。",
 };
 
-module.exports = makeDomain("math", [mul8_shift_add, rot24_left_by_y, div16_by_240],
+// $C8FE：div16_by_240 的另一入口前奏（$C8FB 恢复尾的前驱族）：
+// 商窗口 $04/$05 清零、轮数 X=#9，落穿已证 $C906 长除本体。
+const div_preamble_c8fe = {
+  name: "div_preamble_c8fe",
+  entryPhys: 0x1c8fe,
+  spans: [[0x1c8fe, 0x1c906]],
+  doc: "$04=$05=0、X=#9 后落穿已证 div16_by_240——除法前奏。",
+};
+
+module.exports = makeDomain("math", [mul8_shift_add, rot24_left_by_y, div16_by_240,
+  div_preamble_c8fe],
   {
     0x148dd: makeShell(()=>MT.gen[0x148dd], 0x148dd, mul8_shift_add.spans, "__idio_88dd"),
     0xab12: makeShell(()=>MT.gen[0xab12], 0xab12, rot24_left_by_y.spans, "__idio_ab12"),
     0x1c906: makeShell(()=>MT.gen[0x1c906], 0x1c906, div16_by_240.spans, "__idio_c906"),
+    0x1c8fe: makeShell(()=>MT.gen[0x1c8fe], 0x1c8fe, div_preamble_c8fe.spans, "__idio_c8fe"),
   });
 const MT=module.exports;
 
@@ -717341,11 +717398,21 @@ const restore_tail_c8fb = {
   doc: "PLA TAY RTS——写梯族共享 Y 恢复尾。",
 };
 
+// $CF14：PPU 单字节写+游标推进。$2C→$2006（高）、$2B→$2006（低）、
+// $1A→$2007 写一字节；随 $2B:$2C++（16 位带进位）RTS。
+// 前驱 $CEF0 段（属性流缓冲 $05BD 写+弹栈）落穿进入。
+const ppu_write_bump_cf14 = {
+  name: "ppu_write_bump_cf14",
+  entryPhys: 0x1cf14,
+  spans: [[0x1cf14, 0x1cf31]],
+  doc: "$2C/$2B 锁存 $2006、$1A 写 $2007；$2B:$2C++ RTS。",
+};
+
 module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
   ppu_mask_set_18, ppu_mask_set_10, ppu_mask_clr_f8, ppu_mask_set_08,
   ppu_addr_prime, ppu_bulk_write, page4_fill_shift, oam_shadow_merge,
   oam_dma_trigger_fe62, ppu_mode_toggle_f5e0,
-  restore_tail_c8fb],
+  restore_tail_c8fb, ppu_write_bump_cf14],
   {
     0x1c670: makeShell(()=>P.gen[0x1c670], 0x1c670, ppu_stream_update.spans, "__idio_c670"),
     0x1fcd0: makeShell(()=>P.gen[0x1fcd0], 0x1fcd0, ppu_park_spin.spans, "__idio_fcd0"),
@@ -717360,6 +717427,7 @@ module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
     0x1fe62: makeShell(()=>P.gen[0x1fe62], 0x1fe62, oam_dma_trigger_fe62.spans, "__idio_fe62"),
     0x1f5e0: makeShell(()=>P.gen[0x1f5e0], 0x1f5e0, ppu_mode_toggle_f5e0.spans, "__idio_f5e0"),
     0x1c8fb: makeShell(()=>P.gen[0x1c8fb], 0x1c8fb, restore_tail_c8fb.spans, "__idio_c8fb"),
+    0x1cf14: makeShell(()=>P.gen[0x1cf14], 0x1cf14, ppu_write_bump_cf14.spans, "__idio_cf14"),
   });
 const P=module.exports;
 
@@ -717466,13 +717534,25 @@ const cond_override_delta_sign = {
   doc: "特殊槽 $03AD 覆写($88CE 私有)后求差 $29:$2A，符号方向命中判定。",
 };
 
+// $8958：双字节比较。$D0,x:$D0,x+1 减 ($2B),y:($2B),y+1——低字节先减、
+// PHP/PLP 夹住 INX/INY 保借位续算高字节；有借位→出 span $896A（C=0）；
+// 无借位→INY（跳过比较字节）SEC 使 C=1 后 RTS。
+const cmp_pair_ind_y_8958 = {
+  name: "cmp_pair_ind_y_8958",
+  entryPhys: 0x18958,
+  spans: [[0x18958, 0x1896a]],
+  doc: "$D0,x 对 vs ($2B),y 对 16 位相减：借位出 $896A；否则 INY SEC RTS(C=1)。",
+};
+
 module.exports = makeDomain("conditions",
-  [cond_delta_sign, cond_offset_delta_sign, cond_base_delta_sign, cond_override_delta_sign],
+  [cond_delta_sign, cond_offset_delta_sign, cond_base_delta_sign, cond_override_delta_sign,
+   cmp_pair_ind_y_8958],
   {
     0x107f9: makeShell(()=>CD.gen[0x107f9], 0x107f9, cond_delta_sign.spans, "__idio_87f9"),
     0x10825: makeShell(()=>CD.gen[0x10825], 0x10825, cond_offset_delta_sign.spans, "__idio_8825"),
     0x10862: makeShell(()=>CD.gen[0x10862], 0x10862, cond_base_delta_sign.spans, "__idio_8862"),
     0x1089f: makeShell(()=>CD.gen[0x1089f], 0x1089f, cond_override_delta_sign.spans, "__idio_889f"),
+    0x18958: makeShell(()=>CD.gen[0x18958], 0x18958, cmp_pair_ind_y_8958.spans, "__idio_8958"),
   });
 const CD=module.exports;
 
@@ -717564,9 +717644,18 @@ const oam_swap_update_d0a0 = {
   spans: [[0x1d0a0, 0x1d0b7]],
   doc: "$F1==1 门（否→RTS）；压 $19/$1A，Y=0/$1A=$FF/$X=$06 置初值；$D0B7 起让位已证 mirror_sort_oam_y。",
 };
+// $C14E：帧服务三段例程（far 被调）。读 $BFFF 应答 MMC3 IRQ（PHA 丢弃）；
+// JSR $C160（#30 节拍判→$C325）/$C3D0/$C596 三段服务；PLA 复原累加器；
+// JSR 已证 $FF2D far 返回桥；RTS。
+const frame_service_c14e = {
+  name: "frame_service_c14e",
+  entryPhys: 0x1c14e,
+  spans: [[0x1c14e, 0x1c160]],
+  doc: "$BFFF 应答丢弃；JSR $C160/$C3D0/$C596 三段；PLA；JSR 已证 $FF2D 桥 RTS。",
+};
 module.exports = makeDomain("interrupts", [nmi_handler, irq_brk_handler,
   alt_frame_handler, frame_handler_f0, far_state_handler, frame_mode_tail,
-  nmi_vector_dispatch_ff60, oam_swap_update_d0a0],
+  nmi_vector_dispatch_ff60, oam_swap_update_d0a0, frame_service_c14e],
   {
     0x1ebec: makeShell(()=>IT.gen[0x1ebec], 0x1ebec, nmi_handler.spans, "__idio_ebec"),
     0x1ec34: makeShell(()=>IT.gen[0x1ec34], 0x1ec34, irq_brk_handler.spans, "__idio_ec34"),
@@ -717576,6 +717665,7 @@ module.exports = makeDomain("interrupts", [nmi_handler, irq_brk_handler,
     0x1ebb9: makeShell(()=>IT.gen[0x1ebb9], 0x1ebb9, frame_mode_tail.spans, "__idio_ebb9"),
     0x1ff60: makeShell(()=>IT.gen[0x1ff60], 0x1ff60, nmi_vector_dispatch_ff60.spans, "__idio_ff60"),
     0x1d0a0: makeShell(()=>IT.gen[0x1d0a0], 0x1d0a0, oam_swap_update_d0a0.spans, "__idio_d0a0"),
+    0x1c14e: makeShell(()=>IT.gen[0x1c14e], 0x1c14e, frame_service_c14e.spans, "__idio_c14e"),
   });
 const IT=module.exports;
 

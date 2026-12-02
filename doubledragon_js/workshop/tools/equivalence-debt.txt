@@ -264,4 +264,14 @@
 #   PROVEN wait_pad_fb3f               $FB3F phys$1fb3f  idiom/input.js（等键自旋门）
 #   （另：timing/wait_frame_ge2 span 延至 $EDE1 收编 $EDDF BEQ、
 #    sprites/hide_all_sprites span 延至 $D851 收编 RTS——非新增例程）
-DEBT REMAINING 10066-blocks PENDING-G2   # 已划掉 207 例程（entities 74 + timing 7 + sprites 3 + math 3 + tables 3 + banking 12 + input 3 + ppu 13 + camera 4 + conditions 4 + interrupts 8 + attrstream 21 + cmdstream 14 + hudstream 25 + recordbuf 6 + scenemode 7，见上；分组按模块实测）
+# 已证例程（stage-2 全绿，2026-12-02 第二十五批）：
+#   PROVEN slot_sweep_804f            $804F phys$1804f  idiom/entities.js（$3B..6 激活槽扫描环）
+#   PROVEN x2_pair_advance_dbe3       $DBE3 phys$1dbe3  idiom/entities.js（对索引 X+=2、Y=X≫1）
+#   PROVEN inc_y_carry_ok_83b1        $83B1 phys$143b1  idiom/entities.js（写梯成功尾）
+#   PROVEN clc_rts_8556               $8556 phys$10556  idiom/entities.js（$8507 门未命中尾）
+#   PROVEN slot_x_bounds_gate_8270    $8270 phys$14270  idiom/entities.js（CPX#4 双分支跳板）
+#   PROVEN div_preamble_c8fe          $C8FE phys$1c8fe  idiom/math.js（落穿已证 $C906 长除）
+#   PROVEN frame_service_c14e         $C14E phys$1c14e  idiom/interrupts.js（三段帧服务+已证 $FF2D 桥）
+#   PROVEN ppu_write_bump_cf14        $CF14 phys$1cf14  idiom/ppu.js（$2006 锁存+$2007 写+游标++）
+#   PROVEN cmp_pair_ind_y_8958        $8958 phys$18958  idiom/conditions.js（PHP/PLP 夹持 16 位比较）
+DEBT REMAINING 10057-blocks PENDING-G2   # 已划掉 216 例程（entities 79 + timing 7 + sprites 3 + math 4 + tables 3 + banking 12 + input 3 + ppu 14 + camera 4 + conditions 5 + interrupts 9 + attrstream 21 + cmdstream 14 + hudstream 25 + recordbuf 6 + scenemode 7，见上；分组按模块实测）

@@ -38,12 +38,24 @@ const cond_override_delta_sign = {
   doc: "特殊槽 $03AD 覆写($88CE 私有)后求差 $29:$2A，符号方向命中判定。",
 };
 
+// $8958：双字节比较。$D0,x:$D0,x+1 减 ($2B),y:($2B),y+1——低字节先减、
+// PHP/PLP 夹住 INX/INY 保借位续算高字节；有借位→出 span $896A（C=0）；
+// 无借位→INY（跳过比较字节）SEC 使 C=1 后 RTS。
+const cmp_pair_ind_y_8958 = {
+  name: "cmp_pair_ind_y_8958",
+  entryPhys: 0x18958,
+  spans: [[0x18958, 0x1896a]],
+  doc: "$D0,x 对 vs ($2B),y 对 16 位相减：借位出 $896A；否则 INY SEC RTS(C=1)。",
+};
+
 module.exports = makeDomain("conditions",
-  [cond_delta_sign, cond_offset_delta_sign, cond_base_delta_sign, cond_override_delta_sign],
+  [cond_delta_sign, cond_offset_delta_sign, cond_base_delta_sign, cond_override_delta_sign,
+   cmp_pair_ind_y_8958],
   {
     0x107f9: makeShell(()=>CD.gen[0x107f9], 0x107f9, cond_delta_sign.spans, "__idio_87f9"),
     0x10825: makeShell(()=>CD.gen[0x10825], 0x10825, cond_offset_delta_sign.spans, "__idio_8825"),
     0x10862: makeShell(()=>CD.gen[0x10862], 0x10862, cond_base_delta_sign.spans, "__idio_8862"),
     0x1089f: makeShell(()=>CD.gen[0x1089f], 0x1089f, cond_override_delta_sign.spans, "__idio_889f"),
+    0x18958: makeShell(()=>CD.gen[0x18958], 0x18958, cmp_pair_ind_y_8958.spans, "__idio_8958"),
   });
 const CD=module.exports;

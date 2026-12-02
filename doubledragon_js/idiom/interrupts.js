@@ -84,9 +84,18 @@ const oam_swap_update_d0a0 = {
   spans: [[0x1d0a0, 0x1d0b7]],
   doc: "$F1==1 门（否→RTS）；压 $19/$1A，Y=0/$1A=$FF/$X=$06 置初值；$D0B7 起让位已证 mirror_sort_oam_y。",
 };
+// $C14E：帧服务三段例程（far 被调）。读 $BFFF 应答 MMC3 IRQ（PHA 丢弃）；
+// JSR $C160（#30 节拍判→$C325）/$C3D0/$C596 三段服务；PLA 复原累加器；
+// JSR 已证 $FF2D far 返回桥；RTS。
+const frame_service_c14e = {
+  name: "frame_service_c14e",
+  entryPhys: 0x1c14e,
+  spans: [[0x1c14e, 0x1c160]],
+  doc: "$BFFF 应答丢弃；JSR $C160/$C3D0/$C596 三段；PLA；JSR 已证 $FF2D 桥 RTS。",
+};
 module.exports = makeDomain("interrupts", [nmi_handler, irq_brk_handler,
   alt_frame_handler, frame_handler_f0, far_state_handler, frame_mode_tail,
-  nmi_vector_dispatch_ff60, oam_swap_update_d0a0],
+  nmi_vector_dispatch_ff60, oam_swap_update_d0a0, frame_service_c14e],
   {
     0x1ebec: makeShell(()=>IT.gen[0x1ebec], 0x1ebec, nmi_handler.spans, "__idio_ebec"),
     0x1ec34: makeShell(()=>IT.gen[0x1ec34], 0x1ec34, irq_brk_handler.spans, "__idio_ec34"),
@@ -96,5 +105,6 @@ module.exports = makeDomain("interrupts", [nmi_handler, irq_brk_handler,
     0x1ebb9: makeShell(()=>IT.gen[0x1ebb9], 0x1ebb9, frame_mode_tail.spans, "__idio_ebb9"),
     0x1ff60: makeShell(()=>IT.gen[0x1ff60], 0x1ff60, nmi_vector_dispatch_ff60.spans, "__idio_ff60"),
     0x1d0a0: makeShell(()=>IT.gen[0x1d0a0], 0x1d0a0, oam_swap_update_d0a0.spans, "__idio_d0a0"),
+    0x1c14e: makeShell(()=>IT.gen[0x1c14e], 0x1c14e, frame_service_c14e.spans, "__idio_c14e"),
   });
 const IT=module.exports;

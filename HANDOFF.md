@@ -291,6 +291,17 @@
   下批候选（h23 榜）：bank6 $8383（大 handler 中段，入口疑表向量，谨慎）、bank6 $808E
   （far 向量跳板，push #80/#A2 语义未吃透）、bank6 $80A3 RTS、bank7 $C8FE/$C15F/$CF23、
   bank7 $DBE3 族；$FCE1 永久否决。
+- G2 第二十五批 ✅（2026-12-02）**216 例程/16 域**：entities +5（$804F 激活槽扫描环、
+  $DBE3 对索引推进、$83B1 写梯尾、$8556 门未命中尾、$8270 CPX#4 跳板）；math +1（$C8FE
+  除法前奏落穿已证 $C906）；interrupts +1（$C14E 帧服务三段+已证 $FF2D 桥）；ppu +1
+  （$CF14 PPU 写+游标++）；conditions +1（$8958 16 位成对比较）。E 标签中段入口先例：
+  $895D 热区整块 [8958,896A) 收编——shell 按 PC 分发，落穿/分支/表直入入口均可证。
+  闸门全绿：stage-1 524280、IDIOM GATE 853、bench 哨兵 74451260（19.0s）、五带全 PASS、
+  bundle smoke OK（216）。台账 DEBT 10057。
+  下批候选：bank6 $8383 大 handler（入口疑表向量，整块勘察后再收）、bank6 $808E/$8090
+  JMPI 跳板（**栈返回落 $80A2 指令中点，span 不可包 $80A0-$80A3**，需拆段方案）、
+  bank7 $C5E7 扫描尾（JMP $C596 回边出 span）、bank7 $DBE9 距离计算大块、bank5 $8263 块；
+  $FCE1 永久否决。
 - 生成链（改动后重跑顺序）：`tr_gen`（如需扩入口）→ `compile_prg` → `gen_romdata`
   → `build_bundle`（同步两处 bundle）→ §4 全套回归。
 - M4 ✅（2026-12-02）**零 .nes 工具链**：`tools/rom_image.js` 从 gen 表重建逐位相同 ROM

@@ -648,6 +648,45 @@ const screenoff_records_e7a2 = {
   doc: "$BFFF 应答+JSR $D83E+$04A7←#$FC+$0B/$0D 清零；$E7B4 起让位已证 collect_sort_entities。",
 };
 
+// —— 第二十五批（2026-12-02）：bank6 $804F 槽扫描、bank7 $DBE3 对索引、
+// bank5 $83B1/$8270、bank4 $8556 ——
+// $804F：七槽激活扫描环。$3B≤x<7 逐槽：$3C,x 负（激活）→JSR $FC83；
+// INC $3B 自环至 ≥7 RTS。前驱 $8040 段置 $3B=#4 后落穿进入。
+const slot_sweep_804f = {
+  name: "slot_sweep_804f",
+  entryPhys: 0x1804f,
+  spans: [[0x1804f, 0x18061]],
+  doc: "x=$3B..6 激活槽($3C,x 负)→JSR $FC83；INC $3B 自环至 ≥7 RTS。",
+};
+// $DBE3：成对槽索引推进。INX INX（对宽 2）；TXA LSR A（÷2 取对号）TAY RTS。
+const x2_pair_advance_dbe3 = {
+  name: "x2_pair_advance_dbe3",
+  entryPhys: 0x1dbe3,
+  spans: [[0x1dbe3, 0x1dbe9]],
+  doc: "X+=2；Y=X≫1 RTS——成对条目索引推进尾（C 取 X bit0）。",
+};
+// $83B1：bank5 记录写梯公共尾：INY、CLC、RTS（调用方以 C 判继续）。
+const inc_y_carry_ok_83b1 = {
+  name: "inc_y_carry_ok_83b1",
+  entryPhys: 0x143b1,
+  spans: [[0x143b1, 0x143b4]],
+  doc: "INY CLC RTS——写梯成功尾。",
+};
+// $8556：$8507 $0422 派发门的未命中出口：CLC RTS。
+const clc_rts_8556 = {
+  name: "clc_rts_8556",
+  entryPhys: 0x10556,
+  spans: [[0x10556, 0x10558]],
+  doc: "CLC RTS——$8507 派发门未命中尾。",
+};
+// $8270：CPX #$04 双分支跳板：≥4→$829B；<4→$82AA（无落穿）。
+const slot_x_bounds_gate_8270 = {
+  name: "slot_x_bounds_gate_8270",
+  entryPhys: 0x14270,
+  spans: [[0x14270, 0x14276]],
+  doc: "CPX #4：CS→$829B、CC→$82AA 双分支跳板。",
+};
+
 module.exports = makeDomain("entities",
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
    player_cmd_dispatch, object_script_engine, proximity_hit_detect,
@@ -671,7 +710,9 @@ module.exports = makeDomain("entities",
    script_dispatch_jmpi_8317, slot_loop_restore_a228, slot7_loop_tail_a310,
    noop_rts_8195, slot_flag_gate_8196, slot_gate_trampoline_8003,
    ret_iny_sec_8298, ret_iny_clc_82a6, slot_empty_gate_a2ab,
-   clear_high_bits_8500, slot_flag_reset_85ab, screenoff_records_e7a2],
+   clear_high_bits_8500, slot_flag_reset_85ab, screenoff_records_e7a2,
+   slot_sweep_804f, x2_pair_advance_dbe3, inc_y_carry_ok_83b1,
+   clc_rts_8556, slot_x_bounds_gate_8270],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -749,5 +790,10 @@ module.exports = makeDomain("entities",
     0x10500: makeShell(()=>D.gen[0x10500], 0x10500, clear_high_bits_8500.spans, "__idio_8500"),
     0x105ab: makeShell(()=>D.gen[0x105ab], 0x105ab, slot_flag_reset_85ab.spans, "__idio_85ab"),
     0x1e7a2: makeShell(()=>D.gen[0x1e7a2], 0x1e7a2, screenoff_records_e7a2.spans, "__idio_e7a2"),
+    0x1804f: makeShell(()=>D.gen[0x1804f], 0x1804f, slot_sweep_804f.spans, "__idio_804f"),
+    0x1dbe3: makeShell(()=>D.gen[0x1dbe3], 0x1dbe3, x2_pair_advance_dbe3.spans, "__idio_dbe3"),
+    0x143b1: makeShell(()=>D.gen[0x143b1], 0x143b1, inc_y_carry_ok_83b1.spans, "__idio_83b1"),
+    0x10556: makeShell(()=>D.gen[0x10556], 0x10556, clc_rts_8556.spans, "__idio_8556"),
+    0x14270: makeShell(()=>D.gen[0x14270], 0x14270, slot_x_bounds_gate_8270.spans, "__idio_8270"),
   });
 const D=module.exports;
