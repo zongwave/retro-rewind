@@ -612,6 +612,25 @@ const slot7_exit_rts_a318 = {
   doc: "RTS——bank2 七槽扫描链的早退汇聚落点（$A310 已证尾 BCS 出口）。",
 };
 
+// —— 第三十五批（2026-12-02）：bank4 $84C9 RTS 落点 + bank5 $82A9 记录镜像写入 ——
+// $84C9（bank4）：单指令 RTS——$84CA 场景门（LDA $0422 CMP #$02…）方向的历史汇聚位，
+// 无静态 JSR 点；17.7k/2 万帧（transition 落点）。
+const rts_lander_84c9 = {
+  name: "rts_lander_84c9",
+  entryPhys: 0x104c9,
+  spans: [[0x104c9, 0x104ca]],
+  doc: "RTS——bank4 $84xx 场景门族的汇聚落点。",
+};
+// $82A9（bank5）：PHA；A+=$07AC,x 掩 $3F 写 $0754,x；$0730,x bit8 置位则 A=#$FF 否则
+// A=$0798,x，写 $079C,x；$0794,x 写 $074C,x；PLA；BPL 出界 $82FE（A 正则返），
+// 负则落穿出界 $82CC（续段）。无静态 JSR 点（far 对/分支进入），5.7k/2 万帧。
+const slot_pos_record_82a9 = {
+  name: "slot_pos_record_82a9",
+  entryPhys: 0x142a9,
+  spans: [[0x142a9, 0x142cb]],
+  doc: "A+$07AC,x&$3F→$0754,x；镜像 $0798→$079C、$0794→$074C；PLA 后 BPL/落穿双出界。",
+};
+
 // —— 第二十三批（2026-12-02）：bank5 $8195/$8196/$8003 门族、$8298/$82A6
 // 脚本返回尾、bank2 $A2AB 槽空判定 ——
 // $8195：RTS——空操作返回入口（处理器表直 JSR；$8190 冷段 STA $07F3 落穿
@@ -961,6 +980,7 @@ module.exports = makeDomain("entities",
    script_dispatch_jmpi_8317, slot_loop_restore_a228, slot7_loop_tail_a310,
    slot_sign_pack_a22d,
    slot_pair_match_8990, slot_advance_flag_89a1, slot_match_advance_896a, slot7_exit_rts_a318,
+   rts_lander_84c9, slot_pos_record_82a9,
    noop_rts_8195, slot_flag_gate_8196, slot_gate_trampoline_8003,
    ret_iny_sec_8298, ret_iny_clc_82a6, slot_empty_gate_a2ab,
    clear_high_bits_8500, slot_flag_reset_85ab, screenoff_records_e7a2,
@@ -1049,6 +1069,8 @@ module.exports = makeDomain("entities",
     0x189a1: makeShell(()=>D.gen[0x189a1], 0x189a1, slot_advance_flag_89a1.spans, "__idio_89a1"),
     0x1896a: makeShell(()=>D.gen[0x1896a], 0x1896a, slot_match_advance_896a.spans, "__idio_896a"),
     0x0a318: makeShell(()=>D.gen[0x0a318], 0x0a318, slot7_exit_rts_a318.spans, "__idio_a318"),
+    0x104c9: makeShell(()=>D.gen[0x104c9], 0x104c9, rts_lander_84c9.spans, "__idio_84c9"),
+    0x142a9: makeShell(()=>D.gen[0x142a9], 0x142a9, slot_pos_record_82a9.spans, "__idio_82a9"),
     0x0a310: makeShell(()=>D.gen[0x0a310], 0x0a310, slot7_loop_tail_a310.spans, "__idio_a310"),
     0x14195: makeShell(()=>D.gen[0x14195], 0x14195, noop_rts_8195.spans, "__idio_8195"),
     0x14196: makeShell(()=>D.gen[0x14196], 0x14196, slot_flag_gate_8196.spans, "__idio_8196"),

@@ -90,9 +90,27 @@ const cam_pair_cond_clamp_dd0b = {
   doc: "$04B0 按位门控 ($D0:$D1,$D2:$D3) 向 ($D4:$D5,$D6:$D7) 取 min/max 钳位四段；RTS $DD8C。",
 };
 
+// —— 第三十五批（2026-12-02）：$C325 RTS 落点 + $DC3E X→Y 归一小尾 ——
+// $C325：单指令 RTS——29 批 cam_x_base_gate_c160 两路 JMP 出口落点（16.8k/2 万帧）。
+const rts_lander_c325 = {
+  name: "rts_lander_c325",
+  entryPhys: 0x1c325,
+  spans: [[0x1c325, 0x1c326]],
+  doc: "RTS——cam_x_base_gate_c160 的 CS/零两路 JMP 汇聚落点。",
+};
+// $DC3E：TXA LSR TAY RTS。$DC36 BNE/​$DC3C LDX#1 落穿双入口（$DC34 CPX#3 判定族出口）：
+// 把 X(0/1) 右移成 0 送 Y。无静态 JSR 点。lg 带 4559 访问。
+const x_half_to_y_dc3e = {
+  name: "x_half_to_y_dc3e",
+  entryPhys: 0x1dc3e,
+  spans: [[0x1dc3e, 0x1dc42]],
+  doc: "TXA LSR A TAY RTS——$DC34 CPX#3 判定族的收尾小尾，Y=X>>1。",
+};
+
 module.exports = makeDomain("camera", [camera_scroll_metrics, scroll_commit_d96d,
   cam_follow_delta_de34, pop_rts_dea5, cam_x_base_gate_c160, cam_y_base_gate_c3d0,
-  cam_view_bounds_clamp_dd8d, cam_pair_cond_clamp_dd0b],
+  cam_view_bounds_clamp_dd8d, cam_pair_cond_clamp_dd0b,
+  rts_lander_c325, x_half_to_y_dc3e],
   {
     0x1deda: makeShell(()=>CM.gen[0x1deda], 0x1deda, camera_scroll_metrics.spans, "__idio_deda"),
     0x1d96d: makeShell(()=>CM.gen[0x1d96d], 0x1d96d, scroll_commit_d96d.spans, "__idio_d96d"),
@@ -102,5 +120,7 @@ module.exports = makeDomain("camera", [camera_scroll_metrics, scroll_commit_d96d
     0x1c3d0: makeShell(()=>CM.gen[0x1c3d0], 0x1c3d0, cam_y_base_gate_c3d0.spans, "__idio_c3d0"),
     0x1dd8d: makeShell(()=>CM.gen[0x1dd8d], 0x1dd8d, cam_view_bounds_clamp_dd8d.spans, "__idio_dd8d"),
     0x1dd0b: makeShell(()=>CM.gen[0x1dd0b], 0x1dd0b, cam_pair_cond_clamp_dd0b.spans, "__idio_dd0b"),
+    0x1c325: makeShell(()=>CM.gen[0x1c325], 0x1c325, rts_lander_c325.spans, "__idio_c325"),
+    0x1dc3e: makeShell(()=>CM.gen[0x1dc3e], 0x1dc3e, x_half_to_y_dc3e.spans, "__idio_dc3e"),
   });
 const CM=module.exports;

@@ -12,10 +12,10 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-02 第三十四批后）
-- **272 例程/16 域**，DEBT **9646**（③通道累计划账 355 后），覆盖 h30 并集 **98.38%**（fz 98.51/lg 98.26）。
-- 分组：entities 115/hudstream 25/attrstream 24/cmdstream 18/ppu 14/banking 14/timing 11/
-  interrupts 9/recordbuf 6/camera 8/scenemode 7/conditions 5/input 5/sprites 4/math 4/tables 3。
+## 1. 现状（2026-12-02 第三十五批后）
+- **277 例程/16 域**，DEBT **9641**（③通道累计划账 355 后），覆盖 h31 并集 **98.44%**（fz 98.57/lg 98.32）。
+- 分组：entities 117/hudstream 25/attrstream 24/cmdstream 18/ppu 15/banking 14/timing 11/
+  interrupts 9/recordbuf 6/camera 10/scenemode 7/conditions 5/input 5/sprites 4/math 4/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(16 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/rom-rewind@main（SSH push 后 ls-remote 校验）。
@@ -34,6 +34,13 @@ cmdstream+3($B2BE/$B2BF 制式门/$A274 CC 对)、input+2($FDA1/$FE12)；修 $80
 attrstream+1($CEE0 列发射，早退落已证 $CF14)、cmdstream+1($B2D0 续段=28 批三向出口闭合)、
 camera+2($C160/$C3D0 视口基准差对，$C14E 帧服务 JSR 正主，CS/零落已证 $C595)、
 timing+1($EEE4 Up 翻 $35)。闸门全绿：IDIOM GATE 1045、五带 PASS、cyc 哨兵不变、smoke 264。
+
+### 35 批（277/16，DEBT 9646→**9641**）
+落点小尾批：camera+2（$C325 单 RTS=29 批 $C160 门两路 JMP 落点；$DC3E TXA LSR TAY RTS 归一小尾）、
+ppu+1（$FF9C 三次 VBlank 等待环，$FF9A LDX#2 落穿入，X 耗尽落穿 $FFA4）、entities+2
+（bank4 $84C9 RTS 落点；bank5 $82A9 记录镜像写入，$82CA PLA 后 BPL/落穿双出界）。
+本批 5 例程全无静态 JSR 点（分支/落穿/far 进入），shell 拦截到达 PC 语义不变。
+闸门全绿：IDIOM GATE 1093、五带 5×PASS、cyc 74451260、smoke 277。
 
 ### 34 批（272/16，DEBT 9651→**9646**）
 entities+4：bank6 槽匹配推进族——$8990 坐标对匹配(CC 对 $899D/$899F)、$89A1 门控步进
@@ -102,10 +109,10 @@ proven 3670 / execun 5434 / cold-可达 2878 / **STATIC-DATA 356（1642 条，13
   按 20/2C/4C+lo/hi 搜（JSR $FD8B 五处这样找到）。
 
 ## 4. 下批（35+）候选（h31 榜：union **98.44%**，uncovered 6.56M instr）
-- 优先：bank7 **$C325-$C328**（29 批 cam_x_base_gate_c160 的 JMP 落点，16.8k/2 万帧，camera 域出口正主）；
-  bank6 $88F7-$88F9（E 中段入口 20k，25 批先例，$92D5 已证调用后续段）；bank7 $DC3E-$DC41（camera 邻区 18.2k）；
-  bank7 $FF9C/$FF9F（$FFxx 包装族 17k）；bank6 $BA89/$BD53/$BC26（主帧服务链内部落点各 18.7k，
-  注意与 $BA70/$BC14/$BD41 服务头同族）；bank5 $82A9/$84CD、bank4 $84C9、bank2 $BF00、bank6 $98E4。
+- 35 批已收（上段）。优先：**$BA70/$BC14/$BD41 主帧服务三连**（scene-mode 门 TYA/PHA TXA/PHA→
+  $0422 分派→JMP $BB41/$BCDA/$BE12 出界，各自正文大、内部含热落点 $BA89/$BC26/$BD53，需勘尾定 span）；
+  bank7 $C326 大块（$C325 落点后正文，$C328 起 ($29),y 取数族，尾过 $C3A0 再勘）；
+  bank6 $88F7-$88F9（E 中段入口 20k，25 批先例）；bank5 $84CD、bank2 $BF00、bank6 $98E4、bank5 $82BD 邻区。
 - **计量假象勿再计**：phys$121d3（$1222d span 外 JSR 指令址，18.7k=transition 双计数同类）。
 - **$1a6c2 单块勘察**：static_data_clearance.json.hold 唯一残留；210B/值域68，先按 idiom 候选勘察。
 - 热区余量（h28 榜，剔计量假象）：bank7 $C596 扫描头大块、bank6 $92F7 落点族($930x 复位块)、

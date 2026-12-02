@@ -122,11 +122,21 @@ const ppu_write_bump_cf14 = {
   doc: "$2C/$2B 锁存 $2006、$1A 写 $2007；$2B:$2C++ RTS。",
 };
 
+// —— 第三十五批（2026-12-02）：$FF9C 三次 VBlank 等待环 ——
+// $FF9C 入口（上游 $FF9A LDX #$02 落穿；无静态 JSR 点）：LDA $2002；BPL $FF9C 自旋等
+// VBlank 置位；DEX；BNE $FF9C——共候 3 次；X 耗尽落穿出界 $FFA4（初始化续段）。
+const vsync_wait_3_ff9c = {
+  name: "vsync_wait_3_ff9c",
+  entryPhys: 0x1ff9c,
+  spans: [[0x1ff9c, 0x1ffa4]],
+  doc: "LDA $2002 BPL 自旋 + DEX BNE：候 3 次 VBlank；耗尽落穿 $FFA4（出界派发）。",
+};
+
 module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
   ppu_mask_set_18, ppu_mask_set_10, ppu_mask_clr_f8, ppu_mask_set_08,
   ppu_addr_prime, ppu_bulk_write, page4_fill_shift, oam_shadow_merge,
   oam_dma_trigger_fe62, ppu_mode_toggle_f5e0,
-  restore_tail_c8fb, ppu_write_bump_cf14],
+  restore_tail_c8fb, ppu_write_bump_cf14, vsync_wait_3_ff9c],
   {
     0x1c670: makeShell(()=>P.gen[0x1c670], 0x1c670, ppu_stream_update.spans, "__idio_c670"),
     0x1fcd0: makeShell(()=>P.gen[0x1fcd0], 0x1fcd0, ppu_park_spin.spans, "__idio_fcd0"),
@@ -142,5 +152,6 @@ module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
     0x1f5e0: makeShell(()=>P.gen[0x1f5e0], 0x1f5e0, ppu_mode_toggle_f5e0.spans, "__idio_f5e0"),
     0x1c8fb: makeShell(()=>P.gen[0x1c8fb], 0x1c8fb, restore_tail_c8fb.spans, "__idio_c8fb"),
     0x1cf14: makeShell(()=>P.gen[0x1cf14], 0x1cf14, ppu_write_bump_cf14.spans, "__idio_cf14"),
+    0x1ff9c: makeShell(()=>P.gen[0x1ff9c], 0x1ff9c, vsync_wait_3_ff9c.spans, "__idio_ff9c"),
   });
 const P=module.exports;

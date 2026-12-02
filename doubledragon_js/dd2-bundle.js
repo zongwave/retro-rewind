@@ -716674,6 +716674,25 @@ const slot7_exit_rts_a318 = {
   doc: "RTS——bank2 七槽扫描链的早退汇聚落点（$A310 已证尾 BCS 出口）。",
 };
 
+// —— 第三十五批（2026-12-02）：bank4 $84C9 RTS 落点 + bank5 $82A9 记录镜像写入 ——
+// $84C9（bank4）：单指令 RTS——$84CA 场景门（LDA $0422 CMP #$02…）方向的历史汇聚位，
+// 无静态 JSR 点；17.7k/2 万帧（transition 落点）。
+const rts_lander_84c9 = {
+  name: "rts_lander_84c9",
+  entryPhys: 0x104c9,
+  spans: [[0x104c9, 0x104ca]],
+  doc: "RTS——bank4 $84xx 场景门族的汇聚落点。",
+};
+// $82A9（bank5）：PHA；A+=$07AC,x 掩 $3F 写 $0754,x；$0730,x bit8 置位则 A=#$FF 否则
+// A=$0798,x，写 $079C,x；$0794,x 写 $074C,x；PLA；BPL 出界 $82FE（A 正则返），
+// 负则落穿出界 $82CC（续段）。无静态 JSR 点（far 对/分支进入），5.7k/2 万帧。
+const slot_pos_record_82a9 = {
+  name: "slot_pos_record_82a9",
+  entryPhys: 0x142a9,
+  spans: [[0x142a9, 0x142cb]],
+  doc: "A+$07AC,x&$3F→$0754,x；镜像 $0798→$079C、$0794→$074C；PLA 后 BPL/落穿双出界。",
+};
+
 // —— 第二十三批（2026-12-02）：bank5 $8195/$8196/$8003 门族、$8298/$82A6
 // 脚本返回尾、bank2 $A2AB 槽空判定 ——
 // $8195：RTS——空操作返回入口（处理器表直 JSR；$8190 冷段 STA $07F3 落穿
@@ -717023,6 +717042,7 @@ module.exports = makeDomain("entities",
    script_dispatch_jmpi_8317, slot_loop_restore_a228, slot7_loop_tail_a310,
    slot_sign_pack_a22d,
    slot_pair_match_8990, slot_advance_flag_89a1, slot_match_advance_896a, slot7_exit_rts_a318,
+   rts_lander_84c9, slot_pos_record_82a9,
    noop_rts_8195, slot_flag_gate_8196, slot_gate_trampoline_8003,
    ret_iny_sec_8298, ret_iny_clc_82a6, slot_empty_gate_a2ab,
    clear_high_bits_8500, slot_flag_reset_85ab, screenoff_records_e7a2,
@@ -717111,6 +717131,8 @@ module.exports = makeDomain("entities",
     0x189a1: makeShell(()=>D.gen[0x189a1], 0x189a1, slot_advance_flag_89a1.spans, "__idio_89a1"),
     0x1896a: makeShell(()=>D.gen[0x1896a], 0x1896a, slot_match_advance_896a.spans, "__idio_896a"),
     0x0a318: makeShell(()=>D.gen[0x0a318], 0x0a318, slot7_exit_rts_a318.spans, "__idio_a318"),
+    0x104c9: makeShell(()=>D.gen[0x104c9], 0x104c9, rts_lander_84c9.spans, "__idio_84c9"),
+    0x142a9: makeShell(()=>D.gen[0x142a9], 0x142a9, slot_pos_record_82a9.spans, "__idio_82a9"),
     0x0a310: makeShell(()=>D.gen[0x0a310], 0x0a310, slot7_loop_tail_a310.spans, "__idio_a310"),
     0x14195: makeShell(()=>D.gen[0x14195], 0x14195, noop_rts_8195.spans, "__idio_8195"),
     0x14196: makeShell(()=>D.gen[0x14196], 0x14196, slot_flag_gate_8196.spans, "__idio_8196"),
@@ -717807,11 +717829,21 @@ const ppu_write_bump_cf14 = {
   doc: "$2C/$2B 锁存 $2006、$1A 写 $2007；$2B:$2C++ RTS。",
 };
 
+// —— 第三十五批（2026-12-02）：$FF9C 三次 VBlank 等待环 ——
+// $FF9C 入口（上游 $FF9A LDX #$02 落穿；无静态 JSR 点）：LDA $2002；BPL $FF9C 自旋等
+// VBlank 置位；DEX；BNE $FF9C——共候 3 次；X 耗尽落穿出界 $FFA4（初始化续段）。
+const vsync_wait_3_ff9c = {
+  name: "vsync_wait_3_ff9c",
+  entryPhys: 0x1ff9c,
+  spans: [[0x1ff9c, 0x1ffa4]],
+  doc: "LDA $2002 BPL 自旋 + DEX BNE：候 3 次 VBlank；耗尽落穿 $FFA4（出界派发）。",
+};
+
 module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
   ppu_mask_set_18, ppu_mask_set_10, ppu_mask_clr_f8, ppu_mask_set_08,
   ppu_addr_prime, ppu_bulk_write, page4_fill_shift, oam_shadow_merge,
   oam_dma_trigger_fe62, ppu_mode_toggle_f5e0,
-  restore_tail_c8fb, ppu_write_bump_cf14],
+  restore_tail_c8fb, ppu_write_bump_cf14, vsync_wait_3_ff9c],
   {
     0x1c670: makeShell(()=>P.gen[0x1c670], 0x1c670, ppu_stream_update.spans, "__idio_c670"),
     0x1fcd0: makeShell(()=>P.gen[0x1fcd0], 0x1fcd0, ppu_park_spin.spans, "__idio_fcd0"),
@@ -717827,6 +717859,7 @@ module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
     0x1f5e0: makeShell(()=>P.gen[0x1f5e0], 0x1f5e0, ppu_mode_toggle_f5e0.spans, "__idio_f5e0"),
     0x1c8fb: makeShell(()=>P.gen[0x1c8fb], 0x1c8fb, restore_tail_c8fb.spans, "__idio_c8fb"),
     0x1cf14: makeShell(()=>P.gen[0x1cf14], 0x1cf14, ppu_write_bump_cf14.spans, "__idio_cf14"),
+    0x1ff9c: makeShell(()=>P.gen[0x1ff9c], 0x1ff9c, vsync_wait_3_ff9c.spans, "__idio_ff9c"),
   });
 const P=module.exports;
 
@@ -717924,9 +717957,27 @@ const cam_pair_cond_clamp_dd0b = {
   doc: "$04B0 按位门控 ($D0:$D1,$D2:$D3) 向 ($D4:$D5,$D6:$D7) 取 min/max 钳位四段；RTS $DD8C。",
 };
 
+// —— 第三十五批（2026-12-02）：$C325 RTS 落点 + $DC3E X→Y 归一小尾 ——
+// $C325：单指令 RTS——29 批 cam_x_base_gate_c160 两路 JMP 出口落点（16.8k/2 万帧）。
+const rts_lander_c325 = {
+  name: "rts_lander_c325",
+  entryPhys: 0x1c325,
+  spans: [[0x1c325, 0x1c326]],
+  doc: "RTS——cam_x_base_gate_c160 的 CS/零两路 JMP 汇聚落点。",
+};
+// $DC3E：TXA LSR TAY RTS。$DC36 BNE/​$DC3C LDX#1 落穿双入口（$DC34 CPX#3 判定族出口）：
+// 把 X(0/1) 右移成 0 送 Y。无静态 JSR 点。lg 带 4559 访问。
+const x_half_to_y_dc3e = {
+  name: "x_half_to_y_dc3e",
+  entryPhys: 0x1dc3e,
+  spans: [[0x1dc3e, 0x1dc42]],
+  doc: "TXA LSR A TAY RTS——$DC34 CPX#3 判定族的收尾小尾，Y=X>>1。",
+};
+
 module.exports = makeDomain("camera", [camera_scroll_metrics, scroll_commit_d96d,
   cam_follow_delta_de34, pop_rts_dea5, cam_x_base_gate_c160, cam_y_base_gate_c3d0,
-  cam_view_bounds_clamp_dd8d, cam_pair_cond_clamp_dd0b],
+  cam_view_bounds_clamp_dd8d, cam_pair_cond_clamp_dd0b,
+  rts_lander_c325, x_half_to_y_dc3e],
   {
     0x1deda: makeShell(()=>CM.gen[0x1deda], 0x1deda, camera_scroll_metrics.spans, "__idio_deda"),
     0x1d96d: makeShell(()=>CM.gen[0x1d96d], 0x1d96d, scroll_commit_d96d.spans, "__idio_d96d"),
@@ -717936,6 +717987,8 @@ module.exports = makeDomain("camera", [camera_scroll_metrics, scroll_commit_d96d
     0x1c3d0: makeShell(()=>CM.gen[0x1c3d0], 0x1c3d0, cam_y_base_gate_c3d0.spans, "__idio_c3d0"),
     0x1dd8d: makeShell(()=>CM.gen[0x1dd8d], 0x1dd8d, cam_view_bounds_clamp_dd8d.spans, "__idio_dd8d"),
     0x1dd0b: makeShell(()=>CM.gen[0x1dd0b], 0x1dd0b, cam_pair_cond_clamp_dd0b.spans, "__idio_dd0b"),
+    0x1c325: makeShell(()=>CM.gen[0x1c325], 0x1c325, rts_lander_c325.spans, "__idio_c325"),
+    0x1dc3e: makeShell(()=>CM.gen[0x1dc3e], 0x1dc3e, x_half_to_y_dc3e.spans, "__idio_dc3e"),
   });
 const CM=module.exports;
 
