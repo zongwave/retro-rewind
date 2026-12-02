@@ -43,7 +43,8 @@ const LEN=new Uint8Array(256);
            2,1,2,2,2,2,2,2,1,3,2,2,2,2,2,2,2,1,2,2,2,2,2,2,1,3,2,2,2,2,2,2,
            2,1,2,2,2,2,2,2,1,3,2,2,2,2,2,2,2,1,2,2,2,2,2,2,1,3,2,2,2,2,2,2];
  for(let i=0;i<256;i++) LEN[i]=t[i]||1;}
-const TERM=new Set([0x40,0x60,0x00,0x02]);     // RTI RTS BRK KIL
+const TERM=new Set([0x40,0x60,0x00]);          // RTI RTS BRK
+const JAM=new Set([0x02,0x12,0x22,0x32,0x42,0x52,0x72,0x92,0xB2,0xD2,0xF2]); // 非法 opcode(执行即死机)
 const ABSJMP=new Set([0x4C,0x6C]);
 function physTarget(op,addr,len){ // 绝对/相对目标（逻辑→物理按 log→phys 同 bank 假定，跨 bank 则返回 -1）
   const log=logOf(addr);
@@ -70,7 +71,7 @@ for(const s0 of seeds){
   const stack=[s0]; const visited=[];
   while(stack.length){
     const a=stack.pop(); if(a<LO||a>HI||seen[a]||ID[a]) continue;
-    const op=P[a]; const len=LEN[op]; if(len<2) break;
+    const op=P[a]; const len=LEN[op]; if(JAM.has(op)) break;   // 只断在非法 opcode（1 字节隐含指令要正常续走）
     seen[a]=1; visited.push(a);
     if(TERM.has(op)) continue;
     // 只跟进"确曾被执行"的目标/续址（h>0）：避免将分支误析出的伪指令混进块

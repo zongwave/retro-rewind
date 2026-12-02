@@ -13,10 +13,12 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
 ## 1. 现状（2026-12-02 第三十八批后）
-- **292 例程/16 域**，DEBT **9626**（③通道累计划账 355 后），覆盖 h34 并集 **98.55%**（fz 98.67/lg 98.43，
-  为 38 批前基线；38 批后待 h35 刷新）。未覆盖质量集中在 5 个连续区（segmap 口径）：
-  bank6 $ABB0-$FFD9 298万(含 $FCE1 自旋 128万)/bank4 $A1D3-$C50F 159万/bank2 $8000-$BF56 74万/
-  bank6 $8164-$992C 54万/bank4 $8000-$8B20 25万——**前两大区收编即过 99% 线**（$FCE1 把天花板钉在 99.70%）。
+- **292 例程/16 域**，DEBT **9626**（③通道累计划账 355 后），覆盖 h35 并集 **98.73%**（fz 98.75/lg 98.71，
+  38 批后刷新；未覆盖 534.5 万，到 99% 只需再清 **113 万**）。未覆盖质量 segmap 热区 top：
+  $FCE1 自旋 127.7 万(永久否决勿试)/bank4 $A278-$B2BC **82.5 万**(912 instr，最大单块)/
+  bank6 $ABB0-$BA66 **47.3 万**(41 instr 门链派发器带)/bank2 $9EE6-$A2A9 26.7 万/
+  bank2 $81CA-$9DB9 24.0 万/bank4 $83BB-$8528 17.9 万/bank6 $842B-$86DE 17.0 万/
+  bank4 $8026-$8192 16.1 万——**$A278 区+$ABB0 区两块(130 万)收编即过 99% 线**（$FCE1 天花板 99.70% 不变）。
 - 分组：entities 120/attrstream 26/hudstream 25/cmdstream 18/ppu 17/banking 16/camera 15/timing 12/interrupts 9/scenemode 7/recordbuf 6/conditions 5/input 5/math 4/sprites 4/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(16 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
@@ -54,6 +56,8 @@ NMOS 2 字节 NOP 与 $FF13 ISB 伪指令垫，五带零执行）。
 权威调用者名单，先例 $A22D 假阳性勘正的自动化）。
 闸门全绿：stage1 524280 全一致、IDIOM GATE **1153**、五带 5×PASS、cyc 74451260、smoke 292。
 mirror 基线复点=4（3 处历史 + 37 批 $829B/$82A6 共享尾同构，与 delay_x_nop/delay_calibrated 同类）。
+38 批收尾：**h35 双带热图入库**（fz 98.75/lg 98.71/**union 98.73%**，uncovered 534.5 万→99% 线只差
+113 万；segmap 定 39 批优先区=bank4 $A278-$B2BC 82.5万 与 bank6 $ABB0-$BA66 47.3万，两块即过线）。
 
 ### 37 批（280/16，DEBT 9641→**9638**）
 entities+3：bank4 $84CA 场景门正文（$0422==2&$039C 门→槽判定→$0359/$0361/$43 装载+JSR $C006
