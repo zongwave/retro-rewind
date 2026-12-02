@@ -221,4 +221,17 @@
 #   PROVEN record_write_tileset_e296  $E296 phys$1e296  idiom/recordbuf.js
 #   PROVEN record_abort_rts_e2e5      $E2E5 phys$1e2e5  idiom/recordbuf.js
 #   PROVEN record_space_check_e2e6    $E2E6 phys$1e2e6  idiom/recordbuf.js
-DEBT REMAINING 10102-blocks PENDING-G2   # 已划掉 171 例程（entities 59 + timing 7 + sprites 3 + math 3 + tables 3 + banking 11 + input 1 + ppu 10 + camera 1 + conditions 4 + interrupts 6 + attrstream 21 + cmdstream 12 + hudstream 25 + recordbuf 5，见上）
+#   ── 第二十二批：entities +6 / ppu +1 / camera +1 / cmdstream +2 / banking +1 / recordbuf +1──
+#   PROVEN slot_timer_expiry_8205     $8205 phys$14205  idiom/entities.js
+#   PROVEN slot_timer_flag_820b       $820B phys$1420b  idiom/entities.js
+#   PROVEN ret_iny_sec_8314           $8314 phys$14314  idiom/entities.js
+#   PROVEN script_dispatch_jmpi_8317  $8317 phys$14317  idiom/entities.js（$832C/$834A 表数据）
+#   PROVEN slot_loop_restore_a228     $A228 phys$12228  idiom/entities.js
+#   PROVEN slot7_loop_tail_a310       $A310 phys$0a310  idiom/entities.js
+#   PROVEN oam_dma_trigger_fe62       $FE62 phys$1fe62  idiom/ppu.js
+#   PROVEN scroll_commit_d96d         $D96D phys$1d96d  idiom/camera.js
+#   PROVEN cmd_null_rts_e893          $E893 phys$1e893  idiom/cmdstream.js（$E871 派发器空命令尾）
+#   PROVEN cmd_fetch_trampoline_ea78  $EA78 phys$1ea78  idiom/cmdstream.js
+#   PROVEN mmc3_commit_ec6c           $EC6C phys$1ec6c  idiom/banking.js（多 span 绕已证 $EC71 延时）
+#   PROVEN record_space_trampoline_c000 $C000 phys$1c000  idiom/recordbuf.js（$C000 跳表首项）
+DEBT REMAINING 10090-blocks PENDING-G2   # 已划掉 183 例程（entities 65 + timing 7 + sprites 3 + math 3 + tables 3 + banking 12 + input 1 + ppu 11 + camera 2 + conditions 4 + interrupts 6 + attrstream 21 + cmdstream 14 + hudstream 25 + recordbuf 6，见上；分组按模块实测）

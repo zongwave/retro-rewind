@@ -52,14 +52,25 @@ const record_space_check_e2e6 = {
   doc: "A=请求数存 $19；$05BB-$05BC 为余量：余量=0 → C=0；余量<A → C=1；否则 C=0。",
 };
 
+// $C000：bank7 $C000 代码页跳转表首项——JMP $E2E6 尾调用记录缓冲空间检查
+// （JSR 返回地址原样穿透）。$C003 起为同表其余跳板（双带冷，不随本批）。
+const record_space_trampoline_c000 = {
+  name: "record_space_trampoline_c000",
+  entryPhys: 0x1c000,
+  spans: [[0x1c000, 0x1c003]],
+  doc: "JMP $E2E6——$C000 跳转表项，尾调用空间检查（两万帧约 5.6 万次）。",
+};
+
 module.exports = makeDomain("recordbuf",
   [ppu_palette_fill_e214, record_write_stage_e247, record_write_tileset_e296,
-   record_abort_rts_e2e5, record_space_check_e2e6],
+   record_abort_rts_e2e5, record_space_check_e2e6,
+   record_space_trampoline_c000],
   {
     0x1e214: makeShell(()=>R.gen[0x1e214], 0x1e214, ppu_palette_fill_e214.spans, "__idio_e214"),
     0x1e247: makeShell(()=>R.gen[0x1e247], 0x1e247, record_write_stage_e247.spans, "__idio_e247"),
     0x1e296: makeShell(()=>R.gen[0x1e296], 0x1e296, record_write_tileset_e296.spans, "__idio_e296"),
     0x1e2e5: makeShell(()=>R.gen[0x1e2e5], 0x1e2e5, record_abort_rts_e2e5.spans, "__idio_e2e5"),
     0x1e2e6: makeShell(()=>R.gen[0x1e2e6], 0x1e2e6, record_space_check_e2e6.spans, "__idio_e2e6"),
+    0x1c000: makeShell(()=>R.gen[0x1c000], 0x1c000, record_space_trampoline_c000.spans, "__idio_c000"),
   });
 const R=module.exports;

@@ -255,6 +255,17 @@
   冷已证 63/冷未证 3254；bank0/1/3 整片冷从不作代码）。覆盖（fuzz_long/long 直方图并集）
   94.68%。phys→逻辑口径：ph≥$1C000→log=ph−$10000，否则 log=$8000+(ph%$4000)（hotreg 已修）。
   下批候选：bank4 $80EE/$813D/$81A7 族、bank5 $8205/$820A/$8327 族、bank7 $1E893；$FCE1 永久否决。
+- G2 第二十二批 ✅（2026-12-02）**183 例程/15 域**：entities +6（bank5 $8205/$820B 脚本倒计时对、
+  $8314 INY-SEC 返回尾、$8317 脚本 JMPI 派发（$832C/$834A 表数据）；bank4 $A228 恢复尾；
+  bank2 $A310 七槽环尾）；ppu +1（$FE62 OAM DMA 触发）；camera +1（$D96D 滚动提交 $2000/$2005）；
+  cmdstream +2（$E893 空命令 1 字节早退、$EA78 JMP $E871 跳板）；banking +1（$EC6C MMC3 提交，
+  多 span 绕已证 timing/delay_x_dex）；recordbuf +1（$C000 跳表首项尾调用 $E2E6）。
+  本批把 hotreg top-15 未证热点（除永久否决 $FCE1）全部收掉。闸门全绿：stage-1 524280 全一致、
+  IDIOM GATE 721 例程×状态 PASS、bench cyc 哨兵 74451260 不变（20.0s）、五带 machine_xcheck
+  --compiled --idiom 全 PASS、bundle 27,009,874B smoke OK（routines 183）。台账 DEBT 10090
+  （分组行改按模块实测，历史文案曾少计 3）。
+  下批候选：bank4 $80EE/$813D/$81A7 族（$81A7 为独立 JMP 入口，切 span 注意）；hotreg 榜
+  top-15 以下新头部（跑完 h22 直方图后重排）。$FCE1 永久否决。
 - 生成链（改动后重跑顺序）：`tr_gen`（如需扩入口）→ `compile_prg` → `gen_romdata`
   → `build_bundle`（同步两处 bundle）→ §4 全套回归。
 - M4 ✅（2026-12-02）**零 .nes 工具链**：`tools/rom_image.js` 从 gen 表重建逐位相同 ROM

@@ -17,8 +17,20 @@ const camera_scroll_metrics = {
   doc: "视口坐标→/240 屏幕页度量 $E6/$3A；$F4==2 时二次除法算相机增量度量 $0664-$0666。",
 };
 
-module.exports = makeDomain("camera", [camera_scroll_metrics],
+// $D96D：滚动提交。$E9&=$FC 后 OR $0663（nametable 选择位）回写；读 $2002
+// 清写锁存；$0662→$2005、$0661→$2005（两次细滚动写）；$E9→$2000；若 $F4==2
+// （双缓冲滚动模式）再 $2006←#$22、#$80 指向缓冲 B nametable。RTS。
+// $D99B 为兄弟变体（OR $0669），双带无执行痕迹，不入本批。
+const scroll_commit_d96d = {
+  name: "scroll_commit_d96d",
+  entryPhys: 0x1d96d,
+  spans: [[0x1d96d, 0x1d99b]],
+  doc: "$E9&=$FC|$0663→$2000；读 $2002 锁存；$0662/$0661 连写 $2005；$F4==2 时 $2006 指向 $2280。",
+};
+
+module.exports = makeDomain("camera", [camera_scroll_metrics, scroll_commit_d96d],
   {
     0x1deda: makeShell(()=>CM.gen[0x1deda], 0x1deda, camera_scroll_metrics.spans, "__idio_deda"),
+    0x1d96d: makeShell(()=>CM.gen[0x1d96d], 0x1d96d, scroll_commit_d96d.spans, "__idio_d96d"),
   });
 const CM=module.exports;

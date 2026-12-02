@@ -716571,6 +716571,60 @@ const slot_animator_jmpi_80ad = {
   doc: "$43,x 为负 INC $03C1,x；$43,x<<2 取 $80CA 动画向量后 JMPI $0029 派发。",
 };
 
+// —— 第二十二批（2026-12-02）：bank5 $8205/$820B 倒计时对、$8314/$8317 脚本
+// 处理尾、bank4 $A228 恢复尾、bank2 $A310 七槽环尾 ——
+// $8205：DEC $074C,x 脚本倒计时；BEQ $8226——出 span 落 player_anim_release
+// [0x1421e,0x14245) 的脚本推进段派发（读 $073C/$0744 指针、JSR $8245 移动门
+// 循环直至进位）；否则 RTS。
+const slot_timer_expiry_8205 = {
+  name: "slot_timer_expiry_8205",
+  entryPhys: 0x14205,
+  spans: [[0x14205, 0x1420b]],
+  doc: "DEC $074C,x；零→出 span 进 $8226 脚本推进段（player_anim_release span 内派发），否则 RTS。",
+};
+// $820B：DEC $079C,x 备选倒计时；非零跳 $8218；否则 $0728,x|=$80（新命令
+// 标记）落穿；$8218：DEC $074C,x；BEQ $821E——出 span 派发已证动画释放三连；
+// 否则 RTS。
+const slot_timer_flag_820b = {
+  name: "slot_timer_flag_820b",
+  entryPhys: 0x1420b,
+  spans: [[0x1420b, 0x1421e]],
+  doc: "DEC $079C,x；BNE $8218；否则 $0728,x|=$80 落穿；DEC $074C,x；零→出 span 派发 $821E，否则 RTS。",
+};
+// $8314：INY; SEC; RTS——脚本处理者"已消费一字节"共享返回尾（独立 JSR 入口；
+// 双带里 $14302-$14313 无执行痕迹，$8302 段不随本批）。
+const ret_iny_sec_8314 = {
+  name: "ret_iny_sec_8314",
+  entryPhys: 0x14314,
+  spans: [[0x14314, 0x14317]],
+  doc: "INY; SEC; RTS——脚本处理者共享尾：Y 前进一步、C=1 返回。",
+};
+// $8317：脚本处理者派发向量尾：A&=$3F 取索引，$832C,x→$02、$834A,x→$03 拼
+// 向量，X←$0738，INY、CLC，JMPI $0002。$832C/$834A 为向量表数据不属例程，
+// 与 slot_animator_jmpi_80ad 同构。
+const script_dispatch_jmpi_8317 = {
+  name: "script_dispatch_jmpi_8317",
+  entryPhys: 0x14317,
+  spans: [[0x14317, 0x1432c]],
+  doc: "A&=$3F 索引 $832C/$834A 双表向量→$02:$03，X←$0738，INY CLC，JMPI $0002；表为数据。",
+};
+// $A228（bank4）：PLA/TAY/PLA/TAX/RTS——$A219 四槽循环（INC $3B、CMP #$04
+// BCC 回环）的共享 Y/X 现场恢复尾。
+const slot_loop_restore_a228 = {
+  name: "slot_loop_restore_a228",
+  entryPhys: 0x12228,
+  spans: [[0x12228, 0x1222d]],
+  doc: "PLA TAY PLA TAX RTS——bank4 $A219 四槽循环的 Y/X 现场恢复共享尾。",
+};
+// $A310（bank2）：INX; CPX #$07; BCS $A318（出 span RTS 收束）；JMP $A2AB
+// （出 span 续环）——$A2AB 七槽扫描环"下一槽"续尾（$A309 BEQ 进入）。
+const slot7_loop_tail_a310 = {
+  name: "slot7_loop_tail_a310",
+  entryPhys: 0x0a310,
+  spans: [[0x0a310, 0x0a318]],
+  doc: "INX; CPX #$07; BCS→出 span $A318 RTS；JMP $A2AB 出 span 续环——七槽扫描续尾。",
+};
+
 module.exports = makeDomain("entities",
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
    player_cmd_dispatch, object_script_engine, proximity_hit_detect,
@@ -716589,7 +716643,9 @@ module.exports = makeDomain("entities",
    clear_visible_bits, double_pos16_x, flag_mirror_clamp, camera_accum_scroll,
    fixed_point_mul_dispatch, xf_pair_ab, xf_pair_ac, xf_pair_bd, xf_pair_bc,
    slot_scroll_tick_8020, slot_state_tick_806e, slot_script_tick_80c7,
-   script_record_resolve_871f, slot_scan_8058, slot_animator_jmpi_80ad],
+   script_record_resolve_871f, slot_scan_8058, slot_animator_jmpi_80ad,
+   slot_timer_expiry_8205, slot_timer_flag_820b, ret_iny_sec_8314,
+   script_dispatch_jmpi_8317, slot_loop_restore_a228, slot7_loop_tail_a310],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -716652,6 +716708,12 @@ module.exports = makeDomain("entities",
     0x1071f: makeShell(()=>D.gen[0x1071f], 0x1071f, script_record_resolve_871f.spans, "__idio_871f"),
     0x08058: makeShell(()=>D.gen[0x08058], 0x08058, slot_scan_8058.spans, "__idio_8058"),
     0x080ad: makeShell(()=>D.gen[0x080ad], 0x080ad, slot_animator_jmpi_80ad.spans, "__idio_80ad"),
+    0x14205: makeShell(()=>D.gen[0x14205], 0x14205, slot_timer_expiry_8205.spans, "__idio_8205"),
+    0x1420b: makeShell(()=>D.gen[0x1420b], 0x1420b, slot_timer_flag_820b.spans, "__idio_820b"),
+    0x14314: makeShell(()=>D.gen[0x14314], 0x14314, ret_iny_sec_8314.spans, "__idio_8314"),
+    0x14317: makeShell(()=>D.gen[0x14317], 0x14317, script_dispatch_jmpi_8317.spans, "__idio_8317"),
+    0x12228: makeShell(()=>D.gen[0x12228], 0x12228, slot_loop_restore_a228.spans, "__idio_a228"),
+    0x0a310: makeShell(()=>D.gen[0x0a310], 0x0a310, slot7_loop_tail_a310.spans, "__idio_a310"),
   });
 const D=module.exports;
 
@@ -716985,10 +717047,22 @@ const far_wrap_bank6_abb0 = {
   doc: "压 $BFFF 影子，切 bank6 JSR $ABB0，尾派发 $FC2F。",
 };
 
+// $EC6C：MMC3 提交序列。STA $E000（命令锁存）→ $EC71 DEX/BNE×$0C 短延时
+// （已证 timing/delay_x_dex，绕开其 span 逐指令派发）→ JSR $F5E0 →
+// JSR $FC34（已证 far_wrap_bank2_8003）→ JMP $EC57（出 span：PLA 吞返回地址
+// + JSR $FF2D + STA $EB + STA $8000 选行提交 + JMP $EC21 已证尾）。
+const mmc3_commit_ec6c = {
+  name: "mmc3_commit_ec6c",
+  entryPhys: 0x1ec6c,
+  spans: [[0x1ec6c, 0x1ec71], [0x1ec74, 0x1ec7a]],
+  doc: "STA $E000 锁存 + $EC71 延时(已证让位) + JSR $F5E0/$FC34 + JMP $EC57 出 span 选行提交。",
+};
+
 module.exports = makeDomain("banking", [far_rts_bridge, far_call_epilogue,
   far_wrap_bank5_8000_w7ff, far_wrap_bank5_8003, far_wrap_bank2_8000,
   far_wrap_bank4_8003, far_wrap_bank4_8006_x, far_wrap_bank2_8003,
-  far_wrap_bank4_8000, far_wrap_bank2_8006, far_wrap_bank6_abb0],
+  far_wrap_bank4_8000, far_wrap_bank2_8006, far_wrap_bank6_abb0,
+  mmc3_commit_ec6c],
   {
     0x1ff2d: makeShell(()=>BK.gen[0x1ff2d], 0x1ff2d, far_rts_bridge.spans, "__idio_ff2d"),
     0x1fc2f: makeShell(()=>BK.gen[0x1fc2f], 0x1fc2f, far_call_epilogue.spans, "__idio_fc2f"),
@@ -717001,6 +717075,7 @@ module.exports = makeDomain("banking", [far_rts_bridge, far_call_epilogue,
     0x1fc83: makeShell(()=>BK.gen[0x1fc83], 0x1fc83, far_wrap_bank4_8000.spans, "__idio_fc83"),
     0x1fc92: makeShell(()=>BK.gen[0x1fc92], 0x1fc92, far_wrap_bank2_8006.spans, "__idio_fc92"),
     0x1fcb0: makeShell(()=>BK.gen[0x1fcb0], 0x1fcb0, far_wrap_bank6_abb0.spans, "__idio_fcb0"),
+    0x1ec6c: makeShell(()=>BK.gen[0x1ec6c], 0x1ec6c, mmc3_commit_ec6c.spans, "__idio_ec6c"),
   });
 const BK=module.exports;
 
@@ -717118,9 +717193,19 @@ const oam_shadow_merge = {
   doc: "预热 JSR 后 $E0,x/$E2,x 双槽合并两轮（BPL 出环落穿 $FDA1 派发）。",
 };
 
+// $FE62：OAM DMA 触发——#$00→$2003（OAM 源页 0）、#$02→$4014（启动 DMA，
+// 512 周期）、RTS。两万帧约 7.9 万次（每帧一次的主通道）。
+const oam_dma_trigger_fe62 = {
+  name: "oam_dma_trigger_fe62",
+  entryPhys: 0x1fe62,
+  spans: [[0x1fe62, 0x1fe6d]],
+  doc: "#$00→$2003，#$02→$4014 触发 OAM DMA 后 RTS。",
+};
+
 module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
   ppu_mask_set_18, ppu_mask_set_10, ppu_mask_clr_f8, ppu_mask_set_08,
-  ppu_addr_prime, ppu_bulk_write, page4_fill_shift, oam_shadow_merge],
+  ppu_addr_prime, ppu_bulk_write, page4_fill_shift, oam_shadow_merge,
+  oam_dma_trigger_fe62],
   {
     0x1c670: makeShell(()=>P.gen[0x1c670], 0x1c670, ppu_stream_update.spans, "__idio_c670"),
     0x1fcd0: makeShell(()=>P.gen[0x1fcd0], 0x1fcd0, ppu_park_spin.spans, "__idio_fcd0"),
@@ -717132,6 +717217,7 @@ module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
     0x1fd20: makeShell(()=>P.gen[0x1fd20], 0x1fd20, ppu_bulk_write.spans, "__idio_fd20"),
     0x1fd6e: makeShell(()=>P.gen[0x1fd6e], 0x1fd6e, page4_fill_shift.spans, "__idio_fd6e"),
     0x1fd8b: makeShell(()=>P.gen[0x1fd8b], 0x1fd8b, oam_shadow_merge.spans, "__idio_fd8b"),
+    0x1fe62: makeShell(()=>P.gen[0x1fe62], 0x1fe62, oam_dma_trigger_fe62.spans, "__idio_fe62"),
   });
 const P=module.exports;
 
@@ -717156,9 +717242,21 @@ const camera_scroll_metrics = {
   doc: "视口坐标→/240 屏幕页度量 $E6/$3A；$F4==2 时二次除法算相机增量度量 $0664-$0666。",
 };
 
-module.exports = makeDomain("camera", [camera_scroll_metrics],
+// $D96D：滚动提交。$E9&=$FC 后 OR $0663（nametable 选择位）回写；读 $2002
+// 清写锁存；$0662→$2005、$0661→$2005（两次细滚动写）；$E9→$2000；若 $F4==2
+// （双缓冲滚动模式）再 $2006←#$22、#$80 指向缓冲 B nametable。RTS。
+// $D99B 为兄弟变体（OR $0669），双带无执行痕迹，不入本批。
+const scroll_commit_d96d = {
+  name: "scroll_commit_d96d",
+  entryPhys: 0x1d96d,
+  spans: [[0x1d96d, 0x1d99b]],
+  doc: "$E9&=$FC|$0663→$2000；读 $2002 锁存；$0662/$0661 连写 $2005；$F4==2 时 $2006 指向 $2280。",
+};
+
+module.exports = makeDomain("camera", [camera_scroll_metrics, scroll_commit_d96d],
   {
     0x1deda: makeShell(()=>CM.gen[0x1deda], 0x1deda, camera_scroll_metrics.spans, "__idio_deda"),
+    0x1d96d: makeShell(()=>CM.gen[0x1d96d], 0x1d96d, scroll_commit_d96d.spans, "__idio_d96d"),
   });
 const CM=module.exports;
 
@@ -717624,10 +717722,28 @@ const cmd_emit_records_b = {
   doc: "流 4 字节头 JSR $E980 清 $0B/$0C，落穿 $EA4D 已证整形器。",
 };
 
+// $E893：cmd_fetch_dispatch 的 $E885/$E886 向量表中一项指向此处——空命令
+// 早退尾（1 字节 RTS；两万帧约 11.2 万次）。$E885-$E892 为表数据在 span 外。
+const cmd_null_rts_e893 = {
+  name: "cmd_null_rts_e893",
+  entryPhys: 0x1e893,
+  spans: [[0x1e893, 0x1e894]],
+  doc: "cmd_fetch_dispatch 向量表的空命令项早退尾：直接 RTS（两万帧约 11.2 万次）。",
+};
+// $EA78：JMP $E871——$EA6E 族（$0B/$0C 进位 + DEC $1C 倒计时环）归零后
+// 落穿续接取令派发器的共享尾。
+const cmd_fetch_trampoline_ea78 = {
+  name: "cmd_fetch_trampoline_ea78",
+  entryPhys: 0x1ea78,
+  spans: [[0x1ea78, 0x1ea7b]],
+  doc: "JMP $E871 续接取令派发器（$1C 倒计时环归零后落穿入口）。",
+};
+
 module.exports = makeDomain("cmdstream",
   [cmd_far_tail, cmd_stream_start, cmd_fetch_dispatch, cmd_stream2_emit_a,
    cmd_stream3_emit_b, cmd_scaled_pair_emit, cmd_nested_stream, cmd_sprite_delta,
-   cmd_advance_stream, cmd_load_row_metric, cmd_emit_records_a, cmd_emit_records_b],
+   cmd_advance_stream, cmd_load_row_metric, cmd_emit_records_a, cmd_emit_records_b,
+   cmd_null_rts_e893, cmd_fetch_trampoline_ea78],
   {
     0x1e867: makeShell(()=>CS.gen[0x1e867], 0x1e867, cmd_far_tail.spans, "__idio_e867"),
     0x1e86c: makeShell(()=>CS.gen[0x1e86c], 0x1e86c, cmd_stream_start.spans, "__idio_e86c"),
@@ -717641,6 +717757,8 @@ module.exports = makeDomain("cmdstream",
     0x1e98e: makeShell(()=>CS.gen[0x1e98e], 0x1e98e, cmd_load_row_metric.spans, "__idio_e98e"),
     0x1e9e1: makeShell(()=>CS.gen[0x1e9e1], 0x1e9e1, cmd_emit_records_a.spans, "__idio_e9e1"),
     0x1ea2e: makeShell(()=>CS.gen[0x1ea2e], 0x1ea2e, cmd_emit_records_b.spans, "__idio_ea2e"),
+    0x1e893: makeShell(()=>CS.gen[0x1e893], 0x1e893, cmd_null_rts_e893.spans, "__idio_e893"),
+    0x1ea78: makeShell(()=>CS.gen[0x1ea78], 0x1ea78, cmd_fetch_trampoline_ea78.spans, "__idio_ea78"),
   });
 const CS=module.exports;
 
@@ -717943,15 +718061,26 @@ const record_space_check_e2e6 = {
   doc: "A=请求数存 $19；$05BB-$05BC 为余量：余量=0 → C=0；余量<A → C=1；否则 C=0。",
 };
 
+// $C000：bank7 $C000 代码页跳转表首项——JMP $E2E6 尾调用记录缓冲空间检查
+// （JSR 返回地址原样穿透）。$C003 起为同表其余跳板（双带冷，不随本批）。
+const record_space_trampoline_c000 = {
+  name: "record_space_trampoline_c000",
+  entryPhys: 0x1c000,
+  spans: [[0x1c000, 0x1c003]],
+  doc: "JMP $E2E6——$C000 跳转表项，尾调用空间检查（两万帧约 5.6 万次）。",
+};
+
 module.exports = makeDomain("recordbuf",
   [ppu_palette_fill_e214, record_write_stage_e247, record_write_tileset_e296,
-   record_abort_rts_e2e5, record_space_check_e2e6],
+   record_abort_rts_e2e5, record_space_check_e2e6,
+   record_space_trampoline_c000],
   {
     0x1e214: makeShell(()=>R.gen[0x1e214], 0x1e214, ppu_palette_fill_e214.spans, "__idio_e214"),
     0x1e247: makeShell(()=>R.gen[0x1e247], 0x1e247, record_write_stage_e247.spans, "__idio_e247"),
     0x1e296: makeShell(()=>R.gen[0x1e296], 0x1e296, record_write_tileset_e296.spans, "__idio_e296"),
     0x1e2e5: makeShell(()=>R.gen[0x1e2e5], 0x1e2e5, record_abort_rts_e2e5.spans, "__idio_e2e5"),
     0x1e2e6: makeShell(()=>R.gen[0x1e2e6], 0x1e2e6, record_space_check_e2e6.spans, "__idio_e2e6"),
+    0x1c000: makeShell(()=>R.gen[0x1c000], 0x1c000, record_space_trampoline_c000.spans, "__idio_c000"),
   });
 const R=module.exports;
 

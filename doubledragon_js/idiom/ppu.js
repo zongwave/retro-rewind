@@ -84,9 +84,19 @@ const oam_shadow_merge = {
   doc: "预热 JSR 后 $E0,x/$E2,x 双槽合并两轮（BPL 出环落穿 $FDA1 派发）。",
 };
 
+// $FE62：OAM DMA 触发——#$00→$2003（OAM 源页 0）、#$02→$4014（启动 DMA，
+// 512 周期）、RTS。两万帧约 7.9 万次（每帧一次的主通道）。
+const oam_dma_trigger_fe62 = {
+  name: "oam_dma_trigger_fe62",
+  entryPhys: 0x1fe62,
+  spans: [[0x1fe62, 0x1fe6d]],
+  doc: "#$00→$2003，#$02→$4014 触发 OAM DMA 后 RTS。",
+};
+
 module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
   ppu_mask_set_18, ppu_mask_set_10, ppu_mask_clr_f8, ppu_mask_set_08,
-  ppu_addr_prime, ppu_bulk_write, page4_fill_shift, oam_shadow_merge],
+  ppu_addr_prime, ppu_bulk_write, page4_fill_shift, oam_shadow_merge,
+  oam_dma_trigger_fe62],
   {
     0x1c670: makeShell(()=>P.gen[0x1c670], 0x1c670, ppu_stream_update.spans, "__idio_c670"),
     0x1fcd0: makeShell(()=>P.gen[0x1fcd0], 0x1fcd0, ppu_park_spin.spans, "__idio_fcd0"),
@@ -98,5 +108,6 @@ module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
     0x1fd20: makeShell(()=>P.gen[0x1fd20], 0x1fd20, ppu_bulk_write.spans, "__idio_fd20"),
     0x1fd6e: makeShell(()=>P.gen[0x1fd6e], 0x1fd6e, page4_fill_shift.spans, "__idio_fd6e"),
     0x1fd8b: makeShell(()=>P.gen[0x1fd8b], 0x1fd8b, oam_shadow_merge.spans, "__idio_fd8b"),
+    0x1fe62: makeShell(()=>P.gen[0x1fe62], 0x1fe62, oam_dma_trigger_fe62.spans, "__idio_fe62"),
   });
 const P=module.exports;

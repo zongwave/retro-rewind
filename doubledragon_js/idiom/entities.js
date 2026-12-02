@@ -510,6 +510,60 @@ const slot_animator_jmpi_80ad = {
   doc: "$43,x 为负 INC $03C1,x；$43,x<<2 取 $80CA 动画向量后 JMPI $0029 派发。",
 };
 
+// —— 第二十二批（2026-12-02）：bank5 $8205/$820B 倒计时对、$8314/$8317 脚本
+// 处理尾、bank4 $A228 恢复尾、bank2 $A310 七槽环尾 ——
+// $8205：DEC $074C,x 脚本倒计时；BEQ $8226——出 span 落 player_anim_release
+// [0x1421e,0x14245) 的脚本推进段派发（读 $073C/$0744 指针、JSR $8245 移动门
+// 循环直至进位）；否则 RTS。
+const slot_timer_expiry_8205 = {
+  name: "slot_timer_expiry_8205",
+  entryPhys: 0x14205,
+  spans: [[0x14205, 0x1420b]],
+  doc: "DEC $074C,x；零→出 span 进 $8226 脚本推进段（player_anim_release span 内派发），否则 RTS。",
+};
+// $820B：DEC $079C,x 备选倒计时；非零跳 $8218；否则 $0728,x|=$80（新命令
+// 标记）落穿；$8218：DEC $074C,x；BEQ $821E——出 span 派发已证动画释放三连；
+// 否则 RTS。
+const slot_timer_flag_820b = {
+  name: "slot_timer_flag_820b",
+  entryPhys: 0x1420b,
+  spans: [[0x1420b, 0x1421e]],
+  doc: "DEC $079C,x；BNE $8218；否则 $0728,x|=$80 落穿；DEC $074C,x；零→出 span 派发 $821E，否则 RTS。",
+};
+// $8314：INY; SEC; RTS——脚本处理者"已消费一字节"共享返回尾（独立 JSR 入口；
+// 双带里 $14302-$14313 无执行痕迹，$8302 段不随本批）。
+const ret_iny_sec_8314 = {
+  name: "ret_iny_sec_8314",
+  entryPhys: 0x14314,
+  spans: [[0x14314, 0x14317]],
+  doc: "INY; SEC; RTS——脚本处理者共享尾：Y 前进一步、C=1 返回。",
+};
+// $8317：脚本处理者派发向量尾：A&=$3F 取索引，$832C,x→$02、$834A,x→$03 拼
+// 向量，X←$0738，INY、CLC，JMPI $0002。$832C/$834A 为向量表数据不属例程，
+// 与 slot_animator_jmpi_80ad 同构。
+const script_dispatch_jmpi_8317 = {
+  name: "script_dispatch_jmpi_8317",
+  entryPhys: 0x14317,
+  spans: [[0x14317, 0x1432c]],
+  doc: "A&=$3F 索引 $832C/$834A 双表向量→$02:$03，X←$0738，INY CLC，JMPI $0002；表为数据。",
+};
+// $A228（bank4）：PLA/TAY/PLA/TAX/RTS——$A219 四槽循环（INC $3B、CMP #$04
+// BCC 回环）的共享 Y/X 现场恢复尾。
+const slot_loop_restore_a228 = {
+  name: "slot_loop_restore_a228",
+  entryPhys: 0x12228,
+  spans: [[0x12228, 0x1222d]],
+  doc: "PLA TAY PLA TAX RTS——bank4 $A219 四槽循环的 Y/X 现场恢复共享尾。",
+};
+// $A310（bank2）：INX; CPX #$07; BCS $A318（出 span RTS 收束）；JMP $A2AB
+// （出 span 续环）——$A2AB 七槽扫描环"下一槽"续尾（$A309 BEQ 进入）。
+const slot7_loop_tail_a310 = {
+  name: "slot7_loop_tail_a310",
+  entryPhys: 0x0a310,
+  spans: [[0x0a310, 0x0a318]],
+  doc: "INX; CPX #$07; BCS→出 span $A318 RTS；JMP $A2AB 出 span 续环——七槽扫描续尾。",
+};
+
 module.exports = makeDomain("entities",
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
    player_cmd_dispatch, object_script_engine, proximity_hit_detect,
@@ -528,7 +582,9 @@ module.exports = makeDomain("entities",
    clear_visible_bits, double_pos16_x, flag_mirror_clamp, camera_accum_scroll,
    fixed_point_mul_dispatch, xf_pair_ab, xf_pair_ac, xf_pair_bd, xf_pair_bc,
    slot_scroll_tick_8020, slot_state_tick_806e, slot_script_tick_80c7,
-   script_record_resolve_871f, slot_scan_8058, slot_animator_jmpi_80ad],
+   script_record_resolve_871f, slot_scan_8058, slot_animator_jmpi_80ad,
+   slot_timer_expiry_8205, slot_timer_flag_820b, ret_iny_sec_8314,
+   script_dispatch_jmpi_8317, slot_loop_restore_a228, slot7_loop_tail_a310],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -591,5 +647,11 @@ module.exports = makeDomain("entities",
     0x1071f: makeShell(()=>D.gen[0x1071f], 0x1071f, script_record_resolve_871f.spans, "__idio_871f"),
     0x08058: makeShell(()=>D.gen[0x08058], 0x08058, slot_scan_8058.spans, "__idio_8058"),
     0x080ad: makeShell(()=>D.gen[0x080ad], 0x080ad, slot_animator_jmpi_80ad.spans, "__idio_80ad"),
+    0x14205: makeShell(()=>D.gen[0x14205], 0x14205, slot_timer_expiry_8205.spans, "__idio_8205"),
+    0x1420b: makeShell(()=>D.gen[0x1420b], 0x1420b, slot_timer_flag_820b.spans, "__idio_820b"),
+    0x14314: makeShell(()=>D.gen[0x14314], 0x14314, ret_iny_sec_8314.spans, "__idio_8314"),
+    0x14317: makeShell(()=>D.gen[0x14317], 0x14317, script_dispatch_jmpi_8317.spans, "__idio_8317"),
+    0x12228: makeShell(()=>D.gen[0x12228], 0x12228, slot_loop_restore_a228.spans, "__idio_a228"),
+    0x0a310: makeShell(()=>D.gen[0x0a310], 0x0a310, slot7_loop_tail_a310.spans, "__idio_a310"),
   });
 const D=module.exports;

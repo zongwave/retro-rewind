@@ -84,10 +84,22 @@ const far_wrap_bank6_abb0 = {
   doc: "压 $BFFF 影子，切 bank6 JSR $ABB0，尾派发 $FC2F。",
 };
 
+// $EC6C：MMC3 提交序列。STA $E000（命令锁存）→ $EC71 DEX/BNE×$0C 短延时
+// （已证 timing/delay_x_dex，绕开其 span 逐指令派发）→ JSR $F5E0 →
+// JSR $FC34（已证 far_wrap_bank2_8003）→ JMP $EC57（出 span：PLA 吞返回地址
+// + JSR $FF2D + STA $EB + STA $8000 选行提交 + JMP $EC21 已证尾）。
+const mmc3_commit_ec6c = {
+  name: "mmc3_commit_ec6c",
+  entryPhys: 0x1ec6c,
+  spans: [[0x1ec6c, 0x1ec71], [0x1ec74, 0x1ec7a]],
+  doc: "STA $E000 锁存 + $EC71 延时(已证让位) + JSR $F5E0/$FC34 + JMP $EC57 出 span 选行提交。",
+};
+
 module.exports = makeDomain("banking", [far_rts_bridge, far_call_epilogue,
   far_wrap_bank5_8000_w7ff, far_wrap_bank5_8003, far_wrap_bank2_8000,
   far_wrap_bank4_8003, far_wrap_bank4_8006_x, far_wrap_bank2_8003,
-  far_wrap_bank4_8000, far_wrap_bank2_8006, far_wrap_bank6_abb0],
+  far_wrap_bank4_8000, far_wrap_bank2_8006, far_wrap_bank6_abb0,
+  mmc3_commit_ec6c],
   {
     0x1ff2d: makeShell(()=>BK.gen[0x1ff2d], 0x1ff2d, far_rts_bridge.spans, "__idio_ff2d"),
     0x1fc2f: makeShell(()=>BK.gen[0x1fc2f], 0x1fc2f, far_call_epilogue.spans, "__idio_fc2f"),
@@ -100,5 +112,6 @@ module.exports = makeDomain("banking", [far_rts_bridge, far_call_epilogue,
     0x1fc83: makeShell(()=>BK.gen[0x1fc83], 0x1fc83, far_wrap_bank4_8000.spans, "__idio_fc83"),
     0x1fc92: makeShell(()=>BK.gen[0x1fc92], 0x1fc92, far_wrap_bank2_8006.spans, "__idio_fc92"),
     0x1fcb0: makeShell(()=>BK.gen[0x1fcb0], 0x1fcb0, far_wrap_bank6_abb0.spans, "__idio_fcb0"),
+    0x1ec6c: makeShell(()=>BK.gen[0x1ec6c], 0x1ec6c, mmc3_commit_ec6c.spans, "__idio_ec6c"),
   });
 const BK=module.exports;

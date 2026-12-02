@@ -110,10 +110,28 @@ const cmd_emit_records_b = {
   doc: "流 4 字节头 JSR $E980 清 $0B/$0C，落穿 $EA4D 已证整形器。",
 };
 
+// $E893：cmd_fetch_dispatch 的 $E885/$E886 向量表中一项指向此处——空命令
+// 早退尾（1 字节 RTS；两万帧约 11.2 万次）。$E885-$E892 为表数据在 span 外。
+const cmd_null_rts_e893 = {
+  name: "cmd_null_rts_e893",
+  entryPhys: 0x1e893,
+  spans: [[0x1e893, 0x1e894]],
+  doc: "cmd_fetch_dispatch 向量表的空命令项早退尾：直接 RTS（两万帧约 11.2 万次）。",
+};
+// $EA78：JMP $E871——$EA6E 族（$0B/$0C 进位 + DEC $1C 倒计时环）归零后
+// 落穿续接取令派发器的共享尾。
+const cmd_fetch_trampoline_ea78 = {
+  name: "cmd_fetch_trampoline_ea78",
+  entryPhys: 0x1ea78,
+  spans: [[0x1ea78, 0x1ea7b]],
+  doc: "JMP $E871 续接取令派发器（$1C 倒计时环归零后落穿入口）。",
+};
+
 module.exports = makeDomain("cmdstream",
   [cmd_far_tail, cmd_stream_start, cmd_fetch_dispatch, cmd_stream2_emit_a,
    cmd_stream3_emit_b, cmd_scaled_pair_emit, cmd_nested_stream, cmd_sprite_delta,
-   cmd_advance_stream, cmd_load_row_metric, cmd_emit_records_a, cmd_emit_records_b],
+   cmd_advance_stream, cmd_load_row_metric, cmd_emit_records_a, cmd_emit_records_b,
+   cmd_null_rts_e893, cmd_fetch_trampoline_ea78],
   {
     0x1e867: makeShell(()=>CS.gen[0x1e867], 0x1e867, cmd_far_tail.spans, "__idio_e867"),
     0x1e86c: makeShell(()=>CS.gen[0x1e86c], 0x1e86c, cmd_stream_start.spans, "__idio_e86c"),
@@ -127,5 +145,7 @@ module.exports = makeDomain("cmdstream",
     0x1e98e: makeShell(()=>CS.gen[0x1e98e], 0x1e98e, cmd_load_row_metric.spans, "__idio_e98e"),
     0x1e9e1: makeShell(()=>CS.gen[0x1e9e1], 0x1e9e1, cmd_emit_records_a.spans, "__idio_e9e1"),
     0x1ea2e: makeShell(()=>CS.gen[0x1ea2e], 0x1ea2e, cmd_emit_records_b.spans, "__idio_ea2e"),
+    0x1e893: makeShell(()=>CS.gen[0x1e893], 0x1e893, cmd_null_rts_e893.spans, "__idio_e893"),
+    0x1ea78: makeShell(()=>CS.gen[0x1ea78], 0x1ea78, cmd_fetch_trampoline_ea78.spans, "__idio_ea78"),
   });
 const CS=module.exports;
