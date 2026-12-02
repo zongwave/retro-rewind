@@ -1,0 +1,36 @@
+# PRG 映射/执行/读取 观测快照（tape_long, 20000 帧, 解释器模式=逐指令精确）
+# 重生成: node tools/window_exec.js 20000 --tape tapes/tape_long.json --reads
+# 同一条带翻译层(rendered)模式跑出的 exec instr 与本表逐字节相同，见 commit message
+
+frames=20000 tape=tapes/tape_long.json mode=interpreter crash=no
+8Kbank | mapped@frame |   exec instr | 被读字节 | 16K unit (LEDGER bank)
+   0   |        0  |            0 |   703/8192 被读  | phys 0x0 = LEDGER bank0
+   1   |        0  |            0 |   127/8192 被读  | phys 0x0 = LEDGER bank0
+   2   |       20  |            0 |   488/8192 被读  | phys 0x4000 = LEDGER bank1
+   3   |       20  |            0 |     1/8192 被读  | phys 0x4000 = LEDGER bank1
+   4   |       20  |      1049544 |  1804/8192 被读  | phys 0x8000 = LEDGER bank2
+   5   |       20  |      7559898 |  3134/8192 被读  | phys 0x8000 = LEDGER bank2
+   6   |     1785  |            0 |  2483/8192 被读  | phys 0xc000 = LEDGER bank3
+   7   |     1785  |            0 |     5/8192 被读  | phys 0xc000 = LEDGER bank3
+   8   |     1786  |      6143639 |  1097/8192 被读  | phys 0x10000 = LEDGER bank4
+   9   |     1786  |       708556 |  2584/8192 被读  | phys 0x10000 = LEDGER bank4
+  10   |        4  |      8828526 |  3723/8192 被读  | phys 0x14000 = LEDGER bank5
+  11   |        4  |            0 |   570/8192 被读  | phys 0x14000 = LEDGER bank5
+  12   |        2  |      1842966 |  2246/8192 被读  | phys 0x18000 = LEDGER bank6
+  13   |        2  |       523950 |   219/8192 被读  | phys 0x18000 = LEDGER bank6
+  14   |        0  |     13016851 |  3321/8192 被读  | phys 0x1c000 = LEDGER bank7
+  15   |        0  |    163497463 |  4369/8192 被读  | phys 0x1c000 = LEDGER bank7
+
+16K 汇总:
+  LEDGER bank0: mapped=f0,f0  exec=0
+  LEDGER bank1: mapped=f20,f20  exec=0
+  LEDGER bank2: mapped=f20,f20  exec=8609442
+  LEDGER bank3: mapped=f1785,f1785  exec=0
+  LEDGER bank4: mapped=f1786,f1786  exec=6852195
+  LEDGER bank5: mapped=f4,f4  exec=8828526
+  LEDGER bank6: mapped=f2,f2  exec=2366916
+  LEDGER bank7: mapped=f0,f0  exec=176514314
+
+real	2m56.965s
+user	2m57.800s
+sys	0m0.738s

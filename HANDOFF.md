@@ -50,14 +50,17 @@
   实证：ROM 文件移走后 xcheck/compile_diff/apu_xcheck 全绿；抽取链幂等（重跑 gen 零 diff）。
   首抽引导默认禁用（须显式 `--allow-bootstrap`），常规路径全程零 .nes；`--restore` 可再生归档。五带 --compiled + apu + compile_diff
   已在新取源路径下全绿复跑。
-- **终态 ✅（2026-12-02）：车间下线，交付独立。** `doubledragon_asm/` 与 `doubledragon/` 已
-  整体移出工作区——归档于 git tag `dd2-workshop-final-20261202` +
-  仓库外 tarball `/home/ft/wzong/archives/dd2_workshop_20261202.tar.gz`（含全部
-  tools/tapes/evidence/gen 源与 ROM）。恢复车间：解 tarball 即回原路径，md5 锚
-  `b83eaf48d6047101ad604c830ba44e3a` 仍由 gen 表内登记值强校验。**唯一交付=
-  `doubledragon_js/`**（index.html+dd2-bundle.js+gen/ 源码落盘），puppeteer 终验：
-  页面全部网络请求=index.html+bundle 两条，标题画面/菜单/操作全正常。
-  以下 § 均为归档车间的历史操作记录。
+- **终态 ✅（2026-12-02）：交付独立 + 车间瘦身归位。**
+  目录结构=`doubledragon_js/{index.html, dd2-bundle.js, gen/, workshop/}`：
+  `gen/`=最终 JS 代码与数据资产落盘；`workshop/`=工具链与仿真验证子目录
+  （编译器/自研全机/对拍闸门/tapes/LEDGER，4.2M，原 doubledragon_asm 瘦身搬迁，
+  `game/gen` 是指向 `../gen` 的符号链接，bundle 唯一输出 `../dd2-bundle.js`）。
+  已瘦身移除：translated/js/banks.gen.js、tr_render/window_exec/int_split/ledger、
+  play.html、重复 bundle（历史在 git tag `dd2-workshop-final-20261202`）。
+  `doubledragon/`（ROM 锚点）按用户令**完全删除、不归档**；ROM 可由 gen 表逐位
+  再生（md5 `b83eaf48…` 登记在 romdata meta 内强校验）。
+  puppeteer 终验：页面网络请求=index.html+bundle 两条，标题/菜单/操作正常。
+  以下 § 为车间历史操作记录（路径 doubledragon_asm/→doubledragon_js/workshop/）。
 - 清理 ✅（2026-12-02）：套壳时代目录 `doubledragon/` 下架——hub 摘除其入口卡，目录内除
   `doubledragon.nes`（首抽引导种子 + md5 锚点，`--restore` 可随时再生逐位相同副本）外全部移除
   （jsnes 套壳页/探针 html/旧 smoke）。jsnes oracle 不依赖该目录（走 `_tools/headless/node_modules`）。
