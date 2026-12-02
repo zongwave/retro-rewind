@@ -1,0 +1,69 @@
+# 双截龙 II · 纯 JS 复刻（Double Dragon II, NES）
+
+**不是模拟器套壳**：原卡带的 39,210 条 6502 指令被**逐条编译成 29,290 个 JS 函数**，
+运行的是这些 JS；页面不加载、也不执行任何 ROM 程序字节（验证见下文）。
+复刻路线与 [arcade-js](https://github.com/qarl/arcade-js) 相同：ROM → 反汇编 → 逐指令转 JS，
+再用真 ROM 跑在 oracle（jsnes）上逐帧逐像素锁步对拍来证明"是同一款游戏"。
+
+![title](docs/title.png) ![menu](docs/menu.png)
+
+## 游戏画面（均为本 JS 复刻实际运行截图）
+
+| 剧情开场 | 第一关 · 战斗 |
+|---|---|
+| ![intro](docs/intro.png) | ![fight1](docs/fight1.png) |
+| ![fight2](docs/fight2.png) | |
+
+## 怎么玩
+
+打开 `index.html`（需任意静态服务器，仓库根目录 `python3 -m http.server 8391` 后访问
+`/doubledragon_js/index.html`；若开了 GitHub Pages 则是
+`https://zongwave.github.io/rom-rewind/doubledragon_js/`）。
+
+| 键 | 功能 | | 键 | 功能 |
+|---|---|---|---|---|
+| 方向键 | 十字键 | | Z | A（拳） |
+| Enter | Start | | X | B（脚） |
+| Shift | Select | | | |
+
+选择菜单：方向键选 1P / 2P 模式，**Select 循环切换难度**（PRACTICE/WARRIOR/SUPREME MASTER）。
+注：转身后拳脚动作会变（背拳/后蹬）——按键语义不变，这是原版行为，已对拍证实。
+
+## 目录结构
+
+```
+index.html        游戏页（只加载 dd2-bundle.js，零外部依赖）
+dd2-bundle.js     打包产物 = 自研 NES 全机 + 生成的游戏 JS + 数据资产
+gen/              最终 JS 代码落盘（bundle 的可读来源）
+  dd2.prg.gen.js      游戏逻辑本体：39,210 条指令 → 每指令一个 JS 函数
+  dd2.romdata.gen.js  美术/关卡/调色板数据资产表（开发期抽取；代码字节已抹 0xFF）
+  dd2.codeconst.gen.js代码字节助读常量表（调试用，运行时不需要）
+workshop/         工具链与仿真验证车间（编译器 + 自研 6502/MMC3/2C02/APU + 对拍闸门 + 输入带）
+legacy.html       早期手作原型（纯装饰性色块版，存档）
+```
+
+## 复刻方法与正确性口径
+
+- **生成链**（`workshop/tools/`）：`tr_gen`（da65 反汇编定代码/数据边界 + 运行时入口采集）
+  → `compile_prg`（逐指令编译成 JS 函数，操作数字面量，每指令边界采样中断）
+  → `gen_romdata`（抽数据资产并**把代码字节抹成 0xFF**）→ `build_bundle`。
+- **无兜底铁律**：编译版 CPU 在 PC≥$8000 走到无编译产物的地址会直接抛错，
+  绝不回退"解释执行 ROM"——所以画面上的每一帧都只可能来自 JS。
+- **数据镜像抹零实验**：交付包里的 ROM 镜像中程序区全是 0xFF，
+  即使想套壳也无 ROM 代码可套。
+- **验收 = 与真 ROM 对拍**（oracle：jsnes 跑原 ROM，五条输入带 + 追加 fuzz/场景带）：
+  - 逐帧 CPU/总线状态 + 帧缓冲**逐像素** 0 差异（最长带 20,000 帧 / 205,564,344 条指令）；
+  - `compile_diff` 逐指令差分（含数据总线电平）零分歧；
+  - 自研 6502 过 Klaus 功能测试（accesses=96,241,367）；
+  - 工具链零 .nes 依赖：从 JS 数据表可**逐位重建**原 ROM 并以登记 md5 强校验，
+    证明 oracle 拿到的就是原版每一比特。
+
+## 已知边界与待办
+
+- 深度覆盖进行中：2P 模式、深关卡、全难度的路径尚未系统跑过，
+  撞上未编译角落时页面会显示红色错误条（而不是无声冻结），欢迎反馈复现步骤。
+- G2"地道层"欠账：生成 JS 目前是忠实转写（每条指令带反汇编注释），
+  尚未做用途命名/结构化改写，台账见 `workshop/tools/equivalence-debt.txt`。
+
+*《Double Dragon II: The Revenge》角色与素材版权属 Technos Japan / Acclaim。
+本目录内容为个人技术研究与学习用途。*
