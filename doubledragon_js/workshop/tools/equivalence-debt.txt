@@ -43,4 +43,8 @@
 #   PROVEN player_cmd_dispatch       $8832 phys$14832  idiom/entities.js（命令表+RAM 向量 JMP $07F0）
 #   PROVEN object_script_engine      $877B phys$1077b  idiom/entities.js（对象脚本解释器主环）
 #   PROVEN far_call_epilogue         $FC2F phys$1fc2f  idiom/banking.js（$FCxx 包装公共 far 尾）
-DEBT REMAINING 10250-blocks PENDING-G2   # 已划掉 23 例程（entities 6 + timing 6 + sprites 3 + math 3 + tables 2 + banking 2 + input 1，见上）
+# 已证例程（stage-2 全绿，2026-12-02 第六批，区段聚合法选批——单批覆盖
+#   ≈400 万条/2万帧 指令，为历年最大收益批）：
+#   PROVEN ppu_stream_update         $C670 phys$1c670  idiom/ppu.js（新域：PPU 地址/mask 命令解码+向量写梯展开）
+#   PROVEN camera_scroll_metrics     $DEDA phys$1deda  idiom/camera.js（新域：双实例 /240 除法环的相机度量，含 $DEFA 镜像环——第四批遗留线索清账）
+DEBT REMAINING 10248-blocks PENDING-G2   # 已划掉 25 例程（entities 6 + timing 6 + sprites 3 + math 3 + tables 2 + banking 2 + input 1 + ppu 1 + camera 1，见上）

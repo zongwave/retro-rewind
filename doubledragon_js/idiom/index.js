@@ -9,4 +9,6 @@ module.exports = [
   require("./tables.js"),
   require("./banking.js"),
   require("./input.js"),
+  require("./ppu.js"),
+  require("./camera.js"),
 ];

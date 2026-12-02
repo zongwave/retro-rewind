@@ -127,6 +127,17 @@
   本批大 span（$1077B 脚本环/$1D0EA OAM 重排内环）。下一批建议换策略：
   按"未覆盖 span 总指令数"聚合选区（而非 top80 逐地址），或先攻
   $DEFA 镜像除法环（需补 $DF30 后勘察）。
+- G2 第六批 ✅（2026-12-02）：**25 例程/9 域**（区段聚合法：未覆盖地址按
+  物理邻近并段、按总指令数排序选批）。新域 ppu/ppu_stream_update $C670
+  （PPU 流更新器：$04B1 记录流→地址/mask 命令解码→$C7E7/$C808 向量表
+  JMPI 进"写梯"逐档展开写 $2007、$3F 终止符复位回环）；新域 camera/
+  camera_scroll_metrics $DEDA（含 $DEFA 镜像 /240 除法环的相机度量，
+  第四批遗留线索收编；span [0x1deda,0x1dfad) 自包含双除法环）。
+  两区段合计 ≈400 万条/2 万帧指令（未覆盖总量 2.06 亿的 ~2%）。
+  全量闸门绿（stage-1 524280 + 25 例程 95 组黑盒）；五带 --compiled
+  --idiom 全 PASS；bench all=19.5s（cyc 哨兵不变）；台账 DEBT 10248。
+  区段榜下一批候选（$/2万帧）：$E867-$E9A6 精灵记录生产机 1.87M、
+  $069F-$0779 1.3M、$B276 1.29M、$EBEC 1.24M、$FC20 $FCxx 包装群 1.15M。
 - 生成链（改动后重跑顺序）：`tr_gen`（如需扩入口）→ `compile_prg` → `gen_romdata`
   → `build_bundle`（同步两处 bundle）→ §4 全套回归。
 - M4 ✅（2026-12-02）**零 .nes 工具链**：`tools/rom_image.js` 从 gen 表重建逐位相同 ROM
