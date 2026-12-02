@@ -158,4 +158,10 @@
 #   PROVEN clamp_camera_x_minus192   $DB02 phys$1db02  idiom/entities.js
 #   PROVEN clamp_camera_y_minus90    $DB14 phys$1db14  idiom/entities.js
 #   PROVEN clamp_camera_y_minus50    $DB2A phys$1db2a  idiom/entities.js
-DEBT REMAINING 10156-blocks PENDING-G2   # 已划掉 117 例程（entities 40 + timing 6 + sprites 3 + math 3 + tables 3 + banking 11 + input 1 + ppu 10 + camera 1 + conditions 4 + interrupts 2 + attrstream 21 + cmdstream 12，见上）
+# 已证例程（stage-2 全绿，2026-12-02 第十七批，phys$14852-$148f8 槽运动步进/
+#   指针工具组，622k 清账；$88F8 起为 objptr_lookup_emit 索引表数据不属例程）：
+#   PROVEN slot_motion_tick          $8852 phys$14852  idiom/entities.js（节拍三件套双向步进回绕）
+#   PROVEN slot_alt_path_reset       $88AE phys$148ae  idiom/entities.js（槽 3 装载变体）
+#   PROVEN ptr_add_y                 $88D0 phys$148d0  idiom/entities.js（$00:$01+=Y，anim 三连已引）
+#   PROVEN norm_pair_shift8          $88DD phys$148dd  idiom/entities.js（$02:$03 8 拍右旋规格化，cmdstream 已引）
+DEBT REMAINING 10152-blocks PENDING-G2   # 已划掉 121 例程（entities 44 + timing 6 + sprites 3 + math 3 + tables 3 + banking 11 + input 1 + ppu 10 + camera 1 + conditions 4 + interrupts 2 + attrstream 21 + cmdstream 12，见上）

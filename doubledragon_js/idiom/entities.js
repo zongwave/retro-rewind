@@ -350,6 +350,39 @@ const clamp_camera_y_minus50 = {
   doc: "$2B:$2C-=$50，BMI 保留否则 $DB39 RTS。",
 };
 
+// —— $8852-$88F8 槽运动步进/指针工具组（与已证 $8832 派发同 bank，$88F8 起为
+//    objptr_lookup_emit 索引表数据）——
+// $8852：槽 $07C8,x 节拍递减到点：$07CB>>1 为步长基准 $03，$07BF+=步长，
+// 按 $07C2 符号双向对表回绕/翻转并置 $0728 bit5；X==3 走 $88AE。
+const slot_motion_tick = {
+  name: "slot_motion_tick",
+  entryPhys: 0x14852,
+  spans: [[0x14852, 0x148ae]],
+  doc: "节拍 $07C8,x 到点后按 $07CB/$07BF/$07C2 三件套双向步进回绕，置 $0728 bit5。",
+};
+// $88AE：X==3 变体：$07C5→$07C8 装载、清 $07BF，$07C2 负则翻正置 bit5。
+const slot_alt_path_reset = {
+  name: "slot_alt_path_reset",
+  entryPhys: 0x148ae,
+  spans: [[0x148ae, 0x148d0]],
+  doc: "槽 3 装载路径：$07C5→$07C8，$07C2 负翻正并置 $0728 bit5，RTS。",
+};
+// $88D0：$00:$01 += Y（player_anim_release 已引 JSR $88D0）。
+const ptr_add_y = {
+  name: "ptr_add_y",
+  entryPhys: 0x148d0,
+  spans: [[0x148d0, 0x148dd]],
+  doc: "16 位指针 $00:$01 += Y 后进位，Y=0 RTS。",
+};
+// $88DD：$02 非零时做 8 轮 ($02>>1)+$03 条件进位右旋（无移位器除法/规格化），
+// 现场 X 压栈复原。
+const norm_pair_shift8 = {
+  name: "norm_pair_shift8",
+  entryPhys: 0x148dd,
+  spans: [[0x148dd, 0x148f9]],
+  doc: "$02:$03 复合 8 拍右旋规格化（$02==0 直通），X 保形 RTS。",
+};
+
 module.exports = makeDomain("entities",
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
    player_cmd_dispatch, object_script_engine, proximity_hit_detect,
@@ -363,7 +396,8 @@ module.exports = makeDomain("entities",
    x_off_plus64_vs_camera, x_off_minus64_vs_camera, emit_d0_via_29,
    y_off_plus90_vs_camera, y_off_minus50_vs_camera, emit_d2_via_2b,
    copy_d0_to_29, copy_d2_to_2b, clamp_camera_x_minus64,
-   clamp_camera_x_minus192, clamp_camera_y_minus90, clamp_camera_y_minus50],
+   clamp_camera_x_minus192, clamp_camera_y_minus90, clamp_camera_y_minus50,
+   slot_motion_tick, slot_alt_path_reset, ptr_add_y, norm_pair_shift8],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -407,5 +441,9 @@ module.exports = makeDomain("entities",
     0x1db02: makeShell(()=>D.gen[0x1db02], 0x1db02, clamp_camera_x_minus192.spans, "__idio_db02"),
     0x1db14: makeShell(()=>D.gen[0x1db14], 0x1db14, clamp_camera_y_minus90.spans, "__idio_db14"),
     0x1db2a: makeShell(()=>D.gen[0x1db2a], 0x1db2a, clamp_camera_y_minus50.spans, "__idio_db2a"),
+    0x14852: makeShell(()=>D.gen[0x14852], 0x14852, slot_motion_tick.spans, "__idio_8852"),
+    0x148ae: makeShell(()=>D.gen[0x148ae], 0x148ae, slot_alt_path_reset.spans, "__idio_88ae"),
+    0x148d0: makeShell(()=>D.gen[0x148d0], 0x148d0, ptr_add_y.spans, "__idio_88d0"),
+    0x148dd: makeShell(()=>D.gen[0x148dd], 0x148dd, norm_pair_shift8.spans, "__idio_88dd"),
   });
 const D=module.exports;

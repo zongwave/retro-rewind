@@ -209,6 +209,12 @@
   相机限位/兜底小工具 12 枚（$DA4B..$DB2A）。$DB3A+ 留下一批。
   全量闸门绿（117 例程 457 组）；五带全 PASS；bench 19.8s（哨兵不变）；
   smoke ok；台账 DEBT 10156。
+- G2 第十七批 ✅（2026-12-02）：**121 例程/13 域**——entities +4：phys$14852-
+  $148f8（622k）：slot_motion_tick $8852（节拍三件套步进回绕）、
+  slot_alt_path_reset $88AE、ptr_add_y $88D0、norm_pair_shift8 $88DD
+  （后两者分别被 anim 三连/cmdstream 已证例程长期 JSR 引用，本批收编）。
+  全量闸门绿（121 例程 473 组）；五带全 PASS；bench 20.6s（哨兵不变）；
+  smoke ok；台账 DEBT 10152。
 - 生成链（改动后重跑顺序）：`tr_gen`（如需扩入口）→ `compile_prg` → `gen_romdata`
   → `build_bundle`（同步两处 bundle）→ §4 全套回归。
 - M4 ✅（2026-12-02）**零 .nes 工具链**：`tools/rom_image.js` 从 gen 表重建逐位相同 ROM
