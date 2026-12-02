@@ -98,9 +98,39 @@ const proximity_hit_detect = {
   doc: "双段门控距离比较（绝对值子程 $B344），命中置 $05 bit1/bit2 并记槽号，C=命中。",
 };
 
+// —— 玩家动画帧三连（$821E/$8245/$8263，phys$14xxx bank；互相 JSR 组合）——
+// 释放动画并续帧（$821E）：清 $0730,x 动画锁 bit2/bit0；载入移动基址
+//   $00/$01←$073C/$0744,x；JSR $8245 推进——C=1 则 JSR $88D0（帧尾处理，出
+//   span）后写回 $073C/$0744,x。
+const player_anim_release = {
+  name: "player_anim_release",
+  entryPhys: 0x1421e,
+  spans: [[0x1421e, 0x14245]],
+  doc: "清动画锁位→JSR $8245 推进帧流，C=1 经 $88D0 收尾并写回 $073C/$0744,x。",
+};
+// 动画门控推进（$8245）：$0730,x bit1（允许移动）？否则 C=0 返回。
+//   压 Y，JSR $8263 取流字节；DEC 帧计时 $078C,x 非零→弹 Y 返回（C 保留）；
+//   计时到 → 清 $0730,x bit1、弹 Y、RTS（C=1 交由调用方收尾）。
+const player_move_gate = {
+  name: "player_move_gate",
+  entryPhys: 0x14245,
+  spans: [[0x14245, 0x14263]],
+  doc: "移动许可位门控+帧计时 $078C,x 递减，到点清许可位并置 C。",
+};
+// 动画流字节分派（$8263）：($00),y 取流字节：<$40 冷/热路径分派（$8270/$8276
+//   系内联小段，出 span 由派发续跑）；>=$C0 → JMP $8317（二级向量表 JMPI，
+//   出 span）；其余为帧/指令字节。
+const player_stream_fetch = {
+  name: "player_stream_fetch",
+  entryPhys: 0x14263,
+  spans: [[0x14263, 0x1426e]],
+  doc: "按 ($00),y 流字节值域三路分派（<$40/$40..$BF/>=$C0→$8317 向量表）。",
+};
+
 module.exports = makeDomain("entities",
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
-   player_cmd_dispatch, object_script_engine, proximity_hit_detect],
+   player_cmd_dispatch, object_script_engine, proximity_hit_detect,
+   player_anim_release, player_move_gate, player_stream_fetch],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -111,5 +141,8 @@ module.exports = makeDomain("entities",
     0x14832: makeShell(()=>D.gen[0x14832], 0x14832, player_cmd_dispatch.spans, "__idio_8832"),
     0x1077b: makeShell(()=>D.gen[0x1077b], 0x1077b, object_script_engine.spans, "__idio_877b"),
     0x0b276: makeShell(()=>D.gen[0x0b276], 0x0b276, proximity_hit_detect.spans, "__idio_b276"),
+    0x1421e: makeShell(()=>D.gen[0x1421e], 0x1421e, player_anim_release.spans, "__idio_821e"),
+    0x14245: makeShell(()=>D.gen[0x14245], 0x14245, player_move_gate.spans, "__idio_8245"),
+    0x14263: makeShell(()=>D.gen[0x14263], 0x14263, player_stream_fetch.spans, "__idio_8263"),
   });
 const D=module.exports;

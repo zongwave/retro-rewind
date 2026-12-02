@@ -152,6 +152,15 @@
   条件子程@phys$10825 vs $8832 命令派发@phys$14832），登记/勘察必须用
   phys 区分。全量闸门绿（31 例程 119 组黑盒）；五带全 PASS；bench 19.6s；
   台账 DEBT 10242。
+- G2 第九批 ✅（2026-12-02）：**36 例程/11 域**——新域 interrupts：NMI 主处理
+  $EBEC（向量 $FF60 蹦床；PPU 地址复位+帧计数+按 $F4 模式查表切 bank/写信箱，
+  far 桥 $FF2D 还原 $8000 窗口后经 $D0A0 OAM 更新 RTI）与 IRQ/BRK $EC34
+  （IRQ 向量**直入** $EC34 非蹦床；压现场后 $F4*2 查 $EC64 服务表 JMPI 分派，
+  服务尾汇入共享弹栈尾 $EC21——该尾在 NMI span 内，IRQ 出 span 由派发续跑）。
+  entities 三连：player_anim_release $821E → player_move_gate $8245 →
+  player_stream_fetch $8263（JSR 嵌套，出 span JSR 无害续派）。
+  全量闸门绿（36 例程 139 组黑盒 + stage-1 524280）；五带全 PASS；bench 19.0s
+  （cyc 哨兵不变）；bundle smoke 600 帧 ok；台账 DEBT 10237。
 - 生成链（改动后重跑顺序）：`tr_gen`（如需扩入口）→ `compile_prg` → `gen_romdata`
   → `build_bundle`（同步两处 bundle）→ §4 全套回归。
 - M4 ✅（2026-12-02）**零 .nes 工具链**：`tools/rom_image.js` 从 gen 表重建逐位相同 ROM

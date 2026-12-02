@@ -12,4 +12,5 @@ module.exports = [
   require("./ppu.js"),
   require("./camera.js"),
   require("./conditions.js"),
+  require("./interrupts.js"),
 ];

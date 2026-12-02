@@ -715976,6 +715976,7 @@ module.exports = [
   require("./ppu.js"),
   require("./camera.js"),
   require("./conditions.js"),
+  require("./interrupts.js"),
 ];
 
 };
@@ -716154,9 +716155,39 @@ const proximity_hit_detect = {
   doc: "双段门控距离比较（绝对值子程 $B344），命中置 $05 bit1/bit2 并记槽号，C=命中。",
 };
 
+// —— 玩家动画帧三连（$821E/$8245/$8263，phys$14xxx bank；互相 JSR 组合）——
+// 释放动画并续帧（$821E）：清 $0730,x 动画锁 bit2/bit0；载入移动基址
+//   $00/$01←$073C/$0744,x；JSR $8245 推进——C=1 则 JSR $88D0（帧尾处理，出
+//   span）后写回 $073C/$0744,x。
+const player_anim_release = {
+  name: "player_anim_release",
+  entryPhys: 0x1421e,
+  spans: [[0x1421e, 0x14245]],
+  doc: "清动画锁位→JSR $8245 推进帧流，C=1 经 $88D0 收尾并写回 $073C/$0744,x。",
+};
+// 动画门控推进（$8245）：$0730,x bit1（允许移动）？否则 C=0 返回。
+//   压 Y，JSR $8263 取流字节；DEC 帧计时 $078C,x 非零→弹 Y 返回（C 保留）；
+//   计时到 → 清 $0730,x bit1、弹 Y、RTS（C=1 交由调用方收尾）。
+const player_move_gate = {
+  name: "player_move_gate",
+  entryPhys: 0x14245,
+  spans: [[0x14245, 0x14263]],
+  doc: "移动许可位门控+帧计时 $078C,x 递减，到点清许可位并置 C。",
+};
+// 动画流字节分派（$8263）：($00),y 取流字节：<$40 冷/热路径分派（$8270/$8276
+//   系内联小段，出 span 由派发续跑）；>=$C0 → JMP $8317（二级向量表 JMPI，
+//   出 span）；其余为帧/指令字节。
+const player_stream_fetch = {
+  name: "player_stream_fetch",
+  entryPhys: 0x14263,
+  spans: [[0x14263, 0x1426e]],
+  doc: "按 ($00),y 流字节值域三路分派（<$40/$40..$BF/>=$C0→$8317 向量表）。",
+};
+
 module.exports = makeDomain("entities",
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
-   player_cmd_dispatch, object_script_engine, proximity_hit_detect],
+   player_cmd_dispatch, object_script_engine, proximity_hit_detect,
+   player_anim_release, player_move_gate, player_stream_fetch],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -716167,6 +716198,9 @@ module.exports = makeDomain("entities",
     0x14832: makeShell(()=>D.gen[0x14832], 0x14832, player_cmd_dispatch.spans, "__idio_8832"),
     0x1077b: makeShell(()=>D.gen[0x1077b], 0x1077b, object_script_engine.spans, "__idio_877b"),
     0x0b276: makeShell(()=>D.gen[0x0b276], 0x0b276, proximity_hit_detect.spans, "__idio_b276"),
+    0x1421e: makeShell(()=>D.gen[0x1421e], 0x1421e, player_anim_release.spans, "__idio_821e"),
+    0x14245: makeShell(()=>D.gen[0x14245], 0x14245, player_move_gate.spans, "__idio_8245"),
+    0x14263: makeShell(()=>D.gen[0x14263], 0x14263, player_stream_fetch.spans, "__idio_8263"),
   });
 const D=module.exports;
 
@@ -716570,6 +716604,45 @@ module.exports = makeDomain("conditions",
     0x1089f: makeShell(()=>CD.gen[0x1089f], 0x1089f, cond_override_delta_sign.spans, "__idio_889f"),
   });
 const CD=module.exports;
+
+};
+__m["interrupts.js"]=function(module,exports,require){
+"use strict";
+/* idiom 域模块（G2 地道层）— interrupts：6502 中断向量处理程序。
+ * 两处理器共享弹栈收尾 $EC21..$EC26（PLA×3+RTI）；该尾在 NMI span 内，
+ * IRQ 经 JMP $EC21 出 span 由派发续跑。 */
+const {makeShell, makeDomain}=require("./shell.js");
+
+// NMI 主处理（向量 $FF60 蹦床→$EBEC；RTI 收尾）：
+//   $2006←0 双写（PPU 地址复位）；JSR $D96D（PPU/滚动续段）；INC $F1 帧计数；
+//   按 $F4 模式查表 $EC28/$EC2E：非零项 → MMC3 命令写 $C000/$C001 +
+//   $E000,x 信箱；随后 PLP 风格恢复链：PLA; JSR $FF2D（far 桥弹 bank）、
+//   PLA→$EB 写 $8000（还原 $8000 窗口）、JSR $D0A0（OAM 更新，出 span）、
+//   PLA×3 复原 X/Y/A → RTI。
+const nmi_handler = {
+  name: "nmi_handler",
+  entryPhys: 0x1ebec,
+  spans: [[0x1ebec, 0x1ec27]],
+  doc: "NMI：PPU 地址复位+帧计数+按模式切 bank/写信箱，far 桥还原窗口后经 $D0A0 OAM 更新 RTI。",
+};
+
+// IRQ/BRK 处理（向量 $EC34 直入）：
+//   压 A/X/Y/$BFFF/$EB 现场；$E000/$E001 记返回锚；按 $F4*2 查服务向量表
+//   $EC64 → JMPI $00F7 分派（服务程序在他处，尾部汇入 $EC57：PLA; JSR $FF2D
+//   弹 bank; PLA→$EB 写 $8000; JMP $EC21 共享弹栈 RTI 尾）。
+const irq_brk_handler = {
+  name: "irq_brk_handler",
+  entryPhys: 0x1ec34,
+  spans: [[0x1ec34, 0x1ec64]],
+  doc: "IRQ：压现场，$F4 模式查 $EC64 向量 JMPI 分派服务；服务尾经 far 桥还原 bank 共享 RTI。",
+};
+
+module.exports = makeDomain("interrupts", [nmi_handler, irq_brk_handler],
+  {
+    0x1ebec: makeShell(()=>IT.gen[0x1ebec], 0x1ebec, nmi_handler.spans, "__idio_ebec"),
+    0x1ec34: makeShell(()=>IT.gen[0x1ec34], 0x1ec34, irq_brk_handler.spans, "__idio_ec34"),
+  });
+const IT=module.exports;
 
 };
 
