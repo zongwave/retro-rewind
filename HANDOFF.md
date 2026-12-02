@@ -190,6 +190,12 @@
   地址 priming、关显示批量写 $2007、页4 填充、$E0/$E2 双槽合并）。
   全量闸门绿（91 例程 354 组）；五带全 PASS；bench 20.3s（哨兵不变）；
   smoke ok；台账 DEBT 10182。
+- G2 第十四批 ✅（2026-12-02）：**97 例程/13 域**——entities +6：phys$ad00-$ae79
+  对象调度主环族（968k）：object_scan_driver $AD20（双层槽扫描主环，串起
+  已证 $B394/$B3D8/$B35A 判定链）、计时守卫 $AD00、在场掩码 $AD9B、
+  双槽装载 $ADC6、属性派发补丁 $AE21、$AE79 向量 JMPI $AE66。
+  全量闸门绿（97 例程 378 组）；五带全 PASS；bench 19.8s（哨兵不变）；
+  smoke ok；台账 DEBT 10176。
 - 生成链（改动后重跑顺序）：`tr_gen`（如需扩入口）→ `compile_prg` → `gen_romdata`
   → `build_bundle`（同步两处 bundle）→ §4 全套回归。
 - M4 ✅（2026-12-02）**零 .nes 工具链**：`tools/rom_image.js` 从 gen 表重建逐位相同 ROM

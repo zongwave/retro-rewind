@@ -162,11 +162,62 @@ const record8_load_recenter = {
   doc: "8 字节记录装载+$04 分槽置位，叠加相机 $00AD/$0077 双基址重定心，CLC RTS。",
 };
 
+// —— $AD00-$AE79 对象调度主环+精灵属性派发族（phys$0a 固定 bank）——
+// $AD00：JSR $BF00（出 span）后按 $34 bit5 决定 RTS 或清 4 组倒计时
+// $03C8/$03E7,x+$03E7 清零。
+const timer_clear_if_flag34_8 = {
+  name: "timer_clear_if_flag34_8",
+  entryPhys: 0x0ad00,
+  spans: [[0x0ad00, 0x0ad20]],
+  doc: "JSR $BF00 后 $34 bit5 置位 RTS，否则循环清 $03C8,x 并清 $03E7,x（4 槽）。",
+};
+// $AD20：对象扫描主环：$19(0..3)×$1A(0..7) 槽位遍历，链式 JSR $B394 谓词/
+// $B3D8 指针门/$B35A 差阈/$AD9B 掩码/$B210/$B14B/$ADC6（全出 span 派发），
+// 命中则 $AD70/$AD78 后续（出 span），槽位推进到 $1A==8→$19++→$19==4 RTS。
+const object_scan_driver = {
+  name: "object_scan_driver",
+  entryPhys: 0x0ad20,
+  spans: [[0x0ad20, 0x0ad93]],
+  doc: "玩家×对象槽双层扫描：谓词/距离/掩码链式判定，命中派发交互例程。",
+};
+// $AD9B：$19/$1A 两槽若 $03CC,x==$FF（在场），按玩家/对象分别 $04 &= $94/$62。
+const slot_presence_mask_apply = {
+  name: "slot_presence_mask_apply",
+  entryPhys: 0x0ad9b,
+  spans: [[0x0ad9b, 0x0adc6]],
+  doc: "在场槽($03CC,x!=$FF)分别以 $94/$62 掩蔽 $04 全局标志位。",
+};
+// $ADC6：双槽记录预置 $23..$28（$43/$0063/$030F 三连×2）；$05 bit1 → 玩家
+// 槽 $0E..$12 JSR $AE21；bit2 → 对象槽同理（JSR 出 span）。
+const dual_slot_emit_stage = {
+  name: "dual_slot_emit_stage",
+  entryPhys: 0x0adc6,
+  spans: [[0x0adc6, 0x0ae20]],
+  doc: "玩家/对象记录三段装载 $23-$28，按 $05 bit1/bit2 分别转 $AE21 派发。",
+};
+// $AE21：$0E&$7F ×2 索引 $BA32 表→$29:$2A；JSR $AE66 向量派发（出 span）；
+// 负向分支 RTS；否则记 $03E7,x=#$60 并按 $43 值域补丁 $43/$4A。
+const sprite_attr_dispatch_patch = {
+  name: "sprite_attr_dispatch_patch",
+  entryPhys: 0x0ae21,
+  spans: [[0x0ae21, 0x0ae66]],
+  doc: "$BA32 属性表寻址→$AE66 向量派发，正向补 $03E7=#$60 与 $43/$4A 补丁。",
+};
+// $AE66：读 ($29),y ASL 索引 $AE79 向量表 → JMPI 远分派（出 span）。
+const attr_vector_jmpi = {
+  name: "attr_vector_jmpi",
+  entryPhys: 0x0ae66,
+  spans: [[0x0ae66, 0x0ae79]],
+  doc: "($29),y*2 索引 $AE79 属性向量表 JMPI 远分派（表体为数据不入 span）。",
+};
+
 module.exports = makeDomain("entities",
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
    player_cmd_dispatch, object_script_engine, proximity_hit_detect,
    player_anim_release, player_move_gate, player_stream_fetch,
-   abs_delta_vs_four, object_state_predicate, pair_table_ptr_gate, record8_load_recenter],
+   abs_delta_vs_four, object_state_predicate, pair_table_ptr_gate, record8_load_recenter,
+   timer_clear_if_flag34_8, object_scan_driver, slot_presence_mask_apply,
+   dual_slot_emit_stage, sprite_attr_dispatch_patch, attr_vector_jmpi],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -184,5 +235,11 @@ module.exports = makeDomain("entities",
     0x0b394: makeShell(()=>D.gen[0x0b394], 0x0b394, object_state_predicate.spans, "__idio_b394"),
     0x0b3d8: makeShell(()=>D.gen[0x0b3d8], 0x0b3d8, pair_table_ptr_gate.spans, "__idio_b3d8"),
     0x0b40c: makeShell(()=>D.gen[0x0b40c], 0x0b40c, record8_load_recenter.spans, "__idio_b40c"),
+    0x0ad00: makeShell(()=>D.gen[0x0ad00], 0x0ad00, timer_clear_if_flag34_8.spans, "__idio_ad00"),
+    0x0ad20: makeShell(()=>D.gen[0x0ad20], 0x0ad20, object_scan_driver.spans, "__idio_ad20"),
+    0x0ad9b: makeShell(()=>D.gen[0x0ad9b], 0x0ad9b, slot_presence_mask_apply.spans, "__idio_ad9b"),
+    0x0adc6: makeShell(()=>D.gen[0x0adc6], 0x0adc6, dual_slot_emit_stage.spans, "__idio_adc6"),
+    0x0ae21: makeShell(()=>D.gen[0x0ae21], 0x0ae21, sprite_attr_dispatch_patch.spans, "__idio_ae21"),
+    0x0ae66: makeShell(()=>D.gen[0x0ae66], 0x0ae66, attr_vector_jmpi.spans, "__idio_ae66"),
   });
 const D=module.exports;

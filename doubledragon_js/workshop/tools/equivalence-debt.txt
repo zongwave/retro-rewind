@@ -125,4 +125,12 @@
 #   PROVEN ppu_bulk_write            $FD20 phys$1fd20  idiom/ppu.js（关显示批量写 $2007）
 #   PROVEN page4_fill_shift          $FD6E phys$1fd6e  idiom/ppu.js
 #   PROVEN oam_shadow_merge          $FD8B phys$1fd8b  idiom/ppu.js
-DEBT REMAINING 10182-blocks PENDING-G2   # 已划掉 91 例程（entities 14 + timing 6 + sprites 3 + math 3 + tables 3 + banking 11 + input 1 + ppu 10 + camera 1 + conditions 4 + interrupts 2 + attrstream 21 + cmdstream 12，见上）
+# 已证例程（stage-2 全绿，2026-12-02 第十四批，phys$ad00-$ae79 对象调度主环族，
+#   第五热区 968k 清账；$AD93 BRK 缝与 $AE79 向量表为数据不属例程）：
+#   PROVEN timer_clear_if_flag34_8   $AD00 phys$0ad00  idiom/entities.js（$34 bit5 门控清 4 组倒计时）
+#   PROVEN object_scan_driver        $AD20 phys$0ad20  idiom/entities.js（玩家×对象双层扫描主环，链式 JSR 谓词/距离/掩码）
+#   PROVEN slot_presence_mask_apply  $AD9B phys$0ad9b  idiom/entities.js
+#   PROVEN dual_slot_emit_stage      $ADC6 phys$0adc6  idiom/entities.js（双槽记录三段装载 $23-$28）
+#   PROVEN sprite_attr_dispatch_patch $AE21 phys$0ae21 idiom/entities.js（$BA32 属性表派发+$03E7/$43/$4A 补丁）
+#   PROVEN attr_vector_jmpi          $AE66 phys$0ae66  idiom/entities.js（$AE79 向量表 JMPI 远分派）
+DEBT REMAINING 10176-blocks PENDING-G2   # 已划掉 97 例程（entities 20 + timing 6 + sprites 3 + math 3 + tables 3 + banking 11 + input 1 + ppu 10 + camera 1 + conditions 4 + interrupts 2 + attrstream 21 + cmdstream 12，见上）
