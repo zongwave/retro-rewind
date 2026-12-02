@@ -48,7 +48,7 @@
 - M4 ✅（2026-12-02）**零 .nes 工具链**：`tools/rom_image.js` 从 gen 表重建逐位相同 ROM
   （md5 b83eaf48d6047101ad604c830ba44e3a 强校验），10 个工具全部反转取源；
   实证：ROM 文件移走后 xcheck/compile_diff/apu_xcheck 全绿；抽取链幂等（重跑 gen 零 diff）。
-  `.nes` 仅剩首抽引导用途，`--restore` 可再生归档。五带 --compiled + apu + compile_diff
+  首抽引导默认禁用（须显式 `--allow-bootstrap`），常规路径全程零 .nes；`--restore` 可再生归档。五带 --compiled + apu + compile_diff
   已在新取源路径下全绿复跑。
 
 ## 3. M0 已验证事实（oracle 侧，仍然有效；核改动后要重跑）

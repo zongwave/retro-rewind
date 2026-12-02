@@ -47,7 +47,7 @@ ROM → JS 逐指令转写 + 自研全机模拟器，以 jsnes v3 为 golden ora
   默认抹零；跑 600 帧/输入带定位语义偏差用。
 - `tools/rom_image.js` — **工具链零 .nes 依赖**的枢纽：从 romdata(数据段+CHR)+codeconst(代码字节)
   重建逐位相同的完整 ROM 图并以抽取期登记 md5 强制校验；全部测试/编译/分析工具经它取 ROM
-  （优先级 `--rom 文件` > gen 重建 > 首抽引导文件）。`--restore out.nes` 可再生归档。
+  （优先级 `--rom 文件` > gen 重建；首抽引导文件**默认禁用**，空仓播种需显式 `--allow-bootstrap`）。`--restore out.nes` 可再生归档。
   实证：把 `../doubledragon/doubledragon.nes` 移走后 `machine_xcheck --compiled` 照跑 PASS。
   `.nes` 只在**首次抽取**时用到（`gen_romdata`/`compile_prg` 的引导路径）；重跑抽取链产物零 diff（幂等）。
 - `play.html` / `../doubledragon_js/index.html` — 编译版可玩页（`node tools/build_bundle.js`

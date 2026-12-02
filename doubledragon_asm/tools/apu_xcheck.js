@@ -17,7 +17,7 @@ function loadJsnes(){
 const jsnes=loadJsnes();
 const {Apu}=require("../boards/dd2/apu.js");
 const N=parseInt(process.argv[2]||"300",10);
-const romPath=require("./rom_image.js").readRom(process.argv.slice(2)); // gen 重建(默认) / --rom 文件 / 首抽引导
+const romPath=require("./rom_image.js").readRom(process.argv.slice(2)); // gen 重建(默认) / --rom 文件 / --allow-bootstrap 引导(默认关)
 
 const nes=new jsnes.NES({emulateSound:false});
 nes.loadROM(romPath.toString("binary"));

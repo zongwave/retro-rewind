@@ -3,7 +3,8 @@
  * 从 game/gen/dd2.romdata.gen.js（数据镜像：头+CHR+PRG 数据段，代码字节抹 0xFF）
  * + dd2.codeconst.gen.js（代码字节常量表）重建**逐位相同**的完整 ROM 图，
  * 并用抽取期登记的 md5 强制校验——oracle（jsnes）拿到的仍是原 ROM 的每一比特。
- * 读取优先级：--rom <path> 显式文件 > gen 重建 > ../doubledragon/doubledragon.nes（首抽引导）。
+ * 读取优先级：--rom <path> 显式文件 > gen 重建。首抽引导文件默认**禁用**，
+ * 仅在显式传 --allow-bootstrap 时才允许（空仓重新播种用途），避免运行期任何隐式 .nes 依赖。
  * CLI: node tools/rom_image.js            # 校验重建图 md5
  *      node tools/rom_image.js --restore out.nes   # 归档再生（可选） */
 const fs=require("fs"), path=require("path"), crypto=require("crypto");
@@ -24,10 +25,12 @@ function readRom(argvRest){
   if(i>=0) return Buffer.from(fs.readFileSync(argvRest[i+1]));
   try{ return buildRom(); }
   catch(e){
-    const boot=R("../doubledragon/doubledragon.nes");
-    if(fs.existsSync(boot)){ console.log("rom_image: gen 重建不可用("+e.message+")，用首抽引导文件");
-      return Buffer.from(fs.readFileSync(boot)); }
-    throw e;
+    if(argvRest.includes("--allow-bootstrap")){
+      const boot=R("../doubledragon/doubledragon.nes");
+      if(fs.existsSync(boot)){ console.log("rom_image: gen 重建不可用("+e.message+")，--allow-bootstrap 生效，用首抽引导文件");
+        return Buffer.from(fs.readFileSync(boot)); }
+    }
+    throw new Error(e.message+"\n[rom_image] gen 重建不可用；引导文件默认禁用（空仓播种请显式 --allow-bootstrap 或 --rom <path>）");
   }
 }
 if(require.main===module){

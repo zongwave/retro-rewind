@@ -5,7 +5,7 @@
  * iff it executed at least once during a byte-exact xcheck session. */
 const fs=require("fs"), path=require("path");
 const {Machine}=require("../boards/dd2/machine.js");
-const rom=require("./rom_image.js").readRom(process.argv.slice(2)); // gen 重建(默认) / --rom 文件 / 首抽引导
+const rom=require("./rom_image.js").readRom(process.argv.slice(2)); // gen 重建(默认) / --rom 文件 / --allow-bootstrap 引导(默认关)
 const argv=process.argv.slice(2);
 let tapePath=path.join(__dirname,"../tapes/tape_long.json"), frames=20000;
 for(let i=0;i<argv.length;i++){ if(argv[i]==="--tape") tapePath=argv[++i]; else frames=+argv[i]; }

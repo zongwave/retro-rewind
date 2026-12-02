@@ -15,7 +15,7 @@ for(let i=0;i<argv.length;i++){ if(argv[i]==="--tape") tapePath=argv[++i];
   else if(argv[i]==="--rendered") rendered=true;
   else if(argv[i]==="--reads") reads=true;
   else frames=+argv[i]; }
-const rom=require("./rom_image.js").readRom(process.argv.slice(2)); // gen 重建(默认) / --rom 文件 / 首抽引导
+const rom=require("./rom_image.js").readRom(process.argv.slice(2)); // gen 重建(默认) / --rom 文件 / --allow-bootstrap 引导(默认关)
 const tape=tapePath?JSON.parse(fs.readFileSync(tapePath,"utf8")).frames:null;
 const m=new Machine(rom);
 if(trMode) m.enableTranslated(path.join(__dirname,"../translated/blocks.json"),

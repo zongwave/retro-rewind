@@ -21,7 +21,7 @@ function oracleButtons(bits){
   const keys=[0,1,2,3,4,5,6,7]; // A,B,Select,Start,Up,Down,Left,Right
   for(const k of keys){ if((bits>>k)&1) nes.controllers[1].buttonDown(k); else nes.controllers[1].buttonUp(k); }
 }
-const romBuf=require("./rom_image.js").readRom(process.argv.slice(2)); // gen 重建(默认) / --rom 文件 / 首抽引导
+const romBuf=require("./rom_image.js").readRom(process.argv.slice(2)); // gen 重建(默认) / --rom 文件 / --allow-bootstrap 引导(默认关)
 
 const nes=new jsnes.NES({emulateSound:false});
 nes.loadROM(romBuf.toString("binary"));

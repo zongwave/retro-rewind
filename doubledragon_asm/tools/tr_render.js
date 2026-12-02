@@ -9,7 +9,7 @@ const T=src.match(/const SPEC=`([\s\S]*?)`;/)[1].split(/\n/).flatMap(r=>r.trim()
 const MN=T.map(e=>e.slice(0,e.indexOf(',')));
 const MD=T.map(e=>e.slice(e.indexOf(',')+1));
 const LEN={m:1,c:1,i:2,r:2,z:2,X:2,Y:2,I:2,J:2,a:3,A:3,B:3};
-const romBuf=require("./rom_image.js").readRom(process.argv.slice(2)); // gen 重建(默认) / --rom 文件 / 首抽引导
+const romBuf=require("./rom_image.js").readRom(process.argv.slice(2)); // gen 重建(默认) / --rom 文件 / --allow-bootstrap 引导(默认关)
 const prg16=romBuf[4], prg=romBuf.subarray(16,16+prg16*16384);
 const blocks=JSON.parse(fs.readFileSync(path.join(__dirname,"../translated/blocks.json"),"utf8"));
 const meta=JSON.parse(fs.readFileSync(path.join(__dirname,"../translated/meta.json"),"utf8"));

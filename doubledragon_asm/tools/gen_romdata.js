@@ -5,7 +5,7 @@
  * 程序只存在于 dd2.prg.gen.js 的 JS 语句里；助读经 codeconst 常量表取真值）。 */
 const fs=require("fs"), path=require("path");
 const R=p=>path.join(__dirname,"..",p);
-const rom=require("./rom_image.js").readRom(process.argv.slice(2)); // gen 重建(默认) / --rom 文件 / 首抽引导
+const rom=require("./rom_image.js").readRom(process.argv.slice(2)); // gen 重建(默认) / --rom 文件 / --allow-bootstrap 引导(默认关)
 const ranges=JSON.parse(fs.readFileSync(R("game/gen/dd2.code.ranges.json"),"utf8"));
 const prg16=rom[4], chr8k=rom[5], off=16+(opts=>0)(0)+ (rom[6]&4?16:0);
 const img=Buffer.from(rom);            // 含标题头
