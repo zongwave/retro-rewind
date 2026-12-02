@@ -50,6 +50,11 @@
   实证：ROM 文件移走后 xcheck/compile_diff/apu_xcheck 全绿；抽取链幂等（重跑 gen 零 diff）。
   首抽引导默认禁用（须显式 `--allow-bootstrap`），常规路径全程零 .nes；`--restore` 可再生归档。五带 --compiled + apu + compile_diff
   已在新取源路径下全绿复跑。
+- 清理 ✅（2026-12-02）：套壳时代目录 `doubledragon/` 下架——hub 摘除其入口卡，目录内除
+  `doubledragon.nes`（首抽引导种子 + md5 锚点，`--restore` 可随时再生逐位相同副本）外全部移除
+  （jsnes 套壳页/探针 html/旧 smoke）。jsnes oracle 不依赖该目录（走 `_tools/headless/node_modules`）。
+  交付入口=hub"双截龙 II · JS"卡（`doubledragon_js/index.html`）+ `doubledragon_asm/play.html`；
+  旧手作版整页存档于 `doubledragon_js/legacy.html`。
 
 ## 3. M0 已验证事实（oracle 侧，仍然有效；核改动后要重跑）
 - 自研全机 vs jsnes v3：idle 3000 / script 3600 / fuzz 3600 / long 20000 / fuzz_long 20000 帧，
@@ -92,6 +97,6 @@ M1 起新增硬闸门：**抹零实验**（PRG 代码字节置 0xFF 后编译产
   8 个左右。**别 cat meta.json**（45K token 刷屏教训）。
 - 输入带位序 bit0=A 1=B 2=Sel 3=Start 4=Up 5=Down 6=Left 7=Right；oracle 用
   `nes.controllers[1].buttonDown/Up(k)`，我方 `bus.setButtons(1,bits)`。
-- `doubledragon_js/PIXEL_STATUS.md` 有未提交重写，用户同意**保持不提交**（git status 唯一 M）。
+- `doubledragon_js/PIXEL_STATUS.md`/`HANDOFF.md` 为旧手作时代遗留文档，仅作历史参考（现状以本文件为准）。
 - 服务器：games 根 `python3 -m http.server 8391`；截图核验用 puppeteer +
   `/home/ft/.cache/ms-playwright/chromium-1243/chrome-linux-arm64/chrome`。
