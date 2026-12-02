@@ -32,12 +32,41 @@ const object_delta_from_record = {
   doc: "对象槽X视口坐标差：实体记录字节+槽位表±视口基准→$0200,x/$0203,x，C=越界标志。",
 };
 
+// 玩家槽位调度器（$81B9，$81B7 LDX #$07 落穿进入；无 JSR 标签）：
+//   第一段 X=7→4：槽指针 $0730,x/$0728,x 非零则 JSR $8205/$85A6（玩家逐项更新）。
+//   BIT $07FE：bit6 置位（暂停类标志）→ BVS 直达 $8204 RTS 跳过第二段。
+//   第二段自 $0738 游标递减 BPL 回环：JSR $8852/$85A6/$85E8；$073B 定时器
+//   累加溢出 → X=3→0 反查 $0730 槽，命中则 JSR $820B（冻结置位）。
+//   实测热路径：fuzz_long 2 万帧 ≈79k 次入口段执行。
+const player_slot_scheduler = {
+  name: "player_slot_scheduler",
+  entryPhys: 0x141b9,
+  spans: [[0x141b9, 0x14205]],
+  doc: "每帧玩家调度：槽 7..4 活跃则逐个 JSR 更新；$07FE bit6 置位提前 RTS；尾段游标反查+溢出冻结。",
+};
+
+// 实体记录收集-排序-派发（$E7B4，$E7AE 落穿进入；上游先 JSR $D83E 隐精灵）：
+//   1) 收集环 E7B4：按 $0B 扫描槽表 $003C，存活且非 $10 标志的槽号收入 $04,x
+//      表（$0D 计数），$0B<7 继续；排空走 JMP $E867（PLA+远返 tail，出 span）。
+//   2) 插入排序 E7DE：按实体优先级表 $0092/$009B 键对 $04/$05 表两两比较交换。
+//   3) 派发环 E810：槽→$00BF 取 handler 选择，JSR $FF2D（banking 域 far 桥）
+//      切 bank 读 $8000 向量→$2B/$2C，非零则装记录指针并 JSR $E86C
+//      （JMPI $002B 计算跳转执行 handler）；E863 BCS 回环处理下一实体。
+const collect_sort_entities = {
+  name: "collect_sort_entities",
+  entryPhys: 0x1e7b4,
+  spans: [[0x1e7b4, 0x1e867]],
+  doc: "存活实体收集→按 $0092/$009B 优先级插入排序→经 $FF2D 远桥读 handler 向量并 JSR $E86C 派发。",
+};
+
 module.exports = makeDomain("entities",
-  [object_delta_from_record, negate_a_if_flag_set],
+  [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
     0x1ea7b: makeShell(()=>D.gen[0x1ea7b], 0x1ea7b, object_delta_from_record.spans, "__idio_ea7b"),
     0x1eb19: makeShell(()=>D.gen[0x1eb19], 0x1eb19, negate_a_if_flag_set.spans, "__idio_eb19"),
+    0x141b9: makeShell(()=>D.gen[0x141b9], 0x141b9, player_slot_scheduler.spans, "__idio_81b9"),
+    0x1e7b4: makeShell(()=>D.gen[0x1e7b4], 0x1e7b4, collect_sort_entities.spans, "__idio_e7b4"),
   });
 const D=module.exports;

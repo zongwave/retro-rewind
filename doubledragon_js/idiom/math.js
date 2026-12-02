@@ -26,9 +26,22 @@ const rot24_left_by_y = {
   doc: "$1B:$1A:$19 24 位经 C 循环左移 Y 位；尾 JMP $AAFF 出 span 由派发续跑。",
 };
 
-module.exports = makeDomain("math", [mul8_shift_add, rot24_left_by_y],
+// 16 位除 240 移位长除（$C906，$C904 LDX #$09 落穿进入）：
+//   9 轮 { 部分积 $2C 减 $F0（借位看 $04）；不减则回滚保留；
+//          $05 滚入借位、$2B/$2C/$04 左移一位；DEX BNE }；
+//   收尾 LSR/ROR 归一 → 余数留 $2C、商低字节经 A 返回（$04/$05 为商窗口）。
+//   与 $DEFA 版本互为镜像（那一版窗口在 $2D/$2E、操作 $29/$2A/$2C）。
+const div16_by_240 = {
+  name: "div16_by_240",
+  entryPhys: 0x1c906,
+  spans: [[0x1c906, 0x1c934]],
+  doc: "9 轮移位相减长除 /240：余数留 $2C，商在 $04/$05，A=商低字节。",
+};
+
+module.exports = makeDomain("math", [mul8_shift_add, rot24_left_by_y, div16_by_240],
   {
     0x148dd: makeShell(()=>MT.gen[0x148dd], 0x148dd, mul8_shift_add.spans, "__idio_88dd"),
     0xab12: makeShell(()=>MT.gen[0xab12], 0xab12, rot24_left_by_y.spans, "__idio_ab12"),
+    0x1c906: makeShell(()=>MT.gen[0x1c906], 0x1c906, div16_by_240.spans, "__idio_c906"),
   });
 const MT=module.exports;

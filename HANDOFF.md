@@ -102,6 +102,18 @@
   修复=randState 归一并随机化 dataBus/joy*StrobeState/joypad*/DMA 残量
   （新鲜态复现证明 idiom 外壳本身 3049 步 trace 与 RAM 逐位全等，非外壳 bug）。
   台账 DEBT REMAINING 10257。
+- G2 第四批 ✅（2026-12-02）：**19 例程/7 域**（热点直方图选批）：
+  entities +2——player_slot_scheduler $81B9（每帧玩家调度，79k 入口次/2 万帧）、
+  collect_sort_entities $E7B4（存活收集→$0092/$009B 优先级插入排序→经 $FF2D
+  远桥读 handler 向量→JSR $E86C JMPI 派发；含 3 个已证例程的嵌套复用场景）；
+  math +1——div16_by_240 $C906（9 轮移位相减长除，87.6k 轮/2 万帧）。
+  三者均无 JSR 标签（$C8FE/$E7AE/$81B7 落穿或 JMPI 表间接进入），
+  dispatch 逐指令派发保证入口拦截与落穿等价。routine_equiv 全量绿
+  （stage-1 524280 + 19 例程 71 组黑盒）；五带 --compiled --idiom 全 PASS；
+  bench all=18.9s（cyc 哨兵不变）；台账 DEBT REMAINING 10254。
+  热点余量提示：$FCE1 楔死候选仍未收编（前批已否决，勿再试）；
+  $DEFA 为 div16_by_240 镜像版（窗口 $2D/$2E），尾段跨 $DF30 未勘察完，
+  收编前先画全控制流边界。
 - 生成链（改动后重跑顺序）：`tr_gen`（如需扩入口）→ `compile_prg` → `gen_romdata`
   → `build_bundle`（同步两处 bundle）→ §4 全套回归。
 - M4 ✅（2026-12-02）**零 .nes 工具链**：`tools/rom_image.js` 从 gen 表重建逐位相同 ROM
