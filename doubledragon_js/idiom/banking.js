@@ -95,11 +95,32 @@ const mmc3_commit_ec6c = {
   doc: "STA $E000 锁存 + $EC71 延时(已证让位) + JSR $F5E0/$FC34 + JMP $EC57（尾含入 span，出 span 选行提交）。",
 };
 
+// $8081：far 向量跳板（JMPI 族首个收编——语义勘明：手工 PHA 压返回对
+// $A2/$80，JMPI $0029 纯间接跳，far 目标 RTS 弹栈 +1 落 $80A3 指令边界，
+// 无指令中点落点）。JSR $86DF 取槽游标；$43,x 非负或 #$7F → 已证 $85D2
+// 路（$80A3 前 BPL/BEQ 出 span 走 $80A3 RTS 本体在 span 尾）；否则
+// 查表 $80A4,y → $29:$2A，压 #$A280，JMPI 出 span；far RTS→$80A3 RTS。
+const far_vector_trampoline_8081 = {
+  name: "far_vector_trampoline_8081",
+  entryPhys: 0x18081,
+  spans: [[0x18081, 0x180a4]],
+  doc: "JSR $86DF；$43,x 判→$80A3 RTS；否则 $80A4,y 查向、压 #\$A280、JMPI 出 span；far RTS 弹回 $80A3 RTS。",
+};
+// $8825：far 向量派发主环件（JSR $8825）：JSR $98E4/$8ED3；$34&7 非零→$8849；
+// $0424·2 查表 $884D → $29:$2A，压 #$4888，JMPI；far RTS 弹回 $8849（边界）
+// → JSR $948F → RTS。
+const far_dispatch_8825 = {
+  name: "far_dispatch_8825",
+  entryPhys: 0x18825,
+  spans: [[0x18825, 0x1884d]],
+  doc: "JSR $98E4/$8ED3；$0424 查表压 #\$4888 JMPI；far RTS→$8849 JSR $948F RTS。",
+};
+
 module.exports = makeDomain("banking", [far_rts_bridge, far_call_epilogue,
   far_wrap_bank5_8000_w7ff, far_wrap_bank5_8003, far_wrap_bank2_8000,
   far_wrap_bank4_8003, far_wrap_bank4_8006_x, far_wrap_bank2_8003,
   far_wrap_bank4_8000, far_wrap_bank2_8006, far_wrap_bank6_abb0,
-  mmc3_commit_ec6c],
+  mmc3_commit_ec6c, far_vector_trampoline_8081, far_dispatch_8825],
   {
     0x1ff2d: makeShell(()=>BK.gen[0x1ff2d], 0x1ff2d, far_rts_bridge.spans, "__idio_ff2d"),
     0x1fc2f: makeShell(()=>BK.gen[0x1fc2f], 0x1fc2f, far_call_epilogue.spans, "__idio_fc2f"),
@@ -113,5 +134,7 @@ module.exports = makeDomain("banking", [far_rts_bridge, far_call_epilogue,
     0x1fc92: makeShell(()=>BK.gen[0x1fc92], 0x1fc92, far_wrap_bank2_8006.spans, "__idio_fc92"),
     0x1fcb0: makeShell(()=>BK.gen[0x1fcb0], 0x1fcb0, far_wrap_bank6_abb0.spans, "__idio_fcb0"),
     0x1ec6c: makeShell(()=>BK.gen[0x1ec6c], 0x1ec6c, mmc3_commit_ec6c.spans, "__idio_ec6c"),
+    0x18081: makeShell(()=>BK.gen[0x18081], 0x18081, far_vector_trampoline_8081.spans, "__idio_8081"),
+    0x18825: makeShell(()=>BK.gen[0x18825], 0x18825, far_dispatch_8825.spans, "__idio_8825"),
   });
 const BK=module.exports;

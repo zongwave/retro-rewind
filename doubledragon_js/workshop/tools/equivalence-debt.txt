@@ -299,4 +299,13 @@
 #   PROVEN script_fetch_85d3          $85D3  phys$105d3 idiom/entities.js（$8B21 表基+5·$0359,x 记录取数→$29/$2A/$23）
 #   PROVEN frame_tick_gate_ede9         $EDE9 phys$1ede9  idiom/timing.js（已证 $EDD9 族 ==2 出口正主）
 #   PROVEN oam_scan_wrap_c5e7           $C5E7 phys$1c5e7  idiom/sprites.js（OAM 扫描 32 位回绕尾，E 标签中段入口）
-DEBT REMAINING 10034-blocks PENDING-G2   # 已划掉 239 例程（entities 100 + timing 8 + sprites 4 + math 4 + tables 3 + banking 12 + input 3 + ppu 14 + camera 4 + conditions 5 + interrupts 9 + attrstream 21 + cmdstream 14 + hudstream 25 + recordbuf 6 + scenemode 7，见上；分组按模块实测）
+# 已证例程（stage-2 全绿，2026-12-02 第二十七批：主帧循环本体+JMPI 跳板勘明收编）：
+#   PROVEN main_frame_loop_ed88         $ED88 phys$1ed88  idiom/timing.js（游戏心脏：$F1=0→14 段服务链→已证 $EDD9 闭合）
+#   PROVEN far_vector_trampoline_8081   $8081 phys$18081  idiom/banking.js（JMPI 语义勘明：手工压栈对，far RTS 弹回 $80A3 边界）
+#   PROVEN far_dispatch_8825            $8825 phys$18825  idiom/banking.js（$0424 查表 far 派发，far RTS→$8849 边界）
+#   PROVEN slot_sweep_preamble_8040     $8040 phys$18040  idiom/entities.js（$3B→#4 置备落穿已证 $804F）
+#   PROVEN slot_x_gate_pair_8276        $8276 phys$14276  idiom/entities.js（CPX#4 双分支，$8270 同族）
+#   PROVEN mode_gate_8507               $8507 phys$10507  idiom/entities.js（$0422 派发主段，多路落已证 $8556/$85D2）
+#   PROVEN mode_gate_alt_8535           $8535 phys$10535  idiom/entities.js（派发 $0359,x∈[7,$12) 支）
+#   PROVEN slot_state_fix_8544          $8544 phys$10544  idiom/entities.js（$4A,x 门+#$23+已证 $85D3 SEC 尾）
+DEBT REMAINING 10026-blocks PENDING-G2   # 已划掉 247 例程（entities 105 + timing 9 + sprites 4 + math 4 + tables 3 + banking 14 + input 3 + ppu 14 + camera 4 + conditions 5 + interrupts 9 + attrstream 21 + cmdstream 14 + hudstream 25 + recordbuf 6 + scenemode 7，见上；分组按模块实测）

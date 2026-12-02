@@ -82,9 +82,21 @@ const frame_tick_gate_ede9 = {
   doc: "$04A6←$04A5、$04A5++；三键位门出 span；否则 JMP 已证 $ED88。",
 };
 
+// $ED88：主帧循环本体（游戏心脏，37.8k 圈）：清 $F1；JSR 已证 $E7A2 清屏内务、
+// $EEE4；$35 负→$EDD6 快道、$34&8 门控 JSR $FC92；随后 14 段 JSR 服务链
+// （$DFAD/$D6D0/$D9F3/$B1B0/$DEDA/$BA70/$BC14/$BD41/$A530/$8825/$FC74/$FC43/
+// $8020/$D039）；JSR 已证 $C14E；$D9B9/$FEFD/$E247；落穿已证 $EDD9 帧等待——
+// 环经已证 $EDE9 让位门 JMP $ED88 闭合。
+const main_frame_loop_ed88 = {
+  name: "main_frame_loop_ed88",
+  entryPhys: 0x1ed88,
+  spans: [[0x1ed88, 0x1edd9]],
+  doc: "主帧循环：$F1=0→服务链 14 段 JSR→落穿已证 $EDD9；$EDD6 快道、$FC92 门控。",
+};
+
 module.exports = makeDomain("timing",
   [wait_frame_ge1, wait_frame_ge2, delay_x_nop, delay_x_dex, wait_frame_ge1_ret, delay_calibrated,
-   wait_flag_f1_set, frame_tick_gate_ede9],
+   wait_flag_f1_set, frame_tick_gate_ede9, main_frame_loop_ed88],
   {
     0x1efd2: makeShell(()=>T.gen[0x1efd2], 0x1efd2, wait_frame_ge1.spans, "__idio_efd2"),
     0x1edd9: makeShell(()=>T.gen[0x1edd9], 0x1edd9, wait_frame_ge2.spans, "__idio_edd9"),
@@ -94,5 +106,6 @@ module.exports = makeDomain("timing",
     0x1fe6d: makeShell(()=>T.gen[0x1fe6d], 0x1fe6d, delay_calibrated.spans, "__idio_fe6d"),
     0x1ee23: makeShell(()=>T.gen[0x1ee23], 0x1ee23, wait_flag_f1_set.spans, "__idio_ee23"),
     0x1ede9: makeShell(()=>T.gen[0x1ede9], 0x1ede9, frame_tick_gate_ede9.spans, "__idio_ede9"),
+    0x1ed88: makeShell(()=>T.gen[0x1ed88], 0x1ed88, main_frame_loop_ed88.spans, "__idio_ed88"),
   });
 const T=module.exports;

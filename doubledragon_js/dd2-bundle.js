@@ -716879,6 +716879,38 @@ const script_fetch_85d3 = {
   doc: "TYA PHA；$2F:$30←$8B21,[$0422·2]；(基+5·$0359,x+2..4)→$29/$2A/$23；PLA TAY RTS。",
 };
 
+// —— 第二十七批（2026-12-02）：$8040 前奏、$8276 小门、bank4 $8507 派发块三段 ——
+const slot_sweep_preamble_8040 = {
+  name: "slot_sweep_preamble_8040",
+  entryPhys: 0x18040,
+  spans: [[0x18040, 0x1804f]],
+  doc: "$3B++ 至 ≥2：JSR 已证 $FC52；$3B=#4 后落穿已证 slot_sweep_804f。",
+};
+const slot_x_gate_pair_8276 = {
+  name: "slot_x_gate_pair_8276",
+  entryPhys: 0x14276,
+  spans: [[0x14276, 0x1427c]],
+  doc: "CPX #4 双分支：CS→$8295、CC→$827C（与已证 $8270 门同族）。",
+};
+const mode_gate_8507 = {
+  name: "mode_gate_8507",
+  entryPhys: 0x10507,
+  spans: [[0x10507, 0x10533]],
+  doc: "$0422==6 且 $0359,x 分段：多数落已证 $8556 CLC；$8523/$852C 查表改写 $0359,x 后 JMP $8544。",
+};
+const mode_gate_alt_8535 = {
+  name: "mode_gate_alt_8535",
+  entryPhys: 0x10535,
+  spans: [[0x10535, 0x10544]],
+  doc: "$8507 派发 $0359,x∈[7,$12) 支：查表 $855B 改写后落穿 $8544。",
+};
+const slot_state_fix_8544 = {
+  name: "slot_state_fix_8544",
+  entryPhys: 0x10544,
+  spans: [[0x10544, 0x10556]],
+  doc: "$4A,x 负跳 #\$23→$43,x；JSR 已证 $85D3；$0361,x←$23；SEC RTS（未命中→已证 $8556）。",
+};
+
 module.exports = makeDomain("entities",
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
    player_cmd_dispatch, object_script_engine, proximity_hit_detect,
@@ -716911,7 +716943,9 @@ module.exports = makeDomain("entities",
    pos_right_bias_83a5, pos_left_bias_83b3, pos_sub_gated_83c1,
    pair92_sub_83d4, pos_add_dispatch_83e2, pair92_add_clear_8404,
    slot_deactivate_8417, countdown_tick_8422, delta_negate_8727,
-   slot_script_index_86df, rts_85d2, script_fetch_85d3],
+   slot_script_index_86df, rts_85d2, script_fetch_85d3,
+   slot_sweep_preamble_8040, slot_x_gate_pair_8276, mode_gate_8507,
+   mode_gate_alt_8535, slot_state_fix_8544],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -717015,6 +717049,11 @@ module.exports = makeDomain("entities",
     0x186df: makeShell(()=>D.gen[0x186df], 0x186df, slot_script_index_86df.spans, "__idio_86df"),
     0x105d2: makeShell(()=>D.gen[0x105d2], 0x105d2, rts_85d2.spans, "__idio_85d2"),
     0x105d3: makeShell(()=>D.gen[0x105d3], 0x105d3, script_fetch_85d3.spans, "__idio_85d3"),
+    0x18040: makeShell(()=>D.gen[0x18040], 0x18040, slot_sweep_preamble_8040.spans, "__idio_8040"),
+    0x14276: makeShell(()=>D.gen[0x14276], 0x14276, slot_x_gate_pair_8276.spans, "__idio_8276"),
+    0x10507: makeShell(()=>D.gen[0x10507], 0x10507, mode_gate_8507.spans, "__idio_8507"),
+    0x10535: makeShell(()=>D.gen[0x10535], 0x10535, mode_gate_alt_8535.spans, "__idio_8535"),
+    0x10544: makeShell(()=>D.gen[0x10544], 0x10544, slot_state_fix_8544.spans, "__idio_8544"),
   });
 const D=module.exports;
 
@@ -717104,9 +717143,21 @@ const frame_tick_gate_ede9 = {
   doc: "$04A6←$04A5、$04A5++；三键位门出 span；否则 JMP 已证 $ED88。",
 };
 
+// $ED88：主帧循环本体（游戏心脏，37.8k 圈）：清 $F1；JSR 已证 $E7A2 清屏内务、
+// $EEE4；$35 负→$EDD6 快道、$34&8 门控 JSR $FC92；随后 14 段 JSR 服务链
+// （$DFAD/$D6D0/$D9F3/$B1B0/$DEDA/$BA70/$BC14/$BD41/$A530/$8825/$FC74/$FC43/
+// $8020/$D039）；JSR 已证 $C14E；$D9B9/$FEFD/$E247；落穿已证 $EDD9 帧等待——
+// 环经已证 $EDE9 让位门 JMP $ED88 闭合。
+const main_frame_loop_ed88 = {
+  name: "main_frame_loop_ed88",
+  entryPhys: 0x1ed88,
+  spans: [[0x1ed88, 0x1edd9]],
+  doc: "主帧循环：$F1=0→服务链 14 段 JSR→落穿已证 $EDD9；$EDD6 快道、$FC92 门控。",
+};
+
 module.exports = makeDomain("timing",
   [wait_frame_ge1, wait_frame_ge2, delay_x_nop, delay_x_dex, wait_frame_ge1_ret, delay_calibrated,
-   wait_flag_f1_set, frame_tick_gate_ede9],
+   wait_flag_f1_set, frame_tick_gate_ede9, main_frame_loop_ed88],
   {
     0x1efd2: makeShell(()=>T.gen[0x1efd2], 0x1efd2, wait_frame_ge1.spans, "__idio_efd2"),
     0x1edd9: makeShell(()=>T.gen[0x1edd9], 0x1edd9, wait_frame_ge2.spans, "__idio_edd9"),
@@ -717116,6 +717167,7 @@ module.exports = makeDomain("timing",
     0x1fe6d: makeShell(()=>T.gen[0x1fe6d], 0x1fe6d, delay_calibrated.spans, "__idio_fe6d"),
     0x1ee23: makeShell(()=>T.gen[0x1ee23], 0x1ee23, wait_flag_f1_set.spans, "__idio_ee23"),
     0x1ede9: makeShell(()=>T.gen[0x1ede9], 0x1ede9, frame_tick_gate_ede9.spans, "__idio_ede9"),
+    0x1ed88: makeShell(()=>T.gen[0x1ed88], 0x1ed88, main_frame_loop_ed88.spans, "__idio_ed88"),
   });
 const T=module.exports;
 
@@ -717394,11 +717446,32 @@ const mmc3_commit_ec6c = {
   doc: "STA $E000 锁存 + $EC71 延时(已证让位) + JSR $F5E0/$FC34 + JMP $EC57（尾含入 span，出 span 选行提交）。",
 };
 
+// $8081：far 向量跳板（JMPI 族首个收编——语义勘明：手工 PHA 压返回对
+// $A2/$80，JMPI $0029 纯间接跳，far 目标 RTS 弹栈 +1 落 $80A3 指令边界，
+// 无指令中点落点）。JSR $86DF 取槽游标；$43,x 非负或 #$7F → 已证 $85D2
+// 路（$80A3 前 BPL/BEQ 出 span 走 $80A3 RTS 本体在 span 尾）；否则
+// 查表 $80A4,y → $29:$2A，压 #$A280，JMPI 出 span；far RTS→$80A3 RTS。
+const far_vector_trampoline_8081 = {
+  name: "far_vector_trampoline_8081",
+  entryPhys: 0x18081,
+  spans: [[0x18081, 0x180a4]],
+  doc: "JSR $86DF；$43,x 判→$80A3 RTS；否则 $80A4,y 查向、压 #\$A280、JMPI 出 span；far RTS 弹回 $80A3 RTS。",
+};
+// $8825：far 向量派发主环件（JSR $8825）：JSR $98E4/$8ED3；$34&7 非零→$8849；
+// $0424·2 查表 $884D → $29:$2A，压 #$4888，JMPI；far RTS 弹回 $8849（边界）
+// → JSR $948F → RTS。
+const far_dispatch_8825 = {
+  name: "far_dispatch_8825",
+  entryPhys: 0x18825,
+  spans: [[0x18825, 0x1884d]],
+  doc: "JSR $98E4/$8ED3；$0424 查表压 #\$4888 JMPI；far RTS→$8849 JSR $948F RTS。",
+};
+
 module.exports = makeDomain("banking", [far_rts_bridge, far_call_epilogue,
   far_wrap_bank5_8000_w7ff, far_wrap_bank5_8003, far_wrap_bank2_8000,
   far_wrap_bank4_8003, far_wrap_bank4_8006_x, far_wrap_bank2_8003,
   far_wrap_bank4_8000, far_wrap_bank2_8006, far_wrap_bank6_abb0,
-  mmc3_commit_ec6c],
+  mmc3_commit_ec6c, far_vector_trampoline_8081, far_dispatch_8825],
   {
     0x1ff2d: makeShell(()=>BK.gen[0x1ff2d], 0x1ff2d, far_rts_bridge.spans, "__idio_ff2d"),
     0x1fc2f: makeShell(()=>BK.gen[0x1fc2f], 0x1fc2f, far_call_epilogue.spans, "__idio_fc2f"),
@@ -717412,6 +717485,8 @@ module.exports = makeDomain("banking", [far_rts_bridge, far_call_epilogue,
     0x1fc92: makeShell(()=>BK.gen[0x1fc92], 0x1fc92, far_wrap_bank2_8006.spans, "__idio_fc92"),
     0x1fcb0: makeShell(()=>BK.gen[0x1fcb0], 0x1fcb0, far_wrap_bank6_abb0.spans, "__idio_fcb0"),
     0x1ec6c: makeShell(()=>BK.gen[0x1ec6c], 0x1ec6c, mmc3_commit_ec6c.spans, "__idio_ec6c"),
+    0x18081: makeShell(()=>BK.gen[0x18081], 0x18081, far_vector_trampoline_8081.spans, "__idio_8081"),
+    0x18825: makeShell(()=>BK.gen[0x18825], 0x18825, far_dispatch_8825.spans, "__idio_8825"),
   });
 const BK=module.exports;
 

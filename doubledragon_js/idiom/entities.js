@@ -817,6 +817,38 @@ const script_fetch_85d3 = {
   doc: "TYA PHA；$2F:$30←$8B21,[$0422·2]；(基+5·$0359,x+2..4)→$29/$2A/$23；PLA TAY RTS。",
 };
 
+// —— 第二十七批（2026-12-02）：$8040 前奏、$8276 小门、bank4 $8507 派发块三段 ——
+const slot_sweep_preamble_8040 = {
+  name: "slot_sweep_preamble_8040",
+  entryPhys: 0x18040,
+  spans: [[0x18040, 0x1804f]],
+  doc: "$3B++ 至 ≥2：JSR 已证 $FC52；$3B=#4 后落穿已证 slot_sweep_804f。",
+};
+const slot_x_gate_pair_8276 = {
+  name: "slot_x_gate_pair_8276",
+  entryPhys: 0x14276,
+  spans: [[0x14276, 0x1427c]],
+  doc: "CPX #4 双分支：CS→$8295、CC→$827C（与已证 $8270 门同族）。",
+};
+const mode_gate_8507 = {
+  name: "mode_gate_8507",
+  entryPhys: 0x10507,
+  spans: [[0x10507, 0x10533]],
+  doc: "$0422==6 且 $0359,x 分段：多数落已证 $8556 CLC；$8523/$852C 查表改写 $0359,x 后 JMP $8544。",
+};
+const mode_gate_alt_8535 = {
+  name: "mode_gate_alt_8535",
+  entryPhys: 0x10535,
+  spans: [[0x10535, 0x10544]],
+  doc: "$8507 派发 $0359,x∈[7,$12) 支：查表 $855B 改写后落穿 $8544。",
+};
+const slot_state_fix_8544 = {
+  name: "slot_state_fix_8544",
+  entryPhys: 0x10544,
+  spans: [[0x10544, 0x10556]],
+  doc: "$4A,x 负跳 #\$23→$43,x；JSR 已证 $85D3；$0361,x←$23；SEC RTS（未命中→已证 $8556）。",
+};
+
 module.exports = makeDomain("entities",
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
    player_cmd_dispatch, object_script_engine, proximity_hit_detect,
@@ -849,7 +881,9 @@ module.exports = makeDomain("entities",
    pos_right_bias_83a5, pos_left_bias_83b3, pos_sub_gated_83c1,
    pair92_sub_83d4, pos_add_dispatch_83e2, pair92_add_clear_8404,
    slot_deactivate_8417, countdown_tick_8422, delta_negate_8727,
-   slot_script_index_86df, rts_85d2, script_fetch_85d3],
+   slot_script_index_86df, rts_85d2, script_fetch_85d3,
+   slot_sweep_preamble_8040, slot_x_gate_pair_8276, mode_gate_8507,
+   mode_gate_alt_8535, slot_state_fix_8544],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -953,5 +987,10 @@ module.exports = makeDomain("entities",
     0x186df: makeShell(()=>D.gen[0x186df], 0x186df, slot_script_index_86df.spans, "__idio_86df"),
     0x105d2: makeShell(()=>D.gen[0x105d2], 0x105d2, rts_85d2.spans, "__idio_85d2"),
     0x105d3: makeShell(()=>D.gen[0x105d3], 0x105d3, script_fetch_85d3.spans, "__idio_85d3"),
+    0x18040: makeShell(()=>D.gen[0x18040], 0x18040, slot_sweep_preamble_8040.spans, "__idio_8040"),
+    0x14276: makeShell(()=>D.gen[0x14276], 0x14276, slot_x_gate_pair_8276.spans, "__idio_8276"),
+    0x10507: makeShell(()=>D.gen[0x10507], 0x10507, mode_gate_8507.spans, "__idio_8507"),
+    0x10535: makeShell(()=>D.gen[0x10535], 0x10535, mode_gate_alt_8535.spans, "__idio_8535"),
+    0x10544: makeShell(()=>D.gen[0x10544], 0x10544, slot_state_fix_8544.spans, "__idio_8544"),
   });
 const D=module.exports;
