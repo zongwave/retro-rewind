@@ -50,6 +50,18 @@
   验证：五带 --compiled 全 PASS（fuzz_long 205,564,344 指令 0px）+ compile_diff 600 零分歧
   + 3 个全新种子×30000 帧编译版 fuzz 零缺口 + 页面 4.2s 加载、0 个 .nes 请求、无错误条。
   桩函数是"永不执行的兜底"（真 ROM 不会把数据当代码跑）；数据区字节仍原样保留在镜像。
+- **逐函数等价闸门 ✅（2026-12-02）`workshop/tools/routine_equiv.js`**：131,072 个编译
+  函数（proven 29,363 + 兜底桩 101,709）每一个 vs klaus 验证过的解释器，同随机机器状态
+  （RAM/A/X/Y/SP/全标志/PPU/MMC3）单指令对拍 pc/寄存器/标志/RAM hash/周期/dataBus/MMC槽位。
+  全量 4 种子 = 524,280 检查 **0 失败**（PRG 物理尾 $1FFFE-$1FFFF 起指点排除：操作数跨尾
+  编译侧补 0、硬件侧读 CHR，真机不可达，harness 无法双侧对拍）。结论：**任意 pc、任意
+  初始状态下被调用的编译函数与解释器逐指令等价**；解释器↔真机由 klaus6502 全集 +
+  五带 4.4 亿指令 0px 承担。随带核心修复：memory.js codeConst 抹零补偿索引补 `%n8`
+  （MMC3 槽位值可≥n8，与 reloadPrg 拷贝语义对齐）。
+- **wild 桩调试上报 ✅（2026-12-02）**：编译派发命中 proven=0 兜底桩入口时，CPU dispatch
+  经 `onWild` 钩子上报（每地址一次），页面左下角红字显示 `wild 入口: pc=$xxxx phys=$xxxx
+  bank=N ×n`，**不再弹"引擎停止"冻结画面**；node 侧 `machine.setWildReporter(fn)` 同钩子。
+  意义：即便出现理论外的执行路径，游戏继续跑、现场可诊断，而不是卡死。
 - G2 ⏸ 地道层未做，全额挂账 `doubledragon_asm/tools/equivalence-debt.txt`；
   下一步：挑例程组做用途命名改写 + 建 `tools/routine_equiv.js` 单例程闸门。
 - 生成链（改动后重跑顺序）：`tr_gen`（如需扩入口）→ `compile_prg` → `gen_romdata`
@@ -106,6 +118,7 @@ node tools/ledger.js                          # 重写 LEDGER.md（~3.5 分钟�
 # 扩入口：xcheck 加 --dump-entries → tr_gen → tr_render → 全套复验
 ```
 M1 起新增硬闸门：**抹零实验**（PRG 代码字节置 0xFF 后编译产物仍逐帧复现 oracle）。
+编译产物结构变更（compile_prg/gen 重编）后加跑：`node tools/routine_equiv.js 4`（~90s，全函数逐指令等价）。
 
 ## 5. 环境/坑
 - aarch64 node v22；**`rm` 被禁**；jsnes 走 `loadJsnes()`（`src/_tools/headless/node_modules/jsnes/

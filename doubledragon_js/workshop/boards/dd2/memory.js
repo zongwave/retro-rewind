@@ -71,7 +71,11 @@ class Bus {
       else{
         // MMC3 copies PRG banks into mem, so reads don't reach the mapper.
         let v=this.mem[addr];
-        if(this.codeConst){ const cc=this.codeConst[this.mmc3.prg[(addr-0x8000)>>13]*0x2000+(addr&0x1FFF)];
+        if(this.codeConst){
+          // 与 reloadPrg 的拷贝语义一致：槽位值按 %n8 回绕（MMC3 寄存器 6bit，
+          // 允许写入 >n8 的槽位值），否则抹零补偿会指错物理块、读出 0xFF。
+          const n8=this.mmc3.mm.prg8k.length;
+          const cc=this.codeConst[(this.mmc3.prg[(addr-0x8000)>>13]%n8)*0x2000+(addr&0x1FFF)];
           if(cc>=0) v=cc; }
         value=this.dataBus=v;
       }

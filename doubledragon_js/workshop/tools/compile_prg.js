@@ -241,6 +241,10 @@ for(const phys of keys){
   out+=`  c.edge();\n};\n`;
   codeBytes+=len; nins++; nfn++;
 }
+// proven 区间表：供运行期区分"真代码函数"与"兜底桩"（桩命中=可上报的调试事件）
+{ const iv=[]; for(const k of provenKeys){ const e=k+LEN[MD[prg[k]]];
+    const t=iv[iv.length-1]; if(t&&k<=t[1]) t[1]=Math.max(t[1],e); else iv.push([k,e]); }
+  out+="M.__proven="+JSON.stringify(iv)+";\n"; }
 out+=`\nmodule.exports = M;\n`;
 fs.mkdirSync(R("game/gen"),{recursive:true});
 fs.writeFileSync(R("game/gen/dd2.prg.gen.js"),out);

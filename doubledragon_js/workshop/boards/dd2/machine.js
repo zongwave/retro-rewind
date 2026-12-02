@@ -111,8 +111,13 @@ class Machine {
     if(!this.cpu.physOf) this.cpu.physOf=(a)=>{ if(a<0x8000) return -1;
       return mmc3.prg[(a-0x8000)>>13]*0x2000+(a&0x1FFF); };
     this.cpu.blockStop=()=>this.ppu.frameEnded;
+    if(M.__proven){ const pb=new Uint8Array(this.romInfo.prg8k.length*8192);
+      for(const [a,b] of M.__proven) pb.fill(1,a,Math.min(b,pb.length));
+      this.cpu.compiledProven=pb; this.cpu.wildSeen={}; }
     return {functions:Object.keys(M).length, erased};
   }
+  // 桩命中（wild 入口）上报：fn(pc, phys)。页面用它显示调试信息而非崩溃。
+  setWildReporter(fn){ this.cpu.onWild=fn; }
   setButtons(c,bits){ this.bus.setButtons(c,bits); }
   frame(){
     const cpu=this.cpu, ppu=this.ppu;

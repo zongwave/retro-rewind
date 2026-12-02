@@ -56,7 +56,7 @@ class Cpu{
     this.accesses=0;this.crashed=false;this.resetPending=false;
     this.pendingNmi=false;this.pendingIrq=false;this.dataBus=0;
     // translated-block fast path (wired by machine; null = pure interpreter)
-    this.blocks=null;this.physOf=null;this.blockStop=null;this.trInstr=0;this.intInstr=0;this.blockHits=null;this.traceEntries=null;
+    this.blocks=null;this.physOf=null;this.blockStop=null;this.trInstr=0;this.intInstr=0;this.blockHits=null;this.traceEntries=null;this.compiledProven=null;this.onWild=null;this.wildSeen={};
     // 编译产物路径（tools/compile_prg.js 生成的 JS 游戏逻辑）：非 null 时 pc>=$8000
     // 一律由生成的函数执行，**没有解释器兜底**，缺函数直接抛。
     this.compiled=null;this.cmpEdges=0;this.cmpBlocks=0;
@@ -157,7 +157,12 @@ class Cpu{
         const fn=ph>=0?this.compiled[ph]:null;
         if(!fn) throw new Error("compiled mode: pc$"+this.pc.toString(16)+
           " (phys "+(ph<0?"ram":ph)+") 没有对应的编译产物——不允许退回解释器执行 ROM");
-        this.cmpBlocks++; fn(this); return;
+        this.cmpBlocks++;
+        // 兜底桩命中 = wild 入口（真 ROM 正常控制流不该落到非指令边界/数据字节）。
+        // 上报一次/地址，供页面显示调试信息；不影响执行（语义仍与解释器逐位一致）。
+        if(this.compiledProven&&!this.compiledProven[ph]&&this.onWild&&!this.wildSeen[ph]){
+          this.wildSeen[ph]=1; try{this.onWild(this.pc,ph);}catch(e){} }
+        fn(this); return;
       }
       // pc<0x8000：游戏启动时自己写进 RAM 的存根（$07F0 STA $4000 / $07F3 RTS），
       // 没有 ROM 字节可编译，按设计留在解释器路径。

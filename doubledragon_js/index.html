@@ -24,6 +24,21 @@
 <script>
 (function(){
   const m=DD2.machineCompiled(); window.__m=m;
+  // wild 入口调试上报：兜底桩本不应被执行（真 ROM 控制流不会落到非指令边界）。
+  // 命中即在此显示地址/物理块/次数——不冻结画面，便于发现异常并反馈复现操作。
+  m.setWildReporter(function(pc,ph){
+    let d=document.getElementById('wildbox');
+    if(!d){ d=document.createElement('div'); d.id='wildbox';
+      d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:9;background:#300;color:#fbb;'+
+        'font:12px monospace;padding:6px 10px;border:1px solid #f66;border-radius:6px;max-width:80vw';
+      document.body.appendChild(d); }
+    const k=pc.toString(16);
+    const n=(d.dataset[k]|0)+1; d.dataset[k]=n;
+    const row=document.createElement('div');
+    row.textContent='wild 入口: pc=$'+k+' phys=$'+ph.toString(16)+' bank='+(ph>>14)+(n>1?' ×'+n:'');
+    d.appendChild(row);
+    console.warn('wild entry pc=$'+k+' phys=$'+ph.toString(16));
+  });
   const cv=document.getElementById("c"), ctx=cv.getContext("2d");
   const img=ctx.createImageData(256,240);
   const map={ArrowUp:[4,16],ArrowDown:[5,32],ArrowLeft:[6,64],ArrowRight:[7,128],
