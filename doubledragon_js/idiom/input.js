@@ -1,0 +1,23 @@
+"use strict";
+/* idiom 域模块（G2 地道层）— input：手柄移位寄存器读取。 */
+const {makeShell, makeDomain}=require("./shell.js");
+
+// 手柄位串读取（$FDFC，X=8 位计数由调用方置备）：
+//   循环 8 轮 { LDA $4016; LSR a; ROL $E0; LSR a; ROL $04;
+//               LDA $4017; LSR a; ROL $E1; LSR a; ROL $05; DEX; BNE } ; RTS。
+// $4016/$4017 各读一位串行数据线，同拍把该位同时滚入两套移位寄存器：
+// $E0/$E1（当前帧读数）与 $04/$05（上一帧/锁存副本，供 $FE12 边沿合成）。
+// 入口：$FDFA 的 LDX #$08 落穿（前置 $4016 写 1/0 锁存脉冲在 $FDF0 段），
+// 及 DEX/BNE 回跳；RTS 返回 strobe 调用方。
+const read_pad_bits = {
+  name: "read_pad_bits",
+  entryPhys: 0x1fdfc,
+  spans: [[0x1fdfc, 0x1fe12]],
+  doc: "从 $4016/$4017 位串读 8 轮，滚入 $E0/$04 与 $E1/$05 双移位寄存器后 RTS。",
+};
+
+module.exports = makeDomain("input", [read_pad_bits],
+  {
+    0x1fdfc: makeShell(()=>IN.gen[0x1fdfc], 0x1fdfc, read_pad_bits.spans, "__idio_fdfc"),
+  });
+const IN=module.exports;

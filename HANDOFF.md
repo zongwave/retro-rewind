@@ -90,6 +90,18 @@
   `while(!frameEnded) step()` 漏掉 postInterrupt/prevNeedNmi 清理，机器会错过
   全部 NMI、卡死在 $FCE1 自旋（曾因此误判"地道例程 0 命中/带测从未进玩法"）。
   machine_xcheck/页面用的都是正确循环，既往带测结论不受影响。
+- G2 第三批 ✅（2026-12-02）：**16 例程/7 域**（新增 sprites/stage_sprite_records
+  $EA4D（内嵌 JSR $EA7B 嵌套组合已证）、math/rot24_left_by_y $AB12、
+  tables/fill_y_bytes_to_d4b1 $AC7B、**新域 input**：read_pad_bits $FDFC
+  手柄 $4016/$4017 位串读→$E0/$E1/$04/$05）。routine_equiv 全量再绿
+  （stage-1 524280 + stage-2 16 例程 60 组黑盒）；五带 --compiled --idiom
+  全 PASS；bench all=20.1s ≈ 基线（cyc 哨兵 74451260 不变）。
+  **闸门卫生修复（血泪）**：randState 未归一**总线残量**——参照机带 stage-1
+  52 万采样残留（joypadOutputBit0=1 会令 $4016 恒返 bitA 且 strobe 指针冻结），
+  stage-2 候选机新建 → read_pad_bits 出"仅 $E0/$E1 异、周期/dataBus 全同"假分歧。
+  修复=randState 归一并随机化 dataBus/joy*StrobeState/joypad*/DMA 残量
+  （新鲜态复现证明 idiom 外壳本身 3049 步 trace 与 RAM 逐位全等，非外壳 bug）。
+  台账 DEBT REMAINING 10257。
 - 生成链（改动后重跑顺序）：`tr_gen`（如需扩入口）→ `compile_prg` → `gen_romdata`
   → `build_bundle`（同步两处 bundle）→ §4 全套回归。
 - M4 ✅（2026-12-02）**零 .nes 工具链**：`tools/rom_image.js` 从 gen 表重建逐位相同 ROM

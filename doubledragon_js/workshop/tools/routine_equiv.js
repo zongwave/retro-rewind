@@ -45,6 +45,16 @@ function randState(m,rnd){
   const p=new Ppu(m.machStub); p.setMirroring(mirror); m.ppu=p;
   m.bus.ppu=p; m.mmc3.ppu=p;
   const a=new Apu(m.bus); m.apu=a; m.bus.apu=a;
+  // 总线手柄/开路线残量归一并随机化：stage-1 采样在参照机留下 joypadOutputBit0/
+  // strobe 指针等残量，stage-2 候选机是新建的——不归一 $4016 位串读会出
+  // "仅 RAM($E0/$E1) 异、周期全同"的假分歧（read_pad_bits 首跑即踩）。
+  b.dataBus=(rnd()*256)|0;
+  b.joy1StrobeState=(rnd()*12)|0; b.joy2StrobeState=(rnd()*12)|0;
+  b.joypadLastWrite=(rnd()*256)|0&0xfe; b.joypadLastWriteCycle=-2;
+  b.joypadOutputBit0=(rnd()*2)|0;
+  b._lastDmaReadAddr=0; b.lastDmaEndCycle=-1; b.abortedDmaCycle=-1;
+  b.dmaNeedHalt=false; b.dmcDmaRunning=false; b.dmcDmaAbort=false;
+  b.dmcNeedDummy=false; b.oamDmaRunning=false;
 }
 function setup(m,phys,rnd){
   randState(m,rnd);

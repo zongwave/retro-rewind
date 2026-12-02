@@ -15,8 +15,20 @@ const mul8_shift_add = {
   doc: "8 次移位相加乘法：acc 按 $02 各位累加 $03 并循环右移对齐，结果写 $02；X 现场保存恢复。",
 };
 
-module.exports = makeDomain("math", [mul8_shift_add],
+// 24 位循环左移 Y 次（$AB12）：
+//   循环 { ASL $19; ROL $1A; ROL $1B; DEY; BNE 回环 }; tail JMP $AAFF（出 span）。
+//   24 位值 $1B:$1A:$19 经进位循环左移 Y 位。入口两路：$AB10 的
+//   LDY #$04 落穿（固定 4 位缩放）与 DEX/BNE 类回跳；tail 属调用方续段。
+const rot24_left_by_y = {
+  name: "rot24_left_by_y",
+  entryPhys: 0xab12,
+  spans: [[0xab12, 0xab1b]],
+  doc: "$1B:$1A:$19 24 位经 C 循环左移 Y 位；尾 JMP $AAFF 出 span 由派发续跑。",
+};
+
+module.exports = makeDomain("math", [mul8_shift_add, rot24_left_by_y],
   {
     0x148dd: makeShell(()=>MT.gen[0x148dd], 0x148dd, mul8_shift_add.spans, "__idio_88dd"),
+    0xab12: makeShell(()=>MT.gen[0xab12], 0xab12, rot24_left_by_y.spans, "__idio_ab12"),
   });
 const MT=module.exports;

@@ -715972,6 +715972,7 @@ module.exports = [
   require("./math.js"),
   require("./tables.js"),
   require("./banking.js"),
+  require("./input.js"),
 ];
 
 };
@@ -716188,10 +716189,25 @@ const hide_all_sprites = {
   doc: "OAM 影子 $0200,x (x=$FC..0 步长4) 全写 $F0：隐藏全部 64 精灵。",
 };
 
+// 精灵记录装载外环（$EA4D，JSR/落穿入口；尾 JMP $E871 出 span）：
+//   LDY $0B; LDX $04A7; LDA ($2D),y→$0201,x（OAM Y）;
+//   ($2B),y EOR $1B →$0202,x（tile 属性翻转修正）;
+//   JSR $EA7B（entities 域 object_delta_from_record，嵌套组合）求视口差：
+//     C=0（在视口外）→ 记录指针 $04A7 -= 4 回退重取，减到 0 则 BEQ 出 span；
+//     C=1 → $0C += 2、$0B++、$1C--；BNE 回环处理下一条记录。
+// span 含 $EA6E 的 BCS 目标与回跳目标 $EA4D；$EA78 起的收尾不在本例程。
+const stage_sprite_records = {
+  name: "stage_sprite_records",
+  entryPhys: 0x1ea4d,
+  spans: [[0x1ea4d, 0x1ea78]],
+  doc: "精灵记录流→OAM 影子 $0201/$0202,x：属性 EOR $1B，视口差 C=0 则记录指针回退 4 重试，$1C 计数外环。",
+};
+
 module.exports = makeDomain("sprites",
-  [hide_all_sprites],
+  [hide_all_sprites, stage_sprite_records],
   {
     0x1d83e: makeShell(()=>S.gen[0x1d83e], 0x1d83e, hide_all_sprites.spans, "__idio_d83e"),
+    0x1ea4d: makeShell(()=>S.gen[0x1ea4d], 0x1ea4d, stage_sprite_records.spans, "__idio_ea4d"),
   });
 const S=module.exports;
 
@@ -716214,9 +716230,21 @@ const mul8_shift_add = {
   doc: "8 次移位相加乘法：acc 按 $02 各位累加 $03 并循环右移对齐，结果写 $02；X 现场保存恢复。",
 };
 
-module.exports = makeDomain("math", [mul8_shift_add],
+// 24 位循环左移 Y 次（$AB12）：
+//   循环 { ASL $19; ROL $1A; ROL $1B; DEY; BNE 回环 }; tail JMP $AAFF（出 span）。
+//   24 位值 $1B:$1A:$19 经进位循环左移 Y 位。入口两路：$AB10 的
+//   LDY #$04 落穿（固定 4 位缩放）与 DEX/BNE 类回跳；tail 属调用方续段。
+const rot24_left_by_y = {
+  name: "rot24_left_by_y",
+  entryPhys: 0xab12,
+  spans: [[0xab12, 0xab1b]],
+  doc: "$1B:$1A:$19 24 位经 C 循环左移 Y 位；尾 JMP $AAFF 出 span 由派发续跑。",
+};
+
+module.exports = makeDomain("math", [mul8_shift_add, rot24_left_by_y],
   {
     0x148dd: makeShell(()=>MT.gen[0x148dd], 0x148dd, mul8_shift_add.spans, "__idio_88dd"),
+    0xab12: makeShell(()=>MT.gen[0xab12], 0xab12, rot24_left_by_y.spans, "__idio_ab12"),
   });
 const MT=module.exports;
 
@@ -716236,9 +716264,21 @@ const copy32_record_to_table = {
   doc: "把 ($29),y 起的 32 字节拷到 $04B1,x（x/y 同步递增）后 RTS。",
 };
 
-module.exports = makeDomain("tables", [copy32_record_to_table],
+// 字节填充 $04B1,x 流（$AC7B，JSR 调用点 9 处）：
+//   循环 { STA $04B1,x; INX; DEY; BNE 回环 }; RTS——把 A 连续写入 $04B1 起
+//   Y 字节（X 递增；Y 入口为 0 时按 256 字节环绕）。调用点集中在
+//   $A8B0/$A975/$A97C/$A98C/$AA71/$AA88/$AACB/$AAD7/$ACF6（OAM/记录表准备段）。
+const fill_y_bytes_to_d4b1 = {
+  name: "fill_y_bytes_to_d4b1",
+  entryPhys: 0xac7b,
+  spans: [[0xac7b, 0xac83]],
+  doc: "A 连写 $04B1,x 共 Y 字节（X 递增，Y=0 环绕 256），x/Y 现场留存。",
+};
+
+module.exports = makeDomain("tables", [copy32_record_to_table, fill_y_bytes_to_d4b1],
   {
     0xac83: makeShell(()=>TB.gen[0xac83], 0xac83, copy32_record_to_table.spans, "__idio_ac83"),
+    0xac7b: makeShell(()=>TB.gen[0xac7b], 0xac7b, fill_y_bytes_to_d4b1.spans, "__idio_ac7b"),
   });
 const TB=module.exports;
 
@@ -716266,6 +716306,32 @@ module.exports = makeDomain("banking", [far_rts_bridge],
     0x1ff2d: makeShell(()=>BK.gen[0x1ff2d], 0x1ff2d, far_rts_bridge.spans, "__idio_ff2d"),
   });
 const BK=module.exports;
+
+};
+__m["input.js"]=function(module,exports,require){
+"use strict";
+/* idiom 域模块（G2 地道层）— input：手柄移位寄存器读取。 */
+const {makeShell, makeDomain}=require("./shell.js");
+
+// 手柄位串读取（$FDFC，X=8 位计数由调用方置备）：
+//   循环 8 轮 { LDA $4016; LSR a; ROL $E0; LSR a; ROL $04;
+//               LDA $4017; LSR a; ROL $E1; LSR a; ROL $05; DEX; BNE } ; RTS。
+// $4016/$4017 各读一位串行数据线，同拍把该位同时滚入两套移位寄存器：
+// $E0/$E1（当前帧读数）与 $04/$05（上一帧/锁存副本，供 $FE12 边沿合成）。
+// 入口：$FDFA 的 LDX #$08 落穿（前置 $4016 写 1/0 锁存脉冲在 $FDF0 段），
+// 及 DEX/BNE 回跳；RTS 返回 strobe 调用方。
+const read_pad_bits = {
+  name: "read_pad_bits",
+  entryPhys: 0x1fdfc,
+  spans: [[0x1fdfc, 0x1fe12]],
+  doc: "从 $4016/$4017 位串读 8 轮，滚入 $E0/$04 与 $E1/$05 双移位寄存器后 RTS。",
+};
+
+module.exports = makeDomain("input", [read_pad_bits],
+  {
+    0x1fdfc: makeShell(()=>IN.gen[0x1fdfc], 0x1fdfc, read_pad_bits.spans, "__idio_fdfc"),
+  });
+const IN=module.exports;
 
 };
 

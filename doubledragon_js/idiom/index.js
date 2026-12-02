@@ -8,4 +8,5 @@ module.exports = [
   require("./math.js"),
   require("./tables.js"),
   require("./banking.js"),
+  require("./input.js"),
 ];
