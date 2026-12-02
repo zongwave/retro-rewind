@@ -116,11 +116,34 @@ const far_dispatch_8825 = {
   doc: "JSR $98E4/$8ED3；$0424 查表压 #\$4888 JMPI；far RTS→$8849 JSR $948F RTS。",
 };
 
+// —— 第三十八批（2026-12-02）：$FEC4/$FEFD MMC3 R6 影子批量提交对 ——
+// $FEC4（JSR 点 $C09D/$C210/$C47B/$CDA3）：四段同形提交——$00EB←#$82/#$83/#$84/#$85
+//   记命令号并写 $8000 命令口，再把影子值 $049C/$049D/$049E/$049F 写 $8001 数据口。
+//   RTS $FEFC；$FEFD 起为下例程。
+const mmc3_r6_latch4_fec4 = {
+  name: "mmc3_r6_latch4_fec4",
+  entryPhys: 0x1fec4,
+  spans: [[0x1fec4, 0x1fefD]],
+  doc: "$049C-$049F 四个影子值依次经命令号 #$82-#$85 提交到 MMC3 R6 命令口 $8000/数据口 $8001；RTS $FEFC。",
+};
+// $FEFD（JSR 14 处 + JMP $C009）：条件门——$E9 位7=1 且 $00EC==$C0 且 $0498!=$40
+//   三条件全满足才落到 $FF0F（双 NMOS 2 字节 NOP #$A9/#$8D + $FF13 ISB#$00 伪指令）
+//   再以当时 A（=$0498 值）写 $8000；任一不满足 → 三处分支跳 $FF10 走标准提交
+//   （$00EB←#$80→$8000，$0498→$8001）。随后同形提交 #$81/$0499。RTS $FF2C，
+//   $FF2D 起为已证 far_rts_bridge。五带实测三条件门恒不满足（$FF0F/$FF11/$FF13 零执行）。
+const mmc3_r6_latch2_gated_fefd = {
+  name: "mmc3_r6_latch2_gated_fefd",
+  entryPhys: 0x1fefd,
+  spans: [[0x1fefd, 0x1ff2d]],
+  doc: "$E9 位7/$00EC/$0498 三条件门选路：满足则用当前 A 提交 $8000，否则 $80/$0498 标准提交；再提交 #$81/$0499。RTS $FF2C。",
+};
+
 module.exports = makeDomain("banking", [far_rts_bridge, far_call_epilogue,
   far_wrap_bank5_8000_w7ff, far_wrap_bank5_8003, far_wrap_bank2_8000,
   far_wrap_bank4_8003, far_wrap_bank4_8006_x, far_wrap_bank2_8003,
   far_wrap_bank4_8000, far_wrap_bank2_8006, far_wrap_bank6_abb0,
-  mmc3_commit_ec6c, far_vector_trampoline_8081, far_dispatch_8825],
+  mmc3_commit_ec6c, far_vector_trampoline_8081, far_dispatch_8825,
+  mmc3_r6_latch4_fec4, mmc3_r6_latch2_gated_fefd],
   {
     0x1ff2d: makeShell(()=>BK.gen[0x1ff2d], 0x1ff2d, far_rts_bridge.spans, "__idio_ff2d"),
     0x1fc2f: makeShell(()=>BK.gen[0x1fc2f], 0x1fc2f, far_call_epilogue.spans, "__idio_fc2f"),
@@ -136,5 +159,7 @@ module.exports = makeDomain("banking", [far_rts_bridge, far_call_epilogue,
     0x1ec6c: makeShell(()=>BK.gen[0x1ec6c], 0x1ec6c, mmc3_commit_ec6c.spans, "__idio_ec6c"),
     0x18081: makeShell(()=>BK.gen[0x18081], 0x18081, far_vector_trampoline_8081.spans, "__idio_8081"),
     0x18825: makeShell(()=>BK.gen[0x18825], 0x18825, far_dispatch_8825.spans, "__idio_8825"),
+    0x1fec4: makeShell(()=>BK.gen[0x1fec4], 0x1fec4, mmc3_r6_latch4_fec4.spans, "__idio_fec4"),
+    0x1fefd: makeShell(()=>BK.gen[0x1fefd], 0x1fefd, mmc3_r6_latch2_gated_fefd.spans, "__idio_fefd"),
   });
 const BK=module.exports;

@@ -12,15 +12,21 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-02 第三十七批后）
-- **280 例程/16 域**，DEBT **9638**（③通道累计划账 355 后），覆盖 h33 并集 ~**98.5%**（fz 98.62）。
-- 分组：entities 120/hudstream 25/attrstream 24/cmdstream 18/ppu 15/banking 14/timing 11/
-  interrupts 9/recordbuf 6/camera 10/scenemode 7/conditions 5/input 5/sprites 4/math 4/tables 3。
+## 1. 现状（2026-12-02 第三十八批后）
+- **292 例程/16 域**，DEBT **9626**（③通道累计划账 355 后），覆盖 h34 并集 **98.55%**（fz 98.67/lg 98.43，
+  为 38 批前基线；38 批后待 h35 刷新）。未覆盖质量集中在 5 个连续区（segmap 口径）：
+  bank6 $ABB0-$FFD9 298万(含 $FCE1 自旋 128万)/bank4 $A1D3-$C50F 159万/bank2 $8000-$BF56 74万/
+  bank6 $8164-$992C 54万/bank4 $8000-$8B20 25万——**前两大区收编即过 99% 线**（$FCE1 把天花板钉在 99.70%）。
+- 分组：entities 120/attrstream 26/hudstream 25/cmdstream 18/ppu 17/banking 16/camera 15/timing 12/interrupts 9/scenemode 7/recordbuf 6/conditions 5/input 5/math 4/sprites 4/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(16 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/rom-rewind@main（SSH push 后 ls-remote 校验）。
-- 时间口径：≥99% 约再 10-25 批；DEBT 清零按 7-10 例程/批实测约 350-800 批（早期 150 批估计作废；
-  提速杠杆=扩静态划账规则/补 tape 多样性/整区批量收编）。
+- 时间口径（38 批后用 segmap 质量分布重算，替代 10-25 批旧估）：**覆盖 ≥99% 只差约 189 万条指令
+  = 未覆盖总质量 610 万的 31%**，且集中在 2 个大区（bank6 $ABB0-$FFD9 可收 171 万、
+  bank4 $A1D3-$C50F 159 万）→ 整区收编 **2-5 批**即到线；DEBT 9626 是长期大头：
+  其中 cold(五带从未执行)2878 块 replay 口径永不可证，须扩③静态规则划账（31/32 批实测
+  半小时划 355 块，估 5-10 批可清）；execun(执行过未证)5434 块须真例程化——
+  按 38 批式 12 例程/批≈800 批，按 10/11/26 批整区 20 例程/批≈270 批（工具杠杆=idiom_bulk.js）。
 
 ## 2. 批次速览（1-27 一行一批，详情见 git）
 1(2/1 试点 entities)→2(12/6 timing 66% 指令流；makeShell 特化闭包)→3(16/7 +input)→4(19/7 +玩家调度/排序派发/长除)→5(23/7 +脚本主环 $877B)→6(25/9 新域 ppu+camera，区段聚合法)→7(27/9 +$869F/$B276)→8(31/10 新域 conditions；**phys 镜像警告**：同逻辑址多 bank 各一体)→9(36/11 新域 interrupts)→10(57/12 新域 attrstream 整区连续分区)→11(69/13 新域 cmdstream $E867 族整收)→12(73/13 +$B35A 族)→13(91/13 $FCxx 包装+ppu 助手)→14(97/13 +$AD00 调度主环)→15(102/13 +$DFAD 钳位族，带内跳入切界)→16(117/13 首例双 span $D9F3)→17(121/13 +$8852 节拍)→18(130/13 +$9DBB 定点乘 JMPI)→19(134/13 帧弹栈族)→20(159/14 新域 hudstream 25；survey.js/hotreg；93.80%)→21(171/15 新域 recordbuf；ledger_audit 四象限；94.68%)→22(183/15 热榜 top15 清)→23(199/16 新域 scenemode)→24(207/16 **span 冲突口径定型**：同入口重复→撤新延尾、吞已证→缩界让位；基线=3 历史 mirror)→25(216/16 E 标签中段入口先例 $8958)→26(239/16 bank6 槽定位家族 21 连收)→27(247/16 **主帧循环 $ED88**；**JMPI 语义**=手工 PHA 压返回对 PCL 先、far RTS 弹栈+1 落边界→$8081/$8825 收编)。
@@ -34,6 +40,20 @@ cmdstream+3($B2BE/$B2BF 制式门/$A274 CC 对)、input+2($FDA1/$FE12)；修 $80
 attrstream+1($CEE0 列发射，早退落已证 $CF14)、cmdstream+1($B2D0 续段=28 批三向出口闭合)、
 camera+2($C160/$C3D0 视口基准差对，$C14E 帧服务 JSR 正主，CS/零落已证 $C595)、
 timing+1($EEE4 Up 翻 $35)。闸门全绿：IDIOM GATE 1045、五带 PASS、cyc 哨兵不变、smoke 264。
+
+### 38 批（292/16，DEBT 9638→**9626**）
+bank7 大区收编 12 例程：camera+5（$DB3A 实体↔视口差主入口/$DB62 双对象坐标和累计/
+$DBA3 16 位取补/$DBB5 四候选槽下探（span 止 $DBE3 让位已证 x2_pair_advance_dbe3）/
+$DBE9 阈值 #$60/#$50 槽折算网，出口落穿已证 $DC3E）；attrstream+2（$C326 属性源按掩码表
+$C390 合并进影子行 $05BD + 列界 $05B1，$C394 行几何 $23/$24/$27/$28）；timing+1（$FE7B 两阶段
+校准延时，复用已证 $FE6D）；ppu+2（$FEAC/$FEB8 显示开关对，PHA/PLA 保 A）；
+banking+2（$FEC4 四影子值 $049C-$049F→MMC3 R6，$FEFD 三条件门两影子提交——含 $FF0F/$FF11
+NMOS 2 字节 NOP 与 $FF13 ISB 伪指令垫，五带零执行）。
+新增工具：**tools/segmap.js**（按编译产物真实指令址切"连续未证热段"——hotreg 按字节连续性
+会把线性指令流切成 1-3 字节碎段，看不出结构）与 **tools/xrefs.js**（ROM 字节扫 JSR/JMP 调用点，
+权威调用者名单，先例 $A22D 假阳性勘正的自动化）。
+闸门全绿：stage1 524280 全一致、IDIOM GATE **1153**、五带 5×PASS、cyc 74451260、smoke 292。
+mirror 基线复点=4（3 处历史 + 37 批 $829B/$82A6 共享尾同构，与 delay_x_nop/delay_calibrated 同类）。
 
 ### 37 批（280/16，DEBT 9641→**9638**）
 entities+3：bank4 $84CA 场景门正文（$0422==2&$039C 门→槽判定→$0359/$0361/$43 装载+JSR $C006

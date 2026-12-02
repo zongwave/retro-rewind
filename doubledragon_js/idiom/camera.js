@@ -107,10 +107,62 @@ const x_half_to_y_dc3e = {
   doc: "TXA LSR A TAY RTS——$DC34 CPX#3 判定族的收尾小尾，Y=X>>1。",
 };
 
+// —— 第三十八批（2026-12-02）：bank7 $DB3A/$DBE9 实体↔视口度量族（$DAxx 已证兄弟的正面） ——
+// $DB3A（JSR 点 $DA1A＝entities:player_pos_substream）：$FC:$FD = ($77:$80)−($78:$81)
+//   双字节差；BPL 跳过则 JSR $DBA3 取补。$FD==0 且 $FC<$7E → JSR $DBB5 + JSR $DA4B
+//   后 JMP $DB62；否则兄弟入口 $DB5F：JSR $DAD8（已证 copy_d0_to_29）后落穿 $DB62。
+const cam_entity_screen_delta_db3a = {
+  name: "cam_entity_screen_delta_db3a",
+  entryPhys: 0x1db3a,
+  spans: [[0x1db3a, 0x1db5f]],
+  doc: "$FC:$FD=($77:$80)−($78:$81)，负则 JSR $DBA3；阈值 $7E 内 JSR $DBB5+$DA4B 汇 $DB62，否则 JSR $DAD8 落穿。",
+};
+// $DB62（$DB5C JMP 进入，另有 $DB8E/$DB9F 兄弟入口）：双对象坐标和
+//   $FC:$FD = ($92+$AD, $9B+$B6)，$FE:$FF = ($93+$AE, $9C+$B7)，
+//   $FC:$FD −= $FE:$FF；负则 JSR $DBA3；$FD==0 且 $FC<$3E → JSR $DBE9 + JSR $DA8B → RTS $DB9E；
+//   $DB9F 兄弟入口 = JSR $DAE1（已证 copy_d2_to_2b）+ RTS $DBA2。
+const cam_target_accumulate_db62 = {
+  name: "cam_target_accumulate_db62",
+  entryPhys: 0x1db62,
+  spans: [[0x1db62, 0x1dba3]],
+  doc: "双对象坐标和之差→$FC:$FD，阈值 $3E 内 JSR $DBE9+$DA8B RTS；$DB9F 兄弟入口 JSR $DAE1 RTS。",
+};
+// $DBA3：$FC:$FD 双字节二进制补码取负（EOR#$FF; CLC; ADC#1 / ADC#0）。
+//   JSR 点 $DB49/$DB8B（均在上述两例程内）。
+const negate16_fc_fd_dba3 = {
+  name: "negate16_fc_fd_dba3",
+  entryPhys: 0x1dba3,
+  spans: [[0x1dba3, 0x1dbb5]],
+  doc: "$FC:$FD 16 位取补（EOR#$FF + ADC#1/ADC#0）；调用点 $DB49/$DB8B。RTS $DBB4。",
+};
+// $DBB5（JSR 点 $DB56）：$FC=$77−$D0、$FD=~$FC、$FE=$78−$D0、$FF=~$FE（四候选字节）；
+//   X=#3 起做 LDA $FC,x / CMP#$40 / BCC 命中，未中 DEX+BPL 回环；命中 → LDY#$00 RTS $DBD8。
+//   兄弟入口 $DBD9：CPX#$02 BCC 尾，否则 DEX DEX CMP $FC,x / BCS 则 INX INX，
+//   汇已证 entities:x2_pair_advance_dbe3（$DBE3 $DBE5 TXA LSR TAY RTS，Y=X>>1）——
+//   故 span 止 $DBE3 让位。
+const cam_delta_slot_scan_dbb5 = {
+  name: "cam_delta_slot_scan_dbb5",
+  entryPhys: 0x1dbb5,
+  spans: [[0x1dbb5, 0x1dbe3]],
+  doc: "四候选差值 $FC-$FF 里自 X=3 下探首个 <$40 槽（Y=0）；$DBD9 兄弟入口做 X≥2 折算后汇已证 $DBE3。",
+};
+// $DBE9（JSR 点 $DB98）：$FC=~((($92+$AD)−$D2))、$FE=~((($93+$AE)−$D2))；
+//   X=#2 起在 $FC,x 上做 #$60/#$50 阈值与 $FA,x 比较的槽折算网
+//   （$DC07/$DC16/$DC23/$DC25/$DC34 五个分支入口，$DC13/$DC31 回环 $DC07/$DC25）；
+//   出口全部落穿已证 x_half_to_y_dc3e（$DC3E TXA LSR TAY RTS）。
+const cam_slot_limit_clamp_dbe9 = {
+  name: "cam_slot_limit_clamp_dbe9",
+  entryPhys: 0x1dbe9,
+  spans: [[0x1dbe9, 0x1dc3e]],
+  doc: "两组 (坐标+增量)−$D2 取反成候选差，X=2 起按 #$60/#$50 与 $FA,x 折算槽号；出口落穿已证 $DC3E。",
+};
+
 module.exports = makeDomain("camera", [camera_scroll_metrics, scroll_commit_d96d,
   cam_follow_delta_de34, pop_rts_dea5, cam_x_base_gate_c160, cam_y_base_gate_c3d0,
   cam_view_bounds_clamp_dd8d, cam_pair_cond_clamp_dd0b,
-  rts_lander_c325, x_half_to_y_dc3e],
+  rts_lander_c325, x_half_to_y_dc3e,
+  cam_entity_screen_delta_db3a, cam_target_accumulate_db62,
+  negate16_fc_fd_dba3, cam_delta_slot_scan_dbb5, cam_slot_limit_clamp_dbe9],
   {
     0x1deda: makeShell(()=>CM.gen[0x1deda], 0x1deda, camera_scroll_metrics.spans, "__idio_deda"),
     0x1d96d: makeShell(()=>CM.gen[0x1d96d], 0x1d96d, scroll_commit_d96d.spans, "__idio_d96d"),
@@ -122,5 +174,10 @@ module.exports = makeDomain("camera", [camera_scroll_metrics, scroll_commit_d96d
     0x1dd0b: makeShell(()=>CM.gen[0x1dd0b], 0x1dd0b, cam_pair_cond_clamp_dd0b.spans, "__idio_dd0b"),
     0x1c325: makeShell(()=>CM.gen[0x1c325], 0x1c325, rts_lander_c325.spans, "__idio_c325"),
     0x1dc3e: makeShell(()=>CM.gen[0x1dc3e], 0x1dc3e, x_half_to_y_dc3e.spans, "__idio_dc3e"),
+    0x1db3a: makeShell(()=>CM.gen[0x1db3a], 0x1db3a, cam_entity_screen_delta_db3a.spans, "__idio_db3a"),
+    0x1db62: makeShell(()=>CM.gen[0x1db62], 0x1db62, cam_target_accumulate_db62.spans, "__idio_db62"),
+    0x1dba3: makeShell(()=>CM.gen[0x1dba3], 0x1dba3, negate16_fc_fd_dba3.spans, "__idio_dba3"),
+    0x1dbb5: makeShell(()=>CM.gen[0x1dbb5], 0x1dbb5, cam_delta_slot_scan_dbb5.spans, "__idio_dbb5"),
+    0x1dbe9: makeShell(()=>CM.gen[0x1dbe9], 0x1dbe9, cam_slot_limit_clamp_dbe9.spans, "__idio_dbe9"),
   });
 const CM=module.exports;

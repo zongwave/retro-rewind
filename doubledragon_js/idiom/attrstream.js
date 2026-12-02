@@ -210,13 +210,37 @@ const attr_col_emit_cee0 = {
   doc: "列发射：$2C&3==3 且 $2B>=$C0 时写 $05BD+$19=$1A；两早退支出界落已证 $CF14；PHA/PLA 保 Y/A。",
 };
 
+// —— 第三十八批（2026-12-02）：bank7 $C326/$C394 属性影子合并与行几何 ——
+// $C326（JSR 点 $C27B/$C305/$C50E/$C580）：TYA PHA 存 Y；Y=#2 取 ($29)+2/+3 → $08:$09
+//   源指针。$0D = ($05&1)?0:#$40；$0A = ($06&$F8) + ($07>>2)；$0D ← $0A+$0D。
+//   掩码表项 Y = (($06&2)|(($07&2)>>1)) → $0B=$C390,y，$0C=~$0B；
+//   两路合并：$0E ← $0B AND ($08),y(y=$0A)；$05BD,y(y=$0D) ← ($0C AND $05BD,y) OR $0E。
+//   最后 ($0D&$E0) 与 $05B1 比较，BCS 跳过，否则写 $05B1（记录较左列界）。
+//   尾 $C38D PLA TAY RTS；$C390-$C393 为 4 项掩码表（span 外）。
+const attr_shadow_merge_c326 = {
+  name: "attr_shadow_merge_c326",
+  entryPhys: 0x1c326,
+  spans: [[0x1c326, 0x1c390]],
+  doc: "按 $05 bit0 与 $06/$07 折算列偏移，用 $C390,y 掩码把 ($29)+2 指向的属性源合并进影子行 $05BD 两处，并更新列界 $05B1。",
+};
+// $C394（JSR 点 $C21D）：TXA PHA 存 X；$04 连右移三次；A<$1E 保持原值，否则
+//   A−=$1E 且基准 $23←#$30；$24←(#$1D−A)<<1；A+1 与 #$18 比：≥ 保持 $27=#$18/$28=#$00，
+//   否则 $27←A、$28←#$18−$27。尾 $C3CD PLA TAX RTS。
+const tile_row_geometry_c394 = {
+  name: "tile_row_geometry_c394",
+  entryPhys: 0x1c394,
+  spans: [[0x1c394, 0x1c3d0]],
+  doc: "由 $04>>3 算行几何 $23/$24（页基址/偏移）与距 #$18 的余量对 $27/$28；PLA TAX RTS。",
+};
+
 module.exports = makeDomain("attrstream",
   [attr_flush_four, attr_byte_store, attr_triple_store, flag_set_bit4, flag_clr_bit4,
    flag_bit_chain, slot_stream_interp, attr_index_store, attr_pair_tail,
    attr_hi_or_dispatch, attr_hi_emit, attr_pair_81, attr_emit_80, flag_bit7_gate,
    attr_pair_jsr, attr_pair_two, attr_pair_one, attr_or30_cond, attr_or30_emit,
    objptr_emit, objptr_lookup_emit,
-   attr_fill_row_loop_ce63, rts_c595, attr_col_emit_cee0],
+   attr_fill_row_loop_ce63, rts_c595, attr_col_emit_cee0,
+   attr_shadow_merge_c326, tile_row_geometry_c394],
   {
     0x14529: makeShell(()=>AS.gen[0x14529], 0x14529, attr_flush_four.spans, "__idio_8529"),
     0x14566: makeShell(()=>AS.gen[0x14566], 0x14566, attr_byte_store.spans, "__idio_8566"),
@@ -242,5 +266,7 @@ module.exports = makeDomain("attrstream",
     0x1ce63: makeShell(()=>AS.gen[0x1ce63], 0x1ce63, attr_fill_row_loop_ce63.spans, "__idio_ce63"),
     0x1c595: makeShell(()=>AS.gen[0x1c595], 0x1c595, rts_c595.spans, "__idio_c595"),
     0x1cee0: makeShell(()=>AS.gen[0x1cee0], 0x1cee0, attr_col_emit_cee0.spans, "__idio_cee0"),
+    0x1c326: makeShell(()=>AS.gen[0x1c326], 0x1c326, attr_shadow_merge_c326.spans, "__idio_c326"),
+    0x1c394: makeShell(()=>AS.gen[0x1c394], 0x1c394, tile_row_geometry_c394.spans, "__idio_c394"),
   });
 const AS=module.exports;

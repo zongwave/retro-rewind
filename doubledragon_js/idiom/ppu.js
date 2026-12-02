@@ -132,11 +132,31 @@ const vsync_wait_3_ff9c = {
   doc: "LDA $2002 BPL 自旋 + DEX BNE：候 3 次 VBlank；耗尽落穿 $FFA4（出界派发）。",
 };
 
+// —— 第三十八批（2026-12-02）：$FEAC/$FEB8 显示开关对（保留 A 的 PHA/PLA 形） ——
+// $FEAC：PHA; $E9|#$80→$E9; STA $2000; PLA RTS——开显示。JSR 点 9 处
+//   （$ADC2/$EED2/$EFA1/$EFB8/$F0E2/$F1FB/$F342/$F42D/$FB2E）。
+const ppu_display_on_feac = {
+  name: "ppu_display_on_feac",
+  entryPhys: 0x1feac,
+  spans: [[0x1feac, 0x1feb8]],
+  doc: "PHA; $E9|#$80→$E9→$2000; PLA RTS——开启显示（A 原样保留）。JSR 点 9 处。",
+};
+// $FEB8：PHA; $E9&#$7F→$E9; STA $2000; PLA RTS——关显示。JSR 点 20+ 处
+//   （$9503/$CD29/$E217/$ED0F/$ED28/$ED31/$EE28/$EE7B/$EE9C/$EF2F/$F053/$F079/
+//    $F094/$F0B8/$F1A8/$F1CC/$F29D/$F2C1/$F306/$F355 …）。
+const ppu_display_off_feb8 = {
+  name: "ppu_display_off_feb8",
+  entryPhys: 0x1feb8,
+  spans: [[0x1feb8, 0x1fec4]],
+  doc: "PHA; $E9&#$7F→$E9→$2000; PLA RTS——关闭显示（A 原样保留）。JSR 点 20+ 处。",
+};
+
 module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
   ppu_mask_set_18, ppu_mask_set_10, ppu_mask_clr_f8, ppu_mask_set_08,
   ppu_addr_prime, ppu_bulk_write, page4_fill_shift, oam_shadow_merge,
   oam_dma_trigger_fe62, ppu_mode_toggle_f5e0,
-  restore_tail_c8fb, ppu_write_bump_cf14, vsync_wait_3_ff9c],
+  restore_tail_c8fb, ppu_write_bump_cf14, vsync_wait_3_ff9c,
+  ppu_display_on_feac, ppu_display_off_feb8],
   {
     0x1c670: makeShell(()=>P.gen[0x1c670], 0x1c670, ppu_stream_update.spans, "__idio_c670"),
     0x1fcd0: makeShell(()=>P.gen[0x1fcd0], 0x1fcd0, ppu_park_spin.spans, "__idio_fcd0"),
@@ -153,5 +173,7 @@ module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
     0x1c8fb: makeShell(()=>P.gen[0x1c8fb], 0x1c8fb, restore_tail_c8fb.spans, "__idio_c8fb"),
     0x1cf14: makeShell(()=>P.gen[0x1cf14], 0x1cf14, ppu_write_bump_cf14.spans, "__idio_cf14"),
     0x1ff9c: makeShell(()=>P.gen[0x1ff9c], 0x1ff9c, vsync_wait_3_ff9c.spans, "__idio_ff9c"),
+    0x1feac: makeShell(()=>P.gen[0x1feac], 0x1feac, ppu_display_on_feac.spans, "__idio_feac"),
+    0x1feb8: makeShell(()=>P.gen[0x1feb8], 0x1feb8, ppu_display_off_feb8.spans, "__idio_feb8"),
   });
 const P=module.exports;

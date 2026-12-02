@@ -117,9 +117,21 @@ const frame_flag_latch_a530 = {
   doc: "主帧服务：$0482 bit7 置位时 $0483 倒数，归零锁存 $0480|=$80 并清 $0481/$0482 bit7；A530 入口返 A=2。",
 };
 
+// —— 第三十八批（2026-12-02）：$FE7B 两阶段校准延时 ——
+// $FE7B（JSR 点 $F08C/$F2D8）：A→$13；主环 $FE7D：$13&$F0 为零则转尾，否则 Y=#$FA
+//   连 JSR $FE6D（已证 delay_calibrated）4 次后 $13−#$10 回环 $FE7D。
+//   尾 $FE9B（落穿兄弟入口）：$13&$0F 为零则 RTS；否则 $FEA1 Y=#$64 JSR $FE6D，
+//   SBC#$01 BNE 回环（A 自身做递减计数）。$FEAB RTS。
+const calibrated_wait_fe7b = {
+  name: "calibrated_wait_fe7b",
+  entryPhys: 0x1fe7b,
+  spans: [[0x1fe7b, 0x1feac]],
+  doc: "A 存 $13 后按高 4 位每轮 4×JSR $FE6D(Y=#$FA) 递减 #$10，再按低 4 位 Y=#$64 逐 1 递减 JSR $FE6D；两阶段校准延时。",
+};
+
 module.exports = makeDomain("timing",
   [wait_frame_ge1, wait_frame_ge2, delay_x_nop, delay_x_dex, wait_frame_ge1_ret, delay_calibrated,
-   wait_flag_f1_set, frame_tick_gate_ede9, main_frame_loop_ed88, pad_up_flip_eee4, frame_flag_latch_a530],
+   wait_flag_f1_set, frame_tick_gate_ede9, main_frame_loop_ed88, pad_up_flip_eee4, frame_flag_latch_a530, calibrated_wait_fe7b],
   {
     0x1efd2: makeShell(()=>T.gen[0x1efd2], 0x1efd2, wait_frame_ge1.spans, "__idio_efd2"),
     0x1edd9: makeShell(()=>T.gen[0x1edd9], 0x1edd9, wait_frame_ge2.spans, "__idio_edd9"),
@@ -132,5 +144,6 @@ module.exports = makeDomain("timing",
     0x1ed88: makeShell(()=>T.gen[0x1ed88], 0x1ed88, main_frame_loop_ed88.spans, "__idio_ed88"),
     0x1eee4: makeShell(()=>T.gen[0x1eee4], 0x1eee4, pad_up_flip_eee4.spans, "__idio_eee4"),
     0x1a530: makeShell(()=>T.gen[0x1a530], 0x1a530, frame_flag_latch_a530.spans, "__idio_a530"),
+    0x1fe7b: makeShell(()=>T.gen[0x1fe7b], 0x1fe7b, calibrated_wait_fe7b.spans, "__idio_fe7b"),
   });
 const T=module.exports;

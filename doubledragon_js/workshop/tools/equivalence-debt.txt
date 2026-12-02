@@ -711,4 +711,17 @@
 #   PROVEN scene_slot_init_84ca          $84CA phys$104ca  idiom/entities.js
 #   PROVEN slot_flag_settail_829b        $829B phys$1429b  idiom/entities.js
 #   PROVEN script_flag_dispatch_88f0     $88F0 phys$188f0  idiom/entities.js
-DEBT REMAINING 9638-blocks PENDING-G2   # 已划掉 280 例程 + 355 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT，见上两段)（entities 120 + timing 11 + sprites 4 + math 4 + tables 3 + banking 14 + input 5 + ppu 15 + camera 10 + conditions 5 + interrupts 9 + attrstream 24 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 7，见上；分组按模块实测）
+# —— G2 第三十八批（2026-12-02）：bank7 $DB3A/$DBE9 相机度量族 + $C326/$C394 属性影子 + $FE7B/$FEAC/$FEB8/$FEC4/$FEFD 公共例程 ——
+#   PROVEN cam_entity_screen_delta_db3a    $DB3A phys$1db3a  idiom/camera.js
+#   PROVEN cam_target_accumulate_db62      $DB62 phys$1db62  idiom/camera.js
+#   PROVEN negate16_fc_fd_dba3             $DBA3 phys$1dba3  idiom/camera.js
+#   PROVEN cam_delta_slot_scan_dbb5        $DBB5 phys$1dbb5  idiom/camera.js  (span 止 $DBE3 让位 x2_pair_advance_dbe3)
+#   PROVEN cam_slot_limit_clamp_dbe9       $DBE9 phys$1dbe9  idiom/camera.js  (出口落穿已证 $DC3E)
+#   PROVEN attr_shadow_merge_c326          $C326 phys$1c326  idiom/attrstream.js
+#   PROVEN tile_row_geometry_c394          $C394 phys$1c394  idiom/attrstream.js
+#   PROVEN calibrated_wait_fe7b            $FE7B phys$1fe7b  idiom/timing.js
+#   PROVEN ppu_display_on_feac             $FEAC phys$1feac  idiom/ppu.js
+#   PROVEN ppu_display_off_feb8            $FEB8 phys$1feb8  idiom/ppu.js
+#   PROVEN mmc3_r6_latch4_fec4             $FEC4 phys$1fec4  idiom/banking.js
+#   PROVEN mmc3_r6_latch2_gated_fefd       $FEFD phys$1fefd  idiom/banking.js
+DEBT REMAINING 9626-blocks PENDING-G2   # 已划掉 292 例程 + 355 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT，见上两段)（entities 120 + timing 11 + sprites 4 + math 4 + tables 3 + banking 14 + input 5 + ppu 15 + camera 10 + conditions 5 + interrupts 9 + attrstream 24 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 7，见上；分组按模块实测）
