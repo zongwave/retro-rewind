@@ -277,6 +277,20 @@
   下批候选（h22 top-16~45 层）：bank7 $D0A0-$D0AD OAM 更新族、$C8FB、$1D850、$E7A5、
   bank5 $8506、bank6 $808E 族；$FCE1 永久否决。教训：python 补丁锚点若含插入文本自身
   尾部会二次命中——锚点用唯一行且用 s.count(old)==1 断言。
+- G2 第二十四批 ✅（2026-12-02）**207 例程/16 域**：entities +3（$8500 $3C,x&=$7F+
+  $8506 表直入 RTS、$85AB 槽标志复位（ROM 3C-NOP quirk 保留）、$E7A2 清屏内务前奏）；
+  interrupts +1（$D0A0 OAM 双缓冲交换前奏门）；ppu +1（$C8FB PLA/TAY/RTS 恢复尾）；
+  camera +2（$DE34 相机误差收敛 PHP/PLP 自配对 + $DEA5 共享早退尾）；input +1
+  （$FB3F 等键自旋门）；span 延尾 2（wait_frame_ge2→$EDE1 收 $EDDF BEQ、
+  hide_all_sprites→$D851 收 RTS，均非新增例程）。
+  冲突消解定型口径：**同入口重复→撤新例程改既有 span 延尾**（$EDD9/$D83E 两族）；
+  **新例程吞已证 span→缩界到接缝让位**（$E7A2止$E7B4、$D0A0止$D0B7）——shell 按 PC
+  入口分发，接缝处自然接力，stage-2 整机快照互证。span 校验基线=3 处历史 mirror。
+  闸门全绿：stage-1 524280、IDIOM GATE 817（207 例程，与 785@199 同结构差 11 属常态）、
+  bench 哨兵 74451260 不变（21.6s）、五带全 PASS、bundle smoke OK（207）。台账 DEBT 10066。
+  下批候选（h23 榜）：bank6 $8383（大 handler 中段，入口疑表向量，谨慎）、bank6 $808E
+  （far 向量跳板，push #80/#A2 语义未吃透）、bank6 $80A3 RTS、bank7 $C8FE/$C15F/$CF23、
+  bank7 $DBE3 族；$FCE1 永久否决。
 - 生成链（改动后重跑顺序）：`tr_gen`（如需扩入口）→ `compile_prg` → `gen_romdata`
   → `build_bundle`（同步两处 bundle）→ §4 全套回归。
 - M4 ✅（2026-12-02）**零 .nes 工具链**：`tools/rom_image.js` 从 gen 表重建逐位相同 ROM

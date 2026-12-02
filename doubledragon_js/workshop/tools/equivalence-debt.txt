@@ -252,4 +252,16 @@
 #   PROVEN nmi_vector_dispatch_ff60   $FF60 phys$1ff60  idiom/interrupts.js（$FFFA 向量实测入口）
 #   PROVEN pad_strobe_latch_fdf0      $FDF0 phys$1fdf0  idiom/input.js（落穿已证 $FDFA）
 #   （另：banking/mmc3_commit_ec6c span 延至 $EC7D 收编尾 JMP，非新增例程）
-DEBT REMAINING 10074-blocks PENDING-G2   # 已划掉 199 例程（entities 71 + timing 7 + sprites 3 + math 3 + tables 3 + banking 12 + input 2 + ppu 12 + camera 2 + conditions 4 + interrupts 7 + attrstream 21 + cmdstream 14 + hudstream 25 + recordbuf 6 + scenemode 7，见上；分组按模块实测）
+# 已证例程（stage-2 全绿，2026-12-02 第二十四批；4 处 span 冲突消解：
+#   同入口 2 例改既有例程 span 延尾，吞span 2 例缩界让位已证本体）：
+#   PROVEN clear_high_bits_8500        $8500 phys$10500  idiom/entities.js（含 $8506 表直入 RTS 入口）
+#   PROVEN slot_flag_reset_85ab        $85AB phys$105ab  idiom/entities.js（ROM 3C-NOP quirk 保留）
+#   PROVEN screenoff_records_e7a2      $E7A2 phys$1e7a2  idiom/entities.js（span 止 $E7B4，让位已证 collect_sort_entities）
+#   PROVEN oam_swap_update_d0a0        $D0A0 phys$1d0a0  idiom/interrupts.js（span 止 $D0B7，让位已证 mirror_sort_oam_y）
+#   PROVEN restore_tail_c8fb           $C8FB phys$1c8fb  idiom/ppu.js（写梯族共享 Y 恢复尾）
+#   PROVEN cam_follow_delta_de34       $DE34 phys$1de34  idiom/camera.js（PHP/PLP 例程内配对，汇已证 $DEA5）
+#   PROVEN pop_rts_dea5                $DEA5 phys$1dea5  idiom/camera.js
+#   PROVEN wait_pad_fb3f               $FB3F phys$1fb3f  idiom/input.js（等键自旋门）
+#   （另：timing/wait_frame_ge2 span 延至 $EDE1 收编 $EDDF BEQ、
+#    sprites/hide_all_sprites span 延至 $D851 收编 RTS——非新增例程）
+DEBT REMAINING 10066-blocks PENDING-G2   # 已划掉 207 例程（entities 74 + timing 7 + sprites 3 + math 3 + tables 3 + banking 12 + input 3 + ppu 13 + camera 4 + conditions 4 + interrupts 8 + attrstream 21 + cmdstream 14 + hudstream 25 + recordbuf 6 + scenemode 7，见上；分组按模块实测）

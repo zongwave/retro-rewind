@@ -71,9 +71,22 @@ const nmi_vector_dispatch_ff60 = {
   doc: "NMI 向量入口：BIT $EC；N→出 span $FF6C；V→JMP 已证 $EB6E；否则 JMP 已证 $EB9B。",
 };
 
+// $D0A0：OAM 双缓冲交换更新（nmi_handler 文档所述 "$D0A0 OAM 更新" 正主）。
+// $F1==1→$D0A7 否则 RTS。压 $19/$1A；扫描 7 槽（$3C,x 负且 $4A,x&$20==0）
+// 计数 Y 并以 $92,x 追踪 $19=min/$1A=max；Y≥3 且 $19−$1A∈(0,#$0A) 时从
+// $D0EA 起 $19 轮 $0200,x↔$0200,y 逐 3 字节成对交换（4 级展开、步距 7）；
+// 尾 PLA 复原 $1A/$19 RTS。
+// span 止于 $D0B7：扫描+交换+尾复原即已证 mirror_sort_oam_y 例程本体，
+// 本例程只补其前置门与压栈段（第二十四批冲突消解，让位已证 span）。
+const oam_swap_update_d0a0 = {
+  name: "oam_swap_update_d0a0",
+  entryPhys: 0x1d0a0,
+  spans: [[0x1d0a0, 0x1d0b7]],
+  doc: "$F1==1 门（否→RTS）；压 $19/$1A，Y=0/$1A=$FF/$X=$06 置初值；$D0B7 起让位已证 mirror_sort_oam_y。",
+};
 module.exports = makeDomain("interrupts", [nmi_handler, irq_brk_handler,
   alt_frame_handler, frame_handler_f0, far_state_handler, frame_mode_tail,
-  nmi_vector_dispatch_ff60],
+  nmi_vector_dispatch_ff60, oam_swap_update_d0a0],
   {
     0x1ebec: makeShell(()=>IT.gen[0x1ebec], 0x1ebec, nmi_handler.spans, "__idio_ebec"),
     0x1ec34: makeShell(()=>IT.gen[0x1ec34], 0x1ec34, irq_brk_handler.spans, "__idio_ec34"),
@@ -82,5 +95,6 @@ module.exports = makeDomain("interrupts", [nmi_handler, irq_brk_handler,
     0x1eb9b: makeShell(()=>IT.gen[0x1eb9b], 0x1eb9b, far_state_handler.spans, "__idio_eb9b"),
     0x1ebb9: makeShell(()=>IT.gen[0x1ebb9], 0x1ebb9, frame_mode_tail.spans, "__idio_ebb9"),
     0x1ff60: makeShell(()=>IT.gen[0x1ff60], 0x1ff60, nmi_vector_dispatch_ff60.spans, "__idio_ff60"),
+    0x1d0a0: makeShell(()=>IT.gen[0x1d0a0], 0x1d0a0, oam_swap_update_d0a0.spans, "__idio_d0a0"),
   });
 const IT=module.exports;

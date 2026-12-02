@@ -21,8 +21,9 @@ const wait_frame_ge1 = {
 const wait_frame_ge2 = {
   name: "wait_frame_ge2",
   entryPhys: 0x1edd9,
-  spans: [[0x1edd9, 0x1eddf]],
-  doc: "主循环 pacing：自旋等待 zp_frame_ctr($F1)>=2。",
+  spans: [[0x1edd9, 0x1ede1]],
+  doc: "主循环 pacing：自旋等待 zp_frame_ctr($F1)>=2；含 $EDDF BEQ——" +
+       "==2 出 span $EDE9，>2 落穿 $EDE1（出 span）。",
 };
 
 // 忙延时 A（$FE71，360k 次）：NOP / DEX / BNE 自环——X+1 轮 × 约 8 周期。

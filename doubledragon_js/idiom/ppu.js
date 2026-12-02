@@ -103,11 +103,20 @@ const ppu_mode_toggle_f5e0 = {
   spans: [[0x1f5e0, 0x1f611]],
   doc: "$E9&=$FC|$0663^$02→$2000；$2005←#0/#$D0；$2006←#$2B 或 #$23/#$00。RTS。",
 };
+// $C8FB：PLA TAY RTS——记录流写梯族的 Y 恢复尾（前置 $C8F5/$C8F8 已把
+// $19/$1A 弹回，此处弹 Y；两万帧约 3.8 万次）。
+const restore_tail_c8fb = {
+  name: "restore_tail_c8fb",
+  entryPhys: 0x1c8fb,
+  spans: [[0x1c8fb, 0x1c8fe]],
+  doc: "PLA TAY RTS——写梯族共享 Y 恢复尾。",
+};
 
 module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
   ppu_mask_set_18, ppu_mask_set_10, ppu_mask_clr_f8, ppu_mask_set_08,
   ppu_addr_prime, ppu_bulk_write, page4_fill_shift, oam_shadow_merge,
-  oam_dma_trigger_fe62, ppu_mode_toggle_f5e0],
+  oam_dma_trigger_fe62, ppu_mode_toggle_f5e0,
+  restore_tail_c8fb],
   {
     0x1c670: makeShell(()=>P.gen[0x1c670], 0x1c670, ppu_stream_update.spans, "__idio_c670"),
     0x1fcd0: makeShell(()=>P.gen[0x1fcd0], 0x1fcd0, ppu_park_spin.spans, "__idio_fcd0"),
@@ -121,5 +130,6 @@ module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
     0x1fd8b: makeShell(()=>P.gen[0x1fd8b], 0x1fd8b, oam_shadow_merge.spans, "__idio_fd8b"),
     0x1fe62: makeShell(()=>P.gen[0x1fe62], 0x1fe62, oam_dma_trigger_fe62.spans, "__idio_fe62"),
     0x1f5e0: makeShell(()=>P.gen[0x1f5e0], 0x1f5e0, ppu_mode_toggle_f5e0.spans, "__idio_f5e0"),
+    0x1c8fb: makeShell(()=>P.gen[0x1c8fb], 0x1c8fb, restore_tail_c8fb.spans, "__idio_c8fb"),
   });
 const P=module.exports;

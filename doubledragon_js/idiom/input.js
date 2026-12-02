@@ -25,9 +25,20 @@ const pad_strobe_latch_fdf0 = {
   doc: "$E5+1→$4016、回写→$4016（锁存脉冲），X=#8 落穿已证位串读。",
 };
 
-module.exports = makeDomain("input", [read_pad_bits, pad_strobe_latch_fdf0],
+// $FB3F：等键门。$E0|$E1&$D0 非零→出 span $FB51；为零且 $F1<3→自环回
+// $FB3F；$F1≥3→出 span $FB4D。参照机等价自旋，护栏让位。
+const wait_pad_fb3f = {
+  name: "wait_pad_fb3f",
+  entryPhys: 0x1fb3f,
+  spans: [[0x1fb3f, 0x1fb4d]],
+  doc: "($E0|$E1)&$D0 非零→$FB51；$F1<3 自环；否则出 span $FB4D。",
+};
+
+module.exports = makeDomain("input", [read_pad_bits, pad_strobe_latch_fdf0,
+  wait_pad_fb3f],
   {
     0x1fdfc: makeShell(()=>IN.gen[0x1fdfc], 0x1fdfc, read_pad_bits.spans, "__idio_fdfc"),
     0x1fdf0: makeShell(()=>IN.gen[0x1fdf0], 0x1fdf0, pad_strobe_latch_fdf0.spans, "__idio_fdf0"),
+    0x1fb3f: makeShell(()=>IN.gen[0x1fb3f], 0x1fb3f, wait_pad_fb3f.spans, "__idio_fb3f"),
   });
 const IN=module.exports;

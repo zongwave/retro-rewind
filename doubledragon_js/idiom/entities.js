@@ -616,6 +616,38 @@ const slot_empty_gate_a2ab = {
   doc: "LDA $3C,x; BPL→已证 $A310 续尾；负出 span 续环体——七槽环头判定。",
 };
 
+// —— 第二十四批（2026-12-02）：bank4 $8500/$85AB 族、bank7 $E7A2 清屏内务 ——
+// $8500：$3C,x&=$7F（清最高位）后 RTS；$8506 另有独立 RTS 入口（表直入）
+// 一并入 span 尾。
+const clear_high_bits_8500 = {
+  name: "clear_high_bits_8500",
+  entryPhys: 0x10500,
+  spans: [[0x10500, 0x10507]],
+  doc: "$3C,x&=$7F 清最高位 RTS（含 $8506 独立 RTS 入口同 span）。",
+};
+// $85AB：LDA $3C,x（ROM 原装 3C 把紧随 AND #$03 NOP 掉——quirk 保留）；
+// 非零→出 span $85D2；$4A,x&8==0→出 span $85D2；否则 $4A,x 清 bit3、
+// JSR $85D3、$0361,x←$23，==3 再 JSR $8AAC；RTS（$85CC 尾在 span 内）。
+const slot_flag_reset_85ab = {
+  name: "slot_flag_reset_85ab",
+  entryPhys: 0x105ab,
+  spans: [[0x105ab, 0x105cd]],
+  doc: "$3C,x 零且 $4A,x&8：清 bit3+JSR $85D3+$0361,x←$23（==3 再 JSR $8AAC）RTS；否则出 span $85D2。",
+};
+// $E7A2：清屏内务三连。读 $BFFF 应答 MMC3 IRQ（PHA 丢弃）；JSR $D83E 清
+// OAM 影子；$04A7←#$FC、$0B/$0D=0；一趟收集存活槽（$3C,x 负且 $4A,x&$10
+// ==0）索引到 $04,x（计 $0D），空则 JMP $E867（已证 cmd_far_tail）；
+// 二趟按 $92:$9B,x 降序冒泡交换 $04/$05；尾段 $00BF,y 二次调整，
+// $E865 BCS $E812 外唯一出口=落穿 $E867（出 span）。
+// span 止于 $E7B4：$E7B4 起（收集+冒泡+调整全段）由已证
+// collect_sort_entities 覆盖，本例程只补其前置内务段。
+const screenoff_records_e7a2 = {
+  name: "screenoff_records_e7a2",
+  entryPhys: 0x1e7a2,
+  spans: [[0x1e7a2, 0x1e7b4]],
+  doc: "$BFFF 应答+JSR $D83E+$04A7←#$FC+$0B/$0D 清零；$E7B4 起让位已证 collect_sort_entities。",
+};
+
 module.exports = makeDomain("entities",
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
    player_cmd_dispatch, object_script_engine, proximity_hit_detect,
@@ -638,7 +670,8 @@ module.exports = makeDomain("entities",
    slot_timer_expiry_8205, slot_timer_flag_820b, ret_iny_sec_8314,
    script_dispatch_jmpi_8317, slot_loop_restore_a228, slot7_loop_tail_a310,
    noop_rts_8195, slot_flag_gate_8196, slot_gate_trampoline_8003,
-   ret_iny_sec_8298, ret_iny_clc_82a6, slot_empty_gate_a2ab],
+   ret_iny_sec_8298, ret_iny_clc_82a6, slot_empty_gate_a2ab,
+   clear_high_bits_8500, slot_flag_reset_85ab, screenoff_records_e7a2],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -713,5 +746,8 @@ module.exports = makeDomain("entities",
     0x14298: makeShell(()=>D.gen[0x14298], 0x14298, ret_iny_sec_8298.spans, "__idio_8298"),
     0x142a6: makeShell(()=>D.gen[0x142a6], 0x142a6, ret_iny_clc_82a6.spans, "__idio_82a6"),
     0x0a2ab: makeShell(()=>D.gen[0x0a2ab], 0x0a2ab, slot_empty_gate_a2ab.spans, "__idio_a2ab"),
+    0x10500: makeShell(()=>D.gen[0x10500], 0x10500, clear_high_bits_8500.spans, "__idio_8500"),
+    0x105ab: makeShell(()=>D.gen[0x105ab], 0x105ab, slot_flag_reset_85ab.spans, "__idio_85ab"),
+    0x1e7a2: makeShell(()=>D.gen[0x1e7a2], 0x1e7a2, screenoff_records_e7a2.spans, "__idio_e7a2"),
   });
 const D=module.exports;

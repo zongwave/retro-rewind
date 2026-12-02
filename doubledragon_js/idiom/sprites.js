@@ -9,8 +9,9 @@ const {makeShell, makeDomain}=require("./shell.js");
 const hide_all_sprites = {
   name: "hide_all_sprites",
   entryPhys: 0x1d83e,
-  spans: [[0x1d83e, 0x1d850]],
-  doc: "OAM 影子 $0200,x (x=$FC..0 步长4) 全写 $F0：隐藏全部 64 精灵。",
+  spans: [[0x1d83e, 0x1d851]],
+  doc: "OAM 影子 $0200,x (x=$FC..0 步长4) 全写 $F0：隐藏全部 64 精灵；" +
+       "span 延尾收编 $D850 RTS（第二十四批）。",
 };
 
 // 精灵记录装载外环（$EA4D，JSR/落穿入口；尾 JMP $E871 出 span）：
