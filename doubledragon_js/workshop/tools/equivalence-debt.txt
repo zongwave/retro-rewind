@@ -319,4 +319,12 @@
 #   PROVEN cc_pair_rts_a274             $A274 phys$12274  idiom/cmdstream.js（CLC RTS+span 划界 $A276 SEC RTS（$A272 BEQ 直落点））
 #   PROVEN rts_fda1                     $FDA1 phys$1fda1  idiom/input.js（单字节 RTS——$FD95 手柄拷贝环尾）
 #   PROVEN pad_merge_fe12               $FE12 phys$1fe12  idiom/input.js（$E0|=$04、$E1|=$05 手柄锁存合并）
-DEBT REMAINING 10016-blocks PENDING-G2   # 已划掉 257 例程（entities 108 + timing 9 + sprites 4 + math 4 + tables 3 + banking 14 + input 5 + ppu 14 + camera 4 + conditions 5 + interrupts 9 + attrstream 23 + cmdstream 17 + hudstream 25 + recordbuf 6 + scenemode 7，见上；分组按模块实测）
+# 已证例程（stage-2 全绿，2026-12-02 第二十九批：热榜出口/JSR 正主闭合链）：
+#   PROVEN sta74c_iny_8295              $8295 phys$14295  idiom/entities.js（已证 $8270/$8276 门 BCS 落点，落穿已证 $8298）
+#   PROVEN record_pair_fetch_92d5       $92D5 phys$192d5  idiom/entities.js（$29:$2A=$992D[2*$0422]，($29)+2*$0423→$2B/$2C 直线）
+#   PROVEN attr_col_emit_cee0           $CEE0 phys$1cee0  idiom/attrstream.js（$CE63 双环 JSR 正主；两早退支出界落已证 $CF14）
+#   PROVEN ntsc_gate_tail_b2d0          $B2D0 phys$132d0  idiom/cmdstream.js（上批 $B2BF 门三向出口闭合续段）
+#   PROVEN cam_x_base_gate_c160         $C160 phys$1c160  idiom/camera.js（$C14E 帧服务 JSR 正主；($00D0:01+4)&$F8−$00D8:01D9→$19/$1A）
+#   PROVEN cam_y_base_gate_c3d0         $C3D0 phys$1c3d0  idiom/camera.js（Y 轴同族；CS/零支落已证 $C595）
+#   PROVEN pad_up_flip_eee4             $EEE4 phys$1eee4  idiom/timing.js（Up($E0 bit4) 置位 $35 翻 bit7 经 $FC20 发声/发令）
+DEBT REMAINING 10009-blocks PENDING-G2   # 已划掉 264 例程（entities 110 + timing 10 + sprites 4 + math 4 + tables 3 + banking 14 + input 5 + ppu 14 + camera 6 + conditions 5 + interrupts 9 + attrstream 24 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 7，见上；分组按模块实测）

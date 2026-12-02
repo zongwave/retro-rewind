@@ -94,9 +94,20 @@ const main_frame_loop_ed88 = {
   doc: "主帧循环：$F1=0→服务链 14 段 JSR→落穿已证 $EDD9；$EDD6 快道、$FC92 门控。",
 };
 
+// —— 第二十九批（2026-12-02）：$EEE4 手柄 Up 位翻转服务（主帧环邻居） ——
+// $EEE4：JSR $FD8B；$E0 mask #$10（Up）为 0 → BEQ 直达 $EF07 RTS；$063F BMI→Y=#$FF
+// 否则 Y=0；$35 EOR #$80，结果正 → BPL 跳 $EF03；负则 LDA #$FD JSR $FC20；
+// $EF03 TYA JSR $FC20；RTS。出口仅 $EF09 起界外（本 span 无出界支路，BEQ 落 $EF07 界内）。
+const pad_up_flip_eee4 = {
+  name: "pad_up_flip_eee4",
+  entryPhys: 0x1eee4,
+  spans: [[0x1eee4, 0x1ef08]],
+  doc: "JSR $FD8B；Up($E0 bit4) 置位时 $35 翻 bit7，负则发 #$FD/否则发 Y(0/$FF) 经 $FC20；Up 未置直接 RTS。",
+};
+
 module.exports = makeDomain("timing",
   [wait_frame_ge1, wait_frame_ge2, delay_x_nop, delay_x_dex, wait_frame_ge1_ret, delay_calibrated,
-   wait_flag_f1_set, frame_tick_gate_ede9, main_frame_loop_ed88],
+   wait_flag_f1_set, frame_tick_gate_ede9, main_frame_loop_ed88, pad_up_flip_eee4],
   {
     0x1efd2: makeShell(()=>T.gen[0x1efd2], 0x1efd2, wait_frame_ge1.spans, "__idio_efd2"),
     0x1edd9: makeShell(()=>T.gen[0x1edd9], 0x1edd9, wait_frame_ge2.spans, "__idio_edd9"),
@@ -107,5 +118,6 @@ module.exports = makeDomain("timing",
     0x1ee23: makeShell(()=>T.gen[0x1ee23], 0x1ee23, wait_flag_f1_set.spans, "__idio_ee23"),
     0x1ede9: makeShell(()=>T.gen[0x1ede9], 0x1ede9, frame_tick_gate_ede9.spans, "__idio_ede9"),
     0x1ed88: makeShell(()=>T.gen[0x1ed88], 0x1ed88, main_frame_loop_ed88.spans, "__idio_ed88"),
+    0x1eee4: makeShell(()=>T.gen[0x1eee4], 0x1eee4, pad_up_flip_eee4.spans, "__idio_eee4"),
   });
 const T=module.exports;

@@ -849,7 +849,7 @@ const slot_state_fix_8544 = {
   doc: "$4A,x 负跳 #\$23→$43,x；JSR 已证 $85D3；$0361,x←$23；SEC RTS（未命中→已证 $8556）。",
 };
 
-// —— 第二十八批（2026-12-02）：bank6 $8020 槽帧步进环 + $8061 状态重映射 + $8292 尾 ——
+// —— 第二十八批（2026-12-02）：bank6 $8020 槽帧步进环 + $8061 状态重映射；bank5 $8292 尾 ——
 // bank6 $8020：槽帧步进主环（X=0/$3B=0 起步）。每槽：$3C,x 正→JMP 出界 $8040
 // （已证 preamble 接管）；负→JSR $FC83 后查 $36,x——负→JSR $8061 再 JMP $803A，
 // 否则 JSR 已证 $8081；$803A：JSR $8739 + JSR 已证 $82F5，落穿 $8040 续槽。
@@ -872,6 +872,22 @@ const inc_y_clc_rts_8292 = {
   entryPhys: 0x14292,
   spans: [[0x14292, 0x14295]],
   doc: "INY CLC RTS 三字节尾（紧邻已证 $8298，勿扩）。",
+};
+
+// —— 第二十九批（2026-12-02）：bank5 $8295 落点尾 + bank6 $92D5 记录对取数 ——
+const sta74c_iny_8295 = {
+  name: "sta74c_iny_8295",
+  entryPhys: 0x14295,
+  spans: [[0x14295, 0x14298]],
+  doc: "STA $074C,x 主体——已证 $8270/$8276 门 BCS 落点；落穿已证 $8298 INY SEC RTS。",
+};
+// bank6 $92D5：直线记录对取数。TXA PHA 保 X；$29:$2A←$992D+2*$0422 记录基址；
+// Y=2*$0423 取 ($29),y/$2B、($29),y+1/$2C 字段对；PLA TAX RTS。无内部分支。
+const record_pair_fetch_92d5 = {
+  name: "record_pair_fetch_92d5",
+  entryPhys: 0x192d5,
+  spans: [[0x192d5, 0x192f7]],
+  doc: "记录对取数：$29:$2A=$992D[2*$0422]，($29)+2*$0423 两字节→$2B/$2C；保还原 X，直线 RTS。",
 };
 
 module.exports = makeDomain("entities",
@@ -909,7 +925,8 @@ module.exports = makeDomain("entities",
    slot_script_index_86df, rts_85d2, script_fetch_85d3,
    slot_sweep_preamble_8040, slot_x_gate_pair_8276, mode_gate_8507,
    mode_gate_alt_8535, slot_state_fix_8544,
-   slot_frame_step_8020, slot_state_remap_8061, inc_y_clc_rts_8292],
+   slot_frame_step_8020, slot_state_remap_8061, inc_y_clc_rts_8292,
+   sta74c_iny_8295, record_pair_fetch_92d5],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -1021,5 +1038,7 @@ module.exports = makeDomain("entities",
     0x18020: makeShell(()=>D.gen[0x18020], 0x18020, slot_frame_step_8020.spans, "__idio_8020"),
     0x18061: makeShell(()=>D.gen[0x18061], 0x18061, slot_state_remap_8061.spans, "__idio_8061"),
     0x14292: makeShell(()=>D.gen[0x14292], 0x14292, inc_y_clc_rts_8292.spans, "__idio_8292"),
+    0x14295: makeShell(()=>D.gen[0x14295], 0x14295, sta74c_iny_8295.spans, "__idio_8295"),
+    0x192d5: makeShell(()=>D.gen[0x192d5], 0x192d5, record_pair_fetch_92d5.spans, "__idio_92d5"),
   });
 const D=module.exports;

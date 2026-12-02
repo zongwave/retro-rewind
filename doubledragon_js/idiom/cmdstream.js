@@ -151,12 +151,22 @@ const cc_pair_rts_a274 = {
   doc: "CLC RTS；span 另含 $A276 SEC RTS（$A272 BEQ 直落点，不经本入口）。",
 };
 
+// —— 第二十九批（2026-12-02）：$B2D0 制式门续段（上批三向出口闭合） ——
+// bank4 $B2D0：$19←1，再查 $2A：零→$B2D8 置 $29=$FF 后 RTS；非零 RTS。
+// 上游：已证 $B2BF 门 BPL 入、$B2CC/$B2CE 出口落 $B2D8/$B2DC（界内续跑）。
+const ntsc_gate_tail_b2d0 = {
+  name: "ntsc_gate_tail_b2d0",
+  entryPhys: 0x132d0,
+  spans: [[0x132d0, 0x132dd]],
+  doc: "制式门续段：$19←1；$2A 零→$B2D8 $29←$FF；非零 RTS（$B2BF 门 $B2D0/$B2D8/$B2DC 出口全闭合）。",
+};
+
 module.exports = makeDomain("cmdstream",
   [cmd_far_tail, cmd_stream_start, cmd_fetch_dispatch, cmd_stream2_emit_a,
    cmd_stream3_emit_b, cmd_scaled_pair_emit, cmd_nested_stream, cmd_sprite_delta,
    cmd_advance_stream, cmd_load_row_metric, cmd_emit_records_a, cmd_emit_records_b,
    cmd_null_rts_e893, cmd_fetch_trampoline_ea78,
-   rts_b2be, ntsc_gate_b2bf, cc_pair_rts_a274],
+   rts_b2be, ntsc_gate_b2bf, cc_pair_rts_a274, ntsc_gate_tail_b2d0],
   {
     0x1e867: makeShell(()=>CS.gen[0x1e867], 0x1e867, cmd_far_tail.spans, "__idio_e867"),
     0x1e86c: makeShell(()=>CS.gen[0x1e86c], 0x1e86c, cmd_stream_start.spans, "__idio_e86c"),
@@ -175,5 +185,6 @@ module.exports = makeDomain("cmdstream",
     0x132be: makeShell(()=>CS.gen[0x132be], 0x132be, rts_b2be.spans, "__idio_b2be"),
     0x132bf: makeShell(()=>CS.gen[0x132bf], 0x132bf, ntsc_gate_b2bf.spans, "__idio_b2bf"),
     0x12274: makeShell(()=>CS.gen[0x12274], 0x12274, cc_pair_rts_a274.spans, "__idio_a274"),
+    0x132d0: makeShell(()=>CS.gen[0x132d0], 0x132d0, ntsc_gate_tail_b2d0.spans, "__idio_b2d0"),
   });
 const CS=module.exports;

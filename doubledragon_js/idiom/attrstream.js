@@ -184,8 +184,8 @@ const objptr_lookup_emit = {
   doc: "$07BF,x 符号取偏移，$3F 索引 $88F8/$8939 对象指针表，归一化后发射并比对 $07CC,y+2。",
 };
 
-// —— 第二十八批（2026-12-02）：bank6 $CE63 属性行填充环 + $C595 单 RTS ——
-// bank6 $CE63：按 $1C 初值 X 递减调 JSR $CEE0 逐列填充；一轮完 DEC $1B，非零
+// —— 第二十八批（2026-12-02）：bank7 $CE63 属性行填充环 + $C595 单 RTS ——
+// bank7 $CE63：按 $1C 初值 X 递减调 JSR $CEE0 逐列填充；一轮完 DEC $1B，非零
 // 回 $CE63 再填一行；行尽 JSR $CE9D 后 JMP $CDC6（出界派发）。
 const attr_fill_row_loop_ce63 = {
   name: "attr_fill_row_loop_ce63",
@@ -200,13 +200,23 @@ const rts_c595 = {
   doc: "单字节 RTS——$C596 扫描头族的空支落点。",
 };
 
+// —— 第二十九批（2026-12-02）：bank7 $CEE0 列发射（$CE63 双环 JSR 正主） ——
+// bank7 $CEE0：$2C&3≠3 或 $2B<$C0 → 直接出界落已证 $CF14（PPU 写）；否则列发射：
+// 存 Y/A，$19=$2B-$C0（$2C≠#$23 时再 +$40），$05BD+$19 ← $1A，复原 Y/A 后 RTS。
+const attr_col_emit_cee0 = {
+  name: "attr_col_emit_cee0",
+  entryPhys: 0x1cee0,
+  spans: [[0x1cee0, 0x1cf14]],
+  doc: "列发射：$2C&3==3 且 $2B>=$C0 时写 $05BD+$19=$1A；两早退支出界落已证 $CF14；PHA/PLA 保 Y/A。",
+};
+
 module.exports = makeDomain("attrstream",
   [attr_flush_four, attr_byte_store, attr_triple_store, flag_set_bit4, flag_clr_bit4,
    flag_bit_chain, slot_stream_interp, attr_index_store, attr_pair_tail,
    attr_hi_or_dispatch, attr_hi_emit, attr_pair_81, attr_emit_80, flag_bit7_gate,
    attr_pair_jsr, attr_pair_two, attr_pair_one, attr_or30_cond, attr_or30_emit,
    objptr_emit, objptr_lookup_emit,
-   attr_fill_row_loop_ce63, rts_c595],
+   attr_fill_row_loop_ce63, rts_c595, attr_col_emit_cee0],
   {
     0x14529: makeShell(()=>AS.gen[0x14529], 0x14529, attr_flush_four.spans, "__idio_8529"),
     0x14566: makeShell(()=>AS.gen[0x14566], 0x14566, attr_byte_store.spans, "__idio_8566"),
@@ -231,5 +241,6 @@ module.exports = makeDomain("attrstream",
     0x147C3: makeShell(()=>AS.gen[0x147C3], 0x147C3, objptr_lookup_emit.spans, "__idio_87c3"),
     0x1ce63: makeShell(()=>AS.gen[0x1ce63], 0x1ce63, attr_fill_row_loop_ce63.spans, "__idio_ce63"),
     0x1c595: makeShell(()=>AS.gen[0x1c595], 0x1c595, rts_c595.spans, "__idio_c595"),
+    0x1cee0: makeShell(()=>AS.gen[0x1cee0], 0x1cee0, attr_col_emit_cee0.spans, "__idio_cee0"),
   });
 const AS=module.exports;

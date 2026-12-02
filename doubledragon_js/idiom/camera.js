@@ -47,12 +47,33 @@ const pop_rts_dea5 = {
   doc: "PLA RTS——$DE34 相机误差收敛共享早退尾。",
 };
 
+// —— 第二十九批（2026-12-02）：bank7 $C160/$C3D0 视口基准差对（$C14E 帧服务 JSR 正主） ——
+// bank7 $C160：LDA #$30 JSR $E2E6；CS→JMP $C325 出界；CC/落穿 $C16A：
+// $29:$2A=($00D0:$00D1)+4；$29 AND #$F8 SEC SBC $00D8 →$19，$2A SBC $00D9→$1A；
+// $1A|$19 非零出界续跑 $C191，零 JMP $C325。
+const cam_x_base_gate_c160 = {
+  name: "cam_x_base_gate_c160",
+  entryPhys: 0x1c160,
+  spans: [[0x1c160, 0x1c191]],
+  doc: "X 基准差：$30 JSR $E2E6 CS→JMP $C325；否则 ($00D0:01+4)&$F8F8−$00D8:01D9→$19/$1A，零则 JMP $C325。",
+};
+// bank7 $C3D0：同族 Y 轴。LDA #$30 JSR $E2E6；CS→JMP 已证 $C595；CC/落穿 $C3DA：
+// $00D2 AND #$F8 SEC SBC $00DA→$19；$00D3 SBC $00DB→$1A；非零出界 $C3F4，零 JMP 已证 $C595。
+const cam_y_base_gate_c3d0 = {
+  name: "cam_y_base_gate_c3d0",
+  entryPhys: 0x1c3d0,
+  spans: [[0x1c3d0, 0x1c3f4]],
+  doc: "Y 基准差：$30 JSR $E2E6 CS→JMP 已证 $C595；否则 $00D2:03&$F8−$00DA:0DB→$19/$1A，零则 JMP 已证 $C595。",
+};
+
 module.exports = makeDomain("camera", [camera_scroll_metrics, scroll_commit_d96d,
-  cam_follow_delta_de34, pop_rts_dea5],
+  cam_follow_delta_de34, pop_rts_dea5, cam_x_base_gate_c160, cam_y_base_gate_c3d0],
   {
     0x1deda: makeShell(()=>CM.gen[0x1deda], 0x1deda, camera_scroll_metrics.spans, "__idio_deda"),
     0x1d96d: makeShell(()=>CM.gen[0x1d96d], 0x1d96d, scroll_commit_d96d.spans, "__idio_d96d"),
     0x1de34: makeShell(()=>CM.gen[0x1de34], 0x1de34, cam_follow_delta_de34.spans, "__idio_de34"),
     0x1dea5: makeShell(()=>CM.gen[0x1dea5], 0x1dea5, pop_rts_dea5.spans, "__idio_dea5"),
+    0x1c160: makeShell(()=>CM.gen[0x1c160], 0x1c160, cam_x_base_gate_c160.spans, "__idio_c160"),
+    0x1c3d0: makeShell(()=>CM.gen[0x1c3d0], 0x1c3d0, cam_y_base_gate_c3d0.spans, "__idio_c3d0"),
   });
 const CM=module.exports;
