@@ -716638,6 +716638,42 @@ const slot_sign_pack_a22d = {
   doc: "$003C..$003F 符号位打包 $0452/$0453；$0453==0→SEC($A276) 否则 CLC($A274)，落点已证。",
 };
 
+// —— 第三十四批（2026-12-02）：bank6 $896A/$8990/$89A1 槽匹配推进族 + bank2 $A318 RTS 落点 ——
+// $8990：DEX；($D0,x:$D1,x) 与 ($D4,x:$D5,x) 16 位相等比较。相等→$899D CLC RTS；
+// 任一字节不等→$899B/$8995 BNE 直落 $899F SEC RTS（SEC 点不经入口，界内派发接管）。
+// 调用者 $896A 与 $8986（后者五带零执行）。
+const slot_pair_match_8990 = {
+  name: "slot_pair_match_8990",
+  entryPhys: 0x18990,
+  spans: [[0x18990, 0x189a1]],
+  doc: "DEX；$D0:x/$D1:x==$D4:x/$D5:x 相等 CLC 否则 SEC（CC 对 $899D/$899F）——槽坐标对匹配测试。",
+};
+// $89A1：槽步进推进。STY $33 存 Y；y=1 读 ($2B),y 门字节：X==0 需 bit5（$20），
+// X≠0 走 $89B1 需 bit1（$02）；未命中直接 RTS；命中则 LDY $33 恢复 Y，
+// ($D0,x:$D1,x)+=1（16 位 ADC）。唯一静态调用者 $896F；RTS $89C4。
+const slot_advance_flag_89a1 = {
+  name: "slot_advance_flag_89a1",
+  entryPhys: 0x189a1,
+  spans: [[0x189a1, 0x189c5]],
+  doc: "STY $33；X==0 验 ($2B),1 bit5、X≠0 验 bit1；命中则 ($D0,x:$D1,x)+=1；RTS $89C4。",
+};
+// $896A：JSR 已证 $8990 配对匹配；不等(SEC)→BCS $8972 直达 CLC RTS；相等→JSR $89A1
+// 推进后同样 CLC RTS。无静态 JSR/JMP 调用点：入口=已证 $8958 span 内 $8965 BCC 跳入。
+const slot_match_advance_896a = {
+  name: "slot_match_advance_896a",
+  entryPhys: 0x1896a,
+  spans: [[0x1896a, 0x18974]],
+  doc: "JSR $8990 匹配则 JSR $89A1 推进；统一 CLC RTS。入口为已证 $8958 的 BCC 跳入。",
+};
+// $A318（bank2）：单指令 RTS——七槽扫描链汇聚落点（已证 $A310 尾 BCS 出口等），
+// 与 pop_rts_dea5 同制式。
+const slot7_exit_rts_a318 = {
+  name: "slot7_exit_rts_a318",
+  entryPhys: 0x0a318,
+  spans: [[0x0a318, 0x0a319]],
+  doc: "RTS——bank2 七槽扫描链的早退汇聚落点（$A310 已证尾 BCS 出口）。",
+};
+
 // —— 第二十三批（2026-12-02）：bank5 $8195/$8196/$8003 门族、$8298/$82A6
 // 脚本返回尾、bank2 $A2AB 槽空判定 ——
 // $8195：RTS——空操作返回入口（处理器表直 JSR；$8190 冷段 STA $07F3 落穿
@@ -716986,6 +717022,7 @@ module.exports = makeDomain("entities",
    slot_timer_expiry_8205, slot_timer_flag_820b, ret_iny_sec_8314,
    script_dispatch_jmpi_8317, slot_loop_restore_a228, slot7_loop_tail_a310,
    slot_sign_pack_a22d,
+   slot_pair_match_8990, slot_advance_flag_89a1, slot_match_advance_896a, slot7_exit_rts_a318,
    noop_rts_8195, slot_flag_gate_8196, slot_gate_trampoline_8003,
    ret_iny_sec_8298, ret_iny_clc_82a6, slot_empty_gate_a2ab,
    clear_high_bits_8500, slot_flag_reset_85ab, screenoff_records_e7a2,
@@ -717070,6 +717107,10 @@ module.exports = makeDomain("entities",
     0x14317: makeShell(()=>D.gen[0x14317], 0x14317, script_dispatch_jmpi_8317.spans, "__idio_8317"),
     0x12228: makeShell(()=>D.gen[0x12228], 0x12228, slot_loop_restore_a228.spans, "__idio_a228"),
     0x1222d: makeShell(()=>D.gen[0x1222d], 0x1222d, slot_sign_pack_a22d.spans, "__idio_a22d"),
+    0x18990: makeShell(()=>D.gen[0x18990], 0x18990, slot_pair_match_8990.spans, "__idio_8990"),
+    0x189a1: makeShell(()=>D.gen[0x189a1], 0x189a1, slot_advance_flag_89a1.spans, "__idio_89a1"),
+    0x1896a: makeShell(()=>D.gen[0x1896a], 0x1896a, slot_match_advance_896a.spans, "__idio_896a"),
+    0x0a318: makeShell(()=>D.gen[0x0a318], 0x0a318, slot7_exit_rts_a318.spans, "__idio_a318"),
     0x0a310: makeShell(()=>D.gen[0x0a310], 0x0a310, slot7_loop_tail_a310.spans, "__idio_a310"),
     0x14195: makeShell(()=>D.gen[0x14195], 0x14195, noop_rts_8195.spans, "__idio_8195"),
     0x14196: makeShell(()=>D.gen[0x14196], 0x14196, slot_flag_gate_8196.spans, "__idio_8196"),
@@ -717228,9 +717269,21 @@ const pad_up_flip_eee4 = {
   doc: "JSR $FD8B；Up($E0 bit4) 置位时 $35 翻 bit7，负则发 #$FD/否则发 Y(0/$FF) 经 $FC20；Up 未置直接 RTS。",
 };
 
+// —— 第三十四批（2026-12-02）：bank6 $A530 帧服务·$0480-$0484 定时锁存 ——
+// $A530 入口（主帧服务链 $EDB7，已证 main_frame_loop_ed88 span 内 JSR）：LDA #$02 PHA
+// （出口经 PLA 以 A=2 返回）；$A532 入口（兄弟服务 $A6BD JMP，PHM 现场 A）经界内派发。
+// $0480 负→BMI 出界 $A55C（五带零执行）；$0482 正→PLA RTS；负则 DEC $0483，非零→PLA RTS；
+// 归零→$0481/$0482 清 bit7、$0480|=$80 锁存，PLA RTS。span 止 $1a55c（$A55C 起未证块）。
+const frame_flag_latch_a530 = {
+  name: "frame_flag_latch_a530",
+  entryPhys: 0x1a530,
+  spans: [[0x1a530, 0x1a55c]],
+  doc: "主帧服务：$0482 bit7 置位时 $0483 倒数，归零锁存 $0480|=$80 并清 $0481/$0482 bit7；A530 入口返 A=2。",
+};
+
 module.exports = makeDomain("timing",
   [wait_frame_ge1, wait_frame_ge2, delay_x_nop, delay_x_dex, wait_frame_ge1_ret, delay_calibrated,
-   wait_flag_f1_set, frame_tick_gate_ede9, main_frame_loop_ed88, pad_up_flip_eee4],
+   wait_flag_f1_set, frame_tick_gate_ede9, main_frame_loop_ed88, pad_up_flip_eee4, frame_flag_latch_a530],
   {
     0x1efd2: makeShell(()=>T.gen[0x1efd2], 0x1efd2, wait_frame_ge1.spans, "__idio_efd2"),
     0x1edd9: makeShell(()=>T.gen[0x1edd9], 0x1edd9, wait_frame_ge2.spans, "__idio_edd9"),
@@ -717242,6 +717295,7 @@ module.exports = makeDomain("timing",
     0x1ede9: makeShell(()=>T.gen[0x1ede9], 0x1ede9, frame_tick_gate_ede9.spans, "__idio_ede9"),
     0x1ed88: makeShell(()=>T.gen[0x1ed88], 0x1ed88, main_frame_loop_ed88.spans, "__idio_ed88"),
     0x1eee4: makeShell(()=>T.gen[0x1eee4], 0x1eee4, pad_up_flip_eee4.spans, "__idio_eee4"),
+    0x1a530: makeShell(()=>T.gen[0x1a530], 0x1a530, frame_flag_latch_a530.spans, "__idio_a530"),
   });
 const T=module.exports;
 

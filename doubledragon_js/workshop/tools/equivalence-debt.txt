@@ -692,4 +692,10 @@
 #   PROVEN cam_view_bounds_clamp_dd8d  $DD8D phys$1dd8d  idiom/camera.js
 #   PROVEN cam_pair_cond_clamp_dd0b    $DD0B phys$1dd0b  idiom/camera.js
 #   PROVEN slot_sign_pack_a22d         $A22D phys$1222d  idiom/entities.js
-DEBT REMAINING 9651-blocks PENDING-G2   # 已划掉 267 例程 + 355 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT，见上两段)（entities 111 + timing 10 + sprites 4 + math 4 + tables 3 + banking 14 + input 5 + ppu 14 + camera 8 + conditions 5 + interrupts 9 + attrstream 24 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 7，见上；分组按模块实测）
+# —— G2 第三十四批（2026-12-02）：bank6 槽匹配推进族 $896A/$8990/$89A1 + $A318 RTS 落点 + bank6 $A530 帧锁存服务 ——
+#   PROVEN slot_pair_match_8990        $8990 phys$18990  idiom/entities.js
+#   PROVEN slot_advance_flag_89a1      $89A1 phys$189a1  idiom/entities.js
+#   PROVEN slot_match_advance_896a     $896A phys$1896a  idiom/entities.js
+#   PROVEN slot7_exit_rts_a318         $A318 phys$0a318  idiom/entities.js
+#   PROVEN frame_flag_latch_a530       $A530 phys$1a530  idiom/timing.js
+DEBT REMAINING 9646-blocks PENDING-G2   # 已划掉 272 例程 + 355 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT，见上两段)（entities 115 + timing 11 + sprites 4 + math 4 + tables 3 + banking 14 + input 5 + ppu 14 + camera 8 + conditions 5 + interrupts 9 + attrstream 24 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 7，见上；分组按模块实测）

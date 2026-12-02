@@ -12,9 +12,9 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-02 第三十三批后）
-- **267 例程/16 域**，DEBT **9651**（③通道累计划账 355 后），覆盖 h29 并集 **98.21%**（fz 98.33/lg 98.09）。
-- 分组：entities 111/hudstream 25/attrstream 24/cmdstream 18/ppu 14/banking 14/timing 10/
+## 1. 现状（2026-12-02 第三十四批后）
+- **272 例程/16 域**，DEBT **9646**（③通道累计划账 355 后），覆盖 h30 并集 **98.38%**（fz 98.51/lg 98.26）。
+- 分组：entities 115/hudstream 25/attrstream 24/cmdstream 18/ppu 14/banking 14/timing 11/
   interrupts 9/recordbuf 6/camera 8/scenemode 7/conditions 5/input 5/sprites 4/math 4/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(16 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
@@ -34,6 +34,13 @@ cmdstream+3($B2BE/$B2BF 制式门/$A274 CC 对)、input+2($FDA1/$FE12)；修 $80
 attrstream+1($CEE0 列发射，早退落已证 $CF14)、cmdstream+1($B2D0 续段=28 批三向出口闭合)、
 camera+2($C160/$C3D0 视口基准差对，$C14E 帧服务 JSR 正主，CS/零落已证 $C595)、
 timing+1($EEE4 Up 翻 $35)。闸门全绿：IDIOM GATE 1045、五带 PASS、cyc 哨兵不变、smoke 264。
+
+### 34 批（272/16，DEBT 9651→**9646**）
+entities+4：bank6 槽匹配推进族——$8990 坐标对匹配(CC 对 $899D/$899F)、$89A1 门控步进
+(($2B),1 验位→$D0:x/$D1:x+1)、$896A 匹配推进合流(无静态 JSR 点，入口=已证 $8958 的 $8965 BCC)、
+bank2 $A318 单 RTS 落点(七槽扫描早退汇聚)；timing+1：bank6 $A530 帧服务 $0480-$0484 定时锁存
+(调用主帧环 $EDB7；$A532 界内入口=兄弟服务 $A6BD JMP；BMI 出界 $A55C 五带零执行)。
+闸门全绿：IDIOM GATE 1077、五带 5×PASS、cyc 哨兵 74451260、smoke 272。
 
 ### 33 批（267/16，DEBT 9654→**9651**）
 camera+2：$DD8D 视口四界钳位（$D0:$D1/$D2:$D3 对 $04A8-$04AF，内层守卫 $D4/$D6 对；块4 超上界
@@ -95,11 +102,7 @@ proven 3670 / execun 5434 / cold-可达 2878 / **STATIC-DATA 356（1642 条，13
   按 20/2C/4C+lo/hi 搜（JSR $FD8B 五处这样找到）。
 
 ## 4. 下批（34+）候选（h30 榜：union **98.38%**，uncovered 6.80M instr）
-- **34 批成形候选（已勘）**：bank6 $899D CC 对（CLC/SEC RTS 比较出口，$899B BNE 直落 SEC，
-  同 $A274 制式；span [1899d,189a1)）；bank6 $89A1 槽运动调整头（STY $33→($2B),y 门→$D0,x+1 族，
-  尾越 $189c5 再勘）；bank6 $A532 定时器标志块（PHA/$0480-84 判改/PLA RTS，BMI 越 $A55C 出界，
-  span [1a532,1a55c)）；bank2 $A318 单 RTS 落点（slot7 尾出口，同 pop_rts_dea5 先例）。
-- 其余热榜：bank6 $88F7-$88F9（E 中段入口，25 批先例）、bank6 $98E4、bank2 $BF00、
+- 34 批已收（上段）。其余热榜（h30）：bank6 $88F7-$88F9（E 中段入口，25 批先例）、bank6 $98E4、bank2 $BF00、
   bank6 $BA89/$BD53/$BC26、bank7 $DC3E-$DC41、bank5 $82A9/$84CD、bank4 $84C9、$FF9C/$FF9F。
 - **$1a6c2 单块勘察**：static_data_clearance.json.hold 唯一残留；210B/值域68，先按 idiom 候选勘察。
 - 热区余量（h28 榜，剔计量假象）：bank7 $C596 扫描头大块、bank6 $92F7 落点族($930x 复位块)、

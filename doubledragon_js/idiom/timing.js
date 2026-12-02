@@ -105,9 +105,21 @@ const pad_up_flip_eee4 = {
   doc: "JSR $FD8B；Up($E0 bit4) 置位时 $35 翻 bit7，负则发 #$FD/否则发 Y(0/$FF) 经 $FC20；Up 未置直接 RTS。",
 };
 
+// —— 第三十四批（2026-12-02）：bank6 $A530 帧服务·$0480-$0484 定时锁存 ——
+// $A530 入口（主帧服务链 $EDB7，已证 main_frame_loop_ed88 span 内 JSR）：LDA #$02 PHA
+// （出口经 PLA 以 A=2 返回）；$A532 入口（兄弟服务 $A6BD JMP，PHM 现场 A）经界内派发。
+// $0480 负→BMI 出界 $A55C（五带零执行）；$0482 正→PLA RTS；负则 DEC $0483，非零→PLA RTS；
+// 归零→$0481/$0482 清 bit7、$0480|=$80 锁存，PLA RTS。span 止 $1a55c（$A55C 起未证块）。
+const frame_flag_latch_a530 = {
+  name: "frame_flag_latch_a530",
+  entryPhys: 0x1a530,
+  spans: [[0x1a530, 0x1a55c]],
+  doc: "主帧服务：$0482 bit7 置位时 $0483 倒数，归零锁存 $0480|=$80 并清 $0481/$0482 bit7；A530 入口返 A=2。",
+};
+
 module.exports = makeDomain("timing",
   [wait_frame_ge1, wait_frame_ge2, delay_x_nop, delay_x_dex, wait_frame_ge1_ret, delay_calibrated,
-   wait_flag_f1_set, frame_tick_gate_ede9, main_frame_loop_ed88, pad_up_flip_eee4],
+   wait_flag_f1_set, frame_tick_gate_ede9, main_frame_loop_ed88, pad_up_flip_eee4, frame_flag_latch_a530],
   {
     0x1efd2: makeShell(()=>T.gen[0x1efd2], 0x1efd2, wait_frame_ge1.spans, "__idio_efd2"),
     0x1edd9: makeShell(()=>T.gen[0x1edd9], 0x1edd9, wait_frame_ge2.spans, "__idio_edd9"),
@@ -119,5 +131,6 @@ module.exports = makeDomain("timing",
     0x1ede9: makeShell(()=>T.gen[0x1ede9], 0x1ede9, frame_tick_gate_ede9.spans, "__idio_ede9"),
     0x1ed88: makeShell(()=>T.gen[0x1ed88], 0x1ed88, main_frame_loop_ed88.spans, "__idio_ed88"),
     0x1eee4: makeShell(()=>T.gen[0x1eee4], 0x1eee4, pad_up_flip_eee4.spans, "__idio_eee4"),
+    0x1a530: makeShell(()=>T.gen[0x1a530], 0x1a530, frame_flag_latch_a530.spans, "__idio_a530"),
   });
 const T=module.exports;
