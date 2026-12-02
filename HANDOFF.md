@@ -244,6 +244,17 @@
   $FCE1 自旋(永久否决不计)、bank4 $8020-$875C 族、bank7 $A2EB/$A893/$AE23、
   bank5 $8205 族、bank2 $8068 环。span 记账注意：历史有三处 mirror 重叠 41 字节
   （$1EB19/$1FE71/$148DD），新增 span 必须与既有 span 不相交（已脚本校验）。
+- G2 第二十一批 ✅（2026-12-02）**171 例程/15 域**：新域 `recordbuf.js` 5（bank7 $E214/$E247/
+  $E296/$E2E5/$E2E6，HUD 记录缓冲写路径；$E2E6 余量检查 2.4 万次/帧最热）；timing +1
+  （wait_flag_f1_set $EE23/phys$1ee23 自环旗标等待）；entities +6（bank4 $8020/$806E/$80C7/
+  $871F + bank2 $8058/$80AD：slot 滚动/状态/脚本 tick、script_record 落穿 $877B 已证、
+  animator JMPI 向量表 $80CA 为数据）。span 新增 832B 零重叠。闸门全绿：bench cyc 哨兵
+  74451260 不变；routine_equiv4 stage-1 524280 函数全一致 + IDIOM GATE 673 例程×状态 PASS；
+  五带 machine_xcheck --compiled --idiom 全 PASS；bundle 27,004,470B smoke ok；台账 DEBT 10102。
+  新增 `tools/ledger_audit.js` 四象限审计（blocks 12338＝执行已证 2951/执行未证 6070/
+  冷已证 63/冷未证 3254；bank0/1/3 整片冷从不作代码）。覆盖（fuzz_long/long 直方图并集）
+  94.68%。phys→逻辑口径：ph≥$1C000→log=ph−$10000，否则 log=$8000+(ph%$4000)（hotreg 已修）。
+  下批候选：bank4 $80EE/$813D/$81A7 族、bank5 $8205/$820A/$8327 族、bank7 $1E893；$FCE1 永久否决。
 - 生成链（改动后重跑顺序）：`tr_gen`（如需扩入口）→ `compile_prg` → `gen_romdata`
   → `build_bundle`（同步两处 bundle）→ §4 全套回归。
 - M4 ✅（2026-12-02）**零 .nes 工具链**：`tools/rom_image.js` 从 gen 表重建逐位相同 ROM

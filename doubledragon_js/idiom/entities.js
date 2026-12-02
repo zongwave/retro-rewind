@@ -443,6 +443,73 @@ const xf_pair_bc = {
   doc: "JSR $9F64 + JSR $9F4A 组合 RTS。",
 };
 
+// ---- 第二十一批：槽位帧tick族（bank4 phys$10020-$101a7、$1071f 与
+// bank2 phys$08058-$080ca）。bank4 侧 X=$3B 当前槽，bank2 侧扫 $3C/$003C。 ----
+
+// $8020（bank4）：保 X/Y（TXA/PHA/TYA/PHA）；X=$3B；$F4==3 时按 $F5 平移
+// $77,x/$80,x 与 $D0:$D1（先压原值）；PHP 后 JSR $806E 再 PLP，Z=0 则做反向
+// 平移并复原 $D0:$D1；末尾 PLA 复原 Y/X，RTS。
+const slot_scroll_tick_8020 = {
+  name: "slot_scroll_tick_8020",
+  entryPhys: 0x10020,
+  spans: [[0x10020, 0x1006e]],
+  doc: "保 X/Y + $F4==3 时按 $F5 平移 $77/$80 与 $D0:$D1 + PHP/JSR $806E/PLP + 反向平移支 + 复原 Y/X。",
+};
+
+// $806E（bank4）：槽状态 tick。X=$3B；$43,x 为正（槽未激活）直接 RTS；激活则
+// AND #$7F，≠#$27 时快照 $0359,x→$0392、清 $0371,x bit7、$4A,x bit6 置位则清
+// $0369,x；JSR $85AB；再按 $4A,x bit4（≠0 RTS）/bit7 走 $C00C+$80C7+$84CA
+// 或 $8236+$846F+$82ED，末 $80C6 RTS。
+const slot_state_tick_806e = {
+  name: "slot_state_tick_806e",
+  entryPhys: 0x1006e,
+  spans: [[0x1006e, 0x100c7]],
+  doc: "槽激活门（$43,x bit7）+ 状态快照/清位 + JSR $85AB + 按 $4A,x bit4/bit7 二选一子链后 RTS。",
+};
+
+// $80C7（bank4）：槽脚本 tick。$3C,x&3==0 → JSR $8507 后进判定；==1 → JMP
+// $81A7（另一入口）；否则 $8203。判定支：JSR $8507/$8560、清 $20、Y=#$02
+// JSR $869F、JSR $871F；C=0 走 $813D（再 JSR $869F/$871F 后 RTS），C=1 用
+// $19|#\u0080 更新 $0371,x 并按动画号分支 JSR $8601/$88E4/$8994，回写
+// $0359,x/$0361,x 后 RTS。
+const slot_script_tick_80c7 = {
+  name: "slot_script_tick_80c7",
+  entryPhys: 0x100c7,
+  spans: [[0x100c7, 0x101a7]],
+  doc: "$3C,x&3 三态分派 + JSR $8507/$8560/$869F/$871F 取脚本记录 + 动画号分支 + 回写 $0359/$0361。",
+};
+
+// $871F（bank4）：脚本记录定位。$0422*2 取脚本表基址 $8B21→$2F:$30；
+// Y=$0359,x<<2；从流取 2 字节暂存 $03A9/$03AA 再转作指针；SEC 起在流里
+// 逐项比较 16 位与 $29:$2A，不等则 Y+=2 续扫；命中取两项→$03AB/$03AC，
+// 置 $2F:$30 与 $1F=0，落穿已证 object_script_engine $877B。
+const script_record_resolve_871f = {
+  name: "script_record_resolve_871f",
+  entryPhys: 0x1071f,
+  spans: [[0x1071f, 0x1077b]],
+  doc: "$0422 表基址 + $0359,x<<2 索引 + 流内 16 位($29:$2A)线性匹配 + 置脚本指针落穿 $877B。",
+};
+
+// $8058（bank2）：双槽扫描。Y=0..6 扫 $003C,y：为正或 bit5 置位则跳过，
+// 否则压 Y 后 JSR $80AD 跑该槽动画器；再 X=0..1 扫 $3C,x：为负则查 $03CC,x
+// ≠#$FF 做一轮 $C7,x/$03CE,x 交换清零；末 JSR $A2A9 后 RTS。
+const slot_scan_8058 = {
+  name: "slot_scan_8058",
+  entryPhys: 0x08058,
+  spans: [[0x08058, 0x080ad]],
+  doc: "Y<$07 扫 $003C,y 调 JSR $80AD + X<$02 扫 $3C,x 做 $03CC/$C7/$03CE 交换清理 + JSR $A2A9。",
+};
+
+// $80AD（bank2）：槽动画器派发。A→$19、TAX；$43,x 为负则 INC $03C1,x；
+// A=$43,x<<2 作索引取 $80CA 表（16 项，数据）向量，恢复 X=$19 后
+// JMPI $0029 派发。
+const slot_animator_jmpi_80ad = {
+  name: "slot_animator_jmpi_80ad",
+  entryPhys: 0x080ad,
+  spans: [[0x080ad, 0x080ca]],
+  doc: "$43,x 为负 INC $03C1,x；$43,x<<2 取 $80CA 动画向量后 JMPI $0029 派发。",
+};
+
 module.exports = makeDomain("entities",
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
    player_cmd_dispatch, object_script_engine, proximity_hit_detect,
@@ -459,7 +526,9 @@ module.exports = makeDomain("entities",
    clamp_camera_x_minus192, clamp_camera_y_minus90, clamp_camera_y_minus50,
    slot_motion_tick, slot_alt_path_reset, ptr_add_y, norm_pair_shift8,
    clear_visible_bits, double_pos16_x, flag_mirror_clamp, camera_accum_scroll,
-   fixed_point_mul_dispatch, xf_pair_ab, xf_pair_ac, xf_pair_bd, xf_pair_bc],
+   fixed_point_mul_dispatch, xf_pair_ab, xf_pair_ac, xf_pair_bd, xf_pair_bc,
+   slot_scroll_tick_8020, slot_state_tick_806e, slot_script_tick_80c7,
+   script_record_resolve_871f, slot_scan_8058, slot_animator_jmpi_80ad],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -516,5 +585,11 @@ module.exports = makeDomain("entities",
     0x09ed2: makeShell(()=>D.gen[0x09ed2], 0x09ed2, xf_pair_ac.spans, "__idio_9ed2"),
     0x09ed9: makeShell(()=>D.gen[0x09ed9], 0x09ed9, xf_pair_bd.spans, "__idio_9ed9"),
     0x09ee0: makeShell(()=>D.gen[0x09ee0], 0x09ee0, xf_pair_bc.spans, "__idio_9ee0"),
+    0x10020: makeShell(()=>D.gen[0x10020], 0x10020, slot_scroll_tick_8020.spans, "__idio_8020"),
+    0x1006e: makeShell(()=>D.gen[0x1006e], 0x1006e, slot_state_tick_806e.spans, "__idio_806e"),
+    0x100c7: makeShell(()=>D.gen[0x100c7], 0x100c7, slot_script_tick_80c7.spans, "__idio_80c7"),
+    0x1071f: makeShell(()=>D.gen[0x1071f], 0x1071f, script_record_resolve_871f.spans, "__idio_871f"),
+    0x08058: makeShell(()=>D.gen[0x08058], 0x08058, slot_scan_8058.spans, "__idio_8058"),
+    0x080ad: makeShell(()=>D.gen[0x080ad], 0x080ad, slot_animator_jmpi_80ad.spans, "__idio_80ad"),
   });
 const D=module.exports;

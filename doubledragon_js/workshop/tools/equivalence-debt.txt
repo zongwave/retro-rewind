@@ -208,4 +208,17 @@
 #   PROVEN bar_gate_t2b_y80         $ABCB phys$0abcb  idiom/hudstream.js
 #   PROVEN bar_gate_t2b_ya0         $ABE6 phys$0abe6  idiom/hudstream.js
 #   PROVEN record_emit_header       $ABFE phys$0abfe  idiom/hudstream.js
-DEBT REMAINING 10114-blocks PENDING-G2   # 已划掉 159 例程（entities 53 + timing 6 + sprites 3 + math 3 + tables 3 + banking 11 + input 1 + ppu 10 + camera 1 + conditions 4 + interrupts 6 + attrstream 21 + cmdstream 12 + hudstream 25，见上）
+#   ── 第二十一批：timing +1 / entities +6 / 新域 recordbuf +5（12 例程，span 新增 832B，与既有 span 零重叠）──
+#   PROVEN wait_flag_f1_set           $EE23 phys$1ee23  idiom/timing.js
+#   PROVEN slot_scroll_tick_8020      $8020 phys$10020  idiom/entities.js
+#   PROVEN slot_state_tick_806e       $806E phys$1006e  idiom/entities.js
+#   PROVEN slot_script_tick_80c7      $80C7 phys$100c7  idiom/entities.js
+#   PROVEN script_record_resolve_871f $871F phys$1071f  idiom/entities.js
+#   PROVEN slot_scan_8058             $8058 phys$08058  idiom/entities.js
+#   PROVEN slot_animator_jmpi_80ad    $80AD phys$080ad  idiom/entities.js
+#   PROVEN ppu_palette_fill_e214      $E214 phys$1e214  idiom/recordbuf.js
+#   PROVEN record_write_stage_e247    $E247 phys$1e247  idiom/recordbuf.js
+#   PROVEN record_write_tileset_e296  $E296 phys$1e296  idiom/recordbuf.js
+#   PROVEN record_abort_rts_e2e5      $E2E5 phys$1e2e5  idiom/recordbuf.js
+#   PROVEN record_space_check_e2e6    $E2E6 phys$1e2e6  idiom/recordbuf.js
+DEBT REMAINING 10102-blocks PENDING-G2   # 已划掉 171 例程（entities 59 + timing 7 + sprites 3 + math 3 + tables 3 + banking 11 + input 1 + ppu 10 + camera 1 + conditions 4 + interrupts 6 + attrstream 21 + cmdstream 12 + hudstream 25 + recordbuf 5，见上）

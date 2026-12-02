@@ -61,8 +61,19 @@ const delay_calibrated = {
   doc: "校准延时：外层 y 圈×内层 x 圈忙等（内环=delay_x_nop 嵌套）；每圈内做一次无效 CMP $04。",
 };
 
+// $EE23：vblank 计数等待环（2 万帧带测里最热的自旋之一：$EE23/$EE25 各
+// 471k 次）：LDA $F1 / BEQ 自环 / RTS——自旋直到 $F1 非零。外壳在每条指令
+// 边界采中断/帧尾，语义与逐指令派发逐位一致（护栏耗尽透明 return 不抛）。
+const wait_flag_f1_set = {
+  name: "wait_flag_f1_set",
+  entryPhys: 0x1ee23,
+  spans: [[0x1ee23, 0x1ee28]],
+  doc: "LDA $F1; BEQ 自环; RTS——自旋等 vblank 计数 $F1 非零（含尾 RTS $EE27）。",
+};
+
 module.exports = makeDomain("timing",
-  [wait_frame_ge1, wait_frame_ge2, delay_x_nop, delay_x_dex, wait_frame_ge1_ret, delay_calibrated],
+  [wait_frame_ge1, wait_frame_ge2, delay_x_nop, delay_x_dex, wait_frame_ge1_ret, delay_calibrated,
+   wait_flag_f1_set],
   {
     0x1efd2: makeShell(()=>T.gen[0x1efd2], 0x1efd2, wait_frame_ge1.spans, "__idio_efd2"),
     0x1edd9: makeShell(()=>T.gen[0x1edd9], 0x1edd9, wait_frame_ge2.spans, "__idio_edd9"),
@@ -70,5 +81,6 @@ module.exports = makeDomain("timing",
     0x1ec71: makeShell(()=>T.gen[0x1ec71], 0x1ec71, delay_x_dex.spans, "__idio_ec71"),
     0x1fb95: makeShell(()=>T.gen[0x1fb95], 0x1fb95, wait_frame_ge1_ret.spans, "__idio_fb95"),
     0x1fe6d: makeShell(()=>T.gen[0x1fe6d], 0x1fe6d, delay_calibrated.spans, "__idio_fe6d"),
+    0x1ee23: makeShell(()=>T.gen[0x1ee23], 0x1ee23, wait_flag_f1_set.spans, "__idio_ee23"),
   });
 const T=module.exports;

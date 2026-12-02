@@ -1,0 +1,65 @@
+"use strict";
+/* idiom 域模块（G2 地道层）— recordbuf：$04B1 记录缓冲写手与空间检查
+ * （bank7，phys$1e214-$1e2fa）。$05BC=写入游标、$05BB=缓冲末界；两段写手
+ * （关卡图块 $048F/$0491 脏标记 + $E2FA 表、图组 $0490/$0492 + $E360 表）
+ * 共用的早退尾 $E2E5 独立登记为 record_abort_rts_e2e5；$E2FA/$E360 为向量
+ * 表数据不属任何例程。$E214 之前是数据（无指令标签），故为干净入口。 */
+const {makeShell, makeDomain}=require("./shell.js");
+
+// $E214：调色板清零——JSR $FCD0/$FEB8/$E798 后读 $2002 锁存，写 $2006=#$3F、
+// #$00 复位 VRAM 地址，Y 循环把 #$0F 写 $2007 共 #$20 次，再复位地址 RTS。
+const ppu_palette_fill_e214 = {
+  name: "ppu_palette_fill_e214",
+  entryPhys: 0x1e214,
+  spans: [[0x1e214, 0x1e247]],
+  doc: "JSR $FCD0/$FEB8/$E798 + 读 $2002 锁存 + $2006 地址复位 + #$0F×#$20 写 $2007（调色板清零）。",
+};
+
+// $E247：关卡图块记录写手。$048F==$0491（未脏）→ 落穿下一段；否则 A=#$20
+// JSR $E2E6 查空间，进位（不足）JMP $E2E5 早退；置 $0491=$048F，按 $048F*2
+// 取 $E2FA 表指针→$29:$2A，X=$05BC 写头 #$3F/#$00/#$00/#$10 后拷 ($29) 16 字节。
+const record_write_stage_e247 = {
+  name: "record_write_stage_e247",
+  entryPhys: 0x1e247,
+  spans: [[0x1e247, 0x1e296]],
+  doc: "$048F/$0491 脏检查 + JSR $E2E6 空间检查 + $E2FA[$048F] → $04B1 写头(3F 00 00 10)+16 字节，$05BC=X。",
+};
+
+// $E296：图组记录写手（同族）：$0490/$0492 脏标记 + $E360 表，头 #$3F/#$10/
+// #$00/#$10，拷 16 字节；尾 $E2E5 RTS（属本 span 之外的早退尾例程）。
+const record_write_tileset_e296 = {
+  name: "record_write_tileset_e296",
+  entryPhys: 0x1e296,
+  spans: [[0x1e296, 0x1e2e5]],
+  doc: "$0490/$0492 脏检查 + JSR $E2E6 空间检查 + $E360[$0490] → $04B1 写头(3F 10 00 10)+16 字节，$05BC=X。",
+};
+
+// $E2E5：两段写手共用的早退尾——空间不足时 JMP 到这里直接 RTS 回原调用者。
+const record_abort_rts_e2e5 = {
+  name: "record_abort_rts_e2e5",
+  entryPhys: 0x1e2e5,
+  spans: [[0x1e2e5, 0x1e2e6]],
+  doc: "写手共用早退尾：JMP 至此直接 RTS（回原调用者，非写手内部）。",
+};
+
+// $E2E6：记录缓冲空间检查。A→$19 为请求字节数；空间=$05BB-$05BC：
+// 空间为 0 → C=0 RTS（ROM 怪癖：视作够用）；空间 <$19（借位）→ C=1 RTS；
+// 否则 C=0 RTS。每帧被调用约 2.4 万次（本域最热）。
+const record_space_check_e2e6 = {
+  name: "record_space_check_e2e6",
+  entryPhys: 0x1e2e6,
+  spans: [[0x1e2e6, 0x1e2fa]],
+  doc: "A=请求数存 $19；$05BB-$05BC 为余量：余量=0 → C=0；余量<A → C=1；否则 C=0。",
+};
+
+module.exports = makeDomain("recordbuf",
+  [ppu_palette_fill_e214, record_write_stage_e247, record_write_tileset_e296,
+   record_abort_rts_e2e5, record_space_check_e2e6],
+  {
+    0x1e214: makeShell(()=>R.gen[0x1e214], 0x1e214, ppu_palette_fill_e214.spans, "__idio_e214"),
+    0x1e247: makeShell(()=>R.gen[0x1e247], 0x1e247, record_write_stage_e247.spans, "__idio_e247"),
+    0x1e296: makeShell(()=>R.gen[0x1e296], 0x1e296, record_write_tileset_e296.spans, "__idio_e296"),
+    0x1e2e5: makeShell(()=>R.gen[0x1e2e5], 0x1e2e5, record_abort_rts_e2e5.spans, "__idio_e2e5"),
+    0x1e2e6: makeShell(()=>R.gen[0x1e2e6], 0x1e2e6, record_space_check_e2e6.spans, "__idio_e2e6"),
+  });
+const R=module.exports;

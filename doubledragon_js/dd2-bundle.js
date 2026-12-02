@@ -715980,6 +715980,7 @@ module.exports = [
   require("./attrstream.js"),
   require("./cmdstream.js"),
   require("./hudstream.js"),
+  require("./recordbuf.js"),
 ];
 
 };
@@ -716503,6 +716504,73 @@ const xf_pair_bc = {
   doc: "JSR $9F64 + JSR $9F4A 组合 RTS。",
 };
 
+// ---- 第二十一批：槽位帧tick族（bank4 phys$10020-$101a7、$1071f 与
+// bank2 phys$08058-$080ca）。bank4 侧 X=$3B 当前槽，bank2 侧扫 $3C/$003C。 ----
+
+// $8020（bank4）：保 X/Y（TXA/PHA/TYA/PHA）；X=$3B；$F4==3 时按 $F5 平移
+// $77,x/$80,x 与 $D0:$D1（先压原值）；PHP 后 JSR $806E 再 PLP，Z=0 则做反向
+// 平移并复原 $D0:$D1；末尾 PLA 复原 Y/X，RTS。
+const slot_scroll_tick_8020 = {
+  name: "slot_scroll_tick_8020",
+  entryPhys: 0x10020,
+  spans: [[0x10020, 0x1006e]],
+  doc: "保 X/Y + $F4==3 时按 $F5 平移 $77/$80 与 $D0:$D1 + PHP/JSR $806E/PLP + 反向平移支 + 复原 Y/X。",
+};
+
+// $806E（bank4）：槽状态 tick。X=$3B；$43,x 为正（槽未激活）直接 RTS；激活则
+// AND #$7F，≠#$27 时快照 $0359,x→$0392、清 $0371,x bit7、$4A,x bit6 置位则清
+// $0369,x；JSR $85AB；再按 $4A,x bit4（≠0 RTS）/bit7 走 $C00C+$80C7+$84CA
+// 或 $8236+$846F+$82ED，末 $80C6 RTS。
+const slot_state_tick_806e = {
+  name: "slot_state_tick_806e",
+  entryPhys: 0x1006e,
+  spans: [[0x1006e, 0x100c7]],
+  doc: "槽激活门（$43,x bit7）+ 状态快照/清位 + JSR $85AB + 按 $4A,x bit4/bit7 二选一子链后 RTS。",
+};
+
+// $80C7（bank4）：槽脚本 tick。$3C,x&3==0 → JSR $8507 后进判定；==1 → JMP
+// $81A7（另一入口）；否则 $8203。判定支：JSR $8507/$8560、清 $20、Y=#$02
+// JSR $869F、JSR $871F；C=0 走 $813D（再 JSR $869F/$871F 后 RTS），C=1 用
+// $19|#\u0080 更新 $0371,x 并按动画号分支 JSR $8601/$88E4/$8994，回写
+// $0359,x/$0361,x 后 RTS。
+const slot_script_tick_80c7 = {
+  name: "slot_script_tick_80c7",
+  entryPhys: 0x100c7,
+  spans: [[0x100c7, 0x101a7]],
+  doc: "$3C,x&3 三态分派 + JSR $8507/$8560/$869F/$871F 取脚本记录 + 动画号分支 + 回写 $0359/$0361。",
+};
+
+// $871F（bank4）：脚本记录定位。$0422*2 取脚本表基址 $8B21→$2F:$30；
+// Y=$0359,x<<2；从流取 2 字节暂存 $03A9/$03AA 再转作指针；SEC 起在流里
+// 逐项比较 16 位与 $29:$2A，不等则 Y+=2 续扫；命中取两项→$03AB/$03AC，
+// 置 $2F:$30 与 $1F=0，落穿已证 object_script_engine $877B。
+const script_record_resolve_871f = {
+  name: "script_record_resolve_871f",
+  entryPhys: 0x1071f,
+  spans: [[0x1071f, 0x1077b]],
+  doc: "$0422 表基址 + $0359,x<<2 索引 + 流内 16 位($29:$2A)线性匹配 + 置脚本指针落穿 $877B。",
+};
+
+// $8058（bank2）：双槽扫描。Y=0..6 扫 $003C,y：为正或 bit5 置位则跳过，
+// 否则压 Y 后 JSR $80AD 跑该槽动画器；再 X=0..1 扫 $3C,x：为负则查 $03CC,x
+// ≠#$FF 做一轮 $C7,x/$03CE,x 交换清零；末 JSR $A2A9 后 RTS。
+const slot_scan_8058 = {
+  name: "slot_scan_8058",
+  entryPhys: 0x08058,
+  spans: [[0x08058, 0x080ad]],
+  doc: "Y<$07 扫 $003C,y 调 JSR $80AD + X<$02 扫 $3C,x 做 $03CC/$C7/$03CE 交换清理 + JSR $A2A9。",
+};
+
+// $80AD（bank2）：槽动画器派发。A→$19、TAX；$43,x 为负则 INC $03C1,x；
+// A=$43,x<<2 作索引取 $80CA 表（16 项，数据）向量，恢复 X=$19 后
+// JMPI $0029 派发。
+const slot_animator_jmpi_80ad = {
+  name: "slot_animator_jmpi_80ad",
+  entryPhys: 0x080ad,
+  spans: [[0x080ad, 0x080ca]],
+  doc: "$43,x 为负 INC $03C1,x；$43,x<<2 取 $80CA 动画向量后 JMPI $0029 派发。",
+};
+
 module.exports = makeDomain("entities",
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
    player_cmd_dispatch, object_script_engine, proximity_hit_detect,
@@ -716519,7 +716587,9 @@ module.exports = makeDomain("entities",
    clamp_camera_x_minus192, clamp_camera_y_minus90, clamp_camera_y_minus50,
    slot_motion_tick, slot_alt_path_reset, ptr_add_y, norm_pair_shift8,
    clear_visible_bits, double_pos16_x, flag_mirror_clamp, camera_accum_scroll,
-   fixed_point_mul_dispatch, xf_pair_ab, xf_pair_ac, xf_pair_bd, xf_pair_bc],
+   fixed_point_mul_dispatch, xf_pair_ab, xf_pair_ac, xf_pair_bd, xf_pair_bc,
+   slot_scroll_tick_8020, slot_state_tick_806e, slot_script_tick_80c7,
+   script_record_resolve_871f, slot_scan_8058, slot_animator_jmpi_80ad],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -716576,6 +716646,12 @@ module.exports = makeDomain("entities",
     0x09ed2: makeShell(()=>D.gen[0x09ed2], 0x09ed2, xf_pair_ac.spans, "__idio_9ed2"),
     0x09ed9: makeShell(()=>D.gen[0x09ed9], 0x09ed9, xf_pair_bd.spans, "__idio_9ed9"),
     0x09ee0: makeShell(()=>D.gen[0x09ee0], 0x09ee0, xf_pair_bc.spans, "__idio_9ee0"),
+    0x10020: makeShell(()=>D.gen[0x10020], 0x10020, slot_scroll_tick_8020.spans, "__idio_8020"),
+    0x1006e: makeShell(()=>D.gen[0x1006e], 0x1006e, slot_state_tick_806e.spans, "__idio_806e"),
+    0x100c7: makeShell(()=>D.gen[0x100c7], 0x100c7, slot_script_tick_80c7.spans, "__idio_80c7"),
+    0x1071f: makeShell(()=>D.gen[0x1071f], 0x1071f, script_record_resolve_871f.spans, "__idio_871f"),
+    0x08058: makeShell(()=>D.gen[0x08058], 0x08058, slot_scan_8058.spans, "__idio_8058"),
+    0x080ad: makeShell(()=>D.gen[0x080ad], 0x080ad, slot_animator_jmpi_80ad.spans, "__idio_80ad"),
   });
 const D=module.exports;
 
@@ -716644,8 +716720,19 @@ const delay_calibrated = {
   doc: "校准延时：外层 y 圈×内层 x 圈忙等（内环=delay_x_nop 嵌套）；每圈内做一次无效 CMP $04。",
 };
 
+// $EE23：vblank 计数等待环（2 万帧带测里最热的自旋之一：$EE23/$EE25 各
+// 471k 次）：LDA $F1 / BEQ 自环 / RTS——自旋直到 $F1 非零。外壳在每条指令
+// 边界采中断/帧尾，语义与逐指令派发逐位一致（护栏耗尽透明 return 不抛）。
+const wait_flag_f1_set = {
+  name: "wait_flag_f1_set",
+  entryPhys: 0x1ee23,
+  spans: [[0x1ee23, 0x1ee28]],
+  doc: "LDA $F1; BEQ 自环; RTS——自旋等 vblank 计数 $F1 非零（含尾 RTS $EE27）。",
+};
+
 module.exports = makeDomain("timing",
-  [wait_frame_ge1, wait_frame_ge2, delay_x_nop, delay_x_dex, wait_frame_ge1_ret, delay_calibrated],
+  [wait_frame_ge1, wait_frame_ge2, delay_x_nop, delay_x_dex, wait_frame_ge1_ret, delay_calibrated,
+   wait_flag_f1_set],
   {
     0x1efd2: makeShell(()=>T.gen[0x1efd2], 0x1efd2, wait_frame_ge1.spans, "__idio_efd2"),
     0x1edd9: makeShell(()=>T.gen[0x1edd9], 0x1edd9, wait_frame_ge2.spans, "__idio_edd9"),
@@ -716653,6 +716740,7 @@ module.exports = makeDomain("timing",
     0x1ec71: makeShell(()=>T.gen[0x1ec71], 0x1ec71, delay_x_dex.spans, "__idio_ec71"),
     0x1fb95: makeShell(()=>T.gen[0x1fb95], 0x1fb95, wait_frame_ge1_ret.spans, "__idio_fb95"),
     0x1fe6d: makeShell(()=>T.gen[0x1fe6d], 0x1fe6d, delay_calibrated.spans, "__idio_fe6d"),
+    0x1ee23: makeShell(()=>T.gen[0x1ee23], 0x1ee23, wait_flag_f1_set.spans, "__idio_ee23"),
   });
 const T=module.exports;
 
@@ -717798,6 +717886,74 @@ module.exports = makeDomain("hudstream",
     0x0abfe: makeShell(()=>H.gen[0x0abfe], 0x0abfe, record_emit_header.spans, "__idio_abfe"),
   });
 const H=module.exports;
+
+};
+__m["recordbuf.js"]=function(module,exports,require){
+"use strict";
+/* idiom 域模块（G2 地道层）— recordbuf：$04B1 记录缓冲写手与空间检查
+ * （bank7，phys$1e214-$1e2fa）。$05BC=写入游标、$05BB=缓冲末界；两段写手
+ * （关卡图块 $048F/$0491 脏标记 + $E2FA 表、图组 $0490/$0492 + $E360 表）
+ * 共用的早退尾 $E2E5 独立登记为 record_abort_rts_e2e5；$E2FA/$E360 为向量
+ * 表数据不属任何例程。$E214 之前是数据（无指令标签），故为干净入口。 */
+const {makeShell, makeDomain}=require("./shell.js");
+
+// $E214：调色板清零——JSR $FCD0/$FEB8/$E798 后读 $2002 锁存，写 $2006=#$3F、
+// #$00 复位 VRAM 地址，Y 循环把 #$0F 写 $2007 共 #$20 次，再复位地址 RTS。
+const ppu_palette_fill_e214 = {
+  name: "ppu_palette_fill_e214",
+  entryPhys: 0x1e214,
+  spans: [[0x1e214, 0x1e247]],
+  doc: "JSR $FCD0/$FEB8/$E798 + 读 $2002 锁存 + $2006 地址复位 + #$0F×#$20 写 $2007（调色板清零）。",
+};
+
+// $E247：关卡图块记录写手。$048F==$0491（未脏）→ 落穿下一段；否则 A=#$20
+// JSR $E2E6 查空间，进位（不足）JMP $E2E5 早退；置 $0491=$048F，按 $048F*2
+// 取 $E2FA 表指针→$29:$2A，X=$05BC 写头 #$3F/#$00/#$00/#$10 后拷 ($29) 16 字节。
+const record_write_stage_e247 = {
+  name: "record_write_stage_e247",
+  entryPhys: 0x1e247,
+  spans: [[0x1e247, 0x1e296]],
+  doc: "$048F/$0491 脏检查 + JSR $E2E6 空间检查 + $E2FA[$048F] → $04B1 写头(3F 00 00 10)+16 字节，$05BC=X。",
+};
+
+// $E296：图组记录写手（同族）：$0490/$0492 脏标记 + $E360 表，头 #$3F/#$10/
+// #$00/#$10，拷 16 字节；尾 $E2E5 RTS（属本 span 之外的早退尾例程）。
+const record_write_tileset_e296 = {
+  name: "record_write_tileset_e296",
+  entryPhys: 0x1e296,
+  spans: [[0x1e296, 0x1e2e5]],
+  doc: "$0490/$0492 脏检查 + JSR $E2E6 空间检查 + $E360[$0490] → $04B1 写头(3F 10 00 10)+16 字节，$05BC=X。",
+};
+
+// $E2E5：两段写手共用的早退尾——空间不足时 JMP 到这里直接 RTS 回原调用者。
+const record_abort_rts_e2e5 = {
+  name: "record_abort_rts_e2e5",
+  entryPhys: 0x1e2e5,
+  spans: [[0x1e2e5, 0x1e2e6]],
+  doc: "写手共用早退尾：JMP 至此直接 RTS（回原调用者，非写手内部）。",
+};
+
+// $E2E6：记录缓冲空间检查。A→$19 为请求字节数；空间=$05BB-$05BC：
+// 空间为 0 → C=0 RTS（ROM 怪癖：视作够用）；空间 <$19（借位）→ C=1 RTS；
+// 否则 C=0 RTS。每帧被调用约 2.4 万次（本域最热）。
+const record_space_check_e2e6 = {
+  name: "record_space_check_e2e6",
+  entryPhys: 0x1e2e6,
+  spans: [[0x1e2e6, 0x1e2fa]],
+  doc: "A=请求数存 $19；$05BB-$05BC 为余量：余量=0 → C=0；余量<A → C=1；否则 C=0。",
+};
+
+module.exports = makeDomain("recordbuf",
+  [ppu_palette_fill_e214, record_write_stage_e247, record_write_tileset_e296,
+   record_abort_rts_e2e5, record_space_check_e2e6],
+  {
+    0x1e214: makeShell(()=>R.gen[0x1e214], 0x1e214, ppu_palette_fill_e214.spans, "__idio_e214"),
+    0x1e247: makeShell(()=>R.gen[0x1e247], 0x1e247, record_write_stage_e247.spans, "__idio_e247"),
+    0x1e296: makeShell(()=>R.gen[0x1e296], 0x1e296, record_write_tileset_e296.spans, "__idio_e296"),
+    0x1e2e5: makeShell(()=>R.gen[0x1e2e5], 0x1e2e5, record_abort_rts_e2e5.spans, "__idio_e2e5"),
+    0x1e2e6: makeShell(()=>R.gen[0x1e2e6], 0x1e2e6, record_space_check_e2e6.spans, "__idio_e2e6"),
+  });
+const R=module.exports;
 
 };
 

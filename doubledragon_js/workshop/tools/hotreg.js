@@ -22,6 +22,7 @@ runs.sort((a,b)=>b[2]-a[2]);
 console.log("union_instr",Math.round(tot),"idiom_coverage",(100*prov/tot).toFixed(2)+"%",
   "uncovered_instr",Math.round(tot-prov),
   "runs",runs.length,"runs>=1000",runs.filter(r=>r[2]>=1000).length);
+const logOf=(ph)=>ph>=0x1C000?ph-0x10000:0x8000+(ph%0x4000);
 for(const r of runs.slice(0,TOP)) console.log("phys$"+r[0].toString(16)+"-$"+r[1].toString(16)+
-  " bank"+(r[0]>>14).toString(16)+" log$"+(0x8000+(r[0]%0x4000)).toString(16)+
+  " bank"+(r[0]>>14).toString(16)+" log$"+logOf(r[0]).toString(16)+
   " bytes"+r[3]+" instr"+Math.round(r[2]));
