@@ -12,14 +12,15 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-02 第二十九批后）
-- **264 例程/16 域**，DEBT **9654**（③通道累计划账 355 后），覆盖 h28 并集 **98.02%**（fz 98.15/lg 97.89）。
-- 分组：entities 110/hudstream 25/attrstream 24/cmdstream 18/ppu 14/banking 14/timing 10/
-  interrupts 9/recordbuf 6/camera 6/scenemode 7/conditions 5/input 5/sprites 4/math 4/tables 3。
+## 1. 现状（2026-12-02 第三十三批后）
+- **267 例程/16 域**，DEBT **9651**（③通道累计划账 355 后），覆盖 h29 并集 **98.21%**（fz 98.33/lg 98.09）。
+- 分组：entities 111/hudstream 25/attrstream 24/cmdstream 18/ppu 14/banking 14/timing 10/
+  interrupts 9/recordbuf 6/camera 8/scenemode 7/conditions 5/input 5/sprites 4/math 4/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(16 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/rom-rewind@main（SSH push 后 ls-remote 校验）。
-- 时间口径：≥99% 约再 15-30 批；DEBT 清零 150+ 批（热区余量已薄，须转冷块/静态通道）。
+- 时间口径：≥99% 约再 10-25 批；DEBT 清零按 7-10 例程/批实测约 350-800 批（早期 150 批估计作废；
+  提速杠杆=扩静态划账规则/补 tape 多样性/整区批量收编）。
 
 ## 2. 批次速览（1-27 一行一批，详情见 git）
 1(2/1 试点 entities)→2(12/6 timing 66% 指令流；makeShell 特化闭包)→3(16/7 +input)→4(19/7 +玩家调度/排序派发/长除)→5(23/7 +脚本主环 $877B)→6(25/9 新域 ppu+camera，区段聚合法)→7(27/9 +$869F/$B276)→8(31/10 新域 conditions；**phys 镜像警告**：同逻辑址多 bank 各一体)→9(36/11 新域 interrupts)→10(57/12 新域 attrstream 整区连续分区)→11(69/13 新域 cmdstream $E867 族整收)→12(73/13 +$B35A 族)→13(91/13 $FCxx 包装+ppu 助手)→14(97/13 +$AD00 调度主环)→15(102/13 +$DFAD 钳位族，带内跳入切界)→16(117/13 首例双 span $D9F3)→17(121/13 +$8852 节拍)→18(130/13 +$9DBB 定点乘 JMPI)→19(134/13 帧弹栈族)→20(159/14 新域 hudstream 25；survey.js/hotreg；93.80%)→21(171/15 新域 recordbuf；ledger_audit 四象限；94.68%)→22(183/15 热榜 top15 清)→23(199/16 新域 scenemode)→24(207/16 **span 冲突口径定型**：同入口重复→撤新延尾、吞已证→缩界让位；基线=3 历史 mirror)→25(216/16 E 标签中段入口先例 $8958)→26(239/16 bank6 槽定位家族 21 连收)→27(247/16 **主帧循环 $ED88**；**JMPI 语义**=手工 PHA 压返回对 PCL 先、far RTS 弹栈+1 落边界→$8081/$8825 收编)。
@@ -33,6 +34,14 @@ cmdstream+3($B2BE/$B2BF 制式门/$A274 CC 对)、input+2($FDA1/$FE12)；修 $80
 attrstream+1($CEE0 列发射，早退落已证 $CF14)、cmdstream+1($B2D0 续段=28 批三向出口闭合)、
 camera+2($C160/$C3D0 视口基准差对，$C14E 帧服务 JSR 正主，CS/零落已证 $C595)、
 timing+1($EEE4 Up 翻 $35)。闸门全绿：IDIOM GATE 1045、五带 PASS、cyc 哨兵不变、smoke 264。
+
+### 33 批（267/16，DEBT 9654→**9651**）
+camera+2：$DD8D 视口四界钳位（$D0:$D1/$D2:$D3 对 $04A8-$04AF，内层守卫 $D4/$D6 对；块4 超上界
+无条件覆写）+ $DD0B $04B0 按位门控 min/max 交叉钳位（调用对 $DA41/$DD01，$DEDA 已证度量之前）。
+entities+1：bank4 $A22D 四槽符号打包 $0452/$0453（唯一调用者 $A1D3=scene_gate_a1c8 尾 JSR；
+span 止 $12274 让位已证 $A274 CC 对）。勘正：$DEA7 无调用者（grep JSR $DEA7 为 gen 注释假阳性，
+ROM 字节扫 `20 2D A2` 唯一命中 $A1D3）。新工具 regdump.js 入库。闸门全绿：IDIOM GATE 1057、
+五带 PASS、cyc 哨兵 74451260、smoke 267。**闸门速记修正**：tape 实路径 `tapes/tape_*.json`。
 
 ### 32 批（工具/台账批，例程数不变，DEBT 9827→**9654**）
 HOLD 二审收官：加 R4-JAM（反汇编含非法 opcode kil——执行必死机，零执行 ⇒ 数据）与
@@ -85,7 +94,9 @@ proven 3670 / execun 5434 / cold-可达 2878 / **STATIC-DATA 356（1642 条，13
   可疑入口动线用 physOf 插桩探针抓前驱 ring。ROM 字节扫调用点：rom_image.js 去 16 字节头后
   按 20/2C/4C+lo/hi 搜（JSR $FD8B 五处这样找到）。
 
-## 4. 下批（30+）候选
+## 4. 下批（34+）候选
+- 热榜（h29 剔计量假象）：bank6 $88F7-$88F9/$899D-$89A1（~20k/2万帧）、bank2 $A318、
+  bank6 $A532/$A55A 族、bank5 $8263/$8601、bank7 $C596 扫描头大块、$92F7 落点族、$DBE9 距离大块。
 - **$1a6c2 单块勘察**：static_data_clearance.json.hold 唯一残留；210B/值域68，先按 idiom 候选勘察。
 - 热区余量（h28 榜，剔计量假象）：bank7 $C596 扫描头大块、bank6 $92F7 落点族($930x 复位块)、
   bank4 $A278 族、bank5 $8263/$8601、bank7 $DBE9 距离大块(钳位链出口勘察)、$8739 邻居(勿入乱析区)。

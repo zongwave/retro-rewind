@@ -66,8 +66,33 @@ const cam_y_base_gate_c3d0 = {
   doc: "Y 基准差：$30 JSR $E2E6 CS→JMP 已证 $C595；否则 $00D2:03&$F8−$00DA:0DB→$19/$1A，零则 JMP 已证 $C595。",
 };
 
+// —— 第三十三批（2026-12-02）：bank7 $DD8D/$DD0B 视口钳位对（$DA41/$DD01 帧服务 JSR 对） ——
+// $DD8D：视口坐标对 ($D0:$D1)/($D2:$D3) 对 RAM 界值四元组钳位。
+//   块1 $DD8D：$D0:$D1−$04A8:$04A9，BCS 跳块2；且 $D0:$D1<$D4:$D5 → $D0:$D1←下界。
+//   块2 $DDB7：$04AA:$04AB−$D0:$D1，BCS 跳块3；且 $D4:$D5<$D0:$D1 → $D0:$D1←上界。
+//   块3 $DDE1：$D2:$D3 对 $04AC:$04AD 同块1（守卫对 $D6:$D7）。
+//   块4 $DE0B：$04AE:$04AF−$D2:$D3，BCS→$DE33 RTS；否则算 $D6:$D7−$D2:$D3（仅置
+//   标志不判定）后无条件 $D2:$D3←上界。$DE33 RTS；$DE34 起已证 cam_follow_delta_de34。
+const cam_view_bounds_clamp_dd8d = {
+  name: "cam_view_bounds_clamp_dd8d",
+  entryPhys: 0x1dd8d,
+  spans: [[0x1dd8d, 0x1de34]],
+  doc: "$D0:$D1/$D2:$D3 对 $04A8-$04AF 四界钳位，内层守卫对 $D4:$D5/$D6:$D7；块4 超上界无条件覆写。RTS $DE33。",
+};
+// $DD0B：$19←$04B0 后按位 LSR 门控的四段交叉钳位（BCS=该位置 1 跳过）：
+//   bit0 清且 $D4:$D5<$D0:$D1 → $D0:$D1←$D4:$D5；bit1 清且 $D0:$D1<$D4:$D5 → 同写；
+//   bit2 清且 $D6:$D7<$D2:$D3 → $D2:$D3←$D6:$D7；bit3 清且 $D2:$D3<$D6:$D7 → 同写。
+//   出口 $DD8C RTS；出口时 $19=$04B0>>4（LSR 四次）。调用点 $DA44/$DD04（$DD8D 之后）。
+const cam_pair_cond_clamp_dd0b = {
+  name: "cam_pair_cond_clamp_dd0b",
+  entryPhys: 0x1dd0b,
+  spans: [[0x1dd0b, 0x1dd8d]],
+  doc: "$04B0 按位门控 ($D0:$D1,$D2:$D3) 向 ($D4:$D5,$D6:$D7) 取 min/max 钳位四段；RTS $DD8C。",
+};
+
 module.exports = makeDomain("camera", [camera_scroll_metrics, scroll_commit_d96d,
-  cam_follow_delta_de34, pop_rts_dea5, cam_x_base_gate_c160, cam_y_base_gate_c3d0],
+  cam_follow_delta_de34, pop_rts_dea5, cam_x_base_gate_c160, cam_y_base_gate_c3d0,
+  cam_view_bounds_clamp_dd8d, cam_pair_cond_clamp_dd0b],
   {
     0x1deda: makeShell(()=>CM.gen[0x1deda], 0x1deda, camera_scroll_metrics.spans, "__idio_deda"),
     0x1d96d: makeShell(()=>CM.gen[0x1d96d], 0x1d96d, scroll_commit_d96d.spans, "__idio_d96d"),
@@ -75,5 +100,7 @@ module.exports = makeDomain("camera", [camera_scroll_metrics, scroll_commit_d96d
     0x1dea5: makeShell(()=>CM.gen[0x1dea5], 0x1dea5, pop_rts_dea5.spans, "__idio_dea5"),
     0x1c160: makeShell(()=>CM.gen[0x1c160], 0x1c160, cam_x_base_gate_c160.spans, "__idio_c160"),
     0x1c3d0: makeShell(()=>CM.gen[0x1c3d0], 0x1c3d0, cam_y_base_gate_c3d0.spans, "__idio_c3d0"),
+    0x1dd8d: makeShell(()=>CM.gen[0x1dd8d], 0x1dd8d, cam_view_bounds_clamp_dd8d.spans, "__idio_dd8d"),
+    0x1dd0b: makeShell(()=>CM.gen[0x1dd0b], 0x1dd0b, cam_pair_cond_clamp_dd0b.spans, "__idio_dd0b"),
   });
 const CM=module.exports;

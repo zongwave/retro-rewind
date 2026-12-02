@@ -716626,6 +716626,18 @@ const slot7_loop_tail_a310 = {
   doc: "INX; CPX #$07; BCS→出 span $A318 RTS；JMP $A2AB 出 span 续环——七槽扫描续尾。",
 };
 
+// $A22D（bank4）：四槽符号位打包。$0452←0，y=0/$003C,y 符号置 1 → ORA #$01；
+// y=1 → ORA #$02 入 $0452；$0453←0，y=2/y=3 同构入 bit0/bit1；末尾 $0453==0
+// → BEQ 已证 $A276 SEC RTS，否则落穿已证 $A274 CLC RTS（CC=至少一后对激活）。
+// 唯一调用者 $A1D3（scenemode scene_gate_a1c8 尾 JSR；CS 时调用者跳 $A228 跳过四槽扫描）。
+// span 止 $12274：$A274/$A276 属已证 cmdstream cc_pair_rts_a274，出界由派发接管。
+const slot_sign_pack_a22d = {
+  name: "slot_sign_pack_a22d",
+  entryPhys: 0x1222d,
+  spans: [[0x1222d, 0x12274]],
+  doc: "$003C..$003F 符号位打包 $0452/$0453；$0453==0→SEC($A276) 否则 CLC($A274)，落点已证。",
+};
+
 // —— 第二十三批（2026-12-02）：bank5 $8195/$8196/$8003 门族、$8298/$82A6
 // 脚本返回尾、bank2 $A2AB 槽空判定 ——
 // $8195：RTS——空操作返回入口（处理器表直 JSR；$8190 冷段 STA $07F3 落穿
@@ -716973,6 +716985,7 @@ module.exports = makeDomain("entities",
    script_record_resolve_871f, slot_scan_8058, slot_animator_jmpi_80ad,
    slot_timer_expiry_8205, slot_timer_flag_820b, ret_iny_sec_8314,
    script_dispatch_jmpi_8317, slot_loop_restore_a228, slot7_loop_tail_a310,
+   slot_sign_pack_a22d,
    noop_rts_8195, slot_flag_gate_8196, slot_gate_trampoline_8003,
    ret_iny_sec_8298, ret_iny_clc_82a6, slot_empty_gate_a2ab,
    clear_high_bits_8500, slot_flag_reset_85ab, screenoff_records_e7a2,
@@ -717056,6 +717069,7 @@ module.exports = makeDomain("entities",
     0x14314: makeShell(()=>D.gen[0x14314], 0x14314, ret_iny_sec_8314.spans, "__idio_8314"),
     0x14317: makeShell(()=>D.gen[0x14317], 0x14317, script_dispatch_jmpi_8317.spans, "__idio_8317"),
     0x12228: makeShell(()=>D.gen[0x12228], 0x12228, slot_loop_restore_a228.spans, "__idio_a228"),
+    0x1222d: makeShell(()=>D.gen[0x1222d], 0x1222d, slot_sign_pack_a22d.spans, "__idio_a22d"),
     0x0a310: makeShell(()=>D.gen[0x0a310], 0x0a310, slot7_loop_tail_a310.spans, "__idio_a310"),
     0x14195: makeShell(()=>D.gen[0x14195], 0x14195, noop_rts_8195.spans, "__idio_8195"),
     0x14196: makeShell(()=>D.gen[0x14196], 0x14196, slot_flag_gate_8196.spans, "__idio_8196"),
@@ -717832,8 +717846,33 @@ const cam_y_base_gate_c3d0 = {
   doc: "Y 基准差：$30 JSR $E2E6 CS→JMP 已证 $C595；否则 $00D2:03&$F8−$00DA:0DB→$19/$1A，零则 JMP 已证 $C595。",
 };
 
+// —— 第三十三批（2026-12-02）：bank7 $DD8D/$DD0B 视口钳位对（$DA41/$DD01 帧服务 JSR 对） ——
+// $DD8D：视口坐标对 ($D0:$D1)/($D2:$D3) 对 RAM 界值四元组钳位。
+//   块1 $DD8D：$D0:$D1−$04A8:$04A9，BCS 跳块2；且 $D0:$D1<$D4:$D5 → $D0:$D1←下界。
+//   块2 $DDB7：$04AA:$04AB−$D0:$D1，BCS 跳块3；且 $D4:$D5<$D0:$D1 → $D0:$D1←上界。
+//   块3 $DDE1：$D2:$D3 对 $04AC:$04AD 同块1（守卫对 $D6:$D7）。
+//   块4 $DE0B：$04AE:$04AF−$D2:$D3，BCS→$DE33 RTS；否则算 $D6:$D7−$D2:$D3（仅置
+//   标志不判定）后无条件 $D2:$D3←上界。$DE33 RTS；$DE34 起已证 cam_follow_delta_de34。
+const cam_view_bounds_clamp_dd8d = {
+  name: "cam_view_bounds_clamp_dd8d",
+  entryPhys: 0x1dd8d,
+  spans: [[0x1dd8d, 0x1de34]],
+  doc: "$D0:$D1/$D2:$D3 对 $04A8-$04AF 四界钳位，内层守卫对 $D4:$D5/$D6:$D7；块4 超上界无条件覆写。RTS $DE33。",
+};
+// $DD0B：$19←$04B0 后按位 LSR 门控的四段交叉钳位（BCS=该位置 1 跳过）：
+//   bit0 清且 $D4:$D5<$D0:$D1 → $D0:$D1←$D4:$D5；bit1 清且 $D0:$D1<$D4:$D5 → 同写；
+//   bit2 清且 $D6:$D7<$D2:$D3 → $D2:$D3←$D6:$D7；bit3 清且 $D2:$D3<$D6:$D7 → 同写。
+//   出口 $DD8C RTS；出口时 $19=$04B0>>4（LSR 四次）。调用点 $DA44/$DD04（$DD8D 之后）。
+const cam_pair_cond_clamp_dd0b = {
+  name: "cam_pair_cond_clamp_dd0b",
+  entryPhys: 0x1dd0b,
+  spans: [[0x1dd0b, 0x1dd8d]],
+  doc: "$04B0 按位门控 ($D0:$D1,$D2:$D3) 向 ($D4:$D5,$D6:$D7) 取 min/max 钳位四段；RTS $DD8C。",
+};
+
 module.exports = makeDomain("camera", [camera_scroll_metrics, scroll_commit_d96d,
-  cam_follow_delta_de34, pop_rts_dea5, cam_x_base_gate_c160, cam_y_base_gate_c3d0],
+  cam_follow_delta_de34, pop_rts_dea5, cam_x_base_gate_c160, cam_y_base_gate_c3d0,
+  cam_view_bounds_clamp_dd8d, cam_pair_cond_clamp_dd0b],
   {
     0x1deda: makeShell(()=>CM.gen[0x1deda], 0x1deda, camera_scroll_metrics.spans, "__idio_deda"),
     0x1d96d: makeShell(()=>CM.gen[0x1d96d], 0x1d96d, scroll_commit_d96d.spans, "__idio_d96d"),
@@ -717841,6 +717880,8 @@ module.exports = makeDomain("camera", [camera_scroll_metrics, scroll_commit_d96d
     0x1dea5: makeShell(()=>CM.gen[0x1dea5], 0x1dea5, pop_rts_dea5.spans, "__idio_dea5"),
     0x1c160: makeShell(()=>CM.gen[0x1c160], 0x1c160, cam_x_base_gate_c160.spans, "__idio_c160"),
     0x1c3d0: makeShell(()=>CM.gen[0x1c3d0], 0x1c3d0, cam_y_base_gate_c3d0.spans, "__idio_c3d0"),
+    0x1dd8d: makeShell(()=>CM.gen[0x1dd8d], 0x1dd8d, cam_view_bounds_clamp_dd8d.spans, "__idio_dd8d"),
+    0x1dd0b: makeShell(()=>CM.gen[0x1dd0b], 0x1dd0b, cam_pair_cond_clamp_dd0b.spans, "__idio_dd0b"),
   });
 const CM=module.exports;
 

@@ -688,4 +688,8 @@
 #   STATIC-DATA LF8ED      R5-LOWENT phys$1f8ed  win$f8ed 3B 1条 [pairReach]
 #   STATIC-DATA LFAEB      R5-LOWENT phys$1faeb  win$faeb 4B 2条 [pair-unreach]
 #   STATIC-DATA LFBA7      R5-LOWENT phys$1fba7  win$fba7 4B 2条 [pairReach]
-DEBT REMAINING 9654-blocks PENDING-G2   # 已划掉 264 例程 + 355 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT，见上两段)（entities 110 + timing 10 + sprites 4 + math 4 + tables 3 + banking 14 + input 5 + ppu 14 + camera 6 + conditions 5 + interrupts 9 + attrstream 24 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 7，见上；分组按模块实测）
+# —— G2 第三十三批（2026-12-02）：bank7 $DD8D/$DD0B 视口钳位对 + bank4 $A22D 四槽符号打包 ——
+#   PROVEN cam_view_bounds_clamp_dd8d  $DD8D phys$1dd8d  idiom/camera.js
+#   PROVEN cam_pair_cond_clamp_dd0b    $DD0B phys$1dd0b  idiom/camera.js
+#   PROVEN slot_sign_pack_a22d         $A22D phys$1222d  idiom/entities.js
+DEBT REMAINING 9651-blocks PENDING-G2   # 已划掉 267 例程 + 355 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT，见上两段)（entities 111 + timing 10 + sprites 4 + math 4 + tables 3 + banking 14 + input 5 + ppu 14 + camera 8 + conditions 5 + interrupts 9 + attrstream 24 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 7，见上；分组按模块实测）
