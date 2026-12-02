@@ -274,4 +274,29 @@
 #   PROVEN frame_service_c14e         $C14E phys$1c14e  idiom/interrupts.js（三段帧服务+已证 $FF2D 桥）
 #   PROVEN ppu_write_bump_cf14        $CF14 phys$1cf14  idiom/ppu.js（$2006 锁存+$2007 写+游标++）
 #   PROVEN cmp_pair_ind_y_8958        $8958 phys$18958  idiom/conditions.js（PHP/PLP 夹持 16 位比较）
-DEBT REMAINING 10057-blocks PENDING-G2   # 已划掉 216 例程（entities 79 + timing 7 + sprites 3 + math 4 + tables 3 + banking 12 + input 3 + ppu 14 + camera 4 + conditions 5 + interrupts 9 + attrstream 21 + cmdstream 14 + hudstream 25 + recordbuf 6 + scenemode 7，见上；分组按模块实测）
+# 已证例程（stage-2 全绿，2026-12-02 第二十六批：bank6 $82F5-$842B/$86DF-$8738 槽定位移动家族整片收编 + bank4 $85D2/$85D3）：
+
+#   PROVEN slot_right_probe_82f5      $82F5  phys$182f5 idiom/entities.js（X=$3B 右探：$29:$2A=$D0:$D1+$10 三路判定）
+#   PROVEN slot_pair_fix_830c         $830C  phys$1830c idiom/entities.js（JSR 已证 $83A5 后 JMP $833D）
+#   PROVEN slot_left_probe_8312       $8312  phys$18312 idiom/entities.js（$29 vs $77,x 左探环）
+#   PROVEN slot_left_fix_831a         $831A  phys$1831a idiom/entities.js（$29:$2A=$D0:$D1+$EF 三路修正）
+#   PROVEN slot_low_pair_fix_832f     $832F  phys$1832f idiom/entities.js（JSR 已证 $83B3 后 JMP $833D）
+#   PROVEN slot_low_gate_8335         $8335  phys$18335 idiom/entities.js（$77,x vs $29 下界环）
+#   PROVEN slot_pair_load_833d        $833d  phys$1833d idiom/entities.js（$29:$2A=$92:$9B+$AD:$B6 装载+派发）
+#   PROVEN base_delta_8352            $8352  phys$18352 idiom/entities.js（$D2:$D3+$BF 基准求差，负经已证 $8727 翻正）
+#   PROVEN base_delta_gated_8374      $8374  phys$18374 idiom/entities.js（$FC 门控求差+位移槽（$8383 热区正主））
+#   PROVEN pos_right_bias_83a5        $83A5  phys$183a5 idiom/entities.js（$77/$80,x←$D0:$D1+$10）
+#   PROVEN pos_left_bias_83b3         $83B3  phys$183b3 idiom/entities.js（$77/$80,x←$D0:$D1+$EF）
+#   PROVEN pos_sub_gated_83c1         $83C1  phys$183c1 idiom/entities.js（$0369,x 门：$AD/$B6 −= $2D:$2E）
+#   PROVEN pair92_sub_83d4            $83D4  phys$183d4 idiom/entities.js（$92/$9B −= $2D:$2E）
+#   PROVEN pos_add_dispatch_83e2      $83E2  phys$183e2 idiom/entities.js（$FC/$0361/$0369 三派发 += 差值）
+#   PROVEN pair92_add_clear_8404      $8404  phys$18404 idiom/entities.js（$92/$9B += 差、$030F,x 清）
+#   PROVEN slot_deactivate_8417       $8417  phys$18417 idiom/entities.js（槽去活：$3C,x/$041E,x 清+JSR $8422）
+#   PROVEN countdown_tick_8422        $8422  phys$18422 idiom/entities.js（$0432,x 非零 DEC 倒计时）
+#   PROVEN delta_negate_8727          $8727  phys$18727 idiom/entities.js（$2D:$2E 取反负（族内公共助手））
+#   PROVEN slot_script_index_86df     $86DF  phys$186df idiom/entities.js（$E2,x&$F 查表 $8705→$042C/$042E,x）
+#   PROVEN rts_85d2                   $85D2  phys$105d2 idiom/entities.js（单字节 RTS 失败落点（38k 热））
+#   PROVEN script_fetch_85d3          $85D3  phys$105d3 idiom/entities.js（$8B21 表基+5·$0359,x 记录取数→$29/$2A/$23）
+#   PROVEN frame_tick_gate_ede9         $EDE9 phys$1ede9  idiom/timing.js（已证 $EDD9 族 ==2 出口正主）
+#   PROVEN oam_scan_wrap_c5e7           $C5E7 phys$1c5e7  idiom/sprites.js（OAM 扫描 32 位回绕尾，E 标签中段入口）
+DEBT REMAINING 10034-blocks PENDING-G2   # 已划掉 239 例程（entities 100 + timing 8 + sprites 4 + math 4 + tables 3 + banking 12 + input 3 + ppu 14 + camera 4 + conditions 5 + interrupts 9 + attrstream 21 + cmdstream 14 + hudstream 25 + recordbuf 6 + scenemode 7，见上；分组按模块实测）

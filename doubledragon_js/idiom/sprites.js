@@ -41,11 +41,22 @@ const mirror_sort_oam_y = {
   doc: "活跃槽≥3 且优先级极差<$0A 时对 OAM $0200 Y 字段做 32 轮镜像对半交换重排，恢复现场 RTS。",
 };
 
+// $C5E7：OAM 扫描环 32 位回绕尾（E 标签中段入口）：INX INY；Y&$1F≠0 →
+// 出 span $C5DB 续环；整圈则 $05B1←Y、$05BC←X 记录后 JMP 已证 $C596。
+const oam_scan_wrap_c5e7 = {
+  name: "oam_scan_wrap_c5e7",
+  entryPhys: 0x1c5e7,
+  spans: [[0x1c5e7, 0x1c5f5]],
+  doc: "INX INY；Y&$1F≠0→$C5DB（出 span）；否则记 $05B1/$05BC JMP $C596。",
+};
+
 module.exports = makeDomain("sprites",
-  [hide_all_sprites, stage_sprite_records, mirror_sort_oam_y],
+  [hide_all_sprites, stage_sprite_records, mirror_sort_oam_y,
+   oam_scan_wrap_c5e7],
   {
     0x1d83e: makeShell(()=>S.gen[0x1d83e], 0x1d83e, hide_all_sprites.spans, "__idio_d83e"),
     0x1ea4d: makeShell(()=>S.gen[0x1ea4d], 0x1ea4d, stage_sprite_records.spans, "__idio_ea4d"),
     0x1d0b7: makeShell(()=>S.gen[0x1d0b7], 0x1d0b7, mirror_sort_oam_y.spans, "__idio_d0b7"),
+    0x1c5e7: makeShell(()=>S.gen[0x1c5e7], 0x1c5e7, oam_scan_wrap_c5e7.spans, "__idio_c5e7"),
   });
 const S=module.exports;

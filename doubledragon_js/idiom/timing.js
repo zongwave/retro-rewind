@@ -72,9 +72,19 @@ const wait_flag_f1_set = {
   doc: "LDA $F1; BEQ 自环; RTS——自旋等 vblank 计数 $F1 非零（含尾 RTS $EE27）。",
 };
 
+// $EDE9：帧节拍记录+让位门（已证 wait_frame_ge2 的 ==2 出口正主）：
+// 环写 $04A5→$04A6、$04A5++；($34&2)|($35&1)|($35&4) 非零→各自出 span
+// 支（$EE07/$EE17/$EE1D）；否则 JMP 已证 $ED88 续主环。
+const frame_tick_gate_ede9 = {
+  name: "frame_tick_gate_ede9",
+  entryPhys: 0x1ede9,
+  spans: [[0x1ede9, 0x1ee05]],
+  doc: "$04A6←$04A5、$04A5++；三键位门出 span；否则 JMP 已证 $ED88。",
+};
+
 module.exports = makeDomain("timing",
   [wait_frame_ge1, wait_frame_ge2, delay_x_nop, delay_x_dex, wait_frame_ge1_ret, delay_calibrated,
-   wait_flag_f1_set],
+   wait_flag_f1_set, frame_tick_gate_ede9],
   {
     0x1efd2: makeShell(()=>T.gen[0x1efd2], 0x1efd2, wait_frame_ge1.spans, "__idio_efd2"),
     0x1edd9: makeShell(()=>T.gen[0x1edd9], 0x1edd9, wait_frame_ge2.spans, "__idio_edd9"),
@@ -83,5 +93,6 @@ module.exports = makeDomain("timing",
     0x1fb95: makeShell(()=>T.gen[0x1fb95], 0x1fb95, wait_frame_ge1_ret.spans, "__idio_fb95"),
     0x1fe6d: makeShell(()=>T.gen[0x1fe6d], 0x1fe6d, delay_calibrated.spans, "__idio_fe6d"),
     0x1ee23: makeShell(()=>T.gen[0x1ee23], 0x1ee23, wait_flag_f1_set.spans, "__idio_ee23"),
+    0x1ede9: makeShell(()=>T.gen[0x1ede9], 0x1ede9, frame_tick_gate_ede9.spans, "__idio_ede9"),
   });
 const T=module.exports;

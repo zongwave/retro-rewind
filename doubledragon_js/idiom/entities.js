@@ -687,6 +687,136 @@ const slot_x_bounds_gate_8270 = {
   doc: "CPX #4：CS→$829B、CC→$82AA 双分支跳板。",
 };
 
+// —— 第二十六批（2026-12-02）：bank6 $82F5-$842B/$86DF-$8738 槽定位移动家族
+// （整片 L 块逐块收编，块间接力全部走 PC 派发）+ bank4 $85D2/$85D3 ——
+const slot_right_probe_82f5 = {
+  name: "slot_right_probe_82f5",
+  entryPhys: 0x182f5,
+  spans: [[0x182f5, 0x1830c]],
+  doc: "X=$3B；$29:$2A=$D0:$D1+$10；vs $80,x：小→$831A、等→$8312、大→落穿 $830C。",
+};
+const slot_pair_fix_830c = {
+  name: "slot_pair_fix_830c",
+  entryPhys: 0x1830c,
+  spans: [[0x1830c, 0x18312]],
+  doc: "JSR 已证 $83A5 后 JMP $833D。",
+};
+const slot_left_probe_8312 = {
+  name: "slot_left_probe_8312",
+  entryPhys: 0x18312,
+  spans: [[0x18312, 0x1831a]],
+  doc: "$29 vs $77,x：大→$830C 续环；小/等→$831A。",
+};
+const slot_left_fix_831a = {
+  name: "slot_left_fix_831a",
+  entryPhys: 0x1831a,
+  spans: [[0x1831a, 0x1832f]],
+  doc: "$29:$2A=$D0:$D1+$EF；$80,x<$2A→$833D、等→$8335、否则落穿 $832F。",
+};
+const slot_low_pair_fix_832f = {
+  name: "slot_low_pair_fix_832f",
+  entryPhys: 0x1832f,
+  spans: [[0x1832f, 0x18335]],
+  doc: "JSR 已证 $83B3 后 JMP $833D。",
+};
+const slot_low_gate_8335 = {
+  name: "slot_low_gate_8335",
+  entryPhys: 0x18335,
+  spans: [[0x18335, 0x1833d]],
+  doc: "$77,x vs $29：小/等→$833D；大→$832F 续环。",
+};
+const slot_pair_load_833d = {
+  name: "slot_pair_load_833d",
+  entryPhys: 0x1833d,
+  spans: [[0x1833d, 0x18352]],
+  doc: "$29:$2A=$92:$9B+$AD:$B6；$4A,x&$C0≠0→$837F（已证 span 内段），否则 $8352。",
+};
+const base_delta_8352 = {
+  name: "base_delta_8352",
+  entryPhys: 0x18352,
+  spans: [[0x18352, 0x18374]],
+  doc: "$2D:$2E=($D2:$D3+$BF)−$29:$2A，负经 JSR 已证 $8727 翻正；JSR 已证 $83C1 后续 $8374。",
+};
+const base_delta_gated_8374 = {
+  name: "base_delta_gated_8374",
+  entryPhys: 0x18374,
+  spans: [[0x18374, 0x183a5]],
+  doc: "$FC=#$34（$0361,x&7==7 则 #$1F）；$2D:$2E=$29:$2A−($D2:$D3+$FC)，负经 $8727 翻正后 JSR $83E2 位移槽；RTS。",
+};
+const pos_right_bias_83a5 = {
+  name: "pos_right_bias_83a5",
+  entryPhys: 0x183a5,
+  spans: [[0x183a5, 0x183b3]],
+  doc: "$77,x=$D0+$10、$80,x=$D1+进位 RTS。",
+};
+const pos_left_bias_83b3 = {
+  name: "pos_left_bias_83b3",
+  entryPhys: 0x183b3,
+  spans: [[0x183b3, 0x183c1]],
+  doc: "$77,x=$D0+$EF、$80,x=$D1+进位 RTS。",
+};
+const pos_sub_gated_83c1 = {
+  name: "pos_sub_gated_83c1",
+  entryPhys: 0x183c1,
+  spans: [[0x183c1, 0x183d4]],
+  doc: "$0369,x 非负→RTS；否则 $AD,x/$B6,x −= $2D:$2E RTS。",
+};
+const pair92_sub_83d4 = {
+  name: "pair92_sub_83d4",
+  entryPhys: 0x183d4,
+  spans: [[0x183d4, 0x183e2]],
+  doc: "$92,x/$9B,x −= $2D:$2E RTS。",
+};
+const pos_add_dispatch_83e2 = {
+  name: "pos_add_dispatch_83e2",
+  entryPhys: 0x183e2,
+  spans: [[0x183e2, 0x18404]],
+  doc: "$FC=#$1F 或 $0361,x&7==7→已证 $8417；$0369,x 正→已证 $8404；负→$AD,x/$B6,x += $2D:$2E RTS。",
+};
+const pair92_add_clear_8404 = {
+  name: "pair92_add_clear_8404",
+  entryPhys: 0x18404,
+  spans: [[0x18404, 0x18417]],
+  doc: "$92,x/$9B,x += $2D:$2E；$030F,x=0；RTS。",
+};
+const slot_deactivate_8417 = {
+  name: "slot_deactivate_8417",
+  entryPhys: 0x18417,
+  spans: [[0x18417, 0x18422]],
+  doc: "$3C,x=0、$041E,x=0；JSR 已证 $8422；RTS。",
+};
+const countdown_tick_8422 = {
+  name: "countdown_tick_8422",
+  entryPhys: 0x18422,
+  spans: [[0x18422, 0x1842b]],
+  doc: "$0432,x 非零则 DEC（倒计时）RTS。",
+};
+const delta_negate_8727 = {
+  name: "delta_negate_8727",
+  entryPhys: 0x18727,
+  spans: [[0x18727, 0x18739]],
+  doc: "$2D:$2E 二进制取反负 RTS。",
+};
+const slot_script_index_86df = {
+  name: "slot_script_index_86df",
+  entryPhys: 0x186df,
+  spans: [[0x186df, 0x186fd]],
+  doc: "X=$3B；y=$E2,x&$F 查表 $8705→$042C,x；$63,x 负→$86FD；否则 ($E0,x&$C0)<<1|进位#$40 → $042E,x RTS。",
+};
+// bank4 $85D2/$85D3：$85AB 族失败落点单字节 RTS + 记录表取数例程。
+const rts_85d2 = {
+  name: "rts_85d2",
+  entryPhys: 0x105d2,
+  spans: [[0x105d2, 0x105d3]],
+  doc: "单字节 RTS——$8500/$85AB 族失败路径公共落点。",
+};
+const script_fetch_85d3 = {
+  name: "script_fetch_85d3",
+  entryPhys: 0x105d3,
+  spans: [[0x105d3, 0x10601]],
+  doc: "TYA PHA；$2F:$30←$8B21,[$0422·2]；(基+5·$0359,x+2..4)→$29/$2A/$23；PLA TAY RTS。",
+};
+
 module.exports = makeDomain("entities",
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
    player_cmd_dispatch, object_script_engine, proximity_hit_detect,
@@ -712,7 +842,14 @@ module.exports = makeDomain("entities",
    ret_iny_sec_8298, ret_iny_clc_82a6, slot_empty_gate_a2ab,
    clear_high_bits_8500, slot_flag_reset_85ab, screenoff_records_e7a2,
    slot_sweep_804f, x2_pair_advance_dbe3, inc_y_carry_ok_83b1,
-   clc_rts_8556, slot_x_bounds_gate_8270],
+   clc_rts_8556, slot_x_bounds_gate_8270,
+   slot_right_probe_82f5, slot_pair_fix_830c, slot_left_probe_8312,
+   slot_left_fix_831a, slot_low_pair_fix_832f, slot_low_gate_8335,
+   slot_pair_load_833d, base_delta_8352, base_delta_gated_8374,
+   pos_right_bias_83a5, pos_left_bias_83b3, pos_sub_gated_83c1,
+   pair92_sub_83d4, pos_add_dispatch_83e2, pair92_add_clear_8404,
+   slot_deactivate_8417, countdown_tick_8422, delta_negate_8727,
+   slot_script_index_86df, rts_85d2, script_fetch_85d3],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -795,5 +932,26 @@ module.exports = makeDomain("entities",
     0x143b1: makeShell(()=>D.gen[0x143b1], 0x143b1, inc_y_carry_ok_83b1.spans, "__idio_83b1"),
     0x10556: makeShell(()=>D.gen[0x10556], 0x10556, clc_rts_8556.spans, "__idio_8556"),
     0x14270: makeShell(()=>D.gen[0x14270], 0x14270, slot_x_bounds_gate_8270.spans, "__idio_8270"),
+    0x182f5: makeShell(()=>D.gen[0x182f5], 0x182f5, slot_right_probe_82f5.spans, "__idio_82f5"),
+    0x1830c: makeShell(()=>D.gen[0x1830c], 0x1830c, slot_pair_fix_830c.spans, "__idio_830c"),
+    0x18312: makeShell(()=>D.gen[0x18312], 0x18312, slot_left_probe_8312.spans, "__idio_8312"),
+    0x1831a: makeShell(()=>D.gen[0x1831a], 0x1831a, slot_left_fix_831a.spans, "__idio_831a"),
+    0x1832f: makeShell(()=>D.gen[0x1832f], 0x1832f, slot_low_pair_fix_832f.spans, "__idio_832f"),
+    0x18335: makeShell(()=>D.gen[0x18335], 0x18335, slot_low_gate_8335.spans, "__idio_8335"),
+    0x1833d: makeShell(()=>D.gen[0x1833d], 0x1833d, slot_pair_load_833d.spans, "__idio_833d"),
+    0x18352: makeShell(()=>D.gen[0x18352], 0x18352, base_delta_8352.spans, "__idio_8352"),
+    0x18374: makeShell(()=>D.gen[0x18374], 0x18374, base_delta_gated_8374.spans, "__idio_8374"),
+    0x183a5: makeShell(()=>D.gen[0x183a5], 0x183a5, pos_right_bias_83a5.spans, "__idio_83a5"),
+    0x183b3: makeShell(()=>D.gen[0x183b3], 0x183b3, pos_left_bias_83b3.spans, "__idio_83b3"),
+    0x183c1: makeShell(()=>D.gen[0x183c1], 0x183c1, pos_sub_gated_83c1.spans, "__idio_83c1"),
+    0x183d4: makeShell(()=>D.gen[0x183d4], 0x183d4, pair92_sub_83d4.spans, "__idio_83d4"),
+    0x183e2: makeShell(()=>D.gen[0x183e2], 0x183e2, pos_add_dispatch_83e2.spans, "__idio_83e2"),
+    0x18404: makeShell(()=>D.gen[0x18404], 0x18404, pair92_add_clear_8404.spans, "__idio_8404"),
+    0x18417: makeShell(()=>D.gen[0x18417], 0x18417, slot_deactivate_8417.spans, "__idio_8417"),
+    0x18422: makeShell(()=>D.gen[0x18422], 0x18422, countdown_tick_8422.spans, "__idio_8422"),
+    0x18727: makeShell(()=>D.gen[0x18727], 0x18727, delta_negate_8727.spans, "__idio_8727"),
+    0x186df: makeShell(()=>D.gen[0x186df], 0x186df, slot_script_index_86df.spans, "__idio_86df"),
+    0x105d2: makeShell(()=>D.gen[0x105d2], 0x105d2, rts_85d2.spans, "__idio_85d2"),
+    0x105d3: makeShell(()=>D.gen[0x105d3], 0x105d3, script_fetch_85d3.spans, "__idio_85d3"),
   });
 const D=module.exports;
