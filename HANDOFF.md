@@ -62,8 +62,23 @@
   经 `onWild` 钩子上报（每地址一次），页面左下角红字显示 `wild 入口: pc=$xxxx phys=$xxxx
   bank=N ×n`，**不再弹"引擎停止"冻结画面**；node 侧 `machine.setWildReporter(fn)` 同钩子。
   意义：即便出现理论外的执行路径，游戏继续跑、现场可诊断，而不是卡死。
-- G2 ⏸ 地道层未做，全额挂账 `doubledragon_asm/tools/equivalence-debt.txt`；
-  下一步：挑例程组做用途命名改写 + 建 `tools/routine_equiv.js` 单例程闸门。
+- G2 🔨 地道层开工（2026-12-02）：交付目录 `doubledragon_js/idiom/`（index.js 注册表 +
+  entities.js 试点 2 例程 $EA7B/$EB19，stage-2 全绿）。架构：
+  `machine.enableCompiled(…, {idiom:mods})` → `applyIdioms` 把例程函数装到入口物理地址
+  （保存 gen 原件供重入/回边回退，span 标 proven）；例程外壳 runRoutine 只做"形状"
+  （边界守卫/回边/重入标记），指令语义零重写、逐条经 c.step() 派发给 stage-1 已证的
+  单指令编译函数。闸门 `tools/routine_equiv.js`：stage-1=131072 函数×随机状态逐指令
+  vs 解释器（含全 PRG 兜底桩）；stage-2=例程整段黑盒整机快照对拍（含周期）。
+  血泪教训：逐指令体顺序串联会把分支两侧全执行——控制流由派发决定，不由物理邻接决定；
+  闸门两侧 cycles 必须清零对齐（reset 序列 7 周期是纯基线差）。
+  余账见 `workshop/tools/equivalence-debt.txt`。bundle 已接线（machineCompiled 带 idiom）。
+  实测（2026-12-02）：tape_fuzz_long 2 万帧地道例程命中 160,294 外层调用/
+  13.26M 条例程内指令=已执行指令 6.5%；machine_xcheck 2 万帧 `--compiled --idiom`
+  byte-exact PASS（墙钟 242.6s vs 纯编译 221.0s，+9.8%）。
+  **坑（探针必读）**：驱动整机必须用 `machine.frame()`——手写
+  `while(!frameEnded) step()` 漏掉 postInterrupt/prevNeedNmi 清理，机器会错过
+  全部 NMI、卡死在 $FCE1 自旋（曾因此误判"地道例程 0 命中/带测从未进玩法"）。
+  machine_xcheck/页面用的都是正确循环，既往带测结论不受影响。
 - 生成链（改动后重跑顺序）：`tr_gen`（如需扩入口）→ `compile_prg` → `gen_romdata`
   → `build_bundle`（同步两处 bundle）→ §4 全套回归。
 - M4 ✅（2026-12-02）**零 .nes 工具链**：`tools/rom_image.js` 从 gen 表重建逐位相同 ROM

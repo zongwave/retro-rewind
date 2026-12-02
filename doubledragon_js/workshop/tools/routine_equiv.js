@@ -11,8 +11,10 @@ const romBuf=require("./rom_image.js").readRom([]);
 const M=require("../game/gen/dd2.prg.gen.js");
 // 深拷贝必须在 A 抹零**之前**做：Machine 解析用 subarray，enableCompiled 的
 // 抹零会原地改写 romBuf 底层缓冲，晚拷就拿到 0xFF 污染镜像。
-const B=new Machine(Buffer.from(romBuf));           // 纯解释器对照机（未抹零）
+const romPristine=Buffer.from(romBuf);               // A.enableCompiled 会原地抹零 romBuf
+const B=new Machine(romPristine);                    // 纯解释器对照机（未抹零）
 const A=new Machine(romBuf);
+let C=null; // 地道层候选机（stage-2 用；延迟到确认有注册表再建，避免无谓 256KB 拷贝）
 A.enableCompiled(require("./../game/gen/dd2.prg.gen.js"),
   {codeConst:require("../game/gen/dd2.codeconst.gen.js"),
    ranges:require("../game/gen/dd2.code.ranges.json")});
@@ -30,8 +32,16 @@ function randState(m,rnd){
   c.status=0x20|((rnd()*256)|0)&0b10110100;   // 随机 N,V,D,I 合法位
   c.pendingNmi=c.pendingIrq=c.postInterrupt=false; c.crashed=false;
   b.needNmi=b.prevNeedNmi=false; b.runIrq=b.prevRunIrq=false; b.irqFlags=0;
-  m.ppu.frameEnded=false;
+  b.cycles=0;   // 统一周期基线：参照机已消费过 reset(+7)，候选机新建未跑 reset，清零后比增量
   m.mmc3.irqEnable=false; m.mmc3.irqCounter=0; m.mmc3.irqRequest=false;
+  // PPU/APU 整体重建：随机指令可能触 $200x/$40xx，参照机若带上一轮渲染/APU
+  // 时序状态（v 随扫描线走位等）会泄漏进快照，两侧必须同起点全新外设。
+  const {Ppu,MIRROR}=require("../boards/dd2/video.js");
+  const {Apu}=require("../boards/dd2/apu.js");
+  const mirror=m.ppu.mirrorType;
+  const p=new Ppu(m.machStub); p.setMirroring(mirror); m.ppu=p;
+  m.bus.ppu=p; m.mmc3.ppu=p;
+  const a=new Apu(m.bus); m.apu=a; m.bus.apu=a;
 }
 function setup(m,phys,rnd){
   randState(m,rnd);
@@ -76,5 +86,56 @@ for(let ki=0;ki<sub.length;ki++){
   }
   if(ki%20000===0) console.log("…",start+ki,"/",keys.length,"fails",fails);
 }
-console.log(fails?`ROUTINE EQUIV FAIL: ${fails}/${checked}`:`ROUTINE EQUIV PASS: ${checked} 函数×状态 全一致`);
-process.exit(fails?1:0);
+if(fails){ console.log(`ROUTINE EQUIV FAIL: ${fails}/${checked}`); process.exit(1); }
+console.log(`ROUTINE EQUIV PASS(stage1): ${checked} 函数×状态 全一致`);
+/* ---------- stage 2：地道层例程级闸门 ----------
+ * 参照=纯解释器(真 ROM 镜像)；候选=编译模式+idiom 覆盖（入口被替换、
+ * span 标记 proven）。黑盒整例程对拍：从入口起步进，直到 pc 离开该例程
+ * span 集合（RTS/分支外逃/中断接管）或步数上限，逐位比较整机快照。
+ * 中途 JSR 进 span 内的其他例程照常执行——两边嵌套语义一致即等价。 */
+const idiomIndex=path.join(__dirname,"..","..","idiom","index.js");
+if(fs.existsSync(idiomIndex)){
+  const mods=require(idiomIndex);
+  if(!B.cpu.physOf) B.cpu.physOf=(a)=>{ if(a<0x8000) return -1;
+    return B.mmc3.prg[(a-0x8000)>>13]*0x2000+(a&0x1FFF); };
+  C=new Machine(Buffer.from(romPristine));
+  C.enableCompiled(require("./../game/gen/dd2.prg.gen.js"),
+    {codeConst:require("../game/gen/dd2.codeconst.gen.js"),
+     ranges:require("../game/gen/dd2.code.ranges.json"), erase:false, idiom:mods});
+  let f2=0,c2=0;
+  const winPh=(m,pc)=>m.cpu.physOf(pc);   // 真实 MMC3 槽位映射（两机 setup 同构）
+  const inSpans=(spans,ph)=>ph>=0&&spans.some(([a,b])=>ph>=a&&ph<b);
+  const LIMIT=6000;
+  for(const mod of mods) for(const rt of mod.routines){
+    for(let s=0;s<SAMPLES;s++){
+      const seed=(rt.entryPhys*7919+s*104729+3)>>>0;
+      setup(B,rt.entryPhys,mulberry32(seed));      // B：纯解释器参照
+      setup(C,rt.entryPhys,mulberry32(seed));      // C：idiom 候选
+      B.cpu.resetPending=false; C.cpu.resetPending=false;  // 新机构造置位；stage-1 已消费旧机残留
+      B.mmc3.reloadPrg(); C.mmc3.reloadPrg();              // setup 改槽位后必须重装窗口镜像
+      let ea=null,eb=null,ka=0,kb=0;
+      for(;;){
+        if(B.cpu.pc<0x8000 || !inSpans(rt.spans,winPh(B,B.cpu.pc))) break;
+        try{ B.cpu.step(); ka++; }catch(e){ ea=String(e).slice(0,60); break; }
+      }
+      for(;;){
+        if(C.cpu.pc<0x8000 || !inSpans(rt.spans,winPh(C,C.cpu.pc))) break;
+        try{ C.cpu.step(); kb++; }catch(e){ eb=String(e).slice(0,60); break; }
+        if(kb>LIMIT){ eb="LIMIT"; break; }
+      }
+      c2++;
+      // ka/kb 不可比（idiom 外壳把整段例程折叠进 1 次外层 step），步数仅在 MISMATCH 行报出。
+      const sa=snap(B), sc=snap(C);
+      if(sa!==sc || !!ea!==!!eb || ea!==eb){
+        f2++;
+        console.log(`IDIOM MISMATCH ${rt.name} seed=${seed} ka=${ka} kb=${kb} A_err=${ea||"-"} C_err=${eb||"-"}`);
+        console.log("  ref:",sa); console.log("  cand:",sc);
+        if(f2>6){ console.log("…abort"); process.exit(1); }
+      }
+    }
+    console.log(`idiom ✓ ${rt.name} (${SAMPLES} 状态 × 整例程黑盒)`);
+  }
+  if(f2){ console.log(`IDIOM GATE FAIL: ${f2}/${c2}`); process.exit(1); }
+  console.log(`IDIOM GATE PASS: ${c2} 例程×状态 黑盒全一致`);
+}
+process.exit(0);

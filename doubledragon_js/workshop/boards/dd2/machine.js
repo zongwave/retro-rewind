@@ -114,7 +114,26 @@ class Machine {
     if(M.__proven){ const pb=new Uint8Array(this.romInfo.prg8k.length*8192);
       for(const [a,b] of M.__proven) pb.fill(1,a,Math.min(b,pb.length));
       this.cpu.compiledProven=pb; this.cpu.wildSeen={}; }
+    if(opts && opts.idiom) this.idiomInfo=this.applyIdioms(opts.idiom);
     return {functions:Object.keys(M).length, erased};
+  }
+  // G2 地道层覆盖：把"按用途命名的例程函数"装到其入口物理地址上，替换机器形状
+  // 的编译入口；span 区间标记为 proven（已过 routine_equiv stage-2 闸门才许登记）。
+  // 覆盖是纯替换派发入口，未覆盖地址完全走原编译函数——增量、可回退。
+  applyIdioms(mods){
+    const M=this.cpu.compiled; if(!M) throw new Error("applyIdioms 需要先 enableCompiled");
+    const pb=this.cpu.compiledProven; let n=0; const names=[];
+    for(const mod of mods){
+      for(const rt of mod.routines){
+        const fn=mod.functions&&mod.functions[rt.entryPhys];
+        if(!fn) throw new Error("idiom 缺少入口函数 phys$"+rt.entryPhys.toString(16));
+        if(mod.gen) mod.gen[rt.entryPhys]=M[rt.entryPhys];   // 保存原件供重入回退
+        M[rt.entryPhys]=fn;
+        if(pb) for(const [a,b] of rt.spans) pb.fill(1,a,Math.min(b,pb.length));
+        names.push(rt.name+"@$"+rt.entryPhys.toString(16)); n++;
+      }
+    }
+    return {routines:n, list:names};
   }
   // 桩命中（wild 入口）上报：fn(pc, phys)。页面用它显示调试信息而非崩溃。
   setWildReporter(fn){ this.cpu.onWild=fn; }

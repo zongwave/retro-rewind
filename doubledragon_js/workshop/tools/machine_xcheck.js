@@ -31,10 +31,13 @@ if(trOn) ours.enableTranslated(require("path").join(__dirname,"../translated/blo
   process.argv.includes("--rendered")?{rendered:require("path").join(__dirname,"../translated/js/banks.gen.js")}:null);
 const cmpOn=process.argv.includes("--compiled");
 const noErase=process.argv.includes("--no-erase");
-if(cmpOn){ const r=ours.enableCompiled(require("path").join(__dirname,"../game/gen/dd2.prg.gen.js"),
-    {codeConst:require("path").join(__dirname,"../game/gen/dd2.codeconst.gen.js"),
-     ranges:require("path").join(__dirname,"../game/gen/dd2.code.ranges.json"), erase:!noErase});
-  console.log("compiled mode:",r.functions,"JS 函数, 抹除 PRG 代码字节",r.erased); }
+const idiomOn=process.argv.includes("--idiom");   // G2 地道层覆盖一并上带测
+if(cmpOn){ const opts={codeConst:require("path").join(__dirname,"../game/gen/dd2.codeconst.gen.js"),
+    ranges:require("path").join(__dirname,"../game/gen/dd2.code.ranges.json"), erase:!noErase};
+  if(idiomOn) opts.idiom=require("../../idiom/index.js");
+  const r=ours.enableCompiled(require("path").join(__dirname,"../game/gen/dd2.prg.gen.js"),opts);
+  console.log("compiled mode:",r.functions,"JS 函数, 抹除 PRG 代码字节",r.erased,
+    idiomOn?"idiom: "+ours.idiomInfo.routines+" 例程":""); }
 const dumpEnt=process.argv.includes("--dump-entries");
 if(dumpEnt) ours.cpu.traceEntries={};
 

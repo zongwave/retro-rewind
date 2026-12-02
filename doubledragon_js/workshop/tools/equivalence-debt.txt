@@ -8,4 +8,12 @@
 # 消化方式：每次挑一组例程改写 → tools/routine_equiv.js（待建）对单例程跑
 #   同输入下 m.mem8 逐字节对拍 → 通过后从本台账划掉。禁止隐式省略：
 #   未列入本台账的例程不得声称已完成地道层。
-DEBT ALL 10272-blocks PENDING-G2
+#
+# ---- G2 开工（2026-12-02）----
+# 架构：doubledragon_js/idiom/（交付层）+ machine.applyIdioms 入口覆盖 +
+#   tools/routine_equiv.js 两级闸门（stage-1 逐指令 131072 函数全量、
+#   stage-2 例程级整段黑盒整机快照对拍）。
+# 已证例程（stage-2 全绿，2026-12-02）：
+#   PROVEN object_delta_from_record  $EA7B phys$1ea7b  idiom/entities.js
+#   PROVEN negate_a_if_flag_set      $EB19 phys$1eb19  idiom/entities.js
+DEBT REMAINING 10271-blocks PENDING-G2   # entities 域 2 例程已划掉
