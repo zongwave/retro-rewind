@@ -11,4 +11,5 @@ module.exports = [
   require("./input.js"),
   require("./ppu.js"),
   require("./camera.js"),
+  require("./conditions.js"),
 ];

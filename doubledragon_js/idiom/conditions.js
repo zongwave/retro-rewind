@@ -1,0 +1,49 @@
+"use strict";
+/* idiom 域模块（G2 地道层）— conditions：对象脚本引擎的相对距离条件子程族。
+ * 四兄弟共同骨架：算玩家($03AD:$03AE)与目标坐标的相对位移写 $03B1/$03B2，
+ * 零距离→C=0；否则按扫描奇偶 $1F bit0（面朝方向）选 $03B2 符号判定命中，
+ * 命中→C=1。均由 object_script_engine（$877B，已证）经 JSR 进入。 */
+const {makeShell, makeDomain}=require("./shell.js");
+
+// $87F9：Δ = $03AD:$03AE - $2D:$2E → $03B1/$03B2，符号判定。
+const cond_delta_sign = {
+  name: "cond_delta_sign",
+  entryPhys: 0x107f9,
+  spans: [[0x107f9, 0x10825]],
+  doc: "Δ=玩家-$2D:$2E，零距离 C=0；$03B2 符号按 $1F bit0 方向判定命中 C=1。",
+};
+
+// $8825：先加偏移位 $03AF/$03B0 = $03AD + $29:$2A，再 Δ vs $2D:$2E 判符号。
+const cond_offset_delta_sign = {
+  name: "cond_offset_delta_sign",
+  entryPhys: 0x10825,
+  spans: [[0x10825, 0x10862]],
+  doc: "玩家+$29:$2A 偏移位→再对 $2D:$2E 求差，符号方向命中判定。",
+};
+
+// $8862：两次作差 Δ=($03AD - $29:$2A) - $2D:$2E，判符号。
+const cond_base_delta_sign = {
+  name: "cond_base_delta_sign",
+  entryPhys: 0x10862,
+  spans: [[0x10862, 0x1089f]],
+  doc: "玩家-$29:$2A 基准后再减 $2D:$2E 窗口，符号方向命中判定。",
+};
+
+// $889F：先经私有 $88CE（槽 $0361,x&$7F==8 且 $1F==3 时 $03AD←$037A 覆写），
+// 再 Δ = $03AD:$03AE - $29:$2A 判符号。$88CE 仅此一处调用，随 span 收编。
+const cond_override_delta_sign = {
+  name: "cond_override_delta_sign",
+  entryPhys: 0x1089f,
+  spans: [[0x1089f, 0x108e4]],
+  doc: "特殊槽 $03AD 覆写($88CE 私有)后求差 $29:$2A，符号方向命中判定。",
+};
+
+module.exports = makeDomain("conditions",
+  [cond_delta_sign, cond_offset_delta_sign, cond_base_delta_sign, cond_override_delta_sign],
+  {
+    0x107f9: makeShell(()=>CD.gen[0x107f9], 0x107f9, cond_delta_sign.spans, "__idio_87f9"),
+    0x10825: makeShell(()=>CD.gen[0x10825], 0x10825, cond_offset_delta_sign.spans, "__idio_8825"),
+    0x10862: makeShell(()=>CD.gen[0x10862], 0x10862, cond_base_delta_sign.spans, "__idio_8862"),
+    0x1089f: makeShell(()=>CD.gen[0x1089f], 0x1089f, cond_override_delta_sign.spans, "__idio_889f"),
+  });
+const CD=module.exports;

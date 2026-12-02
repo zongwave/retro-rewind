@@ -50,4 +50,9 @@
 # 已证例程（stage-2 全绿，2026-12-02 第七批）：
 #   PROVEN slot_record_ptrs          $869F phys$1069f  idiom/tables.js（槽记录指针组计算，JSR 调用点 11 处）
 #   PROVEN proximity_hit_detect      $B276 phys$0b276  idiom/entities.js（双段距离命中判定，内嵌绝对值子程 $B344）
-DEBT REMAINING 10246-blocks PENDING-G2   # 已划掉 27 例程（entities 7 + timing 6 + sprites 3 + math 3 + tables 3 + banking 2 + input 1 + ppu 1 + camera 1，见上）
+# 已证例程（stage-2 全绿，2026-12-02 第八批，脚本引擎条件子程族收编）：
+#   PROVEN cond_delta_sign           $87F9 phys$107f9  idiom/conditions.js（新域：相对位移符号命中 4 兄弟）
+#   PROVEN cond_offset_delta_sign    $8825 phys$10825  idiom/conditions.js
+#   PROVEN cond_base_delta_sign      $8862 phys$10862  idiom/conditions.js
+#   PROVEN cond_override_delta_sign  $889F phys$1089f  idiom/conditions.js（含私有辅助 $88CE）
+DEBT REMAINING 10242-blocks PENDING-G2   # 已划掉 31 例程（entities 7 + timing 6 + sprites 3 + math 3 + tables 3 + banking 2 + input 1 + ppu 1 + camera 1 + conditions 4，见上）
