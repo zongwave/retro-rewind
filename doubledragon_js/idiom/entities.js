@@ -252,6 +252,104 @@ const table_window_bounds = {
   doc: "$0422 索引窗口向量 $E0FD，$C8FE 门控后按 $05*4+$2E 双级索引定位记录。",
 };
 
+// —— $D9B9-$DB39 OAM 滞后快照+玩家定位编排+相机限位族 ——
+// $D9B9：$3A/$E6/$E7→$0663/$0661/$0662 快照；$00F4==2 时再滚移 $0664-$0669。
+const oam_lag_snapshot = {
+  name: "oam_lag_snapshot",
+  entryPhys: 0x1d9b9,
+  spans: [[0x1d9b9, 0x1d9e2]],
+  doc: "坐标快照写 $0661-$0663，模式 2 下追加 $0664-$0669 滞后滚移。",
+};
+// $D9F3：备份 $D0-$D3→$D4-$D7；按 $3C/$3D 符号三路：BMI→$DA1A；否则经
+// $DA08 JSR $DA4B/$DA8B 后汇入 $DA1D（两段 span，$DA1A 为独立入口楔在其间）：
+// JSR $DE34×2 → $29-$2C 写回 $D0-$D3 → JSR $DFAD（已证）→ $FFF6 bit5 三连。
+const player_pos_orchestrate = {
+  name: "player_pos_orchestrate",
+  entryPhys: 0x1d9f3,
+  spans: [[0x1d9f3, 0x1da1a], [0x1da1d, 0x1da4b]],
+  doc: "玩家定位编排：备份位置，符号三路 JSR 限位对，$DE34 双取，$DFAD 钳位收尾。",
+};
+// $DA1A：JSR $DB3A（出 span）后汇入 $DA1D 主流。
+const player_pos_substream = {
+  name: "player_pos_substream",
+  entryPhys: 0x1da1a,
+  spans: [[0x1da1a, 0x1da1d]],
+  doc: "JSR $DB3A 后落入 $DA1D 主续段（出 span 派发）。",
+};
+// 相机限位/偏移小工具组（X/Y ± 常量 vs $0077/$0080、$0092/$009B 基准）：
+const x_off_plus64_vs_camera = {
+  name: "x_off_plus64_vs_camera",
+  entryPhys: 0x1da4b,
+  spans: [[0x1da4b, 0x1da69]],
+  doc: "$29:$2A=$D0:$D1+$40，对相机 $0077 差为负则 JSR $DAEA 兜底。",
+};
+const x_off_minus64_vs_camera = {
+  name: "x_off_minus64_vs_camera",
+  entryPhys: 0x1da69,
+  spans: [[0x1da69, 0x1da87]],
+  doc: "$29:$2A=$D0:$D1-$40，差为正 JSR $DB02 兜底。",
+};
+const emit_d0_via_29 = {
+  name: "emit_d0_via_29",
+  entryPhys: 0x1da87,
+  spans: [[0x1da87, 0x1da8b]],
+  doc: "JSR $DAD8 装载 $29:$2A 后 RTS。",
+};
+const y_off_plus90_vs_camera = {
+  name: "y_off_plus90_vs_camera",
+  entryPhys: 0x1da8b,
+  spans: [[0x1da8b, 0x1dab8]],
+  doc: "$2B:$2C=$0092,y+$00AD 相机基，$FC:$FD=$D2+$90 差为负 JSR $DB14。",
+};
+const y_off_minus50_vs_camera = {
+  name: "y_off_minus50_vs_camera",
+  entryPhys: 0x1dab8,
+  spans: [[0x1dab8, 0x1dad4]],
+  doc: "$FC:$FD=$D2+$50，$2B 减之为负 JSR $DB2A。",
+};
+const emit_d2_via_2b = {
+  name: "emit_d2_via_2b",
+  entryPhys: 0x1dad4,
+  spans: [[0x1dad4, 0x1dad8]],
+  doc: "JSR $DAE1 装载 $2B:$2C 后 RTS。",
+};
+const copy_d0_to_29 = {
+  name: "copy_d0_to_29",
+  entryPhys: 0x1dad8,
+  spans: [[0x1dad8, 0x1dae1]],
+  doc: "$29:$2A←$D0:$D1 RTS。",
+};
+const copy_d2_to_2b = {
+  name: "copy_d2_to_2b",
+  entryPhys: 0x1dae1,
+  spans: [[0x1dae1, 0x1dae9]],
+  doc: "$2B:$2C←$D2:$D3 RTS。",
+};
+const clamp_camera_x_minus64 = {
+  name: "clamp_camera_x_minus64",
+  entryPhys: 0x1dae9,
+  spans: [[0x1dae9, 0x1db02]],
+  doc: "$29:$2A=$0077,y-$40，负则清零 RTS。",
+};
+const clamp_camera_x_minus192 = {
+  name: "clamp_camera_x_minus192",
+  entryPhys: 0x1db02,
+  spans: [[0x1db02, 0x1db14]],
+  doc: "$29:$2A=$0077,y-$C0，负号保留否则 $DB13 RTS。",
+};
+const clamp_camera_y_minus90 = {
+  name: "clamp_camera_y_minus90",
+  entryPhys: 0x1db14,
+  spans: [[0x1db14, 0x1db2a]],
+  doc: "$2B:$2C-=$90，负则清零 RTS。",
+};
+const clamp_camera_y_minus50 = {
+  name: "clamp_camera_y_minus50",
+  entryPhys: 0x1db2a,
+  spans: [[0x1db2a, 0x1db3a]],
+  doc: "$2B:$2C-=$50，BMI 保留否则 $DB39 RTS。",
+};
+
 module.exports = makeDomain("entities",
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
    player_cmd_dispatch, object_script_engine, proximity_hit_detect,
@@ -260,7 +358,12 @@ module.exports = makeDomain("entities",
    timer_clear_if_flag34_8, object_scan_driver, slot_presence_mask_apply,
    dual_slot_emit_stage, sprite_attr_dispatch_patch, attr_vector_jmpi,
    stream_setup_stage_bounds, stream_advance_tail, stream_clamp_to_bounds,
-   four_way_in_range_test, table_window_bounds],
+   four_way_in_range_test, table_window_bounds,
+   oam_lag_snapshot, player_pos_orchestrate, player_pos_substream,
+   x_off_plus64_vs_camera, x_off_minus64_vs_camera, emit_d0_via_29,
+   y_off_plus90_vs_camera, y_off_minus50_vs_camera, emit_d2_via_2b,
+   copy_d0_to_29, copy_d2_to_2b, clamp_camera_x_minus64,
+   clamp_camera_x_minus192, clamp_camera_y_minus90, clamp_camera_y_minus50],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -289,5 +392,20 @@ module.exports = makeDomain("entities",
     0x1dfeb: makeShell(()=>D.gen[0x1dfeb], 0x1dfeb, stream_clamp_to_bounds.spans, "__idio_dfeb"),
     0x1e059: makeShell(()=>D.gen[0x1e059], 0x1e059, four_way_in_range_test.spans, "__idio_e059"),
     0x1e0c4: makeShell(()=>D.gen[0x1e0c4], 0x1e0c4, table_window_bounds.spans, "__idio_e0c4"),
+    0x1d9b9: makeShell(()=>D.gen[0x1d9b9], 0x1d9b9, oam_lag_snapshot.spans, "__idio_d9b9"),
+    0x1d9f3: makeShell(()=>D.gen[0x1d9f3], 0x1d9f3, player_pos_orchestrate.spans, "__idio_d9f3"),
+    0x1da1a: makeShell(()=>D.gen[0x1da1a], 0x1da1a, player_pos_substream.spans, "__idio_da1a"),
+    0x1da4b: makeShell(()=>D.gen[0x1da4b], 0x1da4b, x_off_plus64_vs_camera.spans, "__idio_da4b"),
+    0x1da69: makeShell(()=>D.gen[0x1da69], 0x1da69, x_off_minus64_vs_camera.spans, "__idio_da69"),
+    0x1da87: makeShell(()=>D.gen[0x1da87], 0x1da87, emit_d0_via_29.spans, "__idio_da87"),
+    0x1da8b: makeShell(()=>D.gen[0x1da8b], 0x1da8b, y_off_plus90_vs_camera.spans, "__idio_da8b"),
+    0x1dab8: makeShell(()=>D.gen[0x1dab8], 0x1dab8, y_off_minus50_vs_camera.spans, "__idio_dab8"),
+    0x1dad4: makeShell(()=>D.gen[0x1dad4], 0x1dad4, emit_d2_via_2b.spans, "__idio_dad4"),
+    0x1dad8: makeShell(()=>D.gen[0x1dad8], 0x1dad8, copy_d0_to_29.spans, "__idio_dad8"),
+    0x1dae1: makeShell(()=>D.gen[0x1dae1], 0x1dae1, copy_d2_to_2b.spans, "__idio_dae1"),
+    0x1dae9: makeShell(()=>D.gen[0x1dae9], 0x1dae9, clamp_camera_x_minus64.spans, "__idio_daea"),
+    0x1db02: makeShell(()=>D.gen[0x1db02], 0x1db02, clamp_camera_x_minus192.spans, "__idio_db02"),
+    0x1db14: makeShell(()=>D.gen[0x1db14], 0x1db14, clamp_camera_y_minus90.spans, "__idio_db14"),
+    0x1db2a: makeShell(()=>D.gen[0x1db2a], 0x1db2a, clamp_camera_y_minus50.spans, "__idio_db2a"),
   });
 const D=module.exports;

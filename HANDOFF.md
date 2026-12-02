@@ -203,6 +203,12 @@
   界内测试、$E0C4 双级索引定位。
   全量闸门绿（102 例程 397 组）；五带全 PASS；bench 19.9s（哨兵不变）；
   smoke ok；台账 DEBT 10171。
+- G2 第十六批 ✅（2026-12-02）：**117 例程/13 域**——entities +15：phys$1d9b9-
+  $1db39（644k）：oam_lag_snapshot $D9B9、player_pos_orchestrate $D9F3
+  （**首例双 span**：$DA1A 独立入口楔在两段之间，makeShell 多区间路径生效）、
+  相机限位/兜底小工具 12 枚（$DA4B..$DB2A）。$DB3A+ 留下一批。
+  全量闸门绿（117 例程 457 组）；五带全 PASS；bench 19.8s（哨兵不变）；
+  smoke ok；台账 DEBT 10156。
 - 生成链（改动后重跑顺序）：`tr_gen`（如需扩入口）→ `compile_prg` → `gen_romdata`
   → `build_bundle`（同步两处 bundle）→ §4 全套回归。
 - M4 ✅（2026-12-02）**零 .nes 工具链**：`tools/rom_image.js` 从 gen 表重建逐位相同 ROM
