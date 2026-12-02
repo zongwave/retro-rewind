@@ -15,4 +15,5 @@ module.exports = [
   require("./interrupts.js"),
   require("./attrstream.js"),
   require("./cmdstream.js"),
+  require("./hudstream.js"),
 ];

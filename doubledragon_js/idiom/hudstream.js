@@ -1,0 +1,240 @@
+"use strict";
+/* idiom 域模块（G2 地道层）— hudstream：HUD/记分板记录流状态机（bank2，
+ * phys$0a800-$0ac17）。$0485=步序号，$A85E 每步先 LDA #$60;JSR $C000 同步，
+ * 再按 2 字节向量表 $A881（12 项：$A800,$A8BA,$A931,$A9DF,$AA55,$AB1E,
+ * $AB63,$AB7A,$AB95,$ABB0,$ABCB,$ABE6）JMPI 派发；处理器将 5 字节记录
+ * （图块号, 属性, #$00, #$20）经 X=$05BC 游标写入 $04B1 记录缓冲，尾置
+ * $05BC=X 并 INC $0485。条形分段按 $E6 门控：tile #$23（亮段，六段 Y=
+ * $00..$A0）与 tile #$2B（暗段，六段同 Y）各一组，Y 即段偏移。
+ * 表/数据缝隙 phys$0a881-$0a899（向量表）、$0a8f1-$0a931、$0a996-$0a9a4、
+ * $0a9dc-$0a9df、$0aae1-$0aaec、$0ac17 之后 不属任何例程；$0ab12-$0ab1b
+ * 属已证 math 域 rot24_left_by_y（本域 nibbles 尾以双 span 绕开）。
+ * 跨例程 JSR/JMP（$ABFE/$AC7B/$AC83 已证、$A8A9/$A947/$A9F3/$AA6A/$AB2E
+ * 本域带内跳入入口）由派发续跑。 */
+const {makeShell, makeDomain}=require("./shell.js");
+
+// $A800：HUD 重建触发。$3A==$05B2 去重；按 $0422*2 取 $AC91 源指针，X=#$30
+// （$3A bit2 置位）或 #$70 把 16 字节模板拷进 $05BD,x；置 $0485=#$02；
+// X(#$20 起) 与 $05B1 高水位取大后连发三次步进派发，RTS。
+const hud_build_kick = {
+  name: "hud_build_kick",
+  entryPhys: 0x0a800,
+  spans: [[0x0a800, 0x0a85e]],
+  doc: "HUD 重建：$05B2 去重 + $0422 取 $AC91 模板→$05BD,x + $0485=#$02 + $05B1 高水位 + 三次 JSR $A85E。",
+};
+
+// $A85E：状态机步进派发。LDA #$60;JSR $C000 同步，CS→RTS；$0485>=$0C 归零；
+// Y=$0485*2 取向量表 $A881 项 JMPI $0029 派发 12 个 HUD 步处理器。
+const hud_step_dispatch = {
+  name: "hud_step_dispatch",
+  entryPhys: 0x0a85e,
+  spans: [[0x0a85e, 0x0a881]],
+  doc: "HUD 步进派发：LDA #$60;JSR $C000（CS 则 RTS）；$0485 mod #$0C → 向量表 $A881 JMPI 派发。",
+};
+
+// ---- 亮段（tile #$23）门控+发射三对六组 ----
+// $A899：门控段 Y=#$00：$3A bit2 或 $E6>=$C8 发射，否则 INC $0485 跳过。
+const bar_gate_t23_y00 = {
+  name: "bar_gate_t23_y00",
+  entryPhys: 0x0a899,
+  spans: [[0x0a899, 0x0a8a9]],
+  doc: "亮段 Y=#$00 门控：bit2 或 $E6>=$C8 → A=#$23/Y=#$00 落穿发射；否则 INC $0485。",
+};
+// $A8A9：发射记录头后以 #$00 填 32 字节（JSR $AC7B 已证），回写 $05BC。
+const bar_emit_t23_y00 = {
+  name: "bar_emit_t23_y00",
+  entryPhys: 0x0a8a9,
+  spans: [[0x0a8a9, 0x0a8ba]],
+  doc: "发射 A/Y 记录头后 JSR $AC7B 以 #$00 填 #$20 字节，$05BC=X，INC $0485。",
+};
+// $A8BA：门控段 Y=#$20（表项 1）：bit2 或 $E6<$08 或 $E6>=$D0 发射。
+const bar_gate_t23_y20 = {
+  name: "bar_gate_t23_y20",
+  entryPhys: 0x0a8ba,
+  spans: [[0x0a8ba, 0x0a8cf]],
+  doc: "亮段 Y=#$20 门控（表项 1）：bit2 或 $E6 在 [$08,$D0) 之外 → A=#$23/Y=#$20 发射。",
+};
+// $A8CF：置指针 $29:$2A=#$A8F1 或（$0034 为负时）#$A911，JSR $AC83 拷 32 字节。
+const bar_emit_t23_y20 = {
+  name: "bar_emit_t23_y20",
+  entryPhys: 0x0a8cf,
+  spans: [[0x0a8cf, 0x0a8f1]],
+  doc: "发射记录头后按 $0034 符号选源 #$A8F1/#$A911 置 $29:$2A，JSR $AC83 拷 32 字节。",
+};
+// $A931：门控段 Y=#$40（表项 2）：bit2 或 $E6<$10 或 $E6>=$D8 发射。
+const bar_gate_t23_y40 = {
+  name: "bar_gate_t23_y40",
+  entryPhys: 0x0a931,
+  spans: [[0x0a931, 0x0a947]],
+  doc: "亮段 Y=#$40 门控（表项 2）：bit2 或 $E6 在 [$10,$D8) 之外 → A=#$23/Y=#$40。",
+};
+// $A947：先按 $A996 表发 4 字节，再 JSR $A9A4 发 8 字节缩放值，
+// $0034 为负时 JSR $AC7B 以 #$FE 填 8 字节 + #$00 填 2 字节。
+const bar_emit_t23_y40 = {
+  name: "bar_emit_t23_y40",
+  entryPhys: 0x0a947,
+  spans: [[0x0a947, 0x0a996]],
+  doc: "发 $A996 表 4 字节 + JSR $A9A4 缩放值 8 字节；$0034<0 再 #$FE 填 8/#$00 填 2。",
+};
+// $A9A4：把 $19:$1A:$1B 当 24 位值，按 $0435&3 取 $A9DC 增量逐拍
+// ADC/SBC 规整（借位则清零并置 $1B=#$FE），发 8 字节到 $04B1,x。
+const bar_value_emit_scaled = {
+  name: "bar_value_emit_scaled",
+  entryPhys: 0x0a9a4,
+  spans: [[0x0a9a4, 0x0a9dc]],
+  doc: "$19:$1A:$1B 24 位值按 $A9DC[$0435&3] 缩放/借位清零，逐拍 STA $04B1,x 发 8 字节。",
+};
+// $A9DF：门控段 Y=#$60（表项 3）：bit2 或 $E6 在 [$18,$E0) 之外发射。
+const bar_gate_t23_y60 = {
+  name: "bar_gate_t23_y60",
+  entryPhys: 0x0a9df,
+  spans: [[0x0a9df, 0x0a9f3]],
+  doc: "亮段 Y=#$60 门控（表项 3）：bit2 或 $E6 在 [$18,$E0) 之外 → A=#$23/Y=#$60。",
+};
+// $A9F3：置 $29:$2A=#$AA15（#$AA 高）后经 $AC83 拷 32 字节。
+const bar_emit_t23_y60 = {
+  name: "bar_emit_t23_y60",
+  entryPhys: 0x0a9f3,
+  spans: [[0x0a9f3, 0x0aa15]],
+  doc: "发记录头后置 $29:$2A=#$AA15，$0034>=0 改 #$AA35，JSR $AC83 拷 32 字节。",
+};
+// $AA55：门控段 Y=#$80（表项 4）：bit2 或 $E6 在 [$20,$E8) 之外发射。
+const bar_gate_t23_y80 = {
+  name: "bar_gate_t23_y80",
+  entryPhys: 0x0aa55,
+  spans: [[0x0aa55, 0x0aa6a]],
+  doc: "亮段 Y=#$80 门控（表项 4）：bit2 或 $E6 在 [$20,$E8) 之外 → A=#$23/Y=#$80。",
+};
+// $AA6A：发记录头 + $AC70[$0432] 项 + 两枚 $AAEC 半字节组 + 零填充。
+const bar_emit_t23_y80 = {
+  name: "bar_emit_t23_y80",
+  entryPhys: 0x0aa6a,
+  spans: [[0x0aa6a, 0x0aae1]],
+  doc: "发记录头/#$F2+查表 $AC70[$0432]/JSR $AAEC×2/$AC7B 填零；$34<0 走 $AAE1 表 11 字节。",
+};
+// $AAEC：从记录 $0486..$0488,y 取 24 位入 $19:$1A:$1B，计数 $1C=#$07。
+const bar_nibbles_load = {
+  name: "bar_nibbles_load",
+  entryPhys: 0x0aaec,
+  spans: [[0x0aaec, 0x0aaff]],
+  doc: "记录 $0486..$0488,y → $19:$1A:$1B，$1C=#$07，落穿半字节环。",
+};
+// $AAFF：半字节环：$1C 递减到 0 则 RTS，否则跳尾段发一枚半字节。
+const bar_nibbles_loop = {
+  name: "bar_nibbles_loop",
+  entryPhys: 0x0aaff,
+  spans: [[0x0aaff, 0x0ab04]],
+  doc: "$1C--；非 0 → JMP 尾段发字节；归 0 RTS（$AB01 BNE 前跳 $AB04）。",
+};
+// $AB04：取 $1B 低 4 位查 $AC71 发一字节，JSR 已证 rot24_left_by_y 左旋，
+// 尾 JMP $AAFF 回环（rot24 区间不属本例程，故用双 span 绕开）。
+const bar_nibbles_tail = {
+  name: "bar_nibbles_tail",
+  entryPhys: 0x0ab04,
+  spans: [[0x0ab04, 0x0ab12], [0x0ab1b, 0x0ab1c]],
+  doc: "$1B 低 4 位查 $AC71 发字节 + JSR $AB12 左旋 24 位 + JMP $AAFF 回环。",
+};
+// $AB1E：门控段 Y=#$A0（表项 5）：bit2 或 $E6<$28 发射。
+const bar_gate_t23_ya0 = {
+  name: "bar_gate_t23_ya0",
+  entryPhys: 0x0ab1e,
+  spans: [[0x0ab1e, 0x0ab2e]],
+  doc: "亮段 Y=#$A0 门控（表项 5）：bit2 或 $E6<$28 → A=#$23/Y=#$A0。",
+};
+// $AB2E：置 $29:$2A=#$AB43 后 JSR $AC83 拷 32 字节。
+const bar_emit_t23_ya0 = {
+  name: "bar_emit_t23_ya0",
+  entryPhys: 0x0ab2e,
+  spans: [[0x0ab2e, 0x0ab43]],
+  doc: "发记录头后置 $29:$2A=#$AB43，JSR $AC83 拷 32 字节，$05BC=X，INC $0485。",
+};
+
+// ---- 暗段（tile #$2B）六枚表项处理器：各自门控后 JMP 对应亮段发射入口 ----
+// $AB63（表项 6）：bit2=0 或 $E6>=$C8 → A=#$2B/Y=#$00，JMP $A8A9。
+const bar_gate_t2b_y00 = {
+  name: "bar_gate_t2b_y00",
+  entryPhys: 0x0ab63,
+  spans: [[0x0ab63, 0x0ab7a]],
+  doc: "暗段 Y=#$00 门控（表项 6）：!bit2 或 $E6>=$C8 → A=#$2B/Y=#$00 JMP $A8A9；否则 INC $0485。",
+};
+// $AB7A（表项 7）：!bit2 或 $E6<$08 或 $E6>=$D0 → JMP $A8CF。
+const bar_gate_t2b_y20 = {
+  name: "bar_gate_t2b_y20",
+  entryPhys: 0x0ab7a,
+  spans: [[0x0ab7a, 0x0ab95]],
+  doc: "暗段 Y=#$20 门控（表项 7）：!bit2 或 $E6<$08 或 $E6>=$D0 → A=#$2B/Y=#$20 JMP $A8CF。",
+};
+// $AB95（表项 8）：→ JMP $A947。
+const bar_gate_t2b_y40 = {
+  name: "bar_gate_t2b_y40",
+  entryPhys: 0x0ab95,
+  spans: [[0x0ab95, 0x0abb0]],
+  doc: "暗段 Y=#$40 门控（表项 8）：!bit2 或 $E6 在 [$10,$D8) 之外 → A=#$2B/Y=#$40 JMP $A947。",
+};
+// $ABB0（表项 9）：→ JMP $A9F3。
+const bar_gate_t2b_y60 = {
+  name: "bar_gate_t2b_y60",
+  entryPhys: 0x0abb0,
+  spans: [[0x0abb0, 0x0abcb]],
+  doc: "暗段 Y=#$60 门控（表项 9）：!bit2 或 $E6 在 [$18,$E0) 之外 → A=#$2B/Y=#$60 JMP $A9F3。",
+};
+// $ABCB（表项 10）：→ JMP $AA6A。
+const bar_gate_t2b_y80 = {
+  name: "bar_gate_t2b_y80",
+  entryPhys: 0x0abcb,
+  spans: [[0x0abcb, 0x0abe6]],
+  doc: "暗段 Y=#$80 门控（表项 10）：!bit2 或 $E6 在 [$20,$E8) 之外 → A=#$2B/Y=#$80 JMP $AA6A。",
+};
+// $ABE6（表项 11）：→ JMP $AB2E。
+const bar_gate_t2b_ya0 = {
+  name: "bar_gate_t2b_ya0",
+  entryPhys: 0x0abe6,
+  spans: [[0x0abe6, 0x0abfe]],
+  doc: "暗段 Y=#$A0 门控（表项 11）：!bit2 或 $E6<$28 → A=#$2B/Y=#$A0 JMP $AB2E。",
+};
+
+// $ABFE：记录头发射机——X=$05BC，写 A、Y、#$00、#$20 四字节并 X+=4，RTS。
+const record_emit_header = {
+  name: "record_emit_header",
+  entryPhys: 0x0abfe,
+  spans: [[0x0abfe, 0x0ac17]],
+  doc: "X=$05BC 起写 A/Y/#$00/#$20 四字节到 $04B1,x，X+=4 返回（全族公共头）。",
+};
+
+module.exports = makeDomain("hudstream",
+  [hud_build_kick, hud_step_dispatch,
+   bar_gate_t23_y00, bar_emit_t23_y00, bar_gate_t23_y20, bar_emit_t23_y20,
+   bar_gate_t23_y40, bar_emit_t23_y40, bar_value_emit_scaled,
+   bar_gate_t23_y60, bar_emit_t23_y60, bar_gate_t23_y80, bar_emit_t23_y80,
+   bar_nibbles_load, bar_nibbles_loop, bar_nibbles_tail,
+   bar_gate_t23_ya0, bar_emit_t23_ya0,
+   bar_gate_t2b_y00, bar_gate_t2b_y20, bar_gate_t2b_y40, bar_gate_t2b_y60,
+   bar_gate_t2b_y80, bar_gate_t2b_ya0, record_emit_header],
+  {
+    0x0a800: makeShell(()=>H.gen[0x0a800], 0x0a800, hud_build_kick.spans, "__idio_a800"),
+    0x0a85e: makeShell(()=>H.gen[0x0a85e], 0x0a85e, hud_step_dispatch.spans, "__idio_a85e"),
+    0x0a899: makeShell(()=>H.gen[0x0a899], 0x0a899, bar_gate_t23_y00.spans, "__idio_a899"),
+    0x0a8a9: makeShell(()=>H.gen[0x0a8a9], 0x0a8a9, bar_emit_t23_y00.spans, "__idio_a8a9"),
+    0x0a8ba: makeShell(()=>H.gen[0x0a8ba], 0x0a8ba, bar_gate_t23_y20.spans, "__idio_a8ba"),
+    0x0a8cf: makeShell(()=>H.gen[0x0a8cf], 0x0a8cf, bar_emit_t23_y20.spans, "__idio_a8cf"),
+    0x0a931: makeShell(()=>H.gen[0x0a931], 0x0a931, bar_gate_t23_y40.spans, "__idio_a931"),
+    0x0a947: makeShell(()=>H.gen[0x0a947], 0x0a947, bar_emit_t23_y40.spans, "__idio_a947"),
+    0x0a9a4: makeShell(()=>H.gen[0x0a9a4], 0x0a9a4, bar_value_emit_scaled.spans, "__idio_a9a4"),
+    0x0a9df: makeShell(()=>H.gen[0x0a9df], 0x0a9df, bar_gate_t23_y60.spans, "__idio_a9df"),
+    0x0a9f3: makeShell(()=>H.gen[0x0a9f3], 0x0a9f3, bar_emit_t23_y60.spans, "__idio_a9f3"),
+    0x0aa55: makeShell(()=>H.gen[0x0aa55], 0x0aa55, bar_gate_t23_y80.spans, "__idio_aa55"),
+    0x0aa6a: makeShell(()=>H.gen[0x0aa6a], 0x0aa6a, bar_emit_t23_y80.spans, "__idio_aa6a"),
+    0x0aaec: makeShell(()=>H.gen[0x0aaec], 0x0aaec, bar_nibbles_load.spans, "__idio_aaec"),
+    0x0aaff: makeShell(()=>H.gen[0x0aaff], 0x0aaff, bar_nibbles_loop.spans, "__idio_aaff"),
+    0x0ab04: makeShell(()=>H.gen[0x0ab04], 0x0ab04, bar_nibbles_tail.spans, "__idio_ab04"),
+    0x0ab1e: makeShell(()=>H.gen[0x0ab1e], 0x0ab1e, bar_gate_t23_ya0.spans, "__idio_ab1e"),
+    0x0ab2e: makeShell(()=>H.gen[0x0ab2e], 0x0ab2e, bar_emit_t23_ya0.spans, "__idio_ab2e"),
+    0x0ab63: makeShell(()=>H.gen[0x0ab63], 0x0ab63, bar_gate_t2b_y00.spans, "__idio_ab63"),
+    0x0ab7a: makeShell(()=>H.gen[0x0ab7a], 0x0ab7a, bar_gate_t2b_y20.spans, "__idio_ab7a"),
+    0x0ab95: makeShell(()=>H.gen[0x0ab95], 0x0ab95, bar_gate_t2b_y40.spans, "__idio_ab95"),
+    0x0abb0: makeShell(()=>H.gen[0x0abb0], 0x0abb0, bar_gate_t2b_y60.spans, "__idio_abb0"),
+    0x0abcb: makeShell(()=>H.gen[0x0abcb], 0x0abcb, bar_gate_t2b_y80.spans, "__idio_abcb"),
+    0x0abe6: makeShell(()=>H.gen[0x0abe6], 0x0abe6, bar_gate_t2b_ya0.spans, "__idio_abe6"),
+    0x0abfe: makeShell(()=>H.gen[0x0abfe], 0x0abfe, record_emit_header.spans, "__idio_abfe"),
+  });
+const H=module.exports;

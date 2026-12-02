@@ -226,6 +226,24 @@
   三者尾共享 JMP $EC21，该尾在已证 nmi_handler span 内，出 span 派发续跑，
   不重复登记）。全量闸门绿（134 例程 525 组）；五带全 PASS；bench 19.8s
   （哨兵 74451260 不变）；smoke ok；台账 DEBT 10139。
+- G2 第二十批 ✅（2026-12-02）：**159 例程/14 域**——新域 **hudstream**（HUD/记分板
+  记录流状态机，bank2 phys$0a800-$0ac17，本批 +25）：$A85E 步进派发（LDA #$60;
+  JSR $C000 同步 + $0485 mod #$0C → 向量表 $A881 十二项 JMPI）、$A800 重建触发、
+  亮段 tile #$23 六对门控/发射（Y=$00..$A0，带内跳入入口 $A8A9/$A8CF/$A947/
+  $A9F3/$AA6A/$AB2E 三段法切分）、暗段 tile #$2B 六枚表项处理器、$A9A4 24 位
+  缩放值发射、$AAEC/$AAFF/$AB04 半字节环（$AB1B JMP 回环=带内跳入入口；已证
+  rot24 区间用双 span 绕开）、$ABFE 公共记录头发射机。数据缝隙 $0a881-$0a899
+  （向量表）/$0a8f1-$0a931/$0a996/$0a9dc/$0aae1 不入 span。
+  全量闸门绿（159 例程 625 组）；五带全 PASS；bench 20.0s（哨兵 74451260 不变）；
+  bundle 26,998,056B smoke ok；台账 DEBT 10114。
+  新增勘察工具 `workshop/tools/survey.js`（按 phys 区间/--grep 打印编译产物里的
+  反汇编注释）；配合 phys 直方图×span 掩码标注脚本选区（先 dump 直方图再离线合并
+  两条长带，比旧的逐区重跑快得多）。
+  覆盖实测（tape_long + tape_fuzz_long 并集 4.17 亿条已执行指令）：地道例程覆盖
+  **93.80%**；未覆盖余量 2585 万条指令散在 6367 段（>=500 指令 2372 段），头部：
+  $FCE1 自旋(永久否决不计)、bank4 $8020-$875C 族、bank7 $A2EB/$A893/$AE23、
+  bank5 $8205 族、bank2 $8068 环。span 记账注意：历史有三处 mirror 重叠 41 字节
+  （$1EB19/$1FE71/$148DD），新增 span 必须与既有 span 不相交（已脚本校验）。
 - 生成链（改动后重跑顺序）：`tr_gen`（如需扩入口）→ `compile_prg` → `gen_romdata`
   → `build_bundle`（同步两处 bundle）→ §4 全套回归。
 - M4 ✅（2026-12-02）**零 .nes 工具链**：`tools/rom_image.js` 从 gen 表重建逐位相同 ROM

@@ -180,4 +180,32 @@
 #   PROVEN frame_handler_f0       $EB6E phys$1eb6e  idiom/interrupts.js（$F0 标志帧处理）
 #   PROVEN far_state_handler      $EB9B phys$1eb9b  idiom/interrupts.js（远状态保存/恢复）
 #   PROVEN frame_mode_tail        $EBB9 phys$1ebb9  idiom/interrupts.js（模式尾段，尾共享已证 $EC21）
-DEBT REMAINING 10139-blocks PENDING-G2   # 已划掉 134 例程（entities 53 + timing 6 + sprites 3 + math 3 + tables 3 + banking 11 + input 1 + ppu 10 + camera 1 + conditions 4 + interrupts 6 + attrstream 21 + cmdstream 12，见上）
+# 已证例程（stage-2 全绿，2026-12-02 第二十批，HUD 记录流状态机整族 bank2
+#   phys$0a800-$0ac17；$A881 向量表/$A996/$A9DC/$AAE1 表与 $0a8f1-$0a931 缝隙为数据；
+#   $0ab12-$0ab1b 属已证 math/rot24_left_by_y，bar_nibbles_tail 以双 span 绕开）：
+#   PROVEN hud_build_kick           $A800 phys$0a800  idiom/hudstream.js
+#   PROVEN hud_step_dispatch        $A85E phys$0a85e  idiom/hudstream.js
+#   PROVEN bar_gate_t23_y00         $A899 phys$0a899  idiom/hudstream.js
+#   PROVEN bar_emit_t23_y00         $A8A9 phys$0a8a9  idiom/hudstream.js
+#   PROVEN bar_gate_t23_y20         $A8BA phys$0a8ba  idiom/hudstream.js
+#   PROVEN bar_emit_t23_y20         $A8CF phys$0a8cf  idiom/hudstream.js
+#   PROVEN bar_gate_t23_y40         $A931 phys$0a931  idiom/hudstream.js
+#   PROVEN bar_emit_t23_y40         $A947 phys$0a947  idiom/hudstream.js
+#   PROVEN bar_value_emit_scaled    $A9A4 phys$0a9a4  idiom/hudstream.js
+#   PROVEN bar_gate_t23_y60         $A9DF phys$0a9df  idiom/hudstream.js
+#   PROVEN bar_emit_t23_y60         $A9F3 phys$0a9f3  idiom/hudstream.js
+#   PROVEN bar_gate_t23_y80         $AA55 phys$0aa55  idiom/hudstream.js
+#   PROVEN bar_emit_t23_y80         $AA6A phys$0aa6a  idiom/hudstream.js
+#   PROVEN bar_nibbles_load         $AAEC phys$0aaec  idiom/hudstream.js
+#   PROVEN bar_nibbles_loop         $AAFF phys$0aaff  idiom/hudstream.js
+#   PROVEN bar_nibbles_tail         $AB04 phys$0ab04  idiom/hudstream.js
+#   PROVEN bar_gate_t23_ya0         $AB1E phys$0ab1e  idiom/hudstream.js
+#   PROVEN bar_emit_t23_ya0         $AB2E phys$0ab2e  idiom/hudstream.js
+#   PROVEN bar_gate_t2b_y00         $AB63 phys$0ab63  idiom/hudstream.js
+#   PROVEN bar_gate_t2b_y20         $AB7A phys$0ab7a  idiom/hudstream.js
+#   PROVEN bar_gate_t2b_y40         $AB95 phys$0ab95  idiom/hudstream.js
+#   PROVEN bar_gate_t2b_y60         $ABB0 phys$0abb0  idiom/hudstream.js
+#   PROVEN bar_gate_t2b_y80         $ABCB phys$0abcb  idiom/hudstream.js
+#   PROVEN bar_gate_t2b_ya0         $ABE6 phys$0abe6  idiom/hudstream.js
+#   PROVEN record_emit_header       $ABFE phys$0abfe  idiom/hudstream.js
+DEBT REMAINING 10114-blocks PENDING-G2   # 已划掉 159 例程（entities 53 + timing 6 + sprites 3 + math 3 + tables 3 + banking 11 + input 1 + ppu 10 + camera 1 + conditions 4 + interrupts 6 + attrstream 21 + cmdstream 12 + hudstream 25，见上）
