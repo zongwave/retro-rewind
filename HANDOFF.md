@@ -41,6 +41,15 @@
   对 jsnes oracle：idle 3000 / script 3600 / fuzz 3600 / long 20000 / fuzz_long 20000
   全部逐帧 CPU 状态+帧缓冲 0px 差异；`compile_diff`（编译 vs 裸解释器逐指令含 dataBus）
   600 帧 + script 3600 + long 20000 零分歧。浏览器页面状态与 node 逐帧 RAM-hash 全等。
+- **覆盖完备化 ✅（2026-12-02，修 $8D49 卡死）**：浏览器实玩在 pc=$8D49（无标签续块，
+  RTS 返回点类）抛"无编译产物"。两层修复：① `tools/fuzz_entries.js`（解释器+随机输入
+  采集 pc≥$8000 执行起点）6×24000 帧回灌 1585 个未覆盖入口→tr_gen/compile_prg 重编译；
+  ② compile_prg 新增**全 PRG 兜底桩**：每个非入口字节编成单指令桩函数（编译期解码、
+  字面量操作数、不进抹零区间），131072 函数=128K 地址 100% 覆盖——派发缺口静态归零，
+  不再依赖 fuzz 碰运气。bundle 7.6→26.9MB。
+  验证：五带 --compiled 全 PASS（fuzz_long 205,564,344 指令 0px）+ compile_diff 600 零分歧
+  + 3 个全新种子×30000 帧编译版 fuzz 零缺口 + 页面 4.2s 加载、0 个 .nes 请求、无错误条。
+  桩函数是"永不执行的兜底"（真 ROM 不会把数据当代码跑）；数据区字节仍原样保留在镜像。
 - G2 ⏸ 地道层未做，全额挂账 `doubledragon_asm/tools/equivalence-debt.txt`；
   下一步：挑例程组做用途命名改写 + 建 `tools/routine_equiv.js` 单例程闸门。
 - 生成链（改动后重跑顺序）：`tr_gen`（如需扩入口）→ `compile_prg` → `gen_romdata`
