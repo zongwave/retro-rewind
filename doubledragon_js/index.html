@@ -33,13 +33,18 @@
   addEventListener("keyup",e=>{ const b=map[e.code]; if(b){bits&=~b[1]; e.preventDefault();} });
   const fEl=document.getElementById("f"), fpsEl=document.getElementById("fps");
   let last=performance.now(), acc=0, frames=0, fpsT=last;
+  let dead=false;
   function loop(now){
+    if(dead) return;
     requestAnimationFrame(loop);
     acc+=now-last; last=now;
     if(acc>250) acc=16.67;
     while(acc>=16.667){
       const drv=(typeof window.__drive==="function")?window.__drive(frames):bits;
-      m.bus.setButtons(1,drv|0); m.frame(); frames++;
+      try{ m.bus.setButtons(1,drv|0); m.frame(); }catch(e){
+        dead=true; fEl.innerHTML='<span style="color:#f66">引擎停止：'+e.message+
+          '（编译覆盖缺口，请把复现操作反馈给开发者）</span>'; return; }
+      frames++;
       acc-=16.667;
       const buf=m.video(); const d=img.data;
       for(let i=0,p=0;i<256*240;i++,p+=4){ const v=buf[i]; d[p]=v&255; d[p+1]=(v>>8)&255; d[p+2]=(v>>16)&255; d[p+3]=255; }

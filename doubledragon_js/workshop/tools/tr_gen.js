@@ -7,7 +7,7 @@
  * A block runs from an entry label until (and including) a control-flow
  * terminator, a data byte, another label, or the end of the bank. */
 const fs=require("fs"), path=require("path");
-const ASM=path.join(__dirname,"../../../_tools/dd2-1to1/asm");
+const ASM=path.join(__dirname,"../../../../_tools/dd2-1to1/asm");
 const src=fs.readFileSync(path.join(__dirname,"../core/cpu/mos6502.js"),"utf8");
 const T=src.match(/const SPEC=`([\s\S]*?)`;/)[1].split(/\n/).flatMap(r=>r.trim().split(/\s+/)).filter(Boolean);
 if(T.length!==256) throw new Error("SPEC len "+T.length);

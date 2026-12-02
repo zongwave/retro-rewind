@@ -38120,6 +38120,48 @@ M[35371]=function L8A2B(c){
   c.edge();
 };
 
+// — E8A51 @$8A51 (phys $08A51) — A6 19 LDX $19
+M[35409]=function E8A51(c){
+  c.fetchConst(0xA6);
+  { const ea=c.fetchConst(0x19);const v=c.read(ea); c.x=v; c.nz(v); }
+  c.edge();
+};
+
+// — E8A53 @$8A53 (phys $08A53) — A9 C0 LDA #$C0
+M[35411]=function E8A53(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0xC0); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E8A55 @$8A55 (phys $08A55) — 9D CC 03 STA $03CC,x
+M[35413]=function E8A55(c){
+  c.fetchConst(0x9D);
+  { const elo=c.fetchConst(0xCC), ehi=c.fetchConst(0x3);const eb=(ehi<<8)|elo, ea=(eb+c.x)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))||true) c.read((eb&0xFF00)|(ea&0xFF)); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E8A58 @$8A58 (phys $08A58) — A9 00 LDA #$00
+M[35416]=function E8A58(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0x0); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E8A5A @$8A5A (phys $08A5A) — 95 43 STA $43,x
+M[35418]=function E8A5A(c){
+  c.fetchConst(0x95);
+  { const eb=c.fetchConst(0x43); c.read(eb); const ea=(eb+c.x)&0xFF; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E8A5C @$8A5C (phys $08A5C) — 60 RTS 
+M[35420]=function E8A5C(c){
+  c.fetchConst(0x60);
+  { c.readConst(c.pc,0xB5); c.read(0x100|c.sp); const lo=c.pull(),hi=c.pull(); c.pc=((hi<<8)|lo); c.read(c.pc); c.pc=(c.pc+1)&0xFFFF; }
+  c.edge();
+};
+
 // — E8A5D @$8A5D (phys $08A5D) — B5 43 LDA $43,x
 M[35421]=function E8A5D(c){
   c.fetchConst(0xB5);
@@ -174770,6 +174812,20 @@ M[119096]=function ED138(c){
   c.edge();
 };
 
+// — ED140 @$D140 (phys $1D140) — A2 01 LDX #$01
+M[119104]=function ED140(c){
+  c.fetchConst(0xA2);
+  { const v=c.fetchConst(0x1); c.x=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED142 @$D142 (phys $1D142) — A0 01 LDY #$01
+M[119106]=function ED142(c){
+  c.fetchConst(0xA0);
+  { const v=c.fetchConst(0x1); c.y=v; c.nz(v); }
+  c.edge();
+};
+
 // — LD144 @$D144 (phys $1D144) — BD 3C 00 LDA $003C,x
 M[119108]=function LD144(c){
   c.fetchConst(0xBD);
@@ -177532,6 +177588,741 @@ M[119874]=function ED442(c){
 M[119877]=function LD445(c){
   c.fetchConst(0x60);
   { c.readConst(c.pc,0x66); c.read(0x100|c.sp); const lo=c.pull(),hi=c.pull(); c.pc=((hi<<8)|lo); c.read(c.pc); c.pc=(c.pc+1)&0xFFFF; }
+  c.edge();
+};
+
+// — ED466 @$D466 (phys $1D466) — A0 01 LDY #$01
+M[119910]=function ED466(c){
+  c.fetchConst(0xA0);
+  { const v=c.fetchConst(0x1); c.y=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED468 @$D468 (phys $1D468) — B1 2D LDA ($2D),y
+M[119912]=function ED468(c){
+  c.fetchConst(0xB1);
+  { const ez=c.fetchConst(0x2D); const elo=c.read(ez), ehi=c.read((ez+1)&0xFF);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED46A @$D46A (phys $1D46A) — 85 21 STA $21
+M[119914]=function ED46A(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x21); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — ED46C @$D46C (phys $1D46C) — C8 INY 
+M[119916]=function ED46C(c){
+  c.fetchConst(0xC8);
+  { c.readConst(c.pc,0xB1); c.y=(c.y+1)&0xFF; c.nz(c.y); }
+  c.edge();
+};
+
+// — ED46D @$D46D (phys $1D46D) — B1 2D LDA ($2D),y
+M[119917]=function ED46D(c){
+  c.fetchConst(0xB1);
+  { const ez=c.fetchConst(0x2D); const elo=c.read(ez), ehi=c.read((ez+1)&0xFF);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED46F @$D46F (phys $1D46F) — 85 22 STA $22
+M[119919]=function ED46F(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x22); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — ED471 @$D471 (phys $1D471) — A0 07 LDY #$07
+M[119921]=function ED471(c){
+  c.fetchConst(0xA0);
+  { const v=c.fetchConst(0x7); c.y=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED473 @$D473 (phys $1D473) — B1 2D LDA ($2D),y
+M[119923]=function ED473(c){
+  c.fetchConst(0xB1);
+  { const ez=c.fetchConst(0x2D); const elo=c.read(ez), ehi=c.read((ez+1)&0xFF);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED475 @$D475 (phys $1D475) — 85 23 STA $23
+M[119925]=function ED475(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x23); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — ED477 @$D477 (phys $1D477) — C8 INY 
+M[119927]=function ED477(c){
+  c.fetchConst(0xC8);
+  { c.readConst(c.pc,0xB1); c.y=(c.y+1)&0xFF; c.nz(c.y); }
+  c.edge();
+};
+
+// — ED478 @$D478 (phys $1D478) — B1 2D LDA ($2D),y
+M[119928]=function ED478(c){
+  c.fetchConst(0xB1);
+  { const ez=c.fetchConst(0x2D); const elo=c.read(ez), ehi=c.read((ez+1)&0xFF);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED47A @$D47A (phys $1D47A) — 85 24 STA $24
+M[119930]=function ED47A(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x24); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — ED47C @$D47C (phys $1D47C) — 4C 9D D5 JMP $D59D
+M[119932]=function ED47C(c){
+  c.fetchConst(0x4C);
+  { const jlo=c.fetchConst(0x9D),jhi=c.fetchConst(0xD5); c.pc=(jhi<<8)|jlo; }
+  c.edge();
+};
+
+// — ED4AC @$D4AC (phys $1D4AC) — A0 01 LDY #$01
+M[119980]=function ED4AC(c){
+  c.fetchConst(0xA0);
+  { const v=c.fetchConst(0x1); c.y=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED4AE @$D4AE (phys $1D4AE) — B1 2D LDA ($2D),y
+M[119982]=function ED4AE(c){
+  c.fetchConst(0xB1);
+  { const ez=c.fetchConst(0x2D); const elo=c.read(ez), ehi=c.read((ez+1)&0xFF);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED4B0 @$D4B0 (phys $1D4B0) — 85 21 STA $21
+M[119984]=function ED4B0(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x21); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — ED4B2 @$D4B2 (phys $1D4B2) — C8 INY 
+M[119986]=function ED4B2(c){
+  c.fetchConst(0xC8);
+  { c.readConst(c.pc,0xB1); c.y=(c.y+1)&0xFF; c.nz(c.y); }
+  c.edge();
+};
+
+// — ED4B3 @$D4B3 (phys $1D4B3) — B1 2D LDA ($2D),y
+M[119987]=function ED4B3(c){
+  c.fetchConst(0xB1);
+  { const ez=c.fetchConst(0x2D); const elo=c.read(ez), ehi=c.read((ez+1)&0xFF);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED4B5 @$D4B5 (phys $1D4B5) — 85 22 STA $22
+M[119989]=function ED4B5(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x22); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — ED4B7 @$D4B7 (phys $1D4B7) — A0 07 LDY #$07
+M[119991]=function ED4B7(c){
+  c.fetchConst(0xA0);
+  { const v=c.fetchConst(0x7); c.y=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED4B9 @$D4B9 (phys $1D4B9) — B1 2D LDA ($2D),y
+M[119993]=function ED4B9(c){
+  c.fetchConst(0xB1);
+  { const ez=c.fetchConst(0x2D); const elo=c.read(ez), ehi=c.read((ez+1)&0xFF);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED4BB @$D4BB (phys $1D4BB) — 38 SEC 
+M[119995]=function ED4BB(c){
+  c.fetchConst(0x38);
+  { c.readConst(c.pc,0xE5); c.c=1; }
+  c.edge();
+};
+
+// — ED4BC @$D4BC (phys $1D4BC) — E5 1F SBC $1F
+M[119996]=function ED4BC(c){
+  c.fetchConst(0xE5);
+  { const ea=c.fetchConst(0x1F);const v=c.read(ea); c.sbc(v); }
+  c.edge();
+};
+
+// — ED4BE @$D4BE (phys $1D4BE) — 85 23 STA $23
+M[119998]=function ED4BE(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x23); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — ED4C0 @$D4C0 (phys $1D4C0) — C8 INY 
+M[120000]=function ED4C0(c){
+  c.fetchConst(0xC8);
+  { c.readConst(c.pc,0xB1); c.y=(c.y+1)&0xFF; c.nz(c.y); }
+  c.edge();
+};
+
+// — ED4C1 @$D4C1 (phys $1D4C1) — B1 2D LDA ($2D),y
+M[120001]=function ED4C1(c){
+  c.fetchConst(0xB1);
+  { const ez=c.fetchConst(0x2D); const elo=c.read(ez), ehi=c.read((ez+1)&0xFF);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED4C3 @$D4C3 (phys $1D4C3) — E5 20 SBC $20
+M[120003]=function ED4C3(c){
+  c.fetchConst(0xE5);
+  { const ea=c.fetchConst(0x20);const v=c.read(ea); c.sbc(v); }
+  c.edge();
+};
+
+// — ED4C5 @$D4C5 (phys $1D4C5) — 85 24 STA $24
+M[120005]=function ED4C5(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x24); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — ED4C7 @$D4C7 (phys $1D4C7) — 88 DEY 
+M[120007]=function ED4C7(c){
+  c.fetchConst(0x88);
+  { c.readConst(c.pc,0xB1); c.y=(c.y-1)&0xFF; c.nz(c.y); }
+  c.edge();
+};
+
+// — ED4C8 @$D4C8 (phys $1D4C8) — B1 2D LDA ($2D),y
+M[120008]=function ED4C8(c){
+  c.fetchConst(0xB1);
+  { const ez=c.fetchConst(0x2D); const elo=c.read(ez), ehi=c.read((ez+1)&0xFF);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED4CA @$D4CA (phys $1D4CA) — 38 SEC 
+M[120010]=function ED4CA(c){
+  c.fetchConst(0x38);
+  { c.readConst(c.pc,0xE5); c.c=1; }
+  c.edge();
+};
+
+// — ED4CB @$D4CB (phys $1D4CB) — E5 21 SBC $21
+M[120011]=function ED4CB(c){
+  c.fetchConst(0xE5);
+  { const ea=c.fetchConst(0x21);const v=c.read(ea); c.sbc(v); }
+  c.edge();
+};
+
+// — ED4CD @$D4CD (phys $1D4CD) — 85 1D STA $1D
+M[120013]=function ED4CD(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x1D); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — ED4CF @$D4CF (phys $1D4CF) — C8 INY 
+M[120015]=function ED4CF(c){
+  c.fetchConst(0xC8);
+  { c.readConst(c.pc,0xB1); c.y=(c.y+1)&0xFF; c.nz(c.y); }
+  c.edge();
+};
+
+// — ED4D0 @$D4D0 (phys $1D4D0) — B1 2D LDA ($2D),y
+M[120016]=function ED4D0(c){
+  c.fetchConst(0xB1);
+  { const ez=c.fetchConst(0x2D); const elo=c.read(ez), ehi=c.read((ez+1)&0xFF);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED4D2 @$D4D2 (phys $1D4D2) — E5 22 SBC $22
+M[120018]=function ED4D2(c){
+  c.fetchConst(0xE5);
+  { const ea=c.fetchConst(0x22);const v=c.read(ea); c.sbc(v); }
+  c.edge();
+};
+
+// — ED4D4 @$D4D4 (phys $1D4D4) — 85 1E STA $1E
+M[120020]=function ED4D4(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x1E); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — ED4D6 @$D4D6 (phys $1D4D6) — 4C 9D D5 JMP $D59D
+M[120022]=function ED4D6(c){
+  c.fetchConst(0x4C);
+  { const jlo=c.fetchConst(0x9D),jhi=c.fetchConst(0xD5); c.pc=(jhi<<8)|jlo; }
+  c.edge();
+};
+
+// — ED4D9 @$D4D9 (phys $1D4D9) — A0 07 LDY #$07
+M[120025]=function ED4D9(c){
+  c.fetchConst(0xA0);
+  { const v=c.fetchConst(0x7); c.y=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED4DB @$D4DB (phys $1D4DB) — B1 2D LDA ($2D),y
+M[120027]=function ED4DB(c){
+  c.fetchConst(0xB1);
+  { const ez=c.fetchConst(0x2D); const elo=c.read(ez), ehi=c.read((ez+1)&0xFF);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED4DD @$D4DD (phys $1D4DD) — 85 1D STA $1D
+M[120029]=function ED4DD(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x1D); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — ED4DF @$D4DF (phys $1D4DF) — C8 INY 
+M[120031]=function ED4DF(c){
+  c.fetchConst(0xC8);
+  { c.readConst(c.pc,0xB1); c.y=(c.y+1)&0xFF; c.nz(c.y); }
+  c.edge();
+};
+
+// — ED4E0 @$D4E0 (phys $1D4E0) — B1 2D LDA ($2D),y
+M[120032]=function ED4E0(c){
+  c.fetchConst(0xB1);
+  { const ez=c.fetchConst(0x2D); const elo=c.read(ez), ehi=c.read((ez+1)&0xFF);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED4E2 @$D4E2 (phys $1D4E2) — 85 1E STA $1E
+M[120034]=function ED4E2(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x1E); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — ED4E4 @$D4E4 (phys $1D4E4) — 4C 9D D5 JMP $D59D
+M[120036]=function ED4E4(c){
+  c.fetchConst(0x4C);
+  { const jlo=c.fetchConst(0x9D),jhi=c.fetchConst(0xD5); c.pc=(jhi<<8)|jlo; }
+  c.edge();
+};
+
+// — ED4E7 @$D4E7 (phys $1D4E7) — A0 01 LDY #$01
+M[120039]=function ED4E7(c){
+  c.fetchConst(0xA0);
+  { const v=c.fetchConst(0x1); c.y=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED4E9 @$D4E9 (phys $1D4E9) — B1 2D LDA ($2D),y
+M[120041]=function ED4E9(c){
+  c.fetchConst(0xB1);
+  { const ez=c.fetchConst(0x2D); const elo=c.read(ez), ehi=c.read((ez+1)&0xFF);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED4EB @$D4EB (phys $1D4EB) — 18 CLC 
+M[120043]=function ED4EB(c){
+  c.fetchConst(0x18);
+  { c.readConst(c.pc,0x65); c.c=0; }
+  c.edge();
+};
+
+// — ED4EC @$D4EC (phys $1D4EC) — 65 1F ADC $1F
+M[120044]=function ED4EC(c){
+  c.fetchConst(0x65);
+  { const ea=c.fetchConst(0x1F);const v=c.read(ea); c.adc(v); }
+  c.edge();
+};
+
+// — ED4EE @$D4EE (phys $1D4EE) — 85 21 STA $21
+M[120046]=function ED4EE(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x21); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — ED4F0 @$D4F0 (phys $1D4F0) — C8 INY 
+M[120048]=function ED4F0(c){
+  c.fetchConst(0xC8);
+  { c.readConst(c.pc,0xB1); c.y=(c.y+1)&0xFF; c.nz(c.y); }
+  c.edge();
+};
+
+// — ED4F1 @$D4F1 (phys $1D4F1) — B1 2D LDA ($2D),y
+M[120049]=function ED4F1(c){
+  c.fetchConst(0xB1);
+  { const ez=c.fetchConst(0x2D); const elo=c.read(ez), ehi=c.read((ez+1)&0xFF);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED4F3 @$D4F3 (phys $1D4F3) — 65 20 ADC $20
+M[120051]=function ED4F3(c){
+  c.fetchConst(0x65);
+  { const ea=c.fetchConst(0x20);const v=c.read(ea); c.adc(v); }
+  c.edge();
+};
+
+// — ED4F5 @$D4F5 (phys $1D4F5) — 85 22 STA $22
+M[120053]=function ED4F5(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x22); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — ED4F7 @$D4F7 (phys $1D4F7) — A0 07 LDY #$07
+M[120055]=function ED4F7(c){
+  c.fetchConst(0xA0);
+  { const v=c.fetchConst(0x7); c.y=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED4F9 @$D4F9 (phys $1D4F9) — B1 2D LDA ($2D),y
+M[120057]=function ED4F9(c){
+  c.fetchConst(0xB1);
+  { const ez=c.fetchConst(0x2D); const elo=c.read(ez), ehi=c.read((ez+1)&0xFF);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED4FB @$D4FB (phys $1D4FB) — 85 23 STA $23
+M[120059]=function ED4FB(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x23); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — ED4FD @$D4FD (phys $1D4FD) — C8 INY 
+M[120061]=function ED4FD(c){
+  c.fetchConst(0xC8);
+  { c.readConst(c.pc,0xB1); c.y=(c.y+1)&0xFF; c.nz(c.y); }
+  c.edge();
+};
+
+// — ED4FE @$D4FE (phys $1D4FE) — B1 2D LDA ($2D),y
+M[120062]=function ED4FE(c){
+  c.fetchConst(0xB1);
+  { const ez=c.fetchConst(0x2D); const elo=c.read(ez), ehi=c.read((ez+1)&0xFF);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED500 @$D500 (phys $1D500) — 85 24 STA $24
+M[120064]=function ED500(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x24); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — ED502 @$D502 (phys $1D502) — A0 01 LDY #$01
+M[120066]=function ED502(c){
+  c.fetchConst(0xA0);
+  { const v=c.fetchConst(0x1); c.y=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED504 @$D504 (phys $1D504) — A5 23 LDA $23
+M[120068]=function ED504(c){
+  c.fetchConst(0xA5);
+  { const ea=c.fetchConst(0x23);const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED506 @$D506 (phys $1D506) — 38 SEC 
+M[120070]=function ED506(c){
+  c.fetchConst(0x38);
+  { c.readConst(c.pc,0xF1); c.c=1; }
+  c.edge();
+};
+
+// — ED507 @$D507 (phys $1D507) — F1 2D SBC ($2D),y
+M[120071]=function ED507(c){
+  c.fetchConst(0xF1);
+  { const ez=c.fetchConst(0x2D); const elo=c.read(ez), ehi=c.read((ez+1)&0xFF);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.sbc(v); }
+  c.edge();
+};
+
+// — ED509 @$D509 (phys $1D509) — 85 1D STA $1D
+M[120073]=function ED509(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x1D); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — ED50B @$D50B (phys $1D50B) — C8 INY 
+M[120075]=function ED50B(c){
+  c.fetchConst(0xC8);
+  { c.readConst(c.pc,0xA5); c.y=(c.y+1)&0xFF; c.nz(c.y); }
+  c.edge();
+};
+
+// — ED50C @$D50C (phys $1D50C) — A5 24 LDA $24
+M[120076]=function ED50C(c){
+  c.fetchConst(0xA5);
+  { const ea=c.fetchConst(0x24);const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED50E @$D50E (phys $1D50E) — F1 2D SBC ($2D),y
+M[120078]=function ED50E(c){
+  c.fetchConst(0xF1);
+  { const ez=c.fetchConst(0x2D); const elo=c.read(ez), ehi=c.read((ez+1)&0xFF);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.sbc(v); }
+  c.edge();
+};
+
+// — ED510 @$D510 (phys $1D510) — 85 1E STA $1E
+M[120080]=function ED510(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x1E); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — ED512 @$D512 (phys $1D512) — 4C 9D D5 JMP $D59D
+M[120082]=function ED512(c){
+  c.fetchConst(0x4C);
+  { const jlo=c.fetchConst(0x9D),jhi=c.fetchConst(0xD5); c.pc=(jhi<<8)|jlo; }
+  c.edge();
+};
+
+// — ED538 @$D538 (phys $1D538) — A0 01 LDY #$01
+M[120120]=function ED538(c){
+  c.fetchConst(0xA0);
+  { const v=c.fetchConst(0x1); c.y=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED53A @$D53A (phys $1D53A) — B1 2D LDA ($2D),y
+M[120122]=function ED53A(c){
+  c.fetchConst(0xB1);
+  { const ez=c.fetchConst(0x2D); const elo=c.read(ez), ehi=c.read((ez+1)&0xFF);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED53C @$D53C (phys $1D53C) — 38 SEC 
+M[120124]=function ED53C(c){
+  c.fetchConst(0x38);
+  { c.readConst(c.pc,0xE5); c.c=1; }
+  c.edge();
+};
+
+// — ED53D @$D53D (phys $1D53D) — E5 1D SBC $1D
+M[120125]=function ED53D(c){
+  c.fetchConst(0xE5);
+  { const ea=c.fetchConst(0x1D);const v=c.read(ea); c.sbc(v); }
+  c.edge();
+};
+
+// — ED53F @$D53F (phys $1D53F) — 85 21 STA $21
+M[120127]=function ED53F(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x21); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — ED541 @$D541 (phys $1D541) — C8 INY 
+M[120129]=function ED541(c){
+  c.fetchConst(0xC8);
+  { c.readConst(c.pc,0xB1); c.y=(c.y+1)&0xFF; c.nz(c.y); }
+  c.edge();
+};
+
+// — ED542 @$D542 (phys $1D542) — B1 2D LDA ($2D),y
+M[120130]=function ED542(c){
+  c.fetchConst(0xB1);
+  { const ez=c.fetchConst(0x2D); const elo=c.read(ez), ehi=c.read((ez+1)&0xFF);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED544 @$D544 (phys $1D544) — E5 1E SBC $1E
+M[120132]=function ED544(c){
+  c.fetchConst(0xE5);
+  { const ea=c.fetchConst(0x1E);const v=c.read(ea); c.sbc(v); }
+  c.edge();
+};
+
+// — ED546 @$D546 (phys $1D546) — 85 22 STA $22
+M[120134]=function ED546(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x22); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — ED548 @$D548 (phys $1D548) — A0 07 LDY #$07
+M[120136]=function ED548(c){
+  c.fetchConst(0xA0);
+  { const v=c.fetchConst(0x7); c.y=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED54A @$D54A (phys $1D54A) — B1 2D LDA ($2D),y
+M[120138]=function ED54A(c){
+  c.fetchConst(0xB1);
+  { const ez=c.fetchConst(0x2D); const elo=c.read(ez), ehi=c.read((ez+1)&0xFF);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED54C @$D54C (phys $1D54C) — 85 23 STA $23
+M[120140]=function ED54C(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x23); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — ED54E @$D54E (phys $1D54E) — B1 2D LDA ($2D),y
+M[120142]=function ED54E(c){
+  c.fetchConst(0xB1);
+  { const ez=c.fetchConst(0x2D); const elo=c.read(ez), ehi=c.read((ez+1)&0xFF);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED550 @$D550 (phys $1D550) — 85 23 STA $23
+M[120144]=function ED550(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x23); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — ED552 @$D552 (phys $1D552) — 4C 9D D5 JMP $D59D
+M[120146]=function ED552(c){
+  c.fetchConst(0x4C);
+  { const jlo=c.fetchConst(0x9D),jhi=c.fetchConst(0xD5); c.pc=(jhi<<8)|jlo; }
+  c.edge();
+};
+
+// — ED578 @$D578 (phys $1D578) — A0 01 LDY #$01
+M[120184]=function ED578(c){
+  c.fetchConst(0xA0);
+  { const v=c.fetchConst(0x1); c.y=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED57A @$D57A (phys $1D57A) — B1 2D LDA ($2D),y
+M[120186]=function ED57A(c){
+  c.fetchConst(0xB1);
+  { const ez=c.fetchConst(0x2D); const elo=c.read(ez), ehi=c.read((ez+1)&0xFF);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED57C @$D57C (phys $1D57C) — 85 1F STA $1F
+M[120188]=function ED57C(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x1F); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — ED57E @$D57E (phys $1D57E) — C8 INY 
+M[120190]=function ED57E(c){
+  c.fetchConst(0xC8);
+  { c.readConst(c.pc,0xB1); c.y=(c.y+1)&0xFF; c.nz(c.y); }
+  c.edge();
+};
+
+// — ED57F @$D57F (phys $1D57F) — B1 2D LDA ($2D),y
+M[120191]=function ED57F(c){
+  c.fetchConst(0xB1);
+  { const ez=c.fetchConst(0x2D); const elo=c.read(ez), ehi=c.read((ez+1)&0xFF);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED581 @$D581 (phys $1D581) — 85 20 STA $20
+M[120193]=function ED581(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x20); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — ED583 @$D583 (phys $1D583) — 60 RTS 
+M[120195]=function ED583(c){
+  c.fetchConst(0x60);
+  { c.readConst(c.pc,0xA0); c.read(0x100|c.sp); const lo=c.pull(),hi=c.pull(); c.pc=((hi<<8)|lo); c.read(c.pc); c.pc=(c.pc+1)&0xFFFF; }
+  c.edge();
+};
+
+// — ED584 @$D584 (phys $1D584) — A0 01 LDY #$01
+M[120196]=function ED584(c){
+  c.fetchConst(0xA0);
+  { const v=c.fetchConst(0x1); c.y=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED586 @$D586 (phys $1D586) — B1 2D LDA ($2D),y
+M[120198]=function ED586(c){
+  c.fetchConst(0xB1);
+  { const ez=c.fetchConst(0x2D); const elo=c.read(ez), ehi=c.read((ez+1)&0xFF);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED588 @$D588 (phys $1D588) — 85 1F STA $1F
+M[120200]=function ED588(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x1F); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — ED58A @$D58A (phys $1D58A) — C8 INY 
+M[120202]=function ED58A(c){
+  c.fetchConst(0xC8);
+  { c.readConst(c.pc,0xB1); c.y=(c.y+1)&0xFF; c.nz(c.y); }
+  c.edge();
+};
+
+// — ED58B @$D58B (phys $1D58B) — B1 2D LDA ($2D),y
+M[120203]=function ED58B(c){
+  c.fetchConst(0xB1);
+  { const ez=c.fetchConst(0x2D); const elo=c.read(ez), ehi=c.read((ez+1)&0xFF);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED58D @$D58D (phys $1D58D) — 85 20 STA $20
+M[120205]=function ED58D(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x20); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — ED58F @$D58F (phys $1D58F) — A0 07 LDY #$07
+M[120207]=function ED58F(c){
+  c.fetchConst(0xA0);
+  { const v=c.fetchConst(0x7); c.y=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED591 @$D591 (phys $1D591) — B1 2D LDA ($2D),y
+M[120209]=function ED591(c){
+  c.fetchConst(0xB1);
+  { const ez=c.fetchConst(0x2D); const elo=c.read(ez), ehi=c.read((ez+1)&0xFF);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED593 @$D593 (phys $1D593) — 85 1D STA $1D
+M[120211]=function ED593(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x1D); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — ED595 @$D595 (phys $1D595) — C8 INY 
+M[120213]=function ED595(c){
+  c.fetchConst(0xC8);
+  { c.readConst(c.pc,0xB1); c.y=(c.y+1)&0xFF; c.nz(c.y); }
+  c.edge();
+};
+
+// — ED596 @$D596 (phys $1D596) — B1 2D LDA ($2D),y
+M[120214]=function ED596(c){
+  c.fetchConst(0xB1);
+  { const ez=c.fetchConst(0x2D); const elo=c.read(ez), ehi=c.read((ez+1)&0xFF);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ED598 @$D598 (phys $1D598) — 85 1E STA $1E
+M[120216]=function ED598(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x1E); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — ED59A @$D59A (phys $1D59A) — 4C 9D D5 JMP $D59D
+M[120218]=function ED59A(c){
+  c.fetchConst(0x4C);
+  { const jlo=c.fetchConst(0x9D),jhi=c.fetchConst(0xD5); c.pc=(jhi<<8)|jlo; }
   c.edge();
 };
 
