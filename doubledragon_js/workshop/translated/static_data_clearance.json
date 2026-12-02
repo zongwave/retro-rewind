@@ -2,6 +2,16 @@
  "note": "STATIC-DATA 划账清单：table/pair 双口径不可达+五带非执行+规则命中。划账=equivalence-debt.txt 每行 1 例程同构。",
  "cleared": [
   {
+   "phys": "$30e",
+   "log": "$830e",
+   "bank": 0,
+   "ins": 2,
+   "bytes": 5,
+   "rule": "R5-LOWENT",
+   "label": "L830E",
+   "pairReach": 1
+  },
+  {
    "phys": "$95d",
    "log": "$895d",
    "bank": 0,
@@ -19,6 +29,16 @@
    "bytes": 7,
    "rule": "R3-POINTER",
    "label": "L8B7D",
+   "pairReach": 1
+  },
+  {
+   "phys": "$ea2",
+   "log": "$8ea2",
+   "bank": 0,
+   "ins": 2,
+   "bytes": 3,
+   "rule": "R5-LOWENT",
+   "label": "L8EA2",
    "pairReach": 1
   },
   {
@@ -42,6 +62,26 @@
    "pairReach": 1
   },
   {
+   "phys": "$13a9",
+   "log": "$93a9",
+   "bank": 0,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "L93A9",
+   "pairReach": 1
+  },
+  {
+   "phys": "$1448",
+   "log": "$9448",
+   "bank": 0,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "L9448",
+   "pairReach": 1
+  },
+  {
    "phys": "$153f",
    "log": "$953f",
    "bank": 0,
@@ -52,6 +92,16 @@
    "pairReach": 1
   },
   {
+   "phys": "$218d",
+   "log": "$a18d",
+   "bank": 1,
+   "ins": 6,
+   "bytes": 10,
+   "rule": "R5-LOWENT",
+   "label": "LA18D",
+   "pairReach": 1
+  },
+  {
    "phys": "$2423",
    "log": "$a423",
    "bank": 1,
@@ -59,6 +109,16 @@
    "bytes": 1,
    "rule": "R1-FILL",
    "label": "LA423",
+   "pairReach": 1
+  },
+  {
+   "phys": "$2425",
+   "log": "$a425",
+   "bank": 1,
+   "ins": 3,
+   "bytes": 5,
+   "rule": "R5-LOWENT",
+   "label": "LA425",
    "pairReach": 1
   },
   {
@@ -122,6 +182,16 @@
    "pairReach": 1
   },
   {
+   "phys": "$3c2e",
+   "log": "$bc2e",
+   "bank": 1,
+   "ins": 1,
+   "bytes": 3,
+   "rule": "R5-LOWENT",
+   "label": "LBC2E",
+   "pairReach": 1
+  },
+  {
    "phys": "$4005",
    "log": "$8005",
    "bank": 2,
@@ -172,6 +242,26 @@
    "pairReach": 1
   },
   {
+   "phys": "$4e87",
+   "log": "$8e87",
+   "bank": 2,
+   "ins": 2,
+   "bytes": 6,
+   "rule": "R5-LOWENT",
+   "label": "L8E87",
+   "pairReach": 1
+  },
+  {
+   "phys": "$5062",
+   "log": "$9062",
+   "bank": 2,
+   "ins": 4,
+   "bytes": 9,
+   "rule": "R5-LOWENT",
+   "label": "L9062",
+   "pairReach": 1
+  },
+  {
    "phys": "$5086",
    "log": "$9086",
    "bank": 2,
@@ -179,6 +269,16 @@
    "bytes": 1,
    "rule": "R1-FILL",
    "label": "L9086",
+   "pairReach": 1
+  },
+  {
+   "phys": "$523c",
+   "log": "$923c",
+   "bank": 2,
+   "ins": 3,
+   "bytes": 5,
+   "rule": "R5-LOWENT",
+   "label": "L923C",
    "pairReach": 1
   },
   {
@@ -199,6 +299,16 @@
    "bytes": 21,
    "rule": "R3-POINTER",
    "label": "L92E3",
+   "pairReach": 0
+  },
+  {
+   "phys": "$53fc",
+   "log": "$93fc",
+   "bank": 2,
+   "ins": 3,
+   "bytes": 5,
+   "rule": "R5-LOWENT",
+   "label": "L93FC",
    "pairReach": 0
   },
   {
@@ -232,6 +342,66 @@
    "pairReach": 1
   },
   {
+   "phys": "$5cbd",
+   "log": "$9cbd",
+   "bank": 2,
+   "ins": 2,
+   "bytes": 3,
+   "rule": "R5-LOWENT",
+   "label": "L9CBD",
+   "pairReach": 1
+  },
+  {
+   "phys": "$5cce",
+   "log": "$9cce",
+   "bank": 2,
+   "ins": 6,
+   "bytes": 15,
+   "rule": "R5-LOWENT",
+   "label": "L9CCE",
+   "pairReach": 1
+  },
+  {
+   "phys": "$5dce",
+   "log": "$9dce",
+   "bank": 2,
+   "ins": 72,
+   "bytes": 151,
+   "rule": "R5-LOWENT",
+   "label": "L9DCE",
+   "pairReach": 1
+  },
+  {
+   "phys": "$5ebf",
+   "log": "$9ebf",
+   "bank": 2,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "L9EBF",
+   "pairReach": 1
+  },
+  {
+   "phys": "$5f51",
+   "log": "$9f51",
+   "bank": 2,
+   "ins": 2,
+   "bytes": 4,
+   "rule": "R5-LOWENT",
+   "label": "L9F51",
+   "pairReach": 1
+  },
+  {
+   "phys": "$6057",
+   "log": "$a057",
+   "bank": 3,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "LA057",
+   "pairReach": 1
+  },
+  {
    "phys": "$60aa",
    "log": "$a0aa",
    "bank": 3,
@@ -239,6 +409,16 @@
    "bytes": 13,
    "rule": "R3-POINTER",
    "label": "LA0AA",
+   "pairReach": 1
+  },
+  {
+   "phys": "$60cf",
+   "log": "$a0cf",
+   "bank": 3,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "LA0CF",
    "pairReach": 1
   },
   {
@@ -252,6 +432,26 @@
    "pairReach": 1
   },
   {
+   "phys": "$63c8",
+   "log": "$a3c8",
+   "bank": 3,
+   "ins": 2,
+   "bytes": 3,
+   "rule": "R5-LOWENT",
+   "label": "LA3C8",
+   "pairReach": 1
+  },
+  {
+   "phys": "$63fc",
+   "log": "$a3fc",
+   "bank": 3,
+   "ins": 2,
+   "bytes": 4,
+   "rule": "R5-LOWENT",
+   "label": "LA3FC",
+   "pairReach": 1
+  },
+  {
    "phys": "$65c3",
    "log": "$a5c3",
    "bank": 3,
@@ -259,6 +459,16 @@
    "bytes": 7,
    "rule": "R3-POINTER",
    "label": "LA5C3",
+   "pairReach": 1
+  },
+  {
+   "phys": "$65f5",
+   "log": "$a5f5",
+   "bank": 3,
+   "ins": 2,
+   "bytes": 3,
+   "rule": "R5-LOWENT",
+   "label": "LA5F5",
    "pairReach": 1
   },
   {
@@ -272,6 +482,96 @@
    "pairReach": 1
   },
   {
+   "phys": "$67ef",
+   "log": "$a7ef",
+   "bank": 3,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "LA7EF",
+   "pairReach": 1
+  },
+  {
+   "phys": "$6812",
+   "log": "$a812",
+   "bank": 3,
+   "ins": 2,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "LA812",
+   "pairReach": 1
+  },
+  {
+   "phys": "$68e8",
+   "log": "$a8e8",
+   "bank": 3,
+   "ins": 4,
+   "bytes": 7,
+   "rule": "R5-LOWENT",
+   "label": "LA8E8",
+   "pairReach": 1
+  },
+  {
+   "phys": "$693e",
+   "log": "$a93e",
+   "bank": 3,
+   "ins": 2,
+   "bytes": 3,
+   "rule": "R4-JAM",
+   "label": "LA93E",
+   "pairReach": 1
+  },
+  {
+   "phys": "$6dec",
+   "log": "$adec",
+   "bank": 3,
+   "ins": 3,
+   "bytes": 8,
+   "rule": "R5-LOWENT",
+   "label": "LADEC",
+   "pairReach": 1
+  },
+  {
+   "phys": "$7012",
+   "log": "$b012",
+   "bank": 3,
+   "ins": 1,
+   "bytes": 1,
+   "rule": "R5-LOWENT",
+   "label": "LB012",
+   "pairReach": 1
+  },
+  {
+   "phys": "$769b",
+   "log": "$b69b",
+   "bank": 3,
+   "ins": 2,
+   "bytes": 6,
+   "rule": "R5-LOWENT",
+   "label": "LB69B",
+   "pairReach": 1
+  },
+  {
+   "phys": "$7902",
+   "log": "$b902",
+   "bank": 3,
+   "ins": 1,
+   "bytes": 3,
+   "rule": "R5-LOWENT",
+   "label": "LB902",
+   "pairReach": 1
+  },
+  {
+   "phys": "$79b8",
+   "log": "$b9b8",
+   "bank": 3,
+   "ins": 47,
+   "bytes": 79,
+   "rule": "R4-JAM",
+   "label": "LB9B8",
+   "pairReach": 1
+  },
+  {
    "phys": "$7cff",
    "log": "$bcff",
    "bank": 3,
@@ -282,6 +582,36 @@
    "pairReach": 1
   },
   {
+   "phys": "$7d2d",
+   "log": "$bd2d",
+   "bank": 3,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "LBD2D",
+   "pairReach": 1
+  },
+  {
+   "phys": "$7d50",
+   "log": "$bd50",
+   "bank": 3,
+   "ins": 2,
+   "bytes": 4,
+   "rule": "R5-LOWENT",
+   "label": "LBD50",
+   "pairReach": 1
+  },
+  {
+   "phys": "$8254",
+   "log": "$8254",
+   "bank": 4,
+   "ins": 2,
+   "bytes": 4,
+   "rule": "R5-LOWENT",
+   "label": "L8254",
+   "pairReach": 1
+  },
+  {
    "phys": "$8258",
    "log": "$8258",
    "bank": 4,
@@ -289,6 +619,26 @@
    "bytes": 1,
    "rule": "R1-FILL",
    "label": "L8258",
+   "pairReach": 1
+  },
+  {
+   "phys": "$85bd",
+   "log": "$85bd",
+   "bank": 4,
+   "ins": 1,
+   "bytes": 3,
+   "rule": "R5-LOWENT",
+   "label": "L85BD",
+   "pairReach": 1
+  },
+  {
+   "phys": "$8f28",
+   "log": "$8f28",
+   "bank": 4,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "L8F28",
    "pairReach": 1
   },
   {
@@ -322,6 +672,16 @@
    "pairReach": 1
   },
   {
+   "phys": "$92b0",
+   "log": "$92b0",
+   "bank": 4,
+   "ins": 1,
+   "bytes": 1,
+   "rule": "R5-LOWENT",
+   "label": "L92B0",
+   "pairReach": 1
+  },
+  {
    "phys": "$9383",
    "log": "$9383",
    "bank": 4,
@@ -329,6 +689,16 @@
    "bytes": 1,
    "rule": "R1-FILL",
    "label": "L9383",
+   "pairReach": 1
+  },
+  {
+   "phys": "$9a65",
+   "log": "$9a65",
+   "bank": 4,
+   "ins": 7,
+   "bytes": 14,
+   "rule": "R5-LOWENT",
+   "label": "L9A65",
    "pairReach": 1
   },
   {
@@ -342,6 +712,26 @@
    "pairReach": 1
   },
   {
+   "phys": "$9ad5",
+   "log": "$9ad5",
+   "bank": 4,
+   "ins": 6,
+   "bytes": 12,
+   "rule": "R5-LOWENT",
+   "label": "L9AD5",
+   "pairReach": 1
+  },
+  {
+   "phys": "$9c63",
+   "log": "$9c63",
+   "bank": 4,
+   "ins": 5,
+   "bytes": 8,
+   "rule": "R5-LOWENT",
+   "label": "L9C63",
+   "pairReach": 1
+  },
+  {
    "phys": "$a1db",
    "log": "$a1db",
    "bank": 5,
@@ -352,6 +742,16 @@
    "pairReach": 0
   },
   {
+   "phys": "$a3e7",
+   "log": "$a3e7",
+   "bank": 5,
+   "ins": 11,
+   "bytes": 24,
+   "rule": "R4-JAM",
+   "label": "LA3E7",
+   "pairReach": 1
+  },
+  {
    "phys": "$a63b",
    "log": "$a63b",
    "bank": 5,
@@ -359,6 +759,16 @@
    "bytes": 1,
    "rule": "R1-FILL",
    "label": "LA63B",
+   "pairReach": 1
+  },
+  {
+   "phys": "$a689",
+   "log": "$a689",
+   "bank": 5,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "LA689",
    "pairReach": 1
   },
   {
@@ -392,6 +802,16 @@
    "pairReach": 1
   },
   {
+   "phys": "$acbf",
+   "log": "$acbf",
+   "bank": 5,
+   "ins": 7,
+   "bytes": 18,
+   "rule": "R5-LOWENT",
+   "label": "LACBF",
+   "pairReach": 1
+  },
+  {
    "phys": "$ae7a",
    "log": "$ae7a",
    "bank": 5,
@@ -399,6 +819,16 @@
    "bytes": 20,
    "rule": "R3-POINTER",
    "label": "LAE7A",
+   "pairReach": 1
+  },
+  {
+   "phys": "$aff5",
+   "log": "$aff5",
+   "bank": 5,
+   "ins": 9,
+   "bytes": 18,
+   "rule": "R5-LOWENT",
+   "label": "LAFF5",
    "pairReach": 1
   },
   {
@@ -412,6 +842,36 @@
    "pairReach": 1
   },
   {
+   "phys": "$b962",
+   "log": "$b962",
+   "bank": 5,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "LB962",
+   "pairReach": 1
+  },
+  {
+   "phys": "$b964",
+   "log": "$b964",
+   "bank": 5,
+   "ins": 1,
+   "bytes": 1,
+   "rule": "R5-LOWENT",
+   "label": "LB964",
+   "pairReach": 1
+  },
+  {
+   "phys": "$ba32",
+   "log": "$ba32",
+   "bank": 5,
+   "ins": 1,
+   "bytes": 1,
+   "rule": "R5-LOWENT",
+   "label": "LBA32",
+   "pairReach": 1
+  },
+  {
    "phys": "$bcca",
    "log": "$bcca",
    "bank": 5,
@@ -420,6 +880,16 @@
    "rule": "R1-FILL",
    "label": "LBCCA",
    "pairReach": 0
+  },
+  {
+   "phys": "$bf57",
+   "log": "$bf57",
+   "bank": 5,
+   "ins": 2,
+   "bytes": 4,
+   "rule": "R5-LOWENT",
+   "label": "LBF57",
+   "pairReach": 1
   },
   {
    "phys": "$c022",
@@ -472,6 +942,46 @@
    "pairReach": 1
   },
   {
+   "phys": "$cd8f",
+   "log": "$8d8f",
+   "bank": 6,
+   "ins": 4,
+   "bytes": 7,
+   "rule": "R5-LOWENT",
+   "label": "L8D8F",
+   "pairReach": 1
+  },
+  {
+   "phys": "$cfb6",
+   "log": "$8fb6",
+   "bank": 6,
+   "ins": 3,
+   "bytes": 5,
+   "rule": "R5-LOWENT",
+   "label": "L8FB6",
+   "pairReach": 1
+  },
+  {
+   "phys": "$d282",
+   "log": "$9282",
+   "bank": 6,
+   "ins": 16,
+   "bytes": 32,
+   "rule": "R5-LOWENT",
+   "label": "L9282",
+   "pairReach": 1
+  },
+  {
+   "phys": "$d5ae",
+   "log": "$95ae",
+   "bank": 6,
+   "ins": 1,
+   "bytes": 1,
+   "rule": "R5-LOWENT",
+   "label": "L95AE",
+   "pairReach": 1
+  },
+  {
    "phys": "$e02d",
    "log": "$a02d",
    "bank": 7,
@@ -502,6 +1012,16 @@
    "pairReach": 1
   },
   {
+   "phys": "$e3c7",
+   "log": "$a3c7",
+   "bank": 7,
+   "ins": 3,
+   "bytes": 6,
+   "rule": "R5-LOWENT",
+   "label": "LA3C7",
+   "pairReach": 0
+  },
+  {
    "phys": "$e841",
    "log": "$a841",
    "bank": 7,
@@ -509,6 +1029,16 @@
    "bytes": 10,
    "rule": "R3-POINTER",
    "label": "LA841",
+   "pairReach": 1
+  },
+  {
+   "phys": "$e847",
+   "log": "$a847",
+   "bank": 7,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "LA847",
    "pairReach": 1
   },
   {
@@ -532,6 +1062,26 @@
    "pairReach": 1
   },
   {
+   "phys": "$f000",
+   "log": "$b000",
+   "bank": 7,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "LB000",
+   "pairReach": 1
+  },
+  {
+   "phys": "$f0ef",
+   "log": "$b0ef",
+   "bank": 7,
+   "ins": 17,
+   "bytes": 39,
+   "rule": "R4-JAM",
+   "label": "LB0EF",
+   "pairReach": 1
+  },
+  {
    "phys": "$f48a",
    "log": "$b48a",
    "bank": 7,
@@ -539,6 +1089,56 @@
    "bytes": 25,
    "rule": "R3-POINTER",
    "label": "LB48A",
+   "pairReach": 1
+  },
+  {
+   "phys": "$f907",
+   "log": "$b907",
+   "bank": 7,
+   "ins": 11,
+   "bytes": 23,
+   "rule": "R5-LOWENT",
+   "label": "LB907",
+   "pairReach": 1
+  },
+  {
+   "phys": "$f9b8",
+   "log": "$b9b8",
+   "bank": 7,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "LB9B8",
+   "pairReach": 1
+  },
+  {
+   "phys": "$fd42",
+   "log": "$bd42",
+   "bank": 7,
+   "ins": 12,
+   "bytes": 25,
+   "rule": "R5-LOWENT",
+   "label": "LBD42",
+   "pairReach": 1
+  },
+  {
+   "phys": "$fda4",
+   "log": "$bda4",
+   "bank": 7,
+   "ins": 4,
+   "bytes": 9,
+   "rule": "R5-LOWENT",
+   "label": "LBDA4",
+   "pairReach": 1
+  },
+  {
+   "phys": "$fdfe",
+   "log": "$bdfe",
+   "bank": 7,
+   "ins": 3,
+   "bytes": 6,
+   "rule": "R4-JAM",
+   "label": "LBDFE",
    "pairReach": 1
   },
   {
@@ -562,6 +1162,16 @@
    "pairReach": 1
   },
   {
+   "phys": "$1055b",
+   "log": "$855b",
+   "bank": 8,
+   "ins": 3,
+   "bytes": 8,
+   "rule": "R5-LOWENT",
+   "label": "L855B",
+   "pairReach": 1
+  },
+  {
    "phys": "$10716",
    "log": "$8716",
    "bank": 8,
@@ -579,6 +1189,16 @@
    "bytes": 1,
    "rule": "R1-FILL",
    "label": "L8C52",
+   "pairReach": 1
+  },
+  {
+   "phys": "$10e3e",
+   "log": "$8e3e",
+   "bank": 8,
+   "ins": 6,
+   "bytes": 12,
+   "rule": "R5-LOWENT",
+   "label": "L8E3E",
    "pairReach": 1
   },
   {
@@ -670,6 +1290,16 @@
    "rule": "R1-FILL",
    "label": "L9043",
    "pairReach": 1
+  },
+  {
+   "phys": "$11143",
+   "log": "$9143",
+   "bank": 8,
+   "ins": 2,
+   "bytes": 4,
+   "rule": "R5-LOWENT",
+   "label": "L9143",
+   "pairReach": 0
   },
   {
    "phys": "$111f4",
@@ -872,6 +1502,16 @@
    "pairReach": 0
   },
   {
+   "phys": "$116e3",
+   "log": "$96e3",
+   "bank": 8,
+   "ins": 1,
+   "bytes": 3,
+   "rule": "R5-LOWENT",
+   "label": "L96E3",
+   "pairReach": 0
+  },
+  {
    "phys": "$1172e",
    "log": "$972e",
    "bank": 8,
@@ -932,6 +1572,16 @@
    "pairReach": 1
   },
   {
+   "phys": "$1196c",
+   "log": "$996c",
+   "bank": 8,
+   "ins": 3,
+   "bytes": 6,
+   "rule": "R5-LOWENT",
+   "label": "L996C",
+   "pairReach": 1
+  },
+  {
    "phys": "$11a40",
    "log": "$9a40",
    "bank": 8,
@@ -952,6 +1602,46 @@
    "pairReach": 0
   },
   {
+   "phys": "$11aca",
+   "log": "$9aca",
+   "bank": 8,
+   "ins": 3,
+   "bytes": 6,
+   "rule": "R5-LOWENT",
+   "label": "L9ACA",
+   "pairReach": 0
+  },
+  {
+   "phys": "$11afc",
+   "log": "$9afc",
+   "bank": 8,
+   "ins": 3,
+   "bytes": 6,
+   "rule": "R5-LOWENT",
+   "label": "L9AFC",
+   "pairReach": 1
+  },
+  {
+   "phys": "$11b86",
+   "log": "$9b86",
+   "bank": 8,
+   "ins": 4,
+   "bytes": 5,
+   "rule": "R5-LOWENT",
+   "label": "L9B86",
+   "pairReach": 1
+  },
+  {
+   "phys": "$11e05",
+   "log": "$9e05",
+   "bank": 8,
+   "ins": 3,
+   "bytes": 6,
+   "rule": "R5-LOWENT",
+   "label": "L9E05",
+   "pairReach": 1
+  },
+  {
    "phys": "$11e18",
    "log": "$9e18",
    "bank": 8,
@@ -960,6 +1650,16 @@
    "rule": "R1-FILL",
    "label": "L9E18",
    "pairReach": 1
+  },
+  {
+   "phys": "$11e31",
+   "log": "$9e31",
+   "bank": 8,
+   "ins": 3,
+   "bytes": 6,
+   "rule": "R5-LOWENT",
+   "label": "L9E31",
+   "pairReach": 0
   },
   {
    "phys": "$11eeb",
@@ -992,6 +1692,26 @@
    "pairReach": 1
   },
   {
+   "phys": "$12118",
+   "log": "$a118",
+   "bank": 9,
+   "ins": 1,
+   "bytes": 1,
+   "rule": "R5-LOWENT",
+   "label": "LA118",
+   "pairReach": 1
+  },
+  {
+   "phys": "$12138",
+   "log": "$a138",
+   "bank": 9,
+   "ins": 1,
+   "bytes": 1,
+   "rule": "R5-LOWENT",
+   "label": "LA138",
+   "pairReach": 1
+  },
+  {
    "phys": "$12139",
    "log": "$a139",
    "bank": 9,
@@ -1012,6 +1732,16 @@
    "pairReach": 1
   },
   {
+   "phys": "$12a14",
+   "log": "$aa14",
+   "bank": 9,
+   "ins": 1,
+   "bytes": 3,
+   "rule": "R5-LOWENT",
+   "label": "LAA14",
+   "pairReach": 1
+  },
+  {
    "phys": "$12a30",
    "log": "$aa30",
    "bank": 9,
@@ -1019,6 +1749,16 @@
    "bytes": 9,
    "rule": "R3-POINTER",
    "label": "LAA30",
+   "pairReach": 1
+  },
+  {
+   "phys": "$13034",
+   "log": "$b034",
+   "bank": 9,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "LB034",
    "pairReach": 1
   },
   {
@@ -1032,6 +1772,26 @@
    "pairReach": 1
   },
   {
+   "phys": "$135ae",
+   "log": "$b5ae",
+   "bank": 9,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "LB5AE",
+   "pairReach": 1
+  },
+  {
+   "phys": "$13838",
+   "log": "$b838",
+   "bank": 9,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "LB838",
+   "pairReach": 1
+  },
+  {
    "phys": "$138b6",
    "log": "$b8b6",
    "bank": 9,
@@ -1039,6 +1799,36 @@
    "bytes": 38,
    "rule": "R3-POINTER",
    "label": "LB8B6",
+   "pairReach": 1
+  },
+  {
+   "phys": "$138f2",
+   "log": "$b8f2",
+   "bank": 9,
+   "ins": 19,
+   "bytes": 40,
+   "rule": "R5-LOWENT",
+   "label": "LB8F2",
+   "pairReach": 1
+  },
+  {
+   "phys": "$13e4e",
+   "log": "$be4e",
+   "bank": 9,
+   "ins": 2,
+   "bytes": 2,
+   "rule": "R4-JAM",
+   "label": "LBE4E",
+   "pairReach": 1
+  },
+  {
+   "phys": "$140ae",
+   "log": "$80ae",
+   "bank": 10,
+   "ins": 1,
+   "bytes": 1,
+   "rule": "R5-LOWENT",
+   "label": "L80AE",
    "pairReach": 1
   },
   {
@@ -1052,6 +1842,16 @@
    "pairReach": 1
   },
   {
+   "phys": "$14bda",
+   "log": "$8bda",
+   "bank": 10,
+   "ins": 6,
+   "bytes": 14,
+   "rule": "R5-LOWENT",
+   "label": "L8BDA",
+   "pairReach": 1
+  },
+  {
    "phys": "$152af",
    "log": "$92af",
    "bank": 10,
@@ -1062,6 +1862,76 @@
    "pairReach": 1
   },
   {
+   "phys": "$152d0",
+   "log": "$92d0",
+   "bank": 10,
+   "ins": 3,
+   "bytes": 7,
+   "rule": "R5-LOWENT",
+   "label": "L92D0",
+   "pairReach": 1
+  },
+  {
+   "phys": "$1532b",
+   "log": "$932b",
+   "bank": 10,
+   "ins": 2,
+   "bytes": 5,
+   "rule": "R5-LOWENT",
+   "label": "L932B",
+   "pairReach": 0
+  },
+  {
+   "phys": "$15507",
+   "log": "$9507",
+   "bank": 10,
+   "ins": 8,
+   "bytes": 19,
+   "rule": "R5-LOWENT",
+   "label": "L9507",
+   "pairReach": 1
+  },
+  {
+   "phys": "$15572",
+   "log": "$9572",
+   "bank": 10,
+   "ins": 3,
+   "bytes": 7,
+   "rule": "R5-LOWENT",
+   "label": "L9572",
+   "pairReach": 1
+  },
+  {
+   "phys": "$15b03",
+   "log": "$9b03",
+   "bank": 10,
+   "ins": 50,
+   "bytes": 100,
+   "rule": "R5-LOWENT",
+   "label": "L9B03",
+   "pairReach": 1
+  },
+  {
+   "phys": "$15edb",
+   "log": "$9edb",
+   "bank": 10,
+   "ins": 2,
+   "bytes": 3,
+   "rule": "R4-JAM",
+   "label": "L9EDB",
+   "pairReach": 1
+  },
+  {
+   "phys": "$15f06",
+   "log": "$9f06",
+   "bank": 10,
+   "ins": 9,
+   "bytes": 18,
+   "rule": "R4-JAM",
+   "label": "L9F06",
+   "pairReach": 1
+  },
+  {
    "phys": "$16304",
    "log": "$a304",
    "bank": 11,
@@ -1069,6 +1939,36 @@
    "bytes": 14,
    "rule": "R3-POINTER",
    "label": "LA304",
+   "pairReach": 1
+  },
+  {
+   "phys": "$16906",
+   "log": "$a906",
+   "bank": 11,
+   "ins": 16,
+   "bytes": 36,
+   "rule": "R5-LOWENT",
+   "label": "LA906",
+   "pairReach": 1
+  },
+  {
+   "phys": "$16b9d",
+   "log": "$ab9d",
+   "bank": 11,
+   "ins": 11,
+   "bytes": 23,
+   "rule": "R5-LOWENT",
+   "label": "LAB9D",
+   "pairReach": 1
+  },
+  {
+   "phys": "$16ec9",
+   "log": "$aec9",
+   "bank": 11,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "LAEC9",
    "pairReach": 1
   },
   {
@@ -1102,6 +2002,16 @@
    "pairReach": 1
   },
   {
+   "phys": "$180a5",
+   "log": "$80a5",
+   "bank": 12,
+   "ins": 102,
+   "bytes": 205,
+   "rule": "R5-LOWENT",
+   "label": "L80A5",
+   "pairReach": 1
+  },
+  {
    "phys": "$181ec",
    "log": "$81ec",
    "bank": 12,
@@ -1119,6 +2029,16 @@
    "bytes": 1,
    "rule": "R1-FILL",
    "label": "L81F5",
+   "pairReach": 1
+  },
+  {
+   "phys": "$182b9",
+   "log": "$82b9",
+   "bank": 12,
+   "ins": 4,
+   "bytes": 8,
+   "rule": "R5-LOWENT",
+   "label": "L82B9",
    "pairReach": 1
   },
   {
@@ -1152,6 +2072,16 @@
    "pairReach": 1
   },
   {
+   "phys": "$1867e",
+   "log": "$867e",
+   "bank": 12,
+   "ins": 2,
+   "bytes": 4,
+   "rule": "R5-LOWENT",
+   "label": "L867E",
+   "pairReach": 0
+  },
+  {
    "phys": "$18782",
    "log": "$8782",
    "bank": 12,
@@ -1162,6 +2092,16 @@
    "pairReach": 1
   },
   {
+   "phys": "$18e60",
+   "log": "$8e60",
+   "bank": 12,
+   "ins": 2,
+   "bytes": 5,
+   "rule": "R5-LOWENT",
+   "label": "L8E60",
+   "pairReach": 1
+  },
+  {
    "phys": "$1902f",
    "log": "$902f",
    "bank": 12,
@@ -1169,6 +2109,36 @@
    "bytes": 1,
    "rule": "R1-FILL",
    "label": "L902F",
+   "pairReach": 1
+  },
+  {
+   "phys": "$19488",
+   "log": "$9488",
+   "bank": 12,
+   "ins": 2,
+   "bytes": 3,
+   "rule": "R5-LOWENT",
+   "label": "L9488",
+   "pairReach": 1
+  },
+  {
+   "phys": "$19560",
+   "log": "$9560",
+   "bank": 12,
+   "ins": 2,
+   "bytes": 4,
+   "rule": "R5-LOWENT",
+   "label": "L9560",
+   "pairReach": 1
+  },
+  {
+   "phys": "$19845",
+   "log": "$9845",
+   "bank": 12,
+   "ins": 2,
+   "bytes": 2,
+   "rule": "R4-JAM",
+   "label": "L9845",
    "pairReach": 1
   },
   {
@@ -1190,6 +2160,16 @@
    "rule": "R3-POINTER",
    "label": "L985C",
    "pairReach": 1
+  },
+  {
+   "phys": "$1987e",
+   "log": "$987e",
+   "bank": 12,
+   "ins": 2,
+   "bytes": 4,
+   "rule": "R5-LOWENT",
+   "label": "L987E",
+   "pairReach": 0
   },
   {
    "phys": "$198a4",
@@ -1232,6 +2212,86 @@
    "pairReach": 1
   },
   {
+   "phys": "$19c47",
+   "log": "$9c47",
+   "bank": 12,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "L9C47",
+   "pairReach": 0
+  },
+  {
+   "phys": "$19ca9",
+   "log": "$9ca9",
+   "bank": 12,
+   "ins": 3,
+   "bytes": 6,
+   "rule": "R5-LOWENT",
+   "label": "L9CA9",
+   "pairReach": 1
+  },
+  {
+   "phys": "$19cb6",
+   "log": "$9cb6",
+   "bank": 12,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "L9CB6",
+   "pairReach": 1
+  },
+  {
+   "phys": "$19cb8",
+   "log": "$9cb8",
+   "bank": 12,
+   "ins": 3,
+   "bytes": 4,
+   "rule": "R5-LOWENT",
+   "label": "L9CB8",
+   "pairReach": 1
+  },
+  {
+   "phys": "$19cc8",
+   "log": "$9cc8",
+   "bank": 12,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "L9CC8",
+   "pairReach": 1
+  },
+  {
+   "phys": "$19cca",
+   "log": "$9cca",
+   "bank": 12,
+   "ins": 3,
+   "bytes": 4,
+   "rule": "R4-JAM",
+   "label": "L9CCA",
+   "pairReach": 1
+  },
+  {
+   "phys": "$19d11",
+   "log": "$9d11",
+   "bank": 12,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "L9D11",
+   "pairReach": 1
+  },
+  {
+   "phys": "$19d13",
+   "log": "$9d13",
+   "bank": 12,
+   "ins": 3,
+   "bytes": 4,
+   "rule": "R4-JAM",
+   "label": "L9D13",
+   "pairReach": 1
+  },
+  {
    "phys": "$19d3d",
    "log": "$9d3d",
    "bank": 12,
@@ -1252,6 +2312,66 @@
    "pairReach": 1
   },
   {
+   "phys": "$19d5f",
+   "log": "$9d5f",
+   "bank": 12,
+   "ins": 3,
+   "bytes": 7,
+   "rule": "R5-LOWENT",
+   "label": "L9D5F",
+   "pairReach": 1
+  },
+  {
+   "phys": "$19d77",
+   "log": "$9d77",
+   "bank": 12,
+   "ins": 5,
+   "bytes": 9,
+   "rule": "R5-LOWENT",
+   "label": "L9D77",
+   "pairReach": 0
+  },
+  {
+   "phys": "$19d93",
+   "log": "$9d93",
+   "bank": 12,
+   "ins": 4,
+   "bytes": 7,
+   "rule": "R5-LOWENT",
+   "label": "L9D93",
+   "pairReach": 1
+  },
+  {
+   "phys": "$19db9",
+   "log": "$9db9",
+   "bank": 12,
+   "ins": 2,
+   "bytes": 3,
+   "rule": "R5-LOWENT",
+   "label": "L9DB9",
+   "pairReach": 1
+  },
+  {
+   "phys": "$19df4",
+   "log": "$9df4",
+   "bank": 12,
+   "ins": 2,
+   "bytes": 3,
+   "rule": "R5-LOWENT",
+   "label": "L9DF4",
+   "pairReach": 1
+  },
+  {
+   "phys": "$19e8d",
+   "log": "$9e8d",
+   "bank": 12,
+   "ins": 2,
+   "bytes": 3,
+   "rule": "R4-JAM",
+   "label": "L9E8D",
+   "pairReach": 1
+  },
+  {
    "phys": "$19efc",
    "log": "$9efc",
    "bank": 12,
@@ -1260,6 +2380,16 @@
    "rule": "R1-FILL",
    "label": "L9EFC",
    "pairReach": 1
+  },
+  {
+   "phys": "$19f3b",
+   "log": "$9f3b",
+   "bank": 12,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "L9F3B",
+   "pairReach": 0
   },
   {
    "phys": "$19f3d",
@@ -1272,6 +2402,66 @@
    "pairReach": 0
   },
   {
+   "phys": "$19f53",
+   "log": "$9f53",
+   "bank": 12,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "L9F53",
+   "pairReach": 1
+  },
+  {
+   "phys": "$19f55",
+   "log": "$9f55",
+   "bank": 12,
+   "ins": 2,
+   "bytes": 3,
+   "rule": "R5-LOWENT",
+   "label": "L9F55",
+   "pairReach": 1
+  },
+  {
+   "phys": "$19f77",
+   "log": "$9f77",
+   "bank": 12,
+   "ins": 4,
+   "bytes": 7,
+   "rule": "R5-LOWENT",
+   "label": "L9F77",
+   "pairReach": 1
+  },
+  {
+   "phys": "$19f99",
+   "log": "$9f99",
+   "bank": 12,
+   "ins": 1,
+   "bytes": 3,
+   "rule": "R5-LOWENT",
+   "label": "L9F99",
+   "pairReach": 1
+  },
+  {
+   "phys": "$19fd8",
+   "log": "$9fd8",
+   "bank": 12,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "L9FD8",
+   "pairReach": 1
+  },
+  {
+   "phys": "$19ff0",
+   "log": "$9ff0",
+   "bank": 12,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "L9FF0",
+   "pairReach": 1
+  },
+  {
    "phys": "$19ff2",
    "log": "$9ff2",
    "bank": 12,
@@ -1282,6 +2472,16 @@
    "pairReach": 1
   },
   {
+   "phys": "$1a009",
+   "log": "$a009",
+   "bank": 13,
+   "ins": 5,
+   "bytes": 9,
+   "rule": "R5-LOWENT",
+   "label": "LA009",
+   "pairReach": 1
+  },
+  {
    "phys": "$1a00e",
    "log": "$a00e",
    "bank": 13,
@@ -1289,6 +2489,66 @@
    "bytes": 1,
    "rule": "R1-FILL",
    "label": "LA00E",
+   "pairReach": 1
+  },
+  {
+   "phys": "$1a02e",
+   "log": "$a02e",
+   "bank": 13,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "LA02E",
+   "pairReach": 1
+  },
+  {
+   "phys": "$1a039",
+   "log": "$a039",
+   "bank": 13,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "LA039",
+   "pairReach": 1
+  },
+  {
+   "phys": "$1a043",
+   "log": "$a043",
+   "bank": 13,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "LA043",
+   "pairReach": 0
+  },
+  {
+   "phys": "$1a05b",
+   "log": "$a05b",
+   "bank": 13,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "LA05B",
+   "pairReach": 1
+  },
+  {
+   "phys": "$1a08b",
+   "log": "$a08b",
+   "bank": 13,
+   "ins": 3,
+   "bytes": 7,
+   "rule": "R5-LOWENT",
+   "label": "LA08B",
+   "pairReach": 1
+  },
+  {
+   "phys": "$1a0ec",
+   "log": "$a0ec",
+   "bank": 13,
+   "ins": 3,
+   "bytes": 4,
+   "rule": "R4-JAM",
+   "label": "LA0EC",
    "pairReach": 1
   },
   {
@@ -1352,6 +2612,16 @@
    "pairReach": 1
   },
   {
+   "phys": "$1a1ef",
+   "log": "$a1ef",
+   "bank": 13,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "LA1EF",
+   "pairReach": 1
+  },
+  {
    "phys": "$1a1f1",
    "log": "$a1f1",
    "bank": 13,
@@ -1392,6 +2662,26 @@
    "pairReach": 1
   },
   {
+   "phys": "$1a2c0",
+   "log": "$a2c0",
+   "bank": 13,
+   "ins": 1,
+   "bytes": 1,
+   "rule": "R5-LOWENT",
+   "label": "LA2C0",
+   "pairReach": 1
+  },
+  {
+   "phys": "$1a327",
+   "log": "$a327",
+   "bank": 13,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "LA327",
+   "pairReach": 0
+  },
+  {
    "phys": "$1a351",
    "log": "$a351",
    "bank": 13,
@@ -1399,6 +2689,26 @@
    "bytes": 1,
    "rule": "R1-FILL",
    "label": "LA351",
+   "pairReach": 0
+  },
+  {
+   "phys": "$1a3d7",
+   "log": "$a3d7",
+   "bank": 13,
+   "ins": 3,
+   "bytes": 5,
+   "rule": "R5-LOWENT",
+   "label": "LA3D7",
+   "pairReach": 0
+  },
+  {
+   "phys": "$1a3e2",
+   "log": "$a3e2",
+   "bank": 13,
+   "ins": 3,
+   "bytes": 5,
+   "rule": "R4-JAM",
+   "label": "LA3E2",
    "pairReach": 0
   },
   {
@@ -1412,6 +2722,16 @@
    "pairReach": 1
   },
   {
+   "phys": "$1a4e2",
+   "log": "$a4e2",
+   "bank": 13,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "LA4E2",
+   "pairReach": 1
+  },
+  {
    "phys": "$1a4e7",
    "log": "$a4e7",
    "bank": 13,
@@ -1419,6 +2739,26 @@
    "bytes": 1,
    "rule": "R1-FILL",
    "label": "LA4E7",
+   "pairReach": 1
+  },
+  {
+   "phys": "$1a4ea",
+   "log": "$a4ea",
+   "bank": 13,
+   "ins": 2,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "LA4EA",
+   "pairReach": 1
+  },
+  {
+   "phys": "$1a4fa",
+   "log": "$a4fa",
+   "bank": 13,
+   "ins": 2,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "LA4FA",
    "pairReach": 1
   },
   {
@@ -1472,6 +2812,16 @@
    "pairReach": 1
   },
   {
+   "phys": "$1b324",
+   "log": "$b324",
+   "bank": 13,
+   "ins": 5,
+   "bytes": 10,
+   "rule": "R5-LOWENT",
+   "label": "LB324",
+   "pairReach": 1
+  },
+  {
    "phys": "$1b54f",
    "log": "$b54f",
    "bank": 13,
@@ -1489,6 +2839,26 @@
    "bytes": 16,
    "rule": "R3-POINTER",
    "label": "LB592",
+   "pairReach": 1
+  },
+  {
+   "phys": "$1b6c2",
+   "log": "$b6c2",
+   "bank": 13,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "LB6C2",
+   "pairReach": 1
+  },
+  {
+   "phys": "$1b6ee",
+   "log": "$b6ee",
+   "bank": 13,
+   "ins": 1,
+   "bytes": 1,
+   "rule": "R5-LOWENT",
+   "label": "LB6EE",
    "pairReach": 1
   },
   {
@@ -1532,6 +2902,16 @@
    "pairReach": 1
   },
   {
+   "phys": "$1ba34",
+   "log": "$ba34",
+   "bank": 13,
+   "ins": 1,
+   "bytes": 1,
+   "rule": "R5-LOWENT",
+   "label": "LBA34",
+   "pairReach": 1
+  },
+  {
    "phys": "$1ba35",
    "log": "$ba35",
    "bank": 13,
@@ -1549,6 +2929,46 @@
    "bytes": 10,
    "rule": "R3-POINTER",
    "label": "LBA44",
+   "pairReach": 1
+  },
+  {
+   "phys": "$1ba62",
+   "log": "$ba62",
+   "bank": 13,
+   "ins": 1,
+   "bytes": 3,
+   "rule": "R5-LOWENT",
+   "label": "LBA62",
+   "pairReach": 1
+  },
+  {
+   "phys": "$1bb4b",
+   "log": "$bb4b",
+   "bank": 13,
+   "ins": 4,
+   "bytes": 4,
+   "rule": "R5-LOWENT",
+   "label": "LBB4B",
+   "pairReach": 1
+  },
+  {
+   "phys": "$1c354",
+   "log": "$c354",
+   "bank": 14,
+   "ins": 1,
+   "bytes": 3,
+   "rule": "R5-LOWENT",
+   "label": "LC354",
+   "pairReach": 1
+  },
+  {
+   "phys": "$1c871",
+   "log": "$c871",
+   "bank": 14,
+   "ins": 2,
+   "bytes": 3,
+   "rule": "R5-LOWENT",
+   "label": "LC871",
    "pairReach": 1
   },
   {
@@ -1592,6 +3012,16 @@
    "pairReach": 1
   },
   {
+   "phys": "$1cac8",
+   "log": "$cac8",
+   "bank": 14,
+   "ins": 2,
+   "bytes": 3,
+   "rule": "R5-LOWENT",
+   "label": "LCAC8",
+   "pairReach": 1
+  },
+  {
    "phys": "$1cb89",
    "log": "$cb89",
    "bank": 14,
@@ -1600,6 +3030,16 @@
    "rule": "R1-FILL",
    "label": "LCB89",
    "pairReach": 1
+  },
+  {
+   "phys": "$1cbfa",
+   "log": "$cbfa",
+   "bank": 14,
+   "ins": 4,
+   "bytes": 8,
+   "rule": "R5-LOWENT",
+   "label": "LCBFA",
+   "pairReach": 0
   },
   {
    "phys": "$1cc82",
@@ -1619,6 +3059,36 @@
    "bytes": 1,
    "rule": "R1-FILL",
    "label": "LCCE7",
+   "pairReach": 1
+  },
+  {
+   "phys": "$1ce29",
+   "log": "$ce29",
+   "bank": 14,
+   "ins": 3,
+   "bytes": 7,
+   "rule": "R5-LOWENT",
+   "label": "LCE29",
+   "pairReach": 1
+  },
+  {
+   "phys": "$1d5ad",
+   "log": "$d5ad",
+   "bank": 14,
+   "ins": 2,
+   "bytes": 3,
+   "rule": "R4-JAM",
+   "label": "LD5AD",
+   "pairReach": 1
+  },
+  {
+   "phys": "$1d5b6",
+   "log": "$d5b6",
+   "bank": 14,
+   "ins": 3,
+   "bytes": 6,
+   "rule": "R5-LOWENT",
+   "label": "LD5B6",
    "pairReach": 1
   },
   {
@@ -1642,6 +3112,46 @@
    "pairReach": 1
   },
   {
+   "phys": "$1d64a",
+   "log": "$d64a",
+   "bank": 14,
+   "ins": 5,
+   "bytes": 8,
+   "rule": "R5-LOWENT",
+   "label": "LD64A",
+   "pairReach": 1
+  },
+  {
+   "phys": "$1d80d",
+   "log": "$d80d",
+   "bank": 14,
+   "ins": 4,
+   "bytes": 8,
+   "rule": "R5-LOWENT",
+   "label": "LD80D",
+   "pairReach": 1
+  },
+  {
+   "phys": "$1d817",
+   "log": "$d817",
+   "bank": 14,
+   "ins": 3,
+   "bytes": 7,
+   "rule": "R5-LOWENT",
+   "label": "LD817",
+   "pairReach": 1
+  },
+  {
+   "phys": "$1d927",
+   "log": "$d927",
+   "bank": 14,
+   "ins": 1,
+   "bytes": 1,
+   "rule": "R5-LOWENT",
+   "label": "LD927",
+   "pairReach": 1
+  },
+  {
    "phys": "$1d928",
    "log": "$d928",
    "bank": 14,
@@ -1662,6 +3172,16 @@
    "pairReach": 1
   },
   {
+   "phys": "$1dc76",
+   "log": "$dc76",
+   "bank": 14,
+   "ins": 1,
+   "bytes": 1,
+   "rule": "R5-LOWENT",
+   "label": "LDC76",
+   "pairReach": 1
+  },
+  {
    "phys": "$1dc79",
    "log": "$dc79",
    "bank": 14,
@@ -1672,6 +3192,16 @@
    "pairReach": 0
   },
   {
+   "phys": "$1e0fe",
+   "log": "$e0fe",
+   "bank": 15,
+   "ins": 17,
+   "bytes": 33,
+   "rule": "R5-LOWENT",
+   "label": "LE0FE",
+   "pairReach": 1
+  },
+  {
    "phys": "$1e15d",
    "log": "$e15d",
    "bank": 15,
@@ -1680,6 +3210,16 @@
    "rule": "R1-FILL",
    "label": "LE15D",
    "pairReach": 1
+  },
+  {
+   "phys": "$1e190",
+   "log": "$e190",
+   "bank": 15,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "LE190",
+   "pairReach": 0
   },
   {
    "phys": "$1e192",
@@ -1712,6 +3252,16 @@
    "pairReach": 1
   },
   {
+   "phys": "$1e1cb",
+   "log": "$e1cb",
+   "bank": 15,
+   "ins": 2,
+   "bytes": 3,
+   "rule": "R5-LOWENT",
+   "label": "LE1CB",
+   "pairReach": 1
+  },
+  {
    "phys": "$1e1ec",
    "log": "$e1ec",
    "bank": 15,
@@ -1719,6 +3269,46 @@
    "bytes": 1,
    "rule": "R1-FILL",
    "label": "LE1EC",
+   "pairReach": 0
+  },
+  {
+   "phys": "$1e1f2",
+   "log": "$e1f2",
+   "bank": 15,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "LE1F2",
+   "pairReach": 0
+  },
+  {
+   "phys": "$1e2fa",
+   "log": "$e2fa",
+   "bank": 15,
+   "ins": 1,
+   "bytes": 1,
+   "rule": "R5-LOWENT",
+   "label": "LE2FA",
+   "pairReach": 1
+  },
+  {
+   "phys": "$1e360",
+   "log": "$e360",
+   "bank": 15,
+   "ins": 1,
+   "bytes": 1,
+   "rule": "R5-LOWENT",
+   "label": "LE360",
+   "pairReach": 1
+  },
+  {
+   "phys": "$1e665",
+   "log": "$e665",
+   "bank": 15,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "LE665",
    "pairReach": 0
   },
   {
@@ -1762,6 +3352,16 @@
    "pairReach": 1
   },
   {
+   "phys": "$1f172",
+   "log": "$f172",
+   "bank": 15,
+   "ins": 1,
+   "bytes": 1,
+   "rule": "R5-LOWENT",
+   "label": "LF172",
+   "pairReach": 1
+  },
+  {
    "phys": "$1f173",
    "log": "$f173",
    "bank": 15,
@@ -1769,6 +3369,36 @@
    "bytes": 7,
    "rule": "R3-POINTER",
    "label": "LF173",
+   "pairReach": 1
+  },
+  {
+   "phys": "$1f2e7",
+   "log": "$f2e7",
+   "bank": 15,
+   "ins": 1,
+   "bytes": 2,
+   "rule": "R5-LOWENT",
+   "label": "LF2E7",
+   "pairReach": 1
+  },
+  {
+   "phys": "$1f3d7",
+   "log": "$f3d7",
+   "bank": 15,
+   "ins": 1,
+   "bytes": 1,
+   "rule": "R5-LOWENT",
+   "label": "LF3D7",
+   "pairReach": 1
+  },
+  {
+   "phys": "$1f3d8",
+   "log": "$f3d8",
+   "bank": 15,
+   "ins": 3,
+   "bytes": 7,
+   "rule": "R5-LOWENT",
+   "label": "LF3D8",
    "pairReach": 1
   },
   {
@@ -1802,6 +3432,106 @@
    "pairReach": 1
   },
   {
+   "phys": "$1f569",
+   "log": "$f569",
+   "bank": 15,
+   "ins": 7,
+   "bytes": 14,
+   "rule": "R5-LOWENT",
+   "label": "LF569",
+   "pairReach": 1
+  },
+  {
+   "phys": "$1f710",
+   "log": "$f710",
+   "bank": 15,
+   "ins": 1,
+   "bytes": 1,
+   "rule": "R5-LOWENT",
+   "label": "LF710",
+   "pairReach": 1
+  },
+  {
+   "phys": "$1f75e",
+   "log": "$f75e",
+   "bank": 15,
+   "ins": 3,
+   "bytes": 8,
+   "rule": "R5-LOWENT",
+   "label": "LF75E",
+   "pairReach": 0
+  },
+  {
+   "phys": "$1f768",
+   "log": "$f768",
+   "bank": 15,
+   "ins": 2,
+   "bytes": 5,
+   "rule": "R5-LOWENT",
+   "label": "LF768",
+   "pairReach": 1
+  },
+  {
+   "phys": "$1f774",
+   "log": "$f774",
+   "bank": 15,
+   "ins": 1,
+   "bytes": 3,
+   "rule": "R5-LOWENT",
+   "label": "LF774",
+   "pairReach": 1
+  },
+  {
+   "phys": "$1f796",
+   "log": "$f796",
+   "bank": 15,
+   "ins": 3,
+   "bytes": 5,
+   "rule": "R5-LOWENT",
+   "label": "LF796",
+   "pairReach": 1
+  },
+  {
+   "phys": "$1f8ed",
+   "log": "$f8ed",
+   "bank": 15,
+   "ins": 1,
+   "bytes": 3,
+   "rule": "R5-LOWENT",
+   "label": "LF8ED",
+   "pairReach": 1
+  },
+  {
+   "phys": "$1faeb",
+   "log": "$faeb",
+   "bank": 15,
+   "ins": 2,
+   "bytes": 4,
+   "rule": "R5-LOWENT",
+   "label": "LFAEB",
+   "pairReach": 0
+  },
+  {
+   "phys": "$1fba7",
+   "log": "$fba7",
+   "bank": 15,
+   "ins": 2,
+   "bytes": 4,
+   "rule": "R5-LOWENT",
+   "label": "LFBA7",
+   "pairReach": 1
+  },
+  {
+   "phys": "$1fbc6",
+   "log": "$fbc6",
+   "bank": 15,
+   "ins": 2,
+   "bytes": 3,
+   "rule": "R4-JAM",
+   "label": "LFBC6",
+   "pairReach": 1
+  },
+  {
    "phys": "$1fe55",
    "log": "$fe55",
    "bank": 15,
@@ -1824,1346 +3554,6 @@
  ],
  "hold": [
   {
-   "phys": "$30e",
-   "log": "$830e",
-   "bank": 0,
-   "ins": 2,
-   "bytes": 5,
-   "rule": "HOLD",
-   "label": "L830E",
-   "pairReach": 1
-  },
-  {
-   "phys": "$ea2",
-   "log": "$8ea2",
-   "bank": 0,
-   "ins": 2,
-   "bytes": 3,
-   "rule": "HOLD",
-   "label": "L8EA2",
-   "pairReach": 1
-  },
-  {
-   "phys": "$13a9",
-   "log": "$93a9",
-   "bank": 0,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "L93A9",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1448",
-   "log": "$9448",
-   "bank": 0,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "L9448",
-   "pairReach": 1
-  },
-  {
-   "phys": "$218d",
-   "log": "$a18d",
-   "bank": 1,
-   "ins": 6,
-   "bytes": 10,
-   "rule": "HOLD",
-   "label": "LA18D",
-   "pairReach": 1
-  },
-  {
-   "phys": "$2425",
-   "log": "$a425",
-   "bank": 1,
-   "ins": 3,
-   "bytes": 5,
-   "rule": "HOLD",
-   "label": "LA425",
-   "pairReach": 1
-  },
-  {
-   "phys": "$3c2e",
-   "log": "$bc2e",
-   "bank": 1,
-   "ins": 1,
-   "bytes": 3,
-   "rule": "HOLD",
-   "label": "LBC2E",
-   "pairReach": 1
-  },
-  {
-   "phys": "$4e87",
-   "log": "$8e87",
-   "bank": 2,
-   "ins": 2,
-   "bytes": 6,
-   "rule": "HOLD",
-   "label": "L8E87",
-   "pairReach": 1
-  },
-  {
-   "phys": "$5062",
-   "log": "$9062",
-   "bank": 2,
-   "ins": 4,
-   "bytes": 9,
-   "rule": "HOLD",
-   "label": "L9062",
-   "pairReach": 1
-  },
-  {
-   "phys": "$523c",
-   "log": "$923c",
-   "bank": 2,
-   "ins": 3,
-   "bytes": 5,
-   "rule": "HOLD",
-   "label": "L923C",
-   "pairReach": 1
-  },
-  {
-   "phys": "$53fc",
-   "log": "$93fc",
-   "bank": 2,
-   "ins": 3,
-   "bytes": 5,
-   "rule": "HOLD",
-   "label": "L93FC",
-   "pairReach": 0
-  },
-  {
-   "phys": "$5cbd",
-   "log": "$9cbd",
-   "bank": 2,
-   "ins": 2,
-   "bytes": 3,
-   "rule": "HOLD",
-   "label": "L9CBD",
-   "pairReach": 1
-  },
-  {
-   "phys": "$5cce",
-   "log": "$9cce",
-   "bank": 2,
-   "ins": 6,
-   "bytes": 15,
-   "rule": "HOLD",
-   "label": "L9CCE",
-   "pairReach": 1
-  },
-  {
-   "phys": "$5dce",
-   "log": "$9dce",
-   "bank": 2,
-   "ins": 72,
-   "bytes": 151,
-   "rule": "HOLD",
-   "label": "L9DCE",
-   "pairReach": 1
-  },
-  {
-   "phys": "$5ebf",
-   "log": "$9ebf",
-   "bank": 2,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "L9EBF",
-   "pairReach": 1
-  },
-  {
-   "phys": "$5f51",
-   "log": "$9f51",
-   "bank": 2,
-   "ins": 2,
-   "bytes": 4,
-   "rule": "HOLD",
-   "label": "L9F51",
-   "pairReach": 1
-  },
-  {
-   "phys": "$6057",
-   "log": "$a057",
-   "bank": 3,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "LA057",
-   "pairReach": 1
-  },
-  {
-   "phys": "$60cf",
-   "log": "$a0cf",
-   "bank": 3,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "LA0CF",
-   "pairReach": 1
-  },
-  {
-   "phys": "$63c8",
-   "log": "$a3c8",
-   "bank": 3,
-   "ins": 2,
-   "bytes": 3,
-   "rule": "HOLD",
-   "label": "LA3C8",
-   "pairReach": 1
-  },
-  {
-   "phys": "$63fc",
-   "log": "$a3fc",
-   "bank": 3,
-   "ins": 2,
-   "bytes": 4,
-   "rule": "HOLD",
-   "label": "LA3FC",
-   "pairReach": 1
-  },
-  {
-   "phys": "$65f5",
-   "log": "$a5f5",
-   "bank": 3,
-   "ins": 2,
-   "bytes": 3,
-   "rule": "HOLD",
-   "label": "LA5F5",
-   "pairReach": 1
-  },
-  {
-   "phys": "$67ef",
-   "log": "$a7ef",
-   "bank": 3,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "LA7EF",
-   "pairReach": 1
-  },
-  {
-   "phys": "$6812",
-   "log": "$a812",
-   "bank": 3,
-   "ins": 2,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "LA812",
-   "pairReach": 1
-  },
-  {
-   "phys": "$68e8",
-   "log": "$a8e8",
-   "bank": 3,
-   "ins": 4,
-   "bytes": 7,
-   "rule": "HOLD",
-   "label": "LA8E8",
-   "pairReach": 1
-  },
-  {
-   "phys": "$693e",
-   "log": "$a93e",
-   "bank": 3,
-   "ins": 2,
-   "bytes": 3,
-   "rule": "HOLD",
-   "label": "LA93E",
-   "pairReach": 1
-  },
-  {
-   "phys": "$6dec",
-   "log": "$adec",
-   "bank": 3,
-   "ins": 3,
-   "bytes": 8,
-   "rule": "HOLD",
-   "label": "LADEC",
-   "pairReach": 1
-  },
-  {
-   "phys": "$7012",
-   "log": "$b012",
-   "bank": 3,
-   "ins": 1,
-   "bytes": 1,
-   "rule": "HOLD",
-   "label": "LB012",
-   "pairReach": 1
-  },
-  {
-   "phys": "$769b",
-   "log": "$b69b",
-   "bank": 3,
-   "ins": 2,
-   "bytes": 6,
-   "rule": "HOLD",
-   "label": "LB69B",
-   "pairReach": 1
-  },
-  {
-   "phys": "$7902",
-   "log": "$b902",
-   "bank": 3,
-   "ins": 1,
-   "bytes": 3,
-   "rule": "HOLD",
-   "label": "LB902",
-   "pairReach": 1
-  },
-  {
-   "phys": "$79b8",
-   "log": "$b9b8",
-   "bank": 3,
-   "ins": 47,
-   "bytes": 79,
-   "rule": "HOLD",
-   "label": "LB9B8",
-   "pairReach": 1
-  },
-  {
-   "phys": "$7d2d",
-   "log": "$bd2d",
-   "bank": 3,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "LBD2D",
-   "pairReach": 1
-  },
-  {
-   "phys": "$7d50",
-   "log": "$bd50",
-   "bank": 3,
-   "ins": 2,
-   "bytes": 4,
-   "rule": "HOLD",
-   "label": "LBD50",
-   "pairReach": 1
-  },
-  {
-   "phys": "$8254",
-   "log": "$8254",
-   "bank": 4,
-   "ins": 2,
-   "bytes": 4,
-   "rule": "HOLD",
-   "label": "L8254",
-   "pairReach": 1
-  },
-  {
-   "phys": "$85bd",
-   "log": "$85bd",
-   "bank": 4,
-   "ins": 1,
-   "bytes": 3,
-   "rule": "HOLD",
-   "label": "L85BD",
-   "pairReach": 1
-  },
-  {
-   "phys": "$8f28",
-   "log": "$8f28",
-   "bank": 4,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "L8F28",
-   "pairReach": 1
-  },
-  {
-   "phys": "$92b0",
-   "log": "$92b0",
-   "bank": 4,
-   "ins": 1,
-   "bytes": 1,
-   "rule": "HOLD",
-   "label": "L92B0",
-   "pairReach": 1
-  },
-  {
-   "phys": "$9a65",
-   "log": "$9a65",
-   "bank": 4,
-   "ins": 7,
-   "bytes": 14,
-   "rule": "HOLD",
-   "label": "L9A65",
-   "pairReach": 1
-  },
-  {
-   "phys": "$9ad5",
-   "log": "$9ad5",
-   "bank": 4,
-   "ins": 6,
-   "bytes": 12,
-   "rule": "HOLD",
-   "label": "L9AD5",
-   "pairReach": 1
-  },
-  {
-   "phys": "$9c63",
-   "log": "$9c63",
-   "bank": 4,
-   "ins": 5,
-   "bytes": 8,
-   "rule": "HOLD",
-   "label": "L9C63",
-   "pairReach": 1
-  },
-  {
-   "phys": "$a3e7",
-   "log": "$a3e7",
-   "bank": 5,
-   "ins": 11,
-   "bytes": 24,
-   "rule": "HOLD",
-   "label": "LA3E7",
-   "pairReach": 1
-  },
-  {
-   "phys": "$a689",
-   "log": "$a689",
-   "bank": 5,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "LA689",
-   "pairReach": 1
-  },
-  {
-   "phys": "$acbf",
-   "log": "$acbf",
-   "bank": 5,
-   "ins": 7,
-   "bytes": 18,
-   "rule": "HOLD",
-   "label": "LACBF",
-   "pairReach": 1
-  },
-  {
-   "phys": "$aff5",
-   "log": "$aff5",
-   "bank": 5,
-   "ins": 9,
-   "bytes": 18,
-   "rule": "HOLD",
-   "label": "LAFF5",
-   "pairReach": 1
-  },
-  {
-   "phys": "$b962",
-   "log": "$b962",
-   "bank": 5,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "LB962",
-   "pairReach": 1
-  },
-  {
-   "phys": "$b964",
-   "log": "$b964",
-   "bank": 5,
-   "ins": 1,
-   "bytes": 1,
-   "rule": "HOLD",
-   "label": "LB964",
-   "pairReach": 1
-  },
-  {
-   "phys": "$ba32",
-   "log": "$ba32",
-   "bank": 5,
-   "ins": 1,
-   "bytes": 1,
-   "rule": "HOLD",
-   "label": "LBA32",
-   "pairReach": 1
-  },
-  {
-   "phys": "$bf57",
-   "log": "$bf57",
-   "bank": 5,
-   "ins": 2,
-   "bytes": 4,
-   "rule": "HOLD",
-   "label": "LBF57",
-   "pairReach": 1
-  },
-  {
-   "phys": "$cd8f",
-   "log": "$8d8f",
-   "bank": 6,
-   "ins": 4,
-   "bytes": 7,
-   "rule": "HOLD",
-   "label": "L8D8F",
-   "pairReach": 1
-  },
-  {
-   "phys": "$cfb6",
-   "log": "$8fb6",
-   "bank": 6,
-   "ins": 3,
-   "bytes": 5,
-   "rule": "HOLD",
-   "label": "L8FB6",
-   "pairReach": 1
-  },
-  {
-   "phys": "$d282",
-   "log": "$9282",
-   "bank": 6,
-   "ins": 16,
-   "bytes": 32,
-   "rule": "HOLD",
-   "label": "L9282",
-   "pairReach": 1
-  },
-  {
-   "phys": "$d5ae",
-   "log": "$95ae",
-   "bank": 6,
-   "ins": 1,
-   "bytes": 1,
-   "rule": "HOLD",
-   "label": "L95AE",
-   "pairReach": 1
-  },
-  {
-   "phys": "$e3c7",
-   "log": "$a3c7",
-   "bank": 7,
-   "ins": 3,
-   "bytes": 6,
-   "rule": "HOLD",
-   "label": "LA3C7",
-   "pairReach": 0
-  },
-  {
-   "phys": "$e847",
-   "log": "$a847",
-   "bank": 7,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "LA847",
-   "pairReach": 1
-  },
-  {
-   "phys": "$f000",
-   "log": "$b000",
-   "bank": 7,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "LB000",
-   "pairReach": 1
-  },
-  {
-   "phys": "$f0ef",
-   "log": "$b0ef",
-   "bank": 7,
-   "ins": 17,
-   "bytes": 39,
-   "rule": "HOLD",
-   "label": "LB0EF",
-   "pairReach": 1
-  },
-  {
-   "phys": "$f907",
-   "log": "$b907",
-   "bank": 7,
-   "ins": 11,
-   "bytes": 23,
-   "rule": "HOLD",
-   "label": "LB907",
-   "pairReach": 1
-  },
-  {
-   "phys": "$f9b8",
-   "log": "$b9b8",
-   "bank": 7,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "LB9B8",
-   "pairReach": 1
-  },
-  {
-   "phys": "$fd42",
-   "log": "$bd42",
-   "bank": 7,
-   "ins": 12,
-   "bytes": 25,
-   "rule": "HOLD",
-   "label": "LBD42",
-   "pairReach": 1
-  },
-  {
-   "phys": "$fda4",
-   "log": "$bda4",
-   "bank": 7,
-   "ins": 4,
-   "bytes": 9,
-   "rule": "HOLD",
-   "label": "LBDA4",
-   "pairReach": 1
-  },
-  {
-   "phys": "$fdfe",
-   "log": "$bdfe",
-   "bank": 7,
-   "ins": 3,
-   "bytes": 6,
-   "rule": "HOLD",
-   "label": "LBDFE",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1055b",
-   "log": "$855b",
-   "bank": 8,
-   "ins": 3,
-   "bytes": 8,
-   "rule": "HOLD",
-   "label": "L855B",
-   "pairReach": 1
-  },
-  {
-   "phys": "$10e3e",
-   "log": "$8e3e",
-   "bank": 8,
-   "ins": 6,
-   "bytes": 12,
-   "rule": "HOLD",
-   "label": "L8E3E",
-   "pairReach": 1
-  },
-  {
-   "phys": "$11143",
-   "log": "$9143",
-   "bank": 8,
-   "ins": 2,
-   "bytes": 4,
-   "rule": "HOLD",
-   "label": "L9143",
-   "pairReach": 0
-  },
-  {
-   "phys": "$116e3",
-   "log": "$96e3",
-   "bank": 8,
-   "ins": 1,
-   "bytes": 3,
-   "rule": "HOLD",
-   "label": "L96E3",
-   "pairReach": 0
-  },
-  {
-   "phys": "$1196c",
-   "log": "$996c",
-   "bank": 8,
-   "ins": 3,
-   "bytes": 6,
-   "rule": "HOLD",
-   "label": "L996C",
-   "pairReach": 1
-  },
-  {
-   "phys": "$11aca",
-   "log": "$9aca",
-   "bank": 8,
-   "ins": 3,
-   "bytes": 6,
-   "rule": "HOLD",
-   "label": "L9ACA",
-   "pairReach": 0
-  },
-  {
-   "phys": "$11afc",
-   "log": "$9afc",
-   "bank": 8,
-   "ins": 3,
-   "bytes": 6,
-   "rule": "HOLD",
-   "label": "L9AFC",
-   "pairReach": 1
-  },
-  {
-   "phys": "$11b86",
-   "log": "$9b86",
-   "bank": 8,
-   "ins": 4,
-   "bytes": 5,
-   "rule": "HOLD",
-   "label": "L9B86",
-   "pairReach": 1
-  },
-  {
-   "phys": "$11e05",
-   "log": "$9e05",
-   "bank": 8,
-   "ins": 3,
-   "bytes": 6,
-   "rule": "HOLD",
-   "label": "L9E05",
-   "pairReach": 1
-  },
-  {
-   "phys": "$11e31",
-   "log": "$9e31",
-   "bank": 8,
-   "ins": 3,
-   "bytes": 6,
-   "rule": "HOLD",
-   "label": "L9E31",
-   "pairReach": 0
-  },
-  {
-   "phys": "$12118",
-   "log": "$a118",
-   "bank": 9,
-   "ins": 1,
-   "bytes": 1,
-   "rule": "HOLD",
-   "label": "LA118",
-   "pairReach": 1
-  },
-  {
-   "phys": "$12138",
-   "log": "$a138",
-   "bank": 9,
-   "ins": 1,
-   "bytes": 1,
-   "rule": "HOLD",
-   "label": "LA138",
-   "pairReach": 1
-  },
-  {
-   "phys": "$12a14",
-   "log": "$aa14",
-   "bank": 9,
-   "ins": 1,
-   "bytes": 3,
-   "rule": "HOLD",
-   "label": "LAA14",
-   "pairReach": 1
-  },
-  {
-   "phys": "$13034",
-   "log": "$b034",
-   "bank": 9,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "LB034",
-   "pairReach": 1
-  },
-  {
-   "phys": "$135ae",
-   "log": "$b5ae",
-   "bank": 9,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "LB5AE",
-   "pairReach": 1
-  },
-  {
-   "phys": "$13838",
-   "log": "$b838",
-   "bank": 9,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "LB838",
-   "pairReach": 1
-  },
-  {
-   "phys": "$138f2",
-   "log": "$b8f2",
-   "bank": 9,
-   "ins": 19,
-   "bytes": 40,
-   "rule": "HOLD",
-   "label": "LB8F2",
-   "pairReach": 1
-  },
-  {
-   "phys": "$13e4e",
-   "log": "$be4e",
-   "bank": 9,
-   "ins": 2,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "LBE4E",
-   "pairReach": 1
-  },
-  {
-   "phys": "$140ae",
-   "log": "$80ae",
-   "bank": 10,
-   "ins": 1,
-   "bytes": 1,
-   "rule": "HOLD",
-   "label": "L80AE",
-   "pairReach": 1
-  },
-  {
-   "phys": "$14bda",
-   "log": "$8bda",
-   "bank": 10,
-   "ins": 6,
-   "bytes": 14,
-   "rule": "HOLD",
-   "label": "L8BDA",
-   "pairReach": 1
-  },
-  {
-   "phys": "$152d0",
-   "log": "$92d0",
-   "bank": 10,
-   "ins": 3,
-   "bytes": 7,
-   "rule": "HOLD",
-   "label": "L92D0",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1532b",
-   "log": "$932b",
-   "bank": 10,
-   "ins": 2,
-   "bytes": 5,
-   "rule": "HOLD",
-   "label": "L932B",
-   "pairReach": 0
-  },
-  {
-   "phys": "$15507",
-   "log": "$9507",
-   "bank": 10,
-   "ins": 8,
-   "bytes": 19,
-   "rule": "HOLD",
-   "label": "L9507",
-   "pairReach": 1
-  },
-  {
-   "phys": "$15572",
-   "log": "$9572",
-   "bank": 10,
-   "ins": 3,
-   "bytes": 7,
-   "rule": "HOLD",
-   "label": "L9572",
-   "pairReach": 1
-  },
-  {
-   "phys": "$15b03",
-   "log": "$9b03",
-   "bank": 10,
-   "ins": 50,
-   "bytes": 100,
-   "rule": "HOLD",
-   "label": "L9B03",
-   "pairReach": 1
-  },
-  {
-   "phys": "$15edb",
-   "log": "$9edb",
-   "bank": 10,
-   "ins": 2,
-   "bytes": 3,
-   "rule": "HOLD",
-   "label": "L9EDB",
-   "pairReach": 1
-  },
-  {
-   "phys": "$15f06",
-   "log": "$9f06",
-   "bank": 10,
-   "ins": 9,
-   "bytes": 18,
-   "rule": "HOLD",
-   "label": "L9F06",
-   "pairReach": 1
-  },
-  {
-   "phys": "$16906",
-   "log": "$a906",
-   "bank": 11,
-   "ins": 16,
-   "bytes": 36,
-   "rule": "HOLD",
-   "label": "LA906",
-   "pairReach": 1
-  },
-  {
-   "phys": "$16b9d",
-   "log": "$ab9d",
-   "bank": 11,
-   "ins": 11,
-   "bytes": 23,
-   "rule": "HOLD",
-   "label": "LAB9D",
-   "pairReach": 1
-  },
-  {
-   "phys": "$16ec9",
-   "log": "$aec9",
-   "bank": 11,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "LAEC9",
-   "pairReach": 1
-  },
-  {
-   "phys": "$180a5",
-   "log": "$80a5",
-   "bank": 12,
-   "ins": 102,
-   "bytes": 205,
-   "rule": "HOLD",
-   "label": "L80A5",
-   "pairReach": 1
-  },
-  {
-   "phys": "$182b9",
-   "log": "$82b9",
-   "bank": 12,
-   "ins": 4,
-   "bytes": 8,
-   "rule": "HOLD",
-   "label": "L82B9",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1867e",
-   "log": "$867e",
-   "bank": 12,
-   "ins": 2,
-   "bytes": 4,
-   "rule": "HOLD",
-   "label": "L867E",
-   "pairReach": 0
-  },
-  {
-   "phys": "$18e60",
-   "log": "$8e60",
-   "bank": 12,
-   "ins": 2,
-   "bytes": 5,
-   "rule": "HOLD",
-   "label": "L8E60",
-   "pairReach": 1
-  },
-  {
-   "phys": "$19488",
-   "log": "$9488",
-   "bank": 12,
-   "ins": 2,
-   "bytes": 3,
-   "rule": "HOLD",
-   "label": "L9488",
-   "pairReach": 1
-  },
-  {
-   "phys": "$19560",
-   "log": "$9560",
-   "bank": 12,
-   "ins": 2,
-   "bytes": 4,
-   "rule": "HOLD",
-   "label": "L9560",
-   "pairReach": 1
-  },
-  {
-   "phys": "$19845",
-   "log": "$9845",
-   "bank": 12,
-   "ins": 2,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "L9845",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1987e",
-   "log": "$987e",
-   "bank": 12,
-   "ins": 2,
-   "bytes": 4,
-   "rule": "HOLD",
-   "label": "L987E",
-   "pairReach": 0
-  },
-  {
-   "phys": "$19c47",
-   "log": "$9c47",
-   "bank": 12,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "L9C47",
-   "pairReach": 0
-  },
-  {
-   "phys": "$19ca9",
-   "log": "$9ca9",
-   "bank": 12,
-   "ins": 3,
-   "bytes": 6,
-   "rule": "HOLD",
-   "label": "L9CA9",
-   "pairReach": 1
-  },
-  {
-   "phys": "$19cb6",
-   "log": "$9cb6",
-   "bank": 12,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "L9CB6",
-   "pairReach": 1
-  },
-  {
-   "phys": "$19cb8",
-   "log": "$9cb8",
-   "bank": 12,
-   "ins": 3,
-   "bytes": 4,
-   "rule": "HOLD",
-   "label": "L9CB8",
-   "pairReach": 1
-  },
-  {
-   "phys": "$19cc8",
-   "log": "$9cc8",
-   "bank": 12,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "L9CC8",
-   "pairReach": 1
-  },
-  {
-   "phys": "$19cca",
-   "log": "$9cca",
-   "bank": 12,
-   "ins": 3,
-   "bytes": 4,
-   "rule": "HOLD",
-   "label": "L9CCA",
-   "pairReach": 1
-  },
-  {
-   "phys": "$19d11",
-   "log": "$9d11",
-   "bank": 12,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "L9D11",
-   "pairReach": 1
-  },
-  {
-   "phys": "$19d13",
-   "log": "$9d13",
-   "bank": 12,
-   "ins": 3,
-   "bytes": 4,
-   "rule": "HOLD",
-   "label": "L9D13",
-   "pairReach": 1
-  },
-  {
-   "phys": "$19d5f",
-   "log": "$9d5f",
-   "bank": 12,
-   "ins": 3,
-   "bytes": 7,
-   "rule": "HOLD",
-   "label": "L9D5F",
-   "pairReach": 1
-  },
-  {
-   "phys": "$19d77",
-   "log": "$9d77",
-   "bank": 12,
-   "ins": 5,
-   "bytes": 9,
-   "rule": "HOLD",
-   "label": "L9D77",
-   "pairReach": 0
-  },
-  {
-   "phys": "$19d93",
-   "log": "$9d93",
-   "bank": 12,
-   "ins": 4,
-   "bytes": 7,
-   "rule": "HOLD",
-   "label": "L9D93",
-   "pairReach": 1
-  },
-  {
-   "phys": "$19db9",
-   "log": "$9db9",
-   "bank": 12,
-   "ins": 2,
-   "bytes": 3,
-   "rule": "HOLD",
-   "label": "L9DB9",
-   "pairReach": 1
-  },
-  {
-   "phys": "$19df4",
-   "log": "$9df4",
-   "bank": 12,
-   "ins": 2,
-   "bytes": 3,
-   "rule": "HOLD",
-   "label": "L9DF4",
-   "pairReach": 1
-  },
-  {
-   "phys": "$19e8d",
-   "log": "$9e8d",
-   "bank": 12,
-   "ins": 2,
-   "bytes": 3,
-   "rule": "HOLD",
-   "label": "L9E8D",
-   "pairReach": 1
-  },
-  {
-   "phys": "$19f3b",
-   "log": "$9f3b",
-   "bank": 12,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "L9F3B",
-   "pairReach": 0
-  },
-  {
-   "phys": "$19f53",
-   "log": "$9f53",
-   "bank": 12,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "L9F53",
-   "pairReach": 1
-  },
-  {
-   "phys": "$19f55",
-   "log": "$9f55",
-   "bank": 12,
-   "ins": 2,
-   "bytes": 3,
-   "rule": "HOLD",
-   "label": "L9F55",
-   "pairReach": 1
-  },
-  {
-   "phys": "$19f77",
-   "log": "$9f77",
-   "bank": 12,
-   "ins": 4,
-   "bytes": 7,
-   "rule": "HOLD",
-   "label": "L9F77",
-   "pairReach": 1
-  },
-  {
-   "phys": "$19f99",
-   "log": "$9f99",
-   "bank": 12,
-   "ins": 1,
-   "bytes": 3,
-   "rule": "HOLD",
-   "label": "L9F99",
-   "pairReach": 1
-  },
-  {
-   "phys": "$19fd8",
-   "log": "$9fd8",
-   "bank": 12,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "L9FD8",
-   "pairReach": 1
-  },
-  {
-   "phys": "$19ff0",
-   "log": "$9ff0",
-   "bank": 12,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "L9FF0",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1a009",
-   "log": "$a009",
-   "bank": 13,
-   "ins": 5,
-   "bytes": 9,
-   "rule": "HOLD",
-   "label": "LA009",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1a02e",
-   "log": "$a02e",
-   "bank": 13,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "LA02E",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1a039",
-   "log": "$a039",
-   "bank": 13,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "LA039",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1a043",
-   "log": "$a043",
-   "bank": 13,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "LA043",
-   "pairReach": 0
-  },
-  {
-   "phys": "$1a05b",
-   "log": "$a05b",
-   "bank": 13,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "LA05B",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1a08b",
-   "log": "$a08b",
-   "bank": 13,
-   "ins": 3,
-   "bytes": 7,
-   "rule": "HOLD",
-   "label": "LA08B",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1a0ec",
-   "log": "$a0ec",
-   "bank": 13,
-   "ins": 3,
-   "bytes": 4,
-   "rule": "HOLD",
-   "label": "LA0EC",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1a1ef",
-   "log": "$a1ef",
-   "bank": 13,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "LA1EF",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1a2c0",
-   "log": "$a2c0",
-   "bank": 13,
-   "ins": 1,
-   "bytes": 1,
-   "rule": "HOLD",
-   "label": "LA2C0",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1a327",
-   "log": "$a327",
-   "bank": 13,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "LA327",
-   "pairReach": 0
-  },
-  {
-   "phys": "$1a3d7",
-   "log": "$a3d7",
-   "bank": 13,
-   "ins": 3,
-   "bytes": 5,
-   "rule": "HOLD",
-   "label": "LA3D7",
-   "pairReach": 0
-  },
-  {
-   "phys": "$1a3e2",
-   "log": "$a3e2",
-   "bank": 13,
-   "ins": 3,
-   "bytes": 5,
-   "rule": "HOLD",
-   "label": "LA3E2",
-   "pairReach": 0
-  },
-  {
-   "phys": "$1a4e2",
-   "log": "$a4e2",
-   "bank": 13,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "LA4E2",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1a4ea",
-   "log": "$a4ea",
-   "bank": 13,
-   "ins": 2,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "LA4EA",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1a4fa",
-   "log": "$a4fa",
-   "bank": 13,
-   "ins": 2,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "LA4FA",
-   "pairReach": 1
-  },
-  {
    "phys": "$1a6c2",
    "log": "$a6c2",
    "bank": 13,
@@ -3171,396 +3561,6 @@
    "bytes": 210,
    "rule": "HOLD",
    "label": "LA6C2",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1b324",
-   "log": "$b324",
-   "bank": 13,
-   "ins": 5,
-   "bytes": 10,
-   "rule": "HOLD",
-   "label": "LB324",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1b6c2",
-   "log": "$b6c2",
-   "bank": 13,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "LB6C2",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1b6ee",
-   "log": "$b6ee",
-   "bank": 13,
-   "ins": 1,
-   "bytes": 1,
-   "rule": "HOLD",
-   "label": "LB6EE",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1ba34",
-   "log": "$ba34",
-   "bank": 13,
-   "ins": 1,
-   "bytes": 1,
-   "rule": "HOLD",
-   "label": "LBA34",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1ba62",
-   "log": "$ba62",
-   "bank": 13,
-   "ins": 1,
-   "bytes": 3,
-   "rule": "HOLD",
-   "label": "LBA62",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1bb4b",
-   "log": "$bb4b",
-   "bank": 13,
-   "ins": 4,
-   "bytes": 4,
-   "rule": "HOLD",
-   "label": "LBB4B",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1c354",
-   "log": "$c354",
-   "bank": 14,
-   "ins": 1,
-   "bytes": 3,
-   "rule": "HOLD",
-   "label": "LC354",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1c871",
-   "log": "$c871",
-   "bank": 14,
-   "ins": 2,
-   "bytes": 3,
-   "rule": "HOLD",
-   "label": "LC871",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1cac8",
-   "log": "$cac8",
-   "bank": 14,
-   "ins": 2,
-   "bytes": 3,
-   "rule": "HOLD",
-   "label": "LCAC8",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1cbfa",
-   "log": "$cbfa",
-   "bank": 14,
-   "ins": 4,
-   "bytes": 8,
-   "rule": "HOLD",
-   "label": "LCBFA",
-   "pairReach": 0
-  },
-  {
-   "phys": "$1ce29",
-   "log": "$ce29",
-   "bank": 14,
-   "ins": 3,
-   "bytes": 7,
-   "rule": "HOLD",
-   "label": "LCE29",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1d5ad",
-   "log": "$d5ad",
-   "bank": 14,
-   "ins": 2,
-   "bytes": 3,
-   "rule": "HOLD",
-   "label": "LD5AD",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1d5b6",
-   "log": "$d5b6",
-   "bank": 14,
-   "ins": 3,
-   "bytes": 6,
-   "rule": "HOLD",
-   "label": "LD5B6",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1d64a",
-   "log": "$d64a",
-   "bank": 14,
-   "ins": 5,
-   "bytes": 8,
-   "rule": "HOLD",
-   "label": "LD64A",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1d80d",
-   "log": "$d80d",
-   "bank": 14,
-   "ins": 4,
-   "bytes": 8,
-   "rule": "HOLD",
-   "label": "LD80D",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1d817",
-   "log": "$d817",
-   "bank": 14,
-   "ins": 3,
-   "bytes": 7,
-   "rule": "HOLD",
-   "label": "LD817",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1d927",
-   "log": "$d927",
-   "bank": 14,
-   "ins": 1,
-   "bytes": 1,
-   "rule": "HOLD",
-   "label": "LD927",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1dc76",
-   "log": "$dc76",
-   "bank": 14,
-   "ins": 1,
-   "bytes": 1,
-   "rule": "HOLD",
-   "label": "LDC76",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1e0fe",
-   "log": "$e0fe",
-   "bank": 15,
-   "ins": 17,
-   "bytes": 33,
-   "rule": "HOLD",
-   "label": "LE0FE",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1e190",
-   "log": "$e190",
-   "bank": 15,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "LE190",
-   "pairReach": 0
-  },
-  {
-   "phys": "$1e1cb",
-   "log": "$e1cb",
-   "bank": 15,
-   "ins": 2,
-   "bytes": 3,
-   "rule": "HOLD",
-   "label": "LE1CB",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1e1f2",
-   "log": "$e1f2",
-   "bank": 15,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "LE1F2",
-   "pairReach": 0
-  },
-  {
-   "phys": "$1e2fa",
-   "log": "$e2fa",
-   "bank": 15,
-   "ins": 1,
-   "bytes": 1,
-   "rule": "HOLD",
-   "label": "LE2FA",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1e360",
-   "log": "$e360",
-   "bank": 15,
-   "ins": 1,
-   "bytes": 1,
-   "rule": "HOLD",
-   "label": "LE360",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1e665",
-   "log": "$e665",
-   "bank": 15,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "LE665",
-   "pairReach": 0
-  },
-  {
-   "phys": "$1f172",
-   "log": "$f172",
-   "bank": 15,
-   "ins": 1,
-   "bytes": 1,
-   "rule": "HOLD",
-   "label": "LF172",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1f2e7",
-   "log": "$f2e7",
-   "bank": 15,
-   "ins": 1,
-   "bytes": 2,
-   "rule": "HOLD",
-   "label": "LF2E7",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1f3d7",
-   "log": "$f3d7",
-   "bank": 15,
-   "ins": 1,
-   "bytes": 1,
-   "rule": "HOLD",
-   "label": "LF3D7",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1f3d8",
-   "log": "$f3d8",
-   "bank": 15,
-   "ins": 3,
-   "bytes": 7,
-   "rule": "HOLD",
-   "label": "LF3D8",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1f569",
-   "log": "$f569",
-   "bank": 15,
-   "ins": 7,
-   "bytes": 14,
-   "rule": "HOLD",
-   "label": "LF569",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1f710",
-   "log": "$f710",
-   "bank": 15,
-   "ins": 1,
-   "bytes": 1,
-   "rule": "HOLD",
-   "label": "LF710",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1f75e",
-   "log": "$f75e",
-   "bank": 15,
-   "ins": 3,
-   "bytes": 8,
-   "rule": "HOLD",
-   "label": "LF75E",
-   "pairReach": 0
-  },
-  {
-   "phys": "$1f768",
-   "log": "$f768",
-   "bank": 15,
-   "ins": 2,
-   "bytes": 5,
-   "rule": "HOLD",
-   "label": "LF768",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1f774",
-   "log": "$f774",
-   "bank": 15,
-   "ins": 1,
-   "bytes": 3,
-   "rule": "HOLD",
-   "label": "LF774",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1f796",
-   "log": "$f796",
-   "bank": 15,
-   "ins": 3,
-   "bytes": 5,
-   "rule": "HOLD",
-   "label": "LF796",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1f8ed",
-   "log": "$f8ed",
-   "bank": 15,
-   "ins": 1,
-   "bytes": 3,
-   "rule": "HOLD",
-   "label": "LF8ED",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1faeb",
-   "log": "$faeb",
-   "bank": 15,
-   "ins": 2,
-   "bytes": 4,
-   "rule": "HOLD",
-   "label": "LFAEB",
-   "pairReach": 0
-  },
-  {
-   "phys": "$1fba7",
-   "log": "$fba7",
-   "bank": 15,
-   "ins": 2,
-   "bytes": 4,
-   "rule": "HOLD",
-   "label": "LFBA7",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1fbc6",
-   "log": "$fbc6",
-   "bank": 15,
-   "ins": 2,
-   "bytes": 3,
-   "rule": "HOLD",
-   "label": "LFBC6",
    "pairReach": 1
   }
  ]

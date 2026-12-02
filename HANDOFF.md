@@ -13,7 +13,7 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
 ## 1. 现状（2026-12-02 第二十九批后）
-- **264 例程/16 域**，DEBT **9827**（③通道划账 182 后），覆盖 h28 并集 **98.02%**（fz 98.15/lg 97.89）。
+- **264 例程/16 域**，DEBT **9654**（③通道累计划账 355 后），覆盖 h28 并集 **98.02%**（fz 98.15/lg 97.89）。
 - 分组：entities 110/hudstream 25/attrstream 24/cmdstream 18/ppu 14/banking 14/timing 10/
   interrupts 9/recordbuf 6/camera 6/scenemode 7/conditions 5/input 5/sprites 4/math 4/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(16 模块+index.js)+gen/；
@@ -33,6 +33,12 @@ cmdstream+3($B2BE/$B2BF 制式门/$A274 CC 对)、input+2($FDA1/$FE12)；修 $80
 attrstream+1($CEE0 列发射，早退落已证 $CF14)、cmdstream+1($B2D0 续段=28 批三向出口闭合)、
 camera+2($C160/$C3D0 视口基准差对，$C14E 帧服务 JSR 正主，CS/零落已证 $C595)、
 timing+1($EEE4 Up 翻 $35)。闸门全绿：IDIOM GATE 1045、五带 PASS、cyc 哨兵不变、smoke 264。
+
+### 32 批（工具/台账批，例程数不变，DEBT 9827→**9654**）
+HOLD 二审收官：加 R4-JAM（反汇编含非法 opcode kil——执行必死机，零执行 ⇒ 数据）与
+R5-LOWENT（值域≤32 种字节，代码块经验 40+），再划 173 块（R4×16+R5×157）。STATIC-DATA 累计
+**355/356**，HOLD 仅剩 $1a6c2(210B 值域68，留人工/转 idiom 勘察)。抽查 top4 均图案数据。
+③通道划账线基本收口；剩余大盘=execun 5434 + cold 2878 块的例程化。零交付层改动。
 
 ### 31 批（工具/台账批，例程数不变 264/16，DEBT 10009→**9827**）
 STATIC-DATA 首轮划账 182 块/1439B（130 R1-FILL 全 00/FF 垫 + 52 R3-POINTER 指针/图案表；
@@ -80,8 +86,7 @@ proven 3670 / execun 5434 / cold-可达 2878 / **STATIC-DATA 356（1642 条，13
   按 20/2C/4C+lo/hi 搜（JSR $FD8B 五处这样找到）。
 
 ## 4. 下批（30+）候选
-- **STATIC-DATA HOLD 174 块二审**（31 批余量）：static_data_clearance.json 的 hold 数组逐块看预览，
-  真数据→补规则划账，疑似代码→转 idiom 候选。
+- **$1a6c2 单块勘察**：static_data_clearance.json.hold 唯一残留；210B/值域68，先按 idiom 候选勘察。
 - 热区余量（h28 榜，剔计量假象）：bank7 $C596 扫描头大块、bank6 $92F7 落点族($930x 复位块)、
   bank4 $A278 族、bank5 $8263/$8601、bank7 $DBE9 距离大块(钳位链出口勘察)、$8739 邻居(勿入乱析区)。
 - $FCE1 永久否决。

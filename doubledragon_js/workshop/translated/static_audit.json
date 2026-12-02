@@ -4,13 +4,15 @@
   "cold_ins": 10585,
   "data": 356,
   "data_ins": 1642,
-  "rule_HOLD": 174,
+  "rule_R5-LOWENT": 157,
   "rule_R1-FILL": 130,
   "rule_R3-POINTER": 52,
+  "rule_R4-JAM": 16,
   "execun": 5434,
   "execun_ins": 6112,
   "proven": 3670,
-  "proven_ins": 4211
+  "proven_ins": 4211,
+  "rule_HOLD": 1
  },
  "data": [
   {
@@ -19,7 +21,7 @@
    "bank": 0,
    "ins": 2,
    "bytes": 5,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L830E",
    "pairReach": 1
   },
@@ -49,7 +51,7 @@
    "bank": 0,
    "ins": 2,
    "bytes": 3,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L8EA2",
    "pairReach": 1
   },
@@ -79,7 +81,7 @@
    "bank": 0,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L93A9",
    "pairReach": 1
   },
@@ -89,7 +91,7 @@
    "bank": 0,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9448",
    "pairReach": 1
   },
@@ -109,7 +111,7 @@
    "bank": 1,
    "ins": 6,
    "bytes": 10,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LA18D",
    "pairReach": 1
   },
@@ -129,7 +131,7 @@
    "bank": 1,
    "ins": 3,
    "bytes": 5,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LA425",
    "pairReach": 1
   },
@@ -199,7 +201,7 @@
    "bank": 1,
    "ins": 1,
    "bytes": 3,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LBC2E",
    "pairReach": 1
   },
@@ -259,7 +261,7 @@
    "bank": 2,
    "ins": 2,
    "bytes": 6,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L8E87",
    "pairReach": 1
   },
@@ -269,7 +271,7 @@
    "bank": 2,
    "ins": 4,
    "bytes": 9,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9062",
    "pairReach": 1
   },
@@ -289,7 +291,7 @@
    "bank": 2,
    "ins": 3,
    "bytes": 5,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L923C",
    "pairReach": 1
   },
@@ -319,7 +321,7 @@
    "bank": 2,
    "ins": 3,
    "bytes": 5,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L93FC",
    "pairReach": 0
   },
@@ -359,7 +361,7 @@
    "bank": 2,
    "ins": 2,
    "bytes": 3,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9CBD",
    "pairReach": 1
   },
@@ -369,7 +371,7 @@
    "bank": 2,
    "ins": 6,
    "bytes": 15,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9CCE",
    "pairReach": 1
   },
@@ -379,7 +381,7 @@
    "bank": 2,
    "ins": 72,
    "bytes": 151,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9DCE",
    "pairReach": 1
   },
@@ -389,7 +391,7 @@
    "bank": 2,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9EBF",
    "pairReach": 1
   },
@@ -399,7 +401,7 @@
    "bank": 2,
    "ins": 2,
    "bytes": 4,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9F51",
    "pairReach": 1
   },
@@ -409,7 +411,7 @@
    "bank": 3,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LA057",
    "pairReach": 1
   },
@@ -429,7 +431,7 @@
    "bank": 3,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LA0CF",
    "pairReach": 1
   },
@@ -449,7 +451,7 @@
    "bank": 3,
    "ins": 2,
    "bytes": 3,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LA3C8",
    "pairReach": 1
   },
@@ -459,7 +461,7 @@
    "bank": 3,
    "ins": 2,
    "bytes": 4,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LA3FC",
    "pairReach": 1
   },
@@ -479,7 +481,7 @@
    "bank": 3,
    "ins": 2,
    "bytes": 3,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LA5F5",
    "pairReach": 1
   },
@@ -499,7 +501,7 @@
    "bank": 3,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LA7EF",
    "pairReach": 1
   },
@@ -509,7 +511,7 @@
    "bank": 3,
    "ins": 2,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LA812",
    "pairReach": 1
   },
@@ -519,7 +521,7 @@
    "bank": 3,
    "ins": 4,
    "bytes": 7,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LA8E8",
    "pairReach": 1
   },
@@ -529,7 +531,7 @@
    "bank": 3,
    "ins": 2,
    "bytes": 3,
-   "rule": "HOLD",
+   "rule": "R4-JAM",
    "label": "LA93E",
    "pairReach": 1
   },
@@ -539,7 +541,7 @@
    "bank": 3,
    "ins": 3,
    "bytes": 8,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LADEC",
    "pairReach": 1
   },
@@ -549,7 +551,7 @@
    "bank": 3,
    "ins": 1,
    "bytes": 1,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LB012",
    "pairReach": 1
   },
@@ -559,7 +561,7 @@
    "bank": 3,
    "ins": 2,
    "bytes": 6,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LB69B",
    "pairReach": 1
   },
@@ -569,7 +571,7 @@
    "bank": 3,
    "ins": 1,
    "bytes": 3,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LB902",
    "pairReach": 1
   },
@@ -579,7 +581,7 @@
    "bank": 3,
    "ins": 47,
    "bytes": 79,
-   "rule": "HOLD",
+   "rule": "R4-JAM",
    "label": "LB9B8",
    "pairReach": 1
   },
@@ -599,7 +601,7 @@
    "bank": 3,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LBD2D",
    "pairReach": 1
   },
@@ -609,7 +611,7 @@
    "bank": 3,
    "ins": 2,
    "bytes": 4,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LBD50",
    "pairReach": 1
   },
@@ -619,7 +621,7 @@
    "bank": 4,
    "ins": 2,
    "bytes": 4,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L8254",
    "pairReach": 1
   },
@@ -639,7 +641,7 @@
    "bank": 4,
    "ins": 1,
    "bytes": 3,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L85BD",
    "pairReach": 1
   },
@@ -649,7 +651,7 @@
    "bank": 4,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L8F28",
    "pairReach": 1
   },
@@ -689,7 +691,7 @@
    "bank": 4,
    "ins": 1,
    "bytes": 1,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L92B0",
    "pairReach": 1
   },
@@ -709,7 +711,7 @@
    "bank": 4,
    "ins": 7,
    "bytes": 14,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9A65",
    "pairReach": 1
   },
@@ -729,7 +731,7 @@
    "bank": 4,
    "ins": 6,
    "bytes": 12,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9AD5",
    "pairReach": 1
   },
@@ -739,7 +741,7 @@
    "bank": 4,
    "ins": 5,
    "bytes": 8,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9C63",
    "pairReach": 1
   },
@@ -759,7 +761,7 @@
    "bank": 5,
    "ins": 11,
    "bytes": 24,
-   "rule": "HOLD",
+   "rule": "R4-JAM",
    "label": "LA3E7",
    "pairReach": 1
   },
@@ -779,7 +781,7 @@
    "bank": 5,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LA689",
    "pairReach": 1
   },
@@ -819,7 +821,7 @@
    "bank": 5,
    "ins": 7,
    "bytes": 18,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LACBF",
    "pairReach": 1
   },
@@ -839,7 +841,7 @@
    "bank": 5,
    "ins": 9,
    "bytes": 18,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LAFF5",
    "pairReach": 1
   },
@@ -859,7 +861,7 @@
    "bank": 5,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LB962",
    "pairReach": 1
   },
@@ -869,7 +871,7 @@
    "bank": 5,
    "ins": 1,
    "bytes": 1,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LB964",
    "pairReach": 1
   },
@@ -879,7 +881,7 @@
    "bank": 5,
    "ins": 1,
    "bytes": 1,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LBA32",
    "pairReach": 1
   },
@@ -899,7 +901,7 @@
    "bank": 5,
    "ins": 2,
    "bytes": 4,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LBF57",
    "pairReach": 1
   },
@@ -959,7 +961,7 @@
    "bank": 6,
    "ins": 4,
    "bytes": 7,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L8D8F",
    "pairReach": 1
   },
@@ -969,7 +971,7 @@
    "bank": 6,
    "ins": 3,
    "bytes": 5,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L8FB6",
    "pairReach": 1
   },
@@ -979,7 +981,7 @@
    "bank": 6,
    "ins": 16,
    "bytes": 32,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9282",
    "pairReach": 1
   },
@@ -989,7 +991,7 @@
    "bank": 6,
    "ins": 1,
    "bytes": 1,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L95AE",
    "pairReach": 1
   },
@@ -1029,7 +1031,7 @@
    "bank": 7,
    "ins": 3,
    "bytes": 6,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LA3C7",
    "pairReach": 0
   },
@@ -1049,7 +1051,7 @@
    "bank": 7,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LA847",
    "pairReach": 1
   },
@@ -1079,7 +1081,7 @@
    "bank": 7,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LB000",
    "pairReach": 1
   },
@@ -1089,7 +1091,7 @@
    "bank": 7,
    "ins": 17,
    "bytes": 39,
-   "rule": "HOLD",
+   "rule": "R4-JAM",
    "label": "LB0EF",
    "pairReach": 1
   },
@@ -1109,7 +1111,7 @@
    "bank": 7,
    "ins": 11,
    "bytes": 23,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LB907",
    "pairReach": 1
   },
@@ -1119,7 +1121,7 @@
    "bank": 7,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LB9B8",
    "pairReach": 1
   },
@@ -1129,7 +1131,7 @@
    "bank": 7,
    "ins": 12,
    "bytes": 25,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LBD42",
    "pairReach": 1
   },
@@ -1139,7 +1141,7 @@
    "bank": 7,
    "ins": 4,
    "bytes": 9,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LBDA4",
    "pairReach": 1
   },
@@ -1149,7 +1151,7 @@
    "bank": 7,
    "ins": 3,
    "bytes": 6,
-   "rule": "HOLD",
+   "rule": "R4-JAM",
    "label": "LBDFE",
    "pairReach": 1
   },
@@ -1179,7 +1181,7 @@
    "bank": 8,
    "ins": 3,
    "bytes": 8,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L855B",
    "pairReach": 1
   },
@@ -1209,7 +1211,7 @@
    "bank": 8,
    "ins": 6,
    "bytes": 12,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L8E3E",
    "pairReach": 1
   },
@@ -1309,7 +1311,7 @@
    "bank": 8,
    "ins": 2,
    "bytes": 4,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9143",
    "pairReach": 0
   },
@@ -1519,7 +1521,7 @@
    "bank": 8,
    "ins": 1,
    "bytes": 3,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L96E3",
    "pairReach": 0
   },
@@ -1589,7 +1591,7 @@
    "bank": 8,
    "ins": 3,
    "bytes": 6,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L996C",
    "pairReach": 1
   },
@@ -1619,7 +1621,7 @@
    "bank": 8,
    "ins": 3,
    "bytes": 6,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9ACA",
    "pairReach": 0
   },
@@ -1629,7 +1631,7 @@
    "bank": 8,
    "ins": 3,
    "bytes": 6,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9AFC",
    "pairReach": 1
   },
@@ -1639,7 +1641,7 @@
    "bank": 8,
    "ins": 4,
    "bytes": 5,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9B86",
    "pairReach": 1
   },
@@ -1649,7 +1651,7 @@
    "bank": 8,
    "ins": 3,
    "bytes": 6,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9E05",
    "pairReach": 1
   },
@@ -1669,7 +1671,7 @@
    "bank": 8,
    "ins": 3,
    "bytes": 6,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9E31",
    "pairReach": 0
   },
@@ -1709,7 +1711,7 @@
    "bank": 9,
    "ins": 1,
    "bytes": 1,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LA118",
    "pairReach": 1
   },
@@ -1719,7 +1721,7 @@
    "bank": 9,
    "ins": 1,
    "bytes": 1,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LA138",
    "pairReach": 1
   },
@@ -1749,7 +1751,7 @@
    "bank": 9,
    "ins": 1,
    "bytes": 3,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LAA14",
    "pairReach": 1
   },
@@ -1769,7 +1771,7 @@
    "bank": 9,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LB034",
    "pairReach": 1
   },
@@ -1789,7 +1791,7 @@
    "bank": 9,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LB5AE",
    "pairReach": 1
   },
@@ -1799,7 +1801,7 @@
    "bank": 9,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LB838",
    "pairReach": 1
   },
@@ -1819,7 +1821,7 @@
    "bank": 9,
    "ins": 19,
    "bytes": 40,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LB8F2",
    "pairReach": 1
   },
@@ -1829,7 +1831,7 @@
    "bank": 9,
    "ins": 2,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R4-JAM",
    "label": "LBE4E",
    "pairReach": 1
   },
@@ -1839,7 +1841,7 @@
    "bank": 10,
    "ins": 1,
    "bytes": 1,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L80AE",
    "pairReach": 1
   },
@@ -1859,7 +1861,7 @@
    "bank": 10,
    "ins": 6,
    "bytes": 14,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L8BDA",
    "pairReach": 1
   },
@@ -1879,7 +1881,7 @@
    "bank": 10,
    "ins": 3,
    "bytes": 7,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L92D0",
    "pairReach": 1
   },
@@ -1889,7 +1891,7 @@
    "bank": 10,
    "ins": 2,
    "bytes": 5,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L932B",
    "pairReach": 0
   },
@@ -1899,7 +1901,7 @@
    "bank": 10,
    "ins": 8,
    "bytes": 19,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9507",
    "pairReach": 1
   },
@@ -1909,7 +1911,7 @@
    "bank": 10,
    "ins": 3,
    "bytes": 7,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9572",
    "pairReach": 1
   },
@@ -1919,7 +1921,7 @@
    "bank": 10,
    "ins": 50,
    "bytes": 100,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9B03",
    "pairReach": 1
   },
@@ -1929,7 +1931,7 @@
    "bank": 10,
    "ins": 2,
    "bytes": 3,
-   "rule": "HOLD",
+   "rule": "R4-JAM",
    "label": "L9EDB",
    "pairReach": 1
   },
@@ -1939,7 +1941,7 @@
    "bank": 10,
    "ins": 9,
    "bytes": 18,
-   "rule": "HOLD",
+   "rule": "R4-JAM",
    "label": "L9F06",
    "pairReach": 1
   },
@@ -1959,7 +1961,7 @@
    "bank": 11,
    "ins": 16,
    "bytes": 36,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LA906",
    "pairReach": 1
   },
@@ -1969,7 +1971,7 @@
    "bank": 11,
    "ins": 11,
    "bytes": 23,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LAB9D",
    "pairReach": 1
   },
@@ -1979,7 +1981,7 @@
    "bank": 11,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LAEC9",
    "pairReach": 1
   },
@@ -2019,7 +2021,7 @@
    "bank": 12,
    "ins": 102,
    "bytes": 205,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L80A5",
    "pairReach": 1
   },
@@ -2049,7 +2051,7 @@
    "bank": 12,
    "ins": 4,
    "bytes": 8,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L82B9",
    "pairReach": 1
   },
@@ -2089,7 +2091,7 @@
    "bank": 12,
    "ins": 2,
    "bytes": 4,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L867E",
    "pairReach": 0
   },
@@ -2109,7 +2111,7 @@
    "bank": 12,
    "ins": 2,
    "bytes": 5,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L8E60",
    "pairReach": 1
   },
@@ -2129,7 +2131,7 @@
    "bank": 12,
    "ins": 2,
    "bytes": 3,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9488",
    "pairReach": 1
   },
@@ -2139,7 +2141,7 @@
    "bank": 12,
    "ins": 2,
    "bytes": 4,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9560",
    "pairReach": 1
   },
@@ -2149,7 +2151,7 @@
    "bank": 12,
    "ins": 2,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R4-JAM",
    "label": "L9845",
    "pairReach": 1
   },
@@ -2179,7 +2181,7 @@
    "bank": 12,
    "ins": 2,
    "bytes": 4,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L987E",
    "pairReach": 0
   },
@@ -2229,7 +2231,7 @@
    "bank": 12,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9C47",
    "pairReach": 0
   },
@@ -2239,7 +2241,7 @@
    "bank": 12,
    "ins": 3,
    "bytes": 6,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9CA9",
    "pairReach": 1
   },
@@ -2249,7 +2251,7 @@
    "bank": 12,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9CB6",
    "pairReach": 1
   },
@@ -2259,7 +2261,7 @@
    "bank": 12,
    "ins": 3,
    "bytes": 4,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9CB8",
    "pairReach": 1
   },
@@ -2269,7 +2271,7 @@
    "bank": 12,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9CC8",
    "pairReach": 1
   },
@@ -2279,7 +2281,7 @@
    "bank": 12,
    "ins": 3,
    "bytes": 4,
-   "rule": "HOLD",
+   "rule": "R4-JAM",
    "label": "L9CCA",
    "pairReach": 1
   },
@@ -2289,7 +2291,7 @@
    "bank": 12,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9D11",
    "pairReach": 1
   },
@@ -2299,7 +2301,7 @@
    "bank": 12,
    "ins": 3,
    "bytes": 4,
-   "rule": "HOLD",
+   "rule": "R4-JAM",
    "label": "L9D13",
    "pairReach": 1
   },
@@ -2329,7 +2331,7 @@
    "bank": 12,
    "ins": 3,
    "bytes": 7,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9D5F",
    "pairReach": 1
   },
@@ -2339,7 +2341,7 @@
    "bank": 12,
    "ins": 5,
    "bytes": 9,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9D77",
    "pairReach": 0
   },
@@ -2349,7 +2351,7 @@
    "bank": 12,
    "ins": 4,
    "bytes": 7,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9D93",
    "pairReach": 1
   },
@@ -2359,7 +2361,7 @@
    "bank": 12,
    "ins": 2,
    "bytes": 3,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9DB9",
    "pairReach": 1
   },
@@ -2369,7 +2371,7 @@
    "bank": 12,
    "ins": 2,
    "bytes": 3,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9DF4",
    "pairReach": 1
   },
@@ -2379,7 +2381,7 @@
    "bank": 12,
    "ins": 2,
    "bytes": 3,
-   "rule": "HOLD",
+   "rule": "R4-JAM",
    "label": "L9E8D",
    "pairReach": 1
   },
@@ -2399,7 +2401,7 @@
    "bank": 12,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9F3B",
    "pairReach": 0
   },
@@ -2419,7 +2421,7 @@
    "bank": 12,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9F53",
    "pairReach": 1
   },
@@ -2429,7 +2431,7 @@
    "bank": 12,
    "ins": 2,
    "bytes": 3,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9F55",
    "pairReach": 1
   },
@@ -2439,7 +2441,7 @@
    "bank": 12,
    "ins": 4,
    "bytes": 7,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9F77",
    "pairReach": 1
   },
@@ -2449,7 +2451,7 @@
    "bank": 12,
    "ins": 1,
    "bytes": 3,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9F99",
    "pairReach": 1
   },
@@ -2459,7 +2461,7 @@
    "bank": 12,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9FD8",
    "pairReach": 1
   },
@@ -2469,7 +2471,7 @@
    "bank": 12,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "L9FF0",
    "pairReach": 1
   },
@@ -2489,7 +2491,7 @@
    "bank": 13,
    "ins": 5,
    "bytes": 9,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LA009",
    "pairReach": 1
   },
@@ -2509,7 +2511,7 @@
    "bank": 13,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LA02E",
    "pairReach": 1
   },
@@ -2519,7 +2521,7 @@
    "bank": 13,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LA039",
    "pairReach": 1
   },
@@ -2529,7 +2531,7 @@
    "bank": 13,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LA043",
    "pairReach": 0
   },
@@ -2539,7 +2541,7 @@
    "bank": 13,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LA05B",
    "pairReach": 1
   },
@@ -2549,7 +2551,7 @@
    "bank": 13,
    "ins": 3,
    "bytes": 7,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LA08B",
    "pairReach": 1
   },
@@ -2559,7 +2561,7 @@
    "bank": 13,
    "ins": 3,
    "bytes": 4,
-   "rule": "HOLD",
+   "rule": "R4-JAM",
    "label": "LA0EC",
    "pairReach": 1
   },
@@ -2629,7 +2631,7 @@
    "bank": 13,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LA1EF",
    "pairReach": 1
   },
@@ -2679,7 +2681,7 @@
    "bank": 13,
    "ins": 1,
    "bytes": 1,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LA2C0",
    "pairReach": 1
   },
@@ -2689,7 +2691,7 @@
    "bank": 13,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LA327",
    "pairReach": 0
   },
@@ -2709,7 +2711,7 @@
    "bank": 13,
    "ins": 3,
    "bytes": 5,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LA3D7",
    "pairReach": 0
   },
@@ -2719,7 +2721,7 @@
    "bank": 13,
    "ins": 3,
    "bytes": 5,
-   "rule": "HOLD",
+   "rule": "R4-JAM",
    "label": "LA3E2",
    "pairReach": 0
   },
@@ -2739,7 +2741,7 @@
    "bank": 13,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LA4E2",
    "pairReach": 1
   },
@@ -2759,7 +2761,7 @@
    "bank": 13,
    "ins": 2,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LA4EA",
    "pairReach": 1
   },
@@ -2769,7 +2771,7 @@
    "bank": 13,
    "ins": 2,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LA4FA",
    "pairReach": 1
   },
@@ -2839,7 +2841,7 @@
    "bank": 13,
    "ins": 5,
    "bytes": 10,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LB324",
    "pairReach": 1
   },
@@ -2869,7 +2871,7 @@
    "bank": 13,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LB6C2",
    "pairReach": 1
   },
@@ -2879,7 +2881,7 @@
    "bank": 13,
    "ins": 1,
    "bytes": 1,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LB6EE",
    "pairReach": 1
   },
@@ -2929,7 +2931,7 @@
    "bank": 13,
    "ins": 1,
    "bytes": 1,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LBA34",
    "pairReach": 1
   },
@@ -2959,7 +2961,7 @@
    "bank": 13,
    "ins": 1,
    "bytes": 3,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LBA62",
    "pairReach": 1
   },
@@ -2969,7 +2971,7 @@
    "bank": 13,
    "ins": 4,
    "bytes": 4,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LBB4B",
    "pairReach": 1
   },
@@ -2979,7 +2981,7 @@
    "bank": 14,
    "ins": 1,
    "bytes": 3,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LC354",
    "pairReach": 1
   },
@@ -2989,7 +2991,7 @@
    "bank": 14,
    "ins": 2,
    "bytes": 3,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LC871",
    "pairReach": 1
   },
@@ -3039,7 +3041,7 @@
    "bank": 14,
    "ins": 2,
    "bytes": 3,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LCAC8",
    "pairReach": 1
   },
@@ -3059,7 +3061,7 @@
    "bank": 14,
    "ins": 4,
    "bytes": 8,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LCBFA",
    "pairReach": 0
   },
@@ -3089,7 +3091,7 @@
    "bank": 14,
    "ins": 3,
    "bytes": 7,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LCE29",
    "pairReach": 1
   },
@@ -3099,7 +3101,7 @@
    "bank": 14,
    "ins": 2,
    "bytes": 3,
-   "rule": "HOLD",
+   "rule": "R4-JAM",
    "label": "LD5AD",
    "pairReach": 1
   },
@@ -3109,7 +3111,7 @@
    "bank": 14,
    "ins": 3,
    "bytes": 6,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LD5B6",
    "pairReach": 1
   },
@@ -3139,7 +3141,7 @@
    "bank": 14,
    "ins": 5,
    "bytes": 8,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LD64A",
    "pairReach": 1
   },
@@ -3149,7 +3151,7 @@
    "bank": 14,
    "ins": 4,
    "bytes": 8,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LD80D",
    "pairReach": 1
   },
@@ -3159,7 +3161,7 @@
    "bank": 14,
    "ins": 3,
    "bytes": 7,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LD817",
    "pairReach": 1
   },
@@ -3169,7 +3171,7 @@
    "bank": 14,
    "ins": 1,
    "bytes": 1,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LD927",
    "pairReach": 1
   },
@@ -3199,7 +3201,7 @@
    "bank": 14,
    "ins": 1,
    "bytes": 1,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LDC76",
    "pairReach": 1
   },
@@ -3219,7 +3221,7 @@
    "bank": 15,
    "ins": 17,
    "bytes": 33,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LE0FE",
    "pairReach": 1
   },
@@ -3239,7 +3241,7 @@
    "bank": 15,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LE190",
    "pairReach": 0
   },
@@ -3279,7 +3281,7 @@
    "bank": 15,
    "ins": 2,
    "bytes": 3,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LE1CB",
    "pairReach": 1
   },
@@ -3299,7 +3301,7 @@
    "bank": 15,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LE1F2",
    "pairReach": 0
   },
@@ -3309,7 +3311,7 @@
    "bank": 15,
    "ins": 1,
    "bytes": 1,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LE2FA",
    "pairReach": 1
   },
@@ -3319,7 +3321,7 @@
    "bank": 15,
    "ins": 1,
    "bytes": 1,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LE360",
    "pairReach": 1
   },
@@ -3329,7 +3331,7 @@
    "bank": 15,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LE665",
    "pairReach": 0
   },
@@ -3379,7 +3381,7 @@
    "bank": 15,
    "ins": 1,
    "bytes": 1,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LF172",
    "pairReach": 1
   },
@@ -3399,7 +3401,7 @@
    "bank": 15,
    "ins": 1,
    "bytes": 2,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LF2E7",
    "pairReach": 1
   },
@@ -3409,7 +3411,7 @@
    "bank": 15,
    "ins": 1,
    "bytes": 1,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LF3D7",
    "pairReach": 1
   },
@@ -3419,7 +3421,7 @@
    "bank": 15,
    "ins": 3,
    "bytes": 7,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LF3D8",
    "pairReach": 1
   },
@@ -3459,7 +3461,7 @@
    "bank": 15,
    "ins": 7,
    "bytes": 14,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LF569",
    "pairReach": 1
   },
@@ -3469,7 +3471,7 @@
    "bank": 15,
    "ins": 1,
    "bytes": 1,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LF710",
    "pairReach": 1
   },
@@ -3479,7 +3481,7 @@
    "bank": 15,
    "ins": 3,
    "bytes": 8,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LF75E",
    "pairReach": 0
   },
@@ -3489,7 +3491,7 @@
    "bank": 15,
    "ins": 2,
    "bytes": 5,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LF768",
    "pairReach": 1
   },
@@ -3499,7 +3501,7 @@
    "bank": 15,
    "ins": 1,
    "bytes": 3,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LF774",
    "pairReach": 1
   },
@@ -3509,7 +3511,7 @@
    "bank": 15,
    "ins": 3,
    "bytes": 5,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LF796",
    "pairReach": 1
   },
@@ -3519,7 +3521,7 @@
    "bank": 15,
    "ins": 1,
    "bytes": 3,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LF8ED",
    "pairReach": 1
   },
@@ -3529,7 +3531,7 @@
    "bank": 15,
    "ins": 2,
    "bytes": 4,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LFAEB",
    "pairReach": 0
   },
@@ -3539,7 +3541,7 @@
    "bank": 15,
    "ins": 2,
    "bytes": 4,
-   "rule": "HOLD",
+   "rule": "R5-LOWENT",
    "label": "LFBA7",
    "pairReach": 1
   },
@@ -3549,7 +3551,7 @@
    "bank": 15,
    "ins": 2,
    "bytes": 3,
-   "rule": "HOLD",
+   "rule": "R4-JAM",
    "label": "LFBC6",
    "pairReach": 1
   },

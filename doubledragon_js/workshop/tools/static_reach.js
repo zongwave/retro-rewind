@@ -85,6 +85,7 @@ const rcTable=computeReach(buildPairs("table"));
 const rcPair=computeReach(buildPairs("pair"));
 console.log("# static_reach table-marked",rcTable.reduce((a,b)=>a+b,0),"pair-marked",rcPair.reduce((a,b)=>a+b,0));
 const blockEnd=(k)=>{ let o=k; for(const op of blocks[k]) o+=LEN[MD[op]]; return o; };
+const KIL=new Set([0x02,0x12,0x22,0x32,0x42,0x52,0x62,0x72,0xD2,0xF2]);
 function ruleOf(k,e){
   let fill=true; for(let o=k;o<e;o++){const b=prg[o]; if(b!==0&&b!==0xFF){fill=false;break;}}
   if(fill&&e>k) return "R1-FILL";
@@ -94,6 +95,9 @@ function ruleOf(k,e){
   if(e-k>=6){ let inr=0,tot=0;
     for(let o=k;o+1<e;o+=2){ const v=prg[o]|(prg[o+1]<<8); tot++; if(v>=0x8000) inr++; }
     if(tot&&inr/tot>=0.5) return "R3-POINTER"; }
+  for(const op of blocks[k]) if(KIL.has(op)) return "R4-JAM";
+  { const hist=new Set(); for(let o=k;o<e;o++) hist.add(prg[o]);
+    if(hist.size<=32) return "R5-LOWENT"; }
   return "HOLD"; }
 const cls={}, lists={data:[],cold:[],execun:[]}, clear=[], hold=[];
 for(const k of keys){ const ins=blocks[k].length;
@@ -108,7 +112,7 @@ for(const k of keys){ const ins=blocks[k].length;
   else if(c==="execun") lists.execun.push([k,ins]); }
 for(const c of ["proven","execun","cold","data"])
   console.log(c.padEnd(7),String(cls[c]||0).padStart(5),"blocks",(cls[c+"_ins"]||0)+"条");
-for(const r of ["R1-FILL","R2-PERIODIC","R3-POINTER","HOLD"]) console.log(" 划账规则",r.padEnd(12),cls["rule_"+r]||0);
+for(const r of ["R1-FILL","R2-PERIODIC","R3-POINTER","R4-JAM","R5-LOWENT","HOLD"]) console.log(" 划账规则",r.padEnd(12),cls["rule_"+r]||0);
 console.log("可划账",clear.length,"| HOLD",hold.length,"| 划账总字节",clear.reduce((a,r)=>a+r.bytes,0));
 if(LISTC&&lists[LISTC]){ const L=lists[LISTC].slice().sort((a,b)=>b.bytes-a.bytes).slice(0,LISTN);
   for(const r of L){ let prev=""; if(r.rule==="HOLD"){ const e=Math.min(Number(r.phys.slice(1),16)+r.bytes,Number(r.phys.slice(1),16)+24);
