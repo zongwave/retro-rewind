@@ -383,6 +383,66 @@ const norm_pair_shift8 = {
   doc: "$02:$03 复合 8 拍右旋规格化（$02==0 直通），X 保形 RTS。",
 };
 
+// —— $9DBB-$9EE6 对象坐标/标志工具+定点乘派发族 ——
+const clear_visible_bits = {
+  name: "clear_visible_bits",
+  entryPhys: 0x09dbb,
+  spans: [[0x09dbb, 0x09dc6]],
+  doc: "$4A,x 与 $C7,x 同步清高判定位（#$7F 掩蔽）RTS。",
+};
+const double_pos16_x = {
+  name: "double_pos16_x",
+  entryPhys: 0x09dc6,
+  spans: [[0x09dc6, 0x09dd2]],
+  doc: "$AD:$B6,x 16 位自加倍 RTS。",
+};
+const flag_mirror_clamp = {
+  name: "flag_mirror_clamp",
+  entryPhys: 0x09dd2,
+  spans: [[0x09dd2, 0x09dfd]],
+  doc: "$030F,y 对 $80 钳位写 $63,y，并回写 $C7,y bit7 镜像取反合并。",
+};
+const camera_accum_scroll = {
+  name: "camera_accum_scroll",
+  entryPhys: 0x09dfd,
+  spans: [[0x09dfd, 0x09e38]],
+  doc: "$00A4 累加 $031D,y（$0325/$00AD 符号修正），再减 $032D:$0335 增量回写。",
+};
+// $9E38：8 位定点乘：$0316,y 为乘数，$1A/$1B 位扫两路累加 $2B:$2C/$2F:$30
+// （$EF 表取被乘基），ROR 归位后以 $030F,y>>5&$0E 索引 $9EE7 表 JMPI 远派发。
+const fixed_point_mul_dispatch = {
+  name: "fixed_point_mul_dispatch",
+  entryPhys: 0x09e38,
+  spans: [[0x09e38, 0x09ecb]],
+  doc: "8 轮位移累加双路定点乘（$EF 基表），$9EE7 表索引 JMPI 派发（出 span）。",
+};
+// $9ECB/$9ED2/$9ED9/$9EE0：$9F30/$9F4A/$9F64/$9F7E 四组合成对调用尾
+// （$9Fxx 变换件的两两组合入口）。
+const xf_pair_ab = {
+  name: "xf_pair_ab",
+  entryPhys: 0x09ecb,
+  spans: [[0x09ecb, 0x09ed2]],
+  doc: "JSR $9F30 + JSR $9F4A 组合 RTS。",
+};
+const xf_pair_ac = {
+  name: "xf_pair_ac",
+  entryPhys: 0x09ed2,
+  spans: [[0x09ed2, 0x09ed9]],
+  doc: "JSR $9F30 + JSR $9F7E 组合 RTS。",
+};
+const xf_pair_bd = {
+  name: "xf_pair_bd",
+  entryPhys: 0x09ed9,
+  spans: [[0x09ed9, 0x09ee0]],
+  doc: "JSR $9F64 + JSR $9F7E 组合 RTS。",
+};
+const xf_pair_bc = {
+  name: "xf_pair_bc",
+  entryPhys: 0x09ee0,
+  spans: [[0x09ee0, 0x09ee6]],
+  doc: "JSR $9F64 + JSR $9F4A 组合 RTS。",
+};
+
 module.exports = makeDomain("entities",
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
    player_cmd_dispatch, object_script_engine, proximity_hit_detect,
@@ -397,7 +457,9 @@ module.exports = makeDomain("entities",
    y_off_plus90_vs_camera, y_off_minus50_vs_camera, emit_d2_via_2b,
    copy_d0_to_29, copy_d2_to_2b, clamp_camera_x_minus64,
    clamp_camera_x_minus192, clamp_camera_y_minus90, clamp_camera_y_minus50,
-   slot_motion_tick, slot_alt_path_reset, ptr_add_y, norm_pair_shift8],
+   slot_motion_tick, slot_alt_path_reset, ptr_add_y, norm_pair_shift8,
+   clear_visible_bits, double_pos16_x, flag_mirror_clamp, camera_accum_scroll,
+   fixed_point_mul_dispatch, xf_pair_ab, xf_pair_ac, xf_pair_bd, xf_pair_bc],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -445,5 +507,14 @@ module.exports = makeDomain("entities",
     0x148ae: makeShell(()=>D.gen[0x148ae], 0x148ae, slot_alt_path_reset.spans, "__idio_88ae"),
     0x148d0: makeShell(()=>D.gen[0x148d0], 0x148d0, ptr_add_y.spans, "__idio_88d0"),
     0x148dd: makeShell(()=>D.gen[0x148dd], 0x148dd, norm_pair_shift8.spans, "__idio_88dd"),
+    0x09dbb: makeShell(()=>D.gen[0x09dbb], 0x09dbb, clear_visible_bits.spans, "__idio_9dbb"),
+    0x09dc6: makeShell(()=>D.gen[0x09dc6], 0x09dc6, double_pos16_x.spans, "__idio_9dc6"),
+    0x09dd2: makeShell(()=>D.gen[0x09dd2], 0x09dd2, flag_mirror_clamp.spans, "__idio_9dd2"),
+    0x09dfd: makeShell(()=>D.gen[0x09dfd], 0x09dfd, camera_accum_scroll.spans, "__idio_9dfd"),
+    0x09e38: makeShell(()=>D.gen[0x09e38], 0x09e38, fixed_point_mul_dispatch.spans, "__idio_9e38"),
+    0x09ecb: makeShell(()=>D.gen[0x09ecb], 0x09ecb, xf_pair_ab.spans, "__idio_9ecb"),
+    0x09ed2: makeShell(()=>D.gen[0x09ed2], 0x09ed2, xf_pair_ac.spans, "__idio_9ed2"),
+    0x09ed9: makeShell(()=>D.gen[0x09ed9], 0x09ed9, xf_pair_bd.spans, "__idio_9ed9"),
+    0x09ee0: makeShell(()=>D.gen[0x09ee0], 0x09ee0, xf_pair_bc.spans, "__idio_9ee0"),
   });
 const D=module.exports;

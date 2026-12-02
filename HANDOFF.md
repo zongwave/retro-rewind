@@ -215,6 +215,11 @@
   （后两者分别被 anim 三连/cmdstream 已证例程长期 JSR 引用，本批收编）。
   全量闸门绿（121 例程 473 组）；五带全 PASS；bench 20.6s（哨兵不变）；
   smoke ok；台账 DEBT 10152。
+- G2 第十八批 ✅（2026-12-02）：**130 例程/13 域**——entities +9：phys$9dbb-
+  $9ee5（587k）：可见位清理/$AD 坐标倍增/$63-$C7 标志镜像钳位/相机累进
+  $9DFD/**8 轮定点乘+$9EE7 JMPI 派发 $9E38**/$9Fxx 变换件四组合入口。
+  全量闸门绿（130 例程 509 组）；五带全 PASS；bench 19.5s（哨兵不变）；
+  smoke ok；台账 DEBT 10143。
 - 生成链（改动后重跑顺序）：`tr_gen`（如需扩入口）→ `compile_prg` → `gen_romdata`
   → `build_bundle`（同步两处 bundle）→ §4 全套回归。
 - M4 ✅（2026-12-02）**零 .nes 工具链**：`tools/rom_image.js` 从 gen 表重建逐位相同 ROM
