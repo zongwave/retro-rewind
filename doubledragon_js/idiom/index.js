@@ -1,6 +1,11 @@
 "use strict";
-/* G2 地道层注册表：列出所有已过 routine_equiv stage-2 闸门的域模块。
- * 未过闸门的模块不得挂进来（equivalence-debt.txt 同步登记）。 */
+// G2 地道层域模块注册表。每个模块自述 domain/routines/functions/gen。
+// 只有过 tools/routine_equiv.js stage-2 闸门的例程才允许登记。
 module.exports = [
   require("./entities.js"),
+  require("./timing.js"),
+  require("./sprites.js"),
+  require("./math.js"),
+  require("./tables.js"),
+  require("./banking.js"),
 ];

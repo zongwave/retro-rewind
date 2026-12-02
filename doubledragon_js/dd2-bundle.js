@@ -715963,50 +715963,99 @@ module.exports=JSON.parse("[[0,189],[190,443],[493,495],[507,515],[636,638],[640
 };
 __m["dd2.idiom.index.js"]=function(module,exports,require){
 "use strict";
-/* G2 地道层注册表：列出所有已过 routine_equiv stage-2 闸门的域模块。
- * 未过闸门的模块不得挂进来（equivalence-debt.txt 同步登记）。 */
+// G2 地道层域模块注册表。每个模块自述 domain/routines/functions/gen。
+// 只有过 tools/routine_equiv.js stage-2 闸门的例程才允许登记。
 module.exports = [
   require("./entities.js"),
+  require("./timing.js"),
+  require("./sprites.js"),
+  require("./math.js"),
+  require("./tables.js"),
+  require("./banking.js"),
 ];
+
+};
+__m["shell.js"]=function(module,exports,require){
+"use strict";
+/* G2 地道层公共外壳：例程形状（边界守卫/回边/重入）而非指令语义。
+ * 指令逐条经编译派发（c.compiled[ph]，回退 c.step()）执行已过 stage-1
+ * 闸门的单指令编译函数，周期/总线/中断时序契约由派发层原样承担。
+ * 血泪教训（entities 试点）：逐指令体顺序串联会把分支两侧（含 RTS 后
+ * 死代码）全部执行——控制流由派发决定，不由物理邻接决定。
+ * 性能教训（12 例程全开 +50%）：所有例程共享单个 runRoutine 会把
+ * genFn/spans/flag 的反馈全部灌进同一个函数——V8 反馈污染 +
+ * wrong-map deopt，热环掉出 TurboFan（叶子 gen 函数被拖慢 3-4 倍）。
+ * 改为 makeShell：每例程在装配期生成专属特化闭包，边界提为闭包常量，
+ * gen 经 getter 记忆化一次；各外壳反馈向量独立、互不污染。 */
+
+// span 判定（多区间外壳用；区间数极少，线性扫）。
+function spanHas(spans,p){
+  for(let i=0;i<spans.length;i++){ const s=spans[i];
+    if(p>=s[0]&&p<s[1]) return true; }
+  return false;
+}
+
+// 生成一个例程专属外壳函数。契约与旧 runRoutine 逐条对应：
+//  - 自身重入（active 标记）：直接 return，让位给已平铺在跑的 gen 原件；
+//  - 帧尾（blockStop）/中断挂起（pendingNmi/Irq）：在指令边界返回，
+//    与单指令编译函数的边界语义一致，下一个 step 重新进入续跑；
+//  - 护栏耗尽：透明 return 绝不 throw（参照机死循环=永转，抛错=分歧）。
+function makeShell(genGetter, entry, spans, flag){
+  let gen=null;
+  const busy=new Int8Array(1);   // 重入位：不写 cpu 对象，避免 map 演化
+  if(spans.length===1){
+    const lo=spans[0][0], hi=spans[0][1];
+    return function shell(c){
+      if(busy[0]) return;
+      busy[0]=1;
+      try{
+        for(let guard=0; guard<65536; guard++){
+          if(c.crashed||c.resetPending||c.pendingNmi||c.pendingIrq) return;
+          if(c.blockStop && c.blockStop()) return;
+          const ph=c.physOf(c.pc);
+          if(ph<lo||ph>=hi) return;
+          if(ph===entry){ if(gen===null) gen=genGetter(); gen(c); continue; }
+          const fn=c.compiled[ph];
+          if(fn) fn(c); else c.step();
+        }
+        return;
+      } finally { busy[0]=0; }
+    };
+  }
+  return function shell_multi(c){
+    if(busy[0]) return;
+    busy[0]=1;
+    try{
+      for(let guard=0; guard<65536; guard++){
+        if(c.crashed||c.resetPending||c.pendingNmi||c.pendingIrq) return;
+        if(c.blockStop && c.blockStop()) return;
+        const ph=c.physOf(c.pc);
+        if(!(ph>=0 && spanHas(spans,ph))) return;
+        if(ph===entry){ if(gen===null) gen=genGetter(); gen(c); continue; }
+        const fn=c.compiled[ph];
+        if(fn) fn(c); else c.step();
+      }
+      return;
+    } finally { busy[0]=0; }
+  };
+}
+
+// 组装一个域模块：把 routines 元数据与入口函数装订，gen 由 applyIdioms 注入。
+function makeDomain(domain, routines, impl){
+  const D={domain, routines, functions:{}, gen:{}};
+  for(const rt of routines) D.functions[rt.entryPhys]=impl[rt.entryPhys];
+  return D;
+}
+module.exports={makeShell, makeDomain};
 
 };
 __m["entities.js"]=function(module,exports,require){
 "use strict";
 /* idiom 域模块（G2 地道层）— entities：对象/角色坐标计算例程。
- * 由 tools/idiom_gen.js 生成骨架后人工语义化。规则：
- *  - 指令语义零重写：逐条派发给已过 stage-1 闸门的单指令编译函数(c.compiled)，
- *    本层只表达"例程形状"（边界守卫/循环/命名/注释/文档）。首版曾把逐指令
- *    体顺序串联，结果把分支两侧(含 RTS 之后的死代码)全部执行——血泪教训：
- *    执行序列由控制流决定，不由物理邻接决定；
- *  - 每条指令边界必须 edge() 检查并按返回及时收尾（周期/中断时序契约）；
- *  - 覆盖只替换入口派发，表内单指令函数原样保留。
+ * 由 tools/idiom_gen.js 生成骨架后人工语义化。规则见 shell.js。
  * 验收：tools/routine_equiv.js stage-2（纯解释器 vs 本机整机快照逐位对拍）。
  * 证据：$EA7B 由 $EA59/$EA92 两处 JSR 调用；$EB19 由 $EA7F JSR 调用（gen 标签扫描）。 */
-
-// 例程外壳（重入安全）：从入口的下一条指令起逐条经 c.step() 真实派发，
-// 直到控制流离开 span 或中断/帧尾挂起。要点：
-//  - 入口单指令体不在此执行（本函数即其替代，立即语义与原函数一致）；
-//  - 嵌套 JSR 回同一例程：active 标记生效期间派发到 gen 原件（平铺在
-//    当前循环继续跑，避免 JS 栈递归）；嵌套调用其他地道例程由其自身
-//    外壳处理（不同标记）；
-//  - 每条指令边界的中断/帧尾检查由 c.step() 自身语义承担（含中断序列
-//    在同一 step 内执行的 oracle 约定），周期/总线时序不变。
-function runRoutine(c, genFn, spans, entry, flag){
-  if(c[flag]) return;                       // 自身重入：让位给 gen 原件
-  const inSpan=(p)=>p>=0 && spans.some(([a,b])=>p>=a && p<b);
-  c[flag]=true;
-  try{
-    for(let guard=0; guard<65536; guard++){
-      if(c.crashed||c.pendingNmi||c.pendingIrq) return;   // 中断接管：交回机器 step()
-      if(c.blockStop && c.blockStop()) return;            // 帧尾：与单指令边界同语义挂起
-      const ph=c.physOf(c.pc);
-      if(!inSpan(ph)) return;                             // RTS/分支离开例程
-      if(ph===entry){ genFn(c); continue; }               // 循环回边：平铺执行入口体
-      c.step();                                           // 真实派发（覆盖层/嵌套例程均生效）
-    }
-    throw new Error("idiom: 例程执行超限 phys$"+entry.toString(16));
-  } finally { c[flag]=false; }
-}
+const {makeShell, makeDomain}=require("./shell.js");
 
 // 通用小工具：V 标志置位时对 A 取补码（2's complement），并清 C。
 // 观测语义：BIT zp_flag_dir($1B) 的 bit6 作为"方向/翻转"位决定符号处理。
@@ -716035,22 +716084,188 @@ const object_delta_from_record = {
   doc: "对象槽X视口坐标差：实体记录字节+槽位表±视口基准→$0200,x/$0203,x，C=越界标志。",
 };
 
-const D = {
-  domain: "entities",
-  routines: [object_delta_from_record, negate_a_if_flag_set],
-  functions: {
+module.exports = makeDomain("entities",
+  [object_delta_from_record, negate_a_if_flag_set],
+  {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
-    0x1ea7b: function idiom_ea7b_object_delta_from_record(c){
-      runRoutine(c, D.gen[0x1ea7b], object_delta_from_record.spans, 0x1ea7b, "__idio_ea7b");
-    },
-    0x1eb19: function idiom_eb19_negate_a_if_flag_set(c){
-      runRoutine(c, D.gen[0x1eb19], negate_a_if_flag_set.spans, 0x1eb19, "__idio_eb19");
-    },
-  },
-  gen: {},   // applyIdioms 安装时注入原编译函数（重入回退用）
+    0x1ea7b: makeShell(()=>D.gen[0x1ea7b], 0x1ea7b, object_delta_from_record.spans, "__idio_ea7b"),
+    0x1eb19: makeShell(()=>D.gen[0x1eb19], 0x1eb19, negate_a_if_flag_set.spans, "__idio_eb19"),
+  });
+const D=module.exports;
+
 };
-module.exports = D;
+__m["timing.js"]=function(module,exports,require){
+"use strict";
+/* idiom 域模块（G2 地道层）— timing：帧同步等待与忙延时循环。
+ * 2 万帧带测直方图（tape_fuzz_long, m.frame()）给出的最热代码：
+ * $EDD9 等待环 3 条指令 ×45M 次 ≈ 全部已执行指令的 66%。
+ * $F1=vblank 计数器（NMI 递增）；等待环在指令边界可被中断/帧尾打断，
+ * 外壳语义保证与逐指令派发逐位一致。 */
+const {makeShell, makeDomain}=require("./shell.js");
+
+// 帧节拍等待 #1（$EFD2，2.62M 次）：LDA $F1 / CMP #$01 / BCC 自环。
+// 语义：自旋直到帧计数器 zp_frame_ctr($F1) >= 1；返回时 Z/C 反映最后一次比较。
+// 后续清计数器等动作在例程 span 之外（$EFD8 LDA #0 / STA $F1）。
+const wait_frame_ge1 = {
+  name: "wait_frame_ge1",
+  entryPhys: 0x1efd2,
+  spans: [[0x1efd2, 0x1efd8]],
+  doc: "自旋等待 zp_frame_ctr($F1)>=1（vblank 计数）；Z/C=末次比较。",
+};
+
+// 帧节拍等待 #2（$EDD9，45M 次迭代=整机指令流 ~66%）：LDA $F1 / CMP #$02 / BCC 自环。
+// 主循环 pacing：等 $F1>=2（两帧半拍点）才继续。
+const wait_frame_ge2 = {
+  name: "wait_frame_ge2",
+  entryPhys: 0x1edd9,
+  spans: [[0x1edd9, 0x1eddf]],
+  doc: "主循环 pacing：自旋等待 zp_frame_ctr($F1)>=2。",
+};
+
+// 忙延时 A（$FE71，360k 次）：NOP / DEX / BNE 自环——X+1 轮 × 约 8 周期。
+// 入口前驱（$FE70 区）负责装载 X；本例程只表达"烧 X 轮时间"的形状。
+const delay_x_nop = {
+  name: "delay_x_nop",
+  entryPhys: 0x1fe71,
+  spans: [[0x1fe71, 0x1fe75]],
+  doc: "忙延时：NOP/DEX/BNE 自环，迭代次数=x。",
+};
+
+// 忙延时 B（$EC71，235k 次）：DEX / BNE 自环（调用点 $EC6F LDX #$0C）。
+const delay_x_dex = {
+  name: "delay_x_dex",
+  entryPhys: 0x1ec71,
+  spans: [[0x1ec71, 0x1ec74]],
+  doc: "忙延时：DEX/BNE 自环，迭代次数=入参x-1（调用点 LDX #$0C）。",
+};
+
+// 帧节拍等待 #1 的子程形态（$FB95）：LDA $F1 / CMP #$01 / BCC 自环 / RTS。
+// 与 $EFD2 内联形态同语义，可被 JSR/落穿进入；RTS 在 span 内，返回即出例程。
+const wait_frame_ge1_ret = {
+  name: "wait_frame_ge1_ret",
+  entryPhys: 0x1fb95,
+  spans: [[0x1fb95, 0x1fb9c]],
+  doc: "子程：自旋等待 zp_frame_ctr($F1)>=1 后 RTS。",
+};
+
+// 校准长延时（$FE6D，JSR 调用点 ≥5 处）：外层 Y 圈 × 内层 X 圈忙等，
+// 每圈重装 X 并做 CMP $04（标志结果被 DEY 覆盖，纯烧时间）。
+// 内环 $FE71-$FE74 是 delay_x_nop 例程——嵌套地道例程的组合样板。
+const delay_calibrated = {
+  name: "delay_calibrated",
+  entryPhys: 0x1fe6d,
+  spans: [[0x1fe6d, 0x1fe7b]],
+  doc: "校准延时：外层 y 圈×内层 x 圈忙等（内环=delay_x_nop 嵌套）；每圈内做一次无效 CMP $04。",
+};
+
+module.exports = makeDomain("timing",
+  [wait_frame_ge1, wait_frame_ge2, delay_x_nop, delay_x_dex, wait_frame_ge1_ret, delay_calibrated],
+  {
+    0x1efd2: makeShell(()=>T.gen[0x1efd2], 0x1efd2, wait_frame_ge1.spans, "__idio_efd2"),
+    0x1edd9: makeShell(()=>T.gen[0x1edd9], 0x1edd9, wait_frame_ge2.spans, "__idio_edd9"),
+    0x1fe71: makeShell(()=>T.gen[0x1fe71], 0x1fe71, delay_x_nop.spans, "__idio_fe71"),
+    0x1ec71: makeShell(()=>T.gen[0x1ec71], 0x1ec71, delay_x_dex.spans, "__idio_ec71"),
+    0x1fb95: makeShell(()=>T.gen[0x1fb95], 0x1fb95, wait_frame_ge1_ret.spans, "__idio_fb95"),
+    0x1fe6d: makeShell(()=>T.gen[0x1fe6d], 0x1fe6d, delay_calibrated.spans, "__idio_fe6d"),
+  });
+const T=module.exports;
+
+};
+__m["sprites.js"]=function(module,exports,require){
+"use strict";
+/* idiom 域模块（G2 地道层）— sprites：精灵 OAM 影子缓冲例程。 */
+const {makeShell, makeDomain}=require("./shell.js");
+
+// 隐藏全部精灵（$D83E，636k 次循环/2 万帧带）：
+//   LDX #$FC; LDA #$F0; 循环 STA $0200,x; CPX #0; BEQ 出口; DEX×4; JMP 回环。
+// OAM 影子布局 4 字节/精灵（Y,tile,attr,X）：以步长 4 把 64 个精灵的 Y 字段
+// 写 $F0（屏幕外）。JSR 调用点：$D87B/$E7A6/$EE87/$EE93（gen 标签扫描）。
+const hide_all_sprites = {
+  name: "hide_all_sprites",
+  entryPhys: 0x1d83e,
+  spans: [[0x1d83e, 0x1d850]],
+  doc: "OAM 影子 $0200,x (x=$FC..0 步长4) 全写 $F0：隐藏全部 64 精灵。",
+};
+
+module.exports = makeDomain("sprites",
+  [hide_all_sprites],
+  {
+    0x1d83e: makeShell(()=>S.gen[0x1d83e], 0x1d83e, hide_all_sprites.spans, "__idio_d83e"),
+  });
+const S=module.exports;
+
+};
+__m["math.js"]=function(module,exports,require){
+"use strict";
+/* idiom 域模块（G2 地道层）— math：定宽乘法/移位子程。 */
+const {makeShell, makeDomain}=require("./shell.js");
+
+// 8 位移位-相加乘法（$88DD，JSR 调用点 ≥3 处）：
+//   LDA $02; BNE 继续; RTS（乘数=0 早退）; TXA; PHA（保 X）; LDA #$00; LDX #$08;
+//   循环 8 次 { LSR $02; BCC 跳过; CLC; ADC $03; 回环标 ROR A; DEX; BNE };
+//   STA $02; PLA; TAX; RTS。
+// 观测语义：$02（乘数）逐位右移，置位轮把 $03（被乘数）累加进 A 并经循环
+// 右移对齐——8×8 乘法主循环，低字节结果写回 $02。X 经栈保存恢复。
+const mul8_shift_add = {
+  name: "mul8_shift_add",
+  entryPhys: 0x148dd,
+  spans: [[0x148dd, 0x148f8]],
+  doc: "8 次移位相加乘法：acc 按 $02 各位累加 $03 并循环右移对齐，结果写 $02；X 现场保存恢复。",
+};
+
+module.exports = makeDomain("math", [mul8_shift_add],
+  {
+    0x148dd: makeShell(()=>MT.gen[0x148dd], 0x148dd, mul8_shift_add.spans, "__idio_88dd"),
+  });
+const MT=module.exports;
+
+};
+__m["tables.js"]=function(module,exports,require){
+"use strict";
+/* idiom 域模块（G2 地道层）— tables：实体记录/表批量搬运。 */
+const {makeShell, makeDomain}=require("./shell.js");
+
+// 记录块搬运 32 字节（$AC83，JSR 调用点 3 处）：
+//   LDY #$00; 循环 { LDA ($29),y; STA $04B1,x; INX; INY; CPY #$20; BCC 回环 }; RTS。
+// 源=实体记录指针 ($29) 偏移 y，目的=$04B1 表 + x 递增。
+const copy32_record_to_table = {
+  name: "copy32_record_to_table",
+  entryPhys: 0xac83,
+  spans: [[0xac83, 0xac91]],
+  doc: "把 ($29),y 起的 32 字节拷到 $04B1,x（x/y 同步递增）后 RTS。",
+};
+
+module.exports = makeDomain("tables", [copy32_record_to_table],
+  {
+    0xac83: makeShell(()=>TB.gen[0xac83], 0xac83, copy32_record_to_table.spans, "__idio_ac83"),
+  });
+const TB=module.exports;
+
+};
+__m["banking.js"]=function(module,exports,require){
+"use strict";
+/* idiom 域模块（G2 地道层）— banking：跨 bank 调用/返回桥。 */
+const {makeShell, makeDomain}=require("./shell.js");
+
+// 跨 bank 返回桥（$FF2D，JSR 调用点 24 处——全 PRG 最多的公共例程）：
+//   PHA; TXA; PHA（存 A/X）; 写 MMC3 R6 命令 ($8000←$87/$86);
+//   TSX 读栈上返回地址高字节 $0102,x，<<1（偶/奇 bank 对）写 $8001 数据口，
+//   把返回地址所在的 16K 窗口映射进 $8000；随后 CMP $BFFF 魔数：
+//   不等 → RTS（返回路径就绪）；相等 → 落穿继续远跳机器（$FF5B LDX $BFFF…，
+//   出 span）。span 止于 $FF5A 前，远跳后续部分不在本例程内。
+const far_rts_bridge = {
+  name: "far_rts_bridge",
+  entryPhys: 0x1ff2d,
+  spans: [[0x1ff2d, 0x1ff5a]],
+  doc: "跨 bank RTS 桥：存 A/X，按栈上返回地址高字节切换 MMC3 R6 映射目标 bank 对，$BFFF 魔数不符则 RTS。",
+};
+
+module.exports = makeDomain("banking", [far_rts_bridge],
+  {
+    0x1ff2d: makeShell(()=>BK.gen[0x1ff2d], 0x1ff2d, far_rts_bridge.spans, "__idio_ff2d"),
+  });
+const BK=module.exports;
 
 };
 

@@ -28,6 +28,9 @@ function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a
 function randState(m,rnd){
   const b=m.bus,c=m.cpu;
   for(let i=0;i<0x800;i++){ const v=(rnd()*256)|0; b.mem[i]=v; b.mem[i+0x800]=v; b.mem[i+0x1000]=v; b.mem[i+0x1800]=v; }
+  // 卡带 RAM 窗口 $6000-$7FFF 也是机器状态的一部分（RTS 落进窗口时取指会读到）：
+  // 不随机化则长命参照机与新建候选机的窗口残留不同 → 假分歧（数据总线一字节差）。
+  for(let i=0;i<0x2000;i++){ b.mem[0x6000+i]=(rnd()*256)|0; }
   c.a=(rnd()*256)|0; c.x=(rnd()*256)|0; c.y=(rnd()*256)|0; c.sp=0x10+((rnd()*0xE0)|0);
   c.status=0x20|((rnd()*256)|0)&0b10110100;   // 随机 N,V,D,I 合法位
   c.pendingNmi=c.pendingIrq=c.postInterrupt=false; c.crashed=false;
@@ -117,12 +120,23 @@ if(fs.existsSync(idiomIndex)){
       for(;;){
         if(B.cpu.pc<0x8000 || !inSpans(rt.spans,winPh(B,B.cpu.pc))) break;
         try{ B.cpu.step(); ka++; }catch(e){ ea=String(e).slice(0,60); break; }
+        // 帧尾语义=生产 frame()：无挂起中断则复位 frameEnded（idiom 外壳据此让位）
+        if(B.ppu.frameEnded&&!B.cpu.pendingNmi&&!B.cpu.pendingIrq) B.ppu.frameEnded=false;
+        if(ka>LIMIT){ ea="LIMIT"; break; }   // 随机状态死循环（如 $F1<阈值 的等待环）：两侧同挂，跳过
       }
+      const cyc0=C.bus.cycles;
       for(;;){
         if(C.cpu.pc<0x8000 || !inSpans(rt.spans,winPh(C,C.cpu.pc))) break;
         try{ C.cpu.step(); kb++; }catch(e){ eb=String(e).slice(0,60); break; }
-        if(kb>LIMIT){ eb="LIMIT"; break; }
+        if(C.ppu.frameEnded&&!C.cpu.pendingNmi&&!C.cpu.pendingIrq) C.ppu.frameEnded=false;
+        // 外壳护栏透明让位后外层 step 会反复重入；步数+周期双预算封顶
+        if(kb>LIMIT*2 || C.bus.cycles-cyc0 > LIMIT*32){ eb="C_DIVERGE"; break; }
       }
+      // 病态状态（随机 RAM 令等待环永不退出）：参照侧 LIMIT 步数上限、候选侧
+      // 外壳护栏抛"超限"——同一现象两种表达，不比较。
+      // 参照侧病态（随机 RAM 令等待环永不退出）：跳过，不再跑候选侧。
+      // 候选侧周期预算仅防真发散：B 正常退出而 C 出不去 = 真分歧，必须失败。
+      if(ea==="LIMIT"){ continue; }
       c2++;
       // ka/kb 不可比（idiom 外壳把整段例程折叠进 1 次外层 step），步数仅在 MISMATCH 行报出。
       const sa=snap(B), sc=snap(C);

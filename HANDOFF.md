@@ -75,6 +75,17 @@
   实测（2026-12-02）：tape_fuzz_long 2 万帧地道例程命中 160,294 外层调用/
   13.26M 条例程内指令=已执行指令 6.5%；machine_xcheck 2 万帧 `--compiled --idiom`
   byte-exact PASS（墙钟 242.6s vs 纯编译 221.0s，+9.8%）。
+- G2 第二批 ✅（2026-12-02）：**12 例程/6 域**（timing 6：wait_frame_ge1/ge2、
+  delay_x_nop/dex、wait_frame_ge1_ret、delay_calibrated=整机指令流 66%；sprites/math/
+  tables/banking 各 1）stage-2 全绿，地道层覆盖 ≈69% 已执行指令；五带 xcheck
+  --compiled --idiom 全 PASS（含 fuzz_long 2 万帧 0px）。
+  外壳重写：runRoutine 共享循环 → **makeShell 每例程特化闭包**（genGetter 记忆化、
+  边界提常量）。**性能大坑（血泪）**：重入标志曾用 `c[flag]`（cpu 对象加属性）→
+  12 例程并装引发 V8 对象 map 演化，把所有"每指令读 cpu 属性"的模拟热点整体拖慢
+  30-40%（all=29.3s vs 基线 20s，且双稳态、对微扰动敏感）。修复=标志移入外壳闭包
+  私有 Int8Array（cpu 对象零写入）→ all-12 **19.5s ≈ 基线**，bench 矩阵全绿。
+  闸门修复：routine_equiv randState 补随机化 $6000-$7FFF 卡带 RAM 窗口（长命参照机
+  vs 新建候选机的窗口残留曾造成 1/45 假分歧：数据总线一字节差）。
   **坑（探针必读）**：驱动整机必须用 `machine.frame()`——手写
   `while(!frameEnded) step()` 漏掉 postInterrupt/prevNeedNmi 清理，机器会错过
   全部 NMI、卡死在 $FCE1 自旋（曾因此误判"地道例程 0 命中/带测从未进玩法"）。

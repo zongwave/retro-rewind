@@ -1,0 +1,74 @@
+"use strict";
+/* idiom 域模块（G2 地道层）— timing：帧同步等待与忙延时循环。
+ * 2 万帧带测直方图（tape_fuzz_long, m.frame()）给出的最热代码：
+ * $EDD9 等待环 3 条指令 ×45M 次 ≈ 全部已执行指令的 66%。
+ * $F1=vblank 计数器（NMI 递增）；等待环在指令边界可被中断/帧尾打断，
+ * 外壳语义保证与逐指令派发逐位一致。 */
+const {makeShell, makeDomain}=require("./shell.js");
+
+// 帧节拍等待 #1（$EFD2，2.62M 次）：LDA $F1 / CMP #$01 / BCC 自环。
+// 语义：自旋直到帧计数器 zp_frame_ctr($F1) >= 1；返回时 Z/C 反映最后一次比较。
+// 后续清计数器等动作在例程 span 之外（$EFD8 LDA #0 / STA $F1）。
+const wait_frame_ge1 = {
+  name: "wait_frame_ge1",
+  entryPhys: 0x1efd2,
+  spans: [[0x1efd2, 0x1efd8]],
+  doc: "自旋等待 zp_frame_ctr($F1)>=1（vblank 计数）；Z/C=末次比较。",
+};
+
+// 帧节拍等待 #2（$EDD9，45M 次迭代=整机指令流 ~66%）：LDA $F1 / CMP #$02 / BCC 自环。
+// 主循环 pacing：等 $F1>=2（两帧半拍点）才继续。
+const wait_frame_ge2 = {
+  name: "wait_frame_ge2",
+  entryPhys: 0x1edd9,
+  spans: [[0x1edd9, 0x1eddf]],
+  doc: "主循环 pacing：自旋等待 zp_frame_ctr($F1)>=2。",
+};
+
+// 忙延时 A（$FE71，360k 次）：NOP / DEX / BNE 自环——X+1 轮 × 约 8 周期。
+// 入口前驱（$FE70 区）负责装载 X；本例程只表达"烧 X 轮时间"的形状。
+const delay_x_nop = {
+  name: "delay_x_nop",
+  entryPhys: 0x1fe71,
+  spans: [[0x1fe71, 0x1fe75]],
+  doc: "忙延时：NOP/DEX/BNE 自环，迭代次数=x。",
+};
+
+// 忙延时 B（$EC71，235k 次）：DEX / BNE 自环（调用点 $EC6F LDX #$0C）。
+const delay_x_dex = {
+  name: "delay_x_dex",
+  entryPhys: 0x1ec71,
+  spans: [[0x1ec71, 0x1ec74]],
+  doc: "忙延时：DEX/BNE 自环，迭代次数=入参x-1（调用点 LDX #$0C）。",
+};
+
+// 帧节拍等待 #1 的子程形态（$FB95）：LDA $F1 / CMP #$01 / BCC 自环 / RTS。
+// 与 $EFD2 内联形态同语义，可被 JSR/落穿进入；RTS 在 span 内，返回即出例程。
+const wait_frame_ge1_ret = {
+  name: "wait_frame_ge1_ret",
+  entryPhys: 0x1fb95,
+  spans: [[0x1fb95, 0x1fb9c]],
+  doc: "子程：自旋等待 zp_frame_ctr($F1)>=1 后 RTS。",
+};
+
+// 校准长延时（$FE6D，JSR 调用点 ≥5 处）：外层 Y 圈 × 内层 X 圈忙等，
+// 每圈重装 X 并做 CMP $04（标志结果被 DEY 覆盖，纯烧时间）。
+// 内环 $FE71-$FE74 是 delay_x_nop 例程——嵌套地道例程的组合样板。
+const delay_calibrated = {
+  name: "delay_calibrated",
+  entryPhys: 0x1fe6d,
+  spans: [[0x1fe6d, 0x1fe7b]],
+  doc: "校准延时：外层 y 圈×内层 x 圈忙等（内环=delay_x_nop 嵌套）；每圈内做一次无效 CMP $04。",
+};
+
+module.exports = makeDomain("timing",
+  [wait_frame_ge1, wait_frame_ge2, delay_x_nop, delay_x_dex, wait_frame_ge1_ret, delay_calibrated],
+  {
+    0x1efd2: makeShell(()=>T.gen[0x1efd2], 0x1efd2, wait_frame_ge1.spans, "__idio_efd2"),
+    0x1edd9: makeShell(()=>T.gen[0x1edd9], 0x1edd9, wait_frame_ge2.spans, "__idio_edd9"),
+    0x1fe71: makeShell(()=>T.gen[0x1fe71], 0x1fe71, delay_x_nop.spans, "__idio_fe71"),
+    0x1ec71: makeShell(()=>T.gen[0x1ec71], 0x1ec71, delay_x_dex.spans, "__idio_ec71"),
+    0x1fb95: makeShell(()=>T.gen[0x1fb95], 0x1fb95, wait_frame_ge1_ret.spans, "__idio_fb95"),
+    0x1fe6d: makeShell(()=>T.gen[0x1fe6d], 0x1fe6d, delay_calibrated.spans, "__idio_fe6d"),
+  });
+const T=module.exports;
