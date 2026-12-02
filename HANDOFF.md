@@ -7,7 +7,9 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
 五带逐帧 CPU+帧缓冲 0px 差异）。
 **G2 地道层完成 = 三条全过**：① 覆盖 ≥99%（h 带并集口径，hotmap/hotreg 度量）；
 ② DEBT 台账清零（起点 10026 → 0，`workshop/tools/equivalence-debt.txt` 每 PROVEN 行=1 例程）；
-③ 冷块静态证据通道建立（804 块：bank0/1/3 全部 + 其它，`tools/ledger_audit.js` 四象限口径）。
+③ 冷块静态证据通道 ✅工具建成（12-02 三十批）：`tools/static_reach.js` 可达闭包（向量+已证 idiom 根，
+   jmpi 按跳表跑字节对过近似）×五带非执行 ⇒ **356 块/1642 条** STATIC-DATA 候选（130 块全 00/FF 填充），
+   报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
 ## 1. 现状（2026-12-02 第二十九批后）
@@ -32,6 +34,12 @@ attrstream+1($CEE0 列发射，早退落已证 $CF14)、cmdstream+1($B2D0 续段
 camera+2($C160/$C3D0 视口基准差对，$C14E 帧服务 JSR 正主，CS/零落已证 $C595)、
 timing+1($EEE4 Up 翻 $35)。闸门全绿：IDIOM GATE 1045、五带 PASS、cyc 哨兵不变、smoke 264。
 
+### 30 批（工具批，例程数不变 264/16，DEBT 不变 10009）
+G2③静态证据通道建成：bankmap_probe 五带实测→bank 级"从未装入"判据否决（16 bank 全进过码窗）；
+static_reach 可达闭包（向量+idiom 根、jmpi 跳表跑过近似、far 压栈对双落点）×h28 双带 ⇒ 四分类
+proven 3670 / execun 5434 / cold-可达 2878 / **STATIC-DATA 356（1642 条，130 块 FILL 垫）**；
+报告 translated/static_audit.json 入库。零交付层代码改动（tools+报告+HANDOFF），未跑全量闸门（不适用）。
+
 ## 3. 关键机理（新会话必读）
 - **idiom/shell.js makeShell**：每例程装配期特化闭包；busy 重入位(闭包 Int8Array，绝不写 cpu 对象)；
   循环内逐指令查 pendingNmi/Irq/blockStop→指令边界透明 return；PC 出 span return；
@@ -44,6 +52,11 @@ timing+1($EEE4 Up 翻 $35)。闸门全绿：IDIOM GATE 1045、五带 PASS、cyc 
   mul8/norm_pair、delay_x_nop/delay_calibrated）；指令起点算边界（2 字节指令占 1 计数）；
   python 补丁 `assert s.count(old)==1`；改完 `node --check`；total/overlap 用 index.js 遍历校验。
 - **JMPI(0x6C)**：纯间接跳；far 例程手工 PHA 压返回对（PCL 先），far RTS 弹栈 +1 落指令边界——可收编。
+- **static_reach 口径与假设（G2③通道）**：根=复位/NMI/IRQ 向量+已证 idiom entryPhys；具体边=分支/
+  jmp/jsr(+回落)；jmpi 过近似=ROM"跳表跑"（同 8K bank、偶对齐、连续≥3 个 ≥$8000 同窗口类字节对，
+  pairVals=3739）首次命中全域展开；far 桥压栈对 `A9 v 48 A9 v 48` 双落点(+1)标注。逻辑→物理按实测窗口集
+  （$8000←偶bank、$A000←奇bank、$C000/$E000=bank14/15）。假设 A1：间接目标必源于 ROM 字节对（运行期
+  算术目标不健全）——靠"五带全非执行"+人工复核兜底；RUN≥3 收紧前必须先量化误杀面。
 - **hotmap 计量假象（本会话勘明）**：shell 在循环顶 physOf(pc) 探边界，机器 step 派发又探一次——
   入口址及"出 span 后第一条"址计数×2（如 h28 $EEE7=2×$EEE4）；语义无损，读榜时脑内剔除。
 - **bank 口径**：phys 0x1C000+=bank7（$CE63/$C595 是 bank7 勿再写 bank6）；ph≥0x1C000→log=ph−0x10000，
@@ -60,8 +73,10 @@ timing+1($EEE4 Up 翻 $35)。闸门全绿：IDIOM GATE 1045、五带 PASS、cyc 
   按 20/2C/4C+lo/hi 搜（JSR $FD8B 五处这样找到）。
 
 ## 4. 下批（30+）候选
-- 冷块静态证据通道（完成定义第③条，804 块 bank0/1/3）：ledger_audit 已给四象限，需定"静态已证"口径
-  （纯数据/不可达/异常向量表）并落账——**这是最大剩余块，优先启动**。
+- **STATIC-DATA 356 块复核划账（第③条收尾）**：`node tools/static_reach.js /tmp/hist_fz.bin /tmp/hist_lg.bin
+  --list data N` 按字节预览分诊（调色板/指针表/关卡图案=DATA 划账；疑似真代码→转 idiom 候选）。
+  划账=台账加 STATIC-DATA 段引 static_audit.json 并同步扣 DEBT 行。bankmap_probe 已否决 bank 级判据
+  （16 bank 全进过码窗、combos 21），窗口映射勿再探。
 - 热区余量（h28 榜，剔计量假象）：bank7 $C596 扫描头大块、bank6 $92F7 落点族($930x 复位块)、
   bank4 $A278 族、bank5 $8263/$8601、bank7 $DBE9 距离大块(钳位链出口勘察)、$8739 邻居(勿入乱析区)。
 - $FCE1 永久否决。
