@@ -718942,14 +718942,16 @@ __m["scenemode.js"]=function(module,exports,require){
  * （scene_gate_a1c8 的 #$0D 支直达已证 slot_loop_restore_a228 即互证）。 */
 const {makeShell, makeDomain}=require("./shell.js");
 
-// $BA70：JSR 入口（已知调用点 phys$1EDAE——中断域已证段内）。压 X/Y；
-// $0422==3 且 $D3/$D2 为 0、$D1<3 → 直落 $BA89；其余分支同致 $BA89——
-// 本例程恒出 span 于 $BA89 续行（冷段派发）。
+// $BA70：JSR 入口（主帧服务链 phys$1EDAE）。压 X/Y；$0422==3 门禁（$D3/$D2 零、
+// $D1<3）后正文：$0399 相位计数、$03A1-$03A4 装载、$0435 选 $19 目标、$0653,x×4
+// 槽位环（$BB4B,x 表基址 + $D0:$D1+$80 差值 abs→$2D:$2E，界内 $70 判定清槽）。
+// 36 批扩界：[1ba70,1bb46)，出口=$BB3F BCS 落 $BB46 已证恢复尾；$BB41 LDA#0
+// 支路界内汇尾；$BB4B 起为表数据（界外）。无 JSR（字节级核验）。
 const scene_gate_ba70 = {
   name: "scene_gate_ba70",
   entryPhys: 0x1ba70,
-  spans: [[0x1ba70, 0x1ba89]],
-  doc: "压 X/Y；$0422==3 且 $D3/$D2 零 $D1<3 判定（各支均汇 $BA89 出 span 派发）。",
+  spans: [[0x1ba70, 0x1bb46]],
+  doc: "压 X/Y；场景3门禁后正文：$0399 相位/$19 目标/$0653,x 四槽差值判定；BCS 落已证 $BB46 尾。",
 };
 // $BB46：PLA TAX PLA TAY RTS——bank6 场景路径共享恢复尾（$BA89 JMP $BB41
 // LDA #0 STA $0653,x 一路后的收束）。
@@ -718959,13 +718961,15 @@ const xy_restore_bb46 = {
   spans: [[0x1bb46, 0x1bb4b]],
   doc: "PLA TAX PLA TAY RTS——场景 X/Y 现场共享恢复尾。",
 };
-// $BC14：JSR 入口（phys$1EDB1）。压 X/Y；$0422==6→$BC33；==2→JMP $BCDA；
-// 其余→$BC26（全出 span）。
+// $BC14：JSR 入口（phys$1EDB1）。压 X/Y；$0422==2→JMP $BCDA（冷，出界）；
+// 其余正文：$039C/$039D 清零、$BC31 环（$D1==1 且 $D0>=$F8 系判定）…
+// 36 批扩界：[1bc14,1bcc9)，出口=三支落 $BC0D（冷区派发）、两支+JMP 落已证
+// $BCC9 恢复尾。无 JSR（字节级核验）。
 const scene_gate_bc14 = {
   name: "scene_gate_bc14",
   entryPhys: 0x1bc14,
-  spans: [[0x1bc14, 0x1bc26]],
-  doc: "压 X/Y；$0422==6→出 span $BC33；==2→JMP $BCDA；其余落 $BC26。",
+  spans: [[0x1bc14, 0x1bcc9]],
+  doc: "压 X/Y；$0422 门后正文 $039C/$039D 清零与 $BC31 判定环；出口落已证 $BCC9 尾或冷 $BC0D。",
 };
 // $BCC9：PLA TAX PLA TAY RTS——bank6 共享恢复尾，多处尾缀共用
 // （$BC0D/$BD3E 等 "LDA #0 STA $039B; JMP $BCC9" 收尾式）。
@@ -718975,12 +718979,15 @@ const xy_restore_bcc9 = {
   spans: [[0x1bcc9, 0x1bcce]],
   doc: "PLA TAX PLA TAY RTS——bank6 场景收尾式 JMP 目标的共享恢复尾。",
 };
-// $BD41：压 X/Y；$0422==9→出 span $BD9A；==6→JMP $BE12；其余→出 span $BD53。
+// $BD41：压 X/Y；$0422==9→出界 $BD9A；==6→JMP $BE12（冷）；其余正文：
+// $00F9 零且 $04A5&7+1 计 Y，$0653,x 五槽轮询放号（Y<9 环绕）；全占则
+// $BD80 清零环。36 批扩界：[1bd41,0x1bd8d)，出口=两支落已证 $BD8D 恢复尾。
+// 无 JSR（字节级核验）。$BD92 兄弟支 LDA#$12 后 JMP $BD8D 由派发接管。
 const scene_gate_bd41 = {
   name: "scene_gate_bd41",
   entryPhys: 0x1bd41,
-  spans: [[0x1bd41, 0x1bd53]],
-  doc: "压 X/Y；$0422==9→出 span；==6→JMP $BE12；其余→出 span $BD53。",
+  spans: [[0x1bd41, 0x1bd8d]],
+  doc: "压 X/Y；$0422 门后 $0653,x 五槽轮询放号/清零环；出口落已证 $BD8D 尾（==9 支出界 $BD9A）。",
 };
 // $BD8D：PLA TAX PLA TAY RTS——$BD80 清零环（$0653,x×5）之后的恢复尾。
 const xy_restore_bd8d = {

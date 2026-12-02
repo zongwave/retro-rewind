@@ -35,6 +35,14 @@ attrstream+1($CEE0 列发射，早退落已证 $CF14)、cmdstream+1($B2D0 续段
 camera+2($C160/$C3D0 视口基准差对，$C14E 帧服务 JSR 正主，CS/零落已证 $C595)、
 timing+1($EEE4 Up 翻 $35)。闸门全绿：IDIOM GATE 1045、五带 PASS、cyc 哨兵不变、smoke 264。
 
+### 36 批（277/16 不变，DEBT 9641 不变——scenemode span 扩界批）
+scene_gate_ba70/bc14/bd41 三主帧服务门从门禁前导扩至全正文（[1ba70,1bb46)/[1bc14,1bcc9)/
+[1bd41,1bd8d)，各自止于邻接已证 xy_restore 尾前）；覆盖 $BA89/$BC26/$BD53 热落点及内部全部
+正文块（相位计数/四槽差值/$039C 清零/$0653 五槽轮询）。字节级核验无 JSR、出口全为已证尾/冷派发。
+闸门全绿：IDIOM GATE 1093（复测）、五带 5×PASS、cyc 74451260、smoke 277。
+h32 补记（35 批后）：union 98.50%（fz 98.60/lg 98.36）。热榜余量：$88F7 3B(20k)、$98E4、$BF00、
+$84CD、$829B、bank4 $84CA 门体三块(15.7k，紧邻 35 批 $84C9 落点，可并成 $84CA 门例程)、$ABB0/$ABB2。
+
 ### 35 批（277/16，DEBT 9646→**9641**）
 落点小尾批：camera+2（$C325 单 RTS=29 批 $C160 门两路 JMP 落点；$DC3E TXA LSR TAY RTS 归一小尾）、
 ppu+1（$FF9C 三次 VBlank 等待环，$FF9A LDX#2 落穿入，X 耗尽落穿 $FFA4）、entities+2

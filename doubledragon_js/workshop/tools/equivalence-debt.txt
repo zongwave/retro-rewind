@@ -704,4 +704,7 @@
 #   PROVEN vsync_wait_3_ff9c           $FF9C phys$1ff9c  idiom/ppu.js
 #   PROVEN rts_lander_84c9             $84C9 phys$104c9  idiom/entities.js
 #   PROVEN slot_pos_record_82a9        $82A9 phys$142a9  idiom/entities.js
+# —— G2 第三十六批（2026-12-02）：scenemode 三门 span 扩界（routine 数与 PROVEN 行数不变，例程升级）——
+#   scene_gate_ba70 [1ba70,1bb46)  scene_gate_bc14 [1bc14,1bcc9)  scene_gate_bd41 [1bd41,1bd8d)
+#   字节级核验无 JSR；出口全落已证恢复尾/冷区派发。IDIOM GATE 1093 复测过。
 DEBT REMAINING 9641-blocks PENDING-G2   # 已划掉 277 例程 + 355 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT，见上两段)（entities 117 + timing 11 + sprites 4 + math 4 + tables 3 + banking 14 + input 5 + ppu 15 + camera 10 + conditions 5 + interrupts 9 + attrstream 24 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 7，见上；分组按模块实测）
