@@ -101,9 +101,12 @@ proven 3670 / execun 5434 / cold-可达 2878 / **STATIC-DATA 356（1642 条，13
   可疑入口动线用 physOf 插桩探针抓前驱 ring。ROM 字节扫调用点：rom_image.js 去 16 字节头后
   按 20/2C/4C+lo/hi 搜（JSR $FD8B 五处这样找到）。
 
-## 4. 下批（34+）候选（h30 榜：union **98.38%**，uncovered 6.80M instr）
-- 34 批已收（上段）。其余热榜（h30）：bank6 $88F7-$88F9（E 中段入口，25 批先例）、bank6 $98E4、bank2 $BF00、
-  bank6 $BA89/$BD53/$BC26、bank7 $DC3E-$DC41、bank5 $82A9/$84CD、bank4 $84C9、$FF9C/$FF9F。
+## 4. 下批（35+）候选（h31 榜：union **98.44%**，uncovered 6.56M instr）
+- 优先：bank7 **$C325-$C328**（29 批 cam_x_base_gate_c160 的 JMP 落点，16.8k/2 万帧，camera 域出口正主）；
+  bank6 $88F7-$88F9（E 中段入口 20k，25 批先例，$92D5 已证调用后续段）；bank7 $DC3E-$DC41（camera 邻区 18.2k）；
+  bank7 $FF9C/$FF9F（$FFxx 包装族 17k）；bank6 $BA89/$BD53/$BC26（主帧服务链内部落点各 18.7k，
+  注意与 $BA70/$BC14/$BD41 服务头同族）；bank5 $82A9/$84CD、bank4 $84C9、bank2 $BF00、bank6 $98E4。
+- **计量假象勿再计**：phys$121d3（$1222d span 外 JSR 指令址，18.7k=transition 双计数同类）。
 - **$1a6c2 单块勘察**：static_data_clearance.json.hold 唯一残留；210B/值域68，先按 idiom 候选勘察。
 - 热区余量（h28 榜，剔计量假象）：bank7 $C596 扫描头大块、bank6 $92F7 落点族($930x 复位块)、
   bank4 $A278 族、bank5 $8263/$8601、bank7 $DBE9 距离大块(钳位链出口勘察)、$8739 邻居(勿入乱析区)。
