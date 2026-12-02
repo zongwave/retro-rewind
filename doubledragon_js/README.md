@@ -5,14 +5,15 @@
 复刻路线与 [arcade-js](https://github.com/qarl/arcade-js) 相同：ROM → 反汇编 → 逐指令转 JS，
 再用真 ROM 跑在 oracle（jsnes）上逐帧逐像素锁步对拍来证明"是同一款游戏"。
 
-![title](docs/title.png) ![menu](docs/menu.png)
+|  |  |
+|---|---|
+| ![title](docs/title.png) | ![menu](docs/menu.png) |
 
 ## 游戏画面（均为本 JS 复刻实际运行截图）
 
 | 剧情开场 | 第一关 · 战斗 |
 |---|---|
 | ![intro](docs/intro.png) | ![fight1](docs/fight1.png) |
-| ![fight2](docs/fight2.png) | |
 
 ## 怎么玩
 
