@@ -338,9 +338,16 @@
   行数实测 257 与模块计数吻合。
   闸门全绿：stage-1 131072×4 fails 0、IDIOM GATE 1017、bench 哨兵 74451260、
   五带全 PASS、bundle smoke OK（257）。span 冲突基线 3（历史 mirror）不变。
-  下批候选（h27 榜余量薄+本批未清）：bank7 $DBE9 距离大块（钳位链 $DC07..$DC3E
-  出口勘察后再收）、bank7 $C596 扫描头大块、bank4 $A278 族、bank5 $8263/$8601、
-  $8739（$8759 后乱析区勿入）、$FCE1 永久否决；冷块静态证据通道另立。
+  h28 覆盖（257 例程，union 420.7M instr）：fz 98.15% / lg 97.89%（union 98.02%，
+  uncovered 8.33M）。h28 热榜（除 $FCE1 1.28M 永久否决外）：$B2D0/$B2DC（24.6k/20.1k，
+  恰是本批制式门三向出口——把 $B2D0-$B2DC 续段收编即可闭合）、bank5 $8295（21.4k，
+  紧邻本批 $8292 尾）、bank7 $CEE0（21.0k，本批 $CE63 内 JSR 正主）、bank6
+  $92D5-$92F7 簇（4×20k，疑一体大块）、bank6 $88F7/$899D、bank7 $C16D/$C17D/$C3DF
+  （vblank 服务族 3×19.8k）、bank7 $EEE7（37.8k，主帧环邻居）。
+  下批候选：优先上述出口/JSR 正主闭合链（$B2D0-$B2DC、$CEE0、$8295），其次
+  bank6 $92D5-$92F7 大块勘察、bank7 $DBE9 距离大块（钳位链 $DC07..$DC3E 出口
+  勘察后再收）、bank7 $C596 扫描头、bank4 $A278 族；$8739（$8759 后乱析区勿入）、
+  $FCE1 永久否决；冷块静态证据通道另立。
 - 生成链（改动后重跑顺序）：`tr_gen`（如需扩入口）→ `compile_prg` → `gen_romdata`
   → `build_bundle`（同步两处 bundle）→ §4 全套回归。
 - M4 ✅（2026-12-02）**零 .nes 工具链**：`tools/rom_image.js` 从 gen 表重建逐位相同 ROM
