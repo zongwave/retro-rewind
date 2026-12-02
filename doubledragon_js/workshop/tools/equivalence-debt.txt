@@ -84,4 +84,19 @@
 #   PROVEN attr_or30_emit            $876B phys$1476b  idiom/attrstream.js
 #   PROVEN objptr_emit               $8789 phys$14789  idiom/attrstream.js（槽 3 指针表 $07EE 索引，含 $8797/$87A2）
 #   PROVEN objptr_lookup_emit        $87C3 phys$147c3  idiom/attrstream.js（$07BF 符号偏移+$88F8/$8939 双表索引，含 $87DA/$87E8/$87F0）
-DEBT REMAINING 10216-blocks PENDING-G2   # 已划掉 57 例程（entities 10 + timing 6 + sprites 3 + math 3 + tables 3 + banking 2 + input 1 + ppu 1 + camera 1 + conditions 4 + interrupts 2 + attrstream 21，见上）
+# 已证例程（stage-2 全绿，2026-12-02 第十一批，$E867 精灵记录命令流解释器整族收编
+#   ——第七批暂缓项按族规划落地；JMPI 远分派出 span 无害，数据缝隙
+#   $1e885-$1e894/$1e8b3-$1e8c5/$1e9a7-$1e9e1（$E9A7/$E9C4 查表）不属例程）：
+#   PROVEN cmd_far_tail              $E867 phys$1e867  idiom/cmdstream.js（新域：命令 far 回程尾 PLA+$FF2D+RTS）
+#   PROVEN cmd_stream_start          $E86C phys$1e86c  idiom/cmdstream.js（$04A7 计数入口）
+#   PROVEN cmd_fetch_dispatch        $E871 phys$1e871  idiom/cmdstream.js（op*2 索引 $E885 向量对 JMPI 远分派）
+#   PROVEN cmd_stream2_emit_a        $E894 phys$1e894  idiom/cmdstream.js
+#   PROVEN cmd_stream3_emit_b        $E8A1 phys$1e8a1  idiom/cmdstream.js
+#   PROVEN cmd_scaled_pair_emit      $E8C5 phys$1e8c5  idiom/cmdstream.js
+#   PROVEN cmd_nested_stream         $E8E0 phys$1e8e0  idiom/cmdstream.js（$29:$2A 换载嵌套消费子流）
+#   PROVEN cmd_sprite_delta          $E90B phys$1e90b  idiom/cmdstream.js（双表 $E9A7/$E9C4 索引+嵌套分派）
+#   PROVEN cmd_advance_stream        $E980 phys$1e980  idiom/cmdstream.js（$29:$2A += $1E）
+#   PROVEN cmd_load_row_metric       $E98E phys$1e98e  idiom/cmdstream.js
+#   PROVEN cmd_emit_records_a        $E9E1 phys$1e9e1  idiom/cmdstream.js（$0201/$0202 记录批写+JSR $EA7B 扣 $04A7）
+#   PROVEN cmd_emit_records_b        $EA2E phys$1ea2e  idiom/cmdstream.js（落穿 $EA4D 已证整形器）
+DEBT REMAINING 10204-blocks PENDING-G2   # 已划掉 69 例程（entities 10 + timing 6 + sprites 3 + math 3 + tables 3 + banking 2 + input 1 + ppu 1 + camera 1 + conditions 4 + interrupts 2 + attrstream 21 + cmdstream 12，见上）

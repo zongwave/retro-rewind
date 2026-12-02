@@ -14,4 +14,5 @@ module.exports = [
   require("./conditions.js"),
   require("./interrupts.js"),
   require("./attrstream.js"),
+  require("./cmdstream.js"),
 ];

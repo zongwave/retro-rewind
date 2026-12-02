@@ -1,0 +1,131 @@
+"use strict";
+/* idiom 域模块（G2 地道层）— cmdstream：精灵记录命令流解释器族（phys$1e867-
+ * $1ea4d）。$04A7=剩余命令数，$29:$2A=命令流指针，处理器经 JMPI 远分派进入
+ * （handler 向量表 $E885,x，JMPI 出 span 由派发续跑），handler 尾跳两条
+ * 记录发射机 $E9E1/$EA2E 或汇入取指环 $E871。区段数据缝隙 $1e885-$1e894、
+ * $1e8b3-$1e8c5、$1e9a7-$1e9e1（含 $E9A7/$E9C4 查表）不属任何例程。 */
+const {makeShell, makeDomain}=require("./shell.js");
+
+// $E867：far 命令调用公共回程尾：PLA→JSR $FF2D（far 桥弹 bank）→RTS。
+const cmd_far_tail = {
+  name: "cmd_far_tail",
+  entryPhys: 0x1e867,
+  spans: [[0x1e867, 0x1e86c]],
+  doc: "命令 far 回程尾：PLA; JSR $FF2D 弹 bank; RTS。",
+};
+
+// $E86C：命令流入口：$04A7==0 → RTS（派发续跑）；否则 Y=0 入取指环。
+const cmd_stream_start = {
+  name: "cmd_stream_start",
+  entryPhys: 0x1e86c,
+  spans: [[0x1e86c, 0x1e871]],
+  doc: "流入口：$04A7 计数为零 RTS，否则 LDY #0 进取指环。",
+};
+
+// $E871：取指分发：opcode=($29),y <<1 索引 $E885,x 向量对 → $2B:$2C，
+// JMPI 远间接入 handler（出 span）。
+const cmd_fetch_dispatch = {
+  name: "cmd_fetch_dispatch",
+  entryPhys: 0x1e871,
+  spans: [[0x1e871, 0x1e885]],
+  doc: "取指：op=($29),y*2 经 $E885 向量对得 handler，JMPI 远分派。",
+};
+
+// $E894：流 2 字节→$1C/$1D，尾 JMP $E9E1 批发射。
+const cmd_stream2_emit_a = {
+  name: "cmd_stream2_emit_a",
+  entryPhys: 0x1e894,
+  spans: [[0x1e894, 0x1e8a1]],
+  doc: "流 2 字节→$1C/$1D，JMP $E9E1 记录发射 A。",
+};
+
+// $E8A1：流 3 字节→$1C/$2B/$2C，尾 JMP $EA2E。
+const cmd_stream3_emit_b = {
+  name: "cmd_stream3_emit_b",
+  entryPhys: 0x1e8a1,
+  spans: [[0x1e8a1, 0x1e8b3]],
+  doc: "流 3 字节→$1C/$2B:$2C，JMP $EA2E 记录发射 B。",
+};
+
+// $E8C5：JSR $E98E 载行度量；A=$1D*3；流→$2B:$2C；JSR $E980 前进；尾 JMP $EA2E。
+const cmd_scaled_pair_emit = {
+  name: "cmd_scaled_pair_emit",
+  entryPhys: 0x1e8c5,
+  spans: [[0x1e8c5, 0x1e8e0]],
+  doc: "JSR $E98E 后 A=$1D*3 为偏移，流→$2B:$2C JSR $E980，尾 JMP $EA2E。",
+};
+
+// $E8E0：流→$2B:$2C；与 $29:$2A 换载（现场 PHA 保存）JSR $E86C 嵌套消费
+// 子流；恢复后尾 JMP $E871 续主环。
+const cmd_nested_stream = {
+  name: "cmd_nested_stream",
+  entryPhys: 0x1e8e0,
+  spans: [[0x1e8e0, 0x1e90b]],
+  doc: "流指针换载 $29:$2A↔$2B:$2C，JSR $E86C 嵌套消费子流后恢复续环。",
+};
+
+// $E90B：精灵增量 handler：$1E=流低字节计数，$1D=表 $E9A7[$00BF,$1A]；
+// 表值 $FF → PLA; JSR $E980 回程；否则 A=表 $E9C4[..]，Y=$1D+流高字节索引
+// 读 2 字节→$2B:$2C，JSR $E980；$1A 负且两字节非零 → 换载 JSR $E86C 嵌套，
+// 尾 JMP $E871。
+const cmd_sprite_delta = {
+  name: "cmd_sprite_delta",
+  entryPhys: 0x1e90b,
+  spans: [[0x1e90b, 0x1e980]],
+  doc: "双表 $E9A7/$E9C4 索引读流→$2B:$2C JSR $E980；$FF 表项/$1A 负值分派嵌套或回程，尾续 $E871。",
+};
+
+// $E980：$29:$2A += $1E（16 位）。
+const cmd_advance_stream = {
+  name: "cmd_advance_stream",
+  entryPhys: 0x1e980,
+  spans: [[0x1e980, 0x1e98e]],
+  doc: "流指针 $29:$2A += $1E 16 位加法 RTS。",
+};
+
+// $E98E：流 2 字节→$1C/$1E；$1D=表 $E9A7[$00BF,x=$1A]。
+const cmd_load_row_metric = {
+  name: "cmd_load_row_metric",
+  entryPhys: 0x1e98e,
+  spans: [[0x1e98e, 0x1e9a7]],
+  doc: "流→$1C/$1E；$1D=$E9A7 表[$00BF,$1A]，RTS。",
+};
+
+// $E9E1：记录发射 A：流 4 字节→$2D..$30，$1E=Y，JSR $E980；$0B/$0C=0，
+// 循环 $1C 次：流字节→$0201,x、$1D xor $1B→$0202,x、JSR $EA7B（已证）
+// C=1 则 $04A7-=4；游标推进、DEC $1C BNE；尾 JMP $E871。
+const cmd_emit_records_a = {
+  name: "cmd_emit_records_a",
+  entryPhys: 0x1e9e1,
+  spans: [[0x1e9e1, 0x1ea2e]],
+  doc: "流 4 字节头+循环 $1C 写 $0201/$0202 记录，JSR $EA7B 命中扣 $04A7，尾续 $E871。",
+};
+
+// $EA2E：记录发射 B：流 4 字节→$2D..$30，$1E=Y，JSR $E980，$0B/$0C=0 后
+// 落穿 $EA4D（stage_sprite_records 已证，出 span 进其 shell）。
+const cmd_emit_records_b = {
+  name: "cmd_emit_records_b",
+  entryPhys: 0x1ea2e,
+  spans: [[0x1ea2e, 0x1ea4d]],
+  doc: "流 4 字节头 JSR $E980 清 $0B/$0C，落穿 $EA4D 已证整形器。",
+};
+
+module.exports = makeDomain("cmdstream",
+  [cmd_far_tail, cmd_stream_start, cmd_fetch_dispatch, cmd_stream2_emit_a,
+   cmd_stream3_emit_b, cmd_scaled_pair_emit, cmd_nested_stream, cmd_sprite_delta,
+   cmd_advance_stream, cmd_load_row_metric, cmd_emit_records_a, cmd_emit_records_b],
+  {
+    0x1e867: makeShell(()=>CS.gen[0x1e867], 0x1e867, cmd_far_tail.spans, "__idio_e867"),
+    0x1e86c: makeShell(()=>CS.gen[0x1e86c], 0x1e86c, cmd_stream_start.spans, "__idio_e86c"),
+    0x1e871: makeShell(()=>CS.gen[0x1e871], 0x1e871, cmd_fetch_dispatch.spans, "__idio_e871"),
+    0x1e894: makeShell(()=>CS.gen[0x1e894], 0x1e894, cmd_stream2_emit_a.spans, "__idio_e894"),
+    0x1e8a1: makeShell(()=>CS.gen[0x1e8a1], 0x1e8a1, cmd_stream3_emit_b.spans, "__idio_e8a1"),
+    0x1e8c5: makeShell(()=>CS.gen[0x1e8c5], 0x1e8c5, cmd_scaled_pair_emit.spans, "__idio_e8c5"),
+    0x1e8e0: makeShell(()=>CS.gen[0x1e8e0], 0x1e8e0, cmd_nested_stream.spans, "__idio_e8e0"),
+    0x1e90b: makeShell(()=>CS.gen[0x1e90b], 0x1e90b, cmd_sprite_delta.spans, "__idio_e90b"),
+    0x1e980: makeShell(()=>CS.gen[0x1e980], 0x1e980, cmd_advance_stream.spans, "__idio_e980"),
+    0x1e98e: makeShell(()=>CS.gen[0x1e98e], 0x1e98e, cmd_load_row_metric.spans, "__idio_e98e"),
+    0x1e9e1: makeShell(()=>CS.gen[0x1e9e1], 0x1e9e1, cmd_emit_records_a.spans, "__idio_e9e1"),
+    0x1ea2e: makeShell(()=>CS.gen[0x1ea2e], 0x1ea2e, cmd_emit_records_b.spans, "__idio_ea2e"),
+  });
+const CS=module.exports;
