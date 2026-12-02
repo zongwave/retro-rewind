@@ -1,22 +1,91 @@
 # 游戏驿站 · Game Hub
 
-浏览器游戏合集（可选 数独 / 坦克大决战 / 像素鸟）。全部为自包含单页 HTML（内嵌 CSS/JS，无依赖、无构建），静态服务器直接托管。
+浏览器游戏合集，全部为自包含页面（内嵌 CSS/JS 或自带本地引擎，无 CDN 依赖、无构建），静态服务器直接托管。
 
-| 游戏 | 路径 | 说明 |
-|------|------|------|
-| 数独 | `/sudoku/` | 9×9 数独，四档难度、唯一解、笔记/提示/求解演示、自动存档 |
-| 坦克大决战 | `/tank/` | 经典 Battle City：保护鹰徽基地、全歼敌军，5 关、4 种敌机、6 类道具 |
-| 像素鸟 | `/flappy/` | Flappy Bird 夜间像素版，重力/扇翅物理、无尽水管、最高分 |
-| 俄罗斯方块 | `/tetris/` | 经典 10×20 消行，7-bag、暂存/预览、等级提速、软/硬降 |
-| 五子棋 | `/gomoku/` | 15×15 经典五子棋，双人 / 人机对战、悔棋、连珠高亮、战绩存档 |
-| 2048 | `/2048/` | 滑动合并数字，相同翻倍冲刺 2048，可撤销、最高分 |
-| 沙罗曼蛇 | `/salamander/` | 横版卷轴射击：火力/护盾升级、弹幕、3 关 BOSS |
-| 超级玛丽 | `/mario/` | **真·超级玛丽（NES《Super Mario Bros》(World) ROM 模拟）**：jsnes 模拟原版，双人触屏 |
-| 双截龙 | `/doubledragon/` | **真·双截龙II（NES《The Revenge》ROM 模拟，MMC3）**：jsnes 模拟，双人同屏 |
-| 泡泡堂 | `/bubblefighter/` | 放泡泡困炸敌人清场，道具提速/加范围/加连炸，多关递增难度 |
-| 魂斗罗 | `/contra/` | **真·魂斗罗（美版 NES ROM 模拟）**：cc65 反汇编编译 sha512 一致 ROM，jsnes 模拟 |
-| 贪吃蛇 | `/snake/` | 经典贪吃蛇，记最高分与最长身长 |
-| 双截龙 II · JS | `/doubledragon_js/` | **纯 JS 精细复刻**（依据 NES ROM 反汇编分析，非模拟器壳）：像素动画/三连拳/踢/肘/空中飞踢、顿帧+击退+出招霸体、三层视差场景、刀鞭枪、6 敌、4 关、Willy、双人 |
+## 游戏一览
+
+<table>
+<tr>
+<td width="50%" align="center">
+  <a href="doubledragon_js/"><img src="docs/games/dd2.png" width="360" alt="双截龙 II JS 复刻"></a><br>
+  <b><a href="doubledragon_js/">双截龙 II · JS 复刻</a></b><br>
+  <sub>纯 JS 精细复刻（非模拟器壳）：原 ROM 逻辑逐指令编译为 JS、美术/数据离线抽取，运行时零 ROM 代码；<br>像素动画/三连拳/踢/肘/空中飞踢、顿帧击退、三层视差、刀鞭枪、6 敌 4 关、双人，多段演示逐帧对拍 0px。</sub>
+</td>
+<td width="50%" align="center">
+  <a href="contra/_mini.html"><img src="docs/games/contra_mini.png" width="360" alt="魂斗罗 JS 复刻"></a><br>
+  <b><a href="contra/_mini.html">魂斗罗 · Contra</a></b><br>
+  <sub>JS 自绘复刻（canvas 版 <code>_mini.html</code>）：横版闯关、跳/卧/斜射、S/M/F/R 武器切换、3 命、每关 BOSS；<br>另有 jsnes 真机模式入口。</sub>
+</td>
+</tr>
+<tr>
+<td align="center">
+  <a href="tank/"><img src="docs/games/tank.png" width="360" alt="坦克大决战"></a><br>
+  <b><a href="tank/">坦克大决战</a></b><br>
+  <sub>经典 Battle City：保护鹰徽基地、全歼敌军，5 关、4 种敌机、6 类道具。</sub>
+</td>
+<td align="center">
+  <a href="mario/"><img src="docs/games/mario.png" width="360" alt="超级玛丽"></a><br>
+  <b><a href="mario/">超级玛丽</a></b><br>
+  <sub>NES《Super Mario Bros (World)》真机模拟（jsnes），双人触屏。</sub>
+</td>
+</tr>
+<tr>
+<td align="center">
+  <a href="sunsetriders/"><img src="docs/games/sunsetriders.png" width="360" alt="日落骑士"></a><br>
+  <b><a href="sunsetriders/">日落骑士</a></b><br>
+  <sub>SNES《Sunset Riders (US)》真机模拟（EmulatorJS），横版西部射击。</sub>
+</td>
+<td align="center">
+  <a href="salamander/"><img src="docs/games/salamander.png" width="360" alt="沙罗曼蛇"></a><br>
+  <b><a href="salamander/">沙罗曼蛇</a></b><br>
+  <sub>横版卷轴射击：火力/护盾升级、弹幕、3 关 BOSS。</sub>
+</td>
+</tr>
+<tr>
+<td align="center">
+  <a href="bubblefighter/"><img src="docs/games/bubblefighter.png" width="360" alt="泡泡堂"></a><br>
+  <b><a href="bubblefighter/">泡泡堂</a></b><br>
+  <sub>放泡泡困炸敌人清场，道具提速/加范围/加连炸，多关递增难度。</sub>
+</td>
+<td align="center">
+  <a href="tetris/"><img src="docs/games/tetris.png" width="360" alt="俄罗斯方块"></a><br>
+  <b><a href="tetris/">俄罗斯方块</a></b><br>
+  <sub>经典 10×20 消行，7-bag、暂存/预览、等级提速、软/硬降。</sub>
+</td>
+</tr>
+<tr>
+<td align="center">
+  <a href="gomoku/"><img src="docs/games/gomoku.png" width="360" alt="五子棋"></a><br>
+  <b><a href="gomoku/">五子棋</a></b><br>
+  <sub>15×15 经典五子棋，双人 / 人机对战、悔棋、连珠高亮、战绩存档。</sub>
+</td>
+<td align="center">
+  <a href="2048/"><img src="docs/games/2048.png" width="360" alt="2048"></a><br>
+  <b><a href="2048/">2048</a></b><br>
+  <sub>滑动合并数字，相同翻倍冲刺 2048，可撤销、最高分。</sub>
+</td>
+</tr>
+<tr>
+<td align="center">
+  <a href="flappy/"><img src="docs/games/flappy.png" width="360" alt="像素鸟"></a><br>
+  <b><a href="flappy/">像素鸟</a></b><br>
+  <sub>Flappy Bird 夜间像素版，重力/扇翅物理、无尽水管、最高分。</sub>
+</td>
+<td align="center">
+  <a href="snake/"><img src="docs/games/snake.png" width="360" alt="贪吃蛇"></a><br>
+  <b><a href="snake/">贪吃蛇</a></b><br>
+  <sub>经典贪吃蛇，记最高分与最长身长。</sub>
+</td>
+</tr>
+<tr>
+<td align="center">
+  <a href="sudoku/"><img src="docs/games/sudoku.png" width="360" alt="数独"></a><br>
+  <b><a href="sudoku/">数独</a></b><br>
+  <sub>9×9 数独，四档难度、唯一解、笔记/提示/求解演示、自动存档。</sub>
+</td>
+<td align="center"></td>
+</tr>
+</table>
 
 ## 运行
 ```bash
@@ -27,29 +96,14 @@
 ```
 
 ## 测试
-三个子游戏各自带 `_tests/`：
 - `sudoku/_tests/`：`node _coretest.js && node _smoke2.js && node _smoke3.js`（node 无头）
-- `tank/_tests/`：`node _maptest.js`（关卡图元校验）+ `node _smoke.js` `node _combat.js`（puppeteer 无头，需本地服务已启动）
-- `flappy/_tests/`：`node _smoke.js`（puppeteer 无头）
-- `tetris/_tests/`：`node _smoke.js`（puppeteer 无头：消行计分/旋转/暂存/堆叠/结束）
-- `gomoku/_tests/`：`node _smoke.js`（puppeteer 无头：胜负判定/悔棋/人机应手）
+- `tank/_tests/`：`node _maptest.js` + `node _smoke.js` `node _combat.js`（puppeteer 无头，需本地服务）
+- `flappy/_tests/`、`tetris/_tests/`、`gomoku/_tests/`：`node _smoke.js`（puppeteer 无头）
+- `doubledragon_js/workshop/`：自研 6502/MMC3/2C02/APU + 编译产物逐帧对拍闸门（xcheck / compile_diff / fuzz 等）
 - puppeteer 依赖复用 `../_tools/headless/node_modules`，运行前设 `NODE_PATH`。
 
 ## 说明
-- 数据（最高分/进度）仅存访问者浏览器 localStorage
-- 2026-11-30 由 flash-next 部署于 .30(huangshan)
-
-## 参考与重写说明（魂斗罗 / 双截龙）
-- **魂斗罗** `/contra/`：**真机模式**（推荐）——按 [vermiceli/nes-contra-us](https://github.com/vermiceli/nes-contra-us) 官方流程，
-  用 cc65 将反汇编编译出与原版字节一致的 `contra.nes`（sha512 校验通过），经 jsnes 在浏览器模拟（`games/contra/`）。
-  旧的自绘实现保留在 `games/contra/_mini.html`。详见 `_tools/nes-contra-us/ANALYSIS.md`。
-- **双截龙 II** `/doubledragon/`：参考 [commercial-game-sources/double_dragon_ii](https://github.com/commercial-game-sources/double_dragon_ii)（PC/DOS 源码）
-  的反派设定(williams/roper/linda/abobo/captain/大Boss Willy)、武器(刀/鞭/枪)、招式(拳/踢/膝/肘/飞踢)、
-  关卡节奏，**从零重写**，非原程序运行。
-- 两作均为本仓库自实现代码，原仓库仅作机制/设定的参考资料（本地克隆于 `_tools/`）。
-- **JS 自主复刻版** `/doubledragon_js/`：用 `da65` 对 NES 双截龙II 原版 ROM 反汇编（见 `_tools/dd2-disasm/`，
-  含 ANALYSIS.md），按分析出的机制（双人/拳踢肘膝/刀鞭枪/六敌/四关/HUD）用纯 JS 实现；记录键 ddjs.hi / ddjs.stage。
-
-> **超级玛丽**：本页直接运行 NES SMB(World) 原版 ROM。`Warsen/SuperMarioBros-C` 是该 NES 反汇编(SMBDis)的 C/C++ 翻译，运行时也必须提供原版 ROM(PRG0) 取 CHR 画面——与本站/`mario/` 同源。分析见 `_tools/smb-c/ANALYSIS.md`。
-
-> **NES 真机页的双人触屏**：`/contra/` 与 `/doubledragon/` 两页均内置「🎮 触屏手柄」——P1/P2 两组触屏键，映射进 1P/2P 手柄，支持平板双人同屏或触屏单机；键盘仍可全程使用。<br>实测键位（按试玩校准）：魂斗罗 **X=跳、Z=射击**（P2 小键盘 7=跳/9=射击）；双截龙II **X=拳、Z=踢**（跳跃键待用户确认）。
+- 数据（最高分/进度）仅存访问者浏览器 localStorage。
+- **双截龙 II JS 复刻**（[`doubledragon_js/`](doubledragon_js/README.md)）：开发期用 da65 反汇编原 ROM，将 CPU 逻辑逐指令编译为 JS 函数、美术/数据抽成资产表；运行时不加载、不执行任何 ROM 代码，并以「从生成表重建的原 ROM 经 jsnes 运行」作 oracle 逐帧对拍。详见其 README 与 `workshop/`。
+- **魂斗罗**（[`contra/`](contra/)）：`_mini.html` 为 JS 自绘复刻版；主页面另有真机模式（按 [vermiceli/nes-contra-us](https://github.com/vermiceli/nes-contra-us) 用 cc65 汇编出与原版字节一致的 ROM 后经 jsnes 运行）。
+- 各图均为本站页面实际运行截图。
