@@ -25,9 +25,80 @@ const far_call_epilogue = {
   doc: "far 调用尾：PLA 弹辅助字节，JSR $FF2D 恢复原 bank 后 RTS。",
 };
 
-module.exports = makeDomain("banking", [far_rts_bridge, far_call_epilogue],
+// —— $FCxx 远调用包装群（热点区 phys$1fc20-$1fcbf，bank 号硬编码）——
+// 共同形状：读 $BFFF（当前 R6 bank 影子）压栈 → JSR $FF2D 换入目标 bank →
+// JSR 目标（出 span）→ 尾 JMP $FC2F（已证 far_call_epilogue，出 span 派发）。
+// 包装体本身止于 JSR 目标（首个出 span 点）。
+const far_wrap_bank5_8000_w7ff = {
+  name: "far_wrap_bank5_8000_w7ff",
+  entryPhys: 0x1fc20,
+  spans: [[0x1fc20, 0x1fc2f]],
+  doc: "A→$07FF 后备注，切 bank5 JSR $8000，尾派发 $FC2F 弹回。",
+};
+const far_wrap_bank5_8003 = {
+  name: "far_wrap_bank5_8003",
+  entryPhys: 0x1fc34,
+  spans: [[0x1fc34, 0x1fc43]],
+  doc: "压 $BFFF 影子，切 bank5 JSR $8003，尾派发 $FC2F。",
+};
+const far_wrap_bank2_8000 = {
+  name: "far_wrap_bank2_8000",
+  entryPhys: 0x1fc43,
+  spans: [[0x1fc43, 0x1fc52]],
+  doc: "压 $BFFF 影子，切 bank2 JSR $8000，尾派发 $FC2F。",
+};
+const far_wrap_bank4_8003 = {
+  name: "far_wrap_bank4_8003",
+  entryPhys: 0x1fc52,
+  spans: [[0x1fc52, 0x1fc61]],
+  doc: "压 $BFFF 影子，切 bank4 JSR $8003，尾派发 $FC2F。",
+};
+const far_wrap_bank4_8006_x = {
+  name: "far_wrap_bank4_8006_x",
+  entryPhys: 0x1fc61,
+  spans: [[0x1fc61, 0x1fc74]],
+  doc: "X 一并压栈保形，切 bank4 JSR $8006，尾派发 $FC2F。",
+};
+const far_wrap_bank2_8003 = {
+  name: "far_wrap_bank2_8003",
+  entryPhys: 0x1fc74,
+  spans: [[0x1fc74, 0x1fc83]],
+  doc: "压 $BFFF 影子，切 bank2 JSR $8003，尾派发 $FC2F。",
+};
+const far_wrap_bank4_8000 = {
+  name: "far_wrap_bank4_8000",
+  entryPhys: 0x1fc83,
+  spans: [[0x1fc83, 0x1fc92]],
+  doc: "压 $BFFF 影子，切 bank4 JSR $8000，尾派发 $FC2F。",
+};
+const far_wrap_bank2_8006 = {
+  name: "far_wrap_bank2_8006",
+  entryPhys: 0x1fc92,
+  spans: [[0x1fc92, 0x1fca1]],
+  doc: "压 $BFFF 影子，切 bank2 JSR $8006，尾派发 $FC2F。",
+};
+const far_wrap_bank6_abb0 = {
+  name: "far_wrap_bank6_abb0",
+  entryPhys: 0x1fcb0,
+  spans: [[0x1fcb0, 0x1fcbf]],
+  doc: "压 $BFFF 影子，切 bank6 JSR $ABB0，尾派发 $FC2F。",
+};
+
+module.exports = makeDomain("banking", [far_rts_bridge, far_call_epilogue,
+  far_wrap_bank5_8000_w7ff, far_wrap_bank5_8003, far_wrap_bank2_8000,
+  far_wrap_bank4_8003, far_wrap_bank4_8006_x, far_wrap_bank2_8003,
+  far_wrap_bank4_8000, far_wrap_bank2_8006, far_wrap_bank6_abb0],
   {
     0x1ff2d: makeShell(()=>BK.gen[0x1ff2d], 0x1ff2d, far_rts_bridge.spans, "__idio_ff2d"),
     0x1fc2f: makeShell(()=>BK.gen[0x1fc2f], 0x1fc2f, far_call_epilogue.spans, "__idio_fc2f"),
+    0x1fc20: makeShell(()=>BK.gen[0x1fc20], 0x1fc20, far_wrap_bank5_8000_w7ff.spans, "__idio_fc20"),
+    0x1fc34: makeShell(()=>BK.gen[0x1fc34], 0x1fc34, far_wrap_bank5_8003.spans, "__idio_fc34"),
+    0x1fc43: makeShell(()=>BK.gen[0x1fc43], 0x1fc43, far_wrap_bank2_8000.spans, "__idio_fc43"),
+    0x1fc52: makeShell(()=>BK.gen[0x1fc52], 0x1fc52, far_wrap_bank4_8003.spans, "__idio_fc52"),
+    0x1fc61: makeShell(()=>BK.gen[0x1fc61], 0x1fc61, far_wrap_bank4_8006_x.spans, "__idio_fc61"),
+    0x1fc74: makeShell(()=>BK.gen[0x1fc74], 0x1fc74, far_wrap_bank2_8003.spans, "__idio_fc74"),
+    0x1fc83: makeShell(()=>BK.gen[0x1fc83], 0x1fc83, far_wrap_bank4_8000.spans, "__idio_fc83"),
+    0x1fc92: makeShell(()=>BK.gen[0x1fc92], 0x1fc92, far_wrap_bank2_8006.spans, "__idio_fc92"),
+    0x1fcb0: makeShell(()=>BK.gen[0x1fcb0], 0x1fcb0, far_wrap_bank6_abb0.spans, "__idio_fcb0"),
   });
 const BK=module.exports;

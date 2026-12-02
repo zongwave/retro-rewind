@@ -183,6 +183,13 @@
   record8_load_recenter $B40C（8 字节记录装载+$04 分槽置位+相机双基址重定心）。
   全量闸门绿（73 例程 287 组）；五带全 PASS；bench 21.1s（哨兵不变）；
   smoke ok；台账 DEBT 10200。
+- G2 第十三批 ✅（2026-12-02）：**91 例程/13 域**——热点区 phys$1fc20-$1fda1
+  （1.15M）整区清账：banking +9 $FCxx 远调用包装（压 $BFFF 影子→$FF2D 换
+  bank→JSR 目标→尾派发已证 $FC2F）；ppu +9 助手（park 自旋 $FCD0——**$FCE1
+  自旋仍在 span 外让位，永久禁区口径不变**、mask 四位操作×4 走 $FCE7 写尾、
+  地址 priming、关显示批量写 $2007、页4 填充、$E0/$E2 双槽合并）。
+  全量闸门绿（91 例程 354 组）；五带全 PASS；bench 20.3s（哨兵不变）；
+  smoke ok；台账 DEBT 10182。
 - 生成链（改动后重跑顺序）：`tr_gen`（如需扩入口）→ `compile_prg` → `gen_romdata`
   → `build_bundle`（同步两处 bundle）→ §4 全套回归。
 - M4 ✅（2026-12-02）**零 .nes 工具链**：`tools/rom_image.js` 从 gen 表重建逐位相同 ROM

@@ -716505,10 +716505,81 @@ const far_call_epilogue = {
   doc: "far 调用尾：PLA 弹辅助字节，JSR $FF2D 恢复原 bank 后 RTS。",
 };
 
-module.exports = makeDomain("banking", [far_rts_bridge, far_call_epilogue],
+// —— $FCxx 远调用包装群（热点区 phys$1fc20-$1fcbf，bank 号硬编码）——
+// 共同形状：读 $BFFF（当前 R6 bank 影子）压栈 → JSR $FF2D 换入目标 bank →
+// JSR 目标（出 span）→ 尾 JMP $FC2F（已证 far_call_epilogue，出 span 派发）。
+// 包装体本身止于 JSR 目标（首个出 span 点）。
+const far_wrap_bank5_8000_w7ff = {
+  name: "far_wrap_bank5_8000_w7ff",
+  entryPhys: 0x1fc20,
+  spans: [[0x1fc20, 0x1fc2f]],
+  doc: "A→$07FF 后备注，切 bank5 JSR $8000，尾派发 $FC2F 弹回。",
+};
+const far_wrap_bank5_8003 = {
+  name: "far_wrap_bank5_8003",
+  entryPhys: 0x1fc34,
+  spans: [[0x1fc34, 0x1fc43]],
+  doc: "压 $BFFF 影子，切 bank5 JSR $8003，尾派发 $FC2F。",
+};
+const far_wrap_bank2_8000 = {
+  name: "far_wrap_bank2_8000",
+  entryPhys: 0x1fc43,
+  spans: [[0x1fc43, 0x1fc52]],
+  doc: "压 $BFFF 影子，切 bank2 JSR $8000，尾派发 $FC2F。",
+};
+const far_wrap_bank4_8003 = {
+  name: "far_wrap_bank4_8003",
+  entryPhys: 0x1fc52,
+  spans: [[0x1fc52, 0x1fc61]],
+  doc: "压 $BFFF 影子，切 bank4 JSR $8003，尾派发 $FC2F。",
+};
+const far_wrap_bank4_8006_x = {
+  name: "far_wrap_bank4_8006_x",
+  entryPhys: 0x1fc61,
+  spans: [[0x1fc61, 0x1fc74]],
+  doc: "X 一并压栈保形，切 bank4 JSR $8006，尾派发 $FC2F。",
+};
+const far_wrap_bank2_8003 = {
+  name: "far_wrap_bank2_8003",
+  entryPhys: 0x1fc74,
+  spans: [[0x1fc74, 0x1fc83]],
+  doc: "压 $BFFF 影子，切 bank2 JSR $8003，尾派发 $FC2F。",
+};
+const far_wrap_bank4_8000 = {
+  name: "far_wrap_bank4_8000",
+  entryPhys: 0x1fc83,
+  spans: [[0x1fc83, 0x1fc92]],
+  doc: "压 $BFFF 影子，切 bank4 JSR $8000，尾派发 $FC2F。",
+};
+const far_wrap_bank2_8006 = {
+  name: "far_wrap_bank2_8006",
+  entryPhys: 0x1fc92,
+  spans: [[0x1fc92, 0x1fca1]],
+  doc: "压 $BFFF 影子，切 bank2 JSR $8006，尾派发 $FC2F。",
+};
+const far_wrap_bank6_abb0 = {
+  name: "far_wrap_bank6_abb0",
+  entryPhys: 0x1fcb0,
+  spans: [[0x1fcb0, 0x1fcbf]],
+  doc: "压 $BFFF 影子，切 bank6 JSR $ABB0，尾派发 $FC2F。",
+};
+
+module.exports = makeDomain("banking", [far_rts_bridge, far_call_epilogue,
+  far_wrap_bank5_8000_w7ff, far_wrap_bank5_8003, far_wrap_bank2_8000,
+  far_wrap_bank4_8003, far_wrap_bank4_8006_x, far_wrap_bank2_8003,
+  far_wrap_bank4_8000, far_wrap_bank2_8006, far_wrap_bank6_abb0],
   {
     0x1ff2d: makeShell(()=>BK.gen[0x1ff2d], 0x1ff2d, far_rts_bridge.spans, "__idio_ff2d"),
     0x1fc2f: makeShell(()=>BK.gen[0x1fc2f], 0x1fc2f, far_call_epilogue.spans, "__idio_fc2f"),
+    0x1fc20: makeShell(()=>BK.gen[0x1fc20], 0x1fc20, far_wrap_bank5_8000_w7ff.spans, "__idio_fc20"),
+    0x1fc34: makeShell(()=>BK.gen[0x1fc34], 0x1fc34, far_wrap_bank5_8003.spans, "__idio_fc34"),
+    0x1fc43: makeShell(()=>BK.gen[0x1fc43], 0x1fc43, far_wrap_bank2_8000.spans, "__idio_fc43"),
+    0x1fc52: makeShell(()=>BK.gen[0x1fc52], 0x1fc52, far_wrap_bank4_8003.spans, "__idio_fc52"),
+    0x1fc61: makeShell(()=>BK.gen[0x1fc61], 0x1fc61, far_wrap_bank4_8006_x.spans, "__idio_fc61"),
+    0x1fc74: makeShell(()=>BK.gen[0x1fc74], 0x1fc74, far_wrap_bank2_8003.spans, "__idio_fc74"),
+    0x1fc83: makeShell(()=>BK.gen[0x1fc83], 0x1fc83, far_wrap_bank4_8000.spans, "__idio_fc83"),
+    0x1fc92: makeShell(()=>BK.gen[0x1fc92], 0x1fc92, far_wrap_bank2_8006.spans, "__idio_fc92"),
+    0x1fcb0: makeShell(()=>BK.gen[0x1fcb0], 0x1fcb0, far_wrap_bank6_abb0.spans, "__idio_fcb0"),
   });
 const BK=module.exports;
 
@@ -716562,9 +716633,84 @@ const ppu_stream_update = {
   doc: "记录流 $04B1→PPU：命令解码(地址/mask)+向量写梯展开写 $2007，$3F 终止符复位地址回环。",
 };
 
-module.exports = makeDomain("ppu", [ppu_stream_update],
+// —— $FCD0-$FDA0 PPU 控制/传输助手群（固定 bank7）——
+// $FCD0：A/$EC 压栈，$EC=0，$E9|=$80 写 $2000——随后 $FCE1 "BNE 自身"
+//   自旋为永久禁区（不登记、不入任何 span），shell 在 $FCE1 前即让位。
+const ppu_park_spin = {
+  name: "ppu_park_spin",
+  entryPhys: 0x1fcd0,
+  spans: [[0x1fcd0, 0x1fce1]],
+  doc: "存档 A/$EC，$EC=0 $E9|=$80 写 $2000 后置 $FCE1 自旋（禁区在 span 外让位）。",
+};
+// $FCED：$E8|=$18 经 $FCE7 写尾（出 span）——屏幕显示使能。
+const ppu_mask_set_18 = {
+  name: "ppu_mask_set_18",
+  entryPhys: 0x1fced,
+  spans: [[0x1fced, 0x1fcfa]],
+  doc: "$E8|=$18 后 BNE 汇入 $FCE9 写 $2001（出 span 派发）。",
+};
+const ppu_mask_set_10 = {
+  name: "ppu_mask_set_10",
+  entryPhys: 0x1fcfa,
+  spans: [[0x1fcfa, 0x1fd00]],
+  doc: "$E8|=$10 后 JMP $FCE7 写尾（出 span）。",
+};
+const ppu_mask_clr_f8 = {
+  name: "ppu_mask_clr_f8",
+  entryPhys: 0x1fd00,
+  spans: [[0x1fd00, 0x1fd07]],
+  doc: "$E8&=$F7 后 JMP $FCE7 写尾（出 span）。",
+};
+const ppu_mask_set_08 = {
+  name: "ppu_mask_set_08",
+  entryPhys: 0x1fd07,
+  spans: [[0x1fd07, 0x1fd0d]],
+  doc: "$E8|=$08 后 BNE 汇入 $FCE9 写 $2001（出 span）。",
+};
+// $FD0D：读 $2002 清锁存，$E7/$E6 双写 $2006，$E9 写 $2000。
+const ppu_addr_prime = {
+  name: "ppu_addr_prime",
+  entryPhys: 0x1fd0d,
+  spans: [[0x1fd0d, 0x1fd20]],
+  doc: "读 $2002 清锁存后 $E7:$E6 置 PPU 地址、$E9 写控制，RTS。",
+};
+// $FD20：显示关断下把 A 高 5 位定址、$05 字节 × $06 页写 $2007 的批量上传，
+// 尾段 $FD59 高地址走 $C0 梯补写。
+const ppu_bulk_write = {
+  name: "ppu_bulk_write",
+  entryPhys: 0x1fd20,
+  spans: [[0x1fd20, 0x1fd6e]],
+  doc: "关显示批量写 $2007（$05×$06 页），A≥$20 变体尾梯，X=$05 返回。",
+};
+// $FD6E：页4 指针 ($04),y 填 X 段（Y 每页 256 字节，$05 计数）。
+const page4_fill_shift = {
+  name: "page4_fill_shift",
+  entryPhys: 0x1fd6e,
+  spans: [[0x1fd6e, 0x1fd86]],
+  doc: "A 值填充 ($04),y 共 X 字节（跨页递减 $05），RTS。",
+};
+// $FD8B：JSR $FDF0/$FE12 后，$E0:$E2 双槽 2 拍合并（TAY/EOR/AND 交换写回）。
+const oam_shadow_merge = {
+  name: "oam_shadow_merge",
+  entryPhys: 0x1fd8b,
+  spans: [[0x1fd8b, 0x1fda1]],
+  doc: "预热 JSR 后 $E0,x/$E2,x 双槽合并两轮（BPL 出环落穿 $FDA1 派发）。",
+};
+
+module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
+  ppu_mask_set_18, ppu_mask_set_10, ppu_mask_clr_f8, ppu_mask_set_08,
+  ppu_addr_prime, ppu_bulk_write, page4_fill_shift, oam_shadow_merge],
   {
     0x1c670: makeShell(()=>P.gen[0x1c670], 0x1c670, ppu_stream_update.spans, "__idio_c670"),
+    0x1fcd0: makeShell(()=>P.gen[0x1fcd0], 0x1fcd0, ppu_park_spin.spans, "__idio_fcd0"),
+    0x1fced: makeShell(()=>P.gen[0x1fced], 0x1fced, ppu_mask_set_18.spans, "__idio_fced"),
+    0x1fcfa: makeShell(()=>P.gen[0x1fcfa], 0x1fcfa, ppu_mask_set_10.spans, "__idio_fcfa"),
+    0x1fd00: makeShell(()=>P.gen[0x1fd00], 0x1fd00, ppu_mask_clr_f8.spans, "__idio_fd00"),
+    0x1fd07: makeShell(()=>P.gen[0x1fd07], 0x1fd07, ppu_mask_set_08.spans, "__idio_fd07"),
+    0x1fd0d: makeShell(()=>P.gen[0x1fd0d], 0x1fd0d, ppu_addr_prime.spans, "__idio_fd0d"),
+    0x1fd20: makeShell(()=>P.gen[0x1fd20], 0x1fd20, ppu_bulk_write.spans, "__idio_fd20"),
+    0x1fd6e: makeShell(()=>P.gen[0x1fd6e], 0x1fd6e, page4_fill_shift.spans, "__idio_fd6e"),
+    0x1fd8b: makeShell(()=>P.gen[0x1fd8b], 0x1fd8b, oam_shadow_merge.spans, "__idio_fd8b"),
   });
 const P=module.exports;
 

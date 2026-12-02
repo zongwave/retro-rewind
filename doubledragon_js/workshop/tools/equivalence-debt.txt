@@ -104,4 +104,25 @@
 #   PROVEN object_state_predicate    $B394 phys$0b394  idiom/entities.js（六段状态字段谓词链）
 #   PROVEN pair_table_ptr_gate       $B3D8 phys$0b3d8  idiom/entities.js（$B4D2 表取流指针，零对尾 $B4D0）
 #   PROVEN record8_load_recenter     $B40C phys$0b40c  idiom/entities.js（8 字节记录装载+相机重定心）
-DEBT REMAINING 10200-blocks PENDING-G2   # 已划掉 73 例程（entities 14 + timing 6 + sprites 3 + math 3 + tables 3 + banking 2 + input 1 + ppu 1 + camera 1 + conditions 4 + interrupts 2 + attrstream 21 + cmdstream 12，见上）
+# 已证例程（stage-2 全绿，2026-12-02 第十三批，$FCxx 远调用包装群+PPU 助手群，
+#   热点区 phys$1fc20-$1fda1 1.15M 清账；$FCE1 自旋保持永久禁区、$1fca1-$1fcb0
+#   数据缝隙不属例程）：
+#   PROVEN far_wrap_bank5_8000_w7ff  $FC20 phys$1fc20  idiom/banking.js（新包装族：压 $BFFF→$FF2D 换 bank→JSR 目标→尾 $FC2F）
+#   PROVEN far_wrap_bank5_8003       $FC34 phys$1fc34  idiom/banking.js
+#   PROVEN far_wrap_bank2_8000       $FC43 phys$1fc43  idiom/banking.js
+#   PROVEN far_wrap_bank4_8003       $FC52 phys$1fc52  idiom/banking.js
+#   PROVEN far_wrap_bank4_8006_x     $FC61 phys$1fc61  idiom/banking.js（保 X 变体）
+#   PROVEN far_wrap_bank2_8003       $FC74 phys$1fc74  idiom/banking.js
+#   PROVEN far_wrap_bank4_8000       $FC83 phys$1fc83  idiom/banking.js
+#   PROVEN far_wrap_bank2_8006       $FC92 phys$1fc92  idiom/banking.js
+#   PROVEN far_wrap_bank6_abb0       $FCB0 phys$1fcb0  idiom/banking.js
+#   PROVEN ppu_park_spin             $FCD0 phys$1fcd0  idiom/ppu.js（$FCE1 自旋在 span 外让位）
+#   PROVEN ppu_mask_set_18           $FCED phys$1fced  idiom/ppu.js
+#   PROVEN ppu_mask_set_10           $FCFA phys$1fcfa  idiom/ppu.js
+#   PROVEN ppu_mask_clr_f8           $FD00 phys$1fd00  idiom/ppu.js
+#   PROVEN ppu_mask_set_08           $FD07 phys$1fd07  idiom/ppu.js
+#   PROVEN ppu_addr_prime            $FD0D phys$1fd0d  idiom/ppu.js
+#   PROVEN ppu_bulk_write            $FD20 phys$1fd20  idiom/ppu.js（关显示批量写 $2007）
+#   PROVEN page4_fill_shift          $FD6E phys$1fd6e  idiom/ppu.js
+#   PROVEN oam_shadow_merge          $FD8B phys$1fd8b  idiom/ppu.js
+DEBT REMAINING 10182-blocks PENDING-G2   # 已划掉 91 例程（entities 14 + timing 6 + sprites 3 + math 3 + tables 3 + banking 11 + input 1 + ppu 10 + camera 1 + conditions 4 + interrupts 2 + attrstream 21 + cmdstream 12，见上）
