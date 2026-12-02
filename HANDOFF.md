@@ -220,6 +220,12 @@
   $9DFD/**8 轮定点乘+$9EE7 JMPI 派发 $9E38**/$9Fxx 变换件四组合入口。
   全量闸门绿（130 例程 509 组）；五带全 PASS；bench 19.5s（哨兵不变）；
   smoke ok；台账 DEBT 10143。
+- G2 第十九批 ✅（2026-12-02）：**134 例程/13 域**——interrupts +4：phys$1eb50-
+  $1ebdb 帧处理弹栈族：alt_frame_handler $EB50、frame_handler_f0 $EB6E、
+  far_state_handler $EB9B、frame_mode_tail $EBB9（整区连续三分，互不重叠；
+  三者尾共享 JMP $EC21，该尾在已证 nmi_handler span 内，出 span 派发续跑，
+  不重复登记）。全量闸门绿（134 例程 525 组）；五带全 PASS；bench 19.8s
+  （哨兵 74451260 不变）；smoke ok；台账 DEBT 10139。
 - 生成链（改动后重跑顺序）：`tr_gen`（如需扩入口）→ `compile_prg` → `gen_romdata`
   → `build_bundle`（同步两处 bundle）→ §4 全套回归。
 - M4 ✅（2026-12-02）**零 .nes 工具链**：`tools/rom_image.js` 从 gen 表重建逐位相同 ROM

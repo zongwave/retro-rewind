@@ -717157,10 +717157,48 @@ const irq_brk_handler = {
   doc: "IRQ：压现场，$F4 模式查 $EC64 向量 JMPI 分派服务；服务尾经 far 桥还原 bank 共享 RTI。",
 };
 
-module.exports = makeDomain("interrupts", [nmi_handler, irq_brk_handler],
+// —— $EB50-$EBDB 帧处理弹栈族（尾全部 JMP $EC21——该尾在已证 nmi_handler
+//    span 内，出 span 由派发进 nmi shell 收尾，不重复登记）——
+// $EB50：压 AXY → JSR $FE62/$C670(已证)/$F638 → INC $F1 → $E8 写 $2001 →
+// JSR $FD8B/$FC34（bank5 far，已证包装），尾 $EC21。
+const alt_frame_handler = {
+  name: "alt_frame_handler",
+  entryPhys: 0x1eb50,
+  spans: [[0x1eb50, 0x1eb6e]],
+  doc: "备用帧处理：PPU 流更新+far 调用 $FC34，INC $F1 后共享弹栈尾。",
+};
+// $EB6E：$F0 负则跳过四连 JSR；置 $F0 bit7、INC $F1、清 $F0，尾 $EC21。
+const frame_handler_f0 = {
+  name: "frame_handler_f0",
+  entryPhys: 0x1eb6e,
+  spans: [[0x1eb6e, 0x1eb9b]],
+  doc: "$F0 挂起位门控的四段 JSR 帧处理，跑完清 $F0 走共享弹栈尾。",
+};
+// $EB9B：压 AXY/$EB/$BFFF；读 $2002×2；$F0 负→$EBB9；否则 $F0|=80 后
+// JSR $C670 远跳（出 span 进 ppu shell 续）。
+const far_state_handler = {
+  name: "far_state_handler",
+  entryPhys: 0x1eb9b,
+  spans: [[0x1eb9b, 0x1ebb9]],
+  doc: "压全现场读 $2002，$F0 分派：正向 $C670 PPU 流远跳，负向落 $EBB9。",
+};
+// $EBB9：$F0 正化后 JSR $C670；按 $F3/$F4 模式三路分派（$EBCE-$EBE3 出 span），尾 $EC21。
+const frame_mode_tail = {
+  name: "frame_mode_tail",
+  entryPhys: 0x1ebb9,
+  spans: [[0x1ebb9, 0x1ebdb]],
+  doc: "$F0 正化+$C670 后按 $F3/$F4 模式三路分派（出 span），尾共享 $EC21。",
+};
+
+module.exports = makeDomain("interrupts", [nmi_handler, irq_brk_handler,
+  alt_frame_handler, frame_handler_f0, far_state_handler, frame_mode_tail],
   {
     0x1ebec: makeShell(()=>IT.gen[0x1ebec], 0x1ebec, nmi_handler.spans, "__idio_ebec"),
     0x1ec34: makeShell(()=>IT.gen[0x1ec34], 0x1ec34, irq_brk_handler.spans, "__idio_ec34"),
+    0x1eb50: makeShell(()=>IT.gen[0x1eb50], 0x1eb50, alt_frame_handler.spans, "__idio_eb50"),
+    0x1eb6e: makeShell(()=>IT.gen[0x1eb6e], 0x1eb6e, frame_handler_f0.spans, "__idio_eb6e"),
+    0x1eb9b: makeShell(()=>IT.gen[0x1eb9b], 0x1eb9b, far_state_handler.spans, "__idio_eb9b"),
+    0x1ebb9: makeShell(()=>IT.gen[0x1ebb9], 0x1ebb9, frame_mode_tail.spans, "__idio_ebb9"),
   });
 const IT=module.exports;
 
