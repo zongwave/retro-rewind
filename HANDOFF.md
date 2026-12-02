@@ -94,9 +94,13 @@ proven 3670 / execun 5434 / cold-可达 2878 / **STATIC-DATA 356（1642 条，13
   可疑入口动线用 physOf 插桩探针抓前驱 ring。ROM 字节扫调用点：rom_image.js 去 16 字节头后
   按 20/2C/4C+lo/hi 搜（JSR $FD8B 五处这样找到）。
 
-## 4. 下批（34+）候选
-- 热榜（h29 剔计量假象）：bank6 $88F7-$88F9/$899D-$89A1（~20k/2万帧）、bank2 $A318、
-  bank6 $A532/$A55A 族、bank5 $8263/$8601、bank7 $C596 扫描头大块、$92F7 落点族、$DBE9 距离大块。
+## 4. 下批（34+）候选（h30 榜：union **98.38%**，uncovered 6.80M instr）
+- **34 批成形候选（已勘）**：bank6 $899D CC 对（CLC/SEC RTS 比较出口，$899B BNE 直落 SEC，
+  同 $A274 制式；span [1899d,189a1)）；bank6 $89A1 槽运动调整头（STY $33→($2B),y 门→$D0,x+1 族，
+  尾越 $189c5 再勘）；bank6 $A532 定时器标志块（PHA/$0480-84 判改/PLA RTS，BMI 越 $A55C 出界，
+  span [1a532,1a55c)）；bank2 $A318 单 RTS 落点（slot7 尾出口，同 pop_rts_dea5 先例）。
+- 其余热榜：bank6 $88F7-$88F9（E 中段入口，25 批先例）、bank6 $98E4、bank2 $BF00、
+  bank6 $BA89/$BD53/$BC26、bank7 $DC3E-$DC41、bank5 $82A9/$84CD、bank4 $84C9、$FF9C/$FF9F。
 - **$1a6c2 单块勘察**：static_data_clearance.json.hold 唯一残留；210B/值域68，先按 idiom 候选勘察。
 - 热区余量（h28 榜，剔计量假象）：bank7 $C596 扫描头大块、bank6 $92F7 落点族($930x 复位块)、
   bank4 $A278 族、bank5 $8263/$8601、bank7 $DBE9 距离大块(钳位链出口勘察)、$8739 邻居(勿入乱析区)。
