@@ -127,11 +127,36 @@ const cmd_fetch_trampoline_ea78 = {
   doc: "JMP $E871 续接取令派发器（$1C 倒计时环归零后落穿入口）。",
 };
 
+// —— 第二十八批（2026-12-02）：bank4 $B2BE/$B2BF NTSC 门 + $A274 CC 对 ——
+const rts_b2be = {
+  name: "rts_b2be",
+  entryPhys: 0x132be,
+  spans: [[0x132be, 0x132bf]],
+  doc: "单字节 RTS——$B2BF 门族空支落点。",
+};
+// bank4 $B2BF：NTSC/制式门。$19←0；$2A≥0 → 出界 $B2D0（续跑置 $19=1 再判零）；
+// $2A<0 → JSR $B260 重查：零→出界 $B2DC RTS，非零→出界 $B2D8（$29←$FF）。
+const ntsc_gate_b2bf = {
+  name: "ntsc_gate_b2bf",
+  entryPhys: 0x132bf,
+  spans: [[0x132bf, 0x132d0]],
+  doc: "制式门：$19←0；$2A≥0 出界 $B2D0；负 JSR $B260 后零→$B2DC、非零→$B2D8（出口均透明出界由编译桩续跑）。",
+};
+// bank4 $A274/$A276：CLC RTS / SEC RTS 成对落点（上游 $A272 BEQ 直达 $A276，
+// 不经本入口——span 覆盖两字节对仅为划界）。
+const cc_pair_rts_a274 = {
+  name: "cc_pair_rts_a274",
+  entryPhys: 0x12274,
+  spans: [[0x12274, 0x12278]],
+  doc: "CLC RTS；span 另含 $A276 SEC RTS（$A272 BEQ 直落点，不经本入口）。",
+};
+
 module.exports = makeDomain("cmdstream",
   [cmd_far_tail, cmd_stream_start, cmd_fetch_dispatch, cmd_stream2_emit_a,
    cmd_stream3_emit_b, cmd_scaled_pair_emit, cmd_nested_stream, cmd_sprite_delta,
    cmd_advance_stream, cmd_load_row_metric, cmd_emit_records_a, cmd_emit_records_b,
-   cmd_null_rts_e893, cmd_fetch_trampoline_ea78],
+   cmd_null_rts_e893, cmd_fetch_trampoline_ea78,
+   rts_b2be, ntsc_gate_b2bf, cc_pair_rts_a274],
   {
     0x1e867: makeShell(()=>CS.gen[0x1e867], 0x1e867, cmd_far_tail.spans, "__idio_e867"),
     0x1e86c: makeShell(()=>CS.gen[0x1e86c], 0x1e86c, cmd_stream_start.spans, "__idio_e86c"),
@@ -147,5 +172,8 @@ module.exports = makeDomain("cmdstream",
     0x1ea2e: makeShell(()=>CS.gen[0x1ea2e], 0x1ea2e, cmd_emit_records_b.spans, "__idio_ea2e"),
     0x1e893: makeShell(()=>CS.gen[0x1e893], 0x1e893, cmd_null_rts_e893.spans, "__idio_e893"),
     0x1ea78: makeShell(()=>CS.gen[0x1ea78], 0x1ea78, cmd_fetch_trampoline_ea78.spans, "__idio_ea78"),
+    0x132be: makeShell(()=>CS.gen[0x132be], 0x132be, rts_b2be.spans, "__idio_b2be"),
+    0x132bf: makeShell(()=>CS.gen[0x132bf], 0x132bf, ntsc_gate_b2bf.spans, "__idio_b2bf"),
+    0x12274: makeShell(()=>CS.gen[0x12274], 0x12274, cc_pair_rts_a274.spans, "__idio_a274"),
   });
 const CS=module.exports;

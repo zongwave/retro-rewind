@@ -716884,7 +716884,7 @@ const slot_sweep_preamble_8040 = {
   name: "slot_sweep_preamble_8040",
   entryPhys: 0x18040,
   spans: [[0x18040, 0x1804f]],
-  doc: "$3B++ 至 ≥2：JSR 已证 $FC52；$3B=#4 后落穿已证 slot_sweep_804f。",
+  doc: "$3B++；$3B<2 时 BCC 回 $8024（透明出界，编译桩在 slot_frame_step_8020 span 内续跑）；≥2 才 JSR $FC52，$3B=#4 落穿已证 $804F。",
 };
 const slot_x_gate_pair_8276 = {
   name: "slot_x_gate_pair_8276",
@@ -716909,6 +716909,31 @@ const slot_state_fix_8544 = {
   entryPhys: 0x10544,
   spans: [[0x10544, 0x10556]],
   doc: "$4A,x 负跳 #\$23→$43,x；JSR 已证 $85D3；$0361,x←$23；SEC RTS（未命中→已证 $8556）。",
+};
+
+// —— 第二十八批（2026-12-02）：bank6 $8020 槽帧步进环 + $8061 状态重映射 + $8292 尾 ——
+// bank6 $8020：槽帧步进主环（X=0/$3B=0 起步）。每槽：$3C,x 正→JMP 出界 $8040
+// （已证 preamble 接管）；负→JSR $FC83 后查 $36,x——负→JSR $8061 再 JMP $803A，
+// 否则 JSR 已证 $8081；$803A：JSR $8739 + JSR 已证 $82F5，落穿 $8040 续槽。
+const slot_frame_step_8020 = {
+  name: "slot_frame_step_8020",
+  entryPhys: 0x18020,
+  spans: [[0x18020, 0x18040]],
+  doc: "槽帧步进环：$3C,x 正出界已证 $8040；负 JSR $FC83，$36,x 负 JSR $8061→JMP $803A，否则 JSR 已证 $8081；$803A JSR $8739+已证 $82F5 落穿 $8040。",
+};
+// bank6 $8061：槽状态重映射。$43,x&$7F ∈{0,4,$7F} 或 $004A,x 负 → 直接 RTS；
+// 否则 Y = ($0369,x 负 ? 4 : 0)，$43,x←Y。
+const slot_state_remap_8061 = {
+  name: "slot_state_remap_8061",
+  entryPhys: 0x18061,
+  spans: [[0x18061, 0x18081]],
+  doc: "槽状态重映射：豁免态(0/4/$7F)或 $004A,x 负则 RTS；否则按 $0369,x 符号写 $43,x=0/4。",
+};
+const inc_y_clc_rts_8292 = {
+  name: "inc_y_clc_rts_8292",
+  entryPhys: 0x14292,
+  spans: [[0x14292, 0x14295]],
+  doc: "INY CLC RTS 三字节尾（紧邻已证 $8298，勿扩）。",
 };
 
 module.exports = makeDomain("entities",
@@ -716945,7 +716970,8 @@ module.exports = makeDomain("entities",
    slot_deactivate_8417, countdown_tick_8422, delta_negate_8727,
    slot_script_index_86df, rts_85d2, script_fetch_85d3,
    slot_sweep_preamble_8040, slot_x_gate_pair_8276, mode_gate_8507,
-   mode_gate_alt_8535, slot_state_fix_8544],
+   mode_gate_alt_8535, slot_state_fix_8544,
+   slot_frame_step_8020, slot_state_remap_8061, inc_y_clc_rts_8292],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -717054,6 +717080,9 @@ module.exports = makeDomain("entities",
     0x10507: makeShell(()=>D.gen[0x10507], 0x10507, mode_gate_8507.spans, "__idio_8507"),
     0x10535: makeShell(()=>D.gen[0x10535], 0x10535, mode_gate_alt_8535.spans, "__idio_8535"),
     0x10544: makeShell(()=>D.gen[0x10544], 0x10544, slot_state_fix_8544.spans, "__idio_8544"),
+    0x18020: makeShell(()=>D.gen[0x18020], 0x18020, slot_frame_step_8020.spans, "__idio_8020"),
+    0x18061: makeShell(()=>D.gen[0x18061], 0x18061, slot_state_remap_8061.spans, "__idio_8061"),
+    0x14292: makeShell(()=>D.gen[0x14292], 0x14292, inc_y_clc_rts_8292.spans, "__idio_8292"),
   });
 const D=module.exports;
 
@@ -717528,12 +717557,28 @@ const wait_pad_fb3f = {
   doc: "($E0|$E1)&$D0 非零→$FB51；$F1<3 自环；否则出 span $FB4D。",
 };
 
+// —— 第二十八批（2026-12-02）：$FDA1 拷贝环尾 RTS + $FE12 手柄状态合并 ——
+const rts_fda1 = {
+  name: "rts_fda1",
+  entryPhys: 0x1fda1,
+  spans: [[0x1fda1, 0x1fda2]],
+  doc: "单字节 RTS——$FD95 手柄拷贝环尾（$FD95-$FD9F 区 da65 乱析，勿扩 span）。",
+};
+const pad_merge_fe12 = {
+  name: "pad_merge_fe12",
+  entryPhys: 0x1fe12,
+  spans: [[0x1fe12, 0x1fe1f]],
+  doc: "手柄合并：$E0|=$04、$E1|=$05 后 RTS（锁存态并入当前帧态）。",
+};
+
 module.exports = makeDomain("input", [read_pad_bits, pad_strobe_latch_fdf0,
-  wait_pad_fb3f],
+  wait_pad_fb3f, rts_fda1, pad_merge_fe12],
   {
     0x1fdfc: makeShell(()=>IN.gen[0x1fdfc], 0x1fdfc, read_pad_bits.spans, "__idio_fdfc"),
     0x1fdf0: makeShell(()=>IN.gen[0x1fdf0], 0x1fdf0, pad_strobe_latch_fdf0.spans, "__idio_fdf0"),
     0x1fb3f: makeShell(()=>IN.gen[0x1fb3f], 0x1fb3f, wait_pad_fb3f.spans, "__idio_fb3f"),
+    0x1fda1: makeShell(()=>IN.gen[0x1fda1], 0x1fda1, rts_fda1.spans, "__idio_fda1"),
+    0x1fe12: makeShell(()=>IN.gen[0x1fe12], 0x1fe12, pad_merge_fe12.spans, "__idio_fe12"),
   });
 const IN=module.exports;
 
@@ -718112,12 +718157,29 @@ const objptr_lookup_emit = {
   doc: "$07BF,x 符号取偏移，$3F 索引 $88F8/$8939 对象指针表，归一化后发射并比对 $07CC,y+2。",
 };
 
+// —— 第二十八批（2026-12-02）：bank6 $CE63 属性行填充环 + $C595 单 RTS ——
+// bank6 $CE63：按 $1C 初值 X 递减调 JSR $CEE0 逐列填充；一轮完 DEC $1B，非零
+// 回 $CE63 再填一行；行尽 JSR $CE9D 后 JMP $CDC6（出界派发）。
+const attr_fill_row_loop_ce63 = {
+  name: "attr_fill_row_loop_ce63",
+  entryPhys: 0x1ce63,
+  spans: [[0x1ce63, 0x1ce75]],
+  doc: "属性表行填充双环：X=$1C 递减 JSR $CEE0；DEC $1B 回环续行；行尽 JSR $CE9D→JMP $CDC6 出界。",
+};
+const rts_c595 = {
+  name: "rts_c595",
+  entryPhys: 0x1c595,
+  spans: [[0x1c595, 0x1c596]],
+  doc: "单字节 RTS——$C596 扫描头族的空支落点。",
+};
+
 module.exports = makeDomain("attrstream",
   [attr_flush_four, attr_byte_store, attr_triple_store, flag_set_bit4, flag_clr_bit4,
    flag_bit_chain, slot_stream_interp, attr_index_store, attr_pair_tail,
    attr_hi_or_dispatch, attr_hi_emit, attr_pair_81, attr_emit_80, flag_bit7_gate,
    attr_pair_jsr, attr_pair_two, attr_pair_one, attr_or30_cond, attr_or30_emit,
-   objptr_emit, objptr_lookup_emit],
+   objptr_emit, objptr_lookup_emit,
+   attr_fill_row_loop_ce63, rts_c595],
   {
     0x14529: makeShell(()=>AS.gen[0x14529], 0x14529, attr_flush_four.spans, "__idio_8529"),
     0x14566: makeShell(()=>AS.gen[0x14566], 0x14566, attr_byte_store.spans, "__idio_8566"),
@@ -718140,6 +718202,8 @@ module.exports = makeDomain("attrstream",
     0x1476B: makeShell(()=>AS.gen[0x1476B], 0x1476B, attr_or30_emit.spans, "__idio_876b"),
     0x14789: makeShell(()=>AS.gen[0x14789], 0x14789, objptr_emit.spans, "__idio_8789"),
     0x147C3: makeShell(()=>AS.gen[0x147C3], 0x147C3, objptr_lookup_emit.spans, "__idio_87c3"),
+    0x1ce63: makeShell(()=>AS.gen[0x1ce63], 0x1ce63, attr_fill_row_loop_ce63.spans, "__idio_ce63"),
+    0x1c595: makeShell(()=>AS.gen[0x1c595], 0x1c595, rts_c595.spans, "__idio_c595"),
   });
 const AS=module.exports;
 
@@ -718274,11 +718338,36 @@ const cmd_fetch_trampoline_ea78 = {
   doc: "JMP $E871 续接取令派发器（$1C 倒计时环归零后落穿入口）。",
 };
 
+// —— 第二十八批（2026-12-02）：bank4 $B2BE/$B2BF NTSC 门 + $A274 CC 对 ——
+const rts_b2be = {
+  name: "rts_b2be",
+  entryPhys: 0x132be,
+  spans: [[0x132be, 0x132bf]],
+  doc: "单字节 RTS——$B2BF 门族空支落点。",
+};
+// bank4 $B2BF：NTSC/制式门。$19←0；$2A≥0 → 出界 $B2D0（续跑置 $19=1 再判零）；
+// $2A<0 → JSR $B260 重查：零→出界 $B2DC RTS，非零→出界 $B2D8（$29←$FF）。
+const ntsc_gate_b2bf = {
+  name: "ntsc_gate_b2bf",
+  entryPhys: 0x132bf,
+  spans: [[0x132bf, 0x132d0]],
+  doc: "制式门：$19←0；$2A≥0 出界 $B2D0；负 JSR $B260 后零→$B2DC、非零→$B2D8（出口均透明出界由编译桩续跑）。",
+};
+// bank4 $A274/$A276：CLC RTS / SEC RTS 成对落点（上游 $A272 BEQ 直达 $A276，
+// 不经本入口——span 覆盖两字节对仅为划界）。
+const cc_pair_rts_a274 = {
+  name: "cc_pair_rts_a274",
+  entryPhys: 0x12274,
+  spans: [[0x12274, 0x12278]],
+  doc: "CLC RTS；span 另含 $A276 SEC RTS（$A272 BEQ 直落点，不经本入口）。",
+};
+
 module.exports = makeDomain("cmdstream",
   [cmd_far_tail, cmd_stream_start, cmd_fetch_dispatch, cmd_stream2_emit_a,
    cmd_stream3_emit_b, cmd_scaled_pair_emit, cmd_nested_stream, cmd_sprite_delta,
    cmd_advance_stream, cmd_load_row_metric, cmd_emit_records_a, cmd_emit_records_b,
-   cmd_null_rts_e893, cmd_fetch_trampoline_ea78],
+   cmd_null_rts_e893, cmd_fetch_trampoline_ea78,
+   rts_b2be, ntsc_gate_b2bf, cc_pair_rts_a274],
   {
     0x1e867: makeShell(()=>CS.gen[0x1e867], 0x1e867, cmd_far_tail.spans, "__idio_e867"),
     0x1e86c: makeShell(()=>CS.gen[0x1e86c], 0x1e86c, cmd_stream_start.spans, "__idio_e86c"),
@@ -718294,6 +718383,9 @@ module.exports = makeDomain("cmdstream",
     0x1ea2e: makeShell(()=>CS.gen[0x1ea2e], 0x1ea2e, cmd_emit_records_b.spans, "__idio_ea2e"),
     0x1e893: makeShell(()=>CS.gen[0x1e893], 0x1e893, cmd_null_rts_e893.spans, "__idio_e893"),
     0x1ea78: makeShell(()=>CS.gen[0x1ea78], 0x1ea78, cmd_fetch_trampoline_ea78.spans, "__idio_ea78"),
+    0x132be: makeShell(()=>CS.gen[0x132be], 0x132be, rts_b2be.spans, "__idio_b2be"),
+    0x132bf: makeShell(()=>CS.gen[0x132bf], 0x132bf, ntsc_gate_b2bf.spans, "__idio_b2bf"),
+    0x12274: makeShell(()=>CS.gen[0x12274], 0x12274, cc_pair_rts_a274.spans, "__idio_a274"),
   });
 const CS=module.exports;
 

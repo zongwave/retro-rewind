@@ -308,4 +308,15 @@
 #   PROVEN mode_gate_8507               $8507 phys$10507  idiom/entities.js（$0422 派发主段，多路落已证 $8556/$85D2）
 #   PROVEN mode_gate_alt_8535           $8535 phys$10535  idiom/entities.js（派发 $0359,x∈[7,$12) 支）
 #   PROVEN slot_state_fix_8544          $8544 phys$10544  idiom/entities.js（$4A,x 门+#$23+已证 $85D3 SEC 尾）
-DEBT REMAINING 10026-blocks PENDING-G2   # 已划掉 247 例程（entities 105 + timing 9 + sprites 4 + math 4 + tables 3 + banking 14 + input 3 + ppu 14 + camera 4 + conditions 5 + interrupts 9 + attrstream 21 + cmdstream 14 + hudstream 25 + recordbuf 6 + scenemode 7，见上；分组按模块实测）
+# 已证例程（stage-2 全绿，2026-12-02 第二十八批：bank6 槽帧步进+状态重映射+属性行填充+制式门+手柄合并）：
+#   PROVEN slot_frame_step_8020         $8020 phys$18020  idiom/entities.js（bank6 槽帧步进主环，出口 $8040/JSR $8061/$8081 全落已证或界内）
+#   PROVEN slot_state_remap_8061        $8061 phys$18061  idiom/entities.js（豁免态(0/4/$7F)或 $004A,x 负 RTS；否则 $43,x←($0369,x 符号?4:0)）
+#   PROVEN inc_y_clc_rts_8292           $8292 phys$14292  idiom/entities.js（INY CLC RTS 尾，紧邻已证 $8298）
+#   PROVEN attr_fill_row_loop_ce63      $CE63 phys$1ce63  idiom/attrstream.js（属性行双环填充 X=$1C→JSR $CEE0/DEC $1B；行尽 JSR $CE9D→JMP $CDC6）
+#   PROVEN rts_c595                     $C595 phys$1c595  idiom/attrstream.js（单字节 RTS——$C596 扫描头族空支落点）
+#   PROVEN rts_b2be                     $B2BE phys$132be  idiom/cmdstream.js（单字节 RTS——$B2BF 门族空支落点）
+#   PROVEN ntsc_gate_b2bf               $B2BF phys$132bf  idiom/cmdstream.js（制式门 $19←0；$2A 符号/零三向出 $B2D0/$B2D8/$B2DC）
+#   PROVEN cc_pair_rts_a274             $A274 phys$12274  idiom/cmdstream.js（CLC RTS+span 划界 $A276 SEC RTS（$A272 BEQ 直落点））
+#   PROVEN rts_fda1                     $FDA1 phys$1fda1  idiom/input.js（单字节 RTS——$FD95 手柄拷贝环尾）
+#   PROVEN pad_merge_fe12               $FE12 phys$1fe12  idiom/input.js（$E0|=$04、$E1|=$05 手柄锁存合并）
+DEBT REMAINING 10016-blocks PENDING-G2   # 已划掉 257 例程（entities 108 + timing 9 + sprites 4 + math 4 + tables 3 + banking 14 + input 5 + ppu 14 + camera 4 + conditions 5 + interrupts 9 + attrstream 23 + cmdstream 17 + hudstream 25 + recordbuf 6 + scenemode 7，见上；分组按模块实测）

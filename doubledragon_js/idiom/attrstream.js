@@ -184,12 +184,29 @@ const objptr_lookup_emit = {
   doc: "$07BF,x 符号取偏移，$3F 索引 $88F8/$8939 对象指针表，归一化后发射并比对 $07CC,y+2。",
 };
 
+// —— 第二十八批（2026-12-02）：bank6 $CE63 属性行填充环 + $C595 单 RTS ——
+// bank6 $CE63：按 $1C 初值 X 递减调 JSR $CEE0 逐列填充；一轮完 DEC $1B，非零
+// 回 $CE63 再填一行；行尽 JSR $CE9D 后 JMP $CDC6（出界派发）。
+const attr_fill_row_loop_ce63 = {
+  name: "attr_fill_row_loop_ce63",
+  entryPhys: 0x1ce63,
+  spans: [[0x1ce63, 0x1ce75]],
+  doc: "属性表行填充双环：X=$1C 递减 JSR $CEE0；DEC $1B 回环续行；行尽 JSR $CE9D→JMP $CDC6 出界。",
+};
+const rts_c595 = {
+  name: "rts_c595",
+  entryPhys: 0x1c595,
+  spans: [[0x1c595, 0x1c596]],
+  doc: "单字节 RTS——$C596 扫描头族的空支落点。",
+};
+
 module.exports = makeDomain("attrstream",
   [attr_flush_four, attr_byte_store, attr_triple_store, flag_set_bit4, flag_clr_bit4,
    flag_bit_chain, slot_stream_interp, attr_index_store, attr_pair_tail,
    attr_hi_or_dispatch, attr_hi_emit, attr_pair_81, attr_emit_80, flag_bit7_gate,
    attr_pair_jsr, attr_pair_two, attr_pair_one, attr_or30_cond, attr_or30_emit,
-   objptr_emit, objptr_lookup_emit],
+   objptr_emit, objptr_lookup_emit,
+   attr_fill_row_loop_ce63, rts_c595],
   {
     0x14529: makeShell(()=>AS.gen[0x14529], 0x14529, attr_flush_four.spans, "__idio_8529"),
     0x14566: makeShell(()=>AS.gen[0x14566], 0x14566, attr_byte_store.spans, "__idio_8566"),
@@ -212,5 +229,7 @@ module.exports = makeDomain("attrstream",
     0x1476B: makeShell(()=>AS.gen[0x1476B], 0x1476B, attr_or30_emit.spans, "__idio_876b"),
     0x14789: makeShell(()=>AS.gen[0x14789], 0x14789, objptr_emit.spans, "__idio_8789"),
     0x147C3: makeShell(()=>AS.gen[0x147C3], 0x147C3, objptr_lookup_emit.spans, "__idio_87c3"),
+    0x1ce63: makeShell(()=>AS.gen[0x1ce63], 0x1ce63, attr_fill_row_loop_ce63.spans, "__idio_ce63"),
+    0x1c595: makeShell(()=>AS.gen[0x1c595], 0x1c595, rts_c595.spans, "__idio_c595"),
   });
 const AS=module.exports;

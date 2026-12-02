@@ -34,11 +34,27 @@ const wait_pad_fb3f = {
   doc: "($E0|$E1)&$D0 非零→$FB51；$F1<3 自环；否则出 span $FB4D。",
 };
 
+// —— 第二十八批（2026-12-02）：$FDA1 拷贝环尾 RTS + $FE12 手柄状态合并 ——
+const rts_fda1 = {
+  name: "rts_fda1",
+  entryPhys: 0x1fda1,
+  spans: [[0x1fda1, 0x1fda2]],
+  doc: "单字节 RTS——$FD95 手柄拷贝环尾（$FD95-$FD9F 区 da65 乱析，勿扩 span）。",
+};
+const pad_merge_fe12 = {
+  name: "pad_merge_fe12",
+  entryPhys: 0x1fe12,
+  spans: [[0x1fe12, 0x1fe1f]],
+  doc: "手柄合并：$E0|=$04、$E1|=$05 后 RTS（锁存态并入当前帧态）。",
+};
+
 module.exports = makeDomain("input", [read_pad_bits, pad_strobe_latch_fdf0,
-  wait_pad_fb3f],
+  wait_pad_fb3f, rts_fda1, pad_merge_fe12],
   {
     0x1fdfc: makeShell(()=>IN.gen[0x1fdfc], 0x1fdfc, read_pad_bits.spans, "__idio_fdfc"),
     0x1fdf0: makeShell(()=>IN.gen[0x1fdf0], 0x1fdf0, pad_strobe_latch_fdf0.spans, "__idio_fdf0"),
     0x1fb3f: makeShell(()=>IN.gen[0x1fb3f], 0x1fb3f, wait_pad_fb3f.spans, "__idio_fb3f"),
+    0x1fda1: makeShell(()=>IN.gen[0x1fda1], 0x1fda1, rts_fda1.spans, "__idio_fda1"),
+    0x1fe12: makeShell(()=>IN.gen[0x1fe12], 0x1fe12, pad_merge_fe12.spans, "__idio_fe12"),
   });
 const IN=module.exports;

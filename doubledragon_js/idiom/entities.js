@@ -822,7 +822,7 @@ const slot_sweep_preamble_8040 = {
   name: "slot_sweep_preamble_8040",
   entryPhys: 0x18040,
   spans: [[0x18040, 0x1804f]],
-  doc: "$3B++ 至 ≥2：JSR 已证 $FC52；$3B=#4 后落穿已证 slot_sweep_804f。",
+  doc: "$3B++；$3B<2 时 BCC 回 $8024（透明出界，编译桩在 slot_frame_step_8020 span 内续跑）；≥2 才 JSR $FC52，$3B=#4 落穿已证 $804F。",
 };
 const slot_x_gate_pair_8276 = {
   name: "slot_x_gate_pair_8276",
@@ -847,6 +847,31 @@ const slot_state_fix_8544 = {
   entryPhys: 0x10544,
   spans: [[0x10544, 0x10556]],
   doc: "$4A,x 负跳 #\$23→$43,x；JSR 已证 $85D3；$0361,x←$23；SEC RTS（未命中→已证 $8556）。",
+};
+
+// —— 第二十八批（2026-12-02）：bank6 $8020 槽帧步进环 + $8061 状态重映射 + $8292 尾 ——
+// bank6 $8020：槽帧步进主环（X=0/$3B=0 起步）。每槽：$3C,x 正→JMP 出界 $8040
+// （已证 preamble 接管）；负→JSR $FC83 后查 $36,x——负→JSR $8061 再 JMP $803A，
+// 否则 JSR 已证 $8081；$803A：JSR $8739 + JSR 已证 $82F5，落穿 $8040 续槽。
+const slot_frame_step_8020 = {
+  name: "slot_frame_step_8020",
+  entryPhys: 0x18020,
+  spans: [[0x18020, 0x18040]],
+  doc: "槽帧步进环：$3C,x 正出界已证 $8040；负 JSR $FC83，$36,x 负 JSR $8061→JMP $803A，否则 JSR 已证 $8081；$803A JSR $8739+已证 $82F5 落穿 $8040。",
+};
+// bank6 $8061：槽状态重映射。$43,x&$7F ∈{0,4,$7F} 或 $004A,x 负 → 直接 RTS；
+// 否则 Y = ($0369,x 负 ? 4 : 0)，$43,x←Y。
+const slot_state_remap_8061 = {
+  name: "slot_state_remap_8061",
+  entryPhys: 0x18061,
+  spans: [[0x18061, 0x18081]],
+  doc: "槽状态重映射：豁免态(0/4/$7F)或 $004A,x 负则 RTS；否则按 $0369,x 符号写 $43,x=0/4。",
+};
+const inc_y_clc_rts_8292 = {
+  name: "inc_y_clc_rts_8292",
+  entryPhys: 0x14292,
+  spans: [[0x14292, 0x14295]],
+  doc: "INY CLC RTS 三字节尾（紧邻已证 $8298，勿扩）。",
 };
 
 module.exports = makeDomain("entities",
@@ -883,7 +908,8 @@ module.exports = makeDomain("entities",
    slot_deactivate_8417, countdown_tick_8422, delta_negate_8727,
    slot_script_index_86df, rts_85d2, script_fetch_85d3,
    slot_sweep_preamble_8040, slot_x_gate_pair_8276, mode_gate_8507,
-   mode_gate_alt_8535, slot_state_fix_8544],
+   mode_gate_alt_8535, slot_state_fix_8544,
+   slot_frame_step_8020, slot_state_remap_8061, inc_y_clc_rts_8292],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -992,5 +1018,8 @@ module.exports = makeDomain("entities",
     0x10507: makeShell(()=>D.gen[0x10507], 0x10507, mode_gate_8507.spans, "__idio_8507"),
     0x10535: makeShell(()=>D.gen[0x10535], 0x10535, mode_gate_alt_8535.spans, "__idio_8535"),
     0x10544: makeShell(()=>D.gen[0x10544], 0x10544, slot_state_fix_8544.spans, "__idio_8544"),
+    0x18020: makeShell(()=>D.gen[0x18020], 0x18020, slot_frame_step_8020.spans, "__idio_8020"),
+    0x18061: makeShell(()=>D.gen[0x18061], 0x18061, slot_state_remap_8061.spans, "__idio_8061"),
+    0x14292: makeShell(()=>D.gen[0x14292], 0x14292, inc_y_clc_rts_8292.spans, "__idio_8292"),
   });
 const D=module.exports;
