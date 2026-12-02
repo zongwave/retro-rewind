@@ -38,4 +38,9 @@
 #   PROVEN player_slot_scheduler    $81B9 phys$141b9  idiom/entities.js（每帧玩家调度，79k 次/2万帧）
 #   PROVEN collect_sort_entities    $E7B4 phys$1e7b4  idiom/entities.js（收集+优先级插入排序+远桥派发）
 #   PROVEN div16_by_240              $C906 phys$1c906  idiom/math.js（移位长除 /240，87.6k 轮/2万帧）
-DEBT REMAINING 10254-blocks PENDING-G2   # 已划掉 19 例程（entities 4 + timing 6 + sprites 2 + math 3 + tables 2 + banking 1 + input 1，见上）
+# 已证例程（stage-2 全绿，2026-12-02 第五批，热点榜清仓）：
+#   PROVEN mirror_sort_oam_y         $D0B7 phys$1d0b7  idiom/sprites.js（OAM Y 字段镜像重排）
+#   PROVEN player_cmd_dispatch       $8832 phys$14832  idiom/entities.js（命令表+RAM 向量 JMP $07F0）
+#   PROVEN object_script_engine      $877B phys$1077b  idiom/entities.js（对象脚本解释器主环）
+#   PROVEN far_call_epilogue         $FC2F phys$1fc2f  idiom/banking.js（$FCxx 包装公共 far 尾）
+DEBT REMAINING 10250-blocks PENDING-G2   # 已划掉 23 例程（entities 6 + timing 6 + sprites 3 + math 3 + tables 2 + banking 2 + input 1，见上）

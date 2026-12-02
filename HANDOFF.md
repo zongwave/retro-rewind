@@ -114,6 +114,19 @@
   热点余量提示：$FCE1 楔死候选仍未收编（前批已否决，勿再试）；
   $DEFA 为 div16_by_240 镜像版（窗口 $2D/$2E），尾段跨 $DF30 未勘察完，
   收编前先画全控制流边界。
+- G2 第五批 ✅（2026-12-02）：**23 例程/7 域**（热点榜清仓）：
+  sprites+1 mirror_sort_oam_y $D0B7（活跃槽扫描+OAM $0200 Y 镜像重排）；
+  entities+2 player_cmd_dispatch $8832（命令表 $07CE+y RAM 向量 JMP $07F0
+  派发）、object_script_engine $877B（**对象脚本解释器主环**：($2F),y 流
+  opcode 分派 4 条件子程、stride4 扫查、$8B21 脚本流基址表切换、含 $87EB
+  空脚本 epilogue）；banking+1 far_call_epilogue $FC2F（$FCxx 包装公共尾）。
+  四者均无 JSR 标签（BMI/落穿/JMP tail 进入）。全量闸门绿（stage-1 524280
+  + 23 例程 87 组黑盒）；五带 --compiled --idiom 全 PASS；bench all=19.8s
+  （cyc 哨兵不变）；台账 DEBT REMAINING 10250。
+  热点榜观察：$FCE1（榜首 587k）维持否决；其余 top80 地址大多已并入
+  本批大 span（$1077B 脚本环/$1D0EA OAM 重排内环）。下一批建议换策略：
+  按"未覆盖 span 总指令数"聚合选区（而非 top80 逐地址），或先攻
+  $DEFA 镜像除法环（需补 $DF30 后勘察）。
 - 生成链（改动后重跑顺序）：`tr_gen`（如需扩入口）→ `compile_prg` → `gen_romdata`
   → `build_bundle`（同步两处 bundle）→ §4 全套回归。
 - M4 ✅（2026-12-02）**零 .nes 工具链**：`tools/rom_image.js` 从 gen 表重建逐位相同 ROM

@@ -27,10 +27,24 @@ const stage_sprite_records = {
   doc: "精灵记录流→OAM 影子 $0201/$0202,x：属性 EOR $1B，视口差 C=0 则记录指针回退 4 重试，$1C 计数外环。",
 };
 
+// OAM 行序镜像重排（$D0B7，$D0B5 LDX #$06 落穿进入）：
+//   1) 扫描 7 个实体槽 $3C,x 取活跃计数 Y 与其 $92,x 优先级极值 $19(max)/
+//      $1A(min)；活跃<3 或极差>=$0A 直接跳收尾 RTS。
+//   2) 镜像重排：$19=#$20 轮外环，每轮 X 自 0 升、Y 自 $FC 降，成对交换
+//      OAM 影子 $0200 的 Y 字段（3 连交换展开），轮末 Y 指针 -= 7；DEC $19 回环。
+//   3) 收尾弹栈恢复 $19/$1A 现场后 RTS。
+const mirror_sort_oam_y = {
+  name: "mirror_sort_oam_y",
+  entryPhys: 0x1d0b7,
+  spans: [[0x1d0b7, 0x1d139]],
+  doc: "活跃槽≥3 且优先级极差<$0A 时对 OAM $0200 Y 字段做 32 轮镜像对半交换重排，恢复现场 RTS。",
+};
+
 module.exports = makeDomain("sprites",
-  [hide_all_sprites, stage_sprite_records],
+  [hide_all_sprites, stage_sprite_records, mirror_sort_oam_y],
   {
     0x1d83e: makeShell(()=>S.gen[0x1d83e], 0x1d83e, hide_all_sprites.spans, "__idio_d83e"),
     0x1ea4d: makeShell(()=>S.gen[0x1ea4d], 0x1ea4d, stage_sprite_records.spans, "__idio_ea4d"),
+    0x1d0b7: makeShell(()=>S.gen[0x1d0b7], 0x1d0b7, mirror_sort_oam_y.spans, "__idio_d0b7"),
   });
 const S=module.exports;

@@ -59,8 +59,33 @@ const collect_sort_entities = {
   doc: "存活实体收集→按 $0092/$009B 优先级插入排序→经 $FF2D 远桥读 handler 向量并 JSR $E86C 派发。",
 };
 
+// 玩家命令向量派发（$8832，$8828 BMI 命中进入；无 JSR 标签）：
+//   STA $07CE,y 写每玩家命令表；X<4 且槽 $0734,x==0（槽空闲）时把 $07F1
+//   置为页号（Y 或 Y&$0F）；回读命令字节后 JMP $07F0——RAM 手写 tramp 向量，
+//   出 span 由派发续跑；守卫路径（同值去抖 $8831 RTS）不在 span 内。
+const player_cmd_dispatch = {
+  name: "player_cmd_dispatch",
+  entryPhys: 0x14832,
+  spans: [[0x14832, 0x14852]],
+  doc: "命令写 $07CE,y 表并按槽空闲写 $07F1 页号，JMP $07F0 RAM 向量执行 handler。",
+};
+
+// 对象脚本解释器（$877B，$8776 装脚本流指针 $2F/$30←$03AB 后落穿）：
+//   记录扫查环：($2F),y 取 opcode——BMI → $87EB 空脚本 epilogue（$19/$1A/$1C
+//   置 $FF、opcode&$7F→$1B、CLC RTS）；按 $1E 分派四种条件子程
+//   （$889F/$87F9/$8825/$8862，跨 span 经派发），任一 C=1 短路本命令。
+//   记录 stride=4，$1F 计数回绕续扫；扫完读尾 3 字节→$19/$1A/$1B，
+//   经 $0422 级 $8B21 向量表切下一脚本流基址，取 $1C，SEC RTS（=推进完成）。
+const object_script_engine = {
+  name: "object_script_engine",
+  entryPhys: 0x1077b,
+  spans: [[0x1077b, 0x107f9]],
+  doc: "对象脚本流解释：opcode 分派 4 条件子程，C=1 短路；stride4 扫查+脚本流基址表切换。",
+};
+
 module.exports = makeDomain("entities",
-  [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities],
+  [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
+   player_cmd_dispatch, object_script_engine],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -68,5 +93,7 @@ module.exports = makeDomain("entities",
     0x1eb19: makeShell(()=>D.gen[0x1eb19], 0x1eb19, negate_a_if_flag_set.spans, "__idio_eb19"),
     0x141b9: makeShell(()=>D.gen[0x141b9], 0x141b9, player_slot_scheduler.spans, "__idio_81b9"),
     0x1e7b4: makeShell(()=>D.gen[0x1e7b4], 0x1e7b4, collect_sort_entities.spans, "__idio_e7b4"),
+    0x14832: makeShell(()=>D.gen[0x14832], 0x14832, player_cmd_dispatch.spans, "__idio_8832"),
+    0x1077b: makeShell(()=>D.gen[0x1077b], 0x1077b, object_script_engine.spans, "__idio_877b"),
   });
 const D=module.exports;
