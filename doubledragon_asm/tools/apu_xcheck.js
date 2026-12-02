@@ -17,10 +17,10 @@ function loadJsnes(){
 const jsnes=loadJsnes();
 const {Apu}=require("../boards/dd2/apu.js");
 const N=parseInt(process.argv[2]||"300",10);
-const romPath=path.join(__dirname,"../../doubledragon/doubledragon.nes");
+const romPath=require("./rom_image.js").readRom(process.argv.slice(2)); // gen 重建(默认) / --rom 文件 / 首抽引导
 
 const nes=new jsnes.NES({emulateSound:false});
-nes.loadROM(fs.readFileSync(romPath).toString("binary"));
+nes.loadROM(romPath.toString("binary"));
 const cpu=nes.cpu, mmap=nes.mmap, dmc=nes.papu.dmc;
 
 const logO=[], logM=[], mism=[];

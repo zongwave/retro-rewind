@@ -12,7 +12,7 @@ let frames=3000, tapePath=path.join(__dirname,"../tapes/tape_long.json"), render
 for(let i=0;i<argv.length;i++){ if(argv[i]==="--tape") tapePath=argv[++i];
   else if(argv[i]==="--plain") rendered=false; else frames=+argv[i]; }
 if(!path.isAbsolute(tapePath)) tapePath=path.join(__dirname,"..",tapePath);
-const rom=fs.readFileSync(path.join(__dirname,"../../doubledragon/doubledragon.nes"));
+const rom=require("./rom_image.js").readRom(process.argv.slice(2)); // gen 重建(默认) / --rom 文件 / 首抽引导
 const tape=JSON.parse(fs.readFileSync(tapePath,"utf8")).frames;
 const m=new Machine(rom);
 m.enableTranslated(path.join(__dirname,"../translated/blocks.json"),

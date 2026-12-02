@@ -12,7 +12,7 @@ for(let i=0;i<argv.length;i++){ if(argv[i]==="--tape") tapePath=argv[++i]; else 
 if(!Number.isInteger(frames)||frames<=0){ console.error("用法: compile_diff.js [frames] [--tape t] [--limit n] [--no-erase]"); process.exit(2); }
 if(tapePath&&!path.isAbsolute(tapePath)) tapePath=path.join(__dirname,"..",tapePath);
 const tape=tapePath?JSON.parse(fs.readFileSync(tapePath,"utf8")).frames:null;
-const rom=fs.readFileSync(path.join(__dirname,"../../doubledragon/doubledragon.nes"));
+const rom=require("./rom_image.js").readRom(process.argv.slice(2)); // gen 重建(默认) / --rom 文件 / 首抽引导
 function snap(c){ return [c.pc,c.a,c.x,c.y,c.sp,c.status,c.accesses,c.dataBus].join(" "); }
 function mk(compiled){
   const rom2=new Uint8Array(rom);                       // 各自一份 ROM 拷贝

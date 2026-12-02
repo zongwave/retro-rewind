@@ -45,6 +45,11 @@
   下一步：挑例程组做用途命名改写 + 建 `tools/routine_equiv.js` 单例程闸门。
 - 生成链（改动后重跑顺序）：`tr_gen`（如需扩入口）→ `compile_prg` → `gen_romdata`
   → `build_bundle`（同步两处 bundle）→ §4 全套回归。
+- M4 ✅（2026-12-02）**零 .nes 工具链**：`tools/rom_image.js` 从 gen 表重建逐位相同 ROM
+  （md5 b83eaf48d6047101ad604c830ba44e3a 强校验），10 个工具全部反转取源；
+  实证：ROM 文件移走后 xcheck/compile_diff/apu_xcheck 全绿；抽取链幂等（重跑 gen 零 diff）。
+  `.nes` 仅剩首抽引导用途，`--restore` 可再生归档。五带 --compiled + apu + compile_diff
+  已在新取源路径下全绿复跑。
 
 ## 3. M0 已验证事实（oracle 侧，仍然有效；核改动后要重跑）
 - 自研全机 vs jsnes v3：idle 3000 / script 3600 / fuzz 3600 / long 20000 / fuzz_long 20000 帧，
