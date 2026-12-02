@@ -196,6 +196,13 @@
   双槽装载 $ADC6、属性派发补丁 $AE21、$AE79 向量 JMPI $AE66。
   全量闸门绿（97 例程 378 组）；五带全 PASS；bench 19.8s（哨兵不变）；
   smoke ok；台账 DEBT 10176。
+- G2 第十五批 ✅（2026-12-02）：**102 例程/13 域**——entities +5：phys$1dfac-
+  $1e0fc 流窗口钳位族（804k）：$DFAD 装界建窗重试、$DFE7 串联尾、$DFEB 四段
+  双向取界（$E007 为 $DFCB BCS 带内跳入点——分区时把 $DFAD 段提前截到
+  $1dfe7 保证 $DFEB 全块单 shell 归属；$E000 BRK 死字节无害）、$E059 四向
+  界内测试、$E0C4 双级索引定位。
+  全量闸门绿（102 例程 397 组）；五带全 PASS；bench 19.9s（哨兵不变）；
+  smoke ok；台账 DEBT 10171。
 - 生成链（改动后重跑顺序）：`tr_gen`（如需扩入口）→ `compile_prg` → `gen_romdata`
   → `build_bundle`（同步两处 bundle）→ §4 全套回归。
 - M4 ✅（2026-12-02）**零 .nes 工具链**：`tools/rom_image.js` 从 gen 表重建逐位相同 ROM

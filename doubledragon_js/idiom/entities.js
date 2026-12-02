@@ -211,13 +211,56 @@ const attr_vector_jmpi = {
   doc: "($29),y*2 索引 $AE79 属性向量表 JMPI 远分派（表体为数据不入 span）。",
 };
 
+// —— $DFAD-$E0FC 流窗口钳位族（phys$1dfxx-$1e0xx，$E000 BRK 为不可达死字节）——
+// $DFAD：装 $00D0-$00D3→$2D..$30，JSR $E0C4 建窗；JSR $E059 比较，C=0 →
+// 换装 $00D4-$00D7 重试；再 JSR $E059/$DFEB，RTS。
+const stream_setup_stage_bounds = {
+  name: "stream_setup_stage_bounds",
+  entryPhys: 0x1dfad,
+  spans: [[0x1dfad, 0x1dfe7]],
+  doc: "装 $2D-$30 界限 JSR $E0C4 建窗，JSR $E059 失败换 D4-D7 重试，尾 JSR $DFEB。",
+};
+// $DFE7：纯串联 JSR $E059; JSR $DFEB; RTS（BCS 落点段）。
+const stream_advance_tail = {
+  name: "stream_advance_tail",
+  entryPhys: 0x1dfe7,
+  spans: [[0x1dfe7, 0x1dfeb]],
+  doc: "JSR $E059 + JSR $DFEB 串联后 RTS。",
+};
+// $DFEB：四段 16 位钳位：$00D0-$00D3 与 ($29),y 双字节对双向比较，
+// 小则取流值覆写；$E007 为 $DFCB BCS 的带内跳入点。
+const stream_clamp_to_bounds = {
+  name: "stream_clamp_to_bounds",
+  entryPhys: 0x1dfeb,
+  spans: [[0x1dfeb, 0x1e059]],
+  doc: "四段 16 位双向取界覆写 $00D0-$00D3（含 $E007 带内入口，$E000 死字节）。",
+};
+// $E059：$2D:$2E/$2F:$30 对 ($29),y 四个方向逐段比较，任一越界 $19=1；
+// $19 非零则 Y+=窗口跳过条目，BMI 回跳复查；C=($19==0)。
+const four_way_in_range_test = {
+  name: "four_way_in_range_test",
+  entryPhys: 0x1e059,
+  spans: [[0x1e059, 0x1e0c4]],
+  doc: "四向 16 位界内测试置 $19，未过则 Y 步进跳条目 BMI 复查，C=全过。",
+};
+// $E0C4：$0422*2 索引 $E0FD 向量→$29:$2A；JSR $C8FE（出 span）C=1 → SEC；
+// 否则按 $05*4+$2E 索引读表项，+ $E16C 偏移二次读，CLC RTS。
+const table_window_bounds = {
+  name: "table_window_bounds",
+  entryPhys: 0x1e0c4,
+  spans: [[0x1e0c4, 0x1e0fd]],
+  doc: "$0422 索引窗口向量 $E0FD，$C8FE 门控后按 $05*4+$2E 双级索引定位记录。",
+};
+
 module.exports = makeDomain("entities",
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
    player_cmd_dispatch, object_script_engine, proximity_hit_detect,
    player_anim_release, player_move_gate, player_stream_fetch,
    abs_delta_vs_four, object_state_predicate, pair_table_ptr_gate, record8_load_recenter,
    timer_clear_if_flag34_8, object_scan_driver, slot_presence_mask_apply,
-   dual_slot_emit_stage, sprite_attr_dispatch_patch, attr_vector_jmpi],
+   dual_slot_emit_stage, sprite_attr_dispatch_patch, attr_vector_jmpi,
+   stream_setup_stage_bounds, stream_advance_tail, stream_clamp_to_bounds,
+   four_way_in_range_test, table_window_bounds],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -241,5 +284,10 @@ module.exports = makeDomain("entities",
     0x0adc6: makeShell(()=>D.gen[0x0adc6], 0x0adc6, dual_slot_emit_stage.spans, "__idio_adc6"),
     0x0ae21: makeShell(()=>D.gen[0x0ae21], 0x0ae21, sprite_attr_dispatch_patch.spans, "__idio_ae21"),
     0x0ae66: makeShell(()=>D.gen[0x0ae66], 0x0ae66, attr_vector_jmpi.spans, "__idio_ae66"),
+    0x1dfad: makeShell(()=>D.gen[0x1dfad], 0x1dfad, stream_setup_stage_bounds.spans, "__idio_dfad"),
+    0x1dfe7: makeShell(()=>D.gen[0x1dfe7], 0x1dfe7, stream_advance_tail.spans, "__idio_dfe7"),
+    0x1dfeb: makeShell(()=>D.gen[0x1dfeb], 0x1dfeb, stream_clamp_to_bounds.spans, "__idio_dfeb"),
+    0x1e059: makeShell(()=>D.gen[0x1e059], 0x1e059, four_way_in_range_test.spans, "__idio_e059"),
+    0x1e0c4: makeShell(()=>D.gen[0x1e0c4], 0x1e0c4, table_window_bounds.spans, "__idio_e0c4"),
   });
 const D=module.exports;

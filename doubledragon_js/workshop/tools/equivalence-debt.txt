@@ -133,4 +133,11 @@
 #   PROVEN dual_slot_emit_stage      $ADC6 phys$0adc6  idiom/entities.js（双槽记录三段装载 $23-$28）
 #   PROVEN sprite_attr_dispatch_patch $AE21 phys$0ae21 idiom/entities.js（$BA32 属性表派发+$03E7/$43/$4A 补丁）
 #   PROVEN attr_vector_jmpi          $AE66 phys$0ae66  idiom/entities.js（$AE79 向量表 JMPI 远分派）
-DEBT REMAINING 10176-blocks PENDING-G2   # 已划掉 97 例程（entities 20 + timing 6 + sprites 3 + math 3 + tables 3 + banking 11 + input 1 + ppu 10 + camera 1 + conditions 4 + interrupts 2 + attrstream 21 + cmdstream 12，见上）
+# 已证例程（stage-2 全绿，2026-12-02 第十五批，phys$1dfac-$1e0fc 流窗口钳位族，
+#   804k 清账；$E000 BRK 死字节、$E0FD/$E16C 表为数据不属例程）：
+#   PROVEN stream_setup_stage_bounds $DFAD phys$1dfad  idiom/entities.js（装界建窗+失败换装重试）
+#   PROVEN stream_advance_tail       $DFE7 phys$1dfe7  idiom/entities.js
+#   PROVEN stream_clamp_to_bounds    $DFEB phys$1dfeb  idiom/entities.js（四段 16 位双向取界，$E007 带内入口）
+#   PROVEN four_way_in_range_test    $E059 phys$1e059  idiom/entities.js（四向界内测试+Y 步进复查）
+#   PROVEN table_window_bounds       $E0C4 phys$1e0c4  idiom/entities.js（$E0FD 向量+双级索引定位）
+DEBT REMAINING 10171-blocks PENDING-G2   # 已划掉 102 例程（entities 25 + timing 6 + sprites 3 + math 3 + tables 3 + banking 11 + input 1 + ppu 10 + camera 1 + conditions 4 + interrupts 2 + attrstream 21 + cmdstream 12，见上）
