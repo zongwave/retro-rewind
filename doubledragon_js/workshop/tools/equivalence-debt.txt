@@ -234,4 +234,22 @@
 #   PROVEN cmd_fetch_trampoline_ea78  $EA78 phys$1ea78  idiom/cmdstream.js
 #   PROVEN mmc3_commit_ec6c           $EC6C phys$1ec6c  idiom/banking.js（多 span 绕已证 $EC71 延时）
 #   PROVEN record_space_trampoline_c000 $C000 phys$1c000  idiom/recordbuf.js（$C000 跳表首项）
-DEBT REMAINING 10090-blocks PENDING-G2   # 已划掉 183 例程（entities 65 + timing 7 + sprites 3 + math 3 + tables 3 + banking 12 + input 1 + ppu 11 + camera 2 + conditions 4 + interrupts 6 + attrstream 21 + cmdstream 14 + hudstream 25 + recordbuf 6，见上；分组按模块实测）
+#   ── 第二十三批：新域 scenemode 7 + entities 6 + ppu/interrupts/input 各 1 + mmc3 span 延尾 ──
+#   PROVEN scene_gate_ba70            $BA70 phys$1ba70  idiom/scenemode.js（新域：$0422 场景模式门）
+#   PROVEN xy_restore_bb46            $BB46 phys$1bb46  idiom/scenemode.js
+#   PROVEN scene_gate_bc14            $BC14 phys$1bc14  idiom/scenemode.js
+#   PROVEN xy_restore_bcc9            $BCC9 phys$1bcc9  idiom/scenemode.js
+#   PROVEN scene_gate_bd41            $BD41 phys$1bd41  idiom/scenemode.js
+#   PROVEN xy_restore_bd8d            $BD8D phys$1bd8d  idiom/scenemode.js
+#   PROVEN scene_gate_a1c8            $A1C8 phys$121c8  idiom/scenemode.js（#$0D 支与已证 $A228 压弹互证）
+#   PROVEN noop_rts_8195              $8195 phys$14195  idiom/entities.js
+#   PROVEN slot_flag_gate_8196        $8196 phys$14196  idiom/entities.js
+#   PROVEN slot_gate_trampoline_8003  $8003 phys$14003  idiom/entities.js
+#   PROVEN ret_iny_sec_8298           $8298 phys$14298  idiom/entities.js
+#   PROVEN ret_iny_clc_82a6           $82A6 phys$142a6  idiom/entities.js
+#   PROVEN slot_empty_gate_a2ab       $A2AB phys$0a2ab  idiom/entities.js（与已证 $A310 续尾闭环）
+#   PROVEN ppu_mode_toggle_f5e0       $F5E0 phys$1f5e0  idiom/ppu.js
+#   PROVEN nmi_vector_dispatch_ff60   $FF60 phys$1ff60  idiom/interrupts.js（$FFFA 向量实测入口）
+#   PROVEN pad_strobe_latch_fdf0      $FDF0 phys$1fdf0  idiom/input.js（落穿已证 $FDFA）
+#   （另：banking/mmc3_commit_ec6c span 延至 $EC7D 收编尾 JMP，非新增例程）
+DEBT REMAINING 10074-blocks PENDING-G2   # 已划掉 199 例程（entities 71 + timing 7 + sprites 3 + math 3 + tables 3 + banking 12 + input 2 + ppu 12 + camera 2 + conditions 4 + interrupts 7 + attrstream 21 + cmdstream 14 + hudstream 25 + recordbuf 6 + scenemode 7，见上；分组按模块实测）

@@ -715981,6 +715981,7 @@ module.exports = [
   require("./cmdstream.js"),
   require("./hudstream.js"),
   require("./recordbuf.js"),
+  require("./scenemode.js"),
 ];
 
 };
@@ -716625,6 +716626,58 @@ const slot7_loop_tail_a310 = {
   doc: "INX; CPX #$07; BCS→出 span $A318 RTS；JMP $A2AB 出 span 续环——七槽扫描续尾。",
 };
 
+// —— 第二十三批（2026-12-02）：bank5 $8195/$8196/$8003 门族、$8298/$82A6
+// 脚本返回尾、bank2 $A2AB 槽空判定 ——
+// $8195：RTS——空操作返回入口（处理器表直 JSR；$8190 冷段 STA $07F3 落穿
+// 入此无害）。
+const noop_rts_8195 = {
+  name: "noop_rts_8195",
+  entryPhys: 0x14195,
+  spans: [[0x14195, 0x14196]],
+  doc: "RTS——空操作返回入口（表直 JSR，两万帧约 4 万次）。",
+};
+// $8196：$07FE 位门。BIT $07FE 位 7 清→出 span $8204（已证 RTS）；$07FE&$20
+// 零→$81B7；$07FE&$40 非零→$81B7；否则 DEC $0722 非零→$81B7，归零则
+// $07FF←$0723、JSR $8026（出 span）再汇 $81B7；$81B7 LDX #$07 落穿已证
+// player_slot_scheduler 入口 $81B9。
+const slot_flag_gate_8196 = {
+  name: "slot_flag_gate_8196",
+  entryPhys: 0x14196,
+  spans: [[0x14196, 0x141b9]],
+  doc: "$07FE 位门；清→出 span $8204；$20/$40/$0722 判定汇 $81B7 LDX #7 落穿已证调度器。",
+};
+// $8003：JMP $8196——bank5 $8000 跳表第二项（$8000 JMP $8026 同表），
+// JSR 经此进槽位门。
+const slot_gate_trampoline_8003 = {
+  name: "slot_gate_trampoline_8003",
+  entryPhys: 0x14003,
+  spans: [[0x14003, 0x14006]],
+  doc: "JMP $8196——$8000 跳表项，JSR 经此进槽位门（两万帧约 4 万次）。",
+};
+// $8298：INY; SEC; RTS——脚本处理者共享尾（与已证 ret_iny_sec_8314 同构）。
+const ret_iny_sec_8298 = {
+  name: "ret_iny_sec_8298",
+  entryPhys: 0x14298,
+  spans: [[0x14298, 0x1429b]],
+  doc: "INY; SEC; RTS——脚本处理者共享尾（进位 1 支）。",
+};
+// $82A6：INY; CLC; RTS——同上构进位 0 支。
+const ret_iny_clc_82a6 = {
+  name: "ret_iny_clc_82a6",
+  entryPhys: 0x142a6,
+  spans: [[0x142a6, 0x142a9]],
+  doc: "INY; CLC; RTS——脚本处理者共享尾（进位 0 支）。",
+};
+// $A2AB（bank2）：LDA $3C,x; BPL $A310——$A2AB 七槽扫描环环头槽空判定：
+// $3C,x 负=有槽续环体（出 span $A2AF），正=空槽跳已证 slot7_loop_tail_a310。
+// 与 $A315 JMP $A2AB / $A310 续尾互为闭环。
+const slot_empty_gate_a2ab = {
+  name: "slot_empty_gate_a2ab",
+  entryPhys: 0x0a2ab,
+  spans: [[0x0a2ab, 0x0a2af]],
+  doc: "LDA $3C,x; BPL→已证 $A310 续尾；负出 span 续环体——七槽环头判定。",
+};
+
 module.exports = makeDomain("entities",
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
    player_cmd_dispatch, object_script_engine, proximity_hit_detect,
@@ -716645,7 +716698,9 @@ module.exports = makeDomain("entities",
    slot_scroll_tick_8020, slot_state_tick_806e, slot_script_tick_80c7,
    script_record_resolve_871f, slot_scan_8058, slot_animator_jmpi_80ad,
    slot_timer_expiry_8205, slot_timer_flag_820b, ret_iny_sec_8314,
-   script_dispatch_jmpi_8317, slot_loop_restore_a228, slot7_loop_tail_a310],
+   script_dispatch_jmpi_8317, slot_loop_restore_a228, slot7_loop_tail_a310,
+   noop_rts_8195, slot_flag_gate_8196, slot_gate_trampoline_8003,
+   ret_iny_sec_8298, ret_iny_clc_82a6, slot_empty_gate_a2ab],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -716714,6 +716769,12 @@ module.exports = makeDomain("entities",
     0x14317: makeShell(()=>D.gen[0x14317], 0x14317, script_dispatch_jmpi_8317.spans, "__idio_8317"),
     0x12228: makeShell(()=>D.gen[0x12228], 0x12228, slot_loop_restore_a228.spans, "__idio_a228"),
     0x0a310: makeShell(()=>D.gen[0x0a310], 0x0a310, slot7_loop_tail_a310.spans, "__idio_a310"),
+    0x14195: makeShell(()=>D.gen[0x14195], 0x14195, noop_rts_8195.spans, "__idio_8195"),
+    0x14196: makeShell(()=>D.gen[0x14196], 0x14196, slot_flag_gate_8196.spans, "__idio_8196"),
+    0x14003: makeShell(()=>D.gen[0x14003], 0x14003, slot_gate_trampoline_8003.spans, "__idio_8003"),
+    0x14298: makeShell(()=>D.gen[0x14298], 0x14298, ret_iny_sec_8298.spans, "__idio_8298"),
+    0x142a6: makeShell(()=>D.gen[0x142a6], 0x142a6, ret_iny_clc_82a6.spans, "__idio_82a6"),
+    0x0a2ab: makeShell(()=>D.gen[0x0a2ab], 0x0a2ab, slot_empty_gate_a2ab.spans, "__idio_a2ab"),
   });
 const D=module.exports;
 
@@ -717054,8 +717115,8 @@ const far_wrap_bank6_abb0 = {
 const mmc3_commit_ec6c = {
   name: "mmc3_commit_ec6c",
   entryPhys: 0x1ec6c,
-  spans: [[0x1ec6c, 0x1ec71], [0x1ec74, 0x1ec7a]],
-  doc: "STA $E000 锁存 + $EC71 延时(已证让位) + JSR $F5E0/$FC34 + JMP $EC57 出 span 选行提交。",
+  spans: [[0x1ec6c, 0x1ec71], [0x1ec74, 0x1ec7d]],
+  doc: "STA $E000 锁存 + $EC71 延时(已证让位) + JSR $F5E0/$FC34 + JMP $EC57（尾含入 span，出 span 选行提交）。",
 };
 
 module.exports = makeDomain("banking", [far_rts_bridge, far_call_epilogue,
@@ -717099,9 +717160,19 @@ const read_pad_bits = {
   doc: "从 $4016/$4017 位串读 8 轮，滚入 $E0/$04 与 $E1/$05 双移位寄存器后 RTS。",
 };
 
-module.exports = makeDomain("input", [read_pad_bits],
+// $FDF0：手柄锁存脉冲。X=$E5+1 写 $4016（strobe=1）、DEX 写回（strobe=0）、
+// X=#8，落穿已证 read_pad_bits（$FDFA 的 LDX #$08 属本 span 尾）。
+const pad_strobe_latch_fdf0 = {
+  name: "pad_strobe_latch_fdf0",
+  entryPhys: 0x1fdf0,
+  spans: [[0x1fdf0, 0x1fdfc]],
+  doc: "$E5+1→$4016、回写→$4016（锁存脉冲），X=#8 落穿已证位串读。",
+};
+
+module.exports = makeDomain("input", [read_pad_bits, pad_strobe_latch_fdf0],
   {
     0x1fdfc: makeShell(()=>IN.gen[0x1fdfc], 0x1fdfc, read_pad_bits.spans, "__idio_fdfc"),
+    0x1fdf0: makeShell(()=>IN.gen[0x1fdf0], 0x1fdf0, pad_strobe_latch_fdf0.spans, "__idio_fdf0"),
   });
 const IN=module.exports;
 
@@ -717202,10 +717273,21 @@ const oam_dma_trigger_fe62 = {
   doc: "#$00→$2003，#$02→$4014 触发 OAM DMA 后 RTS。",
 };
 
+// $F5E0：PPU 模式翻转+滚动复位（被已证 mmc3_commit_ec6c JSR；亦他处调用）。
+// $E9=($E9&$FC)|$0663^$02 写回并送 $2000（读 $2002 清锁存、$2005←#0/#$D0
+// 滚动清零）；X=#$2B（($0663&2)==0 时 #$23）→ $2006←X、#0 复位 VRAM 地址。
+// RTS。兄弟变体 $F611（无 EOR/VRAM 尾）双带冷，不随批。
+const ppu_mode_toggle_f5e0 = {
+  name: "ppu_mode_toggle_f5e0",
+  entryPhys: 0x1f5e0,
+  spans: [[0x1f5e0, 0x1f611]],
+  doc: "$E9&=$FC|$0663^$02→$2000；$2005←#0/#$D0；$2006←#$2B 或 #$23/#$00。RTS。",
+};
+
 module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
   ppu_mask_set_18, ppu_mask_set_10, ppu_mask_clr_f8, ppu_mask_set_08,
   ppu_addr_prime, ppu_bulk_write, page4_fill_shift, oam_shadow_merge,
-  oam_dma_trigger_fe62],
+  oam_dma_trigger_fe62, ppu_mode_toggle_f5e0],
   {
     0x1c670: makeShell(()=>P.gen[0x1c670], 0x1c670, ppu_stream_update.spans, "__idio_c670"),
     0x1fcd0: makeShell(()=>P.gen[0x1fcd0], 0x1fcd0, ppu_park_spin.spans, "__idio_fcd0"),
@@ -717218,6 +717300,7 @@ module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
     0x1fd6e: makeShell(()=>P.gen[0x1fd6e], 0x1fd6e, page4_fill_shift.spans, "__idio_fd6e"),
     0x1fd8b: makeShell(()=>P.gen[0x1fd8b], 0x1fd8b, oam_shadow_merge.spans, "__idio_fd8b"),
     0x1fe62: makeShell(()=>P.gen[0x1fe62], 0x1fe62, oam_dma_trigger_fe62.spans, "__idio_fe62"),
+    0x1f5e0: makeShell(()=>P.gen[0x1f5e0], 0x1f5e0, ppu_mode_toggle_f5e0.spans, "__idio_f5e0"),
   });
 const P=module.exports;
 
@@ -717377,8 +717460,19 @@ const frame_mode_tail = {
   doc: "$F0 正化+$C670 后按 $F3/$F4 模式三路分派（出 span），尾共享 $EC21。",
 };
 
+// $FF60：NMI 向量真入口（$FFFA:$FFFB=$FF60 实测）。BIT $EC：N 置位（NMI
+// 屏蔽影子）→出 span $FF6C；V 置位→JMP $EB6E（已证 frame_handler_f0）；
+// 否则 JMP $EB9B（已证 far_state_handler）。每帧一次。
+const nmi_vector_dispatch_ff60 = {
+  name: "nmi_vector_dispatch_ff60",
+  entryPhys: 0x1ff60,
+  spans: [[0x1ff60, 0x1ff69]],
+  doc: "NMI 向量入口：BIT $EC；N→出 span $FF6C；V→JMP 已证 $EB6E；否则 JMP 已证 $EB9B。",
+};
+
 module.exports = makeDomain("interrupts", [nmi_handler, irq_brk_handler,
-  alt_frame_handler, frame_handler_f0, far_state_handler, frame_mode_tail],
+  alt_frame_handler, frame_handler_f0, far_state_handler, frame_mode_tail,
+  nmi_vector_dispatch_ff60],
   {
     0x1ebec: makeShell(()=>IT.gen[0x1ebec], 0x1ebec, nmi_handler.spans, "__idio_ebec"),
     0x1ec34: makeShell(()=>IT.gen[0x1ec34], 0x1ec34, irq_brk_handler.spans, "__idio_ec34"),
@@ -717386,6 +717480,7 @@ module.exports = makeDomain("interrupts", [nmi_handler, irq_brk_handler,
     0x1eb6e: makeShell(()=>IT.gen[0x1eb6e], 0x1eb6e, frame_handler_f0.spans, "__idio_eb6e"),
     0x1eb9b: makeShell(()=>IT.gen[0x1eb9b], 0x1eb9b, far_state_handler.spans, "__idio_eb9b"),
     0x1ebb9: makeShell(()=>IT.gen[0x1ebb9], 0x1ebb9, frame_mode_tail.spans, "__idio_ebb9"),
+    0x1ff60: makeShell(()=>IT.gen[0x1ff60], 0x1ff60, nmi_vector_dispatch_ff60.spans, "__idio_ff60"),
   });
 const IT=module.exports;
 
@@ -718083,6 +718178,85 @@ module.exports = makeDomain("recordbuf",
     0x1c000: makeShell(()=>R.gen[0x1c000], 0x1c000, record_space_trampoline_c000.spans, "__idio_c000"),
   });
 const R=module.exports;
+
+};
+__m["scenemode.js"]=function(module,exports,require){
+"use strict";
+/* idiom 域模块（G2 地道层）— scenemode：$0422 场景模式派发门与 X/Y 现场
+ * 存取尾（bank6 五门两尾 + bank4 一门）。门禁前导把 X/Y 压栈后按 $0422
+ * 模式值派发；恢复尾成对弹回——TXA PHA/TYA PHA ↔ PLA TAY/PLA TAX 配对
+ * （scene_gate_a1c8 的 #$0D 支直达已证 slot_loop_restore_a228 即互证）。 */
+const {makeShell, makeDomain}=require("./shell.js");
+
+// $BA70：JSR 入口（已知调用点 phys$1EDAE——中断域已证段内）。压 X/Y；
+// $0422==3 且 $D3/$D2 为 0、$D1<3 → 直落 $BA89；其余分支同致 $BA89——
+// 本例程恒出 span 于 $BA89 续行（冷段派发）。
+const scene_gate_ba70 = {
+  name: "scene_gate_ba70",
+  entryPhys: 0x1ba70,
+  spans: [[0x1ba70, 0x1ba89]],
+  doc: "压 X/Y；$0422==3 且 $D3/$D2 零 $D1<3 判定（各支均汇 $BA89 出 span 派发）。",
+};
+// $BB46：PLA TAX PLA TAY RTS——bank6 场景路径共享恢复尾（$BA89 JMP $BB41
+// LDA #0 STA $0653,x 一路后的收束）。
+const xy_restore_bb46 = {
+  name: "xy_restore_bb46",
+  entryPhys: 0x1bb46,
+  spans: [[0x1bb46, 0x1bb4b]],
+  doc: "PLA TAX PLA TAY RTS——场景 X/Y 现场共享恢复尾。",
+};
+// $BC14：JSR 入口（phys$1EDB1）。压 X/Y；$0422==6→$BC33；==2→JMP $BCDA；
+// 其余→$BC26（全出 span）。
+const scene_gate_bc14 = {
+  name: "scene_gate_bc14",
+  entryPhys: 0x1bc14,
+  spans: [[0x1bc14, 0x1bc26]],
+  doc: "压 X/Y；$0422==6→出 span $BC33；==2→JMP $BCDA；其余落 $BC26。",
+};
+// $BCC9：PLA TAX PLA TAY RTS——bank6 共享恢复尾，多处尾缀共用
+// （$BC0D/$BD3E 等 "LDA #0 STA $039B; JMP $BCC9" 收尾式）。
+const xy_restore_bcc9 = {
+  name: "xy_restore_bcc9",
+  entryPhys: 0x1bcc9,
+  spans: [[0x1bcc9, 0x1bcce]],
+  doc: "PLA TAX PLA TAY RTS——bank6 场景收尾式 JMP 目标的共享恢复尾。",
+};
+// $BD41：压 X/Y；$0422==9→出 span $BD9A；==6→JMP $BE12；其余→出 span $BD53。
+const scene_gate_bd41 = {
+  name: "scene_gate_bd41",
+  entryPhys: 0x1bd41,
+  spans: [[0x1bd41, 0x1bd53]],
+  doc: "压 X/Y；$0422==9→出 span；==6→JMP $BE12；其余→出 span $BD53。",
+};
+// $BD8D：PLA TAX PLA TAY RTS——$BD80 清零环（$0653,x×5）之后的恢复尾。
+const xy_restore_bd8d = {
+  name: "xy_restore_bd8d",
+  entryPhys: 0x1bd8d,
+  spans: [[0x1bd8d, 0x1bd92]],
+  doc: "PLA TAX PLA TAY RTS——$BD80 清零环后共享恢复尾。",
+};
+// $A1C8（bank4）：压 X/Y； → BEQ $A228（已证
+// slot_loop_restore_a228，压弹配对互证）；否则 JSR $A22D 续行（出 span）。
+const scene_gate_a1c8 = {
+  name: "scene_gate_a1c8",
+  entryPhys: 0x121c8,
+  spans: [[0x121c8, 0x121d3]],
+  doc: "压 X/Y；$0422==$0D→出 span $A228 恢复尾（已证）；否则 JSR $A22D（出 span）。",
+};
+
+module.exports = makeDomain("scenemode",
+  [scene_gate_ba70, xy_restore_bb46, scene_gate_bc14, xy_restore_bcc9,
+   scene_gate_bd41, xy_restore_bd8d, scene_gate_a1c8],
+  {
+    0x1ba70: makeShell(()=>SM.gen[0x1ba70], 0x1ba70, scene_gate_ba70.spans, "__idio_ba70"),
+    0x1bb46: makeShell(()=>SM.gen[0x1bb46], 0x1bb46, xy_restore_bb46.spans, "__idio_bb46"),
+    0x1bc14: makeShell(()=>SM.gen[0x1bc14], 0x1bc14, scene_gate_bc14.spans, "__idio_bc14"),
+    0x1bcc9: makeShell(()=>SM.gen[0x1bcc9], 0x1bcc9, xy_restore_bcc9.spans, "__idio_bcc9"),
+    0x1bd41: makeShell(()=>SM.gen[0x1bd41], 0x1bd41, scene_gate_bd41.spans, "__idio_bd41"),
+    0x1bd8d: makeShell(()=>SM.gen[0x1bd8d], 0x1bd8d, xy_restore_bd8d.spans, "__idio_bd8d"),
+    0x121c8: makeShell(()=>SM.gen[0x121c8], 0x121c8, scene_gate_a1c8.spans, "__idio_a1c8"),
+  });
+const SM=module.exports;
 
 };
 

@@ -91,8 +91,8 @@ const far_wrap_bank6_abb0 = {
 const mmc3_commit_ec6c = {
   name: "mmc3_commit_ec6c",
   entryPhys: 0x1ec6c,
-  spans: [[0x1ec6c, 0x1ec71], [0x1ec74, 0x1ec7a]],
-  doc: "STA $E000 锁存 + $EC71 延时(已证让位) + JSR $F5E0/$FC34 + JMP $EC57 出 span 选行提交。",
+  spans: [[0x1ec6c, 0x1ec71], [0x1ec74, 0x1ec7d]],
+  doc: "STA $E000 锁存 + $EC71 延时(已证让位) + JSR $F5E0/$FC34 + JMP $EC57（尾含入 span，出 span 选行提交）。",
 };
 
 module.exports = makeDomain("banking", [far_rts_bridge, far_call_epilogue,

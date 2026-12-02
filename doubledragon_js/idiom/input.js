@@ -16,8 +16,18 @@ const read_pad_bits = {
   doc: "从 $4016/$4017 位串读 8 轮，滚入 $E0/$04 与 $E1/$05 双移位寄存器后 RTS。",
 };
 
-module.exports = makeDomain("input", [read_pad_bits],
+// $FDF0：手柄锁存脉冲。X=$E5+1 写 $4016（strobe=1）、DEX 写回（strobe=0）、
+// X=#8，落穿已证 read_pad_bits（$FDFA 的 LDX #$08 属本 span 尾）。
+const pad_strobe_latch_fdf0 = {
+  name: "pad_strobe_latch_fdf0",
+  entryPhys: 0x1fdf0,
+  spans: [[0x1fdf0, 0x1fdfc]],
+  doc: "$E5+1→$4016、回写→$4016（锁存脉冲），X=#8 落穿已证位串读。",
+};
+
+module.exports = makeDomain("input", [read_pad_bits, pad_strobe_latch_fdf0],
   {
     0x1fdfc: makeShell(()=>IN.gen[0x1fdfc], 0x1fdfc, read_pad_bits.spans, "__idio_fdfc"),
+    0x1fdf0: makeShell(()=>IN.gen[0x1fdf0], 0x1fdf0, pad_strobe_latch_fdf0.spans, "__idio_fdf0"),
   });
 const IN=module.exports;

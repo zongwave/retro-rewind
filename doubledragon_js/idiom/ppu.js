@@ -93,10 +93,21 @@ const oam_dma_trigger_fe62 = {
   doc: "#$00→$2003，#$02→$4014 触发 OAM DMA 后 RTS。",
 };
 
+// $F5E0：PPU 模式翻转+滚动复位（被已证 mmc3_commit_ec6c JSR；亦他处调用）。
+// $E9=($E9&$FC)|$0663^$02 写回并送 $2000（读 $2002 清锁存、$2005←#0/#$D0
+// 滚动清零）；X=#$2B（($0663&2)==0 时 #$23）→ $2006←X、#0 复位 VRAM 地址。
+// RTS。兄弟变体 $F611（无 EOR/VRAM 尾）双带冷，不随批。
+const ppu_mode_toggle_f5e0 = {
+  name: "ppu_mode_toggle_f5e0",
+  entryPhys: 0x1f5e0,
+  spans: [[0x1f5e0, 0x1f611]],
+  doc: "$E9&=$FC|$0663^$02→$2000；$2005←#0/#$D0；$2006←#$2B 或 #$23/#$00。RTS。",
+};
+
 module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
   ppu_mask_set_18, ppu_mask_set_10, ppu_mask_clr_f8, ppu_mask_set_08,
   ppu_addr_prime, ppu_bulk_write, page4_fill_shift, oam_shadow_merge,
-  oam_dma_trigger_fe62],
+  oam_dma_trigger_fe62, ppu_mode_toggle_f5e0],
   {
     0x1c670: makeShell(()=>P.gen[0x1c670], 0x1c670, ppu_stream_update.spans, "__idio_c670"),
     0x1fcd0: makeShell(()=>P.gen[0x1fcd0], 0x1fcd0, ppu_park_spin.spans, "__idio_fcd0"),
@@ -109,5 +120,6 @@ module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
     0x1fd6e: makeShell(()=>P.gen[0x1fd6e], 0x1fd6e, page4_fill_shift.spans, "__idio_fd6e"),
     0x1fd8b: makeShell(()=>P.gen[0x1fd8b], 0x1fd8b, oam_shadow_merge.spans, "__idio_fd8b"),
     0x1fe62: makeShell(()=>P.gen[0x1fe62], 0x1fe62, oam_dma_trigger_fe62.spans, "__idio_fe62"),
+    0x1f5e0: makeShell(()=>P.gen[0x1f5e0], 0x1f5e0, ppu_mode_toggle_f5e0.spans, "__idio_f5e0"),
   });
 const P=module.exports;

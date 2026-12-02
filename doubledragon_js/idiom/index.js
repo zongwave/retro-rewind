@@ -17,4 +17,5 @@ module.exports = [
   require("./cmdstream.js"),
   require("./hudstream.js"),
   require("./recordbuf.js"),
+  require("./scenemode.js"),
 ];

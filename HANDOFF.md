@@ -266,6 +266,17 @@
   （分组行改按模块实测，历史文案曾少计 3）。
   下批候选：bank4 $80EE/$813D/$81A7 族（$81A7 为独立 JMP 入口，切 span 注意）；hotreg 榜
   top-15 以下新头部（跑完 h22 直方图后重排）。$FCE1 永久否决。
+- G2 第二十三批 ✅（2026-12-02）**199 例程/16 域**：新域 `scenemode.js` 7（bank6 $BA70/$BC14/
+  $BD41 场景模式派发门+$BB46/$BCC9/$BD8D X/Y 恢复尾、bank4 $A1C8 门——其 #$0D 支直达已证
+  $A228 恢复尾，压弹配对互证）；entities +6（$8195 空操作 RTS、$8196 $07FE 位门（尾落穿已证
+  调度器 $81B9）、$8003 跳板、$8298/$82A6 脚本返回尾、$A2AB 七槽环头判定与 $A310 闭环）；
+  ppu +1（$F5E0 模式翻转+滚动复位）；interrupts +1（$FF60 NMI 向量真入口，实测 $FFFA=$FF60）；
+  input +1（$FDF0 手柄锁存脉冲，落穿已证位串读）；mmc3_commit_ec6c span 延至 $EC7D 收编尾 JMP。
+  闸门全绿：stage-1 524280 全一致、IDIOM GATE 785 例程×状态 PASS、bench 哨兵 74451260 不变
+  （21.0s）、五带全 PASS、bundle 27,016,769B smoke OK（199）。台账 DEBT 10074。
+  下批候选（h22 top-16~45 层）：bank7 $D0A0-$D0AD OAM 更新族、$C8FB、$1D850、$E7A5、
+  bank5 $8506、bank6 $808E 族；$FCE1 永久否决。教训：python 补丁锚点若含插入文本自身
+  尾部会二次命中——锚点用唯一行且用 s.count(old)==1 断言。
 - 生成链（改动后重跑顺序）：`tr_gen`（如需扩入口）→ `compile_prg` → `gen_romdata`
   → `build_bundle`（同步两处 bundle）→ §4 全套回归。
 - M4 ✅（2026-12-02）**零 .nes 工具链**：`tools/rom_image.js` 从 gen 表重建逐位相同 ROM

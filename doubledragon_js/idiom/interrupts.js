@@ -61,8 +61,19 @@ const frame_mode_tail = {
   doc: "$F0 正化+$C670 后按 $F3/$F4 模式三路分派（出 span），尾共享 $EC21。",
 };
 
+// $FF60：NMI 向量真入口（$FFFA:$FFFB=$FF60 实测）。BIT $EC：N 置位（NMI
+// 屏蔽影子）→出 span $FF6C；V 置位→JMP $EB6E（已证 frame_handler_f0）；
+// 否则 JMP $EB9B（已证 far_state_handler）。每帧一次。
+const nmi_vector_dispatch_ff60 = {
+  name: "nmi_vector_dispatch_ff60",
+  entryPhys: 0x1ff60,
+  spans: [[0x1ff60, 0x1ff69]],
+  doc: "NMI 向量入口：BIT $EC；N→出 span $FF6C；V→JMP 已证 $EB6E；否则 JMP 已证 $EB9B。",
+};
+
 module.exports = makeDomain("interrupts", [nmi_handler, irq_brk_handler,
-  alt_frame_handler, frame_handler_f0, far_state_handler, frame_mode_tail],
+  alt_frame_handler, frame_handler_f0, far_state_handler, frame_mode_tail,
+  nmi_vector_dispatch_ff60],
   {
     0x1ebec: makeShell(()=>IT.gen[0x1ebec], 0x1ebec, nmi_handler.spans, "__idio_ebec"),
     0x1ec34: makeShell(()=>IT.gen[0x1ec34], 0x1ec34, irq_brk_handler.spans, "__idio_ec34"),
@@ -70,5 +81,6 @@ module.exports = makeDomain("interrupts", [nmi_handler, irq_brk_handler,
     0x1eb6e: makeShell(()=>IT.gen[0x1eb6e], 0x1eb6e, frame_handler_f0.spans, "__idio_eb6e"),
     0x1eb9b: makeShell(()=>IT.gen[0x1eb9b], 0x1eb9b, far_state_handler.spans, "__idio_eb9b"),
     0x1ebb9: makeShell(()=>IT.gen[0x1ebb9], 0x1ebb9, frame_mode_tail.spans, "__idio_ebb9"),
+    0x1ff60: makeShell(()=>IT.gen[0x1ff60], 0x1ff60, nmi_vector_dispatch_ff60.spans, "__idio_ff60"),
   });
 const IT=module.exports;

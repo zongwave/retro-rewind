@@ -564,6 +564,58 @@ const slot7_loop_tail_a310 = {
   doc: "INX; CPX #$07; BCS→出 span $A318 RTS；JMP $A2AB 出 span 续环——七槽扫描续尾。",
 };
 
+// —— 第二十三批（2026-12-02）：bank5 $8195/$8196/$8003 门族、$8298/$82A6
+// 脚本返回尾、bank2 $A2AB 槽空判定 ——
+// $8195：RTS——空操作返回入口（处理器表直 JSR；$8190 冷段 STA $07F3 落穿
+// 入此无害）。
+const noop_rts_8195 = {
+  name: "noop_rts_8195",
+  entryPhys: 0x14195,
+  spans: [[0x14195, 0x14196]],
+  doc: "RTS——空操作返回入口（表直 JSR，两万帧约 4 万次）。",
+};
+// $8196：$07FE 位门。BIT $07FE 位 7 清→出 span $8204（已证 RTS）；$07FE&$20
+// 零→$81B7；$07FE&$40 非零→$81B7；否则 DEC $0722 非零→$81B7，归零则
+// $07FF←$0723、JSR $8026（出 span）再汇 $81B7；$81B7 LDX #$07 落穿已证
+// player_slot_scheduler 入口 $81B9。
+const slot_flag_gate_8196 = {
+  name: "slot_flag_gate_8196",
+  entryPhys: 0x14196,
+  spans: [[0x14196, 0x141b9]],
+  doc: "$07FE 位门；清→出 span $8204；$20/$40/$0722 判定汇 $81B7 LDX #7 落穿已证调度器。",
+};
+// $8003：JMP $8196——bank5 $8000 跳表第二项（$8000 JMP $8026 同表），
+// JSR 经此进槽位门。
+const slot_gate_trampoline_8003 = {
+  name: "slot_gate_trampoline_8003",
+  entryPhys: 0x14003,
+  spans: [[0x14003, 0x14006]],
+  doc: "JMP $8196——$8000 跳表项，JSR 经此进槽位门（两万帧约 4 万次）。",
+};
+// $8298：INY; SEC; RTS——脚本处理者共享尾（与已证 ret_iny_sec_8314 同构）。
+const ret_iny_sec_8298 = {
+  name: "ret_iny_sec_8298",
+  entryPhys: 0x14298,
+  spans: [[0x14298, 0x1429b]],
+  doc: "INY; SEC; RTS——脚本处理者共享尾（进位 1 支）。",
+};
+// $82A6：INY; CLC; RTS——同上构进位 0 支。
+const ret_iny_clc_82a6 = {
+  name: "ret_iny_clc_82a6",
+  entryPhys: 0x142a6,
+  spans: [[0x142a6, 0x142a9]],
+  doc: "INY; CLC; RTS——脚本处理者共享尾（进位 0 支）。",
+};
+// $A2AB（bank2）：LDA $3C,x; BPL $A310——$A2AB 七槽扫描环环头槽空判定：
+// $3C,x 负=有槽续环体（出 span $A2AF），正=空槽跳已证 slot7_loop_tail_a310。
+// 与 $A315 JMP $A2AB / $A310 续尾互为闭环。
+const slot_empty_gate_a2ab = {
+  name: "slot_empty_gate_a2ab",
+  entryPhys: 0x0a2ab,
+  spans: [[0x0a2ab, 0x0a2af]],
+  doc: "LDA $3C,x; BPL→已证 $A310 续尾；负出 span 续环体——七槽环头判定。",
+};
+
 module.exports = makeDomain("entities",
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
    player_cmd_dispatch, object_script_engine, proximity_hit_detect,
@@ -584,7 +636,9 @@ module.exports = makeDomain("entities",
    slot_scroll_tick_8020, slot_state_tick_806e, slot_script_tick_80c7,
    script_record_resolve_871f, slot_scan_8058, slot_animator_jmpi_80ad,
    slot_timer_expiry_8205, slot_timer_flag_820b, ret_iny_sec_8314,
-   script_dispatch_jmpi_8317, slot_loop_restore_a228, slot7_loop_tail_a310],
+   script_dispatch_jmpi_8317, slot_loop_restore_a228, slot7_loop_tail_a310,
+   noop_rts_8195, slot_flag_gate_8196, slot_gate_trampoline_8003,
+   ret_iny_sec_8298, ret_iny_clc_82a6, slot_empty_gate_a2ab],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -653,5 +707,11 @@ module.exports = makeDomain("entities",
     0x14317: makeShell(()=>D.gen[0x14317], 0x14317, script_dispatch_jmpi_8317.spans, "__idio_8317"),
     0x12228: makeShell(()=>D.gen[0x12228], 0x12228, slot_loop_restore_a228.spans, "__idio_a228"),
     0x0a310: makeShell(()=>D.gen[0x0a310], 0x0a310, slot7_loop_tail_a310.spans, "__idio_a310"),
+    0x14195: makeShell(()=>D.gen[0x14195], 0x14195, noop_rts_8195.spans, "__idio_8195"),
+    0x14196: makeShell(()=>D.gen[0x14196], 0x14196, slot_flag_gate_8196.spans, "__idio_8196"),
+    0x14003: makeShell(()=>D.gen[0x14003], 0x14003, slot_gate_trampoline_8003.spans, "__idio_8003"),
+    0x14298: makeShell(()=>D.gen[0x14298], 0x14298, ret_iny_sec_8298.spans, "__idio_8298"),
+    0x142a6: makeShell(()=>D.gen[0x142a6], 0x142a6, ret_iny_clc_82a6.spans, "__idio_82a6"),
+    0x0a2ab: makeShell(()=>D.gen[0x0a2ab], 0x0a2ab, slot_empty_gate_a2ab.spans, "__idio_a2ab"),
   });
 const D=module.exports;
