@@ -177,6 +177,12 @@
   公共子程 $E980/$E98E、记录发射机 $E9E1/$EA2E（后者落穿已证 $EA4D）。
   JMPI 远分派=出 span 派发续跑，暂缓顾虑解除。全量闸门绿（69 例程 271 组）；
   五带全 PASS；bench 19.9s（哨兵不变）；smoke ok；台账 DEBT 10204。
+- G2 第十二批 ✅（2026-12-02）：**73 例程/13 域**——entities +4：phys$b35a-$b4d0
+  判定/装载族（第三热区 1.28M）：abs_delta_vs_four $B35A（16 位绝对差阈值）、
+  object_state_predicate $B394（六段谓词链）、pair_table_ptr_gate $B3D8、
+  record8_load_recenter $B40C（8 字节记录装载+$04 分槽置位+相机双基址重定心）。
+  全量闸门绿（73 例程 287 组）；五带全 PASS；bench 21.1s（哨兵不变）；
+  smoke ok；台账 DEBT 10200。
 - 生成链（改动后重跑顺序）：`tr_gen`（如需扩入口）→ `compile_prg` → `gen_romdata`
   → `build_bundle`（同步两处 bundle）→ §4 全套回归。
 - M4 ✅（2026-12-02）**零 .nes 工具链**：`tools/rom_image.js` 从 gen 表重建逐位相同 ROM

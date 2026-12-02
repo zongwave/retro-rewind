@@ -716186,10 +716186,46 @@ const player_stream_fetch = {
   doc: "按 ($00),y 流字节值域三路分派（<$40/$40..$BF/>=$C0→$8317 向量表）。",
 };
 
+// —— $B35A-$B4D0 判定/装载族（phys$0b 固定 bank，proximity_hit_detect 同乡）——
+// $B35A：Δ = $0092,y - $0092,x（16 位）取绝对值→$29:$2A；C = Δ≥4。
+const abs_delta_vs_four = {
+  name: "abs_delta_vs_four",
+  entryPhys: 0x0b35a,
+  spans: [[0x0b35a, 0x0b394]],
+  doc: "16 位绝对差 $0092,y-$0092,x→$29:$2A，C=差≥4 阈值判定。",
+};
+// $B394：对象状态谓词链：$003C,y 符号 → $03F5,y 符号 → $0043,y 值域
+// （$27/$28/$2A/$6A/$6D 特殊值）→ $004A,y&$C0 → $00C7,y → $00BF,y==$1E；
+// 任一异常→C=0；全通过→C=1。
+const object_state_predicate = {
+  name: "object_state_predicate",
+  entryPhys: 0x0b394,
+  spans: [[0x0b394, 0x0b3d8]],
+  doc: "六段状态字段谓词链（$003C/$03F5/$0043/$004A/$00C7/$00BF），C=状态可用。",
+};
+// $B3D8：槽 $1C 清 $04 低标志；$29:$2A←表 $B4D2[$00BF,x*2]，读 ($29),y 对
+// →$2B:$2C，对为 0 → JMP $B4D0（SEC 出 span）。
+const pair_table_ptr_gate = {
+  name: "pair_table_ptr_gate",
+  entryPhys: 0x0b3d8,
+  spans: [[0x0b3d8, 0x0b40c]],
+  doc: "经 $B4D2 表取记录流指针→$2B:$2C，零对尾跳 $B4D0 置 C（出 span）。",
+};
+// $B40C：8 字节记录流→$1D/$1F/$20/$22 与 $08/$0A/$0B/$0D，$04 置四态位
+// （按 $1C 槽分玩家/对象）；再叠加相机 $00AD:$00B6 与 $0077:$0080 修正
+// 写回 $21/$0C/$1E/$09，$00C7,x 正时取负增量。CLC RTS。
+const record8_load_recenter = {
+  name: "record8_load_recenter",
+  entryPhys: 0x0b40c,
+  spans: [[0x0b40c, 0x0b4d0]],
+  doc: "8 字节记录装载+$04 分槽置位，叠加相机 $00AD/$0077 双基址重定心，CLC RTS。",
+};
+
 module.exports = makeDomain("entities",
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
    player_cmd_dispatch, object_script_engine, proximity_hit_detect,
-   player_anim_release, player_move_gate, player_stream_fetch],
+   player_anim_release, player_move_gate, player_stream_fetch,
+   abs_delta_vs_four, object_state_predicate, pair_table_ptr_gate, record8_load_recenter],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -716203,6 +716239,10 @@ module.exports = makeDomain("entities",
     0x1421e: makeShell(()=>D.gen[0x1421e], 0x1421e, player_anim_release.spans, "__idio_821e"),
     0x14245: makeShell(()=>D.gen[0x14245], 0x14245, player_move_gate.spans, "__idio_8245"),
     0x14263: makeShell(()=>D.gen[0x14263], 0x14263, player_stream_fetch.spans, "__idio_8263"),
+    0x0b35a: makeShell(()=>D.gen[0x0b35a], 0x0b35a, abs_delta_vs_four.spans, "__idio_b35a"),
+    0x0b394: makeShell(()=>D.gen[0x0b394], 0x0b394, object_state_predicate.spans, "__idio_b394"),
+    0x0b3d8: makeShell(()=>D.gen[0x0b3d8], 0x0b3d8, pair_table_ptr_gate.spans, "__idio_b3d8"),
+    0x0b40c: makeShell(()=>D.gen[0x0b40c], 0x0b40c, record8_load_recenter.spans, "__idio_b40c"),
   });
 const D=module.exports;
 
