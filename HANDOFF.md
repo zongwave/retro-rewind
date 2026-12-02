@@ -161,6 +161,15 @@
   player_stream_fetch $8263（JSR 嵌套，出 span JSR 无害续派）。
   全量闸门绿（36 例程 139 组黑盒 + stage-1 524280）；五带全 PASS；bench 19.0s
   （cyc 哨兵不变）；bundle smoke 600 帧 ok；台账 DEBT 10237。
+- G2 第十批 ✅（2026-12-02）：**57 例程/12 域**——新域 attrstream：热点榜第一区
+  phys$14529-$14831（334 万条/2 万帧）整区收编，21 例程按入口**连续分区**
+  （互不重叠，$146F4-$146FC 表数据缝隙除外）。族接口：X=槽号、A=属性字节，
+  统一经 JSR/JMP $8834（player_cmd_dispatch 体内发射点）发射；跨例程 JSR/JMP
+  出 span 由派发续跑（BEQ→$8709/BCS→$86E8/BMI→$876B 等落点即邻例程序入口，
+  dispatch 拦截后正好进对方 shell）。大区间连续分区打法首用即本批：区段
+  L 标签即入口候选，跨度=到下一入口，一次收编整个区。
+  全量闸门绿（57 例程 223 组黑盒）；五带全 PASS；bench 20.2s（哨兵不变）；
+  bundle smoke 600 帧 ok；台账 DEBT 10216。
 - 生成链（改动后重跑顺序）：`tr_gen`（如需扩入口）→ `compile_prg` → `gen_romdata`
   → `build_bundle`（同步两处 bundle）→ §4 全套回归。
 - M4 ✅（2026-12-02）**零 .nes 工具链**：`tools/rom_image.js` 从 gen 表重建逐位相同 ROM

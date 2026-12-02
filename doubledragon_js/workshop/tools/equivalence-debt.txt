@@ -61,4 +61,27 @@
 #   PROVEN player_anim_release       $821E phys$1421e  idiom/entities.js（动画释放→移动门→流字节取回三连，JSR 嵌套出 span 由派发续跑）
 #   PROVEN player_move_gate          $8245 phys$14245  idiom/entities.js
 #   PROVEN player_stream_fetch       $8263 phys$14263  idiom/entities.js
-DEBT REMAINING 10237-blocks PENDING-G2   # 已划掉 36 例程（entities 10 + timing 6 + sprites 3 + math 3 + tables 3 + banking 2 + input 1 + ppu 1 + camera 1 + conditions 4 + interrupts 2，见上）
+# 已证例程（stage-2 全绿，2026-12-02 第十批，槽记录属性流族整区收编——历批最大，
+#   phys$14529-$14831 连续分区 21 例程，$146F4-$146FC 为表数据缝隙不属例程）：
+#   PROVEN attr_flush_four           $8529 phys$14529  idiom/attrstream.js（新域：4×JSR $8834 发射 $07CE,y 队列后清 $0728/$0720）
+#   PROVEN attr_byte_store           $8566 phys$14566  idiom/attrstream.js
+#   PROVEN attr_triple_store         $8576 phys$14576  idiom/attrstream.js
+#   PROVEN flag_set_bit4             $8592 phys$14592  idiom/attrstream.js
+#   PROVEN flag_clr_bit4             $859C phys$1459c  idiom/attrstream.js
+#   PROVEN flag_bit_chain            $85A6 phys$145a6  idiom/attrstream.js（$0728,x 六位链式派发）
+#   PROVEN slot_stream_interp        $85E8 phys$145e8  idiom/attrstream.js（流插值+$07BC 倒计时+尾拍，含 $85F1 落点）
+#   PROVEN attr_index_store          $86B8 phys$146b8  idiom/attrstream.js
+#   PROVEN attr_pair_tail            $86C5 phys$146c5  idiom/attrstream.js
+#   PROVEN attr_hi_or_dispatch       $86D0 phys$146d0  idiom/attrstream.js
+#   PROVEN attr_hi_emit              $86E8 phys$146e8  idiom/attrstream.js
+#   PROVEN attr_pair_81              $86FD phys$146fd  idiom/attrstream.js
+#   PROVEN attr_emit_80              $8709 phys$14709  idiom/attrstream.js
+#   PROVEN flag_bit7_gate            $8712 phys$14712  idiom/attrstream.js
+#   PROVEN attr_pair_jsr             $872E phys$1472e  idiom/attrstream.js
+#   PROVEN attr_pair_two             $8736 phys$14736  idiom/attrstream.js
+#   PROVEN attr_pair_one             $8749 phys$14749  idiom/attrstream.js
+#   PROVEN attr_or30_cond            $875A phys$1475a  idiom/attrstream.js
+#   PROVEN attr_or30_emit            $876B phys$1476b  idiom/attrstream.js
+#   PROVEN objptr_emit               $8789 phys$14789  idiom/attrstream.js（槽 3 指针表 $07EE 索引，含 $8797/$87A2）
+#   PROVEN objptr_lookup_emit        $87C3 phys$147c3  idiom/attrstream.js（$07BF 符号偏移+$88F8/$8939 双表索引，含 $87DA/$87E8/$87F0）
+DEBT REMAINING 10216-blocks PENDING-G2   # 已划掉 57 例程（entities 10 + timing 6 + sprites 3 + math 3 + tables 3 + banking 2 + input 1 + ppu 1 + camera 1 + conditions 4 + interrupts 2 + attrstream 21，见上）

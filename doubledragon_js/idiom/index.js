@@ -13,4 +13,5 @@ module.exports = [
   require("./camera.js"),
   require("./conditions.js"),
   require("./interrupts.js"),
+  require("./attrstream.js"),
 ];

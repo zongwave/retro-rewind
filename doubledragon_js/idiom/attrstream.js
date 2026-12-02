@@ -1,0 +1,216 @@
+"use strict";
+/* idiom 域模块（G2 地道层）— attrstream：玩家/对象槽记录（$0720..$07CE 页07
+ * 记录表）的属性字节流与标志位处理族。族内例程以 X=槽号、A=属性/命令字节为
+ * 约定接口，统一经 JSR/JMP $8834（player_cmd_dispatch 已证体的内部发射点）
+ * 把 A 发射进槽属性表；区间 phys$14529-$14831 按入口连续分区、互不重叠，
+ * $146F4-$146FC 为表数据不属任何例程。跨例程 JSR/JMP 出 span 由派发续跑。 */
+const {makeShell, makeDomain}=require("./shell.js");
+
+// $8529：BIT $07FE（V=1 跳过）或槽 flag $0730,x==0 跳过；否则把 $07CE,y 起
+// 4 字节逐一 JSR $8834 发射，清 $0728,x/$0720,x，SEC 返回。
+const attr_flush_four = {
+  name: "attr_flush_four",
+  entryPhys: 0x14529,
+  spans: [[0x14529, 0x14566]],
+  doc: "发射 $07CE,y 起 4 属性字节（JSR $8834×4）后清 $0728/$0720,x，C=1 返回；V=1 或空槽跳过。",
+};
+
+// $8566：流字节 ($00),y→$078C,x，flag $0730,x |= #$02，Y++，C=0。
+const attr_byte_store = {
+  name: "attr_byte_store",
+  entryPhys: 0x14566,
+  spans: [[0x14566, 0x14576]],
+  doc: "存 ($00),y→$078C,x 并置 $0730,x bit1，Y++ C=0 RTS。",
+};
+
+// $8576：三连流字节→$07C5/$07C2/$07CB,x，flag |= #$10，Y 步进 3。
+const attr_triple_store = {
+  name: "attr_triple_store",
+  entryPhys: 0x14576,
+  spans: [[0x14576, 0x14592]],
+  doc: "三个流字节分存 $07C5/$07C2/$07CB,x，置 $0730,x bit4，RTS。",
+};
+
+// $8592：$0730,x |= #$10。
+const flag_set_bit4 = {
+  name: "flag_set_bit4",
+  entryPhys: 0x14592,
+  spans: [[0x14592, 0x1459C]],
+  doc: "槽 flag $0730,x 置 bit4，C=0 RTS。",
+};
+
+// $859C：$0730,x &= #$EF。
+const flag_clr_bit4 = {
+  name: "flag_clr_bit4",
+  entryPhys: 0x1459C,
+  spans: [[0x1459C, 0x145A6]],
+  doc: "槽 flag $0730,x 清 bit4，C=0 RTS。",
+};
+
+// $85A6：按 $0728,x 六个位（80/40/20/08/04/10）依次链发对应处理子程
+// （$86D0/$8749/$8789/$875A/$86C5/$8712，各自出 span 由派发续跑），末尾清 $0728,x。
+const flag_bit_chain = {
+  name: "flag_bit_chain",
+  entryPhys: 0x145A6,
+  spans: [[0x145A6, 0x145E8]],
+  doc: "$0728,x 位 80/40/20/08/04/10 链式派发六族处理子程后清 $0728,x。",
+};
+
+// $85E8/$85F1：流插值——$00:$01=($07B3,$07B6,x) 流指针；A=Y 符号/取值分派：
+// 正向流按 $07BC,x 倒计时逐拍 ADC 流增量入 $07B0,x，收敛后取目标低字节并
+// 写 $07B9,x 尾拍标志；负向流（A&$7F）钳位到界。$8682 段回读玩家 $07A8/$0764
+// 修正后 JSR $88DD（出 span），尾段 AND $F0|($02>>3) 后 JMP $8834 发射。
+const slot_stream_interp = {
+  name: "slot_stream_interp",
+  entryPhys: 0x145E8,
+  spans: [[0x145E8, 0x146B8]],
+  doc: "流指针($07B3/$07B6,x)插值 $07B0,x（$07BC,x 倒计时/尾拍 $07B9,x），钳位分支，尾段量化 JMP $8834 发射。",
+};
+
+// $86B8：X=3 时改用 X-1 槽，A→$07B9,x（尾拍标志写入公共尾）。
+const attr_index_store = {
+  name: "attr_index_store",
+  entryPhys: 0x146B8,
+  spans: [[0x146B8, 0x146C5]],
+  doc: "槽 3 回退到 2，A→$07B9,x，复原 X RTS（尾拍标志公共写尾）。",
+};
+
+// $86C5：读 $07CE,y+1 JSR/JMP $8834 发射。
+const attr_pair_tail = {
+  name: "attr_pair_tail",
+  entryPhys: 0x146C5,
+  spans: [[0x146C5, 0x146D0]],
+  doc: "取 $07CE,y+1（y=x*4+1）JMP $8834 发射。",
+};
+
+// $86D0：清 $0730,x bit7；槽 2 或 $0730,x bit0..1==? 且 X<4 → A=#$02 走
+// $86B8 尾写；否则发射 $07CE,y 高 4 位（JMP $8834 出 span）。
+const attr_hi_or_dispatch = {
+  name: "attr_hi_or_dispatch",
+  entryPhys: 0x146D0,
+  spans: [[0x146D0, 0x146E8]],
+  doc: "清 $0730,x bit7 后分派：特槽经 $86B8 写 #$02 尾拍，否则发射 $07CE,y&$F0。",
+};
+
+// $86E8：发射 $07CE,y 高 4 位（attr_hi_or_dispatch 的 BCS 落点）。
+const attr_hi_emit = {
+  name: "attr_hi_emit",
+  entryPhys: 0x146E8,
+  spans: [[0x146E8, 0x146F4]],
+  doc: "A=$07CE,y&$F0，JMP $8834 发射。",
+};
+
+// $86FD：JSR $8736（pair_two 出 span）后发射 #$81。
+const attr_pair_81 = {
+  name: "attr_pair_81",
+  entryPhys: 0x146FD,
+  spans: [[0x146FD, 0x14709]],
+  doc: "JSR $8736 双字节发射后 A=#$81 JMP $8834。",
+};
+
+// $8709：发射 #$80。
+const attr_emit_80 = {
+  name: "attr_emit_80",
+  entryPhys: 0x14709,
+  spans: [[0x14709, 0x14712]],
+  doc: "A=#$80，JMP $8834 发射（attr_hi_or_dispatch BEQ 落点）。",
+};
+
+// $8712：$0730,x bit7 已置→RTS；否则置 bit7，特槽经 $86FD，其余 JSR $8736+
+// 尾跳 $876B（均出 span 派发）。
+const flag_bit7_gate = {
+  name: "flag_bit7_gate",
+  entryPhys: 0x14712,
+  spans: [[0x14712, 0x1472E]],
+  doc: "$0730,x bit7 未置则置位并派发双字节发射+$876B 量化发射，已置 RTS。",
+};
+
+// $872E：JSR $8736 后 A=#$01 走 $86B8 尾写。
+const attr_pair_jsr = {
+  name: "attr_pair_jsr",
+  entryPhys: 0x1472E,
+  spans: [[0x1472E, 0x14736]],
+  doc: "JSR $8736 后 A=#$01 JMP $86B8（尾拍标志）。",
+};
+
+// $8736：发射 $07CE,y+2（JSR）与 $07CE,y+3（tail JMP $8834）。
+const attr_pair_two = {
+  name: "attr_pair_two",
+  entryPhys: 0x14736,
+  spans: [[0x14736, 0x14749]],
+  doc: "发射 $07CE,y+2/$07CE,y+3 两字节（y=x*4+2 起）。",
+};
+
+// $8749：发射 $07CE,y（JSR）与 $07CE,y+1（tail JMP $8834）。
+const attr_pair_one = {
+  name: "attr_pair_one",
+  entryPhys: 0x14749,
+  spans: [[0x14749, 0x1475A]],
+  doc: "发射 $07CE,y/$07CE,y+1 两字节（y=x*4 起）。",
+};
+
+// $875A：非特槽且 $0730,x bit7 置位时落入 $876B（出 span）；否则按符号返回。
+const attr_or30_cond = {
+  name: "attr_or30_cond",
+  entryPhys: 0x1475A,
+  spans: [[0x1475A, 0x1476B]],
+  doc: "特槽/符号门控后落 $876B 量化发射，否则 RTS。",
+};
+
+// $876B：A=($0764,x>>3)&$0F|$30 量化；$07CE,y 高 4 位并入后 JMP $8834 发射。
+const attr_or30_emit = {
+  name: "attr_or30_emit",
+  entryPhys: 0x1476B,
+  spans: [[0x1476B, 0x14789]],
+  doc: "$0764,x>>3 量化为 #$30|nib，替换 $07CE,y 高 4 位后 JMP $8834 发射。",
+};
+
+// $8789：槽 3（$078A 组）专用指针发射——A=#$02 走 $86B8；或经 $07EE:$07EF
+// 表基+$0754,x*4 索引读三字节，$07B5/$07B8 缓存后回 $8797 tail 发射 $07CE,y+2。
+const objptr_emit = {
+  name: "objptr_emit",
+  entryPhys: 0x14789,
+  spans: [[0x14789, 0x147C3]],
+  doc: "槽 3：#$02 尾拍或 $07EE 表×$0754,x 索引读 3 字节（$07B5/$07B8 缓存）经 $8797 发射。",
+};
+
+// $87C3：$07BF,x 符号选偏移（±$075C,x 或纯 $075C,x），$0754,x 页 & $3F 索引
+// 双表 $88F8/$8939→$00:$01，JSR $88DD（出 span），减去流低字节后把
+// $00 经 JSR $8834 发射，比较 $07CC/$07CE,y+2 后 RTS。
+const objptr_lookup_emit = {
+  name: "objptr_lookup_emit",
+  entryPhys: 0x147C3,
+  spans: [[0x147C3, 0x14832]],
+  doc: "$07BF,x 符号取偏移，$3F 索引 $88F8/$8939 对象指针表，归一化后发射并比对 $07CC,y+2。",
+};
+
+module.exports = makeDomain("attrstream",
+  [attr_flush_four, attr_byte_store, attr_triple_store, flag_set_bit4, flag_clr_bit4,
+   flag_bit_chain, slot_stream_interp, attr_index_store, attr_pair_tail,
+   attr_hi_or_dispatch, attr_hi_emit, attr_pair_81, attr_emit_80, flag_bit7_gate,
+   attr_pair_jsr, attr_pair_two, attr_pair_one, attr_or30_cond, attr_or30_emit,
+   objptr_emit, objptr_lookup_emit],
+  {
+    0x14529: makeShell(()=>AS.gen[0x14529], 0x14529, attr_flush_four.spans, "__idio_8529"),
+    0x14566: makeShell(()=>AS.gen[0x14566], 0x14566, attr_byte_store.spans, "__idio_8566"),
+    0x14576: makeShell(()=>AS.gen[0x14576], 0x14576, attr_triple_store.spans, "__idio_8576"),
+    0x14592: makeShell(()=>AS.gen[0x14592], 0x14592, flag_set_bit4.spans, "__idio_8592"),
+    0x1459C: makeShell(()=>AS.gen[0x1459C], 0x1459C, flag_clr_bit4.spans, "__idio_859c"),
+    0x145A6: makeShell(()=>AS.gen[0x145A6], 0x145A6, flag_bit_chain.spans, "__idio_85a6"),
+    0x145E8: makeShell(()=>AS.gen[0x145E8], 0x145E8, slot_stream_interp.spans, "__idio_85e8"),
+    0x146B8: makeShell(()=>AS.gen[0x146B8], 0x146B8, attr_index_store.spans, "__idio_86b8"),
+    0x146C5: makeShell(()=>AS.gen[0x146C5], 0x146C5, attr_pair_tail.spans, "__idio_86c5"),
+    0x146D0: makeShell(()=>AS.gen[0x146D0], 0x146D0, attr_hi_or_dispatch.spans, "__idio_86d0"),
+    0x146E8: makeShell(()=>AS.gen[0x146E8], 0x146E8, attr_hi_emit.spans, "__idio_86e8"),
+    0x146FD: makeShell(()=>AS.gen[0x146FD], 0x146FD, attr_pair_81.spans, "__idio_86fd"),
+    0x14709: makeShell(()=>AS.gen[0x14709], 0x14709, attr_emit_80.spans, "__idio_8709"),
+    0x14712: makeShell(()=>AS.gen[0x14712], 0x14712, flag_bit7_gate.spans, "__idio_8712"),
+    0x1472E: makeShell(()=>AS.gen[0x1472E], 0x1472E, attr_pair_jsr.spans, "__idio_872e"),
+    0x14736: makeShell(()=>AS.gen[0x14736], 0x14736, attr_pair_two.spans, "__idio_8736"),
+    0x14749: makeShell(()=>AS.gen[0x14749], 0x14749, attr_pair_one.spans, "__idio_8749"),
+    0x1475A: makeShell(()=>AS.gen[0x1475A], 0x1475A, attr_or30_cond.spans, "__idio_875a"),
+    0x1476B: makeShell(()=>AS.gen[0x1476B], 0x1476B, attr_or30_emit.spans, "__idio_876b"),
+    0x14789: makeShell(()=>AS.gen[0x14789], 0x14789, objptr_emit.spans, "__idio_8789"),
+    0x147C3: makeShell(()=>AS.gen[0x147C3], 0x147C3, objptr_lookup_emit.spans, "__idio_87c3"),
+  });
+const AS=module.exports;
