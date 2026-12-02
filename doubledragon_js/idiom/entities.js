@@ -83,9 +83,24 @@ const object_script_engine = {
   doc: "对象脚本流解释：opcode 分派 4 条件子程，C=1 短路；stride4 扫查+脚本流基址表切换。",
 };
 
+// 近身命中检测（$B276，$B26D 段落穿入；无 JSR 标签）：
+//   两段受 $04 门控的距离比较：
+//   bit1 段：Δ=($0E:$0F)-($1D:$1E)，$B344 取绝对值；高字节非零或
+//     低字节>=$1F 则跳过，否则置 $05 bit1 并把 $19/$1A 槽号写 $03EE/$03E0；
+//   bit2 段：Δ=($23:$24)-($08:$09) 与阈值 $25，再比 ($26:$27)-($0B:$0C)
+//     与 $28，通过则置 $05 bit2 并镜像记录槽号。
+//   收尾：$05&$07==0 → SEC（无命中）否则 CLC，RTS——C=命中标志。
+//   span 内嵌辅助子程 $B344（对 $29:$2A 取二补绝对值，RTS）。
+const proximity_hit_detect = {
+  name: "proximity_hit_detect",
+  entryPhys: 0x0b276,
+  spans: [[0x0b276, 0x0b35a]],
+  doc: "双段门控距离比较（绝对值子程 $B344），命中置 $05 bit1/bit2 并记槽号，C=命中。",
+};
+
 module.exports = makeDomain("entities",
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
-   player_cmd_dispatch, object_script_engine],
+   player_cmd_dispatch, object_script_engine, proximity_hit_detect],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -95,5 +110,6 @@ module.exports = makeDomain("entities",
     0x1e7b4: makeShell(()=>D.gen[0x1e7b4], 0x1e7b4, collect_sort_entities.spans, "__idio_e7b4"),
     0x14832: makeShell(()=>D.gen[0x14832], 0x14832, player_cmd_dispatch.spans, "__idio_8832"),
     0x1077b: makeShell(()=>D.gen[0x1077b], 0x1077b, object_script_engine.spans, "__idio_877b"),
+    0x0b276: makeShell(()=>D.gen[0x0b276], 0x0b276, proximity_hit_detect.spans, "__idio_b276"),
   });
 const D=module.exports;

@@ -716138,9 +716138,24 @@ const object_script_engine = {
   doc: "对象脚本流解释：opcode 分派 4 条件子程，C=1 短路；stride4 扫查+脚本流基址表切换。",
 };
 
+// 近身命中检测（$B276，$B26D 段落穿入；无 JSR 标签）：
+//   两段受 $04 门控的距离比较：
+//   bit1 段：Δ=($0E:$0F)-($1D:$1E)，$B344 取绝对值；高字节非零或
+//     低字节>=$1F 则跳过，否则置 $05 bit1 并把 $19/$1A 槽号写 $03EE/$03E0；
+//   bit2 段：Δ=($23:$24)-($08:$09) 与阈值 $25，再比 ($26:$27)-($0B:$0C)
+//     与 $28，通过则置 $05 bit2 并镜像记录槽号。
+//   收尾：$05&$07==0 → SEC（无命中）否则 CLC，RTS——C=命中标志。
+//   span 内嵌辅助子程 $B344（对 $29:$2A 取二补绝对值，RTS）。
+const proximity_hit_detect = {
+  name: "proximity_hit_detect",
+  entryPhys: 0x0b276,
+  spans: [[0x0b276, 0x0b35a]],
+  doc: "双段门控距离比较（绝对值子程 $B344），命中置 $05 bit1/bit2 并记槽号，C=命中。",
+};
+
 module.exports = makeDomain("entities",
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
-   player_cmd_dispatch, object_script_engine],
+   player_cmd_dispatch, object_script_engine, proximity_hit_detect],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -716150,6 +716165,7 @@ module.exports = makeDomain("entities",
     0x1e7b4: makeShell(()=>D.gen[0x1e7b4], 0x1e7b4, collect_sort_entities.spans, "__idio_e7b4"),
     0x14832: makeShell(()=>D.gen[0x14832], 0x14832, player_cmd_dispatch.spans, "__idio_8832"),
     0x1077b: makeShell(()=>D.gen[0x1077b], 0x1077b, object_script_engine.spans, "__idio_877b"),
+    0x0b276: makeShell(()=>D.gen[0x0b276], 0x0b276, proximity_hit_detect.spans, "__idio_b276"),
   });
 const D=module.exports;
 
@@ -716360,10 +716376,26 @@ const fill_y_bytes_to_d4b1 = {
   doc: "A 连写 $04B1,x 共 Y 字节（X 递增，Y=0 环绕 256），x/Y 现场留存。",
 };
 
-module.exports = makeDomain("tables", [copy32_record_to_table, fill_y_bytes_to_d4b1],
+// 槽位记录指针组计算（$869F，JSR 调用点 11 处——公共子程）：
+//   1) 状态分桶：$BF,x 依阈值 <$05→页0 / <$09→页3 / <$12→页0 / 否则页6，
+//      页号加 $19 基页后取符号表 $8716,y（负数取二补）作为 X 位移修正；
+//   2) 槽基表 $0077/$0080 + 修正（PHP/PLP 保符号做 16 位带页校正）→ $29/$2A；
+//      若结果为负 → $29/$2A 清零；
+//   3) $2B/$2C←$AD/$B6 槽表：默认直取；当 $3C,x bit2 清零且 $4A,x&$C0==$80
+//      时 $2B/$2C←$AD,x+2（带进位）——"下一记录"视差变体；
+//   4) $2D/$2E←$92/$9B 槽表。RTS。
+const slot_record_ptrs = {
+  name: "slot_record_ptrs",
+  entryPhys: 0x1069f,
+  spans: [[0x1069f, 0x10716]],
+  doc: "槽X→记录指针组 $29/$2A（状态分桶+符号修正表）与 $2B/$2C（+2 视差变体）、$2D/$2E。",
+};
+
+module.exports = makeDomain("tables", [copy32_record_to_table, fill_y_bytes_to_d4b1, slot_record_ptrs],
   {
     0xac83: makeShell(()=>TB.gen[0xac83], 0xac83, copy32_record_to_table.spans, "__idio_ac83"),
     0xac7b: makeShell(()=>TB.gen[0xac7b], 0xac7b, fill_y_bytes_to_d4b1.spans, "__idio_ac7b"),
+    0x1069f: makeShell(()=>TB.gen[0x1069f], 0x1069f, slot_record_ptrs.spans, "__idio_869f"),
   });
 const TB=module.exports;
 

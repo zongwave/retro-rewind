@@ -23,9 +23,25 @@ const fill_y_bytes_to_d4b1 = {
   doc: "A 连写 $04B1,x 共 Y 字节（X 递增，Y=0 环绕 256），x/Y 现场留存。",
 };
 
-module.exports = makeDomain("tables", [copy32_record_to_table, fill_y_bytes_to_d4b1],
+// 槽位记录指针组计算（$869F，JSR 调用点 11 处——公共子程）：
+//   1) 状态分桶：$BF,x 依阈值 <$05→页0 / <$09→页3 / <$12→页0 / 否则页6，
+//      页号加 $19 基页后取符号表 $8716,y（负数取二补）作为 X 位移修正；
+//   2) 槽基表 $0077/$0080 + 修正（PHP/PLP 保符号做 16 位带页校正）→ $29/$2A；
+//      若结果为负 → $29/$2A 清零；
+//   3) $2B/$2C←$AD/$B6 槽表：默认直取；当 $3C,x bit2 清零且 $4A,x&$C0==$80
+//      时 $2B/$2C←$AD,x+2（带进位）——"下一记录"视差变体；
+//   4) $2D/$2E←$92/$9B 槽表。RTS。
+const slot_record_ptrs = {
+  name: "slot_record_ptrs",
+  entryPhys: 0x1069f,
+  spans: [[0x1069f, 0x10716]],
+  doc: "槽X→记录指针组 $29/$2A（状态分桶+符号修正表）与 $2B/$2C（+2 视差变体）、$2D/$2E。",
+};
+
+module.exports = makeDomain("tables", [copy32_record_to_table, fill_y_bytes_to_d4b1, slot_record_ptrs],
   {
     0xac83: makeShell(()=>TB.gen[0xac83], 0xac83, copy32_record_to_table.spans, "__idio_ac83"),
     0xac7b: makeShell(()=>TB.gen[0xac7b], 0xac7b, fill_y_bytes_to_d4b1.spans, "__idio_ac7b"),
+    0x1069f: makeShell(()=>TB.gen[0x1069f], 0x1069f, slot_record_ptrs.spans, "__idio_869f"),
   });
 const TB=module.exports;

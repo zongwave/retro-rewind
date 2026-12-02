@@ -138,6 +138,14 @@
   --idiom 全 PASS；bench all=19.5s（cyc 哨兵不变）；台账 DEBT 10248。
   区段榜下一批候选（$/2万帧）：$E867-$E9A6 精灵记录生产机 1.87M、
   $069F-$0779 1.3M、$B276 1.29M、$EBEC 1.24M、$FC20 $FCxx 包装群 1.15M。
+- G2 第七批 ✅（2026-12-02）：**27 例程/9 域**——tables/slot_record_ptrs
+  $869F（11 个 JSR 调用点的记录指针组公共子程：状态分桶+符号修正表+
+  视差 +2 变体）、entities/proximity_hit_detect $B276（双段门控距离命中
+  判定，C=命中标志，span 内嵌 $B344 绝对值子程）。≈2.6M 条/2万帧。
+  $E867 区段（1.87M）勘察后**暂缓**：非单例程——JMPI 命令分发器+一族
+  handler，多条尾跳去 $E9E1/$EA2E（区段外），需按 handler 族整体规划。
+  全量闸门绿（stage-1 524280 + 27 例程 103 组黑盒）；五带全 PASS；
+  bench all=20.2s（cyc 哨兵不变）；台账 DEBT 10246。
 - 生成链（改动后重跑顺序）：`tr_gen`（如需扩入口）→ `compile_prg` → `gen_romdata`
   → `build_bundle`（同步两处 bundle）→ §4 全套回归。
 - M4 ✅（2026-12-02）**零 .nes 工具链**：`tools/rom_image.js` 从 gen 表重建逐位相同 ROM
