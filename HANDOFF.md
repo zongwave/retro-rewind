@@ -12,9 +12,9 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-02 第三十五批后）
-- **277 例程/16 域**，DEBT **9641**（③通道累计划账 355 后），覆盖 h31 并集 **98.44%**（fz 98.57/lg 98.32）。
-- 分组：entities 117/hudstream 25/attrstream 24/cmdstream 18/ppu 15/banking 14/timing 11/
+## 1. 现状（2026-12-02 第三十七批后）
+- **280 例程/16 域**，DEBT **9638**（③通道累计划账 355 后），覆盖 h33 并集 ~**98.5%**（fz 98.62）。
+- 分组：entities 120/hudstream 25/attrstream 24/cmdstream 18/ppu 15/banking 14/timing 11/
   interrupts 9/recordbuf 6/camera 10/scenemode 7/conditions 5/input 5/sprites 4/math 4/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(16 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
@@ -34,6 +34,13 @@ cmdstream+3($B2BE/$B2BF 制式门/$A274 CC 对)、input+2($FDA1/$FE12)；修 $80
 attrstream+1($CEE0 列发射，早退落已证 $CF14)、cmdstream+1($B2D0 续段=28 批三向出口闭合)、
 camera+2($C160/$C3D0 视口基准差对，$C14E 帧服务 JSR 正主，CS/零落已证 $C595)、
 timing+1($EEE4 Up 翻 $35)。闸门全绿：IDIOM GATE 1045、五带 PASS、cyc 哨兵不变、smoke 264。
+
+### 37 批（280/16，DEBT 9641→**9638**）
+entities+3：bank4 $84CA 场景门正文（$0422==2&$039C 门→槽判定→$0359/$0361/$43 装载+JSR $C006
+RAM 存根；调用 $100B7；35 批 $84C9 落点即其历史汇聚位）；bank5 $829B 记录+置位尾（$8295 姊妹）；
+bank6 $88F0 脚本旗标派发（JMPI 跳表进入无静态 JSR 点；($2B),1&$C0 门→链式 JSR 已证比较器
+$8945/$8958/$8974→INC $0423 尾调 $8F18；$8943 PLA RTS 尾；16 内支界内核验）。
+闸门全绿：IDIOM GATE 1105、五带 5×PASS、cyc 74451260、smoke 280。
 
 ### 36 批（277/16 不变，DEBT 9641 不变——scenemode span 扩界批）
 scene_gate_ba70/bc14/bd41 三主帧服务门从门禁前导扩至全正文（[1ba70,1bb46)/[1bc14,1bcc9)/

@@ -716693,6 +716693,37 @@ const slot_pos_record_82a9 = {
   doc: "A+$07AC,x&$3F→$0754,x；镜像 $0798→$079C、$0794→$074C；PLA 后 BPL/落穿双出界。",
 };
 
+// —— 第三十七批（2026-12-02）：$84CA 场景门正文 / $829B 记录尾 / $88F0 脚本旗标派发 ——
+// $84CA（bank4，JSR $100B7）：$0422==2 且 $039C 非零才进入槽判定：$92,x≥$70、
+// $77,x∈[$B8,$C8)、$3C,x bit1 清零 → 置 $0359,x=1、$0361,x=7、$43,x=$58、
+// LDA#$4F JSR $C006（RAM 存根，返 $84FF）RTS。出口五支 $8502/$8506 出界派发。
+// 35 批 $84C9 RTS 落点即其门禁历史汇聚位。
+const scene_slot_init_84ca = {
+  name: "scene_slot_init_84ca",
+  entryPhys: 0x104ca,
+  spans: [[0x104ca, 0x10500]],
+  doc: "$0422==2&$039C 门；$92,x/$77,x/$3C,x 判定命中则装 $0359/$0361/$43 并 JSR $C006(#$4F)；RTS。",
+};
+// $829B（bank5）：STA $0754,x；$0728,x |= $20；INY CLC RTS——$8295 取数族
+// 的姊妹记录尾（分支进入，16.5k/2 万帧）。
+const slot_flag_settail_829b = {
+  name: "slot_flag_settail_829b",
+  entryPhys: 0x1429b,
+  spans: [[0x1429b, 0x142a9]],
+  doc: "STA $0754,x；ORA #$20 回写 $0728,x；INY CLC RTS——记录+置位尾。",
+};
+// $88F0（bank6）：脚本旗标派发（JMPI 跳表进入，无静态 JSR 点）。LDY#1 读 ($2B),y
+// PHA；&$C0==0 → $8943 PLA RTS 即出；否则按 $C0/$80|$40/$0C 组合链式 JSR 已证
+// $8945/$8958/$8974 比较器，命中 INC $0423 + 尾调 JSR $8F18 后 RTS；
+// 深链冷支落 $8943 PLA RTS。span [188f0,18945)：$8945 起为他例程入口。
+// 内部全闭合（16 支界内核验），界外仅 JSR 出归。
+const script_flag_dispatch_88f0 = {
+  name: "script_flag_dispatch_88f0",
+  entryPhys: 0x188f0,
+  spans: [[0x188f0, 0x18945]],
+  doc: "($2B),1 旗标 &\$C0 门；组合链 JSR $8945/$8958/$8974 判定，命中 INC $0423 尾调 $8F18；$8943 PLA RTS 尾。",
+};
+
 // —— 第二十三批（2026-12-02）：bank5 $8195/$8196/$8003 门族、$8298/$82A6
 // 脚本返回尾、bank2 $A2AB 槽空判定 ——
 // $8195：RTS——空操作返回入口（处理器表直 JSR；$8190 冷段 STA $07F3 落穿
@@ -717043,6 +717074,7 @@ module.exports = makeDomain("entities",
    slot_sign_pack_a22d,
    slot_pair_match_8990, slot_advance_flag_89a1, slot_match_advance_896a, slot7_exit_rts_a318,
    rts_lander_84c9, slot_pos_record_82a9,
+   scene_slot_init_84ca, slot_flag_settail_829b, script_flag_dispatch_88f0,
    noop_rts_8195, slot_flag_gate_8196, slot_gate_trampoline_8003,
    ret_iny_sec_8298, ret_iny_clc_82a6, slot_empty_gate_a2ab,
    clear_high_bits_8500, slot_flag_reset_85ab, screenoff_records_e7a2,
@@ -717133,6 +717165,9 @@ module.exports = makeDomain("entities",
     0x0a318: makeShell(()=>D.gen[0x0a318], 0x0a318, slot7_exit_rts_a318.spans, "__idio_a318"),
     0x104c9: makeShell(()=>D.gen[0x104c9], 0x104c9, rts_lander_84c9.spans, "__idio_84c9"),
     0x142a9: makeShell(()=>D.gen[0x142a9], 0x142a9, slot_pos_record_82a9.spans, "__idio_82a9"),
+    0x104ca: makeShell(()=>D.gen[0x104ca], 0x104ca, scene_slot_init_84ca.spans, "__idio_84ca"),
+    0x1429b: makeShell(()=>D.gen[0x1429b], 0x1429b, slot_flag_settail_829b.spans, "__idio_829b"),
+    0x188f0: makeShell(()=>D.gen[0x188f0], 0x188f0, script_flag_dispatch_88f0.spans, "__idio_88f0"),
     0x0a310: makeShell(()=>D.gen[0x0a310], 0x0a310, slot7_loop_tail_a310.spans, "__idio_a310"),
     0x14195: makeShell(()=>D.gen[0x14195], 0x14195, noop_rts_8195.spans, "__idio_8195"),
     0x14196: makeShell(()=>D.gen[0x14196], 0x14196, slot_flag_gate_8196.spans, "__idio_8196"),
