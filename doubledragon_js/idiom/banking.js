@@ -141,6 +141,16 @@ const mmc3_r6_latch2_gated_fefd = {
 
 // ---- 40 批 ----
 // $C00C：far 调用跳板 JMP $FCB0（JSR $100b1 bank4 脚本站点击）。
+
+// $C006：bank7 $C000 跳表第 2 项——JMP $FC20 尾调已证 far_wrap_bank5_8000_w7ff
+// （bank4 脚本站点 JSR $C006@log$80b1→phys$100b1 热 5646×/2 万帧；其余 xrefs
+// 命中为跨窗口假位/别名）。$C009 兄弟项 JMP $FEFD 属未证带，不随本批。
+const far_jump_bank5_c006 = {
+  name: "far_jump_bank5_c006",
+  entryPhys: 0x1c006,
+  spans: [[0x1c006, 0x1c009]],
+  doc: "JMP $FC20——$C000 跳表项，尾调 bank5 远包装 far_wrap_bank5_8000_w7ff。",
+};
 const far_thunk_c00c = {
   name: "far_thunk_c00c",
   entryPhys: 0x1c00c,
@@ -196,7 +206,7 @@ module.exports = makeDomain("banking", [far_rts_bridge, far_call_epilogue,
   far_wrap_bank4_8003, far_wrap_bank4_8006_x, far_wrap_bank2_8003,
   far_wrap_bank4_8000, far_wrap_bank2_8006, far_wrap_bank6_abb0,
   mmc3_commit_ec6c, far_vector_trampoline_8081, far_dispatch_8825,
-  mmc3_r6_latch4_fec4, mmc3_r6_latch2_gated_fefd, far_thunk_c00c,
+  mmc3_r6_latch4_fec4, mmc3_r6_latch2_gated_fefd, far_thunk_c00c, far_jump_bank5_c006,
   bank2_tramp_stage_8000, bank2_tramp_sched_8003, bank2_tramp_a800_8006,
   bank4_tramp_scrolltick_8000, bank4_tramp_scenegate_8003, bank4_tramp_bec7_8006],
   {
@@ -217,6 +227,7 @@ module.exports = makeDomain("banking", [far_rts_bridge, far_call_epilogue,
     0x1fec4: makeShell(()=>BK.gen[0x1fec4], 0x1fec4, mmc3_r6_latch4_fec4.spans, "__idio_fec4"),
     0x1fefd: makeShell(()=>BK.gen[0x1fefd], 0x1fefd, mmc3_r6_latch2_gated_fefd.spans, "__idio_fefd"),
     0x1c00c: makeShell(()=>BK.gen[0x1c00c], 0x1c00c, far_thunk_c00c.spans, "__idio_c00c"),
+    0x1c006: makeShell(()=>BK.gen[0x1c006], 0x1c006, far_jump_bank5_c006.spans, "__idio_c006"),
     0x08000: makeShell(()=>BK.gen[0x08000], 0x08000, bank2_tramp_stage_8000.spans, "__idio_b2_8000"),
     0x08003: makeShell(()=>BK.gen[0x08003], 0x08003, bank2_tramp_sched_8003.spans, "__idio_b2_8003"),
     0x08006: makeShell(()=>BK.gen[0x08006], 0x08006, bank2_tramp_a800_8006.spans, "__idio_b2_8006"),

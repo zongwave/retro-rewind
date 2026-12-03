@@ -61,10 +61,30 @@ const record_space_trampoline_c000 = {
   doc: "JMP $E2E6——$C000 跳转表项，尾调用空间检查（两万帧约 5.6 万次）。",
 };
 
+
+// —— 第五十七批（2026-12-03）：dock C 窗口 $C020 滚动记录初始化主环 ——
+// $C020：boot/滚动记录初始化主环（入口=已证宿主 JSR $C020@phys$1ee8a；宿主
+// log$EE73-EE93 属 execun 未证 boot 一次性路径，注记项）。$05BB/$05BC 游标清零
+// + $0644-$0653 四组×Y 清零；$0480-$0483/$0643/$065D/$065E/$037A 同值装载；
+// $BFFF 与 $00D0-$00D3 视口五连压栈，$00D0 &=#$F8 后拷 $29-$2C，JSR 已证 $C8AD
+// 取脚本记录 ($29),Y 五项→$049C-$049F+尾项，JSR 已证 $FEC4；双记录零查
+// →JSR $CD20+JMP $C11A 还原尾；否则关显示 $2001，$00D8-$00DB 视口推进 +
+// JSR 已证 $C14E frame_service 主循环；$C0F2/$C109 两处 JSR 已证 $C670
+// ([0x1c670,0x1c7e5))；尾 $C114 LDA #$18 ORA $E8，5×PLA 还原 $00D0-$00D3，
+// JSR 已证 $FF2D far 返回。
+const boot_scroll_init_c020 = {
+  name: "boot_scroll_init_c020",
+  entryPhys: 0x1c020,
+  spans: [[0x1c020, 0x1c14e]],
+  doc: "滚动记录初始化主环：$05BB/$05BC 与 $0644-$0653 清零、六地址同值装载、"
+      + "视口五连压栈、脚本记录→$049C-$049F、$00D8-$00DB 推进循环 JSR $C14E/$C670，"
+      + "尾 5×PLA 还原 + JSR $FF2D；两路出 span 经 $CD20/$C11A。",
+};
+
 module.exports = makeDomain("recordbuf",
   [ppu_palette_fill_e214, record_write_stage_e247, record_write_tileset_e296,
    record_abort_rts_e2e5, record_space_check_e2e6,
-   record_space_trampoline_c000],
+   record_space_trampoline_c000, boot_scroll_init_c020],
   {
     0x1e214: makeShell(()=>R.gen[0x1e214], 0x1e214, ppu_palette_fill_e214.spans, "__idio_e214"),
     0x1e247: makeShell(()=>R.gen[0x1e247], 0x1e247, record_write_stage_e247.spans, "__idio_e247"),
@@ -72,5 +92,6 @@ module.exports = makeDomain("recordbuf",
     0x1e2e5: makeShell(()=>R.gen[0x1e2e5], 0x1e2e5, record_abort_rts_e2e5.spans, "__idio_e2e5"),
     0x1e2e6: makeShell(()=>R.gen[0x1e2e6], 0x1e2e6, record_space_check_e2e6.spans, "__idio_e2e6"),
     0x1c000: makeShell(()=>R.gen[0x1c000], 0x1c000, record_space_trampoline_c000.spans, "__idio_c000"),
+    0x1c020: makeShell(()=>R.gen[0x1c020], 0x1c020, boot_scroll_init_c020.spans, "__idio_c020"),
   });
 const R=module.exports;

@@ -157,12 +157,46 @@ const cam_slot_limit_clamp_dbe9 = {
   doc: "两组 (坐标+增量)−$D2 取反成候选差，X=2 起按 #$60/#$50 与 $FA,x 折算槽号；出口落穿已证 $DC3E。",
 };
 
+
+// —— 第五十七批（2026-12-03）：dock C 窗口 $C000 页记录族三连 + $C006 跳板 ——
+// $C191：相机前进记录装载对（入口=已证 cam_x_base_gate_c160 span 尾 $C18C BCC
+// 正径，2 万帧 64 次）。$1A 负或 CC 走正向：$29:$2A/$2F:$30←$00D8:$00D9 快照、
+// $00D8:$00D9+=8、$1A←$00D8、$2A/$30+=1；BMI 负向：同快照、$00D8:$00D9−=8。
+// 两路汇 $C1D9：$2B:$2C←$00DA:$00DB−$11(=$EF+$00 借位形)，JSR 已证 $C8AD，
+// 记录 ($29),X 第 #$04 项→$048F、第 #$05 项与 $049C 比较，相等 $C213 出 span，
+// 否则写 $049C-$049F 四字节并 JSR 已证 $FEC4（span 止 $C213，由同批
+// scroll_record_tail_c213 接应，链式带内证据）。
+const cam_advance_record_c191 = {
+  name: "cam_advance_record_c191",
+  entryPhys: 0x1c191,
+  spans: [[0x1c191, 0x1c213]],
+  doc: "相机前进记录装载：$1A 符号选向，视口 $00D8:$00D9 ±8 并快照 $29:$2A/$2F:$30，"
+      + "JSR $C8AD；记录项→$048F 与 $049C 脏比较，不等写 $049C-$049F JSR $FEC4，相等转 $C213。",
+};
+// $C213：$C191 的记录尾续段（入口=$C1F9 beq $C213 与 $C210 JSR $FEC4 落穿，
+// 两入口均在 C191 span 带内）。$2B:$2C←$00DA:$00DB，JSR 已证 $C394 行几何；
+// $1A LSR×3；$05 bit0 选表偏置（Y=$04 或 $04+$1E）入 $C234：$C871/$C835,Y 加
+// 基址成 $2B:$2C，四字节头 lo/hi/#$04/$27 写 $04B1,X，JSR 已证 $FF2D；内环
+// $C273 JSR 已证 $C326 attr 合并 + ($2B),X 逐字节拷贝（dec $27 回边）；
+// $C2A0 $28 非零续 $C2A5 二段（$29:$2A←$2F:$30、$2B:$2C←$00DA:$00DB、JSR $C8AD、
+// $05 bit0 选 #$3B/#$1D 表项重发 4 字节头，$C2FD 环 JSR $C326 拷贝 dec $28）；
+// $28 零经 JMP 已证 $C325 RTS。尾 $C322 stx $05BC 写回游标落穿 rts_lander_c325。
+// 热 $C27E（$C326 返点）6111 次/2 万帧。
+const scroll_record_tail_c213 = {
+  name: "scroll_record_tail_c213",
+  entryPhys: 0x1c213,
+  spans: [[0x1c213, 0x1c325]],
+  doc: "$C191 记录尾续段：$C394 行几何 + $05 bit0 选表偏置，$04B1 四字节头+按 $27/$28 "
+      + "计数经 $C326 拷串两段；$C2A0 零汇 $C325 RTS；尾 stx $05BC 落穿 $C325。",
+};
+
 module.exports = makeDomain("camera", [camera_scroll_metrics, scroll_commit_d96d,
   cam_follow_delta_de34, pop_rts_dea5, cam_x_base_gate_c160, cam_y_base_gate_c3d0,
   cam_view_bounds_clamp_dd8d, cam_pair_cond_clamp_dd0b,
   rts_lander_c325, x_half_to_y_dc3e,
   cam_entity_screen_delta_db3a, cam_target_accumulate_db62,
-  negate16_fc_fd_dba3, cam_delta_slot_scan_dbb5, cam_slot_limit_clamp_dbe9],
+  negate16_fc_fd_dba3, cam_delta_slot_scan_dbb5, cam_slot_limit_clamp_dbe9,
+  cam_advance_record_c191, scroll_record_tail_c213],
   {
     0x1deda: makeShell(()=>CM.gen[0x1deda], 0x1deda, camera_scroll_metrics.spans, "__idio_deda"),
     0x1d96d: makeShell(()=>CM.gen[0x1d96d], 0x1d96d, scroll_commit_d96d.spans, "__idio_d96d"),
@@ -179,5 +213,7 @@ module.exports = makeDomain("camera", [camera_scroll_metrics, scroll_commit_d96d
     0x1dba3: makeShell(()=>CM.gen[0x1dba3], 0x1dba3, negate16_fc_fd_dba3.spans, "__idio_dba3"),
     0x1dbb5: makeShell(()=>CM.gen[0x1dbb5], 0x1dbb5, cam_delta_slot_scan_dbb5.spans, "__idio_dbb5"),
     0x1dbe9: makeShell(()=>CM.gen[0x1dbe9], 0x1dbe9, cam_slot_limit_clamp_dbe9.spans, "__idio_dbe9"),
+    0x1c191: makeShell(()=>CM.gen[0x1c191], 0x1c191, cam_advance_record_c191.spans, "__idio_c191"),
+    0x1c213: makeShell(()=>CM.gen[0x1c213], 0x1c213, scroll_record_tail_c213.spans, "__idio_c213"),
   });
 const CM=module.exports;

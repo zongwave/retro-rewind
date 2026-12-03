@@ -1037,4 +1037,20 @@
 #   PROVEN state_clear_a926                 $A926       phys$12926           idiom/entities.js
 #   STATIC-DATA TB851      TBL      win$a851 14B 7W    行为向量跳表 [读 $A844/$A849 装载→jmpi $A84E(behav_jmpi_dispatch)；落点全落本批 span；划块 0x12851(窗至 $A85F；0x12852 旧 LA852 段 superseded)]
 #   STATIC-DATA VA97E      TBL      win$a97e 22B 12W   主行为向量表 [$A971/$A976 索引读(gate11_ladder_dispatch_a92f 热 2106×，fz20k vec0×1016/vec1×343)；vec0-$A994/vec1-$AA18/vec2-$AB16/vec3-$AF3A/vec4-$AF5C/vec5-$AFEF(未证注记)/vec6-$B0B5/vec7-$B0FE/vec8-$B13C/vec9-$B18C/vec10-11-$B18D/$B18D+1；划块 0x1297f/0x12993($A993 尾字节，0x12994=behave_main_a994 入口不划)]
-DEBT REMAINING 6936-blocks PENDING-G2   # 已划掉 504 例程 + 389 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块；五十六批 2 表，见上)（entities 309 + timing 13 + sprites 4 + math 4 + tables 3 + banking 23 + input 6 + ppu 17 + camera 15 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 21，见上；分组按模块实测）
+# ---- 五十七批 PROVEN（dock C 窗口 phys$1c000-0x1c325=log$C000-$C325 页记录族：boot 初始化主环 + 相机前进记录对 + $C006 跳板，划 217 块/286 指令）----
+#   入口：boot_scroll_init_c020=已证宿主 JSR $C020@phys$1ee8a（宿主 log$EE73-EE93 属 execun 未证区
+#   $1ee28-$1f092，boot 一次性路径，注记项；boot 带 1× 转移实测）；cam_advance_record_c191=已证
+#   cam_x_base_gate_c160 span 尾 $C18C BCC（fzl 热 64×/2 万帧）；scroll_record_tail_c213=C191 带内链式
+#   $C1F9 beq $C213 + $C210 JSR $FEC4 落穿双入口，二段 $C2A5 入口=span 内 $C2A0 bne（disph 确认）；
+#   far_jump_bank5_c006=bank4 脚本站点 JSR $C006（log$80b1→phys$100b1 热 5646×）。
+#   cam_advance_record_c191 span 由旧界 0x1c1bf 延至 0x1c213，吸收二十九批 cam_x_base_gate_c160
+#   关联带遗留未划 18 块（0x1c1ca-0x1c1f9，含 $C1F9 beq 入口块）。
+#   被调已证：$C8AD/$FEC4/$FF2D/$C14E frame_service/$C670([0x1c670,0x1c7e5))/$C394 tile_row_geometry/
+#   $C326 attr_shadow_merge/$C325 rts_lander。外部调用透明注记：JSR $CD20 属未证带 phys$1cd20-$1ced6
+#   （批58 候选），出 span 派发。假位注记：JSR $C006 其余命中 phys$803c/8041/8363… 为跨窗口假位/
+#   dock 别名；$C003/$C009 兄弟跳板项（JMP $D652/$FEFD）属未证带不随本批。热 $C27E($C326 返点) 6111×。
+#   PROVEN boot_scroll_init_c020            $C020       phys$1c020           idiom/recordbuf.js
+#   PROVEN cam_advance_record_c191          $C191       phys$1c191           idiom/camera.js
+#   PROVEN scroll_record_tail_c213          $C213       phys$1c213           idiom/camera.js
+#   PROVEN far_jump_bank5_c006              $C006       phys$1c006           idiom/banking.js
+DEBT REMAINING 6719-blocks PENDING-G2   # 已划掉 508 例程 + 389 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块；五十六批 2 表，见上；五十七批为例程批无表，见上)（entities 309 + timing 13 + sprites 4 + math 4 + tables 3 + banking 24 + input 6 + ppu 17 + camera 17 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 7 + scenemode 21，见上；分组按模块实测）

@@ -14,8 +14,8 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-03 第五十六批后）
-- **504 例程/16 域**，DEBT **6936**（③通道累计划账 355 后；execun/cold 细分待下次 static_reach 刷新）。
+## 1. 现状（2026-12-03 第五十七批后）
+- **508 例程/16 域**，DEBT **6719**（③通道累计划账 355 后；execun/cold 细分待下次 static_reach 刷新）。
   覆盖 h41（51 批后复测）并集 **99.19%**，单带 fz 97.65/scr 98.01/boot 99.36/lg 99.37/fzl 99.47——
   ①覆盖线 ≥99% 已过线并保持；未覆盖 426.3 万(h41)，其中 $FCE1 自旋 246.7 万永久否决 ⇒ 可达天花板 99.66%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
@@ -27,7 +27,7 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
   bank4 $8560-$85AA 1.8 万(4，碎区速收——53 批已收编)（bank5 $83BB-$84CA 10.9 万已于 49 批收编；
   更早的 bank4 $83BB-$84CA 榜项系旧图误标，实为本区）
   ——$FCE1 自旋 127.7 万永久否决，剩余约 80 万散在 259 个 ≥1000 热的 run 里。
-- 分组：entities 309/attrstream 26/hudstream 25/cmdstream 18/ppu 17/banking 23/camera 15/scenemode 21/timing 13/interrupts 9/recordbuf 6/conditions 5/input 6/math 4/sprites 4/tables 3。
+- 分组：entities 309/attrstream 26/hudstream 25/cmdstream 18/ppu 17/banking 24/camera 17/scenemode 21/timing 13/interrupts 9/recordbuf 7/conditions 5/input 6/math 4/sprites 4/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(16 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/rom-rewind@main（SSH push 后 ls-remote 校验）。
@@ -61,6 +61,30 @@ attrstream+1($CEE0 列发射，早退落已证 $CF14)、cmdstream+1($B2D0 续段
 camera+2($C160/$C3D0 视口基准差对，$C14E 帧服务 JSR 正主，CS/零落已证 $C595)、
 timing+1($EEE4 Up 翻 $35)。闸门全绿：IDIOM GATE 1045、五带 PASS、cyc 哨兵不变、smoke 264。
 
+### 57 批（508/16，DEBT 6936→**6719**，划 217 块/286 指令）
+dock C 窗口 phys$1c000-0x1c325=log$C000-$C325 页记录族 4 例程(recordbuf+1/camera+2/banking+1)。
+入口：boot_scroll_init_c020=已证宿主 JSR $C020@phys$1ee8a(宿主 log$EE73-EE93 属 execun 未证区
+$1ee28-$1f092，boot 一次性路径注记，boot 带 1× 转移实测)；cam_advance_record_c191=已证
+cam_x_base_gate_c160 span 尾 $C18C BCC(64×/2 万帧)，span 由旧界 0x1c1bf 延至 0x1c213 吸收 29 批
+遗留 18 块(0x1c1ca-0x1c1f9 含 $C1F9 入口块)；scroll_record_tail_c213=带内链式 $C1F9 beq +
+$C210 JSR $FEC4 落穿双入口，二段 $C2A5 入口=span 内 $C2A0 bne(disph 确认)；far_jump_bank5_c006=
+bank4 脚本站点 JSR $C006(log$80b1→phys$100b1 热 5646×；其余 JSR $C006 命中为跨窗口假位)。
+被调全已证 $C8AD/$FEC4/$FF2D/$C14E/$C670/$C394/$C326/$C325；JSR $CD20 出 span 外部调用透明注记
+(58 批候选带)。热 $C27E($C326 返点) 6111×。闸门全绿：stage1 131072/0、IDIOM GATE 2016(=2000+4×4)、
+五带 5×PASS+5×PASS(compiled+idiom) 帧缓冲 0px、cyc 74451263、compile_diff 600 无分歧、bundle
+27159037B、smoke 508 双跑；span 零新增重叠(基线 4 不变)。
+
+### 热榜勘正（57 批，重要——此前多批榜项受 dock 别名污染）
+disph p2log 对 phys$1xxxx+ 用 bank&1?$A000:$8000 公式错标 log：phys$1c000-0x1dfff 是 $C/$D 窗口
+dock、phys$1e000-0x1ffff 是 $E/$F 窗口 dock。旧热榜"bank2 $8542-$9DB9 6.8 万/bank2 $AE9D-$B273/
+bank2 $A329-$A718"与"bank6/bank7 $C/$D 项"均为 dock 别名误标——**bank2 物理区(0x4000-0x5fff)
+五带热=0，彻底勿碰**；phys$14xxx 热实为 bank5 的 $C000 窗口镜像。热图格式纪律：static_reach/hotreg
+要吃 Float64(2MB)，/tmp 旧 h41 Uint32(1MB) 喂入会静默半读，必须 hotmap.js 重生成。
+勘正后真·actionable execun 热区榜(Float64 h41)：**$1f366-$1f70f 18.9 万(233 块)**/$1cd20-$1ced6
+13.8 万(151，$1CF14 回跳多)/$1d6d0-$1d881 11.9 万(136，$D83E 已证、$1eda2→$D6D0 4816×)/
+$1c006-$1c2a2 8.9 万(57 批已收编)/$186fd-$18781 8.3 万(乱析区勿入)/$a22b-$a38f 7.1 万(62)/
+$1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
+
 ### 56 批（504/16，DEBT 6972→**6936**，划 36 块/194 指令）
 bank4 缝区 log$A7A7-$A92F(phys$127a7-$1292f)+$A97E 跳表：行为派发族 8 例程(全 entities，
 301→309；例程 34 块/175 条)+跳表 2 段(2 块/19 条)。入口全为已证调用者边——pair_flag_sink_
@@ -73,9 +97,10 @@ s1/s2/s3/s5/f1 全 0 转移——沿用五十三批 pair_relay_b432"两带全冷
 behav_typestream_load_b126/engage_state_net_b716。跳表 TB851 7W(读 $A844/$A849→jmpi $A84E，
 落点全落本批 span 自洽)+VA97E 12W(gate11 索引读，热 2106×；vec5→$AFEF 落 $B000 窗未证区注记)。
 假位注记：JSR/JMP $A904 命中 phys$1256a/$13354 与 bank5/6/7 命中均跨操作数假位/dock 别名。
-LA852 旧 heuristic 条目加 superseded 注记不减账。57 批候选：bank2 $8542-$9DB9 6.8 万(610)/
-bank7 $D6D0-$D83D 5.9 万(137)/bank6 $8B12-$92AD 5.6 万(182)/bank7 $C191-$C322 5.4 万(118)/
-bank6 $92F7-$98E3 4.3 万(247，收编后可补 prop_anchor far_wrap 注记)。
+LA852 旧 heuristic 条目加 superseded 注记不减账。57 批候选(当时口径)中 bank7 $C191-$C322 已由
+57 批收编；bank2 $8542-$9DB9 经查系 dock 别名误标(见"热榜勘正")勿碰。58 批候选(勘正热榜)：
+$1f366-$1f70f 18.9 万(233，前驱含已证 JSR $EC74→$F5E0 19630×)/$1cd20-$1ced6 13.8 万(151)/
+$1d6d0-$1d881 11.9 万(136)。
 
 ### 55 批（496/16，DEBT 7063→**6972**，划 91 块/195 指令）
 bank4 log$B942-$BFB4(phys$13942-$13fb4)收尾区：码少表多——prop_anchor_setup_bec7 1 例程
