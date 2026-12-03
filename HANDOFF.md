@@ -14,20 +14,20 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-03 第五十一批后）
-- **465 例程/16 域**，DEBT **7680**（③通道累计划账 355 后；execun/cold 细分待下次 static_reach 刷新）。
+## 1. 现状（2026-12-03 第五十二批后）
+- **481 例程/16 域**，DEBT **7455**（③通道累计划账 355 后；execun/cold 细分待下次 static_reach 刷新）。
   覆盖 h41（51 批后复测）并集 **99.19%**，单带 fz 97.65/scr 98.01/boot 99.36/lg 99.37/fzl 99.47——
   ①覆盖线 ≥99% 已过线并保持；未覆盖 426.3 万(h41)，其中 $FCE1 自旋 246.7 万永久否决 ⇒ 可达天花板 99.66%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
   未覆盖质量 segmap 热区 top（h40 实测，$FCE1 自旋与 $18739 乱析区勿入，其余可收编）：
-  bank4 $AF3A-$B1EF 残段(原榜 $A92F-$B1EF **11.1 万**/359 instr，$A92F-$AF3A 已于 50/51 批收编；52 批候选=主表 vec3-10 族)/bank4 $B2DD-$BFB4 **11.1 万**(500)/
+  bank4 $B2DD-$BFB4 区(50 批起榜 **11.1 万**/500 instr，$B1F2-$B2DD 已由 39/52 批收编，$B2DD 起 53 批候选)/bank4 $B2DD-$BFB4 **11.1 万**(500)/
   bank2 $8542-$9DB9 6.8 万(610)/bank7 $D6D0-$D83D 5.9 万(137)/bank6 $8B12-$92AD 5.6 万(182)/
   bank7 $C191-$C322 5.4 万(118)/bank2 $AE9D-$B273 4.3 万(255)/bank6 $92F7-$98E3 4.3 万(247)/
   bank7 $C596-$C5E4 4.0 万(37)/bank7 $CE75-$CEDF 3.2 万(47)/bank2 $A329-$A718 3.0 万(34)/
   bank4 $8560-$85AA 1.8 万(4，碎区速收)（bank5 $83BB-$84CA 10.9 万已于 49 批收编；
   更早的 bank4 $83BB-$84CA 榜项系旧图误标，实为本区）
   ——$FCE1 自旋 127.7 万永久否决，剩余约 80 万散在 259 个 ≥1000 热的 run 里。
-- 分组：entities 270/attrstream 26/hudstream 25/cmdstream 18/ppu 17/banking 23/camera 15/scenemode 21/timing 13/interrupts 9/recordbuf 6/conditions 5/input 6/math 4/sprites 4/tables 3。
+- 分组：entities 286/attrstream 26/hudstream 25/cmdstream 18/ppu 17/banking 23/camera 15/scenemode 21/timing 13/interrupts 9/recordbuf 6/conditions 5/input 6/math 4/sprites 4/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(16 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/rom-rewind@main（SSH push 后 ls-remote 校验）。
@@ -35,7 +35,7 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
   （编译+地道层空跑 2500 帧=**74451263**；与旧值 74451260 差 3 cyc 系帧边界口径，非语义漂移）。
 - 时间口径（42 批微调，41 批原估）：**①覆盖线已过（h38 单带 99.25/99.18%）**，剩余热质量
   剔掉 $FCE1 只有 228 万，散在 34 个 ≥5000 热的段里（tilescan 平铺估 3-6 例程/段）
-  ⇒ 热区全清约 **15-25 批**。真正的大头是 **DEBT 7680**：
+  ⇒ 热区全清约 **15-25 批**。真正的大头是 **DEBT 7455**：
   h41+465 根刷新实测(12-03 static_reach)：cold(五带从未执行)=**2624 块/9873 条**，replay
   口径永不可证；③静态规则已榨干(可划 350=台账存量，HOLD 仅 1)⇒ cold 清零须扩带(录制覆盖
   更多关卡/分支的 tape 把 cold 转 execun)或新增内容规则；execun(执行过未证)=**3302 块/3746
@@ -55,6 +55,32 @@ cmdstream+3($B2BE/$B2BF 制式门/$A274 CC 对)、input+2($FDA1/$FE12)；修 $80
 attrstream+1($CEE0 列发射，早退落已证 $CF14)、cmdstream+1($B2D0 续段=28 批三向出口闭合)、
 camera+2($C160/$C3D0 视口基准差对，$C14E 帧服务 JSR 正主，CS/零落已证 $C595)、
 timing+1($EEE4 Up 翻 $35)。闸门全绿：IDIOM GATE 1045、五带 PASS、cyc 哨兵不变、smoke 264。
+
+### 52 批（481/16，DEBT 7680→**7455**，划 225 块/312 指令）
+bank4 log$AF3A-$B1F1（phys$12f3a-$131f2，**上界从规划 $B1F5 勘正为 $B1F2**——$B1F2 起属 39 批
+flip_svc_b1f2）主表 vec3-vec10 配对行为 handler 族 16 例程（entities 270→286）：入口=已证
+gate11_ladder_dispatch_a92f 主行为表 $A97E（11 向量 raw 全核：vec3 $AF3A…vec10 $B18D）。
+族制式=入口 $6C,x bit7 首次锁存、低 7 位行为号。behave3_partner_hold_af3a(fz 92/lg 冷，伙伴
+$004A,y bit7 未置→落穿已证 pair_timer_aefd 尾解锁存)/behave4_pair_measure_af5c(全冷：JSR 已证
+pair_diff_triplet_b272 三对差测+无终止符线性扫表 $B364[不匹配越界读=ROM 行为勿加保护]→
+$0448,x+#$11)/rts_lander_afe2(vec4 阶段≠0 落点；51 批 pair_timer_aefd doc"含 $AFE2 中段"系
+措辞失准，正主=本例程，doc 已回改)/behave5_stage_dispatch_afef(最热 fz 583/lg 443：$047E,x
+查 $B033 子表 5 向量 JMPI；**$047E,x=39 批分类器类别 0..$0A，≥5 读 $B03D 起指令字节——JS 复刻
+须逐字节照读禁加界检查**)/sub_clear_b03d(共享解锁存，实入=三分支恒等式 63/46✔)/
+sub_countdown_b042($B04F BNE $B03D 经 raw 核=**恒取**疑点排除；$B045 有 1 次 far-RTI 落入注记)/
+sub_pflag_c0_b051/sub_ptype19_b05e(伙伴标志/型号门，热 240/193，含共享尾 $B071 JSR $B223)/
+sub_geom_band_b075(全冷，子表槽4 向量证据)/behave6_typegate_stream_b0b5(743 热，$45,x∈{$53,$54}
+伙伴判定 17 条两带零执行)/behave7_loader_flip_b0fe(64)/behav_latch_release_b116(vec6/7 共用
+解锁存尾 733)/behav_typestream_load_b126($B942 指针表载入 $45,x；静态调用 $A89A/$B0BD/$B106)/
+behave8_flip_rearm_b13c(JSR $B36A 未证门带内恒 CLC→再武装 6 条冷；$6C,x=#$83 切行为号交回
+vec3)/rts_lander_b18c(vec9 空 handler 单 RTS)/behave10_pos_compare_b18d($B1B8 BCC $B1F8 带内
+33/46 恒取⇒其后 23 条冷，predprobe 出窗不落计数口径判定)。表让位 $B033-$B03C(10B)其块已由
+32 批 LB034 划账勿重复；误标块 $AF95/$AFE7/$B089/$B0B1(指令中段)随例程吸收；未证透明
+$B36A/$B716 与表 $B364/$B942。取证=sub-agent 只读全区间报告(raw 双解码+xrefs+predprobe 复跑
+diff=0)，勘误 10 条已核 3 条入台账。
+闸门全绿 stage1 524280、IDIOM GATE 1908(=1844+16×4)、黑盒全一致、五带 5×PASS(plain 0px)+
+5×PASS(--compiled 0px)、compile_diff 600 无分歧、cyc 哨兵 74451263 零漂移、bundle 重打包
+smoke 481 双跑；span 零新增重叠(存量 2 条基线不变)。
 
 ### 51 批（465/16，DEBT 7760→**7680**，划 80 块/240 指令）
 bank4 log$AAFA-$AF3A（phys$12afa-$12f3a）双人配对（slot X 与 X^1）行为状态机族 13 例程

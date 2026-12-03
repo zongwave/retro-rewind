@@ -2147,9 +2147,143 @@ const pair_timer_aefd = {
   spans: [[0x12efd, 0x12f3a]],
   doc: "配对计时状态机(子表 vec8，冷)：$0472,x≠0→尾；=0：差 $0474/$0476-($79/$82,x)：BCC→JSR $B260(未证)+JSR "
       + "$B23C(未证)否则 JSR 已证 $B230；差 lo<$8→$45,x=8、$0311,x=0、INC，否则 RTS；尾 $AF31：$4C,x 负→RTS 否则 "
-      + "$6C,x=0。含 $AFE2 中段($45,x&$7F==0→$6C,x=0，主表 vec4 $AF72 跳入=下批)。",
+      + "$6C,x=0。$AFE2 中段语义=五十二批 rts_lander_afe2(不在本 span，主表 vec4 $AF72 跳入)。",
 };
 
+// —— 第五十二批（2026-12-03）：bank4 phys$12f3a-$131f2 主表 vec3-vec10 配对行为 handler 族 16 例程 ——
+// 主表 ph$1297E 11 向量 raw：94a9|18aa|16ab|3aaf|5caf|efaf|b5b0|feb0|3cb1|8cb1|8db1 → vec3-$AF3A…vec10-$B18D
+// 全归本批；上界止 $B1F2(39 批 flip_svc_b1f2 前)。族制式：入口 LDA $6C,x/BMI 锁存径/ORA #$80/STA $6C,x，
+// 低 7 位=行为号(已证 gate11_ladder_dispatch_a92f $A97B JMPI)。全域 xrefs：除 $B126(←$A89A/$B0BD/$B106)
+// 外界外无静态指向本区。表让位 $B033-$B03C raw 3db0 42b0 51b0 5eb0 75b0(5 向量，仅 $B026/$B02B 两读)。
+// predprobe 口径坑：目标出窗不落计数——"分支无后继计数"=恒取而非未执行($B04F/$B1B8 等恒走据此判定)。
+const behave3_partner_hold_af3a = {
+  name: "behave3_partner_hold_af3a",
+  entryPhys: 0x12f3a,
+  spans: [[0x12f3a, 0x12f5c]],
+  doc: "主表 vec3 伙伴锁存检查：首入 $C1,x==$11→$45,x=#$44 否则 #$4B($AF48 LDA#44/$AF4A BNE 恒取) RTS；"
+      + "锁存径 $AF51 LDY $0456,x 伙伴槽→$004A,y bit7 未置→BEQ 出 span 落穿已证 pair_timer_aefd 尾 $AF35(解锁存)"
+      + "否则 RTS。入口证据=主表 vec3 向量；fz 入 92(首入 5/锁存 87，$AF35 取 4)/lg 冷；#$44 侧 $AF48-$AF4A 冷。",
+};
+const behave4_pair_measure_af5c = {
+  name: "behave4_pair_measure_af5c",
+  entryPhys: 0x12f5c,
+  spans: [[0x12f5c, 0x12fe2]],
+  doc: "主表 vec4 配对测量(两带全冷，入口证据=主表向量)：首入 $45,x=1、$0472,x=0；锁存径 $0472,x≠0→JMP 界内 "
+      + "rts_lander_afe2；LDY $0454,x JSR 已证 pair_diff_triplet_b272(三对 16 位绝对差→$2B/$2D/$29，符号→$19/$1A)；"
+      + "$2B≥4→$AF99 等待环($0373,x 负→BMI $AF81 回边；非负→$1A&1?#$80:#$00 写 $0311,x)；$29≥6→$1A bit7?"
+      + "#$C0:#$40 写 $0311,x 后 BNE $AFB0 恒走；$29<6→$AFBC：$044C,x=$0454,x、$19=$00BF,y、LDY#0 无终止符线性扫 "
+      + "$B364(raw 12 14 15 16 17 1A 6 项，不匹配则越界读进 $B36A 指令字节=ROM 行为勿加保护)命中序号→$0448,x、"
+      + "$45,x=#$11、INC $0472,x；尾 $AFB0 $1A BPL→JSR 已证 $B235 否则 $B241。$AF90/$AF97/$AFA9 BNE 恒取。",
+};
+const rts_lander_afe2 = {
+  name: "rts_lander_afe2",
+  entryPhys: 0x12fe2,
+  spans: [[0x12fe2, 0x12fef]],
+  doc: "vec4 阶段≠0 落点：$45,x&$7F==0→$6C,x=0；RTS。唯一入口=behave4 $AF72 JMP；两带全冷。"
+      + "五十批 pair_timer_aefd doc 称'含 $AFE2 中段'系措辞失准(span 不含 0x12fe2)，正主=本例程(52 批勘误②)。",
+};
+const behave5_stage_dispatch_afef = {
+  name: "behave5_stage_dispatch_afef",
+  entryPhys: 0x12fef,
+  spans: [[0x12fef, 0x13033]],
+  doc: "主表 vec5 阶段派发(本区最热 fz 583/lg 443)：首入 $047E,x<3→JSR 已证 $B223+$046C,x 负?JSR 已证 $B241:"
+      + "已证 $B235；≥3→$AFFE $046C,x 负?JSR 已证 $B248:已证 $B254+$45,x=1；锁存径 $B021 ($047E,x)*2 查 $B033 "
+      + "子表 5 向量 JMPI。$047E,x=39 批分类器 $A5EE 类别 0..$0A，≥5 时读 $B03D 起指令字节并 JMPI(ROM 事实："
+      + "JS 复刻须逐字节照读，禁加界检查)；带内仅观测类别 1/2/3。子表 JMPI 520/393→槽1×246/181、槽3×240/193、"
+      + "槽2×34/19，槽0/槽4 经表 0 入。",
+};
+const sub_clear_b03d = {
+  name: "sub_clear_b03d",
+  entryPhys: 0x1303d,
+  spans: [[0x1303d, 0x13042]],
+  doc: "子表槽0/共享解锁存落点：$6C,x=0；RTS。表槽 0 经 JMPI 零命中；实入=分支 $B04F(41+29)/$B05B(7+6)/"
+      + "$B068(15+11)(恒等式 63/46 ✔)。",
+};
+const sub_countdown_b042 = {
+  name: "sub_countdown_b042",
+  entryPhys: 0x13042,
+  spans: [[0x13042, 0x13051]],
+  doc: "子表槽1 倒计时(fz 246/lg 181)：DEC $0464,x 非零→BNE 界内跳入 sub_ptype19_b05e 共享尾 $B074 直返；"
+      + "到点 $0464,x=#$FF，LDA#$FF 置 Z=0⇒$B04F BNE $B03D 恒取(=解锁存，实测 41/41、29/29 全取，疑点排除)。"
+      + "$B045 观测 1 次 far-RTI 落入(bank7 $8C26 PLA/PLA/RTI 远返存根；全域无静态 JSR $B042)，不需额外入口。",
+};
+const sub_pflag_c0_b051 = {
+  name: "sub_pflag_c0_b051",
+  entryPhys: 0x13051,
+  spans: [[0x13051, 0x1305e]],
+  doc: "子表槽2 伙伴标志门(fz 34/lg 19)：伙伴 $004A,y&$C0≠$C0→BNE $B03D 解锁存；否则 RTS。",
+};
+const sub_ptype19_b05e = {
+  name: "sub_ptype19_b05e",
+  entryPhys: 0x1305e,
+  spans: [[0x1305e, 0x13075]],
+  doc: "子表槽3 伙伴型号门(fz 240/lg 193)：伙伴 $0043,y&$7F≠$19→$B03D 解锁存；$0458,x<$24→RTS；≥$24→"
+      + "共享尾 $B071 JSR 已证 $B223→$B074 RTS(该尾与 sub_countdown_b042 $B048 BNE 界内跳入共用)。",
+};
+const sub_geom_band_b075 = {
+  name: "sub_geom_band_b075",
+  entryPhys: 0x13075,
+  spans: [[0x13075, 0x130b5]],
+  doc: "子表槽4 几何带判定(全冷，入口证据=子表槽4 向量)：$045E,x==0→$B03D；$045A,x≥6→$B03D；$0458,x 三档："
+      + "≥$30→$B08E、<$28→$B095(二者=$046C,x 符号镜像互补 BPL/BMI 对→$0311,x=#$40/#$C0)、[$28,$30)→BCS 界内"
+      + "跳入共享尾 $B071 JSR 已证 $B223 后 RTS；尾强制 $45,x&$7F==1(否则置 1)。",
+};
+const behave6_typegate_stream_b0b5 = {
+  name: "behave6_typegate_stream_b0b5",
+  entryPhys: 0x130b5,
+  spans: [[0x130b5, 0x130fe]],
+  doc: "主表 vec6 型号门流(fz 440/lg 303)：锁存径 BMI 界内 behav_latch_release_b116；首入 JSR 界内 "
+      + "behav_typestream_load_b126 载 $45,x，仅 $45,x∈{$53,$54} 进伙伴判定 $B0CA(17 条两带零执行：带内 $45 "
+      + "从未取 $53/$54)：伙伴 $0043,y∈{$12,$19,$26} 或 $004A,y bit7 置→$45,x=#$2D，否则 $044C,x=$0456,x；"
+      + "尾 $B0F1 $046C,x 负→JSR 已证 $B23C 否则已证 $B230。$B0E9 BNE 恒取。",
+};
+const behave7_loader_flip_b0fe = {
+  name: "behave7_loader_flip_b0fe",
+  entryPhys: 0x130fe,
+  spans: [[0x130fe, 0x13116]],
+  doc: "主表 vec7(fz 32/lg 32)：制式头部锁存+JSR 界内 $B126 载 $45,x+$046C,x 负?JSR 已证 $B23C:已证 $B230；"
+      + "锁存径 BMI 界内 $B116。",
+};
+const behav_latch_release_b116 = {
+  name: "behav_latch_release_b116",
+  entryPhys: 0x13116,
+  spans: [[0x13116, 0x13126]],
+  doc: "vec6/vec7 共用解锁存尾(高频 fz 429/lg 304)：$45,x&$7F==0→$6C,x=0 且 $047A,x=0；RTS。"
+      + "入口=vec6 $B0B7/vec7 $B100 的 BMI。",
+};
+const behav_typestream_load_b126 = {
+  name: "behav_typestream_load_b126",
+  entryPhys: 0x13126,
+  spans: [[0x13126, 0x1313c]],
+  doc: "按型号取行为字节：$C1,x*2 查 $B942 指针表(出 span，第二读者 $82C5)→$29/$2A，($29), $046A,x→$45,x；RTS。"
+      + "静态调用者 3 处 $A89A(界外，带内 0 次)/$B0BD(41/29)/$B106(2/2)。",
+};
+const behave8_flip_rearm_b13c = {
+  name: "behave8_flip_rearm_b13c",
+  entryPhys: 0x1313c,
+  spans: [[0x1313c, 0x1318c]],
+  doc: "主表 vec8 翻转再武装(fz 56/lg 16)：首入 $046C,x 负?JSR 已证 $B248:已证 $B254；$C1,x==$11→$45,x=#$44 "
+      + "否则 #$01(带内恒走 #$01，#$44 侧 2 条冷)；锁存径 $B161 $0373,x 负→JSR 已证 $B21A；JSR $B36A(未证门："
+      + "SEC⟺$045A,x<8∧$0458,x<$2C∧伙伴 $004A,y&$C0==$80∧$04A5&3==0，带内 50/13 次均从 $B38E CLC 返)→BCC $B179；"
+      + "C=1 才走 $B16E 再武装块(6 条冷)：$45,x=#$4B、$6C,x=#$83 行为号切回 vec3；$B179 $045A,x≥4 或 $0458,x≥$0A"
+      + "→$6C,x=0 解锁存否则 RTS。$B15A BNE 恒取。",
+};
+const rts_lander_b18c = {
+  name: "rts_lander_b18c",
+  entryPhys: 0x1318c,
+  spans: [[0x1318c, 0x1318d]],
+  doc: "主表 vec9=空 handler(单 RTS lander，无独立块)；全冷；入口证据=主表 vec9 向量。",
+};
+const behave10_pos_compare_b18d = {
+  name: "behave10_pos_compare_b18d",
+  entryPhys: 0x1318d,
+  spans: [[0x1318d, 0x131f2]],
+  doc: "主表 vec10 位置比较(fz 33/lg 46)：首入仅置锁存位；$B195 $0373,x 负→$047A,x=#$FF、$6C,x=0、JMP 已证 "
+      + "flip_reset_gate_b203 中段 $B206(冷径 5 条，带内恒非负)；JSR $B716(未证门网，带内经 $B82F 返 C=0⇒"
+      + "BCS $B1E7 恒不取)；$4C,x&1→RTS(带内 0)；$0458,x<$047C,x→BCC 出 span 跳入已证 flip_svc_b1f2 中段 $B1F8"
+      + "(带内 33/46 恒取)⇒其后 $B1BA-$B1F1 23 条两带零执行($045A,x 分档+$046C,x 符号/位0→$0311,x=#$C0/#$40/"
+      + "#$80/#$00，尾 $046C,x 负→JSR 已证 $B241，JMP 已证 $B206)。$B1CB/$B1D2/$B1E0 BNE 恒取。",
+};
 module.exports = makeDomain("entities",
 
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
@@ -2237,7 +2371,11 @@ module.exports = makeDomain("entities",
    timer_stage3_aabf, stage3_alt_aadc,
    timer_stage4_aafa, pair_behav_init_ab16, pair_stage_loader_ab3a, pair_state0_ab5e,
    pair_state1_ac0a, pair_state2_acf2, pair_tramp_ad90, pair_dist_gate_ad93,
-   pair_state3_adcd, pair_deactivate_ae6f, pair_state5_ae78, pair_clear_aee9, pair_timer_aefd],
+   pair_state3_adcd, pair_deactivate_ae6f, pair_state5_ae78, pair_clear_aee9, pair_timer_aefd,
+   behave3_partner_hold_af3a, behave4_pair_measure_af5c, rts_lander_afe2, behave5_stage_dispatch_afef,
+   sub_clear_b03d, sub_countdown_b042, sub_pflag_c0_b051, sub_ptype19_b05e, sub_geom_band_b075,
+   behave6_typegate_stream_b0b5, behave7_loader_flip_b0fe, behav_latch_release_b116, behav_typestream_load_b126,
+   behave8_flip_rearm_b13c, rts_lander_b18c, behave10_pos_compare_b18d],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -2420,6 +2558,22 @@ module.exports = makeDomain("entities",
     0x12e78: makeShell(()=>D.gen[0x12e78], 0x12e78, pair_state5_ae78.spans, "__idio_2e78"),
     0x12ee9: makeShell(()=>D.gen[0x12ee9], 0x12ee9, pair_clear_aee9.spans, "__idio_2ee9"),
     0x12efd: makeShell(()=>D.gen[0x12efd], 0x12efd, pair_timer_aefd.spans, "__idio_2efd"),
+    0x12f3a: makeShell(()=>D.gen[0x12f3a], 0x12f3a, behave3_partner_hold_af3a.spans, "__idio_2f3a"),
+    0x12f5c: makeShell(()=>D.gen[0x12f5c], 0x12f5c, behave4_pair_measure_af5c.spans, "__idio_2f5c"),
+    0x12fe2: makeShell(()=>D.gen[0x12fe2], 0x12fe2, rts_lander_afe2.spans, "__idio_2fe2"),
+    0x12fef: makeShell(()=>D.gen[0x12fef], 0x12fef, behave5_stage_dispatch_afef.spans, "__idio_2fef"),
+    0x1303d: makeShell(()=>D.gen[0x1303d], 0x1303d, sub_clear_b03d.spans, "__idio_303d"),
+    0x13042: makeShell(()=>D.gen[0x13042], 0x13042, sub_countdown_b042.spans, "__idio_3042"),
+    0x13051: makeShell(()=>D.gen[0x13051], 0x13051, sub_pflag_c0_b051.spans, "__idio_3051"),
+    0x1305e: makeShell(()=>D.gen[0x1305e], 0x1305e, sub_ptype19_b05e.spans, "__idio_305e"),
+    0x13075: makeShell(()=>D.gen[0x13075], 0x13075, sub_geom_band_b075.spans, "__idio_3075"),
+    0x130b5: makeShell(()=>D.gen[0x130b5], 0x130b5, behave6_typegate_stream_b0b5.spans, "__idio_30b5"),
+    0x130fe: makeShell(()=>D.gen[0x130fe], 0x130fe, behave7_loader_flip_b0fe.spans, "__idio_30fe"),
+    0x13116: makeShell(()=>D.gen[0x13116], 0x13116, behav_latch_release_b116.spans, "__idio_3116"),
+    0x13126: makeShell(()=>D.gen[0x13126], 0x13126, behav_typestream_load_b126.spans, "__idio_3126"),
+    0x1313c: makeShell(()=>D.gen[0x1313c], 0x1313c, behave8_flip_rearm_b13c.spans, "__idio_313c"),
+    0x1318c: makeShell(()=>D.gen[0x1318c], 0x1318c, rts_lander_b18c.spans, "__idio_318c"),
+    0x1318d: makeShell(()=>D.gen[0x1318d], 0x1318d, behave10_pos_compare_b18d.spans, "__idio_318d"),
     0x0bf00: makeShell(()=>D.gen[0x0bf00], 0x0bf00, mode3_sched_bf00.spans, "__idio_bf00"),
     0x142cc: makeShell(()=>D.gen[0x142cc], 0x142cc, slot_flag_clamp_82cc.spans, "__idio_82cc"),
     0x142fe: makeShell(()=>D.gen[0x142fe], 0x142fe, slot_hit_flags_82fe.spans, "__idio_82fe"),

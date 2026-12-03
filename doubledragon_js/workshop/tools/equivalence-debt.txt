@@ -942,4 +942,26 @@
 #   PROVEN pair_state5_ae78            $AE78       phys$12e78           idiom/entities.js
 #   PROVEN pair_clear_aee9             $AEE9       phys$12ee9           idiom/entities.js
 #   PROVEN pair_timer_aefd             $AEFD       phys$12efd           idiom/entities.js
-DEBT REMAINING 7680-blocks PENDING-G2   # 已划掉 465 例程 + 355 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT，见上两段)（entities 270 + timing 13 + sprites 4 + math 4 + tables 3 + banking 23 + input 6 + ppu 17 + camera 15 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 21，见上；分组按模块实测）
+# ---- 五十二批 PROVEN（bank4 phys$12f3a-$131f2 主表 vec3-vec10 配对行为 handler 族 16 例程，划 225 块/312 指令）----
+#   入口=已证 gate11_ladder_dispatch_a92f 主行为表 $A97E vec3-vec10(11 向量 raw 全核)；热度 predprobe fz/lg 双带 20000 帧
+#   (vec5 1026/vec6 743/vec8 72/vec10 79/vec3 92，vec4/vec9 全冷=表向量证据式)；全域 xrefs 除 $B126(←$A89A/$B0BD/$B106)外无静态指向。
+#   表让位 $B033-$B03C(10B，raw 3db0 42b0 51b0 5eb0 75b0，5 向量)：其 blocks.json 块 0x13034 已由三十二批 LB034(R5-LOWENT) 划账，勿重复。
+#   勘误：①本区上界 $B1F2(39 批 flip_svc_b1f2 前，原规划 $B1F5 侵入其首指令)；②51 批 pair_timer_aefd doc '含 $AFE2 中段'措辞失准已改，$AFE2 正主=rts_lander_afe2；
+#   ③4 个误标块 $AF95/$AFE7/$B089/$B0B1 在指令中段，随所属例程吸收不单列。未证透明 $B36A/$B716 与表 $B364/$B942。
+#   PROVEN behave3_partner_hold_af3a      $AF3A       phys$12f3a           idiom/entities.js
+#   PROVEN behave4_pair_measure_af5c      $AF5C       phys$12f5c           idiom/entities.js
+#   PROVEN rts_lander_afe2                $AFE2       phys$12fe2           idiom/entities.js
+#   PROVEN behave5_stage_dispatch_afef    $AFEF       phys$12fef           idiom/entities.js
+#   PROVEN sub_clear_b03d                 $B03D       phys$1303d           idiom/entities.js
+#   PROVEN sub_countdown_b042             $B042       phys$13042           idiom/entities.js
+#   PROVEN sub_pflag_c0_b051              $B051       phys$13051           idiom/entities.js
+#   PROVEN sub_ptype19_b05e               $B05E       phys$1305e           idiom/entities.js
+#   PROVEN sub_geom_band_b075             $B075       phys$13075           idiom/entities.js
+#   PROVEN behave6_typegate_stream_b0b5   $B0B5       phys$130b5           idiom/entities.js
+#   PROVEN behave7_loader_flip_b0fe       $B0FE       phys$130fe           idiom/entities.js
+#   PROVEN behav_latch_release_b116       $B116       phys$13116           idiom/entities.js
+#   PROVEN behav_typestream_load_b126     $B126       phys$13126           idiom/entities.js
+#   PROVEN behave8_flip_rearm_b13c        $B13C       phys$1313c           idiom/entities.js
+#   PROVEN rts_lander_b18c                $B18C       phys$1318c           idiom/entities.js
+#   PROVEN behave10_pos_compare_b18d      $B18D       phys$1318d           idiom/entities.js
+DEBT REMAINING 7455-blocks PENDING-G2   # 已划掉 481 例程 + 355 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT，见上两段)（entities 286 + timing 13 + sprites 4 + math 4 + tables 3 + banking 23 + input 6 + ppu 17 + camera 15 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 21，见上；分组按模块实测）
