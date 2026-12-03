@@ -1,0 +1,4 @@
+vendor/
+node_modules/
+evidence/*.json
+gen/sabotage.listing.json
