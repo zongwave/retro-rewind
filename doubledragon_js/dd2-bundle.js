@@ -717915,6 +717915,113 @@ const rts_lander_82f4 = {
   doc: "单 RTS 落点：$80A0 跳表空槽(411)。尾接已证 slot_right_probe_82f5。",
 };
 
+
+// —— 第四十九批（2026-12-03）：bank5 phys$143b4-$144cb 脚本 handler 族 16 例程 ——
+// 全区为 $8317 JMPI 派发器（script_dispatch_jmpi_8317：A&=$3F 索引 $832C/$834A 双表向量
+// →$02:$03，X←$0738，INY CLC，JMPI）的 handler 体；handler 向量表在 $832C/$834A（出 span，数据）。
+// xrefs 静态 JSR/JMP 与 --pairs 字节对均零命中 ⇒ 入口=脚本 handler 向量（热槽 predprobe
+// h40/lg 窗(143b4,144cc) 实证：$84A5×3009/$83D6×2445/$8406×698/$83DF×507/$84B8×258；余 11 例程
+// =冷槽，同 47 批跳表冷入口证据式）。尾式 iny/clc|rts 对接 JMPI 远返栈对语义（27 批制式）。
+const stream_fetch_7a8_83b4 = {
+  name: "stream_fetch_7a8_83b4",
+  entryPhys: 0x143b4,
+  spans: [[0x143b4, 0x143bb]],
+  doc: "($00,x) 流字节→$07A8,x；INY RTS。冷槽（h40 窗无前驱转移）——inc_y_carry_ok_83b1 同族写梯变体。",
+};
+const stream_fetch_7a4_relay_83bb = {
+  name: "stream_fetch_7a4_relay_83bb",
+  entryPhys: 0x143bb,
+  spans: [[0x143bb, 0x143c6]],
+  doc: "流字节→$07A4,x；LDA $0794,x 带标志 JMP $827F（出 span 冷隙 $827F-$8292 未证，透明落点）。冷槽。",
+};
+const stream_fetch_7a0_83c6 = {
+  name: "stream_fetch_7a0_83c6",
+  entryPhys: 0x143c6,
+  spans: [[0x143c6, 0x143cd]],
+  doc: "流字节→$07A0,x；INY RTS。冷槽。",
+};
+const copy794_74c_flagbit7_83cd = {
+  name: "copy794_74c_flagbit7_83cd",
+  entryPhys: 0x143cd,
+  spans: [[0x143cd, 0x143d6]],
+  doc: "$074C,x←$0794,x；SEC BCS 恒走 $83DF 共享 set-bit7 尾（不经 $83D6 入口）。冷槽。",
+};
+const slot_flag_set10_83d6 = {
+  name: "slot_flag_set10_83d6",
+  entryPhys: 0x143d6,
+  spans: [[0x143d6, 0x143df]],
+  doc: "$0728,x |= #$10（置 bit4）。热：派发器直入 2445 次。",
+};
+const slot_flag_set80_83df = {
+  name: "slot_flag_set80_83df",
+  entryPhys: 0x143df,
+  spans: [[0x143df, 0x143e8]],
+  doc: "$0728,x |= #$80（置 bit7）。共享尾：派发直入 507 + $83CD/$83E8/$83F2 界内恒走跳入（571 含内部）。",
+};
+const slot_flag3_set08_83e8 = {
+  name: "slot_flag3_set08_83e8",
+  entryPhys: 0x143e8,
+  spans: [[0x143e8, 0x143f2]],
+  doc: "$0730,x |= #$08；ORA 不改 C 而派发器先 CLC ⇒ BCC $83DF 必走（尾置 bit7）。冷槽。",
+};
+const slot_flag3_clr08_83f2 = {
+  name: "slot_flag3_clr08_83f2",
+  entryPhys: 0x143f2,
+  spans: [[0x143f2, 0x143fc]],
+  doc: "$0730,x &= #$F7（清 bit3）；AND 不改 C ⇒ 同样必走 $83DF 尾。冷槽。",
+};
+const stream_fetch_pair739_83fc = {
+  name: "stream_fetch_pair739_83fc",
+  entryPhys: 0x143fc,
+  spans: [[0x143fc, 0x14406]],
+  doc: "流字节单值双写 $0739/$073A 全局对；INY RTS。冷槽（--pairs 唯一 phys$1ca95 命中判噪声）。",
+};
+const objptr_stream_load_8406 = {
+  name: "objptr_stream_load_8406",
+  entryPhys: 0x14406,
+  spans: [[0x14406, 0x1446e]],
+  doc: "objptr 装载 handler 三向：X==3→流两字节→$07EE/$07EF 且 $07DA|=#$30；(X&3)==2→INY INY 跳两字节 CLC RTS；"
+      + "余者读流字→($02)，X<4 时 ($02),0/1→$07B3,x/$07B6,x 并 X←$0738；($02),2|#$30 与 ($02),3 依 X*8 索引入 "
+      + "$07CF/$07CE；$0728,x|=#$40；栈复 Y。698 入（676 走 X≥4 径，22 界内拷贝径）。",
+};
+const objptr7ff_spawnjsr_846e = {
+  name: "objptr7ff_spawnjsr_846e",
+  entryPhys: 0x1446e,
+  spans: [[0x1446e, 0x14479]],
+  doc: "流字节→$07FF；JSR 已证 spawn_dispatch_8026；INY CLC RTS。冷槽。",
+};
+const stream_fetch_7ac_8479 = {
+  name: "stream_fetch_7ac_8479",
+  entryPhys: 0x14479,
+  spans: [[0x14479, 0x14480]],
+  doc: "流字节→$07AC,x；INY RTS。冷槽。",
+};
+const apuirqack_setbit6_8480 = {
+  name: "apuirqack_setbit6_8480",
+  entryPhys: 0x14480,
+  spans: [[0x14480, 0x1448e]],
+  doc: "LDA #$00 STA $4015（APU 中断应答）；$07FE |= #$40。冷槽。",
+};
+const objptr_wide8_set04_848e = {
+  name: "objptr_wide8_set04_848e",
+  entryPhys: 0x1448e,
+  spans: [[0x1448e, 0x144a5]],
+  doc: "X←X*8+1 读宽流字→$07CE,x；X←$0738 复位；$0728,x |= #$04；INY RTS。冷槽。",
+};
+const timer76c_gate_84a5 = {
+  name: "timer76c_gate_84a5",
+  entryPhys: 0x144a5,
+  spans: [[0x144a5, 0x144b8]],
+  doc: "$076C,x==0→流字节装载倒计时；一律 INY 消费操作数后 DEC；倒计时未尽→BNE 已证 $84CB（流指针续行），"
+      + "归零→INY INY 跳随后操作数 RTS。热：派发器直入 3009 次（2598 续行/411 归零）。",
+};
+const timer774_gate_84b8 = {
+  name: "timer774_gate_84b8",
+  entryPhys: 0x144b8,
+  spans: [[0x144b8, 0x144cb]],
+  doc: "$0774,x 同制式倒计时门（装载/DEC/未尽→已证 $84CB 续行/归零→跳操作数 RTS）。热：派发器直入 258 次。",
+};
+
 module.exports = makeDomain("entities",
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
    player_cmd_dispatch, object_script_engine, proximity_hit_detect,
@@ -717991,7 +718098,11 @@ module.exports = makeDomain("entities",
    state4_bit5_gate_8187, state4_bit2_gate_8192, state35_classifier_8199, typepos_table_81b7,
    state_write_table_81ca, typepos_mask_81df, timer80_state_gate_8207, timer40_state_gate_822d,
    window_state35_8253, typepos_jsr_stub_8283, window_state3b_8286, state4f5x_classifier_82cb,
-   rts_lander_82f4],
+   rts_lander_82f4,
+   stream_fetch_7a8_83b4, stream_fetch_7a4_relay_83bb, stream_fetch_7a0_83c6, copy794_74c_flagbit7_83cd,
+   slot_flag_set10_83d6, slot_flag_set80_83df, slot_flag3_set08_83e8, slot_flag3_clr08_83f2,
+   stream_fetch_pair739_83fc, objptr_stream_load_8406, objptr7ff_spawnjsr_846e, stream_fetch_7ac_8479,
+   apuirqack_setbit6_8480, objptr_wide8_set04_848e, timer76c_gate_84a5, timer774_gate_84b8],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -718135,6 +718246,22 @@ module.exports = makeDomain("entities",
     0x13272: makeShell(()=>D.gen[0x13272], 0x13272, pair_diff_triplet_b272.spans, "__idio_b272"),
     0x121d3: makeShell(()=>D.gen[0x121d3], 0x121d3, main_slot_scan_a1d3.spans, "__idio_a1d3"),
     0x144cd: makeShell(()=>D.gen[0x144cd], 0x144cd, stream_ptr_reload_84cd.spans, "__idio_84cd"),
+    0x143b4: makeShell(()=>D.gen[0x143b4], 0x143b4, stream_fetch_7a8_83b4.spans, "__idio_83b4"),
+    0x143bb: makeShell(()=>D.gen[0x143bb], 0x143bb, stream_fetch_7a4_relay_83bb.spans, "__idio_83bb"),
+    0x143c6: makeShell(()=>D.gen[0x143c6], 0x143c6, stream_fetch_7a0_83c6.spans, "__idio_83c6"),
+    0x143cd: makeShell(()=>D.gen[0x143cd], 0x143cd, copy794_74c_flagbit7_83cd.spans, "__idio_83cd"),
+    0x143d6: makeShell(()=>D.gen[0x143d6], 0x143d6, slot_flag_set10_83d6.spans, "__idio_83d6"),
+    0x143df: makeShell(()=>D.gen[0x143df], 0x143df, slot_flag_set80_83df.spans, "__idio_83df"),
+    0x143e8: makeShell(()=>D.gen[0x143e8], 0x143e8, slot_flag3_set08_83e8.spans, "__idio_83e8"),
+    0x143f2: makeShell(()=>D.gen[0x143f2], 0x143f2, slot_flag3_clr08_83f2.spans, "__idio_83f2"),
+    0x143fc: makeShell(()=>D.gen[0x143fc], 0x143fc, stream_fetch_pair739_83fc.spans, "__idio_83fc"),
+    0x14406: makeShell(()=>D.gen[0x14406], 0x14406, objptr_stream_load_8406.spans, "__idio_8406"),
+    0x1446e: makeShell(()=>D.gen[0x1446e], 0x1446e, objptr7ff_spawnjsr_846e.spans, "__idio_846e"),
+    0x14479: makeShell(()=>D.gen[0x14479], 0x14479, stream_fetch_7ac_8479.spans, "__idio_8479"),
+    0x14480: makeShell(()=>D.gen[0x14480], 0x14480, apuirqack_setbit6_8480.spans, "__idio_8480"),
+    0x1448e: makeShell(()=>D.gen[0x1448e], 0x1448e, objptr_wide8_set04_848e.spans, "__idio_848e"),
+    0x144a5: makeShell(()=>D.gen[0x144a5], 0x144a5, timer76c_gate_84a5.spans, "__idio_84a5"),
+    0x144b8: makeShell(()=>D.gen[0x144b8], 0x144b8, timer774_gate_84b8.spans, "__idio_84b8"),
     0x0bf00: makeShell(()=>D.gen[0x0bf00], 0x0bf00, mode3_sched_bf00.spans, "__idio_bf00"),
     0x142cc: makeShell(()=>D.gen[0x142cc], 0x142cc, slot_flag_clamp_82cc.spans, "__idio_82cc"),
     0x142fe: makeShell(()=>D.gen[0x142fe], 0x142fe, slot_hit_flags_82fe.spans, "__idio_82fe"),

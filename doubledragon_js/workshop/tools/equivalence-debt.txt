@@ -896,4 +896,21 @@
 #   PROVEN window_state3b_8286              $8286    phys$18286   idiom/entities.js
 #   PROVEN state4f5x_classifier_82cb        $82CB    phys$182cb   idiom/entities.js
 #   PROVEN rts_lander_82f4                  $82F4    phys$182f4   idiom/entities.js
-DEBT REMAINING 7979-blocks PENDING-G2   # 已划掉 426 例程 + 355 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT，见上两段)（entities 231 + timing 13 + sprites 4 + math 4 + tables 3 + banking 23 + input 6 + ppu 17 + camera 15 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 21，见上；分组按模块实测）
+# ---- 四十九批 PROVEN（bank5 phys$143b4-$144cb 脚本 handler 族 16 例程，划 88 块/114 指令）----
+#   PROVEN stream_fetch_7a8_83b4            $83B4    phys$143b4   idiom/entities.js
+#   PROVEN stream_fetch_7a4_relay_83bb      $83BB    phys$143bb   idiom/entities.js
+#   PROVEN stream_fetch_7a0_83c6            $83C6    phys$143c6   idiom/entities.js
+#   PROVEN copy794_74c_flagbit7_83cd        $83CD    phys$143cd   idiom/entities.js
+#   PROVEN slot_flag_set10_83d6             $83D6    phys$143d6   idiom/entities.js
+#   PROVEN slot_flag_set80_83df             $83DF    phys$143df   idiom/entities.js
+#   PROVEN slot_flag3_set08_83e8            $83E8    phys$143e8   idiom/entities.js
+#   PROVEN slot_flag3_clr08_83f2            $83F2    phys$143f2   idiom/entities.js
+#   PROVEN stream_fetch_pair739_83fc        $83FC    phys$143fc   idiom/entities.js
+#   PROVEN objptr_stream_load_8406          $8406    phys$14406   idiom/entities.js
+#   PROVEN objptr7ff_spawnjsr_846e          $846E    phys$1446e   idiom/entities.js
+#   PROVEN stream_fetch_7ac_8479            $8479    phys$14479   idiom/entities.js
+#   PROVEN apuirqack_setbit6_8480           $8480    phys$14480   idiom/entities.js
+#   PROVEN objptr_wide8_set04_848e          $848E    phys$1448e   idiom/entities.js
+#   PROVEN timer76c_gate_84a5               $84A5    phys$144a5   idiom/entities.js
+#   PROVEN timer774_gate_84b8               $84B8    phys$144b8   idiom/entities.js
+DEBT REMAINING 7891-blocks PENDING-G2   # 已划掉 442 例程 + 355 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT，见上两段)（entities 247 + timing 13 + sprites 4 + math 4 + tables 3 + banking 23 + input 6 + ppu 17 + camera 15 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 21，见上；分组按模块实测）
