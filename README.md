@@ -87,6 +87,21 @@
 </tr>
 </table>
 
+## 规划中 · Apple II 复刻线 🚧
+
+<table>
+<tr>
+<td width="50%">
+  <b><a href="sabotage_js/README.md">Sabotage（Apple II, 1981）· JS 复刻</a></b><br>
+  <sub>俯视导弹防御射击。已有全量人工注释反汇编清单（≈3.4K 指令，双截龙的 1/8.5），硬件面仅 11 个软开关、零磁盘 I/O；可行性已评审通过（<a href="sabotage_js/docs/FEASIBILITY.md">报告</a>），拟复用自研 6502 核 + apple2js golden 对拍。待开工。</sub>
+</td>
+<td width="50%">
+  <b><a href="swashbuckler_js/README.md">Swashbuckler（Apple II, 19xx）· 语义重建</a></b><br>
+  <sub>剑斗游戏。唯一已知镜像为半破 PO 转储（无 boot/目录，无 golden 可对拍）⇒ 定位为基于残存明文数据（Applesoft 引导链 + 说明书 + ~368 个 HGR 图形扇）的玩法级重制。取证已完成（<a href="swashbuckler_js/docs/ANALYSIS.md">报告</a>），待开工。</sub>
+</td>
+</tr>
+</table>
+
 ## 运行
 ```bash
 ./serve.sh start     # 启动本地服务（目录即 games/ 根）

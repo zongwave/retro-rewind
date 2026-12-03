@@ -1,0 +1,34 @@
+# Swashbuckler（Apple II, 19xx）· 语义重建 — 🚧 规划中
+
+一款剑斗游戏的 Apple II 磁盘镜像（planetemu 存档，`(19xx)(-)` 匿名）。**本项目定位为语义重建 / gameplay reconstruction：基于残存明文软件数据重建玩法**，而非字节级复刻。
+
+## 为什么不是字节级复刻
+
+唯一已知镜像是一张**半破的 nibble→PO 转储**（残缺盘，非加密盘）：无 DOS 3.3 卷标志、VTOC 目录碎片左移 11 字节且文件名 bit7 被剥、T13/T25 逐字节重复、整条磁道全零——**无 boot、无合法目录，AppleWin/MAME 挂载必失败 ⇒ 没有可运行的 golden 可对拍**。详见 [`docs/ANALYSIS.md`](docs/ANALYSIS.md)。
+
+## 残存材料（明文，可重建玩法）
+
+- **完整 Applesoft 引导链**（T18/S05-S08）：打字机说明书 → `BLOAD FIRSTFILE` → `BLOAD SWASHBUCKLER` → `CALL -4096`。
+- **玩法明证**：A/D 左右移动、S 转身、L/M 分高度刺击（至少三档）；敌人 PIRATES / SAMARIS / DOGS / SNAKES / SPIDERS；双分数 HUD；片头设定 1683 年西班牙海域海盗旗舰、"EN GARDE"。
+- **图形资产**：约 368 个明文 HGR 图形扇 + 124 个数据扇（全盘无 BSAVE 头，页拼装序待从装载码序列/结构指纹恢复）。
+
+## 方法论
+
+```
+残存镜像 ──解码──▶ 明文资产（HGR→精灵表、Applesoft→文本资产）
+        ──归纳──▶ 玩法规格（docs/ANALYSIS.md §1.5）
+        ──手写──▶ JS 引擎重制（原型 3-7 天量级）
+```
+
+若日后换网找到明文原盘（archive.org/IFCC 待溯源，见 ANALYSIS §3 待办），则升级为 [双截龙](../doubledragon_js/README.md) 同款编译层+对拍管线（Apple II 无 PPU/bank，对拍比 NES 更简单）。
+
+## 版权卫生
+
+原 `.po` 盘镜像与解码产物**不入本仓库**；入库的仅限分析报告与玩法规格。
+
+## 状态
+
+- [x] 镜像取证与保护类型判定（2026-12-03，[`docs/ANALYSIS.md`](docs/ANALYSIS.md) · [`docs/sector_map.txt`](docs/sector_map.txt) · [`docs/strings.txt`](docs/strings.txt)）
+- [ ] HGR 页拼装序恢复与图形资产解码
+- [ ] 玩法规格文档定稿
+- [ ] JS 重制引擎与原型
