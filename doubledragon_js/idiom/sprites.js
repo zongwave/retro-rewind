@@ -50,13 +50,55 @@ const oam_scan_wrap_c5e7 = {
   doc: "INX INY；Y&$1F≠0→$C5DB（出 span）；否则记 $05B1/$05BC JMP $C596。",
 };
 
+
+// —— 第六十二批（2026-12-03）：bank7 $D6D0-$D880 精灵流服务/清屏带 ——
+// $D6D0：精灵流时钟服务。$063F 负→RTS；jsr $E2E6(A=#$38 请求，未证带透明)BCS→RTS；
+// $063F bit0 置→$D714 递减支：$0640 负→#$30；($0640&$0F)==0→jsr $D741 重载；
+// $0640−8(SEC/SBC) BCS→RTS，下溢→$0640=#$FF+$063F|=#$80(流尽)RTS。
+// 递增支：$0640 负→0；($0640&$0F)==0→jsr $D741；$0640+8 CLC/ADC；CMP #$4F BCC→RTS，
+// 越界→$0640=#$FF|$063F|=#$80。入口=已证宿主 JSR@$EDA2(main_frame_loop，热 859-4558×/带)、
+// @$EFC9/@$F014(attract_park_loop)、@$F5CE(pump_park3_f5bc)、@$EC26(nmi_handler)
+// +未证宿主 @$FB85(实测 34-153×)；中段 $D714=带内 bne(实测 35-84×)。
+const sprite_stream_service_d6d0 = {
+  name: "sprite_stream_service_d6d0",
+  entryPhys: 0x1d6d0,
+  spans: [[0x1d6d0, 0x1d741]],
+  doc: "精灵流时钟：$063F 负/请求 BCS→RTS；bit0 选向 ±8 推进 $0640，每 #$10 对齐 jsr $D741 重载序列，越界($4F/下溢)置 $0640=#$FF+$063F|=#$80 流尽。入口=已证宿主 @$EDA2(热数千×)/@$EFC9/@$F014/@$F5CE/@$EC26+未证 @$FB85(实测)。",
+};
+// $D741：精灵序列重载。$0491=$048F；X=$048F*2 取 $E2FA,X 指针对→$29:$2A(序列正文)；
+// 头 4 字节 $04B1,X={#$3F,0,0,#$10}；16 项环：$0640==0→A=#$0F 直写；否则 A=($29),Y
+// 与 $0640 比较，A<$0640 直写，否则 A=(A&#$0F)|($0640-#$10 借位口径)写 $04B1,X；
+// X+=1/Y+=1 至 16；$05BC=X。$063F bit2 置→RTS；否则第二组：$0492=$0490、X=$0490*2
+// 取 $E360,X→$29:$2A，头 {#$3F,#$10,0,#$10}，16 项环同构，stx $05bc；RTS。
+// 入口=带内 jsr $D6F4/$D725(sprite_stream_service，实测 20-60×)。
+const sprite_seq_reload_d741 = {
+  name: "sprite_seq_reload_d741",
+  entryPhys: 0x1d741,
+  spans: [[0x1d741, 0x1d7f7]],
+  doc: "双组 16 项精灵序列→$04B1 记录区：表 $E2FA/$E360 按 $048F/$0490 索引取正文指针，头 4 字节+逐项与 $0640 门限改写($0640==0 走 #$0F 直写支)，$05BC 尾指针推进；$063F bit2 只载首组。入口=带内 jsr×2(实测 20-60×)。",
+};
+// $D826-$D83D：OAM 部分隐藏（hide_all_sprites 的计数版）。$D826 stx $04 为 R4 清屏环
+// 终止常数复用字节(见 ram_clear_0300_d803 注记，PC 不执行)；$D828 入口：X=$04A7==0→RTS；
+// A=#$F0；$D82F X==4→RTS；$0200,X=A；X−4 回环——自 X=$04A7−1 向下按步长 4 写 $F0 至 X=5。
+// 入口=未证宿主 JSR@phys$1950d(bank6 log$950d，五带 0 转移，静态站点证据式)。
+const oam_hide_partial_d828 = {
+  name: "oam_hide_partial_d828",
+  entryPhys: 0x1d828,
+  spans: [[0x1d826, 0x1d83e]],
+  doc: "OAM 部分隐藏：X=$04A7，X==4 或 0→RTS，$0200,X=#$F0 步长 4 下扫；$D826 stx $04 属 R4 清屏常数复用(PC 不执行)。入口=未证宿主 JSR@phys$1950d(五带 0 转移，静态站点证据式)。",
+};
+
 module.exports = makeDomain("sprites",
   [hide_all_sprites, stage_sprite_records, mirror_sort_oam_y,
-   oam_scan_wrap_c5e7],
+   oam_scan_wrap_c5e7,
+   sprite_stream_service_d6d0, sprite_seq_reload_d741, oam_hide_partial_d828],
   {
     0x1d83e: makeShell(()=>S.gen[0x1d83e], 0x1d83e, hide_all_sprites.spans, "__idio_d83e"),
     0x1ea4d: makeShell(()=>S.gen[0x1ea4d], 0x1ea4d, stage_sprite_records.spans, "__idio_ea4d"),
     0x1d0b7: makeShell(()=>S.gen[0x1d0b7], 0x1d0b7, mirror_sort_oam_y.spans, "__idio_d0b7"),
     0x1c5e7: makeShell(()=>S.gen[0x1c5e7], 0x1c5e7, oam_scan_wrap_c5e7.spans, "__idio_c5e7"),
+    0x1d6d0: makeShell(()=>S.gen[0x1d6d0], 0x1d6d0, sprite_stream_service_d6d0.spans, "__idio_d6d0"),
+    0x1d741: makeShell(()=>S.gen[0x1d741], 0x1d741, sprite_seq_reload_d741.spans, "__idio_d741"),
+    0x1d828: makeShell(()=>S.gen[0x1d828], 0x1d828, oam_hide_partial_d828.spans, "__idio_d828"),
   });
 const S=module.exports;

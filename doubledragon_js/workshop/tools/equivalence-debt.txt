@@ -1184,4 +1184,28 @@
 #   PROVEN cmd_ptr_advance_ce9d               $CE9D   phys$1ce9d           idiom/cmdstream.js
 #   PROVEN cmd_ppu_fetch_ceaf                 $CEAF   phys$1ceaf           idiom/cmdstream.js
 #   STATIC-DATA TC28       TBL      win$ce28 8B 0W    脚本派发 jmpi 指针表 [$CE25 索引读，X=($1A&$C0)>>5∈{2,4}(cmd_script_dispatch_cdc6)；块 $CE29(da65 把表字节误析 3 条)随表销账]
-DEBT REMAINING 6078-blocks PENDING-G2   # 已划掉 544 例程 + 399 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块；五十六批 2 表；五十七批为例程批无表；五十八批 5 表/数据段；五十九批 4 数据段；六十批为例程批无表；六十一批 1 表(TC28 含 da65 误析块 1)，见上)（entities 309 + timing 15 + sprites 4 + math 4 + tables 3 + banking 24 + input 6 + ppu 29 + camera 20 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 22 + hudstream 25 + recordbuf 10 + scenemode 24 + attract 9，见上；分组按模块实测）
+# ---- 六十二批 PROVEN（bank7 log$D6D0-$D881(phys$1d6d0-0x1d881) 精灵流服务/清屏装载带：
+#   8 例程，划 139 块/165 指令。带内已证 hide_all_sprites($D83E-$D850) span 让位；
+#   $D826 stx $04 两字节=ram_clear_0300_d803 终止比较常数与代码字节复用(PC 不执行，
+#   随 oam_hide_partial_d828 span 起点头部登记)；$D7F7/$D803/$D865 三死变体=
+#   全 PRG 无调用点+五带 0 转移(沿 scroll_reset_zero_alt_f64d 惯例，有 block 起点故减账)。----
+#   入口证据(三档口径)：sprite_stream_service_d6d0=已证宿主 JSR@$EDA2(main_frame_loop，
+#   热 859-4558×)+@$EFC9/@$F014(attract_park_loop)+@$F5CE(pump_park3_f5bc)+@$EC26(nmi_handler)
+#   +未证宿主 @$FB85(实测 34-153×)；中段 $D714 带内 bne(实测 35-84×)；
+#   sprite_seq_reload_d741=带内 jsr $D6F4/$D725(sprite_stream_service span，实测 20-60×)；
+#   oam_hide_partial_d828=未证宿主 JSR@phys$1950d(bank6 log$950d，五带 0 转移，静态站点证据式)；
+#   zp_clear_dd_dead_d7f7/ram_clear_0300_dead_d803/e8_2bit_set_dead_d865=死变体(三档之③)；
+#   ppu_bulk3_d851=带内 jsr $D878(screen_clear_seq span 内，实测 2-5×)；
+#   screen_clear_seq_d875=已证宿主 JSR@$ED2E/$EF3A/$F06B/$F0AC/$F1B7/$F268/$F309/$F3F0
+#   (五带各 1× 实测)+未证宿主 @$1950a(bank6)/@$FB7B 注记。
+#   被调已证：$D741(本批)/$D83E/$FD20(ppu_bulk_write)/$FCE3/$FE62(OAM DMA)；
+#   未证透明注记：$E2E6 族($1e2xx 带)多调用点未证，本批 span 内 JSR 目标照常透明执行。
+#   PROVEN sprite_stream_service_d6d0          $D6D0   phys$1d6d0           idiom/sprites.js
+#   PROVEN sprite_seq_reload_d741              $D741   phys$1d741           idiom/sprites.js
+#   PROVEN oam_hide_partial_d828               $D828   phys$1d828           idiom/sprites.js
+#   PROVEN zp_clear_dd_dead_d7f7               $D7F7   phys$1d7f7           idiom/ppu.js
+#   PROVEN ram_clear_0300_dead_d803            $D803   phys$1d803           idiom/ppu.js
+#   PROVEN ppu_bulk3_d851                      $D851   phys$1d851           idiom/ppu.js
+#   PROVEN e8_2bit_set_dead_d865               $D865   phys$1d865           idiom/ppu.js
+#   PROVEN screen_clear_seq_d875               $D875   phys$1d875           idiom/ppu.js
+DEBT REMAINING 5939-blocks PENDING-G2   # 已划掉 552 例程 + 399 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块；五十六批 2 表；五十七批为例程批无表；五十八批 5 表/数据段；五十九批 4 数据段；六十批为例程批无表；六十一批 1 表(TC28 含 da65 误析块 1)；六十二批为例程批无表，见上)（entities 309 + timing 15 + sprites 7 + math 4 + tables 3 + banking 24 + input 6 + ppu 34 + camera 20 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 22 + hudstream 25 + recordbuf 10 + scenemode 24 + attract 9，见上；分组按模块实测）

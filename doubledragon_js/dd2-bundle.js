@@ -719245,14 +719245,56 @@ const oam_scan_wrap_c5e7 = {
   doc: "INX INY；Y&$1F≠0→$C5DB（出 span）；否则记 $05B1/$05BC JMP $C596。",
 };
 
+
+// —— 第六十二批（2026-12-03）：bank7 $D6D0-$D880 精灵流服务/清屏带 ——
+// $D6D0：精灵流时钟服务。$063F 负→RTS；jsr $E2E6(A=#$38 请求，未证带透明)BCS→RTS；
+// $063F bit0 置→$D714 递减支：$0640 负→#$30；($0640&$0F)==0→jsr $D741 重载；
+// $0640−8(SEC/SBC) BCS→RTS，下溢→$0640=#$FF+$063F|=#$80(流尽)RTS。
+// 递增支：$0640 负→0；($0640&$0F)==0→jsr $D741；$0640+8 CLC/ADC；CMP #$4F BCC→RTS，
+// 越界→$0640=#$FF|$063F|=#$80。入口=已证宿主 JSR@$EDA2(main_frame_loop，热 859-4558×/带)、
+// @$EFC9/@$F014(attract_park_loop)、@$F5CE(pump_park3_f5bc)、@$EC26(nmi_handler)
+// +未证宿主 @$FB85(实测 34-153×)；中段 $D714=带内 bne(实测 35-84×)。
+const sprite_stream_service_d6d0 = {
+  name: "sprite_stream_service_d6d0",
+  entryPhys: 0x1d6d0,
+  spans: [[0x1d6d0, 0x1d741]],
+  doc: "精灵流时钟：$063F 负/请求 BCS→RTS；bit0 选向 ±8 推进 $0640，每 #$10 对齐 jsr $D741 重载序列，越界($4F/下溢)置 $0640=#$FF+$063F|=#$80 流尽。入口=已证宿主 @$EDA2(热数千×)/@$EFC9/@$F014/@$F5CE/@$EC26+未证 @$FB85(实测)。",
+};
+// $D741：精灵序列重载。$0491=$048F；X=$048F*2 取 $E2FA,X 指针对→$29:$2A(序列正文)；
+// 头 4 字节 $04B1,X={#$3F,0,0,#$10}；16 项环：$0640==0→A=#$0F 直写；否则 A=($29),Y
+// 与 $0640 比较，A<$0640 直写，否则 A=(A&#$0F)|($0640-#$10 借位口径)写 $04B1,X；
+// X+=1/Y+=1 至 16；$05BC=X。$063F bit2 置→RTS；否则第二组：$0492=$0490、X=$0490*2
+// 取 $E360,X→$29:$2A，头 {#$3F,#$10,0,#$10}，16 项环同构，stx $05bc；RTS。
+// 入口=带内 jsr $D6F4/$D725(sprite_stream_service，实测 20-60×)。
+const sprite_seq_reload_d741 = {
+  name: "sprite_seq_reload_d741",
+  entryPhys: 0x1d741,
+  spans: [[0x1d741, 0x1d7f7]],
+  doc: "双组 16 项精灵序列→$04B1 记录区：表 $E2FA/$E360 按 $048F/$0490 索引取正文指针，头 4 字节+逐项与 $0640 门限改写($0640==0 走 #$0F 直写支)，$05BC 尾指针推进；$063F bit2 只载首组。入口=带内 jsr×2(实测 20-60×)。",
+};
+// $D826-$D83D：OAM 部分隐藏（hide_all_sprites 的计数版）。$D826 stx $04 为 R4 清屏环
+// 终止常数复用字节(见 ram_clear_0300_d803 注记，PC 不执行)；$D828 入口：X=$04A7==0→RTS；
+// A=#$F0；$D82F X==4→RTS；$0200,X=A；X−4 回环——自 X=$04A7−1 向下按步长 4 写 $F0 至 X=5。
+// 入口=未证宿主 JSR@phys$1950d(bank6 log$950d，五带 0 转移，静态站点证据式)。
+const oam_hide_partial_d828 = {
+  name: "oam_hide_partial_d828",
+  entryPhys: 0x1d828,
+  spans: [[0x1d826, 0x1d83e]],
+  doc: "OAM 部分隐藏：X=$04A7，X==4 或 0→RTS，$0200,X=#$F0 步长 4 下扫；$D826 stx $04 属 R4 清屏常数复用(PC 不执行)。入口=未证宿主 JSR@phys$1950d(五带 0 转移，静态站点证据式)。",
+};
+
 module.exports = makeDomain("sprites",
   [hide_all_sprites, stage_sprite_records, mirror_sort_oam_y,
-   oam_scan_wrap_c5e7],
+   oam_scan_wrap_c5e7,
+   sprite_stream_service_d6d0, sprite_seq_reload_d741, oam_hide_partial_d828],
   {
     0x1d83e: makeShell(()=>S.gen[0x1d83e], 0x1d83e, hide_all_sprites.spans, "__idio_d83e"),
     0x1ea4d: makeShell(()=>S.gen[0x1ea4d], 0x1ea4d, stage_sprite_records.spans, "__idio_ea4d"),
     0x1d0b7: makeShell(()=>S.gen[0x1d0b7], 0x1d0b7, mirror_sort_oam_y.spans, "__idio_d0b7"),
     0x1c5e7: makeShell(()=>S.gen[0x1c5e7], 0x1c5e7, oam_scan_wrap_c5e7.spans, "__idio_c5e7"),
+    0x1d6d0: makeShell(()=>S.gen[0x1d6d0], 0x1d6d0, sprite_stream_service_d6d0.spans, "__idio_d6d0"),
+    0x1d741: makeShell(()=>S.gen[0x1d741], 0x1d741, sprite_seq_reload_d741.spans, "__idio_d741"),
+    0x1d828: makeShell(()=>S.gen[0x1d828], 0x1d828, oam_hide_partial_d828.spans, "__idio_d828"),
   });
 const S=module.exports;
 
@@ -719941,6 +719983,49 @@ const e8_spr_bit_pair_ef08 = {
   doc: "$EF08 ORA#$01/$EF0F AND#$FE 双变体共用尾 $EF13 STA $E8+STA $2001+RTS。全 PRG 无调用点+五带 0 转移=死变体，永不派发。",
 };
 
+
+// —— 第六十二批（2026-12-03）：$D7F7/$D803/$D851/$D865/$D875 清屏/序列组 ——
+// $D7F7：ZP 清零环 X=0..$DC sta $00,X。全 PRG 无调用点+五带 0 转移=死变体登记。
+const zp_clear_dd_dead_d7f7 = {
+  name: "zp_clear_dd_dead_d7f7",
+  entryPhys: 0x1d7f7,
+  spans: [[0x1d7f7, 0x1d803]],
+  doc: "X=0..#$DC 清 $00-$DC+RTS。全 PRG 无调用点+五带 0 转移=死变体，永不派发。",
+};
+// $D803：RAM 清屏环 $0300→终止址自指：$29:$2A 自增清零，终止比较对象 $d826/$d827
+// 即兄弟例程首指令 opcode 字节 86 04 ⇒ 上界 $0485——地址常数与代码字节复用(同例
+// $FCE1 族手法)。全 PRG 无调用点+五带 0 转移=死变体登记。
+const ram_clear_0300_dead_d803 = {
+  name: "ram_clear_0300_dead_d803",
+  entryPhys: 0x1d803,
+  spans: [[0x1d803, 0x1d826]],
+  doc: "$29:$2A=#$0300 起 sta ($29)自增清零，终止比较 $d826/$d827=兄弟首指令字节 86 04⇒上界 $0485；地址/代码复用注记。无调用点+五带 0 转移=死变体。",
+};
+// $D851：三段 PPU 批量写：A=#$20/#$24/#$28 X=Y=0 各 jsr $FD20(已证 ppu_bulk_write)。
+// 入口=带内 jsr $D878(screen_clear_seq_d875 span 内，实测 2-5×)。
+const ppu_bulk3_d851 = {
+  name: "ppu_bulk3_d851",
+  entryPhys: 0x1d851,
+  spans: [[0x1d851, 0x1d865]],
+  doc: "A=#$20/#$24/#$28(X=Y=0)三段 jsr $FD20 批量写。入口=带内 jsr@$D878(实测 2-5×)。",
+};
+// $D865：$E8 bit1 置位变体(死)：ora#$02 后 bne 恒取⇒$D86B-$D86D 清位支死；
+// sta $e8+sta $2001+RTS。全 PRG 无调用点+五带 0 转移=死变体登记。
+const e8_2bit_set_dead_d865 = {
+  name: "e8_2bit_set_dead_d865",
+  entryPhys: 0x1d865,
+  spans: [[0x1d865, 0x1d875]],
+  doc: "$E8|=#$02 后 bne 恒取($D86B 清位支死)+sta $e8+sta $2001+RTS。无调用点+五带 0 转移=死变体。",
+};
+// $D875：清屏装载序列：jsr $FCE3(已证)+$D851(本批)+$D83E(已证 hide_all_sprites)+
+// $FE62(已证 OAM DMA)+RTS。入口=已证宿主 JSR@$ED2E/$EF3A/$F06B/$F0AC/$F1B7/$F268/
+// $F309/$F3F0(五带 1× 各实测)+未证宿主 @$1950a(bank6)/@$FB7B 注记。
+const screen_clear_seq_d875 = {
+  name: "screen_clear_seq_d875",
+  entryPhys: 0x1d875,
+  spans: [[0x1d875, 0x1d881]],
+  doc: "$FCE3+$D851 三段批量写+$D83E 隐藏全部精灵+$FE62 OAM DMA+RTS。入口=已证宿主 JSR@$ED2E/$EF3A/$F06B/$F0AC/$F1B7/$F268/$F309/$F3F0(实测)+未证 @$1950a/@$FB7B。",
+};
 module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
   ppu_mask_set_18, ppu_mask_set_10, ppu_mask_clr_f8, ppu_mask_set_08,
   ppu_addr_prime, ppu_bulk_write, page4_fill_shift, oam_shadow_merge,
@@ -719952,7 +720037,9 @@ module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
 
 
   vram_string_paint_f69b, char_tile_convert_f6d5, e8_mask_helpers_f027,
-  e8_spr_bit_pair_ef08],
+  e8_spr_bit_pair_ef08,
+  zp_clear_dd_dead_d7f7, ram_clear_0300_dead_d803, ppu_bulk3_d851,
+  e8_2bit_set_dead_d865, screen_clear_seq_d875],
   {
     0x1c670: makeShell(()=>P.gen[0x1c670], 0x1c670, ppu_stream_update.spans, "__idio_c670"),
     0x1fcd0: makeShell(()=>P.gen[0x1fcd0], 0x1fcd0, ppu_park_spin.spans, "__idio_fcd0"),
@@ -719983,6 +720070,11 @@ module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
     0x1f6d5: makeShell(()=>P.gen[0x1f6d5], 0x1f6d5, char_tile_convert_f6d5.spans, "__idio_f6d5"),
     0x1f027: makeShell(()=>P.gen[0x1f027], 0x1f027, e8_mask_helpers_f027.spans, "__idio_f027"),
     0x1ef08: makeShell(()=>P.gen[0x1ef08], 0x1ef08, e8_spr_bit_pair_ef08.spans, "__idio_ef08"),
+    0x1d7f7: makeShell(()=>P.gen[0x1d7f7], 0x1d7f7, zp_clear_dd_dead_d7f7.spans, "__idio_d7f7"),
+    0x1d803: makeShell(()=>P.gen[0x1d803], 0x1d803, ram_clear_0300_dead_d803.spans, "__idio_d803"),
+    0x1d851: makeShell(()=>P.gen[0x1d851], 0x1d851, ppu_bulk3_d851.spans, "__idio_d851"),
+    0x1d865: makeShell(()=>P.gen[0x1d865], 0x1d865, e8_2bit_set_dead_d865.spans, "__idio_d865"),
+    0x1d875: makeShell(()=>P.gen[0x1d875], 0x1d875, screen_clear_seq_d875.spans, "__idio_d875"),
   });
 const P=module.exports;
 
