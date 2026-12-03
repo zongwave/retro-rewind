@@ -1242,4 +1242,38 @@
 #   STATIC-DATA TBL-EC28     TBL      win$ec28 12B 0W    NMI 模式表($EC28/$EC2E 两组 6B，PPU 口序列表，读点=$EBFB(nmi_handler span lda $ec28,Y)+$EC87/$EC91(irq_service_ec7d span)]
 #   STATIC-DATA TBL-EC64     TBL      win$ec64 8B 0W     IRQ 服务向量表 4 表项[$EC6C mmc3_commit/$EC7D/$ECB7/$EC7D，读点=已证 irq_brk_handler $EC4A/$EC4F lda $ec64,X(jmpi $00F7)]
 #   STATIC-DATA TBL-E885     TBL      win$e885 8B 0W     jmpi 指针表[$E882 lda $e885,X/$e886,X→jmpi $002b，读点=已证 cmd_fetch_dispatch span；块 1e886(da65 误析 7 条)随表销账]
-DEBT REMAINING 5868-blocks PENDING-G2   # 已划掉 563 例程 + 402 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块；五十六批 2 表；五十七批为例程批无表；五十八批 5 表/数据段；五十九批 4 数据段；六十批为例程批无表；六十一批 1 表(TC28 含 da65 误析块 1)；六十二批为例程批无表；六十三批 3 表(EC28 含 da65 误析块 3/EC64/E885 含误析块 1)，见上)（entities 309 + timing 15 + sprites 7 + math 4 + tables 3 + banking 24 + input 6 + ppu 35 + camera 20 + conditions 5 + interrupts 14 + attrstream 26 + cmdstream 22 + hudstream 25 + recordbuf 10 + scenemode 25 + attract 13，见上；分组按模块实测）
+# ---- 六十四批 PROVEN（南带 log$FAAA-$FFDA(phys$1faaa-0x1ffda) attract 串驱动+
+#   软复位+NMI 胶合+手柄死变体：12 例程+1 STATIC-DATA，划 128 块/181 指令（例程
+#   126 块/177 指令+表 2 块/4 指令）。本批坐实 b63 文档对"已证 $FF85"的提前引用：
+#   RESET 向量 $FFFC=$FF85=soft_reset_ff85（非 $FFD9——boot 实测 (0@8000)→(1ff85)）。----
+#   入口证据(三档口径)：attract_text_driver_faaa=已证 main_init_ed0d span JSR@$1ED7C
+#   唯一静态调用点+tape_long 实测 1×((1ed7c@)->(1faaa@))；pad_idle_wait_fb91=已证
+#   attract_park_loop span JSR@$EFEB/$F011(实测 1167-1345×)+已证 screen_init_b span
+#   JSR@$F0E5/$F0EB/$F0F1+批内驱动 JSR@$FB82/$FB8D；pad_idle_wait3_fb9c=已证
+#   attract_anim_driver span JSR@$F203/$F239；string_char_sel_fc04=批内驱动 JSR@$FB1A；
+#   soft_reset_ff85=RESET 向量 $FFFC→$FF85(硬件级)+已证 attract_anim_ee17 span
+#   JMP@$EE1A+向量区 $FFF7 JMP；boot/tape_script/tape_long 实测各 1×((0@8000)->(1ff85@))；
+#   e8_bit20_clear_fce3=已证 $D875/$EE84/$EF87 JSR 三站+未证宿主 $19507 注记；
+#   实测 (1d875@)→×4/×5、(1ef87@)→×1、(1ee84@)→×1；far_guard_tail_ff5a=已证
+#   far_rts_bridge span $FF57 BNE 静态站点(五带 0 转移，勘正前次 grep 误配)；
+#   nmi_glue_ff69=已证 dispatch span $FF64 BVC(实测 106-6565×/带)；nmi_glue_ff6c=
+#   已证 dispatch span $FF62 BPL(实测 1546×/带)；pad_stable_dead_fda2/
+#   pad_stable2_dead_fdb8/pad_snapshot_dead_fdd4=死变体三族(全 PRG 无 JSR/JMP 调用点
+#   xrefs 实测+五带 0 转移，有 block 起点减账)。
+#   被调已证：$FEB8/$CD20/$F638/$F02E/$FEAC/$FC20/$D6D0/$D875/$D851/$FCE7 写尾/$ED0D/
+#   $EB6E/$EB50/$FDF0/$FE12/wait_pad_fb3f/wait_frame_ge1_ret/vsync_wait_3_ff9c。
+#   未证透明注记：$CD20 span 内 $C997(既有)。
+#   PROVEN attract_text_driver_faaa                $FAAA   phys$1faaa           idiom/attract.js
+#   PROVEN pad_idle_wait_fb91                     $FB91   phys$1fb91           idiom/attract.js
+#   PROVEN pad_idle_wait3_fb9c                    $FB9C   phys$1fb9c           idiom/attract.js
+#   PROVEN string_char_sel_fc04                   $FC04   phys$1fc04           idiom/attract.js
+#   PROVEN soft_reset_ff85                        $FF85   phys$1ff85           idiom/attract.js
+#   PROVEN e8_bit20_clear_fce3                    $FCE3   phys$1fce3           idiom/ppu.js
+#   PROVEN far_guard_tail_ff5a                    $FF5A   phys$1ff5a           idiom/banking.js
+#   PROVEN nmi_glue_ff69                          $FF69   phys$1ff69           idiom/interrupts.js
+#   PROVEN nmi_glue_ff6c                          $FF6C   phys$1ff6c           idiom/interrupts.js
+#   PROVEN pad_stable_dead_fda2                   $FDA2   phys$1fda2           idiom/input.js
+#   PROVEN pad_stable2_dead_fdb8                  $FDB8   phys$1fdb8           idiom/input.js
+#   PROVEN pad_snapshot_dead_fdd4                 $FDD4   phys$1fdd4           idiom/input.js
+#   STATIC-DATA TBL-FBA7     TBL      win$fba7 57B 0W    attract 串/难度数据区[$FBA7/$FBB1/$FBC6 串号表+$FBC0 串表+$FBD6 难度对指针+$FBD7..$FBDF 页对(f6fb/f8fb/fafb)+尾部 ff 终端/$E2FA 同族指针 fb fb，读点全在本批 attract_text_driver span；块 1fba7/1fbc6(da65 误析)随表销账]
+DEBT REMAINING 5740-blocks PENDING-G2   # 已划掉 575 例程 + 403 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块；五十六批 2 表；五十七批为例程批无表；五十八批 5 表/数据段；五十九批 4 数据段；六十批为例程批无表；六十一批 1 表(TC28 含 da65 误析块 1)；六十二批为例程批无表；六十三批 3 表(EC28 含 da65 误析块 3/EC64/E885 含误析块 1)；六十四批 1 表(FBA7 含 da65 误析块 2)，见上)（entities 309 + timing 15 + sprites 7 + math 4 + tables 3 + banking 25 + input 9 + ppu 36 + camera 20 + conditions 5 + interrupts 16 + attrstream 26 + cmdstream 22 + hudstream 25 + recordbuf 10 + scenemode 25 + attract 18，见上；分组按模块实测）

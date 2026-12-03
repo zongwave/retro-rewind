@@ -59,8 +59,36 @@ const pad_select_service_98e4 = {
   doc: "Select 梯级服务（JSR $8825 已证）：$E2 bit5+$FFF6+$E0&$CF 门下按 $E0 位梯级改 $34/$0423+$8F18/$3E/$3F；尾 $992E 数据表出 span。",
 };
 
+
+// —— 第六十四批（2026-12-03）：$FDA2/$FDB8/$FDD4 手柄稳定采样/快照死变体三族 ——
+// 三族均：全 PRG 无 JSR/JMP 静态调用点(xrefs 字节扫 实测 0 站)+表字节对无+五带
+// 0 转移——沿 screen_init_c_dead 惯例登记(有 block 起点故减账)。
+// $FDA2：双采样候稳环(JSR 已证 $FDF0 ×2，$E0/$E1 双字节比对，稳后出 span 落
+// $FD91 已证 oam_shadow_merge 拷贝环)。
+const pad_stable_dead_fda2 = {
+  name: "pad_stable_dead_fda2",
+  entryPhys: 0x1fda2,
+  spans: [[0x1fda2, 0x1fdb8]],
+  doc: "死变体：$FDF0 双采样候 $E0/$E1 稳→出 span $FD91。全 PRG 无调用点+五带 0 转移。",
+};
+// $FDB8：同族带合并变体(每采样后 JSR 已证 $FE12)。
+const pad_stable2_dead_fdb8 = {
+  name: "pad_stable2_dead_fdb8",
+  entryPhys: 0x1fdb8,
+  spans: [[0x1fdb8, 0x1fdd4]],
+  doc: "死变体：$FDF0+$FE12 双采样候稳→出 span $FD91。全 PRG 无调用点+五带 0 转移。",
+};
+// $FDD4：快照+边沿历史变体：JSR $FDF0 后 $04/$05→$E2/$E3，X=3 环
+// $E0,X/($DC,X) 交换(AND 混合)后 RTS。
+const pad_snapshot_dead_fdd4 = {
+  name: "pad_snapshot_dead_fdd4",
+  entryPhys: 0x1fdd4,
+  spans: [[0x1fdd4, 0x1fdf0]],
+  doc: "死变体：$FDF0 采样+$04/$05→$E2/$E3 快照+$E0/DC 双缓冲交换环 RTS。全 PRG 无调用点+五带 0 转移。",
+};
 module.exports = makeDomain("input", [read_pad_bits, pad_strobe_latch_fdf0,
-  wait_pad_fb3f, rts_fda1, pad_merge_fe12, pad_select_service_98e4],
+  wait_pad_fb3f, rts_fda1, pad_merge_fe12, pad_select_service_98e4,
+  pad_stable_dead_fda2, pad_stable2_dead_fdb8, pad_snapshot_dead_fdd4],
   {
     0x1fdfc: makeShell(()=>IN.gen[0x1fdfc], 0x1fdfc, read_pad_bits.spans, "__idio_fdfc"),
     0x1fdf0: makeShell(()=>IN.gen[0x1fdf0], 0x1fdf0, pad_strobe_latch_fdf0.spans, "__idio_fdf0"),
@@ -68,5 +96,8 @@ module.exports = makeDomain("input", [read_pad_bits, pad_strobe_latch_fdf0,
     0x1fda1: makeShell(()=>IN.gen[0x1fda1], 0x1fda1, rts_fda1.spans, "__idio_fda1"),
     0x1fe12: makeShell(()=>IN.gen[0x1fe12], 0x1fe12, pad_merge_fe12.spans, "__idio_fe12"),
     0x198e4: makeShell(()=>IN.gen[0x198e4], 0x198e4, pad_select_service_98e4.spans, "__idio_98e4"),
+    0x1fda2: makeShell(()=>IN.gen[0x1fda2], 0x1fda2, pad_stable_dead_fda2.spans, "__idio_fda2"),
+    0x1fdb8: makeShell(()=>IN.gen[0x1fdb8], 0x1fdb8, pad_stable2_dead_fdb8.spans, "__idio_fdb8"),
+    0x1fdd4: makeShell(()=>IN.gen[0x1fdd4], 0x1fdd4, pad_snapshot_dead_fdd4.spans, "__idio_fdd4"),
   });
 const IN=module.exports;

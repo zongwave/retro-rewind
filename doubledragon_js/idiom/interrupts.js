@@ -139,10 +139,30 @@ const irq_mode_gate_ecdd = {
   spans: [[0x1ecdd, 0x1ed0d]],
   doc: "$F4∈{1,3} 写 $E9 影子+$2005×2+$2000；他模式空 RTS($ED07 双支皆 RTS)。入口=nmi_stub_ebe0 JSR(0 转移)。",
 };
+
+// —— 第六十四批（2026-12-03）：$FF69/$FF6C NMI 向量派发他支胶合 ——
+// $FF69：N 置位 V 清支→JMP 已证 $EB6E(frame_handler_f0)。入口=已证
+// nmi_vector_dispatch_ff60 span $FF64 BVC。
+const nmi_glue_ff69 = {
+  name: "nmi_glue_ff69",
+  entryPhys: 0x1ff69,
+  spans: [[0x1ff69, 0x1ff6c]],
+  doc: "NMI N=1/V=0 支：JMP 已证 $EB6E。入口=已证 dispatch span $FF64 BVC。",
+};
+// $FF6C：N 清支：V 置位→$FF71 中断帧丢弃段($E9 &= #$7F 关 NMI→$2000+读 $2002+
+// PLA×4 弃帧+STA $EC+PLA+RTS)；V 清→JMP 已证 $EB50(alt_frame_handler)。
+// 入口=已证 dispatch span $FF62 BPL。
+const nmi_glue_ff6c = {
+  name: "nmi_glue_ff6c",
+  entryPhys: 0x1ff6c,
+  spans: [[0x1ff6c, 0x1ff85]],
+  doc: "NMI N=0 支：V 置位→$FF71 关 NMI+PLA×4 弃帧 RTS；V 清→JMP 已证 $EB50。入口=已证 dispatch span $FF62 BPL。",
+};
 module.exports = makeDomain("interrupts", [nmi_handler, irq_brk_handler,
   alt_frame_handler, frame_handler_f0, far_state_handler, frame_mode_tail,
   nmi_vector_dispatch_ff60, oam_swap_update_d0a0, frame_service_c14e,
-  nmi_stub_ebe0, nmi_stub_ebe6, irq_service_ec7d, irq_service_ecb7, irq_mode_gate_ecdd],
+  nmi_stub_ebe0, nmi_stub_ebe6, irq_service_ec7d, irq_service_ecb7, irq_mode_gate_ecdd,
+  nmi_glue_ff69, nmi_glue_ff6c],
   {
     0x1ebec: makeShell(()=>IT.gen[0x1ebec], 0x1ebec, nmi_handler.spans, "__idio_ebec"),
     0x1ec34: makeShell(()=>IT.gen[0x1ec34], 0x1ec34, irq_brk_handler.spans, "__idio_ec34"),
@@ -158,5 +178,7 @@ module.exports = makeDomain("interrupts", [nmi_handler, irq_brk_handler,
     0x1ec7d: makeShell(()=>IT.gen[0x1ec7d], 0x1ec7d, irq_service_ec7d.spans, "__idio_ec7d"),
     0x1ecb7: makeShell(()=>IT.gen[0x1ecb7], 0x1ecb7, irq_service_ecb7.spans, "__idio_ecb7"),
     0x1ecdd: makeShell(()=>IT.gen[0x1ecdd], 0x1ecdd, irq_mode_gate_ecdd.spans, "__idio_ecdd"),
+    0x1ff69: makeShell(()=>IT.gen[0x1ff69], 0x1ff69, nmi_glue_ff69.spans, "__idio_ff69"),
+    0x1ff6c: makeShell(()=>IT.gen[0x1ff6c], 0x1ff6c, nmi_glue_ff6c.spans, "__idio_ff6c"),
   });
 const IT=module.exports;

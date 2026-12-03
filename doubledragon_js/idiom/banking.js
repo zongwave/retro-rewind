@@ -201,6 +201,17 @@ const bank4_tramp_bec7_8006 = {
   doc: "bank4 跳板 #3：JMP $BEC7（冷路径，五带 6 次）——补齐本 bank $8000 三跳板区。",
 };
 
+
+// —— 第六十四批（2026-12-03）：$FF5A 远桥守卫失败尾 ——
+// $FF5A：NOP/LDX $BFFF/NOP #$EA 后落穿已证 nmi_vector_dispatch_ff60。入口=已证
+// far_rts_bridge span $FF57 CMP $BFFF BNE(桥守卫失败支)。五带 0 转移(守卫失败
+// 即桥表错配，正常流程不触发)——勘正：前次取证 grep 误配，实测窄窗 0 命中。
+const far_guard_tail_ff5a = {
+  name: "far_guard_tail_ff5a",
+  entryPhys: 0x1ff5a,
+  spans: [[0x1ff5a, 0x1ff60]],
+  doc: "far_rts_bridge 守卫失败尾：重取 $BFFF 后落穿已证 NMI 向量派发。入口=已证 span $FF57 BNE；五带 0 转移。",
+};
 module.exports = makeDomain("banking", [far_rts_bridge, far_call_epilogue,
   far_wrap_bank5_8000_w7ff, far_wrap_bank5_8003, far_wrap_bank2_8000,
   far_wrap_bank4_8003, far_wrap_bank4_8006_x, far_wrap_bank2_8003,
@@ -208,7 +219,8 @@ module.exports = makeDomain("banking", [far_rts_bridge, far_call_epilogue,
   mmc3_commit_ec6c, far_vector_trampoline_8081, far_dispatch_8825,
   mmc3_r6_latch4_fec4, mmc3_r6_latch2_gated_fefd, far_thunk_c00c, far_jump_bank5_c006,
   bank2_tramp_stage_8000, bank2_tramp_sched_8003, bank2_tramp_a800_8006,
-  bank4_tramp_scrolltick_8000, bank4_tramp_scenegate_8003, bank4_tramp_bec7_8006],
+  bank4_tramp_scrolltick_8000, bank4_tramp_scenegate_8003, bank4_tramp_bec7_8006,
+  far_guard_tail_ff5a],
   {
     0x1ff2d: makeShell(()=>BK.gen[0x1ff2d], 0x1ff2d, far_rts_bridge.spans, "__idio_ff2d"),
     0x1fc2f: makeShell(()=>BK.gen[0x1fc2f], 0x1fc2f, far_call_epilogue.spans, "__idio_fc2f"),
@@ -234,5 +246,6 @@ module.exports = makeDomain("banking", [far_rts_bridge, far_call_epilogue,
     0x10000: makeShell(()=>BK.gen[0x10000], 0x10000, bank4_tramp_scrolltick_8000.spans, "__idio_b4_8000"),
     0x10003: makeShell(()=>BK.gen[0x10003], 0x10003, bank4_tramp_scenegate_8003.spans, "__idio_b4_8003"),
     0x10006: makeShell(()=>BK.gen[0x10006], 0x10006, bank4_tramp_bec7_8006.spans, "__idio_b4_8006"),
+    0x1ff5a: makeShell(()=>BK.gen[0x1ff5a], 0x1ff5a, far_guard_tail_ff5a.spans, "__idio_ff5a"),
   });
 const BK=module.exports;

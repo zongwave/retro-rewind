@@ -14,13 +14,13 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-03 第六十三批后）
-- **563 例程/17 域**，DEBT **5868**（③通道累计划账 398 后；execun/cold 细分待下次 static_reach 刷新）。
+## 1. 现状（2026-12-03 第六十四批后）
+- **575 例程/17 域**，DEBT **5740**（③通道累计划账 398 后；execun/cold 细分待下次 static_reach 刷新）。
   覆盖 h41（51 批后复测）并集 **99.19%**，单带 fz 97.65/scr 98.01/boot 99.36/lg 99.37/fzl 99.47——
   ①覆盖线 ≥99% 已过线并保持；未覆盖 426.3 万(h41)，其中 $FCE1 自旋 246.7 万永久否决 ⇒ 可达天花板 99.66%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
   热区质量散布无单点巨头($FCE1 自旋 127.7 万永久否决)；未覆盖段与候选以「热榜勘正」节为准。
-- 分组：entities 309/attrstream 26/hudstream 25/cmdstream 22/ppu 35/banking 24/camera 20/scenemode 25/attract 13/timing 15/interrupts 14/recordbuf 10/conditions 5/input 6/math 4/sprites 7/tables 3。
+- 分组：entities 309/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 25/attract 18/timing 15/interrupts 16/recordbuf 10/conditions 5/input 9/math 4/sprites 7/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(16 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/rom-rewind@main（SSH push 后 ls-remote 校验）。
@@ -46,6 +46,19 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
 
 ### 28 批（257/16，DEBT 10016）
 ### 29 批（264/16，DEBT 10009）
+### 64 批（575/17，DEBT 5868→**5740**，划 128 块/181 指令）
+南带 log$FAAA-$FFDA(phys$1faaa-0x1ffda) 收编 12 例程+1 表：attract 13→18
+（attract_text_driver_faaa=串/标题驱动，入口=已证 main_init span JSR@$ED7C+tape_long
+实测 1×；pad_idle_wait_fb91 热 1167×；pad_idle_wait3_fb9c/string_char_sel_fc04 静态站点；
+soft_reset_ff85=**RESET 向量 $FFFC→$FF85 正主**，boot 实测 (0@8000)→(1ff85)，b63 提前
+引用"已证 $FF85"自此坐实）、ppu 35→36（e8_bit20_clear_fce3 实测 4-5×+1×+1×，
+$19507 未证宿主注记）、banking 24→25（far_guard_tail_ff5a=桥守卫失败支冷路径，
+**勘正**：前次"30×/10×"系 grep 误配，实测五带 0 转移）、interrupts 14→16
+（nmi_glue_ff69/6c=已证 dispatch span 冷/热支，实测 106-6565×/1546×）、input 6→9
+（pad 稳定采样/快照死变体三族 $FDA2/$FDB8/$FDD4，xrefs 0 站+五带 0 转移）。表=TBL-FBA7
+57B(attract 串号/难度/页指针区，读点全在驱动 span，含误析块 2)。未收：$F800-$FA99
+字符串区+碎块 11 个(→批 65)。闸门：stage1 524280/0、IDIOM GATE PASS **2277**、
+cyc 74451263、compile_diff 600、bundle 27384686B、smoke 575×2、五带 10×PASS(5×0px)。
 ### 63 批（563/17，DEBT 5939→**5868**，划 71 块/117 指令）
 北带 log$EBE0-$EE22(phys$1ebe0-0x1ee22) 收编 11 例程+3 表：interrupts 9→14
 （nmi_stub_ebe0/6 已证 span 内分支冷支、irq_service_ec7d/ecb7=jmpi 表 $EC64

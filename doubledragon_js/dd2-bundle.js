@@ -719614,6 +719614,17 @@ const bank4_tramp_bec7_8006 = {
   doc: "bank4 跳板 #3：JMP $BEC7（冷路径，五带 6 次）——补齐本 bank $8000 三跳板区。",
 };
 
+
+// —— 第六十四批（2026-12-03）：$FF5A 远桥守卫失败尾 ——
+// $FF5A：NOP/LDX $BFFF/NOP #$EA 后落穿已证 nmi_vector_dispatch_ff60。入口=已证
+// far_rts_bridge span $FF57 CMP $BFFF BNE(桥守卫失败支)。五带 0 转移(守卫失败
+// 即桥表错配，正常流程不触发)——勘正：前次取证 grep 误配，实测窄窗 0 命中。
+const far_guard_tail_ff5a = {
+  name: "far_guard_tail_ff5a",
+  entryPhys: 0x1ff5a,
+  spans: [[0x1ff5a, 0x1ff60]],
+  doc: "far_rts_bridge 守卫失败尾：重取 $BFFF 后落穿已证 NMI 向量派发。入口=已证 span $FF57 BNE；五带 0 转移。",
+};
 module.exports = makeDomain("banking", [far_rts_bridge, far_call_epilogue,
   far_wrap_bank5_8000_w7ff, far_wrap_bank5_8003, far_wrap_bank2_8000,
   far_wrap_bank4_8003, far_wrap_bank4_8006_x, far_wrap_bank2_8003,
@@ -719621,7 +719632,8 @@ module.exports = makeDomain("banking", [far_rts_bridge, far_call_epilogue,
   mmc3_commit_ec6c, far_vector_trampoline_8081, far_dispatch_8825,
   mmc3_r6_latch4_fec4, mmc3_r6_latch2_gated_fefd, far_thunk_c00c, far_jump_bank5_c006,
   bank2_tramp_stage_8000, bank2_tramp_sched_8003, bank2_tramp_a800_8006,
-  bank4_tramp_scrolltick_8000, bank4_tramp_scenegate_8003, bank4_tramp_bec7_8006],
+  bank4_tramp_scrolltick_8000, bank4_tramp_scenegate_8003, bank4_tramp_bec7_8006,
+  far_guard_tail_ff5a],
   {
     0x1ff2d: makeShell(()=>BK.gen[0x1ff2d], 0x1ff2d, far_rts_bridge.spans, "__idio_ff2d"),
     0x1fc2f: makeShell(()=>BK.gen[0x1fc2f], 0x1fc2f, far_call_epilogue.spans, "__idio_fc2f"),
@@ -719647,6 +719659,7 @@ module.exports = makeDomain("banking", [far_rts_bridge, far_call_epilogue,
     0x10000: makeShell(()=>BK.gen[0x10000], 0x10000, bank4_tramp_scrolltick_8000.spans, "__idio_b4_8000"),
     0x10003: makeShell(()=>BK.gen[0x10003], 0x10003, bank4_tramp_scenegate_8003.spans, "__idio_b4_8003"),
     0x10006: makeShell(()=>BK.gen[0x10006], 0x10006, bank4_tramp_bec7_8006.spans, "__idio_b4_8006"),
+    0x1ff5a: makeShell(()=>BK.gen[0x1ff5a], 0x1ff5a, far_guard_tail_ff5a.spans, "__idio_ff5a"),
   });
 const BK=module.exports;
 
@@ -719713,8 +719726,36 @@ const pad_select_service_98e4 = {
   doc: "Select 梯级服务（JSR $8825 已证）：$E2 bit5+$FFF6+$E0&$CF 门下按 $E0 位梯级改 $34/$0423+$8F18/$3E/$3F；尾 $992E 数据表出 span。",
 };
 
+
+// —— 第六十四批（2026-12-03）：$FDA2/$FDB8/$FDD4 手柄稳定采样/快照死变体三族 ——
+// 三族均：全 PRG 无 JSR/JMP 静态调用点(xrefs 字节扫 实测 0 站)+表字节对无+五带
+// 0 转移——沿 screen_init_c_dead 惯例登记(有 block 起点故减账)。
+// $FDA2：双采样候稳环(JSR 已证 $FDF0 ×2，$E0/$E1 双字节比对，稳后出 span 落
+// $FD91 已证 oam_shadow_merge 拷贝环)。
+const pad_stable_dead_fda2 = {
+  name: "pad_stable_dead_fda2",
+  entryPhys: 0x1fda2,
+  spans: [[0x1fda2, 0x1fdb8]],
+  doc: "死变体：$FDF0 双采样候 $E0/$E1 稳→出 span $FD91。全 PRG 无调用点+五带 0 转移。",
+};
+// $FDB8：同族带合并变体(每采样后 JSR 已证 $FE12)。
+const pad_stable2_dead_fdb8 = {
+  name: "pad_stable2_dead_fdb8",
+  entryPhys: 0x1fdb8,
+  spans: [[0x1fdb8, 0x1fdd4]],
+  doc: "死变体：$FDF0+$FE12 双采样候稳→出 span $FD91。全 PRG 无调用点+五带 0 转移。",
+};
+// $FDD4：快照+边沿历史变体：JSR $FDF0 后 $04/$05→$E2/$E3，X=3 环
+// $E0,X/($DC,X) 交换(AND 混合)后 RTS。
+const pad_snapshot_dead_fdd4 = {
+  name: "pad_snapshot_dead_fdd4",
+  entryPhys: 0x1fdd4,
+  spans: [[0x1fdd4, 0x1fdf0]],
+  doc: "死变体：$FDF0 采样+$04/$05→$E2/$E3 快照+$E0/DC 双缓冲交换环 RTS。全 PRG 无调用点+五带 0 转移。",
+};
 module.exports = makeDomain("input", [read_pad_bits, pad_strobe_latch_fdf0,
-  wait_pad_fb3f, rts_fda1, pad_merge_fe12, pad_select_service_98e4],
+  wait_pad_fb3f, rts_fda1, pad_merge_fe12, pad_select_service_98e4,
+  pad_stable_dead_fda2, pad_stable2_dead_fdb8, pad_snapshot_dead_fdd4],
   {
     0x1fdfc: makeShell(()=>IN.gen[0x1fdfc], 0x1fdfc, read_pad_bits.spans, "__idio_fdfc"),
     0x1fdf0: makeShell(()=>IN.gen[0x1fdf0], 0x1fdf0, pad_strobe_latch_fdf0.spans, "__idio_fdf0"),
@@ -719722,6 +719763,9 @@ module.exports = makeDomain("input", [read_pad_bits, pad_strobe_latch_fdf0,
     0x1fda1: makeShell(()=>IN.gen[0x1fda1], 0x1fda1, rts_fda1.spans, "__idio_fda1"),
     0x1fe12: makeShell(()=>IN.gen[0x1fe12], 0x1fe12, pad_merge_fe12.spans, "__idio_fe12"),
     0x198e4: makeShell(()=>IN.gen[0x198e4], 0x198e4, pad_select_service_98e4.spans, "__idio_98e4"),
+    0x1fda2: makeShell(()=>IN.gen[0x1fda2], 0x1fda2, pad_stable_dead_fda2.spans, "__idio_fda2"),
+    0x1fdb8: makeShell(()=>IN.gen[0x1fdb8], 0x1fdb8, pad_stable2_dead_fdb8.spans, "__idio_fdb8"),
+    0x1fdd4: makeShell(()=>IN.gen[0x1fdd4], 0x1fdd4, pad_snapshot_dead_fdd4.spans, "__idio_fdd4"),
   });
 const IN=module.exports;
 
@@ -720037,6 +720081,18 @@ const screen_bit2_clear_e798 = {
   spans: [[0x1e798, 0x1e7a2]],
   doc: "$E9&=#$FB→$2000→$E9 回存。入口=已证宿主 JSR@$E21A/$F6A7 双静态站点(0 转移)。",
 };
+
+// —— 第六十四批（2026-12-03）：$FCE3 $E8 bit5/bit3 关断 ——
+// $FCE3：$E8 &= #$E7 后落穿 $FCE7 已证族写尾(sta $e8/sta $2001/rts)。$FCF7/$FD04
+// (已证 $FCF3/$FD00 变体) JMP 入中段 $FCE7。入口=JSR×4：$19507(bank6 log$9507 未证
+// 宿主注记)+已证 $D875(b62 screen_clear_seq)+已证 $EE84(attract_screen_init)+
+// 已证 $EF87(attract_park_loop)；tape_script 窗口实测 (1d875@)→×4、(1ef87@)→×1。
+const e8_bit20_clear_fce3 = {
+  name: "e8_bit20_clear_fce3",
+  entryPhys: 0x1fce3,
+  spans: [[0x1fce3, 0x1fced]],
+  doc: "$E8 &= #$E7 落穿 $FCE7 写 $2001 尾。入口=已证 $D875/$EE84/$EF87 JSR+$19507 未证宿主注记；实测 4×/1×。",
+};
 module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
   ppu_mask_set_18, ppu_mask_set_10, ppu_mask_clr_f8, ppu_mask_set_08,
   ppu_addr_prime, ppu_bulk_write, page4_fill_shift, oam_shadow_merge,
@@ -720050,7 +720106,7 @@ module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
   vram_string_paint_f69b, char_tile_convert_f6d5, e8_mask_helpers_f027,
   e8_spr_bit_pair_ef08,
   zp_clear_dd_dead_d7f7, ram_clear_0300_dead_d803, ppu_bulk3_d851,
-  e8_2bit_set_dead_d865, screen_clear_seq_d875, screen_bit2_clear_e798],
+  e8_2bit_set_dead_d865, screen_clear_seq_d875, screen_bit2_clear_e798, e8_bit20_clear_fce3],
   {
     0x1c670: makeShell(()=>P.gen[0x1c670], 0x1c670, ppu_stream_update.spans, "__idio_c670"),
     0x1fcd0: makeShell(()=>P.gen[0x1fcd0], 0x1fcd0, ppu_park_spin.spans, "__idio_fcd0"),
@@ -720087,6 +720143,7 @@ module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
     0x1d865: makeShell(()=>P.gen[0x1d865], 0x1d865, e8_2bit_set_dead_d865.spans, "__idio_d865"),
     0x1d875: makeShell(()=>P.gen[0x1d875], 0x1d875, screen_clear_seq_d875.spans, "__idio_d875"),
     0x1e798: makeShell(()=>P.gen[0x1e798], 0x1e798, screen_bit2_clear_e798.spans, "__idio_e798"),
+    0x1fce3: makeShell(()=>P.gen[0x1fce3], 0x1fce3, e8_bit20_clear_fce3.spans, "__idio_fce3"),
   });
 const P=module.exports;
 
@@ -720550,10 +720607,30 @@ const irq_mode_gate_ecdd = {
   spans: [[0x1ecdd, 0x1ed0d]],
   doc: "$F4∈{1,3} 写 $E9 影子+$2005×2+$2000；他模式空 RTS($ED07 双支皆 RTS)。入口=nmi_stub_ebe0 JSR(0 转移)。",
 };
+
+// —— 第六十四批（2026-12-03）：$FF69/$FF6C NMI 向量派发他支胶合 ——
+// $FF69：N 置位 V 清支→JMP 已证 $EB6E(frame_handler_f0)。入口=已证
+// nmi_vector_dispatch_ff60 span $FF64 BVC。
+const nmi_glue_ff69 = {
+  name: "nmi_glue_ff69",
+  entryPhys: 0x1ff69,
+  spans: [[0x1ff69, 0x1ff6c]],
+  doc: "NMI N=1/V=0 支：JMP 已证 $EB6E。入口=已证 dispatch span $FF64 BVC。",
+};
+// $FF6C：N 清支：V 置位→$FF71 中断帧丢弃段($E9 &= #$7F 关 NMI→$2000+读 $2002+
+// PLA×4 弃帧+STA $EC+PLA+RTS)；V 清→JMP 已证 $EB50(alt_frame_handler)。
+// 入口=已证 dispatch span $FF62 BPL。
+const nmi_glue_ff6c = {
+  name: "nmi_glue_ff6c",
+  entryPhys: 0x1ff6c,
+  spans: [[0x1ff6c, 0x1ff85]],
+  doc: "NMI N=0 支：V 置位→$FF71 关 NMI+PLA×4 弃帧 RTS；V 清→JMP 已证 $EB50。入口=已证 dispatch span $FF62 BPL。",
+};
 module.exports = makeDomain("interrupts", [nmi_handler, irq_brk_handler,
   alt_frame_handler, frame_handler_f0, far_state_handler, frame_mode_tail,
   nmi_vector_dispatch_ff60, oam_swap_update_d0a0, frame_service_c14e,
-  nmi_stub_ebe0, nmi_stub_ebe6, irq_service_ec7d, irq_service_ecb7, irq_mode_gate_ecdd],
+  nmi_stub_ebe0, nmi_stub_ebe6, irq_service_ec7d, irq_service_ecb7, irq_mode_gate_ecdd,
+  nmi_glue_ff69, nmi_glue_ff6c],
   {
     0x1ebec: makeShell(()=>IT.gen[0x1ebec], 0x1ebec, nmi_handler.spans, "__idio_ebec"),
     0x1ec34: makeShell(()=>IT.gen[0x1ec34], 0x1ec34, irq_brk_handler.spans, "__idio_ec34"),
@@ -720569,6 +720646,8 @@ module.exports = makeDomain("interrupts", [nmi_handler, irq_brk_handler,
     0x1ec7d: makeShell(()=>IT.gen[0x1ec7d], 0x1ec7d, irq_service_ec7d.spans, "__idio_ec7d"),
     0x1ecb7: makeShell(()=>IT.gen[0x1ecb7], 0x1ecb7, irq_service_ecb7.spans, "__idio_ecb7"),
     0x1ecdd: makeShell(()=>IT.gen[0x1ecdd], 0x1ecdd, irq_mode_gate_ecdd.spans, "__idio_ecdd"),
+    0x1ff69: makeShell(()=>IT.gen[0x1ff69], 0x1ff69, nmi_glue_ff69.spans, "__idio_ff69"),
+    0x1ff6c: makeShell(()=>IT.gen[0x1ff6c], 0x1ff6c, nmi_glue_ff6c.spans, "__idio_ff6c"),
   });
 const IT=module.exports;
 
@@ -721915,11 +721994,67 @@ const attract_dead_ee1d = {
   spans: [[0x1ee1d, 0x1ee23]],
   doc: "死支：JSR $F29C(→死变体数据噪声区)+JMP $ED76。全 PRG 无静态调用点+五带 0 转移。",
 };
+
+// —— 第六十四批（2026-12-03）：南带 $FAAA-$FFD9 attract 串驱动+复位/选角胶合 ——
+// $FAAA：attract 标题/演示串驱动。头：$35|=#$02+JSR 已证 $FEB8+SEI+$FC=0；$FAB8 由
+// $FBC6,X(X=$0422) 取对数(0→RTS)→$FD。主环 $FAC3：JSR $FEB8；$35 bit2=0→$FAF4(标题支：
+// $34 bit4 置位则清位后收尾，否则 $FBD6,X(X=$0422<<1) 串指针→$29:$2A+$FF=#$C8+($29,X)
+// →JSR 本批 $FC04→JSR 已证 $CD20/$F638/$F02E+$EC=#$40+$F0=0+JSR $FEAC/$FC20×#$0E/
+// $FB7F×0→候键环 $FB3F(已证 wait_pad_fb3f，span 挖空)+$FE=键快照→JSR $FB7F(1)→
+// $FE&$10→收尾，否则 $FC++ 回 $FAC3)；bit2≠0 支：$0422≠0→收尾，否则 $FF=$FBB1,Y、
+// A=$FBA7,Y→$FAED：cmp #$FF 尽→收尾，否则 $FB1D 串画段(Y=$FC)；$FB69 支 $FC++/dec $FD
+// 零→收尾。中段入口 $FAED/$FAF4/$FB1D/$FB69/$FB72/$FB7F(带内 JSR/JMP/落穿)；$FB7F 子程：
+// $063F=A→{JSR 本批 $FB91+JSR 已证 $D6D0+$063F bpl 回环}→JSR $FB91+RTS。尾 $FB72：
+// JSR 已证 $FC20(0)+$FEB8+SEI+JSR 已证 $D875+RTS。表读点=$FABB/$FADD-$FAEA/$FB08-$FB0B
+// (本批 TBL-FBA7)。入口=已证宿主 JSR@phys$1ed7c(main_init_ed0d span 唯一静态调用点)。
+const attract_text_driver_faaa = {
+  name: "attract_text_driver_faaa",
+  entryPhys: 0x1faaa,
+  spans: [[0x1faaa, 0x1fb3f], [0x1fb4d, 0x1fb91]],
+  doc: "attract 串驱动：$FBC6 对数+$FBB1/$FBA7/$FBC0/$FBBA 串号与指针表+$CD20 装载+候键循环；span 挖空已证 wait_pad_fb3f[$FB3F,$FB4D)。入口=已证 main_init span JSR@$ED7C，tape_long 实测 1×。",
+};
+// $FB91：$F1=0 清零后落穿已证 wait_frame_ge1_ret($FB95)。入口=已证 attract_park_loop
+// span JSR@$EFEB/$F011+已证 screen_init_b_f093 span JSR@$F0E5/$F0EB/$F0F1+带内 JSR@$FB82/$FB8D。
+const pad_idle_wait_fb91 = {
+  name: "pad_idle_wait_fb91",
+  entryPhys: 0x1fb91,
+  spans: [[0x1fb91, 0x1fb95]],
+  doc: "$F1=0 清零后落穿已证 wait_frame_ge1_ret。入口=已证 park_loop/screen_init_b span JSR 站点+本批驱动带内 JSR。",
+};
+// $FB9C：$F1=0 清零后自环候 $F1>=3(候 3 帧)RTS。入口=已证 attract_anim_driver_f1a8 span
+// JSR@$F203/$F239(带内 63 批文档已录"内环 JSR $FB9C")。
+const pad_idle_wait3_fb9c = {
+  name: "pad_idle_wait3_fb9c",
+  entryPhys: 0x1fb9c,
+  spans: [[0x1fb9c, 0x1fba7]],
+  doc: "$F1=0 清零后候 $F1>=3 RTS。入口=已证 attract_anim_driver span JSR@$F203/$F239。",
+};
+// $FC04：难度字符选择器：A=='F'(#$46) 时按 $0432/$0433 零非零选 #$48('H')/#$47('G')/#$46；
+// 他字符原样透传。入口=带内 JSR@$FB1A(本批驱动 span)。尾 $FC1A-$FC1F 零填充无块起点。
+const string_char_sel_fc04 = {
+  name: "string_char_sel_fc04",
+  entryPhys: 0x1fc04,
+  spans: [[0x1fc04, 0x1fc1a]],
+  doc: "'F'→按 $0432/$0433 选 'H'/'G'/'F'，他字符透传 RTS。入口=本批驱动 span 内 JSR@$FB1A。",
+};
+// $FF85：软复位：SEI+$2000/$E9=#$08+$A000=#$01(MMC3)+CLD+$E8/$2001=#$06+候 3 帧×2
+// (span 挖空已证 vsync_wait_3_ff9c[$FF9C,$FFA4))；X=0 清 $E7/$E6/$E5/$4016+$E4=#$FF+
+// $4017=#$40+$4015=#$0F+$2006←$10 十六轮双写+TXS($FF)+$EC=#$80+$ED=#$C0+$00F0=0→
+// $FFD9 JMP 已证 $ED0D(main_init)。入口=RESET 向量 $FFFC→$FF85(硬件，boot 实测经
+// $FFD9→$ED0D 1×)+已证 attract_anim_ee17 span JMP@$EE1A+$FFF7 站 JMP(向量填充区)。
+const soft_reset_ff85 = {
+  name: "soft_reset_ff85",
+  entryPhys: 0x1ff85,
+  spans: [[0x1ff85, 0x1ff9c], [0x1ffa4, 0x1ffda]],
+  doc: "RESET 向量正主：关显示/MMC3 $A000=1/候 3 帧/清 $E7/$E6/$E5/$4016/$2006×32/TXS/$EC-$ED-$00F0 装载→JMP 已证 main_init。span 挖空已证 vsync_wait_3_ff9c。",
+};
 module.exports = makeDomain("attract",
   [screen_init_a_f04e, screen_init_b_f093, demo_record_match_f110,
    demo_row_ptr_f14c, attract_anim_driver_f1a8, screen_init_c_dead_f29d,
    attract_stream_init_f2e9, attract_screen_init_ee28, attract_park_loop_ef1f,
-   attract_gate_ee07, attract_screenb_ee11, attract_anim_ee17, attract_dead_ee1d],
+   attract_gate_ee07, attract_screenb_ee11, attract_anim_ee17, attract_dead_ee1d,
+   attract_text_driver_faaa, pad_idle_wait_fb91, pad_idle_wait3_fb9c,
+   string_char_sel_fc04, soft_reset_ff85],
   {
     0x1f04e: makeShell(()=>AT.gen[0x1f04e], 0x1f04e, screen_init_a_f04e.spans, "__idio_f04e"),
     0x1f093: makeShell(()=>AT.gen[0x1f093], 0x1f093, screen_init_b_f093.spans, "__idio_f093"),
@@ -721934,6 +722069,11 @@ module.exports = makeDomain("attract",
     0x1ee11: makeShell(()=>AT.gen[0x1ee11], 0x1ee11, attract_screenb_ee11.spans, "__idio_ee11"),
     0x1ee17: makeShell(()=>AT.gen[0x1ee17], 0x1ee17, attract_anim_ee17.spans, "__idio_ee17"),
     0x1ee1d: makeShell(()=>AT.gen[0x1ee1d], 0x1ee1d, attract_dead_ee1d.spans, "__idio_ee1d"),
+    0x1faaa: makeShell(()=>AT.gen[0x1faaa], 0x1faaa, attract_text_driver_faaa.spans, "__idio_faaa"),
+    0x1fb91: makeShell(()=>AT.gen[0x1fb91], 0x1fb91, pad_idle_wait_fb91.spans, "__idio_fb91"),
+    0x1fb9c: makeShell(()=>AT.gen[0x1fb9c], 0x1fb9c, pad_idle_wait3_fb9c.spans, "__idio_fb9c"),
+    0x1fc04: makeShell(()=>AT.gen[0x1fc04], 0x1fc04, string_char_sel_fc04.spans, "__idio_fc04"),
+    0x1ff85: makeShell(()=>AT.gen[0x1ff85], 0x1ff85, soft_reset_ff85.spans, "__idio_ff85"),
   });
 const AT=module.exports;
 

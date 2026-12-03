@@ -308,6 +308,18 @@ const screen_bit2_clear_e798 = {
   spans: [[0x1e798, 0x1e7a2]],
   doc: "$E9&=#$FB→$2000→$E9 回存。入口=已证宿主 JSR@$E21A/$F6A7 双静态站点(0 转移)。",
 };
+
+// —— 第六十四批（2026-12-03）：$FCE3 $E8 bit5/bit3 关断 ——
+// $FCE3：$E8 &= #$E7 后落穿 $FCE7 已证族写尾(sta $e8/sta $2001/rts)。$FCF7/$FD04
+// (已证 $FCF3/$FD00 变体) JMP 入中段 $FCE7。入口=JSR×4：$19507(bank6 log$9507 未证
+// 宿主注记)+已证 $D875(b62 screen_clear_seq)+已证 $EE84(attract_screen_init)+
+// 已证 $EF87(attract_park_loop)；tape_script 窗口实测 (1d875@)→×4、(1ef87@)→×1。
+const e8_bit20_clear_fce3 = {
+  name: "e8_bit20_clear_fce3",
+  entryPhys: 0x1fce3,
+  spans: [[0x1fce3, 0x1fced]],
+  doc: "$E8 &= #$E7 落穿 $FCE7 写 $2001 尾。入口=已证 $D875/$EE84/$EF87 JSR+$19507 未证宿主注记；实测 4×/1×。",
+};
 module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
   ppu_mask_set_18, ppu_mask_set_10, ppu_mask_clr_f8, ppu_mask_set_08,
   ppu_addr_prime, ppu_bulk_write, page4_fill_shift, oam_shadow_merge,
@@ -321,7 +333,7 @@ module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
   vram_string_paint_f69b, char_tile_convert_f6d5, e8_mask_helpers_f027,
   e8_spr_bit_pair_ef08,
   zp_clear_dd_dead_d7f7, ram_clear_0300_dead_d803, ppu_bulk3_d851,
-  e8_2bit_set_dead_d865, screen_clear_seq_d875, screen_bit2_clear_e798],
+  e8_2bit_set_dead_d865, screen_clear_seq_d875, screen_bit2_clear_e798, e8_bit20_clear_fce3],
   {
     0x1c670: makeShell(()=>P.gen[0x1c670], 0x1c670, ppu_stream_update.spans, "__idio_c670"),
     0x1fcd0: makeShell(()=>P.gen[0x1fcd0], 0x1fcd0, ppu_park_spin.spans, "__idio_fcd0"),
@@ -358,5 +370,6 @@ module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
     0x1d865: makeShell(()=>P.gen[0x1d865], 0x1d865, e8_2bit_set_dead_d865.spans, "__idio_d865"),
     0x1d875: makeShell(()=>P.gen[0x1d875], 0x1d875, screen_clear_seq_d875.spans, "__idio_d875"),
     0x1e798: makeShell(()=>P.gen[0x1e798], 0x1e798, screen_bit2_clear_e798.spans, "__idio_e798"),
+    0x1fce3: makeShell(()=>P.gen[0x1fce3], 0x1fce3, e8_bit20_clear_fce3.spans, "__idio_fce3"),
   });
 const P=module.exports;

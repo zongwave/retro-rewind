@@ -151,11 +151,67 @@ const attract_dead_ee1d = {
   spans: [[0x1ee1d, 0x1ee23]],
   doc: "死支：JSR $F29C(→死变体数据噪声区)+JMP $ED76。全 PRG 无静态调用点+五带 0 转移。",
 };
+
+// —— 第六十四批（2026-12-03）：南带 $FAAA-$FFD9 attract 串驱动+复位/选角胶合 ——
+// $FAAA：attract 标题/演示串驱动。头：$35|=#$02+JSR 已证 $FEB8+SEI+$FC=0；$FAB8 由
+// $FBC6,X(X=$0422) 取对数(0→RTS)→$FD。主环 $FAC3：JSR $FEB8；$35 bit2=0→$FAF4(标题支：
+// $34 bit4 置位则清位后收尾，否则 $FBD6,X(X=$0422<<1) 串指针→$29:$2A+$FF=#$C8+($29,X)
+// →JSR 本批 $FC04→JSR 已证 $CD20/$F638/$F02E+$EC=#$40+$F0=0+JSR $FEAC/$FC20×#$0E/
+// $FB7F×0→候键环 $FB3F(已证 wait_pad_fb3f，span 挖空)+$FE=键快照→JSR $FB7F(1)→
+// $FE&$10→收尾，否则 $FC++ 回 $FAC3)；bit2≠0 支：$0422≠0→收尾，否则 $FF=$FBB1,Y、
+// A=$FBA7,Y→$FAED：cmp #$FF 尽→收尾，否则 $FB1D 串画段(Y=$FC)；$FB69 支 $FC++/dec $FD
+// 零→收尾。中段入口 $FAED/$FAF4/$FB1D/$FB69/$FB72/$FB7F(带内 JSR/JMP/落穿)；$FB7F 子程：
+// $063F=A→{JSR 本批 $FB91+JSR 已证 $D6D0+$063F bpl 回环}→JSR $FB91+RTS。尾 $FB72：
+// JSR 已证 $FC20(0)+$FEB8+SEI+JSR 已证 $D875+RTS。表读点=$FABB/$FADD-$FAEA/$FB08-$FB0B
+// (本批 TBL-FBA7)。入口=已证宿主 JSR@phys$1ed7c(main_init_ed0d span 唯一静态调用点)。
+const attract_text_driver_faaa = {
+  name: "attract_text_driver_faaa",
+  entryPhys: 0x1faaa,
+  spans: [[0x1faaa, 0x1fb3f], [0x1fb4d, 0x1fb91]],
+  doc: "attract 串驱动：$FBC6 对数+$FBB1/$FBA7/$FBC0/$FBBA 串号与指针表+$CD20 装载+候键循环；span 挖空已证 wait_pad_fb3f[$FB3F,$FB4D)。入口=已证 main_init span JSR@$ED7C，tape_long 实测 1×。",
+};
+// $FB91：$F1=0 清零后落穿已证 wait_frame_ge1_ret($FB95)。入口=已证 attract_park_loop
+// span JSR@$EFEB/$F011+已证 screen_init_b_f093 span JSR@$F0E5/$F0EB/$F0F1+带内 JSR@$FB82/$FB8D。
+const pad_idle_wait_fb91 = {
+  name: "pad_idle_wait_fb91",
+  entryPhys: 0x1fb91,
+  spans: [[0x1fb91, 0x1fb95]],
+  doc: "$F1=0 清零后落穿已证 wait_frame_ge1_ret。入口=已证 park_loop/screen_init_b span JSR 站点+本批驱动带内 JSR。",
+};
+// $FB9C：$F1=0 清零后自环候 $F1>=3(候 3 帧)RTS。入口=已证 attract_anim_driver_f1a8 span
+// JSR@$F203/$F239(带内 63 批文档已录"内环 JSR $FB9C")。
+const pad_idle_wait3_fb9c = {
+  name: "pad_idle_wait3_fb9c",
+  entryPhys: 0x1fb9c,
+  spans: [[0x1fb9c, 0x1fba7]],
+  doc: "$F1=0 清零后候 $F1>=3 RTS。入口=已证 attract_anim_driver span JSR@$F203/$F239。",
+};
+// $FC04：难度字符选择器：A=='F'(#$46) 时按 $0432/$0433 零非零选 #$48('H')/#$47('G')/#$46；
+// 他字符原样透传。入口=带内 JSR@$FB1A(本批驱动 span)。尾 $FC1A-$FC1F 零填充无块起点。
+const string_char_sel_fc04 = {
+  name: "string_char_sel_fc04",
+  entryPhys: 0x1fc04,
+  spans: [[0x1fc04, 0x1fc1a]],
+  doc: "'F'→按 $0432/$0433 选 'H'/'G'/'F'，他字符透传 RTS。入口=本批驱动 span 内 JSR@$FB1A。",
+};
+// $FF85：软复位：SEI+$2000/$E9=#$08+$A000=#$01(MMC3)+CLD+$E8/$2001=#$06+候 3 帧×2
+// (span 挖空已证 vsync_wait_3_ff9c[$FF9C,$FFA4))；X=0 清 $E7/$E6/$E5/$4016+$E4=#$FF+
+// $4017=#$40+$4015=#$0F+$2006←$10 十六轮双写+TXS($FF)+$EC=#$80+$ED=#$C0+$00F0=0→
+// $FFD9 JMP 已证 $ED0D(main_init)。入口=RESET 向量 $FFFC→$FF85(硬件，boot 实测经
+// $FFD9→$ED0D 1×)+已证 attract_anim_ee17 span JMP@$EE1A+$FFF7 站 JMP(向量填充区)。
+const soft_reset_ff85 = {
+  name: "soft_reset_ff85",
+  entryPhys: 0x1ff85,
+  spans: [[0x1ff85, 0x1ff9c], [0x1ffa4, 0x1ffda]],
+  doc: "RESET 向量正主：关显示/MMC3 $A000=1/候 3 帧/清 $E7/$E6/$E5/$4016/$2006×32/TXS/$EC-$ED-$00F0 装载→JMP 已证 main_init。span 挖空已证 vsync_wait_3_ff9c。",
+};
 module.exports = makeDomain("attract",
   [screen_init_a_f04e, screen_init_b_f093, demo_record_match_f110,
    demo_row_ptr_f14c, attract_anim_driver_f1a8, screen_init_c_dead_f29d,
    attract_stream_init_f2e9, attract_screen_init_ee28, attract_park_loop_ef1f,
-   attract_gate_ee07, attract_screenb_ee11, attract_anim_ee17, attract_dead_ee1d],
+   attract_gate_ee07, attract_screenb_ee11, attract_anim_ee17, attract_dead_ee1d,
+   attract_text_driver_faaa, pad_idle_wait_fb91, pad_idle_wait3_fb9c,
+   string_char_sel_fc04, soft_reset_ff85],
   {
     0x1f04e: makeShell(()=>AT.gen[0x1f04e], 0x1f04e, screen_init_a_f04e.spans, "__idio_f04e"),
     0x1f093: makeShell(()=>AT.gen[0x1f093], 0x1f093, screen_init_b_f093.spans, "__idio_f093"),
@@ -170,5 +226,10 @@ module.exports = makeDomain("attract",
     0x1ee11: makeShell(()=>AT.gen[0x1ee11], 0x1ee11, attract_screenb_ee11.spans, "__idio_ee11"),
     0x1ee17: makeShell(()=>AT.gen[0x1ee17], 0x1ee17, attract_anim_ee17.spans, "__idio_ee17"),
     0x1ee1d: makeShell(()=>AT.gen[0x1ee1d], 0x1ee1d, attract_dead_ee1d.spans, "__idio_ee1d"),
+    0x1faaa: makeShell(()=>AT.gen[0x1faaa], 0x1faaa, attract_text_driver_faaa.spans, "__idio_faaa"),
+    0x1fb91: makeShell(()=>AT.gen[0x1fb91], 0x1fb91, pad_idle_wait_fb91.spans, "__idio_fb91"),
+    0x1fb9c: makeShell(()=>AT.gen[0x1fb9c], 0x1fb9c, pad_idle_wait3_fb9c.spans, "__idio_fb9c"),
+    0x1fc04: makeShell(()=>AT.gen[0x1fc04], 0x1fc04, string_char_sel_fc04.spans, "__idio_fc04"),
+    0x1ff85: makeShell(()=>AT.gen[0x1ff85], 0x1ff85, soft_reset_ff85.spans, "__idio_ff85"),
   });
 const AT=module.exports;
