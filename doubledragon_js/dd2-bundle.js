@@ -719168,10 +719168,24 @@ const delay_58_ef19 = {
   doc: "X=#$58 DEX/BNE 自环延时+RTS。全 PRG 无调用点+五带 0 转移=死延时，永不派发。",
 };
 
+
+// —— 第六十五批（2026-12-03）：$FE1F 递减扫描死变体 ——
+// $FE1F：A=#$15/X=#$14/Y=#$16 装载 → stx $04 + dec $18（负则补写 $09）→
+// tax(X=Y=#$16) 递减扫描环 {lda $04,X；非零则 dec；dex；cpx $04；bne} → RTS。
+// 全 PRG 无 JSR/JMP 静态调用点(xrefs 实测 0 站)+$FE1E 属已证 pad_merge_fe12
+// span 尾 RTS 静态不可达+五带 0 转移(predprobe 窄窗 1fe1f-1fe61 双带 0 命中)
+// =死变体登记（沿 pad_stable_dead_fda2 惯例，有 block 起点 1fe30/1fe31/1fe37 减账）。
+const delay_dec_scan_dead_fe1f = {
+  name: "delay_dec_scan_dead_fe1f",
+  entryPhys: 0x1fe1f,
+  spans: [[0x1fe1f, 0x1fe3d]],
+  doc: "死变体：#$15/#$14/#$16 装载+$04,X 递减扫描环 RTS。全 PRG 无调用点+五带 0 转移。",
+};
+
 module.exports = makeDomain("timing",
   [wait_frame_ge1, wait_frame_ge2, delay_x_nop, delay_x_dex, wait_frame_ge1_ret, delay_calibrated,
    wait_flag_f1_set, frame_tick_gate_ede9, main_frame_loop_ed88, pad_up_flip_eee4, frame_flag_latch_a530, calibrated_wait_fe7b,
-   frame_phase_service_d039, nmi_handshake_eeca, delay_58_ef19],
+   frame_phase_service_d039, nmi_handshake_eeca, delay_58_ef19, delay_dec_scan_dead_fe1f],
   {
     0x1efd2: makeShell(()=>T.gen[0x1efd2], 0x1efd2, wait_frame_ge1.spans, "__idio_efd2"),
     0x1edd9: makeShell(()=>T.gen[0x1edd9], 0x1edd9, wait_frame_ge2.spans, "__idio_edd9"),
@@ -719188,6 +719202,7 @@ module.exports = makeDomain("timing",
     0x1d039: makeShell(()=>T.gen[0x1d039], 0x1d039, frame_phase_service_d039.spans, "__idio_d039"),
     0x1eeca: makeShell(()=>T.gen[0x1eeca], 0x1eeca, nmi_handshake_eeca.spans, "__idio_eeca"),
     0x1ef19: makeShell(()=>T.gen[0x1ef19], 0x1ef19, delay_58_ef19.spans, "__idio_ef19"),
+    0x1fe1f: makeShell(()=>T.gen[0x1fe1f], 0x1fe1f, delay_dec_scan_dead_fe1f.spans, "__idio_fe1f"),
   });
 const T=module.exports;
 
@@ -719753,9 +719768,24 @@ const pad_snapshot_dead_fdd4 = {
   spans: [[0x1fdd4, 0x1fdf0]],
   doc: "死变体：$FDF0 采样+$04/$05→$E2/$E3 快照+$E0/DC 双缓冲交换环 RTS。全 PRG 无调用点+五带 0 转移。",
 };
+
+// —— 第六十五批（2026-12-03）：$FE3D 双字节 ROR 移位死变体 ——
+// $FE3D：压 X/Y → X=#$17/Y=#$02：$00,X&$02 与 $01,X&$02 eor 定进位(clc/sec) →
+// ror $00,X;inx 双字节右移环(dey bne) → PLA 还原 Y/X → lda $17 → RTS。
+// 全 PRG 无 JSR/JMP 静态调用点(xrefs 实测 0 站)+五带 0 转移=死变体登记。
+// 块 1fe55 已随 R3-POINTER LFE55(win$fe55)划账，本例程 0 新块；
+// 尾界 $1FE62=已证 oam_dma_trigger_fe62 span 起点（exclusive 无重叠）。
+const pad_ror_pair_dead_fe3d = {
+  name: "pad_ror_pair_dead_fe3d",
+  entryPhys: 0x1fe3d,
+  spans: [[0x1fe3d, 0x1fe62]],
+  doc: "死变体：X=#$17 双字节 eor 进位+ror 右移环+lda $17 RTS。全 PRG 无调用点+五带 0 转移；块 1fe55 R3 已划。",
+};
+
 module.exports = makeDomain("input", [read_pad_bits, pad_strobe_latch_fdf0,
   wait_pad_fb3f, rts_fda1, pad_merge_fe12, pad_select_service_98e4,
-  pad_stable_dead_fda2, pad_stable2_dead_fdb8, pad_snapshot_dead_fdd4],
+  pad_stable_dead_fda2, pad_stable2_dead_fdb8, pad_snapshot_dead_fdd4,
+  pad_ror_pair_dead_fe3d],
   {
     0x1fdfc: makeShell(()=>IN.gen[0x1fdfc], 0x1fdfc, read_pad_bits.spans, "__idio_fdfc"),
     0x1fdf0: makeShell(()=>IN.gen[0x1fdf0], 0x1fdf0, pad_strobe_latch_fdf0.spans, "__idio_fdf0"),
@@ -719766,6 +719796,7 @@ module.exports = makeDomain("input", [read_pad_bits, pad_strobe_latch_fdf0,
     0x1fda2: makeShell(()=>IN.gen[0x1fda2], 0x1fda2, pad_stable_dead_fda2.spans, "__idio_fda2"),
     0x1fdb8: makeShell(()=>IN.gen[0x1fdb8], 0x1fdb8, pad_stable2_dead_fdb8.spans, "__idio_fdb8"),
     0x1fdd4: makeShell(()=>IN.gen[0x1fdd4], 0x1fdd4, pad_snapshot_dead_fdd4.spans, "__idio_fdd4"),
+    0x1fe3d: makeShell(()=>IN.gen[0x1fe3d], 0x1fe3d, pad_ror_pair_dead_fe3d.spans, "__idio_fe3d"),
   });
 const IN=module.exports;
 

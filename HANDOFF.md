@@ -14,13 +14,13 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-03 第六十四批后）
-- **575 例程/17 域**，DEBT **5740**（③通道累计划账 398 后；execun/cold 细分待下次 static_reach 刷新）。
+## 1. 现状（2026-12-03 第六十五批后）
+- **577 例程/17 域**，DEBT **5729**（含 b61/b63/b64 双划 4 块勘正回冲 5740→5744 后再划 15）（③通道累计划账 398 后；execun/cold 细分待下次 static_reach 刷新）。
   覆盖 h41（51 批后复测）并集 **99.19%**，单带 fz 97.65/scr 98.01/boot 99.36/lg 99.37/fzl 99.47——
   ①覆盖线 ≥99% 已过线并保持；未覆盖 426.3 万(h41)，其中 $FCE1 自旋 246.7 万永久否决 ⇒ 可达天花板 99.66%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
   热区质量散布无单点巨头($FCE1 自旋 127.7 万永久否决)；未覆盖段与候选以「热榜勘正」节为准。
-- 分组：entities 309/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 25/attract 18/timing 15/interrupts 16/recordbuf 10/conditions 5/input 9/math 4/sprites 7/tables 3。
+- 分组：entities 309/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 25/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 7/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(16 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/rom-rewind@main（SSH push 后 ls-remote 校验）。
@@ -46,6 +46,23 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
 
 ### 28 批（257/16，DEBT 10016）
 ### 29 批（264/16，DEBT 10009）
+### 65 批（577/17，DEBT 5740→**5729**，划 15 块/63 条）
+北带数据区+attract 串区+$FE1F 死变体带：timing 15→16（delay_dec_scan_dead_fe1f，
+xrefs 0 站+五带 0 转移+静态不可达三证）/input 9→10（pad_ror_pair_dead_fe3d，
+块 1fe55 R3 已划 0 新块，尾界 $1FE62=已证 oam_dma_trigger_fe62 起点 exclusive）。
+STATIC-DATA 403→408：TBL-E0FD 35B（串指针对，读点 table_window_bounds 已证 span；
+$E1xx 指针表 LDY $E105,x@phys$17ca6 宿主未证注记）、TBL-E120 244B（$1e/3a/54/66/
+30/70 图案表，$E0F2-$E0F8 计算指针间接读）、TBL-E2FA 142B（精灵序列正文指针表
+71×2B，读点 d741/e247/e296 三已证 span，新划误析块 1e361）、REC-E388 1040B
+（序列正文流，($29),Y 间接读，$E6E8=collect_sort jmpi 已证，新划 6 块）、STR-F800
+682B（attract 串区，读点 attract_text_driver lda ($29,x)@$fb18，f6fb 指针落码区
+语义待考注记，新划误析块 4）。**勘正**：b63 TBL-E885 块 1e886 双划 LE886、b64 TBL-FBA7 块 1fba7/1fbc6 双划
+LFBA7/LFBC6、b61 TC28 块 $CE29 双划 LCE29（同实体 7B 3条）⇒ 先 +4 回冲
+（5740→5744）再划批 65 的 15。**新疑点存查**：b58 VF3D7/VF47D/VF568/PF710、
+b59 VF162/VF172/VF2E5 窗口与 R* L 条目重叠（b59 数据段 5 块窗口内 4 块全属
+R* 已划），因 b58/59 未逐块列账+DEBT 系 label-block 粒度(10272)≠blocks.json
+(12338)无法块级复算，未动账待审。
+
 ### 64 批（575/17，DEBT 5868→**5740**，划 128 块/181 指令）
 南带 log$FAAA-$FFDA(phys$1faaa-0x1ffda) 收编 12 例程+1 表：attract 13→18
 （attract_text_driver_faaa=串/标题驱动，入口=已证 main_init span JSR@$ED7C+tape_long

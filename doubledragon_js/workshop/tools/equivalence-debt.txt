@@ -1276,4 +1276,23 @@
 #   PROVEN pad_stable2_dead_fdb8                  $FDB8   phys$1fdb8           idiom/input.js
 #   PROVEN pad_snapshot_dead_fdd4                 $FDD4   phys$1fdd4           idiom/input.js
 #   STATIC-DATA TBL-FBA7     TBL      win$fba7 57B 0W    attract 串/难度数据区[$FBA7/$FBB1/$FBC6 串号表+$FBC0 串表+$FBD6 难度对指针+$FBD7..$FBDF 页对(f6fb/f8fb/fafb)+尾部 ff 终端/$E2FA 同族指针 fb fb，读点全在本批 attract_text_driver span；块 1fba7/1fbc6(da65 误析)随表销账]
-DEBT REMAINING 5740-blocks PENDING-G2   # 已划掉 575 例程 + 403 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块；五十六批 2 表；五十七批为例程批无表；五十八批 5 表/数据段；五十九批 4 数据段；六十批为例程批无表；六十一批 1 表(TC28 含 da65 误析块 1)；六十二批为例程批无表；六十三批 3 表(EC28 含 da65 误析块 3/EC64/E885 含误析块 1)；六十四批 1 表(FBA7 含 da65 误析块 2)，见上)（entities 309 + timing 15 + sprites 7 + math 4 + tables 3 + banking 25 + input 9 + ppu 36 + camera 20 + conditions 5 + interrupts 16 + attrstream 26 + cmdstream 22 + hudstream 25 + recordbuf 10 + scenemode 25 + attract 18，见上；分组按模块实测）
+# ---- 六十五批 PROVEN（北带数据区 $E0FD/$E120/$E2FA/$E388 + attract 串区 $F800 +
+#   $FE1F 死变体带：2 例程+5 STATIC-DATA 登记，划 15 块/63 指令（例程 3 块/6 条+
+#   表 12 块/57 条）。勘正：b63 TBL-E885 块 1e886 与 R3-POINTER LE886 重复、b64
+#   TBL-FBA7 块 1fba7/1fbc6 与 R5-LOWENT LFBA7/R4-JAM LFBC6 重复、b61 TC28 块
+#   $CE29(误析 3 条)与 b32 R5-LOWENT LCE29(7B 3条)同一实体——4 块双划回冲，
+#   DEBT 5740→5744；本批再划 15 ⇒ 5729。R* 已划块只登记窗口不重复划账（b53 先例）。----
+#   入口证据(三档口径)：delay_dec_scan_dead_fe1f=死变体(全 PRG 无 JSR/JMP 调用点
+#   xrefs 实测 0 站+$FE1E 属已证 pad_merge_fe12 span 尾 RTS 静态不可达+五带 0 转移
+#   predprobe 窄窗 1fe1f-1fe61 双带 0 命中)，有 block 起点 1fe30/1fe31/1fe37 减账；
+#   pad_ror_pair_dead_fe3d=死变体(同上 xrefs 0 站+五带 0 转移；尾界 $1FE62=已证
+#   oam_dma_trigger_fe62 span 起点 exclusive 无重叠)，块 1fe55 已随 R3-POINTER
+#   LFE55 划账，本例程 0 新块。
+#   PROVEN delay_dec_scan_dead_fe1f                $FE1F   phys$1fe1f           idiom/timing.js
+#   PROVEN pad_ror_pair_dead_fe3d                  $FE3D   phys$1fe3d           idiom/input.js
+#   STATIC-DATA TBL-E0FD     TBL      win$e0fd 35B 0W    串指针对表[$e0fd/$e0fe 双字节对，读点=已证 table_window_bounds span lda $e0fd,y/$e0fe,y @$1e0c9/$1e0ce；$E1xx 指针表读=LDY $E105,x@phys$17ca6(bank6 log$bca6 宿主未证注记)；块 1e0fe R* 已划不重复]
+#   STATIC-DATA TBL-E120     TBL      win$e120 244B 0W   $1e/$3a/$54/$66/$30/$70 图案表+00/FF 标志字对[读点=$E0F2-$E0F8 计算指针 lda #$6c/adc #$e1→$29:$2A 返回调用方间接读(table_window_bounds 已证)，$E16C+ 起]
+#   STATIC-DATA TBL-E2FA     TBL      win$e2fa 142B 0W   精灵序列正文指针表 71 项×2B[组A $E2FA,X 组B $E360,X(X=2·$048F/2·$0490，$E360=表内第 52 项)，读点=已证 sprite_seq_reload_d741 lda@$d749/$d7a7+record_write_stage_e247 @$e261/$e266+record_write_tileset_e296 @$e2b0/$e2b5；新划块 1e361(da65 误析 24 条)；1e2fa/1e360 R* 已划]
+#   STATIC-DATA REC-E388     REC      win$e388 1040B 0W  71 序列正文流[经 TBL-E2FA 指针 ($29),Y 间接读，读点=上述三 span；$E6E8=已证 collect_sort_entities jmpi 读；新划块 1e497/1e4bf/1e4c1/1e739/1e763/1e77b 计 28 条；1e665 R* 已划]
+#   STATIC-DATA STR-F800     STR      win$f800 682B 0W   attract 字符串区[读点=已证 attract_text_driver_faaa lda ($29,x)@$fb18，指针源=TBL-FBA7 $FBD6 难度对(f6fb/f7fb/f8fb/fafb 四项；f6fb 落已证 $F6 码区，指针值语义待考注记)；新划块 1f822/1f825/1f8f9/1f917(da65 误析单条)；1f8ed R* 已划]
+DEBT REMAINING 5729-blocks PENDING-G2   # 已划掉 577 例程 + 408 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块；五十六批 2 表；五十七批为例程批无表；五十八批 5 表/数据段；五十九批 4 数据段；六十批为例程批无表；六十一批 1 表(TC28 含 da65 误析块 1)；六十二批为例程批无表；六十三批 3 表(EC28 含 da65 误析块 3/EC64/E885 含误析块 1)；六十四批 1 表(FBA7 含 da65 误析块 2)；六十五批 5 表/数据段(E0FD/E120/E2FA 含误析块 1/E388/STR-F800 含误析块 4，新划 12 块，R* 已划块不重复；另勘正 b61 TC28/b63/b64 双划 4 块回冲 5740→5744；b58 VF3D7/VF47D/VF568/PF710 与 b59 VF162/VF172/VF2E5 窗口同 R* L 条目重叠——b59 数据段 5 块窗口内 4 块全属 R* 已划、b58 表段疑同——因 b58/59 未逐块列账且 DEBT 系 da65 label-block 粒度(10272)与 blocks.json(12338)不同，无法块级复算，存疑待审暂不动账)，见上)（entities 309 + timing 16 + sprites 7 + math 4 + tables 3 + banking 25 + input 10 + ppu 36 + camera 20 + conditions 5 + interrupts 16 + attrstream 26 + cmdstream 22 + hudstream 25 + recordbuf 10 + scenemode 25 + attract 18，见上；分组按模块实测）
