@@ -14,13 +14,13 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-03 第六十批后）
-- **540 例程/17 域**，DEBT **6232**（③通道累计划账 398 后；execun/cold 细分待下次 static_reach 刷新）。
+## 1. 现状（2026-12-03 第六十一批后）
+- **544 例程/17 域**，DEBT **6078**（③通道累计划账 398 后；execun/cold 细分待下次 static_reach 刷新）。
   覆盖 h41（51 批后复测）并集 **99.19%**，单带 fz 97.65/scr 98.01/boot 99.36/lg 99.37/fzl 99.47——
   ①覆盖线 ≥99% 已过线并保持；未覆盖 426.3 万(h41)，其中 $FCE1 自旋 246.7 万永久否决 ⇒ 可达天花板 99.66%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
   热区质量散布无单点巨头($FCE1 自旋 127.7 万永久否决)；未覆盖段与候选以「热榜勘正」节为准。
-- 分组：entities 309/attrstream 26/hudstream 25/cmdstream 18/ppu 29/banking 24/camera 20/scenemode 24/attract 9/timing 15/interrupts 9/recordbuf 10/conditions 5/input 6/math 4/sprites 4/tables 3。
+- 分组：entities 309/attrstream 26/hudstream 25/cmdstream 22/ppu 29/banking 24/camera 20/scenemode 24/attract 9/timing 15/interrupts 9/recordbuf 10/conditions 5/input 6/math 4/sprites 4/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(16 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/rom-rewind@main（SSH push 后 ls-remote 校验）。
@@ -46,6 +46,16 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
 
 ### 28 批（257/16，DEBT 10016）
 ### 29 批（264/16，DEBT 10009）
+### 61 批（544/17，DEBT 6232→**6078**，划 154 块/182 指令）
+- bank7 [phys$1cd20,0x1ced7) CHR 流脚本引擎族 cmdstream+4：cmd_script_exec_cd20(入口/头解析/
+  精灵槽交换支/尾 park+$E8|=#$18)、cmd_script_dispatch_cdc6(三 span：环+$20 地址支+jmpi
+  四 handler+$CDEA 递归子流；让位 TC28 表与已证 $CE63 行环)、cmd_ptr_advance_ce9d($29+=$19)、
+  cmd_ppu_fetch_ceaf($2006 写址/$2007 双读 PPU 口取由，$2A≥$80 走 $CED7 CPU 直读出 span)。
+- 入口：宿主 JSR@$C0AB(已证 span 静态站点)/@$EF42(五带各 1×)/@$F1EB(已证)/@$FB1D(未证,实测)；
+  取由/派发五带热(数百×/带)。STATIC-DATA TC28 8B(da65 把表字节误析成块 $CE29，随表销账)。
+- 闸门：stage1 524280 fails 0、IDIOM GATE 2160(=2144+4×4)、五带 5×PASS+5×PASS、cyc 74451263、
+  compile_diff 600 无分歧、bundle 27362174B、smoke 544 双跑；span 重叠基线 4 不变。
+
 ### 60 批（540/17，DEBT 6392→**6232**，划 160 块/176 指令）
 - 整带 [phys$1ee28,0x1f027) log$EE28-$F026 演示/标题宿主带收口：5 例程——attract+2
   (attract_screen_init_ee28、attract_park_loop_ef1f 双 span 挖空 $EFD2-$EFD7 归已证 wait_frame_ge1)、
