@@ -12,8 +12,8 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-03 第四十四批后）
-- **368 例程/16 域**，DEBT **8680**（③通道累计划账 355 后；结构=execun 4188+cold 2783，
+## 1. 现状（2026-12-03 第四十五批后）
+- **378 例程/16 域**，DEBT **8542**（③通道累计划账 355 后；结构=execun 4188+cold 2783，
   static_reach h38 刷新于 43 批）。覆盖 h38 并集 **99.15%
   （fz 99.25/lg 99.18，单带口径创新高）——①覆盖线 ≥99% 已过线并保持**；未覆盖 208.0 万(h38)，其中 $FCE1 自旋 127.7 万
   永久否决 ⇒ 可达天花板 99.70%。剩余未证热变匀（无单点巨头，h37 top 单点为
@@ -24,7 +24,7 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
   bank5 $B2DD-$8000 11.5 万(501)/bank5 $83BB-$84CA 10.9 万(114)/bank4 $A92F-$B1EF 10.6 万(359)/
   bank7 $D6D0-$D83D 9.9 万(137)/bank6 $8164-$82F4 8.4 万(141)/bank6 $8B12-$92AD 7.7 万(182)
   ——$FCE1 自旋 127.7 万永久否决，剩余约 80 万散在 259 个 ≥1000 热的 run 里。
-- 分组：entities 173/attrstream 26/hudstream 25/cmdstream 18/ppu 17/banking 23/camera 15/scenemode 21/timing 13/interrupts 9/recordbuf 6/conditions 5/input 6/math 4/sprites 4/tables 3。
+- 分组：entities 183/attrstream 26/hudstream 25/cmdstream 18/ppu 17/banking 23/camera 15/scenemode 21/timing 13/interrupts 9/recordbuf 6/conditions 5/input 6/math 4/sprites 4/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(16 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/rom-rewind@main（SSH push 后 ls-remote 校验）。
@@ -48,6 +48,21 @@ cmdstream+3($B2BE/$B2BF 制式门/$A274 CC 对)、input+2($FDA1/$FE12)；修 $80
 attrstream+1($CEE0 列发射，早退落已证 $CF14)、cmdstream+1($B2D0 续段=28 批三向出口闭合)、
 camera+2($C160/$C3D0 视口基准差对，$C14E 帧服务 JSR 正主，CS/零落已证 $C595)、
 timing+1($EEE4 Up 翻 $35)。闸门全绿：IDIOM GATE 1045、五带 PASS、cyc 哨兵不变、smoke 264。
+
+### 45 批（378/16，DEBT 8680→**8542**，划 138 块）
+bank5 $8000/$8026-$8195 生成(spawn)派发族 10 例程：$8000 跳表首项(JMP $8026，与已证 $8003 同表)、
+$8026 派发头（存 X/Y、按 $07FF 六路分发：正→出生记录加载/0→清空复位/负值族）、$80AC 记录加载
+（表 $8A00,x 出 span）、$80C9 优先级比较环、$80F6 提交、$810E 跳步、**$8116 出生记录初始化环
+（最热 60.4K）**、$8167 APU 静默、$816C 复原尾（PLA×2 弹头存 X/Y + $07FE|=#$80）、
+$8179 记录区清零（$0720-$07FF+RAM 向量 $07F0/$07F2/$07F3，落穿已证 noop_rts_8195）。
+**predprobe 重大修复**：旧版直接拿 cpu.pc(16 位逻辑址)比 phys 窗 ⇒ 传 phys 窗恒 0 结果；
+改为 cpu.physOf 逐步解析后匹配——同时根治 dual-dock 混读（44 批 $837F 存疑可复审）。
+实证：唯一外部入口=$8000 JMP(1090 次/2 万帧)；$809D=$8503 子程 RTS 返址；$EC26 RTI 返址落窗（透明）。
+$140ae 的 STATIC-DATA(pairReach) 判定被证伪为指令字节（LDA $8A00,x 中段），本批例程化覆盖不重记。
+44 批存疑已勘：修复版 predprobe 双窗对跑——bank2 窗 $0c370-$0c3a0 两万帧 **0 转移**（全冷），
+bank5 窗 $14360-$143a0 仅 4 条且全为已证 $8317 派发入已证入口 ⇒ "$837F 热链"系 bank5 已证区热度，
+bank2 $8370-$8396 归③冷区通道（与 $A0FC-$A2A8 同案）。
+闸门全绿：IDIOM GATE 1496、五带 5×PASS、cyc 74451260、smoke 378 双跑。
 
 ### 43+44 批（368/16，DEBT 8781→**8680**，划 55+46=101 块）
 43 批：bank2 槽服务双尾块 $81CA(衰减尾：$0316,x LSR/$43,x|=#$80/$4A,x&=#$3C/$C7 钳 2，
@@ -241,11 +256,12 @@ proven 3670 / execun 5434 / cold-可达 2878 / **STATIC-DATA 356（1642 条，13
   可疑入口动线用 physOf 插桩探针抓前驱 ring。ROM 字节扫调用点：rom_image.js 去 16 字节头后
   按 20/2C/4C+lo/hi 搜（JSR $FD8B 五处这样找到）。
 
-## 4. 下批（43+）候选（h38 榜：union 99.15%，fz 99.25/lg 99.18）
-- **43 批主目标：bank2 $81CA-$9DB9 碎块群**（h38 单点榜前列 $81ca/$81cd/$81ee 各 ≈9.8K，
-  整区 24.0 万热/749 instr）——先 predprobe 定入口再收；**$A370(9.7K/4B)** 顺手单例程；
-  bank7 $1ce38 系(9.2K)；bank5 $8026-$8192（16.1 万/148）、bank4 $81A7-$84C7（15.3 万/134）、
-  bank6 $842B-$86DE（17.0 万/258，注意勿入 $8739/$8759 后乱析区）。
+## 4. 下批（46+）候选（h38 榜：union 99.15%，fz 99.25/lg 99.18）
+- **46 批主目标候选**：bank6 $842B-$86DE（17.0 万/258，勿入 $8739/$8759 后乱析区）、
+  bank4 $81A7-$84C7（15.3 万/134）、bank5 $B2DD-$8000（11.5 万/501）、
+  bank5 $83BB-$84CA（10.9 万/114）、bank4 $A92F-$B1EF（10.6 万/359）、
+  bank7 $D6D0-$D83D（9.9 万/137）；h39 双带热图完跑（hotmap 20000 fz/lg）刷 segmap。
+  bank2 $8370-$8396 已勘为冷区（45 批双窗对跑）→ 走③通道，勿再当热区收编。
 - 42 批尾账：bank2 $A0FC-$A2A8 冷区 + $A073 冷路径（$A0FC-$A155 系）→ 走③静态通道或按需收编；
   $1a6c2 单块勘察仍在 HOLD。
 - 勿入：$FCE1 自旋（永久否决）、bank6 $8739/$8759 后乱析区。

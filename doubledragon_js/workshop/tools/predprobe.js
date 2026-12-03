@@ -18,9 +18,15 @@ const LO=parseInt(process.argv[3]||"0",16), HI=parseInt(process.argv[4]||"0x1fff
 const tape=JSON.parse(fs.readFileSync(path.join(WS,process.argv[5]||"tapes/tape_fuzz_long.json"),"utf8")).frames;
 const trans=new Map();
 const cpu=ours.cpu; const o=cpu.step.bind(cpu);
-cpu.step=function(){ const before=cpu.pc; o(); const after=cpu.pc;
-  if(after>=LO&&after<=HI&&before>=LO&&before<=HI){ const k=before.toString(16)+"->"+after.toString(16); trans.set(k,(trans.get(k)||0)+1); }
-  else if(after>=LO&&after<=HI){ const k="("+before.toString(16)+")->"+after.toString(16); trans.set(k,(trans.get(k)||0)+1); }
+if(!cpu.physOf) throw new Error("physOf missing — enableCompiled must run first");
+// 窗口按 phys 匹配（physOf 按当前 MMC3 窗口解析）——同逻辑址双 dock 由此天然区分。
+cpu.step=function(){ const before=cpu.pc; const bph=cpu.physOf(before); o(); const after=cpu.pc;
+  const aph=cpu.physOf(after);
+  const inW=(ph,pc)=>ph>=LO&&ph<=HI?ph.toString(16):null;
+  const a=inW(aph,after); if(a===null) return;
+  const b=inW(bph,before);
+  const k=(b===null?"("+bph.toString(16)+"@"+before.toString(16)+")":"("+bph.toString(16)+")")+"->"+"("+a+"@"+after.toString(16)+")";
+  trans.set(k,(trans.get(k)||0)+1);
 };
 for(let f=0;f<N;f++){ ours.bus.setButtons(1,tape[f]|0); ours.frame(); }
 const rows=[...trans.entries()].sort((a,b)=>b[1]-a[1]).slice(0,parseInt(process.env.TOP||"60",10));

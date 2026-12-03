@@ -817,4 +817,18 @@
 #   PROVEN slot_init_tail_b_83ad              $83AD    phys$83ad    idiom/entities.js
 #   PROVEN slot_init_tail_b_cold_83de         $83DE    phys$83de    idiom/entities.js
 #   PROVEN slot_service_tail_c_840e           $840E    phys$840e    idiom/entities.js
-DEBT REMAINING 8680-blocks PENDING-G2   # 已划掉 368 例程 + 355 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT，见上两段)（entities 148 + timing 13 + sprites 4 + math 4 + tables 3 + banking 23 + input 6 + ppu 17 + camera 15 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 16，见上；分组按模块实测）
+# —— 第四十五批（2026-12-03）：bank5 $8000/$8026-$8195 生成派发族，10 例程，共划 138 块。
+#   predprobe(phys 匹配修复版)实证：唯一外部入口=bank5 $8000 跳表 JMP $8026(1090次/2万帧)；
+#   $809D=$8503 子程 RTS 返址落点；$EC26 RTI 中断返址落窗（均透明）。表 $8A00,x 出 span；
+#   $140ae 早先 STATIC-DATA(pairReach) 误判被本批例程化覆盖，不重复记账。
+#   PROVEN spawn_gate_trampoline_8000         $8000    phys$8000    idiom/entities.js
+#   PROVEN spawn_dispatch_8026                $8026    phys$8026    idiom/entities.js
+#   PROVEN spawn_record_load_80ac             $80AC    phys$80ac    idiom/entities.js
+#   PROVEN spawn_priority_scan_80c9           $80C9    phys$80c9    idiom/entities.js
+#   PROVEN spawn_record_commit_80f6           $80F6    phys$80f6    idiom/entities.js
+#   PROVEN spawn_record_skip_810e             $810E    phys$810e    idiom/entities.js
+#   PROVEN spawn_record_init_8116             $8116    phys$8116    idiom/entities.js
+#   PROVEN spawn_audio_halt_8167              $8167    phys$8167    idiom/entities.js
+#   PROVEN spawn_exit_restore_816c            $816C    phys$816c    idiom/entities.js
+#   PROVEN spawn_record_clear_8179            $8179    phys$8179    idiom/entities.js
+DEBT REMAINING 8542-blocks PENDING-G2   # 已划掉 378 例程 + 355 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT，见上两段)（entities 158 + timing 13 + sprites 4 + math 4 + tables 3 + banking 23 + input 6 + ppu 17 + camera 15 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 16，见上；分组按模块实测）

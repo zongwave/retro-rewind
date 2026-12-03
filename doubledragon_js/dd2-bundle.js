@@ -717503,6 +717503,98 @@ const slot_service_tail_c_840e = {
   doc: "服务尾 C 版：JSR 已证 $9DE5/$9E38/$9DFD + RTS（五带冷，$8317 跳表目标）。",
 };
 
+
+// —— 第四十五批（2026-12-03）：bank5 $8000/$8026-$8195 生成(spawn)派发族 10 例程。
+// 前驱探针（phys 窗 $14020-$141B8，fuzz_long 2 万帧，predprobe phys 修复版）实证：
+// 外部入口唯一=bank5 $8000 跳表 JMP $8026（1090 次）；$809D 为已调用子程
+// $8503/$8565 RTS 透明返址落点；$EC26 RTI 中断返址落窗（透明，无需入口）。
+// 表 $8A00,x（phys$14A00 出 span）；JSR $8503（bank5 未证区，透明续跑）。
+const spawn_gate_trampoline_8000 = {
+  name: "spawn_gate_trampoline_8000",
+  entryPhys: 0x14000,
+  spans: [[0x14000, 0x14003]],
+  doc: "JMP $8026——$8000 跳表首项（与已证 $8003 同表），JSR 经此进生成派发头（两万帧 1090 次）。",
+};
+// $8026 生成派发头：存 X/Y→$07FE 清 bit7→按 $07FF 值六路分发。
+const spawn_dispatch_8026 = {
+  name: "spawn_dispatch_8026",
+  entryPhys: 0x14026,
+  spans: [[0x14026, 0x140ac]],
+  doc: "生成派发头：PHA X/Y；$07FE&=#$7F；$07FF=0→$8063 清空复位、>0→$80A8(X-1→2X)加载出生记录、" +
+       "-1→$807F 优先级仲裁、-2→$8071($0721←$0720+$4015=0)、-3→$8069(|=#$40 后同)、-4→$8055(存$0721+JSR $8179+复原)、" +
+       "-5→$804A(&=#$DF)、≤-6→$8063。$807F：$0721 非零且≠$0720 走 $80A8，否则 $8095 槽环 X=7..4 JSR $8503(出span)。" +
+       "入口=bank5 $8000 JMP + 已证 slot_flag_gate_8196 内 JSR $8026。",
+};
+// $80AC 出生记录加载：表 $8A00,x→ZP $00/$01 记录指针；b0 BMI→$80EB(出span)；
+// b1 BPL→$80DC(出span)；b1 高位置位则读 b2→$0722 计数器。
+const spawn_record_load_80ac = {
+  name: "spawn_record_load_80ac",
+  entryPhys: 0x140ac,
+  spans: [[0x140ac, 0x140c9]],
+  doc: "出生记录加载：$00/$01←表 $8A00,x(2X 索引，出span)；($00),0=BMI→$80EB；$02=b0；" +
+       "($00),1 BPL→$80DC；否则 ($00),2→$0722。入口=已证 $80A8 头尾段(BPL $8037/JMP $8092)落穿。",
+};
+// $80C9 优先级比较环：$0723←$07FF、$07FE|=#$20 后按记录流逐对 (槽x,优先级) 与
+// $0720 当前槽优先级比：$02<$0720,x → $816C 中止；否则 Y+=2 回环。$80EB：
+// $07FF≠$0720 → $8167 空转退出；相等才落提交。
+const spawn_priority_scan_80c9 = {
+  name: "spawn_priority_scan_80c9",
+  entryPhys: 0x140c9,
+  spans: [[0x140c9, 0x140f6]],
+  doc: "优先级比较环：$0723←$07FF、$07FE|=#$20；记录流 ($00),y 逐对读 x/优先级与 $0720,x 比，" +
+       "$02<现值→JMP $816C；否则 Y+=2 回环 $80D7；BMI→$810E；$80EB 支 $07FF≠$0720→$8167。入口=加载体落穿。",
+};
+// $80F6 提交：$0720←$07FF、$0739/$073A/$073B=#$FF、$07FE=(|$02)&#$BF。
+const spawn_record_commit_80f6 = {
+  name: "spawn_record_commit_80f6",
+  entryPhys: 0x140f6,
+  spans: [[0x140f6, 0x1410e]],
+  doc: "出生提交：$0720←A(=$07FF)；$073B/$0739/$073A=#$FF；$07FE=(|$02)&#$BF；落穿 $810E。" +
+       "入口=比较环 $80F1 BNE 未取。",
+};
+// $810E 记录跳步：Y=1；($00),1 负则 Y=3（三条指令头长）。
+const spawn_record_skip_810e = {
+  name: "spawn_record_skip_810e",
+  entryPhys: 0x1410e,
+  spans: [[0x1410e, 0x14116]],
+  doc: "记录流跳步：Y=1；($00),1 为负则 Y 再 +2。入口=比较环 $80DA BMI + 提交体落穿（BMI 实证 548 次）。",
+};
+// $8116 出生记录初始化环：($00),y BMI→$8167 退出；x=b：x<4 则 $0720,x←$02，
+// $02==0 再补 $07C2,x=#$1E/$07CB,x=#$96(x<3)；$07A4,x=#$F0、$07AC,x=0、
+// $073C,x/$0744,x←流 +1/+2、$075C/$076C/$0774,x=0、$074C,x=1、$0728,x=#$80、
+// $0730,x=1；Y+=3 回环本入口（transition $8165→$8116 实证 1462 次）。
+const spawn_record_init_8116 = {
+  name: "spawn_record_init_8116",
+  entryPhys: 0x14116,
+  spans: [[0x14116, 0x14167]],
+  doc: "出生记录初始化环：逐条记录给槽 x=$0720/$0728/$0730/$073C/$0744/$074C/$075C..$0774 写初值，" +
+       "默认 $1E/$96/$F0；($00),y BMI→$8167 出；Y+=3 回环自身。入口=跳步体 BPL/落穿双支。",
+};
+// $8167 APU 静默出口头：#$0F→$4015（关全部通道）落穿。
+const spawn_audio_halt_8167 = {
+  name: "spawn_audio_halt_8167",
+  entryPhys: 0x14167,
+  spans: [[0x14167, 0x1416c]],
+  doc: "$4015=#$0F 关 APU 全通道；落穿 $816C 复原尾。入口=派发体/初始化环 JMP+BMI 共 5 站点（825 次）。",
+};
+// $816C 复原尾：$07FE|=#$80；PLA TAY PLA TAX RTS——弹回派发头存的 Y/X。
+const spawn_exit_restore_816c = {
+  name: "spawn_exit_restore_816c",
+  entryPhys: 0x1416c,
+  spans: [[0x1416c, 0x14179]],
+  doc: "出口复原：$07FE|=#$80(完成位)；PLA TAY PLA TAX RTS 复原头保存的 X/Y。" +
+       "入口=$8052/$807C/$80E8 JMP + $8167 落穿（1090 次）。",
+};
+// $8179 记录区清零：$4015=0；X=E0→01 清 $0720-$07FF；RAM 向量 $07F0=#$8D/
+// $07F2=#$40/$07F3=#$60；落穿已证 noop_rts_8195（RTS 字节已让位，不重复占）。
+const spawn_record_clear_8179 = {
+  name: "spawn_record_clear_8179",
+  entryPhys: 0x14179,
+  spans: [[0x14179, 0x14195]],
+  doc: "记录区清零：$4015=0；$0720-$07FF 清 0（X=$E0..$01）；RAM 向量 $07F0=#$8D/$07F2=#$40/$07F3=#$60；" +
+       "落穿已证 noop_rts_8195。入口=派发体 $8059/$8063 JSR。",
+};
+
 module.exports = makeDomain("entities",
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
    player_cmd_dispatch, object_script_engine, proximity_hit_detect,
@@ -717560,7 +717652,11 @@ module.exports = makeDomain("entities",
    script_stream_loader_a073,
    slot_decay_tail_81ca, slot_restart_tail_81f2,
    slot_init_tail_a_8343, slot_service_tail_a_8366, slot_timer_clear_8397,
-   slot_init_tail_b_83ad, slot_init_tail_b_cold_83de, slot_service_tail_c_840e],
+   slot_init_tail_b_83ad, slot_init_tail_b_cold_83de, slot_service_tail_c_840e,
+   spawn_gate_trampoline_8000, spawn_dispatch_8026, spawn_record_load_80ac,
+   spawn_priority_scan_80c9, spawn_record_commit_80f6, spawn_record_skip_810e,
+   spawn_record_init_8116, spawn_audio_halt_8167, spawn_exit_restore_816c,
+   spawn_record_clear_8179],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -717737,6 +717833,16 @@ module.exports = makeDomain("entities",
     0x083ad: makeShell(()=>D.gen[0x083ad], 0x083ad, slot_init_tail_b_83ad.spans, "__idio_83ad"),
     0x083de: makeShell(()=>D.gen[0x083de], 0x083de, slot_init_tail_b_cold_83de.spans, "__idio_83de"),
     0x0840e: makeShell(()=>D.gen[0x0840e], 0x0840e, slot_service_tail_c_840e.spans, "__idio_840e"),
+    0x14000: makeShell(()=>D.gen[0x14000], 0x14000, spawn_gate_trampoline_8000.spans, "__idio_8000"),
+    0x14026: makeShell(()=>D.gen[0x14026], 0x14026, spawn_dispatch_8026.spans, "__idio_8026"),
+    0x140ac: makeShell(()=>D.gen[0x140ac], 0x140ac, spawn_record_load_80ac.spans, "__idio_80ac"),
+    0x140c9: makeShell(()=>D.gen[0x140c9], 0x140c9, spawn_priority_scan_80c9.spans, "__idio_80c9"),
+    0x140f6: makeShell(()=>D.gen[0x140f6], 0x140f6, spawn_record_commit_80f6.spans, "__idio_80f6"),
+    0x1410e: makeShell(()=>D.gen[0x1410e], 0x1410e, spawn_record_skip_810e.spans, "__idio_810e"),
+    0x14116: makeShell(()=>D.gen[0x14116], 0x14116, spawn_record_init_8116.spans, "__idio_8116"),
+    0x14167: makeShell(()=>D.gen[0x14167], 0x14167, spawn_audio_halt_8167.spans, "__idio_8167"),
+    0x1416c: makeShell(()=>D.gen[0x1416c], 0x1416c, spawn_exit_restore_816c.spans, "__idio_816c"),
+    0x14179: makeShell(()=>D.gen[0x14179], 0x14179, spawn_record_clear_8179.spans, "__idio_8179"),
   });
 const D=module.exports;
 
