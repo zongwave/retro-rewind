@@ -804,4 +804,8 @@
 #   PROVEN jmp_a0d7_a0cb                        $A0CB    phys$a0cb    idiom/scenemode.js
 #   PROVEN rts_a0ce                             $A0CE    phys$a0ce    idiom/scenemode.js
 #   PROVEN scenestream_modegate_a0d7            $A0D7    phys$a0d7    idiom/scenemode.js
-DEBT REMAINING 8781-blocks PENDING-G2   # 已划掉 360 例程 + 355 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT，见上两段)（entities 148 + timing 13 + sprites 4 + math 4 + tables 3 + banking 23 + input 6 + ppu 17 + camera 15 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 16，见上；分组按模块实测）
+# —— 第四十三批（2026-12-03）：bank2 $81CA/$81F2 槽服务双尾块，2 例程，共划 55 块。
+#   前驱探针实证入口=已证 bank2 调度段落穿 + JSR×4(bank6) + 已证 $8852/$85A6/$85E7 中段入。
+#   PROVEN slot_decay_tail_81ca               $81CA    phys$81ca    idiom/entities.js
+#   PROVEN slot_restart_tail_81f2             $81F2    phys$81f2    idiom/entities.js
+DEBT REMAINING 8726-blocks PENDING-G2   # 已划掉 362 例程 + 355 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT，见上两段)（entities 148 + timing 13 + sprites 4 + math 4 + tables 3 + banking 23 + input 6 + ppu 17 + camera 15 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 16，见上；分组按模块实测）

@@ -717426,6 +717426,32 @@ const script_stream_loader_a073 = {
        "入口=已证 $800E JSR。",
 };
 
+
+// —— 第四十三批（2026-12-03）：bank2 $81CA/$81F2 槽服务双尾块。
+// 前驱探针实证入口链：已证 bank2 调度孪生段（$81B9/$81C4/$81C7 落穿）+
+// JSR×4（bank6 $8229/$824F/$82C1/$8458）+ 已证 $8852/$85A6/$85E7 跳板中段入。
+// $81CA：槽衰减尾——$0316,x >>=1；$43,x|=#$80（BMI 取分支路负时，冷）；
+// $4A,x &= #$3C；$C7,x 低 7 位 ≥3 钳为 2；落穿 JSR 已证 $9E38/$9DE5 + RTS。
+const slot_decay_tail_81ca = {
+  name: "slot_decay_tail_81ca",
+  entryPhys: 0x081ca,
+  spans: [[0x081ca, 0x081f2]],
+  doc: "$0316,x LSR；$43,x|=#$80；$4A,x &= #$3C；$C7,x&#$7F>=3 钳 #$02；" +
+       "尾 JSR 已证 $9E38/$9DE5 RTS（出 span 透明）。入口=JSR×4(bank6)+已证 $81C7 落穿。",
+};
+// $81F2：槽停用重启尾——BMI→JSR 已证 $A026；$4A,x &= #$3E；
+// $0316,x ← 表 $8240（24B 出 span）按 $BF,x 索引；$55,x=#$04；
+// $5C,x ← 表 $8254 按 $C7,x 低 7 位（<3）索引；$55,x 过 5 清零并消费 $8258 序列表。
+const slot_restart_tail_81f2 = {
+  name: "slot_restart_tail_81f2",
+  entryPhys: 0x081f2,
+  spans: [[0x081f2, 0x0823f]],
+  doc: "$4A,x &= #$3E；$0316,x=$8240[$BF,x]；$55,x=4；$5C,x=$8254[$C7,x]；" +
+       "INC $55,x 过 5 → 消费 $8258 序列写 $C7,x 且 $5C,x 过 3 回卷。" +
+       "入口=已证 $81F1 RTS 后落穿 + 已证 $88D0 JSR。尾 RTS $823F 出 span 透明；" +
+       "表 $8240-$825B 出 span（前驱实证 $8241/$8244 表址被执行，勿划数据）。",
+};
+
 module.exports = makeDomain("entities",
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
    player_cmd_dispatch, object_script_engine, proximity_hit_detect,
@@ -717480,7 +717506,8 @@ module.exports = makeDomain("entities",
    counter_sub_floor_9fc9, slot_to_zp_offset_9fd9, slot_record_copy_9ff5,
    slot_reset_deactivate_a026, slot_dir_from_shadow_a03e, slot_dir_flip_a04c,
    player_slot_gate_read_a056, player_slot_gate_clamp_a060,
-   script_stream_loader_a073],
+   script_stream_loader_a073,
+   slot_decay_tail_81ca, slot_restart_tail_81f2],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -717649,6 +717676,8 @@ module.exports = makeDomain("entities",
     0x0a056: makeShell(()=>D.gen[0x0a056], 0x0a056, player_slot_gate_read_a056.spans, "__idio_a056"),
     0x0a060: makeShell(()=>D.gen[0x0a060], 0x0a060, player_slot_gate_clamp_a060.spans, "__idio_a060"),
     0x0a073: makeShell(()=>D.gen[0x0a073], 0x0a073, script_stream_loader_a073.spans, "__idio_a073"),
+    0x081ca: makeShell(()=>D.gen[0x081ca], 0x081ca, slot_decay_tail_81ca.spans, "__idio_81ca"),
+    0x081f2: makeShell(()=>D.gen[0x081f2], 0x081f2, slot_restart_tail_81f2.spans, "__idio_81f2"),
   });
 const D=module.exports;
 

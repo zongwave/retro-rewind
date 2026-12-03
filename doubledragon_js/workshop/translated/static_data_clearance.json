@@ -2952,16 +2952,6 @@
    "pairReach": 1
   },
   {
-   "phys": "$1c354",
-   "log": "$c354",
-   "bank": 14,
-   "ins": 1,
-   "bytes": 3,
-   "rule": "R5-LOWENT",
-   "label": "LC354",
-   "pairReach": 1
-  },
-  {
    "phys": "$1c871",
    "log": "$c871",
    "bank": 14,

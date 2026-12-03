@@ -12,7 +12,7 @@ const ours=new Machine(romBuf);
 ours.enableCompiled(path.join(WS,"game/gen/dd2.prg.gen.js"),
   {codeConst:path.join(WS,"game/gen/dd2.codeconst.gen.js"),
    ranges:path.join(WS,"game/gen/dd2.code.ranges.json"),
-   erase:true, idiom:require(path.join(WS,"../../idiom/index.js"))});
+   erase:true, idiom:require(path.join(WS,"../idiom/index.js"))});
 const N=parseInt(process.argv[2]||"600",10);
 const LO=parseInt(process.argv[3]||"0",16), HI=parseInt(process.argv[4]||"0x1ffff",16);
 const tape=JSON.parse(fs.readFileSync(path.join(WS,process.argv[5]||"tapes/tape_fuzz_long.json"),"utf8")).frames;
