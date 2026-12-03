@@ -14,27 +14,29 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-03 第四十六批后）
-- **393 例程/16 域**，DEBT **8310**（③通道累计划账 355 后；结构=execun 4188+cold 2783，
-  static_reach h38 刷新于 43 批）。覆盖 h38 并集 **99.15%
+## 1. 现状（2026-12-03 第四十七批后）
+- **409 例程/16 域**，DEBT **8122**（③通道累计划账 355 后；结构=execun 4188+cold 2783 系 43 批
+  static_reach h38 口径，47 批划 188 块后的 execun/cold 细分待下次 static_reach 刷新）。覆盖 h38 并集 **99.15%
   （fz 99.25/lg 99.18，单带口径创新高）——①覆盖线 ≥99% 已过线并保持**；未覆盖 208.0 万(h38)，其中 $FCE1 自旋 127.7 万
   永久否决 ⇒ 可达天花板 99.70%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
   未覆盖质量 segmap 热区 top（h37 实测，$FCE1 之外全部为可收编热区）：
   bank2 $9EE6-$A2A9 **27.6 万**(160 instr)/bank2 $81CA-$9DB9 **24.0 万**(749)/
-  bank6 $842B-$86DE 17.0 万(258)/bank5 $8026-$8192 16.1 万(148)/bank4 $81A7-$84C7 15.3 万(134)/
+  bank6 $842B-$86DE 17.0 万(258)/bank5 $8026-$8192 16.1 万(148)（bank4 $81A7-$84C7 15.3 万已于 47 批收编）
   bank5 $B2DD-$8000 11.5 万(501)/bank5 $83BB-$84CA 10.9 万(114)/bank4 $A92F-$B1EF 10.6 万(359)/
   bank7 $D6D0-$D83D 9.9 万(137)/bank6 $8164-$82F4 8.4 万(141)/bank6 $8B12-$92AD 7.7 万(182)
   ——$FCE1 自旋 127.7 万永久否决，剩余约 80 万散在 259 个 ≥1000 热的 run 里。
-- 分组：entities 198/attrstream 26/hudstream 25/cmdstream 18/ppu 17/banking 23/camera 15/scenemode 21/timing 13/interrupts 9/recordbuf 6/conditions 5/input 6/math 4/sprites 4/tables 3。
+- 分组：entities 214/attrstream 26/hudstream 25/cmdstream 18/ppu 17/banking 23/camera 15/scenemode 21/timing 13/interrupts 9/recordbuf 6/conditions 5/input 6/math 4/sprites 4/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(16 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/rom-rewind@main（SSH push 后 ls-remote 校验）。
+- cyc 哨兵（47 批起）：旧 bench 工具已随瘦身移除，载体固化为 workshop/tools/cyc_sentinel.js
+  （编译+地道层空跑 2500 帧=**74451263**；与旧值 74451260 差 3 cyc 系帧边界口径，非语义漂移）。
 - 时间口径（42 批微调，41 批原估）：**①覆盖线已过（h38 单带 99.25/99.18%）**，剩余热质量
   剔掉 $FCE1 只有 228 万，散在 34 个 ≥5000 热的段里（tilescan 平铺估 3-6 例程/段）
-  ⇒ 热区全清约 **15-25 批**。真正的大头是 **DEBT 8781**：
-  cold(五带从未执行)≈2523 块 replay 口径永不可证，只能扩③静态规则划账（31/32 批实测
-  半小时划 355 块，估 5-10 批可清）；execun(执行过未证)≈5400 块须真例程化——
+  ⇒ 热区全清约 **15-25 批**。真正的大头是 **DEBT 8122**：
+  cold(五带从未执行)≈2500± 块 replay 口径永不可证，只能扩③静态规则划账（31/32 批实测
+  半小时划 355 块，估 5-10 批可清）；execun(执行过未证)≈5200± 块须真例程化——
   按 41 批式 15 例程/批≈360 批、按 39 批式整区 26 例程/批≈210 批
   （工具杠杆 = idiom_bulk.js + tilescan.js；纯碎块收割不解决问题，优先整区）。
 
@@ -50,6 +52,25 @@ cmdstream+3($B2BE/$B2BF 制式门/$A274 CC 对)、input+2($FDA1/$FE12)；修 $80
 attrstream+1($CEE0 列发射，早退落已证 $CF14)、cmdstream+1($B2D0 续段=28 批三向出口闭合)、
 camera+2($C160/$C3D0 视口基准差对，$C14E 帧服务 JSR 正主，CS/零落已证 $C595)、
 timing+1($EEE4 Up 翻 $35)。闸门全绿：IDIOM GATE 1045、五带 PASS、cyc 哨兵不变、smoke 264。
+
+### 47 批（409/16，DEBT 8310→**8122**，划 188 块/260 指令）
+bank4 $81A7-$84C9 场景脚本命令处理族 16 例程（entities）：$80B7/$80BD/$80C0/$80C3/$80C7 跳表
+派发（predprobe phys 窗 $101a0-$104d0 实证热入口 $80C7→$81A7(2450)/$80BD→$8236(1616)/
+$80C3→$82ED(1616)/$80C0→$846F(1616)，其余入口=静态 JSR/跳表槽/分支·冷）：
+script_cmd_81a7(A 命令：$869F/$871F 范围测 Y=2、$0371,x←$19|$80、型 3→$81CA 写 $0359/$0361)→
+script_cmd_81d7(B 命令 Y=1，BCC 落 A 体中段 $81CA 透明落点)/script_cmd_8203($0422==2 门+
+$85D3/$869F/$871F 双测→$43,x=#$6C)/script_state_gate_8279(状态门链 #$6C/#$1A 写 $43,x)/
+script_swap_delta_82c2(位置换算 $2B-$29→$2F)/script_neg_delta_82ed(负位差 $29-$2B→$2F/$30)/
+script_flagset_jsr_830a/script_state_switch_8318(状态切换机：$0361,x 低 3 位分发+835C 轮换写
+$43,x∈{12,65,6A,6B,27,19})/script_tail_jsr89b3_8395/script_clear_ctr_8399/
+script_clear_ctr_gated_839f/script_relocate_83b0(重生移位：表 $A138,y→脚本指针 $2F/$30、
+($2F),4 对差、$04B0&4 门)/cam_delta_build_8425(相机相对差构建→$03AD-$03B2)/
+pos_bump2_sec_8460/cam_pair_dist_846f(配对距测：$A597 已证+#$26 姿态写)。
+共享子程 $871F/$85D3/$8507/$A597 已证；$869F/$8601/$8A2D/$8AE5/$8AAC/$89B3 未证出 span 透明；
+表 $A138/$A597 出 span；尾 $84C9 精确接已证 rts_lander_84c9。
+闸门全绿 stage1 524280、IDIOM GATE 1620、五带 5×PASS(plain)+5×PASS(--compiled 0px)、
+compile_diff 600 无分歧、cyc 哨兵 74451263(新工具 cyc_sentinel.js 固化)、bundle smoke 409 双跑；
+span 零新增重叠 mirror 基线 4 不变。
 
 ### 46 批（393/16，DEBT 8542→**8310**，划 232 块）
 bank6 $842B-$86DE 槽目标派发/分类族 15 例程（语义模式层）：$842B 目标头($042E,x&$C0 分流)→

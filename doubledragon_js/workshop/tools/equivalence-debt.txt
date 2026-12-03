@@ -851,4 +851,26 @@
 #   PROVEN record_id_12_863b                    $863B    phys$1863b   idiom/entities.js
 #   PROVEN quad_params_load_8648                $8648    phys$18648   idiom/entities.js
 #   PROVEN pair_dist_gate_867b                  $867B    phys$1867b   idiom/entities.js
-DEBT REMAINING 8310-blocks PENDING-G2   # 已划掉 393 例程 + 355 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT，见上两段)（entities 198 + timing 13 + sprites 4 + math 4 + tables 3 + banking 23 + input 6 + ppu 17 + camera 15 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 16，见上；分组按模块实测）
+# —— 第四十七批（2026-12-03）：bank4 $81A7-$84C9 场景脚本命令处理族，16 例程，共划 188 块(260 指令)。
+#   predprobe phys 窗 $101a0-$104d0 实证热入口：$80C7→$81A7(2450)、$80BD→$8236(1616)、
+#   $80C3→$82ED(1616)、$80C0→$846F(1616)（$80B7/$80BD/$80C0/$80C3/$80C7 跳表派发）；
+#   其余入口=静态 JSR/跳表槽+分支（冷）。共享子程 $871F/$85D3/$8507/$A597 已证；
+#   $869F/$8601/$8A2D/$8AE5/$8AAC/$89B3 未证（出 span 透明）。表 $A138/$A597 出 span；
+#   尾 $84C9 精确接已证 rts_lander_84c9。span 审计：零新增重叠，mirror 基线 4 不变。
+#   PROVEN script_cmd_81a7                    $81A7    phys$101a7   idiom/entities.js
+#   PROVEN script_cmd_81d7                    $81D7    phys$101d7   idiom/entities.js
+#   PROVEN script_cmd_8203                    $8203    phys$10203   idiom/entities.js
+#   PROVEN script_cmd_8236                    $8236    phys$10236   idiom/entities.js
+#   PROVEN script_state_gate_8279             $8279    phys$10279   idiom/entities.js
+#   PROVEN script_swap_delta_82c2             $82C2    phys$102c2   idiom/entities.js
+#   PROVEN script_neg_delta_82ed              $82ED    phys$102ed   idiom/entities.js
+#   PROVEN script_flagset_jsr_830a            $830A    phys$1030a   idiom/entities.js
+#   PROVEN script_state_switch_8318           $8318    phys$10318   idiom/entities.js
+#   PROVEN script_tail_jsr89b3_8395           $8395    phys$10395   idiom/entities.js
+#   PROVEN script_clear_ctr_8399              $8399    phys$10399   idiom/entities.js
+#   PROVEN script_clear_ctr_gated_839f        $839F    phys$1039f   idiom/entities.js
+#   PROVEN script_relocate_83b0               $83B0    phys$103b0   idiom/entities.js
+#   PROVEN cam_delta_build_8425               $8425    phys$10425   idiom/entities.js
+#   PROVEN pos_bump2_sec_8460                 $8460    phys$10460   idiom/entities.js
+#   PROVEN cam_pair_dist_846f                 $846F    phys$1046f   idiom/entities.js
+DEBT REMAINING 8122-blocks PENDING-G2   # 已划掉 409 例程 + 355 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT，见上两段)（entities 214 + timing 13 + sprites 4 + math 4 + tables 3 + banking 23 + input 6 + ppu 17 + camera 15 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 21，见上；分组按模块实测）

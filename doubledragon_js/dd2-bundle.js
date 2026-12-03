@@ -717697,6 +717697,110 @@ const pair_dist_gate_867b = {
   doc: "成对距离/方位测：$B6,x vs $00B6,$59y 与 $AD 对相等门槛→JSR $8715(出span)；$92/$9B-$0092/$009B 差入 $29/$2A，$29<$1B；($63,x^$1C) 符号决定 Δ$77/$80 减法方向，与 $1A/$1B 阈比→C=命中(SEC)/不中(CLC)。",
 };
 
+
+// —— 第四十七批（2026-12-03）：bank4 $81A7-$84C9 场景脚本命令处理族 16 例程。
+// predprobe phys 窗 $101a0-$104d0 实证热入口：$80C7→$81A7(2450)、$80BD→$8236(1616)、
+// $80C3→$82ED(1616)、$80C0→$846F(1616)（$80B7/$80BD/$80C0/$80C3/$80C7 跳表派发）；
+// 其余入口=静态 JSR/跳表槽+分支（冷）。共享子程：script_record_resolve_871f/script_fetch_85d3/
+// mode_gate_8507/cam_dist_gate_a597 已证；$869F/$8601/$8A2D/$8AE5/$8AAC/$89B3 未证（出 span 透明）。
+// 表 $A138/$A597 系出 span；尾 $84C9 精确接已证 rts_lander_84c9。
+const script_cmd_81a7 = {
+  name: "script_cmd_81a7",
+  entryPhys: 0x101a7,
+  spans: [[0x101a7, 0x101ca]],
+  doc: "脚本命令 A：$20=0；Y=2 JSR $869F+$871F 范围测，BCC→$81D7(B 变体)；$0371,x←$19|$80/$20←$19；$19&7F==3→$81CA 写 $0359/$0361 出；否则 JSR $8601→$81D7。入口=$80C7 跳表(2450)。",
+};
+const script_cmd_81d7 = {
+  name: "script_cmd_81d7",
+  entryPhys: 0x101d7,
+  spans: [[0x101d7, 0x10203]],
+  doc: "脚本命令 B(Y=1)：JSR $869F+$871F BCC→RTS；写 $0371,x/$20；==3→A 体 $81CA(中段透明落点)；JSR $8601；$20&7F==2 或 $0371,x&$80 判后 RTS。入口=A 体 BCC/JMP(2445)。",
+};
+const script_cmd_8203 = {
+  name: "script_cmd_8203",
+  entryPhys: 0x10203,
+  spans: [[0x10203, 0x10236]],
+  doc: "脚本命令：$0422==2→RTS；JSR $85D3，$0361,x←$23；$23&7F==8 才过 $869F/$871F(Y=0) 双测→$43,x=#$6C；否则/失败走 $8228 重试支或 JSR $8601。入口=跳表冷槽。",
+};
+const script_cmd_8236 = {
+  name: "script_cmd_8236",
+  entryPhys: 0x10236,
+  spans: [[0x10236, 0x10279]],
+  doc: "脚本命令：JSR $8AE5 CS→退($8235 RTS)；JSR $8A2D；$869F/$871F(Y=0) CS→$825F；$BF,x==8 且 $030F,x&7F==0 再 Y=2 双测，BCC→$825F；$0371,x←$19|$80：$19&7F==0/1→RTS/$82C2 冷槽；否则 $0359/$0361←$1A/$1C。入口=$80BD 跳表(1616)。",
+};
+const script_state_gate_8279 = {
+  name: "script_state_gate_8279",
+  entryPhys: 0x10279,
+  spans: [[0x10279, 0x102c2]],
+  doc: "状态门链：$3C,x&3==0→#$6C；==2→#$1A；$BF,x==$F/$0361,x&7F==1/$4A,x&$40 命中→$43,x=#$6C/#$1A→JSR $8601；$0361,x 负&==1→$0316,x=0+($030F,x^=$80)。入口=$82DF BCC+跳表冷槽。",
+};
+const script_swap_delta_82c2 = {
+  name: "script_swap_delta_82c2",
+  entryPhys: 0x102c2,
+  spans: [[0x102c2, 0x102ed]],
+  doc: "位置换算：$0359,x→$24、←$1A；JSR $85D3；复原 $0359,x←$24；SEC $2B-$29→$2F；BCC→$8279；$0359/$0361←$1A/$1C；$82EC 单 RTS 入口含于本 span(透明)。入口=跳表冷槽。",
+};
+const script_neg_delta_82ed = {
+  name: "script_neg_delta_82ed",
+  entryPhys: 0x102ed,
+  spans: [[0x102ed, 0x1030a]],
+  doc: "负位差测：$0325,x 正→$82EC RTS；Y=0 JSR $869F+$85D3；$29-$2B/$2A-$2C→$2F/$30；$30 正→$830A。入口=$80C3 跳表(1616)。",
+};
+const script_flagset_jsr_830a = {
+  name: "script_flagset_jsr_830a",
+  entryPhys: 0x1030a,
+  spans: [[0x1030a, 0x10318]],
+  doc: "$0371,x|=#$80；JSR 已证 $8507；BCC→$8318。入口=$82ED 落穿。",
+};
+const script_state_switch_8318 = {
+  name: "script_state_switch_8318",
+  entryPhys: 0x10318,
+  spans: [[0x10318, 0x10395]],
+  doc: "状态切换机：$0422==5&&$0359,x==$A&&$3C,x&1&&$D1>=2 才细判；$0361,x&7F==5→$8395；&2→$8368；==3→JSR $8AAC+JMP $835C，否则 $8350 值分发(#7→$8399/#6→$839F/#1→$837E)；$835C 按 $4A,x&$40/$43,x∈{6A,6B} 轮换写 #$12/#$65/#$6A/#$6B/#$27/#$19；尾 $29→$AD,x/$2A→$B6,x+RTS。入口=冷槽+BNE。",
+};
+const script_tail_jsr89b3_8395 = {
+  name: "script_tail_jsr89b3_8395",
+  entryPhys: 0x10395,
+  spans: [[0x10395, 0x10399]],
+  doc: "JSR $89B3 + RTS（切换机 BEQ 出口）。",
+};
+const script_clear_ctr_8399 = {
+  name: "script_clear_ctr_8399",
+  entryPhys: 0x10399,
+  spans: [[0x10399, 0x1039f]],
+  doc: "$041E,x=0 + RTS（值 #7 支）。",
+};
+const script_clear_ctr_gated_839f = {
+  name: "script_clear_ctr_gated_839f",
+  entryPhys: 0x1039f,
+  spans: [[0x1039f, 0x103b0]],
+  doc: "$041E,x=0；$4A,x&$40==0→$43,x=#$1B；BNE→$838C(他 span 透明)；否则落穿 $83B0。入口=值 #6 支。",
+};
+const script_relocate_83b0 = {
+  name: "script_relocate_83b0",
+  entryPhys: 0x103b0,
+  spans: [[0x103b0, 0x10425]],
+  doc: "重生/移位：JSR $869F；$0369,x*2→表 $A138,y(出span)→脚本指针 $2F/$30；$43,x&7F∈{3,5} 才读 ($2F),4 对减 $2B/$2C→$2D/$2E；PHP/Y 序判 BCC/BCS 双 PLP 复核；$04B0&4==0 再 JSR $8425 CS→退；否则 $43,x=0、($2F),5/6→$0359/$0361、$0369,x=#$7F、JSR $85D3、$29/$2A→$AD/$B6,x。入口=冷穿。",
+};
+const cam_delta_build_8425 = {
+  name: "cam_delta_build_8425",
+  entryPhys: 0x10425,
+  spans: [[0x10425, 0x10460]],
+  doc: "相机相对差构建：$3C,x&1 玩家→$92/$9B+$AD/$B6→$03AD/$03AE；$D2+$40/$D3→$03AF/$03B0；差→$03B1/$03B2，BCC→C=0 出。入口=JSR $83FF。",
+};
+const pos_bump2_sec_8460 = {
+  name: "pos_bump2_sec_8460",
+  entryPhys: 0x10460,
+  spans: [[0x10460, 0x1046f]],
+  doc: "16 位对 $AD/$B6,x += 2 + SEC RTS。入口=冷 JSR 槽。",
+};
+const cam_pair_dist_846f = {
+  name: "cam_pair_dist_846f",
+  entryPhys: 0x1046f,
+  spans: [[0x1046f, 0x104c9]],
+  doc: "相机配对距测：$3C,x&3==0→$8490；存 X 取 X&$FD 为偶槽 JSR 已证 $A597(Y=#$8C) CS→$8490；$4A,x&$C0==$C0→$0316,x=0；$8490：$0361,x&7F==7 且 $4A,x&$80：Δ=($92/$9B+$AD/$B6,x)-($D2/$D3)，BMI/BPL 定 $43,x=#$26（非 26 才写）；尾 RTS 出已证 $84C9。入口=$80C0 跳表(1616)。",
+};
+
 module.exports = makeDomain("entities",
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
    player_cmd_dispatch, object_script_engine, proximity_hit_detect,
@@ -717763,7 +717867,12 @@ module.exports = makeDomain("entities",
    slot_active_gate_84b7, slot_classify_lo_84c6, slot_classify_mid_853c,
    slot_classify_any_8564, slot_classify_hi_8587, slot_engage_85aa,
    record_owner_gate_85f9, record_type_mask_860a, record_id_16_18_862a,
-   record_id_12_863b, quad_params_load_8648, pair_dist_gate_867b],
+   record_id_12_863b, quad_params_load_8648, pair_dist_gate_867b,
+   script_cmd_81a7, script_cmd_81d7, script_cmd_8203, script_cmd_8236,
+   script_state_gate_8279, script_swap_delta_82c2, script_neg_delta_82ed,
+   script_flagset_jsr_830a, script_state_switch_8318, script_tail_jsr89b3_8395,
+   script_clear_ctr_8399, script_clear_ctr_gated_839f, script_relocate_83b0,
+   cam_delta_build_8425, pos_bump2_sec_8460, cam_pair_dist_846f],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -717965,6 +718074,22 @@ module.exports = makeDomain("entities",
     0x1863b: makeShell(()=>D.gen[0x1863b], 0x1863b, record_id_12_863b.spans, "__idio_863b"),
     0x18648: makeShell(()=>D.gen[0x18648], 0x18648, quad_params_load_8648.spans, "__idio_8648"),
     0x1867b: makeShell(()=>D.gen[0x1867b], 0x1867b, pair_dist_gate_867b.spans, "__idio_867b"),
+    0x101a7: makeShell(()=>D.gen[0x101a7], 0x101a7, script_cmd_81a7.spans, "__idio_81a7"),
+    0x101d7: makeShell(()=>D.gen[0x101d7], 0x101d7, script_cmd_81d7.spans, "__idio_81d7"),
+    0x10203: makeShell(()=>D.gen[0x10203], 0x10203, script_cmd_8203.spans, "__idio_8203"),
+    0x10236: makeShell(()=>D.gen[0x10236], 0x10236, script_cmd_8236.spans, "__idio_8236"),
+    0x10279: makeShell(()=>D.gen[0x10279], 0x10279, script_state_gate_8279.spans, "__idio_8279"),
+    0x102c2: makeShell(()=>D.gen[0x102c2], 0x102c2, script_swap_delta_82c2.spans, "__idio_82c2"),
+    0x102ed: makeShell(()=>D.gen[0x102ed], 0x102ed, script_neg_delta_82ed.spans, "__idio_82ed"),
+    0x1030a: makeShell(()=>D.gen[0x1030a], 0x1030a, script_flagset_jsr_830a.spans, "__idio_830a"),
+    0x10318: makeShell(()=>D.gen[0x10318], 0x10318, script_state_switch_8318.spans, "__idio_8318"),
+    0x10395: makeShell(()=>D.gen[0x10395], 0x10395, script_tail_jsr89b3_8395.spans, "__idio_8395"),
+    0x10399: makeShell(()=>D.gen[0x10399], 0x10399, script_clear_ctr_8399.spans, "__idio_8399"),
+    0x1039f: makeShell(()=>D.gen[0x1039f], 0x1039f, script_clear_ctr_gated_839f.spans, "__idio_839f"),
+    0x103b0: makeShell(()=>D.gen[0x103b0], 0x103b0, script_relocate_83b0.spans, "__idio_83b0"),
+    0x10425: makeShell(()=>D.gen[0x10425], 0x10425, cam_delta_build_8425.spans, "__idio_8425"),
+    0x10460: makeShell(()=>D.gen[0x10460], 0x10460, pos_bump2_sec_8460.spans, "__idio_8460"),
+    0x1046f: makeShell(()=>D.gen[0x1046f], 0x1046f, cam_pair_dist_846f.spans, "__idio_846f"),
   });
 const D=module.exports;
 
