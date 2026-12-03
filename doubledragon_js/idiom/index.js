@@ -18,4 +18,5 @@ module.exports = [
   require("./hudstream.js"),
   require("./recordbuf.js"),
   require("./scenemode.js"),
+  require("./attract.js"),
 ];

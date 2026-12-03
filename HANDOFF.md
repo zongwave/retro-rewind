@@ -14,8 +14,8 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-03 第五十八批后）
-- **527 例程/16 域**，DEBT **6455**（③通道累计划账 394 后；execun/cold 细分待下次 static_reach 刷新）。
+## 1. 现状（2026-12-03 第五十九批后）
+- **535 例程/17 域**，DEBT **6392**（③通道累计划账 398 后；execun/cold 细分待下次 static_reach 刷新）。
   覆盖 h41（51 批后复测）并集 **99.19%**，单带 fz 97.65/scr 98.01/boot 99.36/lg 99.37/fzl 99.47——
   ①覆盖线 ≥99% 已过线并保持；未覆盖 426.3 万(h41)，其中 $FCE1 自旋 246.7 万永久否决 ⇒ 可达天花板 99.66%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
@@ -27,7 +27,7 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
   bank4 $8560-$85AA 1.8 万(4，碎区速收——53 批已收编)（bank5 $83BB-$84CA 10.9 万已于 49 批收编；
   更早的 bank4 $83BB-$84CA 榜项系旧图误标，实为本区）
   ——$FCE1 自旋 127.7 万永久否决，剩余约 80 万散在 259 个 ≥1000 热的 run 里。
-- 分组：entities 309/attrstream 26/hudstream 25/cmdstream 18/ppu 27/banking 24/camera 20/scenemode 24/timing 13/interrupts 9/recordbuf 10/conditions 5/input 6/math 4/sprites 4/tables 3。
+- 分组：entities 309/attrstream 26/hudstream 25/cmdstream 18/ppu 28/banking 24/camera 20/scenemode 24/attract 7/timing 13/interrupts 9/recordbuf 10/conditions 5/input 6/math 4/sprites 4/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(16 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/rom-rewind@main（SSH push 后 ls-remote 校验）。
@@ -60,6 +60,21 @@ cmdstream+3($B2BE/$B2BF 制式门/$A274 CC 对)、input+2($FDA1/$FE12)；修 $80
 attrstream+1($CEE0 列发射，早退落已证 $CF14)、cmdstream+1($B2D0 续段=28 批三向出口闭合)、
 camera+2($C160/$C3D0 视口基准差对，$C14E 帧服务 JSR 正主，CS/零落已证 $C595)、
 timing+1($EEE4 Up 翻 $35)。闸门全绿：IDIOM GATE 1045、五带 PASS、cyc 哨兵不变、smoke 264。
+
+### 59 批（535/17，DEBT 6455→**6392**，划 63 块/69 指令）
+dock E 窗口 phys$1f027-0x1f367 演示/标题带：新域 **attract** 7 例程 + ppu 17→28，共 8 例程 4 数据段。
+入口三档口径(①predprobe TOP=500 五带全表实测 ②xrefs 全域静态站点 ③死变体=无调用点+0 转移)：
+screen_init_a_f04e(JSR $ED73 实测 1×)、attract_stream_init_f2e9(JSR $ED76 实测 1×)、
+e8_mask_helpers_f027($F02E/$F041/$F048 三中段入口，$EFDE/$F003→$F048 实测各 1×；$F027/$F034/$F03B
+死变体)、screen_init_b_f093(JSR $EE11 静态)、attract_anim_driver_f1a8(JSR $EE17 静态+带内
+JMP $F1CC×3)、demo_record_match_f110/demo_row_ptr_f14c(带内 JSR 链)。本批多数例程五带零执行
+(演示态未被现有 tape 触发)，等价性一律靠 stage-2 整例程黑盒 4 状态——②档冷带标准口径。
+死变体 screen_init_c_dead_f29d 在 blocks.json 内无块起点，登记只为结构完整不减账。
+数据段 VF162 16B/VF172 52B/VF26C 48B/VF2E5 4B。**本批后 dock E 窗口 [0x1f000,0x1f800) 仅剩 15 块**
+(全属 [phys$1efd8,0x1f027) 单条例程，其入口落在 execun 带 [1ee28,1efd8))。60 批主目标：整带
+[1ee28,1f027)(未认领 160 块，与 19 块已证穿插)，一批收口整个 $E/$F 页窗口，并销掉 58/59 两批
+留下的全部"未证宿主"注记($EB5B/$EB80/$EB83/$EB86/$ED25/$ED73/$ED76/$ED79/$EF1F/$EF45/$EF5B/
+$EFB5/$F073/$FB20)——该带含演示驱动主循环与 $F006 park 环($F001/$F003/$F006 实测 2857/2826×)。
 
 ### 58 批（527/16，DEBT 6719→**6455**，划 264 块/276 指令）
 dock E 窗口 phys$1f367-0x1f710 场景/卷轴/记录服务带 19 例程 + 5 数据段

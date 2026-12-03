@@ -184,6 +184,18 @@ const pump_park3_f5bc = {
   spans: [[0x1f5bc, 0x1f5e0]],
   doc: "3×{park+OAM DMA+$C670 流+$D6D0 隐精灵}，内环等 $063F 负(NMI 翻负)退出；$F5DC=$063F#1 变体。",
 };
+// $F027：$E8 掩码六变体共用尾 $F02B(sta $e8; rts)。入口分布：$F02E(JSR
+// $F1F1 带内 attract + $FB23 未证宿主)、$F041(JSR $8CE4/$8DCF)、$F048(JSR
+// $8CE7/$8D24/$EFDE/$F003，后两处属未证 execun 带；实测 $EFDE/$F003→$F048 各 1×、
+// $F04C→$F02B→$F02D 2×)；$F027/$F034/$F03B 无调用者=死变体($F03B 另有未证
+// 字节对候选 phys$185fa 注记)。
+const e8_mask_helpers_f027 = {
+  name: "e8_mask_helpers_f027",
+  entryPhys: 0x1f027,
+  spans: [[0x1f027, 0x1f04e]],
+  doc: "$E8(PPU 掩码影子)六变体：#E7 清/#$18 置/#$EF 清/#$10 置/#$F7 清/#$08 置，共用尾 $F02B sta $e8+RTS；$F03B/$F048 用 bne(恒取)代替 jmp。中段入口 $F02E/$F041/$F048；$F027/$F034/$F03B 无调用者=死变体注记。",
+};
+
 // $F638：锁存；$E9&=#$FC→$2000；$2005←0×2。
 const scroll_reset_zero_f638 = {
   name: "scroll_reset_zero_f638",
@@ -240,7 +252,7 @@ module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
   ppu_display_on_feac, ppu_display_off_feb8,
   vram_pair_write_f3b3, vram_slot_write_f54e, vram_slot_write2_f56e, pump_park3_f5bc,
   scroll_reset_zero_f638, scroll_reset_zero_alt_f64d, screen_init_boot_f662, zp_dc_clear_f675,
-  vram_string_paint_f69b, char_tile_convert_f6d5],
+  vram_string_paint_f69b, char_tile_convert_f6d5, e8_mask_helpers_f027],
   {
     0x1c670: makeShell(()=>P.gen[0x1c670], 0x1c670, ppu_stream_update.spans, "__idio_c670"),
     0x1fcd0: makeShell(()=>P.gen[0x1fcd0], 0x1fcd0, ppu_park_spin.spans, "__idio_fcd0"),
@@ -269,5 +281,6 @@ module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
     0x1f675: makeShell(()=>P.gen[0x1f675], 0x1f675, zp_dc_clear_f675.spans, "__idio_f675"),
     0x1f69b: makeShell(()=>P.gen[0x1f69b], 0x1f69b, vram_string_paint_f69b.spans, "__idio_f69b"),
     0x1f6d5: makeShell(()=>P.gen[0x1f6d5], 0x1f6d5, char_tile_convert_f6d5.spans, "__idio_f6d5"),
+    0x1f027: makeShell(()=>P.gen[0x1f027], 0x1f027, e8_mask_helpers_f027.spans, "__idio_f027"),
   });
 const P=module.exports;

@@ -1104,4 +1104,37 @@
 #   STATIC-DATA VF568      TBL      win$f568 6B 3W     VRAM 槽地址表 1 [$F557/$F55D 索引读(vram_slot_write_f54e)]
 #   STATIC-DATA VF59D      TBL      win$f59d 12B 双表  VRAM 槽地址表 2 [$F57B/$F581 索引读(vram_slot_write2_f56e)；$F5A3 组属死支($F577 beq 不取)注记]
 #   STATIC-DATA PF710      TBL      win$f710 240B 12W  指针表+VRAM 画笔字符串区 [$F69D/$F6A5 索引读(vram_string_paint_f69b)；明文串碎片 "DOUBLE DRAGON"@$F729-$F737；指针落点 $F728/$F777/$F7DE/$F7EA…$F9AF 带外注记]
-DEBT REMAINING 6455-blocks PENDING-G2   # 已划掉 527 例程 + 394 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块；五十六批 2 表；五十七批为例程批无表；五十八批 5 表/数据段，见上)（entities 309 + timing 13 + sprites 4 + math 4 + tables 3 + banking 24 + input 6 + ppu 27 + camera 20 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 10 + scenemode 24，见上；分组按模块实测）
+# ---- 五十九批 PROVEN（dock E 窗口 bank7 log$F027-$F367(phys$1f027-0x1f367) 演示/标题带：
+#   8 例程 + 4 数据段，划 63 块/69 指令=例程 58 块 69 指令+数据段 5 块；块口径=blocks.json
+#   块起点落 span 内，指令=逐块按 6502 长度表解码。死变体 screen_init_c_dead_f29d 区间
+#   在 blocks.json 内无块起点(静态扫描未及)，登记只为结构完整，不减账）----
+#   入口证据(三档：①predprobe TOP=500 五带全表实测转移 ②xrefs 全域静态 JSR/JMP 站点
+#   ③死变体=无调用点+五带 0 转移)：screen_init_a_f04e=未证宿主 JSR $ED73 且实测 1×
+#   (phys$1ed73→$f04e)；attract_stream_init_f2e9=未证宿主 JSR $ED76 且实测 1×(五带仅此一带
+#   序列被触发)；e8_mask_helpers_f027=中段入口 $F048 实测 $EFDE/$F003→$F048 各 1× 与
+#   $F04C→$F02B→$F02D 2×，另有静态站点 JSR $8CE4/$8DCF/$8CE7/$8D24(带外)+$FB23(未证宿主)；
+#   screen_init_b_f093=未证宿主 JSR $EE11(静态站点，五带 0 转移)；attract_anim_driver_f1a8=
+#   未证宿主 JSR $EE17+带内 JMP $F1CC×3 中段入口(五带 0 转移)；demo_record_match_f110=带内
+#   JSR $F0E8/$F0EE/$F0F4(均在 screen_init_b_f093 span 内，随其冷)；demo_row_ptr_f14c=带内
+#   JSR $F126/$F138(在 demo_record_match_f110 span 内)+带外字节对候选 phys$8835/886a/889a/
+#   $892f 注记(不作依据)。本批例程多数五带零执行(演示态未被现有 tape 触发)，等价性一律由
+#   routine_equiv stage-2 整例程黑盒(4 状态)证明——这是②档冷带的标准取证口径。
+#   死支注记：$F050 lda#$80/beq $F092 恒不取($F092 支由 screen_init_b 入口承担)；
+#   $F03B/$F048 的 bne 代 jmp(恒取)；$F027/$F034/$F03B 无调用者=掩码死变体($F03B 另有
+#   未证字节对候选 phys$185fa 注记)。被调已证：$FEB8/$FEAC/$FC20/$FCD0/$FE62/$FF2D/$F638/
+#   $F69B/$F680/$F480/$F39B/$F5BC/$F5DC/$FD8B/$FD07/$E247/$EE23/$CD20(注：$CD20 属未证带
+#   phys$1cd20-$1ced6，外部调用透明)；出 span 未证透明注记：$D6D0/$D875/$E214(部分已证)/
+#   $FB91/$FB9C/$FB7F/$FE7B/$B127/$ADC0/$EF1F。
+#   PROVEN e8_mask_helpers_f027              $F027   phys$1f027           idiom/ppu.js
+#   PROVEN screen_init_a_f04e                 $F04E   phys$1f04e           idiom/attract.js
+#   PROVEN screen_init_b_f093                 $F093   phys$1f093           idiom/attract.js
+#   PROVEN demo_record_match_f110             $F110   phys$1f110           idiom/attract.js
+#   PROVEN demo_row_ptr_f14c                  $F14C   phys$1f14c           idiom/attract.js
+#   PROVEN attract_anim_driver_f1a8           $F1A8   phys$1f1a8           idiom/attract.js
+#   PROVEN screen_init_c_dead_f29d            $F29D   phys$1f29d           idiom/attract.js
+#   PROVEN attract_stream_init_f2e9           $F2E9   phys$1f2e9           idiom/attract.js
+#   STATIC-DATA VF162      TBL      win$f162 16B 0W    演示记录流行下标表 [$F14F lda $f162,x(x=$0422)(demo_row_ptr_f14c)]
+#   STATIC-DATA VF172      TBL      win$f172 52B 0W    演示记录流行指针表 [$F153/$F158 双字节读(demo_row_ptr_f14c)]
+#   STATIC-DATA VF26C      TBL      win$f26c 48B 0W    标题动画 4×12B 串号/计数表 [$F1D1/$F1D8/$F1E1/$F1E8 按 $FC 索引读(attract_anim_driver_f1a8)]
+#   STATIC-DATA VF2E5      TBL      win$f2e5 4B  1W    2B 填充+演示串号表 [$F2C7 lda $f2e7,x(x=$0435)(screen_init_c_dead_f29d 内，随死变体)]
+DEBT REMAINING 6392-blocks PENDING-G2   # 已划掉 535 例程 + 398 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块；五十六批 2 表；五十七批为例程批无表；五十八批 5 表/数据段；五十九批 4 数据段，见上)（entities 309 + timing 13 + sprites 4 + math 4 + tables 3 + banking 24 + input 6 + ppu 28 + camera 20 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 10 + scenemode 24 + attract 7，见上；分组按模块实测）
