@@ -14,20 +14,20 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-03 第五十二批后）
-- **481 例程/16 域**，DEBT **7455**（③通道累计划账 355 后；execun/cold 细分待下次 static_reach 刷新）。
+## 1. 现状（2026-12-03 第五十三批后）
+- **488 例程/16 域**，DEBT **7385**（③通道累计划账 355 后；execun/cold 细分待下次 static_reach 刷新）。
   覆盖 h41（51 批后复测）并集 **99.19%**，单带 fz 97.65/scr 98.01/boot 99.36/lg 99.37/fzl 99.47——
   ①覆盖线 ≥99% 已过线并保持；未覆盖 426.3 万(h41)，其中 $FCE1 自旋 246.7 万永久否决 ⇒ 可达天花板 99.66%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
   未覆盖质量 segmap 热区 top（h40 实测，$FCE1 自旋与 $18739 乱析区勿入，其余可收编）：
-  bank4 $B2DD-$BFB4 区(50 批起榜 **11.1 万**/500 instr，$B1F2-$B2DD 已由 39/52 批收编，$B2DD 起 53 批候选)/bank4 $B2DD-$BFB4 **11.1 万**(500)/
+  bank4 $B2DD-$BFB4 区(50 批起榜 **11.1 万**/500 instr，$B1F2-$B2DD 已由 39/52 批收编，$B2DD-$B537 已由 53 批收编，$B54A 起 54 批候选——分类器 callee $B54A/$B697/$B6CC 群+behave10 门 $B716 一并)/bank4 $B2DD-$BFB4 **11.1 万**(500)/
   bank2 $8542-$9DB9 6.8 万(610)/bank7 $D6D0-$D83D 5.9 万(137)/bank6 $8B12-$92AD 5.6 万(182)/
   bank7 $C191-$C322 5.4 万(118)/bank2 $AE9D-$B273 4.3 万(255)/bank6 $92F7-$98E3 4.3 万(247)/
   bank7 $C596-$C5E4 4.0 万(37)/bank7 $CE75-$CEDF 3.2 万(47)/bank2 $A329-$A718 3.0 万(34)/
-  bank4 $8560-$85AA 1.8 万(4，碎区速收)（bank5 $83BB-$84CA 10.9 万已于 49 批收编；
+  bank4 $8560-$85AA 1.8 万(4，碎区速收——53 批已收编)（bank5 $83BB-$84CA 10.9 万已于 49 批收编；
   更早的 bank4 $83BB-$84CA 榜项系旧图误标，实为本区）
   ——$FCE1 自旋 127.7 万永久否决，剩余约 80 万散在 259 个 ≥1000 热的 run 里。
-- 分组：entities 286/attrstream 26/hudstream 25/cmdstream 18/ppu 17/banking 23/camera 15/scenemode 21/timing 13/interrupts 9/recordbuf 6/conditions 5/input 6/math 4/sprites 4/tables 3。
+- 分组：entities 293/attrstream 26/hudstream 25/cmdstream 18/ppu 17/banking 23/camera 15/scenemode 21/timing 13/interrupts 9/recordbuf 6/conditions 5/input 6/math 4/sprites 4/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(16 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/rom-rewind@main（SSH push 后 ls-remote 校验）。
@@ -61,6 +61,27 @@ attrstream+1($CEE0 列发射，早退落已证 $CF14)、cmdstream+1($B2D0 续段
 camera+2($C160/$C3D0 视口基准差对，$C14E 帧服务 JSR 正主，CS/零落已证 $C595)、
 timing+1($EEE4 Up 翻 $35)。闸门全绿：IDIOM GATE 1045、五带 PASS、cyc 哨兵不变、smoke 264。
 
+### 53 批（488/16，DEBT 7455→**7385**，划 70 块/240 指令）
+bank4 log$B36A-$B537(phys$1336a-$13537)配对就绪门/槽扫描/行为中继/冷却再装填 + bank2 log$8560
+类型4偏移门共 7 例程(entities 286→293)：入口全部=已证调用者内 JSR——slot_classifier_a5ee 内
+$A650/$A674/$A6A7、behave8 内 $B169、pair_behav_init_ab16 内 $B432、slot_script_tick_80c7 内
+$80DD；另有 JSR $BD1E(bank7 未证区)与 bank7 $EC26 far 落点注记($B36A/$B36D/$8563)。
+pair_ready_gate_b36a(门 fz 342/lg 1182：SEC⟺$045A,x<8∧$0458,x<$2C∧伙伴 $004A,y&$C0==$80∧
+$04A5&3==0；四分支带内双侧有记)/pair_slot_scan_b38f(fz 44/lg 34：$19 扫槽 4..7 查伙伴，行表
+$B40B[3×13 行距$0D FF=空]，($6A,x&$70)==((V+1)<<4&$70)→$0454,x=$19 SEC；SEC 命中径带内冷)/
+pair_relay_b432+alt_b44c+tail_b478(两带全冷=静态调用点+界内跳证据式：伙伴型态匹配→$03A9/AA=
+向量或 5 字节记录字段→尾段 16 位减法定方向→查 $BD5C 向量+($035B,x)*2 取 4 字节偏移记录写
+$0470/74/76/78,x，$0422==5∧$D1≥3 高度修正、==1∧$035B,x==1∧$0423==0 特判 $0470,x=7)/
+cooldown_reload_b506(fz 82/lg 50：表 $B538[$C1,x] 冷却初值，$0435 难度减 0/1/3，SEC=冷却生效)/
+type4_offset_gate_8560(lg 3195 全走 $85A5 RTS——带内 $0361,x 恒≠4，主体 $8567-$85A4 双带全冷：
+$0359,x∈{1,3,4,7} 查表 $85A6→|表−$77,x|>>1→8−x 钳≥0→JSR 已证 $85D3→$AD,x=$29+$19)。
+52 批"未证门 $B36A"与 51 批"JSR $B432 未证"由此闭合(两 doc 已回改)。表让位 4 段：$B40B(43B，
+块 0x1340b 三十一批 LB40B 已划账勿重复)、$B538(18B)、$85A6(5B)、岛 $8558(8B，已证 mode_gate_8507
+在 $852C 读；块 0x1055b 三十二批 L855B 已划账)。54 批候选：$B54A/$B697/$B6CC(分类器 callee 群，
+分类器文档已列"$B36A/$B38F/$B54A/$B697/$B6CC/$B506 出 span")+$B551 区+$B716(behave10 门网)。
+闸门全绿 stage1 524280、IDIOM GATE 1936(=1908+7×4)、黑盒全一致、五带 5×PASS(plain 0px)+
+5×PASS(--compiled 0px)、compile_diff 600 无分歧、cyc 哨兵 74451263 零漂移、bundle 重打包
+smoke 488 双跑；span 零新增重叠(存量基线不变)。
 ### 52 批（481/16，DEBT 7680→**7455**，划 225 块/312 指令）
 bank4 log$AF3A-$B1F1（phys$12f3a-$131f2，**上界从规划 $B1F5 勘正为 $B1F2**——$B1F2 起属 39 批
 flip_svc_b1f2）主表 vec3-vec10 配对行为 handler 族 16 例程（entities 270→286）：入口=已证

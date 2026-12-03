@@ -964,4 +964,20 @@
 #   PROVEN behave8_flip_rearm_b13c        $B13C       phys$1313c           idiom/entities.js
 #   PROVEN rts_lander_b18c                $B18C       phys$1318c           idiom/entities.js
 #   PROVEN behave10_pos_compare_b18d      $B18D       phys$1318d           idiom/entities.js
-DEBT REMAINING 7455-blocks PENDING-G2   # 已划掉 481 例程 + 355 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT，见上两段)（entities 286 + timing 13 + sprites 4 + math 4 + tables 3 + banking 23 + input 6 + ppu 17 + camera 15 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 21，见上；分组按模块实测）
+# ---- 五十三批 PROVEN（bank4 phys$1336a-$13537 配对就绪门/槽扫描/行为中继/冷却再装填 + bank2 phys$10560 类型4偏移门 7 例程，划 70 块/240 指令）----
+#   入口=已证 slot_classifier_a5ee 内 JSR $A650/$A674/$A6A7 + 已证 behave8 内 JSR $B169 + 已证 pair_behav_init_ab16 内 JSR $B432
+#   + 已证 slot_script_tick_80c7 内 JSR $80DD；全域 xref 复核仅另有 JSR $BD1E(bank7 未证区)与 bank7 $EC26 far 落点($B36A/$B36D/$8563 各次)。
+#   热度 predprobe fz/lg 双带 20000 帧：门 342/1182、扫描 44/34、冷却 82/50、类型4门 0/3195(带内 $0361,x 恒≠4 走 $85A5 RTS)；
+#   中继族与类型4主体、SEC 命中径带内全冷=静态调用点+界内跳证据式。52 批'未证门 $B36A'与 51 批'JSR $B432 未证'由此闭合。
+#   PROVEN pair_ready_gate_b36a            $B36A       phys$1336a           idiom/entities.js
+#   PROVEN pair_slot_scan_b38f              $B38F       phys$1338f           idiom/entities.js
+#   PROVEN pair_relay_b432                  $B432       phys$13432           idiom/entities.js
+#   PROVEN pair_relay_alt_b44c              $B44C       phys$1344c           idiom/entities.js
+#   PROVEN pair_relay_tail_b478             $B478       phys$13478           idiom/entities.js
+#   PROVEN cooldown_reload_b506             $B506       phys$13506           idiom/entities.js
+#   PROVEN type4_offset_gate_8560           $8560       phys$10560           idiom/entities.js
+#   STATIC-DATA TB40B      TBL      win$b40b 43B 14条 3×13 行距$0D FF=空 [读 $B3D4(pair_slot_scan)；块 0x1340b 已由三十一批 LB40B 划账，本条不重复划块]
+#   STATIC-DATA TB538      TBL      win$b538 18B 13条 冷却初值索引 $C1,x [读 $B510(cooldown_reload)；blocks.json 该段无块]
+#   STATIC-DATA T85A6      TBL      win$85a6 5B 3条  50 A0 C0 C0 50 [读 $8580(type4_offset_gate)；blocks.json 该段无块]
+#   STATIC-DATA T8558      TBL      win$8558 8B 4条  07 06 07 0e 0f 0f 0d 14 [已证 mode_gate_8507 在 $852C LDA $8558,Y 读；块 0x1055b 已由三十二批 L855B 划账，本条不重复划块]
+DEBT REMAINING 7385-blocks PENDING-G2   # 已划掉 488 例程 + 359 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表，见上)（entities 293 + timing 13 + sprites 4 + math 4 + tables 3 + banking 23 + input 6 + ppu 17 + camera 15 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 21，见上；分组按模块实测）

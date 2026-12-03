@@ -717142,7 +717142,7 @@ const slot_classifier_a5ee = {
   name: "slot_classifier_a5ee",
   entryPhys: 0x125ee,
   spans: [[0x125ee, 0x12797]],
-  doc: "槽状态分类器：多级门（$6C,x/$0456,x/$0361,y/$047A,x + JSR $B36A/$B38F/$B54A/$B697/$B6CC/$B506 出 span）经 $A740+ 折算网写 $047E,x 类别 #$00-#$0A，尾段复位 $6C/$0466/$0460,x；JSR $A720 中段入口。",
+  doc: "槽状态分类器：多级门（$6C,x/$0456,x/$0361,y/$047A,x + JSR $B36A/$B38F/$B54A/$B697/$B6CC/$B506 出 span，五十三批收编 $B36A/$B38F/$B506）经 $A740+ 折算网写 $047E,x 类别 #$00-#$0A，尾段复位 $6C/$0466/$0460,x；JSR $A720 中段入口。",
 };
 // $A797：$0460,x bit7 或 $4C,x/$6C,x 符号联合判后 RTS 汇 $A7A6。
 const pair_flag_sink_a797 = {
@@ -718108,7 +718108,7 @@ const stage3_alt_aadc = {
 // $0470,x=子表选择、$0472,x=阶段、$0474/$0476,x=目标坐标对。计时表 vec4=$AAFA 计时阶段4 一并收编。
 // 全族 fz20k 零入（冷）：入口证据=$AB4C/$AA2F 表向量（--pairs 命中表位）+ 静态 JMP $AEE9×2、
 // JSR $AD93、JMP $AD90（xrefs 按字节扫描）。已证共享子程=$B21A/$B223/$B230/$B235/$B241；
-// 未证透明=$B23C/$B260/$B432 与 $A138/$AB4C 表。$AE73/$AE77/$AEE4 等界内跳入跨 span 由派发层承担。
+// 未证透明=$B23C/$B260($B432 五十三批收编)与 $A138/$AB4C 表。$AE73/$AE77/$AEE4 等界内跳入跨 span 由派发层承担。
 const timer_stage4_aafa = {
   name: "timer_stage4_aafa",
   entryPhys: 0x12afa,
@@ -718121,7 +718121,7 @@ const pair_behav_init_ab16 = {
   entryPhys: 0x12b16,
   spans: [[0x12b16, 0x12b3a]],
   doc: "主表 vec2 配对行为初始化(冷槽)：$6C,x 负→中段跳入子表装载($AB3A)；否则 $6C,x|=$80、$0470/$0472,x=0、"
-      + "$45,x=1；$046C,x 负→JSR 已证 $B241 否则 JSR 已证 $B235；JSR $B432(未证) 落穿子表装载。",
+      + "$45,x=1；$046C,x 负→JSR 已证 $B241 否则 JSR 已证 $B235；JSR 已证 pair_relay_b432 落穿子表装载。",
 };
 const pair_stage_loader_ab3a = {
   name: "pair_stage_loader_ab3a",
@@ -718325,7 +718325,7 @@ const behave8_flip_rearm_b13c = {
   entryPhys: 0x1313c,
   spans: [[0x1313c, 0x1318c]],
   doc: "主表 vec8 翻转再武装(fz 56/lg 16)：首入 $046C,x 负?JSR 已证 $B248:已证 $B254；$C1,x==$11→$45,x=#$44 "
-      + "否则 #$01(带内恒走 #$01，#$44 侧 2 条冷)；锁存径 $B161 $0373,x 负→JSR 已证 $B21A；JSR $B36A(未证门："
+      + "否则 #$01(带内恒走 #$01，#$44 侧 2 条冷)；锁存径 $B161 $0373,x 负→JSR 已证 $B21A；JSR 已证 pair_ready_gate_b36a("
       + "SEC⟺$045A,x<8∧$0458,x<$2C∧伙伴 $004A,y&$C0==$80∧$04A5&3==0，带内 50/13 次均从 $B38E CLC 返)→BCC $B179；"
       + "C=1 才走 $B16E 再武装块(6 条冷)：$45,x=#$4B、$6C,x=#$83 行为号切回 vec3；$B179 $045A,x≥4 或 $0458,x≥$0A"
       + "→$6C,x=0 解锁存否则 RTS。$B15A BNE 恒取。",
@@ -718345,6 +718345,82 @@ const behave10_pos_compare_b18d = {
       + "BCS $B1E7 恒不取)；$4C,x&1→RTS(带内 0)；$0458,x<$047C,x→BCC 出 span 跳入已证 flip_svc_b1f2 中段 $B1F8"
       + "(带内 33/46 恒取)⇒其后 $B1BA-$B1F1 23 条两带零执行($045A,x 分档+$046C,x 符号/位0→$0311,x=#$C0/#$40/"
       + "#$80/#$00，尾 $046C,x 负→JSR 已证 $B241，JMP 已证 $B206)。$B1CB/$B1D2/$B1E0 BNE 恒取。",
+};
+
+// —— 五十三批：bank4 $B36A-$B537 配对就绪门/槽扫描/行为中继族 + 冷却再装填；
+//    bank2 $8560 类型4脚本偏移门。表让位：$B40B-$B431(43B，3×13 行距$0D，
+//    FF=空，读 $B3D4)；$B538-$B549(18B 冷却初值，索引 $C1,x，读 $B510)；
+//    $85A6-$85AA(5B 50 A0 C0 C0 50，读 $8580)；岛 $8558-$855F(8B，已证
+//    mode_gate_8507 在 $852C LDA $8558,Y 读)。blocks.json 旧账 LB40B/L855B
+//    两已在三十一/三十二批划账，本批不重复计。
+const pair_ready_gate_b36a = {
+  name: "pair_ready_gate_b36a",
+  entryPhys: 0x1336a,
+  spans: [[0x1336a, 0x1338f]],
+  doc: "配对就绪门(fz 342/lg 1182 入口=已证 slot_classifier_a5ee 内 JSR $A650 "
+      + "292/1118 + 已证 behave8 内 JSR $B169 50/63 + bank7 $EC26 远跳落 1×各)："
+      + "SEC ⟺ $045A,x<8 ∧ $0458,x<$2C ∧ 伙伴 $004A,y&$C0==$80(y=$0456,x) ∧ "
+      + "$04A5&3==0，其余径 CLC。四分支带内双侧有记(fz 326/16、323/3、310/13、"
+      + "8/5)。五十二批 behave8 doc '未证门 $B36A'由此闭合。",
+};
+const pair_slot_scan_b38f = {
+  name: "pair_slot_scan_b38f",
+  entryPhys: 0x1338f,
+  spans: [[0x1338f, 0x1340b]],
+  doc: "配对槽扫描(入口=已证 slot_classifier_a5ee 内 JSR $A674，fz 44/lg 34)："
+      + "$0448,x 负→CLC-RTS；$19 从 4 扫到 7 查伙伴槽 Y：跳过条件 $003C,Y 正 ∨ "
+      + "$0043,Y&$7F≠$65 ∨ $0359,Y≠$035B,x；命中定 $1c=表($C1,x:2→0/3→$0D/4→$1A/"
+      + "其余→CLC-RTS)；V=行表 $B40B[$00BF,Y−$12+$1c]，V==$FF→跳过；($6A,x&$70)"
+      + "==((V+1)<<4&$70)→伙伴 $004A,y bit6 采样($B400 BNE $B402 零长度恒落穿)→"
+      + "$0454,x=$19、SEC-RTS；扫尽→CLC-RTS。fz 环体 132 转、44 次 CLC 出，"
+      + "SEC 命中径 $B3F8-$B408 带内冷(静态径路已核)。$B392 BMI 恒不取。",
+};
+const pair_relay_b432 = {
+  name: "pair_relay_b432",
+  entryPhys: 0x13432,
+  spans: [[0x13432, 0x1344c]],
+  doc: "配对行为中继(入口=已证 pair_behav_init_ab16 内 JSR $B432——51/52 批 "
+      + "'JSR $B432 未证'由此闭合；两带带内全冷=静态调用点证据式)：Y=$0456,x 伙伴槽；"
+      + "$0359,Y==$035B,x→$03A9/$03AA=($00AD/$00B6),Y、JMP 尾 pair_relay_tail_b478；"
+      + "否则落穿 pair_relay_alt_b44c。",
+};
+const pair_relay_alt_b44c = {
+  name: "pair_relay_alt_b44c",
+  entryPhys: 0x1344c,
+  spans: [[0x1344c, 0x13478]],
+  doc: "中继备径(入口=界内跳 $B43B BNE)：$046E,x=$0359,Y；($0422)*2→表 $8B21 向量→"
+      + "$2F/$30；Y=$046E,x×5(ASL×2+ADC)+INY×2→($2F),Y 两字节→$03A9/$03AA"
+      + "(5 字节记录之偏移 2/3 字段)；落穿 pair_relay_tail_b478。带内冷，同中继链。",
+};
+const pair_relay_tail_b478 = {
+  name: "pair_relay_tail_b478",
+  entryPhys: 0x13478,
+  spans: [[0x13478, 0x13506]],
+  doc: "中继尾(入口=$B449 JMP + alt 落穿，带内冷)：$046E,x=0；$2F/$30=16 位减 "
+      + "($AF/$B8,x)−($03A9/$03AA)，借位→$046E,x=1(方向标志)；($0422)*2→表 $BD5C "
+      + "向量→$2F；($035B,x)*2 读 ($2F) 一对→$29/$2A；($29),Y+0..3(Y=$046E,x?4:0)→"
+      + "$0470,x/$0478,x/$0474,x/$0476,x(正/反两套 4 字节偏移记录)；$0422==5∧$D1≥3→"
+      + "($0474/$0476,x)−=$00F5(16 位高度修正)；$0422==1∧$035B,x==1∧$0423==0→"
+      + "$0470,x=#7。",
+};
+const cooldown_reload_b506 = {
+  name: "cooldown_reload_b506",
+  entryPhys: 0x13506,
+  spans: [[0x13506, 0x13538]],
+  doc: "冷却再装填(入口=已证 slot_classifier_a5ee 内 JSR $B506，fz 82/lg 50)："
+      + "$0464,x==$FF→清零 CLC(该行为不冷却)；$19=表 $B538[$C1,x]==0→清零 CLC；"
+      + "$0435==0 直取/==1 减 1/否则减 3；$19 归零或负→清零 CLC，否则 $0464,x=$19 "
+      + "SEC(SEC=冷却生效)。",
+};
+const type4_offset_gate_8560 = {
+  name: "type4_offset_gate_8560",
+  entryPhys: 0x10560,
+  spans: [[0x10560, 0x105a6]],
+  doc: "类型4脚本偏移门(入口=已证 slot_script_tick_80c7 内 JSR $80DD lg 3195 + "
+      + "JSR $BD1E(bank7 未证区静态径)；bank7 $EC26 far-RTI 落 $8563 2×)：带内 "
+      + "3195/3195 $0361,x≠4→$85A5 RTS，主体 $8567-$85A4 双带全冷(静态径路已核)："
+      + "$0359,x∈{1,3,4,7}→Y=0..3 否则 4→表 $85A6{50,A0,C0,C0,50}；|表−$77,x|>>1→"
+      + "$19；$19=8−$19 钳≥0；JSR 已证 script_fetch_85d3；$AD,x=$29+$19。",
 };
 module.exports = makeDomain("entities",
 
@@ -718437,7 +718513,9 @@ module.exports = makeDomain("entities",
    behave3_partner_hold_af3a, behave4_pair_measure_af5c, rts_lander_afe2, behave5_stage_dispatch_afef,
    sub_clear_b03d, sub_countdown_b042, sub_pflag_c0_b051, sub_ptype19_b05e, sub_geom_band_b075,
    behave6_typegate_stream_b0b5, behave7_loader_flip_b0fe, behav_latch_release_b116, behav_typestream_load_b126,
-   behave8_flip_rearm_b13c, rts_lander_b18c, behave10_pos_compare_b18d],
+   behave8_flip_rearm_b13c, rts_lander_b18c, behave10_pos_compare_b18d,
+   pair_ready_gate_b36a, pair_slot_scan_b38f, pair_relay_b432, pair_relay_alt_b44c,
+   pair_relay_tail_b478, cooldown_reload_b506, type4_offset_gate_8560],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -718636,6 +718714,13 @@ module.exports = makeDomain("entities",
     0x1313c: makeShell(()=>D.gen[0x1313c], 0x1313c, behave8_flip_rearm_b13c.spans, "__idio_313c"),
     0x1318c: makeShell(()=>D.gen[0x1318c], 0x1318c, rts_lander_b18c.spans, "__idio_318c"),
     0x1318d: makeShell(()=>D.gen[0x1318d], 0x1318d, behave10_pos_compare_b18d.spans, "__idio_318d"),
+    0x1336a: makeShell(()=>D.gen[0x1336a], 0x1336a, pair_ready_gate_b36a.spans, "__idio_336a"),
+    0x1338f: makeShell(()=>D.gen[0x1338f], 0x1338f, pair_slot_scan_b38f.spans, "__idio_338f"),
+    0x13432: makeShell(()=>D.gen[0x13432], 0x13432, pair_relay_b432.spans, "__idio_3432"),
+    0x1344c: makeShell(()=>D.gen[0x1344c], 0x1344c, pair_relay_alt_b44c.spans, "__idio_344c"),
+    0x13478: makeShell(()=>D.gen[0x13478], 0x13478, pair_relay_tail_b478.spans, "__idio_3478"),
+    0x13506: makeShell(()=>D.gen[0x13506], 0x13506, cooldown_reload_b506.spans, "__idio_3506"),
+    0x10560: makeShell(()=>D.gen[0x10560], 0x10560, type4_offset_gate_8560.spans, "__idio_8560"),
     0x0bf00: makeShell(()=>D.gen[0x0bf00], 0x0bf00, mode3_sched_bf00.spans, "__idio_bf00"),
     0x142cc: makeShell(()=>D.gen[0x142cc], 0x142cc, slot_flag_clamp_82cc.spans, "__idio_82cc"),
     0x142fe: makeShell(()=>D.gen[0x142fe], 0x142fe, slot_hit_flags_82fe.spans, "__idio_82fe"),
