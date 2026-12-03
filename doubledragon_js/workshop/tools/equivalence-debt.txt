@@ -1053,4 +1053,55 @@
 #   PROVEN cam_advance_record_c191          $C191       phys$1c191           idiom/camera.js
 #   PROVEN scroll_record_tail_c213          $C213       phys$1c213           idiom/camera.js
 #   PROVEN far_jump_bank5_c006              $C006       phys$1c006           idiom/banking.js
-DEBT REMAINING 6719-blocks PENDING-G2   # 已划掉 508 例程 + 389 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块；五十六批 2 表，见上；五十七批为例程批无表，见上)（entities 309 + timing 13 + sprites 4 + math 4 + tables 3 + banking 24 + input 6 + ppu 17 + camera 17 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 7 + scenemode 21，见上；分组按模块实测）
+# ---- 五十八批 PROVEN（dock E 窗口 bank7 $F367-$F710 场景/卷轴/记录服务带 phys$1f367-0x1f710：
+#   VRAM 写入族 + 卷轴方向/同步服务 + 记录泵 + 场景模式初始化，划 264 块/276 指令；
+#   块数口径=blocks.json 块起点落 span 内(例程 248+数据段 16)，指令数=逐块按 6502 长度表解码）----
+#   入口(已证热边)：JSR $F367/$F49F/$F51F@phys$1eb80/1eb83/1eb86(scr 带各 2165×、lg 106×)；
+#   JSR $F638@$EB5B(185/1286/1463×)/@$EB89(578/106/2165×)；JSR $F638 另有未证宿主 $FB20(2/9×)注记。
+#   入口(boot 带=全 0 输入 3000f 专用 tape，TOP=500 全表非截断)：$ED25→$F675 1×、$EF1F→$F680 1×、
+#   $EF45→$F5A9 1×、$EF5B→$F662 1×、$EB5B→$F638 2978×(boot 一次性初始化循环)；宿主均属 execun
+#   未证带注记。$F3DF 入口=$ED79 lg/fzl 各 1×(同注记)。
+#   入口(带内链式，静态站点+xrefs 全域扫；lg/fzl 全表各实测 1×)：$F392→$F39B、$F3A7/$F3AF→$F3B3、
+#   $F3F6→$F680(1×)、$F41D→$F5BC(1×)、$F473→$F5DC、$F402→$F69B(1×)、$F6CB→$F6D5(244×)、
+#   $F4E3/$F4F6/$F49F→$F54E、$F51F→$F54E(106/2165×)、$F4B7/$F4CE/$F507/$F53F/$F54A→$F56E
+#   ($F54A 1087×/$F53F 1078×)。$F39B/$F3B3 目标无运行时转移计数=调用者在同批已注册 span 内、
+#   shell 整步执行致内部转移塌缩(勿误判未执行；等价性由 stage-2 整例程黑盒 4 状态证明)。
+#   scroll_commit_alt_f611 唯一静态站点=未证宿主 JSR@$ECC9，五带全表 0 转移——沿用五十三批
+#   "静态调用点+界内跳证据式"先例；scroll_reset_zero_alt_f64d 全 PRG 无 JSR/JMP 调用点且五带
+#   全表 0 转移=字节同形死复制(mul8/norm_pair mirror 惯例登记，永不派发)。
+#   中段址注记(span 内回环，与三十九批惯例一致)：$F499→$F49C→$F48D(recordbuf_drain 尾回环 2×)、
+#   $F5DE→$F5BE(pump_park3 内环 2×)。带外中段入口注记：JSR $F688@phys$1f073(未证 dispatcher 带
+#   $F04E 初始化序列，boot/lg 各 1×)落 record_hdr_preset_f680 span 中段 $F688——shell 只在入口址
+#   派发，该路径走编译桩，语义等价由 compile_diff+五带帧差分兜底；59 批收编 $F04E 带时一并记账。
+#   死支注记：$F3C5 lda#$80/beq 不取($F3D0 支死)、$F577 同型($F58C/$F5A3 支死)、$F682 同型
+#   (X=#$24 变体死)。被调已证：$FC20/$FC34/$FD8B/$FEB8/$FEAC/$FCD0/$FE62/$EE23/$FEC4/$E247/
+#   $E2E5/$C670/$D83E/$FF2D；pump_park3_f5bc 内 JSR $D6D0 属未证带(phys$1d6d0-$1d881，批59+候选)
+#   外部调用透明注记。dispatcher 带 [1f000,1f345) 未证宿主站点注记清单：$F07E/$F081/$F087/
+#   $F08F/$F0B2/$F0BD/$F0C0/$F0C6/$F0BD/$F10C/$F1EE/$F2BB/$F2CA/$F2CD/$F2D3/$F30F/$F314/$F323/
+#   $F326/$F329/$F332/$F35D 与 phys$1ECC9。带内残留(批59 随 dispatcher 整区收编)：块 0x1f345
+#   (4 条)/0x1f366(1 条)——本批后 [0x1f000,0x1f800) 356 块仅剩 78 块未认领(76 块在本 dispatcher 带)。
+#   PROVEN vram_pair_write_f3b3           $F3B3       phys$1f3b3           idiom/ppu.js
+#   PROVEN vram_slot_write_f54e           $F54E       phys$1f54e           idiom/ppu.js
+#   PROVEN vram_slot_write2_f56e          $F56E       phys$1f56e           idiom/ppu.js
+#   PROVEN pump_park3_f5bc                $F5BC       phys$1f5bc           idiom/ppu.js
+#   PROVEN scroll_reset_zero_f638         $F638       phys$1f638           idiom/ppu.js
+#   PROVEN scroll_reset_zero_alt_f64d     $F64D       phys$1f64d           idiom/ppu.js
+#   PROVEN screen_init_boot_f662          $F662       phys$1f662           idiom/ppu.js
+#   PROVEN zp_dc_clear_f675               $F675       phys$1f675           idiom/ppu.js
+#   PROVEN vram_string_paint_f69b         $F69B       phys$1f69b           idiom/ppu.js
+#   PROVEN char_tile_convert_f6d5         $F6D5       phys$1f6d5           idiom/ppu.js
+#   PROVEN scroll_dir_service_f49f        $F49F       phys$1f49f           idiom/camera.js
+#   PROVEN scroll_vsync_emit_f51f         $F51F       phys$1f51f           idiom/camera.js
+#   PROVEN scroll_commit_alt_f611         $F611       phys$1f611           idiom/camera.js
+#   PROVEN recordbuf_drain_f480           $F480       phys$1f480           idiom/recordbuf.js
+#   PROVEN record_pump_8x_f5a9            $F5A9       phys$1f5a9           idiom/recordbuf.js
+#   PROVEN record_hdr_preset_f680         $F680       phys$1f680           idiom/recordbuf.js
+#   PROVEN mode_flag_service_f367         $F367       phys$1f367           idiom/scenemode.js
+#   PROVEN dual_flag_flip_f39b            $F39B       phys$1f39b           idiom/scenemode.js
+#   PROVEN scene_init_seq_f3df            $F3DF       phys$1f3df           idiom/scenemode.js
+#   STATIC-DATA VF3D7      TBL      win$f3d7 8B 0W     模式标志掩码/值表 [读 $F3B9/$F3BF/$F3C9/$F3D0(vram_pair_write_f3b3)；$F3D7:$F3D8 地址对、$F3DB 值]
+#   STATIC-DATA VF47D      TBL      win$f47d 3B 0W     记录头掩码 [$F444 ora $f47d,x(scene_init_seq_f3df 内)]
+#   STATIC-DATA VF568      TBL      win$f568 6B 3W     VRAM 槽地址表 1 [$F557/$F55D 索引读(vram_slot_write_f54e)]
+#   STATIC-DATA VF59D      TBL      win$f59d 12B 双表  VRAM 槽地址表 2 [$F57B/$F581 索引读(vram_slot_write2_f56e)；$F5A3 组属死支($F577 beq 不取)注记]
+#   STATIC-DATA PF710      TBL      win$f710 240B 12W  指针表+VRAM 画笔字符串区 [$F69D/$F6A5 索引读(vram_string_paint_f69b)；明文串碎片 "DOUBLE DRAGON"@$F729-$F737；指针落点 $F728/$F777/$F7DE/$F7EA…$F9AF 带外注记]
+DEBT REMAINING 6455-blocks PENDING-G2   # 已划掉 527 例程 + 394 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块；五十六批 2 表；五十七批为例程批无表；五十八批 5 表/数据段，见上)（entities 309 + timing 13 + sprites 4 + math 4 + tables 3 + banking 24 + input 6 + ppu 27 + camera 20 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 10 + scenemode 24，见上；分组按模块实测）

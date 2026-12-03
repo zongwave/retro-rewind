@@ -190,13 +190,41 @@ const scroll_record_tail_c213 = {
       + "计数经 $C326 拷串两段；$C2A0 零汇 $C325 RTS；尾 stx $05BC 落穿 $C325。",
 };
 
+// —— 第五十八批（2026-12-03）：E 窗口 $F49F/$F51F/$F611 滚动方向服务三连 ——
+// $F49F：$35 bit5 门；$E0 逐位(上/下/左/右/…)→JSR $F56E/$F54E 发射滚动方向
+// 记录 + $0435/$0434 计数器 ±（界查 cpx #2/beq）；汇 $F519 LDA #$49 JSR $FC20，
+// RTS $F51E/$F54D 双尾。入口=已证 JSR@$EB83(帧服务，scr 带热 2165×)。
+const scroll_dir_service_f49f = {
+  name: "scroll_dir_service_f49f",
+  entryPhys: 0x1f49f,
+  spans: [[0x1f49f, 0x1f51f]],
+  doc: "$35 bit5 门控；$E0 位→$F56E/$F54E 方向发射+$0434/$0435 计数 ±；尾 LDA #$49 JSR $FC20。入口=已证 JSR@$EB83。",
+};
+// $F51F：$35 bit5 且 $04A5 bit4 → $FF/#$80 或 $00 经 $F54E+$F56E 成对发射。
+const scroll_vsync_emit_f51f = {
+  name: "scroll_vsync_emit_f51f",
+  entryPhys: 0x1f51f,
+  spans: [[0x1f51f, 0x1f54e]],
+  doc: "$04A5 bit4 选 $FF/$00 对经 $F54E+$F56E 发射。入口=已证 JSR@$EB86(scr 带 2165×)。",
+};
+// $F611：scroll_commit_d96d 同族变体（$2006 落点 #$2A80；$0662 而非 $0661）。
+// 入口=未证宿主 JSR@$ECC9(静态唯一站点；五带冷——五十三批"静态调用点+界内跳
+// 证据式"先例)。
+const scroll_commit_alt_f611 = {
+  name: "scroll_commit_alt_f611",
+  entryPhys: 0x1f611,
+  spans: [[0x1f611, 0x1f638]],
+  doc: "$E9&=$FC|$0663；$0662+#$F0 写 $2005；$2006=#$2A80——d96d 的 B 屏同族提交。入口=未证宿主 JSR@$ECC9(冷，静态站点)。",
+};
+
 module.exports = makeDomain("camera", [camera_scroll_metrics, scroll_commit_d96d,
   cam_follow_delta_de34, pop_rts_dea5, cam_x_base_gate_c160, cam_y_base_gate_c3d0,
   cam_view_bounds_clamp_dd8d, cam_pair_cond_clamp_dd0b,
   rts_lander_c325, x_half_to_y_dc3e,
   cam_entity_screen_delta_db3a, cam_target_accumulate_db62,
   negate16_fc_fd_dba3, cam_delta_slot_scan_dbb5, cam_slot_limit_clamp_dbe9,
-  cam_advance_record_c191, scroll_record_tail_c213],
+  cam_advance_record_c191, scroll_record_tail_c213,
+  scroll_dir_service_f49f, scroll_vsync_emit_f51f, scroll_commit_alt_f611],
   {
     0x1deda: makeShell(()=>CM.gen[0x1deda], 0x1deda, camera_scroll_metrics.spans, "__idio_deda"),
     0x1d96d: makeShell(()=>CM.gen[0x1d96d], 0x1d96d, scroll_commit_d96d.spans, "__idio_d96d"),
@@ -215,5 +243,8 @@ module.exports = makeDomain("camera", [camera_scroll_metrics, scroll_commit_d96d
     0x1dbe9: makeShell(()=>CM.gen[0x1dbe9], 0x1dbe9, cam_slot_limit_clamp_dbe9.spans, "__idio_dbe9"),
     0x1c191: makeShell(()=>CM.gen[0x1c191], 0x1c191, cam_advance_record_c191.spans, "__idio_c191"),
     0x1c213: makeShell(()=>CM.gen[0x1c213], 0x1c213, scroll_record_tail_c213.spans, "__idio_c213"),
+    0x1f49f: makeShell(()=>CM.gen[0x1f49f], 0x1f49f, scroll_dir_service_f49f.spans, "__idio_f49f"),
+    0x1f51f: makeShell(()=>CM.gen[0x1f51f], 0x1f51f, scroll_vsync_emit_f51f.spans, "__idio_f51f"),
+    0x1f611: makeShell(()=>CM.gen[0x1f611], 0x1f611, scroll_commit_alt_f611.spans, "__idio_f611"),
   });
 const CM=module.exports;

@@ -81,10 +81,40 @@ const boot_scroll_init_c020 = {
       + "尾 5×PLA 还原 + JSR $FF2D；两路出 span 经 $CD20/$C11A。",
 };
 
+// —— 第五十八批（2026-12-03）：E 窗口 $F480/$F5A9/$F680 记录缓冲泵族 ——
+// $F480：$05B1=0；A 填 $05BD-$05FC 64B；{JSR $FCD0 停泊+$C670 流+$C596} 循环
+// 直到 $05BB==$05BC（记录缓冲抽干）。入口=带内 $F411(同批 scene_init) +
+// 未证宿主 $F323 站点。
+const recordbuf_drain_f480 = {
+  name: "recordbuf_drain_f480",
+  entryPhys: 0x1f480,
+  spans: [[0x1f480, 0x1f49f]],
+  doc: "$05B1=0 + A 填 $05BD,X×$40；{FCD0+C670+C596} 等 $05BB==$05BC 抽干。入口=带内 $F411+未证宿主 $F323。",
+};
+// $F5A9：JSR 已证 $E247（经 $E296/$E2E5 返 $F5AC，$E2E5 落点边已实测）；
+// 8×{PHA X; JSR $FCD0; JSR $C670; PLA TAX; DEX} 泵。入口=未证宿主 JSR@$EF45
+// (boot 带实测 1×)。
+const record_pump_8x_f5a9 = {
+  name: "record_pump_8x_f5a9",
+  entryPhys: 0x1f5a9,
+  spans: [[0x1f5a9, 0x1f5bc]],
+  doc: "JSR $E247 图块写手 + 8×{FCD0 停泊+C670 流}泵。入口=未证宿主 JSR@$EF45(boot 1×)；$F5AC=已证 $E2E5 返点。",
+};
+// $F680：$049C-$049F 四字节头预置 #$30-#$33；A=#$80 恒非零→$F686 X=#$24 变体
+// 死支；JSR 已证 $FEC4 提交。入口=未证宿主 JSR@$EF1F(boot 1×) + 带内 $F3F6 +
+// dispatcher 站点 $F0B2/$F2BB/$F30F 未证注记。
+const record_hdr_preset_f680 = {
+  name: "record_hdr_preset_f680",
+  entryPhys: 0x1f680,
+  spans: [[0x1f680, 0x1f69b]],
+  doc: "$049C-$049F=#$30-33 头预置+JSR $FEC4；A=#$80 恒真→$24 变体死支注记。入口=boot $EF1F 1×+带内 $F3F6。",
+};
+
 module.exports = makeDomain("recordbuf",
   [ppu_palette_fill_e214, record_write_stage_e247, record_write_tileset_e296,
    record_abort_rts_e2e5, record_space_check_e2e6,
-   record_space_trampoline_c000, boot_scroll_init_c020],
+   record_space_trampoline_c000, boot_scroll_init_c020,
+   recordbuf_drain_f480, record_pump_8x_f5a9, record_hdr_preset_f680],
   {
     0x1e214: makeShell(()=>R.gen[0x1e214], 0x1e214, ppu_palette_fill_e214.spans, "__idio_e214"),
     0x1e247: makeShell(()=>R.gen[0x1e247], 0x1e247, record_write_stage_e247.spans, "__idio_e247"),
@@ -93,5 +123,8 @@ module.exports = makeDomain("recordbuf",
     0x1e2e6: makeShell(()=>R.gen[0x1e2e6], 0x1e2e6, record_space_check_e2e6.spans, "__idio_e2e6"),
     0x1c000: makeShell(()=>R.gen[0x1c000], 0x1c000, record_space_trampoline_c000.spans, "__idio_c000"),
     0x1c020: makeShell(()=>R.gen[0x1c020], 0x1c020, boot_scroll_init_c020.spans, "__idio_c020"),
+    0x1f480: makeShell(()=>R.gen[0x1f480], 0x1f480, recordbuf_drain_f480.spans, "__idio_f480"),
+    0x1f5a9: makeShell(()=>R.gen[0x1f5a9], 0x1f5a9, record_pump_8x_f5a9.spans, "__idio_f5a9"),
+    0x1f680: makeShell(()=>R.gen[0x1f680], 0x1f680, record_hdr_preset_f680.spans, "__idio_f680"),
   });
 const R=module.exports;

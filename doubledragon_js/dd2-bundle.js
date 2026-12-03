@@ -719813,12 +719813,96 @@ const ppu_display_off_feb8 = {
   doc: "PHA; $E9&#$7F→$E9→$2000; PLA RTS——关闭显示（A 原样保留）。JSR 点 20+ 处。",
 };
 
+
+// —— 第五十八批（2026-12-03）：dock E 窗口 $F3xx-$F6xx 场景/PPU 服务族（上半）——
+// $F3B3：成对 VRAM 写。X=A*2，$F3D8,X/$F3D7,X 高低字节→$2006；A=#$80 恒非零
+// →beq 不取，$F3C9 读 $F3DB,Y→$2007；$F3D0 支($F3DD,Y)=死支(常量条件)。
+// 入口=带内 $F3A7/$F3AF（同批 dual_flag_flip_f39b）。
+const vram_pair_write_f3b3 = {
+  name: "vram_pair_write_f3b3",
+  entryPhys: 0x1f3b3,
+  spans: [[0x1f3b3, 0x1f3d7]],
+  doc: "X=A*2 表 $F3D7:$F3D8 地址→$2006×2，$F3DB,Y 值→$2007；$F3D0/$F3DD 支常量条件不可达(死支注记)。",
+};
+// $F54E：PHA；X=$0434*2；$F568,X 地址对→$2006；PLA→$2007。
+const vram_slot_write_f54e = {
+  name: "vram_slot_write_f54e",
+  entryPhys: 0x1f54e,
+  spans: [[0x1f54e, 0x1f568]],
+  doc: "A 写 VRAM 槽地址($F568,X 表，X=$0434*2)：地址对→$2006、A→$2007。入口=带内 $F4E3/$F4F6/$F534/$F545。",
+};
+// $F56E：同族，X=$0435*2，表 $F59D；$F58C($F5A3 表)支 $F579 beq 常量不可达。
+const vram_slot_write2_f56e = {
+  name: "vram_slot_write2_f56e",
+  entryPhys: 0x1f56e,
+  spans: [[0x1f56e, 0x1f59d]],
+  doc: "A 写 VRAM 槽地址($F59D,X 表，X=$0435*2)；$F58C/$F5A3 表支常量条件不可达(死支注记)。入口=带内 5 处 JSR。",
+};
+// $F5BC：$063F=0；Y=2..0 {PHA Y; $FCD0; $FE62 DMA; $C670; $D6D0; 内环等 $063F 负}。
+// $F5DC 入口=LDX #1 同尾(带内)；静态点 6 处：带内 $F41D/$F473(经 $F5DC)+$1F087/$1F08F/$1F0C6/$1F2D3/$1F332 未证宿主注记。
+const pump_park3_f5bc = {
+  name: "pump_park3_f5bc",
+  entryPhys: 0x1f5bc,
+  spans: [[0x1f5bc, 0x1f5e0]],
+  doc: "3×{park+OAM DMA+$C670 流+$D6D0 隐精灵}，内环等 $063F 负(NMI 翻负)退出；$F5DC=$063F#1 变体。",
+};
+// $F638：锁存；$E9&=#$FC→$2000；$2005←0×2。
+const scroll_reset_zero_f638 = {
+  name: "scroll_reset_zero_f638",
+  entryPhys: 0x1f638,
+  spans: [[0x1f638, 0x1f64d]],
+  doc: "锁存 $2002；$E9&=#$FC→$2000；$2005 双 0 滚动归零。入口=已证 JSR@$EB5B/@$EB89 + 带内 $F414 + 带外 4 站点。",
+};
+// $F64D：与 $F638 逐字节同形的死复制（全 PRG 字节扫无 JSR/JMP $F64D；五带 0 转移）
+// ——历史 mirror 惯例登记（mul8/norm_pair 先例），不可达故永不派发。
+const scroll_reset_zero_alt_f64d = {
+  name: "scroll_reset_zero_alt_f64d",
+  entryPhys: 0x1f64d,
+  spans: [[0x1f64d, 0x1f662]],
+  doc: "f638 的字节同形死复制：无调用者+五带 0 转移；mirror 登记惯例，永不派发。",
+};
+// $F662：$E9=#$08→$2000；锁存；$2005 双 0。
+const screen_init_boot_f662 = {
+  name: "screen_init_boot_f662",
+  entryPhys: 0x1f662,
+  spans: [[0x1f662, 0x1f675]],
+  doc: "$E9=#$08→$2000+锁存+$2005 双 0——boot 屏初始化。入口=未证宿主 JSR@$EF51F 站点 $EF5B(boot 带实测 1×)。",
+};
+// $F675：清 $00DC-$00E3。
+const zp_dc_clear_f675 = {
+  name: "zp_dc_clear_f675",
+  entryPhys: 0x1f675,
+  spans: [[0x1f675, 0x1f680]],
+  doc: "清 $00DC-$00E3 八字节。入口=未证宿主 JSR@$ED25(boot 带实测 1×)。",
+};
+// $F69B：VRAM 字符串画笔。A*2→$F710 指针表→$29:$2A；JSR $E798；Y=0：地址对
+// (($29),Y+1/$2006,($29),Y/$2006)；正文逐字节 JSR $F6D5 转换写 $2007；$01 转义
+// 跳一字节($F6C4 带内 jmp $F6AC)；$00 终止。入口=带内 $F402/$F314(未证宿主)站点
+// + boot $EF53；热 $F6BD 正文环 259/244×。
+const vram_string_paint_f69b = {
+  name: "vram_string_paint_f69b",
+  entryPhys: 0x1f69b,
+  spans: [[0x1f69b, 0x1f6d5]],
+  doc: "VRAM 字符串画笔：$F710 表→$29:$2A，地址对写 $2006，ASCII 经 $F6D5 转 tile 写 $2007，$01 转义/$00 终止。",
+};
+// $F6D5：ASCII→CHR：空格→0 '!'→$FA ','→$F7 '.'→$F6 '%'→$4A
+//   '0'-'9'→+$BA 'A'-'Z'→+$8F 其余透传。入口=带内 JSR $F6CB。
+const char_tile_convert_f6d5 = {
+  name: "char_tile_convert_f6d5",
+  entryPhys: 0x1f6d5,
+  spans: [[0x1f6d5, 0x1f710]],
+  doc: "ASCII→tile：20→0 21→FA 2C→F7 2E→F6 25→4A 30-39→+$BA 41-5A→+$8F 其余透传；入口=带内 JSR $F6CB。",
+};
+
 module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
   ppu_mask_set_18, ppu_mask_set_10, ppu_mask_clr_f8, ppu_mask_set_08,
   ppu_addr_prime, ppu_bulk_write, page4_fill_shift, oam_shadow_merge,
   oam_dma_trigger_fe62, ppu_mode_toggle_f5e0,
   restore_tail_c8fb, ppu_write_bump_cf14, vsync_wait_3_ff9c,
-  ppu_display_on_feac, ppu_display_off_feb8],
+  ppu_display_on_feac, ppu_display_off_feb8,
+  vram_pair_write_f3b3, vram_slot_write_f54e, vram_slot_write2_f56e, pump_park3_f5bc,
+  scroll_reset_zero_f638, scroll_reset_zero_alt_f64d, screen_init_boot_f662, zp_dc_clear_f675,
+  vram_string_paint_f69b, char_tile_convert_f6d5],
   {
     0x1c670: makeShell(()=>P.gen[0x1c670], 0x1c670, ppu_stream_update.spans, "__idio_c670"),
     0x1fcd0: makeShell(()=>P.gen[0x1fcd0], 0x1fcd0, ppu_park_spin.spans, "__idio_fcd0"),
@@ -719837,6 +719921,16 @@ module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
     0x1ff9c: makeShell(()=>P.gen[0x1ff9c], 0x1ff9c, vsync_wait_3_ff9c.spans, "__idio_ff9c"),
     0x1feac: makeShell(()=>P.gen[0x1feac], 0x1feac, ppu_display_on_feac.spans, "__idio_feac"),
     0x1feb8: makeShell(()=>P.gen[0x1feb8], 0x1feb8, ppu_display_off_feb8.spans, "__idio_feb8"),
+    0x1f3b3: makeShell(()=>P.gen[0x1f3b3], 0x1f3b3, vram_pair_write_f3b3.spans, "__idio_f3b3"),
+    0x1f54e: makeShell(()=>P.gen[0x1f54e], 0x1f54e, vram_slot_write_f54e.spans, "__idio_f54e"),
+    0x1f56e: makeShell(()=>P.gen[0x1f56e], 0x1f56e, vram_slot_write2_f56e.spans, "__idio_f56e"),
+    0x1f5bc: makeShell(()=>P.gen[0x1f5bc], 0x1f5bc, pump_park3_f5bc.spans, "__idio_f5bc"),
+    0x1f638: makeShell(()=>P.gen[0x1f638], 0x1f638, scroll_reset_zero_f638.spans, "__idio_f638"),
+    0x1f64d: makeShell(()=>P.gen[0x1f64d], 0x1f64d, scroll_reset_zero_alt_f64d.spans, "__idio_f64d"),
+    0x1f662: makeShell(()=>P.gen[0x1f662], 0x1f662, screen_init_boot_f662.spans, "__idio_f662"),
+    0x1f675: makeShell(()=>P.gen[0x1f675], 0x1f675, zp_dc_clear_f675.spans, "__idio_f675"),
+    0x1f69b: makeShell(()=>P.gen[0x1f69b], 0x1f69b, vram_string_paint_f69b.spans, "__idio_f69b"),
+    0x1f6d5: makeShell(()=>P.gen[0x1f6d5], 0x1f6d5, char_tile_convert_f6d5.spans, "__idio_f6d5"),
   });
 const P=module.exports;
 
@@ -720034,13 +720128,41 @@ const scroll_record_tail_c213 = {
       + "计数经 $C326 拷串两段；$C2A0 零汇 $C325 RTS；尾 stx $05BC 落穿 $C325。",
 };
 
+// —— 第五十八批（2026-12-03）：E 窗口 $F49F/$F51F/$F611 滚动方向服务三连 ——
+// $F49F：$35 bit5 门；$E0 逐位(上/下/左/右/…)→JSR $F56E/$F54E 发射滚动方向
+// 记录 + $0435/$0434 计数器 ±（界查 cpx #2/beq）；汇 $F519 LDA #$49 JSR $FC20，
+// RTS $F51E/$F54D 双尾。入口=已证 JSR@$EB83(帧服务，scr 带热 2165×)。
+const scroll_dir_service_f49f = {
+  name: "scroll_dir_service_f49f",
+  entryPhys: 0x1f49f,
+  spans: [[0x1f49f, 0x1f51f]],
+  doc: "$35 bit5 门控；$E0 位→$F56E/$F54E 方向发射+$0434/$0435 计数 ±；尾 LDA #$49 JSR $FC20。入口=已证 JSR@$EB83。",
+};
+// $F51F：$35 bit5 且 $04A5 bit4 → $FF/#$80 或 $00 经 $F54E+$F56E 成对发射。
+const scroll_vsync_emit_f51f = {
+  name: "scroll_vsync_emit_f51f",
+  entryPhys: 0x1f51f,
+  spans: [[0x1f51f, 0x1f54e]],
+  doc: "$04A5 bit4 选 $FF/$00 对经 $F54E+$F56E 发射。入口=已证 JSR@$EB86(scr 带 2165×)。",
+};
+// $F611：scroll_commit_d96d 同族变体（$2006 落点 #$2A80；$0662 而非 $0661）。
+// 入口=未证宿主 JSR@$ECC9(静态唯一站点；五带冷——五十三批"静态调用点+界内跳
+// 证据式"先例)。
+const scroll_commit_alt_f611 = {
+  name: "scroll_commit_alt_f611",
+  entryPhys: 0x1f611,
+  spans: [[0x1f611, 0x1f638]],
+  doc: "$E9&=$FC|$0663；$0662+#$F0 写 $2005；$2006=#$2A80——d96d 的 B 屏同族提交。入口=未证宿主 JSR@$ECC9(冷，静态站点)。",
+};
+
 module.exports = makeDomain("camera", [camera_scroll_metrics, scroll_commit_d96d,
   cam_follow_delta_de34, pop_rts_dea5, cam_x_base_gate_c160, cam_y_base_gate_c3d0,
   cam_view_bounds_clamp_dd8d, cam_pair_cond_clamp_dd0b,
   rts_lander_c325, x_half_to_y_dc3e,
   cam_entity_screen_delta_db3a, cam_target_accumulate_db62,
   negate16_fc_fd_dba3, cam_delta_slot_scan_dbb5, cam_slot_limit_clamp_dbe9,
-  cam_advance_record_c191, scroll_record_tail_c213],
+  cam_advance_record_c191, scroll_record_tail_c213,
+  scroll_dir_service_f49f, scroll_vsync_emit_f51f, scroll_commit_alt_f611],
   {
     0x1deda: makeShell(()=>CM.gen[0x1deda], 0x1deda, camera_scroll_metrics.spans, "__idio_deda"),
     0x1d96d: makeShell(()=>CM.gen[0x1d96d], 0x1d96d, scroll_commit_d96d.spans, "__idio_d96d"),
@@ -720059,6 +720181,9 @@ module.exports = makeDomain("camera", [camera_scroll_metrics, scroll_commit_d96d
     0x1dbe9: makeShell(()=>CM.gen[0x1dbe9], 0x1dbe9, cam_slot_limit_clamp_dbe9.spans, "__idio_dbe9"),
     0x1c191: makeShell(()=>CM.gen[0x1c191], 0x1c191, cam_advance_record_c191.spans, "__idio_c191"),
     0x1c213: makeShell(()=>CM.gen[0x1c213], 0x1c213, scroll_record_tail_c213.spans, "__idio_c213"),
+    0x1f49f: makeShell(()=>CM.gen[0x1f49f], 0x1f49f, scroll_dir_service_f49f.spans, "__idio_f49f"),
+    0x1f51f: makeShell(()=>CM.gen[0x1f51f], 0x1f51f, scroll_vsync_emit_f51f.spans, "__idio_f51f"),
+    0x1f611: makeShell(()=>CM.gen[0x1f611], 0x1f611, scroll_commit_alt_f611.spans, "__idio_f611"),
   });
 const CM=module.exports;
 
@@ -721035,10 +721160,40 @@ const boot_scroll_init_c020 = {
       + "尾 5×PLA 还原 + JSR $FF2D；两路出 span 经 $CD20/$C11A。",
 };
 
+// —— 第五十八批（2026-12-03）：E 窗口 $F480/$F5A9/$F680 记录缓冲泵族 ——
+// $F480：$05B1=0；A 填 $05BD-$05FC 64B；{JSR $FCD0 停泊+$C670 流+$C596} 循环
+// 直到 $05BB==$05BC（记录缓冲抽干）。入口=带内 $F411(同批 scene_init) +
+// 未证宿主 $F323 站点。
+const recordbuf_drain_f480 = {
+  name: "recordbuf_drain_f480",
+  entryPhys: 0x1f480,
+  spans: [[0x1f480, 0x1f49f]],
+  doc: "$05B1=0 + A 填 $05BD,X×$40；{FCD0+C670+C596} 等 $05BB==$05BC 抽干。入口=带内 $F411+未证宿主 $F323。",
+};
+// $F5A9：JSR 已证 $E247（经 $E296/$E2E5 返 $F5AC，$E2E5 落点边已实测）；
+// 8×{PHA X; JSR $FCD0; JSR $C670; PLA TAX; DEX} 泵。入口=未证宿主 JSR@$EF45
+// (boot 带实测 1×)。
+const record_pump_8x_f5a9 = {
+  name: "record_pump_8x_f5a9",
+  entryPhys: 0x1f5a9,
+  spans: [[0x1f5a9, 0x1f5bc]],
+  doc: "JSR $E247 图块写手 + 8×{FCD0 停泊+C670 流}泵。入口=未证宿主 JSR@$EF45(boot 1×)；$F5AC=已证 $E2E5 返点。",
+};
+// $F680：$049C-$049F 四字节头预置 #$30-#$33；A=#$80 恒非零→$F686 X=#$24 变体
+// 死支；JSR 已证 $FEC4 提交。入口=未证宿主 JSR@$EF1F(boot 1×) + 带内 $F3F6 +
+// dispatcher 站点 $F0B2/$F2BB/$F30F 未证注记。
+const record_hdr_preset_f680 = {
+  name: "record_hdr_preset_f680",
+  entryPhys: 0x1f680,
+  spans: [[0x1f680, 0x1f69b]],
+  doc: "$049C-$049F=#$30-33 头预置+JSR $FEC4；A=#$80 恒真→$24 变体死支注记。入口=boot $EF1F 1×+带内 $F3F6。",
+};
+
 module.exports = makeDomain("recordbuf",
   [ppu_palette_fill_e214, record_write_stage_e247, record_write_tileset_e296,
    record_abort_rts_e2e5, record_space_check_e2e6,
-   record_space_trampoline_c000, boot_scroll_init_c020],
+   record_space_trampoline_c000, boot_scroll_init_c020,
+   recordbuf_drain_f480, record_pump_8x_f5a9, record_hdr_preset_f680],
   {
     0x1e214: makeShell(()=>R.gen[0x1e214], 0x1e214, ppu_palette_fill_e214.spans, "__idio_e214"),
     0x1e247: makeShell(()=>R.gen[0x1e247], 0x1e247, record_write_stage_e247.spans, "__idio_e247"),
@@ -721047,6 +721202,9 @@ module.exports = makeDomain("recordbuf",
     0x1e2e6: makeShell(()=>R.gen[0x1e2e6], 0x1e2e6, record_space_check_e2e6.spans, "__idio_e2e6"),
     0x1c000: makeShell(()=>R.gen[0x1c000], 0x1c000, record_space_trampoline_c000.spans, "__idio_c000"),
     0x1c020: makeShell(()=>R.gen[0x1c020], 0x1c020, boot_scroll_init_c020.spans, "__idio_c020"),
+    0x1f480: makeShell(()=>R.gen[0x1f480], 0x1f480, recordbuf_drain_f480.spans, "__idio_f480"),
+    0x1f5a9: makeShell(()=>R.gen[0x1f5a9], 0x1f5a9, record_pump_8x_f5a9.spans, "__idio_f5a9"),
+    0x1f680: makeShell(()=>R.gen[0x1f680], 0x1f680, record_hdr_preset_f680.spans, "__idio_f680"),
   });
 const R=module.exports;
 
@@ -721245,12 +721403,45 @@ const scenestream_modegate_a0d7 = {
        "(零执行)。bank4 孪生=已证 main_slot_scan_a1d3。",
 };
 
+
+// —— 第五十八批（2026-12-03）：E 窗口 $F367/$F39B/$F3DF 模式位服务+场景初始化 ——
+// $F367：$35 bit4 门；置位路径 $E0>>3 位判定链决定 $35 bit6 清/置→JSR $F39B
+// 成对发射 + LDA #$49 JSR $FC20；bit4 清 RTS 直返。入口=已证 JSR@$EB80
+// （帧服务，scr 带热 2165×）；$F392 子段=带内 jmp 汇聚。
+const mode_flag_service_f367 = {
+  name: "mode_flag_service_f367",
+  entryPhys: 0x1f367,
+  spans: [[0x1f367, 0x1f39b]],
+  doc: "$35 bit4 门 + $E0 bit3 定 $35 bit6 清/置→JSR $F39B+LDA #$49 JSR $FC20。入口=已证 JSR@$EB80(scr 2165×)。",
+};
+// $F39B：X=Y=0；$35 bit6→Y=1；JSR $F3B3(Y)/JSR $F3B3(Y^1) 双写两态。
+// 入口=带内 $F392(经 $F367) + 未证宿主 $F329 静态站点。
+const dual_flag_flip_f39b = {
+  name: "dual_flag_flip_f39b",
+  entryPhys: 0x1f39b,
+  spans: [[0x1f39b, 0x1f3b3]],
+  doc: "按 $35 bit6 双态各 JSR $F3B3 一次成对 VRAM 写。入口=带内 $F392+未证宿主 $F329。",
+};
+// $F3DF：场景初始化主链（详见 idiom/scenemode.js 头注）：$35|=#$20 → $FC20/$FD8B/
+// $FEB8/$D875/$E214 调色板清零/$F680 头预置/$F69B(#1 字符串)/#$11→$0490 #$30→
+// $048F/$F480 抽干/$F638/$FCD0/$FD07/$F5BC/$FC20(#1)/$EC=$80 → 等待环{inc $04A5;
+// $34&=#$BF|$F47D,X; JSR $EE23; 等 $E0 bit4}(scr 热 $F44C 4330×) → $0422 关卡字
+// $94E4,Y 比较更新 → $FEB8/$FC20(#$FC)/$F5DC；$35 &=#$DF RTS。入口=未证宿主
+// JSR@$ED79(scr 带实测 1×；boot 600f 无转移——模式切换时触发)。
+const scene_init_seq_f3df = {
+  name: "scene_init_seq_f3df",
+  entryPhys: 0x1f3df,
+  spans: [[0x1f3df, 0x1f47d]],
+  doc: "场景初始化主链：调色板清零/头预置/#1 画笔/抽干/泵/等待环(inc $04A5+$EE23+等 $E0 bit4，$F44C 4330×)/$0422 关卡字更新/$35 位收尾。入口=未证宿主 JSR@$ED79(scr 1×)。",
+};
+
 module.exports = makeDomain("scenemode",
   [scene_gate_ba70, xy_restore_bb46, scene_gate_bc14, xy_restore_bcc9,
    scene_gate_bd41, xy_restore_bd8d, scene_gate_a1c8,
    pace_gate_abb0, scene_svc_gate_b1b0, scene_svc_gate_b25c, scene_svc_gate_b375,
    scene_svc_gate_b5af, scene_svc_gate_b7f5, scene_svc_gate_b8f3, scene_svc_rts_b914, stage_gate_e8bit_800e,
-   scenestream_tail_a0b6, scenestream_dispatch_a0c5, jmp_a0d7_a0cb, rts_a0ce, scenestream_modegate_a0d7],
+   scenestream_tail_a0b6, scenestream_dispatch_a0c5, jmp_a0d7_a0cb, rts_a0ce, scenestream_modegate_a0d7,
+   mode_flag_service_f367, dual_flag_flip_f39b, scene_init_seq_f3df],
   {
     0x1ba70: makeShell(()=>SM.gen[0x1ba70], 0x1ba70, scene_gate_ba70.spans, "__idio_ba70"),
     0x1bb46: makeShell(()=>SM.gen[0x1bb46], 0x1bb46, xy_restore_bb46.spans, "__idio_bb46"),
@@ -721273,6 +721464,9 @@ module.exports = makeDomain("scenemode",
     0x0a0cb: makeShell(()=>SM.gen[0x0a0cb], 0x0a0cb, jmp_a0d7_a0cb.spans, "__idio_a0cb"),
     0x0a0ce: makeShell(()=>SM.gen[0x0a0ce], 0x0a0ce, rts_a0ce.spans, "__idio_a0ce"),
     0x0a0d7: makeShell(()=>SM.gen[0x0a0d7], 0x0a0d7, scenestream_modegate_a0d7.spans, "__idio_a0d7"),
+    0x1f367: makeShell(()=>SM.gen[0x1f367], 0x1f367, mode_flag_service_f367.spans, "__idio_f367"),
+    0x1f39b: makeShell(()=>SM.gen[0x1f39b], 0x1f39b, dual_flag_flip_f39b.spans, "__idio_f39b"),
+    0x1f3df: makeShell(()=>SM.gen[0x1f3df], 0x1f3df, scene_init_seq_f3df.spans, "__idio_f3df"),
   });
 const SM=module.exports;
 
