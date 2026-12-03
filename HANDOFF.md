@@ -61,6 +61,16 @@ attrstream+1($CEE0 列发射，早退落已证 $CF14)、cmdstream+1($B2D0 续段
 camera+2($C160/$C3D0 视口基准差对，$C14E 帧服务 JSR 正主，CS/零落已证 $C595)、
 timing+1($EEE4 Up 翻 $35)。闸门全绿：IDIOM GATE 1045、五带 PASS、cyc 哨兵不变、smoke 264。
 
+### 54 批进行中（取证快照 12-03）
+窗口 phys$1354a-$138ff(bank4 $B54A-$B9xx 分类器/behave 门网；全域 JSR/JMP xref 已扫，disph 反汇编
+/tmp/v54_dis.txt)。predprobe fz/lg 20000 帧窗口入口计数：$B54A 44/34(←已证 $A67C)、
+$B697 279/1095(←$A686)、$B6CC 91/58(←$A68B/$A6C7)、$B6AE 35/1(←$A6BF+分类器块)、
+$B716 372/1041(←已证 behave_main $A994 块+behave10 $B18D+$A999)、$B83C 0/148(←timer_stage2 $AA83)；
+$B551 界内 44/34。内部界内跳 $B23C/$B23B/$B247(已证 flip 区)→$B79A/$B79A/$B7B9；
+$EC26 far 落点 $B561/$B65B/$B716/$B730/$B751/$B801 各 1×。未证调用者注记：$A85F/$A897/$A8A3
+(phys$1285f-$128a3 属 $12797-$1292f 未证缝区)、log$9459 JMP $B5A3。表候选：$B8B5/$B998/$B8EB/$B64D。
+下一步：细分 span→逐例程 doc→实现+台账+闸门全序列（同 53 批流程）。
+
 ### 53 批（488/16，DEBT 7455→**7385**，划 70 块/240 指令）
 bank4 log$B36A-$B537(phys$1336a-$13537)配对就绪门/槽扫描/行为中继/冷却再装填 + bank2 log$8560
 类型4偏移门共 7 例程(entities 286→293)：入口全部=已证调用者内 JSR——slot_classifier_a5ee 内
