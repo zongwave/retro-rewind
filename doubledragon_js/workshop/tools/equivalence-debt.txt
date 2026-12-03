@@ -980,4 +980,20 @@
 #   STATIC-DATA TB538      TBL      win$b538 18B 13条 冷却初值索引 $C1,x [读 $B510(cooldown_reload)；blocks.json 该段无块]
 #   STATIC-DATA T85A6      TBL      win$85a6 5B 3条  50 A0 C0 C0 50 [读 $8580(type4_offset_gate)；blocks.json 该段无块]
 #   STATIC-DATA T8558      TBL      win$8558 8B 4条  07 06 07 0e 0f 0f 0d 14 [已证 mode_gate_8507 在 $852C LDA $8558,Y 读；块 0x1055b 已由三十二批 L855B 划账，本条不重复划块]
-DEBT REMAINING 7385-blocks PENDING-G2   # 已划掉 488 例程 + 359 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表，见上)（entities 293 + timing 13 + sprites 4 + math 4 + tables 3 + banking 23 + input 6 + ppu 17 + camera 15 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 21，见上；分组按模块实测）
+# ---- 五十四批 PROVEN（bank4 phys$1354a-$13941 配对测距装载/门类网/定时器门 7 例程 + 表 3 段，划 322 块/404 指令）----
+#   入口=已证 slot_classifier_a5ee 内 JSR $A67C/$A686/$A68B/$A6BF/$A6C7 + 已证 behave_main_a994 首跳 $A999 +
+#   已证 behave10 内 JSR $B1A6 + 已证 timer_stage2_aa83 首跳 $AA83；未证调用者注记=缝区($12797-$1292f)
+#   JSR $A85F/$A897/$A8A3 与 log $9459 JMP 中段 $B5A3；bank7 $EC26 far 落点 $B561/$B65B/$B716/$B730/$B751/$B801 各 1×。
+#   predprobe fz/lg 20000 帧：门网 $B716 372/1041、推进门 $B697 279/1095、冲突门 91/58、到位门 33/1、
+#   装载 $B54A 44/34、定时器门 0/148；$B724 CLC 尾界内恒取主径(lg 748/1016)。52 批'未证门网 $B716'闭合。
+#   PROVEN pair_measure_setup_b54a           $B54A       phys$1354a           idiom/entities.js
+#   PROVEN class_adjust_sub_b653             $B653       phys$13653           idiom/entities.js
+#   PROVEN pair_advance_gate_b697            $B697       phys$13697           idiom/entities.js
+#   PROVEN pair_dist_gate_b6ae               $B6AE       phys$136ae           idiom/entities.js
+#   PROVEN pair_conflict_gate_b6cc           $B6CC       phys$136cc           idiom/entities.js
+#   PROVEN engage_state_net_b716             $B716       phys$13716           idiom/entities.js
+#   PROVEN timer_pair_gate_b83c              $B83C       phys$1383c           idiom/entities.js
+#   STATIC-DATA TB64D      TBL      win$b64d 6B 3条   01 02 01 02 02 01 [读 $B583 索引 $0448,x&$7F(pair_measure_setup)]
+#   STATIC-DATA TB830      TBL      win$b830 8B 3条   0d×4 02×4 [读 $B754/$B856 索引 $04A5&7(engage_state_net/timer_pair_gate)]
+#   STATIC-DATA TB8B5      TBL      win$b8b5 140B     指针/字节簇 [$B8B5 向量组读 $B55E、$B8EB 子表(40 40 40 80 80 40)读 $B5A8、$B8F1 向量组读 $B63A；$B942 起指针表=51 批既有提及出 span]
+DEBT REMAINING 7063-blocks PENDING-G2   # 已划掉 495 例程 + 362 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表，见上)（entities 300 + timing 13 + sprites 4 + math 4 + tables 3 + banking 23 + input 6 + ppu 17 + camera 15 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 21，见上；分组按模块实测）

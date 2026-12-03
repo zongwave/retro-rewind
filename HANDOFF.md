@@ -14,20 +14,20 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-03 第五十三批后）
-- **488 例程/16 域**，DEBT **7385**（③通道累计划账 355 后；execun/cold 细分待下次 static_reach 刷新）。
+## 1. 现状（2026-12-03 第五十四批后）
+- **495 例程/16 域**，DEBT **7063**（③通道累计划账 355 后；execun/cold 细分待下次 static_reach 刷新）。
   覆盖 h41（51 批后复测）并集 **99.19%**，单带 fz 97.65/scr 98.01/boot 99.36/lg 99.37/fzl 99.47——
   ①覆盖线 ≥99% 已过线并保持；未覆盖 426.3 万(h41)，其中 $FCE1 自旋 246.7 万永久否决 ⇒ 可达天花板 99.66%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
   未覆盖质量 segmap 热区 top（h40 实测，$FCE1 自旋与 $18739 乱析区勿入，其余可收编）：
-  bank4 $B2DD-$BFB4 区(50 批起榜 **11.1 万**/500 instr，$B1F2-$B2DD 已由 39/52 批收编，$B2DD-$B537 已由 53 批收编，$B54A 起 54 批候选——分类器 callee $B54A/$B697/$B6CC 群+behave10 门 $B716 一并)/bank4 $B2DD-$BFB4 **11.1 万**(500)/
+  bank4 $B2DD-$BFB4 区(50 批起榜 **11.1 万**/500 instr，$B1F2-$B2DD 已由 39/52 批收编，$B2DD-$B537 已由 53 批收编，$B54A-$B941 已由 54 批收编，$B942 起 55 批候选——先核 $B942 指针表边界+$B998 表实体区，$BA0D/$BA2E JSR $B586 注记待查)/bank4 $B2DD-$BFB4 **11.1 万**(500)/
   bank2 $8542-$9DB9 6.8 万(610)/bank7 $D6D0-$D83D 5.9 万(137)/bank6 $8B12-$92AD 5.6 万(182)/
   bank7 $C191-$C322 5.4 万(118)/bank2 $AE9D-$B273 4.3 万(255)/bank6 $92F7-$98E3 4.3 万(247)/
   bank7 $C596-$C5E4 4.0 万(37)/bank7 $CE75-$CEDF 3.2 万(47)/bank2 $A329-$A718 3.0 万(34)/
   bank4 $8560-$85AA 1.8 万(4，碎区速收——53 批已收编)（bank5 $83BB-$84CA 10.9 万已于 49 批收编；
   更早的 bank4 $83BB-$84CA 榜项系旧图误标，实为本区）
   ——$FCE1 自旋 127.7 万永久否决，剩余约 80 万散在 259 个 ≥1000 热的 run 里。
-- 分组：entities 293/attrstream 26/hudstream 25/cmdstream 18/ppu 17/banking 23/camera 15/scenemode 21/timing 13/interrupts 9/recordbuf 6/conditions 5/input 6/math 4/sprites 4/tables 3。
+- 分组：entities 300/attrstream 26/hudstream 25/cmdstream 18/ppu 17/banking 23/camera 15/scenemode 21/timing 13/interrupts 9/recordbuf 6/conditions 5/input 6/math 4/sprites 4/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(16 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/rom-rewind@main（SSH push 后 ls-remote 校验）。
@@ -61,15 +61,22 @@ attrstream+1($CEE0 列发射，早退落已证 $CF14)、cmdstream+1($B2D0 续段
 camera+2($C160/$C3D0 视口基准差对，$C14E 帧服务 JSR 正主，CS/零落已证 $C595)、
 timing+1($EEE4 Up 翻 $35)。闸门全绿：IDIOM GATE 1045、五带 PASS、cyc 哨兵不变、smoke 264。
 
-### 54 批进行中（取证快照 12-03）
-窗口 phys$1354a-$138ff(bank4 $B54A-$B9xx 分类器/behave 门网；全域 JSR/JMP xref 已扫，disph 反汇编
-/tmp/v54_dis.txt)。predprobe fz/lg 20000 帧窗口入口计数：$B54A 44/34(←已证 $A67C)、
-$B697 279/1095(←$A686)、$B6CC 91/58(←$A68B/$A6C7)、$B6AE 35/1(←$A6BF+分类器块)、
-$B716 372/1041(←已证 behave_main $A994 块+behave10 $B18D+$A999)、$B83C 0/148(←timer_stage2 $AA83)；
-$B551 界内 44/34。内部界内跳 $B23C/$B23B/$B247(已证 flip 区)→$B79A/$B7A7/$B7B9；
-$EC26 far 落点 $B561/$B65B/$B716/$B730/$B751/$B801 各 1×。未证调用者注记：$A85F/$A897/$A8A3
-(phys$1285f-$128a3 属 $12797-$1292f 未证缝区)、log$9459 JMP $B5A3。表候选：$B8B5/$B998/$B8EB/$B64D。
-下一步：细分 span→逐例程 doc→实现+台账+闸门全序列（同 53 批流程）。
+### 54 批（495/16，DEBT 7385→**7063**，划 322 块/404 指令）
+bank4 log$B54A-$B941(phys$1354a-$13941)配对测距装载/门类网/定时器门 7 例程+表 3 段
+(entities 293→300)：pair_measure_setup_b54a(入口 classifier JSR $A67C 44/34；向量组 $B8B5+
+伙伴面向/型号查表 16 位装载 $2D/$2E、写 $046A,x/$047C,x 阈值，中段 $B5A3=未证 log $9459 JMP、
+$B586 表续径；未证缝区调用者 $A897 注记)/class_adjust_sub_b653(尾子程 JSR $B633 44，按 $C1,x
+类条件清 $046A,x；far 落点 $B65B)/pair_advance_gate_b697(279/1095：$4C,x 非负∧$045A,x<4∧
+$0458,x<$047C,x→SEC)/pair_dist_gate_b6ae(33/1：到位=距离<4)/pair_conflict_gate_b6cc(91/58：
+y=x⊕1 伙伴 $004C/$0045 冲突测，Y=#0/#$FF 出参)/engage_state_net_b716(behave_main 首跳 372/1041
+最大门网；52 批'未证门网 $B716'闭合，CLC 尾 $B82E 恒取主径；含 JSR 已证 $B230/$B235/$B23C/$B241
+中段返 $B79A/$B7A7/$B7B9；表 $B830/$B838)/timer_pair_gate_b83c(timer_stage2 首跳 0/148：装载/
+递增/收尾三段 $0460/$0468,x 定时器门)。表让位 3 段(TB64D 6B/TB830 8B/TB8B5 140B 含 $B8EB/$B8F1
+子表；$B942 起=51 批指针表既有提及出 span；$B998 表实体在后续区)。predprobe 双带复跑+fz/lg
+入口/xref 全表见本段引。55 批候选：$B942-$BFB4 收尾区(先核 $B942 表边界)。
+闸门全绿 stage1 524280、IDIOM GATE 1964(=1936+7×4)、黑盒全一致、五带 5×PASS(plain 0px)+
+5×PASS(--compiled 0px)、compile_diff 600 无分歧、cyc 哨兵 74451263 零漂移、bundle 重打包
+smoke 495 双跑；span 零新增重叠(存量基线不变)。
 
 ### 53 批（488/16，DEBT 7455→**7385**，划 70 块/240 指令）
 bank4 log$B36A-$B537(phys$1336a-$13537)配对就绪门/槽扫描/行为中继/冷却再装填 + bank2 log$8560
