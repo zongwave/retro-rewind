@@ -926,4 +926,20 @@
 #   PROVEN timer_flip_toggle_aab5        $AAB5       phys$12ab5           idiom/entities.js
 #   PROVEN timer_stage3_aabf             $AABF       phys$12abf           idiom/entities.js
 #   PROVEN stage3_alt_aadc               $AADC       phys$12adc           idiom/entities.js
-DEBT REMAINING 7760-blocks PENDING-G2   # 已划掉 452 例程 + 355 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT，见上两段)（entities 257 + timing 13 + sprites 4 + math 4 + tables 3 + banking 23 + input 6 + ppu 17 + camera 15 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 21，见上；分组按模块实测）
+# ---- 五十一批 PROVEN（bank4 phys$12afa-$12f3a 配对行为 handler 族 13 例程，划 80 块/240 指令）----
+#   入口=五十批主行为向量表 $A97E vec2-$vec10 配对 handler span $AAFA-$AF3A；fz20k 带内本族全冷(入口=子表向量证据式)；xrefs 实证 JMP $AEE9←$AB6D/$AC19、JSR $AD93←$ACFE、JMP $AD90←$ACFB、$B126←$A89A/$B0BD/$B106(下批)。
+#   表让位 $AADC/$AB04/$AF35 等向量区(数据不划)；未证透明 $B260/$B23C/$B432/$B716；出 span 分支 $AF35 落穿/$B126/$B272=下批 span。
+#   PROVEN timer_stage4_aafa           $AAFA       phys$12afa           idiom/entities.js
+#   PROVEN pair_behav_init_ab16        $AB16       phys$12b16           idiom/entities.js
+#   PROVEN pair_stage_loader_ab3a      $AB3A       phys$12b3a           idiom/entities.js
+#   PROVEN pair_state0_ab5e            $AB5E       phys$12b5e           idiom/entities.js
+#   PROVEN pair_state1_ac0a            $AC0A       phys$12c0a           idiom/entities.js
+#   PROVEN pair_state2_acf2            $ACF2       phys$12cf2           idiom/entities.js
+#   PROVEN pair_tramp_ad90             $AD90       phys$12d90           idiom/entities.js
+#   PROVEN pair_dist_gate_ad93         $AD93       phys$12d93           idiom/entities.js
+#   PROVEN pair_state3_adcd            $ADCD       phys$12dcd           idiom/entities.js
+#   PROVEN pair_deactivate_ae6f        $AE6F       phys$12e6f           idiom/entities.js
+#   PROVEN pair_state5_ae78            $AE78       phys$12e78           idiom/entities.js
+#   PROVEN pair_clear_aee9             $AEE9       phys$12ee9           idiom/entities.js
+#   PROVEN pair_timer_aefd             $AEFD       phys$12efd           idiom/entities.js
+DEBT REMAINING 7680-blocks PENDING-G2   # 已划掉 465 例程 + 355 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT，见上两段)（entities 270 + timing 13 + sprites 4 + math 4 + tables 3 + banking 23 + input 6 + ppu 17 + camera 15 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 21，见上；分组按模块实测）

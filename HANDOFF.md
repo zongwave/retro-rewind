@@ -14,20 +14,20 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-03 第五十批后）
-- **452 例程/16 域**，DEBT **7760**（③通道累计划账 355 后；execun/cold 细分待下次 static_reach 刷新）。
-  覆盖 h40（49 批后复测，50 批未复测带）并集 **99.16%**，单带 fz 97.53/lg **99.41**——①覆盖线 ≥99% 已过线并保持；未覆盖 208.0 万(h40)，其中 $FCE1 自旋 127.7 万
+## 1. 现状（2026-12-03 第五十一批后）
+- **465 例程/16 域**，DEBT **7680**（③通道累计划账 355 后；execun/cold 细分待下次 static_reach 刷新）。
+  覆盖 h40（49 批后复测，50/51 批未复测带）并集 **99.16%**，单带 fz 97.53/lg **99.41**——①覆盖线 ≥99% 已过线并保持；未覆盖 208.0 万(h40)，其中 $FCE1 自旋 127.7 万
   永久否决 ⇒ 可达天花板 99.70%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
   未覆盖质量 segmap 热区 top（h40 实测，$FCE1 自旋与 $18739 乱析区勿入，其余可收编）：
-  bank4 $AB16-$B1EF 残段(原榜 $A92F-$B1EF **11.1 万**/359 instr，$A92F-$AB15 已于 50 批收编)/bank4 $B2DD-$BFB4 **11.1 万**(500)/
+  bank4 $AF3A-$B1EF 残段(原榜 $A92F-$B1EF **11.1 万**/359 instr，$A92F-$AF3A 已于 50/51 批收编；52 批候选=主表 vec3-10 族)/bank4 $B2DD-$BFB4 **11.1 万**(500)/
   bank2 $8542-$9DB9 6.8 万(610)/bank7 $D6D0-$D83D 5.9 万(137)/bank6 $8B12-$92AD 5.6 万(182)/
   bank7 $C191-$C322 5.4 万(118)/bank2 $AE9D-$B273 4.3 万(255)/bank6 $92F7-$98E3 4.3 万(247)/
   bank7 $C596-$C5E4 4.0 万(37)/bank7 $CE75-$CEDF 3.2 万(47)/bank2 $A329-$A718 3.0 万(34)/
   bank4 $8560-$85AA 1.8 万(4，碎区速收)（bank5 $83BB-$84CA 10.9 万已于 49 批收编；
   更早的 bank4 $83BB-$84CA 榜项系旧图误标，实为本区）
   ——$FCE1 自旋 127.7 万永久否决，剩余约 80 万散在 259 个 ≥1000 热的 run 里。
-- 分组：entities 257/attrstream 26/hudstream 25/cmdstream 18/ppu 17/banking 23/camera 15/scenemode 21/timing 13/interrupts 9/recordbuf 6/conditions 5/input 6/math 4/sprites 4/tables 3。
+- 分组：entities 270/attrstream 26/hudstream 25/cmdstream 18/ppu 17/banking 23/camera 15/scenemode 21/timing 13/interrupts 9/recordbuf 6/conditions 5/input 6/math 4/sprites 4/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(16 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/rom-rewind@main（SSH push 后 ls-remote 校验）。
@@ -35,7 +35,7 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
   （编译+地道层空跑 2500 帧=**74451263**；与旧值 74451260 差 3 cyc 系帧边界口径，非语义漂移）。
 - 时间口径（42 批微调，41 批原估）：**①覆盖线已过（h38 单带 99.25/99.18%）**，剩余热质量
   剔掉 $FCE1 只有 228 万，散在 34 个 ≥5000 热的段里（tilescan 平铺估 3-6 例程/段）
-  ⇒ 热区全清约 **15-25 批**。真正的大头是 **DEBT 7760**：
+  ⇒ 热区全清约 **15-25 批**。真正的大头是 **DEBT 7680**：
   cold(五带从未执行)≈2500± 块 replay 口径永不可证，只能扩③静态规则划账（31/32 批实测
   半小时划 355 块，估 5-10 批可清）；execun(执行过未证)≈5200± 块须真例程化——
   按 41 批式 15 例程/批≈360 批、按 39 批式整区 26 例程/批≈210 批
@@ -53,6 +53,27 @@ cmdstream+3($B2BE/$B2BF 制式门/$A274 CC 对)、input+2($FDA1/$FE12)；修 $80
 attrstream+1($CEE0 列发射，早退落已证 $CF14)、cmdstream+1($B2D0 续段=28 批三向出口闭合)、
 camera+2($C160/$C3D0 视口基准差对，$C14E 帧服务 JSR 正主，CS/零落已证 $C595)、
 timing+1($EEE4 Up 翻 $35)。闸门全绿：IDIOM GATE 1045、五带 PASS、cyc 哨兵不变、smoke 264。
+
+### 51 批（465/16，DEBT 7760→**7680**，划 80 块/240 指令）
+bank4 log$AAFA-$AF3A（phys$12afa-$12f3a）双人配对（slot X 与 X^1）行为状态机族 13 例程
+（entities 257→270）：主表 $A97E vec2=$AB16 头 + 二级子表 $AB4C（12 向量出 span，运行时有效
+索引 0/6/7→$AB5E/$AE78/$AEE9，余槽字节对=数据噪声）；计时表 vec4=$AAFA 计时阶段4 一并收编。
+全族 fz20k 零入（冷）：入口证据=表向量+静态 xrefs（JMP $AEE9←$AB6D/$AC19、JSR $AD93←$ACFE、
+JMP $AD90←$ACFB）。timer_stage4_aafa（$0373,x 负→$0466,x=1 后 JMP 已证 timer_stage1_aa53；
+否则 $045A,x≥4→RTS；$AB0E/$AB15=50 批出 span 分支落点界内）/ pair_behav_init_ab16（初始化：
+$6C,x|=$80、$0470/$0472,x=0、$45,x=1、JSR 已证 $B241/$B235、JSR $B432(未证)落穿装载）/
+pair_stage_loader_ab3a（($0470,x)*2 查 $AB4C JMPI）/ pair_state0_ab5e、pair_state1_ac0a、
+pair_state2_acf2（vec2/3 共用）、pair_state3_adcd、pair_state5_ae78（vec5/6 前后夹位）
+（配对状态机族：16 位距离差测 $0474/$0476-x vs 目标坐标、伙伴槽 X^1 三关判定、换位尾
+$45,x=4+坐标交接、写 $0311,x=#$C0/$40/$80/$00 攻击朝向位）/ pair_tramp_ad90（三字节跳板）/
+pair_dist_gate_ad93（攻击距离门：$0422==5∧$035B,x==6∧$94,x<$41 制式，d=|$79,x-$70|）/
+pair_deactivate_ae6f（停用尾）/ pair_clear_aee9（清除：JSR 已证 $B223+伙伴同位解除攻击位）/
+pair_timer_aefd（子表 vec8 计时态机；含 $AFE2 中段=52 批主表 vec4 $AF72 跳入点）。
+已证共享子程 $B21A/$B223/$B230/$B235/$B241；未证透明 $B23C/$B260/$B432/$B716 与 $A138/$AB4C 表；
+JSR $B126←$A89A/$B0BD/$B106=52 批界内。
+闸门全绿 stage1 524280、IDIOM GATE 1844、黑盒全一致、五带 5×PASS(plain 0px)+5×PASS(--compiled 0px)、
+compile_diff 600 无分歧、cyc 哨兵 74451263 零漂移、bundle 重打包 smoke 465 双跑；
+span 零新增重叠 mirror 基线 4 不变。
 
 ### 50 批（452/16，DEBT 7891→**7760**，划 131 块/156 指令）
 bank4 log$A92F-$AAFA（phys$1292f-$12afa）脚本行为派发族 10 例程（entities 247→257）：

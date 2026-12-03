@@ -2040,7 +2040,118 @@ const stage3_alt_aadc = {
       + "INC $0466,x；RTS。入口=$AAC2 BPL 界内跳入。",
 };
 
+// —— 第五十一批（2026-12-03）：bank4 phys$12afa-$12f3a 配对行为 handler 族 13 例程 ——
+// 主行为表 $A97E vec2=$AB16 头 + 二级子表 $AB4C（12 向量出 span，运行时有效索引 0/6/7→
+// $AB5E/$AE78/$AEE9；其余槽字节对=数据噪声）的双人配对（slot X 与 X^1）行为状态机家族：
+// $0470,x=子表选择、$0472,x=阶段、$0474/$0476,x=目标坐标对。计时表 vec4=$AAFA 计时阶段4 一并收编。
+// 全族 fz20k 零入（冷）：入口证据=$AB4C/$AA2F 表向量（--pairs 命中表位）+ 静态 JMP $AEE9×2、
+// JSR $AD93、JMP $AD90（xrefs 按字节扫描）。已证共享子程=$B21A/$B223/$B230/$B235/$B241；
+// 未证透明=$B23C/$B260/$B432 与 $A138/$AB4C 表。$AE73/$AE77/$AEE4 等界内跳入跨 span 由派发层承担。
+const timer_stage4_aafa = {
+  name: "timer_stage4_aafa",
+  entryPhys: 0x12afa,
+  spans: [[0x12afa, 0x12b16]],
+  doc: "计时阶段4(阶段表 vec4)：$0373,x 负→$0466,x=1 后 JMP 已证 timer_stage1_aa53；否则 $045A,x≥4→RTS，"
+      + "余 $0466,x=0 且 $6C,x=0。$AB0E/$AB15=50 批 stage3 出 span 分支落点(界内)。fz20k 零入=冷槽。",
+};
+const pair_behav_init_ab16 = {
+  name: "pair_behav_init_ab16",
+  entryPhys: 0x12b16,
+  spans: [[0x12b16, 0x12b3a]],
+  doc: "主表 vec2 配对行为初始化(冷槽)：$6C,x 负→中段跳入子表装载($AB3A)；否则 $6C,x|=$80、$0470/$0472,x=0、"
+      + "$45,x=1；$046C,x 负→JSR 已证 $B241 否则 JSR 已证 $B235；JSR $B432(未证) 落穿子表装载。",
+};
+const pair_stage_loader_ab3a = {
+  name: "pair_stage_loader_ab3a",
+  entryPhys: 0x12b3a,
+  spans: [[0x12b3a, 0x12b4c]],
+  doc: "配对子表装载：($0470,x)*2 查 $AB4C 子表(12 向量出 span，有效 0/6/7→$AB5E/$AE78/$AEE9) JMPI。"
+      + "入口=$AB16 尾落穿 + $AB18 BMI 中段跳入。",
+};
+const pair_state0_ab5e = {
+  name: "pair_state0_ab5e",
+  entryPhys: 0x12b5e,
+  spans: [[0x12b5e, 0x12c0a]],
+  doc: "子表 vec0 状态机(冷)：$C1,x∈[6,A)→$0470,x=7 后 JMP 已证 pair_clear_aee9；$0472,x=0：16 位差 "
+      + "$0474/$0476-($79/$82,x)，BCC→JSR $B260(未证)+#$C0 否则 #$40 写 $0311,x；差 hi=0 且 lo<8→INC 阶段否则 RTS；"
+      + "阶段1：$0311,x=0，$0373,x 负→INC 阶段；伙伴槽 X^1 三关($003E,Y 非负或 $036B,Y 非负或 $0311,Y≠0)任一"
+      + "或 16 位差($00AF/$00B8,Y-($AF/$B8,x))≥$28→换位尾($45,x=4、$AF/$B8,x+=4、目标坐标交 $79/$82,x、"
+      + "$0478,x|$80→$036B,x、$0470,x=6)；伙伴空闲且过近(Δ<$28)→JSR 已证 $B223 让位本帧 RTS。",
+};
+const pair_state1_ac0a = {
+  name: "pair_state1_ac0a",
+  entryPhys: 0x12c0a,
+  spans: [[0x12c0a, 0x12cf2]],
+  doc: "子表 vec1 状态机(冷)：$C1,x∈[6,A)→$0470,x=7 后 JMP 已证 pair_clear_aee9；阶段0 同制式差测(JSR $B260/"
+      + "#$C0/#$40 写 $0311,x，差<$0008→INC)；阶段1：伙伴($0359,Y)==$035B,x 且 $0369,Y 非负→$6C,x=0 RTS，否则 "
+      + "$0311,x=#$80；$0363,x 非负→INC，负→$0373,x 负且 &#$7F==2→INC 否则 RTS；阶段≥2：伙伴三关(此处 $0311,Y==0 "
+      + "放行，与 vec0 相反)且 Δ($AF,x-伙伴)<$28→$45,x=#$4B RTS；换位尾变体：$45,x=4、16 位对-=0x0A、"
+      + "($0478,x&$7F)*2 查 $A138 表(出 span)→($29),6/7→$035B,x/$0363,x、$0470,x=6。界内跳入 $AC54/$AC69/$AC7E/$AC81/$ACAE。",
+};
+const pair_state2_acf2 = {
+  name: "pair_state2_acf2",
+  entryPhys: 0x12cf2,
+  spans: [[0x12cf2, 0x12d90]],
+  doc: "子表 vec2/3 状态机(冷)：阶段0→JSR 已证 pair_dist_gate_ad93 BCS→RTS；差 $0474/$0476-($94/$9D,x)：BCC→"
+      + "JSR $B260(未证)；$0478,x 负→JSR 已证 $B230 否则 JSR $B23C(未证，$AD46/$AD49 汇合 $AD4C)；INC→$AD4F；"
+      + "$0472,x==1 直入 $AD4F：$0373,x 负且(&#$7F==2 或 ==1)→$C1,x==4 或 $045A,x≥8→$45,x=8；$C1,x==9→#$48；"
+      + "否则 $0363,x 负→#$38 正→#$09；INC RTS；$0373,x 非负→RTS。≥2→$ACFB JMP 跳板→已证 pair_deactivate_ae6f。",
+};
+const pair_tramp_ad90 = {
+  name: "pair_tramp_ad90",
+  entryPhys: 0x12d90,
+  spans: [[0x12d90, 0x12d93]],
+  doc: "三字节跳板：JMP 已证 pair_deactivate_ae6f。入口=pair_state2_acf2 阶段≥2($ACFB)。",
+};
+const pair_dist_gate_ad93 = {
+  name: "pair_dist_gate_ad93",
+  entryPhys: 0x12d93,
+  spans: [[0x12d93, 0x12dcd]],
+  doc: "攻击距离门(JSR $ACFE 入)：$0422==5 且 $035B,x==6 且 $94,x<$41→$0311,x=#$C0；d=|$79,x-$70|，d≥4 时改 "
+      + "#$40 且 SEC，否则 CLC；其余组合 CLC。",
+};
+const pair_state3_adcd = {
+  name: "pair_state3_adcd",
+  entryPhys: 0x12dcd,
+  spans: [[0x12dcd, 0x12e6f]],
+  doc: "子表 vec4 状态机(冷)：阶段0→$046C,x 负→JSR $B23C(未证) 否则 JSR 已证 $B230，INC；阶段1：$0373,x 负→"
+      + "(&#$7F==2→定态支；$0363,x 负→写向支，正→RTS)；定态支：$C1,x==8?$8:$7→$45,x、$0472,x=3、RTS；写向支："
+      + "$046C,x bit0?#$80:#$00→$0311,x、INC；$0373,x 非负→$0363,x 非负 RTS 否则 $0458,x<$12→写向支；阶段3：伙伴"
+      + "同位($0359,Y==$035B,x 且 $0369,Y 非负)→$6C,x=0；$0373,x 负且 &#$7F==2→$45,x=7、INC、$0422==$0B 且 "
+      + "$035B,x==1→$0311,x=#$C0；余 RTS；其他阶段→JMP 已证 pair_deactivate_ae6f。",
+};
+const pair_deactivate_ae6f = {
+  name: "pair_deactivate_ae6f",
+  entryPhys: 0x12e6f,
+  spans: [[0x12e6f, 0x12e78]],
+  doc: "配对停用尾：$4C,x 负→RTS 否则 $6C,x=0。入口=跳板 $AD90 + $ADDA + 多界 BPL $AE73/BMI $AE77 中段跳入。",
+};
+const pair_state5_ae78 = {
+  name: "pair_state5_ae78",
+  entryPhys: 0x12e78,
+  spans: [[0x12e78, 0x12ee9]],
+  doc: "子表 vec5/6 前后夹位(冷)：伙伴($0359,Y)==$035B,x 且 $0369,Y 非负→走 BCS 侧；差=($AF/$B8,x)-($00AD/$00B6,Y)："
+      + "BCC(落后)侧：$0369,Y 负且 $045C,x<$1C→$45,x=4 RTS；$036B,x 正→$6C,x=0 RTS；否则 $0311,x=#$00，$45,x&$7F==3"
+      + "→RTS 否则 =3；BCS(超前)侧镜像：$45,x=5、$0311,x=#$80。",
+};
+const pair_clear_aee9 = {
+  name: "pair_clear_aee9",
+  entryPhys: 0x12ee9,
+  spans: [[0x12ee9, 0x12efd]],
+  doc: "配对清除：JSR 已证 $B223；伙伴($0359,Y)!=$035B,x→RTS(保持)；$0369,Y 非负→$0311,x=0(解除攻击位)。"
+      + "入口=子表 vec7 + $AB6D/$AC19 两处 JMP。fz20k 零入。",
+};
+const pair_timer_aefd = {
+  name: "pair_timer_aefd",
+  entryPhys: 0x12efd,
+  spans: [[0x12efd, 0x12f3a]],
+  doc: "配对计时状态机(子表 vec8，冷)：$0472,x≠0→尾；=0：差 $0474/$0476-($79/$82,x)：BCC→JSR $B260(未证)+JSR "
+      + "$B23C(未证)否则 JSR 已证 $B230；差 lo<$8→$45,x=8、$0311,x=0、INC，否则 RTS；尾 $AF31：$4C,x 负→RTS 否则 "
+      + "$6C,x=0。含 $AFE2 中段($45,x&$7F==0→$6C,x=0，主表 vec4 $AF72 跳入=下批)。",
+};
+
 module.exports = makeDomain("entities",
+
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
    player_cmd_dispatch, object_script_engine, proximity_hit_detect,
    player_anim_release, player_move_gate, player_stream_fetch,
@@ -2123,7 +2234,10 @@ module.exports = makeDomain("entities",
    apuirqack_setbit6_8480, objptr_wide8_set04_848e, timer76c_gate_84a5, timer774_gate_84b8,
    gate11_ladder_dispatch_a92f, behave_main_a994, behave_timer_dispatch_aa18, timer_stage0_aa39,
    timer_stage1_aa53, timer_stage2_aa83, timer_flipcheck_aa9a, timer_flip_toggle_aab5,
-   timer_stage3_aabf, stage3_alt_aadc],
+   timer_stage3_aabf, stage3_alt_aadc,
+   timer_stage4_aafa, pair_behav_init_ab16, pair_stage_loader_ab3a, pair_state0_ab5e,
+   pair_state1_ac0a, pair_state2_acf2, pair_tramp_ad90, pair_dist_gate_ad93,
+   pair_state3_adcd, pair_deactivate_ae6f, pair_state5_ae78, pair_clear_aee9, pair_timer_aefd],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -2293,6 +2407,19 @@ module.exports = makeDomain("entities",
     0x12ab5: makeShell(()=>D.gen[0x12ab5], 0x12ab5, timer_flip_toggle_aab5.spans, "__idio_2ab5"),
     0x12abf: makeShell(()=>D.gen[0x12abf], 0x12abf, timer_stage3_aabf.spans, "__idio_2abf"),
     0x12adc: makeShell(()=>D.gen[0x12adc], 0x12adc, stage3_alt_aadc.spans, "__idio_2adc"),
+    0x12afa: makeShell(()=>D.gen[0x12afa], 0x12afa, timer_stage4_aafa.spans, "__idio_2afa"),
+    0x12b16: makeShell(()=>D.gen[0x12b16], 0x12b16, pair_behav_init_ab16.spans, "__idio_2b16"),
+    0x12b3a: makeShell(()=>D.gen[0x12b3a], 0x12b3a, pair_stage_loader_ab3a.spans, "__idio_2b3a"),
+    0x12b5e: makeShell(()=>D.gen[0x12b5e], 0x12b5e, pair_state0_ab5e.spans, "__idio_2b5e"),
+    0x12c0a: makeShell(()=>D.gen[0x12c0a], 0x12c0a, pair_state1_ac0a.spans, "__idio_2c0a"),
+    0x12cf2: makeShell(()=>D.gen[0x12cf2], 0x12cf2, pair_state2_acf2.spans, "__idio_2cf2"),
+    0x12d90: makeShell(()=>D.gen[0x12d90], 0x12d90, pair_tramp_ad90.spans, "__idio_2d90"),
+    0x12d93: makeShell(()=>D.gen[0x12d93], 0x12d93, pair_dist_gate_ad93.spans, "__idio_2d93"),
+    0x12dcd: makeShell(()=>D.gen[0x12dcd], 0x12dcd, pair_state3_adcd.spans, "__idio_2dcd"),
+    0x12e6f: makeShell(()=>D.gen[0x12e6f], 0x12e6f, pair_deactivate_ae6f.spans, "__idio_2e6f"),
+    0x12e78: makeShell(()=>D.gen[0x12e78], 0x12e78, pair_state5_ae78.spans, "__idio_2e78"),
+    0x12ee9: makeShell(()=>D.gen[0x12ee9], 0x12ee9, pair_clear_aee9.spans, "__idio_2ee9"),
+    0x12efd: makeShell(()=>D.gen[0x12efd], 0x12efd, pair_timer_aefd.spans, "__idio_2efd"),
     0x0bf00: makeShell(()=>D.gen[0x0bf00], 0x0bf00, mode3_sched_bf00.spans, "__idio_bf00"),
     0x142cc: makeShell(()=>D.gen[0x142cc], 0x142cc, slot_flag_clamp_82cc.spans, "__idio_82cc"),
     0x142fe: makeShell(()=>D.gen[0x142fe], 0x142fe, slot_hit_flags_82fe.spans, "__idio_82fe"),
