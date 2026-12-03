@@ -1208,4 +1208,38 @@
 #   PROVEN ppu_bulk3_d851                      $D851   phys$1d851           idiom/ppu.js
 #   PROVEN e8_2bit_set_dead_d865               $D865   phys$1d865           idiom/ppu.js
 #   PROVEN screen_clear_seq_d875               $D875   phys$1d875           idiom/ppu.js
-DEBT REMAINING 5939-blocks PENDING-G2   # 已划掉 552 例程 + 399 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块；五十六批 2 表；五十七批为例程批无表；五十八批 5 表/数据段；五十九批 4 数据段；六十批为例程批无表；六十一批 1 表(TC28 含 da65 误析块 1)；六十二批为例程批无表，见上)（entities 309 + timing 15 + sprites 7 + math 4 + tables 3 + banking 24 + input 6 + ppu 34 + camera 20 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 22 + hudstream 25 + recordbuf 10 + scenemode 24 + attract 9，见上；分组按模块实测）
+# ---- 六十三批 PROVEN（bank log$EBE0-$EE22(phys$1ebe0-0x1ee22) 北带 IRQ 模式服务组+
+#   RESET 主初始化+attract 胶合+bit2 关断+3 表：11 例程+3 STATIC-DATA，划 71 块/117 指令
+#   （例程 66 块/106 指令+表 5 块/11 指令）。本批把 61/62 批反复引用的"未证宿主 $ED70/
+#   $ED73/$ED76/$ED79/$ED85"链正式收编（宿主=main_init_ed0d，RESET 唯一静态入口
+#   $FFD9 桩 JMP）。----
+#   入口证据(三档口径)：nmi_stub_ebe0/nmi_stub_ebe6=已证 frame_mode_tail span 内
+#   $EBD8/$EBDC/$EBDE 分支静态站点(五带 0 转移，模式 1/3 游玩路径)；
+#   irq_service_ec7d/irq_service_ecb7=已证 irq_brk_handler jmpi 表 $EC64 表项
+#   (+2/+6 与 +4)静态站点(attract 期 $F4=0 恒走表项 $EC6C，0 观测=模式门控)；
+#   irq_mode_gate_ecdd=批内 nmi_stub_ebe0 JSR 静态；中段 $ED07=$ECE7 jmp(双支 RTS 空操作)；
+#   main_init_ed0d=RESET 桩 JMP $ED0D 唯一静态入口+boot 带实测(tape_script/boottape_empty
+#   各 1×；$1ffd9→$1ed0d)；attract_park_loop JSR@$ED70 五带各 1× 链证；
+#   screen_bit2_clear_e798=已证宿主 JSR@$E21A(ppu_palette_fill_e214 span)+
+#   JSR@$F6A7(vram_string_paint_f69b span) 双静态站点(0 转移)；
+#   attract_gate_ee07=他 bank 表字节对静态@phys$09908/log$b2ea(未证宿主注记)；
+#   attract_screenb_ee11=批内 $EE0C beq 落穿；attract_anim_ee17=表字节对@phys$0b127(未证宿主)；
+#   attract_dead_ee1d=死支(全 PRG 无调用点+五带 0 转移+目标 $F29C 属死变体噪声区)。
+#   被调已证：$ECDD/$D96D/$F5E0/$FC34/$FF2D/$FEB8/$FCD0/$D875/$D86B/$F675/$FD6E/$F093/
+#   $F1A8/$FF85/$EE28/$F04E/$F2E9/$F3DF/$E7A2/$EC57(弹栈尾)/$EBF7/$EB88→$ED88。
+#   未证透明注记：$D99B(bank5)/$FAAA/$EEE4/$D7F9(zp_clear 变体族中段)。
+#   PROVEN nmi_stub_ebe0                          $EBE0   phys$1ebe0           idiom/interrupts.js
+#   PROVEN nmi_stub_ebe6                          $EBE6   phys$1ebe6           idiom/interrupts.js
+#   PROVEN irq_service_ec7d                       $EC7D   phys$1ec7d           idiom/interrupts.js
+#   PROVEN irq_service_ecb7                       $ECB7   phys$1ecb7           idiom/interrupts.js
+#   PROVEN irq_mode_gate_ecdd                     $ECDD   phys$1ecdd           idiom/interrupts.js
+#   PROVEN main_init_ed0d                         $ED0D   phys$1ed0d           idiom/scenemode.js
+#   PROVEN screen_bit2_clear_e798                 $E798   phys$1e798           idiom/ppu.js
+#   PROVEN attract_gate_ee07                      $EE07   phys$1ee07           idiom/attract.js
+#   PROVEN attract_screenb_ee11                   $EE11   phys$1ee11           idiom/attract.js
+#   PROVEN attract_anim_ee17                      $EE17   phys$1ee17           idiom/attract.js
+#   PROVEN attract_dead_ee1d                      $EE1D   phys$1ee1d           idiom/attract.js
+#   STATIC-DATA TBL-EC28     TBL      win$ec28 12B 0W    NMI 模式表($EC28/$EC2E 两组 6B，PPU 口序列表，读点=$EBFB(nmi_handler span lda $ec28,Y)+$EC87/$EC91(irq_service_ec7d span)]
+#   STATIC-DATA TBL-EC64     TBL      win$ec64 8B 0W     IRQ 服务向量表 4 表项[$EC6C mmc3_commit/$EC7D/$ECB7/$EC7D，读点=已证 irq_brk_handler $EC4A/$EC4F lda $ec64,X(jmpi $00F7)]
+#   STATIC-DATA TBL-E885     TBL      win$e885 8B 0W     jmpi 指针表[$E882 lda $e885,X/$e886,X→jmpi $002b，读点=已证 cmd_fetch_dispatch span；块 1e886(da65 误析 7 条)随表销账]
+DEBT REMAINING 5868-blocks PENDING-G2   # 已划掉 563 例程 + 402 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块；五十六批 2 表；五十七批为例程批无表；五十八批 5 表/数据段；五十九批 4 数据段；六十批为例程批无表；六十一批 1 表(TC28 含 da65 误析块 1)；六十二批为例程批无表；六十三批 3 表(EC28 含 da65 误析块 3/EC64/E885 含误析块 1)，见上)（entities 309 + timing 15 + sprites 7 + math 4 + tables 3 + banking 24 + input 6 + ppu 35 + camera 20 + conditions 5 + interrupts 14 + attrstream 26 + cmdstream 22 + hudstream 25 + recordbuf 10 + scenemode 25 + attract 13，见上；分组按模块实测）

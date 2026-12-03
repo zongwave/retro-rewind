@@ -118,10 +118,44 @@ const attract_park_loop_ef1f = {
   doc: "演示 park 主循环：屏初始化头($F680/$FEFD/$CD20/$F5A9/$F662/$E7A2…，$EF4C/$EFAF 两段死支)+主环 $EFC3($D6D0，$45==$7F 走 $F048+闪烁计数装载，否则候帧回环)+$EFEB 闪烁($E8^=#$08，$042A/$042B 双计数)+$F006 候 $E0 bit4/bit5 按下→$063F 候 $D6D0 服务+$a000=1 开局+RTS。入口=未证宿主 JSR@$ED70(五带各 1×)；boot 带热 19857×。span 挖空 $EFD2-$EFD7 属已证 wait_frame_ge1。",
 };
 
+
+// —— 第六十三批（2026-12-03）：$EE07-$EE22 attract 分派胶合四支 ——
+// $EE07：RAM $07FE bit1 非零→JMP 已证 $ED88(main_frame_loop)；零→落穿 $EE11。
+// 入口=他 bank 分派表字节对静态@phys$09908/phys$172ea(未证宿主注记)。五带 0 转移。
+const attract_gate_ee07 = {
+  name: "attract_gate_ee07",
+  entryPhys: 0x1ee07,
+  spans: [[0x1ee07, 0x1ee11]],
+  doc: "$07FE bit1 非零→JMP 已证主循环；零落穿 $EE11。入口=他 bank 表字节对静态(未证宿主，0 转移)。",
+};
+// $EE11：JSR 已证 screen_init_b($F093)+JMP $ED76(本批 main_init span 续跑)。
+const attract_screenb_ee11 = {
+  name: "attract_screenb_ee11",
+  entryPhys: 0x1ee11,
+  spans: [[0x1ee11, 0x1ee17]],
+  doc: "JSR 已证 $F093 后 JMP $ED76 续 attract_stream_init 链。入口=$EE0C 落穿/表项推定(0 转移)。",
+};
+// $EE17：JSR 已证 attract_anim_driver($F1A8)+JMP 已证 $FF85。
+const attract_anim_ee17 = {
+  name: "attract_anim_ee17",
+  entryPhys: 0x1ee17,
+  spans: [[0x1ee17, 0x1ee1d]],
+  doc: "JSR 已证 $F1A8+JMP 已证 $FF85。入口=表字节对静态@phys$0b127(未证宿主，0 转移)。",
+};
+// $EE1D：JSR $F29C(落已证死变体 screen_init_c_dead_f29d 前置数据噪声区)+JMP $ED76。
+// 全 PRG 无 JSR/JMP 静态调用点、表字节对亦无——死支登记(沿 screen_init_c_dead
+// 惯例，block 起点 1ed1d 存在故减账)。
+const attract_dead_ee1d = {
+  name: "attract_dead_ee1d",
+  entryPhys: 0x1ee1d,
+  spans: [[0x1ee1d, 0x1ee23]],
+  doc: "死支：JSR $F29C(→死变体数据噪声区)+JMP $ED76。全 PRG 无静态调用点+五带 0 转移。",
+};
 module.exports = makeDomain("attract",
   [screen_init_a_f04e, screen_init_b_f093, demo_record_match_f110,
    demo_row_ptr_f14c, attract_anim_driver_f1a8, screen_init_c_dead_f29d,
-   attract_stream_init_f2e9, attract_screen_init_ee28, attract_park_loop_ef1f],
+   attract_stream_init_f2e9, attract_screen_init_ee28, attract_park_loop_ef1f,
+   attract_gate_ee07, attract_screenb_ee11, attract_anim_ee17, attract_dead_ee1d],
   {
     0x1f04e: makeShell(()=>AT.gen[0x1f04e], 0x1f04e, screen_init_a_f04e.spans, "__idio_f04e"),
     0x1f093: makeShell(()=>AT.gen[0x1f093], 0x1f093, screen_init_b_f093.spans, "__idio_f093"),
@@ -132,5 +166,9 @@ module.exports = makeDomain("attract",
     0x1f2e9: makeShell(()=>AT.gen[0x1f2e9], 0x1f2e9, attract_stream_init_f2e9.spans, "__idio_f2e9"),
     0x1ee28: makeShell(()=>AT.gen[0x1ee28], 0x1ee28, attract_screen_init_ee28.spans, "__idio_ee28"),
     0x1ef1f: makeShell(()=>AT.gen[0x1ef1f], 0x1ef1f, attract_park_loop_ef1f.spans, "__idio_ef1f"),
+    0x1ee07: makeShell(()=>AT.gen[0x1ee07], 0x1ee07, attract_gate_ee07.spans, "__idio_ee07"),
+    0x1ee11: makeShell(()=>AT.gen[0x1ee11], 0x1ee11, attract_screenb_ee11.spans, "__idio_ee11"),
+    0x1ee17: makeShell(()=>AT.gen[0x1ee17], 0x1ee17, attract_anim_ee17.spans, "__idio_ee17"),
+    0x1ee1d: makeShell(()=>AT.gen[0x1ee1d], 0x1ee1d, attract_dead_ee1d.spans, "__idio_ee1d"),
   });
 const AT=module.exports;

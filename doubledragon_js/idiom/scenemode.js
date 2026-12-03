@@ -223,13 +223,33 @@ const scene_init_seq_f3df = {
   doc: "场景初始化主链：调色板清零/头预置/#1 画笔/抽干/泵/等待环(inc $04A5+$EE23+等 $E0 bit4，$F44C 4330×)/$0422 关卡字更新/$35 位收尾。入口=未证宿主 JSR@$ED79(scr 1×)。",
 };
 
+
+// —— 第六十三批（2026-12-03）：$ED0D 主初始化 ——
+// $ED0D：RESET 向量(log$FFD9 复位桩 JMP $ED0D，唯一静态入口)后的主初始化序列：
+// SEI/CLD+关显示 JSR $FEB8+MMC3 模式 #$06(JSR $FF2D far 桥)+清 $066A/$F3/$F4+
+// $066B=#$FF+JSR 已证 $F675(zp_dc_clear)/$FEB8/$FCD0(park)/$D875(62 批 screen_clear_seq)/
+// $FEB8/$D86B(62 批 e8_2bit_set 的活变体 $D86B-$D86E，本例程内 JSR)/X=#$34 JSR $D7F9
+// (死变体 $D7F7 span 内中段入口——注记：$D7F9=zp_clear_dd_dead 变体族中段，非死支)/
+// $FD6E 三参装载+$0435=1/$0434/$0422 清、双字节 $0100→$17 拷贝环、JSR $FC20、
+// 已证 JSR @$ED70/$ED73/$ED76/$ED79/$ED85/$ED7C(attract_park_loop/screen_init_a/
+// attract_stream_init/scene_init_seq/$FAAA/attract_screen_init 链)+$ED8C JSR 已证
+// $E7A2+$ED8F JSR $EEE4(未证注记)——注：$ED8F/$ED92 已在已证 main_frame_loop 带内
+// 边界，span 止于 $ED88(已证 main_frame_loop_ed88 起点，让位)。尾落穿已证主循环。
+// 入口实测：boot 带(tape_script/boottape_empty)各 1×；五带 attract_park_loop
+// JSR@$ED70 各 1× 链证。
+const main_init_ed0d = {
+  name: "main_init_ed0d",
+  entryPhys: 0x1ed0d,
+  spans: [[0x1ed0d, 0x1ed88]],
+  doc: "RESET 主初始化：关显示+MMC3 模式+清旗标+清屏/清 RAM+attract 链五 JSR，尾落穿已证 main_frame_loop。入口=复位桩 JMP(boot 带实测 1×)。",
+};
 module.exports = makeDomain("scenemode",
   [scene_gate_ba70, xy_restore_bb46, scene_gate_bc14, xy_restore_bcc9,
    scene_gate_bd41, xy_restore_bd8d, scene_gate_a1c8,
    pace_gate_abb0, scene_svc_gate_b1b0, scene_svc_gate_b25c, scene_svc_gate_b375,
    scene_svc_gate_b5af, scene_svc_gate_b7f5, scene_svc_gate_b8f3, scene_svc_rts_b914, stage_gate_e8bit_800e,
    scenestream_tail_a0b6, scenestream_dispatch_a0c5, jmp_a0d7_a0cb, rts_a0ce, scenestream_modegate_a0d7,
-   mode_flag_service_f367, dual_flag_flip_f39b, scene_init_seq_f3df],
+   mode_flag_service_f367, dual_flag_flip_f39b, scene_init_seq_f3df, main_init_ed0d],
   {
     0x1ba70: makeShell(()=>SM.gen[0x1ba70], 0x1ba70, scene_gate_ba70.spans, "__idio_ba70"),
     0x1bb46: makeShell(()=>SM.gen[0x1bb46], 0x1bb46, xy_restore_bb46.spans, "__idio_bb46"),
@@ -255,5 +275,6 @@ module.exports = makeDomain("scenemode",
     0x1f367: makeShell(()=>SM.gen[0x1f367], 0x1f367, mode_flag_service_f367.spans, "__idio_f367"),
     0x1f39b: makeShell(()=>SM.gen[0x1f39b], 0x1f39b, dual_flag_flip_f39b.spans, "__idio_f39b"),
     0x1f3df: makeShell(()=>SM.gen[0x1f3df], 0x1f3df, scene_init_seq_f3df.spans, "__idio_f3df"),
+    0x1ed0d: makeShell(()=>SM.gen[0x1ed0d], 0x1ed0d, main_init_ed0d.spans, "__idio_ed0d"),
   });
 const SM=module.exports;

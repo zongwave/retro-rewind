@@ -297,6 +297,17 @@ const screen_clear_seq_d875 = {
   spans: [[0x1d875, 0x1d881]],
   doc: "$FCE3+$D851 三段批量写+$D83E 隐藏全部精灵+$FE62 OAM DMA+RTS。入口=已证宿主 JSR@$ED2E/$EF3A/$F06B/$F0AC/$F1B7/$F268/$F309/$F3F0(实测)+未证 @$1950a/@$FB7B。",
 };
+
+// —— 第六十三批（2026-12-03）：$E798 屏幕 bit2 关断 ——
+// $E798：$E9 影子 &= #$FB 后写 $2000(关 sprite/bg bit2)并回存。入口=已证宿主 JSR@
+// $E21A(ppu_palette_fill_e214 span 内)+JSR $F6A7(vram_string_paint_f69b span 内)，
+// 静态站点证据；五带 0 转移(调色板/串画路径 attract 未触达)。
+const screen_bit2_clear_e798 = {
+  name: "screen_bit2_clear_e798",
+  entryPhys: 0x1e798,
+  spans: [[0x1e798, 0x1e7a2]],
+  doc: "$E9&=#$FB→$2000→$E9 回存。入口=已证宿主 JSR@$E21A/$F6A7 双静态站点(0 转移)。",
+};
 module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
   ppu_mask_set_18, ppu_mask_set_10, ppu_mask_clr_f8, ppu_mask_set_08,
   ppu_addr_prime, ppu_bulk_write, page4_fill_shift, oam_shadow_merge,
@@ -310,7 +321,7 @@ module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
   vram_string_paint_f69b, char_tile_convert_f6d5, e8_mask_helpers_f027,
   e8_spr_bit_pair_ef08,
   zp_clear_dd_dead_d7f7, ram_clear_0300_dead_d803, ppu_bulk3_d851,
-  e8_2bit_set_dead_d865, screen_clear_seq_d875],
+  e8_2bit_set_dead_d865, screen_clear_seq_d875, screen_bit2_clear_e798],
   {
     0x1c670: makeShell(()=>P.gen[0x1c670], 0x1c670, ppu_stream_update.spans, "__idio_c670"),
     0x1fcd0: makeShell(()=>P.gen[0x1fcd0], 0x1fcd0, ppu_park_spin.spans, "__idio_fcd0"),
@@ -346,5 +357,6 @@ module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
     0x1d851: makeShell(()=>P.gen[0x1d851], 0x1d851, ppu_bulk3_d851.spans, "__idio_d851"),
     0x1d865: makeShell(()=>P.gen[0x1d865], 0x1d865, e8_2bit_set_dead_d865.spans, "__idio_d865"),
     0x1d875: makeShell(()=>P.gen[0x1d875], 0x1d875, screen_clear_seq_d875.spans, "__idio_d875"),
+    0x1e798: makeShell(()=>P.gen[0x1e798], 0x1e798, screen_bit2_clear_e798.spans, "__idio_e798"),
   });
 const P=module.exports;

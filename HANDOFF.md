@@ -14,13 +14,13 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-03 第六十二批后）
-- **552 例程/17 域**，DEBT **5939**（③通道累计划账 398 后；execun/cold 细分待下次 static_reach 刷新）。
+## 1. 现状（2026-12-03 第六十三批后）
+- **563 例程/17 域**，DEBT **5868**（③通道累计划账 398 后；execun/cold 细分待下次 static_reach 刷新）。
   覆盖 h41（51 批后复测）并集 **99.19%**，单带 fz 97.65/scr 98.01/boot 99.36/lg 99.37/fzl 99.47——
   ①覆盖线 ≥99% 已过线并保持；未覆盖 426.3 万(h41)，其中 $FCE1 自旋 246.7 万永久否决 ⇒ 可达天花板 99.66%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
   热区质量散布无单点巨头($FCE1 自旋 127.7 万永久否决)；未覆盖段与候选以「热榜勘正」节为准。
-- 分组：entities 309/attrstream 26/hudstream 25/cmdstream 22/ppu 34/banking 24/camera 20/scenemode 24/attract 9/timing 15/interrupts 9/recordbuf 10/conditions 5/input 6/math 4/sprites 7/tables 3。
+- 分组：entities 309/attrstream 26/hudstream 25/cmdstream 22/ppu 35/banking 24/camera 20/scenemode 25/attract 13/timing 15/interrupts 14/recordbuf 10/conditions 5/input 6/math 4/sprites 7/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(16 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/rom-rewind@main（SSH push 后 ls-remote 校验）。
@@ -46,6 +46,18 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
 
 ### 28 批（257/16，DEBT 10016）
 ### 29 批（264/16，DEBT 10009）
+### 63 批（563/17，DEBT 5939→**5868**，划 71 块/117 指令）
+北带 log$EBE0-$EE22(phys$1ebe0-0x1ee22) 收编 11 例程+3 表：interrupts 9→14
+（nmi_stub_ebe0/6 已证 span 内分支冷支、irq_service_ec7d/ecb7=jmpi 表 $EC64
+模式 1/3 与 2 服务(表项静态站点，attract 期 0 观测=模式门控)、irq_mode_gate_ecdd
+$F4∈{1,3} 写 $2000/$2005 他模式空 RTS）、scenemode 24→25（main_init_ed0d=RESET
+桩 $FFD9 JMP 唯一入口+boot 带实测 1×，**$ED70/$ED73/$ED76/$ED79/$ED85 未证宿主
+注记自此销掉**）、ppu 34→35（screen_bit2_clear_e798 双已证宿主站点 $E21A/$F6A7）、
+attract 9→13（ee07/11/17 表字节对胶合+ee1d 死支）。表=EC28 NMI 口序列表 12B、
+EC64 IRQ 向量表 8B、E885 jmpi 指针表 8B(已证 cmd_fetch_dispatch 索引读)。
+未证透明注记：$D99B/$FAAA/$EEE4/$D7F9 中段。闸门：stage1 524280/0、
+IDIOM GATE PASS **2233**(+44 无 LIMIT 跳过)、cyc 74451263、compile_diff 600、
+bundle 27376040B、smoke 563×2、五带 10×PASS(5×0px，BANDS_EXIT=0)。
 ### 62 批（552/17，DEBT 6078→**5939**，划 139 块/165 指令）
 bank7 log$D6D0-$D881(phys$1d6d0-0x1d881) 精灵流服务/清屏装载带 8 例程：sprites 4→7
 （sprite_stream_service_d6d0 热@$EDA2 859-4558×主宿主、sprite_seq_reload_d741 双组 16 项

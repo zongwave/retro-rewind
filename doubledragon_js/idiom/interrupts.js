@@ -93,9 +93,56 @@ const frame_service_c14e = {
   spans: [[0x1c14e, 0x1c160]],
   doc: "$BFFF 应答丢弃；JSR $C160/$C3D0/$C596 三段；PLA；JSR 已证 $FF2D 桥 RTS。",
 };
+
+// —— 第六十三批（2026-12-03）：$EBE0/$EBE6/$EC7D/$ECB7/$ECDD IRQ 模式服务组 ——
+// $EBE0：NMI 帧尾模式支(1/3 模式)：JSR 已证 $ECDD(mode gate)+JMP $EBF7(nmi_handler
+// span 内续跑)。入口=已证 frame_mode_tail span 内 $EBD8/$EBDC beq(A==$01/$03)。五带 0 转移。
+const nmi_stub_ebe0 = {
+  name: "nmi_stub_ebe0",
+  entryPhys: 0x1ebe0,
+  spans: [[0x1ebe0, 0x1ebe6]],
+  doc: "NMI 帧尾 1/3 模式支：JSR $ECDD 后回 nmi_handler span $EBF7。入口=已证 frame_mode_tail span 内分支(0 转移)。",
+};
+// $EBE6：NMI 帧尾其余模式支：JSR $D99B(bank5)+JMP $EBF7。入口=同 span $EBDE bne。五带 0 转移。
+const nmi_stub_ebe6 = {
+  name: "nmi_stub_ebe6",
+  entryPhys: 0x1ebe6,
+  spans: [[0x1ebe6, 0x1ebec]],
+  doc: "NMI 帧尾他模式支：JSR $D99B far 后回 $EBF7。入口=已证 frame_mode_tail span 内 $EBDE(0 转移)。",
+};
+// $EC7D：IRQ 服务表($EC64)模式 1/3 处理器：$F2==0 首跑支：lda $ec28 查
+// sec/sbc $ec28,X 差值经 $EC98 三连 MMC3 写($C000/$C001/$E001)+JSR 已证 $D96D+
+// INC $F2+JMP $EC57(irq_brk_handler span 弹栈尾)；$F2!=0 支 $ECA9：sta $E000+
+// INC $F2+JSR $F5E0/$FC34(far 桥，已证包装)+JMP $EC57。$EC81-$EC90 死支($EC85
+// bne 恒取自指)。入口=已证 irq_brk_handler jmpi 表项 $EC64+2/+6；$F4∈{1,3}=
+// 游玩模式，attract 期五带 0 观测(表项 jmpi 仅 $F4=0→$EC6C 被观测)。
+const irq_service_ec7d = {
+  name: "irq_service_ec7d",
+  entryPhys: 0x1ec7d,
+  spans: [[0x1ec7d, 0x1ecb7]],
+  doc: "IRQ 模式1/3 服务：首跑查 $EC28 差值写 MMC3/信箱+JSR $D96D；复跑 sta $E000+JSR $F5E0/$FC34；尾汇入 $EC57 弹栈。入口=jmpi 表项(0 转移)。",
+};
+// $ECB7：IRQ 服务表模式 2 处理器：$F2==0：A=#$18；否则 A=$F2；$ECD1 共用尾：
+// sta $E000+INC $F2+JSR $F5E0/$FC34+JMP $EC57。入口=jmpi 表项 $EC64+4。五带 0 观测。
+const irq_service_ecb7 = {
+  name: "irq_service_ecb7",
+  entryPhys: 0x1ecb7,
+  spans: [[0x1ecb7, 0x1ecdd]],
+  doc: "IRQ 模式2 服务：#$18/$F2 写信箱 $E000+INC $F2+JSR $F5E0/$FC34，尾汇入 $EC57。入口=jmpi 表项(0 转移)。",
+};
+// $ECDD：模式闸：$F4∈{1,3} → $ECEA：$E9=($E9&$FC)|$0663、读 $2002、$2005←$F5、
+// $2005←$0661(粗调)、$2000←$E9、RTS；否则 $ECE7 中段→$ED07：cmp #$02 双分支
+// 皆 RTS 空操作(A=$F4 透传)。入口=本批 nmi_stub_ebe0 JSR(其入口=已证 span 分支)。五带 0 转移。
+const irq_mode_gate_ecdd = {
+  name: "irq_mode_gate_ecdd",
+  entryPhys: 0x1ecdd,
+  spans: [[0x1ecdd, 0x1ed0d]],
+  doc: "$F4∈{1,3} 写 $E9 影子+$2005×2+$2000；他模式空 RTS($ED07 双支皆 RTS)。入口=nmi_stub_ebe0 JSR(0 转移)。",
+};
 module.exports = makeDomain("interrupts", [nmi_handler, irq_brk_handler,
   alt_frame_handler, frame_handler_f0, far_state_handler, frame_mode_tail,
-  nmi_vector_dispatch_ff60, oam_swap_update_d0a0, frame_service_c14e],
+  nmi_vector_dispatch_ff60, oam_swap_update_d0a0, frame_service_c14e,
+  nmi_stub_ebe0, nmi_stub_ebe6, irq_service_ec7d, irq_service_ecb7, irq_mode_gate_ecdd],
   {
     0x1ebec: makeShell(()=>IT.gen[0x1ebec], 0x1ebec, nmi_handler.spans, "__idio_ebec"),
     0x1ec34: makeShell(()=>IT.gen[0x1ec34], 0x1ec34, irq_brk_handler.spans, "__idio_ec34"),
@@ -106,5 +153,10 @@ module.exports = makeDomain("interrupts", [nmi_handler, irq_brk_handler,
     0x1ff60: makeShell(()=>IT.gen[0x1ff60], 0x1ff60, nmi_vector_dispatch_ff60.spans, "__idio_ff60"),
     0x1d0a0: makeShell(()=>IT.gen[0x1d0a0], 0x1d0a0, oam_swap_update_d0a0.spans, "__idio_d0a0"),
     0x1c14e: makeShell(()=>IT.gen[0x1c14e], 0x1c14e, frame_service_c14e.spans, "__idio_c14e"),
+    0x1ebe0: makeShell(()=>IT.gen[0x1ebe0], 0x1ebe0, nmi_stub_ebe0.spans, "__idio_ebe0"),
+    0x1ebe6: makeShell(()=>IT.gen[0x1ebe6], 0x1ebe6, nmi_stub_ebe6.spans, "__idio_ebe6"),
+    0x1ec7d: makeShell(()=>IT.gen[0x1ec7d], 0x1ec7d, irq_service_ec7d.spans, "__idio_ec7d"),
+    0x1ecb7: makeShell(()=>IT.gen[0x1ecb7], 0x1ecb7, irq_service_ecb7.spans, "__idio_ecb7"),
+    0x1ecdd: makeShell(()=>IT.gen[0x1ecdd], 0x1ecdd, irq_mode_gate_ecdd.spans, "__idio_ecdd"),
   });
 const IT=module.exports;
