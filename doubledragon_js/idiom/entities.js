@@ -1960,6 +1960,86 @@ const timer774_gate_84b8 = {
   doc: "$0774,x 同制式倒计时门（装载/DEC/未尽→已证 $84CB 续行/归零→跳操作数 RTS）。热：派发器直入 258 次。",
 };
 
+// —— 第五十批（2026-12-03）：bank4 phys$1292f-$12afa 脚本行为派发族 10 例程 ——
+// 主槽扫描 main_slot_scan_a1d3 尾 $A21C JMPI→$A92F 行为门（fz20k 窗实证 2106 入）；门头两枚
+// 冷值标（#$0F→JMP $A83E；#$11 计时阶梯），常态直落尾派发：($6C,x&$7F)*2 查 $A97E 主行为
+// 向量表(11 向量，出 span 数据) JMPI。vec1 进计时派发 $AA18，再以 ($0466,x)*2 查 $AA2F
+// 阶段表(5 向量，出 span) 跑计时阶段机 stage0..3+alt。表让位 $A97E-$A993/$AA14-$AA18/
+// $AA2F-$AA38（台账不划）。已证共享子程=$B21A/$B223/$B230/$B235/$B241（bank4 flip 族）；
+// 未证透明=$A83E/$B716/$B83C/$B23C；出 span 分支 $AB0E/$AB15=下一批 span 落点。
+const gate11_ladder_dispatch_a92f = {
+  name: "gate11_ladder_dispatch_a92f",
+  entryPhys: 0x1292f,
+  spans: [[0x1292f, 0x1297e]],
+  doc: "行为派发门：$C1,x==#$0F→JMP $A83E(未证透明)；==#$11 阶梯——$D1==2 直跳清bit4，否则 $4C,x&$C0 非零→尾派发；"
+      + "INC $038E 后 <$60→$3E,x 清 bit4、==$60→$45,x=#$5A RTS、$60..$BF→尾派发、≥$C0→$038E 清零后清 bit4；"
+      + "尾 ($6C,x&$7F)*2 查 $A97E 表(出 span) JMPI。fz20k 2106 入全走常态尾派发(vec0 1016/vec1 343/出窗 747)，#$0F/#$11 径冷。",
+};
+const behave_main_a994 = {
+  name: "behave_main_a994",
+  entryPhys: 0x12994,
+  spans: [[0x12994, 0x12a14]],
+  doc: "主行为向量0(fz20k 查表入 1016)：$4C,x 负→RTS；JSR $B716(未证) BCS→尾 $AA07；$4C,x 奇→尾；"
+      + "$045A,x<4 且 $0458,x<4→JSR 已证 $B223 后入尾；$0458,x≥4→$046C,x 负?#$C0:#$40 写 $0311,x；"
+      + "$045A,x≥4 径：$0373,x 负→回 $0458,x 判定，否则 $0458,x≥$30→($046C,x&$7F|$02) 查 $AA14 字节表(出 span)写 $0311,x，"
+      + "余 $046C,x bit0?#$80:#$00；随后 $45,x&$7F==1→直奔尾，否则 $45,x=1 入尾；尾 $046C,x 负→JSR 已证 $B241 否则 JSR 已证 $B235，RTS。"
+      + "界内跳入 $AA04/$AA07/$AA0A/$AA10（fz 实证 $B82D BCS 侧 287/$B235 回 539/$B241 回 477）。",
+};
+const behave_timer_dispatch_aa18 = {
+  name: "behave_timer_dispatch_aa18",
+  entryPhys: 0x12a18,
+  spans: [[0x12a18, 0x12a2f]],
+  doc: "主行为向量1 计时派发(fz20k 查表入 343)：$4C,x 负 RTS；($0466,x)*2 查 $AA2F 阶段表(出 span 5 向量) JMPI 入计时阶段机。",
+};
+const timer_stage0_aa39 = {
+  name: "timer_stage0_aa39",
+  entryPhys: 0x12a39,
+  spans: [[0x12a39, 0x12a53]],
+  doc: "计时阶段0：$046C,x bit0→$0311,x=#$00 否则 #$80；$45,x=1；INC $0466,x 落穿阶段1入口。阶段表冷槽(fz20k 零入)。",
+};
+const timer_stage1_aa53 = {
+  name: "timer_stage1_aa53",
+  entryPhys: 0x12a53,
+  spans: [[0x12a53, 0x12a83]],
+  doc: "计时阶段1：$045A,x<$0C→$0373,x 负且 &#$7F≠2 则 JSR 已证 $B21A，否则 RTS；$045A,x≥$0C 翻转复位链：$046E,x=#$00；"
+      + "$046C,x 负→JSR $B23C(未证)+$046E,x=#$FF，否则 JSR 已证 $B230；INC $0466,x 落穿阶段2入口。"
+      + "额外入口=下一批 span $AB04 JMP(阶段4回跳)。阶段表冷槽。",
+};
+const timer_stage2_aa83 = {
+  name: "timer_stage2_aa83",
+  entryPhys: 0x12a83,
+  spans: [[0x12a83, 0x12a9a]],
+  doc: "计时阶段2(fz20k 查表入 142，本族热档)：JSR $B83C(未证) BCS→RTS；$0466,x==0→RTS；"
+      + "$0373,x 负→JSR 已证 $B21A+INC $0466,x RTS；非负→跳入 timer_flipcheck_aa9a。",
+};
+const timer_flipcheck_aa9a = {
+  name: "timer_flipcheck_aa9a",
+  entryPhys: 0x12a9a,
+  spans: [[0x12a9a, 0x12ab5]],
+  doc: "翻转一致性检查：$046E,x 与 $046C,x 符号相异→跳入翻转切换($AAB5)；同号→$045A,x≥$20 出 span 分支 $AB0E"
+      + "(下一批 span 透明)否则 RTS。入口=$AA91 BPL 界内中段跳入(25 批 E 标签先例)；fz20k 零入=冷段。",
+};
+const timer_flip_toggle_aab5 = {
+  name: "timer_flip_toggle_aab5",
+  entryPhys: 0x12ab5,
+  spans: [[0x12ab5, 0x12abf]],
+  doc: "翻转切换：$65,x ^= #$80(朝向翻转)；INC $0466,x；RTS。入口=$AA9A 段相异径($AAA4 BMI/$AAA9 BPL)界内跳入；冷段。",
+};
+const timer_stage3_aabf = {
+  name: "timer_stage3_aabf",
+  entryPhys: 0x12abf,
+  spans: [[0x12abf, 0x12adc]],
+  doc: "计时阶段3：$0373,x 负→JSR 已证 $B21A+$046E,x=#$00；$046C,x 负→$046E,x=#$FF；$0466,x=#$02；RTS；"
+      + "$0373,x 非负→跳入 stage3_alt_aadc。阶段表冷槽。",
+};
+const stage3_alt_aadc = {
+  name: "stage3_alt_aadc",
+  entryPhys: 0x12adc,
+  spans: [[0x12adc, 0x12afa]],
+  doc: "计时阶段3 异径：$0458,x<$20→出 span 分支 $AB15(下一批 span 透明)；否则 $046C,x bit0→$0311,x=#$80 否则 #$00；"
+      + "INC $0466,x；RTS。入口=$AAC2 BPL 界内跳入。",
+};
+
 module.exports = makeDomain("entities",
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
    player_cmd_dispatch, object_script_engine, proximity_hit_detect,
@@ -2040,7 +2120,10 @@ module.exports = makeDomain("entities",
    stream_fetch_7a8_83b4, stream_fetch_7a4_relay_83bb, stream_fetch_7a0_83c6, copy794_74c_flagbit7_83cd,
    slot_flag_set10_83d6, slot_flag_set80_83df, slot_flag3_set08_83e8, slot_flag3_clr08_83f2,
    stream_fetch_pair739_83fc, objptr_stream_load_8406, objptr7ff_spawnjsr_846e, stream_fetch_7ac_8479,
-   apuirqack_setbit6_8480, objptr_wide8_set04_848e, timer76c_gate_84a5, timer774_gate_84b8],
+   apuirqack_setbit6_8480, objptr_wide8_set04_848e, timer76c_gate_84a5, timer774_gate_84b8,
+   gate11_ladder_dispatch_a92f, behave_main_a994, behave_timer_dispatch_aa18, timer_stage0_aa39,
+   timer_stage1_aa53, timer_stage2_aa83, timer_flipcheck_aa9a, timer_flip_toggle_aab5,
+   timer_stage3_aabf, stage3_alt_aadc],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -2200,6 +2283,16 @@ module.exports = makeDomain("entities",
     0x1448e: makeShell(()=>D.gen[0x1448e], 0x1448e, objptr_wide8_set04_848e.spans, "__idio_848e"),
     0x144a5: makeShell(()=>D.gen[0x144a5], 0x144a5, timer76c_gate_84a5.spans, "__idio_84a5"),
     0x144b8: makeShell(()=>D.gen[0x144b8], 0x144b8, timer774_gate_84b8.spans, "__idio_84b8"),
+    0x1292f: makeShell(()=>D.gen[0x1292f], 0x1292f, gate11_ladder_dispatch_a92f.spans, "__idio_292f"),
+    0x12994: makeShell(()=>D.gen[0x12994], 0x12994, behave_main_a994.spans, "__idio_2994"),
+    0x12a18: makeShell(()=>D.gen[0x12a18], 0x12a18, behave_timer_dispatch_aa18.spans, "__idio_2a18"),
+    0x12a39: makeShell(()=>D.gen[0x12a39], 0x12a39, timer_stage0_aa39.spans, "__idio_2a39"),
+    0x12a53: makeShell(()=>D.gen[0x12a53], 0x12a53, timer_stage1_aa53.spans, "__idio_2a53"),
+    0x12a83: makeShell(()=>D.gen[0x12a83], 0x12a83, timer_stage2_aa83.spans, "__idio_2a83"),
+    0x12a9a: makeShell(()=>D.gen[0x12a9a], 0x12a9a, timer_flipcheck_aa9a.spans, "__idio_2a9a"),
+    0x12ab5: makeShell(()=>D.gen[0x12ab5], 0x12ab5, timer_flip_toggle_aab5.spans, "__idio_2ab5"),
+    0x12abf: makeShell(()=>D.gen[0x12abf], 0x12abf, timer_stage3_aabf.spans, "__idio_2abf"),
+    0x12adc: makeShell(()=>D.gen[0x12adc], 0x12adc, stage3_alt_aadc.spans, "__idio_2adc"),
     0x0bf00: makeShell(()=>D.gen[0x0bf00], 0x0bf00, mode3_sched_bf00.spans, "__idio_bf00"),
     0x142cc: makeShell(()=>D.gen[0x142cc], 0x142cc, slot_flag_clamp_82cc.spans, "__idio_82cc"),
     0x142fe: makeShell(()=>D.gen[0x142fe], 0x142fe, slot_hit_flags_82fe.spans, "__idio_82fe"),

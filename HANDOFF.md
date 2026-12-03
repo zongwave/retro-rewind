@@ -14,20 +14,20 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-03 第四十九批后）
-- **442 例程/16 域**，DEBT **7891**（③通道累计划账 355 后；execun/cold 细分待下次 static_reach 刷新）。
-  覆盖 h40（49 批后复测）并集 **99.16%**，单带 fz 97.53/lg **99.41**——①覆盖线 ≥99% 已过线并保持；未覆盖 208.0 万(h40)，其中 $FCE1 自旋 127.7 万
+## 1. 现状（2026-12-03 第五十批后）
+- **452 例程/16 域**，DEBT **7760**（③通道累计划账 355 后；execun/cold 细分待下次 static_reach 刷新）。
+  覆盖 h40（49 批后复测，50 批未复测带）并集 **99.16%**，单带 fz 97.53/lg **99.41**——①覆盖线 ≥99% 已过线并保持；未覆盖 208.0 万(h40)，其中 $FCE1 自旋 127.7 万
   永久否决 ⇒ 可达天花板 99.70%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
   未覆盖质量 segmap 热区 top（h40 实测，$FCE1 自旋与 $18739 乱析区勿入，其余可收编）：
-  bank4 $A92F-$B1EF **11.1 万**(359 instr)/bank4 $B2DD-$BFB4 **11.1 万**(500)/
+  bank4 $AB16-$B1EF 残段(原榜 $A92F-$B1EF **11.1 万**/359 instr，$A92F-$AB15 已于 50 批收编)/bank4 $B2DD-$BFB4 **11.1 万**(500)/
   bank2 $8542-$9DB9 6.8 万(610)/bank7 $D6D0-$D83D 5.9 万(137)/bank6 $8B12-$92AD 5.6 万(182)/
   bank7 $C191-$C322 5.4 万(118)/bank2 $AE9D-$B273 4.3 万(255)/bank6 $92F7-$98E3 4.3 万(247)/
   bank7 $C596-$C5E4 4.0 万(37)/bank7 $CE75-$CEDF 3.2 万(47)/bank2 $A329-$A718 3.0 万(34)/
   bank4 $8560-$85AA 1.8 万(4，碎区速收)（bank5 $83BB-$84CA 10.9 万已于 49 批收编；
   更早的 bank4 $83BB-$84CA 榜项系旧图误标，实为本区）
   ——$FCE1 自旋 127.7 万永久否决，剩余约 80 万散在 259 个 ≥1000 热的 run 里。
-- 分组：entities 247/attrstream 26/hudstream 25/cmdstream 18/ppu 17/banking 23/camera 15/scenemode 21/timing 13/interrupts 9/recordbuf 6/conditions 5/input 6/math 4/sprites 4/tables 3。
+- 分组：entities 257/attrstream 26/hudstream 25/cmdstream 18/ppu 17/banking 23/camera 15/scenemode 21/timing 13/interrupts 9/recordbuf 6/conditions 5/input 6/math 4/sprites 4/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(16 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/rom-rewind@main（SSH push 后 ls-remote 校验）。
@@ -35,7 +35,7 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
   （编译+地道层空跑 2500 帧=**74451263**；与旧值 74451260 差 3 cyc 系帧边界口径，非语义漂移）。
 - 时间口径（42 批微调，41 批原估）：**①覆盖线已过（h38 单带 99.25/99.18%）**，剩余热质量
   剔掉 $FCE1 只有 228 万，散在 34 个 ≥5000 热的段里（tilescan 平铺估 3-6 例程/段）
-  ⇒ 热区全清约 **15-25 批**。真正的大头是 **DEBT 7891**：
+  ⇒ 热区全清约 **15-25 批**。真正的大头是 **DEBT 7760**：
   cold(五带从未执行)≈2500± 块 replay 口径永不可证，只能扩③静态规则划账（31/32 批实测
   半小时划 355 块，估 5-10 批可清）；execun(执行过未证)≈5200± 块须真例程化——
   按 41 批式 15 例程/批≈360 批、按 39 批式整区 26 例程/批≈210 批
@@ -53,6 +53,24 @@ cmdstream+3($B2BE/$B2BF 制式门/$A274 CC 对)、input+2($FDA1/$FE12)；修 $80
 attrstream+1($CEE0 列发射，早退落已证 $CF14)、cmdstream+1($B2D0 续段=28 批三向出口闭合)、
 camera+2($C160/$C3D0 视口基准差对，$C14E 帧服务 JSR 正主，CS/零落已证 $C595)、
 timing+1($EEE4 Up 翻 $35)。闸门全绿：IDIOM GATE 1045、五带 PASS、cyc 哨兵不变、smoke 264。
+
+### 50 批（452/16，DEBT 7891→**7760**，划 131 块/156 指令）
+bank4 log$A92F-$AAFA（phys$1292f-$12afa）脚本行为派发族 10 例程（entities 247→257）：
+入口=已证 main_slot_scan_a1d3 尾 $A21C JMPI→$A92F（fz20k 窗实证 2106 入，全走常态尾派发，
+#$0F/#$11 阶梯径冷）。gate11_ladder_dispatch_a92f（行为门：#$0F→JMP $A83E 未证透明；#$11 计时
+阶梯 $038E(0x60→#$5A 落 $45,x/$60-$BF→尾/≥$C0 清零)；尾 ($6C,x&$7F)*2 查 $A97E 主行为向量表
+11 向量出 span JMPI）/ behave_main_a994（主表 vec0 热 1016：$4C,x 符号门+JSR $B716(未证)+
+$045A/$0458/$0373/$046C 四变量行为径，写 $0311,x=#$C0/$40/$80/$00 或查 $AA14 字节表出 span，
+尾 JSR 已证 $B223/$B235/$B241；界内跳入 $AA04/$AA07/$AA0A/$AA10）/ behave_timer_dispatch_aa18
+（vec1 热 343：($0466,x)*2 查 $AA2F 阶段表 5 向量出 span）/ timer_stage0_aa39 / timer_stage1_aa53
+（翻转复位链 JSR 已证 $B230+$B23C 未证；额外入口=下批 span $AB04 回跳）/ timer_stage2_aa83
+（fz 142 最热档：JSR $B83C 未证 BCS→RTS）/ timer_flipcheck_aa9a（$046E/x $046C,x 符号异或判定，
+入口=$AA91 BPL 中段跳入 25 批先例，fz 零入=冷）/ timer_flip_toggle_aab5（$65,x ^=#$80，$AA9A 段
+相异径跳入）/ timer_stage3_aabf / stage3_alt_aadc（$AAC2 BPL 跳入）。表让位 $A97E-$A993/
+$AA14-$AA18/$AA2F-$AA38（5 块不划）；出 span 分支 $AB0E/$AB15=下批 span 落点。
+闸门全绿 stage1 524280、IDIOM GATE 1792、黑盒全一致、五带 5×PASS(plain 0px)+5×PASS(--compiled 抹零 0px)、
+compile_diff 600 无分歧、cyc 哨兵 74451263 零漂移、bundle 重打包 smoke 452 双跑；
+span 零新增重叠 mirror 基线 4 不变。
 
 ### 49 批（442/16，DEBT 7979→**7891**，划 88 块/114 指令）
 bank5 log$83BB-$84CA（phys$143b4-$144cb）$8317 JMPI 派发器的脚本 handler 族 16 例程（entities 231→247）：
