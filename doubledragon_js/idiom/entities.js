@@ -1164,6 +1164,70 @@ const mode3_sched_bf00 = {
   doc: "模式 3 视口窗调度（JSR $AD00 已证）：$B394/$B3D8 已证门后按表 $BF57(数据出 span) 组 $0E:$0F/$11:$12，JSR $BF5B；非 3 直接 RTS。",
 };
 
+// —— 第四十一批（2026-12-03）：bank5 $82CC/$82FE 槽旗标夹取 + 已证 $8317 JMPI
+//   跳表（表 $832C/$834A，索引 $00..$1D）落点桩族。五带热：本区两段合计 14.1 万条指令。
+// $82CC：已证 $82CA（slot_pos_record_82a9 尾 BPL）未取分支落穿。流字节→$02；
+// bit6 置位 → $079C,x ← min($0794,x,$07A0,x)；bit7 置位 → $079C,x ← #$FF（覆写）；
+// bit5 置位 → $0730,x |= #$04；落穿 $82FE。
+const slot_flag_clamp_82cc = {
+  name: "slot_flag_clamp_82cc",
+  entryPhys: 0x142cc,
+  spans: [[0x142cc, 0x142fe]],
+  doc: "流旗标 $02 三向夹取：bit6→$079C,x=min($0794,x,$07A0,x)；bit7→$079C,x=#$FF；" +
+       "bit5→$0730,x|=#$04；入口=已证 $82CA BPL 未取落穿（其操作数字节 $142cb 属邻家，" +
+       "不入本 span），尾落穿 $82FE。",
+};
+// $82FE：同区第二入口——已证 $82CA BPL 取分支直落 + $82F4 BEQ + $82FB 落穿。
+// 槽 0..2 且 $0730,x bit7 清零 → JSR 已证 $88AE（slot_alt_path_reset）；
+// 汇合 $830C：$0728,x |= #$30；落穿已证 $8314（ret_iny_sec_8314 INY SEC RTS）。
+const slot_hit_flags_82fe = {
+  name: "slot_hit_flags_82fe",
+  entryPhys: 0x142fe,
+  spans: [[0x142fe, 0x14314]],
+  doc: "槽<3 且 $0730,x bit7==0 → JSR 已证 $88AE；$0728,x|=#$30；落穿已证 $8314。" +
+       "入口含已证 $82CA BPL 取分支。",
+};
+// $8368（跳表 idx00）：取流字节后直落已证 $829B 置位尾。
+const stream_fetch_settail_8368 = {
+  name: "stream_fetch_settail_8368",
+  entryPhys: 0x14368,
+  spans: [[0x14368, 0x1436d]],
+  doc: "JMPI 桩 idx00：LDA ($00),y → JMP 已证 $829B（slot_flag_settail_829b）。",
+};
+// $836D（idx01）：流字节累加进 $0754,x 后同落已证尾。
+const stream_fetch_add754_836d = {
+  name: "stream_fetch_add754_836d",
+  entryPhys: 0x1436d,
+  spans: [[0x1436d, 0x14375]],
+  doc: "JMPI 桩 idx01：A=($00),y+$0754,x → JMP 已证 $829B。",
+};
+// $8379（idx03）：有符号 8 位位移叠进 16 位对 $0754,x(高):$075C,x(低)。
+// delta≥0：lo=delta+lo，出进位 → INC 高字节（BCS 恒真跳过 DEC）；
+// delta<0：lo=delta+lo，无进位 → DEC 高字节。写回 lo，$0728,x|=#$20，INY CLC RTS。
+const pos_delta_signed_8379 = {
+  name: "pos_delta_signed_8379",
+  entryPhys: 0x14379,
+  spans: [[0x14379, 0x1439d]],
+  doc: "JMPI 桩 idx03：符号扩展 8 位位移入 16 位对 $0754,x:$075C,x（正→进位 INC 高，" +
+       "负→无进位 DEC 高）；$0728,x|=#$20；INY CLC RTS。",
+};
+// $839D（idx04）：取流字节后按调用者留下的 C 标志短路——C 清 → 直落 $83A1 例程
+// 的写入段（$83A6，跳过其取数），C 置 → 落入 $83A1 入口。
+const stream_fetch_bcc_gate_839d = {
+  name: "stream_fetch_bcc_gate_839d",
+  entryPhys: 0x1439d,
+  spans: [[0x1439d, 0x143a1]],
+  doc: "JMPI 桩 idx04：LDA ($00),y 后 BCC $83A6（C 清则跳过 $83A1 的取数段）。",
+};
+// $83A1（idx05）：流字节累加进 $0764,x，置 $0728,x bit3，INY CLC RTS。
+const pos_add764_flag8_83a1 = {
+  name: "pos_add764_flag8_83a1",
+  entryPhys: 0x143a1,
+  spans: [[0x143a1, 0x143b1]],
+  doc: "JMPI 桩 idx05：$0764,x += ($00),y；$0728,x|=#$08；尾 INY CLC RTS 属已证 " +
+       "inc_y_carry_ok_83b1（出 span）；$83A6 为 $839D BCC 的免取数入口。",
+};
+
 module.exports = makeDomain("entities",
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
    player_cmd_dispatch, object_script_engine, proximity_hit_detect,
@@ -1209,7 +1273,10 @@ module.exports = makeDomain("entities",
    slot_zero_rts_a416, obj_pair_probe_a41c, obj_flag_tramp_a463, slot_service_a470, sprite_merge_a580,
    cam_dist_gate_a597, slot_classifier_a5ee, pair_flag_sink_a797,
    flip_svc_b1f2, flip_reset_gate_b203, flip_toggle_b21a, flip_setter_net_b23c, neg16_29_b260, pair_diff_triplet_b272,
-   main_slot_scan_a1d3, stream_ptr_reload_84cd, mode3_sched_bf00],
+   main_slot_scan_a1d3, stream_ptr_reload_84cd, mode3_sched_bf00,
+   slot_flag_clamp_82cc, slot_hit_flags_82fe, stream_fetch_settail_8368,
+   stream_fetch_add754_836d, pos_delta_signed_8379, stream_fetch_bcc_gate_839d,
+   pos_add764_flag8_83a1],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -1354,5 +1421,12 @@ module.exports = makeDomain("entities",
     0x121d3: makeShell(()=>D.gen[0x121d3], 0x121d3, main_slot_scan_a1d3.spans, "__idio_a1d3"),
     0x144cd: makeShell(()=>D.gen[0x144cd], 0x144cd, stream_ptr_reload_84cd.spans, "__idio_84cd"),
     0x0bf00: makeShell(()=>D.gen[0x0bf00], 0x0bf00, mode3_sched_bf00.spans, "__idio_bf00"),
+    0x142cc: makeShell(()=>D.gen[0x142cc], 0x142cc, slot_flag_clamp_82cc.spans, "__idio_82cc"),
+    0x142fe: makeShell(()=>D.gen[0x142fe], 0x142fe, slot_hit_flags_82fe.spans, "__idio_82fe"),
+    0x14368: makeShell(()=>D.gen[0x14368], 0x14368, stream_fetch_settail_8368.spans, "__idio_8368"),
+    0x1436d: makeShell(()=>D.gen[0x1436d], 0x1436d, stream_fetch_add754_836d.spans, "__idio_836d"),
+    0x14379: makeShell(()=>D.gen[0x14379], 0x14379, pos_delta_signed_8379.spans, "__idio_8379"),
+    0x1439d: makeShell(()=>D.gen[0x1439d], 0x1439d, stream_fetch_bcc_gate_839d.spans, "__idio_839d"),
+    0x143a1: makeShell(()=>D.gen[0x143a1], 0x143a1, pos_add764_flag8_83a1.spans, "__idio_83a1"),
   });
 const D=module.exports;

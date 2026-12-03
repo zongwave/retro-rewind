@@ -148,12 +148,57 @@ const far_thunk_c00c = {
   doc: "far 调用跳板：JMP $FCB0（JSR $80b1/bank4 脚本站点击，15.7K 热）。",
 };
 
+
+// —— 41 批：bank2 / bank4 的 $8000 三跳板（far 包装与脚本 JSR 的固定落点）——
+// 两 bank 的 $8000/$8003/$8006 各是一条绝对 JMP（同逻辑址、不同 bank 各一体）。
+// JSR 静态调用点由 ROM 字节扫（tools/xrefs.js）权威计数。
+const bank2_tramp_stage_8000 = {
+  name: "bank2_tramp_stage_8000",
+  entryPhys: 0x08000,
+  spans: [[0x08000, 0x08003]],
+  doc: "bank2 跳板 #1：JMP $800E（舞台模式门）。JSR 调用点 7 处（含 far 包装），9.6K 热。",
+};
+const bank2_tramp_sched_8003 = {
+  name: "bank2_tramp_sched_8003",
+  entryPhys: 0x08003,
+  spans: [[0x08003, 0x08006]],
+  doc: "bank2 跳板 #2：JMP $AD00（已证 timer_clear_if_flag34_8 对象调度主环）。" +
+       "JSR 调用点 3 处（$FC3D/$FC5B/$FC7D，末者出自已证 far_wrap_bank2_8003），9.4K 热。",
+};
+const bank2_tramp_a800_8006 = {
+  name: "bank2_tramp_a800_8006",
+  entryPhys: 0x08006,
+  spans: [[0x08006, 0x08009]],
+  doc: "bank2 跳板 #3：JMP $A800（三连 JSR $A85E + $3A/$05B2 变更门）。" +
+       "JSR 调用点 2 处（$FC6E/$FC9B），9.4K 热。",
+};
+const bank4_tramp_scrolltick_8000 = {
+  name: "bank4_tramp_scrolltick_8000",
+  entryPhys: 0x10000,
+  spans: [[0x10000, 0x10003]],
+  doc: "bank4 跳板 #1：JMP $8020（已证 slot_scroll_tick_8020）。14.1K 热（全 PRG 第 3 热单点）。",
+};
+const bank4_tramp_scenegate_8003 = {
+  name: "bank4_tramp_scenegate_8003",
+  entryPhys: 0x10003,
+  spans: [[0x10003, 0x10006]],
+  doc: "bank4 跳板 #2：JMP $A1C8（已证 scenemode scene_gate_a1c8）。9.4K 热。",
+};
+const bank4_tramp_bec7_8006 = {
+  name: "bank4_tramp_bec7_8006",
+  entryPhys: 0x10006,
+  spans: [[0x10006, 0x10009]],
+  doc: "bank4 跳板 #3：JMP $BEC7（冷路径，五带 6 次）——补齐本 bank $8000 三跳板区。",
+};
+
 module.exports = makeDomain("banking", [far_rts_bridge, far_call_epilogue,
   far_wrap_bank5_8000_w7ff, far_wrap_bank5_8003, far_wrap_bank2_8000,
   far_wrap_bank4_8003, far_wrap_bank4_8006_x, far_wrap_bank2_8003,
   far_wrap_bank4_8000, far_wrap_bank2_8006, far_wrap_bank6_abb0,
   mmc3_commit_ec6c, far_vector_trampoline_8081, far_dispatch_8825,
-  mmc3_r6_latch4_fec4, mmc3_r6_latch2_gated_fefd, far_thunk_c00c],
+  mmc3_r6_latch4_fec4, mmc3_r6_latch2_gated_fefd, far_thunk_c00c,
+  bank2_tramp_stage_8000, bank2_tramp_sched_8003, bank2_tramp_a800_8006,
+  bank4_tramp_scrolltick_8000, bank4_tramp_scenegate_8003, bank4_tramp_bec7_8006],
   {
     0x1ff2d: makeShell(()=>BK.gen[0x1ff2d], 0x1ff2d, far_rts_bridge.spans, "__idio_ff2d"),
     0x1fc2f: makeShell(()=>BK.gen[0x1fc2f], 0x1fc2f, far_call_epilogue.spans, "__idio_fc2f"),
@@ -172,5 +217,11 @@ module.exports = makeDomain("banking", [far_rts_bridge, far_call_epilogue,
     0x1fec4: makeShell(()=>BK.gen[0x1fec4], 0x1fec4, mmc3_r6_latch4_fec4.spans, "__idio_fec4"),
     0x1fefd: makeShell(()=>BK.gen[0x1fefd], 0x1fefd, mmc3_r6_latch2_gated_fefd.spans, "__idio_fefd"),
     0x1c00c: makeShell(()=>BK.gen[0x1c00c], 0x1c00c, far_thunk_c00c.spans, "__idio_c00c"),
+    0x08000: makeShell(()=>BK.gen[0x08000], 0x08000, bank2_tramp_stage_8000.spans, "__idio_b2_8000"),
+    0x08003: makeShell(()=>BK.gen[0x08003], 0x08003, bank2_tramp_sched_8003.spans, "__idio_b2_8003"),
+    0x08006: makeShell(()=>BK.gen[0x08006], 0x08006, bank2_tramp_a800_8006.spans, "__idio_b2_8006"),
+    0x10000: makeShell(()=>BK.gen[0x10000], 0x10000, bank4_tramp_scrolltick_8000.spans, "__idio_b4_8000"),
+    0x10003: makeShell(()=>BK.gen[0x10003], 0x10003, bank4_tramp_scenegate_8003.spans, "__idio_b4_8003"),
+    0x10006: makeShell(()=>BK.gen[0x10006], 0x10006, bank4_tramp_bec7_8006.spans, "__idio_b4_8006"),
   });
 const BK=module.exports;

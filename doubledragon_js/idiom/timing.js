@@ -129,9 +129,26 @@ const calibrated_wait_fe7b = {
   doc: "A 存 $13 后按高 4 位每轮 4×JSR $FE6D(Y=#$FA) 递减 #$10，再按低 4 位 Y=#$64 逐 1 递减 JSR $FE6D；两阶段校准延时。",
 };
 
+// $D039：主帧环（已证 $ED88 序列内 $EDC6）每帧 JSR 的帧相位服务。
+// INC $0660；与 $065F 奇偶相位不合 → RTS（五带热路径 9.4K 走此）。
+// $065F==0 → RTS。($065F&$7F)==1 时先做闸门：($00D3:$00D2) − #$00B0 有借位才继续。
+// 服务体：$065E<0 → 置 #$02；CMP #$03 不 BCC → 置 0；Y=($065F&$7F)*3+$065E，
+// A ← 表 $D092,y → $048F；INC $065E；$065F 正 → RTS，否则 $065E −= 2。
+// 表 $D092.. 与 $D094 的 RTS 字节重叠——span 排除 $D092/$D093 数据字节，
+// 只把 $D094 RTS 单独并入第二 span（首个双 span 冷/码混排例程）。
+const frame_phase_service_d039 = {
+  name: "frame_phase_service_d039",
+  entryPhys: 0x1d039,
+  spans: [[0x1d039, 0x1d092], [0x1d094, 0x1d095]],
+  doc: "帧相位服务：$0660 相位门（热路径 RTS）+ $065F/$00D2 双闸门 → $065E 钳位(0..2)，" +
+       "$048F ← 表 $D092,y（y=($065F&$7F)*3+$065E），$065E++/−2；" +
+       "表字节 $D092/$D093 出 span，$D094 RTS 单列第二 span。",
+};
+
 module.exports = makeDomain("timing",
   [wait_frame_ge1, wait_frame_ge2, delay_x_nop, delay_x_dex, wait_frame_ge1_ret, delay_calibrated,
-   wait_flag_f1_set, frame_tick_gate_ede9, main_frame_loop_ed88, pad_up_flip_eee4, frame_flag_latch_a530, calibrated_wait_fe7b],
+   wait_flag_f1_set, frame_tick_gate_ede9, main_frame_loop_ed88, pad_up_flip_eee4, frame_flag_latch_a530, calibrated_wait_fe7b,
+   frame_phase_service_d039],
   {
     0x1efd2: makeShell(()=>T.gen[0x1efd2], 0x1efd2, wait_frame_ge1.spans, "__idio_efd2"),
     0x1edd9: makeShell(()=>T.gen[0x1edd9], 0x1edd9, wait_frame_ge2.spans, "__idio_edd9"),
@@ -145,5 +162,6 @@ module.exports = makeDomain("timing",
     0x1eee4: makeShell(()=>T.gen[0x1eee4], 0x1eee4, pad_up_flip_eee4.spans, "__idio_eee4"),
     0x1a530: makeShell(()=>T.gen[0x1a530], 0x1a530, frame_flag_latch_a530.spans, "__idio_a530"),
     0x1fe7b: makeShell(()=>T.gen[0x1fe7b], 0x1fe7b, calibrated_wait_fe7b.spans, "__idio_fe7b"),
+    0x1d039: makeShell(()=>T.gen[0x1d039], 0x1d039, frame_phase_service_d039.spans, "__idio_d039"),
   });
 const T=module.exports;

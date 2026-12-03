@@ -7,7 +7,9 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   const browser=await puppeteer.launch({executablePath:EXE,headless:"new",args:["--no-sandbox","--disable-setuid-sandbox","--disable-gpu"],defaultViewport:{width:900,height:660}});
   const page=await browser.newPage(); const errs=[];
   page.on("pageerror",e=>errs.push(e.message)); page.on("console",m=>{if(m.type()==="error")errs.push(m.text().slice(0,120));});
-  await page.goto("http://127.0.0.1:8080/doubledragon_js/?sm="+Date.now(),{waitUntil:"domcontentloaded"});
+  // 注意：__DDJS 是"旧手作原型"（legacy.html + js/game.js）的调试接口；
+  // 交付页 index.html（bundle+地道层）的冒烟见 _bundle_smoke.js。
+  await page.goto("http://127.0.0.1:8080/doubledragon_js/legacy.html?sm="+Date.now(),{waitUntil:"domcontentloaded"});
   await sleep(300);
   const S=()=>page.evaluate(()=>window.__DDJS.getState());
   const T=f=>page.evaluate(f);

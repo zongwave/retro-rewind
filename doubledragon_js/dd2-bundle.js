@@ -717226,6 +717226,70 @@ const mode3_sched_bf00 = {
   doc: "模式 3 视口窗调度（JSR $AD00 已证）：$B394/$B3D8 已证门后按表 $BF57(数据出 span) 组 $0E:$0F/$11:$12，JSR $BF5B；非 3 直接 RTS。",
 };
 
+// —— 第四十一批（2026-12-03）：bank5 $82CC/$82FE 槽旗标夹取 + 已证 $8317 JMPI
+//   跳表（表 $832C/$834A，索引 $00..$1D）落点桩族。五带热：本区两段合计 14.1 万条指令。
+// $82CC：已证 $82CA（slot_pos_record_82a9 尾 BPL）未取分支落穿。流字节→$02；
+// bit6 置位 → $079C,x ← min($0794,x,$07A0,x)；bit7 置位 → $079C,x ← #$FF（覆写）；
+// bit5 置位 → $0730,x |= #$04；落穿 $82FE。
+const slot_flag_clamp_82cc = {
+  name: "slot_flag_clamp_82cc",
+  entryPhys: 0x142cc,
+  spans: [[0x142cc, 0x142fe]],
+  doc: "流旗标 $02 三向夹取：bit6→$079C,x=min($0794,x,$07A0,x)；bit7→$079C,x=#$FF；" +
+       "bit5→$0730,x|=#$04；入口=已证 $82CA BPL 未取落穿（其操作数字节 $142cb 属邻家，" +
+       "不入本 span），尾落穿 $82FE。",
+};
+// $82FE：同区第二入口——已证 $82CA BPL 取分支直落 + $82F4 BEQ + $82FB 落穿。
+// 槽 0..2 且 $0730,x bit7 清零 → JSR 已证 $88AE（slot_alt_path_reset）；
+// 汇合 $830C：$0728,x |= #$30；落穿已证 $8314（ret_iny_sec_8314 INY SEC RTS）。
+const slot_hit_flags_82fe = {
+  name: "slot_hit_flags_82fe",
+  entryPhys: 0x142fe,
+  spans: [[0x142fe, 0x14314]],
+  doc: "槽<3 且 $0730,x bit7==0 → JSR 已证 $88AE；$0728,x|=#$30；落穿已证 $8314。" +
+       "入口含已证 $82CA BPL 取分支。",
+};
+// $8368（跳表 idx00）：取流字节后直落已证 $829B 置位尾。
+const stream_fetch_settail_8368 = {
+  name: "stream_fetch_settail_8368",
+  entryPhys: 0x14368,
+  spans: [[0x14368, 0x1436d]],
+  doc: "JMPI 桩 idx00：LDA ($00),y → JMP 已证 $829B（slot_flag_settail_829b）。",
+};
+// $836D（idx01）：流字节累加进 $0754,x 后同落已证尾。
+const stream_fetch_add754_836d = {
+  name: "stream_fetch_add754_836d",
+  entryPhys: 0x1436d,
+  spans: [[0x1436d, 0x14375]],
+  doc: "JMPI 桩 idx01：A=($00),y+$0754,x → JMP 已证 $829B。",
+};
+// $8379（idx03）：有符号 8 位位移叠进 16 位对 $0754,x(高):$075C,x(低)。
+// delta≥0：lo=delta+lo，出进位 → INC 高字节（BCS 恒真跳过 DEC）；
+// delta<0：lo=delta+lo，无进位 → DEC 高字节。写回 lo，$0728,x|=#$20，INY CLC RTS。
+const pos_delta_signed_8379 = {
+  name: "pos_delta_signed_8379",
+  entryPhys: 0x14379,
+  spans: [[0x14379, 0x1439d]],
+  doc: "JMPI 桩 idx03：符号扩展 8 位位移入 16 位对 $0754,x:$075C,x（正→进位 INC 高，" +
+       "负→无进位 DEC 高）；$0728,x|=#$20；INY CLC RTS。",
+};
+// $839D（idx04）：取流字节后按调用者留下的 C 标志短路——C 清 → 直落 $83A1 例程
+// 的写入段（$83A6，跳过其取数），C 置 → 落入 $83A1 入口。
+const stream_fetch_bcc_gate_839d = {
+  name: "stream_fetch_bcc_gate_839d",
+  entryPhys: 0x1439d,
+  spans: [[0x1439d, 0x143a1]],
+  doc: "JMPI 桩 idx04：LDA ($00),y 后 BCC $83A6（C 清则跳过 $83A1 的取数段）。",
+};
+// $83A1（idx05）：流字节累加进 $0764,x，置 $0728,x bit3，INY CLC RTS。
+const pos_add764_flag8_83a1 = {
+  name: "pos_add764_flag8_83a1",
+  entryPhys: 0x143a1,
+  spans: [[0x143a1, 0x143b1]],
+  doc: "JMPI 桩 idx05：$0764,x += ($00),y；$0728,x|=#$08；尾 INY CLC RTS 属已证 " +
+       "inc_y_carry_ok_83b1（出 span）；$83A6 为 $839D BCC 的免取数入口。",
+};
+
 module.exports = makeDomain("entities",
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
    player_cmd_dispatch, object_script_engine, proximity_hit_detect,
@@ -717271,7 +717335,10 @@ module.exports = makeDomain("entities",
    slot_zero_rts_a416, obj_pair_probe_a41c, obj_flag_tramp_a463, slot_service_a470, sprite_merge_a580,
    cam_dist_gate_a597, slot_classifier_a5ee, pair_flag_sink_a797,
    flip_svc_b1f2, flip_reset_gate_b203, flip_toggle_b21a, flip_setter_net_b23c, neg16_29_b260, pair_diff_triplet_b272,
-   main_slot_scan_a1d3, stream_ptr_reload_84cd, mode3_sched_bf00],
+   main_slot_scan_a1d3, stream_ptr_reload_84cd, mode3_sched_bf00,
+   slot_flag_clamp_82cc, slot_hit_flags_82fe, stream_fetch_settail_8368,
+   stream_fetch_add754_836d, pos_delta_signed_8379, stream_fetch_bcc_gate_839d,
+   pos_add764_flag8_83a1],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -717416,6 +717483,13 @@ module.exports = makeDomain("entities",
     0x121d3: makeShell(()=>D.gen[0x121d3], 0x121d3, main_slot_scan_a1d3.spans, "__idio_a1d3"),
     0x144cd: makeShell(()=>D.gen[0x144cd], 0x144cd, stream_ptr_reload_84cd.spans, "__idio_84cd"),
     0x0bf00: makeShell(()=>D.gen[0x0bf00], 0x0bf00, mode3_sched_bf00.spans, "__idio_bf00"),
+    0x142cc: makeShell(()=>D.gen[0x142cc], 0x142cc, slot_flag_clamp_82cc.spans, "__idio_82cc"),
+    0x142fe: makeShell(()=>D.gen[0x142fe], 0x142fe, slot_hit_flags_82fe.spans, "__idio_82fe"),
+    0x14368: makeShell(()=>D.gen[0x14368], 0x14368, stream_fetch_settail_8368.spans, "__idio_8368"),
+    0x1436d: makeShell(()=>D.gen[0x1436d], 0x1436d, stream_fetch_add754_836d.spans, "__idio_836d"),
+    0x14379: makeShell(()=>D.gen[0x14379], 0x14379, pos_delta_signed_8379.spans, "__idio_8379"),
+    0x1439d: makeShell(()=>D.gen[0x1439d], 0x1439d, stream_fetch_bcc_gate_839d.spans, "__idio_839d"),
+    0x143a1: makeShell(()=>D.gen[0x143a1], 0x143a1, pos_add764_flag8_83a1.spans, "__idio_83a1"),
   });
 const D=module.exports;
 
@@ -717552,9 +717626,26 @@ const calibrated_wait_fe7b = {
   doc: "A 存 $13 后按高 4 位每轮 4×JSR $FE6D(Y=#$FA) 递减 #$10，再按低 4 位 Y=#$64 逐 1 递减 JSR $FE6D；两阶段校准延时。",
 };
 
+// $D039：主帧环（已证 $ED88 序列内 $EDC6）每帧 JSR 的帧相位服务。
+// INC $0660；与 $065F 奇偶相位不合 → RTS（五带热路径 9.4K 走此）。
+// $065F==0 → RTS。($065F&$7F)==1 时先做闸门：($00D3:$00D2) − #$00B0 有借位才继续。
+// 服务体：$065E<0 → 置 #$02；CMP #$03 不 BCC → 置 0；Y=($065F&$7F)*3+$065E，
+// A ← 表 $D092,y → $048F；INC $065E；$065F 正 → RTS，否则 $065E −= 2。
+// 表 $D092.. 与 $D094 的 RTS 字节重叠——span 排除 $D092/$D093 数据字节，
+// 只把 $D094 RTS 单独并入第二 span（首个双 span 冷/码混排例程）。
+const frame_phase_service_d039 = {
+  name: "frame_phase_service_d039",
+  entryPhys: 0x1d039,
+  spans: [[0x1d039, 0x1d092], [0x1d094, 0x1d095]],
+  doc: "帧相位服务：$0660 相位门（热路径 RTS）+ $065F/$00D2 双闸门 → $065E 钳位(0..2)，" +
+       "$048F ← 表 $D092,y（y=($065F&$7F)*3+$065E），$065E++/−2；" +
+       "表字节 $D092/$D093 出 span，$D094 RTS 单列第二 span。",
+};
+
 module.exports = makeDomain("timing",
   [wait_frame_ge1, wait_frame_ge2, delay_x_nop, delay_x_dex, wait_frame_ge1_ret, delay_calibrated,
-   wait_flag_f1_set, frame_tick_gate_ede9, main_frame_loop_ed88, pad_up_flip_eee4, frame_flag_latch_a530, calibrated_wait_fe7b],
+   wait_flag_f1_set, frame_tick_gate_ede9, main_frame_loop_ed88, pad_up_flip_eee4, frame_flag_latch_a530, calibrated_wait_fe7b,
+   frame_phase_service_d039],
   {
     0x1efd2: makeShell(()=>T.gen[0x1efd2], 0x1efd2, wait_frame_ge1.spans, "__idio_efd2"),
     0x1edd9: makeShell(()=>T.gen[0x1edd9], 0x1edd9, wait_frame_ge2.spans, "__idio_edd9"),
@@ -717568,6 +717659,7 @@ module.exports = makeDomain("timing",
     0x1eee4: makeShell(()=>T.gen[0x1eee4], 0x1eee4, pad_up_flip_eee4.spans, "__idio_eee4"),
     0x1a530: makeShell(()=>T.gen[0x1a530], 0x1a530, frame_flag_latch_a530.spans, "__idio_a530"),
     0x1fe7b: makeShell(()=>T.gen[0x1fe7b], 0x1fe7b, calibrated_wait_fe7b.spans, "__idio_fe7b"),
+    0x1d039: makeShell(()=>T.gen[0x1d039], 0x1d039, frame_phase_service_d039.spans, "__idio_d039"),
   });
 const T=module.exports;
 
@@ -717899,12 +717991,57 @@ const far_thunk_c00c = {
   doc: "far 调用跳板：JMP $FCB0（JSR $80b1/bank4 脚本站点击，15.7K 热）。",
 };
 
+
+// —— 41 批：bank2 / bank4 的 $8000 三跳板（far 包装与脚本 JSR 的固定落点）——
+// 两 bank 的 $8000/$8003/$8006 各是一条绝对 JMP（同逻辑址、不同 bank 各一体）。
+// JSR 静态调用点由 ROM 字节扫（tools/xrefs.js）权威计数。
+const bank2_tramp_stage_8000 = {
+  name: "bank2_tramp_stage_8000",
+  entryPhys: 0x08000,
+  spans: [[0x08000, 0x08003]],
+  doc: "bank2 跳板 #1：JMP $800E（舞台模式门）。JSR 调用点 7 处（含 far 包装），9.6K 热。",
+};
+const bank2_tramp_sched_8003 = {
+  name: "bank2_tramp_sched_8003",
+  entryPhys: 0x08003,
+  spans: [[0x08003, 0x08006]],
+  doc: "bank2 跳板 #2：JMP $AD00（已证 timer_clear_if_flag34_8 对象调度主环）。" +
+       "JSR 调用点 3 处（$FC3D/$FC5B/$FC7D，末者出自已证 far_wrap_bank2_8003），9.4K 热。",
+};
+const bank2_tramp_a800_8006 = {
+  name: "bank2_tramp_a800_8006",
+  entryPhys: 0x08006,
+  spans: [[0x08006, 0x08009]],
+  doc: "bank2 跳板 #3：JMP $A800（三连 JSR $A85E + $3A/$05B2 变更门）。" +
+       "JSR 调用点 2 处（$FC6E/$FC9B），9.4K 热。",
+};
+const bank4_tramp_scrolltick_8000 = {
+  name: "bank4_tramp_scrolltick_8000",
+  entryPhys: 0x10000,
+  spans: [[0x10000, 0x10003]],
+  doc: "bank4 跳板 #1：JMP $8020（已证 slot_scroll_tick_8020）。14.1K 热（全 PRG 第 3 热单点）。",
+};
+const bank4_tramp_scenegate_8003 = {
+  name: "bank4_tramp_scenegate_8003",
+  entryPhys: 0x10003,
+  spans: [[0x10003, 0x10006]],
+  doc: "bank4 跳板 #2：JMP $A1C8（已证 scenemode scene_gate_a1c8）。9.4K 热。",
+};
+const bank4_tramp_bec7_8006 = {
+  name: "bank4_tramp_bec7_8006",
+  entryPhys: 0x10006,
+  spans: [[0x10006, 0x10009]],
+  doc: "bank4 跳板 #3：JMP $BEC7（冷路径，五带 6 次）——补齐本 bank $8000 三跳板区。",
+};
+
 module.exports = makeDomain("banking", [far_rts_bridge, far_call_epilogue,
   far_wrap_bank5_8000_w7ff, far_wrap_bank5_8003, far_wrap_bank2_8000,
   far_wrap_bank4_8003, far_wrap_bank4_8006_x, far_wrap_bank2_8003,
   far_wrap_bank4_8000, far_wrap_bank2_8006, far_wrap_bank6_abb0,
   mmc3_commit_ec6c, far_vector_trampoline_8081, far_dispatch_8825,
-  mmc3_r6_latch4_fec4, mmc3_r6_latch2_gated_fefd, far_thunk_c00c],
+  mmc3_r6_latch4_fec4, mmc3_r6_latch2_gated_fefd, far_thunk_c00c,
+  bank2_tramp_stage_8000, bank2_tramp_sched_8003, bank2_tramp_a800_8006,
+  bank4_tramp_scrolltick_8000, bank4_tramp_scenegate_8003, bank4_tramp_bec7_8006],
   {
     0x1ff2d: makeShell(()=>BK.gen[0x1ff2d], 0x1ff2d, far_rts_bridge.spans, "__idio_ff2d"),
     0x1fc2f: makeShell(()=>BK.gen[0x1fc2f], 0x1fc2f, far_call_epilogue.spans, "__idio_fc2f"),
@@ -717923,6 +718060,12 @@ module.exports = makeDomain("banking", [far_rts_bridge, far_call_epilogue,
     0x1fec4: makeShell(()=>BK.gen[0x1fec4], 0x1fec4, mmc3_r6_latch4_fec4.spans, "__idio_fec4"),
     0x1fefd: makeShell(()=>BK.gen[0x1fefd], 0x1fefd, mmc3_r6_latch2_gated_fefd.spans, "__idio_fefd"),
     0x1c00c: makeShell(()=>BK.gen[0x1c00c], 0x1c00c, far_thunk_c00c.spans, "__idio_c00c"),
+    0x08000: makeShell(()=>BK.gen[0x08000], 0x08000, bank2_tramp_stage_8000.spans, "__idio_b2_8000"),
+    0x08003: makeShell(()=>BK.gen[0x08003], 0x08003, bank2_tramp_sched_8003.spans, "__idio_b2_8003"),
+    0x08006: makeShell(()=>BK.gen[0x08006], 0x08006, bank2_tramp_a800_8006.spans, "__idio_b2_8006"),
+    0x10000: makeShell(()=>BK.gen[0x10000], 0x10000, bank4_tramp_scrolltick_8000.spans, "__idio_b4_8000"),
+    0x10003: makeShell(()=>BK.gen[0x10003], 0x10003, bank4_tramp_scenegate_8003.spans, "__idio_b4_8003"),
+    0x10006: makeShell(()=>BK.gen[0x10006], 0x10006, bank4_tramp_bec7_8006.spans, "__idio_b4_8006"),
   });
 const BK=module.exports;
 
@@ -719470,11 +719613,24 @@ const scene_svc_rts_b914 = {
   doc: "场景模式服务链末端 RTS 汇集（$B8FA JMP 落点，高频热汇）。",
 };
 
+// —— 41 批：bank2 $800E 舞台模式门（bank2 跳板 #1 的正文，含 $8048 关断支）——
+// JSR $A073 后四条件串联门：$C1==#$11 / $3E 为负 / $4C&$C0==$C0 / $0420==0，
+// 任一门不过 → 落穿已证 $8058（slot_scan_8058）。全过且 $0643<$0F：$E8 |= 1；
+// $0643==0 时经跳板 $C006（JMP $FC20 far 往返）连发 #$00、#$52；INC $0643；RTS。
+// $0643>=$0F（$802D BCS）→ $8048：$E8 &= ~1；$04A5&$03==3 → 落穿已证 $8058，否则 RTS。
+const stage_gate_e8bit_800e = {
+  name: "stage_gate_e8bit_800e",
+  entryPhys: 0x0800e,
+  spans: [[0x0800e, 0x08058]],
+  doc: "四条件门（$C1=#$11/$3E 负/$4C&$C0=#$C0/$0420=0）→ $E8 bit0 置位+$0643 计数" +
+       "（为 0 时经 $C006 far 发 #$00/#$52）；$0643>=$0F → $E8 清 bit0；出口落穿已证 $8058。",
+};
+
 module.exports = makeDomain("scenemode",
   [scene_gate_ba70, xy_restore_bb46, scene_gate_bc14, xy_restore_bcc9,
    scene_gate_bd41, xy_restore_bd8d, scene_gate_a1c8,
    pace_gate_abb0, scene_svc_gate_b1b0, scene_svc_gate_b25c, scene_svc_gate_b375,
-   scene_svc_gate_b5af, scene_svc_gate_b7f5, scene_svc_gate_b8f3, scene_svc_rts_b914],
+   scene_svc_gate_b5af, scene_svc_gate_b7f5, scene_svc_gate_b8f3, scene_svc_rts_b914, stage_gate_e8bit_800e],
   {
     0x1ba70: makeShell(()=>SM.gen[0x1ba70], 0x1ba70, scene_gate_ba70.spans, "__idio_ba70"),
     0x1bb46: makeShell(()=>SM.gen[0x1bb46], 0x1bb46, xy_restore_bb46.spans, "__idio_bb46"),
@@ -719491,6 +719647,7 @@ module.exports = makeDomain("scenemode",
     0x1b7f5: makeShell(()=>SM.gen[0x1b7f5], 0x1b7f5, scene_svc_gate_b7f5.spans, "__idio_b7f5"),
     0x1b8f3: makeShell(()=>SM.gen[0x1b8f3], 0x1b8f3, scene_svc_gate_b8f3.spans, "__idio_b8f3"),
     0x1b914: makeShell(()=>SM.gen[0x1b914], 0x1b914, scene_svc_rts_b914.spans, "__idio_b914"),
+    0x0800e: makeShell(()=>SM.gen[0x0800e], 0x0800e, stage_gate_e8bit_800e.spans, "__idio_800e"),
   });
 const SM=module.exports;
 

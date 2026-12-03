@@ -130,11 +130,24 @@ const scene_svc_rts_b914 = {
   doc: "场景模式服务链末端 RTS 汇集（$B8FA JMP 落点，高频热汇）。",
 };
 
+// —— 41 批：bank2 $800E 舞台模式门（bank2 跳板 #1 的正文，含 $8048 关断支）——
+// JSR $A073 后四条件串联门：$C1==#$11 / $3E 为负 / $4C&$C0==$C0 / $0420==0，
+// 任一门不过 → 落穿已证 $8058（slot_scan_8058）。全过且 $0643<$0F：$E8 |= 1；
+// $0643==0 时经跳板 $C006（JMP $FC20 far 往返）连发 #$00、#$52；INC $0643；RTS。
+// $0643>=$0F（$802D BCS）→ $8048：$E8 &= ~1；$04A5&$03==3 → 落穿已证 $8058，否则 RTS。
+const stage_gate_e8bit_800e = {
+  name: "stage_gate_e8bit_800e",
+  entryPhys: 0x0800e,
+  spans: [[0x0800e, 0x08058]],
+  doc: "四条件门（$C1=#$11/$3E 负/$4C&$C0=#$C0/$0420=0）→ $E8 bit0 置位+$0643 计数" +
+       "（为 0 时经 $C006 far 发 #$00/#$52）；$0643>=$0F → $E8 清 bit0；出口落穿已证 $8058。",
+};
+
 module.exports = makeDomain("scenemode",
   [scene_gate_ba70, xy_restore_bb46, scene_gate_bc14, xy_restore_bcc9,
    scene_gate_bd41, xy_restore_bd8d, scene_gate_a1c8,
    pace_gate_abb0, scene_svc_gate_b1b0, scene_svc_gate_b25c, scene_svc_gate_b375,
-   scene_svc_gate_b5af, scene_svc_gate_b7f5, scene_svc_gate_b8f3, scene_svc_rts_b914],
+   scene_svc_gate_b5af, scene_svc_gate_b7f5, scene_svc_gate_b8f3, scene_svc_rts_b914, stage_gate_e8bit_800e],
   {
     0x1ba70: makeShell(()=>SM.gen[0x1ba70], 0x1ba70, scene_gate_ba70.spans, "__idio_ba70"),
     0x1bb46: makeShell(()=>SM.gen[0x1bb46], 0x1bb46, xy_restore_bb46.spans, "__idio_bb46"),
@@ -151,5 +164,6 @@ module.exports = makeDomain("scenemode",
     0x1b7f5: makeShell(()=>SM.gen[0x1b7f5], 0x1b7f5, scene_svc_gate_b7f5.spans, "__idio_b7f5"),
     0x1b8f3: makeShell(()=>SM.gen[0x1b8f3], 0x1b8f3, scene_svc_gate_b8f3.spans, "__idio_b8f3"),
     0x1b914: makeShell(()=>SM.gen[0x1b914], 0x1b914, scene_svc_rts_b914.spans, "__idio_b914"),
+    0x0800e: makeShell(()=>SM.gen[0x0800e], 0x0800e, stage_gate_e8bit_800e.spans, "__idio_800e"),
   });
 const SM=module.exports;

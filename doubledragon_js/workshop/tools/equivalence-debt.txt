@@ -758,4 +758,22 @@
 #   PROVEN mode3_sched_bf00              $BF00 phys$0bf00  idiom/entities.js
 #   PROVEN pad_select_service_98e4       $98E4 phys$198e4  idiom/input.js
 #   PROVEN far_thunk_c00c                $C00C phys$1c00c  idiom/banking.js
-DEBT REMAINING 9008-blocks PENDING-G2   # 已划掉 323 例程 + 355 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT，见上两段)（entities 120 + timing 11 + sprites 4 + math 4 + tables 3 + banking 14 + input 5 + ppu 15 + camera 10 + conditions 5 + interrupts 9 + attrstream 24 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 7，见上；分组按模块实测）
+# ---- G2 四十一批（2026-12-03，15 例程：bank5 $82CC/$82FE 槽旗标夹取 +
+#   已证 $8317 JMPI 跳表桩族 5 / bank2+bank4 $8000 三跳板 6 / bank2 $800E 舞台门 /
+#   bank7 $D039 帧相位服务（首个双 span 让位数据字节的例程），共划 65 块）----
+#   PROVEN slot_flag_clamp_82cc               $82CC   phys$142cc   idiom/entities.js
+#   PROVEN slot_hit_flags_82fe                $82FE   phys$142fe   idiom/entities.js
+#   PROVEN stream_fetch_settail_8368          $8368   phys$14368   idiom/entities.js
+#   PROVEN stream_fetch_add754_836d           $836D   phys$1436d   idiom/entities.js
+#   PROVEN pos_delta_signed_8379              $8379   phys$14379   idiom/entities.js
+#   PROVEN stream_fetch_bcc_gate_839d         $839D   phys$1439d   idiom/entities.js
+#   PROVEN pos_add764_flag8_83a1              $83A1   phys$143a1   idiom/entities.js
+#   PROVEN stage_gate_e8bit_800e              $800E   phys$800e    idiom/scenemode.js
+#   PROVEN bank2_tramp_stage_8000             $8000   phys$8000    idiom/banking.js
+#   PROVEN bank2_tramp_sched_8003             $8003   phys$8003    idiom/banking.js
+#   PROVEN bank2_tramp_a800_8006              $8006   phys$8006    idiom/banking.js
+#   PROVEN bank4_tramp_scrolltick_8000        $8000   phys$10000   idiom/banking.js
+#   PROVEN bank4_tramp_scenegate_8003         $8003   phys$10003   idiom/banking.js
+#   PROVEN bank4_tramp_bec7_8006              $8006   phys$10006   idiom/banking.js
+#   PROVEN frame_phase_service_d039           $D039   phys$1d039   idiom/timing.js
+DEBT REMAINING 8943-blocks PENDING-G2   # 已划掉 338 例程 + 355 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT，见上两段)（entities 148 + timing 13 + sprites 4 + math 4 + tables 3 + banking 23 + input 6 + ppu 17 + camera 15 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 16，见上；分组按模块实测）

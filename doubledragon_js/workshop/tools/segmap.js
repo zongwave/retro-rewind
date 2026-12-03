@@ -15,7 +15,10 @@ const minHeat=parseInt(opt("--min","200"),10);
 const TOP=parseInt(opt("--top","25"),10);
 const rI=args.indexOf("--range");
 const range=rI>=0?[parseInt(args[rI+1],16),parseInt(args[rI+2],16)]:[0,N-1];
-const files=args.filter((a,i)=>!a.startsWith("--")&&i!==args.length-1&&!(rI>=0&&i>rI&&i<rI+3));
+const optIdx=new Set();
+for(const nm of ["--cold","--min","--top"]){const i=args.indexOf(nm); if(i>=0){optIdx.add(i);optIdx.add(i+1);}}
+if(rI>=0) for(const d of [1,2,3]) optIdx.add(rI+d);
+const files=args.filter((a,i)=>!a.startsWith("--")&&!optIdx.has(i));
 if(!files.length) throw new Error("用法: segmap.js <hist.bin> [...] [--range lo hi] [--cold N] [--min N] [--top N]");
 const f64=p=>{const b=fs.readFileSync(p);return new Float64Array(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));};
 const h=f64(files[0]);
