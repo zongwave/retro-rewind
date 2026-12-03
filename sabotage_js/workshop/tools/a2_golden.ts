@@ -11,6 +11,7 @@ import { CPU6502, FLAVOR_6502 } from '@whscullin/cpu6502';
 import RAM from '../vendor/apple2js/js/ram';
 import Apple2IO from '../vendor/apple2js/js/apple2io';
 import fs from 'node:fs';
+import { loadTape } from './tape.js';
 
 const args = process.argv.slice(2);
 function arg(name: string, def: string): string {
@@ -21,6 +22,8 @@ const FRAMES = parseInt(arg('--frames', '120'), 10);
 const KEY = arg('--key', 'Y').charCodeAt(0);
 const JSON_ONLY = args.includes('--json');
 const COMPILED = args.includes('--compiled');
+const TAPE = arg('--tape', '');
+const tape = TAPE ? loadTape(TAPE) : null;
 const BIN = process.env.SABOTAGE_BIN || '/tmp/sabotage_zip/Sabotage';
 
 function log(...a: unknown[]) { if (!JSON_ONLY) console.error(...a); }
@@ -89,18 +92,32 @@ function hash(lo: number, hi: number) {
 const MAIN = 0x40b4;
 const KEYLOOP = 0x4044;
 let keyInjected = false;
+let restartKey = false;
 let frames = 0;
 const snaps: any[] = [];
 let steps = 0;
 try {
-  while (steps < 200_000_000) {
+  while (steps < 1_000_000_000) {
     const st = cpu.getState();
     if (st.pc === KEYLOOP && !keyInjected) {
       io.keyDown(KEY);
       keyInjected = true;
       log('inject key at cycles', st.cycles);
+    } else if (st.pc === KEYLOOP && tape && !restartKey) {
+      io.keyDown(0xd9);
+      restartKey = true;
     }
     if (st.pc === MAIN) {
+      if (restartKey) { io.keyUp(); restartKey = false; }
+      const ev: any = tape && tape.byFrame.get(frames);
+      if (ev) {
+        if (ev.key !== undefined) io.keyDown(ev.key);
+        if (ev.keyUp) io.keyUp();
+        if (ev.paddle0 !== undefined) io.paddle(0, ev.paddle0);
+        if (ev.paddle1 !== undefined) io.paddle(1, ev.paddle1);
+        if (ev.btn0 !== undefined) io.buttonDown(0, ev.btn0);
+        if (ev.btn1 !== undefined) io.buttonDown(1, ev.btn1);
+      }
       if (frames > 0) {
         snaps.push({
           frame: frames,

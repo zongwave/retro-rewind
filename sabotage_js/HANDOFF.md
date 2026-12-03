@@ -1,0 +1,121 @@
+# HANDOFF — Sabotage (Apple II, 1981) → JS
+
+## Current State
+
+- Repo: `/home/ft/wzong/workspace/src/games`
+- Remote: `git@github.com:zongwave/rom-rewind.git` (`main`)
+- Last Sabotage commit: `3719a97` — B1-B3 (golden baseline, Apple II+ bus, 6502→JS compiler)
+- B4 (input tapes, restart handling, 20k differential) is verified and committed next.
+- Work is tracked in this file (no update_plan tool in this environment).
+
+## Verified Results
+
+- Golden oracle: apple2js CPU + RAM + Apple2IO, headless, no video renderer.
+- Boot: image `[0x000..0x2FF]` → `$1D00`, `[0x300..]` → `$2000`, PC `$1D00`, SP `$FD`.
+- Boot reaches `$4000` in **68,855 steps / 273,746 cycles**.
+- 120-frame baseline: **0 mismatches**, interpreted and compiled.
+- Compiled mode erases all 48 code ranges (`6,796` bytes, `3,163` instructions) to `0xFF`; still **0 mismatches**.
+- 1,000-frame fuzz tape: **0 mismatches** compiled.
+- 20,000-frame fuzz tape: **0 mismatches** compiled (`frames compared: 20000 mismatched: 0`).
+- 20k golden trace: 20,000 frames, final PC `$40B4`, cycles `959,335,478`.
+
+## Key Files
+
+- `sabotage_js/workshop/tools/a2_golden.ts` — golden harness; supports `--compiled`, `--tape`, auto-Y restart.
+- `sabotage_js/workshop/tools/a2_xcheck.js` — frame differential; supports `--compiled`, `--tape`.
+- `sabotage_js/workshop/boards/sabotage/machine.js` — Apple II+ bus; `enableCompiled`, `eraseCode`, code-masked RAM hash.
+- `sabotage_js/workshop/tools/disasm6502.js` — own 6502 decoder.
+- `sabotage_js/workshop/tools/emit6502.js` — shared instruction emitter adapted from DD2.
+- `sabotage_js/workshop/tools/compile_sabotage.js` — image → per-instruction JS.
+- `sabotage_js/workshop/translated/layout.json` — 48 code ranges, 535 labels, main loop `$40B4`, key loop `$4044`.
+- `sabotage_js/workshop/gen/sabotage.prg.gen.js` — generated JS translation.
+- `sabotage_js/workshop/gen/sabotage.code.ranges.json` — erase ranges.
+- `sabotage_js/workshop/tools/tape.js` — deterministic fuzz tape generator/loader.
+
+## Important Decisions
+
+- Runtime never executes image code: compiled dispatch is keyed by CPU address; code bytes are erased on first `pc >= $4000` dispatch.
+- Golden `--compiled` masks erased code ranges in RAM hashes; our machine does the same via `codeMask`.
+- `machine.read(a, constVal)` returns the literal byte and skips RAM, preserving one bus cycle for erased code fetches.
+- RTS trailing dummy read uses `c.read(c.pc)`; value is discarded, so erased `0xFF` is harmless.
+- Tape events apply at `$40B4 MAIN` frame boundaries:
+  `{frame, key, keyUp, paddle0, paddle1, btn0, btn1}`.
+- When a tape is active and PC returns to `$4044` (game-over key loop), Y (`$D9`) is auto-injected, then released at next `MAIN`. Required for long tapes.
+
+## Immediate Next Steps
+
+1. Build `tools/coverage.js`:
+   - Run compiled machine from `$1D00`, mark every dispatched instruction address.
+   - Report per-range byte coverage and unhit ranges.
+   - Target ≥99% of the 6,796 code bytes.
+2. Add `machine.applyIdioms(mods)` modeled on DD2:
+   - Replace `M[entry]` with idiom function.
+   - Save original in `gen`.
+   - Mark spans proven.
+3. Build `sabotage_js/idiom/`:
+   - `shell.js`, `index.js`
+   - domains: `input`, `mainloop`, `gun`, `para`, `flier`, `bomb`, `shrapnel`, `score`, `sound`, `title`, `tables`
+   - Each routine: `{name, entry, spans, doc}`
+   - Validate collectively by running tapes with idioms applied and requiring 0 frame diffs.
+4. Data extraction (B6):
+   - Trace data reads to `$4000-$73FF` during long tapes.
+   - Extract only referenced non-code bytes into `gen/sabotage.data.gen.js`.
+   - Add machine mode that initializes RAM from this data map without the full image.
+   - Re-run differentials; must be 0 diff.
+5. Playable page (B7):
+   - `sabotage_js/index.html`
+   - Canvas 280×192 hi-res page 1, artifact color LUT.
+   - Keyboard D/F/space, paddle/mouse.
+   - Load only compiled JS + extracted data, no image.
+6. Docs/hygiene (B8):
+   - `sabotage_js/docs/LAYOUT.md` (self-written address map, soft switches, entity arrays, tables).
+   - Update `sabotage_js/README.md`.
+   - Ensure no binary/image/listing text committed.
+   - Update this HANDOFF.
+
+## Reference Commands
+
+```bash
+# compile
+cd sabotage_js/workshop
+SABOTAGE_BIN=/tmp/sabotage_zip/Sabotage node tools/compile_sabotage.js
+
+# 120-frame golden
+SABOTAGE_BIN=/tmp/sabotage_zip/Sabotage npx --yes tsx@4.23.15 tools/a2_golden.ts \
+  --frames 120 --out evidence/golden.trace.json
+
+# 120-frame differential
+SABOTAGE_BIN=/tmp/sabotage_zip/Sabotage node tools/a2_xcheck.js \
+  --frames 120 --golden evidence/golden.trace.json
+
+# compiled differential
+SABOTAGE_BIN=/tmp/sabotage_zip/Sabotage node tools/a2_xcheck.js \
+  --frames 120 --golden evidence/golden.compiled.trace.json --compiled
+
+# 20k compiled differential outer loop
+SABOTAGE_BIN=/tmp/sabotage_zip/Sabotage node tools/a2_xcheck.js \
+  --frames 20000 --golden evidence/golden.fuzz20k.trace.json \
+  --compiled --tape evidence/tape.fuzz20k.json
+
+# make fuzz tape
+node -e "const {makeTape}=require('./tools/tape.js');const fs=require('fs');\
+fs.writeFileSync('evidence/tape.fuzz20k.json',JSON.stringify(makeTape(20000,987654)))"
+```
+
+## Constraints / Hygiene
+
+- Image: `/tmp/sabotage_zip/Sabotage` (14,080 B, CRC32 `848128508`).
+- Listing text: `/tmp/sabotage_main.txt`; **do not commit listing text**.
+- `vendor/`, `node_modules/`, `evidence/*.json`, `gen/sabotage.listing.json` are gitignored.
+- Do not commit binaries or the 14KB image.
+- Use `apply_patch` for edits.
+- Root `HANDOFF.md` is DD2's; keep Sabotage handoff here.
+
+## Known Facts for Semantic Layer
+
+- Main loop `$40B4`; key loop `$4044`; cold init `$4000`; warm init `$400E`.
+- Hardware: KBD `$C000`, KBDSTRB `$C010`, SPKR `$C030`, TXTCLR `$C050`, TXTSET `$C051`, MIXCLR `$C052`, TXTPAGE1 `$C054`, HIRES `$C057`, BUTN0 `$C061`, PADDL0 `$C064`, PTRIG `$C070`.
+- Entity arrays: shells 8×9B `$42F4`; fliers 4×10B `$4344`; paras 8×5B `$4369`; shrapnel 14×12B; bombs 2×9B `$6B49`; ground height 40 cols `$43E5`.
+- Tables: `gun_addrs $46D5`, `hires_addr_hi $4D5E`, `lo $4E1E`, `xc_to_byte $4EDE`, `xc_to_pixel $4FF6`, `para_thresholds $440D`, `flier_thresholds $4413`, `sound_addrs $6D78`, `para_addrs $5B4A`, `flier_addrs $641F`, `text_line_addrs $71A3`.
+- Boot stub `$1D00-$1DB4` is code but not game logic; can be excluded from idiom layer.
+- Copy-protection routines `$1D1F`, `$428B`, `$4266` can be documented and deleted from the semantic layer.

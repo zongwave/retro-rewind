@@ -14,6 +14,7 @@ const fs = require("fs");
 const path = require("path");
 const { execFileSync } = require("child_process");
 const { SabotageMachine } = require("../boards/sabotage/machine.js");
+const { loadTape } = require("./tape.js");
 
 const args = process.argv.slice(2);
 function arg(name, def) { const i = args.indexOf(name); return i >= 0 && i + 1 < args.length ? args[i + 1] : def; }
@@ -23,11 +24,14 @@ const BIN = process.env.SABOTAGE_BIN || "/tmp/sabotage_zip/Sabotage";
 const GOLDEN = arg("--golden", "");
 const DUMP = arg("--dump-ram", "");
 const COMPILED = args.includes("--compiled");
+const TAPE = arg("--tape", "");
+const tape = TAPE ? loadTape(TAPE) : null;
 
 function runGolden() {
   const tool = path.join(__dirname, "a2_golden.ts");
   const out = execFileSync(
-    "npx", ["--yes", "tsx@4.23.15", tool, "--frames", String(FRAMES), "--key", String.fromCharCode(KEY), "--json"],
+    "npx", ["--yes", "tsx@4.23.15", tool, "--frames", String(FRAMES), "--key", String.fromCharCode(KEY), "--json",
+      ...(TAPE ? ["--tape", TAPE] : []), ...(COMPILED ? ["--compiled"] : [])],
     { cwd: path.join(__dirname, ".."), env: { ...process.env, SABOTAGE_BIN: BIN }, maxBuffer: 1 << 28 }
   );
   return JSON.parse(out.toString());
@@ -37,12 +41,23 @@ function runOurs(rom) {
   const m = new SabotageMachine(rom);
   if (COMPILED) m.enableCompiled(require("../gen/sabotage.prg.gen.js"));
   const MAIN = 0x40b4, KEYLOOP = 0x4044;
-  let injected = false, frames = 0, steps = 0;
+  let injected = false, restartKey = false, frames = 0, steps = 0;
   const snaps = [];
-  while (steps < 200_000_000) {
+  while (steps < 1_000_000_000) {
     const c = m.cpu;
     if (c.pc === KEYLOOP && !injected) { m.keyDown(KEY); injected = true; }
+    else if (c.pc === KEYLOOP && tape && !restartKey) { m.keyDown(0xd9); restartKey = true; }
     if (c.pc === MAIN) {
+      if (restartKey) { m.keyUp(); restartKey = false; }
+      const ev = tape && tape.byFrame.get(frames);
+      if (ev) {
+        if (ev.key !== undefined) m.keyDown(ev.key);
+        if (ev.keyUp) m.keyUp();
+        if (ev.paddle0 !== undefined) m.setPaddle(0, ev.paddle0);
+        if (ev.paddle1 !== undefined) m.setPaddle(1, ev.paddle1);
+        if (ev.btn0 !== undefined) m.buttonDown(0, ev.btn0);
+        if (ev.btn1 !== undefined) m.buttonDown(1, ev.btn1);
+      }
       if (frames > 0) snaps.push({ frame: frames, ...m.snapshot() });
       frames++;
       if (frames > FRAMES) break;
