@@ -1,19 +1,19 @@
 # rom-rewind
 
-**从原始二进制软件，到可读、可验证的现代源码。**
+把老游戏的源码从二进制重建出来：反汇编 NES / Apple II 程序，整理成 Basic Block 和带命名的
+Routine，改写成可读的 JavaScript。每改写一批都要对拍——同一份输入，参考模拟器（jsnes 跑原
+ROM）和重建 JS 各跑一遍，CPU/内存/Mapper/PPU/APU 状态和帧缓冲逐帧比对，差一帧或一个像素，
+这批就不入库。
 
-一个证据驱动、差分验证的经典游戏软件重构实验：只从软件留下的二进制与运行轨迹出发，
-重建出可读、可维护、且能**证明行为一致**的 JavaScript 源码——不是模拟器套壳，也不是玩法重写。
+双截龙 II 目前重写出 465 个例程（16 个模块域），每批入库前的验收：524,280 个指令级桩的
+状态对拍、1,844 个例程×状态黑盒对拍、五条回放带（启动 3,000 帧、脚本、fuzz、2×20,000 帧
+长跑）帧缓冲全部 0px、2,500 帧周期计数哨兵零漂移。剩余工作记在 DEBT 台账：最初 10,026 个
+未证块还剩 7,680，逐批划账；进度见根目录 [HANDOFF.md](HANDOFF.md)，闸门脚本在
+[`doubledragon_js/workshop/`](doubledragon_js/workshop/README.md)。
 
-核心循环：
-
-```text
-证据 → 行为假设 → 现代源码实现 → 差分验证 → 接受/否决 → 继续
-```
-
-逐层保留证据：机器码 → Basic Block → Routine → 语义模式 → 可读 JS。
-**可运行 ≠ 正确**——判据是确定性差分，不是"看起来对"。
-完整方法论与验证哲学见 [docs/METHOD.md](docs/METHOD.md)。
+运行时不加载、不执行任何 ROM 代码——程序逻辑全部是重写后的 JS；美术和数据是构建期从
+ROM 抽出的表，随源码入库。方法论（机器级重建、语义模式层、无 Oracle 时的证据边界）见
+[docs/METHOD.md](docs/METHOD.md)。
 
 ## 项目
 
@@ -34,9 +34,9 @@
 
 **[▶ 进入游戏](doubledragon_js/)** ｜ [项目 README](doubledragon_js/README.md)
 
-- **零 ROM 铁令**：运行时不加载、不执行任何 ROM 代码；美术/数据仅构建期抽取为 JS 表。
+- 运行时零 ROM：游戏逻辑全部为重写 JS；美术/数据构建期抽为 JS 表随仓库入库。
 - 自研 6502/Bus/2C02/APU/MMC3 验证环境，与 jsnes 跑原 ROM 逐帧比较 CPU/内存/Mapper/PPU/APU 状态与帧缓冲，**0px** 差异。
-- 逐指令编译产物之上叠加**语义模式层（Semantic Idiom Layer）**：对拍验证过的机器码模式表达为命名例程，452 例程 / 16 域持续扩充。
+- 逐指令编译产物之上叠加**语义模式层（Semantic Idiom Layer）**：对拍验证过的机器码模式表达为命名例程，465 例程 / 16 域持续扩充。
 - 取证/编译/对拍/fuzz 闸门全部在 [`doubledragon_js/workshop/`](doubledragon_js/workshop/README.md)。
 
 ### Sabotage · Apple II（🚧 待开工）
@@ -54,10 +54,10 @@
 
 ## 原则
 
-1. **Evidence First** — 先证据后解释；证据不足不把推测写成事实。
-2. **Differential Verification** — 新实现与原始行为尽可能自动差分（状态/帧缓冲/长跑 fuzz）。
-3. **No ROM Runtime** — 任何套壳都不算复刻（构建期抽资产除外）。
-4. **AI Is Not the Oracle** — AI 提出假设、生成代码；最终证明来自可重复执行的程序行为。
+1. 先有证据再下结论；证据不足的地方在台账和注释里标 PENDING，不把推测写成事实。
+2. 每批改写入不入库，由对拍脚本的输出决定（workshop/ 可复现），不靠肉眼看"像不像"。
+3. 运行时零 ROM：加载或执行原 ROM 代码的"复刻"一律不算；构建期抽美术/数据进 JS 表是唯一允许通道。
+4. AI 负责读反汇编、提出假设、写实现；判定交给可重复执行的差分测试。
 
 ## 运行
 
