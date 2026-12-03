@@ -2366,7 +2366,7 @@ const type4_offset_gate_8560 = {
 //    $B830-$B837(8B 0d×4 02×4，读 $B754/$B856 索引 $04A5&7)；
 //    $B8B5-$B941(140B 指针/字节簇：$B8B5 向量组读 $B55E、$B8EB 子表
 //    [40 40 40 80 80 40] 读 $B5A8、$B8F1 向量组读 $B63A；$B942 起指针表
-//    为 51 批既有提及，出 span)。$B998 表在本区读但实体在后续区(出 span)。
+//    为 51 批既有提及、55 批 TB942/POOL/TB998/VG 划账)。
 const pair_measure_setup_b54a = {
   name: "pair_measure_setup_b54a",
   entryPhys: 0x1354a,
@@ -2376,7 +2376,7 @@ const pair_measure_setup_b54a = {
       + "$047A,x==$FF→复位段；$C1,x==$0F→Y==0?复位:置标#$02；向量表 $B8B5[$C1,x*2]→$29/$2A；"
       + "$0448,x 非负→阈径；($0448,x&$7F)==2→$046A,x=#4∧$047A,x=#1∧JMP 尾 $B636；"
       + "否则 Y=表 $B64D[$0448,x&$7F]→$B586 中段续阈径：($04A5&7) vs ($29),X 借位→置标#$02、"
-      + "否则复位段置标#$1；$29=表 $B8EB[$0448,x&$7F](非负=0)与 $B998[$C1,x*2](出 span 表)16 位和→"
+      + "否则复位段置标#$1；$29=表 $B8EB[$0448,x&$7F](非负=0)与 $B998[$C1,x*2](55 批 TB998 划账)16 位和→"
       + "$2D/$2E；与伙伴 $0063,Y bit7 面向异或相等→$19=#$10、$0043,Y&$7F==$18→#$30、"
       + "$004A,Y 负→#$20/零；$C1,x∈[6,9)→$19>>1；$29/$2A+=$19($047A,x≠1 再+8)；$046A,x="
       + "($29),X 索引 ($04A5&7)；JSR class_adjust_sub_b653；尾 $047C,x=(表 $B8F1[$C1,x*2]),"
@@ -2440,6 +2440,21 @@ const timer_pair_gate_b83c = {
       + "($45,x==2?#$80:#$40)、$0468,x=0→SEC；$0460,x≠0：bit0 置→CLC 否则 $B885：$0373,x 负→"
       + "$B894，否则 $0468,x++<$16→SEC；$B894 收尾：$0460,x 负→$45,x=#1；$0466,x/$0460,x/$6C,x=0"
       + "→CLC。",
+};
+const prop_anchor_setup_bec7 = {
+  name: "prop_anchor_setup_bec7",
+  entryPhys: 0x13ec7,
+  spans: [[0x13ec7, 0x13fb5]],
+  doc: "prop 挂点装载(入口=bank4 首向量 log$8006=phys$10006 JMP $BEC7(bank4 头三向量 $8000/$8003/$8006)；"
+      + "静态调用点=已证 far_wrap_bank4_8006_x($FC61) 唯一 JSR(bank6 log$9384，宿主未证=bank6 $92F7-$98E3 "
+      + "热榜冷区)；predprobe fz-long 入口 4×(phys$10006@log$8006→phys$13ec7))：压 YX/$2B/$2C；Y=0 起扫 "
+      + "$003C 对状态表([$3C,Y]、[$3C,Y+1] 皆负=活跃)，命中类 $0361,Y&$7F∈{1,6,7} 跳过续扫；首查即负径 "
+      + "$0391/$0392→$94,X/$035B,X($9D,X=0)；活跃径 $0092/$009B/$0359,Y→$94,X/$9D,X/$035B,X。$2B=$10(x==0)"
+      + "/$28；三向锚段：$D1==0∧$D0<$40→正向；$0422==0∧$035B,X==0→($D1==2∧$D0<$A0?反向:正向)；否则记录 "
+      + "$2D/$2E=表 $BFB5[$0422*2](读 $BF48/$BF4D) 索引 ($035B,X*2) 16 位——负→正向，与相机 $D0/$D1 16 位"
+      + "比较 ≥→正向、<→反向。正向 $79,X=$D0+$2B∧$82,X=$D1+$1+进位；反向 $79,X=$D0−$2B∧$82,X=$D1。尾 "
+      + "txa+2→JSR 已证 script_fetch_85d3→$29/$2A→$AF,X/$B8,X∧$6A,X=1，出栈 YX/$2B/$2C RTS。fz-lg 首查负径"
+      + " 4/4、正段 4、$BF1b 分叉 x==0 1/x≠0 3。",
 };
 module.exports = makeDomain("entities",
 
@@ -2536,7 +2551,7 @@ module.exports = makeDomain("entities",
    pair_ready_gate_b36a, pair_slot_scan_b38f, pair_relay_b432, pair_relay_alt_b44c,
    pair_relay_tail_b478, cooldown_reload_b506, type4_offset_gate_8560,
    pair_measure_setup_b54a, class_adjust_sub_b653, pair_advance_gate_b697, pair_dist_gate_b6ae,
-   pair_conflict_gate_b6cc, engage_state_net_b716, timer_pair_gate_b83c],
+   pair_conflict_gate_b6cc, engage_state_net_b716, timer_pair_gate_b83c, prop_anchor_setup_bec7],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -2749,6 +2764,7 @@ module.exports = makeDomain("entities",
     0x136cc: makeShell(()=>D.gen[0x136cc], 0x136cc, pair_conflict_gate_b6cc.spans, "__idio_36cc"),
     0x13716: makeShell(()=>D.gen[0x13716], 0x13716, engage_state_net_b716.spans, "__idio_3716"),
     0x1383c: makeShell(()=>D.gen[0x1383c], 0x1383c, timer_pair_gate_b83c.spans, "__idio_383c"),
+    0x13ec7: makeShell(()=>D.gen[0x13ec7], 0x13ec7, prop_anchor_setup_bec7.spans, "__idio_3ec7"),
     0x0bf00: makeShell(()=>D.gen[0x0bf00], 0x0bf00, mode3_sched_bf00.spans, "__idio_bf00"),
     0x142cc: makeShell(()=>D.gen[0x142cc], 0x142cc, slot_flag_clamp_82cc.spans, "__idio_82cc"),
     0x142fe: makeShell(()=>D.gen[0x142fe], 0x142fe, slot_hit_flags_82fe.spans, "__idio_82fe"),

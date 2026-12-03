@@ -996,4 +996,24 @@
 #   STATIC-DATA TB64D      TBL      win$b64d 6B 3条   01 02 01 02 02 01 [读 $B583 索引 $0448,x&$7F(pair_measure_setup)]
 #   STATIC-DATA TB830      TBL      win$b830 8B 3条   0d×4 02×4 [读 $B754/$B856 索引 $04A5&7(engage_state_net/timer_pair_gate)]
 #   STATIC-DATA TB8B5      TBL      win$b8b5 140B     指针/字节簇 [$B8B5 向量组读 $B55E、$B8EB 子表(40 40 40 80 80 40)读 $B5A8、$B8F1 向量组读 $B63A；$B942 起指针表=51 批既有提及出 span]
-DEBT REMAINING 7063-blocks PENDING-G2   # 已划掉 495 例程 + 362 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表，见上)（entities 300 + timing 13 + sprites 4 + math 4 + tables 3 + banking 23 + input 6 + ppu 17 + camera 15 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 21，见上；分组按模块实测）
+# ---- 五十五批 PROVEN（bank4 phys$13942-$13fb4 收尾区：prop 挂点装载 1 例程 + 表/数据 6 段，划 91 块/195 指令）----
+#   prop_anchor_setup_bec7(238B/125 条：入口=bank4 首向量 log$8006=phys$10006 JMP $BEC7；静态调用点=已证
+#   far_wrap_bank4_8006_x($FC61) 唯一 JSR(bank6 log$9384，宿主未证=bank6 $92F7-$98E3 热榜冷区)；predprobe
+#   fz-long 入口 4×(phys$10006@log$8006→phys$13ec7)、尾 JSR 已证 $85D3 返 $BF9C 4×；三向锚段/记录比较详见
+#   idiom/entities.js doc)。表/数据划账 6 段：TB942 指针表 18W→POOL 型流池(读=已证 behav_typestream_load_
+#   b126 ($29),$046A,x + $82C5 第二读者注记)；TB998 向量组指针表 18W(读 $B55E(pair_measure_setup)→$2D/$2E)；
+#   VG 解引用区 [$B9BC,$BD5C)($($29),X 读 $B583(pair_measure_setup)；TB8EB 偏移上限 $40+TB998 最大项 $BD1C
+#   和=$BD5C 顶到 PR5C 表首字，边界闭合)；PR5C [$BD5C,$BEC6) 向量字表+记录池(读 $B496/$B49B(pair_relay_tail_
+#   b478 五十三批已证) 索引 $0422*2 有效 14W($BD5C-$BD77 全为区内指针)，二级解引用 ($2F),Y 索引 ($035B,x)*2
+#   取记录指针→4 字节记录 $B4B7-$B4CB→$0470/74/76/78,x；记录池 [$BD86,$BEC6) 落点自洽(表 14 项全落池内)；
+#   predprobe fz-long/lg/scr 0 转移=与中继链同款带内冷，非判死)；
+#   TBFB5 14W+记录区 $BFD1-$BFF9(读=本批 prop_anchor_setup $BF48/$BF4D，$0422*2/($035B,X*2) 索引)。
+#   区间 92 块一次划清(含 $BE4E 三十一批已划不重复，实划 91：例程 66 块/125 条、表组+AREA2 25 块/70 条)。
+#   PROVEN prop_anchor_setup_bec7           $BEC7       phys$13ec7           idiom/entities.js
+#   STATIC-DATA TB942      TBL      win$b942 36B 18W   指针→POOL [读 $B126(behav_typestream_load)+$82C5 第二读者；划块 0x13943]
+#   STATIC-DATA POOL966    TBL      win$b966 50B       型流字节池 [TB942 解引用 ($29),$046A,x(behav_typestream_load)；划块 0x13966/6f/77/80/92]
+#   STATIC-DATA TB998      TBL      win$b998 36B 18W   向量组指针 [读 $B55E(pair_measure_setup)→$2D/$2E；划块 0x13999]
+#   STATIC-DATA VG9BC      TBL      win$b9bc 970B      向量组解引用区 [$B9BC-$BD5C；($29),X 读 $B583(pair_measure_setup)；划块 0x139bc/0x13c5c]
+#   STATIC-DATA PR5C       TBL      win$bd5c 362B      向量字表14W+记录池 [$BD5C-$BD77 表体+[$BD86,$BEC6) 池 [读 $B496/$B49B(pair_relay_tail_b478) 索引 $0422*2，解引用 $B4A5/$B4B7-$B4CB；划 16 块，$BE4E 三十一批已划]
+#   STATIC-DATA TBFB5      TBL      win$bfb5 28B 14W   指针+记录区 $BFD1-$BFF9 [读 $BF48/$BF4D(prop_anchor_setup) 索引 $0422*2；blocks.json 该段无块]
+DEBT REMAINING 6972-blocks PENDING-G2   # 已划掉 496 例程 + 387 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块，见上)（entities 301 + timing 13 + sprites 4 + math 4 + tables 3 + banking 23 + input 6 + ppu 17 + camera 15 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 21，见上；分组按模块实测）
