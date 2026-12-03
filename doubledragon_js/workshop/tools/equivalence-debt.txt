@@ -808,4 +808,13 @@
 #   前驱探针实证入口=已证 bank2 调度段落穿 + JSR×4(bank6) + 已证 $8852/$85A6/$85E7 中段入。
 #   PROVEN slot_decay_tail_81ca               $81CA    phys$81ca    idiom/entities.js
 #   PROVEN slot_restart_tail_81f2             $81F2    phys$81f2    idiom/entities.js
-DEBT REMAINING 8726-blocks PENDING-G2   # 已划掉 362 例程 + 355 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT，见上两段)（entities 148 + timing 13 + sprites 4 + math 4 + tables 3 + banking 23 + input 6 + ppu 17 + camera 15 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 16，见上；分组按模块实测）
+# —— 第四十四批（2026-12-03）：bank2 $8343-$8417 槽初始化/服务尾块族，6 例程，共划 46 块。
+#   入口=已证 $80AD 派发 + 已证 $839D(bank5) 出 span 落穿 + $8317(bank2) 跳表；族内 JSR 全已证。
+#   存疑让位：$8370-$8396($837F 热链)前驱来源疑 bank5 已证区，tail_a span 止 $836F。
+#   PROVEN slot_init_tail_a_8343              $8343    phys$8343    idiom/entities.js
+#   PROVEN slot_service_tail_a_8366           $8366    phys$8366    idiom/entities.js
+#   PROVEN slot_timer_clear_8397              $8397    phys$8397    idiom/entities.js
+#   PROVEN slot_init_tail_b_83ad              $83AD    phys$83ad    idiom/entities.js
+#   PROVEN slot_init_tail_b_cold_83de         $83DE    phys$83de    idiom/entities.js
+#   PROVEN slot_service_tail_c_840e           $840E    phys$840e    idiom/entities.js
+DEBT REMAINING 8680-blocks PENDING-G2   # 已划掉 368 例程 + 355 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT，见上两段)（entities 148 + timing 13 + sprites 4 + math 4 + tables 3 + banking 23 + input 6 + ppu 17 + camera 15 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 16，见上；分组按模块实测）

@@ -717452,6 +717452,57 @@ const slot_restart_tail_81f2 = {
        "表 $8240-$825B 出 span（前驱实证 $8241/$8244 表址被执行，勿划数据）。",
 };
 
+
+// —— 第四十四批（2026-12-03）：bank2 $8343-$8417 槽初始化/服务尾块族 7 例程。
+// 前驱探针实证：$8343/$8366 族入口=已证 $80AD(slot_animator_jmpi_80ad) 派发；
+// $837F/$8397 为热内联块（$837F←$833D 址、$8396 链）；$83AD 入口=已证
+// stream_fetch_bcc_gate_839d(bank5) 出 span 落穿（transition $83AC→$83AE 实证）。
+// 族内 JSR 全已证（$A026/$A056/$A060/$9DE5/$9E38/$9DFD/$C006）。
+const slot_init_tail_a_8343 = {
+  name: "slot_init_tail_a_8343",
+  entryPhys: 0x08343,
+  spans: [[0x08343, 0x08366]],
+  doc: "槽初始化 A 版：BMI 门(冷)→JSR 已证 $A026；$0316,x=0/$0325,x=#$09/$C7,x=#$05；" +
+       "$4A,x|=#$80；JSR $C006 far #$1D。入口=已证 $80AD 派发；尾入 $8366。",
+};
+// 注：$8370-$8396 段（$837F 链）前驱来源疑为 bank5 已证区派发（窗口混读），
+// 本批 tail_a span 止 $836F 让位该段，待后批 predprobe 定窗再勘。
+const slot_service_tail_a_8366 = {
+  name: "slot_service_tail_a_8366",
+  entryPhys: 0x08366,
+  spans: [[0x08366, 0x0836f]],
+  doc: "服务尾 A 版：JSR 已证 $9DE5/$A060/$9DFD + RTS。入口=已证 $80AD 派发 + 落穿。",
+};
+const slot_timer_clear_8397 = {
+  name: "slot_timer_clear_8397",
+  entryPhys: 0x08397,
+  spans: [[0x08397, 0x083ad]],
+  doc: "DEC $55,x 归零→$0316,x=0；JSR 已证 $9DE5/$A060/$9E38/$9DFD RTS；" +
+       "RTS 出 span 落穿 $83AD（RTS 与 PC 无关，透明语义一致，前驱实证 932 次）。" +
+       "注意与 bank5 已证 stream_fetch_bcc_gate_839d($1439D) 仅逻辑址同名，非孪生。",
+};
+const slot_init_tail_b_83ad = {
+  name: "slot_init_tail_b_83ad",
+  entryPhys: 0x083ad,
+  spans: [[0x083ad, 0x083de]],
+  doc: "槽初始化 B 版：BMI 门(冷)→JSR 已证 $A026；$0316,x=#$04/$0325,x=#$09/" +
+       "$C7,x=#$05；$4A,x|=#$80；JSR $C006 far #$1D；X<2 且 $030F,x==0 → $0316,x=0。" +
+       "入口=已证 $839D(bank5) 出 span 落穿 + BMI 落点 $83DE(出 span 冷尾)。",
+};
+const slot_init_tail_b_cold_83de = {
+  name: "slot_init_tail_b_cold_83de",
+  entryPhys: 0x083de,
+  spans: [[0x083de, 0x083e8]],
+  doc: "B 版冷尾：JSR 已证 $9DE5/$A060 + RTS(出 span 入 $83E4 已证孪生覆盖区外)。" +
+       "入口=已证 $83AD BMI 落点（五带冷）+ $83DB 落穿。",
+};
+const slot_service_tail_c_840e = {
+  name: "slot_service_tail_c_840e",
+  entryPhys: 0x0840e,
+  spans: [[0x0840e, 0x08417]],
+  doc: "服务尾 C 版：JSR 已证 $9DE5/$9E38/$9DFD + RTS（五带冷，$8317 跳表目标）。",
+};
+
 module.exports = makeDomain("entities",
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
    player_cmd_dispatch, object_script_engine, proximity_hit_detect,
@@ -717507,7 +717558,9 @@ module.exports = makeDomain("entities",
    slot_reset_deactivate_a026, slot_dir_from_shadow_a03e, slot_dir_flip_a04c,
    player_slot_gate_read_a056, player_slot_gate_clamp_a060,
    script_stream_loader_a073,
-   slot_decay_tail_81ca, slot_restart_tail_81f2],
+   slot_decay_tail_81ca, slot_restart_tail_81f2,
+   slot_init_tail_a_8343, slot_service_tail_a_8366, slot_timer_clear_8397,
+   slot_init_tail_b_83ad, slot_init_tail_b_cold_83de, slot_service_tail_c_840e],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -717678,6 +717731,12 @@ module.exports = makeDomain("entities",
     0x0a073: makeShell(()=>D.gen[0x0a073], 0x0a073, script_stream_loader_a073.spans, "__idio_a073"),
     0x081ca: makeShell(()=>D.gen[0x081ca], 0x081ca, slot_decay_tail_81ca.spans, "__idio_81ca"),
     0x081f2: makeShell(()=>D.gen[0x081f2], 0x081f2, slot_restart_tail_81f2.spans, "__idio_81f2"),
+    0x08343: makeShell(()=>D.gen[0x08343], 0x08343, slot_init_tail_a_8343.spans, "__idio_8343"),
+    0x08366: makeShell(()=>D.gen[0x08366], 0x08366, slot_service_tail_a_8366.spans, "__idio_8366"),
+    0x08397: makeShell(()=>D.gen[0x08397], 0x08397, slot_timer_clear_8397.spans, "__idio_8397"),
+    0x083ad: makeShell(()=>D.gen[0x083ad], 0x083ad, slot_init_tail_b_83ad.spans, "__idio_83ad"),
+    0x083de: makeShell(()=>D.gen[0x083de], 0x083de, slot_init_tail_b_cold_83de.spans, "__idio_83de"),
+    0x0840e: makeShell(()=>D.gen[0x0840e], 0x0840e, slot_service_tail_c_840e.spans, "__idio_840e"),
   });
 const D=module.exports;
 
