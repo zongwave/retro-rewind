@@ -24,6 +24,10 @@ const JSON_ONLY = args.includes('--json');
 const COMPILED = args.includes('--compiled');
 const TAPE = arg('--tape', '');
 const tape = TAPE ? loadTape(TAPE) : null;
+const INJECT = arg('--inject', '');
+const inject = INJECT ? JSON.parse(fs.readFileSync(INJECT, 'utf8')) : null;
+const injectByFrame = new Map<number, any[]>();
+if (inject) for (const e of inject.events) injectByFrame.set(e.frame, e.writes);
 const BIN = process.env.SABOTAGE_BIN || '/tmp/sabotage_zip/Sabotage';
 
 function log(...a: unknown[]) { if (!JSON_ONLY) console.error(...a); }
@@ -118,6 +122,8 @@ try {
         if (ev.btn0 !== undefined) io.buttonDown(0, ev.btn0);
         if (ev.btn1 !== undefined) io.buttonDown(1, ev.btn1);
       }
+      const writes = injectByFrame.get(frames);
+      if (writes) for (const w of writes) ram.write(w.addr >> 8, w.addr & 0xff, w.value);
       if (frames > 0) {
         snaps.push({
           frame: frames,

@@ -4,8 +4,8 @@
 
 - Repo: `/home/ft/wzong/workspace/src/games`
 - Remote: `git@github.com:zongwave/rom-rewind.git` (`main`)
-- Last Sabotage commit: `3719a97` — B1-B3 (golden baseline, Apple II+ bus, 6502→JS compiler)
-- B4 (input tapes, restart handling, 20k differential) is verified and committed next.
+- Last Sabotage commit: `7ded0e5` — B4 (deterministic input tapes, restart handling, 20k-frame differential, 0 mismatch).
+- B5 (paddle semantics, coverage/data-ref tooling, survival tape generator) is verified.
 - Work is tracked in this file (no update_plan tool in this environment).
 
 ## Verified Results
@@ -16,8 +16,10 @@
 - 120-frame baseline: **0 mismatches**, interpreted and compiled.
 - Compiled mode erases all 48 code ranges (`6,796` bytes, `3,163` instructions) to `0xFF`; still **0 mismatches**.
 - 1,000-frame fuzz tape: **0 mismatches** compiled.
-- 20,000-frame fuzz tape: **0 mismatches** compiled (`frames compared: 20000 mismatched: 0`).
-- 20k golden trace: 20,000 frames, final PC `$40B4`, cycles `959,335,478`.
+- 20,000-frame fuzz tape (normalized 0..1 paddles): **0 mismatches** compiled (`frames compared: 20000 mismatched: 0`).
+- 20k golden trace: 20,000 frames, 305,682,277 steps, final PC `$40B4`.
+- fuzz20k code coverage: **6,048/6,796 bytes (88.99%)**, 2,825 dispatched addresses.
+- data-ref trace: 4,922 distinct non-code bytes, 0 bytes inside compiled code ranges.
 
 ## Key Files
 
@@ -31,6 +33,8 @@
 - `sabotage_js/workshop/gen/sabotage.prg.gen.js` — generated JS translation.
 - `sabotage_js/workshop/gen/sabotage.code.ranges.json` — erase ranges.
 - `sabotage_js/workshop/tools/tape.js` — deterministic fuzz tape generator/loader.
+- `sabotage_js/workshop/tools/coverage.js` — code coverage + data-ref tracing (`--tape`, `--inject`, `--data-out`).
+- `sabotage_js/workshop/tools/make_survival_tape.js` — deterministic aim/fire tape generator.
 
 ## Important Decisions
 
@@ -40,14 +44,12 @@
 - RTS trailing dummy read uses `c.read(c.pc)`; value is discarded, so erased `0xFF` is harmless.
 - Tape events apply at `$40B4 MAIN` frame boundaries:
   `{frame, key, keyUp, paddle0, paddle1, btn0, btn1}`.
+- Paddles use apple2js normalized `0..1` floats; `setPaddle` must not truncate.
 - When a tape is active and PC returns to `$4044` (game-over key loop), Y (`$D9`) is auto-injected, then released at next `MAIN`. Required for long tapes.
 
 ## Immediate Next Steps
 
-1. Build `tools/coverage.js`:
-   - Run compiled machine from `$1D00`, mark every dispatched instruction address.
-   - Report per-range byte coverage and unhit ranges.
-   - Target ≥99% of the 6,796 code bytes.
+1. Reach bomber/bomb/sabotage/shrapnel paths and push coverage to ≥99%.
 2. Add `machine.applyIdioms(mods)` modeled on DD2:
    - Replace `M[entry]` with idiom function.
    - Save original in `gen`.
@@ -57,17 +59,17 @@
    - domains: `input`, `mainloop`, `gun`, `para`, `flier`, `bomb`, `shrapnel`, `score`, `sound`, `title`, `tables`
    - Each routine: `{name, entry, spans, doc}`
    - Validate collectively by running tapes with idioms applied and requiring 0 frame diffs.
-4. Data extraction (B6):
+4. Data extraction (B7):
    - Trace data reads to `$4000-$73FF` during long tapes.
    - Extract only referenced non-code bytes into `gen/sabotage.data.gen.js`.
    - Add machine mode that initializes RAM from this data map without the full image.
    - Re-run differentials; must be 0 diff.
-5. Playable page (B7):
+5. Playable page (B8):
    - `sabotage_js/index.html`
    - Canvas 280×192 hi-res page 1, artifact color LUT.
    - Keyboard D/F/space, paddle/mouse.
    - Load only compiled JS + extracted data, no image.
-6. Docs/hygiene (B8):
+6. Docs/hygiene (B9):
    - `sabotage_js/docs/LAYOUT.md` (self-written address map, soft switches, entity arrays, tables).
    - Update `sabotage_js/README.md`.
    - Ensure no binary/image/listing text committed.
@@ -94,12 +96,12 @@ SABOTAGE_BIN=/tmp/sabotage_zip/Sabotage node tools/a2_xcheck.js \
 
 # 20k compiled differential outer loop
 SABOTAGE_BIN=/tmp/sabotage_zip/Sabotage node tools/a2_xcheck.js \
-  --frames 20000 --golden evidence/golden.fuzz20k.trace.json \
-  --compiled --tape evidence/tape.fuzz20k.json
+  --frames 20000 --golden evidence/golden.fuzz20000.trace.json \
+  --compiled --tape evidence/tape.fuzz20000.json
 
 # make fuzz tape
 node -e "const {makeTape}=require('./tools/tape.js');const fs=require('fs');\
-fs.writeFileSync('evidence/tape.fuzz20k.json',JSON.stringify(makeTape(20000,987654)))"
+fs.writeFileSync('evidence/tape.fuzz20000.json',JSON.stringify(makeTape(20000,987654)))"
 ```
 
 ## Constraints / Hygiene

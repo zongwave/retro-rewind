@@ -9,7 +9,8 @@ function lcg(seed) {
 function makeTape(frames, seed = 1, opts = {}) {
   const rnd = lcg(seed);
   const events = [];
-  let paddle0 = 24, paddle1 = 24;
+  // apple2js paddles are normalized 0..1 floats (delta < paddle * 2756).
+  let paddle0 = 0.5, paddle1 = 0.5;
   for (let f = 0; f < frames; f++) {
     const ev = { frame: f };
     if (f % 7 === 0) {
@@ -20,8 +21,8 @@ function makeTape(frames, seed = 1, opts = {}) {
       if (ev.key !== undefined) events.push({ frame: f + 1, keyUp: true });
     }
     if (f % 23 === 0) {
-      paddle0 = Math.floor(rnd() * 49);
-      paddle1 = Math.floor(rnd() * 49);
+      paddle0 = rnd();
+      paddle1 = rnd();
       ev.paddle0 = paddle0;
       ev.paddle1 = paddle1;
     }

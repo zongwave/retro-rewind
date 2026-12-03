@@ -26,12 +26,16 @@ const DUMP = arg("--dump-ram", "");
 const COMPILED = args.includes("--compiled");
 const TAPE = arg("--tape", "");
 const tape = TAPE ? loadTape(TAPE) : null;
+const INJECT = arg("--inject", "");
+const inject = INJECT ? JSON.parse(fs.readFileSync(INJECT, "utf8")) : null;
+const injectByFrame = new Map();
+if (inject) for (const e of inject.events) injectByFrame.set(e.frame, e.writes);
 
 function runGolden() {
   const tool = path.join(__dirname, "a2_golden.ts");
   const out = execFileSync(
     "npx", ["--yes", "tsx@4.23.15", tool, "--frames", String(FRAMES), "--key", String.fromCharCode(KEY), "--json",
-      ...(TAPE ? ["--tape", TAPE] : []), ...(COMPILED ? ["--compiled"] : [])],
+      ...(TAPE ? ["--tape", TAPE] : []), ...(INJECT ? ["--inject", INJECT] : []), ...(COMPILED ? ["--compiled"] : [])],
     { cwd: path.join(__dirname, ".."), env: { ...process.env, SABOTAGE_BIN: BIN }, maxBuffer: 1 << 28 }
   );
   return JSON.parse(out.toString());
@@ -58,6 +62,8 @@ function runOurs(rom) {
         if (ev.btn0 !== undefined) m.buttonDown(0, ev.btn0);
         if (ev.btn1 !== undefined) m.buttonDown(1, ev.btn1);
       }
+      const writes = injectByFrame.get(frames);
+      if (writes) for (const w of writes) m.ram[w.addr] = w.value;
       if (frames > 0) snaps.push({ frame: frames, ...m.snapshot() });
       frames++;
       if (frames > FRAMES) break;

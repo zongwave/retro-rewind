@@ -131,7 +131,7 @@ class SabotageMachine {
   // ---- input -------------------------------------------------------------
   keyDown(ascii) { this.key = (ascii | 0x80) & 0xff; this.keyLatched = true; }
   keyUp() { this.keyLatched = false; }
-  setPaddle(i, v) { this.paddle[i] = v & 0xff; }
+  setPaddle(i, v) { this.paddle[i] = v; }
   buttonDown(i, state = true) { this.button[i] = state; }
 
   // ---- compiled execution ------------------------------------------------
