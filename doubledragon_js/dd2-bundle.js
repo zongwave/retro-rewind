@@ -717595,6 +717595,108 @@ const spawn_record_clear_8179 = {
        "落穿已证 noop_rts_8195。入口=派发体 $8059/$8063 JSR。",
 };
 
+
+// —— 第四十六批（2026-12-03）：bank6 $842B-$86DE 槽目标派发/分类族 15 例程。
+// predprobe(phys 窗 $18420-$186e0, fuzz_long 2 万帧)：外部入口仅三条——
+// $8172(1381)/$8183(277)→$842B；$8081 JMPI 落点→$86DF(已证 slot_script_index_86df)。
+// 数据表穿插让位：$84C0-$84C5(类型值表，$84A0 LDA $84C0,x 消费)/$851C-$853B(记录型折算表)
+// /$8618-$8629(类型掩码表)/$8663-$867A(四元参数表)。勘误：$18588(LDA#0 操作数字节，
+// transition $18587→$18589 实证执行)与 $1867E(LDX $59,y 指令首字节)的旧 STATIC-DATA
+// 判定系字节误判，本批例程化覆盖不重复记账。
+// 注意：本区 JSR $81CA 落 bank6 dock phys$181ca（未证区，透明续跑）——43 批曾把
+// bank6 侧 JSR 站点记为 bank2 $081ca 例程入口，归属待用修复版 predprobe 双窗复审。
+const slot_target_gate_842b = {
+  name: "slot_target_gate_842b",
+  entryPhys: 0x1842b,
+  spans: [[0x1842b, 0x18435]],
+  doc: "槽目标头：($042E,x&$C0)!=0→$8435 类型检查；否则 JMP $84B7 活跃门(1494 次)。入口=bank6 $8172/$8183+已证 $8422 落穿。",
+};
+const slot_type_check_8435 = {
+  name: "slot_type_check_8435",
+  entryPhys: 0x18435,
+  spans: [[0x18435, 0x1845c]],
+  doc: "目标类型检查：($042E,x&$C0)!=$C0→$845C 选择链；==$C0 且 $042C,x∈{5,1} 或 $43,x&$7F≠0 时走 $844C(停用：$43,x=#$06/$030F,x=0+RTS) 或 $8456(#$08+JSR bank6-$81CA+RTS)。",
+};
+const slot_selector_a_845c = {
+  name: "slot_selector_a_845c",
+  entryPhys: 0x1845c,
+  spans: [[0x1845c, 0x184b7]],
+  doc: "目标选择链：ASL 分支两变体；JSR $84C6/$8587/$853C/$8564 分类，CS 即采纳 Y=#$11/$2F/$30/$31/$33；" +
+       "$0446,x 负再按型($0F&==4→#$42)查表 $84C0,x(出span)定 Y=#$42/$43/$45/$2D；尾 $84AD LDX $3B+$84AF STY $43,x/$0430,x=#$05+RTS。入口=类型检查 BNE。",
+};
+const slot_active_gate_84b7 = {
+  name: "slot_active_gate_84b7",
+  entryPhys: 0x184b7,
+  spans: [[0x184b7, 0x184c0]],
+  doc: "活跃门：$042C,x==0→RTS；否则 JSR $85AA 交战判定。入口=头部 JMP(1494 次)。",
+};
+const slot_classify_lo_84c6 = {
+  name: "slot_classify_lo_84c6",
+  entryPhys: 0x184c6,
+  spans: [[0x184c6, 0x1851c]],
+  doc: "目标分类(宽松)：$0446,x 负→SEC 出；$19=4..0 环：JSR $85F9 候选门→$0043,y&$7F==$65 且 $00BF,y≠#$18 且 $004A,y&$20==0→JSR $8648(参数 4/5)距离测，命中写 $044A,x=Y/$0446,x=表 $851C($00BF,y)(出span)+SEC；否则 $19+1 回环(≤7) CLC 出。表 $851C-$853B 出 span。",
+};
+const slot_classify_mid_853c = {
+  name: "slot_classify_mid_853c",
+  entryPhys: 0x1853c,
+  spans: [[0x1853c, 0x18564]],
+  doc: "目标分类(敌型16-18)：$0446,x 负→CLC；$19=0..3 环 JSR $85F9+$862A+$8648(1)，全过→SEC 出。",
+};
+const slot_classify_any_8564 = {
+  name: "slot_classify_any_8564",
+  entryPhys: 0x18564,
+  spans: [[0x18564, 0x18587]],
+  doc: "目标分类(敌型$12)：$19=0..3 环 JSR $85F9+$863B+$8648(0)，全过→SEC 出。",
+};
+const slot_classify_hi_8587 = {
+  name: "slot_classify_hi_8587",
+  entryPhys: 0x18587,
+  spans: [[0x18587, 0x185aa]],
+  doc: "目标分类(敌型16-18,参数2)：$19=0..3 环 JSR $85F9+$862A+$8648(2)，全过→SEC 出。入口=选择链 JSR(66 次)。",
+};
+const slot_engage_85aa = {
+  name: "slot_engage_85aa",
+  entryPhys: 0x185aa,
+  spans: [[0x185aa, 0x185f9]],
+  doc: "交战判定：$042C,x∈{1,5}→CLC；$0446,x 负→CLC；$19=2..3 环 JSR $85F9→$004A,y 负跳过→$0043,y&$7F==#$19 跳过→JSR $860A 型掩码==0 跳过→JSR $862A→JSR $8648(3)，全过：$43,x=#$4E/$044A,x=$19+SEC；穷尽 CLC。",
+};
+const record_owner_gate_85f9 = {
+  name: "record_owner_gate_85f9",
+  entryPhys: 0x185f9,
+  spans: [[0x185f9, 0x1860a]],
+  doc: "候选记录门：Y==$3B(本槽)→SEC；($003C,y&$C0)==$80→SEC；否则 CLC。全族热子程(1569 次)。",
+};
+const record_type_mask_860a = {
+  name: "record_type_mask_860a",
+  entryPhys: 0x1860a,
+  spans: [[0x1860a, 0x18618]],
+  doc: "记录类型掩码查表：X=($00BF,y&$1F)；A=表 $8618,x(出span)；恢复 X=$3B；AND#$FF。",
+};
+const record_id_16_18_862a = {
+  name: "record_id_16_18_862a",
+  entryPhys: 0x1862a,
+  spans: [[0x1862a, 0x1863b]],
+  doc: "记录 ID 区间测：($0043,y&$7F)∈[#$16,#$19)→SEC 否则 CLC。",
+};
+const record_id_12_863b = {
+  name: "record_id_12_863b",
+  entryPhys: 0x1863b,
+  spans: [[0x1863b, 0x18648]],
+  doc: "记录 ID==$12 测：等→SEC 否则 CLC。",
+};
+const quad_params_load_8648 = {
+  name: "quad_params_load_8648",
+  entryPhys: 0x18648,
+  spans: [[0x18648, 0x18663]],
+  doc: "四元参数装载：Y=4*A；$1A/$1B/$1C/$1D←表 $8663+Y 四字节(出span)；JSR $867B 距离测；CS=命中。",
+};
+const pair_dist_gate_867b = {
+  name: "pair_dist_gate_867b",
+  entryPhys: 0x1867b,
+  spans: [[0x1867b, 0x186df]],
+  doc: "成对距离/方位测：$B6,x vs $00B6,$59y 与 $AD 对相等门槛→JSR $8715(出span)；$92/$9B-$0092/$009B 差入 $29/$2A，$29<$1B；($63,x^$1C) 符号决定 Δ$77/$80 减法方向，与 $1A/$1B 阈比→C=命中(SEC)/不中(CLC)。",
+};
+
 module.exports = makeDomain("entities",
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
    player_cmd_dispatch, object_script_engine, proximity_hit_detect,
@@ -717656,7 +717758,12 @@ module.exports = makeDomain("entities",
    spawn_gate_trampoline_8000, spawn_dispatch_8026, spawn_record_load_80ac,
    spawn_priority_scan_80c9, spawn_record_commit_80f6, spawn_record_skip_810e,
    spawn_record_init_8116, spawn_audio_halt_8167, spawn_exit_restore_816c,
-   spawn_record_clear_8179],
+   spawn_record_clear_8179,
+   slot_target_gate_842b, slot_type_check_8435, slot_selector_a_845c,
+   slot_active_gate_84b7, slot_classify_lo_84c6, slot_classify_mid_853c,
+   slot_classify_any_8564, slot_classify_hi_8587, slot_engage_85aa,
+   record_owner_gate_85f9, record_type_mask_860a, record_id_16_18_862a,
+   record_id_12_863b, quad_params_load_8648, pair_dist_gate_867b],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -717843,6 +717950,21 @@ module.exports = makeDomain("entities",
     0x14167: makeShell(()=>D.gen[0x14167], 0x14167, spawn_audio_halt_8167.spans, "__idio_8167"),
     0x1416c: makeShell(()=>D.gen[0x1416c], 0x1416c, spawn_exit_restore_816c.spans, "__idio_816c"),
     0x14179: makeShell(()=>D.gen[0x14179], 0x14179, spawn_record_clear_8179.spans, "__idio_8179"),
+    0x1842b: makeShell(()=>D.gen[0x1842b], 0x1842b, slot_target_gate_842b.spans, "__idio_842b"),
+    0x18435: makeShell(()=>D.gen[0x18435], 0x18435, slot_type_check_8435.spans, "__idio_8435"),
+    0x1845c: makeShell(()=>D.gen[0x1845c], 0x1845c, slot_selector_a_845c.spans, "__idio_845c"),
+    0x184b7: makeShell(()=>D.gen[0x184b7], 0x184b7, slot_active_gate_84b7.spans, "__idio_84b7"),
+    0x184c6: makeShell(()=>D.gen[0x184c6], 0x184c6, slot_classify_lo_84c6.spans, "__idio_84c6"),
+    0x1853c: makeShell(()=>D.gen[0x1853c], 0x1853c, slot_classify_mid_853c.spans, "__idio_853c"),
+    0x18564: makeShell(()=>D.gen[0x18564], 0x18564, slot_classify_any_8564.spans, "__idio_8564"),
+    0x18587: makeShell(()=>D.gen[0x18587], 0x18587, slot_classify_hi_8587.spans, "__idio_8587"),
+    0x185aa: makeShell(()=>D.gen[0x185aa], 0x185aa, slot_engage_85aa.spans, "__idio_85aa"),
+    0x185f9: makeShell(()=>D.gen[0x185f9], 0x185f9, record_owner_gate_85f9.spans, "__idio_85f9"),
+    0x1860a: makeShell(()=>D.gen[0x1860a], 0x1860a, record_type_mask_860a.spans, "__idio_860a"),
+    0x1862a: makeShell(()=>D.gen[0x1862a], 0x1862a, record_id_16_18_862a.spans, "__idio_862a"),
+    0x1863b: makeShell(()=>D.gen[0x1863b], 0x1863b, record_id_12_863b.spans, "__idio_863b"),
+    0x18648: makeShell(()=>D.gen[0x18648], 0x18648, quad_params_load_8648.spans, "__idio_8648"),
+    0x1867b: makeShell(()=>D.gen[0x1867b], 0x1867b, pair_dist_gate_867b.spans, "__idio_867b"),
   });
 const D=module.exports;
 

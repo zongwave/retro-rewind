@@ -831,4 +831,24 @@
 #   PROVEN spawn_audio_halt_8167              $8167    phys$8167    idiom/entities.js
 #   PROVEN spawn_exit_restore_816c            $816C    phys$816c    idiom/entities.js
 #   PROVEN spawn_record_clear_8179            $8179    phys$8179    idiom/entities.js
-DEBT REMAINING 8542-blocks PENDING-G2   # 已划掉 378 例程 + 355 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT，见上两段)（entities 158 + timing 13 + sprites 4 + math 4 + tables 3 + banking 23 + input 6 + ppu 17 + camera 15 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 16，见上；分组按模块实测）
+# —— 第四十六批（2026-12-03）：bank6 $842B-$86DE 槽目标派发/分类族，15 例程，共划 232 块。
+#   predprobe phys 窗实证外部入口：$8172(1381)/$8183(277)→$842B；$8081 JMPI→$86DF(已证)。
+#   数据表让位 $84C0/$851C/$8618/$8663 四组。勘误覆盖(不重复记账)：$18588(LDA#0 操作数，
+#   transition $18587→$18589 实证执行)、$1867E(LDX $59,y 指令首字节)——旧 pairReach/pair-unreach 误判。
+#   注意：本区 JSR $81CA 落 bank6 dock $181ca(未证)——43 批入口归属待双窗复审。
+#   PROVEN slot_target_gate_842b                $842B    phys$1842b   idiom/entities.js
+#   PROVEN slot_type_check_8435                 $8435    phys$18435   idiom/entities.js
+#   PROVEN slot_selector_a_845c                 $845C    phys$1845c   idiom/entities.js
+#   PROVEN slot_active_gate_84b7                $84B7    phys$184b7   idiom/entities.js
+#   PROVEN slot_classify_lo_84c6                $84C6    phys$184c6   idiom/entities.js
+#   PROVEN slot_classify_mid_853c               $853C    phys$1853c   idiom/entities.js
+#   PROVEN slot_classify_any_8564               $8564    phys$18564   idiom/entities.js
+#   PROVEN slot_classify_hi_8587                $8587    phys$18587   idiom/entities.js
+#   PROVEN slot_engage_85aa                     $85AA    phys$185aa   idiom/entities.js
+#   PROVEN record_owner_gate_85f9               $85F9    phys$185f9   idiom/entities.js
+#   PROVEN record_type_mask_860a                $860A    phys$1860a   idiom/entities.js
+#   PROVEN record_id_16_18_862a                 $862A    phys$1862a   idiom/entities.js
+#   PROVEN record_id_12_863b                    $863B    phys$1863b   idiom/entities.js
+#   PROVEN quad_params_load_8648                $8648    phys$18648   idiom/entities.js
+#   PROVEN pair_dist_gate_867b                  $867B    phys$1867b   idiom/entities.js
+DEBT REMAINING 8310-blocks PENDING-G2   # 已划掉 393 例程 + 355 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT，见上两段)（entities 198 + timing 13 + sprites 4 + math 4 + tables 3 + banking 23 + input 6 + ppu 17 + camera 15 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 16，见上；分组按模块实测）

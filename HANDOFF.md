@@ -1,4 +1,6 @@
 # HANDOFF — 双截龙 II JS 复刻（2026-12-02 压缩版；≤8K token 预算）
+> 术语：本文件所称"地道层"= **语义模式层（Idiom Layer）**（README 已统一用此名）：
+> 对拍验证过的机器码模式 → 稳定语义惯用结构 → 可读命名 JS routine。新小节直接用"语义模式层"。
 > 用户铁令：不得套壳跑 ROM（任何方式都算作弊）；资产/数据允许构建期从 ROM 抽取转 JS 表。
 > 历史逐批详情 = `git log --oneline -- HANDOFF.md` / `git show <sha>:HANDOFF.md`（压缩前全文在 6f3219b）。
 
@@ -12,8 +14,8 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-03 第四十五批后）
-- **378 例程/16 域**，DEBT **8542**（③通道累计划账 355 后；结构=execun 4188+cold 2783，
+## 1. 现状（2026-12-03 第四十六批后）
+- **393 例程/16 域**，DEBT **8310**（③通道累计划账 355 后；结构=execun 4188+cold 2783，
   static_reach h38 刷新于 43 批）。覆盖 h38 并集 **99.15%
   （fz 99.25/lg 99.18，单带口径创新高）——①覆盖线 ≥99% 已过线并保持**；未覆盖 208.0 万(h38)，其中 $FCE1 自旋 127.7 万
   永久否决 ⇒ 可达天花板 99.70%。剩余未证热变匀（无单点巨头，h37 top 单点为
@@ -24,7 +26,7 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
   bank5 $B2DD-$8000 11.5 万(501)/bank5 $83BB-$84CA 10.9 万(114)/bank4 $A92F-$B1EF 10.6 万(359)/
   bank7 $D6D0-$D83D 9.9 万(137)/bank6 $8164-$82F4 8.4 万(141)/bank6 $8B12-$92AD 7.7 万(182)
   ——$FCE1 自旋 127.7 万永久否决，剩余约 80 万散在 259 个 ≥1000 热的 run 里。
-- 分组：entities 183/attrstream 26/hudstream 25/cmdstream 18/ppu 17/banking 23/camera 15/scenemode 21/timing 13/interrupts 9/recordbuf 6/conditions 5/input 6/math 4/sprites 4/tables 3。
+- 分组：entities 198/attrstream 26/hudstream 25/cmdstream 18/ppu 17/banking 23/camera 15/scenemode 21/timing 13/interrupts 9/recordbuf 6/conditions 5/input 6/math 4/sprites 4/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(16 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/rom-rewind@main（SSH push 后 ls-remote 校验）。
@@ -48,6 +50,16 @@ cmdstream+3($B2BE/$B2BF 制式门/$A274 CC 对)、input+2($FDA1/$FE12)；修 $80
 attrstream+1($CEE0 列发射，早退落已证 $CF14)、cmdstream+1($B2D0 续段=28 批三向出口闭合)、
 camera+2($C160/$C3D0 视口基准差对，$C14E 帧服务 JSR 正主，CS/零落已证 $C595)、
 timing+1($EEE4 Up 翻 $35)。闸门全绿：IDIOM GATE 1045、五带 PASS、cyc 哨兵不变、smoke 264。
+
+### 46 批（393/16，DEBT 8542→**8310**，划 232 块）
+bank6 $842B-$86DE 槽目标派发/分类族 15 例程（语义模式层）：$842B 目标头($042E,x&$C0 分流)→
+$8435 类型检查(停用写 #$06/#$08)/$845C 选择链(四分类器 CS 采纳 Y=#$11..$45，表 $84C0,x)/
+$84B7 活跃门(JSR $85AA)/分类器四兄弟 $84C6(宽松 $65 型)/$853C(16-18)/$8564($12)/$8587(16-18 参2)/
+$85AA 交战判定(过五关写 $43,x=#$4E)/共享子程 $85F9 候选门(1569 次热)/$860A 型掩码/$862A/$863B ID 测/
+$8648 四元参数装载/$867B 成对距离方位测(43 块)。数据表让位 $84C0/$851C/$8618/$8663 四组。
+勘误覆盖：$18588/$1867E 旧 STATIC-DATA 误判被 transition 实证为指令字节。**遗留**：本区 JSR $81CA
+落 bank6 dock $181ca——43 批把 bank6 侧 JSR 站点记到 bank2 $081ca 名下，待双窗复审归属。
+闸门全绿：IDIOM GATE 1556、五带 5×PASS、cyc 74451260、smoke 393 双跑。
 
 ### 45 批（378/16，DEBT 8680→**8542**，划 138 块）
 bank5 $8000/$8026-$8195 生成(spawn)派发族 10 例程：$8000 跳表首项(JMP $8026，与已证 $8003 同表)、
