@@ -873,4 +873,27 @@
 #   PROVEN cam_delta_build_8425               $8425    phys$10425   idiom/entities.js
 #   PROVEN pos_bump2_sec_8460                 $8460    phys$10460   idiom/entities.js
 #   PROVEN cam_pair_dist_846f                 $846F    phys$1046f   idiom/entities.js
-DEBT REMAINING 8122-blocks PENDING-G2   # 已划掉 409 例程 + 355 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT，见上两段)（entities 214 + timing 13 + sprites 4 + math 4 + tables 3 + banking 23 + input 6 + ppu 17 + camera 15 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 21，见上；分组按模块实测）
+# —— 第四十八批（2026-12-03）：bank6 $8164-$82F4 槽状态/计时/窗口判定 dock 族，17 例程，共划 143 块(155 指令)。
+#   热入口=$80A0 派发跳表(predprobe 双长带)：$8164(1381)/$8175/$8176/$8207/$822d/$8253/$8283/$82f4；
+#   冷入口=跳表字节对：$8187←$80a9/$8199←$80ab/$8192←$80ad/$8253←$80af/$82f4←$80b1/$822d←$8105,
+#   $8109/$82cb←$8151(次级表 $8100-$8163 全数据对不划)。折算表出span：$81EC/$81F5/$81FE-$8206/
+#   $827D/$8280/$82C5/$82C8。46 批遗留勘定：bank6 侧 JSR $81CA 落本 dock state_write_table_81ca
+#   （调用者 JSR $8229/$824f/$82c1/$8458，非 bank2 $081ca）。span 审计零新增重叠 mirror 基线 4。
+#   PROVEN slot_pre_state1_8164             $8164    phys$18164   idiom/entities.js
+#   PROVEN target_gate_stub_8172            $8172    phys$18172   idiom/entities.js
+#   PROVEN slot_pre_state0_8176             $8176    phys$18176   idiom/entities.js
+#   PROVEN target_gate_stub_8183            $8183    phys$18183   idiom/entities.js
+#   PROVEN state4_bit5_gate_8187            $8187    phys$18187   idiom/entities.js
+#   PROVEN state4_bit2_gate_8192            $8192    phys$18192   idiom/entities.js
+#   PROVEN state35_classifier_8199          $8199    phys$18199   idiom/entities.js
+#   PROVEN typepos_table_81b7               $81B7    phys$181b7   idiom/entities.js
+#   PROVEN state_write_table_81ca           $81CA    phys$181ca   idiom/entities.js
+#   PROVEN typepos_mask_81df                $81DF    phys$181df   idiom/entities.js
+#   PROVEN timer80_state_gate_8207          $8207    phys$18207   idiom/entities.js
+#   PROVEN timer40_state_gate_822d          $822D    phys$1822d   idiom/entities.js
+#   PROVEN window_state35_8253              $8253    phys$18253   idiom/entities.js
+#   PROVEN typepos_jsr_stub_8283            $8283    phys$18283   idiom/entities.js
+#   PROVEN window_state3b_8286              $8286    phys$18286   idiom/entities.js
+#   PROVEN state4f5x_classifier_82cb        $82CB    phys$182cb   idiom/entities.js
+#   PROVEN rts_lander_82f4                  $82F4    phys$182f4   idiom/entities.js
+DEBT REMAINING 7979-blocks PENDING-G2   # 已划掉 426 例程 + 355 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT，见上两段)（entities 231 + timing 13 + sprites 4 + math 4 + tables 3 + banking 23 + input 6 + ppu 17 + camera 15 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 21，见上；分组按模块实测）

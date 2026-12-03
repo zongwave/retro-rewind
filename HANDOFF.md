@@ -14,19 +14,19 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-03 第四十七批后）
-- **409 例程/16 域**，DEBT **8122**（③通道累计划账 355 后；结构=execun 4188+cold 2783 系 43 批
-  static_reach h38 口径，47 批划 188 块后的 execun/cold 细分待下次 static_reach 刷新）。覆盖 h38 并集 **99.15%
-  （fz 99.25/lg 99.18，单带口径创新高）——①覆盖线 ≥99% 已过线并保持**；未覆盖 208.0 万(h38)，其中 $FCE1 自旋 127.7 万
+## 1. 现状（2026-12-03 第四十八批后）
+- **426 例程/16 域**，DEBT **7979**（③通道累计划账 355 后；结构=execun 4188+cold 2783 系 43 批
+  static_reach h38 口径，47/48 批划 188+143 块后的 execun/cold 细分待下次 static_reach 刷新）。覆盖 h38 并集 **99.15%**，
+  h39 复跑单带 **fz 99.40/lg 99.31**——①覆盖线 ≥99% 已过线并保持；未覆盖 208.0 万(h38)，其中 $FCE1 自旋 127.7 万
   永久否决 ⇒ 可达天花板 99.70%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
   未覆盖质量 segmap 热区 top（h37 实测，$FCE1 之外全部为可收编热区）：
   bank2 $9EE6-$A2A9 **27.6 万**(160 instr)/bank2 $81CA-$9DB9 **24.0 万**(749)/
   bank6 $842B-$86DE 17.0 万(258)/bank5 $8026-$8192 16.1 万(148)（bank4 $81A7-$84C7 15.3 万已于 47 批收编）
   bank5 $B2DD-$8000 11.5 万(501)/bank5 $83BB-$84CA 10.9 万(114)/bank4 $A92F-$B1EF 10.6 万(359)/
-  bank7 $D6D0-$D83D 9.9 万(137)/bank6 $8164-$82F4 8.4 万(141)/bank6 $8B12-$92AD 7.7 万(182)
+  bank7 $D6D0-$D83D 9.9 万(137)/bank6 $8B12-$92AD 7.7 万(182)（bank6 $8164-$82F4 8.4 万已于 48 批收编）
   ——$FCE1 自旋 127.7 万永久否决，剩余约 80 万散在 259 个 ≥1000 热的 run 里。
-- 分组：entities 214/attrstream 26/hudstream 25/cmdstream 18/ppu 17/banking 23/camera 15/scenemode 21/timing 13/interrupts 9/recordbuf 6/conditions 5/input 6/math 4/sprites 4/tables 3。
+- 分组：entities 231/attrstream 26/hudstream 25/cmdstream 18/ppu 17/banking 23/camera 15/scenemode 21/timing 13/interrupts 9/recordbuf 6/conditions 5/input 6/math 4/sprites 4/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(16 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/rom-rewind@main（SSH push 后 ls-remote 校验）。
@@ -34,7 +34,7 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
   （编译+地道层空跑 2500 帧=**74451263**；与旧值 74451260 差 3 cyc 系帧边界口径，非语义漂移）。
 - 时间口径（42 批微调，41 批原估）：**①覆盖线已过（h38 单带 99.25/99.18%）**，剩余热质量
   剔掉 $FCE1 只有 228 万，散在 34 个 ≥5000 热的段里（tilescan 平铺估 3-6 例程/段）
-  ⇒ 热区全清约 **15-25 批**。真正的大头是 **DEBT 8122**：
+  ⇒ 热区全清约 **15-25 批**。真正的大头是 **DEBT 7979**：
   cold(五带从未执行)≈2500± 块 replay 口径永不可证，只能扩③静态规则划账（31/32 批实测
   半小时划 355 块，估 5-10 批可清）；execun(执行过未证)≈5200± 块须真例程化——
   按 41 批式 15 例程/批≈360 批、按 39 批式整区 26 例程/批≈210 批
@@ -52,6 +52,19 @@ cmdstream+3($B2BE/$B2BF 制式门/$A274 CC 对)、input+2($FDA1/$FE12)；修 $80
 attrstream+1($CEE0 列发射，早退落已证 $CF14)、cmdstream+1($B2D0 续段=28 批三向出口闭合)、
 camera+2($C160/$C3D0 视口基准差对，$C14E 帧服务 JSR 正主，CS/零落已证 $C595)、
 timing+1($EEE4 Up 翻 $35)。闸门全绿：IDIOM GATE 1045、五带 PASS、cyc 哨兵不变、smoke 264。
+
+### 48 批（426/16，DEBT 8122→**7979**，划 143 块/155 指令）
+bank6 $8164-$82F4 槽目标状态前置门/dock 族 17 例程（entities 214→231）：
+slot_pre_state1_8164 / target_gate_stub_8172 / slot_pre_state0_8176 / target_gate_stub_8183 /
+state4_bit5_gate_8187 / state4_bit2_gate_8192 / state35_classifier_8199 / typepos_table_81b7 /
+state_write_table_81ca / typepos_mask_81df / timer80_state_gate_8207 / timer40_state_gate_822d /
+window_state35_8253 / typepos_jsr_stub_8283 / window_state3b_8286 / state4f5x_classifier_82cb /
+rts_lander_82f4。
+**勘定 46 批遗留**：bank6 侧 JSR $81CA 站点落本 dock（phys $181ca），非 bank2 $081ca 同逻辑址例程，
+46 批误记账已在台账修正。新增工具 workshop/tools/disph.js（按 phys 区间反汇编，取证用）。
+闸门全绿 stage1 524280、IDIOM GATE 1688、五带 5×PASS(plain 0px)+5×PASS(--compiled 0px)、
+compile_diff 600 无分歧、cyc 哨兵 74451263、bundle 重打包(27115758B) smoke 426 双跑；
+span 零新增重叠 mirror 基线 4 不变。
 
 ### 47 批（409/16，DEBT 8310→**8122**，划 188 块/260 指令）
 bank4 $81A7-$84C9 场景脚本命令处理族 16 例程（entities）：$80B7/$80BD/$80C0/$80C3/$80C7 跳表
