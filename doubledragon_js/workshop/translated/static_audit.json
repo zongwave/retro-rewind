@@ -1,17 +1,17 @@
 {
  "cls": {
-  "cold": 2783,
-  "cold_ins": 10286,
-  "data": 355,
-  "data_ins": 1641,
-  "rule_R5-LOWENT": 156,
-  "rule_R1-FILL": 130,
+  "cold": 2624,
+  "cold_ins": 9873,
+  "data": 351,
+  "data_ins": 1633,
+  "rule_R5-LOWENT": 153,
+  "rule_R1-FILL": 129,
   "rule_R3-POINTER": 52,
   "rule_R4-JAM": 16,
-  "proven": 5012,
-  "proven_ins": 5895,
-  "execun": 4188,
-  "execun_ins": 4728,
+  "proven": 6061,
+  "proven_ins": 7298,
+  "execun": 3302,
+  "execun_ins": 3746,
   "rule_HOLD": 1
  },
  "data": [
@@ -1836,16 +1836,6 @@
    "pairReach": 1
   },
   {
-   "phys": "$140ae",
-   "log": "$80ae",
-   "bank": 10,
-   "ins": 1,
-   "bytes": 1,
-   "rule": "R5-LOWENT",
-   "label": "L80AE",
-   "pairReach": 1
-  },
-  {
    "phys": "$1432c",
    "log": "$832c",
    "bank": 10,
@@ -2046,16 +2036,6 @@
    "pairReach": 1
   },
   {
-   "phys": "$182b9",
-   "log": "$82b9",
-   "bank": 12,
-   "ins": 4,
-   "bytes": 8,
-   "rule": "R5-LOWENT",
-   "label": "L82B9",
-   "pairReach": 1
-  },
-  {
    "phys": "$182c8",
    "log": "$82c8",
    "bank": 12,
@@ -2074,26 +2054,6 @@
    "rule": "R1-FILL",
    "label": "L851C",
    "pairReach": 1
-  },
-  {
-   "phys": "$18588",
-   "log": "$8588",
-   "bank": 12,
-   "ins": 1,
-   "bytes": 1,
-   "rule": "R1-FILL",
-   "label": "L8588",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1867e",
-   "log": "$867e",
-   "bank": 12,
-   "ins": 2,
-   "bytes": 4,
-   "rule": "R5-LOWENT",
-   "label": "L867E",
-   "pairReach": 0
   },
   {
    "phys": "$18782",
@@ -6378,21 +6338,6 @@
    "bytes": 20
   },
   {
-   "phys": "$8397",
-   "ins": 2,
-   "bytes": 4
-  },
-  {
-   "phys": "$83a0",
-   "ins": 1,
-   "bytes": 3
-  },
-  {
-   "phys": "$840e",
-   "ins": 1,
-   "bytes": 3
-  },
-  {
    "phys": "$843b",
    "ins": 1,
    "bytes": 3
@@ -8433,26 +8378,6 @@
    "bytes": 3
   },
   {
-   "phys": "$af07",
-   "ins": 3,
-   "bytes": 6
-  },
-  {
-   "phys": "$af0d",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$af0f",
-   "ins": 1,
-   "bytes": 3
-  },
-  {
-   "phys": "$af58",
-   "ins": 5,
-   "bytes": 11
-  },
-  {
    "phys": "$b007",
    "ins": 14,
    "bytes": 28
@@ -9623,306 +9548,6 @@
    "bytes": 13
   },
   {
-   "phys": "$10203",
-   "ins": 3,
-   "bytes": 7
-  },
-  {
-   "phys": "$10228",
-   "ins": 2,
-   "bytes": 5
-  },
-  {
-   "phys": "$10235",
-   "ins": 1,
-   "bytes": 1
-  },
-  {
-   "phys": "$1025f",
-   "ins": 3,
-   "bytes": 7
-  },
-  {
-   "phys": "$10266",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$10268",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$10279",
-   "ins": 2,
-   "bytes": 4
-  },
-  {
-   "phys": "$1027d",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$1027f",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$10281",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$10283",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$10285",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$10287",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$10289",
-   "ins": 1,
-   "bytes": 3
-  },
-  {
-   "phys": "$1028c",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$1028e",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$10290",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$10292",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$10294",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$10296",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$10298",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$1029a",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$1029c",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$1029e",
-   "ins": 3,
-   "bytes": 6
-  },
-  {
-   "phys": "$102a4",
-   "ins": 1,
-   "bytes": 3
-  },
-  {
-   "phys": "$102a7",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$102a9",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$102ab",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$102ad",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$102af",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$102b1",
-   "ins": 1,
-   "bytes": 3
-  },
-  {
-   "phys": "$102b4",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$102b6",
-   "ins": 1,
-   "bytes": 3
-  },
-  {
-   "phys": "$102b9",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$102bb",
-   "ins": 1,
-   "bytes": 3
-  },
-  {
-   "phys": "$102be",
-   "ins": 1,
-   "bytes": 3
-  },
-  {
-   "phys": "$102c2",
-   "ins": 5,
-   "bytes": 13
-  },
-  {
-   "phys": "$10368",
-   "ins": 4,
-   "bytes": 8
-  },
-  {
-   "phys": "$10378",
-   "ins": 2,
-   "bytes": 4
-  },
-  {
-   "phys": "$1037c",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$1037e",
-   "ins": 2,
-   "bytes": 4
-  },
-  {
-   "phys": "$10382",
-   "ins": 3,
-   "bytes": 6
-  },
-  {
-   "phys": "$10395",
-   "ins": 1,
-   "bytes": 3
-  },
-  {
-   "phys": "$10399",
-   "ins": 3,
-   "bytes": 6
-  },
-  {
-   "phys": "$1039f",
-   "ins": 5,
-   "bytes": 11
-  },
-  {
-   "phys": "$103b0",
-   "ins": 2,
-   "bytes": 5
-  },
-  {
-   "phys": "$103d4",
-   "ins": 16,
-   "bytes": 28
-  },
-  {
-   "phys": "$103f5",
-   "ins": 2,
-   "bytes": 3
-  },
-  {
-   "phys": "$10404",
-   "ins": 11,
-   "bytes": 24
-  },
-  {
-   "phys": "$10424",
-   "ins": 1,
-   "bytes": 1
-  },
-  {
-   "phys": "$10425",
-   "ins": 3,
-   "bytes": 6
-  },
-  {
-   "phys": "$1045e",
-   "ins": 2,
-   "bytes": 2
-  },
-  {
-   "phys": "$10460",
-   "ins": 9,
-   "bytes": 15
-  },
-  {
-   "phys": "$10483",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$10485",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$10487",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$10489",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$1048b",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$1048d",
-   "ins": 1,
-   "bytes": 3
-  },
-  {
-   "phys": "$104bd",
-   "ins": 4,
-   "bytes": 8
-  },
-  {
    "phys": "$10580",
    "ins": 4,
    "bytes": 8
@@ -10823,394 +10448,9 @@
    "bytes": 1
   },
   {
-   "phys": "$1295d",
-   "ins": 4,
-   "bytes": 9
-  },
-  {
-   "phys": "$12966",
-   "ins": 3,
-   "bytes": 5
-  },
-  {
    "phys": "$1297f",
    "ins": 7,
    "bytes": 14
-  },
-  {
-   "phys": "$12a04",
-   "ins": 1,
-   "bytes": 3
-  },
-  {
-   "phys": "$12ad6",
-   "ins": 3,
-   "bytes": 6
-  },
-  {
-   "phys": "$12af1",
-   "ins": 2,
-   "bytes": 5
-  },
-  {
-   "phys": "$12b34",
-   "ins": 1,
-   "bytes": 3
-  },
-  {
-   "phys": "$12b37",
-   "ins": 1,
-   "bytes": 3
-  },
-  {
-   "phys": "$12b3a",
-   "ins": 8,
-   "bytes": 18
-  },
-  {
-   "phys": "$12b70",
-   "ins": 2,
-   "bytes": 5
-  },
-  {
-   "phys": "$12b7b",
-   "ins": 8,
-   "bytes": 17
-  },
-  {
-   "phys": "$12b96",
-   "ins": 2,
-   "bytes": 5
-  },
-  {
-   "phys": "$12b9b",
-   "ins": 2,
-   "bytes": 4
-  },
-  {
-   "phys": "$12ba8",
-   "ins": 4,
-   "bytes": 10
-  },
-  {
-   "phys": "$12bb5",
-   "ins": 5,
-   "bytes": 9
-  },
-  {
-   "phys": "$12be1",
-   "ins": 18,
-   "bytes": 40
-  },
-  {
-   "phys": "$12c09",
-   "ins": 1,
-   "bytes": 1
-  },
-  {
-   "phys": "$12c1c",
-   "ins": 2,
-   "bytes": 5
-  },
-  {
-   "phys": "$12c27",
-   "ins": 8,
-   "bytes": 17
-  },
-  {
-   "phys": "$12c42",
-   "ins": 2,
-   "bytes": 5
-  },
-  {
-   "phys": "$12c47",
-   "ins": 2,
-   "bytes": 4
-  },
-  {
-   "phys": "$12c54",
-   "ins": 4,
-   "bytes": 11
-  },
-  {
-   "phys": "$12c68",
-   "ins": 1,
-   "bytes": 1
-  },
-  {
-   "phys": "$12c69",
-   "ins": 4,
-   "bytes": 10
-  },
-  {
-   "phys": "$12c7e",
-   "ins": 1,
-   "bytes": 3
-  },
-  {
-   "phys": "$12c81",
-   "ins": 5,
-   "bytes": 9
-  },
-  {
-   "phys": "$12cae",
-   "ins": 31,
-   "bytes": 67
-  },
-  {
-   "phys": "$12cf1",
-   "ins": 1,
-   "bytes": 1
-  },
-  {
-   "phys": "$12cf2",
-   "ins": 2,
-   "bytes": 5
-  },
-  {
-   "phys": "$12cfe",
-   "ins": 1,
-   "bytes": 3
-  },
-  {
-   "phys": "$12d1e",
-   "ins": 2,
-   "bytes": 5
-  },
-  {
-   "phys": "$12d23",
-   "ins": 3,
-   "bytes": 6
-  },
-  {
-   "phys": "$12d39",
-   "ins": 2,
-   "bytes": 5
-  },
-  {
-   "phys": "$12d3e",
-   "ins": 2,
-   "bytes": 5
-  },
-  {
-   "phys": "$12d49",
-   "ins": 1,
-   "bytes": 3
-  },
-  {
-   "phys": "$12d4c",
-   "ins": 1,
-   "bytes": 3
-  },
-  {
-   "phys": "$12d4f",
-   "ins": 2,
-   "bytes": 5
-  },
-  {
-   "phys": "$12d5e",
-   "ins": 3,
-   "bytes": 6
-  },
-  {
-   "phys": "$12d7c",
-   "ins": 3,
-   "bytes": 6
-  },
-  {
-   "phys": "$12d82",
-   "ins": 3,
-   "bytes": 6
-  },
-  {
-   "phys": "$12d88",
-   "ins": 2,
-   "bytes": 4
-  },
-  {
-   "phys": "$12d8c",
-   "ins": 1,
-   "bytes": 3
-  },
-  {
-   "phys": "$12d8f",
-   "ins": 1,
-   "bytes": 1
-  },
-  {
-   "phys": "$12d90",
-   "ins": 1,
-   "bytes": 3
-  },
-  {
-   "phys": "$12d93",
-   "ins": 3,
-   "bytes": 7
-  },
-  {
-   "phys": "$12dc3",
-   "ins": 3,
-   "bytes": 6
-  },
-  {
-   "phys": "$12dcb",
-   "ins": 2,
-   "bytes": 2
-  },
-  {
-   "phys": "$12dcd",
-   "ins": 2,
-   "bytes": 5
-  },
-  {
-   "phys": "$12ddd",
-   "ins": 2,
-   "bytes": 5
-  },
-  {
-   "phys": "$12de8",
-   "ins": 1,
-   "bytes": 3
-  },
-  {
-   "phys": "$12deb",
-   "ins": 1,
-   "bytes": 3
-  },
-  {
-   "phys": "$12dee",
-   "ins": 2,
-   "bytes": 5
-  },
-  {
-   "phys": "$12e00",
-   "ins": 3,
-   "bytes": 6
-  },
-  {
-   "phys": "$12e0a",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$12e0c",
-   "ins": 4,
-   "bytes": 8
-  },
-  {
-   "phys": "$12e14",
-   "ins": 2,
-   "bytes": 5
-  },
-  {
-   "phys": "$12e20",
-   "ins": 3,
-   "bytes": 7
-  },
-  {
-   "phys": "$12e2e",
-   "ins": 2,
-   "bytes": 5
-  },
-  {
-   "phys": "$12e33",
-   "ins": 1,
-   "bytes": 3
-  },
-  {
-   "phys": "$12e36",
-   "ins": 4,
-   "bytes": 11
-  },
-  {
-   "phys": "$12e48",
-   "ins": 2,
-   "bytes": 5
-  },
-  {
-   "phys": "$12e54",
-   "ins": 6,
-   "bytes": 14
-  },
-  {
-   "phys": "$12e6f",
-   "ins": 2,
-   "bytes": 4
-  },
-  {
-   "phys": "$12e73",
-   "ins": 2,
-   "bytes": 4
-  },
-  {
-   "phys": "$12e77",
-   "ins": 1,
-   "bytes": 1
-  },
-  {
-   "phys": "$12e78",
-   "ins": 4,
-   "bytes": 11
-  },
-  {
-   "phys": "$12e88",
-   "ins": 8,
-   "bytes": 17
-  },
-  {
-   "phys": "$12ea5",
-   "ins": 2,
-   "bytes": 5
-  },
-  {
-   "phys": "$12ebd",
-   "ins": 2,
-   "bytes": 4
-  },
-  {
-   "phys": "$12ec8",
-   "ins": 2,
-   "bytes": 5
-  },
-  {
-   "phys": "$12edf",
-   "ins": 3,
-   "bytes": 5
-  },
-  {
-   "phys": "$12ee4",
-   "ins": 2,
-   "bytes": 4
-  },
-  {
-   "phys": "$12ee8",
-   "ins": 1,
-   "bytes": 1
-  },
-  {
-   "phys": "$12ee9",
-   "ins": 1,
-   "bytes": 3
-  },
-  {
-   "phys": "$12f1b",
-   "ins": 1,
-   "bytes": 3
-  },
-  {
-   "phys": "$12f1e",
-   "ins": 3,
-   "bytes": 6
-  },
-  {
-   "phys": "$12f25",
-   "ins": 5,
-   "bytes": 12
-  },
-  {
-   "phys": "$12f31",
-   "ins": 2,
-   "bytes": 4
   },
   {
    "phys": "$12f6d",
@@ -11721,21 +10961,6 @@
    "phys": "$13f43",
    "ins": 16,
    "bytes": 31
-  },
-  {
-   "phys": "$1404a",
-   "ins": 4,
-   "bytes": 11
-  },
-  {
-   "phys": "$14091",
-   "ins": 2,
-   "bytes": 4
-  },
-  {
-   "phys": "$140e8",
-   "ins": 1,
-   "bytes": 3
   },
   {
    "phys": "$14527",
@@ -12363,62 +11588,12 @@
    "bytes": 1
   },
   {
-   "phys": "$1818d",
-   "ins": 2,
-   "bytes": 4
-  },
-  {
-   "phys": "$18191",
-   "ins": 1,
-   "bytes": 1
-  },
-  {
-   "phys": "$181ad",
-   "ins": 4,
-   "bytes": 9
-  },
-  {
-   "phys": "$181b6",
-   "ins": 1,
-   "bytes": 1
-  },
-  {
    "phys": "$18280",
    "ins": 3,
    "bytes": 6
   },
   {
-   "phys": "$182da",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$182ef",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$184ad",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
    "phys": "$184c0",
-   "ins": 1,
-   "bytes": 1
-  },
-  {
-   "phys": "$184fd",
-   "ins": 10,
-   "bytes": 21
-  },
-  {
-   "phys": "$1859e",
-   "ins": 1,
-   "bytes": 1
-  },
-  {
-   "phys": "$1859f",
    "ins": 1,
    "bytes": 1
   },
@@ -17296,16 +16471,6 @@
    "phys": "$1f3d0",
    "ins": 3,
    "bytes": 7
-  },
-  {
-   "phys": "$1f4c3",
-   "ins": 1,
-   "bytes": 2
-  },
-  {
-   "phys": "$1f4c5",
-   "ins": 1,
-   "bytes": 2
   },
   {
    "phys": "$1f505",

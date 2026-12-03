@@ -1822,16 +1822,6 @@
    "pairReach": 1
   },
   {
-   "phys": "$140ae",
-   "log": "$80ae",
-   "bank": 10,
-   "ins": 1,
-   "bytes": 1,
-   "rule": "R5-LOWENT",
-   "label": "L80AE",
-   "pairReach": 1
-  },
-  {
    "phys": "$1432c",
    "log": "$832c",
    "bank": 10,
@@ -2032,16 +2022,6 @@
    "pairReach": 1
   },
   {
-   "phys": "$182b9",
-   "log": "$82b9",
-   "bank": 12,
-   "ins": 4,
-   "bytes": 8,
-   "rule": "R5-LOWENT",
-   "label": "L82B9",
-   "pairReach": 1
-  },
-  {
    "phys": "$182c8",
    "log": "$82c8",
    "bank": 12,
@@ -2060,26 +2040,6 @@
    "rule": "R1-FILL",
    "label": "L851C",
    "pairReach": 1
-  },
-  {
-   "phys": "$18588",
-   "log": "$8588",
-   "bank": 12,
-   "ins": 1,
-   "bytes": 1,
-   "rule": "R1-FILL",
-   "label": "L8588",
-   "pairReach": 1
-  },
-  {
-   "phys": "$1867e",
-   "log": "$867e",
-   "bank": 12,
-   "ins": 2,
-   "bytes": 4,
-   "rule": "R5-LOWENT",
-   "label": "L867E",
-   "pairReach": 0
   },
   {
    "phys": "$18782",
