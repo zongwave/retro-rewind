@@ -13,13 +13,15 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
 ## 1. 现状（2026-12-02 第三十八批后）
-- **292 例程/16 域**，DEBT **9626**（③通道累计划账 355 后），覆盖 h35 并集 **98.73%**（fz 98.75/lg 98.71，
-  38 批后刷新；未覆盖 534.5 万，到 99% 只需再清 **113 万**）。未覆盖质量 segmap 热区 top：
+- **318 例程/16 域**，DEBT **9069**（③通道累计划账 355 后）。覆盖 h36 并集 **99.01%
+  （fz 99.04/lg 98.99）——39 批正式达成①覆盖线 ≥99%**；未覆盖 415.6 万，其中 $FCE1 自旋 127.7 万
+  永久否决 ⇒ 可达天花板 99.70%。剩余未证热变匀（无单点巨头，top 为 5 个 1-3 字节高频汇点
+  $198e4/$121d3/$bf00/$144cd/$1c00c 各 ~1.6-1.9 万，40 批可廉价收割）。未覆盖质量 segmap 热区 top：
   $FCE1 自旋 127.7 万(永久否决勿试)/bank4 $A278-$B2BC **82.5 万**(912 instr，最大单块)/
   bank6 $ABB0-$BA66 **47.3 万**(41 instr 门链派发器带)/bank2 $9EE6-$A2A9 26.7 万/
   bank2 $81CA-$9DB9 24.0 万/bank4 $83BB-$8528 17.9 万/bank6 $842B-$86DE 17.0 万/
   bank4 $8026-$8192 16.1 万——**$A278 区+$ABB0 区两块(130 万)收编即过 99% 线**（$FCE1 天花板 99.70% 不变）。
-- 分组：entities 120/attrstream 26/hudstream 25/cmdstream 18/ppu 17/banking 16/camera 15/timing 12/interrupts 9/scenemode 7/recordbuf 6/conditions 5/input 5/math 4/sprites 4/tables 3。
+- 分组：entities 138/attrstream 26/hudstream 25/cmdstream 18/ppu 17/banking 16/camera 15/scenemode 15/timing 12/interrupts 9/recordbuf 6/conditions 5/input 5/math 4/sprites 4/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(16 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/rom-rewind@main（SSH push 后 ls-remote 校验）。
@@ -42,6 +44,26 @@ cmdstream+3($B2BE/$B2BF 制式门/$A274 CC 对)、input+2($FDA1/$FE12)；修 $80
 attrstream+1($CEE0 列发射，早退落已证 $CF14)、cmdstream+1($B2D0 续段=28 批三向出口闭合)、
 camera+2($C160/$C3D0 视口基准差对，$C14E 帧服务 JSR 正主，CS/零落已证 $C595)、
 timing+1($EEE4 Up 翻 $35)。闸门全绿：IDIOM GATE 1045、五带 PASS、cyc 哨兵不变、smoke 264。
+
+### 39 批（318/16，DEBT 9626→**9069**，划 **557 块/669 指令**，h36 实测 **99.01%** 达成①覆盖线）
+bank6 场景模式服务门族 8（scenemode）：**pace_gate_abb0**（far 门链派发，204K 热——$BF,x/$0361,x/
+$0422/$039C 梯级→模式 7/4 支按 $0359,x/$0435/$04A5 定 $19 步长 1..2、$92,x 对 #$40 定向，±$19 修正
+$77,x；出口 $AC21 RTS 或 JMP $AC4E 出 span）+ **$B1B0/$B25C/$B375/$B5AF/$B7F5/$B8F3 六模式门**
+（$0422==8|0A/9/3/6/7/0E 链式 JMP 网，正文冷体出 span 落穿）+ **$B914 RTS 热汇**。
+bank4 配对记录几何+翻转差值族 18（entities，$A278-$A7A7 与 $B1F2-$B2BD 两段连续拼合）：
+双槽中心四件套 $A278/$A2E5/$A36C/$A3B2（JSR $A3FB/$A3FF/$B272 交织网，$A3B2 为 E 中段入口 JSR $A3BD）
++ $A416/$A41C/$A463 小门三件 + $A470 槽交互大服务（含 $A540 冷尾与 JSR $85D3/$8AC 出 span）
++ $A580 sprite 并入 + $A597 相机距门（$A596 前置 RTS 汇含于 span）+ **$A5EE 分类器**（455B 大门网：
+JSR $B36A/$B38F/$B54A/$B697/$B6CC/$B506 出 span，$A740+ 类别折算网写 $047E,x=#$00..#$0A，JSR $A720
+中段入口）+ $A797 尾 + bank4 尾部 259K 热块 6 例程（**pair_diff_triplet_b272**：三对 16 位差
+$94/$AF/$79 系−$92/$AD/$77 系 JSR 已证 $B2BF×3 取绝对值，符号并集 $1A bit7，出口落穿已证 $B2BE RTS；
+neg16_29_b260 被已证 ntsc_gate_b2bf 反向 JSR——已证↔新证双向缝合先例；flip setter 网四组合合一 span）。
+方法论增量：tile 边界由"分支目标+调用点"自动推导（disanno 注释法）；大块门网按单例程多中段入口收编。
+闸门全绿：stage1 524280、IDIOM GATE **1257**（=1153+26×4）、五带 5×PASS、cyc 74451260、
+smoke 318 + bundle 300 帧。span 零新增重叠，mirror 基线=4 不变。
+40 批候选（剩余热变匀，页均 ~14 万；288.8 万散布无新巨头）：bank5 $83BB-$8528(179K)、
+bank2 $9EE6-$A2A9(267K)、bank2 $81CA-$9DB9(240K，749  instr 碎块群需人工读流)、bank6 $842B-$86DE(170K)、
+bank4 $8026-$8192(161K)。
 
 ### 38 批（292/16，DEBT 9638→**9626**）
 bank7 大区收编 12 例程：camera+5（$DB3A 实体↔视口差主入口/$DB62 双对象坐标和累计/

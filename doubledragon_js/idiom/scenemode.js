@@ -68,9 +68,73 @@ const scene_gate_a1c8 = {
   doc: "压 X/Y；$0422==$0D→出 span $A228 恢复尾（已证）；否则 JSR $A22D（出 span）。",
 };
 
+// ---- 39 批：bank6 $ABxx-$B9xx 场景模式服务族 ----
+// $ABB0（far 调用 JSR $FCB9 进入，主帧每拍高频）：按 $BF,x 对象类、$0361,x、
+// $0422 场景模式、$039C 旗标组门链；模式 7→$ABD0 支、模式 4→$ABE4 支按 $0359,x/
+// $0435/$04A5 定步长 $19=1..2，再以 $92,x 对 #$40 比较定方向，把 ±$19 加减压入
+// $77,x（槽 X 坐标低字节）；其余落点 $AC21 RTS 出口；无匹配模式时 JMP $AC4E 出 span。
+const pace_gate_abb0 = {
+  name: "pace_gate_abb0",
+  entryPhys: 0x1abb0,
+  spans: [[0x1abb0, 0x1ac22]],
+  doc: "far 进入的门链派发：$BF,x/$0361,x/$0422/$039C 梯级门；模式 7/4 支按 $0359,x/$0435 定 $19 步长，$92,x 对 #$40 定向，±$19 修正 $77,x；出口 $AC21 RTS 或 JMP $AC4E。",
+};
+// $B1B0（JSR $EDA8 主帧）：$0422==8/0A →落穿 $B1BE 正文（未证冷体）；否则
+// JMP $B25C 下一模式门（已证入口）。
+const scene_svc_gate_b1b0 = {
+  name: "scene_svc_gate_b1b0",
+  entryPhys: 0x1b1b0,
+  spans: [[0x1b1b0, 0x1b1be]],
+  doc: "$0422==8/0A 门→落穿 $B1BE 正文（出 span）；否则 JMP $B25C（已证下一门）。",
+};
+// $B25C：$0422==9 门→落穿 $B266；否则 JMP $B375。
+const scene_svc_gate_b25c = {
+  name: "scene_svc_gate_b25c",
+  entryPhys: 0x1b25c,
+  spans: [[0x1b25c, 0x1b266]],
+  doc: "$0422==9 门→落穿 $B266（出 span）；否则 JMP $B375（已证下一门）。",
+};
+// $B375：$0422==3 门→落穿 $B37F；否则 JMP $B5AF。
+const scene_svc_gate_b375 = {
+  name: "scene_svc_gate_b375",
+  entryPhys: 0x1b375,
+  spans: [[0x1b375, 0x1b37f]],
+  doc: "$0422==3 门→落穿 $B37F（出 span）；否则 JMP $B5AF（已证下一门）。",
+};
+// $B5AF：$0422==6 门→落穿 $B5B9；否则 JMP $B7F5。
+const scene_svc_gate_b5af = {
+  name: "scene_svc_gate_b5af",
+  entryPhys: 0x1b5af,
+  spans: [[0x1b5af, 0x1b5b9]],
+  doc: "$0422==6 门→落穿 $B5B9（出 span）；否则 JMP $B7F5（已证下一门）。",
+};
+// $B7F5：$0422==7 门→落穿 $B7FF；否则 JMP $B8F3。
+const scene_svc_gate_b7f5 = {
+  name: "scene_svc_gate_b7f5",
+  entryPhys: 0x1b7f5,
+  spans: [[0x1b7f5, 0x1b7ff]],
+  doc: "$0422==7 门→落穿 $B7FF（出 span）；否则 JMP $B8F3（已证下一门）。",
+};
+// $B8F3：$0422==0E 门→落穿 $B8FD；否则 JMP $B914（已证 RTS 汇集）。
+const scene_svc_gate_b8f3 = {
+  name: "scene_svc_gate_b8f3",
+  entryPhys: 0x1b8f3,
+  spans: [[0x1b8f3, 0x1b8fd]],
+  doc: "$0422==#$0E 门→落穿 $B8FD（出 span）；否则 JMP $B914（已证 RTS 汇）。",
+};
+// $B914：本模式链末端 RTS 汇集（各模式门 JMP 落点）。
+const scene_svc_rts_b914 = {
+  name: "scene_svc_rts_b914",
+  entryPhys: 0x1b914,
+  spans: [[0x1b914, 0x1b915]],
+  doc: "场景模式服务链末端 RTS 汇集（$B8FA JMP 落点，高频热汇）。",
+};
+
 module.exports = makeDomain("scenemode",
   [scene_gate_ba70, xy_restore_bb46, scene_gate_bc14, xy_restore_bcc9,
-   scene_gate_bd41, xy_restore_bd8d, scene_gate_a1c8],
+   scene_gate_bd41, xy_restore_bd8d, scene_gate_a1c8,
+   pace_gate_abb0, scene_svc_gate_b1b0, scene_svc_gate_b25c, scene_svc_gate_b375,
+   scene_svc_gate_b5af, scene_svc_gate_b7f5, scene_svc_gate_b8f3, scene_svc_rts_b914],
   {
     0x1ba70: makeShell(()=>SM.gen[0x1ba70], 0x1ba70, scene_gate_ba70.spans, "__idio_ba70"),
     0x1bb46: makeShell(()=>SM.gen[0x1bb46], 0x1bb46, xy_restore_bb46.spans, "__idio_bb46"),
@@ -79,5 +143,13 @@ module.exports = makeDomain("scenemode",
     0x1bd41: makeShell(()=>SM.gen[0x1bd41], 0x1bd41, scene_gate_bd41.spans, "__idio_bd41"),
     0x1bd8d: makeShell(()=>SM.gen[0x1bd8d], 0x1bd8d, xy_restore_bd8d.spans, "__idio_bd8d"),
     0x121c8: makeShell(()=>SM.gen[0x121c8], 0x121c8, scene_gate_a1c8.spans, "__idio_a1c8"),
+    0x1abb0: makeShell(()=>SM.gen[0x1abb0], 0x1abb0, pace_gate_abb0.spans, "__idio_abb0"),
+    0x1b1b0: makeShell(()=>SM.gen[0x1b1b0], 0x1b1b0, scene_svc_gate_b1b0.spans, "__idio_b1b0"),
+    0x1b25c: makeShell(()=>SM.gen[0x1b25c], 0x1b25c, scene_svc_gate_b25c.spans, "__idio_b25c"),
+    0x1b375: makeShell(()=>SM.gen[0x1b375], 0x1b375, scene_svc_gate_b375.spans, "__idio_b375"),
+    0x1b5af: makeShell(()=>SM.gen[0x1b5af], 0x1b5af, scene_svc_gate_b5af.spans, "__idio_b5af"),
+    0x1b7f5: makeShell(()=>SM.gen[0x1b7f5], 0x1b7f5, scene_svc_gate_b7f5.spans, "__idio_b7f5"),
+    0x1b8f3: makeShell(()=>SM.gen[0x1b8f3], 0x1b8f3, scene_svc_gate_b8f3.spans, "__idio_b8f3"),
+    0x1b914: makeShell(()=>SM.gen[0x1b914], 0x1b914, scene_svc_rts_b914.spans, "__idio_b914"),
   });
 const SM=module.exports;

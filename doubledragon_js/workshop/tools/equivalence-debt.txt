@@ -724,4 +724,32 @@
 #   PROVEN ppu_display_off_feb8            $FEB8 phys$1feb8  idiom/ppu.js
 #   PROVEN mmc3_r6_latch4_fec4             $FEC4 phys$1fec4  idiom/banking.js
 #   PROVEN mmc3_r6_latch2_gated_fefd       $FEFD phys$1fefd  idiom/banking.js
-DEBT REMAINING 9626-blocks PENDING-G2   # 已划掉 292 例程 + 355 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT，见上两段)（entities 120 + timing 11 + sprites 4 + math 4 + tables 3 + banking 14 + input 5 + ppu 15 + camera 10 + conditions 5 + interrupts 9 + attrstream 24 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 7，见上；分组按模块实测）
+# ---- G2 三十九批（2026-12-02，26 例程：scenemode+8 bank6 场景模式服务门族 /
+#   entities+18 bank4 $A278-$A7A6 配对记录几何与 $B1F2-$B2BC 翻转差值族，共划 557 块）----
+#   PROVEN pace_gate_abb0                $ABB0 phys$1abb0  idiom/scenemode.js
+#   PROVEN scene_svc_gate_b1b0           $B1B0 phys$1b1b0  idiom/scenemode.js
+#   PROVEN scene_svc_gate_b25c           $B25C phys$1b25c  idiom/scenemode.js
+#   PROVEN scene_svc_gate_b375           $B375 phys$1b375  idiom/scenemode.js
+#   PROVEN scene_svc_gate_b5af           $B5AF phys$1b5af  idiom/scenemode.js
+#   PROVEN scene_svc_gate_b7f5           $B7F5 phys$1b7f5  idiom/scenemode.js
+#   PROVEN scene_svc_gate_b8f3           $B8F3 phys$1b8f3  idiom/scenemode.js
+#   PROVEN scene_svc_rts_b914            $B914 phys$1b914  idiom/scenemode.js
+#   PROVEN pair_center_dispatch_a278     $A278 phys$12278  idiom/entities.js
+#   PROVEN pair_records_average_a2e5     $A2E5 phys$122e5  idiom/entities.js
+#   PROVEN pair_store_slot_a36c          $A36C phys$1236c  idiom/entities.js
+#   PROVEN pair_store_both_a3b2          $A3B2 phys$123b2  idiom/entities.js
+#   PROVEN slot_zero_rts_a416            $A416 phys$12416  idiom/entities.js
+#   PROVEN obj_pair_probe_a41c           $A41C phys$1241c  idiom/entities.js
+#   PROVEN obj_flag_tramp_a463           $A463 phys$12463  idiom/entities.js
+#   PROVEN slot_service_a470             $A470 phys$12470  idiom/entities.js
+#   PROVEN sprite_merge_a580             $A580 phys$12580  idiom/entities.js
+#   PROVEN cam_dist_gate_a597            $A597 phys$12597  idiom/entities.js
+#   PROVEN slot_classifier_a5ee          $A5EE phys$125ee  idiom/entities.js
+#   PROVEN pair_flag_sink_a797           $A797 phys$12797  idiom/entities.js
+#   PROVEN flip_svc_b1f2                 $B1F2 phys$131f2  idiom/entities.js
+#   PROVEN flip_reset_gate_b203          $B203 phys$13203  idiom/entities.js
+#   PROVEN flip_toggle_b21a              $B21A phys$1321a  idiom/entities.js
+#   PROVEN flip_setter_net_b23c          $B23C phys$1323c  idiom/entities.js
+#   PROVEN neg16_29_b260                 $B260 phys$13260  idiom/entities.js
+#   PROVEN pair_diff_triplet_b272        $B272 phys$13272  idiom/entities.js
+DEBT REMAINING 9069-blocks PENDING-G2   # 已划掉 318 例程 + 355 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT，见上两段)（entities 120 + timing 11 + sprites 4 + math 4 + tables 3 + banking 14 + input 5 + ppu 15 + camera 10 + conditions 5 + interrupts 9 + attrstream 24 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 7，见上；分组按模块实测）

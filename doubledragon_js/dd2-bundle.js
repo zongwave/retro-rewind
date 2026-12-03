@@ -717050,6 +717050,152 @@ const record_pair_fetch_92d5 = {
   doc: "记录对取数：$29:$2A=$992D[2*$0422]，($29)+2*$0423 两字节→$2B/$2C；保还原 X，直线 RTS。",
 };
 
+// ---- 39 批：bank4 $A278-$A7A6 双人配对记录几何 + $B1F2-$B2BC 翻转/差值工具族 ----
+// $A278（JSR $A1D8）：$0452 为 0 直接 RTS；Y=($0452==3)；$0453==2 时 X++；
+// JSR $A3FB 写槽 X 记录；$0453==3 再 JSR $A3FB+INX 循环双槽；$0452==3 时
+// 起步即 JMP $A2E5 配对服务。返回时 $29:$2A=双槽 X 坐标和、$2D:$2E=差、
+// $045E,x 写符号对。
+const pair_center_dispatch_a278 = {
+  name: "pair_center_dispatch_a278",
+  entryPhys: 0x12278,
+  spans: [[0x12278, 0x122e5]],
+  doc: "$0452/$0453 门控的配对中心调度：JSR $A3FB 逐槽装载，$29:$2A=双槽坐标和、$2D:$2E=差、$045E,x 符号对；$0452==3 直跳 $A2E5（已证邻接入口）。",
+};
+// $A2E5（$A278 的 $0452==3 支 JMP 入口）：X=($0453==3|2)；两拍 JSR $B272（已证
+// 三差值工具）+ 中转 $1B/$1C/$03A9-$03B1，求和/差入 $29-$2E。
+const pair_records_average_a2e5 = {
+  name: "pair_records_average_a2e5",
+  entryPhys: 0x122e5,
+  spans: [[0x122e5, 0x1236c]],
+  doc: "双槽配对装载：JSR $B272(已证)×2 取两对象三差值，经 $03A9-$03B1 中转求 $29:$2A 和与 $2D:$2E 差；出口落穿已证 $A36C。",
+};
+// $A36C（上一例程 BCC 落点）：$0453 模式分派，JSR $A41C 门后把 $1B/$29/$2F/
+// $03A9/$03AB 写槽记录 $0456/$0458/$045A/$045C/$046C（X 槽），JMP $A416 尾；
+// $A395 为模式 3 的第二槽支。
+const pair_store_slot_a36c = {
+  name: "pair_store_slot_a36c",
+  entryPhys: 0x1236c,
+  spans: [[0x1236c, 0x123b2]],
+  doc: "配对结果写槽记录 $0456/$0458/$045A/$045C/$046C（门 JSR $A41C 已证），JMP $A416 已证尾；$A395 第二槽支。",
+};
+// $A3B2（外部 JSR $A3BD 等，E 中段入口先例）：$A36C 体的双槽合并版——
+// JSR $A41C 门后同时写 X 与 X^1 两槽记录，$A3EB 尾写 $045E 符号对并 JSR $A3FF 补记。
+const pair_store_both_a3b2 = {
+  name: "pair_store_both_a3b2",
+  entryPhys: 0x123b2,
+  spans: [[0x123b2, 0x12416]],
+  doc: "配对结果双槽合并写入（$A36C 同构双槽版，E 中段入口 JSR $A3BD）：JSR $A41C/$A3FF 已证，$A3EB 写 $045E 符号对。",
+};
+// $A416（$A3AF JMP 落点）：$045E,x=0 后 RTS。
+const slot_zero_rts_a416 = {
+  name: "slot_zero_rts_a416",
+  entryPhys: 0x12416,
+  spans: [[0x12416, 0x1241c]],
+  doc: "$045E,x=0 清零尾 + RTS（$A3AF JMP 落点）。",
+};
+// $A41C（JSR $A373/$A3B2 等）：$0390 计数门（==0/1 放行，否则按 $0453/记录
+// $004A,y 命中判 $C0 对），INC $038F 满 $30 复位 $0390/$038F；命中支 JMP $A45F 内部尾。
+const obj_pair_probe_a41c = {
+  name: "obj_pair_probe_a41c",
+  entryPhys: 0x1241c,
+  spans: [[0x1241c, 0x12463]],
+  doc: "配对门探针：$0390∈{0,1} 放行，否则记录 $004A,y 对 #$C0 命中判；INC $038F 满 #$30 复位双计数；含内部尾 $A45F。",
+};
+// $A463：$6A,x 负 → $03A1,x=0 且 JMP $A540（同 span 分类器内）；否则 RTS。
+const obj_flag_tramp_a463 = {
+  name: "obj_flag_tramp_a463",
+  entryPhys: 0x12463,
+  spans: [[0x12463, 0x12470]],
+  doc: "$6A,x bit7 置位时清 $03A1,x 并 JMP $A540（已证分类器内部地址）；否则 RTS。",
+};
+// $A470：槽交互大服务——$0460,x=TYA 初始化三影子（$047A/$0389），JSR $A580/
+// $85D3/$8AC(出 span)，按 $23 门/$C1,x=7/$45,x=4/$79,x=#$A8 组定 $036B,x 图案值与
+// $6C,x/$0470,x 状态，$A4EB JSR $A597 距离门后算 $D2:$D3 距离，越界 INC $03A1,x
+// 置 $3E,x bit5；$A540 冷尾复位 $6A,x bit7 与 $0460,x 状态。入口 JSR $12470 区调用点。
+const slot_service_a470 = {
+  name: "slot_service_a470",
+  entryPhys: 0x12470,
+  spans: [[0x12470, 0x12580]],
+  doc: "槽交互大服务：初始化 $0460/$047A/$0389，JSR $A580/$A597 已证邻与 $85D3/$8AC 出 span；按 $23/$C1,x/$45,x/$79,x 定图案与状态，$D2:$D3 距离门控 $3E,x bit5；$A540 冷尾复位 $6A,x/$0460,x。",
+};
+// $A580（$A47A JSR 入口）：$0448,x 负 → 低 7 位 ×16 或入 $6A,x。
+const sprite_merge_a580 = {
+  name: "sprite_merge_a580",
+  entryPhys: 0x12580,
+  spans: [[0x12580, 0x12596]],
+  doc: "$0448,x bit7 时取其低 7 位 ×16 并入 $6A,x（JSR $A47A）。",
+};
+// $A597（JSR $A597/$A560 落点，$A596 为前置 RTS 汇）：$Y 存 $19；
+// ($D0:$D1)+#$8080 −($79,x/$82,x) → $29:$2A，JSR $B260 已证取负，再减 $19:$00
+// 以 C 给距离阈值判定。
+const cam_dist_gate_a597 = {
+  name: "cam_dist_gate_a597",
+  entryPhys: 0x12597,
+  spans: [[0x12596, 0x125ee]],
+  doc: "相机距门：($D0:$D1)+#$8080−($79/$82,x)→$29:$2A，JSR $B260 已证；再校 $19 偏移出 C；$A596 前置 RTS 汇含于 span。",
+};
+// $A5EE：槽/配对状态分类器——按 $6C,x/$0456,x/$035B,x/$0361,y/$036B,x/$0043,y/
+// $0458/x/$047A,x/JSR $B36A/$B38F/$B54A/$B697/$B6CC/$B506(出 span) 梯级判定，
+// 经 $A740-$A772 折算网给 $047E,x 写类别 0..$0A（JSR $A720 中段入口），
+// 尾 $A768 复位 $6C,x、$A774 支清 $0466,x/$0460,x。
+const slot_classifier_a5ee = {
+  name: "slot_classifier_a5ee",
+  entryPhys: 0x125ee,
+  spans: [[0x125ee, 0x12797]],
+  doc: "槽状态分类器：多级门（$6C,x/$0456,x/$0361,y/$047A,x + JSR $B36A/$B38F/$B54A/$B697/$B6CC/$B506 出 span）经 $A740+ 折算网写 $047E,x 类别 #$00-#$0A，尾段复位 $6C/$0466/$0460,x；JSR $A720 中段入口。",
+};
+// $A797：$0460,x bit7 或 $4C,x/$6C,x 符号联合判后 RTS 汇 $A7A6。
+const pair_flag_sink_a797 = {
+  name: "pair_flag_sink_a797",
+  entryPhys: 0x12797,
+  spans: [[0x12797, 0x127a7]],
+  doc: "$0460,x bit7 / $4C,x / $6C,x 符号联合门后 RTS（$A7A6 汇）。",
+};
+// $B1F2：$046C,x 负 → JSR $B248 已证 setter，否则 JSR $B235；JMP $B206 内部续。
+const flip_svc_b1f2 = {
+  name: "flip_svc_b1f2",
+  entryPhys: 0x131f2,
+  spans: [[0x131f2, 0x13203]],
+  doc: "$046C,x bit7 分派 JSR $B248/$B235（同域已证 setter），JMP $B206 续。",
+};
+// $B203：JSR $B254 后入 $B206：$0460,x&$C0==0 且 $45,x 低 7 位!=1 时置 $45,x=1。
+const flip_reset_gate_b203 = {
+  name: "flip_reset_gate_b203",
+  entryPhys: 0x13203,
+  spans: [[0x13203, 0x1321a]],
+  doc: "JSR $B254（同域已证）后 $0460,x&$C0 门：==0 且 $45,x 低 7 位!=1 则 $45,x=1。",
+};
+// $B21A：$0311,x 翻 bit7 RTS；$B223：$45,x 低 7 位非 0 则清 0（外部 JSR 双小体）。
+const flip_toggle_b21a = {
+  name: "flip_toggle_b21a",
+  entryPhys: 0x1321a,
+  spans: [[0x1321a, 0x13230]],
+  doc: "$B21A 翻 $0311,x bit7；$B223 $45,x 低 7 位非 0 则清 0；两独立小体（各有外部 JSR）。",
+};
+// $B23C/$B241/$B248/$B254：$0311,x∈{$40,$C0} 与 $65,x bit7 置/清 的四组合 setter 网。
+const flip_setter_net_b23c = {
+  name: "flip_setter_net_b23c",
+  entryPhys: 0x1323c,
+  spans: [[0x13230, 0x13260]],
+  doc: "$0311,x=#$40/#$C0 与 $65,x bit7 置/清四组合 setter 网（$B230/$B23C/$B241/$B248/$B254 各含外部 JSR 入口）。",
+};
+// $B260：$29:$2A 16 位取补。
+const neg16_29_b260 = {
+  name: "neg16_29_b260",
+  entryPhys: 0x13260,
+  spans: [[0x13260, 0x13272]],
+  doc: "$29:$2A 16 位取补（JSR $A519/$A5B5/$B2C7 已证 ntsc_gate 调用）。",
+};
+// $B272（JSR $A2F5/$A30B/$A3FF 高频热）：三对槽↔记录 16 位差
+// ($94,x-$92,y)/($AF,x-$AD,y)/($79,x-$77,y) 逐对 JSR $B2BF 已证取绝对值，
+// 结果 $2B/$2D/$29 与符号汇 $1A（bit7=任一对为负）；出口落穿已证 $B2BE RTS。
+const pair_diff_triplet_b272 = {
+  name: "pair_diff_triplet_b272",
+  entryPhys: 0x13272,
+  spans: [[0x13272, 0x132be]],
+  doc: "三对 16 位差取绝对值：$94/$AF/$79 系槽址 − $92/$AD/$77 系记录址，JSR $B2BF(已证)×3 → $2B/$2D/$29，符号并集入 $1A bit7；出口落穿已证 $B2BE RTS。",
+};
+
 module.exports = makeDomain("entities",
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
    player_cmd_dispatch, object_script_engine, proximity_hit_detect,
@@ -717090,7 +717236,11 @@ module.exports = makeDomain("entities",
    slot_sweep_preamble_8040, slot_x_gate_pair_8276, mode_gate_8507,
    mode_gate_alt_8535, slot_state_fix_8544,
    slot_frame_step_8020, slot_state_remap_8061, inc_y_clc_rts_8292,
-   sta74c_iny_8295, record_pair_fetch_92d5],
+   sta74c_iny_8295, record_pair_fetch_92d5,
+   pair_center_dispatch_a278, pair_records_average_a2e5, pair_store_slot_a36c, pair_store_both_a3b2,
+   slot_zero_rts_a416, obj_pair_probe_a41c, obj_flag_tramp_a463, slot_service_a470, sprite_merge_a580,
+   cam_dist_gate_a597, slot_classifier_a5ee, pair_flag_sink_a797,
+   flip_svc_b1f2, flip_reset_gate_b203, flip_toggle_b21a, flip_setter_net_b23c, neg16_29_b260, pair_diff_triplet_b272],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -717214,6 +717364,24 @@ module.exports = makeDomain("entities",
     0x14292: makeShell(()=>D.gen[0x14292], 0x14292, inc_y_clc_rts_8292.spans, "__idio_8292"),
     0x14295: makeShell(()=>D.gen[0x14295], 0x14295, sta74c_iny_8295.spans, "__idio_8295"),
     0x192d5: makeShell(()=>D.gen[0x192d5], 0x192d5, record_pair_fetch_92d5.spans, "__idio_92d5"),
+    0x12278: makeShell(()=>D.gen[0x12278], 0x12278, pair_center_dispatch_a278.spans, "__idio_a278"),
+    0x122e5: makeShell(()=>D.gen[0x122e5], 0x122e5, pair_records_average_a2e5.spans, "__idio_a2e5"),
+    0x1236c: makeShell(()=>D.gen[0x1236c], 0x1236c, pair_store_slot_a36c.spans, "__idio_a36c"),
+    0x123b2: makeShell(()=>D.gen[0x123b2], 0x123b2, pair_store_both_a3b2.spans, "__idio_a3b2"),
+    0x12416: makeShell(()=>D.gen[0x12416], 0x12416, slot_zero_rts_a416.spans, "__idio_a416"),
+    0x1241c: makeShell(()=>D.gen[0x1241c], 0x1241c, obj_pair_probe_a41c.spans, "__idio_a41c"),
+    0x12463: makeShell(()=>D.gen[0x12463], 0x12463, obj_flag_tramp_a463.spans, "__idio_a463"),
+    0x12470: makeShell(()=>D.gen[0x12470], 0x12470, slot_service_a470.spans, "__idio_a470"),
+    0x12580: makeShell(()=>D.gen[0x12580], 0x12580, sprite_merge_a580.spans, "__idio_a580"),
+    0x12597: makeShell(()=>D.gen[0x12597], 0x12597, cam_dist_gate_a597.spans, "__idio_a597"),
+    0x125ee: makeShell(()=>D.gen[0x125ee], 0x125ee, slot_classifier_a5ee.spans, "__idio_a5ee"),
+    0x12797: makeShell(()=>D.gen[0x12797], 0x12797, pair_flag_sink_a797.spans, "__idio_a797"),
+    0x131f2: makeShell(()=>D.gen[0x131f2], 0x131f2, flip_svc_b1f2.spans, "__idio_b1f2"),
+    0x13203: makeShell(()=>D.gen[0x13203], 0x13203, flip_reset_gate_b203.spans, "__idio_b203"),
+    0x1321a: makeShell(()=>D.gen[0x1321a], 0x1321a, flip_toggle_b21a.spans, "__idio_b21a"),
+    0x1323c: makeShell(()=>D.gen[0x1323c], 0x1323c, flip_setter_net_b23c.spans, "__idio_b23c"),
+    0x13260: makeShell(()=>D.gen[0x13260], 0x13260, neg16_29_b260.spans, "__idio_b260"),
+    0x13272: makeShell(()=>D.gen[0x13272], 0x13272, pair_diff_triplet_b272.spans, "__idio_b272"),
   });
 const D=module.exports;
 
@@ -719183,9 +719351,73 @@ const scene_gate_a1c8 = {
   doc: "压 X/Y；$0422==$0D→出 span $A228 恢复尾（已证）；否则 JSR $A22D（出 span）。",
 };
 
+// ---- 39 批：bank6 $ABxx-$B9xx 场景模式服务族 ----
+// $ABB0（far 调用 JSR $FCB9 进入，主帧每拍高频）：按 $BF,x 对象类、$0361,x、
+// $0422 场景模式、$039C 旗标组门链；模式 7→$ABD0 支、模式 4→$ABE4 支按 $0359,x/
+// $0435/$04A5 定步长 $19=1..2，再以 $92,x 对 #$40 比较定方向，把 ±$19 加减压入
+// $77,x（槽 X 坐标低字节）；其余落点 $AC21 RTS 出口；无匹配模式时 JMP $AC4E 出 span。
+const pace_gate_abb0 = {
+  name: "pace_gate_abb0",
+  entryPhys: 0x1abb0,
+  spans: [[0x1abb0, 0x1ac22]],
+  doc: "far 进入的门链派发：$BF,x/$0361,x/$0422/$039C 梯级门；模式 7/4 支按 $0359,x/$0435 定 $19 步长，$92,x 对 #$40 定向，±$19 修正 $77,x；出口 $AC21 RTS 或 JMP $AC4E。",
+};
+// $B1B0（JSR $EDA8 主帧）：$0422==8/0A →落穿 $B1BE 正文（未证冷体）；否则
+// JMP $B25C 下一模式门（已证入口）。
+const scene_svc_gate_b1b0 = {
+  name: "scene_svc_gate_b1b0",
+  entryPhys: 0x1b1b0,
+  spans: [[0x1b1b0, 0x1b1be]],
+  doc: "$0422==8/0A 门→落穿 $B1BE 正文（出 span）；否则 JMP $B25C（已证下一门）。",
+};
+// $B25C：$0422==9 门→落穿 $B266；否则 JMP $B375。
+const scene_svc_gate_b25c = {
+  name: "scene_svc_gate_b25c",
+  entryPhys: 0x1b25c,
+  spans: [[0x1b25c, 0x1b266]],
+  doc: "$0422==9 门→落穿 $B266（出 span）；否则 JMP $B375（已证下一门）。",
+};
+// $B375：$0422==3 门→落穿 $B37F；否则 JMP $B5AF。
+const scene_svc_gate_b375 = {
+  name: "scene_svc_gate_b375",
+  entryPhys: 0x1b375,
+  spans: [[0x1b375, 0x1b37f]],
+  doc: "$0422==3 门→落穿 $B37F（出 span）；否则 JMP $B5AF（已证下一门）。",
+};
+// $B5AF：$0422==6 门→落穿 $B5B9；否则 JMP $B7F5。
+const scene_svc_gate_b5af = {
+  name: "scene_svc_gate_b5af",
+  entryPhys: 0x1b5af,
+  spans: [[0x1b5af, 0x1b5b9]],
+  doc: "$0422==6 门→落穿 $B5B9（出 span）；否则 JMP $B7F5（已证下一门）。",
+};
+// $B7F5：$0422==7 门→落穿 $B7FF；否则 JMP $B8F3。
+const scene_svc_gate_b7f5 = {
+  name: "scene_svc_gate_b7f5",
+  entryPhys: 0x1b7f5,
+  spans: [[0x1b7f5, 0x1b7ff]],
+  doc: "$0422==7 门→落穿 $B7FF（出 span）；否则 JMP $B8F3（已证下一门）。",
+};
+// $B8F3：$0422==0E 门→落穿 $B8FD；否则 JMP $B914（已证 RTS 汇集）。
+const scene_svc_gate_b8f3 = {
+  name: "scene_svc_gate_b8f3",
+  entryPhys: 0x1b8f3,
+  spans: [[0x1b8f3, 0x1b8fd]],
+  doc: "$0422==#$0E 门→落穿 $B8FD（出 span）；否则 JMP $B914（已证 RTS 汇）。",
+};
+// $B914：本模式链末端 RTS 汇集（各模式门 JMP 落点）。
+const scene_svc_rts_b914 = {
+  name: "scene_svc_rts_b914",
+  entryPhys: 0x1b914,
+  spans: [[0x1b914, 0x1b915]],
+  doc: "场景模式服务链末端 RTS 汇集（$B8FA JMP 落点，高频热汇）。",
+};
+
 module.exports = makeDomain("scenemode",
   [scene_gate_ba70, xy_restore_bb46, scene_gate_bc14, xy_restore_bcc9,
-   scene_gate_bd41, xy_restore_bd8d, scene_gate_a1c8],
+   scene_gate_bd41, xy_restore_bd8d, scene_gate_a1c8,
+   pace_gate_abb0, scene_svc_gate_b1b0, scene_svc_gate_b25c, scene_svc_gate_b375,
+   scene_svc_gate_b5af, scene_svc_gate_b7f5, scene_svc_gate_b8f3, scene_svc_rts_b914],
   {
     0x1ba70: makeShell(()=>SM.gen[0x1ba70], 0x1ba70, scene_gate_ba70.spans, "__idio_ba70"),
     0x1bb46: makeShell(()=>SM.gen[0x1bb46], 0x1bb46, xy_restore_bb46.spans, "__idio_bb46"),
@@ -719194,6 +719426,14 @@ module.exports = makeDomain("scenemode",
     0x1bd41: makeShell(()=>SM.gen[0x1bd41], 0x1bd41, scene_gate_bd41.spans, "__idio_bd41"),
     0x1bd8d: makeShell(()=>SM.gen[0x1bd8d], 0x1bd8d, xy_restore_bd8d.spans, "__idio_bd8d"),
     0x121c8: makeShell(()=>SM.gen[0x121c8], 0x121c8, scene_gate_a1c8.spans, "__idio_a1c8"),
+    0x1abb0: makeShell(()=>SM.gen[0x1abb0], 0x1abb0, pace_gate_abb0.spans, "__idio_abb0"),
+    0x1b1b0: makeShell(()=>SM.gen[0x1b1b0], 0x1b1b0, scene_svc_gate_b1b0.spans, "__idio_b1b0"),
+    0x1b25c: makeShell(()=>SM.gen[0x1b25c], 0x1b25c, scene_svc_gate_b25c.spans, "__idio_b25c"),
+    0x1b375: makeShell(()=>SM.gen[0x1b375], 0x1b375, scene_svc_gate_b375.spans, "__idio_b375"),
+    0x1b5af: makeShell(()=>SM.gen[0x1b5af], 0x1b5af, scene_svc_gate_b5af.spans, "__idio_b5af"),
+    0x1b7f5: makeShell(()=>SM.gen[0x1b7f5], 0x1b7f5, scene_svc_gate_b7f5.spans, "__idio_b7f5"),
+    0x1b8f3: makeShell(()=>SM.gen[0x1b8f3], 0x1b8f3, scene_svc_gate_b8f3.spans, "__idio_b8f3"),
+    0x1b914: makeShell(()=>SM.gen[0x1b914], 0x1b914, scene_svc_rts_b914.spans, "__idio_b914"),
   });
 const SM=module.exports;
 
