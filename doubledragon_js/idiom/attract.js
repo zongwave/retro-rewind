@@ -7,8 +7,8 @@
  * =死变体登记（沿用五十七批 scroll_reset_zero_alt_f64d mirror/死复制惯例）。
  * 本批例程多数五带零执行（演示态未被 tape 触发），等价性由 routine_equiv
  * stage-2 整例程黑盒（4 状态）证明，不依赖带内覆盖。
- * 注：$F006-$F026 与 $F001/$F003 属 [phys$1efd8,0x1f027) 单条未证例程
- * （入口在 $1ee28-$1efd8 execun 带内），不属本模块，留下一批整带收编。 */
+ * 六十批起收编 $EE28/$EF1F 两条（dock E 窗口整带收口，$EF1F 属本域，
+ * $EECA/$EF19/$EF08 分别归 timing/ppu 域）。 */
 const {makeShell, makeDomain}=require("./shell.js");
 
 // $F04E：屏初始化 A。$F050 lda#$80/beq $F092 恒不取（$F092 支死）。
@@ -82,10 +82,46 @@ const attract_stream_init_f2e9 = {
   doc: "演示流初始化：$35 bit4 早退($F366 RTS)；$0422=$959e[$0422] 推进记录流+$35|=#$10+$FC20(0)+$FD8B+$FEB8+$D875/$E214+$F680+A=#4 $F69B+$0490=#$11/$048F=#$30+A=#$AA $F480+$F638+$F39B+$FCD0+$FD07+$F5BC+$FC20(1)+$EC=#$80+$F0=0+$FEAC；子块 $F345 等 $E0 bit4(inc $04A5+JSR $EE23)；尾 $FEB8+$FC20(#$FC)+$F5DC+$35&=#$EF+RTS。入口=未证宿主 JSR@$ED76(运行时 1× 实测)。",
 };
 
+
+// —— 第六十批（2026-12-03）：$EE28/$EF1F 收编（dock E 窗口整带收口） ——
+// $EE28：演示屏初始化。jsr $FEB8 关显示；$35 bit6 未置→$0422=0(演示游标条件清)；
+// $0423/$36/$37/$0433/$0490/$0486-$048B 清零；$0432=#4；$34&=#$C0；$35&=#$80；
+// $34 bit7 置则 $0433=#4；$FC20(0)；$066B=#$FF；$FEB8；jsr $8800(bank4 外部调用
+// 透明)；$D86B；$FCE3；$D83E；$C020(已证 boot_scroll_init)；$0491=$048F；$D83E；
+// $FCD0；$FE62；$FEB8；$D9F3(已证 entities)；$D96D；$2002 双锁存；$F0/$EA/$F1=0；
+// $066C=#$19；jsr $EECA(本批 nmi_handshake)；X=$0422 取 $954B,X→$FC20；$063F=0；RTS。
+// 入口=未证胶带状宿主 JSR@$ED85($1ed70-$1ed88)，predprobe long/fz/boot/fz-long 实测 1×。
+const attract_screen_init_ee28 = {
+  name: "attract_screen_init_ee28",
+  entryPhys: 0x1ee28,
+  spans: [[0x1ee28, 0x1eeca]],
+  doc: "$FEB8 关显示+$35 bit6 条件清 $0422+$0423/$36/$37/$0433/$0490/$0486-$048B 清零+$0432=#4+$34&=#$C0+$35&=#$80+$34 bit7 置则 $0433=#4+$FC20(0)+$066B=#$FF+$8800(透明)+$D86B+$FCE3+$D83E+$C020+$0491=$048F+$D83E+$FCD0+$FE62+$FEB8+$D9F3+$D96D+$2002 双锁存+$F0/$EA/$F1=0+$066C=#$19+$EECA+$954B,X→$FC20+$063F=0+RTS。入口=未证宿主 JSR@$ED85(实测 1×)。",
+};
+// $EF1F：演示 park 主循环（标题待机+精灵闪烁+开局接管）。
+// 头部：$F680 记录头+$0498=#$5C/$0499=#$5E+$FEFD+$FEB8+$0490=#$0E+$FCD0+$D875+
+// $E214+A=#$2B $CD20+$F5A9 记录泵；$EF4A lda#$80 bne 恒取⇒$EF4C-$EF53 死支；
+// $a000=0+$F662+$3C-$44 清零+$3E=#$80+$45=#$59+$af/$b8/$82/$9d=0+$79=#$80+Y=#$66
+// (bne 恒取⇒$EF83 死)+$94=Y+$FCE3+$FC43+$E7A2+$FCD0+$FE62+$FCFA+$EC=#$40+$F0=0+
+// $FEAC+$FC20(1)；$EFAB beq 恒不取/$EFAD bne 恒取⇒$EFAF-$EFC0 死(含 JSR $F5BC/jmp $EFEB)。
+// 主环 $EFC3：$FC43+$E7A2+$D6D0；$45==$7F→$EFDE {$F048+$042A=#$0A/$042B=#$04}→$EFEB；
+// 否则 wait $F1>=1(已证 wait_frame_ge1 $EFD2-$EFD7)+$F1=0 回 $EFC3。
+// $EFEB：$FB91 候帧；$042A==0→$F006；dec $042B bne→$F006；$E8^=#$08 精灵闪烁+dec
+// $042A bne→$EFE6($042B=#4 重装)，$F001 bne 同的，否则 $F003 jsr $F048。
+// $F006：$E0&#$D0==0 回 $EFEB；按下→$063F=1+{$FB91+$D6D0} 候 $063F 转正+$FC20(0)+
+// $a000=1(开局标志)+RTS。
+// 入口=未证胶带状宿主 JSR@$ED70，五带 1× 各实测；热 $F00A→$EFEB boot 带 19857×、
+// $F001/$F003 2857/2826×(fz-long)、$F006 高频。span 挖空 $EFD2-$EFD7 属已证 wait_frame_ge1。
+const attract_park_loop_ef1f = {
+  name: "attract_park_loop_ef1f",
+  entryPhys: 0x1ef1f,
+  spans: [[0x1ef1f, 0x1efd2], [0x1efd8, 0x1f027]],
+  doc: "演示 park 主循环：屏初始化头($F680/$FEFD/$CD20/$F5A9/$F662/$E7A2…，$EF4C/$EFAF 两段死支)+主环 $EFC3($D6D0，$45==$7F 走 $F048+闪烁计数装载，否则候帧回环)+$EFEB 闪烁($E8^=#$08，$042A/$042B 双计数)+$F006 候 $E0 bit4/bit5 按下→$063F 候 $D6D0 服务+$a000=1 开局+RTS。入口=未证宿主 JSR@$ED70(五带各 1×)；boot 带热 19857×。span 挖空 $EFD2-$EFD7 属已证 wait_frame_ge1。",
+};
+
 module.exports = makeDomain("attract",
   [screen_init_a_f04e, screen_init_b_f093, demo_record_match_f110,
    demo_row_ptr_f14c, attract_anim_driver_f1a8, screen_init_c_dead_f29d,
-   attract_stream_init_f2e9],
+   attract_stream_init_f2e9, attract_screen_init_ee28, attract_park_loop_ef1f],
   {
     0x1f04e: makeShell(()=>AT.gen[0x1f04e], 0x1f04e, screen_init_a_f04e.spans, "__idio_f04e"),
     0x1f093: makeShell(()=>AT.gen[0x1f093], 0x1f093, screen_init_b_f093.spans, "__idio_f093"),
@@ -94,5 +130,7 @@ module.exports = makeDomain("attract",
     0x1f1a8: makeShell(()=>AT.gen[0x1f1a8], 0x1f1a8, attract_anim_driver_f1a8.spans, "__idio_f1a8"),
     0x1f29d: makeShell(()=>AT.gen[0x1f29d], 0x1f29d, screen_init_c_dead_f29d.spans, "__idio_f29d"),
     0x1f2e9: makeShell(()=>AT.gen[0x1f2e9], 0x1f2e9, attract_stream_init_f2e9.spans, "__idio_f2e9"),
+    0x1ee28: makeShell(()=>AT.gen[0x1ee28], 0x1ee28, attract_screen_init_ee28.spans, "__idio_ee28"),
+    0x1ef1f: makeShell(()=>AT.gen[0x1ef1f], 0x1ef1f, attract_park_loop_ef1f.spans, "__idio_ef1f"),
   });
 const AT=module.exports;

@@ -1137,4 +1137,28 @@
 #   STATIC-DATA VF172      TBL      win$f172 52B 0W    演示记录流行指针表 [$F153/$F158 双字节读(demo_row_ptr_f14c)]
 #   STATIC-DATA VF26C      TBL      win$f26c 48B 0W    标题动画 4×12B 串号/计数表 [$F1D1/$F1D8/$F1E1/$F1E8 按 $FC 索引读(attract_anim_driver_f1a8)]
 #   STATIC-DATA VF2E5      TBL      win$f2e5 4B  1W    2B 填充+演示串号表 [$F2C7 lda $f2e7,x(x=$0435)(screen_init_c_dead_f29d 内，随死变体)]
-DEBT REMAINING 6392-blocks PENDING-G2   # 已划掉 535 例程 + 398 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块；五十六批 2 表；五十七批为例程批无表；五十八批 5 表/数据段；五十九批 4 数据段，见上)（entities 309 + timing 13 + sprites 4 + math 4 + tables 3 + banking 24 + input 6 + ppu 28 + camera 20 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 10 + scenemode 24 + attract 7，见上；分组按模块实测）
+# ---- 六十批 PROVEN（dock E 窗口 bank7 log$EE28-$F026(phys$1ee28-0x1f027) 演示/标题宿主带收口：
+#   5 例程，划 160 块/176 指令；连同 58/59 批，dock E [$E/$F] 页窗口 [0x1e000,0x20000)
+#   未认领块全清（累计 356 块），带内穿插的 pad_up_flip_eee4/wait_frame_ge1 19 块为早批已证，
+#   attract_park_loop_ef1f span 挖空 $EFD2-$EFD7 归后者）----
+#   入口证据(三档口径)：attract_park_loop_ef1f=未证胶带状宿主 JSR@$ED70 五带 1× 各实测
+#   (phys$1ed70→$ef1f)，热 $F00A→$EFEB boot 带 19857×、$F001/$F003 2857/2826×(fz-long)、
+#   $F006→$EFEB 1127×(long)；attract_screen_init_ee28=未证宿主 JSR@$ED85(同胶带状
+#   $1ed70-$1ed88) long/fz/boot/fz-long 各 1×(phys$1ed85→$ee28)；nmi_handshake_eeca=带内
+#   JSR@$EEB8(在 ee28 span 内)实测 1×+静态站点 JSR phys$19539(bank6 log$9539)；
+#   e8_spr_bit_pair_ef08/delay_58_ef19=死变体(全 PRG 无 JSR/JMP 调用点+五带全表 0 转移，
+#   沿用 scroll_reset_zero_alt_f64d 死复制惯例登记)，块起点 $EF13(3 指令)/$EF1B(2 指令)在 span 内销账。
+#   死支注记：$EF4A lda#$80/bne 恒取⇒$EF4C-$EF53 死；$EFAB beq 恒不取/$EFAD bne 恒取⇒
+#   $EFAF-$EFC0 死(含 JSR $F5BC/JMP $EFEB)；$EF7F bne 恒取⇒$EF83 不可达；$EE2B/$EE6A 为条件分支非死支。
+#   被调已证：$FEB8/$FEAC/$FC20/$FCD0/$FE62/$FCED/$FD8B/$C020/$D9F3/$D83E/$F5BC/$F680/$F662/
+#   $F5A9/$F69B/$F638/$F39B/$FD07/$F048(经 $F027 shell)/$EE23/$FB95/$FF2D；出 span 未证透明注记：
+#   $8800/$D86B/$D96B/$D96D/$FB91/$FB9C/$FC43/$FEFD/$E7A2/$D6D0/$CD20/$E214(部分)。
+#   本批同时销掉 58/59 批宿主注记中的 $EFDE/$F003/$EF1F/$EF45/$EF5B(全部落进已证 span)；
+#   残余"未证宿主"注记=胶带状 [0x1edd9,0x1ee23)($ED70/$ED73/$ED76/$ED79/$ED85 站点，
+#   转移均有 predprobe 实测)与 $EB5B/$EB80/$EB83/$EB86/$ED25/$EFB5/$F073/$FB20 等未证带站点。
+#   PROVEN attract_screen_init_ee28          $EE28   phys$1ee28           idiom/attract.js
+#   PROVEN nmi_handshake_eeca                 $EECA   phys$1eeca           idiom/timing.js
+#   PROVEN e8_spr_bit_pair_ef08               $EF08   phys$1ef08           idiom/ppu.js
+#   PROVEN delay_58_ef19                      $EF19   phys$1ef19           idiom/timing.js
+#   PROVEN attract_park_loop_ef1f             $EF1F   phys$1ef1f           idiom/attract.js
+DEBT REMAINING 6232-blocks PENDING-G2   # 已划掉 540 例程 + 398 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块；五十六批 2 表；五十七批为例程批无表；五十八批 5 表/数据段；五十九批 4 数据段；六十批为例程批无表，见上)（entities 309 + timing 15 + sprites 4 + math 4 + tables 3 + banking 24 + input 6 + ppu 29 + camera 20 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 10 + scenemode 24 + attract 9，见上；分组按模块实测）

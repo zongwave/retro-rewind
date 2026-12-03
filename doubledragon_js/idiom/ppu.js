@@ -244,6 +244,16 @@ const char_tile_convert_f6d5 = {
   doc: "ASCII→tile：20→0 21→FA 2C→F7 2E→F6 25→4A 30-39→+$BA 41-5A→+$8F 其余透传；入口=带内 JSR $F6CB。",
 };
 
+// $EF08：$E8 精灵位开关双变体（死）：$EF08 ORA#$01 / $EF0F AND#$FE 共用尾
+// $EF13 STA $E8+STA $2001+RTS（直写 $2001，与 e8_mask_helpers_f027 只写影子
+// 相异）。全 PRG 无 JSR/JMP 调用点+五带全表 0 转移=死变体登记；销块 $EF13(3 指令)账。
+const e8_spr_bit_pair_ef08 = {
+  name: "e8_spr_bit_pair_ef08",
+  entryPhys: 0x1ef08,
+  spans: [[0x1ef08, 0x1ef19]],
+  doc: "$EF08 ORA#$01/$EF0F AND#$FE 双变体共用尾 $EF13 STA $E8+STA $2001+RTS。全 PRG 无调用点+五带 0 转移=死变体，永不派发。",
+};
+
 module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
   ppu_mask_set_18, ppu_mask_set_10, ppu_mask_clr_f8, ppu_mask_set_08,
   ppu_addr_prime, ppu_bulk_write, page4_fill_shift, oam_shadow_merge,
@@ -252,7 +262,10 @@ module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
   ppu_display_on_feac, ppu_display_off_feb8,
   vram_pair_write_f3b3, vram_slot_write_f54e, vram_slot_write2_f56e, pump_park3_f5bc,
   scroll_reset_zero_f638, scroll_reset_zero_alt_f64d, screen_init_boot_f662, zp_dc_clear_f675,
-  vram_string_paint_f69b, char_tile_convert_f6d5, e8_mask_helpers_f027],
+
+
+  vram_string_paint_f69b, char_tile_convert_f6d5, e8_mask_helpers_f027,
+  e8_spr_bit_pair_ef08],
   {
     0x1c670: makeShell(()=>P.gen[0x1c670], 0x1c670, ppu_stream_update.spans, "__idio_c670"),
     0x1fcd0: makeShell(()=>P.gen[0x1fcd0], 0x1fcd0, ppu_park_spin.spans, "__idio_fcd0"),
@@ -282,5 +295,6 @@ module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
     0x1f69b: makeShell(()=>P.gen[0x1f69b], 0x1f69b, vram_string_paint_f69b.spans, "__idio_f69b"),
     0x1f6d5: makeShell(()=>P.gen[0x1f6d5], 0x1f6d5, char_tile_convert_f6d5.spans, "__idio_f6d5"),
     0x1f027: makeShell(()=>P.gen[0x1f027], 0x1f027, e8_mask_helpers_f027.spans, "__idio_f027"),
+    0x1ef08: makeShell(()=>P.gen[0x1ef08], 0x1ef08, e8_spr_bit_pair_ef08.spans, "__idio_ef08"),
   });
 const P=module.exports;

@@ -14,8 +14,8 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-03 第五十九批后）
-- **535 例程/17 域**，DEBT **6392**（③通道累计划账 398 后；execun/cold 细分待下次 static_reach 刷新）。
+## 1. 现状（2026-12-03 第六十批后）
+- **540 例程/17 域**，DEBT **6232**（③通道累计划账 398 后；execun/cold 细分待下次 static_reach 刷新）。
   覆盖 h41（51 批后复测）并集 **99.19%**，单带 fz 97.65/scr 98.01/boot 99.36/lg 99.37/fzl 99.47——
   ①覆盖线 ≥99% 已过线并保持；未覆盖 426.3 万(h41)，其中 $FCE1 自旋 246.7 万永久否决 ⇒ 可达天花板 99.66%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
@@ -27,7 +27,7 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
   bank4 $8560-$85AA 1.8 万(4，碎区速收——53 批已收编)（bank5 $83BB-$84CA 10.9 万已于 49 批收编；
   更早的 bank4 $83BB-$84CA 榜项系旧图误标，实为本区）
   ——$FCE1 自旋 127.7 万永久否决，剩余约 80 万散在 259 个 ≥1000 热的 run 里。
-- 分组：entities 309/attrstream 26/hudstream 25/cmdstream 18/ppu 28/banking 24/camera 20/scenemode 24/attract 7/timing 13/interrupts 9/recordbuf 10/conditions 5/input 6/math 4/sprites 4/tables 3。
+- 分组：entities 309/attrstream 26/hudstream 25/cmdstream 18/ppu 29/banking 24/camera 20/scenemode 24/attract 9/timing 15/interrupts 9/recordbuf 10/conditions 5/input 6/math 4/sprites 4/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(16 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/rom-rewind@main（SSH push 后 ls-remote 校验）。
@@ -60,6 +60,18 @@ cmdstream+3($B2BE/$B2BF 制式门/$A274 CC 对)、input+2($FDA1/$FE12)；修 $80
 attrstream+1($CEE0 列发射，早退落已证 $CF14)、cmdstream+1($B2D0 续段=28 批三向出口闭合)、
 camera+2($C160/$C3D0 视口基准差对，$C14E 帧服务 JSR 正主，CS/零落已证 $C595)、
 timing+1($EEE4 Up 翻 $35)。闸门全绿：IDIOM GATE 1045、五带 PASS、cyc 哨兵不变、smoke 264。
+
+### 60 批（540/17，DEBT 6392→**6232**，划 160 块/176 指令）
+- 整带 [phys$1ee28,0x1f027) log$EE28-$F026 演示/标题宿主带收口：5 例程——attract+2
+  (attract_screen_init_ee28、attract_park_loop_ef1f 双 span 挖空 $EFD2-$EFD7 归已证 wait_frame_ge1)、
+  timing+2(nmi_handshake_eeca、delay_58_ef19 死)、ppu+1(e8_spr_bit_pair_ef08 死)。
+- 入口：$ED70→$EF1F 五带各 1×(boot 带热 $F00A→$EFEB 19857×、$F001/$F003 2857/2826×)；
+  $ED85→$EE28 四带 1×；$EEB8→$EECA 1×+静态站点 phys$19539；死变体=无调用点+五带 0 转移。
+- **dock E [$E/$F] 窗口 [0x1e000,0x20000) 未认领块自 58 批起累计 356 块全收口清零**；
+  销掉 58/59 批宿主注记 $EFDE/$F003/$EF1F/$EF45/$EF5B；残余注记=胶带状 [0x1edd9,0x1ee23)
+  ($ED70/$ED73/$ED76/$ED79/$ED85，转移均有实测)与 $EB5B/$EB80/$EB83/$EB86/$ED25/$EFB5/$F073/$FB20。
+- 闸门：stage1 524280 fails 0、IDIOM GATE 2144(=2124+5×4)、cyc 74451263、compile_diff 600 无分歧、
+  bundle 27357312B、smoke 540 双跑；span 重叠基线 4 不变。
 
 ### 59 批（535/17，DEBT 6455→**6392**，划 63 块/69 指令）
 dock E 窗口 phys$1f027-0x1f367 演示/标题带：新域 **attract** 7 例程 + ppu 17→28，共 8 例程 4 数据段。

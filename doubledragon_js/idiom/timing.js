@@ -145,10 +145,32 @@ const frame_phase_service_d039 = {
        "表字节 $D092/$D093 出 span，$D094 RTS 单列第二 span。",
 };
 
+
+// —— 第六十批（2026-12-03）：dock E $E 页邻居带收口（$EECA/$EF19） ——
+// $EECA：帧握手。$F1=0；$EC=#$C0；JSR $FEAC 开显示；CLI；自旋等 $F1==1
+// （NMI 服务置位）；$EA=1；JSR $FCED(已证 ppu_mask_set_18)；RTS。
+// 入口=带内 JSR $EEB8（attract_screen_init_ee28 span 内，long/fz/boot 带实测 1×）
+// + 带外静态站点 JSR phys$19539(bank6 log$9539)。
+const nmi_handshake_eeca = {
+  name: "nmi_handshake_eeca",
+  entryPhys: 0x1eeca,
+  spans: [[0x1eeca, 0x1eee4]],
+  doc: "$F1=0+$EC=#$C0+$FEAC 开显示+cli+自旋等 $F1==1(NMI 置位)+$EA=1+JSR $FCED+RTS。入口=带内 JSR@$EEB8(实测 1×)+静态站点 phys$19539(bank6 log$9539)。",
+};
+// $EF19：X=#$58 递减自环延时+RTS。全 PRG 无 JSR/JMP 调用点+五带全表 0 转移
+// =死延时登记（沿用 scroll_reset_zero_alt_f64d 死复制惯例），登记为结构完整
+// 并销块 $EF1B(2 指令)账。
+const delay_58_ef19 = {
+  name: "delay_58_ef19",
+  entryPhys: 0x1ef19,
+  spans: [[0x1ef19, 0x1ef1f]],
+  doc: "X=#$58 DEX/BNE 自环延时+RTS。全 PRG 无调用点+五带 0 转移=死延时，永不派发。",
+};
+
 module.exports = makeDomain("timing",
   [wait_frame_ge1, wait_frame_ge2, delay_x_nop, delay_x_dex, wait_frame_ge1_ret, delay_calibrated,
    wait_flag_f1_set, frame_tick_gate_ede9, main_frame_loop_ed88, pad_up_flip_eee4, frame_flag_latch_a530, calibrated_wait_fe7b,
-   frame_phase_service_d039],
+   frame_phase_service_d039, nmi_handshake_eeca, delay_58_ef19],
   {
     0x1efd2: makeShell(()=>T.gen[0x1efd2], 0x1efd2, wait_frame_ge1.spans, "__idio_efd2"),
     0x1edd9: makeShell(()=>T.gen[0x1edd9], 0x1edd9, wait_frame_ge2.spans, "__idio_edd9"),
@@ -163,5 +185,7 @@ module.exports = makeDomain("timing",
     0x1a530: makeShell(()=>T.gen[0x1a530], 0x1a530, frame_flag_latch_a530.spans, "__idio_a530"),
     0x1fe7b: makeShell(()=>T.gen[0x1fe7b], 0x1fe7b, calibrated_wait_fe7b.spans, "__idio_fe7b"),
     0x1d039: makeShell(()=>T.gen[0x1d039], 0x1d039, frame_phase_service_d039.spans, "__idio_d039"),
+    0x1eeca: makeShell(()=>T.gen[0x1eeca], 0x1eeca, nmi_handshake_eeca.spans, "__idio_eeca"),
+    0x1ef19: makeShell(()=>T.gen[0x1ef19], 0x1ef19, delay_58_ef19.spans, "__idio_ef19"),
   });
 const T=module.exports;
