@@ -1,44 +1,82 @@
-# 游戏驿站 · Game Hub
+# rom-rewind
 
-浏览器复刻游戏合集，自包含页面（内嵌 CSS/JS，无 CDN 依赖、无构建），静态服务器直接托管。
+**从原始二进制软件，到可读、可验证的现代源码。**
 
-## 双截龙 II · JS 复刻
+一个证据驱动、差分验证的经典游戏软件重构实验：只从软件留下的二进制与运行轨迹出发，
+重建出可读、可维护、且能**证明行为一致**的 JavaScript 源码——不是模拟器套壳，也不是玩法重写。
 
-<div align="center">
-  <a href="doubledragon_js/"><img src="docs/games/dd2.png" width="480" alt="双截龙 II JS 复刻"></a>
-</div>
+核心循环：
 
-**[▶ 进入游戏](doubledragon_js/)** ｜ [README](doubledragon_js/README.md)
-
-纯 JS 精细复刻（非模拟器壳）：原 ROM 的 CPU 逻辑逐指令编译为 JS 函数（操作数是字面量）、美术/数据离线抽取成资产表，**运行时不加载、不执行任何 ROM 代码**；在此之上叠加**语义模式层（Idiom Layer）**——把对拍验证过的机器码模式表达为可读命名的 JS routine。像素动画/三连拳/踢/肘/空中飞踢、顿帧击退、三层视差、刀鞭枪、6 敌 4 关、双人；多段演示与「从生成表重建的原 ROM 经 jsnes 运行」逐帧逐像素对拍 0px。开发期取证/对拍闸门见 [`doubledragon_js/workshop/`](doubledragon_js/workshop/README.md)。
-
-## 规划中 · Apple II 复刻线 🚧
-
-<table>
-<tr>
-<td width="50%">
-  <b><a href="sabotage_js/README.md">Sabotage（Apple II, 1981）· JS 复刻</a></b><br>
-  <sub>俯视导弹防御射击。已有全量人工注释反汇编清单（≈3.4K 指令，双截龙的 1/8.5），硬件面仅 11 个软开关、零磁盘 I/O；可行性已评审通过（<a href="sabotage_js/docs/FEASIBILITY.md">报告</a>），拟复用自研 6502 核 + apple2js golden 对拍。待开工。</sub>
-</td>
-<td width="50%">
-  <b><a href="swashbuckler_js/README.md">Swashbuckler（Apple II, 19xx）· 语义重建</a></b><br>
-  <sub>剑斗游戏。唯一已知镜像为半破 PO 转储（无 boot/目录，无 golden 可对拍）⇒ 定位为基于残存明文数据（Applesoft 引导链 + 说明书 + ~368 个 HGR 图形扇）的玩法级重制（gameplay reconstruction）。取证已完成（<a href="swashbuckler_js/docs/ANALYSIS.md">报告</a>），待开工。</sub>
-</td>
-</tr>
-</table>
-
-## 运行
-```bash
-./serve.sh start     # 启动本地服务（目录即 games/ 根）
-./serve.sh status
-./serve.sh stop
-# 换端口: GAMES_PORT=8081 ./serve.sh start
+```text
+证据 → 行为假设 → 现代源码实现 → 差分验证 → 接受/否决 → 继续
 ```
 
-## 测试
-- `doubledragon_js/workshop/`：自研 6502/MMC3/2C02/APU + 编译产物逐帧对拍闸门（xcheck / compile_diff / routine_equiv / fuzz 等，判据见其 README「验收判据」）
+逐层保留证据：机器码 → Basic Block → Routine → 语义模式 → 可读 JS。
+**可运行 ≠ 正确**——判据是确定性差分，不是"看起来对"。
+完整方法论与验证哲学见 [docs/METHOD.md](docs/METHOD.md)。
 
-## 说明
-- 数据（最高分/进度）仅存访问者浏览器 localStorage。
-- **零 ROM 铁令**：复刻游戏运行时不得加载/执行任何 ROM 镜像（任何套壳均不算复刻）；美术/数据资产允许**构建期**从原 ROM 抽取为 JS 表，仓库内以生成表 + `workshop/tools/rom_image.js` 重建校验（md5 强校验），`.nes` 文件本身不入库。
-- 早期自研小游戏（魂斗罗/坦克/沙罗曼蛇/数独/2048 等）已整体归档至 [`archive/`](archive/)，不再维护、不在本页介绍；localStorage 记录不受影响。
+## 项目
+
+| 项目 | 原始证据 | Golden Oracle | 目标 |
+|---|---|---|---|
+| 双截龙 II（NES） | 完整 ROM | jsnes，逐帧 0px | 机器级→语义级重构（主案例，**可玩**） |
+| Sabotage（Apple II, 1981） | 完整软件+全量注释反汇编 | 计划建立 | Apple II → JS 重构 |
+| Swashbuckler（Apple II） | 半破磁盘转储 | 无 | 证据驱动的玩法重建 |
+
+三个项目构成一条证据梯度：从"有完整 Oracle 的字节级验证"到"无 Oracle 时只认残存证据的语义重建"，
+证明等级不同但方法同源。
+
+### 双截龙 II · JS 复刻（可玩）
+
+<div align="center">
+  <a href="doubledragon_js/"><img src="docs/games/dd2.png" width="480" alt="双截龙 II JS 复刻实际运行截图"></a>
+</div>
+
+**[▶ 进入游戏](doubledragon_js/)** ｜ [项目 README](doubledragon_js/README.md)
+
+- **零 ROM 铁令**：运行时不加载、不执行任何 ROM 代码；美术/数据仅构建期抽取为 JS 表。
+- 自研 6502/Bus/2C02/APU/MMC3 验证环境，与 jsnes 跑原 ROM 逐帧比较 CPU/内存/Mapper/PPU/APU 状态与帧缓冲，**0px** 差异。
+- 逐指令编译产物之上叠加**语义模式层（Semantic Idiom Layer）**：对拍验证过的机器码模式表达为命名例程，452 例程 / 16 域持续扩充。
+- 取证/编译/对拍/fuzz 闸门全部在 [`doubledragon_js/workshop/`](doubledragon_js/workshop/README.md)。
+
+### Sabotage · Apple II（🚧 待开工）
+
+全量人工注释反汇编 ≈3.4K 指令、仅 11 个软开关、零磁盘 I/O——可行性评审已通过
+（[报告](sabotage_js/docs/FEASIBILITY.md)），拟复用已验证的 6502 核 + apple2js golden 对拍。
+[README](sabotage_js/README.md)
+
+### Swashbuckler · Apple II（🚧 待开工）
+
+唯一镜像为半破 PO 转储（无 boot/目录损毁），不存在可信 golden ⇒ 不做字节级复刻的宣称，
+定位为基于残存明文证据（Applesoft 引导链 + 说明书 + ~368 个 HGR 图形扇）的
+**gameplay reconstruction**（[取证报告](swashbuckler_js/docs/ANALYSIS.md)）。
+[README](swashbuckler_js/README.md)
+
+## 原则
+
+1. **Evidence First** — 先证据后解释；证据不足不把推测写成事实。
+2. **Differential Verification** — 新实现与原始行为尽可能自动差分（状态/帧缓冲/长跑 fuzz）。
+3. **No ROM Runtime** — 任何套壳都不算复刻（构建期抽资产除外）。
+4. **AI Is Not the Oracle** — AI 提出假设、生成代码；最终证明来自可重复执行的程序行为。
+
+## 运行
+
+```bash
+./serve.sh start                     # 本地静态服务器（start/stop/status）
+GAMES_PORT=8081 ./serve.sh start     # 换端口
+```
+
+## 目录
+
+```text
+doubledragon_js/    # 双截龙 II JS 复刻（workshop/ = 验证车间）
+sabotage_js/        # Apple II Sabotage（占位+评审报告）
+swashbuckler_js/    # Apple II Swashbuckler（占位+取证报告）
+docs/               # 方法论与研究报告
+archive/            # 早期游戏实验（只读归档，不在主线）
+```
+
+## License
+
+用于软件考古、程序重构与技术研究。原始游戏软件、商标、美术资源权利归各自权利人；
+本仓库重点是重构方法、验证工具与现代源码实现，不重新分发原始商业软件。
