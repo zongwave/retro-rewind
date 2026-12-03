@@ -50,6 +50,9 @@ legacy.html       早期手作原型（纯装饰性色块版，存档）
   → `gen_romdata`（抽数据资产并**把代码字节抹成 0xFF**）→ `build_bundle`。
 - **无兜底铁律**：编译版 CPU 在 PC≥$8000 走到无编译产物的地址会直接抛错，
   绝不回退"解释执行 ROM"——所以画面上的每一帧都只可能来自 JS。
+- **Idiom Layer（语义模式层）**：将经过对拍验证的低级机器代码模式识别为具有稳定语义的
+  程序惯用结构，并以可读的、按用途命名的 JavaScript routine 表达（`idiom/` 目录，16 个域模块）。
+  translation layer 解决"程序还能不能运行"，idiom layer 解决"人终于能不能理解它"。
 - **数据镜像抹零实验**：交付包里的 ROM 镜像中程序区全是 0xFF，
   即使想套壳也无 ROM 代码可套。
 - **验收 = 与真 ROM 对拍**（oracle：jsnes 跑原 ROM，五条输入带 + 追加 fuzz/场景带）：
@@ -63,8 +66,9 @@ legacy.html       早期手作原型（纯装饰性色块版，存档）
 
 - 深度覆盖进行中：2P 模式、深关卡、全难度的路径尚未系统跑过，
   撞上未编译角落时页面会显示红色错误条（而不是无声冻结），欢迎反馈复现步骤。
-- G2"地道层"欠账：生成 JS 目前是忠实转写（每条指令带反汇编注释），
-  尚未做用途命名/结构化改写，台账见 `workshop/tools/equivalence-debt.txt`。
+- 语义模式层进行中：378 个例程已完成语义化改写（玩家/实体/相机/PPU 等 16 个域），
+  其余区段目前仍是忠实转写（每条指令带反汇编注释，正确性同样经对拍保证），
+  剩余欠账台账见 `workshop/tools/equivalence-debt.txt`。
 
 *《Double Dragon II: The Revenge》角色与素材版权属 Technos Japan / Acclaim。
 本目录内容为个人技术研究与学习用途。*
