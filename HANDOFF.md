@@ -12,9 +12,9 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-03 第四十一批后）
-- **338 例程/16 域**，DEBT **8943**（③通道累计划账 355 后）。覆盖 h37 并集 **99.16%
-  （fz 99.19/lg 99.13）——①覆盖线 ≥99% 已过线并保持**；未覆盖 355.3 万，其中 $FCE1 自旋 127.7 万
+## 1. 现状（2026-12-03 第四十二批后）
+- **360 例程/16 域**，DEBT **8781**（③通道累计划账 355 后）。覆盖 h38 并集 **99.15%
+  （fz 99.25/lg 99.18，单带口径创新高）——①覆盖线 ≥99% 已过线并保持**；未覆盖 208.0 万，其中 $FCE1 自旋 127.7 万
   永久否决 ⇒ 可达天花板 99.70%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
   未覆盖质量 segmap 热区 top（h37 实测，$FCE1 之外全部为可收编热区）：
@@ -22,14 +22,14 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
   bank6 $842B-$86DE 17.0 万(258)/bank5 $8026-$8192 16.1 万(148)/bank4 $81A7-$84C7 15.3 万(134)/
   bank5 $B2DD-$8000 11.5 万(501)/bank5 $83BB-$84CA 10.9 万(114)/bank4 $A92F-$B1EF 10.6 万(359)/
   bank7 $D6D0-$D83D 9.9 万(137)/bank6 $8164-$82F4 8.4 万(141)/bank6 $8B12-$92AD 7.7 万(182)
-  ——$FCE1 自旋 127.7 万永久否决，剩余 228 万散在 34 个 ≥5000 热的段里。
-- 分组：entities 148/attrstream 26/hudstream 25/cmdstream 18/ppu 17/banking 23/camera 15/scenemode 16/timing 13/interrupts 9/recordbuf 6/conditions 5/input 6/math 4/sprites 4/tables 3。
+  ——$FCE1 自旋 127.7 万永久否决，剩余约 80 万散在 259 个 ≥1000 热的 run 里。
+- 分组：entities 165/attrstream 26/hudstream 25/cmdstream 18/ppu 17/banking 23/camera 15/scenemode 21/timing 13/interrupts 9/recordbuf 6/conditions 5/input 6/math 4/sprites 4/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(16 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/rom-rewind@main（SSH push 后 ls-remote 校验）。
-- 时间口径（41 批后重算，替代 38 批口径）：**①覆盖线已过（h37 并集 99.16%）**，剩余热质量
+- 时间口径（42 批微调，41 批原估）：**①覆盖线已过（h38 单带 99.25/99.18%）**，剩余热质量
   剔掉 $FCE1 只有 228 万，散在 34 个 ≥5000 热的段里（tilescan 平铺估 3-6 例程/段）
-  ⇒ 热区全清约 **15-25 批**。真正的大头是 **DEBT 8943**：
+  ⇒ 热区全清约 **15-25 批**。真正的大头是 **DEBT 8781**：
   cold(五带从未执行)≈2523 块 replay 口径永不可证，只能扩③静态规则划账（31/32 批实测
   半小时划 355 块，估 5-10 批可清）；execun(执行过未证)≈5400 块须真例程化——
   按 41 批式 15 例程/批≈360 批、按 39 批式整区 26 例程/批≈210 批
@@ -47,6 +47,20 @@ cmdstream+3($B2BE/$B2BF 制式门/$A274 CC 对)、input+2($FDA1/$FE12)；修 $80
 attrstream+1($CEE0 列发射，早退落已证 $CF14)、cmdstream+1($B2D0 续段=28 批三向出口闭合)、
 camera+2($C160/$C3D0 视口基准差对，$C14E 帧服务 JSR 正主，CS/零落已证 $C595)、
 timing+1($EEE4 Up 翻 $35)。闸门全绿：IDIOM GATE 1045、五带 PASS、cyc 哨兵不变、smoke 264。
+
+### 42 批（360/16，DEBT 8943→**8781**，划 162 块）
+bank2 $9F30-$A0E8 收编 22 例程/2 域：**entities+17**——坐标平移四件套 $9F30/$9F4A/$9F64/$9F7E
+（16 位对 ±$2F:$30|$2B:$2C，入口=已证 xf_pair 族 JSR）、$9F98 流倒计时+$9FB1/$9FB6 中段、
+$9FBF 三连 JSR 桩、$9FC9 下限夹取、$9FD9→$9FF5 槽记录拷贝、**$A026 槽停用重置（JSR 扇入约 40
+站点）**、$A03E/$A04C 方向镜像、$A056/$A060 玩家槽门（xrefs 显示 $834A 调用者系跳表字节假阳性）、
+**$A073 模式 9 脚本流加载器**（$065D/$065E 双游标+终止符表 $A0B7 出 span，入口=已证 $800E）。
+**scenemode+5**——$A0B6/$A0C5/$A0CB/$A0CE/$A0D7 场景脚本尾块族（$A0D7/$A0E1 体与 bank4 已证
+main_slot_scan_a1d3 逐字节同构）。**重大勘正**：tilescan 把 _S 存根热区 $A0B7-$A0C4 记为
+heat=0"数据"是假象——新工具 **tools/predprobe.js**（包装 cpu.step 记 pc 转移，2 万帧）实证
+$800E→$A073→RTS 落穿尾块族是每帧热链（4931 次/带）。$A073 span 止 $A0B6 前、RTS 字节让位
+scenestream_tail_a0b6 入口（RTS 与 PC 无关，透明语义一致）。闸门全绿 stage1 131072×4
+（1346 桩+1425 黑盒）IDIOM GATE 1425 五带 5×PASS cyc 哨兵 74451260 bundle smoke 360 双跑；
+h38 单带 fz 99.25/lg 99.18（并集 99.15 口径同前两批）；span 零新增重叠 mirror 基线 4 不变。
 
 ### 41 批（338/16，DEBT 9008→**8943**，划 65 块）
 碎块收割批（15 例程/4 域，h36 top 单点+跳表落点+跳板区）：
@@ -215,15 +229,15 @@ proven 3670 / execun 5434 / cold-可达 2878 / **STATIC-DATA 356（1642 条，13
   可疑入口动线用 physOf 插桩探针抓前驱 ring。ROM 字节扫调用点：rom_image.js 去 16 字节头后
   按 20/2C/4C+lo/hi 搜（JSR $FD8B 五处这样找到）。
 
-## 4. 下批（42+）候选（h37 榜：union **99.16%**）
-- **42 批主目标：bank2 $9F30-$A2A9 脚本流加载+槽位工具群**（tilescan 平铺 59 tile、合计热 25.6 万）：
-  $9F30(24.9K/26)、$9F4A(17.6K/26)、$9F64(19.1K/26)、$9F7E(18.6K/22) 坐标平移四件套
-  （$2F:$30/$2B:$2C）、$9F98(27.6K/30)、$9FB6(14.9K/9)、$A026(12.2K/24)、$A073(28.8K/48 模式 9
-  脚本流加载器 $065D/$065E 游标)、$A0C5/$A0CE/$A0D7(各 9.6K)、**$A0D9(48.0K/35 最热)**；
-  $A0FC 起整段冷（$A0FC-$A2A8 五带零执行 ⇒ 走③静态通道或按需收编）。
-- 次选大区：bank2 $81CA-$9DB9（24.0 万/749 instr 碎块群）、bank6 $842B-$86DE（17.0 万/258）、
-  bank5 $8026-$8192（16.1 万/148）、bank4 $81A7-$84C7（15.3 万/134）、bank5 $B2DD-$8000（11.5 万/501）。
-- **$1a6c2 单块勘察**：static_data_clearance.json.hold 唯一残留；210B/值域 68。
+## 4. 下批（43+）候选（h38 榜：union 99.15%，fz 99.25/lg 99.18）
+- **43 批主目标：bank2 $81CA-$9DB9 碎块群**（h38 单点榜前列 $81ca/$81cd/$81ee 各 ≈9.8K，
+  整区 24.0 万热/749 instr）——先 predprobe 定入口再收；**$A370(9.7K/4B)** 顺手单例程；
+  bank7 $1ce38 系(9.2K)；bank5 $8026-$8192（16.1 万/148）、bank4 $81A7-$84C7（15.3 万/134）、
+  bank6 $842B-$86DE（17.0 万/258，注意勿入 $8739/$8759 后乱析区）。
+- 42 批尾账：bank2 $A0FC-$A2A8 冷区 + $A073 冷路径（$A0FC-$A155 系）→ 走③静态通道或按需收编；
+  $1a6c2 单块勘察仍在 HOLD。
 - 勿入：$FCE1 自旋（永久否决）、bank6 $8739/$8759 后乱析区。
-- 方法论：新申 span 前先查 proven 注册表（tools/tilescan.js 已带 [PROVEN@start] 标注）；
-  同逻辑址多 bank 各一体，phys 才算数。
+- 方法论（42 批新增硬经验）：**tilescan 的 heat=0 tile 不能证明"数据区"**——_S 存根热区
+  会被切出 heat=0 碎 tile（$A0B7-$A0C4 冤案）。定 span/入口前用 **tools/predprobe.js
+  <frames> <lo> <hi> [tape]**（包装 cpu.step 记 pc 转移）拿运行时前驱链，才是权威证据。
+  同逻辑址多 bank 各一体（dual-dock 孪生），phys 才算数；新申 span 前照旧查 proven 注册表。

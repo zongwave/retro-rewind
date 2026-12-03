@@ -717290,6 +717290,142 @@ const pos_add764_flag8_83a1 = {
        "inc_y_carry_ok_83b1（出 span）；$83A6 为 $839D BCC 的免取数入口。",
 };
 
+
+// —— 第四十二批（2026-12-03）：bank2 $9F30-$A072 脚本流坐标平移四件套 +
+//   槽位流工具群。五带热：本区 tile 合计约 12.4 万条指令。
+// $9F30/$9F4A 加版、$9F64/$9F7E 减版：16 位坐标对 += $2F:$30 或 $2B:$2C。
+// 入口=已证 xf_pair_ab/ac/bd/bc（$9ECB..$9EE5）体内 JSR（xrefs 各 2 站点）。
+const coord_offset_add_9f30 = {
+  name: "coord_offset_add_9f30",
+  entryPhys: 0x09f30,
+  spans: [[0x09f30, 0x09f49]],
+  doc: "$00A4:$0077:$0080,y += $2F:$30（ADC 高字节补 #$00）；入口=已证 xf_pair_ab/ac JSR。",
+};
+const coord_offset_add_alt_9f4a = {
+  name: "coord_offset_add_alt_9f4a",
+  entryPhys: 0x09f4a,
+  spans: [[0x09f4a, 0x09f63]],
+  doc: "$0089:$0092:$009B,y += $2B:$2C；入口=已证 xf_pair_ab/ac JSR。",
+};
+const coord_offset_sub_9f64 = {
+  name: "coord_offset_sub_9f64",
+  entryPhys: 0x09f64,
+  spans: [[0x09f64, 0x09f7d]],
+  doc: "$00A4:$0077:$0080,y -= $2F:$30（SEC/SBC，高字节 SBC #$00）；入口=已证 xf_pair_bd/bc JSR。",
+};
+const coord_offset_sub_alt_9f7e = {
+  name: "coord_offset_sub_alt_9f7e",
+  entryPhys: 0x09f7e,
+  spans: [[0x09f7e, 0x09f97]],
+  doc: "$0089:$0092:$009B,y -= $2B:$2C；入口=已证 xf_pair_bd/bc JSR。",
+};
+// $9F98：槽流游标倒计时。DEC $55,x 计时；归零(负)才消费流：$5C,x 游标→($29),y；
+// 流字节 bit7 清 → 直落 $9FB6 尾；bit7 置且 #$FE 比较路径 → 游标清零重取；
+// 其余 bit7 路径 → $9FB1 剥位。$9F9A/$9FA5 BPL 落点 $9FBB 为指令中段非法址，
+// 五带从不执行，span 止于 $9FB1。
+const slot_stream_countdown_9f98 = {
+  name: "slot_stream_countdown_9f98",
+  entryPhys: 0x09f98,
+  spans: [[0x09f98, 0x09fb1]],
+  doc: "DEC $55,x 未归零 RTS；否则 A=($29),$5C,x 游标取流：bit7 清→JMP $9FB6 尾；" +
+       "A==#$FE→游标清零重取；其余经 $9FB1。入口=JSR $8CD0/$8F24/$9148/$A387。",
+};
+// $9FB1：已证 $9F98 体内 BPL 取分支中段入口（无静态 JSR/JMP 调用点）。
+const stream_strip_high_9fb1 = {
+  name: "stream_strip_high_9fb1",
+  entryPhys: 0x09fb1,
+  spans: [[0x09fb1, 0x09fb6]],
+  doc: "A &= #$7F → $43,x；RTS。入口=已证 $9F98 BPL。",
+};
+// $9FB6：流尾——A 写 $C7,x，定时器 ← ($2B),y，游标 $5C,x++。
+const stream_tail_timer_9fb6 = {
+  name: "stream_tail_timer_9fb6",
+  entryPhys: 0x09fb6,
+  spans: [[0x09fb6, 0x09fbe]],
+  doc: "$C7,x=A；$55,x=($2B),y；INC $5C,x；RTS。入口=已证 $9F98 JMP $9FB6。",
+};
+// $9FBF：三连 JSR 全部已证（camera_accum_scroll $9DFD / fixed_point_mul_dispatch
+// $9E38 / …$A370），本体即桩。
+const triple_jsr_9fbf = {
+  name: "triple_jsr_9fbf",
+  entryPhys: 0x09fbf,
+  spans: [[0x09fbf, 0x09fc9]],
+  doc: "JSR 已证 $A370/$9DFD/$9E38 + RTS。",
+};
+// $9FC9：$041E,y 减 A 下限 0。
+const counter_sub_floor_9fc9 = {
+  name: "counter_sub_floor_9fc9",
+  entryPhys: 0x09fc9,
+  spans: [[0x09fc9, 0x09fd9]],
+  doc: "$1D=A；$041E,y -= $1D，BCS 清否则置 0（下限夹取）。入口=JSR×7（$93A1..$96C7/$BFCF）。",
+};
+// $9FD9：槽 x → ZP $0077/$0080 加 $29；bit7 槽尾接 $9FF5。
+const slot_to_zp_offset_9fd9 = {
+  name: "slot_to_zp_offset_9fd9",
+  entryPhys: 0x09fd9,
+  spans: [[0x09fd9, 0x09ff5]],
+  doc: "$0077:$0080,y = $77,x:$80,x + $29；$29 bit7 → $0080,y -= #$01 后落穿 $9FF5。" +
+       "入口=JSR×10。",
+};
+// $9FF5：已证 $9FD9 BPL 落穿中段入口（无静态调用点）。
+const slot_record_copy_9ff5 = {
+  name: "slot_record_copy_9ff5",
+  entryPhys: 0x09ff5,
+  spans: [[0x09ff5, 0x0a026]],
+  doc: "$0092/$009B,y ← $92/$9B,x；$00AD:$00B6,y ← $AD:$B6,x + $2A；" +
+       "$030F,y ← ($63,x<0 ? #$40 : #$C0)；$0359,y ← $0359,x；RTS。",
+};
+// $A026：槽位停用重置（bank2 最大扇入点：JSR 约 40 站点）。
+const slot_reset_deactivate_a026 = {
+  name: "slot_reset_deactivate_a026",
+  entryPhys: 0x0a026,
+  spans: [[0x0a026, 0x0a03e]],
+  doc: "$43,x |= #$80；$55/$5C,x=0；$031D/$0335,x=0；$032D,x=#$FF（槽停用重置）。",
+};
+// $A03E：按 $030F,x 象限镜像写 $63,x bit7。
+const slot_dir_from_shadow_a03e = {
+  name: "slot_dir_from_shadow_a03e",
+  entryPhys: 0x0a03e,
+  spans: [[0x0a03e, 0x0a04c]],
+  doc: "$63,x bit7 = ($030F,x >= $80 ? 0 : 1)（保低 7 位）。",
+};
+// $A04C：$A03E 后再翻 bit7。
+const slot_dir_flip_a04c = {
+  name: "slot_dir_flip_a04c",
+  entryPhys: 0x0a04c,
+  spans: [[0x0a04c, 0x0a056]],
+  doc: "JSR $A03E；$63,x ^= #$80。",
+};
+// $A056/$A060：玩家槽(0..1)门读/夹取。注意 xrefs 显示 "$A056 调用者 phys$834a"
+// 实为已证 JMPI 跳表 $834A 表字节假阳性，真实调用者 JSR×17（$834A 址除外已人工核）。
+const player_slot_gate_read_a056 = {
+  name: "player_slot_gate_read_a056",
+  entryPhys: 0x0a056,
+  spans: [[0x0a056, 0x0a05f]],
+  doc: "X<2 时 $0391 = $92,x；否则 RTS。入口=JSR×17。",
+};
+const player_slot_gate_clamp_a060 = {
+  name: "player_slot_gate_clamp_a060",
+  entryPhys: 0x0a060,
+  spans: [[0x0a060, 0x0a073]],
+  doc: "X<2 且 $0325,x 负且 <#$F9 → $0325,x=#$F9（下界夹取）。入口=JSR×4+$D582。",
+};
+
+// $A073：模式 9 场景脚本流加载器（唯一入口=已证 stage_gate_e8bit_800e JSR $800E）。
+// 游标 $065D 读终止符表 $A0B7（数据出 span）：#$00→终止(游标清零)；#$80 高位→
+// 行游标 $065E++，越界回卷到表首并清游标；否则按位展开进 $0653,x 时序表。
+// $A097/$A0A3 为体内分支中段。尾 $A0B6 RTS 属 scenemode 尾块入口 span——
+// RTS 弹栈与 PC 无关，透明交回机器执行语义一致；RTS 后落穿正是 20000 帧
+// 前驱探针实证的唯一通路（$A073→$A0B6 stub→$A0B7..→$A0C5→$A0CB→$A0D7）。
+const script_stream_loader_a073 = {
+  name: "script_stream_loader_a073",
+  entryPhys: 0x0a073,
+  spans: [[0x0a073, 0x0a0b6]],
+  doc: "模式 9 脚本流加载：$0422==9 才动作；表 $A0B7 游标 $065D：0→清游标；" +
+       "bit7→$065E++ 越界回卷清游标；否则 nibble→ASL $4C + $0653,x 置位，INC $065D。" +
+       "入口=已证 $800E JSR。",
+};
+
 module.exports = makeDomain("entities",
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
    player_cmd_dispatch, object_script_engine, proximity_hit_detect,
@@ -717338,7 +717474,13 @@ module.exports = makeDomain("entities",
    main_slot_scan_a1d3, stream_ptr_reload_84cd, mode3_sched_bf00,
    slot_flag_clamp_82cc, slot_hit_flags_82fe, stream_fetch_settail_8368,
    stream_fetch_add754_836d, pos_delta_signed_8379, stream_fetch_bcc_gate_839d,
-   pos_add764_flag8_83a1],
+   pos_add764_flag8_83a1,
+   coord_offset_add_9f30, coord_offset_add_alt_9f4a, coord_offset_sub_9f64, coord_offset_sub_alt_9f7e,
+   slot_stream_countdown_9f98, stream_strip_high_9fb1, stream_tail_timer_9fb6, triple_jsr_9fbf,
+   counter_sub_floor_9fc9, slot_to_zp_offset_9fd9, slot_record_copy_9ff5,
+   slot_reset_deactivate_a026, slot_dir_from_shadow_a03e, slot_dir_flip_a04c,
+   player_slot_gate_read_a056, player_slot_gate_clamp_a060,
+   script_stream_loader_a073],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -717490,6 +717632,23 @@ module.exports = makeDomain("entities",
     0x14379: makeShell(()=>D.gen[0x14379], 0x14379, pos_delta_signed_8379.spans, "__idio_8379"),
     0x1439d: makeShell(()=>D.gen[0x1439d], 0x1439d, stream_fetch_bcc_gate_839d.spans, "__idio_839d"),
     0x143a1: makeShell(()=>D.gen[0x143a1], 0x143a1, pos_add764_flag8_83a1.spans, "__idio_83a1"),
+    0x09f30: makeShell(()=>D.gen[0x09f30], 0x09f30, coord_offset_add_9f30.spans, "__idio_9f30"),
+    0x09f4a: makeShell(()=>D.gen[0x09f4a], 0x09f4a, coord_offset_add_alt_9f4a.spans, "__idio_9f4a"),
+    0x09f64: makeShell(()=>D.gen[0x09f64], 0x09f64, coord_offset_sub_9f64.spans, "__idio_9f64"),
+    0x09f7e: makeShell(()=>D.gen[0x09f7e], 0x09f7e, coord_offset_sub_alt_9f7e.spans, "__idio_9f7e"),
+    0x09f98: makeShell(()=>D.gen[0x09f98], 0x09f98, slot_stream_countdown_9f98.spans, "__idio_9f98"),
+    0x09fb1: makeShell(()=>D.gen[0x09fb1], 0x09fb1, stream_strip_high_9fb1.spans, "__idio_9fb1"),
+    0x09fb6: makeShell(()=>D.gen[0x09fb6], 0x09fb6, stream_tail_timer_9fb6.spans, "__idio_9fb6"),
+    0x09fbf: makeShell(()=>D.gen[0x09fbf], 0x09fbf, triple_jsr_9fbf.spans, "__idio_9fbf"),
+    0x09fc9: makeShell(()=>D.gen[0x09fc9], 0x09fc9, counter_sub_floor_9fc9.spans, "__idio_9fc9"),
+    0x09fd9: makeShell(()=>D.gen[0x09fd9], 0x09fd9, slot_to_zp_offset_9fd9.spans, "__idio_9fd9"),
+    0x09ff5: makeShell(()=>D.gen[0x09ff5], 0x09ff5, slot_record_copy_9ff5.spans, "__idio_9ff5"),
+    0x0a026: makeShell(()=>D.gen[0x0a026], 0x0a026, slot_reset_deactivate_a026.spans, "__idio_a026"),
+    0x0a03e: makeShell(()=>D.gen[0x0a03e], 0x0a03e, slot_dir_from_shadow_a03e.spans, "__idio_a03e"),
+    0x0a04c: makeShell(()=>D.gen[0x0a04c], 0x0a04c, slot_dir_flip_a04c.spans, "__idio_a04c"),
+    0x0a056: makeShell(()=>D.gen[0x0a056], 0x0a056, player_slot_gate_read_a056.spans, "__idio_a056"),
+    0x0a060: makeShell(()=>D.gen[0x0a060], 0x0a060, player_slot_gate_clamp_a060.spans, "__idio_a060"),
+    0x0a073: makeShell(()=>D.gen[0x0a073], 0x0a073, script_stream_loader_a073.spans, "__idio_a073"),
   });
 const D=module.exports;
 
@@ -719626,11 +719785,60 @@ const stage_gate_e8bit_800e = {
        "（为 0 时经 $C006 far 发 #$00/#$52）；$0643>=$0F → $E8 清 bit0；出口落穿已证 $8058。",
 };
 
+
+// —— 第四十二批（2026-12-03）：bank2 $A0B6-$A0E8 场景脚本尾块族。
+// 重大勘正：tilescan 旧口径把 $A0B7-$A0C4 记为 heat=0"数据"——实为 _S 存根
+// 热区不产热 tile 的假象；20000 帧前驱探针（/tmp/predprobe.js，包装 cpu.step
+// 记 pc 转移）实证整条链每帧热行：$800E→$A073(已证加载器)→RTS→本族
+// $A0B6→$A0C5→$A0CB→$A0D7→$A0E1→$A0E6→$A0CE RTS。且 $A0D7/$A0E1 体与
+// bank4 已证 main_slot_scan_a1d3（$A1D3-$A228）逐字节同构（dual-dock 孪生）。
+// 尾块入口 $A0B6：RTS 头 + X←$0359 + 记录双字节合成 A，查等值表 $A0C1,x。
+const scenestream_tail_a0b6 = {
+  name: "scenestream_tail_a0b6",
+  entryPhys: 0x0a0b6,
+  spans: [[0x0a0b6, 0x0a0c5]],
+  doc: "RTS；X=$0359；A=|($12),x 合成字节 ⊕ (hi),y（| 合并）；$A0C1,x 等值表：#$10→落穿 " +
+       "$A0D7、#$02→跳 $A0C5、其余→$A0CE RTS。入口=已证 $A073 加载器 RTS 后落穿（20000 " +
+       "帧前驱实证 4931 次/带）。",
+};
+// $A0C5：表分发体——bit7→#$40 分支(五带零执行)；C 分支(零执行)；汇合 JMP $A0D7。
+const scenestream_dispatch_a0c5 = {
+  name: "scenestream_dispatch_a0c5",
+  entryPhys: 0x0a0c5,
+  spans: [[0x0a0c5, 0x0a0cb]],
+  doc: "BMI #$40 路 + BCC $A14A 路（两路五带零执行）→ 汇合 JMP $A0D7（出 span 透明）。" +
+       "入口=等值表 #$02 落点。",
+};
+// $A0CB：JMP $A0D7 跳板（表 #$31 落点）。
+const jmp_a0d7_a0cb = {
+  name: "jmp_a0d7_a0cb",
+  entryPhys: 0x0a0cb,
+  spans: [[0x0a0cb, 0x0a0ce]],
+  doc: "JMP $A0D7。入口=等值表 #$31 落点 + 已证 $A0C5 JMP。",
+};
+// $A0CE：RTS 汇合尾（#$21 缺省落点 + $A0E6 BNE 热落点）。
+const rts_a0ce = {
+  name: "rts_a0ce",
+  entryPhys: 0x0a0ce,
+  spans: [[0x0a0ce, 0x0a0d7]],
+  doc: "RTS（尾 8 字节 #$02/#$90 垫出 span）。入口=等值表 #$21 缺省 + 已证 $A0D7 BNE。",
+};
+// $A0D7：$0435 门（==0 → $A1F9，五带零执行）+ 模式 #$06 循环门 + JSR $A20F。
+// 体与 bank4 已证 main_slot_scan_a1d3 段逐字节同构。
+const scenestream_modegate_a0d7 = {
+  name: "scenestream_modegate_a0d7",
+  entryPhys: 0x0a0d7,
+  spans: [[0x0a0d7, 0x0a0e8]],
+  doc: "$0435==0→JMP $A1F9(零执行)；$0422!=6→RTS(热路径)；JSR $A20F，BCS $A0ED" +
+       "(零执行)。bank4 孪生=已证 main_slot_scan_a1d3。",
+};
+
 module.exports = makeDomain("scenemode",
   [scene_gate_ba70, xy_restore_bb46, scene_gate_bc14, xy_restore_bcc9,
    scene_gate_bd41, xy_restore_bd8d, scene_gate_a1c8,
    pace_gate_abb0, scene_svc_gate_b1b0, scene_svc_gate_b25c, scene_svc_gate_b375,
-   scene_svc_gate_b5af, scene_svc_gate_b7f5, scene_svc_gate_b8f3, scene_svc_rts_b914, stage_gate_e8bit_800e],
+   scene_svc_gate_b5af, scene_svc_gate_b7f5, scene_svc_gate_b8f3, scene_svc_rts_b914, stage_gate_e8bit_800e,
+   scenestream_tail_a0b6, scenestream_dispatch_a0c5, jmp_a0d7_a0cb, rts_a0ce, scenestream_modegate_a0d7],
   {
     0x1ba70: makeShell(()=>SM.gen[0x1ba70], 0x1ba70, scene_gate_ba70.spans, "__idio_ba70"),
     0x1bb46: makeShell(()=>SM.gen[0x1bb46], 0x1bb46, xy_restore_bb46.spans, "__idio_bb46"),
@@ -719648,6 +719856,11 @@ module.exports = makeDomain("scenemode",
     0x1b8f3: makeShell(()=>SM.gen[0x1b8f3], 0x1b8f3, scene_svc_gate_b8f3.spans, "__idio_b8f3"),
     0x1b914: makeShell(()=>SM.gen[0x1b914], 0x1b914, scene_svc_rts_b914.spans, "__idio_b914"),
     0x0800e: makeShell(()=>SM.gen[0x0800e], 0x0800e, stage_gate_e8bit_800e.spans, "__idio_800e"),
+    0x0a0b6: makeShell(()=>SM.gen[0x0a0b6], 0x0a0b6, scenestream_tail_a0b6.spans, "__idio_a0b6"),
+    0x0a0c5: makeShell(()=>SM.gen[0x0a0c5], 0x0a0c5, scenestream_dispatch_a0c5.spans, "__idio_a0c5"),
+    0x0a0cb: makeShell(()=>SM.gen[0x0a0cb], 0x0a0cb, jmp_a0d7_a0cb.spans, "__idio_a0cb"),
+    0x0a0ce: makeShell(()=>SM.gen[0x0a0ce], 0x0a0ce, rts_a0ce.spans, "__idio_a0ce"),
+    0x0a0d7: makeShell(()=>SM.gen[0x0a0d7], 0x0a0d7, scenestream_modegate_a0d7.spans, "__idio_a0d7"),
   });
 const SM=module.exports;
 

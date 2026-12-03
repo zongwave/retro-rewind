@@ -143,11 +143,60 @@ const stage_gate_e8bit_800e = {
        "（为 0 时经 $C006 far 发 #$00/#$52）；$0643>=$0F → $E8 清 bit0；出口落穿已证 $8058。",
 };
 
+
+// —— 第四十二批（2026-12-03）：bank2 $A0B6-$A0E8 场景脚本尾块族。
+// 重大勘正：tilescan 旧口径把 $A0B7-$A0C4 记为 heat=0"数据"——实为 _S 存根
+// 热区不产热 tile 的假象；20000 帧前驱探针（/tmp/predprobe.js，包装 cpu.step
+// 记 pc 转移）实证整条链每帧热行：$800E→$A073(已证加载器)→RTS→本族
+// $A0B6→$A0C5→$A0CB→$A0D7→$A0E1→$A0E6→$A0CE RTS。且 $A0D7/$A0E1 体与
+// bank4 已证 main_slot_scan_a1d3（$A1D3-$A228）逐字节同构（dual-dock 孪生）。
+// 尾块入口 $A0B6：RTS 头 + X←$0359 + 记录双字节合成 A，查等值表 $A0C1,x。
+const scenestream_tail_a0b6 = {
+  name: "scenestream_tail_a0b6",
+  entryPhys: 0x0a0b6,
+  spans: [[0x0a0b6, 0x0a0c5]],
+  doc: "RTS；X=$0359；A=|($12),x 合成字节 ⊕ (hi),y（| 合并）；$A0C1,x 等值表：#$10→落穿 " +
+       "$A0D7、#$02→跳 $A0C5、其余→$A0CE RTS。入口=已证 $A073 加载器 RTS 后落穿（20000 " +
+       "帧前驱实证 4931 次/带）。",
+};
+// $A0C5：表分发体——bit7→#$40 分支(五带零执行)；C 分支(零执行)；汇合 JMP $A0D7。
+const scenestream_dispatch_a0c5 = {
+  name: "scenestream_dispatch_a0c5",
+  entryPhys: 0x0a0c5,
+  spans: [[0x0a0c5, 0x0a0cb]],
+  doc: "BMI #$40 路 + BCC $A14A 路（两路五带零执行）→ 汇合 JMP $A0D7（出 span 透明）。" +
+       "入口=等值表 #$02 落点。",
+};
+// $A0CB：JMP $A0D7 跳板（表 #$31 落点）。
+const jmp_a0d7_a0cb = {
+  name: "jmp_a0d7_a0cb",
+  entryPhys: 0x0a0cb,
+  spans: [[0x0a0cb, 0x0a0ce]],
+  doc: "JMP $A0D7。入口=等值表 #$31 落点 + 已证 $A0C5 JMP。",
+};
+// $A0CE：RTS 汇合尾（#$21 缺省落点 + $A0E6 BNE 热落点）。
+const rts_a0ce = {
+  name: "rts_a0ce",
+  entryPhys: 0x0a0ce,
+  spans: [[0x0a0ce, 0x0a0d7]],
+  doc: "RTS（尾 8 字节 #$02/#$90 垫出 span）。入口=等值表 #$21 缺省 + 已证 $A0D7 BNE。",
+};
+// $A0D7：$0435 门（==0 → $A1F9，五带零执行）+ 模式 #$06 循环门 + JSR $A20F。
+// 体与 bank4 已证 main_slot_scan_a1d3 段逐字节同构。
+const scenestream_modegate_a0d7 = {
+  name: "scenestream_modegate_a0d7",
+  entryPhys: 0x0a0d7,
+  spans: [[0x0a0d7, 0x0a0e8]],
+  doc: "$0435==0→JMP $A1F9(零执行)；$0422!=6→RTS(热路径)；JSR $A20F，BCS $A0ED" +
+       "(零执行)。bank4 孪生=已证 main_slot_scan_a1d3。",
+};
+
 module.exports = makeDomain("scenemode",
   [scene_gate_ba70, xy_restore_bb46, scene_gate_bc14, xy_restore_bcc9,
    scene_gate_bd41, xy_restore_bd8d, scene_gate_a1c8,
    pace_gate_abb0, scene_svc_gate_b1b0, scene_svc_gate_b25c, scene_svc_gate_b375,
-   scene_svc_gate_b5af, scene_svc_gate_b7f5, scene_svc_gate_b8f3, scene_svc_rts_b914, stage_gate_e8bit_800e],
+   scene_svc_gate_b5af, scene_svc_gate_b7f5, scene_svc_gate_b8f3, scene_svc_rts_b914, stage_gate_e8bit_800e,
+   scenestream_tail_a0b6, scenestream_dispatch_a0c5, jmp_a0d7_a0cb, rts_a0ce, scenestream_modegate_a0d7],
   {
     0x1ba70: makeShell(()=>SM.gen[0x1ba70], 0x1ba70, scene_gate_ba70.spans, "__idio_ba70"),
     0x1bb46: makeShell(()=>SM.gen[0x1bb46], 0x1bb46, xy_restore_bb46.spans, "__idio_bb46"),
@@ -165,5 +214,10 @@ module.exports = makeDomain("scenemode",
     0x1b8f3: makeShell(()=>SM.gen[0x1b8f3], 0x1b8f3, scene_svc_gate_b8f3.spans, "__idio_b8f3"),
     0x1b914: makeShell(()=>SM.gen[0x1b914], 0x1b914, scene_svc_rts_b914.spans, "__idio_b914"),
     0x0800e: makeShell(()=>SM.gen[0x0800e], 0x0800e, stage_gate_e8bit_800e.spans, "__idio_800e"),
+    0x0a0b6: makeShell(()=>SM.gen[0x0a0b6], 0x0a0b6, scenestream_tail_a0b6.spans, "__idio_a0b6"),
+    0x0a0c5: makeShell(()=>SM.gen[0x0a0c5], 0x0a0c5, scenestream_dispatch_a0c5.spans, "__idio_a0c5"),
+    0x0a0cb: makeShell(()=>SM.gen[0x0a0cb], 0x0a0cb, jmp_a0d7_a0cb.spans, "__idio_a0cb"),
+    0x0a0ce: makeShell(()=>SM.gen[0x0a0ce], 0x0a0ce, rts_a0ce.spans, "__idio_a0ce"),
+    0x0a0d7: makeShell(()=>SM.gen[0x0a0d7], 0x0a0d7, scenestream_modegate_a0d7.spans, "__idio_a0d7"),
   });
 const SM=module.exports;

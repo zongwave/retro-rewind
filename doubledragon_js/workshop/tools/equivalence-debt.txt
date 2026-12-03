@@ -776,4 +776,32 @@
 #   PROVEN bank4_tramp_scenegate_8003         $8003   phys$10003   idiom/banking.js
 #   PROVEN bank4_tramp_bec7_8006              $8006   phys$10006   idiom/banking.js
 #   PROVEN frame_phase_service_d039           $D039   phys$1d039   idiom/timing.js
-DEBT REMAINING 8943-blocks PENDING-G2   # 已划掉 338 例程 + 355 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT，见上两段)（entities 148 + timing 13 + sprites 4 + math 4 + tables 3 + banking 23 + input 6 + ppu 17 + camera 15 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 16，见上；分组按模块实测）
+# —— 第四十二批（2026-12-03）：bank2 $9F30-$A0E8 脚本流坐标平移四件套+槽位流
+#   工具群+场景脚本尾块族，22 例程（entities 17 + scenemode 5），共划 162 块。
+#   重大工具实证：前驱探针 tools/predprobe.js（包装 cpu.step 记 pc 转移，2 万帧）
+#   勘正 tilescan 把 _S 存根热区 $A0B7-$A0C4 误记 heat=0 数据的假象——
+#   $A073 加载器 RTS 后落穿 scenestream 尾块族是每帧热链(4931 次/带)；
+#   $A0D7/$A0E1 体与 bank4 已证 main_slot_scan_a1d3 逐字节同构（dual-dock 孪生）。
+#   PROVEN coord_offset_add_9f30                $9F30    phys$9f30    idiom/entities.js
+#   PROVEN coord_offset_add_alt_9f4a            $9F4A    phys$9f4a    idiom/entities.js
+#   PROVEN coord_offset_sub_9f64                $9F64    phys$9f64    idiom/entities.js
+#   PROVEN coord_offset_sub_alt_9f7e            $9F7E    phys$9f7e    idiom/entities.js
+#   PROVEN slot_stream_countdown_9f98           $9F98    phys$9f98    idiom/entities.js
+#   PROVEN stream_strip_high_9fb1               $9FB1    phys$9fb1    idiom/entities.js
+#   PROVEN stream_tail_timer_9fb6               $9FB6    phys$9fb6    idiom/entities.js
+#   PROVEN triple_jsr_9fbf                      $9FBF    phys$9fbf    idiom/entities.js
+#   PROVEN counter_sub_floor_9fc9               $9FC9    phys$9fc9    idiom/entities.js
+#   PROVEN slot_to_zp_offset_9fd9               $9FD9    phys$9fd9    idiom/entities.js
+#   PROVEN slot_record_copy_9ff5                $9FF5    phys$9ff5    idiom/entities.js
+#   PROVEN slot_reset_deactivate_a026           $A026    phys$a026    idiom/entities.js
+#   PROVEN slot_dir_from_shadow_a03e            $A03E    phys$a03e    idiom/entities.js
+#   PROVEN slot_dir_flip_a04c                   $A04C    phys$a04c    idiom/entities.js
+#   PROVEN player_slot_gate_read_a056           $A056    phys$a056    idiom/entities.js
+#   PROVEN player_slot_gate_clamp_a060          $A060    phys$a060    idiom/entities.js
+#   PROVEN script_stream_loader_a073            $A073    phys$a073    idiom/entities.js
+#   PROVEN scenestream_tail_a0b6                $A0B6    phys$a0b6    idiom/scenemode.js
+#   PROVEN scenestream_dispatch_a0c5            $A0C5    phys$a0c5    idiom/scenemode.js
+#   PROVEN jmp_a0d7_a0cb                        $A0CB    phys$a0cb    idiom/scenemode.js
+#   PROVEN rts_a0ce                             $A0CE    phys$a0ce    idiom/scenemode.js
+#   PROVEN scenestream_modegate_a0d7            $A0D7    phys$a0d7    idiom/scenemode.js
+DEBT REMAINING 8781-blocks PENDING-G2   # 已划掉 360 例程 + 355 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT，见上两段)（entities 148 + timing 13 + sprites 4 + math 4 + tables 3 + banking 23 + input 6 + ppu 17 + camera 15 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 16，见上；分组按模块实测）
