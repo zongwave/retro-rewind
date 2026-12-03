@@ -14,13 +14,13 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-03 第六十五批后）
-- **577 例程/17 域**，DEBT **5729**（含 b61/b63/b64 双划 4 块勘正回冲 5740→5744 后再划 15）（③通道累计划账 398 后；execun/cold 细分待下次 static_reach 刷新）。
+## 1. 现状（2026-12-03 第六十六批后）
+- **598 例程/17 域**，DEBT **5450**（③通道累计划账 418 后；execun/cold 细分待下次 static_reach 刷新）。
   覆盖 h41（51 批后复测）并集 **99.19%**，单带 fz 97.65/scr 98.01/boot 99.36/lg 99.37/fzl 99.47——
   ①覆盖线 ≥99% 已过线并保持；未覆盖 426.3 万(h41)，其中 $FCE1 自旋 246.7 万永久否决 ⇒ 可达天花板 99.66%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
   热区质量散布无单点巨头($FCE1 自旋 127.7 万永久否决)；未覆盖段与候选以「热榜勘正」节为准。
-- 分组：entities 309/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 25/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 7/tables 3。
+- 分组：entities 330/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 25/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 7/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(16 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/rom-rewind@main（SSH push 后 ls-remote 校验）。
@@ -46,6 +46,13 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
 
 ### 28 批（257/16，DEBT 10016）
 ### 29 批（264/16，DEBT 10009）
+### 66 批（598/17，DEBT 5729→**5450**，净新划 279 块/425 条）
+- bank6 log$92F7-$98E3 实体窗 21 例程全入 entities(309→330)：stage 旗标守卫/推进/初始化链、玩家出生、抓取对服务($9683=far 表 $884D idx4 raw 实测坐实)、命中标志双变体、配对模式选择、矩形包含判定等；取证闭环 31 段零缝隙。
+- 勘正 3 例：$948F 首守卫 and #$10/bne $94A7($9493=真码)；TBL-94E4=3B($94E7=inc $0422 为 beq/bne 目标代码)；$95AD=ldy #$02 代码(TBL-959E 止 $95AC)。disph 按 da65 边界打印、运行时打破静态边界——以 raw 字节重解为准。
+- b60/b62/b64『未证宿主 $19539/$19507/$1950a/$1950d』注记自此销掉（stage_init_chain_94fe 双级门控）。$9683/$9770/$98B6 三簇 long+fuzz 双带 0 观测=模式门控（b62 证据式，非死变体）。
+- STATIC-DATA 408→418（10 表，新划误析块 3；R* L9488/L9560/L9845/L985A/L987E/L98A4 登记不重复）。
+- 闸门：stage1 524280/0；IDIOM GATE PASS 2367(=2285+21×4−2，stage_advance_94a7 s0/s3 参照侧 LIMIT 病态守卫跳过，余 2 状态一致；存量 23 状态基线跳过不变——skip 定位脚本复测确认，非常规 LIMIT 面扩大)；cyc 74451263；compile_diff 600 无分歧；bundle 27399485B；smoke 598 双跑；五带 10×PASS+5×0px；span 基线 4 不变。
+
 ### 65 批（577/17，DEBT 5740→**5729**，划 15 块/63 条）
 北带数据区+attract 串区+$FE1F 死变体带：timing 15→16（delay_dec_scan_dead_fe1f，
 xrefs 0 站+五带 0 转移+静态不可达三证）/input 9→10（pad_ror_pair_dead_fe3d，

@@ -2521,6 +2521,143 @@ const state_clear_a926 = {
   doc: "行为态清除尾(入口=state80_pair_net_a868/$A883、state80_pair_net_alt_a8e0/$A8E2、"
       + "class_gate_set45_a8fb/$A8FD 三处 bmi 汇；带内冷)：$4C,x 负→RTS；否则 $6C,x=#0 RTS。",
 };
+
+// —— 第六十六批（2026-12-03）：bank6 log$92F7-$98E3(phys$192f7-0x198e4)
+// 槽流装载/关卡推进/玩家初始化/抓取服务带 21 例程。带内互调闭环；
+// 入口三档：①tape_long/tape_fuzz_long(2 万帧) predprobe 窄窗实测 544 转移
+// （$948F 4558/4816×、$945F 94+4×、$92F7 4+2×、$955A/$956F/$95AD/$9588/$9658/$9450 各 1×）；
+// ②已证结构静态站点（far_dispatch_8825 边界 $8849、far 表 $884D idx4=83 96、
+//   带内 JSR 环）；③模式门控冷支（$94A7/$94FE 链、$9683 岛）沿 b62/b63 证据式。
+// 勘正：$948F 首守卫 lda$34/and#$10/bne $94A7（原交接漏译——disph 按 da65 边界
+// 把 $9493 划入表字节）；TBL-94E4=3B 非 6B（$94E7=inc $0422 是 beq/bne 目标代码）；
+// $95AD=ldy #$02 代码非表尾（TBL-959E 止 $95AC）。——
+const slot_stream_spawn_92f7 = {
+  name: "slot_stream_spawn_92f7",
+  entryPhys: 0x192f7,
+  spans: [[0x192f7, 0x19400]],
+  doc: "槽流装载：$3e,x=#$81/$45,x/$036b,x/$0466,x/$044c,x/$0448,x/$4c,x 清写，$9430[$c1,x]→$0490，$006c,x=0；$1a 位流逐位消费 ($2b,x) 流：bit3→$0448,x 指针+jsr $9400 门{bcs→$00bf,y=$0448,x、$851c[y]|#$80→$0448,x、$003c,y=#$82/$004a,y=#$20/$0043,y=#$7f、$044c,x=y|$80；否则 jsr $9400 CC→$0448,x=0}，bit2→$45,x=流字节(==#$07→$0311,x=#$80)，bit1→sty $0426+jsr $fc61→$93B4，bit0→9B 坐标流 $035b/$79/$82/$94/$9d/$af/$b8/$006a,x；$0420,x 速度装载($0435=0:/2 进位回加/=2:>1 时 +$80|+$1e|+$06 钳位 $ff)，sty $0426 RTS。入口=JSR@phys$18fb8/$18b1e 实测 4×/2×+$18a46 静态站(未证宿主注记)；中段 $9340/$936A/$936B/$937D/$938A/$93B4/$93FB 带内分支，$9387=jsr $fc61 返回实测。",
+};
+const zp4042_neg_scan_9400 = {
+  name: "zp4042_neg_scan_9400",
+  entryPhys: 0x19400,
+  spans: [[0x19400, 0x19410]],
+  doc: "Y=4..6 扫 $003c,Y：任一负→CS，全非负→CC RTS。入口=已批 slot_stream_spawn_92f7 span 内 jsr $9333 唯一静态站(该带未走 bit3 支=门控，0 观测)。",
+};
+const zp3e42_clear_9450 = {
+  name: "zp3e42_clear_9450",
+  entryPhys: 0x19450,
+  spans: [[0x19450, 0x1945f]],
+  doc: "$3e/$3f/$40/$41/$42=0 RTS。入口=静态站 JSR@phys$19086/phys$19161(未证宿主注记)；$19086 站 tape_long 实测 (19086)->(19450) RTS 回 $9089。",
+};
+const player_offset_tbl_add_945f = {
+  name: "player_offset_tbl_add_945f",
+  entryPhys: 0x1945f,
+  spans: [[0x1945f, 0x19487]],
+  doc: "Y=2·$0427：($d0..$d3)+TBL-9487 对→$7d/$86/$b3/$bc，$98/$a1=0 RTS。入口=(188be)->(1945f) 94×/(188a5)->4× 实测+far 跳表中段入口 (1ec26@)->(19462/19464/1947c)(27 批 JMPI 语义，far RTS 经已证 $8849 边界)。",
+};
+const stage_flag_guard_948f = {
+  name: "stage_flag_guard_948f",
+  entryPhys: 0x1948f,
+  spans: [[0x1948f, 0x194a7]],
+  doc: "关卡标志守卫：lda$34/and#$10 bne→$94A7(冷支，4558× 实测恒不取)；and#$05 beq→rts_lander_94fd(4558× 热)；否则 $34|=#$10、$063f=#$01 RTS。入口=已证 far_dispatch_8825 边界 JSR@$8849 唯一静态站(tape_long 4558×/fuzz_long 4816×+(1ec26@)far 边)。勘正：入口与首守卫按 raw 字节重解($9493 bne 系真码，disph 沿 da65 边界误落表区)。",
+};
+const stage_advance_94a7 = {
+  name: "stage_advance_94a7",
+  entryPhys: 0x194a7,
+  spans: [[0x194a7, 0x194e4], [0x194e7, 0x194fd]],
+  doc: "关卡推进处理：$063f 正→$94FD；$f1=0 候 $f1>=3 帧；$34 bit0→$94CE 支($0422 vs TBL-94E4[$0435] 等→$35|=#$04 RTS，不等→inc $0422 共用尾)；bit0 清：bit4 清→$94FD，bit4 置→$0422←TBL-959E[$0422] jmp $94EA；共用尾 $34&=#$ee，$0422<$0F→$94FE，否则 $35|=#$01 落 rts_lander_94fd。中段 $94CE/$94E7(beq/bne 双站)。入口=已证 stage_flag_guard_948f span 内 $9493 BNE 冷支(模式门控五带 0 转移，b63 irq 模式服务同款证据式)；全 PRG 无 JSR/JMP 调用点(xrefs 实测)。",
+};
+const rts_lander_94fd = {
+  name: "rts_lander_94fd",
+  entryPhys: 0x194fd,
+  spans: [[0x194fd, 0x194fe]],
+  doc: "单 RTS 落点：stage_flag_guard_948f beq@$9499(4558× 热，far RTS 链尾)+stage_advance_94a7 beq/bpl+$94FB 落穿 公共尾。",
+};
+const stage_init_chain_94fe = {
+  name: "stage_init_chain_94fe",
+  entryPhys: 0x194fe,
+  spans: [[0x194fe, 0x1954b]],
+  doc: "关卡初始化链：jsr $fc20 #0/$feb8/sei/$fce3/$d875/$d828/$fab0/$8800/$d9f3/$d96d/$c020，$0491/$0492←$048f/$0490，jsr $e214，$00f0/$00ea/$00f1=0，jsr $eeca，jsr $fc20 TBL-954B[$0422]，$063f=0 RTS。入口=stage_advance_94a7 span 内 $94F5 BCC($0422<$0F) 冷链(双级门控五带 0 转移)。本 span 即 b60/b62/b64『未证宿主 $19539/$19507/$1950a/$1950d』注记正主，注记自此销掉；带内 jsr $8800 宿主未证透明注记。",
+};
+const stage_param_ptr_calc_955a = {
+  name: "stage_param_ptr_calc_955a",
+  entryPhys: 0x1955a,
+  spans: [[0x1955a, 0x1956f]],
+  doc: "$29:$2A=$A453+4·$0422 RTS。入口=JSR@phys$18803($8800 迷你派发器，未证宿主注记，(1ee7e@)->(18800) 带实测) tape_long 实测 1×。L9560 3 块 4 条(R* 已划)实为本体误析字节，登记不重复划账。",
+};
+const stage_param_snapshot_956f = {
+  name: "stage_param_snapshot_956f",
+  entryPhys: 0x1956f,
+  spans: [[0x1956f, 0x19588]],
+  doc: "($29) 双字节→$2b:$2c，Y=3..0 ($2b),Y→$00d0,Y/$00d4,Y 双 4B 拷贝 RTS。入口=JSR@phys$18806($8800 派发器) 实测 1×。",
+};
+const dead_slot_mark_9588 = {
+  name: "dead_slot_mark_9588",
+  entryPhys: 0x19588,
+  spans: [[0x19588, 0x1959b]],
+  doc: "X=1→0：$3c,X 负→$041e,X=TBL-959B[$0435](#$7f) RTS。入口=player_spawn_init_95ad 带内 jsr $9614(tape_long 实测 (19614)->(19588)、RTS 回 $9617)。",
+};
+const player_spawn_init_95ad = {
+  name: "player_spawn_init_95ad",
+  entryPhys: 0x195ad,
+  spans: [[0x195ad, 0x19658]],
+  doc: "玩家大初始化：ldy #$02；$2b:$2c←($29,x) 对；$34&=#$f7；清 $bf/$43/$44/$36/$37/$044a/$044b/$0446/$0447/$3c/$3d/$f3/$f4/$0369/$036a/$0359/$035a/$0390/$065f；$c0=1、$03cc/$03cd=#$ff、$4a/$4b=#$08；$0432/$0433 非零→$3c/$3d=#$80；jsr $9588；Y=0 ($2b,x) 流装载 $77/$80..$81/$92/$ad..$ae/$b6..$b7/$78/$93/$63..$64；$9b/$9c=0；($3c&$3d) bmi→RTS，否则 jsr $9658。入口=JSR@phys$18809($8800 派发器) 实测 1×((18809)->(195ad))，RTS 回 $1880c；尾 $9652 bmi 跳过 jsr(long 实测 9652->9657)/取(fuzz 实测 9654->9658)双向证据。",
+};
+const pair_midpoint_merge_9658 = {
+  name: "pair_midpoint_merge_9658",
+  entryPhys: 0x19658,
+  spans: [[0x19658, 0x19683]],
+  doc: "玩家对合并中点：X=($3c,X 非负?1:0) 定目标槽；$77+$78→$77,X、$80+$81→$80,X 后 16 位 lsr/ror 折半；$92+$93→$92,X、$9b+$9c→$9b,X 折半 RTS。中段 $9660=bmi $965c 目标。入口=player_spawn_init_95ad 带内 jsr $9654(fuzz_long 实测 (19654)->(19658)，(19682)->(19657) 回)。",
+};
+const grab_pair_service_9683 = {
+  name: "grab_pair_service_9683",
+  entryPhys: 0x19683,
+  spans: [[0x19683, 0x1974a]],
+  doc: "双人抓取服务：X=2·$0428→TBL-9859 对→$2b:$2c；jsr pair_mode_select_98b6：=2→$36/$37|=#$10，(36&37)&8→$9744($0480 非负→$973D)；(36|37)&8→$96F4 单人支($36,x&3==1 且 $0480 非负→$36,x&fc|2+$43,x=#$7f；==2→X 翻转 jsr $97eb 过→$43,x=#$7f+$36/$37|=#3+($2b),9 负→jsr $974a)；else X 扫 0..1 jsr $97eb→bcs jsr $9770；=1→X=$3c 定号，$36,x&8 置→$96B7，jsr $97eb CC→$96B7，否则 $36,x&=#$fc+inc $0423+jsr $8f18；=0→RTS。中段 $969E/$96C3/$96E5/$96EA/$96F0/$96F4/$96FE/$9717/$9718/$973D/$9743/$9744。入口=已证 far_dispatch_8825 跳表 $884D idx4(raw 实测表项 83 96)静态表站点；五带 0 转移=$0424=4 模式门控(b63 irq 同款)；全 PRG 无 JSR/JMP 直调(xrefs 实测)。带内 jsr $98b6/$97eb/$9770/$974a(本批闭环)+jsr $8f18(未证透明注记)。",
+};
+const grab_target_set_974a = {
+  name: "grab_target_set_974a",
+  entryPhys: 0x1974a,
+  spans: [[0x1974a, 0x19759]],
+  doc: "$0480=(($2b),9|$80)、$0481=#$03 RTS。入口=带内 jsr $9739(grab_pair_service span)/jsr $97cb(grab_attempt span) 静态站(模式门控 0 观测)。",
+};
+const slot_param_ptr_load_9759 = {
+  name: "slot_param_ptr_load_9759",
+  entryPhys: 0x19759,
+  spans: [[0x19759, 0x19770]],
+  doc: "Y=2A→$2b:$2c=TBL-9859,Y 对；$3c,X 负→jsr box_contains_97eb bcs→CC 回，非负/未过→CLC RTS。入口=静态站 JSR@phys$18d45($8ED3-$9085 脚本链，未证宿主注记)；五带 0 转移。",
+};
+const grab_attempt_9770 = {
+  name: "grab_attempt_9770",
+  entryPhys: 0x19770,
+  spans: [[0x19770, 0x197eb]],
+  doc: "抓取尝试：($2b),0 正→$97DF 弃支($36,x|=#$03、$43,x=#$7f、SEC)；负按 $36,x&3：0→jsr $fc20 #$3e+$0480=(($2b),9|$80)+$0481=#$80+$36,x|=1 CLC；1→$0480 负→CLC，否则 jsr $fc20 #$3e+$0480=(($2b),9|$80)+$0481=#$03+$36,x&=#$fc|2+$43,x=#$7f CLC；2→$36,x&$10 清→$97DA($0480 负→CLC)否则 jsr grab_target_set_974a+$36/$37&=#$ef；$97DF SEC RTS。中段 $9797/$97C1/$97DA/$97DF。入口=grab_pair_service_9683 带内 jsr $96b7/$96f0 静态站(门控 0 观测)。",
+};
+const box_contains_97eb = {
+  name: "box_contains_97eb",
+  entryPhys: 0x197eb,
+  spans: [[0x197eb, 0x19845]],
+  doc: "判定盒：($2b),7==$ad,x 且 ($2b),8==$b6,x，$77,x/$80,x、$80,x+$81,x、$92,x+$93,x 三轴区间夹逼($2b),1..6 全过→($36,x&8)?jsr $9851:$982F；$982F：($36,x&8) 置→$9841；($2b),0&3≠3 且 $e2,x&Table9845,Y≠0→$9841 jsr $9851 CS；否则 $9825 jsr $9849 CC RTS。中段 $9825/$9829/$982F。入口=带内 jsr $96ac/$96e5/$9720(grab_pair_service)+jsr $9769(slot_param_ptr_load) 静态站。",
+};
+const hit_flag_clear_cc_9849 = {
+  name: "hit_flag_clear_cc_9849",
+  entryPhys: 0x19849,
+  spans: [[0x19849, 0x19851]],
+  doc: "$36,x &= #$f7 CLC RTS。入口=box_contains_97eb 带内 jsr $9825 唯一静态站。",
+};
+const hit_flag_set_cs_9851 = {
+  name: "hit_flag_set_cs_9851",
+  entryPhys: 0x19851,
+  spans: [[0x19851, 0x19859]],
+  doc: "$36,x |= #$08 SEC RTS。入口=box_contains_97eb 带内 jsr $9841 唯一静态站。",
+};
+const pair_mode_select_98b6 = {
+  name: "pair_mode_select_98b6",
+  entryPhys: 0x198b6,
+  spans: [[0x198b6, 0x198e4]],
+  doc: "双人模式选择：($3c&$3d) 负→A=#$02；($3c|$3d) 负或($0432|$0433)≠0→X=($3c 负?1:0)，$0432,x≠0→A=#$02，否则 X^=1 A=#$01；否则 A=#$00 RTS。尾 $98E1 lda #$02 段=bmi $98BC 目标，$98E4 已证 pad_select_service_98e4 span 起点 exclusive 无重叠。入口=grab_pair_service_9683 带内 jsr $9692 唯一静态站。",
+};
+
 module.exports = makeDomain("entities",
 
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
@@ -2618,7 +2755,14 @@ module.exports = makeDomain("entities",
    pair_measure_setup_b54a, class_adjust_sub_b653, pair_advance_gate_b697, pair_dist_gate_b6ae,
    pair_conflict_gate_b6cc, engage_state_net_b716, timer_pair_gate_b83c, prop_anchor_setup_bec7,
    pair_class_tail_a7a7, behav_jmpi_dispatch_a83e, engage_gate_probe_a85f, state80_pair_net_a868,
-   pair_measure_behav_a886, state80_pair_net_alt_a8e0, class_gate_set45_a8fb, state_clear_a926],
+   pair_measure_behav_a886, state80_pair_net_alt_a8e0, class_gate_set45_a8fb, state_clear_a926,
+   slot_stream_spawn_92f7, zp4042_neg_scan_9400, zp3e42_clear_9450,
+   player_offset_tbl_add_945f, stage_flag_guard_948f, stage_advance_94a7,
+   rts_lander_94fd, stage_init_chain_94fe, stage_param_ptr_calc_955a,
+   stage_param_snapshot_956f, dead_slot_mark_9588, player_spawn_init_95ad,
+   pair_midpoint_merge_9658, grab_pair_service_9683, grab_target_set_974a,
+   slot_param_ptr_load_9759, grab_attempt_9770, box_contains_97eb,
+   hit_flag_clear_cc_9849, hit_flag_set_cs_9851, pair_mode_select_98b6],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -2931,5 +3075,26 @@ module.exports = makeDomain("entities",
     0x18286: makeShell(()=>D.gen[0x18286], 0x18286, window_state3b_8286.spans, "__idio_18286"),
     0x182cb: makeShell(()=>D.gen[0x182cb], 0x182cb, state4f5x_classifier_82cb.spans, "__idio_182cb"),
     0x182f4: makeShell(()=>D.gen[0x182f4], 0x182f4, rts_lander_82f4.spans, "__idio_182f4"),
+    0x192f7: makeShell(()=>D.gen[0x192f7], 0x192f7, slot_stream_spawn_92f7.spans, "__idio_192f7"),
+    0x19400: makeShell(()=>D.gen[0x19400], 0x19400, zp4042_neg_scan_9400.spans, "__idio_19400"),
+    0x19450: makeShell(()=>D.gen[0x19450], 0x19450, zp3e42_clear_9450.spans, "__idio_19450"),
+    0x1945f: makeShell(()=>D.gen[0x1945f], 0x1945f, player_offset_tbl_add_945f.spans, "__idio_1945f"),
+    0x1948f: makeShell(()=>D.gen[0x1948f], 0x1948f, stage_flag_guard_948f.spans, "__idio_1948f"),
+    0x194a7: makeShell(()=>D.gen[0x194a7], 0x194a7, stage_advance_94a7.spans, "__idio_194a7"),
+    0x194fd: makeShell(()=>D.gen[0x194fd], 0x194fd, rts_lander_94fd.spans, "__idio_194fd"),
+    0x194fe: makeShell(()=>D.gen[0x194fe], 0x194fe, stage_init_chain_94fe.spans, "__idio_194fe"),
+    0x1955a: makeShell(()=>D.gen[0x1955a], 0x1955a, stage_param_ptr_calc_955a.spans, "__idio_1955a"),
+    0x1956f: makeShell(()=>D.gen[0x1956f], 0x1956f, stage_param_snapshot_956f.spans, "__idio_1956f"),
+    0x19588: makeShell(()=>D.gen[0x19588], 0x19588, dead_slot_mark_9588.spans, "__idio_19588"),
+    0x195ad: makeShell(()=>D.gen[0x195ad], 0x195ad, player_spawn_init_95ad.spans, "__idio_195ad"),
+    0x19658: makeShell(()=>D.gen[0x19658], 0x19658, pair_midpoint_merge_9658.spans, "__idio_19658"),
+    0x19683: makeShell(()=>D.gen[0x19683], 0x19683, grab_pair_service_9683.spans, "__idio_19683"),
+    0x1974a: makeShell(()=>D.gen[0x1974a], 0x1974a, grab_target_set_974a.spans, "__idio_1974a"),
+    0x19759: makeShell(()=>D.gen[0x19759], 0x19759, slot_param_ptr_load_9759.spans, "__idio_19759"),
+    0x19770: makeShell(()=>D.gen[0x19770], 0x19770, grab_attempt_9770.spans, "__idio_19770"),
+    0x197eb: makeShell(()=>D.gen[0x197eb], 0x197eb, box_contains_97eb.spans, "__idio_197eb"),
+    0x19849: makeShell(()=>D.gen[0x19849], 0x19849, hit_flag_clear_cc_9849.spans, "__idio_19849"),
+    0x19851: makeShell(()=>D.gen[0x19851], 0x19851, hit_flag_set_cs_9851.spans, "__idio_19851"),
+    0x198b6: makeShell(()=>D.gen[0x198b6], 0x198b6, pair_mode_select_98b6.spans, "__idio_198b6"),
   });
 const D=module.exports;

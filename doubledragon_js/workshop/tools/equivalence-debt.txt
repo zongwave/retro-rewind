@@ -1295,4 +1295,68 @@
 #   STATIC-DATA TBL-E2FA     TBL      win$e2fa 142B 0W   精灵序列正文指针表 71 项×2B[组A $E2FA,X 组B $E360,X(X=2·$048F/2·$0490，$E360=表内第 52 项)，读点=已证 sprite_seq_reload_d741 lda@$d749/$d7a7+record_write_stage_e247 @$e261/$e266+record_write_tileset_e296 @$e2b0/$e2b5；新划块 1e361(da65 误析 24 条)；1e2fa/1e360 R* 已划]
 #   STATIC-DATA REC-E388     REC      win$e388 1040B 0W  71 序列正文流[经 TBL-E2FA 指针 ($29),Y 间接读，读点=上述三 span；$E6E8=已证 collect_sort_entities jmpi 读；新划块 1e497/1e4bf/1e4c1/1e739/1e763/1e77b 计 28 条；1e665 R* 已划]
 #   STATIC-DATA STR-F800     STR      win$f800 682B 0W   attract 字符串区[读点=已证 attract_text_driver_faaa lda ($29,x)@$fb18，指针源=TBL-FBA7 $FBD6 难度对(f6fb/f7fb/f8fb/fafb 四项；f6fb 落已证 $F6 码区，指针值语义待考注记)；新划块 1f822/1f825/1f8f9/1f917(da65 误析单条)；1f8ed R* 已划]
-DEBT REMAINING 5729-blocks PENDING-G2   # 已划掉 577 例程 + 408 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块；五十六批 2 表；五十七批为例程批无表；五十八批 5 表/数据段；五十九批 4 数据段；六十批为例程批无表；六十一批 1 表(TC28 含 da65 误析块 1)；六十二批为例程批无表；六十三批 3 表(EC28 含 da65 误析块 3/EC64/E885 含误析块 1)；六十四批 1 表(FBA7 含 da65 误析块 2)；六十五批 5 表/数据段(E0FD/E120/E2FA 含误析块 1/E388/STR-F800 含误析块 4，新划 12 块，R* 已划块不重复；另勘正 b61 TC28/b63/b64 双划 4 块回冲 5740→5744；b58 VF3D7/VF47D/VF568/PF710 与 b59 VF162/VF172/VF2E5 窗口同 R* L 条目重叠——b59 数据段 5 块窗口内 4 块全属 R* 已划、b58 表段疑同——因 b58/59 未逐块列账且 DEBT 系 da65 label-block 粒度(10272)与 blocks.json(12338)不同，无法块级复算，存疑待审暂不动账)，见上)（entities 309 + timing 16 + sprites 7 + math 4 + tables 3 + banking 25 + input 10 + ppu 36 + camera 20 + conditions 5 + interrupts 16 + attrstream 26 + cmdstream 22 + hudstream 25 + recordbuf 10 + scenemode 25 + attract 18，见上；分组按模块实测）
+# ---- 六十六批 PROVEN（bank6 log$92F7-$98E3(phys$192f7-0x198e4) 槽流装载/关卡推进/
+#   玩家初始化/抓取服务带：21 例程+10 STATIC-DATA，划 279 块/425 指令（例程 276 块/
+#   422 条+表 3 块/3 条），DEBT 5729→5450。disph 按 da65 边界打印、运行时打破静态
+#   边界三例勘正：$948F 首守卫 and#$10/bne $94A7($9493=真码)、TBL-94E4=3B($94E7=
+#   inc $0422 系 beq/bne 目标代码，前批 6B 口径作废)、$95AD=ldy #$02 代码(TBL-959E
+#   止 $95AC)。L9560 3 块 4 条(R* 已划)实为 stage_param_ptr_calc_955a 本体误析
+#   字节，登记不重复划账。窗口 [0x192f7,0x198e4) 31 段零缝隙覆盖。----
+#   入口证据(三档口径)：slot_stream_spawn_92f7=JSR@phys$18fb8/$18b1e tape_long 实测
+#   4×/2×+phys$18a46 静态站(未证宿主注记)；zp4042_neg_scan_9400=本批宿主 span 内
+#   jsr $9333 唯一站点(bit3 门控 0 观测)；zp3e42_clear_9450=JSR@phys$19086/$19161
+#   静态站+$19086 站实测 1×((19086)->(19450) RTS 回 $9089)；player_offset_tbl_add_945f=
+#   (188be)->94×+(188a5)->4× 实测+far 跳表中段入口 (1ec26@)->(19462/19464/1947c)
+#   (27 批 JMPI 语义)；stage_flag_guard_948f=已证 far_dispatch_8825 边界 JSR@$8849
+#   唯一站点(tape_long 4558×/fuzz_long 4816×)；stage_advance_94a7=已证 span 内
+#   $9493 BNE 冷支(4558× 实测恒不取=模式门控，b63 irq 同款)+全 PRG 无直调(xrefs
+#   0 站)；rts_lander_94fd=beq@$9499 4558× 热落点+冷 beq/bpl+落穿公共尾；
+#   stage_init_chain_94fe=$94A7 span 内 $94F5 BCC($0422<$0F) 双级门控(五带 0 转移)
+#   ——b60/b62/b64『未证宿主 $19539/$19507/$1950a/$1950d』注记正主，注记自此销掉；
+#   stage_param_ptr_calc_955a/stage_param_snapshot_956f/player_spawn_init_95ad=
+#   JSR@phys$18803/$18806/$18809($8800 迷你派发器，(1ee7e@)->(18800) 带实测，宿主
+#   未证注记)各 1×；dead_slot_mark_9588=带内 jsr $9614 实测((19614)->(19588) RTS
+#   回 $9617)；pair_midpoint_merge_9658=带内 jsr $9654 fuzz_long 实测((19654)->
+#   (19658)/(19682)->(19657)，long 带 bmi@$9652 跳过侧实测)；grab_pair_service_9683=
+#   已证 far_dispatch_8825 跳表 $884D idx4 表项(raw 实测 83 96)静态表站点+$0424=4
+#   模式门控 0 观测；grab_target_set_974a/slot_param_ptr_load_9759/grab_attempt_9770/
+#   box_contains_97eb/hit_flag_clear_cc_9849/hit_flag_set_cs_9851/pair_mode_select_98b6=
+#   $9683 岛内互调静态站(slot_param_ptr_load 另站 JSR@phys$18d45 未证宿主注记)，
+#   五带 0 转移(非死：均有已证结构静态入口，沿 b62 oam_hide_partial_d828 证据式)。
+#   $94A7/$94FE/$9683 三簇 predprobe 窄窗 tape_long/tape_fuzz_long 双带 0 转移、
+#   tape_script 对该窗 0 转移(不进入 bank6)。
+#   被调已证：$FEB8/$FCE3/$D875/$D828/$D9F3/$D96D/$E214/$EECA/$FC20/$FEB8/$8849
+#   边界链(far RTS)；带内闭环 $9400/$9588/$9658/$974a/$9770/$97eb/$9849/$9851/$98b6
+#   (本批互调)；未证透明注记：$8800/$8F18/$FAB0/$C020/$FC61(部分带实测)。
+#   PROVEN slot_stream_spawn_92f7               $92F7   phys$192f7           idiom/entities.js
+#   PROVEN zp4042_neg_scan_9400                 $9400   phys$19400           idiom/entities.js
+#   PROVEN zp3e42_clear_9450                    $9450   phys$19450           idiom/entities.js
+#   PROVEN player_offset_tbl_add_945f           $945F   phys$1945f           idiom/entities.js
+#   PROVEN stage_flag_guard_948f                $948F   phys$1948f           idiom/entities.js
+#   PROVEN stage_advance_94a7                   $94A7   phys$194a7           idiom/entities.js
+#   PROVEN rts_lander_94fd                      $94FD   phys$194fd           idiom/entities.js
+#   PROVEN stage_init_chain_94fe                $94FE   phys$194fe           idiom/entities.js
+#   PROVEN stage_param_ptr_calc_955a            $955A   phys$1955a           idiom/entities.js
+#   PROVEN stage_param_snapshot_956f            $956F   phys$1956f           idiom/entities.js
+#   PROVEN dead_slot_mark_9588                  $9588   phys$19588           idiom/entities.js
+#   PROVEN player_spawn_init_95ad               $95AD   phys$195ad           idiom/entities.js
+#   PROVEN pair_midpoint_merge_9658             $9658   phys$19658           idiom/entities.js
+#   PROVEN grab_pair_service_9683               $9683   phys$19683           idiom/entities.js
+#   PROVEN grab_target_set_974a                 $974A   phys$1974a           idiom/entities.js
+#   PROVEN slot_param_ptr_load_9759             $9759   phys$19759           idiom/entities.js
+#   PROVEN grab_attempt_9770                    $9770   phys$19770           idiom/entities.js
+#   PROVEN box_contains_97eb                    $97EB   phys$197eb           idiom/entities.js
+#   PROVEN hit_flag_clear_cc_9849               $9849   phys$19849           idiom/entities.js
+#   PROVEN hit_flag_set_cs_9851                 $9851   phys$19851           idiom/entities.js
+#   PROVEN pair_mode_select_98b6                $98B6   phys$198b6           idiom/entities.js
+#   STATIC-DATA TBL-9410     TBL      win$9410 32B 0W    $64 填充区[无读点，沿 R1-FILL 惯例登记；无独立块键 0 新划]
+#   STATIC-DATA TBL-9430     TBL      win$9430 32B 0W    槽类型表[$9430,Y(Y=$c1,x)→$0490，读点=slot_stream_spawn_92f7 lda $9430,Y@$19314；新划块 19430(误析 1 条)]
+#   STATIC-DATA TBL-9487     TBL      win$9487  8B 0W    玩家偏移对表[读点=player_offset_tbl_add_945f adc $9487,Y/$9488,Y@$19467/$19475；块 19488 系 R* L9488 已划不重复]
+#   STATIC-DATA TBL-94E4     TBL      win$94e4  3B 0W    特殊关卡三元组 02/0c/0f[读点=stage_advance_94a7 cmp $94e4,Y@$194d8(Y=$0435)；$94E7 起=inc $0422 代码(beq/bne 目标)非表——前批 6B 口径勘正；无块键 0 新划]
+#   STATIC-DATA TBL-954B     TBL      win$954b 15B 0W    关卡参数表[$954B,X(X=$0422<$0F)→jsr $fc20，读点=stage_init_chain_94fe lda $954b,X@$1953f；无块键 0 新划]
+#   STATIC-DATA TBL-959B     TBL      win$959b  3B 0W    禁用槽标记三元组 #$7f×3[读点=dead_slot_mark_9588 lda $959b,Y@$19591(Y=$0435)；无块键 0 新划]
+#   STATIC-DATA TBL-959E     TBL      win$959e 15B 0W    关卡推进链表[$959E,X(X=$0422)→$0422，读点=stage_advance_94a7 lda $959e,X@$194c5；尾=$95AC($95AD=ldy#$02 代码勘正)；新划块 1959e(误析 1 条)]
+#   STATIC-DATA TBL-9845     TBL      win$9845  4B 0W    命中掩码表 08/02/01/00[读点=box_contains_97eb and $9845,Y@$1983c(Y=($2b),0&3)；块 19845 系 R* L9845 已划不重复]
+#   STATIC-DATA TBL-9859     TBL      win$9859 18B 0W    抓取参数指针表 9 对[目标 $986B/$9875/$987F/$9889/$9892/$989B/$98A4/$989B/$98AD，读点=grab_pair_service_9683 lda $9859,x@$19688/$1968d+slot_param_ptr_load_9759 lda $9859,Y@$1975b/$19760；块 1985a/1985c 系 R* L985A 已划不重复]
+#   STATIC-DATA TBL-986B     PAR      win$986b 75B 0W    抓取参数块组 9 块正文[经 TBL-9859 指针 ($2b),Y 间接读，读点=grab_target_set_974a/grab_attempt_9770/box_contains_97eb span；块 1987e/198a4 系 R* L987E/L98A4 已划不重复；新划块 1987b(误析 1 条)]
+DEBT REMAINING 5450-blocks PENDING-G2   # 已划掉 598 例程 + 418 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块；五十六批 2 表；五十七批为例程批无表；五十八批 5 表/数据段；五十九批 4 数据段；六十批为例程批无表；六十一批 1 表(TC28 含 da65 误析块 1)；六十二批为例程批无表；六十三批 3 表(EC28 含 da65 误析块 3/EC64/E885 含误析块 1)；六十四批 1 表(FBA7 含 da65 误析块 2)；六十五批 5 表/数据段(E0FD/E120/E2FA 含误析块 1/E388/STR-F800 含误析块 4，新划 12 块，R* 已划块不重复；；六十六批 10 表(TBL-9410/9430 含误析块 1/9487/94E4/954B/959B/959E 含误析块 1/9845/9859/986B 含误析块 1，新划 3 块，R* L9488/L9560/L9845/L985A/L987E/L98A4 登记不重复；另勘正 b61 TC28/b63/b64 双划 4 块回冲 5740→5744；b58 VF3D7/VF47D/VF568/PF710 与 b59 VF162/VF172/VF2E5 窗口同 R* L 条目重叠——b59 数据段 5 块窗口内 4 块全属 R* 已划、b58 表段疑同——因 b58/59 未逐块列账且 DEBT 系 da65 label-block 粒度(10272)与 blocks.json(12338)不同，无法块级复算，存疑待审暂不动账)，见上)（entities 330 + timing 16 + sprites 7 + math 4 + tables 3 + banking 25 + input 10 + ppu 36 + camera 20 + conditions 5 + interrupts 16 + attrstream 26 + cmdstream 22 + hudstream 25 + recordbuf 10 + scenemode 25 + attract 18，见上；分组按模块实测）
