@@ -489,7 +489,7 @@
 #   STATIC-DATA LB48A      R3-POINTER phys$f48a   win$b48a 25B 14条 [pairReach]
 #   STATIC-DATA L91F4      R3-POINTER phys$111f4  win$91f4 68B 27条 [pair-unreach]
 #   STATIC-DATA LA139      R3-POINTER phys$12139  win$a139 33B 17条 [pairReach]
-#   STATIC-DATA LA852      R3-POINTER phys$12852  win$a852 16B 9条 [pairReach]
+#   STATIC-DATA LA852      R3-POINTER phys$12852  win$a852 16B 9条 [pairReach] 〔56 批 superseded：窗内 0x12852 单块改归 TB851 跳表〕
 #   STATIC-DATA LAA30      R3-POINTER phys$12a30  win$aa30 9B 5条 [pairReach]
 #   STATIC-DATA LB8B6      R3-POINTER phys$138b6  win$b8b6 38B 20条 [pairReach]
 #   STATIC-DATA L832C      R3-POINTER phys$1432c  win$832c 30B 13条 [pairReach]
@@ -1016,4 +1016,25 @@
 #   STATIC-DATA VG9BC      TBL      win$b9bc 970B      向量组解引用区 [$B9BC-$BD5C；($29),X 读 $B583(pair_measure_setup)；划块 0x139bc/0x13c5c]
 #   STATIC-DATA PR5C       TBL      win$bd5c 362B      向量字表14W+记录池 [$BD5C-$BD77 表体+[$BD86,$BEC6) 池 [读 $B496/$B49B(pair_relay_tail_b478) 索引 $0422*2，解引用 $B4A5/$B4B7-$B4CB；划 16 块，$BE4E 三十一批已划]
 #   STATIC-DATA TBFB5      TBL      win$bfb5 28B 14W   指针+记录区 $BFD1-$BFF9 [读 $BF48/$BF4D(prop_anchor_setup) 索引 $0422*2；blocks.json 该段无块]
-DEBT REMAINING 6972-blocks PENDING-G2   # 已划掉 496 例程 + 387 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块，见上)（entities 301 + timing 13 + sprites 4 + math 4 + tables 3 + banking 23 + input 6 + ppu 17 + camera 15 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 21，见上；分组按模块实测）
+# ---- 五十六批 PROVEN（bank4 缝区 phys$127a7-$1292f + $A97E 跳表：行为派发族 8 例程 + 跳表 2 段，划 36 块/194 指令）----
+#   入口=已证 pair_flag_sink_a797 尾 $A7A4 bpl→$A7A7(正径)；已证 gate11_ladder_dispatch_a92f $A935 尾
+#   JMP $A83E + $A93B/$A941 JSR/JMP $A85F(五十/五十一批"$A83E 未证透明""表让位 $A97E-$A993(5 块不划)"
+#   注记由此落地)。带内冷=predprobe fz-long 20000f 窗口 s1/s2/s3/s5/f1 全 0 转移——沿用五十三批
+#   pair_relay_b432"两带全冷=静态调用点+界内跳证据式"先例，非判死。被调全已证：flip_toggle_b21a($B223)、
+#   flip_setter_net_b23c($B230/$B23C/$B248/$B254)、pair_measure_setup_b54a、behav_typestream_load_b126、
+#   engage_state_net_b716——五十四批三条"未证缝区调用者"(JSR $A85F/$A897/$A8A3)全部闭合。
+#   假位注记：JSR/JMP $A904 命中 phys$1256a/$13354 与 bank5/6/7 命中均为跨操作数假位/dock 别名。
+#   TB851 7W 全落本批 span 自洽；VA97E 12W 与五十批注记吻合，向量落点除 vec5→$AFEF($B000 窗未证区，
+#   注记)外全已证(批50/51 或本批)。LA852 旧 heuristic 段与本批 TB851 重叠——加 superseded 注记、
+#   条目保留不减账、本批 36 块计数不变(五十五批 TB8B5 让位惯例)；LA841(phys$e841 bank7 dock)不动。
+#   PROVEN pair_class_tail_a7a7             $A7A7       phys$127a7           idiom/entities.js
+#   PROVEN behav_jmpi_dispatch_a83e         $A83E       phys$1283e           idiom/entities.js
+#   PROVEN engage_gate_probe_a85f           $A85F       phys$1285f           idiom/entities.js
+#   PROVEN state80_pair_net_a868            $A868       phys$12868           idiom/entities.js
+#   PROVEN pair_measure_behav_a886          $A886       phys$12886           idiom/entities.js
+#   PROVEN state80_pair_net_alt_a8e0        $A8E0       phys$128e0           idiom/entities.js
+#   PROVEN class_gate_set45_a8fb            $A8FB       phys$128fb           idiom/entities.js
+#   PROVEN state_clear_a926                 $A926       phys$12926           idiom/entities.js
+#   STATIC-DATA TB851      TBL      win$a851 14B 7W    行为向量跳表 [读 $A844/$A849 装载→jmpi $A84E(behav_jmpi_dispatch)；落点全落本批 span；划块 0x12851(窗至 $A85F；0x12852 旧 LA852 段 superseded)]
+#   STATIC-DATA VA97E      TBL      win$a97e 22B 12W   主行为向量表 [$A971/$A976 索引读(gate11_ladder_dispatch_a92f 热 2106×，fz20k vec0×1016/vec1×343)；vec0-$A994/vec1-$AA18/vec2-$AB16/vec3-$AF3A/vec4-$AF5C/vec5-$AFEF(未证注记)/vec6-$B0B5/vec7-$B0FE/vec8-$B13C/vec9-$B18C/vec10-11-$B18D/$B18D+1；划块 0x1297f/0x12993($A993 尾字节，0x12994=behave_main_a994 入口不划)]
+DEBT REMAINING 6936-blocks PENDING-G2   # 已划掉 504 例程 + 389 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块；五十六批 2 表，见上)（entities 309 + timing 13 + sprites 4 + math 4 + tables 3 + banking 23 + input 6 + ppu 17 + camera 15 + conditions 5 + interrupts 9 + attrstream 26 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 21，见上；分组按模块实测）
