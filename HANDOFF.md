@@ -13,7 +13,7 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
 ## 1. 现状（2026-12-02 第三十八批后）
-- **318 例程/16 域**，DEBT **9069**（③通道累计划账 355 后）。覆盖 h36 并集 **99.01%
+- **323 例程/16 域**，DEBT **9008**（③通道累计划账 355 后）。覆盖 h36 并集 **99.01%
   （fz 99.04/lg 98.99）——39 批正式达成①覆盖线 ≥99%**；未覆盖 415.6 万，其中 $FCE1 自旋 127.7 万
   永久否决 ⇒ 可达天花板 99.70%。剩余未证热变匀（无单点巨头，top 为 5 个 1-3 字节高频汇点
   $198e4/$121d3/$bf00/$144cd/$1c00c 各 ~1.6-1.9 万，40 批可廉价收割）。未覆盖质量 segmap 热区 top：
@@ -21,7 +21,7 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
   bank6 $ABB0-$BA66 **47.3 万**(41 instr 门链派发器带)/bank2 $9EE6-$A2A9 26.7 万/
   bank2 $81CA-$9DB9 24.0 万/bank4 $83BB-$8528 17.9 万/bank6 $842B-$86DE 17.0 万/
   bank4 $8026-$8192 16.1 万——**$A278 区+$ABB0 区两块(130 万)收编即过 99% 线**（$FCE1 天花板 99.70% 不变）。
-- 分组：entities 138/attrstream 26/hudstream 25/cmdstream 18/ppu 17/banking 16/camera 15/scenemode 15/timing 12/interrupts 9/recordbuf 6/conditions 5/input 5/math 4/sprites 4/tables 3。
+- 分组：entities 141/attrstream 26/hudstream 25/cmdstream 18/ppu 17/banking 17/camera 15/scenemode 15/timing 12/interrupts 9/recordbuf 6/conditions 5/input 6/math 4/sprites 4/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(16 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/rom-rewind@main（SSH push 后 ls-remote 校验）。
@@ -44,6 +44,23 @@ cmdstream+3($B2BE/$B2BF 制式门/$A274 CC 对)、input+2($FDA1/$FE12)；修 $80
 attrstream+1($CEE0 列发射，早退落已证 $CF14)、cmdstream+1($B2D0 续段=28 批三向出口闭合)、
 camera+2($C160/$C3D0 视口基准差对，$C14E 帧服务 JSR 正主，CS/零落已证 $C595)、
 timing+1($EEE4 Up 翻 $35)。闸门全绿：IDIOM GATE 1045、五带 PASS、cyc 哨兵不变、smoke 264。
+
+### 40 批（323/16，DEBT 9069→**9008**，划 61 块）
+h35 top5 高频单点汇收割：entities+3（**main_slot_scan_a1d3** 主槽服务扫描环——已证 a1c8 门落穿、
+JSR $A22D/$A278/$8020/$A463 已证网、$A5CB/$A92F 出 span、双出口落穿已证恢复尾 $A228，bank4
+$A1C8-$A278 至此全区拼合完整；**stream_ptr_reload_84cd** bank5 JMPI 间接热入口 A=低字节流重装
+$00:$01，冷孪生 $84CB 同 span；**mode3_sched_bf00** bank2 模式 3 视口窗调度 JSR $AD00 已证调用，
+表 $BF57 数据出 span）、input+1（**pad_select_service_98e4** Select 梯级 $34/$0423/$3E/$3F，
+JSR $8825 已证调用）、banking+1（**far_thunk_c00c** JMP $FCB0 跳板，JSR bank4 $80b1）。
+勘正：$A22D 早前已证（slot_sign_pack_a22d）——重复申入在注册表校验被抓出后撤回；教训：
+新申 span 前必须先查 proven 注册表（已固化为 tools/tilescan.js 的 [PROVEN@start] 标注）。
+闸门全绿：stage1 524280、IDIOM GATE **1277**（=1257+5×4）、五带 5×PASS、cyc 74451260、
+smoke 323（双跑复验；一次"卡死"假象实为宿主 load 9+ 资源争用）。span 零新增重叠，mirror 基线=4。
+41 批主目标：bank2 $9F30-$A2A9 脚本流加载+槽位工具群（~30 小入口：$9F30/$9F4A 系坐标平移四件套
+$2F:$30/$2B:$2C、$9FD9 记录拷贝、$A03E/$A04C 翻转初始化、$A073/$A0D7 模式 9 脚本流加载器
+$065D/$065E 游标…）+ bank2 $81CA-$9DB9 碎块群（240K/749 instr）+ bank6 $842B-$86DE（170K/258）
++ bank5 $83BB-$8528（179K/152）。新工具 **tools/tilescan.js**（入口推导+热值+PROVEN 标注一体；
+注意其线性解码在数据/分支错位区仍以 E 标记为准）。
 
 ### 39 批（318/16，DEBT 9626→**9069**，划 **557 块/669 指令**，h36 实测 **99.01%** 达成①覆盖线）
 bank6 场景模式服务门族 8（scenemode）：**pace_gate_abb0**（far 门链派发，204K 热——$BF,x/$0361,x/

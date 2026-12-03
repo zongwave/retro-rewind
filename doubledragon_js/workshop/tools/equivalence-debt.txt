@@ -752,4 +752,10 @@
 #   PROVEN flip_setter_net_b23c          $B23C phys$1323c  idiom/entities.js
 #   PROVEN neg16_29_b260                 $B260 phys$13260  idiom/entities.js
 #   PROVEN pair_diff_triplet_b272        $B272 phys$13272  idiom/entities.js
-DEBT REMAINING 9069-blocks PENDING-G2   # 已划掉 318 例程 + 355 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT，见上两段)（entities 120 + timing 11 + sprites 4 + math 4 + tables 3 + banking 14 + input 5 + ppu 15 + camera 10 + conditions 5 + interrupts 9 + attrstream 24 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 7，见上；分组按模块实测）
+# ---- G2 四十批（2026-12-03，5 例程高频汇点收割，共划 61 块）----
+#   PROVEN main_slot_scan_a1d3           $A1D3 phys$121d3  idiom/entities.js
+#   PROVEN stream_ptr_reload_84cd        $84CD phys$144cd  idiom/entities.js
+#   PROVEN mode3_sched_bf00              $BF00 phys$0bf00  idiom/entities.js
+#   PROVEN pad_select_service_98e4       $98E4 phys$198e4  idiom/input.js
+#   PROVEN far_thunk_c00c                $C00C phys$1c00c  idiom/banking.js
+DEBT REMAINING 9008-blocks PENDING-G2   # 已划掉 323 例程 + 355 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT，见上两段)（entities 120 + timing 11 + sprites 4 + math 4 + tables 3 + banking 14 + input 5 + ppu 15 + camera 10 + conditions 5 + interrupts 9 + attrstream 24 + cmdstream 18 + hudstream 25 + recordbuf 6 + scenemode 7，见上；分组按模块实测）

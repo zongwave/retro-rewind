@@ -48,13 +48,25 @@ const pad_merge_fe12 = {
   doc: "手柄合并：$E0|=$04、$E1|=$05 后 RTS（锁存态并入当前帧态）。",
 };
 
+// ---- 40 批 ----
+// $98E4（JSR $8825 已证 $877B 脚本主环）：Select 键服务——$E2 bit5 按下且 $FFF6>=0
+// 且 $E0&$CF 非零时按位梯级：bit0→$34|=1；bit1→INC $0423+JSR $8F18；bit2→$3E=0；
+// bit3→$3F=0；bit4→$E1&$40 探测后 RTS。尾 $992E 起为数据表出 span。
+const pad_select_service_98e4 = {
+  name: "pad_select_service_98e4",
+  entryPhys: 0x198e4,
+  spans: [[0x198e4, 0x1992d]],
+  doc: "Select 梯级服务（JSR $8825 已证）：$E2 bit5+$FFF6+$E0&$CF 门下按 $E0 位梯级改 $34/$0423+$8F18/$3E/$3F；尾 $992E 数据表出 span。",
+};
+
 module.exports = makeDomain("input", [read_pad_bits, pad_strobe_latch_fdf0,
-  wait_pad_fb3f, rts_fda1, pad_merge_fe12],
+  wait_pad_fb3f, rts_fda1, pad_merge_fe12, pad_select_service_98e4],
   {
     0x1fdfc: makeShell(()=>IN.gen[0x1fdfc], 0x1fdfc, read_pad_bits.spans, "__idio_fdfc"),
     0x1fdf0: makeShell(()=>IN.gen[0x1fdf0], 0x1fdf0, pad_strobe_latch_fdf0.spans, "__idio_fdf0"),
     0x1fb3f: makeShell(()=>IN.gen[0x1fb3f], 0x1fb3f, wait_pad_fb3f.spans, "__idio_fb3f"),
     0x1fda1: makeShell(()=>IN.gen[0x1fda1], 0x1fda1, rts_fda1.spans, "__idio_fda1"),
     0x1fe12: makeShell(()=>IN.gen[0x1fe12], 0x1fe12, pad_merge_fe12.spans, "__idio_fe12"),
+    0x198e4: makeShell(()=>IN.gen[0x198e4], 0x198e4, pad_select_service_98e4.spans, "__idio_98e4"),
   });
 const IN=module.exports;

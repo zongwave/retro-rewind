@@ -717196,6 +717196,36 @@ const pair_diff_triplet_b272 = {
   doc: "三对 16 位差取绝对值：$94/$AF/$79 系槽址 − $92/$AD/$77 系记录址，JSR $B2BF(已证)×3 → $2B/$2D/$29，符号并集入 $1A bit7；出口落穿已证 $B2BE RTS。",
 };
 
+// ---- 40 批：高频汇点收割 ----
+// $A1D3（已证 scene_gate_a1c8 落穿+其 BEQ $A228 早退）：主槽服务扫描环——
+// JSR $A22D 已证邻取 C 早退；JSR $A278 配对中心；X=0..3 环（$3B=2 起）：
+// $3E,x 正/$C1,x==#$1E 跳过，JSR $8020(已证)/$A463(已证) 门，$45/x=$12/$5A、
+// $4C,x&$43 判定清 $6C/x/$047A/$0460/$0464/x/$0390，JSR $A5CB/$A92F(出 span)；
+// 出口落穿已证恢复尾 $A228。
+const main_slot_scan_a1d3 = {
+  name: "main_slot_scan_a1d3",
+  entryPhys: 0x121d3,
+  spans: [[0x121d3, 0x12228]],
+  doc: "主槽服务扫描环（已证 a1c8 门落穿）：JSR $A22D/$A278/$8020/$A463 已证网 + $A5CB/$A92F 出 span；BCS 早退与出口均落穿已证恢复尾 $A228。",
+};
+// $84CD（bank5，JMPI 间接热入口 17.3K）：A=低字节，流 ($00),y 取高 → $00:$01
+// 指针重装，LDY#0 RTS；冷孪生入口 $84CB（自取低字节）同 span。
+const stream_ptr_reload_84cd = {
+  name: "stream_ptr_reload_84cd",
+  entryPhys: 0x144cd,
+  spans: [[0x144cb, 0x144d9]],
+  doc: "流指针重装：热入口 $84CD A=低字节+($00),y 高→$00:$01，LDY#0；冷孪生 $84CB 入口含于 span（JMPI 间接调用）。",
+};
+// $BF00（JSR $AD00 已证调度主环）：$0422==3 才执行——$19/$1A 计数，JSR $B394/
+// $B3D8(已证) 门后按表 $BF57,y（数据出 span）设 $0E:$0F=#$02 与 $11:$12=#$40−
+// (($0649,x+1)<<3) 视口窗参数，JSR $BF5B(出 span) 逐发。
+const mode3_sched_bf00 = {
+  name: "mode3_sched_bf00",
+  entryPhys: 0x0bf00,
+  spans: [[0x0bf00, 0x0bf57]],
+  doc: "模式 3 视口窗调度（JSR $AD00 已证）：$B394/$B3D8 已证门后按表 $BF57(数据出 span) 组 $0E:$0F/$11:$12，JSR $BF5B；非 3 直接 RTS。",
+};
+
 module.exports = makeDomain("entities",
   [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
    player_cmd_dispatch, object_script_engine, proximity_hit_detect,
@@ -717240,7 +717270,8 @@ module.exports = makeDomain("entities",
    pair_center_dispatch_a278, pair_records_average_a2e5, pair_store_slot_a36c, pair_store_both_a3b2,
    slot_zero_rts_a416, obj_pair_probe_a41c, obj_flag_tramp_a463, slot_service_a470, sprite_merge_a580,
    cam_dist_gate_a597, slot_classifier_a5ee, pair_flag_sink_a797,
-   flip_svc_b1f2, flip_reset_gate_b203, flip_toggle_b21a, flip_setter_net_b23c, neg16_29_b260, pair_diff_triplet_b272],
+   flip_svc_b1f2, flip_reset_gate_b203, flip_toggle_b21a, flip_setter_net_b23c, neg16_29_b260, pair_diff_triplet_b272,
+   main_slot_scan_a1d3, stream_ptr_reload_84cd, mode3_sched_bf00],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -717382,6 +717413,9 @@ module.exports = makeDomain("entities",
     0x1323c: makeShell(()=>D.gen[0x1323c], 0x1323c, flip_setter_net_b23c.spans, "__idio_b23c"),
     0x13260: makeShell(()=>D.gen[0x13260], 0x13260, neg16_29_b260.spans, "__idio_b260"),
     0x13272: makeShell(()=>D.gen[0x13272], 0x13272, pair_diff_triplet_b272.spans, "__idio_b272"),
+    0x121d3: makeShell(()=>D.gen[0x121d3], 0x121d3, main_slot_scan_a1d3.spans, "__idio_a1d3"),
+    0x144cd: makeShell(()=>D.gen[0x144cd], 0x144cd, stream_ptr_reload_84cd.spans, "__idio_84cd"),
+    0x0bf00: makeShell(()=>D.gen[0x0bf00], 0x0bf00, mode3_sched_bf00.spans, "__idio_bf00"),
   });
 const D=module.exports;
 
@@ -717855,12 +717889,22 @@ const mmc3_r6_latch2_gated_fefd = {
   doc: "$E9 位7/$00EC/$0498 三条件门选路：满足则用当前 A 提交 $8000，否则 $80/$0498 标准提交；再提交 #$81/$0499。RTS $FF2C。",
 };
 
+
+// ---- 40 批 ----
+// $C00C：far 调用跳板 JMP $FCB0（JSR $100b1 bank4 脚本站点击）。
+const far_thunk_c00c = {
+  name: "far_thunk_c00c",
+  entryPhys: 0x1c00c,
+  spans: [[0x1c00c, 0x1c00f]],
+  doc: "far 调用跳板：JMP $FCB0（JSR $80b1/bank4 脚本站点击，15.7K 热）。",
+};
+
 module.exports = makeDomain("banking", [far_rts_bridge, far_call_epilogue,
   far_wrap_bank5_8000_w7ff, far_wrap_bank5_8003, far_wrap_bank2_8000,
   far_wrap_bank4_8003, far_wrap_bank4_8006_x, far_wrap_bank2_8003,
   far_wrap_bank4_8000, far_wrap_bank2_8006, far_wrap_bank6_abb0,
   mmc3_commit_ec6c, far_vector_trampoline_8081, far_dispatch_8825,
-  mmc3_r6_latch4_fec4, mmc3_r6_latch2_gated_fefd],
+  mmc3_r6_latch4_fec4, mmc3_r6_latch2_gated_fefd, far_thunk_c00c],
   {
     0x1ff2d: makeShell(()=>BK.gen[0x1ff2d], 0x1ff2d, far_rts_bridge.spans, "__idio_ff2d"),
     0x1fc2f: makeShell(()=>BK.gen[0x1fc2f], 0x1fc2f, far_call_epilogue.spans, "__idio_fc2f"),
@@ -717878,6 +717922,7 @@ module.exports = makeDomain("banking", [far_rts_bridge, far_call_epilogue,
     0x18825: makeShell(()=>BK.gen[0x18825], 0x18825, far_dispatch_8825.spans, "__idio_8825"),
     0x1fec4: makeShell(()=>BK.gen[0x1fec4], 0x1fec4, mmc3_r6_latch4_fec4.spans, "__idio_fec4"),
     0x1fefd: makeShell(()=>BK.gen[0x1fefd], 0x1fefd, mmc3_r6_latch2_gated_fefd.spans, "__idio_fefd"),
+    0x1c00c: makeShell(()=>BK.gen[0x1c00c], 0x1c00c, far_thunk_c00c.spans, "__idio_c00c"),
   });
 const BK=module.exports;
 
@@ -717933,14 +717978,26 @@ const pad_merge_fe12 = {
   doc: "手柄合并：$E0|=$04、$E1|=$05 后 RTS（锁存态并入当前帧态）。",
 };
 
+// ---- 40 批 ----
+// $98E4（JSR $8825 已证 $877B 脚本主环）：Select 键服务——$E2 bit5 按下且 $FFF6>=0
+// 且 $E0&$CF 非零时按位梯级：bit0→$34|=1；bit1→INC $0423+JSR $8F18；bit2→$3E=0；
+// bit3→$3F=0；bit4→$E1&$40 探测后 RTS。尾 $992E 起为数据表出 span。
+const pad_select_service_98e4 = {
+  name: "pad_select_service_98e4",
+  entryPhys: 0x198e4,
+  spans: [[0x198e4, 0x1992d]],
+  doc: "Select 梯级服务（JSR $8825 已证）：$E2 bit5+$FFF6+$E0&$CF 门下按 $E0 位梯级改 $34/$0423+$8F18/$3E/$3F；尾 $992E 数据表出 span。",
+};
+
 module.exports = makeDomain("input", [read_pad_bits, pad_strobe_latch_fdf0,
-  wait_pad_fb3f, rts_fda1, pad_merge_fe12],
+  wait_pad_fb3f, rts_fda1, pad_merge_fe12, pad_select_service_98e4],
   {
     0x1fdfc: makeShell(()=>IN.gen[0x1fdfc], 0x1fdfc, read_pad_bits.spans, "__idio_fdfc"),
     0x1fdf0: makeShell(()=>IN.gen[0x1fdf0], 0x1fdf0, pad_strobe_latch_fdf0.spans, "__idio_fdf0"),
     0x1fb3f: makeShell(()=>IN.gen[0x1fb3f], 0x1fb3f, wait_pad_fb3f.spans, "__idio_fb3f"),
     0x1fda1: makeShell(()=>IN.gen[0x1fda1], 0x1fda1, rts_fda1.spans, "__idio_fda1"),
     0x1fe12: makeShell(()=>IN.gen[0x1fe12], 0x1fe12, pad_merge_fe12.spans, "__idio_fe12"),
+    0x198e4: makeShell(()=>IN.gen[0x198e4], 0x198e4, pad_select_service_98e4.spans, "__idio_98e4"),
   });
 const IN=module.exports;
 

@@ -138,12 +138,22 @@ const mmc3_r6_latch2_gated_fefd = {
   doc: "$E9 位7/$00EC/$0498 三条件门选路：满足则用当前 A 提交 $8000，否则 $80/$0498 标准提交；再提交 #$81/$0499。RTS $FF2C。",
 };
 
+
+// ---- 40 批 ----
+// $C00C：far 调用跳板 JMP $FCB0（JSR $100b1 bank4 脚本站点击）。
+const far_thunk_c00c = {
+  name: "far_thunk_c00c",
+  entryPhys: 0x1c00c,
+  spans: [[0x1c00c, 0x1c00f]],
+  doc: "far 调用跳板：JMP $FCB0（JSR $80b1/bank4 脚本站点击，15.7K 热）。",
+};
+
 module.exports = makeDomain("banking", [far_rts_bridge, far_call_epilogue,
   far_wrap_bank5_8000_w7ff, far_wrap_bank5_8003, far_wrap_bank2_8000,
   far_wrap_bank4_8003, far_wrap_bank4_8006_x, far_wrap_bank2_8003,
   far_wrap_bank4_8000, far_wrap_bank2_8006, far_wrap_bank6_abb0,
   mmc3_commit_ec6c, far_vector_trampoline_8081, far_dispatch_8825,
-  mmc3_r6_latch4_fec4, mmc3_r6_latch2_gated_fefd],
+  mmc3_r6_latch4_fec4, mmc3_r6_latch2_gated_fefd, far_thunk_c00c],
   {
     0x1ff2d: makeShell(()=>BK.gen[0x1ff2d], 0x1ff2d, far_rts_bridge.spans, "__idio_ff2d"),
     0x1fc2f: makeShell(()=>BK.gen[0x1fc2f], 0x1fc2f, far_call_epilogue.spans, "__idio_fc2f"),
@@ -161,5 +171,6 @@ module.exports = makeDomain("banking", [far_rts_bridge, far_call_epilogue,
     0x18825: makeShell(()=>BK.gen[0x18825], 0x18825, far_dispatch_8825.spans, "__idio_8825"),
     0x1fec4: makeShell(()=>BK.gen[0x1fec4], 0x1fec4, mmc3_r6_latch4_fec4.spans, "__idio_fec4"),
     0x1fefd: makeShell(()=>BK.gen[0x1fefd], 0x1fefd, mmc3_r6_latch2_gated_fefd.spans, "__idio_fefd"),
+    0x1c00c: makeShell(()=>BK.gen[0x1c00c], 0x1c00c, far_thunk_c00c.spans, "__idio_c00c"),
   });
 const BK=module.exports;
