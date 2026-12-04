@@ -722770,13 +722770,62 @@ const rts_tail_9fbe = {
   doc: "已证 stream_tail_timer_9fb6 尾 RTS 残账块。入口=已证 $9F98/$9FB6 落穿实测 2468/711×。",
 };
 
+
+/* b71 扩窗：bank5 log$A000-$BFFF(phys$0a000-) 状态机服务 helper 群——
+ * $A370 换态器（TBL-$A390 64 项 4 字节：流程序基→$29:$2A+计时表→$2B:$2C，
+ * 48 静态 JSR 站点含本域 b70 span 12 处+已证 $9FBF，实测 8d91→a370 1588×）；
+ * $A2A9 距离清扫三段（init→已证 $A2AB gate→body，$80A9 已证派发前缀 JSR
+ * 实测 4673/4931×）；$A289=$A22B(未证)尾 RTS+TBL-$A28A 索引表(读点 lda
+ * $a28a,Y@$a237 未证宿注记)。TBL-$A390 state $11-$1B 流程序基址=b70 划账
+ * REC-8CD7/8D07/8DBB/8DE3/8E21/8E45/8E68/8E7F/8EFE 岛——b70『记录岛』语义
+ * 自此坐实为状态流程序。*/
+const rts_tail_a289 = {
+  name: "rts_tail_a289", entryPhys: 0x0a289, spans: [[0x0a289, 0x0a28a]],
+  doc: "未证 $A22B(对象门 handler) 早退尾 RTS 残账块。入口=未证宿主体内静态分支目标 $a22e/$a23a(注记，沿 wave_count 宿主未证先例)；四带 0 观测。",
+};
+const dist_sweep_init_a2a9 = {
+  name: "dist_sweep_init_a2a9", entryPhys: 0x0a2a9, spans: [[0x0a2a9, 0x0a2ab]],
+  doc: "槽距离清扫起点：X=#$04 落穿已证 $A2AB 空槽门。入口=已证派发前缀 span($8058-$80AD) 内 $80A9 JSR+双带实测 4673/4931×。",
+};
+const dist_sweep_body_a2af = {
+  name: "dist_sweep_body_a2af", entryPhys: 0x0a2af, spans: [[0x0a2af, 0x0a310]],
+  doc: "槽距离清扫体(X=4..6)：$4A,X bit5 置跳过；$2B:$2C=($92,X+$AD,X),($9B,X+$B6,X)；对 $D0:$D1 与 $D2:$D3 两组坐标做正负双向减法，任一方向借位/正差成立即 JSR $A319(距离≥$60→$3C,X=0 停用)；INX 至 7 落穿已证 $A310/$A318 尾。入口=已证 $A2AB 门放行实测 60/88×(链顶 $80A9 实测 4673×)。",
+};
+const dist60_clear_a319 = {
+  name: "dist60_clear_a319", entryPhys: 0x0a319, spans: [[0x0a319, 0x0a329]],
+  doc: "距离阈值清除：$29:$2A-#$0060 非负(距离≥$60)→$3C,X=0 停用槽；RTS。入口=本批 $A2AF 体内 4 处静态 JSR(四带 0 观测=距离条件门控)。",
+};
+const obj_gate_cond_a329 = {
+  name: "obj_gate_cond_a329", entryPhys: 0x0a329, spans: [[0x0a329, 0x0a338]],
+  doc: "对象门条件调用：$044A,X bit7 清或 &7F≥4 → RTS；否则 JSR 未证 $A22B(注记)。入口=bank4 $86C4-$8750 五处静态 JSR(宿主 TBL-$80CA 前段 handler 未证 b72 候选注记)+双带实测 $86C4 系 10/8× 直入。",
+};
+const slot_param_call_a338 = {
+  name: "slot_param_call_a338", entryPhys: 0x0a338, spans: [[0x0a338, 0x0a34c]],
+  doc: "带参槽调用：Y→$1B、A→$1C；PHA；LDA $1C JSR 未证 $BDFB(注记)；PLA→$19( callee 改槽后以 $1C 还原)；Y=$1C X=$19 RTS。入口=bank5 五处静态 JSR($9370/$93B3/$943B/$94BF/$9539，宿主未证注记)+实测 9370→a338 1×。",
+};
+const slot_rec_copy_pair_a34c = {
+  name: "slot_rec_copy_pair_a34c", entryPhys: 0x0a34c, spans: [[0x0a34c, 0x0a359]],
+  doc: "槽动画记录双拷贝：$0359,Y←$0359,X、$0361,Y←$0361,X；RTS。入口=12 处静态 JSR(含本域 $a24d 未证宿主)+实测。",
+};
+const slot_diff_bump_a359 = {
+  name: "slot_diff_bump_a359", entryPhys: 0x0a359, spans: [[0x0a359, 0x0a370]],
+  doc: "槽计数差推进：$92,X-$0092,Y==0→RTS；否则 $92,X+=2 无进位→RTS；进位则 $92,X-=4 补偿回卷 RTS。入口=bank4/bank5 三处静态 JSR($91EB/$9B92/$9D8E，宿主未证注记)。",
+};
+const state_transition_a370 = {
+  name: "state_transition_a370", entryPhys: 0x0a370, spans: [[0x0a370, 0x0a390]],
+  doc: "状态机换态器：A<<2=Y；$29:$2A←TBL-$A390[Y](状态流程序基址)、$2B:$2C←TBL[Y+2](计时表)；JSR 已证 $9F98/$9DE5；LDX $19 RTS(含尾 $A38F)。入口=48 处静态 JSR——本域 b70 span 内 12 处($8D03/$8D17/$8DB7/$8DCB/$8E1D/$8E3B/$8E7B/$8EE1 等)+已证 $9FBF 三连实测 86/80×+$8D91→$A370 实测 1588/501×；TBL state $11-$1B 流程序基址=b70 REC 岛闭环。",
+};
+
 module.exports = makeDomain("statesvc",
   [slot_stream_arm_8c86, state11_relay_8cfa, state12_relay_8d0e,
    state15_init_8d91, state16_relay_flip_8dc2, state19_stream_8dee,
    state17_relay_8e14, state18_gate_8e32, knockback_state19_8e4c,
    state1a_relay_snd_8e6d, state18_drain_8e90, jmp_state12_8ed5,
    state1b_relay_flip_8ed8, stream_pair_select_8f05,
-   rts_tail_9f49, rts_tail_9f63, rts_tail_9f7d, rts_tail_9f97, rts_tail_9fbe],
+   rts_tail_9f49, rts_tail_9f63, rts_tail_9f7d, rts_tail_9f97, rts_tail_9fbe,
+   rts_tail_a289, dist_sweep_init_a2a9, dist_sweep_body_a2af,
+   dist60_clear_a319, obj_gate_cond_a329, slot_param_call_a338,
+   slot_rec_copy_pair_a34c, slot_diff_bump_a359, state_transition_a370],
   {
     0x08c86: makeShell(()=>R.gen[0x08c86], 0x08c86, slot_stream_arm_8c86.spans, "__idio_08c86"),
     0x08cfa: makeShell(()=>R.gen[0x08cfa], 0x08cfa, state11_relay_8cfa.spans, "__idio_08cfa"),
@@ -722797,6 +722846,15 @@ module.exports = makeDomain("statesvc",
     0x09f7d: makeShell(()=>R.gen[0x09f7d], 0x09f7d, rts_tail_9f7d.spans, "__idio_09f7d"),
     0x09f97: makeShell(()=>R.gen[0x09f97], 0x09f97, rts_tail_9f97.spans, "__idio_09f97"),
     0x09fbe: makeShell(()=>R.gen[0x09fbe], 0x09fbe, rts_tail_9fbe.spans, "__idio_09fbe"),
+    0x0a289: makeShell(()=>R.gen[0x0a289], 0x0a289, rts_tail_a289.spans, "__idio_0a289"),
+    0x0a2a9: makeShell(()=>R.gen[0x0a2a9], 0x0a2a9, dist_sweep_init_a2a9.spans, "__idio_0a2a9"),
+    0x0a2af: makeShell(()=>R.gen[0x0a2af], 0x0a2af, dist_sweep_body_a2af.spans, "__idio_0a2af"),
+    0x0a319: makeShell(()=>R.gen[0x0a319], 0x0a319, dist60_clear_a319.spans, "__idio_0a319"),
+    0x0a329: makeShell(()=>R.gen[0x0a329], 0x0a329, obj_gate_cond_a329.spans, "__idio_0a329"),
+    0x0a338: makeShell(()=>R.gen[0x0a338], 0x0a338, slot_param_call_a338.spans, "__idio_0a338"),
+    0x0a34c: makeShell(()=>R.gen[0x0a34c], 0x0a34c, slot_rec_copy_pair_a34c.spans, "__idio_0a34c"),
+    0x0a359: makeShell(()=>R.gen[0x0a359], 0x0a359, slot_diff_bump_a359.spans, "__idio_0a359"),
+    0x0a370: makeShell(()=>R.gen[0x0a370], 0x0a370, state_transition_a370.spans, "__idio_0a370"),
   });
 const R=module.exports;
 
