@@ -50,7 +50,7 @@ workshop/
   web/
     main.js                 浏览器运行时 + hi-res page1 渲染器
     demo_tape.js            survival 输入带前 1,500 帧（demo 用）
-idiom/                  语义模式层（47 个例程 / 13 个域）
+idiom/                  语义模式层（49 个例程 / 13 个域）
 docs/                   可行性报告与截图
 ```
 
@@ -75,7 +75,9 @@ docs/                   可行性报告与截图
   `sabotage` + `sabotage_jumpdown` + `selfdestruct` + `paddles` + `flier` 九条带；
   每条带都用同一注入脚本对 golden 与编译版逐帧差分（0 mismatch）。
   注入只写 RAM（测试输入），不改变运行时语义。
-- 语义模式层目前 47 个例程，继续把已对拍验证的机器码模式提升为命名 routine。
+- 语义模式层 49 个例程 / 13 个域，覆盖全部 96 个 JSR/JMP 可调用目标
+  （仅启动桩与复制保护自毁例程按文档保留、运行期不执行）；
+  `workshop/tools/check_idiom_coverage.js` 是这条完整性的回归闸门。
 - 音频按原机 1-bit 扬声器语义还原：`$C030` 翻转时刻以 CPU 周期记录，网页端生成 48 kHz PCM
   并按同一 1.023 MHz 时钟调度（首次按键/点击后启动，`M` 静音）。
 

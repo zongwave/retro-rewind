@@ -2,6 +2,8 @@
 const { makeShell, makeDomain } = require("./shell.js");
 
 const routines = [
+  { name: "print_title", entry: 0x6d8c, spans: [[0x6d8c, 0x7131]],
+    doc: "Clear the text page and print title, score, high score and instructions." },
   { name: "print_dec16", entry: 0x7131, spans: [[0x7131, 0x7166]],
     doc: "Print the 16-bit value in $7C/$7D as four decimal digits." },
   { name: "print_string", entry: 0x7166, spans: [[0x7166, 0x718a]],

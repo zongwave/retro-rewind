@@ -183,3 +183,14 @@ fs.writeFileSync('evidence/tape.fuzz20000.json',JSON.stringify(makeTape(20000,98
 - Headless Chromium check: after 4 s of play the context is `running`,
   `spkr` advanced to ~1,500 toggles, and the scheduled `nextTime` tracks
   wall-clock (~4.3 s). 1,000-frame compiled differential remains 0 mismatch.
+
+## 2026-12-04 idiom completeness
+
+- Added `print_title` ($6D8C-$7130) to the text domain: clears the text page
+  and prints title/score/high-score/instructions.
+- `workshop/tools/check_idiom_coverage.js` scans the listing for every
+  JSR/JMP target inside the program and asserts it belongs to a named idiom
+  span. Current result: **49 routines / 49 spans / 96 callable targets**, with
+  only `SelfDestruct` ($4266/$4270, copy protection) and `EraseAndStart`
+  ($42BC, boot stub) explicitly allowed.
+- 20,000-frame compiled+idiom differential: **0 mismatches**.
