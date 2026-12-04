@@ -12,6 +12,9 @@
         font-size="72" font-weight="700">etro-</text>
   <!-- big Я (mirrored R, scale 1.0) keeps clear of the hyphen -->
   <use href="#rg" transform="translate(412,106) scale(-1,1) translate(-50,-60)"/>
-  <text x="480" y="170" fill="#1e3a68" font-family="ui-monospace,Menlo,Consolas,'DejaVu Sans Mono',monospace"
-        font-size="72" font-weight="700">ewind</text>
+  <!-- "ewind" as a whole block mirrored, like the word printed on the far side of glass -->
+  <g transform="translate(1176,0) scale(-1,1)">
+    <text x="480" y="170" fill="#1e3a68" font-family="ui-monospace,Menlo,Consolas,'DejaVu Sans Mono',monospace"
+          font-size="72" font-weight="700">ewind</text>
+  </g>
 </svg>
