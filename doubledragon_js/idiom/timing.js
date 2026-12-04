@@ -117,6 +117,19 @@ const frame_flag_latch_a530 = {
   doc: "主帧服务：$0482 bit7 置位时 $0483 倒数，归零锁存 $0480|=$80 并清 $0481/$0482 bit7；A530 入口返 A=2。",
 };
 
+// —— 第一百批（2026-12-04）：$A55C HUD attract 动画服务体(frame_flag_latch_a530 预告冷支) ——
+const hud_attract_service_a55c = {
+  name: "hud_attract_service_a55c",
+  entryPhys: 0x1a55c,
+  spans: [[0x1a55c, 0x1a6c0]],
+  doc: "HUD attract 动画服务：JSR 已证 $C000 音效 #$60(BCS→PLA RTS)；$0483 非零→dec " +
+       "RTS；归零：$19=($0480&7F)*5(×2+×4+累加) + 表 $A6C1/$A6C2→基址，读 7 字节记录" +
+       "→$29-$2C/$1A/$1B/$1C；按 $0481&7F<<1、$0482&7F<<1 二级指针取帧字→$04B1,X 精灵" +
+       "流($05BC 游标，$1A 列数循环+($2F) 尾字)；帧号步进($0482 +1 或 $0481 -1/归零清 " +
+       "$0480&7F、$0483=0)；尾 PLA、$1A-1 非零→jmp 已证 frame_flag 现场站 $A532(界内" +
+       "回环≤2 次)else RTS。表(含 $A6C0 $60 终止项)独立 STATIC-DATA。入口=已证 frame_" +
+       "flag_latch_a530 span 内 bmi 站 $A536(ev3，doc 预告出界支转正)。cold。",
+};
 // —— 第三十八批（2026-12-02）：$FE7B 两阶段校准延时 ——
 // $FE7B（JSR 点 $F08C/$F2D8）：A→$13；主环 $FE7D：$13&$F0 为零则转尾，否则 Y=#$FA
 //   连 JSR $FE6D（已证 delay_calibrated）4 次后 $13−#$10 回环 $FE7D。
@@ -183,7 +196,7 @@ const delay_dec_scan_dead_fe1f = {
 
 module.exports = makeDomain("timing",
   [wait_frame_ge1, wait_frame_ge2, delay_x_nop, delay_x_dex, wait_frame_ge1_ret, delay_calibrated,
-   wait_flag_f1_set, frame_tick_gate_ede9, main_frame_loop_ed88, pad_up_flip_eee4, frame_flag_latch_a530, calibrated_wait_fe7b,
+   wait_flag_f1_set, frame_tick_gate_ede9, main_frame_loop_ed88, pad_up_flip_eee4, frame_flag_latch_a530, hud_attract_service_a55c, calibrated_wait_fe7b,
    frame_phase_service_d039, nmi_handshake_eeca, delay_58_ef19, delay_dec_scan_dead_fe1f],
   {
     0x1efd2: makeShell(()=>T.gen[0x1efd2], 0x1efd2, wait_frame_ge1.spans, "__idio_efd2"),
@@ -197,6 +210,7 @@ module.exports = makeDomain("timing",
     0x1ed88: makeShell(()=>T.gen[0x1ed88], 0x1ed88, main_frame_loop_ed88.spans, "__idio_ed88"),
     0x1eee4: makeShell(()=>T.gen[0x1eee4], 0x1eee4, pad_up_flip_eee4.spans, "__idio_eee4"),
     0x1a530: makeShell(()=>T.gen[0x1a530], 0x1a530, frame_flag_latch_a530.spans, "__idio_a530"),
+    0x1a55c: makeShell(()=>T.gen[0x1a55c], 0x1a55c, hud_attract_service_a55c.spans, "__idio_a55c"),
     0x1fe7b: makeShell(()=>T.gen[0x1fe7b], 0x1fe7b, calibrated_wait_fe7b.spans, "__idio_fe7b"),
     0x1d039: makeShell(()=>T.gen[0x1d039], 0x1d039, frame_phase_service_d039.spans, "__idio_d039"),
     0x1eeca: makeShell(()=>T.gen[0x1eeca], 0x1eeca, nmi_handshake_eeca.spans, "__idio_eeca"),

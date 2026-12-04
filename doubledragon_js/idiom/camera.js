@@ -66,6 +66,38 @@ const cam_y_base_gate_c3d0 = {
   doc: "Y 基准差：$30 JSR $E2E6 CS→JMP 已证 $C595；否则 $00D2:03&$F8−$00DA:0DB→$19/$1A，零则 JMP 已证 $C595。",
 };
 
+// —— 第九十九批（2026-12-04）：bank7 $C3F4 Y 轴步进+影层发射体(cam_y_base_gate_c3d0 预告冷支) ——
+const cam_scroll_emit_c3f4 = {
+  name: "cam_scroll_emit_c3f4",
+  entryPhys: 0x1c3f4,
+  spans: [[0x1c3f4, 0x1c595]],
+  doc: "Y 步进发射体：$1A bit7 定正负——+8/-8 更新 $00DA:$00DB(写回)+($2B,$2C) 加 " +
+       "#$FFEF/$0030→($2F,$30)；汇合 $C449：$29:$2A=$00D8:$00D9，JSR 已证 $C8AD，" +
+       "读 ($29),4/#$05 对 $049C 变更检测(变→写 $049C-$049F+JSR 已证 $FEC4)；$27/#$20" +
+       "−$00D8>>2、双环 JSR 已证 $C326 逐列取字→$04B1,X 精灵流($05BC 游标，行宽 $24 " +
+       "经 JSR 已证 $FF2D far 读)；尾 $28 支再发一行(表 $C835/$C871,Y=$25 出 span 注" +
+       "记)后 RTS(=$C595 已证 rts_lander_c325 邻站，尾站内收)。入口=已证 cam_y_base_" +
+       "gate_c3d0 span 内 bne/JMP 站 $C3EF/$C3F1(ev3/ev2)。cold。",
+};
+// —— 第一百批（2026-12-04）：bank15 PPU 提交影子族(ev2 JSR 站，主帧服务) ——
+// $D99B 与已证 scroll_commit_d96d 同构(变量集 $0667/$0668/$0669)，独立例程；窗内
+// $D9E2 子程无静态调用方=死岛随 span 吸收(全 ROM JSR/JMP 扫描零命中)。
+const scroll_commit_alt2_d99b = {
+  name: "scroll_commit_alt2_d99b",
+  entryPhys: 0x1d99b,
+  spans: [[0x1d99b, 0x1d9f3]],
+  doc: "PPU 提交影子变体2：$E9&=$FC|$0669；$2002 回读后 $2005←$0667,$0668，$2000←$E9，" +
+       "RTS。窗内 $D9B9 独立例程；$D9E2($D0-$D3 清零+JSR $D9F3)无静态调用方=死岛随 " +
+       "span 吸收。入口=已证 interrupts span 内 JSR 站 $EBE6→$D99B(ev2)。cold。",
+};
+const scroll_latch_shadow_d9b9 = {
+  name: "scroll_latch_shadow_d9b9",
+  entryPhys: 0x1d9b9,
+  spans: [[0x1d9b9, 0x1d9e2]],
+  doc: "影子锁存：$0663←$3A、$0661/$0662←$E6/$E7；$00F4==2 时 $0667/$0668/$0669←" +
+       "$0664/$0665/$0666(提交影子级联)，RTS。入口=已证 main_frame_loop_ed88 span 内 " +
+       "JSR 站 $EDD0(ev2)。cold。",
+};
 // —— 第三十三批（2026-12-02）：bank7 $DD8D/$DD0B 视口钳位对（$DA41/$DD01 帧服务 JSR 对） ——
 // $DD8D：视口坐标对 ($D0:$D1)/($D2:$D3) 对 RAM 界值四元组钳位。
 //   块1 $DD8D：$D0:$D1−$04A8:$04A9，BCS 跳块2；且 $D0:$D1<$D4:$D5 → $D0:$D1←下界。
@@ -230,6 +262,8 @@ const cam_copy_then_accum_db5f = {
 
 module.exports = makeDomain("camera", [camera_scroll_metrics, scroll_commit_d96d,
   cam_follow_delta_de34, pop_rts_dea5, cam_x_base_gate_c160, cam_y_base_gate_c3d0,
+  cam_scroll_emit_c3f4,
+  scroll_commit_alt2_d99b, scroll_latch_shadow_d9b9,
   cam_view_bounds_clamp_dd8d, cam_pair_cond_clamp_dd0b,
   rts_lander_c325, x_half_to_y_dc3e,
   cam_entity_screen_delta_db3a, cam_target_accumulate_db62,
@@ -244,6 +278,9 @@ module.exports = makeDomain("camera", [camera_scroll_metrics, scroll_commit_d96d
     0x1dea5: makeShell(()=>CM.gen[0x1dea5], 0x1dea5, pop_rts_dea5.spans, "__idio_dea5"),
     0x1c160: makeShell(()=>CM.gen[0x1c160], 0x1c160, cam_x_base_gate_c160.spans, "__idio_c160"),
     0x1c3d0: makeShell(()=>CM.gen[0x1c3d0], 0x1c3d0, cam_y_base_gate_c3d0.spans, "__idio_c3d0"),
+    0x1c3f4: makeShell(()=>CM.gen[0x1c3f4], 0x1c3f4, cam_scroll_emit_c3f4.spans, "__idio_c3f4"),
+    0x1d99b: makeShell(()=>CM.gen[0x1d99b], 0x1d99b, scroll_commit_alt2_d99b.spans, "__idio_d99b"),
+    0x1d9b9: makeShell(()=>CM.gen[0x1d9b9], 0x1d9b9, scroll_latch_shadow_d9b9.spans, "__idio_d9b9"),
     0x1dd8d: makeShell(()=>CM.gen[0x1dd8d], 0x1dd8d, cam_view_bounds_clamp_dd8d.spans, "__idio_dd8d"),
     0x1dd0b: makeShell(()=>CM.gen[0x1dd0b], 0x1dd0b, cam_pair_cond_clamp_dd0b.spans, "__idio_dd0b"),
     0x1c325: makeShell(()=>CM.gen[0x1c325], 0x1c325, rts_lander_c325.spans, "__idio_c325"),

@@ -14,13 +14,13 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-04 第九十八批后）
-- **871 例程/19 域**，DEBT **3188**（③通道累计划账 419 后；execun/cold 细分待下次 static_reach 刷新）。
+## 1. 现状（2026-12-04 第一百批后）
+- **878 例程/19 域**，DEBT **3153**（③通道累计划账 419 后；execun/cold 细分待下次 static_reach 刷新）。
   覆盖 h41（51 批后复测）并集 **99.19%**，单带 fz 97.65/scr 98.01/boot 99.36/lg 99.37/fzl 99.47——
   ①覆盖线 ≥99% 已过线并保持；未覆盖 426.3 万(h41)，其中 $FCE1 自旋 246.7 万永久否决 ⇒ 可达天花板 99.66%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
   热区质量散布无单点巨头($FCE1 自旋 127.7 万永久否决)；未覆盖段与候选以「热榜勘正」节为准。
-- 分组：entities 396/conditions 7/ppu 38/camera 21/scriptcmd 68/statesvc 117/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 41/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 8/tables 3。
+- 分组：entities 396/conditions 7/ppu 38/camera 24/scriptcmd 68/statesvc 117/attrstream 26/hudstream 25/cmdstream 23/ppu 36/banking 25/camera 20/scenemode 43/attract 18/timing 17/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 8/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(19 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/retro-rewind@main（2026-12-04 由 rom-rewind 改名，GitHub 重定向期内旧 URL 亦可达；SSH push 后 ls-remote 校验）。
@@ -83,6 +83,27 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
   (指令数与原带全等)。⇒ 换靶：$DC97($DEA7 簇宿主)入口条件分析中；优先选
   **纯 RAM 态可达**的冷簇(PRD/palette/计数器门)，PPU 回读门一律绕开。
 - 通道代码已随 b96 提交（tools/machine_xcheck.js + tapes/poke_modes.json 留作负结果复现）。
+
+### 100 批（878/19，DEBT 3169→**3153**，净新划 16 块/258 条）
+- 转正续：cmd_stream_read_direct_ced7(取由 CPU 直读支，$CEB3 bcs 站)、
+  scroll_commit_alt2_d99b+scroll_latch_shadow_d9b9(PPU 提交影子族，入口=JSR 站
+  $EBE6/$EDD0；窗内死岛 $D9E2 全 ROM 零调用随 span 吸收)、hud_attract_service_a55c
+  (HUD attract 动画：音效 #$60 门+$0483 倒数+记录基址×5+二级指针→$04B1,X 精灵流，
+  $A6BD 回环≤2；入口=frame_flag_latch_a530 预告 bmi 站)。TBL-A6C0 320B。全部 cold。
+- b101 候选：ev3 榜 $956B:6/$8BED:3(降信待复核)/$A329:3/$D8FB:2；$1BF00+ bank11 高
+  段；$AD20 簇；statesvc 落穿对($8DBB/$8DE3/$8E68/$8C75/$9AE1)逐核 ft 尾判。
+
+### 99 批（874/19，DEBT 3188→**3169**，净新划 19 块/125 条=例程 18/114+填充 1/11）
+- 门 doc 预告冷支转正线：scene_mode9_service_bd9a(mode9 挂位调度：$039E/$039F 计数、
+  $3C,x|=#$82、$BF/$43/#$1B/$69、$77,x=表 $BE0D，尾 jmp $BD92 共享尾)、
+  scene_mode6_door_be12(mode6 门闩：$D1=0 且 $D0=$FF→$0480=#$8B+$0481 bit7 置/清)、
+  cam_scroll_emit_c3f4(camera 域，Y 步进±8 更新 $00DA:DB+双环 JSR 已证 $C326 逐列
+  取字→$04B1,X 精灵流，$05BC 游标；JSR 已证 $C8AD/$FEC4/$FF2D)。R-FILLBE45 $FF 填充
+  187B。全部 cold。
+- 工具勘正：span 正则大小写盲区(banking.js 0x1fefD 漏配)已修 claim/ev3/spansnear。
+- b100 候选：ev3 榜剩 $956B:6/$CED7:5/$8BED:3/$A329:3/$A55C:2/$D8FB:2/1ins 杂项
+  (b98 勘正后前驱需"块起点到站点全程 claimed"复核)；$AD20 簇(需入口证据)；
+  $1BF00+ bank11 高段冷区；ft 落穿候选表(/tmp/v60/ft_b95.js 重跑刷新)。
 
 ### 98 批（871/19，DEBT 3205→**3188**，净新划 17 块/97 条=例程 15/90+表 2/7）
 - 混合簇：cmd_state_assign_81ca(entities；脚本命令 A 的 $19&7F==3 专支，入口=已证

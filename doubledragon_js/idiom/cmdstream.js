@@ -217,13 +217,22 @@ const cmd_ppu_fetch_ceaf = {
   doc: "取由：$2A≥$80 走 $CED7 CPU 直读(出 span，五带 0 观测)；否则 $2D:$2E=$29:$2A+$19 经 $2006 写址、$2007 双读→$1A、inc $19、RTS。CHR 流经 PPU 口读取。入口=带内 jsr×8，热实测数百×/带。",
 };
 
+// —— 第一百批（2026-12-04）：取由 CPU 直读支(ev3 分支站转正) ——
+const cmd_stream_read_direct_ced7 = {
+  name: "cmd_stream_read_direct_ced7",
+  entryPhys: 0x1ced7,
+  spans: [[0x1ced7, 0x1cee0]],
+  doc: "取由 CPU 直读支：A=($29,X)@Y=$19、$1a=A、inc $19、RTS(不接 $2007 PPU 口，" +
+       "流源在 CPU 地址空间)。入口=已证 cmd_ppu_fetch_ceaf doc 预告支路 beq 站 " +
+       "$CEB3(bcs，cmp #80)。cold(五带零观测)。",
+};
 module.exports = makeDomain("cmdstream",
   [cmd_far_tail, cmd_stream_start, cmd_fetch_dispatch, cmd_stream2_emit_a,
    cmd_stream3_emit_b, cmd_scaled_pair_emit, cmd_nested_stream, cmd_sprite_delta,
    cmd_advance_stream, cmd_load_row_metric, cmd_emit_records_a, cmd_emit_records_b,
    cmd_null_rts_e893, cmd_fetch_trampoline_ea78,
    rts_b2be, ntsc_gate_b2bf, cc_pair_rts_a274, ntsc_gate_tail_b2d0,
-   cmd_script_exec_cd20, cmd_script_dispatch_cdc6, cmd_ptr_advance_ce9d, cmd_ppu_fetch_ceaf],
+   cmd_script_exec_cd20, cmd_script_dispatch_cdc6, cmd_ptr_advance_ce9d, cmd_ppu_fetch_ceaf, cmd_stream_read_direct_ced7],
   {
     0x1e867: makeShell(()=>CS.gen[0x1e867], 0x1e867, cmd_far_tail.spans, "__idio_e867"),
     0x1e86c: makeShell(()=>CS.gen[0x1e86c], 0x1e86c, cmd_stream_start.spans, "__idio_e86c"),
@@ -247,5 +256,6 @@ module.exports = makeDomain("cmdstream",
     0x1cdc6: makeShell(()=>CS.gen[0x1cdc6], 0x1cdc6, cmd_script_dispatch_cdc6.spans, "__idio_cdc6"),
     0x1ce9d: makeShell(()=>CS.gen[0x1ce9d], 0x1ce9d, cmd_ptr_advance_ce9d.spans, "__idio_ce9d"),
     0x1ceaf: makeShell(()=>CS.gen[0x1ceaf], 0x1ceaf, cmd_ppu_fetch_ceaf.spans, "__idio_ceaf"),
+    0x1ced7: makeShell(()=>CS.gen[0x1ced7], 0x1ced7, cmd_stream_read_direct_ced7.spans, "__idio_ced7"),
   });
 const CS=module.exports;

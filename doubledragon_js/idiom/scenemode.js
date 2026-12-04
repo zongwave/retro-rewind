@@ -199,6 +199,27 @@ const scenestream_modegate_a0d7 = {
 // 三主体入口=已证 scene_svc_gate_b375/b5af/b7f5 span 内 beq 分支站(ev3 边界校验)；
 // $B99D 入口=本批 m6 内尾jmp $B5D0(链式)。窗口内全部精灵/坐标表随 span 吞。
 // —— 第九十八批（2026-12-04）：pace 门冷支体 + bank11 mode5 挂位服务 + pace 尾调度 ——
+// —— 第九十九批（2026-12-04）：bank11 mode9/mode6 服务对(ev2/ev3 混合入口) ——
+const scene_mode9_service_bd9a = {
+  name: "scene_mode9_service_bd9a",
+  entryPhys: 0x1bd9a,
+  spans: [[0x1bd9a, 0x1be12]],
+  doc: "mode 09 挂位调度：x=4..6 找 $3C,x bit7 清者(无→尾)；$0435 定 $19(#$80 直返/==" +
+       "1→#$29/其余→#$0B)；inc $039E<$19→JMP 已证 $BD8D 尾；到限清零扫 x=4..6：bit7 " +
+       "置→x++ 续；否则 |=#$82、$BF,x=#$1B、$43,x=#$69、$92/$9B/$B6/$80,x=0、$AD,x=" +
+       "#$30、inc $039F(=$5 归零)、$77,x=表 $BE0D,Y；JMP $BD92(共享尾 span 内)。表 " +
+       "$BE0D(5B) 随 span 吞。入口=已证 scene_gate_bd41 span 内 beq 站 $BD4A(cmp #9，" +
+       "doc 预告出界支转正)。cold。",
+};
+const scene_mode6_door_be12 = {
+  name: "scene_mode6_door_be12",
+  entryPhys: 0x1be12,
+  spans: [[0x1be12, 0x1be45]],
+  doc: "mode 06 门闩位：$D1==0 且 $D0==$FF 时按 $04A5(==0 或 ==$80)置 $0480=#$8B 并清/" +
+       "置 $0481 bit7；其余直返。三支尾 JMP 已证 $BD8D 共享尾。入口=已证 scene_gate_" +
+       "bd41 span 内 JMP 站 $BD50(cmp #6 支，doc 预告冷支转正)。cold。",
+};
+
 const pace_phase_gate_ac22 = {
   name: "pace_phase_gate_ac22",
   entryPhys: 0x1ac22,
@@ -421,6 +442,7 @@ module.exports = makeDomain("scenemode",
    scene_mode8a_service_b1be, scene_mode9_service_b266, scene_modee_service_b8fd, scene_alarm_arms_bars_b915,
    scene_mode3_service_b37f, scene_mode6_service_b5b9, scene_mode7_service_b7ff, scene_svc_countdown_b99d,
    pace_phase_gate_ac22, pace_sched_ac4e, scene_mode5_service_bbf2, pace_sched_tail_bb4f,
+   scene_mode9_service_bd9a, scene_mode6_door_be12,
    mode_flag_service_f367, dual_flag_flip_f39b, scene_init_seq_f3df, main_init_ed0d],
   {
     0x1ba70: makeShell(()=>SM.gen[0x1ba70], 0x1ba70, scene_gate_ba70.spans, "__idio_ba70"),
@@ -460,6 +482,8 @@ module.exports = makeDomain("scenemode",
     0x1ac4e: makeShell(()=>SM.gen[0x1ac4e], 0x1ac4e, pace_sched_ac4e.spans, "__idio_1ac4e"),
     0x1bbf2: makeShell(()=>SM.gen[0x1bbf2], 0x1bbf2, scene_mode5_service_bbf2.spans, "__idio_1bbf2"),
     0x1bb4f: makeShell(()=>SM.gen[0x1bb4f], 0x1bb4f, pace_sched_tail_bb4f.spans, "__idio_1bb4f"),
+    0x1bd9a: makeShell(()=>SM.gen[0x1bd9a], 0x1bd9a, scene_mode9_service_bd9a.spans, "__idio_1bd9a"),
+    0x1be12: makeShell(()=>SM.gen[0x1be12], 0x1be12, scene_mode6_door_be12.spans, "__idio_1be12"),
     0x1f367: makeShell(()=>SM.gen[0x1f367], 0x1f367, mode_flag_service_f367.spans, "__idio_f367"),
     0x1f39b: makeShell(()=>SM.gen[0x1f39b], 0x1f39b, dual_flag_flip_f39b.spans, "__idio_f39b"),
     0x1f3df: makeShell(()=>SM.gen[0x1f3df], 0x1f3df, scene_init_seq_f3df.spans, "__idio_f3df"),
