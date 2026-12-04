@@ -716687,6 +716687,38 @@ const rts_land_ae20 = {
       + "predprobe 17 次)的落穿 RTS。单条 RTS，两段已证 span 间的缝字节。",
 };
 
+// —— 第九十一批（2026-12-04）：bank5 warm 尾收口——已证 JMPI 派发器
+//   script_dispatch_jmpi_8317(跳表 lo$832C/hi$834A 各 30 项)三个落点。
+// $84D9（idx17）：双读流字节压栈 → 已证 ptr_add_y 推进指针 → 存新指针进
+// 槽数组 $077C,x/$0784,x → 弹栈把两流字节重装为 $00:$01 → CLC RTS。
+const slot_ptr_store_84d9 = {
+  name: "slot_ptr_store_84d9",
+  entryPhys: 0x144d9,
+  spans: [[0x144d9, 0x144f6]],
+  doc: "JMPI 桩 idx17(表项 $84D9 静态在 $833D/$835B)：lda($00),y×2 压栈、iny、"
+      + "JSR 已证 ptr_add_y($88D0) 推进 $00:$01，存 $00:$01→$077C,x/$0784,x，"
+      + "弹两流字节重装 $00:$01，CLC RTS。入口=predprobe 实测 script 带 "
+      + "$8317→$84D9 10 次(四带合计 heat 214)。",
+};
+// $84F6（idx18）：从槽数组 $077C,x/$0784,x 恢复指针 $00:$01，LDY#0 RTS。
+const slot_ptr_restore_84f6 = {
+  name: "slot_ptr_restore_84f6",
+  entryPhys: 0x144f6,
+  spans: [[0x144f6, 0x14503]],
+  doc: "JMPI 桩 idx18(表项 $84F6)：$00←$077C,x、$01←$0784,x、LDY#0、RTS。"
+      + "与 slot_ptr_store_84d9 成对(存/取)。入口=predprobe 实测 $8317→$84F6 "
+      + "6 次(四带 heat 184)。span 尾即已证 slot_flag20_reset_8503(idx19) 入口。",
+};
+// $8375（idx02）：取流字节后 BCC 落进已证 pos_delta_signed_8379 中段 $838F。
+const stream_fetch_bcc_8375 = {
+  name: "stream_fetch_bcc_8375",
+  entryPhys: 0x14375,
+  spans: [[0x14375, 0x14379]],
+  doc: "JMPI 桩 idx02(表项 $8375)：LDA ($00),y；BCC → $838F(已证 "
+      + "pos_delta_signed_8379 span 中段)。四带 heat 0=冷，入口=跳表静态项"
+      + "(先例 b85/b88/b89 向量表静态项作入口证据)。",
+};
+
 // —— $DFAD-$E0FC 流窗口钳位族（phys$1dfxx-$1e0xx，$E000 BRK 为不可达死字节）——
 // $DFAD：装 $00D0-$00D3→$2D..$30，JSR $E0C4 建窗；JSR $E059 比较，C=0 →
 // 换装 $00D4-$00D7 重试；再 JSR $E059/$DFEB，RTS。
@@ -719311,7 +719343,8 @@ module.exports = makeDomain("entities",
    anim_tag_848d, anim_rts_836f, anim_init3_8370, anim_relay2_85a0,
    anim_opp_gate_85c2, anim_relay5_85f9, anim_opp_mark_861f,
    slot_flag_c0_86fd, flow_neg16_29_8715, script_nudge_gate_8739,
-   rts_land_9ee6, rts_land_a05f, rts_land_ae20],
+   rts_land_9ee6, rts_land_a05f, rts_land_ae20,
+   slot_ptr_store_84d9, slot_ptr_restore_84f6, stream_fetch_bcc_8375],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -719701,6 +719734,9 @@ module.exports = makeDomain("entities",
     0x09ee6: makeShell(()=>D.gen[0x09ee6], 0x09ee6, rts_land_9ee6.spans, "__idio_09ee6"),
     0x0a05f: makeShell(()=>D.gen[0x0a05f], 0x0a05f, rts_land_a05f.spans, "__idio_0a05f"),
     0x0ae20: makeShell(()=>D.gen[0x0ae20], 0x0ae20, rts_land_ae20.spans, "__idio_0ae20"),
+    0x144d9: makeShell(()=>D.gen[0x144d9], 0x144d9, slot_ptr_store_84d9.spans, "__idio_144d9"),
+    0x144f6: makeShell(()=>D.gen[0x144f6], 0x144f6, slot_ptr_restore_84f6.spans, "__idio_144f6"),
+    0x14375: makeShell(()=>D.gen[0x14375], 0x14375, stream_fetch_bcc_8375.spans, "__idio_14375"),
   });
 const D=module.exports;
 
