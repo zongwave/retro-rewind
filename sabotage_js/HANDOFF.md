@@ -10,6 +10,22 @@
   `docs/games/sabotage.png` updated; `docs/LAYOUT.md` still pending.
 - Work is tracked in this file (no update_plan tool in this environment).
 
+## 2026-12-04 HIRES renderer fix
+
+- Symptom: after start (HIRES mode) the picture looked like several frames
+  interleaved. Cause: `hiresBase()` in `workshop/web/main.js` used
+  `(y >> 3) * 0x28` instead of the Apple II line formula
+  `((y >> 3) & 7) * 0x80 + (y >> 6) * 0x28`, so every 8-line band read the
+  wrong screen address.
+- Proof: the game's own tables at `$4D5E` (hi) / `$4E1E` (lo) match the
+  corrected formula for all 160 captured entries (32 table bytes are not in
+  the extracted data set). `tools/check_hires_map.js` is the regression guard.
+- Regenerated `docs/gameplay.png`, `docs/montage.png`, `docs/games/sabotage.png`
+  with `tools/render_frames.js` (same formula as the browser runtime; the tool
+  output is byte-identical to the fixed browser canvas at tape frame 1163).
+- The text-mode title screen was unaffected (it already used the standard text
+  row formula).
+
 ## Verified Results
 
 - Golden oracle: apple2js CPU + RAM + Apple2IO, headless, no video renderer.

@@ -39,7 +39,7 @@ function createMachine() {
 }
 
 function hiresBase(y) {
-  return 0x2000 + (y & 7) * 0x400 + (y >> 3) * 0x28;
+  return 0x2000 + (y & 7) * 0x400 + ((y >> 3) & 7) * 0x80 + (y >> 6) * 0x28;
 }
 
 function renderText(m, ctx) {
