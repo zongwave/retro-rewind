@@ -6,20 +6,20 @@
       <line x1="44" y1="56" x2="88" y2="110"/>
     </g>
   </defs>
-  <!-- big R (scale 1.0), replaces first r -->
+  <!-- left half, upright: big R + "etro" -->
   <use href="#rg" transform="translate(14,45)"/>
   <text x="120" y="170" fill="#1e3a68" font-family="ui-monospace,Menlo,Consolas,'DejaVu Sans Mono',monospace"
         font-size="72" font-weight="700">etro</text>
-  <!-- separator = the tray's rewind double arrow ◀◀, navy -->
+  <!-- separator = the tray's rewind double arrow, navy -->
   <g fill="#1e3a68">
     <polygon points="302,152 320,141 320,163"/>
     <polygon points="324,152 342,141 342,163"/>
   </g>
-  <!-- big Я (mirrored R, scale 1.0) keeps clear of the hyphen -->
-  <use href="#rg" transform="translate(422,106) scale(-1,1) translate(-50,-60)"/>
-  <!-- "ewind" as a whole block mirrored, like the word printed on the far side of glass -->
-  <g transform="translate(1196,0) scale(-1,1)">
-    <text x="480" y="170" fill="#1e3a68" font-family="ui-monospace,Menlo,Consolas,'DejaVu Sans Mono',monospace"
+  <!-- right half: "rewind" authored upright, then mirrored as one block —
+       so the flipped R lands at the far right, exactly as a real mirror would put it -->
+  <g transform="translate(1111,0) scale(-1,1)">
+    <use href="#rg" transform="translate(394,45)"/>
+    <text x="500" y="170" fill="#1e3a68" font-family="ui-monospace,Menlo,Consolas,'DejaVu Sans Mono',monospace"
           font-size="72" font-weight="700">ewind</text>
   </g>
 </svg>
