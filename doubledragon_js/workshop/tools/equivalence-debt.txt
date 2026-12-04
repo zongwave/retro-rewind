@@ -1741,4 +1741,27 @@
 #   STATIC-DATA TBL-914F     TBL      phys$0914f win$914f 10B  0W    双流指针表(读点 lda $914F,Y/$9150,Y@$9134/$9139，Y=2*$bf,x；含 da65 误析块 9150(5条)；表值 $9163×4/$9168)
 #   STATIC-DATA TBL-9159     TBL      phys$09159 win$9159 10B  0W    双流指针表 B(读点 lda $9159,Y/$915A,Y@$913e/$9143；表值 $916c×5；含 da65 误析块 915a(8条)；与 TBL-914F 邻接不重叠)
 #   STATIC-DATA TBL-92B0     TBL      phys$092b0 win$92b0 20B  0W    16 位位移对表(读点 lda $92B0,Y/$92B1,Y@$926a/$926f，Y=2*$5c,x；含 da65 误析块 92b0(1条))
-DEBT REMAINING 4217-blocks PENDING-G2   # 已划掉 744 例程 + 447 STATIC-DATA(七十九批 3 表(TBL-914F/9159/92B0 含误析块 3)；七十八批 1 岛(REC-8C75)；三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块；五十六批 2 表；五十七批为例程批无表；五十八批 5 表/数据段；五十九批 4 数据段；六十批为例程批无表；六十一批 1 表(TC28 含 da65 误析块 1)；六十二批为例程批无表；六十三批 3 表(EC28 含 da65 误析块 3/EC64/E885 含误析块 1)；六十四批 1 表(FBA7 含 da65 误析块 2)；六十五批 5 表/数据段(E0FD/E120/E2FA 含误析块 1/E388/STR-F800 含误析块 4，新划 12 块，R* 已划块不重复；；六十六批 10 表(TBL-9410/9430 含误析块 1/9487/94E4/954B/959B/959E 含误析块 1/9845/9859/986B 含误析块 1，新划 3 块，R* L9488/L9560/L9845/L985A/L987E/L98A4 登记不重复；七十七批 1 岛(REC-88F6，0 新划块——da65 粒度不在此窗)；七十六批为例程批无表；七十五批 3 岛/表(REC-8F68/8FC9+TBL-908F，重叠窗沿例注记)；七十四批为例程批无表；七十三批 3 岛(REC-8D1B/8D77/8D8D)；七十二批 1 表(TBL-B364)；七十一批 2 表(TBL-A28A/TBL-A390，含误析块划账 5)；七十批 11 表/数据段(TBL-80CA+9 记录岛+VEC-8F2B，新划误析块 12)；六十七批 3 表(8F6D 含误析块 1/8FA5/902F，新划 1 块，R* L902F 登记不重复；六十八批 1 表(884D 含误析块 19 条，新划 1 块；另勘正 b61 TC28/b63/b64 双划 4 块回冲 5740→5744；b58 VF3D7/VF47D/VF568/PF710 与 b59 VF162/VF172/VF2E5 窗口同 R* L 条目重叠——b59 数据段 5 块窗口内 4 块全属 R* 已划、b58 表段疑同——因 b58/59 未逐块列账且 DEBT 系 da65 label-block 粒度(10272)与 blocks.json(12338)不同，无法块级复算，存疑待审暂不动账)，见上)（entities 331 + timing 16 + sprites 8 + math 4 + tables 3 + banking 25 + input 10 + ppu 36 + camera 20 + conditions 5 + interrupts 16 + attrstream 26 + cmdstream 22 + hudstream 25 + recordbuf 10 + scenemode 25 + attract 18 + scriptcmd 68 + statesvc 76，见上；分组按模块实测）
+# ---- 八十批 PROVEN（bank4 log$9385-$980C(phys$09385-0x0980c) TBL-$80CA
+#   idx79-89(k87-k97) 状态机族收尾段。表基址勘定：pairs 基=buffer 索引
+#   0x80CA(phys 0x80BA)，读点 LDA $80CA,Y/Y=2k，四锚点(k29→$886D/k45→$8C86/
+#   k75→$90AA/k86→$9321)暴力搜+predprobe($978a 20×/$97fb 115×)互证。岛边界
+#   =handler 尾惯用法 LDA #NN/JSR $A370(已证) 经 TBL-A390(4B/态)反查：k88→
+#   state $28、k89→$29、k90→$2a、k91→$2b、k93→$2c；k87/k92/k94/k95 不换态无
+#   岛；k96 装态 $55(prog$99e2 在 b81 窗)；k97 换态 $2d 之岛 [980c,9818)=
+#   REC-980C 留 b81 与 k98($9823) 同窗认领。6 岛 b70/b71 窗已记账，本批 0
+#   新划。勘正注记：TBL-9383(2B 值 00 06)落 b79 span[9321,9385) 尾 2B，系
+#   b79『自读表藏 span 尾沿 VEC-8F2B 先例』既定口径，非漏账。----
+#   PROVEN state24count_timer_9385                    $9385    phys$09385         idiom/statesvc.js
+#   PROVEN state26_handoff_9423                        $9423    phys$09423         idiom/statesvc.js
+#   PROVEN state2c_handoff_94a7                        $94A7    phys$094a7         idiom/statesvc.js
+#   PROVEN state2e_release_9518                        $9518    phys$09518         idiom/statesvc.js
+#   PROVEN state_flag_setter_95a1                      $95A1    phys$095a1         idiom/statesvc.js
+#   PROVEN state55_reset_9617                          $9617    phys$09617         idiom/statesvc.js
+#   PROVEN state_grab_release_9659                     $9659    phys$09659         idiom/statesvc.js
+#   PROVEN screen_edge_clamp_96df                      $96DF    phys$096df         idiom/statesvc.js
+#   PROVEN partner_gate_table_978a                     $978A    phys$0978a         idiom/statesvc.js
+#   PROVEN state55_arm_97cb                            $97CB    phys$097cb         idiom/statesvc.js
+#   PROVEN state2d_relay_97fb                          $97FB    phys$097fb         idiom/statesvc.js
+#   STATIC-DATA TBL-96D9     TBL      phys$096d9 win$96d9 6B   0W    k93 分档表(读点 lda $96D9,Y@$966c，Y=$5c,x；值 00 01 00 01 00 02；含 da65 误析块 96d9(1条)；窗尾=$96df k94 入口)
+#   STATIC-DATA TBL-97B9     TBL      phys$097b9 win$97b9 18B  0W    k95 伙伴门表(读点 lda $97B9,Y@$97a3，Y=$00bf,$044a,x&$7F 双级索引；值 FF×3/00/FF×6/00/FF/00/FF×5；0 新划块——da65 无 label 块不在此窗)
+DEBT REMAINING 4031-blocks PENDING-G2   # 已划掉 755 例程 + 449 STATIC-DATA(八十批 2 表(TBL-96D9 含误析块 1/TBL-97B9 0 新划，6 岛 b70/b71 已记账不重复)；七十九批 3 表(TBL-914F/9159/92B0 含误析块 3)；七十八批 1 岛(REC-8C75)；三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块；五十六批 2 表；五十七批为例程批无表；五十八批 5 表/数据段；五十九批 4 数据段；六十批为例程批无表；六十一批 1 表(TC28 含 da65 误析块 1)；六十二批为例程批无表；六十三批 3 表(EC28 含 da65 误析块 3/EC64/E885 含误析块 1)；六十四批 1 表(FBA7 含 da65 误析块 2)；六十五批 5 表/数据段(E0FD/E120/E2FA 含误析块 1/E388/STR-F800 含误析块 4，新划 12 块，R* 已划块不重复；；六十六批 10 表(TBL-9410/9430 含误析块 1/9487/94E4/954B/959B/959E 含误析块 1/9845/9859/986B 含误析块 1，新划 3 块，R* L9488/L9560/L9845/L985A/L987E/L98A4 登记不重复；七十七批 1 岛(REC-88F6，0 新划块——da65 粒度不在此窗)；七十六批为例程批无表；七十五批 3 岛/表(REC-8F68/8FC9+TBL-908F，重叠窗沿例注记)；七十四批为例程批无表；七十三批 3 岛(REC-8D1B/8D77/8D8D)；七十二批 1 表(TBL-B364)；七十一批 2 表(TBL-A28A/TBL-A390，含误析块划账 5)；七十批 11 表/数据段(TBL-80CA+9 记录岛+VEC-8F2B，新划误析块 12)；六十七批 3 表(8F6D 含误析块 1/8FA5/902F，新划 1 块，R* L902F 登记不重复；六十八批 1 表(884D 含误析块 19 条，新划 1 块；另勘正 b61 TC28/b63/b64 双划 4 块回冲 5740→5744；b58 VF3D7/VF47D/VF568/PF710 与 b59 VF162/VF172/VF2E5 窗口同 R* L 条目重叠——b59 数据段 5 块窗口内 4 块全属 R* 已划、b58 表段疑同——因 b58/59 未逐块列账且 DEBT 系 da65 label-block 粒度(10272)与 blocks.json(12338)不同，无法块级复算，存疑待审暂不动账)，见上)（entities 331 + timing 16 + sprites 8 + math 4 + tables 3 + banking 25 + input 10 + ppu 36 + camera 20 + conditions 5 + interrupts 16 + attrstream 26 + cmdstream 22 + hudstream 25 + recordbuf 10 + scenemode 25 + attract 18 + scriptcmd 68 + statesvc 87，见上；分组按模块实测）
