@@ -34,7 +34,7 @@ ROM 抽出的表，随源码入库。方法论（机器级重建、语义模式�
 三个项目构成一条证据梯度：从"有完整 Oracle 的字节级验证"到"无 Oracle 时只认残存证据的语义重建"，
 证明等级不同但方法同源。
 
-### 双截龙 II · JS 复刻（可玩）
+### 双截龙 II · JS 复刻
 
 <div align="center">
   <a href="doubledragon_js/"><img src="docs/games/dd2.png" width="480" alt="双截龙 II JS 复刻实际运行截图"></a>
@@ -47,7 +47,7 @@ ROM 抽出的表，随源码入库。方法论（机器级重建、语义模式�
 - 逐指令编译产物之上叠加**语义模式层（Semantic Idiom Layer）**：对拍验证过的机器码模式表达为命名例程，709 例程 / 19 域持续扩充。
 - 取证/编译/对拍/fuzz 闸门全部在 [`doubledragon_js/workshop/`](doubledragon_js/workshop/README.md)。
 
-### Sabotage · Apple II（✅ 可玩）
+### Sabotage · Apple II
 
 <div align="center">
   <a href="sabotage_js/"><img src="docs/games/sabotage.png" width="480" alt="Sabotage JS 复刻实际运行截图"></a>
