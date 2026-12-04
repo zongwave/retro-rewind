@@ -722678,6 +722678,48 @@ const scenestream_modegate_a0d7 = {
        "(零执行)。bank4 孪生=已证 main_slot_scan_a1d3。",
 };
 
+// —— 第九十六批（2026-12-04）：bank11 场景模式服务体（scene_svc_gate 六门的 mode
+// 8a/9/e 三体 + 警报挂条子程）。门族已证但整链被主循环 `lda $20df/bne`(PPU 数据口
+// 回读门)挡在带外(五带 heat 0)；本批入口=已证门 span 内 beq 分支站(ev3 边界校验)。
+// b97 续：m3/m6/m7 三体 + $B99D 倒计时子链 + 表 BA34。——
+const scene_mode8a_service_b1be = {
+  name: "scene_mode8a_service_b1be",
+  entryPhys: 0x1b1be,
+  spans: [[0x1b1be, 0x1b25c]],
+  doc: "mode 08/0a 服务体：$064a<$1A 且 $064b==0→JSR $B1DF 装填($0649=2/$064a=0/" +
+       "$064b=FF/$064e=表$b259,Y 对)，否则 dec $064e 下溢→JSR $B203 出条(#$2A+$064A" +
+       " 两字节→$04B1,X HUD 流)；$B240 段 inc $064a/重装 $0649=2/$064e=$064f(负→1)；" +
+       "尾 $037A=$064A<<3、RTS。入口=已证 scene_svc_gate_b1b0 span 内 beq 站 $B1B5" +
+       "(cmp #8)/$B1B9(cmp #A)。cold(五带 heat 0)，b93 先例+黑盒验收。",
+};
+const scene_mode9_service_b266 = {
+  name: "scene_mode9_service_b266",
+  entryPhys: 0x1b266,
+  spans: [[0x1b266, 0x1b375]],
+  doc: "mode 09 五槽警报服务：x=4..0 扫 $0653,x——bit7 未置→JSR $B27C(装挂：$064e=0、" +
+       "置 bit7)；dec $064e,x 下溢→JSR $B28A(已证 JSR $C000 音效 #$23、位旋相移 " +
+       "$0649,x(±1 环 0..3)、JSR $B2C0 按表 $B323/$B32D 坐标 JSR $B2F7 出条、$064e,x=2)" +
+       "；$B2BA 静默支清 $064e,x。表 $B323/$B32D 随 span 吞。入口=已证 " +
+       "scene_svc_gate_b25c 内 beq 站 $B261(cmp #9)。cold。",
+};
+const scene_modee_service_b8fd = {
+  name: "scene_modee_service_b8fd",
+  entryPhys: 0x1b8fd,
+  spans: [[0x1b8fd, 0x1b914]],
+  doc: "mode 0E 五槽服务：x=4..0，$0653,x==0 跳过；bit7 置→JSR 本批 " +
+       "scene_alarm_arms_bars_b915；否则 dec $064e,x 下溢→JSR $B92B(同批 span 内)。" +
+       "入口=已证 scene_svc_gate_b8f3 内 beq 站 $B8F8(cmp #E)。cold。",
+};
+const scene_alarm_arms_bars_b915 = {
+  name: "scene_alarm_arms_bars_b915",
+  entryPhys: 0x1b915,
+  spans: [[0x1b915, 0x1b99d]],
+  doc: "警报挂载/条带出图子程：$B915 置挂($0653,x|=80、$0649,x=5、$064e,x=0)；$B92B " +
+       "出条(JSR 已证 $C000 门 #$06、BCS 弃；相→表 $B982/$B983 坐标对→$04B1,X；" +
+       "phase 表 $B992/$B998；尾 $B966 复挂/清挂)；表岛 $B982-$B99C 随 span 吞。" +
+       "入口=本批 scene_modee_service_b8fd 内 JSR 站 $B906/$B90E(链式闭合)。cold。",
+};
+
 // —— 第九十五批（2026-12-04）：scenestream 冷区簇 $A0E8-$A22A（mode6 步进剧本流）——
 // 数据语义：流字节≥0=命令（低 4 位+1→$0653,高 4 位=槽号；bit4→坡道表 $A1EE,Y→$0379）；
 // #$7F=序列结束；<0=重复计数（$065e 累计）。$065d=步进指针，$0654=快照，$d0/$d1=16 位 X 坐标。
@@ -722776,6 +722818,7 @@ module.exports = makeDomain("scenemode",
    scene_svc_gate_b5af, scene_svc_gate_b7f5, scene_svc_gate_b8f3, scene_svc_rts_b914, stage_gate_e8bit_800e,
    scenestream_tail_a0b6, scenestream_dispatch_a0c5, jmp_a0d7_a0cb, rts_a0ce, scenestream_modegate_a0d7,
    scenestream_walk_a0e8, stream_quad_range_test_a1a3, stepseq_advance_a1f9, stepseq_clamp_a20f,
+   scene_mode8a_service_b1be, scene_mode9_service_b266, scene_modee_service_b8fd, scene_alarm_arms_bars_b915,
    mode_flag_service_f367, dual_flag_flip_f39b, scene_init_seq_f3df, main_init_ed0d],
   {
     0x1ba70: makeShell(()=>SM.gen[0x1ba70], 0x1ba70, scene_gate_ba70.spans, "__idio_ba70"),
@@ -722803,6 +722846,10 @@ module.exports = makeDomain("scenemode",
     0x0a1a3: makeShell(()=>SM.gen[0x0a1a3], 0x0a1a3, stream_quad_range_test_a1a3.spans, "__idio_a1a3"),
     0x0a1f9: makeShell(()=>SM.gen[0x0a1f9], 0x0a1f9, stepseq_advance_a1f9.spans, "__idio_a1f9"),
     0x0a20f: makeShell(()=>SM.gen[0x0a20f], 0x0a20f, stepseq_clamp_a20f.spans, "__idio_a20f"),
+    0x1b1be: makeShell(()=>SM.gen[0x1b1be], 0x1b1be, scene_mode8a_service_b1be.spans, "__idio_1b1be"),
+    0x1b266: makeShell(()=>SM.gen[0x1b266], 0x1b266, scene_mode9_service_b266.spans, "__idio_1b266"),
+    0x1b8fd: makeShell(()=>SM.gen[0x1b8fd], 0x1b8fd, scene_modee_service_b8fd.spans, "__idio_1b8fd"),
+    0x1b915: makeShell(()=>SM.gen[0x1b915], 0x1b915, scene_alarm_arms_bars_b915.spans, "__idio_1b915"),
     0x1f367: makeShell(()=>SM.gen[0x1f367], 0x1f367, mode_flag_service_f367.spans, "__idio_f367"),
     0x1f39b: makeShell(()=>SM.gen[0x1f39b], 0x1f39b, dual_flag_flip_f39b.spans, "__idio_f39b"),
     0x1f3df: makeShell(()=>SM.gen[0x1f3df], 0x1f3df, scene_init_seq_f3df.spans, "__idio_f3df"),

@@ -14,13 +14,13 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-04 第九十五批后）
-- **858 例程/19 域**，DEBT **3320**（③通道累计划账 419 后；execun/cold 细分待下次 static_reach 刷新）。
+## 1. 现状（2026-12-04 第九十六批后）
+- **862 例程/19 域**，DEBT **3281**（③通道累计划账 419 后；execun/cold 细分待下次 static_reach 刷新）。
   覆盖 h41（51 批后复测）并集 **99.19%**，单带 fz 97.65/scr 98.01/boot 99.36/lg 99.37/fzl 99.47——
   ①覆盖线 ≥99% 已过线并保持；未覆盖 426.3 万(h41)，其中 $FCE1 自旋 246.7 万永久否决 ⇒ 可达天花板 99.66%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
   热区质量散布无单点巨头($FCE1 自旋 127.7 万永久否决)；未覆盖段与候选以「热榜勘正」节为准。
-- 分组：entities 395/conditions 7/ppu 38/camera 21/scriptcmd 68/statesvc 117/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 29/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 8/tables 3。
+- 分组：entities 395/conditions 7/ppu 38/camera 21/scriptcmd 68/statesvc 117/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 33/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 8/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(19 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/retro-rewind@main（2026-12-04 由 rom-rewind 改名，GitHub 重定向期内旧 URL 亦可达；SSH push 后 ls-remote 校验）。
@@ -83,6 +83,20 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
   (指令数与原带全等)。⇒ 换靶：$DC97($DEA7 簇宿主)入口条件分析中；优先选
   **纯 RAM 态可达**的冷簇(PRD/palette/计数器门)，PPU 回读门一律绕开。
 - 通道代码已随 b96 提交（tools/machine_xcheck.js + tapes/poke_modes.json 留作负结果复现）。
+
+### 96 批（862/19，DEBT 3320→**3281**，净新划 39 块/159 条，ev3 分支站入口线开题）
+- bank11 场景模式服务体(整族被主循环 `lda $20df` PPU 回读门挡带外，poke 无门)：
+  scene_mode8a_service_b1be(dec $064e→$B203 出条、$037A=$064A<<3)、scene_mode9_service_b266
+  (五槽警报：$B27C 装挂/$B28A 相移+$B2C0/$B2F7 出条，表 $B323/$B32D 随 span)、
+  scene_modee_service_b8fd(五槽服务)、scene_alarm_arms_bars_b915(挂条子程，表 $B982/
+  $B992/$B998 随 span；入口=同批 $B906/$B90E 链)。入口=已证门 span 内 beq 站(ev3 扫描
+  经指令边界校验；此线补 ev2 只查 JSR/JMP abs 的盲区)。
+- b97 已勘场：m3 体[1b37f,1b5af) 31块/162、m6 体[1b5b9,1b7f5) 23块/77、m7 体[1b7ff,
+  1b8f3) 14块/67、$B99D 倒计时子链+$BA34 表 7块/75；出边审计已做(仅 $C000/$B586 窗外，
+  $B586 在 m3 窗内同批闭合、$C000=已证桥)。次级候选(ev3 榜)：$A935:15ins(pred $A928
+  bne,bank12)、$BBF2:8、$AC22:7、$956B:6、$81CA:5、$CED7:5。
+- poke-tape 线：通道可用但两轮无靶(scene_svc 被 PPU 门挡、attract 带摸不到玩家剧本
+  引擎)。暂缓，待 b97/b98 静态分支站线榨干后再评估"真玩法长带"路线。
 
 ### 95 批（858/19，DEBT 3340→**3320**，净新划 20 块/54 条=例程 15/45+表 5/9）
 - scenemode 冷区簇 $A0E8-$A22A(mode6 步进剧本流)：scenestream_walk_a0e8(流游标，
