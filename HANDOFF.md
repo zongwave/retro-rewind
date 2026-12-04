@@ -72,6 +72,18 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
 - 复测脚本 /tmp/v60/pace_page3.js（puppeteer，读 window.__pace）、
   /tmp/v60/pace_sim.js（合成时钟），依赖 repo 外 ../_tools/headless，未入库。
 
+### poke-tape 线开题（b96 预研，2026-12-04）
+- 通道已建成：machine_xcheck.js 支持 tape JSON `pokes:[{frame,writes:[[addr,byte],…]}]`，
+  同帧边界双侧同值注入(jsnes cpu.mem / 本机 bus.mem)，随后 lock-step 照常逐帧对拍。
+  已验证：注入值 jsnes 侧游戏码可读(3f 后被游戏改写)、poke_probe 200f/600f 双 PASS、
+  predprobe 用法=相对 WS 路径(tape 需拷入 workshop/)。
+- 首发靶负结果：scene_svc 模式链 $B1B0-$B914(门 $0422=6/7/8/9/a/e)不可 poke——唯一
+  链入口 JSR@$EDA8 在已证 main_frame_loop 内，前导 `lda $20df/bne` 是 PPU 数据口回读
+  ($2007 镜像，走 mmap.load，mem  poke 无效)，门由渲染态决定。$0422 poke 不改变转移
+  (指令数与原带全等)。⇒ 换靶：$DC97($DEA7 簇宿主)入口条件分析中；优先选
+  **纯 RAM 态可达**的冷簇(PRD/palette/计数器门)，PPU 回读门一律绕开。
+- 通道代码已随 b96 提交（tools/machine_xcheck.js + tapes/poke_modes.json 留作负结果复现）。
+
 ### 95 批（858/19，DEBT 3340→**3320**，净新划 20 块/54 条=例程 15/45+表 5/9）
 - scenemode 冷区簇 $A0E8-$A22A(mode6 步进剧本流)：scenestream_walk_a0e8(流游标，
   命令字节→$0653,槽/坡道→$0379，$7F 结束/负值重复计数)、stream_quad_range_test_a1a3

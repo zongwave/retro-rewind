@@ -16,7 +16,14 @@ const {Machine}=require("../boards/dd2/machine.js");
 const N=parseInt(process.argv[2]||"10",10);
 const wantBuf=process.argv.includes("--buf");
 const tapeIdx=process.argv.indexOf("--tape");
-const tape=tapeIdx>=0?JSON.parse(fs.readFileSync(process.argv[tapeIdx+1],"utf8")).frames:null;
+const tapeDoc=tapeIdx>=0?JSON.parse(fs.readFileSync(process.argv[tapeIdx+1],"utf8")):null;
+const tape=tapeDoc?tapeDoc.frames:null;
+/* poke-tape：同一注入脚本在**同一帧边界**打到 golden 与复刻双侧（输入仍走控制器）。
+ * 格式：tape JSON 里 "pokes":[{"frame":F,"writes":[[addr,byte],...]}]。
+ * 双侧同值注入后继续 lock-step，任何分叉照常被逐帧快照捕获。 */
+const pokes=tapeDoc&&tapeDoc.pokes?tapeDoc.pokes:[];
+const pokeAt=new Map(pokes.map(p=>[p.frame,p.writes]));
+function applyPoke(writes){ for(const [a,v] of writes){ nes.cpu.mem[a]=v; ours.bus.mem[a]=v; } }
 function oracleButtons(bits){
   const keys=[0,1,2,3,4,5,6,7]; // A,B,Select,Start,Up,Down,Left,Right
   for(const k of keys){ if((bits>>k)&1) nes.controllers[1].buttonDown(k); else nes.controllers[1].buttonUp(k); }
@@ -64,6 +71,7 @@ for(let f=0;f<N;f++){
   try{ nes.frame(); }catch(e){ errO=String(e); }
   try{ ours.frame(); }catch(e){ errM=String(e); }
   if(errO||errM){ console.log(`frame ${f}: crash O=${errO} M=${errM}`); break; }
+  if(pokeAt.has(f)) applyPoke(pokeAt.get(f));
   const so=snapO(), sm=snapM();
   const dfO=so.cyc-prevO, dfM=sm.cyc-prevM; prevO=so.cyc; prevM=sm.cyc;
   const bad=[];
