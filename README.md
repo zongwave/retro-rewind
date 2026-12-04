@@ -1,8 +1,7 @@
 <p align="center">
-  <img src="docs/assets/retro-rewind-icon.png" width="180" alt="retro-rewind logo：Retro 首字母 R 与 Rewind 镜像 Я 构成的走带手柄">
+  <img src="docs/assets/retro-rewind-title-r.png" width="120" alt="R — retro-rewind">
+  <img src="docs/assets/retro-rewind-icon.png" width="200" alt="retro-rewind logo：Retro 首字母 R 与 Rewind 镜像 Я 构成的走带手柄">
 </p>
-
-# retro-rewind
 
 > **Reconstructing early video games from their original binaries.**
 > 从原始二进制程序出发，重新理解和重建早期电子游戏。
