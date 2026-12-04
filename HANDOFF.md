@@ -14,13 +14,13 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-04 第八十批后）
-- **755 例程/19 域**，DEBT **4031**（③通道累计划账 419 后；execun/cold 细分待下次 static_reach 刷新）。
+## 1. 现状（2026-12-04 第八十一批后）
+- **766 例程/19 域**，DEBT **4004**（③通道累计划账 419 后；execun/cold 细分待下次 static_reach 刷新）。
   覆盖 h41（51 批后复测）并集 **99.19%**，单带 fz 97.65/scr 98.01/boot 99.36/lg 99.37/fzl 99.47——
   ①覆盖线 ≥99% 已过线并保持；未覆盖 426.3 万(h41)，其中 $FCE1 自旋 246.7 万永久否决 ⇒ 可达天花板 99.66%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
   热区质量散布无单点巨头($FCE1 自旋 127.7 万永久否决)；未覆盖段与候选以「热榜勘正」节为准。
-- 分组：entities 331/scriptcmd 68/statesvc 87/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 25/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 8/tables 3。
+- 分组：entities 331/scriptcmd 68/statesvc 98/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 25/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 8/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(19 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/retro-rewind@main（2026-12-04 由 rom-rewind 改名，GitHub 重定向期内旧 URL 亦可达；SSH push 后 ls-remote 校验）。
@@ -72,6 +72,23 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
 - 复测脚本 /tmp/v60/pace_page3.js（puppeteer，读 window.__pace）、
   /tmp/v60/pace_sim.js（合成时钟），依赖 repo 外 ../_tools/headless，未入库。
 
+### 81 批（766/19，DEBT 4031→**4004**，净新划 27 块/44 条）
+- 勘正：**state=k+8**（派发 $A370 以 s−8 入 TBL-80CA 槽；k−8 系误读）——b80 九个
+  例程名已改名(state4f_timer_9385/state50_handoff_9423/state51_handoff_94a7/
+  state52_release_9518/state53_flag_setter_95a1/state54_reset_9617/state55_release_9659/
+  state58_arm_97cb/state59_relay_97fb)，验证：state$28→k88($9423)、$2d→k93($9659)、
+  $2e→k94($96df) 与 TBL 实读吻合；台账 b80 块加勘正注(岛=真实状态码记录，不受影响)。
+- 收 k98-113(idx90-105=state $5a-$6f)十一例程(statesvc 87→98)：$2e/$2f/$30/$31/$32/
+  $3c/$3d 中继、通用倒计时 $9933(k104-109 六槽共享，TBL 实读权威，TBL-9963[13B]
+  并 span 尾沿 TBL-9383 先例)、一次性装载族($3b 尾跳 $9fbf/$68 init/$5b 倒计时)。
+- 8 岛 REC-980C(b80 遗留销账)/9848/98B7/98DC/992E/9996/99E2/9A25 块均 R* 已账 0 新划。
+- TBL-80CA 全表权威实读落档：k114-127 handlers $9a31/$9a7d/$9a9e/$9aed/$9b12/$9b2f/
+  $9b6b/$9b9b/$9bf2/$9c20/$9c7f/$9cec/$9d0d/$9d2b；k128=$9d46/k129-132=$9d9b/
+  k133=$9d9c/k134=$9db5/k135=$9dbb(state $78-$7f 可达，b79"k128+ 死项"系误判)——
+  b82/b83 收。
+- 闸门：IDIOM GATE 3039 全过；cyc 74451263；compile_diff 600 无分歧；
+  bundle 27492197B，smoke 766 双跑 PASS；五带跑中。
+
 ### 80 批（755/19，DEBT 4217→**4031**，净新划 186 块/234 条）
 - 表基址勘定（纠旧口径）：TBL-$80CA pairs 真基=buffer 索引 0x80CA(=phys 0x80BA)，
   读点 LDA $80CA,Y/Y=2k；四锚点(k29→$886D/k45→$8C86/k75→$90AA/k86→$9321)暴力搜
@@ -84,7 +101,8 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
   (4B/态 prog/rec 对)反查。本批 6 岛 REC-94A0/9513/959C/9610/96CE + TBL-96D9/
   97B9；6 岛 b70/b71 窗已记账 0 新划。k97 之岛 REC-980C($2d prog$980c/rec$9818)
   留 b81 与 k98($9823) 同窗。
-- k98-127 未证(窗 [9823,9dbc) 约 30 块级残量)+k128-135 死项——b81/b82 续收；
+- k98-127 未证(窗 [9823,9dbc) 约 30 块级残量)；~~k128-135 死项~~(八十一批勘正：
+  TBL 实读 k128-135=$9d46/$9d9b×4/$9d9c/$9db5/$9dbb 可达)——b81/b82 续收；
   $9933 被 k104-109 六态共享；k129-131=$9d9b 系 entities 例程防撞。
 - 勘正注记：TBL-9383(2B)落 b79 span 尾系既定『自读表藏 span 尾(VEC-8F2B 先例)』
   口径，非漏账；b79 文档中"未证 $A370"系 $A370 获证(b71)前旧口径，b80 起统一"已证"。
