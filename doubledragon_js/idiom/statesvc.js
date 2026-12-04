@@ -204,7 +204,7 @@ const anim9_hold_8740 = {
  * handler——槽位联携(pair link)族：$8F72/$9004 经 $044A 互指结偶、按 TBL-$908F
  * 改写伙伴状态并挂流程序(原作者把 TBL-$908F 表基藏在 $9004 尾代码 [908f,90a1)
  * 内，实际索引值域 $12-$1C 落 [90a1,90ac)，沿 b70 VEC-8F2B 重叠先例，窗内注记)。
- * $9FD9=未证(本批两调用点 $8FBC/$908A 注记，b76 候选)。$C006(#$NN)=bank14
+ * $9FD9=已证(entities slot_to_zp_offset_9fd9/slot_record_copy_9ff5，本批两调用点 $8FBC/$908A 落于已证 span)。$C006(#$NN)=bank14
  * 跳板→已证 $FC20。岛 REC-8F68/REC-8FC9 = TBL-$A390 state $1C/$1D/$1E 流程序
  * (TBL-$A390 表值勘定 prog$8f68|8f6b/rec$8f6f、prog$8fc9/rec$8fd0)。 */
 const state1c1d_sel_8f51 = {
@@ -219,7 +219,7 @@ const state1e_pairlink_8f72 = {
       + "LDA #$1E JSR 已证 $A370(流程序=岛 REC-8FC9)；($c7,x&$7F)==$3F∧$55,x==4 时："
       + "LDA #$3A JSR $C006(bank14 跳板→已证 $FC20)、$044a,x 清符号位→Y、JSR 已证 "
       + "$A34C、$0043,Y=#$70、$044a,Y=x(互指成对)、$29:$2A=#$1820($0063,x 负→$29="
-      + "#$E0)、JSR 未证 $9FD9(透明注记，b76 候选)、$030f,Y+=$80；RTS。入口=TBL "
+      + "#$E0)、JSR 已证 $9FD9(entities slot_to_zp_offset_9fd9)、$030f,Y+=$80；RTS。入口=TBL "
       + "idx63 表对 raw。",
 };
 const state41_arm24_8fd6 = {
@@ -243,7 +243,7 @@ const pairrespawn_9004 = {
       + "$43,x=0 卸任，否则 $0446,x=0、$c7,x=#$11；$044a,x 非负→jmp $909d；负支 &=#"
       + "$7F 压栈→Y、JSR 已证 $A34C、Y2=$00bf,Y、LDA TBL-$908F,Y2→$0043,Y(伙伴换装"
       + "态)、$044a,Y=x、$004a,Y&=$DF、$29:$2A=#$1810($0063,x 负→lo=#$F0；$00bf,Y≠$"
-      + "17→hi=#$20)、JSR 未证 $9FD9、$030f,Y+=$80、jmp $909d。TBL-$908F 表基与尾代"
+      + "17→hi=#$20)、JSR 已证 $9FD9、$030f,Y+=$80、jmp $909d。TBL-$908F 表基与尾代"
       + "码 [908f,90a1) 字节重叠=原作者 trick(b70 VEC-8F2B 先例)，索引值域 $12-$1C"
       + " 实读 [90a1,90ac)，窗注记划账。入口=TBL idx66 表对 raw。$90B1(lda #$1F/jsr "
       + "$A370/rts)与岛 REC-90B7(prog$90b7/rec$90be，TBL-$A390 state $1F)在窗外，b76。",
