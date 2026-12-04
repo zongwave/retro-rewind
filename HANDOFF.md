@@ -14,14 +14,14 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-04 第六十九批后）
-- **666 例程/18 域**，DEBT **5073**（③通道累计划账 418 后；execun/cold 细分待下次 static_reach 刷新）。
+## 1. 现状（2026-12-04 第七十批后）
+- **685 例程/19 域**，DEBT **4902**（③通道累计划账 418 后；execun/cold 细分待下次 static_reach 刷新）。
   覆盖 h41（51 批后复测）并集 **99.19%**，单带 fz 97.65/scr 98.01/boot 99.36/lg 99.37/fzl 99.47——
   ①覆盖线 ≥99% 已过线并保持；未覆盖 426.3 万(h41)，其中 $FCE1 自旋 246.7 万永久否决 ⇒ 可达天花板 99.66%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
   热区质量散布无单点巨头($FCE1 自旋 127.7 万永久否决)；未覆盖段与候选以「热榜勘正」节为准。
-- 分组：entities 330/scriptcmd 68/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 25/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 7/tables 3。
-- 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(16 模块+index.js)+gen/；
+- 分组：entities 330/scriptcmd 68/statesvc 19/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 25/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 7/tables 3。
+- 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(19 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/rom-rewind@main（SSH push 后 ls-remote 校验）。
 - cyc 哨兵（47 批起）：旧 bench 工具已随瘦身移除，载体固化为 workshop/tools/cyc_sentinel.js
@@ -50,6 +50,13 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
 - static_reach(h69)：proven 8523 块/10767 条、execun **1199/1333**、cold **2272/8835**、data 344(可划 343+HOLD 1，全属台账存量无新增)。idiom 覆盖率五带 98.1-99.6%。
 - execun 热榜 top（剔 $1fce1 永久否决点）：bank4 log$8c86-$8d1a(43块43条 heat44.5K)、bank12 $186fd-$1873d(12/17 heat39.9K，**$18739 乱析区勿入段内**)、bank5 $a289-$a38f(60/78 heat36.9K)、bank14 $c596-$c5f7(30/38 heat31.9K)、bank9 $132dd-$132f2(11/11 heat23.2K)、bank4 $8d91-$8f2a(101/102 heat21.7K)、bank4 $866b-$8835(201/206 heat17.5K)。
 - **b70 拟定**：bank4 log$8c86-$8d1a+$8d91-$8f2a+$9f49-$9fbe 三簇合一（149 块/150 条，热 66K）——预查为成排小 handler（尾部 `lda #$NN; jsr $a370` 状态机换态族，NN=11/12/13/15/16/17/18 递增），handler 间夹数据岛(误析块)；注意 b8 phys 镜像警告——bank4 与 bank6 逻辑同址镜像需按 phys 划账防撞。
+
+### 70 批（685/19，DEBT 5073→**4902**，净新划 171 块/236 条）
+- 新域 statesvc：bank4 log$8000-$9FFF 槽状态机 TBL-$80CA(67 对向量，已证派发器 $80AD jmpi($29)@$80c7) idx45-61 落本地 14 handler + W3 已证例程 rts 残尾 5 枚=19 例程；W1 [8c86,8d1b)/W2 [8d91,8f51) claim 零残余。
+- 入口分档：9 例程=80ad 直入实测($8D91 1758/565×、$8C86 1932×、$8E6D 289×、$8DEE 144×、$8F05 127×、$8E4C 165×、$8ED5 104×、$8E90 8×、$8D0E 26×)；5 例程=TBL 表对 raw($8CFA/$8DC2/$8E14/$8E32/$8ED8 状态码门控证据式)。
+- 勘正三处 da65 错位解码锚：$8DEE/$8E32/$8E90 才是真入口(原锚 $8DF9/$8E39/$8E97)。$8F05 stride-2 表基 $8F27/$8F35 与本体尾代码字节重叠(原作者 trick)，实测仅槽 $bf,X=2→$8F47/$8F4A；VEC-8F2B+TBL-80CA+9 记录岛 11 表窗入 STATIC-DATA。
+- 换态族尾 `lda #$NN; jsr $A370`：$A370 与 TBL-$A390 未证入 b71 候选；$C006=bank14 跳转表项 phys$1c006→已证 $FC20。
+- 闸门全绿：stage1 524280/0、IDIOM **2715**、cyc 74451263、compile_diff 600、bundle 27440507B(文件字节口径同 b69)、smoke 685 双跑、五带 10×PASS(plain 5×0px)、span 基线 4。
 
 ### 69 批（666/18，DEBT 5136→**5073**，净新划 63 块/151 条）
 - bank6 B 窗 log$8B56-$8ED2：TBL-884D 远端落本地页 17 例程入 scriptcmd(51→68)；17 段零缝隙，b68+b69 拼合 log$8800-$8ED2 整段闭环。

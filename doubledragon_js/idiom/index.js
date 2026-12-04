@@ -20,4 +20,5 @@ module.exports = [
   require("./scenemode.js"),
   require("./attract.js"),
   require("./scriptcmd.js"),
+  require("./statesvc.js"),
 ];

@@ -1483,4 +1483,47 @@
 #   PROVEN boss_advance_8e11                          $8E11    phys$18e11         idiom/scriptcmd.js
 #   PROVEN hold_timer_8e60                            $8E60    phys$18e60         idiom/scriptcmd.js
 #   PROVEN mode4_gate_8e86                            $8E86    phys$18e86         idiom/scriptcmd.js
-DEBT REMAINING 5073-blocks PENDING-G2   # 已划掉 666 例程 + 422 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块；五十六批 2 表；五十七批为例程批无表；五十八批 5 表/数据段；五十九批 4 数据段；六十批为例程批无表；六十一批 1 表(TC28 含 da65 误析块 1)；六十二批为例程批无表；六十三批 3 表(EC28 含 da65 误析块 3/EC64/E885 含误析块 1)；六十四批 1 表(FBA7 含 da65 误析块 2)；六十五批 5 表/数据段(E0FD/E120/E2FA 含误析块 1/E388/STR-F800 含误析块 4，新划 12 块，R* 已划块不重复；；六十六批 10 表(TBL-9410/9430 含误析块 1/9487/94E4/954B/959B/959E 含误析块 1/9845/9859/986B 含误析块 1，新划 3 块，R* L9488/L9560/L9845/L985A/L987E/L98A4 登记不重复；六十七批 3 表(8F6D 含误析块 1/8FA5/902F，新划 1 块，R* L902F 登记不重复；六十八批 1 表(884D 含误析块 19 条，新划 1 块；另勘正 b61 TC28/b63/b64 双划 4 块回冲 5740→5744；b58 VF3D7/VF47D/VF568/PF710 与 b59 VF162/VF172/VF2E5 窗口同 R* L 条目重叠——b59 数据段 5 块窗口内 4 块全属 R* 已划、b58 表段疑同——因 b58/59 未逐块列账且 DEBT 系 da65 label-block 粒度(10272)与 blocks.json(12338)不同，无法块级复算，存疑待审暂不动账)，见上)（entities 330 + timing 16 + sprites 7 + math 4 + tables 3 + banking 25 + input 10 + ppu 36 + camera 20 + conditions 5 + interrupts 16 + attrstream 26 + cmdstream 22 + hudstream 25 + recordbuf 10 + scenemode 25 + attract 18 + scriptcmd 68，见上；分组按模块实测）
+# ---- 七十批 PROVEN（bank4 log$8000-$9FFF(phys$08000-0x09fff) 槽状态机：
+#   TBL-$80CA idx45-61 handler 14 例程+W3 rts 尾 5 例程=19 例程入新域 statesvc，
+#   净新划 171 块/236 指令，DEBT 5073→4902。W1 [8c86,8d1b) W2 [8d91,8f51)
+#   claim 复算零残余。$80AD 已证派发器 jmpi($29)@log$80c7（全库同形仅 3 处：
+#   $80C7/$9EC8(bank4)/$A87D(bank5)）。入口证据：predprobe 实测 80ad 直入
+#   $8D91 1758/565×、$8C86 1932×、$8E6D 289×、$8DEE 144×、$8F05 127×、$8E4C
+#   79/86×、$8ED5 26/78×、$8E90 8×、$8D0E 26×(+本批 $8ED5 静态 jmp)；
+#   $8CFA/$8DC2/$8E14/$8E32/$8ED8=TBL 表对 raw 证据式(状态码门控，沿 b69 惯例)。
+#   $8DEE/$8E32/$8E90 真入口勘正 da65 锚 $8DF9/$8E39/$8E97 错位解码；
+#   $8E4C 尾 jmp 已证 $9FBF。共享 helper 引用：已证 $A026/$9DE5/$9E38/$9DFD/
+#   $9F98/$9FBF；未证注记 $A370(TBL-$A390 换态器，b71 候选)/$C006(=bank14
+#   跳转表项 phys$1c006 4c 20 fc→已证 $FC20)。rts 尾 5 块=已证 coord/stream
+#   例程(entities)刻意止于 rts 前留下的单指令残账闭环，入口=前驱落穿实测。----
+#   PROVEN slot_stream_arm_8c86                       $8C86    phys$08c86         idiom/statesvc.js
+#   PROVEN state11_relay_8cfa                         $8CFA    phys$08cfa         idiom/statesvc.js
+#   PROVEN state12_relay_8d0e                         $8D0E    phys$08d0e         idiom/statesvc.js
+#   PROVEN state15_init_8d91                          $8D91    phys$08d91         idiom/statesvc.js
+#   PROVEN state16_relay_flip_8dc2                    $8DC2    phys$08dc2         idiom/statesvc.js
+#   PROVEN state19_stream_8dee                        $8DEE    phys$08dee         idiom/statesvc.js
+#   PROVEN state17_relay_8e14                         $8E14    phys$08e14         idiom/statesvc.js
+#   PROVEN state18_gate_8e32                          $8E32    phys$08e32         idiom/statesvc.js
+#   PROVEN knockback_state19_8e4c                     $8E4C    phys$08e4c         idiom/statesvc.js
+#   PROVEN state1a_relay_snd_8e6d                     $8E6D    phys$08e6d         idiom/statesvc.js
+#   PROVEN state18_drain_8e90                         $8E90    phys$08e90         idiom/statesvc.js
+#   PROVEN jmp_state12_8ed5                           $8ED5    phys$08ed5         idiom/statesvc.js
+#   PROVEN state1b_relay_flip_8ed8                    $8ED8    phys$08ed8         idiom/statesvc.js
+#   PROVEN stream_pair_select_8f05                    $8F05    phys$08f05         idiom/statesvc.js
+#   PROVEN rts_tail_9f49                              $9F49    phys$09f49         idiom/statesvc.js
+#   PROVEN rts_tail_9f63                              $9F63    phys$09f63         idiom/statesvc.js
+#   PROVEN rts_tail_9f7d                              $9F7D    phys$09f7d         idiom/statesvc.js
+#   PROVEN rts_tail_9f97                              $9F97    phys$09f97         idiom/statesvc.js
+#   PROVEN rts_tail_9fbe                              $9FBE    phys$09fbe         idiom/statesvc.js
+#   STATIC-DATA TBL-80CA     TBL      phys$080ca win$80ca 134B 0W    状态派发向量对表 67 对[已证 $80AD lda $80CA,Y/$80CB,Y→$29:$2A，jmpi@$80c7；idx45-61 本批 handler，idx0-44/62-66 归 b71+；含 da65 误析块 80cb(24 条)/8114(18 条)/8131(4 条)]
+#   STATIC-DATA REC-8CD7     REC      phys$08cd7 win$8cd7 35B 0W    状态流记录：$8CE3/$8CE7 双指针落点(读点=$8C86 体内 sta $29/$2a)+TBL-8CEB 偏移表 12B@$8CEB(读点 lda $8CEB,Y@$8cc2，Y=$0422)+尾 3×00；含 da65 误析块 8ceb(7 条)
+#   STATIC-DATA REC-8D07     REC      phys$08d07 win$8d07 7B  0W    状态流记录岛(未证 $A370 TBL-$A390 记录基经已证 $9F98 流引擎消费)
+#   STATIC-DATA REC-8DBB     REC      phys$08dbb win$8dbb 7B  0W    状态流记录岛(同上)
+#   STATIC-DATA REC-8DE3     REC      phys$08de3 win$8de3 11B 0W    状态流记录岛(同上；含 da65 误析块 8de3(4 条)，$8DEE 真入口勘正)
+#   STATIC-DATA REC-8E21     REC      phys$08e21 win$8e21 17B 0W    状态流记录岛(同上；$8E32 真入口勘正)
+#   STATIC-DATA REC-8E45     REC      phys$08e45 win$8e45 7B  0W    状态流记录岛(同上)
+#   STATIC-DATA REC-8E68     REC      phys$08e68 win$8e68 5B  0W    状态流记录岛(同上；含 da65 误析块 8e68(3 条))
+#   STATIC-DATA REC-8E7F     REC      phys$08e7f win$8e7f 17B 0W    状态流记录岛(同上；$8E90 真入口勘正，含 da65 误析块 8e88(4 条))
+#   STATIC-DATA REC-8EFE     REC      phys$08efe win$8efe 7B  0W    状态流记录岛(同上)
+#   STATIC-DATA VEC-8F2B     VEC      phys$08f2b win$8f2b 38B 0W    stride-2 向量/记录对($8F05 体以 $8F27/$8F35 为索引基——表基与原语尾代码字节重叠的原作者 trick；实测仅槽 $bf,X=2→Y=4 取 $8F47/$8F4A)+记录岛；含 da65 误析块 8f35/8f36(各 1 条)
+DEBT REMAINING 4902-blocks PENDING-G2   # 已划掉 685 例程 + 433 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块；五十六批 2 表；五十七批为例程批无表；五十八批 5 表/数据段；五十九批 4 数据段；六十批为例程批无表；六十一批 1 表(TC28 含 da65 误析块 1)；六十二批为例程批无表；六十三批 3 表(EC28 含 da65 误析块 3/EC64/E885 含误析块 1)；六十四批 1 表(FBA7 含 da65 误析块 2)；六十五批 5 表/数据段(E0FD/E120/E2FA 含误析块 1/E388/STR-F800 含误析块 4，新划 12 块，R* 已划块不重复；；六十六批 10 表(TBL-9410/9430 含误析块 1/9487/94E4/954B/959B/959E 含误析块 1/9845/9859/986B 含误析块 1，新划 3 块，R* L9488/L9560/L9845/L985A/L987E/L98A4 登记不重复；七十批 11 表/数据段(TBL-80CA+9 记录岛+VEC-8F2B，新划误析块 12)；六十七批 3 表(8F6D 含误析块 1/8FA5/902F，新划 1 块，R* L902F 登记不重复；六十八批 1 表(884D 含误析块 19 条，新划 1 块；另勘正 b61 TC28/b63/b64 双划 4 块回冲 5740→5744；b58 VF3D7/VF47D/VF568/PF710 与 b59 VF162/VF172/VF2E5 窗口同 R* L 条目重叠——b59 数据段 5 块窗口内 4 块全属 R* 已划、b58 表段疑同——因 b58/59 未逐块列账且 DEBT 系 da65 label-block 粒度(10272)与 blocks.json(12338)不同，无法块级复算，存疑待审暂不动账)，见上)（entities 330 + timing 16 + sprites 7 + math 4 + tables 3 + banking 25 + input 10 + ppu 36 + camera 20 + conditions 5 + interrupts 16 + attrstream 26 + cmdstream 22 + hudstream 25 + recordbuf 10 + scenemode 25 + attract 18 + scriptcmd 68 + statesvc 19，见上；分组按模块实测）
