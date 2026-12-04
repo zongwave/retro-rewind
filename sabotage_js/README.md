@@ -69,7 +69,7 @@ docs/                   可行性报告、内存布局、例程目录与截图
 - **数据层**：冷启动 `$42BC` 截取 5,633 个非代码字节；`--compiled --data` 跑 20,000 帧
   仍 0 mismatch，证明不依赖 ROM 镜像也能从冷启动状态完整运行。
 
-## 已知边界与待办
+## 完成度与验收口径
 
 - 并集覆盖已达 100%：`fuzz20k` + `immortal60k` + `hardland` + `bombhit` +
   `sabotage` + `sabotage_jumpdown` + `selfdestruct` + `paddles` + `flier` 九条带；
