@@ -716459,6 +716459,28 @@ const bcd_digit_add_be5e = {
       + "数据区不入。入口=JSR $be03/$be0f/$bebd（均在已证 bcd6_add_packed_bdfb span 内）。",
 };
 
+/* b86 bank7 记录寻址辅助对($C8AD/$C997)：camera/recordbuf/cmdstream 已证调用方
+ * 共用的 10 字节记录定址族。 */
+const record_index_guard_c8ad = {
+  name: "record_index_guard_c8ad",
+  entryPhys: 0x1c8ad,
+  spans: [[0x1c8ad, 0x1c8fb]],
+  doc: "压 Y/A/$19/$1A/$29:$2C；JSR 已证 div_preamble_c8fe→div16_by_240（除 $2B:$2C"
+      + "/240，A=商低=记录号）；$19=A<<2 弹回 $29:$2C 后 $19+=$002A→Y；$06:$07="
+      + "$c933[$0022<<1]（记录基表，数据随 math div16 span 尾）；$13=($06),X；A=$13"
+      + " JSR record_ptr_c997；PLA 恢复 $19/$1A 落穿已证 restore_tail_c8fb。入口="
+      + "JSR 静态站 $c081/$c1e8/$c2b7/$c453/$c53c（含 camera/recordbuf 已证例程）。",
+};
+const record_ptr_c997 = {
+  name: "record_ptr_c997",
+  entryPhys: 0x1c997,
+  spans: [[0x1c997, 0x1c9d8]],
+  doc: "10 字节记录定址：$29:$2A = $C9D8 + A×10（A<<1 与 ×8 相加再进位，$2b:$2c 暂存"
+      + "还原）；调用后 ($29),y 逐字节读记录。入口=JSR $c8f2(record_index_guard_c8ad 内)"
+      + "+JSR $cd3c(已证 cmd_script_exec_cd20 内)。span 尾 $c9d8 起为 10B 记录表数据"
+      + "（LC9DB 已账，其余随后续批）。",
+};
+
 // —— $DFAD-$E0FC 流窗口钳位族（phys$1dfxx-$1e0xx，$E000 BRK 为不可达死字节）——
 // $DFAD：装 $00D0-$00D3→$2D..$30，JSR $E0C4 建窗；JSR $E059 比较，C=0 →
 // 换装 $00D4-$00D7 重试；再 JSR $E059/$DFEB，RTS。
@@ -719075,7 +719097,8 @@ module.exports = makeDomain("entities",
    nested_dispatch_b08a, nested_dispatch_offset_b096, facing_store_pos_b0ab,
    facing_store_neg_b0be, facing_delta_pair_b0c9, state_if_negative_b0ee,
    facing_bump_80_b0ff, substream_word_call_b10f, stream_advance_tail_b139,
-   hit_target_gate_b14b, bcd6_add_packed_bdfb, bcd_record_latch_be29, bcd_digit_add_be5e],
+   hit_target_gate_b14b, bcd6_add_packed_bdfb, bcd_record_latch_be29, bcd_digit_add_be5e,
+   record_index_guard_c8ad, record_ptr_c997],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -719440,6 +719463,8 @@ module.exports = makeDomain("entities",
     0x0bdfb: makeShell(()=>D.gen[0x0bdfb], 0x0bdfb, bcd6_add_packed_bdfb.spans, "__idio_0bdfb"),
     0x0be29: makeShell(()=>D.gen[0x0be29], 0x0be29, bcd_record_latch_be29.spans, "__idio_0be29"),
     0x0be5e: makeShell(()=>D.gen[0x0be5e], 0x0be5e, bcd_digit_add_be5e.spans, "__idio_0be5e"),
+    0x1c8ad: makeShell(()=>D.gen[0x1c8ad], 0x1c8ad, record_index_guard_c8ad.spans, "__idio_1c8ad"),
+    0x1c997: makeShell(()=>D.gen[0x1c997], 0x1c997, record_ptr_c997.spans, "__idio_1c997"),
   });
 const D=module.exports;
 
@@ -719814,8 +719839,10 @@ const rot24_left_by_y = {
 const div16_by_240 = {
   name: "div16_by_240",
   entryPhys: 0x1c906,
-  spans: [[0x1c906, 0x1c934]],
-  doc: "9 轮移位相减长除 /240：余数留 $2C，商在 $04/$05，A=商低字节。",
+  spans: [[0x1c906, 0x1c997]],
+  doc: "9 轮移位相减长除 /240：余数留 $2C，商在 $04/$05，A=商低字节。b86 span 延长"
+      + " [c934,c997) 吞 $c933 记录基指针表（先例 TBL-9383；LC934/LC986"
+      + " STATIC-DATA 窗沿例注记不重复划账，同 b75 REC 重叠窗先例）。",
 };
 
 // $C8FE：div16_by_240 的另一入口前奏（$C8FB 恢复尾的前驱族）：

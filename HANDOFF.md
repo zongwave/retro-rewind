@@ -14,13 +14,13 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-04 第八十五批后）
-- **815 例程/19 域**，DEBT **3598**（③通道累计划账 419 后；execun/cold 细分待下次 static_reach 刷新）。
+## 1. 现状（2026-12-04 第八十六批后）
+- **817 例程/19 域**，DEBT **3543**（③通道累计划账 419 后；execun/cold 细分待下次 static_reach 刷新）。
   覆盖 h41（51 批后复测）并集 **99.19%**，单带 fz 97.65/scr 98.01/boot 99.36/lg 99.37/fzl 99.47——
   ①覆盖线 ≥99% 已过线并保持；未覆盖 426.3 万(h41)，其中 $FCE1 自旋 246.7 万永久否决 ⇒ 可达天花板 99.66%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
   热区质量散布无单点巨头($FCE1 自旋 127.7 万永久否决)；未覆盖段与候选以「热榜勘正」节为准。
-- 分组：entities 361/scriptcmd 68/statesvc 117/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 25/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 8/tables 3。
+- 分组：entities 363/scriptcmd 68/statesvc 117/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 25/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 8/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(19 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/retro-rewind@main（2026-12-04 由 rom-rewind 改名，GitHub 重定向期内旧 URL 亦可达；SSH push 后 ls-remote 校验）。
@@ -71,6 +71,18 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
   AudioContext.currentTime 驱动步进，否则音画必然漂。
 - 复测脚本 /tmp/v60/pace_page3.js（puppeteer，读 window.__pace）、
   /tmp/v60/pace_sim.js（合成时钟），依赖 repo 外 ../_tools/headless，未入库。
+
+### 86 批（817/19，DEBT 3598→**3543**，净新划 55 块/84 条）
+- bank7 记录寻址辅助对：record_index_guard_c8ad(压栈保护+div16_by_240 取记录号+
+  $c933 表读 $13+JSR 定址，入口=5 个 JSR 静态站，调用方 camera/recordbuf 全已证)、
+  record_ptr_c997($29:$2A=$C9D8+A×10，10B 记录定址，入口 JSR $c8f2/$cd3c 在已证
+  例程内)；div16_by_240 span 延长 [c934,c997) 吞 $c933 记录基指针表(LC934/LC986
+  重叠沿 b75 注记先例)。
+- 勘正：bank7 phys 必带 0x1 前缀($1c8ad=lo$C8AD)——本批勘察初期用裸 $c8ad 读成
+  bank2 镜像数据区，差点误判"乱析区"；warm/predprobe 的 phys 口径复验一致。
+- b87 候选：bank2 残点 $8542-$858C 簇(热 319-637，lda $43,X 状态族，入口待 predprobe)、
+  $823F rts(热 2604)/$825C-$827A/$836F/$83EA/$9EE6/$A05F 散点；bank7 $D881(入口
+  RTS 落点仅 2 次/带，冷)/$DB5F(静态无站)；bank5 warm 23/bank6 13 块。
 
 ### 85 批（815/19，DEBT 3919→**3598**，净新划 321 块/452 条）
 - bank2 属性流向量 handler 族 25 例程（entities）：$AE66 派发器(attr_vector_jmpi
