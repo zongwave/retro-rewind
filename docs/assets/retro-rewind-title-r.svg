@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="480" height="440" viewBox="0 0 240 220">
-  <!-- "R" — same glyph as the icon's left dial letter: round-cap stroke, orange #f2a33c -->
-  <g transform="translate(62,22) scale(1.5)" fill="none" stroke="#f2a33c" stroke-width="22" stroke-linecap="round">
-    <line x1="12" y1="10" x2="12" y2="110"/>
-    <path d="M12 10 H52 A23 23 0 0 1 52 56 H12"/>
-    <line x1="44" y1="56" x2="88" y2="110"/>
-  </g>
-</svg>
