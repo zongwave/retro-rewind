@@ -434,6 +434,87 @@ const slot_snd_statee2_8c63 = {
       + "(#$38)；LDA #$0E JSR 已证 $A370；RTS。入口=TBL idx44 表对 raw。",
 };
 
+/* b79 扩窗：bank4 log$90AA-$9385(phys$090aa-0x09385) TBL-$80CA idx67-78
+ * (raw 表项 k75-k86，k=idx+8)——状态机族后半段。全 PRG 无 JSR/JMP 静态站点；
+ * predprobe(20000f)：$80AD→$9247 84×/$9321 4×(fuzz_long)，余窗 0 前驱=冷态，
+ * 冷点入口=TBL 表对 raw(沿 b73 惯例)。表 k128+ 项经 $80AD 不可达(Y<256)。 */
+const state1f_relay_90aa = {
+  name: "state1f_relay_90aa", entryPhys: 0x090aa, spans: [[0x090aa, 0x090b7]],
+  doc: "TBL-$80CA idx67(k75) handler(换态 $1F 中继)：$43,x 非负支 JSR 已证 $A026；"
+      + "LDA #$1F JSR 未证 $A370(换态注记)；RTS。岛 [90b7,90c1)=TBL-A390 state $1F "
+      + "prog(b75 记『岛在窗外=b76』自此销账)。入口=TBL 表对 raw。",
+};
+const state4c_crawl_90c1 = {
+  name: "state4c_crawl_90c1", entryPhys: 0x090c1, spans: [[0x090c1, 0x09115]],
+  doc: "TBL-$80CA idx68(k76) handler(爬行位移)：$43,x 非负支 JSR 已证 $A026+$4a,x|="
+      + "$02；$55,x==0 → Y=$5c,x 读 TBL-9122 lo(高字节 #$00)，$0063,x 负支取补，16 位"
+      + "加到 $77,x:$80,x；换态 #$20 JSR 未证 $A370+JSR 已证 $9E38；$43,x==0 → $4a,x&"
+      + "=$FD；RTS。入口=TBL 表对 raw。",
+};
+const stream_dual_load_9129 = {
+  name: "stream_dual_load_9129", entryPhys: 0x09129, spans: [[0x09129, 0x0914f]],
+  doc: "TBL-$80CA idx69(k77) handler(双流装载)：$43,x 非负支 JSR 已证 $A026；Y=$bf,x"
+      + "<<1 → $29:$2A=TBL-914F[Y]、$2B:$2C=TBL-9159[Y]；JSR 已证 $9F98+$9DE5；RTS。"
+      + "入口=TBL 表对 raw。",
+};
+const state21_relay_9170 = {
+  name: "state21_relay_9170", entryPhys: 0x09170, spans: [[0x09170, 0x0917d]],
+  doc: "TBL-$80CA idx70(k78) handler(换态 $21 中继)：guard→JSR 已证 $A026；A=#$21 JSR "
+      + "未证 $A370；RTS。入口=TBL 表对 raw。",
+};
+const state22_shift14_9182 = {
+  name: "state22_shift14_9182", entryPhys: 0x09182, spans: [[0x09182, 0x091bf]],
+  doc: "TBL-$80CA idx71(k79) handler(换态 $22+位移 $14)：guard→JSR 已证 $A026；A=#$22 "
+      + "JSR 未证 $A370；$c7,x&$7F==$10∧$55,x==$08 → $0063,x 负支 $77,x:$80,x−=$14，"
+      + "非负支 +=$14；RTS。入口=TBL 表对 raw。",
+};
+const state23_callpair_91c4 = {
+  name: "state23_callpair_91c4", entryPhys: 0x091c4, spans: [[0x091c4, 0x091ef]],
+  doc: "TBL-$80CA idx72(k80) handler(装载+伙伴呼叫)：guard→JSR 已证 $A026+$0316,x=#$05"
+      + "+$0325,x=#$09+$4a,x|=$80+JSR 已证 $C006(#$37)；A=#$23 JSR 已证 $9FBF"
+      + "(triple_jsr)；X=$19、Y=$0454,X、JSR 已证 $A359；RTS。入口=TBL 表对 raw。",
+};
+const state24_tailjmp_91fa = {
+  name: "state24_tailjmp_91fa", entryPhys: 0x091fa, spans: [[0x091fa, 0x09214]],
+  doc: "TBL-$80CA idx73(k81) handler(装载+尾跳)：guard→JSR 已证 $A026+$0316,x=$0325,x="
+      + "#$05+$4a,x|=$80；A=#$24 JMP 已证 $9FBF(尾跳式)。入口=TBL 表对 raw。",
+};
+const state25_init_921f = {
+  name: "state25_init_921f", entryPhys: 0x0921f, spans: [[0x0921f, 0x09240]],
+  doc: "TBL-$80CA idx74(k82) handler(装态 $25 初始化)：guard→JSR 已证 $A026+$0316,x="
+      + "#$08；A=#$25 JSR 未证 $A370+JSR 已证 $9E38；$5c,x>$04 钳为 #$04；RTS。入口="
+      + "TBL 表对 raw。",
+};
+const state06_watch_9247 = {
+  name: "state06_watch_9247", entryPhys: 0x09247, spans: [[0x09247, 0x0925b]],
+  doc: "TBL-$80CA idx75(k83) handler($0316 清零+$c7=#$06)：guard→JSR 已证 $A026+$0316,"
+      + "x=#$00+$c7,x=#$06；尾 JSR 已证 $9DE5；RTS。入口=$80AD 实测直入 $9247 84×"
+      + "(fuzz_long 20000f)。",
+};
+const state26_walk16_925b = {
+  name: "state26_walk16_925b", entryPhys: 0x0925b, spans: [[0x0925b, 0x0929d]],
+  doc: "TBL-$80CA idx76(k84) handler(16 位行走)：guard→JSR 已证 $A026；$55,x!=0 直落换"
+      + "态；$55,x==0 → Y=$5c,x<<1 读 TBL-92B0 16 位对，$0063,x 负支取补加到 $77,x:$80,"
+      + "x；A=#$26 JSR 未证 $A370；RTS。入口=TBL 表对 raw。",
+};
+const partner_reset_92c4 = {
+  name: "partner_reset_92c4", entryPhys: 0x092c4, spans: [[0x092c4, 0x09318]],
+  doc: "TBL-$80CA idx77(k85) handler(连体伙伴复位)：guard→JSR 已证 $A026；$55,x==$04∧"
+      + "$c7,x&$7F==$11 → Y=$044a,x&$7F、JSR 已证 $A34C 取伙伴槽、伙伴 $004a,Y&=$DF、"
+      + "$044a,Y=#$02、伙伴 $0043,Y=#$68、$29:$2A=#$0010($0063,x 负→#$F0)、JSR 已证 "
+      + "$9FD9、伙伴 $030f,Y+=$80；A=#$27 JSR 未证 $A370；RTS。入口=TBL 表对 raw。",
+};
+const state28_partnerlock_9321 = {
+  name: "state28_partnerlock_9321", entryPhys: 0x09321, spans: [[0x09321, 0x09385]],
+  doc: "TBL-$80CA idx78(k86) handler(连体锁定+$7f 冻结)：$43,x 负支直落倒计时；Y=$044a,"
+      + "x&$7F，伙伴 $0043,Y 非负→RTS 早退；guard→JSR 已证 $A026+$0316,x=0+$044a,x|="
+      + "$80；$0446,x=伙伴 $00bf,Y；伙伴 $0043,Y=$00c7,Y=#$7F、$004a,Y|=$02；$c7,x="
+      + "#$23、$55,x=#$04、伙伴 $03e7,Y=$03c8,Y=0；A=TBL-9383[X](2 项自读表[9383,9385)"
+      + " 藏 span 尾，沿 VEC-8F2B 字节重叠先例) tax；A=#$02 JSR 已证 $A338；dec $55,x "
+      + "归零→$43,x=#$57+$c7,x=#$24；尾 JSR 已证 $9DE5；RTS。入口=$80AD 实测直入 "
+      + "$9321 4×(fuzz_long 20000f)。",
+};
+
 module.exports = makeDomain("statesvc",
   [slot_stream_arm_8c86, state11_relay_8cfa, state12_relay_8d0e,
    state15_init_8d91, state16_relay_flip_8dc2, state19_stream_8dee,
@@ -456,7 +537,11 @@ module.exports = makeDomain("statesvc",
    pose7_clear_89e0, state8_watch39_8a06, partner_load_a22b,
    slot_reset_motion_8a51, slot_service_main_8a5d, slot_anim_watch_8b31,
    slot_snd_statec_8b89, slot_snd_statee_8bfe, slot_stateb_clear_8c49,
-   slot_snd_statee2_8c63, slot_state49_8bdf],
+   slot_snd_statee2_8c63, slot_state49_8bdf,
+   state1f_relay_90aa, state4c_crawl_90c1, stream_dual_load_9129,
+   state21_relay_9170, state22_shift14_9182, state23_callpair_91c4,
+   state24_tailjmp_91fa, state25_init_921f, state06_watch_9247,
+   state26_walk16_925b, partner_reset_92c4, state28_partnerlock_9321],
   {
     0x08c86: makeShell(()=>R.gen[0x08c86], 0x08c86, slot_stream_arm_8c86.spans, "__idio_08c86"),
     0x08cfa: makeShell(()=>R.gen[0x08cfa], 0x08cfa, state11_relay_8cfa.spans, "__idio_08cfa"),
@@ -521,6 +606,18 @@ module.exports = makeDomain("statesvc",
     0x08c49: makeShell(()=>R.gen[0x08c49], 0x08c49, slot_stateb_clear_8c49.spans, "__idio_08c49"),
     0x08c63: makeShell(()=>R.gen[0x08c63], 0x08c63, slot_snd_statee2_8c63.spans, "__idio_08c63"),
     0x08bdf: makeShell(()=>R.gen[0x08bdf], 0x08bdf, slot_state49_8bdf.spans, "__idio_08bdf"),
+    0x090aa: makeShell(()=>R.gen[0x090aa], 0x090aa, state1f_relay_90aa.spans, "__idio_090aa"),
+    0x090c1: makeShell(()=>R.gen[0x090c1], 0x090c1, state4c_crawl_90c1.spans, "__idio_090c1"),
+    0x09129: makeShell(()=>R.gen[0x09129], 0x09129, stream_dual_load_9129.spans, "__idio_09129"),
+    0x09170: makeShell(()=>R.gen[0x09170], 0x09170, state21_relay_9170.spans, "__idio_09170"),
+    0x09182: makeShell(()=>R.gen[0x09182], 0x09182, state22_shift14_9182.spans, "__idio_09182"),
+    0x091c4: makeShell(()=>R.gen[0x091c4], 0x091c4, state23_callpair_91c4.spans, "__idio_091c4"),
+    0x091fa: makeShell(()=>R.gen[0x091fa], 0x091fa, state24_tailjmp_91fa.spans, "__idio_091fa"),
+    0x0921f: makeShell(()=>R.gen[0x0921f], 0x0921f, state25_init_921f.spans, "__idio_0921f"),
+    0x09247: makeShell(()=>R.gen[0x09247], 0x09247, state06_watch_9247.spans, "__idio_09247"),
+    0x0925b: makeShell(()=>R.gen[0x0925b], 0x0925b, state26_walk16_925b.spans, "__idio_0925b"),
+    0x092c4: makeShell(()=>R.gen[0x092c4], 0x092c4, partner_reset_92c4.spans, "__idio_092c4"),
+    0x09321: makeShell(()=>R.gen[0x09321], 0x09321, state28_partnerlock_9321.spans, "__idio_09321"),
     0x0a22b: makeShell(()=>R.gen[0x0a22b], 0x0a22b, partner_load_a22b.spans, "__idio_0a22b"),
   });
 const R=module.exports;
