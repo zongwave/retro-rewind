@@ -27,6 +27,21 @@
 - The text-mode title screen was unaffected (it already used the standard text
   row formula).
 
+## 2026-12-04 game clock
+
+- The web runtime originally ran one main-loop iteration per rAF (60 Hz), which
+  made the game ~2.8× too fast. The original loop has no vblank sync; it runs as
+  fast as the 6502 allows.
+- Measured from the golden trace: 954,972,252 cycles / 20,000 frames =
+  **47,749 cycles/frame** (≈21.4 fps at 1.023 MHz), varying 41k–51k with the
+  number of active entities.
+- `web/main.js` now advances a cycle clock at `CPU_HZ = 1,023,000` and runs a
+  main-loop iteration only when `cpu.accesses` catches up. Catch-up is clamped
+  to 100 ms / 120k cycles so a backgrounded tab cannot fast-forward.
+- Verified in headless Chromium: the machine advances ~1.02 MHz of CPU cycles per
+  wall-clock second (interactive and demo modes), i.e. the original speed.
+- `?debug` exposes `window.__sabotage.stats()` → `{frames, cycles, waiting}`.
+
 ## Verified Results
 
 - Golden oracle: apple2js CPU + RAM + Apple2IO, headless, no video renderer.

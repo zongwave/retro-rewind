@@ -14,6 +14,9 @@ const MAIN = 0x40b4;
 const KEYLOOP = 0x4044;
 const W = 280;
 const H = 192;
+const CPU_HZ = 1023000;        // Apple II 6502 clock
+const MAX_FRAME_MS = 100;      // clamp catch-up after tab switches
+const MAX_LAG_CYCLES = 120000; // never simulate more than ~2.5 frames behind
 
 const COL = {
   black: [0, 0, 0],
@@ -166,8 +169,32 @@ function boot() {
     m.buttonDown(0, fire);
   }
 
-  function frame() {
+  let lastTs = 0;
+  let clockCycles = m.cpu.accesses;
+  let frameCount = 0;
+
+  if (typeof window !== "undefined" && location.search.indexOf("debug") >= 0) {
+    window.__sabotage = {
+      stats: () => ({ frames: frameCount, cycles: m.cpu.accesses, waiting }),
+    };
+  }
+
+  /* The original main loop is not a 60 Hz vblank loop: it takes ~47.7k CPU
+   * cycles per iteration (≈21.4 fps at 1.023 MHz). Advance the machine by
+   * wall-clock cycles instead of one iteration per rAF, so the port keeps the
+   * game's designed speed. */
+  function frame(ts) {
+    if (!lastTs) {
+      lastTs = ts;
+      clockCycles = m.cpu.accesses;
+      requestAnimationFrame(frame);
+      return;
+    }
+    const elapsed = Math.min(MAX_FRAME_MS, Math.max(0, ts - lastTs));
+    lastTs = ts;
+
     if (waiting) {
+      clockCycles = m.cpu.accesses;
       render(m, ctx, img);
       if (DEMO) startRequested = true;
       if (startRequested) {
@@ -177,22 +204,32 @@ function boot() {
         waiting = false;
         runFrame();
         if (startKeyDown) { m.keyUp(); startKeyDown = false; }
+        clockCycles = m.cpu.accesses;
         status.textContent = "D/F or mouse: aim   SPACE: fire   R: reset";
       }
       requestAnimationFrame(frame);
       return;
     }
-    if (DEMO) {
-      paddle = 0.5 + 0.35 * Math.sin(demoFrame / 40);
-      fire = (demoFrame % 18) < 2;
-      demoFrame++;
+
+    clockCycles += (elapsed * CPU_HZ) / 1000;
+    if (clockCycles > m.cpu.accesses + MAX_LAG_CYCLES) {
+      clockCycles = m.cpu.accesses + MAX_LAG_CYCLES;
     }
-    applyInput();
-    const pc = runFrame();
-    render(m, ctx, img);
-    if (pc === KEYLOOP) {
-      waiting = true;
-      status.textContent = "GAME OVER - press any key / click to play again";
+    if (m.cpu.accesses < clockCycles) {
+      if (DEMO) {
+        paddle = 0.5 + 0.35 * Math.sin(demoFrame / 40);
+        fire = (demoFrame % 18) < 2;
+        demoFrame++;
+      }
+      applyInput();
+      const pc = runFrame();
+      frameCount++;
+      render(m, ctx, img);
+      if (pc === KEYLOOP) {
+        waiting = true;
+        clockCycles = m.cpu.accesses;
+        status.textContent = "GAME OVER - press any key / click to play again";
+      }
     }
     requestAnimationFrame(frame);
   }
@@ -204,6 +241,8 @@ function boot() {
     waiting = false;
     startRequested = false;
     startKeyDown = false;
+    lastTs = 0;
+    clockCycles = m.cpu.accesses;
     status.textContent = "Press any key / click to start";
   }
 
@@ -283,6 +322,8 @@ function boot() {
     return;
   }
   status.textContent = waiting ? "Press any key / click to start" : "D/F or mouse: aim   SPACE: fire   R: reset";
+  clockCycles = m.cpu.accesses;
+  lastTs = 0;
   requestAnimationFrame(frame);
 }
 
