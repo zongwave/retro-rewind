@@ -85,7 +85,7 @@ GAMES_PORT=8081 ./serve.sh start     # 换端口
 
 ```text
 doubledragon_js/    # 双截龙 II JS 复刻（workshop/ = 验证车间）
-sabotage_js/        # Apple II Sabotage（占位+评审报告）
+sabotage_js/        # Apple II Sabotage JS 复刻（可玩；workshop/ = 验证车间）
 swashbuckler_js/    # Apple II Swashbuckler（占位+取证报告）
 docs/               # 方法论与研究报告
 archive/            # 早期游戏实验（只读归档，不在主线）
