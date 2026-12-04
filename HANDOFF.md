@@ -15,12 +15,12 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
 ## 1. 现状（2026-12-04 第七十批后）
-- **696 例程/19 域**，DEBT **4783**（③通道累计划账 418 后；execun/cold 细分待下次 static_reach 刷新）。
+- **699 例程/19 域**，DEBT **4761**（③通道累计划账 418 后；execun/cold 细分待下次 static_reach 刷新）。
   覆盖 h41（51 批后复测）并集 **99.19%**，单带 fz 97.65/scr 98.01/boot 99.36/lg 99.37/fzl 99.47——
   ①覆盖线 ≥99% 已过线并保持；未覆盖 426.3 万(h41)，其中 $FCE1 自旋 246.7 万永久否决 ⇒ 可达天花板 99.66%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
   热区质量散布无单点巨头($FCE1 自旋 127.7 万永久否决)；未覆盖段与候选以「热榜勘正」节为准。
-- 分组：entities 331/scriptcmd 68/statesvc 28/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 25/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 8/tables 3。
+- 分组：entities 331/scriptcmd 68/statesvc 31/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 25/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 8/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(19 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/rom-rewind@main（SSH push 后 ls-remote 校验）。
@@ -50,6 +50,12 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
 - static_reach(h69)：proven 8523 块/10767 条、execun **1199/1333**、cold **2272/8835**、data 344(可划 343+HOLD 1，全属台账存量无新增)。idiom 覆盖率五带 98.1-99.6%。
 - execun 热榜 top（剔 $1fce1 永久否决点）：bank4 log$8c86-$8d1a(43块43条 heat44.5K)、bank12 $186fd-$1873d(12/17 heat39.9K，**$18739 乱析区勿入段内**)、bank5 $a289-$a38f(60/78 heat36.9K)、bank14 $c596-$c5f7(30/38 heat31.9K)、bank9 $132dd-$132f2(11/11 heat23.2K)、bank4 $8d91-$8f2a(101/102 heat21.7K)、bank4 $866b-$8835(201/206 heat17.5K)。
 - **b70 拟定**：bank4 log$8c86-$8d1a+$8d91-$8f2a+$9f49-$9fbe 三簇合一（149 块/150 条，热 66K）——预查为成排小 handler（尾部 `lda #$NN; jsr $a370` 状态机换态族，NN=11/12/13/15/16/17/18 递增），handler 间夹数据岛(误析块)；注意 b8 phys 镜像警告——bank4 与 bank6 逻辑同址镜像需按 phys 划账防撞。
+
+### 73 批（699/19，DEBT 4783→**4761**，净新划 22 块/26 条）
+- TBL-$80CA idx48/49/50 三 handler 入 statesvc(28→31)：$8D24(init18 装定+$FC20 音效+计时卸任，含 4 条非法前导，SRE 回写副作用保留)、**$8D49(state13_flip=当年引擎停止崩点 pc$8D49 正主)**、$8D80(state14_gate)。
+- 入口=TBL 表对 raw(状态码门控沿 b70；四盘 0 命中=带冷态，同族 $8D91 实测 1758×/long 佐证派发)。
+- 三岛划账=TBL-$A390 勘定逐态闭环：REC-8D1B($12 prog$8d1f/rec$8d1b) 9B、REC-8D77($13/$14 共享 rec) 9B、REC-8D8D($14 prog) 4B。
+- 闸门全绿：stage1 524280/0、IDIOM **2771**(=2759+3×4)、cyc 74451263、compile_diff 600、bundle 27449099B、smoke 699 双跑、五带 10×PASS(plain 5×0px)、span 基线 4 不变。
 
 ### 72 批（696/19，DEBT 4833→**4783**，净新划 50 块/80 条）
 - 两热榜收口跨两域：sprites+1(record_emit_c596)、entities+1(slot_classify_b2dd)；claim 复算两窗零残余、span 基线 4 不变。

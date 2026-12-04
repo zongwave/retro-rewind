@@ -1564,4 +1564,23 @@
 #   PROVEN record_emit_c596                           $C596    phys$1c596         idiom/sprites.js
 #   PROVEN slot_classify_b2dd                         $B2DD    phys$132dd         idiom/entities.js
 #   STATIC-DATA TBL-B364     TBL      phys$13364 win$3364 6B   0W    分类值→类型码表 6 项(12 14 15 16 17 1A，读点=本批已证 $B2DD lda $B364,Y；紧邻已证 pair_ready_gate_b36a 之前)
-DEBT REMAINING 4783-blocks PENDING-G2   # 已划掉 696 例程 + 436 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块；五十六批 2 表；五十七批为例程批无表；五十八批 5 表/数据段；五十九批 4 数据段；六十批为例程批无表；六十一批 1 表(TC28 含 da65 误析块 1)；六十二批为例程批无表；六十三批 3 表(EC28 含 da65 误析块 3/EC64/E885 含误析块 1)；六十四批 1 表(FBA7 含 da65 误析块 2)；六十五批 5 表/数据段(E0FD/E120/E2FA 含误析块 1/E388/STR-F800 含误析块 4，新划 12 块，R* 已划块不重复；；六十六批 10 表(TBL-9410/9430 含误析块 1/9487/94E4/954B/959B/959E 含误析块 1/9845/9859/986B 含误析块 1，新划 3 块，R* L9488/L9560/L9845/L985A/L987E/L98A4 登记不重复；七十二批 1 表(TBL-B364)；七十一批 2 表(TBL-A28A/TBL-A390，含误析块划账 5)；七十批 11 表/数据段(TBL-80CA+9 记录岛+VEC-8F2B，新划误析块 12)；六十七批 3 表(8F6D 含误析块 1/8FA5/902F，新划 1 块，R* L902F 登记不重复；六十八批 1 表(884D 含误析块 19 条，新划 1 块；另勘正 b61 TC28/b63/b64 双划 4 块回冲 5740→5744；b58 VF3D7/VF47D/VF568/PF710 与 b59 VF162/VF172/VF2E5 窗口同 R* L 条目重叠——b59 数据段 5 块窗口内 4 块全属 R* 已划、b58 表段疑同——因 b58/59 未逐块列账且 DEBT 系 da65 label-block 粒度(10272)与 blocks.json(12338)不同，无法块级复算，存疑待审暂不动账)，见上)（entities 331 + timing 16 + sprites 8 + math 4 + tables 3 + banking 25 + input 10 + ppu 36 + camera 20 + conditions 5 + interrupts 16 + attrstream 26 + cmdstream 22 + hudstream 25 + recordbuf 10 + scenemode 25 + attract 18 + scriptcmd 68 + statesvc 28，见上；分组按模块实测）
+# ---- 七十三批 PROVEN（bank4 log$8D1B-$8D90(phys$08d1b-0x08d91) TBL-$80CA
+#   idx48/49/50 三 handler 入 statesvc，净新划 22 块/26 指令，DEBT 4783→4761：
+#   $8D24(init18_snd_timer：非法前导 NOP#$B5/SRE($30),Y 有回写副作用/ORA($20,X)/
+#   ROL $a0 后装 $0316,x=0/$c7,x=#$18、JSR $C006(b70 勘正跳板→已证 $FC20)#$4D、
+#   inc $55,x 满 $06 卸任 $43,x=0、JSR 已证 $9DE5)；$8D49(state13_flip——
+#   2024-11 引擎停止崩点 pc$8D49 正主，b41 编译覆盖缺口的历史地址自此有例程：
+#   非负支 JSR 已证 $A026+清像+$bf,x==$0C 翻 $63,x；LDA #$13 JSR 已证 $A370；
+#   $5c,x==4∧$55,x==0 再翻 $63,x)；$8D80(state14_gate：$43,x 门→ROL $a0 跳位、
+#   LDA #$14 JSR $A370)。入口=TBL-$80CA idx48/49/50 表对 raw(状态码门控，沿 b70
+#   惯例；四盘 tape 0 命中=带冷态，$8D91 同族实测 80ad 直入 1758×/long 佐证派发
+#   路径)。三枚岛=TBL-$A390 勘定：state $12 prog$8d1f/rec$8d1b→REC-8D1B 9B、
+#   state $13 prog$8d7b/rec$8d77→REC-8D77 9B、state $14 prog$8d8d/rec$8d77→
+#   REC-8D8D 4B(rec 与 $13 共享)——b71 TBL-A390 表值消费链逐态闭环。----
+#   PROVEN init18_snd_timer_8d24                      $8D24    phys$08d24         idiom/statesvc.js
+#   PROVEN state13_flip_8d49                          $8D49    phys$08d49         idiom/statesvc.js
+#   PROVEN state14_gate_8d80                          $8D80    phys$08d80         idiom/statesvc.js
+#   STATIC-DATA REC-8D1B     REC      phys$08d1b win$8d1b 9B   0W    状态流记录岛(TBL-A390 state $12 prog$8d1f/rec$8d1b 双读，沿 REC-8D07 惯例)
+#   STATIC-DATA REC-8D77     REC      phys$08d77 win$8d77 9B   0W    状态流记录岛(state $13/$14 共享 rec$8d77；prog$8d7b 落本岛内)
+#   STATIC-DATA REC-8D8D     REC      phys$08d8d win$8d8d 4B   0W    状态流记录岛(state $14 prog$8d8d；岛尾即本窗止界 $8d91=已证 $8D91 入口)
+DEBT REMAINING 4761-blocks PENDING-G2   # 已划掉 699 例程 + 439 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块；五十六批 2 表；五十七批为例程批无表；五十八批 5 表/数据段；五十九批 4 数据段；六十批为例程批无表；六十一批 1 表(TC28 含 da65 误析块 1)；六十二批为例程批无表；六十三批 3 表(EC28 含 da65 误析块 3/EC64/E885 含误析块 1)；六十四批 1 表(FBA7 含 da65 误析块 2)；六十五批 5 表/数据段(E0FD/E120/E2FA 含误析块 1/E388/STR-F800 含误析块 4，新划 12 块，R* 已划块不重复；；六十六批 10 表(TBL-9410/9430 含误析块 1/9487/94E4/954B/959B/959E 含误析块 1/9845/9859/986B 含误析块 1，新划 3 块，R* L9488/L9560/L9845/L985A/L987E/L98A4 登记不重复；七十三批 3 岛(REC-8D1B/8D77/8D8D)；七十二批 1 表(TBL-B364)；七十一批 2 表(TBL-A28A/TBL-A390，含误析块划账 5)；七十批 11 表/数据段(TBL-80CA+9 记录岛+VEC-8F2B，新划误析块 12)；六十七批 3 表(8F6D 含误析块 1/8FA5/902F，新划 1 块，R* L902F 登记不重复；六十八批 1 表(884D 含误析块 19 条，新划 1 块；另勘正 b61 TC28/b63/b64 双划 4 块回冲 5740→5744；b58 VF3D7/VF47D/VF568/PF710 与 b59 VF162/VF172/VF2E5 窗口同 R* L 条目重叠——b59 数据段 5 块窗口内 4 块全属 R* 已划、b58 表段疑同——因 b58/59 未逐块列账且 DEBT 系 da65 label-block 粒度(10272)与 blocks.json(12338)不同，无法块级复算，存疑待审暂不动账)，见上)（entities 331 + timing 16 + sprites 8 + math 4 + tables 3 + banking 25 + input 10 + ppu 36 + camera 20 + conditions 5 + interrupts 16 + attrstream 26 + cmdstream 22 + hudstream 25 + recordbuf 10 + scenemode 25 + attract 18 + scriptcmd 68 + statesvc 31，见上；分组按模块实测）

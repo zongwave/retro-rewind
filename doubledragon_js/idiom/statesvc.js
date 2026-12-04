@@ -146,6 +146,28 @@ const state_transition_a370 = {
   doc: "状态机换态器：A<<2=Y；$29:$2A←TBL-$A390[Y](状态流程序基址)、$2B:$2C←TBL[Y+2](计时表)；JSR 已证 $9F98/$9DE5；LDX $19 RTS(含尾 $A38F)。入口=48 处静态 JSR——本域 b70 span 内 12 处($8D03/$8D17/$8DB7/$8DCB/$8E1D/$8E3B/$8E7B/$8EE1 等)+已证 $9FBF 三连实测 86/80×+$8D91→$A370 实测 1588/501×；TBL state $11-$1B 流程序基址=b70 REC 岛闭环。",
 };
 
+const init18_snd_timer_8d24 = {
+  name: "init18_snd_timer_8d24", entryPhys: 0x08d24, spans: [[0x08d24, 0x08d49]],
+  doc: "TBL-$80CA idx48 handler：非法前导 4 条(NOP #$B5/SRE ($30),Y/ORA ($20,X)/ROL $a0"
+      + "——SRE 对 ($30),Y 有 LSR 回写副作用，随例程原样保留)；LDA #$00→$0316,x、"
+      + "#$18→$c7,x、LDA #$4D JSR $C006(b70 勘正=bank14 跳板→已证 $FC20)；inc $55,x"
+      + " 计满 #$06 则 $43,x=0 卸任；JSR 已证 $9DE5、RTS。入口=TBL idx48 表对 raw"
+      + "(状态码门控，沿 b70 惯例)。岛 REC-8D1B(state $12 prog$8d1f/rec$8d1b)紧邻其前。",
+};
+const state13_flip_8d49 = {
+  name: "state13_flip_8d49", entryPhys: 0x08d49, spans: [[0x08d49, 0x08d77]],
+  doc: "TBL-$80CA idx49 handler(当年编译覆盖缺口崩点 $8D49 正主)：$43,x 非负支 JSR 已证"
+      + " $A026+清 $0316,x+$bf,x==$0C 则 $63,x^=$80；共同尾 LDA #$13 JSR 已证 $A370"
+      + "(state $13 流程序=REC-8D77 岛)；$5c,x==$04∧$55,x==0 再翻 $63,x；RTS。"
+      + "入口=TBL idx49 表对 raw。",
+};
+const state14_gate_8d80 = {
+  name: "state14_gate_8d80", entryPhys: 0x08d80, spans: [[0x08d80, 0x08d8d]],
+  doc: "TBL-$80CA idx50 handler：LDA $43,x，负→跳 ROL $a0；LDA #$14 JSR 已证 $A370"
+      + "(state $14 记录基复用 REC-8D77 岛、流程序=REC-8D8D 4B 岛)；RTS。"
+      + "入口=TBL idx50 表对 raw。",
+};
+
 module.exports = makeDomain("statesvc",
   [slot_stream_arm_8c86, state11_relay_8cfa, state12_relay_8d0e,
    state15_init_8d91, state16_relay_flip_8dc2, state19_stream_8dee,
@@ -155,7 +177,8 @@ module.exports = makeDomain("statesvc",
    rts_tail_9f49, rts_tail_9f63, rts_tail_9f7d, rts_tail_9f97, rts_tail_9fbe,
    rts_tail_a289, dist_sweep_init_a2a9, dist_sweep_body_a2af,
    dist60_clear_a319, obj_gate_cond_a329, slot_param_call_a338,
-   slot_rec_copy_pair_a34c, slot_diff_bump_a359, state_transition_a370],
+   slot_rec_copy_pair_a34c, slot_diff_bump_a359, state_transition_a370,
+   init18_snd_timer_8d24, state13_flip_8d49, state14_gate_8d80],
   {
     0x08c86: makeShell(()=>R.gen[0x08c86], 0x08c86, slot_stream_arm_8c86.spans, "__idio_08c86"),
     0x08cfa: makeShell(()=>R.gen[0x08cfa], 0x08cfa, state11_relay_8cfa.spans, "__idio_08cfa"),
@@ -185,5 +208,8 @@ module.exports = makeDomain("statesvc",
     0x0a34c: makeShell(()=>R.gen[0x0a34c], 0x0a34c, slot_rec_copy_pair_a34c.spans, "__idio_0a34c"),
     0x0a359: makeShell(()=>R.gen[0x0a359], 0x0a359, slot_diff_bump_a359.spans, "__idio_0a359"),
     0x0a370: makeShell(()=>R.gen[0x0a370], 0x0a370, state_transition_a370.spans, "__idio_0a370"),
+    0x08d24: makeShell(()=>R.gen[0x08d24], 0x08d24, init18_snd_timer_8d24.spans, "__idio_08d24"),
+    0x08d49: makeShell(()=>R.gen[0x08d49], 0x08d49, state13_flip_8d49.spans, "__idio_08d49"),
+    0x08d80: makeShell(()=>R.gen[0x08d80], 0x08d80, state14_gate_8d80.spans, "__idio_08d80"),
   });
 const R=module.exports;
