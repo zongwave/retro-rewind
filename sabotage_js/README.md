@@ -9,13 +9,6 @@
 |---|---|
 | ![title](docs/title.png) | ![gameplay](docs/gameplay.png) |
 
-## 游戏画面（均为本 JS 复刻实际运行截图）
-
-![gameplay montage](docs/montage.png)
-
-四格依次为：降落伞兵下降、飞鸟（bomber）掠过、伞兵 + 炸弹、伞兵 + 飞鸟 + 炮塔。
-截图由本目录的 `index.html` / 渲染器直接跑出，未使用任何原机截图。
-
 ## 怎么玩
 
 **在线试玩：** https://zongwave.github.io/retro-rewind/sabotage_js/

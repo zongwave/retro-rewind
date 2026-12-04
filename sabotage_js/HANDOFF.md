@@ -6,7 +6,7 @@
 - Remote: `git@github.com:zongwave/retro-rewind.git` (`main`)
 - Last Sabotage commit before B7/B8: `8c0f293` — B6 (47-routine idiom layer, 20k-frame zero-diff).
 - B7 (data extraction) and B8 (browser runtime + playable page) are implemented and verified.
-- B9 docs/screenshots: `README.md`, `docs/gameplay.png`, `docs/montage.png`, root
+- B9 docs/screenshots: `README.md`, `docs/gameplay.png`, root
   `docs/games/sabotage.png` updated; `docs/LAYOUT.md` still pending.
 - Work is tracked in this file (no update_plan tool in this environment).
 
@@ -20,9 +20,10 @@
 - Proof: the game's own tables at `$4D5E` (hi) / `$4E1E` (lo) match the
   corrected formula for all 160 captured entries (32 table bytes are not in
   the extracted data set). `tools/check_hires_map.js` is the regression guard.
-- Regenerated `docs/gameplay.png`, `docs/montage.png`, `docs/games/sabotage.png`
-  with `tools/render_frames.js` (same formula as the browser runtime; the tool
-  output is byte-identical to the fixed browser canvas at tape frame 1163).
+- Regenerated `docs/gameplay.png` and `docs/games/sabotage.png` with
+  `tools/render_frames.js` (same formula as the browser runtime; the tool output
+  is byte-identical to the fixed browser canvas at tape frame 1163). The montage
+  image was removed from the README at the user's request.
 - The text-mode title screen was unaffected (it already used the standard text
   row formula).
 
