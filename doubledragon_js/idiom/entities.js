@@ -519,6 +519,58 @@ const anim_tag_848d = {
       + "向量；span 头前表 $8484-$848C 归 anim_hop_8445 span 尾注记。",
 };
 
+/* b89 bank2 $80CA 动画向量表收口批(最后 5 个未证落点+1 rts stub)：入口证据=
+ * 已证 slot_animator_jmpi_80ad 表体静态向量($80CA +$e/+$1c/+$1e/+$20/+$22)；
+ * 完成后 $80CA 全表 40 项闭合。JSR 全已证。 */
+const anim_rts_836f = {
+  name: "anim_rts_836f",
+  entryPhys: 0x0836f,
+  spans: [[0x0836f, 0x08370]],
+  doc: "已证 $8366 例程尾 JSR 已证 $9DFD 的 RTS 返址落点(fuzz_long 411 次实证 "
+      + "$9DFD→$836F)。单条 RTS，中段透明。",
+};
+const anim_init3_8370 = {
+  name: "anim_init3_8370",
+  entryPhys: 0x08370,
+  spans: [[0x08370, 0x08397]],
+  doc: "守卫→JSR 已证 $A026/$A056；$0316,x=2；$0325,x=3；$c7,x=5；$4a,x|=#$80；"
+      + "LDA #$1D JSR 已证 far_jump_bank5_c006；$55,x=#$0A；落穿已证 $8397 例程"
+      + "(中段透明)。入口=$80CA[+$0E] 向量。",
+};
+const anim_relay2_85a0 = {
+  name: "anim_relay2_85a0",
+  entryPhys: 0x085a0,
+  spans: [[0x085a0, 0x085c2]],
+  doc: "守卫→JSR 已证 $A026；$4a,x|=#$02；$0316,x=3；态迁 4(已证 $A370)；JSR 已证 "
+      + "$9E38；RTS。span 尾吞 7B 递增表(4a 4b 4c 8f 04 04 04，先例 TBL-9383)。"
+      + "入口=$80CA[+$1C] 向量。",
+};
+const anim_opp_gate_85c2 = {
+  name: "anim_opp_gate_85c2",
+  entryPhys: 0x085c2,
+  spans: [[0x085c2, 0x085f9]],
+  doc: "守卫→JSR 已证 $A026；$c7,x=#$7F；$55,x=#$50，DEC 非零即返；零时 Y=$0454,x："
+      + "对侧 $0043,y 非负或 $004a,y&#$C0 非零 → $43,x=#$10；否则 $004a,y|=#$02 且 "
+      + "$43,x=#$40。入口=$80CA[+$1E] 向量。",
+};
+const anim_relay5_85f9 = {
+  name: "anim_relay5_85f9",
+  entryPhys: 0x085f9,
+  spans: [[0x085f9, 0x08618]],
+  doc: "守卫→JSR 已证 $A026；$0316,x=3；态迁 5(已证 $A370)；$43,x==0 → "
+      + "$4a,x&=#$FD；JSR 已证 $9E38；RTS。span 尾吞 7B 表(4c 4b 4a 80 04 04 04)。"
+      + "入口=$80CA[+$20] 向量。",
+};
+const anim_opp_mark_861f = {
+  name: "anim_opp_mark_861f",
+  entryPhys: 0x0861f,
+  spans: [[0x0861f, 0x0866b]],
+  doc: "守卫→JSR 已证 $A026；$0316,x=0；$55,x=8；$c7,x=6；Y=$044a,x 负支：对侧 "
+      + "$004a,y&#$A0==0 且 Y>=4 → $004a,y|=#$20、$0043,y=#$7F、$0446,x|=#$80、"
+      + "$044a,x|=#$80；DEC $55,x 归零 → $43,x=0；JSR 已证 $9DE5；RTS。"
+      + "入口=$80CA[+$22] 向量。",
+};
+
 // —— $DFAD-$E0FC 流窗口钳位族（phys$1dfxx-$1e0xx，$E000 BRK 为不可达死字节）——
 // $DFAD：装 $00D0-$00D3→$2D..$30，JSR $E0C4 建窗；JSR $E059 比较，C=0 →
 // 换装 $00D4-$00D7 重试；再 JSR $E059/$DFEB，RTS。
@@ -3140,7 +3192,8 @@ module.exports = makeDomain("entities",
    slot_timer_preset_825c, slot_offset_level_8542,
    anim_walk_fwd_8287, anim_clamp34_82db, anim_walk_back_82f3,
    anim_rts_83ea, anim_init_83eb, anim_init2_8418, anim_hop_8445,
-   anim_tag_848d],
+   anim_tag_848d, anim_rts_836f, anim_init3_8370, anim_relay2_85a0,
+   anim_opp_gate_85c2, anim_relay5_85f9, anim_opp_mark_861f],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -3518,5 +3571,11 @@ module.exports = makeDomain("entities",
     0x08418: makeShell(()=>D.gen[0x08418], 0x08418, anim_init2_8418.spans, "__idio_08418"),
     0x08445: makeShell(()=>D.gen[0x08445], 0x08445, anim_hop_8445.spans, "__idio_08445"),
     0x0848d: makeShell(()=>D.gen[0x0848d], 0x0848d, anim_tag_848d.spans, "__idio_0848d"),
+    0x0836f: makeShell(()=>D.gen[0x0836f], 0x0836f, anim_rts_836f.spans, "__idio_0836f"),
+    0x08370: makeShell(()=>D.gen[0x08370], 0x08370, anim_init3_8370.spans, "__idio_08370"),
+    0x085a0: makeShell(()=>D.gen[0x085a0], 0x085a0, anim_relay2_85a0.spans, "__idio_085a0"),
+    0x085c2: makeShell(()=>D.gen[0x085c2], 0x085c2, anim_opp_gate_85c2.spans, "__idio_085c2"),
+    0x085f9: makeShell(()=>D.gen[0x085f9], 0x085f9, anim_relay5_85f9.spans, "__idio_085f9"),
+    0x0861f: makeShell(()=>D.gen[0x0861f], 0x0861f, anim_opp_mark_861f.spans, "__idio_0861f"),
   });
 const D=module.exports;
