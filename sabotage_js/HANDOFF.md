@@ -20,6 +20,8 @@
 - 20k golden trace: 20,000 frames, 305,682,277 steps, final PC `$40B4`.
 - fuzz20k code coverage: **6,048/6,796 bytes (88.99%)**, 2,825 dispatched addresses.
 - data-ref trace: 4,922 distinct non-code bytes, 0 bytes inside compiled code ranges.
+- B6 idiom layer (partial): **47 routines / 13 domains** installed via
+  `machine.applyIdioms()`; 20k-frame compiled differential remains **0 mismatch**.
 
 ## Key Files
 
@@ -35,6 +37,8 @@
 - `sabotage_js/workshop/tools/tape.js` — deterministic fuzz tape generator/loader.
 - `sabotage_js/workshop/tools/coverage.js` — code coverage + data-ref tracing (`--tape`, `--inject`, `--data-out`).
 - `sabotage_js/workshop/tools/make_survival_tape.js` — deterministic aim/fire tape generator.
+- `sabotage_js/idiom/` — semantic routine shells and domain registry.
+- `sabotage_js/idiom/shell.js` — `makeShell`/`makeDomain`; transparent span dispatch.
 
 ## Important Decisions
 
@@ -46,30 +50,25 @@
   `{frame, key, keyUp, paddle0, paddle1, btn0, btn1}`.
 - Paddles use apple2js normalized `0..1` floats; `setPaddle` must not truncate.
 - When a tape is active and PC returns to `$4044` (game-over key loop), Y (`$D9`) is auto-injected, then released at next `MAIN`. Required for long tapes.
+- Idiom shells replace only the routine entry in the compiled map. They execute
+  compiled instructions while PC stays in the routine span, then return to the
+  normal dispatcher; calls outside the span are not inlined.
 
 ## Immediate Next Steps
 
-1. Reach bomber/bomb/sabotage/shrapnel paths and push coverage to ≥99%.
-2. Add `machine.applyIdioms(mods)` modeled on DD2:
-   - Replace `M[entry]` with idiom function.
-   - Save original in `gen`.
-   - Mark spans proven.
-3. Build `sabotage_js/idiom/`:
-   - `shell.js`, `index.js`
-   - domains: `input`, `mainloop`, `gun`, `para`, `flier`, `bomb`, `shrapnel`, `score`, `sound`, `title`, `tables`
-   - Each routine: `{name, entry, spans, doc}`
-   - Validate collectively by running tapes with idioms applied and requiring 0 frame diffs.
-4. Data extraction (B7):
+1. Finish B6: add remaining boot/copy-protection/helper routines, then reach
+   bomber/bomb/sabotage/shrapnel paths and push coverage to ≥99%.
+2. Data extraction (B7):
    - Trace data reads to `$4000-$73FF` during long tapes.
    - Extract only referenced non-code bytes into `gen/sabotage.data.gen.js`.
    - Add machine mode that initializes RAM from this data map without the full image.
    - Re-run differentials; must be 0 diff.
-5. Playable page (B8):
+3. Playable page (B8):
    - `sabotage_js/index.html`
    - Canvas 280×192 hi-res page 1, artifact color LUT.
    - Keyboard D/F/space, paddle/mouse.
    - Load only compiled JS + extracted data, no image.
-6. Docs/hygiene (B9):
+4. Docs/hygiene (B9):
    - `sabotage_js/docs/LAYOUT.md` (self-written address map, soft switches, entity arrays, tables).
    - Update `sabotage_js/README.md`.
    - Ensure no binary/image/listing text committed.

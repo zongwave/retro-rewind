@@ -138,6 +138,7 @@ class SabotageMachine {
   /** Switch to the generated JS translation and erase the original code bytes. */
   enableCompiled(M, opts = {}) {
     this.compiled = M;
+    this.cpu.compiled = M;
     this.compiledProven = new Set();
     for (const [a, b] of M.__proven || []) for (let x = a; x < b; x++) this.compiledProven.add(x);
     this.codeRanges = opts.ranges || (M.__proven || []);
@@ -146,6 +147,26 @@ class SabotageMachine {
     this.erasedCodeBytes = 0;
     this.zeroed = false;
     return this;
+  }
+
+  /** Replace named routine entries with semantic shells. */
+  applyIdioms(mods) {
+    const M = this.compiled;
+    if (!M) throw new Error("applyIdioms requires enableCompiled first");
+    let n = 0;
+    const list = [];
+    for (const mod of mods) {
+      for (const rt of mod.routines) {
+        const fn = mod.functions && mod.functions[rt.entry];
+        if (!fn) throw new Error("idiom missing entry $" + rt.entry.toString(16));
+        if (mod.gen) mod.gen[rt.entry] = M[rt.entry];
+        M[rt.entry] = fn;
+        for (const [a, b] of rt.spans) for (let x = a; x < b; x++) this.compiledProven.add(x);
+        list.push(rt.name + "@$" + rt.entry.toString(16));
+        n++;
+      }
+    }
+    return { routines: n, list };
   }
 
   eraseCode() {

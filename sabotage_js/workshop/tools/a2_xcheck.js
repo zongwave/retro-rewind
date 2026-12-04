@@ -24,6 +24,7 @@ const BIN = process.env.SABOTAGE_BIN || "/tmp/sabotage_zip/Sabotage";
 const GOLDEN = arg("--golden", "");
 const DUMP = arg("--dump-ram", "");
 const COMPILED = args.includes("--compiled");
+const IDIOM = args.includes("--idiom");
 const TAPE = arg("--tape", "");
 const tape = TAPE ? loadTape(TAPE) : null;
 const INJECT = arg("--inject", "");
@@ -43,7 +44,10 @@ function runGolden() {
 
 function runOurs(rom) {
   const m = new SabotageMachine(rom);
-  if (COMPILED) m.enableCompiled(require("../gen/sabotage.prg.gen.js"));
+  if (COMPILED) {
+    m.enableCompiled(require("../gen/sabotage.prg.gen.js"));
+    if (IDIOM) m.applyIdioms(require("../../idiom"));
+  }
   const MAIN = 0x40b4, KEYLOOP = 0x4044;
   let injected = false, restartKey = false, frames = 0, steps = 0;
   const snaps = [];
