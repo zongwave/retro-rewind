@@ -1418,4 +1418,39 @@
 #   STATIC-DATA TBL-8F6D     TBL      win$8f6d 58B 0W    命令低op向量对表 29 对[op<<1 索引→$29:$2A，读点=script_cmd_dispatch_8f18 lda $8f6d,X/$8f6e,X@$18f59/$18f5c；新划误析块 18f84(13条)]
 #   STATIC-DATA TBL-8FA5     TBL      win$8fa5  4B 0W    命令高op($80/$81)向量对表[$92C6/$92CE，读点=script_cmd_dispatch_8f18 lda $8fa5,X/$8fa6,X@$18f4c/$18f4f；无块键 0 新划]
 #   STATIC-DATA TBL-902F     TBL      win$902f 10B 0W    候键计数表[$902F,X(X=$0425)回写 $0425，读点=cmd_input_wait_8fdf lda $902f,X@$19023；R* L902F(R1-FILL 1B) 已划块登记不重复]
-DEBT REMAINING 5244-blocks PENDING-G2   # 已划掉 634 例程 + 421 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块；五十六批 2 表；五十七批为例程批无表；五十八批 5 表/数据段；五十九批 4 数据段；六十批为例程批无表；六十一批 1 表(TC28 含 da65 误析块 1)；六十二批为例程批无表；六十三批 3 表(EC28 含 da65 误析块 3/EC64/E885 含误析块 1)；六十四批 1 表(FBA7 含 da65 误析块 2)；六十五批 5 表/数据段(E0FD/E120/E2FA 含误析块 1/E388/STR-F800 含误析块 4，新划 12 块，R* 已划块不重复；；六十六批 10 表(TBL-9410/9430 含误析块 1/9487/94E4/954B/959B/959E 含误析块 1/9845/9859/986B 含误析块 1，新划 3 块，R* L9488/L9560/L9845/L985A/L987E/L98A4 登记不重复；六十七批 3 表(8F6D 含误析块 1/8FA5/902F，新划 1 块，R* L902F 登记不重复；另勘正 b61 TC28/b63/b64 双划 4 块回冲 5740→5744；b58 VF3D7/VF47D/VF568/PF710 与 b59 VF162/VF172/VF2E5 窗口同 R* L 条目重叠——b59 数据段 5 块窗口内 4 块全属 R* 已划、b58 表段疑同——因 b58/59 未逐块列账且 DEBT 系 da65 label-block 粒度(10272)与 blocks.json(12338)不同，无法块级复算，存疑待审暂不动账)，见上)（entities 330 + timing 16 + sprites 7 + math 4 + tables 3 + banking 25 + input 10 + ppu 36 + camera 20 + conditions 5 + interrupts 16 + attrstream 26 + cmdstream 22 + hudstream 25 + recordbuf 10 + scenemode 25 + attract 18 + scriptcmd 36，见上；分组按模块实测）
+# ---- 六十八批 PROVEN（bank6 log$8800-$8B55(phys$18800-0x18b56) TBL-884D far
+#   派发本地端簇：15 例程+1 STATIC-DATA，净新划 108 块/209 指令（例程 107/190+
+#   表 1/19），DEBT 5244→5136。本批新增 16 段(15 span+1 表窗)，与已证 span
+#   far_dispatch_8825/script_flag_dispatch_88f0/conditions/entities 拼合后
+#   [18800,18b56) 全域零缝隙零残余(claim 复算)。TBL-884D=28 对 far 向量表
+#   raw 全量坐实：idx0/1→box_gate/p1_service(far 实测 972/1525×、75/104×)，
+#   idx2/16/17/19/22/27→skip_tramp 默认跳过，idx3/8/9→skip_tramp/attract_flag/
+#   mode34，idx2→rec_eq4(raw 坐实 0 观测=模式门控，证据式)，idx4/12-15/18/20/
+#   21/23-27 远端 handler 群归 b69。入口证据分档：neg_scan/stage_slot_svc/
+#   slot_rec_load=predprobe long+fuzz_long 双带实测 (1888a)->(18b47) 715/974×、
+#   (18893)->(18b25) 257/551×、(1888f)->(18b12) 2×/2×+far 中段 (1ec26) 落点；
+#   skip_tramp=(1889c)->(188c2) 1×；init_svc=已证 stage_init_chain_94fe 站点
+#   phys$19513+未证宿主 phys$1ee7e 实测 1×(注记)；zp_clear 随 init_svc 站内
+#   JSR；cmp_pair/cmp16_ge=已证 $88F0 span 内 JSR 站点(静态)；sub16_step=本批
+#   $898B 站点；attract_flag/mode34/rec_eq4/geom_gate=表对 raw+宿主链(静态)，
+#   四带 0 观测=op/模式门控(沿 b62/b66 证据式)。勘正：①取证清单头记 16 例程
+#   系含表项之差一，实为 15 例程+1 表；②E 缝块 18a3d/18a53/18a67/18a6d 系
+#   mode34_89f7 分支体、188ef=rec_eq4 尾 rts，span 扩界 [189f7,18a6e)/
+#   [188c9,188f0) 后销账；③$8B00-$8B11 失败尾属 geom_gate span。----
+#   PROVEN init_svc_8800                              $8800    phys$18800         idiom/scriptcmd.js
+#   PROVEN zp_clear_881b                              $881B    phys$1881b         idiom/scriptcmd.js
+#   PROVEN box_gate_8885                              $8885    phys$18885         idiom/scriptcmd.js
+#   PROVEN p1_service_8897                            $8897    phys$18897         idiom/scriptcmd.js
+#   PROVEN skip_tramp_88c2                            $88C2    phys$188c2         idiom/scriptcmd.js
+#   PROVEN rec_eq4_88c9                               $88C9    phys$188c9         idiom/scriptcmd.js
+#   PROVEN cmp_pair_8945                              $8945    phys$18945         idiom/scriptcmd.js
+#   PROVEN cmp16_ge_8974                              $8974    phys$18974         idiom/scriptcmd.js
+#   PROVEN sub16_step_89c5                            $89C5    phys$189c5         idiom/scriptcmd.js
+#   PROVEN attract_flag_89e9                          $89E9    phys$189e9         idiom/scriptcmd.js
+#   PROVEN mode34_89f7                                $89F7    phys$189f7         idiom/scriptcmd.js
+#   PROVEN geom_gate_8a6e                             $8A6E    phys$18a6e         idiom/scriptcmd.js
+#   PROVEN slot_rec_load_8b12                         $8B12    phys$18b12         idiom/scriptcmd.js
+#   PROVEN stage_slot_svc_8b25                        $8B25    phys$18b25         idiom/scriptcmd.js
+#   PROVEN neg_scan_3e3f_8b47                         $8B47    phys$18b47         idiom/scriptcmd.js
+#   STATIC-DATA TBL-884D     TBL      phys$1884d win$884d 56B 0W    far 派发向量对表 28 对[$0424*2 索引→$29:$2A 高字节远端页入，读点=far_dispatch_8825 lda $884d,X/$884e,X@$18840 附近；idx0-3/5/7-11 本地端=本批例程，idx4/12-15/18/20/21/23-27 远端归 b69；含新划误析块 1884d(19 条)]
+DEBT REMAINING 5136-blocks PENDING-G2   # 已划掉 649 例程 + 422 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块；五十六批 2 表；五十七批为例程批无表；五十八批 5 表/数据段；五十九批 4 数据段；六十批为例程批无表；六十一批 1 表(TC28 含 da65 误析块 1)；六十二批为例程批无表；六十三批 3 表(EC28 含 da65 误析块 3/EC64/E885 含误析块 1)；六十四批 1 表(FBA7 含 da65 误析块 2)；六十五批 5 表/数据段(E0FD/E120/E2FA 含误析块 1/E388/STR-F800 含误析块 4，新划 12 块，R* 已划块不重复；；六十六批 10 表(TBL-9410/9430 含误析块 1/9487/94E4/954B/959B/959E 含误析块 1/9845/9859/986B 含误析块 1，新划 3 块，R* L9488/L9560/L9845/L985A/L987E/L98A4 登记不重复；六十七批 3 表(8F6D 含误析块 1/8FA5/902F，新划 1 块，R* L902F 登记不重复；六十八批 1 表(884D 含误析块 19 条，新划 1 块；另勘正 b61 TC28/b63/b64 双划 4 块回冲 5740→5744；b58 VF3D7/VF47D/VF568/PF710 与 b59 VF162/VF172/VF2E5 窗口同 R* L 条目重叠——b59 数据段 5 块窗口内 4 块全属 R* 已划、b58 表段疑同——因 b58/59 未逐块列账且 DEBT 系 da65 label-block 粒度(10272)与 blocks.json(12338)不同，无法块级复算，存疑待审暂不动账)，见上)（entities 330 + timing 16 + sprites 7 + math 4 + tables 3 + banking 25 + input 10 + ppu 36 + camera 20 + conditions 5 + interrupts 16 + attrstream 26 + cmdstream 22 + hudstream 25 + recordbuf 10 + scenemode 25 + attract 18 + scriptcmd 51，见上；分组按模块实测）

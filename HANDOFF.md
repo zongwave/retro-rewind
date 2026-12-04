@@ -14,13 +14,13 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-04 第六十七批后）
-- **634 例程/18 域**，DEBT **5244**（③通道累计划账 418 后；execun/cold 细分待下次 static_reach 刷新）。
+## 1. 现状（2026-12-04 第六十八批后）
+- **649 例程/18 域**，DEBT **5136**（③通道累计划账 418 后；execun/cold 细分待下次 static_reach 刷新）。
   覆盖 h41（51 批后复测）并集 **99.19%**，单带 fz 97.65/scr 98.01/boot 99.36/lg 99.37/fzl 99.47——
   ①覆盖线 ≥99% 已过线并保持；未覆盖 426.3 万(h41)，其中 $FCE1 自旋 246.7 万永久否决 ⇒ 可达天花板 99.66%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
   热区质量散布无单点巨头($FCE1 自旋 127.7 万永久否决)；未覆盖段与候选以「热榜勘正」节为准。
-- 分组：entities 330/scriptcmd 36/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 25/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 7/tables 3。
+- 分组：entities 330/scriptcmd 51/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 25/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 7/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(16 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/rom-rewind@main（SSH push 后 ls-remote 校验）。
@@ -46,6 +46,13 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
 
 ### 28 批（257/16，DEBT 10016）
 ### 29 批（264/16，DEBT 10009）
+### 68 批（649/18，DEBT 5244→**5136**，净新划 108 块/209 条）
+- bank6 A 窗 log$8800-$8B55：TBL-884D 28 对 far 表本地端 15 例程入 scriptcmd(36→51)+表窗 56B；A 窗与已证 span 拼合全域零缝隙（claim 复算零残余）。
+- 双带实测坐实 neg_scan/stage_slot_svc/slot_rec_load 三入口（715/974×、257/551×、2×/2×）+skip_tramp 1×；box_gate/p1_service 走 far 表 idx0/1（972/1525×、75/104×）。
+- 勘正：E 缝块 18a3d/18a53/18a67/18a6d=mode34_89f7 分支体、188ef=rec_eq4 尾 rts，span 扩界销账；取证头记 16 例程系含表差一（实 15+1 表）。
+- 表远端 idx12-15/18/20/21/23-27 handler 群归 b69（$8B56-$8ED3 主体）。
+- 闸门全绿：stage1 524280/0、IDIOM 2571、cyc 74451263、compile_diff 600、bundle 27422543B、smoke 649 双跑、五带 10×PASS(plain 5×0px)、span 基线 4。
+
 ### 67 批（634/18，DEBT 5450→**5244**，净新划 132 块/206 条）
 - bank6 log$8ED3-$92D4 关卡脚本命令派发簇 36 例程全入新模块 **scriptcmd**(0→36，index.js 第 18 域)：$8F18 派发器（记录流命令字节 ASL 分表：低 op TBL-8F6D 29 对 raw 逐对实测/高 op TBL-8FA5 2 对，压 $8F/$6B 伪返回 jmpi 入 handler，$8F6C 续跑点，$92C6 续取环）+ $8ED3 门前服务（far_dispatch_8825 帧链 4558/4816× 实测）+ 34 个命令 handler（spawn/装载/候键/计分/boss/演示等）。窗口 39 段零缝隙。
 - STATIC-DATA 418→421：TBL-8F6D 58B（新划误析块 18f84 13条）/TBL-8FA5 4B/TBL-902F 10B（R* L902F 登记不重复）。勘正：$91D0 span 尾界 $91DF RTS 后（raw 复核 $91DF=60）。
