@@ -12,8 +12,8 @@
         font-size="72" font-weight="700">etro</text>
   <!-- separator = the tray's rewind double arrow, navy -->
   <g fill="#1e3a68">
-    <polygon points="302,152 320,141 320,163"/>
     <polygon points="324,152 342,141 342,163"/>
+    <polygon points="346,152 364,141 364,163"/>
   </g>
   <!-- right half: "rewind" authored upright, then mirrored as one block —
        so the flipped R lands at the far right, exactly as a real mirror would put it -->
