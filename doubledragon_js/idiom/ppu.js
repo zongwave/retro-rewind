@@ -27,7 +27,7 @@ const ppu_park_spin = {
   name: "ppu_park_spin",
   entryPhys: 0x1fcd0,
   spans: [[0x1fcd0, 0x1fce1]],
-  doc: "存档 A/$EC，$EC=0 $E9|=$80 写 $2000 后置 $FCE1 自旋（禁区在 span 外让位）。",
+  doc: "存档 A/$EC，$EC=0 $E9|=$80 写 $2000 后置 $FCE1 自旋（自旋尾已证 b92 park_spin_tail_fce1）。",
 };
 // $FCED：$E8|=$18 经 $FCE7 写尾（出 span）——屏幕显示使能。
 const ppu_mask_set_18 = {
@@ -320,6 +320,26 @@ const e8_bit20_clear_fce3 = {
   spans: [[0x1fce3, 0x1fced]],
   doc: "$E8 &= #$E7 落穿 $FCE7 写 $2001 尾。入口=已证 $D875/$EE84/$EF87 JSR+$19507 未证宿主注记；实测 4×/1×。",
 };
+
+// —— 第九十二批（2026-12-04）：$D881 RTS 落点 + $FCE1 park 自旋尾 ——
+const rts_land_d881 = {
+  name: "rts_land_d881",
+  entryPhys: 0x1d881,
+  spans: [[0x1d881, 0x1d882]],
+  doc: "已证 screen_clear_seq_d875 尾 JSR $FE62(已证 oam_dma_trigger_fe62) 的 "
+      + "RTS 返址落点(predprobe long $FE62→$D881 5 次)。单条 RTS。",
+};
+const park_spin_tail_fce1 = {
+  name: "park_spin_tail_fce1",
+  entryPhys: 0x1fce1,
+  spans: [[0x1fce1, 0x1fce3]],
+  doc: "已证 ppu_park_spin($FCD0 写 $2000|=$80) 尾自旋 BNE 自身：等 $E9 bit7 中断"
+      + "(NMI)响应后由中断路径改写栈上返址、RTI 落已证 e8_bit20_clear_fce3。"
+      + "predprobe long：$FCD0→$FCE1 83 次、自环 689656 次/3000 帧、$FCE1→$FCE3 "
+      + "(pred $1D875/$1EF87/$1EE84) 7 次。本批销 ppu_park_spin doc 的"
+      + "\"禁区在 span 外让位\"注记。",
+};
+
 module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
   ppu_mask_set_18, ppu_mask_set_10, ppu_mask_clr_f8, ppu_mask_set_08,
   ppu_addr_prime, ppu_bulk_write, page4_fill_shift, oam_shadow_merge,
@@ -333,7 +353,8 @@ module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
   vram_string_paint_f69b, char_tile_convert_f6d5, e8_mask_helpers_f027,
   e8_spr_bit_pair_ef08,
   zp_clear_dd_dead_d7f7, ram_clear_0300_dead_d803, ppu_bulk3_d851,
-  e8_2bit_set_dead_d865, screen_clear_seq_d875, screen_bit2_clear_e798, e8_bit20_clear_fce3],
+  e8_2bit_set_dead_d865, screen_clear_seq_d875, screen_bit2_clear_e798, e8_bit20_clear_fce3,
+  rts_land_d881, park_spin_tail_fce1],
   {
     0x1c670: makeShell(()=>P.gen[0x1c670], 0x1c670, ppu_stream_update.spans, "__idio_c670"),
     0x1fcd0: makeShell(()=>P.gen[0x1fcd0], 0x1fcd0, ppu_park_spin.spans, "__idio_fcd0"),
@@ -371,5 +392,7 @@ module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
     0x1d875: makeShell(()=>P.gen[0x1d875], 0x1d875, screen_clear_seq_d875.spans, "__idio_d875"),
     0x1e798: makeShell(()=>P.gen[0x1e798], 0x1e798, screen_bit2_clear_e798.spans, "__idio_e798"),
     0x1fce3: makeShell(()=>P.gen[0x1fce3], 0x1fce3, e8_bit20_clear_fce3.spans, "__idio_fce3"),
+    0x1d881: makeShell(()=>P.gen[0x1d881], 0x1d881, rts_land_d881.spans, "__idio_d881"),
+    0x1fce1: makeShell(()=>P.gen[0x1fce1], 0x1fce1, park_spin_tail_fce1.spans, "__idio_fce1"),
   });
 const P=module.exports;

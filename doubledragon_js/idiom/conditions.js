@@ -48,14 +48,36 @@ const cmp_pair_ind_y_8958 = {
   doc: "$D0,x 对 vs ($2B),y 对 16 位相减：借位出 $896A；否则 INY SEC RTS(C=1)。",
 };
 
+
+// —— 第九十二批（2026-12-04）：bank4 $88E4/$898D 命中旗标门（成对）——
+// $88E4：$1B==$7F 或 $4A,x bit6 → 跳已证同批 $898D；否则落穿 $88F3。
+const hitcond_gate_88e4 = {
+  name: "hitcond_gate_88e4",
+  entryPhys: 0x108e4,
+  spans: [[0x108e4, 0x108f3]],
+  doc: "$1B==#$7F 或($4A,x & #$40)→JMP $898D(同批 flag_clear_clc_898d)；否则"
+      + "落穿 $88F3(编译桩透明)。入口=静态 JSR 站 $8104/$815B + predprobe fzl "
+      + "$8104→$88E4 2 次。",
+};
+// $898D：清 $0369,x=0，CLC RTS。
+const flag_clear_clc_898d = {
+  name: "flag_clear_clc_898d",
+  entryPhys: 0x1098d,
+  spans: [[0x1098d, 0x10994]],
+  doc: "A=0 清 $0369,x；CLC；RTS。入口=同批 hitcond_gate_88e4 的 $88EA/$88F1 "
+      + "JMP(predprobe fzl $88EA→$898D 2 次)。",
+};
+
 module.exports = makeDomain("conditions",
   [cond_delta_sign, cond_offset_delta_sign, cond_base_delta_sign, cond_override_delta_sign,
-   cmp_pair_ind_y_8958],
+   cmp_pair_ind_y_8958, hitcond_gate_88e4, flag_clear_clc_898d],
   {
     0x107f9: makeShell(()=>CD.gen[0x107f9], 0x107f9, cond_delta_sign.spans, "__idio_87f9"),
     0x10825: makeShell(()=>CD.gen[0x10825], 0x10825, cond_offset_delta_sign.spans, "__idio_8825"),
     0x10862: makeShell(()=>CD.gen[0x10862], 0x10862, cond_base_delta_sign.spans, "__idio_8862"),
     0x1089f: makeShell(()=>CD.gen[0x1089f], 0x1089f, cond_override_delta_sign.spans, "__idio_889f"),
     0x18958: makeShell(()=>CD.gen[0x18958], 0x18958, cmp_pair_ind_y_8958.spans, "__idio_8958"),
+    0x108e4: makeShell(()=>CD.gen[0x108e4], 0x108e4, hitcond_gate_88e4.spans, "__idio_108e4"),
+    0x1098d: makeShell(()=>CD.gen[0x1098d], 0x1098d, flag_clear_clc_898d.spans, "__idio_1098d"),
   });
 const CD=module.exports;

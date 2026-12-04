@@ -654,6 +654,37 @@ const stream_fetch_bcc_8375 = {
       + "(先例 b85/b88/b89 向量表静态项作入口证据)。",
 };
 
+// —— 第九十二批（2026-12-04）：bank4 warm 尾 3 例程 ——
+// $85CD：已证 slot_flag_reset_85ab 内 $85C7 BNE 取支落点。
+const slot_flag_clear_85cd = {
+  name: "slot_flag_clear_85cd",
+  entryPhys: 0x105cd,
+  spans: [[0x105cd, 0x105d2]],
+  doc: "$23!=3 分支：A=0 清槽旗标 $0381,x；尾 RTS 属已证 rts_85d2(透明)。入口="
+      + "已证 $85C7 BNE 取支落点(predprobe fzl $85C7→$85CD 1 次)。",
+};
+// $8601：$1E 四向派发 + 双字累加/扣减族（$1E==0/1/2/其他）。
+const mov_accum_dispatch_8601 = {
+  name: "mov_accum_dispatch_8601",
+  entryPhys: 0x10601,
+  spans: [[0x10601, 0x1069f]],
+  doc: "移动量派发：lda $1E；=0→$8620 组($92,x+=$03B1、$9B,x+=$03B2，RTS)；"
+      + "=1→$8630 列段((($030F,x+$10)&$E0)>>5 入栈，$1F bit0==0: 值!=6 → $77/x/$80,x "
+      + "扣 $03B1/$03B2 RTS，==6→JMP $8620；bit0==1: 值!=2 → 同扣，==2→JMP $8620)；"
+      + "=2→JMP $8674 列段(同族谓词，命中→JMP $8610/$8620)；其余→$8610 组($77,x/"
+      + "$80,x 加 $03B1/$03B2，RTS)。入口=静态 JSR 站 $81EE/$8232/$82BE + predprobe "
+      + "fzl $81EE→3 次、$8101→2 次。冷支 $8630/$8674 同批并入(同函数体谓词支)。"
+      + "span 尾=已证 slot_record_ptrs($1069F)。",
+};
+// $8AAB：已证 obj_dist_arbitrate_8a2d span 尾 RTS 落点。
+const rts_land_8aab = {
+  name: "rts_land_8aab",
+  entryPhys: 0x10aab,
+  spans: [[0x10aab, 0x10aac]],
+  doc: "已证 obj_dist_arbitrate_8a2d span 尾 RTS 落点(其 shell 出口即此 RTS，"
+      + "predprobe long $8A2D→$8AAB 139 次)。单条 RTS；无静态 JSR/JMP 调用点。",
+};
+
 // —— $DFAD-$E0FC 流窗口钳位族（phys$1dfxx-$1e0xx，$E000 BRK 为不可达死字节）——
 // $DFAD：装 $00D0-$00D3→$2D..$30，JSR $E0C4 建窗；JSR $E059 比较，C=0 →
 // 换装 $00D4-$00D7 重试；再 JSR $E059/$DFEB，RTS。
@@ -3279,7 +3310,8 @@ module.exports = makeDomain("entities",
    anim_opp_gate_85c2, anim_relay5_85f9, anim_opp_mark_861f,
    slot_flag_c0_86fd, flow_neg16_29_8715, script_nudge_gate_8739,
    rts_land_9ee6, rts_land_a05f, rts_land_ae20,
-   slot_ptr_store_84d9, slot_ptr_restore_84f6, stream_fetch_bcc_8375],
+   slot_ptr_store_84d9, slot_ptr_restore_84f6, stream_fetch_bcc_8375,
+   slot_flag_clear_85cd, mov_accum_dispatch_8601, rts_land_8aab],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -3672,5 +3704,8 @@ module.exports = makeDomain("entities",
     0x144d9: makeShell(()=>D.gen[0x144d9], 0x144d9, slot_ptr_store_84d9.spans, "__idio_144d9"),
     0x144f6: makeShell(()=>D.gen[0x144f6], 0x144f6, slot_ptr_restore_84f6.spans, "__idio_144f6"),
     0x14375: makeShell(()=>D.gen[0x14375], 0x14375, stream_fetch_bcc_8375.spans, "__idio_14375"),
+    0x105cd: makeShell(()=>D.gen[0x105cd], 0x105cd, slot_flag_clear_85cd.spans, "__idio_105cd"),
+    0x10601: makeShell(()=>D.gen[0x10601], 0x10601, mov_accum_dispatch_8601.spans, "__idio_10601"),
+    0x10aab: makeShell(()=>D.gen[0x10aab], 0x10aab, rts_land_8aab.spans, "__idio_10aab"),
   });
 const D=module.exports;

@@ -716719,6 +716719,37 @@ const stream_fetch_bcc_8375 = {
       + "(先例 b85/b88/b89 向量表静态项作入口证据)。",
 };
 
+// —— 第九十二批（2026-12-04）：bank4 warm 尾 3 例程 ——
+// $85CD：已证 slot_flag_reset_85ab 内 $85C7 BNE 取支落点。
+const slot_flag_clear_85cd = {
+  name: "slot_flag_clear_85cd",
+  entryPhys: 0x105cd,
+  spans: [[0x105cd, 0x105d2]],
+  doc: "$23!=3 分支：A=0 清槽旗标 $0381,x；尾 RTS 属已证 rts_85d2(透明)。入口="
+      + "已证 $85C7 BNE 取支落点(predprobe fzl $85C7→$85CD 1 次)。",
+};
+// $8601：$1E 四向派发 + 双字累加/扣减族（$1E==0/1/2/其他）。
+const mov_accum_dispatch_8601 = {
+  name: "mov_accum_dispatch_8601",
+  entryPhys: 0x10601,
+  spans: [[0x10601, 0x1069f]],
+  doc: "移动量派发：lda $1E；=0→$8620 组($92,x+=$03B1、$9B,x+=$03B2，RTS)；"
+      + "=1→$8630 列段((($030F,x+$10)&$E0)>>5 入栈，$1F bit0==0: 值!=6 → $77/x/$80,x "
+      + "扣 $03B1/$03B2 RTS，==6→JMP $8620；bit0==1: 值!=2 → 同扣，==2→JMP $8620)；"
+      + "=2→JMP $8674 列段(同族谓词，命中→JMP $8610/$8620)；其余→$8610 组($77,x/"
+      + "$80,x 加 $03B1/$03B2，RTS)。入口=静态 JSR 站 $81EE/$8232/$82BE + predprobe "
+      + "fzl $81EE→3 次、$8101→2 次。冷支 $8630/$8674 同批并入(同函数体谓词支)。"
+      + "span 尾=已证 slot_record_ptrs($1069F)。",
+};
+// $8AAB：已证 obj_dist_arbitrate_8a2d span 尾 RTS 落点。
+const rts_land_8aab = {
+  name: "rts_land_8aab",
+  entryPhys: 0x10aab,
+  spans: [[0x10aab, 0x10aac]],
+  doc: "已证 obj_dist_arbitrate_8a2d span 尾 RTS 落点(其 shell 出口即此 RTS，"
+      + "predprobe long $8A2D→$8AAB 139 次)。单条 RTS；无静态 JSR/JMP 调用点。",
+};
+
 // —— $DFAD-$E0FC 流窗口钳位族（phys$1dfxx-$1e0xx，$E000 BRK 为不可达死字节）——
 // $DFAD：装 $00D0-$00D3→$2D..$30，JSR $E0C4 建窗；JSR $E059 比较，C=0 →
 // 换装 $00D4-$00D7 重试；再 JSR $E059/$DFEB，RTS。
@@ -719344,7 +719375,8 @@ module.exports = makeDomain("entities",
    anim_opp_gate_85c2, anim_relay5_85f9, anim_opp_mark_861f,
    slot_flag_c0_86fd, flow_neg16_29_8715, script_nudge_gate_8739,
    rts_land_9ee6, rts_land_a05f, rts_land_ae20,
-   slot_ptr_store_84d9, slot_ptr_restore_84f6, stream_fetch_bcc_8375],
+   slot_ptr_store_84d9, slot_ptr_restore_84f6, stream_fetch_bcc_8375,
+   slot_flag_clear_85cd, mov_accum_dispatch_8601, rts_land_8aab],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -719737,6 +719769,9 @@ module.exports = makeDomain("entities",
     0x144d9: makeShell(()=>D.gen[0x144d9], 0x144d9, slot_ptr_store_84d9.spans, "__idio_144d9"),
     0x144f6: makeShell(()=>D.gen[0x144f6], 0x144f6, slot_ptr_restore_84f6.spans, "__idio_144f6"),
     0x14375: makeShell(()=>D.gen[0x14375], 0x14375, stream_fetch_bcc_8375.spans, "__idio_14375"),
+    0x105cd: makeShell(()=>D.gen[0x105cd], 0x105cd, slot_flag_clear_85cd.spans, "__idio_105cd"),
+    0x10601: makeShell(()=>D.gen[0x10601], 0x10601, mov_accum_dispatch_8601.spans, "__idio_10601"),
+    0x10aab: makeShell(()=>D.gen[0x10aab], 0x10aab, rts_land_8aab.spans, "__idio_10aab"),
   });
 const D=module.exports;
 
@@ -720593,7 +720628,7 @@ const ppu_park_spin = {
   name: "ppu_park_spin",
   entryPhys: 0x1fcd0,
   spans: [[0x1fcd0, 0x1fce1]],
-  doc: "存档 A/$EC，$EC=0 $E9|=$80 写 $2000 后置 $FCE1 自旋（禁区在 span 外让位）。",
+  doc: "存档 A/$EC，$EC=0 $E9|=$80 写 $2000 后置 $FCE1 自旋（自旋尾已证 b92 park_spin_tail_fce1）。",
 };
 // $FCED：$E8|=$18 经 $FCE7 写尾（出 span）——屏幕显示使能。
 const ppu_mask_set_18 = {
@@ -720886,6 +720921,26 @@ const e8_bit20_clear_fce3 = {
   spans: [[0x1fce3, 0x1fced]],
   doc: "$E8 &= #$E7 落穿 $FCE7 写 $2001 尾。入口=已证 $D875/$EE84/$EF87 JSR+$19507 未证宿主注记；实测 4×/1×。",
 };
+
+// —— 第九十二批（2026-12-04）：$D881 RTS 落点 + $FCE1 park 自旋尾 ——
+const rts_land_d881 = {
+  name: "rts_land_d881",
+  entryPhys: 0x1d881,
+  spans: [[0x1d881, 0x1d882]],
+  doc: "已证 screen_clear_seq_d875 尾 JSR $FE62(已证 oam_dma_trigger_fe62) 的 "
+      + "RTS 返址落点(predprobe long $FE62→$D881 5 次)。单条 RTS。",
+};
+const park_spin_tail_fce1 = {
+  name: "park_spin_tail_fce1",
+  entryPhys: 0x1fce1,
+  spans: [[0x1fce1, 0x1fce3]],
+  doc: "已证 ppu_park_spin($FCD0 写 $2000|=$80) 尾自旋 BNE 自身：等 $E9 bit7 中断"
+      + "(NMI)响应后由中断路径改写栈上返址、RTI 落已证 e8_bit20_clear_fce3。"
+      + "predprobe long：$FCD0→$FCE1 83 次、自环 689656 次/3000 帧、$FCE1→$FCE3 "
+      + "(pred $1D875/$1EF87/$1EE84) 7 次。本批销 ppu_park_spin doc 的"
+      + "\"禁区在 span 外让位\"注记。",
+};
+
 module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
   ppu_mask_set_18, ppu_mask_set_10, ppu_mask_clr_f8, ppu_mask_set_08,
   ppu_addr_prime, ppu_bulk_write, page4_fill_shift, oam_shadow_merge,
@@ -720899,7 +720954,8 @@ module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
   vram_string_paint_f69b, char_tile_convert_f6d5, e8_mask_helpers_f027,
   e8_spr_bit_pair_ef08,
   zp_clear_dd_dead_d7f7, ram_clear_0300_dead_d803, ppu_bulk3_d851,
-  e8_2bit_set_dead_d865, screen_clear_seq_d875, screen_bit2_clear_e798, e8_bit20_clear_fce3],
+  e8_2bit_set_dead_d865, screen_clear_seq_d875, screen_bit2_clear_e798, e8_bit20_clear_fce3,
+  rts_land_d881, park_spin_tail_fce1],
   {
     0x1c670: makeShell(()=>P.gen[0x1c670], 0x1c670, ppu_stream_update.spans, "__idio_c670"),
     0x1fcd0: makeShell(()=>P.gen[0x1fcd0], 0x1fcd0, ppu_park_spin.spans, "__idio_fcd0"),
@@ -720937,6 +720993,8 @@ module.exports = makeDomain("ppu", [ppu_stream_update, ppu_park_spin,
     0x1d875: makeShell(()=>P.gen[0x1d875], 0x1d875, screen_clear_seq_d875.spans, "__idio_d875"),
     0x1e798: makeShell(()=>P.gen[0x1e798], 0x1e798, screen_bit2_clear_e798.spans, "__idio_e798"),
     0x1fce3: makeShell(()=>P.gen[0x1fce3], 0x1fce3, e8_bit20_clear_fce3.spans, "__idio_fce3"),
+    0x1d881: makeShell(()=>P.gen[0x1d881], 0x1d881, rts_land_d881.spans, "__idio_d881"),
+    0x1fce1: makeShell(()=>P.gen[0x1fce1], 0x1fce1, park_spin_tail_fce1.spans, "__idio_fce1"),
   });
 const P=module.exports;
 
@@ -721161,6 +721219,17 @@ const scroll_commit_alt_f611 = {
   doc: "$E9&=$FC|$0663；$0662+#$F0 写 $2005；$2006=#$2A80——d96d 的 B 屏同族提交。入口=未证宿主 JSR@$ECC9(冷，静态站点)。",
 };
 
+
+// —— 第九十二批（2026-12-04）：$DB5F 分支落点 ——
+const cam_copy_then_accum_db5f = {
+  name: "cam_copy_then_accum_db5f",
+  entryPhys: 0x1db5f,
+  spans: [[0x1db5f, 0x1db62]],
+  doc: "JSR $DAD8(已证 copy_d0_to_29) 后落穿已证 cam_target_accumulate_db62。"
+      + "入口=已证 cam_entity_screen_delta_db3a span 内 BNE@$DB4E/BCS@$DB54 落点"
+      + "(四带 heat 1654；shell 内部转移塌缩先例 b58)。",
+};
+
 module.exports = makeDomain("camera", [camera_scroll_metrics, scroll_commit_d96d,
   cam_follow_delta_de34, pop_rts_dea5, cam_x_base_gate_c160, cam_y_base_gate_c3d0,
   cam_view_bounds_clamp_dd8d, cam_pair_cond_clamp_dd0b,
@@ -721168,7 +721237,8 @@ module.exports = makeDomain("camera", [camera_scroll_metrics, scroll_commit_d96d
   cam_entity_screen_delta_db3a, cam_target_accumulate_db62,
   negate16_fc_fd_dba3, cam_delta_slot_scan_dbb5, cam_slot_limit_clamp_dbe9,
   cam_advance_record_c191, scroll_record_tail_c213,
-  scroll_dir_service_f49f, scroll_vsync_emit_f51f, scroll_commit_alt_f611],
+  scroll_dir_service_f49f, scroll_vsync_emit_f51f, scroll_commit_alt_f611,
+  cam_copy_then_accum_db5f],
   {
     0x1deda: makeShell(()=>CM.gen[0x1deda], 0x1deda, camera_scroll_metrics.spans, "__idio_deda"),
     0x1d96d: makeShell(()=>CM.gen[0x1d96d], 0x1d96d, scroll_commit_d96d.spans, "__idio_d96d"),
@@ -721190,6 +721260,7 @@ module.exports = makeDomain("camera", [camera_scroll_metrics, scroll_commit_d96d
     0x1f49f: makeShell(()=>CM.gen[0x1f49f], 0x1f49f, scroll_dir_service_f49f.spans, "__idio_f49f"),
     0x1f51f: makeShell(()=>CM.gen[0x1f51f], 0x1f51f, scroll_vsync_emit_f51f.spans, "__idio_f51f"),
     0x1f611: makeShell(()=>CM.gen[0x1f611], 0x1f611, scroll_commit_alt_f611.spans, "__idio_f611"),
+    0x1db5f: makeShell(()=>CM.gen[0x1db5f], 0x1db5f, cam_copy_then_accum_db5f.spans, "__idio_db5f"),
   });
 const CM=module.exports;
 
@@ -721245,15 +721316,37 @@ const cmp_pair_ind_y_8958 = {
   doc: "$D0,x 对 vs ($2B),y 对 16 位相减：借位出 $896A；否则 INY SEC RTS(C=1)。",
 };
 
+
+// —— 第九十二批（2026-12-04）：bank4 $88E4/$898D 命中旗标门（成对）——
+// $88E4：$1B==$7F 或 $4A,x bit6 → 跳已证同批 $898D；否则落穿 $88F3。
+const hitcond_gate_88e4 = {
+  name: "hitcond_gate_88e4",
+  entryPhys: 0x108e4,
+  spans: [[0x108e4, 0x108f3]],
+  doc: "$1B==#$7F 或($4A,x & #$40)→JMP $898D(同批 flag_clear_clc_898d)；否则"
+      + "落穿 $88F3(编译桩透明)。入口=静态 JSR 站 $8104/$815B + predprobe fzl "
+      + "$8104→$88E4 2 次。",
+};
+// $898D：清 $0369,x=0，CLC RTS。
+const flag_clear_clc_898d = {
+  name: "flag_clear_clc_898d",
+  entryPhys: 0x1098d,
+  spans: [[0x1098d, 0x10994]],
+  doc: "A=0 清 $0369,x；CLC；RTS。入口=同批 hitcond_gate_88e4 的 $88EA/$88F1 "
+      + "JMP(predprobe fzl $88EA→$898D 2 次)。",
+};
+
 module.exports = makeDomain("conditions",
   [cond_delta_sign, cond_offset_delta_sign, cond_base_delta_sign, cond_override_delta_sign,
-   cmp_pair_ind_y_8958],
+   cmp_pair_ind_y_8958, hitcond_gate_88e4, flag_clear_clc_898d],
   {
     0x107f9: makeShell(()=>CD.gen[0x107f9], 0x107f9, cond_delta_sign.spans, "__idio_87f9"),
     0x10825: makeShell(()=>CD.gen[0x10825], 0x10825, cond_offset_delta_sign.spans, "__idio_8825"),
     0x10862: makeShell(()=>CD.gen[0x10862], 0x10862, cond_base_delta_sign.spans, "__idio_8862"),
     0x1089f: makeShell(()=>CD.gen[0x1089f], 0x1089f, cond_override_delta_sign.spans, "__idio_889f"),
     0x18958: makeShell(()=>CD.gen[0x18958], 0x18958, cmp_pair_ind_y_8958.spans, "__idio_8958"),
+    0x108e4: makeShell(()=>CD.gen[0x108e4], 0x108e4, hitcond_gate_88e4.spans, "__idio_108e4"),
+    0x1098d: makeShell(()=>CD.gen[0x1098d], 0x1098d, flag_clear_clc_898d.spans, "__idio_1098d"),
   });
 const CD=module.exports;
 

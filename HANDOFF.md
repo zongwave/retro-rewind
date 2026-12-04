@@ -14,13 +14,13 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-04 第九十一批后）
-- **843 例程/19 域**，DEBT **3425**（③通道累计划账 419 后；execun/cold 细分待下次 static_reach 刷新）。
+## 1. 现状（2026-12-04 第九十二批后）
+- **851 例程/19 域**，DEBT **3373**（③通道累计划账 419 后；execun/cold 细分待下次 static_reach 刷新）。
   覆盖 h41（51 批后复测）并集 **99.19%**，单带 fz 97.65/scr 98.01/boot 99.36/lg 99.37/fzl 99.47——
   ①覆盖线 ≥99% 已过线并保持；未覆盖 426.3 万(h41)，其中 $FCE1 自旋 246.7 万永久否决 ⇒ 可达天花板 99.66%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
   热区质量散布无单点巨头($FCE1 自旋 127.7 万永久否决)；未覆盖段与候选以「热榜勘正」节为准。
-- 分组：entities 389/scriptcmd 68/statesvc 117/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 25/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 8/tables 3。
+- 分组：entities 392/conditions 7/ppu 38/camera 21/scriptcmd 68/statesvc 117/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 25/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 8/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(19 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/retro-rewind@main（2026-12-04 由 rom-rewind 改名，GitHub 重定向期内旧 URL 亦可达；SSH push 后 ls-remote 校验）。
@@ -71,6 +71,18 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
   AudioContext.currentTime 驱动步进，否则音画必然漂。
 - 复测脚本 /tmp/v60/pace_page3.js（puppeteer，读 window.__pace）、
   /tmp/v60/pace_sim.js（合成时钟），依赖 repo 外 ../_tools/headless，未入库。
+
+### 92 批（851/19，DEBT 3425→**3373**，净新划 52 块/86 条，**warm 清零**）
+- 四带 hist warm 尾一批收：bank4 slot_flag_clear_85cd(BNE 落点)、
+  mov_accum_dispatch_8601($1E 四向派发，冷支 $8630/$8674 并入，span 尾=已证
+  slot_record_ptrs)、rts_land_8aab(139 次)；conditions 成对 hitcond_gate_88e4/
+  flag_clear_clc_898d；ppu rts_land_d881($FE62 返址)、park_spin_tail_fce1
+  (自旋 68.9 万跳/3000f，NMI 栈切换退出口，销 ppu_park_spin 让位注记)；
+  camera cam_copy_then_accum_db5f(heat 1654，b58 塌缩先例入口)。
+- 本批后 warm=0；**剩全部为 cold 2347 块**(u0 243/u1 370/u2 106/u3 191/u4 162/
+  u5 119/u6 326/u7 430)。
+- b93+ 主战场=cold 面：poke-tape 工具线开题(给 cold 块合成触发输入带)，或按
+  静态取证三档(predprobe/xrefs 静态站点/死变体登记)逐簇消化。
 
 ### 91 批（843/19，DEBT 3448→**3425**，净新划 23 块/23 条）
 - 勘正 b90 口径：unit5 warm 实际只有 23 块(249 系含 cold 的总账)。本批以已证派发器

@@ -217,6 +217,17 @@ const scroll_commit_alt_f611 = {
   doc: "$E9&=$FC|$0663；$0662+#$F0 写 $2005；$2006=#$2A80——d96d 的 B 屏同族提交。入口=未证宿主 JSR@$ECC9(冷，静态站点)。",
 };
 
+
+// —— 第九十二批（2026-12-04）：$DB5F 分支落点 ——
+const cam_copy_then_accum_db5f = {
+  name: "cam_copy_then_accum_db5f",
+  entryPhys: 0x1db5f,
+  spans: [[0x1db5f, 0x1db62]],
+  doc: "JSR $DAD8(已证 copy_d0_to_29) 后落穿已证 cam_target_accumulate_db62。"
+      + "入口=已证 cam_entity_screen_delta_db3a span 内 BNE@$DB4E/BCS@$DB54 落点"
+      + "(四带 heat 1654；shell 内部转移塌缩先例 b58)。",
+};
+
 module.exports = makeDomain("camera", [camera_scroll_metrics, scroll_commit_d96d,
   cam_follow_delta_de34, pop_rts_dea5, cam_x_base_gate_c160, cam_y_base_gate_c3d0,
   cam_view_bounds_clamp_dd8d, cam_pair_cond_clamp_dd0b,
@@ -224,7 +235,8 @@ module.exports = makeDomain("camera", [camera_scroll_metrics, scroll_commit_d96d
   cam_entity_screen_delta_db3a, cam_target_accumulate_db62,
   negate16_fc_fd_dba3, cam_delta_slot_scan_dbb5, cam_slot_limit_clamp_dbe9,
   cam_advance_record_c191, scroll_record_tail_c213,
-  scroll_dir_service_f49f, scroll_vsync_emit_f51f, scroll_commit_alt_f611],
+  scroll_dir_service_f49f, scroll_vsync_emit_f51f, scroll_commit_alt_f611,
+  cam_copy_then_accum_db5f],
   {
     0x1deda: makeShell(()=>CM.gen[0x1deda], 0x1deda, camera_scroll_metrics.spans, "__idio_deda"),
     0x1d96d: makeShell(()=>CM.gen[0x1d96d], 0x1d96d, scroll_commit_d96d.spans, "__idio_d96d"),
@@ -246,5 +258,6 @@ module.exports = makeDomain("camera", [camera_scroll_metrics, scroll_commit_d96d
     0x1f49f: makeShell(()=>CM.gen[0x1f49f], 0x1f49f, scroll_dir_service_f49f.spans, "__idio_f49f"),
     0x1f51f: makeShell(()=>CM.gen[0x1f51f], 0x1f51f, scroll_vsync_emit_f51f.spans, "__idio_f51f"),
     0x1f611: makeShell(()=>CM.gen[0x1f611], 0x1f611, scroll_commit_alt_f611.spans, "__idio_f611"),
+    0x1db5f: makeShell(()=>CM.gen[0x1db5f], 0x1db5f, cam_copy_then_accum_db5f.spans, "__idio_db5f"),
   });
 const CM=module.exports;
