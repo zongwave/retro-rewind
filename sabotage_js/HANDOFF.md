@@ -7,7 +7,9 @@
 - Last Sabotage commit before B7/B8: `8c0f293` — B6 (47-routine idiom layer, 20k-frame zero-diff).
 - B7 (data extraction) and B8 (browser runtime + playable page) are implemented and verified.
 - B9 docs/screenshots: `README.md`, `docs/gameplay.png`, root
-  `docs/games/sabotage.png`, and `docs/LAYOUT.md` are done.
+  `docs/games/sabotage.png`, `docs/LAYOUT.md`, and `docs/ROUTINES.md` are done.
+- Speaker audio is implemented in the web runtime (cycle-stamped `$C030`
+  toggles -> 48 kHz PCM -> WebAudio); `M` mutes.
 - Work is tracked in this file (no update_plan tool in this environment).
 
 ## 2026-12-04 HIRES renderer fix
@@ -53,9 +55,13 @@
 - 20,000-frame fuzz tape (normalized 0..1 paddles): **0 mismatches** compiled (`frames compared: 20000 mismatched: 0`).
 - 20k golden trace: 20,000 frames, 305,682,277 steps, final PC `$40B4`.
 - fuzz20k code coverage: **6,048/6,796 bytes (88.99%)**, 2,825 dispatched addresses.
+- Nine-tape union coverage: **6,796/6,796 bytes (100%)**; every fixture is
+  differentially checked against the golden (0 mismatch).
 - data-ref trace: 4,922 distinct non-code bytes, 0 bytes inside compiled code ranges.
-- B6 idiom layer (partial): **47 routines / 13 domains** installed via
-  `machine.applyIdioms()`; 20k-frame compiled differential remains **0 mismatch**.
+- B6 idiom layer: **49 routines / 13 domains** installed via
+  `machine.applyIdioms()`; all 96 JSR/JMP targets are covered by named spans
+  (`tools/check_idiom_coverage.js`); 20k-frame compiled+idiom differential is
+  **0 mismatch**.  Routine catalogue: `docs/ROUTINES.md`.
 
 ## Key Files
 
