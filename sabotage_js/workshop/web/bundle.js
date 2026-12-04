@@ -24,6 +24,8 @@ const H = 192;
 const CPU_HZ = 1023000;        // Apple II 6502 clock
 const MAX_FRAME_MS = 100;      // clamp catch-up after tab switches
 const MAX_LAG_CYCLES = 120000; // never simulate more than ~2.5 frames behind
+const AUDIO_HZ = 48000;        // speaker PCM sample rate
+const AUDIO_LEAD = 0.06;       // schedule this far ahead to absorb rAF jitter
 
 const COL = {
   black: [0, 0, 0],
@@ -38,6 +40,7 @@ function createMachine() {
   const m = new SabotageMachine();
   m.loadData(DATA);
   m.enableCompiled(PROG);
+  m.spkrToggles = [];
   return m;
 }
 
@@ -122,6 +125,58 @@ function boot() {
   const img = ctx.createImageData(W, H);
 
   let m = createMachine();
+
+  /* The Apple II speaker is a 1-bit latch toggled by $C030.  The game makes
+   * clicks with cycle-timed loops, so we turn the recorded toggle cycles into
+   * PCM and schedule it against the same 1.023 MHz clock.  Audio starts on the
+   * first user gesture (browser autoplay policy); M mutes. */
+  let audio = null;
+  function initAudio() {
+    if (audio) { if (audio.ctx.state === "suspended") audio.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ctx = new AC();
+    const gain = ctx.createGain();
+    gain.gain.value = 0.18;
+    const hp = ctx.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.value = 30;
+    gain.connect(hp).connect(ctx.destination);
+    audio = { ctx, gain, nextCycle: null, nextTime: 0, state: 0 };
+    if (ctx.state === "suspended") ctx.resume();
+  }
+  function pumpAudio() {
+    if (!audio) { if (m.spkrToggles) m.spkrToggles.length = 0; return; }
+    const toggles = m.spkrToggles;
+    const endCycle = m.cpu.accesses;
+    if (audio.nextCycle === null) {
+      audio.nextCycle = endCycle;
+      audio.nextTime = audio.ctx.currentTime + AUDIO_LEAD;
+    }
+    const startCycle = audio.nextCycle;
+    if (endCycle <= startCycle) { toggles.length = 0; return; }
+    const dur = (endCycle - startCycle) / CPU_HZ;
+    const n = Math.max(1, Math.round(dur * AUDIO_HZ));
+    const buf = audio.ctx.createBuffer(1, n, AUDIO_HZ);
+    const data = buf.getChannelData(0);
+    let ti = 0, state = audio.state;
+    const span = endCycle - startCycle;
+    for (let i = 0; i < n; i++) {
+      const cyc = startCycle + ((i + 0.5) / n) * span;
+      while (ti < toggles.length && toggles[ti] <= cyc) { state ^= 1; ti++; }
+      data[i] = state ? 0.18 : -0.18;
+    }
+    audio.state = state;
+    toggles.length = 0;
+    const src = audio.ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(audio.gain);
+    const t = Math.max(audio.nextTime, audio.ctx.currentTime + 0.01);
+    src.start(t);
+    audio.nextTime = t + dur;
+    audio.nextCycle = endCycle;
+  }
+
   let paddle = 0.5;
   let fire = false;
   let keyL = false, keyR = false;
@@ -182,7 +237,8 @@ function boot() {
 
   if (typeof window !== "undefined" && location.search.indexOf("debug") >= 0) {
     window.__sabotage = {
-      stats: () => ({ frames: frameCount, cycles: m.cpu.accesses, waiting }),
+      stats: () => ({ frames: frameCount, cycles: m.cpu.accesses, waiting, spkr: m.spkr }),
+      audio: () => (audio ? { state: audio.ctx.state, gain: audio.gain.gain.value, nextTime: audio.nextTime } : null),
     };
   }
 
@@ -202,6 +258,12 @@ function boot() {
 
     if (waiting) {
       clockCycles = m.cpu.accesses;
+      if (audio) {
+        m.spkrToggles.length = 0;
+        audio.nextCycle = m.cpu.accesses;
+        audio.nextTime = audio.ctx.currentTime + AUDIO_LEAD;
+        audio.state = 0;
+      }
       render(m, ctx, img);
       if (DEMO) startRequested = true;
       if (startRequested) {
@@ -212,6 +274,7 @@ function boot() {
         runFrame();
         if (startKeyDown) { m.keyUp(); startKeyDown = false; }
         clockCycles = m.cpu.accesses;
+        if (audio) { m.spkrToggles.length = 0; audio.nextCycle = m.cpu.accesses; audio.nextTime = audio.ctx.currentTime + AUDIO_LEAD; }
         status.textContent = "D/F or mouse: aim   SPACE: fire   R: reset";
       }
       requestAnimationFrame(frame);
@@ -231,6 +294,7 @@ function boot() {
       applyInput();
       const pc = runFrame();
       frameCount++;
+      pumpAudio();
       render(m, ctx, img);
       if (pc === KEYLOOP) {
         waiting = true;
@@ -243,6 +307,7 @@ function boot() {
 
   function reset() {
     m = createMachine();
+    if (audio) { audio.nextCycle = null; audio.nextTime = 0; audio.state = 0; }
     paddle = 0.5;
     fire = false;
     waiting = false;
@@ -254,7 +319,12 @@ function boot() {
   }
 
   window.addEventListener("keydown", (e) => {
+    initAudio();
     const k = e.key.toLowerCase();
+    if (k === "m" && audio) {
+      audio.gain.gain.value = audio.gain.gain.value ? 0 : 0.18;
+      return;
+    }
     if (k === " " || k === "arrowleft" || k === "arrowright" || k === "d" || k === "f") e.preventDefault();
     if (k === "d" || k === "arrowleft") keyL = true;
     if (k === "f" || k === "arrowright") keyR = true;
@@ -275,12 +345,14 @@ function boot() {
   });
   canvas.addEventListener("mousedown", (e) => {
     e.preventDefault();
+    initAudio();
     fire = true;
     if (waiting) startRequested = true;
   });
   window.addEventListener("mouseup", () => { fire = false; });
   canvas.addEventListener("touchstart", (e) => {
     e.preventDefault();
+    initAudio();
     const r = canvas.getBoundingClientRect();
     const t = e.touches[0];
     paddle = 0.2 + 0.7 * Math.max(0, Math.min(1, (t.clientX - r.left) / r.width));
@@ -383,6 +455,7 @@ class SabotageMachine {
     this.keyLatched = false;
     this.trigger = 0;
     this.spkr = 0;
+    this.spkrToggles = null; // opt-in cycle-stamped log for the web audio sink
     this.paddle = [0, 0, 0, 0];
     this.button = [false, false, true];
     this.video = { text: true, mixed: false, hires: false, page: 1 };
@@ -402,6 +475,7 @@ class SabotageMachine {
     this.keyLatched = false;
     this.trigger = 0;
     this.spkr = 0;
+    if (this.spkrToggles) this.spkrToggles.length = 0;
     this.paddle = [0, 0, 0, 0];
     this.button = [false, false, true];
     this.video = { text: true, mixed: false, hires: false, page: 1 };
@@ -419,6 +493,7 @@ class SabotageMachine {
     this.keyLatched = false;
     this.trigger = 0;
     this.spkr = 0;
+    if (this.spkrToggles) this.spkrToggles.length = 0;
     this.paddle = [0, 0, 0, 0];
     this.button = [false, false, true];
     this.video = { text: true, mixed: false, hires: false, page: 1 };
@@ -446,7 +521,7 @@ class SabotageMachine {
         if (this.keyLatched) r |= 0x80;
         return r;
       }
-      case 0x30: this.spkr++; return 0;
+      case 0x30: this.clickSpkr(); return 0;
       case 0x50: this.video.text = false; return 0;
       case 0x51: this.video.text = true; return 0;
       case 0x52: this.video.mixed = false; return 0;
@@ -474,7 +549,7 @@ class SabotageMachine {
     if (off >= 0x80) return;
     switch (off) {
       case 0x10: this.key &= 0x7f; return;
-      case 0x30: this.spkr++; return;
+      case 0x30: this.clickSpkr(); return;
       case 0x50: this.video.text = false; return;
       case 0x51: this.video.text = true; return;
       case 0x52: this.video.mixed = false; return;
@@ -486,6 +561,12 @@ class SabotageMachine {
       case 0x70: this.trigger = this.cpu.accesses; return;
       default: return;
     }
+  }
+
+  /** Toggle the 1-bit speaker and, when capturing, stamp the CPU cycle. */
+  clickSpkr() {
+    this.spkr++;
+    if (this.spkrToggles) this.spkrToggles.push(this.cpu.accesses);
   }
 
   // ---- input -------------------------------------------------------------

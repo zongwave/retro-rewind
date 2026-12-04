@@ -171,3 +171,15 @@ fs.writeFileSync('evidence/tape.fuzz20000.json',JSON.stringify(makeTape(20000,98
 - `workshop/tools/coverage.js` gained `--covered-out`, `--key`, `--max-steps`,
   and PC-triggered `--inject` support; `make_survival_tape.js` gained
   `--immortal` / `--inject-out`.
+
+## 2026-12-04 speaker audio
+
+- `machine.js` now has an opt-in `spkrToggles` log: every `$C030` access
+  records `cpu.accesses` (the toggle count `spkr` is unchanged, so all golden
+  traces still match).
+- `web/main.js` turns those cycle stamps into 48 kHz PCM and schedules it with
+  WebAudio against the same 1.023 MHz clock (30 Hz high-pass, 0.18 gain).
+  Audio starts on the first key/pointer gesture; `M` mutes.
+- Headless Chromium check: after 4 s of play the context is `running`,
+  `spkr` advanced to ~1,500 toggles, and the scheduled `nextTime` tracks
+  wall-clock (~4.3 s). 1,000-frame compiled differential remains 0 mismatch.

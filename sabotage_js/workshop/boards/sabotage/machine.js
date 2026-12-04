@@ -40,6 +40,7 @@ class SabotageMachine {
     this.keyLatched = false;
     this.trigger = 0;
     this.spkr = 0;
+    this.spkrToggles = null; // opt-in cycle-stamped log for the web audio sink
     this.paddle = [0, 0, 0, 0];
     this.button = [false, false, true];
     this.video = { text: true, mixed: false, hires: false, page: 1 };
@@ -59,6 +60,7 @@ class SabotageMachine {
     this.keyLatched = false;
     this.trigger = 0;
     this.spkr = 0;
+    if (this.spkrToggles) this.spkrToggles.length = 0;
     this.paddle = [0, 0, 0, 0];
     this.button = [false, false, true];
     this.video = { text: true, mixed: false, hires: false, page: 1 };
@@ -76,6 +78,7 @@ class SabotageMachine {
     this.keyLatched = false;
     this.trigger = 0;
     this.spkr = 0;
+    if (this.spkrToggles) this.spkrToggles.length = 0;
     this.paddle = [0, 0, 0, 0];
     this.button = [false, false, true];
     this.video = { text: true, mixed: false, hires: false, page: 1 };
@@ -103,7 +106,7 @@ class SabotageMachine {
         if (this.keyLatched) r |= 0x80;
         return r;
       }
-      case 0x30: this.spkr++; return 0;
+      case 0x30: this.clickSpkr(); return 0;
       case 0x50: this.video.text = false; return 0;
       case 0x51: this.video.text = true; return 0;
       case 0x52: this.video.mixed = false; return 0;
@@ -131,7 +134,7 @@ class SabotageMachine {
     if (off >= 0x80) return;
     switch (off) {
       case 0x10: this.key &= 0x7f; return;
-      case 0x30: this.spkr++; return;
+      case 0x30: this.clickSpkr(); return;
       case 0x50: this.video.text = false; return;
       case 0x51: this.video.text = true; return;
       case 0x52: this.video.mixed = false; return;
@@ -143,6 +146,12 @@ class SabotageMachine {
       case 0x70: this.trigger = this.cpu.accesses; return;
       default: return;
     }
+  }
+
+  /** Toggle the 1-bit speaker and, when capturing, stamp the CPU cycle. */
+  clickSpkr() {
+    this.spkr++;
+    if (this.spkrToggles) this.spkrToggles.push(this.cpu.accesses);
   }
 
   // ---- input -------------------------------------------------------------
