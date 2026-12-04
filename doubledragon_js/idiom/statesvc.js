@@ -811,6 +811,14 @@ const state7a_7e_clear_9db5 = {
       + "(无 guard 直落)；界于 k135=$9dbb(=已证 entities clear_visible_bits)之前。入口"
       + "=TBL 表对 raw。",
 };
+/* b84 热微段批②(statesvc)：bank5 log$84FB-$8528 残段(计算派发落点)。 */
+const slot_flag20_reset_8503 = {
+  name: "slot_flag20_reset_8503", entryPhys: 0x14503, spans: [[0x14503, 0x14529]],
+  doc: "$0728,x|=$80、$0730,x=0；X≥4 → 他窗(bcs $14529 界外 attr_flush_four)；$0730|"
+      + "$0731|$0732|$0733==$0∧…($07fe 门)→他窗支；span 头并 [144fb,14503) 静态尾 $01"
+      + "=$0784,x/Y=0/RTS(热 85，da65 残块沿 span 吞并先例)。入口=计算派发(热 7170，静"
+      + "态无 JSR 注记)。",
+};
 
 module.exports = makeDomain("statesvc",
   [slot_stream_arm_8c86, state11_relay_8cfa, state12_relay_8d0e,
@@ -853,7 +861,8 @@ module.exports = makeDomain("statesvc",
    state79_pos_9c20, state7a_relay_9c7f, state7b_relay_9cec,
    state7c_countdown_9d0d, state7d_init_9d2b, state7e_pursuit_9d46,
    state79_7c_noop_9d9b,
-   state78_79_init_9d9c, state7a_7e_clear_9db5],
+   state78_79_init_9d9c, state7a_7e_clear_9db5,
+   slot_flag20_reset_8503],
   {
     0x08c86: makeShell(()=>R.gen[0x08c86], 0x08c86, slot_stream_arm_8c86.spans, "__idio_08c86"),
     0x08cfa: makeShell(()=>R.gen[0x08cfa], 0x08cfa, state11_relay_8cfa.spans, "__idio_08cfa"),
@@ -970,6 +979,7 @@ module.exports = makeDomain("statesvc",
     0x009d9b: makeShell(()=>R.gen[0x009d9b], 0x009d9b, state79_7c_noop_9d9b.spans, "__idio_009d9b"),
     0x009d9c: makeShell(()=>R.gen[0x009d9c], 0x009d9c, state78_79_init_9d9c.spans, "__idio_009d9c"),
     0x009db5: makeShell(()=>R.gen[0x009db5], 0x009db5, state7a_7e_clear_9db5.spans, "__idio_009db5"),
+    0x14503: makeShell(()=>R.gen[0x14503], 0x14503, slot_flag20_reset_8503.spans, "__idio_14503"),
     0x0a22b: makeShell(()=>R.gen[0x0a22b], 0x0a22b, partner_load_a22b.spans, "__idio_0a22b"),
   });
 const R=module.exports;

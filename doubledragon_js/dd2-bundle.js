@@ -716990,8 +716990,50 @@ const slot_sweep_preamble_8040 = {
 const slot_x_gate_pair_8276 = {
   name: "slot_x_gate_pair_8276",
   entryPhys: 0x14276,
-  spans: [[0x14276, 0x1427c]],
-  doc: "CPX #4 双分支：CS→$8295、CC→$827C（与已证 $8270 门同族）。",
+  spans: [[0x14276, 0x14293]],
+  doc: "b84 延长 span 吞主体 [1427c,14293)：$0794,x=A/$02、$03=$07a4,x、JSR 已证 $88DD、A=$02($0→1)→$0798,x、INY/CLC/RTS(邻 inc_y_clc_rts_8292 不重叠)。原文：CPX #4 双分支：CS→$8295、CC→$827C（与已证 $8270 门同族）。",
+};
+/* b84 热微段批(entities)：热榜 bank5/bank4/bank2 残段(计算派发落点)。 */
+const carry_stub_pair_b20c = {
+  name: "carry_stub_pair_b20c",
+  entryPhys: 0x0b20c,
+  spans: [[0x0b20c, 0x0b210]],
+  doc: "CLC/RTS+SEC/RTS 双桩(标志生成)：$B1C1 静态 JMP $B20C 计算跳转落点。入口=静"
+      + "态站 phys$b1c1+热(4736)。",
+};
+const obj_state_gate_b210 = {
+  name: "obj_state_gate_b210",
+  entryPhys: 0x0b210,
+  spans: [[0x0b210, 0x0b276]],
+  doc: "$05=0；$04&1==0 → 他窗出口；16 位差值装载组($29=$0e−$08/$2f=$0f−$09 族+TBL 门"
+      + "$218 beq 他窗)。入口=JSR 静态站 phys$ad73 log$ad73。",
+};
+const sec_flag_stub_b4d0 = {
+  name: "sec_flag_stub_b4d0",
+  entryPhys: 0x0b4d0,
+  spans: [[0x0b4d0, 0x0b4d2]],
+  doc: "SEC/RTS 单指令桩。入口=JMP phys$b409 计算跳转落点(热 4686)；后随 0xDC 数据区"
+      + "不涉。",
+};
+const obj_dist_arbitrate_8a2d = {
+  name: "obj_dist_arbitrate_8a2d",
+  entryPhys: 0x10a2d,
+  spans: [[0x10a2d, 0x10aab]],
+  doc: "对象距离仲裁：$0381,x 非负→RTS 早退(界内尾 bpl $10aab)；$22=$0359,x；$0381,x&"
+      + "$7f==$19 → $77,x<$28?#$18:#$19；==$10 → $80,x!=0?#$10:($77,x<$d8?#$11:#$10)；"
+      + "$0359,x=A；JSR 未证 $869F+$871F，BCS∧$19==$2 → $22 回写 $0359,x RTS；JSR 已证 "
+      + "$85D3；$03a9:$03aa=$29:$2a、$03ad=$23、$03ab:$03ac=$29:$2a−$2b:$2c，BPL→RTS；"
+      + "$0381,x=0、$0361,x=$03ad；RTS。入口=计算派发(热 2451×2，静态无 JSR 注记)。",
+};
+const obj_anim_table_scan_8aac = {
+  name: "obj_anim_table_scan_8aac",
+  entryPhys: 0x10aac,
+  spans: [[0x10aac, 0x10b21]],
+  doc: "状态表扫描+距离门：Y=$0422!=$5?8:0 扫 TBL-8ACD[Y](读点 lda $8ACD,Y@$10ab7/"
+      + "$10ac4，===$0359,x 命中)→$0381,x=TBL[Y+2]|$80；续 $0422==$3∧$0359,x==$2∧¬($80,"
+      + "x==$3∧$77,x∈[$80,$a0))∧$43,x&$7f!=$2b∧$ad,x<$2b → $43,x=#$2b SEC RTS；否则 CLC"
+      + " RTS。span 尾并 TBL-8ACD[20B] 沿先例。入口=计算派发(热 2451-4900，静态无 JSR "
+      + "注记)。",
 };
 const mode_gate_8507 = {
   name: "mode_gate_8507",
@@ -718774,7 +718816,9 @@ module.exports = makeDomain("entities",
    pair92_sub_83d4, pos_add_dispatch_83e2, pair92_add_clear_8404,
    slot_deactivate_8417, countdown_tick_8422, delta_negate_8727,
    slot_script_index_86df, rts_85d2, script_fetch_85d3,
-   slot_sweep_preamble_8040, slot_x_gate_pair_8276, mode_gate_8507,
+   slot_sweep_preamble_8040, slot_x_gate_pair_8276, carry_stub_pair_b20c,
+   obj_state_gate_b210, sec_flag_stub_b4d0, obj_dist_arbitrate_8a2d,
+   obj_anim_table_scan_8aac, mode_gate_8507,
    mode_gate_alt_8535, slot_state_fix_8544,
    slot_frame_step_8020, slot_state_remap_8061, inc_y_clc_rts_8292,
    sta74c_iny_8295, record_pair_fetch_92d5,
@@ -718956,6 +719000,11 @@ module.exports = makeDomain("entities",
     0x105d3: makeShell(()=>D.gen[0x105d3], 0x105d3, script_fetch_85d3.spans, "__idio_85d3"),
     0x18040: makeShell(()=>D.gen[0x18040], 0x18040, slot_sweep_preamble_8040.spans, "__idio_8040"),
     0x14276: makeShell(()=>D.gen[0x14276], 0x14276, slot_x_gate_pair_8276.spans, "__idio_8276"),
+    0x0b20c: makeShell(()=>D.gen[0x0b20c], 0x0b20c, carry_stub_pair_b20c.spans, "__idio_0b20c"),
+    0x0b210: makeShell(()=>D.gen[0x0b210], 0x0b210, obj_state_gate_b210.spans, "__idio_0b210"),
+    0x0b4d0: makeShell(()=>D.gen[0x0b4d0], 0x0b4d0, sec_flag_stub_b4d0.spans, "__idio_0b4d0"),
+    0x10a2d: makeShell(()=>D.gen[0x10a2d], 0x10a2d, obj_dist_arbitrate_8a2d.spans, "__idio_10a2d"),
+    0x10aac: makeShell(()=>D.gen[0x10aac], 0x10aac, obj_anim_table_scan_8aac.spans, "__idio_10aac"),
     0x10507: makeShell(()=>D.gen[0x10507], 0x10507, mode_gate_8507.spans, "__idio_8507"),
     0x10535: makeShell(()=>D.gen[0x10535], 0x10535, mode_gate_alt_8535.spans, "__idio_8535"),
     0x10544: makeShell(()=>D.gen[0x10544], 0x10544, slot_state_fix_8544.spans, "__idio_8544"),
@@ -723512,6 +723561,14 @@ const state7a_7e_clear_9db5 = {
       + "(无 guard 直落)；界于 k135=$9dbb(=已证 entities clear_visible_bits)之前。入口"
       + "=TBL 表对 raw。",
 };
+/* b84 热微段批②(statesvc)：bank5 log$84FB-$8528 残段(计算派发落点)。 */
+const slot_flag20_reset_8503 = {
+  name: "slot_flag20_reset_8503", entryPhys: 0x14503, spans: [[0x14503, 0x14529]],
+  doc: "$0728,x|=$80、$0730,x=0；X≥4 → 他窗(bcs $14529 界外 attr_flush_four)；$0730|"
+      + "$0731|$0732|$0733==$0∧…($07fe 门)→他窗支；span 头并 [144fb,14503) 静态尾 $01"
+      + "=$0784,x/Y=0/RTS(热 85，da65 残块沿 span 吞并先例)。入口=计算派发(热 7170，静"
+      + "态无 JSR 注记)。",
+};
 
 module.exports = makeDomain("statesvc",
   [slot_stream_arm_8c86, state11_relay_8cfa, state12_relay_8d0e,
@@ -723554,7 +723611,8 @@ module.exports = makeDomain("statesvc",
    state79_pos_9c20, state7a_relay_9c7f, state7b_relay_9cec,
    state7c_countdown_9d0d, state7d_init_9d2b, state7e_pursuit_9d46,
    state79_7c_noop_9d9b,
-   state78_79_init_9d9c, state7a_7e_clear_9db5],
+   state78_79_init_9d9c, state7a_7e_clear_9db5,
+   slot_flag20_reset_8503],
   {
     0x08c86: makeShell(()=>R.gen[0x08c86], 0x08c86, slot_stream_arm_8c86.spans, "__idio_08c86"),
     0x08cfa: makeShell(()=>R.gen[0x08cfa], 0x08cfa, state11_relay_8cfa.spans, "__idio_08cfa"),
@@ -723671,6 +723729,7 @@ module.exports = makeDomain("statesvc",
     0x009d9b: makeShell(()=>R.gen[0x009d9b], 0x009d9b, state79_7c_noop_9d9b.spans, "__idio_009d9b"),
     0x009d9c: makeShell(()=>R.gen[0x009d9c], 0x009d9c, state78_79_init_9d9c.spans, "__idio_009d9c"),
     0x009db5: makeShell(()=>R.gen[0x009db5], 0x009db5, state7a_7e_clear_9db5.spans, "__idio_009db5"),
+    0x14503: makeShell(()=>R.gen[0x14503], 0x14503, slot_flag20_reset_8503.spans, "__idio_14503"),
     0x0a22b: makeShell(()=>R.gen[0x0a22b], 0x0a22b, partner_load_a22b.spans, "__idio_0a22b"),
   });
 const R=module.exports;
