@@ -723495,6 +723495,23 @@ const state79_7c_noop_9d9b = {
   doc: "TBL-$80CA idx121-124(k129-132=state $79-$7c 四槽共享，TBL 实读权威) handler=空"
       + "操作 RTS(挂起态占位)。入口=TBL 表对 raw。",
 };
+/* b83 收尾：TBL-$80CA 派发域收口批。派发口径(八十一批勘正+本批复核)：
+ * 表槽 k=state−8 ⇒ k133=state $85、k134=state $86(state&$7f 后仍走 k133/134
+ * 表对，$80AD asl 丢 bit7 所致)；k128-132($9d46/$9d9b×4)已随 b82；k135($9dbb)
+ * =entities clear_visible_bits。此后 log$9385-$9dbc 全窗闭环。 */
+const state78_79_init_9d9c = {
+  name: "state78_79_init_9d9c", entryPhys: 0x09d9c, spans: [[0x09d9c, 0x09db5]],
+  doc: "TBL-$80CA idx125(k133=state $85，&$7f 别名态) handler(一次性初始化)：guard→"
+      + "JSR 已证 $A026+$0316,x=#9+$4a,x|=$80；尾 JSR 已证 $9E38+$9DFD；RTS(fallthrough"
+      + " 界于 $9db4/$9db5 之间，非共享)。span 头并 [9d96,9d9c) 已随 b82 REC-9D96 窗"
+      + "。入口=TBL 表对 raw。",
+};
+const state7a_7e_clear_9db5 = {
+  name: "state7a_7e_clear_9db5", entryPhys: 0x09db5, spans: [[0x09db5, 0x09dbb]],
+  doc: "TBL-$80CA idx126(k134=state $86，&$7f 别名态) handler($3c/$4a 清零)：$3c,x=0、$4a,x=0"
+      + "(无 guard 直落)；界于 k135=$9dbb(=已证 entities clear_visible_bits)之前。入口"
+      + "=TBL 表对 raw。",
+};
 
 module.exports = makeDomain("statesvc",
   [slot_stream_arm_8c86, state11_relay_8cfa, state12_relay_8d0e,
@@ -723536,7 +723553,8 @@ module.exports = makeDomain("statesvc",
    state76_relay_9b6b, state77_init_9b9b, state78_arm_9bf2,
    state79_pos_9c20, state7a_relay_9c7f, state7b_relay_9cec,
    state7c_countdown_9d0d, state7d_init_9d2b, state7e_pursuit_9d46,
-   state79_7c_noop_9d9b],
+   state79_7c_noop_9d9b,
+   state78_79_init_9d9c, state7a_7e_clear_9db5],
   {
     0x08c86: makeShell(()=>R.gen[0x08c86], 0x08c86, slot_stream_arm_8c86.spans, "__idio_08c86"),
     0x08cfa: makeShell(()=>R.gen[0x08cfa], 0x08cfa, state11_relay_8cfa.spans, "__idio_08cfa"),
@@ -723651,6 +723669,8 @@ module.exports = makeDomain("statesvc",
     0x009d2b: makeShell(()=>R.gen[0x009d2b], 0x009d2b, state7d_init_9d2b.spans, "__idio_009d2b"),
     0x009d46: makeShell(()=>R.gen[0x009d46], 0x009d46, state7e_pursuit_9d46.spans, "__idio_009d46"),
     0x009d9b: makeShell(()=>R.gen[0x009d9b], 0x009d9b, state79_7c_noop_9d9b.spans, "__idio_009d9b"),
+    0x009d9c: makeShell(()=>R.gen[0x009d9c], 0x009d9c, state78_79_init_9d9c.spans, "__idio_009d9c"),
+    0x009db5: makeShell(()=>R.gen[0x009db5], 0x009db5, state7a_7e_clear_9db5.spans, "__idio_009db5"),
     0x0a22b: makeShell(()=>R.gen[0x0a22b], 0x0a22b, partner_load_a22b.spans, "__idio_0a22b"),
   });
 const R=module.exports;

@@ -14,13 +14,13 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-04 第八十二批后）
-- **782 例程/19 域**，DEBT **3969**（③通道累计划账 419 后；execun/cold 细分待下次 static_reach 刷新）。
+## 1. 现状（2026-12-04 第八十三批后）
+- **784 例程/19 域**，DEBT **3967**（③通道累计划账 419 后；execun/cold 细分待下次 static_reach 刷新）。
   覆盖 h41（51 批后复测）并集 **99.19%**，单带 fz 97.65/scr 98.01/boot 99.36/lg 99.37/fzl 99.47——
   ①覆盖线 ≥99% 已过线并保持；未覆盖 426.3 万(h41)，其中 $FCE1 自旋 246.7 万永久否决 ⇒ 可达天花板 99.66%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
   热区质量散布无单点巨头($FCE1 自旋 127.7 万永久否决)；未覆盖段与候选以「热榜勘正」节为准。
-- 分组：entities 331/scriptcmd 68/statesvc 114/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 25/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 8/tables 3。
+- 分组：entities 331/scriptcmd 68/statesvc 116/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 25/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 8/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(19 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/retro-rewind@main（2026-12-04 由 rom-rewind 改名，GitHub 重定向期内旧 URL 亦可达；SSH push 后 ls-remote 校验）。
@@ -71,6 +71,17 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
   AudioContext.currentTime 驱动步进，否则音画必然漂。
 - 复测脚本 /tmp/v60/pace_page3.js（puppeteer，读 window.__pace）、
   /tmp/v60/pace_sim.js（合成时钟），依赖 repo 外 ../_tools/headless，未入库。
+
+### 83 批（784/19，DEBT 3969→**3967**，净新划 2 块/4 条）
+- **TBL-$80CA 全表 k0-k135 闭环**：本批收 k133($9d9c 一次性 init：$0316=#9/$4a|=$80/
+  尾 $9E38+$9DFD)/k134($9db5 $3c/$4a 清零)；k135=entities clear_visible_bits(已证)。
+  派发口径复核：k=state−8 ⇒ k133/134=state $85/$86(&$7f 别名态)。
+- log$9385-$9dbc 十六批起点窗至此全部收口(b80 186+b81 27+b82 35+b83 2=250 块)。
+- 闸门：IDIOM GATE 3111 全过；cyc 74451263；compile_diff 600 无分歧；
+  bundle 27502976B，smoke 784 双跑 PASS；五带跑中。
+- 下一批 b84 起回 execun 热榜：bank4 log$8c86-$8d1a(heat 44.5K，注意与 b78/b79
+  已证窗防撞)、bank5 $a289-$a38f、bank14 $c596-$c5f7、bank9 $132dd-$132f2、
+  bank4 $866b-$8835 余量；cold 池 poke-tape 工具线待开。
 
 ### 82 批（782/19，DEBT 4004→**3969**，净新划 35 块/99 条）
 - 收 k114-129(idx106-121)十六例程(statesvc 98→114)：装载/snd 族(JMP $9A57 共享尾)、
