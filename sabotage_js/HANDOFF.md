@@ -7,7 +7,7 @@
 - Last Sabotage commit before B7/B8: `8c0f293` — B6 (47-routine idiom layer, 20k-frame zero-diff).
 - B7 (data extraction) and B8 (browser runtime + playable page) are implemented and verified.
 - B9 docs/screenshots: `README.md`, `docs/gameplay.png`, root
-  `docs/games/sabotage.png` updated; `docs/LAYOUT.md` still pending.
+  `docs/games/sabotage.png`, and `docs/LAYOUT.md` are done.
 - Work is tracked in this file (no update_plan tool in this environment).
 
 ## 2026-12-04 HIRES renderer fix
@@ -90,10 +90,8 @@
 
 ## Immediate Next Steps
 
-1. B9: write `sabotage_js/docs/LAYOUT.md` (address map, soft switches, entity
-   arrays, tables) from the verified listing.
-2. Continue B6 coverage: bomber/bomb/sabotage/shrapnel deep paths, target ≥99%.
-3. Optional: sound output (SPKR events are counted but not rendered).
+1. Continue B6 coverage: bomber/bomb/sabotage/shrapnel deep paths, target ≥99%.
+2. Optional: sound output (SPKR events are counted but not rendered).
 
 ## B7/B8/B9 Results (2026-12-04)
 
