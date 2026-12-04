@@ -1453,4 +1453,34 @@
 #   PROVEN stage_slot_svc_8b25                        $8B25    phys$18b25         idiom/scriptcmd.js
 #   PROVEN neg_scan_3e3f_8b47                         $8B47    phys$18b47         idiom/scriptcmd.js
 #   STATIC-DATA TBL-884D     TBL      phys$1884d win$884d 56B 0W    far 派发向量对表 28 对[$0424*2 索引→$29:$2A 高字节远端页入，读点=far_dispatch_8825 lda $884d,X/$884e,X@$18840 附近；idx0-3/5/7-11 本地端=本批例程，idx4/12-15/18/20/21/23-27 远端归 b69；含新划误析块 1884d(19 条)]
-DEBT REMAINING 5136-blocks PENDING-G2   # 已划掉 649 例程 + 422 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块；五十六批 2 表；五十七批为例程批无表；五十八批 5 表/数据段；五十九批 4 数据段；六十批为例程批无表；六十一批 1 表(TC28 含 da65 误析块 1)；六十二批为例程批无表；六十三批 3 表(EC28 含 da65 误析块 3/EC64/E885 含误析块 1)；六十四批 1 表(FBA7 含 da65 误析块 2)；六十五批 5 表/数据段(E0FD/E120/E2FA 含误析块 1/E388/STR-F800 含误析块 4，新划 12 块，R* 已划块不重复；；六十六批 10 表(TBL-9410/9430 含误析块 1/9487/94E4/954B/959B/959E 含误析块 1/9845/9859/986B 含误析块 1，新划 3 块，R* L9488/L9560/L9845/L985A/L987E/L98A4 登记不重复；六十七批 3 表(8F6D 含误析块 1/8FA5/902F，新划 1 块，R* L902F 登记不重复；六十八批 1 表(884D 含误析块 19 条，新划 1 块；另勘正 b61 TC28/b63/b64 双划 4 块回冲 5740→5744；b58 VF3D7/VF47D/VF568/PF710 与 b59 VF162/VF172/VF2E5 窗口同 R* L 条目重叠——b59 数据段 5 块窗口内 4 块全属 R* 已划、b58 表段疑同——因 b58/59 未逐块列账且 DEBT 系 da65 label-block 粒度(10272)与 blocks.json(12338)不同，无法块级复算，存疑待审暂不动账)，见上)（entities 330 + timing 16 + sprites 7 + math 4 + tables 3 + banking 25 + input 10 + ppu 36 + camera 20 + conditions 5 + interrupts 16 + attrstream 26 + cmdstream 22 + hudstream 25 + recordbuf 10 + scenemode 25 + attract 18 + scriptcmd 51，见上；分组按模块实测）
+# ---- 六十九批 PROVEN（bank6 log$8B56-$8ED2(phys$18b56-0x18ed3) TBL-884D 远端
+#   落本地页 handler 群：17 例程，净新划 63 块/151 指令，DEBT 5136→5073。
+#   17 段零缝隙(claim 复算零残余)，与 b68 A 窗首尾衔接([18800,18ed3) 全段闭环)。
+#   入口证据：17 例程 predprobe long+fuzz_long 双带 0 观测=far $0424 op 门控
+#   (沿 b62/b66/b68 证据式)；14 例程入口=TBL-884D 表对 raw(b68 已 dump 坐实：
+#   idx5/6/10/12/13/14/15/18/20/21/23/24/25/26)；wave_count_svc_8ce4 双入口
+#   $8CE4=他行 bank far 表对 raw(phys$295a3/log$95a3 宿主未证注记)+$8CEA=idx21；
+#   mode4_gate_8e86=far 表对 raw(phys$1c51f/$1c591，宿主表未证注记)；
+#   boss_advance_8e11=已证 $98D4 静态 JSR(entities 窗内)+本批 $8E0D+未证 $A934
+#   注记；port_bump_8dd3/coord_bump_loop_8deb=本批 span 内 JSR 站点(静态)。
+#   共享尾：$8C34 hint 续取三点汇入(swing/snd_step/hook_probe)；$8C5B 与 $8E86
+#   分别复刻 stage_gate_service_8ed3 姊妹形(TBL-959E 查表+hint #$12)。未证透明
+#   注记：$BB4F/$CF3C/$CF8C/$CFC4/$B51F/$FCA1/$D140。----
+#   PROVEN pad_hint_gate_8b56                         $8B56    phys$18b56         idiom/scriptcmd.js
+#   PROVEN far_skip_8bbc                              $8BBC    phys$18bbc         idiom/scriptcmd.js
+#   PROVEN timer_tick1_8bc8                           $8BC8    phys$18bc8         idiom/scriptcmd.js
+#   PROVEN timer_tick4_8be6                           $8BE6    phys$18be6         idiom/scriptcmd.js
+#   PROVEN swing_svc_8c0a                             $8C0A    phys$18c0a         idiom/scriptcmd.js
+#   PROVEN snd_step_8c40                              $8C40    phys$18c40         idiom/scriptcmd.js
+#   PROVEN hook_probe_8c50                            $8C50    phys$18c50         idiom/scriptcmd.js
+#   PROVEN boss_meter_8c5b                            $8C5B    phys$18c5b         idiom/scriptcmd.js
+#   PROVEN wave_count_svc_8ce4                        $8CE4    phys$18ce4         idiom/scriptcmd.js
+#   PROVEN scroll16_step_8d0f                         $8D0F    phys$18d0f         idiom/scriptcmd.js
+#   PROVEN grab_seq_8d3d                              $8D3D    phys$18d3d         idiom/scriptcmd.js
+#   PROVEN port_bump_8dd3                             $8DD3    phys$18dd3         idiom/scriptcmd.js
+#   PROVEN coord_bump_loop_8deb                       $8DEB    phys$18deb         idiom/scriptcmd.js
+#   PROVEN slot_rec_gate_8dfc                         $8DFC    phys$18dfc         idiom/scriptcmd.js
+#   PROVEN boss_advance_8e11                          $8E11    phys$18e11         idiom/scriptcmd.js
+#   PROVEN hold_timer_8e60                            $8E60    phys$18e60         idiom/scriptcmd.js
+#   PROVEN mode4_gate_8e86                            $8E86    phys$18e86         idiom/scriptcmd.js
+DEBT REMAINING 5073-blocks PENDING-G2   # 已划掉 666 例程 + 422 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块；五十六批 2 表；五十七批为例程批无表；五十八批 5 表/数据段；五十九批 4 数据段；六十批为例程批无表；六十一批 1 表(TC28 含 da65 误析块 1)；六十二批为例程批无表；六十三批 3 表(EC28 含 da65 误析块 3/EC64/E885 含误析块 1)；六十四批 1 表(FBA7 含 da65 误析块 2)；六十五批 5 表/数据段(E0FD/E120/E2FA 含误析块 1/E388/STR-F800 含误析块 4，新划 12 块，R* 已划块不重复；；六十六批 10 表(TBL-9410/9430 含误析块 1/9487/94E4/954B/959B/959E 含误析块 1/9845/9859/986B 含误析块 1，新划 3 块，R* L9488/L9560/L9845/L985A/L987E/L98A4 登记不重复；六十七批 3 表(8F6D 含误析块 1/8FA5/902F，新划 1 块，R* L902F 登记不重复；六十八批 1 表(884D 含误析块 19 条，新划 1 块；另勘正 b61 TC28/b63/b64 双划 4 块回冲 5740→5744；b58 VF3D7/VF47D/VF568/PF710 与 b59 VF162/VF172/VF2E5 窗口同 R* L 条目重叠——b59 数据段 5 块窗口内 4 块全属 R* 已划、b58 表段疑同——因 b58/59 未逐块列账且 DEBT 系 da65 label-block 粒度(10272)与 blocks.json(12338)不同，无法块级复算，存疑待审暂不动账)，见上)（entities 330 + timing 16 + sprites 7 + math 4 + tables 3 + banking 25 + input 10 + ppu 36 + camera 20 + conditions 5 + interrupts 16 + attrstream 26 + cmdstream 22 + hudstream 25 + recordbuf 10 + scenemode 25 + attract 18 + scriptcmd 68，见上；分组按模块实测）

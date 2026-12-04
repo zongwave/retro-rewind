@@ -14,13 +14,13 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-04 第六十八批后）
-- **649 例程/18 域**，DEBT **5136**（③通道累计划账 418 后；execun/cold 细分待下次 static_reach 刷新）。
+## 1. 现状（2026-12-04 第六十九批后）
+- **666 例程/18 域**，DEBT **5073**（③通道累计划账 418 后；execun/cold 细分待下次 static_reach 刷新）。
   覆盖 h41（51 批后复测）并集 **99.19%**，单带 fz 97.65/scr 98.01/boot 99.36/lg 99.37/fzl 99.47——
   ①覆盖线 ≥99% 已过线并保持；未覆盖 426.3 万(h41)，其中 $FCE1 自旋 246.7 万永久否决 ⇒ 可达天花板 99.66%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
   热区质量散布无单点巨头($FCE1 自旋 127.7 万永久否决)；未覆盖段与候选以「热榜勘正」节为准。
-- 分组：entities 330/scriptcmd 51/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 25/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 7/tables 3。
+- 分组：entities 330/scriptcmd 68/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 25/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 7/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(16 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/rom-rewind@main（SSH push 后 ls-remote 校验）。
@@ -46,6 +46,13 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
 
 ### 28 批（257/16，DEBT 10016）
 ### 29 批（264/16，DEBT 10009）
+### 69 批（666/18，DEBT 5136→**5073**，净新划 63 块/151 条）
+- bank6 B 窗 log$8B56-$8ED2：TBL-884D 远端落本地页 17 例程入 scriptcmd(51→68)；17 段零缝隙，b68+b69 拼合 log$8800-$8ED2 整段闭环。
+- 入口=far 表对 raw(idx5/6/10/12-15/18/20/21/23-26)+双入口 wave_count($8CE4 phys$295a3 注记)+mode4_gate(phys$1c51f/591 注记)+boss_advance(已证 $98D4)；双带 0 观测=far op 门控证据式。
+- 语义簇：双玩家提示门/boss 三态计量机/抓取四态序列($9759 判定+FEFD 装载)/滚动步进/共享尾 $8C34 三汇入/$8E86=stage_gate 姊妹形。
+- b68 注记的 B 窗站点 $8e01/$8e06/$8e0a 闭环为 slot_rec_gate_8dfc 内部。
+- 闸门全绿：stage1 524280/0、IDIOM 2639、cyc 74451263、compile_diff 600、bundle 27430277B、smoke 666 双跑、五带 10×PASS(plain 5×0px)、span 基线 4。
+
 ### 68 批（649/18，DEBT 5244→**5136**，净新划 108 块/209 条）
 - bank6 A 窗 log$8800-$8B55：TBL-884D 28 对 far 表本地端 15 例程入 scriptcmd(36→51)+表窗 56B；A 窗与已证 span 拼合全域零缝隙（claim 复算零残余）。
 - 双带实测坐实 neg_scan/stage_slot_svc/slot_rec_load 三入口（715/974×、257/551×、2×/2×）+skip_tramp 1×；box_gate/p1_service 走 far 表 idx0/1（972/1525×、75/104×）。

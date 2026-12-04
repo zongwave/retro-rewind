@@ -17,7 +17,7 @@
  * $9039=(18fab)、$904E=(18fae)+(190a3)、$8FCC=(18fc5)、$8FDF=(18fb1) 实测。
  * 其余 handler 仅经 TBL-8F6D 表对进入（表字节 raw 实测+派发器已证），四带
  * 0 观测=op 码门控（沿 b62/b66 证据式惯例，非死变体；tape_script 对全窗
- * 0 转移）。冷 handler 的 op 码是否出现于已录关卡流之外属未证边界，如实注记。b68 扩窗 log$8800-$8B55（phys$18800-$18b56）：TBL-884D 28 对 far 派发本地端 15 例程入本域+表窗 56B 登记；idx4/$8968 等远端项已由 entities 证明，$8B56 起远端 handler 群归 b69 */
+ * 0 转移）。冷 handler 的 op 码是否出现于已录关卡流之外属未证边界，如实注记。b68 扩窗 log$8800-$8B55（phys$18800-$18b56）：TBL-884D 28 对 far 派发本地端 15 例程入本域+表窗 56B 登记；idx4/$8968 等远端项已由 entities 证明，$8B56 起远端 handler 群 b68 取证归 b69。b69 扩窗 log$8B56-$8ED2(phys$18b56-0x18ed3)：TBL-884D 远端落本地页的 17 例程入本域(68)，四带 0 观测=far op 门控(证据式)；wave_count $8CE4/mode4_gate $8E86 入口系他行 bank far 表对 raw(宿主未证注记)。 */
 const {makeShell, makeDomain}=require("./shell.js");
 
 const stage_gate_service_8ed3 = {
@@ -226,6 +226,75 @@ const neg_scan_3e3f_8b47 = {
   doc: "X=0/1 依次查 $3E/$3F：任一为正→SEC；双负→CLC。入口=实测 (1888a)->(18b47) 715/974×+静态 $8A02/$8A4E（本批 mode34）/$8E01（B 窗未证注记）+far 中段 (1ec26) 落点观测。",
 };
 
+const pad_hint_gate_8b56 = {
+  name: "pad_hint_gate_8b56", entryPhys: 0x18b56, spans: [[0x18b56, 0x18bbc]],
+  doc: "手柄提示门：X 按 $3C 符号选玩家；$d3/$d2 双零且 $0480 非负→$4a,X bit4 置→清 $4a/$4b bit2、$0359/$035a=2、JSR 已证 $FC20 #$3E、$0480=$85/$0481=$80 RTS；bit4 零→$0481 负则清 $43/$44+hint #$3E+$0481=$03 RTS、正则 hint #$FB+inc $0423+JSR 已证 $8F18；前置任一不满足直通 RTS。入口=TBL-884D idx5 表对 raw；四带 0 观测=far op 门控（证据式）。",
+};
+const far_skip_8bbc = {
+  name: "far_skip_8bbc", entryPhys: 0x18bbc, spans: [[0x18bbc, 0x18bc8]],
+  doc: "$0480 非负→inc $0423+JSR 已证 $8F18 续取；负→直通 RTS。入口=TBL-884D idx6/10 双表位 raw；四带 0 观测=门控。",
+};
+const timer_tick1_8bc8 = {
+  name: "timer_tick1_8bc8", entryPhys: 0x18bc8, spans: [[0x18bc8, 0x18be6]],
+  doc: "$f5+1(溢出钳 $FF)→JSR 未证 $BB4F+未证 $CF3C→$f5==$FF 则 hint 续取。入口=TBL-884D idx12 raw；四带 0 观测。",
+};
+const timer_tick4_8be6 = {
+  name: "timer_tick4_8be6", entryPhys: 0x18be6, spans: [[0x18be6, 0x18c0a]],
+  doc: "$f5+4(钳 $FF)→JSR 未证 $CF8C→$f5==$FF 则 hint #$FB、$f3=$80、续取。入口=TBL-884D idx13 raw；四带 0 观测。",
+};
+const swing_svc_8c0a = {
+  name: "swing_svc_8c0a", entryPhys: 0x18c0a, spans: [[0x18c0a, 0x18c40]],
+  doc: "摆动服务：$04A5 bit0 选 $f5 加/减；$f6 门控计数($04A5<$20 跳过)；$f6<$10→JSR 未证 $B51F；$f6>=$68→hint #$FB 续取($8C34 共享尾)。入口=TBL-884D idx14 raw；四带 0 观测。",
+};
+const snd_step_8c40 = {
+  name: "snd_step_8c40", entryPhys: 0x18c40, spans: [[0x18c40, 0x18c50]],
+  doc: "JSR 未证 $CFC4 后 $f5+=4；归零→跳 $8C34 共享尾 hint 续取。入口=TBL-884D idx15 raw；四带 0 观测。",
+};
+const hook_probe_8c50 = {
+  name: "hook_probe_8c50", entryPhys: 0x18c50, spans: [[0x18c50, 0x18c5b]],
+  doc: "JSR 未证 $FCA1；$0643==$13→跳 $8C34 hint 续取。入口=TBL-884D idx18 raw；四带 0 观测。",
+};
+const boss_meter_8c5b = {
+  name: "boss_meter_8c5b", entryPhys: 0x18c5b, spans: [[0x18c5b, 0x18ce4]],
+  doc: "boss 计量机：JSR 未证 $CF3C；双手柄负且 $0359/$035a==$1D→$8CBD 快路；$065f 三态(0/$82/$02)方向机驱动 $f5 在 $61/$E0 间往返，到位→清 $065f/$04A5+hint #$FB；未到位→JSR 未证 $BBAC。入口=TBL-884D idx20 raw；四带 0 观测。",
+};
+const wave_count_svc_8ce4 = {
+  name: "wave_count_svc_8ce4", entryPhys: 0x18ce4, spans: [[0x18ce4, 0x18d0f]],
+  doc: "波次计数：JSR 已证 $F041+$F048、dec $042A 非零 RTS；$E8 bit7 清→dec $042B、<$05→JMP skip_tramp_88c2 续取，否则 $E8^=$08 且 $042A=$042B。双入口：$8CE4=far 表对 raw(phys$295a3/log$95a3，宿主表未证注记)；$8CEA=TBL-884D idx21 raw。四带 0 观测。",
+};
+const scroll16_step_8d0f = {
+  name: "scroll16_step_8d0f", entryPhys: 0x18d0f, spans: [[0x18d0f, 0x18d3d]],
+  doc: "$d0:$d1+=6；进位到 $01→$d0=0+JSR 已证 $F048+JMP skip_tramp_88c2；否则 X=1→0 把 $77,X/$80,X 对 +=6。入口=TBL-884D idx23 raw；四带 0 观测。",
+};
+const grab_seq_8d3d = {
+  name: "grab_seq_8d3d", entryPhys: 0x18d3d, spans: [[0x18d3d, 0x18dd3]],
+  doc: "$f9 四态抓取序列：0→X=1..0 查已证 $9759(a=$08)，命中→f9++、JSR port_bump_8dd3、hint #$38、$063f=$03、$3e=0；1→$063f 负→f9++、$042A=$20；2→dec $042A 归零→f9++、槽装载($bf=$11/$43=$2C/$4a/$b6/$9b/$80=0/$77=$80/$92=$70/$ad=$20/$3c=$81/$0490=$0F/$0499=$60)+已证 $FEFD；3→$43,X==$7F→f9++、$042A=$20；其余 dec $042A 归零→$34|=$01+JSR 已证 $F041。入口=TBL-884D idx24 raw；四带 0 观测。",
+};
+const port_bump_8dd3 = {
+  name: "port_bump_8dd3", entryPhys: 0x18dd3, spans: [[0x18dd3, 0x18deb]],
+  doc: "$34 bit7 且 bit6 置时 $0432,X+=2(钳 $0A)。入口=本批 grab_seq_8d3d span 内 JSR $8D50(静态，随宿主表证据)。",
+};
+const coord_bump_loop_8deb = {
+  name: "coord_bump_loop_8deb", entryPhys: 0x18deb, spans: [[0x18deb, 0x18dfc]],
+  doc: "X→0 循环 $77,X/$80,X 16 位 +=6(scroll16_step_8d0f 尾同形)。入口=本批 boss_advance_8e11 span 内 JSR $8E36(静态)。",
+};
+const slot_rec_gate_8dfc = {
+  name: "slot_rec_gate_8dfc", entryPhys: 0x18dfc, spans: [[0x18dfc, 0x18e11]],
+  doc: "box_gate_8885 同构复用：$0425 非零→JSR neg_scan_3e3f_8b47 CLC→JSR slot_rec_load_8b12；零→JSR stage_slot_svc_8b25+JSR boss_advance_8e11。入口=TBL-884D idx25 raw；四带 0 观测。",
+};
+const boss_advance_8e11 = {
+  name: "boss_advance_8e11", entryPhys: 0x18e11, spans: [[0x18e11, 0x18e60]],
+  doc: "$f9 三态 boss 推进：0→$0420<$7F 则 $063f=$03、f9++；1→$063f 负→f9++；2→JSR coord_bump_loop_8deb+$d0:$d1+=6，到 $02→$d0=0、hint #$0C/$11 双发、$063f=$02、f9++。入口=已证 $98D4 静态 JSR(entities 窗内)+本批 slot_rec_gate_8dfc 站点 $8E0D+未证 $A934 注记；四带 0 观测。",
+};
+const hold_timer_8e60 = {
+  name: "hold_timer_8e60", entryPhys: 0x18e60, spans: [[0x18e60, 0x18e86]],
+  doc: "$063f 正→RTS；$048F!=$32 时 dec $042A 非零 RTS、归零→$063f=$02、$048F=$0491=$32；$048F==$32→续取。入口=TBL-884D idx26 raw；四带 0 观测。",
+};
+const mode4_gate_8e86 = {
+  name: "mode4_gate_8e86", entryPhys: 0x18e86, spans: [[0x18e86, 0x18ed3]],
+  doc: "stage_gate_service_8ed3 姊妹形：$34 bit7 置路按 $3C|$3D/$0432|$0433 组合→$0423=0+$34|=$04 或 $34|=$02+TBL-959E 查表 $35 bit6+hint #$12；未置路 $3C 负直通、$0432 非零同置。入口=far 表对 raw(phys$1c51f/$1c591，宿主表未证注记)；四带 0 观测。",
+};
+
 module.exports = makeDomain("scriptcmd",
   [stage_gate_service_8ed3, script_cmd_dispatch_8f18, cmd_pack_spawn_8fa9,
    cmd_flag_reset_8fcc, cmd_input_wait_8fdf, cmd_init_9039, cmd_record9_load_904e,
@@ -240,7 +309,12 @@ module.exports = makeDomain("scriptcmd",
    init_svc_8800, zp_clear_881b, box_gate_8885, p1_service_8897, skip_tramp_88c2,
    rec_eq4_88c9, cmp_pair_8945, cmp16_ge_8974, sub16_step_89c5, attract_flag_89e9,
    mode34_89f7, geom_gate_8a6e, slot_rec_load_8b12, stage_slot_svc_8b25,
-   neg_scan_3e3f_8b47],
+   neg_scan_3e3f_8b47,
+   pad_hint_gate_8b56, far_skip_8bbc, timer_tick1_8bc8, timer_tick4_8be6,
+   swing_svc_8c0a, snd_step_8c40, hook_probe_8c50, boss_meter_8c5b,
+   wave_count_svc_8ce4, scroll16_step_8d0f, grab_seq_8d3d, port_bump_8dd3,
+   coord_bump_loop_8deb, slot_rec_gate_8dfc, boss_advance_8e11, hold_timer_8e60,
+   mode4_gate_8e86],
   {
     0x18ed3: makeShell(()=>R.gen[0x18ed3], 0x18ed3, stage_gate_service_8ed3.spans, "__idio_8ed3"),
     0x18f18: makeShell(()=>R.gen[0x18f18], 0x18f18, script_cmd_dispatch_8f18.spans, "__idio_8f18"),
@@ -293,5 +367,22 @@ module.exports = makeDomain("scriptcmd",
     0x18b12: makeShell(()=>R.gen[0x18b12], 0x18b12, slot_rec_load_8b12.spans, "__idio_8b12"),
     0x18b25: makeShell(()=>R.gen[0x18b25], 0x18b25, stage_slot_svc_8b25.spans, "__idio_8b25"),
     0x18b47: makeShell(()=>R.gen[0x18b47], 0x18b47, neg_scan_3e3f_8b47.spans, "__idio_8b47"),
+    0x18b56: makeShell(()=>R.gen[0x18b56], 0x18b56, pad_hint_gate_8b56.spans, "__idio_18b56"),
+    0x18bbc: makeShell(()=>R.gen[0x18bbc], 0x18bbc, far_skip_8bbc.spans, "__idio_18bbc"),
+    0x18bc8: makeShell(()=>R.gen[0x18bc8], 0x18bc8, timer_tick1_8bc8.spans, "__idio_18bc8"),
+    0x18be6: makeShell(()=>R.gen[0x18be6], 0x18be6, timer_tick4_8be6.spans, "__idio_18be6"),
+    0x18c0a: makeShell(()=>R.gen[0x18c0a], 0x18c0a, swing_svc_8c0a.spans, "__idio_18c0a"),
+    0x18c40: makeShell(()=>R.gen[0x18c40], 0x18c40, snd_step_8c40.spans, "__idio_18c40"),
+    0x18c50: makeShell(()=>R.gen[0x18c50], 0x18c50, hook_probe_8c50.spans, "__idio_18c50"),
+    0x18c5b: makeShell(()=>R.gen[0x18c5b], 0x18c5b, boss_meter_8c5b.spans, "__idio_18c5b"),
+    0x18ce4: makeShell(()=>R.gen[0x18ce4], 0x18ce4, wave_count_svc_8ce4.spans, "__idio_18ce4"),
+    0x18d0f: makeShell(()=>R.gen[0x18d0f], 0x18d0f, scroll16_step_8d0f.spans, "__idio_18d0f"),
+    0x18d3d: makeShell(()=>R.gen[0x18d3d], 0x18d3d, grab_seq_8d3d.spans, "__idio_18d3d"),
+    0x18dd3: makeShell(()=>R.gen[0x18dd3], 0x18dd3, port_bump_8dd3.spans, "__idio_18dd3"),
+    0x18deb: makeShell(()=>R.gen[0x18deb], 0x18deb, coord_bump_loop_8deb.spans, "__idio_18deb"),
+    0x18dfc: makeShell(()=>R.gen[0x18dfc], 0x18dfc, slot_rec_gate_8dfc.spans, "__idio_18dfc"),
+    0x18e11: makeShell(()=>R.gen[0x18e11], 0x18e11, boss_advance_8e11.spans, "__idio_18e11"),
+    0x18e60: makeShell(()=>R.gen[0x18e60], 0x18e60, hold_timer_8e60.spans, "__idio_18e60"),
+    0x18e86: makeShell(()=>R.gen[0x18e86], 0x18e86, mode4_gate_8e86.spans, "__idio_18e86"),
   });
 const R=module.exports;
