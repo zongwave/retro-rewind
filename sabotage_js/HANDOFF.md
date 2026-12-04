@@ -194,3 +194,11 @@ fs.writeFileSync('evidence/tape.fuzz20000.json',JSON.stringify(makeTape(20000,98
   only `SelfDestruct` ($4266/$4270, copy protection) and `EraseAndStart`
   ($42BC, boot stub) explicitly allowed.
 - 20,000-frame compiled+idiom differential: **0 mismatches**.
+
+## 2026-12-04 routine catalogue
+
+- `workshop/tools/gen_routine_doc.js` renders `docs/ROUTINES.md` from the idiom
+  registry: 49 named routines across 13 domains, sorted by address, plus the
+  three deliberately preserved-but-not-executed routines (`SelfDestruct`,
+  `SelfDestruct_Loop`, `EraseAndStart`).
+- Regenerate after any idiom change: `node workshop/tools/gen_routine_doc.js`.

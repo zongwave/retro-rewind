@@ -51,7 +51,7 @@ workshop/
     main.js                 浏览器运行时 + hi-res page1 渲染器
     demo_tape.js            survival 输入带前 1,500 帧（demo 用）
 idiom/                  语义模式层（49 个例程 / 13 个域）
-docs/                   可行性报告与截图
+docs/                   可行性报告、内存布局、例程目录与截图
 ```
 
 ## 复刻方法与正确性口径
@@ -77,7 +77,8 @@ docs/                   可行性报告与截图
   注入只写 RAM（测试输入），不改变运行时语义。
 - 语义模式层 49 个例程 / 13 个域，覆盖全部 96 个 JSR/JMP 可调用目标
   （仅启动桩与复制保护自毁例程按文档保留、运行期不执行）；
-  `workshop/tools/check_idiom_coverage.js` 是这条完整性的回归闸门。
+  `workshop/tools/check_idiom_coverage.js` 是这条完整性的回归闸门；
+  例程目录见 [docs/ROUTINES.md](docs/ROUTINES.md)。
 - 音频按原机 1-bit 扬声器语义还原：`$C030` 翻转时刻以 CPU 周期记录，网页端生成 48 kHz PCM
   并按同一 1.023 MHz 时钟调度（首次按键/点击后启动，`M` 静音）。
 
