@@ -80,8 +80,11 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
   无静态站）——后者在 doc 注记。
 - 热榜剩余热点只剩两类：$fce1(永久否决)/$18739-$18781(bank6 乱析勿入) ⇒ 热区收口。
   b85 起转入 cold 池(五带从未执行 2624 块)+poke-tape 工具线。
-- 闸门：IDIOM GATE 3135 全过；cyc 74451263；compile_diff 600 无分歧；
-  bundle 27506506B，smoke 791 双跑 PASS(smoke 计数含壳 791)；五带跑中。
+- 闸门全绿(五带 10×PASS/0px×5 已核后提交 ab83eed)：IDIOM GATE 3135；cyc 74451263；
+  compile_diff 600 无分歧；bundle 27506506B，smoke 791 双跑 PASS。
+- b85 起点实测(blocks.json 口径)：未认领 2722 块/10338 条——bank7:543 bank2:526
+  bank6:436(乱析勿入段在内) bank1:370 bank4:252 bank0:243 bank3:191 bank5:161；
+  与 DEBT 3919(da65 粒度)并行记账。冷池收割需 poke-tape 工具线(b85 开题)。
 
 ### 83 批（784/19，DEBT 3969→**3967**，净新划 2 块/4 条）
 - **TBL-$80CA 全表 k0-k135 闭环**：本批收 k133($9d9c 一次性 init：$0316=#9/$4a|=$80/
