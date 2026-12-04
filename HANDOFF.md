@@ -14,13 +14,13 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-04 第九十四批后）
-- **854 例程/19 域**，DEBT **3340**（③通道累计划账 419 后；execun/cold 细分待下次 static_reach 刷新）。
+## 1. 现状（2026-12-04 第九十五批后）
+- **858 例程/19 域**，DEBT **3320**（③通道累计划账 419 后；execun/cold 细分待下次 static_reach 刷新）。
   覆盖 h41（51 批后复测）并集 **99.19%**，单带 fz 97.65/scr 98.01/boot 99.36/lg 99.37/fzl 99.47——
   ①覆盖线 ≥99% 已过线并保持；未覆盖 426.3 万(h41)，其中 $FCE1 自旋 246.7 万永久否决 ⇒ 可达天花板 99.66%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
   热区质量散布无单点巨头($FCE1 自旋 127.7 万永久否决)；未覆盖段与候选以「热榜勘正」节为准。
-- 分组：entities 395/conditions 7/ppu 38/camera 21/scriptcmd 68/statesvc 117/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 25/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 8/tables 3。
+- 分组：entities 395/conditions 7/ppu 38/camera 21/scriptcmd 68/statesvc 117/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 29/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 8/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(19 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/retro-rewind@main（2026-12-04 由 rom-rewind 改名，GitHub 重定向期内旧 URL 亦可达；SSH push 后 ls-remote 校验）。
@@ -71,6 +71,17 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
   AudioContext.currentTime 驱动步进，否则音画必然漂。
 - 复测脚本 /tmp/v60/pace_page3.js（puppeteer，读 window.__pace）、
   /tmp/v60/pace_sim.js（合成时钟），依赖 repo 外 ../_tools/headless，未入库。
+
+### 95 批（858/19，DEBT 3340→**3320**，净新划 20 块/54 条=例程 15/45+表 5/9）
+- scenemode 冷区簇 $A0E8-$A22A(mode6 步进剧本流)：scenestream_walk_a0e8(流游标，
+  命令字节→$0653,槽/坡道→$0379，$7F 结束/负值重复计数)、stream_quad_range_test_a1a3
+  (($d1,$d0) 四元阈值)、stepseq_advance_a1f9(入口=已证 modegate 内 JMP 站 $A0DE)、
+  stepseq_clamp_a20f(窗 [$00A0,$0170] 外重置 $065d)。表 TBL-A15F 68B+TBL-A1C7 50B。
+  入口证据经指令边界校验(ev2 脚本：proven 块指令流对齐后才算静态站——本轮剔除 4 个
+  数据岛假阳性 $848F/$AD93/$B82E/$c000)。bank4 无孪生(镜像内容不同，已比对)。
+- b96 建议：静态站入口通道已近枯竭(边界校验后 tier② 仅 5 命中 4 假阳)，转 poke-tape
+  合成带线开题(候选靶=证据最厚 $DEA7 簇/1b1xx-1b9xx 带)，或做 R3-POINTER 变体(表内
+  指针项+已证读表码)扫描。b4d3:21/1c423:18/1b8d4:18/a882:14 均无静态入口证据，HOLD。
 
 ### 94 批（854/19，DEBT 3358→**3340**，净新划 6 块/28 条=例程 5/25+表 2/3）
 - viewport_window_test_bf5b：两相视口窗距测试（b41 doc 预告目标闭合），入口=已证

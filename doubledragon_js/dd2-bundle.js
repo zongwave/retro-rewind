@@ -722678,6 +722678,45 @@ const scenestream_modegate_a0d7 = {
        "(零执行)。bank4 孪生=已证 main_slot_scan_a1d3。",
 };
 
+// —— 第九十五批（2026-12-04）：scenestream 冷区簇 $A0E8-$A22A（mode6 步进剧本流）——
+// 数据语义：流字节≥0=命令（低 4 位+1→$0653,高 4 位=槽号；bit4→坡道表 $A1EE,Y→$0379）；
+// #$7F=序列结束；<0=重复计数（$065e 累计）。$065d=步进指针，$0654=快照，$d0/$d1=16 位 X 坐标。
+const scenestream_walk_a0e8 = {
+  name: "scenestream_walk_a0e8",
+  entryPhys: 0x0a0e8,
+  spans: [[0x0a0e8, 0x0a15f]],
+  doc: "mode6 步进剧本流游标：JSR 本批 stepseq_clamp_a20f，BCS→已证 rts_a0ce；" +
+       "装流头 ($29,$2a)=$A15F（$d1!=0）或 $A17A；Y=$065d 逐字节读：负值→$065e 重复计数，" +
+       "越限→RTS；#$7F→$065d=0+RTS；否则 sta $19→JSR 本批 stream_quad_range_test_a1a3，" +
+       "BCS→$065d++、$0379=#$FF、RTS；否则 $0653,($19>>4)=($19&0f)+1，($19&$10)→" +
+       "$0379=$A1EE,($19&0f)（坡道表），$065d++、RTS。入口=已证 scenestream_modegate_a0d7 " +
+       "span 尾（$A0E6 BNE 不取即落穿，同族先例 scenestream_tail_a0b6 落穿入口）。" +
+       "cold(五带 heat 0)，沿 b93 静态入口+stage-2 黑盒验收先例。",
+};
+const stream_quad_range_test_a1a3 = {
+  name: "stream_quad_range_test_a1a3",
+  entryPhys: 0x0a1a3,
+  spans: [[0x0a1a3, 0x0a1c7]],
+  doc: "四元阈值比较：Y=($19&0f)*4；($d1,$d0) 与 $A1C7,Y..$A1CA,Y 双 16 位阈值比较，" +
+       "落区间→CLC 否则 SEC。入口=本批 scenestream_walk_a0e8 内 JSR 站 $A12B + " +
+       "stepseq_advance_a1f9 内 JSR 站 $A200（同批链式闭合）。cold。",
+};
+const stepseq_advance_a1f9 = {
+  name: "stepseq_advance_a1f9",
+  entryPhys: 0x0a1f9,
+  spans: [[0x0a1f9, 0x0a20f]],
+  doc: "步进推进：$065d>=$0A→RTS；JSR 本批 stream_quad_range_test_a1a3，BCS→RTS；" +
+       "$0654=$065d；$065d++；RTS。入口=已证 scenestream_modegate_a0d7 span 内 " +
+       "JMP 站 $A0DE（$0435==0 支）。cold，b93 先例。",
+};
+const stepseq_clamp_a20f = {
+  name: "stepseq_clamp_a20f",
+  entryPhys: 0x0a20f,
+  spans: [[0x0a20f, 0x0a22b]],
+  doc: "坐标窗判定：($d1,$d0)<$00A0→CLC RTS；>$0170→CLC RTS；窗内→$065d=0（复位于窗内）。" +
+       "入口=本批 scenestream_walk_a0e8 首条 JSR（链式）；span 尾让位已证 partner_load_a22b。cold。",
+};
+
 
 // —— 第五十八批（2026-12-03）：E 窗口 $F367/$F39B/$F3DF 模式位服务+场景初始化 ——
 // $F367：$35 bit4 门；置位路径 $E0>>3 位判定链决定 $35 bit6 清/置→JSR $F39B
@@ -722736,6 +722775,7 @@ module.exports = makeDomain("scenemode",
    pace_gate_abb0, scene_svc_gate_b1b0, scene_svc_gate_b25c, scene_svc_gate_b375,
    scene_svc_gate_b5af, scene_svc_gate_b7f5, scene_svc_gate_b8f3, scene_svc_rts_b914, stage_gate_e8bit_800e,
    scenestream_tail_a0b6, scenestream_dispatch_a0c5, jmp_a0d7_a0cb, rts_a0ce, scenestream_modegate_a0d7,
+   scenestream_walk_a0e8, stream_quad_range_test_a1a3, stepseq_advance_a1f9, stepseq_clamp_a20f,
    mode_flag_service_f367, dual_flag_flip_f39b, scene_init_seq_f3df, main_init_ed0d],
   {
     0x1ba70: makeShell(()=>SM.gen[0x1ba70], 0x1ba70, scene_gate_ba70.spans, "__idio_ba70"),
@@ -722759,6 +722799,10 @@ module.exports = makeDomain("scenemode",
     0x0a0cb: makeShell(()=>SM.gen[0x0a0cb], 0x0a0cb, jmp_a0d7_a0cb.spans, "__idio_a0cb"),
     0x0a0ce: makeShell(()=>SM.gen[0x0a0ce], 0x0a0ce, rts_a0ce.spans, "__idio_a0ce"),
     0x0a0d7: makeShell(()=>SM.gen[0x0a0d7], 0x0a0d7, scenestream_modegate_a0d7.spans, "__idio_a0d7"),
+    0x0a0e8: makeShell(()=>SM.gen[0x0a0e8], 0x0a0e8, scenestream_walk_a0e8.spans, "__idio_a0e8"),
+    0x0a1a3: makeShell(()=>SM.gen[0x0a1a3], 0x0a1a3, stream_quad_range_test_a1a3.spans, "__idio_a1a3"),
+    0x0a1f9: makeShell(()=>SM.gen[0x0a1f9], 0x0a1f9, stepseq_advance_a1f9.spans, "__idio_a1f9"),
+    0x0a20f: makeShell(()=>SM.gen[0x0a20f], 0x0a20f, stepseq_clamp_a20f.spans, "__idio_a20f"),
     0x1f367: makeShell(()=>SM.gen[0x1f367], 0x1f367, mode_flag_service_f367.spans, "__idio_f367"),
     0x1f39b: makeShell(()=>SM.gen[0x1f39b], 0x1f39b, dual_flag_flip_f39b.spans, "__idio_f39b"),
     0x1f3df: makeShell(()=>SM.gen[0x1f3df], 0x1f3df, scene_init_seq_f3df.spans, "__idio_f3df"),
