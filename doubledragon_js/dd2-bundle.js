@@ -716750,6 +716750,28 @@ const rts_land_8aab = {
       + "predprobe long $8A2D→$8AAB 139 次)。单条 RTS；无静态 JSR/JMP 调用点。",
 };
 
+// —— 第九十三批（2026-12-04）：bank4 cold 同族首簇（cold 面静态取证线开题）——
+// $8994：位移幅值下限判定（调用者 bcs/bcc 消费）。
+const velmag_lt16_flag_8994 = {
+  name: "velmag_lt16_flag_8994",
+  entryPhys: 0x10994,
+  spans: [[0x10994, 0x109b3]],
+  doc: "|位移|<$10 判定：$1E==0→SEC；$03B2<0 → A=二补($03B1)，否则 A=$03B1；"
+      + "cmp #$10：bcs→SEC(尾$89B1)，否则 CLC。入口=已证 slot_script_tick_80c7 "
+      + "span 内 JSR 站 $8129(bcs 消费)/$8180(bcc 消费)。cold(四带 heat 0)，"
+      + "先例 b59：静态站入口 + stage-2 黑盒验收。",
+};
+// $89B3：按 $0422 场景模式重映射 $0359,x 状态号。
+const mode_state_remap_89b3 = {
+  name: "mode_state_remap_89b3",
+  entryPhys: 0x109b3,
+  spans: [[0x109b3, 0x10a2d]],
+  doc: "场景模式状态重映射：$0422==9→($0359,x==0d→0c、==0e→03、否则→02)；=7→08；"
+      + "=6→($0359,x<1a→0e、<1e→0f、否则→13)；=5→0a；=4→09；否则→0d。各支尾 "
+      + "bne $8A24 恒取汇合：JSR 已证 script_fetch_85d3、$0361,x=$23、RTS。入口="
+      + "已证 script_tail_jsr89b3_8395 span 内唯一 JSR 站 $8395(cold)。",
+};
+
 // —— $DFAD-$E0FC 流窗口钳位族（phys$1dfxx-$1e0xx，$E000 BRK 为不可达死字节）——
 // $DFAD：装 $00D0-$00D3→$2D..$30，JSR $E0C4 建窗；JSR $E059 比较，C=0 →
 // 换装 $00D4-$00D7 重试；再 JSR $E059/$DFEB，RTS。
@@ -719376,7 +719398,8 @@ module.exports = makeDomain("entities",
    slot_flag_c0_86fd, flow_neg16_29_8715, script_nudge_gate_8739,
    rts_land_9ee6, rts_land_a05f, rts_land_ae20,
    slot_ptr_store_84d9, slot_ptr_restore_84f6, stream_fetch_bcc_8375,
-   slot_flag_clear_85cd, mov_accum_dispatch_8601, rts_land_8aab],
+   slot_flag_clear_85cd, mov_accum_dispatch_8601, rts_land_8aab,
+   velmag_lt16_flag_8994, mode_state_remap_89b3],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -719772,6 +719795,8 @@ module.exports = makeDomain("entities",
     0x105cd: makeShell(()=>D.gen[0x105cd], 0x105cd, slot_flag_clear_85cd.spans, "__idio_105cd"),
     0x10601: makeShell(()=>D.gen[0x10601], 0x10601, mov_accum_dispatch_8601.spans, "__idio_10601"),
     0x10aab: makeShell(()=>D.gen[0x10aab], 0x10aab, rts_land_8aab.spans, "__idio_10aab"),
+    0x10994: makeShell(()=>D.gen[0x10994], 0x10994, velmag_lt16_flag_8994.spans, "__idio_10994"),
+    0x109b3: makeShell(()=>D.gen[0x109b3], 0x109b3, mode_state_remap_89b3.spans, "__idio_109b3"),
   });
 const D=module.exports;
 
