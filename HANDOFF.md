@@ -14,13 +14,13 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-04 第八十四批后）
-- **790 例程/19 域**，DEBT **3919**（③通道累计划账 419 后；execun/cold 细分待下次 static_reach 刷新）。
+## 1. 现状（2026-12-04 第八十五批后）
+- **815 例程/19 域**，DEBT **3598**（③通道累计划账 419 后；execun/cold 细分待下次 static_reach 刷新）。
   覆盖 h41（51 批后复测）并集 **99.19%**，单带 fz 97.65/scr 98.01/boot 99.36/lg 99.37/fzl 99.47——
   ①覆盖线 ≥99% 已过线并保持；未覆盖 426.3 万(h41)，其中 $FCE1 自旋 246.7 万永久否决 ⇒ 可达天花板 99.66%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
   热区质量散布无单点巨头($FCE1 自旋 127.7 万永久否决)；未覆盖段与候选以「热榜勘正」节为准。
-- 分组：entities 336/scriptcmd 68/statesvc 117/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 25/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 8/tables 3。
+- 分组：entities 361/scriptcmd 68/statesvc 117/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 25/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 8/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(19 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/retro-rewind@main（2026-12-04 由 rom-rewind 改名，GitHub 重定向期内旧 URL 亦可达；SSH push 后 ls-remote 校验）。
@@ -71,6 +71,22 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
   AudioContext.currentTime 驱动步进，否则音画必然漂。
 - 复测脚本 /tmp/v60/pace_page3.js（puppeteer，读 window.__pace）、
   /tmp/v60/pace_sim.js（合成时钟），依赖 repo 外 ../_tools/headless，未入库。
+
+### 85 批（815/19，DEBT 3919→**3598**，净新划 321 块/452 条）
+- bank2 属性流向量 handler 族 25 例程（entities）：$AE66 派发器(attr_vector_jmpi
+  span 延长 [ae79,ae9d) 吞 18 项向量表体，沿 TBL-9383 先例)全部落点——HP 扣减对
+  $ae9e/$aec0、状态窗口族 $aeeb/$af2b/$af63、面向异或择态 $af97、子流嵌套派发
+  $afc2/$b019/$b10f(18B×2 偏移表随 span 尾)、BCD 记分 $b072、JSR $C006 对
+  $b08a/$b096、面向存储族 $b0ab/$b0be/$b0c9/$b0ff、idx0 空操作 $ae9d、公共尾
+  $b139(adv 推进+回跳续派发+CLC/SEC 双桩)、大例程 $b14b(JSR 静态站 $ad6b 热 604)、
+  BCD odometer 族 $bdfb/$be29/$be5e(入口 $a341 静态站+span 内 JSR)。入口=表直入
+  (计算派发，predprobe 20000 帧实证 ae66@ae66 转移)。
+- 槽↔流模型注记：$11=己方槽/$12=对方槽/$29:$2A=流指针/($29),y=流字节；handler
+  以 LDA #adv+JMP $B139 推进续派发；$041e=HP、$43=状态、$4a=极性、$030f=面向、
+  $0486-88=六字节 BCD 记录、$048c-8e=最大闩锁。
+- b86 候选已勘：bank7 $C8AD 族(静态 JSR 站 $c081/$c1e8/$c2b7/$c453/$c53c)+$C8FE/
+  $C997 执行链(predprobe 实证真码，BRK 滑行段需先核 core BRK 语义与 $E0C4 向量
+  处理关系)、bank2 残点 $8542/$823F/$836F/$83EA/$9EE6/$A05F、bank5 warm 23/bank6 13。
 
 ### 84 批（790/19，DEBT 3967→**3919**，净新划 48 块/81 条）
 - 热微段批（热榜复算=v57 直方图扣 b80-83 span）：计算派发落点 7 例程——

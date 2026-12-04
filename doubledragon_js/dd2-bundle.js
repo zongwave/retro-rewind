@@ -716272,8 +716272,191 @@ const sprite_attr_dispatch_patch = {
 const attr_vector_jmpi = {
   name: "attr_vector_jmpi",
   entryPhys: 0x0ae66,
-  spans: [[0x0ae66, 0x0ae79]],
-  doc: "($29),y*2 索引 $AE79 属性向量表 JMPI 远分派（表体为数据不入 span）。",
+  spans: [[0x0ae66, 0x0ae9d]],
+  doc: "($29),y*2 索引 $AE79 属性向量表 JMPI 远分派。b85 span 延长 [ae79,ae9d) 吞表体"
+      + "（18 项 lo/hi 向量，先例 TBL-9383：表数据在 span 内不另立台账行）。",
+};
+
+/* b85 属性流向量 handler 族(bank2 phys$ae9d-$b20c)：$AE66 向量派发(JMPI 表
+ * 0xae79 起 18 项，索引=($29),y<<1)的全部落点。槽号约定：$11=己方槽、$12=对方槽、
+ * $29:$2A=属性流指针、($29),y=流字节；多数 handler 以 LDA #adv + JMP $B139 尾
+ * (stream_advance_tail_b139) 推进指针后回跳 $AE66 续派发。入口证据=表直入
+ * (计算派发，热证见 v57 直方图) 或静态 JSR。 */
+const hitvec_noop_ae9d = {
+  name: "hitvec_noop_ae9d",
+  entryPhys: 0x0ae9d,
+  spans: [[0x0ae9d, 0x0ae9e]],
+  doc: "向量表 idx0 空操作 RTS。入口=表直入($AE66 JMPI，热 93/带长带)。",
+};
+const hp_sub_from_stream_ae9e = {
+  name: "hp_sub_from_stream_ae9e",
+  entryPhys: 0x0ae9e,
+  spans: [[0x0ae9e, 0x0aec0]],
+  doc: "$2b=($29)[$bf,$12+2]；$041e,$11=max(0,−$2b)；adv=($29)[$11+1]→尾 $B139。"
+      + "入口=表直入(计算派发)。",
+};
+const hp_sub_immediate_aec0 = {
+  name: "hp_sub_immediate_aec0",
+  entryPhys: 0x0aec0,
+  spans: [[0x0aec0, 0x0aeda]],
+  doc: "$2b=($29)[$11+1]；$041e,$11=max(0,−$2b)；adv=2→尾 $B139。入口=表直入+热证"
+      + "(predprobe ae66@ae66→aec0 53 次)。",
+};
+const state_neg_or_guard_aeda = {
+  name: "state_neg_or_guard_aeda",
+  entryPhys: 0x0aeda,
+  spans: [[0x0aeda, 0x0aeeb]],
+  doc: "$4a,$11 负 → $43,$11=($29)[$11+5]、adv=6→尾；非负 BPL 跨例程入 state_zero_window_aeeb"
+      + "(已证邻例程入口)。入口=表直入(计算派发)。",
+};
+const state_zero_window_aeeb = {
+  name: "state_zero_window_aeeb",
+  entryPhys: 0x0aeeb,
+  spans: [[0x0aeeb, 0x0af2b]],
+  doc: "$43,$11&$7f∈{4c,44,18,0d} 或 ∉[3,6) → $43,$11=($29)[$11+4]、adv=6；否则 $2b=($29)[+1]，"
+      + "$03e7,$11<$2b?+2:+1 选位读流写 $43,$11、adv=6。入口=表直入+上游 $aeda BPL 落穿。",
+};
+const state_pos_neg_branch_af2b = {
+  name: "state_pos_neg_branch_af2b",
+  entryPhys: 0x0af2b,
+  spans: [[0x0af2b, 0x0af63]],
+  doc: "$4a,$11 负 → $43,$11=($29)[+7]、adv=8；非负走 $43 窗口判定($4c/44/18/0d/<3/≥6 同族)"
+      + "命中 → $43=($29)[+6]、adv=8；否则落入 cond_state_pick_af63。入口=表直入(计算派发)。",
+};
+const cond_state_pick_af63 = {
+  name: "cond_state_pick_af63",
+  entryPhys: 0x0af63,
+  spans: [[0x0af63, 0x0af97]],
+  doc: "$2b=($29)[+1]，$03e7,$11<$2b 则 $2b=+2 否则 +1 复算；$2c=($29)[+0]；"
+      + "($0063,$12^$2c) 负则 $2b++；$43,$11=($29),$2b、adv=8→尾 $B139。入口=上游 $af52/$af56 分支。",
+};
+const facing_xor_state_af97 = {
+  name: "facing_xor_state_af97",
+  entryPhys: 0x0af97,
+  spans: [[0x0af97, 0x0afb5]],
+  doc: "取 ($29)[+0] 先后 ⊕ $0063,$11 ⊕ $0063,$12：负 → $43,$11=($29)[+1]，非负 → [+2]；adv=3→尾。"
+      + "入口=表直入(计算派发)。",
+};
+const state_byte_immediate_afb5 = {
+  name: "state_byte_immediate_afb5",
+  entryPhys: 0x0afb5,
+  spans: [[0x0afb5, 0x0afc2]],
+  doc: "$43,$11=($29)[$11+1]；adv=2→尾 $B139。入口=表直入(计算派发)。",
+};
+const substream_call_by_table_afc2 = {
+  name: "substream_call_by_table_afc2",
+  entryPhys: 0x0afc2,
+  spans: [[0x0afc2, 0x0b019]],
+  doc: "idx=$bf,$11；$12≥2 用表 $b007 否则 $aff5（两 18B 偏移表在 span 尾 $aff5-$b019，"
+      + "先例 TBL-9383 不另立行）；偏移=表[idx]；读流字 ($29),偏移→暂 $29:$2A 后 JSR $AE66 "
+      + "子派发，PLA 恢复 $29:$2A；adv=9→尾。入口=表直入(计算派发)。",
+};
+const stream_relocate_nested_b019 = {
+  name: "stream_relocate_nested_b019",
+  entryPhys: 0x0b019,
+  spans: [[0x0b019, 0x0b072]],
+  doc: "同族变体：$12≥2 用表 $b060 否则 $b04e（两 18B 表在 span 尾 $b04e-$b071）；"
+      + "$29:$2A += ($29),表[$bf,$11]（就地推进），JSR $AE66 后 PLA 恢复；adv=5→尾。"
+      + "入口=表直入(计算派发)。",
+};
+const bcd_slot_score_b072 = {
+  name: "bcd_slot_score_b072",
+  entryPhys: 0x0b072,
+  spans: [[0x0b072, 0x0b08a]],
+  doc: "$12<2 时：X=$12×10，JSR $BDFB(bcd6_add_packed，A=($29),X+1)记 BCD 分；adv=2→尾。"
+      + "入口=表直入(predprobe b08a 同带 53 次实证族)。",
+};
+const nested_dispatch_b08a = {
+  name: "nested_dispatch_b08a",
+  entryPhys: 0x0b08a,
+  spans: [[0x0b08a, 0x0b096]],
+  doc: "JSR 已证 $C006；adv=($29)[+1]→尾 $B139。入口=表直入(predprobe ae66→b08a 53 次)。",
+};
+const nested_dispatch_offset_b096 = {
+  name: "nested_dispatch_offset_b096",
+  entryPhys: 0x0b096,
+  spans: [[0x0b096, 0x0b0ab]],
+  doc: "A=($29)[$bf,$12+2]；JSR 已证 $C006；adv=($29)[+1]→尾。入口=表直入(计算派发)；"
+      + "块记账并入前块(b08a 块跨至 $b0a8)，无净新块。",
+};
+const facing_store_pos_b0ab = {
+  name: "facing_store_pos_b0ab",
+  entryPhys: 0x0b0ab,
+  spans: [[0x0b0ab, 0x0b0be]],
+  doc: "$030f,$11 = $40（$0f 非负）或 $C0（负）；adv=1→尾。入口=表直入(predprobe b0b3 段 43 次)。",
+};
+const facing_store_neg_b0be = {
+  name: "facing_store_neg_b0be",
+  entryPhys: 0x0b0be,
+  spans: [[0x0b0be, 0x0b0c9]],
+  doc: "极性反转孪生：$0f 负 → JMP 邻例程内标签 $b0b3(跨例程出 span)；否则 $c0 走同路径。"
+      + "入口=表直入(计算派发)。",
+};
+const facing_delta_pair_b0c9 = {
+  name: "facing_delta_pair_b0c9",
+  entryPhys: 0x0b0c9,
+  spans: [[0x0b0c9, 0x0b0ee]],
+  doc: "默认 $2b=$40；($0077,$0080),$12 −($0077,$0080),$11 16 位借位 → $2b=$C0；"
+      + "$030f,$11=$2b；adv=1→尾。入口=表直入(计算派发)。",
+};
+const state_if_negative_b0ee = {
+  name: "state_if_negative_b0ee",
+  entryPhys: 0x0b0ee,
+  spans: [[0x0b0ee, 0x0b0ff]],
+  doc: "$43,$12 负 → $43,$12=($29)[+1]；adv=2→尾。入口=表直入(计算派发)。",
+};
+const facing_bump_80_b0ff = {
+  name: "facing_bump_80_b0ff",
+  entryPhys: 0x0b0ff,
+  spans: [[0x0b0ff, 0x0b10f]],
+  doc: "$030f,$12 += $80；adv=1→尾。入口=表直入(计算派发)；块记账并入前块，无净新块。",
+};
+const substream_word_call_b10f = {
+  name: "substream_word_call_b10f",
+  entryPhys: 0x0b10f,
+  spans: [[0x0b10f, 0x0b139]],
+  doc: "暂 $29:$2A；偏移=$bf,$12×2+2；读流字对→$29:$2A（切子流），JSR $AE66 派发后 PLA 恢复；"
+      + "adv=($29)[+1]→尾。入口=表直入(计算派发)。",
+};
+const stream_advance_tail_b139 = {
+  name: "stream_advance_tail_b139",
+  entryPhys: 0x0b139,
+  spans: [[0x0b139, 0x0b14b]],
+  doc: "公共尾：$29:$2A += A(adv) 后 JMP $AE66 续派发；含 $b147 CLC/RTS、$b149 SEC/RTS "
+      + "双标志桩（$b16c 等被 $B14B 例程分支引用）。入口=20 处 JMP $B139（predprobe 256 次/带）。",
+};
+const hit_target_gate_b14b = {
+  name: "hit_target_gate_b14b",
+  entryPhys: 0x0b14b,
+  spans: [[0x0b14b, 0x0b20c]],
+  doc: "入口=JSR 静态站 phys$ad6b（已证 object_scan_driver 内，604 次/带）。$04&=$f8；X=$1a<4 走"
+      + " $b1c4 玩家侧：$43,$1a∈{6f,66} 跳过；$044a,$1a&$7f==$19 → SEC 桩 $b149；查已证表 $ad93"
+      + " 双方同型且==2 → SEC；BIT $0034 V/N 门、X/Y<2 组合 → SEC；$03e0,$19==$1a∧$03ee,$19=="
+      + "$03c1,$1a → $b20e SEC。尾部按 $04 位段(a0/60)互设 bit0/bit1，$04&7==0 出 span 落已证 "
+      + "carry_stub_pair_b20c(CLC)，否则 $b20e(SEC)。",
+};
+const bcd6_add_packed_bdfb = {
+  name: "bcd6_add_packed_bdfb",
+  entryPhys: 0x0bdfb,
+  spans: [[0x0bdfb, 0x0be29]],
+  doc: "A=压缩 BCD 字节，Y=记录槽：低 4 位 JSR $BE5E 加到 $0486,2Y、高 4 位加到 2Y+1（6 位 BCD"
+      + " odometer）；$0488,Y≠0 时先置 $0486/87=$99、$0488=$09（激活哨兵）。入口=JSR 静态站 "
+      + "$a341(已证 slot_param_call_a338 内)+$b082(本批 bcd_slot_score_b072)。",
+};
+const bcd_record_latch_be29 = {
+  name: "bcd_record_latch_be29",
+  entryPhys: 0x0be29,
+  spans: [[0x0be29, 0x0be5e]],
+  doc: "槽 6 位 BCD 记录($0486/87/88,Y) 与全局最大($048c/8d/8e)逐字节比较：≥ 则整组回写"
+      + " $048c/8d/8e 并 RTS；任一字节小直接 RTS。入口=$bdfb 内 BCC/BEQ/BCS 分支(计算派发)。",
+};
+const bcd_digit_add_be5e = {
+  name: "bcd_digit_add_be5e",
+  entryPhys: 0x0be5e,
+  spans: [[0x0be5e, 0x0bec1]],
+  doc: "BCD 单 digit 加：A=加数(0-9)，Y=digit 号($05)；取 $0486,Y 半字节（奇数位经 4×LSR 取高半），"
+      + "模 10 加回写（奇数位 4×ASL 归位），和≥10 → Y+1 递归进位 JSR $BE5E。span 尾 $bec1 起为"
+      + "数据区不入。入口=JSR $be03/$be0f/$bebd（均在已证 bcd6_add_packed_bdfb span 内）。",
 };
 
 // —— $DFAD-$E0FC 流窗口钳位族（phys$1dfxx-$1e0xx，$E000 BRK 为不可达死字节）——
@@ -718884,7 +719067,15 @@ module.exports = makeDomain("entities",
    stage_param_snapshot_956f, dead_slot_mark_9588, player_spawn_init_95ad,
    pair_midpoint_merge_9658, grab_pair_service_9683, grab_target_set_974a,
    slot_param_ptr_load_9759, grab_attempt_9770, box_contains_97eb,
-   hit_flag_clear_cc_9849, hit_flag_set_cs_9851, pair_mode_select_98b6],
+   hit_flag_clear_cc_9849, hit_flag_set_cs_9851, pair_mode_select_98b6,
+   hitvec_noop_ae9d, hp_sub_from_stream_ae9e, hp_sub_immediate_aec0,
+   state_neg_or_guard_aeda, state_zero_window_aeeb, state_pos_neg_branch_af2b,
+   cond_state_pick_af63, facing_xor_state_af97, state_byte_immediate_afb5,
+   substream_call_by_table_afc2, stream_relocate_nested_b019, bcd_slot_score_b072,
+   nested_dispatch_b08a, nested_dispatch_offset_b096, facing_store_pos_b0ab,
+   facing_store_neg_b0be, facing_delta_pair_b0c9, state_if_negative_b0ee,
+   facing_bump_80_b0ff, substream_word_call_b10f, stream_advance_tail_b139,
+   hit_target_gate_b14b, bcd6_add_packed_bdfb, bcd_record_latch_be29, bcd_digit_add_be5e],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -719224,6 +719415,31 @@ module.exports = makeDomain("entities",
     0x19849: makeShell(()=>D.gen[0x19849], 0x19849, hit_flag_clear_cc_9849.spans, "__idio_19849"),
     0x19851: makeShell(()=>D.gen[0x19851], 0x19851, hit_flag_set_cs_9851.spans, "__idio_19851"),
     0x198b6: makeShell(()=>D.gen[0x198b6], 0x198b6, pair_mode_select_98b6.spans, "__idio_198b6"),
+    0x0ae9d: makeShell(()=>D.gen[0x0ae9d], 0x0ae9d, hitvec_noop_ae9d.spans, "__idio_0ae9d"),
+    0x0ae9e: makeShell(()=>D.gen[0x0ae9e], 0x0ae9e, hp_sub_from_stream_ae9e.spans, "__idio_0ae9e"),
+    0x0aec0: makeShell(()=>D.gen[0x0aec0], 0x0aec0, hp_sub_immediate_aec0.spans, "__idio_0aec0"),
+    0x0aeda: makeShell(()=>D.gen[0x0aeda], 0x0aeda, state_neg_or_guard_aeda.spans, "__idio_0aeda"),
+    0x0aeeb: makeShell(()=>D.gen[0x0aeeb], 0x0aeeb, state_zero_window_aeeb.spans, "__idio_0aeeb"),
+    0x0af2b: makeShell(()=>D.gen[0x0af2b], 0x0af2b, state_pos_neg_branch_af2b.spans, "__idio_0af2b"),
+    0x0af63: makeShell(()=>D.gen[0x0af63], 0x0af63, cond_state_pick_af63.spans, "__idio_0af63"),
+    0x0af97: makeShell(()=>D.gen[0x0af97], 0x0af97, facing_xor_state_af97.spans, "__idio_0af97"),
+    0x0afb5: makeShell(()=>D.gen[0x0afb5], 0x0afb5, state_byte_immediate_afb5.spans, "__idio_0afb5"),
+    0x0afc2: makeShell(()=>D.gen[0x0afc2], 0x0afc2, substream_call_by_table_afc2.spans, "__idio_0afc2"),
+    0x0b019: makeShell(()=>D.gen[0x0b019], 0x0b019, stream_relocate_nested_b019.spans, "__idio_0b019"),
+    0x0b072: makeShell(()=>D.gen[0x0b072], 0x0b072, bcd_slot_score_b072.spans, "__idio_0b072"),
+    0x0b08a: makeShell(()=>D.gen[0x0b08a], 0x0b08a, nested_dispatch_b08a.spans, "__idio_0b08a"),
+    0x0b096: makeShell(()=>D.gen[0x0b096], 0x0b096, nested_dispatch_offset_b096.spans, "__idio_0b096"),
+    0x0b0ab: makeShell(()=>D.gen[0x0b0ab], 0x0b0ab, facing_store_pos_b0ab.spans, "__idio_0b0ab"),
+    0x0b0be: makeShell(()=>D.gen[0x0b0be], 0x0b0be, facing_store_neg_b0be.spans, "__idio_0b0be"),
+    0x0b0c9: makeShell(()=>D.gen[0x0b0c9], 0x0b0c9, facing_delta_pair_b0c9.spans, "__idio_0b0c9"),
+    0x0b0ee: makeShell(()=>D.gen[0x0b0ee], 0x0b0ee, state_if_negative_b0ee.spans, "__idio_0b0ee"),
+    0x0b0ff: makeShell(()=>D.gen[0x0b0ff], 0x0b0ff, facing_bump_80_b0ff.spans, "__idio_0b0ff"),
+    0x0b10f: makeShell(()=>D.gen[0x0b10f], 0x0b10f, substream_word_call_b10f.spans, "__idio_0b10f"),
+    0x0b139: makeShell(()=>D.gen[0x0b139], 0x0b139, stream_advance_tail_b139.spans, "__idio_0b139"),
+    0x0b14b: makeShell(()=>D.gen[0x0b14b], 0x0b14b, hit_target_gate_b14b.spans, "__idio_0b14b"),
+    0x0bdfb: makeShell(()=>D.gen[0x0bdfb], 0x0bdfb, bcd6_add_packed_bdfb.spans, "__idio_0bdfb"),
+    0x0be29: makeShell(()=>D.gen[0x0be29], 0x0be29, bcd_record_latch_be29.spans, "__idio_0be29"),
+    0x0be5e: makeShell(()=>D.gen[0x0be5e], 0x0be5e, bcd_digit_add_be5e.spans, "__idio_0be5e"),
   });
 const D=module.exports;
 
