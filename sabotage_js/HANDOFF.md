@@ -150,3 +150,24 @@ fs.writeFileSync('evidence/tape.fuzz20000.json',JSON.stringify(makeTape(20000,98
 - Tables: `gun_addrs $46D5`, `hires_addr_hi $4D5E`, `lo $4E1E`, `xc_to_byte $4EDE`, `xc_to_pixel $4FF6`, `para_thresholds $440D`, `flier_thresholds $4413`, `sound_addrs $6D78`, `para_addrs $5B4A`, `flier_addrs $641F`, `text_line_addrs $71A3`.
 - Boot stub `$1D00-$1DB4` is code but not game logic; can be excluded from idiom layer.
 - Copy-protection routines `$1D1F`, `$428B`, `$4266` can be documented and deleted from the semantic layer.
+
+## 2026-12-04 B6 coverage closure
+
+- Union coverage across nine deterministic tapes/injections is now
+  **6,796 / 6,796 bytes (100%)**, up from fuzz20k's 6,048 (88.99%).
+- New fixtures in `workshop/tools/make_coverage_injects.js`:
+  - `inject.flier.json` — PC-triggered write at `$5552` puts a flier above the
+    shrapnel, hitting `@FlierBelow $559A-$55A1`.
+  - `inject.sabotage_jumpdown.json` — four-high stack at column 15 next to a
+    one-high stack at 16 and a three-high stack at 17.  First animation has
+    height diff 3 (`@MoveDown $5A59-$5A66`), the next has diff 1 with a
+    non-unit source height (`$59CD-$59D1` lateral param 3 → `@Set3 $5A11-$5A16`).
+  - `inject.sabotage.json` (existing) still uniquely covers `@Set1 $5A23-$5A25`.
+- `a2_golden.ts` and `a2_xcheck.js` now both accept `{pc, writes}` events, so
+  the same PC-triggered injection drives the golden and the compiled machine.
+- Differential on every fixture (400 frames, `--compiled`, fuzz20k tape):
+  `hardland`, `bombhit`, `sabotage`, `sabotage_jumpdown`, `flier` all
+  **0 mismatches**.
+- `workshop/tools/coverage.js` gained `--covered-out`, `--key`, `--max-steps`,
+  and PC-triggered `--inject` support; `make_survival_tape.js` gained
+  `--immortal` / `--inject-out`.

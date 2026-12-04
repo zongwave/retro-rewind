@@ -31,7 +31,11 @@ const tape = TAPE ? loadTape(TAPE) : null;
 const INJECT = arg("--inject", "");
 const inject = INJECT ? JSON.parse(fs.readFileSync(INJECT, "utf8")) : null;
 const injectByFrame = new Map();
-if (inject) for (const e of inject.events) injectByFrame.set(e.frame, e.writes);
+const injectByPc = new Map();
+if (inject) for (const e of inject.events) {
+  if (e.pc !== undefined) injectByPc.set(e.pc, e.writes);
+  else injectByFrame.set(e.frame, e.writes);
+}
 
 function runGolden() {
   const tool = path.join(__dirname, "a2_golden.ts");
@@ -56,6 +60,8 @@ function runOurs(rom) {
   const snaps = [];
   while (steps < 1_000_000_000) {
     const c = m.cpu;
+    const pcWrites = injectByPc.get(c.pc);
+    if (pcWrites) for (const w of pcWrites) m.ram[w.addr] = w.value;
     if (c.pc === KEYLOOP && !injected) { m.keyDown(KEY); injected = true; }
     else if (c.pc === KEYLOOP && tape && !restartKey) { m.keyDown(0xd9); restartKey = true; }
     if (c.pc === MAIN) {

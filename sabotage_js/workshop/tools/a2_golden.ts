@@ -27,7 +27,11 @@ const tape = TAPE ? loadTape(TAPE) : null;
 const INJECT = arg('--inject', '');
 const inject = INJECT ? JSON.parse(fs.readFileSync(INJECT, 'utf8')) : null;
 const injectByFrame = new Map<number, any[]>();
-if (inject) for (const e of inject.events) injectByFrame.set(e.frame, e.writes);
+const injectByPc = new Map<number, any[]>();
+if (inject) for (const e of inject.events) {
+  if (e.pc !== undefined) injectByPc.set(e.pc, e.writes);
+  else injectByFrame.set(e.frame, e.writes);
+}
 const BIN = process.env.SABOTAGE_BIN || '/tmp/sabotage_zip/Sabotage';
 
 function log(...a: unknown[]) { if (!JSON_ONLY) console.error(...a); }
@@ -103,6 +107,8 @@ let steps = 0;
 try {
   while (steps < 1_000_000_000) {
     const st = cpu.getState();
+    const pcWrites = injectByPc.get(st.pc);
+    if (pcWrites) for (const w of pcWrites) ram.write(w.addr >> 8, w.addr & 0xff, w.value);
     if (st.pc === KEYLOOP && !keyInjected) {
       io.keyDown(KEY);
       keyInjected = true;

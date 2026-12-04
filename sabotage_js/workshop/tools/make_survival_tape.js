@@ -16,6 +16,8 @@ const args = process.argv.slice(2);
 function arg(name, def) { const i = args.indexOf(name); return i >= 0 && i + 1 < args.length ? args[i + 1] : def; }
 const FRAMES = parseInt(arg("--frames", "20000"), 10);
 const OUT = arg("--out", "evidence/tape.survival20k.json");
+const INJECT_OUT = arg("--inject-out", "");
+const IMMORTAL = args.includes("--immortal");
 const BIN = process.env.SABOTAGE_BIN || "/tmp/sabotage_zip/Sabotage";
 const ROOT = path.join(__dirname, "..");
 const img = fs.readFileSync(BIN);
@@ -38,6 +40,7 @@ m.keyDown(0x59);
 m.runTo(0x40b4, 300000);
 
 const events = [];
+const injectEvents = [];
 const MAIN = 0x40b4;
 let frames = 0;
 let deaths = 0;
@@ -65,6 +68,15 @@ function chooseAngle() {
     const score = 500 + py;
     if (!best || score > best.score) best = { score, tx: px, ty: py };
   }
+  // bombs: base $6B49, stride 9, status +4, x_hi +6, x_lo +5, y +7
+  for (let x = 0; x < 0x12; x += 9) {
+    const st = ram[0x6B4D + x];
+    if (!st) continue;
+    const px = (ram[0x6B4F + x] << 8) | ram[0x6B4E + x];
+    const py = ram[0x6B50 + x];
+    const score = 2000 + py;
+    if (!best || score > best.score) best = { score, tx: px, ty: py };
+  }
   if (!best) return 0x1d;
   let bestAng = 0x1d, bestDot = -2;
   for (let ang = 4; ang <= 0x34; ang++) {
@@ -88,7 +100,14 @@ function angleToPaddle(ang) {
 while (frames <= FRAMES) {
   if (m.cpu.pc !== MAIN) { m.step(); continue; }
   const ram = m.ram;
-  
+  if (IMMORTAL) {
+    const writes = [];
+    if (ram[0x42e8] !== 0) { ram[0x42e8] = 0; writes.push({ addr: 0x42e8, value: 0 }); }
+    for (let a = 0x43e5; a <= 0x440c; a++) {
+      if (ram[a] !== 0) { ram[a] = 0; writes.push({ addr: a, value: 0 }); }
+    }
+    if (writes.length) injectEvents.push({ frame: frames, writes });
+  }
   if (ram[0x42e0] > maxDifficulty) maxDifficulty = ram[0x42e0];
   if (ram[0x42d5] > maxBombers) maxBombers = ram[0x42d5];
   const ang = chooseAngle();
@@ -104,4 +123,6 @@ while (frames <= FRAMES) {
   if (m.cpu.pc === 0x4044) { deaths++; m.keyDown(0xd9); m.step(); }
 }
 fs.writeFileSync(OUT, JSON.stringify({ frames: FRAMES, seed: 0, events }));
+if (INJECT_OUT) fs.writeFileSync(INJECT_OUT, JSON.stringify({ frames: FRAMES, events: injectEvents }));
 console.log(`wrote ${OUT}: ${events.length} events, deaths=${deaths}, maxDifficulty=${maxDifficulty}, maxBombers=${maxBombers}`);
+if (INJECT_OUT) console.log(`wrote ${INJECT_OUT}: ${injectEvents.length} inject events`);

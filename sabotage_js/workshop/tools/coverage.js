@@ -23,10 +23,17 @@ const FRAMES = parseInt(arg("--frames", "20000"), 10);
 const BIN = process.env.SABOTAGE_BIN || "/tmp/sabotage_zip/Sabotage";
 const TAPE = arg("--tape", "evidence/tape.fuzz20k.json");
 const DATA_OUT = arg("--data-out", "");
+const COVERED_OUT = arg("--covered-out", "");
+const KEY = (arg("--key", "Y"))[0].toUpperCase().charCodeAt(0);
+const MAX_STEPS = parseInt(arg("--max-steps", "1000000000"), 10);
 const INJECT = arg("--inject", "");
 const inject = INJECT ? JSON.parse(fs.readFileSync(INJECT, "utf8")) : null;
 const injectByFrame = new Map();
-if (inject) for (const e of inject.events) injectByFrame.set(e.frame, e.writes);
+const injectByPc = new Map();
+if (inject) for (const e of inject.events) {
+  if (e.pc !== undefined) injectByPc.set(e.pc, e.writes);
+  else injectByFrame.set(e.frame, e.writes);
+}
 const ROOT = path.join(__dirname, "..");
 const layout = JSON.parse(fs.readFileSync(path.join(ROOT, "translated/layout.json"), "utf8"));
 const listing = JSON.parse(fs.readFileSync(path.join(ROOT, "gen/sabotage.listing.json"), "utf8"));
@@ -62,9 +69,11 @@ if (DATA_OUT) {
 const tape = TAPE ? loadTape(TAPE) : null;
 const MAIN = 0x40b4, KEYLOOP = 0x4044;
 let injected = false, restartKey = false, frames = 0, steps = 0;
-while (steps < 1_000_000_000) {
+while (steps < MAX_STEPS) {
   const c = m.cpu;
-  if (c.pc === KEYLOOP && !injected) { m.keyDown(0x59); injected = true; }
+  const pcWrites = injectByPc.get(c.pc);
+  if (pcWrites) for (const w of pcWrites) m.ram[w.addr] = w.value;
+  if (c.pc === KEYLOOP && !injected) { m.keyDown(KEY); injected = true; }
   else if (c.pc === KEYLOOP && tape && !restartKey) { m.keyDown(0xd9); restartKey = true; }
   if (c.pc === MAIN) {
     if (restartKey) { m.keyUp(); restartKey = false; }
@@ -120,6 +129,19 @@ if (unhit.length) {
   }
   console.log("unhit byte segments:");
   for (const [a, b] of segs) console.log(`  $${a.toString(16).toUpperCase()}-$${(b - 1).toString(16).toUpperCase()} (${b - a}B)`);
+}
+if (COVERED_OUT) {
+  const segs = [];
+  for (const [a, b] of layout.codeRanges) {
+    let start = -1;
+    for (let x = a; x <= b; x++) {
+      const on = x < b && covered[x];
+      if (on && start < 0) start = x;
+      if (!on && start >= 0) { segs.push([start, x]); start = -1; }
+    }
+  }
+  fs.writeFileSync(COVERED_OUT, JSON.stringify({ frames: frames - 1, segments: segs }));
+  console.log(`covered segments: ${segs.length} -> ${COVERED_OUT}`);
 }
 if (DATA_OUT) {
   const refs = [...dataRefs.entries()].sort((x, y) => x[0] - y[0]).map(([a, n]) => ({ addr: a, reads: n }));
