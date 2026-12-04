@@ -1,0 +1,54 @@
+name: Deploy retro-rewind to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Assemble static site
+        run: |
+          set -euo pipefail
+          mkdir -p _site/doubledragon_js _site/sabotage_js/workshop/web _site/swashbuckler_js _site/docs
+          cp index.html _site/
+          cp doubledragon_js/index.html doubledragon_js/legacy.html doubledragon_js/dd2-bundle.js _site/doubledragon_js/
+          cp -r doubledragon_js/docs _site/doubledragon_js/
+          cp sabotage_js/index.html sabotage_js/README.md _site/sabotage_js/
+          cp sabotage_js/workshop/web/bundle.js _site/sabotage_js/workshop/web/
+          cp -r sabotage_js/docs _site/sabotage_js/
+          cp swashbuckler_js/README.md _site/swashbuckler_js/
+          cp -r swashbuckler_js/docs _site/swashbuckler_js/
+          cp -r docs/games _site/docs/
+          touch _site/.nojekyll
+          du -sh _site
+
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
