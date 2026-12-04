@@ -722869,6 +722869,38 @@ const state14_gate_8d80 = {
       + "入口=TBL idx50 表对 raw。",
 };
 
+const anim7_timer_86b2 = {
+  name: "anim7_timer_86b2", entryPhys: 0x086b2, spans: [[0x086b2, 0x086d7]],
+  doc: "TBL-$80CA idx20 handler(anim 姿态 $07 计时卸任)：$43,x 非负支 JSR 已证 $A026"
+      + "+清 $0316,x+$55,x=0+$c7,x=#$07+JSR 已证 $A329(对象门——本批闭环其 b71 宿主"
+      + "注记)；共同尾 inc $55,x 满 #$06 则 $43,x=0、JSR 已证 $9DE5、RTS。入口=已证"
+      + "派发器 $80AD 实测直入 60×/long+TBL idx20 表对。",
+};
+const anim8_timer_86d7 = {
+  name: "anim8_timer_86d7", entryPhys: 0x086d7, spans: [[0x086d7, 0x086fa]],
+  doc: "TBL-$80CA idx21 handler：同族姿态 #$08 版(不重置 $55,x)；$43,x 非负支 JSR 已证"
+      + " $A026+清 $0316,x+$c7,x=#$08+JSR 已证 $A329；inc $55,x 满 $06 卸任。入口="
+      + "$80AD 实测 48×/long+TBL idx21。",
+};
+const anim7_relay18_86fa = {
+  name: "anim7_relay18_86fa", entryPhys: 0x086fa, spans: [[0x086fa, 0x0871d]],
+  doc: "TBL-$80CA idx22 handler：姿态 #$07 版但到点改写 $43,x=#$18(换态续接 b70 "
+      + "state $18 族)非清零；余同 anim7_timer。入口=$80AD 实测 17+1×/long+TBL idx22。",
+};
+const anim8_relay18_871d = {
+  name: "anim8_relay18_871d", entryPhys: 0x0871d, spans: [[0x0871d, 0x08740]],
+  doc: "TBL-$80CA idx23 handler：姿态 #$08 版+到点 $43,x=#$18 换态。入口=$80AD 实测"
+      + " 24×/long+TBL idx23。",
+};
+const anim9_hold_8740 = {
+  name: "anim9_hold_8740", entryPhys: 0x08740, spans: [[0x08740, 0x0876b]],
+  doc: "TBL-$80CA idx24 handler(anim 姿态 $09 保持倒计时)：$43,x 非负支 JSR 已证 $A026"
+      + "+清 $0316,x+$c7,x=#$09+JSR 已证 $A329；$55,x=#$12 且 X<$02 改写 #$0A；共同尾"
+      + " dec $55,x 归零则 $43,x=0、JSR 已证 $9DE5、RTS。入口=$80AD 实测 77+1×/long"
+      + "+TBL idx24。$A329 四静态站点($86C4/$86E7/$870A/$872D/$8750)全部落于本批已证"
+      + " span——b71 obj_gate_cond_a329 宿主注记自此销账。",
+};
+
 module.exports = makeDomain("statesvc",
   [slot_stream_arm_8c86, state11_relay_8cfa, state12_relay_8d0e,
    state15_init_8d91, state16_relay_flip_8dc2, state19_stream_8dee,
@@ -722879,7 +722911,9 @@ module.exports = makeDomain("statesvc",
    rts_tail_a289, dist_sweep_init_a2a9, dist_sweep_body_a2af,
    dist60_clear_a319, obj_gate_cond_a329, slot_param_call_a338,
    slot_rec_copy_pair_a34c, slot_diff_bump_a359, state_transition_a370,
-   init18_snd_timer_8d24, state13_flip_8d49, state14_gate_8d80],
+   init18_snd_timer_8d24, state13_flip_8d49, state14_gate_8d80,
+   anim7_timer_86b2, anim8_timer_86d7, anim7_relay18_86fa,
+   anim8_relay18_871d, anim9_hold_8740],
   {
     0x08c86: makeShell(()=>R.gen[0x08c86], 0x08c86, slot_stream_arm_8c86.spans, "__idio_08c86"),
     0x08cfa: makeShell(()=>R.gen[0x08cfa], 0x08cfa, state11_relay_8cfa.spans, "__idio_08cfa"),
@@ -722912,6 +722946,11 @@ module.exports = makeDomain("statesvc",
     0x08d24: makeShell(()=>R.gen[0x08d24], 0x08d24, init18_snd_timer_8d24.spans, "__idio_08d24"),
     0x08d49: makeShell(()=>R.gen[0x08d49], 0x08d49, state13_flip_8d49.spans, "__idio_08d49"),
     0x08d80: makeShell(()=>R.gen[0x08d80], 0x08d80, state14_gate_8d80.spans, "__idio_08d80"),
+    0x086b2: makeShell(()=>R.gen[0x086b2], 0x086b2, anim7_timer_86b2.spans, "__idio_086b2"),
+    0x086d7: makeShell(()=>R.gen[0x086d7], 0x086d7, anim8_timer_86d7.spans, "__idio_086d7"),
+    0x086fa: makeShell(()=>R.gen[0x086fa], 0x086fa, anim7_relay18_86fa.spans, "__idio_086fa"),
+    0x0871d: makeShell(()=>R.gen[0x0871d], 0x0871d, anim8_relay18_871d.spans, "__idio_0871d"),
+    0x08740: makeShell(()=>R.gen[0x08740], 0x08740, anim9_hold_8740.spans, "__idio_08740"),
   });
 const R=module.exports;
 
