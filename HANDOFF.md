@@ -14,13 +14,13 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-04 第八十一批后）
-- **766 例程/19 域**，DEBT **4004**（③通道累计划账 419 后；execun/cold 细分待下次 static_reach 刷新）。
+## 1. 现状（2026-12-04 第八十二批后）
+- **782 例程/19 域**，DEBT **3969**（③通道累计划账 419 后；execun/cold 细分待下次 static_reach 刷新）。
   覆盖 h41（51 批后复测）并集 **99.19%**，单带 fz 97.65/scr 98.01/boot 99.36/lg 99.37/fzl 99.47——
   ①覆盖线 ≥99% 已过线并保持；未覆盖 426.3 万(h41)，其中 $FCE1 自旋 246.7 万永久否决 ⇒ 可达天花板 99.66%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
   热区质量散布无单点巨头($FCE1 自旋 127.7 万永久否决)；未覆盖段与候选以「热榜勘正」节为准。
-- 分组：entities 331/scriptcmd 68/statesvc 98/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 25/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 8/tables 3。
+- 分组：entities 331/scriptcmd 68/statesvc 114/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 25/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 8/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(19 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/retro-rewind@main（2026-12-04 由 rom-rewind 改名，GitHub 重定向期内旧 URL 亦可达；SSH push 后 ls-remote 校验）。
@@ -71,6 +71,19 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
   AudioContext.currentTime 驱动步进，否则音画必然漂。
 - 复测脚本 /tmp/v60/pace_page3.js（puppeteer，读 window.__pace）、
   /tmp/v60/pace_sim.js（合成时钟），依赖 repo 外 ../_tools/headless，未入库。
+
+### 82 批（782/19，DEBT 4004→**3969**，净新划 35 块/99 条）
+- 收 k114-129(idx106-121)十六例程(statesvc 98→114)：装载/snd 族(JMP $9A57 共享尾)、
+  装态 $33/$37/$39/$3a、TBL-9AE1/9AD5 转状态、$9b2f $6c 重定向、伙伴距离追踪 ±4
+  ($9d46→尾跳 $3f)、$9d9b 空操作(k129-132 四槽共享，TBL 实读权威)。
+- span 尾并表/岛沿先例：state70 并 [9a5c,9a7d)(REC-9A5C+TBL-9A61/9A65/9A71)、
+  state72 并 TBL-9AD5/9AE1、state79 并 [9c59,9c7f)(TBL-9C59/9C63+REC-9C6A)。
+- 勘正销账：k135=$9dbb=entities clear_visible_bits 已证；TBL 全表 k128-135 实读
+  $9d46/$9d9b×4/$9d9c/$9db5/$9dbb(b79"k128+ 死项"误判已在 81 批注)。
+- b83 收尾仅剩 k133($9d9c 一次性 init)/k134($9db5 $3c/$4a 清零 fallthrough) 两例程，
+  窗 [9d9c,9dbb)——之后 TBL-$80CA 全族 128 槽闭环。
+- 闸门：IDIOM GATE 3103 全过；cyc 74451263；compile_diff 600 无分歧；
+  bundle 27501578B，smoke 782 双跑 PASS；五带跑中。
 
 ### 81 批（766/19，DEBT 4031→**4004**，净新划 27 块/44 条）
 - 勘正：**state=k+8**（派发 $A370 以 s−8 入 TBL-80CA 槽；k−8 系误读）——b80 九个
