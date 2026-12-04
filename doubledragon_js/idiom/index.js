@@ -19,4 +19,5 @@ module.exports = [
   require("./recordbuf.js"),
   require("./scenemode.js"),
   require("./attract.js"),
+  require("./scriptcmd.js"),
 ];

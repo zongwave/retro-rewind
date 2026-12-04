@@ -1359,4 +1359,63 @@
 #   STATIC-DATA TBL-9845     TBL      win$9845  4B 0W    命中掩码表 08/02/01/00[读点=box_contains_97eb and $9845,Y@$1983c(Y=($2b),0&3)；块 19845 系 R* L9845 已划不重复]
 #   STATIC-DATA TBL-9859     TBL      win$9859 18B 0W    抓取参数指针表 9 对[目标 $986B/$9875/$987F/$9889/$9892/$989B/$98A4/$989B/$98AD，读点=grab_pair_service_9683 lda $9859,x@$19688/$1968d+slot_param_ptr_load_9759 lda $9859,Y@$1975b/$19760；块 1985a/1985c 系 R* L985A 已划不重复]
 #   STATIC-DATA TBL-986B     PAR      win$986b 75B 0W    抓取参数块组 9 块正文[经 TBL-9859 指针 ($2b),Y 间接读，读点=grab_target_set_974a/grab_attempt_9770/box_contains_97eb span；块 1987e/198a4 系 R* L987E/L98A4 已划不重复；新划块 1987b(误析 1 条)]
-DEBT REMAINING 5450-blocks PENDING-G2   # 已划掉 598 例程 + 418 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块；五十六批 2 表；五十七批为例程批无表；五十八批 5 表/数据段；五十九批 4 数据段；六十批为例程批无表；六十一批 1 表(TC28 含 da65 误析块 1)；六十二批为例程批无表；六十三批 3 表(EC28 含 da65 误析块 3/EC64/E885 含误析块 1)；六十四批 1 表(FBA7 含 da65 误析块 2)；六十五批 5 表/数据段(E0FD/E120/E2FA 含误析块 1/E388/STR-F800 含误析块 4，新划 12 块，R* 已划块不重复；；六十六批 10 表(TBL-9410/9430 含误析块 1/9487/94E4/954B/959B/959E 含误析块 1/9845/9859/986B 含误析块 1，新划 3 块，R* L9488/L9560/L9845/L985A/L987E/L98A4 登记不重复；另勘正 b61 TC28/b63/b64 双划 4 块回冲 5740→5744；b58 VF3D7/VF47D/VF568/PF710 与 b59 VF162/VF172/VF2E5 窗口同 R* L 条目重叠——b59 数据段 5 块窗口内 4 块全属 R* 已划、b58 表段疑同——因 b58/59 未逐块列账且 DEBT 系 da65 label-block 粒度(10272)与 blocks.json(12338)不同，无法块级复算，存疑待审暂不动账)，见上)（entities 330 + timing 16 + sprites 7 + math 4 + tables 3 + banking 25 + input 10 + ppu 36 + camera 20 + conditions 5 + interrupts 16 + attrstream 26 + cmdstream 22 + hudstream 25 + recordbuf 10 + scenemode 25 + attract 18，见上；分组按模块实测）
+# ---- 六十七批 PROVEN（bank6 log$8ED3-$92D4(phys$18ed3-0x192d5) 关卡脚本命令派发
+#   簇：36 例程+3 STATIC-DATA，净新划 132 块/206 指令（例程 131/193+表 1/13），
+#   DEBT 5450→5244。窗口 [0x18ed3,0x192d5) 39 段零缝隙（36 span+3 表窗）。
+#   $8825 far 派发器（已证）帧服务 JSR $98E4(已证)+JSR $8ED3(本批)；$8F18 派发器
+#   读记录流命令字节 ($2B),0→$0424，ASL 分表：低 op 0-$1C=TBL-8F6D 29 对(raw
+#   逐对实测)、高 op $80/$81=TBL-8FA5 2 对；压 $8F/$6B 伪返回 jmpi($29) 入
+#   handler，尾 RTS 落 $8F6C 续跑点；$92C6 PLA PLA inc $0423 JMP $8F18 续取。
+#   入口证据(三档口径)：$8ED3=已证 far_dispatch_8825 唯一站点 $8828+tape_long/
+#   fuzz_long RTS 返点实测 4558/4816×+far 中段 (1ec26@) 1×/2×；$8F18=17 静态站点
+#   (含已证 span 内 $8817/$88C5/$893F/$8B43/$96BF/$9740/$990C+本批 $92CB)+四带实测
+#   (18817)/(188C5)/(1893F)/(18B43) 各 1×；$8FA9/$9086/$90BC=jmpi 站点 (18f69)
+#   实测各 1×(long)；$8FCC=(18fc5)、$8FDF=(18fb1)、$9039=(18fab)、$904E=(18fae)
+#   +(190a3) 实测；$927A=带内 JSR@$19256 唯一静态点($9254 span 内)。其余 25 例程
+#   仅经 TBL-8F6D/8FA5 表对进入（表字节 raw 逐对实测+派发器已证），tape_long/
+#   fuzz_long/fuzz 短带/tape_script 四带 0 观测=op 码门控（沿 b62/b66 证据式，
+#   非死变体；tape_script attract 对全窗 0 转移）。冷 op 是否出现于未录关卡流
+#   属未证边界，如实注记；$D140/$CF31/$CF83/$CFBB 未证透明注记。
+#   勘正：$91D0 span 尾界=$91DF RTS 后 $91E0（前稿 $91DF off-by-one，raw 复核
+#   $91DF=60）；blocks.json 在 [190C9,192D5) 仅 2 块键（19145/1927a），handler
+#   字节无独立块=0 划账但照常例程化入闸。----
+#   PROVEN stage_gate_service_8ed3                    $8ED3    phys$18ed3         idiom/scriptcmd.js
+#   PROVEN script_cmd_dispatch_8f18                   $8F18    phys$18f18         idiom/scriptcmd.js
+#   PROVEN cmd_pack_spawn_8fa9                        $8FA9    phys$18fa9         idiom/scriptcmd.js
+#   PROVEN cmd_flag_reset_8fcc                        $8FCC    phys$18fcc         idiom/scriptcmd.js
+#   PROVEN cmd_input_wait_8fdf                        $8FDF    phys$18fdf         idiom/scriptcmd.js
+#   PROVEN cmd_init_9039                              $9039    phys$19039         idiom/scriptcmd.js
+#   PROVEN cmd_record9_load_904e                      $904E    phys$1904e         idiom/scriptcmd.js
+#   PROVEN cmd_stage_reset_9086                       $9086    phys$19086         idiom/scriptcmd.js
+#   PROVEN cmd_rts_90bc                               $90BC    phys$190bc         idiom/scriptcmd.js
+#   PROVEN cmd_boot_chain_90bd                        $90BD    phys$190bd         idiom/scriptcmd.js
+#   PROVEN cmd_count_load_90c9                        $90C9    phys$190c9         idiom/scriptcmd.js
+#   PROVEN cmd_arena_init_90d1                        $90D1    phys$190d1         idiom/scriptcmd.js
+#   PROVEN cmd_hint80_910a                            $910A    phys$1910a         idiom/scriptcmd.js
+#   PROVEN cmd_hint03_911e                            $911E    phys$1911e         idiom/scriptcmd.js
+#   PROVEN cmd_mode_trip_912d                         $912D    phys$1912d         idiom/scriptcmd.js
+#   PROVEN cmd_full_spawn_914b                        $914B    phys$1914b         idiom/scriptcmd.js
+#   PROVEN cmd_flag35_set_9168                        $9168    phys$19168         idiom/scriptcmd.js
+#   PROVEN cmd_demo_init_916f                         $916F    phys$1916f         idiom/scriptcmd.js
+#   PROVEN cmd_f5_reset_9191                          $9191    phys$19191         idiom/scriptcmd.js
+#   PROVEN cmd_demo_mode_9199                         $9199    phys$19199         idiom/scriptcmd.js
+#   PROVEN cmd_score_init_91a7                        $91A7    phys$191a7         idiom/scriptcmd.js
+#   PROVEN cmd_score_service_91bc                     $91BC    phys$191bc         idiom/scriptcmd.js
+#   PROVEN cmd_msg_init_91d0                          $91D0    phys$191d0         idiom/scriptcmd.js
+#   PROVEN cmd_snd08_91e0                             $91E0    phys$191e0         idiom/scriptcmd.js
+#   PROVEN cmd_flag5f_3_91e6                          $91E6    phys$191e6         idiom/scriptcmd.js
+#   PROVEN cmd_flag5f_1_91ec                          $91EC    phys$191ec         idiom/scriptcmd.js
+#   PROVEN cmd_boss_init_91f2                         $91F2    phys$191f2         idiom/scriptcmd.js
+#   PROVEN cmd_ptrs_set_9241                          $9241    phys$19241         idiom/scriptcmd.js
+#   PROVEN cmd_snd_ind_924c                           $924C    phys$1924c         idiom/scriptcmd.js
+#   PROVEN cmd_player_reset_9254                      $9254    phys$19254         idiom/scriptcmd.js
+#   PROVEN cmd_slot_init_927a                         $927A    phys$1927a         idiom/scriptcmd.js
+#   PROVEN cmd_relaunch_92ae                          $92AE    phys$192ae         idiom/scriptcmd.js
+#   PROVEN cmd_hud_set_92b5                           $92B5    phys$192b5         idiom/scriptcmd.js
+#   PROVEN cmd_flaga5_40_92c0                         $92C0    phys$192c0         idiom/scriptcmd.js
+#   PROVEN cmd_next_92c6                              $92C6    phys$192c6         idiom/scriptcmd.js
+#   PROVEN cmd_flag34_set_92ce                        $92CE    phys$192ce         idiom/scriptcmd.js
+#   STATIC-DATA TBL-8F6D     TBL      win$8f6d 58B 0W    命令低op向量对表 29 对[op<<1 索引→$29:$2A，读点=script_cmd_dispatch_8f18 lda $8f6d,X/$8f6e,X@$18f59/$18f5c；新划误析块 18f84(13条)]
+#   STATIC-DATA TBL-8FA5     TBL      win$8fa5  4B 0W    命令高op($80/$81)向量对表[$92C6/$92CE，读点=script_cmd_dispatch_8f18 lda $8fa5,X/$8fa6,X@$18f4c/$18f4f；无块键 0 新划]
+#   STATIC-DATA TBL-902F     TBL      win$902f 10B 0W    候键计数表[$902F,X(X=$0425)回写 $0425，读点=cmd_input_wait_8fdf lda $902f,X@$19023；R* L902F(R1-FILL 1B) 已划块登记不重复]
+DEBT REMAINING 5244-blocks PENDING-G2   # 已划掉 634 例程 + 421 STATIC-DATA(三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块；五十六批 2 表；五十七批为例程批无表；五十八批 5 表/数据段；五十九批 4 数据段；六十批为例程批无表；六十一批 1 表(TC28 含 da65 误析块 1)；六十二批为例程批无表；六十三批 3 表(EC28 含 da65 误析块 3/EC64/E885 含误析块 1)；六十四批 1 表(FBA7 含 da65 误析块 2)；六十五批 5 表/数据段(E0FD/E120/E2FA 含误析块 1/E388/STR-F800 含误析块 4，新划 12 块，R* 已划块不重复；；六十六批 10 表(TBL-9410/9430 含误析块 1/9487/94E4/954B/959B/959E 含误析块 1/9845/9859/986B 含误析块 1，新划 3 块，R* L9488/L9560/L9845/L985A/L987E/L98A4 登记不重复；六十七批 3 表(8F6D 含误析块 1/8FA5/902F，新划 1 块，R* L902F 登记不重复；另勘正 b61 TC28/b63/b64 双划 4 块回冲 5740→5744；b58 VF3D7/VF47D/VF568/PF710 与 b59 VF162/VF172/VF2E5 窗口同 R* L 条目重叠——b59 数据段 5 块窗口内 4 块全属 R* 已划、b58 表段疑同——因 b58/59 未逐块列账且 DEBT 系 da65 label-block 粒度(10272)与 blocks.json(12338)不同，无法块级复算，存疑待审暂不动账)，见上)（entities 330 + timing 16 + sprites 7 + math 4 + tables 3 + banking 25 + input 10 + ppu 36 + camera 20 + conditions 5 + interrupts 16 + attrstream 26 + cmdstream 22 + hudstream 25 + recordbuf 10 + scenemode 25 + attract 18 + scriptcmd 36，见上；分组按模块实测）

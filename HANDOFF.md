@@ -14,13 +14,13 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-03 第六十六批后）
-- **598 例程/17 域**，DEBT **5450**（③通道累计划账 418 后；execun/cold 细分待下次 static_reach 刷新）。
+## 1. 现状（2026-12-04 第六十七批后）
+- **634 例程/18 域**，DEBT **5244**（③通道累计划账 418 后；execun/cold 细分待下次 static_reach 刷新）。
   覆盖 h41（51 批后复测）并集 **99.19%**，单带 fz 97.65/scr 98.01/boot 99.36/lg 99.37/fzl 99.47——
   ①覆盖线 ≥99% 已过线并保持；未覆盖 426.3 万(h41)，其中 $FCE1 自旋 246.7 万永久否决 ⇒ 可达天花板 99.66%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
   热区质量散布无单点巨头($FCE1 自旋 127.7 万永久否决)；未覆盖段与候选以「热榜勘正」节为准。
-- 分组：entities 330/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 25/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 7/tables 3。
+- 分组：entities 330/scriptcmd 36/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 25/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 7/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(16 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/rom-rewind@main（SSH push 后 ls-remote 校验）。
@@ -46,6 +46,13 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
 
 ### 28 批（257/16，DEBT 10016）
 ### 29 批（264/16，DEBT 10009）
+### 67 批（634/18，DEBT 5450→**5244**，净新划 132 块/206 条）
+- bank6 log$8ED3-$92D4 关卡脚本命令派发簇 36 例程全入新模块 **scriptcmd**(0→36，index.js 第 18 域)：$8F18 派发器（记录流命令字节 ASL 分表：低 op TBL-8F6D 29 对 raw 逐对实测/高 op TBL-8FA5 2 对，压 $8F/$6B 伪返回 jmpi 入 handler，$8F6C 续跑点，$92C6 续取环）+ $8ED3 门前服务（far_dispatch_8825 帧链 4558/4816× 实测）+ 34 个命令 handler（spawn/装载/候键/计分/boss/演示等）。窗口 39 段零缝隙。
+- STATIC-DATA 418→421：TBL-8F6D 58B（新划误析块 18f84 13条）/TBL-8FA5 4B/TBL-902F 10B（R* L902F 登记不重复）。勘正：$91D0 span 尾界 $91DF RTS 后（raw 复核 $91DF=60）。
+- 入口三档：$8ED3/$8F18/$8FA9/$8FCC/$8FDF/$9039/$904E/$9086/$90BC/$927A 实测；其余 25 handler=表对 raw+派发器已证+四带 0 观测=op 码门控（b62/b66 证据式）；$D140/$CF31/$CF83/$CFBB 未证透明注记。
+- 工具勘正：claim_check 系列 span 正则漏配 `[[..]]` 双括号（b66 恰逢全新区块未出错）——本批起用修正版；blocks.json 在 [190C9,192D5) 仅 2 块键，handler 字节 0 划账但照常例程化。
+- 闸门：stage1 524280/0；IDIOM GATE PASS 2511(=2367+36×4，零新增 LIMIT 跳过)；cyc 74451263；compile_diff 600 无分歧；bundle 27415144B；smoke 634 双跑；五带 10×PASS+5×0px；span 基线 4 不变。
+
 ### 66 批（598/17，DEBT 5729→**5450**，净新划 279 块/425 条）
 - bank6 log$92F7-$98E3 实体窗 21 例程全入 entities(309→330)：stage 旗标守卫/推进/初始化链、玩家出生、抓取对服务($9683=far 表 $884D idx4 raw 实测坐实)、命中标志双变体、配对模式选择、矩形包含判定等；取证闭环 31 段零缝隙。
 - 勘正 3 例：$948F 首守卫 and #$10/bne $94A7($9493=真码)；TBL-94E4=3B($94E7=inc $0422 为 beq/bne 目标代码)；$95AD=ldy #$02 代码(TBL-959E 止 $95AC)。disph 按 da65 边界打印、运行时打破静态边界——以 raw 字节重解为准。
