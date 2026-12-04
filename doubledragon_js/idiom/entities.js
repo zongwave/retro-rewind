@@ -571,6 +571,57 @@ const anim_opp_mark_861f = {
       + "入口=$80CA[+$22] 向量。",
 };
 
+/* b90 bank6(PRGEROM unit6 phys$18xxx) warm 收口 + bank2 三个热 RTS 落点。
+ * 入口证据：$86FD=已证 $86DF span JSR 站(predprobe 2494 次)；$8715=已证 $867B
+ * span 中段 JSR(13 次)；$8739=已证 slot_frame_step_8020 span 内 JSR 站 $18039
+ * (两万帧 9116/4816 次) + 已证 $EC26 RTS 返址(透明)；RTS 落点前驱全已证。 */
+const slot_flag_c0_86fd = {
+  name: "slot_flag_c0_86fd",
+  entryPhys: 0x186fd,
+  spans: [[0x186fd, 0x18715]],
+  doc: "$042e,x = $e0,x & #$C0；RTS。入口=已证 $86DF span 内 JSR 站"
+      + "(predprobe $86DF→$86FD 2494 次)。span 尾吞 16B 递增零表 $8705"
+      + "(体内 1 误析块计账，先例 TBL-9383)。",
+};
+const flow_neg16_29_8715 = {
+  name: "flow_neg16_29_8715",
+  entryPhys: 0x18715,
+  spans: [[0x18715, 0x18727]],
+  doc: "$29:$2A 二补取负(EOR #$FF+ADC 双字节)。入口=已证 $867B span 内 JSR 站"
+      + "($867B→$8715 13 次)。孪生体 $8727 对 $2D:$2E 同操作，本批未证(冷)。",
+};
+const script_nudge_gate_8739 = {
+  name: "script_nudge_gate_8739",
+  entryPhys: 0x18739,
+  spans: [[0x18739, 0x1878e]],
+  doc: "每帧热门(9116 次/2万帧)：$F4==3 且 $065F!=0 且 $004a,x 非负 且 "
+      + "$0359,x!=#$0A 才动作；步长 $19=(TBL-8782[$0359,x-#$18]==0 ? 1 : 2)；"
+      + "$065F 负 → $77:$80,x -= $19，否则 +=。入口=已证 slot_frame_step_8020 "
+      + "span 内 JSR $8739 静态站($18039) + 已证 $EC26 RTS 返址(透明)。span 尾吞 "
+      + "TBL-8782(12B，含 2 误析块计账)。",
+};
+const rts_land_9ee6 = {
+  name: "rts_land_9ee6",
+  entryPhys: 0x09ee6,
+  spans: [[0x09ee6, 0x09ee7]],
+  doc: "$9EE3 JSR 已证 coord_offset_add_alt_9f4a 的 RTS 返址落点(已证 rts_tail_9f63 "
+      + "返回，predprobe 618 次)。单条 RTS，中段透明；后继 $9EE7 为已证 JMPI 表。",
+};
+const rts_land_a05f = {
+  name: "rts_land_a05f",
+  entryPhys: 0x0a05f,
+  spans: [[0x0a05f, 0x0a060]],
+  doc: "已证 player_slot_gate_read_a056 的 BCS 出口落点(X>=2 直达，predprobe "
+      + "$A056→$A05F 64 次)。单条 RTS。",
+};
+const rts_land_ae20 = {
+  name: "rts_land_ae20",
+  entryPhys: 0x0ae20,
+  spans: [[0x0ae20, 0x0ae21]],
+  doc: "$AE1D JSR 已证 sprite_attr_dispatch_patch($AE21 span 尾 RTS $AE65 返址，"
+      + "predprobe 17 次)的落穿 RTS。单条 RTS，两段已证 span 间的缝字节。",
+};
+
 // —— $DFAD-$E0FC 流窗口钳位族（phys$1dfxx-$1e0xx，$E000 BRK 为不可达死字节）——
 // $DFAD：装 $00D0-$00D3→$2D..$30，JSR $E0C4 建窗；JSR $E059 比较，C=0 →
 // 换装 $00D4-$00D7 重试；再 JSR $E059/$DFEB，RTS。
@@ -3193,7 +3244,9 @@ module.exports = makeDomain("entities",
    anim_walk_fwd_8287, anim_clamp34_82db, anim_walk_back_82f3,
    anim_rts_83ea, anim_init_83eb, anim_init2_8418, anim_hop_8445,
    anim_tag_848d, anim_rts_836f, anim_init3_8370, anim_relay2_85a0,
-   anim_opp_gate_85c2, anim_relay5_85f9, anim_opp_mark_861f],
+   anim_opp_gate_85c2, anim_relay5_85f9, anim_opp_mark_861f,
+   slot_flag_c0_86fd, flow_neg16_29_8715, script_nudge_gate_8739,
+   rts_land_9ee6, rts_land_a05f, rts_land_ae20],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -3577,5 +3630,11 @@ module.exports = makeDomain("entities",
     0x085c2: makeShell(()=>D.gen[0x085c2], 0x085c2, anim_opp_gate_85c2.spans, "__idio_085c2"),
     0x085f9: makeShell(()=>D.gen[0x085f9], 0x085f9, anim_relay5_85f9.spans, "__idio_085f9"),
     0x0861f: makeShell(()=>D.gen[0x0861f], 0x0861f, anim_opp_mark_861f.spans, "__idio_0861f"),
+    0x186fd: makeShell(()=>D.gen[0x186fd], 0x186fd, slot_flag_c0_86fd.spans, "__idio_186fd"),
+    0x18715: makeShell(()=>D.gen[0x18715], 0x18715, flow_neg16_29_8715.spans, "__idio_18715"),
+    0x18739: makeShell(()=>D.gen[0x18739], 0x18739, script_nudge_gate_8739.spans, "__idio_18739"),
+    0x09ee6: makeShell(()=>D.gen[0x09ee6], 0x09ee6, rts_land_9ee6.spans, "__idio_09ee6"),
+    0x0a05f: makeShell(()=>D.gen[0x0a05f], 0x0a05f, rts_land_a05f.spans, "__idio_0a05f"),
+    0x0ae20: makeShell(()=>D.gen[0x0ae20], 0x0ae20, rts_land_ae20.spans, "__idio_0ae20"),
   });
 const D=module.exports;
