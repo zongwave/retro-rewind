@@ -28,7 +28,7 @@ ROM 抽出的表，随源码入库。方法论（机器级重建、语义模式�
 | 项目 | 原始证据 | Golden Oracle | 目标 |
 |---|---|---|---|
 | 双截龙 II（NES） | 完整 ROM | jsnes，逐帧 0px | 机器级→语义级重构（主案例，**可玩**） |
-| Sabotage（Apple II, 1981） | 完整软件+全量注释反汇编 | apple2js，逐帧 0 mismatch | Apple II → JS 重构（**可玩**） |
+| Sabotage（Apple II, 1981） | 完整软件+全量注释反汇编 | apple2js，逐帧 0 mismatch | Apple II → JS 重构 |
 | Swashbuckler（Apple II） | 半破磁盘转储 | 无 | 证据驱动的玩法重建 |
 
 三个项目构成一条证据梯度：从"有完整 Oracle 的字节级验证"到"无 Oracle 时只认残存证据的语义重建"，
@@ -57,8 +57,9 @@ ROM 抽出的表，随源码入库。方法论（机器级重建、语义模式�
 
 - 运行时零 ROM：3,163 条 6502 指令在构建期编译成 JS，数据表另抽；页面不加载、不执行任何 ROM 字节。
 - 编译模式把 48 段程序区（6,796 字节）在 RAM 中抹成 `0xFF`，20,000 帧 fuzz 输入带仍与 apple2js 跑原镜像**逐帧 0 mismatch**。
-- hi-res page1 XOR 精灵渲染、paddle 瞄准、键盘/鼠标/触屏输入均按原机语义实现。
-- 取证/编译/对拍/数据抽取工具链在 [`sabotage_js/workshop/`](sabotage_js/workshop/)。
+- 九条定向带并集覆盖 **6,796/6,796 字节（100%）**；49 个命名例程覆盖全部 96 个可调用目标。
+- hi-res page1 XOR 精灵渲染、paddle 瞄准、键盘/鼠标/触屏输入、1-bit 扬声器音效均按原机语义实现。
+- 取证/编译/对拍/数据抽取工具链在 [`sabotage_js/workshop/`](sabotage_js/workshop/)；例程目录见 [`sabotage_js/docs/ROUTINES.md`](sabotage_js/docs/ROUTINES.md)。
 
 ### Swashbuckler · Apple II（🚧 待开工）
 
@@ -85,7 +86,7 @@ GAMES_PORT=8081 ./serve.sh start     # 换端口
 
 ```text
 doubledragon_js/    # 双截龙 II JS 复刻（workshop/ = 验证车间）
-sabotage_js/        # Apple II Sabotage JS 复刻（可玩；workshop/ = 验证车间）
+sabotage_js/        # Apple II Sabotage JS 复刻（workshop/ = 验证车间）
 swashbuckler_js/    # Apple II Swashbuckler（占位+取证报告）
 docs/               # 方法论与研究报告
 archive/            # 早期游戏实验（只读归档，不在主线）
