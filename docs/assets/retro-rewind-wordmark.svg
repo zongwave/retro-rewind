@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1480" height="420" viewBox="0 0 740 210">
+  <defs>
+    <g id="rg" fill="none" stroke="#f2a33c" stroke-width="22" stroke-linecap="round">
+      <line x1="12" y1="10" x2="12" y2="110"/>
+      <path d="M12 10 H52 A23 23 0 0 1 52 56 H12"/>
+      <line x1="44" y1="56" x2="88" y2="110"/>
+    </g>
+  </defs>
+  <!-- big R = icon dial glyph, replaces first r -->
+  <use href="#rg" transform="translate(18,25) scale(1.2)"/>
+  <!-- small letters: navy of the icon body -->
+  <text x="150" y="170" fill="#1e3a68" font-family="ui-monospace,Menlo,Consolas,'DejaVu Sans Mono',monospace"
+        font-size="72" font-weight="700">etro-</text>
+  <!-- big Я = horizontally flipped R, replaces rewind's r: flip itself is the rewind gesture -->
+  <use href="#rg" transform="translate(407,97) scale(-1.2,1.2) translate(-50,-60)"/>
+  <text x="482" y="170" fill="#1e3a68" font-family="ui-monospace,Menlo,Consolas,'DejaVu Sans Mono',monospace"
+        font-size="72" font-weight="700">ewind</text>
+</svg>
