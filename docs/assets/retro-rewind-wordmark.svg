@@ -11,7 +11,7 @@
   <text x="120" y="170" fill="#1e3a68" font-family="ui-monospace,Menlo,Consolas,'DejaVu Sans Mono',monospace"
         font-size="72" font-weight="700">etro</text>
   <!-- separator = the icon's orange tray trapezoid with white double arrow -->
-  <g transform="translate(296,108) scale(0.68)">
+  <g transform="translate(296,147) scale(0.68)">
     <polygon points="16,-16 104,-16 120,26 0,26" fill="#f2a33c" stroke="#f2a33c" stroke-width="4" stroke-linejoin="round"/>
     <polygon points="33,5 57,-8 57,18" fill="#f6f3ec"/>
     <polygon points="66,5 90,-8 90,18" fill="#f6f3ec"/>
