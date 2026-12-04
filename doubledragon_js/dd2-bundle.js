@@ -716772,6 +716772,21 @@ const mode_state_remap_89b3 = {
       + "已证 script_tail_jsr89b3_8395 span 内唯一 JSR 站 $8395(cold)。",
 };
 
+// —— 第九十四批（2026-12-04）：bank11 mode3 视口窗族补全 ——
+// $BF5B：已证 mode3_sched_bf00 doc 预告的"JSR $BF5B 逐发"目标。
+const viewport_window_test_bf5b = {
+  name: "viewport_window_test_bf5b",
+  entryPhys: 0x0bf5b,
+  spans: [[0x0bf5b, 0x0bfd3]],
+  doc: "两相视口窗距测试：$1B=#8、$29:$2A=($1D:$1E)−($0E:$0F)，C=0 → $1B=$1F 且 "
+      + "取二补；($29:$2A)−$1B 出窗(bcs)→RTS。第二相：$1B=#$13、$29:$2A="
+      + "($20:$21)−($11:$12)，C=0 → $1B=$22 取二补；再比较，出窗→RTS；两相皆入窗 "
+      + "→ JSR 已证 far_jump_bank5_c006(A=#$1A) + $0043,y←#$1B(y=$19) + JSR 已证 "
+      + "counter_sub_floor_9fc9(A=#$10) + RTS。入口=已证 mode3_sched_bf00 span 内 "
+      + "JSR@$BF4B(cold)。中段 $BF83/$BFB6 为 bcs 落点；前表 $BF57(4B)出 span 挂 "
+      + "STATIC-DATA。",
+};
+
 // —— $DFAD-$E0FC 流窗口钳位族（phys$1dfxx-$1e0xx，$E000 BRK 为不可达死字节）——
 // $DFAD：装 $00D0-$00D3→$2D..$30，JSR $E0C4 建窗；JSR $E059 比较，C=0 →
 // 换装 $00D4-$00D7 重试；再 JSR $E059/$DFEB，RTS。
@@ -719399,7 +719414,7 @@ module.exports = makeDomain("entities",
    rts_land_9ee6, rts_land_a05f, rts_land_ae20,
    slot_ptr_store_84d9, slot_ptr_restore_84f6, stream_fetch_bcc_8375,
    slot_flag_clear_85cd, mov_accum_dispatch_8601, rts_land_8aab,
-   velmag_lt16_flag_8994, mode_state_remap_89b3],
+   velmag_lt16_flag_8994, mode_state_remap_89b3, viewport_window_test_bf5b],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -719797,6 +719812,7 @@ module.exports = makeDomain("entities",
     0x10aab: makeShell(()=>D.gen[0x10aab], 0x10aab, rts_land_8aab.spans, "__idio_10aab"),
     0x10994: makeShell(()=>D.gen[0x10994], 0x10994, velmag_lt16_flag_8994.spans, "__idio_10994"),
     0x109b3: makeShell(()=>D.gen[0x109b3], 0x109b3, mode_state_remap_89b3.spans, "__idio_109b3"),
+    0x0bf5b: makeShell(()=>D.gen[0x0bf5b], 0x0bf5b, viewport_window_test_bf5b.spans, "__idio_0bf5b"),
   });
 const D=module.exports;
 
