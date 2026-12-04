@@ -716512,6 +716512,78 @@ const slot_offset_level_8542 = {
       + "跳表落点(热 166)。span 尾另吞 TBL-858C(13B 递增表出 span)。",
 };
 
+/* b88 bank2 动画向量表 $80CA 补齐批(表 40 项中最后 8 个未证落点)：入口证据=
+ * 已证 slot_animator_jmpi_80ad 按 $43,x<<2 查表 $80CA 后 JMPI 派发，本批 8 项
+ * 全部是表体静态向量($8287/+$02 $82DB/+$04 $82F3/+$20 $83EB/+$14 $8418/+$16
+ * $8445/+$18 $848D)；$83EA=已证 $9DFD RTS 返址(fuzz_long 259 次)。
+ * JSR/尾跳 $A026/$A056/$A34C/$9FBF/$9DE5/$9E38/$9DFD/$C006 全已证。 */
+const anim_walk_fwd_8287 = {
+  name: "anim_walk_fwd_8287",
+  entryPhys: 0x08287,
+  spans: [[0x08287, 0x082db]],
+  doc: "守卫($43,x 负跳计时段)→JSR 已证 $A026；$0316,x=0；$55,x=6；$c7,x 低 7 位"
+      + "!=4 → $5c,x=1。计时段 INC $55,x 过 6 清零并按 TBL-82D9[$5c,x](span 尾 2B"
+      + " [03 04]，先例 TBL-9383)写 $c7,x，$5c,x++ 过 1 回卷；尾 24 位累加 "
+      + "$ad:$a4,x += #$0180($b6,x 随进位)。入口=$80CA[+6] 向量。",
+};
+const anim_clamp34_82db = {
+  name: "anim_clamp34_82db",
+  entryPhys: 0x082db,
+  spans: [[0x082db, 0x082f3]],
+  doc: "守卫→JSR 已证 $A026；$c7,x 低 7 位 ∉{3,4} → 钳为 3。入口=$80CA[+8] 向量。",
+};
+const anim_walk_back_82f3 = {
+  name: "anim_walk_back_82f3",
+  entryPhys: 0x082f3,
+  spans: [[0x082f3, 0x08343]],
+  doc: "anim_walk_fwd_8287 反向孪生：$55,x=6 预设+同款 TBL-82D9(出 span) 计时段；"
+      + "尾 24 位累减 $ad:$a4,x -= #$0180。入口=$80CA[+$0A] 向量。",
+};
+const anim_rts_83ea = {
+  name: "anim_rts_83ea",
+  entryPhys: 0x083ea,
+  spans: [[0x083ea, 0x083eb]],
+  doc: "已证 $83AD 族尾 JSR 已证 $9DFD 的 RTS 返址落点(fuzz_long 259 次实证 "
+      + "$9DFD→$83EA)。单条 RTS，中段透明。",
+};
+const anim_init_83eb = {
+  name: "anim_init_83eb",
+  entryPhys: 0x083eb,
+  spans: [[0x083eb, 0x08418]],
+  doc: "守卫→JSR 已证 $A026/$A056；$0316,x=5；$0325,x=8；$c7,x=5；$4a,x|=#$80；"
+      + "LDA #$1D JSR 已证 far_jump_bank5_c006；尾 JSR 已证 $9DE5/$9E38/$9DFD+RTS。"
+      + "入口=$80CA[+$12] 向量。",
+};
+const anim_init2_8418 = {
+  name: "anim_init2_8418",
+  entryPhys: 0x08418,
+  spans: [[0x08418, 0x08445]],
+  doc: "anim_init_83eb 变体：$0316,x=8；$0325,x=#$0A；$c7,x=5；$4a,x|=#$80；同款 "
+      + "#$1D 远跳与 $9DE5/$9E38/$9DFD 尾。入口=$80CA[+$14] 向量。",
+};
+const anim_hop_8445 = {
+  name: "anim_hop_8445",
+  entryPhys: 0x08445,
+  spans: [[0x08445, 0x08484]],
+  doc: "守卫→JSR 已证 $A026/$A056；$0325,x=8；$4a,x|=#$80；$0316,x=3；"
+      + "$63,x=($030f,x>=#$80 ? $030f,x : 0)；$ad:$a4,x += #$000C；LDA #$1D JSR 已证 "
+      + "$C006；A=1 尾 JMP 已证 triple_jsr_9fbf(不返)。入口=$80CA[+$16] 向量。span 尾 "
+      + "$8484-$848C 表数据出 span(下一例程 span 头，勿划账)。",
+};
+const anim_tag_848d = {
+  name: "anim_tag_848d",
+  entryPhys: 0x0848d,
+  spans: [[0x0848d, 0x0853e]],
+  doc: "守卫→JSR 已证 $A026/$A056；$0325,x=#$0D；$4a,x|=#$80；$0316,x=#$0A；同款 "
+      + "$63,x 门与 $ad:$a4,x += #$000C；#$1D JSR $C006；A=2 JSR 已证 "
+      + "triple_jsr_9fbf；再 X=$19：仅当 $044a,x 负且 $c7,x 低 7 位==#$21 且 $55,x==0 "
+      + "→ $044a,x&=#$7F 经已证 slot_rec_copy_pair_a34c 得 Y：$004a,y&=#$DF；$044a,y=X；"
+      + "$0446,x=0；$29:$2A=0 JSR 已证 slot_to_zp_offset_9fd9；$0043,y=#$78；"
+      + "$030f,y=#$40；$29=($0077/$0080)[$0454,x] 对 $77/$80,x 之差；无借位→$030f,"
+      + "[$044a,x]=#$C0 且 $29 取二补；$29>>4 写 $0316,[$044a,x]。入口=$80CA[+$18] "
+      + "向量；span 头前表 $8484-$848C 归 anim_hop_8445 span 尾注记。",
+};
+
 // —— $DFAD-$E0FC 流窗口钳位族（phys$1dfxx-$1e0xx，$E000 BRK 为不可达死字节）——
 // $DFAD：装 $00D0-$00D3→$2D..$30，JSR $E0C4 建窗；JSR $E059 比较，C=0 →
 // 换装 $00D4-$00D7 重试；再 JSR $E059/$DFEB，RTS。
@@ -719130,7 +719202,10 @@ module.exports = makeDomain("entities",
    facing_bump_80_b0ff, substream_word_call_b10f, stream_advance_tail_b139,
    hit_target_gate_b14b, bcd6_add_packed_bdfb, bcd_record_latch_be29, bcd_digit_add_be5e,
    record_index_guard_c8ad, record_ptr_c997, slot_restart_rts_823f,
-   slot_timer_preset_825c, slot_offset_level_8542],
+   slot_timer_preset_825c, slot_offset_level_8542,
+   anim_walk_fwd_8287, anim_clamp34_82db, anim_walk_back_82f3,
+   anim_rts_83ea, anim_init_83eb, anim_init2_8418, anim_hop_8445,
+   anim_tag_848d],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -719500,6 +719575,14 @@ module.exports = makeDomain("entities",
     0x0823f: makeShell(()=>D.gen[0x0823f], 0x0823f, slot_restart_rts_823f.spans, "__idio_0823f"),
     0x0825c: makeShell(()=>D.gen[0x0825c], 0x0825c, slot_timer_preset_825c.spans, "__idio_0825c"),
     0x08542: makeShell(()=>D.gen[0x08542], 0x08542, slot_offset_level_8542.spans, "__idio_08542"),
+    0x08287: makeShell(()=>D.gen[0x08287], 0x08287, anim_walk_fwd_8287.spans, "__idio_08287"),
+    0x082db: makeShell(()=>D.gen[0x082db], 0x082db, anim_clamp34_82db.spans, "__idio_082db"),
+    0x082f3: makeShell(()=>D.gen[0x082f3], 0x082f3, anim_walk_back_82f3.spans, "__idio_082f3"),
+    0x083ea: makeShell(()=>D.gen[0x083ea], 0x083ea, anim_rts_83ea.spans, "__idio_083ea"),
+    0x083eb: makeShell(()=>D.gen[0x083eb], 0x083eb, anim_init_83eb.spans, "__idio_083eb"),
+    0x08418: makeShell(()=>D.gen[0x08418], 0x08418, anim_init2_8418.spans, "__idio_08418"),
+    0x08445: makeShell(()=>D.gen[0x08445], 0x08445, anim_hop_8445.spans, "__idio_08445"),
+    0x0848d: makeShell(()=>D.gen[0x0848d], 0x0848d, anim_tag_848d.spans, "__idio_0848d"),
   });
 const D=module.exports;
 
