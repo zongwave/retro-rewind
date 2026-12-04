@@ -7,13 +7,13 @@
     </g>
   </defs>
   <!-- left half, upright: big R + "etro" -->
-  <use href="#rg" transform="translate(14,45)"/>
-  <g transform="translate(90,0) scale(0.72,1)">
-  <text x="120" y="170" fill="#1e3a68" letter-spacing="-22" font-family="ui-monospace,Menlo,Consolas,'DejaVu Sans Mono',monospace"
+  <use href="#rg" transform="translate(14,45) scale(0.72,1)"/>
+  <g transform="translate(10,0) scale(0.72,1)">
+  <text x="64" y="170" fill="#1e3a68" letter-spacing="-10" font-family="ui-monospace,Menlo,Consolas,'DejaVu Sans Mono',monospace"
         font-size="72" font-weight="700">etro</text>
   </g>
   <!-- separator = the icon's orange tray trapezoid with white double arrow -->
-  <g transform="translate(342,147) scale(0.68)">
+  <g transform="translate(314,147) scale(0.68)">
     <polygon points="16,-16 104,-16 120,26 0,26" fill="#f2a33c" stroke="#f2a33c" stroke-width="4" stroke-linejoin="round"/>
     <polygon points="33,5 57,-8 57,18" fill="#f6f3ec"/>
     <polygon points="66,5 90,-8 90,18" fill="#f6f3ec"/>
@@ -21,9 +21,9 @@
   <!-- right half: "rewind" authored upright, then mirrored as one block —
        so the flipped R lands at the far right, exactly as a real mirror would put it -->
   <g transform="translate(1131,0) scale(-1,1)">
-    <use href="#rg" transform="translate(394,45)"/>
-    <g transform="translate(180,0) scale(0.72,1)">
-    <text x="500" y="170" fill="#1e3a68" letter-spacing="-22" font-family="ui-monospace,Menlo,Consolas,'DejaVu Sans Mono',monospace"
+    <use href="#rg" transform="translate(468,45) scale(0.72,1)"/>
+    <g transform="translate(120,0) scale(0.72,1)">
+    <text x="444" y="170" fill="#1e3a68" letter-spacing="-10" font-family="ui-monospace,Menlo,Consolas,'DejaVu Sans Mono',monospace"
           font-size="72" font-weight="700">ewind</text>
     </g>
   </g>
