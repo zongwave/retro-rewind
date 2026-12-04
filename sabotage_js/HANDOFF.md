@@ -3,7 +3,7 @@
 ## Current State
 
 - Repo: `/home/ft/wzong/workspace/src/games`
-- Remote: `git@github.com:zongwave/rom-rewind.git` (`main`)
+- Remote: `git@github.com:zongwave/retro-rewind.git` (`main`)
 - Last Sabotage commit before B7/B8: `8c0f293` — B6 (47-routine idiom layer, 20k-frame zero-diff).
 - B7 (data extraction) and B8 (browser runtime + playable page) are implemented and verified.
 - B9 docs/screenshots: `README.md`, `docs/gameplay.png`, `docs/montage.png`, root

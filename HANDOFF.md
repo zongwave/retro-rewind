@@ -23,7 +23,7 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
 - 分组：entities 331/scriptcmd 68/statesvc 41/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 25/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 8/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(19 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
-  md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/rom-rewind@main（SSH push 后 ls-remote 校验）。
+  md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/retro-rewind@main（2026-12-04 由 rom-rewind 改名，GitHub 重定向期内旧 URL 亦可达；SSH push 后 ls-remote 校验）。
 - cyc 哨兵（47 批起）：旧 bench 工具已随瘦身移除，载体固化为 workshop/tools/cyc_sentinel.js
   （编译+地道层空跑 2500 帧=**74451263**；与旧值 74451260 差 3 cyc 系帧边界口径，非语义漂移）。
 - 时间口径（42 批微调，41 批原估）：**①覆盖线已过（h38 单带 99.25/99.18%）**，剩余热质量
@@ -54,7 +54,7 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
 ### 75 批（709/19，DEBT 4680→**4665**，净新划 15 块/36 条）
 - TBL-$80CA idx62-66 五 handler 入 statesvc(36→41)：槽位联携族——$1C/$1D 选态($03C1 bit1)、$1E 互指结偶($044A 互写+伙伴 #$70+挂流)、$41/$10 成对观察($0043,Y 离 $24 换态)、$9004 倒计时+TBL-$908F 表驱动伙伴换装($00BF 值域 $12-$1C)。
 - TBL-908F 29B 表基藏于 $9004 尾代码 [908f,90a1)(实读 [90a1,90ac)，沿 VEC-8F2B 先例)；岛 REC-8F68/8FC9=TBL-$A390 state $1C/$1D/$1E 流程序。
-- $9FD9 两站点($8FBC/$908A)未证注记=b76 首选；$90B1/state $1F 岛 REC-90B7(prog$90b7/rec$90be)在窗外=b76。
+- 勘正：$9FD9 实已证(entities slot_to_zp_offset_9fd9/slot_record_copy_9ff5)——b75 注记误标未证，已改；$90B1/state $1F 岛 REC-90B7(prog$90b7/rec$90be)在窗外=b76。
 - 入口=TBL 表对 raw(三盘 predprobe 0 转移=带冷态，沿 b73 惯例)。闸门全绿：stage1 524280/0、IDIOM **2811**、cyc 74451263、compile_diff 600、bundle 27455782B、smoke 709 双跑、五带 10×PASS(5×0px)、span 基线 4 不变。
 
 ### 74 批（704/19，DEBT 4761→**4680**，净新划 81 块/85 条）

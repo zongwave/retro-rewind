@@ -19,7 +19,7 @@
 
 打开 `index.html`（需任意静态服务器，仓库根目录 `python3 -m http.server 8391` 后访问
 `/doubledragon_js/index.html`；若开了 GitHub Pages 则是
-`https://zongwave.github.io/rom-rewind/doubledragon_js/`）。
+`https://zongwave.github.io/retro-rewind/doubledragon_js/`）。
 
 | 键 | 功能 | | 键 | 功能 |
 |---|---|---|---|---|

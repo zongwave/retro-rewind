@@ -1,14 +1,17 @@
-# rom-rewind
+# retro-rewind
+
+> **Reconstructing early video games from their original binaries.**
+> 从原始二进制程序出发，重新理解和重建早期电子游戏。
 
 把老游戏的源码从二进制重建出来：反汇编 NES / Apple II 程序，整理成 Basic Block 和带命名的
 Routine，改写成可读的 JavaScript。每改写一批都要对拍——同一份输入，参考模拟器（jsnes 跑原
 ROM）和重建 JS 各跑一遍，CPU/内存/Mapper/PPU/APU 状态和帧缓冲逐帧比对，差一帧或一个像素，
 这批就不入库。
 
-双截龙 II 目前重写出 465 个例程（16 个模块域），每批入库前的验收：524,280 个指令级桩的
-状态对拍、1,844 个例程×状态黑盒对拍、五条回放带（启动 3,000 帧、脚本、fuzz、2×20,000 帧
+双截龙 II 目前重写出 709 个例程（19 个模块域），每批入库前的验收：524,280 个指令级桩的
+状态对拍、2,811 个例程×状态黑盒对拍、五条回放带（启动 3,000 帧、脚本、fuzz、2×20,000 帧
 长跑）帧缓冲全部 0px、2,500 帧周期计数哨兵零漂移。剩余工作记在 DEBT 台账：最初 10,026 个
-未证块还剩 7,680，逐批划账；进度见根目录 [HANDOFF.md](HANDOFF.md)，闸门脚本在
+未证块还剩 4,665，逐批划账；进度见根目录 [HANDOFF.md](HANDOFF.md)，闸门脚本在
 [`doubledragon_js/workshop/`](doubledragon_js/workshop/README.md)。
 
 运行时不加载、不执行任何 ROM 代码——程序逻辑全部是重写后的 JS；美术和数据是构建期从
@@ -36,7 +39,7 @@ ROM 抽出的表，随源码入库。方法论（机器级重建、语义模式�
 
 - 运行时零 ROM：游戏逻辑全部为重写 JS；美术/数据构建期抽为 JS 表随仓库入库。
 - 自研 6502/Bus/2C02/APU/MMC3 验证环境，与 jsnes 跑原 ROM 逐帧比较 CPU/内存/Mapper/PPU/APU 状态与帧缓冲，**0px** 差异。
-- 逐指令编译产物之上叠加**语义模式层（Semantic Idiom Layer）**：对拍验证过的机器码模式表达为命名例程，465 例程 / 16 域持续扩充。
+- 逐指令编译产物之上叠加**语义模式层（Semantic Idiom Layer）**：对拍验证过的机器码模式表达为命名例程，709 例程 / 19 域持续扩充。
 - 取证/编译/对拍/fuzz 闸门全部在 [`doubledragon_js/workshop/`](doubledragon_js/workshop/README.md)。
 
 ### Sabotage · Apple II（✅ 可玩）
