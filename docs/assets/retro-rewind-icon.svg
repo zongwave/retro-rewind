@@ -1,45 +1,47 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#0b3a86"/>
-      <stop offset="1" stop-color="#062a75"/>
-    </linearGradient>
-    <clipPath id="rr"><rect width="1024" height="1024" rx="168" ry="168"/></clipPath>
-  </defs>
-  <g clip-path="url(#rr)">
-    <rect width="1024" height="1024" fill="url(#bg)"/>
-    <g stroke="#ffffff" stroke-opacity="0.06" stroke-width="2">
-      <path d="M128 0V1024M256 0V1024M384 0V1024M512 0V1024M640 0V1024M768 0V1024M896 0V1024"/>
-      <path d="M0 128H1024M0 256H1024M0 384H1024M0 512H1024M0 640H1024M0 768H1024M0 896H1024"/>
+  <!-- transparent ground; device geometry = retro-rewind-rr.svg @2x, nothing added, nothing lost -->
+  <g transform="scale(2)">
+    <!-- tentacle/cable -->
+    <path d="M252 148 C 250 112 282 108 302 92 C 320 78 314 60 296 56"
+          fill="none" stroke="#1e3a68" stroke-width="16" stroke-linecap="round"/>
+    <!-- cartridge tab -->
+    <rect x="220" y="140" width="72" height="38" rx="10" fill="#1e3a68"/>
+    <rect x="230" y="154" width="52" height="8" rx="4" fill="#f6f3ec"/>
+    <!-- console body -->
+    <rect x="46" y="168" width="420" height="252" rx="80" fill="#1e3a68"/>
+    <rect x="64" y="186" width="384" height="216" rx="64" fill="none" stroke="#f6f3ec" stroke-width="7"/>
+    <!-- left dial: R (Retro) -->
+    <circle cx="124" cy="290" r="50" fill="#f6f3ec" stroke="#f2a33c" stroke-width="9"/>
+    <g transform="translate(94,254) scale(0.6)" fill="none" stroke="#f2a33c" stroke-width="22" stroke-linecap="round">
+      <line x1="12" y1="10" x2="12" y2="110"/>
+      <path d="M12 10 H52 A23 23 0 0 1 52 56 H12"/>
+      <line x1="44" y1="56" x2="88" y2="110"/>
     </g>
-
-    <!-- cassette window + two reels (top) -->
-    <rect x="196" y="176" width="632" height="248" rx="52" fill="#062a75" stroke="#e5ecf7" stroke-width="14"/>
-    <g fill="#e5ecf7">
-      <circle cx="366" cy="300" r="72"/><circle cx="658" cy="300" r="72"/>
+    <!-- right dial: mirrored R (Rewind) -->
+    <circle cx="388" cy="290" r="50" fill="#f6f3ec" stroke="#f2a33c" stroke-width="9"/>
+    <g transform="translate(388,290) scale(-0.6,0.6) translate(-50,-60)" fill="none" stroke="#f2a33c" stroke-width="22" stroke-linecap="round">
+      <line x1="12" y1="10" x2="12" y2="110"/>
+      <path d="M12 10 H52 A23 23 0 0 1 52 56 H12"/>
+      <line x1="44" y1="56" x2="88" y2="110"/>
     </g>
-    <g stroke="#0b3a86" stroke-width="11" stroke-linecap="round">
-      <path d="M366 250V350M316 300H416"/><path d="M658 250V350M608 300H708"/>
+    <!-- cassette window with two reels -->
+    <rect x="188" y="222" width="136" height="82" rx="22" fill="#16305a" stroke="#f6f3ec" stroke-width="6"/>
+    <g fill="#f6f3ec">
+      <circle cx="226" cy="263" r="24"/><circle cx="286" cy="263" r="24"/>
     </g>
-    <circle cx="366" cy="300" r="22" fill="#0b3a86"/><circle cx="658" cy="300" r="22" fill="#0b3a86"/>
-
-    <!-- rewind ◀◀ : the core metaphor, big & centered -->
-    <g fill="#f7ae2e">
-      <path d="M330 536 L470 428 L470 644 Z"/>
-      <path d="M522 536 L662 428 L662 644 Z"/>
+    <g stroke="#1e3a68" stroke-width="5" stroke-linecap="round">
+      <path d="M226 249V277M212 263H240"/><path d="M286 249V277M272 263H300"/>
     </g>
-
-    <!-- gamepad corners -->
-    <g fill="#f7ae2e">
-      <rect x="150" y="742" width="34" height="108" rx="9"/>
-      <rect x="113" y="779" width="108" height="34" rx="9"/>
+    <circle cx="226" cy="263" r="6.5" fill="#1e3a68"/><circle cx="286" cy="263" r="6.5" fill="#1e3a68"/>
+    <!-- orange tray with white rewind arrows -->
+    <polygon points="212,316 300,316 316,358 196,358" fill="#f2a33c" stroke="#f2a33c" stroke-width="4" stroke-linejoin="round"/>
+    <g fill="#f6f3ec">
+      <polygon points="229,337 253,324 253,350"/>
+      <polygon points="262,337 286,324 286,350"/>
     </g>
-    <circle cx="864" cy="770" r="30" fill="#f7ae2e"/>
-    <circle cx="800" cy="836" r="30" fill="#e5ecf7"/>
-
-    <!-- binary strip: 10110010 (B = Binary) -->
-    <text x="512" y="966" text-anchor="middle" fill="#e5ecf7" fill-opacity="0.9"
-      font-family="ui-monospace,Menlo,Consolas,monospace" font-size="66"
-      font-weight="700" letter-spacing="18">10110010</text>
+    <!-- binary strip: 01010010 = 0x52 = 'R' (shared first letter of Retro & Rewind) -->
+    <text x="256" y="478" text-anchor="middle" fill="#1e3a68"
+      font-family="ui-monospace,Menlo,Consolas,monospace" font-size="40"
+      font-weight="700" letter-spacing="10">01010010</text>
   </g>
 </svg>

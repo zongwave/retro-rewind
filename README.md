@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/retro-rewind-icon.png" width="180" alt="retro-rewind logo：Retro 首字母 R 与 Rewind 镜像 Я 构成的走带手柄">
+</p>
+
 # retro-rewind
 
 > **Reconstructing early video games from their original binaries.**
@@ -8,10 +12,10 @@ Routine，改写成可读的 JavaScript。每改写一批都要对拍——同�
 ROM）和重建 JS 各跑一遍，CPU/内存/Mapper/PPU/APU 状态和帧缓冲逐帧比对，差一帧或一个像素，
 这批就不入库。
 
-双截龙 II 目前重写出 709 个例程（19 个模块域），每批入库前的验收：524,280 个指令级桩的
-状态对拍、2,811 个例程×状态黑盒对拍、五条回放带（启动 3,000 帧、脚本、fuzz、2×20,000 帧
+双截龙 II 目前重写出 715 个例程（19 个模块域），每批入库前的验收：524,280 个指令级桩的
+状态对拍、2,835 个例程×状态黑盒对拍、五条回放带（启动 3,000 帧、脚本、fuzz、2×20,000 帧
 长跑）帧缓冲全部 0px、2,500 帧周期计数哨兵零漂移。剩余工作记在 DEBT 台账：最初 10,026 个
-未证块还剩 4,665，逐批划账；进度见根目录 [HANDOFF.md](HANDOFF.md)，闸门脚本在
+未证块还剩 4,544，逐批划账；进度见根目录 [HANDOFF.md](HANDOFF.md)，闸门脚本在
 [`doubledragon_js/workshop/`](doubledragon_js/workshop/README.md)。
 
 运行时不加载、不执行任何 ROM 代码——程序逻辑全部是重写后的 JS；美术和数据是构建期从
