@@ -14,13 +14,13 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-04 第九十六批后）
-- **862 例程/19 域**，DEBT **3281**（③通道累计划账 419 后；execun/cold 细分待下次 static_reach 刷新）。
+## 1. 现状（2026-12-04 第九十七批后）
+- **866 例程/19 域**，DEBT **3205**（③通道累计划账 419 后；execun/cold 细分待下次 static_reach 刷新）。
   覆盖 h41（51 批后复测）并集 **99.19%**，单带 fz 97.65/scr 98.01/boot 99.36/lg 99.37/fzl 99.47——
   ①覆盖线 ≥99% 已过线并保持；未覆盖 426.3 万(h41)，其中 $FCE1 自旋 246.7 万永久否决 ⇒ 可达天花板 99.66%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
   热区质量散布无单点巨头($FCE1 自旋 127.7 万永久否决)；未覆盖段与候选以「热榜勘正」节为准。
-- 分组：entities 395/conditions 7/ppu 38/camera 21/scriptcmd 68/statesvc 117/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 33/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 8/tables 3。
+- 分组：entities 395/conditions 7/ppu 38/camera 21/scriptcmd 68/statesvc 117/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 37/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 8/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(19 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/retro-rewind@main（2026-12-04 由 rom-rewind 改名，GitHub 重定向期内旧 URL 亦可达；SSH push 后 ls-remote 校验）。
@@ -83,6 +83,18 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
   (指令数与原带全等)。⇒ 换靶：$DC97($DEA7 簇宿主)入口条件分析中；优先选
   **纯 RAM 态可达**的冷簇(PRD/palette/计数器门)，PPU 回读门一律绕开。
 - 通道代码已随 b96 提交（tools/machine_xcheck.js + tapes/poke_modes.json 留作负结果复现）。
+
+### 97 批（866/19，DEBT 3281→**3205**，净新划 76 块/348 条，ev3+链式）
+- bank11 场景模式服务体续：scene_mode3_service_b37f(四槽相位机：$B3A1 相位/$B3E7
+  到期分派/$B44D 双条出图，模式字节表 $B4CB-$B511+倒计时表 $B512/$B518+$B54E 随
+  span)、scene_mode6_service_b5b9(双槽服务：$B5D3 装挂/$B5EC 相服务，结构表
+  $B6BF-$B7EB 随 span，尾 jmp $B5D0 链式)、scene_mode7_service_b7ff(三槽服务：
+  $B815/$B82C/$B86B，表 $B899-$B8F0 随 span)、scene_svc_countdown_b99d(五槽视口
+  倒计时：$B9C7 带判定/$B9EB 双发精灵，帧表 $BA55 随 span)。TBL-BA34 60B 入
+  STATIC-DATA(453)。共享子程 $B586 精灵发射器(m3 窗口内，随窗闭合)。全部 cold。
+- b98 候选(ev3 榜)：$A935:15ins(pred $A928 bne,bank12 phys 0x16935)、$BBF2:8
+  (pred $BB3D)、$AC22:7(pred $ABBB，pace_gate_abb0 体)、$956B:6、$81CA:5
+  (script_cmd_81a7 体)、$CED7:5、$8BED:3、$A329:3、$C3F4:2、$D8FB:2 及 1ins 杂项。
 
 ### 96 批（862/19，DEBT 3320→**3281**，净新划 39 块/159 条，ev3 分支站入口线开题）
 - bank11 场景模式服务体(整族被主循环 `lda $20df` PPU 回读门挡带外，poke 无门)：

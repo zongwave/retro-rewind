@@ -195,6 +195,54 @@ const scenestream_modegate_a0d7 = {
 // 8a/9/e 三体 + 警报挂条子程）。门族已证但整链被主循环 `lda $20df/bne`(PPU 数据口
 // 回读门)挡在带外(五带 heat 0)；本批入口=已证门 span 内 beq 分支站(ev3 边界校验)。
 // b97 续：m3/m6/m7 三体 + $B99D 倒计时子链 + 表 BA34。——
+// —— 第九十七批（2026-12-04）：bank11 场景模式服务体续（m3/m6/m7 三体 + $B99D 倒计时子链）——
+// 三主体入口=已证 scene_svc_gate_b375/b5af/b7f5 span 内 beq 分支站(ev3 边界校验)；
+// $B99D 入口=本批 m6 内尾jmp $B5D0(链式)。窗口内全部精灵/坐标表随 span 吞。
+const scene_mode3_service_b37f = {
+  name: "scene_mode3_service_b37f",
+  entryPhys: 0x1b37f,
+  spans: [[0x1b37f, 0x1b5af]],
+  doc: "mode 03 四槽服务：x=3..0 扫 $0653,x——bit7 未置→JSR $B3A1 相位机($B3BE 相>=$6" +
+       "重装/$B3D6 倒退支相=0 直接到期，经 $B3B5 统一下 $0653,x|=80)；dec $064e,x 下溢→" +
+       "JSR $C000 音效 #$1A(BCS 弃、回滚 inc)→JSR $B3E7 到期相分派(前进 $B403 相+1 读表" +
+       " $B512 重装倒计时/倒退 $B421 相-1 读表 $B518，$B44D/$B491 出双条：相位奇偶选指针" +
+       "对 $B4CB/$B4CF→$B586 精灵发射器，模式字节表 $B4CB-$B511)；$B521 闪段(表 $B54E 16" +
+       "行→$B586)。尾 RTS。入口=已证 scene_svc_gate_b375 span 内 beq 站 $B37F(cmp #3)。cold。",
+};
+const scene_mode6_service_b5b9 = {
+  name: "scene_mode6_service_b5b9",
+  entryPhys: 0x1b5b9,
+  spans: [[0x1b5b9, 0x1b7f5]],
+  doc: "mode 06 双槽服务：x=1..0，$0653,x==0 跳过；bit7 未置→JSR $B5D3 装挂($0649,x=4/" +
+       "$064e,x=0/$0644,x=$0653,x-1/置 bit7)；dec $064e,x 下溢→JSR $B5EC 相服务(已证 " +
+       "JSR $C000 音效(表 $B7D9/$B7DE 选择，$B7D9 首项 $FF=静音哨兵跳过)、BCS 弃；否则" +
+       "JSR $B669 按结构表 $B6ED/$B6EE-$B779 双发 $B586 精灵/或 $B62F 剧本写流($B6BF 记录" +
+       "表→($29,x) 步进 4， terminator→$05b1=$40 收流)，相--，倒计时=表 $B7E3/$B7E7 负→" +
+       "清挂)。尾 jmp 已证 $B99D(本批 scene_svc_countdown_b99d，链式)。表 $B6BF-$B7EB 随 " +
+       "span 吞。入口=已证 scene_svc_gate_b5af span 内 beq 站 $B5B9(cmp #6)。cold。",
+};
+const scene_mode7_service_b7ff = {
+  name: "scene_mode7_service_b7ff",
+  entryPhys: 0x1b7ff,
+  spans: [[0x1b7ff, 0x1b8f3]],
+  doc: "mode 07 三槽服务：x=2..0——bit7 未置→JSR $B815 装挂(置 bit7、$0644,x=表 $B899/" +
+       "($B8F0,x)、$064e,x=$0649,x=0)；dec $064e,x 下溢→JSR $B82C 相服务(已证 JSR $C000" +
+       " 音效 #$0B、BCS 弃；相位游标 $29=$0649,x，$0644,x==1→+2 上限 8 归零、否则-2 负→6；" +
+       "倒计时=表 $B89A,Y 负→0；$B86B 出条：指针=$B89B/$B89C,Y、行表 $B89E/$B89F,(Y+$29)" +
+       "$B89E,Y→$B586 精灵发射，精灵帧表 $B8C0-$B8F0)。入口=已证 scene_svc_gate_b7f5 " +
+       "span 内 beq 站 $B7FF(cmp #7)。cold。",
+};
+const scene_svc_countdown_b99d = {
+  name: "scene_svc_countdown_b99d",
+  entryPhys: 0x1b99d,
+  spans: [[0x1b99d, 0x1ba34]],
+  doc: "五槽视口倒计时服务(共享尾)：x=4..0，$0658,x==0→表 $BA3E 初始化；JSR $B9C7 视口" +
+       "判定(双 16 位带 $BA43/$BA4D 与 $00D0:$00D1 比较，落带外→C)；带内→JSR $C000 音效 " +
+       "#$80(BCS 弃)+JSR $B9EB 双发精灵(指针表 $BA34(下批 STATIC-DATA)+帧表 $BA55 按 " +
+       "$0658,x 索引→$B586，第二发 x+0x20/$1b+2)；dec $0658,x 耗尽→重装 #$03。入口=本批 " +
+       "scene_mode6_service_b5b9 尾 jmp 站 $B5D0(链式闭合)。cold。",
+};
+
 const scene_mode8a_service_b1be = {
   name: "scene_mode8a_service_b1be",
   entryPhys: 0x1b1be,
@@ -332,6 +380,7 @@ module.exports = makeDomain("scenemode",
    scenestream_tail_a0b6, scenestream_dispatch_a0c5, jmp_a0d7_a0cb, rts_a0ce, scenestream_modegate_a0d7,
    scenestream_walk_a0e8, stream_quad_range_test_a1a3, stepseq_advance_a1f9, stepseq_clamp_a20f,
    scene_mode8a_service_b1be, scene_mode9_service_b266, scene_modee_service_b8fd, scene_alarm_arms_bars_b915,
+   scene_mode3_service_b37f, scene_mode6_service_b5b9, scene_mode7_service_b7ff, scene_svc_countdown_b99d,
    mode_flag_service_f367, dual_flag_flip_f39b, scene_init_seq_f3df, main_init_ed0d],
   {
     0x1ba70: makeShell(()=>SM.gen[0x1ba70], 0x1ba70, scene_gate_ba70.spans, "__idio_ba70"),
@@ -363,6 +412,10 @@ module.exports = makeDomain("scenemode",
     0x1b266: makeShell(()=>SM.gen[0x1b266], 0x1b266, scene_mode9_service_b266.spans, "__idio_1b266"),
     0x1b8fd: makeShell(()=>SM.gen[0x1b8fd], 0x1b8fd, scene_modee_service_b8fd.spans, "__idio_1b8fd"),
     0x1b915: makeShell(()=>SM.gen[0x1b915], 0x1b915, scene_alarm_arms_bars_b915.spans, "__idio_1b915"),
+    0x1b37f: makeShell(()=>SM.gen[0x1b37f], 0x1b37f, scene_mode3_service_b37f.spans, "__idio_1b37f"),
+    0x1b5b9: makeShell(()=>SM.gen[0x1b5b9], 0x1b5b9, scene_mode6_service_b5b9.spans, "__idio_1b5b9"),
+    0x1b7ff: makeShell(()=>SM.gen[0x1b7ff], 0x1b7ff, scene_mode7_service_b7ff.spans, "__idio_1b7ff"),
+    0x1b99d: makeShell(()=>SM.gen[0x1b99d], 0x1b99d, scene_svc_countdown_b99d.spans, "__idio_1b99d"),
     0x1f367: makeShell(()=>SM.gen[0x1f367], 0x1f367, mode_flag_service_f367.spans, "__idio_f367"),
     0x1f39b: makeShell(()=>SM.gen[0x1f39b], 0x1f39b, dual_flag_flip_f39b.spans, "__idio_f39b"),
     0x1f3df: makeShell(()=>SM.gen[0x1f3df], 0x1f3df, scene_init_seq_f3df.spans, "__idio_f3df"),
