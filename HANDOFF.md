@@ -14,13 +14,13 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-04 第七十批后）
-- **715 例程/19 域**，DEBT **4544**（③通道累计划账 418 后；execun/cold 细分待下次 static_reach 刷新）。
+## 1. 现状（2026-12-04 第七十七批后）
+- **724 例程/19 域**，DEBT **4409**（③通道累计划账 419 后；execun/cold 细分待下次 static_reach 刷新）。
   覆盖 h41（51 批后复测）并集 **99.19%**，单带 fz 97.65/scr 98.01/boot 99.36/lg 99.37/fzl 99.47——
   ①覆盖线 ≥99% 已过线并保持；未覆盖 426.3 万(h41)，其中 $FCE1 自旋 246.7 万永久否决 ⇒ 可达天花板 99.66%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
   热区质量散布无单点巨头($FCE1 自旋 127.7 万永久否决)；未覆盖段与候选以「热榜勘正」节为准。
-- 分组：entities 331/scriptcmd 68/statesvc 47/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 25/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 8/tables 3。
+- 分组：entities 331/scriptcmd 68/statesvc 56/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 25/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 8/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(19 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/retro-rewind@main（2026-12-04 由 rom-rewind 改名，GitHub 重定向期内旧 URL 亦可达；SSH push 后 ls-remote 校验）。
@@ -50,6 +50,15 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
 - static_reach(h69)：proven 8523 块/10767 条、execun **1199/1333**、cold **2272/8835**、data 344(可划 343+HOLD 1，全属台账存量无新增)。idiom 覆盖率五带 98.1-99.6%。
 - execun 热榜 top（剔 $1fce1 永久否决点）：bank4 log$8c86-$8d1a(43块43条 heat44.5K)、bank12 $186fd-$1873d(12/17 heat39.9K，**$18739 乱析区勿入段内**)、bank5 $a289-$a38f(60/78 heat36.9K)、bank14 $c596-$c5f7(30/38 heat31.9K)、bank9 $132dd-$132f2(11/11 heat23.2K)、bank4 $8d91-$8f2a(101/102 heat21.7K)、bank4 $866b-$8835(201/206 heat17.5K)。
 - **b70 拟定**：bank4 log$8c86-$8d1a+$8d91-$8f2a+$9f49-$9fbe 三簇合一（149 块/150 条，热 66K）——预查为成排小 handler（尾部 `lda #$NN; jsr $a370` 状态机换态族，NN=11/12/13/15/16/17/18 递增），handler 间夹数据岛(误析块)；注意 b8 phys 镜像警告——bank4 与 bank6 逻辑同址镜像需按 phys 划账防撞。
+
+### 77 批（724/19，DEBT 4544→**4409**，净新划 135 块/151 条）
+- idiom/statesvc.js +9：bank4 log$886D-$8A2B TBL-$80CA idx29-36 八 handler（pose7 装载族
+  D/计时三段/双快照/$bf 换态门/清零式 + state$08 旁观 $39）+ bank5 $A22B=partner_load_a22b
+  （b71/b74/b76 三处未证注记销账；JSR 站点五处双带实测 28+10×）。
+- 岛 [88f6,88ff)=REC-88F6 9B=TBL-$A390 指针对 $A3B8/$A3BC 四读勘定（da65 粒度 0 新划块）。
+- 入口：已证派发器 $80AD 实测直入 $88FF 50+27×/$896C 24×/$89A6 66×；余五点 TBL idx 表对 raw。
+- 闸门：IDIOM GATE PASS 2871 fails 0；cyc 74451263；compile_diff 600 无分歧；
+  bundle 27465759B smoke 724 双跑 PASS；五带 10×PASS/0px×5。
 
 ### 76 批（715/19，DEBT 4665→**4544**，净新划 121 块/122 条）
 - bank4 双窗 [866b,86b2)+[876b,886d) TBL-$80CA idx18/19/25-28 六 handler 入 statesvc(41→47)：anim6 计时卸任($43,x≥8→0)/anim5 自锁($43,x|=$80)/state26 $041E,x 门控($28/$26/$12)/pose7scale 三变体 A/B/C($0316=$02/03/04、$0325=$03/05/06、$9DC6 自加倍参 #$04/06/08，B/C 尾 jmp $87F1 借 A 尾)。

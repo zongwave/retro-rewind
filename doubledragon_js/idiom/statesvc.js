@@ -105,13 +105,13 @@ const rts_tail_9fbe = {
  * $A370 换态器（TBL-$A390 64 项 4 字节：流程序基→$29:$2A+计时表→$2B:$2C，
  * 48 静态 JSR 站点含本域 b70 span 12 处+已证 $9FBF，实测 8d91→a370 1588×）；
  * $A2A9 距离清扫三段（init→已证 $A2AB gate→body，$80A9 已证派发前缀 JSR
- * 实测 4673/4931×）；$A289=$A22B(未证)尾 RTS+TBL-$A28A 索引表(读点 lda
- * $a28a,Y@$a237 未证宿注记)。TBL-$A390 state $11-$1B 流程序基址=b70 划账
+ * 实测 4673/4931×）；$A289=$A22B(b77 已证 partner_load_a22b)尾 RTS+TBL-$A28A 索引表(读点 lda
+ * $a28a,Y@$a237 宿主 b77 已证)。TBL-$A390 state $11-$1B 流程序基址=b70 划账
  * REC-8CD7/8D07/8DBB/8DE3/8E21/8E45/8E68/8E7F/8EFE 岛——b70『记录岛』语义
  * 自此坐实为状态流程序。*/
 const rts_tail_a289 = {
   name: "rts_tail_a289", entryPhys: 0x0a289, spans: [[0x0a289, 0x0a28a]],
-  doc: "未证 $A22B(对象门 handler) 早退尾 RTS 残账块。入口=未证宿主体内静态分支目标 $a22e/$a23a(注记，沿 wave_count 宿主未证先例)；四带 0 观测。",
+  doc: "已证 partner_load_a22b(b77)早退尾 RTS。入口=宿主体内 bpl 早退目标 $a22e 实测 18+10×/long+fzl(b77 predprobe，实测全走该早退支)、beq 表值==0 门目标 $a23a 双带 0 观测=冷。",
 };
 const dist_sweep_init_a2a9 = {
   name: "dist_sweep_init_a2a9", entryPhys: 0x0a2a9, spans: [[0x0a2a9, 0x0a2ab]],
@@ -127,7 +127,7 @@ const dist60_clear_a319 = {
 };
 const obj_gate_cond_a329 = {
   name: "obj_gate_cond_a329", entryPhys: 0x0a329, spans: [[0x0a329, 0x0a338]],
-  doc: "对象门条件调用：$044A,X bit7 清或 &7F≥4 → RTS；否则 JSR 未证 $A22B(注记)。入口=bank4 $86C4-$8750 五处静态 JSR(宿主 TBL-$80CA 前段 handler 未证 b72 候选注记)+双带实测 $86C4 系 10/8× 直入。",
+  doc: "对象门条件调用：$044A,X bit7 清或 &7F≥4 → RTS；否则 JSR 已证 partner_load_a22b(b77，双带实测 28+10× 全走 $a22e 早退支)。入口=bank4 $86C4-$8750 五处静态 JSR(宿主=b74 已证 anim7/8/9 族 handler)+双带实测 $86C4 系 10/8× 直入。",
 };
 const slot_param_call_a338 = {
   name: "slot_param_call_a338", entryPhys: 0x0a338, spans: [[0x0a338, 0x0a34c]],
@@ -253,7 +253,7 @@ const pairrespawn_9004 = {
  * phys$0876b-0x0886d) TBL-$80CA idx18/19/25-28 六 handler——anim 姿态族
  * ($06 计时卸任/$05 自锁)与 $041E,x 门控+姿态 $07 三变体装载($0316/$0325/
  * $9DC6 步长三常数互异，尾共jmp $87F1)。$A22B 三站点($87C6/$880A/$883F)
- * 未证注记(b77 收编——TBL-$A28A 宿主，rts_tail_a289 静态站点即其早退)。 */
+ * 宿主已于 b77 收编为 partner_load_a22b(TBL-$A28A 宿主，rts_tail_a289 静态站点即其早退)。 */
 const anim6_timer_866b = {
   name: "anim6_timer_866b", entryPhys: 0x0866b, spans: [[0x0866b, 0x08693]],
   doc: "TBL-$80CA idx18 handler(anim 姿态 $06 计时卸任)：$43,x 非负支 JSR 已证 $A026"
@@ -280,7 +280,7 @@ const state26_gate_876b = {
 const pose7scale_a_87bf = {
   name: "pose7scale_a_87bf", entryPhys: 0x087bf, spans: [[0x087bf, 0x08803]],
   doc: "TBL-$80CA idx26 handler(姿态 $07 装载变体 A)：$43,x 非负支 JSR 已证 $A026+JSR "
-      + "未证 $A22B(b77 收编注记)+JSR 已证 $A056($0391 快照)+$0316,x=#$02+$c7,x=#$07+"
+      + "已证 partner_load_a22b(b77)+JSR 已证 $A056($0391 快照)+$0316,x=#$02+$c7,x=#$07+"
       + "$0325,x=#$03+$4a,x|=$C0+LDA #$04 JSR 已证 $9DC6($AD:$B6,x 16 位自加倍)+$55,x="
       + "4+JSR 已证 $A03E($63,x 朝向同步)+$032D,x=#$C0；共同尾 dec $55,x 归零→$c7,x="
       + "#$0B、JSR 已证 $9DE5/$9E38/$9DFD、RTS。入口=已证 $80AD 实测直入 106+1×/long+"
@@ -296,6 +296,139 @@ const pose7scale_c_8838 = {
   name: "pose7scale_c_8838", entryPhys: 0x08838, spans: [[0x08838, 0x0886d]],
   doc: "TBL-$80CA idx28 handler：变体 C——$0316,x=#$04/$0325,x=#$06/$9DC6 参 #$08；"
       + "尾 JMP $87F1。入口=TBL idx28 表对 raw(long/fuzz_long 0 命中)。",
+};
+
+/* b77 扩窗：bank4 log$886D-$8A2B(phys$0886d-0x08a2c) TBL-$80CA idx29-36 八
+ * handler——pose7 装载族续组(b76 pose7scale A/B/C 之兄弟：D 变体/计时三段/
+ * 双快照/$bf,x 换态门/清零式)+state $08 旁观 $39；岛 [88f6,88ff)=TBL-$A390
+ * 流程序(指针对 $A3B8:$88F6/$88FC、$A3BC:$88F9/$88FC，沿 REC-8F68 惯例，
+ * STATIC-DATA 划账)。同批收编 bank5 $A22B=partner_load_a22b(TBL-$A28A 宿主，
+ * b71 rts_tail_a289/b74 $A329/b76 pose7scale 三处未证注记自此销账)。 */
+const pose7scale_d_886d = {
+  name: "pose7scale_d_886d", entryPhys: 0x0886d, spans: [[0x0886d, 0x0889d]],
+  doc: "TBL-$80CA idx29 handler(姿态 $07 装载变体 D)：$43,x 非负支 JSR 已证 $A026+JSR "
+      + "已证 partner_load_a22b(b77)+JSR 已证 $A056($0391 快照)+$0316,x=#$06+$c7,x=#$07+"
+      + "$0325,x=#$08+$4a,x|=$C0+LDA #$0C JSR 已证 $9DC6(16 位自加倍)+JSR 已证 $A03E(朝向)"
+      + "+$55,x=#$04；共同尾 JMP $87F1(pose7scale_a 尾)。入口=TBL idx29 表对 raw(long/"
+      + "fuzz_long 派发 0 命中=带冷态，沿 b73 惯例)。",
+};
+const pose7_bfstate_889d = {
+  name: "pose7_bfstate_889d", entryPhys: 0x0889d, spans: [[0x0889d, 0x088f6]],
+  doc: "TBL-$80CA idx30 handler(姿态 $07 装载+$bf,x 换态门)：非负支 JSR $A026/"
+      + "partner_load_a22b/$A056+$0316,x=#$07+$0325,x=#$03+$032D,x=#$C0+$4a,x|=$C0+"
+      + "LDA #$0C JSR $9DC6+JSR $A03E；$bf,x<$02 支 $c7,x=#$0B+JSR 已证 $A04C/$9DE5；"
+      + "$bf,x≥$02 支 Y=($bf,x==$0C?$07:$06) JSR 已证 $A370 换态；$55,x==$7F 支再 JSR "
+      + "$A04C/$9DE5；尾 JMP $87FC(pose7scale_a 中段入口，b76 已证 span)。入口=TBL "
+      + "idx30 表对 raw。",
+};
+const pose7_refresh2_88ff = {
+  name: "pose7_refresh2_88ff", entryPhys: 0x088ff, spans: [[0x088ff, 0x08932]],
+  doc: "TBL-$80CA idx31 handler(姿态 $07 装载+双刷新)：非负支 JSR $A026/"
+      + "partner_load_a22b/$A056+$0316,x=#$02+$c7,x=#$07+$0325,x=#$09+$4a,x|=$C0+JSR "
+      + "已证 $9DE5+$55,x=#$04+JSR $9DE5(第二次)+$032D,x=#$C0；尾 JMP $87F1。入口=已证 "
+      + "派发器 $80AD 实测直入 50×/long+27×/fuzz_long+TBL idx31 表对。",
+};
+const pose7_timer_8932 = {
+  name: "pose7_timer_8932", entryPhys: 0x08932, spans: [[0x08932, 0x0896c]],
+  doc: "TBL-$80CA idx32 handler(姿态 $07 装载+倒计时)：非负支 JSR $A026/"
+      + "partner_load_a22b/$A056+$0316,x=#$10+$c7,x=#$07+$0325,x=#$06+$4a,x|=$C0+JSR "
+      + "$A03E+$55,x=#$04；共同尾 dec $55,x 归零→$c7,x=#$0B+JSR $9DE5/已证 $9E38/"
+      + "已证 $9DFD、RTS。入口=TBL idx32 表对 raw。",
+};
+const pose7_timer_b_896c = {
+  name: "pose7_timer_b_896c", entryPhys: 0x0896c, spans: [[0x0896c, 0x089a6]],
+  doc: "TBL-$80CA idx33 handler：pose7_timer_8932 变体 B——$0316,x=#$02/$0325,x=#$0B/"
+      + "$55,x=#$08，余同。入口=已证 $80AD 实测直入 24×/long+TBL idx33 表对。",
+};
+const pose7_timer_c_89a6 = {
+  name: "pose7_timer_c_89a6", entryPhys: 0x089a6, spans: [[0x089a6, 0x089e0]],
+  doc: "TBL-$80CA idx34 handler：变体 C——$0316,x=#$05/$0325,x=#$0A/$55,x=#$04 且 "
+      + "$55,x 装载置于 JSR $A03E 之前，余同。入口=已证 $80AD 实测直入 66×/fuzz_long+"
+      + "TBL idx34 表对。",
+};
+const pose7_clear_89e0 = {
+  name: "pose7_clear_89e0", entryPhys: 0x089e0, spans: [[0x089e0, 0x08a06]],
+  doc: "TBL-$80CA idx35 handler(姿态 $07 清零式)：非负支 JSR $A026/partner_load_a22b/"
+      + "$A056+$0325,x=#$00+$c7,x=#$07+$4a,x|=$C0(无 $0316/$55 装载)；共同尾 JSR $9DE5/"
+      + "$9E38/$9DFD、RTS。入口=TBL idx35 表对 raw。",
+};
+const state8_watch39_8a06 = {
+  name: "state8_watch39_8a06", entryPhys: 0x08a06, spans: [[0x08a06, 0x08a2c]],
+  doc: "TBL-$80CA idx36 handler(换态 $08+旁观姿态 $39)：$43,x 非负支 JSR 已证 $A026+"
+      + "$4a,x|=$40；共同 LDA #$08 JSR 已证 $A370 换态 $08+$c7,x&$7F==$39∧$55,x==$02 → "
+      + "LDA #$19 JSR $C006(→已证 $FC20 音效)；RTS。入口=TBL idx36 表对 raw。",
+};
+const partner_load_a22b = {
+  name: "partner_load_a22b", entryPhys: 0x0a22b, spans: [[0x0a22b, 0x0a289]],
+  doc: "伙伴换装装载器(TBL-$A28A 宿主)：$044a,x bit7 清→RTS；&$7F→Y 取伙伴 $00bf,Y 为 "
+      + "索引读 TBL-$A28A,Y，==0→RTS；$044a,x 清符号→Y(伙伴槽)；$43,x&$7F≠$58 则 JSR 已证 "
+      + "$A34C(记录复制对)；$0446,x=0；$004a,Y&=$DF；挂流 $29:$2A=#$1010($0063,x 负→lo="
+      + "#$F0)；JSR 已证 $9FD9；$030f,Y+=$80；伙伴 $0043,Y=#$1A，其 $00bf,Y≥$12 则改 #$6C；"
+      + "落穿已证 rts_tail_a289。入口=静态 JSR 站点 $87C6/$880A/$8906/$8973/$89AD 五处"
+      + "(宿主 b74/b76/本批 span)双带实测 28+10×(全走 $a22e bpl 早退支，负支深冷)；"
+      + "$883F 站点 0×(宿主 pose7scale_c 带冷)。",
+};
+
+/* b78 扩窗：bank4 log$8A51-$8C74+$8C8E(phys$08a51-0x08c74) TBL-$80CA idx45-52
+ * 七 handler——服务态机族(idx46 主服务态机含 $8AF4/$8B0F/$8B26 三个换态子体与
+ * 共享尾 $9DE5；idx52 表值指向 $8C8E 的 3 字节静态不可达残迹，体自 $8C91，
+ * xrefs 实测全 PRG 无 JSR/JMP 站点，划账随例程窗注记)+岛 [8cd7,8cf9)=
+ * TBL-$A390 state $11 流程序/记录双指针对($8CE3:$8CD7 五读)勘定(沿 REC-8F68
+ * 惯例)；$8A2C-$8A50/$8B84-$8B88/$8BDF-$8BDF 系正文间填充，claim 判归属。
+ * $8C75-$8C84/$90B1/$90C1/REC-90B7 入口证据未闭合，移交 b79。 */
+const slot_reset_motion_8a51 = {
+  name: "slot_reset_motion_8a51", entryPhys: 0x08a51, spans: [[0x08a51, 0x08a5d]],
+  doc: "TBL-$80CA idx45 handler(槽运动清零)：X=$19,x 索引 $03cc,x=#$C0、$43,x=#$00；RTS。"
+      + "入口=TBL idx45 表对($80CA 槽 53 lo=$51/hi=$8a) raw(带冷，沿 b73 惯例)。",
+};
+const slot_service_main_8a5d = {
+  name: "slot_service_main_8a5d", entryPhys: 0x08a5d, spans: [[0x08a5d, 0x08b31]],
+  doc: "TBL-$80CA idx46 handler(主服务态机)：$43,x 非负支 JSR 已证 $A026+$03e7,x=#$00+"
+      + "$bf,x==$11→$063f=#$03+$041e,x=#$00(仅 X<$02)+$0361,x&$7F==$06∨$03e0,x<$02 → "
+      + "$0432,Y+1(Y=$03e0,x)；dec $0432,x 负→$0432,x=$00；$bf,x==$07→JMP $8AF4(换态 "
+      + "$09 子体：LDA #$09 JSR 已证 $A370+$43,x&$7F==$7F → $3c,x&=$7F+$c7,x=#$7F+RTS)；"
+      + "$bf,x==$0C→JMP $8B0F(LDA #$0A JSR $A370 后 JMP $8AF9 落穿 $09 子体中段)；"
+      + "$bf,x==$11→JMP $8B26(岛=流记录数据，静态不可达，随窗划账)；否则 inc $55,x+"
+      + "$5c,x≥$0A → $3c,x&=$7F∧X≥$02→JSR 已证 $9DE5；$5c,x<$0A 偶支 $55,x≥$05 → "
+      + "$c7,x=#$0A+$55,x=#$00+inc $5c,x+JSR $9DE5，奇支 $55,x≥$03 → $c7,x=#$7F+$55,x="
+      + "#$00+inc $5c,x+JSR $9DE5；RTS。入口=TBL idx46 表对 raw。",
+};
+const slot_anim_watch_8b31 = {
+  name: "slot_anim_watch_8b31", entryPhys: 0x08b31, spans: [[0x08b31, 0x08b84]],
+  doc: "TBL-$80CA idx47 handler(姿态 $c7,x 门+计时 $55,x)：$43,x 非负支 JSR $A026+X≥$02 → "
+      + "$bf,x=#$00+$c7,x&$7F==$03 → $55,x=#$1E、==$1A → $55,x=#$18+$55,x 递减，归零 → "
+      + "JSR 已证 $9DE5+$c7,x=#$0B；RTS。入口=TBL idx47 表对 raw。",
+};
+const slot_snd_statec_8b89 = {
+  name: "slot_snd_statec_8b89", entryPhys: 0x08b89, spans: [[0x08b89, 0x08bfe]],
+  doc: "TBL-$80CA idx48 handler(音效 $4A/$62 触发+换态 $0C)：$43,x 非负支 JSR $A026+"
+      + "$4a,x|=$02；$c7,x&$7F==$02∧$55,x==0 → JSR 已证 $C006(#$4A→已证 $FC20 音效)+"
+      + "$0499=#$62+JSR 已证 $C009；$c7,x&$7F==$17 → JSR $C006(#$21)；LDA #$0C JSR 已证 "
+      + "$A370 换态 $0C；RTS。[8bc2,8be0) 为 $8BE0 支前的流记录/填充数据($8BE0 起为本体"
+      + "尾段：$4a,x&=$FD+$55,x=#$20，dec $55,x 归零 → $3c,x|=$40)。入口=TBL idx48 表对 raw。",
+};
+const slot_snd_statee_8bfe = {
+  name: "slot_snd_statee_8bfe", entryPhys: 0x08bfe, spans: [[0x08bfe, 0x08c49]],
+  doc: "TBL-$80CA idx49 handler(音效 $4B+换态 $0E)：$43,x 非负支 JSR $A026+$3c,x&=$BF+"
+      + "JSR $C006(#$4B)；LDA #$0E JSR 已证 $A370；RTS。入口=TBL idx49 表对 raw。",
+};
+const slot_stateb_clear_8c49 = {
+  name: "slot_stateb_clear_8c49", entryPhys: 0x08c49, spans: [[0x08c49, 0x08c63]],
+  doc: "TBL-$80CA idx50 handler(换态 $0B+清零)：$43,x 非负支 JSR $A026+$0325,x=#$FE+"
+      + "$4a,x|=$C0+$c7,x=#$0B；共同尾 JSR 已证 $9DFD；RTS。入口=TBL idx50 表对 raw。",
+};
+const slot_snd_statee2_8c63 = {
+  name: "slot_snd_statee2_8c63", entryPhys: 0x08c63, spans: [[0x08c63, 0x08c75]],
+  doc: "TBL-$80CA idx51 handler(音效 $38+换态 $0E)：$43,x 非负支 JSR $A026+JSR $C006"
+      + "(#$38)；LDA #$0E JSR 已证 $A370；RTS。入口=TBL idx51 表对 raw。",
+};
+const slot_stream_select_8c91 = {
+  name: "slot_stream_select_8c91", entryPhys: 0x08c91, spans: [[0x08c91, 0x08cd7]],
+  doc: "TBL-$80CA idx52 handler(流程序三选装载)：$0316,x=#$00+$29:$2A=#$8CE3，$03c1,x&$02"
+      + " → $29:$2A=#$8CE7；$2B:$2C=#$8CD7；X≥$02∧$0034 非负 → Y=$0422 读 [8ceb,8cea) "
+      + "偏移表加到 $2B:$2C；JSR 已证 $9F98+$9DE5；RTS。TBL idx52 表值指 $8C8E(3 字节静"
+      + "态不可达残迹 JMP $0620，全 PRG 无静态站点，xrefs 实测)，本体自 $8C91，残迹随窗"
+      + "划账注记。入口=TBL idx52 表对 raw。",
 };
 
 module.exports = makeDomain("statesvc",
@@ -314,7 +447,13 @@ module.exports = makeDomain("statesvc",
    state1c1d_sel_8f51, state1e_pairlink_8f72, state41_arm24_8fd6,
    state10_watch24_8feb, pairrespawn_9004,
    anim6_timer_866b, anim5_latch_8693, state26_gate_876b,
-   pose7scale_a_87bf, pose7scale_b_8803, pose7scale_c_8838],
+   pose7scale_a_87bf, pose7scale_b_8803, pose7scale_c_8838,
+   pose7scale_d_886d, pose7_bfstate_889d, pose7_refresh2_88ff,
+   pose7_timer_8932, pose7_timer_b_896c, pose7_timer_c_89a6,
+   pose7_clear_89e0, state8_watch39_8a06, partner_load_a22b,
+   slot_reset_motion_8a51, slot_service_main_8a5d, slot_anim_watch_8b31,
+   slot_snd_statec_8b89, slot_snd_statee_8bfe, slot_stateb_clear_8c49,
+   slot_snd_statee2_8c63, slot_stream_select_8c91],
   {
     0x08c86: makeShell(()=>R.gen[0x08c86], 0x08c86, slot_stream_arm_8c86.spans, "__idio_08c86"),
     0x08cfa: makeShell(()=>R.gen[0x08cfa], 0x08cfa, state11_relay_8cfa.spans, "__idio_08cfa"),
@@ -363,5 +502,22 @@ module.exports = makeDomain("statesvc",
     0x087bf: makeShell(()=>R.gen[0x087bf], 0x087bf, pose7scale_a_87bf.spans, "__idio_087bf"),
     0x08803: makeShell(()=>R.gen[0x08803], 0x08803, pose7scale_b_8803.spans, "__idio_08803"),
     0x08838: makeShell(()=>R.gen[0x08838], 0x08838, pose7scale_c_8838.spans, "__idio_08838"),
+    0x0886d: makeShell(()=>R.gen[0x0886d], 0x0886d, pose7scale_d_886d.spans, "__idio_0886d"),
+    0x0889d: makeShell(()=>R.gen[0x0889d], 0x0889d, pose7_bfstate_889d.spans, "__idio_0889d"),
+    0x088ff: makeShell(()=>R.gen[0x088ff], 0x088ff, pose7_refresh2_88ff.spans, "__idio_088ff"),
+    0x08932: makeShell(()=>R.gen[0x08932], 0x08932, pose7_timer_8932.spans, "__idio_08932"),
+    0x0896c: makeShell(()=>R.gen[0x0896c], 0x0896c, pose7_timer_b_896c.spans, "__idio_0896c"),
+    0x089a6: makeShell(()=>R.gen[0x089a6], 0x089a6, pose7_timer_c_89a6.spans, "__idio_089a6"),
+    0x089e0: makeShell(()=>R.gen[0x089e0], 0x089e0, pose7_clear_89e0.spans, "__idio_089e0"),
+    0x08a06: makeShell(()=>R.gen[0x08a06], 0x08a06, state8_watch39_8a06.spans, "__idio_08a06"),
+    0x08a51: makeShell(()=>R.gen[0x08a51], 0x08a51, slot_reset_motion_8a51.spans, "__idio_08a51"),
+    0x08a5d: makeShell(()=>R.gen[0x08a5d], 0x08a5d, slot_service_main_8a5d.spans, "__idio_08a5d"),
+    0x08b31: makeShell(()=>R.gen[0x08b31], 0x08b31, slot_anim_watch_8b31.spans, "__idio_08b31"),
+    0x08b89: makeShell(()=>R.gen[0x08b89], 0x08b89, slot_snd_statec_8b89.spans, "__idio_08b89"),
+    0x08bfe: makeShell(()=>R.gen[0x08bfe], 0x08bfe, slot_snd_statee_8bfe.spans, "__idio_08bfe"),
+    0x08c49: makeShell(()=>R.gen[0x08c49], 0x08c49, slot_stateb_clear_8c49.spans, "__idio_08c49"),
+    0x08c63: makeShell(()=>R.gen[0x08c63], 0x08c63, slot_snd_statee2_8c63.spans, "__idio_08c63"),
+    0x08c91: makeShell(()=>R.gen[0x08c91], 0x08c91, slot_stream_select_8c91.spans, "__idio_08c91"),
+    0x0a22b: makeShell(()=>R.gen[0x0a22b], 0x0a22b, partner_load_a22b.spans, "__idio_0a22b"),
   });
 const R=module.exports;
