@@ -198,6 +198,45 @@ const scenestream_modegate_a0d7 = {
 // —— 第九十七批（2026-12-04）：bank11 场景模式服务体续（m3/m6/m7 三体 + $B99D 倒计时子链）——
 // 三主体入口=已证 scene_svc_gate_b375/b5af/b7f5 span 内 beq 分支站(ev3 边界校验)；
 // $B99D 入口=本批 m6 内尾jmp $B5D0(链式)。窗口内全部精灵/坐标表随 span 吞。
+// —— 第九十八批（2026-12-04）：pace 门冷支体 + bank11 mode5 挂位服务 + pace 尾调度 ——
+const pace_phase_gate_ac22 = {
+  name: "pace_phase_gate_ac22",
+  entryPhys: 0x1ac22,
+  spans: [[0x1ac22, 0x1ac4e]],
+  doc: "pace $0361,x==4 相支：Y=($0435+1)<<1；$0359,x 阈值梯 $0A/$07/$03/$01 每档 " +
+       "Y++(全过 Y=5)；取 $0653,Y&7F==0→RTS、==2→JMP 已证 pace_gate 加 $19 支 $AC09、" +
+       "其余→JMP 减支 $AC11。入口=已证 pace_gate_abb0 span 内 beq 站 $ABBB" +
+       "(cmp #4)。cold。",
+};
+const pace_sched_ac4e = {
+  name: "pace_sched_ac4e",
+  entryPhys: 0x1ac4e,
+  spans: [[0x1ac4e, 0x1ac95]],
+  doc: "pace 进度带调度：Y=0 环扫表 $AC95 步长 5(阈值项，CMP $77,x BCS 命中即停)，" +
+       "读命中记录 4 字节增量→($6e,x/$77,x)与($89,x/$92,x)两 16 位坐标对累加(ADC 进位" +
+       "链)，RTS。入口=已证 pace_gate_abb0 span 内 JMP 站 $ABCD($039C!=0 支)。cold。",
+};
+const scene_mode5_service_bbf2 = {
+  name: "scene_mode5_service_bbf2",
+  entryPhys: 0x1bbf2,
+  spans: [[0x1bbf2, 0x1bc14]],
+  doc: "mode 05 挂位服务：$0422==5 且 $D1>=3 且 $0435 定 $19(#$21/$2F/$29)后 $039B 计数环：" +
+       "x=表 $BC10,Y 索引 0..6，$3C,x bit7 清 或($43,x==$7F)→挂位 |=#$82、$BF,x=#$13、" +
+       "$43,x=#$73；已挂且!=7F→x++ 续扫(x<$7 环回)；尾 LDA #0 STA $039B；共享尾 $BC0D" +
+       "(已证 scene_gate_bc14 span 内冷 bne 站)JMP 已证 $BCC9 恢复尾。表 $BC10(4B) 随 span" +
+       "吞。入口=已证 scene_gate_bc14 span 内 bpl 站 $BBEA→$BBF2(ev3)。cold。",
+};
+const pace_sched_tail_bb4f = {
+  name: "pace_sched_tail_bb4f",
+  entryPhys: 0x1bb4f,
+  spans: [[0x1bb4f, 0x1bba4]],
+  doc: "pace 尾调度(JSR 体)：压 Y/X；$19=0($0435 支死字节 bne 恒取)；inc $039A，<$8→" +
+       "JMP 已证 $BB46 尾；到限扫 x=4..6：$3C,x bit7 置跳过，否则 |=#$82、$0325,x=" +
+       "表 $BBA4,Y(Y=$04A5&3，$19==2 再+4)、$BF,x=#$1D、$43,x=#$71、$039A=0；尾 JMP " +
+       "已证 $BB46。表 $BBA4(9B) 独立 STATIC-DATA。入口=已证 bank12 scriptcmd span " +
+       "[18bc8,18be6) 内 JSR 站 $8BD3→$BB4F(ev2 边界校验)；共享尾 $BC0D 站亦落本族。cold。",
+};
+
 const scene_mode3_service_b37f = {
   name: "scene_mode3_service_b37f",
   entryPhys: 0x1b37f,
@@ -381,6 +420,7 @@ module.exports = makeDomain("scenemode",
    scenestream_walk_a0e8, stream_quad_range_test_a1a3, stepseq_advance_a1f9, stepseq_clamp_a20f,
    scene_mode8a_service_b1be, scene_mode9_service_b266, scene_modee_service_b8fd, scene_alarm_arms_bars_b915,
    scene_mode3_service_b37f, scene_mode6_service_b5b9, scene_mode7_service_b7ff, scene_svc_countdown_b99d,
+   pace_phase_gate_ac22, pace_sched_ac4e, scene_mode5_service_bbf2, pace_sched_tail_bb4f,
    mode_flag_service_f367, dual_flag_flip_f39b, scene_init_seq_f3df, main_init_ed0d],
   {
     0x1ba70: makeShell(()=>SM.gen[0x1ba70], 0x1ba70, scene_gate_ba70.spans, "__idio_ba70"),
@@ -416,6 +456,10 @@ module.exports = makeDomain("scenemode",
     0x1b5b9: makeShell(()=>SM.gen[0x1b5b9], 0x1b5b9, scene_mode6_service_b5b9.spans, "__idio_1b5b9"),
     0x1b7ff: makeShell(()=>SM.gen[0x1b7ff], 0x1b7ff, scene_mode7_service_b7ff.spans, "__idio_1b7ff"),
     0x1b99d: makeShell(()=>SM.gen[0x1b99d], 0x1b99d, scene_svc_countdown_b99d.spans, "__idio_1b99d"),
+    0x1ac22: makeShell(()=>SM.gen[0x1ac22], 0x1ac22, pace_phase_gate_ac22.spans, "__idio_1ac22"),
+    0x1ac4e: makeShell(()=>SM.gen[0x1ac4e], 0x1ac4e, pace_sched_ac4e.spans, "__idio_1ac4e"),
+    0x1bbf2: makeShell(()=>SM.gen[0x1bbf2], 0x1bbf2, scene_mode5_service_bbf2.spans, "__idio_1bbf2"),
+    0x1bb4f: makeShell(()=>SM.gen[0x1bb4f], 0x1bb4f, pace_sched_tail_bb4f.spans, "__idio_1bb4f"),
     0x1f367: makeShell(()=>SM.gen[0x1f367], 0x1f367, mode_flag_service_f367.spans, "__idio_f367"),
     0x1f39b: makeShell(()=>SM.gen[0x1f39b], 0x1f39b, dual_flag_flip_f39b.spans, "__idio_f39b"),
     0x1f3df: makeShell(()=>SM.gen[0x1f3df], 0x1f3df, scene_init_seq_f3df.spans, "__idio_f3df"),

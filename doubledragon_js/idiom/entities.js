@@ -2201,6 +2201,15 @@ const script_cmd_81a7 = {
   spans: [[0x101a7, 0x101ca]],
   doc: "脚本命令 A：$20=0；Y=2 JSR $869F+$871F 范围测，BCC→$81D7(B 变体)；$0371,x←$19|$80/$20←$19；$19&7F==3→$81CA 写 $0359/$0361 出；否则 JSR $8601→$81D7。入口=$80C7 跳表(2450)。",
 };
+// —— 第九十八批（2026-12-04）：脚本命令 A 的 ==3 专支（ev3 分支站入口）——
+const cmd_state_assign_81ca = {
+  name: "cmd_state_assign_81ca",
+  entryPhys: 0x101ca,
+  spans: [[0x101ca, 0x101d7]],
+  doc: "脚本命令状态指派支($19&$7F==3)：$0359,x←$1a、$0361,x←$1c，尾 jmp 已证 " +
+       "script_cmd_81d7 体内 RTS 站 $8202(phys 0x10202)。入口=已证 script_cmd_81a7 " +
+       "span 内 beq 站 $81C2(cmp #3；81d7 doc 预告的 A 体 $81CA 透明落点转正)。cold。",
+};
 const script_cmd_81d7 = {
   name: "script_cmd_81d7",
   entryPhys: 0x101d7,
@@ -3294,7 +3303,7 @@ module.exports = makeDomain("entities",
    slot_classify_any_8564, slot_classify_hi_8587, slot_engage_85aa,
    record_owner_gate_85f9, record_type_mask_860a, record_id_16_18_862a,
    record_id_12_863b, quad_params_load_8648, pair_dist_gate_867b,
-   script_cmd_81a7, script_cmd_81d7, script_cmd_8203, script_cmd_8236,
+   script_cmd_81a7, cmd_state_assign_81ca, script_cmd_81d7, script_cmd_8203, script_cmd_8236,
    script_state_gate_8279, script_swap_delta_82c2, script_neg_delta_82ed,
    script_flagset_jsr_830a, script_state_switch_8318, script_tail_jsr89b3_8395,
    script_clear_ctr_8399, script_clear_ctr_gated_839f, script_relocate_83b0,
@@ -3636,6 +3645,7 @@ module.exports = makeDomain("entities",
     0x18648: makeShell(()=>D.gen[0x18648], 0x18648, quad_params_load_8648.spans, "__idio_8648"),
     0x1867b: makeShell(()=>D.gen[0x1867b], 0x1867b, pair_dist_gate_867b.spans, "__idio_867b"),
     0x101a7: makeShell(()=>D.gen[0x101a7], 0x101a7, script_cmd_81a7.spans, "__idio_81a7"),
+    0x101ca: makeShell(()=>D.gen[0x101ca], 0x101ca, cmd_state_assign_81ca.spans, "__idio_101ca"),
     0x101d7: makeShell(()=>D.gen[0x101d7], 0x101d7, script_cmd_81d7.spans, "__idio_81d7"),
     0x10203: makeShell(()=>D.gen[0x10203], 0x10203, script_cmd_8203.spans, "__idio_8203"),
     0x10236: makeShell(()=>D.gen[0x10236], 0x10236, script_cmd_8236.spans, "__idio_8236"),
