@@ -68,6 +68,23 @@ class SabotageMachine {
     c.accesses = 0; c.crashed = false;
   }
 
+  /** Initialize from the extracted post-boot data map (no ROM image). */
+  loadData(data) {
+    this.ram.fill(0);
+    for (const [a, v] of data.ram) this.ram[a] = v;
+    this.key = 0;
+    this.keyLatched = false;
+    this.trigger = 0;
+    this.spkr = 0;
+    this.paddle = [0, 0, 0, 0];
+    this.button = [false, false, true];
+    this.video = { text: true, mixed: false, hires: false, page: 1 };
+    const c = this.cpu;
+    c.a = data.a; c.x = data.x; c.y = data.y; c.sp = data.sp; c.pc = data.entry;
+    c.status = data.status;
+    c.accesses = data.cycles; c.crashed = false;
+  }
+
   // ---- bus ---------------------------------------------------------------
   read(a, constVal) {
     // Compiled-code instruction fetches carry the build-time byte as constVal;

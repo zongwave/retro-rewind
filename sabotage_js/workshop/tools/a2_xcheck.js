@@ -24,6 +24,7 @@ const BIN = process.env.SABOTAGE_BIN || "/tmp/sabotage_zip/Sabotage";
 const GOLDEN = arg("--golden", "");
 const DUMP = arg("--dump-ram", "");
 const COMPILED = args.includes("--compiled");
+const DATA = args.includes("--data");
 const IDIOM = args.includes("--idiom");
 const TAPE = arg("--tape", "");
 const tape = TAPE ? loadTape(TAPE) : null;
@@ -43,7 +44,9 @@ function runGolden() {
 }
 
 function runOurs(rom) {
-  const m = new SabotageMachine(rom);
+  const m = new SabotageMachine();
+  if (DATA) m.loadData(require("../gen/sabotage.data.gen.js"));
+  else m.load(rom);
   if (COMPILED) {
     m.enableCompiled(require("../gen/sabotage.prg.gen.js"));
     if (IDIOM) m.applyIdioms(require("../../idiom"));

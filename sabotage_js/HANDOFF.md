@@ -4,8 +4,10 @@
 
 - Repo: `/home/ft/wzong/workspace/src/games`
 - Remote: `git@github.com:zongwave/rom-rewind.git` (`main`)
-- Last Sabotage commit: `7ded0e5` — B4 (deterministic input tapes, restart handling, 20k-frame differential, 0 mismatch).
-- B5 (paddle semantics, coverage/data-ref tooling, survival tape generator) is verified.
+- Last Sabotage commit before B7/B8: `8c0f293` — B6 (47-routine idiom layer, 20k-frame zero-diff).
+- B7 (data extraction) and B8 (browser runtime + playable page) are implemented and verified.
+- B9 docs/screenshots: `README.md`, `docs/gameplay.png`, `docs/montage.png`, root
+  `docs/games/sabotage.png` updated; `docs/LAYOUT.md` still pending.
 - Work is tracked in this file (no update_plan tool in this environment).
 
 ## Verified Results
@@ -56,23 +58,21 @@
 
 ## Immediate Next Steps
 
-1. Finish B6: add remaining boot/copy-protection/helper routines, then reach
-   bomber/bomb/sabotage/shrapnel paths and push coverage to ≥99%.
-2. Data extraction (B7):
-   - Trace data reads to `$4000-$73FF` during long tapes.
-   - Extract only referenced non-code bytes into `gen/sabotage.data.gen.js`.
-   - Add machine mode that initializes RAM from this data map without the full image.
-   - Re-run differentials; must be 0 diff.
-3. Playable page (B8):
-   - `sabotage_js/index.html`
-   - Canvas 280×192 hi-res page 1, artifact color LUT.
-   - Keyboard D/F/space, paddle/mouse.
-   - Load only compiled JS + extracted data, no image.
-4. Docs/hygiene (B9):
-   - `sabotage_js/docs/LAYOUT.md` (self-written address map, soft switches, entity arrays, tables).
-   - Update `sabotage_js/README.md`.
-   - Ensure no binary/image/listing text committed.
-   - Update this HANDOFF.
+1. B9: write `sabotage_js/docs/LAYOUT.md` (address map, soft switches, entity
+   arrays, tables) from the verified listing.
+2. Continue B6 coverage: bomber/bomb/sabotage/shrapnel deep paths, target ≥99%.
+3. Optional: sound output (SPKR events are counted but not rendered).
+
+## B7/B8/B9 Results (2026-12-04)
+
+- `tools/extract_data.js` captures 5,633 non-code RAM bytes at cold start `$42BC`.
+- `machine.loadData(data)` initializes RAM + CPU without the image;
+  `a2_xcheck.js --compiled --data --tape evidence/tape.fuzz20000.json` = **0 mismatch / 20,000 frames**.
+- Web runtime: `index.html` + `workshop/web/{main,bundle,demo_tape}.js`.
+  `?tape=N` runs the survival tape prefix and renders frame N; `?demo=N` uses a sine paddle.
+- Screenshots (real port output, no original-ROM capture):
+  `docs/title.png`, `docs/gameplay.png` (tape frame 1163), `docs/montage.png` (frames 180/924/929/1163),
+  root hero `docs/games/sabotage.png`.
 
 ## Reference Commands
 

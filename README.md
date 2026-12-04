@@ -20,7 +20,7 @@ ROM 抽出的表，随源码入库。方法论（机器级重建、语义模式�
 | 项目 | 原始证据 | Golden Oracle | 目标 |
 |---|---|---|---|
 | 双截龙 II（NES） | 完整 ROM | jsnes，逐帧 0px | 机器级→语义级重构（主案例，**可玩**） |
-| Sabotage（Apple II, 1981） | 完整软件+全量注释反汇编 | 计划建立 | Apple II → JS 重构 |
+| Sabotage（Apple II, 1981） | 完整软件+全量注释反汇编 | apple2js，逐帧 0 mismatch | Apple II → JS 重构（**可玩**） |
 | Swashbuckler（Apple II） | 半破磁盘转储 | 无 | 证据驱动的玩法重建 |
 
 三个项目构成一条证据梯度：从"有完整 Oracle 的字节级验证"到"无 Oracle 时只认残存证据的语义重建"，
@@ -39,11 +39,18 @@ ROM 抽出的表，随源码入库。方法论（机器级重建、语义模式�
 - 逐指令编译产物之上叠加**语义模式层（Semantic Idiom Layer）**：对拍验证过的机器码模式表达为命名例程，465 例程 / 16 域持续扩充。
 - 取证/编译/对拍/fuzz 闸门全部在 [`doubledragon_js/workshop/`](doubledragon_js/workshop/README.md)。
 
-### Sabotage · Apple II（🚧 待开工）
+### Sabotage · Apple II（✅ 可玩）
 
-全量人工注释反汇编 ≈3.4K 指令、仅 11 个软开关、零磁盘 I/O——可行性评审已通过
-（[报告](sabotage_js/docs/FEASIBILITY.md)），拟复用已验证的 6502 核 + apple2js golden 对拍。
-[README](sabotage_js/README.md)
+<div align="center">
+  <a href="sabotage_js/"><img src="docs/games/sabotage.png" width="480" alt="Sabotage JS 复刻实际运行截图"></a>
+</div>
+
+**[▶ 进入游戏](sabotage_js/)** ｜ [项目 README](sabotage_js/README.md)
+
+- 运行时零 ROM：3,163 条 6502 指令在构建期编译成 JS，数据表另抽；页面不加载、不执行任何 ROM 字节。
+- 编译模式把 48 段程序区（6,796 字节）在 RAM 中抹成 `0xFF`，20,000 帧 fuzz 输入带仍与 apple2js 跑原镜像**逐帧 0 mismatch**。
+- hi-res page1 XOR 精灵渲染、paddle 瞄准、键盘/鼠标/触屏输入均按原机语义实现。
+- 取证/编译/对拍/数据抽取工具链在 [`sabotage_js/workshop/`](sabotage_js/workshop/)。
 
 ### Swashbuckler · Apple II（🚧 待开工）
 
