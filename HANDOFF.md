@@ -14,13 +14,13 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-04 第八十六批后）
-- **817 例程/19 域**，DEBT **3543**（③通道累计划账 419 后；execun/cold 细分待下次 static_reach 刷新）。
+## 1. 现状（2026-12-04 第八十七批后）
+- **820 例程/19 域**，DEBT **3492**（③通道累计划账 419 后；execun/cold 细分待下次 static_reach 刷新）。
   覆盖 h41（51 批后复测）并集 **99.19%**，单带 fz 97.65/scr 98.01/boot 99.36/lg 99.37/fzl 99.47——
   ①覆盖线 ≥99% 已过线并保持；未覆盖 426.3 万(h41)，其中 $FCE1 自旋 246.7 万永久否决 ⇒ 可达天花板 99.66%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
   热区质量散布无单点巨头($FCE1 自旋 127.7 万永久否决)；未覆盖段与候选以「热榜勘正」节为准。
-- 分组：entities 363/scriptcmd 68/statesvc 117/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 25/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 8/tables 3。
+- 分组：entities 366/scriptcmd 68/statesvc 117/attrstream 26/hudstream 25/cmdstream 22/ppu 36/banking 25/camera 20/scenemode 25/attract 18/timing 16/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 8/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(19 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/retro-rewind@main（2026-12-04 由 rom-rewind 改名，GitHub 重定向期内旧 URL 亦可达；SSH push 后 ls-remote 校验）。
@@ -71,6 +71,17 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
   AudioContext.currentTime 驱动步进，否则音画必然漂。
 - 复测脚本 /tmp/v60/pace_page3.js（puppeteer，读 window.__pace）、
   /tmp/v60/pace_sim.js（合成时钟），依赖 repo 外 ../_tools/headless，未入库。
+
+### 87 批（820/19，DEBT 3543→**3492**，净新划 51 块/64 条）
+- bank2 槽动画派发落点：slot_restart_rts_823f(热 2604 RTS)、slot_timer_preset_825c
+  ($0316,x←5/8+态清零，入口 $80AD 跳表热 194)、slot_offset_level_8542($29=±TBL-
+  8599[$5C,x]→$9FD9 偏移相加→态迁 3，入口热 166；span 尾吞 TBL-858C/TBL-8599)。
+  predprobe(fuzz_long 2 万帧)全链前驱实证，$c006 远跳返址 $854E 亦实证。
+- 勘正：$825B/$85C1 处"乱析"是 off-by-one 错位——$825C 起 lda $43,x 对齐后整链通；
+  线性 disph 表界处务必按 predprobe 执行流重对齐。
+- b88 候选：$85A0 族($85A0/$85C2/$85F9/$861F 同构 handler+交错表，predprobe 窗
+  $085a0-$086a0 已跑)、窗内残点 $82A5/$82C5/$830F/$832F/$846A/$84B2/$8531、
+  散点 $836F/$83EA/$9EE6/$A05F；bank5 warm 23/bank6 13 块。
 
 ### 86 批（817/19，DEBT 3598→**3543**，净新划 55 块/84 条）
 - bank7 记录寻址辅助对：record_index_guard_c8ad(压栈保护+div16_by_240 取记录号+

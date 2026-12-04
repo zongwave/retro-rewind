@@ -416,6 +416,37 @@ const record_ptr_c997 = {
       + "（LC9DB 已账，其余随后续批）。",
 };
 
+/* b87 bank2 槽动画派发落点三例程($823F/$825C/$8542)：已证 $80AD 跳表
+ * (slot_animator_jmpi_80ad) 计算派发落点，predprobe(fuzz_long 2 万帧)
+ * 全链前驱实证；被调 $A026/$A370/$9E38/$9FD9/$C006 全已证。 */
+const slot_restart_rts_823f = {
+  name: "slot_restart_rts_823f",
+  entryPhys: 0x0823f,
+  spans: [[0x0823f, 0x08240]],
+  doc: "已证 slot_restart_tail_81f2 尾 JSR $9DE5 的 RTS 返址落点(热 2604，"
+      + "predprobe $9ED8→$823F 实证)。单条 RTS 出栈即返，中段透明。",
+};
+const slot_timer_preset_825c = {
+  name: "slot_timer_preset_825c",
+  entryPhys: 0x0825c,
+  spans: [[0x0825c, 0x0827a]],
+  doc: "状态非负→JSR 已证 $A026(停用重置)；$0316,x←($BF,x==15 ? 8 : 5)；"
+      + "状态负 bmi $8271 跳过；$43,x←0 经已证 state_transition_a370；JSR 已证 "
+      + "$9E38(定点乘派发)。入口=$80AD 跳表落点(热 194，predprobe $80AD→$825C)；"
+      + "$8276 为 $A370 RTS 透明返址(链 $A38F→$8276 实证)。尾 RTS 后 $827A 表出 span。",
+};
+const slot_offset_level_8542 = {
+  name: "slot_offset_level_8542",
+  entryPhys: 0x08542,
+  spans: [[0x08542, 0x085a0]],
+  doc: "状态非负→JSR 已证 $A026 + LDA #$37 JSR 已证 far_jump_bank5_c006(返址 "
+      + "$854E 实证)；$55,x 非零→直落态迁 3；否则 $29=TBL-8599[$5C,x](span 尾 7B "
+      + "表 08 03 09 09 03 08 03，先例 TBL-9383)，$63,x 负则取二补；JSR 已证 "
+      + "slot_to_zp_offset_9fd9；state←3 经 $A370($A38F RTS 返址 $8575 透明中段)；"
+      + "末尾 $4A,x bit0 置且 $5C,x>=4 → $4A,x &= #$FE 且 $43,x=0。入口=$80AD "
+      + "跳表落点(热 166)。span 尾另吞 TBL-858C(13B 递增表出 span)。",
+};
+
 // —— $DFAD-$E0FC 流窗口钳位族（phys$1dfxx-$1e0xx，$E000 BRK 为不可达死字节）——
 // $DFAD：装 $00D0-$00D3→$2D..$30，JSR $E0C4 建窗；JSR $E059 比较，C=0 →
 // 换装 $00D4-$00D7 重试；再 JSR $E059/$DFEB，RTS。
@@ -3033,7 +3064,8 @@ module.exports = makeDomain("entities",
    facing_store_neg_b0be, facing_delta_pair_b0c9, state_if_negative_b0ee,
    facing_bump_80_b0ff, substream_word_call_b10f, stream_advance_tail_b139,
    hit_target_gate_b14b, bcd6_add_packed_bdfb, bcd_record_latch_be29, bcd_digit_add_be5e,
-   record_index_guard_c8ad, record_ptr_c997],
+   record_index_guard_c8ad, record_ptr_c997, slot_restart_rts_823f,
+   slot_timer_preset_825c, slot_offset_level_8542],
   {
     // 注意：函数名不能与元数据 const 同名——具名函数表达式会在自身作用域
     // 遮蔽同名外层绑定（踩坑实录），统一用 idiom_<addr> 命名。
@@ -3400,5 +3432,8 @@ module.exports = makeDomain("entities",
     0x0be5e: makeShell(()=>D.gen[0x0be5e], 0x0be5e, bcd_digit_add_be5e.spans, "__idio_0be5e"),
     0x1c8ad: makeShell(()=>D.gen[0x1c8ad], 0x1c8ad, record_index_guard_c8ad.spans, "__idio_1c8ad"),
     0x1c997: makeShell(()=>D.gen[0x1c997], 0x1c997, record_ptr_c997.spans, "__idio_1c997"),
+    0x0823f: makeShell(()=>D.gen[0x0823f], 0x0823f, slot_restart_rts_823f.spans, "__idio_0823f"),
+    0x0825c: makeShell(()=>D.gen[0x0825c], 0x0825c, slot_timer_preset_825c.spans, "__idio_0825c"),
+    0x08542: makeShell(()=>D.gen[0x08542], 0x08542, slot_offset_level_8542.spans, "__idio_08542"),
   });
 const D=module.exports;
