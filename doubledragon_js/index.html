@@ -47,26 +47,60 @@
   addEventListener("keydown",e=>{ const b=map[e.code]; if(b){bits|=b[1]; e.preventDefault();} });
   addEventListener("keyup",e=>{ const b=map[e.code]; if(b){bits&=~b[1]; e.preventDefault();} });
   const fEl=document.getElementById("f"), fpsEl=document.getElementById("fps");
-  let last=performance.now(), acc=0, frames=0, fpsT=last;
-  let dead=false;
+  // ── 帧节律 ────────────────────────────────────────────────────────────
+  // 逻辑帧周期取 NTSC 硬件值：29780.65 CPU 周期/帧 ÷ 1.7897727MHz = 16.6394ms
+  // （= 60.0988 帧/s）。用标称 16.667ms(60.000Hz) 会每 10 分钟慢约 3.5 帧。
+  const FRAME_MS=1000/60.0988;
+  // 单个 rAF 回调内最多补跑 4 个逻辑帧：积压再多也只快进 67ms 封顶，
+  // 之后丢弃积压（宁可慢，绝不快进/雪崩式追帧）。
+  const MAX_CATCHUP=4;
+  let last=performance.now(), acc=0, frames=0;
+  let fpsFrames=0, fpsT=last, paceT=last, dead=false;
+  // Uint32 直写要求小端（浏览器事实如此）；不满足则退回逐字节，防花屏。
+  const LITTLE=(function(){const a=new Uint8Array(new Uint32Array([0x00ffffff]).buffer);return a[0]===0xff;})();
+  function step(){
+    const drv=(typeof window.__drive==="function")?window.__drive(frames):bits;
+    try{ m.bus.setButtons(1,drv|0); m.frame(); }catch(e){
+      dead=true; fEl.innerHTML='<span style="color:#f66">引擎停止：'+e.message+
+        '（编译覆盖缺口，请把复现操作反馈给开发者）</span>'; return false; }
+    frames++; return true;
+  }
+  function render(){
+    const buf=m.video();
+    // PPU 缓冲是 0x00BBGGRR（高字节空）。putImageData 按 alpha 解释高字节，
+    // 必须补 0xFF000000，否则整帧透明=黑屏。
+    if(LITTLE){ const u=new Uint32Array(img.data.buffer);
+      for(let i=0;i<u.length;i++) u[i]=buf[i]|0xff000000; }
+    else{ const d=img.data;
+      for(let i=0,p=0;i<256*240;i++,p+=4){ const v=buf[i];
+        d[p]=v&255; d[p+1]=(v>>8)&255; d[p+2]=(v>>16)&255; d[p+3]=255; } }
+    ctx.putImageData(img,0,0);
+  }
   function loop(now){
     if(dead) return;
     requestAnimationFrame(loop);
-    acc+=now-last; last=now;
-    if(acc>250) acc=16.67;
-    while(acc>=16.667){
-      const drv=(typeof window.__drive==="function")?window.__drive(frames):bits;
-      try{ m.bus.setButtons(1,drv|0); m.frame(); }catch(e){
-        dead=true; fEl.innerHTML='<span style="color:#f66">引擎停止：'+e.message+
-          '（编译覆盖缺口，请把复现操作反馈给开发者）</span>'; return; }
-      frames++;
-      acc-=16.667;
-      const buf=m.video(); const d=img.data;
-      for(let i=0,p=0;i<256*240;i++,p+=4){ const v=buf[i]; d[p]=v&255; d[p+1]=(v>>8)&255; d[p+2]=(v>>16)&255; d[p+3]=255; }
-      ctx.putImageData(img,0,0);
-      fEl.textContent=frames;
-      if(now-fpsT>1000){ fpsEl.textContent=Math.round(frames*1000/(now-fpsT)); fpsT=now; }
+    let dt=now-last; last=now;
+    if(dt>200) acc=FRAME_MS;                     // 切后台/长挂起：丢积压，不补历史
+    else acc+=dt;
+    let n=0;
+    while(acc>=FRAME_MS){
+      if(n>=MAX_CATCHUP){ acc=0; break; }        // 丢积压：保证不快进
+      if(!step()) return;
+      acc-=FRAME_MS; n++;
     }
+    render();                                    // 每个 rAF 只画一次
+    fEl.textContent=frames;
+    fpsFrames+=n;
+    if(now-fpsT>=1000){
+      const secs=(now-fpsT)/1000;
+      const hz=fpsFrames/secs;
+      fpsFrames=0; fpsT=now;
+      // 长期节律：逻辑帧数 ÷ 墙钟，与硬件 60.0988Hz 比
+      const longHz=frames/((now-paceT)/1000);
+      const err=(longHz/60.0988-1)*100;
+      fpsEl.textContent=hz.toFixed(1)+" ("+(err>=0?"+":"")+err.toFixed(2)+"%)";
+    }
+    window.__pace={frames,hzWall:frames/((now-paceT)/1000),target:60.0988};
   }
   requestAnimationFrame(t=>{ last=t; requestAnimationFrame(loop); });
 })();
