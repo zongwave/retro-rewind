@@ -88,15 +88,32 @@ const oam_hide_partial_d828 = {
   doc: "OAM 部分隐藏：X=$04A7，X==4 或 0→RTS，$0200,X=#$F0 步长 4 下扫；$D826 stx $04 属 R4 清屏常数复用(PC 不执行)。入口=未证宿主 JSR@phys$1950d(五带 0 转移，静态站点证据式)。",
 };
 
+const record_emit_c596 = {
+  name: "record_emit_c596",
+  entryPhys: 0x1c596,
+  spans: [[0x1c596, 0x1c5e7], [0x1c5f7, 0x1c5f8]],
+  doc: "记录发射器($05B1 游标→$04B1 记录区 5 字节项流)：$05B1 bmi→RTS；"
+      + "LDA #$30 JSR 未证 $E2E6(b62 $1e2xx 族透明注记) BCS→RTS；$29:$2A=#$C023"
+      + "(游标≥$40 则改写 hi=#$2B)；$29+=游标&$3F 带进位入 $2A；发射 $04B1,X←"
+      + "{lo,hi,#$00,#$20,$05BD,Y 游标字节}，X 递增经已证 oam_scan_wrap_c5e7 span"
+      + "(其当年\u201c出 span\u201d的环首 $C5E1 即本 span，勘正其 doc 目标应作 $C5E1——"
+      + "bne $1c5ec-13)；Y 扫满 &$1F 回绕后 sty $05B1/stx $05BC，jmp $C596 自回环"
+      + "(在已证 span 内)。入口=已证 frame_service_c14e span 内 JSR@phys$1c158 + "
+      + "已证 recordbuf_drain_f480 span 内 JSR@phys$1f493——tape_fuzz 实测 1115×/3×，"
+      + "已证 stub jmp 70×；long 带 0 命中)。",
+};
+
 module.exports = makeDomain("sprites",
   [hide_all_sprites, stage_sprite_records, mirror_sort_oam_y,
    oam_scan_wrap_c5e7,
-   sprite_stream_service_d6d0, sprite_seq_reload_d741, oam_hide_partial_d828],
+   sprite_stream_service_d6d0, sprite_seq_reload_d741, oam_hide_partial_d828,
+   record_emit_c596],
   {
     0x1d83e: makeShell(()=>S.gen[0x1d83e], 0x1d83e, hide_all_sprites.spans, "__idio_d83e"),
     0x1ea4d: makeShell(()=>S.gen[0x1ea4d], 0x1ea4d, stage_sprite_records.spans, "__idio_ea4d"),
     0x1d0b7: makeShell(()=>S.gen[0x1d0b7], 0x1d0b7, mirror_sort_oam_y.spans, "__idio_d0b7"),
     0x1c5e7: makeShell(()=>S.gen[0x1c5e7], 0x1c5e7, oam_scan_wrap_c5e7.spans, "__idio_c5e7"),
+    0x1c596: makeShell(()=>S.gen[0x1c596], 0x1c596, record_emit_c596.spans, "__idio_c596"),
     0x1d6d0: makeShell(()=>S.gen[0x1d6d0], 0x1d6d0, sprite_stream_service_d6d0.spans, "__idio_d6d0"),
     0x1d741: makeShell(()=>S.gen[0x1d741], 0x1d741, sprite_seq_reload_d741.spans, "__idio_d741"),
     0x1d828: makeShell(()=>S.gen[0x1d828], 0x1d828, oam_hide_partial_d828.spans, "__idio_d828"),

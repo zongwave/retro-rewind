@@ -718356,6 +718356,19 @@ const behave10_pos_compare_b18d = {
 //    $85A6-$85AA(5B 50 A0 C0 C0 50，读 $8580)；岛 $8558-$855F(8B，已证
 //    mode_gate_8507 在 $852C LDA $8558,Y 读)。blocks.json 旧账 LB40B/L855B
 //    两已在三十一/三十二批划账，本批不重复计。
+const slot_classify_b2dd = {
+  name: "slot_classify_b2dd",
+  entryPhys: 0x132dd,
+  spans: [[0x132dd, 0x13364]],
+  doc: "槽状态分类置位(X=槽号)：$044C,X 负→RTS；t=($6A,x&$70)>>4，t∈{3,5}→RTS，"
+      + "否则 $1A=t；$19=4 起扫 $003C,Y 找高位为 0 之空槽(Y≤5，扫满→RTS)；"
+      + "($6A,x&$70)≠0 支：dec $1A，$0448,X=($1A|$80)&$7F，$00BF,Y=TBL-$B364[$1A]，"
+      + "$003C,Y=#$82；($6A,x&$70)==0 支：$00BF,Y=($C1,X==#$0C?#$1C:#$19)，"
+      + "$003C,Y=#$82；共同尾 $044C,X=$1A|$80、$0043,Y=#$7F、$004A,Y|=#$20、RTS。"
+      + "入口=已证 cam_dist_gate_a597 span 内 JSR@phys$125cb(唯一静态站点)；"
+      + "TBL-$B364 6B 紧随本例程 rts 后(已证 pair_ready_gate_b36a 之前)。",
+};
+
 const pair_ready_gate_b36a = {
   name: "pair_ready_gate_b36a",
   entryPhys: 0x1336a,
@@ -718815,7 +718828,7 @@ module.exports = makeDomain("entities",
    sub_clear_b03d, sub_countdown_b042, sub_pflag_c0_b051, sub_ptype19_b05e, sub_geom_band_b075,
    behave6_typegate_stream_b0b5, behave7_loader_flip_b0fe, behav_latch_release_b116, behav_typestream_load_b126,
    behave8_flip_rearm_b13c, rts_lander_b18c, behave10_pos_compare_b18d,
-   pair_ready_gate_b36a, pair_slot_scan_b38f, pair_relay_b432, pair_relay_alt_b44c,
+   pair_ready_gate_b36a, slot_classify_b2dd, pair_slot_scan_b38f, pair_relay_b432, pair_relay_alt_b44c,
    pair_relay_tail_b478, cooldown_reload_b506, type4_offset_gate_8560,
    pair_measure_setup_b54a, class_adjust_sub_b653, pair_advance_gate_b697, pair_dist_gate_b6ae,
    pair_conflict_gate_b6cc, engage_state_net_b716, timer_pair_gate_b83c, prop_anchor_setup_bec7,
@@ -719027,6 +719040,7 @@ module.exports = makeDomain("entities",
     0x1318c: makeShell(()=>D.gen[0x1318c], 0x1318c, rts_lander_b18c.spans, "__idio_318c"),
     0x1318d: makeShell(()=>D.gen[0x1318d], 0x1318d, behave10_pos_compare_b18d.spans, "__idio_318d"),
     0x1336a: makeShell(()=>D.gen[0x1336a], 0x1336a, pair_ready_gate_b36a.spans, "__idio_336a"),
+    0x132dd: makeShell(()=>D.gen[0x132dd], 0x132dd, slot_classify_b2dd.spans, "__idio_32dd"),
     0x1338f: makeShell(()=>D.gen[0x1338f], 0x1338f, pair_slot_scan_b38f.spans, "__idio_338f"),
     0x13432: makeShell(()=>D.gen[0x13432], 0x13432, pair_relay_b432.spans, "__idio_3432"),
     0x1344c: makeShell(()=>D.gen[0x1344c], 0x1344c, pair_relay_alt_b44c.spans, "__idio_344c"),
@@ -719465,15 +719479,32 @@ const oam_hide_partial_d828 = {
   doc: "OAM 部分隐藏：X=$04A7，X==4 或 0→RTS，$0200,X=#$F0 步长 4 下扫；$D826 stx $04 属 R4 清屏常数复用(PC 不执行)。入口=未证宿主 JSR@phys$1950d(五带 0 转移，静态站点证据式)。",
 };
 
+const record_emit_c596 = {
+  name: "record_emit_c596",
+  entryPhys: 0x1c596,
+  spans: [[0x1c596, 0x1c5e7], [0x1c5f7, 0x1c5f8]],
+  doc: "记录发射器($05B1 游标→$04B1 记录区 5 字节项流)：$05B1 bmi→RTS；"
+      + "LDA #$30 JSR 未证 $E2E6(b62 $1e2xx 族透明注记) BCS→RTS；$29:$2A=#$C023"
+      + "(游标≥$40 则改写 hi=#$2B)；$29+=游标&$3F 带进位入 $2A；发射 $04B1,X←"
+      + "{lo,hi,#$00,#$20,$05BD,Y 游标字节}，X 递增经已证 oam_scan_wrap_c5e7 span"
+      + "(其当年\u201c出 span\u201d的环首 $C5E1 即本 span，勘正其 doc 目标应作 $C5E1——"
+      + "bne $1c5ec-13)；Y 扫满 &$1F 回绕后 sty $05B1/stx $05BC，jmp $C596 自回环"
+      + "(在已证 span 内)。入口=已证 frame_service_c14e span 内 JSR@phys$1c158 + "
+      + "已证 recordbuf_drain_f480 span 内 JSR@phys$1f493(双静态站点；long/fzl 带"
+      + " 0 命中=冷径，五带 0px 兜底)。",
+};
+
 module.exports = makeDomain("sprites",
   [hide_all_sprites, stage_sprite_records, mirror_sort_oam_y,
    oam_scan_wrap_c5e7,
-   sprite_stream_service_d6d0, sprite_seq_reload_d741, oam_hide_partial_d828],
+   sprite_stream_service_d6d0, sprite_seq_reload_d741, oam_hide_partial_d828,
+   record_emit_c596],
   {
     0x1d83e: makeShell(()=>S.gen[0x1d83e], 0x1d83e, hide_all_sprites.spans, "__idio_d83e"),
     0x1ea4d: makeShell(()=>S.gen[0x1ea4d], 0x1ea4d, stage_sprite_records.spans, "__idio_ea4d"),
     0x1d0b7: makeShell(()=>S.gen[0x1d0b7], 0x1d0b7, mirror_sort_oam_y.spans, "__idio_d0b7"),
     0x1c5e7: makeShell(()=>S.gen[0x1c5e7], 0x1c5e7, oam_scan_wrap_c5e7.spans, "__idio_c5e7"),
+    0x1c596: makeShell(()=>S.gen[0x1c596], 0x1c596, record_emit_c596.spans, "__idio_c596"),
     0x1d6d0: makeShell(()=>S.gen[0x1d6d0], 0x1d6d0, sprite_stream_service_d6d0.spans, "__idio_d6d0"),
     0x1d741: makeShell(()=>S.gen[0x1d741], 0x1d741, sprite_seq_reload_d741.spans, "__idio_d741"),
     0x1d828: makeShell(()=>S.gen[0x1d828], 0x1d828, oam_hide_partial_d828.spans, "__idio_d828"),
