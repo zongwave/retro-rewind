@@ -18,7 +18,9 @@
 
 ## 怎么玩
 
-打开 `index.html`（需任意静态服务器；仓库根目录 `./serve.sh start` 后访问
+**在线试玩：** https://zongwave.github.io/retro-rewind/sabotage_js/
+
+本地运行：打开 `index.html`（需任意静态服务器；仓库根目录 `./serve.sh start` 后访问
 `/sabotage_js/index.html`）。
 
 | 操作 | 功能 |

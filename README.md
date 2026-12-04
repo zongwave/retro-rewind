@@ -40,7 +40,7 @@ ROM 抽出的表，随源码入库。方法论（机器级重建、语义模式�
   <a href="doubledragon_js/"><img src="docs/games/dd2.png" width="480" alt="双截龙 II JS 复刻实际运行截图"></a>
 </div>
 
-**[▶ 进入游戏](doubledragon_js/)** ｜ [项目 README](doubledragon_js/README.md)
+**[▶ 在线试玩](https://zongwave.github.io/retro-rewind/doubledragon_js/)** ｜ [项目 README](doubledragon_js/README.md)
 
 - 运行时零 ROM：游戏逻辑全部为重写 JS；美术/数据构建期抽为 JS 表随仓库入库。
 - 自研 6502/Bus/2C02/APU/MMC3 验证环境，与 jsnes 跑原 ROM 逐帧比较 CPU/内存/Mapper/PPU/APU 状态与帧缓冲，**0px** 差异。
@@ -53,7 +53,7 @@ ROM 抽出的表，随源码入库。方法论（机器级重建、语义模式�
   <a href="sabotage_js/"><img src="docs/games/sabotage.png" width="480" alt="Sabotage JS 复刻实际运行截图"></a>
 </div>
 
-**[▶ 进入游戏](sabotage_js/)** ｜ [项目 README](sabotage_js/README.md)
+**[▶ 在线试玩](https://zongwave.github.io/retro-rewind/sabotage_js/)** ｜ [项目 README](sabotage_js/README.md)
 
 - 运行时零 ROM：3,163 条 6502 指令在构建期编译成 JS，数据表另抽；页面不加载、不执行任何 ROM 字节。
 - 编译模式把 48 段程序区（6,796 字节）在 RAM 中抹成 `0xFF`，20,000 帧 fuzz 输入带仍与 apple2js 跑原镜像**逐帧 0 mismatch**。
