@@ -102,8 +102,33 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
   分支，槽1=不响应端口2 的 AI 实体=原版行为，P2 轨在 frames2 附加字段) 全长验证中。
   文档 /tmp/v60/sweep/tape_*.md。勘正入库：**本作无 Start 暂停菜单**；死亡屏按 Start=冻结
   毒键，只有 A 走 0x3→0x1→0x0 阶梯。
-- Copernicus 武器取证线在跑：台账确认武器例程从未被证明（真实增量）；probe 通道
-  已通报 b111a 修复，等 probe2 新热集→survey 定名。
+- Copernicus 武器取证线（已结案，报告 /tmp/v60/weapon_findings.md）：L0 武器带从未拾取
+  到武器（stage1 前半无持久道具实体）⇒ 武器带 vs 21 基线新热 0（负结论）。产 5 个
+  CANDIDATE（item_anchor_loader/obj_anim_retire_8ab5/atk_cmd_ring_8824/
+  act_gate_e2c0_822d/item_spawn_81_82），均**未过闸门不入台账**。拾取判据两半已证
+  （在场=$3C,x bit7∧类0xA0∧$C1,x∈{0x81,0x82}；离场=AND#$7F），"持握"字节未实证
+  （候选 $044a,x/$45,x）。缺口=一段"走到物品旁按 A"的定向 tape（反应式 bot 进不了道具区）。
+  教训入库：取证 tape 与复放必须同工作树快照闭环（跨日复放会因主线推进漂移失效）。
+
+### b112（2026-12-05）真·墙 bug 修复 = applyIdioms 二次 boot 污染 shell gen
+- **定性**：idiom 配置专属活锁（bot_wall4 确定性复现：tape_wall4_prefix，reset@26278 后
+  f29158 frame() 永不返回；no-idiom 同带 PASS）。根因=`enableCompiled` 的编译表 M 来自
+  **module-cache 共享**，同进程第二次 boot（reset-tape/bot 软锁重启）时 applyIdioms 把
+  首轮装好的 shell 当"原件"存回 mod.gen（901/901 全污染，静态实证）；首轮从未被调用的
+  shell 在次轮 memo 落 tainted gen→`gen(c)`=shell 自身 busy 秒回→护栏 65536 空转→pc 冻结。
+  卡死 pc=$9518 恰为例程 **state52_release_9518**(entryPhys 0x19518) 的入口——reset 后
+  stage-init 首次进入即卡。与 b111a 是两个独立 bug（b111a=ROM buffer 抹零；本批=shell 污染），
+  巧合同址纯属同一 code 区（$9516 JSR 链附近）。
+- **修复**：shell 打 `__idioShell` 标记；原件挂 `fn.__idioOrig` 随迁，二次 boot/重入 dup-entry
+  （同入口两 mod：0x148dd、0x1d9b9）都从旧 shell 取回真原件。页面路径不受影响
+  （index.html 每次加载只 machineCompiled() 一次；游戏内重开=6502 软复位不经 applyIdioms），
+  但重建 bundle 随交付（防御未来同上下文重建机）。
+- **验证全绿**：快闸 2882f（含原卡死帧）PASS；**全闸 tape_wall4_prefix 29160f state 级 PASS**；
+  routine_equiv 131072×4+IDIOM GATE 3571 全对；bench cyc **74451260**（旧 bench 口径，
+  与 HANDOFF 一致；cyc_sentinel 口径 74451263）；五带 {play1|script|fuzz|long|fuzz_long}
+  --compiled --idiom 全 PASS；bundle 重建+双跑 3000f 确定性 PASS。
+- **教训入库**：凡"编译表/idiom 表"经 require 缓存跨机器实例共享，任何"保存原件"动作必须
+  幂等防重入；多 boot 进程=一类必测场景（reset-tape 已覆盖输入通道，本次补 shell gen 通道）。
 
 ## 2. 批次速览（1-59 一行一批，详情见 git log 逐批 commit；60 批起留正文）
 1(2/1 试点 entities)→2(12/6 timing 66% 指令流；makeShell 特化闭包)→3(16/7 +input)→4(19/7 +玩家调度/排序派发/长除)→5(23/7 +脚本主环 $877B)→6(25/9 新域 ppu+camera，区段聚合法)→7(27/9 +$869F/$B276)→8(31/10 新域 conditions；**phys 镜像警告**：同逻辑址多 bank 各一体)→9(36/11 新域 interrupts)→10(57/12 新域 attrstream 整区连续分区)→11(69/13 新域 cmdstream $E867 族整收)→12(73/13 +$B35A 族)→13(91/13 $FCxx 包装+ppu 助手)→14(97/13 +$AD00 调度主环)→15(102/13 +$DFAD 钳位族，带内跳入切界)→16(117/13 首例双 span $D9F3)→17(121/13 +$8852 节拍)→18(130/13 +$9DBB 定点乘 JMPI)→19(134/13 帧弹栈族)→20(159/14 新域 hudstream 25；survey.js/hotreg；93.80%)→21(171/15 新域 recordbuf；ledger_audit 四象限；94.68%)→22(183/15 热榜 top15 清)→23(199/16 新域 scenemode)→24(207/16 **span 冲突口径定型**：同入口重复→撤新延尾、吞已证→缩界让位；基线=3 历史 mirror)→25(216/16 E 标签中段入口先例 $8958)→26(239/16 bank6 槽定位家族 21 连收)→27(247/16 **主帧循环 $ED88**；**JMPI 语义**=手工 PHA 压返回对 PCL 先、far RTS 弹栈+1 落边界→$8081/$8825 收编)。

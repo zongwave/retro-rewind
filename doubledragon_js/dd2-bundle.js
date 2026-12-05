@@ -1785,7 +1785,16 @@ class Machine {
       for(const rt of mod.routines){
         const fn=mod.functions&&mod.functions[rt.entryPhys];
         if(!fn) throw new Error("idiom 缺少入口函数 phys$"+rt.entryPhys.toString(16));
-        if(mod.gen) mod.gen[rt.entryPhys]=M[rt.entryPhys];   // 保存原件供重入回退
+        // 保存原件供重入回退。M 是 module-cache 共享表：同进程第二次 boot
+        // （reset-tape/bot 软锁重启）时 M[entry] 已是首轮装的 shell，无条件覆盖
+        // 会把 shell 自己当"原件"存进 mod.gen——该 shell 若首轮 memo 未落，
+        // 次轮 memo 即 tainted gen→busy 秒回→护栏空转→pc 冻结活锁
+        // (12-05 实锤：墙带 reset@26278 后 f29158)。原件改挂 shell.__idioOrig
+        // 随迁：dup-entry（同入口两个 mod）与二次 boot 都从旧 shell 取回真原件。
+        const cur=M[rt.entryPhys];
+        const orig=(cur&&cur.__idioShell)?cur.__idioOrig:cur;
+        if(mod.gen&&orig) mod.gen[rt.entryPhys]=orig;
+        if(orig) fn.__idioOrig=orig;
         M[rt.entryPhys]=fn;
         if(pb) for(const [a,b] of rt.spans) pb.fill(1,a,Math.min(b,pb.length));
         names.push(rt.name+"@$"+rt.entryPhys.toString(16)); n++;
@@ -716018,7 +716027,7 @@ function makeShell(genGetter, entry, spans, flag){
   const busy=new Int8Array(1);   // 重入位：不写 cpu 对象，避免 map 演化
   if(spans.length===1){
     const lo=spans[0][0], hi=spans[0][1];
-    return function shell(c){
+    const shell=function shell(c){
       if(busy[0]) return;
       busy[0]=1;
       try{
@@ -716034,8 +716043,10 @@ function makeShell(genGetter, entry, spans, flag){
         return;
       } finally { busy[0]=0; }
     };
+    shell.__idioShell=1;
+    return shell;
   }
-  return function shell_multi(c){
+  const shellMulti=function shell_multi(c){
     if(busy[0]) return;
     busy[0]=1;
     try{
@@ -716051,6 +716062,8 @@ function makeShell(genGetter, entry, spans, flag){
       return;
     } finally { busy[0]=0; }
   };
+  shellMulti.__idioShell=1;
+  return shellMulti;
 }
 
 // 组装一个域模块：把 routines 元数据与入口函数装订，gen 由 applyIdioms 注入。

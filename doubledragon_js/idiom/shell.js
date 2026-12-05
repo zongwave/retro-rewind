@@ -27,7 +27,7 @@ function makeShell(genGetter, entry, spans, flag){
   const busy=new Int8Array(1);   // 重入位：不写 cpu 对象，避免 map 演化
   if(spans.length===1){
     const lo=spans[0][0], hi=spans[0][1];
-    return function shell(c){
+    const shell=function shell(c){
       if(busy[0]) return;
       busy[0]=1;
       try{
@@ -43,8 +43,10 @@ function makeShell(genGetter, entry, spans, flag){
         return;
       } finally { busy[0]=0; }
     };
+    shell.__idioShell=1;
+    return shell;
   }
-  return function shell_multi(c){
+  const shellMulti=function shell_multi(c){
     if(busy[0]) return;
     busy[0]=1;
     try{
@@ -60,6 +62,8 @@ function makeShell(genGetter, entry, spans, flag){
       return;
     } finally { busy[0]=0; }
   };
+  shellMulti.__idioShell=1;
+  return shellMulti;
 }
 
 // 组装一个域模块：把 routines 元数据与入口函数装订，gen 由 applyIdioms 注入。
