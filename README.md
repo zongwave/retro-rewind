@@ -27,7 +27,7 @@ ROM 抽出的表，随源码入库。方法论（机器级重建、语义模式�
 
 | 项目 | 原始证据 | Golden Oracle | 目标 |
 |---|---|---|---|
-| 双截龙 II（NES） | 完整 ROM | jsnes，逐帧 0px | 机器级→语义级重构（主案例，**可玩**） |
+| 双截龙 II（NES） | 完整 ROM | jsnes，逐帧 0px | 机器级→语义级重构（主案例） |
 | Sabotage（Apple II, 1981） | 完整软件+全量注释反汇编 | apple2js，逐帧 0 mismatch | Apple II → JS 重构 |
 | Swashbuckler（Apple II） | 半破磁盘转储 | 无 | 证据驱动的玩法重建 |
 
