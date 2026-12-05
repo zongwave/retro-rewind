@@ -2,12 +2,12 @@
 
 本文件由 `workshop/tools/gen_routine_doc.js` 从语义模式层注册表生成。
 共 **49** 个命名例程 / 13 个域；地址为 6502 地址，
-其中 **3** 个已用手写语义实现（`JS`），其余为 span 壳（`span`）。
+其中 **7** 个已用手写语义实现（`JS`），其余为 span 壳（`span`）。
 区间为 `[entry, end)`。每个例程都以编译版逐帧差分为验收，20,000 帧 0 mismatch。
 
 | 地址 | 结束 | 域 | 例程 | 实现 | 作用 |
 |---|---|---|---|---|---|
-| `$4000` | `$400E` | init | `cold_init` | span | Clear score/high-score and fall into warm init. |
+| `$4000` | `$400E` | init | `cold_init` | JS | Clear score/high-score and fall into warm init (hand-written JS). |
 | `$400E` | `$4044` | init | `warm_init` | span | Update high score, clear text, delay and wait for start key. |
 | `$40B4` | `$40DD` | mainloop | `main_loop` | span | Frame entry: difficulty/bomb delay dispatch into LateEntry. |
 | `$40DD` | `$4207` | mainloop | `late_entry` | span | Per-frame game update, input, gun angle and explosion timer. |
@@ -19,11 +19,11 @@
 | `$454D` | `$4571` | para | `drop_para` | span | Allocate a para slot at the chosen ground column. |
 | `$4624` | `$469D` | gun | `redraw_gun` | span | XOR-erase old gun sprite and draw the new angle's sprite. |
 | `$4ABE` | `$4BC3` | para | `update_paras` | span | Advance parachutes, handle landing/collateral, erase old sprites. |
-| `$4BC3` | `$4BCB` | para | `delay_168` | span | Short busy-wait used around para drawing. |
+| `$4BC3` | `$4BCB` | para | `delay_168` | JS | Short busy-wait used around para drawing (hand-written JS). |
 | `$4BCB` | `$4C32` | para | `draw_para_no_chute` | span | Draw a falling paratrooper without a chute. |
 | `$4C32` | `$4CE6` | para | `draw_para_body` | span | Draw chute/body and test the four body quadrants. |
 | `$4CE6` | `$4D36` | para | `check_fall_hit` | span | Collision test for a falling para against the gun/ground. |
-| `$4D36` | `$4D4A` | para | `explode_para` | span | Turn a hit para into shrapnel and score. |
+| `$4D36` | `$4D4A` | para | `explode_para` | JS | Turn a hit para into shrapnel and score (hand-written JS). |
 | `$510E` | `$526C` | shrapnel | `add_shrapnel` | span | Allocate shrapnel fragments with velocity/color from a type. |
 | `$52EE` | `$5420` | shrapnel | `update_shrapnel` | span | Move/erase shrapnel, test ground and entity collisions. |
 | `$5420` | `$5491` | shrapnel | `draw_shrap_frag` | span | XOR draw one shrapnel fragment and handle collision bits. |
@@ -47,7 +47,7 @@
 | `$69D6` | `$6A87` | bomb | `update_bombs` | span | Move bombs, erase old sprites, detect ground/gun impact. |
 | `$6A87` | `$6B1D` | bomb | `draw_bomb` | span | XOR draw bomb bitmap and test shell collisions. |
 | `$6B1D` | `$6B2F` | bomb | `bomb_shot_fx` | span | Bomb destruction shrapnel, sound and score. |
-| `$6B2F` | `$6B49` | bomb | `add_bomb_shrapnel` | span | Spawn bomb debris at the bomb position. |
+| `$6B2F` | `$6B49` | bomb | `add_bomb_shrapnel` | JS | Spawn bomb debris at the bomb position (hand-written JS). |
 | `$6C06` | `$6C31` | sound | `explode_gun` | span | Reset gun angle, erase base once, spawn explosion shrapnel. |
 | `$6C31` | `$6C5B` | sound | `draw_gun_base` | span | XOR the static gun-base bitmap. |
 | `$6C5C` | `$6CD5` | sound | `make_sounds` | span | Advance sound event and toggle speaker with per-event delay. |
