@@ -158,6 +158,16 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
   ⇒ 过关链全程已被 901 例程覆盖，0 新欠账线索。价值=配方打通 Stage2+ 合法注入通道，
   后续 bot 长带（过关后再打）是 level2+ 引擎活代码取证的正路。
 
+### 在跑（b113a 后）
+- **Russell**：b114 静态批产料（/tmp/v60/b114_material.md）。复用 b113 三通道管线，
+  热基线扩 30 bins（+hm_advance）。主会话复核脚本已就位：
+  `python3 /tmp/v60/b114_review/review_main.py <material>`（[2] 撞车对**含 b113 行**的
+  现账本须 0；hist bins=30；prg.bin 复用 b113_review/）。
+- **Ohm**：过关配方 Stage2+ bot 长带（/tmp/v60/b115/：tape_advL{2,3}.json +
+  hm_advL*.bin + report.md）。验收=逐带 xcheck PASS(state)+新热冷块清单（30-bin 基线差分）。
+- ledger_audit 30-bin 四象限快照：执行未证 **0**；冷未证 1582（=snapshot 口径，未扣
+  ledger STATIC-DATA 划账）。
+
 ## 2. 批次速览（1-59 一行一批，详情见 git log 逐批 commit；60 批起留正文）
 1(2/1 试点 entities)→2(12/6 timing 66% 指令流；makeShell 特化闭包)→3(16/7 +input)→4(19/7 +玩家调度/排序派发/长除)→5(23/7 +脚本主环 $877B)→6(25/9 新域 ppu+camera，区段聚合法)→7(27/9 +$869F/$B276)→8(31/10 新域 conditions；**phys 镜像警告**：同逻辑址多 bank 各一体)→9(36/11 新域 interrupts)→10(57/12 新域 attrstream 整区连续分区)→11(69/13 新域 cmdstream $E867 族整收)→12(73/13 +$B35A 族)→13(91/13 $FCxx 包装+ppu 助手)→14(97/13 +$AD00 调度主环)→15(102/13 +$DFAD 钳位族，带内跳入切界)→16(117/13 首例双 span $D9F3)→17(121/13 +$8852 节拍)→18(130/13 +$9DBB 定点乘 JMPI)→19(134/13 帧弹栈族)→20(159/14 新域 hudstream 25；survey.js/hotreg；93.80%)→21(171/15 新域 recordbuf；ledger_audit 四象限；94.68%)→22(183/15 热榜 top15 清)→23(199/16 新域 scenemode)→24(207/16 **span 冲突口径定型**：同入口重复→撤新延尾、吞已证→缩界让位；基线=3 历史 mirror)→25(216/16 E 标签中段入口先例 $8958)→26(239/16 bank6 槽定位家族 21 连收)→27(247/16 **主帧循环 $ED88**；**JMPI 语义**=手工 PHA 压返回对 PCL 先、far RTS 弹栈+1 落边界→$8081/$8825 收编)。
 
