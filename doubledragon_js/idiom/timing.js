@@ -130,6 +130,17 @@ const hud_attract_service_a55c = {
        "回环≤2 次)else RTS。表(含 $A6C0 $60 终止项)独立 STATIC-DATA。入口=已证 frame_" +
        "flag_latch_a530 span 内 bmi 站 $A536(ev3，doc 预告出界支转正)。cold。",
 };
+
+// $A6C0（b116b）：单 RTS。双入口——(1) 已证 hud_attract_service_a55c span 内
+// beq 站 $A6BB(mode==#$01 直返支，span 覆盖派发无缝接力，rts_lander_82f4 先例)；
+// (2) far-RTS 弹栈落点(b115 advL3 实测 567 次)。$60 字节同时是 TBL-1A6C0 勘正后
+// 窗($1a6c2 起)的前邻——勘正时已剔出窗，本批以执行实证转正。
+const rts_lander_a6c0 = {
+  name: "rts_lander_a6c0",
+  entryPhys: 0x1a6c0,
+  spans: [[0x1a6c0, 0x1a6c1]],
+  doc: "单 RTS 落点：attract 服务 beq 直返支 $A6BB + far-RTS 弹栈落点(advL3 567 次)。",
+};
 // —— 第三十八批（2026-12-02）：$FE7B 两阶段校准延时 ——
 // $FE7B（JSR 点 $F08C/$F2D8）：A→$13；主环 $FE7D：$13&$F0 为零则转尾，否则 Y=#$FA
 //   连 JSR $FE6D（已证 delay_calibrated）4 次后 $13−#$10 回环 $FE7D。
@@ -196,7 +207,7 @@ const delay_dec_scan_dead_fe1f = {
 
 module.exports = makeDomain("timing",
   [wait_frame_ge1, wait_frame_ge2, delay_x_nop, delay_x_dex, wait_frame_ge1_ret, delay_calibrated,
-   wait_flag_f1_set, frame_tick_gate_ede9, main_frame_loop_ed88, pad_up_flip_eee4, frame_flag_latch_a530, hud_attract_service_a55c, calibrated_wait_fe7b,
+   wait_flag_f1_set, frame_tick_gate_ede9, main_frame_loop_ed88, pad_up_flip_eee4, frame_flag_latch_a530, hud_attract_service_a55c, rts_lander_a6c0, calibrated_wait_fe7b,
    frame_phase_service_d039, nmi_handshake_eeca, delay_58_ef19, delay_dec_scan_dead_fe1f],
   {
     0x1efd2: makeShell(()=>T.gen[0x1efd2], 0x1efd2, wait_frame_ge1.spans, "__idio_efd2"),
@@ -211,6 +222,7 @@ module.exports = makeDomain("timing",
     0x1eee4: makeShell(()=>T.gen[0x1eee4], 0x1eee4, pad_up_flip_eee4.spans, "__idio_eee4"),
     0x1a530: makeShell(()=>T.gen[0x1a530], 0x1a530, frame_flag_latch_a530.spans, "__idio_a530"),
     0x1a55c: makeShell(()=>T.gen[0x1a55c], 0x1a55c, hud_attract_service_a55c.spans, "__idio_a55c"),
+    0x1a6c0: makeShell(()=>T.gen[0x1a6c0], 0x1a6c0, rts_lander_a6c0.spans, "__idio_a6c0"),
     0x1fe7b: makeShell(()=>T.gen[0x1fe7b], 0x1fe7b, calibrated_wait_fe7b.spans, "__idio_fe7b"),
     0x1d039: makeShell(()=>T.gen[0x1d039], 0x1d039, frame_phase_service_d039.spans, "__idio_d039"),
     0x1eeca: makeShell(()=>T.gen[0x1eeca], 0x1eeca, nmi_handshake_eeca.spans, "__idio_eeca"),

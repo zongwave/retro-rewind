@@ -720115,6 +720115,17 @@ const hud_attract_service_a55c = {
        "回环≤2 次)else RTS。表(含 $A6C0 $60 终止项)独立 STATIC-DATA。入口=已证 frame_" +
        "flag_latch_a530 span 内 bmi 站 $A536(ev3，doc 预告出界支转正)。cold。",
 };
+
+// $A6C0（b116b）：单 RTS。双入口——(1) 已证 hud_attract_service_a55c span 内
+// beq 站 $A6BB(mode==#$01 直返支，span 覆盖派发无缝接力，rts_lander_82f4 先例)；
+// (2) far-RTS 弹栈落点(b115 advL3 实测 567 次)。$60 字节同时是 TBL-1A6C0 勘正后
+// 窗($1a6c2 起)的前邻——勘正时已剔出窗，本批以执行实证转正。
+const rts_lander_a6c0 = {
+  name: "rts_lander_a6c0",
+  entryPhys: 0x1a6c0,
+  spans: [[0x1a6c0, 0x1a6c1]],
+  doc: "单 RTS 落点：attract 服务 beq 直返支 $A6BB + far-RTS 弹栈落点(advL3 567 次)。",
+};
 // —— 第三十八批（2026-12-02）：$FE7B 两阶段校准延时 ——
 // $FE7B（JSR 点 $F08C/$F2D8）：A→$13；主环 $FE7D：$13&$F0 为零则转尾，否则 Y=#$FA
 //   连 JSR $FE6D（已证 delay_calibrated）4 次后 $13−#$10 回环 $FE7D。
@@ -720181,7 +720192,7 @@ const delay_dec_scan_dead_fe1f = {
 
 module.exports = makeDomain("timing",
   [wait_frame_ge1, wait_frame_ge2, delay_x_nop, delay_x_dex, wait_frame_ge1_ret, delay_calibrated,
-   wait_flag_f1_set, frame_tick_gate_ede9, main_frame_loop_ed88, pad_up_flip_eee4, frame_flag_latch_a530, hud_attract_service_a55c, calibrated_wait_fe7b,
+   wait_flag_f1_set, frame_tick_gate_ede9, main_frame_loop_ed88, pad_up_flip_eee4, frame_flag_latch_a530, hud_attract_service_a55c, rts_lander_a6c0, calibrated_wait_fe7b,
    frame_phase_service_d039, nmi_handshake_eeca, delay_58_ef19, delay_dec_scan_dead_fe1f],
   {
     0x1efd2: makeShell(()=>T.gen[0x1efd2], 0x1efd2, wait_frame_ge1.spans, "__idio_efd2"),
@@ -720196,6 +720207,7 @@ module.exports = makeDomain("timing",
     0x1eee4: makeShell(()=>T.gen[0x1eee4], 0x1eee4, pad_up_flip_eee4.spans, "__idio_eee4"),
     0x1a530: makeShell(()=>T.gen[0x1a530], 0x1a530, frame_flag_latch_a530.spans, "__idio_a530"),
     0x1a55c: makeShell(()=>T.gen[0x1a55c], 0x1a55c, hud_attract_service_a55c.spans, "__idio_a55c"),
+    0x1a6c0: makeShell(()=>T.gen[0x1a6c0], 0x1a6c0, rts_lander_a6c0.spans, "__idio_a6c0"),
     0x1fe7b: makeShell(()=>T.gen[0x1fe7b], 0x1fe7b, calibrated_wait_fe7b.spans, "__idio_fe7b"),
     0x1d039: makeShell(()=>T.gen[0x1d039], 0x1d039, frame_phase_service_d039.spans, "__idio_d039"),
     0x1eeca: makeShell(()=>T.gen[0x1eeca], 0x1eeca, nmi_handshake_eeca.spans, "__idio_eeca"),
@@ -722799,7 +722811,7 @@ const xy_restore_bb46 = {
   spans: [[0x1bb46, 0x1bb4b]],
   doc: "PLA TAX PLA TAY RTS——场景 X/Y 现场共享恢复尾。",
 };
-// $BC14：JSR 入口（phys$1EDB1）。压 X/Y；$0422==2→JMP $BCDA（冷，出界）；
+// $BC14：JSR 入口（phys$1EDB1）。压 X/Y；$0422==2→JMP $BCDA（b116 已证 pause_door_bcda）；
 // 其余正文：$039C/$039D 清零、$BC31 环（$D1==1 且 $D0>=$F8 系判定）…
 // 36 批扩界：[1bc14,1bcc9)，出口=三支落 $BC0D（冷区派发）、两支+JMP 落已证
 // $BCC9 恢复尾。无 JSR（字节级核验）。
@@ -722820,7 +722832,7 @@ const xy_restore_bcc9 = {
 // $BD41：压 X/Y；$0422==9→出界 $BD9A；==6→JMP $BE12（冷）；其余正文：
 // $00F9 零且 $04A5&7+1 计 Y，$0653,x 五槽轮询放号（Y<9 环绕）；全占则
 // $BD80 清零环。36 批扩界：[1bd41,0x1bd8d)，出口=两支落已证 $BD8D 恢复尾。
-// 无 JSR（字节级核验）。$BD92 兄弟支 LDA#$12 后 JMP $BD8D 由派发接管。
+// 无 JSR（字节级核验）。$BD92 兄弟支=LDA#$12 后 JMP $BD8D，b116 转正 spawn_timer_arm_bd92（span 内 JMP 站派发）。
 const scene_gate_bd41 = {
   name: "scene_gate_bd41",
   entryPhys: 0x1bd41,
@@ -722833,6 +722845,37 @@ const xy_restore_bd8d = {
   entryPhys: 0x1bd8d,
   spans: [[0x1bd8d, 0x1bd92]],
   doc: "PLA TAX PLA TAY RTS——$BD80 清零环后共享恢复尾。",
+};
+// $BCDA（b116）：scene_gate_bc14 的 mode==2 出界支（$BC23 JMP，span 内 JMP 站
+// 覆盖派发直落）。热证=advL3/advL4 带（$1bcda 执行 15.8k instr）。门链：手柄
+// 锁存 $0034 & #$20 置→JMP 已证 $BCC9 尾；$0424 ∈ {#$08,#$81}→落穿 $BD1B；
+// $04A5>=$40→落穿 $BD1B；$039D==0→落穿 $BD1B；$039D==#$81→JMP $BCC9（已置不
+// 重复动作）；否则置备：$039D=#$81、$0480=#$83、$0481|=#$80、$039C=#$FF、
+// JSR $FC20(A=#$51 音效队列，已证)、JMP $BCC9。
+const pause_door_bcda = {
+  name: "pause_door_bcda",
+  entryPhys: 0x1bcda,
+  spans: [[0x1bcda, 0x1bd3e]],
+  doc: "mode2 出界门链：$34&#$20→$BCC9 尾；$0424∈{8,81}/$04A5>=$40/$039D==0 三支落穿 $BD1B；$039D==#$81 直达尾；置备臂 $039D=#$81+$0480/$0481/$039C 写+JSR $FC20(#$51)→尾。",
+};
+// $BD1B（b116）：$BCDA 门链落穿体（双入口：$BCE6/$BCEE/$BCF6 beq 站 + $BCF1
+// bcs 站，均在 pause_door_bcda span 内，覆盖派发无缝接力）。$039D==#$82→JMP
+// 已证 $BCC9；否则解除臂：$039D=#$82、$0480=#$83、$0481&=#$7F、JSR $FC20
+// (A=#$50)、$039C=#$00、JMP $BCC9。与 $BCDA 备/解臂成对（音 #\$51/#$50）。
+const pause_latch_bd1b = {
+  name: "pause_latch_bd1b",
+  entryPhys: 0x1bd1b,
+  spans: [[0x1bd1b, 0x1bd3e]],
+  doc: "$BCDA 落穿体：$039D==#$82→$BCC9 尾；否则 $039D=#$82、$0480=#$83、$0481&=#$7F、JSR $FC20(#$50)、$039C=0→尾。",
+};
+// $BD92（b116）：$0490=#$12 + JMP 已证 $BD8D 尾。被引=已证 scene_mode9_service_
+// bd9a span 内 JMP $BD92 站（span 内 JMP 站覆盖派发）；热证=advL3/advL4 带。
+// 与 span[0x1bd8d,0x1bd92) 共享尾相邻（JMP 站无缝接力）。
+const spawn_timer_arm_bd92 = {
+  name: "spawn_timer_arm_bd92",
+  entryPhys: 0x1bd92,
+  spans: [[0x1bd92, 0x1bd9a]],
+  doc: "$0490=#$12 后 JMP 已证 $BD8D 尾（mode9 挂位到限的定时重备支）。",
 };
 // $A1C8（bank4）：压 X/Y； → BEQ $A228（已证
 // slot_loop_restore_a228，压弹配对互证）；否则 JSR $A22D 续行（出 span）。
@@ -723218,6 +723261,7 @@ module.exports = makeDomain("scenemode",
    scene_mode3_service_b37f, scene_mode6_service_b5b9, scene_mode7_service_b7ff, scene_svc_countdown_b99d,
    pace_phase_gate_ac22, pace_sched_ac4e, scene_mode5_service_bbf2, pace_sched_tail_bb4f,
    scene_mode9_service_bd9a, scene_mode6_door_be12,
+   pause_door_bcda, pause_latch_bd1b, spawn_timer_arm_bd92,
    mode_flag_service_f367, dual_flag_flip_f39b, scene_init_seq_f3df, main_init_ed0d],
   {
     0x1ba70: makeShell(()=>SM.gen[0x1ba70], 0x1ba70, scene_gate_ba70.spans, "__idio_ba70"),
@@ -723258,6 +723302,9 @@ module.exports = makeDomain("scenemode",
     0x1bbf2: makeShell(()=>SM.gen[0x1bbf2], 0x1bbf2, scene_mode5_service_bbf2.spans, "__idio_1bbf2"),
     0x1bb4f: makeShell(()=>SM.gen[0x1bb4f], 0x1bb4f, pace_sched_tail_bb4f.spans, "__idio_1bb4f"),
     0x1bd9a: makeShell(()=>SM.gen[0x1bd9a], 0x1bd9a, scene_mode9_service_bd9a.spans, "__idio_1bd9a"),
+    0x1bcda: makeShell(()=>SM.gen[0x1bcda], 0x1bcda, pause_door_bcda.spans, "__idio_1bcda"),
+    0x1bd1b: makeShell(()=>SM.gen[0x1bd1b], 0x1bd1b, pause_latch_bd1b.spans, "__idio_1bd1b"),
+    0x1bd92: makeShell(()=>SM.gen[0x1bd92], 0x1bd92, spawn_timer_arm_bd92.spans, "__idio_1bd92"),
     0x1be12: makeShell(()=>SM.gen[0x1be12], 0x1be12, scene_mode6_door_be12.spans, "__idio_1be12"),
     0x1f367: makeShell(()=>SM.gen[0x1f367], 0x1f367, mode_flag_service_f367.spans, "__idio_f367"),
     0x1f39b: makeShell(()=>SM.gen[0x1f39b], 0x1f39b, dual_flag_flip_f39b.spans, "__idio_f39b"),

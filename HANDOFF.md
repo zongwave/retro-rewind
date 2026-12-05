@@ -15,7 +15,7 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
 ## 1. 现状（2026-12-05 b113 后）
-- **904 例程/19 域**，DEBT **2190**(b117 静态批 47 块后)（③通道累计划账 419 后；execun/cold 细分待下次 static_reach 刷新）。
+- **905 例程/19 域**，DEBT **2183**(b118 家族批后)（③通道累计划账 419 后；execun/cold 细分待下次 static_reach 刷新）。
   覆盖 h41（51 批后复测）并集 **99.19%**，单带 fz 97.65/scr 98.01/boot 99.36/lg 99.37/fzl 99.47——
   ①覆盖线 ≥99% 已过线并保持；未覆盖 426.3 万(h41)，其中 $FCE1 自旋 246.7 万永久否决 ⇒ 可达天花板 99.66%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
@@ -218,6 +218,23 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
 - 产料证据：workshop/translated/claim_proposals_b117.md（放弃 98 项点名+两条机器化巧合规则
   dup-word-run/rep-byte-artifact）。
 
+### b116b（2026-12-05）例程批续：$A6C0 单 RTS 落点转正，DEBT 2190→2189；exec_unproven 清零
+- b115 勘正队列的 far-RTS 落点 $1a6c0 转正（rts_lander_a6c0，timing.js，905 例程）：
+  双入口=attract 服务 beq 直返支 $A6BB + far-RTS 弹栈落点（advL3 567 次）。
+  ledger_audit 执行未证 1→0——**全部被带测执行代码已 100% 例程化**。
+
+### b118（2026-12-05）家族专项批：DEBT 2189→2183（6 窗/6 块/66 条）+ banke"死码族"纠误
+- **家族 A 纠误（0 划账）**：b117 §4-C"banke 死码族挂起"定性证伪——窗区是 $D420
+  motion_dispatch 的 jmpi/TBL-D446 动态派发面（Linnaeus 抓到 phys$1c003 真边界
+  `JMP $d652` 硬入口+1dcdb JSR 落块身=块界误析）；13 候选个体 hist=0 但"冷≠死码"。
+  挂起理由改判"动态跳表区勿动"。**终审项 5**：按跳表目标全量反查历史 STATIC-DATA 划账。
+- **家族 B 解除挂起**：bank7 ramp 字母族 5 窗（E7D3/EE18/EE74/F0AE/F19E，−$08/−$01 等步
+  + 窗类内 BE 自指互证）+ bank0 R2 周期带 TBL-6E0。挂起 5 项点名（e8ff/f008/f1b0/df9f
+  E278 型偶数落点打靶风险+20a4 三态不可判别）。E278 维持挂起（sites_real 无新站点）。
+- 证据：workshop/translated/claim_proposals_b118.md（含 blocks.json 0x1f110 索引字节漂移
+  登记→终审项 6：blocks.json vs ROM 全量 hex 对账）。
+- 双 sub-agent（Newton 后续 Linnaeus）独立同结论；主会话六路+加强 oracle 全绿后入账。
+
 ### 在跑（b115 后）
 - **Ohm 已交付并结案**（b115 三长带已入账，主会话平行复验 3/3 PASS）。
 - ledger_audit 33-bin 四象限快照：执行未证 **0**；冷未证 1582（=snapshot 口径，未扣 ledger STATIC-DATA 划账）。
@@ -235,6 +252,12 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
 4. **TBL-E278（phys$0e278 9B 指针组）宽口径挂起**（b117 剔出）：已证 span 续体 phys$121d8
    `JSR $a278` 同 8K 窗类直落风险；33-bin hist=0 但调用路径在已证代码上。终审随 bank 映射
    序列证据闭合（见 claim_proposals_b117 §7）。
+5. **jmpi 动态跳表反查历史划账**（b118 纠误引出）：static_reach 不建模运行时 jmpi 表→
+   历史 STATIC-DATA 划账窗若有臂向量指向即为活码；ledger_audit 执行未证≈0 说明已执行面无
+   漏，未执行面需按 TBL-D446 类跳表目标全量反查（影响 G2 语义覆盖定性，不影响 DEBT 数）。
+   同批带出的"死码族"话术全部重审（b114 §4 弃单同源）。
+6. **blocks.json 索引字节漂移**（b118 REC-1F110 复议发现）：0x1f110 块索引 [a9,f0] vs ROM
+   现读 [a9,80]；终审校验器对 blocks.json 全量 hex 对账 ROM，定位 gen 解码漂移面。
 
 ## 2. 批次速览（1-59 一行一批，详情见 git log 逐批 commit；60 批起留正文）
 1(2/1 试点 entities)→2(12/6 timing 66% 指令流；makeShell 特化闭包)→3(16/7 +input)→4(19/7 +玩家调度/排序派发/长除)→5(23/7 +脚本主环 $877B)→6(25/9 新域 ppu+camera，区段聚合法)→7(27/9 +$869F/$B276)→8(31/10 新域 conditions；**phys 镜像警告**：同逻辑址多 bank 各一体)→9(36/11 新域 interrupts)→10(57/12 新域 attrstream 整区连续分区)→11(69/13 新域 cmdstream $E867 族整收)→12(73/13 +$B35A 族)→13(91/13 $FCxx 包装+ppu 助手)→14(97/13 +$AD00 调度主环)→15(102/13 +$DFAD 钳位族，带内跳入切界)→16(117/13 首例双 span $D9F3)→17(121/13 +$8852 节拍)→18(130/13 +$9DBB 定点乘 JMPI)→19(134/13 帧弹栈族)→20(159/14 新域 hudstream 25；survey.js/hotreg；93.80%)→21(171/15 新域 recordbuf；ledger_audit 四象限；94.68%)→22(183/15 热榜 top15 清)→23(199/16 新域 scenemode)→24(207/16 **span 冲突口径定型**：同入口重复→撤新延尾、吞已证→缩界让位；基线=3 历史 mirror)→25(216/16 E 标签中段入口先例 $8958)→26(239/16 bank6 槽定位家族 21 连收)→27(247/16 **主帧循环 $ED88**；**JMPI 语义**=手工 PHA 压返回对 PCL 先、far RTS 弹栈+1 落边界→$8081/$8825 收编)。
