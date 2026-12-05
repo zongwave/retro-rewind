@@ -38,10 +38,15 @@ const cmpOn=process.argv.includes("--compiled");
 const noErase=process.argv.includes("--no-erase");
 const idiomOn=process.argv.includes("--idiom");   // G2 地道层覆盖一并上带测
 let nes,ours;
+/* 关键：enableCompiled(erase) 经 parseNes 的 subarray 视图**原地**抹共享 romBuf 的
+ * 代码字节。若 reset-tape 重启复用同一 buffer，golden 会加载被抹 0xFF 的 ROM、
+ * 复刻侧读表(代码段内数据，如 $959E,x 跳表)也读回 0xFF ⇒ 双侧 boot 即分叉
+ * (12-05 实锤：reset+6 帧 ramhash 全分叉)。每次 boot 重新取净 ROM 图。*/
 function boot(){
+ const romFresh=require("./rom_image.js").readRom(process.argv.slice(2));
  nes=new jsnes.NES({emulateSound:false});
- nes.loadROM(romBuf.toString("binary"));
- ours=new Machine(romBuf);
+ nes.loadROM(romFresh.toString("binary"));
+ ours=new Machine(romFresh);
  if(trOn) ours.enableTranslated(require("path").join(__dirname,"../translated/blocks.json"),
    process.argv.includes("--rendered")?{rendered:require("path").join(__dirname,"../translated/js/banks.gen.js")}:null);
  if(cmpOn){ const opts={codeConst:require("path").join(__dirname,"../game/gen/dd2.codeconst.gen.js"),

@@ -31,7 +31,8 @@ const rnd=mulberry32(SEED);
 const hist=new Float64Array(1<<17);
 let m,ram;
 function boot(){
- m=new Machine(romBuf);
+ // 每次 boot 重取净 ROM：enableCompiled(erase) 原地抹共享 buffer，软锁重启用旧 buffer=读表全 0xFF(见 machine_xcheck 同款修复)。
+ m=new Machine(require(path.join(WS,"tools/rom_image.js")).readRom([]));
  m.enableCompiled(require(path.join(WS,"game/gen/dd2.prg.gen.js")),{
   codeConst:path.join(WS,"game/gen/dd2.codeconst.gen.js"),
   ranges:path.join(WS,"game/gen/dd2.code.ranges.json"), erase:true, idiom:MODS});
