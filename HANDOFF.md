@@ -15,7 +15,7 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
 ## 1. 现状（2026-12-05 b113 后）
-- **901 例程/19 域**，DEBT **2240**(b114 静态批 55 块后)（③通道累计划账 419 后；execun/cold 细分待下次 static_reach 刷新）。
+- **901 例程/19 域**，DEBT **2241**(b115 勘正回冲 1 块后；b114 静态批曾 2295→2240)（③通道累计划账 419 后；execun/cold 细分待下次 static_reach 刷新）。
   覆盖 h41（51 批后复测）并集 **99.19%**，单带 fz 97.65/scr 98.01/boot 99.36/lg 99.37/fzl 99.47——
   ①覆盖线 ≥99% 已过线并保持；未覆盖 426.3 万(h41)，其中 $FCE1 自旋 246.7 万永久否决 ⇒ 可达天花板 99.66%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
@@ -180,12 +180,26 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
 - 产料侧 bug 留档：phys→log 奇偶式曾写反（55/55 survey 对账后修正）；窗头 NB=块字节和
   ≠跨度，claims 区间近似会在尾块造双计陷阱（本批自拦 21 处）。
 
-### 在跑（b113a 后）
-- **Russell 已交付并结案**（b114 已入账，其勘正已采纳）。- **Ohm 在跑**：Stage2+ bot 长带（/tmp/v60/b115/，advL2 复验中）。
-- **Ohm**：过关配方 Stage2+ bot 长带（/tmp/v60/b115/：tape_advL{2,3}.json +
-  hm_advL*.bin + report.md）。验收=逐带 xcheck PASS(state)+新热冷块清单（30-bin 基线差分）。
-- ledger_audit 30-bin 四象限快照：执行未证 **0**；冷未证 1582（=snapshot 口径，未扣
-  ledger STATIC-DATA 划账）。
+### b115（2026-12-05）Stage 2+ 实战长带 3 条入库（过关配方 × 反应式 bot；Ohm 产带+主会话独立复验）
+- 3 条带全部 machine_xcheck **PASS(state)**（主会话平行复跑同判）：advL2 50000f（3 poke，
+  $0422 0→1×3）、advL3 60000f（12 poke，六段推进）、advL4 60000f（burst 链 **0→1→…→12**
+  直上弧终点，历史 bot 全卡 x496 墙，L4 maxX=1006）。Stage 2+ 实战帧合计 ~69k。
+  热勘：coverage 100.00/99.98/100.00%（901 例程）。
+- **事件门教训入库**：bot 实战段 mode=$00 guard 从不调度——定时 poke 死路，须事件门
+  mode==$07 入口窗（24-52f）内 burst；死亡 CONTINUE 把 $0422 写回 0。合法链直上 12 不
+  复现 b109 KIL（KIL 只属直写越界值）。
+- **差分新热**：30-bin 基线上新热冷块 4——$1a6c0(1B RTS,**勘正：是 far-RTS 弹跳落点非
+  数据**，advL3 实测执行 567 次，b90 RTS 落点先例，已剔出 TBL-1A6C0 窗归活码落点队列，
+  DEBT 2240→2241)/$1bcda(7B)/$1bd1b(7B)/$1bd92(8B)；hotreg 首现未证热段 119,915 instr/
+  46 runs，集中 bank13 `log$ACDA-$AD34` 族（top $1BCDA 15.8k instr）⇒ **b116 起活代码角
+  的正面目标**（Stage 2+ 引擎服务体）。
+- 入库：tapes/tape_advL{2,3,4}.json + evidence/advL2plus_findings.md（bot 补丁工具留
+  /tmp/v60/b115/）。热基线自本批起 **33 bins**（+hm_advL{2,3,4}.bin）。
+- 长跑纪律补条：`A && setsid … &` 整链会被会话回收杀，setsid 必须独立成句。
+
+### 在跑（b115 后）
+- **Ohm 已交付并结案**（b115 三长带已入账，主会话平行复验 3/3 PASS）。
+- ledger_audit 33-bin 四象限快照：执行未证 **0**；冷未证 1582（=snapshot 口径，未扣 ledger STATIC-DATA 划账）。
 
 ## §终审项（终局审计待办，随批登记）
 1. **旧批 STATIC-DATA 28 行块界不可复原**（b107 前：TBL-5D9C/8057/A228、FILL-9900/8C08、
