@@ -15,7 +15,7 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
 ## 1. 现状（2026-12-05 b113 后）
-- **901 例程/19 域**，DEBT **2241**(b115 勘正回冲 1 块后；b114 静态批曾 2295→2240)（③通道累计划账 419 后；execun/cold 细分待下次 static_reach 刷新）。
+- **904 例程/19 域**，DEBT **2237**(b116a 例程批 4 块后)（③通道累计划账 419 后；execun/cold 细分待下次 static_reach 刷新）。
   覆盖 h41（51 批后复测）并集 **99.19%**，单带 fz 97.65/scr 98.01/boot 99.36/lg 99.37/fzl 99.47——
   ①覆盖线 ≥99% 已过线并保持；未覆盖 426.3 万(h41)，其中 $FCE1 自旋 246.7 万永久否决 ⇒ 可达天花板 99.66%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
@@ -196,6 +196,15 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
 - 入库：tapes/tape_advL{2,3,4}.json + evidence/advL2plus_findings.md（bot 补丁工具留
   /tmp/v60/b115/）。热基线自本批起 **33 bins**（+hm_advL{2,3,4}.bin）。
 - 长跑纪律补条：`A && setsid … &` 整链会被会话回收杀，setsid 必须独立成句。
+
+### b116a（2026-12-05）例程批：Stage2+ 新热段 3 例程转正（pause_door_bcda/pause_latch_bd1b/spawn_timer_arm_bd92），DEBT 2241→2237
+- b115 差分出的 4 个执行未证块全部转正（exec_unproven 4→0，ledger_audit 复核）：
+  $BCDA 门链（mode2 出界支，advL3 $1bcda 15.8k instr）、$BD1B 落穿体（双入口=
+  $BCDA 门链 beq/bcs 站，先例 $D538）、$BD92（b99 预告的 mode9 定时重备支转正）。
+- 语义：$BCDA/$BD1B 成对备/解臂（$039D #$81↔#$82，音 #\$51/#$50，$0480=#$83、
+  $0481 |=#&$80、$039C #$FF/#$00）；$BD92=$0490+#$12 后走已证 $BD8D 尾。
+- 904 例程/19 域。全闸门链（routine_equiv 4 + bench cyc 哨兵 + advL2/3/4 长带 +
+  五带 xcheck + bundle+smoke）见 /tmp/v60/b116/gates.log。
 
 ### 在跑（b115 后）
 - **Ohm 已交付并结案**（b115 三长带已入账，主会话平行复验 3/3 PASS）。
