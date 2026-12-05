@@ -9,6 +9,17 @@
  canvas{image-rendering:pixelated;border:1px solid #444;margin-top:10px;max-width:100%}
  #hud{margin:8px;color:#888;text-align:center}
  b{color:#fc6} a{color:#7cf}
+ #touch{position:fixed;left:0;right:0;bottom:0;display:none;justify-content:space-between;align-items:flex-end;padding:10px 16px 18px;pointer-events:none;z-index:8;user-select:none;-webkit-user-select:none}
+ body.touch #touch{display:flex}
+ #pad{pointer-events:auto;touch-action:none;position:relative;width:132px;height:132px;border-radius:50%;background:rgba(255,255,255,.07);border:1px solid #555}
+ #padkn{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:rgba(255,255,255,.16);border:1px solid #777;transition:none}
+ #tb{pointer-events:auto;touch-action:none;display:flex;align-items:center;gap:12px}
+ #tb button{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
+   font:600 15px system-ui;color:#ddd;background:rgba(255,255,255,.08);border:1px solid #666;border-radius:50%;
+   width:72px;height:72px;padding:0}
+ #tb button.sm{width:56px;height:40px;border-radius:20px;font-size:12px}
+ #tb button.on{background:rgba(255,204,102,.45);border-color:#fc6}
+ @media (max-width:560px){ canvas{width:100%!important;height:auto!important} }
 </style>
 </head>
 <body>
@@ -16,10 +27,19 @@
 <div id="hud">
   页面<b>不加载任何 .nes</b>：PRG 代码 39210 条指令已编译成 JS 函数（数据镜像中代码字节抹除为 0xFF，
   助读经编译期常量表取真值）；验证 = jsnes 跑真 ROM 作基准，五输入带 ×2 万帧逐像素 0 差。<br>
-  方向键=十字键 Z=A X=B Enter=Start Shift=Select 　帧数 <b id="f">0</b> FPS <b id="fps">-</b>
+  方向键=十字键 Z=A X=B Enter=Start Shift=Select 　手机=左十字键 右 A/B/Start/Select 　帧数 <b id="f">0</b> FPS <b id="fps">-</b>
   　<a href="legacy.html">旧手作原型</a>
 </div>
 <canvas id="c" width="256" height="240" style="width:512px;height:480px"></canvas>
+<div id="touch">
+  <div id="pad"><div id="padkn"></div></div>
+  <div id="tb">
+    <button class="sm" data-btn="SELECT">Select</button>
+    <button class="sm" data-btn="START">Start</button>
+    <button data-btn="B">B</button>
+    <button data-btn="A">A</button>
+  </div>
+</div>
 <script src="dd2-bundle.js"></script>
 <script>
 (function(){
@@ -46,6 +66,40 @@
   let bits=0;
   addEventListener("keydown",e=>{ const b=map[e.code]; if(b){bits|=b[1]; e.preventDefault();} });
   addEventListener("keyup",e=>{ const b=map[e.code]; if(b){bits&=~b[1]; e.preventDefault();} });
+  // ── 手机触控（纯输入层：写的是与键盘同一个 bits 位图，位值= NES joypad 协议位，不触引擎）──
+  if(matchMedia("(pointer: coarse)").matches||"ontouchstart" in window||/[?&]touch\b/.test(location.search)){
+    document.body.classList.add("touch");
+    const DIR=16|32|64|128, pad=document.getElementById("pad"), kn=document.getElementById("padkn");
+    let padId=null,padCx=0,padCy=0,padBits=0;
+    function padDir(dx,dy){
+      if(Math.hypot(dx,dy)<16) return 0;                       // 中心死区
+      const a=Math.atan2(dy,dx);                               // 屏坐标 y 向下
+      if(a>=-Math.PI/4&&a<Math.PI/4)   return 128;             // →
+      if(a>=Math.PI/4&&a<3*Math.PI/4)  return 32;              // ↓
+      if(a<=-Math.PI/4&&a>-3*Math.PI/4) return 16;             // ↑
+      return 64;                                               // ←
+    }
+    function padMove(e){
+      const dx=e.clientX-padCx, dy=e.clientY-padCy, r=46, m=Math.hypot(dx,dy)||1;
+      kn.style.transform='translate('+dx/m*Math.min(m,r)+'px,'+dy/m*Math.min(m,r)+'px)';
+      const b=padDir(dx,dy);
+      if(b!==padBits){ bits=(bits&~DIR)|b; padBits=b; }
+    }
+    function padUp(e){ if(e.pointerId===padId){ padId=null; bits&=~DIR; padBits=0; kn.style.transform=''; } }
+    pad.addEventListener("pointerdown",e=>{ if(padId!==null)return;
+      padId=e.pointerId; try{pad.setPointerCapture(e.pointerId);}catch(_){}
+      const rc=pad.getBoundingClientRect(); padCx=rc.left+rc.width/2; padCy=rc.top+rc.height/2;
+      padMove(e); e.preventDefault(); });
+    pad.addEventListener("pointermove",e=>{ if(e.pointerId===padId){ padMove(e); e.preventDefault(); } });
+    pad.addEventListener("pointerup",padUp); pad.addEventListener("pointercancel",padUp);
+    for(const [name,bit] of [["A",1],["B",2],["SELECT",4],["START",8]]){
+      const el=document.querySelector('[data-btn="'+name+'"]');
+      el.addEventListener("pointerdown",e=>{ bits|=bit; el.classList.add("on");
+        try{el.setPointerCapture(e.pointerId);}catch(_){} e.preventDefault(); });
+      const up=e=>{ bits&=~bit; el.classList.remove("on"); };
+      el.addEventListener("pointerup",up); el.addEventListener("pointercancel",up);
+    }
+  }
   const fEl=document.getElementById("f"), fpsEl=document.getElementById("fps");
   // ── 帧节律 ────────────────────────────────────────────────────────────
   // 逻辑帧周期取 NTSC 硬件值：29780.65 CPU 周期/帧 ÷ 1.7897727MHz = 16.6394ms
