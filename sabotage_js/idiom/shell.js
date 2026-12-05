@@ -97,6 +97,36 @@ function zpWrite(c, addr, v) {
   const ea = c.fetchConst(addr);
   c.write(ea, v);
 }
+function absRead(c, base) {
+  const elo = c.fetchConst(base & 0xFF), ehi = c.fetchConst(base >> 8);
+  return c.read((ehi << 8) | elo);
+}
+function absWrite(c, base, v) {
+  const elo = c.fetchConst(base & 0xFF), ehi = c.fetchConst(base >> 8);
+  c.write((ehi << 8) | elo, v);
+}
+function zpInc(c, addr) {
+  const ea = c.fetchConst(addr);
+  const v0 = c.read(ea); c.write(ea, v0);
+  const v = (v0 + 1) & 0xFF; c.nz(v); c.write(ea, v);
+}
+function zpDec(c, addr) {
+  const ea = c.fetchConst(addr);
+  const v0 = c.read(ea); c.write(ea, v0);
+  const v = (v0 - 1) & 0xFF; c.nz(v); c.write(ea, v);
+}
+function absInc(c, base) {
+  const elo = c.fetchConst(base & 0xFF), ehi = c.fetchConst(base >> 8);
+  const ea = (ehi << 8) | elo;
+  const v0 = c.read(ea); c.write(ea, v0);
+  const v = (v0 + 1) & 0xFF; c.nz(v); c.write(ea, v);
+}
+function absDec(c, base) {
+  const elo = c.fetchConst(base & 0xFF), ehi = c.fetchConst(base >> 8);
+  const ea = (ehi << 8) | elo;
+  const v0 = c.read(ea); c.write(ea, v0);
+  const v = (v0 - 1) & 0xFF; c.nz(v); c.write(ea, v);
+}
 function zpXRead(c, addr) {
   const eb = c.fetchConst(addr);
   c.read(eb);
@@ -133,4 +163,4 @@ function makeDomain(domain, routines, functions, gen = {}) {
   return { domain, routines, functions, gen };
 }
 
-module.exports = { makeShell, makeImpl, doRts, zpRead, zpWrite, zpXRead, absXRead, absYRead, indYRead, indYWrite, makeDomain };
+module.exports = { makeShell, makeImpl, doRts, zpRead, zpWrite, zpXRead, absRead, absWrite, zpInc, zpDec, absInc, absDec, absXRead, absYRead, indYRead, indYWrite, makeDomain };

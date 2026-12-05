@@ -4,7 +4,7 @@
 
 - Repo: `/home/ft/wzong/workspace/src/games`
 - Remote: `git@github.com:zongwave/retro-rewind.git` (`main`)
-- Latest Sabotage commit: `b8545ac` — draw_shrap_frag hand-written (11/49), 20k-frame zero-diff.
+- Latest Sabotage commit: `33dc607` — full annotated disassembly; `redraw_gun` hand-written (12/49), 20k-frame zero-diff.
 - Earlier: `8c0f293` — B6 (47-routine idiom layer, 20k-frame zero-diff).
 - B7 (data extraction) and B8 (browser runtime + playable page) are implemented and verified.
 - B9 docs/screenshots: `README.md`, `docs/gameplay.png`, root
@@ -16,15 +16,16 @@
 ## 2026-12-05 hand-written semantic routines
 
 - The semantic layer still has 49 routines / 13 domains / 96 callable targets
-  (100% union coverage), but 11 routines are now hand-written JS instead of
+  (100% union coverage), but 12 routines are now hand-written JS instead of
   span shells.  Each reproduces the original instruction stream's bus accesses
   and cycle count exactly (the differential compares CPU regs, `accesses`,
   RAM/screen hashes).
 - Hand-written: `cold_init`, `delay_41k`, `delay_168`, `set_text_ptr`,
   `output_char`, `explode_para`, `add_bomb_shrapnel`, `draw_gun_base`,
-  `read_paddle`, `drop_para`, `draw_shrap_frag`.
+  `read_paddle`, `drop_para`, `draw_shrap_frag`, `redraw_gun`.
 - Shared bus helpers live in `idiom/shell.js`: `doRts`, `zpRead`, `zpWrite`,
-  `zpXRead`, `absXRead`, `absYRead`, `indYRead`, `indYWrite`.
+  `zpXRead`, `absXRead`, `absYRead`, `indYRead`, `indYWrite`, `absRead`,
+  `absWrite`, `zpInc`, `zpDec`, `absInc`, `absDec`.
 - `docs/ROUTINES.md` now has an "实现" column (`JS` / `span`) and is generated
   by `workshop/tools/gen_routine_doc.js`.
 - Regression at this commit:
