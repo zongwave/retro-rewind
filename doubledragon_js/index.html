@@ -11,15 +11,17 @@
  b{color:#fc6} a{color:#7cf}
  #touch{position:fixed;left:0;right:0;bottom:0;display:none;justify-content:space-between;align-items:flex-end;padding:10px 16px 18px;pointer-events:none;z-index:8;user-select:none;-webkit-user-select:none}
  body.touch #touch{display:flex}
- #pad{pointer-events:auto;touch-action:none;position:relative;width:132px;height:132px;border-radius:50%;background:rgba(255,255,255,.07);border:1px solid #555}
+ #pad{pointer-events:auto;touch-action:none;flex:none;position:relative;width:132px;height:132px;border-radius:50%;background:rgba(255,255,255,.07);border:1px solid #555}
  #padkn{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:rgba(255,255,255,.16);border:1px solid #777;transition:none}
- #tb{pointer-events:auto;touch-action:none;display:flex;align-items:center;gap:12px}
- #tb button{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
+ #tb{pointer-events:none;touch-action:none;display:flex;align-items:center;gap:12px}
+ #tb button{pointer-events:auto;flex:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
    font:600 15px system-ui;color:#ddd;background:rgba(255,255,255,.08);border:1px solid #666;border-radius:50%;
    width:72px;height:72px;padding:0}
  #tb button.sm{width:56px;height:40px;border-radius:20px;font-size:12px}
  #tb button.on{background:rgba(255,204,102,.45);border-color:#fc6}
  @media (max-width:560px){ canvas{width:100%!important;height:auto!important} }
+ @media (max-width:480px){ #touch{padding:8px 8px 14px} #pad{width:104px;height:104px} #padkn{width:48px;height:48px;margin:-24px 0 0 -24px}
+   #tb{gap:8px} #tb button{width:58px;height:58px} #tb button.sm{width:46px;height:38px} }
 </style>
 </head>
 <body>
