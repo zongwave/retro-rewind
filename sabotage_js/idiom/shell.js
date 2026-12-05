@@ -73,8 +73,22 @@ function makeImpl(entry, impl) {
   };
 }
 
+
+/* Shared tail for a hand-written routine: reproduce the original RTS bus
+ * accesses (dummy fetch, dummy stack read, two pulls, dummy return read). */
+function doRts(c, opcode) {
+  c.fetchConst(opcode);
+  c.readConst(c.pc, 0x0);
+  c.read(0x100 | c.sp);
+  const lo = c.pull(), hi = c.pull();
+  c.pc = ((hi << 8) | lo);
+  c.read(c.pc);
+  c.pc = (c.pc + 1) & 0xffff;
+  c.edge();
+}
+
 function makeDomain(domain, routines, functions, gen = {}) {
   return { domain, routines, functions, gen };
 }
 
-module.exports = { makeShell, makeImpl, makeDomain };
+module.exports = { makeShell, makeImpl, doRts, makeDomain };

@@ -2,59 +2,60 @@
 
 本文件由 `workshop/tools/gen_routine_doc.js` 从语义模式层注册表生成。
 共 **49** 个命名例程 / 13 个域；地址为 6502 地址，
+其中 **3** 个已用手写语义实现（`JS`），其余为 span 壳（`span`）。
 区间为 `[entry, end)`。每个例程都以编译版逐帧差分为验收，20,000 帧 0 mismatch。
 
-| 地址 | 结束 | 域 | 例程 | 作用 |
-|---|---|---|---|---|
-| `$4000` | `$400E` | init | `cold_init` | Clear score/high-score and fall into warm init. |
-| `$400E` | `$4044` | init | `warm_init` | Update high score, clear text, delay and wait for start key. |
-| `$40B4` | `$40DD` | mainloop | `main_loop` | Frame entry: difficulty/bomb delay dispatch into LateEntry. |
-| `$40DD` | `$4207` | mainloop | `late_entry` | Per-frame game update, input, gun angle and explosion timer. |
-| `$4207` | `$4212` | input | `delay_41k` | Busy-wait loop used by paddle/button timing. |
-| `$4212` | `$423F` | input | `read_paddle` | Read selected paddle, normalize to gun angle 4..$34. |
-| `$423F` | `$4261` | input | `check_button` | Debounce fire button and call FireShell on a new press. |
-| `$427A` | `$42BB` | input | `do_updates` | Per-frame update fan-out plus copy-protection hole check. |
-| `$441C` | `$454D` | para | `try_drop_para` | Scan fliers/lanes and decide whether to spawn a paratrooper. |
-| `$454D` | `$4571` | para | `drop_para` | Allocate a para slot at the chosen ground column. |
-| `$4624` | `$469D` | gun | `redraw_gun` | XOR-erase old gun sprite and draw the new angle's sprite. |
-| `$4ABE` | `$4BC3` | para | `update_paras` | Advance parachutes, handle landing/collateral, erase old sprites. |
-| `$4BC3` | `$4BCB` | para | `delay_168` | Short busy-wait used around para drawing. |
-| `$4BCB` | `$4C32` | para | `draw_para_no_chute` | Draw a falling paratrooper without a chute. |
-| `$4C32` | `$4CE6` | para | `draw_para_body` | Draw chute/body and test the four body quadrants. |
-| `$4CE6` | `$4D36` | para | `check_fall_hit` | Collision test for a falling para against the gun/ground. |
-| `$4D36` | `$4D4A` | para | `explode_para` | Turn a hit para into shrapnel and score. |
-| `$510E` | `$526C` | shrapnel | `add_shrapnel` | Allocate shrapnel fragments with velocity/color from a type. |
-| `$52EE` | `$5420` | shrapnel | `update_shrapnel` | Move/erase shrapnel, test ground and entity collisions. |
-| `$5420` | `$5491` | shrapnel | `draw_shrap_frag` | XOR draw one shrapnel fragment and handle collision bits. |
-| `$5491` | `$5552` | shrapnel | `test_shrp_hit_para` | Test shrapnel against parachute/body masks. |
-| `$5552` | `$5646` | shrapnel | `test_shrp_hit_flier` | Test shrapnel against helicopter/bomber sprite masks. |
-| `$58F8` | `$5A6B` | sabotage | `check_sabotage` | Detect breached ground and walk a saboteur toward the gun. |
-| `$5A6B` | `$5B26` | sabotage | `draw_walking_para` | XOR draw the walking trooper animation frames. |
-| `$5BB8` | `$5BE0` | score | `increase_score` | Add BCD score and redraw the scoreboard. |
-| `$5BE6` | `$5C12` | score | `reduce_score` | Subtract BCD score, clamp at zero, redraw. |
-| `$5C12` | `$5C9D` | score | `do_draw_score` | Convert score to six BCD digits and XOR glyphs into text page. |
-| `$5CEC` | `$5DE9` | init | `init_game` | Clear entities, ground, playfield and draw the initial score. |
-| `$5DEA` | `$5E83` | shells | `fire_shell` | Allocate a shell, set velocity from gun angle, draw muzzle. |
-| `$5EAC` | `$5FCF` | shells | `update_shells` | Move shells, test para/bomb/flier collisions, erase old pixels. |
-| `$5FCF` | `$6018` | shells | `test_bomb_shot` | Test shell against the two falling bombs. |
-| `$6018` | `$60AD` | shells | `test_para_shot` | Test shell against para body masks and award score. |
-| `$619A` | `$6277` | flier | `try_create_flier` | Spawn a helicopter/bomber in a free flier slot. |
-| `$628A` | `$6368` | flier | `update_fliers` | Move fliers, update bomber counters, emit heli sound. |
-| `$6368` | `$6418` | flier | `erase_draw_flier` | XOR-erase old flier bitmap and draw the new one. |
-| `$688A` | `$6923` | flier | `test_flier_shot` | Test a shell against flier sprite masks. |
-| `$6928` | `$69D6` | bomb | `try_drop_bomb` | Pick a bomber lane and drop a bomb if conditions allow. |
-| `$69D6` | `$6A87` | bomb | `update_bombs` | Move bombs, erase old sprites, detect ground/gun impact. |
-| `$6A87` | `$6B1D` | bomb | `draw_bomb` | XOR draw bomb bitmap and test shell collisions. |
-| `$6B1D` | `$6B2F` | bomb | `bomb_shot_fx` | Bomb destruction shrapnel, sound and score. |
-| `$6B2F` | `$6B49` | bomb | `add_bomb_shrapnel` | Spawn bomb debris at the bomb position. |
-| `$6C06` | `$6C31` | sound | `explode_gun` | Reset gun angle, erase base once, spawn explosion shrapnel. |
-| `$6C31` | `$6C5B` | sound | `draw_gun_base` | XOR the static gun-base bitmap. |
-| `$6C5C` | `$6CD5` | sound | `make_sounds` | Advance sound event and toggle speaker with per-event delay. |
-| `$6D8C` | `$7131` | text | `print_title` | Clear the text page and print title, score, high score and instructions. |
-| `$7131` | `$7166` | text | `print_dec16` | Print the 16-bit value in $7C/$7D as four decimal digits. |
-| `$7166` | `$718A` | text | `print_string` | Print a high-bit-terminated string through OutputChar. |
-| `$718A` | `$719A` | text | `set_text_ptr` | Load a text-page row pointer from text_line_addrs. |
-| `$719A` | `$71A3` | text | `output_char` | Store one high-bit-set character and advance the column. |
+| 地址 | 结束 | 域 | 例程 | 实现 | 作用 |
+|---|---|---|---|---|---|
+| `$4000` | `$400E` | init | `cold_init` | span | Clear score/high-score and fall into warm init. |
+| `$400E` | `$4044` | init | `warm_init` | span | Update high score, clear text, delay and wait for start key. |
+| `$40B4` | `$40DD` | mainloop | `main_loop` | span | Frame entry: difficulty/bomb delay dispatch into LateEntry. |
+| `$40DD` | `$4207` | mainloop | `late_entry` | span | Per-frame game update, input, gun angle and explosion timer. |
+| `$4207` | `$4212` | input | `delay_41k` | JS | Busy-wait loop used by paddle/button timing (hand-written JS). |
+| `$4212` | `$423F` | input | `read_paddle` | span | Read selected paddle, normalize to gun angle 4..$34. |
+| `$423F` | `$4261` | input | `check_button` | span | Debounce fire button and call FireShell on a new press. |
+| `$427A` | `$42BB` | input | `do_updates` | span | Per-frame update fan-out plus copy-protection hole check. |
+| `$441C` | `$454D` | para | `try_drop_para` | span | Scan fliers/lanes and decide whether to spawn a paratrooper. |
+| `$454D` | `$4571` | para | `drop_para` | span | Allocate a para slot at the chosen ground column. |
+| `$4624` | `$469D` | gun | `redraw_gun` | span | XOR-erase old gun sprite and draw the new angle's sprite. |
+| `$4ABE` | `$4BC3` | para | `update_paras` | span | Advance parachutes, handle landing/collateral, erase old sprites. |
+| `$4BC3` | `$4BCB` | para | `delay_168` | span | Short busy-wait used around para drawing. |
+| `$4BCB` | `$4C32` | para | `draw_para_no_chute` | span | Draw a falling paratrooper without a chute. |
+| `$4C32` | `$4CE6` | para | `draw_para_body` | span | Draw chute/body and test the four body quadrants. |
+| `$4CE6` | `$4D36` | para | `check_fall_hit` | span | Collision test for a falling para against the gun/ground. |
+| `$4D36` | `$4D4A` | para | `explode_para` | span | Turn a hit para into shrapnel and score. |
+| `$510E` | `$526C` | shrapnel | `add_shrapnel` | span | Allocate shrapnel fragments with velocity/color from a type. |
+| `$52EE` | `$5420` | shrapnel | `update_shrapnel` | span | Move/erase shrapnel, test ground and entity collisions. |
+| `$5420` | `$5491` | shrapnel | `draw_shrap_frag` | span | XOR draw one shrapnel fragment and handle collision bits. |
+| `$5491` | `$5552` | shrapnel | `test_shrp_hit_para` | span | Test shrapnel against parachute/body masks. |
+| `$5552` | `$5646` | shrapnel | `test_shrp_hit_flier` | span | Test shrapnel against helicopter/bomber sprite masks. |
+| `$58F8` | `$5A6B` | sabotage | `check_sabotage` | span | Detect breached ground and walk a saboteur toward the gun. |
+| `$5A6B` | `$5B26` | sabotage | `draw_walking_para` | span | XOR draw the walking trooper animation frames. |
+| `$5BB8` | `$5BE0` | score | `increase_score` | span | Add BCD score and redraw the scoreboard. |
+| `$5BE6` | `$5C12` | score | `reduce_score` | span | Subtract BCD score, clamp at zero, redraw. |
+| `$5C12` | `$5C9D` | score | `do_draw_score` | span | Convert score to six BCD digits and XOR glyphs into text page. |
+| `$5CEC` | `$5DE9` | init | `init_game` | span | Clear entities, ground, playfield and draw the initial score. |
+| `$5DEA` | `$5E83` | shells | `fire_shell` | span | Allocate a shell, set velocity from gun angle, draw muzzle. |
+| `$5EAC` | `$5FCF` | shells | `update_shells` | span | Move shells, test para/bomb/flier collisions, erase old pixels. |
+| `$5FCF` | `$6018` | shells | `test_bomb_shot` | span | Test shell against the two falling bombs. |
+| `$6018` | `$60AD` | shells | `test_para_shot` | span | Test shell against para body masks and award score. |
+| `$619A` | `$6277` | flier | `try_create_flier` | span | Spawn a helicopter/bomber in a free flier slot. |
+| `$628A` | `$6368` | flier | `update_fliers` | span | Move fliers, update bomber counters, emit heli sound. |
+| `$6368` | `$6418` | flier | `erase_draw_flier` | span | XOR-erase old flier bitmap and draw the new one. |
+| `$688A` | `$6923` | flier | `test_flier_shot` | span | Test a shell against flier sprite masks. |
+| `$6928` | `$69D6` | bomb | `try_drop_bomb` | span | Pick a bomber lane and drop a bomb if conditions allow. |
+| `$69D6` | `$6A87` | bomb | `update_bombs` | span | Move bombs, erase old sprites, detect ground/gun impact. |
+| `$6A87` | `$6B1D` | bomb | `draw_bomb` | span | XOR draw bomb bitmap and test shell collisions. |
+| `$6B1D` | `$6B2F` | bomb | `bomb_shot_fx` | span | Bomb destruction shrapnel, sound and score. |
+| `$6B2F` | `$6B49` | bomb | `add_bomb_shrapnel` | span | Spawn bomb debris at the bomb position. |
+| `$6C06` | `$6C31` | sound | `explode_gun` | span | Reset gun angle, erase base once, spawn explosion shrapnel. |
+| `$6C31` | `$6C5B` | sound | `draw_gun_base` | span | XOR the static gun-base bitmap. |
+| `$6C5C` | `$6CD5` | sound | `make_sounds` | span | Advance sound event and toggle speaker with per-event delay. |
+| `$6D8C` | `$7131` | text | `print_title` | span | Clear the text page and print title, score, high score and instructions. |
+| `$7131` | `$7166` | text | `print_dec16` | span | Print the 16-bit value in $7C/$7D as four decimal digits. |
+| `$7166` | `$718A` | text | `print_string` | span | Print a high-bit-terminated string through OutputChar. |
+| `$718A` | `$719A` | text | `set_text_ptr` | JS | Load a text-page row pointer from text_line_addrs (hand-written JS). |
+| `$719A` | `$71A3` | text | `output_char` | JS | Store one high-bit-set character and advance the column (hand-written JS). |
 
 ## 保留但运行期不执行的例程
 

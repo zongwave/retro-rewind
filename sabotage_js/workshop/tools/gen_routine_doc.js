@@ -40,7 +40,7 @@ for (const d of DOMAINS) {
   for (const rt of mod.routines) {
     total++;
     const [a, b] = rt.spans[0];
-    rows.push({ domain: d, name: rt.name, entry: a, end: b, doc: rt.doc });
+    rows.push({ domain: d, name: rt.name, entry: a, end: b, doc: rt.doc, impl: !!rt.impl });
   }
 }
 rows.sort((x, y) => x.entry - y.entry);
@@ -49,11 +49,12 @@ const hex = (n) => n.toString(16).toUpperCase().padStart(4, "0");
 let md = "# Sabotage 例程目录（JS 复刻）\n\n";
 md += "本文件由 `workshop/tools/gen_routine_doc.js` 从语义模式层注册表生成。\n";
 md += "共 **" + total + "** 个命名例程 / " + DOMAINS.length + " 个域；地址为 6502 地址，\n";
+md += "其中 **" + rows.filter((r) => r.impl).length + "** 个已用手写语义实现（`JS`），其余为 span 壳（`span`）。\n";
 md += "区间为 `[entry, end)`。每个例程都以编译版逐帧差分为验收，20,000 帧 0 mismatch。\n\n";
-md += "| 地址 | 结束 | 域 | 例程 | 作用 |\n";
-md += "|---|---|---|---|---|\n";
+md += "| 地址 | 结束 | 域 | 例程 | 实现 | 作用 |\n";
+md += "|---|---|---|---|---|---|\n";
 for (const r of rows) {
-  md += `| \`$${hex(r.entry)}\` | \`$${hex(r.end)}\` | ${r.domain} | \`${r.name}\` | ${r.doc || ""} |\n`;
+  md += `| \`$${hex(r.entry)}\` | \`$${hex(r.end)}\` | ${r.domain} | \`${r.name}\` | ${r.impl ? "JS" : "span"} | ${r.doc || ""} |\n`;
 }
 md += "\n## 保留但运行期不执行的例程\n\n";
 md += "| 地址 | 例程 | 说明 |\n|---|---|---|\n";

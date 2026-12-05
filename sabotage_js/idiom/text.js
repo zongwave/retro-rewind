@@ -1,18 +1,5 @@
 "use strict";
-const { makeShell, makeImpl, makeDomain } = require("./shell.js");
-
-/* Shared tail for a hand-written routine: reproduce the original RTS bus
- * accesses (dummy fetch, dummy stack read, two pulls, dummy return read). */
-function doRts(c, opcode) {
-  c.fetchConst(opcode);
-  c.readConst(c.pc, 0x0);
-  c.read(0x100 | c.sp);
-  const lo = c.pull(), hi = c.pull();
-  c.pc = ((hi << 8) | lo);
-  c.read(c.pc);
-  c.pc = (c.pc + 1) & 0xffff;
-  c.edge();
-}
+const { makeShell, makeImpl, doRts, makeDomain } = require("./shell.js");
 
 /* $718A-$7199: latch the column and load the text-row pointer from
  * text_line_addrs[row*2].  Hand-written semantic version. */
