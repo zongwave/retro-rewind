@@ -56,6 +56,35 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
   hotmap /tmp/v60/hm_play1.bin：对旧五带并集新增 680 phys 地址（bank14 514）。
   bot2 无脑游走只磨 Stage1——需反应式 bot（bot3：px=$77[0]/py=$89[0] 接敌+对齐+远近拳脚）。
 - 截图输入 API 再次确认：m.setButtons(1,bits); m.frame()（frame 无参）。
+- **bot 线收编+软锁取证（12-05 第一百零八批，工具已入库 tools/bot_play.js）**：
+  - 收编 bot6-9 迭代为 `tools/bot_play.js`（推关策略+重开状态机+看门狗+hotmap 内建+
+    tape 可直接进 machine_xcheck）。口径修正：hotmap ID 图 spans=raw phys 直接 fill（旧
+    bot_play 的 bank 换算坑已删）。
+  - **bot7/8 "卡死"实锤=原版行为非复刻 bug**：同带 machine_xcheck 全过（bot8 冒烟
+    15000f state 级 PASS 含死亡序列）。真相=死亡流程中 $3C 占用标志不清零，旧 bot
+    误判在局；out-of-game 检测+重开模板已能自愈（bot8 f14341 实测回局成功）。
+  - **bot9（seed 11）首进深层区**：x16=712（相机大幅滚动，历史带首次）、B11 门口/梯子区
+    （b103 待深带队列 $D882 相机族所在 bank14 窗大概率被拉入执行——hm_bot9 量化中）。
+    终点=梯子中段**真软锁**（全实体冻结、无敌人、Start 无效、golden 同锁在 xc_bot9 验证中）。
+  - **新工具线：reset-tape**（同日建成）：控制器无法复位 NES ⇒ harness 冷重启注入。
+    tape JSON "resets":[F,...]：machine_xcheck 与 bot_play 双侧/本机在帧 F 步帧前 boot()
+    冷重启，lock-step 语义不变（同 poke-tape 纪律）。bot_play 软锁证据链=看门狗全梯两轮
+    (~28800f)无效 ⇒ 判软锁 ⇒ reset（≤3 次后截带）。wd 输入梯教训：短按 6f/24f 不够，
+    爬梯脱离需 ≥100f 持续按住 ⇒ 改 100f/120f 周期，tier 时长 3600f。
+  - **B11 梯子软锁=原版行为，证据链闭合（非复刻 bug）**：
+    ① 解释器层 xc_bot9 60000f PASS + 帧缓冲 0px（冻结段含在内）；
+    ② **bot 世界层 xc_bot9 --compiled --idiom 60000f PASS**（编译 613M 指令+901 例程
+      执行环境 vs golden 零分歧，覆盖 f22102 后全部冻结段）⇒ bot 所见即原版所见；
+    ③ 冻结帧 PNG md5 逐字节同（f23000≡f30000，连 HUD 都不闪）⇒ 硬锁非等待输入。
+    tape_bot9.json 即"原版在此输入序列下软锁"的位级证据档。bot10(seed7) 60000f
+    无软锁无 WD 完走（死 1 次 60f 自愈，x16=1006 深过 bot9 的 712），idiom_coverage
+    均 100.00%。
+  - **bot 线冷块产出实测已饱和**：bot9 新增执行仅 112 phys（全碎块无 ≥32B 段）、
+    bot10 相对八历史带+bot9 仅 +29——两带把**已可达区**执行殆尽，cold 大头在从未
+    到达的后期关卡/分支。⇒ 下一步不是继续调 bot 战斗策略，而是**跳关直达**：
+    ①找关卡号 RAM 址（B11 楼层显示=nametable tile，反查写 tile 的脚本码→level 变量）；
+    ②poke-tape 通道（b96 建成）双侧注关卡号→直落后期关卡录制。ROM 无 "053881"
+    明文源码串（已扫），选关码若是数值比较需动态法找。
 - bot_play.js 旧坑仍在：m.frame(inp) 错、IDp 换算错（spans 是 raw phys，直接 fill）。
   /tmp/v60/bot3.js = 反应式版（含菜单模板+CONTINUE 脉冲+槽位战斗），验证后可收编 tools/。
 

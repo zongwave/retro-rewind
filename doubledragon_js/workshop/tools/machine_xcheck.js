@@ -29,24 +29,31 @@ function oracleButtons(bits){
   for(const k of keys){ if((bits>>k)&1) nes.controllers[1].buttonDown(k); else nes.controllers[1].buttonUp(k); }
 }
 const romBuf=require("./rom_image.js").readRom(process.argv.slice(2)); // gen 重建(默认) / --rom 文件(开发期显式)
-
-const nes=new jsnes.NES({emulateSound:false});
-nes.loadROM(romBuf.toString("binary"));
-const ours=new Machine(romBuf);
+/* reset-tape：tape JSON 里 "resets":[F,...] ⇒ 在帧 F **步帧之前**两侧同时冷重启
+ * （bot 软锁脱离用：控制器无法复位 NES，重开电源属 harness 事件，与 poke 同理，
+ *   双侧同帧同动作，lock-step 语义不变）。*/
+const resets=tapeDoc&&tapeDoc.resets?new Set(tapeDoc.resets):new Set();
 const trOn=process.argv.includes("--translated");
-if(trOn) ours.enableTranslated(require("path").join(__dirname,"../translated/blocks.json"),
-  process.argv.includes("--rendered")?{rendered:require("path").join(__dirname,"../translated/js/banks.gen.js")}:null);
 const cmpOn=process.argv.includes("--compiled");
 const noErase=process.argv.includes("--no-erase");
 const idiomOn=process.argv.includes("--idiom");   // G2 地道层覆盖一并上带测
-if(cmpOn){ const opts={codeConst:require("path").join(__dirname,"../game/gen/dd2.codeconst.gen.js"),
+let nes,ours;
+function boot(){
+ nes=new jsnes.NES({emulateSound:false});
+ nes.loadROM(romBuf.toString("binary"));
+ ours=new Machine(romBuf);
+ if(trOn) ours.enableTranslated(require("path").join(__dirname,"../translated/blocks.json"),
+   process.argv.includes("--rendered")?{rendered:require("path").join(__dirname,"../translated/js/banks.gen.js")}:null);
+ if(cmpOn){ const opts={codeConst:require("path").join(__dirname,"../game/gen/dd2.codeconst.gen.js"),
     ranges:require("path").join(__dirname,"../game/gen/dd2.code.ranges.json"), erase:!noErase};
-  if(idiomOn) opts.idiom=require("../../idiom/index.js");
-  const r=ours.enableCompiled(require("path").join(__dirname,"../game/gen/dd2.prg.gen.js"),opts);
-  console.log("compiled mode:",r.functions,"JS 函数, 抹除 PRG 代码字节",r.erased,
-    idiomOn?"idiom: "+ours.idiomInfo.routines+" 例程":""); }
+   if(idiomOn) opts.idiom=require("../../idiom/index.js");
+   const r=ours.enableCompiled(require("path").join(__dirname,"../game/gen/dd2.prg.gen.js"),opts);
+   console.log("compiled mode:",r.functions,"JS 函数, 抹除 PRG 代码字节",r.erased,
+     idiomOn?"idiom: "+ours.idiomInfo.routines+" 例程":""); }
+ if(dumpEnt) ours.cpu.traceEntries={};
+}
 const dumpEnt=process.argv.includes("--dump-entries");
-if(dumpEnt) ours.cpu.traceEntries={};
+boot();
 
 function snapO(){
   const c=nes.cpu,p=nes.ppu,a=nes.papu,m=nes.mmap;
@@ -66,6 +73,7 @@ function snapM(){
 }
 let prevO=0,prevM=0,fails=0;
 for(let f=0;f<N;f++){
+  if(resets.has(f)){ boot(); prevO=0; prevM=0; console.log(`frame ${f}: RESET both sides (cold boot)`); }
   if(tape){ const bits=tape[f]|0; oracleButtons(bits); ours.bus.setButtons(1,bits); }
   let errO=null,errM=null;
   try{ nes.frame(); }catch(e){ errO=String(e); }
@@ -93,7 +101,7 @@ for(let f=0;f<N;f++){
     if(fails>=8) break;
   } else if((f&31)===31||f===N-1) console.log(`frame ${f}: ok (${dfO} cyc)`);
 }
-if(wantBuf&&fails===0){
+if(wantBuf&&fails===0){ // 注：含 resets 的带，帧缓冲终检反映最后一段 boot 的画面
   const ob=nes.ppu.buffer, mb=ours.video();
   let diff=0,maxd=0;
   for(let i=0;i<256*240;i++){ const d=Math.abs((ob[i]>>>0)-(mb[i]>>>0)); if(d){diff++; if(d>maxd)maxd=d;} }
