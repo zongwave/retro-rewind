@@ -4,13 +4,40 @@
 
 - Repo: `/home/ft/wzong/workspace/src/games`
 - Remote: `git@github.com:zongwave/retro-rewind.git` (`main`)
-- Last Sabotage commit before B7/B8: `8c0f293` — B6 (47-routine idiom layer, 20k-frame zero-diff).
+- Latest Sabotage commit: `b8545ac` — draw_shrap_frag hand-written (11/49), 20k-frame zero-diff.
+- Earlier: `8c0f293` — B6 (47-routine idiom layer, 20k-frame zero-diff).
 - B7 (data extraction) and B8 (browser runtime + playable page) are implemented and verified.
 - B9 docs/screenshots: `README.md`, `docs/gameplay.png`, root
   `docs/games/sabotage.png`, `docs/LAYOUT.md`, and `docs/ROUTINES.md` are done.
 - Speaker audio is implemented in the web runtime (cycle-stamped `$C030`
   toggles -> 48 kHz PCM -> WebAudio); `M` mutes.
 - Work is tracked in this file (no update_plan tool in this environment).
+
+## 2026-12-05 hand-written semantic routines
+
+- The semantic layer still has 49 routines / 13 domains / 96 callable targets
+  (100% union coverage), but 11 routines are now hand-written JS instead of
+  span shells.  Each reproduces the original instruction stream's bus accesses
+  and cycle count exactly (the differential compares CPU regs, `accesses`,
+  RAM/screen hashes).
+- Hand-written: `cold_init`, `delay_41k`, `delay_168`, `set_text_ptr`,
+  `output_char`, `explode_para`, `add_bomb_shrapnel`, `draw_gun_base`,
+  `read_paddle`, `drop_para`, `draw_shrap_frag`.
+- Shared bus helpers live in `idiom/shell.js`: `doRts`, `zpRead`, `zpWrite`,
+  `zpXRead`, `absXRead`, `absYRead`, `indYRead`, `indYWrite`.
+- `docs/ROUTINES.md` now has an "实现" column (`JS` / `span`) and is generated
+  by `workshop/tools/gen_routine_doc.js`.
+- Regression at this commit:
+  - `node workshop/tools/check_idiom_coverage.js` → 49 routines / 49 spans /
+    96 targets, all covered.
+  - nine-band union: **6,796 / 6,796 code bytes = 100%**.
+  - five injection bands (`hardland`, `bombhit`, `sabotage`,
+    `sabotage_jumpdown`, `flier`), 400 frames each, `--compiled --idiom`:
+    **0 mismatch**.
+  - fuzz20k, `--compiled --idiom`: **20,000 frames, 0 mismatch**.
+- Remaining depth work: the other 38 routines are still span shells; the
+  remaining leaf routines are long (121–350 bytes), so hand-writing them is
+  optional further depth, not a correctness gap.
 
 ## 2026-12-04 HIRES renderer fix
 
