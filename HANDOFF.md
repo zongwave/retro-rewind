@@ -88,6 +88,23 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
 - bot_play.js 旧坑仍在：m.frame(inp) 错、IDp 换算错（spans 是 raw phys，直接 fill）。
   /tmp/v60/bot3.js = 反应式版（含菜单模板+CONTINUE 脉冲+槽位战斗），验证后可收编 tools/。
 
+### b111（2026-12-05）墙 bug 结案 = 工具污染，非复刻 bug
+- **f29027 pc$9518 死循环结案**：机制=enableCompiled(erase) 经 parseNes 的 subarray 视图
+  **原地**抹共享 romBuf 代码字节；软锁/reset 的第二次 boot() 复用旧 buffer ⇒ golden 加载
+  抹零 ROM、复刻侧代码段内跳表（bank6 phys$19516 JSR 链/$959E,x 族）读回 0xFF，
+  reset+6 帧双侧 boot 即分叉（ramhash 全不同）。最小复现=400f 全零带+resets:[200] 必现；
+  修复=machine_xcheck/bot_play 的 boot() 每次重取净 ROM（commit 3508266）。
+  复验：墙原带（seed7 L0 含 reset@26278）修复后全长 **29100f XCHECK PASS**（wall 消失）。
+  附带：f24775-26277 frozen-coords 段双侧逐帧一致 ⇒ 该输入流下冻结=原版行为，非 bug。
+  推论修正：前一日 L00/L04/L06/L08 sweep 中途死亡、weap_probe 掉速同为此工件；已重扫。
+- **三带入库验证（sub-agent Poincaré 产）**：tape_gameover(20300f: 5死×CONTINUE×检查点续关)
+  与 tape_menu(17000f: 菜单/等待屏长停留) 全长 state 级 XCHECK **PASS**；tape_2p(11000f: 2P
+  分支，槽1=不响应端口2 的 AI 实体=原版行为，P2 轨在 frames2 附加字段) 全长验证中。
+  文档 /tmp/v60/sweep/tape_*.md。勘正入库：**本作无 Start 暂停菜单**；死亡屏按 Start=冻结
+  毒键，只有 A 走 0x3→0x1→0x0 阶梯。
+- Copernicus 武器取证线在跑：台账确认武器例程从未被证明（真实增量）；probe 通道
+  已通报 b111a 修复，等 probe2 新热集→survey 定名。
+
 ## 2. 批次速览（1-59 一行一批，详情见 git log 逐批 commit；60 批起留正文）
 1(2/1 试点 entities)→2(12/6 timing 66% 指令流；makeShell 特化闭包)→3(16/7 +input)→4(19/7 +玩家调度/排序派发/长除)→5(23/7 +脚本主环 $877B)→6(25/9 新域 ppu+camera，区段聚合法)→7(27/9 +$869F/$B276)→8(31/10 新域 conditions；**phys 镜像警告**：同逻辑址多 bank 各一体)→9(36/11 新域 interrupts)→10(57/12 新域 attrstream 整区连续分区)→11(69/13 新域 cmdstream $E867 族整收)→12(73/13 +$B35A 族)→13(91/13 $FCxx 包装+ppu 助手)→14(97/13 +$AD00 调度主环)→15(102/13 +$DFAD 钳位族，带内跳入切界)→16(117/13 首例双 span $D9F3)→17(121/13 +$8852 节拍)→18(130/13 +$9DBB 定点乘 JMPI)→19(134/13 帧弹栈族)→20(159/14 新域 hudstream 25；survey.js/hotreg；93.80%)→21(171/15 新域 recordbuf；ledger_audit 四象限；94.68%)→22(183/15 热榜 top15 清)→23(199/16 新域 scenemode)→24(207/16 **span 冲突口径定型**：同入口重复→撤新延尾、吞已证→缩界让位；基线=3 历史 mirror)→25(216/16 E 标签中段入口先例 $8958)→26(239/16 bank6 槽定位家族 21 连收)→27(247/16 **主帧循环 $ED88**；**JMPI 语义**=手工 PHA 压返回对 PCL 先、far RTS 弹栈+1 落边界→$8081/$8825 收编)。
 
