@@ -275,7 +275,8 @@ WebAudio。
 | 48 段代码范围 | `workshop/gen/sabotage.code.ranges.json` |
 | 总线/软开关 | `workshop/boards/sabotage/machine.js` |
 | 主循环/渲染 | `workshop/web/main.js` |
-| 语义例程层 | `idiom/`（47 个例程 / 13 个域） |
+| 语义例程层 | `idiom/`（49 个例程 / 13 个域，96 个可调用目标全覆盖） |
+| 扬声器音效 | `machine.js` 记录 `$C030` 翻转周期；`web/main.js` 生成 48 kHz PCM |
 
 ## 10. 验证
 
@@ -295,5 +296,6 @@ node workshop/tools/a2_xcheck.js --frames 20000 \
 node workshop/tools/coverage.js --tape evidence/tape.fuzz20000.json
 ```
 
-当前基线：20,000 帧 **0 mismatch**；fuzz20k 代码覆盖 **6,048/6,796 字节（88.99%）**，
-2,825 个派发地址。未覆盖部分集中在轰炸/炸弹/破坏/碎片深路径，继续补带中。
+当前基线：20,000 帧 **0 mismatch**；fuzz20k 单带覆盖 **6,048/6,796 字节（88.99%）**，
+九条定向注入带并集 **6,796/6,796 字节（100%）**。全部 JSR/JMP 目标由命名例程 span
+覆盖，闸门为 `node workshop/tools/check_idiom_coverage.js`。

@@ -60,8 +60,21 @@ function makeShell(entry, spans, gen) {
   };
 }
 
+/* A hand-written semantic routine: `impl(c)` must reproduce the original
+ * instruction stream's bus accesses and cycle count exactly (the differential
+ * compares both), but is free to use loops/expressions instead of one function
+ * per instruction.  The busy guard keeps re-entrant dispatch from nesting. */
+function makeImpl(entry, impl) {
+  const busy = new Int8Array(1);
+  return function implShell(c) {
+    if (busy[0]) return;
+    busy[0] = 1;
+    try { impl(c); } finally { busy[0] = 0; }
+  };
+}
+
 function makeDomain(domain, routines, functions, gen = {}) {
   return { domain, routines, functions, gen };
 }
 
-module.exports = { makeShell, makeDomain };
+module.exports = { makeShell, makeImpl, makeDomain };
