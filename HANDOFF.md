@@ -84,6 +84,17 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
   **纯 RAM 态可达**的冷簇(PRD/palette/计数器门)，PPU 回读门一律绕开。
 - 通道代码已随 b96 提交（tools/machine_xcheck.js + tapes/poke_modes.json 留作负结果复现）。
 
+### b102 预研收口（2026-12-05，负结果×4，DEBT 维持 3128）
+- **ev2 通道挖尽**：已证 span 内 JSR/JMP abs 全扫描，冷落点 0 新目标。
+- **ev3 榜 10 候选全部证伪**：span 内指令边界复核无一分支站成立（含 $A935/$956B/$8BED/$A329 等）。
+- **statesvc 落穿对全部证伪**：$8DBB/$8DE3/$8E68/$8C75/$9AE1 对应 span 尾实为 rts/jmp/$23 数据图案。
+- **③通道批量清账假设证伪**：static_reach 复跑报"可划账 323 块"与 ledger 已入账 R* 全量撞标——
+  **坑：static_reach 输出口径不含"已入账去重"，划账前必须按 label 对 ledger 去重**（b93 时代 323 块
+  早已入账，HOLD $1A6C2/LA6C2 210B 仍留核）。数据类已全清账，data=324 块全部有账/HOLD。
+- 结论：DEBT 3128 ≈ cold 1626 块/6885 条(bank14:399/3:207/2:163/0:141/13:132 为大头) + 粒度差。
+  **唯一主线=真玩法长带覆盖**（现带止于前期；后期关卡/Boss/结局区 cold 未触）。b102 起转向
+  tape 工程：脚本化推进关卡（参照 tape_script 做法）扩带→cold 转正。
+
 ### 101 批（882/19，DEBT 3153→**3128**，净新划 25 块/94 条=例程 20/76+填充 5/18）
 - bank11 HUD attract 记录流播放器 $ADC0 簇：hud_attract_stream_player_adc0(初始化+
   $B11F/$B120 指针环+两轮 $E247 发字+$AEC4/$AEC7 调色选择，入口=三处已证 span 内 JSR 站
