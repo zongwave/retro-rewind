@@ -201,6 +201,44 @@ const record_emit_header = {
   doc: "X=$05BC 起写 A/Y/#$00/#$20 四字节到 $04B1,x，X+=4 返回（全族公共头）。",
 };
 
+// —— 第一百零一批（2026-12-04）：bank11 HUD attract 记录流播放器 ——
+// 三体入口=已证 span 内 JSR $ADC0 站(ev2×3：phys $1951d/$1ee8b/$1f253)；子件同批链式。
+const hud_attract_stream_player_adc0 = {
+  name: "hud_attract_stream_player_adc0",
+  entryPhys: 0x1adc0,
+  spans: [[0x1adc0, 0x1ae4c]],
+  doc: "HUD attract 记录回放主体：$ADC0 初始化(JSR 已证 ppu_display_on_feac #$40、清 " +
+       "$05BB/$05BC、游标 $1A=0)；$ADD1 环：x=$1A 读指针表 $B11F/$B120,x→$0649/$064A→" +
+       "$29/$2A，JSR record_stream_parse_ae5d 回放一组记录；两轮发字(X=2..0 取 $AEC4,X/" +
+       "$AEC7,X→$048F 调色，压 $1A/X 后 JSR 已证 record_write_stage_e247，返回弹回续环)；" +
+       "首轮尾 $19=#$96、二轮尾 $19=#$0A，轮间 JSR frame_ring_wait_ae4c 帧同步；$1A+=2 " +
+       "至 >=8 RTS。选择表 $AEC4-$AEC9 6B 随 span 吞。入口=三处已证 span 内 JSR 站 " +
+       "(phys $1951d entities/$1ee8b 本域/$1f253 attract，ev2 边界校验)。cold。",
+};
+const frame_ring_wait_ae4c = {
+  name: "frame_ring_wait_ae4c",
+  entryPhys: 0x1ae4c,
+  spans: [[0x1ae4c, 0x1ae5d]],
+  doc: "帧环等待：$00F1=0，自旋至 $00F1>=4；dec $19 非零续等(N 次×4 tick 节流)。入口=" +
+       "同批 $AE08/$AE12/$AE31/$AE45 JSR 链式。cold。",
+};
+const record_stream_parse_ae5d = {
+  name: "record_stream_parse_ae5d",
+  entryPhys: 0x1ae5d,
+  spans: [[0x1ae5d, 0x1ae87]],
+  doc: "记录流回放：($29)+Y 读 4 字节头(->$2B/$2C，hi=0→$AE86 RTS 流终；下条基准->$2D/" +
+       "$2E；$1C=Y 存)；lda #$30 JSR 已证 record_space_check_e2e6 BCS 则原地续等空间；" +
+       "JSR record_entries_build_ae87 建条目，Y=$1C jmp $AE5F 回放下一条。$AE86 RTS " +
+       "span 内吞。入口=同批 $ADE9 JSR 站。cold。",
+};
+const record_entries_build_ae87 = {
+  name: "record_entries_build_ae87",
+  entryPhys: 0x1ae87,
+  spans: [[0x1ae87, 0x1aec4]],
+  doc: "记录条目写入：x=$05BC；$04B1,x 连写 4 项 $2C/$2B/0/#$10；从 ($2D) 拷 ≤16 字节" +
+       "至 $FF 停，不足 16 补 0；x 回写 $05BC。入口=同批 $AE7E JSR 站。cold。",
+};
+
 module.exports = makeDomain("hudstream",
   [hud_build_kick, hud_step_dispatch,
    bar_gate_t23_y00, bar_emit_t23_y00, bar_gate_t23_y20, bar_emit_t23_y20,
@@ -209,7 +247,7 @@ module.exports = makeDomain("hudstream",
    bar_nibbles_load, bar_nibbles_loop, bar_nibbles_tail,
    bar_gate_t23_ya0, bar_emit_t23_ya0,
    bar_gate_t2b_y00, bar_gate_t2b_y20, bar_gate_t2b_y40, bar_gate_t2b_y60,
-   bar_gate_t2b_y80, bar_gate_t2b_ya0, record_emit_header],
+   bar_gate_t2b_y80, bar_gate_t2b_ya0, record_emit_header, hud_attract_stream_player_adc0, frame_ring_wait_ae4c, record_stream_parse_ae5d, record_entries_build_ae87],
   {
     0x0a800: makeShell(()=>H.gen[0x0a800], 0x0a800, hud_build_kick.spans, "__idio_a800"),
     0x0a85e: makeShell(()=>H.gen[0x0a85e], 0x0a85e, hud_step_dispatch.spans, "__idio_a85e"),
@@ -236,5 +274,9 @@ module.exports = makeDomain("hudstream",
     0x0abcb: makeShell(()=>H.gen[0x0abcb], 0x0abcb, bar_gate_t2b_y80.spans, "__idio_abcb"),
     0x0abe6: makeShell(()=>H.gen[0x0abe6], 0x0abe6, bar_gate_t2b_ya0.spans, "__idio_abe6"),
     0x0abfe: makeShell(()=>H.gen[0x0abfe], 0x0abfe, record_emit_header.spans, "__idio_abfe"),
+    0x1adc0: makeShell(()=>H.gen[0x1adc0], 0x1adc0, hud_attract_stream_player_adc0.spans, "__idio_1adc0"),
+    0x1ae4c: makeShell(()=>H.gen[0x1ae4c], 0x1ae4c, frame_ring_wait_ae4c.spans, "__idio_1ae4c"),
+    0x1ae5d: makeShell(()=>H.gen[0x1ae5d], 0x1ae5d, record_stream_parse_ae5d.spans, "__idio_1ae5d"),
+    0x1ae87: makeShell(()=>H.gen[0x1ae87], 0x1ae87, record_entries_build_ae87.spans, "__idio_1ae87"),
   });
 const H=module.exports;
