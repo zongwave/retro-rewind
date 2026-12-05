@@ -275,7 +275,7 @@ WebAudio。
 | 48 段代码范围 | `workshop/gen/sabotage.code.ranges.json` |
 | 总线/软开关 | `workshop/boards/sabotage/machine.js` |
 | 主循环/渲染 | `workshop/web/main.js` |
-| 语义例程层 | `idiom/`（49 个例程 / 13 个域，96 个可调用目标全覆盖；10 个手写语义实现） |
+| 语义例程层 | `idiom/`（49 个例程 / 13 个域，96 个可调用目标全覆盖；11 个手写语义实现） |
 | 扬声器音效 | `machine.js` 记录 `$C030` 翻转周期；`web/main.js` 生成 48 kHz PCM |
 
 ## 10. 验证

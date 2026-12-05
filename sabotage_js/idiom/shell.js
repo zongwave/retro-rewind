@@ -97,6 +97,11 @@ function zpWrite(c, addr, v) {
   const ea = c.fetchConst(addr);
   c.write(ea, v);
 }
+function zpXRead(c, addr) {
+  const eb = c.fetchConst(addr);
+  c.read(eb);
+  return c.read((eb + c.x) & 0xFF);
+}
 function absXRead(c, base) {
   const elo = c.fetchConst(base & 0xFF), ehi = c.fetchConst(base >> 8);
   const eb = (ehi << 8) | elo, ea = (eb + c.x) & 0xFFFF;
@@ -128,4 +133,4 @@ function makeDomain(domain, routines, functions, gen = {}) {
   return { domain, routines, functions, gen };
 }
 
-module.exports = { makeShell, makeImpl, doRts, zpRead, zpWrite, absXRead, absYRead, indYRead, indYWrite, makeDomain };
+module.exports = { makeShell, makeImpl, doRts, zpRead, zpWrite, zpXRead, absXRead, absYRead, indYRead, indYWrite, makeDomain };

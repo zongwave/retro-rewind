@@ -2,7 +2,7 @@
 
 本文件由 `workshop/tools/gen_routine_doc.js` 从语义模式层注册表生成。
 共 **49** 个命名例程 / 13 个域；地址为 6502 地址，
-其中 **10** 个已用手写语义实现（`JS`），其余为 span 壳（`span`）。
+其中 **11** 个已用手写语义实现（`JS`），其余为 span 壳（`span`）。
 区间为 `[entry, end)`。每个例程都以编译版逐帧差分为验收，20,000 帧 0 mismatch。
 
 | 地址 | 结束 | 域 | 例程 | 实现 | 作用 |
@@ -26,7 +26,7 @@
 | `$4D36` | `$4D4A` | para | `explode_para` | JS | Turn a hit para into shrapnel and score (hand-written JS). |
 | `$510E` | `$526C` | shrapnel | `add_shrapnel` | span | Allocate shrapnel fragments with velocity/color from a type. |
 | `$52EE` | `$5420` | shrapnel | `update_shrapnel` | span | Move/erase shrapnel, test ground and entity collisions. |
-| `$5420` | `$5491` | shrapnel | `draw_shrap_frag` | span | XOR draw one shrapnel fragment and handle collision bits. |
+| `$5420` | `$5491` | shrapnel | `draw_shrap_frag` | JS | XOR draw one shrapnel fragment and handle collision bits (hand-written JS). |
 | `$5491` | `$5552` | shrapnel | `test_shrp_hit_para` | span | Test shrapnel against parachute/body masks. |
 | `$5552` | `$5646` | shrapnel | `test_shrp_hit_flier` | span | Test shrapnel against helicopter/bomber sprite masks. |
 | `$58F8` | `$5A6B` | sabotage | `check_sabotage` | span | Detect breached ground and walk a saboteur toward the gun. |
