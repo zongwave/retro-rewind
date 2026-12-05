@@ -2108,7 +2108,7 @@
 # ---- 一百零七批：数据岛批（0 例程）。八 hist 三重证据同前，4 窗净新划 13 块/45 条。----
 #   STATIC-DATA TBL-8EEB     TBL      phys$ceeb win$8eeb 17B  2块 [16 位对组 f4/f5+1c→04 递减 / fc/fd+1c→04 递减(bank6 窗)]
 #   STATIC-DATA TBL-14B6E    TBL      phys$14b6e win$8b6e 21B  5块 [指针记录流 7e 8b + f0/f6/21/70 偏移 + ff 00 标志对(bank9 窗)]
-#   STATIC-DATA TBL-5B8D     TBL      phys$5b8d win$9b8d 15B  3块 [0a/0b/0c/1a/1b/3c 低值字节流(bank2)]
+#   STATIC-DATA TBL-5B8D     TBL      phys$5b8d win$9b8d 15B  3块 [0a/0b/0c/1a/1b/3c 低值字节流(bank2) 块 0x05b9a/0x05b9b]
 #   STATIC-DATA TBL-0F7E     FILL     phys$0f7e win$8f7e 18B  3块 [b4 游程+00×9 稀疏块(bank0)]
 #   STATIC-DATA TBL-005A     R3-POINTER   phys$0005a win$805a 21B 2块 [b0 LE 指针流 10/10 对≥$8000（$8d01/$abd3/$8c9c…，值域 $8c9c-$904d），bank0 命令向量区段]
 #   STATIC-DATA TBL-008A     R3-POINTER   phys$0008a win$808a 35B 2块 [b0 LE 指针流 17/17 对≥$8000（$4890/$99dd/$8bdf…混 $4d90 分隔），同 bank0 指针区续段]
