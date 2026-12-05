@@ -475,7 +475,7 @@
 #   STATIC-DATA LA5C3      R3-POINTER phys$65c3   win$a5c3 7B 3条 [pairReach]
 #   STATIC-DATA LBCFF      R3-POINTER phys$7cff   win$bcff 11B 5条 [pairReach]
 #   STATIC-DATA LA705      R3-POINTER phys$a705   win$a705 20B 8条 [pairReach]
-#   STATIC-DATA LA882      R3-POINTER phys$a882   win$a882 25B 14条 [pairReach]
+#   STATIC-DATA LA882      R3-POINTER phys$a882   win$a882 23B 14条 [pairReach; b121 勘正 33-bin hist≠0: 热点 $a899(=blk$a899.. 活码起点,窗尾越界蹭入)→缩界保冷段 $a882-$a898]
 #   STATIC-DATA LAC92      R3-POINTER phys$ac92   win$ac92 32B 11条 [pairReach]
 #   STATIC-DATA LAE7A      R3-POINTER phys$ae7a   win$ae7a 20B 9条 [pairReach]
 #   STATIC-DATA LB4D3      R3-POINTER phys$b4d3   win$b4d3 40B 21条 [pairReach]
@@ -496,12 +496,12 @@
 #   STATIC-DATA LBB95      R3-POINTER phys$17b95  win$bb95 30B 13条 [pairReach]
 #   STATIC-DATA LBD07      R3-POINTER phys$17d07  win$bd07 11B 5条 [pairReach]
 #   STATIC-DATA LBEBC      R3-POINTER phys$17ebc  win$bebc 95B 48条 [pairReach]
-#   STATIC-DATA L82C8      R3-POINTER phys$182c8  win$82c8 9B 4条 [pairReach]
+#   STATIC-DATA L82C8      R3-POINTER phys$182c8  win$82c8 9B 4条 [pairReach; b121 勘正 33-bin hist≠0(advL 长带热化): 热点 $182cb/cd/cf=2B 指令流在执行,窗判据失效剔窗(冷段仅 $182c8-$182ca 3B 碎屑)；条粒度沿 b68 政策不动数]
 #   STATIC-DATA L985A      R3-POINTER phys$1985a  win$985a 9B 5条 [pairReach]
 #   STATIC-DATA L985C      R3-POINTER phys$1985c  win$985c 7B 4条 [pairReach]
-#   STATIC-DATA L997B      R3-POINTER phys$1997b  win$997b 33B 13条 [pairReach]
+#   STATIC-DATA L997B      R3-POINTER phys$1997b  win$997b 33B 13条 [pairReach; b121 勘正 jmpi 反查(终审项5,Helmholtz 报告+主会话复核): TBL-A390 臂落点命中本体,但驱动臂状态字段($2A/$2E/$30/$31/$32/$33/$35/$3D/$3F)全带零观测→落点不可达,维持原判(Preserve Uncertainty)]
 #   STATIC-DATA LB54F      R3-POINTER phys$1b54f  win$b54f 41B 21条 [pairReach]
-#   STATIC-DATA LB592      R3-POINTER phys$1b592  win$b592 16B 9条 [pairReach]
+#   STATIC-DATA LB592      R3-POINTER phys$1b592  win$b592 16B 9条 [pairReach; b121 勘正 33-bin hist≠0: 16B 窗内 9 热点(blk$1b586/$1b592 主体执行)无≥3B冷段,窗判据失效剔窗；条粒度沿 b68 不动数]
 #   STATIC-DATA LB89F      R3-POINTER phys$1b89f  win$b89f 8B 5条 [pairReach]
 #   STATIC-DATA LBA35      R3-POINTER phys$1ba35  win$ba35 9B 6条 [pairReach]
 #   STATIC-DATA LBA44      R3-POINTER phys$1ba44  win$ba44 10B 5条 [pairReach]
@@ -583,7 +583,7 @@
 #   STATIC-DATA LB9B8      R5-LOWENT phys$f9b8   win$b9b8 2B 1条 [pairReach]
 #   STATIC-DATA LBD42      R5-LOWENT phys$fd42   win$bd42 25B 12条 [pairReach]
 #   STATIC-DATA LBDA4      R5-LOWENT phys$fda4   win$bda4 9B 4条 [pairReach]
-#   STATIC-DATA L855B      R5-LOWENT phys$1055b  win$855b 8B 3条 [pairReach]
+#   STATIC-DATA L855B      R5-LOWENT phys$1055b  win$855b 5B 3条 [pairReach; b121 勘正 33-bin hist≠0: 热点 $10560(窗尾蹭入 blk$10560 活码)→缩界保 $1055b-$1055f]
 #   STATIC-DATA L8E3E      R5-LOWENT phys$10e3e  win$8e3e 12B 6条 [pairReach]
 #   STATIC-DATA L9143      R5-LOWENT phys$11143  win$9143 4B 2条 [pair-unreach]
 #   STATIC-DATA L96E3      R5-LOWENT phys$116e3  win$96e3 3B 1条 [pair-unreach]
@@ -597,7 +597,7 @@
 #   STATIC-DATA LA138      R5-LOWENT phys$12138  win$a138 1B 1条 [pairReach]
 #   STATIC-DATA LAA14      R5-LOWENT phys$12a14  win$aa14 3B 1条 [pairReach]
 #   STATIC-DATA LB034      R5-LOWENT phys$13034  win$b034 2B 1条 [pairReach]
-#   STATIC-DATA LB5AE      R5-LOWENT phys$135ae  win$b5ae 2B 1条 [pairReach]
+#   STATIC-DATA LB5AE      R5-LOWENT phys$135ae  win$b5ae 2B 1条 [pairReach; b121 勘正 33-bin hist≠0: 热点 $135af,2B 窗判据失效剔窗；条粒度沿 b68 不动数]
 #   STATIC-DATA LB838      R5-LOWENT phys$13838  win$b838 2B 1条 [pairReach]
 #   STATIC-DATA LB8F2      R5-LOWENT phys$138f2  win$b8f2 40B 19条 [pairReach]
 #   STATIC-DATA L80AE      R5-LOWENT phys$140ae  win$80ae 1B 1条 [pairReach]
@@ -610,12 +610,12 @@
 #   STATIC-DATA LA906      R5-LOWENT phys$16906  win$a906 36B 16条 [pairReach]
 #   STATIC-DATA LAB9D      R5-LOWENT phys$16b9d  win$ab9d 23B 11条 [pairReach]
 #   STATIC-DATA LAEC9      R5-LOWENT phys$16ec9  win$aec9 2B 1条 [pairReach]
-#   STATIC-DATA L80A5      R5-LOWENT phys$180a5  win$80a5 205B 102条 [pairReach]
-#   STATIC-DATA L82B9      R5-LOWENT phys$182b9  win$82b9 8B 4条 [pairReach]
-#   STATIC-DATA L867E      R5-LOWENT phys$1867e  win$867e 4B 2条 [pair-unreach]
+#   STATIC-DATA L80A5      R5-LOWENT phys$180a5  win$80a5 191B 102条 [pairReach; b121 勘正 33-bin hist≠0: 热尾 $18164-$18171(已证 span18164-18172 活码 6 头)→缩界保冷主体 $180a5-$18163]
+#   STATIC-DATA L82B9      R5-LOWENT phys$182b9  win$82b9 8B 4条 [pairReach; b121 勘正 33-bin hist≠0: 热点 $182bb/bd/bf=2B 指令流,窗判据失效剔窗；条粒度沿 b68 不动数]
+#   STATIC-DATA L867E      R5-LOWENT phys$1867e  win$867e 4B 2条 [pair-unreach; b121 勘正 33-bin hist≠0: 热点 $1867f(blk$1867b 活码),4B 窗判据失效剔窗；条粒度沿 b68 不动数]
 #   STATIC-DATA L8E60      R5-LOWENT phys$18e60  win$8e60 5B 2条 [pairReach]
 #   STATIC-DATA L9488      R5-LOWENT phys$19488  win$9488 3B 2条 [pairReach]
-#   STATIC-DATA L9560      R5-LOWENT phys$19560  win$9560 4B 2条 [pairReach]
+#   STATIC-DATA L9560      R5-LOWENT phys$19560  win$9560 4B 2条 [pairReach; b121 勘正 33-bin hist≠0: 热点 $19561/$19563,4B 窗判据失效剔窗；条粒度沿 b68 不动数]
 #   STATIC-DATA L987E      R5-LOWENT phys$1987e  win$987e 4B 2条 [pair-unreach]
 #   STATIC-DATA L9C47      R5-LOWENT phys$19c47  win$9c47 2B 1条 [pair-unreach]
 #   STATIC-DATA L9CA9      R5-LOWENT phys$19ca9  win$9ca9 6B 3条 [pairReach]
@@ -625,7 +625,7 @@
 #   STATIC-DATA L9D11      R5-LOWENT phys$19d11  win$9d11 2B 1条 [pairReach]
 #   STATIC-DATA L9D5F      R5-LOWENT phys$19d5f  win$9d5f 7B 3条 [pairReach]
 #   STATIC-DATA L9D77      R5-LOWENT phys$19d77  win$9d77 9B 5条 [pair-unreach]
-#   STATIC-DATA L9D93      R5-LOWENT phys$19d93  win$9d93 7B 4条 [pairReach]
+#   STATIC-DATA L9D93      R5-LOWENT phys$19d93  win$9d93 7B 4条 [pairReach; b121 勘正 jmpi 反查(终审项5,Helmholtz 报告+主会话复核): TBL-A390 臂落点命中本体,但驱动臂状态字段($2A/$2E/$30/$31/$32/$33/$35/$3D/$3F)全带零观测→落点不可达,维持原判(Preserve Uncertainty)]
 #   STATIC-DATA L9DB9      R5-LOWENT phys$19db9  win$9db9 3B 2条 [pairReach]
 #   STATIC-DATA L9DF4      R5-LOWENT phys$19df4  win$9df4 3B 2条 [pairReach]
 #   STATIC-DATA L9F3B      R5-LOWENT phys$19f3b  win$9f3b 2B 1条 [pair-unreach]
@@ -654,7 +654,7 @@
 #   STATIC-DATA LBA34      R5-LOWENT phys$1ba34  win$ba34 1B 1条 [pairReach]
 #   STATIC-DATA LBA62      R5-LOWENT phys$1ba62  win$ba62 3B 1条 [pairReach]
 #   STATIC-DATA LBB4B      R5-LOWENT phys$1bb4b  win$bb4b 4B 4条 [pairReach]
-#   STATIC-DATA LC354      R5-LOWENT phys$1c354  win$c354 3B 1条 [pairReach]
+#   STATIC-DATA LC354      R5-LOWENT phys$1c354  win$c354 3B 1条 [pairReach; b121 勘正 33-bin hist≠0: 热点 $1c355,3B 窗判据失效剔窗；条粒度沿 b68 不动数]
 #   STATIC-DATA LC871      R5-LOWENT phys$1c871  win$c871 3B 2条 [pairReach]
 #   STATIC-DATA LCAC8      R5-LOWENT phys$1cac8  win$cac8 3B 2条 [pairReach]
 #   STATIC-DATA LCBFA      R5-LOWENT phys$1cbfa  win$cbfa 8B 4条 [pair-unreach]
@@ -675,14 +675,14 @@
 #   STATIC-DATA LF2E7      R5-LOWENT phys$1f2e7  win$f2e7 2B 1条 [pairReach]
 #   STATIC-DATA LF3D7      R5-LOWENT phys$1f3d7  win$f3d7 1B 1条 [pairReach]
 #   STATIC-DATA LF3D8      R5-LOWENT phys$1f3d8  win$f3d8 7B 3条 [pairReach]
-#   STATIC-DATA LF569      R5-LOWENT phys$1f569  win$f569 14B 7条 [pairReach]
+#   STATIC-DATA LF569      R5-LOWENT phys$1f569  win$f569 5B 7条 [pairReach; b121 勘正 33-bin hist≠0: 热点 $1f56e/$6f/$72/$73/$74(2B 指令流)→缩界保 $1f569-$1f56d]
 #   STATIC-DATA LF710      R5-LOWENT phys$1f710  win$f710 1B 1条 [pairReach]
 #   STATIC-DATA LF75E      R5-LOWENT phys$1f75e  win$f75e 8B 3条 [pair-unreach]
 #   STATIC-DATA LF768      R5-LOWENT phys$1f768  win$f768 5B 2条 [pairReach]
 #   STATIC-DATA LF774      R5-LOWENT phys$1f774  win$f774 3B 1条 [pairReach]
 #   STATIC-DATA LF796      R5-LOWENT phys$1f796  win$f796 5B 3条 [pairReach]
 #   STATIC-DATA LF8ED      R5-LOWENT phys$1f8ed  win$f8ed 3B 1条 [pairReach]
-#   STATIC-DATA LFAEB      R5-LOWENT phys$1faeb  win$faeb 4B 2条 [pair-unreach]
+#   STATIC-DATA LFAEB      R5-LOWENT phys$1faeb  win$faeb 4B 2条 [pair-unreach; b121 勘正 33-bin hist≠0: 热点 $1faed(blk$1faed 活码),4B 窗判据失效剔窗；条粒度沿 b68 不动数]
 #   STATIC-DATA LFBA7      R5-LOWENT phys$1fba7  win$fba7 4B 2条 [pairReach]
 # —— G2 第三十三批（2026-12-02）：bank7 $DD8D/$DD0B 视口钳位对 + bank4 $A22D 四槽符号打包 ——
 #   PROVEN cam_view_bounds_clamp_dd8d  $DD8D phys$1dd8d  idiom/camera.js
@@ -1237,7 +1237,7 @@
 #   PROVEN attract_dead_ee1d                      $EE1D   phys$1ee1d           idiom/attract.js
 #   STATIC-DATA TBL-EC28     TBL      win$ec28 12B 0W    NMI 模式表($EC28/$EC2E 两组 6B，PPU 口序列表，读点=$EBFB(nmi_handler span lda $ec28,Y)+$EC87/$EC91(irq_service_ec7d span)]
 #   STATIC-DATA TBL-EC64     TBL      win$ec64 8B 0W     IRQ 服务向量表 4 表项[$EC6C mmc3_commit/$EC7D/$ECB7/$EC7D，读点=已证 irq_brk_handler $EC4A/$EC4F lda $ec64,X(jmpi $00F7)]
-#   STATIC-DATA TBL-E885     TBL      win$e885 8B 0W     jmpi 指针表[$E882 lda $e885,X/$e886,X→jmpi $002b，读点=已证 cmd_fetch_dispatch span；块 1e886(da65 误析 7 条)随表销账]
+#   STATIC-DATA TBL-E885     TBL      win$e885 14B 0W     jmpi 指针表[$E882 lda $e885,X/$e886,X→jmpi $002b，读点=已证 cmd_fetch_dispatch span；块 1e886(da65 误析 7 条)随表销账; b121 勘正 NB 勘正(终审项5 反查): cmd_fetch_dispatch op*2 索引 JMPI 全 7 臂→向量对 $e885..$e892 共 14B,旧 8B 系截断；延伸段 hist 无指令头(纯数据读)]
 # ---- 六十四批 PROVEN（南带 log$FAAA-$FFDA(phys$1faaa-0x1ffda) attract 串驱动+
 #   软复位+NMI 胶合+手柄死变体：12 例程+1 STATIC-DATA，划 128 块/181 指令（例程
 #   126 块/177 指令+表 2 块/4 指令）。本批坐实 b63 文档对"已证 $FF85"的提前引用：
@@ -1350,9 +1350,9 @@
 #   STATIC-DATA TBL-9487     TBL      win$9487  8B 0W    玩家偏移对表[读点=player_offset_tbl_add_945f adc $9487,Y/$9488,Y@$19467/$19475；块 19488 系 R* L9488 已划不重复]
 #   STATIC-DATA TBL-94E4     TBL      win$94e4  3B 0W    特殊关卡三元组 02/0c/0f[读点=stage_advance_94a7 cmp $94e4,Y@$194d8(Y=$0435)；$94E7 起=inc $0422 代码(beq/bne 目标)非表——前批 6B 口径勘正；无块键 0 新划]
 #   STATIC-DATA TBL-954B     TBL      win$954b 15B 0W    关卡参数表[$954B,X(X=$0422<$0F)→jsr $fc20，读点=stage_init_chain_94fe lda $954b,X@$1953f；无块键 0 新划]
-#   STATIC-DATA TBL-959B     TBL      win$959b  3B 0W    禁用槽标记三元组 #$7f×3[读点=dead_slot_mark_9588 lda $959b,Y@$19591(Y=$0435)；无块键 0 新划]
+#   STATIC-DATA TBL-959B     TBL      win$959b  3B 0W    禁用槽标记三元组 #$7f×3[读点=dead_slot_mark_9588 lda $959b,Y@$19591(Y=$0435)；无块键 0 新划; b121 勘正 jmpi 反查(终审项5,Helmholtz 报告+主会话复核): TBL-A390 臂落点命中本体,但驱动臂状态字段($2A/$2E/$30/$31/$32/$33/$35/$3D/$3F)全带零观测→落点不可达,维持原判(Preserve Uncertainty)]
 #   STATIC-DATA TBL-959E     TBL      win$959e 15B 0W    关卡推进链表[$959E,X(X=$0422)→$0422，读点=stage_advance_94a7 lda $959e,X@$194c5；尾=$95AC($95AD=ldy#$02 代码勘正)；新划块 1959e(误析 1 条)]
-#   STATIC-DATA TBL-9845     TBL      win$9845  4B 0W    命中掩码表 08/02/01/00[读点=box_contains_97eb and $9845,Y@$1983c(Y=($2b),0&3)；块 19845 系 R* L9845 已划不重复]
+#   STATIC-DATA TBL-9845     TBL      win$9845  4B 0W    命中掩码表 08/02/01/00[读点=box_contains_97eb and $9845,Y@$1983c(Y=($2b),0&3)；块 19845 系 R* L9845 已划不重复; b121 勘正 jmpi 反查(终审项5,Helmholtz 报告+主会话复核): TBL-A390 臂落点命中本体,但驱动臂状态字段($2A/$2E/$30/$31/$32/$33/$35/$3D/$3F)全带零观测→落点不可达,维持原判(Preserve Uncertainty)]
 #   STATIC-DATA TBL-9859     TBL      win$9859 18B 0W    抓取参数指针表 9 对[目标 $986B/$9875/$987F/$9889/$9892/$989B/$98A4/$989B/$98AD，读点=grab_pair_service_9683 lda $9859,x@$19688/$1968d+slot_param_ptr_load_9759 lda $9859,Y@$1975b/$19760；块 1985a/1985c 系 R* L985A 已划不重复]
 #   STATIC-DATA TBL-986B     PAR      win$986b 75B 0W    抓取参数块组 9 块正文[经 TBL-9859 指针 ($2b),Y 间接读，读点=grab_target_set_974a/grab_attempt_9770/box_contains_97eb span；块 1987e/198a4 系 R* L987E/L98A4 已划不重复；新划块 1987b(误析 1 条)]
 # ---- 六十七批 PROVEN（bank6 log$8ED3-$92D4(phys$18ed3-0x192d5) 关卡脚本命令派发
@@ -1615,7 +1615,7 @@
 #   PROVEN pairrespawn_9004                           $9004    phys$09004         idiom/statesvc.js
 #   STATIC-DATA REC-8F68     REC      phys$08f68 win$8f68 10B  0W    状态流记录岛(TBL-A390 state $1C/$1D prog$8f68|$8f6b/rec$8f6f 三读，沿 REC-8D07 惯例)
 #   STATIC-DATA REC-8FC9     REC      phys$08fc9 win$8fc9 13B  0W    状态流记录岛(TBL-A390 state $1E prog$8fc9/rec$8fd0 双读；prog 落本岛首)
-#   STATIC-DATA TBL-908F     TBL      phys$0908f win$908f 29B  0W    伙伴换装态表(读点=本批 pairrespawn_9004 lda $908f,Y；$00BF 值域 $12-$1C 实读 [90a1,90ac)——表基与 $9004 尾代码 [908f,90a1) 字节重叠=原作者 trick，沿 VEC-8F2B 先例)
+#   STATIC-DATA TBL-908F     TBL      phys$090a1 win$90a1 9B  0W    伙伴换装态表(读点=本批 pairrespawn_9004 lda $908f,Y；$00BF 值域 $12-$1C 实读 [90a1,90ac)——表基与 $9004 尾代码 [908f,90a1) 字节重叠=原作者 trick，沿 VEC-8F2B 先例)  [b121 勘正 33-bin hist≠0: 前段 $9090-$90a0 为活指令流(blk$9099/$909d 执行)→缩界至实读段去热点 $90a1-$90a9；残留张力: 读尾 $90aa 为指令头热点,定性挂终审项2]
 # ---- 七十六批 PROVEN（bank4 log$866B-$86B1/$876B-$886C(phys$0866b-0x086b2、
 #   phys$0876b-0x0886d) TBL-$80CA idx18/19/25-28 六 handler 入 statesvc，
 #   净新划 121 块/122 指令，DEBT 4665→4544：
@@ -1999,7 +1999,7 @@
 #   区 128B 含零垫，界至 $AD20 代码前；步 5 扫过 $AD20 的越界属 Y 环语义，注记)
 #   +TBL-BBA4(9B)。全部 cold。勘正：ev3 前驱边界校验存在缺陷——块起点 claimed 即整块
 #   走边界，可越出 span 尾($16906 块尾溢出 ⇒ $A935 类候选需人工复核)。----
-#   STATIC-DATA TBL-AC95    R-AC4EWIN phys$0ac95  win$ac95 128B 1条 [pace_sched_ac4e 步5扫读]
+#   STATIC-DATA TBL-AC95    R-AC4EWIN phys$0ac95  win$ac95 107B 1条 [pace_sched_ac4e 步5扫读; b121 勘正 窗尾 $ad00-$ad14 为已证派发主环 span(ad00-ad20) 活码 hist≠0→缩界保 $ac95-$acff；冷段含已证只读块 ac92/acbf/accf/ace1/acff 佐证]
 #   STATIC-DATA TBL-BBA4    R-BB4FWIN phys$0bba4  win$bba4 9B 1条 [pace_sched_tail_bb4f 读]
 #   PROVEN cmd_state_assign_81ca                       $81CA    phys$101ca       idiom/entities.js
 #   PROVEN pace_phase_gate_ac22                        $AC22    phys$1ac22       idiom/scenemode.js
@@ -2011,7 +2011,7 @@
 #   $BD50)、$C3F4 Y 步进发射体(入口=已证 cam_y_base_gate_c3d0 内 bne/JMP 站，ev3/
 #   ev2；JSR 已证 $C8AD/$C326/$FEC4/$FF2D，尾行表 $C835/$C871 出 span 注记)。共享尾
 #   $BD8D-$BD92 已证 span 重叠注记。R-FILLBE45 $FF 填充区(1 块/11 条误析)。----
-#   STATIC-DATA R-FILLBE45  R-FILLWIN phys$0be45  win$be45 283B 6条 [$BD9A/$BE12 窗内 $FF 填充+b101 延至 $C000]
+#   STATIC-DATA R-FILLBE45  R-FILLWIN phys$0be45  win$be45 283B 6条 [$BD9A/$BE12 窗内 $FF 填充+b101 延至 $C000; b121 勘正 33-bin hist≠0: 57 块中 54 热($FF 填充定性被 advL 长带热化证伪),窗判据失效剔窗；批注"1块/11条误析"有显式块账→DEBT 回冲 +1；冷段 $bec1-$beff/$bf29-$bf4d 留作填充候补另批申请]
 #   PROVEN scene_mode9_service_bd9a                    $BD9A    phys$1bd9a       idiom/scenemode.js
 #   PROVEN scene_mode6_door_be12                       $BE12    phys$1be12       idiom/scenemode.js
 #   PROVEN cam_scroll_emit_c3f4                        $C3F4    phys$1c3f4       idiom/camera.js
@@ -2030,7 +2030,7 @@
 #   $1f253 attract span)；子件 $AE4C/$AE5D/$AE87 同批 JSR 链式。表 TBL-AD20(176B delta
 #   图案岛，$AD20-$ADBF，界至 $ADC0 代码前；b98 TBL-AC95 $AD20 界注记闭合)。R-FILLBE45
 #   窗延展 $BEFC→$BFFF(5 块/18 条填充吸收，窗宽 187→283B)。全部 cold。----
-#   STATIC-DATA TBL-AD20    R-AD20WIN phys$0ad20  win$ad20 176B 4条 [ADC0 簇 delta 图案岛，pace 步扫数据续段]
+#   STATIC-DATA TBL-AD20    R-AD20WIN phys$0ad20  win$ad20 176B 4条 [ADC0 簇 delta 图案岛，pace 步扫数据续段; b121 勘正 33-bin hist≠0: 窗为已证派发主环 span(ad00-ad20) 直续体,69 块中 68 热,窗判据失效剔窗；冷碎段 $ad93-$ad9a/$adb5-$adc4 噪声不保；条粒度沿 b68 不动数]
 #   PROVEN hud_attract_stream_player_adc0              $ADC0    phys$1adc0       idiom/hudstream.js
 #   PROVEN frame_ring_wait_ae4c                        $AE4C    phys$1ae4c       idiom/hudstream.js
 #   PROVEN record_stream_parse_ae5d                    $AE5D    phys$1ae5d       idiom/hudstream.js
@@ -2074,11 +2074,11 @@
 #   STATIC-DATA TBL-5D9C     TBL      phys$05d9c win$5d9c 201B 7块 [bank2 图案/ nametable 岛：38/39/58 交替流+sre/rla 异端密度+a0b1 tile 尾]
 #   STATIC-DATA TBL-8057     R3-POINTER phys$04057 win$8057 114B 4块 [16 位单调递增指针流(92/93 前缀字面对)]
 #   STATIC-DATA TBL-A228     TBL      phys$16228 win$a228 78B  4块 [bankb c9 06/48/03 slo 周期字节流]
-#   STATIC-DATA FILL-9900    R2-PERIODIC phys$01900 win$9900 153B 6块 [$7D×周期填充(bank0)]
+#   STATIC-DATA FILL-9900    R2-PERIODIC phys$01900 win$9900 153B 6块 [$7D×周期填充(bank0); b121 勘正 jmpi 反查(终审项5,Helmholtz 报告+主会话复核): TBL-A390 臂落点命中本体,但驱动臂状态字段($2A/$2E/$30/$31/$32/$33/$35/$3D/$3F)全带零观测→落点不可达,维持原判(Preserve Uncertainty)]
 #   STATIC-DATA TBL-8420     TBL      phys$00420 win$8420 226B 14块 [bank0 b8/9b/8c 交织数据流]
 #   STATIC-DATA FILL-8C08    R2-PERIODIC phys$00c08 win$8c08 56B  3块 [$AD×周期填充(bank0)]
 #   STATIC-DATA TBL-BB10     TBL      phys$07b10 win$bb10 68B  5块 [pla/adc #$6A 等距对组(bank3)]
-#   STATIC-DATA TBL-9A25     TBL      phys$19a25 win$9a25 144B 4块 [bankc a1 前缀递增字节流]
+#   STATIC-DATA TBL-9A25     TBL      phys$19a25 win$9a25 144B 4块 [bankc a1 前缀递增字节流; b121 勘正 jmpi 反查(终审项5,Helmholtz 报告+主会话复核): TBL-A390 臂落点命中本体,但驱动臂状态字段($2A/$2E/$30/$31/$32/$33/$35/$3D/$3F)全带零观测→落点不可达,维持原判(Preserve Uncertainty)]
 # ---- 一百零四批：数据岛批（0 例程）。九 hist 前置=七 hist 口径同 b103：0 执行 × 无静态
 #   JSR/JMP 入口 × 字节模式三重证据，7 窗净新划 38 块/128 条，全部 cold。勘正：STR-F800(b65)
 #   行缺 phys$ 字段致去重正则漏配，本批按行内块注记手工避让(1f822/1f825/1f8f9/1f917/1f8ed)；
@@ -2108,7 +2108,7 @@
 # ---- 一百零七批：数据岛批（0 例程）。八 hist 三重证据同前，4 窗净新划 13 块/45 条。----
 #   STATIC-DATA TBL-8EEB     TBL      phys$ceeb win$8eeb 17B  2块 [16 位对组 f4/f5+1c→04 递减 / fc/fd+1c→04 递减(bank6 窗)]
 #   STATIC-DATA TBL-14B6E    TBL      phys$14b6e win$8b6e 21B  5块 [指针记录流 7e 8b + f0/f6/21/70 偏移 + ff 00 标志对(bank9 窗)]
-#   STATIC-DATA TBL-5B8D     TBL      phys$5b8d win$9b8d 15B  3块 [0a/0b/0c/1a/1b/3c 低值字节流(bank2) 块 0x05b9a/0x05b9b]
+#   STATIC-DATA TBL-5B8D     TBL      phys$5b8d win$9b8d 15B  3块 [0a/0b/0c/1a/1b/3c 低值字节流(bank2) 块 0x05b9a/0x05b9b; b121 勘正 jmpi 反查(终审项5,Helmholtz 报告+主会话复核): TBL-A390 臂落点命中本体,但驱动臂状态字段($2A/$2E/$30/$31/$32/$33/$35/$3D/$3F)全带零观测→落点不可达,维持原判(Preserve Uncertainty)]
 #   STATIC-DATA TBL-0F7E     FILL     phys$0f7e win$8f7e 18B  3块 [b4 游程+00×9 稀疏块(bank0)]
 #   STATIC-DATA TBL-005A     R3-POINTER   phys$0005a win$805a 21B 2块 [b0 LE 指针流 10/10 对≥$8000（$8d01/$abd3/$8c9c…，值域 $8c9c-$904d），bank0 命令向量区段]
 #   STATIC-DATA TBL-008A     R3-POINTER   phys$0008a win$808a 35B 2块 [b0 LE 指针流 17/17 对≥$8000（$4890/$99dd/$8bdf…混 $4d90 分隔），同 bank0 指针区续段]
@@ -2155,7 +2155,7 @@
 #   STATIC-DATA TBL-764E     R2-PERIODIC  phys$0764e win$b64e 13B 4块 [b3 低熵(uniq=3) `05`×5 `55`×7 `00` 界]
 #   STATIC-DATA TBL-7D6D     R2-PERIODIC  phys$07d6d win$bd6d 26B 2块 [b3 tile 循环流 `51 52 53 50`×4+`51 52 53 4d 4e 50`（周期 4）]
 #   STATIC-DATA TBL-7D8A     TBL          phys$07d8a win$bd8a 20B 3块 [b3 tile 循环 `31 32 33 30`×2+`31`（与 TBL-3BAF/3baf 同图案跨 bank 重复印证数据属性）]
-#   STATIC-DATA TBL-DD50     TBL          phys$0dd50 win$9d50 71B 2块 [b6 图形掩码/形状流：`c0 f2 f3 e2 e3 d2 d3 b2 b3|81×2 83 82×3 80×3` 行组+`f3 2f ea 27 f2 27 fa 27` 步进记录]
+#   STATIC-DATA TBL-DD50     TBL          phys$0dd50 win$9d50 71B 2块 [b6 图形掩码/形状流：`c0 f2 f3 e2 e3 d2 d3 b2 b3|81×2 83 82×3 80×3` 行组+`f3 2f ea 27 f2 27 fa 27` 步进记录; b121 勘正 jmpi 反查(终审项5,Helmholtz 报告+主会话复核): TBL-A390 臂落点命中本体,但驱动臂状态字段($2A/$2E/$30/$31/$32/$33/$35/$3D/$3F)全带零观测→落点不可达,维持原判(Preserve Uncertainty)]
 #   STATIC-DATA TBL-CE85     TBL          phys$0ce85 win$8e85 44B 2块 [b6 掩码行 `f6 1c fe 1c f8 14 00 14 f8 0c 00 0c f8 04 00 04 08 04`+`8e c7 8e af 8e d3 8e` BE 指针尾]
 #   STATIC-DATA TBL-C4B3     TBL          phys$0c4b3 win$84b3 60B 2块 [b6 形状/掩码流 `c0 f2 f3|14 fb 14 03 14 fc 0c 04 0c fc 04 04 04|…` 同 b6 掩码区同族]
 #   STATIC-DATA TBL-ED6B     TBL          phys$0ed6b win$ad6b 14B 2块 [b7 tile 升组 `80 81 ef|8d 8e 8f|a1 a2 a3|b2 b3` 组流]
@@ -2266,7 +2266,7 @@
 #   STATIC-DATA TBL-155D6   R2-PERIODIC  phys$155d6 win$95d6 12B 1块 [b10 `ce 03 ce` 头 + `41 41 42 41 41` 重复组 + `4c 4c 83` 闭包（banka；b113 TBL-16003/17225 `41×3 42` 母题跨窗互证）]
 #   STATIC-DATA TBL-15786   R2-PERIODIC  phys$15786 win$9786 41B 1块 [b10 `d1 02 98`×3 重复母题 + `8f 80/8d 80` 指针 + `48 4d 4f 46 4b` token 流 + `30 c9 06 d1 02` 尾（母题复现起头）（banka；周期硬证据×3）]
 #   STATIC-DATA REC-157D6   REC          phys$157d6 win$97d6 13B 1块 [b10 `06 4d 4d 52` + `94 80` 指针 + `54 4d 52 54 4c 4c 52` 字母流（banka；token 字母族）]
-#   STATIC-DATA TBL-15903   TBL          phys$15903 win$9903 75B 1块 [b10 c9/06/03/0c token 流主体 + `58 53` 字母 + `64 67|69|6b|67` ramp + `a6 80` 指针（banka 75B，本批次大窗；b113 §5-4 $a0XX-$9FXX token 字母族主证据）]
+#   STATIC-DATA TBL-15903   TBL          phys$15903 win$9903 75B 1块 [b10 c9/06/03/0c token 流主体 + `58 53` 字母 + `64 67|69|6b|67` ramp + `a6 80` 指针（banka 75B，本批次大窗；b113 §5-4 $a0XX-$9FXX token 字母族主证据）; b121 勘正 jmpi 反查(终审项5,Helmholtz 报告+主会话复核): TBL-A390 臂落点命中本体,但驱动臂状态字段($2A/$2E/$30/$31/$32/$33/$35/$3D/$3F)全带零观测→落点不可达,维持原判(Preserve Uncertainty)]
 #   STATIC-DATA TBL-15DF5   TBL          phys$15df5 win$9df5 12B 1块 [b10 `c9 41 41|0c 43|d1 0b 9e|0c 42 42 42` 41/42 字母组+token（banka；TBL-155D6/16003 同字母互证）]
 #   STATIC-DATA REC-15F1A   REC          phys$15f1a win$9f1a 20B 1块 [b10 `a2 80`/`9f 80` 双指针 + `06 62 61 18 c9 06 5f 03 c9` 与 `06 5f 61 18 c9 06 62` 平行记录（banka；`61 18 c9 06` 母题×2 周期证据）]
 #   STATIC-DATA TBL-15FAD   TBL          phys$15fad win$9fad 36B 1块 [b10 `06 4f 4e c9 c9 c9` + `8c 80` 指针 + `4c 03 4e` + `51 52 55 58 5a 5b 5d 5b 5a 58 56 55 53` 升降波（banka；b113 TBL-16195 ramp 族+token 字母族）]
@@ -2280,8 +2280,8 @@
 #   STATIC-DATA TBL-16935   TBL          phys$16935 win$a935 27B 1块 [b11 `56 54 55 56 4a` 头 + `54 55 56 4a` 重复段（错位再现）+ c9 token + `0c/06/03` + `56 54 d0 30 a9` 尾（bankb；母题重复周期证据）]
 #   STATIC-DATA TBL-17135   TBL          phys$17135 win$b135 82B 1块 [b11 `4d c9 4f 18 c9 06 c9` 头 + `8d 80/8b 80` 指针 + `4b`×19/`4f`×19/`4d`×12 高频游程 + 尾 `12 51 06 52`（bankb 82B 本批最大窗；token 字母族 + b113 TBL-17225 uniq=2/29 高频游程同法论证）]
 #   STATIC-DATA REC-172A9   REC          phys$172a9 win$b2a9 56B 1块 [b11 `bb b2 01|bb b2 02|bb b2 03|bb b2 ff` 指针+偏移递增记录 + `c4 b2 05 d8 b2 ff`/`c8 b2` 指针组 + `ce 04 c8 b2`（bankb；指针低字节 b2 固定+偏移 +1 周期证据）]
-#   STATIC-DATA TBL-1992E   R3-POINTER   phys$1992e win$992e 22B 1块 [b12 BE 指针两段升序流：段一 $997b→$99ad→$99bf→$99e9→$99f3，段二 $9925→$9a37→$9a3d→$9a49→$9a4f→$9a57（11 指针段内严格递增，值域 $99xx/$9aXX 窗类；bankc；同 bank 199AD 互证 + b113 TBL-C030/C28F 升序指针族同构）]
-#   STATIC-DATA TBL-199AD   R3-POINTER   phys$199ad win$99ad 77B 1块 [b12 LE 16 位指针非降流 38 指针（$9d94 起至 $9f57，逐对递增仅 1 处等值重复），值域全落 $9d00-$9fff 窗类，77B 含 1 尾字节（bankc；同 bank 1992E 双字节指针流 + b113 TBL-14AA6 16 位指针流同族互证）]
+#   STATIC-DATA TBL-1992E   R3-POINTER   phys$1992e win$992e 22B 1块 [b12 BE 指针两段升序流：段一 $997b→$99ad→$99bf→$99e9→$99f3，段二 $9925→$9a37→$9a3d→$9a49→$9a4f→$9a57（11 指针段内严格递增，值域 $99xx/$9aXX 窗类；bankc；同 bank 199AD 互证 + b113 TBL-C030/C28F 升序指针族同构）; b121 勘正 jmpi 反查(终审项5,Helmholtz 报告+主会话复核): TBL-A390 臂落点命中本体,但驱动臂状态字段($2A/$2E/$30/$31/$32/$33/$35/$3D/$3F)全带零观测→落点不可达,维持原判(Preserve Uncertainty)]
+#   STATIC-DATA TBL-199AD   R3-POINTER   phys$199ad win$99ad 77B 1块 [b12 LE 16 位指针非降流 38 指针（$9d94 起至 $9f57，逐对递增仅 1 处等值重复），值域全落 $9d00-$9fff 窗类，77B 含 1 尾字节（bankc；同 bank 1992E 双字节指针流 + b113 TBL-14AA6 16 位指针流同族互证）; b121 勘正 jmpi 反查(终审项5,Helmholtz 报告+主会话复核): TBL-A390 臂落点命中本体,但驱动臂状态字段($2A/$2E/$30/$31/$32/$33/$35/$3D/$3F)全带零观测→落点不可达,维持原判(Preserve Uncertainty)]
 #   STATIC-DATA REC-1A050   REC          phys$1a050 win$a050 8B 1块 [b13 `09 46 06 01|08 20 09 3c` —— 与 b113 REC-1A068 记录组逐字节平行（bankd $a0xx 脚本记录带；同族互证最强例）]
 #   STATIC-DATA REC-1A10D   REC          phys$1a10d win$a10d 10B 1块 [b13 `01 52 08 01 20 1d` + `c4 03 70 00` 母题尾（bankd；b113 REC-1A095 母题 `c4 03 70 00 30 01 03 13` 前 4B 逐字节同串）]
 #   STATIC-DATA FILL-1AD20  R1-FILL      phys$1ad20 win$ad20 10B 1块 [b13 `c0`×4 游程 + `c6 c6 fe 7c` 移位掩码对 + `00 00` 界（bankd；b110 TBL-DD50/b113 FILL-1ADB2 掩码游程同族）]
@@ -2304,7 +2304,7 @@
 #   STATIC-DATA TBL-0D8E    TBL          phys$00d8e win$8d8e 37B 1块 [b0 `9e`×8 + `ce`/`ff` 掩码 + `46` 字母组 + `20 21 22 23` 递增组（bank0；uniq=9/37）]
 #   STATIC-DATA TBL-1120    TBL          phys$01120 win$9120 25B 1块 [b0 `bb bc be` 三元组×2 + `cf`×8 + `0e 0f` 邻对（bank0；三元组重复+游程）]
 #   STATIC-DATA TBL-1253    TBL          phys$01253 win$9253 34B 1块 [b0 `cf`×8 + `10 11` 递增对 + `ff` 界（bank0；字母+游程混合）]
-#   STATIC-DATA TBL-1B79    TBL          phys$01b79 win$9b79 33B 1块 [b0 `6d`/`7d`/`9e` 三字母掩码游程带（bank0 $9b79；uniq=7/33）]
+#   STATIC-DATA TBL-1B79    TBL          phys$01b79 win$9b79 33B 1块 [b0 `6d`/`7d`/`9e` 三字母掩码游程带（bank0 $9b79；uniq=7/33）; b121 勘正 jmpi 反查(终审项5,Helmholtz 报告+主会话复核): TBL-A390 臂落点命中本体,但驱动臂状态字段($2A/$2E/$30/$31/$32/$33/$35/$3D/$3F)全带零观测→落点不可达,维持原判(Preserve Uncertainty)]
 #   STATIC-DATA TBL-1C6D    TBL          phys$01c6d win$9c6d 36B 1块 [b0 `3e`×7 + `6d`×6 + `2e`×5 游程组（bank0 $9c6d；uniq=6/36 低熵）]
 #   STATIC-DATA FILL-1CB2   R1-FILL      phys$01cb2 win$9cb2 26B 1块 [b0 `cf`×13 主游程 + `6c` 组（bank0 $9cb2；R1 填充游程族）]
 #   STATIC-DATA TBL-1E00    TBL          phys$01e00 win$9e00 49B 1块 [b0 `ce`×14 + `ff` 游程 + 混合掩码（bank0 $9e00；uniq=9/49）]
@@ -2356,4 +2356,4 @@
 #   STATIC-DATA TBL-F008    TBL         phys$0f008 win$b008 14B 1块 [b7 窗体 `f8 e9 9a f9 aa ca da a0|03 03 82 03 03 02 03 02` 尾 `2b03/2bf3/21fb/23fb` 指针对（bank7 $b008；b118 家族 B ramp 带 8ff/74 成员形态判定沿用；b119 挂起解除三通道:①33-bin 窗内 hist 全 0 ②风险落点 phys$13006(b9) JMP→$b00c 与站点同属 $A000 槽类——站点执行⟹槽映射=bank9(探针 31 带 845 次恒 bank9 零命中 b7 佐证),落点=b9 副本 $b00c=A9 01 活码 hist 佐证 ③sites_real 全 1672 站目标落窗仅此 1 站]
 #   STATIC-DATA TBL-F1B0    TBL         phys$0f1b0 win$b1b0 13B 1块 [b7 `f8 04 00 04 08 04 f8|0c 00 0c 06 0c 02` ramp 三元组两连 + 尾 `b1cb/b1c5/b1d1` BE 窗类内自指（bank7 $b1b0；ramp 字母族 e7d3/ee18/ee74/f19e 同族；b119 挂起解除三通道:①33-bin 窗内 hist 全 0 ②风险落点 phys$1eda8(b15 固定窗) JSR→$b1b0 探针 31 带 304540 次执行 $A000 槽恒 bank13 零命中 b7（b13 副本=attract 活码 hist 3.8M 佐证）③sites_real 全 1672 站目标落窗仅此 1 站(另 raw 命中 2a38b>PRG 上界=CHR 线性伪站)；b118 曾判与 TBL-E278 同构,现 E278 维持挂起而本窗获正向映射快照解除——不对称合理:E278 站点 0 执行无快照可取,本窗有 30 万次热证据]
 #   STATIC-DATA TBL-DF9F    TBL         phys$0df9f win$9f9f 46B 1块 [b6 ramp 三元组 `f9 14 01 14 09 14|f9 0c 01 0c 09 0c|f8 04 09 04 02 13 cb` + `9fb8/9fde` BE 窗类内指针 + `fe fd f8 fb fc`/`9e 9f 9b cd ce cf c0 c1 c2 d0 d2` 降序字母带（bank6 $9f9f；b118 家族 B；b119 挂起解除三通道:①33-bin 窗内 hist 全 0 ②风险落点 $9fb6/$9fbf/$9fc9 共 16 站全为 b4 $8000 槽类站点——执行⟹槽映射=bank4(探针 9fae 560 次恒 b4 佐证),落点=b4 副本活码(hist 5504/15199 佐证,b4 同窗类字节内容已异=b4/b6 非镜像同字节) ③唯一跨槽站 b5 $BFCF→$9fc9 于 33-bin hist=0 从未执行]
-DEBT REMAINING 2180-blocks PENDING-G2   ; b119 挂起解除批 3 窗 3 块/73B(ramp 带成员 f008/f1b0/df9f——b118 风险落点挂起项经双通道闭合:①站点执行时刻槽映射快照 31 带 f1b0 304540 次恒 b13/f008 845 次恒 b9/df9f 560 次恒 b4 零命中挂起窗 ②全带槽装载普查见行内注;六路复核全零;e8ff/20a4 维持挂起=另缺形态证据); b118 家族专项批 6 窗 6 块/66 条(bank7 ramp 带 5+ramp 字母互证/bank0 R2 周期带 1;banke"死码族"纠误=动态跳表热区整族拒 0 划账，1c003 JMP $d652 硬入口否证死码定性;主会话六路+加强 oracle 复核: 硬入口0/宽 4 次异 bank 镜像/hist 全 0/audit 0); b116b 例程批续: $A6C0 单RTS落点转正(rts_lander_a6c0, 1块/1条), exec_unproven 归 0; b117 静态批 47 窗 47 块/408 条(sub-agent 产料+主会话六路独立复核: 33-bin hist 全0/台账与 idiom span 零撞/audit 0 mismatch/加强版真边界 oracle(1673 站) 硬入口 0、宽口径 8 窗 22 次判镜像;TBL-E278 剔出转宽口径挂起队列——已证 span 续体 JSR 同窗类直落风险,见 claim_proposals_b117 §7); b116a b116a 例程批 3 例程转正 4 块/12 条(Stage2+ 新热段 $BCDA/$BD1B/$BD92，advL3/L4 exec_unproven 4→0，全闸门链绿); b115 Stage2+ 三长带入库(advL2/3/4,合计 17 万帧、Stage2+ 实战 6.9 万帧,xcheck 主会话平行复验 3/3 PASS)+TBL-1A6C0 勘正回冲 1 块($1a6c0 RTS 落点归活码); b114 静态批 55 窗 55 块/562 条(sub-agent 产料+主会话六路独立复核: 30hist 窗内全0/台账与 idiom span 零撞/gen 真站点硬入口 0(宽命中 8 窗 17 次判镜像)/audit 对账 0 mismatch;三批块级字节集互证零重叠;本批全单块窗无尾块盲区); b113b TBL-7E7A 复议采纳入账 6 块(裁决依据见行内注，六路复裁全零); b113 静态批 60 窗 174 块/607 条(sub-agent 产料+主会话六路独立复核: 27hist 窗内全0/ledger 与 idiom span 零撞/gen 真指令站点硬入口 0/audit 对账 0 mismatch); b110 数据岛批 60 窗 154 块/1007 条(sub-agent 产料+主会话独立复核: 21hist 窗内全0/去重零撞/入口扫描 db30 命中判为数据巧合——站点自身为数据区;TBL-7E7A 复议项挂起)# 已划掉 901 例程 + 485 STATIC-DATA(b107 数据岛 4 窗 13 块/45 条；高熵簇 d930/1ed/d0b6/17cb2 存疑不划)；b106 bank8 槽到位吸附族 1 例程(execun 清零)；b105 数据岛 10 窗 33 块/124 条(tile 图案小簇；扩张窗实验否决=脚本分发跳表在侧)；b104 数据岛 7 窗 38 块/128 条(STR-F720 文本岛前段+FILL-6A08+TBL-9778/98EA/DD2D/EF7F/FA0E；勘正 STR-F800 行缺 phys$ 致去重正则漏配，手工避让)；b103 数据岛 8 窗 47 块/754 条(三重证据:7hist 0 执行+无静态入口+字节模式；勘正 static_reach 未去重假冷)；b102 bank14 spawn/motion 引擎 18 例程+2 表，TBL-D5AD 合并旧 4 行；b101 HUD attract 播放器 4 例程+1 表+填充窗延展(ev2×3)；b100 转正续 5 例程+1 表(含死岛 $D9E2 吸收)；b99 门预告冷支转正 3 例程+1 填充区；b98 混合簇 5 例程+2 表(ev3 分支站+ev2 JSR 站)；b97 bank11 服务体续 4 例程+1 表(ev3 分支站+链式)；b96 场景模式服务体 4 例程(ev3 分支站入口)；b95 scenemode 冷区簇 4 例程+2 表；b94 $BF5B 窗测试+$BF57 表；b93 cold 首簇 2 例程(静态站入口)；b92 warm 尾清零 8 例程(bank4 5+unit7 3)；b91 bank5 JMPI 落点 3 例程，跳表体 $832C/$834A 无块起点注记；b90 bank6 warm 收口+3 RTS 落点，span 尾吞表 2 处；$80CA 动画向量表 40 项全闭合；八十九批 0 表(尾表随 span 吞)；八十八批 0 表(TBL-82D9 并 walkR span 尾；$8484-$848C 归 hop span 尾注记)；八十七批 0 表(TBL-858C/TBL-8599 并 slot_offset_level_8542 span 尾)；八十六批 0 表($c933 指针表并 div16_by_240 span 尾，LC934/LC986 重叠注记)；八十五批 0 表(向量表体 9 块并 attr_vector_jmpi span 尾)；八十四批 0 表(TBL-8ACD 并 span 尾；slot_x_gate_pair span 延长 9 块)；八十三批 0 表(TBL-80CA 全表闭环)；八十二批 0 表(13 岛/9 表并 span 尾沿先例)；八十一批 0 表(8 岛 R* 已账/TBL-9963 并 span 尾)；八十批 2 表(TBL-96D9 含误析块 1/TBL-97B9 0 新划，6 岛 b70/b71 已记账不重复)；七十九批 3 表(TBL-914F/9159/92B0 含误析块 3)；七十八批 1 岛(REC-8C75)；三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块；五十六批 2 表；五十七批为例程批无表；五十八批 5 表/数据段；五十九批 4 数据段；六十批为例程批无表；六十一批 1 表(TC28 含 da65 误析块 1)；六十二批为例程批无表；六十三批 3 表(EC28 含 da65 误析块 3/EC64/E885 含误析块 1)；六十四批 1 表(FBA7 含 da65 误析块 2)；六十五批 5 表/数据段(E0FD/E120/E2FA 含误析块 1/E388/STR-F800 含误析块 4，新划 12 块，R* 已划块不重复；；六十六批 10 表(TBL-9410/9430 含误析块 1/9487/94E4/954B/959B/959E 含误析块 1/9845/9859/986B 含误析块 1，新划 3 块，R* L9488/L9560/L9845/L985A/L987E/L98A4 登记不重复；七十七批 1 岛(REC-88F6，0 新划块——da65 粒度不在此窗)；七十六批为例程批无表；七十五批 3 岛/表(REC-8F68/8FC9+TBL-908F，重叠窗沿例注记)；七十四批为例程批无表；七十三批 3 岛(REC-8D1B/8D77/8D8D)；七十二批 1 表(TBL-B364)；七十一批 2 表(TBL-A28A/TBL-A390，含误析块划账 5)；七十批 11 表/数据段(TBL-80CA+9 记录岛+VEC-8F2B，新划误析块 12)；六十七批 3 表(8F6D 含误析块 1/8FA5/902F，新划 1 块，R* L902F 登记不重复；六十八批 1 表(884D 含误析块 19 条，新划 1 块；另勘正 b61 TC28/b63/b64 双划 4 块回冲 5740→5744；b58 VF3D7/VF47D/VF568/PF710 与 b59 VF162/VF172/VF2E5 窗口同 R* L 条目重叠——b59 数据段 5 块窗口内 4 块全属 R* 已划、b58 表段疑同——因 b58/59 未逐块列账且 DEBT 系 da65 label-block 粒度(10272)与 blocks.json(12338)不同，无法块级复算，存疑待审暂不动账)，见上)（entities 414 + timing 17 + sprites 8 + math 4 + tables 3 + banking 25 + input 10 + ppu 38 + camera 24 + conditions 8 + interrupts 16 + attrstream 26 + cmdstream 23 + hudstream 29 + recordbuf 10 + scenemode 43 + attract 18 + scriptcmd 68 + statesvc 117，见上；分组按模块实测）
+DEBT REMAINING 2181-blocks PENDING-G2   ; b121 勘正批(33-bin hist 复扫证伪 7-bin 时代旧窗): 缩界 6 窗(LA882 25→23B/L855B 8→5B/L80A5 205→191B/LF569 14→5B/TBL-AC95 128→107B/TBL-908F 29→9B)/剔窗 10 窗(L82C8/LB592/LB5AE/L82B9/L867E/L9560/LC354/LFAEB/TBL-AD20/R-FILLBE45)——条粒度行沿 b68 政策不动数,唯 R-FILLBE45 显式块账回冲 +1(2180→2181)；另 TBL-E885 NB 8B→14B(7 臂向量对)/$80CA 口径注=67 对/134B(b89 时代"40 项"表述不准)/jmpi 反查 12 行维持原判挂终审注记(终审项5 闭合)；常驻再验证工具 tools/ledger_hist_scan.py(带集扩张必跑)； b119 挂起解除批 3 窗 3 块/73B(ramp 带成员 f008/f1b0/df9f——b118 风险落点挂起项经双通道闭合:①站点执行时刻槽映射快照 31 带 f1b0 304540 次恒 b13/f008 845 次恒 b9/df9f 560 次恒 b4 零命中挂起窗 ②全带槽装载普查见行内注;六路复核全零;e8ff/20a4 维持挂起=另缺形态证据); b118 家族专项批 6 窗 6 块/66 条(bank7 ramp 带 5+ramp 字母互证/bank0 R2 周期带 1;banke"死码族"纠误=动态跳表热区整族拒 0 划账，1c003 JMP $d652 硬入口否证死码定性;主会话六路+加强 oracle 复核: 硬入口0/宽 4 次异 bank 镜像/hist 全 0/audit 0); b116b 例程批续: $A6C0 单RTS落点转正(rts_lander_a6c0, 1块/1条), exec_unproven 归 0; b117 静态批 47 窗 47 块/408 条(sub-agent 产料+主会话六路独立复核: 33-bin hist 全0/台账与 idiom span 零撞/audit 0 mismatch/加强版真边界 oracle(1673 站) 硬入口 0、宽口径 8 窗 22 次判镜像;TBL-E278 剔出转宽口径挂起队列——已证 span 续体 JSR 同窗类直落风险,见 claim_proposals_b117 §7); b116a b116a 例程批 3 例程转正 4 块/12 条(Stage2+ 新热段 $BCDA/$BD1B/$BD92，advL3/L4 exec_unproven 4→0，全闸门链绿); b115 Stage2+ 三长带入库(advL2/3/4,合计 17 万帧、Stage2+ 实战 6.9 万帧,xcheck 主会话平行复验 3/3 PASS)+TBL-1A6C0 勘正回冲 1 块($1a6c0 RTS 落点归活码); b114 静态批 55 窗 55 块/562 条(sub-agent 产料+主会话六路独立复核: 30hist 窗内全0/台账与 idiom span 零撞/gen 真站点硬入口 0(宽命中 8 窗 17 次判镜像)/audit 对账 0 mismatch;三批块级字节集互证零重叠;本批全单块窗无尾块盲区); b113b TBL-7E7A 复议采纳入账 6 块(裁决依据见行内注，六路复裁全零); b113 静态批 60 窗 174 块/607 条(sub-agent 产料+主会话六路独立复核: 27hist 窗内全0/ledger 与 idiom span 零撞/gen 真指令站点硬入口 0/audit 对账 0 mismatch); b110 数据岛批 60 窗 154 块/1007 条(sub-agent 产料+主会话独立复核: 21hist 窗内全0/去重零撞/入口扫描 db30 命中判为数据巧合——站点自身为数据区;TBL-7E7A 复议项挂起)# 已划掉 901 例程 + 485 STATIC-DATA(b107 数据岛 4 窗 13 块/45 条；高熵簇 d930/1ed/d0b6/17cb2 存疑不划)；b106 bank8 槽到位吸附族 1 例程(execun 清零)；b105 数据岛 10 窗 33 块/124 条(tile 图案小簇；扩张窗实验否决=脚本分发跳表在侧)；b104 数据岛 7 窗 38 块/128 条(STR-F720 文本岛前段+FILL-6A08+TBL-9778/98EA/DD2D/EF7F/FA0E；勘正 STR-F800 行缺 phys$ 致去重正则漏配，手工避让)；b103 数据岛 8 窗 47 块/754 条(三重证据:7hist 0 执行+无静态入口+字节模式；勘正 static_reach 未去重假冷)；b102 bank14 spawn/motion 引擎 18 例程+2 表，TBL-D5AD 合并旧 4 行；b101 HUD attract 播放器 4 例程+1 表+填充窗延展(ev2×3)；b100 转正续 5 例程+1 表(含死岛 $D9E2 吸收)；b99 门预告冷支转正 3 例程+1 填充区；b98 混合簇 5 例程+2 表(ev3 分支站+ev2 JSR 站)；b97 bank11 服务体续 4 例程+1 表(ev3 分支站+链式)；b96 场景模式服务体 4 例程(ev3 分支站入口)；b95 scenemode 冷区簇 4 例程+2 表；b94 $BF5B 窗测试+$BF57 表；b93 cold 首簇 2 例程(静态站入口)；b92 warm 尾清零 8 例程(bank4 5+unit7 3)；b91 bank5 JMPI 落点 3 例程，跳表体 $832C/$834A 无块起点注记；b90 bank6 warm 收口+3 RTS 落点，span 尾吞表 2 处；$80CA 动画向量表 40 项全闭合；八十九批 0 表(尾表随 span 吞)；八十八批 0 表(TBL-82D9 并 walkR span 尾；$8484-$848C 归 hop span 尾注记)；八十七批 0 表(TBL-858C/TBL-8599 并 slot_offset_level_8542 span 尾)；八十六批 0 表($c933 指针表并 div16_by_240 span 尾，LC934/LC986 重叠注记)；八十五批 0 表(向量表体 9 块并 attr_vector_jmpi span 尾)；八十四批 0 表(TBL-8ACD 并 span 尾；slot_x_gate_pair span 延长 9 块)；八十三批 0 表(TBL-80CA 全表闭环)；八十二批 0 表(13 岛/9 表并 span 尾沿先例)；八十一批 0 表(8 岛 R* 已账/TBL-9963 并 span 尾)；八十批 2 表(TBL-96D9 含误析块 1/TBL-97B9 0 新划，6 岛 b70/b71 已记账不重复)；七十九批 3 表(TBL-914F/9159/92B0 含误析块 3)；七十八批 1 岛(REC-8C75)；三十一批 130 R1-FILL+52 R3-POINTER；三十二批 16 R4-JAM+157 R5-LOWENT；五十三批 4 表；五十四批 3 表；五十五批 25 表/数据块；五十六批 2 表；五十七批为例程批无表；五十八批 5 表/数据段；五十九批 4 数据段；六十批为例程批无表；六十一批 1 表(TC28 含 da65 误析块 1)；六十二批为例程批无表；六十三批 3 表(EC28 含 da65 误析块 3/EC64/E885 含误析块 1)；六十四批 1 表(FBA7 含 da65 误析块 2)；六十五批 5 表/数据段(E0FD/E120/E2FA 含误析块 1/E388/STR-F800 含误析块 4，新划 12 块，R* 已划块不重复；；六十六批 10 表(TBL-9410/9430 含误析块 1/9487/94E4/954B/959B/959E 含误析块 1/9845/9859/986B 含误析块 1，新划 3 块，R* L9488/L9560/L9845/L985A/L987E/L98A4 登记不重复；七十七批 1 岛(REC-88F6，0 新划块——da65 粒度不在此窗)；七十六批为例程批无表；七十五批 3 岛/表(REC-8F68/8FC9+TBL-908F，重叠窗沿例注记)；七十四批为例程批无表；七十三批 3 岛(REC-8D1B/8D77/8D8D)；七十二批 1 表(TBL-B364)；七十一批 2 表(TBL-A28A/TBL-A390，含误析块划账 5)；七十批 11 表/数据段(TBL-80CA+9 记录岛+VEC-8F2B，新划误析块 12)；六十七批 3 表(8F6D 含误析块 1/8FA5/902F，新划 1 块，R* L902F 登记不重复；六十八批 1 表(884D 含误析块 19 条，新划 1 块；另勘正 b61 TC28/b63/b64 双划 4 块回冲 5740→5744；b58 VF3D7/VF47D/VF568/PF710 与 b59 VF162/VF172/VF2E5 窗口同 R* L 条目重叠——b59 数据段 5 块窗口内 4 块全属 R* 已划、b58 表段疑同——因 b58/59 未逐块列账且 DEBT 系 da65 label-block 粒度(10272)与 blocks.json(12338)不同，无法块级复算，存疑待审暂不动账)，见上)（entities 414 + timing 17 + sprites 8 + math 4 + tables 3 + banking 25 + input 10 + ppu 38 + camera 24 + conditions 8 + interrupts 16 + attrstream 26 + cmdstream 23 + hudstream 29 + recordbuf 10 + scenemode 43 + attract 18 + scriptcmd 68 + statesvc 117，见上；分组按模块实测）
