@@ -38,7 +38,7 @@
 | `$441C` | `$454D` | para | `try_drop_para` | span | Scan fliers/lanes and decide whether to spawn a paratrooper. |
 | `$454D` | `$4571` | para | `drop_para` | JS | Allocate a para slot at the chosen ground column (hand-written JS). |
 | `$4571` | `$45A0` | para | `drop_para_cont` | span | Drop-para tail: choose a free ground column, bump the ground height and initialise the para record. |
-| `$4624` | `$469D` | gun | `redraw_gun` | span | XOR-erase old gun sprite and draw the new angle's sprite. |
+| `$4624` | `$469D` | gun | `redraw_gun` | JS | XOR-erase old gun sprite and draw the new angle's sprite (hand-written JS). |
 | `$4ABE` | `$4BC3` | para | `update_paras` | span | Advance parachutes, handle landing/collateral, erase old sprites. |
 | `$4BC3` | `$4BCB` | para | `delay_168` | JS | Short busy-wait used around para drawing (hand-written JS). |
 | `$4BCB` | `$4C32` | para | `draw_para_no_chute` | span | Draw a falling paratrooper without a chute. |
@@ -71,7 +71,7 @@
 | `$6B2F` | `$6B49` | bomb | `add_bomb_shrapnel` | JS | Spawn bomb debris at the bomb position (hand-written JS). |
 | `$6C06` | `$6C31` | sound | `explode_gun` | span | Reset gun angle, erase base once, spawn explosion shrapnel. |
 | `$6C31` | `$6C5B` | sound | `draw_gun_base` | JS | XOR the static gun-base bitmap (hand-written JS). |
-| `$6C5C` | `$6CD5` | sound | `make_sounds` | span | Advance sound event and toggle speaker with per-event delay. |
+| `$6C5C` | `$6CD5` | sound | `make_sounds` | JS | Advance sound event and toggle speaker with per-event delay (hand-written JS). |
 | `$6D8C` | `$7131` | text | `print_title` | span | Clear the text page and print title, score, high score and instructions. |
 | `$7131` | `$7166` | text | `print_dec16` | span | Print the 16-bit value in $7C/$7D as four decimal digits. |
 | `$7166` | `$718A` | text | `print_string` | span | Print a high-bit-terminated string through OutputChar. |
@@ -328,10 +328,10 @@ $4070  A9 1E     LDA #$1E         ; A ← #$1E
 $4072  8D D6 42  STA $42D6        ; [drop_event_ctr $42D6] ← A
 $4075  A9 04     LDA #$04         ; A ← #$04
 $4077  8D EA 42  STA $42EA        ; [cur_gun_angle $42EA] ← A
-$407A  8D E1 42  STA $42E1        ; [$42E1] ← A
+$407A  8D E1 42  STA $42E1        ; [target_gun_angle $42E1] ← A
 $407D  A9 00     LDA #$00         ; A ← #$00
 $407F  8D D8 42  STA $42D8        ; [btn_fire_ctr $42D8] ← A
-$4082  8D EF 42  STA $42EF        ; [$42EF] ← A
+$4082  8D EF 42  STA $42EF        ; [wave_counter $42EF] ← A
 $4085  8D D9 42  STA $42D9        ; [delay_ctr $42D9] ← A
 $4088  8D DA 42  STA $42DA        ; [$42DA] ← A
 $408B  8D E2 42  STA $42E2        ; [heli_mode_ctr $42E2] ← A
@@ -365,7 +365,7 @@ $40C7  D0 61     BNE $412A        ; 若 Z=0 则跳转 LateEntry_UpdateGame
 $40C9  A9 64     LDA #$64         ; A ← #$64
 $40CB  8D D9 42  STA $42D9        ; [delay_ctr $42D9] ← A
 $40CE  A9 00     LDA #$00         ; A ← #$00
-$40D0  8D EF 42  STA $42EF        ; [$42EF] ← A
+$40D0  8D EF 42  STA $42EF        ; [wave_counter $42EF] ← A
 $40D3  8D DA 42  STA $42DA        ; [$42DA] ← A
 $40D6  AE E0 42  LDX $42E0        ; X ← [difficulty $42E0]
 $40D9  E0 05     CPX #$05         ; 比较 X 与 #$05
@@ -379,9 +379,9 @@ $40DD  E8        INX              ; X ← X+1
 $40DE  8E E0 42  STX $42E0        ; [difficulty $42E0] ← X
 $40E1  8D DB 42  STA $42DB        ; [bomb_drop_ctr $42DB] ← A
 $40E4  BD 0D 44  LDA $440D,X      ; A ← [para_thresholds $440D+X]
-$40E7  8D ED 42  STA $42ED        ; [$42ED] ← A
+$40E7  8D ED 42  STA $42ED        ; [para_drop_threshold $42ED] ← A
 $40EA  BD 13 44  LDA $4413,X      ; A ← [$4413+X]
-$40ED  8D EE 42  STA $42EE        ; [$42EE] ← A
+$40ED  8D EE 42  STA $42EE        ; [flier_create_threshold $42EE] ← A
 LateEntry_UpdModeCtr:
 $40F0  EE E2 42  INC $42E2        ; [heli_mode_ctr $42E2] ← [heli_mode_ctr $42E2]+1
 $40F3  D0 35     BNE $412A        ; 若 Z=0 则跳转 LateEntry_UpdateGame
@@ -393,12 +393,12 @@ $40FF  A9 00     LDA #$00         ; A ← #$00
 $4101  8D E3 42  STA $42E3        ; [$42E3] ← A
 $4104  A9 06     LDA #$06         ; A ← #$06
 $4106  8D D9 42  STA $42D9        ; [delay_ctr $42D9] ← A
-$4109  EE EF 42  INC $42EF        ; [$42EF] ← [$42EF]+1
-$410C  AD EF 42  LDA $42EF        ; A ← [$42EF]
+$4109  EE EF 42  INC $42EF        ; [wave_counter $42EF] ← [wave_counter $42EF]+1
+$410C  AD EF 42  LDA $42EF        ; A ← [wave_counter $42EF]
 $410F  C9 06     CMP #$06         ; 比较 A 与 #$06
 $4111  90 17     BCC $412A        ; 若 C=0 则跳转 LateEntry_UpdateGame
 $4113  A9 01     LDA #$01         ; A ← #$01
-$4115  8D EF 42  STA $42EF        ; [$42EF] ← A
+$4115  8D EF 42  STA $42EF        ; [wave_counter $42EF] ← A
 $4118  A9 64     LDA #$64         ; A ← #$64
 $411A  8D D9 42  STA $42D9        ; [delay_ctr $42D9] ← A
 $411D  8D DA 42  STA $42DA        ; [$42DA] ← A
@@ -425,7 +425,7 @@ $414B  20 1C 44  JSR $441C        ; 调用 try_drop_para
 $414E  20 28 69  JSR $6928        ; 调用 try_drop_bomb
 LateEntry_SkipMost:
 $4151  20 7A 42  JSR $427A        ; 调用 do_updates
-$4154  AD E8 42  LDA $42E8        ; A ← [$42E8]
+$4154  AD E8 42  LDA $42E8        ; A ← [gun_destroy_timer $42E8]
 $4157  D0 03     BNE $415C        ; 若 Z=0 则跳转 LateEntry_SkipDraw
 $4159  20 24 46  JSR $4624        ; 调用 redraw_gun
 LateEntry_SkipDraw:
@@ -442,7 +442,7 @@ $4171  A2 00     LDX #$00         ; X ← #$00
 $4173  8E 10 C0  STX $C010        ; [$C010] ← X  [KBDSTRB 清键盘选通]
 $4176  C9 C4     CMP #$C4         ; 比较 A 与 #$C4
 $4178  D0 0D     BNE $4187        ; 若 Z=0 则跳转 LateEntry_NotLfKey
-$417A  AD E1 42  LDA $42E1        ; A ← [$42E1]
+$417A  AD E1 42  LDA $42E1        ; A ← [target_gun_angle $42E1]
 $417D  69 05     ADC #$05         ; A ← A + #$05 + C
 $417F  C9 35     CMP #$35         ; 比较 A 与 #$35
 $4181  90 15     BCC $4198        ; 若 C=0 则跳转 LateEntry_SetNewPosn
@@ -451,7 +451,7 @@ $4185  B0 11     BCS $4198        ; 若 C=1 则跳转 LateEntry_SetNewPosn
 LateEntry_NotLfKey:
 $4187  C9 C6     CMP #$C6         ; 比较 A 与 #$C6
 $4189  D0 13     BNE $419E        ; 若 Z=0 则跳转 LateEntry_NotRtKey
-$418B  AD E1 42  LDA $42E1        ; A ← [$42E1]
+$418B  AD E1 42  LDA $42E1        ; A ← [target_gun_angle $42E1]
 $418E  E9 06     SBC #$06         ; A ← A - #$06 - (1-C)
 $4190  30 04     BMI $4196        ; 若 N=1 则跳转 LateEntry_IsNeg
 $4192  C9 04     CMP #$04         ; 比较 A 与 #$04
@@ -459,7 +459,7 @@ $4194  B0 02     BCS $4198        ; 若 C=1 则跳转 LateEntry_SetNewPosn
 LateEntry_IsNeg:
 $4196  A9 04     LDA #$04         ; A ← #$04
 LateEntry_SetNewPosn:
-$4198  8D E1 42  STA $42E1        ; [$42E1] ← A
+$4198  8D E1 42  STA $42E1        ; [target_gun_angle $42E1] ← A
 $419B  4C A1 41  JMP $41A1        ; 跳转 LateEntry_NoKeyHit
 LateEntry_NotRtKey:
 $419E  20 EA 5D  JSR $5DEA        ; 调用 fire_shell
@@ -474,7 +474,7 @@ $41AD  C9 02     CMP #$02         ; 比较 A 与 #$02
 $41AF  90 0C     BCC $41BD        ; 若 C=0 则跳转 LateEntry_SmallMove
 $41B1  98        TYA              ; A ← Y
 $41B2  9D DC 42  STA $42DC,X      ; [paddle0_prev $42DC+X] ← A
-$41B5  8D E1 42  STA $42E1        ; [$42E1] ← A
+$41B5  8D E1 42  STA $42E1        ; [target_gun_angle $42E1] ← A
 $41B8  A9 01     LDA #$01         ; A ← #$01
 $41BA  8D DF 42  STA $42DF        ; [paddle_sel_flag $42DF] ← A
 LateEntry_SmallMove:
@@ -484,7 +484,7 @@ $41C2  AD DE 42  LDA $42DE        ; A ← [paddle_num $42DE]
 $41C5  49 01     EOR #$01         ; A ← A ^ #$01
 $41C7  8D DE 42  STA $42DE        ; [paddle_num $42DE] ← A
 LateEntry_NoFlip:
-$41CA  AD E1 42  LDA $42E1        ; A ← [$42E1]
+$41CA  AD E1 42  LDA $42E1        ; A ← [target_gun_angle $42E1]
 $41CD  38        SEC              ; 置进位 C
 $41CE  ED EA 42  SBC $42EA        ; A ← A - [cur_gun_angle $42EA] - (1-C)
 $41D1  10 08     BPL $41DB        ; 若 N=0 则跳转 LateEntry_AnglePos
@@ -500,7 +500,7 @@ LateEntry_DeltaOkay:
 $41E1  18        CLC              ; 清进位 C
 $41E2  6D EA 42  ADC $42EA        ; A ← A + [cur_gun_angle $42EA] + C
 $41E5  8D EA 42  STA $42EA        ; [cur_gun_angle $42EA] ← A
-$41E8  AD E8 42  LDA $42E8        ; A ← [$42E8]
+$41E8  AD E8 42  LDA $42E8        ; A ← [gun_destroy_timer $42E8]
 $41EB  D0 03     BNE $41F0        ; 若 Z=0 则跳转 LateEntry_Explode
 $41ED  4C B4 40  JMP $40B4        ; 跳转 main_loop
 LateEntry_Explode:
@@ -508,9 +508,9 @@ $41F0  C9 FF     CMP #$FF         ; 比较 A 与 #$FF
 $41F2  D0 08     BNE $41FC        ; 若 Z=0 则跳转 LateEntry_NotNew
 $41F4  20 06 6C  JSR $6C06        ; 调用 explode_gun
 $41F7  A9 64     LDA #$64         ; A ← #$64
-$41F9  8D E8 42  STA $42E8        ; [$42E8] ← A
+$41F9  8D E8 42  STA $42E8        ; [gun_destroy_timer $42E8] ← A
 LateEntry_NotNew:
-$41FC  CE E8 42  DEC $42E8        ; [$42E8] ← [$42E8]-1
+$41FC  CE E8 42  DEC $42E8        ; [gun_destroy_timer $42E8] ← [gun_destroy_timer $42E8]-1
 $41FF  F0 03     BEQ $4204        ; 若 Z=1 则跳转 LateEntry_JumpWarmInit
 $4201  4C B4 40  JMP $40B4        ; 跳转 main_loop
 LateEntry_JumpWarmInit:
@@ -697,7 +697,10 @@ paddle_sel_flag:
 $42DF  00                       .byte $00 ; 桨选择标志
 
 difficulty:
-$42E0  00 00                    .byte $00,$00 ; 难度
+$42E0  00                       .byte $00 ; 难度
+
+target_gun_angle:
+$42E1  00                       .byte $00 ; 目标炮塔角度
 
 heli_mode_ctr:
 $42E2  00 00                    .byte $00,$00 ; 直升机模式计数器
@@ -706,7 +709,10 @@ rng_state:
 $42E4  00 00                    .byte $00,$00 ; 随机数状态
 
 high_score:
-$42E6  00 00 00                 .byte $00,$00,$00 ; 最高分（BCD）
+$42E6  00 00                    .byte $00,$00 ; 最高分（BCD，2 字节）
+
+gun_destroy_timer:
+$42E8  00                       .byte $00 ; 炮台被毁倒计时
 
 old_gun_angle:
 $42E9  00                       .byte $00 ; 旧炮塔角度
@@ -715,7 +721,16 @@ cur_gun_angle:
 $42EA  00                       .byte $00 ; 当前炮塔角度
 
 cur_score:
-$42EB  00 00 00 00 00           .byte $00,$00,$00,$00,$00 ; 当前分数（BCD）
+$42EB  00 00                    .byte $00,$00 ; 当前分数（BCD，2 字节）
+
+para_drop_threshold:
+$42ED  00                       .byte $00 ; 伞兵投放概率阈值
+
+flier_create_threshold:
+$42EE  00                       .byte $00 ; 飞机生成概率阈值
+
+wave_counter:
+$42EF  00                       .byte $00 ; 波次计数器（0-6）
 
 set_to_20:
 $42F0  00 00 00 00              .byte $00,$00,$00,$00 ; 常量 20
@@ -897,7 +912,7 @@ $447C  90 02     BCC $4480        ; 若 C=0 则跳转 TryDropPara_OnRight
 $447E  A9 27     LDA #$27         ; A ← #$27
 TryDropPara_OnRight:
 $4480  85 77     STA $77          ; [$0077] ← A
-$4482  AC EF 42  LDY $42EF        ; Y ← [$42EF]
+$4482  AC EF 42  LDY $42EF        ; Y ← [wave_counter $42EF]
 $4485  B9 77 62  LDA $6277,Y      ; A ← [flier_rows $6277+Y]
 $4488  A0 00     LDY #$00         ; Y ← #$00
 $448A  38        SEC              ; 置进位 C
@@ -1019,7 +1034,7 @@ $454D  AD E4 42  LDA $42E4        ; A ← [rng_state $42E4]
 $4550  69 57     ADC #$57         ; A ← A + #$57 + C
 $4552  8D E4 42  STA $42E4        ; [rng_state $42E4] ← A
 $4555  4D E5 42  EOR $42E5        ; A ← A ^ [$42E5]
-$4558  CD ED 42  CMP $42ED        ; 比较 A 与 [$42ED]
+$4558  CD ED 42  CMP $42ED        ; 比较 A 与 [para_drop_threshold $42ED]
 $455B  B0 13     BCS $4570        ; 若 C=1 则跳转 DropPara_Return
 $455D  A0 00     LDY #$00         ; Y ← #$00
 DropPara_Loop:
@@ -1091,7 +1106,7 @@ $4614  05 05 07 09 0B 0D 0F 11  .byte $05,$05,$07,$09,$0B,$0D,$0F,$11
 $461C  22 22 20 1E 1C 1A 18 16  .byte $22,$22,$20,$1E,$1C,$1A,$18,$16
 
 ; ── $4624  redraw_gun  [gun] ──
-; XOR-erase old gun sprite and draw the new angle's sprite.
+; XOR-erase old gun sprite and draw the new angle's sprite (hand-written JS).
 
 redraw_gun:
 $4624  AE E9 42  LDX $42E9        ; X ← [old_gun_angle $42E9]
@@ -2184,7 +2199,7 @@ $53DA  7D 7A 58  ADC $587A,X      ; A ← A + [shrp_y $587A+X] + C
 $53DD  9D 7A 58  STA $587A,X      ; [shrp_y $587A+X] ← A
 $53E0  C9 BE     CMP #$BE         ; 比较 A 与 #$BE
 $53E2  B0 10     BCS $53F4        ; 若 C=1 则跳转 UpdateShrapnel_Disable
-$53E4  AC E8 42  LDY $42E8        ; Y ← [$42E8]
+$53E4  AC E8 42  LDY $42E8        ; Y ← [gun_destroy_timer $42E8]
 $53E7  D0 10     BNE $53F9        ; 若 Z=0 则跳转 UpdateShrapnel_Next
 $53E9  BC 96 58  LDY $5896,X      ; Y ← [shrp_status $5896+X]
 $53EC  C0 03     CPY #$03         ; 比较 Y 与 #$03
@@ -2697,7 +2712,7 @@ $58F2  00 00 00 00 00 00        .byte $00,$00,$00,$00,$00,$00
 ; Detect breached ground and walk a saboteur toward the gun.
 
 check_sabotage:
-$58F8  AD E8 42  LDA $42E8        ; A ← [$42E8]
+$58F8  AD E8 42  LDA $42E8        ; A ← [gun_destroy_timer $42E8]
 $58FB  F0 01     BEQ $58FE        ; 若 Z=1 则跳转 CheckSabotage_NoExplod
 $58FD  60        RTS              ; 返回
 CheckSabotage_NoExplod:
@@ -2781,7 +2796,7 @@ $598F  E0 10     CPX #$10         ; 比较 X 与 #$10
 $5991  D0 06     BNE $5999        ; 若 Z=0 则跳转 CheckSabotage_NeedMove
 CheckSabotage_ExplodeGun:
 $5993  A9 FF     LDA #$FF         ; A ← #$FF
-$5995  8D E8 42  STA $42E8        ; [$42E8] ← A
+$5995  8D E8 42  STA $42E8        ; [gun_destroy_timer $42E8] ← A
 $5998  60        RTS              ; 返回
 CheckSabotage_NeedMove:
 $5999  FE E6 43  INC $43E6,X      ; [ground_height_1 $43E6+X] ← [ground_height_1 $43E6+X]+1
@@ -3224,7 +3239,7 @@ $5D48  10 D5     BPL $5D1F        ; 若 N=0 则跳转 InitGame_Loop_5D1F
 $5D4A  A9 34     LDA #$34         ; A ← #$34
 $5D4C  8D EA 42  STA $42EA        ; [cur_gun_angle $42EA] ← A
 $5D4F  A9 00     LDA #$00         ; A ← #$00
-$5D51  8D E8 42  STA $42E8        ; [$42E8] ← A
+$5D51  8D E8 42  STA $42E8        ; [gun_destroy_timer $42E8] ← A
 $5D54  8D 28 5B  STA $5B28        ; [sabotage_side $5B28] ← A
 $5D57  8D 27 5B  STA $5B27        ; [$5B27] ← A
 $5D5A  8D 5B 6C  STA $6C5B        ; [$6C5B] ← A
@@ -3306,7 +3321,7 @@ $5DE9  00                       .byte $00
 ; Allocate a shell, set velocity from gun angle, draw muzzle.
 
 fire_shell:
-$5DEA  AD E8 42  LDA $42E8        ; A ← [$42E8]
+$5DEA  AD E8 42  LDA $42E8        ; A ← [gun_destroy_timer $42E8]
 $5DED  D0 10     BNE $5DFF        ; 若 Z=0 则跳转 FireShell_Return
 $5DEF  A2 00     LDX #$00         ; X ← #$00
 FireShell_FindLoop:
@@ -3726,7 +3741,7 @@ $61A9  8D E4 42  STA $42E4        ; [rng_state $42E4] ← A
 $61AC  90 03     BCC $61B1        ; 若 C=0 则跳转 TryCreateFlier_NoInc
 $61AE  EE E5 42  INC $42E5        ; [$42E5] ← [$42E5]+1
 TryCreateFlier_NoInc:
-$61B1  CD EE 42  CMP $42EE        ; 比较 A 与 [$42EE]
+$61B1  CD EE 42  CMP $42EE        ; 比较 A 与 [flier_create_threshold $42EE]
 $61B4  B0 13     BCS $61C9        ; 若 C=1 则跳转 TryCreateFlier_Return
 $61B6  A2 00     LDX #$00         ; X ← #$00
 TryCreateFlier_Loop_61B8:
@@ -3743,7 +3758,7 @@ TryCreateFlier_Return:
 $61C9  60        RTS              ; 返回
 TryCreateFlier_EmptySlot:
 $61CA  86 78     STX $78          ; [$0078] ← X
-$61CC  AC EF 42  LDY $42EF        ; Y ← [$42EF]
+$61CC  AC EF 42  LDY $42EF        ; Y ← [wave_counter $42EF]
 $61CF  C8        INY              ; Y ← Y+1
 $61D0  84 75     STY $75          ; [$0075] ← Y
 $61D2  A9 00     LDA #$00         ; A ← #$00
@@ -3765,7 +3780,7 @@ $61E9  85 77     STA $77          ; [$0077] ← A
 $61EB  AD E4 42  LDA $42E4        ; A ← [rng_state $42E4]
 $61EE  29 01     AND #$01         ; A ← A & #$01
 $61F0  85 76     STA $76          ; [$0076] ← A
-$61F2  AD EF 42  LDA $42EF        ; A ← [$42EF]
+$61F2  AD EF 42  LDA $42EF        ; A ← [wave_counter $42EF]
 $61F5  85 79     STA $79          ; [$0079] ← A
 TryCreateFlier_Loop_61F7:
 $61F7  A2 00     LDX #$00         ; X ← #$00
@@ -3825,7 +3840,7 @@ $625F  60        RTS              ; 返回
 TryCreateFlier_NextLane:
 $6260  E6 77     INC $77          ; [$0077] ← [$0077]+1
 $6262  A5 77     LDA $77          ; A ← [$0077]
-$6264  CD EF 42  CMP $42EF        ; 比较 A 与 [$42EF]
+$6264  CD EF 42  CMP $42EF        ; 比较 A 与 [wave_counter $42EF]
 $6267  90 06     BCC $626F        ; 若 C=0 则跳转 TryCreateFlier_PickLane
 $6269  F0 04     BEQ $626F        ; 若 Z=1 则跳转 TryCreateFlier_PickLane
 $626B  A9 00     LDA #$00         ; A ← #$00
@@ -4487,7 +4502,7 @@ $6A6F  9D 51 6B  STA $6B51,X      ; [bomb_status $6B51+X] ← A
 $6A72  A6 76     LDX $76          ; X ← [$0076]
 $6A74  20 2F 6B  JSR $6B2F        ; 调用 add_bomb_shrapnel
 $6A77  A9 FF     LDA #$FF         ; A ← #$FF
-$6A79  8D E8 42  STA $42E8        ; [$42E8] ← A
+$6A79  8D E8 42  STA $42E8        ; [gun_destroy_timer $42E8] ← A
 $6A7C  A6 76     LDX $76          ; X ← [$0076]
 UpdateBombs_Next:
 $6A7E  E8        INX              ; X ← X+1
@@ -4729,7 +4744,7 @@ $6C5A  60        RTS              ; 返回
 $6C5B  00                       .byte $00
 
 ; ── $6C5C  make_sounds  [sound] ──
-; Advance sound event and toggle speaker with per-event delay.
+; Advance sound event and toggle speaker with per-event delay (hand-written JS).
 
 make_sounds:
 $6C5C  08        PHP              ; 压栈 P
@@ -5293,7 +5308,7 @@ $73FB  04 00 00 02 00           .byte $04,$00,$00,$02,$00
 - 编译指令：**3163** 条（另列出未引用的重复文本例程 **55** 条）
 - 代码字节：**6796** 字节
 - 数据字节：**7180** 字节（含启动桩与程序尾部字符串/填充）
-- 标签：**548** 个
+- 标签：**553** 个
 
 ## 重新生成
 
