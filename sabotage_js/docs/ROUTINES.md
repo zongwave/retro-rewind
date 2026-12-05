@@ -2,7 +2,7 @@
 
 本文件由 `workshop/tools/gen_routine_doc.js` 从语义模式层注册表生成。
 共 **49** 个命名例程 / 13 个域；地址为 6502 地址，
-其中 **7** 个已用手写语义实现（`JS`），其余为 span 壳（`span`）。
+其中 **10** 个已用手写语义实现（`JS`），其余为 span 壳（`span`）。
 区间为 `[entry, end)`。每个例程都以编译版逐帧差分为验收，20,000 帧 0 mismatch。
 
 | 地址 | 结束 | 域 | 例程 | 实现 | 作用 |
@@ -12,11 +12,11 @@
 | `$40B4` | `$40DD` | mainloop | `main_loop` | span | Frame entry: difficulty/bomb delay dispatch into LateEntry. |
 | `$40DD` | `$4207` | mainloop | `late_entry` | span | Per-frame game update, input, gun angle and explosion timer. |
 | `$4207` | `$4212` | input | `delay_41k` | JS | Busy-wait loop used by paddle/button timing (hand-written JS). |
-| `$4212` | `$423F` | input | `read_paddle` | span | Read selected paddle, normalize to gun angle 4..$34. |
+| `$4212` | `$423F` | input | `read_paddle` | JS | Read selected paddle, normalize to gun angle 4..$34 (hand-written JS). |
 | `$423F` | `$4261` | input | `check_button` | span | Debounce fire button and call FireShell on a new press. |
 | `$427A` | `$42BB` | input | `do_updates` | span | Per-frame update fan-out plus copy-protection hole check. |
 | `$441C` | `$454D` | para | `try_drop_para` | span | Scan fliers/lanes and decide whether to spawn a paratrooper. |
-| `$454D` | `$4571` | para | `drop_para` | span | Allocate a para slot at the chosen ground column. |
+| `$454D` | `$4571` | para | `drop_para` | JS | Allocate a para slot at the chosen ground column (hand-written JS). |
 | `$4624` | `$469D` | gun | `redraw_gun` | span | XOR-erase old gun sprite and draw the new angle's sprite. |
 | `$4ABE` | `$4BC3` | para | `update_paras` | span | Advance parachutes, handle landing/collateral, erase old sprites. |
 | `$4BC3` | `$4BCB` | para | `delay_168` | JS | Short busy-wait used around para drawing (hand-written JS). |
@@ -49,7 +49,7 @@
 | `$6B1D` | `$6B2F` | bomb | `bomb_shot_fx` | span | Bomb destruction shrapnel, sound and score. |
 | `$6B2F` | `$6B49` | bomb | `add_bomb_shrapnel` | JS | Spawn bomb debris at the bomb position (hand-written JS). |
 | `$6C06` | `$6C31` | sound | `explode_gun` | span | Reset gun angle, erase base once, spawn explosion shrapnel. |
-| `$6C31` | `$6C5B` | sound | `draw_gun_base` | span | XOR the static gun-base bitmap. |
+| `$6C31` | `$6C5B` | sound | `draw_gun_base` | JS | XOR the static gun-base bitmap (hand-written JS). |
 | `$6C5C` | `$6CD5` | sound | `make_sounds` | span | Advance sound event and toggle speaker with per-event delay. |
 | `$6D8C` | `$7131` | text | `print_title` | span | Clear the text page and print title, score, high score and instructions. |
 | `$7131` | `$7166` | text | `print_dec16` | span | Print the 16-bit value in $7C/$7D as four decimal digits. |

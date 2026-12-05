@@ -87,8 +87,45 @@ function doRts(c, opcode) {
   c.edge();
 }
 
+/* Addressing helpers for hand-written routines.  Each reproduces the exact
+ * operand fetches and dummy reads of the compiled instruction form. */
+function zpRead(c, addr) {
+  const ea = c.fetchConst(addr);
+  return c.read(ea);
+}
+function zpWrite(c, addr, v) {
+  const ea = c.fetchConst(addr);
+  c.write(ea, v);
+}
+function absXRead(c, base) {
+  const elo = c.fetchConst(base & 0xFF), ehi = c.fetchConst(base >> 8);
+  const eb = (ehi << 8) | elo, ea = (eb + c.x) & 0xFFFF;
+  if ((ea & 0xFF00) !== (eb & 0xFF00)) c.read((eb & 0xFF00) | (ea & 0xFF));
+  return c.read(ea);
+}
+function absYRead(c, base) {
+  const elo = c.fetchConst(base & 0xFF), ehi = c.fetchConst(base >> 8);
+  const eb = (ehi << 8) | elo, ea = (eb + c.y) & 0xFFFF;
+  if ((ea & 0xFF00) !== (eb & 0xFF00)) c.read((eb & 0xFF00) | (ea & 0xFF));
+  return c.read(ea);
+}
+function indYRead(c, zp) {
+  const ez = c.fetchConst(zp);
+  const elo = c.read(ez), ehi = c.read((ez + 1) & 0xFF);
+  const eb = (ehi << 8) | elo, ea = (eb + c.y) & 0xFFFF;
+  if ((ea & 0xFF00) !== (eb & 0xFF00)) c.read((eb & 0xFF00) | (ea & 0xFF));
+  return c.read(ea);
+}
+function indYWrite(c, zp, v) {
+  const ez = c.fetchConst(zp);
+  const elo = c.read(ez), ehi = c.read((ez + 1) & 0xFF);
+  const eb = (ehi << 8) | elo, ea = (eb + c.y) & 0xFFFF;
+  c.read((eb & 0xFF00) | (ea & 0xFF));      // 6502 dummy read (always)
+  c.write(ea, v);
+}
+
 function makeDomain(domain, routines, functions, gen = {}) {
   return { domain, routines, functions, gen };
 }
 
-module.exports = { makeShell, makeImpl, doRts, makeDomain };
+module.exports = { makeShell, makeImpl, doRts, zpRead, zpWrite, absXRead, absYRead, indYRead, indYWrite, makeDomain };

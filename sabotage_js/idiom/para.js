@@ -1,5 +1,5 @@
 "use strict";
-const { makeShell, makeImpl, doRts, makeDomain } = require("./shell.js");
+const { makeShell, makeImpl, doRts, absYRead, makeDomain } = require("./shell.js");
 
 
 /* $4D36-$4D4A: push x/y position plus three zero bytes and tail into
@@ -91,11 +91,97 @@ function delay168Impl(c) {
   doRts(c, 0x60);
 }
 
+
+/* $454D-$4571: advance the RNG and, if below the drop threshold, scan the
+ * eight para slots for a free one.  Hand-written semantic version: same bus
+ * accesses and cycle count as the original instruction stream. */
+function dropParaImpl(c) {
+  c.fetchConst(0xAD);                       // lda rng_state
+  { const elo = c.fetchConst(0xE4), ehi = c.fetchConst(0x42); const v = c.read((ehi << 8) | elo); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x69);                       // adc #$57
+  { const v = c.fetchConst(0x57); c.adc(v); }
+  c.edge();
+  c.fetchConst(0x8D);                       // sta rng_state
+  { const elo = c.fetchConst(0xE4), ehi = c.fetchConst(0x42); c.write((ehi << 8) | elo, c.a); }
+  c.edge();
+  c.fetchConst(0x4D);                       // eor rng_state+1
+  { const elo = c.fetchConst(0xE5), ehi = c.fetchConst(0x42); const v = c.read((ehi << 8) | elo); c.a ^= v; c.nz(c.a); }
+  c.edge();
+  c.fetchConst(0xCD);                       // cmp para_drop_thresh
+  { const elo = c.fetchConst(0xED), ehi = c.fetchConst(0x42); const v = c.read((ehi << 8) | elo); c.cmp(c.a, v); }
+  c.edge();
+  c.fetchConst(0xB0);                       // bcs @Return
+  c.fetchConst(0x13);
+  const bail = c.c === 1;
+  if (bail) {
+    if (c.onTakenBranch) c.onTakenBranch();
+    c.readConst(c.pc, 0xA0);
+    const t = (c.pc + 0x13) & 0xFFFF;
+    if ((t & 0xFF00) !== (c.pc & 0xFF00)) c.read((c.pc & 0xFF00) | (t & 0xFF));
+    c.pc = t;
+  }
+  c.edge();
+  if (!bail) {
+    c.fetchConst(0xA0);                     // ldy #$00
+    { const v = c.fetchConst(0x00); c.y = v; c.nz(v); }
+    c.edge();
+    for (;;) {                              // @Loop
+      c.fetchConst(0xB9);                   // lda para_status,y
+      { const v = absYRead(c, 0x436D); c.a = v; c.nz(v); }
+      c.edge();
+      c.fetchConst(0x19);                   // ora para_old_status,y
+      { const v = absYRead(c, 0x436E); c.a |= v; c.nz(c.a); }
+      c.edge();
+      c.fetchConst(0xF0);                   // beq @Cont
+      c.fetchConst(0x0A);
+      const cont = c.z === 1;
+      if (cont) {
+        if (c.onTakenBranch) c.onTakenBranch();
+        c.readConst(c.pc, 0x98);
+        const t = (c.pc + 0x0A) & 0xFFFF;
+        if ((t & 0xFF00) !== (c.pc & 0xFF00)) c.read((c.pc & 0xFF00) | (t & 0xFF));
+        c.pc = t;
+      }
+      c.edge();
+      if (cont) break;
+      c.fetchConst(0x98);                   // tya
+      { c.readConst(c.pc, 0x18); c.a = c.y; c.nz(c.a); }
+      c.edge();
+      c.fetchConst(0x18);                   // clc
+      { c.readConst(c.pc, 0x69); c.c = 0; }
+      c.edge();
+      c.fetchConst(0x69);                   // adc #5
+      { const v = c.fetchConst(0x05); c.adc(v); }
+      c.edge();
+      c.fetchConst(0xA8);                   // tay
+      { c.readConst(c.pc, 0xC0); c.y = c.a; c.nz(c.y); }
+      c.edge();
+      c.fetchConst(0xC0);                   // cpy #40
+      { const v = c.fetchConst(0x28); c.cmp(c.y, v); }
+      c.edge();
+      c.fetchConst(0x90);                   // bcc @Loop
+      c.fetchConst(0xEF);
+      const loop = c.c === 0;
+      if (loop) {
+        if (c.onTakenBranch) c.onTakenBranch();
+        c.readConst(c.pc, 0x60);
+        const t = (c.pc + 0xFFEF) & 0xFFFF;
+        if ((t & 0xFF00) !== (c.pc & 0xFF00)) c.read((c.pc & 0xFF00) | (t & 0xFF));
+        c.pc = t;
+      }
+      c.edge();
+      if (!loop) break;
+    }
+  }
+  if (c.pc === 0x4570) doRts(c, 0x60);      // @Return / no free slot
+}
+
 const routines = [
   { name: "try_drop_para", entry: 0x441c, spans: [[0x441c, 0x454d]],
     doc: "Scan fliers/lanes and decide whether to spawn a paratrooper." },
-  { name: "drop_para", entry: 0x454d, spans: [[0x454d, 0x4571]],
-    doc: "Allocate a para slot at the chosen ground column." },
+  { name: "drop_para", entry: 0x454d, spans: [[0x454d, 0x4571]], impl: dropParaImpl,
+    doc: "Allocate a para slot at the chosen ground column (hand-written JS)." },
   { name: "update_paras", entry: 0x4abe, spans: [[0x4abe, 0x4bc3]],
     doc: "Advance parachutes, handle landing/collateral, erase old sprites." },
   { name: "delay_168", entry: 0x4bc3, spans: [[0x4bc3, 0x4bcb]], impl: delay168Impl,
