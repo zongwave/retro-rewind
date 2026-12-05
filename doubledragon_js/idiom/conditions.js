@@ -68,9 +68,28 @@ const flag_clear_clc_898d = {
       + "JMP(predprobe fzl $88EA→$898D 2 次)。",
 };
 
+// —— 第一百零六批（2026-12-05）：bank8 槽逼近目标到位族（bot6 带 execun 清零）——
+// 收获区=bot6 反应式带新执行 phys$108F3-$1098C（~3000 次/条）。入口=同域已证
+// hitcond_gate_88e4 门（$1B!=$7F 且 $4A,x bit6 清）落穿（ev2：tape_bot6 执行实证；
+// $88F3 无静态 JSR/JMP 站）。$898D 出参=同批已证 flag_clear_clc_898d。
+const slot_target_arrive_88f3 = {
+  name: "slot_target_arrive_88f3",
+  entryPhys: 0x108f3,
+  spans: [[0x108f3, 0x1098d]],
+  doc: "槽到位判定+吸附：Y=$1B<<1 查目标表 $A118/$A119,Y→$2F/$30；$03A9=$2F−$77,x、" +
+       "$03AA=$30−$80,x，$03AA 负→对 ($03A9,$03AA) 双字节取补(绝对值)；$03AA≠0 或 " +
+       "$03A9≥#$08→JMP 已证 $898D（未到位/非同排）。到位分叉：$1B bit7 置→$43,x=#$05、" +
+       "($B6,$AD),x 16 位 −#$0A、Y=($1B&$7F)<<1 查记录表 $A138/$A139,Y→($29)，" +
+       "Y=#$06 拷 ($29),Y→$0359,x、($29),Y+1→$0361,x，跳尾；bit7 清→$43,x=#$03、" +
+       "($B6,$AD),x +=#$04。尾 $897C：$77/$80,x←$2F/$30 吸附到目标、$0369,x=$1B|$80、" +
+       "SEC RTS（C=1 报到位）。span 尾含 $898B sec 落 RTS；$898D 起已证不吞。" +
+       "da65 误析隙 $108F3-$10929(55B 无块起点)注记不记账。入口=hitcond_gate_88e4 " +
+       "落穿(ev2 tape_bot6 2999 次)。execun(bot6)。",
+};
+
 module.exports = makeDomain("conditions",
   [cond_delta_sign, cond_offset_delta_sign, cond_base_delta_sign, cond_override_delta_sign,
-   cmp_pair_ind_y_8958, hitcond_gate_88e4, flag_clear_clc_898d],
+   cmp_pair_ind_y_8958, hitcond_gate_88e4, flag_clear_clc_898d, slot_target_arrive_88f3],
   {
     0x107f9: makeShell(()=>CD.gen[0x107f9], 0x107f9, cond_delta_sign.spans, "__idio_87f9"),
     0x10825: makeShell(()=>CD.gen[0x10825], 0x10825, cond_offset_delta_sign.spans, "__idio_8825"),
@@ -79,5 +98,6 @@ module.exports = makeDomain("conditions",
     0x18958: makeShell(()=>CD.gen[0x18958], 0x18958, cmp_pair_ind_y_8958.spans, "__idio_8958"),
     0x108e4: makeShell(()=>CD.gen[0x108e4], 0x108e4, hitcond_gate_88e4.spans, "__idio_108e4"),
     0x1098d: makeShell(()=>CD.gen[0x1098d], 0x1098d, flag_clear_clc_898d.spans, "__idio_1098d"),
+    0x108f3: makeShell(()=>CD.gen[0x108f3], 0x108f3, slot_target_arrive_88f3.spans, "__idio_108f3"),
   });
 const CD=module.exports;
