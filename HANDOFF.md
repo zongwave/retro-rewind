@@ -246,6 +246,17 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
   维持挂起：e8ff（形态不纯+站点 0 执行）/20a4（c9×30 三态不可判别）——双缺，需正向形态证据。
   证据与脚本：workshop/translated/claim_proposals_b119.md + probe_sites/probe_bankmap/review_b119。
 
+## §DEBT 终局口径（b121 后登记，防"清零"语义悬空）
+- 尾行 DEBT(2181) 是历史手工计数器：b58/59 时代即注明"DEBT 系 da65 label-block 粒度
+  (10272) 与 blocks.json(12338) 不同，无法块级复算"（b68 同判）。其残值含 ~2066 块
+  粒度断层幻影，不可也无需机械减到 0。
+- **终局判据（终审时生效）**：DEBT_final := blocks.json(12338) 粒度下
+  "不在已证 idiom span 且不在台账 STATIC-DATA 窗（剔窗行除外）"的块数——
+  即 b121 后 = **712**（复现脚本=b121 会话 python 段,输出 /tmp/v60/b123/cand_clusters.txt）。
+  清零 = 712 全部被新窗收编或按 AMBIGUOUS 挂 Preserve-Uncertainty 清单，
+  届时尾行改写为"DEBT FINAL 0 (blocks.json 粒度) + 历史粒度注记"。
+- 每批例行：`tools/ledger_hist_scan.py`（热化复扫）+ 重算 uncovered 块数记入批注。
+
 ## §终审项（终局审计待办，随批登记）
 1. **旧批 STATIC-DATA 28 行块界不可复原**（b107 前：TBL-5D9C/8057/A228、FILL-9900/8C08、
    TBL-BB10/9A25/9778/98EA/DD2D/EF7F/FA0E/27A6/3BD5/3D09/3D66/65F2/6722/69D3/6384/7F73/
