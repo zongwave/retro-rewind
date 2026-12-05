@@ -270,7 +270,8 @@ WebAudio。
 
 | 原机 | 复刻 |
 |---|---|
-| `$4000-$71D3` 指令 | `workshop/gen/sabotage.prg.gen.js`（3,163 条指令 → JS 函数） |
+| `$4000-$71A3` 指令 | `workshop/gen/sabotage.prg.gen.js`（3,163 条指令 → JS 函数） |
+| 全量注释反汇编 | `docs/DISASSEMBLY.md`（启动桩 + 程序区全部字节，逐条中文注释） |
 | 冷启动非代码 RAM | `workshop/gen/sabotage.data.gen.js`（5,633 字节） |
 | 48 段代码范围 | `workshop/gen/sabotage.code.ranges.json` |
 | 总线/软开关 | `workshop/boards/sabotage/machine.js` |
@@ -294,6 +295,9 @@ node workshop/tools/a2_xcheck.js --frames 20000 \
 
 # 覆盖率
 node workshop/tools/coverage.js --tape evidence/tape.fuzz20000.json
+
+# 重新生成全量注释反汇编
+SABOTAGE_BIN=/path/to/Sabotage node workshop/tools/gen_disassembly.js
 ```
 
 当前基线：20,000 帧 **0 mismatch**；fuzz20k 单带覆盖 **6,048/6,796 字节（88.99%）**，
