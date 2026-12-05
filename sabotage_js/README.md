@@ -65,9 +65,9 @@ docs/                   可行性报告、内存布局、例程目录、全量�
 - **覆盖**：单带 fuzz20k 覆盖 6,048 / 6,796 字节（88.99%）；叠加定向注入带后
   **并集 6,796 / 6,796 字节（100%）**，全部 48 段程序区均有执行证据。
 - **语义模式层**：49 个已对拍验证的例程 / 13 个域以命名 JS routine 表达；
-  其中 12 个（`cold_init`、`delay_41k`、`delay_168`、`set_text_ptr`、`output_char`、
+  其中 13 个（`cold_init`、`delay_41k`、`delay_168`、`set_text_ptr`、`output_char`、
   `explode_para`、`add_bomb_shrapnel`、`draw_gun_base`、`read_paddle`、`drop_para`、
-  `draw_shrap_frag`、`redraw_gun`）已从 span 壳推进到手写语义实现，
+  `draw_shrap_frag`、`redraw_gun`、`make_sounds`）已从 span 壳推进到手写语义实现，
   逐条复现原指令的总线访问与周期；安装 idiom 层后 20k 差分仍为 0 mismatch。
 - **数据层**：冷启动 `$42BC` 截取 5,633 个非代码字节；`--compiled --data` 跑 20,000 帧
   仍 0 mismatch，证明不依赖 ROM 镜像也能从冷启动状态完整运行。
