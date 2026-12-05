@@ -159,8 +159,23 @@ function indYWrite(c, zp, v) {
   c.write(ea, v);
 }
 
+/* Branch tail shared by hand-written routines: operand fetches, optional
+ * taken-branch dummy read (including the 6502 page-cross read), cycle edge. */
+function branch(c, opcode, off, taken, dummy) {
+  c.fetchConst(opcode);
+  c.fetchConst(off);
+  if (taken) {
+    if (c.onTakenBranch) c.onTakenBranch();
+    c.readConst(c.pc, dummy);
+    const t = (c.pc + (off < 0x80 ? off : off - 0x100)) & 0xFFFF;
+    if ((t & 0xFF00) !== (c.pc & 0xFF00)) c.read((c.pc & 0xFF00) | (t & 0xFF));
+    c.pc = t;
+  }
+  c.edge();
+}
+
 function makeDomain(domain, routines, functions, gen = {}) {
   return { domain, routines, functions, gen };
 }
 
-module.exports = { makeShell, makeImpl, doRts, zpRead, zpWrite, zpXRead, absRead, absWrite, zpInc, zpDec, absInc, absDec, absXRead, absYRead, indYRead, indYWrite, makeDomain };
+module.exports = { makeShell, makeImpl, doRts, branch, zpRead, zpWrite, zpXRead, absRead, absWrite, zpInc, zpDec, absInc, absDec, absXRead, absYRead, indYRead, indYWrite, makeDomain };

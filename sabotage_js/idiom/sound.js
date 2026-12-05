@@ -1,5 +1,5 @@
 "use strict";
-const { makeShell, makeImpl, doRts, zpRead, zpWrite, absRead, absWrite, absInc, absXRead, indYRead, indYWrite, makeDomain } = require("./shell.js");
+const { makeShell, makeImpl, doRts, branch, zpRead, zpWrite, absRead, absWrite, absInc, absXRead, indYRead, indYWrite, makeDomain } = require("./shell.js");
 
 
 /* $6C31-$6C5B: XOR the six-row gun-base bitmap.  Hand-written semantic
@@ -85,22 +85,6 @@ function drawGunBaseImpl(c) {
   doRts(c, 0x60);
 }
 
-
-/* Branch tail shared by the hand-written routines below.  Reproduces the
- * operand fetches, optional taken-branch dummy read (including the 6502
- * page-cross read), and the final cycle edge. */
-function branch(c, opcode, off, taken, dummy) {
-  c.fetchConst(opcode);
-  c.fetchConst(off);
-  if (taken) {
-    if (c.onTakenBranch) c.onTakenBranch();
-    c.readConst(c.pc, dummy);
-    const t = (c.pc + (off < 0x80 ? off : off - 0x100)) & 0xFFFF;
-    if ((t & 0xFF00) !== (c.pc & 0xFF00)) c.read((c.pc & 0xFF00) | (t & 0xFF));
-    c.pc = t;
-  }
-  c.edge();
-}
 
 /* $6C5C-$6CD5: advance the current sound event and toggle the speaker.
  * Event number lives at $6CD5, its 4-bit counter at $6CD6; $6CD7 selects the
