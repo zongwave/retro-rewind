@@ -14,13 +14,13 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-04 第一百零一批后）
-- **882 例程/19 域**，DEBT **3128**（③通道累计划账 419 后；execun/cold 细分待下次 static_reach 刷新）。
+## 1. 现状（2026-12-05 第一百零二批后）
+- **900 例程/19 域**，DEBT **2763**（③通道累计划账 419 后；execun/cold 细分待下次 static_reach 刷新）。
   覆盖 h41（51 批后复测）并集 **99.19%**，单带 fz 97.65/scr 98.01/boot 99.36/lg 99.37/fzl 99.47——
   ①覆盖线 ≥99% 已过线并保持；未覆盖 426.3 万(h41)，其中 $FCE1 自旋 246.7 万永久否决 ⇒ 可达天花板 99.66%。剩余未证热变匀（无单点巨头，h37 top 单点为
   $a072 20.1K/$a370 15.5K/$18739 系 4×13.9K(乱析区勿入)/$144a3 13.6K/$81cd 13.2K）。
   热区质量散布无单点巨头($FCE1 自旋 127.7 万永久否决)；未覆盖段与候选以「热榜勘正」节为准。
-- 分组：entities 396/conditions 7/ppu 38/camera 24/scriptcmd 68/statesvc 117/attrstream 26/hudstream 29/cmdstream 23/ppu 36/banking 25/camera 20/scenemode 43/attract 18/timing 17/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 8/tables 3。
+- 分组：entities 414/conditions 7/ppu 38/camera 24/scriptcmd 68/statesvc 117/attrstream 26/hudstream 29/cmdstream 23/ppu 36/banking 25/camera 20/scenemode 43/attract 18/timing 17/interrupts 16/recordbuf 10/conditions 5/input 10/math 4/sprites 8/tables 3。
 - 交付 `doubledragon_js/`：index.html+dd2-bundle.js(27.0MB)+idiom/(19 模块+index.js)+gen/；
   车间 `doubledragon_js/workshop/`（对拍闸门/tapes/LEDGER/rom_image.js 零 .nes 再生 ROM，
   md5 b83eaf48d6047101ad604c830ba44e3a 强校验）。GitHub zongwave/retro-rewind@main（2026-12-04 由 rom-rewind 改名，GitHub 重定向期内旧 URL 亦可达；SSH push 后 ls-remote 校验）。
@@ -112,6 +112,18 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
 - 结论：DEBT 3128 ≈ cold 1626 块/6885 条(bank14:399/3:207/2:163/0:141/13:132 为大头) + 粒度差。
   **唯一主线=真玩法长带覆盖**（现带止于前期；后期关卡/Boss/结局区 cold 未触）。b102 起转向
   tape 工程：脚本化推进关卡（参照 tape_script 做法）扩带→cold 转正。
+
+### 102 批（900/19，DEBT 3128→**2763**，净新划 365 块/530 条；STATIC-DATA 行 458→456）
+- bank14 $D000 固定窗 敌生成/运动模式引擎（首个真玩法带收获的 execun 大批）：
+  enemy_spawn_sweep_d140(槽倒扫+计数阈+成功装配)、spawn_pair_gate_d1d9、
+  spawn_origin_prep_d1ff($FF2D 换 bank 读 $8B21 记录组+项筛 0/3/8)、
+  spawn_record_clip_d2a7(12B 记录→盒→视口交叠中点→阈 $60/$40→dist² 半径门)、
+  motion_dispatch_d420(pattern×4+flag→TBL-D446 16 词→jmpi)、motion_arm×10(坐标对
+  公式族，臂9 尾 RTS 断流)、motion_next_d59d($2D+=C 环)、dist_sq_pair_d679(=$25²+
+  $27²)、square8_to16_d699(A²→$2D/$2E，勘正预研名 bit_scaled_add)。表 TBL-D446 32B +
+  TBL-D5AD 147B(合并旧 4 行，净 +136B)。全部 execun(play1)。
+- 勘正：b102 预研规划名义 16 例程，实数 18（臂 10 个逐条列）；PROVEN 计数以 makeShell
+  分组和实测为准。
 
 ### 101 批（882/19，DEBT 3153→**3128**，净新划 25 块/94 条=例程 20/76+填充 5/18）
 - bank11 HUD attract 记录流播放器 $ADC0 簇：hud_attract_stream_player_adc0(初始化+

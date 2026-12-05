@@ -3233,9 +3233,133 @@ const pair_mode_select_98b6 = {
   doc: "双人模式选择：($3c&$3d) 负→A=#$02；($3c|$3d) 负或($0432|$0433)≠0→X=($3c 负?1:0)，$0432,x≠0→A=#$02，否则 X^=1 A=#$01；否则 A=#$00 RTS。尾 $98E1 lda #$02 段=bmi $98BC 目标，$98E4 已证 pad_select_service_98e4 span 起点 exclusive 无重叠。入口=grab_pair_service_9683 带内 jsr $9692 唯一静态站。",
 };
 
+// —— 第一百零二批（2026-12-05）：bank14 $D000 固定窗 敌生成/运动模式引擎 ——
+// 收获区=play1 真玩法带刷新的 execun（static_reach 六 hist：敌生成扫掠→候选裁剪→
+// 模式派发→运动臂 全链路）。$D6D0+ 已证(b62)；$D039/$D0A0/$D0B7 已证勿涉。
+// 记录约定：($2B/$2C)=生成记录流游标；($2D/$2E)=12B 运动记录指针，字段 rec[n]=($2D,X),n；
+// 锚点 A=($1D,$1E)、B=($1F,$20)、对 T=($21,$22)、U=($23,$24)。
+
+const enemy_spawn_sweep_d140 = {
+  name: "enemy_spawn_sweep_d140",
+  entryPhys: 0x1d142,
+  spans: [[0x1d140, 0x1d1d9]],
+  doc: "敌生成槽倒扫：X=7..0；$3C,X bit7 占用→跳；$0432,X=0→跳；$03CC,X++，<$15→跳；" +
+       "JSR spawn_pair_gate_d1d9 C=1 → 压 X JSR spawn_origin_prep_d1ff，$09 负→失败跳；" +
+       "成功：$0359,Y=A、$0A..$0F 写 $77/$80/$92/$9B/$AD/$B6,X、$3C,X=#$80 占槽、$4A,X=#$08、" +
+       "$43,X=#$25、$041E,Y=#$7F、$C7,X=#$7F、$03CE,X=A、$044A/$0446,X=0；再按 Y=$0422 查 " +
+       "TBL-D5AD 伴表 $D5BC,Y→+$09→$D5CB,Y 项非零 → $77/$80,X=#$F4/$00 拉回屏幕边。回跳 $D144。" +
+       "入口 $D142（$D140 ldx#$01 随 span；无静态 JSR 标签，play1 带执行实证，b97 先例）。execun(play1)。",
+};
+const spawn_pair_gate_d1d9 = {
+  name: "spawn_pair_gate_d1d9",
+  entryPhys: 0x1d1d9,
+  spans: [[0x1d1d9, 0x1d1ff]],
+  doc: "双槽 bit7 生成门：($3C xor $3D) bit7 非双置→CLC；双玩家占用→X=($3C 负?0:1)，" +
+       "($43,X and $7F)∈[3,6)→SEC 否则 CLC；弹栈复原 X RTS。入口=同批 $D165 JSR 站。execun(play1)。",
+};
+const spawn_origin_prep_d1ff = {
+  name: "spawn_origin_prep_d1ff",
+  entryPhys: 0x1d1ff,
+  spans: [[0x1d1ff, 0x1d2a7]],
+  doc: "生成候选原点准备：$04..$14 铺 #$FF；$10/$11=$D0/$D1+#$80、$12/$13=$D2/$D3+#$74 " +
+       "（视口中心平移）；$1A=TBL-D5AD 计数表 $D5AD,Y($0422) 项、$19=0；$BFFF 压栈 + JSR 已证 " +
+       "banking far 桥 $FF2D 换 bank，读指针表 $8B21/$8B22,Y×2→$29/$2A 记录组；组环：Y=$0422+" +
+       "$D5BC,Y+$19 查 $D5CB,Y 负→跳组；($29),4 and $7F∈{0,3,8}→前 4 字节→$2B/$2C/$1B/$1C、" +
+       "$1F/$20=0、JSR spawn_record_clip_d2a7；$29+=5、$19++/$1A-- 非零续环；PLA 回 bank JSR $FF2D，" +
+       "A=$09 asl 出 C RTS。入口=同批 $D16C JSR 站。execun(play1)。",
+};
+const spawn_record_clip_d2a7 = {
+  name: "spawn_record_clip_d2a7",
+  entryPhys: 0x1d2a7,
+  spans: [[0x1d2a7, 0x1d420]],
+  doc: "生成记录流裁剪否决引擎：记录 4 字节头 ($2B),0..3→$1F/$20/$2D/$2E（旧 $1F/$20 压栈），" +
+       "($2D)=12B 运动记录，JSR motion_dispatch_d420 跑模式臂；回后 $1B/$1C 累进 $21/$22 与 $23/$24 " +
+       "成盒；视口 $D0..$D3 四边相交裁剪（$1D/$1E 下界、$21/$22 上界对 $D2/$D3，出界→尾 $D403），" +
+       "交叠中点 ($1D+$25)>>1→$1D/$1E、($21+$23)>>1→$21/$22；|视口中心−midX|=$25/$26 阈 #$60、" +
+       "|midY−$12/$13|=$27/$28 阈 #$40，超→拒；JSR dist_sq_pair_d679（$25²+$27²）与 $04/$05 半径²" +
+       "比较，超→拒；全过→$09=$19、$0A..$0F←midX/midY/$21/$22/$1B/$1C、$04..$07←$25..$28；" +
+       "尾 $D403：弹栈 $1F/$20，($2B),1 bit7→RTS 流终，否则 $2B+=4 jmp 回环。" +
+       "入口=同批 $D289 JSR 站 + 尾 $D41D jmp 双站。execun(play1)。",
+};
+const motion_dispatch_d420 = {
+  name: "motion_dispatch_d420",
+  entryPhys: 0x1d420,
+  spans: [[0x1d420, 0x1d446]],
+  doc: "运动模式派发：($2D),0 pattern 负→RTS（模式流终）；flag=($2D),6（负→0，取 bit0）；" +
+       "idx=(pattern<<2|flag)<<1 查 TBL-D446 16 词表→$2F/$30，jmpi ($002F) 入运动臂。" +
+       "入口=spawn_record_clip_d2a7 带内 $D2C6 JSR + motion_next_d59d 尾 $D5AA jmp 双站。execun(play1)。",
+};
+const motion_arm_copy_d466 = {
+  name: "motion_arm_copy_d466", entryPhys: 0x1d466, spans: [[0x1d466, 0x1d47f]],
+  doc: "臂1：T=rec1/2；U=rec7/8；jmp motion_next_d59d。入口=TBL-D446 跳表站。execun(play1)。",
+};
+const motion_arm_abs_off_d47f = {
+  name: "motion_arm_abs_off_d47f", entryPhys: 0x1d47f, spans: [[0x1d47f, 0x1d4ac]],
+  doc: "臂2：T=rec1/2；U=A+rec7/8；B=T−rec7/8；jmp $d59d。入口=TBL-D446 跳表站。execun(play1)。",
+};
+const motion_arm_diff_d4ac = {
+  name: "motion_arm_diff_d4ac", entryPhys: 0x1d4ac, spans: [[0x1d4ac, 0x1d4d9]],
+  doc: "臂3：T=rec1/2；U=rec7/8−B；A=rec7/8−T；jmp $d59d。入口=TBL-D446 跳表站。execun(play1)。",
+};
+const motion_arm_set_anchor_d4d9 = {
+  name: "motion_arm_set_anchor_d4d9", entryPhys: 0x1d4d9, spans: [[0x1d4d9, 0x1d4e7]],
+  doc: "臂4：A=rec7/8；jmp $d59d。入口=TBL-D446 跳表站。execun(play1)。",
+};
+const motion_arm_vel_sub_d4e7 = {
+  name: "motion_arm_vel_sub_d4e7", entryPhys: 0x1d4e7, spans: [[0x1d4e7, 0x1d515]],
+  doc: "臂5：T=B+rec1/2；U=rec7/8；A=U−rec1/2；jmp $d59d。入口=TBL-D446 跳表站。execun(play1)。",
+};
+const motion_arm_two_offsets_d515 = {
+  name: "motion_arm_two_offsets_d515", entryPhys: 0x1d515, spans: [[0x1d515, 0x1d538]],
+  doc: "臂6：U=A+rec1/2；T=B+rec7/8；jmp $d59d。入口=TBL-D446 跳表站。execun(play1)。",
+};
+const motion_arm_sub_d538 = {
+  name: "motion_arm_sub_d538", entryPhys: 0x1d538, spans: [[0x1d538, 0x1d555]],
+  doc: "臂7：T=rec1/2−A；U=rec7（$1D54A/$1D54E 同字节双写 $23、$24 留旧值——quirk 照录）；" +
+       "jmp $d59d。入口=TBL-D446 跳表站。execun(play1)。",
+};
+const motion_arm_swap_diff_d555 = {
+  name: "motion_arm_swap_diff_d555", entryPhys: 0x1d555, spans: [[0x1d555, 0x1d578]],
+  doc: "臂8：U=rec1/2−B；T=rec7/8−A；jmp $d59d。入口=TBL-D446 跳表站。execun(play1)。",
+};
+const motion_arm_set_b_rts_d578 = {
+  name: "motion_arm_set_b_rts_d578", entryPhys: 0x1d578, spans: [[0x1d578, 0x1d584]],
+  doc: "臂9：B=rec1/2 后 RTS（不接 motion_next——本记录模式串就此终止）。入口=TBL-D446 跳表站。execun(play1)。",
+};
+const motion_arm_set_ba_d584 = {
+  name: "motion_arm_set_ba_d584", entryPhys: 0x1d584, spans: [[0x1d584, 0x1d59d]],
+  doc: "臂10：B=rec1/2；A=rec7/8；jmp $d59d。入口=TBL-D446 跳表站。execun(play1)。",
+};
+const motion_next_d59d = {
+  name: "motion_next_d59d", entryPhys: 0x1d59d, spans: [[0x1d59d, 0x1d5ad]],
+  doc: "运动记录步进：$2D/$2E += #$0C（下一条 12B 记录）→ jmp motion_dispatch_d420。" +
+       "入口=臂1..8/10 九处尾 jmp 站。execun(play1)。",
+};
+const dist_sq_pair_d679 = {
+  name: "dist_sq_pair_d679",
+  entryPhys: 0x1d679,
+  spans: [[0x1d679, 0x1d699]],
+  doc: "平方距离：$25/$26 = $25²+$27²（两段 JSR square8_to16_d699，中间 $2F/$30←$2D/$2E 中转，" +
+       "尾 $2D/$2E+$2F/$30 求和）。入口=spawn_record_clip_d2a7 带内 $D3BD JSR 站。execun(play1)。",
+};
+const square8_to16_d699 = {
+  name: "square8_to16_d699",
+  entryPhys: 0x1d699,
+  spans: [[0x1d699, 0x1d6d0]],
+  doc: "8 位平方器：X=A；旧 $2F/$30 压栈，加数←(A,0)、累加器 $2D/$2E=0；环：X bit0 置位→acc+=加数，" +
+       "加数 ASL/ROL 翻倍、X LSR，加数归零出环；复原 $2F/$30 RTS。即 A²→$2D/$2E（勘正 b102 预研" +
+       "草稿名 bit_scaled_add：逐位扫描对象是 X 自身，非外部位流）。入口=dist_sq_pair_d679 带内 " +
+       "$D67B/$D688 JSR 链式。execun(play1)。",
+};
+
 module.exports = makeDomain("entities",
 
-  [object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
+  [enemy_spawn_sweep_d140, spawn_pair_gate_d1d9, spawn_origin_prep_d1ff, spawn_record_clip_d2a7,
+   motion_dispatch_d420, motion_arm_copy_d466, motion_arm_abs_off_d47f, motion_arm_diff_d4ac,
+   motion_arm_set_anchor_d4d9, motion_arm_vel_sub_d4e7, motion_arm_two_offsets_d515, motion_arm_sub_d538,
+   motion_arm_swap_diff_d555, motion_arm_set_b_rts_d578, motion_arm_set_ba_d584, motion_next_d59d,
+   dist_sq_pair_d679, square8_to16_d699,
+   object_delta_from_record, negate_a_if_flag_set, player_slot_scheduler, collect_sort_entities,
    player_cmd_dispatch, object_script_engine, proximity_hit_detect,
    player_anim_release, player_move_gate, player_stream_fetch,
    abs_delta_vs_four, object_state_predicate, pair_table_ptr_gate, record8_load_recenter,
@@ -3758,5 +3882,23 @@ module.exports = makeDomain("entities",
     0x10994: makeShell(()=>D.gen[0x10994], 0x10994, velmag_lt16_flag_8994.spans, "__idio_10994"),
     0x109b3: makeShell(()=>D.gen[0x109b3], 0x109b3, mode_state_remap_89b3.spans, "__idio_109b3"),
     0x0bf5b: makeShell(()=>D.gen[0x0bf5b], 0x0bf5b, viewport_window_test_bf5b.spans, "__idio_0bf5b"),
+    0x1d142: makeShell(()=>D.gen[0x1d142], 0x1d142, enemy_spawn_sweep_d140.spans, "__idio_1d142"),
+    0x1d1d9: makeShell(()=>D.gen[0x1d1d9], 0x1d1d9, spawn_pair_gate_d1d9.spans, "__idio_1d1d9"),
+    0x1d1ff: makeShell(()=>D.gen[0x1d1ff], 0x1d1ff, spawn_origin_prep_d1ff.spans, "__idio_1d1ff"),
+    0x1d2a7: makeShell(()=>D.gen[0x1d2a7], 0x1d2a7, spawn_record_clip_d2a7.spans, "__idio_1d2a7"),
+    0x1d420: makeShell(()=>D.gen[0x1d420], 0x1d420, motion_dispatch_d420.spans, "__idio_1d420"),
+    0x1d466: makeShell(()=>D.gen[0x1d466], 0x1d466, motion_arm_copy_d466.spans, "__idio_1d466"),
+    0x1d47f: makeShell(()=>D.gen[0x1d47f], 0x1d47f, motion_arm_abs_off_d47f.spans, "__idio_1d47f"),
+    0x1d4ac: makeShell(()=>D.gen[0x1d4ac], 0x1d4ac, motion_arm_diff_d4ac.spans, "__idio_1d4ac"),
+    0x1d4d9: makeShell(()=>D.gen[0x1d4d9], 0x1d4d9, motion_arm_set_anchor_d4d9.spans, "__idio_1d4d9"),
+    0x1d4e7: makeShell(()=>D.gen[0x1d4e7], 0x1d4e7, motion_arm_vel_sub_d4e7.spans, "__idio_1d4e7"),
+    0x1d515: makeShell(()=>D.gen[0x1d515], 0x1d515, motion_arm_two_offsets_d515.spans, "__idio_1d515"),
+    0x1d538: makeShell(()=>D.gen[0x1d538], 0x1d538, motion_arm_sub_d538.spans, "__idio_1d538"),
+    0x1d555: makeShell(()=>D.gen[0x1d555], 0x1d555, motion_arm_swap_diff_d555.spans, "__idio_1d555"),
+    0x1d578: makeShell(()=>D.gen[0x1d578], 0x1d578, motion_arm_set_b_rts_d578.spans, "__idio_1d578"),
+    0x1d584: makeShell(()=>D.gen[0x1d584], 0x1d584, motion_arm_set_ba_d584.spans, "__idio_1d584"),
+    0x1d59d: makeShell(()=>D.gen[0x1d59d], 0x1d59d, motion_next_d59d.spans, "__idio_1d59d"),
+    0x1d679: makeShell(()=>D.gen[0x1d679], 0x1d679, dist_sq_pair_d679.spans, "__idio_1d679"),
+    0x1d699: makeShell(()=>D.gen[0x1d699], 0x1d699, square8_to16_d699.spans, "__idio_1d699"),
   });
 const D=module.exports;
