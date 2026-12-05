@@ -235,9 +235,13 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
   登记→终审项 6：blocks.json vs ROM 全量 hex 对账）。
 - 双 sub-agent（Newton 后续 Linnaeus）独立同结论；主会话六路+加强 oracle 全绿后入账。
 
-### 在跑（b115 后）
-- **Ohm 已交付并结案**（b115 三长带已入账，主会话平行复验 3/3 PASS）。
-- ledger_audit 33-bin 四象限快照：执行未证 **0**；冷未证 1582（=snapshot 口径，未扣 ledger STATIC-DATA 划账）。
+### 在跑（b119 后）
+- 无 sub-agent、无闸门在跑。b116b+b118 已 push（f730fd0，全闸门链绿）；b119 挂起解除批已入账（DEBT 2183→2180）。
+- **b119 结案要点**：e8ff/f008/f1b0/df9f/20a4 五挂起项 → f008/f1b0/df9f 三窗转正 STATIC-DATA。
+  证据三通道=①33-bin hist 全 0 ②probe_sites.js 31 带落点执行时刻槽映射快照（f1b0 304540 次恒 b13/f008 845 次恒 b9/df9f 560 次恒 b4，零命中挂起窗）③同槽类站点推论（站点 phys 被执行⟹槽映射=站点 bank⟹落点只进站点副本）+sites_real 1672 站全枚举。
+  负结果记录：probe_bankmap 全带普查证明 $8000 槽装载池含 b6、$A000 槽含 b7——"bank 从未入槽"判据不可用，勿再尝试。
+  维持挂起：e8ff（形态不纯+站点 0 执行）/20a4（c9×30 三态不可判别）——双缺，需正向形态证据。
+  证据与脚本：workshop/translated/claim_proposals_b119.md + probe_sites/probe_bankmap/review_b119。
 
 ## §终审项（终局审计待办，随批登记）
 1. **旧批 STATIC-DATA 28 行块界不可复原**（b107 前：TBL-5D9C/8057/A228、FILL-9900/8C08、
