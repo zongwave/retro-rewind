@@ -58,6 +58,7 @@
   </div>
 </div>
 <script src="dd2-bundle.js"></script>
+<script src="js/apu_audio.js"></script>
 <script>
 (function(){
   const m=DD2.machineCompiled(); window.__m=m;
@@ -80,6 +81,21 @@
     d.querySelector('#wildhead').textContent='\u26a0 未编译覆盖 '+n+' 处（点击'+(d.querySelector('#wildlist').style.display==='none'?'展开':'收起')+'）';
     console.warn('wild entry pc=$'+k+' phys=$'+ph.toString(16));
   });
+  // ── 音频：寄存器跟随合成层（纯播放端，旁路 tap APU 写；失败静默）──
+  let AUDIO=null;
+  try{ AUDIO=new DD2Audio(m); window.__audio=AUDIO; }catch(e){ console.warn("audio init fail",e); }
+  const unlock=()=>{ if(AUDIO)AUDIO.start(); };
+  addEventListener("pointerdown",unlock,{capture:true});
+  addEventListener("keydown",unlock,{capture:true});
+  (function(){ const b=document.createElement("button"); b.id="btnMute";
+    b.textContent=AUDIO&&AUDIO.muted?"🔇":"🔊"; b.title="静音/恢复 (M)";
+    b.style.cssText="margin-left:6px";
+    const tb=document.getElementById("tb")||document.body; tb.appendChild(b);
+    b.addEventListener("click",e=>{ e.preventDefault(); if(!AUDIO)return; unlock();
+      AUDIO.setMuted(!AUDIO.muted); b.textContent=AUDIO.muted?"🔇":"🔊"; });
+    addEventListener("keydown",e=>{ if(e.code==="KeyM"&&AUDIO){ AUDIO.setMuted(!AUDIO.muted);
+      b.textContent=AUDIO.muted?"🔇":"🔊"; } });
+  })();
   const cv=document.getElementById("c"), ctx=cv.getContext("2d");
   // ── 全屏模式：画面+触控完整可见、零重叠。原生 FS 可用则叠加(隐藏浏览器 UI)，不可用(如 iOS)纯 CSS 满屏。──
   let fsOn=false, fsSaved=null, fsNative=false;
@@ -175,7 +191,7 @@
   const LITTLE=(function(){const a=new Uint8Array(new Uint32Array([0x00ffffff]).buffer);return a[0]===0xff;})();
   function step(){
     const drv=(typeof window.__drive==="function")?window.__drive(frames):bits|(jumpPtrs.size?3:0);
-    try{ m.bus.setButtons(1,drv|0); m.frame(); }catch(e){
+    try{ m.bus.setButtons(1,drv|0); m.frame(); if(AUDIO)AUDIO.pump(); }catch(e){
       dead=true; fEl.innerHTML='<span style="color:#f66">引擎停止：'+e.message+
         '（编译覆盖缺口，请把复现操作反馈给开发者）</span>'; return false; }
     frames++; return true;
