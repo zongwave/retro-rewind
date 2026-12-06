@@ -1,5 +1,7 @@
 "use strict";
-const { makeShell, makeImpl, doRts, branch, zpRead, absXRead, absXWrite, absYRead, makeDomain } = require("./shell.js");
+const { makeShell, makeImpl, doRts, branch, zpRead, zpWrite, absWrite, absXRead, absXWrite,
+        absYRead, makeDomain } = require("./shell.js");
+const { jsrPush } = require("./score.js");
 
 
 /* $4D36-$4D4A: push x/y position plus three zero bytes and tail into
@@ -316,13 +318,237 @@ function checkFallHitImpl(c) {
   }
 }
 
+/* $4ABE-$4BC2: per-frame paratrooper update.  Walks the five para records,
+ * ages old_y/old_status, falls the chute (+1) or free-falls a bomber (+3,
+ * decaying the countdown byte), tests the column's stop row against the
+ * ground table, resolves landing (safe / ground-damage / plain) and then
+ * repaints erase-old + draw-new through the drawing helpers.  The helpers
+ * run through the dispatcher via callChain; every shared-block entry in the
+ * original is reached by an explicit JMP, so each one is emitted here too. */
+function callChain(c, retAddr) {
+  for (let guard = 0; guard < 65536; guard++) {
+    if (c.crashed || c.pendingNmi || c.pendingIrq) return;
+    if (c.blockStop && c.blockStop()) return;
+    if (c.pc === retAddr) return;
+    const fn = c.compiled[c.pc];
+    if (fn) fn(c); else c.step();
+  }
+}
+
+function ldxImm(c, v) { c.fetchConst(0xA2); const b = c.fetchConst(v); c.x = b; c.nz(b); c.edge(); }
+function ldaImm(c, v) { c.fetchConst(0xA9); const b = c.fetchConst(v); c.a = b; c.nz(b); c.edge(); }
+function ldxZp(c, a) { c.fetchConst(0xA6); const v = zpRead(c, a); c.x = v; c.nz(v); c.edge(); }
+function ldyZp(c, a) { c.fetchConst(0xA4); const v = zpRead(c, a); c.y = v; c.nz(v); c.edge(); }
+function ldaZp(c, a) { c.fetchConst(0xA5); const v = zpRead(c, a); c.a = v; c.nz(v); c.edge(); }
+function staZp(c, a) { c.fetchConst(0x85); zpWrite(c, a, c.a); c.edge(); }
+function stxZp(c, a) { c.fetchConst(0x86); zpWrite(c, a, c.x); c.edge(); }
+function staAbs(c, base) { c.fetchConst(0x8D); absWrite(c, base, c.a); c.edge(); }
+function ldaAbsX(c, base) { c.fetchConst(0xBD); const v = absXRead(c, base); c.a = v; c.nz(v); c.edge(); }
+function staAbsX(c, base) { c.fetchConst(0x9D); absXWrite(c, base, c.a); c.edge(); }
+function ldaAbsY(c, base) { c.fetchConst(0xB9); const v = absYRead(c, base); c.a = v; c.nz(v); c.edge(); }
+function cmpAbsX(c, base) { c.fetchConst(0xDD); const v = absXRead(c, base); c.cmp(c.a, v); c.edge(); }
+function ldxAbsY(c, base) { c.fetchConst(0xBE); const v = absYRead(c, base); c.x = v; c.nz(v); c.edge(); }
+function adcImm(c, v) { c.fetchConst(0x69); const b = c.fetchConst(v); c.adc(b); c.edge(); }
+function cmpImm(c, v) { c.fetchConst(0xC9); const b = c.fetchConst(v); c.cmp(c.a, b); c.edge(); }
+function cpxImm(c, v) { c.fetchConst(0xE0); const b = c.fetchConst(v); c.cmp(c.x, b); c.edge(); }
+function clc2(c, d) { c.fetchConst(0x18); c.readConst(c.pc, d); c.c = 0; c.edge(); }
+function tay2(c, d) { c.fetchConst(0xA8); c.readConst(c.pc, d); c.y = c.a; c.nz(c.y); c.edge(); }
+function dey2(c, d) { c.fetchConst(0x88); c.readConst(c.pc, d); c.y = (c.y - 1) & 0xFF; c.nz(c.y); c.edge(); }
+function decAbsX(c, base) {
+  c.fetchConst(0xDE);
+  const elo = c.fetchConst(base & 0xFF), ehi = c.fetchConst(base >> 8);
+  const eb = (ehi << 8) | elo, ea = (eb + c.x) & 0xFFFF;
+  c.read((eb & 0xFF00) | (ea & 0xFF));
+  const v0 = c.read(ea); c.write(ea, v0);
+  const v = (v0 - 1) & 0xFF; c.nz(v); c.write(ea, v);
+  c.edge();
+}
+function incAbsX(c, base) {
+  c.fetchConst(0xFE);
+  const elo = c.fetchConst(base & 0xFF), ehi = c.fetchConst(base >> 8);
+  const eb = (ehi << 8) | elo, ea = (eb + c.x) & 0xFFFF;
+  c.read((eb & 0xFF00) | (ea & 0xFF));
+  const v0 = c.read(ea); c.write(ea, v0);
+  const v = (v0 + 1) & 0xFF; c.nz(v); c.write(ea, v);
+  c.edge();
+}
+function jmpAbs(c, target) {
+  c.fetchConst(0x4C);
+  c.fetchConst(target & 0xFF);
+  c.fetchConst(target >> 8);
+  c.pc = target;
+  c.edge();
+}
+
+function updateParasImpl(c) {
+  ldxImm(c, 0x00);                              // $4ABE ldx #$00
+  stxZp(c, 0x78);                               // $4AC0 stx $78
+  for (;;) {                                    // $4AC2 @ParaLoop
+    ldxZp(c, 0x78);                             // $4AC2 ldx $78
+    ldaAbsX(c, 0x436E); staZp(c, 0x7A);         // $7A = old_status
+    ldaAbsX(c, 0x436F); staZp(c, 0x7B);         // $7B = x column
+    ldaAbsX(c, 0x4370); staZp(c, 0x7D);         // $7D = y
+    ldaAbsX(c, 0x4371); staZp(c, 0x7C);         // $7C = old_y
+    ldaAbsX(c, 0x4370); staAbsX(c, 0x4371);     // old_y = y
+    ldaAbsX(c, 0x436D);                         // $4ADE A = status
+    staZp(c, 0x79);                             // $4AE1 $79 = status
+    staAbsX(c, 0x436E);                         // $4AE3 old_status = status
+    branch(c, 0xD0, 0x03, c.z === 0, 0x4C);     // $4AE6 bne L_4AEB
+    if (c.z === 1) {
+      jmpAbs(c, 0x4B7A);                        // $4AE8 jmp EraseOld (skips Comm)
+    } else {
+      branch(c, 0x30, 0x08, c.n === 1, 0x18);   // $4AEB bmi FreeFall
+    if (c.n === 0) {                            // not taken: normal descent
+      clc2(c, 0xA5); ldaZp(c, 0x7D); adcImm(c, 0x01);
+      jmpAbs(c, 0x4B01);                        // $4AF2 jmp Comm
+    } else {                                    // $4AF5 @FreeFall
+      cmpImm(c, 0xFF);
+      branch(c, 0xF0, 0x03, c.z === 1, 0xDE);   // $4AF7 beq NoDec
+      if (c.z === 0) decAbsX(c, 0x436D);        // $4AF9 dec status
+      clc2(c, 0xA5); ldaZp(c, 0x7D); adcImm(c, 0x03);   // $4AFC NoDec
+    }
+    staAbsX(c, 0x4370);                         // $4B01 @Comm: ypos = new y
+    ldyZp(c, 0x7B);                             // $4B04 ldy x column
+    ldaAbsY(c, 0x43E5);                         // $4B06 lda ground[col]
+    tay2(c, 0xB9);                              // $4B09 tay
+    ldaAbsY(c, 0x4D4A);                         // $4B0A lda stop_row[ground]
+    cmpAbsX(c, 0x4370);                         // $4B0D cmp ypos
+    branch(c, 0xB0, 0x68, c.c === 1, 0x85);     // $4B10 bcs EraseOld
+    if (c.c === 0) {                            // landed: clamp and resolve
+      staZp(c, 0x7D);
+      ldaImm(c, 0x00);
+      staAbsX(c, 0x436D);
+      staAbsX(c, 0x436E);
+      ldxZp(c, 0x7B);
+      ldaZp(c, 0x79);
+      branch(c, 0x10, 0x49, c.n === 0, 0xBD);   // $4B20 bpl SafeLanding
+      if (c.n !== 0) {                          // bomber: ground collateral
+        ldaAbsX(c, 0x43E5);
+        let bail = false;
+        branch(c, 0xF0, 0x27, c.z === 1, 0xE0); // $4B25 beq NoCollateral
+        if (c.z === 0) {
+          cpxImm(c, 0x10);
+          branch(c, 0xF0, 0x23, c.z === 1, 0xE0);
+          if (c.z === 0) {
+            cpxImm(c, 0x15);
+            branch(c, 0xF0, 0x1F, c.z === 1, 0xDE);
+            bail = c.z === 1;
+          } else bail = true;
+        } else bail = true;
+        if (!bail) {
+          decAbsX(c, 0x43E5);                   // $4B2F dec ground (A unchanged)
+          tay2(c, 0x88);                        // $4B32 tay (pre-dec height)
+          dey2(c, 0xA9);
+          ldaImm(c, 0x01);
+          staZp(c, 0x7E);
+          ldxAbsY(c, 0x4D4A);                   // $4B38 ldx stop_row[ground-1]
+          ldyZp(c, 0x7B);
+          jsrPush(c, 0xCB, 0x4B);               // $4B3D jsr draw_para_no_chute
+          callChain(c, 0x4B40);
+          if (c.pc !== 0x4B40) return;
+          ldxImm(c, 0x00);
+          ldaImm(c, 0x02);
+          jsrPush(c, 0xB8, 0x5B);               // $4B44 jsr increase_score
+          callChain(c, 0x4B47);
+          if (c.pc !== 0x4B47) return;
+          ldxZp(c, 0x78);
+          ldaImm(c, 0x00);
+        }
+        ldaImm(c, 0x07);                        // $4B4E @NoCollateral
+        staAbs(c, 0x6CD5);
+        ldxZp(c, 0x78);
+        ldaImm(c, 0x00);
+        staAbs(c, 0x6CD6);
+        jsrPush(c, 0x36, 0x4D);                 // $4B5A jsr explode_para
+        callChain(c, 0x4B5D);
+        if (c.pc !== 0x4B5D) return;
+        ldxImm(c, 0x00);
+        ldaImm(c, 0x02);
+        jsrPush(c, 0xB8, 0x5B);                 // $4B61 jsr increase_score
+        callChain(c, 0x4B64);
+        if (c.pc !== 0x4B64) return;
+        ldaImm(c, 0x00);
+        staZp(c, 0x79);
+        jmpAbs(c, 0x4B7A);                      // $4B68 jmp EraseOld
+      } else {                                  // $4B6B @SafeLanding
+        ldaImm(c, 0x00);
+        staAbs(c, 0x6CD5);
+        staAbs(c, 0x6CD6);
+        incAbsX(c, 0x43E5);                     // $4B73 inc ground[col]
+        ldaImm(c, 0xFF);
+        staZp(c, 0x79);
+      }
+    }
+    }
+    ldaImm(c, 0x01);                            // $4B7A @EraseOld
+    staZp(c, 0x7E);
+    ldyZp(c, 0x7B);
+    ldxZp(c, 0x7C);
+    ldaZp(c, 0x7A);
+    branch(c, 0xF0, 0x0E, c.z === 1, 0x10);     // $4B84 beq NoErase
+    if (c.z !== 1) {
+      branch(c, 0x10, 0x06, c.n === 0, 0x20);   // $4B86 bpl HasChute
+      if (c.n !== 0) {
+        jsrPush(c, 0xCB, 0x4B);                 // $4B88 jsr draw_para_no_chute
+        callChain(c, 0x4B8B);
+        if (c.pc !== 0x4B8B) return;
+        jmpAbs(c, 0x4B97);                      // $4B8B jmp Cont
+      } else {
+        jsrPush(c, 0xE0, 0x4B);                 // $4B8E jsr $4BE0 (chute erase)
+        callChain(c, 0x4B91);
+        if (c.pc !== 0x4B91) return;
+        jmpAbs(c, 0x4B97);                      // $4B91 jmp Cont
+      }
+    } else {
+      jsrPush(c, 0xC3, 0x4B);                   // $4B94 jsr delay_168
+      callChain(c, 0x4B97);
+      if (c.pc !== 0x4B97) return;
+    }
+    ldaImm(c, 0x00);                            // $4B97 @Cont: draw new frame
+    staZp(c, 0x7E);
+    ldyZp(c, 0x7B);
+    ldxZp(c, 0x7D);
+    ldaZp(c, 0x79);
+    branch(c, 0xF0, 0x0E, c.z === 1, 0x10);     // $4BA1 beq Inactive
+    if (c.z !== 1) {
+      branch(c, 0x10, 0x06, c.n === 0, 0x20);   // $4BA3 bpl HasChute
+      if (c.n !== 0) {
+        jsrPush(c, 0xCB, 0x4B);                 // $4BA5 jsr draw_para_no_chute
+        callChain(c, 0x4BA8);
+        if (c.pc !== 0x4BA8) return;
+        jmpAbs(c, 0x4BB4);                      // $4BA8 jmp Next
+      } else {
+        jsrPush(c, 0xE0, 0x4B);                 // $4BAB jsr $4BE0 (chute draw)
+        callChain(c, 0x4BAE);
+        if (c.pc !== 0x4BAE) return;
+        jmpAbs(c, 0x4BB4);                      // $4BAE jmp Next
+      }
+    } else {
+      jsrPush(c, 0xC3, 0x4B);                   // $4BB1 @Inactive: jsr delay_168
+      callChain(c, 0x4BB4);
+      if (c.pc !== 0x4BB4) return;
+    }
+    ldaZp(c, 0x78);                             // $4BB4 @Next
+    clc2(c, 0x69);
+    adcImm(c, 0x05);
+    staZp(c, 0x78);
+    cmpImm(c, 0x28);
+    branch(c, 0xB0, 0x03, c.c === 1, 0x4C);     // $4BBD bcs Return
+    if (c.c === 1) {
+      doRts(c, 0x60);                           // $4BC2 rts
+      return;
+    }
+    jmpAbs(c, 0x4AC2);                          // $4BBF jmp ParaLoop
+  }
+}
+
 const routines = [
   { name: "try_drop_para", entry: 0x441c, spans: [[0x441c, 0x454d]],
     doc: "Scan fliers/lanes and decide whether to spawn a paratrooper." },
   { name: "drop_para", entry: 0x454d, spans: [[0x454d, 0x4571]], impl: dropParaImpl,
     doc: "Allocate a para slot at the chosen ground column (hand-written JS)." },
-  { name: "update_paras", entry: 0x4abe, spans: [[0x4abe, 0x4bc3]],
-    doc: "Advance parachutes, handle landing/collateral, erase old sprites." },
+  { name: "update_paras", entry: 0x4abe, spans: [[0x4abe, 0x4bc3]], impl: updateParasImpl,
+    doc: "Advance parachutes, handle landing/collateral, erase old sprites (hand-written JS)." },
   { name: "delay_168", entry: 0x4bc3, spans: [[0x4bc3, 0x4bcb]], impl: delay168Impl,
     doc: "Short busy-wait used around para drawing (hand-written JS)." },
   { name: "draw_para_no_chute", entry: 0x4bcb, spans: [[0x4bcb, 0x4c32]],
