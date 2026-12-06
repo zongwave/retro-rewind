@@ -13,7 +13,8 @@
  body.touch #touch{display:flex}
  #pad{pointer-events:auto;touch-action:none;flex:none;position:relative;width:132px;height:132px;border-radius:50%;background:rgba(255,255,255,.07);border:1px solid #555}
  #padkn{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:rgba(255,255,255,.16);border:1px solid #777;transition:none}
- #tb{pointer-events:none;touch-action:none;display:flex;align-items:center;gap:12px}
+ #tb{pointer-events:none;touch-action:none;display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+ .tbr{display:flex;align-items:center;gap:12px}
  #tb button{pointer-events:auto;flex:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
    font:600 15px system-ui;color:#ddd;background:rgba(255,255,255,.08);border:1px solid #666;border-radius:50%;
    width:72px;height:72px;padding:0}
@@ -21,7 +22,7 @@
  #tb button.on{background:rgba(255,204,102,.45);border-color:#fc6}
  @media (max-width:560px){ canvas{width:100%!important;height:auto!important} }
  @media (max-width:480px){ #touch{padding:8px 8px 14px} #pad{width:104px;height:104px} #padkn{width:48px;height:48px;margin:-24px 0 0 -24px}
-   #tb{gap:8px} #tb button{width:58px;height:58px} #tb button.sm{width:46px;height:38px} }
+   #tb{gap:6px} .tbr{gap:6px} #tb button{width:58px;height:58px} #tb button.sm{width:46px;height:38px} }
 </style>
 </head>
 <body>
@@ -29,17 +30,22 @@
 <div id="hud">
   页面<b>不加载任何 .nes</b>：PRG 代码 39210 条指令已编译成 JS 函数（数据镜像中代码字节抹除为 0xFF，
   助读经编译期常量表取真值）；验证 = jsnes 跑真 ROM 作基准，五输入带 ×2 万帧逐像素 0 差。<br>
-  方向键=十字键 Z=A X=B Enter=Start Shift=Select 　手机=左十字键 右 A/B/Start/Select 　帧数 <b id="f">0</b> FPS <b id="fps">-</b>
+  方向键=十字键 Z=A X=B Enter=Start Shift=Select 　手机=左摇杆 右 跳(=拳+脚)/B/A/Start/Select 　帧数 <b id="f">0</b> FPS <b id="fps">-</b>
   　<a href="legacy.html">旧手作原型</a>
 </div>
 <canvas id="c" width="256" height="240" style="width:512px;height:480px"></canvas>
 <div id="touch">
   <div id="pad"><div id="padkn"></div></div>
   <div id="tb">
-    <button class="sm" data-btn="SELECT">Select</button>
-    <button class="sm" data-btn="START">Start</button>
-    <button data-btn="B">B</button>
-    <button data-btn="A">A</button>
+    <div class="tbr">
+      <button class="sm" data-btn="SELECT">Select</button>
+      <button class="sm" data-btn="START">Start</button>
+    </div>
+    <div class="tbr">
+      <button data-btn="JUMP">跳</button>
+      <button data-btn="B">B</button>
+      <button data-btn="A">A</button>
+    </div>
   </div>
 </div>
 <script src="dd2-bundle.js"></script>
@@ -66,6 +72,7 @@
   const map={ArrowUp:[4,16],ArrowDown:[5,32],ArrowLeft:[6,64],ArrowRight:[7,128],
              KeyZ:[0,1],KeyX:[1,2],Enter:[3,8],ShiftLeft:[2,4],ShiftRight:[2,4]};
   let bits=0;
+  const jumpPtrs=new Set();  // 跳跃键专用：按住=合成 A|B 位（等效 Z+X 同按），不动原触发逻辑
   addEventListener("keydown",e=>{ const b=map[e.code]; if(b){bits|=b[1]; e.preventDefault();} });
   addEventListener("keyup",e=>{ const b=map[e.code]; if(b){bits&=~b[1]; e.preventDefault();} });
   // ── 手机触控（纯输入层：写的是与键盘同一个 bits 位图，位值= NES joypad 协议位，不触引擎）──
@@ -94,6 +101,11 @@
       padMove(e); e.preventDefault(); });
     pad.addEventListener("pointermove",e=>{ if(e.pointerId===padId){ padMove(e); e.preventDefault(); } });
     pad.addEventListener("pointerup",padUp); pad.addEventListener("pointercancel",padUp);
+    const jb=document.querySelector('[data-btn="JUMP"]');
+    jb.addEventListener("pointerdown",e=>{ jumpPtrs.add(e.pointerId); jb.classList.add("on");
+      try{jb.setPointerCapture(e.pointerId);}catch(_){} e.preventDefault(); });
+    const jbUp=e=>{ jumpPtrs.delete(e.pointerId); if(!jumpPtrs.size) jb.classList.remove("on"); };
+    jb.addEventListener("pointerup",jbUp); jb.addEventListener("pointercancel",jbUp);
     for(const [name,bit] of [["A",1],["B",2],["SELECT",4],["START",8]]){
       const el=document.querySelector('[data-btn="'+name+'"]');
       el.addEventListener("pointerdown",e=>{ bits|=bit; el.classList.add("on");
@@ -115,7 +127,7 @@
   // Uint32 直写要求小端（浏览器事实如此）；不满足则退回逐字节，防花屏。
   const LITTLE=(function(){const a=new Uint8Array(new Uint32Array([0x00ffffff]).buffer);return a[0]===0xff;})();
   function step(){
-    const drv=(typeof window.__drive==="function")?window.__drive(frames):bits;
+    const drv=(typeof window.__drive==="function")?window.__drive(frames):bits|(jumpPtrs.size?3:0);
     try{ m.bus.setButtons(1,drv|0); m.frame(); }catch(e){
       dead=true; fEl.innerHTML='<span style="color:#f66">引擎停止：'+e.message+
         '（编译覆盖缺口，请把复现操作反馈给开发者）</span>'; return false; }
