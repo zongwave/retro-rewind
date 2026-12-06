@@ -6,6 +6,7 @@
  * （已译码头全部当根——冷分支也算入口，覆盖审计宁滥勿漏）；边=分支/jsr(+返回)/
  * jmp(abs|ind)/jmpi 表口径展开(三档)/far 桥压栈对(+1)；log→phys 按窗口类镜像展开。
  * 输出：可达但未 proven 的连续区（按码形干净度过滤），≥MINB 者逐区反汇编备查。
+ * 区域=指令跨度(rs)全涂后的连续区——入口小 stub 不再被操作数碎片化吞掉(b126 勘正)。
  * 用法: node tools/proven_closure.js [--min 12] [--pair]  （--pair=最粗档参照）
  */
 const fs=require("fs"),path=require("path");
@@ -38,7 +39,7 @@ function tablePairs(mode,RUN=3){const out=[],seen=new Uint8Array(0x10000);
       if(wc>=0&&wc===rw)run.push(v);else{flush();run=wc>=0?[v]:[];rw=wc;}}
     flush();}
   return out;}
-const reached=new Uint8Array(NP),work=[];
+const reached=new Uint8Array(NP),rs=new Uint8Array(NP),work=[];
 const mark=(p)=>{if(p>=0&&p<NP&&!reached[p]){reached[p]=1;work.push(p);}};
 const markLog=(l)=>{for(const p of logToPhysArr(l))mark(p);};
 markLog(prg[0x1FFF9]<<8|prg[0x1FFF8]);markLog(prg[0x1FFFB]<<8|prg[0x1FFFA]);markLog(prg[0x1FFFD]<<8|prg[0x1FFFC]);
@@ -57,6 +58,7 @@ while(work.length){
     const v0=prg[ph+1],v1=prg[ph+4];
     markLog(((v1<<8|v0)+1)&0xFFFF);markLog(((v0<<8|v1)+1)&0xFFFF);}
   const op=prg[ph],mn=MN[op],md=MD[op],len=LEN[md];
+  for(let q=0;q<len&&ph+q<NP;q++)rs[ph+q]=1; // 指令跨度全涂：报告区不被操作数字节碎片化 (b126 勘正)
   const lo=prg[(ph+1)%NP],hi=prg[(ph+2)%NP];
   if(BRANCH.has(mn)){const so=lo<0x80?lo:lo-256;markLog((physToLog(ph)+2+so)&0xFFFF);}
   else if(mn==="jmp"&&md==="a")markLog(lo|hi<<8);
@@ -73,7 +75,7 @@ for(const [a,b] of M.__proven)pb.fill(1,a,Math.min(b,NP));
 for(const m of MODS)for(const rt of m.routines)for(const [a,b] of rt.spans)pb.fill(1,a,Math.min(b,NP));
 const MIN=parseInt(process.argv.find((a,i,t)=>t[i-1]==="--min")||"12",10);
 const regions=[];let s=-1;
-for(let i=0;i<NP;i++){ if(reached[i]&&!pb[i]){ if(s<0)s=i; } else if(s>=0){regions.push([s,i]);s=-1;} }
+for(let i=0;i<NP;i++){ if(rs[i]&&!pb[i]){ if(s<0)s=i; } else if(s>=0){regions.push([s,i]);s=-1;} }
 // NMOS 6502 未定义 opcode（落进即"码形不干净"信号）
 const kil=new Set([0x2,0x12,0x3,0x13,0x23,0x43,0x63,0x73,0x4,0x14,0x34,0x44,0x54,0x64,0x74,0x80,0x82,0x89,0xc2,0xd4,0xe4,0xf4,0xdb,0xeb,0xfc,0xff,0x52,0x42,0x22,0x45,0x65,0x5b,0x6b,0x7b,0x7c,0x7d,0x7f,0x93,0x9b,0x9c,0x9f,0xb3,0xbb,0xbc,0xbe,0xbf,0xdc,0xde,0xdf,0xe3,0xf3,0xf7,0xfb,0x1b,0x1c,0x1d,0x1e,0x1f]);
 const big=regions.filter(([a,b])=>b-a>=2);

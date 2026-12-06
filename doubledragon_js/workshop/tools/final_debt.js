@@ -26,19 +26,24 @@ for(const f of files){const b=fs.readFileSync(f);const g=new Float64Array(b.buff
 const prov=new Set();const idir=path.join(WS,"..","idiom");
 for(const f of fs.readdirSync(idir).filter(f=>f.endsWith(".js"))){
   const s=fs.readFileSync(path.join(idir,f),"utf8");
-  for(const m of s.matchAll(/spans:\s*\[([\s\S]*?)\],/g))
+  for(const m of s.matchAll(/spans:\s*\[([\s\S]*?)\],\s*\n\s*doc:/g))
     for(const t of m[1].matchAll(/\[0x([0-9a-f]+),\s*0x([0-9a-f]+)\]/g))
       for(let a=parseInt(t[1],16);a<parseInt(t[2],16);a++)prov.add(a);
 }
-const sd=new Set();
+const sd=new Set();const sfix=new Set();
 for(const l of fs.readFileSync(path.join(WS,"tools/equivalence-debt.txt"),"utf8").split("\n")){
   if(!l.includes("STATIC-DATA")||l.includes("剔窗"))continue;
   const m=l.match(/phys\$([0-9a-f]{1,6})\s+win\$[0-9a-f]+\s+(\d+)B/);
-  if(m){const a=parseInt(m[1],16);for(let x=a;x<a+ +m[2];x++)sd.add(x);}
+  if(m){const a=parseInt(m[1],16);for(let x=a;x<a+ +m[2];x++)sd.add(x);continue;}
+  // b126b 车道 3：$E/$F 固定窗(win-only 行)机械导 phys——MMC3 无论模式 $E000-$FFFF
+  // 恒=末 bank(b15)，无槽歧义；$C/$D 在 mode1 可换 bank(实测执行期见过 b15@C000)，
+  // 维持注 1 不抵扣。注 3(多段 span 正则勘正)同步记录于此。
+  const w=l.match(/win\$([0-9a-f]{4})\s+(\d+)B/);
+  if(w){const a=parseInt(w[1],16);if(a>=0xE000)for(let x=0x1E000+(a&0x1FFF);x<0x1E000+(a&0x1FFF)+ +w[2];x++)sfix.add(x);}
 }
 let unc=0,cold=0;const coldList=[];
 for(const k of Object.keys(B).map(Number)){
-  if(prov.has(k)||sd.has(k))continue;unc++;
+  if(prov.has(k)||sd.has(k)||sfix.has(k))continue;unc++;
   let o=k;for(const op of B[k])o+=LEN[MD[op]]||1;
   let isCold=true;for(let a=k;a<o;a++)if(h[a]>0){isCold=false;break;}
   if(isCold){cold++;coldList.push(k);}

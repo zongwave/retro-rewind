@@ -764,13 +764,8 @@ const table_window_bounds = {
 };
 
 // —— $D9B9-$DB39 OAM 滞后快照+玩家定位编排+相机限位族 ——
-// $D9B9：$3A/$E6/$E7→$0663/$0661/$0662 快照；$00F4==2 时再滚移 $0664-$0669。
-const oam_lag_snapshot = {
-  name: "oam_lag_snapshot",
-  entryPhys: 0x1d9b9,
-  spans: [[0x1d9b9, 0x1d9e2]],
-  doc: "坐标快照写 $0661-$0663，模式 2 下追加 $0664-$0669 滞后滚移。",
-};
+// $D9B9 已注册于 camera.scroll_latch_shadow_d9b9（b126b 审计消重：同入口同 span 双域
+// 双账，保留带 JSR 站 $EDD0(ev2) 入口证据的 camera 侧）。
 // $D9F3：备份 $D0-$D3→$D4-$D7；按 $3C/$3D 符号三路：BMI→$DA1A；否则经
 // $DA08 JSR $DA4B/$DA8B 后汇入 $DA1D（两段 span，$DA1A 为独立入口楔在其间）：
 // JSR $DE34×2 → $29-$2C 写回 $D0-$D3 → JSR $DFAD（已证）→ $FFF6 bit5 三连。
@@ -3366,8 +3361,7 @@ module.exports = makeDomain("entities",
    timer_clear_if_flag34_8, object_scan_driver, slot_presence_mask_apply,
    dual_slot_emit_stage, sprite_attr_dispatch_patch, attr_vector_jmpi,
    stream_setup_stage_bounds, stream_advance_tail, stream_clamp_to_bounds,
-   four_way_in_range_test, table_window_bounds,
-   oam_lag_snapshot, player_pos_orchestrate, player_pos_substream,
+   four_way_in_range_test, table_window_bounds, player_pos_orchestrate, player_pos_substream,
    x_off_plus64_vs_camera, x_off_minus64_vs_camera, emit_d0_via_29,
    y_off_plus90_vs_camera, y_off_minus50_vs_camera, emit_d2_via_2b,
    copy_d0_to_29, copy_d2_to_2b, clamp_camera_x_minus64,
@@ -3511,7 +3505,6 @@ module.exports = makeDomain("entities",
     0x1dfeb: makeShell(()=>D.gen[0x1dfeb], 0x1dfeb, stream_clamp_to_bounds.spans, "__idio_dfeb"),
     0x1e059: makeShell(()=>D.gen[0x1e059], 0x1e059, four_way_in_range_test.spans, "__idio_e059"),
     0x1e0c4: makeShell(()=>D.gen[0x1e0c4], 0x1e0c4, table_window_bounds.spans, "__idio_e0c4"),
-    0x1d9b9: makeShell(()=>D.gen[0x1d9b9], 0x1d9b9, oam_lag_snapshot.spans, "__idio_d9b9"),
     0x1d9f3: makeShell(()=>D.gen[0x1d9f3], 0x1d9f3, player_pos_orchestrate.spans, "__idio_d9f3"),
     0x1da1a: makeShell(()=>D.gen[0x1da1a], 0x1da1a, player_pos_substream.spans, "__idio_da1a"),
     0x1da4b: makeShell(()=>D.gen[0x1da4b], 0x1da4b, x_off_plus64_vs_camera.spans, "__idio_da4b"),

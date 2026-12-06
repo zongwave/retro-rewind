@@ -463,6 +463,50 @@ const main_init_ed0d = {
   spans: [[0x1ed0d, 0x1ed88]],
   doc: "RESET 主初始化：关显示+MMC3 模式+清旗标+清屏/清 RAM+attract 链五 JSR，尾落穿已证 main_frame_loop。入口=复位桩 JMP(boot 带实测 1×)。",
 };
+
+// —— b126b（2026-12-06）：bank14 $C000 窗 scroll-park 家族（da65 DATA 误标岛；
+// 用户实机 Stage1 末屏 wild 刷屏源）。$0644:$0645 = 滚动停留(park)坐标/模式对；
+// $d0/$d1/$d8/$d9（$cfc4 变体另加 $d2/$d3/$da/$db）为借道现场：先把 park 对存进
+// d8/d9、装 $f5→d0 与模式→d1，jsr 已证 $c14e（滚动服务），回来后回写 park 对并
+// pla 复原。调用者=岛1 已证 cmd_* 派发（$19177/$19195/$191a3/$191ed）与
+// $18bcf-$18c5b 热例程系（其执行期 $C000 窗=b15，故 b14 侧长期冷）。
+const scroll_park_mode4_cf31 = {
+  name: "scroll_park_mode4_cf31",
+  entryPhys: 0x1cf31,
+  spans: [[0x1cf31, 0x1cf3c]],
+  doc: "park 装载：$0644=#0、$0645=#4，RTS。",
+};
+const scroll_park_run_cf3c = {
+  name: "scroll_park_run_cf3c",
+  entryPhys: 0x1cf3c,
+  spans: [[0x1cf3c, 0x1cf83]],
+  doc: "push d0/d1/d8/d9；$0644/$0645→d8/d9、$f5→d0、#4→d1；jsr 已证 $c14e；d8/d9→$0644/$0645；pla×4 复原；RTS。",
+};
+const scroll_park_clear_cf83 = {
+  name: "scroll_park_clear_cf83",
+  entryPhys: 0x1cf83,
+  spans: [[0x1cf83, 0x1cf8c]],
+  doc: "park 清零：$0644=#0、$0645=#0，RTS。",
+};
+const scroll_park_test_cf8c = {
+  name: "scroll_park_test_cf8c",
+  entryPhys: 0x1cf8c,
+  spans: [[0x1cf8c, 0x1cfbb]],
+  doc: "$0645≠0 经 $CF82 直接 RTS；否则同 run_cf3c 装现场后 JMP 共享尾 $CF63（界内落穿已证段）。",
+};
+const scroll_park_mode2_cfbb = {
+  name: "scroll_park_mode2_cfbb",
+  entryPhys: 0x1cfbb,
+  spans: [[0x1cfbb, 0x1cfc4]],
+  doc: "park 装载：$0644=#2、$0645=#2，RTS。",
+};
+const scroll_park_wide_cfc4 = {
+  name: "scroll_park_wide_cfc4",
+  entryPhys: 0x1cfc4,
+  spans: [[0x1cfc4, 0x1d039]],
+  doc: "push d0/d1/d8/d9/d2/d3/da/db；d2/d3/da/db=#0；$0644/$0645→d8/d9、$f5→d0、#2→d1；" +
+       "jsr 已证 $c14e；d8/d9→$0644/$0645；pla×8 复原；RTS。",
+};
 module.exports = makeDomain("scenemode",
   [scene_gate_ba70, xy_restore_bb46, scene_gate_bc14, xy_restore_bcc9,
    scene_gate_bd41, xy_restore_bd8d, scene_gate_a1c8,
@@ -475,7 +519,9 @@ module.exports = makeDomain("scenemode",
    pace_phase_gate_ac22, pace_sched_ac4e, scene_mode5_service_bbf2, pace_sched_tail_bb4f,
    scene_mode9_service_bd9a, scene_mode6_door_be12,
    pause_door_bcda, pause_latch_bd1b, spawn_timer_arm_bd92,
-   mode_flag_service_f367, dual_flag_flip_f39b, scene_init_seq_f3df, main_init_ed0d],
+   mode_flag_service_f367, dual_flag_flip_f39b, scene_init_seq_f3df, main_init_ed0d,
+   scroll_park_mode4_cf31, scroll_park_run_cf3c, scroll_park_clear_cf83,
+   scroll_park_test_cf8c, scroll_park_mode2_cfbb, scroll_park_wide_cfc4],
   {
     0x1ba70: makeShell(()=>SM.gen[0x1ba70], 0x1ba70, scene_gate_ba70.spans, "__idio_ba70"),
     0x1bb46: makeShell(()=>SM.gen[0x1bb46], 0x1bb46, xy_restore_bb46.spans, "__idio_bb46"),
@@ -523,5 +569,11 @@ module.exports = makeDomain("scenemode",
     0x1f39b: makeShell(()=>SM.gen[0x1f39b], 0x1f39b, dual_flag_flip_f39b.spans, "__idio_f39b"),
     0x1f3df: makeShell(()=>SM.gen[0x1f3df], 0x1f3df, scene_init_seq_f3df.spans, "__idio_f3df"),
     0x1ed0d: makeShell(()=>SM.gen[0x1ed0d], 0x1ed0d, main_init_ed0d.spans, "__idio_ed0d"),
+    0x1cf31: makeShell(()=>SM.gen[0x1cf31], 0x1cf31, scroll_park_mode4_cf31.spans, "__idio_1cf31"),
+    0x1cf3c: makeShell(()=>SM.gen[0x1cf3c], 0x1cf3c, scroll_park_run_cf3c.spans, "__idio_1cf3c"),
+    0x1cf83: makeShell(()=>SM.gen[0x1cf83], 0x1cf83, scroll_park_clear_cf83.spans, "__idio_1cf83"),
+    0x1cf8c: makeShell(()=>SM.gen[0x1cf8c], 0x1cf8c, scroll_park_test_cf8c.spans, "__idio_1cf8c"),
+    0x1cfbb: makeShell(()=>SM.gen[0x1cfbb], 0x1cfbb, scroll_park_mode2_cfbb.spans, "__idio_1cfbb"),
+    0x1cfc4: makeShell(()=>SM.gen[0x1cfc4], 0x1cfc4, scroll_park_wide_cfc4.spans, "__idio_1cfc4"),
   });
 const SM=module.exports;

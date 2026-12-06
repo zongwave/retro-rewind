@@ -85,10 +85,11 @@ const cam_scroll_emit_c3f4 = {
 const scroll_commit_alt2_d99b = {
   name: "scroll_commit_alt2_d99b",
   entryPhys: 0x1d99b,
-  spans: [[0x1d99b, 0x1d9f3]],
+  spans: [[0x1d99b, 0x1d9b9], [0x1d9e2, 0x1d9f3]],
   doc: "PPU 提交影子变体2：$E9&=$FC|$0669；$2002 回读后 $2005←$0667,$0668，$2000←$E9，" +
-       "RTS。窗内 $D9B9 独立例程；$D9E2($D0-$D3 清零+JSR $D9F3)无静态调用方=死岛随 " +
-       "span 吸收。入口=已证 interrupts span 内 JSR 站 $EBE6→$D99B(ev2)。cold。",
+       "RTS。$D9B9=同窗独立例程 scroll_latch_shadow_d9b9(b126b 勘正：不再吞入)；" +
+       "$D9E2($D0-$D3 清零+JSR $D9F3)无静态调用方=死岛，第二段 span 吸收。" +
+       "入口=已证 interrupts span 内 JSR 站 $EBE6→$D99B(ev2)。cold。",
 };
 const scroll_latch_shadow_d9b9 = {
   name: "scroll_latch_shadow_d9b9",

@@ -285,6 +285,36 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
 - 待办工具化：final_debt.js 可对固定窗($C000+)win-only 行机械导 phys 消歧（消 b15 假性
   残余 ~4 块），低优先。
 
+### b126b（2026-12-06）wild 家族收口批：bank14 scroll-park 六例程转正（语义模式层）
+- **proven_closure 口径勘正（非漏洞）**：$1cf83+ 家族"未报告"根因=reached[] 只涂指令起点字节，
+  操作数字节不涂 → 入口 stub 碎成 1-2B 区被 --min 吞；jsr 可达链路实测无洞（$19195→$1cf83 均
+  reached=1）。修复=解码循环全涂指令跨度 rs[]，区域检测改用 rs → 家族如实显形为
+  $1cf83-$1d038 整区 182B（SUSPECT 启发仍不标=区首连读 4 撞 TERM，可接受，可见性已恢复）。
+- **并入**：blocks $1cf66(共享尾 12)/$1cf83(4)/$1cf8c(2)/$1cf91(17)/$1cfbb(4)/$1cfc4(30)/$1d00c(21)
+  =7 块/90 条（blocks 12372→12379），blockcheck 0 mismatch，compile_prg 重建（proven 29643、
+  ranges 1290、131072 函数）。
+- **语义模式层**：scenemode.js +6 例程（46→52）：scroll_park_mode4_cf31 / run_cf3c /
+  clear_cf83 / test_cf8c / mode2_cfbb / wide_cfc4。语义=$0644:$0645 park 坐标对 ↔
+  $d0/$d1/$d8/$d9(+$d2/d3/da/db) 借道现场 + jsr 已证 $c14e；调用者=岛1 cmd_* 派发与
+  $18bcf-$18c5b 热例程系（执行期 $C000 窗=b15，b14 侧全冷——五带/wall4 不覆盖，靠静态+
+  真机 wild 取证双向坐实）。
+- **口径**：新块=活码已译，非 STATIC-DATA——DEBT 2060/判据 596 均不变（沿 b124 注记）。
+- 闸门（b126b2_gates.log 全绿）：routine_equiv **3607** 黑盒全一致(3587→+6 idiom 多状态−消重)/
+  span_audit 0 跨域互撞/cyc 74451263/五带+advL2/3/4+wall4_prefix **9/9 PASS**/
+  bundle 27.38MB 冒烟双跑 PASS 零 wild。proven_closure 复跑 SUSPECT=0 且 $1cf83-$1d038 区闭合。
+- **附带存量勘正（span_audit 首跑抓出）**：新工具 `tools/span_audit.js`（六路终审 lane C 常驻化，
+  跨域 span 互撞=硬闸 exit1；同域门/体对、共享尾入口共点、$148dd dup-entry=软报先例）。
+  ① camera.scroll_commit_alt2_d99b 单 span 吞了独立例程 $D9B9 → 拆 [[1d99b,1d9b9],[1d9e2,1d9f3]]
+  （死岛吸收语义不变，doc 更新）；② $1d9b9 双域双账（camera.scroll_latch_shadow_d9b9 ≡
+  entities.oam_lag_snapshot）→ 删 entities 侧（无入口证据引用），entities 例程 414→413。
+  审计现势：例程 910/spans 923，跨域互撞 0。
+- **final_debt 勘正+车道 3（搭车，不入台账不算 DEBT 抵扣）**：①prov 正则惰性截断 bug——多段
+  span 只解析首段，低估覆盖 430B（判据虚高 3）：`spans:[...],\n  doc:` 锚定修复；②新增固定窗
+  车道：STATIC-DATA **win-only 且 win≥$E000** 行机械导 phys=0x1E000+off——MMC3 双模式 $E000
+  恒=末 bank(b15) 无歧义（$C/$D mode1 可换 bank，维持不抵扣），消 TBL-E2FA/REC-E388 等 15 块
+  假性残余。判据链：596(档,旧正则)→593(现正则复算)→590(b126b 勘正)→**575**(车道 3)。
+  b9 $BD5D∈PR5C 沿"随…=b9"别名注可再导 1 块（跨行注解析脆弱，暂缓）；$8F84 沿 b123 DROP。
+
 ### 在跑（b121 后）
 - ~~probe_e278_all.log / probe_20a4_all.log~~ 已结案（见 b122 批注，e278 转正/20a4 维持挂起）。
 - b121 勘正批已 push（DEBT 2180→2181）。b116b+b118 已 push（f730fd0，全闸门链绿）；b119 挂起解除批已入账（DEBT 2183→2180）。
