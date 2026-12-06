@@ -1264,3 +1264,11 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 下一手写=add_shrapnel($510E，反汇编 DISASSEMBLY.md:1835-2082，入口 PLA 链取 6 参——PLA 必按
   4 访问写！槽循环 $5186 BNE 已验极性口径）。余：try_create_flier/check_sabotage/late_entry/
   draw_para_no_chute/draw_para_body/try_drop_para；warm_init_key_loop 保持壳。
+
+## 2026-12-06 ~19:40 UTC 静音钮四次修复(build e)——真机仍报"触屏点不动"的剩余嫌疑=旧缓存
+- 线上核查:github.io 与 jsdelivr gcore/testingcf 均已是 06d 自持版;headless iPhone13 触摸矩阵直打线上全绿 → 服务器侧无病。
+- 关键缓存证据:jsdelivr 镜像 Cache-Control: public, max-age=604800(7 天)——手机可能拿着修复前的旧 HTML 来点(旧版 fire() 的 if(!AUDIO)return 正是"点了没反应")。
+- 06e 新增(全在 doubledragon_js/index.html 内联脚本):①每次切换弹 toast"🔇 已静音 · build e"(触屏用户无法看 title,给即时可见反馈+版本自证);②pointer 分支补 click 终兜底(与 up 兜底同 downSeen 3s 判据防双跳,裸 click() 也翻);③启动时 no-store 自拉同源 HTML 比对 build 戳,发现旧缓存挂红色横幅"页面是旧缓存(x,最新e)——下拉强刷或链接加 ?v=e"(横幅检测兼容两种戳格式:旧字面量 dd2 build 与新版 BUILD= 常量——写测试时才发现只匹配字面量的话新版页面自己永远测不出,这是真 bug 被测试逼出)。
+- 踩坑划账:BUILD.slice(11) off-by-one("2026-12-06e" 长度 11,尾字符 index 10)——toast 少了版本尾缀被精确断言抓到。
+- 回归 /tmp/v60/mute3/e2e.js 内嵌 server 11/11 PASS:单指 tap+toast/双指 cancel 恰一次/长按恰一次/AUDIO-null 钮仍翻转/click 兜底/新鲜页无横幅/旧缓存横幅出现。t12/t13 场景等价并入 S2/S3。
+- 给用户的判据:点了没弹 toast=拿的是旧缓存页(或让用户看右上角是否出现红色横幅);最新入口 https://zongwave.github.io/retro-rewind/doubledragon_js/?v=e
