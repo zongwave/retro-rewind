@@ -46,12 +46,12 @@
 | `$4C32` | `$4CE6` | para | `draw_para_body` | span | Draw chute/body and test the four body quadrants. |
 | `$4CE6` | `$4D36` | para | `check_fall_hit` | JS | Collision test for a falling para against the gun/ground (hand-written JS). |
 | `$4D36` | `$4D4A` | para | `explode_para` | JS | Turn a hit para into shrapnel and score (hand-written JS). |
-| `$510E` | `$526C` | shrapnel | `add_shrapnel` | span | Allocate shrapnel fragments with velocity/color from a type. |
-| `$52EE` | `$5420` | shrapnel | `update_shrapnel` | span | Move/erase shrapnel, test ground and entity collisions. |
+| `$510E` | `$526C` | shrapnel | `add_shrapnel` | JS | Allocate shrapnel fragments with velocity/color from a type. |
+| `$52EE` | `$5420` | shrapnel | `update_shrapnel` | JS | Move/erase shrapnel, test ground and entity collisions. |
 | `$5420` | `$5491` | shrapnel | `draw_shrap_frag` | JS | XOR draw one shrapnel fragment and handle collision bits (hand-written JS). |
 | `$5491` | `$5552` | shrapnel | `test_shrp_hit_para` | JS | Test shrapnel against parachute/body masks (hand-written JS). |
 | `$5552` | `$5646` | shrapnel | `test_shrp_hit_flier` | JS | Test shrapnel against helicopter/bomber sprite masks (hand-written JS). |
-| `$58F8` | `$5A6B` | sabotage | `check_sabotage` | span | Detect breached ground and walk a saboteur toward the gun. |
+| `$58F8` | `$5A6B` | sabotage | `check_sabotage` | JS | Detect breached ground and walk a saboteur toward the gun (hand-written JS). |
 | `$5A6B` | `$5B26` | sabotage | `draw_walking_para` | JS | XOR draw the walking trooper animation frames (hand-written JS). |
 | `$5BB8` | `$5BE0` | score | `increase_score` | JS | Add BCD score and redraw the scoreboard (hand-written JS). |
 | `$5BE6` | `$5C12` | score | `reduce_score` | JS | Subtract BCD score, clamp at zero, redraw (hand-written JS). |
@@ -61,7 +61,7 @@
 | `$5EAC` | `$5FCF` | shells | `update_shells` | JS | Move shells, test para/bomb/flier collisions, erase old pixels (hand-written JS). |
 | `$5FCF` | `$6018` | shells | `test_bomb_shot` | JS | Test shell against the two falling bombs (hand-written JS). |
 | `$6018` | `$60AD` | shells | `test_para_shot` | JS | Test shell against para body masks and award score (hand-written JS). |
-| `$619A` | `$6277` | flier | `try_create_flier` | span | Spawn a helicopter/bomber in a free flier slot. |
+| `$619A` | `$6277` | flier | `try_create_flier` | JS | Spawn a helicopter/bomber in a free flier slot (hand-written JS). |
 | `$628A` | `$6368` | flier | `update_fliers` | JS | Move fliers, update bomber counters, emit heli sound (hand-written JS). |
 | `$6368` | `$6418` | flier | `erase_draw_flier` | JS | XOR-erase old flier bitmap and draw the new one (hand-written JS). |
 | `$688A` | `$6923` | flier | `test_flier_shot` | JS | Test a shell against flier sprite masks (hand-written JS). |
@@ -2710,7 +2710,7 @@ $58EA  00 00 00 00 00 00 00 00  .byte $00,$00,$00,$00,$00,$00,$00,$00 ; 碎片�
 $58F2  00 00 00 00 00 00        .byte $00,$00,$00,$00,$00,$00
 
 ; ── $58F8  check_sabotage  [sabotage] ──
-; Detect breached ground and walk a saboteur toward the gun.
+; Detect breached ground and walk a saboteur toward the gun (hand-written JS).
 
 check_sabotage:
 $58F8  AD E8 42  LDA $42E8        ; A ← [gun_destroy_timer $42E8]
@@ -3727,7 +3727,7 @@ $618B  FF 1E 00 02 FF 0F 00 00  .byte $FF,$1E,$00,$02,$FF,$0F,$00,$00
 $6193  FF 00 00 00 FF 00 FF     .byte $FF,$00,$00,$00,$FF,$00,$FF
 
 ; ── $619A  try_create_flier  [flier] ──
-; Spawn a helicopter/bomber in a free flier slot.
+; Spawn a helicopter/bomber in a free flier slot (hand-written JS).
 
 try_create_flier:
 $619A  AD 28 5B  LDA $5B28        ; A ← [sabotage_side $5B28]

@@ -84,6 +84,18 @@ function runOurs(rom) {
   const MAIN = 0x40b4, KEYLOOP = 0x4044;
   let injected = false, restartKey = false, frames = 0, steps = 0;
   const snaps = [];
+  // pc-triggered injections must fire at every instruction boundary, not just
+  // at the outer dispatcher: hand-written idioms and shells run many compiled
+  // instructions inside one m.step(), so (e.g.) the flier-band poke at $5552
+  // would otherwise be skipped whenever update_shrapnel is an idiom.
+  if (injectByPc.size) {
+    const c0 = m.cpu, prevOnEnd = c0.onEnd;
+    c0.onEnd = function () {
+      if (prevOnEnd) prevOnEnd.call(this);
+      const w = injectByPc.get(this.pc);
+      if (w) for (const x of w) m.ram[x.addr] = x.value;
+    };
+  }
   while (steps < 1_000_000_000) {
     const c = m.cpu;
     const pcWrites = injectByPc.get(c.pc);
