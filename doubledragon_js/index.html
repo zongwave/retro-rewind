@@ -113,15 +113,19 @@ window.__dd2boot=function(audioOk){
   addEventListener("pointerdown",unlock,{capture:true});
   addEventListener("keydown",unlock,{capture:true});
   (function(){ const b=document.createElement("button"); b.id="btnMute";
-    b.textContent=AUDIO&&AUDIO.muted?"🔇":"🔊"; b.title="静音/恢复 (M)";
+    // 静音状态由本钮自持(localStorage 持久化)，不再依赖 AUDIO 对象存在——旧版
+    // fire() 里 if(!AUDIO)return：音频脚本缺失/构造失败时点击完全无反应，
+    // 正是真机"触屏点不动"的报障形态。现在钮永远翻转+变色+记忆，AUDIO 在场才施加增益。
+    let muted=(function(){try{return localStorage.getItem("dd2.mute")==="1";}catch(_){return false;}})();
+    b.textContent=muted?"🔇":"🔊"; b.title="静音/恢复 (M)";
     b.style.cssText="margin-left:6px";
     // 状态徽标：🔊=出声中 🔇=已静音 🔇?=未收到手势 🔈⚠=上下文被暂停 🔇✗=音频不可用
     function paint(){
-      if(!window.DD2Audio){ b.textContent="🔇✗"; b.title="音频脚本未加载(部署缺文件)"; return; }
-      if(!AUDIO||AUDIO.dead){ b.textContent="🔇✗"; b.title="本浏览器不支持 WebAudio"; return; }
-      if(!AUDIO.ctx){ b.textContent="🔇?"; b.title="待首次点击/按键启用音频"; return; }
+      if(!window.DD2Audio){ b.textContent=muted?"🔇✗":"🔊✗"; b.title="音频脚本未加载(部署缺文件)"; return; }
+      if(!AUDIO||AUDIO.dead){ b.textContent=muted?"🔇✗":"🔊✗"; b.title="本浏览器不支持 WebAudio"; return; }
+      if(!AUDIO.ctx){ b.textContent=muted?"🔇?":"🔊?"; b.title="待首次点击/按键启用音频"; return; }
       if(AUDIO.ctx.state!=="running"){ b.textContent="🔈⚠"; b.title="音频被系统暂停(再点一下页面)"; return; }
-      b.textContent=AUDIO.muted?"🔇":"🔊"; b.title=AUDIO.muted?"取消静音 (M)":"静音 (M)";
+      b.textContent=muted?"🔇":"🔊"; b.title=muted?"取消静音 (M)":"静音 (M)";
     }
     // 固定右上角独立显示：普通模式=右上；FS 模式让位给 ✕ 退出钮(right:58px)
     b.style.cssText+="position:fixed;top:8px;right:8px;z-index:10;touch-action:manipulation;"+
@@ -141,7 +145,11 @@ window.__dd2boot=function(audioOk){
       if(x!==undefined){ const r=b.getBoundingClientRect();
         if(x<r.left||x>r.right||y<r.top||y>r.bottom)return; } // 兜底路径：只认落点在钮上的
       const t=Date.now(); if(t-lastToggle<300)return; lastToggle=t;
-      if(e.cancelable)e.preventDefault(); if(!AUDIO)return; unlock(); AUDIO.setMuted(!AUDIO.muted); paint(); }
+      if(e.cancelable)e.preventDefault();
+      muted=!muted; try{localStorage.setItem("dd2.mute",muted?"1":"0");}catch(_){}
+      // AUDIO 缺席/半残也要给出可见反馈；施加增益失败只降级不吞状态
+      if(AUDIO&&!AUDIO.dead){ try{ unlock(); AUDIO.setMuted(muted); }catch(err){ console.warn("mute apply",err); } }
+      paint(); }
     const onBtn=b; // b 自身事件天然只收钮上的点
     if(window.PointerEvent){
       onBtn.addEventListener("pointerdown",e=>{ downSeen=Date.now(); fire(e); });
@@ -155,8 +163,8 @@ window.__dd2boot=function(audioOk){
       onBtn.addEventListener("click",e=>fire(e));
       addEventListener("touchend",e=>{ const t=e.changedTouches[0]; if(t)fire(e,t.clientX,t.clientY); },true);
     }
-    console.log("dd2 build 2026-12-06c (mute=pointerdown)");
-    addEventListener("keydown",e=>{ if(e.code==="KeyM"&&AUDIO){ AUDIO.setMuted(!AUDIO.muted); paint(); } });
+    console.log("dd2 build 2026-12-06d (mute self-contained)");
+    addEventListener("keydown",e=>{ if(e.code==="KeyM")fire(e); });
   })();
   const cv=document.getElementById("c"), ctx=cv.getContext("2d");
   // ── 全屏模式：画面+触控完整可见、零重叠。原生 FS 可用则叠加(隐藏浏览器 UI)，不可用(如 iOS)纯 CSS 满屏。──
