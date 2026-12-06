@@ -55,7 +55,7 @@ workshop/
     main.js                 浏览器运行时 + hi-res page1 渲染器
     highscore.js            最高分 BCD 读写与 localStorage 持久化（浏览器层）
     demo_tape.js            survival 输入带前 1,500 帧（demo 用）
-idiom/                  语义模式层（49 个例程 / 13 个域，24 个手写语义实现）
+idiom/                  语义模式层（49 个例程 / 13 个域，26 个手写语义实现）
 docs/                   可行性报告、内存布局、例程目录、全量反汇编与截图
 ```
 

@@ -4,10 +4,21 @@
 
 - Repo: `/home/ft/wzong/workspace/src/games`
 - Remote: `git@github.com:zongwave/retro-rewind.git` (`main`)
-- Latest Sabotage commit: `1da4962` — `bomb_shot_fx` + `explode_gun`
-  hand-written (22/49).
-- Working tree: `print_dec16` + `print_string` hand-written (24/49),
+- Latest Sabotage commit: `5e1ca7d` — `print_dec16` + `print_string`
+  hand-written (24/49).
+- Working tree: `increase_score` + `reduce_score` hand-written (26/49),
   verified fuzz20000 --compiled --idiom 20,000 frames 0 mismatch.
+
+## 2026-12-06 increase_score + reduce_score hand-written (26/49)
+- Replaced the `$5BB8-$5BE0` / `$5BE6-$5C12` span shells: BCD add/sub via
+  sed/clc-sec-sbc/cld with exact dummy-read bus timing, borrow clamp at
+  zero, both `jsr do_draw_score` sites inlined through the proven
+  `doDrawScoreImpl` (jsrPush replays the 6-cycle JSR).
+- Execution proof on the gate tape (score bytes at $42EB/$EC): 183 increase
+  and 635 decrease events over 20k frames — both paths exercised, the
+  0-mismatch result is not a never-ran artifact.  `check_idiom_coverage`
+  49/49.  web bundle untouched (compiled-layer runtime only).
+
 
 ## 2026-12-06 print_dec16 + print_string hand-written (24/49)
 - Replaced the `$7131-$7166` and `$7166-$718A` span shells in `idiom/text.js`
