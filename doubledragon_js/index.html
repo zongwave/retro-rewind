@@ -90,11 +90,26 @@
   (function(){ const b=document.createElement("button"); b.id="btnMute";
     b.textContent=AUDIO&&AUDIO.muted?"🔇":"🔊"; b.title="静音/恢复 (M)";
     b.style.cssText="margin-left:6px";
-    const tb=document.getElementById("tb")||document.body; tb.appendChild(b);
-    b.addEventListener("click",e=>{ e.preventDefault(); if(!AUDIO)return; unlock();
-      AUDIO.setMuted(!AUDIO.muted); b.textContent=AUDIO.muted?"🔇":"🔊"; });
-    addEventListener("keydown",e=>{ if(e.code==="KeyM"&&AUDIO){ AUDIO.setMuted(!AUDIO.muted);
-      b.textContent=AUDIO.muted?"🔇":"🔊"; } });
+    // 状态徽标：🔊=出声中 🔇=已静音 🔇?=未收到手势 🔈⚠=上下文被暂停 🔇✗=音频不可用
+    function paint(){
+      if(!window.DD2Audio){ b.textContent="🔇✗"; b.title="音频脚本未加载(部署缺文件)"; return; }
+      if(!AUDIO||AUDIO.dead){ b.textContent="🔇✗"; b.title="本浏览器不支持 WebAudio"; return; }
+      if(!AUDIO.ctx){ b.textContent="🔇?"; b.title="待首次点击/按键启用音频"; return; }
+      if(AUDIO.ctx.state!=="running"){ b.textContent="🔈⚠"; b.title="音频被系统暂停(再点一下页面)"; return; }
+      b.textContent=AUDIO.muted?"🔇":"🔊"; b.title=AUDIO.muted?"取消静音 (M)":"静音 (M)";
+    }
+    // 固定右上角独立显示：普通模式=右上；FS 模式让位给 ✕ 退出钮(right:58px)
+    b.style.cssText+="position:fixed;top:8px;right:8px;z-index:10;touch-action:manipulation;"+
+      "width:44px;height:34px;border-radius:16px;background:rgba(0,0,0,.45);color:#eee;border:1px solid #666;font:16px system-ui";
+    document.body.appendChild(b);
+    addEventListener("resize",place); const mo=new MutationObserver(place);
+    function place(){ b.style.right=document.body.classList.contains("fs")?"58px":"8px"; }
+    mo.observe(document.body,{attributes:true,attributeFilter:["class"]}); place();
+    setInterval(paint,1000); paint();
+    // 触屏即时响应：pointerup 触发，不等合成 click（免双击延迟/双击手势吞点击）
+    b.addEventListener("pointerup",e=>{ e.preventDefault(); if(!AUDIO)return; unlock();
+      AUDIO.setMuted(!AUDIO.muted); paint(); });
+    addEventListener("keydown",e=>{ if(e.code==="KeyM"&&AUDIO){ AUDIO.setMuted(!AUDIO.muted); paint(); } });
   })();
   const cv=document.getElementById("c"), ctx=cv.getContext("2d");
   // ── 全屏模式：画面+触控完整可见、零重叠。原生 FS 可用则叠加(隐藏浏览器 UI)，不可用(如 iOS)纯 CSS 满屏。──
