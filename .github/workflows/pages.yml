@@ -26,6 +26,7 @@ jobs:
           mkdir -p _site/doubledragon_js _site/sabotage_js/workshop/web _site/swashbuckler_js _site/docs
           cp index.html _site/
           cp doubledragon_js/index.html doubledragon_js/legacy.html doubledragon_js/dd2-bundle.js _site/doubledragon_js/
+          cp -r doubledragon_js/js _site/doubledragon_js/
           cp -r doubledragon_js/docs _site/doubledragon_js/
           cp sabotage_js/index.html sabotage_js/README.md _site/sabotage_js/
           cp sabotage_js/workshop/web/bundle.js _site/sabotage_js/workshop/web/
@@ -33,6 +34,15 @@ jobs:
           cp swashbuckler_js/README.md _site/swashbuckler_js/
           cp -r swashbuckler_js/docs _site/swashbuckler_js/
           cp -r docs/games _site/docs/
+          # 防再犯：页面引用的每个本地脚本必须真实存在于 _site（曾因漏拷 js/apu_audio.js 线上整站无声）
+          for page in doubledragon_js/index.html doubledragon_js/legacy.html sabotage_js/index.html; do
+            base=$(dirname "$page")
+            refs=$(grep -oE '(src|href)="[^"]+\.js"' "_site/$page" | cut -d'"' -f2 || true)
+            for f in $refs; do
+              case "$f" in http*) continue;; esac
+              test -f "_site/$base/$f" || { echo "MISSING $base/$f (referenced by $page)"; exit 1; }
+            done
+          done
           touch _site/.nojekyll
           du -sh _site
 
