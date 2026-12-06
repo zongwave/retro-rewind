@@ -321,8 +321,9 @@ function doUpdatesImpl(c) {
       c.fetchConst(0x85);                   // sta $00
       zpWrite(c, 0x00, c.a);
       c.edge();
-      c.fetchConst(0x68);                   // pla
-      { c.readConst(c.pc, 0x90); c.a = c.pull(); c.nz(c.a); }
+      c.fetchConst(0x68);                   // pla——NMOS 4 访问：opcode、pc+1 dummy、
+      // 旧 sp dummy、pull(新 sp)。缺旧 sp dummy 会 −1cyc/次(7 holes/帧=−7)。
+      { c.readConst(c.pc, 0x90); c.read(0x100 | c.sp); c.a = c.pull(); c.nz(c.a); }
       c.edge();
       branch(c, 0x90, 0xE1, c.c === 0, 0xE6);   // bcc HolesLoop
       if (c.c === 0) continue outer;
