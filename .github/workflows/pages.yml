@@ -40,6 +40,7 @@ jobs:
             refs=$(grep -oE '(src|href)="[^"]+\.js"' "_site/$page" | cut -d'"' -f2 || true)
             for f in $refs; do
               case "$f" in http*) continue;; esac
+              f=${f%%\?*}; f=${f%%#*}
               test -f "_site/$base/$f" || { echo "MISSING $base/$f (referenced by $page)"; exit 1; }
             done
           done
