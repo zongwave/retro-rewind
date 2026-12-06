@@ -1,6 +1,6 @@
 "use strict";
 const { makeShell, makeImpl, doRts, branch, zpRead, zpWrite, absWrite, absXRead, absXWrite,
-        absYRead, makeDomain } = require("./shell.js");
+        absYRead, indYRead, makeDomain } = require("./shell.js");
 const { jsrPush } = require("./score.js");
 
 
@@ -542,6 +542,48 @@ function updateParasImpl(c) {
   }
 }
 
+
+/* $4BCB-$4C32: draws the chute-less falling paratrooper row: bump X to the
+ * body row, project the hires address through the column tables, XOR the
+ * $08 body pixel and tail-jump into draw_para_body.  Hand-written; the tail
+ * JMP leaves the dispatcher to run draw_para_body. */
+function drawParaNoChuteImpl(c) {
+  c.fetchConst(0xE8);                       // $4BCB inx
+  { c.readConst(c.pc, 0xE8); c.x = (c.x + 1) & 0xFF; c.nz(c.x); }
+  c.edge();
+  c.fetchConst(0xE8);                       // inx
+  { c.readConst(c.pc, 0xE8); c.x = (c.x + 1) & 0xFF; c.nz(c.x); }
+  c.edge();
+  c.fetchConst(0xE8);                       // inx
+  { c.readConst(c.pc, 0xE8); c.x = (c.x + 1) & 0xFF; c.nz(c.x); }
+  c.edge();
+  c.fetchConst(0xE8);                       // inx
+  { c.readConst(c.pc, 0xBD); c.x = (c.x + 1) & 0xFF; c.nz(c.x); }
+  c.edge();
+  c.fetchConst(0xBD);                       // lda $4D5E,X
+  { const v = absXRead(c, 0x4D5E); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x85);                       // sta $77
+  zpWrite(c, 0x77, c.a);
+  c.edge();
+  c.fetchConst(0xBD);                       // lda $4E1E,X
+  { const v = absXRead(c, 0x4E1E); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x85);                       // sta $76
+  zpWrite(c, 0x76, c.a);
+  c.edge();
+  c.fetchConst(0xB1);                       // lda ($76),Y
+  { const v = indYRead(c, 0x76); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x49);                       // eor #$08
+  { const v = c.fetchConst(0x08); c.a ^= v; c.nz(c.a); }
+  c.edge();
+  c.fetchConst(0x4C);                       // jmp draw_para_body
+  c.fetchConst(0x32);
+  c.fetchConst(0x4C);
+  c.pc = 0x4C32;
+  c.edge();
+}
 const routines = [
   { name: "try_drop_para", entry: 0x441c, spans: [[0x441c, 0x454d]],
     doc: "Scan fliers/lanes and decide whether to spawn a paratrooper." },
@@ -551,8 +593,8 @@ const routines = [
     doc: "Advance parachutes, handle landing/collateral, erase old sprites (hand-written JS)." },
   { name: "delay_168", entry: 0x4bc3, spans: [[0x4bc3, 0x4bcb]], impl: delay168Impl,
     doc: "Short busy-wait used around para drawing (hand-written JS)." },
-  { name: "draw_para_no_chute", entry: 0x4bcb, spans: [[0x4bcb, 0x4c32]],
-    doc: "Draw a falling paratrooper without a chute." },
+  { name: "draw_para_no_chute", entry: 0x4bcb, spans: [[0x4bcb, 0x4c32]], impl: drawParaNoChuteImpl,
+    doc: "Draw a falling paratrooper without a chute (hand-written JS)." },
   { name: "draw_para_body", entry: 0x4c32, spans: [[0x4c32, 0x4ce6]],
     doc: "Draw chute/body and test the four body quadrants." },
 
