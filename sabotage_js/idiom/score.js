@@ -222,9 +222,9 @@ function reduceScoreImpl(c) {
   { const v = absRead(c, 0x42EB); c.a = v; c.nz(v); }
   c.edge();
   c.fetchConst(0x38);                       // sec
-  { c.readConst(c.pc, 0x6D); c.c = 1; }
+  { c.readConst(c.pc, 0xED); c.c = 1; }
   c.edge();
-  c.fetchConst(0x6D);                       // sbc score_sub
+  c.fetchConst(0xED);                       // sbc score_sub
   { const v = absRead(c, 0x5BE4); c.sbc(v); }
   c.edge();
   c.fetchConst(0x8D);                       // sta cur_score
@@ -233,7 +233,7 @@ function reduceScoreImpl(c) {
   c.fetchConst(0xAD);                       // lda cur_score+1
   { const v = absRead(c, 0x42EC); c.a = v; c.nz(v); }
   c.edge();
-  c.fetchConst(0x6D);                       // sbc score_sub+1
+  c.fetchConst(0xED);                       // sbc score_sub+1
   { const v = absRead(c, 0x5BE5); c.sbc(v); }
   c.edge();
   c.fetchConst(0x8D);                       // sta cur_score+1

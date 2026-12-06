@@ -26,6 +26,7 @@ const DUMP = arg("--dump-ram", "");
 const COMPILED = args.includes("--compiled");
 const DATA = args.includes("--data");
 const IDIOM = args.includes("--idiom");
+const FETCH_CHECK = args.includes("--fetch-check");
 const TAPE = arg("--tape", "");
 const tape = TAPE ? loadTape(TAPE) : null;
 const INJECT = arg("--inject", "");
@@ -54,6 +55,31 @@ function runOurs(rom) {
   if (COMPILED) {
     m.enableCompiled(require("../gen/sabotage.prg.gen.js"));
     if (IDIOM) m.applyIdioms(require("../../idiom"));
+    if (FETCH_CHECK) {
+      // fetchConst does NOT validate its byte against memory (compiled stubs
+      // bake the operand and RAM gets erased), so a hand-written impl that
+      // skips an instruction silently desynchronises pc.  Snapshot the ROM
+      // before eraseCode and assert every fetch byte: misaligned handwritten
+      // streams then die loudly instead of drifting ~48k cycles.
+      // Sabotage self-relocates ($2000-$5FFF -> $4000-$7FFF via fill_holes),
+      // so the raw image is not the executed byte stream: use the compiler's
+      // per-instruction byte comments from the generated map as the oracle.
+      const rom = new Int16Array(0xC000).fill(-1);
+      const genTxt = fs.readFileSync(require.resolve("../gen/sabotage.prg.gen.js"), "utf8");
+      for (const mLine of genTxt.matchAll(/^\/\/ \$([0-9A-Fa-f]{4}) ((?:[0-9A-Fa-f]{2} )+)\s*I_/gm)) {
+        const base = parseInt(mLine[1], 16);
+        const bytes = mLine[2].trim().split(" ");
+        bytes.forEach((b, i) => { if (base + i < 0xC000) rom[base + i] = parseInt(b, 16); });
+      }
+      const c0 = m.cpu, origFetch = c0.fetchConst;
+      c0.fetchConst = function (v) {
+        const a = this.pc;
+        if (a < 0xC000 && rom[a] >= 0 && rom[a] !== (v & 0xFF))
+          throw new Error("fetch byte mismatch pc=$" + a.toString(16) +
+            " stream=$" + (v & 0xFF).toString(16) + " rom=$" + rom[a].toString(16));
+        return origFetch.call(this, v);
+      };
+    }
   }
   const MAIN = 0x40b4, KEYLOOP = 0x4044;
   let injected = false, restartKey = false, frames = 0, steps = 0;
