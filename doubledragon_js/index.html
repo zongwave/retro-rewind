@@ -57,9 +57,31 @@
     </div>
   </div>
 </div>
-<script src="dd2-bundle.js"></script>
-<script src="js/apu_audio.js?v=2"></script>
 <script>
+/* 国内(联通等)网络对 github.io 常被中间设备伪造 404——关键脚本同源失败时自动回落
+   国内可达 CDN(jsdelivr 国内备案节点优先)。同源命中则零额外开销。 */
+window.__dd2load=function(rel,done){
+  const C=[[rel],
+    ["https://fastly.jsdelivr.net/gh/zongwave/retro-rewind@main/doubledragon_js/"+rel,
+     "https://gcore.jsdelivr.net/gh/zongwave/retro-rewind@main/doubledragon_js/"+rel,
+     "https://testingcf.jsdelivr.net/gh/zongwave/retro-rewind@main/doubledragon_js/"+rel,
+     "https://cdn.jsdelivr.net/gh/zongwave/retro-rewind@main/doubledragon_js/"+rel]];
+  const cands=C.flat(); let i=0;
+  (function next(){ if(i>=cands.length){ console.error("script load fail(all sources):",rel); done(false); return; }
+    const sc=document.createElement("script"); sc.src=cands[i++];
+    sc.onload=()=>done(true); sc.onerror=()=>{ sc.remove(); next(); };
+    document.head.appendChild(sc); })();
+};
+window.__dd2load("dd2-bundle.js",function(ok){
+  if(!ok){ const h=document.getElementById("hud");
+    if(h) h.innerHTML='<b style="color:#f88">游戏内核脚本加载失败（当前网络到 GitHub 链路被干扰）。'
+      +'稍等刷新重试，或换网络/WiFi。</b>';
+    return; }
+  window.__dd2load("js/apu_audio.js?v=2",function(aok){ window.__dd2boot(aok); });
+});
+</script>
+<script>
+window.__dd2boot=function(audioOk){
 (function(){
   const m=DD2.machineCompiled(); window.__m=m;
   // wild 入口调试上报：兜底桩命中=编译覆盖缺口（该地址未编成指令边界）。
@@ -250,6 +272,7 @@
   }
   requestAnimationFrame(t=>{ last=t; requestAnimationFrame(loop); });
 })();
+};
 </script>
 </body>
 </html>
