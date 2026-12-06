@@ -45,20 +45,20 @@ jobs:
             done
           done
           # 音频层内联进页面：消除独立子请求，抗中间设备对脚本 URL 的伪造 404
-          python3 - <<'PYINL'
-p='_site/doubledragon_js/index.html'
-s=open(p,encoding='utf-8').read()
-code=open('doubledragon_js/js/apu_audio.js',encoding='utf-8').read()
-marker='/* 国内(联通等)网络对 github.io 常被中间设备伪造 404'
-assert marker in s, 'loader marker missing in index.html'
-assert '</script>' in s
-inline='<script>/*__DD2_AUDIO_INLINED__*/\n'+code+'\n</script>\n'
-i=s.index(marker)
-j=s.rindex('<script>',0,i)
-s=s[:j]+inline+s[j:]
-open(p,'w',encoding='utf-8').write(s)
-print('audio inlined:',len(code),'bytes')
-PYINL
+                    python3 - <<'PYINL'
+          p='_site/doubledragon_js/index.html'
+          s=open(p,encoding='utf-8').read()
+          code=open('doubledragon_js/js/apu_audio.js',encoding='utf-8').read()
+          marker='/* 国内(联通等)网络对 github.io 常被中间设备伪造 404'
+          assert marker in s, 'loader marker missing in index.html'
+          assert '</script>' in s
+          inline='<script>/*__DD2_AUDIO_INLINED__*/\n'+code+'\n</script>\n'
+          i=s.index(marker)
+          j=s.rindex('<script>',0,i)
+          s=s[:j]+inline+s[j:]
+          open(p,'w',encoding='utf-8').write(s)
+          print('audio inlined:',len(code),'bytes')
+          PYINL
           touch _site/.nojekyll
           du -sh _site
 
