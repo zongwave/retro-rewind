@@ -1,5 +1,5 @@
 "use strict";
-const { makeShell, makeImpl, doRts, branch, zpRead, zpInc, zpXRead, absRead, absXRead, absXWrite, absYRead, indYRead, indYWrite, makeDomain } = require("./shell.js");
+const { makeShell, makeImpl, doRts, branch, zpRead, zpWrite, zpInc, zpXRead, absRead, absWrite, absXRead, absXWrite, absYRead, indYRead, indYWrite, makeDomain } = require("./shell.js");
 const { jsrPush, increaseScoreImpl } = require("./score.js");
 
 
@@ -687,10 +687,246 @@ function flierNextViaJmp(c) {
   return flierNext(c);
 }
 
+
+function callChain(c, retAddr) {
+  for (let guard = 0; guard < 65536; guard++) {
+    if (c.crashed || c.pendingNmi || c.pendingIrq) return;
+    if (c.blockStop && c.blockStop()) return;
+    if (c.pc === retAddr) return;
+    const fn = c.compiled[c.pc];
+    if (fn) fn(c); else c.step();
+  }
+}
+function ldaAbs(c, base) { c.fetchConst(0xAD); const v = absRead(c, base); c.a = v; c.nz(v); c.edge(); }
+function staAbs(c, base) { c.fetchConst(0x8D); absWrite(c, base, c.a); c.edge(); }
+function ldyAbs(c, base) { c.fetchConst(0xAC); const v = absRead(c, base); c.y = v; c.nz(v); c.edge(); }
+function adcAbsX(c, base) { c.fetchConst(0x7D); c.adc(absXRead(c, base)); c.edge(); }
+function sbcImm(c, v0) { c.fetchConst(0xE9); c.sbc(c.fetchConst(v0)); c.edge(); }
+function incAbsX(c, base) {                    // INC abs,X ($FE): X-indexed, dummy read always
+  c.fetchConst(0xFE);
+  const elo = c.fetchConst(base & 0xFF), ehi = c.fetchConst(base >> 8);
+  const eb = (ehi << 8) | elo, ea = (eb + c.x) & 0xFFFF;
+  c.read((eb & 0xFF00) | (ea & 0xFF));
+  const v0 = c.read(ea); c.write(ea, v0);
+  const v = (v0 + 1) & 0xFF; c.nz(v); c.write(ea, v);
+  c.edge();
+}
+function decAbsX(c, base) {                    // DEC abs,X ($DE)
+  c.fetchConst(0xDE);
+  const elo = c.fetchConst(base & 0xFF), ehi = c.fetchConst(base >> 8);
+  const eb = (ehi << 8) | elo, ea = (eb + c.x) & 0xFFFF;
+  c.read((eb & 0xFF00) | (ea & 0xFF));
+  const v0 = c.read(ea); c.write(ea, v0);
+  const v = (v0 - 1) & 0xFF; c.nz(v); c.write(ea, v);
+  c.edge();
+}
+function rorA(c, dummy) { c.fetchConst(0x6A); c.readConst(c.pc, dummy); c.a = c.ror(c.a); c.edge(); }
+function php(c, dummy) { c.fetchConst(0x08); c.readConst(c.pc, dummy); c.push(c.status | 0x30); c.edge(); }
+function plp(c, dummy) {
+  c.fetchConst(0x28); c.readConst(c.pc, dummy);
+  c.read(0x100 | c.sp); c.setFlagsFromStack(c.pull()); c.edge();
+}
+
+/* $52EE-$5401: two passes over the 14 shrapnel fragments.  Pass 1 redraws the
+ * OLD frame from the *_old_* mirrors (XOR erase semantics); pass 2 advances
+ * the RNG LCG (with the 6502's live carry chain — entry C is 1 on the first
+ * pass, 0 on re-entry; reproduced, not normalized), probes collisions
+ * (L_5460 ground/entity, para, flier), copies new state into the old mirrors,
+ * then integrates x with the $38-base wrap and the PHP/ROR/PLP
+ * sign-preserving yvel>>3 gravity shift.  Hand-written with full bus-access
+ * and cycle fidelity. */
+function updateShrapnelImpl(c) {
+  ldxImm(c, 0x00);                            // $52EE
+  stxZp(c, 0x85);                             // $52F0
+  for (;;) {                                  // $52F2 pass 1 (old frame)
+    ldaAbsX(c, 0x58B2);                       // shrp_old_xlo_x8 >>3
+    lsrA(c, 0x4A); lsrA(c, 0x4A); lsrA(c, 0x85);
+    staZp(c, 0x83);
+    ldaAbsX(c, 0x58DC);                       // shrp_old_status
+    staZp(c, 0x86);
+    jsrPush(c, 0x02, 0x54); callChain(c, 0x5302);    // $52FF L_5402 bg save
+    if (c.pc !== 0x5302) return;
+    ldxZp(c, 0x85);
+    ldyAbsX(c, 0x58C0);                       // old_xhi → Y
+    ldaAbsX(c, 0x58EA);                       // old_color
+    staZp(c, 0x8F);
+    ldaAbsX(c, 0x58CE);                       // old_y → X
+    tax(c, 0x20);
+    jsrPush(c, 0x20, 0x54); callChain(c, 0x5313);    // draw_shrap_frag
+    if (c.pc !== 0x5313) return;
+    incZp(c, 0x85);                           // $5313
+    ldxZp(c, 0x85);
+    cpxImm(c, 0x0E);
+    const more1 = c.c === 0;
+    branch(c, 0x90, 0xD7, more1, 0xA2);       // $5319 bcc pass-1 loop
+    if (!more1) break;
+  }
+  ldxImm(c, 0x00);                            // $531B (C=1 from CPX, live)
+  for (;;) {                                  // $531D pass 2
+    stxZp(c, 0x85);
+    ldaAbs(c, 0x42E4);                        // $531F RNG LCG (live C in)
+    adcImm(c, 0xCB);
+    staAbs(c, 0x42E4);
+    ldaAbs(c, 0x42E5);
+    adcImm(c, 0x39);
+    staAbs(c, 0x42E5);
+    ldxZp(c, 0x85);
+    ldaAbsX(c, 0x5850);                       // shrp_xlo_x8 >>3
+    lsrA(c, 0x4A); lsrA(c, 0x4A); lsrA(c, 0x85);
+    staZp(c, 0x83);
+    ldaAbsX(c, 0x5896);                       // shrp_status
+    staZp(c, 0x86);
+    jsrPush(c, 0x02, 0x54); callChain(c, 0x5341);    // L_5402
+    if (c.pc !== 0x5341) return;
+    ldxZp(c, 0x85);
+    ldyAbsX(c, 0x585E);                       // xhi → Y
+    ldaAbsX(c, 0x587A);                       // y → X
+    tax(c, 0x20);
+    jsrPush(c, 0x60, 0x54); callChain(c, 0x534D);    // $534A L_5460 collide probe
+    if (c.pc !== 0x534D) return;
+    const noColl = c.c === 1;
+    branch(c, 0xB0, 0x13, noColl, 0xA6);      // $534D bcs NoColl
+    if (!noColl) {
+      ldxZp(c, 0x85);
+      ldaAbsX(c, 0x5896);
+      cmpImm(c, 0x03);                        // $5354 only status>=3 hit tests
+      const skip = c.c === 0;
+      branch(c, 0x90, 0x0A, skip, 0x20);
+      if (!skip) {
+        jsrPush(c, 0x91, 0x54); callChain(c, 0x535B); // test_shrp_hit_para
+        if (c.pc !== 0x535B) return;
+        const pMiss = c.c === 0;
+        branch(c, 0x90, 0x05, pMiss, 0x20);   // $535B bcc NoColl
+        if (!pMiss) {
+          jsrPush(c, 0x52, 0x55); callChain(c, 0x5360); // test_shrp_hit_flier
+          if (c.pc !== 0x5360) return;
+          const fMiss = c.c === 0;
+          branch(c, 0x90, 0x00, fMiss, 0xA6); // $5360 bcc NoColl (off 0)
+        }
+      }
+    }
+    ldxZp(c, 0x85);                           // $5362 NoColl: draw + mirror
+    ldyAbsX(c, 0x585E);
+    ldaAbsX(c, 0x58A4);
+    staZp(c, 0x8F);
+    ldaAbsX(c, 0x587A);
+    tax(c, 0x20);
+    jsrPush(c, 0x20, 0x54); callChain(c, 0x5373);    // draw_shrap_frag
+    if (c.pc !== 0x5373) return;
+    ldxZp(c, 0x85);                           // $5373 new→old mirrors
+    ldaAbsX(c, 0x58A4); staAbsX(c, 0x58EA);
+    ldaAbsX(c, 0x5850); staAbsX(c, 0x58B2);
+    ldaAbsX(c, 0x585E); staAbsX(c, 0x58C0);
+    ldaAbsX(c, 0x587A); staAbsX(c, 0x58CE);
+    ldaAbsX(c, 0x5896); staAbsX(c, 0x58DC);
+    const dead = c.z === 1;                   // $5393 beq Next (status==0)
+    branch(c, 0xF0, 0x64, dead, 0xBD);
+    let stop = null;                          // "disable" | "next"
+    if (!dead) {
+      ldaAbsX(c, 0x5850);                     // $5395 x += xvel
+      clc(c, 0x7D);
+      adcAbsX(c, 0x586C);
+      const nonNeg = c.n === 0;
+      branch(c, 0x10, 0x09, nonNeg, 0x18);    // $539C bpl NotNeg
+      if (!nonNeg) {
+        clc(c, 0x69);                         // $539E wrap below 0
+        adcImm(c, 0x38);
+        decAbsX(c, 0x585E);
+        jmpAbs(c, 0x53B0);                    // $53A4
+      } else {
+        cmpImm(c, 0x38);                      // $53A7 wrap above $37
+        const inRange = c.c === 0;
+        branch(c, 0x90, 0x05, inRange, 0xE9);
+        if (!inRange) {
+          sbcImm(c, 0x38);                    // $53AB C=1 from CMP — live
+          incAbsX(c, 0x585E);
+        }
+      }
+      staAbsX(c, 0x5850);                     // $53B0 Comm
+      ldaAbsX(c, 0x585E);
+      const t1 = c.n === 1;                   // $53B6 bmi Disable
+      branch(c, 0x30, 0x3C, t1, 0xF0);
+      if (t1) stop = "disable";
+      if (!stop) {
+        const t2 = c.z === 1;                 // $53B8 beq Disable
+        branch(c, 0xF0, 0x3A, t2, 0xC9);
+        if (t2) stop = "disable";
+      }
+      if (!stop) {
+        cmpImm(c, 0x26);                      // $53BA bcs Disable
+        const t3 = c.c === 1;
+        branch(c, 0xB0, 0x36, t3, 0xAD);
+        if (t3) stop = "disable";
+      }
+      if (!stop) {
+        ldaAbs(c, 0x42E4);                    // $53BE random kill 1/32
+        andImm(c, 0x1F);
+        const t4 = c.z === 1;
+        branch(c, 0xF0, 0x2F, t4, 0x38);
+        if (t4) stop = "disable";
+      }
+      if (!stop) {
+        sec(c, 0xFE);                         // $53C5 gravity yvel+=2
+        incAbsX(c, 0x5888);
+        incAbsX(c, 0x5888);
+        const negY = c.n === 1;
+        branch(c, 0x30, 0x01, negY, 0x18);    // $53CC bmi NegY (off 1)
+        if (!negY) clc(c, 0x08);              // $53CE
+        php(c, 0xBD);                         // $53CF yvel>>3, sign via saved C
+        ldaAbsX(c, 0x5888);
+        rorA(c, 0x28);
+        plp(c, 0x08);
+        php(c, 0x6A);
+        rorA(c, 0x28);
+        plp(c, 0x6A);
+        rorA(c, 0x18);
+        clc(c, 0x7D);                         // $53D9 y += delta
+        adcAbsX(c, 0x587A);
+        staAbsX(c, 0x587A);
+        cmpImm(c, 0xBE);                      // $53E0 off bottom?
+        const t5 = c.c === 1;
+        branch(c, 0xB0, 0x10, t5, 0xAC);
+        if (t5) stop = "disable";
+      }
+      if (!stop) {
+        ldyAbs(c, 0x42E8);                    // $53E4 gun_destroy_timer
+        const t6 = c.z === 0;                 // bne = Z 清零
+        branch(c, 0xD0, 0x10, t6, 0xBC);      // bne Next
+        if (t6) stop = "next";
+      }
+      if (!stop) {
+        ldyAbsX(c, 0x5896);                   // $53E9 status>=3?
+        cpyImm(c, 0x03);
+        const t7 = c.c === 0;
+        branch(c, 0x90, 0x09, t7, 0xC9);      // bcc Next
+        if (t7) stop = "next";
+      }
+      if (!stop) {
+        cmpImm(c, 0x96);                      // $53F0 above ground line?
+        const t8 = c.c === 0;
+        branch(c, 0x90, 0x05, t8, 0xA9);      // bcc Next
+        if (t8) stop = "next";
+      }
+      if (!stop) stop = "disable";            // $53F4 fallthrough
+    }
+    if (stop === "disable") {                 // $53F4
+      ldaImm(c, 0x00);
+      staAbsX(c, 0x5896);
+    }
+    inx(c, 0xE0);                             // $53F9 Next
+    cpxImm(c, 0x0E);
+    const done2 = c.c === 1;
+    branch(c, 0xB0, 0x03, done2, 0x4C);       // $53FC bcs Return
+    if (done2) break;
+    jmpAbs(c, 0x531D);                        // $53FE jmp pass-2 loop
+  }
+  doRts(c, 0x60);                             // $5401
+}
+
 const routines = [
   { name: "add_shrapnel", entry: 0x510e, spans: [[0x510e, 0x526c]],
     doc: "Allocate shrapnel fragments with velocity/color from a type." },
-  { name: "update_shrapnel", entry: 0x52ee, spans: [[0x52ee, 0x5420]],
+  { name: "update_shrapnel", entry: 0x52ee, spans: [[0x52ee, 0x5420]], impl: updateShrapnelImpl,
     doc: "Move/erase shrapnel, test ground and entity collisions." },
   { name: "draw_shrap_frag", entry: 0x5420, spans: [[0x5420, 0x5491]], impl: drawShrapFragImpl,
     doc: "XOR draw one shrapnel fragment and handle collision bits (hand-written JS)." },
