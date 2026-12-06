@@ -345,6 +345,19 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
 - 静音钮同轮修复：#tb(仅 FS 显示)→body 固定右上角(FS 自动让位 ✕)；click→pointerup+
   touch-action:manipulation(旧 click 版第二下被双击配对吞掉，本地实测复现)；
   钮加自诊断徽标 🔊/🔇/🔇?(待手势)/🔈⚠(ctx 暂停)/🔇✗(不可用)。
+### 音频线终章2：内联部署（2026-12-06，a1413f3+fc309d0 已部署）
+- 中间设备升级实况：用户 Windows curl 同 URL 直接 Connection reset——子资源回落链
+  仍可能被掐；根治=部署流把 js/apu_audio.js **整段内联进页面**（pages.yml python 步骤，
+  11.5KB 无 </script> 冲突），index.html 先探测 window.DD2Audio 在场即零请求 boot，
+  同源+jsdelivr 链仅本地开发兜底。
+- 坑入库：pages.yml run:| 块里 heredoc 正文**顶格书写→YAML 解析期即 failure**
+  （run 列表以文件名为工作流名=parse error 特征，jobs 接口空）。正文须缩进到步骤内容级。
+  教训：改 workflow 后先 yaml.safe_load + 提取 run 脚本沙盒实跑再 push。
+- 验证闭环：拦截 apu_audio.js 的沙盒形态 headless E2E PASS（iPhone13 模拟：零子请求、
+  ctx running、6s 445 chunks rms≈0.09、触屏静音钮两向切换 OK）；未内联同源链回归 PASS；
+  线上 HTML marker=1（本域到 github.io 链路当时也被限速 12KB/s，bundle 27MB 下载不完
+  ⇒线上全量浏览器测不可行，以内容级 marker+等价沙盒 E2E 闭环）。
+
 ### b126e 勘正批（2026-12-06 已提交 9fd194c+581848b）
 - PR5C win-only 行补 phys$13d5c(winany 别名读点实证 b9)：判据 562→552（10 冷块，预估仅 1——前次只点表首块）。
 - 纯台账零运行时，未重跑全链（final_debt 复算 552 ✓）。
