@@ -1176,3 +1176,22 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - **Faraday**（01a24bd4-3008-7962-9d1b-0bbeb239f1a3）= b129 解冻批产料：35 B 路 win-only 别名窗
   （照 b126e PR5C 邻账 phys 实证路径逐窗终判）+19 D 路形态窗；零仓库写入，产料在
   /tmp/v60/b129_material/；完成后主会话六路复核（跑 /tmp/v60/b127_audit/ 改路径）才划账。
+
+### 队列快照（2026-12-06 15:25）
+- 已推：14de0c2(test_shrp_hit_para 31/49)→8f64086(test_flier_shot 32/49)→244ea20(ROUTINES 再生)→
+  cc2a192(test_shrp_hit_flier 33/49)→e049241(serve no-cache)。sabotage 手写 33/49，
+  三批全过 fuzz20000 --compiled --idiom --fetch-check 0 mismatch。
+- 新教训（同族两案）：**JMP 型跳转进共享尾块必须显式发 JMP 总线周期**——test_shrp_hit_para
+  开伞支路 $5511→JMP $5527 写成 fall-through（fetch-check 抓 $5527 a9≠a6）；test_shrp_hit_flier
+  NotActive/$557D 经 $556C JMP $55FD 进 NextFlier 直落 LDA 体（抓 $556C a5≠4c）。
+- **触屏静音钮二次报障结案**：事件层修复 bcf0b77 无误（iPhone13 多指/全屏/桌面矩阵全绿，
+  t4/t9 失败系旧 harness 触模型缺陷）。真根因=**服务端无 Cache-Control，Chrome 启发式缓存旧
+  index.html**——serve.sh 已换 serve_server.py（全站 no-cache+ThreadingHTTPServer）。
+  用户侧需强刷一次拿到带头的新页，此后推送即达。8080/8099 均已跑新 server。
+- **写者纪律事故**：闸门期 flier.js 被外部塞入未完成 erase_draw_flier impl（缺 import 砸闸门，
+  非主会话手笔）。已救档 /tmp/v60/rescue_flier_erase_150944.js 并把 flier.js 复位 HEAD。
+  下一批如需收编：主会话完整复核 draft+补 import+fetch-check 闸门后才 commit。
+- sabotage 剩 16 span：update_paras/shells/fliers/bombs/shrapnel、add_shrapnel、draw_para 族、
+  try_drop_para、test_shrp_hit_flier 余下 test_flier_shot 已完 → test_shrp… 已完，剩
+  try_create_flier/erase_draw_flier/check_sabotage/late_entry/do_updates/warm_init_key_loop。
+- Russell(l6/l8 xcheck 排队)/Faraday(b129 产料)仍在途（wait 无终态）。
