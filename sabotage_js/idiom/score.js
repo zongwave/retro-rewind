@@ -274,3 +274,4 @@ for (const rt of routines) functions[rt.entry] = rt.impl ? makeImpl(rt.entry, rt
 module.exports = makeDomain("score", routines, functions, gen);
 module.exports.doDrawScoreImpl = doDrawScoreImpl;
 module.exports.jsrPush = jsrPush;
+module.exports.increaseScoreImpl = increaseScoreImpl;
