@@ -333,6 +333,18 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
 - 线上端到端实证(GitHub Pages 真 URL+puppeteer)：手机 iPhone13 模拟真实 tap 解锁→ctx running
   →6s regWrites 2030/417 块 rms .106→tap btnMute→muted=true 图标🔇 PASS；
   桌面模拟真实鼠标+键盘 Enter/M 同 PASS(gain .6↔0)。
+### 音频线终章：联通伪 404 与 CDN 回落（2026-12-06，00a6f71+d8a2023）
+- 用户仍报无声，给出决定性线索=**联通网络**。GitHub 服务端全 200(缓存绕过 8 资产复核+
+  线上 puppeteer 双形态 PASS)，判定大陆中间设备对 github.io 伪造 404/污染；
+  HTML 有浏览器缓存兜底 → 症状=能玩但音频脚本随机 404，且随刷新随机复发。
+- 对策：index.html 关键脚本加载改 __dd2load 回落链 同源→fastly/gcore/testingcf/cdn.jsdelivr
+  (jsdelivr 有国内备案节点)。实测坑：jsdelivr 对 27MB bundle **403(尺寸上限)**→bundle 不入链，
+  仅给换网提示；unpkg 不解析 @main(302 到 gh@2.8.9 假包)已剔除。
+- 端到端实证：本地起'只掐 apu_audio'伪 404 服务器+iPhone13 真实 tap → CDN 200→
+  ctx running regWrites 1665 chunks 368 徽标🔊 PASS。
+- 静音钮同轮修复：#tb(仅 FS 显示)→body 固定右上角(FS 自动让位 ✕)；click→pointerup+
+  touch-action:manipulation(旧 click 版第二下被双击配对吞掉，本地实测复现)；
+  钮加自诊断徽标 🔊/🔇/🔇?(待手势)/🔈⚠(ctx 暂停)/🔇✗(不可用)。
 ### b126e 勘正批（2026-12-06 已提交 9fd194c+581848b）
 - PR5C win-only 行补 phys$13d5c(winany 别名读点实证 b9)：判据 562→552（10 冷块，预估仅 1——前次只点表首块）。
 - 纯台账零运行时，未重跑全链（final_debt 复算 552 ✓）。
