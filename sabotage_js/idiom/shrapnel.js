@@ -700,6 +700,7 @@ function callChain(c, retAddr) {
 function ldaAbs(c, base) { c.fetchConst(0xAD); const v = absRead(c, base); c.a = v; c.nz(v); c.edge(); }
 function staAbs(c, base) { c.fetchConst(0x8D); absWrite(c, base, c.a); c.edge(); }
 function ldyAbs(c, base) { c.fetchConst(0xAC); const v = absRead(c, base); c.y = v; c.nz(v); c.edge(); }
+function ldxAbs(c, base) { c.fetchConst(0xAE); const v = absRead(c, base); c.x = v; c.nz(v); c.edge(); }
 function adcAbsX(c, base) { c.fetchConst(0x7D); c.adc(absXRead(c, base)); c.edge(); }
 function sbcImm(c, v0) { c.fetchConst(0xE9); c.sbc(c.fetchConst(v0)); c.edge(); }
 function incAbsX(c, base) {                    // INC abs,X ($FE): X-indexed, dummy read always
@@ -923,8 +924,179 @@ function updateShrapnelImpl(c) {
   doRts(c, 0x60);                             // $5401
 }
 
+
+function pla(c, dummy) {                         // NMOS 4 访问：opcode、pc+1 dummy、旧 sp dummy、pull
+  c.fetchConst(0x68);
+  { c.readConst(c.pc, dummy); c.read(0x100 | c.sp); c.a = c.pull(); c.nz(c.a); }
+  c.edge();
+}
+function stxAbs(c, base) { c.fetchConst(0x8E); absWrite(c, base, c.x); c.edge(); }
+function styAbs(c, base) { c.fetchConst(0x8C); absWrite(c, base, c.y); c.edge(); }
+function rolA(c, dummy) { c.fetchConst(0x2A); c.readConst(c.pc, dummy); c.a = c.rol(c.a); c.edge(); }
+function eorAbs(c, base) { c.fetchConst(0x4D); { const v = absRead(c, base); c.a ^= v; c.nz(c.a); } c.edge(); }
+function cmpAbsY(c, base) { c.fetchConst(0xD9); c.cmp(c.a, absYRead(c, base)); c.edge(); }
+function adcAbs(c, base) { c.fetchConst(0x6D); c.adc(absRead(c, base)); c.edge(); }
+function adcAbsY(c, base) { c.fetchConst(0x79); c.adc(absYRead(c, base)); c.edge(); }
+function aslAbsX(c, base) {                     // ASL abs,X ($1E) RMW：dummy 页低读+read+writeold+writenew
+  c.fetchConst(0x1E);
+  const elo = c.fetchConst(base & 0xFF), ehi = c.fetchConst(base >> 8);
+  const eb = (ehi << 8) | elo, ea = (eb + c.x) & 0xFFFF;
+  c.read((eb & 0xFF00) | (ea & 0xFF));
+  const v0 = c.read(ea); c.write(ea, v0);
+  const nv = c.asl(v0); c.write(ea, nv);
+  c.edge();
+}
+function decAbs(c, base) {                      // DEC abs ($CE)：read+writeold+writenew
+  c.fetchConst(0xCE);
+  const elo = c.fetchConst(base & 0xFF), ehi = c.fetchConst(base >> 8);
+  const ea = (ehi << 8) | elo;
+  const v0 = c.read(ea); c.write(ea, v0);
+  const v = (v0 - 1) & 0xFF; c.nz(v); c.write(ea, v);
+  c.edge();
+}
+function decZp(c, addr) {                       // DEC zp ($C6)
+  c.fetchConst(0xC6);
+  const ea = c.fetchConst(addr);
+  const v0 = c.read(ea); c.write(ea, v0);
+  const v = (v0 - 1) & 0xFF; c.nz(v); c.write(ea, v);
+  c.edge();
+}
+
+/* $510E-$526C add_shrapnel: allocate N shrapnel fragments of a type at a
+ * column/row position.  Eight PLAs pop the JSR return address (parked in
+ * X/Y and re-PHA'd for the RTS) plus six spawn params; the RNG ($42E4/$42E5)
+ * is stepped per fragment, velocity/color come from the $526C..$52DC tables,
+ * and the x/y offsets get sign-flipped when the rng half-byte lands below
+ * the per-type half threshold.  Slot scan wraps X at $0E and gives up after
+ * $0F misses unless the fragment type is >= 3. */
+function addShrapnelImpl(c) {
+  stxAbs(c, 0x52E3);                            // $510E save x/y
+  styAbs(c, 0x52E4);
+  pla(c, 0xAA); tax(c, 0x68);                    // $5114 ret lo → X
+  pla(c, 0xA8); tay(c, 0x68);                    // $5116 ret hi → Y
+  pla(c, 0x0A); aslA(c, 0x0A); aslA(c, 0x0A); aslA(c, 0x8D); staAbs(c, 0x52EC);  // $5118 yvel bias ×8
+  pla(c, 0x0A); aslA(c, 0x0A); aslA(c, 0x0A); aslA(c, 0x8D); staAbs(c, 0x52EB);  // $511F xvel bias ×8
+  pla(c, 0x8D); staAbs(c, 0x52EA);               // $5126 row
+  pla(c, 0x8D); staAbs(c, 0x52E8);               // $512A col lo
+  pla(c, 0x8D); staAbs(c, 0x52E9);               // $512E col hi
+  pla(c, 0x8D); staAbs(c, 0x52E2);               // $5132 type
+  aslA(c, 0x0A); aslA(c, 0x0A); aslA(c, 0x0A); aslA(c, 0x8D); staAbs(c, 0x52E7); // $5136 type×16
+  tya(c, 0x48); pha(c, 0x8A);                    // $513D re-push ret hi/lo for the RTS
+  txa(c, 0x48); pha(c, 0xA9);
+  ldaImm(c, 0x01); staAbs(c, 0x52E0);            // $5141 pos75 = 1
+  ldaAbs(c, 0x42E5); lsrA(c, 0x29); andImm(c, 0x03);   // $5146 rng 门：0 则强制 $FF
+  const posKeep = c.z === 0;                     // $514C bne Pos
+  branch(c, 0xD0, 0x05, posKeep, 0xA9);
+  if (!posKeep) { ldaImm(c, 0xFF); staAbs(c, 0x52E0); }
+  ldyAbs(c, 0x52E2);                             // $5153 计数 = rng&3 + count_tab[type]
+  ldaAbs(c, 0x42E4); andImm(c, 0x03);
+  adcAbsY(c, 0x52D0);
+  staAbs(c, 0x52E6);
+  ldxAbs(c, 0x52E5);                             // $5161 上次槽位续扫
+
+  createLoop: for (;;) {
+    ldaAbs(c, 0x42E4); adcImm(c, 0x7B); staAbs(c, 0x42E4);   // $5164 rng 步进(进位链跨两条 ADC)
+    ldaAbs(c, 0x42E5); adcImm(c, 0xCF); staAbs(c, 0x42E5);
+    ldaAbs(c, 0x42E4); andImm(c, 0x0F);                      // $5174 形态表索引
+    clc(c, 0x6D); adcAbs(c, 0x52E7);
+    tay(c, 0xB9); ldaAbsY(c, 0x526C);
+    tay(c, 0xA9); ldaImm(c, 0x0F); staZp(c, 0x74);           // $5182 探测预算 15
+    let useSlot = false;
+    slotLoop: for (;;) {                           // $5186 槽循环
+      inx(c, 0xE0); cpxImm(c, 0x0E);
+      const noWrap = c.c === 0;                    // $5189 bcc NoWrap
+      branch(c, 0x90, 0x02, noWrap, 0xA2);
+      if (!noWrap) ldxImm(c, 0x00);
+      ldaAbsX(c, 0x5896); cmpImm(c, 0x03);         // $518D 空槽?
+      const free = c.c === 0;
+      branch(c, 0x90, 0x0B, free, 0xC6);
+      if (free) { useSlot = true; break; }
+      decZp(c, 0x74);                              // $5194 预算耗尽?
+      const retry = c.z === 0;                     // bne Loop(z=0=预算未耗尽)
+      branch(c, 0xD0, 0xEE, retry, 0xC0);
+      if (retry) continue;
+      cpyImm(c, 0x03);                             // $5198 形态<3 才放弃
+      const keep = c.c === 1;
+      branch(c, 0xB0, 0x03, keep, 0x4C);
+      if (keep) { useSlot = true; break; }
+      jmpAbs(c, 0x525A);                           // $519C 放弃本颗粒 → Next
+      break;
+    }
+    if (useSlot) {
+      tya(c, 0x9D); staAbsX(c, 0x5896);            // $519F 占槽(形态=status)
+      tay(c, 0xAD);
+      ldaAbs(c, 0x42E5); andAbsY(c, 0x52D5); staAbsX(c, 0x586C);   // $51A4 xvel
+      ldaAbs(c, 0x42E5); rolA(c, 0xAD);            // $51AD 用 ROL 借位7到 C
+      ldaAbs(c, 0x42E4); rorA(c, 0x6A); rorA(c, 0x6A); rorA(c, 0x6A); rorA(c, 0x39);
+      andAbsY(c, 0x52D5); staAbsX(c, 0x5888);      // $51B8 yvel
+      ldaAbs(c, 0x52E2); cmpImm(c, 0x03);          // $51BE 炮型 → 速度×2
+      const dbl = c.c === 1;
+      branch(c, 0x90, 0x06, !dbl, 0x1E);
+      if (dbl) { aslAbsX(c, 0x5888); aslAbsX(c, 0x586C); }
+      ldaAbs(c, 0x52E9); staAbsX(c, 0x585E);       // $51CB xhi = col hi
+      ldaAbs(c, 0x42E4); eorAbs(c, 0x42E5); pha(c, 0xAC);   // $51D1 rng 混存栈
+      ldyAbs(c, 0x52E2); andAbsY(c, 0x52C6); cmpAbsY(c, 0x52CB);  // $51DB x 半区判定
+      const dontNeg = c.c === 1;
+      branch(c, 0xB0, 0x0C, dontNeg, 0x48);
+      if (!dontNeg) {
+        pha(c, 0xBD);                              // $51E3 取负(用 CMP 留下的 C=0)
+        ldaAbsX(c, 0x586C); eorImm(c, 0xFF); adcImm(c, 0x01); staAbsX(c, 0x586C);
+        pla(c, 0x18);
+      }
+      clc(c, 0x6D); adcAbs(c, 0x52E8);             // $51EF x = 混值&mask + col lo
+      jmpAbs(c, 0x51FB);
+      for (;;) {                                   // $51FB 除 7 化 tile 余数
+        cmpImm(c, 0x07);
+        const sub = c.c === 1;                     // bcs 用 CMP 留下的 C=1
+        branch(c, 0xB0, 0xF7, sub, 0x0A);
+        if (!sub) break;
+        sbcImm(c, 0x07); incAbsX(c, 0x585E);
+      }
+      aslA(c, 0x0A); aslA(c, 0x0A); aslA(c, 0x9D); staAbsX(c, 0x5850);  // $51FF ×8
+      pla(c, 0x4A);                                // $5205 y 半区(混值>>4)
+      lsrA(c, 0x4A); lsrA(c, 0x4A); lsrA(c, 0x4A); lsrA(c, 0x39);
+      andAbsY(c, 0x52BC); cpyImm(c, 0x04);
+      const negY = c.z === 1;                      // $520F beq NegY($5216=取负块本体)
+      branch(c, 0xF0, 0x05, negY, 0xD9);
+      let doNeg = negY;                            // NegY 命中→取负；未命中走 fallthrough
+      if (!negY) {
+        cmpAbsY(c, 0x52C1);
+        const posY = c.c === 1;                    // $5214 bcs PosY(跳过取负直达 $5222)
+        branch(c, 0xB0, 0x0C, posY, 0x48);
+        doNeg = !posY;
+      }
+      if (doNeg) {
+        pha(c, 0xBD);                              // $5216 yvel 取负
+        ldaAbsX(c, 0x5888); eorImm(c, 0xFF); adcImm(c, 0x01); staAbsX(c, 0x5888);
+        pla(c, 0x18);
+      }
+      clc(c, 0x6D); adcAbs(c, 0x52EA); staAbsX(c, 0x587A);   // $5222 y = +row
+      ldaAbs(c, 0x52EB); clc(c, 0x7D); adcAbsX(c, 0x586C); staAbsX(c, 0x586C);  // $5229 偏置
+      ldaAbs(c, 0x52EC); clc(c, 0x7D); adcAbsX(c, 0x5888); staAbsX(c, 0x5888);
+      ldaAbs(c, 0x52E0);                           // $523D 颜色：0 则沿用
+      const reuse = c.z === 1;                     // beq ReUseColor
+      branch(c, 0xF0, 0x12, reuse, 0xCE);
+      if (!reuse) {
+        decAbs(c, 0x52E0);
+        ldaAbs(c, 0x42E4); eorAbs(c, 0x42E5); andImm(c, 0x03);
+        tay(c, 0xB9); ldaAbsY(c, 0x52DC); staAbs(c, 0x52E1);
+      }
+      ldaAbs(c, 0x52E1); staAbsX(c, 0x58A4);       // $5254 写色
+    }
+    decAbs(c, 0x52E6);                             // $525A 颗粒计数--
+    const done = c.z === 1;                        // beq Done
+    branch(c, 0xF0, 0x03, done, 0x4C);
+    if (done) break;
+    jmpAbs(c, 0x5164);                             // $525F 下一颗粒
+  }
+  stxAbs(c, 0x52E5);                               // $5262 记录续扫槽 + 还原 X/Y
+  ldxAbs(c, 0x52E3);
+  ldyAbs(c, 0x52E4);
+  doRts(c, 0x60);                                  // $526B
+}
+
 const routines = [
-  { name: "add_shrapnel", entry: 0x510e, spans: [[0x510e, 0x526c]],
+  { name: "add_shrapnel", entry: 0x510e, spans: [[0x510e, 0x526c]], impl: addShrapnelImpl,
     doc: "Allocate shrapnel fragments with velocity/color from a type." },
   { name: "update_shrapnel", entry: 0x52ee, spans: [[0x52ee, 0x5420]], impl: updateShrapnelImpl,
     doc: "Move/erase shrapnel, test ground and entity collisions." },
