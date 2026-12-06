@@ -1152,3 +1152,27 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   ②SUSPECT 解冻（80 硬入口/64 island/35 别名/19 形态/16 先验——需 predprobe 运行时取证或邻账缩界，下批做单因缺路窗）。
 - sabotage 支线：27/49；score.js 现导出 doDrawScoreImpl/jsrPush、sound.js 导出 drawGunBaseImpl（跨域内联复用，init_game 先例）。
 - 武器线：round1+round2 实战带 w3watch 复扫中（l4r2 未完），槽写谱=slot6 特效+既有槽状态机，无 item 槽生成；l4r2 绿后即终判入 evidence/weapon_findings_3.md。
+
+### 队列快照（2026-12-06 15:10）
+- 已推：4aabb09(weapon_findings_3 武器线负结论关闭)→725762d(sabotage main_loop 28/49)→
+  8936010(warm_init 29/49)→d445d6f(a2_xcheck --fetch-check + score.js 潜在错误字面量修复)→
+  6ed6642(erase_and_start 30/49)。
+- **sabotage 手写新纪律**：fetchConst(v) 不校验内存字节、差分比较域不含 dataBus——漏指令/错
+  opcode 字面量全静默（实锤两案：warm_init 首版漏 cmpAbs×2 致 pc 漂移 +47962cyc 全帧 diff；
+  已入库 score.js reduce_score 把 $5BF4/$5BFD 的 ED 写成 6D，行为侥幸对但字节流错）。
+  现验收标准动作=闸门带 `--fetch-check`（字节基准取 gen 注释流，Sabotage 有 fill_holes
+  自搬码、原始镜像不可用）。**手写 impl 禁止内联跨多层 span 壳**（内联壳若自身再外跳，
+  RTS 续体回不到 impl）；impl 不得跨帧长循环（makeImpl 无 blockStop 检查点，tape poke 注入
+  会被推迟→全帧 diff；warm_init 的 1.2s DEX/BNE 等待环即因此留编译桩）。
+- sabotage 剩 19 span：大头是实体域（update_paras/shells/fliers/bombs/shrapnel、add_shrapnel、
+  try_drop_para、test_shrp/flier、check_sabotage、late_entry、draw_para 族、erase_draw_flier、
+  try_create_flier、warm_init_key_loop、do_updates）；do_updates 四外跳 jsr 同上述内联限制，
+  只能做头尾段或保持 span 壳。
+- DD2：判据 498 不变。Russell round3：l6(landedAt 8897,$422=5)/l8(landedAt 9642,$422=7,mode 门加
+  0xb) 各 100k 帧带已写盘、5 deaths+resets 入带；xcheck l4 跑到 66k+，l6/l8 xcheck 排队。
+  他完成后自行 machine_xcheck 全长+hotmap 对比+l5play_findings.md+commit；届时主会话跑
+  final_debt.js --hist-dir /tmp/v60 --hist-dir /tmp/v60/sweep 复算热化（hm 新 bin 在 /tmp/v60/l5play/，
+  记得并入 glob）。
+- **Faraday**（01a24bd4-3008-7962-9d1b-0bbeb239f1a3）= b129 解冻批产料：35 B 路 win-only 别名窗
+  （照 b126e PR5C 邻账 phys 实证路径逐窗终判）+19 D 路形态窗；零仓库写入，产料在
+  /tmp/v60/b129_material/；完成后主会话六路复核（跑 /tmp/v60/b127_audit/ 改路径）才划账。
