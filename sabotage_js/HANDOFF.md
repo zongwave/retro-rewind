@@ -4,7 +4,9 @@
 
 - Repo: `/home/ft/wzong/workspace/src/games`
 - Remote: `git@github.com:zongwave/retro-rewind.git` (`main`)
-- Latest Sabotage commit: `6441a34` — `make_sounds` hand-written (13/49); `do_draw_score` hand-written (14/49), 20k-frame zero-diff.
+- Latest Sabotage commit: `3b49e55` — browser high-score persistence
+  (`localStorage`, refresh/reset safe); previous `57db863` page CSS fix;
+  `do_draw_score` hand-written (14/49), 20k-frame zero-diff.
 - Earlier: `8c0f293` — B6 (47-routine idiom layer, 20k-frame zero-diff).
 - B7 (data extraction) and B8 (browser runtime + playable page) are implemented and verified.
 - B9 docs/screenshots: `README.md`, `docs/gameplay.png`, root
