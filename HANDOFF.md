@@ -1314,3 +1314,14 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   $b11f-$b126+log$add4-$af86 指针表带静态批（复用 /tmp/v60/b129_audit/ 管线）③TBL-B1A5 小表随批。
 - b132 前置（l10/l12 带合入，commit c910286）：ledger_hist_scan 40-bin 复扫 hot_rows=0（812 行台账零证伪）；
   final_debt 40-bin=**473 不变**——239 新热址全落已证块，Rawls coverage=100% 断言经终局判据独立吻合。
+
+## 2026-12-12 b131 静态批入账（判据 473→449）+ b132 前置勘正
+- 产料=Sartre sub-agent（/tmp/v60/b131_material，run_all 9 步 rc=0，含新增复账硬闸 recheck_b129c_b131.js）；
+  主会话六路独立复核（/tmp/v60/b131_audit/audit_main_b131.js + 独立路A python）**全绿**。
+- 14 窗/24 块/210B；HOLD 19 项逐窗注明缺路（C 硬入口 3/D 缺一路 6/形态越权 6/MICRO 4/W2 前提 1）不划。
+- **勘正（重要，防重蹈）**：①队列项"W2 log$add4-$af86 指针表带"前提证伪——带内非连续、混热码，
+  b128 避让丢块 12 块实散在 4e8e/5328/6052/6a04/768e/7690/eff6/f0d2/1556b/1ba57/1d640/1f29c，
+  其中 **1d640=bank3 冷岛 $d640**（见 /tmp/v60/b131_bank3_notes.md，勿再扫）。
+  ②b129 §0bis"68 窗→58 吸收"不实：实为 flagged=84→stillhard=15 窗 120 处；本批 14 窗经断言不在其列。
+  ③15 stillhard 窗中 12 窗已 C+D 双闸剔批（md §0bis 逐窗理由），3 窗在 HOLD——**下批勿当新料重挖**。
+- 剩余 449=SUSPECT 226+MICRO 165+BAN 37+DROP 7+lost 12+杂 2（约值，四象限以 ledger_audit 为准）。
