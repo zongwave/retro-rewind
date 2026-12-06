@@ -67,9 +67,9 @@
 | `$6928` | `$69D6` | bomb | `try_drop_bomb` | JS | Pick a bomber lane and drop a bomb if conditions allow (hand-written JS). |
 | `$69D6` | `$6A87` | bomb | `update_bombs` | span | Move bombs, erase old sprites, detect ground/gun impact. |
 | `$6A87` | `$6B1D` | bomb | `draw_bomb` | span | XOR draw bomb bitmap and test shell collisions. |
-| `$6B1D` | `$6B2F` | bomb | `bomb_shot_fx` | span | Bomb destruction shrapnel, sound and score. |
+| `$6B1D` | `$6B2F` | bomb | `bomb_shot_fx` | JS | Bomb destruction shrapnel, sound and score (hand-written JS). |
 | `$6B2F` | `$6B49` | bomb | `add_bomb_shrapnel` | JS | Spawn bomb debris at the bomb position (hand-written JS). |
-| `$6C06` | `$6C31` | sound | `explode_gun` | span | Reset gun angle, erase base once, spawn explosion shrapnel. |
+| `$6C06` | `$6C31` | sound | `explode_gun` | JS | Reset gun angle, erase base once, spawn explosion shrapnel (hand-written JS). |
 | `$6C31` | `$6C5B` | sound | `draw_gun_base` | JS | XOR the static gun-base bitmap (hand-written JS). |
 | `$6C5C` | `$6CD5` | sound | `make_sounds` | JS | Advance sound event and toggle speaker with per-event delay (hand-written JS). |
 | `$6D8C` | `$7131` | text | `print_title` | span | Clear the text page and print title, score, high score and instructions. |
@@ -4597,7 +4597,7 @@ DrawBomb_Return:
 $6B1C  60        RTS              ; 返回
 
 ; ── $6B1D  bomb_shot_fx  [bomb] ──
-; Bomb destruction shrapnel, sound and score.
+; Bomb destruction shrapnel, sound and score (hand-written JS).
 
 bomb_shot_fx:
 $6B1D  20 2F 6B  JSR $6B2F        ; 调用 add_bomb_shrapnel
@@ -4686,7 +4686,7 @@ $6BF6  80 8E 80 9F 80 9F 80 8E  .byte $80,$8E,$80,$9F,$80,$9F,$80,$8E
 $6BFE  80 9C 80 BE 80 BE 80 9C  .byte $80,$9C,$80,$BE,$80,$BE,$80,$9C
 
 ; ── $6C06  explode_gun  [sound] ──
-; Reset gun angle, erase base once, spawn explosion shrapnel.
+; Reset gun angle, erase base once, spawn explosion shrapnel (hand-written JS).
 
 explode_gun:
 $6C06  A2 00     LDX #$00         ; X ← #$00

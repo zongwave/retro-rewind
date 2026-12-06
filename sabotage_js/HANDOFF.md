@@ -4,10 +4,9 @@
 
 - Repo: `/home/ft/wzong/workspace/src/games`
 - Remote: `git@github.com:zongwave/retro-rewind.git` (`main`)
-- Latest Sabotage commit: `febc41e` — `test_bomb_shot` / `check_fall_hit`
-  hand-written (19/49).
-  Working tree now also has `test_para_shot` (20/49) verified
-  (20k + five injection bands, 0 mismatch), pending commit.
+- Latest Sabotage commit: `fd2bc0e` — `test_para_shot` hand-written (20/49).
+  Working tree now also has `bomb_shot_fx` and `explode_gun` (22/49)
+  verified (20k, 0 mismatch), pending commit.
 - Earlier: `8c0f293` — B6 (47-routine idiom layer, 20k-frame zero-diff).
 - B7 (data extraction) and B8 (browser runtime + playable page) are implemented and verified.
 - B9 docs/screenshots: `README.md`, `docs/gameplay.png`, root
@@ -48,6 +47,22 @@
   - `check_idiom_coverage.js` → 49 routines / 49 spans / 96 targets.
 - `docs/ROUTINES.md` and `docs/DISASSEMBLY.md` regenerated; `test_para_shot`
   now shows `JS`.
+
+## 2026-12-06 bomb_shot_fx + explode_gun hand-written (22/49)
+
+- `bomb_shot_fx` (`$6B1D-$6B2F`): hand-written JSR into
+  `add_bomb_shrapnel`; the explosion sound and `increase_score` tail run in
+  the compiled continuation after the call returns.
+- `explode_gun` (`$6C06-$6C31`): hand-written gun-angle reset plus JSR into
+  `redraw_gun`; the one-time base erase and six-argument shrapnel burst run
+  in the compiled continuation.
+- Both reproduce the exact JSR stack pushes, dummy stack reads and operand
+  fetches.
+- Regression:
+  - 20,000-frame fuzz tape, `--compiled --idiom`: **0 mismatch**.
+  - `check_idiom_coverage.js` → 49 routines / 49 spans / 96 targets.
+- `docs/ROUTINES.md` and `docs/DISASSEMBLY.md` regenerated; both routines now
+  show `JS`.
 
 ## 2026-12-06 try_drop_bomb hand-written (17/49)
 

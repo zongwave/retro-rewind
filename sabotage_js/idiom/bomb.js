@@ -2,6 +2,22 @@
 const { makeShell, makeImpl, doRts, branch, absRead, absDec, absXRead, absXWrite, absYRead, makeDomain } = require("./shell.js");
 
 
+/* $6B1D-$6B2F: spawn bomb debris, set the explosion sound and tail into the
+ * score routine.  The JSR leaves the post-call tail to the compiled map. */
+function bombShotFxImpl(c) {
+  c.fetchConst(0x20);                       // jsr add_bomb_shrapnel
+  {
+    const slo = c.fetchConst(0x2F);
+    c.read(0x100 | c.sp);
+    const sr = c.pc;
+    c.push(sr >> 8); c.push(sr & 0xFF);
+    const shi = c.readConst(c.pc, 0x6B);
+    c.pc = (shi << 8) | slo;
+  }
+  c.edge();
+}
+
+
 /* $6B2F-$6B49: push type 3, bomb x (hi/lo+3) and y plus two zero bytes, then
  * tail into AddShrapnel.  Hand-written semantic version: same stack/bus
  * accesses and cycle count as the original instruction stream. */
@@ -364,8 +380,8 @@ const routines = [
     doc: "Move bombs, erase old sprites, detect ground/gun impact." },
   { name: "draw_bomb", entry: 0x6a87, spans: [[0x6a87, 0x6b1d]],
     doc: "XOR draw bomb bitmap and test shell collisions." },
-  { name: "bomb_shot_fx", entry: 0x6b1d, spans: [[0x6b1d, 0x6b2f]],
-    doc: "Bomb destruction shrapnel, sound and score." },
+  { name: "bomb_shot_fx", entry: 0x6b1d, spans: [[0x6b1d, 0x6b2f]], impl: bombShotFxImpl,
+    doc: "Bomb destruction shrapnel, sound and score (hand-written JS)." },
   { name: "add_bomb_shrapnel", entry: 0x6b2f, spans: [[0x6b2f, 0x6b49]], impl: addBombShrapnelImpl,
     doc: "Spawn bomb debris at the bomb position (hand-written JS)." },
 ];

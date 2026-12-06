@@ -2,6 +2,31 @@
 const { makeShell, makeImpl, doRts, branch, zpRead, zpWrite, absRead, absWrite, absInc, absXRead, indYRead, indYWrite, makeDomain } = require("./shell.js");
 
 
+/* $6C06-$6C31: reset the gun angle and redraw the gun.  The JSR leaves the
+ * one-time base erase and shrapnel burst to the compiled continuation. */
+function explodeGunImpl(c) {
+  c.fetchConst(0xA2);                       // ldx #$00
+  { const v = c.fetchConst(0x00); c.x = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x8E);                       // stx $42EA
+  {
+    const elo = c.fetchConst(0xEA), ehi = c.fetchConst(0x42);
+    c.write((ehi << 8) | elo, c.x);
+  }
+  c.edge();
+  c.fetchConst(0x20);                       // jsr redraw_gun
+  {
+    const slo = c.fetchConst(0x24);
+    c.read(0x100 | c.sp);
+    const sr = c.pc;
+    c.push(sr >> 8); c.push(sr & 0xFF);
+    const shi = c.readConst(c.pc, 0x46);
+    c.pc = (shi << 8) | slo;
+  }
+  c.edge();
+}
+
+
 /* $6C31-$6C5B: XOR the six-row gun-base bitmap.  Hand-written semantic
  * version: same bus accesses and cycle count as the original loop. */
 function drawGunBaseImpl(c) {
@@ -310,8 +335,8 @@ function makeSoundsImpl(c) {
 }
 
 const routines = [
-  { name: "explode_gun", entry: 0x6c06, spans: [[0x6c06, 0x6c31]],
-    doc: "Reset gun angle, erase base once, spawn explosion shrapnel." },
+  { name: "explode_gun", entry: 0x6c06, spans: [[0x6c06, 0x6c31]], impl: explodeGunImpl,
+    doc: "Reset gun angle, erase base once, spawn explosion shrapnel (hand-written JS)." },
   { name: "draw_gun_base", entry: 0x6c31, spans: [[0x6c31, 0x6c5b]], impl: drawGunBaseImpl,
     doc: "XOR the static gun-base bitmap (hand-written JS)." },
   { name: "make_sounds", entry: 0x6c5c, spans: [[0x6c5c, 0x6cd5]], impl: makeSoundsImpl,
