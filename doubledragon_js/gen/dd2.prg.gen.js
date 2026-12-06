@@ -141525,6 +141525,951 @@ M[102730]=function E914A(c){
   c.edge();
 };
 
+// — E914B @$914B (phys $1914B) — A2 00 LDX #$00
+M[102731]=function E914B(c){
+  c.fetchConst(0xA2);
+  { const v=c.fetchConst(0x0); c.x=v; c.nz(v); }
+  c.edge();
+};
+
+// — E914D @$914D (phys $1914D) — 20 39 90 JSR $9039
+M[102733]=function E914D(c){
+  c.fetchConst(0x20);
+  { const slo=c.fetchConst(0x39); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0x90); c.pc=(shi<<8)|slo; }
+  c.edge();
+};
+
+// — E9150 @$9150 (phys $19150) — 20 4E 90 JSR $904E
+M[102736]=function E9150(c){
+  c.fetchConst(0x20);
+  { const slo=c.fetchConst(0x4E); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0x90); c.pc=(shi<<8)|slo; }
+  c.edge();
+};
+
+// — E9153 @$9153 (phys $19153) — 20 DF 8F JSR $8FDF
+M[102739]=function E9153(c){
+  c.fetchConst(0x20);
+  { const slo=c.fetchConst(0xDF); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0x8F); c.pc=(shi<<8)|slo; }
+  c.edge();
+};
+
+// — E9156 @$9156 (phys $19156) — A9 0E LDA #$0E
+M[102742]=function E9156(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0xE); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E9158 @$9158 (phys $19158) — 8D 26 04 STA $0426
+M[102744]=function E9158(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0x26), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E915B @$915B (phys $1915B) — A5 34 LDA $34
+M[102747]=function E915B(c){
+  c.fetchConst(0xA5);
+  { const ea=c.fetchConst(0x34);const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E915D @$915D (phys $1915D) — 29 DF AND #$DF
+M[102749]=function E915D(c){
+  c.fetchConst(0x29);
+  { const v=c.fetchConst(0xDF); c.a&=v; c.nz(c.a); }
+  c.edge();
+};
+
+// — E915F @$915F (phys $1915F) — 85 34 STA $34
+M[102751]=function E915F(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x34); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E9161 @$9161 (phys $19161) — 20 50 94 JSR $9450
+M[102753]=function E9161(c){
+  c.fetchConst(0x20);
+  { const slo=c.fetchConst(0x50); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0x94); c.pc=(shi<<8)|slo; }
+  c.edge();
+};
+
+// — E9164 @$9164 (phys $19164) — 20 FD FE JSR $FEFD
+M[102756]=function E9164(c){
+  c.fetchConst(0x20);
+  { const slo=c.fetchConst(0xFD); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0xFE); c.pc=(shi<<8)|slo; }
+  c.edge();
+};
+
+// — E9167 @$9167 (phys $19167) — 60 RTS 
+M[102759]=function E9167(c){
+  c.fetchConst(0x60);
+  { c.readConst(c.pc,0xA5); c.read(0x100|c.sp); const lo=c.pull(),hi=c.pull(); c.pc=((hi<<8)|lo); c.read(c.pc); c.pc=(c.pc+1)&0xFFFF; }
+  c.edge();
+};
+
+// — E9168 @$9168 (phys $19168) — A5 35 LDA $35
+M[102760]=function E9168(c){
+  c.fetchConst(0xA5);
+  { const ea=c.fetchConst(0x35);const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E916A @$916A (phys $1916A) — 09 01 ORA #$01
+M[102762]=function E916A(c){
+  c.fetchConst(0x9);
+  { const v=c.fetchConst(0x1); c.a|=v; c.nz(c.a); }
+  c.edge();
+};
+
+// — E916C @$916C (phys $1916C) — 85 35 STA $35
+M[102764]=function E916C(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x35); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E916E @$916E (phys $1916E) — 60 RTS 
+M[102766]=function E916E(c){
+  c.fetchConst(0x60);
+  { c.readConst(c.pc,0xA9); c.read(0x100|c.sp); const lo=c.pull(),hi=c.pull(); c.pc=((hi<<8)|lo); c.read(c.pc); c.pc=(c.pc+1)&0xFFFF; }
+  c.edge();
+};
+
+// — E916F @$916F (phys $1916F) — A9 00 LDA #$00
+M[102767]=function E916F(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0x0); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E9171 @$9171 (phys $19171) — 85 F2 STA $F2
+M[102769]=function E9171(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0xF2); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E9173 @$9173 (phys $19173) — 85 F5 STA $F5
+M[102771]=function E9173(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0xF5); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E9175 @$9175 (phys $19175) — 85 F6 STA $F6
+M[102773]=function E9175(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0xF6); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E9177 @$9177 (phys $19177) — 20 31 CF JSR $CF31
+M[102775]=function E9177(c){
+  c.fetchConst(0x20);
+  { const slo=c.fetchConst(0x31); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0xCF); c.pc=(shi<<8)|slo; }
+  c.edge();
+};
+
+// — E917A @$917A (phys $1917A) — A9 3D LDA #$3D
+M[102778]=function E917A(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0x3D); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E917C @$917C (phys $1917C) — 20 20 FC JSR $FC20
+M[102780]=function E917C(c){
+  c.fetchConst(0x20);
+  { const slo=c.fetchConst(0x20); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0xFC); c.pc=(shi<<8)|slo; }
+  c.edge();
+};
+
+// — E917F @$917F (phys $1917F) — A9 09 LDA #$09
+M[102783]=function E917F(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0x9); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E9181 @$9181 (phys $19181) — 8D 90 04 STA $0490
+M[102785]=function E9181(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0x90), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E9184 @$9184 (phys $19184) — A9 5A LDA #$5A
+M[102788]=function E9184(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0x5A); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E9186 @$9186 (phys $19186) — 8D 99 04 STA $0499
+M[102790]=function E9186(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0x99), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E9189 @$9189 (phys $19189) — 20 FD FE JSR $FEFD
+M[102793]=function E9189(c){
+  c.fetchConst(0x20);
+  { const slo=c.fetchConst(0xFD); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0xFE); c.pc=(shi<<8)|slo; }
+  c.edge();
+};
+
+// — E918C @$918C (phys $1918C) — A9 81 LDA #$81
+M[102796]=function E918C(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0x81); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E918E @$918E (phys $1918E) — 85 F3 STA $F3
+M[102798]=function E918E(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0xF3); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E9190 @$9190 (phys $19190) — 60 RTS 
+M[102800]=function E9190(c){
+  c.fetchConst(0x60);
+  { c.readConst(c.pc,0xA9); c.read(0x100|c.sp); const lo=c.pull(),hi=c.pull(); c.pc=((hi<<8)|lo); c.read(c.pc); c.pc=(c.pc+1)&0xFFFF; }
+  c.edge();
+};
+
+// — E9191 @$9191 (phys $19191) — A9 00 LDA #$00
+M[102801]=function E9191(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0x0); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E9193 @$9193 (phys $19193) — 85 F5 STA $F5
+M[102803]=function E9193(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0xF5); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E9195 @$9195 (phys $19195) — 20 83 CF JSR $CF83
+M[102805]=function E9195(c){
+  c.fetchConst(0x20);
+  { const slo=c.fetchConst(0x83); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0xCF); c.pc=(shi<<8)|slo; }
+  c.edge();
+};
+
+// — E9198 @$9198 (phys $19198) — 60 RTS 
+M[102808]=function E9198(c){
+  c.fetchConst(0x60);
+  { c.readConst(c.pc,0xA9); c.read(0x100|c.sp); const lo=c.pull(),hi=c.pull(); c.pc=((hi<<8)|lo); c.read(c.pc); c.pc=(c.pc+1)&0xFFFF; }
+  c.edge();
+};
+
+// — E9199 @$9199 (phys $19199) — A9 00 LDA #$00
+M[102809]=function E9199(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0x0); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E919B @$919B (phys $1919B) — 85 F5 STA $F5
+M[102811]=function E919B(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0xF5); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E919D @$919D (phys $1919D) — A5 34 LDA $34
+M[102813]=function E919D(c){
+  c.fetchConst(0xA5);
+  { const ea=c.fetchConst(0x34);const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E919F @$919F (phys $1919F) — 09 08 ORA #$08
+M[102815]=function E919F(c){
+  c.fetchConst(0x9);
+  { const v=c.fetchConst(0x8); c.a|=v; c.nz(c.a); }
+  c.edge();
+};
+
+// — E91A1 @$91A1 (phys $191A1) — 85 34 STA $34
+M[102817]=function E91A1(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x34); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E91A3 @$91A3 (phys $191A3) — 20 BB CF JSR $CFBB
+M[102819]=function E91A3(c){
+  c.fetchConst(0x20);
+  { const slo=c.fetchConst(0xBB); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0xCF); c.pc=(shi<<8)|slo; }
+  c.edge();
+};
+
+// — E91A6 @$91A6 (phys $191A6) — 60 RTS 
+M[102822]=function E91A6(c){
+  c.fetchConst(0x60);
+  { c.readConst(c.pc,0xA9); c.read(0x100|c.sp); const lo=c.pull(),hi=c.pull(); c.pc=((hi<<8)|lo); c.read(c.pc); c.pc=(c.pc+1)&0xFFFF; }
+  c.edge();
+};
+
+// — E91A7 @$91A7 (phys $191A7) — A9 1D LDA #$1D
+M[102823]=function E91A7(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0x1D); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E91A9 @$91A9 (phys $191A9) — 8D 43 06 STA $0643
+M[102825]=function E91A9(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0x43), ehi=c.fetchConst(0x6); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E91AC @$91AC (phys $191AC) — A9 00 LDA #$00
+M[102828]=function E91AC(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0x0); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E91AE @$91AE (phys $191AE) — 8D 65 06 STA $0665
+M[102830]=function E91AE(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0x65), ehi=c.fetchConst(0x6); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E91B1 @$91B1 (phys $191B1) — 8D 66 06 STA $0666
+M[102833]=function E91B1(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0x66), ehi=c.fetchConst(0x6); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E91B4 @$91B4 (phys $191B4) — 8D 68 06 STA $0668
+M[102836]=function E91B4(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0x68), ehi=c.fetchConst(0x6); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E91B7 @$91B7 (phys $191B7) — 8D 69 06 STA $0669
+M[102839]=function E91B7(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0x69), ehi=c.fetchConst(0x6); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E91BA @$91BA (phys $191BA) — 85 F5 STA $F5
+M[102842]=function E91BA(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0xF5); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E91BC @$91BC (phys $191BC) — 85 F6 STA $F6
+M[102844]=function E91BC(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0xF6); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E91BE @$91BE (phys $191BE) — 8D A5 04 STA $04A5
+M[102846]=function E91BE(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0xA5), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E91C1 @$91C1 (phys $191C1) — 85 F2 STA $F2
+M[102849]=function E91C1(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0xF2); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E91C3 @$91C3 (phys $191C3) — A9 80 LDA #$80
+M[102851]=function E91C3(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0x80); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E91C5 @$91C5 (phys $191C5) — 8D 64 06 STA $0664
+M[102853]=function E91C5(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0x64), ehi=c.fetchConst(0x6); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E91C8 @$91C8 (phys $191C8) — 8D 67 06 STA $0667
+M[102856]=function E91C8(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0x67), ehi=c.fetchConst(0x6); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E91CB @$91CB (phys $191CB) — A9 82 LDA #$82
+M[102859]=function E91CB(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0x82); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E91CD @$91CD (phys $191CD) — 85 F3 STA $F3
+M[102861]=function E91CD(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0xF3); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E91CF @$91CF (phys $191CF) — 60 RTS 
+M[102863]=function E91CF(c){
+  c.fetchConst(0x60);
+  { c.readConst(c.pc,0xA9); c.read(0x100|c.sp); const lo=c.pull(),hi=c.pull(); c.pc=((hi<<8)|lo); c.read(c.pc); c.pc=(c.pc+1)&0xFFFF; }
+  c.edge();
+};
+
+// — E91D0 @$91D0 (phys $191D0) — A9 00 LDA #$00
+M[102864]=function E91D0(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0x0); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E91D2 @$91D2 (phys $191D2) — 8D A5 04 STA $04A5
+M[102866]=function E91D2(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0xA5), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E91D5 @$91D5 (phys $191D5) — A9 17 LDA #$17
+M[102869]=function E91D5(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0x17); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E91D7 @$91D7 (phys $191D7) — 8D 43 06 STA $0643
+M[102871]=function E91D7(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0x43), ehi=c.fetchConst(0x6); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E91DA @$91DA (phys $191DA) — A9 3D LDA #$3D
+M[102874]=function E91DA(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0x3D); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E91DC @$91DC (phys $191DC) — 20 20 FC JSR $FC20
+M[102876]=function E91DC(c){
+  c.fetchConst(0x20);
+  { const slo=c.fetchConst(0x20); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0xFC); c.pc=(shi<<8)|slo; }
+  c.edge();
+};
+
+// — E91DF @$91DF (phys $191DF) — 60 RTS 
+M[102879]=function E91DF(c){
+  c.fetchConst(0x60);
+  { c.readConst(c.pc,0xA9); c.read(0x100|c.sp); const lo=c.pull(),hi=c.pull(); c.pc=((hi<<8)|lo); c.read(c.pc); c.pc=(c.pc+1)&0xFFFF; }
+  c.edge();
+};
+
+// — E91E0 @$91E0 (phys $191E0) — A9 08 LDA #$08
+M[102880]=function E91E0(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0x8); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E91E2 @$91E2 (phys $191E2) — 20 20 FC JSR $FC20
+M[102882]=function E91E2(c){
+  c.fetchConst(0x20);
+  { const slo=c.fetchConst(0x20); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0xFC); c.pc=(shi<<8)|slo; }
+  c.edge();
+};
+
+// — E91E5 @$91E5 (phys $191E5) — 60 RTS 
+M[102885]=function E91E5(c){
+  c.fetchConst(0x60);
+  { c.readConst(c.pc,0xA9); c.read(0x100|c.sp); const lo=c.pull(),hi=c.pull(); c.pc=((hi<<8)|lo); c.read(c.pc); c.pc=(c.pc+1)&0xFFFF; }
+  c.edge();
+};
+
+// — E91E6 @$91E6 (phys $191E6) — A9 03 LDA #$03
+M[102886]=function E91E6(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0x3); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E91E8 @$91E8 (phys $191E8) — 8D 5F 06 STA $065F
+M[102888]=function E91E8(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0x5F), ehi=c.fetchConst(0x6); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E91EB @$91EB (phys $191EB) — 60 RTS 
+M[102891]=function E91EB(c){
+  c.fetchConst(0x60);
+  { c.readConst(c.pc,0xA9); c.read(0x100|c.sp); const lo=c.pull(),hi=c.pull(); c.pc=((hi<<8)|lo); c.read(c.pc); c.pc=(c.pc+1)&0xFFFF; }
+  c.edge();
+};
+
+// — E91EC @$91EC (phys $191EC) — A9 01 LDA #$01
+M[102892]=function E91EC(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0x1); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E91EE @$91EE (phys $191EE) — 8D 5F 06 STA $065F
+M[102894]=function E91EE(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0x5F), ehi=c.fetchConst(0x6); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E91F1 @$91F1 (phys $191F1) — 60 RTS 
+M[102897]=function E91F1(c){
+  c.fetchConst(0x60);
+  { c.readConst(c.pc,0xA9); c.read(0x100|c.sp); const lo=c.pull(),hi=c.pull(); c.pc=((hi<<8)|lo); c.read(c.pc); c.pc=(c.pc+1)&0xFFFF; }
+  c.edge();
+};
+
+// — E91F2 @$91F2 (phys $191F2) — A9 40 LDA #$40
+M[102898]=function E91F2(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0x40); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E91F4 @$91F4 (phys $191F4) — 20 20 FC JSR $FC20
+M[102900]=function E91F4(c){
+  c.fetchConst(0x20);
+  { const slo=c.fetchConst(0x20); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0xFC); c.pc=(shi<<8)|slo; }
+  c.edge();
+};
+
+// — E91F7 @$91F7 (phys $191F7) — A9 00 LDA #$00
+M[102903]=function E91F7(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0x0); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E91F9 @$91F9 (phys $191F9) — 85 F5 STA $F5
+M[102905]=function E91F9(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0xF5); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E91FB @$91FB (phys $191FB) — 85 F6 STA $F6
+M[102907]=function E91FB(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0xF6); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E91FD @$91FD (phys $191FD) — 20 31 CF JSR $CF31
+M[102909]=function E91FD(c){
+  c.fetchConst(0x20);
+  { const slo=c.fetchConst(0x31); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0xCF); c.pc=(shi<<8)|slo; }
+  c.edge();
+};
+
+// — E9200 @$9200 (phys $19200) — A9 82 LDA #$82
+M[102912]=function E9200(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0x82); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E9202 @$9202 (phys $19202) — 8D 5F 06 STA $065F
+M[102914]=function E9202(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0x5F), ehi=c.fetchConst(0x6); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E9205 @$9205 (phys $19205) — A9 13 LDA #$13
+M[102917]=function E9205(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0x13); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E9207 @$9207 (phys $19207) — 85 C3 STA $C3
+M[102919]=function E9207(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0xC3); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E9209 @$9209 (phys $19209) — 85 C4 STA $C4
+M[102921]=function E9209(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0xC4); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E920B @$920B (phys $1920B) — 85 C5 STA $C5
+M[102923]=function E920B(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0xC5); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E920D @$920D (phys $1920D) — A9 7F LDA #$7F
+M[102925]=function E920D(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0x7F); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E920F @$920F (phys $1920F) — 85 47 STA $47
+M[102927]=function E920F(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x47); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E9211 @$9211 (phys $19211) — 85 48 STA $48
+M[102929]=function E9211(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x48); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E9213 @$9213 (phys $19213) — 85 49 STA $49
+M[102931]=function E9213(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x49); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E9215 @$9215 (phys $19215) — A9 82 LDA #$82
+M[102933]=function E9215(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0x82); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E9217 @$9217 (phys $19217) — 85 40 STA $40
+M[102935]=function E9217(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x40); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E9219 @$9219 (phys $19219) — 85 41 STA $41
+M[102937]=function E9219(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x41); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E921B @$921B (phys $1921B) — 85 42 STA $42
+M[102939]=function E921B(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x42); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E921D @$921D (phys $1921D) — A9 00 LDA #$00
+M[102941]=function E921D(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0x0); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E921F @$921F (phys $1921F) — 85 4E STA $4E
+M[102943]=function E921F(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x4E); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E9221 @$9221 (phys $19221) — 85 4F STA $4F
+M[102945]=function E9221(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x4F); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E9223 @$9223 (phys $19223) — 85 50 STA $50
+M[102947]=function E9223(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0x50); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E9225 @$9225 (phys $19225) — 85 CB STA $CB
+M[102949]=function E9225(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0xCB); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E9227 @$9227 (phys $19227) — 85 CC STA $CC
+M[102951]=function E9227(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0xCC); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E9229 @$9229 (phys $19229) — 85 CD STA $CD
+M[102953]=function E9229(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0xCD); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E922B @$922B (phys $1922B) — A9 09 LDA #$09
+M[102955]=function E922B(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0x9); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E922D @$922D (phys $1922D) — 8D 90 04 STA $0490
+M[102957]=function E922D(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0x90), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E9230 @$9230 (phys $19230) — A9 5A LDA #$5A
+M[102960]=function E9230(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0x5A); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E9232 @$9232 (phys $19232) — 8D 99 04 STA $0499
+M[102962]=function E9232(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0x99), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E9235 @$9235 (phys $19235) — 20 FD FE JSR $FEFD
+M[102965]=function E9235(c){
+  c.fetchConst(0x20);
+  { const slo=c.fetchConst(0xFD); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0xFE); c.pc=(shi<<8)|slo; }
+  c.edge();
+};
+
+// — E9238 @$9238 (phys $19238) — A9 00 LDA #$00
+M[102968]=function E9238(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0x0); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E923A @$923A (phys $1923A) — 85 F2 STA $F2
+M[102970]=function E923A(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0xF2); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E923C @$923C (phys $1923C) — A9 83 LDA #$83
+M[102972]=function E923C(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0x83); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E923E @$923E (phys $1923E) — 85 F3 STA $F3
+M[102974]=function E923E(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0xF3); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E9240 @$9240 (phys $19240) — 60 RTS 
+M[102976]=function E9240(c){
+  c.fetchConst(0x60);
+  { c.readConst(c.pc,0xA9); c.read(0x100|c.sp); const lo=c.pull(),hi=c.pull(); c.pc=((hi<<8)|lo); c.read(c.pc); c.pc=(c.pc+1)&0xFFFF; }
+  c.edge();
+};
+
+// — E9241 @$9241 (phys $19241) — A9 20 LDA #$20
+M[102977]=function E9241(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0x20); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E9243 @$9243 (phys $19243) — 8D 2A 04 STA $042A
+M[102979]=function E9243(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0x2A), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E9246 @$9246 (phys $19246) — A9 0B LDA #$0B
+M[102982]=function E9246(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0xB); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E9248 @$9248 (phys $19248) — 8D 2B 04 STA $042B
+M[102984]=function E9248(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0x2B), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E924B @$924B (phys $1924B) — 60 RTS 
+M[102987]=function E924B(c){
+  c.fetchConst(0x60);
+  { c.readConst(c.pc,0xA0); c.read(0x100|c.sp); const lo=c.pull(),hi=c.pull(); c.pc=((hi<<8)|lo); c.read(c.pc); c.pc=(c.pc+1)&0xFFFF; }
+  c.edge();
+};
+
+// — E924C @$924C (phys $1924C) — A0 01 LDY #$01
+M[102988]=function E924C(c){
+  c.fetchConst(0xA0);
+  { const v=c.fetchConst(0x1); c.y=v; c.nz(v); }
+  c.edge();
+};
+
+// — E924E @$924E (phys $1924E) — B1 2B LDA ($2B),y
+M[102990]=function E924E(c){
+  c.fetchConst(0xB1);
+  { const ez=c.fetchConst(0x2B); const elo=c.read(ez), ehi=c.read((ez+1)&0xFF);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E9250 @$9250 (phys $19250) — 20 20 FC JSR $FC20
+M[102992]=function E9250(c){
+  c.fetchConst(0x20);
+  { const slo=c.fetchConst(0x20); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0xFC); c.pc=(shi<<8)|slo; }
+  c.edge();
+};
+
+// — E9253 @$9253 (phys $19253) — 60 RTS 
+M[102995]=function E9253(c){
+  c.fetchConst(0x60);
+  { c.readConst(c.pc,0x20); c.read(0x100|c.sp); const lo=c.pull(),hi=c.pull(); c.pc=((hi<<8)|lo); c.read(c.pc); c.pc=(c.pc+1)&0xFFFF; }
+  c.edge();
+};
+
+// — E9254 @$9254 (phys $19254) — 20 7A 92 JSR $927A
+M[102996]=function E9254(c){
+  c.fetchConst(0x20);
+  { const slo=c.fetchConst(0x7A); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0x92); c.pc=(shi<<8)|slo; }
+  c.edge();
+};
+
+// — E9257 @$9257 (phys $19257) — A9 00 LDA #$00
+M[102999]=function E9257(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0x0); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — E9259 @$9259 (phys $19259) — 85 F9 STA $F9
+M[103001]=function E9259(c){
+  c.fetchConst(0x85);
+  { const ea=c.fetchConst(0xF9); c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E925B @$925B (phys $1925B) — 8D 27 04 STA $0427
+M[103003]=function E925B(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0x27), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E925E @$925E (phys $1925E) — 8D B0 04 STA $04B0
+M[103006]=function E925E(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0xB0), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E9261 @$9261 (phys $19261) — 8D A8 04 STA $04A8
+M[103009]=function E9261(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0xA8), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E9264 @$9264 (phys $19264) — 8D A9 04 STA $04A9
+M[103012]=function E9264(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0xA9), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E9267 @$9267 (phys $19267) — 8D AA 04 STA $04AA
+M[103015]=function E9267(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0xAA), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E926A @$926A (phys $1926A) — 8D AB 04 STA $04AB
+M[103018]=function E926A(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0xAB), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E926D @$926D (phys $1926D) — 8D AC 04 STA $04AC
+M[103021]=function E926D(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0xAC), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E9270 @$9270 (phys $19270) — 8D AD 04 STA $04AD
+M[103024]=function E9270(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0xAD), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E9273 @$9273 (phys $19273) — 8D AE 04 STA $04AE
+M[103027]=function E9273(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0xAE), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E9276 @$9276 (phys $19276) — 8D AF 04 STA $04AF
+M[103030]=function E9276(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0xAF), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — E9279 @$9279 (phys $19279) — 60 RTS 
+M[103033]=function E9279(c){
+  c.fetchConst(0x60);
+  { c.readConst(c.pc,0xA2); c.read(0x100|c.sp); const lo=c.pull(),hi=c.pull(); c.pc=((hi<<8)|lo); c.read(c.pc); c.pc=(c.pc+1)&0xFFFF; }
+  c.edge();
+};
+
 // — L927A @$927A (phys $1927A) — A2 02 LDX #$02
 M[103034]=function L927A(c){
   c.fetchConst(0xA2);
@@ -174368,6 +175313,153 @@ M[118574]=function ECF2E(c){
 M[118576]=function ECF30(c){
   c.fetchConst(0x60);
   { c.readConst(c.pc,0xA9); c.read(0x100|c.sp); const lo=c.pull(),hi=c.pull(); c.pc=((hi<<8)|lo); c.read(c.pc); c.pc=(c.pc+1)&0xFFFF; }
+  c.edge();
+};
+
+// — ECF31 @$CF31 (phys $1CF31) — A9 00 LDA #$00
+M[118577]=function ECF31(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0x0); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ECF33 @$CF33 (phys $1CF33) — 8D 44 06 STA $0644
+M[118579]=function ECF33(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0x44), ehi=c.fetchConst(0x6); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — ECF36 @$CF36 (phys $1CF36) — A9 04 LDA #$04
+M[118582]=function ECF36(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0x4); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ECF38 @$CF38 (phys $1CF38) — 8D 45 06 STA $0645
+M[118584]=function ECF38(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0x45), ehi=c.fetchConst(0x6); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — ECF3B @$CF3B (phys $1CF3B) — 60 RTS 
+M[118587]=function ECF3B(c){
+  c.fetchConst(0x60);
+  { c.readConst(c.pc,0xAD); c.read(0x100|c.sp); const lo=c.pull(),hi=c.pull(); c.pc=((hi<<8)|lo); c.read(c.pc); c.pc=(c.pc+1)&0xFFFF; }
+  c.edge();
+};
+
+// — ECF3C @$CF3C (phys $1CF3C) — AD D0 00 LDA $00D0
+M[118588]=function ECF3C(c){
+  c.fetchConst(0xAD);
+  { const elo=c.fetchConst(0xD0), ehi=c.fetchConst(0x0); const ea=(ehi<<8)|elo;const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ECF3F @$CF3F (phys $1CF3F) — 48 PHA 
+M[118591]=function ECF3F(c){
+  c.fetchConst(0x48);
+  { c.readConst(c.pc,0xAD); c.push(c.a); }
+  c.edge();
+};
+
+// — ECF40 @$CF40 (phys $1CF40) — AD D1 00 LDA $00D1
+M[118592]=function ECF40(c){
+  c.fetchConst(0xAD);
+  { const elo=c.fetchConst(0xD1), ehi=c.fetchConst(0x0); const ea=(ehi<<8)|elo;const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ECF43 @$CF43 (phys $1CF43) — 48 PHA 
+M[118595]=function ECF43(c){
+  c.fetchConst(0x48);
+  { c.readConst(c.pc,0xAD); c.push(c.a); }
+  c.edge();
+};
+
+// — ECF44 @$CF44 (phys $1CF44) — AD D8 00 LDA $00D8
+M[118596]=function ECF44(c){
+  c.fetchConst(0xAD);
+  { const elo=c.fetchConst(0xD8), ehi=c.fetchConst(0x0); const ea=(ehi<<8)|elo;const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ECF47 @$CF47 (phys $1CF47) — 48 PHA 
+M[118599]=function ECF47(c){
+  c.fetchConst(0x48);
+  { c.readConst(c.pc,0xAD); c.push(c.a); }
+  c.edge();
+};
+
+// — ECF48 @$CF48 (phys $1CF48) — AD D9 00 LDA $00D9
+M[118600]=function ECF48(c){
+  c.fetchConst(0xAD);
+  { const elo=c.fetchConst(0xD9), ehi=c.fetchConst(0x0); const ea=(ehi<<8)|elo;const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ECF4B @$CF4B (phys $1CF4B) — 48 PHA 
+M[118603]=function ECF4B(c){
+  c.fetchConst(0x48);
+  { c.readConst(c.pc,0xAD); c.push(c.a); }
+  c.edge();
+};
+
+// — ECF4C @$CF4C (phys $1CF4C) — AD 44 06 LDA $0644
+M[118604]=function ECF4C(c){
+  c.fetchConst(0xAD);
+  { const elo=c.fetchConst(0x44), ehi=c.fetchConst(0x6); const ea=(ehi<<8)|elo;const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ECF4F @$CF4F (phys $1CF4F) — 8D D8 00 STA $00D8
+M[118607]=function ECF4F(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0xD8), ehi=c.fetchConst(0x0); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — ECF52 @$CF52 (phys $1CF52) — AD 45 06 LDA $0645
+M[118610]=function ECF52(c){
+  c.fetchConst(0xAD);
+  { const elo=c.fetchConst(0x45), ehi=c.fetchConst(0x6); const ea=(ehi<<8)|elo;const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ECF55 @$CF55 (phys $1CF55) — 8D D9 00 STA $00D9
+M[118613]=function ECF55(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0xD9), ehi=c.fetchConst(0x0); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — ECF58 @$CF58 (phys $1CF58) — AD F5 00 LDA $00F5
+M[118616]=function ECF58(c){
+  c.fetchConst(0xAD);
+  { const elo=c.fetchConst(0xF5), ehi=c.fetchConst(0x0); const ea=(ehi<<8)|elo;const v=c.read(ea); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ECF5B @$CF5B (phys $1CF5B) — 8D D0 00 STA $00D0
+M[118619]=function ECF5B(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0xD0), ehi=c.fetchConst(0x0); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
+  c.edge();
+};
+
+// — ECF5E @$CF5E (phys $1CF5E) — A9 04 LDA #$04
+M[118622]=function ECF5E(c){
+  c.fetchConst(0xA9);
+  { const v=c.fetchConst(0x4); c.a=v; c.nz(v); }
+  c.edge();
+};
+
+// — ECF60 @$CF60 (phys $1CF60) — 8D D1 00 STA $00D1
+M[118624]=function ECF60(c){
+  c.fetchConst(0x8D);
+  { const elo=c.fetchConst(0xD1), ehi=c.fetchConst(0x0); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
   c.edge();
 };
 
@@ -618156,19 +619248,9 @@ M[102729]=function E9149_S(c){
   { const elo=c.fetchConst(0x60), ehi=c.fetchConst(0xA2);const eb=(ehi<<8)|elo, ea=(eb+c.x)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF)); c.read(ea); }
   c.edge();
 };
-M[102731]=function E914B_S(c){
-  c.fetchConst(0xA2);
-  { const v=c.fetchConst(0x0); c.x=v; c.nz(v); }
-  c.edge();
-};
 M[102732]=function E914C_S(c){
   c.fetchConst(0x0);
   { c.fetchConst(0x20); c.interruptSequence(0xFFFE,true); }
-  c.edge();
-};
-M[102733]=function E914D_S(c){
-  c.fetchConst(0x20);
-  { const slo=c.fetchConst(0x39); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0x90); c.pc=(shi<<8)|slo; }
   c.edge();
 };
 M[102734]=function E914E_S(c){
@@ -618181,11 +619263,6 @@ M[102735]=function E914F_S(c){
   { const bo=c.fetchConst(0x20); if(c.c===0){ if(c.onTakenBranch)c.onTakenBranch(); c.readConst(c.pc,0x4E); const t=(c.pc+0x20)&0xFFFF; if((t&0xFF00)!==(c.pc&0xFF00)) c.read((c.pc&0xFF00)|(t&0xFF)); c.pc=t; } }
   c.edge();
 };
-M[102736]=function E9150_S(c){
-  c.fetchConst(0x20);
-  { const slo=c.fetchConst(0x4E); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0x90); c.pc=(shi<<8)|slo; }
-  c.edge();
-};
 M[102737]=function E9151_S(c){
   c.fetchConst(0x4E);
   { const elo=c.fetchConst(0x90), ehi=c.fetchConst(0x20); const ea=(ehi<<8)|elo; const v0=c.read(ea); c.write(ea,v0); let v=v0; v=c.lsr(v); c.write(ea,v); }
@@ -618194,11 +619271,6 @@ M[102737]=function E9151_S(c){
 M[102738]=function E9152_S(c){
   c.fetchConst(0x90);
   { const bo=c.fetchConst(0x20); if(c.c===0){ if(c.onTakenBranch)c.onTakenBranch(); c.readConst(c.pc,0xDF); const t=(c.pc+0x20)&0xFFFF; if((t&0xFF00)!==(c.pc&0xFF00)) c.read((c.pc&0xFF00)|(t&0xFF)); c.pc=t; } }
-  c.edge();
-};
-M[102739]=function E9153_S(c){
-  c.fetchConst(0x20);
-  { const slo=c.fetchConst(0xDF); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0x8F); c.pc=(shi<<8)|slo; }
   c.edge();
 };
 M[102740]=function E9154_S(c){
@@ -618211,19 +619283,9 @@ M[102741]=function E9155_S(c){
   { const elo=c.fetchConst(0xA9), ehi=c.fetchConst(0xE); const ea=(ehi<<8)|elo; c.write(ea,(c.a&c.x)); }
   c.edge();
 };
-M[102742]=function E9156_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0xE); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[102743]=function E9157_S(c){
   c.fetchConst(0xE);
   { const elo=c.fetchConst(0x8D), ehi=c.fetchConst(0x26); const ea=(ehi<<8)|elo; const v0=c.read(ea); c.write(ea,v0); let v=v0; v=c.asl(v); c.write(ea,v); }
-  c.edge();
-};
-M[102744]=function E9158_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0x26), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
   c.edge();
 };
 M[102745]=function E9159_S(c){
@@ -618236,19 +619298,9 @@ M[102746]=function E915A_S(c){
   { const ea=c.fetchConst(0xA5); c.read(ea); }
   c.edge();
 };
-M[102747]=function E915B_S(c){
-  c.fetchConst(0xA5);
-  { const ea=c.fetchConst(0x34);const v=c.read(ea); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[102748]=function E915C_S(c){
   c.fetchConst(0x34);
   { const eb=c.fetchConst(0x29); c.read(eb); const ea=(eb+c.x)&0xFF; c.read(ea); }
-  c.edge();
-};
-M[102749]=function E915D_S(c){
-  c.fetchConst(0x29);
-  { const v=c.fetchConst(0xDF); c.a&=v; c.nz(c.a); }
   c.edge();
 };
 M[102750]=function E915E_S(c){
@@ -618256,19 +619308,9 @@ M[102750]=function E915E_S(c){
   { const elo=c.fetchConst(0x85), ehi=c.fetchConst(0x34);const eb=(ehi<<8)|elo, ea=(eb+c.x)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))||true) c.read((eb&0xFF00)|(ea&0xFF)); const v0=c.read(ea); c.write(ea,v0); let v=v0; v=(v-1)&0xFF; c.cmp(c.a,v); c.write(ea,v); }
   c.edge();
 };
-M[102751]=function E915F_S(c){
-  c.fetchConst(0x85);
-  { const ea=c.fetchConst(0x34); c.write(ea,c.a); }
-  c.edge();
-};
 M[102752]=function E9160_S(c){
   c.fetchConst(0x34);
   { const eb=c.fetchConst(0x20); c.read(eb); const ea=(eb+c.x)&0xFF; c.read(ea); }
-  c.edge();
-};
-M[102753]=function E9161_S(c){
-  c.fetchConst(0x20);
-  { const slo=c.fetchConst(0x50); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0x94); c.pc=(shi<<8)|slo; }
   c.edge();
 };
 M[102754]=function E9162_S(c){
@@ -618281,11 +619323,6 @@ M[102755]=function E9163_S(c){
   { const eb=c.fetchConst(0x20); c.read(eb); const ea=(eb+c.x)&0xFF; c.write(ea,c.y); }
   c.edge();
 };
-M[102756]=function E9164_S(c){
-  c.fetchConst(0x20);
-  { const slo=c.fetchConst(0xFD); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0xFE); c.pc=(shi<<8)|slo; }
-  c.edge();
-};
 M[102757]=function E9165_S(c){
   c.fetchConst(0xFD);
   { const elo=c.fetchConst(0xFE), ehi=c.fetchConst(0x60);const eb=(ehi<<8)|elo, ea=(eb+c.x)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.sbc(v); }
@@ -618296,24 +619333,9 @@ M[102758]=function E9166_S(c){
   { const elo=c.fetchConst(0x60), ehi=c.fetchConst(0xA5);const eb=(ehi<<8)|elo, ea=(eb+c.x)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))||true) c.read((eb&0xFF00)|(ea&0xFF)); const v0=c.read(ea); c.write(ea,v0); let v=v0; v=(v+1)&0xFF; c.nz(v); c.write(ea,v); }
   c.edge();
 };
-M[102759]=function E9167_S(c){
-  c.fetchConst(0x60);
-  { c.readConst(c.pc,0xA5); c.read(0x100|c.sp); const lo=c.pull(),hi=c.pull(); c.pc=((hi<<8)|lo); c.read(c.pc); c.pc=(c.pc+1)&0xFFFF; }
-  c.edge();
-};
-M[102760]=function E9168_S(c){
-  c.fetchConst(0xA5);
-  { const ea=c.fetchConst(0x35);const v=c.read(ea); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[102761]=function E9169_S(c){
   c.fetchConst(0x35);
   { const eb=c.fetchConst(0x9); c.read(eb); const ea=(eb+c.x)&0xFF;const v=c.read(ea); c.a&=v; c.nz(c.a); }
-  c.edge();
-};
-M[102762]=function E916A_S(c){
-  c.fetchConst(0x9);
-  { const v=c.fetchConst(0x1); c.a|=v; c.nz(c.a); }
   c.edge();
 };
 M[102763]=function E916B_S(c){
@@ -618321,24 +619343,9 @@ M[102763]=function E916B_S(c){
   { const ez=c.fetchConst(0x85); c.read(ez); const ep=(ez+c.x)&0xFF;const elo=c.read(ep), ehi=c.read((ep+1)&0xFF); const ea=(ehi<<8)|elo;const v=c.read(ea); c.a|=v; c.nz(c.a); }
   c.edge();
 };
-M[102764]=function E916C_S(c){
-  c.fetchConst(0x85);
-  { const ea=c.fetchConst(0x35); c.write(ea,c.a); }
-  c.edge();
-};
 M[102765]=function E916D_S(c){
   c.fetchConst(0x35);
   { const eb=c.fetchConst(0x60); c.read(eb); const ea=(eb+c.x)&0xFF;const v=c.read(ea); c.a&=v; c.nz(c.a); }
-  c.edge();
-};
-M[102766]=function E916E_S(c){
-  c.fetchConst(0x60);
-  { c.readConst(c.pc,0xA9); c.read(0x100|c.sp); const lo=c.pull(),hi=c.pull(); c.pc=((hi<<8)|lo); c.read(c.pc); c.pc=(c.pc+1)&0xFFFF; }
-  c.edge();
-};
-M[102767]=function E916F_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0x0); c.a=v; c.nz(v); }
   c.edge();
 };
 M[102768]=function E9170_S(c){
@@ -618346,19 +619353,9 @@ M[102768]=function E9170_S(c){
   { c.fetchConst(0x85); c.interruptSequence(0xFFFE,true); }
   c.edge();
 };
-M[102769]=function E9171_S(c){
-  c.fetchConst(0x85);
-  { const ea=c.fetchConst(0xF2); c.write(ea,c.a); }
-  c.edge();
-};
 M[102770]=function E9172_S(c){
   c.fetchConst(0xF2);
   { c.fetchConst(0x85); }
-  c.edge();
-};
-M[102771]=function E9173_S(c){
-  c.fetchConst(0x85);
-  { const ea=c.fetchConst(0xF5); c.write(ea,c.a); }
   c.edge();
 };
 M[102772]=function E9174_S(c){
@@ -618366,19 +619363,9 @@ M[102772]=function E9174_S(c){
   { const eb=c.fetchConst(0x85); c.read(eb); const ea=(eb+c.x)&0xFF;const v=c.read(ea); c.sbc(v); }
   c.edge();
 };
-M[102773]=function E9175_S(c){
-  c.fetchConst(0x85);
-  { const ea=c.fetchConst(0xF6); c.write(ea,c.a); }
-  c.edge();
-};
 M[102774]=function E9176_S(c){
   c.fetchConst(0xF6);
   { const eb=c.fetchConst(0x20); c.read(eb); const ea=(eb+c.x)&0xFF; const v0=c.read(ea); c.write(ea,v0); let v=v0; v=(v+1)&0xFF; c.nz(v); c.write(ea,v); }
-  c.edge();
-};
-M[102775]=function E9177_S(c){
-  c.fetchConst(0x20);
-  { const slo=c.fetchConst(0x31); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0xCF); c.pc=(shi<<8)|slo; }
   c.edge();
 };
 M[102776]=function E9178_S(c){
@@ -618391,19 +619378,9 @@ M[102777]=function E9179_S(c){
   { const elo=c.fetchConst(0xA9), ehi=c.fetchConst(0x3D); const ea=(ehi<<8)|elo; const v0=c.read(ea); c.write(ea,v0); let v=v0; v=(v-1)&0xFF; c.cmp(c.a,v); c.write(ea,v); }
   c.edge();
 };
-M[102778]=function E917A_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0x3D); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[102779]=function E917B_S(c){
   c.fetchConst(0x3D);
   { const elo=c.fetchConst(0x20), ehi=c.fetchConst(0x20);const eb=(ehi<<8)|elo, ea=(eb+c.x)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.a&=v; c.nz(c.a); }
-  c.edge();
-};
-M[102780]=function E917C_S(c){
-  c.fetchConst(0x20);
-  { const slo=c.fetchConst(0x20); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0xFC); c.pc=(shi<<8)|slo; }
   c.edge();
 };
 M[102781]=function E917D_S(c){
@@ -618416,19 +619393,9 @@ M[102782]=function E917E_S(c){
   { const elo=c.fetchConst(0xA9), ehi=c.fetchConst(0x9);const eb=(ehi<<8)|elo, ea=(eb+c.x)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF)); c.read(ea); }
   c.edge();
 };
-M[102783]=function E917F_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0x9); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[102784]=function E9180_S(c){
   c.fetchConst(0x9);
   { const v=c.fetchConst(0x8D); c.a|=v; c.nz(c.a); }
-  c.edge();
-};
-M[102785]=function E9181_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0x90), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
   c.edge();
 };
 M[102786]=function E9182_S(c){
@@ -618441,19 +619408,9 @@ M[102787]=function E9183_S(c){
   { const ea=c.fetchConst(0xA9); c.read(ea); }
   c.edge();
 };
-M[102788]=function E9184_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0x5A); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[102789]=function E9185_S(c){
   c.fetchConst(0x5A);
   { c.readConst(c.pc,0x8D); }
-  c.edge();
-};
-M[102790]=function E9186_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0x99), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
   c.edge();
 };
 M[102791]=function E9187_S(c){
@@ -618466,11 +619423,6 @@ M[102792]=function E9188_S(c){
   { const ea=c.fetchConst(0x20); c.read(ea); }
   c.edge();
 };
-M[102793]=function E9189_S(c){
-  c.fetchConst(0x20);
-  { const slo=c.fetchConst(0xFD); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0xFE); c.pc=(shi<<8)|slo; }
-  c.edge();
-};
 M[102794]=function E918A_S(c){
   c.fetchConst(0xFD);
   { const elo=c.fetchConst(0xFE), ehi=c.fetchConst(0xA9);const eb=(ehi<<8)|elo, ea=(eb+c.x)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.sbc(v); }
@@ -618481,19 +619433,9 @@ M[102795]=function E918B_S(c){
   { const elo=c.fetchConst(0xA9), ehi=c.fetchConst(0x81);const eb=(ehi<<8)|elo, ea=(eb+c.x)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))||true) c.read((eb&0xFF00)|(ea&0xFF)); const v0=c.read(ea); c.write(ea,v0); let v=v0; v=(v+1)&0xFF; c.nz(v); c.write(ea,v); }
   c.edge();
 };
-M[102796]=function E918C_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0x81); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[102797]=function E918D_S(c){
   c.fetchConst(0x81);
   { const ez=c.fetchConst(0x85); c.read(ez); const ep=(ez+c.x)&0xFF;const elo=c.read(ep), ehi=c.read((ep+1)&0xFF); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
-  c.edge();
-};
-M[102798]=function E918E_S(c){
-  c.fetchConst(0x85);
-  { const ea=c.fetchConst(0xF3); c.write(ea,c.a); }
   c.edge();
 };
 M[102799]=function E918F_S(c){
@@ -618501,34 +619443,14 @@ M[102799]=function E918F_S(c){
   { const ez=c.fetchConst(0x60); const elo=c.read(ez), ehi=c.read((ez+1)&0xFF);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))||true) c.read((eb&0xFF00)|(ea&0xFF)); const v0=c.read(ea); c.write(ea,v0); let v=v0; v=(v+1)&0xFF; c.adc(v); c.write(ea,v); }
   c.edge();
 };
-M[102800]=function E9190_S(c){
-  c.fetchConst(0x60);
-  { c.readConst(c.pc,0xA9); c.read(0x100|c.sp); const lo=c.pull(),hi=c.pull(); c.pc=((hi<<8)|lo); c.read(c.pc); c.pc=(c.pc+1)&0xFFFF; }
-  c.edge();
-};
-M[102801]=function E9191_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0x0); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[102802]=function E9192_S(c){
   c.fetchConst(0x0);
   { c.fetchConst(0x85); c.interruptSequence(0xFFFE,true); }
   c.edge();
 };
-M[102803]=function E9193_S(c){
-  c.fetchConst(0x85);
-  { const ea=c.fetchConst(0xF5); c.write(ea,c.a); }
-  c.edge();
-};
 M[102804]=function E9194_S(c){
   c.fetchConst(0xF5);
   { const eb=c.fetchConst(0x20); c.read(eb); const ea=(eb+c.x)&0xFF;const v=c.read(ea); c.sbc(v); }
-  c.edge();
-};
-M[102805]=function E9195_S(c){
-  c.fetchConst(0x20);
-  { const slo=c.fetchConst(0x83); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0xCF); c.pc=(shi<<8)|slo; }
   c.edge();
 };
 M[102806]=function E9196_S(c){
@@ -618541,24 +619463,9 @@ M[102807]=function E9197_S(c){
   { const elo=c.fetchConst(0x60), ehi=c.fetchConst(0xA9); const ea=(ehi<<8)|elo; const v0=c.read(ea); c.write(ea,v0); let v=v0; v=(v-1)&0xFF; c.cmp(c.a,v); c.write(ea,v); }
   c.edge();
 };
-M[102808]=function E9198_S(c){
-  c.fetchConst(0x60);
-  { c.readConst(c.pc,0xA9); c.read(0x100|c.sp); const lo=c.pull(),hi=c.pull(); c.pc=((hi<<8)|lo); c.read(c.pc); c.pc=(c.pc+1)&0xFFFF; }
-  c.edge();
-};
-M[102809]=function E9199_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0x0); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[102810]=function E919A_S(c){
   c.fetchConst(0x0);
   { c.fetchConst(0x85); c.interruptSequence(0xFFFE,true); }
-  c.edge();
-};
-M[102811]=function E919B_S(c){
-  c.fetchConst(0x85);
-  { const ea=c.fetchConst(0xF5); c.write(ea,c.a); }
   c.edge();
 };
 M[102812]=function E919C_S(c){
@@ -618566,19 +619473,9 @@ M[102812]=function E919C_S(c){
   { const eb=c.fetchConst(0xA5); c.read(eb); const ea=(eb+c.x)&0xFF;const v=c.read(ea); c.sbc(v); }
   c.edge();
 };
-M[102813]=function E919D_S(c){
-  c.fetchConst(0xA5);
-  { const ea=c.fetchConst(0x34);const v=c.read(ea); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[102814]=function E919E_S(c){
   c.fetchConst(0x34);
   { const eb=c.fetchConst(0x9); c.read(eb); const ea=(eb+c.x)&0xFF; c.read(ea); }
-  c.edge();
-};
-M[102815]=function E919F_S(c){
-  c.fetchConst(0x9);
-  { const v=c.fetchConst(0x8); c.a|=v; c.nz(c.a); }
   c.edge();
 };
 M[102816]=function E91A0_S(c){
@@ -618586,19 +619483,9 @@ M[102816]=function E91A0_S(c){
   { c.readConst(c.pc,0x85); c.push(c.status|0x30); }
   c.edge();
 };
-M[102817]=function E91A1_S(c){
-  c.fetchConst(0x85);
-  { const ea=c.fetchConst(0x34); c.write(ea,c.a); }
-  c.edge();
-};
 M[102818]=function E91A2_S(c){
   c.fetchConst(0x34);
   { const eb=c.fetchConst(0x20); c.read(eb); const ea=(eb+c.x)&0xFF; c.read(ea); }
-  c.edge();
-};
-M[102819]=function E91A3_S(c){
-  c.fetchConst(0x20);
-  { const slo=c.fetchConst(0xBB); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0xCF); c.pc=(shi<<8)|slo; }
   c.edge();
 };
 M[102820]=function E91A4_S(c){
@@ -618611,24 +619498,9 @@ M[102821]=function E91A5_S(c){
   { const elo=c.fetchConst(0x60), ehi=c.fetchConst(0xA9); const ea=(ehi<<8)|elo; const v0=c.read(ea); c.write(ea,v0); let v=v0; v=(v-1)&0xFF; c.cmp(c.a,v); c.write(ea,v); }
   c.edge();
 };
-M[102822]=function E91A6_S(c){
-  c.fetchConst(0x60);
-  { c.readConst(c.pc,0xA9); c.read(0x100|c.sp); const lo=c.pull(),hi=c.pull(); c.pc=((hi<<8)|lo); c.read(c.pc); c.pc=(c.pc+1)&0xFFFF; }
-  c.edge();
-};
-M[102823]=function E91A7_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0x1D); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[102824]=function E91A8_S(c){
   c.fetchConst(0x1D);
   { const elo=c.fetchConst(0x8D), ehi=c.fetchConst(0x43);const eb=(ehi<<8)|elo, ea=(eb+c.x)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.a|=v; c.nz(c.a); }
-  c.edge();
-};
-M[102825]=function E91A9_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0x43), ehi=c.fetchConst(0x6); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
   c.edge();
 };
 M[102826]=function E91AA_S(c){
@@ -618641,19 +619513,9 @@ M[102827]=function E91AB_S(c){
   { const ea=c.fetchConst(0xA9); const v0=c.read(ea); c.write(ea,v0); let v=v0; v=c.asl(v); c.write(ea,v); }
   c.edge();
 };
-M[102828]=function E91AC_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0x0); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[102829]=function E91AD_S(c){
   c.fetchConst(0x0);
   { c.fetchConst(0x8D); c.interruptSequence(0xFFFE,true); }
-  c.edge();
-};
-M[102830]=function E91AE_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0x65), ehi=c.fetchConst(0x6); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
   c.edge();
 };
 M[102831]=function E91AF_S(c){
@@ -618666,11 +619528,6 @@ M[102832]=function E91B0_S(c){
   { const ea=c.fetchConst(0x8D); const v0=c.read(ea); c.write(ea,v0); let v=v0; v=c.asl(v); c.write(ea,v); }
   c.edge();
 };
-M[102833]=function E91B1_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0x66), ehi=c.fetchConst(0x6); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
-  c.edge();
-};
 M[102834]=function E91B2_S(c){
   c.fetchConst(0x66);
   { const ea=c.fetchConst(0x6); const v0=c.read(ea); c.write(ea,v0); let v=v0; v=c.ror(v); c.write(ea,v); }
@@ -618679,11 +619536,6 @@ M[102834]=function E91B2_S(c){
 M[102835]=function E91B3_S(c){
   c.fetchConst(0x6);
   { const ea=c.fetchConst(0x8D); const v0=c.read(ea); c.write(ea,v0); let v=v0; v=c.asl(v); c.write(ea,v); }
-  c.edge();
-};
-M[102836]=function E91B4_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0x68), ehi=c.fetchConst(0x6); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
   c.edge();
 };
 M[102837]=function E91B5_S(c){
@@ -618696,11 +619548,6 @@ M[102838]=function E91B6_S(c){
   { const ea=c.fetchConst(0x8D); const v0=c.read(ea); c.write(ea,v0); let v=v0; v=c.asl(v); c.write(ea,v); }
   c.edge();
 };
-M[102839]=function E91B7_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0x69), ehi=c.fetchConst(0x6); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
-  c.edge();
-};
 M[102840]=function E91B8_S(c){
   c.fetchConst(0x69);
   { const v=c.fetchConst(0x6); c.adc(v); }
@@ -618711,29 +619558,14 @@ M[102841]=function E91B9_S(c){
   { const ea=c.fetchConst(0x85); const v0=c.read(ea); c.write(ea,v0); let v=v0; v=c.asl(v); c.write(ea,v); }
   c.edge();
 };
-M[102842]=function E91BA_S(c){
-  c.fetchConst(0x85);
-  { const ea=c.fetchConst(0xF5); c.write(ea,c.a); }
-  c.edge();
-};
 M[102843]=function E91BB_S(c){
   c.fetchConst(0xF5);
   { const eb=c.fetchConst(0x85); c.read(eb); const ea=(eb+c.x)&0xFF;const v=c.read(ea); c.sbc(v); }
   c.edge();
 };
-M[102844]=function E91BC_S(c){
-  c.fetchConst(0x85);
-  { const ea=c.fetchConst(0xF6); c.write(ea,c.a); }
-  c.edge();
-};
 M[102845]=function E91BD_S(c){
   c.fetchConst(0xF6);
   { const eb=c.fetchConst(0x8D); c.read(eb); const ea=(eb+c.x)&0xFF; const v0=c.read(ea); c.write(ea,v0); let v=v0; v=(v+1)&0xFF; c.nz(v); c.write(ea,v); }
-  c.edge();
-};
-M[102846]=function E91BE_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0xA5), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
   c.edge();
 };
 M[102847]=function E91BF_S(c){
@@ -618746,29 +619578,14 @@ M[102848]=function E91C0_S(c){
   { const ea=c.fetchConst(0x85); c.read(ea); }
   c.edge();
 };
-M[102849]=function E91C1_S(c){
-  c.fetchConst(0x85);
-  { const ea=c.fetchConst(0xF2); c.write(ea,c.a); }
-  c.edge();
-};
 M[102850]=function E91C2_S(c){
   c.fetchConst(0xF2);
   { c.fetchConst(0xA9); }
   c.edge();
 };
-M[102851]=function E91C3_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0x80); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[102852]=function E91C4_S(c){
   c.fetchConst(0x80);
   { c.fetchConst(0x8D); }
-  c.edge();
-};
-M[102853]=function E91C5_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0x64), ehi=c.fetchConst(0x6); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
   c.edge();
 };
 M[102854]=function E91C6_S(c){
@@ -618781,11 +619598,6 @@ M[102855]=function E91C7_S(c){
   { const ea=c.fetchConst(0x8D); const v0=c.read(ea); c.write(ea,v0); let v=v0; v=c.asl(v); c.write(ea,v); }
   c.edge();
 };
-M[102856]=function E91C8_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0x67), ehi=c.fetchConst(0x6); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
-  c.edge();
-};
 M[102857]=function E91C9_S(c){
   c.fetchConst(0x67);
   { const ea=c.fetchConst(0x6); const v0=c.read(ea); c.write(ea,v0); let v=v0; v=c.ror(v); c.adc(v); c.write(ea,v); }
@@ -618796,19 +619608,9 @@ M[102858]=function E91CA_S(c){
   { const ea=c.fetchConst(0xA9); const v0=c.read(ea); c.write(ea,v0); let v=v0; v=c.asl(v); c.write(ea,v); }
   c.edge();
 };
-M[102859]=function E91CB_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0x82); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[102860]=function E91CC_S(c){
   c.fetchConst(0x82);
   { c.fetchConst(0x85); }
-  c.edge();
-};
-M[102861]=function E91CD_S(c){
-  c.fetchConst(0x85);
-  { const ea=c.fetchConst(0xF3); c.write(ea,c.a); }
   c.edge();
 };
 M[102862]=function E91CE_S(c){
@@ -618816,24 +619618,9 @@ M[102862]=function E91CE_S(c){
   { const ez=c.fetchConst(0x60); const elo=c.read(ez), ehi=c.read((ez+1)&0xFF);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))||true) c.read((eb&0xFF00)|(ea&0xFF)); const v0=c.read(ea); c.write(ea,v0); let v=v0; v=(v+1)&0xFF; c.adc(v); c.write(ea,v); }
   c.edge();
 };
-M[102863]=function E91CF_S(c){
-  c.fetchConst(0x60);
-  { c.readConst(c.pc,0xA9); c.read(0x100|c.sp); const lo=c.pull(),hi=c.pull(); c.pc=((hi<<8)|lo); c.read(c.pc); c.pc=(c.pc+1)&0xFFFF; }
-  c.edge();
-};
-M[102864]=function E91D0_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0x0); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[102865]=function E91D1_S(c){
   c.fetchConst(0x0);
   { c.fetchConst(0x8D); c.interruptSequence(0xFFFE,true); }
-  c.edge();
-};
-M[102866]=function E91D2_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0xA5), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
   c.edge();
 };
 M[102867]=function E91D3_S(c){
@@ -618846,19 +619633,9 @@ M[102868]=function E91D4_S(c){
   { const ea=c.fetchConst(0xA9); c.read(ea); }
   c.edge();
 };
-M[102869]=function E91D5_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0x17); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[102870]=function E91D6_S(c){
   c.fetchConst(0x17);
   { const eb=c.fetchConst(0x8D); c.read(eb); const ea=(eb+c.x)&0xFF; const v0=c.read(ea); c.write(ea,v0); let v=v0; v=c.asl(v); c.a|=v; c.nz(c.a); c.write(ea,v); }
-  c.edge();
-};
-M[102871]=function E91D7_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0x43), ehi=c.fetchConst(0x6); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
   c.edge();
 };
 M[102872]=function E91D8_S(c){
@@ -618871,19 +619648,9 @@ M[102873]=function E91D9_S(c){
   { const ea=c.fetchConst(0xA9); const v0=c.read(ea); c.write(ea,v0); let v=v0; v=c.asl(v); c.write(ea,v); }
   c.edge();
 };
-M[102874]=function E91DA_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0x3D); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[102875]=function E91DB_S(c){
   c.fetchConst(0x3D);
   { const elo=c.fetchConst(0x20), ehi=c.fetchConst(0x20);const eb=(ehi<<8)|elo, ea=(eb+c.x)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.a&=v; c.nz(c.a); }
-  c.edge();
-};
-M[102876]=function E91DC_S(c){
-  c.fetchConst(0x20);
-  { const slo=c.fetchConst(0x20); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0xFC); c.pc=(shi<<8)|slo; }
   c.edge();
 };
 M[102877]=function E91DD_S(c){
@@ -618896,24 +619663,9 @@ M[102878]=function E91DE_S(c){
   { const elo=c.fetchConst(0x60), ehi=c.fetchConst(0xA9);const eb=(ehi<<8)|elo, ea=(eb+c.x)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF)); c.read(ea); }
   c.edge();
 };
-M[102879]=function E91DF_S(c){
-  c.fetchConst(0x60);
-  { c.readConst(c.pc,0xA9); c.read(0x100|c.sp); const lo=c.pull(),hi=c.pull(); c.pc=((hi<<8)|lo); c.read(c.pc); c.pc=(c.pc+1)&0xFFFF; }
-  c.edge();
-};
-M[102880]=function E91E0_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0x8); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[102881]=function E91E1_S(c){
   c.fetchConst(0x8);
   { c.readConst(c.pc,0x20); c.push(c.status|0x30); }
-  c.edge();
-};
-M[102882]=function E91E2_S(c){
-  c.fetchConst(0x20);
-  { const slo=c.fetchConst(0x20); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0xFC); c.pc=(shi<<8)|slo; }
   c.edge();
 };
 M[102883]=function E91E3_S(c){
@@ -618926,24 +619678,9 @@ M[102884]=function E91E4_S(c){
   { const elo=c.fetchConst(0x60), ehi=c.fetchConst(0xA9);const eb=(ehi<<8)|elo, ea=(eb+c.x)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF)); c.read(ea); }
   c.edge();
 };
-M[102885]=function E91E5_S(c){
-  c.fetchConst(0x60);
-  { c.readConst(c.pc,0xA9); c.read(0x100|c.sp); const lo=c.pull(),hi=c.pull(); c.pc=((hi<<8)|lo); c.read(c.pc); c.pc=(c.pc+1)&0xFFFF; }
-  c.edge();
-};
-M[102886]=function E91E6_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0x3); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[102887]=function E91E7_S(c){
   c.fetchConst(0x3);
   { const ez=c.fetchConst(0x8D); c.read(ez); const ep=(ez+c.x)&0xFF;const elo=c.read(ep), ehi=c.read((ep+1)&0xFF); const ea=(ehi<<8)|elo; const v0=c.read(ea); c.write(ea,v0); let v=v0; v=c.asl(v); c.a|=v; c.nz(c.a); c.write(ea,v); }
-  c.edge();
-};
-M[102888]=function E91E8_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0x5F), ehi=c.fetchConst(0x6); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
   c.edge();
 };
 M[102889]=function E91E9_S(c){
@@ -618956,24 +619693,9 @@ M[102890]=function E91EA_S(c){
   { const ea=c.fetchConst(0x60); const v0=c.read(ea); c.write(ea,v0); let v=v0; v=c.asl(v); c.write(ea,v); }
   c.edge();
 };
-M[102891]=function E91EB_S(c){
-  c.fetchConst(0x60);
-  { c.readConst(c.pc,0xA9); c.read(0x100|c.sp); const lo=c.pull(),hi=c.pull(); c.pc=((hi<<8)|lo); c.read(c.pc); c.pc=(c.pc+1)&0xFFFF; }
-  c.edge();
-};
-M[102892]=function E91EC_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0x1); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[102893]=function E91ED_S(c){
   c.fetchConst(0x1);
   { const ez=c.fetchConst(0x8D); c.read(ez); const ep=(ez+c.x)&0xFF;const elo=c.read(ep), ehi=c.read((ep+1)&0xFF); const ea=(ehi<<8)|elo;const v=c.read(ea); c.a|=v; c.nz(c.a); }
-  c.edge();
-};
-M[102894]=function E91EE_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0x5F), ehi=c.fetchConst(0x6); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
   c.edge();
 };
 M[102895]=function E91EF_S(c){
@@ -618986,24 +619708,9 @@ M[102896]=function E91F0_S(c){
   { const ea=c.fetchConst(0x60); const v0=c.read(ea); c.write(ea,v0); let v=v0; v=c.asl(v); c.write(ea,v); }
   c.edge();
 };
-M[102897]=function E91F1_S(c){
-  c.fetchConst(0x60);
-  { c.readConst(c.pc,0xA9); c.read(0x100|c.sp); const lo=c.pull(),hi=c.pull(); c.pc=((hi<<8)|lo); c.read(c.pc); c.pc=(c.pc+1)&0xFFFF; }
-  c.edge();
-};
-M[102898]=function E91F2_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0x40); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[102899]=function E91F3_S(c){
   c.fetchConst(0x40);
   { c.readConst(c.pc,0x20); c.read(0x100|c.sp); c.setFlagsFromStack(c.pull()); const lo=c.pull(),hi=c.pull(); c.pc=(hi<<8)|lo; }
-  c.edge();
-};
-M[102900]=function E91F4_S(c){
-  c.fetchConst(0x20);
-  { const slo=c.fetchConst(0x20); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0xFC); c.pc=(shi<<8)|slo; }
   c.edge();
 };
 M[102901]=function E91F5_S(c){
@@ -619016,19 +619723,9 @@ M[102902]=function E91F6_S(c){
   { const elo=c.fetchConst(0xA9), ehi=c.fetchConst(0x0);const eb=(ehi<<8)|elo, ea=(eb+c.x)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF)); c.read(ea); }
   c.edge();
 };
-M[102903]=function E91F7_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0x0); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[102904]=function E91F8_S(c){
   c.fetchConst(0x0);
   { c.fetchConst(0x85); c.interruptSequence(0xFFFE,true); }
-  c.edge();
-};
-M[102905]=function E91F9_S(c){
-  c.fetchConst(0x85);
-  { const ea=c.fetchConst(0xF5); c.write(ea,c.a); }
   c.edge();
 };
 M[102906]=function E91FA_S(c){
@@ -619036,19 +619733,9 @@ M[102906]=function E91FA_S(c){
   { const eb=c.fetchConst(0x85); c.read(eb); const ea=(eb+c.x)&0xFF;const v=c.read(ea); c.sbc(v); }
   c.edge();
 };
-M[102907]=function E91FB_S(c){
-  c.fetchConst(0x85);
-  { const ea=c.fetchConst(0xF6); c.write(ea,c.a); }
-  c.edge();
-};
 M[102908]=function E91FC_S(c){
   c.fetchConst(0xF6);
   { const eb=c.fetchConst(0x20); c.read(eb); const ea=(eb+c.x)&0xFF; const v0=c.read(ea); c.write(ea,v0); let v=v0; v=(v+1)&0xFF; c.nz(v); c.write(ea,v); }
-  c.edge();
-};
-M[102909]=function E91FD_S(c){
-  c.fetchConst(0x20);
-  { const slo=c.fetchConst(0x31); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0xCF); c.pc=(shi<<8)|slo; }
   c.edge();
 };
 M[102910]=function E91FE_S(c){
@@ -619061,19 +619748,9 @@ M[102911]=function E91FF_S(c){
   { const elo=c.fetchConst(0xA9), ehi=c.fetchConst(0x82); const ea=(ehi<<8)|elo; const v0=c.read(ea); c.write(ea,v0); let v=v0; v=(v-1)&0xFF; c.cmp(c.a,v); c.write(ea,v); }
   c.edge();
 };
-M[102912]=function E9200_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0x82); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[102913]=function E9201_S(c){
   c.fetchConst(0x82);
   { c.fetchConst(0x8D); }
-  c.edge();
-};
-M[102914]=function E9202_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0x5F), ehi=c.fetchConst(0x6); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
   c.edge();
 };
 M[102915]=function E9203_S(c){
@@ -619086,19 +619763,9 @@ M[102916]=function E9204_S(c){
   { const ea=c.fetchConst(0xA9); const v0=c.read(ea); c.write(ea,v0); let v=v0; v=c.asl(v); c.write(ea,v); }
   c.edge();
 };
-M[102917]=function E9205_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0x13); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[102918]=function E9206_S(c){
   c.fetchConst(0x13);
   { const ez=c.fetchConst(0x85); const elo=c.read(ez), ehi=c.read((ez+1)&0xFF);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))||true) c.read((eb&0xFF00)|(ea&0xFF)); const v0=c.read(ea); c.write(ea,v0); let v=v0; v=c.asl(v); c.a|=v; c.nz(c.a); c.write(ea,v); }
-  c.edge();
-};
-M[102919]=function E9207_S(c){
-  c.fetchConst(0x85);
-  { const ea=c.fetchConst(0xC3); c.write(ea,c.a); }
   c.edge();
 };
 M[102920]=function E9208_S(c){
@@ -619106,19 +619773,9 @@ M[102920]=function E9208_S(c){
   { const ez=c.fetchConst(0x85); c.read(ez); const ep=(ez+c.x)&0xFF;const elo=c.read(ep), ehi=c.read((ep+1)&0xFF); const ea=(ehi<<8)|elo; const v0=c.read(ea); c.write(ea,v0); let v=v0; v=(v-1)&0xFF; c.cmp(c.a,v); c.write(ea,v); }
   c.edge();
 };
-M[102921]=function E9209_S(c){
-  c.fetchConst(0x85);
-  { const ea=c.fetchConst(0xC4); c.write(ea,c.a); }
-  c.edge();
-};
 M[102922]=function E920A_S(c){
   c.fetchConst(0xC4);
   { const ea=c.fetchConst(0x85);const v=c.read(ea); c.cmp(c.y,v); }
-  c.edge();
-};
-M[102923]=function E920B_S(c){
-  c.fetchConst(0x85);
-  { const ea=c.fetchConst(0xC5); c.write(ea,c.a); }
   c.edge();
 };
 M[102924]=function E920C_S(c){
@@ -619126,19 +619783,9 @@ M[102924]=function E920C_S(c){
   { const ea=c.fetchConst(0xA9);const v=c.read(ea); c.cmp(c.a,v); }
   c.edge();
 };
-M[102925]=function E920D_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0x7F); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[102926]=function E920E_S(c){
   c.fetchConst(0x7F);
   { const elo=c.fetchConst(0x85), ehi=c.fetchConst(0x47);const eb=(ehi<<8)|elo, ea=(eb+c.x)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))||true) c.read((eb&0xFF00)|(ea&0xFF)); const v0=c.read(ea); c.write(ea,v0); let v=v0; v=c.ror(v); c.adc(v); c.write(ea,v); }
-  c.edge();
-};
-M[102927]=function E920F_S(c){
-  c.fetchConst(0x85);
-  { const ea=c.fetchConst(0x47); c.write(ea,c.a); }
   c.edge();
 };
 M[102928]=function E9210_S(c){
@@ -619146,19 +619793,9 @@ M[102928]=function E9210_S(c){
   { const ea=c.fetchConst(0x85); const v0=c.read(ea); c.write(ea,v0); let v=v0; v=c.lsr(v); c.a^=v; c.nz(c.a); c.write(ea,v); }
   c.edge();
 };
-M[102929]=function E9211_S(c){
-  c.fetchConst(0x85);
-  { const ea=c.fetchConst(0x48); c.write(ea,c.a); }
-  c.edge();
-};
 M[102930]=function E9212_S(c){
   c.fetchConst(0x48);
   { c.readConst(c.pc,0x85); c.push(c.a); }
-  c.edge();
-};
-M[102931]=function E9213_S(c){
-  c.fetchConst(0x85);
-  { const ea=c.fetchConst(0x49); c.write(ea,c.a); }
   c.edge();
 };
 M[102932]=function E9214_S(c){
@@ -619166,19 +619803,9 @@ M[102932]=function E9214_S(c){
   { const v=c.fetchConst(0xA9); c.a^=v; c.nz(c.a); }
   c.edge();
 };
-M[102933]=function E9215_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0x82); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[102934]=function E9216_S(c){
   c.fetchConst(0x82);
   { c.fetchConst(0x85); }
-  c.edge();
-};
-M[102935]=function E9217_S(c){
-  c.fetchConst(0x85);
-  { const ea=c.fetchConst(0x40); c.write(ea,c.a); }
   c.edge();
 };
 M[102936]=function E9218_S(c){
@@ -619186,19 +619813,9 @@ M[102936]=function E9218_S(c){
   { c.readConst(c.pc,0x85); c.read(0x100|c.sp); c.setFlagsFromStack(c.pull()); const lo=c.pull(),hi=c.pull(); c.pc=(hi<<8)|lo; }
   c.edge();
 };
-M[102937]=function E9219_S(c){
-  c.fetchConst(0x85);
-  { const ea=c.fetchConst(0x41); c.write(ea,c.a); }
-  c.edge();
-};
 M[102938]=function E921A_S(c){
   c.fetchConst(0x41);
   { const ez=c.fetchConst(0x85); c.read(ez); const ep=(ez+c.x)&0xFF;const elo=c.read(ep), ehi=c.read((ep+1)&0xFF); const ea=(ehi<<8)|elo;const v=c.read(ea); c.a^=v; c.nz(c.a); }
-  c.edge();
-};
-M[102939]=function E921B_S(c){
-  c.fetchConst(0x85);
-  { const ea=c.fetchConst(0x42); c.write(ea,c.a); }
   c.edge();
 };
 M[102940]=function E921C_S(c){
@@ -619206,19 +619823,9 @@ M[102940]=function E921C_S(c){
   { c.crashed=true; }
   c.edge();
 };
-M[102941]=function E921D_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0x0); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[102942]=function E921E_S(c){
   c.fetchConst(0x0);
   { c.fetchConst(0x85); c.interruptSequence(0xFFFE,true); }
-  c.edge();
-};
-M[102943]=function E921F_S(c){
-  c.fetchConst(0x85);
-  { const ea=c.fetchConst(0x4E); c.write(ea,c.a); }
   c.edge();
 };
 M[102944]=function E9220_S(c){
@@ -619226,19 +619833,9 @@ M[102944]=function E9220_S(c){
   { const elo=c.fetchConst(0x85), ehi=c.fetchConst(0x4F); const ea=(ehi<<8)|elo; const v0=c.read(ea); c.write(ea,v0); let v=v0; v=c.lsr(v); c.write(ea,v); }
   c.edge();
 };
-M[102945]=function E9221_S(c){
-  c.fetchConst(0x85);
-  { const ea=c.fetchConst(0x4F); c.write(ea,c.a); }
-  c.edge();
-};
 M[102946]=function E9222_S(c){
   c.fetchConst(0x4F);
   { const elo=c.fetchConst(0x85), ehi=c.fetchConst(0x50); const ea=(ehi<<8)|elo; const v0=c.read(ea); c.write(ea,v0); let v=v0; v=c.lsr(v); c.a^=v; c.nz(c.a); c.write(ea,v); }
-  c.edge();
-};
-M[102947]=function E9223_S(c){
-  c.fetchConst(0x85);
-  { const ea=c.fetchConst(0x50); c.write(ea,c.a); }
   c.edge();
 };
 M[102948]=function E9224_S(c){
@@ -619246,19 +619843,9 @@ M[102948]=function E9224_S(c){
   { const bo=c.fetchConst(0x85); if(c.v===0){ if(c.onTakenBranch)c.onTakenBranch(); c.readConst(c.pc,0xCB); const t=(c.pc+0xFF85)&0xFFFF; if((t&0xFF00)!==(c.pc&0xFF00)) c.read((c.pc&0xFF00)|(t&0xFF)); c.pc=t; } }
   c.edge();
 };
-M[102949]=function E9225_S(c){
-  c.fetchConst(0x85);
-  { const ea=c.fetchConst(0xCB); c.write(ea,c.a); }
-  c.edge();
-};
 M[102950]=function E9226_S(c){
   c.fetchConst(0xCB);
   { const v=c.fetchConst(0x85); const t=(c.a&c.x)-v; c.c=t>=0?1:0; c.x=t&0xFF; c.nz(c.x); }
-  c.edge();
-};
-M[102951]=function E9227_S(c){
-  c.fetchConst(0x85);
-  { const ea=c.fetchConst(0xCC); c.write(ea,c.a); }
   c.edge();
 };
 M[102952]=function E9228_S(c){
@@ -619266,29 +619853,14 @@ M[102952]=function E9228_S(c){
   { const elo=c.fetchConst(0x85), ehi=c.fetchConst(0xCD); const ea=(ehi<<8)|elo;const v=c.read(ea); c.cmp(c.y,v); }
   c.edge();
 };
-M[102953]=function E9229_S(c){
-  c.fetchConst(0x85);
-  { const ea=c.fetchConst(0xCD); c.write(ea,c.a); }
-  c.edge();
-};
 M[102954]=function E922A_S(c){
   c.fetchConst(0xCD);
   { const elo=c.fetchConst(0xA9), ehi=c.fetchConst(0x9); const ea=(ehi<<8)|elo;const v=c.read(ea); c.cmp(c.a,v); }
   c.edge();
 };
-M[102955]=function E922B_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0x9); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[102956]=function E922C_S(c){
   c.fetchConst(0x9);
   { const v=c.fetchConst(0x8D); c.a|=v; c.nz(c.a); }
-  c.edge();
-};
-M[102957]=function E922D_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0x90), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
   c.edge();
 };
 M[102958]=function E922E_S(c){
@@ -619301,19 +619873,9 @@ M[102959]=function E922F_S(c){
   { const ea=c.fetchConst(0xA9); c.read(ea); }
   c.edge();
 };
-M[102960]=function E9230_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0x5A); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[102961]=function E9231_S(c){
   c.fetchConst(0x5A);
   { c.readConst(c.pc,0x8D); }
-  c.edge();
-};
-M[102962]=function E9232_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0x99), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
   c.edge();
 };
 M[102963]=function E9233_S(c){
@@ -619326,11 +619888,6 @@ M[102964]=function E9234_S(c){
   { const ea=c.fetchConst(0x20); c.read(ea); }
   c.edge();
 };
-M[102965]=function E9235_S(c){
-  c.fetchConst(0x20);
-  { const slo=c.fetchConst(0xFD); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0xFE); c.pc=(shi<<8)|slo; }
-  c.edge();
-};
 M[102966]=function E9236_S(c){
   c.fetchConst(0xFD);
   { const elo=c.fetchConst(0xFE), ehi=c.fetchConst(0xA9);const eb=(ehi<<8)|elo, ea=(eb+c.x)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.sbc(v); }
@@ -619341,19 +619898,9 @@ M[102967]=function E9237_S(c){
   { const elo=c.fetchConst(0xA9), ehi=c.fetchConst(0x0);const eb=(ehi<<8)|elo, ea=(eb+c.x)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))||true) c.read((eb&0xFF00)|(ea&0xFF)); const v0=c.read(ea); c.write(ea,v0); let v=v0; v=(v+1)&0xFF; c.nz(v); c.write(ea,v); }
   c.edge();
 };
-M[102968]=function E9238_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0x0); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[102969]=function E9239_S(c){
   c.fetchConst(0x0);
   { c.fetchConst(0x85); c.interruptSequence(0xFFFE,true); }
-  c.edge();
-};
-M[102970]=function E923A_S(c){
-  c.fetchConst(0x85);
-  { const ea=c.fetchConst(0xF2); c.write(ea,c.a); }
   c.edge();
 };
 M[102971]=function E923B_S(c){
@@ -619361,19 +619908,9 @@ M[102971]=function E923B_S(c){
   { c.fetchConst(0xA9); }
   c.edge();
 };
-M[102972]=function E923C_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0x83); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[102973]=function E923D_S(c){
   c.fetchConst(0x83);
   { const ez=c.fetchConst(0x85); c.read(ez); const ep=(ez+c.x)&0xFF;const elo=c.read(ep), ehi=c.read((ep+1)&0xFF); const ea=(ehi<<8)|elo; c.write(ea,(c.a&c.x)); }
-  c.edge();
-};
-M[102974]=function E923E_S(c){
-  c.fetchConst(0x85);
-  { const ea=c.fetchConst(0xF3); c.write(ea,c.a); }
   c.edge();
 };
 M[102975]=function E923F_S(c){
@@ -619381,24 +619918,9 @@ M[102975]=function E923F_S(c){
   { const ez=c.fetchConst(0x60); const elo=c.read(ez), ehi=c.read((ez+1)&0xFF);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))||true) c.read((eb&0xFF00)|(ea&0xFF)); const v0=c.read(ea); c.write(ea,v0); let v=v0; v=(v+1)&0xFF; c.adc(v); c.write(ea,v); }
   c.edge();
 };
-M[102976]=function E9240_S(c){
-  c.fetchConst(0x60);
-  { c.readConst(c.pc,0xA9); c.read(0x100|c.sp); const lo=c.pull(),hi=c.pull(); c.pc=((hi<<8)|lo); c.read(c.pc); c.pc=(c.pc+1)&0xFFFF; }
-  c.edge();
-};
-M[102977]=function E9241_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0x20); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[102978]=function E9242_S(c){
   c.fetchConst(0x20);
   { const slo=c.fetchConst(0x8D); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0x2A); c.pc=(shi<<8)|slo; }
-  c.edge();
-};
-M[102979]=function E9243_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0x2A), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
   c.edge();
 };
 M[102980]=function E9244_S(c){
@@ -619411,19 +619933,9 @@ M[102981]=function E9245_S(c){
   { const ea=c.fetchConst(0xA9); c.read(ea); }
   c.edge();
 };
-M[102982]=function E9246_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0xB); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[102983]=function E9247_S(c){
   c.fetchConst(0xB);
   { const iv=c.fetchConst(0x8D); c.a&=iv; c.nz(c.a); c.c=c.n; }
-  c.edge();
-};
-M[102984]=function E9248_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0x2B), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
   c.edge();
 };
 M[102985]=function E9249_S(c){
@@ -619436,34 +619948,14 @@ M[102986]=function E924A_S(c){
   { const ea=c.fetchConst(0x60); c.read(ea); }
   c.edge();
 };
-M[102987]=function E924B_S(c){
-  c.fetchConst(0x60);
-  { c.readConst(c.pc,0xA0); c.read(0x100|c.sp); const lo=c.pull(),hi=c.pull(); c.pc=((hi<<8)|lo); c.read(c.pc); c.pc=(c.pc+1)&0xFFFF; }
-  c.edge();
-};
-M[102988]=function E924C_S(c){
-  c.fetchConst(0xA0);
-  { const v=c.fetchConst(0x1); c.y=v; c.nz(v); }
-  c.edge();
-};
 M[102989]=function E924D_S(c){
   c.fetchConst(0x1);
   { const ez=c.fetchConst(0xB1); c.read(ez); const ep=(ez+c.x)&0xFF;const elo=c.read(ep), ehi=c.read((ep+1)&0xFF); const ea=(ehi<<8)|elo;const v=c.read(ea); c.a|=v; c.nz(c.a); }
   c.edge();
 };
-M[102990]=function E924E_S(c){
-  c.fetchConst(0xB1);
-  { const ez=c.fetchConst(0x2B); const elo=c.read(ez), ehi=c.read((ez+1)&0xFF);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[102991]=function E924F_S(c){
   c.fetchConst(0x2B);
   { const iv=c.fetchConst(0x20); c.a&=iv; c.nz(c.a); c.c=c.n; }
-  c.edge();
-};
-M[102992]=function E9250_S(c){
-  c.fetchConst(0x20);
-  { const slo=c.fetchConst(0x20); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0xFC); c.pc=(shi<<8)|slo; }
   c.edge();
 };
 M[102993]=function E9251_S(c){
@@ -619476,16 +619968,6 @@ M[102994]=function E9252_S(c){
   { const elo=c.fetchConst(0x60), ehi=c.fetchConst(0x20);const eb=(ehi<<8)|elo, ea=(eb+c.x)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF)); c.read(ea); }
   c.edge();
 };
-M[102995]=function E9253_S(c){
-  c.fetchConst(0x60);
-  { c.readConst(c.pc,0x20); c.read(0x100|c.sp); const lo=c.pull(),hi=c.pull(); c.pc=((hi<<8)|lo); c.read(c.pc); c.pc=(c.pc+1)&0xFFFF; }
-  c.edge();
-};
-M[102996]=function E9254_S(c){
-  c.fetchConst(0x20);
-  { const slo=c.fetchConst(0x7A); c.read(0x100|c.sp); const sr=c.pc; c.push(sr>>8); c.push(sr&0xFF); const shi=c.readConst(c.pc,0x92); c.pc=(shi<<8)|slo; }
-  c.edge();
-};
 M[102997]=function E9255_S(c){
   c.fetchConst(0x7A);
   { c.readConst(c.pc,0x92); }
@@ -619496,29 +619978,14 @@ M[102998]=function E9256_S(c){
   { c.fetchConst(0xA9); }
   c.edge();
 };
-M[102999]=function E9257_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0x0); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[103000]=function E9258_S(c){
   c.fetchConst(0x0);
   { c.fetchConst(0x85); c.interruptSequence(0xFFFE,true); }
   c.edge();
 };
-M[103001]=function E9259_S(c){
-  c.fetchConst(0x85);
-  { const ea=c.fetchConst(0xF9); c.write(ea,c.a); }
-  c.edge();
-};
 M[103002]=function E925A_S(c){
   c.fetchConst(0xF9);
   { const elo=c.fetchConst(0x8D), ehi=c.fetchConst(0x27);const eb=(ehi<<8)|elo, ea=(eb+c.y)&0xFFFF;if(((ea&0xFF00)!==(eb&0xFF00))) c.read((eb&0xFF00)|(ea&0xFF));const v=c.read(ea); c.sbc(v); }
-  c.edge();
-};
-M[103003]=function E925B_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0x27), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
   c.edge();
 };
 M[103004]=function E925C_S(c){
@@ -619531,11 +619998,6 @@ M[103005]=function E925D_S(c){
   { const ea=c.fetchConst(0x8D); c.read(ea); }
   c.edge();
 };
-M[103006]=function E925E_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0xB0), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
-  c.edge();
-};
 M[103007]=function E925F_S(c){
   c.fetchConst(0xB0);
   { const bo=c.fetchConst(0x4); if(c.c===1){ if(c.onTakenBranch)c.onTakenBranch(); c.readConst(c.pc,0x8D); const t=(c.pc+0x4)&0xFFFF; if((t&0xFF00)!==(c.pc&0xFF00)) c.read((c.pc&0xFF00)|(t&0xFF)); c.pc=t; } }
@@ -619544,11 +620006,6 @@ M[103007]=function E925F_S(c){
 M[103008]=function E9260_S(c){
   c.fetchConst(0x4);
   { const ea=c.fetchConst(0x8D); c.read(ea); }
-  c.edge();
-};
-M[103009]=function E9261_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0xA8), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
   c.edge();
 };
 M[103010]=function E9262_S(c){
@@ -619561,11 +620018,6 @@ M[103011]=function E9263_S(c){
   { const ea=c.fetchConst(0x8D); c.read(ea); }
   c.edge();
 };
-M[103012]=function E9264_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0xA9), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
-  c.edge();
-};
 M[103013]=function E9265_S(c){
   c.fetchConst(0xA9);
   { const v=c.fetchConst(0x4); c.a=v; c.nz(v); }
@@ -619574,11 +620026,6 @@ M[103013]=function E9265_S(c){
 M[103014]=function E9266_S(c){
   c.fetchConst(0x4);
   { const ea=c.fetchConst(0x8D); c.read(ea); }
-  c.edge();
-};
-M[103015]=function E9267_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0xAA), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
   c.edge();
 };
 M[103016]=function E9268_S(c){
@@ -619591,11 +620038,6 @@ M[103017]=function E9269_S(c){
   { const ea=c.fetchConst(0x8D); c.read(ea); }
   c.edge();
 };
-M[103018]=function E926A_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0xAB), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
-  c.edge();
-};
 M[103019]=function E926B_S(c){
   c.fetchConst(0xAB);
   { const v=c.fetchConst(0x4); c.a=c.x=v; c.nz(v); }
@@ -619604,11 +620046,6 @@ M[103019]=function E926B_S(c){
 M[103020]=function E926C_S(c){
   c.fetchConst(0x4);
   { const ea=c.fetchConst(0x8D); c.read(ea); }
-  c.edge();
-};
-M[103021]=function E926D_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0xAC), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
   c.edge();
 };
 M[103022]=function E926E_S(c){
@@ -619621,11 +620058,6 @@ M[103023]=function E926F_S(c){
   { const ea=c.fetchConst(0x8D); c.read(ea); }
   c.edge();
 };
-M[103024]=function E9270_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0xAD), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
-  c.edge();
-};
 M[103025]=function E9271_S(c){
   c.fetchConst(0xAD);
   { const elo=c.fetchConst(0x4), ehi=c.fetchConst(0x8D); const ea=(ehi<<8)|elo;const v=c.read(ea); c.a=v; c.nz(v); }
@@ -619634,11 +620066,6 @@ M[103025]=function E9271_S(c){
 M[103026]=function E9272_S(c){
   c.fetchConst(0x4);
   { const ea=c.fetchConst(0x8D); c.read(ea); }
-  c.edge();
-};
-M[103027]=function E9273_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0xAE), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
   c.edge();
 };
 M[103028]=function E9274_S(c){
@@ -619651,11 +620078,6 @@ M[103029]=function E9275_S(c){
   { const ea=c.fetchConst(0x8D); c.read(ea); }
   c.edge();
 };
-M[103030]=function E9276_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0xAF), ehi=c.fetchConst(0x4); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
-  c.edge();
-};
 M[103031]=function E9277_S(c){
   c.fetchConst(0xAF);
   { const elo=c.fetchConst(0x4), ehi=c.fetchConst(0x60); const ea=(ehi<<8)|elo;const v=c.read(ea); c.a=c.x=v; c.nz(v); }
@@ -619664,11 +620086,6 @@ M[103031]=function E9277_S(c){
 M[103032]=function E9278_S(c){
   c.fetchConst(0x4);
   { const ea=c.fetchConst(0x60); c.read(ea); }
-  c.edge();
-};
-M[103033]=function E9279_S(c){
-  c.fetchConst(0x60);
-  { c.readConst(c.pc,0xA2); c.read(0x100|c.sp); const lo=c.pull(),hi=c.pull(); c.pc=((hi<<8)|lo); c.read(c.pc); c.pc=(c.pc+1)&0xFFFF; }
   c.edge();
 };
 M[103035]=function E927B_S(c){
@@ -673928,19 +674345,9 @@ M[118575]=function ECF2F_S(c){
   { const elo=c.fetchConst(0x60), ehi=c.fetchConst(0xA9); const ea=(ehi<<8)|elo;const v=c.read(ea); c.v=(v>>6)&1; c.z=(v&c.a)?0:1; c.n=v>>7; }
   c.edge();
 };
-M[118577]=function ECF31_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0x0); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[118578]=function ECF32_S(c){
   c.fetchConst(0x0);
   { c.fetchConst(0x8D); c.interruptSequence(0xFFFE,true); }
-  c.edge();
-};
-M[118579]=function ECF33_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0x44), ehi=c.fetchConst(0x6); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
   c.edge();
 };
 M[118580]=function ECF34_S(c){
@@ -673953,19 +674360,9 @@ M[118581]=function ECF35_S(c){
   { const ea=c.fetchConst(0xA9); const v0=c.read(ea); c.write(ea,v0); let v=v0; v=c.asl(v); c.write(ea,v); }
   c.edge();
 };
-M[118582]=function ECF36_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0x4); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[118583]=function ECF37_S(c){
   c.fetchConst(0x4);
   { const ea=c.fetchConst(0x8D); c.read(ea); }
-  c.edge();
-};
-M[118584]=function ECF38_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0x45), ehi=c.fetchConst(0x6); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
   c.edge();
 };
 M[118585]=function ECF39_S(c){
@@ -673978,16 +674375,6 @@ M[118586]=function ECF3A_S(c){
   { const ea=c.fetchConst(0x60); const v0=c.read(ea); c.write(ea,v0); let v=v0; v=c.asl(v); c.write(ea,v); }
   c.edge();
 };
-M[118587]=function ECF3B_S(c){
-  c.fetchConst(0x60);
-  { c.readConst(c.pc,0xAD); c.read(0x100|c.sp); const lo=c.pull(),hi=c.pull(); c.pc=((hi<<8)|lo); c.read(c.pc); c.pc=(c.pc+1)&0xFFFF; }
-  c.edge();
-};
-M[118588]=function ECF3C_S(c){
-  c.fetchConst(0xAD);
-  { const elo=c.fetchConst(0xD0), ehi=c.fetchConst(0x0); const ea=(ehi<<8)|elo;const v=c.read(ea); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[118589]=function ECF3D_S(c){
   c.fetchConst(0xD0);
   { const bo=c.fetchConst(0x0); if(c.z===0){ if(c.onTakenBranch)c.onTakenBranch(); c.readConst(c.pc,0x48); const t=(c.pc+0x0)&0xFFFF; if((t&0xFF00)!==(c.pc&0xFF00)) c.read((c.pc&0xFF00)|(t&0xFF)); c.pc=t; } }
@@ -673996,16 +674383,6 @@ M[118589]=function ECF3D_S(c){
 M[118590]=function ECF3E_S(c){
   c.fetchConst(0x0);
   { c.fetchConst(0x48); c.interruptSequence(0xFFFE,true); }
-  c.edge();
-};
-M[118591]=function ECF3F_S(c){
-  c.fetchConst(0x48);
-  { c.readConst(c.pc,0xAD); c.push(c.a); }
-  c.edge();
-};
-M[118592]=function ECF40_S(c){
-  c.fetchConst(0xAD);
-  { const elo=c.fetchConst(0xD1), ehi=c.fetchConst(0x0); const ea=(ehi<<8)|elo;const v=c.read(ea); c.a=v; c.nz(v); }
   c.edge();
 };
 M[118593]=function ECF41_S(c){
@@ -674018,16 +674395,6 @@ M[118594]=function ECF42_S(c){
   { c.fetchConst(0x48); c.interruptSequence(0xFFFE,true); }
   c.edge();
 };
-M[118595]=function ECF43_S(c){
-  c.fetchConst(0x48);
-  { c.readConst(c.pc,0xAD); c.push(c.a); }
-  c.edge();
-};
-M[118596]=function ECF44_S(c){
-  c.fetchConst(0xAD);
-  { const elo=c.fetchConst(0xD8), ehi=c.fetchConst(0x0); const ea=(ehi<<8)|elo;const v=c.read(ea); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[118597]=function ECF45_S(c){
   c.fetchConst(0xD8);
   { c.readConst(c.pc,0x0); c.d=0; }
@@ -674036,16 +674403,6 @@ M[118597]=function ECF45_S(c){
 M[118598]=function ECF46_S(c){
   c.fetchConst(0x0);
   { c.fetchConst(0x48); c.interruptSequence(0xFFFE,true); }
-  c.edge();
-};
-M[118599]=function ECF47_S(c){
-  c.fetchConst(0x48);
-  { c.readConst(c.pc,0xAD); c.push(c.a); }
-  c.edge();
-};
-M[118600]=function ECF48_S(c){
-  c.fetchConst(0xAD);
-  { const elo=c.fetchConst(0xD9), ehi=c.fetchConst(0x0); const ea=(ehi<<8)|elo;const v=c.read(ea); c.a=v; c.nz(v); }
   c.edge();
 };
 M[118601]=function ECF49_S(c){
@@ -674058,16 +674415,6 @@ M[118602]=function ECF4A_S(c){
   { c.fetchConst(0x48); c.interruptSequence(0xFFFE,true); }
   c.edge();
 };
-M[118603]=function ECF4B_S(c){
-  c.fetchConst(0x48);
-  { c.readConst(c.pc,0xAD); c.push(c.a); }
-  c.edge();
-};
-M[118604]=function ECF4C_S(c){
-  c.fetchConst(0xAD);
-  { const elo=c.fetchConst(0x44), ehi=c.fetchConst(0x6); const ea=(ehi<<8)|elo;const v=c.read(ea); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[118605]=function ECF4D_S(c){
   c.fetchConst(0x44);
   { const ea=c.fetchConst(0x6); c.read(ea); }
@@ -674076,11 +674423,6 @@ M[118605]=function ECF4D_S(c){
 M[118606]=function ECF4E_S(c){
   c.fetchConst(0x6);
   { const ea=c.fetchConst(0x8D); const v0=c.read(ea); c.write(ea,v0); let v=v0; v=c.asl(v); c.write(ea,v); }
-  c.edge();
-};
-M[118607]=function ECF4F_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0xD8), ehi=c.fetchConst(0x0); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
   c.edge();
 };
 M[118608]=function ECF50_S(c){
@@ -674093,11 +674435,6 @@ M[118609]=function ECF51_S(c){
   { c.fetchConst(0xAD); c.interruptSequence(0xFFFE,true); }
   c.edge();
 };
-M[118610]=function ECF52_S(c){
-  c.fetchConst(0xAD);
-  { const elo=c.fetchConst(0x45), ehi=c.fetchConst(0x6); const ea=(ehi<<8)|elo;const v=c.read(ea); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[118611]=function ECF53_S(c){
   c.fetchConst(0x45);
   { const ea=c.fetchConst(0x6);const v=c.read(ea); c.a^=v; c.nz(c.a); }
@@ -674106,11 +674443,6 @@ M[118611]=function ECF53_S(c){
 M[118612]=function ECF54_S(c){
   c.fetchConst(0x6);
   { const ea=c.fetchConst(0x8D); const v0=c.read(ea); c.write(ea,v0); let v=v0; v=c.asl(v); c.write(ea,v); }
-  c.edge();
-};
-M[118613]=function ECF55_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0xD9), ehi=c.fetchConst(0x0); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
   c.edge();
 };
 M[118614]=function ECF56_S(c){
@@ -674123,11 +674455,6 @@ M[118615]=function ECF57_S(c){
   { c.fetchConst(0xAD); c.interruptSequence(0xFFFE,true); }
   c.edge();
 };
-M[118616]=function ECF58_S(c){
-  c.fetchConst(0xAD);
-  { const elo=c.fetchConst(0xF5), ehi=c.fetchConst(0x0); const ea=(ehi<<8)|elo;const v=c.read(ea); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[118617]=function ECF59_S(c){
   c.fetchConst(0xF5);
   { const eb=c.fetchConst(0x0); c.read(eb); const ea=(eb+c.x)&0xFF;const v=c.read(ea); c.sbc(v); }
@@ -674136,11 +674463,6 @@ M[118617]=function ECF59_S(c){
 M[118618]=function ECF5A_S(c){
   c.fetchConst(0x0);
   { c.fetchConst(0x8D); c.interruptSequence(0xFFFE,true); }
-  c.edge();
-};
-M[118619]=function ECF5B_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0xD0), ehi=c.fetchConst(0x0); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
   c.edge();
 };
 M[118620]=function ECF5C_S(c){
@@ -674153,19 +674475,9 @@ M[118621]=function ECF5D_S(c){
   { c.fetchConst(0xA9); c.interruptSequence(0xFFFE,true); }
   c.edge();
 };
-M[118622]=function ECF5E_S(c){
-  c.fetchConst(0xA9);
-  { const v=c.fetchConst(0x4); c.a=v; c.nz(v); }
-  c.edge();
-};
 M[118623]=function ECF5F_S(c){
   c.fetchConst(0x4);
   { const ea=c.fetchConst(0x8D); c.read(ea); }
-  c.edge();
-};
-M[118624]=function ECF60_S(c){
-  c.fetchConst(0x8D);
-  { const elo=c.fetchConst(0xD1), ehi=c.fetchConst(0x0); const ea=(ehi<<8)|elo; c.write(ea,c.a); }
   c.edge();
 };
 M[118625]=function ECF61_S(c){
@@ -714123,6 +714435,6 @@ M[131071]=function EFFFF_S(c){
   { const elo=c.fetchConst(0x0), ehi=c.fetchConst(0x0); const ea=(ehi<<8)|elo;const v=c.read(ea); c.cmp(c.x,v); }
   c.edge();
 };
-M.__proven=[[0,189],[190,443],[493,495],[507,515],[636,638],[640,1005],[1012,1283],[1284,1287],[1288,1289],[1290,1293],[1294,1446],[1448,1451],[1452,1453],[1454,1455],[1456,1459],[1477,1509],[1512,1538],[1551,1596],[1742,1743],[1760,1797],[1925,1955],[1988,2039],[2336,2339],[2368,2369],[2397,2398],[2425,2454],[2508,2511],[2690,2693],[2808,2809],[2905,2906],[2941,2948],[3080,3136],[3224,3229],[3363,3406],[3446,3462],[3470,3507],[3725,3736],[3742,3745],[3746,3749],[3752,3753],[3805,3806],[3814,3843],[3966,3967],[3982,3984],[4131,4132],[4180,4181],[4182,4183],[4203,4204],[4282,4286],[4384,4415],[4424,4427],[4443,4444],[4691,4784],[4986,5043],[5106,5186],[5192,5199],[5233,5290],[5342,5372],[5439,5502],[5668,5671],[5803,5804],[6019,6031],[6181,6182],[6324,6325],[6400,6553],[6654,6655],[6733,6792],[7033,7066],[7096,7106],[7277,7313],[7346,7372],[7450,7462],[7490,7491],[7581,7583],[7587,7588],[7680,7748],[8336,8350],[8356,8462],[8589,8599],[8616,8627],[8777,8822],[9025,9076],[9251,9252],[9253,9258],[9999,10018],[10109,10110],[10150,10159],[10164,10244],[10266,10271],[10457,10458],[10496,10499],[10521,10525],[10648,10655],[10659,10660],[10665,10666],[10683,10693],[10807,10826],[10887,10924],[11008,11011],[11128,11133],[11181,11368],[11437,11565],[11950,12016],[12087,12094],[12166,12167],[12222,12245],[12254,12273],[12454,12514],[12543,12555],[12696,12697],[12756,12761],[12927,13012],[13170,13172],[13466,13467],[13750,13790],[14211,14239],[14242,14243],[14246,14262],[14297,14317],[14345,14354],[14388,14397],[14491,14567],[14585,14618],[14693,14749],[14777,14781],[14791,14792],[15104,15114],[15141,15211],[15213,15214],[15255,15269],[15274,15277],[15279,15371],[15406,15409],[15411,15434],[15452,15453],[15503,15606],[15614,15682],[15686,15744],[15844,15845],[15856,15979],[16062,16093],[16168,16203],[16318,16360],[16389,16390],[16471,16585],[16686,16690],[16768,16773],[16789,16792],[16800,16895],[17080,17088],[17176,17199],[17294,17295],[17444,17449],[17503,17565],[17570,17571],[17682,17685],[17699,17700],[17772,17773],[17935,17942],[17971,17982],[18083,18084],[18176,18195],[18222,18237],[18313,18321],[18324,18344],[18440,18443],[18450,18463],[18846,18859],[19082,19106],[19160,19167],[19435,19444],[19452,19463],[19475,19486],[19503,19508],[19513,19531],[19552,19563],[19593,19595],[19613,19614],[19615,19634],[19696,19746],[19754,19755],[19757,19759],[19813,19821],[19839,19847],[19913,19920],[19999,20032],[20047,20117],[20425,20428],[20473,20515],[20544,20569],[20576,20615],[20628,20629],[20684,20706],[20768,20769],[20921,20927],[20975,20998],[21052,21057],[21097,21115],[21219,21241],[21288,21309],[21349,21370],[21459,21473],[21500,21505],[21992,21997],[22070,22123],[22178,22186],[22358,22420],[22422,22426],[22428,22838],[22848,22911],[22912,22978],[23018,23124],[23181,23182],[23437,23452],[23541,23545],[23629,23630],[23693,23697],[23741,23744],[23758,23777],[23838,23846],[23964,24165],[24210,24211],[24221,24222],[24255,24287],[24300,24314],[24373,24386],[24401,24407],[24480,24485],[24514,24531],[24559,24572],[24574,24582],[24606,24609],[24618,24625],[24654,24657],[24658,24742],[24746,24759],[24783,24786],[24790,24809],[24822,24833],[24834,24866],[24873,24899],[24992,25027],[25116,25138],[25443,25446],[25455,25456],[25476,25485],[25496,25497],[25544,25547],[25548,25549],[25573,25576],[25596,25604],[25629,25639],[25905,25906],[25999,26000],[26007,26014],[26051,26061],[26072,26091],[26098,26133],[26153,26161],[26205,26208],[26214,26219],[26271,26274],[26298,26339],[26347,26348],[26402,26404],[26408,26418],[26420,26422],[26450,26454],[26498,26514],[26541,26542],[26579,26582],[26607,26610],[26614,26697],[26791,26792],[26856,26863],[26876,26894],[26942,26945],[26957,26973],[27013,27024],[27032,27041],[27045,27046],[27048,27051],[27071,27086],[27091,27120],[27140,27199],[27258,27266],[27306,27307],[27323,27394],[27578,27591],[27596,27630],[27641,27656],[27745,27767],[27820,27823],[28076,28101],[28140,28149],[28165,28177],[28334,28361],[28590,28657],[28690,28691],[28833,28840],[29135,29136],[29319,29372],[29575,29579],[29587,29588],[29737,29738],[29803,29813],[29911,29912],[29917,29938],[30160,30193],[30252,30253],[30254,30255],[30256,30257],[30258,30259],[30262,30263],[30264,30265],[30266,30267],[30268,30275],[30286,30299],[30300,30316],[30350,30369],[30384,30416],[30418,30422],[30501,30513],[30732,30735],[30954,30957],[30973,30981],[31160,31239],[31504,31572],[31663,31676],[31828,31851],[31999,32010],[32045,32048],[32072,32078],[32080,32094],[32096,32100],[32109,32135],[32138,32158],[32165,32206],[32211,32359],[32378,32458],[32459,32472],[32476,32558],[32627,32645],[32702,32727],[32768,32777],[32782,33019],[33044,33085],[33226,33344],[33364,33369],[33372,33402],[33445,33497],[33522,33523],[33551,33648],[33687,33771],[33806,33816],[33851,33861],[33898,33924],[33970,34110],[34114,34188],[34201,34235],[34237,34240],[34257,34297],[34309,34328],[34399,34872],[34922,34925],[34970,35062],[35071,35296],[35324,35334],[35347,35372],[35409,35596],[35599,35607],[35622,35642],[35648,35704],[35734,35778],[35827,35838],[35856,35894],[35935,35960],[35974,36056],[36075,36088],[36097,36103],[36110,36123],[36153,36215],[36231,36237],[36241,36285],[36290,36330],[36334,36372],[36379,36385],[36402,36421],[36428,36479],[36488,36568],[36575,36606],[36613,36651],[36661,36663],[36696,36712],[36734,36809],[36842,36843],[36850,36868],[36890,37025],[37041,37047],[37070,37141],[37154,37155],[37168,37199],[37200,37226],[37239,37245],[37257,37311],[37344,37359],[37391,37396],[37419,37440],[37447,37467],[37474,37533],[37552,37553],[37579,37656],[37665,37764],[37814,38048],[38055,38163],[38168,38300],[38321,38416],[38439,38489],[38496,38606],[38617,38618],[38680,38841],[38893,38924],[38960,38984],[39020,39032],[39039,39062],[39090,39095],[39111,39132],[39162,39214],[39219,39268],[39287,39318],[39374,39394],[39399,39461],[39497,39516],[39525,39539],[39600,39650],[39695,39698],[39724,39727],[39742,39768],[39808,39830],[39912,39917],[39954,39963],[39993,40033],[40035,40163],[40184,40200],[40226,40262],[40283,40342],[40347,40348],[40366,40679],[40687,40688],[40752,41148],[41157,41167],[41175,41311],[41364,41415],[41435,41436],[41439,41440],[41443,41444],[41447,41448],[41465,41610],[41641,41872],[41883,41983],[41994,42083],[42543,42544],[42555,42556],[42633,42667],[42757,42777],[43008,43137],[43138,43249],[43254,43255],[43286,43287],[43313,43415],[43418,43541],[43605,43745],[43756,43843],[43875,44029],[44030,44055],[44155,44177],[44178,44217],[44223,44436],[44443,44665],[44666,45152],[45170,45206],[45227,45294],[45306,45311],[45327,45383],[45385,46290],[46291,46331],[46336,46349],[46705,46706],[46707,46708],[47142,47145],[47146,47249],[47322,47350],[47358,47395],[47422,47577],[47579,47588],[47630,47631],[47638,47971],[48211,48227],[48279,48282],[48330,48331],[48360,48363],[48424,48431],[48632,48833],[48896,49107],[49152,49155],[49163,49164],[49174,49175],[49186,49187],[49200,49201],[49214,49219],[49221,49222],[49333,49379],[49441,49491],[49492,49507],[49570,49648],[49709,49728],[49732,49797],[49807,49863],[50113,50124],[50355,50415],[50552,50555],[50567,50572],[50613,50670],[50788,50811],[50890,50914],[50945,50956],[51537,51538],[51928,51937],[52143,52149],[52245,52251],[52323,52324],[52329,52330],[52345,52346],[52373,52392],[52408,52409],[52410,52411],[52455,52467],[52474,52475],[52480,52481],[52541,52544],[52549,52550],[52605,52630],[52670,52684],[52759,52760],[52772,52773],[52781,52782],[52869,52913],[52935,52936],[52947,53011],[53100,53101],[53145,53148],[53174,53179],[53256,53263],[53366,53381],[53406,53439],[53446,53478],[53488,53489],[53506,53545],[53582,53588],[53695,53696],[53698,53699],[53770,53771],[53890,53922],[54640,54686],[54702,54703],[54778,54786],[54883,54884],[55268,55269],[55477,55478],[55600,55609],[55614,55663],[55784,55804],[55997,56015],[56458,56463],[56578,56589],[56656,56742],[56975,57042],[57247,57293],[57389,57390],[57516,57517],[57582,57600],[57836,57854],[57855,57860],[57892,57930],[57976,57986],[58266,58267],[58272,58273],[58311,58317],[58561,58562],[58717,58718],[58738,58774],[58882,58883],[58909,58910],[59076,59078],[59220,59221],[59347,59366],[59419,59440],[59457,59467],[59647,59701],[59831,59832],[59977,59978],[60159,60160],[60326,60327],[60528,60541],[60629,60642],[60671,60673],[60779,60793],[60832,60861],[60880,60881],[60952,60968],[60980,60992],[61044,61069],[61159,61171],[61308,61309],[61358,61365],[61430,61462],[61470,61544],[61546,61564],[61614,61645],[61650,61667],[61679,61719],[61720,61723],[61752,61759],[61854,61869],[61872,61885],[62129,62130],[62238,62258],[62264,62287],[62446,62532],[62602,62627],[62957,63014],[63015,63035],[63624,63628],[63737,63774],[63855,63875],[63882,63887],[63928,63933],[63938,63940],[63977,63986],[64002,64003],[64103,64104],[64271,64280],[64290,64299],[64309,64321],[64328,64339],[64347,64368],[64442,64448],[64489,64491],[64565,64568],[64590,64593],[64670,64750],[64793,64794],[64834,64859],[64932,64953],[65011,65020],[65022,65028],[65039,65062],[65084,65132],[65142,65143],[65150,65164],[65172,65180],[65214,65222],[65415,65441],[65516,65517],[65518,65519],[65536,65545],[65568,66904],[66907,67230],[67231,67351],[67359,68314],[68325,68385],[68516,68517],[68528,68529],[68690,68691],[68795,68796],[69010,69021],[69035,69039],[69182,69194],[69213,69214],[69219,69220],[69238,69239],[69245,69246],[69251,69252],[69275,69276],[69303,69304],[69315,69316],[69328,69329],[69342,69343],[69354,69355],[69398,69399],[69402,69405],[69414,69418],[69459,69516],[69529,69530],[69617,69618],[69622,69623],[69699,69700],[69788,69789],[69955,69964],[70132,70200],[70245,70246],[70257,70258],[70270,70271],[70283,70284],[70309,70310],[70322,70323],[70568,70569],[70581,70582],[70594,70595],[70607,70608],[70665,70666],[70704,70705],[70717,70718],[70730,70731],[70749,70750],[70755,70756],[70761,70762],[70774,70775],[70780,70781],[70787,70788],[70793,70794],[70800,70801],[70806,70807],[70819,70820],[70825,70826],[70831,70832],[70844,70845],[70850,70851],[70857,70858],[70863,70864],[70876,70877],[71014,71015],[71024,71034],[71045,71046],[71144,71152],[71216,71217],[71229,71230],[71235,71236],[71254,71255],[71260,71261],[71276,71277],[71279,71280],[71285,71286],[71301,71302],[71304,71305],[71310,71311],[71329,71330],[71335,71336],[71354,71355],[71357,71358],[71360,71361],[71370,71373],[71376,71377],[71379,71380],[71385,71386],[71395,71405],[71410,71411],[71470,71471],[71475,71476],[71505,71506],[71515,71516],[71525,71526],[71530,71531],[71540,71541],[71544,71545],[71555,71589],[72013,72019],[72044,72050],[72256,72257],[72262,72263],[72344,72350],[72394,72400],[72444,72450],[72468,72469],[72552,72553],[72582,72587],[72858,72863],[73140,73146],[73215,73216],[73221,73227],[73240,73241],[73265,73271],[73390,73396],[73415,73421],[73426,73427],[73451,73452],[73470,73471],[73572,73573],[73585,73586],[73608,73609],[73843,73844],[73862,73863],[73873,73874],[73917,73920],[73964,73965],[73970,73971],[73998,73999],[74004,74005],[74008,74009],[74040,74074],[74154,74157],[74184,75857],[75858,75880],[75899,75910],[75927,76000],[76019,76027],[76049,76158],[76159,76335],[76336,76566],[76596,76620],[76656,76810],[76828,77565],[77595,77660],[77677,77875],[77876,78220],[78221,78692],[78698,78860],[78898,79161],[79178,79442],[79443,79927],[79928,80053],[80054,80092],[80107,80108],[80114,80189],[80195,80234],[80239,80243],[80247,80319],[80988,80989],[81245,81290],[81318,81322],[81342,81363],[81376,81377],[81392,81455],[81486,81488],[81500,81502],[81516,81518],[81524,81526],[81532,81534],[81540,81574],[81590,81602],[81607,81845],[81920,81926],[81958,82762],[82792,82805],[82809,82868],[82875,82886],[82893,82920],[82940,83054],[83065,83072],[83086,83700],[83709,84216],[84217,84233],[84481,84486],[84646,84647],[84650,84651],[84658,84659],[84662,84719],[84783,84787],[84846,84869],[84954,84987],[84998,84999],[85224,85240],[85250,85254],[85372,85459],[85581,85589],[85721,85724],[85856,85869],[86024,86027],[86403,86410],[86703,86731],[86736,86743],[86827,86832],[86849,86864],[86865,86868],[86885,86896],[86923,86927],[87122,87208],[87284,87328],[87403,87417],[87510,87522],[87942,87983],[88022,88035],[88233,88297],[88323,88398],[88482,88501],[88835,88935],[89046,89108],[89144,89160],[89240,89248],[89252,89255],[89270,89282],[89472,89475],[89589,89601],[89819,89822],[89862,89880],[89882,89902],[89950,90016],[90029,90065],[90115,90124],[90135,90138],[90231,90234],[90341,90358],[90436,90464],[90504,90505],[90517,90529],[90548,90553],[90564,90588],[90590,90782],[90884,90898],[90936,91022],[91068,91076],[91376,91389],[91490,91516],[91529,91564],[91574,91577],[91631,91697],[91903,91914],[91942,91946],[91993,92009],[92086,92105],[92159,92180],[92304,92362],[92409,92420],[92422,92549],[92580,92871],[92877,92880],[93085,93140],[93174,93177],[93466,93474],[93586,93593],[93618,93656],[93806,93842],[93897,93903],[94230,94313],[94324,94329],[94347,94353],[94517,94599],[94757,94786],[94806,94812],[94821,94847],[94889,94945],[95393,95399],[95490,95498],[95937,96006],[97034,97063],[97173,97234],[97434,97456],[97458,97489],[97543,97554],[97590,97591],[97798,97805],[97858,97887],[97980,98075],[98124,98143],[98304,98305],[98308,98321],[98336,98468],[98469,98695],[98701,98706],[98733,98797],[98805,98806],[98823,98941],[98944,99013],[99016,99521],[99526,99613],[99644,99865],[99882,99939],[99941,99943],[99963,100102],[100117,100227],[100238,100239],[100351,100482],[100485,100553],[100591,100841],[100854,100855],[100905,101206],[101214,101308],[101319,101320],[101329,101350],[101359,101386],[101398,101456],[101472,101604],[101610,101647],[101674,101884],[101897,102022],[102036,102253],[102276,102448],[102457,102589],[102725,102731],[103034,103086],[103125,103440],[103472,103473],[103504,103559],[103560,103563],[103567,103652],[103655,103755],[103770,103835],[103838,103839],[103853,104067],[104075,104519],[104521,104537],[104538,104547],[104571,104572],[104574,104584],[104612,104613],[104630,104749],[104750,104860],[104877,104954],[104997,105121],[105138,105141],[105151,105152],[105179,105180],[105246,105247],[105395,105396],[105474,105475],[105524,105525],[105543,105551],[105641,105650],[105654,105660],[105672,105678],[105708,105722],[105745,105751],[105773,105777],[105783,105788],[105789,105790],[105798,105803],[105814,105815],[105823,105833],[105847,105856],[105875,105882],[105913,105916],[105972,105975],[106125,106128],[106164,106167],[106188,106189],[106223,106226],[106236,106237],[106247,106250],[106293,106294],[106299,106302],[106323,106328],[106334,106346],[106359,106366],[106393,106397],[106444,106454],[106456,106468],[106480,106483],[106494,106495],[106500,106503],[106505,106514],[106520,106530],[106532,106551],[106553,106570],[106576,106585],[106587,106593],[106600,106609],[106611,106617],[106624,106627],[106635,106662],[106675,106725],[106732,106736],[106742,106758],[106765,106786],[106820,106821],[106830,106831],[106840,106841],[106850,106851],[106873,106874],[106883,106884],[106893,106894],[106903,106904],[106970,106971],[106991,106994],[107040,107041],[107048,107049],[107051,107052],[107062,107063],[107070,107071],[107073,107074],[107084,107085],[107122,107123],[107144,107145],[107154,107155],[107178,107179],[107185,107186],[107200,107201],[107223,107224],[107290,107291],[107303,107310],[107329,107332],[107345,107346],[107356,107363],[107367,107374],[107378,107385],[107389,107396],[107400,107407],[107413,107420],[107479,107484],[107490,107495],[107679,107681],[107689,107690],[107705,107708],[107730,107735],[107746,107752],[107754,107756],[107762,107764],[107770,107772],[107778,107780],[107801,107802],[107812,107813],[107824,108225],[108226,108681],[108949,108950],[108983,108984],[108989,108990],[109229,109230],[109488,109717],[109731,109734],[109856,109866],[110002,110006],[110008,110009],[110033,110279],[110300,110303],[110308,110330],[110342,110346],[110370,110388],[110396,110403],[110407,110408],[110421,110442],[110443,110446],[110452,110457],[110463,110466],[110476,110477],[110480,110481],[110488,110489],[110516,110525],[110530,110538],[110543,110552],[110569,110577],[110586,110587],[110591,110592],[110598,110602],[110608,110625],[110627,110635],[110665,110678],[110708,110717],[110736,110743],[110782,110783],[110837,110839],[110879,111013],[111014,111018],[111024,111188],[111190,111191],[111193,111194],[111196,111395],[111396,111406],[111448,111457],[111477,111591],[111608,111615],[111619,111687],[111693,111819],[111820,111893],[111903,111950],[111951,111992],[112006,112319],[112322,112325],[112365,112367],[112611,112612],[112619,112620],[112629,112793],[112794,112796],[112799,112807],[112852,113026],[113027,113214],[113220,113230],[113239,113257],[113264,113572],[113580,113680],[113684,113874],[113877,113878],[113882,114245],[114400,114441],[114457,114458],[114489,114490],[114634,114635],[114688,114697],[114700,114703],[114720,115600],[115604,116216],[116336,116712],[116744,116745],[116849,116852],[116909,117043],[117044,117075],[117107,117108],[117126,117127],[117132,117133],[117143,117208],[117211,117212],[117214,117219],[117437,117438],[117448,117451],[117502,117516],[117641,117642],[117754,117762],[117890,117891],[117991,117992],[118048,118312],[118313,118577],[118627,118659],[118841,118933],[118944,119097],[119104,119878],[119910,119935],[119980,120085],[120120,120149],[120184,120240],[120246,120253],[120267,120268],[120384,120823],[120825,120835],[120845,120870],[120879,120933],[120939,120962],[120974,121129],[121133,121314],[121331,121922],[121944,121975],[121977,123133],[123134,123167],[123229,123230],[123280,123283],[123333,123334],[123335,123336],[123337,123338],[123339,123342],[123372,123373],[123378,123384],[123412,123643],[123744,123795],[124055,124080],[124095,124110],[124112,124126],[124127,124128],[124517,124519],[124729,124752],[124771,124776],[124795,124804],[124824,125061],[125062,125107],[125125,125352],[125380,125381],[125409,125731],[125776,125991],[125992,125997],[125998,126052],[126053,126135],[126147,126728],[126739,126745],[126747,127015],[127019,127035],[127048,127331],[127346,127354],[127400,127596],[127644,127717],[127719,128126],[128128,128360],[128361,128413],[128425,128589],[128610,128785],[128862,128871],[128872,128896],[128908,128911],[128918,128954],[128955,128956],[128965,128968],[128977,128989],[129001,129002],[129011,129034],[129058,129064],[129261,129279],[129303,129304],[129706,129963],[129990,129993],[130052,130074],[130080,130209],[130224,130239],[130256,130438],[130443,130466],[130469,130591],[130608,130621],[130645,131036],[131062,131063]];
+M.__proven=[[0,189],[190,443],[493,495],[507,515],[636,638],[640,1005],[1012,1283],[1284,1287],[1288,1289],[1290,1293],[1294,1446],[1448,1451],[1452,1453],[1454,1455],[1456,1459],[1477,1509],[1512,1538],[1551,1596],[1742,1743],[1760,1797],[1925,1955],[1988,2039],[2336,2339],[2368,2369],[2397,2398],[2425,2454],[2508,2511],[2690,2693],[2808,2809],[2905,2906],[2941,2948],[3080,3136],[3224,3229],[3363,3406],[3446,3462],[3470,3507],[3725,3736],[3742,3745],[3746,3749],[3752,3753],[3805,3806],[3814,3843],[3966,3967],[3982,3984],[4131,4132],[4180,4181],[4182,4183],[4203,4204],[4282,4286],[4384,4415],[4424,4427],[4443,4444],[4691,4784],[4986,5043],[5106,5186],[5192,5199],[5233,5290],[5342,5372],[5439,5502],[5668,5671],[5803,5804],[6019,6031],[6181,6182],[6324,6325],[6400,6553],[6654,6655],[6733,6792],[7033,7066],[7096,7106],[7277,7313],[7346,7372],[7450,7462],[7490,7491],[7581,7583],[7587,7588],[7680,7748],[8336,8350],[8356,8462],[8589,8599],[8616,8627],[8777,8822],[9025,9076],[9251,9252],[9253,9258],[9999,10018],[10109,10110],[10150,10159],[10164,10244],[10266,10271],[10457,10458],[10496,10499],[10521,10525],[10648,10655],[10659,10660],[10665,10666],[10683,10693],[10807,10826],[10887,10924],[11008,11011],[11128,11133],[11181,11368],[11437,11565],[11950,12016],[12087,12094],[12166,12167],[12222,12245],[12254,12273],[12454,12514],[12543,12555],[12696,12697],[12756,12761],[12927,13012],[13170,13172],[13466,13467],[13750,13790],[14211,14239],[14242,14243],[14246,14262],[14297,14317],[14345,14354],[14388,14397],[14491,14567],[14585,14618],[14693,14749],[14777,14781],[14791,14792],[15104,15114],[15141,15211],[15213,15214],[15255,15269],[15274,15277],[15279,15371],[15406,15409],[15411,15434],[15452,15453],[15503,15606],[15614,15682],[15686,15744],[15844,15845],[15856,15979],[16062,16093],[16168,16203],[16318,16360],[16389,16390],[16471,16585],[16686,16690],[16768,16773],[16789,16792],[16800,16895],[17080,17088],[17176,17199],[17294,17295],[17444,17449],[17503,17565],[17570,17571],[17682,17685],[17699,17700],[17772,17773],[17935,17942],[17971,17982],[18083,18084],[18176,18195],[18222,18237],[18313,18321],[18324,18344],[18440,18443],[18450,18463],[18846,18859],[19082,19106],[19160,19167],[19435,19444],[19452,19463],[19475,19486],[19503,19508],[19513,19531],[19552,19563],[19593,19595],[19613,19614],[19615,19634],[19696,19746],[19754,19755],[19757,19759],[19813,19821],[19839,19847],[19913,19920],[19999,20032],[20047,20117],[20425,20428],[20473,20515],[20544,20569],[20576,20615],[20628,20629],[20684,20706],[20768,20769],[20921,20927],[20975,20998],[21052,21057],[21097,21115],[21219,21241],[21288,21309],[21349,21370],[21459,21473],[21500,21505],[21992,21997],[22070,22123],[22178,22186],[22358,22420],[22422,22426],[22428,22838],[22848,22911],[22912,22978],[23018,23124],[23181,23182],[23437,23452],[23541,23545],[23629,23630],[23693,23697],[23741,23744],[23758,23777],[23838,23846],[23964,24165],[24210,24211],[24221,24222],[24255,24287],[24300,24314],[24373,24386],[24401,24407],[24480,24485],[24514,24531],[24559,24572],[24574,24582],[24606,24609],[24618,24625],[24654,24657],[24658,24742],[24746,24759],[24783,24786],[24790,24809],[24822,24833],[24834,24866],[24873,24899],[24992,25027],[25116,25138],[25443,25446],[25455,25456],[25476,25485],[25496,25497],[25544,25547],[25548,25549],[25573,25576],[25596,25604],[25629,25639],[25905,25906],[25999,26000],[26007,26014],[26051,26061],[26072,26091],[26098,26133],[26153,26161],[26205,26208],[26214,26219],[26271,26274],[26298,26339],[26347,26348],[26402,26404],[26408,26418],[26420,26422],[26450,26454],[26498,26514],[26541,26542],[26579,26582],[26607,26610],[26614,26697],[26791,26792],[26856,26863],[26876,26894],[26942,26945],[26957,26973],[27013,27024],[27032,27041],[27045,27046],[27048,27051],[27071,27086],[27091,27120],[27140,27199],[27258,27266],[27306,27307],[27323,27394],[27578,27591],[27596,27630],[27641,27656],[27745,27767],[27820,27823],[28076,28101],[28140,28149],[28165,28177],[28334,28361],[28590,28657],[28690,28691],[28833,28840],[29135,29136],[29319,29372],[29575,29579],[29587,29588],[29737,29738],[29803,29813],[29911,29912],[29917,29938],[30160,30193],[30252,30253],[30254,30255],[30256,30257],[30258,30259],[30262,30263],[30264,30265],[30266,30267],[30268,30275],[30286,30299],[30300,30316],[30350,30369],[30384,30416],[30418,30422],[30501,30513],[30732,30735],[30954,30957],[30973,30981],[31160,31239],[31504,31572],[31663,31676],[31828,31851],[31999,32010],[32045,32048],[32072,32078],[32080,32094],[32096,32100],[32109,32135],[32138,32158],[32165,32206],[32211,32359],[32378,32458],[32459,32472],[32476,32558],[32627,32645],[32702,32727],[32768,32777],[32782,33019],[33044,33085],[33226,33344],[33364,33369],[33372,33402],[33445,33497],[33522,33523],[33551,33648],[33687,33771],[33806,33816],[33851,33861],[33898,33924],[33970,34110],[34114,34188],[34201,34235],[34237,34240],[34257,34297],[34309,34328],[34399,34872],[34922,34925],[34970,35062],[35071,35296],[35324,35334],[35347,35372],[35409,35596],[35599,35607],[35622,35642],[35648,35704],[35734,35778],[35827,35838],[35856,35894],[35935,35960],[35974,36056],[36075,36088],[36097,36103],[36110,36123],[36153,36215],[36231,36237],[36241,36285],[36290,36330],[36334,36372],[36379,36385],[36402,36421],[36428,36479],[36488,36568],[36575,36606],[36613,36651],[36661,36663],[36696,36712],[36734,36809],[36842,36843],[36850,36868],[36890,37025],[37041,37047],[37070,37141],[37154,37155],[37168,37199],[37200,37226],[37239,37245],[37257,37311],[37344,37359],[37391,37396],[37419,37440],[37447,37467],[37474,37533],[37552,37553],[37579,37656],[37665,37764],[37814,38048],[38055,38163],[38168,38300],[38321,38416],[38439,38489],[38496,38606],[38617,38618],[38680,38841],[38893,38924],[38960,38984],[39020,39032],[39039,39062],[39090,39095],[39111,39132],[39162,39214],[39219,39268],[39287,39318],[39374,39394],[39399,39461],[39497,39516],[39525,39539],[39600,39650],[39695,39698],[39724,39727],[39742,39768],[39808,39830],[39912,39917],[39954,39963],[39993,40033],[40035,40163],[40184,40200],[40226,40262],[40283,40342],[40347,40348],[40366,40679],[40687,40688],[40752,41148],[41157,41167],[41175,41311],[41364,41415],[41435,41436],[41439,41440],[41443,41444],[41447,41448],[41465,41610],[41641,41872],[41883,41983],[41994,42083],[42543,42544],[42555,42556],[42633,42667],[42757,42777],[43008,43137],[43138,43249],[43254,43255],[43286,43287],[43313,43415],[43418,43541],[43605,43745],[43756,43843],[43875,44029],[44030,44055],[44155,44177],[44178,44217],[44223,44436],[44443,44665],[44666,45152],[45170,45206],[45227,45294],[45306,45311],[45327,45383],[45385,46290],[46291,46331],[46336,46349],[46705,46706],[46707,46708],[47142,47145],[47146,47249],[47322,47350],[47358,47395],[47422,47577],[47579,47588],[47630,47631],[47638,47971],[48211,48227],[48279,48282],[48330,48331],[48360,48363],[48424,48431],[48632,48833],[48896,49107],[49152,49155],[49163,49164],[49174,49175],[49186,49187],[49200,49201],[49214,49219],[49221,49222],[49333,49379],[49441,49491],[49492,49507],[49570,49648],[49709,49728],[49732,49797],[49807,49863],[50113,50124],[50355,50415],[50552,50555],[50567,50572],[50613,50670],[50788,50811],[50890,50914],[50945,50956],[51537,51538],[51928,51937],[52143,52149],[52245,52251],[52323,52324],[52329,52330],[52345,52346],[52373,52392],[52408,52409],[52410,52411],[52455,52467],[52474,52475],[52480,52481],[52541,52544],[52549,52550],[52605,52630],[52670,52684],[52759,52760],[52772,52773],[52781,52782],[52869,52913],[52935,52936],[52947,53011],[53100,53101],[53145,53148],[53174,53179],[53256,53263],[53366,53381],[53406,53439],[53446,53478],[53488,53489],[53506,53545],[53582,53588],[53695,53696],[53698,53699],[53770,53771],[53890,53922],[54640,54686],[54702,54703],[54778,54786],[54883,54884],[55268,55269],[55477,55478],[55600,55609],[55614,55663],[55784,55804],[55997,56015],[56458,56463],[56578,56589],[56656,56742],[56975,57042],[57247,57293],[57389,57390],[57516,57517],[57582,57600],[57836,57854],[57855,57860],[57892,57930],[57976,57986],[58266,58267],[58272,58273],[58311,58317],[58561,58562],[58717,58718],[58738,58774],[58882,58883],[58909,58910],[59076,59078],[59220,59221],[59347,59366],[59419,59440],[59457,59467],[59647,59701],[59831,59832],[59977,59978],[60159,60160],[60326,60327],[60528,60541],[60629,60642],[60671,60673],[60779,60793],[60832,60861],[60880,60881],[60952,60968],[60980,60992],[61044,61069],[61159,61171],[61308,61309],[61358,61365],[61430,61462],[61470,61544],[61546,61564],[61614,61645],[61650,61667],[61679,61719],[61720,61723],[61752,61759],[61854,61869],[61872,61885],[62129,62130],[62238,62258],[62264,62287],[62446,62532],[62602,62627],[62957,63014],[63015,63035],[63624,63628],[63737,63774],[63855,63875],[63882,63887],[63928,63933],[63938,63940],[63977,63986],[64002,64003],[64103,64104],[64271,64280],[64290,64299],[64309,64321],[64328,64339],[64347,64368],[64442,64448],[64489,64491],[64565,64568],[64590,64593],[64670,64750],[64793,64794],[64834,64859],[64932,64953],[65011,65020],[65022,65028],[65039,65062],[65084,65132],[65142,65143],[65150,65164],[65172,65180],[65214,65222],[65415,65441],[65516,65517],[65518,65519],[65536,65545],[65568,66904],[66907,67230],[67231,67351],[67359,68314],[68325,68385],[68516,68517],[68528,68529],[68690,68691],[68795,68796],[69010,69021],[69035,69039],[69182,69194],[69213,69214],[69219,69220],[69238,69239],[69245,69246],[69251,69252],[69275,69276],[69303,69304],[69315,69316],[69328,69329],[69342,69343],[69354,69355],[69398,69399],[69402,69405],[69414,69418],[69459,69516],[69529,69530],[69617,69618],[69622,69623],[69699,69700],[69788,69789],[69955,69964],[70132,70200],[70245,70246],[70257,70258],[70270,70271],[70283,70284],[70309,70310],[70322,70323],[70568,70569],[70581,70582],[70594,70595],[70607,70608],[70665,70666],[70704,70705],[70717,70718],[70730,70731],[70749,70750],[70755,70756],[70761,70762],[70774,70775],[70780,70781],[70787,70788],[70793,70794],[70800,70801],[70806,70807],[70819,70820],[70825,70826],[70831,70832],[70844,70845],[70850,70851],[70857,70858],[70863,70864],[70876,70877],[71014,71015],[71024,71034],[71045,71046],[71144,71152],[71216,71217],[71229,71230],[71235,71236],[71254,71255],[71260,71261],[71276,71277],[71279,71280],[71285,71286],[71301,71302],[71304,71305],[71310,71311],[71329,71330],[71335,71336],[71354,71355],[71357,71358],[71360,71361],[71370,71373],[71376,71377],[71379,71380],[71385,71386],[71395,71405],[71410,71411],[71470,71471],[71475,71476],[71505,71506],[71515,71516],[71525,71526],[71530,71531],[71540,71541],[71544,71545],[71555,71589],[72013,72019],[72044,72050],[72256,72257],[72262,72263],[72344,72350],[72394,72400],[72444,72450],[72468,72469],[72552,72553],[72582,72587],[72858,72863],[73140,73146],[73215,73216],[73221,73227],[73240,73241],[73265,73271],[73390,73396],[73415,73421],[73426,73427],[73451,73452],[73470,73471],[73572,73573],[73585,73586],[73608,73609],[73843,73844],[73862,73863],[73873,73874],[73917,73920],[73964,73965],[73970,73971],[73998,73999],[74004,74005],[74008,74009],[74040,74074],[74154,74157],[74184,75857],[75858,75880],[75899,75910],[75927,76000],[76019,76027],[76049,76158],[76159,76335],[76336,76566],[76596,76620],[76656,76810],[76828,77565],[77595,77660],[77677,77875],[77876,78220],[78221,78692],[78698,78860],[78898,79161],[79178,79442],[79443,79927],[79928,80053],[80054,80092],[80107,80108],[80114,80189],[80195,80234],[80239,80243],[80247,80319],[80988,80989],[81245,81290],[81318,81322],[81342,81363],[81376,81377],[81392,81455],[81486,81488],[81500,81502],[81516,81518],[81524,81526],[81532,81534],[81540,81574],[81590,81602],[81607,81845],[81920,81926],[81958,82762],[82792,82805],[82809,82868],[82875,82886],[82893,82920],[82940,83054],[83065,83072],[83086,83700],[83709,84216],[84217,84233],[84481,84486],[84646,84647],[84650,84651],[84658,84659],[84662,84719],[84783,84787],[84846,84869],[84954,84987],[84998,84999],[85224,85240],[85250,85254],[85372,85459],[85581,85589],[85721,85724],[85856,85869],[86024,86027],[86403,86410],[86703,86731],[86736,86743],[86827,86832],[86849,86864],[86865,86868],[86885,86896],[86923,86927],[87122,87208],[87284,87328],[87403,87417],[87510,87522],[87942,87983],[88022,88035],[88233,88297],[88323,88398],[88482,88501],[88835,88935],[89046,89108],[89144,89160],[89240,89248],[89252,89255],[89270,89282],[89472,89475],[89589,89601],[89819,89822],[89862,89880],[89882,89902],[89950,90016],[90029,90065],[90115,90124],[90135,90138],[90231,90234],[90341,90358],[90436,90464],[90504,90505],[90517,90529],[90548,90553],[90564,90588],[90590,90782],[90884,90898],[90936,91022],[91068,91076],[91376,91389],[91490,91516],[91529,91564],[91574,91577],[91631,91697],[91903,91914],[91942,91946],[91993,92009],[92086,92105],[92159,92180],[92304,92362],[92409,92420],[92422,92549],[92580,92871],[92877,92880],[93085,93140],[93174,93177],[93466,93474],[93586,93593],[93618,93656],[93806,93842],[93897,93903],[94230,94313],[94324,94329],[94347,94353],[94517,94599],[94757,94786],[94806,94812],[94821,94847],[94889,94945],[95393,95399],[95490,95498],[95937,96006],[97034,97063],[97173,97234],[97434,97456],[97458,97489],[97543,97554],[97590,97591],[97798,97805],[97858,97887],[97980,98075],[98124,98143],[98304,98305],[98308,98321],[98336,98468],[98469,98695],[98701,98706],[98733,98797],[98805,98806],[98823,98941],[98944,99013],[99016,99521],[99526,99613],[99644,99865],[99882,99939],[99941,99943],[99963,100102],[100117,100227],[100238,100239],[100351,100482],[100485,100553],[100591,100841],[100854,100855],[100905,101206],[101214,101308],[101319,101320],[101329,101350],[101359,101386],[101398,101456],[101472,101604],[101610,101647],[101674,101884],[101897,102022],[102036,102253],[102276,102448],[102457,102589],[102725,103086],[103125,103440],[103472,103473],[103504,103559],[103560,103563],[103567,103652],[103655,103755],[103770,103835],[103838,103839],[103853,104067],[104075,104519],[104521,104537],[104538,104547],[104571,104572],[104574,104584],[104612,104613],[104630,104749],[104750,104860],[104877,104954],[104997,105121],[105138,105141],[105151,105152],[105179,105180],[105246,105247],[105395,105396],[105474,105475],[105524,105525],[105543,105551],[105641,105650],[105654,105660],[105672,105678],[105708,105722],[105745,105751],[105773,105777],[105783,105788],[105789,105790],[105798,105803],[105814,105815],[105823,105833],[105847,105856],[105875,105882],[105913,105916],[105972,105975],[106125,106128],[106164,106167],[106188,106189],[106223,106226],[106236,106237],[106247,106250],[106293,106294],[106299,106302],[106323,106328],[106334,106346],[106359,106366],[106393,106397],[106444,106454],[106456,106468],[106480,106483],[106494,106495],[106500,106503],[106505,106514],[106520,106530],[106532,106551],[106553,106570],[106576,106585],[106587,106593],[106600,106609],[106611,106617],[106624,106627],[106635,106662],[106675,106725],[106732,106736],[106742,106758],[106765,106786],[106820,106821],[106830,106831],[106840,106841],[106850,106851],[106873,106874],[106883,106884],[106893,106894],[106903,106904],[106970,106971],[106991,106994],[107040,107041],[107048,107049],[107051,107052],[107062,107063],[107070,107071],[107073,107074],[107084,107085],[107122,107123],[107144,107145],[107154,107155],[107178,107179],[107185,107186],[107200,107201],[107223,107224],[107290,107291],[107303,107310],[107329,107332],[107345,107346],[107356,107363],[107367,107374],[107378,107385],[107389,107396],[107400,107407],[107413,107420],[107479,107484],[107490,107495],[107679,107681],[107689,107690],[107705,107708],[107730,107735],[107746,107752],[107754,107756],[107762,107764],[107770,107772],[107778,107780],[107801,107802],[107812,107813],[107824,108225],[108226,108681],[108949,108950],[108983,108984],[108989,108990],[109229,109230],[109488,109717],[109731,109734],[109856,109866],[110002,110006],[110008,110009],[110033,110279],[110300,110303],[110308,110330],[110342,110346],[110370,110388],[110396,110403],[110407,110408],[110421,110442],[110443,110446],[110452,110457],[110463,110466],[110476,110477],[110480,110481],[110488,110489],[110516,110525],[110530,110538],[110543,110552],[110569,110577],[110586,110587],[110591,110592],[110598,110602],[110608,110625],[110627,110635],[110665,110678],[110708,110717],[110736,110743],[110782,110783],[110837,110839],[110879,111013],[111014,111018],[111024,111188],[111190,111191],[111193,111194],[111196,111395],[111396,111406],[111448,111457],[111477,111591],[111608,111615],[111619,111687],[111693,111819],[111820,111893],[111903,111950],[111951,111992],[112006,112319],[112322,112325],[112365,112367],[112611,112612],[112619,112620],[112629,112793],[112794,112796],[112799,112807],[112852,113026],[113027,113214],[113220,113230],[113239,113257],[113264,113572],[113580,113680],[113684,113874],[113877,113878],[113882,114245],[114400,114441],[114457,114458],[114489,114490],[114634,114635],[114688,114697],[114700,114703],[114720,115600],[115604,116216],[116336,116712],[116744,116745],[116849,116852],[116909,117043],[117044,117075],[117107,117108],[117126,117127],[117132,117133],[117143,117208],[117211,117212],[117214,117219],[117437,117438],[117448,117451],[117502,117516],[117641,117642],[117754,117762],[117890,117891],[117991,117992],[118048,118312],[118313,118659],[118841,118933],[118944,119097],[119104,119878],[119910,119935],[119980,120085],[120120,120149],[120184,120240],[120246,120253],[120267,120268],[120384,120823],[120825,120835],[120845,120870],[120879,120933],[120939,120962],[120974,121129],[121133,121314],[121331,121922],[121944,121975],[121977,123133],[123134,123167],[123229,123230],[123280,123283],[123333,123334],[123335,123336],[123337,123338],[123339,123342],[123372,123373],[123378,123384],[123412,123643],[123744,123795],[124055,124080],[124095,124110],[124112,124126],[124127,124128],[124517,124519],[124729,124752],[124771,124776],[124795,124804],[124824,125061],[125062,125107],[125125,125352],[125380,125381],[125409,125731],[125776,125991],[125992,125997],[125998,126052],[126053,126135],[126147,126728],[126739,126745],[126747,127015],[127019,127035],[127048,127331],[127346,127354],[127400,127596],[127644,127717],[127719,128126],[128128,128360],[128361,128413],[128425,128589],[128610,128785],[128862,128871],[128872,128896],[128908,128911],[128918,128954],[128955,128956],[128965,128968],[128977,128989],[129001,129002],[129011,129034],[129058,129064],[129261,129279],[129303,129304],[129706,129963],[129990,129993],[130052,130074],[130080,130209],[130224,130239],[130256,130438],[130443,130466],[130469,130591],[130608,130621],[130645,131036],[131062,131063]];
 
 module.exports = M;
