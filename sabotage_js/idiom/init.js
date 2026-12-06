@@ -3,6 +3,7 @@ const { makeShell, makeImpl, makeDomain, doRts, branch,
         absRead, absWrite, absXRead, absXWrite, zpWrite, zpInc, indYWrite } = require("./shell.js");
 const { doDrawScoreImpl, jsrPush } = require("./score.js");
 const { drawGunBaseImpl } = require("./sound.js");
+const { functions: textFunctions } = require("./text.js");   // print_title span shell
 
 /* $4000-$400E: zero the current/high score and fall through into WarmInit.
  * Hand-written semantic version: same bus accesses and cycle count. */
@@ -60,6 +61,23 @@ function staAbsX(c, base) {
 function ldaAbsX(c, base) {
   c.fetchConst(0xBD);
   { const v = absXRead(c, base); c.a = v; c.nz(v); }
+  c.edge();
+}
+function ldaAbs(c, base) {
+  c.fetchConst(0xAD);
+  { const v = absRead(c, base); c.a = v; c.nz(v); }
+  c.edge();
+}
+function cmpAbs(c, base) {
+  c.fetchConst(0xCD);
+  { const v = absRead(c, base); c.cmp(c.a, v); }
+  c.edge();
+}
+function jmpAbs(c, target) {
+  c.fetchConst(0x4C);
+  c.fetchConst(target & 0xFF);
+  c.fetchConst(target >> 8);
+  c.pc = target;
   c.edge();
 }
 function staIndY(c, zp) {
@@ -255,11 +273,51 @@ function initGameImpl(c) {
   doRts(c, 0x60);                           // DrawScore: rts → back to init_game's caller
 }
 
+/* $400E-$4044 warm_init head: promote cur_score to high_score when it wins
+ * (two-word compare $42EC/$42EB vs $42E7/$42E6), redraw the title page,
+ * set text mode ($C051/$C054 reads, harmless latching) and prepare the
+ * key-wait delay.  Hand-written up to $4037 (ldx #$00); the 256x65536
+ * DEX/BNE pause loop ($4039) and its STX $C010 epilogue keep running from
+ * the compiled stubs so tape pokes/buttons stay frame-interleaved
+ * (makeImpl has no blockStop checkpoint).  print_title is still a span
+ * shell: it is called inline and must come back by RTS at $402F. */
+function warmInitImpl(c) {
+  const notHigh = (function compare() {
+    ldaAbs(c, 0x42EC);                        // lda cur_score+1
+    cmpAbs(c, 0x42E7);                        // cmp high_score+1
+    let taken = c.c === 0;
+    branch(c, 0x90, 0x16, taken, 0xD0);       // bcc WarmInit_NotHigh
+    if (taken) return true;
+    taken = c.z === 0;
+    branch(c, 0xD0, 0x08, taken, 0xAD);       // bne WarmInit_NewHigh
+    if (taken) return false;
+    ldaAbs(c, 0x42EB);                        // lda cur_score
+    cmpAbs(c, 0x42E6);                        // cmp high_score
+    taken = c.c === 0;
+    branch(c, 0x90, 0x0C, taken, 0xAD);       // bcc WarmInit_NotHigh
+    return taken;
+  })();
+  if (!notHigh) {                             // WarmInit_NewHigh
+    ldaAbs(c, 0x42EC);                        // lda cur_score+1
+    staAbs(c, 0x42E7);                        // sta high_score+1
+    ldaAbs(c, 0x42EB);                        // lda cur_score
+    staAbs(c, 0x42E6);                        // sta high_score
+  }
+  jsrPush(c, 0x8C, 0x6D);                     // jsr print_title
+  textFunctions[0x6d8c](c);                   // span shell; RTS leaves pc=$402F
+  if (c.pc !== 0x402F) return;                // early shell exit (stop/interrupt)
+  ldaAbs(c, 0xC051);                          // lda $C051 TXTSET read
+  ldaAbs(c, 0xC054);                          // lda $C054 TXTPAGE1 read
+  ldyImm(c, 0x00);                            // ldy #$00
+  ldxImm(c, 0x00);                            // ldx #$00
+  // pc = $4039: DEX/BNE pause loop + STX $C010 continue as compiled stubs.
+}
+
 const routines = [
   { name: "cold_init", entry: 0x4000, spans: [[0x4000, 0x400e]], impl: coldInitImpl,
     doc: "Clear score/high-score and fall into warm init (hand-written JS)." },
-  { name: "warm_init", entry: 0x400e, spans: [[0x400e, 0x4044]],
-    doc: "Update high score, clear text, delay and wait for start key." },
+  { name: "warm_init", entry: 0x400e, spans: [[0x400e, 0x4044]], impl: warmInitImpl,
+    doc: "Update high score, clear text, delay and wait for start key (hand-written JS head; delay loop stays stubbed)." },
   { name: "init_game", entry: 0x5cec, spans: [[0x5cec, 0x5de9]], impl: initGameImpl,
     doc: "Clear entities, ground, playfield and draw the initial score (hand-written JS)." },
 ];
