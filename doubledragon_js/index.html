@@ -131,19 +131,31 @@ window.__dd2boot=function(audioOk){
     function place(){ b.style.right=document.body.classList.contains("fs")?"58px":"8px"; }
     mo.observe(document.body,{attributes:true,attributeFilter:["class"]}); place();
     setInterval(paint,1000); paint();
-    // 触屏即时响应。浏览器怪癖实测(blank 页同样复现)：另一指按住别处时，
-    // 本钮的 tap 事件会消失或被重定向到公共祖先/别处——单挂 b 上会漏。
-    // 故 window 捕获阶段兜底 + 坐标命中自判；直接命中与兜底可能双发，300ms 去重。
-    let lastFire=0;
+    // 触屏触发=落指(pointerdown)即切。真机教训：另一指活跃/浏览器手势消歧会产生
+    // pointercancel，此后 pointerup 与其派生 click 永远不再发出——up/click 路线在真机
+    // 上可被整体吞掉(headless CDP 不生成 cancel，故旧矩阵"全绿"真机仍漏)。pointerdown
+    // 是落指瞬间必发的事件，无法被后续手势撤回。up/touchend/click 仅作无 pointerdown
+    // 记录时的兜底(老 WebKit 走 click/touchend 分支)，同指 3s 内的 up 不重复触发。
+    let lastToggle=0, downSeen=0;
     function fire(e,x,y){
       if(x!==undefined){ const r=b.getBoundingClientRect();
         if(x<r.left||x>r.right||y<r.top||y>r.bottom)return; } // 兜底路径：只认落点在钮上的
-      const t=Date.now(); if(t-lastFire<300)return; lastFire=t;
-      e.preventDefault(); if(!AUDIO)return; unlock(); AUDIO.setMuted(!AUDIO.muted); paint(); }
-    b.addEventListener("pointerup",e=>fire(e));
-    b.addEventListener("click",e=>fire(e));
-    addEventListener("pointerup",e=>fire(e,e.clientX,e.clientY),true);
-    addEventListener("touchend",e=>{ const t=e.changedTouches[0]; if(t)fire(e,t.clientX,t.clientY); },true);
+      const t=Date.now(); if(t-lastToggle<300)return; lastToggle=t;
+      if(e.cancelable)e.preventDefault(); if(!AUDIO)return; unlock(); AUDIO.setMuted(!AUDIO.muted); paint(); }
+    const onBtn=b; // b 自身事件天然只收钮上的点
+    if(window.PointerEvent){
+      onBtn.addEventListener("pointerdown",e=>{ downSeen=Date.now(); fire(e); });
+      onBtn.addEventListener("pointerup",e=>{ if(Date.now()-downSeen<3000)return; fire(e); });
+      // downSeen 只由新落指覆盖，up/cancel 不回零——否则先跑的 window 捕获 up 清标志，
+      // 目标钮 up 再读就误判"没见过 down"，长按松手会双跳(t12-C 实测)。
+      // 全局捕获兜底：万一 b 上的 down 被异常吞掉，up 阶段按坐标补判(3s 内见过 down 则不重复)
+      addEventListener("pointerup",e=>{ if(Date.now()-downSeen<3000)return;
+        fire(e,e.clientX,e.clientY); },true);
+    } else {
+      onBtn.addEventListener("click",e=>fire(e));
+      addEventListener("touchend",e=>{ const t=e.changedTouches[0]; if(t)fire(e,t.clientX,t.clientY); },true);
+    }
+    console.log("dd2 build 2026-12-06c (mute=pointerdown)");
     addEventListener("keydown",e=>{ if(e.code==="KeyM"&&AUDIO){ AUDIO.setMuted(!AUDIO.muted); paint(); } });
   })();
   const cv=document.getElementById("c"), ctx=cv.getContext("2d");
