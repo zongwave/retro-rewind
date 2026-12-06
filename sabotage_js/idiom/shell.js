@@ -138,6 +138,12 @@ function absXRead(c, base) {
   if ((ea & 0xFF00) !== (eb & 0xFF00)) c.read((eb & 0xFF00) | (ea & 0xFF));
   return c.read(ea);
 }
+function absXWrite(c, base, v) {
+  const elo = c.fetchConst(base & 0xFF), ehi = c.fetchConst(base >> 8);
+  const eb = (ehi << 8) | elo, ea = (eb + c.x) & 0xFFFF;
+  c.read((eb & 0xFF00) | (ea & 0xFF));      // STA abs,X dummy read (always)
+  c.write(ea, v);
+}
 function absYRead(c, base) {
   const elo = c.fetchConst(base & 0xFF), ehi = c.fetchConst(base >> 8);
   const eb = (ehi << 8) | elo, ea = (eb + c.y) & 0xFFFF;
@@ -178,4 +184,4 @@ function makeDomain(domain, routines, functions, gen = {}) {
   return { domain, routines, functions, gen };
 }
 
-module.exports = { makeShell, makeImpl, doRts, branch, zpRead, zpWrite, zpXRead, absRead, absWrite, zpInc, zpDec, absInc, absDec, absXRead, absYRead, indYRead, indYWrite, makeDomain };
+module.exports = { makeShell, makeImpl, doRts, branch, zpRead, zpWrite, zpXRead, absRead, absWrite, zpInc, zpDec, absInc, absDec, absXRead, absXWrite, absYRead, indYRead, indYWrite, makeDomain };

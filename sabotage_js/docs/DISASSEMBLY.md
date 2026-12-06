@@ -31,7 +31,7 @@
 | `$40DD` | `$4207` | mainloop | `late_entry` | span | Per-frame game update, input, gun angle and explosion timer. |
 | `$4207` | `$4212` | input | `delay_41k` | JS | Busy-wait loop used by paddle/button timing (hand-written JS). |
 | `$4212` | `$423F` | input | `read_paddle` | JS | Read selected paddle, normalize to gun angle 4..$34 (hand-written JS). |
-| `$423F` | `$4261` | input | `check_button` | span | Debounce fire button and call FireShell on a new press. |
+| `$423F` | `$4261` | input | `check_button` | JS | Debounce fire button and call FireShell on a new press (hand-written JS). |
 | `$4266` | `$427A` | protection | `self_destruct` | span | Copy-protection failure path: overwrite the program with $00 and loop. |
 | `$427A` | `$42BB` | input | `do_updates` | span | Per-frame update fan-out plus copy-protection hole check. |
 | `$42BC` | `$42D5` | boot | `erase_and_start` | span | Startup stub: clear $1D00-$1FFF, then jump to cold_init ($4000). |
@@ -51,10 +51,10 @@
 | `$5491` | `$5552` | shrapnel | `test_shrp_hit_para` | span | Test shrapnel against parachute/body masks. |
 | `$5552` | `$5646` | shrapnel | `test_shrp_hit_flier` | span | Test shrapnel against helicopter/bomber sprite masks. |
 | `$58F8` | `$5A6B` | sabotage | `check_sabotage` | span | Detect breached ground and walk a saboteur toward the gun. |
-| `$5A6B` | `$5B26` | sabotage | `draw_walking_para` | span | XOR draw the walking trooper animation frames. |
+| `$5A6B` | `$5B26` | sabotage | `draw_walking_para` | JS | XOR draw the walking trooper animation frames (hand-written JS). |
 | `$5BB8` | `$5BE0` | score | `increase_score` | span | Add BCD score and redraw the scoreboard. |
 | `$5BE6` | `$5C12` | score | `reduce_score` | span | Subtract BCD score, clamp at zero, redraw. |
-| `$5C12` | `$5C9D` | score | `do_draw_score` | span | Convert score to six BCD digits and XOR glyphs into text page. |
+| `$5C12` | `$5C9D` | score | `do_draw_score` | JS | Convert score to four BCD digits and XOR glyphs into the HIRES scoreboard (hand-written JS). |
 | `$5CEC` | `$5DE9` | init | `init_game` | span | Clear entities, ground, playfield and draw the initial score. |
 | `$5DEA` | `$5E83` | shells | `fire_shell` | span | Allocate a shell, set velocity from gun angle, draw muzzle. |
 | `$5EAC` | `$5FCF` | shells | `update_shells` | span | Move shells, test para/bomb/flier collisions, erase old pixels. |
@@ -565,7 +565,7 @@ $423C  69 03     ADC #$03         ; A ← A + #$03 + C
 $423E  60        RTS              ; 返回
 
 ; ── $423F  check_button  [input] ──
-; Debounce fire button and call FireShell on a new press.
+; Debounce fire button and call FireShell on a new press (hand-written JS).
 
 check_button:
 $423F  AD DF 42  LDA $42DF        ; A ← [paddle_sel_flag $42DF]
@@ -2900,7 +2900,7 @@ $5A67  20 6B 5A  JSR $5A6B        ; 调用 draw_walking_para
 $5A6A  60        RTS              ; 返回
 
 ; ── $5A6B  draw_walking_para  [sabotage] ──
-; XOR draw the walking trooper animation frames.
+; XOR draw the walking trooper animation frames (hand-written JS).
 
 draw_walking_para:
 $5A6B  AD 2A 5B  LDA $5B2A        ; A ← [parwalk_x_lo $5B2A]
@@ -3113,7 +3113,7 @@ $5C0E  20 12 5C  JSR $5C12        ; 调用 do_draw_score
 $5C11  60        RTS              ; 返回
 
 ; ── $5C12  do_draw_score  [score] ──
-; Convert score to six BCD digits and XOR glyphs into text page.
+; Convert score to four BCD digits and XOR glyphs into the HIRES scoreboard (hand-written JS).
 
 do_draw_score:
 $5C12  AD EB 42  LDA $42EB        ; A ← [cur_score $42EB]

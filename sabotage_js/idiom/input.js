@@ -1,5 +1,5 @@
 "use strict";
-const { makeShell, makeImpl, doRts, makeDomain } = require("./shell.js");
+const { makeShell, makeImpl, doRts, branch, absRead, absWrite, absXRead, makeDomain } = require("./shell.js");
 
 
 /* $4207-$4211: 32×256 nested busy-wait (LDY #$20 / LDX #$00 / DEX-BNE /
@@ -179,13 +179,64 @@ function readPaddleImpl(c) {
   doRts(c, 0x60);
 }
 
+/* $423F-$4260: debounce the fire button, then call FireShell on a new press.
+ * Hand-written semantic version: same bus accesses and cycle count as the
+ * original instruction stream. */
+function checkButtonImpl(c) {
+  c.fetchConst(0xAD);                       // lda button_enable
+  { const v = absRead(c, 0x42DF); c.a = v; c.nz(v); }
+  c.edge();
+  branch(c, 0xF0, 0x1C, c.z === 1, 0xAE);   // beq @Return
+  if (c.z === 1) { doRts(c, 0x60); return; }
+
+  c.fetchConst(0xAE);                       // ldx button_debounce
+  { const v = absRead(c, 0x42D8); c.x = v; c.nz(v); }
+  c.edge();
+  branch(c, 0xF0, 0x07, c.z === 1, 0xCA);   // beq @ReadButton
+  if (c.z !== 1) {
+    c.fetchConst(0xCA);                     // dex
+    { c.readConst(c.pc, 0x8E); c.x = (c.x - 1) & 0xFF; c.nz(c.x); }
+    c.edge();
+    c.fetchConst(0x8E);                     // stx button_debounce
+    absWrite(c, 0x42D8, c.x);
+    c.edge();
+    c.fetchConst(0x4C);                     // jmp @Return
+    c.fetchConst(0x60);
+    c.fetchConst(0x42);
+    c.pc = 0x4260;
+    c.edge();
+    doRts(c, 0x60);
+    return;
+  }
+
+  c.fetchConst(0xAE);                       // ldx button_index
+  { const v = absRead(c, 0x42DE); c.x = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0xBD);                       // lda $C061,X
+  { const v = absXRead(c, 0xC061); c.a = v; c.nz(v); }
+  c.edge();
+  branch(c, 0x10, 0x08, c.n === 0, 0x20);   // bpl @Return
+  if (c.n === 0) { doRts(c, 0x60); return; }
+
+  c.fetchConst(0x20);                       // jsr fire_shell
+  {
+    const slo = c.fetchConst(0xEA);
+    c.read(0x100 | c.sp);
+    const sr = c.pc;
+    c.push(sr >> 8); c.push(sr & 0xFF);
+    const shi = c.readConst(c.pc, 0x5D);
+    c.pc = (shi << 8) | slo;
+  }
+  c.edge();
+}
+
 const routines = [
   { name: "delay_41k", entry: 0x4207, spans: [[0x4207, 0x4212]], impl: delay41kImpl,
     doc: "Busy-wait loop used by paddle/button timing (hand-written JS)." },
   { name: "read_paddle", entry: 0x4212, spans: [[0x4212, 0x423f]], impl: readPaddleImpl,
     doc: "Read selected paddle, normalize to gun angle 4..$34 (hand-written JS)." },
-  { name: "check_button", entry: 0x423f, spans: [[0x423f, 0x4261]],
-    doc: "Debounce fire button and call FireShell on a new press." },
+  { name: "check_button", entry: 0x423f, spans: [[0x423f, 0x4261]], impl: checkButtonImpl,
+    doc: "Debounce fire button and call FireShell on a new press (hand-written JS)." },
   { name: "do_updates", entry: 0x427a, spans: [[0x427a, 0x42bb]],
     doc: "Per-frame update fan-out plus copy-protection hole check." },
 ];

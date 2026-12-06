@@ -4,10 +4,9 @@
 
 - Repo: `/home/ft/wzong/workspace/src/games`
 - Remote: `git@github.com:zongwave/retro-rewind.git` (`main`)
-- Latest Sabotage commit: `3b49e55` — browser high-score persistence
-  (`localStorage`, refresh/reset safe).  Working tree also contains the
-  `draw_walking_para` hand-written routine (15/49), verified but not yet
-  committed at the time of this note.
+- Latest Sabotage commit: `bf50987` — `draw_walking_para` hand-written
+  (15/49).  Working tree now also has `check_button` (16/49) verified
+  (20k + five injection bands, 0 mismatch), pending commit.
 - Earlier: `8c0f293` — B6 (47-routine idiom layer, 20k-frame zero-diff).
 - B7 (data extraction) and B8 (browser runtime + playable page) are implemented and verified.
 - B9 docs/screenshots: `README.md`, `docs/gameplay.png`, root
@@ -15,6 +14,20 @@
 - Speaker audio is implemented in the web runtime (cycle-stamped `$C030`
   toggles -> 48 kHz PCM -> WebAudio); `M` mutes.
 - Work is tracked in this file (no update_plan tool in this environment).
+
+## 2026-12-06 check_button hand-written (16/49)
+
+- Replaced the `$423F-$4260` span shell with a hand-written JS routine:
+  paddle-select gate, 12-frame fire debounce, `$C061,X` button read, and
+  JSR emulation into `fire_shell` (`$5DEA`).  The post-call tail
+  (`$425B-$4260`) still executes through the compiled map, matching the
+  same pattern as `explode_para`/`add_bomb_shrapnel`.
+- Regression:
+  - 20,000-frame fuzz tape, `--compiled --idiom`: **0 mismatch**.
+  - five injection bands, 400 frames each: **0 mismatch**.
+  - `check_idiom_coverage.js` → 49 routines / 49 spans / 96 targets.
+- `docs/ROUTINES.md` and `docs/DISASSEMBLY.md` regenerated; `check_button`
+  now shows `JS`.
 
 ## 2026-12-06 draw_walking_para hand-written (15/49)
 
