@@ -11,7 +11,7 @@ start(){
   if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE" 2>/dev/null)" 2>/dev/null; then
     echo "已在运行 PID=$(cat "$PIDFILE")"; return
   fi
-  setsid python3 -m http.server "$PORT" --bind 0.0.0.0 --directory "$DIR" \
+  setsid python3 "$DIR/serve_server.py" "$PORT" \
     </dev/null >>"$LOG" 2>&1 &
   echo $! > "$PIDFILE"
   sleep 1
