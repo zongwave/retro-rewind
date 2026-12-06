@@ -1225,3 +1225,21 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   try_drop_para（do_updates、warm_init_key_loop 受外跳/无限环限制保持壳）。
   下一批建议 update_bombs 或 update_shells（结构同 update_paras 家族，callChain 可复用）。
 - DD2 线不变：DEBT 498，等 Faraday b129 终稿（/tmp/v60/b129_material/）后六路复核。
+
+### 静音钮三次修复 + b129 产料到位（2026-12-06 ~17:50）
+- **静音钮终案 78e7bc6（已 push）**：前两轮只修事件层，漏了 `fire()` 里 `if(!AUDIO)return`
+  ——AUDIO=null（脚本被伪造 404/构造抛）时钮整钮死=用户报"触屏点不动"。现在静音位由钮
+  自持（闭包+localStorage，与 AUDIO 构造同 key），点击恒翻转+paint+落盘，AUDIO 在场才
+  try/catch 施加；失败徽标随态显示 🔊✗/🔇✗；键盘 M 同走 fire。build 戳 **2026-12-06d**
+  （用户仍复现=旧缓存页：关标签重开或强刷，console 戳应为 d）。
+  回归 t1-t12 全绿 + 新增 `/tmp/v60/mute2/t13.js`（CDP 请求拦截把 apu_audio.js 打成 404
+  →AUDIO=null，钮两向翻转+ls PASS；旧代码此场景全死）。**注意本地 8099/8080 不内联音频、
+  走外链，t13 只在此链有效；Pages 部署流内联版天然免疫 404。**
+- **Faraday b129 已回报**：路B 解除 23/维持 12；路D 提案 3/维持 16；合计 12 窗/15 块/80 条/201B，
+  判据预期 **498→483**（final_debt 按冷块起点口径；§6.1 勘正 4 窗另划邻账、与 483 不叠加）。
+  产料 `/tmp/v60/b129_material/`（claim_proposals_b129.md / verdicts_b129.json / windows_b129.json，
+  run_all.sh rc=0；复算器 expect_debt_b129.py）。其自报修 4 缺陷（devid argv 漏传、bproof E5
+  bank/logical 混用、laneB 相切标注、渲染截断）。**下一步=主会话六路复核后入账**
+  （模板 /tmp/v60/b127_audit/audit_main.js+laneA.py）。
+- sabotage 手写 37/49 不变；update_shells（shells.js）反汇编已读完、待动笔，
+  队列余 update_shrapnel/try_create_flier/check_sabotage/late_entry/draw_para 族/try_drop_para。
