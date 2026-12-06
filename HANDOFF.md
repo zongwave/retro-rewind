@@ -1284,3 +1284,18 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - **事故划账（自我约束）**：调试期间曾用 `git checkout --` 复位带调试日志的工作区，把上一会话写的整版 impl 一并抹掉（备份 flier_backup.js 是更早版本，不含该实现），只能按反汇编重写。教训=复位带调试的工作区前必须先 `git stash` 或 `cp` 到 /tmp 留档。
 - 顺手修 update_fliers $634A BCS taken dummy $AD→$4C。
 - 下一手写队列：check_sabotage → late_entry → draw_para_no_chute($4BCB) → draw_para_body($4C32) → try_drop_para($441C)。DD2 b129 六路复核料在 /tmp/v60/b129_material/（rc=0，判据 498→483，模板 /tmp/v60/b127_audit/）。
+
+## 2026-12-12 b129 静态批入账（判据 498→483）+ execun 归零注记
+- **六路独立复核全绿**（主会话独立实现 /tmp/v60/b129_audit/audit_main_b129.js + laneA_b129.py）：
+  分区五桶+lost=498 集合精确 / md↔verdicts 12 窗 201B 逐窗一致 / 台账+大写hex span 位图零撞(924 段) /
+  38-bin hist 456 检查全 0 / 独立入口 oracle 硬入口 0 / claim↔PRG 字节对拍 0 漂。
+- **别名抵扣加验 lane（新，alias_e3_b129.js）**：对 10 窗 14 amb 行独立复判——E3 独立 abs 站点扫描
+  hist>0 bank 集=∅ 且 claim bank 无热站点、E2 行内划块注重解析一致、E5 签名全 ROM 独立检索一致、
+  同逻辑址钉 bank 副本对拍 14/14 行 df>0（镜像假设可否证）。今后可作为 win-only 别名批的固定第七路。
+- 入账 12 窗/15 块/80 条/201B（equivalence-debt.txt +summary 行链）；§6.1 勘正候选 4 窗未采纳不叠加。
+- **四象限刷新（ledger_audit 38-bin 并集）**：执行未证=**0 块/0 条**（b128 时 3 条=bot 带新热已由既有
+  span 覆盖）——①覆盖线在"执行过的码"维度正式收口；剩余全部=冷未证 483 块（SUSPECT 262/BAN 37/
+  MICRO 165/DROP 7/避让丢块 12）。
+- 下一步队列：①SUSPECT 中 64 code-island 族走例程批转正（b126d boss_meter_arm_bbac 先例：
+  逐指令 walk 证真码→扩 span 吸收）；②80 同-bank 硬入口窗逐窗判性（死码变体 vs 可收编例程）；
+  ③cold 转 execun 的 poke-tape 工具线（选关跳关带已建 l4/l6/l8，可继续向 Stage9-13 扩）。
