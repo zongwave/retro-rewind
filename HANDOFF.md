@@ -345,6 +345,19 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
 - 静音钮同轮修复：#tb(仅 FS 显示)→body 固定右上角(FS 自动让位 ✕)；click→pointerup+
   touch-action:manipulation(旧 click 版第二下被双击配对吞掉，本地实测复现)；
   钮加自诊断徽标 🔊/🔇/🔇?(待手势)/🔈⚠(ctx 暂停)/🔇✗(不可用)。
+### b127 热区线全清判定（2026-12-06 主会话，零运行时改动）
+- 交叉榜(38-bin hotmap 并集×idiom span×台账 STATIC-DATA)修复大小写正则后：
+  热∩未证∩未账 = 仅剩 $1bd3e 1B 假象（span [0x1bcda,0x1bd3e) 出 span 首指令
+  计量假象，§3 已录）。$1fec4-$1fefc 系假阳——mmc3_r6_latch4_fec4 已证，span 尾
+  写 `0x1fefD` 大写 D 被小写正则漏掩（b113 同款坑三度应验：凡 hex 正则 [0-9a-fA-F]）。
+  $14xxx 头条目维持 dock 别名幻影判定。**热区全清线正式关闭：后续批次只剩冷区两通道**。
+- 冷区主通道=A 跳关实战带（advL4 已扫 Stage2-12 stage_init 但战斗码未取透；
+  Russell 录 tape_play_l4/l6/l8「burst 落地+反应式实战 ≥15k f」）；
+  副通道=B 静态划账（Mill 产料 552 冷块四路证据提案→主会话六路复核入账）。
+- sabotage 线并行推进：print_dec16/print_string 手写化 5e1ca7d（24/49，
+  fuzz20000 --compiled --idiom 0 mismatch；闸门口径必须 --compiled+fuzz20000 文件对，
+  漏 --compiled 或用 fuzz20k 旧对=全帧假失配）。
+
 ### 音频线终章2：内联部署（2026-12-06，a1413f3+fc309d0 已部署）
 - 中间设备升级实况：用户 Windows curl 同 URL 直接 Connection reset——子资源回落链
   仍可能被掐；根治=部署流把 js/apu_audio.js **整段内联进页面**（pages.yml python 步骤，
