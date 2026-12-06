@@ -313,6 +313,34 @@ function warmInitImpl(c) {
   // pc = $4039: DEX/BNE pause loop + STX $C010 continue as compiled stubs.
 }
 
+/* $42BC-$42D5 erase_and_start: the relocated-start stub wipes its own boot
+ * pages $1D00-$1FFF (four pages through the ($74),Y pointer) and jumps into
+ * cold_init.  Hand-written semantic version: same bus accesses and cycles. */
+function eraseAndStartImpl(c) {
+  ldxImm(c, 0x03);                          // ldx #$03
+  ldaImm(c, 0x1D);                          // lda #$1D
+  staZp(c, 0x75);                           // sta $75 (page hi)
+  ldaImm(c, 0x00);                          // lda #$00
+  staZp(c, 0x74);                           // sta $74
+  ldyImm(c, 0x00);                          // ldy #$00
+  for (;;) {                                // @EraseAndStart_Loop: 4 pages x 256
+    for (;;) {
+      staIndY(c, 0x74);                     // sta ($74),Y
+      iny(c, 0xD0);                         // iny (dummy reads the BNE opcode)
+      const takenY = c.z === 0;
+      branch(c, 0xD0, 0xFB, takenY, 0xE6);  // bne @EraseAndStart_Loop (inner)
+      if (!takenY) break;
+    }
+    c.fetchConst(0xE6); zpInc(c, 0x75);     // inc $75 (next page)
+    c.edge();
+    dex(c, 0xD0);                           // dex (dummy reads the BNE opcode)
+    const takenX = c.z === 0;
+    branch(c, 0xD0, 0xF6, takenX, 0x4C);    // bne @EraseAndStart_Loop
+    if (!takenX) break;
+  }
+  jmpAbs(c, 0x4000);                        // jmp cold_init
+}
+
 const routines = [
   { name: "cold_init", entry: 0x4000, spans: [[0x4000, 0x400e]], impl: coldInitImpl,
     doc: "Clear score/high-score and fall into warm init (hand-written JS)." },
@@ -320,6 +348,8 @@ const routines = [
     doc: "Update high score, clear text, delay and wait for start key (hand-written JS head; delay loop stays stubbed)." },
   { name: "init_game", entry: 0x5cec, spans: [[0x5cec, 0x5de9]], impl: initGameImpl,
     doc: "Clear entities, ground, playfield and draw the initial score (hand-written JS)." },
+  { name: "erase_and_start", entry: 0x42bc, spans: [[0x42bc, 0x42d5]], impl: eraseAndStartImpl,
+    doc: "Startup stub: clear $1D00-$1FFF, then jump to cold_init (hand-written JS)." },
 ];
 
 const functions = {};
