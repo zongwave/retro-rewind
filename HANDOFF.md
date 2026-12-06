@@ -1205,3 +1205,23 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   （no-cache 头 e049241 只能保护此后的新拉取）。
 - sabotage 33/49（14de0c2/8f64086/244ea20/cc2a192）；剩 16 span 见 15:25 节。
 - flier.js 外部半成品 erase_draw_flier 已救档 /tmp/v60/rescue_flier_erase_150944.js（未收编）。
+
+### 队列快照（2026-12-06 16:40）
+- **sabotage 36/49**：update_paras 手写完成（99d653d，fuzz20000 0 mismatch，已 push）。
+  callChain(retAddr) 派发模式确立：compiled 入口直调、非入口 pc 用 c.step() 单步
+  （覆盖未注册标号 $4BE0 与 explode_para 中段 RTS $4D49），JSR 后显式 JMP 全数补发。
+- **踩坑（同族二犯）**：TAY 又写成 TYA（c.a=c.y）——fetch-check 免疫、pc/cycles 全对，
+  只有差分 ram/hires 能抓。写 transfer 类指令（TAY/TYA/TAX/TXA/TXA）逐条对照 DISASSEMBLY。
+- **对拍方法论（新教训，别再踩）**：A/B 双机 lockstep **无效**——machine.step 在 compiled
+  模式粒度不等（单指令桩 vs 整 impl 一跳），A/B 很快不对齐同一执行点；且 enableCompiled
+  直接引用 gen 模块共享表、applyIdioms 就地覆写 M[entry]，同进程双机会互相污染（需
+  Object.assign({},GEN) 克隆表）。有效手段=**solo 逐调用窗口对拍**（/tmp/v60/para_calls.js
+  模板：pc===entry 抓入参窗、pc===ret 抓出参窗，SKIP=<domain> 二分对照基线），frame128
+  首差一锤定音。
+- **bomb.js 违规处理完毕**：工作区 diff 与救档 /tmp/v60/rescue_bomb_154242.js 逐字节一致后
+  checkout 复位 HEAD（Faraday helper absXInc/absXDec 只留在救档，para.js 已自带同款）。
+- 剩余手写 ~13：add_shrapnel(0x510E)/update_shells/update_bombs/update_shrapnel/
+  try_create_flier/check_sabotage/late_entry/draw_para_no_chute+draw_para_body/
+  try_drop_para（do_updates、warm_init_key_loop 受外跳/无限环限制保持壳）。
+  下一批建议 update_bombs 或 update_shells（结构同 update_paras 家族，callChain 可复用）。
+- DD2 线不变：DEBT 498，等 Faraday b129 终稿（/tmp/v60/b129_material/）后六路复核。
