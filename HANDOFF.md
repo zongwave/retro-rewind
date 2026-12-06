@@ -1325,3 +1325,18 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   ②b129 §0bis"68 窗→58 吸收"不实：实为 flagged=84→stillhard=15 窗 120 处；本批 14 窗经断言不在其列。
   ③15 stillhard 窗中 12 窗已 C+D 双闸剔批（md §0bis 逐窗理由），3 窗在 HOLD——**下批勿当新料重挖**。
 - 剩余 449=SUSPECT 226+MICRO 165+BAN 37+DROP 7+lost 12+杂 2（约值，四象限以 ledger_audit 为准）。
+
+## 2026-12-13 音频层 v3：修"有声音但像噪声"（用户 3 次报障）
+- 症状根因（js/apu_audio.js 合成层，8 个 bug，全部离线测频/LFSR/真机 tape 验收）：
+  ① 脉冲/三角相位增量硬编码"2"丢 CPU/SR 因子(=37.29) → 频率错 18.6×；
+  ② 脉冲相位用 `&1` 包小数 → ToInt32 截断恒 0/1 → 恒平 DC+寄存器变更爆音（"噪声"主形）；
+  ③ pump 在渲染块外捕获 $4015 → 块内开音当块全哑；④ DMC 长度误读 $4014(应为 $4013)，
+  字节快照挪到 $4014 start；⑤ 噪声 LFSR 抽头 two modes 都错（正=short ^>>6/93 周期,
+  long ^>>1/32767）；⑥ 帧序列对齐 golden jsnes 5 步 QF/HF（v2 包络 48Hz 且无视 envPer、
+  长度 192Hz，均偏离硬件 192/96Hz）；⑦ linear counter halt=1 须冻结；⑧ 三角 30 步→32 步
+  硬件序列（-53 音分跑调）。附带 _apply 漏写 r[i] 一致性修复。
+- 验收脚本固化 /tmp/apu_fix/：offline_check.js(T1 脉冲 438.5Hz/-0.04%、T2 三角 219.2Hz/-0.07%、
+  T3 LFSR 32767/93 精确、T4 DMC 快照语义、T5 混渲无 NaN)、t2.js(三角隔离)、
+  integ.js+wav_export.js(真机 Machine+tape_play1 600 帧→601 块、regWrites 2683、0 clip、
+  active 462/600、谱平坦度 0.29~0.41=乐音、主峰 94/188Hz 贝斯音域；WAV=/tmp/apu_fix/play1_10s.wav)。
+- index.html 缓存 v2→v3。bundle 不含音频层（grep DD2Audio=0），单副本无需重建 bundle。

@@ -1,5 +1,16 @@
 "use strict";
-/* DD2 复刻音频层 v2 —— PCM 块渲染 + CPU 周期时钟调度（与 sabotage_js 同构，那边实测出声）。
+/* DD2 复刻音频层 v3 —— PCM 块渲染 + CPU 周期时钟调度的 2A03 近似合成。
+ * v3（修"有声但全是噪声"）：①脉冲/三角相位增量补 CPU/SR 采样率因子（v2 硬编码"2"，
+ *   频率错 ~18×→亚低频轰鸣+寄存器变更爆音）；②脉冲相位不能用位与 &1 包小数
+ *   （ToInt32 截断使相位恒 0/1 → 恒平 DC，正是用户听到的噪声主形）；③$4015 门控
+ *   改读实时值（v2 在渲染块外捕获，块内开音当块全哑）；④DMC 长度寄存器纠正为 $4013
+ *   （v2 误读 $4014），字节快照挪到 $4014 start 时刻（驱动写序 4012/4013→4014）；
+ *   ⑤噪声 LFSR 抽头纠正：short=bit0^bit6(周期93)、long=bit0^bit1(周期32767)，v2 两个都错；
+ *   ⑥帧序列对齐 golden jsnes：5 步 QF/HF——包络+线性计数量 192Hz(QF)、长度/扫频量 96Hz(HF)、
+ *   step4 空闲（v2 包络 48Hz 且无视 envPer、长度 192Hz）；⑦线性计数 halt=1 冻结；
+ *   ⑧三角改 32 步硬件序列（v2 30 步=偏高 53 音分跑调）。
+ *   验收：离线零跨测频 438.5/219.2Hz(误差<0.1%)、LFSR 周期精确、真机 tape_play1 600 帧
+ *   601 块渲染无 NaN/爆音、频谱主峰落贝斯音域且谱平坦度 0.29~0.41(乐音结构)。
  * v1 用 WebAudio live oscillator + setTargetAtTime 调度，真浏览器上整链静默。
  * v2 改法：
  *   ① 包裹 machine.apu.writeReg，把 $4000-$4017 写事件连同 CPU 周期号录进队列（旁路 tap，零机器侵入）；
@@ -23,7 +34,7 @@ constructor(m){
   this.lastCyc=0; this.nextTime=0; this.seqTick=0;  // seqTick=绝对 240Hz tick 序号水位
   this.r=new Uint8Array(0x18); this.g4015=0;
   this.a=this._mkP(); this.b=this._mkP();
-  this.t={per:0,len:0,lenEn:false,lin:0,linHalt:false,reload:0,step:0,up:true,phase:0};
+  this.t={per:0,len:0,lenEn:false,lin:0,linHalt:false,reload:0,step:0,cnt:0,phase:0};
   this.n={per:0,len:0,mode:0,rand:1,phase:0};
   this.d={bytes:null,addr:0,len:0,bi:0,bit:0,lv:0,freq:DFREQ[6],active:false,loop:false};
   this.muted=typeof localStorage!=="undefined"&&localStorage.getItem("dd2.mute")==="1";
@@ -52,7 +63,7 @@ setMuted(v){ this.muted=v;
 _reg(cyc,ad,v){ const i=ad-0x4000; if(i<0||i>0x17)return;
   this.stats.regWrites++; this.q.push([cyc,i,v]); }
 // ---- 寄存器事件的"音频侧"语义（机器侧仍由 apu.js 全权处理，这里只管发声） ----
-_apply(i,v,cyc){ const cur=cyc; this._advanceTo(cur); const r=this.r;
+_apply(i,v,cyc){ const cur=cyc; this._advanceTo(cur); this.r[i]=v; const r=this.r;
   if(i<=0x07){ const p=i<4?this.a:this.b, o=i&3;
     if(o===0){p.duty=(v>>6)&3;p.envConst=(v&0x10)!==0;p.vol=v&0x0f;p.envPer=(v&0x0f)+1;p.envDec=!(v&0x20);p.envLoop=(v&0x20)!==0;}
     else if(o===1){p.swEn=(v&0x80)!==0;p.swPer=((v>>4)&7)+1;p.swNeg=(v&0x08)!==0;p.swShift=v&7;p.swT=p.swPer;p.swOn=p.swEn&&p.swShift>0;if(!p.swEn)p.swBad=false;}
@@ -63,30 +74,23 @@ _apply(i,v,cyc){ const cur=cyc; this._advanceTo(cur); const r=this.r;
     else if(o===2){t.per=(t.per&0x700)|v;}
     else if(o===3){t.per=(t.per&0xff)|((v&7)<<8);t.len=LEN[(v>>3)&31];t.linHalt=(v&0x80)!==0;if(t.linHalt)t.lin=t.reload;} }
   else if(i<=0x0f){ const n=this.n,o=i-12;
-    if(o===0){n.envConst=(v&0x10)!==0;n.vol=v&0x0f;n.envPer=(v&0x0f)+1;}
+    if(o===0){n.envConst=(v&0x10)!==0;n.vol=v&0x0f;n.envPer=(v&0x0f)+1;n.envVol=15;n.envT=0;}
     else if(o===2){n.per=v&0x0f;}
-    else if(o===3){n.mode=(v>>7)&1;n.len=LEN[(v>>3)&31];} }
+    else if(o===3){n.mode=(v>>7)&1;n.len=LEN[(v>>3)&31];n.envLoop=(v&0x20)!==0;n.envVol=15;n.envT=0;} }
   else if(i===0x10){ this.d.freq=DFREQ[v&0x0f]; this.d.loop=(v&0x40)!==0; }
-  else if(i===0x12){ const mem=this.m.bus.mem; this.d.addr=0xc000|((v&0x7f)<<6);
-    if(mem&&this.d.bytes===null)this.d.bytes=new Uint8Array(8192);
-    if(mem){ const n=this.d.len=(r[0x14]<<4)+1; for(let k=0;k<n;k++)this.d.bytes[k]=mem[(this.d.addr+k)&0xffff]; } }
-  else if(i===0x14){ this.d.bi=0;this.d.bit=0;this.d.active=true; if(!this.d.bytes){this.d.len=1;this.d.bytes=new Uint8Array(1);} }
+  else if(i===0x12){ this.d.addr=0xc000|((v&0x7f)<<6); }
+  else if(i===0x14){ this.d.len=(r[0x13]<<4)+1; const mem=this.m.bus.mem;
+    if(mem){ if(!this.d.bytes)this.d.bytes=new Uint8Array(8192);
+      const n=Math.min(this.d.len,8192); for(let k=0;k<n;k++)this.d.bytes[k]=mem[(this.d.addr+k)&0xffff]; }
+    else if(!this.d.bytes){this.d.bytes=new Uint8Array(8192);}
+    this.d.bi=0;this.d.bit=0;this.d.active=true; }
   else if(i===0x15){ this.g4015=v;
     if(!(v&0x01)){this.a.len=0;} if(!(v&0x02)){this.b.len=0;}
     if(!(v&0x04)){this.t.len=0;} if(!(v&0x08)){this.n.len=0;} if(!(v&0x10))this.d.active=false; }
 }
 // ---- 240Hz tick 推进（包络/扫频/长度），tick 对齐绝对周期 ----
 _advanceTo(cyc){ const TICK=CPU/240;
-  while((this.seqTick+1)*TICK<=cyc){ this.seqTick++; const half=(this.seqTick%2===1), q5=(this.seqTick%5===4);
-    if(q5){ if(!this.a.envLoop&&this.a.envVol>0)this.a.envVol--; else this.a.envVol=(this.a.envVol<15?15:0);
-      if(!this.b.envLoop&&this.b.envVol>0)this.b.envVol--; else this.b.envVol=(this.b.envVol<15?15:0);
-      if(!this.n.envLoop&&this._nvol()>0)this.n.envVol--; else this.n.envVol=(this.n.envVol<15?15:0);
-      for(const p of [this.a,this.b]){ if(p.swOn&&p.per>0){ p.swT--; if(p.swT===0&&p.swShift>0){p.swT=p.swPer;
-        const d=p.per>>p.swShift; if(p.per>7&&d>0){ let np=p.per+(p.swNeg?-d:d);
-          if(p.swNeg&&p.per<8)np=p.per; if(np>2047)p.swBad=true; else{p.per=np;if(p.swNeg&&np>7)p.per=np-(p.per>>p.swShift);}}}}} }
-    else { const t=this.t; if(t.lin>0||!t.linHalt){ if(t.lin>0)t.lin--; }
-      if(this.a.len>0&&this.a.lenEn)this.a.len--; if(this.b.len>0&&this.b.lenEn)this.b.len--;
-      if(this.t.len>0&&this.t.lenEn)this.t.len--; if(this.n.len>0)this.n.len--; } } }
+  while((this.seqTick+1)*TICK<=cyc){ this.seqTick++; this._tickOnce(this.seqTick); } }
 _nvol(){ return this.n.envConst?this.n.vol:this.n.envVol; }
 // ---- 每帧泵：渲染 PCM 块并排期 ----
 pump(){ if(!this.ok||this.dead)return; const ac=this.ctx;
@@ -99,7 +103,7 @@ pump(){ if(!this.ok||this.dead)return; const ac=this.ctx;
   const n=Math.max(1,Math.round(span/CPU*SR));
   const buf=ac.createBuffer(1,n,SR), out=buf.getChannelData(0);
   let ei=0, a=this.a,b=this.b,t=this.t,nn=this.n,d=this.d;
-  let sum2=0, en=this.g4015;
+  let sum2=0;
   const TICK=CPU/240;
   let nextEv=evs.length?evs[0][0]:Infinity;
   let sCyc=start, sTick=Math.floor(start/TICK);
@@ -110,17 +114,18 @@ pump(){ if(!this.ok||this.dead)return; const ac=this.ctx;
     while(Math.floor(sCyc/TICK)>sTick){ sTick++; this._tickOnce(sTick); }
     let s=0;
     // 脉冲×2
-    if((en&1)&&a.len>0&&a.per>0&&!a.swBad){ a.phase=(a.phase+2/(16*(a.per+1)))&1;
+    if((this.g4015&1)&&a.len>0&&a.per>0&&!a.swBad){ a.phase+=adv2(16*(a.per+1)); if(a.phase>=1)a.phase%=1;
       if((a.phase*32|0)<[4,8,16,24][a.duty]){ s+=this._pvol(a)/15*0.5; } }
-    if((en&2)&&b.len>0&&b.per>0&&!b.swBad){ b.phase=(b.phase+2/(16*(b.per+1)))&1;
+    if((this.g4015&2)&&b.len>0&&b.per>0&&!b.swBad){ b.phase+=adv2(16*(b.per+1)); if(b.phase>=1)b.phase%=1;
       if((b.phase*32|0)<[4,8,16,24][b.duty]){ s+=this._pvol(b)/15*0.5; } }
     // 三角 15 步
-    if((en&4)&&t.len>0&&t.per>0&&t.lin>0){ const adv=2/(32*(t.per+1)); t.phase+=adv;
-      while(t.phase>=1){ t.phase-=1; if(t.up){t.step++; if(t.step>=15)t.up=false;} else {t.step--; if(t.step<=0)t.up=true;} }
+    if((this.g4015&4)&&t.len>0&&t.per>0&&t.lin>0){ t.phase+=adv2(t.per+1); // phase 单位=1 步：每 per+1 个 CPU 周期进一步，32 步一周期
+      while(t.phase>=1){ t.phase-=1; t.cnt=(t.cnt+1)&31; }
+      t.step=t.cnt<16?t.cnt:31-t.cnt; // 32 步三角序列，端点各驻 2 拍（与 jsnes wave 表同）
       s+=(t.step/7.5-1)*0.7; }
     // 噪声 LFSR
-    if((en&8)&&nn.len>0&&this._nvol()>0){ const nc=NFREQ[nn.per];
-      nn.phase+=adv2(nc); if(nn.phase>=1){ nn.phase%=1; const fb=nn.mode?((nn.rand^(nn.rand>>1))&1):((nn.rand^(nn.rand>>14))&1);
+    if((this.g4015&8)&&nn.len>0&&this._nvol()>0){ const nc=NFREQ[nn.per];
+      nn.phase+=adv2(nc); if(nn.phase>=1){ nn.phase%=1; const fb=nn.mode?((nn.rand^(nn.rand>>6))&1):((nn.rand^(nn.rand>>1))&1);
         nn.rand=(nn.rand>>1)|(fb<<14); }
       if(nn.rand&1)s+=this._nvol()/15*0.35; }
     // DMC delta
@@ -153,27 +158,33 @@ _applySample(i,v){ // _apply 的事件版：不含 _advanceTo（tick 由渲染�
     else if(o===2){t.per=(t.per&0x700)|v;}
     else if(o===3){t.per=(t.per&0xff)|((v&7)<<8);t.len=LEN[(v>>3)&31];t.linHalt=(v&0x80)!==0;if(t.linHalt)t.lin=t.reload;} }
   else if(i<=0x0f){ const nn=this.n,o=i-12;
-    if(o===0){nn.envConst=(v&0x10)!==0;nn.vol=v&0x0f;nn.envPer=(v&0x0f)+1;}
+    if(o===0){nn.envConst=(v&0x10)!==0;nn.vol=v&0x0f;nn.envPer=(v&0x0f)+1;nn.envVol=15;nn.envT=0;}
     else if(o===2){nn.per=v&0x0f;}
-    else if(o===3){nn.mode=(v>>7)&1;nn.len=LEN[(v>>3)&31];} }
+    else if(o===3){nn.mode=(v>>7)&1;nn.len=LEN[(v>>3)&31];nn.envLoop=(v&0x20)!==0;nn.envVol=15;nn.envT=0;} }
   else if(i===0x10){ this.d.freq=DFREQ[v&0x0f]; this.d.loop=(v&0x40)!==0; }
-  else if(i===0x12){ const mem=this.m.bus.mem; this.d.addr=0xc000|((v&0x7f)<<6); this.d.len=(r[0x14]<<4)+1;
+  else if(i===0x12){ this.d.addr=0xc000|((v&0x7f)<<6); }
+  else if(i===0x14){ this.d.len=(r[0x13]<<4)+1; const mem=this.m.bus.mem;
     if(mem){ if(!this.d.bytes)this.d.bytes=new Uint8Array(8192);
-      const n=Math.min(this.d.len,8192); for(let k=0;k<n;k++)this.d.bytes[k]=mem[(this.d.addr+k)&0xffff]; } }
-  else if(i===0x14){ this.d.bi=0;this.d.bit=0;this.d.active=true; if(!this.d.bytes){this.d.bytes=new Uint8Array(8192);this.d.len=1;} }
+      const n=Math.min(this.d.len,8192); for(let k=0;k<n;k++)this.d.bytes[k]=mem[(this.d.addr+k)&0xffff]; }
+    else if(!this.d.bytes){this.d.bytes=new Uint8Array(8192);}
+    this.d.bi=0;this.d.bit=0;this.d.active=true; }
   else if(i===0x15){ this.g4015=v;
     if(!(v&1))this.a.len=0; if(!(v&2))this.b.len=0; if(!(v&4))this.t.len=0; if(!(v&8))this.n.len=0; if(!(v&0x10))this.d.active=false; }
 }
-_tickOnce(k){ const q5=(k%5===4);
-  if(q5){ for(const p of [this.a,this.b]){
-      if(!p.envLoop&&p.envVol>0)p.envVol--; else p.envVol=(p.envVol<15?15:0); }
-    if(!this.n.envLoop&&this._nvol()>0)this.n.envVol--; else this.n.envVol=(this.n.envVol<15?15:0);
-    for(const p of [this.a,this.b]){ if(p.swOn&&p.per>7&&p.swShift>0){ p.swT--;
-      if(p.swT<=0){ p.swT=p.swPer; const delta=p.per>>p.swShift; let np=p.per+(p.swNeg?-delta:delta);
-        if(np<=2047&&!p.swNeg){p.per=np;} else if(p.swNeg&&delta>0&&np>=0){p.per=np; /* target recompute omitted: audible-grade */ } else p.swBad=true; } } } }
-  else { const t=this.t; if(t.lin>0||!t.linHalt){ if(t.lin>0)t.lin--; else t.lin=t.reload; }
-    if(this.a.len>0&&this.a.lenEn)this.a.len--; if(this.b.len>0&&this.b.lenEn)this.b.len--;
-    if(this.t.len>0&&this.t.lenEn)this.t.len--; if(this.n.len>0)this.n.len--; } }
+_tickOnce(k){ const st=k%5; if(st===4)return; this._qf(); if(st===1||st===3)this._hf(); }
+_qf(){ this._stepEnv(this.a); this._stepEnv(this.b); this._stepEnv(this.n);
+  const t=this.t; if(!t.linHalt){ if(t.lin>0)t.lin--; else t.lin=t.reload; } } // halt=1 冻结（对齐 jsnes）
+_hf(){ if(this.a.len>0&&this.a.lenEn)this.a.len--; if(this.b.len>0&&this.b.lenEn)this.b.len--;
+  if(this.t.len>0&&this.t.lenEn)this.t.len--; if(this.n.len>0)this.n.len--;
+  this._sweep(this.a); this._sweep(this.b); }
+_stepEnv(c){ // 包络：每 envPer 个 QF 走一格；到 0 后 loop 则回卷 15
+  if(c.envT>0){ c.envT--; return; } c.envT=c.envPer;
+  if(c.envVol>0)c.envVol--; else if(c.envLoop)c.envVol=15; }
+_sweep(p){ if(!p.swOn||p.per<=7||p.swShift===0)return; p.swT--;
+  if(p.swT>0)return; p.swT=p.swPer; const d=p.per>>p.swShift; if(d===0)return;
+  let np=p.per+(p.swNeg?-d:d); if(p.swNeg&&p.per<8)np=p.per;
+  if(np>2047){p.swBad=true;return;}
+  if(p.swNeg&&np>7)p.per=np-(p.per>>p.swShift); else p.per=np; }
 }
 function adv2(cycles){ // 每采样事件数：1 样本 = CPU/SR*... 周期；事件率=1/cycles
   return (CPU/SR)/cycles; }
