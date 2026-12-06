@@ -1,5 +1,5 @@
 "use strict";
-const { makeShell, makeImpl, doRts, branch, zpRead, zpWrite, zpDec, absRead, absXRead, absXWrite, absYRead, indYRead, indYWrite, makeDomain } = require("./shell.js");
+const { makeShell, makeImpl, doRts, branch, zpRead, zpWrite, zpDec, absRead, absWrite, absXRead, absXWrite, absYRead, indYRead, indYWrite, makeDomain } = require("./shell.js");
 
 /* $5FCF-$6018: scan the two falling bombs, compute the shell's pixel/byte
  * position, test the bomb sprite mask, and on a clash clear the bomb and
@@ -523,9 +523,224 @@ function updateShellsImpl(c) {
   doRts(c, 0x60);                             // $5FCE
 }
 
+
+/* $5DEA-$5E83: find a free shell slot (stride 9, eight slots), seed its
+ * position/velocity from the gun-angle tables, XOR the muzzle pixel into the
+ * hires page, arm the fire sound and reduce the score.  Hand-written with the
+ * original branch dummy fetches, abs,X write dummy reads and the reduce_score
+ * JSR replayed through the dispatcher. */
+function fireShellImpl(c) {
+  c.fetchConst(0xAD);                       // $5DEA lda $42E8
+  { const v = absRead(c, 0x42E8); c.a = v; c.nz(v); }
+  c.edge();
+  branch(c, 0xD0, 0x10, c.z === 0, 0xA2);   // bne Return
+  if (c.z === 0) { doRts(c, 0x60); return; }
+  c.fetchConst(0xA2);                       // $5DEF ldx #$00
+  { const v = c.fetchConst(0x00); c.x = v; c.nz(v); }
+  c.edge();
+  for (;;) {                                // $5DF1 FindLoop
+    c.fetchConst(0xBD);                     // lda $42F5,X
+    { const v = absXRead(c, 0x42F5); c.a = v; c.nz(v); }
+    c.edge();
+    const found = c.z === 1;
+    branch(c, 0xF0, 0x0A, found, 0x8A);     // beq FoundSlot
+    if (found) break;
+    c.fetchConst(0x8A);                     // txa
+    { c.readConst(c.pc, 0x18); c.a = c.x; c.nz(c.a); }
+    c.edge();
+    c.fetchConst(0x18);                     // clc
+    { c.readConst(c.pc, 0x69); c.c = 0; }
+    c.edge();
+    c.fetchConst(0x69);                     // adc #$09
+    { const v = c.fetchConst(0x09); c.adc(v); }
+    c.edge();
+    c.fetchConst(0xAA);                     // tax
+    { c.readConst(c.pc, 0xE0); c.x = c.a; c.nz(c.x); }
+    c.edge();
+    c.fetchConst(0xE0);                     // cpx #$48
+    { const v = c.fetchConst(0x48); c.cmp(c.x, v); }
+    c.edge();
+    const more = c.c === 0;
+    branch(c, 0x90, 0xF2, more, 0x60);      // bcc FindLoop
+    if (!more) { doRts(c, 0x60); return; }
+  }
+  c.fetchConst(0xA9);                       // $5E00 lda #$01
+  { const v = c.fetchConst(0x01); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x9D);                       // sta $42F5,X
+  absXWrite(c, 0x42F5, c.a);
+  c.edge();
+  c.fetchConst(0xA9);                       // $5E05 lda #$00
+  { const v = c.fetchConst(0x00); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x9D);                       // sta $42F7,X
+  absXWrite(c, 0x42F7, c.a);
+  c.edge();
+  c.fetchConst(0x9D);                       // $5E0A sta $42F9,X
+  absXWrite(c, 0x42F9, c.a);
+  c.edge();
+  c.fetchConst(0xAD);                       // lda $42EA
+  { const v = absRead(c, 0x42EA); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x0A);                       // asl A
+  { c.readConst(c.pc, 0x0A); c.a = c.asl(c.a); }
+  c.edge();
+  c.fetchConst(0x0A);                       // asl A
+  { c.readConst(c.pc, 0xA8); c.a = c.asl(c.a); }
+  c.edge();
+  c.fetchConst(0xA8);                       // tay
+  { c.readConst(c.pc, 0xB9); c.y = c.a; c.nz(c.y); }
+  c.edge();
+  c.fetchConst(0xB9);                       // $5E13 lda $60B8,Y
+  { const v = absYRead(c, 0x60B8); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x9D);                       // sta $42FD,X
+  absXWrite(c, 0x42FD, c.a);
+  c.edge();
+  c.fetchConst(0xB9);                       // $5E19 lda $60B9,Y
+  { const v = absYRead(c, 0x60B9); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x9D);                       // sta $42FC,X
+  absXWrite(c, 0x42FC, c.a);
+  c.edge();
+  c.fetchConst(0xB9);                       // $5E1F lda $60BA,Y
+  { const v = absYRead(c, 0x60BA); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x9D);                       // sta $42FB,X
+  absXWrite(c, 0x42FB, c.a);
+  c.edge();
+  c.fetchConst(0xB9);                       // $5E25 lda $60BB,Y
+  { const v = absYRead(c, 0x60BB); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x9D);                       // sta $42FA,X
+  absXWrite(c, 0x42FA, c.a);
+  c.edge();
+  c.fetchConst(0xAC);                       // $5E2B ldy $42EA
+  { const v = absRead(c, 0x42EA); c.y = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0xB9);                       // lda $469D,Y
+  { const v = absYRead(c, 0x469D); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0xA8);                       // tay
+  { c.readConst(c.pc, 0xB9); c.y = c.a; c.nz(c.y); }
+  c.edge();
+  c.fetchConst(0xB9);                       // $5E32 lda $5E83,Y
+  { const v = absYRead(c, 0x5E83); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x9D);                       // sta $42F6,X
+  absXWrite(c, 0x42F6, c.a);
+  c.edge();
+  c.fetchConst(0x4D);                       // $5E38 eor $42E4
+  { const v = absRead(c, 0x42E4); c.a ^= v; c.nz(c.a); }
+  c.edge();
+  c.fetchConst(0x8D);                       // sta $42E4
+  absWrite(c, 0x42E4, c.a);
+  c.edge();
+  c.fetchConst(0xB9);                       // $5E3E lda $5E84,Y
+  { const v = absYRead(c, 0x5E84); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x9D);                       // sta $42F8,X
+  absXWrite(c, 0x42F8, c.a);
+  c.edge();
+  c.fetchConst(0xA8);                       // tay
+  { c.readConst(c.pc, 0xB9); c.y = c.a; c.nz(c.y); }
+  c.edge();
+  c.fetchConst(0xB9);                       // $5E45 lda $4D5E,Y
+  { const v = absYRead(c, 0x4D5E); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x85);                       // sta $77
+  zpWrite(c, 0x77, c.a);
+  c.edge();
+  c.fetchConst(0x4D);                       // eor $42E5
+  { const v = absRead(c, 0x42E5); c.a ^= v; c.nz(c.a); }
+  c.edge();
+  c.fetchConst(0x8D);                       // sta $42E5
+  absWrite(c, 0x42E5, c.a);
+  c.edge();
+  c.fetchConst(0xB9);                       // $5E50 lda $4E1E,Y
+  { const v = absYRead(c, 0x4E1E); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x85);                       // sta $76
+  zpWrite(c, 0x76, c.a);
+  c.edge();
+  c.fetchConst(0x4D);                       // eor $42E4
+  { const v = absRead(c, 0x42E4); c.a ^= v; c.nz(c.a); }
+  c.edge();
+  c.fetchConst(0x8D);                       // sta $42E4
+  absWrite(c, 0x42E4, c.a);
+  c.edge();
+  c.fetchConst(0xBD);                       // $5E5B lda $42F6,X
+  { const v = absXRead(c, 0x42F6); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0xAA);                       // tax
+  { c.readConst(c.pc, 0xBC); c.x = c.a; c.nz(c.x); }
+  c.edge();
+  c.fetchConst(0xBC);                       // ldy $4EDE,X
+  { const v = absXRead(c, 0x4EDE); c.y = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0xBD);                       // lda $4FF6,X
+  { const v = absXRead(c, 0x4FF6); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x51);                       // eor ($76),Y
+  { const v = indYRead(c, 0x76); c.a ^= v; c.nz(c.a); }
+  c.edge();
+  c.fetchConst(0x91);                       // sta ($76),Y
+  indYWrite(c, 0x76, c.a);
+  c.edge();
+  c.fetchConst(0xAD);                       // $5E69 lda $6CD5
+  { const v = absRead(c, 0x6CD5); c.a = v; c.nz(v); }
+  c.edge();
+  const neg = c.n === 1;
+  branch(c, 0x30, 0x04, neg, 0xC9);         // bmi Neg
+  if (!neg) {
+    c.fetchConst(0xC9);                     // cmp #$01
+    { const v = c.fetchConst(0x01); c.cmp(c.a, v); }
+    c.edge();
+    const sub = c.z === 0;
+    branch(c, 0xD0, 0x09, sub, 0xA2);       // bne SubPoint
+    if (sub) { /* fall through to SubPoint */ }
+    else {
+      c.fetchConst(0xA2);                   // $5E72 ldx #$01
+      { const v = c.fetchConst(0x01); c.x = v; c.nz(v); }
+      c.edge();
+      c.fetchConst(0x8E);                   // stx $6CD5
+      absWrite(c, 0x6CD5, c.x);
+      c.edge();
+      c.fetchConst(0xCA);                   // dex
+      { c.readConst(c.pc, 0x8E); c.x = (c.x - 1) & 0xFF; c.nz(c.x); }
+      c.edge();
+      c.fetchConst(0x8E);                   // stx $6CD6
+      absWrite(c, 0x6CD6, c.x);
+      c.edge();
+    }
+  } else {
+    c.fetchConst(0xA2);                     // $5E72 ldx #$01
+    { const v = c.fetchConst(0x01); c.x = v; c.nz(v); }
+    c.edge();
+    c.fetchConst(0x8E);                     // stx $6CD5
+    absWrite(c, 0x6CD5, c.x);
+    c.edge();
+    c.fetchConst(0xCA);                     // dex
+    { c.readConst(c.pc, 0x8E); c.x = (c.x - 1) & 0xFF; c.nz(c.x); }
+    c.edge();
+    c.fetchConst(0x8E);                     // stx $6CD6
+    absWrite(c, 0x6CD6, c.x);
+    c.edge();
+  }
+  c.fetchConst(0xA9);                       // $5E7B lda #$01
+  { const v = c.fetchConst(0x01); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0xA2);                       // ldx #$00
+  { const v = c.fetchConst(0x00); c.x = v; c.nz(v); }
+  c.edge();
+  jsrPush(c, 0xE6, 0x5B);                   // $5E7F jsr reduce_score
+  callChain(c, 0x5E82);
+  if (c.pc !== 0x5E82) return;
+  doRts(c, 0x60);                           // $5E82 rts
+}
 const routines = [
-  { name: "fire_shell", entry: 0x5dea, spans: [[0x5dea, 0x5e83]],
-    doc: "Allocate a shell, set velocity from gun angle, draw muzzle." },
+  { name: "fire_shell", entry: 0x5dea, spans: [[0x5dea, 0x5e83]], impl: fireShellImpl,
+    doc: "Allocate a shell, set velocity from gun angle, draw muzzle (hand-written JS)." },
   { name: "update_shells", entry: 0x5eac, spans: [[0x5eac, 0x5fcf]], impl: updateShellsImpl,
     doc: "Move shells, test para/bomb/flier collisions, erase old pixels (hand-written JS)." },
   { name: "test_bomb_shot", entry: 0x5fcf, spans: [[0x5fcf, 0x6018]], impl: testBombShotImpl,

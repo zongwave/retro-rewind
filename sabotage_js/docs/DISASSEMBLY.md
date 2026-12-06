@@ -57,7 +57,7 @@
 | `$5BE6` | `$5C12` | score | `reduce_score` | JS | Subtract BCD score, clamp at zero, redraw (hand-written JS). |
 | `$5C12` | `$5C9D` | score | `do_draw_score` | JS | Convert score to four BCD digits and XOR glyphs into the HIRES scoreboard (hand-written JS). |
 | `$5CEC` | `$5DE9` | init | `init_game` | JS | Clear entities, ground, playfield and draw the initial score (hand-written JS). |
-| `$5DEA` | `$5E83` | shells | `fire_shell` | span | Allocate a shell, set velocity from gun angle, draw muzzle. |
+| `$5DEA` | `$5E83` | shells | `fire_shell` | JS | Allocate a shell, set velocity from gun angle, draw muzzle (hand-written JS). |
 | `$5EAC` | `$5FCF` | shells | `update_shells` | JS | Move shells, test para/bomb/flier collisions, erase old pixels (hand-written JS). |
 | `$5FCF` | `$6018` | shells | `test_bomb_shot` | JS | Test shell against the two falling bombs (hand-written JS). |
 | `$6018` | `$60AD` | shells | `test_para_shot` | JS | Test shell against para body masks and award score (hand-written JS). |
@@ -3319,7 +3319,7 @@ $5DE6  4C DC 5B  JMP $5BDC        ; 跳转 DrawScore
 $5DE9  00                       .byte $00
 
 ; ── $5DEA  fire_shell  [shells] ──
-; Allocate a shell, set velocity from gun angle, draw muzzle.
+; Allocate a shell, set velocity from gun angle, draw muzzle (hand-written JS).
 
 fire_shell:
 $5DEA  AD E8 42  LDA $42E8        ; A ← [gun_destroy_timer $42E8]
