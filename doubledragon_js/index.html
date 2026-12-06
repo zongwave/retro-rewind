@@ -21,6 +21,14 @@
  #tb button.sm{width:56px;height:40px;border-radius:20px;font-size:12px}
  #tb button.on{background:rgba(255,204,102,.45);border-color:#fc6}
  @media (max-width:560px){ canvas{width:100%!important;height:auto!important} }
+ body.fs{padding:0;background:#000;overflow:hidden}
+ body.fs h3,body.fs #hud{display:none}
+ body.fs canvas{position:fixed;margin:0;image-rendering:pixelated;border:none}
+ body.fs #touch{display:flex}
+ body.fs.landscape #touch{top:0;bottom:0;align-items:center;padding:0 10px}
+ #fsExit{display:none;position:fixed;right:8px;top:8px;z-index:10;width:44px;height:34px;border-radius:16px;
+   background:rgba(255,255,255,.14);color:#eee;border:1px solid #777;font:15px system-ui;touch-action:none}
+ body.fs #fsExit{display:block}
  @media (max-width:480px){ #touch{padding:8px 8px 14px} #pad{width:104px;height:104px} #padkn{width:48px;height:48px;margin:-24px 0 0 -24px}
    #tb{gap:6px} .tbr{gap:6px} #tb button{width:58px;height:58px} #tb button.sm{width:46px;height:38px} }
 </style>
@@ -31,8 +39,9 @@
   页面<b>不加载任何 .nes</b>：PRG 代码 39210 条指令已编译成 JS 函数（数据镜像中代码字节抹除为 0xFF，
   助读经编译期常量表取真值）；验证 = jsnes 跑真 ROM 作基准，五输入带 ×2 万帧逐像素 0 差。<br>
   方向键=十字键 Z=A X=B Enter=Start Shift=Select 　手机=左摇杆 右 跳(=拳+脚)/B/A/Start/Select 　帧数 <b id="f">0</b> FPS <b id="fps">-</b>
-  　<a href="legacy.html">旧手作原型</a>
+  　<a href="legacy.html">旧手作原型</a>　<a href="#" id="btnFs">全屏</a>
 </div>
+<button id="fsExit" title="退出全屏">✕</button>
 <canvas id="c" width="256" height="240" style="width:512px;height:480px"></canvas>
 <div id="touch">
   <div id="pad"><div id="padkn"></div></div>
@@ -68,6 +77,40 @@
     console.warn('wild entry pc=$'+k+' phys=$'+ph.toString(16));
   });
   const cv=document.getElementById("c"), ctx=cv.getContext("2d");
+  // ── 全屏模式：画面+触控完整可见、零重叠。原生 FS 可用则叠加(隐藏浏览器 UI)，不可用(如 iOS)纯 CSS 满屏。──
+  let fsOn=false, fsSaved=null, fsNative=false;
+  function layoutFS(){ if(!fsOn) return;
+    const vw=innerWidth,vh=innerHeight,ar=256/240,land=vw>vh;
+    document.body.classList.toggle("landscape",land);
+    const S=(k,v)=>cv.style.setProperty(k,v,"important");
+    let w,h,x,y;
+    if(land){ // 横屏: 摇杆居左/按键居右, 画面夹中间——按实测控件宽留边, 绝不重叠
+      const cl=document.getElementById("pad").offsetWidth+24, cr=document.getElementById("tb").offsetWidth+24;
+      const maxW=Math.max(160,vw-cl-cr), maxH=vh*0.98;
+      h=Math.min(maxH,maxW/ar); w=h*ar;
+      x=cl+(maxW-w)/2; y=(vh-h)/2;
+    }else{     // 竖屏: 画面居上, 控制区固定在下半
+      const chBottom=vh-((Math.min(vw,vh)<=480)?176:236);
+      h=Math.max(120,Math.min(chBottom-8,(vw*0.98)/ar)); w=h*ar;
+      x=(vw-w)/2; y=6;
+    }
+    S("width",Math.round(w)+"px"); S("height",Math.round(h)+"px");
+    S("left",Math.round(x)+"px"); S("top",Math.round(y)+"px"); }
+  function setFS(on){ if(on===fsOn) return; fsOn=on;
+    document.body.classList.toggle("fs",on);
+    if(on){ fsSaved=cv.style.cssText;
+      const de=document.documentElement;
+      if(de.requestFullscreen&&!document.fullscreenElement)
+        de.requestFullscreen({navigationUI:"hide"}).then(()=>{fsNative=true;}).catch(()=>{fsNative=false;});
+    }else{ cv.style.cssText=fsSaved||""; cv.classList.remove("landscape");
+      if(document.fullscreenElement&&document.exitFullscreen) document.exitFullscreen().catch(()=>{});
+      document.body.classList.remove("landscape"); fsNative=false; }
+    layoutFS(); }
+  addEventListener("resize",layoutFS);
+  addEventListener("orientationchange",()=>setTimeout(layoutFS,120));
+  document.addEventListener("fullscreenchange",()=>{ if(fsNative&&!document.fullscreenElement) setFS(false); });
+  document.getElementById("fsExit").addEventListener("click",()=>setFS(false));
+  document.getElementById("btnFs").addEventListener("click",e=>{e.preventDefault();setFS(true);});
   const img=ctx.createImageData(256,240);
   const map={ArrowUp:[4,16],ArrowDown:[5,32],ArrowLeft:[6,64],ArrowRight:[7,128],
              KeyZ:[0,1],KeyX:[1,2],Enter:[3,8],ShiftLeft:[2,4],ShiftRight:[2,4]};
