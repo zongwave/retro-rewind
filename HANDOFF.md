@@ -1243,3 +1243,7 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   （模板 /tmp/v60/b127_audit/audit_main.js+laneA.py）。
 - sabotage 手写 37/49 不变；update_shells（shells.js）反汇编已读完、待动笔，
   队列余 update_shrapnel/try_create_flier/check_sabotage/late_entry/draw_para 族/try_drop_para。
+- **update_shells 完成 bc23cf0（38/49，已 push）**：忙等延时逐指令复现无闸门 diff（每帧 8 槽全空
+  ≈44K cyc 但编译壳同价，无回归）；absYWrite 在 shells.js 本地实现。余 11：update_shrapnel/
+  add_shrapnel/try_create_flier/check_sabotage/late_entry/draw_para_no_chute/draw_para_body/
+  try_drop_para（do_updates、warm_init_key_loop 保持壳）。下一个=update_shrapnel。
