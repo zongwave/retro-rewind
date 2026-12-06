@@ -4,9 +4,27 @@
 
 - Repo: `/home/ft/wzong/workspace/src/games`
 - Remote: `git@github.com:zongwave/retro-rewind.git` (`main`)
-- Latest Sabotage commit: `fd2bc0e` — `test_para_shot` hand-written (20/49).
-  Working tree now also has `bomb_shot_fx` and `explode_gun` (22/49)
-  verified (20k, 0 mismatch), pending commit.
+- Latest Sabotage commit: `1da4962` — `bomb_shot_fx` + `explode_gun`
+  hand-written (22/49).
+- Working tree: `print_dec16` + `print_string` hand-written (24/49),
+  verified fuzz20000 --compiled --idiom 20,000 frames 0 mismatch.
+
+## 2026-12-06 print_dec16 + print_string hand-written (24/49)
+- Replaced the `$7131-$7166` and `$7166-$718A` span shells in `idiom/text.js`
+  with hand-written JS: BCD digit emission with leading-zero suppression
+  (`print_dec16`, inlining the PrintMaybe/PrintChar tail calls) and the
+  inline-string printer that `PLA`s the pushed return address as data
+  (`print_string`).  `jsrPush()` replays the 6 JSR bus cycles so inlined
+  callees return into the caller's stream; `branch()` handles the two
+  conditional tails.
+- Gates: `check_idiom_coverage` clean (49/49 spans); fuzz20000
+  `--compiled --idiom` 20,000 frames **0 mismatch**.  Note the gate pair is
+  `evidence/golden.fuzz20000.trace.json` + `tape.fuzz20000.json` with
+  **`--compiled` required** (running without it, or against the older
+  fuzz20k pair, mismatches every frame — a false alarm already paid for).
+- web bundle untouched: the browser runtime is compiled-layer only, idioms
+  are dev/verification (bundle byte-identical after rebuild).
+
 - Earlier: `8c0f293` — B6 (47-routine idiom layer, 20k-frame zero-diff).
 - B7 (data extraction) and B8 (browser runtime + playable page) are implemented and verified.
 - B9 docs/screenshots: `README.md`, `docs/gameplay.png`, root
