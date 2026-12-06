@@ -205,13 +205,25 @@ const soft_reset_ff85 = {
   spans: [[0x1ff85, 0x1ff9c], [0x1ffa4, 0x1ffda]],
   doc: "RESET 向量正主：关显示/MMC3 $A000=1/候 3 帧/清 $E7/$E6/$E5/$4016/$2006×32/TXS/$EC-$ED-$00F0 装载→JMP 已证 main_init。span 挖空已证 vsync_wait_3_ff9c。",
 };
+
+// —— 第一百三十批（2026-12-12）：$B127 attract 记录发射服务（b13，$fc==5 冷支）——
+const attract_record_gate_b127 = {
+  name: "attract_record_gate_b127",
+  entryPhys: 0x1b127,
+  spans: [[0x1b127, 0x1b165]],
+  doc: "$0653 哨兵周期服务：==$FF→结束路(A=#$14 JSR 已证 $FC20 far-wrap + $0653=$FF + RTS)；"
+     + "负值跳 init，否则 $0649=0/$064E=#$30/$0653=#$80；DEC $064E BPL→RTS(帧倒计时)；"
+     + "归零→JSR record_emit_6b_b165 + INC $0649 + CPY #$05 BCS→结束路(发射器 Y∈{0,2} 下死支注记) "
+     + "+ $064E=#$02。入口=已证 attract_anim_driver_f1a8 span $1f20a $fc==5 冷支 JSR $B127@ph$1f20c(38-bin 0 转移)。",
+};
+
 module.exports = makeDomain("attract",
   [screen_init_a_f04e, screen_init_b_f093, demo_record_match_f110,
    demo_row_ptr_f14c, attract_anim_driver_f1a8, screen_init_c_dead_f29d,
    attract_stream_init_f2e9, attract_screen_init_ee28, attract_park_loop_ef1f,
    attract_gate_ee07, attract_screenb_ee11, attract_anim_ee17, attract_dead_ee1d,
    attract_text_driver_faaa, pad_idle_wait_fb91, pad_idle_wait3_fb9c,
-   string_char_sel_fc04, soft_reset_ff85],
+   string_char_sel_fc04, soft_reset_ff85, attract_record_gate_b127],
   {
     0x1f04e: makeShell(()=>AT.gen[0x1f04e], 0x1f04e, screen_init_a_f04e.spans, "__idio_f04e"),
     0x1f093: makeShell(()=>AT.gen[0x1f093], 0x1f093, screen_init_b_f093.spans, "__idio_f093"),
@@ -231,5 +243,6 @@ module.exports = makeDomain("attract",
     0x1fb9c: makeShell(()=>AT.gen[0x1fb9c], 0x1fb9c, pad_idle_wait3_fb9c.spans, "__idio_fb9c"),
     0x1fc04: makeShell(()=>AT.gen[0x1fc04], 0x1fc04, string_char_sel_fc04.spans, "__idio_fc04"),
     0x1ff85: makeShell(()=>AT.gen[0x1ff85], 0x1ff85, soft_reset_ff85.spans, "__idio_ff85"),
+    0x1b127: makeShell(()=>AT.gen[0x1b127], 0x1b127, attract_record_gate_b127.spans, "__idio_b127"),
   });
 const AT=module.exports;

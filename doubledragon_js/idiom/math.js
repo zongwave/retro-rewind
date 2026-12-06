@@ -49,12 +49,25 @@ const div_preamble_c8fe = {
   doc: "$04=$05=0、X=#9 后落穿已证 div16_by_240——除法前奏。",
 };
 
+
+// —— 第一百三十批（2026-12-12）：$D652 8 位除法（恢复式，$19:A 16 位移位寄存器）——
+// $C000 跳表项 $C003 的目标；见 recordbuf.far_trampoline_c003。38-bin 冷(动态槽未选过)。
+const div8_x_by_y_d652 = {
+  name: "div8_x_by_y_d652",
+  entryPhys: 0x1d652,
+  spans: [[0x1d652, 0x1d679]],
+  doc: "X÷Y：压栈保 $19/$1A→$19=X、$1A=Y；8 次 $19:A 移位寄存器恢复除法(asl 播种首轮，"
+     + "每轮 rol A/CMP $1A/bcc 跳/SBC $1A/rol $19 进商位)；尾 TAX=余数、LDY $19=商、"
+     + "2×PLA 复原、TYA→A=商。入口=唯一静态跳 JMP $D652@ph$1c003(冷跳表槽，0 转移)。Y=0 未定义。",
+};
+
 module.exports = makeDomain("math", [mul8_shift_add, rot24_left_by_y, div16_by_240,
-  div_preamble_c8fe],
+  div_preamble_c8fe, div8_x_by_y_d652],
   {
     0x148dd: makeShell(()=>MT.gen[0x148dd], 0x148dd, mul8_shift_add.spans, "__idio_88dd"),
     0xab12: makeShell(()=>MT.gen[0xab12], 0xab12, rot24_left_by_y.spans, "__idio_ab12"),
     0x1c906: makeShell(()=>MT.gen[0x1c906], 0x1c906, div16_by_240.spans, "__idio_c906"),
     0x1c8fe: makeShell(()=>MT.gen[0x1c8fe], 0x1c8fe, div_preamble_c8fe.spans, "__idio_c8fe"),
+    0x1d652: makeShell(()=>MT.gen[0x1d652], 0x1d652, div8_x_by_y_d652.spans, "__idio_d652"),
   });
 const MT=module.exports;

@@ -110,11 +110,33 @@ const record_hdr_preset_f680 = {
   doc: "$049C-$049F=#$30-33 头预置+JSR $FEC4；A=#$80 恒真→$24 变体死支注记。入口=boot $EF1F 1×+带内 $F3F6。",
 };
 
+
+// —— 第一百三十批（2026-12-12）：code island 收编 b13 发射器 + $C003 跳表项 ——
+// $C003：bank14 $C000 跳表剩余项（同胞全证：$C000=record_space_trampoline_c000 热/
+//   $C006=far_jump_bank5_c006/$C00C=far_thunk_c00c）。目标 $D652=math.div8_x_by_y_d652。
+//   38-bin hist=0——动态 far-call 选择器从未选过本槽。
+const far_trampoline_c003 = {
+  name: "far_trampoline_c003",
+  entryPhys: 0x1c003,
+  spans: [[0x1c003, 0x1c006]],
+  doc: "JMP $D652——$C000 跳表项(同胞全证，本项冷，动态槽入口 0 转移)。",
+};
+// $B165：6 字节记录发射器（attract 记录门内 JSR 站）。
+const record_emit_6b_b165 = {
+  name: "record_emit_6b_b165",
+  entryPhys: 0x1b165,
+  spans: [[0x1b165, 0x1b1a5]],
+  doc: "Y=0/2($0649 经 $6A ROR A 位选)；{A=#$20 JSR 已证 $E2E6 空间查→bcs 原地重等}；"
+     + "→$04B1,X 写 6B 记录 #$21,#$71,#$04,#$02,($b1a5..$b1a6),Y，stx $05BC，RTS。"
+     + "入口=attract_record_gate_b127 span 内 JSR $B165@ph$1b147(冷支 0 转移)。",
+};
+
 module.exports = makeDomain("recordbuf",
   [ppu_palette_fill_e214, record_write_stage_e247, record_write_tileset_e296,
    record_abort_rts_e2e5, record_space_check_e2e6,
    record_space_trampoline_c000, boot_scroll_init_c020,
-   recordbuf_drain_f480, record_pump_8x_f5a9, record_hdr_preset_f680],
+   recordbuf_drain_f480, record_pump_8x_f5a9, record_hdr_preset_f680,
+   far_trampoline_c003, record_emit_6b_b165],
   {
     0x1e214: makeShell(()=>R.gen[0x1e214], 0x1e214, ppu_palette_fill_e214.spans, "__idio_e214"),
     0x1e247: makeShell(()=>R.gen[0x1e247], 0x1e247, record_write_stage_e247.spans, "__idio_e247"),
@@ -126,5 +148,7 @@ module.exports = makeDomain("recordbuf",
     0x1f480: makeShell(()=>R.gen[0x1f480], 0x1f480, recordbuf_drain_f480.spans, "__idio_f480"),
     0x1f5a9: makeShell(()=>R.gen[0x1f5a9], 0x1f5a9, record_pump_8x_f5a9.spans, "__idio_f5a9"),
     0x1f680: makeShell(()=>R.gen[0x1f680], 0x1f680, record_hdr_preset_f680.spans, "__idio_f680"),
+    0x1c003: makeShell(()=>R.gen[0x1c003], 0x1c003, far_trampoline_c003.spans, "__idio_c003"),
+    0x1b165: makeShell(()=>R.gen[0x1b165], 0x1b165, record_emit_6b_b165.spans, "__idio_b165"),
   });
 const R=module.exports;

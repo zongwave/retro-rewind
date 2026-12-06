@@ -1299,3 +1299,16 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 下一步队列：①SUSPECT 中 64 code-island 族走例程批转正（b126d boss_meter_arm_bbac 先例：
   逐指令 walk 证真码→扩 span 吸收）；②80 同-bank 硬入口窗逐窗判性（死码变体 vs 可收编例程）；
   ③cold 转 execun 的 poke-tape 工具线（选关跳关带已建 l4/l6/l8，可继续向 Stage9-13 扩）。
+
+## 2026-12-12 b130 例程批入账（判据 483→473）
+- 4 冷码岛收编（b126d 先例：shell 登记 entryPhys+spans+doc，等价性 routine_equiv 黑盒证，无手写 impl）：
+  `far_trampoline_c003`(0x1c003, recordbuf)、`record_emit_6b_b165`(0x1b165, recordbuf)、
+  `div8_x_by_y_d652`(0x1d652, math)、`attract_record_gate_b127`(0x1b127, attract)。
+- 上一会话遗留缺口=attract.js 只写了 const 未注册（routines 数组+shellMap 两处），本会话补齐后全链绿。
+- 划账 10 冷块：svc 1b142/1b159/1b15a + emit 1b165/1b16f/1b171/1b19d + div 1d652/1d662/1d669；
+  冷单核验=12 地址（含 1b127/1c003 头）全部从 /tmp/final_debt_cold.txt 消失，483→473 精确 -10。
+- 闸门 13/13 零失败：routine_equiv 3627 全一致 / span_audit 0 互撞 / cyc=74451263 精确 /
+  五带 + advL2(5.0万帧)+advL3(6.04亿指令)+advL4(6.02亿指令)+wall4 全 XCHECK PASS。
+- 剩余 473 冷块构成（b129 后口径减本批 10）：SUSPECT 252/MICRO 165/BAN 37/DROP 7/避让丢块 12。
+- 下一批队列：①b14 冷码岛续族 $d640/$d90e-$d926/$d907（向上找已证 caller 根）②b13 窗首
+  $b11f-$b126+log$add4-$af86 指针表带静态批（复用 /tmp/v60/b129_audit/ 管线）③TBL-B1A5 小表随批。

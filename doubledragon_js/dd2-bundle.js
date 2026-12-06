@@ -720948,13 +720948,26 @@ const div_preamble_c8fe = {
   doc: "$04=$05=0、X=#9 后落穿已证 div16_by_240——除法前奏。",
 };
 
+
+// —— 第一百三十批（2026-12-12）：$D652 8 位除法（恢复式，$19:A 16 位移位寄存器）——
+// $C000 跳表项 $C003 的目标；见 recordbuf.far_trampoline_c003。38-bin 冷(动态槽未选过)。
+const div8_x_by_y_d652 = {
+  name: "div8_x_by_y_d652",
+  entryPhys: 0x1d652,
+  spans: [[0x1d652, 0x1d679]],
+  doc: "X÷Y：压栈保 $19/$1A→$19=X、$1A=Y；8 次 $19:A 移位寄存器恢复除法(asl 播种首轮，"
+     + "每轮 rol A/CMP $1A/bcc 跳/SBC $1A/rol $19 进商位)；尾 TAX=余数、LDY $19=商、"
+     + "2×PLA 复原、TYA→A=商。入口=唯一静态跳 JMP $D652@ph$1c003(冷跳表槽，0 转移)。Y=0 未定义。",
+};
+
 module.exports = makeDomain("math", [mul8_shift_add, rot24_left_by_y, div16_by_240,
-  div_preamble_c8fe],
+  div_preamble_c8fe, div8_x_by_y_d652],
   {
     0x148dd: makeShell(()=>MT.gen[0x148dd], 0x148dd, mul8_shift_add.spans, "__idio_88dd"),
     0xab12: makeShell(()=>MT.gen[0xab12], 0xab12, rot24_left_by_y.spans, "__idio_ab12"),
     0x1c906: makeShell(()=>MT.gen[0x1c906], 0x1c906, div16_by_240.spans, "__idio_c906"),
     0x1c8fe: makeShell(()=>MT.gen[0x1c8fe], 0x1c8fe, div_preamble_c8fe.spans, "__idio_c8fe"),
+    0x1d652: makeShell(()=>MT.gen[0x1d652], 0x1d652, div8_x_by_y_d652.spans, "__idio_d652"),
   });
 const MT=module.exports;
 
@@ -723320,11 +723333,33 @@ const record_hdr_preset_f680 = {
   doc: "$049C-$049F=#$30-33 头预置+JSR $FEC4；A=#$80 恒真→$24 变体死支注记。入口=boot $EF1F 1×+带内 $F3F6。",
 };
 
+
+// —— 第一百三十批（2026-12-12）：code island 收编 b13 发射器 + $C003 跳表项 ——
+// $C003：bank14 $C000 跳表剩余项（同胞全证：$C000=record_space_trampoline_c000 热/
+//   $C006=far_jump_bank5_c006/$C00C=far_thunk_c00c）。目标 $D652=math.div8_x_by_y_d652。
+//   38-bin hist=0——动态 far-call 选择器从未选过本槽。
+const far_trampoline_c003 = {
+  name: "far_trampoline_c003",
+  entryPhys: 0x1c003,
+  spans: [[0x1c003, 0x1c006]],
+  doc: "JMP $D652——$C000 跳表项(同胞全证，本项冷，动态槽入口 0 转移)。",
+};
+// $B165：6 字节记录发射器（attract 记录门内 JSR 站）。
+const record_emit_6b_b165 = {
+  name: "record_emit_6b_b165",
+  entryPhys: 0x1b165,
+  spans: [[0x1b165, 0x1b1a5]],
+  doc: "Y=0/2($0649 经 $6A ROR A 位选)；{A=#$20 JSR 已证 $E2E6 空间查→bcs 原地重等}；"
+     + "→$04B1,X 写 6B 记录 #$21,#$71,#$04,#$02,($b1a5..$b1a6),Y，stx $05BC，RTS。"
+     + "入口=attract_record_gate_b127 span 内 JSR $B165@ph$1b147(冷支 0 转移)。",
+};
+
 module.exports = makeDomain("recordbuf",
   [ppu_palette_fill_e214, record_write_stage_e247, record_write_tileset_e296,
    record_abort_rts_e2e5, record_space_check_e2e6,
    record_space_trampoline_c000, boot_scroll_init_c020,
-   recordbuf_drain_f480, record_pump_8x_f5a9, record_hdr_preset_f680],
+   recordbuf_drain_f480, record_pump_8x_f5a9, record_hdr_preset_f680,
+   far_trampoline_c003, record_emit_6b_b165],
   {
     0x1e214: makeShell(()=>R.gen[0x1e214], 0x1e214, ppu_palette_fill_e214.spans, "__idio_e214"),
     0x1e247: makeShell(()=>R.gen[0x1e247], 0x1e247, record_write_stage_e247.spans, "__idio_e247"),
@@ -723336,6 +723371,8 @@ module.exports = makeDomain("recordbuf",
     0x1f480: makeShell(()=>R.gen[0x1f480], 0x1f480, recordbuf_drain_f480.spans, "__idio_f480"),
     0x1f5a9: makeShell(()=>R.gen[0x1f5a9], 0x1f5a9, record_pump_8x_f5a9.spans, "__idio_f5a9"),
     0x1f680: makeShell(()=>R.gen[0x1f680], 0x1f680, record_hdr_preset_f680.spans, "__idio_f680"),
+    0x1c003: makeShell(()=>R.gen[0x1c003], 0x1c003, far_trampoline_c003.spans, "__idio_c003"),
+    0x1b165: makeShell(()=>R.gen[0x1b165], 0x1b165, record_emit_6b_b165.spans, "__idio_b165"),
   });
 const R=module.exports;
 
@@ -724145,13 +724182,25 @@ const soft_reset_ff85 = {
   spans: [[0x1ff85, 0x1ff9c], [0x1ffa4, 0x1ffda]],
   doc: "RESET 向量正主：关显示/MMC3 $A000=1/候 3 帧/清 $E7/$E6/$E5/$4016/$2006×32/TXS/$EC-$ED-$00F0 装载→JMP 已证 main_init。span 挖空已证 vsync_wait_3_ff9c。",
 };
+
+// —— 第一百三十批（2026-12-12）：$B127 attract 记录发射服务（b13，$fc==5 冷支）——
+const attract_record_gate_b127 = {
+  name: "attract_record_gate_b127",
+  entryPhys: 0x1b127,
+  spans: [[0x1b127, 0x1b165]],
+  doc: "$0653 哨兵周期服务：==$FF→结束路(A=#$14 JSR 已证 $FC20 far-wrap + $0653=$FF + RTS)；"
+     + "负值跳 init，否则 $0649=0/$064E=#$30/$0653=#$80；DEC $064E BPL→RTS(帧倒计时)；"
+     + "归零→JSR record_emit_6b_b165 + INC $0649 + CPY #$05 BCS→结束路(发射器 Y∈{0,2} 下死支注记) "
+     + "+ $064E=#$02。入口=已证 attract_anim_driver_f1a8 span $1f20a $fc==5 冷支 JSR $B127@ph$1f20c(38-bin 0 转移)。",
+};
+
 module.exports = makeDomain("attract",
   [screen_init_a_f04e, screen_init_b_f093, demo_record_match_f110,
    demo_row_ptr_f14c, attract_anim_driver_f1a8, screen_init_c_dead_f29d,
    attract_stream_init_f2e9, attract_screen_init_ee28, attract_park_loop_ef1f,
    attract_gate_ee07, attract_screenb_ee11, attract_anim_ee17, attract_dead_ee1d,
    attract_text_driver_faaa, pad_idle_wait_fb91, pad_idle_wait3_fb9c,
-   string_char_sel_fc04, soft_reset_ff85],
+   string_char_sel_fc04, soft_reset_ff85, attract_record_gate_b127],
   {
     0x1f04e: makeShell(()=>AT.gen[0x1f04e], 0x1f04e, screen_init_a_f04e.spans, "__idio_f04e"),
     0x1f093: makeShell(()=>AT.gen[0x1f093], 0x1f093, screen_init_b_f093.spans, "__idio_f093"),
@@ -724171,6 +724220,7 @@ module.exports = makeDomain("attract",
     0x1fb9c: makeShell(()=>AT.gen[0x1fb9c], 0x1fb9c, pad_idle_wait3_fb9c.spans, "__idio_fb9c"),
     0x1fc04: makeShell(()=>AT.gen[0x1fc04], 0x1fc04, string_char_sel_fc04.spans, "__idio_fc04"),
     0x1ff85: makeShell(()=>AT.gen[0x1ff85], 0x1ff85, soft_reset_ff85.spans, "__idio_ff85"),
+    0x1b127: makeShell(()=>AT.gen[0x1b127], 0x1b127, attract_record_gate_b127.spans, "__idio_b127"),
   });
 const AT=module.exports;
 
