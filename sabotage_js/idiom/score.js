@@ -272,3 +272,5 @@ const functions = {};
 const gen = {};
 for (const rt of routines) functions[rt.entry] = rt.impl ? makeImpl(rt.entry, rt.impl) : makeShell(rt.entry, rt.spans, gen);
 module.exports = makeDomain("score", routines, functions, gen);
+module.exports.doDrawScoreImpl = doDrawScoreImpl;
+module.exports.jsrPush = jsrPush;

@@ -2,7 +2,7 @@
 
 本文件由 `workshop/tools/gen_routine_doc.js` 从语义模式层注册表生成。
 共 **49** 个命名例程 / 13 个域；地址为 6502 地址，
-其中 **26** 个已用手写语义实现（`JS`），其余为 span 壳（`span`）。
+其中 **27** 个已用手写语义实现（`JS`），其余为 span 壳（`span`）。
 区间为 `[entry, end)`。每个例程都以编译版逐帧差分为验收，20,000 帧 0 mismatch。
 
 | 地址 | 结束 | 域 | 例程 | 实现 | 作用 |
@@ -34,7 +34,7 @@
 | `$5BB8` | `$5BE0` | score | `increase_score` | JS | Add BCD score and redraw the scoreboard (hand-written JS). |
 | `$5BE6` | `$5C12` | score | `reduce_score` | JS | Subtract BCD score, clamp at zero, redraw (hand-written JS). |
 | `$5C12` | `$5C9D` | score | `do_draw_score` | JS | Convert score to four BCD digits and XOR glyphs into the HIRES scoreboard (hand-written JS). |
-| `$5CEC` | `$5DE9` | init | `init_game` | span | Clear entities, ground, playfield and draw the initial score. |
+| `$5CEC` | `$5DE9` | init | `init_game` | JS | Clear entities, ground, playfield and draw the initial score (hand-written JS). |
 | `$5DEA` | `$5E83` | shells | `fire_shell` | span | Allocate a shell, set velocity from gun angle, draw muzzle. |
 | `$5EAC` | `$5FCF` | shells | `update_shells` | span | Move shells, test para/bomb/flier collisions, erase old pixels. |
 | `$5FCF` | `$6018` | shells | `test_bomb_shot` | JS | Test shell against the two falling bombs (hand-written JS). |

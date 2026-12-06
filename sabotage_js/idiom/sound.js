@@ -347,3 +347,4 @@ const functions = {};
 const gen = {};
 for (const rt of routines) functions[rt.entry] = rt.impl ? makeImpl(rt.entry, rt.impl) : makeShell(rt.entry, rt.spans, gen);
 module.exports = makeDomain("sound", routines, functions, gen);
+module.exports.drawGunBaseImpl = drawGunBaseImpl;
