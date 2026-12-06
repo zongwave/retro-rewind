@@ -1144,3 +1144,11 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   不受累（独立位图含大写 span 仍零撞），下批产料方必须修正则后再用其 laneB。
 - hist 双版本口径：Mill 13:20 读旧 L-bin、我 13:4x 快照读 13:34 新 L-bin，两版本 1596 检查
   均全 0——Russell round2（100k/160k/240k 帧）终版落盘后按例行 ledger_hist_scan 复扫即可。
+
+### 队列快照（2026-12-06 14:15）
+- 已推：bcf0b77(触屏静音)→d6bc5e1(b127 划账 552→498)→431cd4e(b128 零提案证据)→7f752fd(sabotage init_game 27/49)。
+- b128=Gauss 判**纯静态通道榨干**（498=b127 负残余，replay 反证过）；剩余判据消化只剩两条腿：
+  ①实战带热化（Russell round3 在跑 l4/l6/l8 长带，round2 l4 100k 已落盘但 final_debt 仍 498=未热化新块）；
+  ②SUSPECT 解冻（80 硬入口/64 island/35 别名/19 形态/16 先验——需 predprobe 运行时取证或邻账缩界，下批做单因缺路窗）。
+- sabotage 支线：27/49；score.js 现导出 doDrawScoreImpl/jsrPush、sound.js 导出 drawGunBaseImpl（跨域内联复用，init_game 先例）。
+- 武器线：round1+round2 实战带 w3watch 复扫中（l4r2 未完），槽写谱=slot6 特效+既有槽状态机，无 item 槽生成；l4r2 绿后即终判入 evidence/weapon_findings_3.md。
