@@ -64,7 +64,7 @@
 | `$628A` | `$6368` | flier | `update_fliers` | span | Move fliers, update bomber counters, emit heli sound. |
 | `$6368` | `$6418` | flier | `erase_draw_flier` | span | XOR-erase old flier bitmap and draw the new one. |
 | `$688A` | `$6923` | flier | `test_flier_shot` | span | Test a shell against flier sprite masks. |
-| `$6928` | `$69D6` | bomb | `try_drop_bomb` | span | Pick a bomber lane and drop a bomb if conditions allow. |
+| `$6928` | `$69D6` | bomb | `try_drop_bomb` | JS | Pick a bomber lane and drop a bomb if conditions allow (hand-written JS). |
 | `$69D6` | `$6A87` | bomb | `update_bombs` | span | Move bombs, erase old sprites, detect ground/gun impact. |
 | `$6A87` | `$6B1D` | bomb | `draw_bomb` | span | XOR draw bomb bitmap and test shell collisions. |
 | `$6B1D` | `$6B2F` | bomb | `bomb_shot_fx` | span | Bomb destruction shrapnel, sound and score. |
@@ -4329,7 +4329,7 @@ TestFlierShot_flier_c_off:
 $6927  00                       .byte $00 ; TestFlierShot_flier_c_off
 
 ; ── $6928  try_drop_bomb  [bomb] ──
-; Pick a bomber lane and drop a bomb if conditions allow.
+; Pick a bomber lane and drop a bomb if conditions allow (hand-written JS).
 
 try_drop_bomb:
 $6928  AD DA 42  LDA $42DA        ; A ← [$42DA]

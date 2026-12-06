@@ -4,8 +4,8 @@
 
 - Repo: `/home/ft/wzong/workspace/src/games`
 - Remote: `git@github.com:zongwave/retro-rewind.git` (`main`)
-- Latest Sabotage commit: `bf50987` — `draw_walking_para` hand-written
-  (15/49).  Working tree now also has `check_button` (16/49) verified
+- Latest Sabotage commit: `7ce715c` — `check_button` hand-written (16/49).
+  Working tree now also has `try_drop_bomb` (17/49) verified
   (20k + five injection bands, 0 mismatch), pending commit.
 - Earlier: `8c0f293` — B6 (47-routine idiom layer, 20k-frame zero-diff).
 - B7 (data extraction) and B8 (browser runtime + playable page) are implemented and verified.
@@ -14,6 +14,21 @@
 - Speaker audio is implemented in the web runtime (cycle-stamped `$C030`
   toggles -> 48 kHz PCM -> WebAudio); `M` mutes.
 - Work is tracked in this file (no update_plan tool in this environment).
+
+## 2026-12-06 try_drop_bomb hand-written (17/49)
+
+- Replaced the `$6928-$69D6` span shell with a hand-written state machine
+  that mirrors every original basic block: early-return gates, free bomb
+  slot scan, flier/lane scan (left/right), overlap check, and bomb record
+  initialisation.
+- Reproduces all `abs,X` dummy reads on writes, `abs,Y` page-cross reads,
+  branch dummy fetches, and the two RTS exits (`$6937`, `$69B5`).
+- Regression:
+  - 20,000-frame fuzz tape, `--compiled --idiom`: **0 mismatch**.
+  - five injection bands, 400 frames each: **0 mismatch**.
+  - `check_idiom_coverage.js` → 49 routines / 49 spans / 96 targets.
+- `docs/ROUTINES.md` and `docs/DISASSEMBLY.md` regenerated; `try_drop_bomb`
+  now shows `JS`.
 
 ## 2026-12-06 check_button hand-written (16/49)
 
