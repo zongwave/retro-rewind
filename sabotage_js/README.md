@@ -31,6 +31,10 @@
 因此网页上的游戏速度与原机设计速度一致。URL 加 `?debug` 可在控制台用
 `window.__sabotage.stats()` 查看已运行帧数与 CPU 周期。
 
+网页层会把最高分写入浏览器 `localStorage`（键 `retro-rewind.sabotage.high-score`），
+刷新页面或按 `R` 重开仍保留。恢复点只在原版 `cold_init` 之后、`warm_init` 之前，
+向 `$42E6/$42E7` 两个 BCD 字节注入已保存值；计分、加分和最高分比较仍由原版逻辑执行。
+
 ## 目录结构
 
 ```
@@ -49,8 +53,9 @@ workshop/
     build_web.js            极简 CommonJS 打包器
   web/
     main.js                 浏览器运行时 + hi-res page1 渲染器
+    highscore.js            最高分 BCD 读写与 localStorage 持久化（浏览器层）
     demo_tape.js            survival 输入带前 1,500 帧（demo 用）
-idiom/                  语义模式层（49 个例程 / 13 个域，11 个手写语义实现）
+idiom/                  语义模式层（49 个例程 / 13 个域，14 个手写语义实现）
 docs/                   可行性报告、内存布局、例程目录、全量反汇编与截图
 ```
 
@@ -91,6 +96,8 @@ docs/                   可行性报告、内存布局、例程目录、全量�
   例程目录见 [docs/ROUTINES.md](docs/ROUTINES.md)。
 - 音频按原机 1-bit 扬声器语义还原：`$C030` 翻转时刻以 CPU 周期记录，网页端生成 48 kHz PCM
   并按同一 1.023 MHz 时钟调度（首次按键/点击后启动，`M` 静音）。
+- 网页层最高分持久化不参与游戏差分：`workshop/tools/test_web_highscore.js` 覆盖 BCD 往返、
+  低分不覆盖、启动恢复与 `R` 复位保留；20k 帧 compiled+idiom 差分仍为 0 mismatch。
 
 ## 版权卫生
 

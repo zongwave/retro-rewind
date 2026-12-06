@@ -9,9 +9,11 @@ const { SabotageMachine } = require("../boards/sabotage/machine.js");
 const PROG = require("../gen/sabotage.prg.gen.js");
 const DATA = require("../gen/sabotage.data.gen.js");
 const DEMO_TAPE = require("./demo_tape.js").frames;
+const HighScore = require("./highscore.js");
 
 const MAIN = 0x40b4;
 const KEYLOOP = 0x4044;
+const WARM_INIT = 0x400e;
 const W = 280;
 const H = 192;
 const CPU_HZ = 1023000;        // Apple II 6502 clock
@@ -207,6 +209,19 @@ function boot() {
     return m.cpu.pc;
   }
 
+  /* Run the original boot/cold-init path, then seed the persisted high score
+   * just before warm_init prints the title screen.  This is a browser-layer
+   * restore only: warm_init still performs the original compare/update. */
+  function bootToTitle() {
+    for (let i = 0; i < 400000; i++) {
+      const pc = m.cpu.pc;
+      if (pc === WARM_INIT || pc === MAIN || pc === KEYLOOP) break;
+      m.step();
+    }
+    if (m.cpu.pc === WARM_INIT) HighScore.restore(m);
+    return runToBoundary();
+  }
+
   function runFrame(limit) {
     const max = limit || 400000;
     for (let i = 0; i < max; i++) {
@@ -230,7 +245,7 @@ function boot() {
 
   if (typeof window !== "undefined" && location.search.indexOf("debug") >= 0) {
     window.__sabotage = {
-      stats: () => ({ frames: frameCount, cycles: m.cpu.accesses, waiting, spkr: m.spkr }),
+      stats: () => ({ frames: frameCount, cycles: m.cpu.accesses, waiting, spkr: m.spkr, highScore: HighScore.read(m) }),
       audio: () => (audio ? { state: audio.ctx.state, gain: audio.gain.gain.value, nextTime: audio.nextTime } : null),
     };
   }
@@ -291,6 +306,7 @@ function boot() {
       render(m, ctx, img);
       if (pc === KEYLOOP) {
         waiting = true;
+        HighScore.save(m);
         clockCycles = m.cpu.accesses;
         status.textContent = "GAME OVER - press any key / click to play again";
       }
@@ -306,9 +322,12 @@ function boot() {
     waiting = false;
     startRequested = false;
     startKeyDown = false;
+    bootToTitle();
+    waiting = m.cpu.pc === KEYLOOP;
+    render(m, ctx, img);
     lastTs = 0;
     clockCycles = m.cpu.accesses;
-    status.textContent = "Press any key / click to start";
+    status.textContent = waiting ? "Press any key / click to start" : "D/F or mouse: aim   SPACE: fire   R: reset";
   }
 
   window.addEventListener("keydown", (e) => {
@@ -359,8 +378,9 @@ function boot() {
     paddle = 0.2 + 0.7 * Math.max(0, Math.min(1, (t.clientX - r.left) / r.width));
   }, { passive: false });
   canvas.addEventListener("touchend", (e) => { e.preventDefault(); fire = false; }, { passive: false });
+  window.addEventListener("pagehide", () => HighScore.save(m));
 
-  runToBoundary();
+  bootToTitle();
   render(m, ctx, img);
   waiting = m.cpu.pc === KEYLOOP;
   if (TAPE_FRAMES > 0 && waiting) {

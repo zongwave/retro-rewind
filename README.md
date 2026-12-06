@@ -59,6 +59,7 @@ ROM 抽出的表，随源码入库。方法论（机器级重建、语义模式�
 - 编译模式把 48 段程序区（6,796 字节）在 RAM 中抹成 `0xFF`，20,000 帧 fuzz 输入带仍与 apple2js 跑原镜像**逐帧 0 mismatch**。
 - 九条定向带并集覆盖 **6,796/6,796 字节（100%）**；49 个命名例程覆盖全部 96 个可调用目标。
 - hi-res page1 XOR 精灵渲染、paddle 瞄准、键盘/鼠标/触屏输入、1-bit 扬声器音效均按原机语义实现。
+- 最高分写入浏览器 `localStorage`，刷新/复位保留；恢复只向原版 `$42E6/$42E7` 注入 BCD 值，计分逻辑不变。
 - 取证/编译/对拍/数据抽取工具链在 [`sabotage_js/workshop/`](sabotage_js/workshop/)；例程目录见 [`sabotage_js/docs/ROUTINES.md`](sabotage_js/docs/ROUTINES.md)。
 
 ### Swashbuckler · Apple II（🚧 待开工）

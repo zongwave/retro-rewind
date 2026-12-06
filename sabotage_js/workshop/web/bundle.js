@@ -16,9 +16,11 @@ const { SabotageMachine } = require(1);
 const PROG = require(3);
 const DATA = require(4);
 const DEMO_TAPE = require(5).frames;
+const HighScore = require(6);
 
 const MAIN = 0x40b4;
 const KEYLOOP = 0x4044;
+const WARM_INIT = 0x400e;
 const W = 280;
 const H = 192;
 const CPU_HZ = 1023000;        // Apple II 6502 clock
@@ -214,6 +216,19 @@ function boot() {
     return m.cpu.pc;
   }
 
+  /* Run the original boot/cold-init path, then seed the persisted high score
+   * just before warm_init prints the title screen.  This is a browser-layer
+   * restore only: warm_init still performs the original compare/update. */
+  function bootToTitle() {
+    for (let i = 0; i < 400000; i++) {
+      const pc = m.cpu.pc;
+      if (pc === WARM_INIT || pc === MAIN || pc === KEYLOOP) break;
+      m.step();
+    }
+    if (m.cpu.pc === WARM_INIT) HighScore.restore(m);
+    return runToBoundary();
+  }
+
   function runFrame(limit) {
     const max = limit || 400000;
     for (let i = 0; i < max; i++) {
@@ -237,7 +252,7 @@ function boot() {
 
   if (typeof window !== "undefined" && location.search.indexOf("debug") >= 0) {
     window.__sabotage = {
-      stats: () => ({ frames: frameCount, cycles: m.cpu.accesses, waiting, spkr: m.spkr }),
+      stats: () => ({ frames: frameCount, cycles: m.cpu.accesses, waiting, spkr: m.spkr, highScore: HighScore.read(m) }),
       audio: () => (audio ? { state: audio.ctx.state, gain: audio.gain.gain.value, nextTime: audio.nextTime } : null),
     };
   }
@@ -298,6 +313,7 @@ function boot() {
       render(m, ctx, img);
       if (pc === KEYLOOP) {
         waiting = true;
+        HighScore.save(m);
         clockCycles = m.cpu.accesses;
         status.textContent = "GAME OVER - press any key / click to play again";
       }
@@ -313,9 +329,12 @@ function boot() {
     waiting = false;
     startRequested = false;
     startKeyDown = false;
+    bootToTitle();
+    waiting = m.cpu.pc === KEYLOOP;
+    render(m, ctx, img);
     lastTs = 0;
     clockCycles = m.cpu.accesses;
-    status.textContent = "Press any key / click to start";
+    status.textContent = waiting ? "Press any key / click to start" : "D/F or mouse: aim   SPACE: fire   R: reset";
   }
 
   window.addEventListener("keydown", (e) => {
@@ -366,8 +385,9 @@ function boot() {
     paddle = 0.2 + 0.7 * Math.max(0, Math.min(1, (t.clientX - r.left) / r.width));
   }, { passive: false });
   canvas.addEventListener("touchend", (e) => { e.preventDefault(); fire = false; }, { passive: false });
+  window.addEventListener("pagehide", () => HighScore.save(m));
 
-  runToBoundary();
+  bootToTitle();
   render(m, ctx, img);
   waiting = m.cpu.pc === KEYLOOP;
   if (TAPE_FRAMES > 0 && waiting) {
@@ -23193,6 +23213,84 @@ const raw = unpack(PACKED);
 const frames = [];
 for (let i = 0; i < raw.length; i += 3) frames.push([(raw[i] | (raw[i + 1] << 8)) / 65535, raw[i + 2] ? 1 : 0]);
 module.exports = { frames };
+
+};
+__mods[6] = function(module, exports, require) {
+"use strict";
+/* Browser-only persistence for Sabotage's 4-digit BCD high score.
+ *
+ * The original game keeps the high score in RAM at $42E6/$42E7 (two BCD
+ * bytes) and updates it in warm_init when a game ends.  This module does not
+ * touch that logic; the web runtime only seeds those two bytes before
+ * warm_init and mirrors the resulting value into localStorage afterwards.
+ */
+
+const KEY = "retro-rewind.sabotage.high-score";
+const LO = 0x42e6;
+const HI = 0x42e7;
+
+function bcdToInt(byte) {
+  return ((byte >> 4) & 0x0f) * 10 + (byte & 0x0f);
+}
+
+function intToBcd(value) {
+  const n = Math.max(0, Math.min(9999, value | 0));
+  return {
+    lo: ((Math.floor(n / 10) % 10) << 4) | (n % 10),
+    hi: ((Math.floor(n / 1000) % 10) << 4) | (Math.floor(n / 100) % 10),
+  };
+}
+
+function read(m) {
+  return bcdToInt(m.ram[HI]) * 100 + bcdToInt(m.ram[LO]);
+}
+
+function write(m, value) {
+  const bcd = intToBcd(value);
+  m.ram[LO] = bcd.lo;
+  m.ram[HI] = bcd.hi;
+}
+
+function getStorage() {
+  try {
+    return typeof localStorage !== "undefined" ? localStorage : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function load(store = getStorage()) {
+  if (!store) return 0;
+  try {
+    const raw = store.getItem(KEY);
+    if (raw === null) return 0;
+    const n = Number(raw);
+    return Number.isInteger(n) && n >= 0 ? Math.min(9999, n) : 0;
+  } catch (_) {
+    return 0;
+  }
+}
+
+function save(m, store = getStorage()) {
+  if (!store) return false;
+  const value = read(m);
+  try {
+    if (value < load(store)) return false;
+    store.setItem(KEY, String(value));
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function restore(m, store = getStorage()) {
+  const value = load(store);
+  if (value <= read(m)) return 0;
+  write(m, value);
+  return value;
+}
+
+module.exports = { KEY, LO, HI, bcdToInt, intToBcd, read, write, load, save, restore };
 
 };
 __req(0);

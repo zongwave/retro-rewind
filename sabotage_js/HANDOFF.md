@@ -13,6 +13,27 @@
   toggles -> 48 kHz PCM -> WebAudio); `M` mutes.
 - Work is tracked in this file (no update_plan tool in this environment).
 
+## 2026-12-06 browser high-score persistence
+
+- Added `workshop/web/highscore.js`: reads/writes the original 4-digit BCD
+  high score at `$42E6/$42E7`, stores it under localStorage key
+  `retro-rewind.sabotage.high-score`, and never lets a lower value overwrite
+  a higher saved value.
+- `workshop/web/main.js` now runs the original boot/cold-init path, stops at
+  `warm_init` (`$400E`), seeds the two high-score bytes from localStorage, then
+  lets the original `warm_init` compare/print.  No scoring or high-score update
+  logic was changed.
+- The score is saved when the game returns to `KEYLOOP` after game over and on
+  `pagehide`; `R` reset re-seeds the saved value before printing the title.
+  `?debug` stats now include `highScore`.
+- Regression: `node workshop/tools/test_web_highscore.js` PASS (BCD round-trip,
+  lower-value guard, restored title page contains `HIGH SCORE:` + `1234`,
+  bundle boot and `R` reset); 1,000-frame compiled+idiom differential 719
+  frames / 0 mismatch; 20,000-frame fuzz tape compiled+idiom **0 mismatch**;
+  idiom coverage still 49 routines / 49 spans / 96 targets.
+- Rebuilt `workshop/web/bundle.js` (7 modules); bumped the page cache tag to
+  `bundle.js?v=5`.
+
 ## 2026-12-05 hand-written semantic routines
 
 - The semantic layer still has 49 routines / 13 domains / 96 callable targets
