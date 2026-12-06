@@ -1122,3 +1122,15 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   会被切出 heat=0 碎 tile（$A0B7-$A0C4 冤案）。定 span/入口前用 **tools/predprobe.js
   <frames> <lo> <hi> [tape]**（包装 cpu.step 记 pc 转移）拿运行时前驱链，才是权威证据。
   同逻辑址多 bank 各一体（dual-dock 孪生），phys 才算数；新申 span 前照旧查 proven 注册表。
+
+### 触屏静音钮修复（2026-12-06，本 commit）
+- 用户实况：手机上静音钮点不动。复现机理（headless CDP 多点触摸实证，blank 页同样中招）：
+  一指按住他处时 Chromium 对第二指的 tap 不投递/错投事件（实测摇杆持指+点钮：
+  pointerup@pad#另一指 id，钮上收不到任何 up/click）；摇杆的 setPointerCapture 还会
+  主动劫持他指 pointerup（log 见 gotpointercapture@pad）。
+- 修法：①摇杆/跳/AB/Start/Select 全去掉 setPointerCapture（触摸 pointer 本锚定初始目标，
+  摇杆 move/up 挪到 window 按 pointerId 过滤，滑出元素外实测仍跟手）；②静音钮三路兜底
+  b@pointerup + b@click + window 捕获 pointerup/touchend 坐标命中自判，lastFire 300ms 去重。
+- 验证矩阵全绿（t5/t11 脚本 /tmp/v60/mute2/，CDP 正确语义=touchEnd 携带被释放点）：
+  摇杆按住点钮×2、跳/B 两指按住点钮×2、首指即点钮、全屏、桌面 click 单次、M 键、摇杆拖出
+  边界仍跟踪+松手复位。旧 E2E 盲区=单指孤立点钮，以后触屏控件 E2E 必须带干扰指。

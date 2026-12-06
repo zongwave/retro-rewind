@@ -131,9 +131,19 @@ window.__dd2boot=function(audioOk){
     function place(){ b.style.right=document.body.classList.contains("fs")?"58px":"8px"; }
     mo.observe(document.body,{attributes:true,attributeFilter:["class"]}); place();
     setInterval(paint,1000); paint();
-    // 触屏即时响应：pointerup 触发，不等合成 click（免双击延迟/双击手势吞点击）
-    b.addEventListener("pointerup",e=>{ e.preventDefault(); if(!AUDIO)return; unlock();
-      AUDIO.setMuted(!AUDIO.muted); paint(); });
+    // 触屏即时响应。浏览器怪癖实测(blank 页同样复现)：另一指按住别处时，
+    // 本钮的 tap 事件会消失或被重定向到公共祖先/别处——单挂 b 上会漏。
+    // 故 window 捕获阶段兜底 + 坐标命中自判；直接命中与兜底可能双发，300ms 去重。
+    let lastFire=0;
+    function fire(e,x,y){
+      if(x!==undefined){ const r=b.getBoundingClientRect();
+        if(x<r.left||x>r.right||y<r.top||y>r.bottom)return; } // 兜底路径：只认落点在钮上的
+      const t=Date.now(); if(t-lastFire<300)return; lastFire=t;
+      e.preventDefault(); if(!AUDIO)return; unlock(); AUDIO.setMuted(!AUDIO.muted); paint(); }
+    b.addEventListener("pointerup",e=>fire(e));
+    b.addEventListener("click",e=>fire(e));
+    addEventListener("pointerup",e=>fire(e,e.clientX,e.clientY),true);
+    addEventListener("touchend",e=>{ const t=e.changedTouches[0]; if(t)fire(e,t.clientX,t.clientY); },true);
     addEventListener("keydown",e=>{ if(e.code==="KeyM"&&AUDIO){ AUDIO.setMuted(!AUDIO.muted); paint(); } });
   })();
   const cv=document.getElementById("c"), ctx=cv.getContext("2d");
@@ -198,21 +208,23 @@ window.__dd2boot=function(audioOk){
       if(b!==padBits){ bits=(bits&~DIR)|b; padBits=b; }
     }
     function padUp(e){ if(e.pointerId===padId){ padId=null; bits&=~DIR; padBits=0; kn.style.transform=''; } }
+    // 不用 setPointerCapture：Chromium 捕获会把其它手指的 pointerup 抢到这里(实测)。
+    // 触摸 pointer 的后续事件本就锚定 pad(初始目标)，move/up 挂 window 按 pointerId 过滤双保险。
     pad.addEventListener("pointerdown",e=>{ if(padId!==null)return;
-      padId=e.pointerId; try{pad.setPointerCapture(e.pointerId);}catch(_){}
+      padId=e.pointerId;
       const rc=pad.getBoundingClientRect(); padCx=rc.left+rc.width/2; padCy=rc.top+rc.height/2;
       padMove(e); e.preventDefault(); });
-    pad.addEventListener("pointermove",e=>{ if(e.pointerId===padId){ padMove(e); e.preventDefault(); } });
-    pad.addEventListener("pointerup",padUp); pad.addEventListener("pointercancel",padUp);
+    addEventListener("pointermove",e=>{ if(e.pointerId===padId){ padMove(e); e.preventDefault(); } });
+    addEventListener("pointerup",padUp); addEventListener("pointercancel",padUp);
     const jb=document.querySelector('[data-btn="JUMP"]');
     jb.addEventListener("pointerdown",e=>{ jumpPtrs.add(e.pointerId); jb.classList.add("on");
-      try{jb.setPointerCapture(e.pointerId);}catch(_){} e.preventDefault(); });
+      e.preventDefault(); }); // 不用 capture：多指下会抢其它手指的 pointerup
     const jbUp=e=>{ jumpPtrs.delete(e.pointerId); if(!jumpPtrs.size) jb.classList.remove("on"); };
     jb.addEventListener("pointerup",jbUp); jb.addEventListener("pointercancel",jbUp);
     for(const [name,bit] of [["A",1],["B",2],["SELECT",4],["START",8]]){
       const el=document.querySelector('[data-btn="'+name+'"]');
       el.addEventListener("pointerdown",e=>{ bits|=bit; el.classList.add("on");
-        try{el.setPointerCapture(e.pointerId);}catch(_){} e.preventDefault(); });
+        e.preventDefault(); }); // 不用 capture：多指下会抢其它手指的 pointerup
       const up=e=>{ bits&=~bit; el.classList.remove("on"); };
       el.addEventListener("pointerup",up); el.addEventListener("pointercancel",up);
     }
