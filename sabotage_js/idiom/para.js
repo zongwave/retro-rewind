@@ -1,5 +1,5 @@
 "use strict";
-const { makeShell, makeImpl, doRts, absYRead, makeDomain } = require("./shell.js");
+const { makeShell, makeImpl, doRts, branch, zpRead, absXRead, absXWrite, absYRead, makeDomain } = require("./shell.js");
 
 
 /* $4D36-$4D4A: push x/y position plus three zero bytes and tail into
@@ -177,6 +177,145 @@ function dropParaImpl(c) {
   if (c.pc === 0x4570) doRts(c, 0x60);      // @Return / no free slot
 }
 
+/* $4CE6-$4D36: scan the five para records for one that overlaps the gun's
+ * column/row window, mark it hit and call explode_para.  Hand-written
+ * semantic version: the scan, window tests and stack save/restore mirror
+ * the original instruction stream. */
+function checkFallHitImpl(c) {
+  c.fetchConst(0x48);                       // pha
+  { c.readConst(c.pc, 0x8A); c.push(c.a); }
+  c.edge();
+  c.fetchConst(0x8A);                       // txa
+  { c.readConst(c.pc, 0x48); c.a = c.x; c.nz(c.a); }
+  c.edge();
+  c.fetchConst(0x48);                       // pha
+  { c.readConst(c.pc, 0xA2); c.push(c.a); }
+  c.edge();
+  c.fetchConst(0xA2);                       // ldx #$00
+  { const v = c.fetchConst(0x00); c.x = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x86);                       // stx $7F
+  { const ea = c.fetchConst(0x7F); c.write(ea, c.x); }
+  c.edge();
+  for (;;) {                                // @Loop_4CED
+    c.fetchConst(0xA6);                     // ldx $7F
+    { const ea = c.fetchConst(0x7F); const v = c.read(ea); c.x = v; c.nz(v); }
+    c.edge();
+    c.fetchConst(0xBD);                     // lda $436D,X
+    { const v = absXRead(c, 0x436D); c.a = v; c.nz(v); }
+    c.edge();
+    c.fetchConst(0x1D);                     // ora $436E,X
+    { const v = absXRead(c, 0x436E); c.a |= v; c.nz(c.a); }
+    c.edge();
+    branch(c, 0xF0, 0x30, c.z === 1, 0xBD); // beq @Next
+    if (c.z !== 1) {
+      c.fetchConst(0xBD);                   // lda $436F,X
+      { const v = absXRead(c, 0x436F); c.a = v; c.nz(v); }
+      c.edge();
+      c.fetchConst(0xC5);                   // cmp $7B
+      { const ea = c.fetchConst(0x7B); const v = c.read(ea); c.cmp(c.a, v); }
+      c.edge();
+      branch(c, 0xD0, 0x29, c.z === 0, 0xE4);   // bne @Next
+      if (c.z === 0) { /* fall through to @Next */ }
+      else {
+        c.fetchConst(0xE4);                 // cpx $78
+        { const ea = c.fetchConst(0x78); const v = c.read(ea); c.cmp(c.x, v); }
+        c.edge();
+        branch(c, 0xF0, 0x25, c.z === 1, 0xA5);   // beq @Next
+        if (c.z !== 1) {
+          c.fetchConst(0xA5);               // lda $7D
+          { const v = zpRead(c, 0x7D); c.a = v; c.nz(v); }
+          c.edge();
+          c.fetchConst(0x18);               // clc
+          { c.readConst(c.pc, 0x69); c.c = 0; }
+          c.edge();
+          c.fetchConst(0x69);               // adc #$09
+          { const v = c.fetchConst(0x09); c.adc(v); }
+          c.edge();
+          c.fetchConst(0xDD);               // cmp $4370,X
+          { const v = absXRead(c, 0x4370); c.cmp(c.a, v); }
+          c.edge();
+          branch(c, 0x90, 0x1B, c.c === 0, 0xBD);   // bcc @Next
+          if (c.c !== 0) {
+            c.fetchConst(0xBD);             // lda $4370,X
+            { const v = absXRead(c, 0x4370); c.a = v; c.nz(v); }
+            c.edge();
+            c.fetchConst(0x18);             // clc
+            { c.readConst(c.pc, 0x69); c.c = 0; }
+            c.edge();
+            c.fetchConst(0x69);             // adc #$04
+            { const v = c.fetchConst(0x04); c.adc(v); }
+            c.edge();
+            c.fetchConst(0xC5);             // cmp $7D
+            { const ea = c.fetchConst(0x7D); const v = c.read(ea); c.cmp(c.a, v); }
+            c.edge();
+            branch(c, 0x90, 0x11, c.c === 0, 0xBD);   // bcc @Next
+            if (c.c !== 0) {
+              c.fetchConst(0xBD);           // lda $436D,X
+              { const v = absXRead(c, 0x436D); c.a = v; c.nz(v); }
+              c.edge();
+              c.fetchConst(0xC9);           // cmp #$FF
+              { const v = c.fetchConst(0xFF); c.cmp(c.a, v); }
+              c.edge();
+              branch(c, 0xF0, 0x0A, c.z === 1, 0xA9);   // beq @Next
+              if (c.z !== 1) {
+                c.fetchConst(0xA9);         // lda #$FF
+                { const v = c.fetchConst(0xFF); c.a = v; c.nz(v); }
+                c.edge();
+                c.fetchConst(0x9D);         // sta $436D,X
+                absXWrite(c, 0x436D, c.a);
+                c.edge();
+                c.fetchConst(0xA9);         // lda #$01
+                { const v = c.fetchConst(0x01); c.a = v; c.nz(v); }
+                c.edge();
+                c.fetchConst(0x20);         // jsr explode_para
+                {
+                  const slo = c.fetchConst(0x36);
+                  c.read(0x100 | c.sp);
+                  const sr = c.pc;
+                  c.push(sr >> 8); c.push(sr & 0xFF);
+                  const shi = c.readConst(c.pc, 0x4D);
+                  c.pc = (shi << 8) | slo;
+                }
+                c.edge();
+                return;
+              }
+            }
+          }
+        }
+      }
+    }
+    c.fetchConst(0xA5);                     // @Next: lda $7F
+    { const v = zpRead(c, 0x7F); c.a = v; c.nz(v); }
+    c.edge();
+    c.fetchConst(0x18);                     // clc
+    { c.readConst(c.pc, 0x69); c.c = 0; }
+    c.edge();
+    c.fetchConst(0x69);                     // adc #$05
+    { const v = c.fetchConst(0x05); c.adc(v); }
+    c.edge();
+    c.fetchConst(0x85);                     // sta $7F
+    { const ea = c.fetchConst(0x7F); c.write(ea, c.a); }
+    c.edge();
+    c.fetchConst(0xC9);                     // cmp #$28
+    { const v = c.fetchConst(0x28); c.cmp(c.a, v); }
+    c.edge();
+    branch(c, 0x90, 0xBB, c.c === 0, 0xA6); // bcc @Loop
+    if (c.c === 0) continue;
+    c.fetchConst(0x68);                     // pla
+    { c.readConst(c.pc, 0xAA); c.read(0x100 | c.sp); c.a = c.pull(); c.nz(c.a); }
+    c.edge();
+    c.fetchConst(0xAA);                     // tax
+    { c.readConst(c.pc, 0x68); c.x = c.a; c.nz(c.x); }
+    c.edge();
+    c.fetchConst(0x68);                     // pla
+    { c.readConst(c.pc, 0x60); c.read(0x100 | c.sp); c.a = c.pull(); c.nz(c.a); }
+    c.edge();
+    doRts(c, 0x60);
+    return;
+  }
+}
+
 const routines = [
   { name: "try_drop_para", entry: 0x441c, spans: [[0x441c, 0x454d]],
     doc: "Scan fliers/lanes and decide whether to spawn a paratrooper." },
@@ -190,8 +329,9 @@ const routines = [
     doc: "Draw a falling paratrooper without a chute." },
   { name: "draw_para_body", entry: 0x4c32, spans: [[0x4c32, 0x4ce6]],
     doc: "Draw chute/body and test the four body quadrants." },
-  { name: "check_fall_hit", entry: 0x4ce6, spans: [[0x4ce6, 0x4d36]],
-    doc: "Collision test for a falling para against the gun/ground." },
+
+  { name: "check_fall_hit", entry: 0x4ce6, spans: [[0x4ce6, 0x4d36]], impl: checkFallHitImpl,
+    doc: "Collision test for a falling para against the gun/ground (hand-written JS)." },
   { name: "explode_para", entry: 0x4d36, spans: [[0x4d36, 0x4d4a]], impl: explodeParaImpl,
     doc: "Turn a hit para into shrapnel and score (hand-written JS)." },
 ];

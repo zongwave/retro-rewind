@@ -4,9 +4,9 @@
 
 - Repo: `/home/ft/wzong/workspace/src/games`
 - Remote: `git@github.com:zongwave/retro-rewind.git` (`main`)
-- Latest Sabotage commit: `7ce715c` — `check_button` hand-written (16/49).
-  Working tree now also has `try_drop_bomb` (17/49) verified
-  (20k + five injection bands, 0 mismatch), pending commit.
+- Latest Sabotage commit: `3534963` — `try_drop_bomb` hand-written (17/49).
+  Working tree now also has `test_bomb_shot` and `check_fall_hit` (19/49)
+  verified (20k + five injection bands, 0 mismatch), pending commit.
 - Earlier: `8c0f293` — B6 (47-routine idiom layer, 20k-frame zero-diff).
 - B7 (data extraction) and B8 (browser runtime + playable page) are implemented and verified.
 - B9 docs/screenshots: `README.md`, `docs/gameplay.png`, root
@@ -14,6 +14,22 @@
 - Speaker audio is implemented in the web runtime (cycle-stamped `$C030`
   toggles -> 48 kHz PCM -> WebAudio); `M` mutes.
 - Work is tracked in this file (no update_plan tool in this environment).
+
+## 2026-12-06 test_bomb_shot + check_fall_hit hand-written (19/49)
+
+- `test_bomb_shot` (`$5FCF-$6018`): hand-written scan of both bomb slots,
+  shell pixel/byte projection, sprite-mask test, and the clash path that
+  clears the bomb and emulates `JSR bomb_shot_fx`.
+- `check_fall_hit` (`$4CE6-$4D36`): hand-written five-record para scan with
+  the gun column/row window tests, `$FF` status write, and emulated
+  `JSR explode_para`; the no-hit path restores A/X from the stack and RTSes.
+- Both reproduce branch dummy fetches, `abs,X` dummy reads on writes, and
+  the original stack accesses.
+- Regression:
+  - 20,000-frame fuzz tape, `--compiled --idiom`: **0 mismatch**.
+  - five injection bands, 400 frames each: **0 mismatch**.
+  - `check_idiom_coverage.js` → 49 routines / 49 spans / 96 targets.
+- `docs/ROUTINES.md` and `docs/DISASSEMBLY.md` regenerated.
 
 ## 2026-12-06 try_drop_bomb hand-written (17/49)
 

@@ -43,7 +43,7 @@
 | `$4BC3` | `$4BCB` | para | `delay_168` | JS | Short busy-wait used around para drawing (hand-written JS). |
 | `$4BCB` | `$4C32` | para | `draw_para_no_chute` | span | Draw a falling paratrooper without a chute. |
 | `$4C32` | `$4CE6` | para | `draw_para_body` | span | Draw chute/body and test the four body quadrants. |
-| `$4CE6` | `$4D36` | para | `check_fall_hit` | span | Collision test for a falling para against the gun/ground. |
+| `$4CE6` | `$4D36` | para | `check_fall_hit` | JS | Collision test for a falling para against the gun/ground (hand-written JS). |
 | `$4D36` | `$4D4A` | para | `explode_para` | JS | Turn a hit para into shrapnel and score (hand-written JS). |
 | `$510E` | `$526C` | shrapnel | `add_shrapnel` | span | Allocate shrapnel fragments with velocity/color from a type. |
 | `$52EE` | `$5420` | shrapnel | `update_shrapnel` | span | Move/erase shrapnel, test ground and entity collisions. |
@@ -58,7 +58,7 @@
 | `$5CEC` | `$5DE9` | init | `init_game` | span | Clear entities, ground, playfield and draw the initial score. |
 | `$5DEA` | `$5E83` | shells | `fire_shell` | span | Allocate a shell, set velocity from gun angle, draw muzzle. |
 | `$5EAC` | `$5FCF` | shells | `update_shells` | span | Move shells, test para/bomb/flier collisions, erase old pixels. |
-| `$5FCF` | `$6018` | shells | `test_bomb_shot` | span | Test shell against the two falling bombs. |
+| `$5FCF` | `$6018` | shells | `test_bomb_shot` | JS | Test shell against the two falling bombs (hand-written JS). |
 | `$6018` | `$60AD` | shells | `test_para_shot` | span | Test shell against para body masks and award score. |
 | `$619A` | `$6277` | flier | `try_create_flier` | span | Spawn a helicopter/bomber in a free flier slot. |
 | `$628A` | `$6368` | flier | `update_fliers` | span | Move fliers, update bomber counters, emit heli sound. |
@@ -1637,7 +1637,7 @@ $4CE3  91 76     STA ($76),Y      ; [($76)+Y] ← A
 $4CE5  60        RTS              ; 返回
 
 ; ── $4CE6  check_fall_hit  [para] ──
-; Collision test for a falling para against the gun/ground.
+; Collision test for a falling para against the gun/ground (hand-written JS).
 
 check_fall_hit:
 $4CE6  48        PHA              ; 压栈 A
@@ -3549,7 +3549,7 @@ UpdateShells_Return:
 $5FCE  60        RTS              ; 返回
 
 ; ── $5FCF  test_bomb_shot  [shells] ──
-; Test shell against the two falling bombs.
+; Test shell against the two falling bombs (hand-written JS).
 
 test_bomb_shot:
 $5FCF  A2 00     LDX #$00         ; X ← #$00
