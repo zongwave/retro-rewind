@@ -1,5 +1,227 @@
 "use strict";
-const { makeShell, makeDomain } = require("./shell.js");
+const { makeShell, makeImpl, doRts, branch, absRead, absWrite, absXRead, absXWrite,
+        zpRead, zpWrite, zpInc, absYRead, indYRead, makeDomain } = require("./shell.js");
+const { jsrPush } = require("./score.js");
+const shrapnel = require("./shrapnel.js");
+const score = require("./score.js");
+
+/* $688A-$6922: scan the four flier records, project the shell into the old
+ * flier bitmap, test the sprite mask, and on a hit clear the status, push the
+ * six add_shrapnel arguments, set the explosion sound and add score.
+ * Hand-written semantic version. */
+function testFlierShotImpl(c) {
+  c.fetchConst(0x8D);                       // sta flier_c_pixel
+  absWrite(c, 0x6923, c.a);
+  c.edge();
+  c.fetchConst(0x8E);                       // stx flier_c_x_hi
+  absWrite(c, 0x6924, c.x);
+  c.edge();
+  c.fetchConst(0x8C);                       // sty flier_c_y
+  absWrite(c, 0x6925, c.y);
+  c.edge();
+  c.fetchConst(0xA2);                       // ldx #$00
+  { const v = c.fetchConst(0x00); c.x = v; c.nz(v); }
+  c.edge();
+
+  for (;;) {
+    c.fetchConst(0x8E);                     // stx flier_c_idx
+    absWrite(c, 0x6926, c.x);
+    c.edge();
+    c.fetchConst(0xBD);                     // lda flier_type,X
+    { const v = absXRead(c, 0x4345); c.a = v; c.nz(v); }
+    c.edge();
+    branch(c, 0xF0, 0x4F, c.z === 1, 0xBD); // beq Next
+    if (c.z === 1) { if (!testFlierShotNext(c)) return; continue; }
+    c.fetchConst(0xBD);                     // lda flier_status,X
+    { const v = absXRead(c, 0x4349); c.a = v; c.nz(v); }
+    c.edge();
+    branch(c, 0xF0, 0x4A, c.z === 1, 0x38); // beq Next
+    if (c.z === 1) { if (!testFlierShotNext(c)) return; continue; }
+    c.fetchConst(0x38);                     // sec
+    { c.readConst(c.pc, 0xAD); c.c = 1; }
+    c.edge();
+    c.fetchConst(0xAD);                     // lda flier_c_x_hi
+    { const v = absRead(c, 0x6924); c.a = v; c.nz(v); }
+    c.edge();
+    c.fetchConst(0xFD);                     // sbc flier_old_x_hi,X
+    { const v = absXRead(c, 0x4347); c.sbc(v); }
+    c.edge();
+    c.fetchConst(0xC9);                     // cmp #$04
+    { const v = c.fetchConst(0x04); c.cmp(c.a, v); }
+    c.edge();
+    branch(c, 0xB0, 0x3F, c.c === 1, 0xA8); // bcs Next
+    if (c.c === 1) { if (!testFlierShotNext(c)) return; continue; }
+    c.fetchConst(0xA8);                     // tay
+    { c.readConst(c.pc, 0x38); c.y = c.a; c.nz(c.y); }
+    c.edge();
+    c.fetchConst(0x38);                     // sec
+    { c.readConst(c.pc, 0xAD); c.c = 1; }
+    c.edge();
+    c.fetchConst(0xAD);                     // lda flier_c_y
+    { const v = absRead(c, 0x6925); c.a = v; c.nz(v); }
+    c.edge();
+    c.fetchConst(0xFD);                     // sbc flier_old_y,X
+    { const v = absXRead(c, 0x4346); c.sbc(v); }
+    c.edge();
+    c.fetchConst(0xC9);                     // cmp #$0A
+    { const v = c.fetchConst(0x0A); c.cmp(c.a, v); }
+    c.edge();
+    branch(c, 0xB0, 0x33, c.c === 1, 0x0A); // bcs Next
+    if (c.c === 1) { if (!testFlierShotNext(c)) return; continue; }
+    c.fetchConst(0x0A);                     // asl A
+    { c.readConst(c.pc, 0x0A); c.a = c.asl(c.a); }
+    c.edge();
+    c.fetchConst(0x0A);                     // asl A
+    { c.readConst(c.pc, 0x84); c.a = c.asl(c.a); }
+    c.edge();
+    c.fetchConst(0x84);                     // sty $74
+    zpWrite(c, 0x74, c.y);
+    c.edge();
+    c.fetchConst(0x65);                     // adc $74
+    { const v = zpRead(c, 0x74); c.adc(v); }
+    c.edge();
+    c.fetchConst(0x8D);                     // sta flier_c_off
+    absWrite(c, 0x6927, c.a);
+    c.edge();
+    c.fetchConst(0xBC);                     // ldy flier_old_x_lo,X
+    { const v = absXRead(c, 0x4348); c.y = v; c.nz(v); }
+    c.edge();
+    c.fetchConst(0xB9);                     // lda flier_bmp_off,Y
+    { const v = absYRead(c, 0x6418); c.a = v; c.nz(v); }
+    c.edge();
+    c.fetchConst(0xBC);                     // ldy flier_type,X
+    { const v = absXRead(c, 0x4345); c.y = v; c.nz(v); }
+    c.edge();
+    c.fetchConst(0x18);                     // clc
+    { c.readConst(c.pc, 0x79); c.c = 0; }
+    c.edge();
+    c.fetchConst(0x79);                     // adc flier_addrs,Y
+    { const v = absYRead(c, 0x641F); c.adc(v); }
+    c.edge();
+    c.fetchConst(0x85);                     // sta $74
+    zpWrite(c, 0x74, c.a);
+    c.edge();
+    c.fetchConst(0xB9);                     // lda flier_addrs+1,Y
+    { const v = absYRead(c, 0x6420); c.a = v; c.nz(v); }
+    c.edge();
+    c.fetchConst(0x85);                     // sta $75
+    zpWrite(c, 0x75, c.a);
+    c.edge();
+    branch(c, 0x90, 0x02, c.c === 0, 0xE6); // bcc NoInc
+    if (c.c !== 0) {
+      c.fetchConst(0xE6);                   // inc $75
+      zpInc(c, 0x75);
+      c.edge();
+    }
+    c.fetchConst(0xAC);                     // ldy flier_c_off
+    { const v = absRead(c, 0x6927); c.y = v; c.nz(v); }
+    c.edge();
+    c.fetchConst(0xB1);                     // lda ($74),Y
+    { const v = indYRead(c, 0x74); c.a = v; c.nz(v); }
+    c.edge();
+    c.fetchConst(0x2D);                     // and flier_c_pixel
+    { const v = absRead(c, 0x6923); c.a &= v; c.nz(c.a); }
+    c.edge();
+    branch(c, 0xF0, 0x08, c.z === 1, 0xA9); // beq Next
+    if (c.z === 1) { if (!testFlierShotNext(c)) return; continue; }
+    c.fetchConst(0xA9);                     // lda #$00
+    { const v = c.fetchConst(0x00); c.a = v; c.nz(v); }
+    c.edge();
+    c.fetchConst(0x9D);                     // sta flier_status,X
+    absXWrite(c, 0x4349, c.a);
+    c.edge();
+    c.fetchConst(0x4C);                     // jmp FlierHit
+    { c.fetchConst(0xF8); c.fetchConst(0x68); c.pc = 0x68F8; }
+    c.edge();
+    break;
+  }
+
+  c.fetchConst(0xA9);                       // lda #$02
+  { const v = c.fetchConst(0x02); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x48);                       // pha
+  { c.readConst(c.pc, 0xBD); c.push(c.a); }
+  c.edge();
+  c.fetchConst(0xBD);                       // lda flier_old_x_hi,X
+  { const v = absXRead(c, 0x4347); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x48);                       // pha
+  { c.readConst(c.pc, 0xBD); c.push(c.a); }
+  c.edge();
+  c.fetchConst(0xBD);                       // lda flier_old_x_lo,X
+  { const v = absXRead(c, 0x4348); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x48);                       // pha
+  { c.readConst(c.pc, 0xBD); c.push(c.a); }
+  c.edge();
+  c.fetchConst(0xBD);                       // lda flier_old_y,X
+  { const v = absXRead(c, 0x4346); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x48);                       // pha
+  { c.readConst(c.pc, 0xBD); c.push(c.a); }
+  c.edge();
+  c.fetchConst(0xBD);                       // lda flier_x_vel,X
+  { const v = absXRead(c, 0x434D); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x48);                       // pha
+  { c.readConst(c.pc, 0xBD); c.push(c.a); }
+  c.edge();
+  c.fetchConst(0xBD);                       // lda flier_y_vel,X
+  { const v = absXRead(c, 0x434E); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x48);                       // pha
+  { c.readConst(c.pc, 0x20); c.push(c.a); }
+  c.edge();
+  jsrPush(c, 0x0E, 0x51);                   // jsr add_shrapnel
+  shrapnel.functions[0x510e](c);            // span shell; RTS leaves pc=$6912
+  if (c.pc !== 0x6912) return;
+  c.fetchConst(0xA9);                       // lda #$08
+  { const v = c.fetchConst(0x08); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x8D);                       // sta sound_event_num
+  absWrite(c, 0x6CD5, c.a);
+  c.edge();
+  c.fetchConst(0xA9);                       // lda #$05
+  { const v = c.fetchConst(0x05); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0xA2);                       // ldx #$00
+  { const v = c.fetchConst(0x00); c.x = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x8E);                       // stx sound_event_ctr
+  absWrite(c, 0x6CD6, c.x);
+  c.edge();
+  jsrPush(c, 0xB8, 0x5B);                   // jsr increase_score
+  score.functions[0x5bb8](c);               // RTS leaves pc=$6921
+  if (c.pc !== 0x6921) return;
+  c.fetchConst(0x18);                       // clc
+  { c.readConst(c.pc, 0x60); c.c = 0; }
+  c.edge();
+  doRts(c, 0x60);                           // rts
+}
+
+/* $68EC-$68F7: advance to the next flier record or return.  Shared by every
+ * miss path in test_flier_shot. */
+function testFlierShotNext(c) {
+  c.fetchConst(0xAD);                       // lda flier_c_idx
+  { const v = absRead(c, 0x6926); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x18);                       // clc
+  { c.readConst(c.pc, 0x69); c.c = 0; }
+  c.edge();
+  c.fetchConst(0x69);                       // adc #$0A
+  { const v = c.fetchConst(0x0A); c.adc(v); }
+  c.edge();
+  c.fetchConst(0xAA);                       // tax
+  { c.readConst(c.pc, 0xC9); c.x = c.a; c.nz(c.x); }
+  c.edge();
+  c.fetchConst(0xC9);                       // cmp #$28
+  { const v = c.fetchConst(0x28); c.cmp(c.a, v); }
+  c.edge();
+  branch(c, 0x90, 0x9E, c.c === 0, 0x60);   // bcc Loop
+  if (c.c === 0) return true;               // caller's for(;;) continues
+  doRts(c, 0x60);                           // rts
+  return false;
+}
 
 const routines = [
   { name: "try_create_flier", entry: 0x619a, spans: [[0x619a, 0x6277]],
@@ -8,11 +230,11 @@ const routines = [
     doc: "Move fliers, update bomber counters, emit heli sound." },
   { name: "erase_draw_flier", entry: 0x6368, spans: [[0x6368, 0x6418]],
     doc: "XOR-erase old flier bitmap and draw the new one." },
-  { name: "test_flier_shot", entry: 0x688a, spans: [[0x688a, 0x6923]],
-    doc: "Test a shell against flier sprite masks." },
+  { name: "test_flier_shot", entry: 0x688a, spans: [[0x688a, 0x6923]], impl: testFlierShotImpl,
+    doc: "Test a shell against flier sprite masks (hand-written JS)." },
 ];
 
 const functions = {};
 const gen = {};
-for (const rt of routines) functions[rt.entry] = makeShell(rt.entry, rt.spans, gen);
+for (const rt of routines) functions[rt.entry] = rt.impl ? makeImpl(rt.entry, rt.impl) : makeShell(rt.entry, rt.spans, gen);
 module.exports = makeDomain("flier", routines, functions, gen);
