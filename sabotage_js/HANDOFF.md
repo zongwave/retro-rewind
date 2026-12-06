@@ -5,8 +5,9 @@
 - Repo: `/home/ft/wzong/workspace/src/games`
 - Remote: `git@github.com:zongwave/retro-rewind.git` (`main`)
 - Latest Sabotage commit: `3b49e55` — browser high-score persistence
-  (`localStorage`, refresh/reset safe); previous `57db863` page CSS fix;
-  `do_draw_score` hand-written (14/49), 20k-frame zero-diff.
+  (`localStorage`, refresh/reset safe).  Working tree also contains the
+  `draw_walking_para` hand-written routine (15/49), verified but not yet
+  committed at the time of this note.
 - Earlier: `8c0f293` — B6 (47-routine idiom layer, 20k-frame zero-diff).
 - B7 (data extraction) and B8 (browser runtime + playable page) are implemented and verified.
 - B9 docs/screenshots: `README.md`, `docs/gameplay.png`, root
@@ -14,6 +15,27 @@
 - Speaker audio is implemented in the web runtime (cycle-stamped `$C030`
   toggles -> 48 kHz PCM -> WebAudio); `M` mutes.
 - Work is tracked in this file (no update_plan tool in this environment).
+
+## 2026-12-06 draw_walking_para hand-written (15/49)
+
+- Replaced the `$5A6B-$5B26` span shell with a hand-written JS routine:
+  copies the 12-byte walking-trooper frame selected by `parwalk_x_lo` into
+  `$5B58`, then XORs six 2-byte rows into HIRES page 1.
+- Reproduces the original bus choreography: `STA abs,Y` dummy read, `(zp),Y`
+  page-cross reads, `STA (zp),Y` always-dummy read, and the final row's
+  fall-through to `RTS` (only the first five rows execute `DEY`).
+- First implementation was 2 cycles too long per call because it executed a
+  sixth trailing `DEY`; fixed and re-verified.  With two calls per frame this
+  was the observed +4 cycles/frame drift starting at frame 1637.
+- Regression:
+  - `node workshop/tools/check_idiom_coverage.js` → 49 routines / 49 spans /
+    96 targets.
+  - 20,000-frame fuzz tape, `--compiled --idiom`: **0 mismatch**.
+  - five injection bands (`hardland`, `bombhit`, `sabotage`,
+    `sabotage_jumpdown`, `flier`), 400 frames each, `--compiled --idiom`:
+    **0 mismatch**.
+  - `node workshop/tools/test_web_highscore.js` → PASS.
+- `docs/ROUTINES.md` regenerated; `draw_walking_para` now shows `JS`.
 
 ## 2026-12-06 browser high-score persistence
 

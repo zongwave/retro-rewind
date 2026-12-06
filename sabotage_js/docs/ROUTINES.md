@@ -2,7 +2,7 @@
 
 本文件由 `workshop/tools/gen_routine_doc.js` 从语义模式层注册表生成。
 共 **49** 个命名例程 / 13 个域；地址为 6502 地址，
-其中 **14** 个已用手写语义实现（`JS`），其余为 span 壳（`span`）。
+其中 **15** 个已用手写语义实现（`JS`），其余为 span 壳（`span`）。
 区间为 `[entry, end)`。每个例程都以编译版逐帧差分为验收，20,000 帧 0 mismatch。
 
 | 地址 | 结束 | 域 | 例程 | 实现 | 作用 |
@@ -30,7 +30,7 @@
 | `$5491` | `$5552` | shrapnel | `test_shrp_hit_para` | span | Test shrapnel against parachute/body masks. |
 | `$5552` | `$5646` | shrapnel | `test_shrp_hit_flier` | span | Test shrapnel against helicopter/bomber sprite masks. |
 | `$58F8` | `$5A6B` | sabotage | `check_sabotage` | span | Detect breached ground and walk a saboteur toward the gun. |
-| `$5A6B` | `$5B26` | sabotage | `draw_walking_para` | span | XOR draw the walking trooper animation frames. |
+| `$5A6B` | `$5B26` | sabotage | `draw_walking_para` | JS | XOR draw the walking trooper animation frames (hand-written JS). |
 | `$5BB8` | `$5BE0` | score | `increase_score` | span | Add BCD score and redraw the scoreboard. |
 | `$5BE6` | `$5C12` | score | `reduce_score` | span | Subtract BCD score, clamp at zero, redraw. |
 | `$5C12` | `$5C9D` | score | `do_draw_score` | JS | Convert score to four BCD digits and XOR glyphs into the HIRES scoreboard (hand-written JS). |
