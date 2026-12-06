@@ -1010,7 +1010,7 @@
 #   STATIC-DATA POOL966    TBL      win$b966 50B       型流字节池 [TB942 解引用 ($29),$046A,x(behav_typestream_load)；划块 0x13966/6f/77/80/92]
 #   STATIC-DATA TB998      TBL      win$b998 36B 18W   向量组指针 [读 $B55E(pair_measure_setup)→$2D/$2E；划块 0x13999]
 #   STATIC-DATA VG9BC      TBL      win$b9bc 970B      向量组解引用区 [$B9BC-$BD5C；($29),X 读 $B583(pair_measure_setup)；划块 0x139bc/0x13c5c]
-#   STATIC-DATA PR5C       TBL      win$bd5c 362B      向量字表14W+记录池 [$BD5C-$BD77 表体+[$BD86,$BEC6) 池 [读 $B496/$B49B(pair_relay_tail_b478) 索引 $0422*2，解引用 $B4A5/$B4B7-$B4CB；划 16 块，$BE4E 三十一批已划]
+#   STATIC-DATA PR5C       TBL      phys$13d5c win$bd5c 362B      向量字表14W+记录池 [$BD5C-$BD77 表体+[$BD86,$BEC6) 池 [读 $B496/$B49B(pair_relay_tail_b478) 索引 $0422*2，解引用 $B4A5/$B4B7-$B4CB；划 16 块，$BE4E 三十一批已划] [b126e 勘正: 补 phys$——winany 别名实证(L93F2 行)PR5C 随 pair_relay_tail_b478 读点@phys$13478=b9 ⇒ win$A000 窗真槽 b9, phys=0x12000+off 唯一可导; 表体段[$BD5C,$BD86)+池段[$BD86,$BEC6) 同槽; 池内 TBL-13DF0/LBE4E/TBL-13E84/13EB6 四行 phys 已账字节不双计(Set 并集无害)
 #   STATIC-DATA TBFB5      TBL      win$bfb5 28B 14W   指针+记录区 $BFD1-$BFF9 [读 $BF48/$BF4D(prop_anchor_setup) 索引 $0422*2；blocks.json 该段无块]
 # ---- 五十六批 PROVEN（bank4 缝区 phys$127a7-$1292f + $A97E 跳表：行为派发族 8 例程 + 跳表 2 段，划 36 块/194 指令）----
 #   入口=已证 pair_flag_sink_a797 尾 $A7A4 bpl→$A7A7(正径)；已证 gate11_ladder_dispatch_a92f $A935 尾
