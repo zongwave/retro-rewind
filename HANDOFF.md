@@ -1195,3 +1195,13 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   try_drop_para、test_shrp_hit_flier 余下 test_flier_shot 已完 → test_shrp… 已完，剩
   try_create_flier/erase_draw_flier/check_sabotage/late_entry/do_updates/warm_init_key_loop。
 - Russell(l6/l8 xcheck 排队)/Faraday(b129 产料)仍在途（wait 无终态）。
+
+### 队列快照（2026-12-06 15:40）
+- 触屏静音三报终案：事件触发点改 **pointerdown 即切**（ffc5177）。up/click 路线真机可被
+  touchCancel 整体吞掉（第二指/手势消歧），headless 不生成 cancel 故旧矩阵漏判；新增 t12
+  (press→cancel / cancel 后重 tap / 长按 1.2s) + 回归 t1/t2/t3/t5/t6/t7/t8/t10/t11 全绿。
+  双跳坑：window 捕获 up 清 downSeen → 目标钮 up 误判未见过 down，长按双跳；downSeen 只由落指覆盖。
+  页内 build 戳 console.log("dd2 build 2026-12-06c")。用户侧若仍复现=旧缓存页，强刷一次即可
+  （no-cache 头 e049241 只能保护此后的新拉取）。
+- sabotage 33/49（14de0c2/8f64086/244ea20/cc2a192）；剩 16 span 见 15:25 节。
+- flier.js 外部半成品 erase_draw_flier 已救档 /tmp/v60/rescue_flier_erase_150944.js（未收编）。
