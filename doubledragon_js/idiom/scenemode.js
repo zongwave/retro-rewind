@@ -289,6 +289,20 @@ const pace_sched_tail_bb4f = {
        "[18bc8,18be6) 内 JSR 站 $8BD3→$BB4F(ev2 边界校验)；共享尾 $BC0D 站亦落本族。cold。",
 };
 
+const boss_meter_arm_bbac = {
+  name: "boss_meter_arm_bbac",
+  entryPhys: 0x1bbac,
+  spans: [[0x1bbac, 0x1bbf2]],
+  doc: "boss 计量挂位分派(JSR 体，boss_meter_8c5b 未证 JSR $BBAC 被调体，b126c §5 移交)：" +
+       "压 Y/X 现场；门 $0422==$05 且 $d1>=$03(否则 $1bc08 清 $039b 走尾)；$0435==0→" +
+       "LDA #$80 后 bne 恒取直落挂位臂(跳计数阈)、!=0→Y=($0435==1?$2F:$29)；STY $19；" +
+       "INC $039b，<$19→尾；到限 X=表 $BC10($04a5&3 索引，表在已证 bbf2 span)→自 X 扫 " +
+       "$3c,x(x<7)：bit7 清→落已证 scene_mode5_service_bbf2 $1bbf2 挂位臂($3c|=#$82/" +
+       "$bf,x=#$13/$43,x=#$73 后 $1bc08)；bit7 置且 $43,x==$7f→同臂覆写；否则 x++ 续扫。" +
+       "尾 $1bc08 $039b=0 + 共享尾 $1bc0d JMP 已证 $BCC9。入口=boss_meter_8c5b span " +
+       "[18c5b,18ce4) 内 JSR $BBAC 站(ev2 边界校验)；岛冷块 6($1bbac/$1bbb7/$1bbbd/" +
+       "$1bbca/$1bbd2/$1bbe8)随 span 转正；前 8B 表 $BBA4(pace_sched_tail 读)不含。cold。",
+};
 const scene_mode3_service_b37f = {
   name: "scene_mode3_service_b37f",
   entryPhys: 0x1b37f,
@@ -516,7 +530,7 @@ module.exports = makeDomain("scenemode",
    scenestream_walk_a0e8, stream_quad_range_test_a1a3, stepseq_advance_a1f9, stepseq_clamp_a20f,
    scene_mode8a_service_b1be, scene_mode9_service_b266, scene_modee_service_b8fd, scene_alarm_arms_bars_b915,
    scene_mode3_service_b37f, scene_mode6_service_b5b9, scene_mode7_service_b7ff, scene_svc_countdown_b99d,
-   pace_phase_gate_ac22, pace_sched_ac4e, scene_mode5_service_bbf2, pace_sched_tail_bb4f,
+   pace_phase_gate_ac22, pace_sched_ac4e, scene_mode5_service_bbf2, pace_sched_tail_bb4f, boss_meter_arm_bbac,
    scene_mode9_service_bd9a, scene_mode6_door_be12,
    pause_door_bcda, pause_latch_bd1b, spawn_timer_arm_bd92,
    mode_flag_service_f367, dual_flag_flip_f39b, scene_init_seq_f3df, main_init_ed0d,
@@ -558,6 +572,7 @@ module.exports = makeDomain("scenemode",
     0x1b99d: makeShell(()=>SM.gen[0x1b99d], 0x1b99d, scene_svc_countdown_b99d.spans, "__idio_1b99d"),
     0x1ac22: makeShell(()=>SM.gen[0x1ac22], 0x1ac22, pace_phase_gate_ac22.spans, "__idio_1ac22"),
     0x1ac4e: makeShell(()=>SM.gen[0x1ac4e], 0x1ac4e, pace_sched_ac4e.spans, "__idio_1ac4e"),
+    0x1bbac: makeShell(()=>SM.gen[0x1bbac], 0x1bbac, boss_meter_arm_bbac.spans, "__idio_1bbac"),
     0x1bbf2: makeShell(()=>SM.gen[0x1bbf2], 0x1bbf2, scene_mode5_service_bbf2.spans, "__idio_1bbf2"),
     0x1bb4f: makeShell(()=>SM.gen[0x1bb4f], 0x1bb4f, pace_sched_tail_bb4f.spans, "__idio_1bb4f"),
     0x1bd9a: makeShell(()=>SM.gen[0x1bd9a], 0x1bd9a, scene_mode9_service_bd9a.spans, "__idio_1bd9a"),

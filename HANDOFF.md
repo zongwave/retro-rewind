@@ -315,6 +315,10 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
   假性残余。判据链：596(档,旧正则)→593(现正则复算)→590(b126b 勘正)→**575**(车道 3)。
   b9 $BD5D∈PR5C 沿"随…=b9"别名注可再导 1 块（跨行注解析脆弱，暂缓）；$8F84 沿 b123 DROP。
 
+### b126d 例程批（2026-12-06，等链绿提交）
+- $1BBAC code island 转正 boss_meter_arm_bbac（scenemode，span [1bbac,1bbf2)，6 冷块，判据 568→562）；routine_equiv 3611 PASS/span_audit 0 新撞/冒烟 911 例程 PASS。
+- $c009 修复已提交 b45b7e1（bank7 far 桥转正，9/9 带绿）。音频 ffeb475。b126c 2648ab0。
+- 在跑：/tmp/v60/b126d_gates.sh → /tmp/v60/b126d_gates.log（idiom 改动全链）。绿→commit(idiom/scenemode.js+ledger+claim md+HANDOFF+bundle)→push。
 ### b126c 静态批（2026-12-06 已入账，本批 commit）
 - 4 冷簇入账 7 块：b6 $de8f 67B TBL / b10 $15f5e 66B TBL / b1 $3baa-$3bbd 43B R2-PERIODIC / b11 $17cb2 31B REC（b107 存疑旗经终审项2 解禁）；b13 $1bbac DROP=code island → 移交 b126d 例程批扩 span $1BBAC-$1BBF2。
 - 判据 575→567（final_debt 复算+链内复核）；探针 10 带槽映射快照 BAD=0（de8f 9523023 fetches/15f5e 1397704/17cb2 562691/3baa 冷 0）；结果已回填 claim_proposals_b126c.md §7。
