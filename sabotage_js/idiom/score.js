@@ -138,11 +138,132 @@ function doDrawScoreImpl(c) {
   }
 }
 
+
+/* Emulate the 6 bus cycles of a JSR to a target we inline below. */
+function jsrPush(c, lo, hi) {
+  c.fetchConst(0x20);
+  const slo = c.fetchConst(lo);
+  c.read(0x100 | c.sp);
+  const sr = c.pc;
+  c.push(sr >> 8);
+  c.push(sr & 0xFF);
+  const shi = c.readConst(c.pc, hi);
+  c.pc = (shi << 8) | slo;
+  c.edge();
+}
+
+/* $5BB8-$5BE0: stash the BCD addend in A/X, redraw the old score, add in
+ * decimal mode, redraw.  The $42E4 eor/sta pair is the original's scratch
+ * write; reproduced verbatim.  Hand-written semantic version. */
+function increaseScoreImpl(c) {
+  c.fetchConst(0x8D);                       // sta score_add
+  absWrite(c, 0x5BE4, c.a);
+  c.edge();
+  c.fetchConst(0x8E);                       // stx score_add+1
+  absWrite(c, 0x5BE5, c.x);
+  c.edge();
+  c.fetchConst(0x4D);                       // eor $42E4
+  { const v = absRead(c, 0x42E4); c.a ^= v; c.nz(c.a); }
+  c.edge();
+  c.fetchConst(0x8D);                       // sta $42E4
+  absWrite(c, 0x42E4, c.a);
+  c.edge();
+  jsrPush(c, 0x12, 0x5C);                   // jsr do_draw_score
+  doDrawScoreImpl(c);
+
+  c.fetchConst(0xF8);                       // sed
+  { c.readConst(c.pc, 0x18); c.d = 1; }
+  c.edge();
+  c.fetchConst(0x18);                       // clc
+  { c.readConst(c.pc, 0xAD); c.c = 0; }
+  c.edge();
+  c.fetchConst(0xAD);                       // lda cur_score
+  { const v = absRead(c, 0x42EB); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x6D);                       // adc score_add
+  { const v = absRead(c, 0x5BE4); c.adc(v); }
+  c.edge();
+  c.fetchConst(0x8D);                       // sta cur_score
+  absWrite(c, 0x42EB, c.a);
+  c.edge();
+  c.fetchConst(0xAD);                       // lda cur_score+1
+  { const v = absRead(c, 0x42EC); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x6D);                       // adc score_add+1
+  { const v = absRead(c, 0x5BE5); c.adc(v); }
+  c.edge();
+  c.fetchConst(0x8D);                       // sta cur_score+1
+  absWrite(c, 0x42EC, c.a);
+  c.edge();
+  c.fetchConst(0xD8);                       // cld
+  { c.readConst(c.pc, 0x20); c.d = 0; }
+  c.edge();
+  jsrPush(c, 0x12, 0x5C);                   // jsr do_draw_score
+  doDrawScoreImpl(c);
+  doRts(c, 0x60);
+}
+
+/* $5BE6-$5C12: subtract the BCD subtrahend in A/X, clamp the score at zero
+ * when the subtraction borrowed, redraw before and after.  Hand-written. */
+function reduceScoreImpl(c) {
+  c.fetchConst(0x8D);                       // sta score_sub
+  absWrite(c, 0x5BE4, c.a);
+  c.edge();
+  c.fetchConst(0x8E);                       // stx score_sub+1
+  absWrite(c, 0x5BE5, c.x);
+  c.edge();
+  jsrPush(c, 0x12, 0x5C);                   // jsr do_draw_score
+  doDrawScoreImpl(c);
+
+  c.fetchConst(0xF8);                       // sed
+  { c.readConst(c.pc, 0xAD); c.d = 1; }
+  c.edge();
+  c.fetchConst(0xAD);                       // lda cur_score
+  { const v = absRead(c, 0x42EB); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x38);                       // sec
+  { c.readConst(c.pc, 0x6D); c.c = 1; }
+  c.edge();
+  c.fetchConst(0x6D);                       // sbc score_sub
+  { const v = absRead(c, 0x5BE4); c.sbc(v); }
+  c.edge();
+  c.fetchConst(0x8D);                       // sta cur_score
+  absWrite(c, 0x42EB, c.a);
+  c.edge();
+  c.fetchConst(0xAD);                       // lda cur_score+1
+  { const v = absRead(c, 0x42EC); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x6D);                       // sbc score_sub+1
+  { const v = absRead(c, 0x5BE5); c.sbc(v); }
+  c.edge();
+  c.fetchConst(0x8D);                       // sta cur_score+1
+  absWrite(c, 0x42EC, c.a);
+  c.edge();
+  c.fetchConst(0xD8);                       // cld
+  { c.readConst(c.pc, 0xB0); c.d = 0; }
+  c.edge();
+  branch(c, 0xB0, 0x08, c.c === 1, 0xA9);   // bcs @redraw
+  if (c.c !== 1) {
+    c.fetchConst(0xA9);                     // lda #$00
+    { const v = c.fetchConst(0x00); c.a = v; c.nz(v); }
+    c.edge();
+    c.fetchConst(0x8D);                     // sta cur_score
+    absWrite(c, 0x42EB, c.a);
+    c.edge();
+    c.fetchConst(0x8D);                     // sta cur_score+1
+    absWrite(c, 0x42EC, c.a);
+    c.edge();
+  }
+  jsrPush(c, 0x12, 0x5C);                   // jsr do_draw_score
+  doDrawScoreImpl(c);
+  doRts(c, 0x60);
+}
+
 const routines = [
-  { name: "increase_score", entry: 0x5bb8, spans: [[0x5bb8, 0x5be0]],
-    doc: "Add BCD score and redraw the scoreboard." },
-  { name: "reduce_score", entry: 0x5be6, spans: [[0x5be6, 0x5c12]],
-    doc: "Subtract BCD score, clamp at zero, redraw." },
+  { name: "increase_score", entry: 0x5bb8, spans: [[0x5bb8, 0x5be0]], impl: increaseScoreImpl,
+    doc: "Add BCD score and redraw the scoreboard (hand-written JS)." },
+  { name: "reduce_score", entry: 0x5be6, spans: [[0x5be6, 0x5c12]], impl: reduceScoreImpl,
+    doc: "Subtract BCD score, clamp at zero, redraw (hand-written JS)." },
   { name: "do_draw_score", entry: 0x5c12, spans: [[0x5c12, 0x5c9d]], impl: doDrawScoreImpl,
     doc: "Convert score to four BCD digits and XOR glyphs into the HIRES scoreboard (hand-written JS)." },
 ];
