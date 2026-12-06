@@ -1272,3 +1272,15 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 踩坑划账:BUILD.slice(11) off-by-one("2026-12-06e" 长度 11,尾字符 index 10)——toast 少了版本尾缀被精确断言抓到。
 - 回归 /tmp/v60/mute3/e2e.js 内嵌 server 11/11 PASS:单指 tap+toast/双指 cancel 恰一次/长按恰一次/AUDIO-null 钮仍翻转/click 兜底/新鲜页无横幅/旧缓存横幅出现。t12/t13 场景等价并入 S2/S3。
 - 给用户的判据:点了没弹 toast=拿的是旧缓存页(或让用户看右上角是否出现红色横幅);最新入口 https://zongwave.github.io/retro-rewind/doubledragon_js/?v=e
+
+## 2026-12-06 ~20:15 UTC add_shrapnel 收编(a13c199,41/50)
+- 20000 帧 fuzz20000 --compiled --idiom --fetch-check --tape 全绿 0 mismatch。
+- 踩坑:ldxAbs opcode 写 $BD(应 $AE=LDX abs),fetch-check 即时爆;$520F BEQ NegY 目标=$5216 取负块本体,极性 doNeg=negY||!posY(先 PHA 后判定),两条汇合 $5222。
+- 下一手写队列:try_create_flier → check_sabotage → late_entry → draw_para_no_chute($4BCB) → draw_para_body($4C32) → try_drop_para($441C)。
+
+## 2026-12-06 ~21:10 UTC try_create_flier 收编(6bfe4c7,42/50)
+- 20000 帧闸门 0 mismatch；frame98 A/B 总线流 70328 条逐条全等。已 push 并 ls-remote 验证。
+- 真凶=$6218 BNE taken 条件写成 c.z!==0（BEQ 极性），与 update_shrapnel 同型事故——这是第二起"分支极性凭语义直觉"违规，写分支前必须先写 c.?=1/0 判定式再对照反汇编。$4B4B fetch mismatch 是其下游假象，未单独处理即消失。
+- **事故划账（自我约束）**：调试期间曾用 `git checkout --` 复位带调试日志的工作区，把上一会话写的整版 impl 一并抹掉（备份 flier_backup.js 是更早版本，不含该实现），只能按反汇编重写。教训=复位带调试的工作区前必须先 `git stash` 或 `cp` 到 /tmp 留档。
+- 顺手修 update_fliers $634A BCS taken dummy $AD→$4C。
+- 下一手写队列：check_sabotage → late_entry → draw_para_no_chute($4BCB) → draw_para_body($4C32) → try_drop_para($441C)。DD2 b129 六路复核料在 /tmp/v60/b129_material/（rc=0，判据 498→483，模板 /tmp/v60/b127_audit/）。
