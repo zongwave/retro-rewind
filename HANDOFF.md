@@ -319,6 +319,10 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
 - $1BBAC code island 转正 boss_meter_arm_bbac（scenemode，span [1bbac,1bbf2)，6 冷块，判据 568→562）；routine_equiv 3611 PASS/span_audit 0 新撞/冒烟 911 例程 PASS。
 - $c009 修复已提交 b45b7e1（bank7 far 桥转正，9/9 带绿）。音频 ffeb475。b126c 2648ab0。
 - 全链已绿(b126d_gates.log 9/9+idiom 3611+sentinel 74451263)，已提交 fba032f。
+### 音频层 v2（2026-12-06 已提交 c2daff2）
+- 用户报真浏览器整链无声（v1 live oscillator 方案，headless 桩验不到播放侧）。
+- 重写为 sabotage 同构：寄存器写+accesses 周期入队→每帧 48kHz PCM 块渲染(软件 2A03)→BufferSource lead 排期。周期名坑=m.cpu.accesses。
+- 验证: node 桩 rms>0 帧 2267/3000；puppeteer 真实手势 ctx=running+9s 605 块 rms .097 PASS。
 ### b126e 勘正批（2026-12-06 已提交 9fd194c+581848b）
 - PR5C win-only 行补 phys$13d5c(winany 别名读点实证 b9)：判据 562→552（10 冷块，预估仅 1——前次只点表首块）。
 - 纯台账零运行时，未重跑全链（final_debt 复算 552 ✓）。
