@@ -315,6 +315,11 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
   假性残余。判据链：596(档,旧正则)→593(现正则复算)→590(b126b 勘正)→**575**(车道 3)。
   b9 $BD5D∈PR5C 沿"随…=b9"别名注可再导 1 块（跨行注解析脆弱，暂缓）；$8F84 沿 b123 DROP。
 
+### b126c 静态批（2026-12-06 已入账，本批 commit）
+- 4 冷簇入账 7 块：b6 $de8f 67B TBL / b10 $15f5e 66B TBL / b1 $3baa-$3bbd 43B R2-PERIODIC / b11 $17cb2 31B REC（b107 存疑旗经终审项2 解禁）；b13 $1bbac DROP=code island → 移交 b126d 例程批扩 span $1BBAC-$1BBF2。
+- 判据 575→567（final_debt 复算+链内复核）；探针 10 带槽映射快照 BAD=0（de8f 9523023 fetches/15f5e 1397704/17cb2 562691/3baa 冷 0）；结果已回填 claim_proposals_b126c.md §7。
+- 闸链 b126c_gates.sh 全绿：idiom 3607 PASS / span_audit 0 撞 / cyc 74451263 / 9 带 XCHECK PASS / final_debt / bundle 重建字节一致。
+- 音频层已单独提交 ffeb475（apu_audio.js 寄存器跟随合成，index.html 接线）。
 ### 在跑（b121 后）
 - ~~probe_e278_all.log / probe_20a4_all.log~~ 已结案（见 b122 批注，e278 转正/20a4 维持挂起）。
 - b121 勘正批已 push（DEBT 2180→2181）。b116b+b118 已 push（f730fd0，全闸门链绿）；b119 挂起解除批已入账（DEBT 2183→2180）。
