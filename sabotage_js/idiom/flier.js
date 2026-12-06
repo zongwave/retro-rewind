@@ -1,6 +1,6 @@
 "use strict";
 const { makeShell, makeImpl, doRts, branch, absRead, absWrite, absXRead, absXWrite,
-        zpRead, zpWrite, zpInc, absYRead, indYRead, makeDomain } = require("./shell.js");
+        zpRead, zpWrite, zpInc, absYRead, indYRead, indYWrite, makeDomain } = require("./shell.js");
 const { jsrPush } = require("./score.js");
 const shrapnel = require("./shrapnel.js");
 const score = require("./score.js");
@@ -223,13 +223,159 @@ function testFlierShotNext(c) {
   return false;
 }
 
+/* $6368-$6417: copy four bytes from each of the old/new flier bitmaps into
+ * $85-$8C, resolve the HIRES row addresses, then XOR four-byte runs into the
+ * old and new rows (skipping bytes at/after column $26).  Hand-written
+ * semantic version. */
+function eraseDrawFlierImpl(c) {
+  c.fetchConst(0xA0);                       // ldy #$00
+  { const v = c.fetchConst(0x00); c.y = v; c.nz(v); }
+  c.edge();
+
+  for (;;) {
+    for (let i = 0; i < 4; i++) {
+      c.fetchConst(0xB1);                   // lda ($76),Y
+      { const v = indYRead(c, 0x76); c.a = v; c.nz(v); }
+      c.edge();
+      c.fetchConst(0x85);                   // sta $85+i
+      zpWrite(c, 0x85 + i, c.a);
+      c.edge();
+      c.fetchConst(0xB1);                   // lda ($7B),Y
+      { const v = indYRead(c, 0x7B); c.a = v; c.nz(v); }
+      c.edge();
+      c.fetchConst(0x85);                   // sta $89+i
+      zpWrite(c, 0x89 + i, c.a);
+      c.edge();
+      c.fetchConst(0xC8);                   // iny
+      { c.readConst(c.pc, i === 3 ? 0x84 : 0xB1); c.y = (c.y + 1) & 0xFF; c.nz(c.y); }
+      c.edge();
+    }
+    c.fetchConst(0x84);                     // sty $84
+    zpWrite(c, 0x84, c.y);
+    c.edge();
+
+    c.fetchConst(0xA6);                     // ldx $7E
+    { const v = zpRead(c, 0x7E); c.x = v; c.nz(v); }
+    c.edge();
+    c.fetchConst(0xBD);                     // lda hires_addr_hi,X
+    { const v = absXRead(c, 0x4D5E); c.a = v; c.nz(v); }
+    c.edge();
+    c.fetchConst(0x85);                     // sta $83
+    zpWrite(c, 0x83, c.a);
+    c.edge();
+    c.fetchConst(0xBD);                     // lda hires_addr_lo,X
+    { const v = absXRead(c, 0x4E1E); c.a = v; c.nz(v); }
+    c.edge();
+    c.fetchConst(0x85);                     // sta $82
+    zpWrite(c, 0x82, c.a);
+    c.edge();
+    c.fetchConst(0xE6);                     // inc $7E
+    zpInc(c, 0x7E);
+    c.edge();
+    c.fetchConst(0xA6);                     // ldx $7F
+    { const v = zpRead(c, 0x7F); c.x = v; c.nz(v); }
+    c.edge();
+    c.fetchConst(0xBD);                     // lda hires_addr_hi,X
+    { const v = absXRead(c, 0x4D5E); c.a = v; c.nz(v); }
+    c.edge();
+    c.fetchConst(0x85);                     // sta $8E
+    zpWrite(c, 0x8E, c.a);
+    c.edge();
+    c.fetchConst(0xBD);                     // lda hires_addr_lo,X
+    { const v = absXRead(c, 0x4E1E); c.a = v; c.nz(v); }
+    c.edge();
+    c.fetchConst(0x85);                     // sta $8D
+    zpWrite(c, 0x8D, c.a);
+    c.edge();
+    c.fetchConst(0xE6);                     // inc $7F
+    zpInc(c, 0x7F);
+    c.edge();
+
+    c.fetchConst(0xA5);                     // lda $79 (old status)
+    { const v = zpRead(c, 0x79); c.a = v; c.nz(v); }
+    c.edge();
+    branch(c, 0xF0, 0x2D, c.z === 1, 0xA4); // beq NoErase
+    if (c.z === 0) {
+      c.fetchConst(0xA4);                   // ldy $80
+      { const v = zpRead(c, 0x80); c.y = v; c.nz(v); }
+      c.edge();
+      for (let i = 0; i < 4; i++) {
+        c.fetchConst(0xC0);                 // cpy #$26
+        { const v = c.fetchConst(0x26); c.cmp(c.y, v); }
+        c.edge();
+        branch(c, 0xB0, 0x06, c.c === 1, 0xA5); // bcs Skip
+        if (c.c !== 1) {
+          c.fetchConst(0xA5);               // lda $85+i
+          { const v = zpRead(c, 0x85 + i); c.a = v; c.nz(v); }
+          c.edge();
+          c.fetchConst(0x51);               // eor ($82),Y
+          { const v = indYRead(c, 0x82); c.a ^= v; c.nz(c.a); }
+          c.edge();
+          c.fetchConst(0x91);               // sta ($82),Y
+          indYWrite(c, 0x82, c.a);
+          c.edge();
+        }
+        if (i < 3) {
+          c.fetchConst(0xC8);               // iny
+          { c.readConst(c.pc, 0xC0); c.y = (c.y + 1) & 0xFF; c.nz(c.y); }
+          c.edge();
+        }
+      }
+    }
+
+    c.fetchConst(0xA5);                     // lda $7A (new status)
+    { const v = zpRead(c, 0x7A); c.a = v; c.nz(v); }
+    c.edge();
+    branch(c, 0xF0, 0x2D, c.z === 1, 0xA4); // beq NoDraw
+    if (c.z === 0) {
+      c.fetchConst(0xA4);                   // ldy $81
+      { const v = zpRead(c, 0x81); c.y = v; c.nz(v); }
+      c.edge();
+      for (let i = 0; i < 4; i++) {
+        c.fetchConst(0xC0);                 // cpy #$26
+        { const v = c.fetchConst(0x26); c.cmp(c.y, v); }
+        c.edge();
+        branch(c, 0xB0, 0x06, c.c === 1, 0xA5); // bcs Skip
+        if (c.c !== 1) {
+          c.fetchConst(0xA5);               // lda $89+i
+          { const v = zpRead(c, 0x89 + i); c.a = v; c.nz(v); }
+          c.edge();
+          c.fetchConst(0x51);               // eor ($8D),Y
+          { const v = indYRead(c, 0x8D); c.a ^= v; c.nz(c.a); }
+          c.edge();
+          c.fetchConst(0x91);               // sta ($8D),Y
+          indYWrite(c, 0x8D, c.a);
+          c.edge();
+        }
+        if (i < 3) {
+          c.fetchConst(0xC8);               // iny
+          { c.readConst(c.pc, 0xC0); c.y = (c.y + 1) & 0xFF; c.nz(c.y); }
+          c.edge();
+        }
+      }
+    }
+
+    c.fetchConst(0xA4);                     // ldy $84
+    { const v = zpRead(c, 0x84); c.y = v; c.nz(v); }
+    c.edge();
+    c.fetchConst(0xC0);                     // cpy #$26
+    { const v = c.fetchConst(0x26); c.cmp(c.y, v); }
+    c.edge();
+    branch(c, 0xB0, 0x03, c.c === 1, 0x4C); // bcs Return
+    if (c.c === 1) { doRts(c, 0x60); return; }
+    c.fetchConst(0x4C);                     // jmp DrawLoop
+    { c.fetchConst(0x6A); c.fetchConst(0x63); c.pc = 0x636A; }
+    c.edge();
+  }
+}
+
 const routines = [
   { name: "try_create_flier", entry: 0x619a, spans: [[0x619a, 0x6277]],
     doc: "Spawn a helicopter/bomber in a free flier slot." },
   { name: "update_fliers", entry: 0x628a, spans: [[0x628a, 0x6368]],
     doc: "Move fliers, update bomber counters, emit heli sound." },
-  { name: "erase_draw_flier", entry: 0x6368, spans: [[0x6368, 0x6418]],
-    doc: "XOR-erase old flier bitmap and draw the new one." },
+  { name: "erase_draw_flier", entry: 0x6368, spans: [[0x6368, 0x6418]], impl: eraseDrawFlierImpl,
+    doc: "XOR-erase old flier bitmap and draw the new one (hand-written JS)." },
   { name: "test_flier_shot", entry: 0x688a, spans: [[0x688a, 0x6923]], impl: testFlierShotImpl,
     doc: "Test a shell against flier sprite masks (hand-written JS)." },
 ];
