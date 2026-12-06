@@ -323,6 +323,16 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
 - 用户报真浏览器整链无声（v1 live oscillator 方案，headless 桩验不到播放侧）。
 - 重写为 sabotage 同构：寄存器写+accesses 周期入队→每帧 48kHz PCM 块渲染(软件 2A03)→BufferSource lead 排期。周期名坑=m.cpu.accesses。
 - 验证: node 桩 rms>0 帧 2267/3000；puppeteer 真实手势 ctx=running+9s 605 块 rms .097 PASS。
+### 音频无声真凶=部署缺文件（2026-12-06 收盘，a4eefac+25135db+842d61a）
+- v2 上线后用户 Windows/安卓 Chrome 仍全程无声、静音钮触屏无反应，同站 sabotage 有声。
+- 真凶与 WebAudio 无关：Pages workflow 用显式 cp 白名单装配 _site，doubledragon_js/js/ 从未入选
+  → 线上 js/apu_audio.js=404 → new DD2Audio 抛 ReferenceError 被 catch 吞 → AUDIO=null。
+  v1 '无声'同理亦是此因（教训：**验证必须打在部署后的线上 URL，本地 :8080 会掩盖装配缺口**）。
+- 修复链：workflow 补拷 js/ + 装配后守卫(页面引用的每个本地 .js 必须存在于 _site，剥离 ?query)；
+  index.html 引用加 ?v=2 破 404 负缓存。静音钮'点不动'=AUDIO=null 下游表现，随修复恢复。
+- 线上端到端实证(GitHub Pages 真 URL+puppeteer)：手机 iPhone13 模拟真实 tap 解锁→ctx running
+  →6s regWrites 2030/417 块 rms .106→tap btnMute→muted=true 图标🔇 PASS；
+  桌面模拟真实鼠标+键盘 Enter/M 同 PASS(gain .6↔0)。
 ### b126e 勘正批（2026-12-06 已提交 9fd194c+581848b）
 - PR5C win-only 行补 phys$13d5c(winany 别名读点实证 b9)：判据 562→552（10 冷块，预估仅 1——前次只点表首块）。
 - 纯台账零运行时，未重跑全链（final_debt 复算 552 ✓）。
