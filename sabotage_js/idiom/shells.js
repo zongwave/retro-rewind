@@ -1,5 +1,5 @@
 "use strict";
-const { makeShell, makeImpl, doRts, branch, zpRead, absXRead, absXWrite, absYRead, makeDomain } = require("./shell.js");
+const { makeShell, makeImpl, doRts, branch, zpRead, zpWrite, zpDec, absRead, absXRead, absXWrite, absYRead, indYRead, indYWrite, makeDomain } = require("./shell.js");
 
 /* $5FCF-$6018: scan the two falling bombs, compute the shell's pixel/byte
  * position, test the bomb sprite mask, and on a clash clear the bomb and
@@ -314,11 +314,220 @@ function testParaShotImpl(c) {
   }
 }
 
+
+/* ---- shared tiny emitters for the hand-written update_shells ---- */
+function ldaImm(c, v) { c.fetchConst(0xA9); const b = c.fetchConst(v); c.a = b; c.nz(b); c.edge(); }
+function ldxImm(c, v) { c.fetchConst(0xA2); const b = c.fetchConst(v); c.x = b; c.nz(b); c.edge(); }
+function ldyImm(c, v) { c.fetchConst(0xA0); const b = c.fetchConst(v); c.y = b; c.nz(b); c.edge(); }
+function ldaZp(c, a) { c.fetchConst(0xA5); const v = zpRead(c, a); c.a = v; c.nz(v); c.edge(); }
+function staZp(c, a) { c.fetchConst(0x85); zpWrite(c, a, c.a); c.edge(); }
+function stxZp(c, a) { c.fetchConst(0x86); zpWrite(c, a, c.x); c.edge(); }
+function styZp(c, a) { c.fetchConst(0x84); zpWrite(c, a, c.y); c.edge(); }
+function ldxZp(c, a) { c.fetchConst(0xA6); const v = zpRead(c, a); c.x = v; c.nz(v); c.edge(); }
+function ldyZp(c, a) { c.fetchConst(0xA4); const v = zpRead(c, a); c.y = v; c.nz(v); c.edge(); }
+function ldaAbs(c, base) { c.fetchConst(0xAD); const v = absRead(c, base); c.a = v; c.nz(v); c.edge(); }
+function ldaAbsX(c, base) { c.fetchConst(0xBD); const v = absXRead(c, base); c.a = v; c.nz(v); c.edge(); }
+function ldyAbsX(c, base) { c.fetchConst(0xBC); const v = absXRead(c, base); c.y = v; c.nz(v); c.edge(); }
+function ldxAbsY(c, base) { c.fetchConst(0xBE); const v = absYRead(c, base); c.x = v; c.nz(v); c.edge(); }
+function ldaAbsY(c, base) { c.fetchConst(0xB9); const v = absYRead(c, base); c.a = v; c.nz(v); c.edge(); }
+function staAbsY(c, base) {
+  c.fetchConst(0x99);
+  const elo = c.fetchConst(base & 0xFF), ehi = c.fetchConst(base >> 8);
+  const eb = (ehi << 8) | elo, ea = (eb + c.y) & 0xFFFF;
+  c.read((eb & 0xFF00) | (ea & 0xFF));      // STA abs,Y dummy read (always)
+  c.write(ea, c.a);
+  c.edge();
+}
+function adcZp(c, a) { c.fetchConst(0x65); c.adc(zpRead(c, a)); c.edge(); }
+function sbcZp(c, a) { c.fetchConst(0xE5); c.sbc(zpRead(c, a)); c.edge(); }
+function adcImm(c, v) { c.fetchConst(0x69); c.adc(c.fetchConst(v)); c.edge(); }
+function cmpImm(c, v) { c.fetchConst(0xC9); c.cmp(c.a, c.fetchConst(v)); c.edge(); }
+function cpxImm(c, v) { c.fetchConst(0xE0); c.cmp(c.x, c.fetchConst(v)); c.edge(); }
+function cpyImm(c, v) { c.fetchConst(0xC0); c.cmp(c.y, c.fetchConst(v)); c.edge(); }
+function eorImm(c, v) { c.fetchConst(0x49); const b = c.fetchConst(v); c.a ^= b; c.nz(c.a); c.edge(); }
+function aslA(c, dummy) { c.fetchConst(0x0A); c.readConst(c.pc, dummy); c.a = c.asl(c.a); c.edge(); }
+function tax(c, dummy) { c.fetchConst(0xAA); c.readConst(c.pc, dummy); c.x = c.a; c.nz(c.x); c.edge(); }
+function tay(c, dummy) { c.fetchConst(0xA8); c.readConst(c.pc, dummy); c.y = c.a; c.nz(c.y); c.edge(); }
+function tya(c, dummy) { c.fetchConst(0x98); c.readConst(c.pc, dummy); c.a = c.y; c.nz(c.a); c.edge(); }
+function clc(c, dummy) { c.fetchConst(0x18); c.readConst(c.pc, dummy); c.c = 0; c.edge(); }
+function sec(c, dummy) { c.fetchConst(0x38); c.readConst(c.pc, dummy); c.c = 1; c.edge(); }
+function inx(c, dummy) { c.fetchConst(0xE8); c.readConst(c.pc, dummy); c.x = (c.x + 1) & 0xFF; c.nz(c.x); c.edge(); }
+function dex(c, dummy) { c.fetchConst(0xCA); c.readConst(c.pc, dummy); c.x = (c.x - 1) & 0xFF; c.nz(c.x); c.edge(); }
+function dey(c, dummy) { c.fetchConst(0x88); c.readConst(c.pc, dummy); c.y = (c.y - 1) & 0xFF; c.nz(c.y); c.edge(); }
+function decZp(c, a) { c.fetchConst(0xC6); zpDec(c, a); c.edge(); }
+function eorIndY(c, zp) { c.fetchConst(0x51); c.a ^= indYRead(c, zp); c.nz(c.a); c.edge(); }
+function staIndY(c, zp) { c.fetchConst(0x91); indYWrite(c, zp, c.a); c.edge(); }
+function andIndY(c, zp) { c.fetchConst(0x31); c.a &= indYRead(c, zp); c.nz(c.a); c.edge(); }
+function jmpAbs(c, target) {
+  c.fetchConst(0x4C); c.fetchConst(target & 0xFF); c.fetchConst(target >> 8);
+  c.pc = target; c.edge();
+}
+function jsrPush(c, lo, hi) {
+  c.fetchConst(0x20);
+  const slo = c.fetchConst(lo);
+  c.read(0x100 | c.sp);
+  const sr = c.pc;
+  c.push(sr >> 8); c.push(sr & 0xFF);
+  const shi = c.readConst(c.pc, hi);
+  c.pc = (shi << 8) | slo;
+  c.edge();
+}
+function callChain(c, retAddr) {
+  for (let guard = 0; guard < 65536; guard++) {
+    if (c.crashed || c.pendingNmi || c.pendingIrq) return;
+    if (c.blockStop && c.blockStop()) return;
+    if (c.pc === retAddr) return;
+    const fn = c.compiled[c.pc];
+    if (fn) fn(c); else c.step();
+  }
+}
+
+/* $5EAC-$5FCF: walk the eight shell slots; erase the old pixel, integrate the
+ * 16-bit dx/dy delta (gun-angle table when steerable, stored vector otherwise),
+ * step the shell pixel by pixel testing hi-res pixels for a hit against
+ * paras/bombs/fliers, redraw at the new position, disable off-screen shells.
+ * Hand-written: full bus access and cycle fidelity, incl. the inactive-slot
+ * busy-wait ($5EB5-$5EC3, ~5.5K cycles/slot) reproduced instruction by
+ * instruction. */
+function updateShellsImpl(c) {
+  ldyImm(c, 0x00);                            // $5EAC
+  for (;;) {                                  // $5EAE ShellLoop
+    styZp(c, 0x78);                           // $5EAE
+    ldaAbsY(c, 0x42F5);                       // $5EB0 status
+    const active = c.z === 0;
+    branch(c, 0xD0, 0x15, active, 0xA0);      // $5EB3 bne EraseShell
+    let flow = "next";
+    if (!active) {
+      ldyImm(c, 0x08);                        // $5EB5
+      for (;;) {                              // $5EB7 Loop1
+        ldxImm(c, 0x00);                      // $5EB7
+        for (;;) {                            // $5EB9 Loop2 (X++ per pass)
+          inx(c, 0xCA); dex(c, 0xE8); inx(c, 0xCA); dex(c, 0xE8); inx(c, 0xE0);
+          cpxImm(c, 0x30);                    // $5EBE
+          const back = c.z === 1;
+          branch(c, 0xF0, 0xF7, back, 0x88);  // $5EC0 beq Loop2
+          if (!back) break;
+        }
+        dey(c, 0xD0);                         // $5EC2
+        const again = c.z === 0;
+        branch(c, 0xD0, 0xF2, again, 0xA4);   // $5EC3 bne Loop1
+        if (!again) break;
+      }
+      ldyZp(c, 0x78);                         // $5EC5
+      jmpAbs(c, 0x5FC2);                      // $5EC7
+    } else {
+      ldxAbsY(c, 0x42F8);                     // $5ECA X = shell_y_hi
+      ldaAbsX(c, 0x4D5E); staZp(c, 0x77);     // $5ECD hires ptr (old y)
+      ldaAbsX(c, 0x4E1E); staZp(c, 0x76);
+      ldxAbsY(c, 0x42F6);                     // $5ED7 X = shell_x_hi
+      ldyAbsX(c, 0x4EDE);                     // $5EDA Y = xc_to_byte
+      ldaAbsX(c, 0x4FF6);                     // $5EDD A = xc_to_pixel
+      eorIndY(c, 0x76);                       // $5EE0 erase old pixel
+      staIndY(c, 0x76);
+      ldaAbs(c, 0x60AD);                      // $5EE4 is_steerable
+      const steerable = c.z === 0;
+      branch(c, 0xD0, 0x19, steerable, 0xA6); // $5EE7
+      if (!steerable) {
+        ldxZp(c, 0x78);                       // $5EE9
+        ldaAbsX(c, 0x42FA); staZp(c, 0x7A);   // dx hi/lo
+        ldaAbsX(c, 0x42FB); staZp(c, 0x79);
+        ldaAbsX(c, 0x42FC); staZp(c, 0x7C);   // dy hi/lo
+        ldaAbsX(c, 0x42FD); staZp(c, 0x7B);
+        jmpAbs(c, 0x5F1C);                    // $5EFF jmp Comm
+      } else {
+        ldaAbs(c, 0x42EA);                    // $5F02 gun angle
+        aslA(c, 0x0A); aslA(c, 0xAA); tax(c, 0xBD);
+        ldaAbsX(c, 0x60B8); staZp(c, 0x7B);   // dy lo/hi, dx lo/hi tables
+        ldaAbsX(c, 0x60B9); staZp(c, 0x7C);
+        ldaAbsX(c, 0x60BA); staZp(c, 0x79);
+        ldaAbsX(c, 0x60BB); staZp(c, 0x7A);
+      }
+      ldxZp(c, 0x78);                         // $5F1C Comm: mirror pos
+      ldaAbsX(c, 0x42F6); staZp(c, 0x7D);
+      ldaAbsX(c, 0x42F7); staZp(c, 0x7E);
+      ldaAbsX(c, 0x42F8); staZp(c, 0x7F);
+      ldaAbsX(c, 0x42F9); staZp(c, 0x80);
+      ldaAbs(c, 0x60AD);                      // $5F32 pixel-step counter
+      eorImm(c, 0x01); aslA(c, 0x0A); aslA(c, 0x69);
+      adcImm(c, 0x08); staZp(c, 0x84);
+      flow = "move";
+      for (;;) {                              // $5F3D MoveLoop
+        ldaZp(c, 0x7E); clc(c, 0x65); adcZp(c, 0x79); staZp(c, 0x7E); // x lo
+        ldaZp(c, 0x7D); adcZp(c, 0x7A); staZp(c, 0x7D);               // x hi
+        const xOff = c.z === 1;
+        branch(c, 0xF0, 0x6F, xOff, 0xA5);    // $5F4A beq DisableShell
+        if (xOff) { flow = "disable"; break; }
+        ldaZp(c, 0x80); sec(c, 0xE5); sbcZp(c, 0x7B); staZp(c, 0x80); // y lo
+        ldaZp(c, 0x7F); sbcZp(c, 0x7C); staZp(c, 0x7F);               // y hi
+        cmpImm(c, 0xBE);                      // $5F59 off the top?
+        const yOff = c.c === 1;
+        branch(c, 0xB0, 0x5E, yOff, 0xAA);    // $5F5B bcs DisableShell
+        if (yOff) { flow = "disable"; break; }
+        tax(c, 0xBD);                         // $5F5D X = y_hi
+        ldaAbsX(c, 0x4D5E); staZp(c, 0x77);   // rebuild hires ptr (new y)
+        ldaAbsX(c, 0x4E1E); staZp(c, 0x76);
+        ldxZp(c, 0x7D);                       // $5F68 X = x_hi
+        ldyAbsX(c, 0x4EDE); ldaAbsX(c, 0x4FF6);
+        andIndY(c, 0x76);                     // $5F70 pixel hit?
+        const noHit = c.z === 1;
+        branch(c, 0xF0, 0x23, noHit, 0x86);   // $5F72 beq NoColl
+        if (!noHit) {
+          stxZp(c, 0x85); styZp(c, 0x86); ldxZp(c, 0x78);  // $5F74 save X/Y
+          jsrPush(c, 0x18, 0x60); callChain(c, 0x5F7D);    // $5F7A test_para_shot
+          if (c.pc !== 0x5F7D) return;
+          const paraMiss = c.c === 0;
+          branch(c, 0x90, 0x3C, paraMiss, 0x20);           // $5F7D bcc DisableShell
+          if (paraMiss) { flow = "disable"; break; }
+          jsrPush(c, 0xCF, 0x5F); callChain(c, 0x5F82);    // $5F7F test_bomb_shot
+          if (c.pc !== 0x5F82) return;
+          const bombMiss = c.c === 0;
+          branch(c, 0x90, 0x37, bombMiss, 0xA4);           // $5F82
+          if (bombMiss) { flow = "disable"; break; }
+          ldyZp(c, 0x7D); ldxAbsY(c, 0x4EDE); ldaAbsY(c, 0x4FF6); ldyZp(c, 0x7F);
+          jsrPush(c, 0x8A, 0x68); callChain(c, 0x5F91);    // $5F8E test_flier_shot
+          if (c.pc !== 0x5F91) return;
+          const flierMiss = c.c === 0;
+          branch(c, 0x90, 0x28, flierMiss, 0xA6);          // $5F91
+          if (flierMiss) { flow = "disable"; break; }
+          ldxZp(c, 0x85); ldyZp(c, 0x86);                  // $5F93 restore
+        }
+        decZp(c, 0x84);                       // $5F97 NoColl
+        const more = c.z === 0;
+        branch(c, 0xD0, 0xA2, more, 0xBD);    // $5F99 bne MoveLoop
+        if (more) continue;
+        ldaAbsX(c, 0x4FF6);                   // $5F9B draw new pixel
+        eorIndY(c, 0x76); staIndY(c, 0x76);
+        ldyZp(c, 0x78);                       // $5FA2 store pos back
+        ldaZp(c, 0x7D); staAbsY(c, 0x42F6);
+        ldaZp(c, 0x7E); staAbsY(c, 0x42F7);
+        ldaZp(c, 0x7F); staAbsY(c, 0x42F8);
+        ldaZp(c, 0x80); staAbsY(c, 0x42F9);
+        jmpAbs(c, 0x5FC2);                    // $5FB8
+        flow = "next";
+        break;
+      }
+    }
+    if (flow === "disable") {                 // $5FBB DisableShell
+      ldyZp(c, 0x78);
+      ldaImm(c, 0x00);
+      staAbsY(c, 0x42F5);
+    }
+    tya(c, 0x18); clc(c, 0x69);               // $5FC2 NextShell
+    adcImm(c, 0x09); tay(c, 0xC0);
+    cpyImm(c, 0x48);
+    const done = c.c === 1;
+    branch(c, 0xB0, 0x03, done, 0x4C);        // $5FC9 bcs Return
+    if (done) break;
+    jmpAbs(c, 0x5EAE);                        // $5FCB jmp ShellLoop
+  }
+  doRts(c, 0x60);                             // $5FCE
+}
+
 const routines = [
   { name: "fire_shell", entry: 0x5dea, spans: [[0x5dea, 0x5e83]],
     doc: "Allocate a shell, set velocity from gun angle, draw muzzle." },
-  { name: "update_shells", entry: 0x5eac, spans: [[0x5eac, 0x5fcf]],
-    doc: "Move shells, test para/bomb/flier collisions, erase old pixels." },
+  { name: "update_shells", entry: 0x5eac, spans: [[0x5eac, 0x5fcf]], impl: updateShellsImpl,
+    doc: "Move shells, test para/bomb/flier collisions, erase old pixels (hand-written JS)." },
   { name: "test_bomb_shot", entry: 0x5fcf, spans: [[0x5fcf, 0x6018]], impl: testBombShotImpl,
     doc: "Test shell against the two falling bombs (hand-written JS)." },
   { name: "test_para_shot", entry: 0x6018, spans: [[0x6018, 0x60ad]],
