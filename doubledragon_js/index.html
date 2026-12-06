@@ -77,7 +77,10 @@ window.__dd2load("dd2-bundle.js",function(ok){
     if(h) h.innerHTML='<b style="color:#f88">游戏内核脚本加载失败（当前网络到 GitHub 链路被干扰）。'
       +'稍等刷新重试，或换网络/WiFi。</b>';
     return; }
-  window.__dd2load("js/apu_audio.js?v=2",function(aok){ window.__dd2boot(aok); });
+  // 音频层优先用页面内联版(部署流会把 js/apu_audio.js 整段内联进来)——
+  // 该文件永不发网络请求，中间设备对脚本 URL 伪造 404 也伤不到；同源加载链仅作本地开发兜底。
+  if(window.DD2Audio){ window.__dd2boot(true); }
+  else window.__dd2load("js/apu_audio.js?v=2",function(aok){ window.__dd2boot(aok); });
 });
 </script>
 <script>
