@@ -1247,3 +1247,20 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   ≈44K cyc 但编译壳同价，无回归）；absYWrite 在 shells.js 本地实现。余 11：update_shrapnel/
   add_shrapnel/try_create_flier/check_sabotage/late_entry/draw_para_no_chute/draw_para_body/
   try_drop_para（do_updates、warm_init_key_loop 保持壳）。下一个=update_shrapnel。
+
+### 静音钮线上验证 + update_shrapnel 收编 + do_updates PLA 补丁（2026-12-06 ~18:50）
+- **静音钮**：线上 Pages 产物剥内联后与 HEAD 逐字节一致、戳=d；tdep.js（iPhone13 模拟直打部署镜像
+  +本地 bundle 内嵌 server）单指/双指/cancel 全绿。**结论：线上代码无病，用户复现=旧缓存页**。
+  已请用户强刷或报 console 戳。测试资产 /tmp/v60/mute2/tdep.js（mirror 进程跨 exec 调用不存活，
+  已把 server 内嵌进测试脚本）。
+- **update_shrapnel 完成 b73e680（push）**。−136cyc/帧真凶=`BNE` 写成 `c.z!==0`（=BEQ 条件），
+  只在 timer==0 且槽存活的迭代显形。教训已写进 commit：写流全同≠周期对，分支极性要逐条对反汇编。
+- **远端撞车划账**：input.js 我按旧政策复位草稿后，作者把 do_updates 完成版推上 origin(16a6893)
+  →rebase 即回，未丢工作；今后复位他人改动前先 fetch。**do_updates 政策已改为收编**（16a6893）。
+  其遗留 −7cyc/帧：$42B3 PLA 缺旧 sp dummy 读（NMOS PLA=opcode+pc+1 dummy+旧sp dummy+pull），
+  复制保护 256 帧周期 frame255 首爆。已修 f112148（push，闸门 20k 帧 0 mismatch，ROUTINES=40/49）。
+- **DD2 b129**：Faraday 终稿在 /tmp/v60/b129_material/（run_all rc=0，判据 498→483 口径见其报告
+  §3：12 窗/15 块；§6.1 勘正 4 窗另账不叠加）。待主会话六路复核（模板 /tmp/v60/b127_audit/）。
+- 下一手写=add_shrapnel($510E，反汇编 DISASSEMBLY.md:1835-2082，入口 PLA 链取 6 参——PLA 必按
+  4 访问写！槽循环 $5186 BNE 已验极性口径）。余：try_create_flier/check_sabotage/late_entry/
+  draw_para_no_chute/draw_para_body/try_drop_para；warm_init_key_loop 保持壳。
