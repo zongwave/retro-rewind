@@ -1,5 +1,5 @@
 "use strict";
-const { makeShell, makeImpl, doRts, branch, zpRead, zpXRead, absRead, absXRead, absXWrite, absYRead, indYRead, indYWrite, makeDomain } = require("./shell.js");
+const { makeShell, makeImpl, doRts, branch, zpRead, zpInc, zpXRead, absRead, absXRead, absXWrite, absYRead, indYRead, indYWrite, makeDomain } = require("./shell.js");
 const { jsrPush, increaseScoreImpl } = require("./score.js");
 
 
@@ -279,6 +279,42 @@ function jmpAbs(c, target) {
   c.edge();
 }
 
+function andImm(c, v0) {
+  c.fetchConst(0x29);
+  { const v = c.fetchConst(v0); c.a &= v; c.nz(c.a); }
+  c.edge();
+}
+function andIndY(c, zp) {
+  c.fetchConst(0x31);
+  { const v = indYRead(c, zp); c.a &= v; c.nz(c.a); }
+  c.edge();
+}
+function ldyZp(c, zp) {
+  c.fetchConst(0xA4);
+  { const v = zpRead(c, zp); c.y = v; c.nz(v); }
+  c.edge();
+}
+function tya(c, dummy) {
+  c.fetchConst(0x98);
+  { c.readConst(c.pc, dummy); c.a = c.y; c.nz(c.a); }
+  c.edge();
+}
+function lsrA(c, dummy) {
+  c.fetchConst(0x4A);
+  { c.readConst(c.pc, dummy); c.a = c.lsr(c.a); }
+  c.edge();
+}
+function incZp(c, zp) {
+  c.fetchConst(0xE6);
+  zpInc(c, zp);
+  c.edge();
+}
+function ldaAbsY(c, base) {
+  c.fetchConst(0xB9);
+  { const v = absYRead(c, base); c.a = v; c.nz(v); }
+  c.edge();
+}
+
 /* $5491-$5552 test_shrp_hit_para: test the current shrapnel fragment
  * ($84/$87 scratch) against every live parachute slot.  Overlap resolution
  * shifts the 2x5 fragment window and ANDs it against the para image mask
@@ -448,6 +484,209 @@ function paraNext(c) {
   return false;
 }
 
+/* $5552-$5646 test_shrp_hit_flier: test the current shrapnel fragment
+ * ($84/$87 scratch) against every live flier record.  X-overlap gate first
+ * (dx<4 or dx==FF), then the dy window ($<0A or >=FC), then a 2-column
+ * fragment window ANDed against the flier's CHR-derived bitmap through the
+ * ($89) pointer; a clash clears the flier, pushes six add_shrapnel
+ * arguments, scores +2 and re-arms $83/$86 before JSR $5402.  Hand-written
+ * through the JSR $5402 at $5641: L_5402 and the CLC/RTS tail stay stubs. */
+function testShrpHitFlierImpl(c) {
+  ldxZp(c, 0x85);                           // ldx shrap_index
+  ldaAbsX(c, 0x587A);                       // lda shrp_y,x
+  staZp(c, 0x84);                           // sta $84
+  ldaAbsX(c, 0x585E);                       // lda shrp_xhi,x
+  staZp(c, 0x87);                           // sta $87
+  ldxImm(c, 0x00);                          // ldx #$00
+  for (;;) {                                // @FlierLoop_5560
+    stxZp(c, 0x88);                         // stx $88 (record index)
+    ldaAbsX(c, 0x4345);                     // lda flier_type,x
+    let taken = c.z === 1;
+    branch(c, 0xF0, 0x05, taken, 0xBD);     // beq NotActive
+    let active = !taken;
+    if (!taken) {
+      ldaAbsX(c, 0x4349);                   // lda flier_status,x
+      taken = c.z === 0;
+      branch(c, 0xD0, 0x03, taken, 0x4C);   // bne Active
+      active = taken;
+    }
+    if (!active) { if (flierNextViaJmp(c)) return; else continue; }
+    sec(c, 0xA5);                           // sec
+    ldaZp(c, 0x87);                         // lda $87
+    sbcAbsX(c, 0x4347);                     // sbc flier_old_x_hi,x
+    cmpImm(c, 0x04);                        // cmp #$04
+    let xok = false;
+    taken = c.c === 0;
+    branch(c, 0x90, 0x07, taken, 0xC9);     // bcc XOverlap
+    if (taken) xok = true;
+    else {
+      cmpImm(c, 0xFF);                      // cmp #$FF
+      taken = c.z === 1;
+      branch(c, 0xF0, 0x03, taken, 0x4C);   // beq XOverlap
+      xok = taken;
+    }
+    if (!xok) { if (flierNextViaJmp(c)) return; else continue; }
+    staZp(c, 0x8B);                         // sta $8B (dx window)
+    ldaZp(c, 0x84);                         // lda $84
+    sec(c, 0xFD);                           // sec
+    sbcAbsX(c, 0x4346);                     // sbc flier_old_y,x
+    cmpImm(c, 0x0A);                        // cmp #$0A
+    let overlap = false;
+    taken = c.c === 0;
+    branch(c, 0x90, 0x04, taken, 0xC9);     // bcc Overlap
+    if (taken) overlap = true;
+    else {
+      cmpImm(c, 0xFC);                      // cmp #$FC
+      taken = c.c === 0;
+      branch(c, 0x90, 0x6D, taken, 0xC9);   // bcc NextFlier
+      if (taken) { if (flierNext(c)) return; else continue; }
+      overlap = true;
+    }
+    /* @Overlap_5590: dy in A */
+    cmpImm(c, 0x00);                        // cmp #$00
+    taken = c.n === 1;
+    branch(c, 0x30, 0x06, taken, 0xA8);     // bmi FlierBelow
+    if (!taken) {
+      tay(c, 0xA2);                         // tay (dy \u2192 Y)
+      ldxImm(c, 0x00);                      // ldx #$00
+      jmpAbs(c, 0x55A2);                    // jmp Comm
+    } else {                                // @FlierBelow
+      eorImm(c, 0xFF);                      // eor #$FF
+      clc(c, 0x69);                         // clc
+      adcImm(c, 0x01);                      // adc #$01
+      tax(c, 0xA0);                         // tax (dy \u2192 X)
+      ldyImm(c, 0x00);                      // ldy #$00
+    }
+    /* @Comm_55A2: window base = (2*dy)*5-ish via $8B, column offset via $8C */
+    txa(c, 0x0A);                           // txa
+    aslA(c, 0x85);                          // asl a
+    staZp(c, 0x8C);                         // sta $8C
+    tya(c, 0x0A);                           // tya
+    aslA(c, 0x85);                          // asl a
+    staZp(c, 0x82);                         // sta $82
+    aslA(c, 0x0A);                          // asl a
+    aslA(c, 0x65);                          // asl a
+    adcZp(c, 0x82);                         // adc $82
+    adcZp(c, 0x8B);                         // adc $8B
+    staZp(c, 0x8B);                         // sta $8B
+    ldxZp(c, 0x88);                         // ldx $88
+    ldaAbsX(c, 0x4345);                     // lda flier_type,x
+    tay(c, 0xB9);                           // tay
+    ldaAbsY(c, 0x641F);                     // lda flier_addrs_lo,y
+    staZp(c, 0x89);                         // sta $89
+    ldaAbsY(c, 0x6420);                     // lda flier_addrs_hi,y
+    staZp(c, 0x8A);                         // sta $8A
+    ldyAbsX(c, 0x4348);                     // ldy flier_old_x_lo,x
+    ldaAbsY(c, 0x6418);                     // lda flier_bmp_off,y
+    clc(c, 0x65);                           // clc
+    adcZp(c, 0x89);                         // adc $89
+    staZp(c, 0x89);                         // sta $89
+    taken = c.c === 0;
+    branch(c, 0x90, 0x02, taken, 0xE6);     // bcc NoInc
+    if (!taken) incZp(c, 0x8A);             // inc $8A
+    /* @NoInc_55D1 */
+    ldxZp(c, 0x8C);                         // ldx $8C
+    ldyZp(c, 0x8B);                         // ldy $8B
+    let clash = false, nextFlier = false;
+    for (;;) {                              // @Loop_55D5
+      ldaZp(c, 0x8B);                       // lda $8B
+      taken = c.n === 1;
+      branch(c, 0x30, 0x08, taken, 0xB5);   // bmi SkipNeg
+      if (!taken) {
+        ldaZpX(c, 0x76);                    // lda $76,x
+        andImm(c, 0x7F);                    // and #$7F
+        andIndY(c, 0x89);                   // and ($89),y
+        taken = c.z === 0;
+        branch(c, 0xD0, 0x2A, taken, 0xC8); // bne Clash
+        if (taken) { clash = true; break; }
+      }
+      /* @SkipNeg_55E1 */
+      iny(c, 0xE8);                         // iny
+      inx(c, 0xA5);                         // inx
+      ldaZp(c, 0x8B);                       // lda $8B
+      cmpImm(c, 0x03);                      // cmp #$03
+      taken = c.z === 1;
+      branch(c, 0xF0, 0x08, taken, 0xB5);   // beq NoChk2
+      if (!taken) {
+        ldaZpX(c, 0x76);                    // lda $76,x
+        andImm(c, 0x7F);                    // and #$7F
+        andIndY(c, 0x89);                   // and ($89),y
+        taken = c.z === 0;
+        branch(c, 0xD0, 0x1A, taken, 0xC8); // bne Clash
+        if (taken) { clash = true; break; }
+      }
+      /* @NoChk2_55F1 */
+      iny(c, 0xC8);                         // iny
+      iny(c, 0xC8);                         // iny
+      iny(c, 0xE8);                         // iny
+      inx(c, 0xC0);                         // inx
+      cpyImm(c, 0x28);                      // cpy #$28
+      taken = c.c === 1;
+      branch(c, 0xB0, 0x04, taken, 0xE0);   // bcs NextFlier
+      if (taken) { nextFlier = true; break; }
+      cpxImm(c, 0x0A);                      // cpx #$0A
+      taken = c.c === 0;
+      branch(c, 0x90, 0xD8, taken, 0xA5);   // bcc @Loop_55D5
+      if (!taken) { nextFlier = true; break; }
+    }
+    if (!clash) { if (flierNext(c)) return; else continue; }
+    /* @Clash_560B */
+    ldxZp(c, 0x88);                         // ldx $88
+    ldaImm(c, 0x00);                        // lda #$00
+    staAbsX(c, 0x4349);                     // sta flier_status,x
+    ldaImm(c, 0x02);                        // lda #$02
+    pha(c, 0xBD);                           // pha (kind)
+    ldaAbsX(c, 0x4347);                     // lda flier_old_x_hi,x
+    pha(c, 0xBD);                           // pha
+    ldaAbsX(c, 0x4348);                     // lda flier_old_x_lo,x
+    pha(c, 0xBD);                           // pha
+    ldaAbsX(c, 0x4346);                     // lda flier_old_y,x
+    pha(c, 0xBD);                           // pha
+    ldaAbsX(c, 0x434D);                     // lda flier_x_vel,x
+    pha(c, 0xA9);                           // pha
+    ldaImm(c, 0x00);                        // lda #$00
+    pha(c, 0x20);                           // pha
+    jsrPush(c, 0x0E, 0x51);                 // jsr add_shrapnel
+    functions[0x510e](c);                   // span shell; RTS leaves pc=$562B
+    if (c.pc !== 0x562B) return;
+    ldaImm(c, 0x05);                        // lda #$05
+    ldxImm(c, 0x00);                        // ldx #$00
+    jsrPush(c, 0xB8, 0x5B);                 // jsr increase_score
+    increaseScoreImpl(c);                   // (hand-written; RTS \u2192 $5632)
+    if (c.pc !== 0x5632) return;
+    ldxZp(c, 0x85);                         // ldx shrap_index
+    ldaAbsX(c, 0x5850);                     // lda shrp_xlo_x8,x
+    lsrA(c, 0x4A);                          // lsr a
+    lsrA(c, 0x4A);                          // lsr a
+    lsrA(c, 0x85);                          // lsr a
+    staZp(c, 0x83);                         // sta $83
+    ldaAbsX(c, 0x5896);                     // lda shrp_status,x
+    staZp(c, 0x86);                         // sta $86
+    jsrPush(c, 0x02, 0x54);                 // jsr L_5402 (dispatcher continues; RTS \u2192 $5644)
+    return;                                 // tail $5644-$5645 CLC/RTS stays a stub
+  }
+}
+
+/* @NextFlier_55FD advance: next flier record (stride 10); true at RTS. */
+function flierNext(c) {
+  ldaZp(c, 0x88);                           // lda $88
+  clc(c, 0x69);                             // clc
+  adcImm(c, 0x0A);                          // adc #$0A
+  tax(c, 0xE0);                             // tax
+  cpxImm(c, 0x28);                          // cpx #$28
+  const taken = c.c === 1;
+  branch(c, 0xB0, 0x03, taken, 0x4C);       // bcs Return
+  if (!taken) { jmpAbs(c, 0x5560); return false; } // jmp FlierLoop
+  doRts(c, 0x60);                           // rts
+  return true;
+}
+
+/* NotActive/JMP entries reach @NextFlier only through an explicit JMP $55FD. */
+function flierNextViaJmp(c) {
+  jmpAbs(c, 0x55FD);                        // jmp NextFlier
+  return flierNext(c);
+}
+
 const routines = [
   { name: "add_shrapnel", entry: 0x510e, spans: [[0x510e, 0x526c]],
     doc: "Allocate shrapnel fragments with velocity/color from a type." },
@@ -457,8 +696,8 @@ const routines = [
     doc: "XOR draw one shrapnel fragment and handle collision bits (hand-written JS)." },
   { name: "test_shrp_hit_para", entry: 0x5491, spans: [[0x5491, 0x5552]], impl: testShrpHitParaImpl,
     doc: "Test shrapnel against parachute/body masks (hand-written JS)." },
-  { name: "test_shrp_hit_flier", entry: 0x5552, spans: [[0x5552, 0x5646]],
-    doc: "Test shrapnel against helicopter/bomber sprite masks." },
+  { name: "test_shrp_hit_flier", entry: 0x5552, spans: [[0x5552, 0x5646]], impl: testShrpHitFlierImpl,
+    doc: "Test shrapnel against helicopter/bomber sprite masks (hand-written JS)." },
 ];
 
 const functions = {};
