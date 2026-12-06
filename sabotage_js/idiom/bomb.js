@@ -1,5 +1,7 @@
 "use strict";
-const { makeShell, makeImpl, doRts, branch, absRead, absDec, absXRead, absXWrite, absYRead, makeDomain } = require("./shell.js");
+const { makeShell, makeImpl, doRts, branch, absRead, absDec, absInc, absWrite, zpRead, zpWrite,
+        zpInc, zpDec, absXRead, absXWrite, absYRead, makeDomain } = require("./shell.js");
+const { jsrPush } = require("./score.js");
 
 
 /* $6B1D-$6B2F: spawn bomb debris, set the explosion sound and tail into the
@@ -373,11 +375,185 @@ function tryDropBombImpl(c) {
   }
 }
 
+/* $69D6-$6A87: per-frame bomb update.  Two bomb slots (X=0,1).  Each slot
+ * erases the old sprite (draw_bomb XOR at old_x/old_y), ages old_status,
+ * redraws at the current position while an "active count" $7F brackets the
+ * draw, then advances the sub-pixel x through the $07-wide tile wrap
+ * (carry adjusts x_hi), steps the velocity index and applies the dy table to
+ * y.  A y past $9B/$AC detonates the bomb at the gun (add_bomb_shrapnel tail
+ * entry at $6B2F + gun destroy timer).  draw_bomb and the shrapnel tail run
+ * through the dispatcher via callChain. */
+function callChain(c, retAddr) {
+  for (let guard = 0; guard < 65536; guard++) {
+    if (c.crashed || c.pendingNmi || c.pendingIrq) return;
+    if (c.blockStop && c.blockStop()) return;
+    if (c.pc === retAddr) return;
+    const fn = c.compiled[c.pc];
+    if (fn) fn(c); else c.step();
+  }
+}
+
+function ldaImm(c, v) { c.fetchConst(0xA9); const b = c.fetchConst(v); c.a = b; c.nz(b); c.edge(); }
+function ldxImm(c, v) { c.fetchConst(0xA2); const b = c.fetchConst(v); c.x = b; c.nz(b); c.edge(); }
+function ldxZp(c, a) { c.fetchConst(0xA6); const v = zpRead(c, a); c.x = v; c.nz(v); c.edge(); }
+function ldyZp(c, a) { c.fetchConst(0xA4); const v = zpRead(c, a); c.y = v; c.nz(v); c.edge(); }
+function staZp(c, a) { c.fetchConst(0x85); zpWrite(c, a, c.a); c.edge(); }
+function stxZp(c, a) { c.fetchConst(0x86); zpWrite(c, a, c.x); c.edge(); }
+function stxAbs(c, base) { c.fetchConst(0x8E); absWrite(c, base, c.x); c.edge(); }
+function staAbs(c, base) { c.fetchConst(0x8D); absWrite(c, base, c.a); c.edge(); }
+function ldaAbsX(c, base) { c.fetchConst(0xBD); const v = absXRead(c, base); c.a = v; c.nz(v); c.edge(); }
+function staAbsX(c, base) { c.fetchConst(0x9D); absXWrite(c, base, c.a); c.edge(); }
+function ldyAbsX(c, base) { c.fetchConst(0xBC); const v = absXRead(c, base); c.y = v; c.nz(v); c.edge(); }
+function tax(c, d) { c.fetchConst(0xAA); c.readConst(c.pc, d); c.x = c.a; c.nz(c.x); c.edge(); }
+function inx(c, d) { c.fetchConst(0xE8); c.readConst(c.pc, d); c.x = (c.x + 1) & 0xFF; c.nz(c.x); c.edge(); }
+function clc2(c, d) { c.fetchConst(0x18); c.readConst(c.pc, d); c.c = 0; c.edge(); }
+function sec2(c, d) { c.fetchConst(0x38); c.readConst(c.pc, d); c.c = 1; c.edge(); }
+function adcImm(c, v) { c.fetchConst(0x69); const b = c.fetchConst(v); c.adc(b); c.edge(); }
+function sbcImm(c, v) { c.fetchConst(0xE9); const b = c.fetchConst(v); c.sbc(b); c.edge(); }
+function cmpImm(c, v) { c.fetchConst(0xC9); const b = c.fetchConst(v); c.cmp(c.a, b); c.edge(); }
+function cpxImm(c, v) { c.fetchConst(0xE0); const b = c.fetchConst(v); c.cmp(c.x, b); c.edge(); }
+function adcAbsY(c, base) { c.fetchConst(0x79); const v = absYRead(c, base); c.adc(v); c.edge(); }
+function sbcAbsY(c, base) { c.fetchConst(0xF9); const v = absYRead(c, base); c.sbc(v); c.edge(); }
+function zpInc2(c, op, a) { c.fetchConst(op); zpInc(c, a); c.edge(); }
+function zpDec2(c, op, a) { c.fetchConst(op); zpDec(c, a); c.edge(); }
+function absInc2(c, op, base) { c.fetchConst(op); absInc(c, base); c.edge(); }
+function absXInc(c, base) {                    // INC abs,X ($FE): dummy read always
+  c.fetchConst(0xFE);
+  const elo = c.fetchConst(base & 0xFF), ehi = c.fetchConst(base >> 8);
+  const eb = (ehi << 8) | elo, ea = (eb + c.x) & 0xFFFF;
+  c.read((eb & 0xFF00) | (ea & 0xFF));
+  const v0 = c.read(ea); c.write(ea, v0);
+  const v = (v0 + 1) & 0xFF; c.nz(v); c.write(ea, v);
+  c.edge();
+}
+function absXDec(c, base) {                    // DEC abs,X ($DE)
+  c.fetchConst(0xDE);
+  const elo = c.fetchConst(base & 0xFF), ehi = c.fetchConst(base >> 8);
+  const eb = (ehi << 8) | elo, ea = (eb + c.x) & 0xFFFF;
+  c.read((eb & 0xFF00) | (ea & 0xFF));
+  const v0 = c.read(ea); c.write(ea, v0);
+  const v = (v0 - 1) & 0xFF; c.nz(v); c.write(ea, v);
+  c.edge();
+}
+function jmpAbs(c, target) {
+  c.fetchConst(0x4C);
+  c.fetchConst(target & 0xFF);
+  c.fetchConst(target >> 8);
+  c.pc = target;
+  c.edge();
+}
+
+function updateBombsImpl(c) {
+  ldxImm(c, 0x00);                              // $69D6 ldx #$00
+  stxAbs(c, 0x6CD7);                            // $69D8 stx bomb_active_count
+  stxZp(c, 0x7F);                               // $69DB stx $7F
+  for (;;) {                                    // $69DD @Loop
+    stxZp(c, 0x76);                             // $69DD stx $76 (slot)
+    ldaImm(c, 0x00);
+    staZp(c, 0x81);                             // $69E1 hit-mode flag = 0
+    ldaAbsX(c, 0x6B49);                         // $69E3 old_status
+    branch(c, 0xF0, 0x11, c.z === 1, 0xBD);     // $69E6 beq SkipErase
+    if (c.z !== 1) {                            // erase the old sprite
+      ldaAbsX(c, 0x6B4F);                       // $69E8 old_y
+      staZp(c, 0x77);
+      ldyAbsX(c, 0x6B4D);                       // $69ED old_x_hi → Y
+      ldaAbsX(c, 0x6B4B);                       // $69F0 old_x_lo → A
+      tax(c, 0x20);                             // $69F3 tax
+      jsrPush(c, 0x87, 0x6A);                   // $69F4 jsr draw_bomb (erase)
+      callChain(c, 0x69F7);
+      if (c.pc !== 0x69F7) return;
+      ldxZp(c, 0x76);                           // $69F7 ldx $76
+    }
+    ldaAbsX(c, 0x6B51);                         // $69F9 @SkipErase: status
+    staAbsX(c, 0x6B49);                         // $69FC old_status = status
+    branch(c, 0xF0, 0x7D, c.z === 1, 0xE6);     // $69FF beq Next
+    if (c.z !== 1) {
+      zpInc2(c, 0xE6, 0x7F);                    // $6A01 inc $7F
+      ldaAbsX(c, 0x6B57);                       // $6A03 y
+      staZp(c, 0x77);
+      ldyAbsX(c, 0x6B55);                       // $6A08 x_hi → Y
+      ldaAbsX(c, 0x6B53);                       // $6A0B x_lo → A
+      tax(c, 0x20);                             // $6A0E tax
+      jsrPush(c, 0x87, 0x6A);                   // $6A0F jsr draw_bomb (draw)
+      callChain(c, 0x6A12);
+      if (c.pc !== 0x6A12) return;
+      absInc2(c, 0xEE, 0x6CD7);                 // $6A12 inc bomb_active_count
+      zpDec2(c, 0xC6, 0x7F);                    // $6A15 dec $7F
+      ldxZp(c, 0x76);                           // $6A17 ldx $76
+      ldyAbsX(c, 0x6B59);                       // $6A19 vel_idx → Y
+      ldaAbsX(c, 0x6B55);                       // $6A1C x_hi
+      staAbsX(c, 0x6B4D);                       // $6A1F old_x_hi = x_hi
+      ldaAbsX(c, 0x6B51);                       // $6A22 status
+      branch(c, 0x30, 0x16, c.n === 1, 0xBD);   // $6A25 bmi ToLeft
+      if (c.n === 0) {                          // rightward
+        ldaAbsX(c, 0x6B53);                     // $6A27 x_lo
+        staAbsX(c, 0x6B4B);                     // $6A2A old_x_lo = x_lo
+        clc2(c, 0x79);
+        adcAbsY(c, 0x6B5B);                     // $6A2E adc bomb_dx,Y
+        cmpImm(c, 0x07);                        // $6A31 cmp #$07
+        branch(c, 0x90, 0x19, c.c === 0, 0xE9); // $6A33 bcc NoOvfl
+        if (c.c !== 0) {                        // wrapped into next tile
+          sbcImm(c, 0x07);                      // $6A35 sbc #$07
+          absXInc(c, 0x6B55);                   // $6A37 inc x_hi
+          jmpAbs(c, 0x6A4E);                    // $6A3A jmp NoOvfl
+        }
+      } else {                                  // $6A3D @ToLeft
+        ldaAbsX(c, 0x6B53);                     // $6A3D x_lo
+        staAbsX(c, 0x6B4B);                     // $6A40 old_x_lo = x_lo
+        sec2(c, 0xF9);
+        sbcAbsY(c, 0x6B5B);                     // $6A44 sbc bomb_dx,Y
+        branch(c, 0xB0, 0x05, c.c === 1, 0x69); // $6A47 bcs NoOvfl
+        if (c.c === 0) {                        // wrapped into prev tile
+          adcImm(c, 0x07);                      // $6A49 adc #$07
+          absXDec(c, 0x6B55);                   // $6A4B dec x_hi
+        }
+      }
+      staAbsX(c, 0x6B53);                       // $6A4E @NoOvfl: x_lo = A
+      absXInc(c, 0x6B59);                       // $6A51 inc vel_idx
+      ldaAbsX(c, 0x6B57);                       // $6A54 y
+      staAbsX(c, 0x6B4F);                       // $6A57 old_y = y
+      clc2(c, 0x79);
+      adcAbsY(c, 0x6B91);                       // $6A5B adc bomb_dy,Y
+      staAbsX(c, 0x6B57);                       // $6A5E y = A
+      cmpImm(c, 0x9B);                          // $6A61 cmp #$9B
+      branch(c, 0x90, 0x19, c.c === 0, 0xA4);   // $6A63 bcc Next
+      if (c.c !== 0) {
+        ldyZp(c, 0x81);                         // $6A65 ldy $81
+        const gunFlag = c.z;                    // 0 → flag set, jump to HitGun
+        branch(c, 0xD0, 0x04, gunFlag === 0, 0xC9); // $6A67 bne HitGun
+        if (gunFlag === 1) {
+          cmpImm(c, 0xAC);                      // $6A69 cmp #$AC
+          branch(c, 0x90, 0x11, c.c === 0, 0xA9); // $6A6B bcc Next
+        }
+        if (gunFlag === 0 || c.c !== 0) {       // $6A6D @HitGun
+          ldaImm(c, 0x00);
+          staAbsX(c, 0x6B51);                   // $6A6F status = 0
+          ldxZp(c, 0x76);                       // $6A72 ldx $76
+          jsrPush(c, 0x2F, 0x6B);               // $6A74 jsr $6B2F (shrapnel tail)
+          callChain(c, 0x6A77);
+          if (c.pc !== 0x6A77) return;
+          ldaImm(c, 0xFF);
+          staAbs(c, 0x42E8);                    // $6A79 gun_destroy_timer = $FF
+          ldxZp(c, 0x76);                       // $6A7C ldx $76
+        }
+      }
+    }
+    inx(c, 0xE0);                               // $6A7E @Next: inx
+    cpxImm(c, 0x02);                            // $6A7F cpx #$02
+    branch(c, 0xB0, 0x03, c.c === 1, 0x4C);     // $6A81 bcs Return
+    if (c.c === 1) {
+      doRts(c, 0x60);                           // $6A86 rts
+      return;
+    }
+    jmpAbs(c, 0x69DD);                          // $6A83 jmp Loop
+  }
+}
+
 const routines = [
   { name: "try_drop_bomb", entry: 0x6928, spans: [[0x6928, 0x69d6]], impl: tryDropBombImpl,
     doc: "Pick a bomber lane and drop a bomb if conditions allow (hand-written JS)." },
-  { name: "update_bombs", entry: 0x69d6, spans: [[0x69d6, 0x6a87]],
-    doc: "Move bombs, erase old sprites, detect ground/gun impact." },
+  { name: "update_bombs", entry: 0x69d6, spans: [[0x69d6, 0x6a87]], impl: updateBombsImpl,
+    doc: "Move bombs, erase old sprites, detect ground/gun impact (hand-written JS)." },
   { name: "draw_bomb", entry: 0x6a87, spans: [[0x6a87, 0x6b1d]],
     doc: "XOR draw bomb bitmap and test shell collisions." },
   { name: "bomb_shot_fx", entry: 0x6b1d, spans: [[0x6b1d, 0x6b2f]], impl: bombShotFxImpl,

@@ -2,7 +2,7 @@
 
 本文件由 `workshop/tools/gen_routine_doc.js` 从语义模式层注册表生成。
 共 **50** 个命名例程 / 13 个域；地址为 6502 地址，
-其中 **36** 个已用手写语义实现（`JS`），其余为 span 壳（`span`）。
+其中 **37** 个已用手写语义实现（`JS`），其余为 span 壳（`span`）。
 区间为 `[entry, end)`。每个例程都以编译版逐帧差分为验收，20,000 帧 0 mismatch。
 
 | 地址 | 结束 | 域 | 例程 | 实现 | 作用 |
@@ -45,7 +45,7 @@
 | `$6368` | `$6418` | flier | `erase_draw_flier` | JS | XOR-erase old flier bitmap and draw the new one (hand-written JS). |
 | `$688A` | `$6923` | flier | `test_flier_shot` | JS | Test a shell against flier sprite masks (hand-written JS). |
 | `$6928` | `$69D6` | bomb | `try_drop_bomb` | JS | Pick a bomber lane and drop a bomb if conditions allow (hand-written JS). |
-| `$69D6` | `$6A87` | bomb | `update_bombs` | span | Move bombs, erase old sprites, detect ground/gun impact. |
+| `$69D6` | `$6A87` | bomb | `update_bombs` | JS | Move bombs, erase old sprites, detect ground/gun impact (hand-written JS). |
 | `$6A87` | `$6B1D` | bomb | `draw_bomb` | span | XOR draw bomb bitmap and test shell collisions. |
 | `$6B1D` | `$6B2F` | bomb | `bomb_shot_fx` | JS | Bomb destruction shrapnel, sound and score (hand-written JS). |
 | `$6B2F` | `$6B49` | bomb | `add_bomb_shrapnel` | JS | Spawn bomb debris at the bomb position (hand-written JS). |
