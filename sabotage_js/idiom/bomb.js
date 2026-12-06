@@ -1,6 +1,6 @@
 "use strict";
 const { makeShell, makeImpl, doRts, branch, absRead, absDec, absInc, absWrite, zpRead, zpWrite,
-        zpInc, zpDec, absXRead, absXWrite, absYRead, makeDomain } = require("./shell.js");
+        zpInc, zpDec, absXRead, absXWrite, absYRead, indYRead, indYWrite, makeDomain } = require("./shell.js");
 const { jsrPush } = require("./score.js");
 
 
@@ -549,12 +549,244 @@ function updateBombsImpl(c) {
   }
 }
 
+
+/* $6A87-$6B1D: XOR the bomb bitmap into the hires page.  The outer loop runs
+ * four scan lines; the two bytes of each sprite row are XORed in and compared
+ * against the original bitmap to detect a set pixel.  A mismatch enters the
+ * shell-collision scan, which walks five shell records and, on a pixel hit,
+ * clears the bomb and tail-calls bomb_shot_fx.  The internal JSRs to
+ * CheckColl1/2 and the JSR to bomb_shot_fx replay the real stack cycles, so
+ * a nested non-returning tail bails out to the compiled continuation. */
+function checkBombCollImpl(c, entry) {
+  if (entry === 0x6AC9) {
+    c.fetchConst(0xBD);                   // lda $6BCE,X
+    { const v = absXRead(c, 0x6BCE); c.a = v; c.nz(v); }
+    c.edge();
+    c.fetchConst(0x4C);                   // jmp $6AD2
+    c.fetchConst(0xD2);
+    c.fetchConst(0x6A);
+    c.pc = 0x6AD2;
+    c.edge();
+  } else {
+    c.fetchConst(0xBD);                   // lda $6BCF,X
+    { const v = absXRead(c, 0x6BCF); c.a = v; c.nz(v); }
+    c.edge();
+  }
+  c.fetchConst(0x85);                     // $6AD2 sta $7C
+  zpWrite(c, 0x7C, c.a);
+  c.edge();
+  c.fetchConst(0xA5);                     // lda $7F
+  { const v = zpRead(c, 0x7F); c.a = v; c.nz(v); }
+  c.edge();
+  branch(c, 0xF0, 0x44, c.z === 1, 0xA9); // beq Return
+  if (c.z === 1) { doRts(c, 0x60); return true; }
+  c.fetchConst(0xA9);                     // lda #$01
+  { const v = c.fetchConst(0x01); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x85);                     // sta $81
+  zpWrite(c, 0x81, c.a);
+  c.edge();
+  c.fetchConst(0x86);                     // stx $7A
+  zpWrite(c, 0x7A, c.x);
+  c.edge();
+  c.fetchConst(0x84);                     // sty $7B
+  zpWrite(c, 0x7B, c.y);
+  c.edge();
+  c.fetchConst(0xA2);                     // ldx #$00
+  { const v = c.fetchConst(0x00); c.x = v; c.nz(v); }
+  c.edge();
+  for (;;) {
+    c.fetchConst(0xBC);                   // $6AE2 ldy $42F5,X
+    { const v = absXRead(c, 0x42F5); c.y = v; c.nz(v); }
+    c.edge();
+    branch(c, 0xF0, 0x28, c.z === 1, 0xBC);   // beq NextShell
+    if (c.z !== 1) {
+      c.fetchConst(0xBC);                 // ldy $42F8,X
+      { const v = absXRead(c, 0x42F8); c.y = v; c.nz(v); }
+      c.edge();
+      c.fetchConst(0xC4);                 // cpy $77
+      { const v = zpRead(c, 0x77); c.cmp(c.y, v); }
+      c.edge();
+      branch(c, 0xD0, 0x21, c.z === 0, 0xBC);   // bne NextShell
+      if (c.z !== 0) {
+        c.fetchConst(0xBC);               // ldy $42F6,X
+        { const v = absXRead(c, 0x42F6); c.y = v; c.nz(v); }
+        c.edge();
+        c.fetchConst(0xB9);               // lda $4EDE,Y
+        { const v = absYRead(c, 0x4EDE); c.a = v; c.nz(v); }
+        c.edge();
+        c.fetchConst(0xC5);               // cmp $7B
+        { const v = zpRead(c, 0x7B); c.cmp(c.a, v); }
+        c.edge();
+        branch(c, 0xD0, 0x17, c.z === 0, 0xB9);   // bne NextShell
+        if (c.z !== 0) {
+          c.fetchConst(0xB9);             // lda $4FF6,Y
+          { const v = absYRead(c, 0x4FF6); c.a = v; c.nz(v); }
+          c.edge();
+          c.fetchConst(0x25);             // and $7C
+          { const v = zpRead(c, 0x7C); c.a &= v; c.nz(c.a); }
+          c.edge();
+          branch(c, 0xF0, 0x10, c.z === 1, 0xA9);   // beq NextShell
+          if (c.z !== 1) {
+            c.fetchConst(0xA9);           // $6AFF lda #$00
+            { const v = c.fetchConst(0x00); c.a = v; c.nz(v); }
+            c.edge();
+            c.fetchConst(0x9D);           // sta $431D,X
+            absXWrite(c, 0x431D, c.a);
+            c.edge();
+            c.fetchConst(0xA6);           // ldx $76
+            { const v = zpRead(c, 0x76); c.x = v; c.nz(v); }
+            c.edge();
+            c.fetchConst(0x9D);           // sta $6B51,X
+            absXWrite(c, 0x6B51, c.a);
+            c.edge();
+            jsrPush(c, 0x1D, 0x6B);       // jsr bomb_shot_fx
+            functions[0x6b1d](c);
+            if (c.pc !== 0x6B0C) return false;
+            c.fetchConst(0x4C);           // jmp $6B18 (Bail)
+            c.fetchConst(0x18);
+            c.fetchConst(0x6B);
+            c.pc = 0x6B18;
+            c.edge();
+            c.fetchConst(0xA4);           // ldy $7B
+            { const v = zpRead(c, 0x7B); c.y = v; c.nz(v); }
+            c.edge();
+            c.fetchConst(0xA6);           // ldx $7A
+            { const v = zpRead(c, 0x7A); c.x = v; c.nz(v); }
+            c.edge();
+            doRts(c, 0x60);
+            return true;
+          }
+        }
+      }
+    }
+    c.fetchConst(0x8A);                   // $6B0F txa
+    { c.readConst(c.pc, 0x18); c.a = c.x; c.nz(c.a); }
+    c.edge();
+    c.fetchConst(0x18);                   // clc
+    { c.readConst(c.pc, 0x69); c.c = 0; }
+    c.edge();
+    c.fetchConst(0x69);                   // adc #$05
+    { const v = c.fetchConst(0x05); c.adc(v); }
+    c.edge();
+    c.fetchConst(0xAA);                   // tax
+    { c.readConst(c.pc, 0xE0); c.x = c.a; c.nz(c.x); }
+    c.edge();
+    c.fetchConst(0xE0);                   // cpx #$28
+    { const v = c.fetchConst(0x28); c.cmp(c.x, v); }
+    c.edge();
+    branch(c, 0x90, 0xCA, c.c === 0, 0xA4);   // bcc Loop_6AE2
+    if (c.c === 0) continue;
+    c.fetchConst(0xA4);                   // $6B18 ldy $7B
+    { const v = zpRead(c, 0x7B); c.y = v; c.nz(v); }
+    c.edge();
+    c.fetchConst(0xA6);                   // ldx $7A
+    { const v = zpRead(c, 0x7A); c.x = v; c.nz(v); }
+    c.edge();
+    doRts(c, 0x60);
+    return true;
+  }
+}
+
+function drawBombImpl(c) {
+  c.fetchConst(0xA9);                     // $6A87 lda #$04
+  { const v = c.fetchConst(0x04); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x85);                     // sta $79
+  zpWrite(c, 0x79, c.a);
+  c.edge();
+  c.fetchConst(0xBD);                     // lda $6BC7,X
+  { const v = absXRead(c, 0x6BC7); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x85);                     // sta $78
+  zpWrite(c, 0x78, c.a);
+  c.edge();
+  for (;;) {
+    c.fetchConst(0xA6);                   // $6A90 ldx $77
+    { const v = zpRead(c, 0x77); c.x = v; c.nz(v); }
+    c.edge();
+    c.fetchConst(0xBD);                   // lda $4E1E,X
+    { const v = absXRead(c, 0x4E1E); c.a = v; c.nz(v); }
+    c.edge();
+    c.fetchConst(0x85);                   // sta $7D
+    zpWrite(c, 0x7D, c.a);
+    c.edge();
+    c.fetchConst(0xBD);                   // lda $4D5E,X
+    { const v = absXRead(c, 0x4D5E); c.a = v; c.nz(v); }
+    c.edge();
+    c.fetchConst(0x85);                   // sta $7E
+    zpWrite(c, 0x7E, c.a);
+    c.edge();
+    c.fetchConst(0xE6);                   // inc $77
+    zpInc(c, 0x77);
+    c.edge();
+    c.fetchConst(0xA6);                   // ldx $78
+    { const v = zpRead(c, 0x78); c.x = v; c.nz(v); }
+    c.edge();
+    c.fetchConst(0xBD);                   // lda $6BCE,X
+    { const v = absXRead(c, 0x6BCE); c.a = v; c.nz(v); }
+    c.edge();
+    c.fetchConst(0x51);                   // eor ($7D),Y
+    { const v = indYRead(c, 0x7D); c.a ^= v; c.nz(c.a); }
+    c.edge();
+    c.fetchConst(0x91);                   // sta ($7D),Y
+    indYWrite(c, 0x7D, c.a);
+    c.edge();
+    c.fetchConst(0xDD);                   // cmp $6BCE,X
+    { const v = absXRead(c, 0x6BCE); c.cmp(c.a, v); }
+    c.edge();
+    branch(c, 0xF0, 0x03, c.z === 1, 0x20);   // beq NoColl1
+    if (c.z !== 1) {
+      jsrPush(c, 0xC9, 0x6A);             // jsr CheckColl1
+      if (!checkBombCollImpl(c, 0x6AC9)) return;
+    }
+    c.fetchConst(0xC8);                   // $6AAF iny
+    { c.readConst(c.pc, 0xBD); c.y = (c.y + 1) & 0xFF; c.nz(c.y); }
+    c.edge();
+    c.fetchConst(0xBD);                   // lda $6BCF,X
+    { const v = absXRead(c, 0x6BCF); c.a = v; c.nz(v); }
+    c.edge();
+    c.fetchConst(0x51);                   // eor ($7D),Y
+    { const v = indYRead(c, 0x7D); c.a ^= v; c.nz(c.a); }
+    c.edge();
+    c.fetchConst(0x91);                   // sta ($7D),Y
+    indYWrite(c, 0x7D, c.a);
+    c.edge();
+    c.fetchConst(0xDD);                   // cmp $6BCF,X
+    { const v = absXRead(c, 0x6BCF); c.cmp(c.a, v); }
+    c.edge();
+    branch(c, 0xF0, 0x03, c.z === 1, 0x20);   // beq NoColl2
+    if (c.z !== 1) {
+      jsrPush(c, 0xCF, 0x6A);             // jsr CheckColl2
+      if (!checkBombCollImpl(c, 0x6ACF)) return;
+    }
+    c.fetchConst(0x88);                   // $6ABF dey
+    { c.readConst(c.pc, 0xE8); c.y = (c.y - 1) & 0xFF; c.nz(c.y); }
+    c.edge();
+    c.fetchConst(0xE8);                   // inx
+    { c.readConst(c.pc, 0xE8); c.x = (c.x + 1) & 0xFF; c.nz(c.x); }
+    c.edge();
+    c.fetchConst(0xE8);                   // inx
+    { c.readConst(c.pc, 0x86); c.x = (c.x + 1) & 0xFF; c.nz(c.x); }
+    c.edge();
+    c.fetchConst(0x86);                   // stx $78
+    zpWrite(c, 0x78, c.x);
+    c.edge();
+    c.fetchConst(0xC6);                   // dec $79
+    zpDec(c, 0x79);
+    c.edge();
+    branch(c, 0xD0, 0xC8, c.z === 0, 0x60);   // bne Loop_6A90
+    if (c.z === 0) continue;
+    doRts(c, 0x60);                       // $6AC8 rts
+    return;
+  }
+}
 const routines = [
   { name: "try_drop_bomb", entry: 0x6928, spans: [[0x6928, 0x69d6]], impl: tryDropBombImpl,
     doc: "Pick a bomber lane and drop a bomb if conditions allow (hand-written JS)." },
   { name: "update_bombs", entry: 0x69d6, spans: [[0x69d6, 0x6a87]], impl: updateBombsImpl,
     doc: "Move bombs, erase old sprites, detect ground/gun impact (hand-written JS)." },
-  { name: "draw_bomb", entry: 0x6a87, spans: [[0x6a87, 0x6b1d]],
+  { name: "draw_bomb", entry: 0x6a87, spans: [[0x6a87, 0x6b1d]], impl: drawBombImpl,
     doc: "XOR draw bomb bitmap and test shell collisions." },
   { name: "bomb_shot_fx", entry: 0x6b1d, spans: [[0x6b1d, 0x6b2f]], impl: bombShotFxImpl,
     doc: "Bomb destruction shrapnel, sound and score (hand-written JS)." },
