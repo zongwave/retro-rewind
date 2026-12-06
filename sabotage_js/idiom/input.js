@@ -1,5 +1,6 @@
 "use strict";
-const { makeShell, makeImpl, doRts, branch, absRead, absWrite, absXRead, makeDomain } = require("./shell.js");
+const { makeShell, makeImpl, doRts, branch, zpRead, zpWrite, zpInc, absRead, absWrite, absInc, absXRead, indYRead, makeDomain } = require("./shell.js");
+const { jsrPush } = require("./score.js");
 
 
 /* $4207-$4211: 32×256 nested busy-wait (LDY #$20 / LDX #$00 / DEX-BNE /
@@ -230,6 +231,112 @@ function checkButtonImpl(c) {
   c.edge();
 }
 
+
+/* $427A-$42BB: per-frame update fan-out.  Calls update_fliers, check_button,
+ * make_sounds and update_shrapnel through the dispatcher (each JSR replayed
+ * with its real stack cycles; a nested non-returning tail bails out so the
+ * compiled continuation finishes).  Every 256th frame it runs the original
+ * copy-protection hole check over eight $80-byte rows; a mismatch would call
+ * self_destruct, which is left to the dispatcher. */
+function doUpdatesImpl(c) {
+  jsrPush(c, 0x8A, 0x62);                   // jsr update_fliers
+  c.compiled[0x628a](c);
+  if (c.pc !== 0x427D) return;
+  jsrPush(c, 0x3F, 0x42);                   // jsr check_button
+  c.compiled[0x423f](c);
+  if (c.pc !== 0x4280) return;
+  jsrPush(c, 0x5C, 0x6C);                   // jsr make_sounds
+  c.compiled[0x6c5c](c);
+  if (c.pc !== 0x4283) return;
+  jsrPush(c, 0xEE, 0x52);                   // jsr update_shrapnel
+  c.compiled[0x52ee](c);
+  if (c.pc !== 0x4286) return;
+  c.fetchConst(0xEE);                       // inc $42BB
+  absInc(c, 0x42BB);
+  c.edge();
+  branch(c, 0xD0, 0x2F, c.z === 0, 0xA9);   // bne Return
+  if (c.z === 0) { doRts(c, 0x60); return; }
+  c.fetchConst(0xA9);                       // lda #$04
+  { const v = c.fetchConst(0x04); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x85);                       // sta $01
+  zpWrite(c, 0x01, c.a);
+  c.edge();
+  c.fetchConst(0xA9);                       // lda #$78
+  { const v = c.fetchConst(0x78); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x85);                       // sta $00
+  zpWrite(c, 0x00, c.a);
+  c.edge();
+  c.fetchConst(0xA2);                       // ldx #$08
+  { const v = c.fetchConst(0x08); c.x = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0xA9);                       // lda #$34
+  { const v = c.fetchConst(0x34); c.a = v; c.nz(v); }
+  c.edge();
+  outer: for (;;) {                         // $4297 HolesLoop
+    c.fetchConst(0xA0);                     // ldy #$07
+    { const v = c.fetchConst(0x07); c.y = v; c.nz(v); }
+    c.edge();
+    inner: for (;;) {                       // $4299 HoleLoop
+      c.fetchConst(0x49);                   // eor #$65
+      { const v = c.fetchConst(0x65); c.a ^= v; c.nz(c.a); }
+      c.edge();
+      c.fetchConst(0x18);                   // clc
+      { c.readConst(c.pc, 0x69); c.c = 0; }
+      c.edge();
+      c.fetchConst(0x69);                   // adc #$92
+      { const v = c.fetchConst(0x92); c.adc(v); }
+      c.edge();
+      c.fetchConst(0xD1);                   // cmp ($00),Y
+      { const v = indYRead(c, 0x00); c.cmp(c.a, v); }
+      c.edge();
+      branch(c, 0xF0, 0x03, c.z === 1, 0x20);   // beq Okay
+      if (c.z !== 1) {
+        jsrPush(c, 0x66, 0x42);             // jsr self_destruct
+        return;
+      }
+      c.fetchConst(0x88);                   // $42A5 dey
+      { c.readConst(c.pc, 0x10); c.y = (c.y - 1) & 0xFF; c.nz(c.y); }
+      c.edge();
+      branch(c, 0x10, 0xF1, c.n === 0, 0xCA);   // bpl HoleLoop
+      if (c.n === 0) continue;
+      c.fetchConst(0xCA);                   // $42A8 dex
+      { c.readConst(c.pc, 0xF0); c.x = (c.x - 1) & 0xFF; c.nz(c.x); }
+      c.edge();
+      branch(c, 0xF0, 0x0F, c.z === 1, 0x48);   // beq Return
+      if (c.z === 1) { doRts(c, 0x60); return; }
+      c.fetchConst(0x48);                   // $42AB pha
+      { c.readConst(c.pc, 0xA5); c.push(c.a); }
+      c.edge();
+      c.fetchConst(0xA5);                   // lda $00
+      { const v = zpRead(c, 0x00); c.a = v; c.nz(v); }
+      c.edge();
+      c.fetchConst(0x18);                   // clc
+      { c.readConst(c.pc, 0x69); c.c = 0; }
+      c.edge();
+      c.fetchConst(0x69);                   // adc #$80
+      { const v = c.fetchConst(0x80); c.adc(v); }
+      c.edge();
+      c.fetchConst(0x85);                   // sta $00
+      zpWrite(c, 0x00, c.a);
+      c.edge();
+      c.fetchConst(0x68);                   // pla
+      { c.readConst(c.pc, 0x90); c.a = c.pull(); c.nz(c.a); }
+      c.edge();
+      branch(c, 0x90, 0xE1, c.c === 0, 0xE6);   // bcc HolesLoop
+      if (c.c === 0) continue outer;
+      c.fetchConst(0xE6);                   // $42B6 inc $01
+      zpInc(c, 0x01);
+      c.edge();
+      branch(c, 0xB0, 0xDD, c.c === 1, 0x60);   // bcs HolesLoop
+      if (c.c === 1) continue outer;
+      doRts(c, 0x60);
+      return;
+    }
+  }
+}
+
 const routines = [
   { name: "delay_41k", entry: 0x4207, spans: [[0x4207, 0x4212]], impl: delay41kImpl,
     doc: "Busy-wait loop used by paddle/button timing (hand-written JS)." },
@@ -237,8 +344,8 @@ const routines = [
     doc: "Read selected paddle, normalize to gun angle 4..$34 (hand-written JS)." },
   { name: "check_button", entry: 0x423f, spans: [[0x423f, 0x4261]], impl: checkButtonImpl,
     doc: "Debounce fire button and call FireShell on a new press (hand-written JS)." },
-  { name: "do_updates", entry: 0x427a, spans: [[0x427a, 0x42bb]],
-    doc: "Per-frame update fan-out plus copy-protection hole check." },
+  { name: "do_updates", entry: 0x427a, spans: [[0x427a, 0x42bb]], impl: doUpdatesImpl,
+    doc: "Per-frame update fan-out plus copy-protection hole check (hand-written JS)." },
 ];
 
 const functions = {};

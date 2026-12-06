@@ -25,21 +25,22 @@
 | `$1D00` | `$1D03` | boot | `boot_start` | span | Boot stub entry: jump to the copy-protection / relocation code at $1D1F. |
 | `$1D1F` | `$1DB5` | boot | `fill_holes` | span | Copy-protection hole filler: writes a checksum pattern, erases the stub, then relocates $2000-$5FFF to $4000-$7FFF. |
 | `$4000` | `$400E` | init | `cold_init` | JS | Clear score/high-score and fall into warm init (hand-written JS). |
-| `$400E` | `$4044` | init | `warm_init` | span | Update high score, clear text, delay and wait for start key. |
+| `$400E` | `$4044` | init | `warm_init` | JS | Update high score, clear text, delay and wait for start key (hand-written JS head; delay loop stays stubbed). |
 | `$4044` | `$40B4` | init | `warm_init_key_loop` | span | Warm-init key loop: wait for a key/steering input and update the title screen. |
-| `$40B4` | `$40DD` | mainloop | `main_loop` | span | Frame entry: difficulty/bomb delay dispatch into LateEntry. |
+| `$40B4` | `$40DD` | mainloop | `main_loop` | JS | Frame entry: difficulty/bomb delay dispatch into LateEntry (hand-written JS). |
 | `$40DD` | `$4207` | mainloop | `late_entry` | span | Per-frame game update, input, gun angle and explosion timer. |
 | `$4207` | `$4212` | input | `delay_41k` | JS | Busy-wait loop used by paddle/button timing (hand-written JS). |
 | `$4212` | `$423F` | input | `read_paddle` | JS | Read selected paddle, normalize to gun angle 4..$34 (hand-written JS). |
 | `$423F` | `$4261` | input | `check_button` | JS | Debounce fire button and call FireShell on a new press (hand-written JS). |
 | `$4266` | `$427A` | protection | `self_destruct` | span | Copy-protection failure path: overwrite the program with $00 and loop. |
-| `$427A` | `$42BB` | input | `do_updates` | span | Per-frame update fan-out plus copy-protection hole check. |
+| `$427A` | `$42BB` | input | `do_updates` | JS | Per-frame update fan-out plus copy-protection hole check (hand-written JS). |
+| `$42BC` | `$42D5` | init | `erase_and_start` | JS | Startup stub: clear $1D00-$1FFF, then jump to cold_init (hand-written JS). |
 | `$42BC` | `$42D5` | boot | `erase_and_start` | span | Startup stub: clear $1D00-$1FFF, then jump to cold_init ($4000). |
 | `$441C` | `$454D` | para | `try_drop_para` | span | Scan fliers/lanes and decide whether to spawn a paratrooper. |
 | `$454D` | `$4571` | para | `drop_para` | JS | Allocate a para slot at the chosen ground column (hand-written JS). |
 | `$4571` | `$45A0` | para | `drop_para_cont` | span | Drop-para tail: choose a free ground column, bump the ground height and initialise the para record. |
 | `$4624` | `$469D` | gun | `redraw_gun` | JS | XOR-erase old gun sprite and draw the new angle's sprite (hand-written JS). |
-| `$4ABE` | `$4BC3` | para | `update_paras` | span | Advance parachutes, handle landing/collateral, erase old sprites. |
+| `$4ABE` | `$4BC3` | para | `update_paras` | JS | Advance parachutes, handle landing/collateral, erase old sprites (hand-written JS). |
 | `$4BC3` | `$4BCB` | para | `delay_168` | JS | Short busy-wait used around para drawing (hand-written JS). |
 | `$4BCB` | `$4C32` | para | `draw_para_no_chute` | span | Draw a falling paratrooper without a chute. |
 | `$4C32` | `$4CE6` | para | `draw_para_body` | span | Draw chute/body and test the four body quadrants. |
@@ -48,24 +49,24 @@
 | `$510E` | `$526C` | shrapnel | `add_shrapnel` | span | Allocate shrapnel fragments with velocity/color from a type. |
 | `$52EE` | `$5420` | shrapnel | `update_shrapnel` | span | Move/erase shrapnel, test ground and entity collisions. |
 | `$5420` | `$5491` | shrapnel | `draw_shrap_frag` | JS | XOR draw one shrapnel fragment and handle collision bits (hand-written JS). |
-| `$5491` | `$5552` | shrapnel | `test_shrp_hit_para` | span | Test shrapnel against parachute/body masks. |
-| `$5552` | `$5646` | shrapnel | `test_shrp_hit_flier` | span | Test shrapnel against helicopter/bomber sprite masks. |
+| `$5491` | `$5552` | shrapnel | `test_shrp_hit_para` | JS | Test shrapnel against parachute/body masks (hand-written JS). |
+| `$5552` | `$5646` | shrapnel | `test_shrp_hit_flier` | JS | Test shrapnel against helicopter/bomber sprite masks (hand-written JS). |
 | `$58F8` | `$5A6B` | sabotage | `check_sabotage` | span | Detect breached ground and walk a saboteur toward the gun. |
 | `$5A6B` | `$5B26` | sabotage | `draw_walking_para` | JS | XOR draw the walking trooper animation frames (hand-written JS). |
-| `$5BB8` | `$5BE0` | score | `increase_score` | span | Add BCD score and redraw the scoreboard. |
-| `$5BE6` | `$5C12` | score | `reduce_score` | span | Subtract BCD score, clamp at zero, redraw. |
+| `$5BB8` | `$5BE0` | score | `increase_score` | JS | Add BCD score and redraw the scoreboard (hand-written JS). |
+| `$5BE6` | `$5C12` | score | `reduce_score` | JS | Subtract BCD score, clamp at zero, redraw (hand-written JS). |
 | `$5C12` | `$5C9D` | score | `do_draw_score` | JS | Convert score to four BCD digits and XOR glyphs into the HIRES scoreboard (hand-written JS). |
-| `$5CEC` | `$5DE9` | init | `init_game` | span | Clear entities, ground, playfield and draw the initial score. |
+| `$5CEC` | `$5DE9` | init | `init_game` | JS | Clear entities, ground, playfield and draw the initial score (hand-written JS). |
 | `$5DEA` | `$5E83` | shells | `fire_shell` | span | Allocate a shell, set velocity from gun angle, draw muzzle. |
-| `$5EAC` | `$5FCF` | shells | `update_shells` | span | Move shells, test para/bomb/flier collisions, erase old pixels. |
+| `$5EAC` | `$5FCF` | shells | `update_shells` | JS | Move shells, test para/bomb/flier collisions, erase old pixels (hand-written JS). |
 | `$5FCF` | `$6018` | shells | `test_bomb_shot` | JS | Test shell against the two falling bombs (hand-written JS). |
 | `$6018` | `$60AD` | shells | `test_para_shot` | JS | Test shell against para body masks and award score (hand-written JS). |
 | `$619A` | `$6277` | flier | `try_create_flier` | span | Spawn a helicopter/bomber in a free flier slot. |
-| `$628A` | `$6368` | flier | `update_fliers` | span | Move fliers, update bomber counters, emit heli sound. |
-| `$6368` | `$6418` | flier | `erase_draw_flier` | span | XOR-erase old flier bitmap and draw the new one. |
-| `$688A` | `$6923` | flier | `test_flier_shot` | span | Test a shell against flier sprite masks. |
+| `$628A` | `$6368` | flier | `update_fliers` | JS | Move fliers, update bomber counters, emit heli sound (hand-written JS). |
+| `$6368` | `$6418` | flier | `erase_draw_flier` | JS | XOR-erase old flier bitmap and draw the new one (hand-written JS). |
+| `$688A` | `$6923` | flier | `test_flier_shot` | JS | Test a shell against flier sprite masks (hand-written JS). |
 | `$6928` | `$69D6` | bomb | `try_drop_bomb` | JS | Pick a bomber lane and drop a bomb if conditions allow (hand-written JS). |
-| `$69D6` | `$6A87` | bomb | `update_bombs` | span | Move bombs, erase old sprites, detect ground/gun impact. |
+| `$69D6` | `$6A87` | bomb | `update_bombs` | JS | Move bombs, erase old sprites, detect ground/gun impact (hand-written JS). |
 | `$6A87` | `$6B1D` | bomb | `draw_bomb` | span | XOR draw bomb bitmap and test shell collisions. |
 | `$6B1D` | `$6B2F` | bomb | `bomb_shot_fx` | JS | Bomb destruction shrapnel, sound and score (hand-written JS). |
 | `$6B2F` | `$6B49` | bomb | `add_bomb_shrapnel` | JS | Spawn bomb debris at the bomb position (hand-written JS). |
@@ -73,8 +74,8 @@
 | `$6C31` | `$6C5B` | sound | `draw_gun_base` | JS | XOR the static gun-base bitmap (hand-written JS). |
 | `$6C5C` | `$6CD5` | sound | `make_sounds` | JS | Advance sound event and toggle speaker with per-event delay (hand-written JS). |
 | `$6D8C` | `$7131` | text | `print_title` | span | Clear the text page and print title, score, high score and instructions. |
-| `$7131` | `$7166` | text | `print_dec16` | span | Print the 16-bit value in $7C/$7D as four decimal digits. |
-| `$7166` | `$718A` | text | `print_string` | span | Print a high-bit-terminated string through OutputChar. |
+| `$7131` | `$7166` | text | `print_dec16` | JS | Print the 16-bit value in $7C/$7D as four decimal digits (hand-written JS). |
+| `$7166` | `$718A` | text | `print_string` | JS | Print a high-bit-terminated string through OutputChar (hand-written JS). |
 | `$718A` | `$719A` | text | `set_text_ptr` | JS | Load a text-page row pointer from text_line_addrs (hand-written JS). |
 | `$719A` | `$71A3` | text | `output_char` | JS | Store one high-bit-set character and advance the column (hand-written JS). |
 | `$7303` | `$736B` | text | `text_dup` | span | 未引用的重复文本例程副本（$7131-$71A2 的副本，主程序不调用）。 |
@@ -273,7 +274,7 @@ $4008  8D E6 42  STA $42E6        ; [high_score $42E6] ← A
 $400B  8D E7 42  STA $42E7        ; [$42E7] ← A
 
 ; ── $400E  warm_init  [init] ──
-; Update high score, clear text, delay and wait for start key.
+; Update high score, clear text, delay and wait for start key (hand-written JS head; delay loop stays stubbed).
 
 warm_init:
 $400E  AD EC 42  LDA $42EC        ; A ← [$42EC]
@@ -350,7 +351,7 @@ $40AF  A2 FF     LDX #$FF         ; X ← #$FF
 $40B1  4C DD 40  JMP $40DD        ; 跳转 late_entry
 
 ; ── $40B4  main_loop  [mainloop] ──
-; Frame entry: difficulty/bomb delay dispatch into LateEntry.
+; Frame entry: difficulty/bomb delay dispatch into LateEntry (hand-written JS).
 
 main_loop:
 $40B4  AD D9 42  LDA $42D9        ; A ← [delay_ctr $42D9]
@@ -608,7 +609,7 @@ $4275  C6 75     DEC $75          ; [$0075] ← [$0075]-1
 $4277  4C 70 42  JMP $4270        ; 跳转 SelfDestruct_Loop
 
 ; ── $427A  do_updates  [input] ──
-; Per-frame update fan-out plus copy-protection hole check.
+; Per-frame update fan-out plus copy-protection hole check (hand-written JS).
 
 do_updates:
 $427A  20 8A 62  JSR $628A        ; 调用 update_fliers
@@ -1343,7 +1344,7 @@ $4AB5  FE AB D5 80 FC AB D5 80  .byte $FE,$AB,$D5,$80,$FC,$AB,$D5,$80
 $4ABD  00                       .byte $00
 
 ; ── $4ABE  update_paras  [para] ──
-; Advance parachutes, handle landing/collateral, erase old sprites.
+; Advance parachutes, handle landing/collateral, erase old sprites (hand-written JS).
 
 update_paras:
 $4ABE  A2 00     LDX #$00         ; X ← #$00
@@ -2306,7 +2307,7 @@ $548F  18        CLC              ; 清进位 C
 $5490  60        RTS              ; 返回
 
 ; ── $5491  test_shrp_hit_para  [shrapnel] ──
-; Test shrapnel against parachute/body masks.
+; Test shrapnel against parachute/body masks (hand-written JS).
 
 test_shrp_hit_para:
 $5491  A6 85     LDX $85          ; X ← [$0085]
@@ -2422,7 +2423,7 @@ $5550  18        CLC              ; 清进位 C
 $5551  60        RTS              ; 返回
 
 ; ── $5552  test_shrp_hit_flier  [shrapnel] ──
-; Test shrapnel against helicopter/bomber sprite masks.
+; Test shrapnel against helicopter/bomber sprite masks (hand-written JS).
 
 test_shrp_hit_flier:
 $5552  A6 85     LDX $85          ; X ← [$0085]
@@ -3058,7 +3059,7 @@ $5BAC  00 04 00 1F 40 2E 00 0E  .byte $00,$04,$00,$1F,$40,$2E,$00,$0E ; 行走�
 $5BB4  00 0A 00 11              .byte $00,$0A,$00,$11
 
 ; ── $5BB8  increase_score  [score] ──
-; Add BCD score and redraw the scoreboard.
+; Add BCD score and redraw the scoreboard (hand-written JS).
 
 increase_score:
 $5BB8  8D E4 5B  STA $5BE4        ; [score_change $5BE4] ← A
@@ -3089,7 +3090,7 @@ score_change:
 $5BE4  00 00                    .byte $00,$00 ; 分数变化量
 
 ; ── $5BE6  reduce_score  [score] ──
-; Subtract BCD score, clamp at zero, redraw.
+; Subtract BCD score, clamp at zero, redraw (hand-written JS).
 
 reduce_score:
 $5BE6  8D E4 5B  STA $5BE4        ; [score_change $5BE4] ← A
@@ -3191,7 +3192,7 @@ $5CDD  1C 22 22 1C 22 22 1C 7F  .byte $1C,$22,$22,$1C,$22,$22,$1C,$7F
 $5CE5  1C 22 22 3C 20 22 1C     .byte $1C,$22,$22,$3C,$20,$22,$1C ; """< ""
 
 ; ── $5CEC  init_game  [init] ──
-; Clear entities, ground, playfield and draw the initial score.
+; Clear entities, ground, playfield and draw the initial score (hand-written JS).
 
 init_game:
 $5CEC  A2 48     LDX #$48         ; X ← #$48
@@ -3399,7 +3400,7 @@ $5EA3  70 A0 70 A4 70 A6 7E 9C  .byte $70,$A0,$70,$A4,$70,$A6,$7E,$9C ; "p p$p&~
 $5EAB  00                       .byte $00
 
 ; ── $5EAC  update_shells  [shells] ──
-; Move shells, test para/bomb/flier collisions, erase old pixels.
+; Move shells, test para/bomb/flier collisions, erase old pixels (hand-written JS).
 
 update_shells:
 $5EAC  A0 00     LDY #$00         ; Y ← #$00
@@ -3858,7 +3859,7 @@ $627F  74 82 01 01 00 01 01 01  .byte $74,$82,$01,$01,$00,$01,$01,$01
 $6287  00 01 01                 .byte $00,$01,$01
 
 ; ── $628A  update_fliers  [flier] ──
-; Move fliers, update bomber counters, emit heli sound.
+; Move fliers, update bomber counters, emit heli sound (hand-written JS).
 
 update_fliers:
 $628A  A2 00     LDX #$00         ; X ← #$00
@@ -3974,7 +3975,7 @@ UpdateFliers_Return:
 $6367  60        RTS              ; 返回
 
 ; ── $6368  erase_draw_flier  [flier] ──
-; XOR-erase old flier bitmap and draw the new one.
+; XOR-erase old flier bitmap and draw the new one (hand-written JS).
 
 erase_draw_flier:
 $6368  A0 00     LDY #$00         ; Y ← #$00
@@ -4235,7 +4236,7 @@ $687A  40 3F 60 05 00 7F 7F 21  .byte $40,$3F,$60,$05,$00,$7F,$7F,$21
 $6882  00 7C 7F 09 00 00 00 00  .byte $00,$7C,$7F,$09,$00,$00,$00,$00
 
 ; ── $688A  test_flier_shot  [flier] ──
-; Test a shell against flier sprite masks.
+; Test a shell against flier sprite masks (hand-written JS).
 
 test_flier_shot:
 $688A  8D 23 69  STA $6923        ; [TestFlierShot_flier_c_pixel $6923] ← A
@@ -4427,7 +4428,7 @@ $69D2  CE DB 42  DEC $42DB        ; [bomb_drop_ctr $42DB] ← [bomb_drop_ctr $42
 $69D5  60        RTS              ; 返回
 
 ; ── $69D6  update_bombs  [bomb] ──
-; Move bombs, erase old sprites, detect ground/gun impact.
+; Move bombs, erase old sprites, detect ground/gun impact (hand-written JS).
 
 update_bombs:
 $69D6  A2 00     LDX #$00         ; X ← #$00
@@ -5084,7 +5085,7 @@ $712B  2F 4E 29 3F 00           .byte $2F,$4E,$29,$3F,$00 ; "/N)?"
 $7130  60        RTS              ; 返回
 
 ; ── $7131  print_dec16  [text] ──
-; Print the 16-bit value in $7C/$7D as four decimal digits.
+; Print the 16-bit value in $7C/$7D as four decimal digits (hand-written JS).
 
 print_dec16:
 $7131  A2 00     LDX #$00         ; X ← #$00
@@ -5120,7 +5121,7 @@ $7161  69 30     ADC #$30         ; A ← A + #$30 + C
 $7163  4C 9A 71  JMP $719A        ; 跳转 output_char
 
 ; ── $7166  print_string  [text] ──
-; Print a high-bit-terminated string through OutputChar.
+; Print a high-bit-terminated string through OutputChar (hand-written JS).
 
 print_string:
 $7166  20 8A 71  JSR $718A        ; 调用 set_text_ptr
