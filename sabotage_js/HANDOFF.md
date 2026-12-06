@@ -4,9 +4,10 @@
 
 - Repo: `/home/ft/wzong/workspace/src/games`
 - Remote: `git@github.com:zongwave/retro-rewind.git` (`main`)
-- Latest Sabotage commit: `3534963` — `try_drop_bomb` hand-written (17/49).
-  Working tree now also has `test_bomb_shot` and `check_fall_hit` (19/49)
-  verified (20k + five injection bands, 0 mismatch), pending commit.
+- Latest Sabotage commit: `febc41e` — `test_bomb_shot` / `check_fall_hit`
+  hand-written (19/49).
+  Working tree now also has `test_para_shot` (20/49) verified
+  (20k + five injection bands, 0 mismatch), pending commit.
 - Earlier: `8c0f293` — B6 (47-routine idiom layer, 20k-frame zero-diff).
 - B7 (data extraction) and B8 (browser runtime + playable page) are implemented and verified.
 - B9 docs/screenshots: `README.md`, `docs/gameplay.png`, root
@@ -30,6 +31,23 @@
   - five injection bands, 400 frames each: **0 mismatch**.
   - `check_idiom_coverage.js` → 49 routines / 49 spans / 96 targets.
 - `docs/ROUTINES.md` and `docs/DISASSEMBLY.md` regenerated.
+
+## 2026-12-06 test_para_shot hand-written (20/49)
+
+- Replaced the `$6018-$60AD` span shell with a hand-written JS routine:
+  shell column projection, five-record para scan, row-window and body-mask
+  tests, sound selection, shrapnel argument pushes, para status update and
+  score call.
+- Reproduces all branch dummy fetches, `abs,X` dummy reads on writes,
+  `abs,Y` page-cross reads, and the `add_shrapnel` six-argument stack frame.
+- Trace check confirms the original `add_shrapnel` return-address shuffle
+  reaches `$608C`, so the post-call score path is exercised.
+- Regression:
+  - 20,000-frame fuzz tape, `--compiled --idiom`: **0 mismatch**.
+  - five injection bands, 400 frames each: **0 mismatch**.
+  - `check_idiom_coverage.js` → 49 routines / 49 spans / 96 targets.
+- `docs/ROUTINES.md` and `docs/DISASSEMBLY.md` regenerated; `test_para_shot`
+  now shows `JS`.
 
 ## 2026-12-06 try_drop_bomb hand-written (17/49)
 

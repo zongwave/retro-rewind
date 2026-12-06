@@ -2,7 +2,7 @@
 
 本文件由 `workshop/tools/gen_routine_doc.js` 从语义模式层注册表生成。
 共 **49** 个命名例程 / 13 个域；地址为 6502 地址，
-其中 **19** 个已用手写语义实现（`JS`），其余为 span 壳（`span`）。
+其中 **20** 个已用手写语义实现（`JS`），其余为 span 壳（`span`）。
 区间为 `[entry, end)`。每个例程都以编译版逐帧差分为验收，20,000 帧 0 mismatch。
 
 | 地址 | 结束 | 域 | 例程 | 实现 | 作用 |
@@ -38,7 +38,7 @@
 | `$5DEA` | `$5E83` | shells | `fire_shell` | span | Allocate a shell, set velocity from gun angle, draw muzzle. |
 | `$5EAC` | `$5FCF` | shells | `update_shells` | span | Move shells, test para/bomb/flier collisions, erase old pixels. |
 | `$5FCF` | `$6018` | shells | `test_bomb_shot` | JS | Test shell against the two falling bombs (hand-written JS). |
-| `$6018` | `$60AD` | shells | `test_para_shot` | span | Test shell against para body masks and award score. |
+| `$6018` | `$60AD` | shells | `test_para_shot` | JS | Test shell against para body masks and award score (hand-written JS). |
 | `$619A` | `$6277` | flier | `try_create_flier` | span | Spawn a helicopter/bomber in a free flier slot. |
 | `$628A` | `$6368` | flier | `update_fliers` | span | Move fliers, update bomber counters, emit heli sound. |
 | `$6368` | `$6418` | flier | `erase_draw_flier` | span | XOR-erase old flier bitmap and draw the new one. |

@@ -59,7 +59,7 @@
 | `$5DEA` | `$5E83` | shells | `fire_shell` | span | Allocate a shell, set velocity from gun angle, draw muzzle. |
 | `$5EAC` | `$5FCF` | shells | `update_shells` | span | Move shells, test para/bomb/flier collisions, erase old pixels. |
 | `$5FCF` | `$6018` | shells | `test_bomb_shot` | JS | Test shell against the two falling bombs (hand-written JS). |
-| `$6018` | `$60AD` | shells | `test_para_shot` | span | Test shell against para body masks and award score. |
+| `$6018` | `$60AD` | shells | `test_para_shot` | JS | Test shell against para body masks and award score (hand-written JS). |
 | `$619A` | `$6277` | flier | `try_create_flier` | span | Spawn a helicopter/bomber in a free flier slot. |
 | `$628A` | `$6368` | flier | `update_fliers` | span | Move fliers, update bomber counters, emit heli sound. |
 | `$6368` | `$6418` | flier | `erase_draw_flier` | span | XOR-erase old flier bitmap and draw the new one. |
@@ -3592,7 +3592,7 @@ $6016  18        CLC              ; 清进位 C
 $6017  60        RTS              ; 返回
 
 ; ── $6018  test_para_shot  [shells] ──
-; Test shell against para body masks and award score.
+; Test shell against para body masks and award score (hand-written JS).
 
 test_para_shot:
 $6018  A6 7D     LDX $7D          ; X ← [$007D]
