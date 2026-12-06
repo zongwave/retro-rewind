@@ -235,10 +235,46 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
   登记→终审项 6：blocks.json vs ROM 全量 hex 对账）。
 - 双 sub-agent（Newton 后续 Linnaeus）独立同结论；主会话六路+加强 oracle 全绿后入账。
 
+### b124（2026-12-06）事故结案批：wild 入口刷屏（用户实机 Stage1 末屏战斗）
+- **根因链**：da65 把两段活码标成 DATA → 不在 blocks.json → 不进 __proven →
+  compiled 派发落 wild 兜底桩（单指令 JS 桩仍逐位正确，故画面正常但面板刷屏）。
+  岛1 $1914B-$19279（胜利/场景初始化族，JSR $9222@0xf5ad 真指入）；
+  岛2 $1CF31-$1CF62（far-call 存/复寄存器辅助，入口 $CF31/$CF3C，$cf33/$cf36/…是错位进入的连锁上报）。
+- **修复**：两岛按 TERM 切 33 块/156 条并入 blocks.json（12338→12371），compile_prg 重建
+  （islands 现 proven+真函数，131072 函数，ranges 1293→1291）；index.html wild 面板改左上角
+  单行徽标（⚠ N 处+点击展开+console）。**注**：b121 的 712 终局判据基线不含这 33 块
+  （新块=活码已译，非 STATIC-DATA 候选，勿并入 712 口径）。
+- **立规**：新增常驻不变量审计 `tools/proven_closure.js`（static-reachable(过近似)∖__proven 必须为空；
+  根=向量+全部 blocks 指令起点+idiom 入口+dyn_entries；jmpi 触发表口径展开；SUSPECT 启发=
+  码形干净+连读撞 TERM+邻密≥0.5）。当前 SUSPECT 队列：$ac17-$ac6f(bank5, 无静态入口/零动态命中,
+  疑死码变体)→b125 按宁滥勿漏并入。用法：`node tools/proven_closure.js --min 24`，exit2=有疑似岛。
+- 闸门：routine_equiv 3587 黑盒全一致 / cyc_sentinel 74451263 / 五带+advL2/3/4+wall4_prefix 全 PASS
+  / bundle 27.4MB smoke 双跑 PASS 零 wild。commit e2261f2 已 push。
+
+### b125（2026-12-06）宁滥勿漏并入批：$ac17 岛
+- $ac17 岛研究结案：bank5 phys 0xac17-0xac6f（无分支、rts@ac6f、$AC71 起为数据不译）；
+  全 PRG 无 JSR/branch/vector 入口、dyn_entries/日志零命中→疑死码变体，按 b124 立规并入。
+- blocks 12371→12372（1 块/46 条），blockcheck 零漂移，compile_prg 重建（proven 29565、
+  ranges 1291、131072 函数）。全闸链绿（routine_equiv 3587/cyc 74451263/五带+advL2/3/4+
+  wall4 全 PASS）+bundle 27.37MB smoke 双跑零 wild。proven_closure 复跑 SUSPECT=0。
+
+### b123（2026-12-06）静态批入账：冷区收编 98 窗/120 块/1036 条（d4ba3ce 已 push）
+- 产料 cand_clusters 712 块→106 候选窗；第三方复核脚本 b123r/verify_indep_b123.py 六路终审，
+  主会话逐项裁决后 98 窗全绿入账（DROP 8/SHRINK 8/F 复议采纳 15 窗 $96-99 族/
+  别名规则修正 hint 正则 0x?→(?:0x)? + MAN += TBL-959B/TBL-986B:b12）。
+- 证据=workshop/translated/claim_proposals_b123.md；台账 +98 行，DEBT 2181→2061。
+- **口径发现**：claims∩__proven 重叠属预期（__proven 含 STATIC-DATA 误析块），真不变量=
+  claims∩idiom span（lane C）。712 复现口径=冷区(hist 全0)∩未覆盖(idiom span∪台账 phys$ 行，
+  win-only 行不做覆盖)；固化为 **tools/final_debt.js**（b121 脚本未落盘，存档 712 vs 复算
+  714/717 差=b124 岛+勘正边界粒度，注记在工具头）。b123 后=597。
+
+### b122（2026-12-06）挂起解除批：TBL-E278 转正（bb48a2e 已 push）
+- probe_e278_all：31 带站点 phys$121d8 执行 290471 次，$A000 槽映射观测 9 种**从未含 b7**
+  ⇒ b117 宽口径打靶风险排除；1 窗/1 块/4 条入账，DEBT 2061→2060，判据 597→596。
+  终审项 4 闭合。20a4 hits=0 不构成证据+形态三态不可判别→维持挂起。
+
 ### 在跑（b121 后）
-- **在跑**：probe_e278_all.log / probe_20a4_all.log（/tmp/v60/b119/，31 带全量映射快照，
-  启动于 b119 后）。E278 全带 bad=0 ⇒ b122 入账（沿 b119 三通道模板，DEBT→2180，终审项4 闭合）；
-  20a4 即使 bad=0 仍缺形态证据（c9×30 三态不可判别）不入账，仅消解落点风险记录之。
+- ~~probe_e278_all.log / probe_20a4_all.log~~ 已结案（见 b122 批注，e278 转正/20a4 维持挂起）。
 - b121 勘正批已 push（DEBT 2180→2181）。b116b+b118 已 push（f730fd0，全闸门链绿）；b119 挂起解除批已入账（DEBT 2183→2180）。
 - **b119 结案要点**：e8ff/f008/f1b0/df9f/20a4 五挂起项 → f008/f1b0/df9f 三窗转正 STATIC-DATA。
   证据三通道=①33-bin hist 全 0 ②probe_sites.js 31 带落点执行时刻槽映射快照（f1b0 304540 次恒 b13/f008 845 次恒 b9/df9f 560 次恒 b4，零命中挂起窗）③同槽类站点推论（站点 phys 被执行⟹槽映射=站点 bank⟹落点只进站点副本）+sites_real 1672 站全枚举。
@@ -252,7 +288,9 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
   粒度断层幻影，不可也无需机械减到 0。
 - **终局判据（终审时生效）**：DEBT_final := blocks.json(12338) 粒度下
   "不在已证 idiom span 且不在台账 STATIC-DATA 窗（剔窗行除外）"的块数——
-  即 b121 后 = **712**（复现脚本=b121 会话 python 段,输出 /tmp/v60/b123/cand_clusters.txt）。
+  即 b121 后 = **712**（档）。b123 起固化为 `tools/final_debt.js`（冷区∩未覆盖口径可复算；
+  b121 会话脚本未落盘，本工具在 b121 快照复算 714，±2 勘正边界粒度注记于工具头）。
+  当前=**596**（b123 收编 120+b122 转正 1，b124 岛+3 冷块粒度注记见工具头）。
   清零 = 712 全部被新窗收编或按 AMBIGUOUS 挂 Preserve-Uncertainty 清单，
   届时尾行改写为"DEBT FINAL 0 (blocks.json 粒度) + 历史粒度注记"。
 - 每批例行：`tools/ledger_hist_scan.py`（热化复扫）+ 重算 uncovered 块数记入批注。
@@ -273,9 +311,8 @@ $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入�
 2. ~~b107 高熵存疑四簇~~ **已闭合（b123 前置分析,final_review_item2_entropy4.md）**：熵 4.6-5.5+
    ramp/自指指针/记录三人流家族字母坐实 ⇒ 结构化数据流，非压缩非密码。结构段划账入 b123。
 3. ~~TBL-7E7A 勿入区~~ **已闭合（b117 起产料侧已删除该禁令**，claims117.js 头注 A/§勿入区/统计行三处坐实；b118 沿用确认，后续产料脚本勿再携带）。
-4. **TBL-E278（phys$0e278 9B 指针组）宽口径挂起**（b117 剔出）：已证 span 续体 phys$121d8
-   `JSR $a278` 同 8K 窗类直落风险；33-bin hist=0 但调用路径在已证代码上。终审随 bank 映射
-   序列证据闭合（见 claim_proposals_b117 §7）。
+4. ~~TBL-E278（phys$0e278 9B 指针组）宽口径挂起~~ **已闭合（b122）**：31 带 probe 站点
+   290471 次 $A000 槽映射从未含 b7→打靶风险排除，窗转正入账（claim_proposals_b122.md）。
 5. **jmpi 动态跳表反查历史划账**（b118 纠误引出）：static_reach 不建模运行时 jmpi 表→
    历史 STATIC-DATA 划账窗若有臂向量指向即为活码；ledger_audit 执行未证≈0 说明已执行面无
    漏，未执行面需按 TBL-D446 类跳表目标全量反查（影响 G2 语义覆盖定性，不影响 DEBT 数）。
