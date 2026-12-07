@@ -61,13 +61,18 @@ const attract_anim_driver_f1a8 = {
   spans: [[0x1f1a8, 0x1f26c]],
   doc: "标题/演示动画驱动：初始化($FEB8/sei/$FC20/$D875/$E214/$EC=#$40/A=#$53)后入状态头 $F1CC——按 $FC 从 $F284/$F290 取 $FF 计数、$F26C/$F278 取串号经 $CD20 装载，$F638/$F02E/$FEAC/$FB7F 后内环 JSR $FB9C($FC==5 插 JSR $B127) dec $FF 回环，再按 $FC 分派(#$0B 等 $E0 bit4 收尾/#$07 JSR $ADC0+$FC=#9/#$06 $FC=#7/#$01 $FF=#$28 内环且 $FF==$14 时 $FC20 #$13 与 #0)其余回 $F1CC。入口=未证宿主 JSR@$EE17；中段入口 $F1CC 带内 JMP×3；五带 0 转移。",
 };
-// $F29D：屏初始化第三变体（串号经 $F2E7 表按 $0435 取值、A=#$28 经 $FE7B）。
-// 全 PRG 无 JSR/JMP 目标、无字节对指针命中、五带 0 转移 = 死变体登记。
+// $F29C：屏初始化第三变体（串号经 $F2E7 表按 $0435 取值、A=#$28 经 $FE7B）。
+// b164 span 左扩 1B 收编块 1f29c：前导 `58 20 b8 fe`(CLI+JSR $FEB8) 全 PRG 仅三例
+// @1f052(A 变体内)/1f093(B 变体入口)/1f29c(本入口)，与已证 $F093 入口逐字节同构——
+// 旧 span 自 $F29D 起漏左界 1 字节。入口勘正注：$F29D 本体 0 静态目标；$F29C 唯一静态
+// 指涉=JSR@phys1ee1d=已证死支 attract_dead_ee1d(h67-bin 0 转移；热分派器 LDA $35/AND #$04/
+// BNE@1ee00 hist1.7M 恒不取，孪生支 $F093 站 1ee11 hist=57 证带活、本支冷因=bit2 恒 0)。
+// 死变体定性不变：真入口不可达(唯一来路=已证死支)，永不派发。
 const screen_init_c_dead_f29d = {
   name: "screen_init_c_dead_f29d",
   entryPhys: 0x1f29d,
-  spans: [[0x1f29d, 0x1f2e5]],
-  doc: "$F04E/$F093 同族第三变体(串号经 $F2E7 表按 $0435 取值、A=#$28 经 $FE7B、$35&=#$FB)：全 PRG 无 JSR/JMP 目标+无指针字节对+五带 0 转移=死变体，永不派发。",
+  spans: [[0x1f29c, 0x1f2e5]],
+  doc: "$F04E/$F093 同族第三变体(串号经 $F2E7 表按 $0435 取值、A=#$28 经 $FE7B、$35&=#$FB)：$F29D 本体无 JSR/JMP 目标+无指针字节对+67-bin 0 转移=死变体；$F29C 唯一静态来路=死支 attract_dead_ee1d 之 JSR(h0，恒不取分派支)⇒真入口不可达，永不派发。b164 span 左扩 1B 收编块 1f29c(CLI 前导与 $F093 入口逐字节同构)。",
 };
 // $F2E9：演示流初始化。$35 bit4 已置则跳 $F366 RTS 早退；否则推进记录流游标
 // $0422=$959e[$0422]、$35|=#$10、$FC20(0)、$FD8B、$FEB8、$D875/$E214、
@@ -142,14 +147,15 @@ const attract_anim_ee17 = {
   spans: [[0x1ee17, 0x1ee1d]],
   doc: "JSR 已证 $F1A8+JMP 已证 $FF85。入口=表字节对静态@phys$0b127(未证宿主，0 转移)。",
 };
-// $EE1D：JSR $F29C(落已证死变体 screen_init_c_dead_f29d 前置数据噪声区)+JMP $ED76。
+// $EE1D：JSR $F29C(落已证死变体 screen_init_c_dead_f29d 之真入口——b164 勘误：
+// $F29C=CLI 前导+变体体，非「前置数据噪声区」)+JMP $ED76。
 // 全 PRG 无 JSR/JMP 静态调用点、表字节对亦无——死支登记(沿 screen_init_c_dead
 // 惯例，block 起点 1ed1d 存在故减账)。
 const attract_dead_ee1d = {
   name: "attract_dead_ee1d",
   entryPhys: 0x1ee1d,
   spans: [[0x1ee1d, 0x1ee23]],
-  doc: "死支：JSR $F29C(→死变体数据噪声区)+JMP $ED76。全 PRG 无静态调用点+五带 0 转移。",
+  doc: "死支：JSR $F29C(→死变体 screen_init_c_dead_f29d 真入口，b164 勘误)+JMP $ED76。全 PRG 无静态调用点+五带 0 转移。",
 };
 
 // —— 第六十四批（2026-12-03）：南带 $FAAA-$FFD9 attract 串驱动+复位/选角胶合 ——
