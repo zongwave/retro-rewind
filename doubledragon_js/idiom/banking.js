@@ -84,6 +84,36 @@ const far_wrap_bank6_abb0 = {
   doc: "压 $BFFF 影子，切 bank6 JSR $ABB0，尾派发 $FC2F。",
 };
 
+// —— 第一百六十三批（2026-12-07）：$FCxx far 包装族第 10 员 + bank2 $8000 跳表槽 #4 ——
+// 用户浏览器实测第二关通关后到达 $FCA1 族（通关结算带），b162 后判据冷单实证：
+// 本 15B 窗 [1fca1,1fcb0) 恰卡在已证 far_wrap_bank2_8006($1FC92) 与
+// far_wrap_bank6_abb0($1FCB0) 之间，字节与两者逐字段同构（再生 ROM 取证）：
+//   AD FF BF LDA $BFFF / 48 PHA / A9 02 LDA #$02 / 20 2D FF JSR $FF2D /
+//   20 09 80 JSR $8009 / 4C 2F FC JMP $FC2F。
+// 唯一静态调用者 JSR $FCA1@phys$18c50 属已证 hook_probe_8c50（scriptcmd 脚本命令，
+// 经表派发）——冷因=该脚本命令此前所有带从未派发，非死码（通关结算触发，活体）。
+// 兄弟成员全热（$1FC23 h=5.3万/$1FC34 h=750万/$1FC92 h=315万/$1FCB0 h=875万），
+// 等价性由 routine_equiv stage2 黑盒随状态对拍覆盖（同族先例 b126d/b130，无手写 impl）。
+const far_wrap_bank2_8009 = {
+  name: "far_wrap_bank2_8009",
+  entryPhys: 0x1fca1,
+  spans: [[0x1fca1, 0x1fcb0]],
+  doc: "压 $BFFF 影子，切 bank2 JSR $8009（跳表槽 #4→$ACCF），尾派发 $FC2F。调用者=已证 hook_probe_8c50 脚本命令派发；第二关通关带活体（用户实测+6-bin 冷单 b163 转正）。",
+};
+// bank2 $8000 跳表第 4 槽（前三槽 0x08000/0x08003/0x08006 已证）。目标 $ACCF：
+// LDA #$60→JSR $C000→BCS 尾；LDA $0643 计数 6 位左移入 $29:$2A、ADC #$20、
+// JSR $ABFE、LDA #$00/LDY #$20→JSR $AC7B、STX $05BC、DEC $0643、RTS。
+// $ACCF 字节带已在 TBL-AC95 静态数据窗账内（b121 注"accf 已证只读"）——
+// 本槽证明其兼有代码入口角色（数据窗与冷代码入口重叠，hist 两侧均 0 不冲突），
+// Preserve Uncertainty：不改写 b121 历史行，双角色注记于此。
+// JSR $8009 静态站共 2：本包装 $1FCA9、phys$12b1b(b12 视角) hist=0。
+const bank2_tramp_accf_8009 = {
+  name: "bank2_tramp_accf_8009",
+  entryPhys: 0x08009,
+  spans: [[0x08009, 0x0800c]],
+  doc: "bank2 跳板 #4：JMP $ACCF（$0643 计数 6 位移位→$ABFE/$AC7B→STX $05BC/DEC 返回）。JSR 站 2 处 hist=0；入口=已证 far_wrap_bank2_8009 之尾跳。",
+};
+
 // $EC6C：MMC3 提交序列。STA $E000（命令锁存）→ $EC71 DEX/BNE×$0C 短延时
 // （已证 timing/delay_x_dex，绕开其 span 逐指令派发）→ JSR $F5E0 →
 // JSR $FC34（已证 far_wrap_bank2_8003）→ JMP $EC57（出 span：PLA 吞返回地址
@@ -220,7 +250,7 @@ module.exports = makeDomain("banking", [far_rts_bridge, far_call_epilogue,
   mmc3_r6_latch4_fec4, mmc3_r6_latch2_gated_fefd, far_thunk_c00c, far_jump_bank5_c006,
   bank2_tramp_stage_8000, bank2_tramp_sched_8003, bank2_tramp_a800_8006,
   bank4_tramp_scrolltick_8000, bank4_tramp_scenegate_8003, bank4_tramp_bec7_8006,
-  far_guard_tail_ff5a],
+  far_guard_tail_ff5a, far_wrap_bank2_8009, bank2_tramp_accf_8009],
   {
     0x1ff2d: makeShell(()=>BK.gen[0x1ff2d], 0x1ff2d, far_rts_bridge.spans, "__idio_ff2d"),
     0x1fc2f: makeShell(()=>BK.gen[0x1fc2f], 0x1fc2f, far_call_epilogue.spans, "__idio_fc2f"),
@@ -247,5 +277,7 @@ module.exports = makeDomain("banking", [far_rts_bridge, far_call_epilogue,
     0x10003: makeShell(()=>BK.gen[0x10003], 0x10003, bank4_tramp_scenegate_8003.spans, "__idio_b4_8003"),
     0x10006: makeShell(()=>BK.gen[0x10006], 0x10006, bank4_tramp_bec7_8006.spans, "__idio_b4_8006"),
     0x1ff5a: makeShell(()=>BK.gen[0x1ff5a], 0x1ff5a, far_guard_tail_ff5a.spans, "__idio_ff5a"),
+    0x1fca1: makeShell(()=>BK.gen[0x1fca1], 0x1fca1, far_wrap_bank2_8009.spans, "__idio_fca1"),
+    0x08009: makeShell(()=>BK.gen[0x08009], 0x08009, bank2_tramp_accf_8009.spans, "__idio_b2_8009"),
   });
 const BK=module.exports;
