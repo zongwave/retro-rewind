@@ -28,7 +28,7 @@
 | `$400E` | `$4044` | init | `warm_init` | JS | Update high score, clear text, delay and wait for start key (hand-written JS head; delay loop stays stubbed). |
 | `$4044` | `$40B4` | init | `warm_init_key_loop` | span | Warm-init key loop: wait for a key/steering input and update the title screen. |
 | `$40B4` | `$40DD` | mainloop | `main_loop` | JS | Frame entry: difficulty/bomb delay dispatch into LateEntry (hand-written JS). |
-| `$40DD` | `$4207` | mainloop | `late_entry` | span | Per-frame game update, input, gun angle and explosion timer. |
+| `$40DD` | `$4207` | mainloop | `late_entry` | JS | Per-frame game update, input, gun angle and explosion timer (hand-written JS). |
 | `$4207` | `$4212` | input | `delay_41k` | JS | Busy-wait loop used by paddle/button timing (hand-written JS). |
 | `$4212` | `$423F` | input | `read_paddle` | JS | Read selected paddle, normalize to gun angle 4..$34 (hand-written JS). |
 | `$423F` | `$4261` | input | `check_button` | JS | Debounce fire button and call FireShell on a new press (hand-written JS). |
@@ -373,7 +373,7 @@ $40D9  E0 05     CPX #$05         ; 比较 X 与 #$05
 $40DB  F0 4D     BEQ $412A        ; 若 Z=1 则跳转 LateEntry_UpdateGame
 
 ; ── $40DD  late_entry  [mainloop] ──
-; Per-frame game update, input, gun angle and explosion timer.
+; Per-frame game update, input, gun angle and explosion timer (hand-written JS).
 
 late_entry:
 $40DD  E8        INX              ; X ← X+1

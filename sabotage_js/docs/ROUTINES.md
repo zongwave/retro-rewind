@@ -2,7 +2,7 @@
 
 本文件由 `workshop/tools/gen_routine_doc.js` 从语义模式层注册表生成。
 共 **50** 个命名例程 / 13 个域；地址为 6502 地址，
-其中 **48** 个已用手写语义实现（`JS`），其余为 span 壳（`span`）。
+其中 **49** 个已用手写语义实现（`JS`），其余为 span 壳（`span`）。
 区间为 `[entry, end)`。每个例程都以编译版逐帧差分为验收，20,000 帧 0 mismatch。
 
 | 地址 | 结束 | 域 | 例程 | 实现 | 作用 |
@@ -10,7 +10,7 @@
 | `$4000` | `$400E` | init | `cold_init` | JS | Clear score/high-score and fall into warm init (hand-written JS). |
 | `$400E` | `$4044` | init | `warm_init` | JS | Update high score, clear text, delay and wait for start key (hand-written JS head; delay loop stays stubbed). |
 | `$40B4` | `$40DD` | mainloop | `main_loop` | JS | Frame entry: difficulty/bomb delay dispatch into LateEntry (hand-written JS). |
-| `$40DD` | `$4207` | mainloop | `late_entry` | span | Per-frame game update, input, gun angle and explosion timer. |
+| `$40DD` | `$4207` | mainloop | `late_entry` | JS | Per-frame game update, input, gun angle and explosion timer (hand-written JS). |
 | `$4207` | `$4212` | input | `delay_41k` | JS | Busy-wait loop used by paddle/button timing (hand-written JS). |
 | `$4212` | `$423F` | input | `read_paddle` | JS | Read selected paddle, normalize to gun angle 4..$34 (hand-written JS). |
 | `$423F` | `$4261` | input | `check_button` | JS | Debounce fire button and call FireShell on a new press (hand-written JS). |
