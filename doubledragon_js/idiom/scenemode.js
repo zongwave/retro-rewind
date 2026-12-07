@@ -68,8 +68,9 @@ const xy_restore_bd8d = {
 const pause_door_bcda = {
   name: "pause_door_bcda",
   entryPhys: 0x1bcda,
-  spans: [[0x1bcda, 0x1bd3e]],
-  doc: "mode2 出界门链：$34&#$20→$BCC9 尾；$0424∈{8,81}/$04A5>=$40/$039D==0 三支落穿 $BD1B；$039D==#$81 直达尾；置备臂 $039D=#$81+$0480/$0481/$039C 写+JSR $FC20(#$51)→尾。",
+  spans: [[0x1bcda, 0x1bd41]],
+  doc: "mode2 出界门链：$34&#$20→$BCC9 尾；$0424∈{8,81}/$04A5>=$40/$039D==0 三支落穿 $BD1B；$039D==#$81 直达尾；置备臂 $039D=#$81+$0480/$0481/$039C 写+JSR $FC20(#$51)→尾。" +
+       "b153' span 延长 [..,1bd41)：含共享尾 $BD3E JMP $BCC9(4C C9 BC，备/解两臂共用的『→尾』正主，落点首跑证=b152 已验 pause 带 hist=55)；span 尾贴已证 $BD41 右界。",
 };
 // $BD1B（b116）：$BCDA 门链落穿体（双入口：$BCE6/$BCEE/$BCF6 beq 站 + $BCF1
 // bcs 站，均在 pause_door_bcda span 内，覆盖派发无缝接力）。$039D==#$82→JMP

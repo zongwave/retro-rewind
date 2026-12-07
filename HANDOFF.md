@@ -1558,3 +1558,11 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 全部 MACHINE XCHECK PASS(state 级)：bot_L02/L02b/L02c/L05/s101/s202/s303 + gameover2/pause/attract/selmap/menu2p；driver=/tmp/v60/b152_driver.sh(P=5)，summary 快照=tapes/sweep/b147_xcheck_summary.txt。
 - 12 带+12 hm 已入 workshop/tapes/sweep/（tape_b147_*.json / hm_b147_*.bin，与 hm_L01 先例同格式）；52-bin 并集口径不变（hm 早已入账 final_debt，账面 0 变）。
 - 解锁 b153'=span 延长例程批（[1ede1,1ede9) wait_flag_f1_set 冷支续段 + 1bd3e 1B JMP $BCC9 落点×55，取证见 b152/b153 队列节）。
+
+## b153' span 延长例程批（2026-12-07）：G2 run 覆盖缺口清零（63→0 instr / 4→0 runs）
+- wait_frame_ge2 span [1edd9,1ede9)：并入 $F1>2 冷支 $EDE1 高水位锁存(CMP $B538..$066A/BCC/STA)；右贴 ede9。
+- pause_door_bcda span [1bcda,1bd41)：并入共享尾 $BD3E JMP $BCC9(备/解两臂共站)；右贴 bd41；bd1b 不动。
+- 证据=12 带 b152 全 PASS 后 b147 attract/pause 带首跑足迹(1ede1×4/1ede4×2/1ede6×2、1bd3e×55)。
+- 闸门 13/13 全绿：routine_equiv 3631 例程×状态全一致/span_audit 929 例程互撞 0/cyc 74451263/11 带 XCHECK PASS(含两新带复验延长段)/hotreg uncovered=0/**判据维持 182**（两笔非块起点，销 run 覆盖账）。
+- **意义：G2①覆盖条目由 100.00%(4 run/65 指令未证) 达到完全闭合=运行时取证面 27.03G 指令 100% 落 idiom。**
+- 剩余 182：b148 HOLD 94 live(+24 让位) + 结构性散簇；解药仍需新证据通道（人工录带/boss poke-init 带评审）。1fca1 系 6 块纯输入通道枯竭判定维持。
