@@ -1,0 +1,13 @@
+[package]
+name = "apple2-core"
+description = "Cycle-accurate Apple II emulator core (NMOS 6502, soft switches, HGR, speaker) reusable across Apple II games"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+font8x8 = "0.3"
+
+[dev-dependencies]
+serde_json = "1"

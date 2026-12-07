@@ -1,0 +1,21 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/apple2-core",
+    "crates/apple2-native",
+    "crates/sabotage",
+    "crates/sabotage-native",
+    "crates/sabotage-wasm",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/zongwave/retro-rewind"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"

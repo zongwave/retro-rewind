@@ -1,0 +1,13 @@
+[package]
+name = "sabotage"
+description = "Sabotage (Apple II, 1981) game adapter on top of apple2-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+apple2-core = { path = "../apple2-core" }
+
+[dev-dependencies]
+serde_json = "1"

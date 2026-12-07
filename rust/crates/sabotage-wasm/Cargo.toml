@@ -1,0 +1,15 @@
+[package]
+name = "sabotage-wasm"
+description = "WASM bindings for the Sabotage Rust core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+apple2-core = { path = "../apple2-core" }
+sabotage = { path = "../sabotage" }
+wasm-bindgen = "0.2"
