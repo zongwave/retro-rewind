@@ -55,7 +55,7 @@ workshop/
     main.js                 浏览器运行时 + hi-res page1 渲染器
     highscore.js            最高分 BCD 读写与 localStorage 持久化（浏览器层）
     demo_tape.js            survival 输入带前 1,500 帧（demo 用）
-idiom/                  语义模式层（49 个例程 / 13 个域，26 个手写语义实现）
+idiom/                  语义模式层（50 个例程 / 13 个域，全部手写语义实现）
 docs/                   可行性报告、内存布局、例程目录、全量反汇编与截图
 ```
 
@@ -69,13 +69,7 @@ docs/                   可行性报告、内存布局、例程目录、全量�
   20,000 帧 fuzz 带（normalized paddle 0..1）**0 mismatch**；1,000 帧带同样 0 mismatch。
 - **覆盖**：单带 fuzz20k 覆盖 6,048 / 6,796 字节（88.99%）；叠加定向注入带后
   **并集 6,796 / 6,796 字节（100%）**，全部 48 段程序区均有执行证据。
-- **语义模式层**：49 个已对拍验证的例程 / 13 个域以命名 JS routine 表达；
-  其中 22 个（`cold_init`、`delay_41k`、`delay_168`、`set_text_ptr`、`output_char`、
-  `explode_para`、`add_bomb_shrapnel`、`draw_gun_base`、`read_paddle`、`drop_para`、
-  `draw_shrap_frag`、`redraw_gun`、`make_sounds`、`do_draw_score`、`draw_walking_para`、
-  `check_button`、`try_drop_bomb`、`test_bomb_shot`、`check_fall_hit`、`test_para_shot`、
-  `bomb_shot_fx`、`explode_gun`）
-  已从 span 壳推进到手写语义实现，
+- **语义模式层**：50 个已对拍验证的例程 / 13 个域全部以命名 JS routine 手写表达，
   逐条复现原指令的总线访问与周期；安装 idiom 层后 20k 差分仍为 0 mismatch。
 - **数据层**：冷启动 `$42BC` 截取 5,633 个非代码字节；`--compiled --data` 跑 20,000 帧
   仍 0 mismatch，证明不依赖 ROM 镜像也能从冷启动状态完整运行。
@@ -93,7 +87,7 @@ docs/                   可行性报告、内存布局、例程目录、全量�
   `sabotage` + `sabotage_jumpdown` + `selfdestruct` + `paddles` + `flier` 九条带；
   每条带都用同一注入脚本对 golden 与编译版逐帧差分（0 mismatch）。
   注入只写 RAM（测试输入），不改变运行时语义。
-- 语义模式层 49 个例程 / 13 个域，覆盖全部 96 个 JSR/JMP 可调用目标
+- 语义模式层 50 个例程 / 13 个域，覆盖全部 96 个 JSR/JMP 可调用目标
   （仅启动桩与复制保护自毁例程按文档保留、运行期不执行）；
   `workshop/tools/check_idiom_coverage.js` 是这条完整性的回归闸门；
   例程目录见 [docs/ROUTINES.md](docs/ROUTINES.md)。

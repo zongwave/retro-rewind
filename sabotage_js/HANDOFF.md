@@ -4,10 +4,23 @@
 
 - Repo: `/home/ft/wzong/workspace/src/games`
 - Remote: `git@github.com:zongwave/retro-rewind.git` (`main`)
-- Latest Sabotage commit: `5e1ca7d` — `print_dec16` + `print_string`
-  hand-written (24/49).
-- Working tree: `increase_score` + `reduce_score` hand-written (26/49),
-  verified fuzz20000 --compiled --idiom 20,000 frames 0 mismatch.
+- Latest Sabotage commit: `c35573d` — `print_title` hand-written,
+  **ROUTINES 50/50** (all 50 named routines now have hand-written JS
+  semantic implementations).
+- Verified fuzz20000 --compiled --idiom --fetch-check 20,000 frames
+  0 mismatch; bombhit/sabotage/sabotage_jumpdown/flier inject bands
+  400 frames each 0 mismatch.
+
+## 2026-12-07 print_title hand-written (50/50)
+- Replaced the `$6D8C-$7131` span shell in `idiom/text.js`: 24-row text
+  clear loop (`STA ($76),Y`, DEY/DEX/BPL), 24 inline-string `print_string`
+  calls, current/high score `print_dec16` calls, the `$2C` `output_char`
+  comma, and the final RTS.  Each JSR is replayed through `jsrPush` so the
+  inline string reader returns to the instruction after its terminator.
+- Gates: `check_idiom_coverage` clean (50/50 spans); fuzz20000
+  `--compiled --idiom --fetch-check` 20,000 frames **0 mismatch**; four
+  inject bands 400 frames each **0 mismatch**.  `ROUTINES.md` and
+  `DISASSEMBLY.md` regenerated.
 
 ## 2026-12-06 increase_score + reduce_score hand-written (26/49)
 - Replaced the `$5BB8-$5BE0` / `$5BE6-$5C12` span shells: BCD add/sub via
