@@ -293,8 +293,21 @@ window.__dd2boot=function(audioOk){
   let fpsFrames=0, fpsT=last, paceT=last, dead=false;
   // Uint32 直写要求小端（浏览器事实如此）；不满足则退回逐字节，防花屏。
   const LITTLE=(function(){const a=new Uint8Array(new Uint32Array([0x00ffffff]).buffer);return a[0]===0xff;})();
+  // ── 取证录像钩子（仅 console 触发，不参与游戏逻辑）：
+  //   __recStart() 开始记录逐帧输入；__recStop() 结束并自动下载 dd2-tape.json。
+  //   该带与 workshop/tapes 同格式(frames[]=逐帧 joypad 位图)，可直接进 machine_xcheck
+  //   与真 ROM 对拍——用于复现"真机必现、bot 不现"的输入时序类问题。
+  window.__rec=false; window.__tape=null;
+  window.__recStart=()=>{window.__tape=[];window.__rec=true;console.log("DD2 tape REC on");};
+  window.__recStop=(save)=>{window.__rec=false;const t=window.__tape||[];
+    const j=JSON.stringify({frames:t});
+    console.log("DD2 tape frames="+t.length+" bytes="+j.length);
+    if(save!==false){const b=new Blob([j],{type:"application/json"});const a=document.createElement("a");
+      a.href=URL.createObjectURL(b);a.download="dd2-tape.json";a.click();}
+    window.__lastTape=j;return t.length;};
   function step(){
     const drv=(typeof window.__drive==="function")?window.__drive(frames):bits|(jumpPtrs.size?3:0);
+    if(window.__rec&&window.__tape.length<1200000)window.__tape.push(drv|0);
     try{ m.bus.setButtons(1,drv|0); m.frame(); if(AUDIO)AUDIO.pump(); }catch(e){
       dead=true; fEl.innerHTML='<span style="color:#f66">引擎停止：'+e.message+
         '（编译覆盖缺口，请把复现操作反馈给开发者）</span>'; return false; }
