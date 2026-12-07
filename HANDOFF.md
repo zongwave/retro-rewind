@@ -1381,3 +1381,13 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   第二关 clear-thunk 路径(用户实机通关才触发；tape_play2 未达该路径)。非回退：新增编译层块在带集外=按定义冷。
   回 423 条件=带扩张(录到 clear 路径的 tape)后 ledger_hist_scan 重扫。前会话"应仍=423"预期不成立，登记为准。
 - 用户真机复测：第二关通关画面无 wild 徽标（截图确认），已推进至第三/四关。
+
+## 2026-12-07 Sabotage 50/50 完成
+- `sabotage_js` 语义模式层最后一例程 `print_title($6D8C-$7131)` 手写收编,
+  **50/50 全部手写语义实现**;24 行清屏 + 24 条内嵌字符串 + 当前/最高分
+  `print_dec16` + 逗号 `output_char` + RTS 全部逐条复刻总线时序。
+- 门禁:`fuzz20000 --compiled --idiom --fetch-check` 20,000 帧 0 mismatch;
+  `bombhit/sabotage/sabotage_jumpdown/flier` 四带各 400 帧 0 mismatch;
+  `check_idiom_coverage` 50/50,`ROUTINES.md`/`DISASSEMBLY.md` 已再生。
+- 已推 `c35573d`(代码)+`0187c6f`(文档计数同步);Sabotage 主线
+  (玩法/计分/最高分/音频/Pages/截图/全量反汇编)此前均已完成。
