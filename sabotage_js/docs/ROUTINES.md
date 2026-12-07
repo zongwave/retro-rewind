@@ -2,7 +2,7 @@
 
 本文件由 `workshop/tools/gen_routine_doc.js` 从语义模式层注册表生成。
 共 **50** 个命名例程 / 13 个域；地址为 6502 地址，
-其中 **47** 个已用手写语义实现（`JS`），其余为 span 壳（`span`）。
+其中 **48** 个已用手写语义实现（`JS`），其余为 span 壳（`span`）。
 区间为 `[entry, end)`。每个例程都以编译版逐帧差分为验收，20,000 帧 0 mismatch。
 
 | 地址 | 结束 | 域 | 例程 | 实现 | 作用 |
@@ -16,7 +16,7 @@
 | `$423F` | `$4261` | input | `check_button` | JS | Debounce fire button and call FireShell on a new press (hand-written JS). |
 | `$427A` | `$42BB` | input | `do_updates` | JS | Per-frame update fan-out plus copy-protection hole check (hand-written JS). |
 | `$42BC` | `$42D5` | init | `erase_and_start` | JS | Startup stub: clear $1D00-$1FFF, then jump to cold_init (hand-written JS). |
-| `$441C` | `$454D` | para | `try_drop_para` | span | Scan fliers/lanes and decide whether to spawn a paratrooper. |
+| `$441C` | `$454D` | para | `try_drop_para` | JS | Scan fliers/lanes and decide whether to spawn a paratrooper (hand-written JS). |
 | `$454D` | `$4571` | para | `drop_para` | JS | Allocate a para slot at the chosen ground column (hand-written JS). |
 | `$4624` | `$469D` | gun | `redraw_gun` | JS | XOR-erase old gun sprite and draw the new angle's sprite (hand-written JS). |
 | `$4ABE` | `$4BC3` | para | `update_paras` | JS | Advance parachutes, handle landing/collateral, erase old sprites (hand-written JS). |

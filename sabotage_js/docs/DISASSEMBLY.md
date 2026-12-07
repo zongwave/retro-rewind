@@ -36,7 +36,7 @@
 | `$427A` | `$42BB` | input | `do_updates` | JS | Per-frame update fan-out plus copy-protection hole check (hand-written JS). |
 | `$42BC` | `$42D5` | init | `erase_and_start` | JS | Startup stub: clear $1D00-$1FFF, then jump to cold_init (hand-written JS). |
 | `$42BC` | `$42D5` | boot | `erase_and_start` | span | Startup stub: clear $1D00-$1FFF, then jump to cold_init ($4000). |
-| `$441C` | `$454D` | para | `try_drop_para` | span | Scan fliers/lanes and decide whether to spawn a paratrooper. |
+| `$441C` | `$454D` | para | `try_drop_para` | JS | Scan fliers/lanes and decide whether to spawn a paratrooper (hand-written JS). |
 | `$454D` | `$4571` | para | `drop_para` | JS | Allocate a para slot at the chosen ground column (hand-written JS). |
 | `$4571` | `$45A0` | para | `drop_para_cont` | span | Drop-para tail: choose a free ground column, bump the ground height and initialise the para record. |
 | `$4624` | `$469D` | gun | `redraw_gun` | JS | XOR-erase old gun sprite and draw the new angle's sprite (hand-written JS). |
@@ -850,7 +850,7 @@ $440D  50 78 A0 C8 E6 FE 40 64  .byte $50,$78,$A0,$C8,$E6,$FE,$40,$64 ; 伞兵�
 $4415  90 AE D6 FE 6C F2 42     .byte $90,$AE,$D6,$FE,$6C,$F2,$42 ; ".V~lrB"
 
 ; ── $441C  try_drop_para  [para] ──
-; Scan fliers/lanes and decide whether to spawn a paratrooper.
+; Scan fliers/lanes and decide whether to spawn a paratrooper (hand-written JS).
 
 try_drop_para:
 $441C  AD 28 5B  LDA $5B28        ; A ← [sabotage_side $5B28]

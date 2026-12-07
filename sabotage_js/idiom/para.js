@@ -1,5 +1,5 @@
 "use strict";
-const { makeShell, makeImpl, doRts, branch, zpRead, zpWrite, absWrite, absXRead, absXWrite,
+const { makeShell, makeImpl, doRts, branch, zpRead, zpWrite, zpInc, zpDec, absRead, absWrite, absXRead, absXWrite,
         absYRead, indYRead, indYWrite, makeDomain } = require("./shell.js");
 const { jsrPush } = require("./score.js");
 
@@ -380,6 +380,32 @@ function jmpAbs(c, target) {
   c.edge();
 }
 
+function ldaAbs(c, base) { c.fetchConst(0xAD); const v = absRead(c, base); c.a = v; c.nz(v); c.edge(); }
+function oraAbs(c, base) { c.fetchConst(0x0D); const v = absRead(c, base); c.a |= v; c.nz(c.a); c.edge(); }
+function oraAbsY(c, base) { c.fetchConst(0x19); const v = absYRead(c, base); c.a |= v; c.nz(c.a); c.edge(); }
+function ldyAbs(c, base) { c.fetchConst(0xAC); const v = absRead(c, base); c.y = v; c.nz(v); c.edge(); }
+function ldyAbsX(c, base) { c.fetchConst(0xBC); const v = absXRead(c, base); c.y = v; c.nz(v); c.edge(); }
+function ldyImm(c, v) { c.fetchConst(0xA0); const b = c.fetchConst(v); c.y = b; c.nz(b); c.edge(); }
+function styZp(c, a) { c.fetchConst(0x84); zpWrite(c, a, c.y); c.edge(); }
+function andImm(c, v) { c.fetchConst(0x29); const b = c.fetchConst(v); c.a &= b; c.nz(c.a); c.edge(); }
+function cmpAbsY(c, base) { c.fetchConst(0xD9); const v = absYRead(c, base); c.cmp(c.a, v); c.edge(); }
+function cmpZp(c, a) { c.fetchConst(0xC5); const v = zpRead(c, a); c.cmp(c.a, v); c.edge(); }
+function adcZp(c, a) { c.fetchConst(0x65); const v = zpRead(c, a); c.adc(v); c.edge(); }
+function sbcZp(c, a) { c.fetchConst(0xE5); const v = zpRead(c, a); c.sbc(v); c.edge(); }
+function adcAbsX(c, base) { c.fetchConst(0x7D); const v = absXRead(c, base); c.adc(v); c.edge(); }
+function sbcAbsX(c, base) { c.fetchConst(0xFD); const v = absXRead(c, base); c.sbc(v); c.edge(); }
+function sbcImm(c, v) { c.fetchConst(0xE9); const b = c.fetchConst(v); c.sbc(b); c.edge(); }
+function cpyImm(c, v) { c.fetchConst(0xC0); const b = c.fetchConst(v); c.cmp(c.y, b); c.edge(); }
+function sec2(c, d) { c.fetchConst(0x38); c.readConst(c.pc, d); c.c = 1; c.edge(); }
+function iny2(c, d) { c.fetchConst(0xC8); c.readConst(c.pc, d); c.y = (c.y + 1) & 0xFF; c.nz(c.y); c.edge(); }
+function dex2(c, d) { c.fetchConst(0xCA); c.readConst(c.pc, d); c.x = (c.x - 1) & 0xFF; c.nz(c.x); c.edge(); }
+function inx2(c, d) { c.fetchConst(0xE8); c.readConst(c.pc, d); c.x = (c.x + 1) & 0xFF; c.nz(c.x); c.edge(); }
+function pha2(c, d) { c.fetchConst(0x48); c.readConst(c.pc, d); c.push(c.a); c.edge(); }
+function pla2(c, d) { c.fetchConst(0x68); c.readConst(c.pc, d); c.read(0x100 | c.sp); c.a = c.pull(); c.nz(c.a); c.edge(); }
+function lsrA(c, d) { c.fetchConst(0x4A); c.readConst(c.pc, d); c.c = c.a & 0x01; c.a >>= 1; c.nz(c.a); c.edge(); }
+function aslA(c, d) { c.fetchConst(0x0A); c.readConst(c.pc, d); const b = c.a; c.c = (b >> 7) & 1; c.a = (b << 1) & 0xFF; c.nz(c.a); c.edge(); }
+function rolA(c, d) { c.fetchConst(0x2A); c.readConst(c.pc, d); const b = c.a, cy = c.c; c.c = (b >> 7) & 1; c.a = ((b << 1) | cy) & 0xFF; c.nz(c.a); c.edge(); }
+
 function updateParasImpl(c) {
   ldxImm(c, 0x00);                              // $4ABE ldx #$00
   stxZp(c, 0x78);                               // $4AC0 stx $78
@@ -585,6 +611,244 @@ function drawParaNoChuteImpl(c) {
   c.edge();
 }
 
+
+/* $44DB-$453F: test one flier drop slot against the live-para columns and
+ * either reject it or JSR drop_para.  Returns true when control reaches
+ * $453F; false if the callee bailed out (crash/NMI/IRQ). */
+function tryDropSlot(c) {
+  ldaAbsX(c, 0x45D9);                           // $44DB lda flier_drop_col,x
+  staZp(c, 0x7B);
+  ldyAbsX(c, 0x45D5);                           // $44E0 ldy drop_row,x
+  styZp(c, 0x7D);
+  cpyImm(c, 0x08);                              // $44E5 cpy #$08
+  branch(c, 0xB0, 0x56, c.c === 1, 0xD9);       // $44E7 bcs Next
+  if (c.c === 1) return true;
+  cmpAbsY(c, 0x4614);                           // $44E9 cmp min_col,y
+  branch(c, 0x90, 0x51, c.c === 0, 0xD9);       // $44EC bcc Next
+  if (c.c === 0) return true;
+  cmpAbsY(c, 0x461C);                           // $44EE cmp max_col,y
+  branch(c, 0xF0, 0x02, c.z === 1, 0xB0);       // $44F1 beq LROkay
+  if (c.z !== 1) {
+    branch(c, 0xB0, 0x4A, c.c === 1, 0xA2);     // $44F3 bcs Next
+    if (c.c === 1) return true;
+  }
+  ldxImm(c, 0x03);                              // $44F5 ldx #$03
+  for (;;) {                                    // $44F7 @Loop1
+    ldaZp(c, 0x7D);                             // $44F7 lda $7D
+    sec2(c, 0xFD);                              // $44F9
+    sbcAbsX(c, 0x45D5);                         // $44FA sbc drop_row,x
+    branch(c, 0xF0, 0x3A, c.z === 1, 0x90);     // $44FD beq Next1
+    if (c.z !== 1) {
+      branch(c, 0x90, 0x38, c.c === 0, 0x0A);   // $44FF bcc Next1
+      if (c.c !== 0) {
+        aslA(c, 0x85);                          // $4501 asl a
+        staZp(c, 0x7E);                         // $4502
+        ldyAbsX(c, 0x45C9);                     // $4504 ldy drop_dir,x
+        branch(c, 0xF0, 0x16, c.z === 1, 0x18); // $4507 beq Left1
+        if (c.z === 1) {
+          ldaAbsX(c, 0x45D1);                   // $451F lda drop_right,x
+          sec2(c, 0xE5);                        // $4522
+          sbcZp(c, 0x7E);                       // $4523
+          branch(c, 0x30, 0x12, c.n === 1, 0xC5); // $4525 bmi Next1
+          if (c.n !== 1) {
+            cmpZp(c, 0x7B);                     // $4527 cmp $7B
+            branch(c, 0x90, 0x0E, c.c === 0, 0xBD); // $4529 bcc Next1
+            if (c.c !== 0) {
+              ldaAbsX(c, 0x45CD);               // $452B lda drop_left,x
+              sec2(c, 0xE5);                    // $452E
+              sbcZp(c, 0x7E);                   // $452F
+              branch(c, 0x30, 0x06, c.n === 1, 0xC5); // $4531 bmi Next1
+              if (c.n !== 1) {
+                cmpZp(c, 0x7B);                 // $4533
+                branch(c, 0xF0, 0x08, c.z === 1, 0x90); // $4535 beq Next
+                if (c.z === 1) return true;
+                branch(c, 0x90, 0x06, c.c === 0, 0xCA); // $4537 bcc Next
+                if (c.c === 0) return true;
+              }
+            }
+          }
+        } else {
+          clc2(c, 0x7D);                        // $4509
+          adcAbsX(c, 0x45D1);                   // $450A adc drop_right,x
+          cmpZp(c, 0x7B);                       // $450D
+          branch(c, 0x90, 0x28, c.c === 0, 0xA5); // $450F bcc Next1
+          if (c.c !== 0) {
+            ldaZp(c, 0x7E);                     // $4511
+            clc2(c, 0x7D);                      // $4513
+            adcAbsX(c, 0x45CD);                 // $4514 adc drop_left,x
+            cmpZp(c, 0x7B);                     // $4517
+            branch(c, 0xF0, 0x24, c.z === 1, 0x90); // $4519 beq Next
+            if (c.z === 1) return true;
+            branch(c, 0x90, 0x22, c.c === 0, 0xB0); // $451B bcc Next
+            if (c.c === 0) return true;
+            branch(c, 0xB0, 0x1A, c.c === 1, 0xBD); // $451D bcs Next1
+          }
+        }
+      }
+    }
+    dex2(c, 0x10);                              // $4539 dex
+    branch(c, 0x10, 0xBB, c.n === 0, 0x20);     // $453A bpl Loop1
+    if (c.n === 0) continue;
+    jsrPush(c, 0x4D, 0x45);                     // $453C jsr drop_para
+    callChain(c, 0x453F);
+    return c.pc === 0x453F;
+  }
+}
+
+/* $441C-$454D: decide whether to drop a paratrooper this frame.  Counts live
+ * paras per ground column, snapshots each flier's projected landing row and
+ * horizontal span, then rotates through the four flier slots starting at an
+ * RNG-chosen index, dropping into the first slot whose landing span does not
+ * collide with an occupied column.  Hand-written; drop_para runs through the
+ * dispatcher. */
+function tryDropParaImpl(c) {
+  ldaAbs(c, 0x5B28);                            // $441C lda sabotage_side
+  oraAbs(c, 0x42D9);                            // $441F
+  oraAbs(c, 0x42DA);                            // $4422
+  branch(c, 0xF0, 0x01, c.z === 1, 0x60);       // $4425 beq DoTry
+  if (c.z !== 1) { doRts(c, 0x60); return; }    // $4427 rts
+  ldxImm(c, 0x27);                              // $4428 ldx #$27
+  ldaImm(c, 0x00);                              // $442A lda #$00
+  for (;;) {                                    // $442C clear column counts
+    staAbsX(c, 0x45A1);
+    dex2(c, 0x10);                              // $442F
+    branch(c, 0x10, 0xFA, c.n === 0, 0xA0);     // $4430 bpl
+    if (c.n !== 0) break;
+  }
+  ldyImm(c, 0x00);                              // $4432 ldy #$00
+  for (;;) {                                    // $4434 count live paras
+    ldaAbsY(c, 0x436D);                         // $4434 lda para_status,y
+    oraAbsY(c, 0x436E);                         // $4437 ora para_old_status,y
+    branch(c, 0xF0, 0x06, c.z === 1, 0xBE);     // $443A beq NotAlive
+    if (c.z !== 1) {
+      ldxAbsY(c, 0x436F);                       // $443C ldx para_xpos,y
+      incAbsX(c, 0x45A1);                       // $443F inc $45A1,x
+    }
+    c.fetchConst(0x98);                         // $4442 tya
+    { c.readConst(c.pc, 0x18); c.a = c.y; c.nz(c.a); }
+    c.edge();
+    clc2(c, 0x69);                              // $4443
+    adcImm(c, 0x05);                            // $4444
+    tay2(c, 0xC0);                              // $4446 tay
+    cpyImm(c, 0x28);                            // $4447
+    branch(c, 0x90, 0xE9, c.c === 0, 0xA2);     // $4449 bcc
+    if (c.c !== 0) break;
+  }
+  ldxImm(c, 0x04);                              // $444B ldx #$04
+  ldaImm(c, 0xFF);                              // $444D lda #$FF
+  for (;;) {                                    // $444F clear drop table
+    staAbsX(c, 0x45D4);
+    dex2(c, 0xD0);                              // $4452
+    branch(c, 0xD0, 0xFA, c.z === 0, 0xA2);     // $4453 bne
+    if (c.z !== 0) break;
+  }
+  ldxImm(c, 0x00);                              // $4455 ldx #$00
+  stxZp(c, 0x7A);                               // $4457 stx $7A
+  for (;;) {                                    // $4459 @FlierLoop
+    stxZp(c, 0x78);                             // $4459 stx $78
+    ldaAbsX(c, 0x4345);                         // $445B lda flier_status,x
+    branch(c, 0xF0, 0x56, c.z === 1, 0xBC);     // $445E beq Next
+    if (c.z !== 1) {
+      ldyAbsX(c, 0x4347);                       // $4460 ldy flier_old_x_hi,x
+      styZp(c, 0x7B);                           // $4463
+      lsrA(c, 0x29);                            // $4465 lsr a
+      andImm(c, 0x01);                          // $4466
+      staZp(c, 0x79);                           // $4468
+      branch(c, 0xF0, 0x02, c.z === 1, 0x88);   // $446A beq Leftward
+      if (c.z !== 1) { dey2(c, 0x88); dey2(c, 0xC0); } // $446C/$446D
+      cpyImm(c, 0x00);                          // $446E
+      branch(c, 0x10, 0x02, c.n === 0, 0xA0);   // $4470 bpl OnLeft
+      if (c.n !== 0) ldyImm(c, 0x00);           // $4472
+      styZp(c, 0x76);                           // $4474
+      c.fetchConst(0x98);                       // $4476 tya
+      { c.readConst(c.pc, 0x18); c.a = c.y; c.nz(c.a); }
+      c.edge();
+      clc2(c, 0x69);                            // $4477
+      adcImm(c, 0x05);                          // $4478
+      cmpImm(c, 0x28);                          // $447A
+      branch(c, 0x90, 0x02, c.c === 0, 0xA9);   // $447C bcc OnRight
+      if (c.c !== 0) ldaImm(c, 0x27);           // $447E
+      staZp(c, 0x77);                           // $4480
+      ldyAbs(c, 0x42EF);                        // $4482 ldy wave_counter
+      ldaAbsY(c, 0x6277);                       // $4485 lda flier_rows,y
+      ldyImm(c, 0x00);                          // $4488
+      sec2(c, 0xFD);                            // $448A
+      sbcAbsX(c, 0x4346);                       // $448B sbc flier_old_y,x
+      jmpAbs(c, 0x4495);                        // $448E
+      for (;;) {                                // $4495 @DidSub
+        branch(c, 0xD0, 0xFA, c.z === 0, 0xA6); // $4495 bne Iter
+        if (c.z === 0) {
+          iny2(c, 0x38);                        // $4491
+          sec2(c, 0xE9);                        // $4492
+          sbcImm(c, 0x0E);                      // $4493
+        } else break;
+      }
+      ldxZp(c, 0x7A);                           // $4497
+      c.fetchConst(0x98);                       // $4499 tya
+      { c.readConst(c.pc, 0x9D); c.a = c.y; c.nz(c.a); }
+      c.edge();
+      staAbsX(c, 0x45D5);                       // $449A
+      ldaZp(c, 0x76);                           // $449D
+      staAbsX(c, 0x45CD);                       // $449F
+      ldaZp(c, 0x77);                           // $44A2
+      staAbsX(c, 0x45D1);                       // $44A4
+      ldaZp(c, 0x79);                           // $44A7
+      staAbsX(c, 0x45C9);                       // $44A9
+      branch(c, 0xD0, 0x02, c.z === 0, 0xA9);   // $44AC bne Rightward
+      if (c.z === 1) ldaImm(c, 0x02);           // $44AE
+      clc2(c, 0x65);                            // $44B0
+      adcZp(c, 0x7B);                           // $44B1
+      staAbsX(c, 0x45D9);                       // $44B3
+    }
+    c.fetchConst(0xE6);                         // $44B6 inc $7A
+    zpInc(c, 0x7A);
+    c.edge();
+    ldaZp(c, 0x78);                             // $44B8
+    clc2(c, 0x69);                              // $44BA
+    adcImm(c, 0x0A);                            // $44BB
+    c.fetchConst(0xAA);                         // $44BD tax
+    { c.readConst(c.pc, 0xE0); c.x = c.a; c.nz(c.x); }
+    c.edge();
+    cpxImm(c, 0x28);                            // $44BE
+    branch(c, 0x90, 0x97, c.c === 0, 0xAD);     // $44C0 bcc FlierLoop
+    if (c.c !== 0) break;
+  }
+  ldaAbs(c, 0x42E4);                            // $44C2 lda rng_state
+  andImm(c, 0x1F);                              // $44C5
+  sec2(c, 0xE9);                                // $44C7
+  for (;;) {                                    // $44C8
+    sbcImm(c, 0x04);                            // $44C8
+    branch(c, 0xB0, 0xFC, c.c === 1, 0x69);     // $44CA bcs
+    if (c.c !== 1) break;
+  }
+  adcImm(c, 0x04);                              // $44CC
+  c.fetchConst(0xAA);                           // $44CE tax
+  { c.readConst(c.pc, 0x86); c.x = c.a; c.nz(c.x); }
+  c.edge();
+  for (;;) {                                    // $44CF @Loop
+    stxZp(c, 0x78);                             // $44CF
+    ldaAbs(c, 0x42E5);                          // $44D1
+    pha2(c, 0x2A);                              // $44D4
+    rolA(c, 0x68);                              // $44D5
+    pla2(c, 0x2A);                              // $44D6
+    rolA(c, 0x8D);                              // $44D7
+    staAbs(c, 0x42E5);                          // $44D8
+    if (!tryDropSlot(c)) return;                // $44DB-$453F
+    ldxZp(c, 0x78);                             // $453F
+    inx2(c, 0xE0);                              // $4541
+    cpxImm(c, 0x04);                            // $4542
+    branch(c, 0x90, 0x02, c.c === 0, 0xA2);     // $4544 bcc Lt4
+    if (c.c !== 0) ldxImm(c, 0x00);             // $4546
+    c.fetchConst(0xC6);                         // $4548 dec $7A
+    zpDec(c, 0x7A);
+    c.edge();
+    branch(c, 0xD0, 0x83, c.z === 0, 0x60);     // $454A bne Loop
+    if (c.z === 0) continue;
+    doRts(c, 0x60);                             // $454C rts
+    return;
+  }
+}
+
 /* $4C32-$4CE6: draw the para body/chute rows.  Entry A is the already-XORed
  * first body pixel; $7E selects the chute rows (nonzero, plain XOR) or the
  * body rows (zero, each nonzero pixel calls check_fall_hit before the XOR).
@@ -699,8 +963,8 @@ function drawParaBodyImpl(c) {
 }
 
 const routines = [
-  { name: "try_drop_para", entry: 0x441c, spans: [[0x441c, 0x454d]],
-    doc: "Scan fliers/lanes and decide whether to spawn a paratrooper." },
+  { name: "try_drop_para", entry: 0x441c, spans: [[0x441c, 0x454d]], impl: tryDropParaImpl,
+    doc: "Scan fliers/lanes and decide whether to spawn a paratrooper (hand-written JS)." },
   { name: "drop_para", entry: 0x454d, spans: [[0x454d, 0x4571]], impl: dropParaImpl,
     doc: "Allocate a para slot at the chosen ground column (hand-written JS)." },
   { name: "update_paras", entry: 0x4abe, spans: [[0x4abe, 0x4bc3]], impl: updateParasImpl,
