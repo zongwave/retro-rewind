@@ -1340,3 +1340,17 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   integ.js+wav_export.js(真机 Machine+tape_play1 600 帧→601 块、regWrites 2683、0 clip、
   active 462/600、谱平坦度 0.29~0.41=乐音、主峰 94/188Hz 贝斯音域；WAV=/tmp/apu_fix/play1_10s.wav)。
 - index.html 缓存 v2→v3。bundle 不含音频层（grep DD2Audio=0），单副本无需重建 bundle。
+
+## 2026-12-07 b132 静态批入账（判据 449→428）
+- 产料=Sartre(/tmp/v60/b132_material，run_all 9 步 rc=0)；主会话六路独立复核(/tmp/v60/b132_audit/
+  audit_main_b132.js + laneA_b132_main.py)全绿：块对账 21⊆449 无重/md↔claims 16 窗 188B 零错位/
+  台账+928 span 零撞/独立 40-bin 640 检查全 0/独立入口 oracle 硬入口 0/PRG 字节零漂移；
+  md5 claims=c78cc063 verdicts=260951b4 吻合。
+- 终账口径=claims 16 窗/21 块/188B（gen 日志曾报 24/210=新闸 D-a′ 缩窗前旧数，缩窗让出
+  1a288/10ede/fe7e 三块入 HOLD——**主会话曾按旧数写断言被抓活件，宁缺勿滥口径确认**）。
+- 主会话两项裁定：①窄窗 8ac6(4B)/8a01(5B) 采纳（父窗 D-a PASS+证人密度；MICRO 政策待 ADR-001 不抢跑，
+  若否决则 21→19/判据 430）；②b131 14 条 claim 行 HV.length 模板残渣勘正为 40-bin（纯注记不动数）。
+- 新闸 D-a′（窗内任意起点 walk ctl）固化进路D 闸机 v5，今后可用。
+- 剩余 428 构成≈SUSPECT 205+MICRO 165+BAN 37+DROP 7+lost 12+杂 2（四象限以 ledger_audit 为准）。
+- 下批队列不变：SUSPECT 续批（b133 起，输入=428 新冷单）；MICRO/BAN 卡 ADR-001 用户拍板；
+  bank3 冷岛 16 块维持挂起（静态穷尽+l10/l12 带未触发）。
