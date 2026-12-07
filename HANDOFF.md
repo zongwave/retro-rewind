@@ -1537,3 +1537,9 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - orphan 11 终态=9 收账+1 例程化(1d640)+2 HOLD(eff6/1556b)——b149 队列仅剩 1f29c 等待带。
 - **b147 带扩张勘正（主会话独立复算）**：Averroes 报告"reheated=53"系台账差分噪声——53=reheated 名单与 b149 deadbank(-50)+b150 orphan(-2)+b151 span(-1) 精确重合；按 52-bin 逐块体取指复算**真复热=0**（12 新带合计对 53 块全零足迹；新带独有新热 27 址与报告吻合、无一落冷块头）⇒ **b147 对冷单净增益 0**，扩带枯竭结论维持；1fca1-ad 六块纯输入通道终判枯竭（bot L02 系 180k×2 磨 boss 未通关），后续=人工录带或 boss 血量 poke-init 带（需评审）。12 新 hm 已在 /tmp/v60/sweep（复热侦测面扩大，账面 0 变）；12 带入库前需 machine_xcheck 验证（b111 纪律，排 b152+）。
 - 在途：Euclid b148 MICRO-A（132 窗/∩冷 108，facts/sides 11:03 仍在写）。
+
+## b152/b153 队列（2026-12-07，主会话取证）
+- **52-bin 覆盖刷新**：hotreg 并集 idiom_coverage **100.00%**（27.03G 指令，未证残留仅 4 run/65 指令）：①`[1ede1,1ede9)`=wait_flag_f1_set [1edd9,1ede1) 之冷支续段(CMP $066A/BCC/STA $066A 高水位锁存，b147 attract 带首跑，右贴 frame_tick_gate_ede9)；②`1bd3e` 1B JMP $BCC9 落点 55 次(pause_door_bcda/pause_latch_bd1b 两 span 尾沿 1bd3e half-open 让出，b147 pause 带首跑)。两笔=**span 延长例程批 b153** 候选（先例=b144 span 延长），b152 带验证 PASS 后做。
+- 新热 27 址中 193df-f8/1f4f4-12/b0e0/13520 等均在已证 span 内（hotreg 0 run）——非缺口。
+- 1f29c(JSR $FEB8 thunk，调用站 1ee1d)/1fca1 调用站 18c60/18c5e/18c63：**52-bin 全零足迹**，维持 HOLD 等待带。
+- b152=12 带 machine_xcheck（并行 P=5，summary=/tmp/v60/b152_summary.txt）；Euclid b148 decide/claims 脚本收尾中。
