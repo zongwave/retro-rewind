@@ -1624,3 +1624,14 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - $8009 = bank2 $8000 跳表槽 #4 **bank2_tramp_accf_8009**（JMP $ACCF，前三槽 b41 已证）。目标 $ACCF 字节带在 TBL-AC95 数据窗内（b121 缩界注"accf 已证只读"）⇒ 本批坐实其**兼代码入口双角色**；Preserve Uncertainty：不改写 b121 历史行，双角色注记于 ROUTINE 行内。
 - 通道=b126d/b130 shell 黑盒证（routine_equiv stage2 随状态对拍，无手写 impl）。闸门全绿：routine_equiv stage1 131070+stage2 3639（+8=2 新例程×4）/span_audit 931 例程跨域互撞 0/cyc 74451263/五带+advL2/3/4+wall4 XCHECK PASS/ledger_hist_scan hot_rows=0/final_debt 差集 cleared==声明 7 精确零新增（uncovered 473→466）。
 - **剩余 28 全为 HOLD 族**（政策=需新证人复评）：b156 8+b155 残+b159 HOLD 残 20+b162 4（9cc/1556b/f98a/1bf39 等）。DEBT 可证部分至此闭合；HOLD 复评依赖带扩张/新形态证人，无单点巨头。
+
+## b164（2026-12-07）：HOLD 复评批——判据 28→23（4 窗+1 span 延长/5 块）
+- 产料=主会话直接取证（/tmp/v60/b164work/{gates_final.js,lib_b159.js}），5 项复评全闭合：
+  - TWIN-2B00 phys$02b00 win$ab00 5B（块2b00）：全同孪生@2b0a，M=4/5@b0，C=0。
+  - R2-0A8F3/R2-0A913（块a8f6/a916）：period-32 字形对窗互证；热站 JSR $a920@80a9 h1.58M 判跨 bank 槽别名（phys 窗 hist 全 0 实证）；余站全幻影（b156 口径）。
+  - R4-15565（块1556b）：记录头 `91 80 51…` 三连@15554/15565/15579+内嵌 LE $808f/$808c；rev 替换旧 L9572 碎窗（旧行保留、复核位图剔除）；M=19/20。
+  - **1f29c 翻案**：hotmap=指令头口径（mos6502.js L156/171），旧疑点系站点误读（真站 1ee11 hist57 证带活；1ee1d 冷因=BNE@1ee02 恒不取）；`58 20 b8 fe` 全 PRG 仅 @1f052/1f093/1f29c，与已证 $F093 入口同构 ⇒ screen_init_c_dead_f29d span 左扩 [0x1f29c,0x1f2e5)（entryPhys/shell 不变），唯一来路=已证死支 attract_dead_ee1d ⇒ 死变体定性不变。
+- 工具勘正：b162 R6-02B00 行「DEADCODE-DROP 窗」字面触发 final_debt DEADCODE 分支吞行致 unc 不减——改「DEADCODE 豁免窗」，b162 同类污染加勘正注（仅影响 unc 审计字段，不影响判据链）。
+- 闸门全绿：final_debt 差集 cleared==声明{2b00,a8f6,a916,1556b,1f29c} 精确零新增（uncovered 466→461）/ledger_hist_scan hot_rows=0/span_audit 931 例程 0 互撞/cyc 74451263/routine_equiv stage1 131070+stage2 3639 全一致/五带+advL2/3/4+wall4 XCHECK 9/9 PASS（state 级）。
+- commit 589654f 已 push。**剩余 23 全 HOLD 族**（政策=需新证人复评）：`1148 114a a82 15bd6 187ff bdf8 a62f e4c1 15cc1 15d80 184c0 1878e 19f35 1b0f5 144e 16ab 19adb 277d e754 f2b1 9cc f98a 1bf39`。
+- 下批候选仅新证人可达：1b0f5（RLE 网格 `xx f6…ff 00 00 00` 对齐窗）、9cc（TBL-09CE 左扩）、f98a/f2b1/1bf39 等。
