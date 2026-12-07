@@ -1617,3 +1617,10 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   - eff6 教训：窗右端必须收敛到已账 LB000 flush（块体跨入已账窗时缩窗，勿吞已账字节）。
 - 35 构成：通关带 7（1fca1/1fca4/1fca5/1fca7/1fcaa/1fcad+8009，待用户人工通关 __recStart()）+ 各批 HOLD（b156 8+b155 残+b159 HOLD 20 中残余+本次 4）+ 旧账注散簇。
 - 下一批候选：①通关带到达→7 块一次解锁（含 $C009/$FCA1 链）②b159 HOLD 20 中旧账注散簇复裁（需新证人通道）③f98a/f2b1/1bf39 等短线 HOLD 仅在带扩张出新证人后复评。
+
+## b163（2026-12-07）：通关带例程批——判据 35→28（通关带 7 块清零）
+- 触发：用户浏览器第二关通关实测到达 pc=$fca1/$8009 族 ⇒ 通关带为活体代码，**禁 DEADCODE**（bot 通关通道实测不可行，L3 smoke 卡出生台）。
+- $FCA1 15B = $FCxx far 包装族第 10 员 **far_wrap_bank2_8009**（切 bank2 JSR $8009）：与已证兄弟逐字节同构（再生 ROM b83eaf48 取证），span [1fca1,1fcb0) 恰夹卡 $1FC92/$1FCB0 half-open 零撞；唯一静态调用者 JSR $FCA1@phys$18c50=已证 hook_probe_8c50 脚本命令表派发——冷因=该命令此前所有带从未派发。
+- $8009 = bank2 $8000 跳表槽 #4 **bank2_tramp_accf_8009**（JMP $ACCF，前三槽 b41 已证）。目标 $ACCF 字节带在 TBL-AC95 数据窗内（b121 缩界注"accf 已证只读"）⇒ 本批坐实其**兼代码入口双角色**；Preserve Uncertainty：不改写 b121 历史行，双角色注记于 ROUTINE 行内。
+- 通道=b126d/b130 shell 黑盒证（routine_equiv stage2 随状态对拍，无手写 impl）。闸门全绿：routine_equiv stage1 131070+stage2 3639（+8=2 新例程×4）/span_audit 931 例程跨域互撞 0/cyc 74451263/五带+advL2/3/4+wall4 XCHECK PASS/ledger_hist_scan hot_rows=0/final_debt 差集 cleared==声明 7 精确零新增（uncovered 473→466）。
+- **剩余 28 全为 HOLD 族**（政策=需新证人复评）：b156 8+b155 残+b159 HOLD 残 20+b162 4（9cc/1556b/f98a/1bf39 等）。DEBT 可证部分至此闭合；HOLD 复评依赖带扩张/新形态证人，无单点巨头。
