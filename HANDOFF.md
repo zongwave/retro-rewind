@@ -1585,3 +1585,13 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   dd2-tape.json={frames:[bits]}），带子离线 machine_xcheck 复放即得足迹。等用户提供一通关带。
 - 顺带彩票：golden bot 多种子长跑 s21/31/41@120kf 后台磨关，若自通关则带子直接就手。
 - b148 HOLD 的 $C009 链两调用站 ph$8bac/8c26 在 statesvc 已证冷 span（bank4 模式 $0B/$0C/$0D 服务），同张通关带大概率一并覆盖 run 足迹。
+
+## b155 b148-HOLD 队列复评入账（2026-12-07，复核后补账）：判据 182→167（净销 15 块）
+- 产料=Anscombe b155（39 块复评=15 claims + 24 HOLD；C 类 23 块全 HOLD，Euclid 证人虚增被 laneB/C 证伪；/tmp/v60/b155_material/）。
+- 入账=13 窗：12 旧行 rev 扩窗/取段补 phys 替换（TB8B5 win-only→phys$138eb、FILL-0E8D、TBL-3783、REC-12073、REC-14CE8、REC-15C98、TBL-16003 12B→22B、REC-19EB4、REC-1A018、REC-1A068、REC-1A329、TBL-1BEE0）+ 新增 REC-1ADF。
+- 主会话六路独立复核全绿（/tmp/v60/b155rev/recheck_b155.js）：块体 13/13、52-bin hist 窗体和全 0、位图零撞、硬入口 0、闭环复算 cleared==声明 15 块精确+零新增、hist_scan hot_rows=0。
+- 拦因勘正两处：①复核正则「体=」须取末次出现（首处是证据文本子串）；②TBL-16003 向量巧合命中=ph$160a9 奇地址数据带撞色，放行；分支入窗 6 处全判幻影（14d80→14d02 落 REC-14D7C 数据窗）。
+- commit 3e84683 已推送。账后判据=**167**/uncovered 481。
+- 167 构成：24 HOLD(b155) + 24(b153 让位/其余) + 8(b156 C 类) + 1fca1-a×6 & 8009 系（解锁=通关带，循环依赖）+ 其余散簇。
+- 磨关彩票终局：s21(1死)/s31(10死)@120kf 均止步 maxX 1008，s41 空退；golden bot 通关路线不可行。**1fca1 家族与 $C009 链解锁唯一正道=用户提供人工通关带**（页面 `__recStart()`→通关→`__recStop()` 下载 dd2-tape.json，回传后离线 machine_xcheck 复放取足迹）。
+- 下一批候选：b155 24 HOLD 中 D 类残余再分诊 / 待通关带到达后做 1fca1+$C009 例程批（一次解锁 ≥7 块）。
