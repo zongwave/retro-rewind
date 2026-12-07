@@ -1,6 +1,6 @@
 "use strict";
 const { makeShell, makeImpl, doRts, branch, zpRead, zpWrite, absWrite, absXRead, absXWrite,
-        absYRead, indYRead, makeDomain } = require("./shell.js");
+        absYRead, indYRead, indYWrite, makeDomain } = require("./shell.js");
 const { jsrPush } = require("./score.js");
 
 
@@ -584,6 +584,120 @@ function drawParaNoChuteImpl(c) {
   c.pc = 0x4C32;
   c.edge();
 }
+
+/* $4C32-$4CE6: draw the para body/chute rows.  Entry A is the already-XORed
+ * first body pixel; $7E selects the chute rows (nonzero, plain XOR) or the
+ * body rows (zero, each nonzero pixel calls check_fall_hit before the XOR).
+ * Hand-written; the four check_fall_hit JSRs replay the real stack cycles and
+ * bail to the dispatcher if the callee does not return normally. */
+function drawParaBodyImpl(c) {
+  c.fetchConst(0x91);                       // $4C32 sta ($76),Y
+  indYWrite(c, 0x76, c.a);
+  c.edge();
+  c.fetchConst(0xE8);                       // $4C34 inx
+  { c.readConst(c.pc, 0xBD); c.x = (c.x + 1) & 0xFF; c.nz(c.x); }
+  c.edge();
+  c.fetchConst(0xBD);                       // $4C35 lda $4D5E,X
+  { const v = absXRead(c, 0x4D5E); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x85);                       // sta $77
+  zpWrite(c, 0x77, c.a);
+  c.edge();
+  c.fetchConst(0xBD);                       // lda $4E1E,X
+  { const v = absXRead(c, 0x4E1E); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x85);                       // sta $76
+  zpWrite(c, 0x76, c.a);
+  c.edge();
+  c.fetchConst(0xB1);                       // lda ($76),Y
+  { const v = indYRead(c, 0x76); c.a = v; c.nz(v); }
+  c.edge();
+  c.fetchConst(0x49);                       // eor #$3E
+  { const v = c.fetchConst(0x3E); c.a ^= v; c.nz(c.a); }
+  c.edge();
+  c.fetchConst(0x91);                       // sta ($76),Y
+  indYWrite(c, 0x76, c.a);
+  c.edge();
+  c.fetchConst(0xE8);                       // $4C45 inx
+  { c.readConst(c.pc, 0xA5); c.x = (c.x + 1) & 0xFF; c.nz(c.x); }
+  c.edge();
+  c.fetchConst(0xA5);                       // $4C46 lda $7E
+  { const v = zpRead(c, 0x7E); c.a = v; c.nz(v); }
+  c.edge();
+  const chute = c.z === 0;
+  branch(c, 0xF0, 0x44, !chute, 0xBD);      // beq DrawAndCheck ($4C8E)
+  const imm = [0x5D, 0x1C, 0x14, 0x22];
+  if (chute) {
+    for (let i = 0; i < 4; i++) {
+      c.fetchConst(0xBD);                   // lda $4D5E,X
+      { const v = absXRead(c, 0x4D5E); c.a = v; c.nz(v); }
+      c.edge();
+      c.fetchConst(0x85);                   // sta $77
+      zpWrite(c, 0x77, c.a);
+      c.edge();
+      c.fetchConst(0xBD);                   // lda $4E1E,X
+      { const v = absXRead(c, 0x4E1E); c.a = v; c.nz(v); }
+      c.edge();
+      c.fetchConst(0x85);                   // sta $76
+      zpWrite(c, 0x76, c.a);
+      c.edge();
+      c.fetchConst(0xB1);                   // lda ($76),Y
+      { const v = indYRead(c, 0x76); c.a = v; c.nz(v); }
+      c.edge();
+      c.fetchConst(0x49);                   // eor #imm
+      { const v = c.fetchConst(imm[i]); c.a ^= v; c.nz(c.a); }
+      c.edge();
+      c.fetchConst(0x91);                   // sta ($76),Y
+      indYWrite(c, 0x76, c.a);
+      c.edge();
+      if (i !== 3) {
+        c.fetchConst(0xE8);                 // inx
+        { c.readConst(c.pc, 0xBD); c.x = (c.x + 1) & 0xFF; c.nz(c.x); }
+        c.edge();
+      }
+    }
+    doRts(c, 0x60);                         // $4C8D rts
+    return;
+  }
+  const retAddr = [0x4C9F, 0x4CB5, 0x4CCB, 0x4CE1];
+  for (let i = 0; i < 4; i++) {
+    if (i !== 0) {
+      c.fetchConst(0xE8);                   // inx
+      { c.readConst(c.pc, 0xBD); c.x = (c.x + 1) & 0xFF; c.nz(c.x); }
+      c.edge();
+    }
+    c.fetchConst(0xBD);                     // lda $4D5E,X
+    { const v = absXRead(c, 0x4D5E); c.a = v; c.nz(v); }
+    c.edge();
+    c.fetchConst(0x85);                     // sta $77
+    zpWrite(c, 0x77, c.a);
+    c.edge();
+    c.fetchConst(0xBD);                     // lda $4E1E,X
+    { const v = absXRead(c, 0x4E1E); c.a = v; c.nz(v); }
+    c.edge();
+    c.fetchConst(0x85);                     // sta $76
+    zpWrite(c, 0x76, c.a);
+    c.edge();
+    c.fetchConst(0xB1);                     // lda ($76),Y
+    { const v = indYRead(c, 0x76); c.a = v; c.nz(v); }
+    c.edge();
+    const hit = c.z === 0;
+    branch(c, 0xF0, 0x03, !hit, 0x20);      // beq NoColl
+    if (hit) {
+      jsrPush(c, 0xE6, 0x4C);               // jsr check_fall_hit
+      callChain(c, retAddr[i]);
+      if (c.pc !== retAddr[i]) return;
+    }
+    c.fetchConst(0x49);                     // eor #imm
+    { const v = c.fetchConst(imm[i]); c.a ^= v; c.nz(c.a); }
+    c.edge();
+    c.fetchConst(0x91);                     // sta ($76),Y
+    indYWrite(c, 0x76, c.a);
+    c.edge();
+  }
+  doRts(c, 0x60);                           // $4CE5 rts
+}
+
 const routines = [
   { name: "try_drop_para", entry: 0x441c, spans: [[0x441c, 0x454d]],
     doc: "Scan fliers/lanes and decide whether to spawn a paratrooper." },
@@ -595,8 +709,8 @@ const routines = [
     doc: "Short busy-wait used around para drawing (hand-written JS)." },
   { name: "draw_para_no_chute", entry: 0x4bcb, spans: [[0x4bcb, 0x4c32]], impl: drawParaNoChuteImpl,
     doc: "Draw a falling paratrooper without a chute (hand-written JS)." },
-  { name: "draw_para_body", entry: 0x4c32, spans: [[0x4c32, 0x4ce6]],
-    doc: "Draw chute/body and test the four body quadrants." },
+  { name: "draw_para_body", entry: 0x4c32, spans: [[0x4c32, 0x4ce6]], impl: drawParaBodyImpl,
+    doc: "Draw chute/body and test the four body quadrants (hand-written JS)." },
 
   { name: "check_fall_hit", entry: 0x4ce6, spans: [[0x4ce6, 0x4d36]], impl: checkFallHitImpl,
     doc: "Collision test for a falling para against the gun/ground (hand-written JS)." },
