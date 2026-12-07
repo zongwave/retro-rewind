@@ -1573,3 +1573,15 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 关键否证：bdf8 跳板通道关闭=$BDF8 abs 引用 0 + $1C06/07 abs 写站 0 + 唯一 JMP($1C06)@bdf4 isIns0/hist0；
   8009 唯一真入口 ph$1fcaa 在 1fca1 HOLD 族内=循环依赖，解锁须通关路径新证据带（待拍板）。
 - 判据维持 182。在途：b155=Anscombe 复评 b148 HOLD B3-138eb+B2 划块注双计 15 块+D 未核验 23 块。
+
+## b157 通关证据带侦察（2026-12-07，进行中→转持久通道）：1fca1 家族解锁路径查明
+- 目标=通关路径新证据带（解锁 1fca1-a×6 HOLD：$FCA1 冷 triplet=`LDA $BFFF/PLA/LDA #2/JSR $FF2D/JSR $8009/JMP $FC2F`，
+  与两已证同胞 [1fc92,1fca1)/[1fcb0,1fcbf) hist 2.15M/6M 同构；$8009→JMP $ACCF）。
+- 入口链实锤：唯一 JSR $FCA1 站 ph$18c50=**hook_probe_8c50**（scriptcmd 已证 span，入口=TBL-884D **脚本命令 idx18**），
+  门控 LDA $0643/CMP #$13；$0643=关卡初始化清零(ph$1c045 sta $643，bank14 关卡 init 例程)、boss 战脚本期推进到 $13。
+- 黑箱 poke 定位 HP 失败=**双截龙 KO 起身制**：敌人槽($3C,x bit7)释放时 HP 不归零(probe3 全 2KB 归零归因=0 命中)；
+  $04A5/$F5/$F6=swing/boss_meter 脚本计量，非直写血量。探索脚本 /tmp/v60/b157/bot_golden{,2,3}.js（golden 侧 bot 包裹，可复用）。
+- **解锁正道=人工通关带**：页面早已有内建录制器（console `__recStart()` → 正常游玩到通关 → `__recStop()` 自动下载
+  dd2-tape.json={frames:[bits]}），带子离线 machine_xcheck 复放即得足迹。等用户提供一通关带。
+- 顺带彩票：golden bot 多种子长跑 s21/31/41@120kf 后台磨关，若自通关则带子直接就手。
+- b148 HOLD 的 $C009 链两调用站 ph$8bac/8c26 在 statesvc 已证冷 span（bank4 模式 $0B/$0C/$0D 服务），同张通关带大概率一并覆盖 run 足迹。
