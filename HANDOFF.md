@@ -1543,3 +1543,13 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 新热 27 址中 193df-f8/1f4f4-12/b0e0/13520 等均在已证 span 内（hotreg 0 run）——非缺口。
 - 1f29c(JSR $FEB8 thunk，调用站 1ee1d)/1fca1 调用站 18c60/18c5e/18c63：**52-bin 全零足迹**，维持 HOLD 等待带。
 - b152=12 带 machine_xcheck（并行 P=5，summary=/tmp/v60/b152_summary.txt）；Euclid b148 decide/claims 脚本收尾中。
+
+## b153 MICRO-A 主力批（2026-12-07）：202→183（补记，账见 a90b672）
+- Euclid b148 产料入账 18窗/19块/29B；主会话独立六路复核全绿；9eef 自检恒真 bug 勘正入纪律。
+- 遗留：HOLD 94 live 块（拦因分类见台账 b153 节）+24 让位；phys$13538 转 HOLD 待补 phys → b154 已闭合。
+
+## b154 勘正批（2026-12-07）：TB538 补 phys，183→182
+- win-only 旧行 TB538(win$b538 18B) 钉 b9 补 phys$13538（b135F 同族通道），闭合 b153 HOLD；净销冷块 13538(len1)。
+- 主会话独立取证(/tmp/v60/b154/tb538_evidence.js，ROM md5 强校验)：读点 LDA $B538,Y@ph$13510(前缀 b5 c1 a8=LDA $C1,x/TAY 合行注索引语义，52-bin hist=6768 热站，站落 b9 槽同 bank 自访问)；窗体 18B 52-bin hist 全 0；右界 13538+18=0x1354a 恰为下一块起点(边界互证，窗内块起点仅 13538)；位图零撞(18B 全未占用)；镜像可否证=16-bank 对拍全差(最小 14/18@b8)。
+- 复算：final_debt 52-bin 判据 182、uncovered 497→496、cold 清单 13538 消失；ledger_audit 执行未证=0 无新复热。纯台账批，不动代码。
+- 在途：b152 12带 xcheck P=5 在跑（L02/s101/s202 已 PASS，L02b/c 180k 帧进行中）。
