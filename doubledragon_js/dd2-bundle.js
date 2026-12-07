@@ -720572,12 +720572,14 @@ const wait_frame_ge1 = {
 
 // 帧节拍等待 #2（$EDD9，45M 次迭代=整机指令流 ~66%）：LDA $F1 / CMP #$02 / BCC 自环。
 // 主循环 pacing：等 $F1>=2（两帧半拍点）才继续。
+// b153' span 延长 [edd9,ede9)：$EDE1 冷支(CMP $066A/BCC/STA $066A 高水位锁存)入账。
 const wait_frame_ge2 = {
   name: "wait_frame_ge2",
   entryPhys: 0x1edd9,
-  spans: [[0x1edd9, 0x1ede1]],
+  spans: [[0x1edd9, 0x1ede9]],
   doc: "主循环 pacing：自旋等待 zp_frame_ctr($F1)>=2；含 $EDDF BEQ——" +
-       "==2 出 span $EDE9，>2 落穿 $EDE1（出 span）。",
+       "==2 出 span $EDE9；b153' span 延长含 >2 冷支续段 $EDE1：CMP $066A/BCC $EDE9/" +
+       "STA $066A（帧计数高水位锁存，首跑证=b152 已验 attract 带 hist 4/2/2）；span 尾贴已证 $EDE9 右界。",
 };
 
 // 忙延时 A（$FE71，360k 次）：NOP / DEX / BNE 自环——X+1 轮 × 约 8 周期。
@@ -723476,8 +723478,9 @@ const xy_restore_bd8d = {
 const pause_door_bcda = {
   name: "pause_door_bcda",
   entryPhys: 0x1bcda,
-  spans: [[0x1bcda, 0x1bd3e]],
-  doc: "mode2 出界门链：$34&#$20→$BCC9 尾；$0424∈{8,81}/$04A5>=$40/$039D==0 三支落穿 $BD1B；$039D==#$81 直达尾；置备臂 $039D=#$81+$0480/$0481/$039C 写+JSR $FC20(#$51)→尾。",
+  spans: [[0x1bcda, 0x1bd41]],
+  doc: "mode2 出界门链：$34&#$20→$BCC9 尾；$0424∈{8,81}/$04A5>=$40/$039D==0 三支落穿 $BD1B；$039D==#$81 直达尾；置备臂 $039D=#$81+$0480/$0481/$039C 写+JSR $FC20(#$51)→尾。" +
+       "b153' span 延长 [..,1bd41)：含共享尾 $BD3E JMP $BCC9(4C C9 BC，备/解两臂共用的『→尾』正主，落点首跑证=b152 已验 pause 带 hist=55)；span 尾贴已证 $BD41 右界。",
 };
 // $BD1B（b116）：$BCDA 门链落穿体（双入口：$BCE6/$BCEE/$BCF6 beq 站 + $BCF1
 // bcs 站，均在 pause_door_bcda span 内，覆盖派发无缝接力）。$039D==#$82→JMP
