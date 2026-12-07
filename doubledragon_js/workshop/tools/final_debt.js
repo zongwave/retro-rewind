@@ -2,6 +2,7 @@
 // §DEBT 终局判据复算（b123 固化为工具；b121 会话口径 = "冷区未收编块数"）
 // 口径：blocks.json 块起点 ∉ (已证 idiom span ∪ 台账 STATIC-DATA phys$ 窗[剔"剔窗"行])
 //       且块体全字节 33-bin hist==0（冷）。
+// ADR-003：DEADCODE-DROP 台账行 phys 窗并入覆盖（死码豁免，审计单列）。
 // 注 1：win-only 台账行(无 phys$)不做覆盖——其 phys 槽未证实(别名歧义)，按 Preserve
 //       Uncertainty 不得抵扣终局判据。
 // 注 2：b121 会话脚本未落盘，其存档值 712 与本工具在 b121 时点快照上差 2 块
@@ -30,8 +31,9 @@ for(const f of fs.readdirSync(idir).filter(f=>f.endsWith(".js"))){
     for(const t of m[1].matchAll(/\[0x([0-9a-f]+),\s*0x([0-9a-f]+)\]/g))
       for(let a=parseInt(t[1],16);a<parseInt(t[2],16);a++)prov.add(a);
 }
-const sd=new Set();const sfix=new Set();
+const sd=new Set();const sfix=new Set();const dead=new Set();
 for(const l of fs.readFileSync(path.join(WS,"tools/equivalence-debt.txt"),"utf8").split("\n")){
+  if(l.includes("DEADCODE-DROP")){const d=l.match(/phys\$([0-9a-f]{1,6})\s+win\$[0-9a-f]+\s+(\d+)B/);if(d){const a=parseInt(d[1],16);for(let x=a;x<a+ +d[2];x++)dead.add(x);}continue;}
   if(!l.includes("STATIC-DATA")||l.includes("剔窗"))continue;
   const m=l.match(/phys\$([0-9a-f]{1,6})\s+win\$[0-9a-f]+\s+(\d+)B/);
   if(m){const a=parseInt(m[1],16);for(let x=a;x<a+ +m[2];x++)sd.add(x);continue;}
@@ -46,7 +48,8 @@ for(const k of Object.keys(B).map(Number)){
   if(prov.has(k)||sd.has(k)||sfix.has(k))continue;unc++;
   let o=k;for(const op of B[k])o+=LEN[MD[op]]||1;
   let isCold=true;for(let a=k;a<o;a++)if(h[a]>0){isCold=false;break;}
-  if(isCold){cold++;coldList.push(k);}
+  if(isCold){if(dead.has(k))continue; // ADR-003 死码豁免：hist 复热即自动撤账回冲
+cold++;coldList.push(k);}
 }
 console.log(`hist bins=${files.length} blocks=${Object.keys(B).length} uncovered=${unc} COLD-UNCOVERED(终局判据)=${cold}`);
 fs.writeFileSync("/tmp/final_debt_cold.txt",coldList.map(a=>a.toString(16)).join("\n")+"\n");
