@@ -1368,3 +1368,16 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - **通道信号**：428 分区→干净窗仅 44→达标 5；MICRO 140 窗+win-only 歧义 48 窗(18 仅因此)。
   静态通道近枯竭。下步队列：①**win-only 消歧专项批**（路B 判据精化=恢复精度非降标，Sartre 建议）
   ②ADR-001 拍板（MICRO 165/BAN 37 等用户）③bank3 冷岛维持挂起。四象限（b132 后）：执行未证 0 维持。
+
+## 2026-12-07 wild 覆盖缺口修复：$FCA1 far-call thunk 族带 + $8009 跳表项（用户报第二关通关画面 wild 徽标）
+- 根因：$FC20-$FCBF 是 far-call thunk 族带，blocks 在 1fc9e→1fcb0 间整段缺 $1fca1/$4/$5/$7/$a/$d
+  6 个 thunk 边界（与用户报的 6 址逐字吻合）；另缺 0x8009 JMP $ACCF 跳表项（pc=$8009 phys=$8009）。
+- 修复=blocks.json +7 块(173/72/169/32/32/76/76=lda abs,pha,lda imm,jsr,jsr,jmp,jmp) →
+  compile_prg.js 重生成三件套 proven 29644→29651(+7) 精确转正 → build_bundle(27381156B)。先例=b45b7e1(c009)。
+- 验证：①/tmp/wild_check_play2.js（machine+compiled+idiom，tape_play2 90000 帧，setWildReporter 收集）
+  wild 去重=0；②machine_xcheck 90000 帧 --compiled --idiom 对 jsnes PASS(level: state)；
+  ③全闸链绿：routine_equiv 3627 / span_audit 仅先例软报 / cyc=74451263 / 五带+advL2-4+wall4+play2 全 PASS。
+- **账面勘正**：final_debt 423→430(+7)——7 块全部=本批新块，40-bin hist 带集(hm_play2.bin 在内)从未执行过
+  第二关 clear-thunk 路径(用户实机通关才触发；tape_play2 未达该路径)。非回退：新增编译层块在带集外=按定义冷。
+  回 423 条件=带扩张(录到 clear 路径的 tape)后 ledger_hist_scan 重扫。前会话"应仍=423"预期不成立，登记为准。
+- 用户真机复测：第二关通关画面无 wild 徽标（截图确认），已推进至第三/四关。
