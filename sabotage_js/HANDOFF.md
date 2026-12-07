@@ -21,6 +21,12 @@
   `--compiled --idiom --fetch-check` 20,000 frames **0 mismatch**; four
   inject bands 400 frames each **0 mismatch**.  `ROUTINES.md` and
   `DISASSEMBLY.md` regenerated.
+- Follow-up fix: `update_paras` was missing the `$4B4B JSR explode_para`
+  after the collateral `LDA #$00`; `inject.hardland --fetch-check` caught
+  `pc=$4B4B stream=$A9 rom=$20`.  Added the inlined JSR; hardland now
+  400 frames 0 mismatch.  Re-ran fuzz20000 (0 mismatch) and all nine
+  inject bands (bombhit/flier/hardland/immortal20k/immortal60k/sabotage/
+  sabotage_jumpdown/sabotage_set3/selfdestruct) with `--fetch-check`: 0.
 
 ## 2026-12-06 increase_score + reduce_score hand-written (26/49)
 - Replaced the `$5BB8-$5BE0` / `$5BE6-$5C12` span shells: BCD add/sub via

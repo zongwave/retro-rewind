@@ -1391,3 +1391,6 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   `check_idiom_coverage` 50/50,`ROUTINES.md`/`DISASSEMBLY.md` 已再生。
 - 已推 `c35573d`(代码)+`0187c6f`(文档计数同步);Sabotage 主线
   (玩法/计分/最高分/音频/Pages/截图/全量反汇编)此前均已完成。
+- 补修 `update_paras` 漏掉的 `$4B4B JSR explode_para`(hardland 带
+  `--fetch-check` 报 `pc=$4B4B stream=$A9 rom=$20`);修后 fuzz20000
+  与九条注入带(含 hardland)全部 0 mismatch。

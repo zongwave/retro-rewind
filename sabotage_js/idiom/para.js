@@ -479,6 +479,9 @@ function updateParasImpl(c) {
           if (c.pc !== 0x4B47) return;
           ldxZp(c, 0x78);
           ldaImm(c, 0x00);
+          jsrPush(c, 0x36, 0x4D);               // $4B4B jsr explode_para
+          callChain(c, 0x4B4E);
+          if (c.pc !== 0x4B4E) return;
         }
         ldaImm(c, 0x07);                        // $4B4E @NoCollateral
         staAbs(c, 0x6CD5);
