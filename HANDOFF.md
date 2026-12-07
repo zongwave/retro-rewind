@@ -1635,3 +1635,11 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 闸门全绿：final_debt 差集 cleared==声明{2b00,a8f6,a916,1556b,1f29c} 精确零新增（uncovered 466→461）/ledger_hist_scan hot_rows=0/span_audit 931 例程 0 互撞/cyc 74451263/routine_equiv stage1 131070+stage2 3639 全一致/五带+advL2/3/4+wall4 XCHECK 9/9 PASS（state 级）。
 - commit 589654f 已 push。**剩余 23 全 HOLD 族**（政策=需新证人复评）：`1148 114a a82 15bd6 187ff bdf8 a62f e4c1 15cc1 15d80 184c0 1878e 19f35 1b0f5 144e 16ab 19adb 277d e754 f2b1 9cc f98a 1bf39`。
 - 下批候选仅新证人可达：1b0f5（RLE 网格 `xx f6…ff 00 00 00` 对齐窗）、9cc（TBL-09CE 左扩）、f98a/f2b1/1bf39 等。
+
+## b165（2026-12-07）：HOLD 复评批——判据 23→22（1 窗/1 块）
+- 4 候选（1b0f5/9cc/f98a/1bf39）复评：**1b0f5 入账**，3 维持。产料=主会话直接（/tmp/v60/b165/gates.js）。
+- REC-1B0E2 phys$1b0e2 win$b0e2 61B：新证人=**窗体明文语义破译**——DD2 人名带 MARANTUS / RAY DENIER / KASSEY / SHADOW（移位码 $b0+A..Z，字母表封闭 17）；变长记录网格 `xx f6 串 ff 00 00 00` 于 [1af00,1b11c) 实测 33 实例；同带邻账家族 REC-1B049/1B074/1B090+LAFEE-1..4 分段推进带的终端段；[1b0f7,1b11f) 无账间隙随窗吸收（b126c 先例）；右界==TBL-B11F 左界 half-open 零撞。
+- 候选注纠误：f98a「period 孪生」**实证否证**（体全 PRG 命中 0、stride-24 自相似全差、10B 共享尾串属已账邻带 f970-f989 成员证据不足以隔 5B 跳窗）⇒ 维持 HOLD。9cc=孪生 2 处无语义锚；1bf39=1B 贴界；f2b1=游程拦因未变。
+- 闸门：final_debt 差集 cleared==声明{1b0f5} 精确零新增（uncovered 461→460）/ledger_hist_scan hot_rows=0/纯台账批零运行时改动。commit 65c9842 已 push。
+- **剩余 22 全 HOLD**：`1148 114a a82 15bd6 187ff bdf8 a62f e4c1 15cc1 15d80 184c0 1878e 19f35 144e 16ab 19adb 277d e754 f2b1 9cc f98a 1bf39`。
+- 经验：**明文/语义锚是最强新证人**（b165 一发破译即过全部五门）；下批优先在冷块密区找 ASCII/移位码人名带、文本串、坐标网格等可解译形态（候选区=15cc1/15d80/184c0/1878e 同 b10 $95xx 记录带邻域、b13 $baxx 邻带）。
