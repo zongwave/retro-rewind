@@ -720974,14 +720974,28 @@ const div8_x_by_y_d652 = {
      + "2×PLA 复原、TYA→A=商。入口=唯一静态跳 JMP $D652@ph$1c003(冷跳表槽，0 转移)。Y=0 未定义。",
 };
 
+// —— 第一百五十一批（2026-12-07）：$D640 零页指针 16 位取负（补码）——
+// b149 orphan 分诊"例程化候选"转正。10 条指令直线体，右邻热(div8 邻域 hist 1623)。
+const negate16_29_d640 = {
+  name: "negate16_29_d640",
+  entryPhys: 0x1d640,
+  spans: [[0x1d640, 0x1d652]],
+  doc: "$2A:$29 16 位二补数取负：LDA $29/EOR#$FF/CLC/ADC#$01/STA $29；"
+     + "LDA $2A/EOR#$FF/ADC#$00/STA $2A；RTS（低字节 CLC 清旧进位、高字节带进位补 1）。"
+     + "唯一静态入口=JSR $D640@ph$1d8af——该站在已账 DEADCODE 窗 ISLAND-1D88E 内、"
+     + "40-bin hist 0 ⇒ 例程从未执行(冷)。span 尾贴已证 div8_x_by_y_d652 "
+     + "[1d652,1d679)(half-open 零撞)；span 内嵌 da65 错位别名块 ph$1d64a(ROL 假起点)随 span 吸收。",
+};
+
 module.exports = makeDomain("math", [mul8_shift_add, rot24_left_by_y, div16_by_240,
-  div_preamble_c8fe, div8_x_by_y_d652],
+  div_preamble_c8fe, div8_x_by_y_d652, negate16_29_d640],
   {
     0x148dd: makeShell(()=>MT.gen[0x148dd], 0x148dd, mul8_shift_add.spans, "__idio_88dd"),
     0xab12: makeShell(()=>MT.gen[0xab12], 0xab12, rot24_left_by_y.spans, "__idio_ab12"),
     0x1c906: makeShell(()=>MT.gen[0x1c906], 0x1c906, div16_by_240.spans, "__idio_c906"),
     0x1c8fe: makeShell(()=>MT.gen[0x1c8fe], 0x1c8fe, div_preamble_c8fe.spans, "__idio_c8fe"),
     0x1d652: makeShell(()=>MT.gen[0x1d652], 0x1d652, div8_x_by_y_d652.spans, "__idio_d652"),
+    0x1d640: makeShell(()=>MT.gen[0x1d640], 0x1d640, negate16_29_d640.spans, "__idio_d640"),
   });
 const MT=module.exports;
 

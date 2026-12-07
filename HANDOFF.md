@@ -1529,3 +1529,11 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - HOLD：eff6（无证人孤立冷 pocket）、1556b（唯一候选站 b12@18806 hist=212 实证为
   b12@89 自跳自拷贝，b10/b12 全行 diff 99% 非镜像 ⇒ b10 副本无入口但亦无形态证人，
   宁缺勿滥）。orphan 11 至此=9 收账+2 HOLD。
+
+## b151 例程批（2026-12-07）：orphan 1d640 例程化转正 203→202
+- negate16_29_d640 = $D640 零页指针 $2A:$29 16 位二补数取负（10 条/18B 直线体），b149 orphan 分诊"例程化候选"转正；先例=b126d/b130 shell 黑盒证（无手写 impl，routine_equiv stage2 整例程对拍）。
+- 证据链：唯一静态入口=JSR $D640@ph$1d8af——站在已账 DEADCODE 窗 ISLAND-1D88E 内、hist 0 ⇒ 例程从未执行（冷入口先例=b130 record_emit_6b_b165 冷支入口）；右邻 div8_x_by_y_d652 热(1623)证 bank14 活行；span 尾贴 div8 span half-open 零撞；span 内嵌 da65 错位别名块 ph$1d64a(ROL 假起点)随 span 吸收，不入账。
+- 闸门全绿：routine_equiv stage2 idiom 3631 例程×状态全一致(+4)/span_audit 929 例程 0 互撞/cyc=74451263 精确/五带+advL2/3/4+wall4 全 XCHECK PASS/final_debt 203→202(bins 40→52 下读数同为 202)。
+- orphan 11 终态=9 收账+1 例程化(1d640)+2 HOLD(eff6/1556b)——b149 队列仅剩 1f29c 等待带。
+- **b147 带扩张勘正（主会话独立复算）**：Averroes 报告"reheated=53"系台账差分噪声——53=reheated 名单与 b149 deadbank(-50)+b150 orphan(-2)+b151 span(-1) 精确重合；按 52-bin 逐块体取指复算**真复热=0**（12 新带合计对 53 块全零足迹；新带独有新热 27 址与报告吻合、无一落冷块头）⇒ **b147 对冷单净增益 0**，扩带枯竭结论维持；1fca1-ad 六块纯输入通道终判枯竭（bot L02 系 180k×2 磨 boss 未通关），后续=人工录带或 boss 血量 poke-init 带（需评审）。12 新 hm 已在 /tmp/v60/sweep（复热侦测面扩大，账面 0 变）；12 带入库前需 machine_xcheck 验证（b111 纪律，排 b152+）。
+- 在途：Euclid b148 MICRO-A（132 窗/∩冷 108，facts/sides 11:03 仍在写）。
