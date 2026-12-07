@@ -1394,3 +1394,20 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 补修 `update_paras` 漏掉的 `$4B4B JSR explode_para`(hardland 带
   `--fetch-check` 报 `pc=$4B4B stream=$A9 rom=$20`);修后 fuzz20000
   与九条注入带(含 hardland)全部 0 mismatch。
+
+## 2026-12-07 b134 静态批入账（win-only 消歧专项；判据 430→429）
+- 产料=Sartre run_all 20 步 rc=0（/tmp/v60/b134_material/，MANIFEST md5 全合）。
+  主结果=路B 48 歧义窗消歧 解除22/维持26；四路齐提案仅 1 窗：
+  TBL-BB00 R2-PERIODIC phys$03b00 10B（b1 tile 图块码带 stride-8 记录块对齐切片，右端邻账 LBB25 同 rule 先例）。
+- 主会话六路独立复核全绿（/tmp/v60/b134_main/）：①冷单闭式 claims=1 仅覆盖冷起点 3b00；
+  ②md↔claims 逐字节一致；③位图零撞（laneB 856 区间，最近邻 LBB25 距 27B）；
+  ④40-bin hist 窗体+PH-H0 站点 ph$211b 及邻域 0x20fb..0x213b 全 0（主会话独立 struct 实现）；
+  ⑤硬入口 oracle 双实现 0（主会话 node 变体所报 ph$2274 `6c 00 bb`=`JMP ($BB00)` RAM 指针操作数，判假阳剔除——
+  **oracle 教训：JMP(ind) abs16 操作数是向量址不是取指目标**）；⑥字节零漂移：claim 窗体与再生 ROM(md5 b83eaf48 校验)
+  逐位合，bank5 镜像 ph$0bb00 10/10 异首异@0=别名可否证。
+- **PH-H0 一致性裁定=政策优先**：ph$e8ff（同口径四路齐）维持 HOLD（D-b 真写族无新证人不重开）；
+  PH-H0 判据一般化与 ADR-001 一并入用户拍板队列（受益窗=e8ff 54B/1块 + 3b00 型已采）。
+- **勘正产料判据**：Sartre 报 422 系过期输入（其冷单导于 wild 修复 54f238a 前=423）；现口径 430→429
+  （final_debt.js 实算+ledger_audit 40-bin 复算一致）。教训：**产料开工第 0 步须重导冷单并锚定 HEAD sha**。
+- 通道趋势：达标窗 24→21→5→1，静态通道接近见底。剩余抓手排序：①ADR-001/PH-H0 拍板（≈+202/203 块账面）
+  ②acct 勘正 7 行补 phys$（b126e 先例，账面 0）③poke-tape 扩带把 cold→execun（新工具线）④g2c=ADR-002 已裁 b135 生效。
