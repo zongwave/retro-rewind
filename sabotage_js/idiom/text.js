@@ -1,5 +1,6 @@
 "use strict";
-const { makeShell, makeImpl, doRts, branch, makeDomain } = require("./shell.js");
+const { makeShell, makeImpl, doRts, branch, makeDomain,
+        absRead, absXRead, zpWrite, indYWrite } = require("./shell.js");
 
 /* $718A-$7199: latch the column and load the text-row pointer from
  * text_line_addrs[row*2].  Hand-written semantic version. */
@@ -239,9 +240,157 @@ function printStringImpl(c) {
   doRts(c, 0x60);                           // rts
 }
 
+
+/* $6D8C-$7130: clear the 24 text rows and print the title, score, high score
+ * and instruction page.  The 24 print_string calls each carry their string
+ * inline, so the JSR return address is pushed normally and print_string's
+ * PLA-based reader returns to the first instruction after the string.
+ * Hand-written semantic version: same bus accesses and cycle count. */
+function ldaImm(c, v0) {
+  c.fetchConst(0xA9);
+  { const v = c.fetchConst(v0); c.a = v; c.nz(v); }
+  c.edge();
+}
+function ldxImm(c, v0) {
+  c.fetchConst(0xA2);
+  { const v = c.fetchConst(v0); c.x = v; c.nz(v); }
+  c.edge();
+}
+function ldyImm(c, v0) {
+  c.fetchConst(0xA0);
+  { const v = c.fetchConst(v0); c.y = v; c.nz(v); }
+  c.edge();
+}
+function ldaAbs(c, base) {
+  c.fetchConst(0xAD);
+  const v = absRead(c, base);
+  c.a = v; c.nz(v);
+  c.edge();
+}
+function ldaAbsX(c, base) {
+  c.fetchConst(0xBD);
+  const v = absXRead(c, base);
+  c.a = v; c.nz(v);
+  c.edge();
+}
+function staZp(c, addr) {
+  c.fetchConst(0x85);
+  zpWrite(c, addr, c.a);
+  c.edge();
+}
+function callPrintString(czv, ret) {
+  jsrPush(czv, 0x66, 0x71);                 // jsr print_string
+  printStringImpl(czv);
+  return czv.pc === ret;
+}
+function callPrintDec16(c, ret) {
+  jsrPush(c, 0x31, 0x71);                   // jsr print_dec16
+  printDec16Impl(c);
+  return c.pc === ret;
+}
+
+function printTitleImpl(c) {
+  ldxImm(c, 0x2E);                          // ldx #$2E
+  for (;;) {
+    ldaAbsX(c, 0x71A3);                     // lda text_line_addrs,X
+    staZp(c, 0x76);                         // sta $76
+    ldaAbsX(c, 0x71A4);                     // lda text_line_addrs+1,X
+    staZp(c, 0x77);                         // sta $77
+    ldaImm(c, 0xA0);                        // lda #$A0
+    ldyImm(c, 0x27);                        // ldy #$27
+    for (;;) {
+      c.fetchConst(0x91);                   // sta ($76),Y
+      indYWrite(c, 0x76, c.a);
+      c.edge();
+      c.fetchConst(0x88);                   // dey
+      { c.readConst(c.pc, 0x10); c.y = (c.y - 1) & 0xFF; c.nz(c.y); }
+      c.edge();
+      const taken = c.n === 0;
+      branch(c, 0x10, 0xFB, taken, 0xCA);   // bpl LineLoop
+      if (!taken) break;
+    }
+    c.fetchConst(0xCA);                     // dex
+    { c.readConst(c.pc, 0xCA); c.x = (c.x - 1) & 0xFF; c.nz(c.x); }
+    c.edge();
+    c.fetchConst(0xCA);                     // dex
+    { c.readConst(c.pc, 0x10); c.x = (c.x - 1) & 0xFF; c.nz(c.x); }
+    c.edge();
+    const taken = c.n === 0;
+    branch(c, 0x10, 0xE9, taken, 0xA2);     // bpl ClearLoop
+    if (!taken) break;
+  }
+
+  ldxImm(c, 0x06); ldyImm(c, 0x00);         // ******** SABOTAGE ********
+  if (!callPrintString(c, 0x6DC9)) return;
+  ldxImm(c, 0x06); ldyImm(c, 0x01);         // **BY MARK ALLEN**
+  if (!callPrintString(c, 0x6DED)) return;
+  ldxImm(c, 0x05); ldyImm(c, 0x03);         // SCORE:
+  if (!callPrintString(c, 0x6DFB)) return;
+
+  ldaAbs(c, 0x42EC); staZp(c, 0x7D);        // lda cur_score+1
+  ldaAbs(c, 0x42EB); staZp(c, 0x7C);        // lda cur_score
+  if (!callPrintDec16(c, 0x6E08)) return;
+
+  ldxImm(c, 0x15); ldyImm(c, 0x03);         // HIGH SCORE:
+  if (!callPrintString(c, 0x6E1B)) return;
+
+  ldaAbs(c, 0x42E7); staZp(c, 0x7D);        // lda high_score+1
+  ldaAbs(c, 0x42E6); staZp(c, 0x7C);        // lda high_score
+  if (!callPrintDec16(c, 0x6E28)) return;
+
+  ldxImm(c, 0x00); ldyImm(c, 0x05);         // THE OBJECT OF  SABOTAGE ...
+  if (!callPrintString(c, 0x6E58)) return;
+  ldxImm(c, 0x00); ldyImm(c, 0x06);         // MANY POINTS AS POSSIBLE ...
+  if (!callPrintString(c, 0x6E88)) return;
+  ldxImm(c, 0x00); ldyImm(c, 0x07);         // DESTROYS YOUR GUN  EMPLACEMENT.
+  if (!callPrintString(c, 0x6EB8)) return;
+  ldxImm(c, 0x00); ldyImm(c, 0x08);         // MAY BE DESTROYED EITHER ...
+  if (!callPrintString(c, 0x6EE8)) return;
+  ldxImm(c, 0x00); ldyImm(c, 0x09);         // ENEMY BOMB  OR  BY  SABOTAGE ...
+  if (!callPrintString(c, 0x6F18)) return;
+  ldxImm(c, 0x00); ldyImm(c, 0x0A);         // PARATROOPERS  HAVE  REACHED ...
+  if (!callPrintString(c, 0x6F48)) return;
+  ldxImm(c, 0x00); ldyImm(c, 0x0B);         // THE GUN MAY BE CONTROLLED ...
+  if (!callPrintString(c, 0x6F78)) return;
+  ldxImm(c, 0x00); ldyImm(c, 0x0C);         // OR THE  KEYBOARD.  IF YOU ARE ...
+  if (!callPrintString(c, 0x6FA8)) return;
+  ldxImm(c, 0x00); ldyImm(c, 0x0D);         // KEYBOARD
+  if (!callPrintString(c, 0x6FB8)) return;
+
+  ldaImm(c, 0x2C);                          // lda #$2C
+  jsrPush(c, 0x9A, 0x71);                   // jsr output_char
+  outputCharImpl(c);
+  if (c.pc !== 0x6FBD) return;
+
+  ldxImm(c, 0x09); ldyImm(c, 0x0D);         //   PRESSING  'D'  WILL MOVE  THE
+  if (!callPrintString(c, 0x6FE4)) return;
+  ldxImm(c, 0x00); ldyImm(c, 0x0E);         // GUN COUNTER-CLOCKWISE AND  'F' ...
+  if (!callPrintString(c, 0x7014)) return;
+  ldxImm(c, 0x00); ldyImm(c, 0x0F);         // IT CLOCKWISE.  ANY OTHER KEY ...
+  if (!callPrintString(c, 0x7044)) return;
+  ldxImm(c, 0x00); ldyImm(c, 0x10);         // SHELL.  FIRING A SHELL  COSTS ...
+  if (!callPrintString(c, 0x7074)) return;
+  ldxImm(c, 0x0C); ldyImm(c, 0x11);         // TARGET  POINTS
+  if (!callPrintString(c, 0x708C)) return;
+  ldxImm(c, 0x0C); ldyImm(c, 0x12);         // ======    ======
+  if (!callPrintString(c, 0x70A4)) return;
+  ldxImm(c, 0x0C); ldyImm(c, 0x13);         // BOMB          25
+  if (!callPrintString(c, 0x70BC)) return;
+  ldxImm(c, 0x0C); ldyImm(c, 0x14);         // HELICOPTER     5
+  if (!callPrintString(c, 0x70D4)) return;
+  ldxImm(c, 0x0C); ldyImm(c, 0x15);         // JET            5
+  if (!callPrintString(c, 0x70EC)) return;
+  ldxImm(c, 0x0C); ldyImm(c, 0x16);         // PARATROOPER    2
+  if (!callPrintString(c, 0x7104)) return;
+  ldxImm(c, 0x02); ldyImm(c, 0x17);         // DO YOU WANT  STEERABLE SHELLS (Y/N)?
+  if (!callPrintString(c, 0x7130)) return;
+
+  doRts(c, 0x60);                           // rts
+}
+
 const routines = [
-  { name: "print_title", entry: 0x6d8c, spans: [[0x6d8c, 0x7131]],
-    doc: "Clear the text page and print title, score, high score and instructions." },
+  { name: "print_title", entry: 0x6d8c, spans: [[0x6d8c, 0x7131]], impl: printTitleImpl,
+    doc: "Clear the text page and print title, score, high score and instructions (hand-written JS)." },
   { name: "print_dec16", entry: 0x7131, spans: [[0x7131, 0x7166]], impl: printDec16Impl,
     doc: "Print the 16-bit value in $7C/$7D as four decimal digits (hand-written JS)." },
   { name: "print_string", entry: 0x7166, spans: [[0x7166, 0x718a]], impl: printStringImpl,

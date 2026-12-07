@@ -2,7 +2,7 @@
 
 本文件由 `workshop/tools/gen_routine_doc.js` 从语义模式层注册表生成。
 共 **50** 个命名例程 / 13 个域；地址为 6502 地址，
-其中 **49** 个已用手写语义实现（`JS`），其余为 span 壳（`span`）。
+其中 **50** 个已用手写语义实现（`JS`），其余为 span 壳（`span`）。
 区间为 `[entry, end)`。每个例程都以编译版逐帧差分为验收，20,000 帧 0 mismatch。
 
 | 地址 | 结束 | 域 | 例程 | 实现 | 作用 |
@@ -52,7 +52,7 @@
 | `$6C06` | `$6C31` | sound | `explode_gun` | JS | Reset gun angle, erase base once, spawn explosion shrapnel (hand-written JS). |
 | `$6C31` | `$6C5B` | sound | `draw_gun_base` | JS | XOR the static gun-base bitmap (hand-written JS). |
 | `$6C5C` | `$6CD5` | sound | `make_sounds` | JS | Advance sound event and toggle speaker with per-event delay (hand-written JS). |
-| `$6D8C` | `$7131` | text | `print_title` | span | Clear the text page and print title, score, high score and instructions. |
+| `$6D8C` | `$7131` | text | `print_title` | JS | Clear the text page and print title, score, high score and instructions (hand-written JS). |
 | `$7131` | `$7166` | text | `print_dec16` | JS | Print the 16-bit value in $7C/$7D as four decimal digits (hand-written JS). |
 | `$7166` | `$718A` | text | `print_string` | JS | Print a high-bit-terminated string through OutputChar (hand-written JS). |
 | `$718A` | `$719A` | text | `set_text_ptr` | JS | Load a text-page row pointer from text_line_addrs (hand-written JS). |

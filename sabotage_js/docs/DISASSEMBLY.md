@@ -73,7 +73,7 @@
 | `$6C06` | `$6C31` | sound | `explode_gun` | JS | Reset gun angle, erase base once, spawn explosion shrapnel (hand-written JS). |
 | `$6C31` | `$6C5B` | sound | `draw_gun_base` | JS | XOR the static gun-base bitmap (hand-written JS). |
 | `$6C5C` | `$6CD5` | sound | `make_sounds` | JS | Advance sound event and toggle speaker with per-event delay (hand-written JS). |
-| `$6D8C` | `$7131` | text | `print_title` | span | Clear the text page and print title, score, high score and instructions. |
+| `$6D8C` | `$7131` | text | `print_title` | JS | Clear the text page and print title, score, high score and instructions (hand-written JS). |
 | `$7131` | `$7166` | text | `print_dec16` | JS | Print the 16-bit value in $7C/$7D as four decimal digits (hand-written JS). |
 | `$7166` | `$718A` | text | `print_string` | JS | Print a high-bit-terminated string through OutputChar (hand-written JS). |
 | `$718A` | `$719A` | text | `set_text_ptr` | JS | Load a text-page row pointer from text_line_addrs (hand-written JS). |
@@ -4874,7 +4874,7 @@ $6D80  18 6D 28 6D 38 6D 48 6D  .byte $18,$6D,$28,$6D,$38,$6D,$48,$6D ; "m(m8mHm
 $6D88  58 6D 68 6D              .byte $58,$6D,$68,$6D ; "Xmhm"
 
 ; ── $6D8C  print_title  [text] ──
-; Clear the text page and print title, score, high score and instructions.
+; Clear the text page and print title, score, high score and instructions (hand-written JS).
 
 print_title:
 $6D8C  A2 2E     LDX #$2E         ; X ← #$2E
