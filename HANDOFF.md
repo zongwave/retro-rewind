@@ -1553,3 +1553,8 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 主会话独立取证(/tmp/v60/b154/tb538_evidence.js，ROM md5 强校验)：读点 LDA $B538,Y@ph$13510(前缀 b5 c1 a8=LDA $C1,x/TAY 合行注索引语义，52-bin hist=6768 热站，站落 b9 槽同 bank 自访问)；窗体 18B 52-bin hist 全 0；右界 13538+18=0x1354a 恰为下一块起点(边界互证，窗内块起点仅 13538)；位图零撞(18B 全未占用)；镜像可否证=16-bank 对拍全差(最小 14/18@b8)。
 - 复算：final_debt 52-bin 判据 182、uncovered 497→496、cold 清单 13538 消失；ledger_audit 执行未证=0 无新复热。纯台账批，不动代码。
 - 在途：b152 12带 xcheck P=5 在跑（L02/s101/s202 已 PASS，L02b/c 180k 帧进行中）。
+
+## b152 收口（2026-12-07）：b147 12 带 machine_xcheck 12/12 全 PASS，入库
+- 全部 MACHINE XCHECK PASS(state 级)：bot_L02/L02b/L02c/L05/s101/s202/s303 + gameover2/pause/attract/selmap/menu2p；driver=/tmp/v60/b152_driver.sh(P=5)，summary 快照=tapes/sweep/b147_xcheck_summary.txt。
+- 12 带+12 hm 已入 workshop/tapes/sweep/（tape_b147_*.json / hm_b147_*.bin，与 hm_L01 先例同格式）；52-bin 并集口径不变（hm 早已入账 final_debt，账面 0 变）。
+- 解锁 b153'=span 延长例程批（[1ede1,1ede9) wait_flag_f1_set 冷支续段 + 1bd3e 1B JMP $BCC9 落点×55，取证见 b152/b153 队列节）。

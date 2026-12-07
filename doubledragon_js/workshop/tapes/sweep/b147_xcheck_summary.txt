@@ -1,0 +1,16 @@
+# b152 = b147 12 带 machine_xcheck 入库验证（2026-12-07）
+# 命令: node tools/machine_xcheck.js <frames> --tape tapes/sweep/tape_b147_<t>.json --compiled --idiom
+# 帧数: bot_L02b/c=180000 bot_s101/s202/s303=120000 bot_L02=60000(bot10 口径) bot_L05=60000 gameover2=52000 pause=26000 attract=22000 selmap=16000 menu2p=13000
+bot_L02 rc=0 MACHINE XCHECK PASS
+bot_s101 rc=0 MACHINE XCHECK PASS
+bot_s202 rc=0 MACHINE XCHECK PASS
+gameover2 rc=0 MACHINE XCHECK PASS
+bot_L02c rc=0 MACHINE XCHECK PASS
+bot_s303 rc=0 MACHINE XCHECK PASS
+bot_L05 rc=0 MACHINE XCHECK PASS
+bot_L02b rc=0 MACHINE XCHECK PASS
+menu2p rc=0 MACHINE XCHECK PASS
+selmap rc=0 MACHINE XCHECK PASS
+pause rc=0 MACHINE XCHECK PASS
+attract rc=0 MACHINE XCHECK PASS
+ALLDONE
