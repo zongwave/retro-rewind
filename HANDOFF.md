@@ -1737,3 +1737,24 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   mirror_sort_oam_y($1d0b7)→object_script_engine($1077b)→slot_stream_interp→
   collect_sort_entities→slot_record_ptrs。方法同 b174：disph 全 span 通读，doc/注释逐句
   对指令，错一勘一，Preserve Uncertainty 标注未证处。
+
+## 2026-12-08 b175-b178：族级注释 + dense 抽审清单全闭合（可读性/深度线）
+- b175(8900f62)：camera 对偶测族 13 员+banking far_wrap 10 员族头；camera 勘正 3 处
+  bpl/bmi 方向翻转。b176(e140c58)：ppu_stream_update 重写（旧注漏掉 **120B/次预算机制**——
+  $1B=#$78=预算额度，不足整令不退游标；写梯起点 $C6E5 非 $C747；向量表序 $C808 低/$C7E7 高；
+  终止符复位=$3F,$00,$00,$00）+camera_scroll_metrics 重写+**新例程 far_trampoline_deda_da47**
+  （运行时前驱实锤两站点，自 orchestrate 尾拆出；例程数 931→932）。
+- b177(f025613)：mirror_sort_oam_y **运行时定案**=每轮恰 4 对交换×32 轮=页轮转 128B
+  （b1:tail=1.00×27309 调用；旧注 32 对/轮系线性解码误导——ratio 法已固化）；
+  object_script_engine（操作数存 $03AD/$03AE、$1E 映射补全）；collect_sort_entities
+  （排序形态、bank 来源表 $EB23、记录 stride=5+$7F 哨兵）。
+- b178(c411e8e+178974f)：slot_stream_interp（$07B9,x=模式+游标双职、倒计时重载、发射段
+  =玩家槽 $0738 门控修正+>>3 并入 $07ce 低 nibble）；slot_record_ptrs（符号源 $C7,x、
+  门=bit1、变体基址 $6918）。**§8 dense 抽审 7 项全闭**。
+- 本段累计**事实勘正 20 处**（全部有反汇编或运行时证据），执行面语义归属维持 100%。
+- 工具教训入账：①静态 JSR 字节扫跨 bank 偏移不可靠→调用点以 predprobe/hotmap 为准；
+  ②循环体块数须运行时口径（compiled 派发入口包装计数/序列抓取，/tmp/v60/b177_*.js）；
+  ③idiom 壳内层 fetch 不走 cpu.step，step 级 hook 会漏。
+- 下一步候选：中等密度档族级增补（base_delta/bar_*/scene_svc/coord_offset 家族，
+  名义 total<120 约 245 项含已闭合族头）；或按 fetch 继续抽审次热 dense 例程。
+  轻配置基线更新：span_audit=**932** 例程 0/6/1/1，cyc=74451263。
