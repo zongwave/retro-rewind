@@ -126,16 +126,16 @@ const attr_emit_80 = {
   name: "attr_emit_80",
   entryPhys: 0x14709,
   spans: [[0x14709, 0x14712]],
-  doc: "A=#$80，JMP $8834 发射（attr_hi_or_dispatch BEQ 落点）。",
+  doc: "TXA/ASL/ASL 重算 Y=4x 后 A=#$80，JMP $8834 尾发射（attr_hi_or_dispatch BEQ 落点）。b184b 补 Y=4x 步。",
 };
 
-// $8712：$0730,x bit7 已置→RTS；否则置 bit7，特槽经 $86FD，其余 JSR $8736+
-// 尾跳 $876B（均出 span 派发）。
+// $8712：$0730,x bit7 已置→RTS；否则置 bit7 后三路派发：X&3==2→$86FD(特槽,
+// attr_pair_81)；X<4→$872E(attr_pair_jsr)；X≥4→JSR $8736+JMP $876B。
 const flag_bit7_gate = {
   name: "flag_bit7_gate",
   entryPhys: 0x14712,
   spans: [[0x14712, 0x1472E]],
-  doc: "$0730,x bit7 未置则置位并派发双字节发射+$876B 量化发射，已置 RTS。",
+  doc: "$0730,x bit7 已置→RTS；未置则置位后三路派发：X&3==2→$86FD、X<4→$872E、X≥4→JSR $8736 双字节发射+JMP $876B 量化发射。b184b 勘正：旧注漏记 X<4 中支。",
 };
 
 // $872E：JSR $8736 后 A=#$01 走 $86B8 尾写。

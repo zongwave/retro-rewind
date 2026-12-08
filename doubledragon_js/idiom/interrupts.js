@@ -36,7 +36,7 @@ const alt_frame_handler = {
   name: "alt_frame_handler",
   entryPhys: 0x1eb50,
   spans: [[0x1eb50, 0x1eb6e]],
-  doc: "备用帧处理：PPU 流更新+far 调用 $FC34，INC $F1 后共享弹栈尾。",
+  doc: "备用帧处理(无 $F0 门控)：压 AXY→JSR $FE62(OAM DMA)/$C670(ppu_stream_update)/$F638(scroll_reset_zero)→INC $F1→$E8 写 $2001 恢复显示掩码→JSR $FD8B(oam_shadow_merge)/$FC34→JMP $EC21 共享弹栈尾。b184b 勘正：旧注只记六段调用中的两段，漏 $FE62/$F638/$FD8B 与掩码恢复。",
 };
 // $EB6E：入口先压 A/X/Y；$F0 bit7 置则整体跳过；否则置忙位 $F0|=#$80 后连跑
 // 七段 JSR：$C670(ppu_stream_update)/$F367/$F49F/$F51F/$F638(scroll_reset_zero)/
@@ -47,20 +47,21 @@ const frame_handler_f0 = {
   spans: [[0x1eb6e, 0x1eb9b]],
   doc: "$F0 bit7 忙位门控的七段 JSR 帧处理序列(含 $C670 PPU 流更新与 $FD8B OAM 影合)；跑完 INC $F1、清 $F0，JMP $EC21 共享弹栈尾。b184 勘正：旧注\"四段\"计错。",
 };
-// $EB9B：压 AXY/$EB/$BFFF；读 $2002×2；$F0 负→$EBB9；否则 $F0|=80 后
-// JSR $C670 远跳（出 span 进 ppu shell 续）。
+// $EB9B：压 AXY/$EB/$BFFF 影子；$E8 写 $2001 恢复显示掩码；JSR $FE62(OAM
+// DMA) 后读 $2002×2；$F0 bit7 置(忙)→直跳 $EC14 bank 弹还原汇(跳过帧主流程)；
+// 未置→落穿 $EBB9(frame_mode_tail 入口)。
 const far_state_handler = {
   name: "far_state_handler",
   entryPhys: 0x1eb9b,
   spans: [[0x1eb9b, 0x1ebb9]],
-  doc: "压全现场读 $2002，$F0 分派：正向 $C670 PPU 流远跳，负向落 $EBB9。",
+  doc: "压 AXY/$EB/$BFFF 全现场+$E8→$2001 恢复掩码+JSR $FE62 OAM DMA+读 $2002×2；$F0 bit7 忙→跳 $EC14 bank 弹还原汇(弹 $EB/$BFFF 影子+JSR $FF2D+$D0A0 OAM 交换)，未忙→落穿 $EBB9 帧模式主流程。b184b 勘正：旧注正负方向反写(bmi 目标=$EC14，非负向落 $EBB9)。",
 };
 // $EBB9：$F0 正化后 JSR $C670；按 $F3/$F4 模式三路分派（$EBCE-$EBE3 出 span），尾 $EC21。
 const frame_mode_tail = {
   name: "frame_mode_tail",
   entryPhys: 0x1ebb9,
   spans: [[0x1ebb9, 0x1ebdb]],
-  doc: "$F0 正化+$C670 后按 $F3/$F4 模式三路分派（出 span），尾共享 $EC21。",
+  doc: "$F0|=#$80 置忙位(旧注\"正化\"方向反)→JSR $C670；$F3 bit7 置则一次性消费($F4←$F3&$7F、$F3←0)；按 $F4 三路：0→$2006 双写 0 锁存+JSR $D96D(scroll_commit)、1/3→JSR $ECDD、其余→JSR $D99B(scroll_commit_alt2)（出 span 均落已证 nmi_handler span 的汇 $EBF7：INC $F1+按 $F4 查 $EC28/$EC2E 双行表(首行 0 则取次行)写字节到 $C000/$C001/$E000,X 信箱+清 $F0→$EC14 bank 弹还原→$EC21）。",
 };
 
 // $FF60：NMI 向量真入口（$FFFA:$FFFB=$FF60 实测）。BIT $EC：N 置位（NMI
