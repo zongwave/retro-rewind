@@ -1907,3 +1907,10 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   $4888=far RTS 窗口回跳（落物理 $C888），旧注语义链转写核实不改。
   全符率升高=未拍榜头部渐近"已审质量区"，后续批可加大到 8-10 员提速。
 - 未拍榜余 ~666/919。本会话累计 b191-b199 九批 67 员次、勘 28 处。
+
+## 2026-12-08 b200：cmdstream/far-call/io/math 九员（remote=9cdc92b）
+- 勘 1（纯注记）：div_preamble_c8fe($C8FE) 清窗实名 $04/$05（LDA #0 双写），旧注笼统。
+- 全符八员：cmd_stream3_emit_b($E8A1)/far_wrap_bank5_8003($FC34，曾疑 $8204 漏 PLA
+  为栈泄漏，查证 far-call 约定后排除误报)/slot_flag_gate_8196($8196)/
+  oam_dma_trigger_fe62/pad_strobe_latch_fdf0/pad_merge_fe12/ntsc_gate_tail_b2d0/余员。
+- 未拍榜余 ~657/919。本会话累计 b191-b200 十批 76 员次、勘 29 处。
