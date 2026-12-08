@@ -181,7 +181,9 @@ const bar_gate_t2b_y00 = {
   name: "bar_gate_t2b_y00",
   entryPhys: 0x0ab63,
   spans: [[0x0ab63, 0x0ab7a]],
-  doc: "暗段 Y=#$00 门控（表项 6）：!bit2 或 $E6>=$C8 → A=#$2B/Y=#$00 JMP $A8A9；否则 INC $0485。",
+  doc: "暗段 Y=#$00 门控（表项 6，表位 $A88D 63 AB 字节确，总表基 $A881 十二项）：!bit2 或 $E6>=$C8 → "
+      + "A=#$2B/Y=#$00 JMP $A8A9；否则 INC $0485 RTS（b219 全字节复确——本门旧注本含 INC，b218 误记"
+      + "其同 pattern 漏记，更正之）。无自表外静态入口。b219 全符。",
 };
 // $AB7A（表项 7）：!bit2 或 $E6<$08 或 $E6>=$D0 → JMP $A8CF。
 const bar_gate_t2b_y20 = {
@@ -222,7 +224,10 @@ const bar_gate_t2b_ya0 = {
   name: "bar_gate_t2b_ya0",
   entryPhys: 0x0abe6,
   spans: [[0x0abe6, 0x0abfe]],
-  doc: "暗段 Y=#$A0 门控（表项 11）：!bit2 或 $E6<$28 → A=#$2B/Y=#$A0 JMP $AB2E。",
+  doc: "暗段 Y=#$A0 门控（表项 11，表位 $A897 E6 AB 字节确；总表基 $A881 十二项=t23 亮六+t2b 暗六）："
+      + "!bit2 或 $E6<$28 → A=#$2B/Y=#$A0 JMP $AB2E；放行则 INC $0485 RTS（b219 勘：旧注漏记尾计数 "
+      + "效应，与 b218 四门同 pattern——b218 所记『y00 同 pattern』系误，y00 旧注本含 INC，漏记仅此 "
+      + "ya0，回补完毕终审项销）。b219 勘。",
 };
 
 // $ABFE：记录头发射机——X=$05BC，写 A、Y、#$00、#$20 四字节并 X+=4，RTS。

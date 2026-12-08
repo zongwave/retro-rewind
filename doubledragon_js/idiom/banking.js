@@ -239,7 +239,9 @@ const bank4_tramp_scrolltick_8000 = {
   name: "bank4_tramp_scrolltick_8000",
   entryPhys: 0x10000,
   spans: [[0x10000, 0x10003]],
-  doc: "bank4 跳板 #1：JMP $8020（已证 slot_scroll_tick_8020）。14.1K 热（全 PRG 第 3 热单点）。",
+  doc: "bank4 跳板 #1：JMP $8020（已证 slot_scroll_tick_8020）——字节 4c 20 80 确。JSR $8000 式共 7 站："
+      + "log $BAA8/$A67C/$A39A/$A448/$FC2C/$FC4C/$FC8C（跨 bank，bank4 视图归属以运行时为准）；"
+      + "14.1K 热（全 PRG 第 3 热单点）观察保留。b219 全符。",
 };
 const bank4_tramp_scenegate_8003 = {
   name: "bank4_tramp_scenegate_8003",

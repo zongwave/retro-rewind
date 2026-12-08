@@ -1003,7 +1003,9 @@ const camera_accum_scroll = {
   name: "camera_accum_scroll",
   entryPhys: 0x09dfd,
   spans: [[0x09dfd, 0x09e38]],
-  doc: "$00A4 累加 $031D,y（$0325/$00AD 符号修正），再减 $032D:$0335 增量回写。",
+  doc: "$00A4 累加 $031D,y（$0325/$00AD 符号修正：$00B6 高字节负支 CLC ADC #$FF 减一，PLP BPL 分流字节确），"
+      + "再减 $032D:$0335 增量回写 $031D/$0325，$9E37=RTS 字节确。入口=JSR 恰 20 站（$836C-$9FC2 bank2 "
+      + "槽族分布）。b219 全符。",
 };
 // $9E38：槽运动矢量极坐标→直角分解（勘正旧注：$9EEF=1/4 正弦表非"被乘基表"；>>4 非 >>5）：
 //  Y=$19 槽；距离 $0316,y==0 即 RTS。角度字节 $030F,y：bit5:0=64 分相位，查 $9EEF
@@ -1267,13 +1269,17 @@ const scene_slot_init_84ca = {
   spans: [[0x104ca, 0x10500]],
   doc: "$0422==2&$039C 门；$92,x/$77,x/$3C,x 判定命中则装 $0359/$0361/$43 并 JSR $C006(#$4F)；RTS。",
 };
-// $829B（bank5）：STA $0754,x；$0728,x |= $20；INY CLC RTS——$8295 取数族
-// 的姊妹记录尾（分支进入，16.5k/2 万帧）。
+// $829B（bank5）：STA $0754,x；$0728,x |= $20；INY CLC RTS——记录+置位尾。b219 勘：旧注『自
+// $8295 取数族分支进入』张冠李戴——静态入口 = BCS@$8272（已证 slot_x_bounds_gate_8270，b216）+
+// JMP 恰 2 站 $836A/$8372（已证 stream_fetch_settail_8368/stream_fetch_add754_836d 正文）；
+// $8295 系邻员 sta74c_iny_8292/inc_y_clc_rts_8292 span，无进入。16.5k/2 万帧运行时观察保留。
 const slot_flag_settail_829b = {
   name: "slot_flag_settail_829b",
   entryPhys: 0x1429b,
   spans: [[0x1429b, 0x142a9]],
-  doc: "STA $0754,x；ORA #$20 回写 $0728,x；INY CLC RTS——记录+置位尾。",
+  doc: "STA $0754,x；ORA #$20 回写 $0728,x；INY CLC RTS——记录+置位尾（正文全字节确）。入口=BCS@$8272 "
+      + "（已证 slot_x_bounds_gate_8270）+ JMP 恰 2 站 $836A/$8372（已证 stream_fetch 双尾员正文）；"
+      + "b219 勘：旧注 $8295 取数族分支进入张冠李戴。b219 勘。",
 };
 // $88F0（bank6）：脚本旗标双链比较器（JMPI 跳表进入，JSR/JMP 全 PRG 0 站）。JSR 已证
 // $92D5 取对后 LDY#1 读 ($2B),Y PHA。第一链（X=#$00）按高两位派发：$C0→JSR cmp_pair_8945 /
@@ -2343,7 +2349,9 @@ const record_id_16_18_862a = {
   name: "record_id_16_18_862a",
   entryPhys: 0x1862a,
   spans: [[0x1862a, 0x1863b]],
-  doc: "记录 ID 区间测：($0043,y&$7F)∈[#$16,#$19)→SEC 否则 CLC。",
+  doc: "记录 ID 区间测：($0043,y&$7F)∈[#$16,#$19)→SEC 否则 CLC（and/cmp16 bcc/cmp19 bcs/sec|clc 双 RTS "
+      + "全字节确）。入口=JSR 恰 3 站 $854C/$8592/$85D8（已证 slot_classify_mid_853c/slot_classify_hi"
+      + "8587/slot_engage_85aa 正文）。b219 全符。",
 };
 const record_id_12_863b = {
   name: "record_id_12_863b",
@@ -2504,13 +2512,18 @@ const slot_pre_state0_8176 = {
   name: "slot_pre_state0_8176",
   entryPhys: 0x18176,
   spans: [[0x18176, 0x18183]],
-  doc: "bank6 槽预置-态0：LDY $042C,x 非零→JSR $81B7 落穿 $8183；零→$43,x=#$00+RTS。入口=$80A0 跳表(350)。",
+  doc: "bank6 槽预置-态0：LDY $042C,x 非零→JSR $81B7 落穿 $8183；零→$43,x=#$00+RTS（正文全字节确）。"
+      + "入口=$80A0 跳表——JMP ($0029) 跳板字节确（6c 29 00@phys$180a0），表基 $80A4，本员=表项 1"
+      + "（pair 76 81@phys$180A6 字节确，表在已证 far_vector_trampoline_8081 span）；350 运行时观察。"
+      + "b219 全符。",
 };
 const target_gate_stub_8183 = {
   name: "target_gate_stub_8183",
   entryPhys: 0x18183,
   spans: [[0x18183, 0x18187]],
-  doc: "JSR 已证 $842B+RTS。入口=8176 族 JSR $81B7 返址；$8186 RTS 为 $84BF 侧(253) 落点(中段透明)。",
+  doc: "JSR 已证 $842B+RTS（正文 $84 2b/60 字节确）。入口=8176 族 JSR $81B7 返址落穿（b219 复确）；"
+      + "$8186=本 span 内 $842B 返点顺落——旧注『$84BF 侧(253)落点』静态不可复现（$8186 无任何 JSR/"
+      + "分支进入，$84BF 系已证 slot_active_gate_84b7 正文 RTS），留观察口径（注修）。b219 全符。",
 };
 const state4_bit5_gate_8187 = {
   name: "state4_bit5_gate_8187",

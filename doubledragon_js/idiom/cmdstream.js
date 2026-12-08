@@ -149,7 +149,8 @@ const rts_b2be = {
   name: "rts_b2be",
   entryPhys: 0x132be,
   spans: [[0x132be, 0x132bf]],
-  doc: "单字节 RTS——$B2BF 门族空支落点。",
+  doc: "单字节 RTS——$B2BF 门族空支落点（$132BE=RTS 字节确）。入口=BEQ@$B2B6 唯一站——JSR $B2BF 门体返回后 "
+      + "$19 判零取支（f0 06 确，∈已证 pair_diff_triplet_b272 正文）。b219 全符。",
 };
 // bank4 $B2BF：NTSC/制式门。$19←0；$2A≥0 → 出界 $B2D0（续跑置 $19=1 再判零）；
 // $2A<0 → JSR $B260 重查：零→出界 $B2DC RTS，非零→出界 $B2D8（$29←$FF）。
