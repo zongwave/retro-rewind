@@ -2518,3 +2518,12 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   PHA/PLA 括起的指针推进是临时窗口，注『就地』前先看有无 PLA 复原。
 - 未拍榜余 86/919。巨员剩 4（bec7/adcd/9004/acf2）；大件 pair_state1_ac0a(430)/pair_class_tail_a7a7(436)/
   grab_attempt_9770(389) 留榜首待专项。下批顺位见 pick。
+
+## 2026-12-08 b254：未拍榜十员对拍（勘 3/全符 7；未拍榜余 76/919）
+- 勘 3：ppu_addr_prime（写 $2005 滚动口非 $2006 地址口，且零静态入口=死变体）；vram_pair_write_f3b3
+  （X=2X 源写误）；scroll_park_test_cf8c（装现场 d1=#0 vs run #4 差异漏记+落穿字样误）。
+- 全符 7：pad_stable2_dead_fdb8；ppu_mask_clr_f8；scroll_reset_zero_alt_f64d；scenestream_dispatch_a0c5；
+  dual_flag_flip_f39b；scroll_park_run_cf3c；scroll_park_clear_cf83。
+- 新教训：$2005/$2006/$2000 寄存器口别要按操作码第三字节实读，勿被 routine 名带节奏；变体成员对拍先 diff
+  装载常量集（run/test 只差一个 #4→#0）。
+- 未拍榜余 76/919。巨员剩 4 + 大件 3（ac0a/a7a7/9770）。下批顺位见 pick。
