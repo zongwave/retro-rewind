@@ -14,7 +14,7 @@ G1 运行时零 ROM 代码 ✅（抹零实验常态化：`machine_xcheck --compi
    报告落 `doubledragon_js/workshop/translated/static_audit.json`；余 2878 冷块=静态可达但从未执行，仍须例程化。
 $FCE1 永久否决（1.28M 自旋，勿试）；$8739 $8759 后乱析区勿入。
 
-## 1. 现状（2026-12-05 b113 后）
+## 1. 现状（2026-12-08 b263 后：未拍榜 919/919 清零，DEBT 台账闭合）
 - **905 例程/19 域**，DEBT **2181**(b121 勘正批回冲+1 后；b119 曾至 2180)（③通道累计划账 419 后；execun/cold 细分待下次 static_reach 刷新）。
   覆盖 h41（51 批后复测）并集 **99.19%**，单带 fz 97.65/scr 98.01/boot 99.36/lg 99.37/fzl 99.47——
   ①覆盖线 ≥99% 已过线并保持；未覆盖 426.3 万(h41)，其中 $FCE1 自旋 246.7 万永久否决 ⇒ 可达天花板 99.66%。剩余未证热变匀（无单点巨头，h37 top 单点为
@@ -2613,3 +2613,12 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 教训：比较指令方向（CMP 常数+BCC/BCS/BNE/BEQ 配对）是勘点最大来源（本批 5 处）——审 doc 含
   「==/≥/</>」断言时必须逐字节回看比较对象与分支码，不可凭族系先例外推。
 - **未拍榜清零：919/919 例程全部完成 doc×反汇编逐字节审计。** 后续主线转 G2 收口口径复核。
+## 2026-12-08 b263：DEBT 台账闭合批（纯台账，零运行时/零语义改动）
+- equivalence-debt.txt header 两行（原 2722/2785）过期读数『DEBT REMAINING 2060-blocks PENDING-G2』
+  → 闭合态『DEBT REMAINING 0 — TERMINAL CLOSED per ADR-004-A』，历史尾注原样保留；grep 实证无工具
+  解析 header 行（纯人读），改账零风险。
+- 闭合读数=final_debt 95-bin 终局复算（b262 后，log /tmp/b262_debt.log）：HOLD-WAIVER rows=16
+  waived=16 / REHEAT-REVIVE=0 / COLD-UNCOVERED=0；复热即复活口径不变。
+- 同日仓库结构①档已由 sabotage 方落地：mos6502.js 升 platform/shared 单一真源（f93b3f8，两
+  workshop 原路径符号链接、call site 零改动）；serve 脚本/logs 卫生+TAPE 规范（b42d6a1）。dd 侧
+  klaus6502/machine_xcheck 门禁在搬迁后复跑全绿（其提交注明），本批门链再证一遍。
