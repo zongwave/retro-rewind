@@ -274,7 +274,8 @@ const hitvec_noop_ae9d = {
   name: "hitvec_noop_ae9d",
   entryPhys: 0x0ae9d,
   spans: [[0x0ae9d, 0x0ae9e]],
-  doc: "向量表 idx0 空操作 RTS。入口=表直入($AE66 JMPI，热 93/带长带)。",
+  doc: "属性向量表 idx0 空操作 RTS。入口=表直入：attr_vector_jmpi($AE66) 表基 $AE79 项 0=9d ae 字确(热 93/长带)。"
+      + "体 1 字节合。b236 全符。",
 };
 const hp_sub_from_stream_ae9e = {
   name: "hp_sub_from_stream_ae9e",
@@ -338,9 +339,10 @@ const substream_call_by_table_afc2 = {
   name: "substream_call_by_table_afc2",
   entryPhys: 0x0afc2,
   spans: [[0x0afc2, 0x0b019]],
-  doc: "idx=$bf,$11；$12≥2 用表 $b007 否则 $aff5（两 18B 偏移表在 span 尾 $aff5-$b019，"
-      + "先例 TBL-9383 不另立行）；偏移=表[idx]；读流字 ($29),偏移→暂 $29:$2A 后 JSR $AE66 "
-      + "子派发，PLA 恢复 $29:$2A；adv=9→尾。入口=表直入(计算派发)。",
+  doc: "idx=Y=$bf,$11；$12<$02 用表 $aff5 否则 $b007(BCC 判，两 18B 偏移表在 span 尾 $aff5-$b019，先例 "
+      + "TBL-9383 不另立行；实测内容 01/03 与 05/07 系)；偏移=表[idx]→TAY；$29:$2A 双 PHA 暂存，"
+      + "($29),Y/Y+1 读流字换 $29:$2A，JSR 已证 attr_vector_jmpi($AE66) 子派发，双 PLA 复原；adv=#$09→JMP "
+      + "已证 stream_advance_tail_b139。入口=表直入(计算派发，xrefs 空)。体逐字节合。b236 全符。",
 };
 const stream_relocate_nested_b019 = {
   name: "stream_relocate_nested_b019",
@@ -449,8 +451,11 @@ const bcd_record_latch_be29 = {
   name: "bcd_record_latch_be29",
   entryPhys: 0x0be29,
   spans: [[0x0be29, 0x0be5e]],
-  doc: "槽 6 位 BCD 记录($0486/87/88,Y) 与全局最大($048c/8d/8e)逐字节比较：≥ 则整组回写"
-      + " $048c/8d/8e 并 RTS；任一字节小直接 RTS。入口=$bdfb 内 BCC/BEQ/BCS 分支(计算派发)。",
+  doc: "槽 6 位 BCD 记录($0488 先、$0487、$0486 序，hi 先比)与全局最大($048c/8d/8e)逐字节比较：逐字节小→RTS、"
+      + "大→整组回写 $048c/8d/8e 后 RTS、等→续比下一字节——勘：旧注『≥ 则回写』失准，末字节 $0486,Y 相等"
+      + "亦 BEQ→RTS 不回写(严格大于才刷新，并列不记)；三字节全等=不刷新。入口=已证 bcd6_add_packed_bdfb 尾"
+      + "BEQ@$BE1A 一站+落穿(BE26 后)——勘：旧注『BCC/BEQ/BCS 分支』支别虚多，全行分支扫至 $BE29 唯 f0@be1a。"
+      + "b236 勘。",
 };
 const bcd_digit_add_be5e = {
   name: "bcd_digit_add_be5e",
@@ -1772,12 +1777,15 @@ const pair_records_average_a2e5 = {
 };
 // $A36C（上一例程 BCC 落点）：$0453 模式分派，JSR $A41C 门后把 $1B/$29/$2F/
 // $03A9/$03AB 写槽记录 $0456/$0458/$045A/$045C/$046C（X 槽），JMP $A416 尾；
-// $A395 为模式 3 的第二槽支。
+// $A395 为 $A41C 返回 Y≠0 的第二槽支；$0453==3 则 BEQ 出至已证 pair_store_both_a3b2。
 const pair_store_slot_a36c = {
   name: "pair_store_slot_a36c",
   entryPhys: 0x1236c,
   spans: [[0x1236c, 0x123b2]],
-  doc: "配对结果写槽记录 $0456/$0458/$045A/$045C/$046C（门 JSR $A41C 已证），JMP $A416 已证尾；$A395 第二槽支。",
+  doc: "配对结果写槽记录(门 JSR 已证 obj_pair_probe_a41c 后 TYA 分派)：Y==0 腿 A/$2F/$03A9/$03AB/$1B→"
+      + "$0456/$0458/$045A/$045C/$046C,X；Y≠0 落 $A395 第二槽支 A/$03AD/$03AF/$03B1/$1C→同组——勘：旧注"
+      + "『$A395 模式 3 支』归属误(系 Y≠0 门)，头注源表『$29』系流指针误书；且 $0453==3→BEQ→$A3B2(已证 "
+      + "pair_store_both_a3b2 直接脱出腿)漏记；共享尾 JMP 已证 $A416。入口=他程 BCC 落点(xrefs 空)。b236 勘。",
 };
 // $A3B2（外部 JSR $A3BD 等，E 中段入口先例）：$A36C 体的双槽合并版——
 // JSR $A41C 门后同时写 X 与 X^1 两槽记录，$A3EB 尾写 $045E 符号对并 JSR $A3FF 补记。
@@ -2393,7 +2401,9 @@ const slot_type_check_8435 = {
   name: "slot_type_check_8435",
   entryPhys: 0x18435,
   spans: [[0x18435, 0x1845c]],
-  doc: "目标类型检查：($042E,x&$C0)!=$C0→$845C 选择链；==$C0 且 $042C,x∈{5,1} 或 $43,x&$7F≠0 时走 $844C(停用：$43,x=#$06/$030F,x=0+RTS) 或 $8456(#$08+JSR bank6-$81CA+RTS)。",
+  doc: "目标类型检查(入口=已证 slot_target_gate_842b 体尾落穿，A=前驱备 $042E,x&$C0——补记)：A!=$C0→$845C "
+      + "选择链(BNE 字确，b230 台账)；==$C0 且 $042C,x∈{5,1}(先 5 后 1)或 $43,x&$7F≠0→$844C(停用：$43,x=#$06、"
+      + "$030F,x=0、RTS)或 $8456(A=#$08 JSR $81CA、RTS)。体逐字节合。b236 全符。",
 };
 const slot_selector_a_845c = {
   name: "slot_selector_a_845c",
@@ -2485,7 +2495,8 @@ const record_id_12_863b = {
   name: "record_id_12_863b",
   entryPhys: 0x1863b,
   spans: [[0x1863b, 0x18648]],
-  doc: "记录 ID==$12 测：等→SEC 否则 CLC。",
+  doc: "记录 ID==$12 测：A=($0043,Y)&$7F 与 #$12 比，等→SEC 否则 CLC。入口=JSR 恰 1 站 $856F∈已证 "
+      + "slot_classify_any_8564(补记)。体逐字节合。b236 全符。",
 };
 const quad_params_load_8648 = {
   name: "quad_params_load_8648",
@@ -2561,7 +2572,10 @@ const script_swap_delta_82c2 = {
   name: "script_swap_delta_82c2",
   entryPhys: 0x102c2,
   spans: [[0x102c2, 0x102ed]],
-  doc: "位置换算：$0359,x→$24、←$1A；JSR $85D3；复原 $0359,x←$24；SEC $2B-$29→$2F；BCC→$8279；$0359/$0361←$1A/$1C；$82EC 单 RTS 入口含于本 span(透明)。入口=跳表冷槽。",
+  doc: "位置换算：$0359,x→$24、←$1A；JSR 已证 $85D3；复原 $0359,x←$24；SEC 后 16 位差 $2B:$2C−$29:$2A——"
+      + "lo→$2F、高字节 SBC $2A 腿弃 A 不存(仅留借位)——勘：旧注漏高字节借位腿，BCC 判据系 16 位借位非 "
+      + "8 位；BCC→$8279(script_state_gate_8279 入口，b235 字确)；$0359/$0361←$1A/$1C；$82EC 单 RTS 入口含于"
+      + "本 span(透明)。入口=跳表冷槽。b236 勘。",
 };
 const script_neg_delta_82ed = {
   name: "script_neg_delta_82ed",
@@ -2576,7 +2590,9 @@ const script_flagset_jsr_830a = {
   name: "script_flagset_jsr_830a",
   entryPhys: 0x1030a,
   spans: [[0x1030a, 0x10318]],
-  doc: "$0371,x|=#$80；JSR 已证 $8507；BCC→$8318。入口=$82ED 落穿。",
+  doc: "$0371,x|=#$80；JSR 已证 $8507；BCC→已证 script_state_switch_8318；否则 RTS。入口=已证 "
+      + "script_neg_delta_82ed 体内 BPL@$8307(10 01)分支直入——勘：旧注『$82ED 落穿』误，$82ED 系该属主"
+      + "自身入口，$8309 系 RTS 非落穿。体逐字节合。b236 勘。",
 };
 const script_state_switch_8318 = {
   name: "script_state_switch_8318",
@@ -2947,8 +2963,9 @@ const timer_stage2_aa83 = {
   name: "timer_stage2_aa83",
   entryPhys: 0x12a83,
   spans: [[0x12a83, 0x12a9a]],
-  doc: "计时阶段2(fz20k 查表入 142，本族热档)：JSR $B83C(未证) BCS→RTS；$0466,x==0→RTS；"
-      + "$0373,x 负→JSR 已证 $B21A+INC $0466,x RTS；非负→跳入 timer_flipcheck_aa9a。",
+  doc: "计时阶段2(fz20k 查表入 142，本族热档)：JSR 已证 timer_pair_gate_b83c($B83C)——勘：旧注『未证』过时，"
+      + "b234 已证具名——BCS→RTS；$0466,x==0→RTS；$0373,x 负→JSR 已证 flip_toggle_b21a($B21A)+INC $0466,x "
+      + "RTS；非负→跳入已证 timer_flipcheck_aa9a。体逐字节合。b236 勘。",
 };
 const timer_flipcheck_aa9a = {
   name: "timer_flipcheck_aa9a",
@@ -3203,8 +3220,9 @@ const behave7_loader_flip_b0fe = {
   name: "behave7_loader_flip_b0fe",
   entryPhys: 0x130fe,
   spans: [[0x130fe, 0x13116]],
-  doc: "主表 vec7(fz 32/lg 32)：制式头部锁存+JSR 界内 $B126 载 $45,x+$046C,x 负?JSR 已证 $B23C:已证 $B230；"
-      + "锁存径 BMI 界内 $B116。",
+  doc: "主表 vec7(=fe b0 字确，fz 32/lg 32)：$6C,x 负→BMI 落已证 behav_latch_release_b116；否则头锁存 "
+      + "ORA#$80 STA $6C,x(自锁 pattern)+JSR 已证 behav_typestream_load_b126 载 $45,x；$046C,x 负→JSR 已证 "
+      + "flip_setter_net_b23c($B23C) RTS，非负→JSR 其同 span 腿 $B230 RTS。体逐字节合。b236 全符。",
 };
 const behav_latch_release_b116 = {
   name: "behav_latch_release_b116",
