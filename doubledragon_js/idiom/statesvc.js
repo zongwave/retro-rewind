@@ -406,9 +406,12 @@ const pose7_timer_b_896c = {
 };
 const pose7_timer_c_89a6 = {
   name: "pose7_timer_c_89a6", entryPhys: 0x089a6, spans: [[0x089a6, 0x089e0]],
-  doc: "TBL-$80CA idx34 handler：变体 C——$0316,x=#$05/$0325,x=#$0A/$55,x=#$04 且 "
-      + "$55,x 装载置于 JSR $A03E 之前，余同。入口=已证 $80AD 实测直入 66×/fuzz_long+"
-      + "TBL idx34 表对。",
+  doc: "TBL-$80CA idx34 handler(idx34=A6 89@phys$810E 字确)：变体 C——guard→JSR 已证 $A026+partner_load_a22b"
+      + "+$A056；$0316,x=#$05/$c7,x=#$07/$0325,x=#$0A/$4a,x|=$C0/$55,x=#$04 后置 JSR 已证 "
+      + "slot_dir_from_shadow_a03e($A03E)——与变体 A(pose7_timer_8932：$A03E 先、$55 装载后)次序相反属实；"
+      + "BMI 负腿跳 $89CE 直落 dec $55,x 尾；尾 DEC $55,x BNE 跳→$C7,x=#$0B+JSR 已证 $9DE5/$9E38/$9DFD "
+      + "RTS@$89DF。——勘：旧注漏 $c7,x=#$07、$4a,x|=$C0 两写与 $A22B/$A056 两 JSR(pose7scale_c 同款)。"
+      + "入口=已证 $80AD 派发实测直入 66×/fuzz_long+TBL idx34 表对。体逐字节合。b246 勘。",
 };
 const pose7_clear_89e0 = {
   name: "pose7_clear_89e0", entryPhys: 0x089e0, spans: [[0x089e0, 0x08a06]],
@@ -507,9 +510,10 @@ const slot_snd_statee2_8c63 = {
  * 冷点入口=TBL 表对 raw(沿 b73 惯例)。表 k128+ 项经 $80AD 不可达(Y<256)。 */
 const state1f_relay_90aa = {
   name: "state1f_relay_90aa", entryPhys: 0x090aa, spans: [[0x090aa, 0x090b7]],
-  doc: "TBL-$80CA idx67(k75) handler(换态 $1F 中继)：$43,x 非负支 JSR 已证 $A026；"
-      + "LDA #$1F JSR 未证 $A370(换态注记)；RTS。岛 [90b7,90c1)=TBL-A390 state $1F "
-      + "prog(b75 记『岛在窗外=b76』自此销账)。入口=TBL 表对 raw。",
+  doc: "TBL-$80CA idx67(k75，idx67=AA 90@phys$8150 字确) handler(换态 $1F 中继)：$43,x 非负支 JSR 已证 "
+      + "$A026；LDA #$1F JSR 已证 state_transition_a370($A370)；RTS@$90B6。岛 [90b7,90c1)=TBL-A390 "
+      + "state $1F prog(b75 记『岛在窗外=b76』自此销账)。——勘：旧注『JSR 未证 $A370』过时(已证 pattern "
+      + "第十例)。入口=TBL 表对 raw。体逐字节合。b246 勘。",
 };
 const state4c_crawl_90c1 = {
   name: "state4c_crawl_90c1", entryPhys: 0x090c1, spans: [[0x090c1, 0x09115]],
@@ -796,8 +800,9 @@ const state73_snd_9aed = {
 };
 const state74_snd_9b12 = {
   name: "state74_snd_9b12", entryPhys: 0x09b12, spans: [[0x09b12, 0x09b2f]],
-  doc: "TBL-$80CA idx110(k118=state $74) handler(装载族)：guard→JSR 已证 $A026+$0316,"
-      + "x=#5+$0325,x=#7+$4a,x|=$80+JSR 已证 $A04C；JMP 已证 $9A57。入口=TBL 表对 raw。",
+  doc: "TBL-$80CA idx110(k118=state $74，idx110=12 9B@phys$81AC 字确) handler(装载族)：guard→JSR 已证 "
+      + "$A026+$0316,x=#$05+$0325,x=#$07+$4a,x|=$80+JSR 已证 slot_dir_flip_a04c($A04C)；JMP 已证 "
+      + "$9A57(共享 $33 尾=b244 state71 同法)。入口=TBL 表对 raw(静态零 JSR 站合)。体逐字节合。b246 全符。",
 };
 const state75_relay_9b2f = {
   name: "state75_relay_9b2f", entryPhys: 0x09b2f, spans: [[0x09b2f, 0x09b62]],

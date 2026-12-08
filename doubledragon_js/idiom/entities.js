@@ -2768,7 +2768,9 @@ const state_write_table_81ca = {
   name: "state_write_table_81ca",
   entryPhys: 0x181ca,
   spans: [[0x181ca, 0x181df]],
-  doc: "Y 低 8 位→$43,x；$030F,x←表 $81F5,y(出span)；表 $81FE,y==$FF 跳过否则→$63,x。调用者 JSR $8229/$824f/$82c1/$8458(46 批遗留归属本 dock)。",
+  doc: "A(=状态)→$43,x；Y←$042C,x；$030F,x←TBL-81F5,Y(出 span 表)；TBL-81FE,Y==$FF(BEQ)跳过否则→$63,x；"
+      + "RTS@$81DE。入口=JSR 恰 4 站 $8229/$824F/$82C1/$8458(xrefs 字确，46 批遗留归属本 dock)。"
+      + "体逐字节合。b246 全符。",
 };
 const typepos_mask_81df = {
   name: "typepos_mask_81df",
@@ -3377,9 +3379,10 @@ const pair_relay_alt_b44c = {
   name: "pair_relay_alt_b44c",
   entryPhys: 0x1344c,
   spans: [[0x1344c, 0x13478]],
-  doc: "中继备径(入口=界内跳 $B43B BNE)：$046E,x=$0359,Y；($0422)*2→表 $8B21 向量→"
-      + "$2F/$30；Y=$046E,x×5(ASL×2+ADC)+INY×2→($2F),Y 两字节→$03A9/$03AA"
-      + "(5 字节记录之偏移 2/3 字段)；落穿 pair_relay_tail_b478。带内冷，同中继链。",
+  doc: "中继备径(入口=界内跳 $B43B BNE@$B44C 字确，静态零 JSR/JMP 站=xrefs 合)：$046E,x←$0359,Y；"
+      + "$0422·2→TBL-8B21(bank4 窗向量 3F 8B…字确)→$2F:$30；Y=$046E,x×5(ASL×2+ADC)+INY×2→"
+      + "($2F),Y/($2F),Y+1 两字节→$03A9/$03AA(5 字节记录偏移 2/3 字段)；尾落穿 "
+      + "pair_relay_tail_b478(b43b 径为 JMP 同尾)。带内冷，同中继链。体逐字节合。b246 全符。",
 };
 const pair_relay_tail_b478 = {
   name: "pair_relay_tail_b478",
@@ -3601,7 +3604,9 @@ const zp3e42_clear_9450 = {
   name: "zp3e42_clear_9450",
   entryPhys: 0x19450,
   spans: [[0x19450, 0x1945f]],
-  doc: "$3e/$3f/$40/$41/$42=0 RTS。入口=静态站 JSR@phys$19086/phys$19161(未证宿主注记)；$19086 站 tape_long 实测 (19086)->(19450) RTS 回 $9089。",
+  doc: "A=#$00：$3E/$3F/$40/$41/$42=0(二次 LDA#$00 冗余属实) RTS@$945E。入口=静态 JSR 恰 2 站 "
+      + "$19086(cmd_stage_reset_9086，b244 已具名)/$19161(未证宿主注记)；(19086)->(19450) RTS 回 $9089。"
+      + "体逐字节合。b246 全符。",
 };
 const player_offset_tbl_add_945f = {
   name: "player_offset_tbl_add_945f",
@@ -3640,7 +3645,9 @@ const stage_param_ptr_calc_955a = {
   name: "stage_param_ptr_calc_955a",
   entryPhys: 0x1955a,
   spans: [[0x1955a, 0x1956f]],
-  doc: "$29:$2A=$A453+4·$0422 RTS。入口=JSR@phys$18803($8800 迷你派发器，未证宿主注记，(1ee7e@)->(18800) 带实测) tape_long 实测 1×。L9560 3 块 4 条(R* 已划)实为本体误析字节，登记不重复划账。",
+  doc: "$29:$2A=#$A453+4·$0422(ASL×2+ADC#$53/ADC#$A4 16 位) RTS@$956E。入口=JSR@phys$18803(init_svc_8800 "
+      + "迷你派发器，b246 已具名)恰 1 站，(1ee7e@)->(18800) 带实测。L9560 3 块 4 条(R* 已划)系本体误析"
+      + "字节，登记不重复划账。体逐字节合。b246 全符。",
 };
 const stage_param_snapshot_956f = {
   name: "stage_param_snapshot_956f",
@@ -3653,7 +3660,9 @@ const dead_slot_mark_9588 = {
   name: "dead_slot_mark_9588",
   entryPhys: 0x19588,
   spans: [[0x19588, 0x1959b]],
-  doc: "X=1→0：$3c,X 负→$041e,X=TBL-959B[$0435](#$7f) RTS。入口=player_spawn_init_95ad 带内 jsr $9614(tape_long 实测 (19614)->(19588)、RTS 回 $9617)。",
+  doc: "X=1→0 两轮：$3c,X 负(BPL 跳过)→$041e,X=TBL-959B[$0435]；DEX BPL 回环；RTS@$959A。"
+      + "入口=player_spawn_init_95ad 带内 JSR $9614(xrefs 恰 1 站，tape_long 实测 (19614)->(19588)、"
+      + "RTS 回 $9617)。体逐字节合(bank6 窗 phys$19588)。b246 全符。",
 };
 const player_spawn_init_95ad = {
   name: "player_spawn_init_95ad",

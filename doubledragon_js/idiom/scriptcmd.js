@@ -53,7 +53,9 @@ const cmd_pack_spawn_8fa9 = {
 };
 const cmd_flag_reset_8fcc = {
   name: "cmd_flag_reset_8fcc", entryPhys: 0x18fcc, spans: [[0x18fcc, 0x18fdf]],
-  doc: "$C1==$0C 时预置 $4C/$4D=2、$C9/$CA=$7F，否则直通 RTS。入口=带内 $8FC5/$8FC8 JSR 实测(18fc5) 1×。",
+  doc: "$C1==$0C(BNE 不等直跳尾) 时预置 $4C/$4D=#$02、$C9/$CA=#$7F，否则直通；RTS@$18FDE。"
+      + "——勘：旧注『入口=带内 $8FC5/$8FC8 JSR 实测 2 站』低验——$8FC8 实为 JSR $FEFD(20 FD FE 字确)，"
+      + "入口=JSR $8FCC@phys$18FC5 静态恰 1 站(xrefs 合)。体逐字节合。b246 勘。",
 };
 const cmd_input_wait_8fdf = {
   name: "cmd_input_wait_8fdf", entryPhys: 0x18fdf, spans: [[0x18fdf, 0x1902f]],
@@ -194,7 +196,10 @@ const cmd_flag34_set_92ce = {
 
 const init_svc_8800 = {
   name: "init_svc_8800", entryPhys: 0x18800, spans: [[0x18800, 0x1881b]],
-  doc: "脚本子系统初始化：JSR zp_clear_881b／已证 $955A／$956F／$95AD→$0423=0、$0361=0、$0362=0→JSR 已证 $8F18 取首命令→RTS。入口=已证 stage_init_chain_94fe 静态站点 phys$19513+未证宿主 phys$1ee7e（tape_long 实测 1×，宿主边界如实注记）。",
+  doc: "脚本子系统初始化：JSR zp_clear_881b／已证 stage_param_ptr_calc_955a／stage_param_snapshot_956f／"
+      + "player_spawn_init_95AD→$0423=#$00、$0361=#$00、$0362=#$00→JSR 已证 script_cmd_dispatch_8f18 "
+      + "取首命令→RTS@$1881A。入口=JSR 静态恰 2 站：phys$19513(stage_init_chain_94fe)+phys$1EE7E"
+      + "(未证宿主，tape_long 实测 1×，宿主边界如实注记)。体逐字节合。b246 全符。",
 };
 const zp_clear_881b = {
   name: "zp_clear_881b", entryPhys: 0x1881b, spans: [[0x1881b, 0x18825]],
