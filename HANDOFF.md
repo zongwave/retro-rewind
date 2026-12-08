@@ -2438,3 +2438,11 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 新教训：RAM 手写向量（$07F0 族）可造成静态零调用点的热点例程，doc『表直 JSR』类机理注记须以
   静态字节扫+predprobe 双证，不可只凭观测计数立。
 - 未拍榜余 163/919。巨员剩 4（bec7/adcd/9004/acf2）。下批顺位见 pick：init_svc_8800、state1f_relay_90aa 等。
+
+## 2026-12-08 b246：未拍榜十员对拍（勘 3/全符 7；未拍榜余 153/919）
+- 勘 3：state1f_relay_90aa（『未证 $A370』过时，pattern 第十例）；cmd_flag_reset_8fcc（入口低验：
+  $8FC8=JSR $FEFD，静态恰 1 站）；pose7_timer_c_89a6（漏 $c7=#$07/$4a|=$C0 两写+$A22B/$A056 两 JSR）。
+- 全符 7：dead_slot_mark_9588；stage_param_ptr_calc_955a；pair_relay_alt_b44c；zp3e42_clear_9450；
+  state74_snd_9b12；state_write_table_81ca；init_svc_8800（JSR 8800 全库扫恰 2 站 $19513/$1EE7E）。
+- 新教训：pose7 变体族（87bf/8838/8932/896c/89a6）doc 简写『余同』易漏写共享写序列，审员须逐写展开对照。
+- 未拍榜余 153/919。巨员剩 4。下批顺位见 pick。
