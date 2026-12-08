@@ -2155,3 +2155,19 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 记账精化（不入账）：b219 bank4_tramp_scrolltick_8000 归属可精化为 $FC8C 单站。
 - 未拍榜余 413/919。本会话累计 b191-b220 卅批 265 员次、勘 122 处。
   下批候选（b210_pick 顺延）：stream_ptr_reload_84cd、emit_d2_via_2b 及 pick 顺位。
+
+## 2026-12-08 b221：未拍榜十员对拍（流指针重装/emit_d2/coord尾RTS/滚动归零/t23亮门ya0/倒计时门/左偏置/清扫体/旗标夹取/坐标派发）
+- 勘 5：①stream_ptr_reload_84cd『JMPI 热入口落 $84CD』落点误——**新工具事实：$8317 JMPI 跳板分字节跳表
+  低表 $832C(30B)/高表 $834A(30B)，idx0..$1D；idx0→$8368 已证互证**；表项 16=cb/84→落点冷孪生 $84CB，
+  $84CD 无静态站/无词向量=正文内热点（携 A 动态入=观察项）。②scroll_reset_zero_f638 入口低计：静态 JSR
+  恰 9 站（带外实 6：$F081/$F0C0/$F1EE/$F2CD/$F326/$FB20）。③bar_gate_t23_ya0 bit2→bit1（b179 六员漏网）。
+  ④同员跳过路径漏记：≥$28 BCS@$AB3F 直达 INC $0485（共尾居 bar_emit_t23_ya0 span）；k=5 退化单界，
+  b179『k=1..5 双界』对 k=5 不适用（y00/k=0 镜像）。⑤dist_sweep_body_a2af 触发方向不实：四减法一律
+  仅无借位入 $A319；反向腿组1 DEC $2A、组2 无修正。
+- 全符 6：emit_d2_via_2b（入口=BPL@$DACE∈y_off_minus50_vs_camera；bank7 $C000 窗**勿套 8K 窗 p2log**，
+  分支扫描曾因此漏检——教训）；rts_tail_9f97；timer76c_gate_84a5（入口=JMPI 表项 14=a5/84）；
+  pos_left_bias_83b3（JSR 恰 1 站 $832F）；slot_flag_clamp_82cc；pos_add_dispatch_83e2（JSR 恰 1 站
+  $83A1@phys$183a1∈base_delta_gated_8374；bank5 同形 $143a1 分隶）。
+- 未拍榜余 403/919。本会话累计 b191-b221 卅一批 275 员次、勘 127 处。
+  下批候选（b210_pick 顺延）：emit_d0_via_29、spawn_record_init_8116、pos_add764_flag8_83a1、
+  xf_pair_bd、cam_pair_dist_846f 及 pick 顺位。
