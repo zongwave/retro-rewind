@@ -108,7 +108,8 @@ const recordbuf_drain_f480 = {
   name: "recordbuf_drain_f480",
   entryPhys: 0x1f480,
   spans: [[0x1f480, 0x1f49f]],
-  doc: "$05B1=0 + A 填 $05BD,X×$40；{FCD0+C670+C596} 等 $05BB==$05BC 抽干。入口=带内 $F411+未证宿主 $F323。",
+  doc: "$05B1=0 + A 填 $05BD,X×$40(X 降序 63→0)；{FCD0+C670+C596} 等 $05BB==$05BC 抽干(BNE@$F48D 回边)。"
+      + "入口=带内 $F411+未证宿主 $F323(xrefs 恰 2 站)。体逐字节合(尾 RTS@$F49E)。b239 全符。",
 };
 // $F5A9：JSR 已证 $E247（经 $E296/$E2E5 返 $F5AC，$E2E5 落点边已实测）；
 // 8×{PHA X; JSR $FCD0; JSR $C670; PLA TAX; DEX} 泵。入口=未证宿主 JSR@$EF45

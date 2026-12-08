@@ -36,7 +36,12 @@ const stage_gate_service_8ed3 = {
 };
 const script_cmd_dispatch_8f18 = {
   name: "script_cmd_dispatch_8f18", entryPhys: 0x18f18, spans: [[0x18f18, 0x18f6d]],
-  doc: "关卡脚本命令派发：JSR 已证 $92D5 同步 $2B:$2C→清 $3E-$42/$CF/$0446/$0447/$044A/$044B/$36 bit3/$37 bit3→op=($2B),0→$0424，X=ASL(op) 进位分表：TBL-8F6D(低 op 0-$1C)/TBL-8FA5($80/$81)→$29:$2A，压 $8F/$6B 伪返回→jmpi（出 span）；尾 $8F6C RTS=handler 回程续跑点。入口=17 静态站点+四带实测 1×级；冷 op 出表注记。",
+  doc: "关卡脚本命令派发：JSR 已证 $92D5 同步 $2B:$2C→清 $3E-$42/$CF/$0446/$0447/$044A/$044B/$36 bit3/$37 bit3"
+      + "→op=($2B),0→$0424，X=ASL(op) 进位分表：TBL-8F6D 槽 0-$1D(30 对，op1C/1D 与高表 op $80/$81 同槽"
+      + "共向量 $92C6/$92CE，首出表 op $1E→向量 $00A2)/TBL-8FA5($80/$81)→$29:$2A，压 $8F/$6B 伪返回"
+      + "(RTS 语义+1→$8F6C)→jmpi（出 span）；尾 $8F6C RTS=handler 回程续跑点。入口=17 静态站点"
+      + "(JSR16+JMP1@$92CB 字确)+四带实测 1×级；冷 op 出表注记。——勘：旧注『低 op 0-$1C』低 1 槽，"
+      + "$1D 向量 $92CE 字确属表内。体逐字节合。b239 勘。",
 };
 const cmd_pack_spawn_8fa9 = {
   name: "cmd_pack_spawn_8fa9", entryPhys: 0x18fa9, spans: [[0x18fa9, 0x18fcc]],

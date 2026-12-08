@@ -172,7 +172,8 @@ const ppu_display_off_feb8 = {
   name: "ppu_display_off_feb8",
   entryPhys: 0x1feb8,
   spans: [[0x1feb8, 0x1fec4]],
-  doc: "PHA; $E9&#$7F→$E9→$2000; PLA RTS——关闭显示（A 原样保留）。JSR 点 20+ 处。",
+  doc: "PHA; $E9&#$7F→$E9→$2000; PLA RTS——关闭显示（A 原样保留）。JSR 点 20+ 处(xrefs 实 25 站)。"
+      + "体逐字节合。b239 全符。",
 };
 
 

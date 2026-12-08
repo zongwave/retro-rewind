@@ -2161,18 +2161,22 @@ const slot_dir_flip_a04c = {
   doc: "JSR $A03E；$63,x ^= #$80。",
 };
 // $A056/$A060：玩家槽(0..1)门读/夹取。注意 xrefs 显示 "$A056 调用者 phys$834a"
-// 实为已证 JMPI 跳表 $834A 表字节假阳性，真实调用者 JSR×17（$834A 址除外已人工核）。
+// 实为已证 JMPI 跳表 $834A 表字节假阳性，真实调用者 JSR×16（xrefs 全库扫共 17 站，$834A 除外）。
 const player_slot_gate_read_a056 = {
   name: "player_slot_gate_read_a056",
   entryPhys: 0x0a056,
   spans: [[0x0a056, 0x0a05f]],
-  doc: "X<2 时 $0391 = $92,x；否则 RTS。入口=JSR×17。",
+  doc: "X<2 时 $0391 = $92,x；否则 RTS。——勘：旧注『入口=JSR×17』误计——PRG 全库扫 20 56 A0 共 17 站，"
+      + "含已证 JMPI 表槽 $834A 字节巧合假阳性(槽内容 56 A0=向量 $A056)，真实 JSR=16。"
+      + "体逐字节合。b239 勘。",
 };
 const player_slot_gate_clamp_a060 = {
   name: "player_slot_gate_clamp_a060",
   entryPhys: 0x0a060,
   spans: [[0x0a060, 0x0a073]],
-  doc: "X<2 且 $0325,x 负且 <#$F9 → $0325,x=#$F9（下界夹取）。入口=JSR×4+$D582。",
+  doc: "X<2 且 $0325,x 负且 <#$F9 → $0325,x=#$F9（下界夹取，BCS@$A06B 跳 $F9 及以上）。"
+      + "入口=JSR×4($8369/$83a3/$83e1/$86a8)+$D582(bank6)，xrefs 共 5 站字确。"
+      + "体逐字节合(尾 RTS@$A072)。b239 全符。",
 };
 
 // $A073：模式 9 场景脚本流加载器。$0422==9 才动作，否则 BNE $A0CB（已证 jmp_a0d7_a0cb stub）。
@@ -2625,7 +2629,7 @@ const script_clear_ctr_8399 = {
   name: "script_clear_ctr_8399",
   entryPhys: 0x10399,
   spans: [[0x10399, 0x1039f]],
-  doc: "$041E,x=0 + RTS（值 #7 支）。",
+  doc: "$041E,x=0 + RTS（值 #7 支——旧注动态入口实证，xrefs 静态零站字确冷槽）。体逐字节合(RTS@$839E)。b239 全符。",
 };
 const script_clear_ctr_gated_839f = {
   name: "script_clear_ctr_gated_839f",
@@ -2820,7 +2824,9 @@ const stream_fetch_7a4_relay_83bb = {
   name: "stream_fetch_7a4_relay_83bb",
   entryPhys: 0x143bb,
   spans: [[0x143bb, 0x143c6]],
-  doc: "流字节→$07A4,x；LDA $0794,x 带标志 JMP $827F（出 span 冷隙 $827F-$8292 未证，透明落点）。冷槽。",
+  doc: "流字节→$07A4,x；LDA $0794,x 带标志 JMP $827F。冷槽(xrefs 静态零站)。"
+      + "——勘：旧注『冷隙 $827F-$8292 未证』过时：$8283-$8286 已证 typepos_jsr_stub_8283(JSR $81B7)"
+      + "落点前后；$827F-$8282 字节 02 01 01 20 系隙。体逐字节合。b239 勘。",
 };
 const stream_fetch_7a0_83c6 = {
   name: "stream_fetch_7a0_83c6",
@@ -2890,7 +2896,7 @@ const stream_fetch_7ac_8479 = {
   name: "stream_fetch_7ac_8479",
   entryPhys: 0x14479,
   spans: [[0x14479, 0x14480]],
-  doc: "流字节→$07AC,x；INY RTS。冷槽。",
+  doc: "流字节→$07AC,x；INY RTS。冷槽(xrefs 静态零站)。体逐字节合。b239 全符。",
 };
 const apuirqack_setbit6_8480 = {
   name: "apuirqack_setbit6_8480",
@@ -2999,14 +3005,16 @@ const timer_stage3_aabf = {
   entryPhys: 0x12abf,
   spans: [[0x12abf, 0x12adc]],
   doc: "计时阶段3：$0373,x 负→JSR 已证 $B21A+$046E,x=#$00；$046C,x 负→$046E,x=#$FF；$0466,x=#$02；RTS；"
-      + "$0373,x 非负→跳入 stage3_alt_aadc。阶段表冷槽。",
+      + "$0373,x 非负→BPL@$AAC2 界内跳入 stage3_alt_aadc。阶段表冷槽(xrefs 静态零站)。"
+      + "体逐字节合。b239 全符。",
 };
 const stage3_alt_aadc = {
   name: "stage3_alt_aadc",
   entryPhys: 0x12adc,
   spans: [[0x12adc, 0x12afa]],
-  doc: "计时阶段3 异径：$0458,x<$20→出 span 分支 $AB15(下一批 span 透明)；否则 $046C,x bit0→$0311,x=#$80 否则 #$00；"
-      + "INC $0466,x；RTS。入口=$AAC2 BPL 界内跳入。",
+  doc: "计时阶段3 异径：$0458,x<$20→出 span 分支 $AB15(=$12B15，落 timer_stage4_aafa 尾 RTS，下一批 span 透明)；"
+      + "否则 $046C,x bit0→$0311,x=#$80 否则 #$00；INC $0466,x；RTS。入口=$AAC2 BPL 界内跳入(18 0b 字确)"
+      + "——勘：LDA#$80 后 BNE@$AAEF 恒取(必跳 $AF6 越过 #$00 腿)，旧注漏记 quirk。体逐字节合。b239 勘。",
 };
 
 // —— 第五十一批（2026-12-03）：bank4 phys$12afa-$12f3a 配对行为 handler 族 13 例程 ——
