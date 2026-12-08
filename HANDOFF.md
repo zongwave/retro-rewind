@@ -2480,3 +2480,12 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   ②全符员 doc 也必须落 bNNN 全符尾注，否则 pick 不减员（本轮首跑只减 4 之因）；
   ③far-jump 跳板 JSR $C006 族属跳转型不构成落穿入口（far_jump_bank5_c006 注记可引）。
 - 未拍榜余 122/919。巨员剩 4（bec7/adcd/9004/acf2）。下批顺位见 pick。
+
+## 2026-12-08 b250：未拍榜十员对拍（勘 5/全符 5；未拍榜余 112/919）
+- 勘 5：state5f_partner_98f3（#$80→实#$40 且 $0063 条件极性反，双处）；pair_dist_gate_ad93（#$40 条件与 d≥4 混淆）；
+  attract_screenb_ee11（入口实为 BEQ@$1EE0C 恰 1 站，非落穿/表项）；cmd_boot_chain_90bd（漏 LDX #$00）；
+  state75_relay_9b2f（span 内 $9B58-$9B62 数据段未注）。
+- 全符 5：cmd_snd_ind_924c(idx22)；cmd_snd08_91e0；cmd_flaga5_40_92c0(idx27)；state7a_7e_clear_9db5；cmd_count_load_90c9。
+- 新教训：『$X=#val；负则改#val2』类注记须核对 BMI/BPL 落点方向与默认值字节（98f3 双错源于一句并写未展开）；
+  恒取分支阻断后的向前 BEQ 是常见入口形态，『落穿』字样必须先验前令是否真落（b247 NOP 案同款第二例）。
+- 未拍榜余 112/919。巨员剩 4（bec7/adcd/9004/acf2）。下批顺位见 pick。
