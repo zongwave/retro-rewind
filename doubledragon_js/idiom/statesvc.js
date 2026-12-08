@@ -37,7 +37,10 @@ const state12_relay_8d0e = {
 };
 const state15_init_8d91 = {
   name: "state15_init_8d91", entryPhys: 0x08d91, spans: [[0x08d91, 0x08dbb]],
-  doc: "槽状态 $15 初始化：X=$19；guard→$43,X|=$80、$0316,X/$5C,X/$55,X=0、$C006 #$4D；$bf,X==$0C 时 $63,X^=$80（翻转朝向/贴图位）；尾 A=#$15 JSR 未证 $A370 RTS。入口=TBL idx51+已证 $80AD 实测 1758/565×。",
+  doc: "槽状态 $15 初始化：X=$19；$43,x BMI→直落尾（置位/清零段仅非负侧）：$43,x|=#$80、$0316,x/$5C,x/$55,x=#0、"
+      + "LDA #$4D JSR $C006(→已证 $FC20)；$bf,x==$0C→$63,x^=#$80（翻转朝向/贴图位）；尾 A=#$15 JSR 已证 "
+      + "state_transition_a370——勘：旧注『未证 $A370』过时，应具名。入口=TBL idx51 表对（91 8d，b226 字节确）"
+      + "＋已证 $80AD 实测 1758/565×。b226 勘。",
 };
 const state16_relay_flip_8dc2 = {
   name: "state16_relay_flip_8dc2", entryPhys: 0x08dc2, spans: [[0x08dc2, 0x08de3]],
@@ -410,15 +413,16 @@ const slot_reset_motion_8a51 = {
 };
 const slot_service_main_8a5d = {
   name: "slot_service_main_8a5d", entryPhys: 0x08a5d, spans: [[0x08a5d, 0x08b31]],
-  doc: "TBL-$80CA idx38 handler(主服务态机)：$43,x 非负支 JSR 已证 $A026+$03e7,x=#$00+"
-      + "$bf,x==$11→$063f=#$03+$041e,x=#$00(仅 X<$02)+$0361,x&$7F==$06∨$03e0,x<$02 → "
-      + "$0432,Y+1(Y=$03e0,x)；dec $0432,x 负→$0432,x=$00；$bf,x==$07→JMP $8AF4(换态 "
-      + "$09 子体：LDA #$09 JSR 已证 $A370+$43,x&$7F==$7F → $3c,x&=$7F+$c7,x=#$7F+RTS)；"
-      + "$bf,x==$0C→JMP $8B0F(LDA #$0A JSR $A370 后 JMP $8AF9 落穿 $09 子体中段)；"
-      + "$bf,x==$11→JMP $8B26(岛=流记录数据，静态不可达，随窗划账)；否则 inc $55,x+"
-      + "$5c,x≥$0A → $3c,x&=$7F∧X≥$02→JSR 已证 $9DE5；$5c,x<$0A 偶支 $55,x≥$05 → "
-      + "$c7,x=#$0A+$55,x=#$00+inc $5c,x+JSR $9DE5，奇支 $55,x≥$03 → $c7,x=#$7F+$55,x="
-      + "#$00+inc $5c,x+JSR $9DE5；RTS。入口=TBL idx38 表对 raw。",
+  doc: "TBL-$80CA idx38（表对 5d 8a，b226 字节确）handler（主服务态机）：$43,x 非负支 JSR 已证 $A026＋$03e7,x=#$00＋"
+      + "$bf,x==$11→$063f=#$03；X≥$02→BCS@$8A76 直落门控 $8AA1 跳初始化段——勘：旧注『仅 X<$02』未记此直跳；"
+      + "X<$02：$041e,x=#$00；$0432,Y+1（Y=$03e0,x）唯 ($0361,x&$7F)!=$06 ∧ $03e0,x<$02 才走——勘：旧注"
+      + "『==$06∨<$02→+1』联结词与极性皆反；dec $0432,x 负→$0432,x←$00（ZP 指针值）——勘：非 #$00；"
+      + "$bf,x==$07→JMP $8AF4（换态 $09 子体 LDA #$09 JSR 已证 $A370＋$43,x&$7F==$7F→$3c,x&=$7F＋$c7,x=#$7F＋RTS）；"
+      + "$bf,x==$0C→JMP $8B0F（LDA #$0A JSR $A370 后 JMP $8AF9 落穿 $09 子体中段）；$bf,x==$11→JMP $8B26"
+      + "（LDA #$3E JSR $A370＋JMP $8AF9——勘：系换态 $3E 子体，旧注『岛=流记录数据静态不可达』不实，源出错位解码）；"
+      + "否则 inc $55,x；$5c,x≥$0A→$3c,x&=$7F 后 X<$02→$8AF0 JSR 已证 $9DE5、X≥$02→径自 RTS——勘：旧注"
+      + "『X≥$02→$9DE5』方向反；$5c,x<$0A 偶支 $55,x≥$05→$c7,x=#$0A＋$55,x=#$00＋inc $5c,x＋JSR $9DE5，"
+      + "奇支 $55,x≥$03→$c7,x=#$7F＋$55,x=#$00＋inc $5c,x＋JSR $9DE5；RTS。入口=TBL idx38 表对 raw。b226 勘。",
 };
 const slot_anim_watch_8b31 = {
   name: "slot_anim_watch_8b31", entryPhys: 0x08b31, spans: [[0x08b31, 0x08b84]],

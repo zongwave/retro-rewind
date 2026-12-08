@@ -1627,8 +1627,8 @@ const sec_flag_stub_b4d0 = {
   name: "sec_flag_stub_b4d0",
   entryPhys: 0x0b4d0,
   spans: [[0x0b4d0, 0x0b4d2]],
-  doc: "SEC/RTS 单指令桩。入口=JMP phys$b409 计算跳转落点(热 4686)；后随 0xDC 数据区"
-      + "不涉。",
+  doc: "SEC/RTS 单指令桩（38 60 字节确）。入口=JMP $B4D0@$B409（静态 JMP 指令，热 4686，b226 复确）；后随 0xDC "
+      + "数据区不涉。b226 全符。",
 };
 const obj_dist_arbitrate_8a2d = {
   name: "obj_dist_arbitrate_8a2d",
@@ -1692,7 +1692,8 @@ const inc_y_clc_rts_8292 = {
   name: "inc_y_clc_rts_8292",
   entryPhys: 0x14292,
   spans: [[0x14292, 0x14295]],
-  doc: "INY CLC RTS 三字节尾（紧邻已证 $8298，勿扩）。",
+  doc: "INY CLC RTS 三字节尾（C8 18 60 字节确，紧邻已证 ret_iny_sec_8298=$8298，勿扩）。入口=已证 "
+      + "slot_x_gate_pair_8276 体尾 STA $0798,x@$828F 落穿（b226 属主扫描确）。b226 全符。",
 };
 
 // —— 第二十九批（2026-12-02）：bank5 $8295 落点尾 + bank6 $92D5 记录对取数 ——
@@ -2249,8 +2250,10 @@ const spawn_record_load_80ac = {
   name: "spawn_record_load_80ac",
   entryPhys: 0x140ac,
   spans: [[0x140ac, 0x140c9]],
-  doc: "出生记录加载：$00/$01←表 $8A00,x(2X 索引，出span)；($00),0=BMI→$80EB；$02=b0；" +
-       "($00),1 BPL→$80DC；否则 ($00),2→$0722。入口=已证 $80A8 头尾段(BPL $8037/JMP $8092)落穿。",
+  doc: "出生记录加载：$00/$01←表 $8A00,x（2X 索引，表出 span）；($00),0 BMI→$80EB（出span入已证 "
+      + "spawn_priority_scan_80c9 门）；$02=b0；($00),1 BPL→$80DC（出span入同员带内）；否则 ($00),2→$0722；"
+      + "尾 $80C8 落穿已证 spawn_priority_scan_80c9 头 $80C9——b226 补：旧注未记此落穿。入口=已证 $80A8 "
+      + "头尾段(BPL $8037/JMP $8092)落穿。b226 全符。",
 };
 // $80C9 优先级比较环：$0723←$07FF、$07FE|=#$20 后按记录流逐对 (槽x,优先级) 与
 // $0720 当前槽优先级比：$02<$0720,x → $816C 中止；否则 Y+=2 回环。$80EB：
@@ -2713,13 +2716,17 @@ const slot_flag_set10_83d6 = {
   name: "slot_flag_set10_83d6",
   entryPhys: 0x143d6,
   spans: [[0x143d6, 0x143df]],
-  doc: "$0728,x |= #$10（置 bit4）。热：派发器直入 2445 次。",
+  doc: "$0728,x |= #$10（置 bit4，LDA/ORA/STA/RTS 字节确）。入口=JMPI 桩 idx10（低表 $832C 项10=d6/高=83，b226 "
+      + "新证）；热：派发器直入 2445 次。b226 全符。",
 };
 const slot_flag_set80_83df = {
   name: "slot_flag_set80_83df",
   entryPhys: 0x143df,
   spans: [[0x143df, 0x143e8]],
-  doc: "$0728,x |= #$80（置 bit7）。共享尾：派发直入 507 + $83CD/$83E8/$83F2 界内恒走跳入（571 含内部）。",
+  doc: "$0728,x |= #$80（置 bit7，LDA/ORA/STA/RTS 字节确）。入口=JMPI 桩 idx11（低表 $832C 项11=df/高=83，b226 "
+      + "新证，旧注『派发直入 507』得证）＋界内跳入：copy794_74c_flagbit7_83cd SEC-BCS@$83D4 恒走、"
+      + "slot_flag3_set08_83e8 BCC@$83F0、slot_flag3_clr08_83f2 BCC@$83FA——勘：旧注『恒走跳入』于 "
+      + "$83E8/$83F2 两段不实，其 BCC 依入流 C（AND/ORA 不改载位），唯 $83D4 段恒走（571 含内部保留）。b226 勘。",
 };
 const slot_flag3_set08_83e8 = {
   name: "slot_flag3_set08_83e8",
@@ -3466,7 +3473,17 @@ const grab_pair_service_9683 = {
   name: "grab_pair_service_9683",
   entryPhys: 0x19683,
   spans: [[0x19683, 0x1974a]],
-  doc: "双人抓取服务：X=2·$0428→TBL-9859 对→$2b:$2c；jsr pair_mode_select_98b6：=2→$36/$37|=#$10，(36&37)&8→$9744($0480 非负→$973D)；(36|37)&8→$96F4 单人支($36,x&3==1 且 $0480 非负→$36,x&fc|2+$43,x=#$7f；==2→X 翻转 jsr $97eb 过→$43,x=#$7f+$36/$37|=#3+($2b),9 负→jsr $974a)；else X 扫 0..1 jsr $97eb→bcs jsr $9770；=1→X=$3c 定号，$36,x&8 置→$96B7，jsr $97eb CC→$96B7，否则 $36,x&=#$fc+inc $0423+jsr $8f18；=0→RTS。中段 $969E/$96C3/$96E5/$96EA/$96F0/$96F4/$96FE/$9717/$9718/$973D/$9743/$9744。入口=已证 far_dispatch_8825 跳表 $884D idx4(raw 实测表项 83 96)静态表站点；五带 0 转移=$0424=4 模式门控(b63 irq 同款)；全 PRG 无 JSR/JMP 直调(xrefs 实测)。带内 jsr $98b6/$97eb/$9770/$974a(本批闭环)+jsr $8f18(未证透明注记)。",
+  doc: "双人抓取服务：X=2·$0428→TBL-9859 对→$2b:$2c；jsr pair_mode_select_98b6：=2→$36/$37|=#$10，"
+      + "(36&37)&8→$9744（$0480 非负→$973D：inc $0423+jsr $8f18；负→RTS）；(36|37)&8→$96F4 单人支"
+      + "（$36,x&3==1 ∧ $0480 非负→$36,x&fc|2+$43,x=#$7f，负→RTS；==2→X 翻转 jsr $97eb BCC→$9743 RTS、"
+      + "BCS 过→$43,x=#$7f+$36/$37|=#3+($2b),0 负→jsr $974a、非负→$973D——勘：旧注『($2b),9』一字之误，"
+      + "实 LDY #$00 间址；<2→$9743 RTS）；else X 扫 0..1{bpl 免跳、jsr $97eb→bcs jsr $9770}→RTS；=1→"
+      + "X=$3c 定号，$36,x&8 置→$96B7；jsr $97eb BCC→$96C2 RTS、BCS→$36,x&=#$fc→$96B7 jsr $9770，$9770 "
+      + "BCS→inc $0423+jsr $8f18——勘：旧注『CC→$96B7，否则 &=#$fc+inc+jsr』次序搅混，CC 实为 RTS 退出口，"
+      + "INC/JSR $8f18 唯 $9770 BCS 腿；=0→RTS。中段 $969E/$96C3/$96E5/$96EA/$96F0/$96F4/$96FE/$9717/"
+      + "$9718/$973D/$9743/$9744。入口=已证 far_dispatch_8825 跳表 $884D idx4（表对 83 96@phys$18855 bank6 "
+      + "视图，b226 字节复确）静态表站点；五带 0 转移=$0424=4 模式门控（b63 irq 同款）；全 PRG 无 JSR/JMP "
+      + "直调（xrefs 实测）。带内 jsr $98b6/$97eb/$9770/$974a（本批闭环）+jsr $8f18（未证透明注记）。b226 勘。",
 };
 const grab_target_set_974a = {
   name: "grab_target_set_974a",
@@ -3595,8 +3612,9 @@ const motion_arm_two_offsets_d515 = {
 };
 const motion_arm_sub_d538 = {
   name: "motion_arm_sub_d538", entryPhys: 0x1d538, spans: [[0x1d538, 0x1d555]],
-  doc: "臂7：T=rec1/2−A；U=rec7（$1D54A/$1D54E 同字节双写 $23、$24 留旧值——quirk 照录）；" +
-       "jmp $d59d。入口=TBL-D446 跳表站。execun(play1)。",
+  doc: "臂7：T=$21:$22=rec1/2−A（$1D:$1E 16 位减）；U=rec7（$1D54A/$1D54E 同字节双写 $23、$24 留旧值——quirk 照录）；"
+      + "jmp $d59d 已证共享尾。入口=TBL-D446 跳表项6（项6=38 d5→$D538，b225/b226 表闭合复确）。execun(play1)。"
+      + "b226 全符。",
 };
 const motion_arm_swap_diff_d555 = {
   name: "motion_arm_swap_diff_d555", entryPhys: 0x1d555, spans: [[0x1d555, 0x1d578]],

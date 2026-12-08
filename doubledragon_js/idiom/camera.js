@@ -173,7 +173,11 @@ const cam_target_accumulate_db62 = {
   name: "cam_target_accumulate_db62",
   entryPhys: 0x1db62,
   spans: [[0x1db62, 0x1dba3]],
-  doc: "双对象坐标和之差→$FC:$FD，阈值 $3E 内 JSR $DBE9+$DA8B RTS；$DB9F 兄弟入口 JSR $DAE1 RTS。",
+  doc: "双对象坐标和之差→$FC:$FD：$FC=$92+$AD、$FD=$9B+$B6（逐字节 8 位非级联加），$FE:$FF=$93+$AE/$9C+$B7；"
+      + "$FC:$FD=$FE:$FF−$FC:$FD（16 位减）；负（BMI@$DB89 取）→JSR $DBA3；$FD==0 ∧ $FC<$3E → JSR $DBE9＋"
+      + "JSR $DA8B→RTS@$DB9E；$DB9F 兄弟段=JSR $DAE1（已证 copy_d2_to_2b）＋RTS@$DBA2。入口=JMP $DB62@$DB5C "
+      + "恰 1 站∈cam_entity_screen_delta_db3a；$DB8E/$DB9F 系体内分支落点（BPL/BNE/BCS），无外部静态站"
+      + "（b226 复确，头注『兄弟入口』据此细化）。b226 全符。",
 };
 // $DBA3：$FC:$FD 双字节二进制补码取负（EOR#$FF; CLC; ADC#1 / ADC#0）。
 //   JSR 点 $DB49/$DB8B（均在上述两例程内）。
