@@ -162,7 +162,9 @@ const calibrated_wait_fe7b = {
   name: "calibrated_wait_fe7b",
   entryPhys: 0x1fe7b,
   spans: [[0x1fe7b, 0x1feac]],
-  doc: "A 存 $13 后按高 4 位每轮 4×JSR $FE6D(Y=#$FA) 递减 #$10，再按低 4 位 Y=#$64 逐 1 递减 JSR $FE6D；两阶段校准延时。",
+  doc: "A 存 $13 后按高 4 位每轮 4×JSR 已证 delay_calibrated($FE6D)(Y=#$FA) 后 SBC#$10+JMP 回环 $FE7D；"
+      + "再按低 4 位 Y=#$64 起 A 自减 SBC#$01 BNE 回环逐 1 递减 JSR $FE6D；两阶段校准延时；RTS@$FEAB。"
+      + "体逐字节合。b243 全符。",
 };
 
 // $D039：主帧环（已证 $ED88 序列内 $EDC6）每帧 JSR 的帧相位服务。

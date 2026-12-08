@@ -163,7 +163,8 @@ const ppu_display_on_feac = {
   name: "ppu_display_on_feac",
   entryPhys: 0x1feac,
   spans: [[0x1feac, 0x1feb8]],
-  doc: "PHA; $E9|#$80→$E9→$2000; PLA RTS——开启显示（A 原样保留）。JSR 点 9 处。",
+  doc: "PHA; $E9|#$80→$E9→$2000; PLA RTS——开启显示（A 原样保留）。JSR 点 9 处(xrefs 恰 9 站)。"
+      + "体逐字节合。b243 全符。",
 };
 // $FEB8：PHA; $E9&#$7F→$E9; STA $2000; PLA RTS——关显示。JSR 点 20+ 处
 //   （$9503/$CD29/$E217/$ED0F/$ED28/$ED31/$EE28/$EE7B/$EE9C/$EF2F/$F053/$F079/

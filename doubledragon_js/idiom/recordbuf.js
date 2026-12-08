@@ -128,7 +128,9 @@ const record_hdr_preset_f680 = {
   name: "record_hdr_preset_f680",
   entryPhys: 0x1f680,
   spans: [[0x1f680, 0x1f69b]],
-  doc: "$049C-$049F=#$30-33 头预置+JSR $FEC4；A=#$80 恒真→$24 变体死支注记。入口=boot $EF1F 1×+带内 $F3F6。",
+  doc: "X=#$30；LDA#$80 BNE@$F684 恒取→$F686 X=#$24 变体死支(恒真注记属实)；$049C-$049F=#$30/31/32/33 "
+      + "(INX×3 递增写)；JSR $FEC4 提交。入口=boot $EF1F 1×+带内 $F3F6+dispatcher $F0B2/$F2BB/$F30F"
+      + "(xrefs 恰 5 站)。体逐字节合。b243 全符。",
 };
 
 

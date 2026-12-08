@@ -70,7 +70,8 @@ const far_wrap_bank4_8006_x = {
   name: "far_wrap_bank4_8006_x",
   entryPhys: 0x1fc61,
   spans: [[0x1fc61, 0x1fc74]],
-  doc: "X 一并压栈保形，切 bank4 JSR $8006，尾派发 $FC2F。",
+  doc: "LDA $BFFF PHA；TXA PHA(X 一并压栈保形)；LDA#$04 JSR $FF2D 切 bank4；PLA TAX；JSR $8006；"
+      + "尾 JMP $FC2F 派发。体逐字节合。b243 全符。",
 };
 const far_wrap_bank2_8003 = {
   name: "far_wrap_bank2_8003",

@@ -2346,8 +2346,8 @@ const spawn_record_commit_80f6 = {
   name: "spawn_record_commit_80f6",
   entryPhys: 0x140f6,
   spans: [[0x140f6, 0x1410e]],
-  doc: "出生提交：$0720←A(=$07FF)；$073B/$0739/$073A=#$FF；$07FE=(|$02)&#$BF；落穿 $810E。" +
-       "入口=比较环 $80F1 BNE 未取。",
+  doc: "出生提交：$0720←A(=$07FF)；$073B/$0739/$073A=#$FF；$07FE=(|$02)&#$BF；落穿 $810E(出 span 属实)。"
+      + "入口=比较环 $80F1(bank4 log，D0 03@phys$140F1) BNE 未取。体逐字节合。b243 全符。",
 };
 // $810E 记录跳步：Y=1；($00),1 负则 Y=3（三条指令头长）。
 const spawn_record_skip_810e = {
