@@ -16,7 +16,7 @@
 同一游戏的 Rust 归档核心版（零 ROM 语义后端，可编译为原生/WASM）：
 https://zongwave.github.io/retro-rewind/rust/web/
 
-本地运行：打开 `index.html`（需任意静态服务器；仓库根目录 `./serve.sh start` 后访问
+本地运行：打开 `index.html`（需任意静态服务器；仓库根目录 `./tools/serve.sh start` 后访问
 `/sabotage_js/index.html`）。
 
 | 操作 | 功能 |

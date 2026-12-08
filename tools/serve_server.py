@@ -5,7 +5,7 @@
 no-cache 每次带 If-Modified-Since 协商，304 代价可忽略。"""
 import functools, http.server, os, sys
 
-DIR = os.path.dirname(os.path.abspath(__file__))
+DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # repo root
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     def end_headers(self):

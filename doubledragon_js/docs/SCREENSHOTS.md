@@ -3,7 +3,7 @@
 复刻页面的截图全部在**无头浏览器里真跑 JS 复刻代码**产出，不经过 ROM。
 
 ## 1. 截图：headless Chromium + puppeteer
-- 静态服务器起本仓库（`serve.sh`，本地端口如 8391）。
+- 静态服务器起本仓库（`tools/serve.sh`，本地端口如 8391）。
 - puppeteer（共享安装在 `src/_tools/headless/node_modules`）以 playwright 自带
   chromium 可执行文件（`~/.cache/ms-playwright/chromium-*/chrome-linux-arm64/chrome`）
   加载 `doubledragon_js/index.html`。

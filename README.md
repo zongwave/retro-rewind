@@ -100,8 +100,8 @@ Rust 版不是网页复刻的替代品，而是长期归档与多端复用的另
 ## 运行
 
 ```bash
-./serve.sh start                     # 本地静态服务器（start/stop/status）
-GAMES_PORT=8081 ./serve.sh start     # 换端口
+./tools/serve.sh start                # 本地静态服务器（start/stop/status）
+GAMES_PORT=8081 ./tools/serve.sh start  # 换端口
 ```
 
 ## 目录

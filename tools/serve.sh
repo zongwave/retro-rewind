@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
-# 游戏驿站 Web 服务 —— 本地服务 (数独 / 坦克大决战 选择入口)
-# 用法: ./serve.sh start|stop|status   (换端口: GAMES_PORT=8081 ./serve.sh start)
+# 游戏驿站 Web 服务 —— 本地服务（仓库根目录静态站点）
+# 用法: ./tools/serve.sh start|stop|status   (换端口: GAMES_PORT=8081 ./tools/serve.sh start)
 set -u
-DIR="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PORT="${GAMES_PORT:-8080}"
-PIDFILE="$DIR/.httpd.pid"
-LOG="$DIR/httpd.log"
+PIDFILE="$ROOT/.httpd.pid"
+LOG="$ROOT/logs/httpd.log"
+mkdir -p "$ROOT/logs"
 
 start(){
   if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE" 2>/dev/null)" 2>/dev/null; then
     echo "已在运行 PID=$(cat "$PIDFILE")"; return
   fi
-  setsid python3 "$DIR/serve_server.py" "$PORT" \
+  setsid python3 "$ROOT/tools/serve_server.py" "$PORT" \
     </dev/null >>"$LOG" 2>&1 &
   echo $! > "$PIDFILE"
   sleep 1
