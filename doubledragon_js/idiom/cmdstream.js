@@ -131,13 +131,15 @@ const cmd_null_rts_e893 = {
   spans: [[0x1e893, 0x1e894]],
   doc: "cmd_fetch_dispatch 向量表的空命令项早退尾：直接 RTS（两万帧约 11.2 万次）。",
 };
-// $EA78：JMP $E871——$EA6E 族（$0B/$0C 进位 + DEC $1C 倒计时环）归零后
-// 落穿续接取令派发器的共享尾。
+// $EA78：JMP 已证 $E871（cmd_fetch_dispatch）——取令环共享退出口。双入口（b212 亲验）：
+// ① $EA74 DEC $1C 归零→BNE $EA4D 不取→落穿（旧注成立）；② $EA6C BEQ $EA78（$04A7-4 归零）。
+// JMP $E871 全 PRG 共 5 站（$E908/$E976/$E97D/$EA2B/本 $EA78）。
 const cmd_fetch_trampoline_ea78 = {
   name: "cmd_fetch_trampoline_ea78",
   entryPhys: 0x1ea78,
   spans: [[0x1ea78, 0x1ea7b]],
-  doc: "JMP $E871 续接取令派发器（$1C 倒计时环归零后落穿入口）。",
+  doc: "JMP 已证 $E871（cmd_fetch_dispatch）续取令环。双入口：$1C 倒计时归零 BNE 不取落穿（旧注"
+      + "成立）+ $EA6C BEQ（$04A7=#$04）。b212 全符，补 BEQ 二入口与 JMP $E871 全站表。",
 };
 
 // —— 第二十八批（2026-12-02）：bank4 $B2BE/$B2BF NTSC 门 + $A274 CC 对 ——

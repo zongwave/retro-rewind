@@ -1139,13 +1139,18 @@ const script_dispatch_jmpi_8317 = {
   spans: [[0x14317, 0x1432c]],
   doc: "A&=$3F 索引 $832C/$834A 双表向量→$02:$03，X←$0738，INY CLC，JMPI $0002；表为数据。",
 };
-// $A228（bank4）：PLA/TAY/PLA/TAX/RTS——$A219 四槽循环（INC $3B、CMP #$04
-// BCC 回环）的共享 Y/X 现场恢复尾。
+// $A228（bank4 phys$12228）：PLA/TAY/PLA/TAX/RTS——$A219 四槽循环共享 Y/X 现场恢复尾。
+// b212 前驱亲验（phys$12219）：环体=JSR $A5CB（cam_dist_gate_a597 span 内块）+ JSR $A92F
+// （gate11_ladder_dispatch_a92f），$A217 BEQ 可跳两 JSR；INC $3B; INX; CMP #$04; BCC $A1E1 回环
+// ——旧注成立。入口=$A226 BCC 未取（环尽）落穿；JSR/JMP/分支全 PRG 0 站。前审取 $0A219 误置
+// 跨 bank 同 log 地址判『非四槽循环』系审计侧误植（第三现、方向朝内）——原注实对。
 const slot_loop_restore_a228 = {
   name: "slot_loop_restore_a228",
   entryPhys: 0x12228,
   spans: [[0x12228, 0x1222d]],
-  doc: "PLA TAY PLA TAX RTS——bank4 $A219 四槽循环的 Y/X 现场恢复共享尾。",
+  doc: "PLA TAY PLA TAX RTS——bank4 $A219 四槽循环（phys$12219 亲验：环体 JSR $A5CB+JSR $A92F，"
+      + "$A217 BEQ 可跳，INC $3B INX CMP #$04 BCC $A1E1 回环）的 Y/X 现场恢复共享尾。入口=$A226 "
+      + "BCC 未取环尽落穿。b212 全符（前审 $0A219 跨 bank 误植之『非环』系误报，原注持）。",
 };
 // $A310（bank2）：INX; CPX #$07; BCS $A318（出 span RTS 收束）；JMP $A2AB
 // （出 span 续环）——$A2AB 七槽扫描环"下一槽"续尾（$A309 BEQ 进入）。
@@ -1244,16 +1249,22 @@ const slot_flag_settail_829b = {
   spans: [[0x1429b, 0x142a9]],
   doc: "STA $0754,x；ORA #$20 回写 $0728,x；INY CLC RTS——记录+置位尾。",
 };
-// $88F0（bank6）：脚本旗标派发（JMPI 跳表进入，无静态 JSR 点）。LDY#1 读 ($2B),y
-// PHA；&$C0==0 → $8943 PLA RTS 即出；否则按 $C0/$80|$40/$0C 组合链式 JSR 已证
-// $8945/$8958/$8974 比较器，命中 INC $0423 + 尾调 JSR $8F18 后 RTS；
-// 深链冷支落 $8943 PLA RTS。span [188f0,18945)：$8945 起为他例程入口。
-// 内部全闭合（16 支界内核验），界外仅 JSR 出归。
+// $88F0（bank6）：脚本旗标双链比较器（JMPI 跳表进入，JSR/JMP 全 PRG 0 站）。JSR 已证
+// $92D5 取对后 LDY#1 读 ($2B),Y PHA。第一链（X=#$00）按高两位派发：$C0→JSR cmp_pair_8945 /
+// $80→cmp_pair_ind_y_8958 / 其余→cmp16_ge_8974；C=0 失败→$8943 PLA 出 span。C=1 或高两位
+// ==0 → $891A：PLA+AND #$0C（==0 即命中直落 $893C），否则第二链（X=#$02）：$0C→$8945 /
+// $08→$8958 / 其余→$8974，C=0→$8942 RTS（栈已于 $891A 弹）。两链全过→$893C INC $0423 +
+// JSR script_cmd_dispatch_8f18 + RTS。b212 勘：旧注『&$C0==0→$8943 PLA RTS 即出』双错——
+// BEQ 真目标 $891A（第二链入口，非出口），$8943 实为第一链三支失败汇点。span [188f0,
+// 18945)：$8945 起为他例程入口。内部全闭合，界外仅 JSR 出归。
 const script_flag_dispatch_88f0 = {
   name: "script_flag_dispatch_88f0",
   entryPhys: 0x188f0,
   spans: [[0x188f0, 0x18945]],
-  doc: "($2B),1 旗标 &\$C0 门；组合链 JSR $8945/$8958/$8974 判定，命中 INC $0423 尾调 $8F18；$8943 PLA RTS 尾。",
+  doc: "($2B),1 旗标双链比较器：第一链 X=#$00 按 $C0 三支 JSR 已证 $8945/$8958/$8974，C=0→$8943 "
+      + "PLA 出；C=1 或高两位==0→PLA+AND #$0C（==0 即命中），否则第二链 X=#$02 按 $0C/$08/其余"
+      + "同样 JSR，C=0→$8942 RTS；两链全过 INC $0423+JSR $8F18。b212 勘旧注『&$C0==0→$8943 "
+      + "即出』——BEQ 真目标 $891A 为第二链，非出口。",
 };
 
 // —— 第二十三批（2026-12-02）：bank5 $8195/$8196/$8003 门族、$8298/$82A6
@@ -1837,8 +1848,9 @@ const slot_hit_flags_82fe = {
   name: "slot_hit_flags_82fe",
   entryPhys: 0x142fe,
   spans: [[0x142fe, 0x14314]],
-  doc: "槽<3 且 $0730,x bit7==0 → JSR 已证 $88AE；$0728,x|=#$30；落穿已证 $8314。" +
-       "入口含已证 $82CA BPL 取分支。",
+  doc: "槽<3 且 $0730,x bit7==0 → JSR 已证 $88AE（slot_alt_path_reset）；汇合 $830C $0728,x|=#$30；"
+      + "落穿已证 $8314（ret_iny_sec_8314）。三入口字节级亲验（b212 全符）：$82CA BPL 取分支直落、"
+      + "$82F4 BEQ、slot_flag_clamp_82cc 尾 $82FB STA 落穿——落穿本无需分支指向，前审按分支扫描误疑。",
 };
 // $8368（跳表 idx00）：取流字节后直落已证 $829B 置位尾。
 const stream_fetch_settail_8368 = {
@@ -1896,7 +1908,9 @@ const coord_offset_add_alt_9f4a = {
   name: "coord_offset_add_alt_9f4a",
   entryPhys: 0x09f4a,
   spans: [[0x09f4a, 0x09f63]],
-  doc: "$0089:$0092:$009B,y += $2B:$2C；入口=已证 xf_pair_ab/ac JSR。",
+  doc: "24 位加：$0089,Y+=$2B；$0092,Y+=$2C+进位；$009B,Y+=进位（ADC #$00 仅带进位）——三条 stride-9 "
+      + "字段表。入口=JSR 恰 2 站 phys$09ECE/phys$09EE3=已证 xf_pair_ab/xf_pair_bc。b212 勘：旧注"
+      + "抄邻家 coord_offset_add_9f30 的 xf_pair_ab/ac 未核站——ac 站实 JSR $9F7E。",
 };
 const coord_offset_sub_9f64 = {
   name: "coord_offset_sub_9f64",
@@ -1908,7 +1922,9 @@ const coord_offset_sub_alt_9f7e = {
   name: "coord_offset_sub_alt_9f7e",
   entryPhys: 0x09f7e,
   spans: [[0x09f7e, 0x09f97]],
-  doc: "$0089:$0092:$009B,y -= $2B:$2C；入口=已证 xf_pair_bd/bc JSR。",
+  doc: "24 位减：$0089,Y-=$2B；$0092,Y-=$2C+借位；$009B,Y-=借位（SBC #$00 仅带借位）——三条 stride-9 "
+      + "字段表。入口=JSR 恰 2 站 phys$09ED5/phys$09EDC=已证 xf_pair_ac/xf_pair_bd。b212 勘：旧注"
+      + "抄邻家 coord_offset_sub_9f64 的 xf_pair_bd/bc 未核站——bc 站实 JSR $9F4A。",
 };
 // $9F98：槽流游标倒计时。DEC $55,x 计时；归零(负)才消费流：$5C,x 游标→($29),y；
 // 流字节 bit7 清 → 直落 $9FB6 尾；bit7 置且 #$FE 比较路径 → 游标清零重取；

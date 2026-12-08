@@ -163,12 +163,16 @@ const bar_gate_t23_ya0 = {
   spans: [[0x0ab1e, 0x0ab2e]],
   doc: "亮段 Y=#$A0 门控（表项 5）：bit2 或 $E6<$28 → A=#$23/Y=#$A0。",
 };
-// $AB2E：置 $29:$2A=#$AB43 后 JSR $AC83 拷 32 字节。
+// $AB2E：JSR 已证 $ABFE 发记录头后置 $29:$2A=#$AB43（本员无 $0034 分岔，异于 y60/y20）→
+// JSR 已证 $AC83 拷 32 字节 → STX $05BC + INC $0485 → RTS。入口=JMP $AB2E@phys$ABF6（已证
+// bar_gate_t2b_ya0 正文，全 PRG 唯一 JMP 站）。b212 全符。
 const bar_emit_t23_ya0 = {
   name: "bar_emit_t23_ya0",
   entryPhys: 0x0ab2e,
   spans: [[0x0ab2e, 0x0ab43]],
-  doc: "发记录头后置 $29:$2A=#$AB43，JSR $AC83 拷 32 字节，$05BC=X，INC $0485。",
+  doc: "JSR 已证 $ABFE 发记录头后置 $29:$2A=#$AB43（无 $0034 分岔）；JSR 已证 $AC83 拷 32 字节；"
+      + "尾 STX $05BC + INC $0485。入口=JMP $AB2E@phys$ABF6（bar_gate_t2b_ya0 正文，唯一站）。"
+      + "b212 逐句对拍全符。",
 };
 
 // ---- 暗段（tile #$2B）六枚表项处理器：各自门控后 JMP 对应亮段发射入口 ----

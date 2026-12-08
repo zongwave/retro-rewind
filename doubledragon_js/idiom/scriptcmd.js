@@ -20,9 +20,19 @@
  * 0 转移）。冷 handler 的 op 码是否出现于已录关卡流之外属未证边界，如实注记。b68 扩窗 log$8800-$8B55（phys$18800-$18b56）：TBL-884D 28 对 far 派发本地端 15 例程入本域+表窗 56B 登记；idx4/$8968 等远端项已由 entities 证明，$8B56 起远端 handler 群 b68 取证归 b69。b69 扩窗 log$8B56-$8ED2(phys$18b56-0x18ed3)：TBL-884D 远端落本地页的 17 例程入本域(68)，四带 0 观测=far op 门控(证据式)；wave_count $8CE4/mode4_gate $8E86 入口系他行 bank far 表对 raw(宿主未证注记)。 */
 const {makeShell, makeDomain}=require("./shell.js");
 
+// $8ED3（bank6）：关卡门前服务。$34 bit7=1 路：$3C AND $3D 负→BMI $8F17（span 尾 RTS
+// 早退）；$3C OR $3D 负 或 $0432|$0433 非零→JSR enemy_spawn_sweep_d140 + RTS。bit7=0 路：
+// $3C 负→$8F17 早退；$0432 非零→同 JSR。皆不成立→$34|=#$02、$35&=#$BF、TBL-959E[$0422]
+// 非零则 $35|=#$40、LDA #$12 + JSR 已证 $FC20。b212 勘：旧注与 doc 漏两笔 BMI $8F17 早退，
+// 且两路组合式混写（路 1 AND/OR 双字联检，路 2 只看 $3C 与 $0432）；『JSR 未证 $D140』改实名
+// enemy_spawn_sweep_d140。入口=JSR $8828 唯一站；JSR $D140 全 PRG 共 2 站（本员 $8EEB+$8E90）。
 const stage_gate_service_8ed3 = {
   name: "stage_gate_service_8ed3", entryPhys: 0x18ed3, spans: [[0x18ed3, 0x18f18]],
-  doc: "关卡门前服务：$34 bit7 分两路查 $3C/$3D 手柄掩码与 $0432/$0433 端口——任一按下→JSR 未证 $D140 RTS；未按下→$34|=2、$35&=~$40 后按 $0422 索引已证 TBL-959E 非零则 $35|=40、JSR 已证 $FC20 #12。入口=已证 far_dispatch_8825 站点 $8828+tape_long/fuzz_long 实测 4558/4816×、far 中段 1×/2×。",
+  doc: "关卡门前服务：$34 bit7=1 路——$3C AND $3D 负→$8F17 早退；$3C OR $3D 负 或 $0432|$0433 "
+      + "非零→JSR enemy_spawn_sweep_d140 后 RTS。bit7=0 路——$3C 负→$8F17 早退；$0432 非零→同 "
+      + "JSR。皆不成立→$34|=#$02、$35&=#$BF、TBL-959E[$0422] 非零则 $35|=#$40、JSR $FC20 #$12。"
+      + "b212 勘：漏两笔 $8F17 早退＋两路组合式不同＋$D140 应实名 enemy_spawn_sweep_d140。入口="
+      + "已证 far_dispatch_8825 站点 $8828+tape_long/fuzz_long 实测 4558/4816×、far 中段 1×/2×。",
 };
 const script_cmd_dispatch_8f18 = {
   name: "script_cmd_dispatch_8f18", entryPhys: 0x18f18, spans: [[0x18f18, 0x18f6d]],

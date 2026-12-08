@@ -49,14 +49,22 @@ const pad_merge_fe12 = {
 };
 
 // ---- 40 批 ----
-// $98E4（JSR $8825 已证 $877B 脚本主环）：Select 键服务——$E2 bit5 按下且 $FFF6>=0
-// 且 $E0&$CF 非零时按位梯级：bit0→$34|=1；bit1→INC $0423+JSR $8F18；bit2→$3E=0；
-// bit3→$3F=0；bit4→$E1&$40 探测后 RTS。尾 $992E 起为数据表出 span。
+// $98E4（JSR $8825 已证 far_dispatch_8825，全 PRG 唯一站）：Select 键服务。三门 $E2 bit5 +
+// $FFF6 为负（b212 勘：旧注『$FFF6>=0』方向反——LDA $FFF6; BPL 即出，bit7=1 才续）+
+// $E0&$CF 非零（==0 直跳尾部探测）。梯级在 AND #$CF 后逐 ASL，掩码已清 bit4/bit5：
+// bit0→再过 $0422<$0E 门（旧注漏）才 $34|=#$01 RTS；bit1→INC $0423+JSR $8F18 RTS；
+// 随后连三 ASL 仅末次 C 被分支——测 bit4，已被掩码恒 0 ⇒ STA $3E=0 支静态不可达；
+// 同理 bit5 支 STA $3F=0 不可达；末 ASL 测 bit6：非零→RTS，零→落尾。尾：$E1&$40
+// 探测，两种结果都合流 $992C RTS，结果被弃（死探测）。旧注 bit2/bit3/bit4 位号全错。
+// $992D 起为数据表出 span。
 const pad_select_service_98e4 = {
   name: "pad_select_service_98e4",
   entryPhys: 0x198e4,
   spans: [[0x198e4, 0x1992d]],
-  doc: "Select 梯级服务（JSR $8825 已证）：$E2 bit5+$FFF6+$E0&$CF 门下按 $E0 位梯级改 $34/$0423+$8F18/$3E/$3F；尾 $992E 数据表出 span。",
+  doc: "Select 服务（JSR $8825 唯一站）：$E2 bit5 + $FFF6 为负（bit7=1；b212 勘旧注方向反）+ "
+      + "$E0&$CF 非零三门下梯级——bit0→$0422<$0E 门后 $34|=#$01；bit1→INC $0423+JSR $8F18；"
+      + "$3E/$3F 清零支因 AND #$CF 清 bit4/bit5 静态不可达（b212 勘旧注位号）；bit6 非零→RTS，"
+      + "余落 $E1&$40 死探测合流 $992C RTS。",
 };
 
 
