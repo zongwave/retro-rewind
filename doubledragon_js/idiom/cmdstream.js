@@ -106,7 +106,7 @@ const cmd_emit_records_a = {
   name: "cmd_emit_records_a",
   entryPhys: 0x1e9e1,
   spans: [[0x1e9e1, 0x1ea2e]],
-  doc: "流 4 字节头+循环 $1C 写 $0201/$0202 记录，JSR $EA7B 命中扣 $04A7，尾续 $E871。",
+  doc: "流 4 字节头（($29,X) 间址读→$2D..$30）+循环 $1C 写 $0201/$0202 记录（$0202,X=$1D⊕$1B 校验）；JSR $EA7B C 清才扣 $04A7 共 #$04（归零即出环，C 置跳过扣减，b204 实化「命中扣」旧注）；尾续 $E871。",
 };
 
 // $EA2E：记录发射 B：流 4 字节→$2D..$30，$1E=Y，JSR $E980，$0B/$0C=0 后
