@@ -2085,3 +2085,22 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 未拍榜余 458/919。本会话累计 b191-b215 廿五批 220 员次、勘 104 处。
   下批候选（b210_pick 顺延）：clamp_camera_y_minus90、cc_pair_rts_a274、coord_offset_add_9f30、
   slot_script_index_86df 及 pick 顺位。
+
+## 2026-12-08 b216：未拍榜九员对拍（相机Y钳位/成对RTS落点/xf配对ab/PPU批量写/槽X界门/记录早退尾/滚动记录尾续/槽停用重置/七槽出口）
+- 勘 3：①slot_x_bounds_gate_8270 CC 目标 $82AA→$82A9（字节 90 33 确）；入口=BCC 恰 1 站 $826B∈
+  player_stream_fetch。②slot_reset_deactivate_a026 扇入『约 40 站』低计，实 JSR 恰 110 站全在
+  bank2（全 PRG 最大扇入点）。③scroll_record_tail_c213 四字节头序 lo/hi→hi/lo（$C246 先落 $2C=高）；
+  余全合：入口双字节确（$C1F9 BEQ+$C210 JSR $FEC4 落穿）、JSR 集计 $C394×1/$C8AD×1/$FF2D×1/$C326×2、
+  二段 $C2BA/$C2C2 表项、尾 STX $05BC 落穿 rts_lander_c325。
+- 全符 6（补入口）：clamp_camera_y_minus90（JSR 恰 1 站 phys$1dab4∈y_off_plus90_vs_camera）；
+  cc_pair_rts_a274（$A272 BEQ 未取落穿∈slot_sign_pack_a22d；$A276 有 bank3 phys$0c154 向量候选记观察）；
+  xf_pair_ab（向量表 $9EE7-$9EEE 四表项 ab/ad/cd/cb 自证、rts_land_9ee6 表前收口、消费机制记观察项）；
+  ppu_bulk_write（JSR 恰 3 站 $d857/5c/61∈ppu_bulk3_d851，全字节确）；record_abort_rts_e2e5（JMP 恰
+  2 站 $E256/$E2A5，与 b213/b214 双闭合）；slot7_exit_rts_a318（BCS@$A313 唯一站∈slot7_loop_tail_a310，
+  旧注『等』衍；bank5 两处 18 A3 向量候选记观察）。
+- **工具事故**：patch_raw 幂等漏洞——old 为 new 前缀时脚本重跑重复追加（xf_pair 头注三度重复，已去重
+  4→1）。纪律补：**重跑 patch 脚本前必须核 old⊄new，或直接查 grep -c 标记数**。漏闭合引号事故三现，
+  chknew 两次拦截有效。
+- 未拍榜余 449/919。本会话累计 b191-b216 廿六批 229 员次、勘 107 处。
+  下批候选（b210_pick 顺延）：slot_match_advance_896a、slot_advance_flag_89a1、jmp_a0d7_a0cb、
+  rts_a0ce、behave5_stage_dispatch_afef 及 pick 顺位。
