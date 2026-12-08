@@ -759,7 +759,7 @@ const stream_setup_stage_bounds = {
   name: "stream_setup_stage_bounds",
   entryPhys: 0x1dfad,
   spans: [[0x1dfad, 0x1dfe7]],
-  doc: "装 $2D-$30 界限 JSR $E0C4 建窗，JSR $E059 失败换 D4-D7 重试，尾 JSR $DFEB。",
+  doc: "装 $00D0-$00D3→$2D-$30 + JSR $E0C4 建窗 + $19=0 + JSR $E059 穿行：BCS（越界）换装 $00D4-$00D7 重建窗重测，BCC 直达 $DFEA 带内入口；尾段见 stream_advance_tail。b196 注分支方向与 $19 清零。",
 };
 // $DFE7：纯串联 JSR $E059; JSR $DFEB; RTS（BCS 落点段）。
 const stream_advance_tail = {
@@ -1027,7 +1027,7 @@ const slot_scroll_tick_8020 = {
   name: "slot_scroll_tick_8020",
   entryPhys: 0x10020,
   spans: [[0x10020, 0x1006e]],
-  doc: "保 X/Y + $F4==3 时按 $F5 平移 $77/$80 与 $D0:$D1 + PHP/JSR $806E/PLP + 反向平移支 + 复原 Y/X。",
+  doc: "保 X/Y + $F4==3 时 $D1 先压/$D0 后压、$77,x:$80,x 与 $D0:$D1 各 +=$F5（16 位）+ PHP/JSR $806E/PLP + $806E 置 Z 才回退（$77/$80 −=$F5 后弹栈按 $D0 先/$D1 后复原，压弹序 b196 注）+ 复原 Y/X。",
 };
 
 // $806E（bank4）：槽状态 tick。X=$3B；$43,x 为正（槽未激活）直接 RTS；激活则

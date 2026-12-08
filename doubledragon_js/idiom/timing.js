@@ -37,12 +37,15 @@ const delay_x_nop = {
   doc: "忙延时：NOP/DEX/BNE 自环，迭代次数=x。",
 };
 
-// 忙延时 B（$EC71，235k 次）：DEX / BNE 自环（调用点 $EC6F LDX #$0C）。
+// 忙延时 B（$EC71，235k 次）：DEX / BNE 自环。b196 勘正：循环=X 次（入口 n→
+// DEX 后 n-1 次 BNE 体+首 DEX，跑满至 0），旧注"x-1"少算；xrefs 实测 $EC71 无
+// 静态 JSR/JMP 调用点，旧注"调用点 $EC6F LDX #$0C"不实（$EC6F 区解码为跨接
+// NOP 窗）——入口为动态/落穿路径，来源 Preserve Uncertainty（热点由 trace 实证）。
 const delay_x_dex = {
   name: "delay_x_dex",
   entryPhys: 0x1ec71,
   spans: [[0x1ec71, 0x1ec74]],
-  doc: "忙延时：DEX/BNE 自环，迭代次数=入参x-1（调用点 LDX #$0C）。",
+  doc: "忙延时：DEX/BNE 自环烧满 X 轮（b196 勘 x-1 与 LDX #$0C 调用点两处）；无静态调用点，入口动态来源未证。",
 };
 
 // 帧节拍等待 #1 的子程形态（$FB95）：LDA $F1 / CMP #$01 / BCC 自环 / RTS。
