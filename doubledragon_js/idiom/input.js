@@ -79,7 +79,8 @@ const pad_stable_dead_fda2 = {
   name: "pad_stable_dead_fda2",
   entryPhys: 0x1fda2,
   spans: [[0x1fda2, 0x1fdb8]],
-  doc: "死变体：$FDF0 双采样候 $E0/$E1 稳→出 span $FD91。全 PRG 无调用点+五带 0 转移。",
+  doc: "死变体：$FDF0 双采样候 $E0/$E1 稳→出 span $FD91。全 PRG 无调用点+五带 0 转移。 "
+      + "体逐字节合、入口静态站复核字确。b253 全符。",
 };
 // $FDB8：同族带合并变体(每采样后 JSR 已证 $FE12)。
 const pad_stable2_dead_fdb8 = {

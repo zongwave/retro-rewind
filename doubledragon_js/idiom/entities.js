@@ -281,8 +281,9 @@ const hp_sub_from_stream_ae9e = {
   name: "hp_sub_from_stream_ae9e",
   entryPhys: 0x0ae9e,
   spans: [[0x0ae9e, 0x0aec0]],
-  doc: "$2b=($29)[$bf,$12+2]；$041e,$11=max(0,−$2b)；adv=($29)[$11+1]→尾 $B139。"
-      + "入口=表直入(计算派发)。",
+  doc: "$2b=($29)[($bf,$12)+2](LDA#2 CLC ADC $bf,X 字确)；按同族惯写式 $041e,$11=max(0,$041e,$11−$2b)(SEC/SBC，"
+      + "BCS 保差、借位腿钳 #0)——勘：旧写 max(0,−$2b) 漏旧值项、字面读恒 0；adv=($29),1(Y=#1 常量)→尾 $B139"
+      + "——勘：旧注 [$11+1] 误，该步与 $11 无关。入口=表直入(计算派发)。体逐字节合。b253 勘。"
 };
 const hp_sub_immediate_aec0 = {
   name: "hp_sub_immediate_aec0",
@@ -352,9 +353,9 @@ const stream_relocate_nested_b019 = {
   name: "stream_relocate_nested_b019",
   entryPhys: 0x0b019,
   spans: [[0x0b019, 0x0b072]],
-  doc: "同族变体：$12≥2 用表 $b060 否则 $b04e（两 18B 表在 span 尾 $b04e-$b071）；"
-      + "$29:$2A += ($29),表[$bf,$11]（就地推进），JSR $AE66 后 PLA 恢复；adv=5→尾。"
-      + "入口=表直入(计算派发)。",
+  doc: "同族变体：$12≥2 用表 $b060 否则 $b04e(两 18B 表在 span 尾 $b04e-$b071)；Y=表[$bf,$11]，PHA 存 $29:$2A "
+      + "后 $29+=($29),Y——勘：旧注『就地推进』不实，JSR $AE66 后 PLA 恢复旧指针，推进仅 JSR 内生效；adv=#5→尾 "
+      + "$B139。入口=表直入(计算派发)。体逐字节合。b253 勘。"
 };
 const bcd_slot_score_b072 = {
   name: "bcd_slot_score_b072",
@@ -378,7 +379,8 @@ const nested_dispatch_offset_b096 = {
   entryPhys: 0x0b096,
   spans: [[0x0b096, 0x0b0ab]],
   doc: "A=($29)[$bf,$12+2]；JSR 已证 $C006；adv=($29)[+1]→尾。入口=表直入(计算派发)；"
-      + "块记账并入前块(b08a 块跨至 $b0a8)，无净新块。",
+      + "块记账并入前块(b08a 块跨至 $b0a8)，无净新块。 "
+      + "体逐字节合、入口静态站复核字确。b253 全符。",
 };
 const facing_store_pos_b0ab = {
   name: "facing_store_pos_b0ab",
@@ -578,8 +580,9 @@ const anim_init2_8418 = {
   name: "anim_init2_8418",
   entryPhys: 0x08418,
   spans: [[0x08418, 0x08445]],
-  doc: "anim_init_83eb 变体：$0316,x=8；$0325,x=#$0A；$c7,x=5；$4a,x|=#$80；同款 "
-      + "#$1D 远跳与 $9DE5/$9E38/$9DFD 尾。入口=$80CA[+$14] 向量。",
+  doc: "anim_init_83eb 变体：guard BMI@$843B(负直跳尾)；否则 JSR 已证 $A026+$A056 一次性对(旧注漏记——勘)+"
+      + "$0316,x=#8+$0325,x=#$0A+$c7,x=#5+$4a,x|=$80+同款 #$1D 远跳(JSR $C006 跳板族)；尾 $9DE5/$9E38/$9DFD+RTS。"
+      + "入口=$80CA[+$14] 向量($80DE=18 84 字确)。体逐字节合。b253 勘。"
 };
 const anim_hop_8445 = {
   name: "anim_hop_8445",
@@ -3737,13 +3740,16 @@ const grab_target_set_974a = {
   name: "grab_target_set_974a",
   entryPhys: 0x1974a,
   spans: [[0x1974a, 0x19759]],
-  doc: "$0480=(($2b),9|$80)、$0481=#$03 RTS。入口=带内 jsr $9739(grab_pair_service span)/jsr $97cb(grab_attempt span) 静态站(模式门控 0 观测)。",
+  doc: "$0480=(($2b),9|$80)、$0481=#$03 RTS。入口=带内 jsr $9739(grab_pair_service span)/jsr $97cb(grab_attempt span) 静态站(模式门控 0 观测)。 "
+      + "体逐字节合、入口静态站复核字确。b253 全符。",
 };
 const slot_param_ptr_load_9759 = {
   name: "slot_param_ptr_load_9759",
   entryPhys: 0x19759,
   spans: [[0x19759, 0x19770]],
-  doc: "Y=2A→$2b:$2c=TBL-9859,Y 对；$3c,X 负→jsr box_contains_97eb bcs→CC 回，非负/未过→CLC RTS。入口=静态站 JSR@phys$18d45($8ED3-$9085 脚本链，未证宿主注记)；五带 0 转移。",
+  doc: "Y=A·2(ASL·TAY——旧注 Y=2A 笔误)→$2b:$2c=TBL-9859,Y 对；$3c,X 非负→CLC RTS；负→JSR box_contains_97eb，"
+      + "BCS(过验)→携进直 RTS——勘：旧注『bcs→CC 回』矛盾，CS 回方确；未过落穿 CLC RTS。入口=静态站 "
+      + "JSR@phys$18d45 恰 1 站($8ED3-$9085 脚本链，未证宿主注记)；五带 0 转移。体逐字节合。b253 勘。"
 };
 const grab_attempt_9770 = {
   name: "grab_attempt_9770",
@@ -3772,7 +3778,8 @@ const hit_flag_set_cs_9851 = {
   name: "hit_flag_set_cs_9851",
   entryPhys: 0x19851,
   spans: [[0x19851, 0x19859]],
-  doc: "$36,x |= #$08 SEC RTS。入口=box_contains_97eb 带内 jsr $9841 唯一静态站。",
+  doc: "$36,x |= #$08 SEC RTS。入口=box_contains_97eb 带内 jsr $9841 唯一静态站。 "
+      + "体逐字节合、入口静态站复核字确。b253 全符。",
 };
 const pair_mode_select_98b6 = {
   name: "pair_mode_select_98b6",
