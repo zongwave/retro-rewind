@@ -1928,3 +1928,11 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   （实为 $045E,X←X 单写+$0456,X+1←Y⊕1）。
 - 全符七员（含 slot_engage_85aa、cam_y_base_gate_c3d0、slot_script_index_86df 等）。
 - 未拍榜余 ~639/919。本会话累计 b191-b202 十二批 94 员次、勘 41 处。
+
+## 2026-12-08 b203-b204：slot 门族/scenemode 两批（remote=3f87f43+b204）
+- b203 勘 4：player_stream_fetch 寻址 ($00,X) 非 ($00),y（病灶②第六现）；
+  x_off_minus64 与 cam_dist_gate 同型「adc #$xx/adc #$00=16 位加」被误记「减 $40/$8080」
+  ——新病灶亚型⑨（ADC 高字节仅带进位的 16 位加误读为减）；slot_flag_reset 门=低两位零。
+- b204 勘 2：abs_delta_vs_four 高字节 $009B 实名；cmd_emit_records_a 扣减方向实化。
+  全符含 scene_mode9_service_b266 全链（大员逐句零勘）。
+- 未拍榜余 ~622/919。本会话累计 b191-b204 十四批 112 员次、勘 47 处。
