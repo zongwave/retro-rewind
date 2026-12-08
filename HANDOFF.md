@@ -2566,3 +2566,12 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 新教训：入口注记写『JSR $ADDR』时 ADDR 若是站址需与目标址区分（port_bump 注 JSR $8D50 指站）；
   TBL-884D idx 双位共指一员（far_skip idx6/10）合法，勿按唯一性误判。
 - 未拍榜余 36/919。巨员剩 4（bec7/adcd/9004/acf2）+ 大件 3（ac0a/a7a7/9770）留榜首待专项。
+## 2026-12-08 b259：未拍榜十员对拍（勘 3/全符 7；未拍榜余 26/919）
+- 勘 3：slot_anim_watch_8b31（旧注体串写，$55 递减模式非本体）；slot_snd_statee_8bfe（#$0E→a9 0d=#$0D；
+  漏 $c7==2/$43==0 尾两支）；state1e_pairlink_8f72（『bank14 跳板』误，$C006 固定 JMP $FC20）。
+- 全符 7：hold_timer_8e60；state11_relay_8cfa；state41_arm24_8fd6；state10_watch24_8feb；pose7_clear_89e0；
+  state8_watch39_8a06；slot_stateb_clear_8c49。
+- 新教训：handler 族（TBL-$80CA/$884D）doc「体串写」已 2 例（91bc/8b31）——同域连续 handler 审 doc 先做
+  「doc 宣称常数/JSR 在本 span 出现否」的存在性检查再逐字节。
+- $C006 定名复核：far_jump_bank5_c006=固定 $C000 跳表项 JMP $FC20，任何「换带跳板/银行 N」字样皆误。
+- 未拍榜余 26/919。巨员剩 4（bec7/adcd/9004/acf2）+ 大件 3（ac0a/a7a7/9770）。
