@@ -1,41 +1,46 @@
 "use strict";
 /* idiom 域模块（G2 地道层）— conditions：对象脚本引擎的相对距离条件子程族。
- * 四兄弟共同骨架：算玩家($03AD:$03AE)与目标坐标的相对位移写 $03B1/$03B2，
- * 零距离→C=0；否则按扫描奇偶 $1F bit0（面朝方向）选 $03B2 符号判定命中，
- * 命中→C=1。均由 object_script_engine（$877B，已证）经 JSR 进入。 */
+ * 四兄弟共同骨架：算操作数对($03AD:$03AE，引擎每轮记录 byte1/byte2 写入，b177
+ * 已证)与主体侧基准的 16 位有符号差写 $03B1/$03B2，零差→C=0；否则按 $1F bit0
+ * 选符号极性（bit0=1：Δ≥0 命中；bit0=0：Δ<0 命中）→C=1。
+ * $1F 实为引擎扫描轮计数（script_record_resolve_871f 进入清零、每记录 INC；
+ * $889F 私有 gadget $88CE cmp #$03 即轮号锚）→ bit0=轮次奇偶。旧注"面朝方向"
+ * 无证据，废弃。基准逐员不同：$2D:$2E 或 $29:$2A（主体侧 ZP 量，具体语义本批
+ * 未证，Preserve Uncertainty）。均由 object_script_engine（$877B，已证）JSR 进入。 */
 const {makeShell, makeDomain}=require("./shell.js");
 
-// $87F9：Δ = $03AD:$03AE - $2D:$2E → $03B1/$03B2，符号判定。
+// $87F9：Δ = $03AD:$03AE - $2D:$2E → $03B1/$03B2，零测+轮次奇偶选极性。
 const cond_delta_sign = {
   name: "cond_delta_sign",
   entryPhys: 0x107f9,
   spans: [[0x107f9, 0x10825]],
-  doc: "Δ=玩家-$2D:$2E，零距离 C=0；$03B2 符号按 $1F bit0 方向判定命中 C=1。",
+  doc: "Δ=操作数对−$2D:$2E（16 位 SEC/SBC）；零差 C=0；$1F bit0=1 时 Δ≥0 命中、=0 时 Δ<0 命中→C=1。旧注「玩家」「方向」已勘正。"
 };
 
-// $8825：先加偏移位 $03AF/$03B0 = $03AD + $29:$2A，再 Δ vs $2D:$2E 判符号。
+// $8825：先加偏移位 $03AF:$03B0 = $03AD:$03AE + $29:$2A（16 位），再 Δ vs $2D:$2E。
 const cond_offset_delta_sign = {
   name: "cond_offset_delta_sign",
   entryPhys: 0x10825,
   spans: [[0x10825, 0x10862]],
-  doc: "玩家+$29:$2A 偏移位→再对 $2D:$2E 求差，符号方向命中判定。",
+  doc: "$03AF:$03B0=操作数对+$29:$2A，Δ=该值−$2D:$2E；零差 C=0；$1F bit0 奇偶选极性（同 $87F9）。"
 };
 
-// $8862：两次作差 Δ=($03AD - $29:$2A) - $2D:$2E，判符号。
+// $8862：两次作差 Δ=($03AD:$03AE − $29:$2A) − $2D:$2E，中间量 $03AF:$03B0。
 const cond_base_delta_sign = {
   name: "cond_base_delta_sign",
   entryPhys: 0x10862,
   spans: [[0x10862, 0x1089f]],
-  doc: "玩家-$29:$2A 基准后再减 $2D:$2E 窗口，符号方向命中判定。",
+  doc: "$03AF:$03B0=操作数对−$29:$2A，Δ=该值−$2D:$2E；零差 C=0；$1F bit0 奇偶选极性（同 $87F9）。旧注「窗口」解释无据删。"
 };
 
-// $889F：先经私有 $88CE（槽 $0361,x&$7F==8 且 $1F==3 时 $03AD←$037A 覆写），
-// 再 Δ = $03AD:$03AE - $29:$2A 判符号。$88CE 仅此一处调用，随 span 收编。
+// $889F：先经私有 $88CE（槽 $0361,x&$7F==8 且 $1F==3 时仅低字节 $03AD←$037A
+// 覆写；该 cmp #$03 亦坐实 $1F=轮计数），再 Δ = $03AD:$03AE − $29:$2A
+// （直减 $29:$2A，不经 $2D:$2E）。$88CE 仅此一处调用，随 span 收编。
 const cond_override_delta_sign = {
   name: "cond_override_delta_sign",
   entryPhys: 0x1089f,
   spans: [[0x1089f, 0x108e4]],
-  doc: "特殊槽 $03AD 覆写($88CE 私有)后求差 $29:$2A，符号方向命中判定。",
+  doc: "$88CE 私有覆写(仅低字节)后 Δ=操作数对−$29:$2A；零差 C=0；$1F bit0 奇偶选极性（同 $87F9）。"
 };
 
 // $8958：双字节比较。$D0,x:$D0,x+1 减 ($2B),y:($2B),y+1——低字节先减、

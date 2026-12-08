@@ -88,12 +88,13 @@ const page4_fill_shift = {
   spans: [[0x1fd6e, 0x1fd86]],
   doc: "A 值填充 ($04),y 共 X 字节（跨页递减 $05），RTS。",
 };
-// $FD8B：JSR $FDF0/$FE12 后，$E0:$E2 双槽 2 拍合并（TAY/EOR/AND 交换写回）。
+// $FD8B：JSR $FDF0、$FE12 后落穿公共环 $FD91（出 span）：X=1→0 两拍，
+// $E2,x←旧 $E0,x；$E0,x←$E0,x AND NOT $E2,x（EOR/AND 序列即清位+搬移）。
 const oam_shadow_merge = {
   name: "oam_shadow_merge",
   entryPhys: 0x1fd8b,
   spans: [[0x1fd8b, 0x1fda1]],
-  doc: "预热 JSR 后 $E0,x/$E2,x 双槽合并两轮（BPL 出环落穿 $FDA1 派发）。",
+  doc: "JSR $FDF0/$FE12 入公共环（$FD91 起，出 span）两拍合并：$E2,x←旧 $E0,x、$E0,x←$E0,x&~$E2,x；出环 $FDA1=RTS（旧注\"派发\"误，实为返回）。兄弟入口 $FD86 按 $FDF0 之 Z 落 $FD91 跳过 $FE12。"
 };
 
 // $FE62：OAM DMA 触发——#$00→$2003（OAM 源页 0）、#$02→$4014（启动 DMA，

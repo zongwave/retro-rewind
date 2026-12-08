@@ -956,13 +956,13 @@ const double_pos16_x = {
   name: "double_pos16_x",
   entryPhys: 0x09dc6,
   spans: [[0x09dc6, 0x09dd2]],
-  doc: "$AD:$B6,x 16 位自加倍 RTS。",
+  doc: "($B6,$AD),x += A（8 位加数，高字节 ADC #$00 承进位）RTS；旧注\"自加倍\"不实——反汇编口径 A 为入参，非 $AD,x 回读。",
 };
 const flag_mirror_clamp = {
   name: "flag_mirror_clamp",
   entryPhys: 0x09dd2,
   spans: [[0x09dd2, 0x09dfd]],
-  doc: "$030F,y 对 $80 钳位写 $63,y，并回写 $C7,y bit7 镜像取反合并。",
+  doc: "Y=$19：$0063,y←($030F,y≥$80?$80:0) 单级阈值量化（旧注\"钳位\"失实：< $80 一律清零，不保值）；$00C7,y←($00C7,y&$7F)|($030F,y<$80?$80:0)（bit7 为 ≥$80 判定的反相镜像）。",
 };
 const camera_accum_scroll = {
   name: "camera_accum_scroll",
