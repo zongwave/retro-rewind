@@ -287,8 +287,9 @@ const hp_sub_immediate_aec0 = {
   name: "hp_sub_immediate_aec0",
   entryPhys: 0x0aec0,
   spans: [[0x0aec0, 0x0aeda]],
-  doc: "$2b=($29)[$11+1]；$041e,$11=max(0,−$2b)；adv=2→尾 $B139。入口=表直入+热证"
-      + "(predprobe ae66@ae66→aec0 53 次)。",
+  doc: "HP 扣减钳位：$2b=($29),1（伤害值）；LDX $11，$041e,X=max(0, $041e,X−$2b)（SEC/SBC，BCS 保差、借位腿 "
+      + "LDA#0 钳零）；adv=#$02 JMP 已证 stream_advance_tail_b139。入口=attr_vector_jmpi($AE66) 属性表 idx2 "
+      + "字确+热证(predprobe ae66@ae66→aec0 53 次)。体逐字节合。b233 全符。",
 };
 const state_neg_or_guard_aeda = {
   name: "state_neg_or_guard_aeda",
@@ -315,8 +316,10 @@ const cond_state_pick_af63 = {
   name: "cond_state_pick_af63",
   entryPhys: 0x0af63,
   spans: [[0x0af63, 0x0af97]],
-  doc: "$2b=($29)[+1]，$03e7,$11<$2b 则 $2b=+2 否则 +1 复算；$2c=($29)[+0]；"
-      + "($0063,$12^$2c) 负则 $2b++；$43,$11=($29),$2b、adv=8→尾 $B139。入口=上游 $af52/$af56 分支。",
+  doc: "条件换态选：$2b=($29),1 作阈读；Y=#$02，$03e7,x<阈 保持 #2 否则 Y=#$04，STY $2b（偏移绝对值 2/4）——勘："
+      + "旧注『+2 否则 +1』值误，体内无 +1；$2c=($29),0；($0063,x^$0063,$12^$2c) 非负侧 INC $2b、负侧(BMI 取支)"
+      + "不变——勘：旧注『负则 $2b++』向反；尾 LDX $11、LDY $2b、($29),Y→$43,X、adv=#$08 JMP 已证 "
+      + "stream_advance_tail_b139。入口=上游 BCC@$AF52/BCS@$AF56 双分支字确。b233 勘。",
 };
 const facing_xor_state_af97 = {
   name: "facing_xor_state_af97",
@@ -1859,7 +1862,10 @@ const flip_svc_b1f2 = {
   name: "flip_svc_b1f2",
   entryPhys: 0x131f2,
   spans: [[0x131f2, 0x13203]],
-  doc: "$046C,x bit7 分派 JSR $B248/$B235（同域已证 setter），JMP $B206 续。",
+  doc: "双legs服务：$B1F2 腿=无条件 JSR flip_setter_net_b23c 体内腿 $B235+JMP $B206 续；$B1F8 腿=$046C,x bit7 "
+      + "分派——负→JSR 同 span 腿 $B248+JMP $B206，非负→$B203 JSR 腿 $B254 落穿 $B206——勘：旧注把两 legs 搅混"
+      + "且分派正腿误书 $B235（实 $B254，$B235 唯 $B1F2 无条件腿）；入口字确=分支 BPL@$B1EA(→$B1F2)/"
+      + "BCC@$B1B8(→$B1F8)，xrefs 无 JSR/JMP。$B206 续=$0460,x&$C0 判(出 span)。b233 勘。",
 };
 // $B203：JSR $B254 后入 $B206：$0460,x&$C0==0 且 $45,x 低 7 位!=1 时置 $45,x=1。
 const flip_reset_gate_b203 = {
@@ -2735,7 +2741,10 @@ const window_state3b_8286 = {
   name: "window_state3b_8286",
   entryPhys: 0x18286,
   spans: [[0x18286, 0x182c5]],
-  doc: "$0446,x 负→RTS；$042E,x&$C0==0→RTS；==$C0→$82AD 支；ASL×2 无进位→RTS；$55,x 与表 $82C5,x(出span) 测→Y=#$3B 命中写；$82AD：$E2,x&3==0→RTS；$55,x≥表 $82C8,x→LDX $3B+A=#$3A+JSR $81CA。入口=$8283 落穿/返址 $8286。",
+  doc: "$0446,x 负→RTS；$042E,x&$C0==0→RTS；==$C0→$82AD 支；ASL×2 无进位→RTS；Y=#$3B 预置，$55,x 对表 $82C5,X"
+      + "(出span，≤ 即命中)测——勘：表查与 LDX $0435 索引非槽 X（$0435 全局索引），命中写前 LDX $3B 复原玩家"
+      + "槽再 STY $43,X，旧注『$82C5,x 测→命中写』索引/写位失书；$82AD：$E2,x&3==0→RTS；$55,x≥表 $82C8,X(同系 "
+      + "$0435)→LDX $3B+A=#$3A+JSR $81CA。入口=typepos_jsr_stub_8283 落穿/返址 $8286（属主字确）。b233 勘。",
 };
 const state4f5x_classifier_82cb = {
   name: "state4f5x_classifier_82cb",
@@ -2968,8 +2977,11 @@ const pair_behav_init_ab16 = {
   name: "pair_behav_init_ab16",
   entryPhys: 0x12b16,
   spans: [[0x12b16, 0x12b3a]],
-  doc: "主表 vec2 配对行为初始化(冷槽)：$6C,x 负→中段跳入子表装载($AB3A)；否则 $6C,x|=$80、$0470/$0472,x=0、"
-      + "$45,x=1；$046C,x 负→JSR 已证 $B241 否则 JSR 已证 $B235；JSR 已证 pair_relay_b432 落穿子表装载。",
+  doc: "主表 vec2 配对行为初始化(冷槽，vec2=16 ab@phys$12982 字确)：$6C,x 负→BMI 中段跳入子表装载($AB3A 已证 "
+      + "pair_stage_loader_ab3a 双入口)；否则 $6C,x|=$80、$0470,x/$0472,x=0、$45,x=#$01；$046C,x 负→JSR 已证 "
+      + "flip_setter_net_b23c 体内腿 $B241，尾 BNE@$AB37 依返回 Z——勘：旧注二分『否则 JSR $B235』失准，实三路："
+      + "$B241 返回 Z=0→跳 $B432、Z=1→落穿 $AB34 再 JSR 同 span 腿 $B235、非负→径 JSR $B235；JSR 已证 "
+      + "pair_relay_b432 落穿子表装载。b233 勘。",
 };
 const pair_stage_loader_ab3a = {
   name: "pair_stage_loader_ab3a",
@@ -2984,11 +2996,13 @@ const pair_state0_ab5e = {
   name: "pair_state0_ab5e",
   entryPhys: 0x12b5e,
   spans: [[0x12b5e, 0x12c0a]],
-  doc: "子表 vec0 状态机(冷)：$C1,x∈[6,A)→$0470,x=7 后 JMP 已证 pair_clear_aee9；$0472,x=0：16 位差 "
-      + "$0474/$0476-($79/$82,x)，BCC→JSR $B260(未证)+#$C0 否则 #$40 写 $0311,x；差 hi=0 且 lo<8→INC 阶段否则 RTS；"
-      + "阶段1：$0311,x=0，$0373,x 负→INC 阶段；伙伴槽 X^1 三关($003E,Y 非负或 $036B,Y 非负或 $0311,Y≠0)任一"
-      + "或 16 位差($00AF/$00B8,Y-($AF/$B8,x))≥$28→换位尾($45,x=4、$AF/$B8,x+=4、目标坐标交 $79/$82,x、"
-      + "$0478,x|$80→$036B,x、$0470,x=6)；伙伴空闲且过近(Δ<$28)→JSR 已证 $B223 让位本帧 RTS。",
+  doc: "子表 vec0 状态机(冷，表项 5e ab@phys$12b4c 字确、xrefs 空表直入)：$C1,x∈[6,A)→$0470,x=#7 后 JMP 已证 "
+      + "pair_clear_aee9；$0472,x 阶段派发(0→差段/1→阶段1/其余→阶段2)：16 位差 $0474/$0476−$79/$82,x，"
+      + "BCS→#$40 写 $0311,x，C=0→JSR 已证 neg16_29_b260($B260)——勘：旧注『未证』过时已具名——+#$C0 写 "
+      + "$0311,x(BNE 恒取)；差 hi=0∧lo<8→INC 阶段落穿阶段1 否则 RTS；阶段1：$0311,x=0、$0373,x 负→INC 阶段"
+      + "落穿阶段2 否则 RTS；阶段2 伙伴槽 Y=X^1 三关($003E,Y 非负∨$036B,Y 非负∨$0311,Y≠0)任一 或 16 位差 "
+      + "$00AF/$00B8,Y−$AF/$B8,x≥$28(BCS)→换位尾($45,x=#4、$AF/$B8,x+=4、$0474/$0476→$79/$82,x、$0478,x|$80→"
+      + "$036B,x、$0470,x=#6)；伙伴空闲且 Δ<$28→JSR 已证 $B223 让位本帧 RTS。体逐字节合。b233 勘。",
 };
 const pair_state1_ac0a = {
   name: "pair_state1_ac0a",
@@ -3695,7 +3709,8 @@ const motion_arm_diff_d4ac = {
 };
 const motion_arm_set_anchor_d4d9 = {
   name: "motion_arm_set_anchor_d4d9", entryPhys: 0x1d4d9, spans: [[0x1d4d9, 0x1d4e7]],
-  doc: "臂4：A=rec7/8；jmp $d59d。入口=TBL-D446 跳表站。execun(play1)。",
+  doc: "臂4（TBL-D446 向量 d9 d4@phys$1D44C，臂号=distinct 目标首现序，台账 arm3/7/8 一致）：Y=#$07，($2d),7/8→"
+      + "$1d:$1e（锚点对）；jmp 共享尾 $d59d。入口=TBL-D446 跳表站。execun(play1)。逐字节合。b233 全符。",
 };
 const motion_arm_vel_sub_d4e7 = {
   name: "motion_arm_vel_sub_d4e7", entryPhys: 0x1d4e7, spans: [[0x1d4e7, 0x1d515]],
@@ -3720,7 +3735,8 @@ const motion_arm_swap_diff_d555 = {
 };
 const motion_arm_set_b_rts_d578 = {
   name: "motion_arm_set_b_rts_d578", entryPhys: 0x1d578, spans: [[0x1d578, 0x1d584]],
-  doc: "臂9：B=rec1/2 后 RTS（不接 motion_next——本记录模式串就此终止）。入口=TBL-D446 跳表站。execun(play1)。",
+  doc: "臂9（distinct#9，向量 78 d5 双槽 phys$1D45C/$1D45E）：Y=#$01，($2d),1/2→$1f:$20（B 对）后 RTS——不接 "
+      + "共享尾 $d59d，本记录模式串就此终止。入口=TBL-D446 跳表站。execun(play1)。逐字节合。b233 全符。",
 };
 const motion_arm_set_ba_d584 = {
   name: "motion_arm_set_ba_d584", entryPhys: 0x1d584, spans: [[0x1d584, 0x1d59d]],

@@ -215,13 +215,16 @@ const anim8_timer_86d7 = {
 };
 const anim7_relay18_86fa = {
   name: "anim7_relay18_86fa", entryPhys: 0x086fa, spans: [[0x086fa, 0x0871d]],
-  doc: "TBL-$80CA idx22 handler：姿态 #$07 版但到点改写 $43,x=#$18(换态续接 b70 "
-      + "state $18 族)非清零；余同 anim7_timer。入口=$80AD 实测 17+1×/long+TBL idx22。",
+  doc: "TBL-$80CA idx22 handler（表对 fa 86@phys$80F6 字确）：姿态 #$07 到点换态版——守卫 BMI 跳尾；JSR 已证 "
+      + "$A026+$0316,x=0+$c7,x=#$07+JSR 已证 $A329；尾 INC $55,x 满 #$06 → $43,x=#$18（换态续接 state $18 族，"
+      + "非 anim7_timer 的清零）+JSR 已证 $9DE5；勘：『余同 anim7_timer』失准——本员不清零 $55,x（接力和计数，"
+      + "relay 语义所在），anim7_timer 装载腿有 $55,x=0。入口=$80AD 实测 17+1×/long+TBL idx22。b233 勘。",
 };
 const anim8_relay18_871d = {
   name: "anim8_relay18_871d", entryPhys: 0x0871d, spans: [[0x0871d, 0x08740]],
-  doc: "TBL-$80CA idx23 handler：姿态 #$08 版+到点 $43,x=#$18 换态。入口=$80AD 实测"
-      + " 24×/long+TBL idx23。",
+  doc: "TBL-$80CA idx23 handler（表对 1d 87@phys$80F8 字确）：86fa 同构姿态 #$08 版——守卫 BMI 跳尾、JSR 已证 "
+      + "$A026+$0316,x=0+$c7,x=#$08+JSR 已证 $A329、尾 INC $55,x 满 #$06→$43,x=#$18 换态+JSR 已证 $9DE5；不清零 "
+      + "$55,x（同 86fa relay 语义）。入口=$80AD 实测 24×/long+TBL idx23。体逐字节合。b233 全符。",
 };
 const anim9_hold_8740 = {
   name: "anim9_hold_8740", entryPhys: 0x08740, spans: [[0x08740, 0x0876b]],
