@@ -2387,3 +2387,13 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 新教训：跳表向量必须按 bank6 窗 phys$180A4+ 读（bank0 窗 $80A4 同址是代码）；TBL-$80CA idx 系十进制、
   表向量在 bank0 窗 $80CA+2·idx 两视图勿混。
 - 未拍榜余 213/919。下批候选：prop_anchor_setup_bec7（巨员 doc764，单独批或末排）等，见 pick 顺位。
+
+## 2026-12-08 b241：未拍榜十员对拍（勘 4/全符 6；未拍榜余 203/919）
+- 勘 4：state4_bit2_gate_8192（槽 $80ad→$80AE 奇址错位，第四例）；slot_init_tail_b_83ad（漏 JSR $A056
+  一步；『$839D(bank5) 落穿』不成立→补 TBL-$80CA idx8 表对 AD 83@phys$80DA）；slot_timer_clear_8397
+  （『落穿 $83AD』机理误——RTS 阻断，932 次观测改述为派发器续流）；cmd_record9_load_904e（入口 2→4 站）。
+- 全符 6：state_neg_or_guard_aeda；state70_snd_9a31；rts_tail_a289；pose7_timer_b_896c；
+  dist60_clear_a319；record_pump_8x_f5a9。
+- 新教训：『落穿』类旧注须验证紧邻尾指令——尾 RTS 即物理阻断落穿，续流观测另有入口（查 TBL/JMPI 表对）；
+  TBL-$80CA idx 十进制槽位 = (addr−$80CA)/2，bank0 窗读向量。
+- 未拍榜余 203/919。下批候选：pair_state3_adcd（doc391 巨员慎排）、prop_anchor_setup_bec7（doc764）等。
