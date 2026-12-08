@@ -2414,3 +2414,16 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   calibrated_wait_fe7b；record_hdr_preset_f680（5 站恰）。
 - 注：本批九员（第十候选名不存在的旧引用弃）；TBL idx 十进制槽位公式 (addr−$80CA)/2 再验四例。
 - 未拍榜余 185/919。巨员剩 pair_state3_adcd(391)/pairrespawn_9004(696)/prop_anchor_setup_bec7(764)。
+
+## 2026-12-08 b244：未拍榜十员对拍（勘 5/全符 5；未拍榜余 175/919）
+- 勘 5：state4c_crawl_90c1（『JSR 未证 $A370』过时=state_transition_a370，pattern 第八例）；
+  state16_relay_flip_8dc2（同款『未证 $A370』过时）；state71_snd_9a7d（『JMP $9FBF』实经由共享尾
+  $9A57 二段跳 A=#$33+JMP $9FBF）；cmd_stage_reset_9086（$0498=4→#$40；($2B),$0A→($2B),Y·Y=#$0A；
+  $9450/$904E/$FEFD 具名；入口表对 86 90@phys$18F6F bank6 窗字确）；pose7scale_c_8838（漏 $c7=#$07/
+  $4a,x|=$C0/$032d=#$C0 三写与 $A22B/$A056/$A03E 三 JSR）。
+- 全符 5：pair_deactivate_ae6f；stage_param_snapshot_956f；slot_diff_bump_a359；
+  stream_fetch_pair739_83fc（冷槽静态零站）；jmp_state12_8ed5（$80AD→$80AE 偶址更正注记）。
+- 新教训：跨 bank 逻辑址 phys=log+bank·$4000（bank4 log$AD90→phys$12D90，勿拼 $12AD90）；
+  TBL-8F6D 等 bank6 窗表必须 phys$1xxxx 读，按 log 直读会读到 bank0 假字节。
+- 未拍榜余 175/919。巨员剩 pair_state3_adcd(391)/pairrespawn_9004(696)/prop_anchor_setup_bec7(764)/
+  pair_state2_acf2(349)。下批顺位：pair_midpoint_merge_9658、motion_arm_set_ba_d584 等。
