@@ -98,19 +98,23 @@ const cmd_count_load_90c9 = {
 };
 const cmd_arena_init_90d1 = {
   name: "cmd_arena_init_90d1", entryPhys: 0x190d1, spans: [[0x190d1, 0x1910a]],
-  doc: "TBL-8F6D idx5：$0490=$12/$0499=$5A、JSR $FEFD、$4A/$4B|=4、$80/$81=1、$77/$78=$C9D5、$63/$64=0、$43/$44=$56、$04B0=7 RTS。表对 raw 实测；四带 0 观测=op 码门控。",
+  doc: "TBL-8F6D idx5：$0490=$12/$0499=$5A、JSR $FEFD、$4A/$4B|=4、$80/$81=1、$77/$78=$C9D5、$63/$64=0、$43/$44=$56、$04B0=7 RTS。表对 raw 实测；四带 0 观测=op 码门控。 "
+      + "idx5 字确；$0490/$0499/$4A|$4/$80/$77:$78=$C9D5/$63/$43/$04B0 逐写合。b255 全符。",
 };
 const cmd_hint80_910a = {
   name: "cmd_hint80_910a", entryPhys: 0x1910a, spans: [[0x1910a, 0x1911e]],
-  doc: "TBL-8F6D idx6：JSR 已证 $FC20 #$3E、ldy #$01 读 ($2B),1|$80→$0480、$0481=$80 RTS。表对 raw 实测；四带 0 观测。",
+  doc: "TBL-8F6D idx6：JSR 已证 $FC20 #$3E、ldy #$01 读 ($2B),1|$80→$0480、$0481=$80 RTS。表对 raw 实测；四带 0 观测。 "
+      + "idx6 字确；#$3E·$FC20+($2B),1|$80+$0481=#$80 逐字节合。b255 全符。",
 };
 const cmd_hint03_911e = {
   name: "cmd_hint03_911e", entryPhys: 0x1911e, spans: [[0x1911e, 0x1912d]],
-  doc: "TBL-8F6D idx10：同族 hint：($2B),1|$80→$0480、$0481=$03 RTS。表对 raw 实测；四带 0 观测。",
+  doc: "TBL-8F6D idx10：同族 hint：($2B),1|$80→$0480、$0481=$03 RTS。表对 raw 实测；四带 0 观测。 "
+      + "idx10 字确；体逐字节合。b255 全符。",
 };
 const cmd_mode_trip_912d = {
   name: "cmd_mode_trip_912d", entryPhys: 0x1912d, spans: [[0x1912d, 0x1914b]],
-  doc: "TBL-8F6D idx8：$36|=80、$37|=80、$0422==2 则 JSR $FC20 #$FB 落穿 #$0A 支，否则直 JSR #$0A RTS（$9145 缺口块自此销账）。表对 raw 实测；四带 0 观测。",
+  doc: "TBL-8F6D idx8：$36|=80、$37|=80、$0422==2 则 JSR $FC20 #$FB 落穿 #$0A 支，否则直 JSR #$0A RTS（$9145 缺口块自此销账）。表对 raw 实测；四带 0 观测。 "
+      + "idx8 字确；$36/$37|=#$80、$0422==2 加奏 #$FB、$9145 共尾逐字节合。b255 全符。",
 };
 const cmd_full_spawn_914b = {
   name: "cmd_full_spawn_914b", entryPhys: 0x1914b, spans: [[0x1914b, 0x19168]],
@@ -121,7 +125,8 @@ const cmd_full_spawn_914b = {
 };
 const cmd_flag35_set_9168 = {
   name: "cmd_flag35_set_9168", entryPhys: 0x19168, spans: [[0x19168, 0x1916f]],
-  doc: "TBL-8F6D idx11：$35|=1 RTS。表对 raw 实测；四带 0 观测。",
+  doc: "TBL-8F6D idx11：$35|=1 RTS。表对 raw 实测；四带 0 观测。 "
+      + "idx11 字确；$35|=$01 逐字节合。b255 全符。",
 };
 const cmd_demo_init_916f = {
   name: "cmd_demo_init_916f", entryPhys: 0x1916f, spans: [[0x1916f, 0x19191]],

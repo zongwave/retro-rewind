@@ -565,14 +565,16 @@ const scroll_park_mode2_cfbb = {
   name: "scroll_park_mode2_cfbb",
   entryPhys: 0x1cfbb,
   spans: [[0x1cfbb, 0x1cfc4]],
-  doc: "park 装载：$0644=#2、$0645=#2，RTS。",
+  doc: "park 装载：$0644=#2、$0645=#2，RTS。 "
+      + "#2/#2 装载逐字节合。b255 全符。",
 };
 const scroll_park_wide_cfc4 = {
   name: "scroll_park_wide_cfc4",
   entryPhys: 0x1cfc4,
   spans: [[0x1cfc4, 0x1d039]],
   doc: "push d0/d1/d8/d9/d2/d3/da/db；d2/d3/da/db=#0；$0644/$0645→d8/d9、$f5→d0、#2→d1；" +
-       "jsr 已证 $c14e；d8/d9→$0644/$0645；pla×8 复原；RTS。",
+       "jsr 已证 $c14e；d8/d9→$0644/$0645；pla×8 复原；RTS。 "
+      + "PHA×8/清零四对/装载/JSR frame_service_c14e/回写/PLA×8 逐字节合。b255 全符。",
 };
 module.exports = makeDomain("scenemode",
   [scene_gate_ba70, xy_restore_bb46, scene_gate_bc14, xy_restore_bcc9,

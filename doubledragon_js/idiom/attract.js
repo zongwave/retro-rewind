@@ -54,7 +54,8 @@ const demo_row_ptr_f14c = {
   name: "demo_row_ptr_f14c",
   entryPhys: 0x1f14c,
   spans: [[0x1f14c, 0x1f162]],
-  doc: "X=$0422 经 $F162 次表下标→$F172 双字节指针→$29:$2A，Y=$FC*2，RTS。入口=带内 JSR $F126/$F138；带外字节对候选 4 处注记。",
+  doc: "X=$0422 经 $F162 次表下标→$F172 双字节指针→$29:$2A，Y=$FC*2，RTS。入口=带内 JSR $F126/$F138；带外字节对候选 4 处注记。 "
+      + "$F162 次表下标→$F172 双字节指针→$29:$2A、Y=$FC·2 逐字节合。b255 全符。",
 };
 // $F1A8：标题/演示动画驱动。首段 jsr $FEB8/sei/清 $05BB-$05BC/jsr $FC20(0)/
 // $D875/$E214/$FC=$FD=0/$EC=#$40/A=#$53 $FC20。状态头 $F1CC（三处 JMP 落点）：
@@ -68,7 +69,12 @@ const attract_anim_driver_f1a8 = {
   name: "attract_anim_driver_f1a8",
   entryPhys: 0x1f1a8,
   spans: [[0x1f1a8, 0x1f26c]],
-  doc: "标题/演示动画驱动：初始化($FEB8/sei/$FC20/$D875/$E214/$EC=#$40/A=#$53)后入状态头 $F1CC——按 $FC 从 $F284/$F290 取 $FF 计数、$F26C/$F278 取串号经 $CD20 装载，$F638/$F02E/$FEAC/$FB7F 后内环 JSR $FB9C($FC==5 插 JSR $B127) dec $FF 回环，再按 $FC 分派(#$0B 等 $E0 bit4 收尾/#$07 JSR $ADC0+$FC=#9/#$06 $FC=#7/#$01 $FF=#$28 内环且 $FF==$14 时 $FC20 #$13 与 #0)其余回 $F1CC。入口=未证宿主 JSR@$EE17；中段入口 $F1CC 带内 JMP×3；五带 0 转移。",
+  doc: "标题/演示动画驱动：初始化($FEB8/sei/$FC20/$D875/$E214/$FC=$0/$FD=$0 补记/$EC=#$40/A=#$53·$FC20)后入状态头 "
+      + "$F1CC——按 $FC 从 $F284/$F290 取 $FF 计数(非零优先)；串号勘：LDA#$80 后 BNE 恒取，恒取 $F26C,Y，$F278 路"
+      + "经 $1E6 BEQ 不可达=死支(旧注漏记 quirk)；经 $CD20 装载，$F638/$F02E/$FEAC/$FB7F 后内环 JSR $FB9C($FC==5 "
+      + "插 JSR $B127) dec $FF 回环，再按 $FC 分派(#$0B 等 $E0 bit4 收尾 RTS/#$07 JSR $ADC0+$FC=#9/#$06 $FC=#7/"
+      + "#$01 $FF=#$28 内环且 $FF==$14 时 $FC20 #0 再 #$13)其余回 $F1CC。入口=未证宿主 JSR@$EE17；中段入口 $F1CC "
+      + "带内 JMP×3；五带 0 转移。体逐字节合。b255 勘。"
 };
 // $F29C：屏初始化第三变体（串号经 $F2E7 表按 $0435 取值、A=#$28 经 $FE7B）。
 // b164 span 左扩 1B 收编块 1f29c：前导 `58 20 b8 fe`(CLI+JSR $FEB8) 全 PRG 仅三例
@@ -163,7 +169,8 @@ const attract_anim_ee17 = {
   name: "attract_anim_ee17",
   entryPhys: 0x1ee17,
   spans: [[0x1ee17, 0x1ee1d]],
-  doc: "JSR 已证 $F1A8+JMP 已证 $FF85。入口=表字节对静态@phys$0b127(未证宿主，0 转移)。",
+  doc: "JSR 已证 $F1A8+JMP 已证 $FF85。入口=表字节对静态@phys$0b127(未证宿主，0 转移)。 "
+      + "JSR $F1A8+JMP $FF85 逐字节合。b255 全符。",
 };
 // $EE1D：JSR $F29C(落已证死变体 screen_init_c_dead_f29d 之真入口——b164 勘误：
 // $F29C=CLI 前导+变体体，非「前置数据噪声区」)+JMP $ED76。
