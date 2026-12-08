@@ -2278,3 +2278,15 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   copy794_74c_flagbit7_83cd；box_contains_97eb（中段落腿精化、入口恰 4 站字确）。
 - 未拍榜余 303/919。本会话累计 b191-b231 四一批 375 员次、勘 179 处。
   下批候选（b210_pick 顺延）：behave8_flip_rearm_b13c（doc387 巨员，慎排）、sub_clear_b03d 及顺位。
+## 2026-12-08 b232：未拍榜十员对拍（翻转再武装/子表槽0/命中清CC/成对距离/行走反向/姿态7B/玩家偏移表/APU静默/记录跳步/击倒19）
+- 勘 6（详见 commit 89c8602）：behave8_flip_rearm 头 ORA#$80 STA $6C,x 自锁漏记（b228 behave6 pattern）；
+  sub_clear_b03d 入口低计 2 站（BEQ@$B078/BCS@$B07F∈sub_geom_band_b075）；hit_flag_clear_cc『唯一静态站』
+  不实（BPL@$988F，属主未归）；pair_dist_gate JSR $8715 触发条件误书（差负 C=0 才 JSR，非相等门槛后）；
+  anim_walk_back $b6,x 借位腿＋$0316=0 漏记；pose7scale_b $55=#$04 换位未记＋守卫 BMI@$8805 跳尾腿漏。
+- 全符 4：player_offset_tbl_add_945f（TBL-9487 字确）；spawn_audio_halt_8167（5 站字确）；
+  spawn_record_skip_810e；knockback_state19_8e4c（idx56 字确）。
+- **新工具事实（入账）**：①分支扫描必须按 bank 映射 log（bank4/5/6 log=phys−base+$8000，bank7 log=phys−$10000），
+  跨 bank 窗口直接比 phys 会全盘漏报/错报（本批首扫已翻车重做）。②$988F（bank6）区无 idiom 属主但含真实
+  分支指令——审入口时遇『无 JSR/JMP 静态站』结论前先跑分支扫描，勿只信 xrefs（第三次验证）。
+- 未拍榜余 293/919。本会话累计 b191-b232 四二批 385 员次、勘 185 处。
+  下批候选（b210_pick 顺延）：见 pick 输出顺位。
