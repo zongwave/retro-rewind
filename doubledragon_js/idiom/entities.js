@@ -530,8 +530,11 @@ const anim_walk_back_82f3 = {
   name: "anim_walk_back_82f3",
   entryPhys: 0x082f3,
   spans: [[0x082f3, 0x08343]],
-  doc: "anim_walk_fwd_8287 反向孪生：$55,x=6 预设+同款 TBL-82D9(出 span) 计时段；"
-      + "尾 24 位累减 $ad:$a4,x -= #$0180。入口=$80CA[+$0A] 向量。",
+  doc: "anim_walk_fwd_8287 反向孪生：守卫 $43,x BMI@$82F5 跳计时段；JSR 已证 slot_reset_deactivate_a026；"
+      + "$55,x=#$06 预设＋$0316,x=#$00——勘漏记；$c7,x 低 7 位!=4→$5c,x=#$01；同款 TBL-82D9(出 span，系 fwd "
+      + "span 尾 2B [03 04]) 计时段：INC $55,x 过 6 清零、$c7,x←表[$5c,x]、$5c,x++ 过 1 回卷；尾 24 位累减 "
+      + "$ad:$a4,x −=#$0180 且 $b6,x SBC#$00 随借位——勘：借位腿漏记（fwd 对衬有『$b6,x 随进位』注）。"
+      + "入口=$80CA[+$0A] 向量 f3 82@phys$80D4 字确（xrefs 无 JSR/JMP）。b232 勘。",
 };
 const anim_rts_83ea = {
   name: "anim_rts_83ea",
@@ -2306,7 +2309,8 @@ const spawn_record_skip_810e = {
   name: "spawn_record_skip_810e",
   entryPhys: 0x1410e,
   spans: [[0x1410e, 0x14116]],
-  doc: "记录流跳步：Y=1；($00),1 为负则 Y 再 +2。入口=比较环 $80DA BMI + 提交体落穿（BMI 实证 548 次）。",
+  doc: "记录流跳步：Y=1；($00),1 为负则 Y 再 +2（INY×2 落穿 $8116）；BPL 越 span 尾出。入口=比较环 $80DA BMI"
+      + "（分支扫描字确）+ 提交体落穿（BMI 实证 548 次）。逐字节合。b232 全符。",
 };
 // $8116 出生记录初始化环：($00),y BMI→$8167 退出；x≥4 则 $0720,x←$02（$02≠0 跳整段），
 // x<3 必补 $07C2,x=#$1E/$07CB,x=#$96；$07A4,x=#$F0、$07AC,x=0、
@@ -2329,7 +2333,8 @@ const spawn_audio_halt_8167 = {
   name: "spawn_audio_halt_8167",
   entryPhys: 0x14167,
   spans: [[0x14167, 0x1416c]],
-  doc: "$4015=#$0F 关 APU 全通道；落穿 $816C 复原尾。入口=派发体/初始化环 JMP+BMI 共 5 站点（825 次）。",
+  doc: "$4015=#$0F 关 APU 全通道；落穿 $816C 复原尾。入口=派发体/初始化环 JMP+BMI 共 5 站点（825 次）——b232 "
+      + "字确：xrefs JMP 恰 4 站 $8060/$8066/$80A5/$80F3＋分支 BMI@$8118。体合。b232 全符。",
 };
 // $816C 复原尾：$07FE|=#$80；PLA TAY PLA TAX RTS——弹回派发头存的 Y/X。
 const spawn_exit_restore_816c = {
@@ -2477,7 +2482,11 @@ const pair_dist_gate_867b = {
   name: "pair_dist_gate_867b",
   entryPhys: 0x1867b,
   spans: [[0x1867b, 0x186df]],
-  doc: "成对距离/方位测：$B6,x vs $00B6,$59y 与 $AD 对相等门槛→JSR $8715(出span)；$92/$9B-$0092/$009B 差入 $29/$2A，$29<$1B；($63,x^$1C) 符号决定 Δ$77/$80 减法方向，与 $1A/$1B 阈比→C=命中(SEC)/不中(CLC)。",
+  doc: "成对距离/方位测（入口=xrefs JSR 恰 1 站 $865F∈quad_params_load_8648 字确）：Y=$19；$b6,x/$ad,x 对 "
+      + "$00b6,Y/$00ad,Y EOR 相等门槛（不等→$86DD CLC 出）；$92:$9B−$0092:$009B 差入 $29:$2A，负(C=0)→JSR 已证 "
+      + "flow_neg16_29_8715($8715) 取反、BNE→$86DD 出——勘：旧注把 JSR $8715 系于相等门槛后，实触发条件是差负"
+      + "（BCS 跳过）；$29<$1B 否则出；($63,x^$1C) 符号决定 Δ$77/$80 减法方向（BMI 负侧 $77,x−$0077,Y、正侧对向），"
+      + "Δ$2A==0∧$29<$1A→SEC 命中，否则 $86DD CLC。体逐字节合。b232 勘。",
 };
 
 
@@ -3108,8 +3117,9 @@ const sub_clear_b03d = {
   name: "sub_clear_b03d",
   entryPhys: 0x1303d,
   spans: [[0x1303d, 0x13042]],
-  doc: "子表槽0/共享解锁存落点：$6C,x=0；RTS。表槽 0 经 JMPI 零命中；实入=分支 $B04F(41+29)/$B05B(7+6)/"
-      + "$B068(15+11)(恒等式 63/46 ✔)。",
+  doc: "子表槽0/共享解锁存落点：$6C,x=0；RTS。表槽 0 经 JMPI 零命中（vec0=3d b0@phys$13033 字确）；实入=分支 5 站——"
+      + "$B04F(41+29)/$B05B(7+6)/$B068(15+11)(恒等式 63/46 ✔)＋勘 2 站 BEQ@$B078/BCS@$B07F（分支扫描实证，"
+      + "属主=已证 sub_geom_band_b075，旧注低计）。b232 勘。",
 };
 const sub_countdown_b042 = {
   name: "sub_countdown_b042",
@@ -3180,11 +3190,13 @@ const behave8_flip_rearm_b13c = {
   name: "behave8_flip_rearm_b13c",
   entryPhys: 0x1313c,
   spans: [[0x1313c, 0x1318c]],
-  doc: "主表 vec8 翻转再武装(fz 56/lg 16)：首入 $046C,x 负?JSR 已证 $B248:已证 $B254；$C1,x==$11→$45,x=#$44 "
-      + "否则 #$01(带内恒走 #$01，#$44 侧 2 条冷)；锁存径 $B161 $0373,x 负→JSR 已证 $B21A；JSR 已证 pair_ready_gate_b36a("
-      + "SEC⟺$045A,x<8∧$0458,x<$2C∧伙伴 $004A,y&$C0==$80∧$04A5&3==0，带内 50/13 次均从 $B38E CLC 返)→BCC $B179；"
-      + "C=1 才走 $B16E 再武装块(6 条冷)：$45,x=#$4B、$6C,x=#$83 行为号切回 vec3；$B179 $045A,x≥4 或 $0458,x≥$0A"
-      + "→$6C,x=0 解锁存否则 RTS。$B15A BNE 恒取。",
+  doc: "主表 vec8 翻转再武装(fz 56/lg 16，vec8=3c b1@phys$1298E 字确)：首入头 ORA#$80 STA $6C,x 自锁——勘："
+      + "副作用漏记（BMI 锁存径正赖此笔，b228 behave6 同款 pattern 正面例）；$046C,x 负→JSR 已证 "
+      + "flip_setter_net_b23c 体内腿 $B248+JMP $B152，非负→同 span 腿 $B254；$C1,x==$11→$45,x=#$44 否则 #$01"
+      + "（带内恒走 #$01，#$44 侧 2 条冷）；锁存径 $B161 $0373,x 负→JSR 已证 flip_toggle_b21a；JSR 已证 "
+      + "pair_ready_gate_b36a(SEC⟺$045A,x<8∧$0458,x<$2C∧伙伴 $004A,y&$C0==$80∧$04A5&3==0，带内 50/13 次均从 "
+      + "$B38E CLC 返)→BCC $B179；C=1 才走 $B16E 再武装块(6 条冷)：$45,x=#$4B、$6C,x=#$83 行为号切回 vec3；"
+      + "$B179 $045A,x≥4 或 $0458,x≥$0A→$6C,x=0 解锁存否则 RTS。$B15A BNE 恒取。b232 勘。",
 };
 const rts_lander_b18c = {
   name: "rts_lander_b18c",
@@ -3485,7 +3497,10 @@ const player_offset_tbl_add_945f = {
   name: "player_offset_tbl_add_945f",
   entryPhys: 0x1945f,
   spans: [[0x1945f, 0x19487]],
-  doc: "Y=2·$0427：($d0..$d3)+TBL-9487 对→$7d/$86/$b3/$bc，$98/$a1=0 RTS。入口=(188be)->(1945f) 94×/(188a5)->4× 实测+far 跳表中段入口 (1ec26@)->(19462/19464/1947c)(27 批 JMPI 语义，far RTS 经已证 $8849 边界)。",
+  doc: "Y=2·$0427：($d0..$d3)+TBL-9487 对→$7d/$86/$b3/$bc，$98/$a1=0 RTS。入口=(188be)->(1945f) 94×/(188a5)->4× "
+      + "实测+far 跳表中段入口 (1ec26@)->(19462/19464/1947c)(27 批 JMPI 语义，far RTS 经已证 $8849 边界)。"
+      + "b232 补字确：TBL-9487@phys$19487 首四对 80c0/8040/2077/e077 字确；xrefs JSR 恰 2 站 $88BE/$88A5 "
+      + "与实测站点合。体逐字节合。b232 全符。",
 };
 const stage_flag_guard_948f = {
   name: "stage_flag_guard_948f",
@@ -3589,7 +3604,8 @@ const hit_flag_clear_cc_9849 = {
   name: "hit_flag_clear_cc_9849",
   entryPhys: 0x19849,
   spans: [[0x19849, 0x19851]],
-  doc: "$36,x &= #$f7 CLC RTS。入口=box_contains_97eb 带内 jsr $9825 唯一静态站。",
+  doc: "$36,x &= #$f7 CLC RTS。入口=box_contains_97eb 带内 jsr $9825（xrefs JSR 恰 1 站）——勘：旧注『唯一静态站』"
+      + "失准，另有分支 BPL@$988F 入站（分支扫描实证；$988F 区未具名 span，属主待归）。b232 勘。",
 };
 const hit_flag_set_cs_9851 = {
   name: "hit_flag_set_cs_9851",

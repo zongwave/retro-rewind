@@ -60,7 +60,9 @@ const state18_gate_8e32 = {
 };
 const knockback_state19_8e4c = {
   name: "knockback_state19_8e4c", entryPhys: 0x08e4c, spans: [[0x08e4c, 0x08e68]],
-  doc: "击倒装载：guard→JSR 已证 $A026；$0325,X=#7、$0316,X=#3、$4A,X|=$80；A=#$19 JMP 已证 $9FBF（三连 JSR 尾）。入口=TBL idx56+已证 $80AD 实测 79/86×。",
+  doc: "击倒装载：守卫 $43,x BMI@$8E4E→尾；JSR 已证 slot_reset_deactivate_a026；$0325,X=#$07、$0316,X=#$03、"
+      + "$4A,X|=$80；尾 A=#$19 JMP 已证 triple_jsr_9fbf（三连 JSR 尾）。入口=TBL idx56 表对 4c 8e@phys$813A "
+      + "字确+已证 $80AD 实测 79/86×。体逐字节合。b232 全符。",
 };
 const state1a_relay_snd_8e6d = {
   name: "state1a_relay_snd_8e6d", entryPhys: 0x08e6d, spans: [[0x08e6d, 0x08e7f]],
@@ -317,9 +319,12 @@ const pose7scale_a_87bf = {
 };
 const pose7scale_b_8803 = {
   name: "pose7scale_b_8803", entryPhys: 0x08803, spans: [[0x08803, 0x08838]],
-  doc: "TBL-$80CA idx27 handler：pose7scale_a 变体 B——$0316,x=#$03/$0325,x=#$05/"
-      + "$9DC6 参 #$06，且 $032D,x=#$C0 置于 $A03E 之前；尾 JMP $87F1。入口=已证 "
-      + "$80AD 实测直入 80×/long+77+3×/fuzz_long+TBL idx27 表对。",
+  doc: "TBL-$80CA idx27 handler（表对 03 88@phys$8100 字确）：pose7scale_a 变体 B——共架三连 JSR 已证 "
+      + "$A026/partner_load_a22b/$A056＋$c7,x=#$07＋$4a,x|=$C0 同 A；差异：$0316,x=#$03（A=#$02）、"
+      + "$0325,x=#$05（A=#$03）、double_pos16_x($9DC6) 参 #$06（A=#$04）、$032D,x=#$C0 置于 slot_dir_from_shadow"
+      + "_a03e($A03E) 之前（A 序反之）、$55,x=#$04 写于 $A03E 之后——勘：A 系 $A03E 前，换位未记；勘：守卫 "
+      + "$43,x BMI@$8805→$8835 直落共享尾腿漏记；尾 JMP pose7scale_a_87bf 共享尾 $87F1。入口=已证 $80AD "
+      + "实测直入 80×/long+77+3×/fuzz_long+TBL idx27 表对。b232 勘。",
 };
 const pose7scale_c_8838 = {
   name: "pose7scale_c_8838", entryPhys: 0x08838, spans: [[0x08838, 0x0886d]],
