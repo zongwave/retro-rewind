@@ -118,7 +118,7 @@ const attr_pair_81 = {
   name: "attr_pair_81",
   entryPhys: 0x146FD,
   spans: [[0x146FD, 0x14709]],
-  doc: "JSR $8736 双字节发射后 A=#$81 JMP $8834。",
+  doc: "JSR $8736 双字节发射后重算 Y=4x、A=#$81，JMP $8834 尾发射。",
 };
 
 // $8709：发射 #$80。
@@ -167,7 +167,7 @@ const attr_or30_cond = {
   name: "attr_or30_cond",
   entryPhys: 0x1475A,
   spans: [[0x1475A, 0x1476B]],
-  doc: "特槽/符号门控后落 $876B 量化发射，否则 RTS。",
+  doc: "放行三门=（X&3)≠2 且 X≥4 且 $0730,x bit7=1→落 $876B 量化发射；任一不满足→RTS（b183 前置批未记方向，本批定死：bit7 置位才发射）。",
 };
 
 // $876B：A=($0764,x>>3)&$0F|$30 量化；$07CE,y 高 4 位并入后 JMP $8834 发射。

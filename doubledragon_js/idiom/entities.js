@@ -921,7 +921,7 @@ const slot_alt_path_reset = {
   name: "slot_alt_path_reset",
   entryPhys: 0x148ae,
   spans: [[0x148ae, 0x148d0]],
-  doc: "槽 3 装载路径：$07C5→$07C8，$07C2 负翻正并置 $0728 bit5，RTS。",
+  doc: "槽装载路径：$07C8,x←$07C5,x；$07BF,x←0(旧注漏记)；$07C2,x 负→取绝对值翻正并 $0728,x|=#$20(bit5)，RTS。",
 };
 // $88D0：$00:$01 += Y（player_anim_release 已引 JSR $88D0）。
 const ptr_add_y = {

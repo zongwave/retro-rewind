@@ -38,12 +38,14 @@ const alt_frame_handler = {
   spans: [[0x1eb50, 0x1eb6e]],
   doc: "备用帧处理：PPU 流更新+far 调用 $FC34，INC $F1 后共享弹栈尾。",
 };
-// $EB6E：$F0 负则跳过四连 JSR；置 $F0 bit7、INC $F1、清 $F0，尾 $EC21。
+// $EB6E：入口先压 A/X/Y；$F0 bit7 置则整体跳过；否则置忙位 $F0|=#$80 后连跑
+// 七段 JSR：$C670(ppu_stream_update)/$F367/$F49F/$F51F/$F638(scroll_reset_zero)/
+// $FD8B(oam_shadow_merge)/$FC34；INC $F1(帧计数)、$F0=0 清忙，尾 JMP $EC21 共享弹栈。
 const frame_handler_f0 = {
   name: "frame_handler_f0",
   entryPhys: 0x1eb6e,
   spans: [[0x1eb6e, 0x1eb9b]],
-  doc: "$F0 挂起位门控的四段 JSR 帧处理，跑完清 $F0 走共享弹栈尾。",
+  doc: "$F0 bit7 忙位门控的七段 JSR 帧处理序列(含 $C670 PPU 流更新与 $FD8B OAM 影合)；跑完 INC $F1、清 $F0，JMP $EC21 共享弹栈尾。b184 勘正：旧注\"四段\"计错。",
 };
 // $EB9B：压 AXY/$EB/$BFFF；读 $2002×2；$F0 负→$EBB9；否则 $F0|=80 后
 // JSR $C670 远跳（出 span 进 ppu shell 续）。
