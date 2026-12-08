@@ -2457,3 +2457,15 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 新教训：判定『界内跳入』必须从已知指令边界 disph，从 span 外随意地址线性解码会把操作码读成
   指令（$AAA9 NOP 误读 BPL 之源）；JSR 尾→被调 RTS 回 JSR+3 亦可构成『落穿』入口（ab3a 先例复核）。
 - 未拍榜余 143/919。巨员剩 4。下批顺位见 pick。
+
+## 2026-12-08 b248：未拍榜十一员对拍（勘 1/全符 10；未拍榜余 132/919）
+- 勘 1：ppu_mask_set_18（span 还含三未注死变体 $FCF3/$FCFA/$FD00，$FD0B BNE 恒取阻断；入口恰 2 站）。
+- 全符 10：state73_snd_9aed；state5a_relay_9823；state5c_relay_9878；slot_deactivate_8417；
+  zp4042_neg_scan_9400；cmd_full_spawn_914b；script_clear_ctr_gated_839f（BNE 恒取阻断落穿）；
+  countdown_tick_8422；pose7scale_d_886d；attract_stream_init_f2e9（bit4→bit6/$40 按字节勘正）。
+- 新教训：doc 尾缀为裸 `"`（非 `",`）时旧 patch_doc 字符串拼接会复制全文造成 `""use strict"` 损坏
+  ——必须行级替换 + node --check 预验证（/tmp/v60/b248_line.py：按 `const <name> = {` 定位、
+  幂等哨、临时文件过 check 才落盘）。本会话曾因此误判 statesvc 整模块重复入账，HEAD 实净。
+- 另：sabotage 线已落库 mos6502 单一真源搬迁（f93b3f8，dd 侧为符号链接）与仓级卫生（b42d6a1）；
+  dd 五闸门在搬迁后复跑全绿、cyc 哨兵逐位合，无交叉影响。
+- 未拍榜余 132/919。巨员剩 4（bec7/adcd/9004/acf2）。下批顺位见 pick。
