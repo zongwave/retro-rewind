@@ -3,13 +3,15 @@
 const {makeShell, makeDomain}=require("./shell.js");
 
 // 记录块搬运 32 字节（$AC83，JSR 调用点 3 处）：
-//   LDY #$00; 循环 { LDA ($29),y; STA $04B1,x; INX; INY; CPY #$20; BCC 回环 }; RTS。
-// 源=实体记录指针 ($29) 偏移 y，目的=$04B1 表 + x 递增。
+//   LDY #0; 循环 { LDA ($29),X; STA $04B1,x; INX; INY; CPY #$20; BCC 回环 }; RTS。
+//   b192 勘正寻址：LDA ($29),X 变址间址（B1）——X 索引 zp 指针槽而非数据偏移，
+//   32 字节循环内 X 始终 <256 ⇒ 指针槽恒=[$29] 不滚，实际读 ($29)+0..31；
+//   INX 仅喂目的地址 $04B1,x。源=($29) 指向的记录，目的=$04B1 表顺写。
 const copy32_record_to_table = {
   name: "copy32_record_to_table",
   entryPhys: 0xac83,
   spans: [[0xac83, 0xac91]],
-  doc: "把 ($29),y 起的 32 字节拷到 $04B1,x（x/y 同步递增）后 RTS。",
+  doc: "把 ($29),X（定槽=$29）起 32 字节拷到 $04B1,x。b192 勘正：X 索引 zp 指针槽非数据偏移，数据偏移=Y。",
 };
 
 // 字节填充 $04B1,x 流（$AC7B，JSR 调用点 9 处）：
