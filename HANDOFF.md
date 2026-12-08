@@ -1884,3 +1884,10 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 未拍榜余 ~679/919（假阳性在列，头部热度区已清）。下批候选：main_slot_scan_a1d3/
   slot_script_tick_80c7/slot_animator_jmpi_80ad/pace_gate_abb0/slot_timer_flag_820b/
   oam_shadow_merge($FD8B)/pair_center_dispatch_a278/cam_view_bounds_clamp_dd8d。
+
+## 2026-12-08 b197：scenemode/ppu/animator 六员（remote=17a3a85）
+- 勘 3：slot_animator_jmpi_80ad INC 门方向反（BPL=正才 INC）；pace_gate_abb0 模式 4/7
+  门控混记（4 限 $0359∈{0,3}、7 限 {1,2,3} 且 2 加 1/3 减）+第二出口 $AC22 漏记；
+  oam_shadow_merge 公共环真公式=~(E0&E2) 逐位 NAND（旧注 AND NOT 失实）。
+- 全符：slot_timer_flag_820b/main_slot_scan_a1d3/slot_script_tick_80c7（后半 span 续拍）。
+- 未拍榜余 ~673/919。本会话累计 b191-b197 七批 44 员次、勘 24 处。
