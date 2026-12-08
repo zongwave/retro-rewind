@@ -65,7 +65,8 @@ const ppu_mask_clr_f8 = {
   name: "ppu_mask_clr_f8",
   entryPhys: 0x1fd00,
   spans: [[0x1fd00, 0x1fd07]],
-  doc: "$E8&=$F7 后 JMP $FCE7 写尾（出 span）。",
+  doc: "$E8&=$F7 后 JMP $FCE7 写尾（出 span）。 "
+      + "全库 JSR 扫描零调用点=死变体(b249 复核字确)。体逐字节合。b254 全符。",
 };
 const ppu_mask_set_08 = {
   name: "ppu_mask_set_08",
@@ -79,7 +80,9 @@ const ppu_addr_prime = {
   name: "ppu_addr_prime",
   entryPhys: 0x1fd0d,
   spans: [[0x1fd0d, 0x1fd20]],
-  doc: "读 $2002 清锁存后 $E7:$E6 置 PPU 地址、$E9 写控制，RTS。",
+  doc: "勘：写口实为 $2005×2(LDA $2002 清锁存后 $E7→竖、$E6→横 滚动写)，非 PPU 地址口 $2006；$E9→$2000 控制+RTS "
+      + "属实。名 addr_prime 系沿袭误称，doc-only 阶段不改名。入口：全库 JSR/分支零落点，$FD0B BNE(恒取)阻断落穿"
+      + "——死变体(族规同 pad_stable_dead，mask_set_08 旧注已预告)。体逐字节合。b254 勘。"
 };
 // $FD20：显示关断下把 A 高 5 位定址、$05 字节 × $06 页写 $2007 的批量上传，
 // 尾段 $FD59 高地址走 $C0 梯补写。
@@ -194,7 +197,9 @@ const vram_pair_write_f3b3 = {
   name: "vram_pair_write_f3b3",
   entryPhys: 0x1f3b3,
   spans: [[0x1f3b3, 0x1f3d7]],
-  doc: "X=A*2 表 $F3D7:$F3D8 地址→$2006×2，$F3DB,Y 值→$2007；$F3D0/$F3DD 支常量条件不可达(死支注记)。",
+  doc: "X=2X(TXA·ASL·TAX——勘：旧注 X=A*2 源写误)表 $F3D7:$F3D8 对(高字节先写)→$2006×2；LDA $2002 清锁存步补记；"
+      + "$F3DB,Y 值→$2007 主路；$F3D0/$F3DD 支 LDA#$80 后 BEQ 恒不取=死支(注记属实)。入口=JSR $F3A7/$F3AF "
+      + "(dual_flag_flip_f39b 带内两站)。体逐字节合。b254 勘。"
 };
 // $F54E：PHA；X=$0434*2；先 LDA $2002 读状态（b223 补）；高 $F569,X 低 $F568,X 地址对→$2006；PLA→$2007。
 const vram_slot_write_f54e = {
@@ -262,7 +267,8 @@ const scroll_reset_zero_alt_f64d = {
   name: "scroll_reset_zero_alt_f64d",
   entryPhys: 0x1f64d,
   spans: [[0x1f64d, 0x1f662]],
-  doc: "f638 的字节同形死复制：无调用者+五带 0 转移；mirror 登记惯例，永不派发。",
+  doc: "f638 的字节同形死复制：无调用者+五带 0 转移；mirror 登记惯例，永不派发。 "
+      + "与 $F638-$F64C 逐字节同形复核合、JSR $F64D 全库零调用复扫合。b254 全符。",
 };
 // $F662：$E9=#$08→$2000；锁存；$2005 双 0。
 const screen_init_boot_f662 = {

@@ -219,7 +219,8 @@ const scenestream_dispatch_a0c5 = {
   entryPhys: 0x0a0c5,
   spans: [[0x0a0c5, 0x0a0cb]],
   doc: "BMI #$40 路 + BCC $A14A 路（两路五带零执行）→ 汇合 JMP $A0D7（出 span 透明）。" +
-       "入口=等值表 #$02 落点。",
+       "入口=等值表 #$02 落点。 "
+      + "BMI/LDY/BCC/JMP 三路口逐字节合。b254 全符。",
 };
 // $A0CB：JMP $A0D7 跳板。b217 勘：旧注『等值表 #$31 落点+已证 $A0C5 JMP』不合——$A0B7-$A0C4
 // 系已证 script_stream_loader_a073 配置表（$065D 变址、$A07D 行读）非派发表；唯一静态入口=
@@ -483,7 +484,8 @@ const dual_flag_flip_f39b = {
   name: "dual_flag_flip_f39b",
   entryPhys: 0x1f39b,
   spans: [[0x1f39b, 0x1f3b3]],
-  doc: "按 $35 bit6 双态各 JSR $F3B3 一次成对 VRAM 写。入口=带内 $F392+未证宿主 $F329。",
+  doc: "按 $35 bit6 双态各 JSR $F3B3 一次成对 VRAM 写。入口=带内 $F392+未证宿主 $F329。 "
+      + "bit6 只换两击次序、双 JSR $F3B3 恒执行注记合。b254 全符。",
 };
 // $F3DF：场景初始化主链（详见 idiom/scenemode.js 头注）：$35|=#$20 → $FC20/$FD8B/
 // $FEB8/$D875/$E214 调色板清零/$F680 头预置/$F69B(#1 字符串)/#$11→$0490 #$30→
@@ -541,19 +543,23 @@ const scroll_park_run_cf3c = {
   name: "scroll_park_run_cf3c",
   entryPhys: 0x1cf3c,
   spans: [[0x1cf3c, 0x1cf83]],
-  doc: "push d0/d1/d8/d9；$0644/$0645→d8/d9、$f5→d0、#4→d1；jsr 已证 $c14e；d8/d9→$0644/$0645；pla×4 复原；RTS。",
+  doc: "push d0/d1/d8/d9；$0644/$0645→d8/d9、$f5→d0、#4→d1；jsr 已证 $c14e；d8/d9→$0644/$0645；pla×4 复原；RTS。 "
+      + "PHA×4/装载/JSR frame_service_c14e/回写/PLA×4 逐字节合。b254 全符。",
 };
 const scroll_park_clear_cf83 = {
   name: "scroll_park_clear_cf83",
   entryPhys: 0x1cf83,
   spans: [[0x1cf83, 0x1cf8c]],
-  doc: "park 清零：$0644=#0、$0645=#0，RTS。",
+  doc: "park 清零：$0644=#0、$0645=#0，RTS。 "
+      + "体逐字节合。b254 全符。",
 };
 const scroll_park_test_cf8c = {
   name: "scroll_park_test_cf8c",
   entryPhys: 0x1cf8c,
   spans: [[0x1cf8c, 0x1cfbb]],
-  doc: "$0645≠0 经 $CF82 直接 RTS；否则同 run_cf3c 装现场后 JMP 共享尾 $CF63（界内落穿已证段）。",
+  doc: "$0645≠0 经 BNE@$CF8F 落 $CF82 直接 RTS；否则装现场后 JMP 共享尾 $CF63(run_cf3c 界内 JSR $C14E 前奏)。"
+      + "勘两处：装现场与 run 非同形——本员 $00d1=#$00 而 run 为 #$04(变体核心差异旧注漏记)；括注『界内落穿』系 "
+      + "JMP $CF63 直达非落穿。体逐字节合。b254 勘。"
 };
 const scroll_park_mode2_cfbb = {
   name: "scroll_park_mode2_cfbb",
