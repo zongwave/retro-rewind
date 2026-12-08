@@ -329,8 +329,8 @@ const facing_xor_state_af97 = {
   name: "facing_xor_state_af97",
   entryPhys: 0x0af97,
   spans: [[0x0af97, 0x0afb5]],
-  doc: "取 ($29)[+0] 先后 ⊕ $0063,$11 ⊕ $0063,$12：负 → $43,$11=($29)[+1]，非负 → [+2]；adv=3→尾。"
-      + "入口=表直入(计算派发)。",
+  doc: "取 ($29)[+0] 先后 ⊕ $0063,$11 ⊕ $0063,$12：负 → $43,$11=($29)[+1]，非负(INY)→ [+2]；adv=#$03→"
+      + "尾 JMP 已证 stream_advance_tail_b139。入口=表直入(计算派发)。体逐字节合。b242 全符。",
 };
 const state_byte_immediate_afb5 = {
   name: "state_byte_immediate_afb5",
@@ -391,8 +391,8 @@ const facing_store_neg_b0be = {
   name: "facing_store_neg_b0be",
   entryPhys: 0x0b0be,
   spans: [[0x0b0be, 0x0b0c9]],
-  doc: "极性反转孪生：$0f 负 → JMP 邻例程内标签 $b0b3(跨例程出 span)；否则 $c0 走同路径。"
-      + "入口=表直入(计算派发)。",
+  doc: "极性反转孪生：Y=#$40；$0f 负→BMI@$B0C2 跳邻例程内标签 $b0b3(跨例程出 span，∈已证 facing_store_pos_b0ab)"
+      + "；非负→Y=#$C0 后 JMP $b0b3 同路径(双腿同的)。入口=表直入(计算派发)。体逐字节合。b242 全符。",
 };
 const facing_delta_pair_b0c9 = {
   name: "facing_delta_pair_b0c9",
@@ -1851,7 +1851,9 @@ const sprite_merge_a580 = {
   name: "sprite_merge_a580",
   entryPhys: 0x12580,
   spans: [[0x12580, 0x12596]],
-  doc: "$0448,x bit7 时取其低 7 位 ×16 并入 $6A,x（JSR $A47A）。",
+  doc: "$0448,x bit7 时取其低 7 位+1(INY 步)再 ×16(ASL×4)并入 $6A,x；BPL 正腿跳 $A596 出 span。"
+      + "——勘：旧注『低 7 位 ×16』漏 INY(+1) 一步，实系 (低7位+1)×16。入口=JSR@$A47A 唯站(xrefs 字确)。"
+      + "体逐字节合。b242 勘。",
 };
 // $A597（JSR $A597/$A560 落点，$A596 为前置 RTS 汇）：$Y 存 $19；
 // ($D0:$D1)+#$8080 −($79,x/$82,x) → $29:$2A，JSR $B260 已证取负，再减 $19:$00
@@ -2979,7 +2981,9 @@ const timer_stage0_aa39 = {
   name: "timer_stage0_aa39",
   entryPhys: 0x12a39,
   spans: [[0x12a39, 0x12a53]],
-  doc: "计时阶段0：$046C,x bit0→$0311,x=#$00 否则 #$80；$45,x=1；INC $0466,x 落穿阶段1入口。阶段表冷槽(fz20k 零入)。",
+  doc: "计时阶段0：$046C,x bit0→$0311,x=#$00 否则 #$80；——勘：漏记 LDA#$00 后 BEQ@$AA45 恒取 quirk"
+      + "(b240 stage3_alt BNE 恒取同款第二例)；$45,x=1；INC $0466,x 落穿阶段1入口 $AA53("
+      + "timer_stage1_aa53，中间无 RTS 落穿属实)。阶段表冷槽(fz20k 零入)。体逐字节合。b242 勘。",
 };
 const timer_stage1_aa53 = {
   name: "timer_stage1_aa53",
@@ -3168,8 +3172,9 @@ const behave3_partner_hold_af3a = {
   entryPhys: 0x12f3a,
   spans: [[0x12f3a, 0x12f5c]],
   doc: "主表 vec3 伙伴锁存检查：首入 $C1,x==$11→$45,x=#$44 否则 #$4B($AF48 LDA#44/$AF4A BNE 恒取) RTS；"
-      + "锁存径 $AF51 LDY $0456,x 伙伴槽→$004A,y bit7 未置→BEQ 出 span 落穿已证 pair_timer_aefd 尾 $AF35(解锁存)"
-      + "否则 RTS。入口证据=主表 vec3 向量；fz 入 92(首入 5/锁存 87，$AF35 取 4)/lg 冷；#$44 侧 $AF48-$AF4A 冷。",
+      + "锁存径 $AF51 LDY $0456,x 伙伴槽→$004A,y bit7 未置→BEQ 出 span 落已证 pair_timer_aefd span 内 "
+      + "$AF35(解锁存，落点覆盖字确)否则 RTS@$AF5B。入口证据=主表 vec3 向量；fz 入 92(首入 5/锁存 87，"
+      + "$AF35 取 4)/lg 冷；#$44 侧 $AF48-$AF4A 冷。体逐字节合。b242 全符。",
 };
 const behave4_pair_measure_af5c = {
   name: "behave4_pair_measure_af5c",
@@ -3369,12 +3374,12 @@ const pair_relay_tail_b478 = {
   name: "pair_relay_tail_b478",
   entryPhys: 0x13478,
   spans: [[0x13478, 0x13506]],
-  doc: "中继尾(入口=$B449 JMP + alt 落穿，带内冷)：$046E,x=0；$2F/$30=16 位减 "
-      + "($AF/$B8,x)−($03A9/$03AA)，借位→$046E,x=1(方向标志)；($0422)*2→表 $BD5C "
-      + "向量→$2F；($035B,x)*2 读 ($2F) 一对→$29/$2A；($29),Y+0..3(Y=$046E,x?4:0)→"
-      + "$0470,x/$0478,x/$0474,x/$0476,x(正/反两套 4 字节偏移记录)；$0422==5∧$D1≥3→"
-      + "($0474/$0476,x)−=$00F5(16 位高度修正)；$0422==1∧$035B,x==1∧$0423==0→"
-      + "$0470,x=#7。",
+  doc: "中继尾(入口=静态 JMP@$B449 字确 + alt 落穿，带内冷)：$046E,x=0；$2F/$30=16 位减 ($AF,$B8,x)−"
+      + "($03A9/$03AA)，BCC 无借位腿跳、借位→INC $046E,x(方向标志)；($0422)*2→表 $BD5C 向量→$2F/$30；"
+      + "($035B,x)*2 读 ($2F) 一对→$29/$2A；Y=($046E,x?4:0)，($29),Y+0..3→$0470,x/$0478,x/$0474,x/"
+      + "$0476,x(正/反两套 4 字节偏移记录)；$0422==5∧$D1≥3→($0474/$0476,x)−=$00F5(16 位高度修正，"
+      + "SBC#$00 高字节借位腿)；$0422==1∧$035B,x==1∧$0423==0(LDA#$23 abs 后 BNE)→$0470,x=#7；"
+      + "RTS@$B505。体逐字节合。b242 全符。",
 };
 const cooldown_reload_b506 = {
   name: "cooldown_reload_b506",

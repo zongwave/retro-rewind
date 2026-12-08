@@ -255,9 +255,10 @@ const anim9_hold_8740 = {
  * (TBL-$A390 表值勘定 prog$8f68|8f6b/rec$8f6f、prog$8fc9/rec$8fd0)。 */
 const state1c1d_sel_8f51 = {
   name: "state1c1d_sel_8f51", entryPhys: 0x08f51, spans: [[0x08f51, 0x08f68]],
-  doc: "TBL-$80CA idx62 handler：$43,x 非负支 JSR 已证 $A026；Y=#$1C，$03C1,x bit1"
-      + "为 0 则改 #$1D；TYA JSR 已证 $A370(换态 $1C/$1D，流程序=岛 REC-8F68)；RTS。"
-      + "入口=TBL idx62 表对 raw(状态码门控，沿 b70 惯例)。",
+  doc: "TBL-$80CA idx62 handler(idx62=51 8F@phys$8146 字确)：$43,x 非负支 JSR 已证 $A026(BMI 负腿跳)；"
+      + "Y=#$1C，$03C1,x bit1 为 0 则改 #$1D(AND#$02 BNE 跳改支)；TYA JSR 已证 $A370(换态 $1C/$1D，"
+      + "流程序=岛 REC-8F68)；RTS@$8F67。入口=TBL idx62 表对 raw(状态码门控，沿 b70 惯例)。"
+      + "体逐字节合。b242 全符。",
 };
 const state1e_pairlink_8f72 = {
   name: "state1e_pairlink_8f72", entryPhys: 0x08f72, spans: [[0x08f72, 0x08fc9]],

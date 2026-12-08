@@ -45,7 +45,11 @@ const script_cmd_dispatch_8f18 = {
 };
 const cmd_pack_spawn_8fa9 = {
   name: "cmd_pack_spawn_8fa9", entryPhys: 0x18fa9, spans: [[0x18fa9, 0x18fcc]],
-  doc: "op 低段/92AE 中继 handler：X=0→JSR $9039/$904E/$8FDF；零则 $92F7 装载(已证,Y=$0D)+dec $0425+X 递增≤2 循环；尾 JSR $8FCC+已证 $FEFD RTS。入口=TBL-8F6D idx0+jmpi 站点 (18f69) 实测 1×。",
+  doc: "op 低段/92AE 中继 handler：X=0→JSR $9039/$904E/$8FDF；——勘：旧注『零则 $92F7 装载』支向倒置——"
+      + "$8FDF 归零 BEQ@$8FB4 直落尾(跳过装载)；非零→Y=#$0D 装载环{JSR 已证 slot_stream_spawn_92f7"
+      + "($92F7)；DEC $0425 归零落尾；INX；CPX#$02 BCC 环}(至多 3 次)；尾 JSR $8FCC+JSR 已证 "
+      + "mmc3_r6_latch2_gated_fefd($FEFD)+RTS@$8FCB。入口=TBL-8F6D idx0(表对 a9 8f 字确)+jmpi 站点"
+      + "(18f69) 实测 1×。体逐字节合。b242 勘。",
 };
 const cmd_flag_reset_8fcc = {
   name: "cmd_flag_reset_8fcc", entryPhys: 0x18fcc, spans: [[0x18fcc, 0x18fdf]],
@@ -53,7 +57,10 @@ const cmd_flag_reset_8fcc = {
 };
 const cmd_input_wait_8fdf = {
   name: "cmd_input_wait_8fdf", entryPhys: 0x18fdf, spans: [[0x18fdf, 0x1902f]],
-  doc: "候键装载：$C1==$0C 且 $3C&$3D/$3C/$3D 与 $0432/$0433 组合判定→lda 1 经 $9006 写 $0425；否则 ldy #$0C 读记录 ($2B),$0C→$0425，非零再按 $3C bit7 选 X、查 TBL-902F[$0425] 回写 $0425，PLA 还原 X。中段入口 $9002/$9006=同 span 落穿/JMP。入口=(18fb1) 实测 1×。",
+  doc: "候键装载：$C1==$0C 且 $3C&$3D/$3C/$3D 与 $0432/$0433 组合判定→LDA#$01 经 $9006 写 $0425；否则 "
+      + "LDY#$0C 读记录 ($2B),$0C→$0425，非零再 TXA PHA 存 X、按 $3C bit7 选 X(0/1)、$0432,X 非零则跳过、"
+      + "查 TBL-902F[$0425] 回写 $0425，PLA TAX 还原 X 尾 LDA $0425；RTS@$902E。中段入口 $9002/$9006="
+      + "同 span 分支落点/JMP。入口=($8FB1) cmd_pack_spawn 站内 JSR 实测 1×。体逐字节合。b242 全符。",
 };
 const cmd_init_9039 = {
   name: "cmd_init_9039", entryPhys: 0x19039, spans: [[0x19039, 0x1904e]],
