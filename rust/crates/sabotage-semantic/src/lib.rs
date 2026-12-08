@@ -15,6 +15,7 @@
 mod cpu_ext;
 mod data;
 mod generated;
+mod handwritten;
 
 pub use apple2_core::machine::{fnv1a, Snapshot, FNV_SEED};
 pub use apple2_core::{Apple2Bus, Cpu, VideoState};
@@ -85,6 +86,9 @@ impl SemanticMachine {
     /// machine's `step()`).
     #[inline]
     pub fn step(&mut self) {
+        if handwritten::dispatch(&mut self.cpu, &mut self.bus) {
+            return;
+        }
         if !generated::dispatch(&mut self.cpu, &mut self.bus) {
             self.cpu.step(&mut self.bus);
         }

@@ -1,0 +1,796 @@
+//! Hand-written semantic routines.
+//!
+//! These replace the generated instruction stream at a routine entry with a
+//! single Rust function. They are not a higher-level game rewrite: like the
+//! JavaScript idiom layer, they reproduce the original bus accesses, flags and
+//! cycle count exactly, only using loops/expressions instead of one generated
+//! match arm per instruction. The frame-boundary golden is unchanged.
+//!
+//! First family: the input routines at `$4207-$4260`, which run every frame
+//! and have small, well-bounded spans.
+
+use crate::cpu_ext::{edge, fetch_const, read_const};
+use apple2_core::bus::Bus;
+use apple2_core::cpu::Cpu;
+
+/// Dispatch a hand-written routine by entry address.
+///
+/// Returns `true` when the routine was executed. The routine leaves `pc` at
+/// the same continuation the original instruction stream would reach, so the
+/// next `step()` resumes through the normal dispatcher.
+pub fn dispatch<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
+    match c.pc {
+        0x4207 => delay_41k(c, bus),
+        0x4212 => read_paddle(c, bus),
+        0x423f => check_button(c, bus),
+        0x5bb8 => increase_score(c, bus),
+        0x5be6 => reduce_score(c, bus),
+        0x5c12 => do_draw_score(c, bus),
+        _ => return false,
+    }
+    true
+}
+
+#[inline]
+fn abs_read<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) -> u8 {
+    let elo = fetch_const(c, bus, (base & 0xff) as u8);
+    let ehi = fetch_const(c, bus, (base >> 8) as u8);
+    bus.read(((ehi as u16) << 8) | elo as u16)
+}
+
+#[inline]
+fn abs_write<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16, v: u8) {
+    let elo = fetch_const(c, bus, (base & 0xff) as u8);
+    let ehi = fetch_const(c, bus, (base >> 8) as u8);
+    bus.write(((ehi as u16) << 8) | elo as u16, v);
+}
+
+#[inline]
+fn abs_x_read<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) -> u8 {
+    let elo = fetch_const(c, bus, (base & 0xff) as u8);
+    let ehi = fetch_const(c, bus, (base >> 8) as u8);
+    let eb = ((ehi as u16) << 8) | elo as u16;
+    let ea = eb.wrapping_add(c.x as u16);
+    if (ea & 0xff00) != (eb & 0xff00) {
+        let _ = bus.read((eb & 0xff00) | (ea & 0x00ff));
+    }
+    bus.read(ea)
+}
+
+/// Taken-branch tail: opcode and operand have already been fetched, `pc`
+/// points at the next instruction, and `off` is the unsigned 16-bit operand.
+#[inline]
+fn branch_taken<B: Bus>(c: &mut Cpu, bus: &mut B, off: u16, dummy: u8) {
+    bus.taken_branch();
+    let _ = read_const(bus, c.pc, dummy);
+    let t = c.pc.wrapping_add(off);
+    if (t & 0xff00) != (c.pc & 0xff00) {
+        let _ = bus.read((c.pc & 0xff00) | (t & 0x00ff));
+    }
+    c.pc = t;
+}
+
+#[inline]
+fn do_rts<B: Bus>(c: &mut Cpu, bus: &mut B, opcode: u8) {
+    let _ = fetch_const(c, bus, opcode);
+    let _ = read_const(bus, c.pc, 0x00);
+    let _ = bus.read(0x100 | c.sp as u16);
+    let lo = c.pull(bus);
+    let hi = c.pull(bus);
+    c.pc = ((hi as u16) << 8) | lo as u16;
+    let _ = bus.read(c.pc);
+    c.pc = c.pc.wrapping_add(1);
+    edge(c);
+}
+
+/// `$4207-$4211`: 32x256 nested busy-wait.
+fn delay_41k<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    let _ = fetch_const(c, bus, 0xA0);
+    let v = fetch_const(c, bus, 0x20);
+    c.y = v;
+    c.nz(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xA2);
+    let v = fetch_const(c, bus, 0x00);
+    c.x = v;
+    c.nz(v);
+    edge(c);
+
+    loop {
+        loop {
+            let _ = fetch_const(c, bus, 0xCA);
+            let _ = read_const(bus, c.pc, 0xD0);
+            c.x = c.x.wrapping_sub(1);
+            c.nz(c.x);
+            edge(c);
+            let _ = fetch_const(c, bus, 0xD0);
+            let _ = fetch_const(c, bus, 0xFD);
+            let taken = !c.z;
+            if taken {
+                branch_taken(c, bus, 0xFFFD, 0x88);
+            }
+            edge(c);
+            if !taken {
+                break;
+            }
+        }
+
+        let _ = fetch_const(c, bus, 0x88);
+        let _ = read_const(bus, c.pc, 0xD0);
+        c.y = c.y.wrapping_sub(1);
+        c.nz(c.y);
+        edge(c);
+        let _ = fetch_const(c, bus, 0xD0);
+        let _ = fetch_const(c, bus, 0xFA);
+        let taken = !c.z;
+        if taken {
+            branch_taken(c, bus, 0xFFFA, 0x60);
+        }
+        edge(c);
+        if !taken {
+            break;
+        }
+    }
+
+    do_rts(c, bus, 0x60);
+}
+
+/// `$4212-$423E`: trigger the selected paddle, count until bit 7 clears, then
+/// normalize the count into a gun angle.
+fn read_paddle<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    let _ = fetch_const(c, bus, 0xAE);
+    let v = abs_read(c, bus, 0x42DE);
+    c.x = v;
+    c.nz(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xAD);
+    let v = abs_read(c, bus, 0xC070);
+    c.a = v;
+    c.nz(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xA0);
+    let v = fetch_const(c, bus, 0x00);
+    c.y = v;
+    c.nz(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xEA);
+    let _ = read_const(bus, c.pc, 0xEA);
+    edge(c);
+    let _ = fetch_const(c, bus, 0xEA);
+    let _ = read_const(bus, c.pc, 0xBD);
+    edge(c);
+
+    let mut y_overflow = false;
+    loop {
+        let _ = fetch_const(c, bus, 0xBD);
+        let v = abs_x_read(c, bus, 0xC064);
+        c.a = v;
+        c.nz(v);
+        edge(c);
+
+        let _ = fetch_const(c, bus, 0x10);
+        let _ = fetch_const(c, bus, 0x04);
+        let done = !c.n;
+        if done {
+            branch_taken(c, bus, 0x0004, 0xC8);
+        }
+        edge(c);
+        if done {
+            break;
+        }
+
+        let _ = fetch_const(c, bus, 0xC8);
+        let _ = read_const(bus, c.pc, 0xD0);
+        c.y = c.y.wrapping_add(1);
+        c.nz(c.y);
+        edge(c);
+
+        let _ = fetch_const(c, bus, 0xD0);
+        let _ = fetch_const(c, bus, 0xF8);
+        let looping = !c.z;
+        if looping {
+            branch_taken(c, bus, 0xFFF8, 0x88);
+        }
+        edge(c);
+        if !looping {
+            y_overflow = true;
+            break;
+        }
+    }
+
+    if y_overflow {
+        let _ = fetch_const(c, bus, 0x88);
+        let _ = read_const(bus, c.pc, 0x98);
+        c.y = c.y.wrapping_sub(1);
+        c.nz(c.y);
+        edge(c);
+    }
+
+    let _ = fetch_const(c, bus, 0x98);
+    let _ = read_const(bus, c.pc, 0x4A);
+    c.a = c.y;
+    c.nz(c.a);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x4A);
+    let _ = read_const(bus, c.pc, 0x4A);
+    c.a = c.lsr(c.a);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x4A);
+    let _ = read_const(bus, c.pc, 0x38);
+    c.a = c.lsr(c.a);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x38);
+    let _ = read_const(bus, c.pc, 0xE9);
+    c.c = true;
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xE9);
+    let v = fetch_const(c, bus, 0x08);
+    c.sbc(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x10);
+    let _ = fetch_const(c, bus, 0x02);
+    let non_neg = !c.n;
+    if non_neg {
+        branch_taken(c, bus, 0x0002, 0xA9);
+    }
+    edge(c);
+    if !non_neg {
+        let _ = fetch_const(c, bus, 0xA9);
+        let v = fetch_const(c, bus, 0x00);
+        c.a = v;
+        c.nz(v);
+        edge(c);
+    }
+
+    let _ = fetch_const(c, bus, 0xC9);
+    let v = fetch_const(c, bus, 0x31);
+    c.cmp(c.a, v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x90);
+    let _ = fetch_const(c, bus, 0x02);
+    let not_big = !c.c;
+    if not_big {
+        branch_taken(c, bus, 0x0002, 0xA9);
+    }
+    edge(c);
+    if !not_big {
+        let _ = fetch_const(c, bus, 0xA9);
+        let v = fetch_const(c, bus, 0x30);
+        c.a = v;
+        c.nz(v);
+        edge(c);
+    }
+
+    let _ = fetch_const(c, bus, 0x85);
+    let ea = fetch_const(c, bus, 0x74);
+    bus.write(ea as u16, c.a);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xA9);
+    let v = fetch_const(c, bus, 0x30);
+    c.a = v;
+    c.nz(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x38);
+    let _ = read_const(bus, c.pc, 0xE5);
+    c.c = true;
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xE5);
+    let ea = fetch_const(c, bus, 0x74);
+    let v = bus.read(ea as u16);
+    c.sbc(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x69);
+    let v = fetch_const(c, bus, 0x03);
+    c.adc(v);
+    edge(c);
+
+    do_rts(c, bus, 0x60);
+}
+
+/// `$423F-$4260`: debounce the fire button and call `fire_shell` on a new
+/// press. The JSR tail leaves `pc=$5DEA`; the continuation at `$425B` runs
+/// after the callee returns, exactly as in the original stream.
+fn check_button<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    let _ = fetch_const(c, bus, 0xAD);
+    let v = abs_read(c, bus, 0x42DF);
+    c.a = v;
+    c.nz(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xF0);
+    let _ = fetch_const(c, bus, 0x1C);
+    let ret = c.z;
+    if ret {
+        branch_taken(c, bus, 0x001C, 0xAE);
+    }
+    edge(c);
+    if ret {
+        do_rts(c, bus, 0x60);
+        return;
+    }
+
+    let _ = fetch_const(c, bus, 0xAE);
+    let v = abs_read(c, bus, 0x42D8);
+    c.x = v;
+    c.nz(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xF0);
+    let _ = fetch_const(c, bus, 0x07);
+    let read_button = c.z;
+    if read_button {
+        branch_taken(c, bus, 0x0007, 0xCA);
+    }
+    edge(c);
+    if !read_button {
+        let _ = fetch_const(c, bus, 0xCA);
+        let _ = read_const(bus, c.pc, 0x8E);
+        c.x = c.x.wrapping_sub(1);
+        c.nz(c.x);
+        edge(c);
+
+        let _ = fetch_const(c, bus, 0x8E);
+        abs_write(c, bus, 0x42D8, c.x);
+        edge(c);
+
+        let _ = fetch_const(c, bus, 0x4C);
+        let _ = fetch_const(c, bus, 0x60);
+        let _ = fetch_const(c, bus, 0x42);
+        c.pc = 0x4260;
+        edge(c);
+        do_rts(c, bus, 0x60);
+        return;
+    }
+
+    let _ = fetch_const(c, bus, 0xAE);
+    let v = abs_read(c, bus, 0x42DE);
+    c.x = v;
+    c.nz(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xBD);
+    let v = abs_x_read(c, bus, 0xC061);
+    c.a = v;
+    c.nz(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x10);
+    let _ = fetch_const(c, bus, 0x08);
+    let ret = !c.n;
+    if ret {
+        branch_taken(c, bus, 0x0008, 0x20);
+    }
+    edge(c);
+    if ret {
+        do_rts(c, bus, 0x60);
+        return;
+    }
+
+    // jsr fire_shell ($5DEA), including the NMOS stack dummy read.
+    let _ = fetch_const(c, bus, 0x20);
+    let slo = fetch_const(c, bus, 0xEA);
+    let _ = bus.read(0x100 | c.sp as u16);
+    let sr = c.pc;
+    c.push(bus, (sr >> 8) as u8);
+    c.push(bus, (sr & 0xff) as u8);
+    let shi = read_const(bus, c.pc, 0x5D);
+    c.pc = ((shi as u16) << 8) | slo as u16;
+    edge(c);
+}
+
+#[inline]
+fn abs_y_read<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) -> u8 {
+    let elo = fetch_const(c, bus, (base & 0xff) as u8);
+    let ehi = fetch_const(c, bus, (base >> 8) as u8);
+    let eb = ((ehi as u16) << 8) | elo as u16;
+    let ea = eb.wrapping_add(c.y as u16);
+    if (ea & 0xff00) != (eb & 0xff00) {
+        let _ = bus.read((eb & 0xff00) | (ea & 0x00ff));
+    }
+    bus.read(ea)
+}
+
+/// `STA abs,Y` always performs the 6502 dummy read before the store.
+#[inline]
+fn abs_y_write<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16, v: u8) {
+    let elo = fetch_const(c, bus, (base & 0xff) as u8);
+    let ehi = fetch_const(c, bus, (base >> 8) as u8);
+    let eb = ((ehi as u16) << 8) | elo as u16;
+    let ea = eb.wrapping_add(c.y as u16);
+    let _ = bus.read((eb & 0xff00) | (ea & 0x00ff));
+    bus.write(ea, v);
+}
+
+/// Read-modify-write `ROL abs`: the original performs a dummy write of the old
+/// value before writing the rotated result.
+#[inline]
+fn rol_abs<B: Bus>(c: &mut Cpu, bus: &mut B, addr: u16) {
+    let elo = fetch_const(c, bus, (addr & 0xff) as u8);
+    let ehi = fetch_const(c, bus, (addr >> 8) as u8);
+    let ea = ((ehi as u16) << 8) | elo as u16;
+    let v0 = bus.read(ea);
+    bus.write(ea, v0);
+    let v = c.rol(v0);
+    bus.write(ea, v);
+}
+
+/// Emulate the six bus cycles of a `JSR abs` whose callee is inlined below.
+#[inline]
+fn jsr_push<B: Bus>(c: &mut Cpu, bus: &mut B, lo: u8, hi: u8) {
+    let _ = fetch_const(c, bus, 0x20);
+    let slo = fetch_const(c, bus, lo);
+    let _ = bus.read(0x100 | c.sp as u16);
+    let sr = c.pc;
+    c.push(bus, (sr >> 8) as u8);
+    c.push(bus, (sr & 0xff) as u8);
+    let shi = read_const(bus, c.pc, hi);
+    c.pc = ((shi as u16) << 8) | slo as u16;
+    edge(c);
+}
+
+const SCORE_GLYPH: u16 = 0x5c9d;
+const SCORE_ROW_BASES: [u16; 7] = [0x3350, 0x3750, 0x3b50, 0x3f50, 0x23d0, 0x27d0, 0x2bd0];
+
+/// `$5C12-$5C9C`: convert the BCD score at `$42EB/$42EC` into four decimal
+/// digits (MSB first) and XOR each 7-row glyph into the HIRES scoreboard.
+fn do_draw_score<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    let _ = fetch_const(c, bus, 0xAD);
+    let v = abs_read(c, bus, 0x42EB);
+    c.a = v;
+    c.nz(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x8D);
+    abs_write(c, bus, 0x5BE0, c.a);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xAD);
+    let v = abs_read(c, bus, 0x42EC);
+    c.a = v;
+    c.nz(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x8D);
+    abs_write(c, bus, 0x5BE1, c.a);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xA0);
+    let v = fetch_const(c, bus, 0x11);
+    c.y = v;
+    c.nz(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xA9);
+    let v = fetch_const(c, bus, 0x00);
+    c.a = v;
+    c.nz(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x8D);
+    abs_write(c, bus, 0x5BE2, c.a);
+    edge(c);
+
+    loop {
+        let _ = fetch_const(c, bus, 0xA9);
+        let v = fetch_const(c, bus, 0x00);
+        c.a = v;
+        c.nz(v);
+        edge(c);
+
+        for _ in 0..4 {
+            let _ = fetch_const(c, bus, 0x2E);
+            rol_abs(c, bus, 0x5BE0);
+            edge(c);
+            let _ = fetch_const(c, bus, 0x2E);
+            rol_abs(c, bus, 0x5BE1);
+            edge(c);
+            let _ = fetch_const(c, bus, 0x2A);
+            let _ = read_const(bus, c.pc, 0x2E);
+            c.a = c.rol(c.a);
+            edge(c);
+        }
+
+        let _ = fetch_const(c, bus, 0x0A);
+        let _ = read_const(bus, c.pc, 0x0A);
+        c.a = c.asl(c.a);
+        edge(c);
+        let _ = fetch_const(c, bus, 0x0A);
+        let _ = read_const(bus, c.pc, 0x0A);
+        c.a = c.asl(c.a);
+        edge(c);
+        let _ = fetch_const(c, bus, 0x0A);
+        let _ = read_const(bus, c.pc, 0xAA);
+        c.a = c.asl(c.a);
+        edge(c);
+
+        let _ = fetch_const(c, bus, 0xAA);
+        let _ = read_const(bus, c.pc, 0xD0);
+        c.x = c.a;
+        c.nz(c.x);
+        edge(c);
+
+        let mut do_draw = false;
+        let _ = fetch_const(c, bus, 0xD0);
+        let _ = fetch_const(c, bus, 0x09);
+        let nonzero = !c.z;
+        if nonzero {
+            branch_taken(c, bus, 0x0009, 0xC0);
+        }
+        edge(c);
+
+        if nonzero {
+            let _ = fetch_const(c, bus, 0xA9);
+            let v = fetch_const(c, bus, 0x01);
+            c.a = v;
+            c.nz(v);
+            edge(c);
+            let _ = fetch_const(c, bus, 0x8D);
+            abs_write(c, bus, 0x5BE2, c.a);
+            edge(c);
+            do_draw = true;
+        } else {
+            let _ = fetch_const(c, bus, 0xC0);
+            let v = fetch_const(c, bus, 0x14);
+            c.cmp(c.y, v);
+            edge(c);
+
+            let _ = fetch_const(c, bus, 0xF0);
+            let _ = fetch_const(c, bus, 0x0A);
+            let at_last_digit = c.z;
+            if at_last_digit {
+                branch_taken(c, bus, 0x000A, 0xAD);
+            }
+            edge(c);
+
+            if at_last_digit {
+                do_draw = true;
+            } else {
+                let _ = fetch_const(c, bus, 0xAD);
+                let v = abs_read(c, bus, 0x5BE2);
+                c.a = v;
+                c.nz(v);
+                edge(c);
+
+                let _ = fetch_const(c, bus, 0xF0);
+                let _ = fetch_const(c, bus, 0x44);
+                let leading_zero = c.z;
+                if leading_zero {
+                    branch_taken(c, bus, 0x0044, 0xA9);
+                }
+                edge(c);
+
+                if !leading_zero {
+                    let _ = fetch_const(c, bus, 0xA9);
+                    let v = fetch_const(c, bus, 0x01);
+                    c.a = v;
+                    c.nz(v);
+                    edge(c);
+                    let _ = fetch_const(c, bus, 0x8D);
+                    abs_write(c, bus, 0x5BE2, c.a);
+                    edge(c);
+                    do_draw = true;
+                }
+            }
+        }
+
+        if do_draw {
+            for (k, &row_base) in SCORE_ROW_BASES.iter().enumerate() {
+                let _ = fetch_const(c, bus, 0xBD);
+                let v = abs_x_read(c, bus, SCORE_GLYPH + k as u16);
+                c.a = v;
+                c.nz(v);
+                edge(c);
+
+                let _ = fetch_const(c, bus, 0x59);
+                let v = abs_y_read(c, bus, row_base);
+                c.a ^= v;
+                c.nz(c.a);
+                edge(c);
+
+                let _ = fetch_const(c, bus, 0x99);
+                abs_y_write(c, bus, row_base, c.a);
+                edge(c);
+            }
+        }
+
+        let _ = fetch_const(c, bus, 0xC8);
+        let _ = read_const(bus, c.pc, 0xC0);
+        c.y = c.y.wrapping_add(1);
+        c.nz(c.y);
+        edge(c);
+
+        let _ = fetch_const(c, bus, 0xC0);
+        let v = fetch_const(c, bus, 0x15);
+        c.cmp(c.y, v);
+        edge(c);
+
+        let _ = fetch_const(c, bus, 0x90);
+        let _ = fetch_const(c, bus, 0x8A);
+        let cont = !c.c;
+        if cont {
+            branch_taken(c, bus, 0xFF8A, 0x60);
+        }
+        edge(c);
+        if !cont {
+            break;
+        }
+    }
+
+    do_rts(c, bus, 0x60);
+}
+
+/// `$5BB8-$5BDF`: stash the BCD addend in A/X, redraw, add in decimal mode,
+/// redraw. The `$42E4` eor/sta pair is the original's scratch write.
+fn increase_score<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    let _ = fetch_const(c, bus, 0x8D);
+    abs_write(c, bus, 0x5BE4, c.a);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x8E);
+    abs_write(c, bus, 0x5BE5, c.x);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x4D);
+    let v = abs_read(c, bus, 0x42E4);
+    c.a ^= v;
+    c.nz(c.a);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x8D);
+    abs_write(c, bus, 0x42E4, c.a);
+    edge(c);
+
+    jsr_push(c, bus, 0x12, 0x5C);
+    do_draw_score(c, bus);
+
+    let _ = fetch_const(c, bus, 0xF8);
+    let _ = read_const(bus, c.pc, 0x18);
+    c.d = true;
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x18);
+    let _ = read_const(bus, c.pc, 0xAD);
+    c.c = false;
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xAD);
+    let v = abs_read(c, bus, 0x42EB);
+    c.a = v;
+    c.nz(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x6D);
+    let v = abs_read(c, bus, 0x5BE4);
+    c.adc(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x8D);
+    abs_write(c, bus, 0x42EB, c.a);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xAD);
+    let v = abs_read(c, bus, 0x42EC);
+    c.a = v;
+    c.nz(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x6D);
+    let v = abs_read(c, bus, 0x5BE5);
+    c.adc(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x8D);
+    abs_write(c, bus, 0x42EC, c.a);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xD8);
+    let _ = read_const(bus, c.pc, 0x20);
+    c.d = false;
+    edge(c);
+
+    jsr_push(c, bus, 0x12, 0x5C);
+    do_draw_score(c, bus);
+
+    do_rts(c, bus, 0x60);
+}
+
+/// `$5BE6-$5C11`: subtract the BCD subtrahend in A/X, clamp at zero when the
+/// subtraction borrowed, redraw before and after.
+fn reduce_score<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    let _ = fetch_const(c, bus, 0x8D);
+    abs_write(c, bus, 0x5BE4, c.a);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x8E);
+    abs_write(c, bus, 0x5BE5, c.x);
+    edge(c);
+
+    jsr_push(c, bus, 0x12, 0x5C);
+    do_draw_score(c, bus);
+
+    let _ = fetch_const(c, bus, 0xF8);
+    let _ = read_const(bus, c.pc, 0xAD);
+    c.d = true;
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xAD);
+    let v = abs_read(c, bus, 0x42EB);
+    c.a = v;
+    c.nz(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x38);
+    let _ = read_const(bus, c.pc, 0xED);
+    c.c = true;
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xED);
+    let v = abs_read(c, bus, 0x5BE4);
+    c.sbc(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x8D);
+    abs_write(c, bus, 0x42EB, c.a);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xAD);
+    let v = abs_read(c, bus, 0x42EC);
+    c.a = v;
+    c.nz(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xED);
+    let v = abs_read(c, bus, 0x5BE5);
+    c.sbc(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x8D);
+    abs_write(c, bus, 0x42EC, c.a);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xD8);
+    let _ = read_const(bus, c.pc, 0xB0);
+    c.d = false;
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xB0);
+    let _ = fetch_const(c, bus, 0x08);
+    let redraw = c.c;
+    if redraw {
+        branch_taken(c, bus, 0x0008, 0xA9);
+    }
+    edge(c);
+
+    if !redraw {
+        let _ = fetch_const(c, bus, 0xA9);
+        let v = fetch_const(c, bus, 0x00);
+        c.a = v;
+        c.nz(v);
+        edge(c);
+        let _ = fetch_const(c, bus, 0x8D);
+        abs_write(c, bus, 0x42EB, c.a);
+        edge(c);
+        let _ = fetch_const(c, bus, 0x8D);
+        abs_write(c, bus, 0x42EC, c.a);
+        edge(c);
+    }
+
+    jsr_push(c, bus, 0x12, 0x5C);
+    do_draw_score(c, bus);
+
+    do_rts(c, bus, 0x60);
+}
