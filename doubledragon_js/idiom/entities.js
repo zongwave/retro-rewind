@@ -1473,7 +1473,7 @@ const slot_script_index_86df = {
   name: "slot_script_index_86df",
   entryPhys: 0x186df,
   spans: [[0x186df, 0x186fd]],
-  doc: "X=$3B；y=$E2,x&$F 查表 $8705→$042C,x；$63,x 负→$86FD；否则 ($E0,x&$C0)<<1|进位#$40 → $042E,x RTS。",
+  doc: "X=$3B；y=$E2,x&$0F 查表 $8705→$042C,x；$63,x 负(bit7)→$86FD 早退不写；否则 ($E0,x&$C0) ASL+条件 OR #$40——机制即 $E0,x 高两位互换(bit7↔bit6)→$042E,x，RTS。",
 };
 // bank4 $85D2/$85D3：$85AB 族失败落点单字节 RTS + 记录表取数例程。
 const rts_85d2 = {
@@ -1660,7 +1660,7 @@ const obj_flag_tramp_a463 = {
   name: "obj_flag_tramp_a463",
   entryPhys: 0x12463,
   spans: [[0x12463, 0x12470]],
-  doc: "$6A,x bit7 置位时清 $03A1,x 并 JMP $A540（已证分类器内部地址）；否则 RTS。",
+  doc: "入口无条件 LDY #$0（负分支亦生效）；$6A,x bit7 置→$03A1,x←0(TYA) 并 JMP $A540（已证分类器内部地址）；否则 Y=0 下 RTS。",
 };
 // $A470：槽交互大服务——$0460,x=TYA 初始化三影子（$047A/$0389），JSR $A580/
 // $85D3/$8AC(出 span)，按 $23 门/$C1,x=7/$45,x=4/$79,x=#$A8 组定 $036B,x 图案值与

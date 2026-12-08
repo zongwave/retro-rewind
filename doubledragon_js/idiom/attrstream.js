@@ -151,7 +151,7 @@ const attr_pair_two = {
   name: "attr_pair_two",
   entryPhys: 0x14736,
   spans: [[0x14736, 0x14749]],
-  doc: "发射 $07CE,y+2/$07CE,y+3 两字节（y=x*4+2 起）。",
+  doc: "y=4x+2 起发射 $07CE,y / $07CE,y+1 两字节：首字节 JSR $8834，尾字节 JMP $8834 尾跳转。",
 };
 
 // $8749：发射 $07CE,y（JSR）与 $07CE,y+1（tail JMP $8834）。
