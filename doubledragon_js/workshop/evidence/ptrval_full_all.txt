@@ -1,0 +1,234 @@
+cold 9cc
+   BE $89cc @prg+c9c3 who:—
+   LE $89cc @prg+c9c4 who:—
+   BE $c9cc @prg+1b7d4 who:span:scenemode.js
+cold a82
+   LE $8a82 @prg+13f92 who:span:entities.js
+   LE $ca82 @prg+14200 who:span:entities.js
+   BE $ea82 @prg+4166 who:dead:  DEADCODE-DROP DEADBANK-B2
+cold 144e
+   LE $b44e @prg+17448 who:—
+cold 16ab
+   LE $96ab @prg+397 who:sd:  STATIC-DATA TBL-0396     R
+   BE $b6ab @prg+5897 who:dead:  DEADCODE-DROP DEADBANK-B2
+   BE $b6ab @prg+d537 who:—
+   LE $b6ab @prg+d538 who:—
+   LE $d6ab @prg+ebd0 who:—
+   BE $d6ab @prg+ebd1 who:—
+cold 277d
+   LE $a77d @prg+81e who:—
+   LE $a77d @prg+f1a who:—
+   LE $a77d @prg+118a who:—
+   LE $a77d @prg+120b who:—
+   LE $a77d @prg+1320 who:—
+   LE $a77d @prg+1395 who:sd:  STATIC-DATA L9387-1 R5-LOW
+   LE $a77d @prg+148c who:sd:  STATIC-DATA L9471 R5-LOWEN
+   LE $a77d @prg+198b who:sd:  STATIC-DATA FILL-9900    R
+   LE $a77d @prg+1a16 who:—
+   LE $a77d @prg+1a70 who:sd:  STATIC-DATA L9A4D R5-LOWEN
+   LE $a77d @prg+1b07 who:—
+   LE $a77d @prg+1b99 who:sd:  STATIC-DATA TBL-1B79    TB
+   LE $a77d @prg+1c29 who:—
+   LE $a77d @prg+1d5d who:—
+   LE $a77d @prg+77b5 who:dead:  DEADCODE-DROP DEADBANK-B3
+cold a62f
+   BE $862f @prg+1d6a0 who:span:entities.js
+cold bdf8
+   BE $bdf8 @prg+bb23 who:sd:  STATIC-DATA TBL-BAF0     R
+   LE $bdf8 @prg+bb24 who:sd:  STATIC-DATA TBL-BAF0     R
+   BE $bdf8 @prg+bb25 who:sd:  STATIC-DATA TBL-BAF0     R
+   LE $bdf8 @prg+bb26 who:sd:  STATIC-DATA TBL-BAF0     R
+   BE $bdf8 @prg+bb27 who:sd:  STATIC-DATA TBL-BAF0     R
+   LE $bdf8 @prg+bb28 who:sd:  STATIC-DATA TBL-BAF0     R
+   BE $bdf8 @prg+13d5f who:sd:  STATIC-DATA PR5C       TBL
+   LE $bdf8 @prg+13d60 who:sd:  STATIC-DATA PR5C       TBL
+   BE $bdf8 @prg+13d61 who:sd:  STATIC-DATA PR5C       TBL
+   LE $bdf8 @prg+13d62 who:sd:  STATIC-DATA PR5C       TBL
+   BE $bdf8 @prg+13d63 who:sd:  STATIC-DATA PR5C       TBL
+   LE $bdf8 @prg+13d64 who:sd:  STATIC-DATA PR5C       TBL
+   BE $bdf8 @prg+13d65 who:sd:  STATIC-DATA PR5C       TBL
+   LE $bdf8 @prg+13d66 who:sd:  STATIC-DATA PR5C       TBL
+   LE $fdf8 @prg+a6e4 who:sd:  STATIC-DATA TBL-A6C0    R-
+cold e4c1
+   LE $a4c1 @prg+e4ac who:—
+cold e754
+   LE $a754 @prg+1262b who:span:entities.js
+   LE $a754 @prg+1264e who:span:entities.js
+   LE $a754 @prg+12699 who:span:entities.js
+   LE $a754 @prg+126b5 who:span:entities.js
+   LE $a754 @prg+126bd who:span:entities.js
+   LE $a754 @prg+126d2 who:span:entities.js
+   LE $a754 @prg+126e9 who:span:entities.js
+   LE $c754 @prg+3c7e who:—
+cold f2b1
+   BE $92b1 @prg+2ac who:dead:  STATIC-DATA R3-028C R3-POI
+   LE $92b1 @prg+9270 who:span:statesvc.js
+   LE $92b1 @prg+c2b3 who:—
+   BE $92b1 @prg+c2b4 who:—
+   BE $b2b1 @prg+41c who:—
+   LE $b2b1 @prg+3c92 who:sd:  STATIC-DATA TBL-3C8F     T
+   LE $b2b1 @prg+3caa who:—
+   LE $b2b1 @prg+4b55 who:dead:  DEADCODE-DROP DEADBANK-B2
+   LE $b2b1 @prg+4c61 who:sd:  STATIC-DATA R2-PERIODIC-4C
+   LE $b2b1 @prg+4c8d who:dead:  DEADCODE-DROP DEADBANK-B2
+   LE $b2b1 @prg+4f4c who:dead:  DEADCODE-DROP DEADBANK-B2
+   LE $b2b1 @prg+6bb5 who:dead:  DEADCODE-DROP DEADBANK-B3
+   LE $b2b1 @prg+6bbb who:sd:  STATIC-DATA TBL-6BBA    TB
+   LE $b2b1 @prg+6bca who:dead:  DEADCODE-DROP DEADBANK-B3
+   LE $b2b1 @prg+6bd2 who:sd:  STATIC-DATA TBL-6BCC     T
+   LE $b2b1 @prg+70c8 who:dead:  DEADCODE-DROP DEADBANK-B3
+   LE $b2b1 @prg+70e2 who:dead:  DEADCODE-DROP DEADBANK-B3
+   LE $b2b1 @prg+7768 who:dead:  DEADCODE-DROP DEADBANK-B3
+   LE $b2b1 @prg+7773 who:dead:  DEADCODE-DROP DEADBANK-B3
+   LE $b2b1 @prg+7eb3 who:dead:  DEADCODE-DROP DEADBANK-B3
+   LE $b2b1 @prg+e2c0 who:—
+   LE $b2b1 @prg+e398 who:—
+   LE $b2b1 @prg+e3d7 who:—
+   LE $b2b1 @prg+e468 who:—
+   LE $b2b1 @prg+e662 who:dead:  STATIC-DATA R4-0E61D R4-JA
+   LE $b2b1 @prg+e842 who:sd:  STATIC-DATA LA841      R3-
+   LE $b2b1 @prg+f8f4 who:—
+   LE $b2b1 @prg+f927 who:—
+   LE $b2b1 @prg+f954 who:—
+   BE $b2b1 @prg+1b57b who:span:scenemode.js
+   BE $d2b1 @prg+1ca98 who:—
+   LE $f2b1 @prg+e185 who:dead:  STATIC-DATA R4-0E100 R4-JA
+   LE $f2b1 @prg+e253 who:dead:  STATIC-DATA R4-0E100 R4-JA
+   LE $f2b1 @prg+e28b who:—
+   LE $f2b1 @prg+e309 who:—
+   LE $f2b1 @prg+e7d1 who:—
+cold f98a
+   LE $998a @prg+45 who:dead:  STATIC-DATA R3-001E R3-POI
+   BE $998a @prg+46 who:dead:  STATIC-DATA R3-001E R3-POI
+   LE $998a @prg+84f3 who:span:entities.js
+   LE $998a @prg+8fa7 who:span:statesvc.js
+   LE $998a @prg+9062 who:span:statesvc.js
+   LE $998a @prg+e538 who:—
+   BE $998a @prg+1a971 who:—
+   BE $b98a @prg+50 who:dead:  STATIC-DATA R3-001E R3-POI
+   BE $b98a @prg+a237 who:span:statesvc.js
+   LE $b98a @prg+b748 who:—
+   BE $b98a @prg+b749 who:—
+   LE $b98a @prg+b74a who:—
+   BE $b98a @prg+b74b who:—
+   LE $b98a @prg+b74c who:—
+   BE $b98a @prg+b74d who:—
+   LE $b98a @prg+b74e who:—
+   BE $d98a @prg+f006 who:—
+   BE $f98a @prg+8b15 who:span:statesvc.js
+   BE $f98a @prg+8b2c who:span:statesvc.js
+cold 184c0
+   LE $84c0 @prg+c4b0 who:—
+   LE $84c0 @prg+184a1 who:span:entities.js
+   LE $c4c0 @prg+1be4e who:—
+   LE $e4c0 @prg+1bf4e who:—
+   BE $e4c0 @prg+1d0d2 who:span:sprites.js
+cold 1878e
+   BE $878e @prg+4789 who:dead:  DEADCODE-DROP DEADBANK-B2
+   LE $878e @prg+478a who:dead:  DEADCODE-DROP DEADBANK-B2
+   LE $a78e @prg+411d who:dead:  DEADCODE-DROP DEADBANK-B2
+   LE $c78e @prg+cea7 who:sd:  STATIC-DATA TBL-CE85     T
+   BE $c78e @prg+cea8 who:sd:  STATIC-DATA TBL-CE85     T
+   LE $c78e @prg+fe5c who:sd:  STATIC-DATA LBE3C R4-JAM p
+   BE $c78e @prg+fe5d who:sd:  STATIC-DATA LBE3C R4-JAM p
+   BE $e78e @prg+10eaa who:—
+cold 187ff
+   BE $87ff @prg+10f5d who:sd:  STATIC-DATA TBL-8F53 R3-PO
+   BE $a7ff @prg+825 who:—
+   BE $a7ff @prg+ba4 who:—
+   BE $a7ff @prg+f1b who:—
+   BE $a7ff @prg+118b who:—
+   BE $a7ff @prg+11fc who:—
+   BE $a7ff @prg+1212 who:—
+   BE $a7ff @prg+1239 who:—
+   BE $a7ff @prg+198c who:sd:  STATIC-DATA FILL-9900    R
+   BE $a7ff @prg+1a17 who:—
+   BE $a7ff @prg+1a5b who:sd:  STATIC-DATA L9A4D R5-LOWEN
+   BE $a7ff @prg+1a71 who:sd:  STATIC-DATA L9A4D R5-LOWEN
+   BE $a7ff @prg+1af2 who:—
+   BE $a7ff @prg+1ba0 who:—
+   BE $a7ff @prg+1c1a who:—
+   BE $a7ff @prg+1c30 who:—
+   BE $a7ff @prg+1c98 who:—
+   BE $a7ff @prg+1d0e who:—
+   BE $a7ff @prg+3770 who:—
+   LE $a7ff @prg+11701 who:—
+   BE $a7ff @prg+16548 who:—
+   BE $a7ff @prg+1a730 who:sd:  STATIC-DATA TBL-1A6C0   TB
+   LE $a7ff @prg+1a731 who:sd:  STATIC-DATA TBL-1A6C0   TB
+   LE $c7ff @prg+e26 who:—
+   BE $c7ff @prg+e27 who:—
+   LE $c7ff @prg+e45 who:—
+   BE $c7ff @prg+e46 who:—
+   LE $c7ff @prg+12f1 who:—
+   BE $c7ff @prg+12f2 who:—
+   LE $c7ff @prg+1ac2 who:—
+   BE $c7ff @prg+1ac3 who:—
+   LE $c7ff @prg+217c who:—
+   BE $c7ff @prg+217d who:—
+   LE $c7ff @prg+2219 who:—
+   BE $c7ff @prg+221a who:—
+   LE $c7ff @prg+2238 who:—
+   BE $c7ff @prg+2239 who:—
+   LE $c7ff @prg+2694 who:—
+   BE $c7ff @prg+2695 who:—
+   LE $c7ff @prg+26b3 who:—
+   BE $c7ff @prg+26b4 who:—
+   LE $c7ff @prg+2749 who:—
+   BE $c7ff @prg+274a who:—
+   LE $c7ff @prg+294e who:—
+   BE $c7ff @prg+294f who:—
+   BE $c7ff @prg+2966 who:—
+   LE $c7ff @prg+296d who:—
+   BE $c7ff @prg+296e who:—
+   LE $c7ff @prg+31af who:—
+   BE $c7ff @prg+31b0 who:—
+   BE $c7ff @prg+34b2 who:—
+   LE $c7ff @prg+34b9 who:—
+   BE $c7ff @prg+34ba who:—
+   LE $c7ff @prg+3a60 who:—
+   BE $c7ff @prg+3a61 who:—
+   LE $c7ff @prg+3c6e who:—
+   BE $c7ff @prg+3c6f who:—
+   LE $c7ff @prg+3df4 who:—
+   BE $c7ff @prg+3df5 who:—
+   LE $c7ff @prg+3f25 who:—
+   BE $c7ff @prg+3f26 who:—
+   BE $c7ff @prg+14cb9 who:—
+   BE $c7ff @prg+14e17 who:—
+   BE $c7ff @prg+16101 who:—
+   BE $c7ff @prg+16489 who:—
+   BE $c7ff @prg+164ce who:—
+   BE $c7ff @prg+16551 who:—
+   BE $c7ff @prg+16620 who:—
+   BE $c7ff @prg+1675e who:dead:  STATIC-DATA REC-1675D REC
+   BE $c7ff @prg+1677b who:—
+   BE $c7ff @prg+1681b who:—
+   BE $c7ff @prg+16956 who:—
+   BE $c7ff @prg+16b8e who:—
+   BE $c7ff @prg+16bdc who:dead:  STATIC-DATA R4-16BD4 R4-JA
+   LE $e7ff @prg+a60f who:—
+   LE $e7ff @prg+10ea9 who:—
+   LE $e7ff @prg+11818 who:—
+   LE $e7ff @prg+11b9a who:—
+   LE $e7ff @prg+14ba5 who:—
+   LE $e7ff @prg+14bc2 who:—
+   LE $e7ff @prg+14bc9 who:—
+   LE $e7ff @prg+14bd0 who:—
+   LE $e7ff @prg+1aa6b who:—
+cold 19f35
+
+cold 1bf39
+   BE $ff39 @prg+5d1 who:sd:  STATIC-DATA TBL-05C5    R5
+   BE $ff39 @prg+604 who:dead:  STATIC-DATA R4-05E5 R4-JAM
+   BE $ff39 @prg+63e who:dead:  STATIC-DATA R4-05E5 R4-JAM
+   BE $ff39 @prg+698 who:dead:  STATIC-DATA R4-05E5 R4-JAM
+   BE $ff39 @prg+12a9 who:—
+   BE $ff39 @prg+1d28 who:—
+   BE $ff39 @prg+2af2 who:—
+   BE $ff39 @prg+2c6a who:—
+   BE $ff39 @prg+2ca9 who:—
+   BE $ff39 @prg+2cf9 who:—
+   BE $ff39 @prg+2d80 who:—
+   BE $ff39 @prg+2e72 who:—
+   BE $ff39 @prg+3edf who:—
