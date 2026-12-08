@@ -2364,3 +2364,14 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 新教训：JMPI/JMP 桩槽地址必须偶址且按 phys 窗映射取向量；兄弟分支后向跳要先跨 bank 全区间扫再下结论。
 - 未拍榜余 233/919。下批候选（b210_pick 顺延）：stream_fetch_7ac_8479、prop_anchor_setup_bec7（巨员 doc764 慎排）、
   player_slot_gate_clamp_a060、stage3_alt_aadc。
+
+## 2026-12-08 b239：未拍榜十员对拍（勘 4/全符 6；未拍榜余 223/919）
+- 勘 4：stage3_alt_aadc（LDA#$80 后 BNE@$AAEF 恒取 quirk 漏记）；player_slot_gate_read_a056
+  （JSR×17 误计→16，$834A JMPI 表槽假阳性，PRG 全库扫 20 56 A0 共 17 站字确；头注同步修）；
+  stream_fetch_7a4_relay_83bb（『$827F-$8292 未证』过时，$8283-$8286=typepos_jsr_stub_8283）；
+  script_cmd_dispatch_8f18（低表 0-$1C→0-$1D 共 30 对，op1C/1D 与高表 $80/$81 同槽；$1E→$00A2 首出表；
+  伪返回 $8F/$6B RTS+1→$8F6C 印证）。
+- 全符 6：stream_fetch_7ac_8479；player_slot_gate_clamp_a060；recordbuf_drain_f480；
+  script_clear_ctr_8399；ppu_display_off_feb8（25 站）；timer_stage3_aabf。
+- 新教训：JMP 落点族旧注要按当前已证表重验覆盖；表槽/JSR 假阳性用全库字节扫复核计数。
+- 未拍榜余 223/919。下批候选（b210_pick 顺延）：pose7_refresh2_88ff、timer_stage4_aafa 等，见 pick 顺位。
