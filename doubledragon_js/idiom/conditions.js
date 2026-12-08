@@ -40,7 +40,10 @@ const cond_override_delta_sign = {
   name: "cond_override_delta_sign",
   entryPhys: 0x1089f,
   spans: [[0x1089f, 0x108e4]],
-  doc: "$88CE 私有覆写(仅低字节)后 Δ=操作数对−$29:$2A；零差 C=0；$1F bit0 奇偶选极性（同 $87F9）。"
+  doc: "$88CE 私有覆写（$0361,x&$7F==8 且 $1F==3 时仅低字节 $03AD←$037A）后 Δ=$03AD:$03AE−$29:$2A "
+      + "→$03B1:$03B2；零差 C=0；否则按 $1F bit0 奇偶定极性（偶：负→C=1；奇：负→C=0）。入口="
+      + "JSR phys$10799 + JMP phys$1488c。b210 逐句对拍全符：『$88CE 私有』经全 PRG 扫描证实"
+      + "（JSR $88CE 仅 $889F 一站）。"
 };
 
 // $8958：双字节比较。$D0,x:$D0,x+1 减 ($2B),y:($2B),y+1——低字节先减、

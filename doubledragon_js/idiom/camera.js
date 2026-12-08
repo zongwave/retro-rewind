@@ -57,7 +57,9 @@ const pop_rts_dea5 = {
   name: "pop_rts_dea5",
   entryPhys: 0x1dea5,
   spans: [[0x1dea5, 0x1dea7]],
-  doc: "PLA RTS——$DE34 相机误差收敛共享早退尾。",
+  doc: "PLA+RTS——已证 cam_follow_delta_de34 的共享早退尾（弹掉 $DE47 PHP 压入的标志字节后 RTS 回原 "
+      + "调用者）。入口全在该 span 内：BEQ@$DE73、BPL@$DE7A、JMP@$DE91（全 PRG 无 JSR 站点）。"
+      + "b210 逐句对拍全符（PHP 配对已核）。",
 };
 
 // —— 第二十九批（2026-12-02）：bank7 $C160/$C3D0 视口基准差对（$C14E 帧服务 JSR 正主） ——

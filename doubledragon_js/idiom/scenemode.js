@@ -217,14 +217,19 @@ const rts_a0ce = {
   spans: [[0x0a0ce, 0x0a0d7]],
   doc: "RTS（尾 8 字节 #$02/#$90 垫出 span）。入口=等值表 #$21 缺省 + 已证 $A0D7 BNE。",
 };
-// $A0D7：$0435 门（==0 → $A1F9，五带零执行）+ 模式 #$06 循环门 + JSR $A20F。
-// 体与 bank4 已证 main_slot_scan_a1d3 段逐字节同构。
+// $A0D7：入口=前邻 $A0CB 的 JMP（$A0CB 落在数据/尾区）。$0435==0 → JMP $A1F9（五带零执行）；
+// $0422!=6 → BNE $A0CE（入口前 3 字节的共享 RTS，热路径）。==6 才出 span 落 $A0E8：JSR 已证
+// $A20F，BCS 同样回 $A0CE RTS；进位清才落 $A0ED（$29:$2A=#$a15f 挂流，续 $D1 判定）。
+// b210 勘：旧注『BCS $A0ED』目标错（实 BCS $A0CE；$A0ED 是 C=0 落穿路）；『与 bank4 已证
+// main_slot_scan_a1d3 逐字节同构』证伪——本 17 字节乃至 6/8/10/12 字节前缀全 PRG 仅此一现。
 const scenestream_modegate_a0d7 = {
   name: "scenestream_modegate_a0d7",
   entryPhys: 0x0a0d7,
   spans: [[0x0a0d7, 0x0a0e8]],
-  doc: "$0435==0→JMP $A1F9(零执行)；$0422!=6→RTS(热路径)；JSR $A20F，BCS $A0ED" +
-       "(零执行)。bank4 孪生=已证 main_slot_scan_a1d3。",
+  doc: "$0435==0→JMP $A1F9（零执行）；$0422!=6→BNE $A0CE（入口前 3 字节的共享 RTS，热路径）；==6 出 "
+      + "span 落 $A0E8 JSR 已证 $A20F，BCS 仍回 $A0CE RTS，C=0 才落 $A0ED 挂流 $29:$2A=#$a15f。"
+      + "入口=$A0CB 的 JMP。b210 勘：BCS 目标旧注作 $A0ED 不实；『bank4 孪生 main_slot_scan_a1d3 "
+      + "逐字节同构』全 PRG 无孪生=幻影。",
 };
 
 // —— 第九十六批（2026-12-04）：bank11 场景模式服务体（scene_svc_gate 六门的 mode

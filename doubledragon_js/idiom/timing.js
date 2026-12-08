@@ -55,7 +55,8 @@ const wait_frame_ge1_ret = {
   name: "wait_frame_ge1_ret",
   entryPhys: 0x1fb95,
   spans: [[0x1fb95, 0x1fb9c]],
-  doc: "子程：自旋等待 zp_frame_ctr($F1)>=1 后 RTS。",
+  doc: "子程：自旋 zp_frame_ctr($F1)>=1 后 RTS（LDA $F1/CMP #1/BCC 自环/RTS@$FB9B，全在 span 内）。"
+      + "入口=前邻 $FB91（LDA #0/STA $F1）落穿；全 PRG 扫 JSR/JMP $FB95 均 0 站。b210 逐句对拍全符。",
 };
 
 // 校准长延时（$FE6D，JSR 调用点 ≥5 处）：外层 Y 圈 × 内层 X 圈忙等，
@@ -102,14 +103,18 @@ const main_frame_loop_ed88 = {
 };
 
 // —— 第二十九批（2026-12-02）：$EEE4 手柄 Up 位翻转服务（主帧环邻居） ——
-// $EEE4：JSR $FD8B；$E0 mask #$10（Up）为 0 → BEQ 直达 $EF07 RTS；$063F BMI→Y=#$FF
-// 否则 Y=0；$35 EOR #$80，结果正 → BPL 跳 $EF03；负则 LDA #$FD JSR $FC20；
-// $EF03 TYA JSR $FC20；RTS。出口仅 $EF09 起界外（本 span 无出界支路，BEQ 落 $EF07 界内）。
+// $EEE4：JSR 已证 $FD8B；$E0 的 Up 位(bit4)=0 → BEQ 直达 $EF07 RTS；$063F 非负 → BPL 亦直达
+// $EF07 RTS。过双门后 Y=#$FF；$35 就地 EOR #$80：结果非负 → BPL 跳 $EF03 发 Y(=#$FF)；
+// 结果为负 → 先 LDA #$FD JSR 已证 $FC20，再 LDY #$39，$EF03 TYA+JSR $FC20 发第二字节；
+// $EF07 RTS（span 内）。b210 勘：旧注『$063F BMI→Y=#$FF 否则 Y=0』不实——非负即出，Y=0 支
+// 不存在；发射值只有 #$FF（未翻负）与 #$FD+#$39（翻负）两组。
 const pad_up_flip_eee4 = {
   name: "pad_up_flip_eee4",
   entryPhys: 0x1eee4,
   spans: [[0x1eee4, 0x1ef08]],
-  doc: "JSR $FD8B；Up($E0 bit4) 置位时 $35 翻 bit7，负则发 #$FD/否则发 Y(0/$FF) 经 $FC20；Up 未置直接 RTS。",
+  doc: "JSR 已证 $FD8B；Up($e0 bit4) 未置→直接 RTS；$063f 非负→也直接 RTS。双门过后 $35 就地翻 bit7："
+      + "翻后为负→先经 JSR 已证 $FC20 发 #$FD，再发 #$39（Y=#$39）；翻后非负→发 #$FF（Y=#$FF）。"
+      + "b210 勘：旧注『$063F BMI→Y=#$FF 否则 Y=0』失实——非负即 RTS，Y 只取 #$FF/#$39，无 0 发射。",
 };
 
 // —— 第三十四批（2026-12-02）：bank6 $A530 帧服务·$0480-$0484 定时锁存 ——
