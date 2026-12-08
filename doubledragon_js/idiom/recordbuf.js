@@ -48,7 +48,8 @@ const record_abort_rts_e2e5 = {
   name: "record_abort_rts_e2e5",
   entryPhys: 0x1e2e5,
   spans: [[0x1e2e5, 0x1e2e6]],
-  doc: "写手共用早退尾：JMP 至此直接 RTS（回原调用者，非写手内部）。",
+  doc: "写手共用早退尾：$1E2E5=RTS 字节确。入口=JMP 恰 2 站 $E256（已证 record_write_stage_e247，b214）"
+      + "/$E2A5（已证 record_write_tileset_e296，b213）——两段写手共用字节实；无 JSR 站，回原调用者。b216 全符。",
 };
 
 // $E2E6：记录缓冲空间检查。A→$19 为请求字节数；空间=$05BB-$05BC：

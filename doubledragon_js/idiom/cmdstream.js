@@ -165,7 +165,9 @@ const cc_pair_rts_a274 = {
   name: "cc_pair_rts_a274",
   entryPhys: 0x12274,
   spans: [[0x12274, 0x12278]],
-  doc: "CLC RTS；span 另含 $A276 SEC RTS（$A272 BEQ 直落点，不经本入口）。",
+  doc: "CLC RTS；span 另含 $A276 SEC RTS。入口=已证 slot_sign_pack_a22d 正文 $A272 BEQ 未取落穿（BEQ "
+      + "取支直落 $A276 不经本入口，字节 f0 02 确）；全 PRG 分支/JSR/JMP 复扫仅此一进——$A276 另有 "
+      + "bank3 phys$0c154 处 76 A2 字节对向量候选（机层观察项）。b216 全符。",
 };
 
 // —— 第二十九批（2026-12-02）：$B2D0 制式门续段（上批三向出口闭合） ——

@@ -928,7 +928,8 @@ const clamp_camera_y_minus90 = {
   name: "clamp_camera_y_minus90",
   entryPhys: 0x1db14,
   spans: [[0x1db14, 0x1db2a]],
-  doc: "$2B:$2C−=$90；负落 $DB23 清零尾，非负 $DB29 RTS。",
+  doc: "$2B:$2C−=$90；负落 $DB23 清零尾，非负 $DB29 RTS（$1DB29=RTS 字节确，两路共用该尾）。入口="
+      + "JSR 恰 1 站 phys$1dab4（已证 y_off_plus90_vs_camera 正文——与 b215 相机 x 钳位员对称）。b216 全符。",
 };
 const clamp_camera_y_minus50 = {
   name: "clamp_camera_y_minus50",
@@ -1018,12 +1019,16 @@ const fixed_point_mul_dispatch = {
   doc: "极坐标分解：$030F,y 角查 $9EEF 正弦表(sin/cos+bit6 对调)×$0316,y 距双路 8 轮定点乘→$2B:$2C/$2F:$30，按 ($030F>>4)&$0E 走 $9EE7 四臂派发符号合成尾。",
 };
 // $9ECB/$9ED2/$9ED9/$9EE0：$9F30/$9F4A/$9F64/$9F7E 四组合成对调用尾
-// （$9Fxx 变换件的两两组合入口）。
+// （$9Fxx 变换件的两两组合入口）。b216 四 stub 正文逐字节确：ab=9F30+9F4A、ad=9F30+9F7E、
+// cd=9F64+9F7E、cb=9F64+9F4A；向量表 $9EE7-$9EEE 四表项 lo/hi 字节自证（已证 rts_land_9ee6
+// 之 $9EE6 RTS 恰在表前收口）。
 const xf_pair_ab = {
   name: "xf_pair_ab",
   entryPhys: 0x09ecb,
   spans: [[0x09ecb, 0x09ed2]],
-  doc: "JSR $9F30 + JSR $9F4A 组合 RTS。",
+  doc: "JSR $9F30 + JSR $9F4A 组合 RTS（$9ED1=RTS 字节确）。全 PRG 无 JSR/JMP/分支静态入口：向量表 "
+      + "$9EE7-$9EEE 四表项【$9ECB/$9ED2/$9ED9/$9EE0】字节确，本员=表项 0，消费机制机层观察项；"
+      + "$9ED9/$9EE0 双 JSR $9F64 站与 b213/b215 互证。b216 全符。",
 };
 const xf_pair_ac = {
   name: "xf_pair_ac",
@@ -1212,13 +1217,15 @@ const slot_match_advance_896a = {
   spans: [[0x1896a, 0x18974]],
   doc: "JSR $8990 匹配则 JSR $89A1 推进；统一 CLC RTS。入口为已证 $8958 的 BCC 跳入。",
 };
-// $A318（bank2）：单指令 RTS——七槽扫描链汇聚落点（已证 $A310 尾 BCS 出口等），
-// 与 pop_rts_dea5 同制式。
+// $A318（bank2）：单指令 RTS——七槽扫描链汇聚落点。b216：全 PRG 静态进入=BCS@$A313 唯一站
+// （已证 slot7_loop_tail_a310 尾，旧注『等』衍——分支复扫仅此一支）；bank5 数据表 phys$1630c/
+// phys$16fe2 两处 18 A3 字节对向量候选（机层观察项）；与 pop_rts_dea5 同制式。
 const slot7_exit_rts_a318 = {
   name: "slot7_exit_rts_a318",
   entryPhys: 0x0a318,
   spans: [[0x0a318, 0x0a319]],
-  doc: "RTS——bank2 七槽扫描链的早退汇聚落点（$A310 已证尾 BCS 出口）。",
+  doc: "RTS——bank2 七槽扫描链的早退汇聚落点。入口=已证 slot7_loop_tail_a310 尾 BCS@$A313 唯一站，"
+      + "全 PRG 无其他静态进入（b216 勘注『等』衍）；$0A318=RTS 字节确。b216 全符。",
 };
 
 // —— 第三十五批（2026-12-02）：bank4 $84C9 RTS 落点 + bank5 $82A9 记录镜像写入 ——
@@ -1396,12 +1403,15 @@ const clc_rts_8556 = {
   spans: [[0x10556, 0x10558]],
   doc: "CLC RTS——$8507 派发门未命中尾。",
 };
-// $8270：CPX #$04 双分支跳板：≥4→$829B；<4→$82AA（无落穿）。
+// $8270：CPX #$04 双分支跳板：≥4→$829B；<4→$82A9（无落穿）。b216 勘：旧注 $82AA 一字之误，
+// 字节 90 33 @$8274 目标 $8276+$33=$82A9。入口=BCC 恰 1 站 $826B（已证 player_stream_fetch 正文
+// CMP #$C0 后段，全 PRG 唯一静态进入）。
 const slot_x_bounds_gate_8270 = {
   name: "slot_x_bounds_gate_8270",
   entryPhys: 0x14270,
   spans: [[0x14270, 0x14276]],
-  doc: "CPX #4：CS→$829B、CC→$82AA 双分支跳板。",
+  doc: "CPX #4：CS→$829B、CC→$82A9 双分支跳板（b216 勘：旧注 $82AA 一字之误，字节 90 33 确）。入口="
+      + "BCC 恰 1 站 $826B（已证 player_stream_fetch 正文，全 PRG 无其他静态进入）。b216 勘。",
 };
 
 // —— 第二十六批（2026-12-02）：bank6 $82F5-$842B/$86DF-$8738 槽定位移动家族
@@ -2004,12 +2014,14 @@ const slot_record_copy_9ff5 = {
   doc: "$0092/$009B,y ← $92/$9B,x；$00AD:$00B6,y ← $AD:$B6,x + $2A；" +
        "$030F,y ← ($63,x<0 ? #$40 : #$C0)；$0359,y ← $0359,x；RTS。",
 };
-// $A026：槽位停用重置（bank2 最大扇入点：JSR 约 40 站点）。
+// $A026：槽位停用重置（全 PRG 最大扇入点：JSR 恰 110 站且全在 bank2，b216 全库扫描勘旧注
+// 『约 40』低计）。
 const slot_reset_deactivate_a026 = {
   name: "slot_reset_deactivate_a026",
   entryPhys: 0x0a026,
   spans: [[0x0a026, 0x0a03e]],
-  doc: "$43,x |= #$80；$55/$5C,x=0；$031D/$0335,x=0；$032D,x=#$FF（槽停用重置）。",
+  doc: "$43,x |= #$80；$55/$5C,x=0；$031D/$0335,x=0；$032D,x=#$FF（槽停用重置，正文全字节确，$A03D=RTS）。"
+      + "入口=JSR 恰 110 站全在 bank2（b216 全库扫描，旧注约 40 低计）。b216 勘。",
 };
 // $A03E：按 $030F,x 象限镜像写 $63,x bit7。
 const slot_dir_from_shadow_a03e = {
