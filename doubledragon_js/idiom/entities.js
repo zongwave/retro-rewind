@@ -2949,7 +2949,8 @@ const apuirqack_setbit6_8480 = {
   name: "apuirqack_setbit6_8480",
   entryPhys: 0x14480,
   spans: [[0x14480, 0x1448e]],
-  doc: "LDA #$00 STA $4015（APU 中断应答）；$07FE |= #$40。冷槽。",
+  doc: "LDA #$00 STA $4015（APU 中断应答）；$07FE |= #$40。冷槽。 "
+      + "体逐字节合、跳表槽位/BMI 汇点复核字确。b252 全符。",
 };
 const objptr_wide8_set04_848e = {
   name: "objptr_wide8_set04_848e",
@@ -3558,53 +3559,60 @@ const behav_jmpi_dispatch_a83e = {
   spans: [[0x1283e, 0x12851]],
   doc: "行为向量派发(入口=已证 gate11_ladder_dispatch_a92f $A935 尾 JMP $A83E，其 '$A83E 未证透明'注记由此"
       + "闭合；带内冷)：Y=($6C,x&$7F)<<1 查 7 项跳表 $A851→JMPI ($29/$2A)。向量 $A85F/$A868/$A8E0/$A886/"
-      + "$A886(重复)/$AFEF(bank4 $B000 窗未证区注记)/$A8FB。",
+      + "$A886(重复)/$AFEF(bank4 $B000 窗未证区注记)/$A8FB。 "
+      + "体逐字节合、跳表槽位/BMI 汇点复核字确。b252 全符。",
 };
 const engage_gate_probe_a85f = {
   name: "engage_gate_probe_a85f",
   entryPhys: 0x1285f,
   spans: [[0x1285f, 0x12868]],
   doc: "接战门探针(TB851 vec0；带内冷)：JSR 已证 engage_state_net_b716(批54'未证缝区 JSR $A85F'由此闭合)——"
-      + "SEC→直接 RTS；CLC→JSR 已证 flip_toggle_b21a($B223) RTS。",
+      + "SEC→直接 RTS；CLC→JSR 已证 flip_toggle_b21a($B223) RTS。 "
+      + "体逐字节合、跳表槽位/BMI 汇点复核字确。b252 全符。",
 };
 const state80_pair_net_a868 = {
   name: "state80_pair_net_a868",
   entryPhys: 0x12868,
   spans: [[0x12868, 0x12886]],
-  doc: "bit7 置位+翻转网装载(TB851 vec1/3/4；带内冷)：$6C,x 负→JMP state_clear_a926；否则 |=#$80；"
-      + "$046C,x 正→JSR 已证 flip_setter_net_b23c($B23C)、负→JSR 同网($B230)；尾 $45,X=#$0C RTS。",
+  doc: "bit7 置位+翻转网装载(TB851 表 idx1——勘：旧注 vec1/3/4 误，idx3/4 重复槽为 $A886，vec 序见 "
+      + "behav_jmpi_dispatch_a83e 注记·本批字确)：$6C,x 负→BMI@$A883 转 JMP state_clear_a926；否则 |=#$80；"
+      + "$046C,x 正(BPL@$A873 取)→JSR $B230，负(落穿)→JSR 已证 flip_setter_net_b23c($B23C)+JMP 共享尾 $A87E"
+      + "(勘：旧注两站支向倒置——支向倒置 pattern 第三例)。尾 $45,X=#$0C RTS。体逐字节合。b252 勘。"
 };
 const pair_measure_behav_a886 = {
   name: "pair_measure_behav_a886",
   entryPhys: 0x12886,
   spans: [[0x12886, 0x128e0]],
-  doc: "配对测距行为装载(TB851 vec2；带内冷)：$6C,x 负→续段 $A8A7；|=#$80；Y=($6C,x&$7F==3)；"
-      + "JSR 已证 pair_measure_setup_b54a(批54'未证缝区 JSR $A897'由此闭合)+JSR 已证 "
-      + "behav_typestream_load_b126；$45,X==$4A→JSR 已证 engage_state_net_b716(批54 缝区注记 $A8A3 同款"
-      + "闭合——此路 $A8A3 站点) RTS。续段 $A8A7：$45,X&$7F==0→$6C,x=0 RTS；==$02→$0373,x 负→"
-      + "JSR flip_toggle_b21a($B223)+$0460,x=0、$0458,x<$1C→$45,X=#$4A；==$4A→$0373,x 负∨$0458,x>=$28→"
-      + "JSR $B223+$0460,x=0；RTS。",
+  doc: "配对测距行为装载(TB851 表 idx3/4 重复槽——勘：旧注 vec2 误，vec2=$A8E0；带内冷)：$6C,x 负→续段 $A8A7；"
+      + "|=#$80；LDY#0，$6C,x&$7F==$3 则跳 INY(勘：Y=($6C,x&$7F!=3)，旧注极性反)；JSR 已证 pair_measure_setup_b54a"
+      + "(批54『未证缝区 JSR $A897』由此闭合)+JSR 已证 behav_typestream_load_b126；$45,X==$4A→JSR 已证 "
+      + "engage_state_net_b716($A8A3 站点) RTS。续段 $A8A7：$45,X&$7F==0→$6C,x=0 RTS；==$02→$0373,x 负→JSR "
+      + "flip_toggle_b21a($B223)+$0460,x=0、$0458,x<$1C→$45,X=#$4A；==$4A→$0373,x 负∨$0458,x>=$28→JSR $B223+"
+      + "$0460,x=0；RTS。余段逐字节合。b252 勘。"
 };
 const state80_pair_net_alt_a8e0 = {
   name: "state80_pair_net_alt_a8e0",
   entryPhys: 0x128e0,
   spans: [[0x128e0, 0x128fb]],
-  doc: "bit7 置位+翻转网装载变体(TB851 vec3 位序=表第3项；带内冷)：$6C,x 负→JMP state_clear_a926；"
-      + "|=#$80；$046C,x 正→JSR 已证 flip_setter_net_b23c($B254)、负→JSR 同网($B248)；尾 $45,X=#$0B RTS。",
+  doc: "bit7 置位+翻转网装载变体(TB851 表 idx2——勘：旧注 vec3 与 a83e vec 序冲突，idx3/4 实为 $A886；带内冷)："
+      + "$6C,x 负→BMI@$A8E2 直达 state_clear_a926(勘：非 JMP 二跳，state_clear 入口注记 bmi 汇方确)；|=#$80；"
+      + "$046C,x 正→JSR 同网($B254)、负→JSR 已证 flip_setter_net_b23c($B248)；尾 $45,X=#$0B RTS。体逐字节合。b252 勘。"
 };
 const class_gate_set45_a8fb = {
   name: "class_gate_set45_a8fb",
   entryPhys: 0x128fb,
   spans: [[0x128fb, 0x12926]],
-  doc: "bit7 置位+朝向/型号装载(TB851 vec6；带内冷)：$6C,x 负→JMP state_clear_a926；|=#$80；"
-      + "$046C,x&1→$0311,X=#$80 否则 #0；$045A,x<#$18→$45,X=#7 否则 #8；RTS。",
+  doc: "bit7 置位+朝向/型号装载(TB851 vec6；带内冷)：$6C,x 负→BMI@$A8FD 直达 state_clear_a926(勘：非 JMP 二跳)；"
+      + "|=#$80；$046C,x&1→$0311,X=#$80 否则 #0；$045A,x<#$18→$45,X=#7 否则 #8(尾 LDA#$08 后 BNE 恒取共 STA 点)；"
+      + "RTS。余体逐字节合。b252 勘。"
 };
 const state_clear_a926 = {
   name: "state_clear_a926",
   entryPhys: 0x12926,
   spans: [[0x12926, 0x1292f]],
   doc: "行为态清除尾(入口=state80_pair_net_a868/$A883、state80_pair_net_alt_a8e0/$A8E2、"
-      + "class_gate_set45_a8fb/$A8FD 三处 bmi 汇；带内冷)：$4C,x 负→RTS；否则 $6C,x=#0 RTS。",
+      + "class_gate_set45_a8fb/$A8FD 三处 bmi 汇；带内冷)：$4C,x 负→RTS；否则 $6C,x=#0 RTS。 "
+      + "体逐字节合、跳表槽位/BMI 汇点复核字确。b252 全符。",
 };
 
 // —— 第六十六批（2026-12-03）：bank6 log$92F7-$98E3(phys$192f7-0x198e4)
