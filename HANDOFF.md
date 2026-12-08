@@ -2241,3 +2241,13 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 全符 4：spawn_exit_restore_816c；stream_advance_tail_b139；slot_pre_state1_8164；pair_mode_select_98b6。
 - 未拍榜余 343/919。本会话累计 b191-b227 卅七批 335 员次、勘 162 处。
   下批候选（b210_pick 顺延）：pose7scale_a_87bf（doc394）及顺位。
+## 2026-12-08 b228：未拍榜十员对拍（姿态7装载A/型号门主表vec6/记录清零/相机限幅/flag20复位/臂3/wrap bank5/anim6计时/位减门/态40门）
+- 勘 5（详见 amend 后 commit）：behave6 头 ORA#$80 STA $6C,x 自锁漏记；cam clamp 反值实存 $FD/$FF（头注错置
+  $FC/$FE）；slot_flag20 直写非或置/清 bit1 非他窗/『静态无 JSR』不实（JSR 恰 1 站 $809A）；far_wrap 落穿非
+  JMP 派发；pos_sub 非负腿插 pair92_sub_83d4 头非 RTS＋入口补 $8371∈base_delta_8352。
+- **新工具事实（入账）**：主表 TBL-1297B（JMP($0029)，vec0..vec10 起 phys$1297E，vec6=$B0B5）与子表
+  TBL-12B49 配套；TBL-$80CA idx→偏移公式复算（表基+$2·idx，idx18@80EE/idx26@80FE 双验）。
+- 全符 5：pose7scale_a_87bf；spawn_record_clear_8179；motion_arm_diff_d4ac；anim6_timer_866b；
+  timer40_state_gate_822d（与 $8207 逐位同构唯差门位）。
+- 未拍榜余 333/919。本会话累计 b191-b228 卅八批 345 员次、勘 167 处。
+  下批候选（b210_pick 顺延）：stream_pair_select_8f05、char_tile_convert_f6d5、pair_stage_loader_ab3a 及顺位。
