@@ -1871,3 +1871,16 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 未拍榜余 ~688/919（假阳性在列）。下批候选：slot_motion_tick($14852)/bar_value_emit_scaled($A9A4)/
   record_space_check_e2e6($1E2E6)/cmd_emit_records_b($EA2E)/delay_calibrated($FE6D)/
   pair_table_ptr_gate($B3D8)/record_emit_header($ABFE)/pair_diff_triplet_b272($13272)。
+
+## 2026-12-08 b195-b196：未拍榜两批（remote=ec98006）
+- b195(ce13b69) 八员勘 4：slot_motion_tick 漏在场门 $0730,x bit4；pair_table_ptr_gate
+  指针/数据对记反+定槽寻址（病灶五现）；bar_value_emit_scaled "24 位值"失实（发
+  标记 #$FD/#$FE 非数值）；pair_diff_triplet_b272 高字节实名 $9D/$B8/$82 系+$19 早退门。
+- b196(ec98006) 六员勘 3：delay_x_dex 烧满 X 轮非 x-1 + "调用点 LDX #$0C"不实（xrefs
+  零静态调用点，入口动态 Uncertainty 注记）；scroll_commit_d96d $2005 连写序 $0662 先；
+  slot_scroll_tick_8020 $D0/$D1 快照压弹序（D1 先压/D0 先弹）。
+- 新病灶亚型：①发射"标记还是数值"记错（b195）；②凭空记一个静态调用点（b196，
+  审计时调用点声明一律 xrefs 复核）。
+- 未拍榜余 ~679/919（假阳性在列，头部热度区已清）。下批候选：main_slot_scan_a1d3/
+  slot_script_tick_80c7/slot_animator_jmpi_80ad/pace_gate_abb0/slot_timer_flag_820b/
+  oam_shadow_merge($FD8B)/pair_center_dispatch_a278/cam_view_bounds_clamp_dd8d。
