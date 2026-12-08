@@ -65,12 +65,15 @@ const bar_gate_t23_y20 = {
   spans: [[0x0a8ba, 0x0a8cf]],
   doc: "亮段 Y=#$20 门控（表项 1）：bit1 或 $E6 在 [$08,$D0) 窗口之外 → 发射；窗口内 INC $0485 跳过（b179 勘正旧注方向反）。",
 };
-// $A8CF：置指针 $29:$2A=#$A8F1 或（$0034 为负时）#$A911，JSR $AC83 拷 32 字节。
+// $A8CF：JSR 已证 $ABFE 发记录头 → $29:$2A=#$A8F1（$0034 为负改 #$A911）→ JSR 已证 $AC83 拷 32
+// 字节 → **STX $05BC** + **INC $0485**（b211 勘：同 $A9F3，这两笔旧注与 doc 全漏）。入口=JMP $AB8E。
 const bar_emit_t23_y20 = {
   name: "bar_emit_t23_y20",
   entryPhys: 0x0a8cf,
   spans: [[0x0a8cf, 0x0a8f1]],
-  doc: "发记录头后 $0034≥0→$29:$2A=#$A8F1、bit7=1→#$A911（BPL 跳改写支），JSR $AC83 拷 32 字节。",
+  doc: "JSR 已证 $ABFE 发记录头后 $0034 非负→$29:$2A=#$A8F1、bit7=1（负）→#$A911（BPL 跳改写支）；"
+      + "JSR 已证 $AC83 拷 32 字节；尾 STX $05BC + INC $0485。b210/b211 型漏记已补：这两笔尾效应"
+      + "旧注与旧 doc 均未记。",
 };
 // $A931：门控段 Y=#$40（表项 2）：bit2 或 $E6<$10 或 $E6>=$D8 发射。
 const bar_gate_t23_y40 = {
@@ -105,12 +108,15 @@ const bar_gate_t23_y60 = {
   spans: [[0x0a9df, 0x0a9f3]],
   doc: "亮段 Y=#$60 门控（表项 3）：bit1 或 $E6 出 [$18,$E0) 窗口 → 发射；窗内跳过（b179 勘正位名+方向）。",
 };
-// $A9F3：置 $29:$2A=#$AA15（#$AA 高）后经 $AC83 拷 32 字节。
+// $A9F3：JSR 已证 $ABFE 发记录头 → 置 $29:$2A=#$AA15（$0034 为负改 #$AA35）→ JSR 已证 $AC83
+// 拷 32 字节 → **STX $05BC** + **INC $0485**（b211 勘：这两笔尾效应旧注与 doc 全漏）。入口=JMP $ABC4。
 const bar_emit_t23_y60 = {
   name: "bar_emit_t23_y60",
   entryPhys: 0x0a9f3,
   spans: [[0x0a9f3, 0x0aa15]],
-  doc: "发记录头后 $29:$2A=#$AA15，$0034 bit7=1 改 #$AA35（BPL 跳改写支；旧注 ≥0 方向反），JSR $AC83 拷 32 字节。",
+  doc: "JSR 已证 $ABFE 发记录头后 $29:$2A=#$AA15；$0034 bit7=1（负）改 #$AA35（BPL 跳改写支；旧注 ≥0 "
+      + "方向反）；JSR 已证 $AC83 拷 32 字节；尾 STX $05BC（收拷贝器终态 X）+ INC $0485（HUD 步"
+      + "计数，与已证 hud_step_dispatch/hud_build_kick 同计数器）。b211 勘：$05BC/$0485 两笔旧注漏记。",
 };
 // $AA55：门控段 Y=#$80（表项 4）：bit2 或 $E6 在 [$20,$E8) 之外发射。
 const bar_gate_t23_y80 = {

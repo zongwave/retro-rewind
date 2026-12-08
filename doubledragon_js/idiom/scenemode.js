@@ -16,13 +16,17 @@ const scene_gate_ba70 = {
   spans: [[0x1ba70, 0x1bb46]],
   doc: "压 X/Y；场景3门禁后正文：$0399 相位/$19 目标/$0653,x 四槽差值判定；BCS 落已证 $BB46 尾。",
 };
-// $BB46：PLA TAX PLA TAY RTS——bank6 场景路径共享恢复尾（$BA89 JMP $BB41
-// LDA #0 STA $0653,x 一路后的收束）。
+// $BB46：PLA TAX PLA TAY RTS——bank6 场景路径共享恢复尾。入口=前邻 $BB41 落穿（$BB41=
+// LDA #$00 + STA **$0399**，其本身由 $BA89 JMP 进入），另有 BCS@$BB3F、BEQ@$BB5E、JMP@$BBA1。
+// b211 勘：旧注把这一路写成『LDA #0 STA $0653,x』——$0653,x 清零环属隔壁 $BD80（xy_restore_bd8d
+// 的落穿前驱），两个恢复尾张冠李戴。
 const xy_restore_bb46 = {
   name: "xy_restore_bb46",
   entryPhys: 0x1bb46,
   spans: [[0x1bb46, 0x1bb4b]],
-  doc: "PLA TAX PLA TAY RTS——场景 X/Y 现场共享恢复尾。",
+  doc: "PLA TAX PLA TAY RTS——场景 X/Y 现场共享恢复尾。入口=前邻 $BB41（LDA #$00+STA $0399）落穿，另 "
+      + "有 BCS@$BB3F、BEQ@$BB5E、JMP@$BBA1。b211 勘：旧注把前驱写作『STA $0653,x』（实写 $0399；"
+      + "$0653,x 清零环是 $BD80，属 xy_restore_bd8d 的前驱）。",
 };
 // $BC14：JSR 入口（phys$1EDB1）。压 X/Y；$0422==2→JMP $BCDA（b116 已证 pause_door_bcda）；
 // 其余正文：$039C/$039D 清零、$BC31 环（$D1==1 且 $D0>=$F8 系判定）…
@@ -34,8 +38,9 @@ const scene_gate_bc14 = {
   spans: [[0x1bc14, 0x1bcc9]],
   doc: "压 X/Y；$0422 门后正文 $039C/$039D 清零与 $BC31 判定环；出口落已证 $BCC9 尾或冷 $BC0D。",
 };
-// $BCC9：PLA TAX PLA TAY RTS——bank6 共享恢复尾，多处尾缀共用
-// （$BC0D/$BD3E 等 "LDA #0 STA $039B; JMP $BCC9" 收尾式）。
+// $BCC9：PLA TAX PLA TAY RTS——bank6 共享恢复尾，多处尾缀共用。JMP 入口恰 4 站
+// （$BC0D/$BC2E/$BD18/$BD3E，形如 LDA #$00 + STA $039B + JMP $BCC9，$BC0A STA $039B 亲验）；
+// 另有分支入口 BNE@$BC67、BCS@$BC6F、BNE@$BCDF、BEQ@$BCFA、BEQ@$BD20。b211 逐句对拍全符。
 const xy_restore_bcc9 = {
   name: "xy_restore_bcc9",
   entryPhys: 0x1bcc9,
@@ -52,7 +57,9 @@ const scene_gate_bd41 = {
   spans: [[0x1bd41, 0x1bd8d]],
   doc: "压 X/Y；$0422 门后 $0653,x 五槽轮询放号/清零环；出口落已证 $BD8D 尾（==9 支出界 $BD9A）。",
 };
-// $BD8D：PLA TAX PLA TAY RTS——$BD80 清零环（$0653,x×5）之后的恢复尾。
+// $BD8D：PLA TAX PLA TAY RTS——$BD80 清零环（LDX #0；STA $0653,x；INX；TXA；CMP #5；BCC 自环）
+// 环出口的落穿收束。另有分支入口 BNE@$BD55、BCS@$BD7E、BEQ@$BDAF、BCC@$BDC5 与 JMP×3
+// （$BD97/$BE0A/$BE42）。b211 逐句对拍全符。
 const xy_restore_bd8d = {
   name: "xy_restore_bd8d",
   entryPhys: 0x1bd8d,
@@ -121,7 +128,8 @@ const scene_svc_gate_b1b0 = {
   name: "scene_svc_gate_b1b0",
   entryPhys: 0x1b1b0,
   spans: [[0x1b1b0, 0x1b1be]],
-  doc: "$0422==8/0A 门→落穿 $B1BE 正文（出 span）；否则 JMP $B25C（已证下一门）。",
+  doc: "$0422==8 或 ==$0a → 落穿 $B1BE 正文（出 span）；否则 JMP 已证 $B25C 下一模式门。入口=已证 "
+      + "主帧环 JSR $EDA8（全 PRG 唯一站）。b211 逐句对拍全符。",
 };
 // $B25C：$0422==9 门→落穿 $B266；否则 JMP $B375。
 const scene_svc_gate_b25c = {
@@ -135,7 +143,8 @@ const scene_svc_gate_b375 = {
   name: "scene_svc_gate_b375",
   entryPhys: 0x1b375,
   spans: [[0x1b375, 0x1b37f]],
-  doc: "$0422==3 门→落穿 $B37F（出 span）；否则 JMP $B5AF（已证下一门）。",
+  doc: "$0422==3 → 落穿 $B37F（出 span）；否则 JMP 已证 $B5AF 下一模式门。入口=JMP phys$1B263（全 "
+      + "PRG 无 JSR 站）。b211 逐句对拍全符。",
 };
 // $B5AF：$0422==6 门→落穿 $B5B9；否则 JMP $B7F5。
 const scene_svc_gate_b5af = {
@@ -166,7 +175,8 @@ const scene_svc_rts_b914 = {
   doc: "场景模式服务链末端 RTS 汇集（$B8FA JMP 落点，高频热汇）。",
 };
 
-// —— 41 批：bank2 $800E 舞台模式门（bank2 跳板 #1 的正文，含 $8048 关断支）——
+// —— 41 批：bank2 $800E 舞台模式门（bank2 跳板表第 1 项的正文，含 $8048 关断支）——
+// 跳表实证（phys$08000 起）：JMP $800E / JMP $AD00 / JMP $A800 / JMP $ACCF。
 // JSR $A073 后四条件串联门：$C1==#$11 / $3E 为负 / $4C&$C0==$C0 / $0420==0，
 // 任一门不过 → 落穿已证 $8058（slot_scan_8058）。全过且 $0643<$0F：$E8 |= 1；
 // $0643==0 时经跳板 $C006（JMP $FC20 far 往返）连发 #$00、#$52；INC $0643；RTS。
@@ -175,8 +185,11 @@ const stage_gate_e8bit_800e = {
   name: "stage_gate_e8bit_800e",
   entryPhys: 0x0800e,
   spans: [[0x0800e, 0x08058]],
-  doc: "四条件门（$C1=#$11/$3E 负/$4C&$C0=#$C0/$0420=0）→ $E8 bit0 置位+$0643 计数" +
-       "（为 0 时经 $C006 far 发 #$00/#$52）；$0643>=$0F → $E8 清 bit0；出口落穿已证 $8058。",
+  doc: "JSR 已证 $A073 后四条件串联门：$c1==#$11 / $3e 为负 / $4c&$c0==$c0 / $0420==0，任一不过 → "
+      + "落穿已证 slot_scan_8058($8058)。全过且 $0643<$0f：$e8|=#$01；$0643==0 时经已证 $C006 "
+      + "（$C000 跳表项 → JMP $FC20 远包装）连发 #$00、#$52；INC $0643；RTS。$0643>=$0f → $8048："
+      + "$e8&=#$fe，再 $04a5&$03==3 才落穿 $8058，否则 $8057 RTS。入口=phys$08000 跳表第 1 项。"
+      + "b211 逐句对拍全符。",
 };
 
 
