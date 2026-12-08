@@ -1649,7 +1649,7 @@ const pair_store_both_a3b2 = {
   name: "pair_store_both_a3b2",
   entryPhys: 0x123b2,
   spans: [[0x123b2, 0x12416]],
-  doc: "配对结果双槽合并写入（$A36C 同构双槽版，E 中段入口 JSR $A3BD）：JSR $A41C/$A3FF 已证，$A3EB 写 $045E 符号对。",
+  doc: "配对结果双槽合并写入（$A36C 同构双槽版，E 中段入口 JSR $A3BD=xrefs 复核站 log$F591）：JSR $A41C/$A3FF 已证；$A3EB 写 $045E,X←X 自槽标记、$0456,X+1←Y⊕1（旧注「$045E 符号对」不成立——无第二处 $045E 写、无符号操作，Y≠0 取 $03AD/$03AF/$03B1/$1C 组、Y==0 取 $2F/$03A9/$03AB/$1B 组，B202 勘）。",
 };
 // $A416（$A3AF JMP 落点）：$045E,x=0 后 RTS。
 const slot_zero_rts_a416 = {
@@ -1754,7 +1754,7 @@ const neg16_29_b260 = {
   name: "neg16_29_b260",
   entryPhys: 0x13260,
   spans: [[0x13260, 0x13272]],
-  doc: "$29:$2A 16 位取补（JSR $A519/$A5B5/$B2C7 已证 ntsc_gate 调用）。",
+  doc: "槽 16 位取补（EOR/ADC 进位链）。静态调用点全 xrefs 7 站（b202 补齐，旧注仅列 3 站不完整）：$A519/$A5B5/$AB8C/$AC38/$AD14/$AF13/$B2C7。",
 };
 // $B272（JSR $A2F5/$A30B/$A3FF 高频热）：三对槽↔记录 16 位差（b195 补高字节
 // 实名）：($94,x:$9D,x)−($92,y:$9B,y)→$29:$2A、($AF,x:$B8,x)−($AD,y:$B6,y)、
