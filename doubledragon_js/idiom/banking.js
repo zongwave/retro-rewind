@@ -6,23 +6,26 @@ const {makeShell, makeDomain}=require("./shell.js");
 //   PHA; TXA; PHA（存 A/X）; 写 MMC3 R6 命令 ($8000←$87/$86);
 //   TSX 读栈上返回地址高字节 $0102,x，<<1（偶/奇 bank 对）写 $8001 数据口，
 //   把返回地址所在的 16K 窗口映射进 $8000；随后 CMP $BFFF 魔数：
-//   不等 → RTS（返回路径就绪）；相等 → 落穿继续远跳机器（$FF5B LDX $BFFF…，
-//   出 span）。span 止于 $FF5A 前，远跳后续部分不在本例程内。
+//   相等 → RTS（窗口=调用方期望值，返回路径就绪）；不等 → BNE 跳过 RTS 落穿
+//   远跳机器（$FF5B LDX $BFFF…，出 span）。b190 勘正：旧注相等/不等方向反写。
+//   前置双写：#$87→$00EB(影子)+$8000 选 R6 高槽，$0102,X(返回址高字节)<<1|1→$8001；
+//   #$86 再选次槽写高字节<<1。span 止于 $FF5A 前。
 const far_rts_bridge = {
   name: "far_rts_bridge",
   entryPhys: 0x1ff2d,
   spans: [[0x1ff2d, 0x1ff5a]],
-  doc: "跨 bank RTS 桥：存 A/X，按栈上返回地址高字节切换 MMC3 R6 映射目标 bank 对，$BFFF 魔数不符则 RTS。",
+  doc: "跨 bank RTS 桥：存 A/X，按栈上返回地址高字节切换 MMC3 R6 bank 对(#$87/#$86)；尾 CMP $BFFF——相等(A 期望窗口已就位)→RTS，不等→BNE 落穿远跳机器。b190 勘正：旧注 CMP 方向反写。",
 };
 
 // 远调用公共收尾（$FC2F，被 $FC40/$FC4F/$FC5E… 十余个 $FCxx 包装 JMP 进入）：
-//   PLA 弹回调用方压入的返回地址高字节；JSR $FF2D（banking 域 far 桥，
-//   出 span 经派发按栈上真返回地址恢复原 bank）；RTS 返回调用方。
+//   PLA 弹包装头压入的调用前 $BFFF 快照（b190 勘正：非返回地址高字节——
+//   包装头实证 LDA $BFFF:PHA）；JSR $FF2D（A=旧窗口值，与当前窗口相等即
+//   RTS 恢复完成）；RTS 返回调用方。
 const far_call_epilogue = {
   name: "far_call_epilogue",
   entryPhys: 0x1fc2f,
   spans: [[0x1fc2f, 0x1fc34]],
-  doc: "far 调用尾：PLA 弹辅助字节，JSR $FF2D 恢复原 bank 后 RTS。",
+  doc: "far 调用尾：PLA 弹调用前 $BFFF 快照入 A，JSR $FF2D（窗口已=旧值即 RTS）返回。b190 精确化弹栈对象。",
 };
 
 // —— $FCxx 远调用包装族（10 员，phys $1fc20-$1fcbf，逻辑 $FC20-$FCBF）——
