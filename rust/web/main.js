@@ -29,6 +29,7 @@ let waiting = true;
 let startRequested = false;
 let clockCycles = 0;
 let lastTs = 0;
+let spkrTotal = 0;
 const keys = new Set();
 
 /* The Apple II speaker is a 1-bit latch toggled by $C030. The WASM backend
@@ -69,6 +70,7 @@ function resetAudioClock() {
 function pumpAudio() {
   if (!game) return;
   const n = game.spkr_toggle_count();
+  spkrTotal += n;
   if (!audio) {
     if (n) game.clear_spkr_toggles();
     return;
@@ -177,6 +179,7 @@ async function frame(ts) {
       waiting = false;
       clockCycles = game.cycles();
       resetAudioClock();
+      statusEl.textContent = "D/F or arrows: aim · Space: fire · R: reset · M: mute";
     }
     pumpAudio();
     render();
@@ -252,6 +255,23 @@ window.addEventListener("blur", () => {
   fire = false;
 });
 window.addEventListener("pointerdown", initAudio);
+
+if (location.search.includes("debug")) {
+  window.__sabotage = {
+    stats: () => ({
+      waiting,
+      pc: game ? game.pc() : 0,
+      cycles: game ? game.cycles() : 0,
+      score: game ? game.current_score() : 0,
+      highScore: game ? game.high_score() : 0,
+      spkr: spkrTotal,
+    }),
+    audio: () =>
+      audio
+        ? { state: audio.ctx.state, muted: audio.muted, nextTime: audio.nextTime }
+        : null,
+  };
+}
 
 (async () => {
   if (!wasm) wasm = await init();

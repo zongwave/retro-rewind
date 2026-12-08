@@ -86,18 +86,23 @@ impl Sabotage {
     }
 
     /// Run one game-loop iteration, stopping on `MAIN` or `KEYLOOP`.
+    ///
+    /// At least one instruction is executed, matching the JS reference
+    /// `runFrame()`: the boundary PC is where the loop starts, so returning
+    /// immediately when called on a boundary would never consume a pending
+    /// key at `KEYLOOP`.
     pub fn run_frame(&mut self, max_steps: u64) -> u16 {
         let mut n = 0u64;
         loop {
+            if n >= max_steps {
+                return self.machine.cpu.pc;
+            }
+            self.machine.step();
+            n += 1;
             let pc = self.machine.cpu.pc;
             if pc == MAIN || pc == KEYLOOP {
                 return pc;
             }
-            if n >= max_steps {
-                return pc;
-            }
-            self.machine.step();
-            n += 1;
         }
     }
 

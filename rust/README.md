@@ -137,11 +137,11 @@ fuzz 输入带与定向注入带用同样方式，额外传 `SABOTAGE_TAPE` / `S
 
 ```bash
 SABOTAGE_BIN=/path/to/Sabotage node tools/emit_golden.js \
-    --frames 2000 --mask-code \
+    --frames 20000 --mask-code \
     --tape ../sabotage_js/evidence/tape.fuzz20000.json \
-    --out /tmp/golden_tape2000.masked.json
+    --out /tmp/golden_tape20000.masked.json
 
-SABOTAGE_GOLDEN=/tmp/golden_tape2000.masked.json \
+SABOTAGE_GOLDEN=/tmp/golden_tape20000.masked.json \
 SABOTAGE_TAPE=../sabotage_js/evidence/tape.fuzz20000.json \
     cargo test -p sabotage-semantic --test golden -- --nocapture
 ```
@@ -150,8 +150,11 @@ SABOTAGE_TAPE=../sabotage_js/evidence/tape.fuzz20000.json \
 
 - ROM 后端：启动/标题 200 帧、`tape.fuzz20000` 前 2,000 帧、九条 evidence 定向注入带
   全部 **0 mismatch**。
-- 零 ROM 后端：启动/标题 200 帧、`tape.fuzz20000` 前 2,000 帧、九条 evidence 定向
-  注入带全部 **0 mismatch**（immortal20k/60k 按 JS golden 实际产出的 850 帧对拍）。
+- 零 ROM 后端：启动/标题 200 帧、`tape.fuzz20000` **完整 20,000 帧**、九条 evidence
+  定向注入带全部 **0 mismatch**（immortal20k/60k 按 JS golden 实际产出的 850 帧对拍）。
+- `run_frame()` 与 JS 参考的 `runFrame()` 同为“先执行至少一条指令再判边界”，
+  因此在 `KEYLOOP` 上调用时会消费待处理的按键；零 ROM 冒烟测试覆盖了
+  启动→标题渲染→按键进入 `$40B4`→连续 200 帧的完整路径。
 - `cargo test --workspace`：CPU 累加器/内存 RMW 回归、BCD 往返、标题页渲染冒烟、
   语义后端数据表/BCD 测试均通过。
 - `cargo fmt --check`、`cargo clippy --workspace --all-targets`、wasm32 release 构建通过。
@@ -204,7 +207,7 @@ python3 -m http.server 8765 --directory web
 ## 后续
 
 - native 音频输出（cpal/ALSA），复用 `apple2-core::audio` 的周期戳 toggle 流。
-- 扩展零 ROM 后端的输入带覆盖（完整 20,000 帧 fuzz、更多关卡/分支）。
+- 扩展零 ROM 后端的输入带覆盖（更多关卡/分支、长局与高分路径）。
 - 以 `apple2-core` + `apple2-native` 为基座接入其它 Apple II 游戏，只新增适配层；
   语义后端生成器可直接复用其 JS 编译产物。
 
