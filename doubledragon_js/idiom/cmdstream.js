@@ -44,7 +44,8 @@ const cmd_stream2_emit_a = {
   name: "cmd_stream2_emit_a",
   entryPhys: 0x1e894,
   spans: [[0x1e894, 0x1e8a1]],
-  doc: "流 2 字节→$1C/$1D，JMP $E9E1 记录发射 A。",
+  doc: "流 2 字节→$1C/$1D（($29),Y 两取各 INY），尾 JMP $E9E1 记录发射 A（全字节确）。入口：库内无 JSR/JMP/"
+      + "分支站；词向量候选 94 e8@phys$1e887 居无属主数据区（疑命令流地址对内联）——观察项。b223 全符。",
 };
 
 // $E8A1：流 3 字节→$1C/$2B/$2C，尾 JMP $EA2E。

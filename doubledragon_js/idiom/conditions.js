@@ -22,7 +22,10 @@ const cond_offset_delta_sign = {
   name: "cond_offset_delta_sign",
   entryPhys: 0x10825,
   spans: [[0x10825, 0x10862]],
-  doc: "$03AF:$03B0=操作数对+$29:$2A，Δ=该值−$2D:$2E；零差 C=0；$1F bit0 奇偶选极性（同 $87F9）。"
+  doc: "$03AF:$03B0=$03AD:$03AE+$29:$2A（16 位 CLC 连加，字节确）；Δ$03B1:$03B2=该值−$2D:$2E；两字节 ORA BEQ→"
+      + "C=0（零差）；$1F bit0 奇偶选极性有效——奇腿 $03B2 BMI→C=0/否则 C=1、偶腿 BMI→C=1/否则 C=0（字节对"
+      + "镜像确，与 $87F9 逐字节同）——旧注 ✓。入口=JSR 恰 2 站 $87A7@phys$107a7（∈object_script_engine 同窗）"
+      + "+$EDBA（∈main_frame_loop_ed88，跨窗 far 形式——$8000 窗 bank 归属随运行时视图，b220 类警惕）。b223 全符补入口。"
 };
 
 // $8862：两次作差 Δ=($03AD:$03AE − $29:$2A) − $2D:$2E，中间量 $03AF:$03B0。

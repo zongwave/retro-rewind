@@ -93,7 +93,8 @@ const rts_tail_9f63 = {
 };
 const rts_tail_9f7d = {
   name: "rts_tail_9f7d", entryPhys: 0x09f7d, spans: [[0x09f7d, 0x09f7e]],
-  doc: "已证 coord 减法例程（$9F64 体）尾 RTS 残账块。入口=已证前驱落穿实测 718×。",
+  doc: "已证 coord 减法例程（$9F64 体）尾 RTS 残账块——b223 字节确：$9F64 体三段 $00A4/$0077/$0080 各减 "
+      + "$2F/$30/#$00，STA 收尾无分支必落穿本 RTS。入口=已证前驱落穿实测 718×。b223 全符。",
 };
 const rts_tail_9f97 = {
   name: "rts_tail_9f97", entryPhys: 0x09f97, spans: [[0x09f97, 0x09f98]],

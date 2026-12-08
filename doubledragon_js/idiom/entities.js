@@ -1354,7 +1354,9 @@ const ret_iny_clc_82a6 = {
   name: "ret_iny_clc_82a6",
   entryPhys: 0x142a6,
   spans: [[0x142a6, 0x142a9]],
-  doc: "INY; CLC; RTS——脚本处理者共享尾（进位 0 支）。",
+  doc: "INY; CLC; RTS（c8 18 60 确）——脚本处理者共享尾（进位 0 支，与 ret_iny_sec_8298 同构仅进位向异）。入口="
+      + "已证前驱 slot_flag_settail_829b（b219 拍）体 $0754,x←A、$0728,x|=#$20 以 STA 收尾无分支必落穿"
+      + "（$82A3-$82A5 字节确）；库内无 JSR/JMP/分支站。b223 全符补入口。",
 };
 // $A2AB（bank2）：LDA $3C,x; BPL $A310——$A2AB 七槽扫描环环头槽空判定：
 // $3C,x 负=有槽续环体（出 span $A2AF），正=空槽跳已证 slot7_loop_tail_a310。
@@ -1420,7 +1422,8 @@ const inc_y_carry_ok_83b1 = {
   name: "inc_y_carry_ok_83b1",
   entryPhys: 0x143b1,
   spans: [[0x143b1, 0x143b4]],
-  doc: "INY CLC RTS——写梯成功尾。",
+  doc: "INY CLC RTS（c8 18 60 确）——写梯成功尾（调用方以 C 判继续）。无静态 JSR 站：共享尾以前驱落穿进入，"
+      + "含已证 pos_add764_flag8_83a1 体 STA $0728,x（$83AE-$83B0）收尾落穿（b222 互合）。b223 全符补入口。",
 };
 // $8556：$8507 $0422 派发门的未命中出口：CLC RTS（$10557=RTS 字节确；全 PRG 无 JSR/JMP/分支静态
 // 站，『未命中出口』按运行时观察保留。b215 全符）。
@@ -1532,7 +1535,9 @@ const pair92_sub_83d4 = {
   name: "pair92_sub_83d4",
   entryPhys: 0x183d4,
   spans: [[0x183d4, 0x183e2]],
-  doc: "$92,x/$9B,x −= $2D:$2E RTS。",
+  doc: "$92,x/$9B,x −= $2D:$2E RTS（SEC 连减全字节确）。入口=BPL@$83C4 取支唯一站（∈pos_sub_gated_83c1 正文："
+      + "LDA $0369,x 号测——正→本员 $92/$9B 减、负支 $AD/$B6 −= $2D:$2E RTS；与 b221 pos_add_dispatch_83e2 "
+      + "同 $0369 号门镜像族，bank6 同窗调用）；无 JSR/JMP 静态站。b223 全符补入口。",
 };
 const pos_add_dispatch_83e2 = {
   name: "pos_add_dispatch_83e2",

@@ -143,12 +143,13 @@ const ppu_write_bump_cf14 = {
 
 // —— 第三十五批（2026-12-02）：$FF9C 三次 VBlank 等待环 ——
 // $FF9C 入口（上游 $FF9A LDX #$02 落穿；无静态 JSR 点）：LDA $2002；BPL $FF9C 自旋等
-// VBlank 置位；DEX；BNE $FF9C——共候 3 次；X 耗尽落穿出界 $FFA4（初始化续段）。
+// VBlank 置位；DEX；BNE $FF9C——共候 2 次（b223 勘计数）；X 耗尽落穿出界 $FFA4（初始化续段）。
 const vsync_wait_3_ff9c = {
   name: "vsync_wait_3_ff9c",
   entryPhys: 0x1ff9c,
   spans: [[0x1ff9c, 0x1ffa4]],
-  doc: "LDA $2002 BPL 自旋 + DEX BNE：候 3 次 VBlank；耗尽落穿 $FFA4（出界派发）。",
+  doc: "LDA $2002 BPL 自旋 + DEX BNE：b223 勘——旧注候 3 次高计：上游 $FF9A LDX #$02（a2 02 字节确），两轮后 "
+      + "X 归零出环，共候 2 次 VBlank；耗尽落穿 $FFA4（出界派发）。无静态 JSR/JMP 站复确。b223 勘。",
 };
 
 // —— 第三十八批（2026-12-02）：$FEAC/$FEB8 显示开关对（保留 A 的 PHA/PLA 形） ——
@@ -181,19 +182,26 @@ const vram_pair_write_f3b3 = {
   spans: [[0x1f3b3, 0x1f3d7]],
   doc: "X=A*2 表 $F3D7:$F3D8 地址→$2006×2，$F3DB,Y 值→$2007；$F3D0/$F3DD 支常量条件不可达(死支注记)。",
 };
-// $F54E：PHA；X=$0434*2；$F568,X 地址对→$2006；PLA→$2007。
+// $F54E：PHA；X=$0434*2；先 LDA $2002 读状态（b223 补）；高 $F569,X 低 $F568,X 地址对→$2006；PLA→$2007。
 const vram_slot_write_f54e = {
   name: "vram_slot_write_f54e",
   entryPhys: 0x1f54e,
   spans: [[0x1f54e, 0x1f568]],
-  doc: "A 写 VRAM 槽地址($F568,X 表，X=$0434*2)：地址对→$2006、A→$2007。入口=带内 $F4E3/$F4F6/$F534/$F545。",
+  doc: "A 写 VRAM 槽地址（$F568/$F569 表，X=$0434*2）：PHA、LDA $2002 先读状态——b223 勘：旧注漏此笔效应；"
+      + "高 $F569,X→$2006、低 $F568,X→$2006、PLA A→$2007 RTS。入口=带内 JSR 恰 4 站 $F4E3/$F4F6"
+      + "(∈scroll_dir_service_f49f bit2/bit3 活路)/$F534/$F545(∈scroll_vsync_emit_f51f) 全可达（b222 互证）。"
+      + "b223 勘。",
 };
 // $F56E：同族，X=$0435*2，表 $F59D；$F58C($F5A3 表)支 $F579 beq 常量不可达。
 const vram_slot_write2_f56e = {
   name: "vram_slot_write2_f56e",
   entryPhys: 0x1f56e,
   spans: [[0x1f56e, 0x1f59d]],
-  doc: "A 写 VRAM 槽地址($F59D,X 表，X=$0435*2)；$F58C/$F5A3 表支常量条件不可达(死支注记)。入口=带内 5 处 JSR。",
+  doc: "A 写 VRAM 槽地址（$F59D/$F59E 表，X=$0435*2）：PHA、LDA $2002 先读状态——b223 勘：旧注漏此笔效应；"
+      + "高字节 $F59E,X→$2006、低字节 $F59D,X→$2006、PLA A→$2007 RTS。$F58C 支（高 $F5A4/低 $F5A3 表）常量"
+      + "不可达：$F577 LDA #$80→$F579 BEQ 恒不取（b222 同族抢跳 pattern，旧注已记 ✓）。入口=带内 JSR 恰 5 站 "
+      + "$F4B7/$F4CE/$F507/$F53F/$F54A——b223 精化：$F4B7/$F4CE 居 scroll_dir_service_f49f bit0/bit1 死壳内"
+      + "（b222 勘），动态可达仅 $F507/$F53F/$F54A 三站。b223 勘。",
 };
 // $F5BC：$063F=0；Y=2..0 {PHA Y; $FCD0; $FE62 DMA; $C670; $D6D0; 内环等 $063F 负}。
 // $F5DC 入口=LDX #1 同尾(带内)；静态点 6 处：带内 $F41D/$F473(经 $F5DC)+$1F087/$1F08F/$1F0C6/$1F2D3/$1F332 未证宿主注记。
