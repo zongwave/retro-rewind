@@ -33,7 +33,9 @@ const state11_relay_8cfa = {
 };
 const state12_relay_8d0e = {
   name: "state12_relay_8d0e", entryPhys: 0x08d0e, spans: [[0x08d0e, 0x08d1b]],
-  doc: "状态 $12 中继：同族 guard→JSR 已证 $A026→A=#$12 JSR 未证 $A370 RTS。入口=TBL idx47+本批 $8ED5 静态 jmp+已证 $80AD 实测 26×。",
+  doc: "状态 $12 中继：同族 guard(BMI 负腿跳 JSR)→已证 $A026；A=#$12 JSR 已证 state_transition_a370"
+      + "(旧注『未证 $A370』过时——『未证』过时 pattern 第六例)。入口=TBL idx47(0E 8D@phys$8128 字确)"
+      + "+静态 JMP@$8ED5+已证 $80AD 实测 26×。体逐字节合(尾 RTS@$8D1A)。b240 勘。",
 };
 const state15_init_8d91 = {
   name: "state15_init_8d91", entryPhys: 0x08d91, spans: [[0x08d91, 0x08dbb]],
@@ -157,7 +159,10 @@ const obj_gate_cond_a329 = {
 };
 const slot_param_call_a338 = {
   name: "slot_param_call_a338", entryPhys: 0x0a338, spans: [[0x0a338, 0x0a34c]],
-  doc: "带参槽调用：Y→$1B、A→$1C；PHA；LDA $1C JSR 未证 $BDFB(注记)；PLA→$19( callee 改槽后以 $1C 还原)；Y=$1C X=$19 RTS。入口=bank5 五处静态 JSR($9370/$93B3/$943B/$94BF/$9539，宿主未证注记)+实测 9370→a338 1×。",
+  doc: "带参槽调用：Y→$1B、A→$1C；LDA $19 PHA；LDA $1C JSR 已证 bcd6_add_packed_bdfb($BDFB)——旧注『未证"
+      + "$BDFB』过时(b238 收编，第七例)；PLA→$19(callee 改槽后以 $1C 还原)；Y=$1C X=$19 RTS。"
+      + "入口=bank5 五处静态 JSR($9370/$93B3/$943B/$94BF/$9539 xrefs 字确，宿主未证注记)+实测 9370→a338 1×。"
+      + "体逐字节合(RTS@$A34B)。b240 勘。",
 };
 const slot_rec_copy_pair_a34c = {
   name: "slot_rec_copy_pair_a34c", entryPhys: 0x0a34c, spans: [[0x0a34c, 0x0a359]],
@@ -362,10 +367,11 @@ const pose7_bfstate_889d = {
 };
 const pose7_refresh2_88ff = {
   name: "pose7_refresh2_88ff", entryPhys: 0x088ff, spans: [[0x088ff, 0x08932]],
-  doc: "TBL-$80CA idx31 handler(姿态 $07 装载+双刷新)：非负支 JSR $A026/"
-      + "partner_load_a22b/$A056+$0316,x=#$02+$c7,x=#$07+$0325,x=#$09+$4a,x|=$C0+JSR "
-      + "已证 $9DE5+$55,x=#$04+JSR $9DE5(第二次)+$032D,x=#$C0；尾 JMP $87F1。入口=已证 "
-      + "派发器 $80AD 实测直入 50×/long+27×/fuzz_long+TBL idx31 表对。",
+  doc: "TBL-$80CA idx31 handler(姿态 $07 装载+双刷新，idx31=ff 88@phys$8108 字确)：非负支 JSR $A026/"
+      + "partner_load_a22b/$A056+$0316,x=#$02+$c7,x=#$07+$0325,x=#$09+$4a,x|=$C0+JSR 已证 $9DE5+"
+      + "$55,x=#$04+JSR $9DE5(第二次)+$032D,x=#$C0；BMI 负腿直落尾 JMP $87F1(已证 pose7scale_a_87bf"
+      + "覆盖内)。入口=已证派发器 $80AD 实测直入 50×/long+27×/fuzz_long+TBL idx31 表对。"
+      + "体逐字节合。b240 全符。",
 };
 const pose7_timer_8932 = {
   name: "pose7_timer_8932", entryPhys: 0x08932, spans: [[0x08932, 0x0896c]],
@@ -709,11 +715,11 @@ const state60_65_countdown_9933 = {
 };
 const state66_relay_9970 = {
   name: "state66_relay_9970", entryPhys: 0x09970, spans: [[0x09970, 0x09996]],
-  doc: "TBL-$80CA idx102(k110=state $66) handler($30 中继+$3c 清)：guard→JSR 已证 "
-      + "$A026；A=#$30 JSR 已证 $A370；$43,x&$7F==$7f→$3c,x=0；$c7,x&$7F==$05→JSR 已证"
-      + " $C006(#$24)；RTS。岛 [9996,99ad)=REC-9996(state $30 prog$9996/rec$99ad，TBL-"
-      + "99AC 值 00 02 02 02 02 02 02 11 22 33 44 55 66 77 88 99 aa bb 10 11 02 02 尾"
-      + " 11 02)。入口=TBL 表对 raw。",
+  doc: "TBL-$80CA idx102 handler(k110=state $66)($30 中继+$3c 清，idx102=70 99@phys$8196 字确)：guard→JSR 已证 "
+      + "$A026；A=#$30 JSR 已证 $A370；$43,x&$7F==$7f→$3c,x=0；$c7,x&$7F==$05→JSR 已证 "
+      + "far_jump_bank5_c006(#$24)；RTS。岛 [9996,99ad)=REC-9996(state $30 prog$9996/rec$99ad，TBL-"
+      + "99AC 值 00 02 02 02 02 02 02 11 22 33 44 55 66 77 88 99 aa bb 10 11 02 02 尾 11 02)。"
+      + "入口=TBL 表对 raw。体逐字节合。b240 全符。",
 };
 const state67_relay_99c3 = {
   name: "state67_relay_99c3", entryPhys: 0x099c3, spans: [[0x099c3, 0x099e2]],

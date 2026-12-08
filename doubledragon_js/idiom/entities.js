@@ -336,7 +336,8 @@ const state_byte_immediate_afb5 = {
   name: "state_byte_immediate_afb5",
   entryPhys: 0x0afb5,
   spans: [[0x0afb5, 0x0afc2]],
-  doc: "$43,$11=($29)[$11+1]；adv=2→尾 $B139。入口=表直入(计算派发)。",
+  doc: "$43,$11=($29),#$01；adv=#$02→尾 JMP 已证 stream_advance_tail_b139。入口=表直入(计算派发)。"
+      + "体逐字节合。b240 全符。",
 };
 const substream_call_by_table_afc2 = {
   name: "substream_call_by_table_afc2",
@@ -2269,8 +2270,10 @@ const slot_init_tail_b_cold_83de = {
   name: "slot_init_tail_b_cold_83de",
   entryPhys: 0x083de,
   spans: [[0x083de, 0x083e8]],
-  doc: "B 版冷尾：JSR 已证 $9DE5/$A060 + RTS(出 span 入 $83E4 已证孪生覆盖区外)。" +
-       "入口=已证 $83AD BMI 落点（五带冷）+ $83DB 落穿。",
+  doc: "B 版冷尾：JSR 已证 $9DE5/$A060/fixed_point_mul_dispatch($9E38)+RTS。——勘：旧注『出 span 入 $83E4"
+      + "已证孪生覆盖区外』过时——$83E4-$83E7 在 span 内(JSR $9E38+RTS@$83E7)；BMI 落点实 $83AF"
+      + "(旧注 $83AD 错位 2)，且漏 BCS@$83D2/BNE@$83D7 两界内跳入。入口=四落点(五带冷)。"
+      + "体逐字节合。b240 勘。",
 };
 const slot_service_tail_c_840e = {
   name: "slot_service_tail_c_840e",
@@ -2754,7 +2757,8 @@ const typepos_mask_81df = {
   name: "typepos_mask_81df",
   entryPhys: 0x181df,
   spans: [[0x181df, 0x181ec]],
-  doc: "表 $81FE,y(出span)==$FF 跳过否则→$63,x（无位置写变体）。调用者 JSR $8253。",
+  doc: "表 $81FE,y(出span)==$FF 跳过否则→$63,x（无位置写变体；Y=$042C,x）。调用者 JSR $8253 唯站。"
+      + "体逐字节合(RTS@$81EB)。b240 全符。",
 };
 const timer80_state_gate_8207 = {
   name: "timer80_state_gate_8207",
@@ -2777,7 +2781,10 @@ const window_state35_8253 = {
   name: "window_state35_8253",
   entryPhys: 0x18253,
   spans: [[0x18253, 0x1827d]],
-  doc: "JSR $81DF；$042E,x&$C0==0→RTS；Y=#$35；$0446,x 负→写；$0325,x 与表 $827D/$8280,x(出span，X=$0435) 窗口测命中→Y=#$39；LDX $3B+STY $43,x。入口=$80A0 跳表(659)+槽 $80af/$80b3。",
+  doc: "JSR $81DF；$042E,x&$C0==0→RTS；Y=#$35；$0446,x 负→直写；$0325,x 与表 $827D/$8280,x(出span，X=$0435)"
+      + "窗口测命中(==下界或≥上界)→Y=#$39；LDX $3B+STY $43,x；RTS。——勘：旧注『槽 $80af/$80b3』"
+      + "奇址错位 1 字节，实槽 $80B0/$80B4(向量 53 82@phys$180B0/$180B4 字确，b238 同款第三例)。"
+      + "入口=$80A0 跳表(659)+双槽。体逐字节合。b240 勘。",
 };
 const typepos_jsr_stub_8283 = {
   name: "typepos_jsr_stub_8283",
@@ -2908,7 +2915,8 @@ const objptr_wide8_set04_848e = {
   name: "objptr_wide8_set04_848e",
   entryPhys: 0x1448e,
   spans: [[0x1448e, 0x144a5]],
-  doc: "X←X*8+1 读宽流字→$07CE,x；X←$0738 复位；$0728,x |= #$04；INY RTS。冷槽。",
+  doc: "X←X*4+1(TXA/ASL/ASL/TAX/INX——旧注『×8』值误)读流字节→$07CE,x；X←$0738 复位；$0728,x|=#$04；"
+      + "INY RTS。冷槽(xrefs 静态零站)。体逐字节合。b240 勘。",
 };
 const timer76c_gate_84a5 = {
   name: "timer76c_gate_84a5",
@@ -3028,8 +3036,9 @@ const timer_stage4_aafa = {
   name: "timer_stage4_aafa",
   entryPhys: 0x12afa,
   spans: [[0x12afa, 0x12b16]],
-  doc: "计时阶段4(阶段表 vec4)：$0373,x 负→$0466,x=1 后 JMP 已证 timer_stage1_aa53；否则 $045A,x≥4→RTS，"
-      + "余 $0466,x=0 且 $6C,x=0。$AB0E/$AB15=50 批 stage3 出 span 分支落点(界内)。fz20k 零入=冷槽。",
+  doc: "计时阶段4(阶段表 vec4)：$0373,x 负→$0466,x=1 后 JMP 已证 timer_stage1_aa53($12A53)；否则 "
+      + "$045A,x≥4→RTS，余 $0466,x=0 且 $6C,x=0。$AB0E/$AB15=50 批 stage3 出 span 分支落点(界内)。"
+      + "fz20k 零入=冷槽。体逐字节合。b240 全符。",
 };
 const pair_behav_init_ab16 = {
   name: "pair_behav_init_ab16",
