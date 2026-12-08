@@ -2509,3 +2509,12 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   BMI 直达 vs BMI→JMP 二跳要分开写，state_clear 侧『bmi 汇』注记可作交叉判据。
 - 未拍榜余 94/919。巨员剩 4（bec7/adcd/9004/acf2），大件 pair_state1_ac0a(430)/pair_class_tail_a7a7(436)
   留在榜首。下批顺位见 pick。
+
+## 2026-12-08 b253：未拍榜八员对拍（勘 4/全符 4；未拍榜余 86/919）
+- 勘 4：slot_param_ptr_load_9759（BCS 回写 CC 矛盾实 CS+Y=2A 笔误）；anim_init2_8418（漏 guard/$A026/$A056）；
+  stream_relocate_nested_b019（推进系临时非就地，PHA/PLA 复原）；hp_sub_from_stream_ae9e（max 漏旧值项、adv 步误标 $11）。
+- 全符 4：grab_target_set_974a；hit_flag_set_cs_9851；nested_dispatch_offset_b096；pad_stable_dead_fda2。
+- 新教训：计算派发族 adv 步的 Y 来源要逐条看（LDY#1 常量 vs $11+1 索引两种都有，勿互抄）；
+  PHA/PLA 括起的指针推进是临时窗口，注『就地』前先看有无 PLA 复原。
+- 未拍榜余 86/919。巨员剩 4（bec7/adcd/9004/acf2）；大件 pair_state1_ac0a(430)/pair_class_tail_a7a7(436)/
+  grab_attempt_9770(389) 留榜首待专项。下批顺位见 pick。
