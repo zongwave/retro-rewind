@@ -1914,3 +1914,17 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   为栈泄漏，查证 far-call 约定后排除误报)/slot_flag_gate_8196($8196)/
   oam_dma_trigger_fe62/pad_strobe_latch_fdf0/pad_merge_fe12/ntsc_gate_tail_b2d0/余员。
 - 未拍榜余 ~657/919。本会话累计 b191-b200 十批 76 员次、勘 29 处。
+
+## 2026-12-08 b201：engage网/slot服务/行为派发 九员（remote=1d420b3）
+- 勘 10（本会话单批最高）：engage_state_net_b716($B716) 五处（$0448,x 门证伪无独立 CLC
+  支、$B7D3 负目标 $B7F0、$19==2 双支均写 $45,x、$B7B1 方向反、$B7F8 段整体重写）；
+  slot_service_a470($A470) 「复位 $6A,x bit7」方向反+幻影 $0460,x+静态调用点证伪；
+  slot_restart_tail_81f2 双静态入口全证伪（b196 型第二现，真入口=animator 向量表）。
+- 全符：slot_frame_step_8020/scroll_latch_shadow_d9b9。
+- 未拍榜余 ~648/919。
+
+## 2026-12-08 b202：banking/帧门/engage/cam/neg16 九员（remote 见下）
+- 勘 2：neg16_29_b260 调用点补齐 7 站；pair_store_both_a3b2「$045E 符号对」证伪
+  （实为 $045E,X←X 单写+$0456,X+1←Y⊕1）。
+- 全符七员（含 slot_engage_85aa、cam_y_base_gate_c3d0、slot_script_index_86df 等）。
+- 未拍榜余 ~639/919。本会话累计 b191-b202 十二批 94 员次、勘 41 处。
