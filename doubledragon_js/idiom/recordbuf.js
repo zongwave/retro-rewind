@@ -25,13 +25,17 @@ const record_write_stage_e247 = {
   doc: "$048F/$0491 脏检查 + JSR $E2E6 空间检查 + $E2FA[$048F] → $04B1 写头(3F 00 00 10)+16 字节，$05BC=X。",
 };
 
-// $E296：图组记录写手（同族）：$0490/$0492 脏标记 + $E360 表，头 #$3F/#$10/
-// #$00/#$10，拷 16 字节；尾 $E2E5 RTS（属本 span 之外的早退尾例程）。
+// $E296：图组记录写手（同族）：$0490==$0492 干净→跳 $E2E5；LDA #$20+JSR 已证 $E2E6 空间检查
+// C=1→JMP record_abort_rts_e2e5 早退；$0492←$0490、$E360[$0490×2] 对取→$29:$2A、$04B1,$05BC 写头
+// #$3F/#$10/#$00/#$10+拷 16 字节、尾 STX $05BC。双入口（b213 亲验）：$E24D BEQ（record_write_stage_
+// e247 之 $048f==$0491 路）+ 该员 STX $05BC@phys$1E295 尾落穿；JSR/JMP 全 PRG 0 站。
 const record_write_tileset_e296 = {
   name: "record_write_tileset_e296",
   entryPhys: 0x1e296,
   spans: [[0x1e296, 0x1e2e5]],
-  doc: "$0490/$0492 脏检查 + JSR $E2E6 空间检查 + $E360[$0490] → $04B1 写头(3F 10 00 10)+16 字节，$05BC=X。",
+  doc: "$0490/$0492 脏检查 + JSR 已证 $E2E6 空间检查（C=1→record_abort_rts_e2e5）+ $E360[$0490×2]→"
+      + "$29:$2A → $04B1 写头(3F 10 00 10)+16 字节，STX $05BC。入口=record_write_stage_e247 之 BEQ@ "
+      + "$E24D + $E295 尾落穿（b213 亲验，JSR/JMP 0 站）。b213 全符。",
 };
 
 // $E2E5：两段写手共用的早退尾——空间不足时 JMP 到这里直接 RTS 回原调用者。

@@ -1408,7 +1408,9 @@ const slot_left_probe_8312 = {
   name: "slot_left_probe_8312",
   entryPhys: 0x18312,
   spans: [[0x18312, 0x1831a]],
-  doc: "$29 vs $77,x：大→$830C 续环；小/等→$831A。",
+  doc: "LDA $29; CMP $77,x：大→BNE $830C（落已证 slot_right_probe_82f5 span 内：JSR pos_right_bias_83a5 "
+      + "+ JMP slot_pair_load_833d）；小→BCC、相等→落穿，两路皆 $831A（已证 slot_left_fix_831a）。"
+      + "入口=BEQ@$830A 唯一站（slot_right_probe_82f5 正文；JSR/JMP 0 站）。b213 亲验全符。",
 };
 const slot_left_fix_831a = {
   name: "slot_left_fix_831a",
@@ -1426,7 +1428,9 @@ const slot_low_gate_8335 = {
   name: "slot_low_gate_8335",
   entryPhys: 0x18335,
   spans: [[0x18335, 0x1833d]],
-  doc: "$77,x vs $29：小/等→$833D；大→$832F 续环。",
+  doc: "LDA $77,x; CMP $29：小/等→$833D（已证 slot_pair_load_833d，BCC 与相等落穿两路）；大→$832F（落已证 "
+      + "slot_left_fix_831a span 内：JSR pos_left_bias_83b3 + JMP $833D）。入口=BEQ@$832D 唯一站"
+      + "（slot_left_fix_831a 正文；JSR/JMP 0 站）。b213 亲验全符。",
 };
 const slot_pair_load_833d = {
   name: "slot_pair_load_833d",
@@ -2018,19 +2022,21 @@ const player_slot_gate_clamp_a060 = {
   doc: "X<2 且 $0325,x 负且 <#$F9 → $0325,x=#$F9（下界夹取）。入口=JSR×4+$D582。",
 };
 
-// $A073：模式 9 场景脚本流加载器（唯一入口=已证 stage_gate_e8bit_800e JSR $800E）。
-// 游标 $065D 读终止符表 $A0B7（数据出 span）：#$00→终止(游标清零)；#$80 高位→
-// 行游标 $065E++，越界回卷到表首并清游标；否则按位展开进 $0653,x 时序表。
-// $A097/$A0A3 为体内分支中段。尾 $A0B6 RTS 属 scenemode 尾块入口 span——
-// RTS 弹栈与 PC 无关，透明交回机器执行语义一致；RTS 后落穿正是 20000 帧
-// 前驱探针实证的唯一通路（$A073→$A0B6 stub→$A0B7..→$A0C5→$A0CB→$A0D7）。
+// $A073：模式 9 场景脚本流加载器。$0422==9 才动作，否则 BNE $A0CB（已证 jmp_a0d7_a0cb stub）。
+// LDY $065D 读流表 $A0B7（数据出 span）：bit7=1 行标记→INC $065E，$065E≤(标记&$7F) 上限即
+// 出 $A0B6；越限 INC $065D + $065E=0（行游标清零，非回卷表首）；#$7F（正值）终止→清 $065D；
+// 数据字节——(v&$70)>>4→Y、v&$0F→$0653,Y、INC $065D。三路皆汇 $A0B6（已证 scenestream_tail_
+// a0b6 之 RTS，弹栈与 PC 无关，透明交回机器执行；前驱探针链 $A073→$A0B6→…→$A0CB→$A0D7）。
+// $A097/$A0A3 为体内分支中段。入口=已证 $800E JSR（全 PRG 唯一站）。b213 勘：旧注『#$00→终止』
+// 错——终止符 #$7F；『越界回卷表首』实为 INC $065D+行游标清零；『ASL $4C+$0653,x 置位』幻影。
 const script_stream_loader_a073 = {
   name: "script_stream_loader_a073",
   entryPhys: 0x0a073,
   spans: [[0x0a073, 0x0a0b6]],
-  doc: "模式 9 脚本流加载：$0422==9 才动作；表 $A0B7 游标 $065D：0→清游标；" +
-       "bit7→$065E++ 越界回卷清游标；否则 nibble→ASL $4C + $0653,x 置位，INC $065D。" +
-       "入口=已证 $800E JSR。",
+  doc: "模式 9 脚本流加载：$0422==9 才动作（否则 BNE 已证 jmp_a0d7_a0cb）；LDY $065D 读表 $A0B7——"
+      + "行标记(bit7)→INC $065E，≤(v&$7F) 出，越限 INC $065D+$065E=0；#$7F 终止→清 $065D；数据字节"
+      + "(v&$70)>>4→Y、v&$0F→$0653,Y、INC $065D；三路汇已证 $A0B6 RTS 透明交回。入口=JSR $800E 唯一"
+      + "站。b213 勘：终止符 #$7F 非 #$00；『回卷表首』实为游标推进+行清零；『ASL $4C 置位』幻影。",
 };
 
 

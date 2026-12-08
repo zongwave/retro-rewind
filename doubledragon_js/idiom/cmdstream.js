@@ -12,12 +12,14 @@
  * 与 attrstream 行/列发射机互为调用）。 */
 const {makeShell, makeDomain}=require("./shell.js");
 
-// $E867：far 命令调用公共回程尾：PLA→JSR $FF2D（far 桥弹 bank）→RTS。
+// $E867：far 命令调用公共回程尾：PLA→JSR $FF2D（far 桥弹 bank）→RTS。入口=JMP $E867@phys$
+// 1E7D3（已证 collect_sort_entities 正文，全 PRG 唯一 JMP 站、JSR 0 站）。b213 全符。
 const cmd_far_tail = {
   name: "cmd_far_tail",
   entryPhys: 0x1e867,
   spans: [[0x1e867, 0x1e86c]],
-  doc: "命令 far 回程尾：PLA; JSR $FF2D 弹 bank; RTS。",
+  doc: "命令 far 回程尾：PLA; JSR $FF2D 弹 bank; RTS。入口=JMP @phys$1E7D3（已证 collect_sort_entities "
+      + "正文，唯一站）。b213 逐句对拍全符。",
 };
 
 // $E86C：命令流入口：$04A7==0 → RTS（派发续跑）；否则 Y=0 入取指环。

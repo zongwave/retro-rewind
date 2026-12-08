@@ -151,21 +151,24 @@ const scene_svc_gate_b5af = {
   name: "scene_svc_gate_b5af",
   entryPhys: 0x1b5af,
   spans: [[0x1b5af, 0x1b5b9]],
-  doc: "$0422==6 门→落穿 $B5B9（出 span）；否则 JMP $B7F5（已证下一门）。",
+  doc: "$0422==6 门→落穿 $B5B9（出 span）；否则 JMP $B7F5（已证下一门）。入口=JMP @phys$1B37C（已证 "
+      + "scene_svc_gate_b375 正文，唯一站）。b213 逐句对拍全符。",
 };
 // $B7F5：$0422==7 门→落穿 $B7FF；否则 JMP $B8F3。
 const scene_svc_gate_b7f5 = {
   name: "scene_svc_gate_b7f5",
   entryPhys: 0x1b7f5,
   spans: [[0x1b7f5, 0x1b7ff]],
-  doc: "$0422==7 门→落穿 $B7FF（出 span）；否则 JMP $B8F3（已证下一门）。",
+  doc: "$0422==7 门→落穿 $B7FF（出 span）；否则 JMP $B8F3（已证下一门）。入口=JMP @phys$1B5B6（b5af "
+      + "正文，唯一站）。b213 逐句对拍全符。",
 };
 // $B8F3：$0422==0E 门→落穿 $B8FD；否则 JMP $B914（已证 RTS 汇集）。
 const scene_svc_gate_b8f3 = {
   name: "scene_svc_gate_b8f3",
   entryPhys: 0x1b8f3,
   spans: [[0x1b8f3, 0x1b8fd]],
-  doc: "$0422==#$0E 门→落穿 $B8FD（出 span）；否则 JMP $B914（已证 RTS 汇）。",
+  doc: "$0422==#$0E 门→落穿 $B8FD（出 span）；否则 JMP $B914（已证 RTS 汇）。入口=JMP @phys$1B7FC（b7f5 "
+      + "正文，唯一站）。b213 逐句对拍全符。",
 };
 // $B914：本模式链末端 RTS 汇集（各模式门 JMP 落点）。
 const scene_svc_rts_b914 = {

@@ -233,7 +233,9 @@ const stage_slot_svc_8b25 = {
 };
 const neg_scan_3e3f_8b47 = {
   name: "neg_scan_3e3f_8b47", entryPhys: 0x18b47, spans: [[0x18b47, 0x18b56]],
-  doc: "X=0/1 依次查 $3E/$3F：任一为正→SEC；双负→CLC。入口=实测 (1888a)->(18b47) 715/974×+静态 $8A02/$8A4E（本批 mode34）/$8E01（B 窗未证注记）+far 中段 (1ec26) 落点观测。",
+  doc: "X=0/1 依次查 $3E/$3F：任一为正→SEC RTS；双负→CLC RTS。入口字节扫 JSR 恰 5 站——$888A（已证 "
+      + "box_gate_8885，实测 (1888a)->(18b47) 715/974×）、$8A02/$8A3A/$8A4E（三站皆 mode34_89f7；"
+      + "b213 勘：旧注漏 $8A3A）、$8E01（B 窗未证注记）+far 中段 (1ec26) 落点观测。",
 };
 
 const pad_hint_gate_8b56 = {
