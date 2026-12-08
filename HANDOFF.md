@@ -2141,3 +2141,17 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 漏引号事故四现 chknew 拦；前缀守卫防重有效。
 - 未拍榜余 422/919。本会话累计 b191-b219 廿九批 256 员次、勘 119 处。
   下批候选（b210_pick 顺延）：copy_d2_to_2b、copy_d0_to_29 及 pick 顺位。
+
+## 2026-12-08 b220：未拍榜九员对拍（copy对2员/距离清扫头/bank2跳板三员/bank4场景门跳板/coord尾RTS/配对累加清零）
+- 勘 3（同型系统病·far 包装跨 bank 误归属）：bank2_tramp_stage_8000/a800_8006/sched_8003 三跳板旧注
+  调用点把他 bank far 包装站算作本员。按 far_wrap_bank* 属主正名分隶：$FC2C→bank5#1（phys$14000
+  JMP $8026）/$FC8C→bank4#1/$FC4C→本员；$FC3D→bank5 $8003（phys$14003 JMP $8196）/$FC5B→bank4#2/
+  $FC7D→本员；$FC6E→bank4 $8006（phys$10006 JMP $BEC7）/$FC9B→本员。$BAA8/$A67C/$A39A/$A448 属主
+  随运行时 bank 视图。→ 审前必查清单新增「far 包装跨 bank 误归属」。
+- 全符 6：copy_d2_to_2b（JSR 2 站 $DAD4/$DB9F）；copy_d0_to_29（JSR 2 站 $DA87/$DB5F）；
+  dist_sweep_init_a2a9（JSR 恰 1 站 $80A9∈slot_scan_8058）；bank4_tramp_scenegate_8003（入口补
+  $FC5B，与 bank2#2 勘对分隶闭合）；rts_tail_9f63（父 $9F4A 三字段字节确，JSR 恰 2 站与 b216 闭合）；
+  pair92_add_clear_8404（入口=BPL@$83F4∈pos_add_dispatch_83e2 唯一站）。
+- 记账精化（不入账）：b219 bank4_tramp_scrolltick_8000 归属可精化为 $FC8C 单站。
+- 未拍榜余 413/919。本会话累计 b191-b220 卅批 265 员次、勘 122 处。
+  下批候选（b210_pick 顺延）：stream_ptr_reload_84cd、emit_d2_via_2b 及 pick 顺位。
