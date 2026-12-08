@@ -111,9 +111,14 @@ doubledragon_js/    # 双截龙 II JS 复刻（workshop/ = 验证车间）
 sabotage_js/        # Apple II Sabotage JS 复刻（workshop/ = 验证车间）
 swashbuckler_js/    # Apple II Swashbuckler（占位+取证报告）
 rust/               # Sabotage Rust 核心（apple2-core / 归档 / 零 ROM 语义 / native / wasm）
-docs/               # 方法论与研究报告
+platform/shared/    # 跨游戏共享的机器层（当前：单一真源 mos6502.js）
+tools/              # 仓库级脚本（静态服务器等）
+docs/               # 方法论、ADR、输入带/证据格式规范（TAPE.md）
 archive/            # 早期游戏实验（只读归档，不在主线）
 ```
+
+每个游戏的证据链（带、注入、反汇编台账）留在各自的 `*_js/` 目录里，互不牵连；
+跨语言只共享 `docs/TAPE.md` 定义的格式与夹具，不共享模拟器实现。
 
 ## License
 
