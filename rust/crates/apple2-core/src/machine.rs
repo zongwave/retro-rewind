@@ -68,7 +68,12 @@ impl Apple2 {
         for (addr, bytes) in segments {
             let start = *addr as usize;
             let end = start + bytes.len();
-            assert!(end <= 0xc000, "segment ${:04X}..${:04X} exceeds RAM", start, end);
+            assert!(
+                end <= 0xc000,
+                "segment ${:04X}..${:04X} exceeds RAM",
+                start,
+                end
+            );
             self.bus.ram[start..end].copy_from_slice(bytes);
         }
         self.cpu = Cpu::new();

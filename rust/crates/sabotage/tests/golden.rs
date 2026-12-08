@@ -7,8 +7,8 @@
 //!   SABOTAGE_ROM=/path/to/Sabotage SABOTAGE_GOLDEN=/tmp/golden.json \
 //!       cargo test -p sabotage --test golden -- --nocapture
 
-use std::fs;
 use std::collections::HashMap;
+use std::fs;
 use std::path::Path;
 
 use sabotage::{Sabotage, KEYLOOP, MAIN};
@@ -100,7 +100,8 @@ fn golden_frames() {
     }
     let rom = fs::read(&rom_path).expect("read ROM");
     let golden: serde_json::Value =
-        serde_json::from_slice(&fs::read(&golden_path).expect("read golden")).expect("parse golden");
+        serde_json::from_slice(&fs::read(&golden_path).expect("read golden"))
+            .expect("parse golden");
     let expected = golden["frames"].as_array().expect("frames array");
     let limit = expected.len() as u64;
 
@@ -108,7 +109,11 @@ fn golden_frames() {
     let key = b'Y';
     let tape_path = std::env::var("SABOTAGE_TAPE").unwrap_or_default();
     let inject_path = std::env::var("SABOTAGE_INJECT").unwrap_or_default();
-    let tape = if tape_path.is_empty() { None } else { Some(load_tape(&tape_path)) };
+    let tape = if tape_path.is_empty() {
+        None
+    } else {
+        Some(load_tape(&tape_path))
+    };
     let (inject_by_pc, inject_by_frame) = if inject_path.is_empty() {
         (HashMap::new(), HashMap::new())
     } else {
@@ -188,22 +193,80 @@ fn golden_frames() {
     for (i, (got, want)) in snaps.iter().zip(expected.iter()).enumerate() {
         let mut diff = Vec::new();
         let g = |k: &str| want[k].clone();
-        if got.pc as u64 != g("pc").as_u64().unwrap() { diff.push(format!("pc got ${:04X} want ${:04X}", got.pc, g("pc").as_u64().unwrap())); }
-        if got.a as u64 != g("a").as_u64().unwrap() { diff.push(format!("a got {:02X} want {:02X}", got.a, g("a").as_u64().unwrap())); }
-        if got.x as u64 != g("x").as_u64().unwrap() { diff.push(format!("x got {:02X} want {:02X}", got.x, g("x").as_u64().unwrap())); }
-        if got.y as u64 != g("y").as_u64().unwrap() { diff.push(format!("y got {:02X} want {:02X}", got.y, g("y").as_u64().unwrap())); }
-        if got.sp as u64 != g("sp").as_u64().unwrap() { diff.push(format!("sp got {:02X} want {:02X}", got.sp, g("sp").as_u64().unwrap())); }
-        if got.s as u64 != g("s").as_u64().unwrap() { diff.push(format!("s got {:02X} want {:02X}", got.s, g("s").as_u64().unwrap())); }
-        if got.cycles != g("cycles").as_u64().unwrap() { diff.push(format!("cycles got {} want {}", got.cycles, g("cycles").as_u64().unwrap())); }
-        if got.hires != g("hires").as_u64().unwrap() as u32 { diff.push("hires".into()); }
-        if got.text != g("text").as_u64().unwrap() as u32 { diff.push("text".into()); }
-        if got.ram != g("ram").as_u64().unwrap() as u32 { diff.push("ram".into()); }
-        if got.spkr != g("spkr").as_u64().unwrap() { diff.push("spkr".into()); }
+        if got.pc as u64 != g("pc").as_u64().unwrap() {
+            diff.push(format!(
+                "pc got ${:04X} want ${:04X}",
+                got.pc,
+                g("pc").as_u64().unwrap()
+            ));
+        }
+        if got.a as u64 != g("a").as_u64().unwrap() {
+            diff.push(format!(
+                "a got {:02X} want {:02X}",
+                got.a,
+                g("a").as_u64().unwrap()
+            ));
+        }
+        if got.x as u64 != g("x").as_u64().unwrap() {
+            diff.push(format!(
+                "x got {:02X} want {:02X}",
+                got.x,
+                g("x").as_u64().unwrap()
+            ));
+        }
+        if got.y as u64 != g("y").as_u64().unwrap() {
+            diff.push(format!(
+                "y got {:02X} want {:02X}",
+                got.y,
+                g("y").as_u64().unwrap()
+            ));
+        }
+        if got.sp as u64 != g("sp").as_u64().unwrap() {
+            diff.push(format!(
+                "sp got {:02X} want {:02X}",
+                got.sp,
+                g("sp").as_u64().unwrap()
+            ));
+        }
+        if got.s as u64 != g("s").as_u64().unwrap() {
+            diff.push(format!(
+                "s got {:02X} want {:02X}",
+                got.s,
+                g("s").as_u64().unwrap()
+            ));
+        }
+        if got.cycles != g("cycles").as_u64().unwrap() {
+            diff.push(format!(
+                "cycles got {} want {}",
+                got.cycles,
+                g("cycles").as_u64().unwrap()
+            ));
+        }
+        if got.hires != g("hires").as_u64().unwrap() as u32 {
+            diff.push("hires".into());
+        }
+        if got.text != g("text").as_u64().unwrap() as u32 {
+            diff.push("text".into());
+        }
+        if got.ram != g("ram").as_u64().unwrap() as u32 {
+            diff.push("ram".into());
+        }
+        if got.spkr != g("spkr").as_u64().unwrap() {
+            diff.push("spkr".into());
+        }
         let v = &want["video"];
-        if got.video.text != v["text"].as_bool().unwrap() { diff.push("video.text".into()); }
-        if got.video.mixed != v["mixed"].as_bool().unwrap() { diff.push("video.mixed".into()); }
-        if got.video.hires != v["hires"].as_bool().unwrap() { diff.push("video.hires".into()); }
-        if got.video.page as u64 != v["page"].as_u64().unwrap() { diff.push("video.page".into()); }
+        if got.video.text != v["text"].as_bool().unwrap() {
+            diff.push("video.text".into());
+        }
+        if got.video.mixed != v["mixed"].as_bool().unwrap() {
+            diff.push("video.mixed".into());
+        }
+        if got.video.hires != v["hires"].as_bool().unwrap() {
+            diff.push("video.hires".into());
+        }
+        if got.video.page as u64 != v["page"].as_u64().unwrap() {
+            diff.push("video.page".into());
+        }
         if !diff.is_empty() {
             bad += 1;
             if bad <= 10 {

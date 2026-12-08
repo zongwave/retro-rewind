@@ -69,6 +69,16 @@ ROM 抽出的表，随源码入库。方法论（机器级重建、语义模式�
 **gameplay reconstruction**（[取证报告](swashbuckler_js/docs/ANALYSIS.md)）。
 [README](swashbuckler_js/README.md)
 
+### Sabotage · Rust 归档核心
+
+Rust 版不是网页复刻的替代品，而是长期归档与多端复用的另一条实现路径：直接解释执行
+用户自备的原始 Apple II 镜像，可编译为原生离线播放器或 WASM 核心。`apple2-core`
+（6502/总线/视频/音频）与 `apple2-native`（窗口/输入壳）不含 Sabotage 知识，可被其它
+Apple II 游戏复用；`sabotage/` 只是薄适配层。
+
+正确性仍由 JS 参考解释器裁决：启动 200 帧、2,000 帧 fuzz 输入带和九条定向注入带均
+**逐帧 0 mismatch**。构建、运行、WASM 与 ROM 版权卫生见 [`rust/README.md`](rust/README.md)。
+
 ## 原则
 
 1. 先有证据再下结论；证据不足的地方在台账和注释里标 PENDING，不把推测写成事实。
@@ -89,6 +99,7 @@ GAMES_PORT=8081 ./serve.sh start     # 换端口
 doubledragon_js/    # 双截龙 II JS 复刻（workshop/ = 验证车间）
 sabotage_js/        # Apple II Sabotage JS 复刻（workshop/ = 验证车间）
 swashbuckler_js/    # Apple II Swashbuckler（占位+取证报告）
+rust/               # Sabotage Rust 归档核心（apple2-core / native / wasm）
 docs/               # 方法论与研究报告
 archive/            # 早期游戏实验（只读归档，不在主线）
 ```

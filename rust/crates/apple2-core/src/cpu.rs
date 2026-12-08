@@ -20,12 +20,78 @@ use crate::opcodes::OPS;
 #[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mne {
-    Dec, Pha, Pla,
-    Brk, Ora, Kil, Slo, Nop, Asl, Php, Anc, Bpl, Clc, Jsr, And, Rla, Bit, Rol,
-    Plp, Bmi, Sec, Rti, Eor, Sre, Lsr, Alr, Jmp, Jmpi, Bvc, Cli, Rts, Adc, Rra,
-    Ror, Arr, Bvs, Sei, Sta, Sax, Sty, Stx, Dey, Txa, Xaa, Bcc, Tya, Txs, Ldy,
-    Lda, Ldx, Lax, Tay, Tax, Bcs, Clv, Tsx, Las, Cpy, Cmp, Dcp, Iny, Dex, Axs,
-    Bne, Cld, Cpx, Sbc, Isb, Inc, Inx, Beq, Sed,
+    Dec,
+    Pha,
+    Pla,
+    Brk,
+    Ora,
+    Kil,
+    Slo,
+    Nop,
+    Asl,
+    Php,
+    Anc,
+    Bpl,
+    Clc,
+    Jsr,
+    And,
+    Rla,
+    Bit,
+    Rol,
+    Plp,
+    Bmi,
+    Sec,
+    Rti,
+    Eor,
+    Sre,
+    Lsr,
+    Alr,
+    Jmp,
+    Jmpi,
+    Bvc,
+    Cli,
+    Rts,
+    Adc,
+    Rra,
+    Ror,
+    Arr,
+    Bvs,
+    Sei,
+    Sta,
+    Sax,
+    Sty,
+    Stx,
+    Dey,
+    Txa,
+    Xaa,
+    Bcc,
+    Tya,
+    Txs,
+    Ldy,
+    Lda,
+    Ldx,
+    Lax,
+    Tay,
+    Tax,
+    Bcs,
+    Clv,
+    Tsx,
+    Las,
+    Cpy,
+    Cmp,
+    Dcp,
+    Iny,
+    Dex,
+    Axs,
+    Bne,
+    Cld,
+    Cpx,
+    Sbc,
+    Isb,
+    Inc,
+    Inx,
+    Beq,
+    Sed,
 }
 
 #[allow(dead_code)]
@@ -47,7 +113,18 @@ pub enum Mode {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum RmwOp {
-    Asl, Lsr, Rol, Ror, Dec, Inc, Slo, Sre, Rla, Rra, Dcp, Isb,
+    Asl,
+    Lsr,
+    Rol,
+    Ror,
+    Dec,
+    Inc,
+    Slo,
+    Sre,
+    Rla,
+    Rra,
+    Dcp,
+    Isb,
 }
 
 /// CPU register file and flags.
@@ -107,8 +184,7 @@ impl Cpu {
 
     #[inline]
     pub fn status(&self) -> u8 {
-        0x20
-            | if self.n { 0x80 } else { 0 }
+        0x20 | if self.n { 0x80 } else { 0 }
             | if self.v { 0x40 } else { 0 }
             | if self.d { 0x08 } else { 0 }
             | if self.b { 0x10 } else { 0 }
@@ -284,7 +360,10 @@ impl Cpu {
         // NMI hijack / IRQ release are machine-specific; the generic core
         // exposes them through `Bus::interrupt_vector_override`.
         let vector = bus.interrupt_vector_override(is_brk).unwrap_or(vector);
-        self.push(bus, (self.status() & 0xcf) | if is_brk { 0x30 } else { 0x20 });
+        self.push(
+            bus,
+            (self.status() & 0xcf) | if is_brk { 0x30 } else { 0x20 },
+        );
         self.i = true;
         let lo = self.read(bus, vector);
         let hi = self.read(bus, vector.wrapping_add(1));
@@ -463,7 +542,11 @@ impl Cpu {
         }
         bus.taken_branch();
         self.read(bus, self.pc);
-        let delta = if off < 0x80 { off as i32 } else { off as i32 - 256 };
+        let delta = if off < 0x80 {
+            off as i32
+        } else {
+            off as i32 - 256
+        };
         let t = (self.pc as i32 + delta) as u16;
         if (t & 0xff00) != (self.pc & 0xff00) {
             self.read(bus, (self.pc & 0xff00) | (t & 0x00ff));

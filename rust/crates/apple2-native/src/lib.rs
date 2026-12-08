@@ -5,7 +5,9 @@
 //! adapter (see `sabotage-native`).
 
 use apple2_core::video::{H, W};
-use minifb::{Key, Window, WindowOptions};
+use minifb::{Key, KeyRepeat, Window, WindowOptions};
+
+pub use minifb::Key as WindowKey;
 
 pub struct Display {
     window: Window,
@@ -53,6 +55,11 @@ impl Display {
         self.window.get_keys()
     }
 
+    /// Keys that transitioned to pressed since the previous frame.
+    pub fn keys_pressed(&self) -> Vec<Key> {
+        self.window.get_keys_pressed(KeyRepeat::No)
+    }
+
     pub fn is_key_down(&self, key: Key) -> bool {
         self.window.is_key_down(key)
     }
@@ -66,13 +73,45 @@ impl Display {
 pub fn key_to_ascii(key: Key) -> Option<u8> {
     use Key::*;
     Some(match key {
-        A => b'A', B => b'B', C => b'C', D => b'D', E => b'E', F => b'F', G => b'G',
-        H => b'H', I => b'I', J => b'J', K => b'K', L => b'L', M => b'M', N => b'N',
-        O => b'O', P => b'P', Q => b'Q', R => b'R', S => b'S', T => b'T', U => b'U',
-        V => b'V', W => b'W', X => b'X', Y => b'Y', Z => b'Z',
-        Key0 => b'0', Key1 => b'1', Key2 => b'2', Key3 => b'3', Key4 => b'4',
-        Key5 => b'5', Key6 => b'6', Key7 => b'7', Key8 => b'8', Key9 => b'9',
-        Space => b' ', Enter => b'\r', Escape => 0x1b,
+        A => b'A',
+        B => b'B',
+        C => b'C',
+        D => b'D',
+        E => b'E',
+        F => b'F',
+        G => b'G',
+        H => b'H',
+        I => b'I',
+        J => b'J',
+        K => b'K',
+        L => b'L',
+        M => b'M',
+        N => b'N',
+        O => b'O',
+        P => b'P',
+        Q => b'Q',
+        R => b'R',
+        S => b'S',
+        T => b'T',
+        U => b'U',
+        V => b'V',
+        W => b'W',
+        X => b'X',
+        Y => b'Y',
+        Z => b'Z',
+        Key0 => b'0',
+        Key1 => b'1',
+        Key2 => b'2',
+        Key3 => b'3',
+        Key4 => b'4',
+        Key5 => b'5',
+        Key6 => b'6',
+        Key7 => b'7',
+        Key8 => b'8',
+        Key9 => b'9',
+        Space => b' ',
+        Enter => b'\r',
+        Escape => 0x1b,
         _ => return None,
     })
 }

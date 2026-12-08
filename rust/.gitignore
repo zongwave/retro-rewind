@@ -1,1 +1,10 @@
 target/
+
+# User-supplied Apple II media must never be committed.
+roms/
+Sabotage
+*.rom
+*.dsk
+*.do
+*.po
+*.woz

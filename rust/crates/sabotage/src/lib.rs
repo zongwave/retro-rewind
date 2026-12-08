@@ -104,10 +104,9 @@ impl Sabotage {
     /// Run the original boot/cold-init path to the first frame boundary.
     /// If `restore_high_score` is set, seed it just before `WARM_INIT`.
     pub fn boot_to_title(&mut self, restore_high_score: Option<u32>) -> u16 {
-        let _ = self.machine.run_until(
-            |pc| pc == WARM_INIT || pc == MAIN || pc == KEYLOOP,
-            400_000,
-        );
+        let _ = self
+            .machine
+            .run_until(|pc| pc == WARM_INIT || pc == MAIN || pc == KEYLOOP, 400_000);
         if self.machine.cpu.pc == WARM_INIT {
             if let Some(v) = restore_high_score {
                 self.set_high_score(v);
