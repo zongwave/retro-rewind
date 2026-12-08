@@ -1805,3 +1805,15 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   bash 展开损坏（c411e8e 后又现一次）——**提交信息一律 heredoc 落文件后 git commit -F**。
 - 下批候选：帧处理族余员（irq_service_ec7d/ecb7、irq_mode_gate_ecdd 已引未深拍）；
   或可读性地图 total<120 余档按族推进（y_off/bar_* 余员）。
+
+## 2026-12-08 b185-b186：interrupts 域全员对拍闭合（remote=ff5c909）
+- b185(ee3f37d)：NMI/IRQ 派发侧六员勘 4——**nmi_vector_dispatch_ff60 N/V 双反写**
+  （真值表：N 清→$FF6C；N 置∧V 清→$EB6E；N 置∧V 置→$EB9B）；nmi_glue_ff6c V 反写
+  （bvc $FF71=V 清弃帧）；irq_service_ec7d 死支定位 $EC87-$EC8E($EC2E 双行变体，
+  $EC85 恒跳因 LDA #$80 置 Z=0 非自指)；irq_service_ecb7 首跑支整支勘正(#$18 写
+  MMC3+JSR $F611 B 屏滚动提交，非 $E000 信箱尾；复跑尾无 INC)。全符：ecdd/ff69。
+- b186(ff5c909)：主体四员勘 3——frame_service_c14e "$BFFF PHA 丢弃"不实（跨三段
+  暂存、RTS 时 A=应答值）；irq_brk_handler 压栈顺序先 $EB 后 $BFFF+向量表四项
+  (0→$EC6C、1/3→$EC7D、2→$ECB7)；nmi_handler 补 JSR $D96D+$F0=0。全符：d0a0。
+- **interrupts 域 16/16 员对拍闭合**；本域勘正累计 12 处，方向反写病灶再次占大头。
+- 下批=attrstream 余员（attr_pair_one/attr_or30_emit/attr_hi_or_dispatch 等）续扫。
