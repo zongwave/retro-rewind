@@ -2316,3 +2316,16 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   ②xrefs b83c 单站即入口的『首指令字确』法沿用（读 phys 前 3 字节 20 3c b8）。
 - 未拍榜余 273/919。本会话累计 b191-b234 四四批 405 员次、勘 195 处。
   下批候选（b210_pick 顺延）：spawn_gate_trampoline_8000、script_state_gate_8279、bcd6_add_packed_bdfb 及顺位。
+## 2026-12-08 b235：未拍榜十员对拍（生成跳表首项/脚本状态门链/BCD六位加/姿态7BF门/16位取补/配对清除/计时阶段1/嵌套派发/attract门/四元装载）
+- 勘 6（详见 commit 0014dce）：script_state_gate_8279 三处搅混（==0 腿值错位/==1 方向反/xor 位归属）；
+  bcd6 槽主体 X 非 Y+压缩字节 (X>>1) 低/高半非 2Y/2Y+1 双字节+哨兵 &F0 门漏且序反；
+  pair_clear_aee9 非负腿实落 pair_state5_ae78 共享尾清 C,x（非 /bin/bash311）；timer_stage1 『未证』
+  过时（flip_setter_net_b23c 已证）+AB04 回跳站属主字确=timer_stage4_aafa；nested_dispatch_b08a
+  adv=#$02 常量（($29),1 系 C006 入参——『adv 误书』pattern 第二例）；attract_gate_ee07 入站 phys
+  $09908→$19908  digit 错位（字节对全扫唯 19908/172ea 两站）。
+- 全符 4：spawn_gate_trampoline_8000；negate16_fc_fd_dba3；pose7_bfstate_889d（idx30@phys$8106）；
+  quad_params_load_8648（入口补记 4 站∈classify 三员）。
+- **新工具事实（入账）**：『X/Y 槽主体』『adv 来源』两处连续两批成错（b233 hp adv=#$02、b235
+  nested 同款+bcd6 槽主体）——凡 doc 出现寄存器主体/adv 措辞，必回 body 逐条对 TXA/TAY/LDA# 序。
+- 未拍榜余 263/919。本会话累计 b191-b235 四五批 415 员次、勘 201 处。
+  下批候选（b210_pick 顺延）：record_id_12_863b、behave7_loader_flip_b0fe 及顺位。
