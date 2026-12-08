@@ -2259,3 +2259,12 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   motion_arm_swap_diff_d555。
 - 未拍榜余 323/919。本会话累计 b191-b229 卅九批 355 员次、勘 172 处。
   下批候选（b210_pick 顺延）：dual_slot_emit_stage $adc6 及顺位（巨员慎排）。
+## 2026-12-08 b230：未拍榜十员对拍（双槽emit/配对扫描巨员/分类any/态69/视口差/前进记录/差值槽扫/选择链/BCD加/倒计时）
+- 勘 3：slot_selector_a_845c 两支负腿搅混（#$2D 非表输出；查表腿唯变体2）＋入口 BNE@$18437 字确；
+  classify_any 穷尽 CLC 漏记（家族 pattern 第三例）；cam_advance_record $C18C 系 BNE 非 BCC＋CC 腿向反
+  （CC→−8 负向）。
+- 全符 7：dual_slot_emit_stage；pair_slot_scan_b38f（doc400 巨员全合，$B400 D0 00 零长度 BNE quirk）；
+  state69_arm_9a02（idx105@819C）；cam_entity_screen_delta_db3a；cam_delta_slot_scan_dbb5；
+  bcd_digit_add_be5e；sub_countdown_b042。
+- 未拍榜余 313/919。本会话累计 b191-b230 四十批 365 员次、勘 175 处。
+  下批候选（b210_pick 顺延）：behave_timer_dispatch_aa18 及顺位。
