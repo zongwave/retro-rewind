@@ -80,7 +80,10 @@ const state1b_relay_flip_8ed8 = {
 };
 const stream_pair_select_8f05 = {
   name: "stream_pair_select_8f05", entryPhys: 0x08f05, spans: [[0x08f05, 0x08f2b]],
-  doc: "按 $bf,X 选流对：guard→JSR 已证 $A026；Y=$bf,X<<1，$29:$2A←[$8F27,Y]/[$8F28,Y]、$2B:$2C←[$8F35,Y]/[$8F36,Y]（stride-2 表基与原语尾代码字节重叠的原作者 trick；实测唯一取用槽 $bf,X=2→Y=4=$8F47/$8F4A，见 VEC-8F2B）；JSR 已证 $9F98/$9DE5 RTS。入口=TBL idx61+已证 $80AD 实测 127×。",
+  doc: "按 $bf,X 选流对：$43,x BMI guard→JSR 已证 $A026；Y=$bf,X<<1，$29:$2A←[$8F27,Y]/[$8F28,Y]、"
+      + "$2B:$2C←[$8F35,Y]/[$8F36,Y]（stride-2 表基与原语尾代码字节重叠 trick，实测唯一取用槽 $bf,X=2→Y=4，"
+      + "见 VEC-8F2B）；JSR 已证 $9F98/$9DE5 RTS。体逐字节合。入口=TBL idx61 表对 05 8f@phys$8144 字确+"
+      + "已证 $80AD 实测 127×；全库无 JSR/JMP 静态站。b229 全符。",
 };
 const rts_tail_9f49 = {
   name: "rts_tail_9f49", entryPhys: 0x09f49, spans: [[0x09f49, 0x09f4a]],
@@ -220,11 +223,11 @@ const anim8_relay18_871d = {
 };
 const anim9_hold_8740 = {
   name: "anim9_hold_8740", entryPhys: 0x08740, spans: [[0x08740, 0x0876b]],
-  doc: "TBL-$80CA idx24 handler(anim 姿态 $09 保持倒计时)：$43,x 非负支 JSR 已证 $A026"
-      + "+清 $0316,x+$c7,x=#$09+JSR 已证 $A329；$55,x=#$12 且 X<$02 改写 #$0A；共同尾"
-      + " dec $55,x 归零则 $43,x=0、JSR 已证 $9DE5、RTS。入口=$80AD 实测 77+1×/long"
-      + "+TBL idx24。$A329 四静态站点($86C4/$86E7/$870A/$872D/$8750)全部落于本批已证"
-      + " span——b71 obj_gate_cond_a329 宿主注记自此销账。",
+  doc: "TBL-$80CA idx24（表对 40 87@phys$80FA 字确）handler(anim 姿态 $09 保持倒计时)：$43,x BMI 直落共同尾；"
+      + "非负支 JSR 已证 $A026+清 $0316,x+$c7,x=#$09+JSR 已证 obj_gate_cond_a329；$55,x=#$12 后 X<$02 改写 "
+      + "#$0A（先写后覆非二选一）；共同尾 dec $55,x 归零→$43,x=0、JSR 已证 $9DE5、RTS。体逐字节合。——勘："
+      + "『$A329 四静态站点』数误，xrefs 恰 5 站（$86C4/$86E7/$870A/$872D/$8750）全落已证 span，销账结论不变。"
+      + "入口=已证 $80AD 实测 77+1×/long。b229 勘。",
 };
 
 /* b75 扩窗：bank4 log$8F51-$90A0(phys$08f51-0x090a1) TBL-$80CA idx62-66 五

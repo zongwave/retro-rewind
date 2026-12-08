@@ -246,7 +246,11 @@ const sprite_attr_dispatch_patch = {
   name: "sprite_attr_dispatch_patch",
   entryPhys: 0x0ae21,
   spans: [[0x0ae21, 0x0ae66]],
-  doc: "$BA32 属性表寻址→$AE66 向量派发，正向补 $03E7=#$60 与 $43/$4A 补丁。",
+  doc: "$0E&$7F ×2 索引 $BA32 表→$29:$2A；LDX $11 JSR 已证 attr_vector_jmpi($AE66) 向量派发；$43,x 负→RTS；"
+      + "否则 INC $03E7,x＋$4A,x &=#$FE|=#$40（清 bit0 置 bit6）＋LDA#$60 STA $03C8,x——勘：旧注『记 "
+      + "$03E7,x=#$60』地址错置：$03E7,x 系 INC 递增，#$60 写的是 $03C8,x（一字之误）；$14≤$43,x<$17 ∧ "
+      + "$03C1,y&$02（y=$12）→ INC $43,x 后 RTS。入口=JSR 恰 2 站 $AE00/$AE1D∈dual_slot_emit_stage"
+      + "（b229 补记）。b229 勘。",
 };
 // $AE66：读 ($29),y ASL 索引 $AE79 向量表 → JMPI 远分派（出 span）。
 const attr_vector_jmpi = {
@@ -2391,7 +2395,10 @@ const slot_classify_mid_853c = {
   name: "slot_classify_mid_853c",
   entryPhys: 0x1853c,
   spans: [[0x1853c, 0x18564]],
-  doc: "目标分类(敌型16-18)：$0446,x 负→CLC；$19=0..3 环 JSR $85F9+$862A+$8648(1)，全过→SEC 出。",
+  doc: "目标分类(敌型16-18)：$0446,x 负→BMI@$853F 落 $8562 CLC 出；$19=0..3 环 JSR 已证 record_owner_gate_85f9+"
+      + "已证 record_id_16_18_862a→A=#$01 JSR 已证 quad_params_load_8648，全过→SEC RTS；四轮皆墨→"
+      + "$8562 CLC RTS——勘：旧注漏记穷尽 CLC 出（与 $0446 负支共用出口）。入口=JSR 恰 1 站 "
+      + "$8486∈slot_selector_a_845c（b229 字确）。b229 勘。",
 };
 const slot_classify_any_8564 = {
   name: "slot_classify_any_8564",
@@ -2403,7 +2410,10 @@ const slot_classify_hi_8587 = {
   name: "slot_classify_hi_8587",
   entryPhys: 0x18587,
   spans: [[0x18587, 0x185aa]],
-  doc: "目标分类(敌型16-18,参数2)：$19=0..3 环 JSR $85F9+$862A+$8648(2)，全过→SEC 出。入口=选择链 JSR(66 次)。",
+  doc: "目标分类(敌型16-18,参数2)：$19=#$00 起 0..3 环（INC/CMP#$04/BCC）：JSR 已证 record_owner_gate_85f9→已证 "
+      + "record_id_16_18_862a→A=#$02 JSR 已证 quad_params_load_8648，任一 CC→次轮，全过→SEC RTS；四轮皆墨→"
+      + "落 $85A8 CLC RTS——勘：旧注漏记穷尽 CLC 出（与命中 SEC 成对出参）。入口=选择链 JSR 恰 1 站 "
+      + "$8466∈slot_selector_a_845c（66 次热，b229 字确）。b229 勘。",
 };
 const slot_engage_85aa = {
   name: "slot_engage_85aa",
@@ -2661,7 +2671,10 @@ const timer80_state_gate_8207 = {
   name: "timer80_state_gate_8207",
   entryPhys: 0x18207,
   spans: [[0x18207, 0x1822d]],
-  doc: "计时消耗+$80 门：$0430,x 零→RTS；DEC；$042E,x&$80==0→RTS；$E2,x&$C0!=$C0→RTS；Y=($E2,x&3)?8:6→JSR $81CA。入口=$80A0 跳表(359)。",
+  doc: "计时消耗+$80 门：$0430,x 零→RTS；DEC；$042E,x&$80==0→RTS；$E2,x&$C0!=$C0→RTS；Y=($E2,x&3)?8:6→"
+      + "JSR 已证 $81CA。体 21 字节与 b228 已证 timer40_state_gate_822d 逐位同构（唯差门位 &$80/&$40）字确。"
+      + "入口=$80A0 跳表(359 运行时口径，predprobe 双带；$80A1-$80BF 无 07 82 字对，非词表槽，派发折算路)"
+      + "——b229 复扫确认静态无词对。b229 全符。",
 };
 const timer40_state_gate_822d = {
   name: "timer40_state_gate_822d",
@@ -2924,8 +2937,10 @@ const pair_stage_loader_ab3a = {
   name: "pair_stage_loader_ab3a",
   entryPhys: 0x12b3a,
   spans: [[0x12b3a, 0x12b4c]],
-  doc: "配对子表装载：($0470,x)*2 查 $AB4C 子表(12 向量出 span，有效 0/6/7→$AB5E/$AE78/$AEE9) JMPI。"
-      + "入口=$AB16 尾落穿 + $AB18 BMI 中段跳入。",
+  doc: "配对子表装载：($0470,x) ASL 查 $AB4C 子表 stride-2（12 向量出 span，有效 0/6/7→$AB5E/$AE78/$AEE9），"
+      + "$29:$2A←表项后 JMPI($0029)——b229 归因细化：b227 入账之『TBL-12B49』即本员体内 JMP($0029)@"
+      + "phys$12B49（界内）。入口=已证 $AB16 尾 JSR $B432 落穿＋$AB18 BMI@$AB18 取支中段跳入（两路 "
+      + "predprobe 双证）；全库无 JSR/JMP 静态站（xrefs 空）。装载体逐字节合。b229 全符。",
 };
 const pair_state0_ab5e = {
   name: "pair_state0_ab5e",
@@ -3652,7 +3667,8 @@ const motion_arm_sub_d538 = {
 };
 const motion_arm_swap_diff_d555 = {
   name: "motion_arm_swap_diff_d555", entryPhys: 0x1d555, spans: [[0x1d555, 0x1d578]],
-  doc: "臂8：U=rec1/2−B；T=rec7/8−A；jmp $d59d。入口=TBL-D446 跳表站。execun(play1)。",
+  doc: "臂8：U=$23:$24=rec1/2−B($1F:$20 16 位借位减)；T=$21:$22=rec7/8−A($1D:$1E 16 位减)；JMP $D59D 共享尾。"
+      + "体逐字节合。入口=TBL-D446 跳表项7（项7=55 d5，b224/b226/b228 表闭合复确）。execun(play1)。b229 全符。",
 };
 const motion_arm_set_b_rts_d578 = {
   name: "motion_arm_set_b_rts_d578", entryPhys: 0x1d578, spans: [[0x1d578, 0x1d584]],

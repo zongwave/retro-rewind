@@ -88,7 +88,11 @@ const page4_fill_shift = {
   name: "page4_fill_shift",
   entryPhys: 0x1fd6e,
   spans: [[0x1fd6e, 0x1fd86]],
-  doc: "A 值填充 ($04),y 共 X 字节（跨页递减 $05），RTS。",
+  doc: "A 值降序整页填充：X←X−Y（CLC/SBC）；$05←Y（起始页号，兼 ($04) 间址指针高位——指针=$05:$04）；$04=0；"
+      + "每段 LDY#0 起 STA ($04),Y/DEY/BNE 写满 256 字节整页，段末 DEC $05（向低页回卷）/INX/BNE——段数="
+      + "256−X′（X 回绕止，$05 只随减从不判），出口 $05=页号−段数——勘：旧注『共 X 字节』『$05 计数（页每 "
+      + "256 字节）』皆失准：X 先经 −Y 折算系段数补数，每段恒 256 字节整页。入口=JSR 恰 1 站 $ED42∈已证 "
+      + "main_init_ed0d（b229 补记）。b229 勘。",
 };
 // $FD8B：JSR $FDF0、$FE12 后落穿公共环 $FD91（出 span）：X=1→0 两拍，
 // $E2,x←旧 $E0,x；$E0,x←~(旧$E0 AND 旧$E2)（EOR/AND/STA 序列实为逐位 NAND，
@@ -273,7 +277,9 @@ const char_tile_convert_f6d5 = {
   name: "char_tile_convert_f6d5",
   entryPhys: 0x1f6d5,
   spans: [[0x1f6d5, 0x1f710]],
-  doc: "ASCII→tile：20→0 21→FA 2C→F7 2E→F6 25→4A 30-39→+$BA 41-5A→+$8F 其余透传；入口=带内 JSR $F6CB。",
+  doc: "ASCII→tile：$20→#$00 $21→#$FA $2C→#$F7 $2E→#$F6 $25→#$4A；$30≤A<$3A→+$BA；$41≤A<$5B→+$8F；其余透传"
+      + "（BCC/BCS 界恰不含 $3A/$5B）。八支逐字节合。入口=带内 JSR 恰 1 站 $F6CB∈已证 vram_string_paint_f69b"
+      + "（b229 具名）。b229 全符。",
 };
 
 // $EF08：$E8 精灵位开关双变体（死）：$EF08 ORA#$01 / $EF0F AND#$FE 共用尾
