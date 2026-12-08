@@ -195,7 +195,8 @@ python3 -m http.server 8765 --directory web
 
 `rust/web/` 打开即玩：默认使用内置零 ROM 语义后端，不需要选择文件。页面也保留
 “选择自备 ROM”入口，选中 14,080 字节镜像后切换到 ROM 归档后端；ROM 只在本地浏览器
-内读取，不上传、不入库。两条后端共用 canvas 渲染、键盘输入和最高分 `localStorage`。
+内读取，不上传、不入库。两条后端共用 canvas 渲染、键盘/鼠标/触摸输入和最高分
+`localStorage`；页面实时显示当前分数与最高分，点击画面即可开始并开火。
 
 音频同样来自核心：`$C030` 的每次翻转都带周期戳记录在总线里，`main.js` 按同一
 1.023 MHz 时钟把这些翻转合成为 48 kHz PCM，并用 `AudioContext` 提前 50 ms 调度，

@@ -18,6 +18,7 @@ off.width = W;
 off.height = H;
 const offCtx = off.getContext("2d", { alpha: false });
 const statusEl = document.getElementById("status");
+const hudEl = document.getElementById("hud");
 const fileEl = document.getElementById("rom");
 
 let wasm = null;
@@ -25,6 +26,7 @@ let game = null;
 let romBytes = null;
 let paddle = 0.5;
 let fire = false;
+let pointerFire = false;
 let waiting = true;
 let startRequested = false;
 let clockCycles = 0;
@@ -138,6 +140,7 @@ function render() {
   offCtx.putImageData(new ImageData(new Uint8ClampedArray(rgba), W, H), 0, 0);
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(off, 0, 0, canvas.width, canvas.height);
+  hudEl.textContent = `score ${game.current_score()} · high ${game.high_score()}`;
 }
 
 function newGame() {
@@ -195,7 +198,7 @@ async function frame(ts) {
     if (keys.has("d") || keys.has("arrowleft")) paddle = Math.max(0.2, paddle - 0.02);
     if (keys.has("f") || keys.has("arrowright")) paddle = Math.min(0.9, paddle + 0.02);
     game.set_paddle(0, paddle);
-    game.set_fire(fire);
+    game.set_fire(fire || pointerFire);
     const pc = game.run_frame(400000);
     if (pc === KEYLOOP) {
       waiting = true;
@@ -253,8 +256,34 @@ window.addEventListener("keyup", (e) => {
 window.addEventListener("blur", () => {
   keys.clear();
   fire = false;
+  pointerFire = false;
 });
-window.addEventListener("pointerdown", initAudio);
+
+function aimFromPointer(e) {
+  const r = canvas.getBoundingClientRect();
+  const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+  paddle = Math.min(0.9, Math.max(0.2, 0.2 + 0.7 * x));
+}
+canvas.addEventListener("pointermove", (e) => {
+  if (e.pointerType === "mouse" || e.buttons) aimFromPointer(e);
+});
+canvas.addEventListener("pointerdown", (e) => {
+  initAudio();
+  aimFromPointer(e);
+  pointerFire = true;
+  if (waiting) startRequested = true;
+  if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
+  e.preventDefault();
+});
+canvas.addEventListener("pointerup", () => {
+  pointerFire = false;
+});
+canvas.addEventListener("pointercancel", () => {
+  pointerFire = false;
+});
+canvas.addEventListener("pointerleave", () => {
+  pointerFire = false;
+});
 
 if (location.search.includes("debug")) {
   window.__sabotage = {
