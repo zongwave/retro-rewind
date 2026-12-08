@@ -153,7 +153,7 @@ SABOTAGE_TAPE=../sabotage_js/evidence/tape.fuzz20000.json \
 
 当前验证结果（2026-12）：
 
-- ROM 后端：启动/标题 200 帧、`tape.fuzz20000` 前 2,000 帧、九条 evidence 定向注入带
+- ROM 后端：启动/标题 200 帧、`tape.fuzz20000` **完整 20,000 帧**、九条 evidence 定向注入带
   全部 **0 mismatch**。
 - 零 ROM 后端：启动/标题 200 帧、`tape.fuzz20000` **完整 20,000 帧**、九条 evidence
   定向注入带全部 **0 mismatch**（immortal20k/60k 按 JS golden 实际产出的 850 帧对拍）。

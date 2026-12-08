@@ -147,8 +147,8 @@ function newGame() {
   if (game) game.free();
   game = romBytes ? new SabotageWasm(romBytes) : SabotageWasm.semantic();
   game.set_capture_spkr(true);
-  resetAudioClock();
   const pc = game.boot_to_title(loadHighScore());
+  resetAudioClock();
   waiting = pc === KEYLOOP;
   paddle = 0.5;
   fire = false;

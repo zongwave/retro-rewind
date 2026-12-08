@@ -73,6 +73,8 @@ ROM 抽出的表，随源码入库。方法论（机器级重建、语义模式�
 
 Rust 版不是网页复刻的替代品，而是长期归档与多端复用的另一条实现路径。它包含两条后端：
 
+**[▶ 在线试玩（Rust/WASM 零 ROM 核心）](https://zongwave.github.io/retro-rewind/rust/web/)**
+
 - **ROM 归档核心**：直接解释执行用户自备的原始 Apple II 镜像，保留原程序的完整行为，
   作为长期对照 oracle；可编译为原生离线播放器或 WASM 核心。
 - **零 ROM 语义后端**：把 3,163 条指令在构建期生成为 Rust 指令流，运行时只执行生成代码
@@ -82,10 +84,11 @@ Rust 版不是网页复刻的替代品，而是长期归档与多端复用的另
 知识，可被其它 Apple II 游戏复用；`sabotage/` 与 `sabotage-semantic/` 分别是 ROM 适配层
 和零 ROM 语义层。
 
-正确性仍由 JS 参考解释器裁决：ROM 后端与零 ROM 后端在启动 200 帧、2,000 帧 fuzz 输入带
-和九条定向注入带上均**逐帧 0 mismatch**（零 ROM 侧用 masked golden）。原生播放器默认走
-零 ROM 后端，`--rom` 可切回归档核心；浏览器 demo 打开即玩，无需 ROM。构建、运行、WASM
-与 ROM 版权卫生见 [`rust/README.md`](rust/README.md)。
+正确性仍由 JS 参考解释器裁决：ROM 后端与零 ROM 后端在启动 200 帧、完整 20,000 帧 fuzz
+输入带和九条定向注入带上均**逐帧 0 mismatch**（零 ROM 侧用 masked golden）。原生播放器
+默认走零 ROM 后端，`--rom` 可切回归档核心；`--headless --wav` 可在无声卡机器上回放并
+导出扬声器 PCM。浏览器 demo 打开即玩，无需 ROM。构建、运行、WASM 与 ROM 版权卫生见
+[`rust/README.md`](rust/README.md)。
 
 ## 原则
 
