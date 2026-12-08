@@ -874,7 +874,9 @@ const emit_d0_via_29 = {
   name: "emit_d0_via_29",
   entryPhys: 0x1da87,
   spans: [[0x1da87, 0x1da8b]],
-  doc: "JSR $DAD8 装载 $29:$2A 后 RTS。",
+  doc: "JSR $DAD8（已证 copy_d0_to_29）装载 $29:$2A 后 RTS（20 d8 da 60 全字节确）。入口=BPL@$DA81 取支唯一站"
+      + "（∈已证 x_off_minus64_vs_camera 正文：$29:$2A 对 $77,$80+Y 16 位比较，≥0 走本员、否则 JSR $DB02 RTS；"
+      + "与 b221 emit_d2_via_2b 同型镜像闭合）；无 JSR/JMP 静态站。b222 全符。",
 };
 const y_off_plus90_vs_camera = {
   name: "y_off_plus90_vs_camera",
@@ -1050,7 +1052,10 @@ const xf_pair_bd = {
   name: "xf_pair_bd",
   entryPhys: 0x09ed9,
   spans: [[0x09ed9, 0x09ee0]],
-  doc: "JSR $9F64 + JSR $9F7E 组合 RTS。",
+  doc: "JSR $9F64 + JSR $9F7E 组合 RTS（20 64 9f/20 7e 9f/60 全字节确；$9F7E∈已证 coord_offset_sub_alt_9f7e，"
+      + "b221 证）。入口=$9EE7 表项 2 词向量（phys$09ee7 四项 cb 9e/d2 9e/d9 9e/e0 9e 恰对应 xf_pair 四员 "
+      + "ab/ac/bd/bc，$9ED9=本员；b216 向量消费观察项候选证据强化，消费机制仍观察）；无 JSR/JMP 静态站。"
+      + "b222 全符补入口。",
 };
 const xf_pair_bc = {
   name: "xf_pair_bc",
@@ -1340,7 +1345,9 @@ const ret_iny_sec_8298 = {
   name: "ret_iny_sec_8298",
   entryPhys: 0x14298,
   spans: [[0x14298, 0x1429b]],
-  doc: "INY; SEC; RTS——脚本处理者共享尾（进位 1 支）。",
+  doc: "INY; SEC; RTS（c8 38 60 确）——脚本处理者共享尾（进位 1 支，与已证 ret_iny_sec_8314 同构，b217）。入口="
+      + "已证前驱 sta74c_iny_8295（STA $074C,x $8295-$8297 无分支必落穿，其旧注互合）；库内无 JSR/JMP/分支站"
+      + "（bank5 扫描）。b222 全符补入口。",
 };
 // $82A6：INY; CLC; RTS——同上构进位 0 支。
 const ret_iny_clc_82a6 = {
@@ -1956,8 +1963,9 @@ const pos_add764_flag8_83a1 = {
   name: "pos_add764_flag8_83a1",
   entryPhys: 0x143a1,
   spans: [[0x143a1, 0x143b1]],
-  doc: "JMPI 桩 idx05：$0764,x += ($00),y；$0728,x|=#$08；尾 INY CLC RTS 属已证 " +
-       "inc_y_carry_ok_83b1（出 span）；$83A6 为 $839D BCC 的免取数入口。",
+  doc: "JMPI 桩 idx05（分字节跳表低 $832C[5]=a1/高 $834A[5]=83 字节 pair 确，b221 表制互证）：$0764,x += "
+      + "($00),y；$0728,x|=#$08（全字节确）；尾 INY CLC RTS（$83B1-$83B3）属已证 inc_y_carry_ok_83b1（出 "
+      + "span——STA $0728,x 跨 $83AE-$83B0 本员含）；$83A6=$839D BCC 免取数入口（字节对确）。b222 全符。",
 };
 
 
@@ -1995,16 +2003,19 @@ const coord_offset_sub_alt_9f7e = {
       + "字段表。入口=JSR 恰 2 站 phys$09ED5/phys$09EDC=已证 xf_pair_ac/xf_pair_bd。b212 勘：旧注"
       + "抄邻家 coord_offset_sub_9f64 的 xf_pair_bd/bc 未核站——bc 站实 JSR $9F4A。",
 };
-// $9F98：槽流游标倒计时。DEC $55,x 计时；归零(负)才消费流：$5C,x 游标→($29),y；
-// 流字节 bit7 清 → 直落 $9FB6 尾；bit7 置且 #$FE 比较路径 → 游标清零重取；
-// 其余 bit7 路径 → $9FB1 剥位。$9F9A/$9FA5 BPL 落点 $9FBB 为指令中段非法址，
-// 五带从不执行，span 止于 $9FB1。
+// $9F98：槽流游标倒计时。DEC $55,x 计时；未归零 BPL@$9FBE 共尾 RTS；归零消费流：$5C,x 游标
+// →($29),y；bit7 清→BPL 落 $9FB6 尾（STA $C7,x+计时重置+游标前进）；bit7 置且 #$FE→游标清零
+// 重取；其余→$9FB1 剥位写 $43,x。b222 勘：旧注『BPL 落点 $9FBB 非法址从不执行』不实。
 const slot_stream_countdown_9f98 = {
   name: "slot_stream_countdown_9f98",
   entryPhys: 0x09f98,
   spans: [[0x09f98, 0x09fb1]],
-  doc: "DEC $55,x 未归零 RTS；否则 A=($29),$5C,x 游标取流：bit7 清→JMP $9FB6 尾；" +
-       "A==#$FE→游标清零重取；其余经 $9FB1。入口=JSR $8CD0/$8F24/$9148/$A387。",
+  doc: "DEC $55,x 未归零→BPL@$9FBE 共尾 RTS——b222 勘：旧注『$9F9A/$9FA5 BPL 落点 $9FBB 系指令中段非法址、"
+      + "从不执行』双误：$9F9A BPL 落点实为 $9FBE=RTS（合法且为常态回返路）；$9FA5 系 BNE（非 BPL）落 $9FB1 "
+      + "剥位体（AND #$7F→STA $43,x RTS，合法且执行）。否则 A=($29),Y（$5C,x 游标）取流：bit7 清→BPL 落穿 "
+      + "$9FB6 尾（STA $C7,x + ($2B),Y→$55,x 计时重置 + INC $5C,x 游标前进 + $9FBE RTS）；A==#$FE→游标清零重取"
+      + "后 JMP $9FB6；其余 bit7→$9FB1 剥位写 $43,x RTS（span 止 $9FB1 不含该 5 字节，属实但理据改）。入口=JSR "
+      + "恰 4 站 $8CD0/$8F24/$9148/$A387 复确（$A387∈state_transition_a370，b218 证）。b222 勘。",
 };
 // $9FB1：已证 $9F98 体内 BPL 取分支中段入口（无静态 JSR/JMP 调用点）。
 const stream_strip_high_9fb1 = {
@@ -2245,16 +2256,21 @@ const spawn_record_skip_810e = {
   spans: [[0x1410e, 0x14116]],
   doc: "记录流跳步：Y=1；($00),1 为负则 Y 再 +2。入口=比较环 $80DA BMI + 提交体落穿（BMI 实证 548 次）。",
 };
-// $8116 出生记录初始化环：($00),y BMI→$8167 退出；x=b：x<4 则 $0720,x←$02，
-// $02==0 再补 $07C2,x=#$1E/$07CB,x=#$96(x<3)；$07A4,x=#$F0、$07AC,x=0、
+// $8116 出生记录初始化环：($00),y BMI→$8167 退出；x≥4 则 $0720,x←$02（$02≠0 跳整段），
+// x<3 必补 $07C2,x=#$1E/$07CB,x=#$96；$07A4,x=#$F0、$07AC,x=0、
 // $073C,x/$0744,x←流 +1/+2、$075C/$076C/$0774,x=0、$074C,x=1、$0728,x=#$80、
 // $0730,x=1；Y+=3 回环本入口（transition $8165→$8116 实证 1462 次）。
 const spawn_record_init_8116 = {
   name: "spawn_record_init_8116",
   entryPhys: 0x14116,
   spans: [[0x14116, 0x14167]],
-  doc: "出生记录初始化环：逐条记录给槽 x=$0720/$0728/$0730/$073C/$0744/$074C/$075C..$0774 写初值，" +
-       "默认 $1E/$96/$F0；($00),y BMI→$8167 出；Y+=3 回环自身。入口=跳步体 BPL/落穿双支。",
+  doc: "出生记录初始化环（$14116-$14166 全字节确）：($00),Y BMI→$8167 出；TAX CPX #$04——b222 勘：旧注"
+      + "『x<4 则 $0720,x←$02』方向反，BCC x<4 跳写段，实为 x≥4 写 $0720,x←$02；$02≠0 跳 $8126-$813D 段"
+      + "（$07A4←$F0/$07AC←0 均不写，直落流写尾）、$02==0 落入 $8126；x<4 路不涉 $02：x<3 必写 $07C2,x←#$1E/"
+      + "$07CB,x←#$96（旧注『$02==0 再补』不实），x≥3 跳；两路汇尾 $07A4,x←#$F0/$07AC,x←0；流 +1/+2→"
+      + "$073C/$0744,x；$075C/$076C/$0774,x=0、$074C,x=#1、$0728,x=#$80、$0730,x=#1；尾 INY BNE@$8165 回环"
+      + "（Y≠0 续），每条净 Y+=3（转移 $8165→$8116 实证 1462 次保留）。入口=BPL@$8112 取支/落穿 $8114 INY "
+      + "INY 双支（前缀正文 LDY #$01 起 Y=#1；$8116 无库内 JSR/JMP/分支站，旧注『跳步体双支』复确）。b222 勘。",
 };
 // $8167 APU 静默出口头：#$0F→$4015（关全部通道）落穿。
 const spawn_audio_halt_8167 = {
@@ -2501,7 +2517,13 @@ const cam_pair_dist_846f = {
   name: "cam_pair_dist_846f",
   entryPhys: 0x1046f,
   spans: [[0x1046f, 0x104c9]],
-  doc: "相机配对距测：$3C,x&3==0→$8490；存 X 取 X&$FD 为偶槽 JSR 已证 $A597(Y=#$8C) CS→$8490；$4A,x&$C0==$C0→$0316,x=0；$8490：$0361,x&7F==7 且 $4A,x&$80：Δ=($92/$9B+$AD/$B6,x)-($D2/$D3)，BMI/BPL 定 $43,x=#$26（非 26 才写）；尾 RTS 出已证 $84C9。入口=$80C0 跳表(1616)。",
+  doc: "相机配对距测（$1046F-$104C8 全字节确）：$3C,x&$03==0→BEQ 落 $8499 直入 $4A,x bit7 测、跳 $0361 门——"
+      + "b222 勘：旧注误书 $8490 一字之误；非零支存 X、AND #$FD 取偶槽 TAX、LDY #$8C JSR $A597 PLA TAX，"
+      + "BCC@$8490——b222 勘：旧注『CS→$8490』方向反（字节 90 0d）；进位保留支 $4A,x&$C0==$C0→$0316,x=0；"
+      + "$8490 门 $0361,x&$7F==7（BNE 出 $84C9）且 $4A,x#$80 须负；Δ=($92/$9B+$AD/$B6,x)−($D2:$D3)→$2B:$2C，"
+      + "BMI 支 $43,x&$7F≠#$26 时写 #$26（BPL 支不写，旧注 BMI/BPL 定 措辞宽）；尾落穿 $84C9 RTS。入口=JSR "
+      + "恰 1 站 $80C0@phys$100c0（∈slot_state_tick_806e 正文 JSR $846F/JSR $82ED/RTS 三连）——b222 勘：旧注"
+      + "『$80C0 跳表』性质误书（系代码体，非跳表；1616 热观察保留）。b222 勘。",
 };
 
 
@@ -3000,9 +3022,10 @@ const sub_geom_band_b075 = {
   name: "sub_geom_band_b075",
   entryPhys: 0x13075,
   spans: [[0x13075, 0x130b5]],
-  doc: "子表槽4 几何带判定(全冷，入口证据=子表槽4 向量)：$045E,x==0→$B03D；$045A,x≥6→$B03D；$0458,x 三档："
-      + "≥$30→$B08E、<$28→$B095(二者=$046C,x 符号镜像互补 BPL/BMI 对→$0311,x=#$40/#$C0)、[$28,$30)→BCS 界内"
-      + "跳入共享尾 $B071 JSR 已证 $B223 后 RTS；尾强制 $45,x&$7F==1(否则置 1)。",
+  doc: "子表槽4 几何带判定（全冷；入口证据=$B033 子表槽 4 词向量 75 b0 字节对确，b217 五向量表复核）："
+      + "$045E,x==0→BEQ $B03D；$045A,x≥6→BCS $B03D；$0458,x 三档：≥$30→BCS $B08E、<$28→BCC $B095（双腿 "
+      + "$046C,x 符号镜像互补 BPL/BMI 对→$0311,x=#$40/#$C0 字节确）、[$28,$30)→BCS 跳入共享尾 $B071 JSR 已证 "
+      + "$B223 后 RTS；尾强制 $45,x&$7F==1（BEQ 已 1 跳 $B0B4 RTS，否则写 #1）。b222 全符。",
 };
 const behave6_typegate_stream_b0b5 = {
   name: "behave6_typegate_stream_b0b5",

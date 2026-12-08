@@ -246,21 +246,29 @@ const scroll_record_tail_c213 = {
 };
 
 // —— 第五十八批（2026-12-03）：E 窗口 $F49F/$F51F/$F611 滚动方向服务三连 ——
-// $F49F：$35 bit5 门；$E0 逐位(上/下/左/右/…)→JSR $F56E/$F54E 发射滚动方向
-// 记录 + $0435/$0434 计数器 ±（界查 cpx #2/beq）；汇 $F519 LDA #$49 JSR $FC20，
-// RTS $F51E/$F54D 双尾。入口=已证 JSR@$EB83(帧服务，scr 带热 2165×)。
+// $F49F：$35 bit5 门；$E0 逐位测——bit2/bit3→JSR $F54E($0434 ±)，bit4→JSR $F56E($0435 增)，
+// bit0/bit1 发射块系死壳（LDY #$80+BNE 恒跳抢跳，b222 勘）；汇 $F519 LDA #$49 JSR $FC20；
+// 本员尾=$F51E RTS（$F54D 属 vsync 员）。入口=已证 JSR@$EB83(帧服务，scr 带热 2165×)。
 const scroll_dir_service_f49f = {
   name: "scroll_dir_service_f49f",
   entryPhys: 0x1f49f,
   spans: [[0x1f49f, 0x1f51f]],
-  doc: "$35 bit5 门控；$E0 位→$F56E/$F54E 方向发射+$0434/$0435 计数 ±；尾 LDA #$49 JSR $FC20。入口=已证 JSR@$EB83。",
+  doc: "$35 bit5 门（BEQ→$F51E RTS）；$E0 LSR 逐位测——b222 勘：旧注『逐位→$F56E/$F54E 发射+计数 ±』不实："
+      + "bit0/bit1 发射块（$F4AE/$F4C7）系静态死壳，前置 LDY #$80+BNE 恒跳抢跳、仅余 Y=#$80 预置副作用（影响"
+      + "后续发射 Y 参）；真发射=bit2/bit3→JSR $F54E（$0434 ±1、界查 CPX #2/BEQ，bit3 $0434==0 提前 $F51E "
+      + "RTS 不出记录）+ bit4(#$20)→JSR $F56E（$0435 增、≥#3 清零回绕）；汇 $F519 LDA #$49 JSR $FC20 各路皆至"
+      + "（提前 RTS 路除外）；本员尾=$F51E RTS（旧注『$F51E/$F54D 双尾』之 $F54D 属 scroll_vsync_emit_f51f，"
+      + "勘）。入口=JSR 恰 1 站 $EB83（已证帧服务，2165× 观察保留）。b222 勘。",
 };
-// $F51F：$35 bit5 且 $04A5 bit4 → $FF/#$80 或 $00 经 $F54E+$F56E 成对发射。
+// $F51F：$35 bit5 门；$04A5 bit4 置→$FF/#$80 对、清→$00 对，经 $F54E+$F56E 成对发射（$FC 支死壳，b222 勘）。
 const scroll_vsync_emit_f51f = {
   name: "scroll_vsync_emit_f51f",
   entryPhys: 0x1f51f,
   spans: [[0x1f51f, 0x1f54e]],
-  doc: "$04A5 bit4 选 $FF/$00 对经 $F54E+$F56E 发射。入口=已证 JSR@$EB86(scr 带 2165×)。",
+  doc: "$35 bit5 门（BEQ→$F54D RTS）；$04A5 bit4 置→A=#$FF/Y=#$80 对 JSR $F54E+JSR $F56E；清→$F543 A=#$00 "
+      + "对（全字节确）。b222 勘：旧注『bit4 选 $FF/#$80 或 $00』涉歧——每支前置 LDA #$FC 分支（$F532/$F53D）均"
+      + "静态死壳（$F530/$F53B BNE 恒跳抢跳），$FF/$80 与 $FC 之间无选择性，bit4 置必发 $FF/#$80；尾 RTS $F54D。"
+      + "入口=JSR 恰 1 站 $EB86（scr 带 2165× 保留）。b222 勘。",
 };
 // $F611：scroll_commit_d96d 同族变体（$2006 落点 #$2A80；$0662 而非 $0661）。
 // 入口=未证宿主 JSR@$ECC9(静态唯一站点；五带冷——五十三批"静态调用点+界内跳
