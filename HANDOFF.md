@@ -2268,3 +2268,13 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   bcd_digit_add_be5e；sub_countdown_b042。
 - 未拍榜余 313/919。本会话累计 b191-b230 四十批 365 员次、勘 175 处。
   下批候选（b210_pick 顺延）：behave_timer_dispatch_aa18 及顺位。
+## 2026-12-08 b231：未拍榜十员对拍（配对门探针/距离仲裁/VRAM画笔/状态切换机/计时派发/子流字调用/冷却再装填/取流门/flagbit7拷贝/判定盒）
+- 勘 4（详见 commit 78f1f05）：obj_pair_probe_a41c 三分支搅混（==0 腿验 $0460,x、==1 腿验 $004A,y、>1 径入
+  计数腿；LDY $0456,x 死装载照录）；obj_dist_arbitrate_8a2d『静态无 JSR』不实（恰 1 站 JSR@$823B∈
+  script_cmd_8236）＋$869F/$871F 早已具名；vram_string_paint_f69b 头 JSR e798 漏记＋入口恰 6 站＋$2002 伴读合；
+  script_state_switch_8318 #1→$8382 非 $837E＋$D1<2 腿 BCC→$839F 共腿＋入口双分支 BMI@$10306/BCC@$10315。
+- 全符 6：behave_timer_dispatch_aa18（$AA2F 五向量字确、JMPI@phys$12A2C 体内）；substream_word_call_b10f；
+  cooldown_reload_b506（入口 JSR@$A6A7 字确）；stream_fetch_bcc_gate_839d（$832C 项4=9d）；
+  copy794_74c_flagbit7_83cd；box_contains_97eb（中段落腿精化、入口恰 4 站字确）。
+- 未拍榜余 303/919。本会话累计 b191-b231 四一批 375 员次、勘 179 处。
+  下批候选（b210_pick 顺延）：behave8_flip_rearm_b13c（doc387 巨员，慎排）、sub_clear_b03d 及顺位。
