@@ -1689,3 +1689,4 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 脚本归档 evidence/{ptrval_scan,ctx_dump,gates_19adb,gates2_19adb,pw29b,pw29c,pw29d}.js；pw29x 系列=bus 挂钩按目标值/目标表字抓 pc-phys+ROM 上下文（physOf 口径同 datamap.js），带内 ~5-10min/20k 帧。
 - **剩余 16 全 HOLD 族，拦因不变；DEBT 线八类自主证据通道全部打尽，唯一关口=用户拍板 ADR-004（A=HOLD-WAIVER，机制已预置于 final_debt.js 默认关，落地批≈1h：16 行豁免台账+METHOD.md 终局口径+闸门+HANDOFF；B=14B→8B 下调；C=永久挂起）**。
 - 教训备忘：pkill -f 模式会匹配到发起 shell 自身 cmdline（heredoc 内含同名串）导致自杀——先写文件后另起命令杀进程，或用 pgrep -f "[p]w29…" 括号法且 cmdline 中不出现裸串。
+- 125aa33 勘正补扫：原 ptrval_scan 仅扫单槽 LE（欠采样实现缺陷）；补 LE+BE×4 槽全相位=217 命中/86 已证载体全否决零新证人（含 e754 热跳板可否证=落点 u8$10754）；八通道打尽结论经勘正成立且更强。教训：**指针反查类通道必须 LE+BE×全槽相位**，19adb 证人恰是 BE 表成员全靠 straddle 撞中检测入口。
