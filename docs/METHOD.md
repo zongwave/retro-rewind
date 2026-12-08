@@ -125,7 +125,35 @@ Game::tick() = Input + Player + Enemies + Scripts
 5. **Layered Reconstruction** — 机器指令 → Basic Block → Routine → 语义模式 → 领域模型逐层提升。
 6. **AI Is Not the Oracle** — AI 可以提出假设，但不能自己证明自己。
 
-## 8. 现状
+## 8. 终局取证目录（DEBT 线）
+
+DEBT = ROM 中既无台账数据窗归属、也不在任何例程 span 内的程序块计数，
+判据唯一：`workshop/tools/final_debt.js`。销账必须给出过闸门的语义证人。
+自主取证通道共八类（b171 时点全部打尽）：
+
+| 通道 | 内容 | 工具/证据位置 |
+|---|---|---|
+| 取指足迹 | 95 回放带逐地址执行计数（hm_*.bin），窗体 hist=0 是一切冷判定前提 | `tools/hotmap.js`、`tools/ledger_hist_scan.py` |
+| 静态绝对读点 | 已证例程的 ROM 绝对读写目标全量建图（19,290 指令/5,567 目标） | ADR-004 §1 |
+| 形态判读 | 单值游程/单调递增/网格相位/低熵字母/明文串/记录头族 | 台账行内注 |
+| 全 PRG 孪生对拍 | 字节串在同族带内的孪生与网格延续 | 各批复评脚本 |
+| 镜像可否证 | 同逻辑址在他 8KB unit 副本全差 ⇒ 排除别名误判 | 各批 gates 脚本 |
+| 明文语义破译 | 人读出的字段/字母/记录结构（如 DD2 人名带） | evidence/ |
+| ⑦ 总线数据读+归因 | `bus.read ∧ constVal===undefined` 真数据读周期（含间接寻址）+调用栈归因；13 带/3.887 亿读归档 | `tools/datamap.js`、`evidence/b170_datamap_reads.md` |
+| ⑧ 指针值反查 | 全 PRG 扫 LE+BE × 4 槽 16 位字==冷块逻辑址；命中按载体归属：落已证指针表的 entry 成员才构成证人 | `evidence/ptrval_full_scan.js`、`evidence/b171_ptrval_channel.md` |
+
+每次入账批须同时过六路门：窗内块起点==声明全集；窗体全带 hist=0；台账+idiom span
+位图零撞；同 bank+全 PRG JSR/JMP/JMPI 硬入口=0；分支落窗站点逐站幻影判（站体+邻域
+hist=0）；镜像对拍全差。批出口再过三件套：`final_debt` 差集 cleared==声明精确零新增、
+`ledger_hist_scan` hot_rows=0、`span_audit` 基线不变。
+
+b171 时点判据=16，全部为 HOLD 族（拦因在账：短游程<14B 先例下界/夹心贴界/混体无锚），
+收口口径见 `docs/ADR-004-terminal-hold-family.md`（待拍板）。任何撤账口径均绑定
+**取指足迹复热自动回冲**语义：豁免块一旦在未来带集中出现取指足迹即复活入冷单；
+dm 数据读信号只作人工评审触发器（通用零页指针 straddle 使任何窗体数据读恒非零，
+不能作回冲触发——b170 实证）。
+
+## 9. 现状
 
 ```text
 Machine Reconstruction       ██████████
