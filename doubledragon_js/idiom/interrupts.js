@@ -14,18 +14,20 @@ const nmi_handler = {
   name: "nmi_handler",
   entryPhys: 0x1ebec,
   spans: [[0x1ebec, 0x1ec27]],
-  doc: "NMI：PPU 地址复位+帧计数+按模式切 bank/写信箱，far 桥还原窗口后经 $D0A0 OAM 更新 RTI。",
+  doc: "NMI：$2006 双写 0(滚动锁存复位)+JSR $D96D(scroll_commit 提交)；汇 $EBF7：INC $F1 帧计数+$F4 查 $EC28/$EC2E 双行表(首行 0 取次行)同写 $C000/$C001+$E000,X(X=$EA) 信箱+$F0=0 清忙；$EC14 弹 $BFFF/$EB 影子经 $FF2D far 桥还原 $8000 窗口+JSR $D0A0 OAM 交换；$EC21 弹 AXY RTI。b186 补缺：$D96D 提交与 $F0=0。",
 };
 
 // IRQ/BRK 处理（向量 $EC34 直入）：
-//   压 A/X/Y/$BFFF/$EB 现场；$E000/$E001 记返回锚；按 $F4*2 查服务向量表
-//   $EC64 → JMPI $00F7 分派（服务程序在他处，尾部汇入 $EC57：PLA; JSR $FF2D
-//   弹 bank; PLA→$EB 写 $8000; JMP $EC21 共享弹栈 RTI 尾）。
+//   压 A/X/Y 后 A 快照写 $E000/$E001（旧注"记返回锚"未证，实为 A 值信箱）；
+//   再压 $EB、$BFFF（b186 勘正顺序，旧注 $BFFF/$EB 倒置）；按 X=2*$F4 查服务
+//   向量表 $EC64（表四项静态坐死：0→$EC6C、1/3→$EC7D、2→$ECB7）→ JMPI ($F7)
+//   分派（服务在他处，尾汇入 $EC57：PLA; JSR $FF2D 弹 bank; PLA→$EB 写 $8000;
+//   JMP $EC21 共享弹栈 RTI 尾）。
 const irq_brk_handler = {
   name: "irq_brk_handler",
   entryPhys: 0x1ec34,
   spans: [[0x1ec34, 0x1ec64]],
-  doc: "IRQ：压现场，$F4 模式查 $EC64 向量 JMPI 分派服务；服务尾经 far 桥还原 bank 共享 RTI。",
+  doc: "IRQ：压 AXY+A 快照写 $E000/$E001 信箱+压 $EB/$BFFF；X=2*$F4 查 $EC64 向量(0→$EC6C、1/3→$EC7D、2→$ECB7) JMPI 分派；服务尾经 $EC57 far 桥还原 bank 共享 RTI。b186 补表四项全录+压栈顺序。",
 };
 
 // —— $EB50-$EBDB 帧处理弹栈族（尾全部 JMP $EC21——该尾在已证 nmi_handler
@@ -88,14 +90,15 @@ const oam_swap_update_d0a0 = {
   spans: [[0x1d0a0, 0x1d0b7]],
   doc: "$F1==1 门（否→RTS）；压 $19/$1A，Y=0/$1A=$FF/$X=$06 置初值；$D0B7 起让位已证 mirror_sort_oam_y。",
 };
-// $C14E：帧服务三段例程（far 被调）。读 $BFFF 应答 MMC3 IRQ（PHA 丢弃）；
-// JSR $C160（#30 节拍判→$C325）/$C3D0/$C596 三段服务；PLA 复原累加器；
-// JSR 已证 $FF2D far 返回桥；RTS。
+// $C14E：帧服务三段例程（far 被调）。读 $BFFF 应答 MMC3 IRQ，值 PHA 暂存
+// （b186 勘正：非丢弃——三段服务后 PLA 弹回 A，RTS 时 A=$BFFF 应答值）；
+// JSR $C160（#30 节拍判→$C325）/$C3D0/$C596 三段服务；JSR 已证 $FF2D far
+// 返回桥；RTS。
 const frame_service_c14e = {
   name: "frame_service_c14e",
   entryPhys: 0x1c14e,
   spans: [[0x1c14e, 0x1c160]],
-  doc: "$BFFF 应答丢弃；JSR $C160/$C3D0/$C596 三段；PLA；JSR 已证 $FF2D 桥 RTS。",
+  doc: "读 $BFFF 应答 MMC3 IRQ 并 PHA 暂存；JSR $C160/$C3D0/$C596 三段服务；PLA 弹回应答值入 A（RTS 返回值）；JSR 已证 $FF2D 桥 RTS。b186 勘正：旧注\"丢弃\"不实，是跨调用暂存。",
 };
 
 // —— 第六十三批（2026-12-03）：$EBE0/$EBE6/$EC7D/$ECB7/$ECDD IRQ 模式服务组 ——
