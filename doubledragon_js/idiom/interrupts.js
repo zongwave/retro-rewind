@@ -64,14 +64,15 @@ const frame_mode_tail = {
   doc: "$F0|=#$80 置忙位(旧注\"正化\"方向反)→JSR $C670；$F3 bit7 置则一次性消费($F4←$F3&$7F、$F3←0)；按 $F4 三路：0→$2006 双写 0 锁存+JSR $D96D(scroll_commit)、1/3→JSR $ECDD、其余→JSR $D99B(scroll_commit_alt2)（出 span 均落已证 nmi_handler span 的汇 $EBF7：INC $F1+按 $F4 查 $EC28/$EC2E 双行表(首行 0 则取次行)写字节到 $C000/$C001/$E000,X 信箱+清 $F0→$EC14 bank 弹还原→$EC21）。",
 };
 
-// $FF60：NMI 向量真入口（$FFFA:$FFFB=$FF60 实测）。BIT $EC：N 置位（NMI
-// 屏蔽影子）→出 span $FF6C；V 置位→JMP $EB6E（已证 frame_handler_f0）；
-// 否则 JMP $EB9B（已证 far_state_handler）。每帧一次。
+// $FF60：NMI 向量真入口（$FFFA:$FFFB=$FF60 实测）。BIT $EC 后真值表
+// （b185 勘正，旧注两处方向反写）：N 清→出 span $FF6C；N 置∧V 清
+// （bvc $FF69）→JMP $EB6E（已证 frame_handler_f0）；N 置∧V 置→JMP
+// $EB9B（已证 far_state_handler）。每帧一次。
 const nmi_vector_dispatch_ff60 = {
   name: "nmi_vector_dispatch_ff60",
   entryPhys: 0x1ff60,
   spans: [[0x1ff60, 0x1ff69]],
-  doc: "NMI 向量入口：BIT $EC；N→出 span $FF6C；V→JMP 已证 $EB6E；否则 JMP 已证 $EB9B。",
+  doc: "NMI 向量入口：BIT $EC；N 清→出 span $FF6C；N 置∧V 清→JMP 已证 $EB6E；N 置∧V 置→JMP 已证 $EB9B。b185 勘正：旧注 N/V 两处方向反写。",
 };
 
 // $D0A0：OAM 双缓冲交换更新（nmi_handler 文档所述 "$D0A0 OAM 更新" 正主）。
@@ -116,22 +117,24 @@ const nmi_stub_ebe6 = {
 // $EC7D：IRQ 服务表($EC64)模式 1/3 处理器：$F2==0 首跑支：lda $ec28 查
 // sec/sbc $ec28,X 差值经 $EC98 三连 MMC3 写($C000/$C001/$E001)+JSR 已证 $D96D+
 // INC $F2+JMP $EC57(irq_brk_handler span 弹栈尾)；$F2!=0 支 $ECA9：sta $E000+
-// INC $F2+JSR $F5E0/$FC34(far 桥，已证包装)+JMP $EC57。$EC81-$EC90 死支($EC85
-// bne 恒取自指)。入口=已证 irq_brk_handler jmpi 表项 $EC64+2/+6；$F4∈{1,3}=
+// INC $F2+JSR $F5E0/$FC34(far 桥，已证包装)+JMP $EC57。$EC87-$EC8E 死支($EC85 BNE 恒取自指，LDA #$80 使 Z 恒 0；死支体=$EC2E 双行变体，$EC81-$EC85 为活前缀)。入口=已证 irq_brk_handler jmpi 表项 $EC64+2/+6；$F4∈{1,3}=
 // 游玩模式，attract 期五带 0 观测(表项 jmpi 仅 $F4=0→$EC6C 被观测)。
 const irq_service_ec7d = {
   name: "irq_service_ec7d",
   entryPhys: 0x1ec7d,
   spans: [[0x1ec7d, 0x1ecb7]],
-  doc: "IRQ 模式1/3 服务：首跑查 $EC28 差值写 MMC3/信箱+JSR $D96D；复跑 sta $E000+JSR $F5E0/$FC34；尾汇入 $EC57 弹栈。入口=jmpi 表项(0 转移)。",
+  doc: "IRQ 模式1/3 服务：$F2==0 首跑 A=$EC28[0]−$EC28[$F4] 差值经 $EC98 写 $C000/$C001/$E001+JSR $D96D+INC $F2；$F2≠0 复跑 A=$F2 写 $E000 信箱+INC $F2+JSR $F5E0/$FC34；均尾汇入 $EC57 弹栈。死支 $EC87-$EC8E=$EC2E 双行变体。入口=jmpi 表项(游玩模式 $F4∈{1,3}，attract 0 观测)。b185 勘正死支定位与 $EC85 恒跳机理。",
 };
-// $ECB7：IRQ 服务表模式 2 处理器：$F2==0：A=#$18；否则 A=$F2；$ECD1 共用尾：
-// sta $E000+INC $F2+JSR $F5E0/$FC34+JMP $EC57。入口=jmpi 表项 $EC64+4。五带 0 观测。
+// $ECB7：IRQ 服务表模式 2 处理器（b185 勘正：旧注把首跑支误记成 $E000 信箱尾，
+// 且给复跑尾多记了 INC $F2）：$F2==0 首跑=$ECBB：A=#$18(LDX #$80 后 BNE 恒跳，
+// $ECC1 #$1C 为死支)→写 MMC3 $C000/$C001+JSR $F611(B 屏滚动提交,已证)+INC $F2
+// +JMP $EC57；$F2≠0 复跑=$ECD1：A=$F2 写 $E000 信箱+JSR $F5E0/$FC34(无 INC)
+// +JMP $EC57。入口=jmpi 表项 $EC64+4。五带 0 观测。
 const irq_service_ecb7 = {
   name: "irq_service_ecb7",
   entryPhys: 0x1ecb7,
   spans: [[0x1ecb7, 0x1ecdd]],
-  doc: "IRQ 模式2 服务：#$18/$F2 写信箱 $E000+INC $F2+JSR $F5E0/$FC34，尾汇入 $EC57。入口=jmpi 表项(0 转移)。",
+  doc: "IRQ 模式2 服务：$F2==0 首跑 #$18 写 MMC3 $C000/$C001+JSR $F611+INC $F2；$F2≠0 复跑 A=$F2 写 $E000 信箱+JSR $F5E0/$FC34(无 INC)；均尾汇入 $EC57。入口=jmpi 表项(0 观测)。b185 勘正：首跑支非信箱尾，复跑尾无 INC。",
 };
 // $ECDD：模式闸：$F4∈{1,3} → $ECEA：$E9=($E9&$FC)|$0663、读 $2002、$2005←$F5、
 // $2005←$0661(粗调)、$2000←$E9、RTS；否则 $ECE7 中段→$ED07：cmp #$02 双分支
@@ -152,14 +155,14 @@ const nmi_glue_ff69 = {
   spans: [[0x1ff69, 0x1ff6c]],
   doc: "NMI N=1/V=0 支：JMP 已证 $EB6E。入口=已证 dispatch span $FF64 BVC。",
 };
-// $FF6C：N 清支：V 置位→$FF71 中断帧丢弃段($E9 &= #$7F 关 NMI→$2000+读 $2002+
-// PLA×4 弃帧+STA $EC+PLA+RTS)；V 清→JMP 已证 $EB50(alt_frame_handler)。
-// 入口=已证 dispatch span $FF62 BPL。
+// $FF6C：N 清支（b185 勘正方向）：V 清（bvc $FF71）→中断帧丢弃段($E9 &= #$7F
+// 关 NMI→$2000+读 $2002+PLA×4 弃帧+STA $EC+PLA+RTS)；V 置→JMP 已证
+// $EB50(alt_frame_handler)。入口=已证 dispatch span $FF62 BPL。
 const nmi_glue_ff6c = {
   name: "nmi_glue_ff6c",
   entryPhys: 0x1ff6c,
   spans: [[0x1ff6c, 0x1ff85]],
-  doc: "NMI N=0 支：V 置位→$FF71 关 NMI+PLA×4 弃帧 RTS；V 清→JMP 已证 $EB50。入口=已证 dispatch span $FF62 BPL。",
+  doc: "NMI N=0 支：V 清→$FF71 关 NMI+PLA×4 弃帧 RTS；V 置→JMP 已证 $EB50。入口=已证 dispatch span $FF62 BPL。b185 勘正：旧注 V 方向反写(bvc)。",
 };
 module.exports = makeDomain("interrupts", [nmi_handler, irq_brk_handler,
   alt_frame_handler, frame_handler_f0, far_state_handler, frame_mode_tail,
