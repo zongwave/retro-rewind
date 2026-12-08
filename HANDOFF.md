@@ -1681,3 +1681,11 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - **DEBT 线全部自主证据通道（七类）打尽，唯一剩余=用户拍板 ADR-004（A=HOLD-WAIVER 自动撤账·推荐 / B=下界下调 / C=永久挂起）**。拍 A 后工序=final_debt.js 豁免集+复热回冲、METHOD.md 终局口径节、台账批注行、闸门链、HANDOFF。
 - 闸门口径备忘：final_debt.js 自定义带目录必须逐个 `--hist-dir`（裸路径参数被静默忽略）；ledger_hist_scan.py/final_debt 的 glob 只吃 `hm_*.bin`，dm_* 数据读 bins 不会污染取指口径（已实证 0373c99）。全链复跑（b170 后）：final_debt 66/29/95-bin 三口径均 17、冷单差集精确；span_audit 931 例程 6/1/1 基线；ledger_hist_scan hot_rows=0。runtime/idiom 自 b164 零改动，XCHECK/routine_equiv 结论沿袭 b164 全绿。
 - 2871057：final_debt.js HOLD-WAIVER 预置通道已上线（默认关；台账含 `STATIC-DATA HOLD-WAIVER phys$… win$… NB` 行才生效）。拍 A 后落地清单缩为=①台账尾追加 17 行豁免批（逐块拦因照抄 b167 维持注）+链头 DEBT REMAINING 插 b171 节；②METHOD.md 终局口径节；③闸门链复跑（预期 waived=17 COLD=0 冷单空+台账批注 hot_rows=0 不受影响）；④commit+push+HANDOFF。约 1h。机制三向自测记录=/tmp/v60/b170/（ledger_wv.txt+hm_synth_reheat.bin 可重放）。
+
+## b171 第八通道「指针值反查」新证人批（2026-12-08，commit 16309b0，已 push）
+- 判据 17→16（final_debt 95-bin：`--hist-dir /tmp/v60 --hist-dir /tmp/v60/sweep --hist-dir tapes/sweep`；uncovered 455→454；cleared=={19adb} 精确零新增；ledger_hist_scan hot_rows=0；span_audit 931=6/1/1 基线不变）。
+- 通道定义=全 PRG 扫 LE 16 位字==HOLD 块逻辑窗址，命中按载体归属判定。10 已证窗内命中 9 否决（拦因=evidence/b171_ptrval_channel.md 表）；1 实锤=已账表 L9944-1 entry $9ADB==冷块起点+次 entry $9AEE 右界⇒REC-9ADB 19B。**勘正：前节备忘「275B」系 0x13→0x113 抄录错，窗体实为 19B，历史 gates 全部按 19B 跑，结论有效**。
+- 指针链三段闭环（b169_bot_s42）：表字 19950/19951 读 1623/21 次=span:entities.js 表项取数器(hist 823k)；$29<=$DB/$2A<=$9A 成对写 1245 次/60k 帧；entry→$29→span:conditions.js LDA ($29),y 消费本窗。基址装载一跳站点未钉死=三段并证（Preserve Uncertainty 已注）。
+- 脚本归档 evidence/{ptrval_scan,ctx_dump,gates_19adb,gates2_19adb,pw29b,pw29c,pw29d}.js；pw29x 系列=bus 挂钩按目标值/目标表字抓 pc-phys+ROM 上下文（physOf 口径同 datamap.js），带内 ~5-10min/20k 帧。
+- **剩余 16 全 HOLD 族，拦因不变；DEBT 线八类自主证据通道全部打尽，唯一关口=用户拍板 ADR-004（A=HOLD-WAIVER，机制已预置于 final_debt.js 默认关，落地批≈1h：16 行豁免台账+METHOD.md 终局口径+闸门+HANDOFF；B=14B→8B 下调；C=永久挂起）**。
+- 教训备忘：pkill -f 模式会匹配到发起 shell 自身 cmdline（heredoc 内含同名串）导致自杀——先写文件后另起命令杀进程，或用 pgrep -f "[p]w29…" 括号法且 cmdline 中不出现裸串。
