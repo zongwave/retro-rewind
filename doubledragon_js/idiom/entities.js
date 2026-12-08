@@ -2888,7 +2888,8 @@ const stream_fetch_pair739_83fc = {
   name: "stream_fetch_pair739_83fc",
   entryPhys: 0x143fc,
   spans: [[0x143fc, 0x14406]],
-  doc: "流字节单值双写 $0739/$073A 全局对；INY RTS。冷槽（--pairs 唯一 phys$1ca95 命中判噪声）。",
+  doc: "流字节单值双写 $0739/$073A 全局对；INY RTS@$14405。冷槽(xrefs 静态零 JSR/JMP 站，"
+      + "--pairs 唯一 phys$1ca95 命中判噪声)。体逐字节合。b244 全符。",
 };
 const objptr_stream_load_8406 = {
   name: "objptr_stream_load_8406",
@@ -3127,7 +3128,8 @@ const pair_deactivate_ae6f = {
   name: "pair_deactivate_ae6f",
   entryPhys: 0x12e6f,
   spans: [[0x12e6f, 0x12e78]],
-  doc: "配对停用尾：$4C,x 负→RTS 否则 $6C,x=0。入口=跳板 $AD90 + $ADDA + 多界 BPL $AE73/BMI $AE77 中段跳入。",
+  doc: "配对停用尾：$4C,x 负(BMI)→$AE77 RTS 否则 $6C,x=#0 后 RTS。入口=跳板 $AD90/$ADDA "
+      + "(JMP 6F AE×2，xrefs 恰 2 站)；无中段跳入(xrefs 证)。体逐字节合。b244 全符。",
 };
 const pair_state5_ae78 = {
   name: "pair_state5_ae78",
@@ -3635,7 +3637,8 @@ const stage_param_snapshot_956f = {
   name: "stage_param_snapshot_956f",
   entryPhys: 0x1956f,
   spans: [[0x1956f, 0x19588]],
-  doc: "($29) 双字节→$2b:$2c，Y=3..0 ($2b),Y→$00d0,Y/$00d4,Y 双 4B 拷贝 RTS。入口=JSR@phys$18806($8800 派发器) 实测 1×。",
+  doc: "($29) 双字节→$2b:$2c，Y=3..0 ($2b),Y→$00d0,Y/$00d4,Y 双 4B 拷贝(DEY BPL 回环) RTS@$19587。"
+      + "入口=JSR@phys$18806($8800 派发器) 实测 1×(xrefs 恰 1 站)。体逐字节合。b244 全符。",
 };
 const dead_slot_mark_9588 = {
   name: "dead_slot_mark_9588",

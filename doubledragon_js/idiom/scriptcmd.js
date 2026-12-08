@@ -73,7 +73,11 @@ const cmd_record9_load_904e = {
 };
 const cmd_stage_reset_9086 = {
   name: "cmd_stage_reset_9086", entryPhys: 0x19086, spans: [[0x19086, 0x190bc]],
-  doc: "关卡重置：JSR 已证 $9450($3E/$42 清)→$0498=4/$0499=$5A/$0490=$10/$C5=$1E→ldy #$0A 读 ($2B),$0A→$0427→JSR $904E+已证 $FEFD→$0429=0、$0427&3==2 则 A=#$83 否则 $00→$CD RTS。入口=TBL-8F6D idx1+jmpi (18f69) 实测 1×。",
+  doc: "关卡重置：JSR 已证 zp3e42_clear_9450($9450)→$0498=#$40/$0499=#$5A/$0490=#$10/$C5=#$1E→ldy #$0A "
+      + "读 ($2B),Y→$0427→JSR cmd_record9_load_904E+已证 mmc3_r6_latch2_gated_fefd($FEFD)→$0429=#0、"
+      + "$0427&3==2 则 A=#$83 否则 #$00→$CD RTS@$190BB。入口=TBL-8F6D idx1 表对 86 90@phys$18F6F "
+      + "字确(bank6 窗读，勿按 log 直读)+jmpi ($0029)@$18F69 实测 1×。——勘：旧注 $0498=4 应为 #$40；"
+      + "『($2B),$0A』措辞实为 ($2B),Y·Y=#$0A；$9450/$904E/$FEFD 具名补记。体逐字节合。b244 勘。",
 };
 const cmd_rts_90bc = {
   name: "cmd_rts_90bc", entryPhys: 0x190bc, spans: [[0x190bc, 0x190bd]],

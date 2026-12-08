@@ -46,7 +46,9 @@ const state15_init_8d91 = {
 };
 const state16_relay_flip_8dc2 = {
   name: "state16_relay_flip_8dc2", entryPhys: 0x08dc2, spans: [[0x08dc2, 0x08de3]],
-  doc: "连体：状态 $16 中继（guard→JSR 已证 $A026→A=#$16 JSR 未证 $A370）落穿门——$C7,X&$7F==$04 且 $55,X==0 时 $0063,X^=$80；RTS。入口=TBL idx52 表对 raw（证据式）。",
+  doc: "连体：状态 $16 中继（guard→JSR 已证 $A026→A=#$16 JSR 已证 state_transition_a370($A370)，"
+      + "idx52=C2 8D@phys$8132 字确）落穿门——$C7,X&$7F==$04 且 $55,X==0 时 $0063,X^=$80；"
+      + "RTS@$8DE2。——勘：旧注『JSR 未证 $A370』过时(同 pattern)。入口=TBL idx52 表对 raw。体逐字节合。b244 勘。",
 };
 const state19_stream_8dee = {
   name: "state19_stream_8dee", entryPhys: 0x08dee, spans: [[0x08dee, 0x08e14]],
@@ -76,7 +78,9 @@ const state18_drain_8e90 = {
 };
 const jmp_state12_8ed5 = {
   name: "jmp_state12_8ed5", entryPhys: 0x08ed5, spans: [[0x08ed5, 0x08ed8]],
-  doc: "单跳中继：JMP $8D0E（状态 $12 体复用槽）。入口=TBL idx59+已证 $80AD 实测 26/78×。",
+  doc: "单跳中继：JMP $8D0E(状态 $12 体复用槽，state12_relay_8d0e)。入口=TBL idx59=D5 8E@phys$8140 "
+      + "字确+$80AE 派发槽实测 26/78×(偶址更正，b238 错位 pattern 第五例：$80AD 系奇址假阳性)。"
+      + "体 3 字节合。b244 全符。",
 };
 const state1b_relay_flip_8ed8 = {
   name: "state1b_relay_flip_8ed8", entryPhys: 0x08ed8, spans: [[0x08ed8, 0x08efe]],
@@ -173,7 +177,9 @@ const slot_rec_copy_pair_a34c = {
 };
 const slot_diff_bump_a359 = {
   name: "slot_diff_bump_a359", entryPhys: 0x0a359, spans: [[0x0a359, 0x0a370]],
-  doc: "槽计数差推进：$92,X-$0092,Y==0→RTS；否则 $92,X+=2 无进位→RTS；进位则 $92,X-=4 补偿回卷 RTS。入口=bank4/bank5 三处静态 JSR($91EB/$9B92/$9D8E，宿主未证注记)。",
+  doc: "槽计数差推进：$92,X−$0092,Y==0(BEQ)→$A36F RTS；否则 INC×2(+2，INC 不改 C) BCC 无进位→RTS；"
+      + "进位则 DEC×4(−4 补偿回卷)续落 $A36F RTS。入口=bank4/bank5 三站静态 JSR "
+      + "($91EB/$9B92/$9D8E，xrefs 恰 3 站，宿主未证注记)。体逐字节合。b244 全符。",
 };
 const state_transition_a370 = {
   name: "state_transition_a370", entryPhys: 0x0a370, spans: [[0x0a370, 0x0a390]],
@@ -343,8 +349,11 @@ const pose7scale_b_8803 = {
 };
 const pose7scale_c_8838 = {
   name: "pose7scale_c_8838", entryPhys: 0x08838, spans: [[0x08838, 0x0886d]],
-  doc: "TBL-$80CA idx28 handler：变体 C——$0316,x=#$04/$0325,x=#$06/$9DC6 参 #$08；"
-      + "尾 JMP $87F1。入口=TBL idx28 表对 raw(long/fuzz_long 0 命中)。",
+  doc: "TBL-$80CA idx28 handler(idx28=38 88@phys$8102 字确)：变体 C——guard→JSR 已证 $A026+"
+      + "JSR 已证 partner_load_a22b($A22B)+JSR 已证 $A056；$0316,x=#$04/$c7,x=#$07/$0325,x=#$06/"
+      + "$4a,x|=$C0/JSR $9DC6 参 #$08/$032d,x=#$C0/JSR 已证 slot_dir_from_shadow_a03e($A03E)/$55,x=#$04；"
+      + "尾 JMP $87F1。——勘：旧注漏 $c7,x=#$07、$4a,x|=$C0、$032d,x=#$C0 三写与 $A22B/$A056/$A03E "
+      + "三 JSR。入口=TBL idx28 表对 raw(long/fuzz_long 0 命中)。体逐字节合。b244 勘。",
 };
 
 /* b77 扩窗：bank4 log$886D-$8A2B(phys$0886d-0x08a2c) TBL-$80CA idx29-36 八
@@ -500,10 +509,10 @@ const state1f_relay_90aa = {
 };
 const state4c_crawl_90c1 = {
   name: "state4c_crawl_90c1", entryPhys: 0x090c1, spans: [[0x090c1, 0x09115]],
-  doc: "TBL-$80CA idx68(k76) handler(爬行位移)：$43,x 非负支 JSR 已证 $A026+$4a,x|="
-      + "$02；$55,x==0 → Y=$5c,x 读 TBL-9122 lo(高字节 #$00)，$0063,x 负支取补，16 位"
-      + "加到 $77,x:$80,x；换态 #$20 JSR 未证 $A370+JSR 已证 $9E38；$43,x==0 → $4a,x&"
-      + "=$FD；RTS。入口=TBL 表对 raw。",
+  doc: "TBL-$80CA idx68(k76) handler(爬行位移，idx68=C1 90@phys$8152 字确)：$43,x 非负支 JSR 已证 "
+      + "$A026+$4a,x|=$02；$55,x==0 → Y=$5c,x 读 TBL-9122 lo(高字节 #$00)，$0063,x 负支取补，16 位"
+      + "加到 $77,x:$80,x；换态 #$20 JSR 已证 state_transition_a370($A370)+JSR 已证 $9E38；$43,x==0 → "
+      + "$4a,x&=$FD；RTS@$9114。——勘：旧注『JSR 未证 $A370』过时(已证 pattern 第八例)。体逐字节合。b244 勘。",
 };
 const stream_dual_load_9129 = {
   name: "stream_dual_load_9129", entryPhys: 0x09129, spans: [[0x09129, 0x0914f]],
@@ -761,9 +770,10 @@ const state70_snd_9a31 = {
 };
 const state71_snd_9a7d = {
   name: "state71_snd_9a7d", entryPhys: 0x09a7d, spans: [[0x09a7d, 0x09a9e]],
-  doc: "TBL-$80CA idx107(k115=state $71) handler(snd+强装 $33)：guard→JSR 已证 $A026+"
-      + "$0325,x=#3+$4a,x|=$80+Y=$bf,x−$12 读 TBL-9A65[Y] JSR 已证 $C006；A=#$33 JMP "
-      + "已证 $9FBF。入口=TBL 表对 raw。",
+  doc: "TBL-$80CA idx107(k115=state $71) handler(snd+强装 $33，idx107=7D 9A@phys$81A4 字确)：guard→"
+      + "JSR 已证 $A026+$0325,x=#3+$4a,x|=$80+Y=$bf,x−$12 读 TBL-9A65[Y] JSR 已证 "
+      + "far_jump_bank5_c006($C006)；尾 JMP $9A57(共享 $33 尾=A#$33+JMP 已证 $9FBF，b243 先例同法)。"
+      + "——勘：旧注『JMP 已证 $9FBF』实经由共享尾 $9A57 二段跳，补精确。入口=TBL 表对 raw。体逐字节合。b244 勘。",
 };
 const state72_table_9a9e = {
   name: "state72_table_9a9e", entryPhys: 0x09a9e, spans: [[0x09a9e, 0x09ae1]],
