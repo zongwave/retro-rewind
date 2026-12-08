@@ -25,10 +25,18 @@ const far_call_epilogue = {
   doc: "far 调用尾：PLA 弹辅助字节，JSR $FF2D 恢复原 bank 后 RTS。",
 };
 
-// —— $FCxx 远调用包装群（热点区 phys$1fc20-$1fcbf，bank 号硬编码）——
-// 共同形状：读 $BFFF（当前 R6 bank 影子）压栈 → JSR $FF2D 换入目标 bank →
-// JSR 目标（出 span）→ 尾 JMP $FC2F（已证 far_call_epilogue，出 span 派发）。
-// 包装体本身止于 JSR 目标（首个出 span 点）。
+// —— $FCxx 远调用包装族（10 员，phys $1fc20-$1fcbf，逻辑 $FC20-$FCBF）——
+// 契约：R6 切换 $8000 起 16KB 窗（窗高字节即 $BFFF）。包装=进入前换 bank、
+// 返回前复原，调用方对 bank 无感知。共同形状四步：
+//   ① LDA $BFFF;PHA——当前 bank 影子压栈（该字节兼两职：恢复值 + $FF2D
+//     的魔数校验位，影子不符 $FF2D 直接 RTS，防失衡调用换错 bank）；
+//   ② LDA #<目标bank>; JSR $FF2D——换入目标 bank；
+//   ③ JSR 目标（$8000/$8003/$8006/$8009 跳表槽或 $ABB0，出 span）；
+//   ④ 尾派发回原 bank——$FC34 起 9 员共享 JMP $FC2F（far_call_epilogue）；
+//     唯 $FC20 把 PLA/JSR $FF2D/RTS 三指令内联在体内，无 JMP。
+// 成员间唯一差异=目标 bank 号、JSR 目标、以及 $FC61 额外 TXA/PHA+PLA/TAX
+// 保 X 穿越换页。包装体止于 JSR 目标（首个出 span 点）；10 员 doc 本批
+// 对照反汇编 ph$1FC20-$1FCBF 逐员核对无误。
 const far_wrap_bank5_8000_w7ff = {
   name: "far_wrap_bank5_8000_w7ff",
   entryPhys: 0x1fc20,

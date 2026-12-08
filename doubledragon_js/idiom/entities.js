@@ -796,18 +796,28 @@ const player_pos_substream = {
   spans: [[0x1da1a, 0x1da1d]],
   doc: "JSR $DB3A 后落入 $DA1D 主续段（出 span 派发）。",
 };
-// 相机限位/偏移小工具组（X/Y ± 常量 vs $0077/$0080、$0092/$009B 基准）：
+// —— 相机基准对偶测族（bank7，phys $1DA4B-$1DB39，逻辑 $DA4B-$DB39）——
+// 职责：玩家定位编排 player_pos_orchestrate（$D9F3）按对 JSR $DA4B(X)/$DA8B(Y)，
+// 在"$D0:$D1/$D2:$D3 ± 常数"与相机基准（X=$0077,y:$0080,y；Y=$0092,y:$009B,y，
+// 高字节另叠 $00B6,y）之间做方向性差测；满足则把偏移结果留在 $29:$2A/$2B:$2C
+// （经 $DA87/$DAD4 装载件 copy 回 $D0:$D1/$D2:$D3），不满足 JSR 各自兜底件。
+// 结构要点：$DA4B/$DA8B 为"上测+下测"双链——第一测失败才 JSR 兜底并 RTS，
+// 通过时 bpl 落穿续第二测（$DA69/$DAB8 既是兜底落点也是独立入口）。
+// 本批勘正 3 处早期注释的 bpl/bmi 方向翻转（见各成员 doc 标注）。
+// 常数 $40/$C0(X)、$90/$50(Y)=相机基准两档偏移量，几何含义未证（Preserve Uncertainty）。
+// 共用尾两处：$DAFB 清零尾在 $DAEA span 内，被 $DB02 的 BMI 共用；
+// $DB23 清零尾在 $DB14 span 内，被 $DB2A 的 BMI 共用。
 const x_off_plus64_vs_camera = {
   name: "x_off_plus64_vs_camera",
   entryPhys: 0x1da4b,
   spans: [[0x1da4b, 0x1da69]],
-  doc: "$29:$2A=$D0:$D1+$40，对相机 $0077 差为负则 JSR $DAEA 兜底。",
+  doc: "$29:$2A=$D0:$D1+$40；$0077,y:$0080,y−$29 为负→JSR $DAEA，非负 bpl 落穿 $DA69 续第二测（不 RTS）。",
 };
 const x_off_minus64_vs_camera = {
   name: "x_off_minus64_vs_camera",
   entryPhys: 0x1da69,
   spans: [[0x1da69, 0x1da87]],
-  doc: "$29:$2A=$D0:$D1-$40，差为正 JSR $DB02 兜底。",
+  doc: "$29:$2A=$D0:$D1−$40（adc $C0 带进位=16 位减 $40）；$29:$2A−$0077,y:$0080,y 为负→JSR $DB02，非负 bpl→$DA87 装载件。",
 };
 const emit_d0_via_29 = {
   name: "emit_d0_via_29",
@@ -819,13 +829,13 @@ const y_off_plus90_vs_camera = {
   name: "y_off_plus90_vs_camera",
   entryPhys: 0x1da8b,
   spans: [[0x1da8b, 0x1dab8]],
-  doc: "$2B:$2C=$0092,y+$00AD 相机基，$FC:$FD=$D2+$90 差为负 JSR $DB14。",
+  doc: "$2B:$2C=$0092,y+$00AD,y（hi=$009B,y+$00B6,y）相机基；$FC:$FD=$D2:$D3+$90；$FC−$2B 负→JSR $DB14，非负→落穿 $DAB8 续第二测。",
 };
 const y_off_minus50_vs_camera = {
   name: "y_off_minus50_vs_camera",
   entryPhys: 0x1dab8,
   spans: [[0x1dab8, 0x1dad4]],
-  doc: "$FC:$FD=$D2+$50，$2B 减之为负 JSR $DB2A。",
+  doc: "$FC:$FD=$D2:$D3+$50；$2B:$2C−$FC:$FD 非负→$DAD4 装载件，负→JSR $DB2A（勘正旧注减法操作数顺序与缺 bpl 支）。",
 };
 const emit_d2_via_2b = {
   name: "emit_d2_via_2b",
@@ -849,25 +859,25 @@ const clamp_camera_x_minus64 = {
   name: "clamp_camera_x_minus64",
   entryPhys: 0x1dae9,
   spans: [[0x1dae9, 0x1db02]],
-  doc: "$29:$2A=$0077,y-$40，负则清零 RTS。",
+  doc: "$29:$2A=$0077,y:$0080,y−$40；结果非负 bpl→$DB01 RTS，负落共用尾 $DAFB 清零 $29:$2A。",
 };
 const clamp_camera_x_minus192 = {
   name: "clamp_camera_x_minus192",
   entryPhys: 0x1db02,
   spans: [[0x1db02, 0x1db14]],
-  doc: "$29:$2A=$0077,y-$C0，负号保留否则 $DB13 RTS。",
+  doc: "$29:$2A=$0077,y:$0080,y−$C0；负 BMI→$DAFB（$DAEA 清零共用尾），非负保留值 $DB13 RTS（勘正旧注方向反）。",
 };
 const clamp_camera_y_minus90 = {
   name: "clamp_camera_y_minus90",
   entryPhys: 0x1db14,
   spans: [[0x1db14, 0x1db2a]],
-  doc: "$2B:$2C-=$90，负则清零 RTS。",
+  doc: "$2B:$2C−=$90；负落 $DB23 清零尾，非负 $DB29 RTS。",
 };
 const clamp_camera_y_minus50 = {
   name: "clamp_camera_y_minus50",
   entryPhys: 0x1db2a,
   spans: [[0x1db2a, 0x1db3a]],
-  doc: "$2B:$2C-=$50，BMI 保留否则 $DB39 RTS。",
+  doc: "$2B:$2C−=$50；负 BMI→$DB23（$DB14 清零共用尾），否则 $DB39 RTS（勘正旧注方向反）。",
 };
 
 // —— $8852-$88F8 槽运动步进/指针工具组（与已证 $8832 派发同 bank，$88F8 起为
