@@ -2171,3 +2171,17 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 未拍榜余 403/919。本会话累计 b191-b221 卅一批 275 员次、勘 127 处。
   下批候选（b210_pick 顺延）：emit_d0_via_29、spawn_record_init_8116、pos_add764_flag8_83a1、
   xf_pair_bd、cam_pair_dist_846f 及 pick 顺位。
+
+## 2026-12-08 b222：未拍榜十员对拍（出生环/cam距测/滚动方向服务/vsync发射/游标倒计时/emit_d0/共享尾/JMPI桩idx05/xf配对bd/几何带）
+- 勘 7（①-⑦，详见 commit bebd474）：spawn 门方向反（x≥4 写 $0720；$02≠0 跳 $8126-$813D 整段；x<3 必写
+  $1E/$96 与 $02 无关）；cam_pair_dist 三勘（BEQ 落点 $8499 非 $8490、BCC 非 CS、"$80C0 跳表"实系
+  slot_state_tick_806e 体内 JSR）；scroll_dir bit0/1 发射块死壳（LDY #$80+BNE 恒跳，仅 Y 预置副作用；真发射
+  bit2/3→$F54E、bit4→$F56E；$F54D 尾归属 vsync 员）；vsync $FC 支死壳（bit4 置必发 $FF/#$80）；
+  countdown"非法址从不执行"双误（BPL→$9FBE=RTS 常态；$9FA5 系 BNE→$9FB1 合法剥位）。
+- **新工具事实（入账）**：①scroll_dir/vsync 之『LDY #$80 + BNE 恒跳』抢跳死壳 pattern——审此类门/发射块时
+  先查前置抢跳；②$9EE7 词向量表四项=xf_pair ab/ac/bd/bc 全闭合（消费机制仍观察项）；③JMPI 分字节跳表
+  （低 $832C/高 $834A）idx05=$83A1 二次互证。
+- 全符 5：emit_d0_via_29（入口=BPL@$DA81∈x_off_minus64_vs_camera，b221 emit_d2 镜像闭合）；ret_iny_sec_8298
+  （sta74c_iny_8295 落穿互合）；pos_add764_flag8_83a1；xf_pair_bd；sub_geom_band_b075（$B033 槽4 向量确）。
+- 未拍榜余 393/919。本会话累计 b191-b222 卅二批 285 员次、勘 134 处。
+  下批候选（b210_pick 顺延，以 pick 输出为准）。
