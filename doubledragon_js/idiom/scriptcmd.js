@@ -337,7 +337,7 @@ const boss_advance_8e11 = {
 };
 const hold_timer_8e60 = {
   name: "hold_timer_8e60", entryPhys: 0x18e60, spans: [[0x18e60, 0x18e86]],
-  doc: "$063f 正→RTS；$048F!=$32 时 dec $042A 非零 RTS、归零→$063f=$02、$048F=$0491=$32；$048F==$32→续取。入口=TBL-884D idx26 raw；四带 0 观测。",
+  doc: "$063f 正→RTS；$048F!=$32 时 dec $042A 非零 RTS、归零→$063f=#$02、$048F=$0491=#$32+RTS；$048F==$32→inc $0423+JSR 已证 $8F18 续取。入口=TBL-884D idx26 字确(@phys$18881)；四带 0 观测。体逐字节合。b259 全符。",
 };
 const mode4_gate_8e86 = {
   name: "mode4_gate_8e86", entryPhys: 0x18e86, spans: [[0x18e86, 0x18ed3]],
