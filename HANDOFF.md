@@ -1954,7 +1954,16 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   回扫 indcheck=0/0；**纪律：历史引用与域族注记用全角括号避扫描器；disph 输出
   的间址实参必须按 core ea() 口径复核原始字节后才能入注**。
 - 未拍榜余 ~604/919（名义 675=MARK 覆盖不足含大量已拍假阳性；高热度区已清）。
-  本会话累计 b191-b207 十七批 147 员次、勘 71 处。下批候选：cam_pair_cond_clamp_dd0b/
-  cmd_load_row_metric/slot_sweep_804f/cmd_nested_stream/y_off_plus90_vs_camera/
-  oam_swap_update_d0a0/mmc3_commit_ec6c/far_vector_trampoline_8081/player_anim_release/
-  frame_mode_tail 尾段续拍。
+  本会话累计 b191-b207 十七批 147 员次、勘 71 处。
+
+## 2026-12-08 b208：anim释放/far跳板/mmc3/cam钳位/OAM交换/嵌套流 九员（remote=598933c）
+- 勘 5：player_anim_release 仅清 bit2（旧注 bit2/bit0 不实）+JSR $8245 计时门自旋
+  重试环漏记（$8245=player_move_gate 非「推进」）；far_vector_trampoline_8081
+  「已证 $85D2 路」证伪（BPL/BEQ 落 span 尾 $80A3 RTS，rts_85d2 系 bank4 误植）；
+  mmc3_commit_ec6c $FC34 名号 bank2→bank5、$EC57 尾第二 PLA→$EB 序实化；
+  cmd_load_row_metric「保 Caller Y」证伪（保 A=旧 Y，Y 被 LDY $00BF,X 覆写）；
+  cmd_nested_stream 补 $1E=Y+JSR $E980 主游标推进。
+- 全符四员含 cam_pair_cond_clamp_dd0b 调用点 $DA44/$DD04 字节扫+对齐双复核。
+- 未拍榜余 ~595/919。本会话累计 b191-b208 十八批 156 员次、勘 76 处。
+  下批候选：frame_mode_tail 尾段续拍/table_window_bounds 深审/stream_dual_load_9129/
+  motion_arm 族抽核/pose7 族抽核/state 族 handoff 三员($9423/$94A7/$9518)。
