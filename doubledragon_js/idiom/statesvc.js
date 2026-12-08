@@ -81,7 +81,9 @@ const stream_pair_select_8f05 = {
 };
 const rts_tail_9f49 = {
   name: "rts_tail_9f49", entryPhys: 0x09f49, spans: [[0x09f49, 0x09f4a]],
-  doc: "已证 coord_offset_add_9f30 尾 RTS 残账块。入口=已证 $9F30 落穿实测 433/1625×。",
+  doc: "已证 coord_offset_add_9f30 尾 RTS 残账块（$9F49=RTS 字节确；父员正文三字段 += $2F/$30/借位本批首 "
+      + "字节确）。入口=已证 $9F30 落穿——父体无分支且 JSR 站恰 2（$9ECB/$9ED2）必落穿，实测 433/1625× "
+      + "计数留观察口径。b217 全符。",
 };
 const rts_tail_9f63 = {
   name: "rts_tail_9f63", entryPhys: 0x09f63, spans: [[0x09f63, 0x09f64]],

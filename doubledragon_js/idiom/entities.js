@@ -1034,7 +1034,8 @@ const xf_pair_ac = {
   name: "xf_pair_ac",
   entryPhys: 0x09ed2,
   spans: [[0x09ed2, 0x09ed9]],
-  doc: "JSR $9F30 + JSR $9F7E 组合 RTS。",
+  doc: "JSR $9F30 + JSR $9F7E 组合 RTS（$9ED8=RTS 字节确）。入口=已证向量表 $9EE7 表项 1（b216）；全 PRG "
+      + "$9F30 JSR 站恰 2=$9ECB/$9ED2 双配对员全闭合。字母名与内容交差已注于 b216 家族头注。b217 全符。",
 };
 const xf_pair_bd = {
   name: "xf_pair_bd",
@@ -1139,13 +1140,15 @@ const slot_timer_flag_820b = {
   spans: [[0x1420b, 0x1421e]],
   doc: "DEC $079C,x；BNE $8218；否则 $0728,x|=$80 落穿；DEC $074C,x；零→出 span 派发 $821E，否则 RTS。",
 };
-// $8314：INY; SEC; RTS——脚本处理者"已消费一字节"共享返回尾（独立 JSR 入口；
-// 双带里 $14302-$14313 无执行痕迹，$8302 段不随本批）。
+// $8314：INY; SEC; RTS——脚本处理者"已消费一字节"共享返回尾。b217 勘：旧注『独立 JSR
+// 入口』幻影——全 PRG 无 JSR/JMP/分支静态进入；实际入口=已证 slot_hit_flags_82fe 之
+// $8311-13 STA $0728,X 尾落穿（$8302-09 段运行时零痕迹观察保留）。
 const ret_iny_sec_8314 = {
   name: "ret_iny_sec_8314",
   entryPhys: 0x14314,
   spans: [[0x14314, 0x14317]],
-  doc: "INY; SEC; RTS——脚本处理者共享尾：Y 前进一步、C=1 返回。",
+  doc: "INY; SEC; RTS——脚本处理者共享尾：Y 前进一步、C=1 返回。入口=已证 slot_hit_flags_82fe 之 $8313 "
+      + "尾落穿（b217 勘：旧注独立 JSR 入口幻影，全 PRG 无静态 JSR/JMP/分支）。b217 勘。",
 };
 // $8317：脚本处理者派发向量尾：A&=$3F 取索引，$832C,x→$02、$834A,x→$03 拼
 // 向量，X←$0738，INY、CLC，JMPI $0002。$832C/$834A 为向量表数据不属例程，
@@ -1207,7 +1210,8 @@ const slot_advance_flag_89a1 = {
   name: "slot_advance_flag_89a1",
   entryPhys: 0x189a1,
   spans: [[0x189a1, 0x189c5]],
-  doc: "STY $33；X==0 验 ($2B),1 bit5、X≠0 验 bit1；命中则 ($D0,x:$D1,x)+=1；RTS $89C4。",
+  doc: "STY $33；X==0 验 ($2B),1 bit5、X≠0 验 bit1；命中则 ($D0,x:$D1,x)+=1；RTS $89C4（正文全字节确）。"
+      + "唯一静态调用者 $896F（∈已证 slot_match_advance_896a span）字节确。b217 全符。",
 };
 // $896A：JSR 已证 $8990 配对匹配；不等(SEC)→BCS $8972 直达 CLC RTS；相等→JSR $89A1
 // 推进后同样 CLC RTS。无静态 JSR/JMP 调用点：入口=已证 $8958 span 内 $8965 BCC 跳入。
@@ -1215,7 +1219,9 @@ const slot_match_advance_896a = {
   name: "slot_match_advance_896a",
   entryPhys: 0x1896a,
   spans: [[0x1896a, 0x18974]],
-  doc: "JSR $8990 匹配则 JSR $89A1 推进；统一 CLC RTS。入口为已证 $8958 的 BCC 跳入。",
+  doc: "JSR $8990 匹配则 JSR $89A1 推进；统一 CLC RTS（正文四指令字节确）。入口=已证 cmp_pair_ind_y_8958 "
+      + "span 内 BCC@$8965 唯一站（b217 字节复确，全 PRG 复扫无 JSR/JMP），与 b215 slot_pair_match_8990 "
+      + "双站互证。b217 全符。",
 };
 // $A318（bank2）：单指令 RTS——七槽扫描链汇聚落点。b216：全 PRG 静态进入=BCS@$A313 唯一站
 // （已证 slot7_loop_tail_a310 尾，旧注『等』衍——分支复扫仅此一支）；bank5 数据表 phys$1630c/
@@ -1802,12 +1808,16 @@ const flip_toggle_b21a = {
   spans: [[0x1321a, 0x13230]],
   doc: "$B21A 翻 $0311,x bit7；$B223 $45,x 低 7 位非 0 则清 0；两独立小体（各有外部 JSR）。",
 };
-// $B23C/$B241/$B248/$B254：$0311,x∈{$40,$C0} 与 $65,x bit7 置/清 的四组合 setter 网。
+// $B230/$B235/$B23C/$B241/$B248/$B254：$0311,x=#$40/#$C0 与 $65,x bit7 置/清四组合 setter 网
+// （b217：入口名单补 $B230/$B235，六员 JSR 站 8/6/8/6/4/2，组合语义见 doc）。
 const flip_setter_net_b23c = {
   name: "flip_setter_net_b23c",
   entryPhys: 0x1323c,
   spans: [[0x13230, 0x13260]],
-  doc: "$0311,x=#$40/#$C0 与 $65,x bit7 置/清四组合 setter 网（$B230/$B23C/$B241/$B248/$B254 各含外部 JSR 入口）。",
+  doc: "$0311,x=#$40/#$C0 与 $65,x bit7 置/清四组合 setter 网：$B230=#$40+清 bit7（尾落穿 $B235）、"
+      + "$B23C=#$C0+置 bit7（尾落穿 $B241）、$B248=#$40+置 bit7、$B254=#$C0+清 bit7，全字节确。"
+      + "b217 勘：旧注入口名单漏 $B235——六员 JSR 站 8/6/8/6/4/2（$B230/$B235/$B23C/$B241/$B248/"
+      + "$B254，其中 $B235/$B241 双站含已证 behave5_stage_dispatch_afef 正文 $B01D/$B019）。b217 勘。",
 };
 // $B260：$29:$2A 16 位取补。
 const neg16_29_b260 = {
@@ -2912,11 +2922,14 @@ const behave5_stage_dispatch_afef = {
   name: "behave5_stage_dispatch_afef",
   entryPhys: 0x12fef,
   spans: [[0x12fef, 0x13033]],
-  doc: "主表 vec5 阶段派发(本区最热 fz 583/lg 443)：首入 $047E,x<3→JSR 已证 $B223+$046C,x 负?JSR 已证 $B241:"
-      + "已证 $B235；≥3→$AFFE $046C,x 负?JSR 已证 $B248:已证 $B254+$45,x=1；锁存径 $B021 ($047E,x)*2 查 $B033 "
-      + "子表 5 向量 JMPI。$047E,x=39 批分类器 $A5EE 类别 0..$0A，≥5 时读 $B03D 起指令字节并 JMPI(ROM 事实："
-      + "JS 复刻须逐字节照读，禁加界检查)；带内仅观测类别 1/2/3。子表 JMPI 520/393→槽1×246/181、槽3×240/193、"
-      + "槽2×34/19，槽0/槽4 经表 0 入。",
+  doc: "主表 vec5 阶段派发(本区最热 fz 583/lg 443)：首入 $AFEF LDA $6C,X 负→锁存径，否则 ORA #$80 "
+      + "STA $6C,X 消耗标记（b217 勘：旧注整体漏记此正文效应）；$047E,x<3→JSR 已证 $B223+$046C,x "
+      + "负?JSR 已证 $B241:已证 $B235；≥3→$AFFE $046C,x 负?JSR 已证 $B248:已证 $B254+$45,x=1；锁存径 "
+      + "$B021 ($047E,x)*2 查 $B033 子表 5 向量{$B03D/$B042/$B051/$B05E/$B075}字节确、≥5 读 $B03D 起 "
+      + "指令字节并 JMPI(ROM 事实：JS 复刻须逐字节照读，禁加界检查)；带内仅观测类别 1/2/3。子表 JMPI "
+      + "520/393→槽1×246/181、槽3×240/193、槽2×34/19，槽0/槽4 经表 0 入。入口=全 PRG 无静态 JSR/JMP/"
+      + "分支，bank4 phys$1285b/$12988 EF AF 指针字节对（span 未归属）系主表 vec5 向量候选，运行时 "
+      + "JMPI 观察为准。b217 勘。",
 };
 const sub_clear_b03d = {
   name: "sub_clear_b03d",

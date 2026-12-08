@@ -219,19 +219,28 @@ const scenestream_dispatch_a0c5 = {
   doc: "BMI #$40 路 + BCC $A14A 路（两路五带零执行）→ 汇合 JMP $A0D7（出 span 透明）。" +
        "入口=等值表 #$02 落点。",
 };
-// $A0CB：JMP $A0D7 跳板（表 #$31 落点）。
+// $A0CB：JMP $A0D7 跳板。b217 勘：旧注『等值表 #$31 落点+已证 $A0C5 JMP』不合——$A0B7-$A0C4
+// 系已证 script_stream_loader_a073 配置表（$065D 变址、$A07D 行读）非派发表；唯一静态入口=
+// BNE@$A078（该员头部 $A073 $0422≠9 取支，字节 d0 51 确）。bank7 phys$e0aa/$e73a 两处 CB A0
+// 指针字节对记向量候选（机层观察项）。
 const jmp_a0d7_a0cb = {
   name: "jmp_a0d7_a0cb",
   entryPhys: 0x0a0cb,
   spans: [[0x0a0cb, 0x0a0ce]],
-  doc: "JMP $A0D7。入口=等值表 #$31 落点 + 已证 $A0C5 JMP。",
+  doc: "JMP $A0D7。入口=BNE@$A078 唯一站——已证 script_stream_loader_a073 头部 $0422≠9 取支（字节 d0 51 "
+      + "确；b217 勘：旧注等值表 #$31 落点+$A0C5 JMP 不合）。bank7 phys$e0aa/$e73a CB A0 向量候选记"
+      + "机层观察。b217 勘。",
 };
-// $A0CE：RTS 汇合尾（#$21 缺省落点 + $A0E6 BNE 热落点）。
+// $A0CE：RTS 汇合尾。b217 勘：入口实为静态双站 = BNE@$A0E6（已证 scenestream_modegate_a0d7 内，
+// d0 e6 确）+ BCS@$A0EB（已证 scenestream_walk_a0e8 内，b0 e1 确）；旧注『$A0D7 BNE』错位、
+// 『#$21 缺省落点』无据（全 PRG 无 CE A0 向量）。
 const rts_a0ce = {
   name: "rts_a0ce",
   entryPhys: 0x0a0ce,
   spans: [[0x0a0ce, 0x0a0d7]],
-  doc: "RTS（尾 8 字节 #$02/#$90 垫出 span）。入口=等值表 #$21 缺省 + 已证 $A0D7 BNE。",
+  doc: "RTS（尾 8 字节 #$02/#$90 垫出 span）。入口=BNE@$A0E6（已证 scenestream_modegate_a0d7）+"
+      + "BCS@$A0EB（已证 scenestream_walk_a0e8）双站（b217 勘：旧注 $A0D7 BNE 错位、#$21 缺省"
+      + "落点无据）。b217 勘。",
 };
 // $A0D7：入口=前邻 $A0CB 的 JMP（$A0CB 落在数据/尾区）。$0435==0 → JMP $A1F9（五带零执行）；
 // $0422!=6 → BNE $A0CE（入口前 3 字节的共享 RTS，热路径）。==6 才出 span 落 $A0E8：JSR 已证
