@@ -2119,3 +2119,13 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 未拍榜余 440/919。本会话累计 b191-b217 廿七批 238 员次、勘 112 处。
   下批候选（b210_pick 顺延）：scene_svc_rts_b914、rts_a0ce 邻族、behave 族冷员、spawn 族冷员
   （以 b210_pick 顺位为准）。
+
+## 2026-12-08 b218：未拍榜九员对拍（HUD 暗段门四员/换态器/翻转双小体/倒计时到期/拷贝环尾/模式RTS汇）
+- 勘 5：①-④bar_gate_t2b_y20/y40/y60/y80 全部漏记放行尾效应 INC $0485（同族已拍 y00/ya0 门同
+  pattern——**回补列终审项**）；表项 7/8/9/10 表位 phys$a88f-$a896 确；y60 跨 bank 入口 $FCB9 补。
+  ⑤state_transition_a370 入口 48→52 站；『b70 span 12 处』不可复现（区间实 14 站）；TBL 11 条目确。
+- 全符 4：flip_toggle_b21a（外站 4/7，含 behave5 $B011）；slot_timer_expiry_8205（入口 $81C1∈
+  player_slot_scheduler）；rts_fda1（$FD93 起环体对齐译码干净，旧注 da65 乱析系工具史）；
+  scene_svc_rts_b914（JMP $B8FA 恰 1 站+环尽落穿，『各』注修）。
+- 未拍榜余 431/919。本会话累计 b191-b218 廿八批 247 员次、勘 117 处。
+  下批候选（b210_pick 顺延）：bar_gate_t2b_ya0、slot_pre_state0_8176 及 pick 顺位。
