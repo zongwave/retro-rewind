@@ -892,7 +892,10 @@ const emit_d2_via_2b = {
   name: "emit_d2_via_2b",
   entryPhys: 0x1dad4,
   spans: [[0x1dad4, 0x1dad8]],
-  doc: "JSR $DAE1 装载 $2B:$2C 后 RTS。",
+  doc: "JSR $DAE1（已证 copy_d2_to_2b）装载 $2B:$2C 后 RTS（20 e1 da 60 全字节确）。入口=BPL@$DACE 取支"
+      + "唯一站（∈已证 y_off_minus50_vs_camera 正文：$FC:$FD=$D2:$D3+$50，$2B:$2C≥$FC:$FD 走本员、否则 "
+      + "JSR $DB2A RTS；b221 人工对齐补——bank7 $C000 窗勿套 8K 窗 log 换算式）；无 JSR/JMP 静态站，PRG 全库 "
+      + "d4 da 词向量唯一命中 phys$1b0a5 系文本数据误报。b221 全符。",
 };
 const copy_d0_to_29 = {
   name: "copy_d0_to_29",
@@ -1508,7 +1511,9 @@ const pos_left_bias_83b3 = {
   name: "pos_left_bias_83b3",
   entryPhys: 0x183b3,
   spans: [[0x183b3, 0x183c1]],
-  doc: "$77,x=$D0+$EF、$80,x=$D1+进位 RTS。",
+  doc: "$77,x=$D0+#$EF（CLC）、$80,x=$D1+进位（ADC #$00）RTS（a9 ef 18 65 d0 95 77/a5 d1 69 00 95 80 60 "
+      + "全字节确）。入口=JSR 恰 1 站 $832F@phys$1832f（∈slot_low_pair_fix_832f 正文；跨 bank 同 log 形式站属主"
+      + "各异，b220 类警惕）。b221 全符补入口。",
 };
 const pos_sub_gated_83c1 = {
   name: "pos_sub_gated_83c1",
@@ -1526,7 +1531,10 @@ const pos_add_dispatch_83e2 = {
   name: "pos_add_dispatch_83e2",
   entryPhys: 0x183e2,
   spans: [[0x183e2, 0x18404]],
-  doc: "$FC=#$1F 或 $0361,x&7==7→已证 $8417；$0369,x 正→已证 $8404；负→$AD,x/$B6,x += $2D:$2E RTS。",
+  doc: "$FC=#$1F 或 $0361,x&7==7→已证 $8417；$0369,x BPL@$83F4 正→已证 $8404（pair92_add_clear_8404 入口，"
+      + "b220 互证）；负支 $AD,x/$B6,x += $2D:$2E RTS（全字节确）。入口=JSR 恰 1 站 $83A1@phys$183a1"
+      + "(∈base_delta_gated_8374 正文，bank6 同窗调用)；log 同形 $83A1@phys$143a1（bank5 "
+      + "pos_add764_flag8_83a1）属主随 bank5 视图（b220 类警惕）。b221 全符补入口。",
 };
 const pair92_add_clear_8404 = {
   name: "pair92_add_clear_8404",
@@ -1863,13 +1871,18 @@ const main_slot_scan_a1d3 = {
   spans: [[0x121d3, 0x12228]],
   doc: "主槽服务扫描环（已证 a1c8 门落穿）：JSR $A22D/$A278/$8020/$A463 已证网 + $A5CB/$A92F 出 span；BCS 早退与出口均落穿已证恢复尾 $A228。",
 };
-// $84CD（bank5，JMPI 间接热入口 17.3K）：A=低字节，流 ($00),y 取高 → $00:$01
-// 指针重装，LDY#0 RTS；冷孪生入口 $84CB（自取低字节）同 span。
+// $84CD（bank5）：正文内部热点（无静态直属入口）。JMPI 分字节跳表（低 $832C/高 $834A，索引
+// $00..$1D）表项 16=cb/84 落点=$84CB 冷孪生（自取低字节）——b221 勘，详见 doc。
 const stream_ptr_reload_84cd = {
   name: "stream_ptr_reload_84cd",
   entryPhys: 0x144cd,
   spans: [[0x144cb, 0x144d9]],
-  doc: "流指针重装：热入口 $84CD A=低字节+($00),y 高→$00:$01，LDY#0；冷孪生 $84CB 入口含于 span（JMPI 间接调用）。",
+  doc: "流指针重装（$144CB-$144D8 全字节确：LDA($00),Y｜PHA INY LDA($00),Y STA $01 PLA STA $00 "
+      + "LDY#0 RTS）。b221 勘：旧注『JMPI 间接热入口 17.3K 落 $84CD』落点误——$8317 JMPI 跳板分字节跳表"
+      + "（低表 $832C/高表 $834A 各 30 字节，索引 $00..$1D，idx0=a5 前项 $8368 已证互证）表项 16 = cb/84 "
+      + "→ 落点为冷孪生 $84CB（自取低字节形态）；$84CD 无静态 JSR/JMP 站、PRG 全库无 cd 84 词向量，系正文"
+      + "内热点（$84CB 体首指令后达，或携 A 动态间接入——观察项）。静态确证入口：同批已证 timer76c_gate_84a5 "
+      + "正文 BNE@$84B3 恰 1 站（流指针续行）+表项 16。17.3K 热观察保留、口径归 $84CB 进入形态。b221 勘。",
 };
 // $BF00（JSR $AD00 已证调度主环）：$0422==3 才执行——$19/$1A 计数，JSR $B394/
 // $B3D8(已证) 门后按表 $BF57,y（数据出 span）设 $0E:$0F=#$02 与 $11:$12=#$40−
@@ -1890,9 +1903,10 @@ const slot_flag_clamp_82cc = {
   name: "slot_flag_clamp_82cc",
   entryPhys: 0x142cc,
   spans: [[0x142cc, 0x142fe]],
-  doc: "流旗标 $02 三向夹取：bit6→$079C,x=min($0794,x,$07A0,x)；bit7→$079C,x=#$FF；" +
-       "bit5→$0730,x|=#$04；入口=已证 $82CA BPL 未取落穿（其操作数字节 $142cb 属邻家，" +
-       "不入本 span），尾落穿 $82FE。",
+  doc: "流旗标 $02 三向夹取（INY LDA($00),Y STA $02；#$40 位→$079C,x=min($0794,x,$07A0,x)；#$80 位→"
+      + "$079C,x=#$FF 覆写；#$20 位→$0730,x|=#$04；全字节复确，位名=零起值位）。入口=已证 $82CA BPL 未取"
+      + "落穿（其操作数字节 $142cb 属邻家，不入本 span）；尾落穿 $82FE=CPX #$03（下员入口字节，半开 span "
+      + "不含）。b221 全符。",
 };
 // $82FE：同区第二入口——已证 $82CA BPL 取分支直落 + $82F4 BEQ + $82FB 落穿。
 // 槽 0..2 且 $0730,x bit7 清零 → JSR 已证 $88AE（slot_alt_path_reset）；
@@ -2706,8 +2720,11 @@ const timer76c_gate_84a5 = {
   name: "timer76c_gate_84a5",
   entryPhys: 0x144a5,
   spans: [[0x144a5, 0x144b8]],
-  doc: "$076C,x==0→流字节装载倒计时；一律 INY 消费操作数后 DEC；倒计时未尽→BNE 已证 $84CB（流指针续行），"
-      + "归零→INY INY 跳随后操作数 RTS。热：派发器直入 3009 次（2598 续行/411 归零）。",
+  doc: "$076C,x==0→流字节装载倒计时；一律 INY 消费操作数后 DEC；倒计时未尽→BNE 已证 $84CB"
+      + "(stream_ptr_reload_84cd 冷落点，b221 同批互证)；归零→INY INY 跳随后操作数 RTS（bd 6c 07/d0 05/"
+      + "b1 00/9d 6c 07/c8/de 6c 07/d0 16/c8 c8/60 全字节确）。入口=JMPI 分字节跳表（低 $832C/高 $834A）"
+      + "表项 14=a5/84 落点（b221 静态确）；无 JSR/JMP 静态站。热：派发器直入 3009 次（2598 续行/411 归零）"
+      + "观察保留。b221 全符。",
 };
 const timer774_gate_84b8 = {
   name: "timer774_gate_84b8",

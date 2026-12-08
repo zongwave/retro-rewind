@@ -156,12 +156,17 @@ const bar_nibbles_tail = {
   spans: [[0x0ab04, 0x0ab12], [0x0ab1b, 0x0ab1c]],
   doc: "$1B 低 4 位查 $AC71 写 $04B1,X；INX、LDY #$04 落穿 rot24 区定旋 4 位（非 JSR）；尾 JMP $AAFF 回环。",
 };
-// $AB1E：门控段 Y=#$A0（表项 5）：bit2 或 $E6<$28 发射。
+// $AB1E：门控段 Y=#$A0（表项 5：$A88B=1e ab 确）：bit1 或 $E6<$28 发射；≥$28 BCS@$AB3F 跳过（b221 勘）。
 const bar_gate_t23_ya0 = {
   name: "bar_gate_t23_ya0",
   entryPhys: 0x0ab1e,
   spans: [[0x0ab1e, 0x0ab2e]],
-  doc: "亮段 Y=#$A0 门控（表项 5）：bit2 或 $E6<$28 → A=#$23/Y=#$A0。",
+  doc: "亮段 Y=#$A0 门控（表项 5：$A881 基+$0A=$A88B=1e ab 字节确）。b221 勘 2——①旧注与 doc『bit2』应系 "
+      + "bit1（$3A AND #$02；b179 门位名系统勘正六员漏网本员）；②跳过路径整体漏记：$E6≥$28 经 BCS@$AB3F "
+      + "直达 INC $0485 跳过（该尾与 $AB2E 发射体发头 JSR $ABFE/$29:$2A=#$AB43/JSR $AC83 拷 32B/STX $05BC "
+      + "共体，居 bar_emit_t23_ya0 span 内）；发射=bit1 或 $E6<$28 → A=#$23/Y=#$A0 落穿 $AB2E 发射体。"
+      + "又：本员仅下界单测、无高界测（同组 y20-y80 四员 CMP 双测两界模型 $08k≤$E6<$D0+$08k 确，本员 "
+      + "k=5 退化单界、与 k=0 y00 低界缺失镜像对称）——b179 头注『k=1..5 双界』对 k=5 不适用。b221 勘。",
 };
 // $AB2E：JSR 已证 $ABFE 发记录头后置 $29:$2A=#$AB43（本员无 $0034 分岔，异于 y60/y20）→
 // JSR 已证 $AC83 拷 32 字节 → STX $05BC + INC $0485 → RTS。入口=JMP $AB2E@phys$ABF6（已证

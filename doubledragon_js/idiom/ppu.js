@@ -220,7 +220,12 @@ const scroll_reset_zero_f638 = {
   name: "scroll_reset_zero_f638",
   entryPhys: 0x1f638,
   spans: [[0x1f638, 0x1f64d]],
-  doc: "锁存 $2002；$E9&=#$FC→$2000；$2005 双 0 滚动归零。入口=已证 JSR@$EB5B/@$EB89 + 带内 $F414 + 带外 4 站点。",
+  doc: "锁存 $2002 读；$E9&=#$FC→$2000；$2005 双 0 滚动归零（ad 02 20/a5 e9/29 fc/85 e9/8d 00 20/a9 00/"
+      + "8d 05 20 ×2/60 全字节确）。b221 勘：旧注『带外 4 站点』低计——静态 JSR 恰 9 站：已证 $EB5B"
+      + "(∈alt_frame_handler)/$EB89(∈frame_handler_f0) + 带内 $F414(∈scene_init_seq_f3df) + 带外 6 站 "
+      + "$F081(∈screen_init_a_f04e)/$F0C0(∈screen_init_b_f093)/$F1EE(∈attract_anim_driver_f1a8)/"
+      + "$F2CD(∈screen_init_c_dead_f29d)/$F326(∈attract_stream_init_f2e9)/$FB20(∈attract_text_driver_faaa)。"
+      + "b221 勘。",
 };
 // $F64D：与 $F638 逐字节同形的死复制（全 PRG 字节扫无 JSR/JMP $F64D；五带 0 转移）
 // ——历史 mirror 惯例登记（mul8/norm_pair 先例），不可达故永不派发。

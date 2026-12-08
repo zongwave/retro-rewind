@@ -97,7 +97,9 @@ const rts_tail_9f7d = {
 };
 const rts_tail_9f97 = {
   name: "rts_tail_9f97", entryPhys: 0x09f97, spans: [[0x09f97, 0x09f98]],
-  doc: "已证 coord_offset_sub_alt_9f7e 尾 RTS 残账块。入口=已证前驱落穿实测 1587×。",
+  doc: "已证 coord_offset_sub_alt_9f7e 尾 RTS 残账块（$9F97=RTS 单指令；前驱正文 $9F7E-$9F96 三段 "
+      + "$0089/$0092/$009B 借位连减以 STA 收尾、无分支必落穿——b221 字节确）。入口=已证前驱落穿实测 1587×。"
+      + "$9F98=slot_stream_countdown_9f98 入口（本员半开 span [9f97,9f98) 不含）。b221 全符。",
 };
 const rts_tail_9fbe = {
   name: "rts_tail_9fbe", entryPhys: 0x09fbe, spans: [[0x09fbe, 0x09fbf]],
@@ -124,7 +126,12 @@ const dist_sweep_init_a2a9 = {
 };
 const dist_sweep_body_a2af = {
   name: "dist_sweep_body_a2af", entryPhys: 0x0a2af, spans: [[0x0a2af, 0x0a310]],
-  doc: "槽距离清扫体(X=4..6)：$4A,X bit5 置跳过；$2B:$2C=($92,X+$AD,X),($9B,X+$B6,X)；对 $D0:$D1 与 $D2:$D3 两组坐标做正负双向减法，任一方向借位/正差成立即 JSR $A319(距离≥$60→$3C,X=0 停用)；INX 至 7 落穿已证 $A310/$A318 尾。入口=已证 $A2AB 门放行实测 60/88×(链顶 $80A9 实测 4673×)。",
+  doc: "槽距离清扫体(X=4..6)：$4A,X bit5 置→BNE 跳 $A310 INX 尾（AND #$20 确）；$2B:$2C=($92,X+$AD,X),"
+      + "($9B,X+$B6,X) 确；两组减法——组1 ($D0,$D1) 对 ($77,X,$80,X)、组2 ($D2,$D3) 对 ($2B,$2C)，各正负双向。"
+      + "b221 勘：旧注『任一方向借位/正差成立即 JSR $A319』方向不实——四次减法一律仅无借位（正差）入 $A319"
+      + "(距离≥$60→$3C,X=0 停用)，借位/为零路均不入；反向腿组1 经 DEC $2A 调整、组2 仅 BEQ/BCC 门无修正。"
+      + "尾 INX 至 7：BCS@$A318 RTS，否则 JMP $A2AB 回环（e8/e0 07/b0 03/4c ab a2 确）。入口=已证 $A2AB "
+      + "门放行实测 60/88×(链顶 $80A9 实测 4673×，b220 证)。b221 勘。",
 };
 const dist60_clear_a319 = {
   name: "dist60_clear_a319", entryPhys: 0x0a319, spans: [[0x0a319, 0x0a329]],
