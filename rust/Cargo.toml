@@ -6,6 +6,7 @@ members = [
     "crates/sabotage",
     "crates/sabotage-native",
     "crates/sabotage-wasm",
+    "crates/sabotage-semantic",
 ]
 
 [workspace.package]

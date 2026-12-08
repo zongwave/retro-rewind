@@ -320,6 +320,15 @@ dependencies = [
  "apple2-core",
  "apple2-native",
  "sabotage",
+ "sabotage-semantic",
+]
+
+[[package]]
+name = "sabotage-semantic"
+version = "0.1.0"
+dependencies = [
+ "apple2-core",
+ "serde_json",
 ]
 
 [[package]]
@@ -328,6 +337,7 @@ version = "0.1.0"
 dependencies = [
  "apple2-core",
  "sabotage",
+ "sabotage-semantic",
  "wasm-bindgen",
 ]
 

@@ -12,4 +12,5 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 apple2-core = { path = "../apple2-core" }
 sabotage = { path = "../sabotage" }
+sabotage-semantic = { path = "../sabotage-semantic" }
 wasm-bindgen = "0.2"

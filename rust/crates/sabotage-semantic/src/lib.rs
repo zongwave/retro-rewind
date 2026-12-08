@@ -1,0 +1,239 @@
+//! `sabotage-semantic` — ROM-free semantic reimplementation of Sabotage.
+//!
+//! The original 6502 instruction stream is translated at build time into Rust
+//! functions keyed by CPU address (`generated.rs`). Opcode and operand bytes
+//! are literals, so the runtime never loads, fetches or executes the original
+//! ROM image. The sparse post-boot RAM image and entry state come from
+//! `data.rs`, which contains only non-code bytes.
+//!
+//! This is the long-term archival path:
+//! * no ROM file is needed at runtime;
+//! * the same crate powers native and WASM front ends;
+//! * correctness is checked frame-by-frame against the JS reference with the
+//!   code ranges masked out of the RAM hash.
+
+mod cpu_ext;
+mod data;
+mod generated;
+
+pub use apple2_core::machine::{fnv1a, Snapshot, FNV_SEED};
+pub use apple2_core::{Apple2Bus, Cpu, VideoState};
+
+/// Main-loop boundary used by the differential harness.
+pub const MAIN: u16 = 0x40b4;
+/// Game-over / "press any key" loop.
+pub const KEYLOOP: u16 = 0x4044;
+/// Warm start: prints the title and compares/updates the high score.
+pub const WARM_INIT: u16 = 0x400e;
+
+/// 4-digit BCD high score (lo, hi).
+pub const HIGH_LO: u16 = 0x42e6;
+pub const HIGH_HI: u16 = 0x42e7;
+/// Current score (lo, hi), also BCD.
+pub const CUR_LO: u16 = 0x42eb;
+pub const CUR_HI: u16 = 0x42ec;
+
+/// A Sabotage machine running the generated semantic instruction stream.
+pub struct SemanticMachine {
+    pub cpu: Cpu,
+    pub bus: Apple2Bus,
+    fb: Vec<u8>,
+    code_mask: Box<[u8; 0xc000]>,
+}
+
+impl Default for SemanticMachine {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl SemanticMachine {
+    /// Build the post-boot machine from the committed data table. Code ranges
+    /// are filled with `$FF`, matching the JS compiler's erase step.
+    pub fn new() -> Self {
+        let mut bus = Apple2Bus::new();
+        for t in data::DATA.as_chunks::<3>().0 {
+            let addr = (t[0] as u16) | ((t[1] as u16) << 8);
+            bus.ram[addr as usize] = t[2];
+        }
+        let mut code_mask = Box::new([0u8; 0xc000]);
+        for &(lo, hi) in data::CODE_RANGES {
+            bus.ram[lo as usize..hi as usize].fill(0xff);
+            code_mask[lo as usize..hi as usize].fill(1);
+        }
+
+        let mut cpu = Cpu::new();
+        cpu.pc = data::ENTRY;
+        cpu.sp = data::SP;
+        cpu.a = data::A;
+        cpu.x = data::X;
+        cpu.y = data::Y;
+        cpu.set_status(data::STATUS);
+        cpu.crashed = false;
+        bus.accesses = data::CYCLES;
+
+        Self {
+            cpu,
+            bus,
+            fb: vec![0u8; apple2_core::video::W * apple2_core::video::H * 4],
+            code_mask,
+        }
+    }
+
+    /// Execute one instruction: generated stream first, interpreter fallback
+    /// for runtime-written RAM stubs (the same dispatch shape as the JS
+    /// machine's `step()`).
+    #[inline]
+    pub fn step(&mut self) {
+        if !generated::dispatch(&mut self.cpu, &mut self.bus) {
+            self.cpu.step(&mut self.bus);
+        }
+    }
+
+    /// Step until `pred(pc)` is true; returns the instruction count.
+    pub fn run_until<F: Fn(u16) -> bool>(&mut self, pred: F, max_steps: u64) -> Result<u64, u64> {
+        let mut n = 0u64;
+        while n < max_steps {
+            if pred(self.cpu.pc) {
+                return Ok(n);
+            }
+            self.step();
+            n += 1;
+        }
+        Err(n)
+    }
+
+    /// Run from the cold-start entry to the title/first frame boundary.
+    /// `restore_high_score` is seeded just before `WARM_INIT`.
+    pub fn boot_to_title(&mut self, restore_high_score: Option<u32>) -> u16 {
+        let _ = self.run_until(|pc| pc == WARM_INIT, 400_000);
+        if self.cpu.pc == WARM_INIT {
+            if let Some(v) = restore_high_score {
+                self.set_high_score(v);
+            }
+        }
+        self.run_frame(400_000)
+    }
+
+    /// Run until the next frame boundary (`MAIN` or `KEYLOOP`).
+    pub fn run_frame(&mut self, max_steps: u64) -> u16 {
+        let mut n = 0u64;
+        loop {
+            let pc = self.cpu.pc;
+            if pc == MAIN || pc == KEYLOOP {
+                return pc;
+            }
+            if n >= max_steps {
+                return pc;
+            }
+            self.step();
+            n += 1;
+        }
+    }
+
+    /// FNV-1a over a RAM window with the erased code ranges skipped.
+    pub fn hash(&self, lo: usize, hi: usize) -> u32 {
+        let mut h = FNV_SEED;
+        for a in lo..hi {
+            if self.code_mask[a] == 0 {
+                h ^= self.bus.ram[a] as u32;
+                h = h.wrapping_mul(0x0100_0193);
+            }
+        }
+        h
+    }
+
+    pub fn snapshot(&self) -> Snapshot {
+        Snapshot {
+            pc: self.cpu.pc,
+            a: self.cpu.a,
+            x: self.cpu.x,
+            y: self.cpu.y,
+            sp: self.cpu.sp,
+            s: self.cpu.status() & !0x10,
+            cycles: self.bus.accesses,
+            hires: self.hash(0x2000, 0x4000),
+            text: self.hash(0x0400, 0x0800),
+            ram: self.hash(0x0000, 0xc000),
+            spkr: self.bus.spkr,
+            video: self.bus.video,
+        }
+    }
+
+    // ---- input -----------------------------------------------------------
+    pub fn key_down(&mut self, ascii: u8) {
+        self.bus.key_down(ascii);
+    }
+    pub fn key_up(&mut self) {
+        self.bus.key_up();
+    }
+    pub fn set_paddle(&mut self, i: usize, v: f64) {
+        self.bus.set_paddle(i, v);
+    }
+    pub fn button_down(&mut self, i: usize, state: bool) {
+        self.bus.button_down(i, state);
+    }
+    pub fn set_fire(&mut self, pressed: bool) {
+        self.bus.button_down(0, pressed);
+    }
+
+    // ---- memory / video --------------------------------------------------
+    pub fn peek(&self, addr: u16) -> u8 {
+        self.bus.peek(addr)
+    }
+    pub fn poke(&mut self, addr: u16, val: u8) {
+        self.bus.poke(addr, val);
+    }
+    pub fn ram(&self) -> &[u8] {
+        &self.bus.ram[..]
+    }
+    pub fn render(&mut self) -> &[u8] {
+        apple2_core::video::render(&self.bus.ram[..], self.bus.video, &mut self.fb);
+        &self.fb
+    }
+
+    // ---- score -----------------------------------------------------------
+    pub fn high_score(&self) -> u32 {
+        read_bcd(self.peek(HIGH_HI)) as u32 * 100 + read_bcd(self.peek(HIGH_LO)) as u32
+    }
+    /// Write the high score BCD pair without touching the game's score logic.
+    pub fn set_high_score(&mut self, score: u32) {
+        let score = score % 10000;
+        self.poke(HIGH_HI, to_bcd((score / 100) as u8));
+        self.poke(HIGH_LO, to_bcd((score % 100) as u8));
+    }
+    pub fn current_score(&self) -> u32 {
+        read_bcd(self.peek(CUR_HI)) as u32 * 100 + read_bcd(self.peek(CUR_LO)) as u32
+    }
+}
+
+#[inline]
+fn read_bcd(v: u8) -> u8 {
+    (v >> 4) * 10 + (v & 0x0f)
+}
+
+#[inline]
+fn to_bcd(v: u8) -> u8 {
+    ((v / 10) << 4) | (v % 10)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn data_table_loads() {
+        let m = SemanticMachine::new();
+        assert_eq!(m.cpu.pc, data::ENTRY);
+        assert_eq!(m.bus.accesses, data::CYCLES);
+        assert_eq!(m.code_mask[0x4000], 1);
+        assert_eq!(m.bus.ram[0x4000], 0xff);
+    }
+
+    #[test]
+    fn bcd_roundtrip() {
+        for v in 0..100u8 {
+            assert_eq!(read_bcd(to_bcd(v)), v);
+        }
+    }
+}

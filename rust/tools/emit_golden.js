@@ -27,6 +27,7 @@ const BIN = process.env.SABOTAGE_BIN || "/tmp/sabotage_zip/Sabotage";
 const TAPE = arg("--tape", "");
 const INJECT = arg("--inject", "");
 const OUT = arg("--out", "");
+const MASK_CODE = process.argv.includes("--mask-code");
 
 const tape = TAPE ? loadTape(TAPE) : null;
 const inject = INJECT ? JSON.parse(fs.readFileSync(INJECT, "utf8")) : null;
@@ -40,6 +41,11 @@ if (inject) for (const e of inject.events) {
 const rom = fs.readFileSync(BIN);
 const m = new SabotageMachine();
 m.load(rom);
+if (MASK_CODE) {
+  const layout = JSON.parse(fs.readFileSync(path.join(ROOT, "sabotage_js/workshop/translated/layout.json"), "utf8"));
+  m.codeMask = new Uint8Array(0xc000);
+  for (const [a, b] of layout.codeRanges) m.codeMask.fill(1, a, b);
+}
 
 const MAIN = 0x40b4, KEYLOOP = 0x4044;
 let injected = false, restartKey = false, frames = 0, steps = 0;

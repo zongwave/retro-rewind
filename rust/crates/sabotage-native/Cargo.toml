@@ -10,3 +10,4 @@ repository.workspace = true
 apple2-core = { path = "../apple2-core" }
 apple2-native = { path = "../apple2-native" }
 sabotage = { path = "../sabotage" }
+sabotage-semantic = { path = "../sabotage-semantic" }

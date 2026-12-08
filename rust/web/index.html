@@ -21,11 +21,11 @@
 </head>
 <body>
 <main>
-  <h1>Sabotage (Apple II, 1981) · Rust/WASM core</h1>
-  <p>选择你自备的 14,080 字节 Sabotage 镜像。ROM 只在本地浏览器内读取，不会上传。</p>
+  <h1>Sabotage (Apple II, 1981) · Rust/WASM</h1>
+  <p>内置零 ROM 语义后端，打开即玩。也可选择自备的 14,080 字节 Sabotage 镜像切换到原样执行归档核心；ROM 只在本地浏览器内读取，不会上传。</p>
   <div class="row">
     <input id="rom" type="file" accept=".bin,.rom,.a2,.dsk,.do,.po,application/octet-stream">
-    <span id="status">waiting for ROM…</span>
+    <span id="status">loading zero-ROM semantic core…</span>
   </div>
   <canvas id="screen" width="280" height="192"></canvas>
   <div class="row">

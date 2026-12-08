@@ -60,7 +60,7 @@ function render() {
 
 function newGame() {
   if (game) game.free();
-  game = new SabotageWasm(romBytes);
+  game = romBytes ? new SabotageWasm(romBytes) : SabotageWasm.semantic();
   const pc = game.boot_to_title(loadHighScore());
   waiting = pc === KEYLOOP;
   paddle = 0.5;
@@ -69,7 +69,7 @@ function newGame() {
   clockCycles = game.cycles();
   lastTs = 0;
   statusEl.textContent = waiting
-    ? "press any key to start"
+    ? (romBytes ? "ROM core · press any key to start" : "zero-ROM semantic core · press any key to start")
     : "D/F or arrows: aim · Space: fire · R: reset";
   render();
 }
@@ -132,9 +132,9 @@ fileEl.addEventListener("change", async () => {
   }
   romBytes = buf;
   if (!wasm) wasm = await init();
-  statusEl.textContent = "booting…";
+  statusEl.textContent = "booting ROM core…";
   newGame();
-  requestAnimationFrame(frame);
+  if (!lastTs) requestAnimationFrame(frame);
 });
 
 window.addEventListener("keydown", (e) => {
@@ -145,7 +145,7 @@ window.addEventListener("keydown", (e) => {
   keys.add(k);
   if (k === " ") fire = true;
   if (k === "r") {
-    if (romBytes) newGame();
+    if (game) newGame();
     return;
   }
   if (waiting) startRequested = true;
@@ -161,3 +161,9 @@ window.addEventListener("blur", () => {
   keys.clear();
   fire = false;
 });
+
+(async () => {
+  if (!wasm) wasm = await init();
+  newGame();
+  requestAnimationFrame(frame);
+})();

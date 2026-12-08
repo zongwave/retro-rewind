@@ -3,18 +3,20 @@
 Apple II（1981）Sabotage 的 Rust 实现。目标不是再写一份网页 demo，而是给这个游戏和
 其它 Apple II 程序留一套**长期可归档、原生离线可跑、可编译到 WASM、可维护**的模拟器核心。
 
-Rust 版与 `sabotage_js/` 的分工：
+Rust 版现在有两条并行路径：
 
-| | JS 复刻 | Rust 归档核心 |
+| | ROM 归档核心 | 零 ROM 语义后端 |
 |---|---|---|
-| 运行对象 | 构建期编译后的 JS 指令/数据表 | 用户自备的原始 ROM 镜像 |
-| 运行时 ROM | 不加载、不执行 | 解释执行原 6502 代码 |
-| 角色 | 可执行规范、语义层、网页试玩 | 原生离线播放器、WASM 复用、长期归档 |
-| 正确性 | apple2js 逐帧差分 | 对 JS 参考解释器逐帧 golden 差分 |
+| 运行对象 | 用户自备的原始 ROM 镜像 | 构建期生成的 Rust 指令流 + 稀疏数据表 |
+| 运行时 ROM | 解释执行原 6502 代码 | 不读取、不执行任何 ROM 字节 |
+| 入口 | `sabotage` / `Sabotage::from_rom` | `sabotage-semantic` / `SemanticMachine::new` |
+| 角色 | 原样执行的 oracle、归档对照 | 长期可维护、可审计的游戏逻辑复刻 |
+| 正确性 | 对 JS 参考解释器逐帧 golden | 对 JS 参考解释器逐帧 masked golden |
 
-JS 版回答“这段程序重写成现代代码是什么样”；Rust 版回答“十年后没有浏览器/Node 生态时，
-怎样仍然把原程序原样跑起来”。两者共用同一套帧边界与输入带，Rust 的每个快照都必须与
-JS 参考实现逐字节一致。
+JS 版回答“这段程序重写成现代代码是什么样”；ROM 归档核心回答“十年后没有浏览器/Node
+生态时，怎样仍然把原程序原样跑起来”；零 ROM 语义后端回答“连原镜像都不再需要时，
+怎样保留可读、可维护、可跨端复用的游戏逻辑”。三条路径共用同一套帧边界与输入带，
+每个快照都必须与 JS 参考实现逐字节一致。
 
 ## 目录结构
 
@@ -31,25 +33,37 @@ rust/
       src/rom.rs             # 通用 ROM 分段装载助手
       src/opcodes.rs         # 256 opcode 表
     apple2-native/           # 可复用 native 壳（minifb 窗口、键位映射）
-    sabotage/                # Sabotage 适配层：ROM 布局、入口、BCD 分数、输入
-    sabotage-native/         # 原生离线播放器
-    sabotage-wasm/           # wasm-bindgen 绑定，供网页/其它宿主复用
-  web/                       # Rust/WASM 浏览器 demo（用户本地选择 ROM）
-  tools/emit_golden.js       # JS 参考解释器 → 逐帧 golden JSON
+    sabotage/                # ROM 归档适配层：ROM 布局、入口、BCD 分数、输入
+    sabotage-semantic/       # 零 ROM 语义后端
+      src/generated.rs       # 3,163 条指令 → Rust match（生成物）
+      src/data.rs            # 5,633 个非代码 RAM 字节 + 入口状态（生成物）
+      src/cpu_ext.rs         # 与 JS 编译 CPU 对齐的取指/读写/边界助手
+      src/lib.rs             # SemanticMachine：RAM/软开关/输入/快照/渲染
+    sabotage-native/         # 原生离线播放器（默认语义后端，可切 ROM 后端）
+    sabotage-wasm/           # wasm-bindgen 绑定，两种后端共用一套 API
+  web/                       # Rust/WASM 浏览器 demo（默认零 ROM，可直接玩）
+  tools/emit_golden.js       # JS 参考解释器 → 逐帧 golden JSON（支持 --mask-code）
+  tools/emit_semantic_rust.js# JS 编译产物 → Rust 指令流/数据表
   ../.github/workflows/rust.yml  # fmt / clippy / test / wasm 构建 CI
 ```
 
 `apple2-core` 和 `apple2-native` 不依赖 Sabotage；新增其它 Apple II 游戏时，只需再写一个
 类似 `sabotage/` 的薄适配层（ROM 布局 + 入口地址 + 游戏特有状态），核心与窗口壳直接复用。
+零 ROM 语义后端的生成器也可复用：换一份 JS 编译产物即可生成新的 Rust 指令流。
 
 ## 构建与运行
 
-需要 Rust 1.75+。原生窗口在 Linux 上使用 X11（minifb）。
+需要 Rust 1.88+（`as_chunks`）。原生窗口在 Linux 上使用 X11（minifb）。
 
 ```bash
 cd rust
 cargo build --release
-cargo run --release -p sabotage-native -- /path/to/Sabotage --scale 3
+
+# 默认：零 ROM 语义后端，不需要任何镜像
+cargo run --release -p sabotage-native -- --scale 3
+
+# 可选：ROM 归档后端，执行用户自备的 14,080 字节镜像
+cargo run --release -p sabotage-native -- --rom /path/to/Sabotage --scale 3
 ```
 
 ROM 是用户自备的 14,080 字节合并镜像（`file[0x000..0x300] → $1D00`，
@@ -70,67 +84,90 @@ ROM 是用户自备的 14,080 字节合并镜像（`file[0x000..0x300] → $1D00
 原机 `$40B4` 主循环约 47.7k 周期/帧（≈21.4 fps），因此原生版的游戏速度与原设计一致。
 最高分写入 `$XDG_DATA_HOME/retro-rewind/sabotage.high-score`（默认
 `~/.local/share/retro-rewind/sabotage.high-score`），可用 `SABOTAGE_HIGH_SCORE` 覆盖。
-恢复只向原版 `$42E6/$42E7` 注入 BCD 值，不改计分逻辑。
+恢复只向原版 `$42E6/$42E7` 注入 BCD 值，不改计分逻辑；两条后端共用同一份最高分文件。
 
 当前 native 端已实现视频、键盘/paddle 输入、原机时钟节拍和最高分持久化；
 音频输出尚未接入（`apple2-core::audio` 的 PCM 合成已就绪，缺 native 音频设备层）。
 
+## 零 ROM 语义后端
+
+`crates/sabotage-semantic` 由 `tools/emit_semantic_rust.js` 从已入库的 JS 编译产物生成：
+
+- `sabotage_js/workshop/gen/sabotage.prg.gen.js`：3,163 条指令的地址/字节/助记符；
+- `sabotage_js/workshop/gen/sabotage.data.gen.js`：5,633 个非代码 RAM 字节与入口状态；
+- `sabotage_js/workshop/gen/sabotage.code.ranges.json`：48 段代码区。
+
+生成器把每条指令展开成一个 Rust `match` 分支，opcode/操作数字面量直接写进代码，
+取指、操作数读取、页跨界/写模式 dummy read、RMW 回写、JSR/RTS 栈周期、分支
+taken/cross 周期都与 JS 编译模式逐周期一致。代码区在初始化时填 `$FF`（对应 JS 的
+`eraseCode()`），RAM 哈希会跳过这 48 段；运行时只执行生成的 Rust 分支，遇到
+运行时写入 RAM 的存根才回退到解释器，和 JS 机器的 `step()` 分发形状相同。
+
+重新生成：
+
+```bash
+node rust/tools/emit_semantic_rust.js
+```
+
+生成物已入库，日常构建不需要 Node，也不需要 ROM。
+
 ## 正确性验证
 
-Rust 核不靠“看起来像”验收。`sabotage/tests/golden.rs` 在 `$40B4` 帧边界抓取
+Rust 核不靠“看起来像”验收。ROM 后端用 `sabotage/tests/golden.rs`，零 ROM 后端用
+`sabotage-semantic/tests/golden.rs`，都在 `$40B4` 帧边界抓取
 PC/A/X/Y/SP/状态/周期计数/RAM 哈希/HGR 哈希/文本页哈希/视频软开关/扬声器计数，
-与 JS 参考解释器逐帧比较。
+与 JS 参考解释器逐帧比较。零 ROM 后端的 golden 用 `--mask-code` 生成：JS 侧仍然
+执行原始镜像，但 RAM 哈希跳过代码区，因此可以与“代码区已抹成 `$FF`”的语义后端
+直接对拍。
 
 ```bash
 cd rust
 
-# 1) 用 JS 参考解释器生成 golden
+# 1) 用 JS 参考解释器生成 masked golden
 SABOTAGE_BIN=/path/to/Sabotage node tools/emit_golden.js \
-    --frames 200 --out /tmp/golden200.json
+    --frames 200 --mask-code --out /tmp/golden200.masked.json
 
-# 2) Rust 回放同一输入并逐帧对拍
-SABOTAGE_ROM=/path/to/Sabotage \
-SABOTAGE_GOLDEN=/tmp/golden200.json \
-    cargo test -p sabotage --test golden -- --nocapture
+# 2) 零 ROM 后端回放并逐帧对拍
+SABOTAGE_GOLDEN=/tmp/golden200.masked.json \
+    cargo test -p sabotage-semantic --test golden -- --nocapture
 ```
 
 fuzz 输入带与定向注入带用同样方式，额外传 `SABOTAGE_TAPE` / `SABOTAGE_INJECT`：
 
 ```bash
 SABOTAGE_BIN=/path/to/Sabotage node tools/emit_golden.js \
-    --frames 2000 --tape ../sabotage_js/evidence/tape.fuzz20000.json \
-    --out /tmp/golden_tape2000.json
+    --frames 2000 --mask-code \
+    --tape ../sabotage_js/evidence/tape.fuzz20000.json \
+    --out /tmp/golden_tape2000.masked.json
+
+SABOTAGE_GOLDEN=/tmp/golden_tape2000.masked.json \
+SABOTAGE_TAPE=../sabotage_js/evidence/tape.fuzz20000.json \
+    cargo test -p sabotage-semantic --test golden -- --nocapture
 ```
 
 当前验证结果（2026-12）：
 
-- 启动/标题 200 帧：**0 mismatch**
-- `tape.fuzz20000` 前 2,000 帧：**0 mismatch**
-- 九条 evidence 定向注入带（bombhit / flier / hardland / immortal20k / immortal60k /
-  sabotage / sabotage_jumpdown / sabotage_set3 / selfdestruct）：**0 mismatch**
-- `cargo test --workspace`：CPU 累加器/内存 RMW 回归、BCD 往返、标题页渲染冒烟均通过
-- `cargo fmt --check`、`cargo clippy --workspace --all-targets`、wasm32 release 构建通过
+- ROM 后端：启动/标题 200 帧、`tape.fuzz20000` 前 2,000 帧、九条 evidence 定向注入带
+  全部 **0 mismatch**。
+- 零 ROM 后端：启动/标题 200 帧、`tape.fuzz20000` 前 2,000 帧、九条 evidence 定向
+  注入带全部 **0 mismatch**（immortal20k/60k 按 JS golden 实际产出的 850 帧对拍）。
+- `cargo test --workspace`：CPU 累加器/内存 RMW 回归、BCD 往返、标题页渲染冒烟、
+  语义后端数据表/BCD 测试均通过。
+- `cargo fmt --check`、`cargo clippy --workspace --all-targets`、wasm32 release 构建通过。
 
 ## WASM
 
-`sabotage-wasm` 暴露 ROM 装载、逐指令/逐帧推进、RAM 与 RGBA 帧缓冲指针、paddle/开火/
-键盘、BCD 分数和扬声器 toggle 流。宿主不需要把 48K RAM 或帧缓冲序列化成 JSON。
-
-```bash
-rustup target add wasm32-unknown-unknown
-cargo build --release --target wasm32-unknown-unknown -p sabotage-wasm
-
-# 生成 JS 胶水（二选一）
-wasm-bindgen target/wasm32-unknown-unknown/release/sabotage_wasm.wasm \
-    --target web --out-dir pkg
-# 或
-wasm-pack build crates/sabotage-wasm --target web
-```
-
-最小用法：
+`sabotage-wasm` 暴露两种后端共用的 API：逐指令/逐帧推进、RAM 与 RGBA 帧缓冲指针、
+paddle/开火/键盘、BCD 分数和扬声器 toggle 流。宿主不需要把 48K RAM 或帧缓冲序列化
+成 JSON。
 
 ```js
-const game = new SabotageWasm(romBytesUpper);
+// 零 ROM 语义后端（默认）
+const game = SabotageWasm.semantic();
+
+// 或 ROM 归档后端
+const game = new SabotageWasm(romBytes);
+
 game.boot_to_title(savedHighScore);
 const ram = new Uint8Array(wasm.memory.buffer, game.ram_ptr(), game.ram_len());
 const fb  = new Uint8Array(wasm.memory.buffer, game.framebuffer_ptr(), 280 * 192 * 4);
@@ -139,34 +176,34 @@ game.set_fire(true);
 game.run_frame(400000);
 ```
 
-指针在可能增长 WASM 内存的调用（`new` / `boot_to_title`）之后需要重新创建视图。
-
-### 浏览器 demo
-
-`rust/web/` 是一个可直接运行的宿主示例：选择用户自备 ROM → WASM 核心启动 → canvas
-渲染 → 键盘输入 → 最高分 `localStorage`。它和 `sabotage_js/` 的零 ROM 页面是两条线：
-这个 demo 明确标注“运行原始镜像”，ROM 只在本地浏览器内读取，不上传、不入库。
+指针在可能增长 WASM 内存的调用（`new` / `semantic` / `boot_to_title`）之后需要重新创建视图。
 
 ```bash
-cd rust
+rustup target add wasm32-unknown-unknown
 cargo build --release --target wasm32-unknown-unknown -p sabotage-wasm
 wasm-bindgen target/wasm32-unknown-unknown/release/sabotage_wasm.wasm \
     --target web --out-dir web/pkg
 python3 -m http.server 8765 --directory web
-# 打开 http://127.0.0.1:8765/，选择 14,080 字节 Sabotage 镜像
+# 打开 http://127.0.0.1:8765/：默认直接进入零 ROM 语义后端
 ```
+
+### 浏览器 demo
+
+`rust/web/` 打开即玩：默认使用内置零 ROM 语义后端，不需要选择文件。页面也保留
+“选择自备 ROM”入口，选中 14,080 字节镜像后切换到 ROM 归档后端；ROM 只在本地浏览器
+内读取，不上传、不入库。两条后端共用 canvas 渲染、键盘输入和最高分 `localStorage`。
 
 `web/pkg/` 是生成物，已在 `.gitignore` 中排除。
 
 ## 后续
 
-- **零 ROM Rust 语义层**：把 `sabotage_js/idiom/` 与编译产物的语义移植到 Rust，
-  运行时不再读取/执行原始 ROM；用同一套 golden 快照对齐原游戏逻辑与状态。
 - native 音频输出（cpal/ALSA），复用 `apple2-core::audio` 的周期戳 toggle 流。
-- 把 `sabotage_js` 网页壳的音频/最高分逻辑接到 WASM 后端，保留现有页面作为对照。
-- 以 `apple2-core` + `apple2-native` 为基座接入其它 Apple II 游戏，只新增适配层。
+- 把 `rust/web` 的音频/最高分逻辑补齐到与 `sabotage_js` 页面同等体验。
+- 扩展零 ROM 后端的输入带覆盖（完整 20,000 帧 fuzz、更多关卡/分支）。
+- 以 `apple2-core` + `apple2-native` 为基座接入其它 Apple II 游戏，只新增适配层；
+  语义后端生成器可直接复用其 JS 编译产物。
 
 ## 版权卫生
 
-原始游戏镜像、商标与美术权利归各自权利人。本目录只包含模拟器与适配层源码，
-不包含、不再分发 ROM；测试所需的镜像由使用者自行提供。
+原始游戏镜像、商标与美术权利归各自权利人。本目录只包含模拟器、适配层与生成后的
+语义代码，不包含、不再分发 ROM；测试所需的镜像由使用者自行提供。
