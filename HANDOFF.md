@@ -2040,3 +2040,21 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   下批候选（b210_pick 顺延）：neg_scan_3e3f_8b47、cmd_far_tail、record_write_tileset_e296、
   script_stream_loader_a073、scene_svc_gate_b5af/b7f5/b8f3、slot_left_probe_8312、
   slot_low_gate_8335、pair_ready_gate_b36a、slot_gate_trampoline_8003。
+
+## 2026-12-08 b213：未拍榜九员对拍（负扫描/far回程尾/槽左右探针/场景门三连/脚本流加载/图组写手）
+- 勘 2：①neg_scan_3e3f_8b47 入口漏站 $8A3A（JSR 实恰 5 站；$8A02/$8A3A/$8A4E 皆 mode34_89f7）。
+  ②script_stream_loader_a073 重勘——终止符=#$7F 非 #$00（$00 是普通数据字节）；bit7 行标记路
+  =INC $065E 比 (v&$7F) 上限、越限 INC $065D+$065E=0（非『回卷表首』）；数据字节 (v&$70)>>4→Y、
+  v&$0F→$0653,Y（『ASL $4C 置位』幻影）；$0422!=9→BNE jmp_a0d7_a0cb。
+- 全符 7（均补入口）：cmd_far_tail（JMP@phys$1E7D3∈collect_sort_entities）；slot_left_probe_8312
+  （BEQ@$830A 唯一站；$830C 落 slot_right_probe_82f5 span 内 JSR pos_right_bias_83a5+JMP
+  slot_pair_load_833d；分支扫描 $182F8 命中系 LDA $D0 操作数假阳性）；slot_low_gate_8335（对称，
+  BEQ@$832D∈slot_left_fix_831a）；scene_svc_gate_b5af/b7f5/b8f3（$0422==6/7/$0E 链，入口 JMP 站
+  phys$1B37C/$1B5B6/$1B7FC，与 b375 链闭合）；record_write_tileset_e296（双入口=record_write_stage_
+  e247 之 BEQ@$E24D+STX@phys$1E295 落穿）。
+- 工具事故（已修未入历史）：patch 脚本 python 串拼接漏 JS 续行 `+ "`，node --check 双检拦截——
+  纪律再证有效：**闸门前列必须 --check 全目录 + index 实载**。
+- 未拍榜余 476/919。本会话累计 b191-b213 廿三批 202 员次、勘 98 处。
+  下批候选（b210_pick 顺延）：pair_ready_gate_b36a、slot_gate_trampoline_8003、
+  hit_target_gate_b14b、type4_offset_gate_8560、stream_advance_tail、record_write_stage_e247、
+  slot_zero_rts_a416、slot_active_gate_84b7、slot_target_gate_842b、coord_offset_sub_9f64。
