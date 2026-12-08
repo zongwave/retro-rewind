@@ -1758,3 +1758,28 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 下一步候选：中等密度档族级增补（base_delta/bar_*/scene_svc/coord_offset 家族，
   名义 total<120 约 245 项含已闭合族头）；或按 fetch 继续抽审次热 dense 例程。
   轻配置基线更新：span_audit=**932** 例程 0/6/1/1，cyc=74451263。
+
+## 2026-12-08 b179-b181：族级审计三连推（可读性/深度线，remote=ddca666）
+- b179(8bf4a67)：base_delta 族 2 处减法操作数勘正；HUD 亮段门控六员系统性勘正 11 处
+  （门位=AND #$02 bit1 六员全误写 bit2；窗口=[lo,hi) 内跳过/外发射 五员方向反；
+  阈值等差 lo=$08k/hi=$D0+$08k 入族头）；norm_pair_shift8($88DD,10.6 亿 fetch)
+  名实勘正=定点乘 $02←($02×$03)>>8 非除法。c411e8e 提交信息被 $-展开损坏→git notes 勘正。
+- b180(8f5ef1e)：cmdstream 族 6 员 9 处。族头误标 $1e8b3-$1e8c5"数据缝隙"实为 op3
+  handler 代码（静态可证+全语料 fetch=0，不设壳）；$E90B 勘 5 处（三级表
+  $044A[$1A]&$7F→$00BF→$E9A7、$00BF≥2 才换查 $E9C4、$1D=2×表值、游标语义幻影、
+  符号测试对象=$044A[$1A]）；$E98E 补 Y 保形调用约定（返回 A=旧 Y，caller 靠它
+  做流内定位，$E8C5 旧注"A=$1D*3"漏游标项）。
+- b181(ddca666)：conditions 四员大勘正——**"$1F=面朝方向"证伪**：实为引擎轮计数
+  （resolve 清零+每记录 INC+$88CE cmp #$03 锚；bot6 90000f 探针 197556 采样仅
+  {0,1,2}，方向旗标不可能取 2）→bit0=轮次奇偶选极性；"玩家"误标→脚本操作数对。
+  另 flag_mirror_clamp 阈值量化（非钳位）、double_pos16_x A 入参（非自加倍）、
+  oam_shadow_merge 出环=RTS（非派发）。scene_svc 六门/record_emit_header/
+  coord_offset 四件套对拍全符零改。
+- 探针经验入档：①共享机 load≈24 时 tape 跑测 ~7s/1000f（空载 0.37s），跑前查
+  uptime，长带放后台并行做下一族预读；②ZP 读用 m.bus.read(0x001f)（cpu 无 zp 数组）；
+  ③tape_play1 前 2000f 引擎带不执行——按 hm_<tape>.bin 先定位哪条带对该入口有
+  热贡献再选带（本例 bot6）；④disph 参数是 phys 全址，勿漏 bank 前缀"1"。
+- 队列现状：cond_delta_sign✅ oam_shadow_merge✅ scene_svc✅ flag_mirror_clamp✅
+  coord_offset✅ record_emit_header✅（本三连推覆盖）。下批候选=可读性地图
+  total<120 且 fetch>0 的族级增补（bar_* 余员/y_off/attrstream 族），或按
+  fetch 继续抽审次热例程（hudstream/attrstream 带内）。
