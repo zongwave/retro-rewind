@@ -2251,3 +2251,11 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   timer40_state_gate_822d（与 $8207 逐位同构唯差门位）。
 - 未拍榜余 333/919。本会话累计 b191-b228 卅八批 345 员次、勘 167 处。
   下批候选（b210_pick 顺延）：stream_pair_select_8f05、char_tile_convert_f6d5、pair_stage_loader_ab3a 及顺位。
+## 2026-12-08 b229：未拍榜十员对拍（流对选择/ASCII转tile/配对装载/降序页填/anim9保持/态80门/臂8/属性补丁/分类高中）
+- 勘 5：page4_fill 段数补数+指针高位递减整页填充语义；anim9 $A329 恰 5 站非 4；sprite_attr $03C8/$03E7
+  地址错置（INC vs =#$60）；classify_hi/mid 穷尽 CLC 出漏记（入口皆字确∈slot_selector_a_845c）。
+- 归因细化：TBL-12B49=pair_stage_loader_ab3a 体内 JMP($0029)。TBL-$80CA 表对三验 idx24@80FA/idx61@8144。
+- 全符 5：stream_pair_select_8f05；char_tile_convert_f6d5；pair_stage_loader_ab3a；timer80_state_gate_8207；
+  motion_arm_swap_diff_d555。
+- 未拍榜余 323/919。本会话累计 b191-b229 卅九批 355 员次、勘 172 处。
+  下批候选（b210_pick 顺延）：dual_slot_emit_stage $adc6 及顺位（巨员慎排）。
