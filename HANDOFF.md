@@ -2071,3 +2071,17 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 未拍榜余 467/919。本会话累计 b191-b214 廿四批 211 员次、勘 103 处。
   下批候选（b210_pick 顺延）：coord_offset_sub_9f64、coord_offset_add_9f30、slot_script_index_86df、
   hit 邻族、behave 族冷员、spawn 族冷员（以 b210_pick 顺位为准）。
+
+## 2026-12-08 b215：未拍榜九员对拍（相机偏移钳位/配对推进门/坐标偏移减/PPU写递增/far跳板/清高位/CLC尾/间址对比对/槽配对匹配）
+- 勘 1：clamp_camera_x_minus64——入口实证=JSR $DAEA 恰 1 站 phys$1da65（∈已证 x_off_plus64_vs_camera），
+  旧 doc 无入口注；且 entryPhys 写作 $1DAE9，该字节实为邻员 copy_d2_to_2b 的 RTS 收尾（copy span 止
+  $1DAE8，本员 span 边界收留，shell 标签 __idio_daea 自证知情）。**机层改挂超出本审计线权限，记终审项**。
+- 全符 8（均补入口/字节实证）：pair_advance_gate_b697（JSR 恰 1 站 $A686∈slot_classifier_a5ee）；
+  coord_offset_sub_9f64（JSR 恰 2 站 $09ED9/$09EE0，与 b213 互证）；ppu_write_bump_cf14（前驱=
+  attr_col_emit_cee0 $1CF12-13 STA $19 落穿，$1CF30=RTS）；far_thunk_c00c（JSR 恰 1 站 phys$100b1∈
+  slot_state_tick_806e；$C000 far 表 5 项全列：→$E2E6/$D652/$FC20/$FEFD/$FCB0）；clear_high_bits_8500、
+  clc_rts_8556（均 $10xxx=RTS 字节确、无静态站）；cmp_pair_ind_y_8958（JSR 恰 2 站 $890E/$8930∈
+  script_flag_dispatch_88f0，与 b212 互证）；slot_pair_match_8990（JSR 恰 2 站 $896A/$8986）。
+- 未拍榜余 458/919。本会话累计 b191-b215 廿五批 220 员次、勘 104 处。
+  下批候选（b210_pick 顺延）：clamp_camera_y_minus90、cc_pair_rts_a274、coord_offset_add_9f30、
+  slot_script_index_86df 及 pick 顺位。
