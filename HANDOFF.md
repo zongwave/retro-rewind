@@ -2535,3 +2535,15 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 新教训：LDA#常数后紧跟 BNE/BEQ 恒取/恒不取是死支高发形态（本批 driver $F278 路；b254 vram_pair_write
   同型 $F3D0 路已注记属实）——审 doc 见「A/B 二选」字样先查常数值。
 - 未拍榜余 66/919。巨员剩 4（bec7/adcd/9004/acf2）+ 大件 3（ac0a/a7a7/9770）留榜首待专项。下批顺位见 pick。
+## 2026-12-08 b256：未拍榜十员对拍（勘 3/全符 7；未拍榜余 56/919）
+- 本批同族：TBL-8F6D 命令员 $916F-$9254 连续区十员（跳 4 巨员+3 大件）。
+- 勘 3：cmd_score_service_91bc（idx7 入口字误，idx7 实=$90BC；零静态入口，唯一入口=$91BA 带内落穿；
+  体无 JSR，JSR #$3D 系 $91D0 串写；真体含 $0664/$0667=#$80、$F3=#$82 漏注）；cmd_score_init_91a7
+  （『$f6=已证 $E885 命令表读点』无据——$E8xx 环带 $F6 零访问，待再考；尾链三写漏注）；
+  cmd_player_reset_9254（九写误计，实十一写）。
+- 全符 7：cmd_demo_init_916f；cmd_f5_reset_9191；cmd_demo_mode_9199；cmd_msg_init_91d0；
+  cmd_flag5f_1_91ec（idx17 补确）；cmd_boss_init_91f2；cmd_ptrs_set_9241（idx21 补确）。
+- 新教训：同族表命令员的 doc 会互相「串写」（91bc 的 JSR 描述实为 91d0 体）——审 doc 宣称的 JSR/装载
+  必以本 span 字节为准；「已证 X 读点」类交叉引用可用 zp+绝对形双扫该带零访问直接证伪/证实。
+- 交叉引用刷新 4 处：$CF31/$CF83/$CFBB「未证」字样已接上 scroll_park_mode4_cf31/clear_cf83/mode2_cfbb 现名。
+- 未拍榜余 56/919。巨员剩 4（bec7/adcd/9004/acf2）+ 大件 3（ac0a/a7a7/9770）。下批顺位见 pick。
