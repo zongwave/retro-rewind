@@ -46,16 +46,20 @@ const ppu_mask_set_18 = {
   name: "ppu_mask_set_18",
   entryPhys: 0x1fced,
   spans: [[0x1fced, 0x1fcfa]],
-  doc: "$E8|=$18(LDA/ORA#$18) 后 BNE(恒取)汇入共享尾 $FCE7 STA $e8+STA $2001+RTS(出 span)。入口=JSR 恰 "
-      + "2 站 $EEE0/$EFB2(xrefs 字确)。——勘：span [FCED,FCFA) 还含三未注兄弟变体：$FCF3 AND#$EF+JMP "
-      + "$FCE7(被 $FD0B BNE 恒取阻断不可达)、$FCFA ORA#$10 BNE、$FD00 AND#$F7+JMP $FCE7($FD04)——三者静态"
-      + "零调用点=死变体注记补记(bank7 窗后向分支扫描零落点字确)；$FD07 另员已注。体逐字节合。b248 勘。"
+  doc: "$FCED：$E8|=$18(LDA/ORA#$18) 后 BNE(恒取)汇入共享尾 $FCE7 STA $e8+STA $2001+RTS(出 span)。入口=JSR 恰 "
+      + "2 站 $EEE0/$EFB2(xrefs 字确)。span [FCED,FCFA) 含三兄弟变体：$FCF3 AND#$EF+JMP $FCE7(被 $FD0B BNE "
+      + "恒取阻断不可达)、$FCFA ORA#$10 BNE(恒取)、$FD00 AND#$F7+JMP $FCE7($FD04)。b249 补勘正 b248：死变体结论"
+      + "仅 $FCF3/$FD00 成立(JSR 全库零字确)；$FCFA 有活调用 JSR $EF96(phys$1EF96)恰 1 站，已单列 ppu_mask_set_10 "
+      + "拍讫。$FD07 另员已注。体逐字节合。b248 勘/b249 补勘。"
 };
 const ppu_mask_set_10 = {
   name: "ppu_mask_set_10",
   entryPhys: 0x1fcfa,
   spans: [[0x1fcfa, 0x1fd00]],
-  doc: "$E8|=$10 后 JMP $FCE7 写尾（出 span）。",
+  doc: "$E8|=$10(LDA/ORA#$10) 后 BNE(恒取)汇入共享尾 $FCE7 写 $2001(出 span)——勘：尾实为 BNE D0 E7，旧注 JMP "
+      + "措辞不实。入口=JSR 恰 1 站 $EF96(phys$1EF96，与 $FCD0/$FE62 JSR 同区带)；全库分支零落点、JSR 他站零。"
+      + "b249 并勘正 b248 补注：死变体结论仅 $FCF3/$FD00 成立(JSR 全库扫描零字确)，$FCFA 有活调用即本员，已从"
+      + "死变体清单划出。span [FCFA,FD00) 6 字节恰 LDA/ORA/BNE。体逐字节合。b249 勘。"
 };
 const ppu_mask_clr_f8 = {
   name: "ppu_mask_clr_f8",

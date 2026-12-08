@@ -706,7 +706,8 @@ const state5b_countdown_985d = {
   name: "state5b_countdown_985d", entryPhys: 0x0985d, spans: [[0x0985d, 0x09878]],
   doc: "TBL-$80CA idx91(k99=state $5b) handler($c7=#$1a 倒计时)：guard→JSR 已证 $A026"
       + "(一次性)→$c7,x=#$1a、$55,x=#5；DEC $55,x 归零→$43,x=0；尾 JSR 已证 $9DE5；RTS"
-      + "。无岛(不换态)。入口=TBL 表对 raw。",
+      + "。无岛(不换态)。入口=TBL 表对 raw。 "
+      + "体逐字节合、入口/表对复核字确。b249 全符。",
 };
 const state5c_relay_9878 = {
   name: "state5c_relay_9878", entryPhys: 0x09878, spans: [[0x09878, 0x09896]],
@@ -865,13 +866,15 @@ const state7c_countdown_9d0d = {
   name: "state7c_countdown_9d0d", entryPhys: 0x09d0d, spans: [[0x09d0d, 0x09d2b]],
   doc: "TBL-$80CA idx118(k126=state $7c) handler($c7=#8 倒计时→$7e)：guard→JSR 已证 "
       + "$A026(一次性)→$c7,x=#8、$55,x=#4、$4a,x&=$7f；DEC $55,x 归零→$43,x=#$7e；RTS"
-      + "。无岛(不换态)。入口=TBL 表对 raw。",
+      + "。无岛(不换态)。入口=TBL 表对 raw。 "
+      + "体逐字节合、入口/表对复核字确。b249 全符。",
 };
 const state7d_init_9d2b = {
   name: "state7d_init_9d2b", entryPhys: 0x09d2b, spans: [[0x09d2b, 0x09d46]],
   doc: "TBL-$80CA idx119(k127=state $7d) handler(一次性初始化)：guard→JSR 已证 $A026+"
       + "$0316,x=#$10+$c7,x=#4+$4a,x=#$80+JSR 已证 $A04C；尾 JSR 已证 $9E38；RTS。无岛。"
-      + "入口=TBL 表对 raw。",
+      + "入口=TBL 表对 raw。 "
+      + "体逐字节合、入口/表对复核字确。b249 全符。",
 };
 const state7e_pursuit_9d46 = {
   name: "state7e_pursuit_9d46", entryPhys: 0x09d46, spans: [[0x09d46, 0x09d96]],

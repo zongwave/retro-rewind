@@ -83,7 +83,8 @@ const cmd_stage_reset_9086 = {
 };
 const cmd_rts_90bc = {
   name: "cmd_rts_90bc", entryPhys: 0x190bc, spans: [[0x190bc, 0x190bd]],
-  doc: "空命令（TBL-8F6D idx2 与 idx23 双表位）：单字节 RTS。入口=jmpi (18f69) 实测 1×。",
+  doc: "空命令（TBL-8F6D idx2 与 idx23 双表位）：单字节 RTS。入口=jmpi (18f69) 实测 1×。 "
+      + "体逐字节合、入口/表对复核字确。b249 全符。",
 };
 const cmd_boot_chain_90bd = {
   name: "cmd_boot_chain_90bd", entryPhys: 0x190bd, spans: [[0x190bd, 0x190c9]],

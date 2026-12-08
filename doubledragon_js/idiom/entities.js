@@ -398,20 +398,23 @@ const facing_delta_pair_b0c9 = {
   name: "facing_delta_pair_b0c9",
   entryPhys: 0x0b0c9,
   spans: [[0x0b0c9, 0x0b0ee]],
-  doc: "默认 $2b=$40；($0077,$0080),$12 −($0077,$0080),$11 16 位借位 → $2b=$C0；"
-      + "$030f,$11=$2b；adv=1→尾。入口=表直入(计算派发)。",
+  doc: "默认 $2b=$40；($0077,$0080),$12 − ($0077,$0080),$11 16 位借位减(SEC/SBC·SBC)。勘(支向不完备)：BCC@$B0DE "
+      + "借位则跳过——无借位(≥0)才 $2b=$C0，借位保持 $40；旧注读作借位→$C0 恰反。$2b→$030f,$11；adv=1 "
+      + "LDA#$01→JMP $B139 共享尾。入口=表直入(计算派发)。体逐字节合。b249 勘。"
 };
 const state_if_negative_b0ee = {
   name: "state_if_negative_b0ee",
   entryPhys: 0x0b0ee,
   spans: [[0x0b0ee, 0x0b0ff]],
-  doc: "$43,$12 负 → $43,$12=($29)[+1]；adv=2→尾。入口=表直入(计算派发)。",
+  doc: "$43,$12 负 → $43,$12=($29)[+1]；adv=2→尾。入口=表直入(计算派发)。 "
+      + "体逐字节合、入口/表对复核字确。b249 全符。",
 };
 const facing_bump_80_b0ff = {
   name: "facing_bump_80_b0ff",
   entryPhys: 0x0b0ff,
   spans: [[0x0b0ff, 0x0b10f]],
-  doc: "$030f,$12 += $80；adv=1→尾。入口=表直入(计算派发)；块记账并入前块，无净新块。",
+  doc: "$030f,$12 += $80；adv=1→尾。入口=表直入(计算派发)；块记账并入前块，无净新块。 "
+      + "体逐字节合、入口/表对复核字确。b249 全符。",
 };
 const substream_word_call_b10f = {
   name: "substream_word_call_b10f",
@@ -2294,7 +2297,10 @@ const slot_service_tail_c_840e = {
   name: "slot_service_tail_c_840e",
   entryPhys: 0x0840e,
   spans: [[0x0840e, 0x08417]],
-  doc: "服务尾 C 版：JSR 已证 $9DE5/$9E38/$9DFD + RTS（五带冷，$8317 跳表目标）。",
+  doc: "服务尾 C 版：JSR 已证 $9DE5/$9E38/$9DFD(三连字确)+共享尾 RTS@$8417(即 b248 slot_deactivate_8417 入口本尊，"
+      + "该批记录作 $8416 系笔误)。勘：旧注『$8317 跳表目标』不实——全库 $0E,$84 向对零、JSR $840E 零、界内分支"
+      + "落点恰 1=BMI@$83ED(前块 $83EB LDA $43,X 起界字确，$83EA RTS 后界)；span 前 $840B JSR $C006 属 bank7 "
+      + "$C000 far-jump 跳板族(far_jump_bank5_c006 注记·跳转型)不构成入口径。五带冷仍依旧观测。体逐字节合。b249 勘。"
 };
 
 
@@ -3177,9 +3183,10 @@ const pair_timer_aefd = {
   name: "pair_timer_aefd",
   entryPhys: 0x12efd,
   spans: [[0x12efd, 0x12f3a]],
-  doc: "配对计时状态机(子表 vec8，冷)：$0472,x≠0→尾；=0：差 $0474/$0476-($79/$82,x)：BCC→JSR $B260(未证)+JSR "
-      + "$B23C(未证)否则 JSR 已证 $B230；差 lo<$8→$45,x=8、$0311,x=0、INC，否则 RTS；尾 $AF31：$4C,x 负→RTS 否则 "
-      + "$6C,x=0。$AFE2 中段语义=五十二批 rts_lander_afe2(不在本 span，主表 vec4 $AF72 跳入)。",
+  doc: "配对计时状态机(子表 vec8，冷)：$0472,x≠0→尾 $AF31；=0：差 $0474/$0476−($79/$82,x)→$29/$2A。BCS(无借位)"
+      + "→JSR 已证 $B230；BCC→JSR $B260(未证)+JSR $B23C(未证)，后者归零则 BNE 不跳再 JSR $B230 一拍(旧注漏此径"
+      + "——勘)。差 lo=$29<$8→$45,x=8、$0311,x=0、INC $0472,x，否则 RTS。尾 $AF31：$4C,x 负→RTS 否则 $6C,x=0。"
+      + "$AFE2 中段语义=五十二批 rts_lander_afe2(不在本 span，主表 vec4 $AF72 跳入)。体逐字节合。b249 勘。"
 };
 
 // —— 第五十二批（2026-12-03）：bank4 phys$12f3a-$131f2 主表 vec3-vec10 配对行为 handler 族 16 例程 ——
