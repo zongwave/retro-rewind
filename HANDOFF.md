@@ -2575,3 +2575,10 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   「doc 宣称常数/JSR 在本 span 出现否」的存在性检查再逐字节。
 - $C006 定名复核：far_jump_bank5_c006=固定 $C000 跳表项 JMP $FC20，任何「换带跳板/银行 N」字样皆误。
 - 未拍榜余 26/919。巨员剩 4（bec7/adcd/9004/acf2）+ 大件 3（ac0a/a7a7/9770）。
+## 2026-12-08 b260：未拍榜十员对拍（勘 2/全符 8；未拍榜余 16/919）
+- 勘 2：state25_init_921f（钳位=≥$06 非 >$04；漏 LDX $19 reload）；partner_reset_92c4（$2A=#$10 非 #00，
+  指针 $1010）。
+- 全符 8：slot_snd_statee2_8c63；state21_relay_9170；state22_shift14_9182；state26_walk16_925b；
+  state5d_arm_9896；state5e_relay_98c0；state67_relay_99c3；state68_init_99eb。
+- 教训：JSR 后寄存器可能被毁而例程 LDX $19 重取——凡 doc 写 `$xx,x` 而体内有 LDX $19，reload 点位必注。
+- 未拍榜余 16/919（巨员 4+大件 3+普通 9 上下）。
