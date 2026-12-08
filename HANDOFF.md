@@ -2002,3 +2002,18 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   下批候选（b210_pick 顺延）：xy_restore_$BB46/$BD8D/$BCC9 三胞胎、stage_gate_e8bit_800e、
   frame_phase_service_d039、scene_svc_gate_b1b0/b375、bar_emit_t23_y60/y20/ya0 三族、
   record_pair_fetch_92d5、coord_offset_add/sub_alt_9f4a/9f7e 对。
+
+## 2026-12-08 b211：未拍榜十员对拍（舞台门/帧相位/场景门×2/血条×2/记录对/恢复尾三胞胎）
+- 勘 5：xy_restore_bb46 前驱张冠李戴（$BB41 写 **$0399** 而非 $0653,x；$0653,x 环属 $BD80=
+  xy_restore_bd8d 前驱）；frame_phase_service_d039 相位门操作数记错（只测 $0660 bit0，$065F
+  不参与）；bar_emit_t23_y60/y20 **各漏两笔尾效应** STX $05BC + INC $0485（同 hud 计数器）。
+- 全符五员并补入口清单：stage_gate_e8bit_800e（bank2 跳表第 1 项 phys$08000）、
+  scene_svc_gate_b1b0（JSR $EDA8 唯一）、scene_svc_gate_b375、record_pair_fetch_92d5
+  （JSR 恰 6 站；($29),Y 双读原字节亲验）、xy_restore_bd8d/bcc9（分支+JMP 站点全列）。
+- 新病灶亚型：**同型 PLA TAX PLA TAY RTS 三胞胎互相张冠李戴**（同域同形状例程的前驱/写址混记）。
+  纪律：审同型尾块时必须逐员取各自 JMP/分支站点表，不能靠形状推断。
+- 未拍榜余 ~494/919。本会话累计 b191-b211 廿一批 184 员次、勘 92 处。
+  下批候选（b210_pick 顺延）：coord_offset_add_alt_9f4a / coord_offset_sub_alt_9f7e 对、
+  slot_hit_flags_82fe、script_flag_dispatch_88f0、pad_select_service_98e4、
+  stage_gate_service_8ed3、neg_scan_3e3f_8b47、cmd_far_tail、cmd_fetch_trampoline_ea78、
+  slot_loop_restore_a228。
