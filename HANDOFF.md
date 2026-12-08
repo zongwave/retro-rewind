@@ -2232,3 +2232,12 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   cam_target_accumulate_db62；spawn_record_load_80ac；slot_flag_set10_83d6（JMPI idx10）。
 - 未拍榜余 353/919。本会话累计 b191-b226 卅六批 325 员次、勘 156 处。
   下批候选（b210_pick 顺延）：stream_tail_timer_9fb6 及顺位。
+## 2026-12-08 b227：未拍榜十员对拍（流尾计时/在场掩蔽/目标门桩/出生出口/流进尾/槽预置态1/vec5-6夹位/分类环/模式选/模式位服务）
+- 勘 6（详见 commit 9d61a6e）：stream_tail 入口低计（BPL@$9FA1 第二路）；presence_mask 头注在场/不在场方向反
+  ＋$>01 门漏；target_gate 入口两支精化；pair_state5 头部门组合乱＋共享 $AEDF=4 腿漏；slot_classify_lo 三勘
+  （CLC/SEC 向反、4..7 升环、双写 quirk）；mode_flag_service bit4 腿低计＋幂等门漏。
+- **新工具事实（入账）**：TBL-12B49=真间接跳表 JMP($0029)，表项起 phys$12B4C 九项，vec5=vec6=$AE78；
+  phys$362eb 字节对=CHR 误 hit。$85F9/$8648 具名复用 record_owner_gate_85f9/quad_params_load_8648。
+- 全符 4：spawn_exit_restore_816c；stream_advance_tail_b139；slot_pre_state1_8164；pair_mode_select_98b6。
+- 未拍榜余 343/919。本会话累计 b191-b227 卅七批 335 员次、勘 162 处。
+  下批候选（b210_pick 顺延）：pose7scale_a_87bf（doc394）及顺位。
