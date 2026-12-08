@@ -548,13 +548,12 @@ const partner_reset_92c4 = {
 };
 const state28_partnerlock_9321 = {
   name: "state28_partnerlock_9321", entryPhys: 0x09321, spans: [[0x09321, 0x09385]],
-  doc: "TBL-$80CA idx78(k86) handler(连体锁定+$7f 冻结)：$43,x 负支直落倒计时；Y=$044a,"
-      + "x&$7F，伙伴 $0043,Y 非负→RTS 早退；guard→JSR 已证 $A026+$0316,x=0+$044a,x|="
-      + "$80；$0446,x=伙伴 $00bf,Y；伙伴 $0043,Y=$00c7,Y=#$7F、$004a,Y|=$02；$c7,x="
-      + "#$23、$55,x=#$04、伙伴 $03e7,Y=$03c8,Y=0；A=TBL-9383[X](2 项自读表[9383,9385)"
-      + " 藏 span 尾，沿 VEC-8F2B 字节重叠先例) tax；A=#$02 JSR 已证 $A338；dec $55,x "
-      + "归零→$43,x=#$57+$c7,x=#$24；尾 JSR 已证 $9DE5；RTS。入口=$80AD 实测直入 "
-      + "$9321 4×(fuzz_long 20000f)。",
+  doc: "TBL-$80CA idx78 handler(连体锁定+$7f 冻结，表对 21 93@phys$8166 字确补记)：$43,x 负支直落倒计时；"
+      + "Y=$044a,x&$7F，伙伴 $0043,Y 非负→RTS 早退；guard→JSR 已证 $A026+$0316,x=0+$044a,x|=$80；"
+      + "$0446,x=伙伴 $00bf,Y；伙伴 $0043,Y=$00c7,Y=#$7F、$004a,Y|=$02；$c7,x=#$23、$55,x=#$04、伙伴 "
+      + "$03e7,Y=$03c8,Y=0；A=TBL-9383[X](2 项自读表[9383,9385)=00 06，沿 VEC-8F2B 先例) TAX；A=#$02 "
+      + "JSR 已证 $A338；DEC $55,x 归零→$43,x=#$57+$c7,x=#$24；尾 JSR 已证 $9DE5；RTS。入口=$80AD 实测 "
+      + "直入 4×(fuzz_long 20000f)。体逐字节合。b238 全符。",
 };
 /* b80 扩窗：bank4 log$9385-$980C(phys$09385-0x0980c) TBL-$80CA idx79-89
  * (k87-k97) 状态机族收尾段。表基址勘定：pairs 基=buffer 索引 0x80CA(=phys
@@ -703,12 +702,10 @@ const state5f_partner_98f3 = {
 };
 const state60_65_countdown_9933 = {
   name: "state60_65_countdown_9933", entryPhys: 0x09933, spans: [[0x09933, 0x09970]],
-  doc: "TBL-$80CA idx96-101(k104-109=state $60-$65 六槽共享，TBL 实读权威) handler"
-      + "(通用倒计时+$9963 转状态)：guard→JSR 已证 $A026(一次性)→$4a,x&=$3f、$55,x=#$"
-      + "20、$c7,x=0；DEC $55,x 归零→Y=$bf,x−$12 读 TBL-9963[13B]，非零→$43,x=表值；LSR"
-      + " $0316,x；尾 JSR 已证 $9DE5+$9E38；RTS。TBL-9963[13B](值 00 00 6f 00×9)藏 span "
-      + "尾 [9963,9970) 沿 TBL-9383/VEC-8F2B 先例(读点 lda $9963,Y@$9952，Y=$bf,x−$12)。"
-      + "入口=TBL 表对 raw。",
+  doc: "TBL-$80CA idx96-101 六槽共享(六槽表对全 33 99 字确补记)handler(通用倒计时+$9963 转状态)：guard→"
+      + "JSR 已证 $A026(一次性)→$4a,x&=$3F、$55,x=#$20、$c7,x=0；DEC $55,x 归零→Y=$bf,x−$12(SEC/SBC)"
+      + "读 TBL-9963[Y](13B=00 00 6f 00+00×9，藏 span 尾 [9963,9970) 沿 TBL-9383 先例)，非零→$43,x=表值；"
+      + "LSR $0316,x；尾 JSR 已证 $9DE5/$9E38；RTS。体逐字节合。b238 全符。",
 };
 const state66_relay_9970 = {
   name: "state66_relay_9970", entryPhys: 0x09970, spans: [[0x09970, 0x09996]],

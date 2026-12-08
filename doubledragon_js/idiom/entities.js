@@ -359,8 +359,10 @@ const bcd_slot_score_b072 = {
   name: "bcd_slot_score_b072",
   entryPhys: 0x0b072,
   spans: [[0x0b072, 0x0b08a]],
-  doc: "$12<2 时：X=$12×10，JSR $BDFB(bcd6_add_packed，A=($29),X+1)记 BCD 分；adv=2→尾。"
-      + "入口=表直入(predprobe b08a 同带 53 次实证族)。",
+  doc: "$12<$02 时：X=(($12×2+$12)×2)=$12×6 记录槽(ASL/ADC $12/ASL 三步——勘：旧注『×10』值误，×6)；"
+      + "A=($29),#$01(零页间址+1 字节流——勘：旧注『($29),X+1』误，X 不参与流读) JSR 已证 "
+      + "bcd6_add_packed($BDFB) 记 BCD 分；adv=#$02→已证 stream_advance_tail_b139。入口=表直入"
+      + "(predprobe b08a 同带 53 次实证族)。b238 勘。",
 };
 const nested_dispatch_b08a = {
   name: "nested_dispatch_b08a",
@@ -2148,7 +2150,8 @@ const slot_dir_from_shadow_a03e = {
   name: "slot_dir_from_shadow_a03e",
   entryPhys: 0x0a03e,
   spans: [[0x0a03e, 0x0a04c]],
-  doc: "$63,x bit7 = ($030F,x >= $80 ? 0 : 1)（保低 7 位）。",
+  doc: "Y=#$00 预置；$030F,x≥$80(BCS)→STY $63,x=#$00；<$80→LDY#$80→$63,x=#$80——勘：旧注『bit7=…(保低 "
+      + "7 位)』失准：STY 整字节覆写 $63,x，低 7 位清零无保留逻辑。体逐字节合。b238 勘。",
 };
 // $A04C：$A03E 后再翻 bit7。
 const slot_dir_flip_a04c = {
@@ -2714,7 +2717,9 @@ const state4_bit5_gate_8187 = {
   name: "state4_bit5_gate_8187",
   entryPhys: 0x18187,
   spans: [[0x18187, 0x18192]],
-  doc: "$E2,x&$08 非零→RTS；否则 $43,x=#$04。入口=跳表槽 $80a9(冷)+bit2 兄弟 BEQ 中段入 $818d。",
+  doc: "状态 #$04 写入门：$E2,x&$08 非零→RTS；否则 $43,x=#$04。入口=跳表槽 $80AA(向量 87 81 字确，"
+      + "表基 $80A4)＋bit2 兄弟($8192-198 隙内) BEQ@$8196 后向跳入中段 $818D(全 bank 后向分支扫描字确)"
+      + "——勘：旧注『槽 $80a9』地址错位 1 字节(奇址不立 lo/hi 向量对)。体逐字节合。b238 勘。",
 };
 const state4_bit2_gate_8192 = {
   name: "state4_bit2_gate_8192",
@@ -2726,7 +2731,8 @@ const state35_classifier_8199 = {
   name: "state35_classifier_8199",
   entryPhys: 0x18199,
   spans: [[0x18199, 0x181b7]],
-  doc: "$E2,x&$0C==0→RTS；bit3=0→$030F,x=#$80+$43,x=#$05；否则 $030F,x=0+$43,x=#$03。入口=跳表槽 $80ab(冷)。",
+  doc: "$E2,x&$0C==0→RTS；bit3=0→$030F,x=#$80+$43,x=#$05；否则 $030F,x=0+$43,x=#$03。入口=跳表槽 $80AC "
+      + "(向量 99 81 字确，表基 $80A4)——勘：旧注『槽 $80ab』地址错位 1 字节。体逐字节合。b238 勘。",
 };
 const typepos_table_81b7 = {
   name: "typepos_table_81b7",
@@ -2912,7 +2918,8 @@ const timer774_gate_84b8 = {
   name: "timer774_gate_84b8",
   entryPhys: 0x144b8,
   spans: [[0x144b8, 0x144cb]],
-  doc: "$0774,x 同制式倒计时门（装载/DEC/未尽→已证 $84CB 续行/归零→跳操作数 RTS）。热：派发器直入 258 次。",
+  doc: "$0774,x 同制式倒计时门：$0774,x==0→装载 ($00),Y→$0774,x；INY；DEC $0774,x；未尽(BNE)→跳入已证 "
+      + "$84CB 续行；归零→INY INY 跳操作数 RTS。热：派发器直入 258 次。体逐字节合。b238 全符。",
 };
 
 // —— 第五十批（2026-12-03）：bank4 phys$1292f-$12afa 脚本行为派发族 10 例程 ——
@@ -2977,8 +2984,9 @@ const timer_flipcheck_aa9a = {
   name: "timer_flipcheck_aa9a",
   entryPhys: 0x12a9a,
   spans: [[0x12a9a, 0x12ab5]],
-  doc: "翻转一致性检查：$046E,x 与 $046C,x 符号相异→跳入翻转切换($AAB5)；同号→$045A,x≥$20 出 span 分支 $AB0E"
-      + "(下一批 span 透明)否则 RTS。入口=$AA91 BPL 界内中段跳入(25 批 E 标签先例)；fz20k 零入=冷段。",
+  doc: "翻转一致性检查：$046E,x 与 $046C,x 符号相异→跳入翻转切换($AAB5，出 span，双腿 BPL/BMI 对称)；"
+      + "同号→$045A,x≥$20 出 span 分支 $AB0E(下一批 span 透明)否则 RTS。入口=已证 timer_stage2_aa83 体内 "
+      + "BPL@$AA91 跳入(25 批 E 标签先例)；fz20k 零入=冷段。体逐字节合。b238 全符。",
 };
 const timer_flip_toggle_aab5 = {
   name: "timer_flip_toggle_aab5",

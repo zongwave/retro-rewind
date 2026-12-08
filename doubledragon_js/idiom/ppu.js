@@ -130,7 +130,7 @@ const restore_tail_c8fb = {
   name: "restore_tail_c8fb",
   entryPhys: 0x1c8fb,
   spans: [[0x1c8fb, 0x1c8fe]],
-  doc: "PLA TAY RTS——写梯族共享 Y 恢复尾。",
+  doc: "PLA TAY RTS——记录流写梯族共享 Y 恢复尾(前置 $C8F5/$C8F8 已弹回 $19/$1A)。体 3 字节合。b238 全符。",
 };
 
 // $CF14：PPU 单字节写+游标推进。$2C→$2006（高）、$2B→$2006（低）、

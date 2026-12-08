@@ -27,7 +27,13 @@ const screen_init_b_f093 = {
   name: "screen_init_b_f093",
   entryPhys: 0x1f093,
   spans: [[0x1f093, 0x1f110]],
-  doc: "$F04E 同族变体：无 X=#$2C 记录头段、串索引 A=#2；尾段 $FC/$FD=0+$04A5=#$60+$EC=#$80+$F0=0+$FEAC 开显示+3×{JSR $FB91;JSR $F110}(dec $04A5 回环)+按 $FD==#$FF/$35 bit6 清 $35 bit6+$F5DC+RTS。入口=未证宿主 JSR@$EE11(五带 0 转移，静态站点证据式)。",
+  doc: "$F04E 同族变体(无 X=#$2C 记录头段、串索引 A=#$02→已证 vram_string_paint_f69b)：CLI→$FEB8→"
+      + "$05BB/$05BC=0→$FC20→$0490=0/$048F=#$30→$D875→ppu_palette_fill_e214($E214)→$F680→$FCD0/$FEB8→"
+      + "A#$02 $F69B→$F638→$FD07→$F5BC；尾段 $FC/$FD=0；LDA#$60/LDY#$80/BNE 恒取($F0D5 LDA#$30 死腿照录)"
+      + "→$04A5=#$60；$EC=#$80；$F0=0；$FEAC 开显示；3×{JSR $FB91;JSR $F110} 展开后 DEC $04A5 BNE 回 "
+      + "$F0E5——勘：旧注『3×』系单轮低计，$04A5 由 #$60 减至 0 共 32 轮×3 对=96 对；LDA#$80 BEQ@$F104 "
+      + "恒不取 quirk 补记($FD≠#$FF 必过 AND#$BF 清 $35 bit6，==$FF 跳尾)；$FD≠FF 尾径后 JSR $F5DC RTS。"
+      + "入口=未证宿主 JSR@$EE11 恰 1 站(xrefs 字确，五带 0 转移)。b238 勘。",
 };
 // $F110：演示记录比对。守卫：$80 bit7 置/$35 bit6 未置/$FC==$FF/$E0|$E1==0
 // 任一成立 → RTS。否则经 $F14C 取记录流指针，比对 ($29) 低/高字节与 $E0/$E1：
@@ -125,13 +131,13 @@ const attract_park_loop_ef1f = {
 
 
 // —— 第六十三批（2026-12-03）：$EE07-$EE22 attract 分派胶合四支 ——
-// $EE07：RAM $07FE bit1 非零→JMP 已证 $ED88(main_frame_loop)；零→落穿 $EE11。
+// $EE07：RAM $07FE bit1 非零→JMP 已证 $ED88(main_frame_loop)；零→BEQ@$EE0C 分至 $EE11(b238 补正：系分支非落穿)。
 // 入口=他 bank 分派表字节对静态@phys$19908/phys$172ea(未证宿主注记)。五带 0 转移。
 const attract_gate_ee07 = {
   name: "attract_gate_ee07",
   entryPhys: 0x1ee07,
   spans: [[0x1ee07, 0x1ee11]],
-  doc: "$07FE bit1 非零→JMP 已证主循环(main_frame_loop $ED88)；零落穿 $EE11。入口=他 bank 分派表字节对"
+  doc: "$07FE bit1 非零→JMP 已证主循环(main_frame_loop $ED88)；零→BEQ@$EE0C 分至 $EE11(b238 补正：系分支非落穿)。入口=他 bank 分派表字节对"
       + "静态@phys$19908/phys$172ea——勘：旧头注『$09908』错位；PRG 全扫字节对 07 ee 唯此 2 站(未证宿主，"
       + "0 转移)。体合(29 02 BEQ/JMP 4c 88 ed 字确)。b235 勘。",
 };
