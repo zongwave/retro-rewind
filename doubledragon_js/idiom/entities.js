@@ -309,8 +309,8 @@ const state_pos_neg_branch_af2b = {
   name: "state_pos_neg_branch_af2b",
   entryPhys: 0x0af2b,
   spans: [[0x0af2b, 0x0af63]],
-  doc: "$4a,$11 负 → $43,$11=($29)[+7]、adv=8；非负走 $43 窗口判定($4c/44/18/0d/<3/≥6 同族)"
-      + "命中 → $43=($29)[+6]、adv=8；否则落入 cond_state_pick_af63。入口=表直入(计算派发)。",
+  doc: "$4a,$11 负 → $43,$11=($29)[+7]、adv=8；非负走 $43 窗口判定($4c/44/18/0d/<3/≥6 同族)命中 → "
+      + "$43=($29)[+6]、adv=8；否则落入已证 cond_state_pick_af63。入口=表直入(计算派发)。体合。b234 全符。",
 };
 const cond_state_pick_af63 = {
   name: "cond_state_pick_af63",
@@ -374,7 +374,8 @@ const facing_store_pos_b0ab = {
   name: "facing_store_pos_b0ab",
   entryPhys: 0x0b0ab,
   spans: [[0x0b0ab, 0x0b0be]],
-  doc: "$030f,$11 = $40（$0f 非负）或 $C0（负）；adv=1→尾。入口=表直入(predprobe b0b3 段 43 次)。",
+  doc: "$030f,$11 = $40（$0f 非负）或 $C0（负）；adv=1→尾 JMP 已证 stream_advance_tail_b139。入口=表直入"
+      + "(predprobe b0b3 段 43 次)。体合。b234 全符。",
 };
 const facing_store_neg_b0be = {
   name: "facing_store_neg_b0be",
@@ -1536,7 +1537,8 @@ const pos_right_bias_83a5 = {
   name: "pos_right_bias_83a5",
   entryPhys: 0x183a5,
   spans: [[0x183a5, 0x183b3]],
-  doc: "$77,x=$D0+$10、$80,x=$D1+进位 RTS。",
+  doc: "$77,x=$D0+$10、$80,x=$D1+进位 RTS(LDA $D0 CLC ADC#$10 STA $77,x / LDA $D1 ADC#$00 STA $80,x)。入口="
+      + "JSR 恰 1 站 $830C∈已证 slot_pair_fix_830c(xrefs 字确，补记)。体逐字节合。b234 全符。",
 };
 const pos_left_bias_83b3 = {
   name: "pos_left_bias_83b3",
@@ -2065,12 +2067,13 @@ const slot_stream_countdown_9f98 = {
       + "后 JMP $9FB6；其余 bit7→$9FB1 剥位写 $43,x RTS（span 止 $9FB1 不含该 5 字节，属实但理据改）。入口=JSR "
       + "恰 4 站 $8CD0/$8F24/$9148/$A387 复确（$A387∈state_transition_a370，b218 证）。b222 勘。",
 };
-// $9FB1：已证 $9F98 体内 BPL 取分支中段入口（无静态 JSR/JMP 调用点）。
+// $9FB1：已证 slot_stream_countdown_9f98 体内 BNE@$9FA5 中段入口（无静态 JSR/JMP；$9F9A/$9F9F 两处 BPL 目标各为 $9FBE/$9FB6——b234 勘：旧注 BPL 支别误书）。
 const stream_strip_high_9fb1 = {
   name: "stream_strip_high_9fb1",
   entryPhys: 0x09fb1,
   spans: [[0x09fb1, 0x09fb6]],
-  doc: "A &= #$7F → $43,x；RTS。入口=已证 $9F98 BPL。",
+  doc: "A &= #$7F → $43,x；RTS。入口=已证 slot_stream_countdown_9f98 体内 BNE@$9FA5——勘：旧注『$9F98 BPL』"
+      + "支别误：$9F9A BPL→$9FBE、$9F9F BPL→$9FB6；全行分支扫描指向 $9FB1 唯 $9FA5 BNE。体合。b234 勘。",
 };
 // $9FB6：流尾——A 写 $C7,x，定时器 ← ($2B),y，游标 $5C,x++。
 const stream_tail_timer_9fb6 = {
@@ -3197,8 +3200,10 @@ const behav_typestream_load_b126 = {
   name: "behav_typestream_load_b126",
   entryPhys: 0x13126,
   spans: [[0x13126, 0x1313c]],
-  doc: "按型号取行为字节：$C1,x*2 查 $B942 指针表(出 span，第二读者 $82C5)→$29/$2A，($29), $046A,x→$45,x；RTS。"
-      + "静态调用者 3 处 $A89A(界外，带内 0 次)/$B0BD(41/29)/$B106(2/2)。",
+  doc: "按型号取行为字节：$C1,x*2 查 $B942 指针表(出 span)→$29:$2A；LDY $046A,x、($29),Y→$45,x；RTS——勘："
+      + "旧注『第二读者 $82C5』不实：PRG 全域扫 abs 操作数 42 b9 仅 2 中，唯一代码读者即 $B126 本身；"
+      + "log$82C5 处字节对系向量表数据项(其值=$B942)非读指令。静态调用者=xrefs 恰 3 站 $A89A(界外，带内 "
+      + "0 次)/$B0BD(41/29)/$B106(2/2) 字合。体逐字节合。b234 勘。",
 };
 const behave8_flip_rearm_b13c = {
   name: "behave8_flip_rearm_b13c",
@@ -3341,10 +3346,10 @@ const class_adjust_sub_b653 = {
   name: "class_adjust_sub_b653",
   entryPhys: 0x13653,
   spans: [[0x13653, 0x13697]],
-  doc: "行为类别修正子程(入口=已证 pair_measure_setup_b54a 尾 JSR $B633 fz 44 + bank7 $EC26 "
-      + "far 落点 $B65B 1×)：按 $C1,x 类条件性清零 $046A,x——=$0C：仅 $046A,x==7∧$044C,x 非负→清零；"
-      + "=$02/$0A：$0422==3∧$035B,x≠0∧$046A,x==2→清零；=$0F：$046A,x∈{3,4}∧$044C,x 非负→清零；"
-      + "其余类直接 RTS。",
+  doc: "行为类别修正子程(入口=已证 pair_measure_setup_b54a 体内 JSR $B653@log$B633——phys$13633=20 53 b6 "
+      + "字确、属主 span 覆盖字确 fz 44 + bank7 $EC26 far 落点 $B65B 运行时旧证保留)：按 $C1,x 类条件性清零 "
+      + "$046A,x——=$0C：仅 $046A,x==7∧$044C,x 非负→清零；=$02/$0A：$0422==3∧$035B,x≠0∧$046A,x==2→清零；"
+      + "=$0F：$046A,x∈{3,4}∧$044C,x 非负→清零；其余类直接 RTS。体全合。b234 全符。",
 };
 const pair_advance_gate_b697 = {
   name: "pair_advance_gate_b697",
@@ -3393,11 +3398,12 @@ const timer_pair_gate_b83c = {
   name: "timer_pair_gate_b83c",
   entryPhys: 0x1383c,
   spans: [[0x1383c, 0x138b5]],
-  doc: "配对定时器门(入口=已证 timer_stage2_aa83 首指令 JSR $B83C，lg 148/fz 0)：$C1,x≠2→CLC-RTS；"
-      + "$0460,x==0→装载段：$45,x=表 $B830[$04A5&7]、$0311,x=($046C,x 负?$C0:$40)、$0460,x="
-      + "($45,x==2?#$80:#$40)、$0468,x=0→SEC；$0460,x≠0：bit0 置→CLC 否则 $B885：$0373,x 负→"
-      + "$B894，否则 $0468,x++<$16→SEC；$B894 收尾：$0460,x 负→$45,x=#1；$0466,x/$0460,x/$6C,x=0"
-      + "→CLC。",
+  doc: "配对定时器门(入口=已证 timer_stage2_aa83 首指令 JSR $B83C——phys$12A83=20 3c b8 字确+xrefs 恰 1 站，"
+      + "lg 148/fz 0)：$C1,x≠2→JMP $B8B3(CLC-RTS)；$0460,x==0→装载段：$45,x=表 $B830[$04A5&7](前 8 项 "
+      + "0d×4/02×4，30 50 d0 b0 出 &7 窗)、$0311,x=($046C,x 负?#$C0:#$40)、$0460,x=($45,x==2?#$80:#$40)、"
+      + "$0468,x=0→SEC；$0460,x≠0：bit0 置→CLC 否则 $B885：$0373,x 负→$B894，否则 $0468,x++<$16→SEC"
+      + "(≥$16 落穿 $B894)；$B894 收尾：$0460,x 负→$45,x=#1——勘：非负腿漏记：$B899 $4c,x|=#$01 后 BNE→"
+      + "$B8A5(ORA#1 保证非零，恒取 quirk)；共享收尾 $0466,x/$0460,x/$6C,x=0→BEQ 恒取→CLC。b234 勘。",
 };
 const prop_anchor_setup_bec7 = {
   name: "prop_anchor_setup_bec7",

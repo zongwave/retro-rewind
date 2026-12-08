@@ -146,13 +146,14 @@ const rts_lander_c325 = {
   spans: [[0x1c325, 0x1c326]],
   doc: "RTS——cam_x_base_gate_c160 的 CS/零两路 JMP 汇聚落点。",
 };
-// $DC3E：TXA LSR TAY RTS。$DC36 BNE/​$DC3C LDX#1 落穿双入口（$DC34 CPX#3 判定族出口）：
+// $DC3E：TXA LSR TAY RTS。$DC34 CPX#3 判定族收尾，三入口（b234 勘：旧注双入口低计，漏 BCC@$DC3A）：
 // 把 X(0/1) 右移成 0 送 Y。无静态 JSR 点。lg 带 4559 访问。
 const x_half_to_y_dc3e = {
   name: "x_half_to_y_dc3e",
   entryPhys: 0x1dc3e,
   spans: [[0x1dc3e, 0x1dc42]],
-  doc: "TXA LSR A TAY RTS——$DC34 CPX#3 判定族的收尾小尾，Y=X>>1。",
+  doc: "TXA LSR A TAY RTS——$DC34 CPX#3 判定族的收尾小尾，Y=X>>1——勘：头注『双入口』低计，实三入口："
+      + "BNE@$DC36(d0 06)/BCC@$DC3A(90 02)/$DC3C LDX#$01(a2 01) 落穿，逐字节字确。无静态 JSR 点。b234 勘。",
 };
 
 // —— 第三十八批（2026-12-02）：bank7 $DB3A/$DBE9 实体↔视口度量族（$DAxx 已证兄弟的正面） ——

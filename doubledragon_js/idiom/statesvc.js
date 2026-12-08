@@ -202,16 +202,16 @@ const state14_gate_8d80 = {
 
 const anim7_timer_86b2 = {
   name: "anim7_timer_86b2", entryPhys: 0x086b2, spans: [[0x086b2, 0x086d7]],
-  doc: "TBL-$80CA idx20 handler(anim 姿态 $07 计时卸任)：$43,x 非负支 JSR 已证 $A026"
-      + "+清 $0316,x+$55,x=0+$c7,x=#$07+JSR 已证 $A329(对象门——本批闭环其 b71 宿主"
-      + "注记)；共同尾 inc $55,x 满 #$06 则 $43,x=0、JSR 已证 $9DE5、RTS。入口=已证"
-      + "派发器 $80AD 实测直入 60×/long+TBL idx20 表对。",
+  doc: "TBL-$80CA idx20 handler(表对 b2 86@phys$80F2 字确；anim 姿态 $07 计时卸任)：$43,x 非负支 JSR 已证 "
+      + "$A026+清 $0316,x+$55,x=0+$c7,x=#$07+JSR 已证 $A329(对象门——本批闭环其 b71 宿主注记)；共同尾 "
+      + "inc $55,x 满 #$06 则 $43,x=0、JSR 已证 $9DE5、RTS。入口=已证派发器 $80AD 实测直入 60×/long。"
+      + "体合。b234 全符。",
 };
 const anim8_timer_86d7 = {
   name: "anim8_timer_86d7", entryPhys: 0x086d7, spans: [[0x086d7, 0x086fa]],
-  doc: "TBL-$80CA idx21 handler：同族姿态 #$08 版(不重置 $55,x)；$43,x 非负支 JSR 已证"
-      + " $A026+清 $0316,x+$c7,x=#$08+JSR 已证 $A329；inc $55,x 满 $06 卸任。入口="
-      + "$80AD 实测 48×/long+TBL idx21。",
+  doc: "TBL-$80CA idx21 handler(表对 d7 86@phys$80F4 字确)：同族姿态 #$08 版(不重置 $55,x——与 b233 "
+      + "anim7_relay18 对照差异为真)；$43,x 非负支 JSR 已证 $A026+清 $0316,x+$c7,x=#$08+JSR 已证 $A329；"
+      + "inc $55,x 满 $06 卸任。入口=$80AD 实测 48×/long+TBL idx21。体合。b234 全符。",
 };
 const anim7_relay18_86fa = {
   name: "anim7_relay18_86fa", entryPhys: 0x086fa, spans: [[0x086fa, 0x0871d]],
