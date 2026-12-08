@@ -27,8 +27,8 @@ for(const f of files){const b=fs.readFileSync(f);const g=new Float64Array(b.buff
 const prov=new Set();const idir=path.join(WS,"..","idiom");
 for(const f of fs.readdirSync(idir).filter(f=>f.endsWith(".js"))){
   const s=fs.readFileSync(path.join(idir,f),"utf8");
-  for(const m of s.matchAll(/spans:\s*\[([\s\S]*?)\],\s*\n\s*doc:/g))
-    for(const t of m[1].matchAll(/\[0x([0-9a-f]+),\s*0x([0-9a-f]+)\]/g))
+  for(const m of s.matchAll(/spans:\s*\[([\s\S]*?)\],\s*\n\s*(?:doc|name):/g))
+    for(const t of m[1].matchAll(/\[0x([0-9a-fA-F]+),\s*0x([0-9a-fA-F]+)\]/g))
       for(let a=parseInt(t[1],16);a<parseInt(t[2],16);a++)prov.add(a);
 }
 const sd=new Set();const sfix=new Set();const dead=new Set();const waiver=new Map(); // ADR-004 A：HOLD-WAIVER phys→拦因摘要（预置通道，无台账行=不启用）
