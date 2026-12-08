@@ -2004,6 +2004,9 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   record_pair_fetch_92d5、coord_offset_add/sub_alt_9f4a/9f7e 对。
 
 ## 2026-12-08 b211：未拍榜十员对拍（舞台门/帧相位/场景门×2/血条×2/记录对/恢复尾三胞胎）
+- **计数勘正（自审）**：本批实为 **勘 4 / 全符 6**（十员）——勘=xy_restore_bb46、
+  frame_phase_service_d039、bar_emit_t23_y60、bar_emit_t23_y20；commit 抬头误记『勘 5』
+  （其 ⑤ 项系编辑残留，已 amend 删文但计数未追溯）。会话累计应为 **91 处**、廿一批 184 员次。
 - 勘 5：xy_restore_bb46 前驱张冠李戴（$BB41 写 **$0399** 而非 $0653,x；$0653,x 环属 $BD80=
   xy_restore_bd8d 前驱）；frame_phase_service_d039 相位门操作数记错（只测 $0660 bit0，$065F
   不参与）；bar_emit_t23_y60/y20 **各漏两笔尾效应** STX $05BC + INC $0485（同 hud 计数器）。
