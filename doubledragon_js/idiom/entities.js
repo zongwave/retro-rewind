@@ -12,7 +12,7 @@ const negate_a_if_flag_set = {
   name: "negate_a_if_flag_set",
   entryPhys: 0x1eb19,
   spans: [[0x1eb19, 0x1eb23]],
-  doc: "若 zp_flag_dir($1B) bit6 置位则 a=-a；结束清 C。",
+  doc: "BIT $1B：bit6 置(V=1)→EOR #$FF+CLC+ADC #1 二补取负且清 C；V=0 直通不动 C（b191 勘正：清 C 仅在取负路）。",
 };
 
 // 对象槽位 X 的坐标差计算（$EA7B）。实测命中（编译版 m.frame() 循环）：
@@ -22,8 +22,9 @@ const negate_a_if_flag_set = {
 //  1) 第一次取数（勘正旧注）：lda ($2F,X) zp 变址间址（指针=zp[$2F+X]，Y=$0C 不参与
 //     本次寻址），经 negate_a_if_flag_set（BIT $1B V 决定）符号取反；
 //  2) 加 $0077,$0080 槽表偏移成带符号 16 位 $1F:$20（A 为负时高位 +$FF 页修正）；
-//  3) 减 4、减视口基准 $00D0:$00D1——结果非零即 SEC RTS（不在屏前缘带内）；
-//     恰为零才写 $0203,x←0 并继续深度段；
+//  3) 减 4、减视口基准 $00D0:$00D1——BMI/BNE 双闸=高字节非零(含负)即 SEC RTS；
+//     高字节为 0（结果∈[0,$FF)，lo 不查）则写 $0203,x←低字节 $1F（非 0，b191
+//     勘正旧注"恰为零/写0"两处）并继续深度段；
 //  4) 基=$0092,$009B + $00AD,$00B6（Y=$1A）+ $13 + 第二次取数 lda ($2F),Y(Y=$0C+1，
 //     带符号页修正)，减 $00D2:$00D3；
 //  5) 结果须 ≥0 且 ≥$48，写补值 $FF−A 到 $0200,x 且 CLC；其余全部 SEC RTS。
@@ -67,15 +68,17 @@ const collect_sort_entities = {
   doc: "存活实体收集→按 $0092/$009B 优先级插入排序→经 $FF2D 远桥读 handler 向量并 JSR $E86C 派发。",
 };
 
-// 玩家命令向量派发（$8832，$8828 BMI 命中进入；无 JSR 标签）：
-//   STA $07CE,y 写每玩家命令表；X<4 且槽 $0734,x==0（槽空闲）时把 $07F1
-//   置为页号（Y 或 Y&$0F）；回读命令字节后 JMP $07F0——RAM 手写 tramp 向量，
-//   出 span 由派发续跑；守卫路径（同值去抖 $8831 RTS）不在 span 内。
+// 玩家命令向量派发（双入口：$8832 仅 $8828 BMI 命中进入且先 LDA $01 取
+//   命令字；$8834=attrstream 发射族"JMP $8834"借用点，A=调用方给定）：
+//   STA $07CE,y 写每玩家命令表；三路——X<4 且槽 $0734,x≠0（槽忙）→$8851 RTS
+//   （旧注未记）；X<4 且空闲→STY $07F1 整 Y 页号（其后 BEQ 恒真跳尾，AND
+//   #$0F 支不触）；X≥4→$07F1←Y&$0F；回读命令字节后 JMP $07F0——RAM 手写
+//   tramp 向量，出 span 派发续跑；守卫去抖（$8831 RTS）在 span 外。
 const player_cmd_dispatch = {
   name: "player_cmd_dispatch",
   entryPhys: 0x14832,
   spans: [[0x14832, 0x14852]],
-  doc: "命令写 $07CE,y 表并按槽空闲写 $07F1 页号，JMP $07F0 RAM 向量执行 handler。",
+  doc: "命令写 $07CE,y 表；槽忙 RTS/空闲 $07F1←整Y/X≥4 $07F1←Y&$0F，回读后 JMP $07F0 RAM 向量执行 handler。双入口 $8832(LDA $01)/$8834(A=调用方)。b191 补三路+忙支 RTS。",
 };
 
 // —— 对象脚本解释器（$877B，b177 对照 ph$1077B-$107F8 全 span 通读重写）——

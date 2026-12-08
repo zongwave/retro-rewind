@@ -18,8 +18,9 @@ const hide_all_sprites = {
 //   LDY $0B; LDX $04A7; LDA ($2D),y→$0201,x（OAM Y）;
 //   ($2B),y EOR $1B →$0202,x（tile 属性翻转修正）;
 //   JSR $EA7B（entities 域 object_delta_from_record，嵌套组合）求视口差：
-//     C=0（在视口外）→ 记录指针 $04A7 -= 4 回退重取，减到 0 则 BEQ 出 span；
-//     C=1 → $0C += 2、$0B++、$1C--；BNE 回环处理下一条记录。
+//     C=0（在视口外）→ 记录指针 $04A7 -= 4（减到 0 则 BEQ 出 span），随后
+//     仍落公共尾；C=1 直落公共尾：$0C+=2、$0B++、$1C--，BNE 回环——两路共用
+//     游标推进尾（b191 勘正旧注"C=0 回退重取"暗示的原地重试语义）。
 // span 含 $EA6E 的 BCS 目标与回跳目标 $EA4D；$EA78 起的收尾不在本例程。
 const stage_sprite_records = {
   name: "stage_sprite_records",

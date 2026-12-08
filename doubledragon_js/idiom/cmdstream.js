@@ -28,13 +28,13 @@ const cmd_stream_start = {
   doc: "流入口：$04A7 计数为零 RTS，否则 LDY #0 进取指环。",
 };
 
-// $E871：取指分发：opcode=($29),y <<1 索引 $E885,x 向量对 → $2B:$2C，
-// JMPI 远间接入 handler（出 span）。
+// $E871：LDY #0 后取指 opcode=($29),X 间址 <<1 索引 $E885,x 向量对 → $2B:$2C，
+// INY 后 JMPI 远间接入 handler（出 span）——handler 入口 Y=1 副作用（b191 注）。
 const cmd_fetch_dispatch = {
   name: "cmd_fetch_dispatch",
   entryPhys: 0x1e871,
   spans: [[0x1e871, 0x1e885]],
-  doc: "取指：op=($29),y*2 经 $E885 向量对得 handler，JMPI 远分派。",
+  doc: "取指：LDY #0，op=($29),X 间址 *2 经 $E885 向量对得 handler，INY 后 JMPI 远分派（handler 见 Y=1）。b191 注寻址与 Y 副作用。",
 };
 
 // $E894：流 2 字节→$1C/$1D，尾 JMP $E9E1 批发射。
