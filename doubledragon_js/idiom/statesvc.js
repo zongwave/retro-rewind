@@ -87,7 +87,9 @@ const rts_tail_9f49 = {
 };
 const rts_tail_9f63 = {
   name: "rts_tail_9f63", entryPhys: 0x09f63, spans: [[0x09f63, 0x09f64]],
-  doc: "已证 coord_offset_add_alt_9f4a 尾 RTS 残账块。入口=已证 $9F4A 体落穿实测。",
+  doc: "已证 coord_offset_add_alt_9f4a 尾 RTS 残账块（$9F63=RTS 确；父员正文三字段 $0089/$0092/$009B "
+      + "+=$2B/$2C/借位 本批首字节确）。入口=已证 $9F4A 体落穿——父体无分支且 JSR 站恰 2（$9ECE/$9EE3="
+      + "xf_pair_ab/bc 第二腿，与 b216 组合表闭合）；实测计数留观察。b220 全符。",
 };
 const rts_tail_9f7d = {
   name: "rts_tail_9f7d", entryPhys: 0x09f7d, spans: [[0x09f7d, 0x09f7e]],
@@ -117,7 +119,8 @@ const rts_tail_a289 = {
 };
 const dist_sweep_init_a2a9 = {
   name: "dist_sweep_init_a2a9", entryPhys: 0x0a2a9, spans: [[0x0a2a9, 0x0a2ab]],
-  doc: "槽距离清扫起点：X=#$04 落穿已证 $A2AB 空槽门。入口=已证派发前缀 span($8058-$80AD) 内 $80A9 JSR+双带实测 4673/4931×。",
+  doc: "槽距离清扫起点：X=#$04 落穿已证 $A2AB 空槽门（LDX #$04 字节确）。入口=JSR 恰 1 站 $80A9（已证 "
+      + "slot_scan_8058 派发前缀 span 内，与旧注 $8058-$80AD 口径一致）+双带实测 4673/4931×。b220 全符。",
 };
 const dist_sweep_body_a2af = {
   name: "dist_sweep_body_a2af", entryPhys: 0x0a2af, spans: [[0x0a2af, 0x0a310]],

@@ -219,21 +219,28 @@ const bank2_tramp_stage_8000 = {
   name: "bank2_tramp_stage_8000",
   entryPhys: 0x08000,
   spans: [[0x08000, 0x08003]],
-  doc: "bank2 跳板 #1：JMP $800E（舞台模式门）。JSR 调用点 7 处（含 far 包装），9.6K 热。",
+  doc: "bank2 跳板 #1：JMP $800E（舞台模式门）——4c 0e 80 字节确。b220 勘：旧注『JSR 调用点 7 处』系跨 bank "
+      + "同形式误归属——JSR $8000 式全库 7 站按 far 包装正名分隶：$FC2C∈far_wrap_bank5_8000_w7ff→bank5 "
+      + "跳板（phys$14000 JMP $8026）、$FC8C∈far_wrap_bank4_8000→bank4 跳板 #1、本员静态明确站仅 "
+      + "$FC4C（∈far_wrap_bank2_8000）；$BAA8/$A67C/$A39A/$A448 四站属主随运行时 bank 视图。9.6K 热观察保留。"
+      + "b220 勘。",
 };
 const bank2_tramp_sched_8003 = {
   name: "bank2_tramp_sched_8003",
   entryPhys: 0x08003,
   spans: [[0x08003, 0x08006]],
-  doc: "bank2 跳板 #2：JMP $AD00（已证 timer_clear_if_flag34_8 对象调度主环）。" +
-       "JSR 调用点 3 处（$FC3D/$FC5B/$FC7D，末者出自已证 far_wrap_bank2_8003），9.4K 热。",
+  doc: "bank2 跳板 #2：JMP $AD00（已证 timer_clear_if_flag34_8 对象调度主环）——4c 00 ad 确。b220 勘：旧注『JSR "
+      + "调用点 3 处』误归属——三站按 far 包装分隶：$FC3D∈far_wrap_bank5_8003→bank5 $8003（phys$14003 "
+      + "JMP $8196）、$FC5B∈far_wrap_bank4_8003→bank4 跳板 #2（scenegate，本批 b220 闭合）、本员唯 "
+      + "$FC7D（∈已证 far_wrap_bank2_8003——旧注『末者出自』半知未彻）。9.4K 热观察保留。b220 勘。",
 };
 const bank2_tramp_a800_8006 = {
   name: "bank2_tramp_a800_8006",
   entryPhys: 0x08006,
   spans: [[0x08006, 0x08009]],
-  doc: "bank2 跳板 #3：JMP $A800（三连 JSR $A85E + $3A/$05B2 变更门）。" +
-       "JSR 调用点 2 处（$FC6E/$FC9B），9.4K 热。",
+  doc: "bank2 跳板 #3：JMP $A800（三连 JSR $A85E + $3A/$05B2 变更门）——4c 00 a8 确。b220 勘：旧注『JSR 调用点 "
+      + "2 处』半数误归属——$FC6E∈far_wrap_bank4_8006_x 实指 bank4 $8006（phys$10006 JMP $BEC7），本员 "
+      + "明确站仅 $FC9B（∈已证 far_wrap_bank2_8006）。9.4K 热观察保留。b220 勘。",
 };
 const bank4_tramp_scrolltick_8000 = {
   name: "bank4_tramp_scrolltick_8000",
@@ -247,7 +254,9 @@ const bank4_tramp_scenegate_8003 = {
   name: "bank4_tramp_scenegate_8003",
   entryPhys: 0x10003,
   spans: [[0x10003, 0x10006]],
-  doc: "bank4 跳板 #2：JMP $A1C8（已证 scenemode scene_gate_a1c8）。9.4K 热。",
+  doc: "bank4 跳板 #2：JMP $A1C8（已证 scenemode scene_gate_a1c8）——4c c8 a1 确。入口=JSR $8003 式 far 形式 "
+      + "静态明确站 $FC5B（∈已证 far_wrap_bank4_8003 正文，b220 与 bank2 #2 勘对分隶闭合）。9.4K 热观察保留。"
+      + "b220 全符。",
 };
 const bank4_tramp_bec7_8006 = {
   name: "bank4_tramp_bec7_8006",

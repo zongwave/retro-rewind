@@ -898,13 +898,17 @@ const copy_d0_to_29 = {
   name: "copy_d0_to_29",
   entryPhys: 0x1dad8,
   spans: [[0x1dad8, 0x1dae1]],
-  doc: "$29:$2A←$D0:$D1 RTS。",
+  doc: "$29:$2A←$D0:$D1 RTS（$1DAD8-$1DAE0 全字节确，RTS@$1DAE0）。入口=JSR 恰 2 站 $DA87（门/体双 span："
+      + "x_off_minus64_vs_camera/emit_d0_via_29）/$DB5F（cam_entity_screen_delta_db3a/cam_copy_then_"
+      + "accum_db5f）。b220 全符。",
 };
 const copy_d2_to_2b = {
   name: "copy_d2_to_2b",
   entryPhys: 0x1dae1,
   spans: [[0x1dae1, 0x1dae9]],
-  doc: "$2B:$2C←$D2:$D3 RTS。",
+  doc: "$2B:$2C←$D2:$D3 RTS（$1DAE1-$1DAE8 四写+RTS@$1DAE9 全字节确；span 末 $1DAE9 即 b215 所记 clamp_camera_x "
+      + "entryPhys 错位共享字节）。入口=JSR 恰 2 站 $DAD4（已证 emit_d2_via_2b 正文）/$DB9F（已证 "
+      + "cam_target_accumulate_db62 正文）。b220 全符。",
 };
 // $DAEA：$29:$2A=$0077,y:$0080,y−$40；非负 BPL→$DB01 RTS，负落共用尾 $DAFB 清零。b215 勘：
 // 入口实证=JSR $DAEA 恰 1 站 phys$1da65（已证 x_off_plus64_vs_camera 正文）——旧 doc 无入口注；
@@ -1528,7 +1532,8 @@ const pair92_add_clear_8404 = {
   name: "pair92_add_clear_8404",
   entryPhys: 0x18404,
   spans: [[0x18404, 0x18417]],
-  doc: "$92,x/$9B,x += $2D:$2E；$030F,x=0；RTS。",
+  doc: "$92,x/$9B,x += $2D:$2E（16 位 ADC 链确）；$030F,x=#$00；RTS@$8416（全字节确）。入口=BPL@$83F4 唯一分支 "
+      + "站（∈已证 pos_add_dispatch_83e2 正文）；无 JSR/JMP 站，前驱 $18403=邻员 RTS 收口。b220 全符。",
 };
 const slot_deactivate_8417 = {
   name: "slot_deactivate_8417",
