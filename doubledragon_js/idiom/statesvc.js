@@ -485,8 +485,7 @@ const slot_stateb_clear_8c49 = {
 };
 const slot_snd_statee2_8c63 = {
   name: "slot_snd_statee2_8c63", entryPhys: 0x08c63, spans: [[0x08c63, 0x08c75]],
-  doc: "TBL-$80CA idx44 handler(音效 $38+换态 $0E)：$43,x 非负支 JSR $A026+JSR $C006"
-      + "(#$38)；LDA #$0E JSR 已证 $A370；RTS。入口=TBL idx44 表对 raw。",
+  doc: "TBL-$80CA idx44(@phys$8122 字确) handler(音效 $38+换态 $0E)：$43,x 非负支 JSR 已证 $A026+JSR far_jump_bank5_c006(#$38)；LDA #$0E JSR 已证 $A370；RTS。与 8bfe 变体差：常数 0E vs 0D、音效 38 vs 4B、无尾两支。四带 0 观测。体逐字节合。b260 全符。",
 };
 
 /* b79 扩窗：bank4 log$90AA-$9385(phys$090aa-0x09385) TBL-$80CA idx67-78
@@ -515,14 +514,11 @@ const stream_dual_load_9129 = {
 };
 const state21_relay_9170 = {
   name: "state21_relay_9170", entryPhys: 0x09170, spans: [[0x09170, 0x0917d]],
-  doc: "TBL-$80CA idx70(k78) handler(换态 $21 中继)：guard→JSR 已证 $A026；A=#$21 JSR "
-      + "未证 $A370；RTS。入口=TBL 表对 raw。",
+  doc: "TBL-$80CA idx70(k78)(@phys$8154 字确) handler(换态 $21 中继)：guard→JSR 已证 $A026；A=#$21 JSR state_transition_a370（『未证』字样刷新）；RTS。四带 0 观测。体逐字节合。b260 全符。",
 };
 const state22_shift14_9182 = {
   name: "state22_shift14_9182", entryPhys: 0x09182, spans: [[0x09182, 0x091bf]],
-  doc: "TBL-$80CA idx71(k79) handler(换态 $22+位移 $14)：guard→JSR 已证 $A026；A=#$22 "
-      + "JSR 未证 $A370；$c7,x&$7F==$10∧$55,x==$08 → $0063,x 负支 $77,x:$80,x−=$14，"
-      + "非负支 +=$14；RTS。入口=TBL 表对 raw。",
+  doc: "TBL-$80CA idx71(k79)(@phys$8156 字确) handler(换态 $22+位移 $14)：guard→JSR 已证 $A026；A=#$22 JSR 已证 $A370(字样刷新)；$c7,x&$7F==$10∧$55,x==$08 → $0063,x 负支 $77,x:$80,x−=#$14(16 位 SBC #14/#0，负支尾 JMP $91BE 汇流)，非负支 +=#$14；RTS。四带 0 观测。体逐字节合。b260 全符。",
 };
 const state23_callpair_91c4 = {
   name: "state23_callpair_91c4", entryPhys: 0x091c4, spans: [[0x091c4, 0x091ef]],
@@ -539,9 +535,7 @@ const state24_tailjmp_91fa = {
 };
 const state25_init_921f = {
   name: "state25_init_921f", entryPhys: 0x0921f, spans: [[0x0921f, 0x09240]],
-  doc: "TBL-$80CA idx74(k82) handler(装态 $25 初始化)：guard→JSR 已证 $A026+$0316,x="
-      + "#$08；A=#$25 JSR 未证 $A370+JSR 已证 $9E38；$5c,x>$04 钳为 #$04；RTS。入口="
-      + "TBL 表对 raw。",
+  doc: "TBL-$80CA idx74(k82)(@phys$815C 字确) handler(装态 $25 初始化)：guard→JSR 已证 $A026+$0316,x=#$08；A=#$25 JSR 已证 $A370(字样刷新)+JSR 已证 $9E38；X=LDX $19 重取(勘：旧注漏此 reload，$5c 读写用 X=$19 非派发 X)；$5c,x≥$06 方钳 #$04(勘 2：旧注『>$04』误——CMP #$06/BCC，值 $05 不钳)；RTS。四带 0 观测。余体逐字节合。b260 勘。",
 };
 const state06_watch_9247 = {
   name: "state06_watch_9247", entryPhys: 0x09247, spans: [[0x09247, 0x0925b]],
@@ -551,16 +545,11 @@ const state06_watch_9247 = {
 };
 const state26_walk16_925b = {
   name: "state26_walk16_925b", entryPhys: 0x0925b, spans: [[0x0925b, 0x0929d]],
-  doc: "TBL-$80CA idx76(k84) handler(16 位行走)：guard→JSR 已证 $A026；$55,x!=0 直落换"
-      + "态；$55,x==0 → Y=$5c,x<<1 读 TBL-92B0 16 位对，$0063,x 负支取补加到 $77,x:$80,"
-      + "x；A=#$26 JSR 未证 $A370；RTS。入口=TBL 表对 raw。",
+  doc: "TBL-$80CA idx76(k84)(@phys$8160 字确) handler(16 位行走)：guard→JSR 已证 $A026；$55,x!=0 直落换态；$55,x==0 → Y=$5c,x<<1 读 TBL-92B0 16 位对→$29/$2A，$0063,x 负支取二进制补(低 EOR #$FF+ADC #1、高 EOR #$FF+ADC #0)再 +=；A=#$26 JSR 已证 $A370(字样刷新)；RTS。四带 0 观测。体逐字节合。b260 全符。",
 };
 const partner_reset_92c4 = {
   name: "partner_reset_92c4", entryPhys: 0x092c4, spans: [[0x092c4, 0x09318]],
-  doc: "TBL-$80CA idx77(k85) handler(连体伙伴复位)：guard→JSR 已证 $A026；$55,x==$04∧"
-      + "$c7,x&$7F==$11 → Y=$044a,x&$7F、JSR 已证 $A34C 取伙伴槽、伙伴 $004a,Y&=$DF、"
-      + "$044a,Y=#$02、伙伴 $0043,Y=#$68、$29:$2A=#$0010($0063,x 负→#$F0)、JSR 已证 "
-      + "$9FD9、伙伴 $030f,Y+=$80；A=#$27 JSR 未证 $A370；RTS。入口=TBL 表对 raw。",
+  doc: "TBL-$80CA idx77(k85)(@phys$8162 字确) handler(连体伙伴复位)：guard→JSR 已证 $A026；$55,x==$04∧$c7,x&$7F==$11 → Y=$044a,x&$7F、JSR 已证 $A34C 取伙伴槽、伙伴 $004a,Y&=#$DF、$044a,Y=#$02、伙伴 $0043,Y=#$68、$29=#$10 且 $2A=#$10(勘：旧注『$29:$2A=#$0010』误——字节 a9 10 85 29 85 2a，$2A 亦 #$10，指针=$1010)；$0063,x 负→$29=#$F0；JSR 已证 $9FD9、伙伴 $030f,Y+=#$80；A=#$27 JSR 已证 $A370(字样刷新)；RTS。四带 0 观测。余体逐字节合。b260 勘。",
 };
 const state28_partnerlock_9321 = {
   name: "state28_partnerlock_9321", entryPhys: 0x09321, spans: [[0x09321, 0x09385]],
@@ -701,15 +690,11 @@ const state5c_relay_9878 = {
 };
 const state5d_arm_9896 = {
   name: "state5d_arm_9896", entryPhys: 0x09896, spans: [[0x09896, 0x098b7]],
-  doc: "TBL-$80CA idx93(k101=state $5d) handler(一次性装 $3b 尾跳)：guard→JSR 已证 "
-      + "$A026+$032d,x=#$80+$0325,x=#5+$4a,x|=$80+$0316,x=#7；A=#$3b JMP 已证 $9FBF。"
-      + "岛 [98b7,98c0)=REC-98B7(state $3b prog$98b7/rec$98bc)。入口=TBL 表对 raw。",
+  doc: "TBL-$80CA idx93(k101=state $5d)(@phys$8184 字确) handler(一次性装 $3b 尾跳)：guard→JSR 已证 $A026+$032d,x=#$80+$0325,x=#$05+$4a,x|=#$80+$0316,x=#$07；A=#$3b JMP 已证 $9FBF(尾跳不构成落穿入口)。岛 [98b7,98c0)=REC-98B7(state $3b prog$98b7/rec$98bc，字节 24 25 26 27 fe 01 01 01 01 数据形属实)。四带 0 观测。体逐字节合。b260 全符。",
 };
 const state5e_relay_98c0 = {
   name: "state5e_relay_98c0", entryPhys: 0x098c0, spans: [[0x098c0, 0x098dc]],
-  doc: "TBL-$80CA idx94(k102=state $5e) handler($3c 中继+$03c1 计数)：guard→JSR 已证 "
-      + "$A026；A=#$3c JSR 已证 $A370；$c7,x&$7F==$02∧$55,x==0 → INC $03c1,x；RTS。岛 "
-      + "[98dc,98f3)=REC-98DC(state $3c prog$98dc/rec$98e8)。入口=TBL 表对 raw。",
+  doc: "TBL-$80CA idx94(k102=state $5e)(@phys$8186 字确) handler($3c 中继+$03c1 计数)：guard→JSR 已证 $A026；A=#$3c JSR 已证 $A370；$c7,x&$7F==$02∧$55,x==0 → INC $03c1,x；RTS。岛 [98dc,98f3)=REC-98DC(state $3c prog$98dc/rec$98e8)。四带 0 观测。体逐字节合。b260 全符。",
 };
 const state5f_partner_98f3 = {
   name: "state5f_partner_98f3", entryPhys: 0x098f3, spans: [[0x098f3, 0x0992e]],
@@ -735,15 +720,11 @@ const state66_relay_9970 = {
 };
 const state67_relay_99c3 = {
   name: "state67_relay_99c3", entryPhys: 0x099c3, spans: [[0x099c3, 0x099e2]],
-  doc: "TBL-$80CA idx103(k111=state $67) handler($31 中继+$7e 强制)：guard→JSR 已证 "
-      + "$A026+$4a,x=0；A=#$31 JSR 已证 $A370；X=$19：$43,x&$7F==$65→$43,x=#$7e；RTS。"
-      + "岛 [99e2,99e7)=REC-99E2(state $31 prog$99e2/rec$99e7)。入口=TBL 表对 raw。",
+  doc: "TBL-$80CA idx103(k111=state $67)(@phys$8198 字确) handler($31 中继+$7e 强制)：guard→JSR 已证 $A026+$4a,x=#$00；A=#$31 JSR 已证 $A370；X=LDX $19：$43,x&$7F==$65→$43,x=#$7e；RTS。岛 [99e2,99e7)=REC-99E2(state $31 prog$99e2/rec$99e7)。四带 0 观测。体逐字节合。b260 全符。",
 };
 const state68_init_99eb = {
   name: "state68_init_99eb", entryPhys: 0x099eb, spans: [[0x099eb, 0x09a02]],
-  doc: "TBL-$80CA idx104(k112=state $68) handler(一次性初始化)：guard→JSR 已证 $A026+"
-      + "$0316,x=#$10+JSR 已证 $9DD2+$c7,x=#1；尾 JSR 已证 $9E38；RTS。无岛(不换态)。"
-      + "入口=TBL 表对 raw。",
+  doc: "TBL-$80CA idx104(k112=state $68)(@phys$819A 字确) handler(一次性初始化)：guard→JSR 已证 $A026+$0316,x=#$10+JSR 已证 $9DD2+$c7,x=#$01；尾 JSR 已证 $9E38；RTS@9a01。无岛(不换态)属实。四带 0 观测。体逐字节合。b260 全符。",
 };
 const state69_arm_9a02 = {
   name: "state69_arm_9a02", entryPhys: 0x09a02, spans: [[0x09a02, 0x09a25]],
