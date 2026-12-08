@@ -1680,3 +1680,4 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 证据=workshop/evidence/b170_datamap_reads.md；bins=tapes/sweep/dm_b170_*.bin；ADR-004 刷新注记已挂。
 - **DEBT 线全部自主证据通道（七类）打尽，唯一剩余=用户拍板 ADR-004（A=HOLD-WAIVER 自动撤账·推荐 / B=下界下调 / C=永久挂起）**。拍 A 后工序=final_debt.js 豁免集+复热回冲、METHOD.md 终局口径节、台账批注行、闸门链、HANDOFF。
 - 闸门口径备忘：final_debt.js 自定义带目录必须逐个 `--hist-dir`（裸路径参数被静默忽略）；ledger_hist_scan.py/final_debt 的 glob 只吃 `hm_*.bin`，dm_* 数据读 bins 不会污染取指口径（已实证 0373c99）。全链复跑（b170 后）：final_debt 66/29/95-bin 三口径均 17、冷单差集精确；span_audit 931 例程 6/1/1 基线；ledger_hist_scan hot_rows=0。runtime/idiom 自 b164 零改动，XCHECK/routine_equiv 结论沿袭 b164 全绿。
+- 2871057：final_debt.js HOLD-WAIVER 预置通道已上线（默认关；台账含 `STATIC-DATA HOLD-WAIVER phys$… win$… NB` 行才生效）。拍 A 后落地清单缩为=①台账尾追加 17 行豁免批（逐块拦因照抄 b167 维持注）+链头 DEBT REMAINING 插 b171 节；②METHOD.md 终局口径节；③闸门链复跑（预期 waived=17 COLD=0 冷单空+台账批注 hot_rows=0 不受影响）；④commit+push+HANDOFF。约 1h。机制三向自测记录=/tmp/v60/b170/（ledger_wv.txt+hm_synth_reheat.bin 可重放）。
