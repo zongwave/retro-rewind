@@ -1850,3 +1850,24 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   下批候选：div16_by_240($C906)、copy32_record_to_table($AC83)、
   object_state_predicate($B394)、table_window_bounds($1E0C4)、
   record8_load_recenter($B40C)、rot24_left_by_y($AB12)。
+
+## 2026-12-08 b192-b194：未拍榜三批×六员（remote=7c928e5）
+- 先纠正焦点口径：「242 块」已在 b173 证伪闭合（HANDOFF L1702），执行面归属残留=0；
+  当前实际任务=doc 深度审计（对未拍例程按 fetch 降序批批反汇编对句）。勿再找块。
+- b192(c444ed1) 勘 3：copy32_record_to_table($AC83) LDA ($29),X 定槽寻址（病灶三现）；
+  record8_load_recenter($B40C) $00C7<0 镜像=两对就地取反非『翻 X 增量』+基表实名
+  ($00AD:$00B6 相机基/$0077:$0080 玩家基)；div16_by_240($C906) 补 X=#9 入口/被除数
+  $04:$2C/余数双落 $2C+$04，镜像版 $DEFA 实证。全符：table_window_bounds/rot24/object_state_predicate。
+- b193(0931240) 勘 4：cam_follow_delta_de34($DE34) 直补非对称 ±3（旧注只记 +3）；
+  hud_step_dispatch($A85E) $0485 计数器漏 INC；hud_build_kick($A800) 六次派发/bit1 门/
+  ($29),X 寻址/$0485 阈值覆写四处；slot_classifier_a5ee($A5EE) 全 span 通读——折算网写
+  $6C,x 非 $047E,x（目标混记），$A768/$A774 支复位带条件。全符：main_frame_loop_ed88/pair_flag_sink_a797。
+- b194(7c928e5) 勘 3：slot_state_tick_806e($1006E) 早退门 bit2 非 bit4（头+doc 双错）+
+  $83B0 分岔漏记；slot_scan_8058($8058) 『交换清理』实为定向偏移同步+$03CC,x 恒 INC；
+  script_record_resolve_871f($1071F) ×5 索引（旧注 <<2）+定槽寻址+越界跳读。
+  全符：mul8_shift_add/cmd_advance_stream/cmd_sprite_delta。
+- 病灶频次更新：分支方向/门位记错仍居首（b194 bit4≠bit2 系新亚型=AND 掩码值读错）；
+  ($zp),X 定槽寻址误读已成第三现（b188/b192/b193/b194 四现），审到 LDA *,X 一律先核操作码。
+- 未拍榜余 ~688/919（假阳性在列）。下批候选：slot_motion_tick($14852)/bar_value_emit_scaled($A9A4)/
+  record_space_check_e2e6($1E2E6)/cmd_emit_records_b($EA2E)/delay_calibrated($FE6D)/
+  pair_table_ptr_gate($B3D8)/record_emit_header($ABFE)/pair_diff_triplet_b272($13272)。
