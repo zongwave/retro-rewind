@@ -1084,7 +1084,7 @@ const slot_animator_jmpi_80ad = {
   name: "slot_animator_jmpi_80ad",
   entryPhys: 0x080ad,
   spans: [[0x080ad, 0x080ca]],
-  doc: "$43,x 为负 INC $03C1,x；$43,x<<2 取 $80CA 动画向量后 JMPI $0029 派发。",
+  doc: "A 暂 $19、X=Y；$43,x 为『正』(BPL) 才 INC $03C1,x（b197 勘旧注'为负'方向反）；$43,x<<2 取 $80CA 向量对→$29:$2A，恢复 X 后 JMPI ($0029)。",
 };
 
 // —— 第二十二批（2026-12-02）：bank5 $8205/$820B 倒计时对、$8314/$8317 脚本

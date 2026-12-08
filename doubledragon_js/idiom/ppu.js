@@ -89,7 +89,8 @@ const page4_fill_shift = {
   doc: "A 值填充 ($04),y 共 X 字节（跨页递减 $05），RTS。",
 };
 // $FD8B：JSR $FDF0、$FE12 后落穿公共环 $FD91（出 span）：X=1→0 两拍，
-// $E2,x←旧 $E0,x；$E0,x←$E0,x AND NOT $E2,x（EOR/AND 序列即清位+搬移）。
+// $E2,x←旧 $E0,x；$E0,x←~(旧$E0 AND 旧$E2)（EOR/AND/STA 序列实为逐位 NAND，
+// b197 勘旧注"E0 AND NOT E2"公式失实——代入旧值验证即知）。
 const oam_shadow_merge = {
   name: "oam_shadow_merge",
   entryPhys: 0x1fd8b,
