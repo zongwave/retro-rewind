@@ -1679,3 +1679,4 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 17 块终判：11 块体内零读；6 块体内命中全部=LDA ($zp),y 共享零页指针 straddle（读窗 18-176B vs HOLD 窗 1-6B 零对齐；e754 块首 0 读；$2B/$2C ≥20 写主 360 万写）⇒ 语义证人=0。判据维持 17。
 - 证据=workshop/evidence/b170_datamap_reads.md；bins=tapes/sweep/dm_b170_*.bin；ADR-004 刷新注记已挂。
 - **DEBT 线全部自主证据通道（七类）打尽，唯一剩余=用户拍板 ADR-004（A=HOLD-WAIVER 自动撤账·推荐 / B=下界下调 / C=永久挂起）**。拍 A 后工序=final_debt.js 豁免集+复热回冲、METHOD.md 终局口径节、台账批注行、闸门链、HANDOFF。
+- 闸门口径备忘：final_debt.js 自定义带目录必须逐个 `--hist-dir`（裸路径参数被静默忽略）；ledger_hist_scan.py/final_debt 的 glob 只吃 `hm_*.bin`，dm_* 数据读 bins 不会污染取指口径（已实证 0373c99）。全链复跑（b170 后）：final_debt 66/29/95-bin 三口径均 17、冷单差集精确；span_audit 931 例程 6/1/1 基线；ledger_hist_scan hot_rows=0。runtime/idiom 自 b164 零改动，XCHECK/routine_equiv 结论沿袭 b164 全绿。
