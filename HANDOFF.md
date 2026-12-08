@@ -1967,3 +1967,17 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 未拍榜余 ~595/919。本会话累计 b191-b208 十八批 156 员次、勘 76 处。
   下批候选：frame_mode_tail 尾段续拍/table_window_bounds 深审/stream_dual_load_9129/
   motion_arm 族抽核/pose7 族抽核/state 族 handoff 三员($9423/$94A7/$9518)。
+
+## 2026-12-08 b209：motion_arm×2/state handoff 三员/伙伴装载/帧模式尾/双流/pose7 九员
+- 勘 5：state50_handoff_9423 doc 幻影（无 $03e7,Y 读、无 JSR $9FD9）+漏六对坐标交接与 $044a,x
+  就地清符号+$A370 前置次序；state51_handoff_94a7 漏 $A34C/$044a,x 清符号、$A370 次序误置、
+  TBL-$9383,x 系 TAX 换槽（后续门与写回用换后 X）、$63,x 系 zp（同族 $9518 用绝对 $0063,x）；
+  state52_release_9518「$29=$00/$e0」失实（实 $29=#$20/$2a=#$00，负路只改 $29）+「清槽收束」
+  不实（$43,x=0 仅三路门全过路）；partner_load_a22b 调用点 5→**13 站**（字节扫 20 2b a2 复验）；
+  frame_mode_tail 头注「$F0 正化」方向反（|=#$80 置忙），出 span 断言全部亲验后判全符。
+- 全符四员：motion_arm_copy_d466/motion_arm_abs_off_d47f/stream_dual_load_9129/pose7_timer_8932。
+- 新病灶亚型：**同族三 handler 中 TBL-$9383,x 有的 TAX 换槽、有的只 TAY**——换槽后所有 zp 读
+  与 $43 写回都落在换后槽上，审 state5x 族必须先判 TAX/TAY。
+- 未拍榜余 ~586/919。本会话累计 b191-b209 十九批 165 员次、勘 81 处。
+  下批候选：table_window_bounds 深审、motion_arm 族抽核、pose7 族抽核、state 族其余 handoff
+  （$95a1/$9617/$9659/$97cb/$97fb/$9823…）、obj_gate_cond_a329 调用点声明复核。
