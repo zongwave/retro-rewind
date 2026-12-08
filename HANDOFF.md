@@ -2104,3 +2104,18 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 未拍榜余 449/919。本会话累计 b191-b216 廿六批 229 员次、勘 107 处。
   下批候选（b210_pick 顺延）：slot_match_advance_896a、slot_advance_flag_89a1、jmp_a0d7_a0cb、
   rts_a0ce、behave5_stage_dispatch_afef 及 pick 顺位。
+
+## 2026-12-08 b217：未拍榜九员对拍（脚本消费尾/场景跳板/RTS汇合/setter网/vec5派发/匹配推进/旗标推进/xf配对ac/coord尾RTS）
+- 勘 5：①ret_iny_sec_8314『独立 JSR 入口』幻影——实入口=已证 slot_hit_flags_82fe $8313 尾落穿。
+  ②jmp_a0d7_a0cb『等值表 #$31+$A0C5 JMP』不合——唯一入口 BNE@$A078∈script_stream_loader_a073
+  （$0422≠9 取支）；$A0B7 系 loader 配置表；bank7 两处 CB A0 向量候选记观察。③rts_a0ce『$A0D7 BNE』
+  错位——实 BNE@$A0E6∈modegate + BCS@$A0EB∈walk 双站；#$21 缺省无据。④flip_setter_net_b23c 入口
+  名单漏 $B235（六员站 8/6/8/6/4/2）。⑤behave5_stage_dispatch_afef 漏记 ORA #$80 STA $6C,X 消耗
+  标记；$B033 子表 5 向量字节确；入口 EF AF 指针候选 phys$1285b/$12988 记观察。
+- 全符 4（补入口/字节实证）：slot_match_advance_896a（BCC@$8965∈cmp_pair_ind_y_8958）；
+  slot_advance_flag_89a1（唯一调用者 $896F）；xf_pair_ac（$9F30 站恰 2 与 b216 全闭合）；
+  rts_tail_9f49（父员 9F30 正文首字节确、无分支必落穿）。
+- patch_raw 幂等加固（old⊆new 前缀守卫），本批零工具事故。
+- 未拍榜余 440/919。本会话累计 b191-b217 廿七批 238 员次、勘 112 处。
+  下批候选（b210_pick 顺延）：scene_svc_rts_b914、rts_a0ce 邻族、behave 族冷员、spawn 族冷员
+  （以 b210_pick 顺位为准）。
