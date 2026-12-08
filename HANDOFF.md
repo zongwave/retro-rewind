@@ -1721,3 +1721,19 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   total<120 字 140 项，主体=entities 相机相对偏移原语族(x_off_minus64/y_off_minus50/clamp_camera_*)
   与 banking far_wrap_* 六胞胎——下一步按**族级注释**补"为什么"（几何常数含义、影子栈契约），
   族头一次覆盖一族，不逐条灌水。
+
+## 2026-12-08 b175 族级注释批（camera+far_wrap）+ 可读性地图复测
+- b175（8900f62，doc-only）：camera 基准对偶测族 13 员（$1DA4B-$1DB39）逐员对照反汇编
+  核对，**勘正 3 处 bpl/bmi 方向翻转**+2 处减法操作数顺序；坐实双链结构（第一测 bpl
+  落穿续第二测不 RTS；$DA69/$DAB8 兜底落点兼独立入口）与两处共用清零尾（$DAFB/$DB23）。
+  far_wrap 族 10 员 doc 逐员对拍全符，族头补 $BFFF 影子双职契约+$FF2D 魔数防失衡+
+  $FC20 内联尾异类。轻配置全绿（index 实载/span_audit 931=0/6/1/1/cyc 74451263）。
+- 复测口径注意：可读性脚本(/tmp/v60/b175_readability.js)按"单例程 doc+紧邻//块"字数计，
+  **族头对成员不计数**——热且 total<120 名义 245 项/total<80 为 126 项，其中 camera 13 员+
+  far_wrap 10 员已实际闭合，真实余量≈百项级；按族聚合 top 家族=base_delta/y_off/bar_*/
+  scene_svc/coord_offset，仍是族级增补路径，但单项 fetch 均 <1.1 亿（无巨头）。
+- **下一批=§8 dense-but-unverified 抽审**（注释密但未对拍反汇编，勘正风险>字数债）：
+  顺序=pick ppu_stream_update($1c670,373B)→camera_scroll_metrics($1deda)→
+  mirror_sort_oam_y($1d0b7)→object_script_engine($1077b)→slot_stream_interp→
+  collect_sort_entities→slot_record_ptrs。方法同 b174：disph 全 span 通读，doc/注释逐句
+  对指令，错一勘一，Preserve Uncertainty 标注未证处。
