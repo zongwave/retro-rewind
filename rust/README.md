@@ -64,6 +64,10 @@ cargo run --release -p sabotage-native -- --scale 3
 
 # 可选：ROM 归档后端，执行用户自备的 14,080 字节镜像
 cargo run --release -p sabotage-native -- --rom /path/to/Sabotage --scale 3
+
+# 无窗口回放并导出扬声器 PCM（不需要显示器/声卡）
+cargo run --release -p sabotage-native -- \
+    --headless --frames 1200 --wav /tmp/sabotage.wav
 ```
 
 ROM 是用户自备的 14,080 字节合并镜像（`file[0x000..0x300] → $1D00`，
@@ -87,8 +91,9 @@ ROM 是用户自备的 14,080 字节合并镜像（`file[0x000..0x300] → $1D00
 `~/.local/share/retro-rewind/sabotage.high-score`），可用 `SABOTAGE_HIGH_SCORE` 覆盖。
 恢复只向原版 `$42E6/$42E7` 注入 BCD 值，不改计分逻辑；两条后端共用同一份最高分文件。
 
-当前 native 端已实现视频、键盘/paddle 输入、原机时钟节拍和最高分持久化；
-WASM demo 已接入扬声器音频（见下文），native 端音频设备层（cpal/ALSA）尚未接入。
+当前 native 端已实现视频、键盘/paddle 输入、原机时钟节拍、最高分持久化和
+`--wav` 扬声器 PCM 导出；WASM demo 已接入实时音频（见下文）。native 实时音频
+设备层（cpal/ALSA）尚未接入，但 `--headless --wav` 可在无声卡机器上完整留存音频。
 
 ## 零 ROM 语义后端
 

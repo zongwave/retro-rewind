@@ -11,6 +11,7 @@
 
 use std::env;
 use std::fs;
+use std::io;
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -27,6 +28,9 @@ const PADDLE_MAX: f64 = 0.9;
 
 fn usage() -> &'static str {
     "usage: sabotage-native [--rom <Sabotage ROM>] [--scale N]\n\
+     \n\
+     Headless capture:\n\
+       --headless --frames N [--wav out.wav]\n\
      \n\
      Without --rom the built-in zero-ROM semantic core is used.\n\
      The ROM is the user-supplied 14,080-byte merged Sabotage image.\n\
@@ -122,6 +126,24 @@ impl Game {
             Game::Semantic(g) => g.high_score(),
         }
     }
+    fn current_score(&self) -> u32 {
+        match self {
+            Game::Rom(g) => g.current_score(),
+            Game::Semantic(g) => g.current_score(),
+        }
+    }
+    fn set_capture_spkr(&mut self, enabled: bool) {
+        match self {
+            Game::Rom(g) => g.machine.bus.capture_spkr = enabled,
+            Game::Semantic(g) => g.bus.capture_spkr = enabled,
+        }
+    }
+    fn spkr_toggles(&self) -> &[u64] {
+        match self {
+            Game::Rom(g) => &g.machine.bus.spkr_toggles,
+            Game::Semantic(g) => &g.bus.spkr_toggles,
+        }
+    }
     fn pc(&self) -> u16 {
         match self {
             Game::Rom(g) => g.machine.cpu.pc,
@@ -136,10 +158,43 @@ impl Game {
     }
 }
 
+const AUDIO_HZ: u32 = 48_000;
+
+fn write_wav(path: &str, game: &Game) -> io::Result<()> {
+    let end_cycle = game.accesses();
+    let samples = apple2_core::audio::sample_count(0, end_cycle, CPU_HZ, AUDIO_HZ);
+    let mut pcm = vec![0.0f32; samples];
+    let mut state = false;
+    apple2_core::audio::synthesize(game.spkr_toggles(), 0, end_cycle, &mut state, &mut pcm);
+
+    let data_len = (samples * 2) as u32;
+    let mut out = Vec::with_capacity(44 + data_len as usize);
+    out.extend_from_slice(b"RIFF");
+    out.extend_from_slice(&(36 + data_len).to_le_bytes());
+    out.extend_from_slice(b"WAVEfmt ");
+    out.extend_from_slice(&16u32.to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes());
+    out.extend_from_slice(&AUDIO_HZ.to_le_bytes());
+    out.extend_from_slice(&(AUDIO_HZ * 2).to_le_bytes());
+    out.extend_from_slice(&2u16.to_le_bytes());
+    out.extend_from_slice(&16u16.to_le_bytes());
+    out.extend_from_slice(b"data");
+    out.extend_from_slice(&data_len.to_le_bytes());
+    for sample in pcm {
+        let v = (sample.clamp(-1.0, 1.0) * 32767.0) as i16;
+        out.extend_from_slice(&v.to_le_bytes());
+    }
+    fs::write(path, out)
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut rom_path: Option<String> = env::var("SABOTAGE_ROM").ok();
     let mut scale = 3usize;
     let mut force_semantic = false;
+    let mut headless = false;
+    let mut frames = 600u64;
+    let mut wav_path: Option<String> = None;
     let mut args = env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -148,7 +203,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 return Ok(());
             }
             "--semantic" => force_semantic = true,
+            "--headless" => headless = true,
             "--rom" => rom_path = args.next(),
+            "--wav" => wav_path = args.next(),
+            "--frames" => {
+                frames = args
+                    .next()
+                    .and_then(|v| v.parse::<u64>().ok())
+                    .unwrap_or(frames);
+            }
             "--scale" => {
                 scale = args
                     .next()
@@ -169,6 +232,43 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let high_path = high_score_path();
     let mut game = Game::new(rom.as_deref())?;
+    if wav_path.is_some() {
+        game.set_capture_spkr(true);
+    }
+
+    if headless {
+        game.boot_to_title(load_high_score(&high_path));
+        if game.pc() == KEYLOOP {
+            game.key_down(b'Y');
+            game.run_frame(400_000);
+            game.key_up();
+        }
+        for frame in 0..frames {
+            let paddle = 0.5 + 0.35 * (frame as f64 / 40.0).sin();
+            game.set_paddle(0, paddle);
+            game.set_fire(frame % 18 < 2);
+            if game.run_frame(400_000) == KEYLOOP {
+                let _ = save_high_score(&high_path, game.high_score());
+                game.key_down(0xd9);
+                game.run_frame(400_000);
+                game.key_up();
+            }
+        }
+        let _ = save_high_score(&high_path, game.high_score());
+        if let Some(path) = wav_path.as_deref() {
+            write_wav(path, &game)?;
+        }
+        println!(
+            "headless frames={} cycles={} score={} high={} spkr={}",
+            frames,
+            game.accesses(),
+            game.current_score(),
+            game.high_score(),
+            game.spkr_toggles().len()
+        );
+        return Ok(());
+    }
+
     let mut display = Display::new("Sabotage (Apple II, 1981)", scale)?;
 
     game.boot_to_title(load_high_score(&high_path));
@@ -235,5 +335,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let _ = save_high_score(&high_path, game.high_score());
+    if let Some(path) = wav_path.as_deref() {
+        write_wav(path, &game)?;
+    }
     Ok(())
 }
