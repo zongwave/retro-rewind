@@ -48,7 +48,8 @@ const cond_override_delta_sign = {
 
 // $8958：双字节比较。$D0,x:$D0,x+1 减 ($2B),y:($2B),y+1——低字节先减、
 // PHP/PLP 夹住 INX/INY 保借位续算高字节；有借位→出 span $896A（C=0）；
-// 无借位→INY（跳过比较字节）SEC 使 C=1 后 RTS。
+// 无借位→INY（跳过比较字节）SEC 使 C=1 后 RTS（$18968-69=SEC RTS 字节确）。
+// 入口=JSR 恰 2 站 $890E/$8930（皆已证 script_flag_dispatch_88f0 双链正文——b212/b215 互证）。b215 全符。
 const cmp_pair_ind_y_8958 = {
   name: "cmp_pair_ind_y_8958",
   entryPhys: 0x18958,

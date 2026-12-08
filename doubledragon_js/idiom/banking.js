@@ -206,7 +206,9 @@ const far_thunk_c00c = {
   name: "far_thunk_c00c",
   entryPhys: 0x1c00c,
   spans: [[0x1c00c, 0x1c00f]],
-  doc: "far 调用跳板：JMP $FCB0（JSR $80b1/bank4 脚本站点击，15.7K 热）。",
+  doc: "far 调用跳板：JMP $FCB0。入口=JSR $C00C 恰 1 站 phys$100b1（已证 slot_state_tick_806e bank4 脚"
+      + "本站点击，15.7K 热；b215 字节确）。$C000 far 表共 5 项（$C000→$E2E6/$C003→$D652/$C006→"
+      + "$FC20/$C009→$FEFD/$C00C→$FCB0，全字节亲验）；$FCB0 唯此表项进入。b215 全符。",
 };
 
 

@@ -128,13 +128,15 @@ const restore_tail_c8fb = {
 };
 
 // $CF14：PPU 单字节写+游标推进。$2C→$2006（高）、$2B→$2006（低）、
-// $1A→$2007 写一字节；随 $2B:$2C++（16 位带进位）RTS。
-// 前驱 $CEF0 段（属性流缓冲 $05BD 写+弹栈）落穿进入。
+// $1A→$2007 写一字节；随 $2B:$2C++（16 位带进位）RTS（$1CF30=RTS 字节确）。
+// 前驱=已证 attr_col_emit_cee0 之 $1CF12-13 STA $19 尾落穿（b215 字节确，即 $CEF0 段归属）；
+// 全 PRG 无静态 JSR/JMP 站。b215 全符。
 const ppu_write_bump_cf14 = {
   name: "ppu_write_bump_cf14",
   entryPhys: 0x1cf14,
   spans: [[0x1cf14, 0x1cf31]],
-  doc: "$2C/$2B 锁存 $2006、$1A 写 $2007；$2B:$2C++ RTS。",
+  doc: "$2C/$2B 先后锁存 $2006（高→低）、$1A 写 $2007 一字节；$2B+1、$2C 带进位++，$1CF30 RTS。入口="
+      + "已证 attr_col_emit_cee0 之 $1CF13 尾落穿（b215 字节确，无静态 JSR/JMP 站）。b215 全符。",
 };
 
 // —— 第三十五批（2026-12-02）：$FF9C 三次 VBlank 等待环 ——

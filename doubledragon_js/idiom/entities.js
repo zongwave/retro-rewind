@@ -906,11 +906,17 @@ const copy_d2_to_2b = {
   spans: [[0x1dae1, 0x1dae9]],
   doc: "$2B:$2C←$D2:$D3 RTS。",
 };
+// $DAEA：$29:$2A=$0077,y:$0080,y−$40；非负 BPL→$DB01 RTS，负落共用尾 $DAFB 清零。b215 勘：
+// 入口实证=JSR $DAEA 恰 1 站 phys$1da65（已证 x_off_plus64_vs_camera 正文）——旧 doc 无入口注；
+// 且 entryPhys 写作 $1DAE9，该字节实为邻员 copy_d2_to_2b 的 RTS 收尾（其 span 止 $1DAE8，本员 span
+// 边界收留；shell 标签 __idio_daea 自证知情）。机层改挂超出本审计线权限，记终审项。
 const clamp_camera_x_minus64 = {
   name: "clamp_camera_x_minus64",
   entryPhys: 0x1dae9,
   spans: [[0x1dae9, 0x1db02]],
-  doc: "$29:$2A=$0077,y:$0080,y−$40；结果非负 bpl→$DB01 RTS，负落共用尾 $DAFB 清零 $29:$2A。",
+  doc: "$29:$2A=$0077,y:$0080,y−$40；结果非负 BPL→$DB01 RTS，负落共用尾 $DAFB 清零 $29:$2A。入口="
+      + "JSR@phys$1da65（已证 x_off_plus64_vs_camera）恰 1 站入 $DAEA；$1DAE9 字节=邻员 copy_d2_to_2b "
+      + "之 RTS 收尾，entryPhys 取该字节系 span 边界收留（b215 勘，改挂记终审项）。",
 };
 const clamp_camera_x_minus192 = {
   name: "clamp_camera_x_minus192",
@@ -1182,7 +1188,7 @@ const slot_sign_pack_a22d = {
 // —— 第三十四批（2026-12-02）：bank6 $896A/$8990/$89A1 槽匹配推进族 + bank2 $A318 RTS 落点 ——
 // $8990：DEX；($D0,x:$D1,x) 与 ($D4,x:$D5,x) 16 位相等比较。相等→$899D CLC RTS；
 // 任一字节不等→$899B/$8995 BNE 直落 $899F SEC RTS（SEC 点不经入口，界内派发接管）。
-// 调用者 $896A 与 $8986（后者五带零执行）。
+// 调用者 JSR 恰 2 站 $896A 与 $8986（b215 字节复确认；后者五带零执行）；$189A0=RTS 字节确。b215 全符。
 const slot_pair_match_8990 = {
   name: "slot_pair_match_8990",
   entryPhys: 0x18990,
@@ -1328,7 +1334,7 @@ const slot_empty_gate_a2ab = {
 
 // —— 第二十四批（2026-12-02）：bank4 $8500/$85AB 族、bank7 $E7A2 清屏内务 ——
 // $8500：$3C,x&=$7F（清最高位）后 RTS；$8506 另有独立 RTS 入口（表直入）
-// 一并入 span 尾。
+// 一并入 span 尾（b215：$10506=RTS 字节确；全 PRG 无 JSR/JMP 站，『表直入』按运行时观察保留。b215 全符）。
 const clear_high_bits_8500 = {
   name: "clear_high_bits_8500",
   entryPhys: 0x10500,
@@ -1382,7 +1388,8 @@ const inc_y_carry_ok_83b1 = {
   spans: [[0x143b1, 0x143b4]],
   doc: "INY CLC RTS——写梯成功尾。",
 };
-// $8556：$8507 $0422 派发门的未命中出口：CLC RTS。
+// $8556：$8507 $0422 派发门的未命中出口：CLC RTS（$10557=RTS 字节确；全 PRG 无 JSR/JMP/分支静态
+// 站，『未命中出口』按运行时观察保留。b215 全符）。
 const clc_rts_8556 = {
   name: "clc_rts_8556",
   entryPhys: 0x10556,
@@ -1929,7 +1936,9 @@ const coord_offset_sub_9f64 = {
   name: "coord_offset_sub_9f64",
   entryPhys: 0x09f64,
   spans: [[0x09f64, 0x09f7d]],
-  doc: "$00A4:$0077:$0080,y -= $2F:$30（SEC/SBC，高字节 SBC #$00）；入口=已证 xf_pair_bd/bc JSR。",
+  doc: "24 位减：$00A4,Y-=$2F；$0077,Y-=$30+借位；$0080,Y-=借位（SBC #$00 仅带借位）——三条字段表。"
+      + "入口=JSR 恰 2 站 phys$09ED9/phys$09EE0=已证 xf_pair_bd/xf_pair_bc（b215 字节复确认，与 "
+      + "b213 alt 二员入口表互证）。b215 全符。",
 };
 const coord_offset_sub_alt_9f7e = {
   name: "coord_offset_sub_alt_9f7e",
@@ -3113,9 +3122,9 @@ const pair_advance_gate_b697 = {
   name: "pair_advance_gate_b697",
   entryPhys: 0x13697,
   spans: [[0x13697, 0x136ae]],
-  doc: "配对推进门(入口=已证 slot_classifier_a5ee 内 JSR $A686，fz 279/lg 1095)：SEC ⟺ $4C,x "
-      + "非负 ∧ $045A,x<4 ∧ $0458,x<$047C,x(距离<阈值)，其余径 CLC(fz 190/89 双侧有记)。"
-      + "$047C,x 正主=本批 pair_measure_setup_b54a 尾装载。",
+  doc: "配对推进门(入口=JSR 恰 1 站 $A686，已证 slot_classifier_a5ee 内，fz 279/lg 1095)：SEC ⟺ $4C,x "
+      + "非负 ∧ $045A,x<4 ∧ $0458,x<$047C,x(距离<阈值)，其余径 CLC(fz 190/89 双侧有记)。$047C,x "
+      + "正主=本批 pair_measure_setup_b54a 尾装载。b215 字节复确认全符（$136AD=RTS 确）。",
 };
 const pair_dist_gate_b6ae = {
   name: "pair_dist_gate_b6ae",
