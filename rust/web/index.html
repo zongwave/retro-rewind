@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sabotage · Rust/WASM core demo</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center;
+         background: #111; color: #ddd; font: 14px/1.5 ui-monospace, monospace; }
+  main { width: min(920px, 94vw); padding: 24px; }
+  h1 { font-size: 18px; font-weight: 600; margin: 0 0 4px; }
+  p { margin: 0 0 14px; color: #999; }
+  canvas { width: 100%; max-width: 840px; aspect-ratio: 280 / 192; display: block;
+           image-rendering: pixelated; background: #000; border: 1px solid #333; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 12px 0; }
+  input[type=file] { color: #bbb; }
+  #status { color: #9c9; }
+  kbd { background: #222; border: 1px solid #444; border-radius: 3px; padding: 0 4px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Sabotage (Apple II, 1981) · Rust/WASM core</h1>
+  <p>选择你自备的 14,080 字节 Sabotage 镜像。ROM 只在本地浏览器内读取，不会上传。</p>
+  <div class="row">
+    <input id="rom" type="file" accept=".bin,.rom,.a2,.dsk,.do,.po,application/octet-stream">
+    <span id="status">waiting for ROM…</span>
+  </div>
+  <canvas id="screen" width="280" height="192"></canvas>
+  <div class="row">
+    <span><kbd>D</kbd>/<kbd>←</kbd> aim left · <kbd>F</kbd>/<kbd>→</kbd> aim right ·
+    <kbd>Space</kbd> fire · <kbd>R</kbd> reset</span>
+  </div>
+</main>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

@@ -34,7 +34,9 @@ rust/
     sabotage/                # Sabotage 适配层：ROM 布局、入口、BCD 分数、输入
     sabotage-native/         # 原生离线播放器
     sabotage-wasm/           # wasm-bindgen 绑定，供网页/其它宿主复用
+  web/                       # Rust/WASM 浏览器 demo（用户本地选择 ROM）
   tools/emit_golden.js       # JS 参考解释器 → 逐帧 golden JSON
+  ../.github/workflows/rust.yml  # fmt / clippy / test / wasm 构建 CI
 ```
 
 `apple2-core` 和 `apple2-native` 不依赖 Sabotage；新增其它 Apple II 游戏时，只需再写一个
@@ -70,6 +72,9 @@ ROM 是用户自备的 14,080 字节合并镜像（`file[0x000..0x300] → $1D00
 `~/.local/share/retro-rewind/sabotage.high-score`），可用 `SABOTAGE_HIGH_SCORE` 覆盖。
 恢复只向原版 `$42E6/$42E7` 注入 BCD 值，不改计分逻辑。
 
+当前 native 端已实现视频、键盘/paddle 输入、原机时钟节拍和最高分持久化；
+音频输出尚未接入（`apple2-core::audio` 的 PCM 合成已就绪，缺 native 音频设备层）。
+
 ## 正确性验证
 
 Rust 核不靠“看起来像”验收。`sabotage/tests/golden.rs` 在 `$40B4` 帧边界抓取
@@ -103,6 +108,8 @@ SABOTAGE_BIN=/path/to/Sabotage node tools/emit_golden.js \
 - `tape.fuzz20000` 前 2,000 帧：**0 mismatch**
 - 九条 evidence 定向注入带（bombhit / flier / hardland / immortal20k / immortal60k /
   sabotage / sabotage_jumpdown / sabotage_set3 / selfdestruct）：**0 mismatch**
+- `cargo test --workspace`：CPU 累加器/内存 RMW 回归、BCD 往返、标题页渲染冒烟均通过
+- `cargo fmt --check`、`cargo clippy --workspace --all-targets`、wasm32 release 构建通过
 
 ## WASM
 
@@ -134,10 +141,29 @@ game.run_frame(400000);
 
 指针在可能增长 WASM 内存的调用（`new` / `boot_to_title`）之后需要重新创建视图。
 
+### 浏览器 demo
+
+`rust/web/` 是一个可直接运行的宿主示例：选择用户自备 ROM → WASM 核心启动 → canvas
+渲染 → 键盘输入 → 最高分 `localStorage`。它和 `sabotage_js/` 的零 ROM 页面是两条线：
+这个 demo 明确标注“运行原始镜像”，ROM 只在本地浏览器内读取，不上传、不入库。
+
+```bash
+cd rust
+cargo build --release --target wasm32-unknown-unknown -p sabotage-wasm
+wasm-bindgen target/wasm32-unknown-unknown/release/sabotage_wasm.wasm \
+    --target web --out-dir web/pkg
+python3 -m http.server 8765 --directory web
+# 打开 http://127.0.0.1:8765/，选择 14,080 字节 Sabotage 镜像
+```
+
+`web/pkg/` 是生成物，已在 `.gitignore` 中排除。
+
 ## 后续
 
+- **零 ROM Rust 语义层**：把 `sabotage_js/idiom/` 与编译产物的语义移植到 Rust，
+  运行时不再读取/执行原始 ROM；用同一套 golden 快照对齐原游戏逻辑与状态。
 - native 音频输出（cpal/ALSA），复用 `apple2-core::audio` 的周期戳 toggle 流。
-- 把 `sabotage_js` 网页壳切到 WASM 后端，保留现有 canvas/音频/最高分逻辑作为对照。
+- 把 `sabotage_js` 网页壳的音频/最高分逻辑接到 WASM 后端，保留现有页面作为对照。
 - 以 `apple2-core` + `apple2-native` 为基座接入其它 Apple II 游戏，只新增适配层。
 
 ## 版权卫生
