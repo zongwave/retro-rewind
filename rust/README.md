@@ -205,6 +205,10 @@ python3 -m http.server 8765 --directory web
 
 `web/pkg/` 是生成物，已在 `.gitignore` 中排除。
 
+线上 demo：<https://zongwave.github.io/retro-rewind/rust/web/>。Pages workflow
+（`.github/workflows/pages.yml`）在每次推送到 `main` 时构建 wasm32 release，
+用 `wasm-bindgen` 生成 `pkg/` 后与其他静态页面一起发布；仓库里不保存 wasm 产物。
+
 ## 后续
 
 - native 音频输出（cpal/ALSA），复用 `apple2-core::audio` 的周期戳 toggle 流。
