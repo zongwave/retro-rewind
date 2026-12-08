@@ -1783,3 +1783,25 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   coord_offset✅ record_emit_header✅（本三连推覆盖）。下批候选=可读性地图
   total<120 且 fetch>0 的族级增补（bar_* 余员/y_off/attrstream 族），或按
   fetch 继续抽审次热例程（hudstream/attrstream 带内）。
+
+## 2026-12-08 b182-b184：热薄档对拍三连批（remote=171b08b）
+- b182(b236be0)：total<120 且 fetch>0 档九员——全符六员；精确化三员（slot_script_index_86df
+  尾步=高两位互换 bit7↔bit6、obj_flag_tramp_a463 入口无条件 LDY #0、attr_pair_two 发射
+  非对称口径+索引 y=4x+2）。
+- b183(4ebf93d)：**$0034 分支方向系统性病灶**再现——bar_emit_t23 族 y60/y80/y40 三员反写
+  （与 b179 HUD 门控族同款），y40 还整支漏记 $A982 共尾二次 JSR；mode_gate_8507 补
+  $0359,x∈[$12,$17)→$8535 整带漏记支；全符四员。
+- b184(358b801)+b184b(171b08b)：attrstream 尾段+interrupts 帧处理族十一员对拍，勘正 9 员：
+  frame_handler_f0 "四段 JSR"计错实为七段；**far_state_handler($EB9B) $F0 分派方向反写**
+  （bmi→$EC14 bank 弹还原汇，未忙才落穿 $EBB9）；frame_mode_tail "$F0 正化"反写（实为
+  |=#$80 置忙）+分派全口径（$F3 bit7 一次性消费→$F4:0/1,3/其余→$D96D/$ECDD/$D99B，
+  汇 $EBF7=$EC28/$EC2E 双行表信箱写 $C000/$C001/$E000,X）；alt_frame_handler 漏记 4/6 段
+  调用+$E8→$2001 掩码恢复且无 $F0 门控；flag_bit7_gate 漏 X<4 中支三路派发；
+  slot_alt_path_reset 漏 $07BF,x←0；attr_emit_80/attr_pair_81 补 Y=4x 步；attr_or30_cond
+  三门方向定死。全符 2 员(attr_pair_jsr、余五员见 b184 提交注)。
+- 病灶归纳：**分支方向反写是旧注头号错误类**（b179 HUD 六员、b183 bar 三员、b184 帧处理
+  两员），凡旧注含"负/正/置位则/跳过"字样一律按反汇编 BMI/BPL 逐条复核。
+- 轻配置基线不变：932 例程 0/6/1/1、cyc 74451263。教训补：commit -m 双引号内 $ 会被
+  bash 展开损坏（c411e8e 后又现一次）——**提交信息一律 heredoc 落文件后 git commit -F**。
+- 下批候选：帧处理族余员（irq_service_ec7d/ecb7、irq_mode_gate_ecdd 已引未深拍）；
+  或可读性地图 total<120 余档按族推进（y_off/bar_* 余员）。
