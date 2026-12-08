@@ -471,7 +471,11 @@ const mode_flag_service_f367 = {
   name: "mode_flag_service_f367",
   entryPhys: 0x1f367,
   spans: [[0x1f367, 0x1f39b]],
-  doc: "$35 bit4 门 + $E0 bit3 定 $35 bit6 清/置→JSR $F39B+LDA #$49 JSR $FC20。入口=已证 JSR@$EB80(scr 2165×)。",
+  doc: "$35 bit4 门（AND#$10 清→RTS 直返）；$E0 三连 LSR 取 bit3 入 C：C=1→bit6 已清(BEQ@$F378)→RTS（幂等门——"
+      + "勘：旧注漏记，唯实际翻转才成对发射），否则 &=#$BF 清 bit6→JMP $F392；C=0→第四次 LSR 验 $E0 bit4——"
+      + "勘：旧注『$E0 bit3 定 bit6 清/置』低计，bit3 清路实转 bit4 腿：bit4 清→RTS；bit4 置→bit6 已置则 RTS"
+      + "（幂等），否则 |=#$40 置 bit6 落穿；$F392 带内汇聚=JSR 已证 dual_flag_flip_f39b＋LDA #$49 JSR $FC20"
+      + "＋RTS。入口=已证 JSR@$EB80 ∈ frame_handler_f0（scr 带热 2165×，xrefs 恰 1 站）。b227 勘。",
 };
 // $F39B：X=Y=0；$35 bit6→Y=1；JSR $F3B3(Y)/JSR $F3B3(Y^1) 双写两态。
 // 入口=带内 $F392(经 $F367) + 未证宿主 $F329 静态站点。

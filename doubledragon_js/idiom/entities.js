@@ -228,7 +228,9 @@ const slot_presence_mask_apply = {
   name: "slot_presence_mask_apply",
   entryPhys: 0x0ad9b,
   spans: [[0x0ad9b, 0x0adc6]],
-  doc: "在场槽($03CC,x!=$FF)分别以 $94/$62 掩蔽 $04 全局标志位。",
+  doc: "两段同构：A=#$01 CMP $19 BCC 跳（唯 $19>$01 才做，X=$19）；$03CC,x==#$FF（在场）BEQ 跳——勘："
+      + "头注方向反，实 !=$FF（不在场）才掩蔽；命中 $04 &= #$94。$1A 段同构 &= #$62。两处 $19/$1A>$01 门旧注漏记。RTS。"
+      + "b227 勘。",
 };
 // $ADC6：双槽记录预置 $23..$28（$43/$0063/$030F 三连×2）；$05 bit1 → 玩家
 // 槽 $0E..$12 JSR $AE21；bit2 → 对象槽同理（JSR 出 span）。
@@ -400,8 +402,9 @@ const stream_advance_tail_b139 = {
   name: "stream_advance_tail_b139",
   entryPhys: 0x0b139,
   spans: [[0x0b139, 0x0b14b]],
-  doc: "公共尾：$29:$2A += A(adv) 后 JMP $AE66 续派发；含 $b147 CLC/RTS、$b149 SEC/RTS "
-      + "双标志桩（$b16c 等被 $B14B 例程分支引用）。入口=20 处 JMP $B139（predprobe 256 次/带）。",
+  doc: "公共尾：$29:$2A += A(adv) 后 JMP 已证 attr_vector_jmpi($AE66) 续派发；含 $B147 CLC/RTS、"
+      + "$B149 SEC/RTS 双标志桩（$B16C 等被 $B14B 例程分支引用）——桩字节 18 60/38 60 复确。"
+      + "入口=JMP $B139 恰 20 处（xrefs 全库实测与旧注计合，predprobe 256 次/带）。b227 全符。",
 };
 const hit_target_gate_b14b = {
   name: "hit_target_gate_b14b",
@@ -2046,7 +2049,9 @@ const stream_tail_timer_9fb6 = {
   name: "stream_tail_timer_9fb6",
   entryPhys: 0x09fb6,
   spans: [[0x09fb6, 0x09fbe]],
-  doc: "$C7,x=A；$55,x=($2B),y；INC $5C,x；RTS。入口=已证 $9F98 JMP $9FB6。",
+  doc: "$C7,x=A；$55,x=($2B),y；INC $5C,x；RTS（体三写一增字节合）。入口——勘：旧注只记 $9F98 内 "
+      + "JMP $9FB6@$9FAE 一路，实另有 BPL@$9FA1→$9FB6 ∈ slot_stream_countdown_9f98 第二路"
+      + "（b227 新证，旧注入口低计）；RTS@$9FBE 属已证 rts_tail_9fbe，勿扩。b227 勘。",
 };
 // $9FBF：三连 JSR 全部已证（camera_accum_scroll $9DFD / fixed_point_mul_dispatch
 // $9E38 / …$A370），本体即桩。
@@ -2312,8 +2317,9 @@ const spawn_exit_restore_816c = {
   name: "spawn_exit_restore_816c",
   entryPhys: 0x1416c,
   spans: [[0x1416c, 0x14179]],
-  doc: "出口复原：$07FE|=#$80(完成位)；PLA TAY PLA TAX RTS 复原头保存的 X/Y。" +
-       "入口=$8052/$807C/$80E8 JMP + $8167 落穿（1090 次）。",
+  doc: "出口复原：$07FE|=#$80(完成位)；PLA TAY PLA TAX RTS 复原头保存的 X/Y（字节合）。入口="
+      + "$8052/$807C/$80E8 JMP 恰 3 站＋前驱具名 spawn_audio_halt_8167($8167，LDA #$0F STA $4015 收尾)"
+      + "体尾落穿（predprobe 1090 次）——b227 复确并具名化。b227 全符。",
 };
 // $8179 记录区清零：$4015=0；X=E0→01 清 $0720-$07FF；RAM 向量 $07F0=#$8D/
 // $07F2=#$40/$07F3=#$60；落穿已证 noop_rts_8195（RTS 字节已让位，不重复占）。
@@ -2370,7 +2376,13 @@ const slot_classify_lo_84c6 = {
   name: "slot_classify_lo_84c6",
   entryPhys: 0x184c6,
   spans: [[0x184c6, 0x1851c]],
-  doc: "目标分类(宽松)：$0446,x 负→SEC 出；$19=4..0 环：JSR $85F9 候选门→$0043,y&$7F==$65 且 $00BF,y≠#$18 且 $004A,y&$20==0→JSR $8648(参数 4/5)距离测，命中写 $044A,x=Y/$0446,x=表 $851C($00BF,y)(出span)+SEC；否则 $19+1 回环(≤7) CLC 出。表 $851C-$853B 出 span。",
+  doc: "目标分类(宽松)：$0446,x 负→BMI@$84C9 落 $851A CLC 出——勘：旧注『SEC 出』向反（SEC 唯命中出口 "
+      + "$8511）；$19=#$04 升环 4..7——勘：旧注『4..0 环』向反（INC $19 CMP #$07 BCC 回环，=7 落 CLC 出）；"
+      + "每轮 LDY $19；JSR 已证 record_owner_gate_85f9 CC→次轮；$0043,y&$7F==$65 ∧ $00BF,y≠#$18 ∧ "
+      + "$004A,y&$20==0 三门否则跳过；距离测 JSR 已证 quad_params_load_8648：先 A=#$04 BCS→命中，否则 "
+      + "A=#$05 二次 BCC→次轮否则命中；命中写 $044A,x=Y，$0446,x 先写 $00BF,y 旋即被表 $851C,y 覆写"
+      + "（双写 quirk——勘：旧注漏记首写）＋SEC RTS。表 $851C-$853B 出 span。入口=JSR 恰 2 站 "
+      + "$845F/$847F ∈ slot_selector_a_845c（b227 新证）。b227 勘。",
 };
 const slot_classify_mid_853c = {
   name: "slot_classify_mid_853c",
@@ -2577,13 +2589,17 @@ const slot_pre_state1_8164 = {
   name: "slot_pre_state1_8164",
   entryPhys: 0x18164,
   spans: [[0x18164, 0x18172]],
-  doc: "bank6 槽预置-态1：LDX $3B 取当前槽；LDY $042C,x 零→直落 $8172；否则 $43,x=#$01 + JSR $81B7(型/表)。入口=$80A0 跳表(1381)。",
+  doc: "bank6 槽预置-态1：LDX $3B 取当前槽；LDY $042C,x 零→BEQ 直落 $8172；否则 A=#$01→$43,x ＋ "
+      + "JSR 已证 typepos_table_81b7($81B7)（型/表）。体五段字节全合（b227 复确）。入口=$80A0 跳表第 48 批 "
+      + "bank6 大注 1381 沿（predprobe 运行时），静态未证保留口径不变。b227 全符。",
 };
 const target_gate_stub_8172 = {
   name: "target_gate_stub_8172",
   entryPhys: 0x18172,
   spans: [[0x18172, 0x18176]],
-  doc: "JSR 已证 $842B(槽目标门)+RTS。入口=8164 族落穿/JSR $816f 返址；$8175 RTS 本体另为 $80A0(486)/$84B7 侧(1141) 直接落点(中段透明)。",
+  doc: "JSR 已证 slot_target_gate_842b($842B)+RTS（字节合）。入口——勘：旧注『8164 族落穿』精化为两路："
+      + "slot_pre_state1_8164 内 BEQ@$8169 取支＋JSR@$816F(20 b7 81→$81B7) 返址 $8172（b227 字节确）；"
+      + "$8175 RTS 本体另为 $80A0/$84B7 侧直接落点（predprobe 运行时证据，静态未证，留观察）。b227 勘。",
 };
 const slot_pre_state0_8176 = {
   name: "slot_pre_state0_8176",
@@ -2968,9 +2984,15 @@ const pair_state5_ae78 = {
   name: "pair_state5_ae78",
   entryPhys: 0x12e78,
   spans: [[0x12e78, 0x12ee9]],
-  doc: "子表 vec5/6 前后夹位(冷)：伙伴($0359,Y)==$035B,x 且 $0369,Y 非负→走 BCS 侧；差=($AF/$B8,x)-($00AD/$00B6,Y)："
-      + "BCC(落后)侧：$0369,Y 负且 $045C,x<$1C→$45,x=4 RTS；$036B,x 正→$6C,x=0 RTS；否则 $0311,x=#$00，$45,x&$7F==3"
-      + "→RTS 否则 =3；BCS(超前)侧镜像：$45,x=5、$0311,x=#$80。",
+  doc: "子表 vec5/6 前后夹位（冷）：LDY $0456,X 取伙伴 Y；门——勘：旧注『伙伴($0359,Y)==$035B,x 且 $0369,Y "
+      + "非负→走 BCS 侧』组合方向乱：实 BNE@$AE81 不等→径入差段 $AE88；相等再验 $0369,Y：非负→BPL@$AE86 "
+      + "直落 $AEC8（跳过 $0369/$045C 双门，该路不可能写 $45=4）；负→落穿差段。差=($AF/$B8,x)−"
+      + "($00AD/$00B6,Y)→$29:$2A：BCC(落后)侧 $0369,Y 负 ∧ $045C,x<$1C→$45,x=4 RTS($AEDF 共享尾)；"
+      + "$036B,x 正→$6C,x=0 RTS；否则 $0311,x=#$00，$45,x&$7F==3→RTS 否则=3。BCS(超前)侧 $AEBC 双门重验"
+      + "（亦可落 $AEDF 写 4——勘：旧注『镜像』未记两侧共享 =4 腿），后 $036B,x 正→$6C=0，否则 $0311,x=#$80、"
+      + "$45&$7F==5→RTS 否则=5。入口=真间接跳表 TBL-12B49（phys$12B49=6C 29 00 即 JMP($0029)，表项起 "
+      + "phys$12B4C：$AB5E/$AC0A/$ACF2/$ACF2/$ADCD/$AE78/$AE78/$AEE9/$AEFD，次对 b5 c1 观察）——vec5=vec6="
+      + "$AE78 新证；全库无 JSR/JMP 静态站；前驱 $AE77 RTS 不落穿；phys$362eb 字节对系 CHR 数据误 hit。b227 勘。",
 };
 const pair_clear_aee9 = {
   name: "pair_clear_aee9",
@@ -3525,7 +3547,10 @@ const pair_mode_select_98b6 = {
   name: "pair_mode_select_98b6",
   entryPhys: 0x198b6,
   spans: [[0x198b6, 0x198e4]],
-  doc: "双人模式选择：($3c&$3d) 负→A=#$02；($3c|$3d) 负或($0432|$0433)≠0→X=($3c 负?1:0)，$0432,x≠0→A=#$02，否则 X^=1 A=#$01；否则 A=#$00 RTS。尾 $98E1 lda #$02 段=bmi $98BC 目标，$98E4 已证 pad_select_service_98e4 span 起点 exclusive 无重叠。入口=grab_pair_service_9683 带内 jsr $9692 唯一静态站。",
+  doc: "双人模式选择：($3c&$3d) 负→BMI@$98BC→$98E1 A=#$02；($3c|$3d) 负 ∨ ($0432|$0433)≠0→X=($3c 负?1:0)，"
+      + "$0432,x≠0→$98E1 A=#$02，否则 TXA EOR#$01 TAX A=#$01 RTS；否则 A=#$00 RTS。尾 $98E1 lda #$02 段="
+      + "BMI@$98BC 与 BNE@$98D8 共腿；$98E4 已证 pad_select_service_98e4 span 起点 exclusive 无重叠。体逐字节"
+      + "合（b227 复确）。入口=grab_pair_service_9683 带内 JSR@phys$19692 唯一静态站（xrefs 恰 1）。b227 全符。",
 };
 
 // —— 第一百零二批（2026-12-05）：bank14 $D000 固定窗 敌生成/运动模式引擎 ——
