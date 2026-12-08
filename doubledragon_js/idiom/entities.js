@@ -190,13 +190,14 @@ const record8_load_recenter = {
 };
 
 // —— $AD00-$AE79 对象调度主环+精灵属性派发族（phys$0a 固定 bank）——
-// $AD00：JSR $BF00（出 span）后按 $34 bit5 决定 RTS 或清 4 组倒计时
-// $03C8/$03E7,x+$03E7 清零。
+// $AD00：JSR $BF00（出 span）后按 $34 bit3（AND #$08，b198 勘旧注 bit5 之误，
+// 例程名 _34_8 的 8 即 #$08）非零 RTS；否则 X=0..3 环：$03C8,x 非零则 DEC，
+// DEC 到 0 那一拍才 $03E7,x=#$00（其余拍 $03E7 不动，b198 补精确口径）。
 const timer_clear_if_flag34_8 = {
   name: "timer_clear_if_flag34_8",
   entryPhys: 0x0ad00,
   spans: [[0x0ad00, 0x0ad20]],
-  doc: "JSR $BF00 后 $34 bit5 置位 RTS，否则循环清 $03C8,x 并清 $03E7,x（4 槽）。",
+  doc: "JSR $BF00 后 $34 bit3(#$08) 非零 RTS（b198 勘 bit5），否则 X<4 环：$03C8,x DEC，减到 0 拍清 $03E7,x。",
 };
 // $AD20：槽间交互扫描双环（勘正旧注：内环从 $1A=$19+1 起=全无序对，非 0..7 全扫；
 //  $AD70/$AD78 属命中判定链本体非"命中后续"）：外层 $19=0..3，先 $1B=$19 过谓词

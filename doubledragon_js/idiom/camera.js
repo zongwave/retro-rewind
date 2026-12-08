@@ -68,7 +68,7 @@ const cam_x_base_gate_c160 = {
   name: "cam_x_base_gate_c160",
   entryPhys: 0x1c160,
   spans: [[0x1c160, 0x1c191]],
-  doc: "X 基准差：$30 JSR $E2E6 CS→JMP $C325；否则 ($00D0:01+4)&$F8F8−$00D8:01D9→$19/$1A，零则 JMP $C325。",
+  doc: "X 基准差：#$30 JSR $E2E6 CS→JMP $C325；否则 $29:$2A=$00D0:$00D1+4，低字节 AND #$F8（高字节不掩，b198 勘 &$F8F8）SEC −$00D8:$00D9→$19/$1A；零→JMP $C325，非零落穿 $C191 续跑。",
 };
 // bank7 $C3D0：同族 Y 轴。LDA #$30 JSR $E2E6；CS→JMP 已证 $C595；CC/落穿 $C3DA：
 // $00D2 AND #$F8 SEC SBC $00DA→$19；$00D3 SBC $00DB→$1A；非零出界 $C3F4，零 JMP 已证 $C595。
