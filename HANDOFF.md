@@ -2342,3 +2342,12 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   子表 18B×2 @$aff5/$b007 先例照 TBL-9383 不立行。
 - 未拍榜余 253/919。本会话累计 b191-b236 四六批 425 员次、勘 206 处。
   下批候选（b210_pick 顺延）：见 pick 输出顺位。
+## 2026-12-08 b237：未拍榜十员对拍（符号位移JMPI桩/零窗选位/对索引推进/配对修正/取流置位尾/伙伴flag门/玩家位子流/态1B中继/pump三连/调色板清零）
+- 勘 4：state_zero_window_aeeb 选位 2/3 值误+入口 BPL@$AEDE 地址错位；state1b_relay_flip_8ed8
+  $A370『未证』过时（state_transition_a370 已证，pattern 第四例）；pump_park3_f5bc 静态点低计
+  （实 11 站=6 直+5 经 $F5DC，漏 $EFB5/$F10C/$F2DB/$F35D）；ppu_palette_fill_e214 尾四写 $2006
+  重复 quirk 低记。
+- 全符 6：pos_delta_signed_8379（idx03+BCS 恒取 quirk）；x2_pair_advance_dbe3；slot_pair_fix_830c；
+  stream_fetch_settail_8368（idx00=68）；sub_pflag_c0_b051；player_pos_substream。
+- 未拍榜余 243/919。本会话累计 b191-b237 四七批 435 员次、勘 210 处。
+  下批候选（b210_pick 顺延）：见 pick 输出顺位。
