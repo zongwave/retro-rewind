@@ -2329,3 +2329,16 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   nested 同款+bcd6 槽主体）——凡 doc 出现寄存器主体/adv 措辞，必回 body 逐条对 TXA/TAY/LDA# 序。
 - 未拍榜余 263/919。本会话累计 b191-b235 四五批 415 员次、勘 201 处。
   下批候选（b210_pick 顺延）：record_id_12_863b、behave7_loader_flip_b0fe 及顺位。
+## 2026-12-08 b236：未拍榜十员对拍（记录ID测/行为7装载/脚本换位差/BCD记录锁存/计时阶段2/flag置JSR/子流表调用/类型检查/向量空操作/配对写槽）
+- 勘 5（详见 commit 28b35b7）：script_swap_delta 16 位差高字节借位腿漏（BCC 判据系 16 位借位）；
+  bcd_record_latch『≥回写』失准（全等不刷新，严格大于才记）+入口支别虚多（唯 BEQ@$BE1A+落穿）；
+  timer_stage2『$B83C 未证』过时（b234 已证 timer_pair_gate_b83c——『未证』过时 pattern 第三例）；
+  script_flagset_jsr_830a 入口『$82ED 落穿』误（实 BPL@$8307 直入，$82ED 系 script_neg_delta_82ed 自家入口）；
+  pair_store_slot_a36c 三处（$A395=TYA BNE 二槽支非模式3支／$0453==3→BEQ→pair_store_both_a3b2 漏记／源『$29』误书）。
+- 全符 5：record_id_12_863b（入口补记∈slot_classify_any_8564）；behave7_loader_flip_b0fe（主表 vec7 字确）；
+  substream_call_by_table_afc2（18B 双表、栈平衡）；slot_type_check_8435（落穿入口补记）；
+  hitvec_noop_ae9d（attr 向量表基 $AE79 项 0=9d ae 字确）。
+- **新工具事实（入账）**：attr_vector_jmpi($AE66) 向量表基=phys$0AE79（($29),0×2 索引，18 项）；
+  子表 18B×2 @$aff5/$b007 先例照 TBL-9383 不立行。
+- 未拍榜余 253/919。本会话累计 b191-b236 四六批 425 员次、勘 206 处。
+  下批候选（b210_pick 顺延）：见 pick 输出顺位。
