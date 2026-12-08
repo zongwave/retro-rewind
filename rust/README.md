@@ -168,7 +168,7 @@ Rust（零 ROM 语义后端），先比 Original↔JS，再比 Rust↔JS，任�
 手写语义层（`sabotage-semantic/src/handwritten.rs`）从边界清晰的小例程族开始，
 逐条替换生成的指令级分支，但保持总线访问序列、标志位与周期计数完全一致：
 `$4207` 延时、`$4212` paddle 读取、`$423F` 按钮检查、`$5BB8`/`$5BE6` 加减分、
-`$5C12` 分数绘制。命中入口时 `step()` 直接调用 Rust 函数，未命中的地址仍走
+`$5C12` 分数绘制、`$4624` 枪械精灵重绘。命中入口时 `step()` 直接调用 Rust 函数，未命中的地址仍走
 `generated.rs` / 解释器，因此可以按族逐步扩大覆盖面而不改变帧边界契约。
 
 当前验证结果（2026-12）：
@@ -184,8 +184,8 @@ Rust（零 ROM 语义后端），先比 Original↔JS，再比 Rust↔JS，任�
   语义后端数据表/BCD 测试均通过。`tests/tape_digest.rs` 在 Rust 里重放与 JS 相同
   的 LCG 输入带（seed 987654）前 2,000 帧，并把快照摘要
   `0x41BE3EC1` 与 JS golden 算出的摘要对齐；CI 不需要 ROM、Node 或 golden 文件。
-- 语义层手写例程族（输入 + 计分）：`three_way.sh 2000` 与
-  `--compiled --idiom` 全长 **20,000 帧**对拍均 **0 mismatch**（293,682,127 步）。
+- 语义层手写例程族（输入 + 计分 + 枪械重绘）：`three_way.sh 2000` 与
+  `--compiled --idiom` 全长 **20,000 帧**对拍均 **0 mismatch**（290,844,712 步）。
 - `cargo fmt --check`、`cargo clippy --workspace --all-targets`、wasm32 release 构建通过。
 
 ## WASM

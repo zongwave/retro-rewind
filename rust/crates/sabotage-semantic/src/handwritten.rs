@@ -26,6 +26,7 @@ pub fn dispatch<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
         0x5bb8 => increase_score(c, bus),
         0x5be6 => reduce_score(c, bus),
         0x5c12 => do_draw_score(c, bus),
+        0x4624 => redraw_gun(c, bus),
         _ => return false,
     }
     true
@@ -440,6 +441,241 @@ fn jsr_push<B: Bus>(c: &mut Cpu, bus: &mut B, lo: u8, hi: u8) {
     let shi = read_const(bus, c.pc, hi);
     c.pc = ((shi as u16) << 8) | slo as u16;
     edge(c);
+}
+
+#[inline]
+fn zp_read<B: Bus>(c: &mut Cpu, bus: &mut B, addr: u8) -> u8 {
+    let ea = fetch_const(c, bus, addr);
+    bus.read(ea as u16)
+}
+
+#[inline]
+fn zp_write<B: Bus>(c: &mut Cpu, bus: &mut B, addr: u8, v: u8) {
+    let ea = fetch_const(c, bus, addr);
+    bus.write(ea as u16, v);
+}
+
+/// `INC zp`: dummy write of the old value, then the incremented value.
+#[inline]
+fn zp_inc<B: Bus>(c: &mut Cpu, bus: &mut B, addr: u8) {
+    let ea = fetch_const(c, bus, addr) as u16;
+    let v0 = bus.read(ea);
+    bus.write(ea, v0);
+    let v = v0.wrapping_add(1);
+    c.nz(v);
+    bus.write(ea, v);
+}
+
+#[inline]
+fn ind_y_read<B: Bus>(c: &mut Cpu, bus: &mut B, zp: u8) -> u8 {
+    let ez = fetch_const(c, bus, zp) as u16;
+    let elo = bus.read(ez);
+    let ehi = bus.read((ez + 1) & 0xff);
+    let eb = ((ehi as u16) << 8) | elo as u16;
+    let ea = eb.wrapping_add(c.y as u16);
+    if (ea & 0xff00) != (eb & 0xff00) {
+        let _ = bus.read((eb & 0xff00) | (ea & 0x00ff));
+    }
+    bus.read(ea)
+}
+
+#[inline]
+fn ind_y_write<B: Bus>(c: &mut Cpu, bus: &mut B, zp: u8, v: u8) {
+    let ez = fetch_const(c, bus, zp) as u16;
+    let elo = bus.read(ez);
+    let ehi = bus.read((ez + 1) & 0xff);
+    let eb = ((ehi as u16) << 8) | elo as u16;
+    let ea = eb.wrapping_add(c.y as u16);
+    let _ = bus.read((eb & 0xff00) | (ea & 0x00ff));
+    bus.write(ea, v);
+}
+
+/// `$4624-$469C`: XOR-erase the old gun sprite and XOR-draw the sprite for the
+/// new angle. 12 rows x 4 bytes, each row XORed into HIRES at offsets $11-$14.
+fn redraw_gun<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    let _ = fetch_const(c, bus, 0xAE);
+    let v = abs_read(c, bus, 0x42E9);
+    c.x = v;
+    c.nz(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xEC);
+    let v = abs_read(c, bus, 0x42EA);
+    c.cmp(c.x, v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xF0);
+    let _ = fetch_const(c, bus, 0x70);
+    let same = c.z;
+    if same {
+        branch_taken(c, bus, 0x0070, 0xBC);
+    }
+    edge(c);
+    if same {
+        do_rts(c, bus, 0x60);
+        return;
+    }
+
+    let _ = fetch_const(c, bus, 0xBC);
+    let v = abs_x_read(c, bus, 0x469D);
+    c.y = v;
+    c.nz(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xB9);
+    let v = abs_y_read(c, bus, 0x46D5);
+    c.a = v;
+    c.nz(v);
+    edge(c);
+    let _ = fetch_const(c, bus, 0x85);
+    zp_write(c, bus, 0x78, c.a);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xB9);
+    let v = abs_y_read(c, bus, 0x46D6);
+    c.a = v;
+    c.nz(v);
+    edge(c);
+    let _ = fetch_const(c, bus, 0x85);
+    zp_write(c, bus, 0x79, c.a);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xAE);
+    let v = abs_read(c, bus, 0x42EA);
+    c.x = v;
+    c.nz(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xBC);
+    let v = abs_x_read(c, bus, 0x469D);
+    c.y = v;
+    c.nz(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xB9);
+    let v = abs_y_read(c, bus, 0x46D5);
+    c.a = v;
+    c.nz(v);
+    edge(c);
+    let _ = fetch_const(c, bus, 0x85);
+    zp_write(c, bus, 0x7A, c.a);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xB9);
+    let v = abs_y_read(c, bus, 0x46D6);
+    c.a = v;
+    c.nz(v);
+    edge(c);
+    let _ = fetch_const(c, bus, 0x85);
+    zp_write(c, bus, 0x7B, c.a);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xA0);
+    let v = fetch_const(c, bus, 0x00);
+    c.y = v;
+    c.nz(v);
+    edge(c);
+    let _ = fetch_const(c, bus, 0x84);
+    zp_write(c, bus, 0x7C, c.y);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xA2);
+    let v = fetch_const(c, bus, 0x9D);
+    c.x = v;
+    c.nz(v);
+    edge(c);
+
+    loop {
+        let _ = fetch_const(c, bus, 0xBD);
+        let v = abs_x_read(c, bus, 0x4D5E);
+        c.a = v;
+        c.nz(v);
+        edge(c);
+        let _ = fetch_const(c, bus, 0x85);
+        zp_write(c, bus, 0x77, c.a);
+        edge(c);
+
+        let _ = fetch_const(c, bus, 0xBD);
+        let v = abs_x_read(c, bus, 0x4E1E);
+        c.a = v;
+        c.nz(v);
+        edge(c);
+        let _ = fetch_const(c, bus, 0x85);
+        zp_write(c, bus, 0x76, c.a);
+        edge(c);
+
+        for k in 0..4u8 {
+            let _ = fetch_const(c, bus, 0xA4);
+            let v = zp_read(c, bus, 0x7C);
+            c.y = v;
+            c.nz(v);
+            edge(c);
+
+            let _ = fetch_const(c, bus, 0xB1);
+            let v = ind_y_read(c, bus, 0x78);
+            c.a = v;
+            c.nz(v);
+            edge(c);
+
+            let _ = fetch_const(c, bus, 0x51);
+            let v = ind_y_read(c, bus, 0x7A);
+            c.a ^= v;
+            c.nz(c.a);
+            edge(c);
+
+            let _ = fetch_const(c, bus, 0xE6);
+            zp_inc(c, bus, 0x7C);
+            edge(c);
+
+            let _ = fetch_const(c, bus, 0xA0);
+            let v = fetch_const(c, bus, 0x11 + k);
+            c.y = v;
+            c.nz(v);
+            edge(c);
+
+            let _ = fetch_const(c, bus, 0x51);
+            let v = ind_y_read(c, bus, 0x76);
+            c.a ^= v;
+            c.nz(c.a);
+            edge(c);
+
+            let _ = fetch_const(c, bus, 0x91);
+            ind_y_write(c, bus, 0x76, c.a);
+            edge(c);
+        }
+
+        let _ = fetch_const(c, bus, 0xE8);
+        let _ = read_const(bus, c.pc, 0xE0);
+        c.x = c.x.wrapping_add(1);
+        c.nz(c.x);
+        edge(c);
+
+        let _ = fetch_const(c, bus, 0xE0);
+        let v = fetch_const(c, bus, 0xA9);
+        c.cmp(c.x, v);
+        edge(c);
+
+        let _ = fetch_const(c, bus, 0x90);
+        let _ = fetch_const(c, bus, 0xB9);
+        let again = !c.c;
+        if again {
+            branch_taken(c, bus, 0xFFB9, 0xAD);
+        }
+        edge(c);
+        if !again {
+            break;
+        }
+    }
+
+    let _ = fetch_const(c, bus, 0xAD);
+    let v = abs_read(c, bus, 0x42EA);
+    c.a = v;
+    c.nz(v);
+    edge(c);
+    let _ = fetch_const(c, bus, 0x8D);
+    abs_write(c, bus, 0x42E9, c.a);
+    edge(c);
+    do_rts(c, bus, 0x60);
 }
 
 const SCORE_GLYPH: u16 = 0x5c9d;
