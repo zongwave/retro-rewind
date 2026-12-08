@@ -1942,3 +1942,19 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   +「两处写」幻影；slot_pos_record 漏 $0730,x bit3→#$FF 分流；mode3_sched $11:$12
   公式误归表来源。全符六员。
 - 未拍榜余 ~613/919。本会话累计 b191-b205 十五批 121 员次、勘 50 处。
+
+## 2026-12-08 b206+b207：disph 仪器事故（重大）与 zp 间址家族回炉（remote=3c4afa5+df42c38）
+- **b206 九员勘 4**（bar_nibbles_tail 幻影 JSR/delay_x_nop 轮数/stream_clamp $E007
+  归属/fill_y_bytes 留存口径）+ 发现 **tools/disph.js 实参打印 J/I 标签互换**：
+  (zp),Y 印成 ($xx,X)、(zp,X) 印成 ($xx),Y。执行核 SPEC/ea() 正确、游戏行为零影响，
+  但病灶②『寻址误读』家族七现全部由此仪器层制造。
+- **b207 回炉 17 员**：回滚 2（b203 player_stream_fetch、b205 attr_shadow_merge
+  的"勘正"本身是错的）；勘正/证伪/实化 15（含 init18_snd_timer_8d24 前导 4 条
+  指令整段伪造、state14_gate_8d80 乱码注、cmd_init_9039 #$40 笔误）。
+  回扫 indcheck=0/0；**纪律：历史引用与域族注记用全角括号避扫描器；disph 输出
+  的间址实参必须按 core ea() 口径复核原始字节后才能入注**。
+- 未拍榜余 ~604/919（名义 675=MARK 覆盖不足含大量已拍假阳性；高热度区已清）。
+  本会话累计 b191-b207 十七批 147 员次、勘 71 处。下批候选：cam_pair_cond_clamp_dd0b/
+  cmd_load_row_metric/slot_sweep_804f/cmd_nested_stream/y_off_plus90_vs_camera/
+  oam_swap_update_d0a0/mmc3_commit_ec6c/far_vector_trampoline_8081/player_anim_release/
+  frame_mode_tail 尾段续拍。
