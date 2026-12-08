@@ -33,7 +33,7 @@ for(const f of fs.readdirSync(idir).filter(f=>f.endsWith(".js"))){
 }
 const sd=new Set();const sfix=new Set();const dead=new Set();const waiver=new Map(); // ADR-004 A：HOLD-WAIVER phys→拦因摘要（预置通道，无台账行=不启用）
 for(const l of fs.readFileSync(ledger,"utf8").split("\n")){
-  if(l.includes("HOLD-WAIVER")){const d=l.match(/phys\$([0-9a-f]{1,6})\s+win\$[0-9a-f]+\s+(\d+)B/);if(d){const a=parseInt(d[1],16);waiver.set(a,d[0]);}continue;}
+  if(/^#[ \t]*STATIC-DATA[ \t]+HOLD-WAIVER[ \t]/.test(l)){const d=l.match(/phys\$([0-9a-f]{1,6})\s+win\$[0-9a-f]+\s+(\d+)B/);if(d){const a=parseInt(d[1],16);waiver.set(a,d[0]);}continue;}
   if(l.includes("DEADCODE-DROP")){const d=l.match(/phys\$([0-9a-f]{1,6})\s+win\$[0-9a-f]+\s+(\d+)B/);if(d){const a=parseInt(d[1],16);for(let x=a;x<a+ +d[2];x++)dead.add(x);}continue;}
   if(!l.includes("STATIC-DATA")||l.includes("剔窗"))continue;
   const m=l.match(/phys\$([0-9a-f]{1,6})\s+win\$[0-9a-f]+\s+(\d+)B/);

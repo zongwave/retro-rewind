@@ -70,9 +70,10 @@ legacy.html       早期手作原型（纯装饰性色块版，存档）
 - 语义模式层：931 个例程已完成 span 归属与语义化改写（玩家/实体/相机/PPU/脚本
   命令等 20 个域，902 个 idiom 入口），其余区段仍是忠实转写（每条指令带反汇编
   注释，正确性同样经对拍保证）。PRG 无归属块判据 `workshop/tools/final_debt.js`
-  现值 **16**，全部为 HOLD 族（数据窗归属证据不足，拦因逐块在账：
-  `workshop/tools/equivalence-debt.txt`），收口口径见 `docs/ADR-004`（待拍板）；
-  取证方法论与八通道目录见 `docs/METHOD.md` §8。
+  现值 **0**：最后 16 块数据窗经八类取证通道+两条微通道全打尽零语义证人，
+  经 ADR-004 拍板（2026-12-08，选项 A）以 HOLD-WAIVER 证据边界撤账——拦因逐块
+  在账 `workshop/tools/equivalence-debt.txt`，取指足迹复热即自动回冲复活；
+  取证方法论与通道目录见 `docs/METHOD.md` §8。
 
 *《Double Dragon II: The Revenge》角色与素材版权属 Technos Japan / Acclaim。
 本目录内容为个人技术研究与学习用途。*
