@@ -1835,3 +1835,18 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   （入参 x vs 玩家槽 $0738）；③PHA 现场对象记错。
 - 下批=entities 相机相对偏移原语族（x_off_minus64/y_off_minus50/clamp_camera_*，
   b174 可读性地图判定的"为什么"缺量族）。
+
+## 2026-12-08 b190-b191：bank7 尾部+entities/cmdstream/sprites 六员×2 批（remote=28e3e50）
+- b190(866ff49) banking/ppu/input/timing 六员勘 3：far_rts_bridge($FF2D) CMP $BFFF
+  **相等→RTS**（旧注 doc+族头双反）+补 #$87/#$86 双槽写序；far_call_epilogue($FC2F)
+  PLA 弹栈=调用前 $BFFF 窗口快照非返回址高字节；ppu_mode_toggle_f5e0 $2006 装载
+  方向（($0663&2)!=0 才 #$23）。全符：wait_pad_fb3f/wait_flag_f1_set/read_pad_bits。
+- b191(28e3e50) 六员勘 4：object_delta_from_record($EA7B) step3 高字节==0 才继续+
+  写 $0203,x←$1F 非 0；negate_a_if_flag_set($EB19) 清 C 仅取负路（V=0 不动 C）；
+  player_cmd_dispatch($8832) 三路（槽忙→$8851 RTS/X<4 空闲→$07F1←整Y/X≥4→Y&$0F）
+  +双入口 $8832(先 LDA $01)/$8834(attrstream JMP 借用点)；stage_sprite_records($EA2D)
+  C=0/C=1 共用游标推进尾非原地重试。全符：cmd_fetch_dispatch/hide_all_sprites。
+- 未拍榜剩余（fetch 降序，脚本 /tmp/v60/b190_unaudited.js，708/919 名义未拍含假阳性）。
+  下批候选：div16_by_240($C906)、copy32_record_to_table($AC83)、
+  object_state_predicate($B394)、table_window_bounds($1E0C4)、
+  record8_load_recenter($B40C)、rot24_left_by_y($AB12)。
