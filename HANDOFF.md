@@ -2020,3 +2020,23 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   slot_hit_flags_82fe、script_flag_dispatch_88f0、pad_select_service_98e4、
   stage_gate_service_8ed3、neg_scan_3e3f_8b47、cmd_far_tail、cmd_fetch_trampoline_ea78、
   slot_loop_restore_a228。
+
+## 2026-12-08 b212：未拍榜九员对拍（Select梯级/旗标双链/关卡门/槽旗标/坐标alt对/血条ya0/恢复尾/取令跳板）
+- 勘 5：①pad_select_service_98e4 重勘——$FFF6 门方向反（BPL 即出，须 bit7=1）；AND #$CF 后
+  ASL 梯级位号全错：bit0→$0422<$0E 门后 $34|=#$01、bit1→INC $0423+JSR $8F18；三 ASL 取末 C
+  测 bit4——被掩码恒清 ⇒ $3E=0/$3F=0 两支静态不可达（死支）；bit6 非零 RTS；$E1&$40 尾探测
+  两路合流 $992C RTS 被弃。②script_flag_dispatch_88f0 双错：『&$C0==0→$8943 即出』不实——BEQ
+  真目标 $891A 第二链；真身双链比较器（X=#$00 链失败汇 $8943；PLA+AND #$0C==0 亦命中；二链
+  X=#$02；全过 INC $0423+JSR $8F18）。③stage_gate_service_8ed3 漏两笔 BMI $8F17 早退+两路
+  组合式混写；$D140 实名 enemy_spawn_sweep_d140（JSR 恰 2 站 $18e90/$18eeb）。④⑤coord_offset
+  _add/sub_alt 入口对抄邻家未核站（实 ab/bc 与 ac/bd，旧注各错一半）——**新病灶：同族抄入口注**。
+- 全符 4：slot_hit_flags_82fe（三入口亲验，$82FB STA 落穿属实——**前审只扫分支目标误疑落穿**）、
+  bar_emit_t23_ya0（补入口 JMP $AB2E@phys$ABF6 唯一站∈bar_gate_t2b_ya0）、slot_loop_restore_a228
+  （phys$12219 亲验确系四槽环，**前审查 $0A219 系跨 bank 误植朝内误报，原注实对**；入口=$A226
+  环尽落穿）、cmd_fetch_trampoline_ea78（DEC $1C 归零 BNE 不取落穿成立+补 BEQ@$EA6C 二入口）。
+- 纪律补：判『落穿』不能只扫分支目标（fallthrough 无分支指向）；判『跨 bank 同 log 地址』前必须
+  先按该员 entryPhys 所在 bank 换算反汇编地址——b208/b210 两现是原注误植，b212 首现审计侧误植。
+- 未拍榜余 485/919。本会话累计 b191-b212 廿二批 193 员次、勘 96 处。
+  下批候选（b210_pick 顺延）：neg_scan_3e3f_8b47、cmd_far_tail、record_write_tileset_e296、
+  script_stream_loader_a073、scene_svc_gate_b5af/b7f5/b8f3、slot_left_probe_8312、
+  slot_low_gate_8335、pair_ready_gate_b36a、slot_gate_trampoline_8003。
