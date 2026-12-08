@@ -55,7 +55,8 @@ const wait_frame_ge1_ret = {
 };
 
 // 校准长延时（$FE6D，JSR 调用点 ≥5 处）：外层 Y 圈 × 内层 X 圈忙等，
-// 每圈重装 X 并做 CMP $04（标志结果被 DEY 覆盖，纯烧时间）。
+// 每圈重装 X=#$FE（$FE6D 的 LDA/STX $04 结果被 $FE6F 即刻覆盖，b195 注：X 每圈
+// 无条件覆写、出口 X=0）并做 CMP $04（标志结果被 DEY 覆盖，纯烧时间）。
 // 内环 $FE71-$FE74 是 delay_x_nop 例程——嵌套地道例程的组合样板。
 const delay_calibrated = {
   name: "delay_calibrated",
