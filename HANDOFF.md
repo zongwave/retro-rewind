@@ -1691,3 +1691,20 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 教训备忘：pkill -f 模式会匹配到发起 shell 自身 cmdline（heredoc 内含同名串）导致自杀——先写文件后另起命令杀进程，或用 pgrep -f "[p]w29…" 括号法且 cmdline 中不出现裸串。
 - 125aa33 勘正补扫：原 ptrval_scan 仅扫单槽 LE（欠采样实现缺陷）；补 LE+BE×4 槽全相位=217 命中/86 已证载体全否决零新证人（含 e754 热跳板可否证=落点 u8$10754）；八通道打尽结论经勘正成立且更强。教训：**指针反查类通道必须 LE+BE×全槽相位**，19adb 证人恰是 BE 表成员全靠 straddle 撞中检测入口。
 - 完成度审计两项落定（拍板前输入）：①b164(589654f)→HEAD 24 commits 对 runtime/idiom/game/boards **0 文件改动**（git diff 实证）⇒b164 XCHECK/routine_equiv/cyc=74451263 全绿结论在 HEAD 沿袭有效；②HOLD-WAIVER 机制对**当前 16 块现况**回归复验通过=真实台账+16 行豁免（/tmp/v60/b170/ledger_wv16.txt）→COLD=0/waived=16/REHEAT-REVIVE=0，拍 A 后台账行格式即按此生成。注意：final_debt.js 每次运行覆写 /tmp/final_debt_cold.txt，dry-run 后必须用 95-bin 全口径重跑恢复。
+
+## 2026-12-08 ADR-004-A 落地 + b173 边界勘正 + 语义化复查（焦点转向可读性/深度）
+- ADR-004 拍板 A 已落账（commit 22dee58）：16 终局 HOLD 块→HOLD-WAIVER，判据 COLD-UNCOVERED=0，
+  复热自动回冲通道实测绿（synth bin REVIVE=[9cc]）。DEBT 线闭合，勿再回 16 块取证。
+- final_debt.js 工具勘正（9592b8e）：idiom span 正则 `[0-9a-f]` 漏大写 hex + spans 后继仅认 doc
+  ⇒ 历史 uncovered 口径全部虚高（95-bin 454 假值，修复后真值 214；span pairs 修复后 931=span_audit 实载）。
+  COLD 判据方向保守，0 值不受影响。ledger 行文本政策补注：STATIC-DATA 生效行内禁字面「剔窗」
+  （解析器按该词跳行；b173 首跑 213 即此坑，改「废窗因/废行替出」后 212）。
+- b173 边界勘正批（ea1c189）：所谓「242 个已执行未语义化块」经复测=正则假象，真实残留仅 2 个
+  da65 误析数据块起点，已闭合：$18280 3B 阈值表（predprobe 2p 带 266× 捕获 far_vector_trampoline
+  jmpi→$8283=已证 JSR $81B7 桩→RTS 落 $8286，块体后 3B 归 typepos_jsr_stub_8283）+
+  $182c8 rev 9B→3B（热点 $182cb/cd/cf 实证归 state4f5x_classifier_82cb span 块越界）。
+- 语义归属现值（95-bin，60.7B 指令）：**fetch 加权 idiom 覆盖=100.000%，15332 个热字节全部落在
+  例程 span 内；执行面归属残留=0**。闸门快照：final_debt COLD=0/unc=212、ledger_hist_scan
+  rows=1098 hot_rows=0、span_audit 931 例程 0 互撞/6/1/1 基线。
+- **用户焦点已转向**：语义例程的可读性与覆盖深度（不是再找块）。下一步=对 931 例程做深度审计：
+  机械名（Lxxxx 混入）/doc 密度低/「名义语义化实则逐指令搬运」的浅例程挑深翻候选，按 fetch×span 排序。
