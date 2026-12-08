@@ -2622,3 +2622,14 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 同日仓库结构①档已由 sabotage 方落地：mos6502.js 升 platform/shared 单一真源（f93b3f8，两
   workshop 原路径符号链接、call site 零改动）；serve 脚本/logs 卫生+TAPE 规范（b42d6a1）。dd 侧
   klaus6502/machine_xcheck 门禁在搬迁后复跑全绿（其提交注明），本批门链再证一遍。
+## 2026-12-08 b263b：G2 收口审计通过（goal「完成地道层实现」达成）
+- ① 覆盖 ≥99%：h41 并集 99.19%；h41 后带集不变、span 单调不减、cyc 哨兵逐位恒 74451263
+  ⇒ 无回退，过线保持（剔除 $FCE1 永久否决自旋后天花板 99.66%）。
+- ② DEBT 清零：final_debt 95-bin 终局判据 COLD-UNCOVERED=0，HOLD-WAIVER=16 waived(ADR-004-A
+  用户拍板口径、逐块留账)、REHEAT-REVIVE=0；header 已改闭合态(b263)。
+- ③ 冷块静态证据通道：static_reach/static_audit 建成且闭环——919/919 例程 doc×反汇编逐字节
+  审计清零(b262)，冷块全数 STATIC-DATA 入账或 ADR 裁定。
+- G1 零 ROM 运行时：machine_xcheck --compiled 抹 0xFF 五带 0px 常态化；git 实证 b164 基线
+  (589654f)→HEAD：js/、gen/、dd2-bundle 零改动，idiom/ 19 文件 diff 全为 doc: 字符串字段
+  (纯注释元数据)，实现函数零触碰；cyc 恒定为行为佐证。
+- 后续若复热带复活：ledger_hist_scan hot_rows>0 即重开对应账行（口径已固化）。
