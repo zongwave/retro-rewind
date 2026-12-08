@@ -2129,3 +2129,15 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   scene_svc_rts_b914（JMP $B8FA 恰 1 站+环尽落穿，『各』注修）。
 - 未拍榜余 431/919。本会话累计 b191-b218 廿八批 247 员次、勘 117 处。
   下批候选（b210_pick 顺延）：bar_gate_t2b_ya0、slot_pre_state0_8176 及 pick 顺位。
+
+## 2026-12-08 b219：未拍榜九员对拍（ya0门/置位尾/槽预置态0/目标门跳板/ID区间测/y00门/NTSC空支RTS/bank4跳板/相机累加）
+- 勘 2：①bar_gate_t2b_ya0 漏记 INC $0485（t2b 六门至此五门补记；**b218『y00 同 pattern』系误，
+  y00 本含 INC，终审项回补销案**；表基 $A881 十二项确）。②slot_flag_settail_829b 入口张冠李戴：
+  实 BCS@$8272∈slot_x_bounds_gate_8270 + JMP 恰 2 站 $836A/$8372∈stream_fetch 双尾员。
+- 全符 7：slot_pre_state0_8176（跳表 JMP($0029)+表项 1 字节确）；target_gate_stub_8183（『$84BF 侧
+  落点』注修留观察）；record_id_16_18_862a（3 站全∈已证分类员）；bar_gate_t2b_y00（复确）；
+  rts_b2be（BEQ@$B2B6∈pair_diff_triplet_b272）；bank4_tramp_scrolltick_8000（7 站跨 bank 补）；
+  camera_accum_scroll（20 站补、24 位修正字节确）。
+- 漏引号事故四现 chknew 拦；前缀守卫防重有效。
+- 未拍榜余 422/919。本会话累计 b191-b219 廿九批 256 员次、勘 119 处。
+  下批候选（b210_pick 顺延）：copy_d2_to_2b、copy_d0_to_29 及 pick 顺位。
