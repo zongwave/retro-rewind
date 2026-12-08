@@ -133,7 +133,9 @@ const rts_tail_9fbe = {
  * 自此坐实为状态流程序。*/
 const rts_tail_a289 = {
   name: "rts_tail_a289", entryPhys: 0x0a289, spans: [[0x0a289, 0x0a28a]],
-  doc: "已证 partner_load_a22b(b77)早退尾 RTS。入口=宿主体内 bpl 早退目标 $a22e 实测 18+10×/long+fzl(b77 predprobe，实测全走该早退支)、beq 表值==0 门目标 $a23a 双带 0 观测=冷。",
+  doc: "已证 partner_load_a22b(b77)早退尾 RTS(与其 span [A22B,A289) 邻接共享尾先例)。入口=宿主体内 bpl 早退目标 "
+      + "$a22e 实测 18+10×/long+fzl(b77 predprobe，实测全走该早退支)、beq 表值==0 门目标 $a23a 双带 "
+      + "0 观测=冷。字节 60 合。b241 全符。",
 };
 const dist_sweep_init_a2a9 = {
   name: "dist_sweep_init_a2a9", entryPhys: 0x0a2a9, spans: [[0x0a2a9, 0x0a2ab]],
@@ -151,7 +153,8 @@ const dist_sweep_body_a2af = {
 };
 const dist60_clear_a319 = {
   name: "dist60_clear_a319", entryPhys: 0x0a319, spans: [[0x0a319, 0x0a329]],
-  doc: "距离阈值清除：$29:$2A-#$0060 非负(距离≥$60)→$3C,X=0 停用槽；RTS。入口=本批 $A2AF 体内 4 处静态 JSR(四带 0 观测=距离条件门控)。",
+  doc: "距离阈值清除：$29:$2A-#$0060 非负(距离≥$60，BCC 负腿跳)→$3C,X=0 停用槽；RTS。入口=本批 $A2AF 体内 "
+      + "4 处静态 JSR($a2d1/$a2e7/$a2f9/$a30d xrefs 字确，四带 0 观测=距离条件门控)。体逐字节合。b241 全符。",
 };
 const obj_gate_cond_a329 = {
   name: "obj_gate_cond_a329", entryPhys: 0x0a329, spans: [[0x0a329, 0x0a338]],
@@ -382,8 +385,10 @@ const pose7_timer_8932 = {
 };
 const pose7_timer_b_896c = {
   name: "pose7_timer_b_896c", entryPhys: 0x0896c, spans: [[0x0896c, 0x089a6]],
-  doc: "TBL-$80CA idx33 handler：pose7_timer_8932 变体 B——$0316,x=#$02/$0325,x=#$0B/"
-      + "$55,x=#$08，余同。入口=已证 $80AD 实测直入 24×/long+TBL idx33 表对。",
+  doc: "TBL-$80CA idx33 handler(idx33=6C 89@phys$810C 字确)：pose7_timer_8932 变体 B——JSR $A026/a22b/$A056，"
+      + "$0316,x=#$02/$c7,x=#$07/$0325,x=#$0B/$4a,x|=$C0/JSR 已证 $A03e/$55,x=#$08；尾 DEC $55,x 归零"
+      + "→$c7,x=#$0B+JSR $9DE5/$9E38/$9DFD+RTS@$89A5，余同。入口=已证 $80AD 实测直入 24×/long+TBL idx33 "
+      + "表对。体逐字节合。b241 全符。",
 };
 const pose7_timer_c_89a6 = {
   name: "pose7_timer_c_89a6", entryPhys: 0x089a6, spans: [[0x089a6, 0x089e0]],
@@ -745,12 +750,12 @@ const state69_arm_9a02 = {
  * k133=$9d9c/k134=$9db5/k135=$9dbb(=已证 clear_visible_bits)留 b83。 */
 const state70_snd_9a31 = {
   name: "state70_snd_9a31", entryPhys: 0x09a31, spans: [[0x09a31, 0x09a5c]],
-  doc: "TBL-$80CA idx106(k114=state $70) handler(snd+装态 $33)：guard→Y=$bf,x−$12 读 "
-      + "TBL-9A65[Y] JSR 已证 $C006、读 TBL-9A71[Y]，非零→$43,x=表值 RTS；零支 JSR 已证"
-      + " $A026+$0325,x=#3+$4a,x|=$80；A=#$33 JMP 已证 $9FBF。span 尾并 [9a5c,9a7d)="
-      + "REC-9A5C(state $33 prog$9a5c/rec$9a61)+TBL-9A61[4B]+TBL-9A65[13B](读点 lda $"
-      + "9A65,Y@$9a3b)+TBL-9A71[12B](读点 lda $9A71,Y@$9a41) 沿 TBL-9383 先例。入口="
-      + "TBL 表对 raw。",
+  doc: "TBL-$80CA idx106(k114=state $70) handler(snd+装态 $33，idx106=31 9A@phys$819E 字确)：guard(BMI 负腿直落"
+      + "$9A57)→Y=$bf,x−$12 读 TBL-9A65[Y] JSR 已证 $C006、读 TBL-9A71[Y]，非零→$43,x=表值 RTS；零支 "
+      + "JSR 已证 $A026+$0325,x=#3+$4a,x|=$80；A=#$33 JMP 已证 triple_jsr_9fbf($9FBF)。span 尾并 "
+      + "[9a5c,9a7d)=REC-9A5C(state $33 prog$9a5c/rec$9a61)+TBL-9A61[4B]+TBL-9A65[13B](读点 lda $9A65,Y"
+      + "@$9a3b)+TBL-9A71[12B](读点 lda $9A71,Y@$9a41) 沿 TBL-9383 先例。入口=TBL 表对 raw。"
+      + "体逐字节合。b241 全符。",
 };
 const state71_snd_9a7d = {
   name: "state71_snd_9a7d", entryPhys: 0x09a7d, spans: [[0x09a7d, 0x09a9e]],

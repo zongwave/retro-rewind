@@ -61,7 +61,8 @@ const cmd_init_9039 = {
 };
 const cmd_record9_load_904e = {
   name: "cmd_record9_load_904e", entryPhys: 0x1904e, spans: [[0x1904e, 0x19086]],
-  doc: "记录流 9 字节顺序装载 ($2B),1..9→$04A8-$04B0 直线 RTS。入口=(18fae)+(190a3) JSR 实测。",
+  doc: "记录流 9 字节顺序装载 ($2B),1..9→$04A8-$04B0 直线 RTS。——勘：旧注入口(18fae)+(190a3) 低计，"
+      + "实 4 静态 JSR($8FAE/$90A3/$90C2/$9150 xrefs 字确)。体逐字节合(RTS@$9085)。b241 勘。",
 };
 const cmd_stage_reset_9086 = {
   name: "cmd_stage_reset_9086", entryPhys: 0x19086, spans: [[0x19086, 0x190bc]],

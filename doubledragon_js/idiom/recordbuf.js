@@ -118,7 +118,8 @@ const record_pump_8x_f5a9 = {
   name: "record_pump_8x_f5a9",
   entryPhys: 0x1f5a9,
   spans: [[0x1f5a9, 0x1f5bc]],
-  doc: "JSR $E247 图块写手 + 8×{FCD0 停泊+C670 流}泵。入口=未证宿主 JSR@$EF45(boot 1×)；$F5AC=已证 $E2E5 返点。",
+  doc: "JSR $E247 图块写手 + 8×{TXA PHA;JSR $FCD0 停泊;JSR $C670 流;PLA TAX;DEX;BPL}泵+RTS@$F5BB。"
+      + "入口=未证宿主 JSR@$EF45 唯站(boot 1×)；$F5AC=已证 $E2E5 返点。体逐字节合。b241 全符。",
 };
 // $F680：$049C-$049F 四字节头预置 #$30-#$33；A=#$80 恒非零→$F686 X=#$24 变体
 // 死支；JSR 已证 $FEC4 提交。入口=未证宿主 JSR@$EF1F(boot 1×) + 带内 $F3F6 +

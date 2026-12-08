@@ -296,8 +296,8 @@ const state_neg_or_guard_aeda = {
   name: "state_neg_or_guard_aeda",
   entryPhys: 0x0aeda,
   spans: [[0x0aeda, 0x0aeeb]],
-  doc: "$4a,$11 负 → $43,$11=($29)[$11+5]、adv=6→尾；非负 BPL 跨例程入 state_zero_window_aeeb"
-      + "(已证邻例程入口)。入口=表直入(计算派发)。",
+  doc: "$4a,$11 负 → $43,$11=($29),#$05、adv=6→尾 JMP 已证 stream_advance_tail_b139；非负 BPL@$AEDE(0b)"
+      + " 跨例程入 state_zero_window_aeeb(已证邻例程入口)。入口=表直入(计算派发)。体逐字节合。b241 全符。",
 };
 const state_zero_window_aeeb = {
   name: "state_zero_window_aeeb",
@@ -2254,17 +2254,21 @@ const slot_timer_clear_8397 = {
   name: "slot_timer_clear_8397",
   entryPhys: 0x08397,
   spans: [[0x08397, 0x083ad]],
-  doc: "DEC $55,x 归零→$0316,x=0；JSR 已证 $9DE5/$A060/$9E38/$9DFD RTS；" +
-       "RTS 出 span 落穿 $83AD（RTS 与 PC 无关，透明语义一致，前驱实证 932 次）。" +
-       "注意与 bank5 已证 stream_fetch_bcc_gate_839d($1439D) 仅逻辑址同名，非孪生。",
+  doc: "DEC $55,x 归零→$0316,x=0；JSR 已证 $9DE5/$A060/$9E38/$9DFD；RTS@$83AC(span 内)。——勘：旧注『RTS "
+      + "出 span 落穿 $83AD』机理误——RTS 即返回无落穿路径(紧邻 RTS 阻断)，$83AD 自有入口=TBL-$80CA "
+      + "idx8(见 slot_init_tail_b_83ad)，旧注『前驱实证 932 次』存为派发器续流观测。注意与 bank5 已证 "
+      + "stream_fetch_bcc_gate_839d($1439D) 仅逻辑址同名非孪生($143AD 字节字确异码)。"
+      + "体逐字节合。b241 勘。",
 };
 const slot_init_tail_b_83ad = {
   name: "slot_init_tail_b_83ad",
   entryPhys: 0x083ad,
   spans: [[0x083ad, 0x083de]],
-  doc: "槽初始化 B 版：BMI 门(冷)→JSR 已证 $A026；$0316,x=#$04/$0325,x=#$09/" +
-       "$C7,x=#$05；$4A,x|=#$80；JSR $C006 far #$1D；X<2 且 $030F,x==0 → $0316,x=0。" +
-       "入口=已证 $839D(bank5) 出 span 落穿 + BMI 落点 $83DE(出 span 冷尾)。",
+  doc: "槽初始化 B 版：BMI@$83AF 负腿跳 $83DE(出 span 冷尾，b240 注)；正腿 JSR 已证 $A026/$A056"
+      + "(旧注漏 $A056 一步)；$0316,x=#$04/$0325,x=#$09/$C7,x=#$05；$4A,x|=#$80；JSR $C006 far #$1D；"
+      + "X<2 且 $030F,x==0→$0316,x=0。——勘：入口旧注『$839D(bank5) 出 span 落穿』不成立——紧邻 "
+      + "$83AC 尾 RTS 阻断且 $143AD 系异码(非孪生)；静态 JSR/分支扫描零站，补 TBL-$80CA idx8 表对"
+      + "(AD 83@phys$80DA 字确)。体逐字节合。b241 勘。",
 };
 const slot_init_tail_b_cold_83de = {
   name: "slot_init_tail_b_cold_83de",
@@ -2732,7 +2736,9 @@ const state4_bit2_gate_8192 = {
   name: "state4_bit2_gate_8192",
   entryPhys: 0x18192,
   spans: [[0x18192, 0x18199]],
-  doc: "$E2,x&$04 零→出 span $818d(态 #$04 写+RTS，他 span 透明)；否则 RTS。入口=跳表槽 $80ad(冷)。",
+  doc: "$E2,x&$04 零→出 span $818d(态 #$04 写+RTS，他 span 透明)；否则 RTS。——勘：旧注『跳表槽 $80ad』"
+      + "奇址错位 1 字节，实槽 $80AE(向量 92 81@phys$180AE 字确，b238 同款第四例)。入口=槽 $80AE(冷)。"
+      + "体逐字节合(RTS@$8198)。b241 勘。",
 };
 const state35_classifier_8199 = {
   name: "state35_classifier_8199",
