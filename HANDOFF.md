@@ -2210,3 +2210,14 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 未拍榜余 373/919。本会话累计 b191-b224 卅四批 305 员次、勘 145 处。
   下批候选（b210_pick 顺延）：pair_measure_setup_b54a（doc675 巨员，慎排）、stream_fetch_add754_836d、
   objptr_stream_load_8406、obj_anim_table_scan_8aac 及顺位。
+
+## 2026-12-08 b225：未拍榜十员对拍（流累加桩/objptr装载/解锁存尾/优先级环/动画表扫/伙伴门表/冲突门/滚动初始化/状态26门/配对测距巨员）
+- 勘 7：objptr_stream_load_8406 $07CF/$07CE 对应序倒置＋入口 JMPI idx13 新证；spawn_priority_scan_80c9
+  $80EB 门两向倒置（≠→commit、==→$8167）＋严格大于续环＋入口三路；obj_anim_table_scan_8aac『静态无 JSR』
+  不实（恰 3 站）；partner_gate_table_978a 头死装载 LDA #$10 漏记；pair_conflict_gate_b6cc Y 定侧=两槽
+  bit7 异或制非单侧；boot_scroll_init_c020 八地址低计『六』＋入口补 bank6 站＋**新证 $C112 自比较死支
+  （LDA x CMP x 同址自比较 BNE 恒不取——pattern：审『循环尾再验』块先查自比较）**；pair_measure_setup_b54a
+  两站 ($29),X→($29),Y 寄存器误书。
+- 全符 3：stream_fetch_add754_836d（idx01 确）；behav_latch_release_b116（BMI 两站具名）；state26_gate_876b。
+- 未拍榜余 363/919。本会话累计 b191-b225 卅五批 315 员次、勘 152 处。
+  下批候选（b210_pick 顺延）：slot_service_main_8a5d（doc595）及顺位。
