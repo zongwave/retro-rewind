@@ -2,8 +2,12 @@
 /* idiom 域模块（G2 地道层）— cmdstream：精灵记录命令流解释器族（phys$1e867-
  * $1ea4d）。$04A7=剩余命令数，$29:$2A=命令流指针，处理器经 JMPI 远分派进入
  * （handler 向量表 $E885,x，JMPI 出 span 由派发续跑），handler 尾跳两条
- * 记录发射机 $E9E1/$EA2E 或汇入取指环 $E871。区段数据缝隙 $1e885-$1e894、
- * $1e8b3-$1e8c5、$1e9a7-$1e9e1（含 $E9A7/$E9C4 查表）不属任何例程。
+ * 记录发射机 $E9E1/$EA2E 或汇入取指环 $E871。向量表 $E885 共 7 对
+ * （$E893/$E894/$E8A1/$E8B3/$E8C5/$E8E0/$E90B）。数据缝隙=$1e885-$1e894（向量表本体）
+ * 与 $1e9a7-$1e9e1（$E9A7/$E9C4 双查找表）。$1e8b3-$1e8c5 不是数据：为 op3 handler
+ * 代码（向量表 $E885+$06=$E8B3 静态可证），语义=JSR $E98E 载行度量后 Y=旧游标+$1D
+ * 定位读 1 字节→$1D，JSR $E980 前进，JMP $E9E1 批发射；全语料 heat-map fetch 恒 0
+ * （记录带内从未执行），故不设例程壳，仅静态记录。
  * 六十一批起另含 bank7 $CD20-$CED6 CHR 流脚本解释器族（PPU 口取由+$CEE0 发列，
  * 与 attrstream 行/列发射机互为调用）。 */
 const {makeShell, makeDomain}=require("./shell.js");
@@ -49,12 +53,13 @@ const cmd_stream3_emit_b = {
   doc: "流 3 字节→$1C/$2B:$2C，JMP $EA2E 记录发射 B。",
 };
 
-// $E8C5：JSR $E98E 载行度量；A=$1D*3；流→$2B:$2C；JSR $E980 前进；尾 JMP $EA2E。
+// $E8C5：JSR $E98E（返回 A=旧游标）→ ASL/ADC $1D 得 A=旧游标+3×$1D；TAY 定位读流
+// 2 字节→$2B:$2C；JSR $E980 前进；LDY #0；尾 JMP $EA2E。
 const cmd_scaled_pair_emit = {
   name: "cmd_scaled_pair_emit",
   entryPhys: 0x1e8c5,
   spans: [[0x1e8c5, 0x1e8e0]],
-  doc: "JSR $E98E 后 A=$1D*3 为偏移，流→$2B:$2C JSR $E980，尾 JMP $EA2E。",
+  doc: "JSR $E98E 返回 A=PLA 弹回旧游标，A+=3×$1D 为流内偏移，TAY 后于该处读 2 字节→$2B:$2C；JSR $E980 后 LDY #0，JMP $EA2E。",
 };
 
 // $E8E0：流→$2B:$2C；与 $29:$2A 换载（现场 PHA 保存）JSR $E86C 嵌套消费
@@ -66,15 +71,16 @@ const cmd_nested_stream = {
   doc: "流指针换载 $29:$2A↔$2B:$2C，JSR $E86C 嵌套消费子流后恢复续环。",
 };
 
-// $E90B：精灵增量 handler：$1E=流低字节计数，$1D=表 $E9A7[$00BF,$1A]；
-// 表值 $FF → PLA; JSR $E980 回程；否则 A=表 $E9C4[..]，Y=$1D+流高字节索引
-// 读 2 字节→$2B:$2C，JSR $E980；$1A 负且两字节非零 → 换载 JSR $E86C 嵌套，
-// 尾 JMP $E871。
+// $E90B：精灵增量 handler：$1E=流字节 0 计数；$1D←表值
+// A=$E9A7[$00BF[$044A[$1A]&$7F]]（三级表）；仅当 $00BF≥2 以同索引换查 $E9C4 复算
+// A（<2 保持 $E9A7 值）；A=$FF → 弹回旧游标 JSR $E980 回程；否则 $1D=A<<1，
+// PLA 复原旧游标后 Y=旧游标+$1D 读 2 字节→$2B:$2C，JSR $E980（$1E 前进）；
+// $044A[$1A] bit7=1 且两字节非零 → 换载 JSR $E86C 嵌套，LDY #0；尾 JMP $E871。
 const cmd_sprite_delta = {
   name: "cmd_sprite_delta",
   entryPhys: 0x1e90b,
   spans: [[0x1e90b, 0x1e980]],
-  doc: "双表 $E9A7/$E9C4 索引读流→$2B:$2C JSR $E980；$FF 表项/$1A 负值分派嵌套或回程，尾续 $E871。",
+  doc: "三级表 $044A/$00BF/$E9A7（$00BF≥2 换 $E9C4）取 2×表值为流内偏移读 2 字节→$2B:$2C，JSR $E980；表值 $FF 回程、$044A[$1A] 负值且指针非零嵌套消费，尾续 $E871。",
 };
 
 // $E980：$29:$2A += $1E（16 位）。
@@ -82,15 +88,15 @@ const cmd_advance_stream = {
   name: "cmd_advance_stream",
   entryPhys: 0x1e980,
   spans: [[0x1e980, 0x1e98e]],
-  doc: "流指针 $29:$2A += $1E 16 位加法 RTS。",
+  doc: "流指针 $29:$2A += $1E（8 位计数，进位传入高字节 ADC #$00）RTS。",
 };
 
-// $E98E：流 2 字节→$1C/$1E；$1D=表 $E9A7[$00BF,x=$1A]。
+// $E98E：流 2 字节→$1C/$1E；$1D=双级表 $E9A7[$00BF[$1A]]；TYA/PHA…PLA 保 Caller Y。
 const cmd_load_row_metric = {
   name: "cmd_load_row_metric",
   entryPhys: 0x1e98e,
   spans: [[0x1e98e, 0x1e9a7]],
-  doc: "流→$1C/$1E；$1D=$E9A7 表[$00BF,$1A]，RTS。",
+  doc: "流→$1C/$1E；$1D=$E9A7[$00BF[$1A]]（$1A 直接索引，无 $044A 级）；表查借 Y 故 TYA/PHA…PLA 保调用方流游标，返回时 A=旧 Y。",
 };
 
 // $E9E1：记录发射 A：流 4 字节→$2D..$30，$1E=Y，JSR $E980；$0B/$0C=0，
