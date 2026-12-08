@@ -2302,3 +2302,17 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   另：b232 分支扫描 bank 映射教训沿用（本批 flip_svc/cond_pick 入口皆分支站，xrefs 空≠无静态入口）。
 - 未拍榜余 283/919。本会话累计 b191-b233 四三批 395 员次、勘 191 处。
   下批候选（b210_pick 顺延）：见 pick 输出顺位。
+## 2026-12-08 b234：未拍榜十员对拍（类别修正/型号行为流/配对定时器门/高位剥带/半X成Y/右偏置/姿态7·8计时/朝向存位/姿态负窗）
+- 勘 4（详见 commit 79e55f2）：behav_typestream_load_b126『$B942 第二读者 $82C5』不实——PRG 全域扫 abs
+  操作数 42 b9 仅 2 中、唯一代码读者即 $B126 本身，$82C5 字节对系向量表数据项（值=$B942）；
+  timer_pair_gate_b83c $B894 非负腿 $4c,x|=#$01 后 BNE→$B8A5（ORA#1 恒取）漏记；stream_strip_high_9fb1
+  入口支别误 BPL——实 BNE@$9FA5（属主 slot_stream_countdown_9f98，两处 BPL 目标 $9FBE/$9FB6）；
+  x_half_to_y_dc3e 头注双入口低计，实三入口 BNE@$DC36/BCC@$DC3A/落穿@$DC3C。
+- 全符 6：class_adjust_sub_b653（phys$13633=20 53 b6+属主 span 字确）；pos_right_bias_83a5（入口补记
+  JSR 恰 1 站 $830C∈slot_pair_fix_830c）；anim7_timer_86b2（idx20 表对 b2 86@phys$80F2）；
+  anim8_timer_86d7（idx21 表对 d7 86@phys$80F4）；facing_store_pos_b0ab；state_pos_neg_branch_af2b。
+- **新工具事实（入账）**：①『第二读者/唯一读者』类断言用**小端操作数字节对全 PRG 扫描**复核
+  （lda/sta 等 abs 系均含 lo/hi 相邻两字节），命中处再 disph 辨代码/数据——本批 b126 即此法打脸旧注。
+  ②xrefs b83c 单站即入口的『首指令字确』法沿用（读 phys 前 3 字节 20 3c b8）。
+- 未拍榜余 273/919。本会话累计 b191-b234 四四批 405 员次、勘 195 处。
+  下批候选（b210_pick 顺延）：spawn_gate_trampoline_8000、script_state_gate_8279、bcd6_add_packed_bdfb 及顺位。
