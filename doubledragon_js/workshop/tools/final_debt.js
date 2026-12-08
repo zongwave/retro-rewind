@@ -11,7 +11,7 @@
 // 用法：cd workshop && node tools/final_debt.js [--hist-dir /tmp/v60 --hist-dir2 /tmp/v60/sweep]
 const fs=require("fs"),path=require("path");
 const args=process.argv.slice(2);
-const dirs=[];for(let i=0;i<args.length;i++)if(args[i]==="--hist-dir")dirs.push(args[++i]);
+const dirs=[];let ledger=path.join(__dirname,"equivalence-debt.txt");for(let i=0;i<args.length;i++)if(args[i]==="--hist-dir")dirs.push(args[++i]);else if(args[i]==="--ledger")ledger=args[++i];
 if(!dirs.length)dirs.push("/tmp/v60","/tmp/v60/sweep");
 const WS=path.join(__dirname,"..");
 const src=fs.readFileSync(path.join(WS,"core/cpu/mos6502.js"),"utf8");
@@ -31,8 +31,9 @@ for(const f of fs.readdirSync(idir).filter(f=>f.endsWith(".js"))){
     for(const t of m[1].matchAll(/\[0x([0-9a-f]+),\s*0x([0-9a-f]+)\]/g))
       for(let a=parseInt(t[1],16);a<parseInt(t[2],16);a++)prov.add(a);
 }
-const sd=new Set();const sfix=new Set();const dead=new Set();
-for(const l of fs.readFileSync(path.join(WS,"tools/equivalence-debt.txt"),"utf8").split("\n")){
+const sd=new Set();const sfix=new Set();const dead=new Set();const waiver=new Map(); // ADR-004 A：HOLD-WAIVER phys→拦因摘要（预置通道，无台账行=不启用）
+for(const l of fs.readFileSync(ledger,"utf8").split("\n")){
+  if(l.includes("HOLD-WAIVER")){const d=l.match(/phys\$([0-9a-f]{1,6})\s+win\$[0-9a-f]+\s+(\d+)B/);if(d){const a=parseInt(d[1],16);waiver.set(a,d[0]);}continue;}
   if(l.includes("DEADCODE-DROP")){const d=l.match(/phys\$([0-9a-f]{1,6})\s+win\$[0-9a-f]+\s+(\d+)B/);if(d){const a=parseInt(d[1],16);for(let x=a;x<a+ +d[2];x++)dead.add(x);}continue;}
   if(!l.includes("STATIC-DATA")||l.includes("剔窗"))continue;
   const m=l.match(/phys\$([0-9a-f]{1,6})\s+win\$[0-9a-f]+\s+(\d+)B/);
@@ -43,14 +44,19 @@ for(const l of fs.readFileSync(path.join(WS,"tools/equivalence-debt.txt"),"utf8"
   const w=l.match(/win\$([0-9a-f]{4})\s+(\d+)B/);
   if(w){const a=parseInt(w[1],16);if(a>=0xE000)for(let x=0x1E000+(a&0x1FFF);x<0x1E000+(a&0x1FFF)+ +w[2];x++)sfix.add(x);}
 }
-let unc=0,cold=0;const coldList=[];
+let unc=0,cold=0,waived=0;const coldList=[];const revive=[];
 for(const k of Object.keys(B).map(Number)){
   if(prov.has(k)||sd.has(k)||sfix.has(k))continue;unc++;
   let o=k;for(const op of B[k])o+=LEN[MD[op]]||1;
   let isCold=true;for(let a=k;a<o;a++)if(h[a]>0){isCold=false;break;}
-  if(isCold){if(dead.has(k))continue; // ADR-003 死码豁免：hist 复热即自动撤账回冲
-cold++;coldList.push(k);}
+  if(isCold){
+    if(waiver.has(k)){waived++;continue;} // ADR-004 A 预置：冷+豁免⇒撤账（无台账行=不启用）
+    if(dead.has(k))continue; // ADR-003 死码豁免：hist 复热即自动撤账回冲
+    cold++;coldList.push(k);continue;}
+  // ADR-004 A 预置：持豁免块复热(取指足迹命中 ⇒ 非冷) ⇒ 自动回冲复活入冷单
+  if(waiver.has(k)){revive.push(k.toString(16));cold++;coldList.push(k);}
 }
+if(waiver.size)console.log(`HOLD-WAIVER rows=${waiver.size} waived=${waived} REHEAT-REVIVE=${revive.length}${revive.length?" ["+revive.join(" ")+"] 已自动回冲入冷单":""}`);
 console.log(`hist bins=${files.length} blocks=${Object.keys(B).length} uncovered=${unc} COLD-UNCOVERED(终局判据)=${cold}`);
 fs.writeFileSync("/tmp/final_debt_cold.txt",coldList.map(a=>a.toString(16)).join("\n")+"\n");
 console.log("cold block 清单→/tmp/final_debt_cold.txt");
