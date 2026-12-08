@@ -2557,3 +2557,12 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 新教训：bit 掩码编号要按 AND 常数换算（#$04=bit2、#$FB 清 bit2），旧注位号与同 doc 清位常数可自洽互检；
   「X==常数」字样先查体是 CPX #0/BNE 还是真比较。
 - 未拍榜余 46/919。巨员剩 4（bec7/adcd/9004/acf2）+ 大件 3（ac0a/a7a7/9770）。下批顺位见 pick。
+## 2026-12-08 b258：未拍榜十员对拍（勘 1/全符 9；未拍榜余 36/919）
+- 勘 1：wave_count_svc_8ce4（『$E8 bit7』实 AND #$08=bit3，与 EOR #$08 自洽）。
+- 全符 9：far_skip_8bbc；timer_tick1_8bc8；timer_tick4_8be6；swing_svc_8c0a；snd_step_8c40；
+  scroll16_step_8d0f；grab_seq_8d3d；port_bump_8dd3；coord_bump_loop_8deb。
+- 交叉引用刷新 4 处：$BB4F=pace_sched_tail_bb4f（非 xy_restore_bb46，勿混）、$CF3C/$CF8C/$CFC4 接
+  scroll_park_run/test/wide 现名。$B51F 非成员维持未证（全库唯一 JSR 站点在 swing_svc span 内）。
+- 新教训：入口注记写『JSR $ADDR』时 ADDR 若是站址需与目标址区分（port_bump 注 JSR $8D50 指站）；
+  TBL-884D idx 双位共指一员（far_skip idx6/10）合法，勿按唯一性误判。
+- 未拍榜余 36/919。巨员剩 4（bec7/adcd/9004/acf2）+ 大件 3（ac0a/a7a7/9770）留榜首待专项。
