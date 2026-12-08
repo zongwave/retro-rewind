@@ -156,7 +156,9 @@ SABOTAGE_TAPE=../sabotage_js/evidence/tape.fuzz20000.json \
   因此在 `KEYLOOP` 上调用时会消费待处理的按键；零 ROM 冒烟测试覆盖了
   启动→标题渲染→按键进入 `$40B4`→连续 200 帧的完整路径。
 - `cargo test --workspace`：CPU 累加器/内存 RMW 回归、BCD 往返、标题页渲染冒烟、
-  语义后端数据表/BCD 测试均通过。
+  语义后端数据表/BCD 测试均通过。`tests/tape_digest.rs` 在 Rust 里重放与 JS 相同
+  的 LCG 输入带（seed 987654）前 2,000 帧，并把快照摘要
+  `0x41BE3EC1` 与 JS golden 算出的摘要对齐；CI 不需要 ROM、Node 或 golden 文件。
 - `cargo fmt --check`、`cargo clippy --workspace --all-targets`、wasm32 release 构建通过。
 
 ## WASM
