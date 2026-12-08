@@ -154,7 +154,7 @@ const cmd_snd08_91e0 = {
 };
 const cmd_flag5f_3_91e6 = {
   name: "cmd_flag5f_3_91e6", entryPhys: 0x191e6, spans: [[0x191e6, 0x191ec]],
-  doc: "$065F=3 RTS。表对 raw；四带 0 观测。",
+  doc: "TBL-8F6D idx16($18F8D 字确)：$065F=#3 RTS。表对 raw；四带 0 观测。体逐字节合。b251 全符。"
 };
 const cmd_flag5f_1_91ec = {
   name: "cmd_flag5f_1_91ec", entryPhys: 0x191ec, spans: [[0x191ec, 0x191f2]],

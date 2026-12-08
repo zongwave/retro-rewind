@@ -1710,13 +1710,17 @@ const mode_gate_alt_8535 = {
   name: "mode_gate_alt_8535",
   entryPhys: 0x10535,
   spans: [[0x10535, 0x10544]],
-  doc: "$8507 派发 $0359,x∈[7,$12) 支：查表 $855B 改写后落穿 $8544。",
+  doc: "$8507 派发 $0359,x∈[$12,$17) 支(勘：旧注 [7,$12) 系误区间——派发器 $8519/$851B 显式把 [7,$12) 直通 "
+      + "$8556 CLC RTS，[4,7) 走 $8523 同构支(查表 $8558·SBC#4)；本支界入=派发器 $851F BCC 全库恰 1 站、JSR "
+      + "零站，且 $8507 头要求 $0422==6)。体：CMP $0379 BEQ→$8556 早退(旧注漏记此步)；SEC SBC #$12→TAY，查表 "
+      + "$855B,Y 改写 $0359,x，落穿 $8544。体逐字节合。b251 勘。"
 };
 const slot_state_fix_8544 = {
   name: "slot_state_fix_8544",
   entryPhys: 0x10544,
   spans: [[0x10544, 0x10556]],
-  doc: "$4A,x 负跳 #\$23→$43,x；JSR 已证 $85D3；$0361,x←$23；SEC RTS（未命中→已证 $8556）。",
+  doc: "$4A,x 负跳 #\$23→$43,x；JSR 已证 $85D3；$0361,x←$23；SEC RTS（未命中→已证 $8556）。 "
+      + "体逐字节合、入口/派发界入复核字确。b251 全符。",
 };
 
 // —— 第二十八批（2026-12-02）：bank6 $8020 槽帧步进环 + $8061 状态重映射；bank5 $8292 尾 ——
@@ -1735,7 +1739,8 @@ const slot_state_remap_8061 = {
   name: "slot_state_remap_8061",
   entryPhys: 0x18061,
   spans: [[0x18061, 0x18081]],
-  doc: "槽状态重映射：豁免态(0/4/$7F)或 $004A,x 负则 RTS；否则按 $0369,x 符号写 $43,x=0/4。",
+  doc: "槽状态重映射：豁免态(0/4/$7F)或 $004A,x 负则 RTS；否则按 $0369,x 符号写 $43,x=0/4。 "
+      + "体逐字节合、入口/派发界入复核字确。b251 全符。",
 };
 const inc_y_clc_rts_8292 = {
   name: "inc_y_clc_rts_8292",
@@ -2686,7 +2691,8 @@ const pos_bump2_sec_8460 = {
   name: "pos_bump2_sec_8460",
   entryPhys: 0x10460,
   spans: [[0x10460, 0x1046f]],
-  doc: "16 位对 $AD/$B6,x += 2 + SEC RTS。入口=冷 JSR 槽。",
+  doc: "16 位对 $AD/$B6,x += 2 + SEC RTS。入口=冷 JSR 槽。 "
+      + "体逐字节合、入口/派发界入复核字确。b251 全符。",
 };
 const cam_pair_dist_846f = {
   name: "cam_pair_dist_846f",
@@ -2868,7 +2874,8 @@ const stream_fetch_7a0_83c6 = {
   name: "stream_fetch_7a0_83c6",
   entryPhys: 0x143c6,
   spans: [[0x143c6, 0x143cd]],
-  doc: "流字节→$07A0,x；INY RTS。冷槽。",
+  doc: "流字节→$07A0,x；INY RTS。冷槽。 "
+      + "体逐字节合、入口/派发界入复核字确。b251 全符。",
 };
 const copy794_74c_flagbit7_83cd = {
   name: "copy794_74c_flagbit7_83cd",
@@ -2897,13 +2904,15 @@ const slot_flag3_set08_83e8 = {
   name: "slot_flag3_set08_83e8",
   entryPhys: 0x143e8,
   spans: [[0x143e8, 0x143f2]],
-  doc: "$0730,x |= #$08；ORA 不改 C 而派发器先 CLC ⇒ BCC $83DF 必走（尾置 bit7）。冷槽。",
+  doc: "$0730,x |= #$08；ORA 不改 C 而派发器先 CLC ⇒ BCC $83DF 必走（尾置 bit7）。冷槽。 "
+      + "体逐字节合、入口/派发界入复核字确。b251 全符。",
 };
 const slot_flag3_clr08_83f2 = {
   name: "slot_flag3_clr08_83f2",
   entryPhys: 0x143f2,
   spans: [[0x143f2, 0x143fc]],
-  doc: "$0730,x &= #$F7（清 bit3）；AND 不改 C ⇒ 同样必走 $83DF 尾。冷槽。",
+  doc: "$0730,x &= #$F7（清 bit3）；AND 不改 C ⇒ 同样必走 $83DF 尾。冷槽。 "
+      + "体逐字节合、入口/派发界入复核字确。b251 全符。",
 };
 const stream_fetch_pair739_83fc = {
   name: "stream_fetch_pair739_83fc",
@@ -2927,7 +2936,8 @@ const objptr7ff_spawnjsr_846e = {
   name: "objptr7ff_spawnjsr_846e",
   entryPhys: 0x1446e,
   spans: [[0x1446e, 0x14479]],
-  doc: "流字节→$07FF；JSR 已证 spawn_dispatch_8026；INY CLC RTS。冷槽。",
+  doc: "流字节→$07FF；JSR 已证 spawn_dispatch_8026；INY CLC RTS。冷槽。 "
+      + "体逐字节合、入口/派发界入复核字确。b251 全符。",
 };
 const stream_fetch_7ac_8479 = {
   name: "stream_fetch_7ac_8479",
@@ -3849,7 +3859,8 @@ const motion_arm_vel_sub_d4e7 = {
 };
 const motion_arm_two_offsets_d515 = {
   name: "motion_arm_two_offsets_d515", entryPhys: 0x1d515, spans: [[0x1d515, 0x1d538]],
-  doc: "臂6：U=A+rec1/2；T=B+rec7/8；jmp $d59d。入口=TBL-D446 跳表站。execun(play1)。",
+  doc: "臂6：U=A+rec1/2；T=B+rec7/8；jmp $d59d。入口=TBL-D446 跳表站。execun(play1)。 "
+      + "体逐字节合、入口/派发界入复核字确。b251 全符。",
 };
 const motion_arm_sub_d538 = {
   name: "motion_arm_sub_d538", entryPhys: 0x1d538, spans: [[0x1d538, 0x1d555]],
