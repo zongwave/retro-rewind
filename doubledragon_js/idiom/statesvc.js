@@ -351,12 +351,11 @@ const pose7scale_d_886d = {
 };
 const pose7_bfstate_889d = {
   name: "pose7_bfstate_889d", entryPhys: 0x0889d, spans: [[0x0889d, 0x088f6]],
-  doc: "TBL-$80CA idx30 handler(姿态 $07 装载+$bf,x 换态门)：非负支 JSR $A026/"
-      + "partner_load_a22b/$A056+$0316,x=#$07+$0325,x=#$03+$032D,x=#$C0+$4a,x|=$C0+"
-      + "LDA #$0C JSR $9DC6+JSR $A03E；$bf,x<$02 支 $c7,x=#$0B+JSR 已证 $A04C/$9DE5；"
-      + "$bf,x≥$02 支 Y=($bf,x==$0C?$07:$06) JSR 已证 $A370 换态；$55,x==$7F 支再 JSR "
-      + "$A04C/$9DE5；尾 JMP $87FC(pose7scale_a 中段入口，b76 已证 span)。入口=TBL "
-      + "idx30 表对 raw。",
+  doc: "TBL-$80CA idx30 handler（表对 9d 88@phys$8106 字确；姿态 $07 装载+$bf,x 换态门）：非负支 JSR 已证 "
+      + "$A026/partner_load_a22b/$A056+$0316,x=#$07+$0325,x=#$03+$032D,x=#$C0+$4a,x|=$C0+LDA#$0C JSR 已证 "
+      + "$9DC6+JSR 已证 $A03E；$bf,x<$02 支 $c7,x=#$0B+JSR 已证 $A04C/$9DE5；$bf,x≥$02 支 Y=($bf,x==$0C?"
+      + "#$07:#$06) JSR 已证 $A370 换态；$55,x==$7F 支再 JSR $A04C/$9DE5；尾 JMP $87FC(pose7scale_a 中段入口，"
+      + "b76 已证 span)。体合。b235 全符。",
 };
 const pose7_refresh2_88ff = {
   name: "pose7_refresh2_88ff", entryPhys: 0x088ff, spans: [[0x088ff, 0x08932]],

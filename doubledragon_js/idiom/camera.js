@@ -190,7 +190,8 @@ const negate16_fc_fd_dba3 = {
   name: "negate16_fc_fd_dba3",
   entryPhys: 0x1dba3,
   spans: [[0x1dba3, 0x1dbb5]],
-  doc: "$FC:$FD 16 位取补（EOR#$FF + ADC#1/ADC#0）；调用点 $DB49/$DB8B。RTS $DBB4。",
+  doc: "$FC:$FD 16 位二进制取补（EOR#$FF+CLC/ADC#$01，高字节 ADC#$00）；JSR 恰 2 站 $DB49/$DB8B 字确。"
+      + "RTS $DBB4。体逐字节合。b235 全符。",
 };
 // $DBB5（JSR 点 $DB56）：$FC=$77−$D0、$FD=~$FC、$FE=$78−$D0、$FF=~$FE（四候选字节）；
 //   X=#3 起做 LDA $FC,x / CMP#$40 / BCC 命中，未中 DEX+BPL 回环；命中 → LDY#$00 RTS $DBD8。

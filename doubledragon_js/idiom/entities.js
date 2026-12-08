@@ -361,7 +361,9 @@ const nested_dispatch_b08a = {
   name: "nested_dispatch_b08a",
   entryPhys: 0x0b08a,
   spans: [[0x0b08a, 0x0b096]],
-  doc: "JSR 已证 $C006；adv=($29)[+1]→尾 $B139。入口=表直入(predprobe ae66→b08a 53 次)。",
+  doc: "Y=#$01、A=($29),1 作参 JSR 已证 $C006；随后 LDA#$02(adv=#$02 常量)→JMP 已证 "
+      + "stream_advance_tail_b139——勘：旧注『adv=($29)[+1]』搅混，($29),1 系 $C006 入参非 adv。入口="
+      + "表直入(predprobe ae66→b08a 53 次)。体合。b235 勘。",
 };
 const nested_dispatch_offset_b096 = {
   name: "nested_dispatch_offset_b096",
@@ -436,9 +438,12 @@ const bcd6_add_packed_bdfb = {
   name: "bcd6_add_packed_bdfb",
   entryPhys: 0x0bdfb,
   spans: [[0x0bdfb, 0x0be29]],
-  doc: "A=压缩 BCD 字节，Y=记录槽：低 4 位 JSR $BE5E 加到 $0486,2Y、高 4 位加到 2Y+1（6 位 BCD"
-      + " odometer）；$0488,Y≠0 时先置 $0486/87=$99、$0488=$09（激活哨兵）。入口=JSR 静态站 "
-      + "$a341(已证 slot_param_call_a338 内)+$b082(本批 bcd_slot_score_b072)。",
+  doc: "A=压缩 BCD 字节，X=记录槽（TXA TAY 内部导 Y）——勘：旧注『Y=记录槽』主体误：低 4 位 JSR 已证 "
+      + "bcd_digit_add_be5e($BE5E) 加至 digit 号 X，高 4 位(LSR×4)Y=X+1 加至 digit X+1，两腿同落压缩字节 "
+      + "$0486+(X>>1) 低/高半（BE5E 以 Y>>1 取字节、奇偶选半）——勘：旧注『$0486,2Y/2Y+1』双字节式失准；"
+      + "加毕检 $0488,X&$F0≠0（&$F0 门漏记）→$0486,X/$0487,X=#$99、$0488,X=#$09（激活哨兵）——勘：『先置』"
+      + "序反，哨兵在两次加之后；$F0==0→RTS。入口=JSR 恰 2 站 $a341∈已证 slot_param_call_a338+$b082∈已证 "
+      + "bcd_slot_score_b072(xrefs 字合)。b235 勘。",
 };
 const bcd_record_latch_be29 = {
   name: "bcd_record_latch_be29",
@@ -2263,7 +2268,8 @@ const spawn_gate_trampoline_8000 = {
   name: "spawn_gate_trampoline_8000",
   entryPhys: 0x14000,
   spans: [[0x14000, 0x14003]],
-  doc: "JMP $8026——$8000 跳表首项（与已证 $8003 同表），JSR 经此进生成派发头（两万帧 1090 次）。",
+  doc: "JMP $8026——$8000 跳表首项（与已证 $8003 同表），JSR 经此进生成派发头（两万帧 1090 次）。"
+      + "入口 JMP 字节对 4c 26 80 字确。体合。b235 全符。",
 };
 // $8026 生成派发头：存 X/Y→$07FE 清 bit7→按 $07FF 值六路分发。
 const spawn_dispatch_8026 = {
@@ -2485,7 +2491,10 @@ const quad_params_load_8648 = {
   name: "quad_params_load_8648",
   entryPhys: 0x18648,
   spans: [[0x18648, 0x18663]],
-  doc: "四元参数装载：Y=4*A；$1A/$1B/$1C/$1D←表 $8663+Y 四字节(出span)；JSR $867B 距离测；CS=命中。",
+  doc: "四元参数装载：Y=4*A(ASL×2 TAY)；$1A/$1B/$1C/$1D←表 $8663/$8664/$8665/$8666+Y 四字节(出span)；"
+      + "JSR 已证 pair_dist_gate_867b($867B) 距离测，CS=命中传出。入口=JSR 恰 4 站 $84F1/$84F8∈已证 "
+      + "slot_classify_lo_84c6+$8553∈slot_classify_mid_853c+$8576∈已证 slot_classify_any_8564(补记)。"
+      + "体逐字节合。b235 全符。",
 };
 const pair_dist_gate_867b = {
   name: "pair_dist_gate_867b",
@@ -2542,7 +2551,11 @@ const script_state_gate_8279 = {
   name: "script_state_gate_8279",
   entryPhys: 0x10279,
   spans: [[0x10279, 0x102c2]],
-  doc: "状态门链：$3C,x&3==0→#$6C；==2→#$1A；$BF,x==$F/$0361,x&7F==1/$4A,x&$40 命中→$43,x=#$6C/#$1A→JSR $8601；$0361,x 负&==1→$0316,x=0+($030F,x^=$80)。入口=$82DF BCC+跳表冷槽。",
+  doc: "状态门链（入口=$82DF BCC(90 98→$8279 字确)+跳表冷槽）：$3C,x&3==0→读 $0361,x：BPL 跳过；&7F==1 亦"
+      + "跳(BEQ)；否则 $0316,x=0 后 BEQ 恒取→尾——勘：旧注『==0→#$6C』错位，#6C 写在 ==2 腿；且『$0361 "
+      + "负&==1→$0316=0』方向反，实 &7F≠1 才写；==2→$43,x=#$6C 后落穿 xor 尾；其余支：$BF,x==$F→仅 xor "
+      + "$030F,x 不写态、$0361,x&7F==1→直尾、$4A,x&$40≠0→$43,x=#$1A 再 xor——勘：旧注『命中→#$6C/#$1A』"
+      + "搅混 xor 位；xor 尾 $030F,x^=$80 属 #6C/#1A/$BF==$F 三腿，尾 JSR $8601 RTS。b235 勘。",
 };
 const script_swap_delta_82c2 = {
   name: "script_swap_delta_82c2",
@@ -2923,9 +2936,12 @@ const timer_stage1_aa53 = {
   name: "timer_stage1_aa53",
   entryPhys: 0x12a53,
   spans: [[0x12a53, 0x12a83]],
-  doc: "计时阶段1：$045A,x<$0C→$0373,x 负且 &#$7F≠2 则 JSR 已证 $B21A，否则 RTS；$045A,x≥$0C 翻转复位链：$046E,x=#$00；"
-      + "$046C,x 负→JSR $B23C(未证)+$046E,x=#$FF，否则 JSR 已证 $B230；INC $0466,x 落穿阶段2入口。"
-      + "额外入口=下一批 span $AB04 JMP(阶段4回跳)。阶段表冷槽。",
+  doc: "计时阶段1：$045A,x<$0C→$0373,x 负且 &#$7F≠2 则 JSR 已证 flip_toggle_b21a($B21A)，否则 RTS；"
+      + "$045A,x≥$0C 翻转复位链：$046E,x=#$00；$046C,x 负→JSR 已证 flip_setter_net_b23c($B23C)+$046E,x=#$FF"
+      + "(BNE 恒取)，否则 JSR 其同 span 腿 $B230；INC $0466,x 落穿阶段2(timer_stage2_aa83 入口 $AA83)——"
+      + "勘：旧注『$B23C(未证)』过时，flip_setter_net_b23c 已证(entry $1323C，$B230/$B235/$B241/$B248/"
+      + "$B254 同 span 腿)。额外入口=已证 timer_stage4_aafa 体内 JMP $AA53@log$AB04(4c 53 aa 字确，阶段4回跳)。"
+      + "阶段表冷槽。b235 勘。",
 };
 const timer_stage2_aa83 = {
   name: "timer_stage2_aa83",
@@ -3073,8 +3089,10 @@ const pair_clear_aee9 = {
   name: "pair_clear_aee9",
   entryPhys: 0x12ee9,
   spans: [[0x12ee9, 0x12efd]],
-  doc: "配对清除：JSR 已证 $B223；伙伴($0359,Y)!=$035B,x→RTS(保持)；$0369,Y 非负→$0311,x=0(解除攻击位)。"
-      + "入口=子表 vec7 + $AB6D/$AC19 两处 JMP。fz20k 零入。",
+  doc: "配对清除：JSR 已证 $B223；Y=$0456,x 伙伴槽；($0359,Y)!=$035B,x→BNE→$AEE8 RTS(保持)；$0369,Y 非负→"
+      + "BPL→$AEE4——勘：旧注『$0311,x=0(解除攻击位)』失准，落点 $AEE4-8 系已证 pair_state5_ae78 共享尾腿 "
+      + "LDA#$00 STA $6C,x RTS（清 $6C,x 非 $0311）；负腿→RTS $AEFC。入口=子表 vec7 字确(表基 phys$12B4C "
+      + "+$0E=aee ae，xrefs 无 JSR/JMP 表直入)+$AB6D/$AC19 JMP 恰 2 站字合。fz20k 零入。b235 勘。",
 };
 const pair_timer_aefd = {
   name: "pair_timer_aefd",

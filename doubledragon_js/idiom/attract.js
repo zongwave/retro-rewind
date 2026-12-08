@@ -126,12 +126,14 @@ const attract_park_loop_ef1f = {
 
 // —— 第六十三批（2026-12-03）：$EE07-$EE22 attract 分派胶合四支 ——
 // $EE07：RAM $07FE bit1 非零→JMP 已证 $ED88(main_frame_loop)；零→落穿 $EE11。
-// 入口=他 bank 分派表字节对静态@phys$09908/phys$172ea(未证宿主注记)。五带 0 转移。
+// 入口=他 bank 分派表字节对静态@phys$19908/phys$172ea(未证宿主注记)。五带 0 转移。
 const attract_gate_ee07 = {
   name: "attract_gate_ee07",
   entryPhys: 0x1ee07,
   spans: [[0x1ee07, 0x1ee11]],
-  doc: "$07FE bit1 非零→JMP 已证主循环；零落穿 $EE11。入口=他 bank 表字节对静态(未证宿主，0 转移)。",
+  doc: "$07FE bit1 非零→JMP 已证主循环(main_frame_loop $ED88)；零落穿 $EE11。入口=他 bank 分派表字节对"
+      + "静态@phys$19908/phys$172ea——勘：旧头注『$09908』错位；PRG 全扫字节对 07 ee 唯此 2 站(未证宿主，"
+      + "0 转移)。体合(29 02 BEQ/JMP 4c 88 ed 字确)。b235 勘。",
 };
 // $EE11：JSR 已证 screen_init_b($F093)+JMP $ED76(本批 main_init span 续跑)。
 const attract_screenb_ee11 = {
