@@ -154,7 +154,9 @@ const attract_screenb_ee11 = {
   name: "attract_screenb_ee11",
   entryPhys: 0x1ee11,
   spans: [[0x1ee11, 0x1ee17]],
-  doc: "JSR 已证 $F093 后 JMP $ED76 续 attract_stream_init 链。入口=$EE0C 落穿/表项推定(0 转移)。",
+  doc: "$EE11：JSR 已证 $F093(screen_init_b)+JMP $ED76 续 attract_stream_init 链。勘：入口=BEQ@$1EE0C 恰 1 站"
+      + "($07FE AND #$02==0 径；$1EE07 LDA/$1EE0C 界字确)，旧注『$EE0C 落穿/表项推定(0 转移)』不实——$1EE0C 系"
+      + "向前 BEQ 恰落 $1EE11，全库 JSR/分支/向对扫描仅此一处。体逐字节合。b250 勘。"
 };
 // $EE17：JSR 已证 attract_anim_driver($F1A8)+JMP 已证 $FF85。
 const attract_anim_ee17 = {

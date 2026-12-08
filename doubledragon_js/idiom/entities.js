@@ -3136,8 +3136,10 @@ const pair_dist_gate_ad93 = {
   name: "pair_dist_gate_ad93",
   entryPhys: 0x12d93,
   spans: [[0x12d93, 0x12dcd]],
-  doc: "攻击距离门(JSR $ACFE 入)：$0422==5 且 $035B,x==6 且 $94,x<$41→$0311,x=#$C0；d=|$79,x-$70|，d≥4 时改 "
-      + "#$40 且 SEC，否则 CLC；其余组合 CLC。",
+  doc: "攻击距离门(入口 JSR $ACFE@phys$12CFE 恰 1 站)：$0422==5 且 $035B,x==6 且 $94,x<$41→$0311,x=#$C0，否则"
+      + "跳尾 CLC；d=$79,x−$70(SEC SBC)：无借位→$19=d 原值，借位→取反成 |d| 且 $0311,x=#$40(勘：#$40 写条件系"
+      + "借位即 $79,x<$70，旧注作『d≥4 时改 #$40』混淆两条件)；d CMP#4：<4→CLC，≥4→SEC。其余组合 CLC。"
+      + "体逐字节合。b250 勘。"
 };
 const pair_state3_adcd = {
   name: "pair_state3_adcd",

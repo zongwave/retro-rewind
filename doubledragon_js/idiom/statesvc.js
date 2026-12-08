@@ -730,10 +730,10 @@ const state5e_relay_98c0 = {
 };
 const state5f_partner_98f3 = {
   name: "state5f_partner_98f3", entryPhys: 0x098f3, spans: [[0x098f3, 0x0992e]],
-  doc: "TBL-$80CA idx95(k103=state $5f) handler($3d 中继+伙伴释放)：guard→JSR 已证 "
-      + "$A026；A=#$3d JSR 已证 $A370；$43,x==$1b → $044a,x&=$7F、JSR 已证 $A34C、伙伴"
-      + " $004a,Y&=$DF、$0043,Y=0、$030f,x=#$80($0063,x 负→#$c0)；RTS。岛 [992e,9933)="
-      + "REC-992E(state $3d prog$992e/rec$9931)。入口=TBL 表对 raw。",
+  doc: "TBL-$80CA idx95(k103=state $5f，F3 98@$818A 字确) handler($3d 中继+伙伴释放)：guard BMI→JSR 已证 $A026；"
+      + "A=#$3d JSR 已证 $A370；$43,x==$1b(BNE 跳尾)→$044a,x&=$7F→TAY、JSR 已证 $A34C、伙伴 $004a,Y&=$DF、"
+      + "$0043,Y=0。勘(双处)：$030f,x=#$40(旧注#$80 误)；且 $0063,x 负→BMI 跳尾保持 #$40、非负→#$C0(旧注"
+      + "『负→#$c0』极性恰反)。RTS。岛 [992e,9933)=REC-992E。入口=TBL 表对 raw。体逐字节合。b250 勘。"
 };
 const state60_65_countdown_9933 = {
   name: "state60_65_countdown_9933", entryPhys: 0x09933, spans: [[0x09933, 0x09970]],
@@ -812,10 +812,10 @@ const state74_snd_9b12 = {
 };
 const state75_relay_9b2f = {
   name: "state75_relay_9b2f", entryPhys: 0x09b2f, spans: [[0x09b2f, 0x09b62]],
-  doc: "TBL-$80CA idx111(k119=state $75) handler($34 中继+$6c 重定向)：guard→$bf,x=="
-      + "$16 → $43,x=#$6c RTS 早退；JSR 已证 $A026+JSR 已证 $C006(#$22)；A=#$34 JSR 已"
-      + "证 $A370；$43,x&$7F==$7f→$3c,x=0；RTS。span 尾并 [9b62,9b6b)=REC-9B62(state "
-      + "$34 prog$9b62/rec$9b62)。入口=TBL 表对 raw。",
+  doc: "TBL-$80CA idx111(k119=state $75，2F 9B@$81A8 字确) handler($34 中继+$6c 重定向)：guard BMI→$bf,x=="
+      + "$16→$43,x=#$6c RTS 早退；JSR 已证 $A026+JSR $C006(#$22·far-jump 跳板族)；A=#$34 JSR 已证 $A370；"
+      + "$43,x&$7F==$7f→$3c,x=0；RTS@$9B57。勘：span 内 $9B58-$9B62 为递增数据段(12..1A)旧未注；span 尾并 "
+      + "[9b62,9b6b)=REC-9B62(state $34 prog$9b62/rec$9b62)。入口=TBL 表对 raw。体逐字节合。b250 勘。"
 };
 const state76_relay_9b6b = {
   name: "state76_relay_9b6b", entryPhys: 0x09b6b, spans: [[0x09b6b, 0x09b96]],
@@ -904,7 +904,8 @@ const state7a_7e_clear_9db5 = {
   name: "state7a_7e_clear_9db5", entryPhys: 0x09db5, spans: [[0x09db5, 0x09dbb]],
   doc: "TBL-$80CA idx126(k134=state $86，&$7f 别名态) handler($3c/$4a 清零)：$3c,x=0、$4a,x=0"
       + "(无 guard 直落)；界于 k135=$9dbb(=已证 entities clear_visible_bits)之前。入口"
-      + "=TBL 表对 raw。",
+      + "=TBL 表对 raw。 "
+      + "体逐字节合、表对/入口复核字确。b250 全符。",
 };
 /* b84 热微段批②(statesvc)：bank5 log$84FB-$8528 残段(计算派发落点)。 */
 const slot_flag20_reset_8503 = {

@@ -88,11 +88,13 @@ const cmd_rts_90bc = {
 };
 const cmd_boot_chain_90bd = {
   name: "cmd_boot_chain_90bd", entryPhys: 0x190bd, spans: [[0x190bd, 0x190c9]],
-  doc: "TBL-8F6D idx3：JSR $9039+$904E+已证 $FEFD 后 RTS。入口=TBL 对 raw 实测；四带 0 观测=op 码门控（证据式）。",
+  doc: "TBL-8F6D idx3($18F73 字确)：LDX #$00(旧注漏步——勘)+JSR $9039+$904E(cmd_record9_load_904E)+已证 $FEFD "
+      + "后 RTS。入口=TBL 对 raw 实测；四带 0 观测=op 码门控（证据式）。体逐字节合。b250 勘。"
 };
 const cmd_count_load_90c9 = {
   name: "cmd_count_load_90c9", entryPhys: 0x190c9, spans: [[0x190c9, 0x190d1]],
-  doc: "TBL-8F6D idx4：ldy #$01 读 ($2B),1→$0428 RTS。表对 raw 实测；四带 0 观测=op 码门控。",
+  doc: "TBL-8F6D idx4：ldy #$01 读 ($2B),1→$0428 RTS。表对 raw 实测；四带 0 观测=op 码门控。 "
+      + "体逐字节合、表对/入口复核字确。b250 全符。",
 };
 const cmd_arena_init_90d1 = {
   name: "cmd_arena_init_90d1", entryPhys: 0x190d1, spans: [[0x190d1, 0x1910a]],
@@ -147,7 +149,8 @@ const cmd_msg_init_91d0 = {
 };
 const cmd_snd08_91e0 = {
   name: "cmd_snd08_91e0", entryPhys: 0x191e0, spans: [[0x191e0, 0x191e6]],
-  doc: "TBL-8F6D idx19：JSR 已证 $FC20 #$08 RTS。表对 raw；四带 0 观测。",
+  doc: "TBL-8F6D idx19：JSR 已证 $FC20 #$08 RTS。表对 raw；四带 0 观测。 "
+      + "体逐字节合、表对/入口复核字确。b250 全符。",
 };
 const cmd_flag5f_3_91e6 = {
   name: "cmd_flag5f_3_91e6", entryPhys: 0x191e6, spans: [[0x191e6, 0x191ec]],
@@ -167,7 +170,8 @@ const cmd_ptrs_set_9241 = {
 };
 const cmd_snd_ind_924c = {
   name: "cmd_snd_ind_924c", entryPhys: 0x1924c, spans: [[0x1924c, 0x19254]],
-  doc: "ldy #$01 读 ($2B),1→JSR 已证 $FC20 RTS。表对 raw；四带 0 观测。",
+  doc: "TBL-8F6D idx22($18F99 字确)：ldy #$01 读 ($2B),1→JSR 已证 $FC20 RTS。表对 raw；四带 0 观测。"
+      + "体逐字节合。b250 全符。"
 };
 const cmd_player_reset_9254 = {
   name: "cmd_player_reset_9254", entryPhys: 0x19254, spans: [[0x19254, 0x1927a]],
@@ -187,7 +191,7 @@ const cmd_hud_set_92b5 = {
 };
 const cmd_flaga5_40_92c0 = {
   name: "cmd_flaga5_40_92c0", entryPhys: 0x192c0, spans: [[0x192c0, 0x192c6]],
-  doc: "$04A5=$40 RTS。表对 raw；四带 0 观测。",
+  doc: "TBL-8F6D idx27($18FA3 字确)：$04A5=#$40 RTS。表对 raw；四带 0 观测。体逐字节合。b250 全符。"
 };
 const cmd_next_92c6 = {
   name: "cmd_next_92c6", entryPhys: 0x192c6, spans: [[0x192c6, 0x192ce]],
