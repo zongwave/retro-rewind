@@ -2058,3 +2058,16 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   下批候选（b210_pick 顺延）：pair_ready_gate_b36a、slot_gate_trampoline_8003、
   hit_target_gate_b14b、type4_offset_gate_8560、stream_advance_tail、record_write_stage_e247、
   slot_zero_rts_a416、slot_active_gate_84b7、slot_target_gate_842b、coord_offset_sub_9f64。
+
+## 2026-12-08 b214：未拍榜九员对拍（槽门跳板/流推进尾/清零尾/活跃门/槽目标头/图块写手/配对就绪门/命中门/类型4偏移门）
+- 勘 5：stream_advance_tail 幻影前置 JSR $E059（属前驱 $DFE4）；slot_target_gate_842b『$8422 落穿』
+  幻影（countdown_tick_8422 以 $842A RTS 收口）；record_write_stage_e247『落穿』措辞实为 BEQ 直跳
+  +入口 4 站补记（$ADF9/$AE22/$EDD6/$F5A9）；hit_target_gate_b14b 三错（敌/我侧门群归属互换、
+  尾部 SEC/CLC 方向反、玩家侧 $04|=#$04/#$02 段漏）；type4_offset_gate_8560 入口 log $BD1E→$FD1E。
+- 全符 4（补入口）：slot_gate_trampoline_8003（跳表两项字节亲验）；slot_zero_rts_a416（pair_store_slot_
+  a36c JMP 唯一站）；slot_active_gate_84b7（JMP@$8432 唯一站）；pair_ready_gate_b36a（JSR 恰 2 站复确认）。
+- 工具事故二现：patch 新文本漏 JS 续行闭合引号，node --check 拦截。**升级纪律：patch 脚本写 doc 后
+  立即对全目录跑 --check，且在 patch_doc 内断言 new 文本每行以 `"` 结尾或 `+ "` 开头。**
+- 未拍榜余 467/919。本会话累计 b191-b214 廿四批 211 员次、勘 103 处。
+  下批候选（b210_pick 顺延）：coord_offset_sub_9f64、coord_offset_add_9f30、slot_script_index_86df、
+  hit 邻族、behave 族冷员、spawn 族冷员（以 b210_pick 顺位为准）。
