@@ -188,28 +188,34 @@ const bar_gate_t2b_y20 = {
   name: "bar_gate_t2b_y20",
   entryPhys: 0x0ab7a,
   spans: [[0x0ab7a, 0x0ab95]],
-  doc: "暗段 Y=#$20 门控（表项 7）：!bit2 或 $E6<$08 或 $E6>=$D0 → A=#$2B/Y=#$20 JMP $A8CF。",
+  doc: "暗段 Y=#$20 门控（表项 7，表位 phys$a88f-$a896 连续四表项字节确）：!bit2 或 $E6<$08 或 $E6>=$D0 "
+      + "→ A=#$2B/Y=#$20 JMP $A8CF；放行则 INC $0485 RTS（b218 勘：旧注漏记尾计数效应，同族 y40/"
+      + "y60/y80 及已拍 y00/ya0 门同 pattern，已拍员回补列终审项）。b218 勘。",
 };
 // $AB95（表项 8）：→ JMP $A947。
 const bar_gate_t2b_y40 = {
   name: "bar_gate_t2b_y40",
   entryPhys: 0x0ab95,
   spans: [[0x0ab95, 0x0abb0]],
-  doc: "暗段 Y=#$40 门控（表项 8）：!bit2 或 $E6 在 [$10,$D8) 之外 → A=#$2B/Y=#$40 JMP $A947。",
+  doc: "暗段 Y=#$40 门控（表项 8）：!bit2 或 $E6 在 [$10,$D8) 之外 → A=#$2B/Y=#$40 JMP $A947；放行则 "
+      + "INC $0485 RTS（b218 勘：旧注漏记尾计数效应）。b218 勘。",
 };
 // $ABB0（表项 9）：→ JMP $A9F3。
 const bar_gate_t2b_y60 = {
   name: "bar_gate_t2b_y60",
   entryPhys: 0x0abb0,
   spans: [[0x0abb0, 0x0abcb]],
-  doc: "暗段 Y=#$60 门控（表项 9）：!bit2 或 $E6 在 [$18,$E0) 之外 → A=#$2B/Y=#$60 JMP $A9F3。",
+  doc: "暗段 Y=#$60 门控（表项 9）：!bit2 或 $E6 在 [$18,$E0) 之外 → A=#$2B/Y=#$60 JMP $A9F3；放行则 "
+      + "INC $0485 RTS（b218 勘：旧注漏记尾计数效应）。另有额外入口=JSR $ABB0@phys$1fcb9（已证 "
+      + "far_wrap_bank6_abb0 正文，跨 bank 站）。b218 勘。",
 };
 // $ABCB（表项 10）：→ JMP $AA6A。
 const bar_gate_t2b_y80 = {
   name: "bar_gate_t2b_y80",
   entryPhys: 0x0abcb,
   spans: [[0x0abcb, 0x0abe6]],
-  doc: "暗段 Y=#$80 门控（表项 10）：!bit2 或 $E6 在 [$20,$E8) 之外 → A=#$2B/Y=#$80 JMP $AA6A。",
+  doc: "暗段 Y=#$80 门控（表项 10）：!bit2 或 $E6 在 [$20,$E8) 之外 → A=#$2B/Y=#$80 JMP $AA6A；放行则 "
+      + "INC $0485 RTS（b218 勘：旧注漏记尾计数效应）。b218 勘。",
 };
 // $ABE6（表项 11）：→ JMP $AB2E。
 const bar_gate_t2b_ya0 = {

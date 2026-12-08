@@ -170,12 +170,14 @@ const scene_svc_gate_b8f3 = {
   doc: "$0422==#$0E 门→落穿 $B8FD（出 span）；否则 JMP $B914（已证 RTS 汇）。入口=JMP @phys$1B7FC（b7f5 "
       + "正文，唯一站）。b213 逐句对拍全符。",
 };
-// $B914：本模式链末端 RTS 汇集（各模式门 JMP 落点）。
+// $B914：本模式链末端 RTS 汇集。b218：静态进入=JMP 恰 1 站 $B8FA（已证 scene_svc_gate_b8f3 正文
+// $0422≠$0E 取支，4c 14 b9 确）+ $B912 BPL 环尽尾落穿；旧注『各模式门』超记（静态仅单门）。
 const scene_svc_rts_b914 = {
   name: "scene_svc_rts_b914",
   entryPhys: 0x1b914,
   spans: [[0x1b914, 0x1b915]],
-  doc: "场景模式服务链末端 RTS 汇集（$B8FA JMP 落点，高频热汇）。",
+  doc: "场景模式服务链末端 RTS 汇集。入口=JMP 恰 1 站 $B8FA（已证 scene_svc_gate_b8f3 正文取支）+ $B912 "
+      + "环尽落穿（b218 注修：旧注各模式门超记，静态仅单门）；$0B914=RTS 字节确。b218 全符。",
 };
 
 // —— 41 批：bank2 $800E 舞台模式门（bank2 跳板表第 1 项的正文，含 $8048 关断支）——

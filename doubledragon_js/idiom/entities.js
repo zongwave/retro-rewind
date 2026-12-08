@@ -1129,7 +1129,8 @@ const slot_timer_expiry_8205 = {
   name: "slot_timer_expiry_8205",
   entryPhys: 0x14205,
   spans: [[0x14205, 0x1420b]],
-  doc: "DEC $074C,x；零→出 span 进 $8226 脚本推进段（player_anim_release span 内派发），否则 RTS。",
+  doc: "DEC $074C,x；零→出 span 进 $8226 脚本推进段（player_anim_release span 内派发，BEQ f0 1c 字节确），"
+      + "否则 RTS。入口=JSR 恰 1 站 $81C1（已证 player_slot_scheduler 正文）。b218 全符。",
 };
 // $820B：DEC $079C,x 备选倒计时；非零跳 $8218；否则 $0728,x|=$80（新命令
 // 标记）落穿；$8218：DEC $074C,x；BEQ $821E——出 span 派发已证动画释放三连；
@@ -1806,7 +1807,8 @@ const flip_toggle_b21a = {
   name: "flip_toggle_b21a",
   entryPhys: 0x1321a,
   spans: [[0x1321a, 0x13230]],
-  doc: "$B21A 翻 $0311,x bit7；$B223 $45,x 低 7 位非 0 则清 0；两独立小体（各有外部 JSR）。",
+  doc: "$B21A 翻 $0311,x bit7（EOR #$80 字节确）；$B223 $45,x 低 7 位非 0 则清 0；两独立小体，JSR 外站 "
+      + "$B21A=4/$B223=7（$B223 含已证 behave5_stage_dispatch_afef 正文 $B011——与 b217 互证）。b218 全符。",
 };
 // $B230/$B235/$B23C/$B241/$B248/$B254：$0311,x=#$40/#$C0 与 $65,x bit7 置/清四组合 setter 网
 // （b217：入口名单补 $B230/$B235，六员 JSR 站 8/6/8/6/4/2，组合语义见 doc）。

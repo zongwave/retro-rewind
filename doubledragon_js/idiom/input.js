@@ -39,7 +39,9 @@ const rts_fda1 = {
   name: "rts_fda1",
   entryPhys: 0x1fda1,
   spans: [[0x1fda1, 0x1fda2]],
-  doc: "单字节 RTS——$FD95 手柄拷贝环尾（$FD95-$FD9F 区 da65 乱析，勿扩 span）。",
+  doc: "单字节 RTS——$FD95 手柄拷贝环尾。b218 环体字节确：$FD93 起 LDA $E0,X/TAY/EOR $E2,X/AND $E0,X/STA "
+      + "$E0,X/STY $E2,X/DEX/BPL 回边，对齐 $FD93 译码干净（旧注 da65 乱析系工具史非现况）；$FDA1=环尽 "
+      + "尾落穿，无静态 JSR/JMP。勿扩 span。b218 全符。",
 };
 const pad_merge_fe12 = {
   name: "pad_merge_fe12",

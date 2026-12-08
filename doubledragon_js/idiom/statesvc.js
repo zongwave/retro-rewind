@@ -145,7 +145,12 @@ const slot_diff_bump_a359 = {
 };
 const state_transition_a370 = {
   name: "state_transition_a370", entryPhys: 0x0a370, spans: [[0x0a370, 0x0a390]],
-  doc: "状态机换态器：A<<2=Y；$29:$2A←TBL-$A390[Y](状态流程序基址)、$2B:$2C←TBL[Y+2](计时表)；JSR 已证 $9F98/$9DE5；LDX $19 RTS(含尾 $A38F)。入口=48 处静态 JSR——本域 b70 span 内 12 处($8D03/$8D17/$8DB7/$8DCB/$8E1D/$8E3B/$8E7B/$8EE1 等)+已证 $9FBF 三连实测 86/80×+$8D91→$A370 实测 1588/501×；TBL state $11-$1B 流程序基址=b70 REC 岛闭环。",
+  doc: "状态机换态器：A<<2=Y；$29:$2A←TBL@$A390[Y]（状态流程序基址）、$2B:$2C←TBL[Y+2]（计时表）；JSR 已证 "
+      + "$9F98/$9DE5；LDX $19 RTS(含尾 $A38F)。入口=52 处静态 JSR（b218 全库扫描勘：旧注 48 低计；旧注"
+      + "列举 $8D03/$8D17/$8DB7/$8DCB/$8E1D/$8E3B/$8E7B/$8EE1 八站复扫全确，其『b70 span 内 12 处』口径"
+      + "不可复现——$8C00-$8FFF 区间实 14 站）+已证 $9FBF 三连实测 86/80×+$8D91→$A370 实测 1588/501×；"
+      + "TBL 11 四字节目字节确（流/计时双向量落 bank2 $827A-$8B1F 区间，state $11-$1B 流程序与 b70 REC "
+      + "岛闭环留观察口径）。b218 勘。",
 };
 
 const init18_snd_timer_8d24 = {
