@@ -286,17 +286,18 @@ const state10_watch24_8feb = {
 };
 const pairrespawn_9004 = {
   name: "pairrespawn_9004", entryPhys: 0x09004, spans: [[0x09004, 0x090a1]],
-  doc: "TBL-$80CA idx66 handler(联携倒计时+表驱动换装)：$43,x 负→$902a 共同尾；非负"
-      + "前置门——($044a,x&$7F)→Y 且 $00bf,Y==$17 则 $43,x=#$5C RTS；否则 JSR 已证 "
-      + "$A026+$c7,x=#$10+$55,x=6+LDA #$1F JSR $C006(→已证 $FC20)；共同尾 dec $55,x"
-      + "≠0→jmp $909d(span 内 JSR 已证 $9DE5/RTS)；到点 $55,x=4、inc $5c,x≥$02 则 "
-      + "$43,x=0 卸任，否则 $0446,x=0、$c7,x=#$11；$044a,x 非负→jmp $909d；负支 &=#"
-      + "$7F 压栈→Y、JSR 已证 $A34C、Y2=$00bf,Y、LDA TBL-$908F,Y2→$0043,Y(伙伴换装"
-      + "态)、$044a,Y=x、$004a,Y&=$DF、$29:$2A=#$1810($0063,x 负→lo=#$F0；$00bf,Y≠$"
-      + "17→hi=#$20)、JSR 已证 $9FD9、$030f,Y+=$80、jmp $909d。TBL-$908F 表基与尾代"
-      + "码 [908f,90a1) 字节重叠=原作者 trick(b70 VEC-8F2B 先例)，索引值域 $12-$1C"
-      + " 实读 [90a1,90ac)，窗注记划账。入口=TBL idx66 表对 raw。$90B1(lda #$1F/jsr "
-      + "$A370/rts)与岛 REC-90B7(prog$90b7/rec$90be，TBL-$A390 state $1F)在窗外，b76。",
+  doc: "TBL-$80CA idx66 handler(联携倒计时+表驱动换装)：$43,x 负→$902a 共同尾；非负前置门—— "
+      + "($044a,x&$7F)→Y 且 $00bf,Y==$17 则 $43,x=#$5C RTS；否则 JSR 已证 $A026+$c7,x=#$10+$55,x=6 "
+      + "+LDA #$1F JSR $C006(→已证 $FC20)；共同尾 dec $55,x≠0→$909d(体 JSR 已证 $9DE5/RTS，BNE 非 JMP)； "
+      + "到点 $55,x=4、inc $5c,x≥$02 则 $43,x=0 卸任(落穿 $909d 尾)，否则 $0446,x=0、$c7,x=#$11； "
+      + "$044a,x 非负→$909d；负支 &=#$7F 回写 $044a,x 压栈→Y、JSR 已证 $A34C、$00bf,Y→Y2 经 $1a 中转+PLA/TAY "
+      + "复原→LDA TBL-$908F,Y2→$0043,Y(伙伴换装态)、$044a,Y=x、$004a,Y&=$DF、$29:$2A=#$1810 "
+      + "($0063,x 负→lo=#$F0；$00bf,Y≠$17→hi=#$20)、JSR 已证 $9FD9、$030f,Y+=$80、jmp $909d。 "
+      + "TBL-$908F 表基与尾代码 [908f,90a1) 字节重叠=原作者 trick(b70 VEC-8F2B 先例)，索引值域 $12-$1C "
+      + "实读 [90a1,90ac)，窗注记划账。入口=TBL idx66 表对 raw(@phys$814E 字确)。 "
+      + "$90B1(lda #$1F/jsr $A370/rts)与岛 REC-90B7(prog$90b7/rec$90be，TBL-$A390 state $1F)在窗外，b76。 "
+      + "带观测 5 带 span 和 7448(l12x 4588/b169_bot 2218 在列)，routine_equiv stage2 覆盖； "
+      + "体逐字节合(含 &=#$7F 回写/$1a 中转/PLA/TAY 复原)。b262 全符。",
 };
 
 /* b76 扩窗：bank4 log$866B-$86B1/$876B-$886C(phys$0866b-0x086b2、
