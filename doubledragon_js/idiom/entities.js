@@ -772,7 +772,9 @@ const stream_advance_tail = {
 // $DFEB：视口界四段双向钳位（记录=[min,max]×2，与 four_way_in_range_test 同布局）：
 //  Y 步进走 ($29),y 四个 16 位 LE 对——$00D0:$00D1 < rec[0:1] 则取 rec 下界覆写、
 //  rec[2:3] < $00D0:$00D1 则取上界覆写；$00D2:$00D3 对 rec[4:5]/rec[6:7] 同型。
-//  $E007 为 $DFCB BCS 的带内跳入点（第 2 段入口），$E000 死字节。
+//  $E007 第 2 段入口=带内跳 $DFF9 BCS（b206 勘：旧注记 $DFCB 有误——$DFCB
+//  实为 BCC $DFEA，出 span 落 $DFEA RTS，不跳本例程）；$E000 死字节
+//  （STA $00D0@$DFFE 第三字节，恒非段首）。
 const stream_clamp_to_bounds = {
   name: "stream_clamp_to_bounds",
   entryPhys: 0x1dfeb,

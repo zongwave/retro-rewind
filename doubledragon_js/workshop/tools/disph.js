@@ -25,8 +25,8 @@ while(pc<HI){
   else if(md==="z")arg="$"+hex(prg[pc+1]);
   else if(md==="X")arg="$"+hex(prg[pc+1])+",X";
   else if(md==="Y")arg="$"+hex(prg[pc+1])+",Y";
-  else if(md==="J")arg="($"+hex(prg[pc+1])+",X)";
-  else if(md==="I")arg="($"+hex(prg[pc+1])+"),Y";
+  else if(md==="J")arg="($"+hex(prg[pc+1])+"),Y";
+  else if(md==="I")arg="($"+hex(prg[pc+1])+",X)";
   else if(md==="a")arg=(mn==="jmpi"?"(":"")+"$"+hex(prg[pc+2])+hex(prg[pc+1])+(mn==="jmpi"?"?":"");
   else if(md==="A")arg="$"+hex(prg[pc+2])+hex(prg[pc+1])+",X";
   else if(md==="B")arg="$"+hex(prg[pc+2])+hex(prg[pc+1])+",Y";

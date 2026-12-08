@@ -140,13 +140,15 @@ const bar_nibbles_loop = {
   spans: [[0x0aaff, 0x0ab04]],
   doc: "$1C--；非 0 → JMP 尾段发字节；归 0 RTS（$AB01 BNE 前跳 $AB04）。",
 };
-// $AB04：取 $1B 低 4 位查 $AC71 发一字节，JSR 已证 rot24_left_by_y 左旋，
-// 尾 JMP $AAFF 回环（rot24 区间不属本例程，故用双 span 绕开）。
+// $AB04：取 $1B 低 4 位查 $AC71 写 $04B1,X，INX；LDY #$04 落穿进已证
+// rot24_left_by_y 区（$AB12，对 $19:$1A:$1B 定旋 4 位）——非 JSR（b206 勘：
+// 旧注『JSR $AB12』系凭空调用点，$AB10 后为直落）；旋尽出环 JMP $AAFF 回环
+// （rot24 区间不属本例程，故用双 span 绕开）。
 const bar_nibbles_tail = {
   name: "bar_nibbles_tail",
   entryPhys: 0x0ab04,
   spans: [[0x0ab04, 0x0ab12], [0x0ab1b, 0x0ab1c]],
-  doc: "$1B 低 4 位查 $AC71 发字节 + JSR $AB12 左旋 24 位 + JMP $AAFF 回环。",
+  doc: "$1B 低 4 位查 $AC71 写 $04B1,X；INX、LDY #$04 落穿 rot24 区定旋 4 位（非 JSR）；尾 JMP $AAFF 回环。",
 };
 // $AB1E：门控段 Y=#$A0（表项 5）：bit2 或 $E6<$28 发射。
 const bar_gate_t23_ya0 = {

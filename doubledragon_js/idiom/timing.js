@@ -28,13 +28,14 @@ const wait_frame_ge2 = {
        "STA $066A（帧计数高水位锁存，首跑证=b152 已验 attract 带 hist 4/2/2）；span 尾贴已证 $EDE9 右界。",
 };
 
-// 忙延时 A（$FE71，360k 次）：NOP / DEX / BNE 自环——X+1 轮 × 约 8 周期。
+// 忙延时 A（$FE71，360k 次）：NOP / DEX / BNE 自环——烧满 X 轮 × 8 周期
+// （DEX 后置检：X=n 恰 n 轮；X=0 环绕 256 轮）。b206 勘：旧注『X+1 轮』不实。
 // 入口前驱（$FE70 区）负责装载 X；本例程只表达"烧 X 轮时间"的形状。
 const delay_x_nop = {
   name: "delay_x_nop",
   entryPhys: 0x1fe71,
   spans: [[0x1fe71, 0x1fe75]],
-  doc: "忙延时：NOP/DEX/BNE 自环，迭代次数=x。",
+  doc: "忙延时：NOP/DEX/BNE 自环，烧满 x 轮（x=0 环绕 256 轮）。",
 };
 
 // 忙延时 B（$EC71，235k 次）：DEX / BNE 自环。b196 勘正：循环=X 次（入口 n→
