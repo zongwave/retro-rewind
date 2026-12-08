@@ -1817,3 +1817,21 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   (0→$EC6C、1/3→$EC7D、2→$ECB7)；nmi_handler 补 JSR $D96D+$F0=0。全符：d0a0。
 - **interrupts 域 16/16 员对拍闭合**；本域勘正累计 12 处，方向反写病灶再次占大头。
 - 下批=attrstream 余员（attr_pair_one/attr_or30_emit/attr_hi_or_dispatch 等）续扫。
+
+## 2026-12-08 b187-b189：attrstream 域 26/26 对拍闭合（remote=c85ec7e）
+- b187(01f05e6) 中段八员勘 3：attr_hi_or_dispatch 三路派发（X&3==2→$8709 发
+  #$80——旧注误记成走 $86B8 尾拍/X≥4→$86E8/X<4→#$02 尾拍，与 flag_bit7_gate
+  同构三岔）；attr_or30_emit 发射字节高 4 位来自 $07CE,y、低 4 位=量化值（旧注
+  方向反）+漏记 $07CE,y&=$F0 写回副作用；attr_hi_emit 补 Y=4x。
+- b188(e0a22c0) 头段六员勘 5：**attr_flush_four 清理落点=[$0738 玩家槽]非入参 x**
+  +X 先归约 X&3+跳过路径亦写 $0720[$0738]；**attr_byte_store/triple_store 寻址
+  =LDA ($00),X 变址间址**（旧注 ($00),y 系 B1 操作码误读——同类寻址误读要扫）；
+  objptr_emit 删幻影"#$02 尾拍"支（$86D0 误植），三岔 (X&3)!=3→$87C3/X==3 表基
+  /X==7 直尾；objptr_lookup_emit 补 X≥4 支+归一化链+尾比对仅设标志。
+- b189(c85ec7e) 尾批五员勘 1：attr_col_emit_cee0 PHA 保 $19/Y 非 A。
+- 域闭合：interrupts 16/16、attrstream 26/26。勘正率≈50%——**未拍域的平均
+  doc 质量远低于已拍域，后续域按"每条 doc 必反汇编对句"处理，不设抽审捷径**。
+- 新病灶类型入账：①寻址模式误读（($00),y vs ($00),X）；②清理/写回索引混用
+  （入参 x vs 玩家槽 $0738）；③PHA 现场对象记错。
+- 下批=entities 相机相对偏移原语族（x_off_minus64/y_off_minus50/clamp_camera_*，
+  b174 可读性地图判定的"为什么"缺量族）。
