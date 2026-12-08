@@ -265,7 +265,8 @@ const bank4_tramp_bec7_8006 = {
   name: "bank4_tramp_bec7_8006",
   entryPhys: 0x10006,
   spans: [[0x10006, 0x10009]],
-  doc: "bank4 跳板 #3：JMP $BEC7（冷路径，五带 6 次）——补齐本 bank $8000 三跳板区。",
+  doc: "bank4 跳板：JMP $BEC7(=prop_anchor_setup_bec7 巨员，冷路径五带 6 次观测)。入口(bank7 固定窗)="
+      + "JSR 恰 2 站 $FC6E/$FC9B(xrefs 字确)。体 3 字节合。b247 全符。",
 };
 
 

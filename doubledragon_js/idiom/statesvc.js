@@ -56,7 +56,9 @@ const state19_stream_8dee = {
 };
 const state17_relay_8e14 = {
   name: "state17_relay_8e14", entryPhys: 0x08e14, spans: [[0x08e14, 0x08e21]],
-  doc: "状态 $17 中继：同族 guard→JSR 已证 $A026→A=#$17 JSR 未证 $A370 RTS。入口=TBL idx54 表对 raw（证据式）。",
+  doc: "状态 $17 中继(idx54=14 8E@phys$8138 字确)：同族 guard→JSR 已证 $A026→A=#$17 JSR 已证 "
+      + "state_transition_a370($A370) RTS@$8E20。——勘：旧注『JSR 未证 $A370』过时(已证 pattern 第十一例)。"
+      + "入口=TBL idx54 表对 raw(证据式)。体逐字节合。b247 勘。",
 };
 const state18_gate_8e32 = {
   name: "state18_gate_8e32", entryPhys: 0x08e32, spans: [[0x08e32, 0x08e45]],
@@ -449,8 +451,8 @@ const partner_load_a22b = {
 
 const slot_reset_motion_8a51 = {
   name: "slot_reset_motion_8a51", entryPhys: 0x08a51, spans: [[0x08a51, 0x08a5d]],
-  doc: "TBL-$80CA idx37 handler(槽运动清零)：X=$19,x 索引 $03cc,x=#$C0、$43,x=#$00；RTS。"
-      + "入口=TBL idx37 表对(表项 $8124=k45，lo=$51/hi=$8a) raw(带冷，沿 b73 惯例)。",
+  doc: "TBL-$80CA idx37 handler(槽运动清零，idx37=51 8A@phys$8114 字确)：X=$19；$03CC,x=#$C0、$43,x=#$00；"
+      + "RTS@$8A5C。入口=TBL idx37 表对 raw(带冷，沿 b73 惯例；槽 phys$8114)。体逐字节合。b247 全符。",
 };
 const slot_service_main_8a5d = {
   name: "slot_service_main_8a5d", entryPhys: 0x08a5d, spans: [[0x08a5d, 0x08b31]],
@@ -548,8 +550,9 @@ const state23_callpair_91c4 = {
 };
 const state24_tailjmp_91fa = {
   name: "state24_tailjmp_91fa", entryPhys: 0x091fa, spans: [[0x091fa, 0x09214]],
-  doc: "TBL-$80CA idx73(k81) handler(装载+尾跳)：guard→JSR 已证 $A026+$0316,x=$0325,x="
-      + "#$05+$4a,x|=$80；A=#$24 JMP 已证 $9FBF(尾跳式)。入口=TBL 表对 raw。",
+  doc: "TBL-$80CA idx73(k81，idx73=FA 91@phys$815C 字确) handler(装载+尾跳)：guard(BMI 跳共享尾)→JSR 已证 "
+      + "$A026+$0316,x=#$05+$0325,x=#$05(同值 STA×2)+$4a,x|=$80；A=#$24 JMP 已证 triple_jsr_9fbf 型尾 "
+      + "$9FBF(尾跳式)。入口=TBL 表对 raw。体逐字节合。b247 全符。",
 };
 const state25_init_921f = {
   name: "state25_init_921f", entryPhys: 0x0921f, spans: [[0x0921f, 0x09240]],

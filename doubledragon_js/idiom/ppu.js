@@ -64,7 +64,8 @@ const ppu_mask_set_08 = {
   name: "ppu_mask_set_08",
   entryPhys: 0x1fd07,
   spans: [[0x1fd07, 0x1fd0d]],
-  doc: "$E8|=$08 后 BNE 汇入 $FCE9 写 $2001（出 span）。",
+  doc: "$E8|=$08(LDA/ORA#$08) 后 BNE(恒取)汇入 $FCE7 写 $2001(出 span)；$FD0D LDA $2002 因恒取 BNE 不可达，"
+      + "span 界恰止 $1FD0D。入口=JSR 5 站 $F084/$F0C3/$F2D0/$F32F/$F41A(xrefs 恰)。体逐字节合。b247 全符。",
 };
 // $FD0D：读 $2002 清锁存，$E7/$E6 双写 $2006，$E9 写 $2000。
 const ppu_addr_prime = {
@@ -261,7 +262,9 @@ const screen_init_boot_f662 = {
   name: "screen_init_boot_f662",
   entryPhys: 0x1f662,
   spans: [[0x1f662, 0x1f675]],
-  doc: "$E9=#$08→$2000+锁存+$2005 双 0——boot 屏初始化。入口=未证宿主 JSR@$EF51F 站点 $EF5B(boot 带实测 1×)。",
+  doc: "LDA $2002(读消锁存)+$E9=#$08→写 $2000+锁存+$2005 双 #$00——boot 屏初始化；RTS@$F674。"
+      + "入口=未证宿主 JSR@$EF5B(JSR 62 F6@phys$1EF5B，xrefs 恰 1 站，boot 带实测 1×；旧注『$EF51F 站点 "
+      + "$EF5B』措辞归一为 phys$1EF5B)。体逐字节合。b247 全符。",
 };
 // $F675：清 $00DC-$00E3。
 const zp_dc_clear_f675 = {

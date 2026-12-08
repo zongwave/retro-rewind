@@ -219,7 +219,9 @@ const skip_tramp_88c2 = {
 };
 const rec_eq4_88c9 = {
   name: "rec_eq4_88c9", entryPhys: 0x188c9, spans: [[0x188c9, 0x188f0]],
-  doc: "JSR 已证 $92D5 同步记录指针→记录 4 字节 ($2B),1..4 与 $d0-$d3 逐字节比对，任一不等跳尾 $88EF RTS；全等→inc $0423+JSR 已证 $8F18。入口=TBL-884D idx2 raw 坐实；四带 0 观测=模式门控（沿 b62/b66 证据式）。",
+  doc: "JSR 已证 $92D5 同步记录指针→Y=1..4 记录 ($2B),Y 与 $D0/$D1/$D2/$D3 逐字节比对，任一不等(BNE)跳尾 "
+      + "$88EF RTS；全等→INC $0423+JSR 已证 script_cmd_dispatch_8f18；RTS@$88EF。入口=TBL-884D idx2 "
+      + "raw 坐实(C9 88@phys$18851 字确)；四带 0 观测=模式门控(沿 b62/b66 证据式)。体逐字节合。b247 全符。",
 };
 const cmp_pair_8945 = {
   name: "cmp_pair_8945", entryPhys: 0x18945, spans: [[0x18945, 0x18958]],

@@ -3028,7 +3028,10 @@ const timer_flip_toggle_aab5 = {
   name: "timer_flip_toggle_aab5",
   entryPhys: 0x12ab5,
   spans: [[0x12ab5, 0x12abf]],
-  doc: "翻转切换：$65,x ^= #$80(朝向翻转)；INC $0466,x；RTS。入口=$AA9A 段相异径($AAA4 BMI/$AAA9 BPL)界内跳入；冷段。",
+  doc: "翻转切换：$65,x ^= #$80(LDA/EOR#$80/STA)；INC $0466,x；RTS@$AABE。入口=界内跳入恰一——"
+      + "$AAA4 BNE(30 0F，bmi@12aa4 字确)→$AAB5；旧注『$AAA4 BMI/$AAA9 BPL』双径系勘：$AAA9 实为 "
+      + "NOP(前导 LDA $046C,X 吞 1 字节)，BPL@$AAA2 跳向前 $AAAD 非跳入，$AA9D BMI 落穿 $AA9F 非跳入。"
+      + "冷段。——b247 勘(支向/支别类第二例)。体逐字节合。",
 };
 const timer_stage3_aabf = {
   name: "timer_stage3_aabf",
@@ -3116,7 +3119,8 @@ const pair_tramp_ad90 = {
   name: "pair_tramp_ad90",
   entryPhys: 0x12d90,
   spans: [[0x12d90, 0x12d93]],
-  doc: "三字节跳板：JMP 已证 pair_deactivate_ae6f。入口=pair_state2_acf2 阶段≥2($ACFB)。",
+  doc: "三字节跳板：JMP 已证 pair_deactivate_ae6f(4C 6F AE 字确)。入口=pair_state2_acf2 阶段≥2($ACFB 相) "
+      + "带内 b244 已见($AD90/$ADDA 双跳板之一)。体 3 字节合。b247 全符。",
 };
 const pair_dist_gate_ad93 = {
   name: "pair_dist_gate_ad93",
@@ -3370,10 +3374,11 @@ const pair_relay_b432 = {
   name: "pair_relay_b432",
   entryPhys: 0x13432,
   spans: [[0x13432, 0x1344c]],
-  doc: "配对行为中继(入口=已证 pair_behav_init_ab16 内 JSR $B432——51/52 批 "
-      + "'JSR $B432 未证'由此闭合；两带带内全冷=静态调用点证据式)：Y=$0456,x 伙伴槽；"
-      + "$0359,Y==$035B,x→$03A9/$03AA=($00AD/$00B6),Y、JMP 尾 pair_relay_tail_b478；"
-      + "否则落穿 pair_relay_alt_b44c。",
+  doc: "配对行为中继(入口=pair_behav_init_ab16 体内条件径 JSR $B432@phys$12B37($12B32 BNE 可跳过)静态扫恰 1 站，尾 RTS 落穿 "
+      + "pair_stage_loader_ab3a($12B3A，b229 双证)——51/52 批 'JSR $B432 "
+      + "未证'由此闭合；两带带内全冷=静态调用点证据式)：Y=$0456,X 伙伴槽；$0359,Y==$035B,X(BNE 不等→备径)；"
+      + "等→$03A9=($00AD),Y、$03AA=($00B6),Y、JMP 尾 pair_relay_tail_b478；否则落穿 pair_relay_alt_b44c。"
+      + "体逐字节合。b247 全符。",
 };
 const pair_relay_alt_b44c = {
   name: "pair_relay_alt_b44c",
