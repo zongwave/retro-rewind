@@ -146,7 +146,7 @@ const player_stream_fetch = {
   name: "player_stream_fetch",
   entryPhys: 0x14263,
   spans: [[0x14263, 0x1426e]],
-  doc: "按 ($00),y 流字节值域三路分派（<$40/$40..$BF/>=$C0→$8317 向量表）。",
+  doc: "按 ($00,X) 变址间址流字节值域三路分派（<$40/$40..$BF/>=$C0→$8317 向量表；b203 勘寻址，旧注 ($00),y 失实）。",
 };
 
 // —— $B35A-$B4D0 判定/装载族（phys$0b 固定 bank，proximity_hit_detect 同乡）——
@@ -848,7 +848,7 @@ const x_off_minus64_vs_camera = {
   name: "x_off_minus64_vs_camera",
   entryPhys: 0x1da69,
   spans: [[0x1da69, 0x1da87]],
-  doc: "$29:$2A=$D0:$D1−$40（adc $C0 带进位=16 位减 $40）；$29:$2A−$0077,y:$0080,y 为负→JSR $DB02，非负 bpl→$DA87 装载件。",
+  doc: "$29:$2A=$D0:$D1+$00C0（adc #$C0/adc #$00 高字节仅带进位=16 位加 $C0，旧注「16 位减 $40」不成立，b203 勘；名字沿袭不改）；$29:$2A−$0077,y:$0080,y 为负→JSR $DB02，非负 bpl→$DA87 装载件。",
 };
 const emit_d0_via_29 = {
   name: "emit_d0_via_29",
@@ -1308,7 +1308,7 @@ const slot_flag_reset_85ab = {
   name: "slot_flag_reset_85ab",
   entryPhys: 0x105ab,
   spans: [[0x105ab, 0x105cd]],
-  doc: "$3C,x 零且 $4A,x&8：清 bit3+JSR $85D3+$0361,x←$23（==3 再 JSR $8AAC）RTS；否则出 span $85D2。",
+  doc: "$3C,x&$03==0（低两位零，b203 勘旧注「零」）且 $4A,x&8：清 bit3+JSR $85D3+$0361,x←$23（==3 再 JSR $8AAC）RTS；否则出 span $85D2。",
 };
 // $E7A2：清屏内务三连。读 $BFFF 应答 MMC3 IRQ（PHA 丢弃）；JSR $D83E 清
 // OAM 影子；$04A7←#$FC、$0B/$0D=0；一趟收集存活槽（$3C,x 负且 $4A,x&$10
@@ -1702,7 +1702,7 @@ const cam_dist_gate_a597 = {
   name: "cam_dist_gate_a597",
   entryPhys: 0x12597,
   spans: [[0x12596, 0x125ee]],
-  doc: "相机距门：($D0:$D1)+#$8080−($79/$82,x)→$29:$2A，JSR $B260 已证；再校 $19 偏移出 C；$A596 前置 RTS 汇含于 span。",
+  doc: "相机距门：($D0:$D1)+#$0080−($79,x/$82,x)→$29:$2A（b203 勘旧注「#$8080」——高字节 adc #$00 仅带进位），JSR $B260 已证；再减 $19:$00 出 C（有借位 C=1）；$A596 前置 RTS 汇含于 span。",
 };
 // $A5EE：槽/配对状态分类器——按 $6C,x/$0456,x/$035B,x/$0361,y/$036B,x/$0043,y/
 // $0458/x/$047A,x/JSR $B36A/$B38F/$B54A/$B697/$B6CC/$B506(出 span) 梯级判定，
