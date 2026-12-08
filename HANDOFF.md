@@ -1898,3 +1898,12 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 全符：slot_sign_pack/cmd_scaled_pair_emit/cam_view_bounds_clamp_dd8d（块4 无条件覆写
   怪癖实证）。pair_center_dispatch_a278 仅结构级，全 span 逐句挂欠账。
 - 未拍榜余 ~667/919。本会话累计 b191-b198 八批 50 员次、勘 26 处。
+
+## 2026-12-08 b198-b199：（remote 见下）
+- b198(d2d1e59) 勘 2：timer_clear_if_flag34_8 门=bit3(#$08) 非 bit5（掩码值读错第二现）；
+  cam_x_base_gate_c160 #$F8 单字节掩非双字节、非零=落穿续跑。全符：slot_sign_pack/
+  cmd_scaled_pair_emit/cam_view_bounds_clamp_dd8d。
+- b199(空提交留痕) 十员全符零勘正：a278 全 span 欠账闭合；far_dispatch_8825 压栈对
+  $4888=far RTS 窗口回跳（落物理 $C888），旧注语义链转写核实不改。
+  全符率升高=未拍榜头部渐近"已审质量区"，后续批可加大到 8-10 员提速。
+- 未拍榜余 ~666/919。本会话累计 b191-b199 九批 67 员次、勘 28 处。
