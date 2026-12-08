@@ -3,6 +3,8 @@ import init, { SabotageWasm } from "./pkg/sabotage_wasm.js";
 const CPU_HZ = 1023000;
 const MAX_FRAME_MS = 100;
 const MAX_LAG_CYCLES = 120000;
+const AUDIO_HZ = 48000;
+const AUDIO_LEAD = 0.05;
 
 const KEYLOOP = 0x4044;
 const W = 280;
@@ -28,6 +30,84 @@ let startRequested = false;
 let clockCycles = 0;
 let lastTs = 0;
 const keys = new Set();
+
+/* The Apple II speaker is a 1-bit latch toggled by $C030. The WASM backend
+ * records cycle-stamped toggles; turn them into PCM and schedule them against
+ * the same 1.023 MHz clock. Audio starts on the first user gesture. */
+let audio = null;
+function initAudio() {
+  if (audio) {
+    if (audio.ctx.state === "suspended") audio.ctx.resume();
+    return;
+  }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  let ctx;
+  try {
+    ctx = new AC();
+  } catch (_) {
+    return;
+  }
+  const gain = ctx.createGain();
+  gain.gain.value = 0.18;
+  const hp = ctx.createBiquadFilter();
+  hp.type = "highpass";
+  hp.frequency.value = 30;
+  gain.connect(hp).connect(ctx.destination);
+  audio = { ctx, gain, nextCycle: null, nextTime: 0, state: 0, muted: false };
+  if (ctx.state === "suspended") ctx.resume();
+}
+function resetAudioClock() {
+  if (!game) return;
+  game.clear_spkr_toggles();
+  if (audio) {
+    audio.nextCycle = game.cycles();
+    audio.nextTime = audio.ctx.currentTime + AUDIO_LEAD;
+    audio.state = 0;
+  }
+}
+function pumpAudio() {
+  if (!game) return;
+  const n = game.spkr_toggle_count();
+  if (!audio) {
+    if (n) game.clear_spkr_toggles();
+    return;
+  }
+  const endCycle = game.cycles();
+  if (audio.nextCycle === null) {
+    audio.nextCycle = endCycle;
+    audio.nextTime = audio.ctx.currentTime + AUDIO_LEAD;
+  }
+  const startCycle = audio.nextCycle;
+  if (endCycle <= startCycle) {
+    game.clear_spkr_toggles();
+    return;
+  }
+  const dur = (endCycle - startCycle) / CPU_HZ;
+  const samples = Math.max(1, Math.round(dur * AUDIO_HZ));
+  const buf = audio.ctx.createBuffer(1, samples, AUDIO_HZ);
+  const data = buf.getChannelData(0);
+  let ti = 0;
+  let state = audio.state;
+  const span = endCycle - startCycle;
+  for (let i = 0; i < samples; i++) {
+    const cyc = startCycle + ((i + 0.5) / samples) * span;
+    while (ti < n && game.spkr_toggle_at(ti) <= cyc) {
+      state ^= 1;
+      ti++;
+    }
+    data[i] = state ? 0.18 : -0.18;
+  }
+  audio.state = state;
+  game.clear_spkr_toggles();
+  const src = audio.ctx.createBufferSource();
+  src.buffer = buf;
+  src.connect(audio.gain);
+  const t = Math.max(audio.nextTime, audio.ctx.currentTime + 0.01);
+  src.start(t);
+  audio.nextTime = t + dur;
+  audio.nextCycle = endCycle;
+}
 
 function loadHighScore() {
   try {
@@ -61,6 +141,8 @@ function render() {
 function newGame() {
   if (game) game.free();
   game = romBytes ? new SabotageWasm(romBytes) : SabotageWasm.semantic();
+  game.set_capture_spkr(true);
+  resetAudioClock();
   const pc = game.boot_to_title(loadHighScore());
   waiting = pc === KEYLOOP;
   paddle = 0.5;
@@ -94,7 +176,9 @@ async function frame(ts) {
       game.key_up();
       waiting = false;
       clockCycles = game.cycles();
+      resetAudioClock();
     }
+    pumpAudio();
     render();
     requestAnimationFrame(frame);
     return;
@@ -118,6 +202,7 @@ async function frame(ts) {
       break;
     }
   }
+  pumpAudio();
   render();
   requestAnimationFrame(frame);
 }
@@ -138,12 +223,17 @@ fileEl.addEventListener("change", async () => {
 });
 
 window.addEventListener("keydown", (e) => {
+  initAudio();
   const k = e.key.toLowerCase();
   if (k === " " || k === "arrowleft" || k === "arrowright" || k === "d" || k === "f") {
     e.preventDefault();
   }
   keys.add(k);
   if (k === " ") fire = true;
+  if (k === "m" && audio) {
+    audio.muted = !audio.muted;
+    audio.gain.gain.value = audio.muted ? 0 : 0.18;
+  }
   if (k === "r") {
     if (game) newGame();
     return;
@@ -161,6 +251,7 @@ window.addEventListener("blur", () => {
   keys.clear();
   fire = false;
 });
+window.addEventListener("pointerdown", initAudio);
 
 (async () => {
   if (!wasm) wasm = await init();

@@ -78,6 +78,7 @@ ROM 是用户自备的 14,080 字节合并镜像（`file[0x000..0x300] → $1D00
 | `F` / `→` | 炮口右转 |
 | `Space` | 开火 |
 | `R` | 重新开始 |
+| `M` | 静音/取消静音（WASM demo） |
 | `Esc` | 退出 |
 
 标题页/游戏结束页按任意键开始。主循环按 Apple II 1.023 MHz 时钟推进，而不是锁 60 Hz：
@@ -87,7 +88,7 @@ ROM 是用户自备的 14,080 字节合并镜像（`file[0x000..0x300] → $1D00
 恢复只向原版 `$42E6/$42E7` 注入 BCD 值，不改计分逻辑；两条后端共用同一份最高分文件。
 
 当前 native 端已实现视频、键盘/paddle 输入、原机时钟节拍和最高分持久化；
-音频输出尚未接入（`apple2-core::audio` 的 PCM 合成已就绪，缺 native 音频设备层）。
+WASM demo 已接入扬声器音频（见下文），native 端音频设备层（cpal/ALSA）尚未接入。
 
 ## 零 ROM 语义后端
 
@@ -193,12 +194,16 @@ python3 -m http.server 8765 --directory web
 “选择自备 ROM”入口，选中 14,080 字节镜像后切换到 ROM 归档后端；ROM 只在本地浏览器
 内读取，不上传、不入库。两条后端共用 canvas 渲染、键盘输入和最高分 `localStorage`。
 
+音频同样来自核心：`$C030` 的每次翻转都带周期戳记录在总线里，`main.js` 按同一
+1.023 MHz 时钟把这些翻转合成为 48 kHz PCM，并用 `AudioContext` 提前 50 ms 调度，
+因此音高/节奏跟着原机周期走，而不是跟着浏览器帧率走。首次按键或点击时初始化音频，
+`M` 键静音。
+
 `web/pkg/` 是生成物，已在 `.gitignore` 中排除。
 
 ## 后续
 
 - native 音频输出（cpal/ALSA），复用 `apple2-core::audio` 的周期戳 toggle 流。
-- 把 `rust/web` 的音频/最高分逻辑补齐到与 `sabotage_js` 页面同等体验。
 - 扩展零 ROM 后端的输入带覆盖（完整 20,000 帧 fuzz、更多关卡/分支）。
 - 以 `apple2-core` + `apple2-native` 为基座接入其它 Apple II 游戏，只新增适配层；
   语义后端生成器可直接复用其 JS 编译产物。
