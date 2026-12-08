@@ -2582,3 +2582,14 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   state5d_arm_9896；state5e_relay_98c0；state67_relay_99c3；state68_init_99eb。
 - 教训：JSR 后寄存器可能被毁而例程 LDX $19 重取——凡 doc 写 `$xx,x` 而体内有 LDX $19，reload 点位必注。
 - 未拍榜余 16/919（巨员 4+大件 3+普通 9 上下）。
+## 2026-12-08 b261：未拍榜九员对拍·TBL-$80CA 后段 handler 族（勘 1/全符 8；未拍榜余 7/919）
+- 勘 1：state77_init_9b9b——尾跳站=$9BEA，旧注误挂 REC-9BED 岛首 $9BEB（JMP 目标字节实读）；
+  另实化：本员 guard 后无 JSR $A026（族内唯一）、16 位 ($023C−$00f5) SEC SBC 形制。
+- 全符 8：state76_relay_9b6b；state78_arm_9bf2；state79_pos_9c20（Y0 对=A3 B5 与代码字节重叠 quirk 注记）；
+  state7a_relay_9c7f（负支两支分向补注）；state7b_relay_9cec；state7e_pursuit_9d46（首位 SBC 无 SEC、
+  C 沿 guard BMI 未变恒 1 的字节等效 quirk 注记）；state79_7c_noop_9d9b；state78_79_init_9d9c
+  （doc 归属勘正为 idx125/k133=state $85 别名态，名字段系 b82 历史旧名不动——铁令只改 doc）。
+- TBL-$80CA 九 idx 表对 @phys$81AC-$81C8 全字确（九 doc 各挂@phys 字确戳）。
+- 教训：`JMP 已证 $9FBF` 类注记必须核对**落站字节**而非就近挂 REC 岛首——$9BEB/$9BEA 型一字差第二现
+  （与『落穿幻影』家族同根：跳站归属须实读）。
+- 未拍榜余 7/919（巨员 4：bec7/adcd/9004/acf2 + 大件 3：ac0a/a7a7/9770）。
