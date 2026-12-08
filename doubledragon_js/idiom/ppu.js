@@ -269,7 +269,11 @@ const vram_string_paint_f69b = {
   name: "vram_string_paint_f69b",
   entryPhys: 0x1f69b,
   spans: [[0x1f69b, 0x1f6d5]],
-  doc: "VRAM 字符串画笔：$F710 表→$29:$2A，地址对写 $2006，ASCII 经 $F6D5 转 tile 写 $2007，$01 转义/$00 终止。",
+  doc: "VRAM 字符串画笔：A*2→$F710,X 词表→$29:$2A；JSR 已证 screen_bit2_clear_e798($E798)——勘：头 JSR 已证来源"
+      + "漏记；Y=0：每轮地址对写 $2006 前伴 $2002 读（b223 PPU 伴读 pattern 合），地址对 (($29),Y+1/($29),Y) "
+      + "写 $2006；正文逐字节 JSR char_tile_convert_f6d5($F6D5) 转 tile 写 $2007；$01 转义 INY+JMP $F6AC（按当前 "
+      + "Y 重取地址对）；$00 终止；$F6BD 正文环热。勘：入口 xrefs 恰 6 站 $EF53/$F07E/$F0BD/$F2CA/$F314/$F402"
+      + "（旧注『$F402/$F314 未证宿主+$EF53』三站低计）。b231 勘。",
 };
 // $F6D5：ASCII→CHR：空格→0 '!'→$FA ','→$F7 '.'→$F6 '%'→$4A
 //   '0'-'9'→+$BA 'A'-'Z'→+$8F 其余透传。入口=带内 JSR $F6CB。

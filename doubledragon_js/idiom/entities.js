@@ -403,8 +403,9 @@ const substream_word_call_b10f = {
   name: "substream_word_call_b10f",
   entryPhys: 0x0b10f,
   spans: [[0x0b10f, 0x0b139]],
-  doc: "暂 $29:$2A；偏移=$bf,$12×2+2；读流字对→$29:$2A（切子流），JSR $AE66 派发后 PLA 恢复；"
-      + "adv=($29)[+1]→尾。入口=表直入(计算派发)。",
+  doc: "子流字调用：暂 $29:$2A；偏移=$bf,$12×2+2；读流字对→$29:$2A（切子流），JSR 已证 attr_vector_jmpi($AE66) "
+      + "派发，PLA 双恢复暂存对；adv=($29),1→尾接已证 stream_advance_tail_b139（span 止 $B139 让位，旧注『→尾』"
+      + "今具名）。入口=表直入(计算派发)。体逐字节合。b231 全符。",
 };
 const stream_advance_tail_b139 = {
   name: "stream_advance_tail_b139",
@@ -1648,11 +1649,12 @@ const obj_dist_arbitrate_8a2d = {
   name: "obj_dist_arbitrate_8a2d",
   entryPhys: 0x10a2d,
   spans: [[0x10a2d, 0x10aab]],
-  doc: "对象距离仲裁：$0381,x 非负→RTS 早退(界内尾 bpl $10aab)；$22=$0359,x；$0381,x&"
-      + "$7f==$19 → $77,x<$28?#$18:#$19；==$10 → $80,x!=0?#$10:($77,x<$d8?#$11:#$10)；"
-      + "$0359,x=A；JSR 未证 $869F+$871F，BCS∧$19==$2 → $22 回写 $0359,x RTS；JSR 已证 "
-      + "$85D3；$03a9:$03aa=$29:$2a、$03ad=$23、$03ab:$03ac=$29:$2a−$2b:$2c，BPL→RTS；"
-      + "$0381,x=0、$0361,x=$03ad；RTS。入口=计算派发(热 2451×2，静态无 JSR 注记)。",
+  doc: "对象距离仲裁：$0381,x 负→RTS 早退(界内尾 bpl $10aab)；$22=$0359,x；$0381,x&$7f==$19 → "
+      + "$77,x<$28?#$18:#$19；==$10 → $80,x!=0?#$10:($77,x<$d8?#$11:#$10)；$0359,x=A；JSR 已证 "
+      + "slot_record_ptrs($869F)+script_record_resolve_871f($871F)（勘：旧注『未证』过时，两员早已具名）；"
+      + "BCS∧$19==$02 → $22 回写 $0359,x RTS；JSR $85D3；$03a9:$03aa=$29:$2a、$03ad=$23、"
+      + "$03ab:$03ac=$29:$2a−$2b:$2c，BPL→回写 RTS；负腿 $0381,x=0、$0361,x=$03ad；RTS。入口=计算派发"
+      + "(热 2451×2)＋勘：『静态无 JSR 注记』不实——xrefs 恰 1 站 JSR@$823B∈script_cmd_8236。b231 勘。",
 };
 const obj_anim_table_scan_8aac = {
   name: "obj_anim_table_scan_8aac",
@@ -1787,7 +1789,12 @@ const obj_pair_probe_a41c = {
   name: "obj_pair_probe_a41c",
   entryPhys: 0x1241c,
   spans: [[0x1241c, 0x12463]],
-  doc: "配对门探针：$0390∈{0,1} 放行，否则记录 $004A,y 对 #$C0 命中判；INC $038F 满 #$30 复位双计数；含内部尾 $A45F。",
+  doc: "配对门探针：$0390 三分支——==0：$A43F 验 $0460,x&#$C0，==0→尾 $A45F(INC $0390 RTS)，非0→INC $0390 "
+      + "落计数腿；==1：$0453==$03 径入计数腿，否则 LDY $0456,x 验记录 $004A,y&#$C0==#$C0，非命中→尾 "
+      + "$A45F，命中→TYA EOR#$01 TAY（翻转 Y 低位）亦落 $A45F；>1：BNE 径入计数腿——勘：旧注『$0390∈{0,1}"
+      + "放行，否则 $004A,y 对 #$C0』两支搅混，实两腿验的对象的与去向各别（==0 腿验 $0460,x==0 即走尾、"
+      + "==1 腿验 $004A,y==$C0 命中才走尾）。计数腿 $A449：头 LDY $0456,x 死装载（Y 无消费照录）；INC $038F "
+      + "满 #$30→复位 $0390/$038F 清零，未满→$A462 RTS；含内部尾 $A45F。b231 勘。",
 };
 // $A463：$6A,x 负 → $03A1,x=0 且 JMP $A540（同 span 分类器内）；否则 RTS。
 const obj_flag_tramp_a463 = {
@@ -1987,7 +1994,8 @@ const stream_fetch_bcc_gate_839d = {
   name: "stream_fetch_bcc_gate_839d",
   entryPhys: 0x1439d,
   spans: [[0x1439d, 0x143a1]],
-  doc: "JMPI 桩 idx04：LDA ($00),y 后 BCC $83A6（C 清则跳过 $83A1 的取数段）。",
+  doc: "JMPI 桩 idx04（低表 $832C 项4=9d 字确，项 0..7=68 6d 75 79 9d a1 b4 bb）：LDA ($00),y 后 BCC $83A6"
+      + "（C 清则跳过 $83A1 的取数段直落写入段；C 置落入 $83A1 入口）。逐字节合。b231 全符。",
 };
 // $83A1（idx05）：流字节累加进 $0764,x，置 $0728,x bit3，INY CLC RTS。
 const pos_add764_flag8_83a1 = {
@@ -2543,7 +2551,13 @@ const script_state_switch_8318 = {
   name: "script_state_switch_8318",
   entryPhys: 0x10318,
   spans: [[0x10318, 0x10395]],
-  doc: "状态切换机：$0422==5&&$0359,x==$A&&$3C,x&1&&$D1>=2 才细判；$0361,x&7F==5→$8395；&2→$8368；==3→JSR $8AAC+JMP $835C，否则 $8350 值分发(#7→$8399/#6→$839F/#1→$837E)；$835C 按 $4A,x&$40/$43,x∈{6A,6B} 轮换写 #$12/#$65/#$6A/#$6B/#$27/#$19；尾 $29→$AD,x/$2A→$B6,x+RTS。入口=冷槽+BNE。",
+  doc: "状态切换机：$0422==5∧$0359,x==$0A∧$3C,x&1 且 $D1≥2 才细判——勘：$D1<2 腿 BCC@$8330→$839F（与 #6 支共腿）"
+      + "非落细判 $8332；细判 $0361,x&7F==5→$8395；$3C,x&2→$8368；$0361,x&7F==3→JSR "
+      + "obj_anim_table_scan_8aac($8AAC)+JMP $835C；否则 $8350 值分发(#7→$8399/#6→$839F/#1→$8382——勘：旧注"
+      + "『#1→$837E』一字之误，$8382 段 LDA#$27 写 $43,x；余值落穿 $835C)；$835C：$4A,x&$40 置→#$19 否则 #$12 "
+      + "STA $43,x，各值段写后 BNE 恒走 $838C（值皆非零）；$8368：$43,x&7F==$6A→#$6B、==$6B→#$65、余→#$6A；"
+      + "尾 $29→$AD,x/$2A→$B6,x+RTS。入口=分支 BMI@$10306/BCC@$10315（双分支入口，前批已证 script 族两员体内）"
+      + "——勘：旧注『冷槽+BNE』不准，xrefs 无 JSR/JMP。b231 勘。",
 };
 const script_tail_jsr89b3_8395 = {
   name: "script_tail_jsr89b3_8395",
@@ -2756,7 +2770,8 @@ const copy794_74c_flagbit7_83cd = {
   name: "copy794_74c_flagbit7_83cd",
   entryPhys: 0x143cd,
   spans: [[0x143cd, 0x143d6]],
-  doc: "$074C,x←$0794,x；SEC BCS 恒走 $83DF 共享 set-bit7 尾（不经 $83D6 入口）。冷槽。",
+  doc: "$074C,x←$0794,x；SEC BCS 恒走 $83DF 共享 set-bit7 尾（不经 $83D6 入口）——SEC-BCS 恒走族正面例"
+      + "（b226 pattern）。冷槽。字节合。b231 全符。",
 };
 const slot_flag_set10_83d6 = {
   name: "slot_flag_set10_83d6",
@@ -2873,7 +2888,9 @@ const behave_timer_dispatch_aa18 = {
   name: "behave_timer_dispatch_aa18",
   entryPhys: 0x12a18,
   spans: [[0x12a18, 0x12a2f]],
-  doc: "主行为向量1 计时派发(fz20k 查表入 343)：$4C,x 负 RTS；($0466,x)*2 查 $AA2F 阶段表(出 span 5 向量) JMPI 入计时阶段机。",
+  doc: "主行为向量1 计时派发(fz20k 查表入 343)：$4C,x 负 RTS；($0466,x)*2 查 $AA2F 阶段表(出 span 5 向量字 "
+      + "39aa/53aa/83aa/bfaa/faaa 字确) JMPI($0029)@phys$12A2C（本员体内指令，与 b228 主表 TBL-1297B 同构先例）"
+      + "入计时阶段机。xrefs 静态空。体逐字节合。b231 全符。",
 };
 const timer_stage0_aa39 = {
   name: "timer_stage0_aa39",
@@ -3258,10 +3275,9 @@ const cooldown_reload_b506 = {
   name: "cooldown_reload_b506",
   entryPhys: 0x13506,
   spans: [[0x13506, 0x13538]],
-  doc: "冷却再装填(入口=已证 slot_classifier_a5ee 内 JSR $B506，fz 82/lg 50)："
-      + "$0464,x==$FF→清零 CLC(该行为不冷却)；$19=表 $B538[$C1,x]==0→清零 CLC；"
-      + "$0435==0 直取/==1 减 1/否则减 3；$19 归零或负→清零 CLC，否则 $0464,x=$19 "
-      + "SEC(SEC=冷却生效)。",
+  doc: "冷却再装填(入口新证 JSR@$A6A7∈slot_classifier_a5ee 恰 1 站字确，旧注方向宜正书，fz 82/lg 50)："
+      + "$0464,x==$FF→清零 CLC(该行为不冷却)；$19=表 $B538[$C1,x]==0→清零 CLC；$0435==0 直取/==1 减 1/否则 "
+      + "减 3（DEC×3 拆两段）；$19 归零或负→清零 CLC，否则 $0464,x=$19 SEC(SEC=冷却生效)。体逐字节合。b231 全符。",
 };
 const type4_offset_gate_8560 = {
   name: "type4_offset_gate_8560",
@@ -3563,7 +3579,11 @@ const box_contains_97eb = {
   name: "box_contains_97eb",
   entryPhys: 0x197eb,
   spans: [[0x197eb, 0x19845]],
-  doc: "判定盒：($2b),7==$ad,x 且 ($2b),8==$b6,x，$77,x/$80,x、$80,x+$81,x、$92,x+$93,x 三轴区间夹逼($2b),1..6 全过→($36,x&8)?jsr $9851:$982F；$982F：($36,x&8) 置→$9841；($2b),0&3≠3 且 $e2,x&Table9845,Y≠0→$9841 jsr $9851 CS；否则 $9825 jsr $9849 CC RTS。中段 $9825/$9829/$982F。入口=带内 jsr $96ac/$96e5/$9720(grab_pair_service)+jsr $9769(slot_param_ptr_load) 静态站。",
+  doc: "判定盒：($2b),7==$ad,x 且 ($2b),8==$b6,x 双验；$77:$80 对 ($2b),1..4 双向夹逼、$92,x 对 ($2b),5..6 单字节 "
+      + "夹逼，各腿失败→$9825 jsr $9849 CC RTS；全过→$9829：$36,x&8 置→$9841 jsr $9851；清→$982F："
+      + "($2b),0&3==3→$9841；≠3→$e2,x&表 $9845,Y（Y=该低2位，表字确）≠0→$9841、==0→$9825。中段 "
+      + "$9825/$9829/$982F。入口=带内 jsr $96ac/$96e5/$9720∈grab_pair_service_9683＋jsr $9769∈"
+      + "slot_param_ptr_load，xrefs 恰 4 站字确。体逐字节合。b231 全符。",
 };
 const hit_flag_clear_cc_9849 = {
   name: "hit_flag_clear_cc_9849",
