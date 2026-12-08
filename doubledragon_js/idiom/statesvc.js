@@ -365,12 +365,14 @@ const state8_watch39_8a06 = {
 const partner_load_a22b = {
   name: "partner_load_a22b", entryPhys: 0x0a22b, spans: [[0x0a22b, 0x0a289]],
   doc: "伙伴换装装载器(TBL-$A28A 宿主)：$044a,x bit7 清→RTS；&$7F→Y 取伙伴 $00bf,Y 为 "
-      + "索引读 TBL-$A28A,Y，==0→RTS；$044a,x 清符号→Y(伙伴槽)；$43,x&$7F≠$58 则 JSR 已证 "
-      + "$A34C(记录复制对)；$0446,x=0；$004a,Y&=$DF；挂流 $29:$2A=#$1010($0063,x 负→lo="
-      + "#$F0)；JSR 已证 $9FD9；$030f,Y+=$80；伙伴 $0043,Y=#$1A，其 $00bf,Y≥$12 则改 #$6C；"
-      + "落穿已证 rts_tail_a289。入口=静态 JSR 站点 $87C6/$880A/$8906/$8973/$89AD 五处"
-      + "(宿主 b74/b76/本批 span)双带实测 28+10×(全走 $a22e bpl 早退支，负支深冷)；"
-      + "$883F 站点 0×(宿主 pose7scale_c 带冷)。",
+      + "索引读 TBL-$A28A,Y，==0→RTS；$044a,x 就地清符号→Y(伙伴槽)；$43,x&$7F≠$58 则 JSR 已证 "
+      + "$A34C(记录复制对)；$0446,x=0；$004a,Y&=$DF；挂流 $29:#$10+$2a:#$10（=$1010；绝对 "
+      + "$0063,x 负→$29=#$F0 即 $10F0）；JSR 已证 $9FD9；$030f,Y+=$80；伙伴 $0043,Y=#$1A，其 "
+      + "$00bf,Y≥$12 则改 #$6C；落穿已证 rts_tail_a289。入口=全 PRG 字节扫 20 2b a2 恰 13 站："
+      + "$87C6/$880A/$883F/$8874/$88A4/$8906/$8939/$8973/$89AD/$89E7/$96E6/$97D2/$A334（b209 勘："
+      + "旧注只列 5 站）——$8939 落在已证 pose7_timer_8932 span 内、$A334 落在已证 "
+      + "obj_gate_cond_a329 span 内。双带实测 28+10× 全走 $a22e bpl 早退支（负支深冷）；其余 "
+      + "站点静态存在，逐站带内观测未登记=Uncertainty。",
 };
 
 /* b78 扩窗：bank4 log$8A51-$8C74(phys$08a51-0x08c74) TBL-$80CA idx37-44
@@ -533,25 +535,40 @@ const state4f_timer_9385 = {
 };
 const state50_handoff_9423 = {
   name: "state50_handoff_9423", entryPhys: 0x09423, spans: [[0x09423, 0x094a0]],
-  doc: "TBL-$80CA idx80(k88=state $50) handler(连体交接 $1E)：guard→JSR 已证 $A026；Y=$044a,x&"
-      + "$7F、A=#NN JSR 已证 $9FC9；读 $03e7,Y/$044a,x、JSR 已证 $A338/$A34C/$9FD9 族；"
-      + "门 $5c,x==3∧$55,x==3 → 伙伴交接 $0043,Y=#$1E、$004A,Y&=$DD、朝向 $030f,Y=$40/"
-      + "$c0 按 $63,x 符号；A=#state JSR 已证 $A370；尾 JSR 已证 $9DE5；RTS。岛 [94a0,"
-      + "94a7)=REC-94A0(TBL-A390 state $28 prog$94a0/rec$94a4)。入口=TBL 表对 raw。",
+  doc: "TBL-$80CA idx80(k88=state $50) handler(连体交接 $1E)：guard $43,x 负→跳 $943e；过路 JSR 已证 "
+      + "$A026、Y=$044a,x&$7F 配 A=#$0c JSR 已证 $9FC9、Y=TBL-$9383,x（换目标槽但 X 不换）配 "
+      + "A=#$05 JSR 已证 $A338；$943e A=#$28 JSR 已证 $A370（门前后共过一路）；门 $5c,x==3∧"
+      + "$55,x==3（任一失败直落 $949c）→ $044a,x 就地 &=$7f 清符号→TAY、JSR 已证 $A34C（记录"
+      + "复制对）、六对坐标交接：$77/$80/$92/$9b,x→$0077/$0080/$0092/$009b,Y 与 $ad,x+#$28→"
+      + "$00ad,Y、$b6,x+进位→$00b6,Y（CLC/ADC 一对=16 位加 #$0028）；再 $0043,Y=#$1e、"
+      + "$004a,Y&=$dd、朝向 $030f,Y：zp $63,x 负→#$40、非负→#$c0；$949c JSR 已证 $9DE5；RTS。"
+      + "岛 [94a0,94a7)=REC-94A0（TBL-A390 state $28 prog$94a0/rec$94a4）。入口=TBL 表对 raw。"
+      + "b209 勘：旧注『读 $03e7,Y』『JSR $9FD9』系幻影（span 内无此二者）；漏记六对坐标复制、"
+      + "$044a,x 就地清符号，且 $A370 实在三路门之前。",
 };
 const state51_handoff_94a7 = {
   name: "state51_handoff_94a7", entryPhys: 0x094a7, spans: [[0x094a7, 0x09513]],
-  doc: "TBL-$80CA idx81(k89=state $51) handler(交接 $1F+$29:$2A 装载)：guard→$A026 族制式；门 "
-      + "$c7,x&$7F==$2C∧$55,x==4 → 伙伴 $0043,Y=#$1F、$004A,Y&=$FD、JSR $C006(#$1a)、"
-      + "$29:$2A=$1020/$10e0 按 $0063,x、$030f,Y+=$80；JSR $A370；尾 $9DE5；RTS。岛 "
-      + "[9513,9518)=REC-9513(state $29 prog$9513/rec$9516)。入口=TBL 表对 raw。",
+  doc: "TBL-$80CA idx81(k89=state $51) handler(交接 $1F+$29:$2A 装载)：guard $43,x 负→跳 $94c2；过路 "
+      + "JSR 已证 $A026、Y=$044a,x&$7F 配 A=#$0e JSR 已证 $9FC9、X=TBL-$9383,x（TAX 换槽：其后 "
+      + "$c7/$55/$63 门与写回全用换后 X）配 A=#$03 JSR 已证 $A338；$94c2 A=#$29 JSR 已证 $A370"
+      + "（先于门）；门 $c7,x&$7F==$2c∧$55,x==4（任一失败直落 $950f）→ $044a,x 就地 &=$7f 清符号"
+      + "→TAY、JSR 已证 $A34C（记录复制对）、伙伴 $0043,Y=#$1f、$004a,Y&=$fd、JSR 已证 $C006"
+      + "（A=#$1a）、挂流 $29=#$20 且 $2a=#$10（=$1020；zp $63,x 负→$29=#$e0 即 $10e0）、JSR 已证 "
+      + "$9FD9、$030f,Y+=$80；$950f JSR 已证 $9DE5；RTS。岛 [9513,9518)=REC-9513（state $29 "
+      + "prog$9513/rec$9516）。入口=TBL 表对 raw。b209 勘：旧注漏 $A34C 与 $044a,x 清符号、$A370 "
+      + "次序误置于门后；本员 $63,x 系 zp 变址（零页镜像同址），与同族 $9518 的绝对 $0063,x 异。",
 };
 const state52_release_9518 = {
   name: "state52_release_9518", entryPhys: 0x09518, spans: [[0x09518, 0x0959c]],
-  doc: "TBL-$80CA idx82(k90=state $52) handler(释放+$43 清零)：guard→$A026 族制式；门 $c7,x&"
-      + "$7F==$2E∧$55,x==4∧$03e7,Y≥3 → $004A,Y&=$DF、$0043,Y=#$1B、$29=$00/$e0；尾 "
-      + "$43,x=0(此 handler 以清槽收束)；RTS。岛 [959c,95a1)=REC-959C(state $2a prog"
-      + "$959c/rec$959f)。入口=TBL 表对 raw。",
+  doc: "TBL-$80CA idx82(k90=state $52) handler(释放+$43 清零)：guard $43,x 负→跳 $953c；过路 JSR 已证 "
+      + "$A026、Y=$044a,x&$7F 配 A=#$06 JSR 已证 $9FC9、$03e7,Y 自增 1（LDA+ADC#1+STA 读改写）、"
+      + "X=TBL-$9383,x（TAX 换槽：其后门与写回全用换后 X）配 A=#$02 JSR 已证 $A338；$953c A=#$2a "
+      + "JSR 已证 $A370；三路门 $c7,x&$7F==$2e ∧ $55,x==4 ∧ $03e7,Y≥3（任一失败直跳 $959b RTS，"
+      + "不清 $43）→ JSR 已证 $C006（A=#$19）、$044a,x 就地 &=$7f 清符号→TAY、JSR 已证 $A34C、"
+      + "$004a,Y&=$df、$0043,Y=#$1b、挂流 $29=#$20 且 $2a=#$00（绝对 $0063,x 负→$29=#$e0）、"
+      + "JSR 已证 $9FD9、$030f,Y+=$80、末 $43,x=0；RTS。岛 [959c,95a1)=REC-959C（state $2a "
+      + "prog$959c/rec$959f）。入口=TBL 表对 raw。b209 勘：旧注『$29=$00/$e0』失实——$29=#$20、"
+      + "$2a=#$00，负路只把 $29 改成 #$e0；『以清槽收束』不实：$43,x=0 仅在三路门全过的路上执行。",
 };
 const state53_flag_setter_95a1 = {
   name: "state53_flag_setter_95a1", entryPhys: 0x095a1, spans: [[0x095a1, 0x09610]],

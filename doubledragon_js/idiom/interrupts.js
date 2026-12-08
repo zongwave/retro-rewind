@@ -58,7 +58,8 @@ const far_state_handler = {
   spans: [[0x1eb9b, 0x1ebb9]],
   doc: "压 AXY/$EB/$BFFF 全现场+$E8→$2001 恢复掩码+JSR $FE62 OAM DMA+读 $2002×2；$F0 bit7 忙→跳 $EC14 bank 弹还原汇(弹 $EB/$BFFF 影子+JSR $FF2D+$D0A0 OAM 交换)，未忙→落穿 $EBB9 帧模式主流程。b184b 勘正：旧注正负方向反写(bmi 目标=$EC14，非负向落 $EBB9)。",
 };
-// $EBB9：$F0 正化后 JSR $C670；按 $F3/$F4 模式三路分派（$EBCE-$EBE3 出 span），尾 $EC21。
+// $EBB9：$F0 |=#$80 置忙位后 JSR $C670；按 $F3 一次性投递到 $F4，再按 $F4 分派（$EBCE-$EBE3 出
+// span，落已证 nmi_handler span）；汇 $EBF7 信箱写入→$EC14 bank 弹还原→$EC21 RTI 弹栈尾。
 const frame_mode_tail = {
   name: "frame_mode_tail",
   entryPhys: 0x1ebb9,
