@@ -281,23 +281,23 @@ const pad_hint_gate_8b56 = {
 };
 const far_skip_8bbc = {
   name: "far_skip_8bbc", entryPhys: 0x18bbc, spans: [[0x18bbc, 0x18bc8]],
-  doc: "$0480 非负→inc $0423+JSR 已证 $8F18 续取；负→直通 RTS。入口=TBL-884D idx6/10 双表位 raw；四带 0 观测=门控。",
+  doc: "$0480 非负→inc $0423+JSR 已证 $8F18 续取；负→直通 RTS。入口=TBL-884D idx6/idx10 双表位字确(@phys$18855/$18861)；四带 0 观测=门控。体逐字节合。b258 全符。",
 };
 const timer_tick1_8bc8 = {
   name: "timer_tick1_8bc8", entryPhys: 0x18bc8, spans: [[0x18bc8, 0x18be6]],
-  doc: "$f5+1(溢出钳 $FF)→JSR 未证 $BB4F+未证 $CF3C→$f5==$FF 则 hint 续取。入口=TBL-884D idx12 raw；四带 0 观测。",
+  doc: "$f5+1(溢出钳 $FF)→JSR $BB4F=pace_sched_tail_bb4f+$CF3C=scroll_park_run_cf3c（『未证』字样刷新为成员现名）→$f5==$FF 则 hint 续取。入口=TBL-884D idx12 字确(@phys$18865)；四带 0 观测。体逐字节合。b258 全符。",
 };
 const timer_tick4_8be6 = {
   name: "timer_tick4_8be6", entryPhys: 0x18be6, spans: [[0x18be6, 0x18c0a]],
-  doc: "$f5+4(钳 $FF)→JSR 未证 $CF8C→$f5==$FF 则 hint #$FB、$f3=$80、续取。入口=TBL-884D idx13 raw；四带 0 观测。",
+  doc: "$f5+4(钳 $FF)→JSR $CF8C=scroll_park_test_cf8c（b254 勘员有名，字样刷新）→$f5==$FF 则 hint #$FB、$f3=#$80、inc $0423 续取。入口=TBL-884D idx13 字确(@phys$18867)；四带 0 观测。体逐字节合。b258 全符。",
 };
 const swing_svc_8c0a = {
   name: "swing_svc_8c0a", entryPhys: 0x18c0a, spans: [[0x18c0a, 0x18c40]],
-  doc: "摆动服务：$04A5 bit0 选 $f5 加/减；$f6 门控计数($04A5<$20 跳过)；$f6<$10→JSR 未证 $B51F；$f6>=$68→hint #$FB 续取($8C34 共享尾)。入口=TBL-884D idx14 raw；四带 0 观测。",
+  doc: "摆动服务：$04A5 bit0 选 $f5 加/减；$f6 门控计数——$f6==0 且 $04A5≥$20 方 inc（补旧注漏列的 $f6==0 一支，$04A5<$20 跳过属实）；$f6<$10→JSR 未证 $B51F（全库唯一站点=本 span 8C2B，非成员维持未证）；$f6≥$68→hint #$FB 续取($8C34 共享尾)。入口=TBL-884D idx14 字确(@phys$18869)；四带 0 观测。体逐字节合。b258 全符。",
 };
 const snd_step_8c40 = {
   name: "snd_step_8c40", entryPhys: 0x18c40, spans: [[0x18c40, 0x18c50]],
-  doc: "JSR 未证 $CFC4 后 $f5+=4；归零→跳 $8C34 共享尾 hint 续取。入口=TBL-884D idx15 raw；四带 0 观测。",
+  doc: "JSR $CFC4=scroll_park_wide_cfc4（『未证』字样刷新为成员现名）后 INC×4 即 $f5+=4；归零→BEQ $8C34 共享尾 hint 续取。入口=TBL-884D idx15 字确(@phys$1886B)；四带 0 观测。体逐字节合。b258 全符。",
 };
 const hook_probe_8c50 = {
   name: "hook_probe_8c50", entryPhys: 0x18c50, spans: [[0x18c50, 0x18c5b]],
@@ -309,23 +309,23 @@ const boss_meter_8c5b = {
 };
 const wave_count_svc_8ce4 = {
   name: "wave_count_svc_8ce4", entryPhys: 0x18ce4, spans: [[0x18ce4, 0x18d0f]],
-  doc: "波次计数：JSR 已证 $F041+$F048、dec $042A 非零 RTS；$E8 bit7 清→dec $042B、<$05→JMP skip_tramp_88c2 续取，否则 $E8^=$08 且 $042A=$042B。双入口：$8CE4=far 表对 raw(phys$295a3/log$95a3，宿主表未证注记)；$8CEA=TBL-884D idx21 raw。四带 0 观测。",
+  doc: "波次计数：JSR 已证 $F041+$F048、dec $042A 非零 RTS；勘：$E8 AND #$08=bit3 清零→dec $042B、<$05→JMP skip_tramp_88c2 续取，否则 $E8^=#$08 且 $042A=$042B（旧注『bit7』误，掩码 #$08=bit3）。双入口：$8CE4=far 表对 raw(phys$295a3/log$95a3 字确，宿主表未证注记维持)；$8CEA=TBL-884D idx21 字确。四带 0 观测。余体逐字节合。b258 勘。",
 };
 const scroll16_step_8d0f = {
   name: "scroll16_step_8d0f", entryPhys: 0x18d0f, spans: [[0x18d0f, 0x18d3d]],
-  doc: "$d0:$d1+=6；进位到 $01→$d0=0+JSR 已证 $F048+JMP skip_tramp_88c2；否则 X=1→0 把 $77,X/$80,X 对 +=6。入口=TBL-884D idx23 raw；四带 0 观测。",
+  doc: "$d0:$d1+=6；和高字节==$01→$d0=0+JSR 已证 $F048+JMP skip_tramp_88c2；否则 X=1→0 把 $77,X/$80,X 对 +=6。入口=TBL-884D idx23 字确(@phys$1887B)；四带 0 观测。体逐字节合。b258 全符。",
 };
 const grab_seq_8d3d = {
   name: "grab_seq_8d3d", entryPhys: 0x18d3d, spans: [[0x18d3d, 0x18dd3]],
-  doc: "$f9 四态抓取序列：0→X=1..0 查已证 $9759(a=$08)，命中→f9++、JSR port_bump_8dd3、hint #$38、$063f=$03、$3e=0；1→$063f 负→f9++、$042A=$20；2→dec $042A 归零→f9++、槽装载($bf=$11/$43=$2C/$4a/$b6/$9b/$80=0/$77=$80/$92=$70/$ad=$20/$3c=$81/$0490=$0F/$0499=$60)+已证 $FEFD；3→$43,X==$7F→f9++、$042A=$20；其余 dec $042A 归零→$34|=$01+JSR 已证 $F041。入口=TBL-884D idx24 raw；四带 0 观测。",
+  doc: "$f9 四态抓取序列：0→X=1..0 查已证 $9759(a=#$08)，BCS 命中→f9++、JSR port_bump_8dd3@8D50、hint #$38、$063f=#$03、$3e=0；1→$063f 负→f9++、$042A=#$20；2→dec $042A 归零→f9++、X=2 槽装载($bf=#$11/$43=#$2C/$4a/$b6/$9b/$80=0/$77=#$80/$92=#$70/$ad=#$20/$3c=#$81/$0490=#$0F/$0499=#$60)+已证 $FEFD；3→$43,X==#$7F→f9++、$042A=#$20；其余 dec $042A 归零→$34|=#$01+JSR 已证 $F041。入口=TBL-884D idx24 字确(@phys$1887D)；四带 0 观测。逐态逐写合。b258 全符。",
 };
 const port_bump_8dd3 = {
   name: "port_bump_8dd3", entryPhys: 0x18dd3, spans: [[0x18dd3, 0x18deb]],
-  doc: "$34 bit7 且 bit6 置时 $0432,X+=2(钳 $0A)。入口=本批 grab_seq_8d3d span 内 JSR $8D50(静态，随宿主表证据)。",
+  doc: "$34 bit7(BPL 退)且 bit6(AND #$40)置时 $0432,X+=2(≥$0B 钳 $0A)。入口=grab_seq_8d3d span 内 JSR@8D50(→$8DD3 全库扫唯一静态点，随宿主表证据)。体逐字节合。b258 全符。",
 };
 const coord_bump_loop_8deb = {
   name: "coord_bump_loop_8deb", entryPhys: 0x18deb, spans: [[0x18deb, 0x18dfc]],
-  doc: "X→0 循环 $77,X/$80,X 16 位 +=6(scroll16_step_8d0f 尾同形)。入口=本批 boss_advance_8e11 span 内 JSR $8E36(静态)。",
+  doc: "X→0 循环 $77,X/$80,X 16 位 +=6(scroll16_step_8d0f 尾 8D2C 同形属实)。入口=boss_advance_8e11 span 内 JSR@8E36(20 eb 8d 字确，静态)。体逐字节合。b258 全符。",
 };
 const slot_rec_gate_8dfc = {
   name: "slot_rec_gate_8dfc", entryPhys: 0x18dfc, spans: [[0x18dfc, 0x18e11]],
