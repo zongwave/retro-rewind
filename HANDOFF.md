@@ -1891,3 +1891,10 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   oam_shadow_merge 公共环真公式=~(E0&E2) 逐位 NAND（旧注 AND NOT 失实）。
 - 全符：slot_timer_flag_820b/main_slot_scan_a1d3/slot_script_tick_80c7（后半 span 续拍）。
 - 未拍榜余 ~673/919。本会话累计 b191-b197 七批 44 员次、勘 24 处。
+
+## 2026-12-08 b198：timer/camera/cmdstream 六员（remote=d2d1e59）
+- 勘 2：timer_clear_if_flag34_8 门=bit3(#$08) 非 bit5（掩码值读错亚型第二现，名字里
+  _34_8 早提示）；cam_x_base_gate_c160 #$F8 单字节掩非双字节、非零=落穿续跑。
+- 全符：slot_sign_pack/cmd_scaled_pair_emit/cam_view_bounds_clamp_dd8d（块4 无条件覆写
+  怪癖实证）。pair_center_dispatch_a278 仅结构级，全 span 逐句挂欠账。
+- 未拍榜余 ~667/919。本会话累计 b191-b198 八批 50 员次、勘 26 处。
