@@ -2527,3 +2527,11 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 新教训：$2005/$2006/$2000 寄存器口别要按操作码第三字节实读，勿被 routine 名带节奏；变体成员对拍先 diff
   装载常量集（run/test 只差一个 #4→#0）。
 - 未拍榜余 76/919。巨员剩 4 + 大件 3（ac0a/a7a7/9770）。下批顺位见 pick。
+## 2026-12-08 b255：未拍榜十员对拍（勘 1/全符 9；未拍榜余 66/919）
+- 勘 1：attract_anim_driver_f1a8（串号路 LDA#$80 后 BNE@$1F1DF 恒取，恒取 $F26C,Y，$F278 路经 $1E6 BEQ
+  不可达=死支，旧注漏记 quirk；补 $FC/$FD=0 初始化写；其余主体逐字节复核合）。
+- 全符 9：scroll_park_mode2_cfbb；scroll_park_wide_cfc4；demo_row_ptr_f14c；attract_anim_ee17；
+  cmd_arena_init_90d1；cmd_hint80_910a；cmd_hint03_911e；cmd_mode_trip_912d；cmd_flag35_set_9168。
+- 新教训：LDA#常数后紧跟 BNE/BEQ 恒取/恒不取是死支高发形态（本批 driver $F278 路；b254 vram_pair_write
+  同型 $F3D0 路已注记属实）——审 doc 见「A/B 二选」字样先查常数值。
+- 未拍榜余 66/919。巨员剩 4（bec7/adcd/9004/acf2）+ 大件 3（ac0a/a7a7/9770）留榜首待专项。下批顺位见 pick。
