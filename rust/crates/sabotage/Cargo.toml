@@ -11,3 +11,4 @@ apple2-core = { path = "../apple2-core" }
 
 [dev-dependencies]
 serde_json = "1"
+rr-testkit = { path = "../rr-testkit" }

@@ -300,6 +300,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "rr-testkit"
+version = "0.1.0"
+dependencies = [
+ "apple2-core",
+ "serde_json",
+]
+
+[[package]]
 name = "rustversion"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -310,6 +318,7 @@ name = "sabotage"
 version = "0.1.0"
 dependencies = [
  "apple2-core",
+ "rr-testkit",
  "serde_json",
 ]
 
@@ -328,6 +337,7 @@ name = "sabotage-semantic"
 version = "0.1.0"
 dependencies = [
  "apple2-core",
+ "rr-testkit",
  "serde_json",
 ]
 

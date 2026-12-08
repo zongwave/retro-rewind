@@ -36,13 +36,17 @@ rust/
     sabotage/                # ROM 归档适配层：ROM 布局、入口、BCD 分数、输入
     sabotage-semantic/       # 零 ROM 语义后端
       src/generated.rs       # 3,163 条指令 → Rust match（生成物）
+      src/handwritten.rs     # 手写语义例程（输入/计分族，逐总线访问对齐 JS idiom 层）
       src/data.rs            # 5,633 个非代码 RAM 字节 + 入口状态（生成物）
       src/cpu_ext.rs         # 与 JS 编译 CPU 对齐的取指/读写/边界助手
       src/lib.rs             # SemanticMachine：RAM/软开关/输入/快照/渲染
     sabotage-native/         # 原生离线播放器（默认语义后端，可切 ROM 后端）
     sabotage-wasm/           # wasm-bindgen 绑定，两种后端共用一套 API
+    rr-testkit/              # 共享对拍夹具：tape/inject 解析、快照 diff、golden 循环
   web/                       # Rust/WASM 浏览器 demo（默认零 ROM，可直接玩）
-  tools/emit_golden.js       # JS 参考解释器 → 逐帧 golden JSON（支持 --mask-code）
+  tools/emit_golden.js       # JS 参考解释器 → 逐帧 golden JSON（支持 --mask-code/--compiled/--idiom）
+  tools/compare_goldens.js   # 两份 golden JSON 逐帧差分
+  tools/three_way.sh         # Original ↔ JS(compiled+idiom) ↔ Rust 三方差分
   tools/emit_semantic_rust.js# JS 编译产物 → Rust 指令流/数据表
   ../.github/workflows/rust.yml  # fmt / clippy / test / wasm 构建 CI
 ```
@@ -151,6 +155,22 @@ SABOTAGE_TAPE=../sabotage_js/evidence/tape.fuzz20000.json \
     cargo test -p sabotage-semantic --test golden -- --nocapture
 ```
 
+三方差分把三条实现放在同一条输入带上：
+
+```bash
+cd rust
+SABOTAGE_BIN=/path/to/Sabotage ./tools/three_way.sh 2000
+```
+
+它依次跑 Original（JS 解释器 + 原镜像）、JS（编译产物 + 手写 idiom 层）、
+Rust（零 ROM 语义后端），先比 Original↔JS，再比 Rust↔JS，任一帧不一致即非零退出。
+
+手写语义层（`sabotage-semantic/src/handwritten.rs`）从边界清晰的小例程族开始，
+逐条替换生成的指令级分支，但保持总线访问序列、标志位与周期计数完全一致：
+`$4207` 延时、`$4212` paddle 读取、`$423F` 按钮检查、`$5BB8`/`$5BE6` 加减分、
+`$5C12` 分数绘制。命中入口时 `step()` 直接调用 Rust 函数，未命中的地址仍走
+`generated.rs` / 解释器，因此可以按族逐步扩大覆盖面而不改变帧边界契约。
+
 当前验证结果（2026-12）：
 
 - ROM 后端：启动/标题 200 帧、`tape.fuzz20000` **完整 20,000 帧**、九条 evidence 定向注入带
@@ -164,6 +184,8 @@ SABOTAGE_TAPE=../sabotage_js/evidence/tape.fuzz20000.json \
   语义后端数据表/BCD 测试均通过。`tests/tape_digest.rs` 在 Rust 里重放与 JS 相同
   的 LCG 输入带（seed 987654）前 2,000 帧，并把快照摘要
   `0x41BE3EC1` 与 JS golden 算出的摘要对齐；CI 不需要 ROM、Node 或 golden 文件。
+- 语义层手写例程族（输入 + 计分）：`three_way.sh 2000` 与
+  `--compiled --idiom` 全长 **20,000 帧**对拍均 **0 mismatch**（293,682,127 步）。
 - `cargo fmt --check`、`cargo clippy --workspace --all-targets`、wasm32 release 构建通过。
 
 ## WASM

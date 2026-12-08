@@ -1,0 +1,11 @@
+[package]
+name = "rr-testkit"
+description = "Shared golden/tape differential harness for retro-rewind machine crates"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+apple2-core = { path = "../apple2-core" }
+serde_json = "1"
