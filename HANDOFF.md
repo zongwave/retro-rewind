@@ -1981,3 +1981,24 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 未拍榜余 ~586/919。本会话累计 b191-b209 十九批 165 员次、勘 81 处。
   下批候选：table_window_bounds 深审、motion_arm 族抽核、pose7 族抽核、state 族其余 handoff
   （$95a1/$9617/$9659/$97cb/$97fb/$9823…）、obj_gate_cond_a329 调用点声明复核。
+
+## 2026-12-08 b210：真未拍榜口径重建 + 热榜前九员
+- **口径勘正**：旧 `b190_unaudited.js` 只看 idiom 源块有无审计痕 → 假阳性泛滥。新
+  `b210_pick.js`（corpus=HANDOFF+近 200 条 commit + 源块痕 + 名称别名去 hex 后缀）后
+  **真未拍=513/919**（旧口径 674/「~586」全部作废）。此后批选一律用 b210_pick。
+- 勘 6：mmc3_r6_latch2_gated_fefd 站点 14→13 + 『$00EB←#$80』归属错（#$80 是 $FF10 立即数）
+  + **$FF13 的 $EB 00 在 NMOS 2A03 是 SBC #$00 非占位伪指令（C=0 时 A 减 1）**；
+  slot_decay_tail_81ca 入口『$81C7 落穿』= 跨 bank 同 log 地址幻影（b208 型第二现）；
+  pad_up_flip_eee4『否则 Y=0』幻影（Y 只取 #$FF/#$39）；scenestream_modegate_a0d7
+  BCS 目标错 + 『bank4 孪生 main_slot_scan_a1d3 同构』全 PRG 无孪生；
+  scene_slot_init_84ca 出界目标 $8502 幻影；player_slot_scheduler 段二槽范围 3..0 与
+  $073b+=$0739 增量漏记（且名称『player』只覆盖段一 7..4）。
+- 全符三员：wait_frame_ge1_ret / pop_rts_dea5（PHP-PLA 配对核过）/ cond_override_delta_sign。
+- **工具事故已修（未入历史）**：patch_doc 用 `'",\n};'` 单一定界符，遇 doc 无尾逗号的写法会
+  吞掉后续整段代码（conditions.js 一度 ReferenceError）。改为 `'",\n};'`/`'"\n};'` 取最近者
+  + 距离上限断言 + 每文件 `node --check` + index 实载 919 复核后才进闸门。纪律：**改注释
+  脚本必须跑 `for f in idiom/*.js; do node --check $f; done` 与 index 实载双检**。
+- 未拍榜余 ~504/919。本会话累计 b191-b210 二十批 174 员次、勘 87 处。
+  下批候选（b210_pick 顺延）：xy_restore_$BB46/$BD8D/$BCC9 三胞胎、stage_gate_e8bit_800e、
+  frame_phase_service_d039、scene_svc_gate_b1b0/b375、bar_emit_t23_y60/y20/ya0 三族、
+  record_pair_fetch_92d5、coord_offset_add/sub_alt_9f4a/9f7e 对。
