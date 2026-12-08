@@ -43,8 +43,8 @@ const div16_by_240 = {
       + " STATIC-DATA 窗沿例注记不重复划账，同 b75 REC 重叠窗先例）。",
 };
 
-// $C8FE：div16_by_240 的另一入口前奏（$C8FB 恢复尾的前驱族）：
-// 商窗口 $04/$05 清零、轮数 X=#9，落穿已证 $C906 长除本体。
+// $C8FE：div16_by_240 的另一入口前奏（$C8FB 恢复尾的前驱族）：LDA #0 清 $04/$05
+// 双字节（b200 实证窗口实名=$04/$05，旧注笼统）、X=#9，落穿已证 $C906 长除本体。
 const div_preamble_c8fe = {
   name: "div_preamble_c8fe",
   entryPhys: 0x1c8fe,
