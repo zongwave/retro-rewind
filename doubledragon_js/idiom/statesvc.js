@@ -294,12 +294,11 @@ const anim5_latch_8693 = {
 };
 const state26_gate_876b = {
   name: "state26_gate_876b", entryPhys: 0x0876b, spans: [[0x0876b, 0x087bf]],
-  doc: "TBL-$80CA idx25 handler(姿态 $0A 装载+$041E,x 门控)：$43,x 非负支 JSR 已证 "
-      + "$A026+清 $0316,x/$03E7,x+$c7,x=#$0A+$4a,x&=$7F+LDA #$46 JSR $C006(→已证 "
-      + "$FC20)+$55,x=#$20(X<2 改 #$14)；$041E,x==0 支：$bf,x==$07→$43,x=#$28 RTS，"
-      + "否则 $43,x=#$26+JSR 已证 $9DE5；否则倒计时 dec $55,x 归零→$43,x=#$12+"
-      + "$4a,x&=$3F+JSR 已证 $9DE5；RTS。入口=已证 $80AD 实测直入 284×/long+105×/"
-      + "fuzz_long+TBL idx25 表对。",
+  doc: "TBL-$80CA idx25 handler（姿态 $0A 装载＋$041E,x 门控）：$43,x 非负支 JSR 已证 $A026＋清 $0316,x/$03E7,x＋"
+      + "$c7,x=#$0A＋$4a,x&=$7F＋LDA #$46 JSR $C006(→已证 $FC20)＋$55,x=#$20（X<2 改 #$14，BCS@$878F X≥2 跳）；"
+      + "$041E,x==0 支：$bf,x==$07→$43,x=#$28 RTS，否则 $43,x=#$26＋JSR 已证 $9DE5；否则倒计时 dec $55,x 归零→"
+      + "$43,x=#$12＋$4a,x&=$3F＋JSR 已证 $9DE5；RTS。入口=已证 $80AD 实测直入 284×/long＋105×/fuzz_long＋"
+      + "TBL idx25 表对。b225 全符（全字节复确）。",
 };
 const pose7scale_a_87bf = {
   name: "pose7scale_a_87bf", entryPhys: 0x087bf, spans: [[0x087bf, 0x08803]],
@@ -623,10 +622,10 @@ const screen_edge_clamp_96df = {
 };
 const partner_gate_table_978a = {
   name: "partner_gate_table_978a", entryPhys: 0x0978a, spans: [[0x0978a, 0x097b9]],
-  doc: "TBL-$80CA idx87(k95=state $57) handler(TBL-97B9 门→$5f 放行)：guard→JSR $A026、$c7,x="
-      + "#$24；Y=$044a,x&$7F→$1b，Y=$00bf,Y 读 TBL-97B9[18B]，值负→跳过；非负∧$041e,"
-      + "Y≥$20 → $43,x=#$5f；尾 JSR $9DE5；RTS。入口=TBL 表对 raw；predprobe 实测入口 "
-      + "$978a 20×/fuzz。",
+  doc: "TBL-$80CA idx87（k95=state $57）handler（TBL-97B9 门→$5f 放行）：$43,x BMI→直落尾 JSR $9DE5；否则 JSR "
+      + "$A026、$c7,x=#$24；头 LDA #$10@$9795 系死装载次笔即覆（b225 勘：旧注漏记）；Y=$044a,x&$7F→$1b，"
+      + "Y=$00bf,Y 读 TBL-97B9[18B]，值负→跳过；非负∧$041e,Y≥$20 → $43,x=#$5f；尾 JSR $9DE5；RTS。入口=TBL "
+      + "表对 raw；predprobe 实测入口 $978a 20×/fuzz。b225 勘。",
 };
 const state58_arm_97cb = {
   name: "state58_arm_97cb", entryPhys: 0x097cb, spans: [[0x097cb, 0x097fb]],
