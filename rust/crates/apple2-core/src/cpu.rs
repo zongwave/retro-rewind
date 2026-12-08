@@ -876,3 +876,87 @@ impl Cpu {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct TestBus {
+        ram: [u8; 0x10000],
+        reads: u64,
+        writes: u64,
+    }
+
+    impl TestBus {
+        fn new() -> Self {
+            Self {
+                ram: [0; 0x10000],
+                reads: 0,
+                writes: 0,
+            }
+        }
+    }
+
+    impl Bus for TestBus {
+        fn read(&mut self, addr: u16) -> u8 {
+            self.reads += 1;
+            self.ram[addr as usize]
+        }
+
+        fn write(&mut self, addr: u16, val: u8) {
+            self.writes += 1;
+            self.ram[addr as usize] = val;
+        }
+    }
+
+    fn run_one(opcode: u8, a: u8, c: bool) -> (Cpu, TestBus) {
+        let mut bus = TestBus::new();
+        bus.ram[0x0200] = opcode;
+        let mut cpu = Cpu::new();
+        cpu.pc = 0x0200;
+        cpu.a = a;
+        cpu.c = c;
+        cpu.step(&mut bus);
+        (cpu, bus)
+    }
+
+    #[test]
+    fn accumulator_rmw_ops_actually_execute() {
+        let (cpu, bus) = run_one(0x0a, 0x81, false); // ASL A
+        assert_eq!(cpu.a, 0x02);
+        assert!(cpu.c);
+        assert!(!cpu.z);
+        assert!(!cpu.n);
+        assert_eq!(bus.writes, 0, "accumulator ASL must not write memory");
+        assert_eq!(bus.reads, 2, "opcode fetch + discarded PC read");
+
+        let (cpu, _) = run_one(0x4a, 0x03, false); // LSR A
+        assert_eq!(cpu.a, 0x01);
+        assert!(cpu.c);
+        assert_eq!(cpu.n, false);
+
+        let (cpu, _) = run_one(0x2a, 0x80, true); // ROL A
+        assert_eq!(cpu.a, 0x01);
+        assert!(cpu.c);
+
+        let (cpu, _) = run_one(0x6a, 0x01, true); // ROR A
+        assert_eq!(cpu.a, 0x80);
+        assert!(cpu.c);
+        assert!(cpu.n);
+    }
+
+    #[test]
+    fn memory_rmw_ops_still_write_back() {
+        let mut bus = TestBus::new();
+        bus.ram[0x0200] = 0xe6; // INC $10
+        bus.ram[0x0201] = 0x10;
+        bus.ram[0x0010] = 0x7f;
+        let mut cpu = Cpu::new();
+        cpu.pc = 0x0200;
+        cpu.step(&mut bus);
+        assert_eq!(bus.ram[0x0010], 0x80);
+        assert!(cpu.n);
+        assert_eq!(bus.writes, 2, "RMW writes the old byte, then the new one");
+        assert_eq!(bus.reads, 3, "opcode, operand and memory read");
+    }
+}
