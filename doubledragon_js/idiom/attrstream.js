@@ -96,21 +96,22 @@ const attr_pair_tail = {
   doc: "取 $07CE,y+1（y=x*4+1）JMP $8834 发射。",
 };
 
-// $86D0：清 $0730,x bit7；槽 2 或 $0730,x bit0..1==? 且 X<4 → A=#$02 走
-// $86B8 尾写；否则发射 $07CE,y 高 4 位（JMP $8834 出 span）。
+// $86D0：清 $0730,x bit7 后三路派发（b187 勘正，旧注 BEQ 落点记错）：
+// X&3==2→$8709(attr_emit_80 发 #$80)；X≥4(bcs)→$86E8(attr_hi_emit 发高 4 位)；
+// 其余(X<4)→A=#$02 走 $86B8 尾拍。
 const attr_hi_or_dispatch = {
   name: "attr_hi_or_dispatch",
   entryPhys: 0x146D0,
   spans: [[0x146D0, 0x146E8]],
-  doc: "清 $0730,x bit7 后分派：特槽经 $86B8 写 #$02 尾拍，否则发射 $07CE,y&$F0。",
+  doc: "清 $0730,x bit7 后三路派发：X&3==2→$8709(attr_emit_80)、X≥4→$86E8(发 $07CE,y&$F0)、其余 X<4→A=#$02 经 $86B8 尾拍。b187 勘正：旧注把特槽落点记成 $86B8，实为 $8709；三路口径与 flag_bit7_gate 同构。",
 };
 
-// $86E8：发射 $07CE,y 高 4 位（attr_hi_or_dispatch 的 BCS 落点）。
+// $86E8：Y=4x 重算后发射 $07CE,y 高 4 位（attr_hi_or_dispatch 的 BCS 落点）。
 const attr_hi_emit = {
   name: "attr_hi_emit",
   entryPhys: 0x146E8,
   spans: [[0x146E8, 0x146F4]],
-  doc: "A=$07CE,y&$F0，JMP $8834 发射。",
+  doc: "TXA/ASL/ASL 重算 Y=4x 后 A=$07CE,y&$F0，JMP $8834 尾发射。b187 补 Y=4x 步。",
 };
 
 // $86FD：JSR $8736（pair_two 出 span）后发射 #$81。
@@ -170,12 +171,14 @@ const attr_or30_cond = {
   doc: "放行三门=（X&3)≠2 且 X≥4 且 $0730,x bit7=1→落 $876B 量化发射；任一不满足→RTS（b183 前置批未记方向，本批定死：bit7 置位才发射）。",
 };
 
-// $876B：A=($0764,x>>3)&$0F|$30 量化；$07CE,y 高 4 位并入后 JMP $8834 发射。
+// $876B：A=(($0764,x>>3)&$0F)|$30 暂存；**副作用** $07CE,y &= $F0（低 4 位
+// 清零写回 RAM）；A=暂存值|$07CE,y 后 JMP $8834 发射（高 4 位来自 $07CE,y，
+// bit5/bit4 恒置，低 4 位=量化值）。b187 勘正方向+写回副作用。
 const attr_or30_emit = {
   name: "attr_or30_emit",
   entryPhys: 0x1476B,
   spans: [[0x1476B, 0x14789]],
-  doc: "$0764,x>>3 量化为 #$30|nib，替换 $07CE,y 高 4 位后 JMP $8834 发射。",
+  doc: "A=(($0764,x>>3)&$0F)|$30 暂存；$07CE,y &= $F0 写回 RAM（清低 4 位副作用）；A=暂存|$07CE,y 后 JMP $8834 发射。b187 勘正：发射字节高 4 位来自 $07CE,y、低 4 位来自量化值（旧注方向反），且漏记写回副作用。",
 };
 
 // $8789：槽 3（$078A 组）专用指针发射——A=#$02 走 $86B8；或经 $07EE:$07EF
