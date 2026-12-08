@@ -2221,3 +2221,14 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 全符 3：stream_fetch_add754_836d（idx01 确）；behav_latch_release_b116（BMI 两站具名）；state26_gate_876b。
 - 未拍榜余 363/919。本会话累计 b191-b225 卅五批 315 员次、勘 152 处。
   下批候选（b210_pick 顺延）：slot_service_main_8a5d（doc595）及顺位。
+
+## 2026-12-08 b226：未拍榜十员对拍（SEC桩/置位族2员/INY尾/臂7/相机accum/state15init/主服务态机/双人抓取/出生加载/JMP桩）
+- 勘 4：slot_flag_set80『恒走跳入』两段不实（BCC 依入流 C——**pattern：AND/ORA/LDA 不改载位，SEC 后
+  恒走仅 SEC-BCS 段**）；slot_service_main_8a5d 五处（+1 门条件极性反、$0432,x←ZP $00 非 #0、X≥2 直跳漏记、
+  ≥$0A 支方向反、**$8B26 岛实为换态 $3E 子体——旧注『数据岛』系错位解码，勘巨员前先按 $20 70 A3=JSR $A370
+  等已知子体字节对齐复核**）；grab_pair_service_9683 =1 支 CC/BCS 次序搅混＋($2b),9→($2b),0；
+  state15_init_8d91 尾『未证 $A370』过时具名。
+- 全符 6：sec_flag_stub_b4d0；inc_y_clc_rts_8292；motion_arm_sub_d538（TBL-D446 项6）；
+  cam_target_accumulate_db62；spawn_record_load_80ac；slot_flag_set10_83d6（JMPI idx10）。
+- 未拍榜余 353/919。本会话累计 b191-b226 卅六批 325 员次、勘 156 处。
+  下批候选（b210_pick 顺延）：stream_tail_timer_9fb6 及顺位。
