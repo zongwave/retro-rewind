@@ -130,27 +130,27 @@ const cmd_flag35_set_9168 = {
 };
 const cmd_demo_init_916f = {
   name: "cmd_demo_init_916f", entryPhys: 0x1916f, spans: [[0x1916f, 0x19191]],
-  doc: "TBL-8F6D idx12：$F2/$F5/$F6=0、JSR 未证 $CF31、JSR $FC20 #$3D、$0490=$09/$0499=$5A、JSR $FEFD、$F3=$81 RTS。$CF31 未证透明注记。表对 raw；四带 0 观测。",
+  doc: "TBL-8F6D idx12 字确(@phys$18F85 表对 6F 91)：$F2/$F5/$F6=0、JSR $CF31=scroll_park_mode4_cf31、JSR $FC20 #$3D、$0490=$09/$0499=$5A、JSR $FEFD、$F3=$81 RTS。表对 raw；四带 0 观测。体逐字节合；旧注「JSR 未证 $CF31/$CF31 未证透明注记」字样刷新为成员现名。b256 全符。",
 };
 const cmd_f5_reset_9191 = {
   name: "cmd_f5_reset_9191", entryPhys: 0x19191, spans: [[0x19191, 0x19199]],
-  doc: "TBL-8F6D idx13：$F5=0、JSR 未证 $CF83 RTS（未证透明注记）。表对 raw；四带 0 观测。",
+  doc: "TBL-8F6D idx13 字确(@phys$18F87)：$F5=0、JSR $CF83=scroll_park_clear_cf83(b254 全符) RTS。『未证』字样刷新为成员现名。表对 raw；四带 0 观测。体逐字节合。b256 全符。",
 };
 const cmd_demo_mode_9199 = {
   name: "cmd_demo_mode_9199", entryPhys: 0x19199, spans: [[0x19199, 0x191a7]],
-  doc: "TBL-8F6D idx15：$F5=0、$34|=8、JSR 未证 $CFBB RTS（未证透明注记）。表对 raw；四带 0 观测。",
+  doc: "TBL-8F6D idx15 字确(@phys$18F8B)：$F5=0、$34|=#$08、JSR $CFBB=scroll_park_mode2_cfbb(b255 全符) RTS。『未证』字样刷新为成员现名。表对 raw；四带 0 观测。体逐字节合。b256 全符。",
 };
 const cmd_score_init_91a7 = {
   name: "cmd_score_init_91a7", entryPhys: 0x191a7, spans: [[0x191a7, 0x191bc]],
-  doc: "TBL-8F6D idx18：$0643=$1D、$0665/$0666/$0668/$0669=0、$F5=0、尾 sta $f6=已证 $E885 命令表读点、$04A5=0、$F2=0 RTS。表对 raw；四带 0 观测。",
+  doc: "TBL-8F6D idx18 字确(@phys$18F91)：$0643=#$1D、$0665/$0666/$0668/$0669=0、STA $F5@91BA 落穿续入兄弟 cmd_score_service_91bc span。勘 2——①旧注『尾 sta $f6=已证 $E885 命令表读点』无据：$F6 全 PRG zp+绝对形扫查在 $E800-$EFFF 命令环带零访问（唯一绝对形读点=ph$1DF4A SBC $00F6），读点所指待再考；②尾链 $F2=0 后非直 RTS，尚 $0664/$0667=#$80、$F3=#$82 三写（体注见 91bc 员）方 RTS。span 内五写逐字节合。表对 raw；四带 0 观测。b256 勘。",
 };
 const cmd_score_service_91bc = {
   name: "cmd_score_service_91bc", entryPhys: 0x191bc, spans: [[0x191bc, 0x191d0]],
-  doc: "TBL-8F6D idx7 入口（亦属 $91A7 落穿变体族中段）：$F6=0、$04A5=0、JSR $FC20 #$3D RTS（自 $91BA 落穿变体族中段注记）。表对 raw；四带 0 观测。",
+  doc: "勘 2——①旧注『TBL-8F6D idx7 入口』字误：idx7@phys$18F77 实=$90BC（与 idx2/idx23 同的），表 26 槽无 $91BC；全 PRG JSR/分支/字节对扫 0 命中=无任何静态入口，唯一入口=$91A7 span 尾 $91BA 带内落穿；②体无 JSR——旧注『JSR $FC20 #$3D』系 $91D0 体串写，真体=STA $F6/$04A5/$F2（A=0 链上下文）、LDA #$80→$0664/$0667、LDA #$82→$F3、RTS。落穿变体族中段注记保留；四带 0 观测。b256 勘。",
 };
 const cmd_msg_init_91d0 = {
   name: "cmd_msg_init_91d0", entryPhys: 0x191d0, spans: [[0x191d0, 0x191e0]],
-  doc: "TBL-8F6D idx14：$04A5=0、$0643=$17、JSR $FC20 #$3D RTS。表对 raw；四带 0 观测。",
+  doc: "TBL-8F6D idx14 字确(@phys$18F89)：$04A5=0、$0643=$17、JSR $FC20 #$3D RTS。表对 raw；四带 0 观测。体逐字节合。b256 全符。",
 };
 const cmd_snd08_91e0 = {
   name: "cmd_snd08_91e0", entryPhys: 0x191e0, spans: [[0x191e0, 0x191e6]],
@@ -163,15 +163,15 @@ const cmd_flag5f_3_91e6 = {
 };
 const cmd_flag5f_1_91ec = {
   name: "cmd_flag5f_1_91ec", entryPhys: 0x191ec, spans: [[0x191ec, 0x191f2]],
-  doc: "$065F=1 RTS。表对 raw；四带 0 观测。",
+  doc: "TBL-8F6D idx17 字确(@phys$18F8F 表对 EC 91)：$065F=1 RTS。表对 raw；四带 0 观测。体逐字节合。b256 全符。",
 };
 const cmd_boss_init_91f2 = {
   name: "cmd_boss_init_91f2", entryPhys: 0x191f2, spans: [[0x191f2, 0x19241]],
-  doc: "TBL-8F6D idx20 大装载：JSR $FC20 #$40、$F5/$F6=0、JSR 未证 $CF31、$065F=$82、$C3-$C5=$13、$47-$49=$7F、$40-$42=$82、$4E-$50/$CB-$CD=0、$0490=$09/$0499=$5A、JSR $FEFD、$F2=0、$F3=$83 RTS。表对 raw；四带 0 观测。",
+  doc: "TBL-8F6D idx20 字确(@phys$18F95)大装载：JSR $FC20 #$40、$F5/$F6=0、JSR $CF31=scroll_park_mode4_cf31（『未证』字样刷新）、$065F=$82、$C3-$C5=$13、$47-$49=$7F、$40-$42=$82、$4E-$50/$CB-$CD=0、$0490=$09/$0499=$5A、JSR $FEFD、$F2=0、$F3=$83 RTS。表对 raw；四带 0 观测。体逐字节合。b256 全符。",
 };
 const cmd_ptrs_set_9241 = {
   name: "cmd_ptrs_set_9241", entryPhys: 0x19241, spans: [[0x19241, 0x1924c]],
-  doc: "$042A=$20、$042B=$0B RTS。表对 raw；四带 0 观测。",
+  doc: "TBL-8F6D idx21 字确(@phys$18F97)：$042A=$20、$042B=$0B RTS。表对 raw；四带 0 观测（ph$523c 字节对为数据区幻影，前置含非法 op $92）。体逐字节合。b256 全符。",
 };
 const cmd_snd_ind_924c = {
   name: "cmd_snd_ind_924c", entryPhys: 0x1924c, spans: [[0x1924c, 0x19254]],
@@ -180,7 +180,7 @@ const cmd_snd_ind_924c = {
 };
 const cmd_player_reset_9254 = {
   name: "cmd_player_reset_9254", entryPhys: 0x19254, spans: [[0x19254, 0x1927a]],
-  doc: "JSR $927A→$F9=0、$0427/$04B0/$04A8-$04AF=0 九写 RTS。表对 raw；四带 0 观测。",
+  doc: "TBL-8F6D idx24 字确(@phys$18F9D)：JSR $927A(=cmd_slot_init_927a)、LDA#0 后 $F9/$0427/$04B0/$04A8-$04AF 清——STA 实为十一写，旧注『九写』误计（勘）；余体逐字节合。表对 raw；四带 0 观测。b256 勘。",
 };
 const cmd_slot_init_927a = {
   name: "cmd_slot_init_927a", entryPhys: 0x1927a, spans: [[0x1927a, 0x192ae]],
