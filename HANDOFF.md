@@ -2351,3 +2351,16 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   stream_fetch_settail_8368（idx00=68）；sub_pflag_c0_b051；player_pos_substream。
 - 未拍榜余 243/919。本会话累计 b191-b237 四七批 435 员次、勘 210 处。
   下批候选（b210_pick 顺延）：见 pick 输出顺位。
+
+## 2026-12-08 b238：未拍榜十员对拍（勘 5/全符 5；未拍榜余 233/919）
+- 勘 5：state4_bit5_gate_8187（JMPI 槽 $80a9→$80AA 错位 1 字节，87 81@phys$180AA；
+  BEQ@$8196 后向跳中段 $818D 属实）；state35_classifier_8199（同款 $80ab→$80AC，99 81）；
+  bcd_slot_score_b072 两处（X=$12×6 非×10；A=($29),#$01 间址非 ($29),X+1）；
+  slot_dir_from_shadow_a03e（STY 整字节覆写 $63,x，非『保低 7 位』）；
+  screen_init_b_f093（『3×』低计→32 轮×3 对=96 对；LDA#$30 死腿/LDA#$80 BEQ 恒不取 quirk 补记）。
+- 全符 5：timer_flipcheck_aa9a；restore_tail_c8fb；timer774_gate_84b8；
+  state28_partnerlock_9321（idx78=21 93@phys$8166 补记）；state60_65_countdown_9933（idx96-101 六槽 33 99 补记）。
+- 另：attract_gate_ee07『零落穿 $EE11』补正 BEQ@$EE0C（不计勘数）。
+- 新教训：JMPI/JMP 桩槽地址必须偶址且按 phys 窗映射取向量；兄弟分支后向跳要先跨 bank 全区间扫再下结论。
+- 未拍榜余 233/919。下批候选（b210_pick 顺延）：stream_fetch_7ac_8479、prop_anchor_setup_bec7（巨员 doc764 慎排）、
+  player_slot_gate_clamp_a060、stage3_alt_aadc。
