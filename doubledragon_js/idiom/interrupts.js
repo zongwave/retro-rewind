@@ -88,7 +88,7 @@ const oam_swap_update_d0a0 = {
   name: "oam_swap_update_d0a0",
   entryPhys: 0x1d0a0,
   spans: [[0x1d0a0, 0x1d0b7]],
-  doc: "$F1==1 门（否→RTS）；压 $19/$1A，Y=0/$1A=$FF/$X=$06 置初值；$D0B7 起让位已证 mirror_sort_oam_y。",
+  doc: "$F1==1 门（否→RTS）；压 $19/$1A；置初值 Y=0→$19=Y、$1A=#$FF、X=#$06；$D0B7 起让位已证 mirror_sort_oam_y。",
 };
 // $C14E：帧服务三段例程（far 被调）。读 $BFFF 应答 MMC3 IRQ，值 PHA 暂存
 // （b186 勘正：非丢弃——三段服务后 PLA 弹回 A，RTS 时 A=$BFFF 应答值）；

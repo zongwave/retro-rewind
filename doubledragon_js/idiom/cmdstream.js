@@ -62,13 +62,15 @@ const cmd_scaled_pair_emit = {
   doc: "JSR $E98E 返回 A=PLA 弹回旧游标，A+=3×$1D 为流内偏移，TAY 后于该处读 2 字节→$2B:$2C；JSR $E980 后 LDY #0，JMP $EA2E。",
 };
 
-// $E8E0：流→$2B:$2C；与 $29:$2A 换载（现场 PHA 保存）JSR $E86C 嵌套消费
-// 子流；恢复后尾 JMP $E871 续主环。
+// $E8E0：($29),Y 流 2 字节→$2B:$2C（子流指针）；$1E=Y、JSR $E980（已证
+// cmd_advance_stream）推进主游标（b208 补：旧注漏记此推进）；$29:$2A 现场
+// PHA 保存后换载 ←$2B:$2C，JSR $E86C 嵌套消费子流；PLA×2 恢复（先 $2A 后
+// $29），LDY #0，尾 JMP $E871 续主环。
 const cmd_nested_stream = {
   name: "cmd_nested_stream",
   entryPhys: 0x1e8e0,
   spans: [[0x1e8e0, 0x1e90b]],
-  doc: "流指针换载 $29:$2A↔$2B:$2C，JSR $E86C 嵌套消费子流后恢复续环。",
+  doc: "流 2 字节→$2B:$2C、$1E=Y+JSR $E980 推进，换载 $29:$2A←$2B:$2C（栈保现场）JSR $E86C 嵌套消费子流，恢复+LDY#0 尾 JMP $E871 续环。",
 };
 
 // $E90B：精灵增量 handler：$1E=流字节 0 计数；$1D←表值
@@ -91,12 +93,15 @@ const cmd_advance_stream = {
   doc: "流指针 $29:$2A += $1E（8 位计数，进位传入高字节 ADC #$00）RTS。",
 };
 
-// $E98E：流 2 字节→$1C/$1E；$1D=双级表 $E9A7[$00BF[$1A]]；TYA/PHA…PLA 保 Caller Y。
+// $E98E：($29),Y 流 2 字节→$1C/$1E（INY 步进）；X=$1A、Y=$00BF,X、
+// $1D=$E9A7,Y（双级表）；TYA/PHA…PLA 保的是 **A=旧 Y**——b208 勘：旧注
+// 『保 Caller Y/流游标』证伪，Y 本身被 LDY $00BF,X 覆写为表值，调用方 Y
+// 不存活（返回时 A=入口 Y、Y=表行号、$1C/$1E=流字段）。
 const cmd_load_row_metric = {
   name: "cmd_load_row_metric",
   entryPhys: 0x1e98e,
   spans: [[0x1e98e, 0x1e9a7]],
-  doc: "流→$1C/$1E；$1D=$E9A7[$00BF[$1A]]（$1A 直接索引，无 $044A 级）；表查借 Y 故 TYA/PHA…PLA 保调用方流游标，返回时 A=旧 Y。",
+  doc: "流→$1C/$1E；$1D=$E9A7[$00BF[$1A]]（$1A 经 X 绝对变址，无 $044A 级）；TYA/PHA…PLA 仅保 A=旧 Y，Y 被表查覆写不存活（b208 勘『保流游标』证伪）。",
 };
 
 // $E9E1：记录发射 A：流 4 字节→$2D..$30，$1E=Y，JSR $E980；$0B/$0C=0，

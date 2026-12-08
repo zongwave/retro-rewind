@@ -127,25 +127,28 @@ const bank2_tramp_accf_8009 = {
 
 // $EC6C：MMC3 提交序列。STA $E000（命令锁存）→ $EC71 DEX/BNE×$0C 短延时
 // （已证 timing/delay_x_dex，绕开其 span 逐指令派发）→ JSR $F5E0 →
-// JSR $FC34（已证 far_wrap_bank2_8003）→ JMP $EC57（出 span：PLA 吞返回地址
-// + JSR $FF2D + STA $EB + STA $8000 选行提交 + JMP $EC21 已证尾）。
+// JSR $FC34（已证 far_wrap_bank5_8003，b208 勘：旧注『bank2』名号笔误）→
+// JMP $EC57（出 span 已证尾：PLA 吞返回址 + JSR $FF2D + PLA 取命令字节→$EB
+// + STA $8000 选行提交 + JMP $EC21——第二 PLA→$EB 序 b208 实化）。
 const mmc3_commit_ec6c = {
   name: "mmc3_commit_ec6c",
   entryPhys: 0x1ec6c,
   spans: [[0x1ec6c, 0x1ec71], [0x1ec74, 0x1ec7d]],
-  doc: "STA $E000 锁存 + $EC71 延时(已证让位) + JSR $F5E0/$FC34 + JMP $EC57（尾含入 span，出 span 选行提交）。",
+  doc: "STA $E000 锁存 + $EC71 DEX/BNE×$0C 延时(已证让位) + JSR $F5E0/$FC34(bank5) + JMP $EC57 已证选行提交尾。",
 };
 
 // $8081：far 向量跳板（JMPI 族首个收编——语义勘明：手工 PHA 压返回对
-// $A2/$80，JMPI $0029 纯间接跳，far 目标 RTS 弹栈 +1 落 $80A3 指令边界，
-// 无指令中点落点）。JSR $86DF 取槽游标；$43,x 非负或 #$7F → 已证 $85D2
-// 路（$80A3 前 BPL/BEQ 出 span 走 $80A3 RTS 本体在 span 尾）；否则
-// 查表 $80A4,y → $29:$2A，压 #$A280，JMPI 出 span；far RTS→$80A3 RTS。
+// #$80/#$A2（先 $80 后 $A2，栈顶=$A2），JMPI ($0029 纯间接跳，far 目标 RTS
+// 弹栈 +1 落 $80A3 指令边界，无指令中点落点）。JSR $86DF 取槽游标；
+// $43,x 非负或 #$7F → 出 span 路（b208 勘：旧注『已证 $85D2 路』不实——
+// BPL/BEQ 实落 span 尾 $80A3 RTS 本体，与 rts_85d2 无关，该注系 bank4 语境
+// 误植）；否则 $43,x&$7F 加倍查表 $80A4,y → $29:$2A，压 #$80/#$A2，
+// JMPI 出 span；far RTS→$80A3 RTS。
 const far_vector_trampoline_8081 = {
   name: "far_vector_trampoline_8081",
   entryPhys: 0x18081,
   spans: [[0x18081, 0x180a4]],
-  doc: "JSR $86DF；$43,x 判→$80A3 RTS；否则 $80A4,y 查向、压 #\$A280、JMPI 出 span；far RTS 弹回 $80A3 RTS。",
+  doc: "JSR $86DF；$43,x 非负|#$7F→span 尾 $80A3 RTS；否则 ($43,x&$7F)×2 查 $80A4,y→$29:$2A、压 #$80/#$A2、JMPI ($0029 出 span；far RTS 弹回 $80A3 RTS。",
 };
 // $8825：far 向量派发主环件（JSR $8825）：JSR $98E4/$8ED3；$34&7 非零→$8849；
 // $0424·2 查表 $884D → $29:$2A，压 #$4888，JMPI；far RTS 弹回 $8849（边界）
