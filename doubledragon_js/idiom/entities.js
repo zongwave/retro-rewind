@@ -1028,13 +1028,14 @@ const slot_scroll_tick_8020 = {
 
 // $806E（bank4）：槽状态 tick。X=$3B；$43,x 为正（槽未激活）直接 RTS；激活则
 // AND #$7F，≠#$27 时快照 $0359,x→$0392、清 $0371,x bit7、$4A,x bit6 置位则清
-// $0369,x；JSR $85AB；再按 $4A,x bit4（≠0 RTS）/bit7 走 $C00C+$80C7+$84CA
-// 或 $8236+$846F+$82ED，末 $80C6 RTS。
+// $0369,x；JSR $85AB；再按 $4A,x bit2（AND #$04≠0 早退，b194 勘正旧注 bit4
+// 之误）；bit7（BMI）分派：置位走 $8236+$846F+$82ED；未置再分 $3C,x bit2=0 且
+// $0369,x<0 → $83B0，否则 $C00C+$80C7+$84CA，末 $80C6 RTS。
 const slot_state_tick_806e = {
   name: "slot_state_tick_806e",
   entryPhys: 0x1006e,
   spans: [[0x1006e, 0x100c7]],
-  doc: "槽激活门（$43,x bit7）+ 状态快照/清位 + JSR $85AB + 按 $4A,x bit4/bit7 二选一子链后 RTS。",
+  doc: "槽激活门（$43,x bit7）+ 快照 $0359,x→$0392/$0371,x 清 bit7/$4A,x bit6→清 $0369,x + JSR $85AB + $4A,x bit2(#$04) 早退门（b194 勘正 bit4 之误）+ bit7 分派三链后 RTS。",
 };
 
 // $80C7（bank4）：槽脚本 tick。$3C,x&3==0 → JSR $8507 后进判定；==1 → JMP
@@ -1057,17 +1058,19 @@ const script_record_resolve_871f = {
   name: "script_record_resolve_871f",
   entryPhys: 0x1071f,
   spans: [[0x1071f, 0x1077b]],
-  doc: "$0422 表基址 + $0359,x<<2 索引 + 流内 16 位($29:$2A)线性匹配 + 置脚本指针落穿 $877B。",
+  doc: "$0422*2 取 $8B21 表基→$2F:$30；Y=$0359,x×5（<<2+自加）定记录槽（LDA ($2F),X 全程定槽、X 入口须 0，b194 注）；读 2 字节暂 $03A9/$03AA 转指针后逐项 SEC 比对 16 位与 $29:$2A，≤目标续扫（不等 Y+=2 回跳，已越界 Y+=4 跳读），命中取两项→$03AB/$03AC 置指针 $1F=0 落穿 $877B。",
 };
 
 // $8058（bank2）：双槽扫描。Y=0..6 扫 $003C,y：为正或 bit5 置位则跳过，
 // 否则压 Y 后 JSR $80AD 跑该槽动画器；再 X=0..1 扫 $3C,x：为负则查 $03CC,x
-// ≠#$FF 做一轮 $C7,x/$03CE,x 交换清零；末 JSR $A2A9 后 RTS。
+// ≠#$FF 做偏移同步——$C7,x&$7F≠$7F 且 $43,x&$7F≠$7F 时 $C7,x←$03CE,x（非清零，
+// b194 勘正『交换清零』口径）；$03CC,x bit0 置位则反向 $03CE,x←$C7,x 且 $C7,x←#$7F；
+// 两径公共尾 $03CC,x+=1；末 JSR $A2A9 后 RTS。
 const slot_scan_8058 = {
   name: "slot_scan_8058",
   entryPhys: 0x08058,
   spans: [[0x08058, 0x080ad]],
-  doc: "Y<$07 扫 $003C,y 调 JSR $80AD + X<$02 扫 $3C,x 做 $03CC/$C7/$03CE 交换清理 + JSR $A2A9。",
+  doc: "Y<$07 扫 $003C,y（负且 bit5=0 才压 Y JSR $80AD）+ X<$02 玩家双槽偏移同步（$C7,x↔$03CE,x 按 $03CC,x bit0 定向+#$7F 复位，$03CC,x 恒 +1；b194 勘正『交换清理』）+ JSR $A2A9。",
 };
 
 // $80AD（bank2）：槽动画器派发。A→$19、TAX；$43,x 为负则 INC $03C1,x；
