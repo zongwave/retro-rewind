@@ -1358,7 +1358,10 @@ const noop_rts_8195 = {
   name: "noop_rts_8195",
   entryPhys: 0x14195,
   spans: [[0x14195, 0x14196]],
-  doc: "RTS——空操作返回入口（表直 JSR，两万帧约 4 万次）。",
+  doc: "RTS@$8195——空操作返回入口(两万帧约 4 万次实测)。——勘：旧注『表直 JSR』机理存疑：全库静态扫 "
+      + "JSR $8195(20 95 81) 零站、TBL-$80CA 全幅无 95 81 向量对、JMP ($00AD) 零站；候选机理="
+      + "$07F0 RAM 手写向量($8D 40 默认)未证指向，待动态 predprobe 定前驱再具名。已证前驱=spawn_record_"
+      + "clear_8179 尾落穿($8192 STA $07F3 续 $8195)。体 1 字节合。b245 勘。",
 };
 // $8196：$07FE 位门。BIT $07FE 位 7 清→出 span $8204（已证 RTS）；$07FE&$20
 // 零→$81B7；$07FE&$40 非零→$81B7；否则 DEC $0722 非零→$81B7，归零则
@@ -2161,7 +2164,8 @@ const slot_dir_flip_a04c = {
   name: "slot_dir_flip_a04c",
   entryPhys: 0x0a04c,
   spans: [[0x0a04c, 0x0a056]],
-  doc: "JSR $A03E；$63,x ^= #$80。",
+  doc: "JSR 已证 slot_dir_from_shadow_a03e($A03E)；$63,x ^= #$80(LDA/EOR#$80/STA)；RTS@$A055。"
+      + "体逐字节合。b245 全符。",
 };
 // $A056/$A060：玩家槽(0..1)门读/夹取。注意 xrefs 显示 "$A056 调用者 phys$834a"
 // 实为已证 JMPI 跳表 $834A 表字节假阳性，真实调用者 JSR×16（xrefs 全库扫共 17 站，$834A 除外）。
@@ -2241,8 +2245,10 @@ const slot_init_tail_a_8343 = {
   name: "slot_init_tail_a_8343",
   entryPhys: 0x08343,
   spans: [[0x08343, 0x08366]],
-  doc: "槽初始化 A 版：BMI 门(冷)→JSR 已证 $A026；$0316,x=0/$0325,x=#$09/$C7,x=#$05；" +
-       "$4A,x|=#$80；JSR $C006 far #$1D。入口=已证 $80AD 派发；尾入 $8366。",
+  doc: "槽初始化 A 版：BMI 门(冷)→JSR 已证 $A026+JSR 已证 player_slot_gate_read_a056($A056)；"
+      + "$0316,x=#$00/$0325,x=#$09/$C7,x=#$05；$4A,x|=#$80；JSR 已证 far_jump_bank5_c006($C006) "
+      + "far #$1D；尾落穿 $8366 服务尾。入口=已证 slot_animator_jmpi_80ad 派发。"
+      + "——勘：漏 JSR $A056 一步(b241 兄弟 slot_init_tail_b_83ad 同款第二例)。体逐字节合。b245 勘。",
 };
 // 注：$8370-$8396 段（$837F 链）前驱来源疑为 bank5 已证区派发（窗口混读），
 // 本批 tail_a span 止 $836F 让位该段，待后批 predprobe 定窗再勘。
@@ -2250,7 +2256,8 @@ const slot_service_tail_a_8366 = {
   name: "slot_service_tail_a_8366",
   entryPhys: 0x08366,
   spans: [[0x08366, 0x0836f]],
-  doc: "服务尾 A 版：JSR 已证 $9DE5/$A060/$9DFD + RTS。入口=已证 $80AD 派发 + 落穿。",
+  doc: "服务尾 A 版：JSR 已证 $9DE5/$A060/$9DFD + RTS@$836F。入口=已证 slot_animator_jmpi_80ad 派发 + "
+      + "slot_init_tail_a_8343 尾落穿。体逐字节合。b245 全符。",
 };
 const slot_timer_clear_8397 = {
   name: "slot_timer_clear_8397",
@@ -2661,7 +2668,9 @@ const cam_delta_build_8425 = {
   name: "cam_delta_build_8425",
   entryPhys: 0x10425,
   spans: [[0x10425, 0x10460]],
-  doc: "相机相对差构建：$3C,x&1 玩家→$92/$9B+$AD/$B6→$03AD/$03AE；$D2+$40/$D3→$03AF/$03B0；差→$03B1/$03B2，BCC→C=0 出。入口=JSR $83FF。",
+  doc: "相机相对差构建：$3C,x&1 非零(BNE)→出；玩家→$92,X+$AD,X→$03AD、$9B,X+$B6,X(ADC 带进位)→$03AE；"
+      + "$D2+$40→$03AF、$D3+ADC#$00→$03B0；$03AD−$03AF→$03B1、$03AE−$03B0→$03B2(高字节差)，"
+      + "BCC→跳 $8460 C=0 出。入口=JSR $83FF(xrefs 恰 1 站)。体逐字节合。b245 全符。",
 };
 const pos_bump2_sec_8460 = {
   name: "pos_bump2_sec_8460",
@@ -3656,7 +3665,10 @@ const pair_midpoint_merge_9658 = {
   name: "pair_midpoint_merge_9658",
   entryPhys: 0x19658,
   spans: [[0x19658, 0x19683]],
-  doc: "玩家对合并中点：X=($3c,X 非负?1:0) 定目标槽；$77+$78→$77,X、$80+$81→$80,X 后 16 位 lsr/ror 折半；$92+$93→$92,X、$9b+$9c→$9b,X 折半 RTS。中段 $9660=bmi $965c 目标。入口=player_spawn_init_95ad 带内 jsr $9654(fuzz_long 实测 (19654)->(19658)，(19682)->(19657) 回)。",
+  doc: "玩家对合并中点：X=($3c,X 非负?1:0)(BMI 跳 $9660) 定目标槽；$77+$78→$77,X、$80+$81→$80,X 后 "
+      + "16 位 LSR $80,X/ROR $77,X 折半；$92+$93→$92,X、$9b+$9c→$9b,X 后 LSR $9b/ROR $92 折半 "
+      + "RTS@$9682(两对折半均为高位先 LSR)。中段 $9660=bmi $965c 目标。入口=player_spawn_init_95ad "
+      + "带内 JSR $9654(fuzz_long 实测 (19654)->(19658)，(19682)->(19657) 回)。体逐字节合。b245 全符。",
 };
 const grab_pair_service_9683 = {
   name: "grab_pair_service_9683",
@@ -3828,7 +3840,9 @@ const motion_arm_set_b_rts_d578 = {
 };
 const motion_arm_set_ba_d584 = {
   name: "motion_arm_set_ba_d584", entryPhys: 0x1d584, spans: [[0x1d584, 0x1d59d]],
-  doc: "臂10：B=rec1/2；A=rec7/8；jmp $d59d。入口=TBL-D446 跳表站。execun(play1)。",
+  doc: "臂10：Y=1/2 读 ($2D)→B=$1f:$20(rec2/3 零基)；Y=7/8 读 ($2D)→A=$1d:$1e(rec8/9 零基)；"
+      + "JMP $D59D(=已证 far_jump_bank7_d59d 型尾)。入口=TBL-D446 跳表站(向量 84 D5 字确)。"
+      + "execun(play1)。体逐字节合。b245 全符。",
 };
 const motion_next_d59d = {
   name: "motion_next_d59d", entryPhys: 0x1d59d, spans: [[0x1d59d, 0x1d5ad]],

@@ -17,7 +17,10 @@ const screen_init_a_f04e = {
   name: "screen_init_a_f04e",
   entryPhys: 0x1f04e,
   spans: [[0x1f04e, 0x1f093]],
-  doc: "cli+$FEB8 关显示+$05BB/$05BC=0+$FC20(0)+$0490=0/$048F=$30+$D875/$E214+X=#$2C 经 $F688 记录头+$FCD0 park+$FEB8+A=#8 经 $F69B 画串+$F638 滚动归零+$FD07+$F5BC pump3+A=#$14 $FE7B+$F5DC pump1+RTS；$F050 beq 恒不取($F092 支死)。入口=未证宿主 JSR@$ED73(运行时 1× 实测)。",
+  doc: "CLI+$FEB8 关显示+$05BB/$05BC=#0+$FC20(0)+$0490=#$00/$048F=#$30+JSR $D875/$E214+X=#$2C 经 $F688 "
+      + "记录头+$FCD0 park+$FEB8+A=#$08 经 $F69B 画串+$F638 滚动归零+$FD07+$F5BC pump3+A=#$14 $FE7B+"
+      + "$F5DC pump1+RTS@$F092；$F050 BEQ LDA#$80 恒不取($F092 支仅经跳入，死支注记属实)。"
+      + "入口=未证宿主 JSR@$ED73(xrefs 恰 1 站，运行时 1× 实测)。体逐字节合。b245 全符。",
 };
 // $F093：屏初始化 B（A 的同族变体：串索引 A=#2、无 X=#$2C 记录头一段），
 // 尾部多做 $FC/$FD=0、$04A5=#$60、$EC=#$80、$F0=0、$FEAC 开显示，再 3×

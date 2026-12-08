@@ -70,7 +70,9 @@ const knockback_state19_8e4c = {
 };
 const state1a_relay_snd_8e6d = {
   name: "state1a_relay_snd_8e6d", entryPhys: 0x08e6d, spans: [[0x08e6d, 0x08e7f]],
-  doc: "状态 $1A 中继带音：guard→JSR 已证 $A026→$C006 #$1C→A=#$1A JSR 未证 $A370 RTS。入口=TBL idx57+已证 $80AD 实测 289×。",
+  doc: "状态 $1A 中继带音(idx57=6D 8E@phys$813C 字确)：guard→JSR 已证 $A026→JSR 已证 "
+      + "far_jump_bank5_c006($C006) 参 #$1C→A=#$1A JSR 已证 state_transition_a370($A370) RTS@$8E7E。"
+      + "——勘：旧注『JSR 未证 $A370』过时(已证 pattern 第九例)。入口=TBL idx57 表对 raw。体逐字节合。b245 勘。",
 };
 const state18_drain_8e90 = {
   name: "state18_drain_8e90", entryPhys: 0x08e90, spans: [[0x08e90, 0x08ed5]],
@@ -173,7 +175,9 @@ const slot_param_call_a338 = {
 };
 const slot_rec_copy_pair_a34c = {
   name: "slot_rec_copy_pair_a34c", entryPhys: 0x0a34c, spans: [[0x0a34c, 0x0a359]],
-  doc: "槽动画记录双拷贝：$0359,Y←$0359,X、$0361,Y←$0361,X；RTS。入口=12 处静态 JSR(含本域 $a24d 未证宿主)+实测。",
+  doc: "槽动画记录双拷贝：lda $0359,x→sta $0359,y；lda $0361,x→sta $0361,y；RTS。"
+      + "入口=静态 JSR 恰 12 站(xrefs 字确：$84E8/$8F9F/$904F/$92E2/$93D8/$9458/$94DE/$956A/$95E8/"
+      + "$9683/$990E/$A24D，含本域 $a24d 未证宿主)。体逐字节合。b245 全符。",
 };
 const slot_diff_bump_a359 = {
   name: "slot_diff_bump_a359", entryPhys: 0x0a359, spans: [[0x0a359, 0x0a370]],
