@@ -722,10 +722,10 @@ const state68_init_99eb = {
 };
 const state69_arm_9a02 = {
   name: "state69_arm_9a02", entryPhys: 0x09a02, spans: [[0x09a02, 0x09a25]],
-  doc: "TBL-$80CA idx105(k113=state $69) handler(装态 $32)：guard→JSR 已证 $A026+$0325"
-      + ",x=#$0c+$032d,x=#$80+$4a,x=0+$044a,x=#2；A=#$32 JSR 已证 $A370；尾 JSR 已证 "
-      + "$9DFD；RTS。岛 [9a25,9a31)=REC-9A25(state $32 prog$9a25/rec$9a2b)。入口=TBL "
-      + "表对 raw。",
+  doc: "TBL-$80CA idx105(k113=state $69，表对 02 9a@phys$819C 字确) handler(装态 $32)：$43,x BMI 直落装态段；"
+      + "非负支 JSR 已证 $A026+$0325,x=#$0C+$032D,x=#$80+$4A,x=#$00+$044A,x=#$02；两路汇 A=#$32 JSR 已证 "
+      + "state_transition_a370；尾 JSR 已证 $9DFD；RTS。岛 [9A25,9A31)=REC-9A25(state $32 prog$9a25/rec$9a2b，"
+      + "字节 00 01 02 03 04 04 10 03 01 03 7F 7F 数据形照录)。体逐字节合。b230 全符。",
 };
 /* b82 扩窗：bank4 log$9A31-$9D9C(phys$09a31-0x09d9c) TBL-$80CA idx106-121
  * (k114-k129) 状态机族末段。k129-132 四槽共享 $9d9b 空操作(RTS)；

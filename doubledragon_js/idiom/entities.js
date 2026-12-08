@@ -238,7 +238,11 @@ const dual_slot_emit_stage = {
   name: "dual_slot_emit_stage",
   entryPhys: 0x0adc6,
   spans: [[0x0adc6, 0x0ae20]],
-  doc: "玩家/对象记录三段装载 $23-$28，按 $05 bit1/bit2 分别转 $AE21 派发。",
+  doc: "双槽记录预置：X=$19 与 X=$1a 各三连 $43/$0063,x/$030F,x→$23:$25/$26:$28；$05 bit1 置→"
+      + "$0E..$12←$26/$27/$28/$19/$1a（转 $1a 槽三连，$11←$19/$12←$1a）JSR 已证 "
+      + "sprite_attr_dispatch_patch($AE21)；$05 bit2 置→$0E..$12←$23/$24/$25/$1a/$19（转 $19 槽三连，"
+      + "$11/$12 互换）JSR $AE21；RTS。两臂皆体内 JSR（旧注『JSR 出 span』系指目标 $AE21 在 span 外）——"
+      + "b230 补：两臂所转记录三连与 $11/$12 互换细节。全身体逐字节合。b230 全符。",
 };
 // $AE21：$0E&$7F ×2 索引 $BA32 表→$29:$2A；JSR $AE66 向量派发（出 span）；
 // 负向分支 RTS；否则记 $03E7,x=#$60 并按 $43 值域补丁 $43/$4A。
@@ -442,9 +446,10 @@ const bcd_digit_add_be5e = {
   name: "bcd_digit_add_be5e",
   entryPhys: 0x0be5e,
   spans: [[0x0be5e, 0x0bec1]],
-  doc: "BCD 单 digit 加：A=加数(0-9)，Y=digit 号($05)；取 $0486,Y 半字节（奇数位经 4×LSR 取高半），"
-      + "模 10 加回写（奇数位 4×ASL 归位），和≥10 → Y+1 递归进位 JSR $BE5E。span 尾 $bec1 起为"
-      + "数据区不入。入口=JSR $be03/$be0f/$bebd（均在已证 bcd6_add_packed_bdfb span 内）。",
+  doc: "BCD 单 digit 加：A=加数(0-9)→$04、Y=digit 号→$05；Y>>1 取 $0486,Y 入 $06，$05 奇→4×LSR $06 取高半；"
+      + "AND#$0F ADC $04，≥$0A 则 SBC#$0A（CMP 后 C=1 路，模 10）；回写偶位保留高半/奇位 4×ASL 归位保留低半；"
+      + "$04 和仍≥$0A → A=#$01 LDY $05 INY JSR 自身递归进位；RTS。span 尾 $BEC1 起数据区不入。体逐字节合。"
+      + "入口=JSR $BE03/$BE0F（∈已证 bcd6_add_packed_bdfb）＋体内递归 $BEBD，xrefs 恰 3 站字确。b230 全符。",
 };
 
 /* b86 bank7 记录寻址辅助对($C8AD/$C997)：camera/recordbuf/cmdstream 已证调用方
@@ -2366,8 +2371,13 @@ const slot_selector_a_845c = {
   name: "slot_selector_a_845c",
   entryPhys: 0x1845c,
   spans: [[0x1845c, 0x184b7]],
-  doc: "目标选择链：ASL 分支两变体；JSR $84C6/$8587/$853C/$8564 分类，CS 即采纳 Y=#$11/$2F/$30/$31/$33；" +
-       "$0446,x 负再按型($0F&==4→#$42)查表 $84C0,x(出span)定 Y=#$42/$43/$45/$2D；尾 $84AD LDX $3B+$84AF STY $43,x/$0430,x=#$05+RTS。入口=类型检查 BNE。",
+  doc: "目标选择链：ASL BCC 分两变体。变体1（C=1）：JSR 已证 slot_classify_lo_84c6→CS 采纳 Y=#$11；JSR 已证 "
+      + "slot_classify_hi_8587→CS 采纳 Y=#$31；否则 Y=#$33，$0446,x 负且 &$0F==$04→Y=#$42（此腿无查表）"
+      + "否则保 $33；变体2（C=0）：$84C6→$11、已证 slot_classify_mid_853c→$2F、已证 slot_classify_any_8564→"
+      + "$30，皆墨 Y=#$2D——勘：旧注把两支负腿搅混且把 #$2D 系为查表输出：#$2D 实为 $0446,x 非负默认；查表 "
+      + "$84C0,x（出span，x=$0446&$7F）唯变体2负腿——表值非负→Y 保 #$42（负腿先预置），负→#$43 且 x==$02→"
+      + "#$45。尾 $84AD LDX $3B→$84AF STY $43,x+$0430,x=#$05+RTS。入口=类型检查 BNE@$18437 落点字确"
+      + "（分支扫描唯一，xrefs 无 JSR/JMP）。b230 勘。",
 };
 // $84B7：活跃门——LDA $042C,X; BEQ $84BF(RTS，span 内)；否则 JSR 已证 slot_engage_85aa 后落同
 // RTS。入口=JMP@$8432（已证 slot_target_gate_842b 正文，全 PRG 唯一 JMP 站；两万帧观测 1494 次）。
@@ -2404,7 +2414,9 @@ const slot_classify_any_8564 = {
   name: "slot_classify_any_8564",
   entryPhys: 0x18564,
   spans: [[0x18564, 0x18587]],
-  doc: "目标分类(敌型$12)：$19=0..3 环 JSR $85F9+$863B+$8648(0)，全过→SEC 出。",
+  doc: "目标分类(敌型$12)：$19=#$00 起 0..3 环：JSR 已证 record_owner_gate_85f9→已证 record_id_12_863b→A=#$00 "
+      + "JSR 已证 quad_params_load_8648，任一 CC→次轮，全过→SEC RTS；四轮皆墨→$8585 CLC RTS——勘：旧注漏记"
+      + "穷尽 CLC 出（b229 hi/mid 同款）。入口=JSR 恰 1 站 $848D∈slot_selector_a_845c（b230 字确）。b230 勘。",
 };
 const slot_classify_hi_8587 = {
   name: "slot_classify_hi_8587",
@@ -3086,9 +3098,10 @@ const sub_countdown_b042 = {
   name: "sub_countdown_b042",
   entryPhys: 0x13042,
   spans: [[0x13042, 0x13051]],
-  doc: "子表槽1 倒计时(fz 246/lg 181)：DEC $0464,x 非零→BNE 界内跳入 sub_ptype19_b05e 共享尾 $B074 直返；"
-      + "到点 $0464,x=#$FF，LDA#$FF 置 Z=0⇒$B04F BNE $B03D 恒取(=解锁存，实测 41/41、29/29 全取，疑点排除)。"
-      + "$B045 观测 1 次 far-RTI 落入(bank7 $8C26 PLA/PLA/RTI 远返存根；全域无静态 JSR $B042)，不需额外入口。",
+  doc: "子表槽1 倒计时(fz 246/lg 181，$B033 槽1 向量 42 b0 字确)：DEC $0464,x/LDA 非零→BNE 界内跳入 "
+      + "sub_ptype19_b05e 共享尾 $B074 直返；到点 $0464,x=#$FF，LDA#$FF 置 Z=0⇒$B04F BNE $B03D 恒取"
+      + "(=解锁存，实测 41/41、29/29 全取，疑点排除)。$B045 观测 1 次 far-RTI 落入(bank7 $8C26 远返存根)；"
+      + "全域无静态 JSR $B042（xrefs 复空）。b230 全符。",
 };
 const sub_pflag_c0_b051 = {
   name: "sub_pflag_c0_b051",
@@ -3206,13 +3219,12 @@ const pair_slot_scan_b38f = {
   name: "pair_slot_scan_b38f",
   entryPhys: 0x1338f,
   spans: [[0x1338f, 0x1340b]],
-  doc: "配对槽扫描(入口=已证 slot_classifier_a5ee 内 JSR $A674，fz 44/lg 34)："
-      + "$0448,x 负→CLC-RTS；$19 从 4 扫到 7 查伙伴槽 Y：跳过条件 $003C,Y 正 ∨ "
-      + "$0043,Y&$7F≠$65 ∨ $0359,Y≠$035B,x；命中定 $1c=表($C1,x:2→0/3→$0D/4→$1A/"
-      + "其余→CLC-RTS)；V=行表 $B40B[$00BF,Y−$12+$1c]，V==$FF→跳过；($6A,x&$70)"
-      + "==((V+1)<<4&$70)→伙伴 $004A,y bit6 采样($B400 BNE $B402 零长度恒落穿)→"
-      + "$0454,x=$19、SEC-RTS；扫尽→CLC-RTS。fz 环体 132 转、44 次 CLC 出，"
-      + "SEC 命中径 $B3F8-$B408 带内冷(静态径路已核)。$B392 BMI 恒不取。",
+  doc: "配对槽扫描(入口=已证 slot_classifier_a5ee 内 JSR $A674 恰 1 站字确，fz 44/lg 34)：$0448,x 负→CLC-RTS；"
+      + "$19=#$04 升环查伙伴槽 Y：跳过 $003C,Y 正 ∨ $0043,Y&$7F≠$65 ∨ $0359,Y≠$035B,x；命中定 $1c="
+      + "表($C1,x:2→0/3→$0D/4→$1A/其余→CLC-RTS)；V=行表 $B40B[$00BF,Y−$12+$1c]（SBC#12/ADC $1c 字节序确），"
+      + "V==$FF→跳过；($6A,x&$70)==((V+1)<<4&$70)→伙伴 $004A,y bit6 采样($B400 D0 00 零长度 BNE 恒落穿 "
+      + "quirk 照录)→$0454,x=$19、SEC-RTS；环尽（$19 达 $07）→CLC-RTS。fz 环体 132 转、44 次 CLC 出，"
+      + "SEC 命中径 $B3F8-$B408 带内冷(静态径路已核)；$B392 BMI 恒不取(运行时口径)。b230 全符。",
 };
 const pair_relay_b432 = {
   name: "pair_relay_b432",

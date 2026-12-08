@@ -163,7 +163,11 @@ const cam_entity_screen_delta_db3a = {
   name: "cam_entity_screen_delta_db3a",
   entryPhys: 0x1db3a,
   spans: [[0x1db3a, 0x1db5f]],
-  doc: "$FC:$FD=($77:$80)−($78:$81)，负则 JSR $DBA3；阈值 $7E 内 JSR $DBB5+$DA4B 汇 $DB62，否则 JSR $DAD8 落穿。",
+  doc: "$FC:$FD=($77:$80)−($78:$81)（小端 16 位减，SEC 首减/续减承借位，字节序 $77−$78→$FC、$80−$81−borrow→"
+      + "$FD）；BMI→JSR 已证 $DBA3 取补（BPL 跳过）；$FD==0 ∧ $FC<$7E→JSR cam_delta_slot_scan_dbb5+JSR "
+      + "$DA4B 后 JMP cam_target_accumulate_db62；否则（$FD≠0 ∨ $FC≥$7E）BNE/BCS 落兄弟入口 $DB5F：JSR 已证 "
+      + "copy_d0_to_29($DAD8) 后落穿 $DB62。入口=JSR 点 $DA1A∈entities:player_pos_substream（头注复确）。"
+      + "体逐字节合。b230 全符。",
 };
 // $DB62（$DB5C JMP 进入，另有 $DB8E/$DB9F 兄弟入口）：双对象坐标和
 //   $FC:$FD = ($92+$AD, $9B+$B6)，$FE:$FF = ($93+$AE, $9C+$B7)，
@@ -196,7 +200,10 @@ const cam_delta_slot_scan_dbb5 = {
   name: "cam_delta_slot_scan_dbb5",
   entryPhys: 0x1dbb5,
   spans: [[0x1dbb5, 0x1dbe3]],
-  doc: "四候选差值 $FC-$FF 里自 X=3 下探首个 <$40 槽（Y=0）；$DBD9 兄弟入口做 X≥2 折算后汇已证 $DBE3。",
+  doc: "四候选字节 $FC=$77−$D0/$FD=~$FC/$FE=$78−$D0/$FF=~$FE（EOR#$FF 反值置奇字节，与 cam_slot_limit_clamp_dbe9 "
+      + "b228 勘同构互证）；X=#$03 起 LDA $FC,x CMP#$40 BCC→命中 $DBD9，未中 DEX/BPL 下探，穷尽→LDY#$00 RTS；"
+      + "兄弟入口 $DBD9：CPX#$02 BCC 尾，否则 DEX DEX CMP $FC,x/BCS 尾，汇已证 entities:x2_pair_advance_dbe3"
+      + "（span 止 $DBE3 让位）。体逐字节合。b230 全符。",
 };
 // $DBE9（JSR 点 $DB98）：$FC=~((($92+$AD)−$D2))、$FE=~((($93+$AE)−$D2))；
 //   X=#2 起在 $FC,x 上做 #$60/#$50 阈值与 $FA,x 比较的槽折算网
@@ -225,8 +232,12 @@ const cam_advance_record_c191 = {
   name: "cam_advance_record_c191",
   entryPhys: 0x1c191,
   spans: [[0x1c191, 0x1c213]],
-  doc: "相机前进记录装载：$1A 符号选向，视口 $00D8:$00D9 ±8 并快照 $29:$2A/$2F:$30，"
-      + "JSR $C8AD；记录项→$048F 与 $049C 脏比较，不等写 $049C-$049F JSR $FEC4，相等转 $C213。",
+  doc: "相机前进记录装载对：入口=cam_x_base_gate_c160 尾 BNE@$C18C（d0 03，C 承 SBC $00D9——勘：头注『$C18C BCC』"
+      + "支型误书 BCC 实 BNE）。$C191 BCC $C1BE：C=0→负向径（$29:$2A/$2F:$30←$00D8:$00D9 快照、$1A←$00D8、"
+      + "$00D8:$00D9−=8）——勘：头注『CC 走正向』向反，CC 实走 −8 负向；正向径须 C=1 ∧ $1A(BIT/BMI)非负："
+      + "快照+=$00D8:$00D9+=8、$1A←$00D8、$2A/$30←快照+1 后 JMP $C1D9。汇 $C1D9：$2B:$2C←$00DA:$00DB−$11"
+      + "(ADC#$EF 借位形)、JSR 已证 $C8AD；($29),4→$048F、($29),5 与 $049C 脏比较：相等→$C213 出span（由 "
+      + "scroll_record_tail_c213 接应），不等→写 $049C-$049F 四字节+JSR 已证 $FEC4。全身体逐字节合。b230 勘。",
 };
 // $C213：$C191 的记录尾续段（入口=$C1F9 beq $C213 与 $C210 JSR $FEC4 落穿，
 // 两入口均在 C191 span 带内）。$2B:$2C←$00DA:$00DB，JSR 已证 $C394 行几何；
