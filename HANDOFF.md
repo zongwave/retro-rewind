@@ -2290,3 +2290,15 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   分支指令——审入口时遇『无 JSR/JMP 静态站』结论前先跑分支扫描，勿只信 xrefs（第三次验证）。
 - 未拍榜余 293/919。本会话累计 b191-b232 四二批 385 员次、勘 185 处。
   下批候选（b210_pick 顺延）：见 pick 输出顺位。
+## 2026-12-08 b233：未拍榜十员对拍（窗口态3B/配对行为init/HP钳位/臂4/臂9/姿态8接力/翻转服务/条件换态/姿态7接力/子表vec0巨员）
+- 勘 6（详见 commit 3d51b39）：window_state3b 表索引 $0435+写位 LDX$3B 失书；pair_behav_init $B241 返回 Z
+  依赖三路（Z=1 双调）搅混成二分；flip_svc_b1f2 两 legs 搅混＋正腿 $B254 误书 $B235＋入口 BPL@$B1EA/
+  BCC@$B1B8；cond_state_pick_af63 值选 2/4 误书 +2/+1＋INC 方向反；anim7_relay18 不清零 $55（relay 语义）
+  『余同 anim7_timer』失准；pair_state0_ab5e $B260 具名 neg16_29_b260＋vec0 表项字确，体全合。
+- 全符 4：hp_sub_immediate_aec0；motion_arm_set_anchor_d4d9；motion_arm_set_b_rts_d578；anim8_relay18_871d。
+- **新工具事实（入账，修正台账）**：TBL-D446 臂号=**distinct 目标首现序**（66/7f/ac/d9/e7/15/38/55/78/84 =
+  arm1..10，重复槽共享臂号），**不是** item+1！向量 phys：d4d9=item3/$1D44C、38d5=item6..8、55d5=item9/10、
+  78d5=item11/12、84d5=item13..15。旧账 b229『item 7=55 d5』系 item 数错置（臂8 本身正确）。
+  另：b232 分支扫描 bank 映射教训沿用（本批 flip_svc/cond_pick 入口皆分支站，xrefs 空≠无静态入口）。
+- 未拍榜余 283/919。本会话累计 b191-b233 四三批 395 员次、勘 191 处。
+  下批候选（b210_pick 顺延）：见 pick 输出顺位。
