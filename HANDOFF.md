@@ -2185,3 +2185,13 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   （sta74c_iny_8295 落穿互合）；pos_add764_flag8_83a1；xf_pair_bd；sub_geom_band_b075（$B033 槽4 向量确）。
 - 未拍榜余 393/919。本会话累计 b191-b222 卅二批 285 员次、勘 134 处。
   下批候选（b210_pick 顺延，以 pick 输出为准）。
+
+## 2026-12-08 b223：未拍榜十员对拍（场景初始化链/命令流发射/coord尾RTS/VRAM槽写族2员/VBlank等待环/写梯尾/进位0尾/条件Δ号/配对减）
+- 勘 4：scene_init 漏 $F0/$FEAC/$F1 三连+两死壳注；vram 写族两员各漏 LDA $2002 读状态一笔（**pattern：
+  $2006 写对前必伴 $2002 读，审 PPU 写员先查**）；f56e 入口 5 站中 2 站居 b222 死壳动态仅 3；
+  vsync_wait 候 2 次非 3 次（LDX #$02）。
+- 全符 6：cmd_stream2_emit_a（向量候选 94 e8@phys$1e887 观察项）；rts_tail_9f7d；inc_y_carry_ok_83b1；
+  ret_iny_clc_82a6；cond_offset_delta_sign（$1F bit0 极性镜像腿有效、$87F9 逐字节同；$EDBA 跨窗 far 站）；
+  pair92_sub_83d4（入口 BPL@$83C4∈pos_sub_gated_83c1，$0369 号门镜像族）。
+- 未拍榜余 383/919。本会话累计 b191-b223 卅三批 295 员次、勘 138 处。
+  下批候选（b210_pick 顺延）。
