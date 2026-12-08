@@ -2446,3 +2446,14 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   state74_snd_9b12；state_write_table_81ca；init_svc_8800（JSR 8800 全库扫恰 2 站 $19513/$1EE7E）。
 - 新教训：pose7 变体族（87bf/8838/8932/896c/89a6）doc 简写『余同』易漏写共享写序列，审员须逐写展开对照。
 - 未拍榜余 153/919。巨员剩 4。下批顺位见 pick。
+
+## 2026-12-08 b247：未拍榜十员对拍（勘 2/全符 8；未拍榜余 143/919）
+- 勘 2：state17_relay_8e14（『未证 $A370』过时，pattern 第十一例）；timer_flip_toggle_aab5
+  （入口双径误注：$AAA9 实为 NOP——线性反汇编从数据段起跑必错位，界内跳入须从指令边界解码后判定；
+  唯一跳入=$AAA4 BNE）。
+- 全符 8：rec_eq4_88c9；pair_tramp_ad90；slot_reset_motion_8a51；state24_tailjmp_91fa；
+  pair_relay_b432（JSR 全库扫恰 1 站，BNE 条件径+RTS 落穿 loader_ab3a）；ppu_mask_set_08；
+  screen_init_boot_f662；bank4_tramp_bec7_8006。
+- 新教训：判定『界内跳入』必须从已知指令边界 disph，从 span 外随意地址线性解码会把操作码读成
+  指令（$AAA9 NOP 误读 BPL 之源）；JSR 尾→被调 RTS 回 JSR+3 亦可构成『落穿』入口（ab3a 先例复核）。
+- 未拍榜余 143/919。巨员剩 4。下批顺位见 pick。
