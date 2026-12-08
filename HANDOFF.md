@@ -2406,3 +2406,11 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 新教训：『零则/非零则』类支向注记必须按 BEQ/BNE 落点核对；×16 类乘移位注意前后 INX/INY 补偿步。
 - 未拍榜余 194/919。下批候选：pair_state3_adcd(391)/pairrespawn_9004(696) 巨员与 prop_anchor_setup_bec7(764)
   已近尽，剩小员可照常十员一批。
+
+## 2026-12-08 b243：未拍榜九员对拍（勘 1/全符 8；未拍榜余 185/919）
+- 勘 1：state72_table_9a9e（TBL-9AD5/9AE1 容量 12B/7B 互换；idx108=9E 9A@phys$81A2 补记）。
+- 全符 8：state06_watch_9247（idx75）；state23_callpair_91c4（idx72、$A359 具名）；anim5_latch_8693（idx19）；
+  ppu_display_on_feac（9 站）；spawn_record_commit_80f6（$80F1 比较环字确）；far_wrap_bank4_8006_x；
+  calibrated_wait_fe7b；record_hdr_preset_f680（5 站恰）。
+- 注：本批九员（第十候选名不存在的旧引用弃）；TBL idx 十进制槽位公式 (addr−$80CA)/2 再验四例。
+- 未拍榜余 185/919。巨员剩 pair_state3_adcd(391)/pairrespawn_9004(696)/prop_anchor_setup_bec7(764)。
