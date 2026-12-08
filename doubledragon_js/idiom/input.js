@@ -78,8 +78,9 @@ const pad_stable2_dead_fdb8 = {
   spans: [[0x1fdb8, 0x1fdd4]],
   doc: "死变体：$FDF0+$FE12 双采样候稳→出 span $FD91。全 PRG 无调用点+五带 0 转移。",
 };
-// $FDD4：快照+边沿历史变体：JSR $FDF0 后 $04/$05→$E2/$E3，X=3 环
-// $E0,X/($DC,X) 交换(AND 混合)后 RTS。
+// $FDD4：快照+边沿历史变体：JSR $FDF0 后 $04/$05→$E2/$E3，X=3..0 环
+// $E0,X/$DC,X 双字节交换(b207 实化：TAY→EOR $DC,X→AND $E0,X→STA $E0,X→STY $DC,X，
+// 即新 $DC,X=旧 $E0,X、新 $E0,X=旧 $E0,X & ~旧 $DC,X，AND 混合非纯对调)后 RTS。
 const pad_snapshot_dead_fdd4 = {
   name: "pad_snapshot_dead_fdd4",
   entryPhys: 0x1fdd4,

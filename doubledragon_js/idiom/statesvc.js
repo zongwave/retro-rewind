@@ -148,10 +148,13 @@ const state_transition_a370 = {
 
 const init18_snd_timer_8d24 = {
   name: "init18_snd_timer_8d24", entryPhys: 0x08d24, spans: [[0x08d24, 0x08d49]],
-  doc: "TBL-$80CA idx48 handler：非法前导 4 条(NOP #$B5/SRE ($30),Y/ORA ($20,X)/ROL $a0"
-      + "——SRE 对 ($30),Y 有 LSR 回写副作用，随例程原样保留)；LDA #$00→$0316,x、"
-      + "#$18→$c7,x、LDA #$4D JSR $C006(b70 勘正=bank14 跳板→已证 $FC20)；inc $55,x"
-      + " 计满 #$06 则 $43,x=0 卸任；JSR 已证 $9DE5、RTS。入口=TBL idx48 表对 raw"
+  doc: "TBL-$80CA idx48 handler：LDA $43,x，负→跳共同尾(不调 $A026)。b207 勘正："
+      + "旧注『非法前导 4 条 NOP #$B5／SRE（$30),Y／ORA（$20,X）／ROL $a0 随例程保留』全证伪"
+      + "——span 起首即 LDA $43,x 无任何前导指令，$8D1B-$8D23 属紧邻 REC 岛数据"
+      + "(kil/nop 乱码形)不在本例程 span，SRE/ORA/ROL 在本 span 一个都不存在。"
+      + "非负支 JSR 已证 $A026+LDA #$00→$0316,x、#$18→$c7,x、LDA #$4D JSR $C006"
+      + "(b70 勘正=bank14 跳板→已证 $FC20)；共同尾 INC $55,x，读回 CMP #$06，"
+      + "<6 跳过，≥6 则 LDA #$00→$43,x 卸任；JSR 已证 $9DE5、RTS。入口=TBL idx48 表对 raw"
       + "(状态码门控，沿 b70 惯例)。岛 REC-8D1B(state $12 prog$8d1f/rec$8d1b)紧邻其前。",
 };
 const state13_flip_8d49 = {
@@ -163,7 +166,8 @@ const state13_flip_8d49 = {
 };
 const state14_gate_8d80 = {
   name: "state14_gate_8d80", entryPhys: 0x08d80, spans: [[0x08d80, 0x08d8d]],
-  doc: "TBL-$80CA idx50 handler：LDA $43,x，负→跳 ROL $a0；LDA #$14 JSR 已证 $A370"
+  doc: "TBL-$80CA idx50 handler：LDA $43,x，BMI→$8D87(负不调 $A026)——b207 勘：旧注"
+      + "『负→跳 ROL $a0』系乱码误注，span 内无 ROL；LDA #$14 JSR 已证 $A370"
       + "(state $14 记录基复用 REC-8D77 岛、流程序=REC-8D8D 4B 岛)；RTS。"
       + "入口=TBL idx50 表对 raw。",
 };

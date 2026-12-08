@@ -36,7 +36,7 @@ const demo_record_match_f110 = {
   name: "demo_record_match_f110",
   entryPhys: 0x1f110,
   spans: [[0x1f110, 0x1f14c]],
-  doc: "演示输入记录比对：$80 bit7|$35 bit6|$FC==$FF|$E0|$E1==0 四守卫→RTS；否则 JSR $F14C 取指针，($29,X) 与 $E0/$E1 双字节比对，失配 $FC=#$FF、命中 inc $FC 后读一项 !=#$FF 则 $FD=A。入口=带内 JSR $F0E8/$F0EE/$F0F4(均在 screen_init_b_f093 span 内)。",
+  doc: "演示输入记录比对：$80 bit7|$35 bit6|$FC==$FF|$E0|$E1==0 四守卫→RTS；否则 JSR $F14C 取指针，($29),Y 与 $E0/$E1 双字节比对（b207 寻址复核），失配 $FC=#$FF、命中 inc $FC 后读一项 !=#$FF 则 $FD=A。入口=带内 JSR $F0E8/$F0EE/$F0F4(均在 screen_init_b_f093 span 内)。",
 };
 // $F14C：记录流行指针装载。X=$0422→$F162,X 得次表下标→$F172 双字节指针→
 // $29:$2A；Y=$FC*2。RTS。入口=带内 JSR $F126/$F138（$F110 span 内）；
@@ -161,7 +161,8 @@ const attract_dead_ee1d = {
 // —— 第六十四批（2026-12-03）：南带 $FAAA-$FFD9 attract 串驱动+复位/选角胶合 ——
 // $FAAA：attract 标题/演示串驱动。头：$35|=#$02+JSR 已证 $FEB8+SEI+$FC=0；$FAB8 由
 // $FBC6,X(X=$0422) 取对数(0→RTS)→$FD。主环 $FAC3：JSR $FEB8；$35 bit2=0→$FAF4(标题支：
-// $34 bit4 置位则清位后收尾，否则 $FBD6,X(X=$0422<<1) 串指针→$29:$2A+$FF=#$C8+($29,X)
+// $34 bit4 置位则清位后收尾，否则 $FBD6,X(X=$0422<<1) 串指针→$29:$2A；独立 $FF=#$C8
+// （非『($29)+$FF』，b207 勘）；LDY $FC 后 LDA ($29),Y 取字符
 // →JSR 本批 $FC04→JSR 已证 $CD20/$F638/$F02E+$EC=#$40+$F0=0+JSR $FEAC/$FC20×#$0E/
 // $FB7F×0→候键环 $FB3F(已证 wait_pad_fb3f，span 挖空)+$FE=键快照→JSR $FB7F(1)→
 // $FE&$10→收尾，否则 $FC++ 回 $FAC3)；bit2≠0 支：$0422≠0→收尾，否则 $FF=$FBB1,Y、

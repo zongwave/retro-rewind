@@ -42,7 +42,7 @@ const cmd_input_wait_8fdf = {
 };
 const cmd_init_9039 = {
   name: "cmd_init_9039", entryPhys: 0x19039, spans: [[0x19039, 0x1904e]],
-  doc: "$0498=4、$0499=($2B,X)，ldy #$0B 读 ($2B),X→$C1,X/$C2,X 双写 RTS。入口=(18fab) JSR 实测 1×。",
+  doc: "Y=#$0A：$0498=#$40、$0499=($2B),Y；Y=#$0B 再读 ($2B),Y→$C1,X/$C2,X 双写 RTS（b207 寻址+装载序复核，旧『$0498=4』系 #$40 笔误）。入口=(18fab) JSR 实测 1×。",
 };
 const cmd_record9_load_904e = {
   name: "cmd_record9_load_904e", entryPhys: 0x1904e, spans: [[0x1904e, 0x19086]],

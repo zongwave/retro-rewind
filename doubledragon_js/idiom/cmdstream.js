@@ -106,7 +106,7 @@ const cmd_emit_records_a = {
   name: "cmd_emit_records_a",
   entryPhys: 0x1e9e1,
   spans: [[0x1e9e1, 0x1ea2e]],
-  doc: "流 4 字节头（($29,X) 间址读→$2D..$30）+循环 $1C 写 $0201/$0202 记录（$0202,X=$1D⊕$1B 校验）；JSR $EA7B C 清才扣 $04A7 共 #$04（归零即出环，C 置跳过扣减，b204 实化「命中扣」旧注）；尾续 $E871。",
+  doc: "流 4 字节头（($29),Y 递增间址读→$2D..$30，b207 寻址复核）+循环 $1C 写 $0201/$0202 记录（$0202,X=$1D⊕$1B 校验）；JSR $EA7B C 清才扣 $04A7 共 #$04（归零即出环，C 置跳过扣减，b204 实化「命中扣」旧注）；尾续 $E871。",
 };
 
 // $EA2E：记录发射 B：流 4 字节→$2D..$30，$1E=Y，JSR $E980，$0B/$0C=0 后
@@ -172,9 +172,9 @@ const ntsc_gate_tail_b2d0 = {
 
 // —— 第六十一批（2026-12-03）：bank7 $CD20-$CED6 CHR 流脚本解释器族 ——
 // $CD20：脚本执行入口。A→$19；读 $BFFF PHA 存档；jsr $FCD0 park、$FEB8 关显示；
-// $E9&#$FB→$2000、$2001=0；A=$19 jsr $C997(未证外部透明)；Y=9 取 ($29,X) 首命令
+// $E9&#$FB→$2000、$2001=0；A=$19 jsr $C997(未证外部透明)；Y=9 取 ($29),Y 首命令（b207 寻址复核）
 // cmp #$06：≥6 → X=A 与 $0498/$0499 交换(PHA 原值、X 与 X+2 写入、jsr $FEFD、PLA 还原)
-// →jmp $CD69；<6 → jsr $FF2D(far 桥早退)。$CD69：($29,X)+4..+8 → $048F/$049C-$049F；
+// →jmp $CD69；<6 → jsr $FF2D(far 桥早退)。$CD69：($29),Y 步进取 +4..+8 → $048F/$049C-$049F（b207 寻址复核）。
 // (+0,+1) 装入流指针 $29:$2A；$2C=#$20、$2B=0、$19=0；jsr $CDC6 派发至尽；jsr $FEC4；
 // PLA；jsr $FF2D；jsr $FEFD；$0640=#$FF；$063F=#$80；$FCD0 park；$E8|=#$18；$05B1=#$80；RTS。
 // 入口=已证宿主 JSR@$C0AB(boot_scroll_init span，五带 0 观测静态站点)、JSR@$EF42(park_loop 实测
@@ -228,7 +228,7 @@ const cmd_stream_read_direct_ced7 = {
   name: "cmd_stream_read_direct_ced7",
   entryPhys: 0x1ced7,
   spans: [[0x1ced7, 0x1cee0]],
-  doc: "取由 CPU 直读支：A=($29,X)@Y=$19、$1a=A、inc $19、RTS(不接 $2007 PPU 口，" +
+  doc: "取由 CPU 直读支：A=($29),Y @Y=$19（b207 寻址复核）、$1a=A、inc $19、RTS(不接 $2007 PPU 口，" +
        "流源在 CPU 地址空间)。入口=已证 cmd_ppu_fetch_ceaf doc 预告支路 beq 站 " +
        "$CEB3(bcs，cmp #80)。cold(五带零观测)。",
 };

@@ -327,7 +327,7 @@ const scene_mode6_service_b5b9 = {
        "$064e,x=0/$0644,x=$0653,x-1/置 bit7)；dec $064e,x 下溢→JSR $B5EC 相服务(已证 " +
        "JSR $C000 音效(表 $B7D9/$B7DE 选择，$B7D9 首项 $FF=静音哨兵跳过)、BCS 弃；否则" +
        "JSR $B669 按结构表 $B6ED/$B6EE-$B779 双发 $B586 精灵/或 $B62F 剧本写流($B6BF 记录" +
-       "表→($29,x) 步进 4， terminator→$05b1=$40 收流)，相--，倒计时=表 $B7E3/$B7E7 负→" +
+       "表→($29),Y 步进 4（b207 寻址复核），terminator→$05b1=$40 收流)，相--，倒计时=表 $B7E3/$B7E7 负→" +
        "清挂)。尾 jmp 已证 $B99D(本批 scene_svc_countdown_b99d，链式)。表 $B6BF-$B7EB 随 " +
        "span 吞。入口=已证 scene_svc_gate_b5af span 内 beq 站 $B5B9(cmp #6)。cold。",
 };
