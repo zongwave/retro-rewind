@@ -184,15 +184,15 @@ const cmd_player_reset_9254 = {
 };
 const cmd_slot_init_927a = {
   name: "cmd_slot_init_927a", entryPhys: 0x1927a, spans: [[0x1927a, 0x192ae]],
-  doc: "X=2 槽位初始化：$77,X=$B0、$80/$AD/$B6/$9B/$43,X=0、$92,X=$50、$4A,X=2、$BF,X=$1E、$C7,X=$09、$3C,X=$A0、$0490=$13/$0499=$5A、JSR $FEFD RTS（E 缝 24 条缺口块自此销账）。入口=带内已入 span $9254 JSR@9256 唯一静态点。",
+  doc: "X=#$02 槽位初始化：$77,X=#$B0、$80/$AD/$B6/$9B/$43,X=0、$92,X=#$50、$4A,X=#$02、$BF,X=#$1E、$C7,X=#$09、$3C,X=#$A0、$0490=#$13/$0499=#$5A、JSR $FEFD RTS（E 缝 24 条缺口块自此销账）。入口=cmd_player_reset_9254 span 内 JSR（勘：站址=$9254，旧注 @9256 差 2；全 PRG 扫 20 7a 92 仅 1 处=唯一静态点属实）。余逐写合。b257 勘。",
 };
 const cmd_relaunch_92ae = {
   name: "cmd_relaunch_92ae", entryPhys: 0x192ae, spans: [[0x192ae, 0x192b5]],
-  doc: "TBL-8F6D idx25：$F9=0 后 JMP $8FA9（$8F18 壳外再入 $8FA9 壳——跨壳让位沿 b66 stage_advance 先例）。表对 raw；四带 0 观测。",
+  doc: "TBL-8F6D idx25 字确(@phys$18F9F)：$F9=#$00 后 JMP $8FA9（$8F18 壳外再入 $8FA9 壳——跨壳让位沿 b66 stage_advance 先例）。四带 0 观测。体逐字节合。b257 全符。",
 };
 const cmd_hud_set_92b5 = {
   name: "cmd_hud_set_92b5", entryPhys: 0x192b5, spans: [[0x192b5, 0x192c0]],
-  doc: "$063F=3、$042A=$10 RTS。表对 raw；四带 0 观测。",
+  doc: "TBL-8F6D idx26 字确(@phys$18FA1 表对 B5 92；本表实续至 idx28 与 TBL-8FA5 连体)：$063F=#$03、$042A=#$10 RTS。四带 0 观测。体逐字节合。b257 全符。",
 };
 const cmd_flaga5_40_92c0 = {
   name: "cmd_flaga5_40_92c0", entryPhys: 0x192c0, spans: [[0x192c0, 0x192c6]],
@@ -200,11 +200,11 @@ const cmd_flaga5_40_92c0 = {
 };
 const cmd_next_92c6 = {
   name: "cmd_next_92c6", entryPhys: 0x192c6, spans: [[0x192c6, 0x192ce]],
-  doc: "命令续取（TBL-8F6D idx28+TBL-8FA5 idx0 raw 实测）：PLA×2 弃伪返回、inc $0423 步进记录、JMP $8F18 重入派发。表 raw+派发语义；四带 0 观测。",
+  doc: "命令续取（TBL-8FA5 idx0 表对 @phys$18FA5=TBL-8F6D idx28 同处字确）：PLA×2 弃伪返回、inc $0423 步进记录、JMP $8F18 重入派发。四带 0 观测。体逐字节合。b257 全符。",
 };
 const cmd_flag34_set_92ce = {
   name: "cmd_flag34_set_92ce", entryPhys: 0x192ce, spans: [[0x192ce, 0x192d5]],
-  doc: "TBL-8FA5 idx1 raw 实测：$34|=1 RTS。四带 0 观测=op 码门控。",
+  doc: "TBL-8FA5 idx1 字确(@phys$18FA7 表对 CE 92)：LDA $34 ORA #$01 STA $34 RTS。四带 0 观测=op 码门控。体逐字节合。b257 全符。",
 };
 
 const init_svc_8800 = {
@@ -238,19 +238,19 @@ const rec_eq4_88c9 = {
 };
 const cmp_pair_8945 = {
   name: "cmp_pair_8945", entryPhys: 0x18945, spans: [[0x18945, 0x18958]],
-  doc: "记录双字节与槽值比较：($2B),X/($2B),X+1 对 $d0,X/$d1,X；双等→Y+2 SEC，不等 CLC。入口=已证 script_flag_dispatch_88f0 span 内 JSR 站点 $8903/$8925（静态，随宿主既有带证据）。",
+  doc: "记录双字节与槽值比较：($2B),Y/($2B),Y+1 对 $d0,X/$d1,X（勘：记录索引寄存器=Y，旧注『($2B),X/($2B),X+1』寄存器口别误）；双等→INY×2(Y+2) SEC，任一不等 CLC。入口=已证 script_flag_dispatch_88f0 span 内 JSR 站点 $8903/$8925（两处 20 45 89 字确，静态，随宿主既有带证据）。余体逐字节合。b257 勘。",
 };
 const cmp16_ge_8974 = {
   name: "cmp16_ge_8974", entryPhys: 0x18974, spans: [[0x18974, 0x18990]],
-  doc: "16 位记录值≥槽值判定：($2B):Y 大端减 $d0,X；≥0→Y+1 SEC；否则 JSR 已证 $8990，CS→RTS，NC→JSR sub16_step_89c5 后 CLC。入口=已证 $88F0 span 内 JSR 站点 $8915/$8937（静态，随宿主证据）。",
+  doc: "16 位记录值≥槽值判定：($2B),Y 减 $d0,X；≥0→INY(Y+1) SEC；借位→JSR 已证 $8990 后转 CLC 收尾。勘 2——①『大端』字样误：体=低字节先行（8977 SEC SBC 低位、897F 高位，PHP/PLP 透借位，标准小端 16 位比较）；②旧注『CS→RTS』漏 CLC——$8990 返回 CS/NC 两路皆经 898E CLC 方 RTS（返回标志=NC），NC 路先 JSR sub16_step_89c5。入口=已证 $88F0 span 内站点 $8915/$8937（20 74 89 字确）。余体逐字节合。b257 勘。",
 };
 const sub16_step_89c5 = {
   name: "sub16_step_89c5", entryPhys: 0x189c5, spans: [[0x189c5, 0x189e9]],
-  doc: "槽坐标步进逼近：保 Y 后窥控制字节 ($2B),1；X==0 查 bit5、X==2 查 bit1，命中则 $d0,X 16 位减 1，否则不动 RTS。入口=本批 cmp16_ge_8974 站点 $898B（与已证 $89A1 例程镜像结构，静态）。",
+  doc: "槽坐标步进逼近：STY $33 保 Y、LDY #1 窥控制字节 ($2B),1；X==0 查 bit5(AND #$20)、X≠0 查 bit1(AND #$02)（勘：旧注『X==2』过窄，体为 CPX #0/BNE 二路分支，非零值同路）；位命中则 $d0,X 16 位减 1（SBC #1/#0），不中直通 RTS。入口=cmp16_ge_8974 站点 $898B（20 c5 89 字确；与已证 slot_advance_flag_89a1 镜像结构属实，静态）。余体逐字节合。b257 勘。",
 };
 const attract_flag_89e9 = {
   name: "attract_flag_89e9", entryPhys: 0x189e9, spans: [[0x189e9, 0x189f7]],
-  doc: "$07FE bit1 为零→inc $0423+JSR 已证 $8F18；置位→直通 RTS。入口=TBL-884D idx8 表对 raw 实测；四带 0 观测=op/模式门控（证据式）。",
+  doc: "$07FE AND #$02 bit1 为零→inc $0423+JSR 已证 $8F18；置位→直通 RTS。入口=TBL-884D idx8 表对 @phys$1885D 字确；四带 0 观测=op/模式门控（证据式）。体逐字节合。b257 全符。",
 };
 const mode34_89f7 = {
   name: "mode34_89f7", entryPhys: 0x189f7, spans: [[0x189f7, 0x18a6e]],
@@ -277,7 +277,7 @@ const neg_scan_3e3f_8b47 = {
 
 const pad_hint_gate_8b56 = {
   name: "pad_hint_gate_8b56", entryPhys: 0x18b56, spans: [[0x18b56, 0x18bbc]],
-  doc: "手柄提示门：X 按 $3C 符号选玩家；$d3/$d2 双零且 $0480 非负→$4a,X bit4 置→清 $4a/$4b bit2、$0359/$035a=2、JSR 已证 $FC20 #$3E、$0480=$85/$0481=$80 RTS；bit4 零→$0481 负则清 $43/$44+hint #$3E+$0481=$03 RTS、正则 hint #$FB+inc $0423+JSR 已证 $8F18；前置任一不满足直通 RTS。入口=TBL-884D idx5 表对 raw；四带 0 观测=far op 门控（证据式）。",
+  doc: "手柄提示门：X 按 $3C,X 符号选玩家；$d3/$d2 双 0 且 $0480 非负方入，否则直通 RTS。$4a,X bit2 测试（勘：AND #$04=bit2，与清支 #$FB 所清同位，旧注『bit4』误）——置位→清 $4a/$4b bit2（8B8C 起为非变址，只动玩家 0 槽）、$0359/$035a=#$02、JSR 已证 $FC20 #$3E、$0480=#$85/$0481=#$80 RTS；清零→$0481 负则清 $43/$44+JSR #$3E+$0480=#$85（勘 2：旧注漏 $0480 一写）+$0481=#$03 RTS，正则 hint #$FB+inc $0423+JSR 已证 $8F18。入口=TBL-884D idx5 表对 @phys$18857 字确；四带 0 观测=far op 门控。余体逐字节合。b257 勘。",
 };
 const far_skip_8bbc = {
   name: "far_skip_8bbc", entryPhys: 0x18bbc, spans: [[0x18bbc, 0x18bc8]],
