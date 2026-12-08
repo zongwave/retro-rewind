@@ -2397,3 +2397,12 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 新教训：『落穿』类旧注须验证紧邻尾指令——尾 RTS 即物理阻断落穿，续流观测另有入口（查 TBL/JMPI 表对）；
   TBL-$80CA idx 十进制槽位 = (addr−$80CA)/2，bank0 窗读向量。
 - 未拍榜余 203/919。下批候选：pair_state3_adcd（doc391 巨员慎排）、prop_anchor_setup_bec7（doc764）等。
+
+## 2026-12-08 b242：未拍榜十员对拍（勘 3/全符 7；未拍榜余 194/919）
+- 勘 3：cmd_pack_spawn_8fa9（『零则装载』支向倒置，零→直落尾；$92F7/$FEFD 具名）；
+  sprite_merge_a580（(低7位+1)×16，漏 INY）；timer_stage0_aa39（BEQ@$AA45 恒取 quirk 漏记，第二例）。
+- 全符 7：cmd_input_wait_8fdf；state1c1d_sel_8f51（idx62 字确）；facing_store_neg_b0be；
+  behave3_partner_hold_af3a；facing_xor_state_af97；pair_relay_tail_b478（141B 逐段合）。
+- 新教训：『零则/非零则』类支向注记必须按 BEQ/BNE 落点核对；×16 类乘移位注意前后 INX/INY 补偿步。
+- 未拍榜余 194/919。下批候选：pair_state3_adcd(391)/pairrespawn_9004(696) 巨员与 prop_anchor_setup_bec7(764)
+  已近尽，剩小员可照常十员一批。
