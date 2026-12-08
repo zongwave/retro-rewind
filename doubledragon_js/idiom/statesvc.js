@@ -104,7 +104,9 @@ const rts_tail_9f97 = {
 };
 const rts_tail_9fbe = {
   name: "rts_tail_9fbe", entryPhys: 0x09fbe, spans: [[0x09fbe, 0x09fbf]],
-  doc: "已证 stream_tail_timer_9fb6 尾 RTS 残账块。入口=已证 $9F98/$9FB6 落穿实测 2468/711×。",
+  doc: "RTS 残账块。入口两条——b224 勘：旧注『$9F98/$9FB6 落穿』措辞不实，实为 ①BPL@$9F9A 取支落点（∈"
+      + "slot_stream_countdown_9f98，DEC $55,x 非负之常态回返，b222 勘立）实测 2468×；②已证 "
+      + "stream_tail_timer_9fb6 体尾 INC $5C,X@$9FBC 落穿实测 711×。b224 勘。",
 };
 
 

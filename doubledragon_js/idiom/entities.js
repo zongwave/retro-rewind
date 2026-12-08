@@ -1061,7 +1061,9 @@ const xf_pair_bc = {
   name: "xf_pair_bc",
   entryPhys: 0x09ee0,
   spans: [[0x09ee0, 0x09ee6]],
-  doc: "JSR $9F64 + JSR $9F4A 组合 RTS。",
+  doc: "JSR $9F64＋JSR $9F4A 组合 RTS（20 64 9f/20 4a 9f/60 字节确）。入口=$9EE7 词向量项3（e0 9e@phys$09eed，"
+      + "b222 表四项闭合对应 xf 四员），本员自身无静态调用站；二腿 JSR@$9EE3 目标 $9F4A 全库 JSR 恰 2 站（"
+      + "$9ECE/$9EE3）与 b220 rts_tail_9f63 注恰 2 站互合；一腿目标 $9F64 亦恰 2 站（$9ED9/$9EE0）互证。b224 全符。",
 };
 
 // ---- 第二十一批：槽位帧tick族（bank4 phys$10020-$101a7、$1071f 与
@@ -1697,7 +1699,9 @@ const sta74c_iny_8295 = {
   name: "sta74c_iny_8295",
   entryPhys: 0x14295,
   spans: [[0x14295, 0x14298]],
-  doc: "STA $074C,x 主体——已证 $8270/$8276 门 BCS 落点；落穿已证 $8298 INY SEC RTS。",
+  doc: "STA $074C,x 主体，INY SEC RTS 尾（落穿已证 ret_iny_sec_8298，b222 互合）。入口=BCS@$8278（b0 1b）取支落点"
+      + " 唯一站∈slot_x_gate_pair_8276——b224 勘：slot_x_bounds_gate_8270 门之 BCS@$8272（b0 27）落 $829B="
+      + "slot_flag_settail_829b（b219 注，互合），非本员前驱；旧注『$8270/$8276 门 BCS 落点』措辞致歧。b224 勘。",
 };
 // bank6 $92D5：直线记录对取数。TXA PHA 保 X；$29:$2A←$992D,X（X=2*$0422）双字节记录基址；
 // 入口=全 PRG 扫 JSR $92D5 恰 6 站（phys$188C9/$188F0/$18A07/$18A37/$18B12/$18F18，全 bank6）。
@@ -1722,13 +1726,18 @@ const pair_center_dispatch_a278 = {
   spans: [[0x12278, 0x122e5]],
   doc: "$0452/$0453 门控的配对中心调度：JSR $A3FB 逐槽装载，$29:$2A=双槽坐标和、$2D:$2E=差、$045E,x 符号对；$0452==3 直跳 $A2E5（已证邻接入口）。",
 };
-// $A2E5（$A278 的 $0452==3 支 JMP 入口）：X=($0453==3|2)；两拍 JSR $B272（已证
+// $A2E5（$A278 的 $0452==3 支 JMP 入口）：X=($0453==2)——b224 勘，==3 时跳 INX 恒 X=0；两拍 JSR $B272（已证
 // 三差值工具）+ 中转 $1B/$1C/$03A9-$03B1，求和/差入 $29-$2E。
 const pair_records_average_a2e5 = {
   name: "pair_records_average_a2e5",
   entryPhys: 0x122e5,
   spans: [[0x122e5, 0x1236c]],
-  doc: "双槽配对装载：JSR $B272(已证)×2 取两对象三差值，经 $03A9-$03B1 中转求 $29:$2A 和与 $2D:$2E 差；出口落穿已证 $A36C。",
+  doc: "双槽配对装载：X=#0；$0453==2→X=#1（==3 及其余→X=0，头注同步勘正）；Y=#0/#1 两拍 JSR $B272（已证三差值"
+      + "工具），一拍 $1A→$1B、$29→$2F、$2B→$03A9、$2D→$03AB，二拍 $1A→$1C、$29/$2B/$2D→$03AD/$03AF/$03B1；"
+      + "和 $2F+$03A9+$03AB→$29:$2A、$03AD+$03AF+$03B1→$2B:$2C（16 位 ADC 链）；差 $29:$2A−$2B:$2C→$2D:$2E，"
+      + "差非负→INY（Y=1）、负差 BCC 跳过（Y=0），两路皆落穿 pair_store_slot_a36c——b224 勘：旧注『出口落穿已证 $A36C』"
+      + "应具名该员且系『测 $0453/CPX #$03/BEQ』装载体非 RTS。入口=JMP 恰 1 站 $A283@phys$12283（居 "
+      + "$0452==3 支）∈pair_center_dispatch_a278 ✓。b224 勘。",
 };
 // $A36C（上一例程 BCC 落点）：$0453 模式分派，JSR $A41C 门后把 $1B/$29/$2F/
 // $03A9/$03AB 写槽记录 $0456/$0458/$045A/$045C/$046C（X 槽），JMP $A416 尾；
@@ -2222,10 +2231,15 @@ const spawn_dispatch_8026 = {
   name: "spawn_dispatch_8026",
   entryPhys: 0x14026,
   spans: [[0x14026, 0x140ac]],
-  doc: "生成派发头：PHA X/Y；$07FE&=#$7F；$07FF=0→$8063 清空复位、>0→$80A8(X-1→2X)加载出生记录、" +
-       "-1→$807F 优先级仲裁、-2→$8071($0721←$0720+$4015=0)、-3→$8069(|=#$40 后同)、-4→$8055(存$0721+JSR $8179+复原)、" +
-       "-5→$804A(&=#$DF)、≤-6→$8063。$807F：$0721 非零且≠$0720 走 $80A8，否则 $8095 槽环 X=7..4 JSR $8503(出span)。" +
-       "入口=bank5 $8000 JMP + 已证 slot_flag_gate_8196 内 JSR $8026。",
+  doc: "生成派发头：TXA PHA TYA PHA；$07FE &=#$7F；X=$07FF：=0→$8063(JSR $8179、JMP $8167)；>0→$80A8(DEX→2X，"
+      + "落穿已证 spawn_record_load_80ac 加载出生记录)；−1→$807F；−2→$8071；−3→$8069(|=#$40 写回 $07FE 后"
+      + "落穿 $8071)；−4→$8055($0721 PHA、JSR $8179、PLA→$0721、尾 JMP $8167)；−5→$804A(&=#$DF 写回 $07FE、"
+      + "尾 b224 勘漏记 JMP $816C)；≤−6→$8063。$8071：$0720→$0721、$4015=#$00、JMP $816C（b224 勘：旧注未记"
+      + "诸路 JMP 出口）。$807F 优先级仲裁：头 AND #$BF 写回 $07FE（b224 勘漏记）；$0721=0 或 =$0720→$8095 槽环"
+      + "{X=#7；STX $0738；JSR $8503(出span)；LDX $0738 重取（JSR 可改 X）；DEX；CPX #$03 BNE 环}即 X=7..4，"
+      + "尾 JMP $8167；否则 TAX→JMP $80A8。入口=JSR 恰 2 站 $81B4@phys$141b4∈slot_flag_gate_8196（旧注✓）＋"
+      + "$8473@phys$14473∈objptr7ff_spawnjsr_846e（b224 补）；另有 bank5 跳板 $8000/$8020 JMP $8026"
+      + "@phys$14000/$14020（后者居无属主区）。b224 勘。",
 };
 // $80AC 出生记录加载：表 $8A00,x→ZP $00/$01 记录指针；b0 BMI→$80EB(出span)；
 // b1 BPL→$80DC(出span)；b1 高位置位则读 b2→$0722 计数器。
@@ -2468,7 +2482,10 @@ const script_neg_delta_82ed = {
   name: "script_neg_delta_82ed",
   entryPhys: 0x102ed,
   spans: [[0x102ed, 0x1030a]],
-  doc: "负位差测：$0325,x 正→$82EC RTS；Y=0 JSR $869F+$85D3；$29-$2B/$2A-$2C→$2F/$30；$30 正→$830A。入口=$80C3 跳表(1616)。",
+  doc: "负位差测：$0325,x 非负→BPL@$82F0 落 $82EC（前驱体内 RTS）回返；Y=#0 JSR $869F＋JSR $85D3；"
+      + "$29−$2B→$2F、$2A−$2C→$30；$30 非负（BPL@$8307）→$830A 员尾接出，负→$8309 RTS。入口=JSR@$80C3"
+      + "@phys$100c3 恰 1 站，居 slot_state_tick_806e 正文三连 stub（b222 同 pattern）——b224 勘：旧注"
+      + "『$80C3 跳表(1616)』系性质误书，非跳表。b224 勘。",
 };
 const script_flagset_jsr_830a = {
   name: "script_flagset_jsr_830a",
@@ -2504,7 +2521,12 @@ const script_relocate_83b0 = {
   name: "script_relocate_83b0",
   entryPhys: 0x103b0,
   spans: [[0x103b0, 0x10425]],
-  doc: "重生/移位：JSR $869F；$0369,x*2→表 $A138,y(出span)→脚本指针 $2F/$30；$43,x&7F∈{3,5} 才读 ($2F),4 对减 $2B/$2C→$2D/$2E；PHP/Y 序判 BCC/BCS 双 PLP 复核；$04B0&4==0 再 JSR $8425 CS→退；否则 $43,x=0、($2F),5/6→$0359/$0361、$0369,x=#$7F、JSR $85D3、$29/$2A→$AD/$B6,x。入口=冷穿。",
+  doc: "移位：Y=#0 JSR $869F；$0369,x*2→$A138,y 词→脚本指针 $2F/$30；$43,x&$7F==3→Y=#0、==5→Y=#4、余 RTS 退；"
+      + "($2F),Y/Y+1→$29/$2A 减 $2B/$2C→$2D/$2E；PHP/Y 序双 PLP 复核——b224 勘：两极性互换（Y=#4 位5：C=0 借位"
+      + "退、C=1 续且过 $04B0 门；Y=#0 位3：C=1 无借位退、C=0 续且直跳 $8404 绕 $04B0 门）；$04B0&4==0→JSR $8425 "
+      + "C=1 退；$8404：$43,x=#0、INY×2 按 Y 基读 ($2F),{1/2|5/6}→$0359,x/$0361,x——b224 勘：旧注『($2F),5/6』仅"
+      + "Y=#4 路，Y=#0 路读 ($2F),1/2；JSR $85D3；$29/$2A→$AD,x/$B6,x RTS。入口=JSR 恰 1 站 $80AB@phys$100ab"
+      + "∈slot_state_tick_806e——b224 勘：旧注『冷穿』不实。b224 勘。",
 };
 const cam_delta_build_8425 = {
   name: "cam_delta_build_8425",
@@ -3020,8 +3042,9 @@ const sub_ptype19_b05e = {
   name: "sub_ptype19_b05e",
   entryPhys: 0x1305e,
   spans: [[0x1305e, 0x13075]],
-  doc: "子表槽3 伙伴型号门(fz 240/lg 193)：伙伴 $0043,y&$7F≠$19→$B03D 解锁存；$0458,x<$24→RTS；≥$24→"
-      + "共享尾 $B071 JSR 已证 $B223→$B074 RTS(该尾与 sub_countdown_b042 $B048 BNE 界内跳入共用)。",
+  doc: "子表槽3 伙伴型号门（$B033 表项3=5e b0→$B05E，b222 已确；fz 240/lg 193）：$0456,x→Y，$0043,y&$7F≠$19→"
+      + "$B03D 分发出口；$0458,x<$24→BCS 免取→RTS@$B074；≥$24→落穿共享尾 $B071 JSR 已证 $B223→$B074 RTS——"
+      + "该尾与 sub_countdown_b042 $B048 BNE 界内跳入共用（b224 逐字节确）。b224 全符。",
 };
 const sub_geom_band_b075 = {
   name: "sub_geom_band_b075",
@@ -3220,8 +3243,10 @@ const pair_dist_gate_b6ae = {
   name: "pair_dist_gate_b6ae",
   entryPhys: 0x136ae,
   spans: [[0x136ae, 0x136cc]],
-  doc: "配对到位门(入口=已证 slot_classifier_a5ee 内 JSR $A6BF，fz 33/lg 1)：SEC ⟺ $4C,x 非负 ∧ "
-      + "$045A,x<4 ∧ 16 位减 $0458,x−$047C,x 无借位 ∧ 差<$04(到位=距离<4)；越限/负差→CLC。",
+  doc: "配对到位门：$4C,x BMI→CLC@$B6CA；$045A,x≥4→BCS@$B6B7 落 $B6AC（邻员 pair_advance_gate_b697 体内 CLC RTS"
+      + "尾，越出本 span）；LDA $0458,x SEC SBC $047C,x→$29——b224 勘：旧注『16 位减』不实，系单字节减：借位→"
+      + "CLC、差≥$04→CLC、无借位且差<$04→SEC@$B6C8（到位=距离<$04）。入口：JSR 站=$A6BF@phys$126bf"
+      + "∈slot_classifier_a5ee，目标=$B6AE 本员——b224 勘：旧注站/目标口径倒置。b224 勘。",
 };
 const pair_conflict_gate_b6cc = {
   name: "pair_conflict_gate_b6cc",
@@ -3549,7 +3574,9 @@ const motion_arm_set_anchor_d4d9 = {
 };
 const motion_arm_vel_sub_d4e7 = {
   name: "motion_arm_vel_sub_d4e7", entryPhys: 0x1d4e7, spans: [[0x1d4e7, 0x1d515]],
-  doc: "臂5：T=B+rec1/2；U=rec7/8；A=U−rec1/2；jmp $d59d。入口=TBL-D446 跳表站。execun(play1)。",
+  doc: "臂5：T=$21:$22=B($1F:$20)+rec1/2（($2d),1/2 16 位加）；U=$23:$24=rec7/8；A=$1D:$1E=U−rec1/2（16 位减）；"
+      + "JMP $d59d 已证共享尾。入口=TBL-D446 跳表项4——b224 新证：$1D442=6C 2F 00 即 JMP($002F) 真间接跳表，"
+      + "表项 phys$1D446 起 66d4/7fd4/acd4/d9d4/e7d4→$D466/$D47F/$D4AC/$D4D9/$D4E7。execun(play1)。b224 全符。",
 };
 const motion_arm_two_offsets_d515 = {
   name: "motion_arm_two_offsets_d515", entryPhys: 0x1d515, spans: [[0x1d515, 0x1d538]],
