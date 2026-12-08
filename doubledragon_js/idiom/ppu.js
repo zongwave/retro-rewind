@@ -213,7 +213,11 @@ const pump_park3_f5bc = {
   name: "pump_park3_f5bc",
   entryPhys: 0x1f5bc,
   spans: [[0x1f5bc, 0x1f5e0]],
-  doc: "3×{park+OAM DMA+$C670 流+$D6D0 隐精灵}，内环等 $063F 负(NMI 翻负)退出；$F5DC=$063F#1 变体。",
+  doc: "$063F=#$00；外环 Y=2..0 三次{TYA PHA；JSR $FCD0/$FE62(OAM DMA)/$C670(流)/$D6D0(隐精灵)；内环 "
+      + "LDA $063F BPL 自旋等负(NMI 翻负)；PLA TAY DEY BPL 续}；$F5DC 入口=LDX#$01 后 BNE 恒取落 "
+      + "$F5BE($063F=#$01 变体)——勘：静态点旧注『6 处』低计且漏 4 站：实 JSR $F5BC 恰 6 站 $EFB5/"
+      + "$F087/$F0C6/$F2D3/$F332/$F41D + JSR $F5DC 恰 5 站 $F08F/$F10C/$F2DB/$F35D/$F473 共 11 站；"
+      + "$F41D 系直入非经 $F5DC(旧注路径误)。b237 勘。",
 };
 // $F027：$E8 掩码六变体共用尾 $F02B(sta $e8; rts)。入口分布：$F02E(JSR
 // $F1F1 带内 attract + $FB23 未证宿主)、$F041(JSR $8CE4/$8DCF)、$F048(JSR

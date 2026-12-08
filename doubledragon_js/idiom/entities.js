@@ -303,8 +303,11 @@ const state_zero_window_aeeb = {
   name: "state_zero_window_aeeb",
   entryPhys: 0x0aeeb,
   spans: [[0x0aeeb, 0x0af2b]],
-  doc: "$43,$11&$7f∈{4c,44,18,0d} 或 ∉[3,6) → $43,$11=($29)[$11+4]、adv=6；否则 $2b=($29)[+1]，"
-      + "$03e7,$11<$2b?+2:+1 选位读流写 $43,$11、adv=6。入口=表直入+上游 $aeda BPL 落穿。",
+  doc: "$43,$11&$7f∈{4c,44,18,0d} 或 <$3/≥$6(∉[3,6))→$43,$11=($29),#$04、adv=#$06；否则 $2b=($29),1、"
+      + "Y=#$02 预置，$03e7,$11<$2b 保持 #2 否则 INY→#$03，($29),Y 写 $43,$11、adv=#$06——勘：旧注选位"
+      + "『<$2b?+2:+1』值误(实 2/3，体内无 1，b233 cond_state_pick 同款 pattern)；入口=表直入+已证上游腿 "
+      + "BPL@$AEDE(10 0b)取支——勘：旧注『$aeda BPL 落穿』地址错位(全行分支扫至 $AEEB 唯 10@aede，且系取支"
+      + "非落穿，落穿径 $AEE0 他腿)。b237 勘。",
 };
 const state_pos_neg_branch_af2b = {
   name: "state_pos_neg_branch_af2b",
@@ -875,7 +878,8 @@ const player_pos_substream = {
   name: "player_pos_substream",
   entryPhys: 0x1da1a,
   spans: [[0x1da1a, 0x1da1d]],
-  doc: "JSR $DB3A 后落入 $DA1D 主续段（出 span 派发）。",
+  doc: "JSR 已证 cam_entity_screen_delta_db3a($DB3A，出 span，具名补记)后落入 $DA1D 主续段(出 span 派发)。"
+      + "体 3 字节合。b237 全符。",
 };
 // —— 相机基准对偶测族（bank7，phys $1DA4B-$1DB39，逻辑 $DA4B-$DB39）——
 // 职责：玩家定位编排 player_pos_orchestrate（$D9F3）按对 JSR $DA4B(X)/$DA8B(Y)，
@@ -1447,7 +1451,7 @@ const x2_pair_advance_dbe3 = {
   name: "x2_pair_advance_dbe3",
   entryPhys: 0x1dbe3,
   spans: [[0x1dbe3, 0x1dbe9]],
-  doc: "X+=2；Y=X≫1 RTS——成对条目索引推进尾（C 取 X bit0）。",
+  doc: "INX INX(对宽 2)；TXA LSR A TAY RTS——成对条目索引推进尾，C=X bit0。体逐字节合。b237 全符。",
 };
 // $83B1：bank5 记录写梯公共尾：INY、CLC、RTS（调用方以 C 判继续）。
 const inc_y_carry_ok_83b1 = {
@@ -1488,7 +1492,7 @@ const slot_pair_fix_830c = {
   name: "slot_pair_fix_830c",
   entryPhys: 0x1830c,
   spans: [[0x1830c, 0x18312]],
-  doc: "JSR 已证 $83A5 后 JMP $833D。",
+  doc: "JSR 已证 pos_right_bias_83a5($83A5) 后 JMP 已证 slot_pair_load_833d($833D)。体 6 字节合。b237 全符。",
 };
 const slot_left_probe_8312 = {
   name: "slot_left_probe_8312",
@@ -1992,7 +1996,8 @@ const stream_fetch_settail_8368 = {
   name: "stream_fetch_settail_8368",
   entryPhys: 0x14368,
   spans: [[0x14368, 0x1436d]],
-  doc: "JMPI 桩 idx00：LDA ($00),y → JMP 已证 $829B（slot_flag_settail_829b）。",
+  doc: "JMPI 桩 idx00(表 $832C 项 0=68 台账字确)：LDA ($00),y → JMP 已证 slot_flag_settail_829b。体合。"
+      + "b237 全符。",
 };
 // $836D（idx01）：流字节累加进 $0754,x 后同落已证尾。
 const stream_fetch_add754_836d = {
@@ -2009,8 +2014,9 @@ const pos_delta_signed_8379 = {
   name: "pos_delta_signed_8379",
   entryPhys: 0x14379,
   spans: [[0x14379, 0x1439d]],
-  doc: "JMPI 桩 idx03：符号扩展 8 位位移入 16 位对 $0754,x:$075C,x（正→进位 INC 高，" +
-       "负→无进位 DEC 高）；$0728,x|=#$20；INY CLC RTS。",
+  doc: "JMPI 桩 idx03(表 $832C 项 3=79 台账字确)：A=($00),Y 有符号位移叠 16 位对 $0754,x:$075C,x——"
+      + "正腿 ADC 进位→INC 高，BCS 恒取跳过负极腿(quirk 补记)；负极腿 ADC 无进位→DEC 高；STA $075C,x、"
+      + "$0728,x|=#$20、INY CLC RTS。体逐字节合。b237 全符。",
 };
 // $839D（idx04）：取流字节后按调用者留下的 C 标志短路——C 清 → 直落 $83A1 例程
 // 的写入段（$83A6，跳过其取数），C 置 → 落入 $83A1 入口。
@@ -3186,7 +3192,8 @@ const sub_pflag_c0_b051 = {
   name: "sub_pflag_c0_b051",
   entryPhys: 0x13051,
   spans: [[0x13051, 0x1305e]],
-  doc: "子表槽2 伙伴标志门(fz 34/lg 19)：伙伴 $004A,y&$C0≠$C0→BNE $B03D 解锁存；否则 RTS。",
+  doc: "子表槽2 伙伴标志门(fz 34/lg 19)：Y=$0456,x 伙伴槽；$004A,Y&$C0≠$C0→BNE 已证 sub_clear_b03d($B03D)"
+      + "(具名补记)；==$C0→RTS。体逐字节合。b237 全符。",
 };
 const sub_ptype19_b05e = {
   name: "sub_ptype19_b05e",

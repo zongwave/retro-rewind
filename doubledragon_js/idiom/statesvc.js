@@ -78,7 +78,10 @@ const jmp_state12_8ed5 = {
 };
 const state1b_relay_flip_8ed8 = {
   name: "state1b_relay_flip_8ed8", entryPhys: 0x08ed8, spans: [[0x08ed8, 0x08efe]],
-  doc: "连体：状态 $1B 中继（guard→JSR 已证 $A026→A=#$1B JSR 未证 $A370）落穿门——$C7,X&$7F==$02 且 $55,X==$02 时 $0063,X^=$80；JSR 已证 $9DE5 RTS。入口=TBL idx60 表对 raw（证据式）。",
+  doc: "连体：状态 $1B 中继(guard BMI 跳过；JSR 已证 $A026→A=#$1B JSR 已证 state_transition_a370($A370))"
+      + "落穿门——$C7,X&$7F==$02 且 $55,X==$02 时 $0063,X^=$80；JSR 已证 $9DE5 RTS。入口=TBL idx60 表对 "
+      + "d8 8e@phys$8142 字确——勘：『JSR 未证 $A370』过时，state_transition_a370 已证(『未证』过时 pattern "
+      + "第四例)。b237 勘。",
 };
 const stream_pair_select_8f05 = {
   name: "stream_pair_select_8f05", entryPhys: 0x08f05, spans: [[0x08f05, 0x08f2b]],
