@@ -1690,3 +1690,4 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - **剩余 16 全 HOLD 族，拦因不变；DEBT 线八类自主证据通道全部打尽，唯一关口=用户拍板 ADR-004（A=HOLD-WAIVER，机制已预置于 final_debt.js 默认关，落地批≈1h：16 行豁免台账+METHOD.md 终局口径+闸门+HANDOFF；B=14B→8B 下调；C=永久挂起）**。
 - 教训备忘：pkill -f 模式会匹配到发起 shell 自身 cmdline（heredoc 内含同名串）导致自杀——先写文件后另起命令杀进程，或用 pgrep -f "[p]w29…" 括号法且 cmdline 中不出现裸串。
 - 125aa33 勘正补扫：原 ptrval_scan 仅扫单槽 LE（欠采样实现缺陷）；补 LE+BE×4 槽全相位=217 命中/86 已证载体全否决零新证人（含 e754 热跳板可否证=落点 u8$10754）；八通道打尽结论经勘正成立且更强。教训：**指针反查类通道必须 LE+BE×全槽相位**，19adb 证人恰是 BE 表成员全靠 straddle 撞中检测入口。
+- 完成度审计两项落定（拍板前输入）：①b164(589654f)→HEAD 24 commits 对 runtime/idiom/game/boards **0 文件改动**（git diff 实证）⇒b164 XCHECK/routine_equiv/cyc=74451263 全绿结论在 HEAD 沿袭有效；②HOLD-WAIVER 机制对**当前 16 块现况**回归复验通过=真实台账+16 行豁免（/tmp/v60/b170/ledger_wv16.txt）→COLD=0/waived=16/REHEAT-REVIVE=0，拍 A 后台账行格式即按此生成。注意：final_debt.js 每次运行覆写 /tmp/final_debt_cold.txt，dry-run 后必须用 95-bin 全口径重跑恢复。
