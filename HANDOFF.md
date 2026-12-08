@@ -2469,3 +2469,14 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 另：sabotage 线已落库 mos6502 单一真源搬迁（f93b3f8，dd 侧为符号链接）与仓级卫生（b42d6a1）；
   dd 五闸门在搬迁后复跑全绿、cyc 哨兵逐位合，无交叉影响。
 - 未拍榜余 132/919。巨员剩 4（bec7/adcd/9004/acf2）。下批顺位见 pick。
+
+## 2026-12-08 b249：未拍榜十员对拍（勘 4/全符 6；未拍榜余 122/919）
+- 勘 4：ppu_mask_set_10（尾 BNE 恒取非 JMP；JSR 恰 1 站 $EF96；并勘正 b248——$FCFA 非死变体，死结论仅 $FCF3/$FD00）；
+  slot_service_tail_c_840e（『$8317 跳表目标』不实，静态唯一入口 BMI@$83ED；b248 记录 RTS@$8416 笔误实为 $8417）；
+  facing_delta_pair_b0c9（无借位→$C0、借位保持 $40，旧注读反）；pair_timer_aefd（漏 $B23C 归零→再 JSR $B230 条件径）。
+- 全符 6：cmd_rts_90bc；state5b_countdown_985d；state_if_negative_b0ee；state7c_countdown_9d0d；
+  state7d_init_9d2b；facing_bump_80_b0ff。
+- 新教训：①分支落点扫描前必须核对扫描地址在指令边界上（$83ED BMI 真、$83EC 一线之隔即幻影）；
+  ②全符员 doc 也必须落 bNNN 全符尾注，否则 pick 不减员（本轮首跑只减 4 之因）；
+  ③far-jump 跳板 JSR $C006 族属跳转型不构成落穿入口（far_jump_bank5_c006 注记可引）。
+- 未拍榜余 122/919。巨员剩 4（bec7/adcd/9004/acf2）。下批顺位见 pick。
