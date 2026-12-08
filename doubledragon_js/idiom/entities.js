@@ -1534,7 +1534,9 @@ const pos_sub_gated_83c1 = {
   name: "pos_sub_gated_83c1",
   entryPhys: 0x183c1,
   spans: [[0x183c1, 0x183d4]],
-  doc: "$0369,x 非负→RTS；否则 $AD,x/$B6,x −= $2D:$2E RTS。",
+  doc: "符号门类：$0369,x 非负→BPL@$83C4 落 $83D4 入已证 pair92_sub_83d4 头——勘：旧注『非负→RTS』不实，"
+      + "该腿插邻员体（b224 已自对方侧具名此入口，本侧漏记）；负支 $AD,x−=$2D、$B6,x−borrow $2E "
+      + "（SEC/SBC 16 位减）后 $83D3 RTS。入口=JSR 恰 1 站 $8371∈base_delta_8352（b228 补记）。b228 勘。",
 };
 const pair92_sub_83d4 = {
   name: "pair92_sub_83d4",
@@ -2327,8 +2329,9 @@ const spawn_record_clear_8179 = {
   name: "spawn_record_clear_8179",
   entryPhys: 0x14179,
   spans: [[0x14179, 0x14195]],
-  doc: "记录区清零：$4015=0；$0720-$07FF 清 0（X=$E0..$01）；RAM 向量 $07F0=#$8D/$07F2=#$40/$07F3=#$60；" +
-       "落穿已证 noop_rts_8195。入口=派发体 $8059/$8063 JSR。",
+  doc: "记录区清零：$4015=#$00；X=#$E0 起 STA $071F,X/DEX/BNE 降序清 $07FF..$0720（X=0 免写，界恰合）；"
+      + "RAM 向量 $07F0=#$8D/$07F2=#$40/$07F3=#$60；尾落穿已证 noop_rts_8195。入口=JSR 恰 2 站 "
+      + "$8059/$8063（xrefs 实测）。全字节合。b228 全符。",
 };
 
 
@@ -2664,7 +2667,9 @@ const timer40_state_gate_822d = {
   name: "timer40_state_gate_822d",
   entryPhys: 0x1822d,
   spans: [[0x1822d, 0x18253]],
-  doc: "同构 $8207 变体（门 $042E,x&$40）。入口=$80A0 跳表(508)+次级表槽 $8105/$8109。",
+  doc: "同构 $8207 变体：$0430,x==0 免跳→DEC $0430,x 倒计时；$042E,x&$40（$8207 用 &$80，唯一差位）非零 ∧ "
+      + "$E2,x&$C0==$C0 → Y=($E2,x&$03?8:6) TYA JSR 已证 $81CA；否则 RTS。体 21 字节与 $8207 逐位同构字确。"
+      + "入口=$80A0 跳表(508 运行时口径)+次级表槽 $8105/$8109 表对 2d 82 字确。b228 全符。",
 };
 const window_state35_8253 = {
   name: "window_state35_8253",
@@ -3097,10 +3102,12 @@ const behave6_typegate_stream_b0b5 = {
   name: "behave6_typegate_stream_b0b5",
   entryPhys: 0x130b5,
   spans: [[0x130b5, 0x130fe]],
-  doc: "主表 vec6 型号门流(fz 440/lg 303)：锁存径 BMI 界内 behav_latch_release_b116；首入 JSR 界内 "
-      + "behav_typestream_load_b126 载 $45,x，仅 $45,x∈{$53,$54} 进伙伴判定 $B0CA(17 条两带零执行：带内 $45 "
-      + "从未取 $53/$54)：伙伴 $0043,y∈{$12,$19,$26} 或 $004A,y bit7 置→$45,x=#$2D，否则 $044C,x=$0456,x；"
-      + "尾 $B0F1 $046C,x 负→JSR 已证 $B23C 否则已证 $B230。$B0E9 BNE 恒取。",
+  doc: "主表 vec6 型号门流(fz 440/lg 303)：头 $6C,x 非负→ORA#$80 STA $6C,x（置 bit7 自锁——勘：旧注漏记此副作用，"
+      + "锁存径 BMI@$B0B7 正赖此笔闭环）再 JSR 已证 behav_typestream_load_b126 载 $45,x，仅 $45,x∈{$53,$54}"
+      + " 进伙伴判定 $B0CA(17 条两带零执行)：伙伴 $0043,y&$7F∈{$12,$19,$26} 或 $004A,y bit7 置→$45,x=#$2D，"
+      + "否则 $044C,x=$0456,x；$B0E9 BNE 恒取；尾 $B0F1 $046C,x 负→JSR 已证 $B23C 否则已证 $B230。入口="
+      + "主表 TBL-1297B vec6（phys$1297B=6C 29 00 即 JMP($0029)，表项起 phys$1297E vec0..vec10 十一次对，"
+      + "vec6=b5 b0 字确，b228 新表入账；次段代码自 phys$12994 起）；全库无 JSR/JMP 静态站。b228 勘。",
 };
 const behave7_loader_flip_b0fe = {
   name: "behave7_loader_flip_b0fe",
@@ -3619,7 +3626,9 @@ const motion_arm_abs_off_d47f = {
 };
 const motion_arm_diff_d4ac = {
   name: "motion_arm_diff_d4ac", entryPhys: 0x1d4ac, spans: [[0x1d4ac, 0x1d4d9]],
-  doc: "臂3：T=rec1/2；U=rec7/8−B；A=rec7/8−T；jmp $d59d。入口=TBL-D446 跳表站。execun(play1)。",
+  doc: "臂3：T=$21:$22=($2d),1/2；U=$23:$24=($2d),7/8−$1F:$20（16 位借位减）；A=$1D:$1E=($2d),7/8−T（16 位减）；"
+      + "JMP $D59D 共享尾。体逐字节合；入口=TBL-D446 跳表项2（项2=ac d4，b224/b226 表闭合复确）。execun(play1)。"
+      + "b228 全符。",
 };
 const motion_arm_set_anchor_d4d9 = {
   name: "motion_arm_set_anchor_d4d9", entryPhys: 0x1d4d9, spans: [[0x1d4d9, 0x1d4e7]],

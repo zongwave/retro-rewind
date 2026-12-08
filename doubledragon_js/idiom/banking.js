@@ -44,7 +44,9 @@ const far_wrap_bank5_8000_w7ff = {
   name: "far_wrap_bank5_8000_w7ff",
   entryPhys: 0x1fc20,
   spans: [[0x1fc20, 0x1fc2f]],
-  doc: "A→$07FF 后备注，切 bank5 JSR $8000，尾派发 $FC2F 弹回。",
+  doc: "A→$07FF 后备注(STA $07FF 头字确)；LDA $BFFF/PHA 影子压栈；LDA#$05 JSR $FF2D 切 bank5；JSR $8000 跳表槽。"
+      + "体止于 JSR $8000（首出 span 点），落穿 $FC2F epilogue(PLA/JSR $FF2D/RTS) 弹回——勘：旧注『尾派发 "
+      + "$FC2F』措辞失准，本员系落穿非经共享 JMP（与头注④『唯 $FC20 无 JMP』口径合一）。b228 勘。",
 };
 const far_wrap_bank5_8003 = {
   name: "far_wrap_bank5_8003",

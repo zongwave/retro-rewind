@@ -283,10 +283,10 @@ const pairrespawn_9004 = {
  * 宿主已于 b77 收编为 partner_load_a22b(TBL-$A28A 宿主，rts_tail_a289 静态站点即其早退)。 */
 const anim6_timer_866b = {
   name: "anim6_timer_866b", entryPhys: 0x0866b, spans: [[0x0866b, 0x08693]],
-  doc: "TBL-$80CA idx18 handler(anim 姿态 $06 计时卸任)：$43,x 非负支 JSR 已证 $A026"
-      + "+清 $0316,x+$55,x=0+$c7,x=#$06+$4a,x&=$3F；共同尾 inc $55,x 达 ≥$08 则 "
-      + "$43,x=0 卸任、JSR 已证 $9DE5、RTS。入口=已证派发器 $80AD 实测直入 140×/long"
-      + "+TBL idx18 表对。b74 anim7/8/9 同族。",
+  doc: "TBL-$80CA idx18 handler(anim 姿态 $06 计时卸任)：$43,x BMI@$866D 直落共同尾；非负支 JSR 已证 $A026+清 "
+      + "$0316,x/$55,x=#$00+$c7,x=#$06+$4a,x&=$3F；共同尾 INC $55,x 达 ≥$08 则 $43,x=#$00 卸任、JSR 已证 "
+      + "$9DE5、RTS。体逐字节合；入口=已证 $80AD 实测直入＋TBL idx18 表对 6b 86@phys$80EE 字确。"
+      + "b74 anim7/8/9 同族。b228 全符。",
 };
 const anim5_latch_8693 = {
   name: "anim5_latch_8693", entryPhys: 0x08693, spans: [[0x08693, 0x086b2]],
@@ -305,12 +305,12 @@ const state26_gate_876b = {
 };
 const pose7scale_a_87bf = {
   name: "pose7scale_a_87bf", entryPhys: 0x087bf, spans: [[0x087bf, 0x08803]],
-  doc: "TBL-$80CA idx26 handler(姿态 $07 装载变体 A)：$43,x 非负支 JSR 已证 $A026+JSR "
-      + "已证 partner_load_a22b(b77)+JSR 已证 $A056($0391 快照)+$0316,x=#$02+$c7,x=#$07+"
-      + "$0325,x=#$03+$4a,x|=$C0+LDA #$04 JSR 已证 $9DC6($AD:$B6,x 16 位自加倍)+$55,x="
-      + "4+JSR 已证 $A03E($63,x 朝向同步)+$032D,x=#$C0；共同尾 dec $55,x 归零→$c7,x="
-      + "#$0B、JSR 已证 $9DE5/$9E38/$9DFD、RTS。入口=已证 $80AD 实测直入 106+1×/long+"
-      + "12×/fuzz_long+TBL idx26 表对。$8803/$8838 变体尾 jmp $87F1 借用本尾。",
+  doc: "TBL-$80CA idx26 handler(姿态 $07 装载变体 A)：$43,x 非负支 JSR 已证 $A026+JSR 已证 partner_load_a22b+"
+      + "JSR 已证 $A056($0391 快照)+$0316,x=#$02+$c7,x=#$07+$0325,x=#$03+$4a,x|=$C0+LDA #$04 JSR 已证 "
+      + "$9DC6($AD:$B6,x 16 位自加倍)+$55,x=4+JSR 已证 $A03E($63,x 朝向同步)+$032D,x=#$C0；BMI@$87C1 直落"
+      + "共同尾 dec $55,x 归零→$c7,x=#$0B、JSR 已证 $9DE5/$9E38/$9DFD、RTS。体逐字节合；入口=已证 $80AD "
+      + "实测直入＋TBL idx26 表对 bf 87@phys$80FE 字确（b228 复算 idx→偏移公式：$80CA+2·idx）；$8803/$8838 "
+      + "变体尾借尾 JMP $87F1 两点字确 @phys$8835/$886A；全库无 JSR/JMP 静态站（xrefs 空）。b228 全符。",
 };
 const pose7scale_b_8803 = {
   name: "pose7scale_b_8803", entryPhys: 0x08803, spans: [[0x08803, 0x08838]],
@@ -858,10 +858,12 @@ const state7a_7e_clear_9db5 = {
 /* b84 热微段批②(statesvc)：bank5 log$84FB-$8528 残段(计算派发落点)。 */
 const slot_flag20_reset_8503 = {
   name: "slot_flag20_reset_8503", entryPhys: 0x14503, spans: [[0x14503, 0x14529]],
-  doc: "$0728,x|=$80、$0730,x=0；X≥4 → 他窗(bcs $14529 界外 attr_flush_four)；$0730|"
-      + "$0731|$0732|$0733==$0∧…($07fe 门)→他窗支；span 头并 [144fb,14503) 静态尾 $01"
-      + "=$0784,x/Y=0/RTS(热 85，da65 残块沿 span 吞并先例)。入口=计算派发(热 7170，静"
-      + "态无 JSR 注记)。",
+  doc: "$0728,x=#$80 直写——勘：旧注写作 $80 或置号之误，体字节 LDA#$80/STA 系赋值；$0730,x=#$00；X≥$04 "
+      + "BCS@$850F 跳入他窗 attr_flush_four（界外）；$0730|$0731|$0732|$0733 四字节 OR==0 → $07FE &=#$FD"
+      + "（清 bit1 写回）——勘：旧注『→他窗支』不实，此腿系体内清位，两腿汇 SEC/RTS@$8527（置载位出参未记）；"
+      + "≠0 → 直落 SEC/RTS。span 头并 [144FB,14503) 静态尾 LDA $0784,x→$01/LDY#$00/RTS 字确（da65 残块"
+      + "沿 span 吞并先例）。入口——勘：旧注『静态无 JSR』不实：JSR 恰 1 站 $809A∈spawn_dispatch_8026"
+      + "（热 7170 含计算派发动态直入）。b228 勘。",
 };
 
 module.exports = makeDomain("statesvc",

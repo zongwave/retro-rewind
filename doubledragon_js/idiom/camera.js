@@ -206,7 +206,10 @@ const cam_slot_limit_clamp_dbe9 = {
   name: "cam_slot_limit_clamp_dbe9",
   entryPhys: 0x1dbe9,
   spans: [[0x1dbe9, 0x1dc3e]],
-  doc: "两组 (坐标+增量)−$D2 取反成候选差，X=2 起按 #$60/#$50 与 $FA,x 折算槽号；出口落穿已证 $DC3E。",
+  doc: "两组 ($92+$AD)/($93+$AE) 各 SEC 减 $D2：原差→$FC/$FE、EOR#$FF 反值→$FD/$FF——勘：头注『$FC=~(...)/"
+      + "$FE=~(...)』把反值错置偶字节（实奇字节 $FD/$FF 持反值）；X=#$02 起 $FC,x 做 #$60/$#$50 阈值与 $FA,x"
+      + " 折算网（五分支入口 $DC07/$DC16/$DC23/$DC25/$DC34、$DC13/$DC31 回环），出口含 $DC20/$DC3C 腿全落 "
+      + "已证 x_half_to_y_dc3e（JMP 或落穿）。入口=JSR 恰 1 站 $DB98∈cam_target_accumulate_db62。b228 勘。",
 };
 
 
