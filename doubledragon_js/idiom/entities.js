@@ -786,8 +786,18 @@ const table_window_bounds = {
 const player_pos_orchestrate = {
   name: "player_pos_orchestrate",
   entryPhys: 0x1d9f3,
-  spans: [[0x1d9f3, 0x1da1a], [0x1da1d, 0x1da4b]],
-  doc: "玩家定位编排：备份位置，符号三路 JSR 限位对，$DE34 双取，$DFAD 钳位收尾。",
+  spans: [[0x1d9f3, 0x1da1a], [0x1da1d, 0x1da47]],
+  doc: "玩家定位编排：备份位置，符号三路 JSR 限位对，$DE34 双取，$DFAD 钳位收尾。尾 4B 本批拆出为 far_trampoline_deda_da47。",
+};
+// $DA47（phys$1DA47）：3B far 调用跳板 JSR $DEDA+RTS。b176 自 orchestrate 尾 span
+// 拆出：运行时前驱实测（tape_fuzz_long 3000f）进入 $DEDA 的既有站点=本跳板 597 次
+// + 主帧链 $EDAB 596 次；跳板体热图 482 万 fetch 而 orchestrate 体内零 JSR $DA47
+// 站点 ⇒ 进入方经 far 目标派发（调用者集合=JSR $DEDA 之 bank7 far 包装群），非本域直调。
+const far_trampoline_deda_da47 = {
+  name: "far_trampoline_deda_da47",
+  entryPhys: 0x1da47,
+  spans: [[0x1da47, 0x1da4b]],
+  doc: "JSR $DEDA（相机滚动度量）后 RTS 的 far 跳板；b176 运行时前驱实锤，自 player_pos_orchestrate 尾段拆出。",
 };
 // $DA1A：JSR $DB3A（出 span）后汇入 $DA1D 主流。
 const player_pos_substream = {
@@ -3391,6 +3401,7 @@ module.exports = makeDomain("entities",
    dual_slot_emit_stage, sprite_attr_dispatch_patch, attr_vector_jmpi,
    stream_setup_stage_bounds, stream_advance_tail, stream_clamp_to_bounds,
    four_way_in_range_test, table_window_bounds, player_pos_orchestrate, player_pos_substream,
+   far_trampoline_deda_da47,
    x_off_plus64_vs_camera, x_off_minus64_vs_camera, emit_d0_via_29,
    y_off_plus90_vs_camera, y_off_minus50_vs_camera, emit_d2_via_2b,
    copy_d0_to_29, copy_d2_to_2b, clamp_camera_x_minus64,
@@ -3536,6 +3547,7 @@ module.exports = makeDomain("entities",
     0x1e0c4: makeShell(()=>D.gen[0x1e0c4], 0x1e0c4, table_window_bounds.spans, "__idio_e0c4"),
     0x1d9f3: makeShell(()=>D.gen[0x1d9f3], 0x1d9f3, player_pos_orchestrate.spans, "__idio_d9f3"),
     0x1da1a: makeShell(()=>D.gen[0x1da1a], 0x1da1a, player_pos_substream.spans, "__idio_da1a"),
+    0x1da47: makeShell(()=>D.gen[0x1da47], 0x1da47, far_trampoline_deda_da47.spans, "__idio_da47"),
     0x1da4b: makeShell(()=>D.gen[0x1da4b], 0x1da4b, x_off_plus64_vs_camera.spans, "__idio_da4b"),
     0x1da69: makeShell(()=>D.gen[0x1da69], 0x1da69, x_off_minus64_vs_camera.spans, "__idio_da69"),
     0x1da87: makeShell(()=>D.gen[0x1da87], 0x1da87, emit_d0_via_29.spans, "__idio_da87"),
