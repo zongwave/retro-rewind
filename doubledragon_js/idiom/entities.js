@@ -407,11 +407,14 @@ const hit_target_gate_b14b = {
   name: "hit_target_gate_b14b",
   entryPhys: 0x0b14b,
   spans: [[0x0b14b, 0x0b20c]],
-  doc: "入口=JSR 静态站 phys$ad6b（已证 object_scan_driver 内，604 次/带）。$04&=$f8；X=$1a<4 走"
-      + " $b1c4 玩家侧：$43,$1a∈{6f,66} 跳过；$044a,$1a&$7f==$19 → SEC 桩 $b149；查已证表 $ad93"
-      + " 双方同型且==2 → SEC；BIT $0034 V/N 门、X/Y<2 组合 → SEC；$03e0,$19==$1a∧$03ee,$19=="
-      + "$03c1,$1a → $b20e SEC。尾部按 $04 位段(a0/60)互设 bit0/bit1，$04&7==0 出 span 落已证 "
-      + "carry_stub_pair_b20c(CLC)，否则 $b20e(SEC)。",
+  doc: "命中目标门（入口=JSR 静态站 phys$ad6b，已证 object_scan_driver 内，604 次/带，全 PRG 唯一站）。"
+      + "$04&=#$F8。X=$1A<4 → $B1C4 玩家侧：$04&$90==#$90 且 $03E0/$03EE 正向映射不合→$04|=#$04；"
+      + "$04&$60==$60 且反向映射不合→$04|=#$02；尾 $B206：$04&7==0→$B20E SEC，否则→$B20C CLC。"
+      + "X>=4 敌侧：$43,$1A&$7F∈{#$6F,#$66} 跳过；$044A,$1A&$7F==$19→SEC 桩 $B149；查已证表 $AD93 "
+      + "双方同型且==2→SEC；BIT $0034 负且非 V、X<2 且 Y<2→SEC；$03E0,$19==$1A∧$03EE,$19==$03C1,"
+      + "$1A→$B20E SEC；否则 $B19F 尾按 $04&$A0==#$A0 / $04&$60==$60 互设 bit0/bit1，尾 $04&7==0→"
+      + "$B20E SEC，否则→$B20C CLC。b213 勘三错：旧注把 $43/$044A/$AD93 门误归玩家侧（实为敌侧）、"
+      + "两处收尾 SEC/CLC 分支方向写反、漏玩家侧 $04|=#$04/#$02 整段。",
 };
 const bcd6_add_packed_bdfb = {
   name: "bcd6_add_packed_bdfb",
@@ -774,12 +777,15 @@ const stream_setup_stage_bounds = {
   spans: [[0x1dfad, 0x1dfe7]],
   doc: "装 $00D0-$00D3→$2D-$30 + JSR $E0C4 建窗 + $19=0 + JSR $E059 穿行：BCS（越界）换装 $00D4-$00D7 重建窗重测，BCC 直达 $DFEA 带内入口；尾段见 stream_advance_tail。b196 注分支方向与 $19 清零。",
 };
-// $DFE7：纯串联 JSR $E059; JSR $DFEB; RTS（BCS 落点段）。
+// $DFE7：JSR $DFEB + RTS（b214 勘：旧注『JSR $E059』系 $DFE4 前驱指令，属已证 stream_setup_
+// stage_bounds，不属本员体内）。全 PRG 无 JSR/JMP/分支静态站，入口=运行时观察（predprobe BCS
+// 落点记录，按 Uncertainty 保留）。
 const stream_advance_tail = {
   name: "stream_advance_tail",
   entryPhys: 0x1dfe7,
   spans: [[0x1dfe7, 0x1dfeb]],
-  doc: "JSR $E059 + JSR $DFEB 串联后 RTS。",
+  doc: "JSR $DFEB + RTS。旧注『JSR $E059 串联』幻影——该调用属前驱 stream_setup_stage_bounds 之 $DFE4"
+      + "指令（b214 勘）；无静态入口站，入口=运行时 BCS 落点观察。",
 };
 // $DFEB：视口界四段双向钳位（记录=[min,max]×2，与 four_way_in_range_test 同布局）：
 //  Y 步进走 ($29),y 四个 16 位 LE 对——$00D0:$00D1 < rec[0:1] 则取 rec 下界覆写、
@@ -1287,13 +1293,14 @@ const slot_flag_gate_8196 = {
   spans: [[0x14196, 0x141b9]],
   doc: "$07FE 位门；清→出 span $8204；$20/$40/$0722 判定汇 $81B7 LDX #7 落穿已证调度器。",
 };
-// $8003：JMP $8196——bank5 $8000 跳表第二项（$8000 JMP $8026 同表），
-// JSR 经此进槽位门。
+// $8003：JMP $8196——bank5 $8000 跳表第二项（项 1 $8000=JMP $8026 同表，b214 字节亲验
+// 4C 26 80 / 4C 96 81），JSR 经此进槽位门。$8023 另有 JMP $8196（出 span，$8196 共两跳点）。b214 全符。
 const slot_gate_trampoline_8003 = {
   name: "slot_gate_trampoline_8003",
   entryPhys: 0x14003,
   spans: [[0x14003, 0x14006]],
-  doc: "JMP $8196——$8000 跳表项，JSR 经此进槽位门（两万帧约 4 万次）。",
+  doc: "JMP $8196——bank5 $8000 跳表项 2（项 1 $8000→$8026 同表，b214 字节亲验），JSR 经此进槽位门"
+      + "（两万帧约 4 万次）。b214 逐句对拍全符。",
 };
 // $8298：INY; SEC; RTS——脚本处理者共享尾（与已证 ret_iny_sec_8314 同构）。
 const ret_iny_sec_8298 = {
@@ -1685,12 +1692,14 @@ const pair_store_both_a3b2 = {
   spans: [[0x123b2, 0x12416]],
   doc: "配对结果双槽合并写入（$A36C 同构双槽版，E 中段入口 JSR $A3BD=xrefs 复核站 log$F591）：JSR $A41C/$A3FF 已证；$A3EB 写 $045E,X←X 自槽标记、$0456,X+1←Y⊕1（旧注「$045E 符号对」不成立——无第二处 $045E 写、无符号操作，Y≠0 取 $03AD/$03AF/$03B1/$1C 组、Y==0 取 $2F/$03A9/$03AB/$1B 组，B202 勘）。",
 };
-// $A416（$A3AF JMP 落点）：$045E,x=0 后 RTS。
+// $A416（$A3AF JMP 落点）：$045E,x=0 后 RTS。入口=JMP@phys$123af——已证 pair_store_slot_a36c
+// 正文唯一站（b214 亲验）；$1241B=RTS 字节确。b214 全符。
 const slot_zero_rts_a416 = {
   name: "slot_zero_rts_a416",
   entryPhys: 0x12416,
   spans: [[0x12416, 0x1241c]],
-  doc: "$045E,x=0 清零尾 + RTS（$A3AF JMP 落点）。",
+  doc: "$045E,x=#$00 清零尾 + RTS（$1241B=RTS 字节确）。入口=已证 pair_store_slot_a36c 之 JMP@$A3AF "
+      + "唯一站（b214 亲验）。b214 全符。",
 };
 // $A41C（JSR $A373/$A3B2 等）：$0390 计数门（==0/1 放行，否则按 $0453/记录
 // $004A,y 命中判 $C0 对），INC $038F 满 $30 复位 $0390/$038F；命中支 JMP $A45F 内部尾。
@@ -2228,7 +2237,9 @@ const slot_target_gate_842b = {
   name: "slot_target_gate_842b",
   entryPhys: 0x1842b,
   spans: [[0x1842b, 0x18435]],
-  doc: "槽目标头：($042E,x&$C0)!=0→$8435 类型检查；否则 JMP $84B7 活跃门(1494 次)。入口=bank6 $8172/$8183+已证 $8422 落穿。",
+  doc: "槽目标头：($042E,x&$C0)!=0→$8435 类型检查；否则 JMP $84B7 活跃门(1494 次)。入口=JSR 恰 2 站 "
+      + "$8172(1381×)/$8183(277×)（b214 字节确）。勘：旧注『已证 $8422 落穿』幻影——countdown_"
+      + "tick_8422 正文以 $842A RTS 收口，无落穿。",
 };
 const slot_type_check_8435 = {
   name: "slot_type_check_8435",
@@ -2243,11 +2254,15 @@ const slot_selector_a_845c = {
   doc: "目标选择链：ASL 分支两变体；JSR $84C6/$8587/$853C/$8564 分类，CS 即采纳 Y=#$11/$2F/$30/$31/$33；" +
        "$0446,x 负再按型($0F&==4→#$42)查表 $84C0,x(出span)定 Y=#$42/$43/$45/$2D；尾 $84AD LDX $3B+$84AF STY $43,x/$0430,x=#$05+RTS。入口=类型检查 BNE。",
 };
+// $84B7：活跃门——LDA $042C,X; BEQ $84BF(RTS，span 内)；否则 JSR 已证 slot_engage_85aa 后落同
+// RTS。入口=JMP@$8432（已证 slot_target_gate_842b 正文，全 PRG 唯一 JMP 站；两万帧观测 1494 次）。
+// b214 全符。
 const slot_active_gate_84b7 = {
   name: "slot_active_gate_84b7",
   entryPhys: 0x184b7,
   spans: [[0x184b7, 0x184c0]],
-  doc: "活跃门：$042C,x==0→RTS；否则 JSR $85AA 交战判定。入口=头部 JMP(1494 次)。",
+  doc: "活跃门：$042C,x==0→$84BF RTS；否则 JSR 已证 $85AA（slot_engage_85aa）交战判定后同 RTS。入口="
+      + "已证 slot_target_gate_842b 之 JMP@$8432 唯一站（1494 次）。b214 逐句对拍全符。",
 };
 const slot_classify_lo_84c6 = {
   name: "slot_classify_lo_84c6",
@@ -2998,11 +3013,11 @@ const pair_ready_gate_b36a = {
   name: "pair_ready_gate_b36a",
   entryPhys: 0x1336a,
   spans: [[0x1336a, 0x1338f]],
-  doc: "配对就绪门(fz 342/lg 1182 入口=已证 slot_classifier_a5ee 内 JSR $A650 "
-      + "292/1118 + 已证 behave8 内 JSR $B169 50/63 + bank7 $EC26 远跳落 1×各)："
-      + "SEC ⟺ $045A,x<8 ∧ $0458,x<$2C ∧ 伙伴 $004A,y&$C0==$80(y=$0456,x) ∧ "
-      + "$04A5&3==0，其余径 CLC。四分支带内双侧有记(fz 326/16、323/3、310/13、"
-      + "8/5)。五十二批 behave8 doc '未证门 $B36A'由此闭合。",
+  doc: "配对就绪门(fz 342/lg 1182)：SEC ⟺ $045A,x<8 ∧ $0458,x<$2C ∧ 伙伴 $004A,y&$C0==$80(y=$0456,x) "
+      + "∧ $04A5&3==0，四失点共 $B38D CLC，余径 SEC+$B38C RTS。入口=JSR 恰 2 站——$A650(已证 "
+      + "slot_classifier_a5ee 内，292/1118×)、$B169(已证 behave8_flip_rearm_b13c 内，50/63×)+bank7 "
+      + "$EC26 远跳落 1×各；四分支带内双侧有记(fz 326/16、323/3、310/13、8/5)。五十二批 behave8 "
+      + "doc 『未证门 $B36A』由此闭合。b214 逐字节复确认全符（恰 2 站+$B38E=RTS）。",
 };
 const pair_slot_scan_b38f = {
   name: "pair_slot_scan_b38f",
@@ -3057,11 +3072,11 @@ const type4_offset_gate_8560 = {
   name: "type4_offset_gate_8560",
   entryPhys: 0x10560,
   spans: [[0x10560, 0x105a6]],
-  doc: "类型4脚本偏移门(入口=已证 slot_script_tick_80c7 内 JSR $80DD lg 3195 + "
-      + "JSR $BD1E(bank7 未证区静态径)；bank7 $EC26 far-RTI 落 $8563 2×)：带内 "
-      + "3195/3195 $0361,x≠4→$85A5 RTS，主体 $8567-$85A4 双带全冷(静态径路已核)："
-      + "$0359,x∈{1,3,4,7}→Y=0..3 否则 4→表 $85A6{50,A0,C0,C0,50}；|表−$77,x|>>1→"
-      + "$19；$19=8−$19 钳≥0；JSR 已证 script_fetch_85d3；$AD,x=$29+$19。",
+  doc: "类型4脚本偏移门(入口=已证 slot_script_tick_80c7 内 JSR $80DD lg 3195 + JSR@phys$1FD1E（log "
+      + "$FD1E，bank7 未证区静态径；b214 勘：旧注作 $BD1E 系 log 地址一字之误）；bank7 $EC26 far-RTI "
+      + "落 $8563 2×)：带内 3195/3195 $0361,x≠4→$85A5 RTS，主体 $8567-$85A4 双带全冷(静态径路已核)："
+      + "$0359,x∈{1,3,4,7}→Y=0..3 否则 4→表 $85A6{50,A0,C0,C0,50}（b214 字节确）；|表−$77,x|>>1→$19；"
+      + "$19=8−$19 钳≥0；JSR 已证 script_fetch_85d3；$AD,x=$29+$19。",
 };
 
 // —— 五十四批：bank4 $B54A-$B941 配对测距装载/门类网/定时器门。表让位：
