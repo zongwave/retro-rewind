@@ -2427,3 +2427,14 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   TBL-8F6D 等 bank6 窗表必须 phys$1xxxx 读，按 log 直读会读到 bank0 假字节。
 - 未拍榜余 175/919。巨员剩 pair_state3_adcd(391)/pairrespawn_9004(696)/prop_anchor_setup_bec7(764)/
   pair_state2_acf2(349)。下批顺位：pair_midpoint_merge_9658、motion_arm_set_ba_d584 等。
+
+## 2026-12-08 b245：未拍榜十员对拍（勘 3/全符 7；未拍榜余 163/919）
+- 勘 3：slot_init_tail_a_8343（漏 JSR $A056，b241 兄弟同款第二例）；state1a_relay_snd_8e6d
+  （『未证 $A370』过时，pattern 第九例）；noop_rts_8195（『表直 JSR』机理存疑：静态 JSR/表对/JMP($00AD)
+  三扫皆零站，候选 $07F0 RAM 向量，待 predprobe）。
+- 全符 7：pair_midpoint_merge_9658；motion_arm_set_ba_d584；slot_rec_copy_pair_a34c（12 站恰）；
+  slot_service_tail_a_8366；slot_dir_flip_a04c；zp_dc_clear_f675；screen_init_a_f04e；
+  e8_mask_helpers_f027；cam_delta_build_8425。
+- 新教训：RAM 手写向量（$07F0 族）可造成静态零调用点的热点例程，doc『表直 JSR』类机理注记须以
+  静态字节扫+predprobe 双证，不可只凭观测计数立。
+- 未拍榜余 163/919。巨员剩 4（bec7/adcd/9004/acf2）。下批顺位见 pick：init_svc_8800、state1f_relay_90aa 等。
