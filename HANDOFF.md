@@ -2375,3 +2375,15 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   script_clear_ctr_8399；ppu_display_off_feb8（25 站）；timer_stage3_aabf。
 - 新教训：JMP 落点族旧注要按当前已证表重验覆盖；表槽/JSR 假阳性用全库字节扫复核计数。
 - 未拍榜余 223/919。下批候选（b210_pick 顺延）：pose7_refresh2_88ff、timer_stage4_aafa 等，见 pick 顺位。
+
+## 2026-12-08 b240：未拍榜十员对拍（勘 5/全符 5；未拍榜余 213/919）
+- 勘 5：state12_relay_8d0e（『未证 $A370』过时，pattern 第六例）；slot_param_call_a338（『未证 $BDFB』
+  过时=bcd6_add_packed_bdfb，第七例）；window_state35_8253（槽 $80af/$80b3 奇址错位→实 $80B0/$80B4，
+  向量 53 82@phys$180B0/$180B4，b238 同款第三例）；objptr_wide8_set04_848e（X×8→实 ×4+1，ASL×2）；
+  slot_init_tail_b_cold_83de 两处（$83E4-$83E7 span 内 JSR $9E38 已证+RTS 漏记；BMI 落点 $83AF 非 $83AD，
+  漏 BCS@$83D2/BNE@$83D7 界内跳入）。
+- 全符 5：pose7_refresh2_88ff（idx31=ff 88@phys$8108）；timer_stage4_aafa；typepos_mask_81df；
+  state66_relay_9970（idx102=70 99@phys$8196，$C006=far_jump_bank5_c006）；state_byte_immediate_afb5。
+- 新教训：跳表向量必须按 bank6 窗 phys$180A4+ 读（bank0 窗 $80A4 同址是代码）；TBL-$80CA idx 系十进制、
+  表向量在 bank0 窗 $80CA+2·idx 两视图勿混。
+- 未拍榜余 213/919。下批候选：prop_anchor_setup_bec7（巨员 doc764，单独批或末排）等，见 pick 顺位。
