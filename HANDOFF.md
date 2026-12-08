@@ -2498,3 +2498,14 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 新教训：派发器区间注记必须逐 CMP/BCC 段落核对边界（[a,b) 开闭方向）；SEC SBC #M 是 A−M 而非 A−M−1
   （SBC 减 M+NOT(C)，C 置 1 时无多减——自查勿引入此类假勘）。
 - 未拍榜余 102/919。巨员剩 4（bec7/adcd/9004/acf2）。下批顺位见 pick。
+
+## 2026-12-08 b252：未拍榜八员对拍（勘 4/全符 4；未拍榜余 94/919）
+- 勘 4：state80_pair_net_a868（$B23C/$B230 支向倒置第三例+槽位 vec1/3/4 误）；pair_measure_behav_a886
+  （Y 极性反+vec2 误实为 idx3/4 重复槽）；state80_pair_net_alt_a8e0（BMI 直达非 JMP+槽 idx2）；
+  class_gate_set45_a8fb（BMI 直达非 JMP）。
+- 全符 4：apuirqack_setbit6_8480；engage_gate_probe_a85f；behav_jmpi_dispatch_a83e（$A851 七项跳表逐字节合，
+  该注记为 TB851 槽位真源）；state_clear_a926。
+- 新教训：同族成员注跳表槽位必须以跳表字节为准（a83e 的 vec 序与成员注记互相矛盾，字节判给 a83e）；
+  BMI 直达 vs BMI→JMP 二跳要分开写，state_clear 侧『bmi 汇』注记可作交叉判据。
+- 未拍榜余 94/919。巨员剩 4（bec7/adcd/9004/acf2），大件 pair_state1_ac0a(430)/pair_class_tail_a7a7(436)
+  留在榜首。下批顺位见 pick。
