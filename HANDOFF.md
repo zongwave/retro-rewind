@@ -2195,3 +2195,18 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   pair92_sub_83d4（入口 BPL@$83C4∈pos_sub_gated_83c1，$0369 号门镜像族）。
 - 未拍榜余 383/919。本会话累计 b191-b223 卅三批 295 员次、勘 138 处。
   下批候选（b210_pick 顺延）。
+
+## 2026-12-08 b224：未拍榜十员对拍（脚本移位/负位差/配对均值/型号门/xf配对/落点尾/到位门/生成派发/RTS尾/臂5速度）
+- 勘 7：script_relocate_83b0 三勘（双 PLP 极性互换分路、($2F),1/2|5/6 依 Y 基、入口 JSR 恰 1 站 $80AB@phys$100ab
+  ∈slot_state_tick_806e 非冷穿）；script_neg_delta_82ed『$80C3 跳表』实 JSR∈slot_state_tick_806e 三连；
+  pair_dist_gate_b6ae 站/目标倒置＋『16位减』实单字节＋$045A≥4 支落邻员 pair_advance_gate_b697 CLC 尾 $B6AC
+  （**pattern：BCS/BCC 落点可越 span 入邻员尾，审分支落点先查属主**）；sta74c_iny_8295 前驱仅 $8276 门
+  （$8270 门落 $829B 致歧）；rts_tail_9fbe 入口=BPL@$9F9A 取支＋$9FBC 体尾落穿双路；spawn_dispatch_8026 三路尾
+  JMP/写回漏记＋$0738 存/重取＋入口补第 2 JSR 站 $8473∈objptr7ff_spawnjsr_846e；pair_records_average_a2e5
+  头注 X=($0453==3|2) 勘正为 ==2（==3 跳 INX 恒 X=0）、落穿具名 pair_store_slot_a36c。
+- 全符 3：sub_ptype19_b05e；xf_pair_bc（$9F4A/$9F64 各恰 2 站互合）；motion_arm_vel_sub_d4e7。
+- **新工具事实（入账）**：TBL-D446（bank7）系真间接跳表——$1D442=6C 2F 00 即 JMP($002F)，表项 phys$1D446 起
+  66d4/7fd4/acd4/d9d4/e7d4/15d4/38d5…→$D466/$D47F/$D4AC/$D4D9/$D4E7/$D415/$D538…，$D4E7=项4。
+- 未拍榜余 373/919。本会话累计 b191-b224 卅四批 305 员次、勘 145 处。
+  下批候选（b210_pick 顺延）：pair_measure_setup_b54a（doc675 巨员，慎排）、stream_fetch_add754_836d、
+  objptr_stream_load_8406、obj_anim_table_scan_8aac 及顺位。
