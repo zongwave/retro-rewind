@@ -93,7 +93,12 @@ const attract_stream_init_f2e9 = {
   name: "attract_stream_init_f2e9",
   entryPhys: 0x1f2e9,
   spans: [[0x1f2e9, 0x1f367]],
-  doc: "演示流初始化：$35 bit4 早退($F366 RTS)；$0422=$959e[$0422] 推进记录流+$35|=#$10+$FC20(0)+$FD8B+$FEB8+$D875/$E214+$F680+A=#4 $F69B+$0490=#$11/$048F=#$30+A=#$AA $F480+$F638+$F39B+$FCD0+$FD07+$F5BC+$FC20(1)+$EC=#$80+$F0=0+$FEAC；子块 $F345 等 $E0 bit4(inc $04A5+JSR $EE23)；尾 $FEB8+$FC20(#$FC)+$F5DC+$35&=#$EF+RTS。入口=未证宿主 JSR@$ED76(运行时 1× 实测)。",
+  doc: "演示流初始化：$35 AND #$40 为零(BEQ)→跳 $F366 RTS 早退(旧注『bit4 已置则跳』按字节系 bit6/$40 清零则跳，"
+      + "以字节为准)；X=$0422 读 TBL-959E,X 推进 $0422；$35|=$10；JSR $FC20(#$00)/$FD8B/$FEB8/$D875/$E214/"
+      + "$F680；A=#$04 $F69B；$0490=#$11/$048F=#$30；A=#$AA $F480；$F638/$F39B/$FCD0/$FD07/$F5BC；"
+      + "$FC20(#$01)；$EC=#$80/$F0=#$00；$FEAC；子块 $F345：$F1=#$00、INC $04A5、JSR $EE23、等 $E0 AND #$10"
+      + "(BEQ 回环)；$FEB8、$FC20(#$FC)、$F5DC、$35&#$EF；RTS@$F366。入口=JSR $F2E9@phys$1EF76"
+      + "(未证宿主 boot 带，运行时实测 1×)。体逐段合(首尾+中段抽验)。b248 全符。"
 };
 
 

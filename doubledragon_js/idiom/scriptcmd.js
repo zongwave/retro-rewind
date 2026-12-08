@@ -111,7 +111,10 @@ const cmd_mode_trip_912d = {
 };
 const cmd_full_spawn_914b = {
   name: "cmd_full_spawn_914b", entryPhys: 0x1914b, spans: [[0x1914b, 0x19168]],
-  doc: "TBL-8F6D idx9：X=0 JSR $9039/$904E/$8FDF、$0426=$0E、$34&=~$20、JSR 已证 $9450+已证 $FEFD RTS（$9161 中段=已注记站点落此 span）。表对 raw 实测；四带 0 观测。",
+  doc: "TBL-8F6D idx9(表对 4B 91@phys$18F7F 字确)：X=#$00 JSR $9039/$904E/$8FDF、$0426=#$0E、$34&=#$DF、"
+      + "JSR 已证 zp3e42_clear_9450($9450)+已证 mmc3_r6_latch2_gated_fefd($FEFD) RTS@$9167。"
+      + "($9161 中段=zp3e42_clear 入口站落此 span，b246 已对账)。表对 raw 实测；四带 0 观测。"
+      + "体逐字节合。b248 全符。"
 };
 const cmd_flag35_set_9168 = {
   name: "cmd_flag35_set_9168", entryPhys: 0x19168, spans: [[0x19168, 0x1916f]],

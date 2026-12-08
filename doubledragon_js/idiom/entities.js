@@ -1604,13 +1604,15 @@ const slot_deactivate_8417 = {
   name: "slot_deactivate_8417",
   entryPhys: 0x18417,
   spans: [[0x18417, 0x18422]],
-  doc: "$3C,x=0、$041E,x=0；JSR 已证 $8422；RTS。",
+  doc: "$3C,x=#$00、$041E,x=#$00；JSR countdown_tick_8422($8422)；RTS@$8421。静态零 JSR/JMP 站(xrefs 合)，"
+      + "前驱=派发/实测(旧账)；紧邻前员尾 RTS@$8416 阻断落穿。体逐字节合。b248 全符。"
 };
 const countdown_tick_8422 = {
   name: "countdown_tick_8422",
   entryPhys: 0x18422,
   spans: [[0x18422, 0x1842b]],
-  doc: "$0432,x 非零则 DEC（倒计时）RTS。",
+  doc: "$0432,x 非零(BEQ 跳尾)则 DEC $0432,x(倒计时)；RTS@$842A。入口=JSR 恰 1 站 $841E(slot_deactivate_8417)。"
+      + "体逐字节合。b248 全符。"
 };
 const delta_negate_8727 = {
   name: "delta_negate_8727",
@@ -2651,7 +2653,9 @@ const script_clear_ctr_gated_839f = {
   name: "script_clear_ctr_gated_839f",
   entryPhys: 0x1039f,
   spans: [[0x1039f, 0x103b0]],
-  doc: "$041E,x=0；$4A,x&$40==0→$43,x=#$1B；BNE→$838C(他 span 透明)；否则落穿 $83B0。入口=值 #6 支。",
+  doc: "$041E,x=#$00；AND#$40 非零支 BNE@$83A8 先跳 $8388(他 span)；零支→$43,x=#$1B 后 BNE(LDA#$1B 后恒取)→"
+      + "$838C(他 span 透明尾)——『否则落穿 $83B0』系恒取 BNE 阻断，$83B0(LDY #$00 续流)实经他径，"
+      + "旧注措辞以恒取注记为准。入口=值 #$06 支派发(静态零 JSR 站合，xrefs 空)。体逐字节合。b248 全符。"
 };
 const script_relocate_83b0 = {
   name: "script_relocate_83b0",
@@ -3603,7 +3607,9 @@ const zp4042_neg_scan_9400 = {
   name: "zp4042_neg_scan_9400",
   entryPhys: 0x19400,
   spans: [[0x19400, 0x19410]],
-  doc: "Y=4..6 扫 $003c,Y：任一负→CS，全非负→CC RTS。入口=已批 slot_stream_spawn_92f7 span 内 jsr $9333 唯一静态站(该带未走 bit3 支=门控，0 观测)。",
+  doc: "Y=#$04..#$06 扫 $003C,Y：任一负(BPL 不取)→SEC(CS) RTS@$940F；全非负→CLC RTS@$940E。"
+      + "入口=已批 slot_stream_spawn_92f7 span 内 JSR $9400@phys$19335 唯一静态站(前令 PLA=48 字确，"
+      + "20 00 94 字确；该带未走 bit3 支=门控，0 观测)。体逐字节合。b248 全符。"
 };
 const zp3e42_clear_9450 = {
   name: "zp3e42_clear_9450",

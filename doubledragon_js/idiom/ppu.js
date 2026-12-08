@@ -46,7 +46,10 @@ const ppu_mask_set_18 = {
   name: "ppu_mask_set_18",
   entryPhys: 0x1fced,
   spans: [[0x1fced, 0x1fcfa]],
-  doc: "$E8|=$18 后 BNE 汇入 $FCE9 写 $2001（出 span 派发）。",
+  doc: "$E8|=$18(LDA/ORA#$18) 后 BNE(恒取)汇入共享尾 $FCE7 STA $e8+STA $2001+RTS(出 span)。入口=JSR 恰 "
+      + "2 站 $EEE0/$EFB2(xrefs 字确)。——勘：span [FCED,FCFA) 还含三未注兄弟变体：$FCF3 AND#$EF+JMP "
+      + "$FCE7(被 $FD0B BNE 恒取阻断不可达)、$FCFA ORA#$10 BNE、$FD00 AND#$F7+JMP $FCE7($FD04)——三者静态"
+      + "零调用点=死变体注记补记(bank7 窗后向分支扫描零落点字确)；$FD07 另员已注。体逐字节合。b248 勘。"
 };
 const ppu_mask_set_10 = {
   name: "ppu_mask_set_10",
