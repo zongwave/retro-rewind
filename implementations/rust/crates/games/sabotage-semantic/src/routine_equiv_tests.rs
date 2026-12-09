@@ -723,6 +723,93 @@ fn routines() -> Vec<Routine> {
             ],
         },
         Routine {
+            name: "try_drop_bomb",
+            entry: 0x6928,
+            cases: vec![
+                Case::new("bomb-ctr-zero").patch(0x42DA, 0x00),
+                Case::new("mode-ctr-nonzero")
+                    .patch(0x42DA, 0x01)
+                    .patch(0x42D9, 0x01),
+                Case::new("drop-ctr-zero")
+                    .patch(0x42DA, 0x01)
+                    .patch(0x42D9, 0x00)
+                    .patch(0x42DB, 0x00),
+                Case::new("no-free-slot")
+                    .patch(0x42DA, 0x01)
+                    .patch(0x42D9, 0x00)
+                    .patch(0x42DB, 0x01)
+                    .patch(0x6B49, 0x01)
+                    .patch(0x6B51, 0x01)
+                    .patch(0x6B4A, 0x01)
+                    .patch(0x6B52, 0x01)
+                    .patch(0x6B4B, 0x01)
+                    .patch(0x6B53, 0x01),
+                Case::new("no-fliers")
+                    .patch(0x42DA, 0x01)
+                    .patch(0x42D9, 0x00)
+                    .patch(0x42DB, 0x01)
+                    .patch(0x4345, 0x00)
+                    .patch(0x434F, 0x00)
+                    .patch(0x4359, 0x00)
+                    .patch(0x4363, 0x00),
+                Case::new("drop-bomb")
+                    .patch(0x42DA, 0x01)
+                    .patch(0x42D9, 0x00)
+                    .patch(0x42DB, 0x01)
+                    .patch(0x6277, 0x10)
+                    .patch(0x4345, 0x01)
+                    .patch(0x4346, 0x20)
+                    .patch(0x4347, 0x05)
+                    .patch(0x4348, 0x07)
+                    .patch(0x434D, 0x00),
+                Case::new("drop-left")
+                    .patch(0x42DA, 0x01)
+                    .patch(0x42D9, 0x00)
+                    .patch(0x42DB, 0x01)
+                    .patch(0x6277, 0x10)
+                    .patch(0x4345, 0x01)
+                    .patch(0x4346, 0x20)
+                    .patch(0x4347, 0x1D)
+                    .patch(0x4348, 0x07)
+                    .patch(0x434D, 0x80),
+                Case::new("lane-check")
+                    .patch(0x42DA, 0x01)
+                    .patch(0x42D9, 0x00)
+                    .patch(0x42DB, 0x01)
+                    .patch(0x6277, 0x10)
+                    .patch(0x4345, 0x01)
+                    .patch(0x4346, 0x10)
+                    .patch(0x4347, 0x05)
+                    .patch(0x4348, 0x07)
+                    .patch(0x434D, 0x00),
+                Case::new("lane-collision")
+                    .patch(0x42DA, 0x01)
+                    .patch(0x42D9, 0x00)
+                    .patch(0x42DB, 0x01)
+                    .patch(0x6277, 0x10)
+                    .patch(0x4345, 0x01)
+                    .patch(0x4346, 0x10)
+                    .patch(0x4347, 0x05)
+                    .patch(0x4348, 0x07)
+                    .patch(0x434D, 0x00)
+                    .patch(0x434F, 0x01)
+                    .patch(0x4350, 0x20)
+                    .patch(0x4351, 0x06)
+                    .patch(0x4357, 0x00),
+                Case::new("lane-wrap")
+                    .patch(0x42DA, 0x01)
+                    .patch(0x42D9, 0x00)
+                    .patch(0x42DB, 0x01)
+                    .patch(0x6277, 0x10)
+                    .patch(0x4345, 0x01)
+                    .patch(0x4346, 0x10)
+                    .patch(0x4347, 0x04)
+                    .patch(0x4348, 0x07)
+                    .patch(0x434D, 0x00),
+                Case::random("random0"),
+            ],
+        },
+        Routine {
             name: "explode_gun",
             entry: 0x6C06,
             cases: vec![

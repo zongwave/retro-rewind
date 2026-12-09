@@ -41,6 +41,7 @@ pub fn dispatch<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
         0x427a => do_updates(c, bus),
         0x40b4 => main_loop(c, bus),
         0x441c => try_drop_para(c, bus),
+        0x6928 => try_drop_bomb(c, bus),
         0x40dd => late_entry(c, bus),
         0x5dea => fire_shell(c, bus),
         0x5eac => update_shells(c, bus),
@@ -1721,6 +1722,14 @@ fn cpy_imm<B: Bus>(c: &mut Cpu, bus: &mut B, v0: u8) {
 }
 
 #[inline]
+fn cpy_zp<B: Bus>(c: &mut Cpu, bus: &mut B, addr: u8) {
+    let _ = fetch_const(c, bus, 0xC4);
+    let v = zp_read(c, bus, addr);
+    c.cmp(c.y, v);
+    edge(c);
+}
+
+#[inline]
 fn jmp_abs<B: Bus>(c: &mut Cpu, bus: &mut B, target: u16) {
     let _ = fetch_const(c, bus, 0x4C);
     let lo = fetch_const(c, bus, (target & 0xff) as u8);
@@ -2261,6 +2270,232 @@ fn try_drop_para<B: Bus>(c: &mut Cpu, bus: &mut B) {
         }
     }
     do_rts(c, bus, 0x60, 0xAD);
+}
+
+/// Advance the flier scan cursor at `$69AC`: `Y += 10`, and report whether the
+/// cursor is still below `$28` (continue at `$6949`) or the scan is done.
+#[inline]
+fn bomb_scan_next<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
+    tya(c, bus, 0x18);
+    clc(c, bus, 0x69);
+    adc_imm(c, bus, 0x0A);
+    tay(c, bus, 0xC0);
+    cpy_imm(c, bus, 0x28);
+    let cont = !c.c;
+    branch_rel(c, bus, 0x90, 0x94, cont, 0x60)
+}
+
+/// `$6928-$69D6`: pick a free bomb slot, scan the flier table for a bomber
+/// crossing a drop lane, and initialise the bomb record. Three early-outs
+/// gate the routine; a slot scan finds a free bomb slot; an outer flier scan
+/// (stride 10) and an inner lane scan decide whether a bomber is over the
+/// drop window. On a drop the bomb record is seeded from the flier's column,
+/// x position and y, and the drop counter is decremented.
+fn try_drop_bomb<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    lda_abs(c, bus, 0x42DA);
+    let ret = c.z;
+    let _ = branch_rel(c, bus, 0xF0, 0x0A, ret, 0xAD);
+    if ret {
+        do_rts(c, bus, 0x60, 0xA2);
+        return;
+    }
+
+    lda_abs(c, bus, 0x42D9);
+    let ret = !c.z;
+    let _ = branch_rel(c, bus, 0xD0, 0x05, ret, 0xAD);
+    if ret {
+        do_rts(c, bus, 0x60, 0xA2);
+        return;
+    }
+
+    lda_abs(c, bus, 0x42DB);
+    let drop = !c.z;
+    let _ = branch_rel(c, bus, 0xD0, 0x01, drop, 0x60);
+    if !drop {
+        do_rts(c, bus, 0x60, 0xA2);
+        return;
+    }
+
+    // $6938: scan the three bomb slots for a free pair ($6B49/$6B51).
+    ldx_imm(c, bus, 0x02);
+    loop {
+        dex(c, bus, 0x30);
+        let done = c.n;
+        let _ = branch_rel(c, bus, 0x30, 0x78, done, 0xBD);
+        if done {
+            do_rts(c, bus, 0x60, 0xA6);
+            return;
+        }
+        lda_abs_x(c, bus, 0x6B51);
+        ora_abs_x(c, bus, 0x6B49);
+        let cont = !c.z;
+        if !branch_rel(c, bus, 0xD0, 0xF5, cont, 0x86) {
+            break;
+        }
+    }
+
+    stx_zp(c, bus, 0x76);
+    ldy_imm(c, bus, 0x00);
+    'flier: loop {
+        // $6949: skip empty flier slots (stride 10).
+        lda_abs_y(c, bus, 0x4345);
+        let skip = c.z;
+        let _ = branch_rel(c, bus, 0xF0, 0x5E, skip, 0xB9);
+        if !skip {
+            // $694E: choose the drop lane by flier direction and x position.
+            let mut lane = 0u8;
+            let mut to_next = false;
+            loop {
+                if lane == 0 {
+                    lda_abs_y(c, bus, 0x434D);
+                    let fly_left = c.n;
+                    let _ = branch_rel(c, bus, 0x30, 0x0F, fly_left, 0xB9);
+                    if fly_left {
+                        lane = 1;
+                        continue;
+                    }
+                    lda_abs_y(c, bus, 0x4347);
+                    cmp_imm(c, bus, 0x04);
+                    let next = !c.c;
+                    let _ = branch_rel(c, bus, 0x90, 0x52, next, 0xC9);
+                    if next {
+                        to_next = true;
+                        break;
+                    }
+                    cmp_imm(c, bus, 0x08);
+                    let next = c.c;
+                    let _ = branch_rel(c, bus, 0xB0, 0x4E, next, 0x69);
+                    if next {
+                        to_next = true;
+                        break;
+                    }
+                    adc_imm(c, bus, 0x03);
+                    let next = !c.c;
+                    let _ = branch_rel(c, bus, 0x90, 0x0D, next, 0xB9);
+                    if next {
+                        break;
+                    }
+                    lane = 1;
+                    continue;
+                }
+
+                lda_abs_y(c, bus, 0x4347);
+                cmp_imm(c, bus, 0x1C);
+                let next = !c.c;
+                let _ = branch_rel(c, bus, 0x90, 0x43, next, 0xC9);
+                if next {
+                    to_next = true;
+                    break;
+                }
+                cmp_imm(c, bus, 0x20);
+                let next = c.c;
+                let _ = branch_rel(c, bus, 0xB0, 0x3F, next, 0xE9);
+                if next {
+                    to_next = true;
+                    break;
+                }
+                sbc_imm(c, bus, 0x00);
+                break;
+            }
+
+            if to_next {
+                if !bomb_scan_next(c, bus) {
+                    do_rts(c, bus, 0x60, 0xA6);
+                    return;
+                }
+                continue 'flier;
+            }
+
+            // $696F: bomber is over the lane. Seed the drop window from the
+            // flier x and check whether another flier already occupies it.
+            ldx_zp(c, bus, 0x76);
+            sta_abs_x(c, bus, 0x6B55);
+            clc(c, bus, 0x69);
+            adc_imm(c, bus, 0x08);
+            sta_zp(c, bus, 0x78);
+            sec(c, bus, 0xE9);
+            sbc_imm(c, bus, 0x0D);
+            sta_zp(c, bus, 0x77);
+            lda_abs_y(c, bus, 0x4346);
+            cmp_abs(c, bus, 0x6277);
+            let drop = !c.z;
+            let _ = branch_rel(c, bus, 0xD0, 0x30, drop, 0xA2);
+            if !drop {
+                // $6986: walk the other fliers and reject a colliding lane.
+                ldx_imm(c, bus, 0x00);
+                let mut to_next = false;
+                loop {
+                    stx_zp(c, bus, 0x74);
+                    cpy_zp(c, bus, 0x74);
+                    let mut advance = c.z;
+                    let _ = branch_rel(c, bus, 0xF0, 0x13, advance, 0xBD);
+                    if !advance {
+                        lda_abs_x(c, bus, 0x4346);
+                        cmp_abs(c, bus, 0x6277);
+                        advance = c.z;
+                        let _ = branch_rel(c, bus, 0xF0, 0x0B, advance, 0xBD);
+                    }
+                    if !advance {
+                        lda_abs_x(c, bus, 0x4347);
+                        cmp_zp(c, bus, 0x77);
+                        let below = !c.c;
+                        let _ = branch_rel(c, bus, 0x90, 0x04, below, 0xC5);
+                        if !below {
+                            cmp_zp(c, bus, 0x78);
+                            let below = !c.c;
+                            let _ = branch_rel(c, bus, 0x90, 0x0B, below, 0x8A);
+                            if below {
+                                to_next = true;
+                            }
+                        }
+                    }
+                    if to_next {
+                        break;
+                    }
+                    txa(c, bus, 0x18);
+                    clc(c, bus, 0x69);
+                    adc_imm(c, bus, 0x0A);
+                    tax(c, bus, 0xE0);
+                    cpx_imm(c, bus, 0x28);
+                    let cont = !c.c;
+                    let _ = branch_rel(c, bus, 0x90, 0xDE, cont, 0xB0);
+                    if cont {
+                        continue;
+                    }
+                    let _ = branch_rel(c, bus, 0xB0, 0x0A, true, 0x98);
+                    break;
+                }
+                if to_next {
+                    if !bomb_scan_next(c, bus) {
+                        do_rts(c, bus, 0x60, 0xA6);
+                        return;
+                    }
+                    continue 'flier;
+                }
+            }
+
+            // $69B6: commit the bomb record from the flier slot.
+            ldx_zp(c, bus, 0x76);
+            lda_abs_y(c, bus, 0x434D);
+            sta_abs_x(c, bus, 0x6B51);
+            lda_abs_y(c, bus, 0x4348);
+            sta_abs_x(c, bus, 0x6B53);
+            lda_abs_y(c, bus, 0x4346);
+            clc(c, bus, 0x69);
+            adc_imm(c, bus, 0x0B);
+            sta_abs_x(c, bus, 0x6B57);
+            lda_imm(c, bus, 0x00);
+            sta_abs_x(c, bus, 0x6B59);
+            dec_abs(c, bus, 0x42DB);
+            do_rts(c, bus, 0x60, 0xA2);
+            return;
+        }
+
+        if !bomb_scan_next(c, bus) {
+            do_rts(c, bus, 0x60, 0xA6);
+            return;
+        }
+    }
 }
 
 #[inline]
@@ -3324,6 +3559,14 @@ fn and_zp<B: Bus>(c: &mut Cpu, bus: &mut B, addr: u8) {
 fn cmp_zp<B: Bus>(c: &mut Cpu, bus: &mut B, addr: u8) {
     let _ = fetch_const(c, bus, 0xC5);
     let v = zp_read(c, bus, addr);
+    c.cmp(c.a, v);
+    edge(c);
+}
+
+#[inline]
+fn cmp_abs<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
+    let _ = fetch_const(c, bus, 0xCD);
+    let v = abs_read(c, bus, base);
     c.cmp(c.a, v);
     edge(c);
 }
