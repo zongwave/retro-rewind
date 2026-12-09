@@ -35,6 +35,7 @@ pub fn dispatch<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
         0x7166 => print_string(c, bus),
         0x6d8c => print_title(c, bus),
         0x6c06 => explode_gun(c, bus),
+        0x6c5c => make_sounds(c, bus),
         0x6c31 => draw_gun_base(c, bus),
         0x5cec => init_game(c, bus),
         0x427a => do_updates(c, bus),
@@ -1843,6 +1844,124 @@ fn explode_gun<B: Bus>(c: &mut Cpu, bus: &mut B) {
     do_rts(c, bus, 0x60, 0xA2);
 }
 
+/// `$6C5C-$6CD4`: advance the sound event, pick the per-event delay and
+/// toggle the speaker for nine pulses. Saves and restores A/X/Y/status on the
+/// stack exactly like the original.
+fn make_sounds<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    php(c, bus, 0x48);
+    pha(c, bus, 0x8A);
+    txa(c, bus, 0x48);
+    pha(c, bus, 0x98);
+    tya(c, bus, 0x48);
+    pha(c, bus, 0xA9);
+
+    lda_imm(c, bus, 0x00);
+    sta_zp(c, bus, 0x79);
+    lda_imm(c, bus, 0x08);
+    sta_zp(c, bus, 0x76);
+
+    lda_abs(c, bus, 0x6CD7);
+    let no_force = c.z;
+    let _ = branch_rel(c, bus, 0xF0, 0x0F, no_force, 0xAD);
+    let mut go_play = false;
+    if no_force {
+        lda_abs(c, bus, 0x6CD5);
+        let advance = !c.n;
+        let _ = branch_rel(c, bus, 0x10, 0x0A, advance, 0xAD);
+        if !advance {
+            lda_abs(c, bus, 0x42D5);
+            let play = c.z;
+            let _ = branch_rel(c, bus, 0xF0, 0x30, play, 0xA9);
+            if play {
+                go_play = true;
+            } else {
+                lda_imm(c, bus, 0x09);
+                sta_abs(c, bus, 0x6CD5);
+            }
+        }
+    } else {
+        lda_abs(c, bus, 0x6CD5);
+        cmp_imm(c, bus, 0x06);
+        let advance = c.z;
+        let _ = branch_rel(c, bus, 0xF0, 0x17, advance, 0xA9);
+        if !advance {
+            lda_imm(c, bus, 0x05);
+            sta_zp(c, bus, 0x79);
+            sta_zp(c, bus, 0x76);
+            let _ = branch_rel(c, bus, 0xD0, 0x3A, true, 0xAD);
+            go_play = true;
+        }
+    }
+
+    if !go_play {
+        lda_abs(c, bus, 0x6CD6);
+        and_imm(c, bus, 0x0F);
+        tay(c, bus, 0xAD);
+        lda_abs(c, bus, 0x6CD5);
+        inc_abs(c, bus, 0x6CD6);
+        cpy_imm(c, bus, 0x0F);
+        let lookup = !c.z;
+        let _ = branch_rel(c, bus, 0xD0, 0x09, lookup, 0xA2);
+        if !lookup {
+            ldx_imm(c, bus, 0xFF);
+            stx_abs(c, bus, 0x6CD5);
+            inx(c, bus, 0x8E);
+            stx_abs(c, bus, 0x6CD6);
+        }
+        asl_a(c, bus, 0xAA);
+        tax(c, bus, 0xBD);
+        lda_abs_x(c, bus, 0x6D78);
+        sta_zp(c, bus, 0x77);
+        lda_abs_x(c, bus, 0x6D79);
+        sta_zp(c, bus, 0x78);
+        lda_ind_y(c, bus, 0x77);
+        sta_zp(c, bus, 0x79);
+        sta_zp(c, bus, 0x76);
+    }
+
+    ldx_imm(c, bus, 0x09);
+    loop {
+        lda_zp(c, bus, 0x79);
+        let delay = c.z;
+        let _ = branch_rel(c, bus, 0xF0, 0x03, delay, 0xAD);
+        if !delay {
+            let _ = fetch_const(c, bus, 0xAD);
+            let v = abs_read(c, bus, 0xC030);
+            c.a = v;
+            c.nz(v);
+            edge(c);
+        }
+
+        ldy_zp(c, bus, 0x76);
+        loop {
+            nop(c, bus, 0xEA);
+            nop(c, bus, 0xEA);
+            nop(c, bus, 0xEA);
+            nop(c, bus, 0xEA);
+            nop(c, bus, 0x88);
+            dey(c, bus, 0x10);
+            let again = !c.n;
+            if !branch_rel(c, bus, 0x10, 0xF8, again, 0xCA) {
+                break;
+            }
+        }
+
+        dex(c, bus, 0xD0);
+        let more = !c.z;
+        if !branch_rel(c, bus, 0xD0, 0xEC, more, 0x68) {
+            break;
+        }
+    }
+
+    pla(c, bus, 0xA8);
+    tay(c, bus, 0x68);
+    pla(c, bus, 0xAA);
+    tax(c, bus, 0x68);
+    pla(c, bus, 0x28);
+    plp(c, bus, 0x60);
+    do_rts(c, bus, 0x60, 0x00);
+}
+
 #[inline]
 fn branch_rel<B: Bus>(
     c: &mut Cpu,
@@ -2947,6 +3066,55 @@ fn lda_ind_y<B: Bus>(c: &mut Cpu, bus: &mut B, zp: u8) {
     let v = ind_y_read(c, bus, zp);
     c.a = v;
     c.nz(v);
+    edge(c);
+}
+
+/// `PHP`: dummy fetch of the next opcode, then push status with B/unused set.
+#[inline]
+fn php<B: Bus>(c: &mut Cpu, bus: &mut B, dummy: u8) {
+    let _ = fetch_const(c, bus, 0x08);
+    let _ = read_const(bus, c.pc, dummy);
+    c.push(bus, c.status() | 0x30);
+    edge(c);
+}
+
+/// `PLA`: dummy fetch of the next opcode, then pull A.
+#[inline]
+fn pla<B: Bus>(c: &mut Cpu, bus: &mut B, dummy: u8) {
+    let _ = fetch_const(c, bus, 0x68);
+    let _ = read_const(bus, c.pc, dummy);
+    let _ = c.read(bus, 0x100 | c.sp as u16);
+    c.a = c.pull(bus);
+    c.nz(c.a);
+    edge(c);
+}
+
+/// `PLP`: dummy fetch of the next opcode, then pull the status byte.
+#[inline]
+fn plp<B: Bus>(c: &mut Cpu, bus: &mut B, dummy: u8) {
+    let _ = fetch_const(c, bus, 0x28);
+    let _ = read_const(bus, c.pc, dummy);
+    let _ = c.read(bus, 0x100 | c.sp as u16);
+    let s = c.pull(bus);
+    c.set_flags_from_stack(s);
+    edge(c);
+}
+
+/// `NOP`: opcode fetch plus the dummy read of the following byte.
+#[inline]
+fn nop<B: Bus>(c: &mut Cpu, bus: &mut B, dummy: u8) {
+    let _ = fetch_const(c, bus, 0xEA);
+    let _ = read_const(bus, c.pc, dummy);
+    edge(c);
+}
+
+/// `AND #imm`.
+#[inline]
+fn and_imm<B: Bus>(c: &mut Cpu, bus: &mut B, v0: u8) {
+    let _ = fetch_const(c, bus, 0x29);
+    let v = fetch_const(c, bus, v0);
+    c.a &= v;
+    c.nz(c.a);
     edge(c);
 }
 

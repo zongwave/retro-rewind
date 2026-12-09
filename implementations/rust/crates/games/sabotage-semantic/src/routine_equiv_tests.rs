@@ -688,6 +688,30 @@ fn routines() -> Vec<Routine> {
             ],
         },
         Routine {
+            name: "make_sounds",
+            entry: 0x6C5C,
+            cases: vec![
+                Case::new("no-force-advance")
+                    .patch(0x6CD7, 0x00)
+                    .patch(0x6CD5, 0x00),
+                Case::new("no-force-play")
+                    .patch(0x6CD7, 0x00)
+                    .patch(0x6CD5, 0x80)
+                    .patch(0x42D5, 0x00),
+                Case::new("no-force-set9")
+                    .patch(0x6CD7, 0x00)
+                    .patch(0x6CD5, 0x80)
+                    .patch(0x42D5, 0x01),
+                Case::new("force-play")
+                    .patch(0x6CD7, 0x01)
+                    .patch(0x6CD5, 0x00),
+                Case::new("force-advance6")
+                    .patch(0x6CD7, 0x01)
+                    .patch(0x6CD5, 0x06),
+                Case::random("random0"),
+            ],
+        },
+        Routine {
             name: "draw_gun_base",
             entry: 0x6C31,
             cases: vec![Case::new("basic"), Case::random("random0")],
