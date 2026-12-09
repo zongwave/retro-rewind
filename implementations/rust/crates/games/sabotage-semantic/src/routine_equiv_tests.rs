@@ -450,6 +450,17 @@ fn hole_check_case() -> Case {
     case
 }
 
+/// Read a byte from the committed post-boot data image (0 if absent).
+fn data_byte(addr: u16) -> u8 {
+    for t in crate::data::DATA.as_chunks::<3>().0 {
+        let a = (t[0] as u16) | ((t[1] as u16) << 8);
+        if a == addr {
+            return t[2];
+        }
+    }
+    0
+}
+
 fn routines() -> Vec<Routine> {
     vec![
         Routine {
@@ -732,6 +743,88 @@ fn routines() -> Vec<Routine> {
                     .patch(0x6CD5, 0x80),
                 Case::random("random0"),
             ],
+        },
+        Routine {
+            name: "update_shells",
+            entry: 0x5EAC,
+            cases: {
+                // Hires address/pixel the shell probes at (y_hi, x_hi).
+                let x_hi = 0x08u8;
+                let y_hi = 0x20u8;
+                let hit_addr = (u16::from(data_byte(0x4D5E + u16::from(y_hi))) << 8)
+                    | u16::from(data_byte(0x4E1E + u16::from(y_hi)));
+                let hit_addr =
+                    hit_addr.wrapping_add(u16::from(data_byte(0x4EDE + u16::from(x_hi))));
+                let pixel = data_byte(0x4FF6 + u16::from(x_hi));
+                vec![
+                    // Every slot inactive: burn the original per-slot delay loops.
+                    Case::new("all-inactive"),
+                    // Slot 0 active, steerable: gun-angle table drives dx/dy.
+                    Case::new("slot0-steerable")
+                        .patch(0x42F5, 0x01)
+                        .patch(0x42F6, 0x10)
+                        .patch(0x42F7, 0x00)
+                        .patch(0x42F8, 0x20)
+                        .patch(0x42F9, 0x00)
+                        .patch(0x42EA, 0x00)
+                        .patch(0x60AD, 0x01)
+                        .patch(0x60B8, 0x01)
+                        .patch(0x60B9, 0x00)
+                        .patch(0x60BA, 0x01)
+                        .patch(0x60BB, 0x00),
+                    // Slot 0 active, not steerable: stored 16-bit vector.
+                    Case::new("slot0-vector")
+                        .patch(0x42F5, 0x01)
+                        .patch(0x42F6, 0x10)
+                        .patch(0x42F7, 0x00)
+                        .patch(0x42F8, 0x30)
+                        .patch(0x42F9, 0x00)
+                        .patch(0x42FA, 0x00)
+                        .patch(0x42FB, 0x02)
+                        .patch(0x42FC, 0x00)
+                        .patch(0x42FD, 0x01)
+                        .patch(0x60AD, 0x00),
+                    // x high byte wraps to zero -> DisableShell.
+                    Case::new("slot0-x-offscreen")
+                        .patch(0x42F5, 0x01)
+                        .patch(0x42F6, 0x00)
+                        .patch(0x42F7, 0x00)
+                        .patch(0x42F8, 0x20)
+                        .patch(0x42F9, 0x00)
+                        .patch(0x42FA, 0x00)
+                        .patch(0x42FB, 0x00)
+                        .patch(0x42FC, 0x00)
+                        .patch(0x42FD, 0x00)
+                        .patch(0x60AD, 0x00),
+                    // y high byte at/over $BE -> DisableShell.
+                    Case::new("slot0-y-offscreen")
+                        .patch(0x42F5, 0x01)
+                        .patch(0x42F6, 0x10)
+                        .patch(0x42F7, 0x00)
+                        .patch(0x42F8, 0xBE)
+                        .patch(0x42F9, 0x00)
+                        .patch(0x42FA, 0x00)
+                        .patch(0x42FB, 0x00)
+                        .patch(0x42FC, 0x00)
+                        .patch(0x42FD, 0x00)
+                        .patch(0x60AD, 0x00),
+                    // Hires pixel already set at the shell position -> collision
+                    // tests (para/bomb/flier) run, all miss, shell disabled.
+                    Case::new("slot0-collision")
+                        .patch(0x42F5, 0x01)
+                        .patch(0x42F6, x_hi)
+                        .patch(0x42F7, 0x00)
+                        .patch(0x42F8, y_hi)
+                        .patch(0x42F9, 0x00)
+                        .patch(0x42FA, 0x00)
+                        .patch(0x42FB, 0x00)
+                        .patch(0x42FC, 0x00)
+                        .patch(0x42FD, 0x00)
+                        .patch(0x60AD, 0x00)
+                        .patch(hit_addr, pixel),
+                    Case::random("random0"),
+                ]
+            },
         },
         Routine {
             name: "main_loop",
