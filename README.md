@@ -112,8 +112,7 @@ GAMES_PORT=8081 ./tools/serve.sh start  # 换端口
 games/ machines/                 # 领域证据边界 / 硬件规格边界（目标态，代码渐进归位）
 implementations/js/games/        # 双截龙 II / Sabotage / Swashbuckler（各含 workshop=验证车间）
 implementations/js/machines/     # 跨游戏共享机器层（单一真源 mos6502.js）
-implementations/rust/            # （P3 迁入点）当前仓根 rust/ cargo workspace
-rust/                            # Sabotage Rust 核心（P3 前暂在原地）
+implementations/rust/            # cargo workspace（apple2-core / sabotage 双后端 / rr-testkit / native / wasm）
 specs/                           # 跨语言数据契约（tape/golden/snapshot/evidence）
 docs/                            # METHOD / ARCHITECTURE / ADR / 游戏研究笔记
 tools/  logs/  archive/

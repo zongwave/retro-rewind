@@ -3,7 +3,7 @@
 //!
 //! Generate the golden with:
 //!   SABOTAGE_BIN=/path/to/Sabotage node tools/emit_golden.js \
-//!       --frames 2000 --compiled --idiom --tape ../sabotage_js/evidence/tape.fuzz20000.json \
+//!       --frames 2000 --compiled --idiom --tape ../games/sabotage_js/evidence/tape.fuzz20000.json \
 //!       --out /tmp/golden.json
 //! then run:
 //!   SABOTAGE_GOLDEN=/tmp/golden.json SABOTAGE_TAPE=/abs/path/tape.json \

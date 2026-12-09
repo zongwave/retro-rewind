@@ -34,7 +34,7 @@ jobs:
         run: cargo install wasm-bindgen-cli --version 0.2.130
 
       - name: Build Rust/WASM demo
-        working-directory: rust
+        working-directory: implementations/rust
         run: |
           set -euo pipefail
           cargo build --release --target wasm32-unknown-unknown -p sabotage-wasm

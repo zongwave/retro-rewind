@@ -2658,3 +2658,16 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   PASS 96241367）；machine_xcheck 复跑（见本批 commit 注）；sabotage a2_xcheck
   60 帧 0 mismatch、build_web/check_idiom_coverage 绿；本地 8080 驿站+新路径页面/
   bundle/audio 全 200。rust/ 与 CI rust 段未动（P3 处理）。
+## 2026-12-09 P3：Rust workspace 搬迁批（ADR-005 阶段3，纯路径批）
+- git mv rust/ → implementations/rust/（crate 名/内部结构不动；注意 git mv 目标若为
+  已存在目录会嵌进去，本批占位 README 目录已先移除）。
+- 路径字面量修正：rust.yml/pages.yml working-directory；emit_golden.js ROOT 上跳+
+  机层 require 指 implementations/js/games/sabotage_js；emit_semantic_rust.js 两处；
+  three_way.sh 带默认路径；golden.rs 文档注释命令行。测试 ROM 均 env 驱动
+  （SABOTAGE_ROM/SABOTAGE_BIN）零改动——零 ROM 纪律在布局重构中未稀释。
+- 验证：cargo fmt --check 过、clippy Finished、cargo test --workspace 全 ok、
+  wasm release 构建 Finished(33s)。
+- 教训补一条：setsid 分离跑的 cargo 任务静默夭折（PATH 未生效），改前台直跑即好；
+  后续 cargo 不走 setsid 包装。
+- P4（apple2-core 抽 mos6502-core）/P5（Rust 领域模型）未动，属语义/结构重构，
+  归 sabotage 线与后续 Rust 线按各自门禁排期。

@@ -18,10 +18,10 @@
  */
 const fs = require("fs");
 const path = require("path");
-const { MN, MD, LEN } = require(path.join(__dirname, "../../sabotage_js/workshop/tools/disasm6502.js"));
+const { MN, MD, LEN } = require(path.join(__dirname, "../../js/games/sabotage_js/workshop/tools/disasm6502.js"));
 
 const ROOT = path.join(__dirname, "..");
-const JS_GEN = path.join(ROOT, "../sabotage_js/workshop/gen");
+const JS_GEN = path.join(ROOT, "../js/games/sabotage_js/workshop/gen");
 const OUT = path.join(ROOT, "crates/sabotage-semantic/src");
 
 const H = (n) => "0x" + (n & 0xffff).toString(16).toUpperCase().padStart(n > 0xff ? 4 : 2, "0");

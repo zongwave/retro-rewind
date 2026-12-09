@@ -5,7 +5,7 @@
  * `crates/sabotage/tests/golden.rs`.
  *
  *   SABOTAGE_BIN=/path/to/Sabotage node tools/emit_golden.js \
- *       --frames 2000 --tape ../sabotage_js/evidence/tape.fuzz20000.json \
+ *       --frames 2000 --tape implementations/js/games/sabotage_js/evidence/tape.fuzz20000.json \
  *       --out /tmp/golden.json
  *
  * The driver is the same one used by
@@ -13,9 +13,9 @@
  */
 const fs = require("fs");
 const path = require("path");
-const ROOT = path.join(__dirname, "..", "..");
-const { SabotageMachine } = require(path.join(ROOT, "sabotage_js/workshop/boards/sabotage/machine.js"));
-const { loadTape } = require(path.join(ROOT, "sabotage_js/workshop/tools/tape.js"));
+const ROOT = path.join(__dirname, "..", "..", "..");
+const { SabotageMachine } = require(path.join(ROOT, "implementations/js/games/sabotage_js/workshop/boards/sabotage/machine.js"));
+const { loadTape } = require(path.join(ROOT, "implementations/js/games/sabotage_js/workshop/tools/tape.js"));
 
 function arg(name, def) {
   const i = process.argv.indexOf(name);
@@ -44,11 +44,11 @@ const rom = fs.readFileSync(BIN);
 const m = new SabotageMachine();
 m.load(rom);
 if (COMPILED) {
-  m.enableCompiled(require(path.join(ROOT, "sabotage_js/workshop/gen/sabotage.prg.gen.js")));
-  if (IDIOM) m.applyIdioms(require(path.join(ROOT, "sabotage_js/idiom")));
+  m.enableCompiled(require(path.join(ROOT, "implementations/js/games/sabotage_js/workshop/gen/sabotage.prg.gen.js")));
+  if (IDIOM) m.applyIdioms(require(path.join(ROOT, "implementations/js/games/sabotage_js/idiom")));
 }
 if (MASK_CODE) {
-  const layout = JSON.parse(fs.readFileSync(path.join(ROOT, "sabotage_js/workshop/translated/layout.json"), "utf8"));
+  const layout = JSON.parse(fs.readFileSync(path.join(ROOT, "implementations/js/games/sabotage_js/workshop/translated/layout.json"), "utf8"));
   m.codeMask = new Uint8Array(0xc000);
   for (const [a, b] of layout.codeRanges) m.codeMask.fill(1, a, b);
 }
