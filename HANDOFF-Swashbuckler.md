@@ -169,3 +169,15 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
 - 口径变更(测试harness,非引擎规则):botKey mid 判定简化为 <30px 前L后J+追击硬直敌;
   _smoke 移除旧"同键抑制"(引擎 stab 本就有边沿锁存,旧抑制会永久吞重复刺,与新机制必冲突)。
 - 冒烟基线 hash 备注:P6 后仍 1fcead84;若未来玩法定稿改动对局,按纪律重录基线并在提交信息注明。
+
+## 11. P7 盘结构/启动链取证(2026-12-09 深夜)✔
+- 详见 `docs/LOADER_NOTES.md`。要点:主盘= DOS 母盘改造;目录残片@T17(s287,35B 条目可辨
+  `HELLO`(A 型)+`SWASHBUCKLER`(R 型,ML 落 0x2000 一带));s0@$200=二阶段引导,
+  交织表 s0+$4D,经监视器例程(HOME/TEXT)后 `JMP ($08FD)` 交 Applesoft 区($A000-$BFFF,
+  钩子入口 $A546/$A6D2/$A27D/$A6BC)。
+- HELLO 驱动明文仅在 Sledge Hammer 版(nested_3),程序 $0801↔文件 0x12502(delta 0x11D01),
+  29 行;存储为 SH 工具的"半 tokenize"格式(明文 0x22 定界,PRINT 写成 0xBA)⇒ 只采信明文。
+  明文逐字=P5a BOOT_TEXT/INSTR_TEXT;键位盘面口径 D/A/S/L/M;行 1080 `"BLOAD FIRSTFILE"`
+  = BASIC 交权 ML 的接口,盘上已无 FIRSTFILE 目录条目(被并入自举链)。
+- 规格升级:boot/instr 文本+D/A/S/L/M = 盘面证据;I/J 高背刺、Parry、OGRE 维持推断。
+- 路线:ML 本体(0x2000 段,引用 $B4xx/$B5xx 工作页)静态反汇编→变量表→规则,多批次。
