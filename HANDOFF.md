@@ -3728,3 +3728,59 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 门链：`cargo fmt -p double-dragon-ii -- --check` 过、`clippy -p double-dragon-ii --all-targets` 0 警告、
   `cargo test -p double-dragon-ii` = **13 通过 1 ignored**（5+2+6，与 P5b7–P5b21 基线逐项相同）；
   Rust 零改动、三份 golden 与 v3 契约与 idiom 全未动；**sabotage 未触碰、未 stage**。
+
+## 2026-12-09 P5b23：六个置位站的**到达条件**（静态唯一通道＋两带集合恒等＋六次定点干预，零规则落地）
+- **一句话**：P5b22 那条「什么条件走到那句 `sta $4a,X`」已答——每站写手**只有一条通道**＝例程 entry ⇒
+  站头 `lda $43,X`/`bmi` 的**落空支**（决策前 `$43` bit7=0）；`state72` 另有二道门（查表 `ph$09ae1,Y`，
+  表项 0 才走到写手，非零则 `sta $43,X` 换选择子后 rts）。⇒「到达」＝该槽刚被路由进这个 handler 且它的
+  **一次性 init** 还没跑过（正腿第一件事 `ph$a026` 的 `ora #$80` 把 bit7 闩回去）；`$43` bit7 是**闩锁**、
+  `$4A` bit7 是 30–60 tick **装载窗口**，两者不要合并写成「bit7 是电平」。
+- 产物：`tools/bit4a_guard_static.js`（站字段自检／入边按**调用者窗口**归属／写手支配＋绕闸旁路判据）、
+  `tools/bit4a_guard.js`（`[E]`入口现场+[W]写手+[L]装载站+[B]spans 内全部分支+[F]帧末快照，干预口
+  `--tag/--at/--slot/--field/--and|--or|--mov/--each/--band`）、`tools/bit4a_guard2.js`
+  （`[G0]`量具自检／`[G1]`字段层＋分支层两套 TP-FP-FN-TN＋结构自检／`[G2]`正反格子／`[G3]`s72 表门／
+  `[G4]`与 P5b22 已发表数对拍／`[G5]`帧末快照重放／`[G7]`其它字段区分力／`[L3]+[L3b]` 干预对照）；
+  正文 `evidence/p5b23_station_arrival_gate.md`＋附录 `p5b23_static.txt`／`p5b23_guard_{play1,advl3}.txt`／
+  `p5b23_l3_{play1,advl3}.txt`／`p5b23_dis_stations.txt`／`p5b23_collect_logs.txt`／`p5b23_checksums.txt`；
+  jsonl 在 `/tmp/p5b23/`（play1 `bf2b123c…`／advL3 `e2f7c9b7…`）。
+- 主证：静态 站字段自检 0／绕闸旁路 0／真实中部入边仅 14（全在写手之后的共架尾 JMP）；
+  动态 play1 入口 174→到达 12、advL3 330→18，两带 **FP=FN=0**、两层判据不一致 0、归属三项 0、
+  taken 与决策前 bit7 不符 0；写手第 0 层 caller 全为扫描环 `ph$8065`；`[G4]` 与 P5b22（bus.write 通道）
+  逐站同数（play1 4/4/3/1、advL3 9/4/4/1）、`[G5]` 重放双向缺失 0；腿装载值是各 handler 自带的**立即数**
+  （`$316`=2/3/3/4/1、`$325`=0）。
+- 干预（两次假手术剥元数据后整带逐行 0 差异）：ivA/ivC 反向单点开闸 → L+W 出现；ivB/ivB2 正向单点关闸 →
+  该次 L/W 消失且**首分叉＝干预帧、只有被干预槽不同**；ivD 造 s72 表门非零 → 写手消失＋`$43` 被表值 `$7e`
+  替换＋停点变 `ph$8068`（rts）；ivF `--band` 整带开闸 531 次命中 → **531/531 全部到达**。
+  单变量只到「该次入口翻转」为止，其后计数含合法级联（ivA/ivC/ivF 的首分叉在 17/46 帧之后，因闩锁把注入吸收）。
+- **勘误八条（正文 §2）**，最容易再踩的：① **编译模式入口壳一路跑到下一个有壳址才停**（不只跑一条也不跑完整条）
+  ⇒ 入口现场必须 `orig` 前取、`estk` 不能做归属（改同栈帧 `sp` 归属）；副产品：入口壳停点与决策前 bit7
+  在两带 504 次入口上**完全同列**（`ph$a026`⇔bit7=0），成了一条独立机器见证。
+  ② 静态调用图**按调用者窗口**解析目标，旧口径给六站造出 29 条幻影入边＋2 条跨窗不可判。
+  ③ IV 事件占 seq、`iv` 是元数据 ⇒ 假手术首版虚报 2406 行差异（恰＝IV 之前行数）；比较剥 `s`/`iv`＋偏移自检
+  （P5b21 §2 同族第二次踩）。④ `--each` 只放宽次数没放宽**帧** ⇒「持续干预」其实只命中 1 次、产物与 ivA
+  逐字节相同，差点读成「持续干预无效」；新增 `--band`。⑤ `[L3b]` 用 seq 大小匹配 IV↔E 行 ⇒ 531 次全判
+  「无法给预测」，改 `(站,帧,槽)` 队列。⑥ 共架尾段 `ph$87f1` 的分支事件属兄弟例程上下文 ⇒ 只有**闸门地址**上的
+  分支事件必须全归属。⑦ 静态工具把 s72 二道门方向写反（表项 0 ⇒ beq **命中**才走向写手）。
+  ⑧ `cd X && A & B & C` 的 `&` 绑整条列表 ⇒ 第三句跑在原 cwd（第三次踩同族坑）。
+- 未闭合：清除侧 `state26_gate ph$8782`／`slot_stream_spawn ph$1930d` 的**触发条件**（＝窗口什么时候关、
+  什么时候允许再开）；`far_dispatch_8825` 家族归属表；`$00BF`/`ph$09ae1`/`ph$09ad5` 表身份；`$43` bit6/5/3/0；
+  `$044A/$0446/$0369/$0361/$0325/$0055/$00C7/$0063,x` 身份；候选派发模型 L2/L3 剩余；第四臂 0 观测；
+  E4/E1′（需 `$A4/$89`）；环 1 状态基址；R-MOVE-3。单带零入口（play1 s58/s72、advL3 pose7a/initb）**未检验**。
+- 下一批 P5b24 三选一：① 清除侧触发条件（同样三层，做完 `$4A` bit7 生命周期表才闭环）；
+  ② `far_dispatch_8825` 家族归属表；③ 补 `$A4/$89` 裁 E4/E1′。
+- 命令速查：
+  ```
+  cd implementations/js/games/doubledragon_js/workshop
+  node tools/bit4a_guard_static.js
+  node tools/bit4a_guard.js  --tape tape_play1 --frames 6000  --win  3227-6000  --json /tmp/p5b23/g_play1.jsonl
+  node tools/bit4a_guard.js  --tape tape_advL3 --frames 20000 --win 18000-20000 --json /tmp/p5b23/g_advl3.jsonl
+  node tools/bit4a_guard2.js /tmp/p5b23/g_play1.jsonl
+  node tools/bit4a_guard.js  --tape tape_play1 --frames 6000 --win 3227-6000 \
+       --tag pose7a --at 3741 --slot 0 --field 43 --and 0x7f --json /tmp/p5b23/g_p1_ivA.jsonl
+  #   正向 --or 0x80；持续 --band；假手术 --or 0；s72 二道门 --tag s72 --at 18781 --slot 4 --field bf --mov 0x19
+  node tools/bit4a_guard2.js --base /tmp/p5b23/g_play1.jsonl --iv /tmp/p5b23/g_p1_ivA.jsonl
+  ```
+  干预粒度三档：默认＝(站,帧,槽) 单次／`--each`＝该帧内每次／`--band`＝整带每次（忽略 `--at`）。
+- 门链：`cargo fmt -p double-dragon-ii -- --check` 过、`clippy -p double-dragon-ii --all-targets` **0 警告**、
+  `cargo test -p double-dragon-ii` = **13 通过 1 ignored**（5+2+6，与 P5b7–P5b22 基线逐项相同）；
+  Rust 零改动、三份 golden 与 v3 契约与 idiom 全未动；**sabotage 未触碰、未 stage**。

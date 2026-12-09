@@ -1,0 +1,91 @@
+# P5b23 静态层：六个 bit7 置位站的写手到达条件（tools/bit4a_guard_static.js 生成）
+# 目标解析＝调用者自身窗口（同 8K bank）；跨窗目标静态不可判，单独计数
+
+== pose7a  pose7scale_a_87bf  entry ph$087bf  所在 phys bank=4（窗口 $8000）  handler 表索引=[26]  注：正腿尾跳 ph$87f1 与 pose7scale_c/d/bfstate/refresh2 共架
+   spans=[["087bf","08803"]]
+   [A] entry ph$087bf  lda $43,X       len=2 对齐=true 归属=pose7scale_a_87bf
+   [A] gate  ph$087c1  bmi ph$87f1     len=2 对齐=true 归属=pose7scale_a_87bf 期望=bmi 目标=ph$087f1
+   [A] leg   ph$087ce  sta $0316,X     len=3 对齐=true 归属=pose7scale_a_87bf 期望=sta
+   [A] writerph$087de  sta $4a,X       len=2 对齐=true 归属=pose7scale_a_87bf 期望=sta
+   [B] 真实入边=7（entry 0 条／中部 7 条）  幻影入边(旧口径误报)=4  跨窗不可判=1
+        bmi ph$87f1 @ph$087c1 [pose7scale_a_87bf] branch → 中部 ph$087f1 内部
+        bne ph$87f9 @ph$087f3 [pose7scale_a_87bf] branch → 中部 ph$087f9 内部
+        jmp $87f1 @ph$08835 [pose7scale_b_8803] jmp → 中部 ph$087f1 外部同窗
+        jmp $87f1 @ph$0886a [pose7scale_c_8838] jmp → 中部 ph$087f1 外部同窗
+        jmp $87f1 @ph$0889a [pose7scale_d_886d] jmp → 中部 ph$087f1 外部同窗
+        jmp $87fc @ph$088f3 [pose7_bfstate_889d] jmp → 中部 ph$087fc 外部同窗
+        jmp $87f1 @ph$0892f [pose7_refresh2_88ff] jmp → 中部 ph$087f1 外部同窗
+        跨窗明细: jsr $8800 @ph$1ee7e [attract_screen_init_ee28] 跨窗
+   [C] entry→writer 之间的相对分支 1 条：
+        bmi ph$87f1 @ph$087c1 → ph$087f1（跳离写手方向）
+   [C] 受闸门支配且可直走到写手的中部入边=0（这些是闸门落空后才存在的内部路径，不计旁路）  绕闸旁路=0   ⇒ 写手到达通道=**唯一**：本例程 entry ⇒ 必经 ph$087c1 bmi ph$87f1 的落空支
+
+== pose7b  pose7scale_b_8803  entry ph$08803  所在 phys bank=4（窗口 $8000）  handler 表索引=[27]
+   spans=[["08803","08838"]]
+   [A] entry ph$08803  lda $43,X       len=2 对齐=true 归属=pose7scale_b_8803
+   [A] gate  ph$08805  bmi ph$8835     len=2 对齐=true 归属=pose7scale_b_8803 期望=bmi 目标=ph$08835
+   [A] leg   ph$08812  sta $0316,X     len=3 对齐=true 归属=pose7scale_b_8803 期望=sta
+   [A] writerph$08822  sta $4a,X       len=2 对齐=true 归属=pose7scale_b_8803 期望=sta
+   [B] 真实入边=1（entry 0 条／中部 1 条）  幻影入边(旧口径误报)=18  跨窗不可判=1
+        bmi ph$8835 @ph$08805 [pose7scale_b_8803] branch → 中部 ph$08835 内部
+        跨窗明细: jsr $8825 @ph$1edba [main_frame_loop_ed88] 跨窗
+   [C] entry→writer 之间的相对分支 1 条：
+        bmi ph$8835 @ph$08805 → ph$08835（跳离写手方向）
+   [C] 受闸门支配且可直走到写手的中部入边=0（这些是闸门落空后才存在的内部路径，不计旁路）  绕闸旁路=0   ⇒ 写手到达通道=**唯一**：本例程 entry ⇒ 必经 ph$08805 bmi ph$8835 的落空支
+
+== knock  knockback_state19_8e4c  entry ph$08e4c  所在 phys bank=4（窗口 $8000）  handler 表索引=[56]
+   spans=[["08e4c","08e68"]]
+   [A] entry ph$08e4c  lda $43,X       len=2 对齐=true 归属=knockback_state19_8e4c
+   [A] gate  ph$08e4e  bmi ph$8e63     len=2 对齐=true 归属=knockback_state19_8e4c 期望=bmi 目标=ph$08e63
+   [A] leg   ph$08e5a  sta $0316,X     len=3 对齐=true 归属=knockback_state19_8e4c 期望=sta
+   [A] writerph$08e61  sta $4a,X       len=2 对齐=true 归属=knockback_state19_8e4c 期望=sta
+   [B] 真实入边=1（entry 0 条／中部 1 条）  幻影入边(旧口径误报)=0  跨窗不可判=0
+        bmi ph$8e63 @ph$08e4e [knockback_state19_8e4c] branch → 中部 ph$08e63 内部
+   [C] entry→writer 之间的相对分支 1 条：
+        bmi ph$8e63 @ph$08e4e → ph$08e63（跳离写手方向）
+   [C] 受闸门支配且可直走到写手的中部入边=0（这些是闸门落空后才存在的内部路径，不计旁路）  绕闸旁路=0   ⇒ 写手到达通道=**唯一**：本例程 entry ⇒ 必经 ph$08e4e bmi ph$8e63 的落空支
+
+== initb  slot_init_tail_b_83ad  entry ph$083ad  所在 phys bank=4（窗口 $8000）  handler 表索引=[8]  注：BMI 正腿
+   spans=[["083ad","083de"]]
+   [A] entry ph$083ad  lda $43,X       len=2 对齐=true 归属=slot_init_tail_b_83ad
+   [A] gate  ph$083af  bmi ph$83de     len=2 对齐=true 归属=slot_init_tail_b_83ad 期望=bmi 目标=ph$083de
+   [A] leg   ph$083b9  sta $0316,X     len=3 对齐=true 归属=slot_init_tail_b_83ad 期望=sta
+   [A] writerph$083c9  sta $4a,X       len=2 对齐=true 归属=slot_init_tail_b_83ad 期望=sta
+   [B] 真实入边=0（entry 0 条／中部 0 条）  幻影入边(旧口径误报)=3  跨窗不可判=0
+   [C] entry→writer 之间的相对分支 1 条：
+        bmi ph$83de @ph$083af → ph$083de（跳离写手方向）
+   [C] 受闸门支配且可直走到写手的中部入边=0（这些是闸门落空后才存在的内部路径，不计旁路）  绕闸旁路=0   ⇒ 写手到达通道=**唯一**：本例程 entry ⇒ 必经 ph$083af bmi ph$83de 的落空支
+
+== s58  state58_arm_97cb  entry ph$097cb  所在 phys bank=4（窗口 $8000）  handler 表索引=[88]
+   spans=[["097cb","097fb"]]
+   [A] entry ph$097cb  lda $43,X       len=2 对齐=true 归属=state58_arm_97cb
+   [A] gate  ph$097cd  bmi ph$97ed     len=2 对齐=true 归属=state58_arm_97cb 期望=bmi 目标=ph$097ed
+   [A] leg   ph$097d7  sta $0325,X     len=3 对齐=true 归属=state58_arm_97cb 期望=sta
+   [A] writerph$097e3  sta $4a,X       len=2 对齐=true 归属=state58_arm_97cb 期望=sta
+   [B] 真实入边=2（entry 0 条／中部 2 条）  幻影入边(旧口径误报)=4  跨窗不可判=0
+        bmi ph$97ed @ph$097cd [state58_arm_97cb] branch → 中部 ph$097ed 内部
+        bpl ph$97fa @ph$097f4 [state58_arm_97cb] branch → 中部 ph$097fa 内部
+   [C] entry→writer 之间的相对分支 1 条：
+        bmi ph$97ed @ph$097cd → ph$097ed（跳离写手方向）
+   [C] 受闸门支配且可直走到写手的中部入边=0（这些是闸门落空后才存在的内部路径，不计旁路）  绕闸旁路=0   ⇒ 写手到达通道=**唯一**：本例程 entry ⇒ 必经 ph$097cd bmi ph$97ed 的落空支
+
+== s72  state72_table_9a9e  entry ph$09a9e  所在 phys bank=4（窗口 $8000）  handler 表索引=[108]  注：第二道门 beq@ph$09aab 读表 ph$09ae1,Y
+   spans=[["09a9e","09ae1"]]
+   [A] entry ph$09a9e  lda $43,X       len=2 对齐=true 归属=state72_table_9a9e
+   [A] gate  ph$09aa0  bmi ph$9ad2     len=2 对齐=true 归属=state72_table_9a9e 期望=bmi 目标=ph$09ad2
+   [A] leg   ph$09ac6  sta $0316,X     len=3 对齐=true 归属=state72_table_9a9e 期望=sta
+   [A] writerph$09ad0  sta $4a,X       len=2 对齐=true 归属=state72_table_9a9e 期望=sta
+   [B] 真实入边=3（entry 0 条／中部 3 条）  幻影入边(旧口径误报)=0  跨窗不可判=0
+        bmi ph$9ad2 @ph$09aa0 [state72_table_9a9e] branch → 中部 ph$09ad2 内部
+        beq ph$9ab0 @ph$09aab [state72_table_9a9e] branch → 中部 ph$09ab0 内部
+        bpl ph$9ac1 @ph$09ab3 [state72_table_9a9e] branch → 中部 ph$09ac1 内部
+   [C] entry→writer 之间的相对分支 3 条：
+        bmi ph$9ad2 @ph$09aa0 → ph$09ad2（跳离写手方向）
+        beq ph$9ab0 @ph$09aab → ph$09ab0 **跳进中段**
+        bpl ph$9ac1 @ph$09ab3 → ph$09ac1 **跳进中段**
+   [C] 受闸门支配且可直走到写手的中部入边=1（这些是闸门落空后才存在的内部路径，不计旁路）  绕闸旁路=0   ⇒ 写手到达通道=**唯一**：本例程 entry ⇒ 必经 ph$09aa0 bmi ph$9ad2 的落空支
+
+== 汇总：站字段自检失败=0（必须 0）  真实中部入边=14  其中可绕闸直达写手=0（必须 0）  幻影入边=29  跨窗不可判=2
+== state72 第二道门读表 ph$09ae1,Y（Y=$bf,X-$12）归属=(未归属)
+   表字节=00 00 00 00 00 00 00 7e 75 00 7e 00  零项 Y=0,1,2,3,4,5,6,9,11  非零项 Y=7,8,10
+   静态语义：TBL9AE1[Y]==0 ⇒ 零标志置位 ⇒ beq ph$9ab0 **命中**（跳到 ph$9ab0）⇒ 继续走到装载站与写手；非零 ⇒ beq 落空 ⇒ sta $43,X 用表值替换选择子后 rts（该次不写 $4A）。（本行措辞首版写成『beq 落空 ⇒ 继续走到写手』，方向写反了，已按 ph$09aab/ph$09aad 的实际目标勘正）
