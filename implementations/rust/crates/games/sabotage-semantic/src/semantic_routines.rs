@@ -39,6 +39,7 @@ pub fn dispatch<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
         0x427a => do_updates(c, bus),
         0x40b4 => main_loop(c, bus),
         0x40dd => late_entry(c, bus),
+        0x5dea => fire_shell(c, bus),
         _ => return false,
     }
     true
@@ -2547,4 +2548,157 @@ fn late_entry<B: Bus>(c: &mut Cpu, bus: &mut B) {
         return;
     }
     jmp_abs(c, bus, 0x40B4);
+}
+
+#[inline]
+fn lda_abs_y<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
+    let _ = fetch_const(c, bus, 0xB9);
+    let v = abs_y_read(c, bus, base);
+    c.a = v;
+    c.nz(v);
+    edge(c);
+}
+
+#[inline]
+fn ldy_abs<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
+    let _ = fetch_const(c, bus, 0xAC);
+    let v = abs_read(c, bus, base);
+    c.y = v;
+    c.nz(v);
+    edge(c);
+}
+
+#[inline]
+fn ldy_abs_x<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
+    let _ = fetch_const(c, bus, 0xBC);
+    let v = abs_x_read(c, bus, base);
+    c.y = v;
+    c.nz(v);
+    edge(c);
+}
+
+#[inline]
+fn tax<B: Bus>(c: &mut Cpu, bus: &mut B, dummy: u8) {
+    let _ = fetch_const(c, bus, 0xAA);
+    let _ = read_const(bus, c.pc, dummy);
+    c.x = c.a;
+    c.nz(c.x);
+    edge(c);
+}
+
+#[inline]
+fn eor_abs<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
+    let _ = fetch_const(c, bus, 0x4D);
+    let v = abs_read(c, bus, base);
+    c.a ^= v;
+    c.nz(c.a);
+    edge(c);
+}
+
+/// `$5DEA-$5E82`: allocate a shell slot, seed its position/velocity from the
+/// gun-angle tables, XOR the muzzle pixel into HIRES, arm the fire sound and
+/// subtract one point.
+fn fire_shell<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    lda_abs(c, bus, 0x42E8);
+    let taken = !c.z;
+    if branch_rel(c, bus, 0xD0, 0x10, taken, 0xA2) {
+        do_rts(c, bus, 0x60, 0xA9);
+        return;
+    }
+
+    ldx_imm(c, bus, 0x00);
+    loop {
+        lda_abs_x(c, bus, 0x42F5);
+        let found = c.z;
+        if branch_rel(c, bus, 0xF0, 0x0A, found, 0x8A) {
+            break;
+        }
+        txa(c, bus, 0x18);
+        let _ = fetch_const(c, bus, 0x18);
+        let _ = read_const(bus, c.pc, 0x69);
+        c.c = false;
+        edge(c);
+        adc_imm(c, bus, 0x09);
+        tax(c, bus, 0xE0);
+        cpx_imm(c, bus, 0x48);
+        let more = !c.c;
+        if !branch_rel(c, bus, 0x90, 0xF2, more, 0x60) {
+            do_rts(c, bus, 0x60, 0xA9);
+            return;
+        }
+    }
+
+    lda_imm(c, bus, 0x01);
+    sta_abs_x(c, bus, 0x42F5);
+    lda_imm(c, bus, 0x00);
+    sta_abs_x(c, bus, 0x42F7);
+    sta_abs_x(c, bus, 0x42F9);
+
+    lda_abs(c, bus, 0x42EA);
+    asl_a(c, bus, 0x0A);
+    asl_a(c, bus, 0xA8);
+    tay(c, bus, 0xB9);
+    lda_abs_y(c, bus, 0x60B8);
+    sta_abs_x(c, bus, 0x42FD);
+    lda_abs_y(c, bus, 0x60B9);
+    sta_abs_x(c, bus, 0x42FC);
+    lda_abs_y(c, bus, 0x60BA);
+    sta_abs_x(c, bus, 0x42FB);
+    lda_abs_y(c, bus, 0x60BB);
+    sta_abs_x(c, bus, 0x42FA);
+
+    ldy_abs(c, bus, 0x42EA);
+    lda_abs_y(c, bus, 0x469D);
+    tay(c, bus, 0xB9);
+    lda_abs_y(c, bus, 0x5E83);
+    sta_abs_x(c, bus, 0x42F6);
+    eor_abs(c, bus, 0x42E4);
+    sta_abs(c, bus, 0x42E4);
+    lda_abs_y(c, bus, 0x5E84);
+    sta_abs_x(c, bus, 0x42F8);
+    tay(c, bus, 0xB9);
+    lda_abs_y(c, bus, 0x4D5E);
+    sta_zp(c, bus, 0x77);
+    eor_abs(c, bus, 0x42E5);
+    sta_abs(c, bus, 0x42E5);
+    lda_abs_y(c, bus, 0x4E1E);
+    sta_zp(c, bus, 0x76);
+    eor_abs(c, bus, 0x42E4);
+    sta_abs(c, bus, 0x42E4);
+
+    lda_abs_x(c, bus, 0x42F6);
+    tax(c, bus, 0xBC);
+    ldy_abs_x(c, bus, 0x4EDE);
+    lda_abs_x(c, bus, 0x4FF6);
+    let _ = fetch_const(c, bus, 0x51);
+    let v = ind_y_read(c, bus, 0x76);
+    c.a ^= v;
+    c.nz(c.a);
+    edge(c);
+    sta_ind_y(c, bus, 0x76);
+
+    lda_abs(c, bus, 0x6CD5);
+    let neg = c.n;
+    if branch_rel(c, bus, 0x30, 0x04, neg, 0xC9) {
+        ldx_imm(c, bus, 0x01);
+        stx_abs(c, bus, 0x6CD5);
+        dex(c, bus, 0x8E);
+        stx_abs(c, bus, 0x6CD6);
+    } else {
+        cmp_imm(c, bus, 0x01);
+        let sub = !c.z;
+        if !branch_rel(c, bus, 0xD0, 0x09, sub, 0xA2) {
+            ldx_imm(c, bus, 0x01);
+            stx_abs(c, bus, 0x6CD5);
+            dex(c, bus, 0x8E);
+            stx_abs(c, bus, 0x6CD6);
+        }
+    }
+
+    lda_imm(c, bus, 0x01);
+    ldx_imm(c, bus, 0x00);
+    if !jsr_to(c, bus, 0xE6, 0x5B, 0x5E82) {
+        return;
+    }
+    do_rts(c, bus, 0x60, 0x00);
 }

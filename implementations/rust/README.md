@@ -220,7 +220,9 @@ Rust（零 ROM 语义后端），先比 Original↔JS，再比 Rust↔JS，任�
 `$6C31` 枪座重绘、`$5CEC` 开局初始化、`$427A` 每帧更新分发（子例程经
 `run_to()` 回落到指令级实现），以及主循环 `$40B4` 与逐帧更新 `$40DD`
 （难度/波次记账、更新扇出、键盘与 paddle 瞄准、开炮与枪械爆炸计时；
-未手写的子例程同样经 `jsr_to()`/`run_to()` 回落到指令级实现）。
+未手写的子例程同样经 `jsr_to()`/`run_to()` 回落到指令级实现），
+以及实体交互起点 `$5DEA` 开炮（分配弹槽、按枪角查表播种位置/速度、
+异或枪口像素、触发开炮音效并扣分）。
 命中入口时 `step()` 直接调用 Rust 函数，未命中的地址仍走
 `generated.rs` / 解释器，因此可以按族逐步扩大覆盖面而不改变帧边界契约。
 
@@ -236,7 +238,7 @@ Rust（零 ROM 语义后端），先比 Original↔JS，再比 Rust↔JS，任�
 - key/key_latched/trigger/spkr/spkr_toggles/paddle/button/video；
 - **逐条总线访问序列**（地址 + 读值/写值）。
 
-测试位于 `sabotage-semantic/src/routine_equiv_tests.rs`，覆盖 17 个例程、88 个 case
+测试位于 `sabotage-semantic/src/routine_equiv_tests.rs`，覆盖 18 个例程、94 个 case
 （含定向边界与随机状态），不依赖 ROM、Node 或 golden 文件，CI 每次运行真实分支。
 一旦某个例程的分支/总线访问与原指令流不一致，会在首个分歧点报出上下文。
 

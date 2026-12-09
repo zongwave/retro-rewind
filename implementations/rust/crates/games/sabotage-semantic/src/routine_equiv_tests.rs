@@ -695,6 +695,45 @@ fn routines() -> Vec<Routine> {
             ],
         },
         Routine {
+            name: "fire_shell",
+            entry: 0x5DEA,
+            cases: vec![
+                Case::new("timer-active").patch(0x42E8, 1),
+                Case::new("no-free-slot")
+                    .patch(0x42E8, 0)
+                    .patch(0x42F5, 1)
+                    .patch(0x42FE, 1)
+                    .patch(0x4307, 1)
+                    .patch(0x4310, 1)
+                    .patch(0x4319, 1)
+                    .patch(0x4322, 1)
+                    .patch(0x432B, 1)
+                    .patch(0x4334, 1),
+                Case::new("slot0-angle0")
+                    .patch(0x42E8, 0)
+                    .patch(0x42F5, 0)
+                    .patch(0x42EA, 0)
+                    .patch(0x42E4, 0)
+                    .patch(0x42E5, 0)
+                    .patch(0x6CD5, 0),
+                Case::new("slot0-angle10")
+                    .patch(0x42E8, 0)
+                    .patch(0x42F5, 0)
+                    .patch(0x42EA, 0x10)
+                    .patch(0x42E4, 0x5A)
+                    .patch(0x42E5, 0xA5)
+                    .patch(0x6CD5, 0),
+                Case::new("slot0-angle31-neg")
+                    .patch(0x42E8, 0)
+                    .patch(0x42F5, 0)
+                    .patch(0x42EA, 0x1F)
+                    .patch(0x42E4, 0xFF)
+                    .patch(0x42E5, 0x00)
+                    .patch(0x6CD5, 0x80),
+                Case::random("random0"),
+            ],
+        },
+        Routine {
             name: "main_loop",
             entry: 0x40B4,
             cases: vec![
