@@ -6,7 +6,7 @@
   sabotage 与 doubledragon 旧路径都是指向它的符号链接。改核必须两游戏门禁同时绿。
 - 仓库级静态服务器移到 `tools/serve.sh` / `tools/serve_server.py`（根 `serve.sh` 是兼容
   shim），日志进 `logs/`。
-- 输入带/注入/golden 格式统一记录在 `docs/TAPE.md`（仓级规范 v1）。
+- 输入带/注入/golden 格式统一记录在 `specs/tape/TAPE.md`（仓级规范 v1）。
 - Rust 侧新增 `rr-testkit`，两个 `golden.rs` 已削成薄适配；语义层手写例程 6 个
   （输入 + 计分族），20k 帧三方对拍 0 mismatch。
 - 重构后门禁：fuzz20000 compiled+idiom+fetch-check 0 mismatch；九条注入带

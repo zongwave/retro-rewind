@@ -20,6 +20,6 @@ platform/shared/core/cpu/mos6502.js
 - 不要在这里放游戏知识（入口地址、内存布局、图形格式）。机器层保持通用；
   游戏适配在各自的 `workshop/boards/<game>/`。
 - 共享的是**实现**（同一颗 6502），不是对拍证据。JS 与 Rust 之间只共享
-  `docs/TAPE.md` 定义的带/注入/golden 格式，两边模拟器核心仍各自独立。
+  `specs/tape/TAPE.md` 定义的带/注入/golden 格式，两边模拟器核心仍各自独立。
 - 等第三个 Apple II 游戏（swashbuckler）真正开工时，再把 vendor、HGR 渲染、
   键盘/paddle 带格式一并提升为 `platform/apple2/` kit；现在不提前抽只有单用户的抽象。

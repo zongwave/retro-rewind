@@ -106,19 +106,23 @@ GAMES_PORT=8081 ./tools/serve.sh start  # 换端口
 
 ## 目录
 
+当前布局（迁移中，目标态见 docs/ARCHITECTURE.md / ADR-005）：
+
 ```text
 doubledragon_js/    # 双截龙 II JS 复刻（workshop/ = 验证车间）
 sabotage_js/        # Apple II Sabotage JS 复刻（workshop/ = 验证车间）
 swashbuckler_js/    # Apple II Swashbuckler（占位+取证报告）
-rust/               # Sabotage Rust 核心（apple2-core / 归档 / 零 ROM 语义 / native / wasm）
+rust/               # Sabotage Rust 核心（apple2-core / 零 ROM 语义 / native / wasm）
 platform/shared/    # 跨游戏共享的机器层（当前：单一真源 mos6502.js）
-tools/              # 仓库级脚本（静态服务器等）
-docs/               # 方法论、ADR、输入带/证据格式规范（TAPE.md）
-archive/            # 早期游戏实验（只读归档，不在主线）
+specs/              # 跨语言数据契约（tape/golden/snapshot/evidence）
+games/ machines/ implementations/   # 三维正交目标边界（P1 已立，代码暂不迁）
+tools/  docs/  logs/  archive/
 ```
 
-每个游戏的证据链（带、注入、反汇编台账）留在各自的 `*_js/` 目录里，互不牵连；
-跨语言只共享 `docs/TAPE.md` 定义的格式与夹具，不共享模拟器实现。
+每个游戏的证据链（带、注入、反汇编台账）留在各自目录里，互不牵连；
+跨语言只共享 `specs/tape/TAPE.md` 等契约与夹具，不共享模拟器实现。
+仓库按 语言实现 / 硬件平台 / 游戏本体 三维正交组织，五阶段渐进迁移，
+每阶段独立提交与门禁验证（判据与纪律见 docs/ARCHITECTURE.md）。
 
 ## License
 

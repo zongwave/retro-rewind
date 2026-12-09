@@ -2633,3 +2633,13 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   (589654f)→HEAD：js/、gen/、dd2-bundle 零改动，idiom/ 19 文件 diff 全为 doc: 字符串字段
   (纯注释元数据)，实现函数零触碰；cyc 恒定为行为佐证。
 - 后续若复热带复活：ledger_hist_scan hot_rows>0 即重开对应账行（口径已固化）。
+## 2026-12-09 P1：仓库三维正交布局·边界批（零代码移动）
+- 用户提案→ADR-005 采纳：语言(implementations/{js,rust}) / 机器(machines/) /
+  游戏(games/) 三维正交，specs/ 为唯一跨维共享物（契约+夹具，实现不共享——
+  oracle 独立性不因重构稀释）。目标结构与五阶段迁移+每阶段门禁见
+  docs/ARCHITECTURE.md、docs/adr/ADR-005。
+- 本批=纯边界：新建 games/ machines/ implementations/ specs/ 边界 README；
+  docs/TAPE.md → specs/tape/TAPE.md（git mv，活动引用两处同步改：
+  sabotage_js/HANDOFF.md、platform/shared/README.md；历史文档引用不改写）。
+- 执行代码/CI 路径零改动（pages.yml/rust.yml 的 doubledragon_js、rust 等
+  路径在 P2/P3 随搬迁改）。dd 门链复跑读数不变为准绳。
