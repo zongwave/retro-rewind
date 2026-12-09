@@ -437,7 +437,7 @@ __mods[1] = function(module, exports, require) {
 /* Sabotage (Apple II, 1981) — minimal Apple II+ machine.
  *
  * Reuses the Klaus-verified NMOS 6502 core shared by both games
- * (core/cpu/mos6502.js is a symlink to implementations/js/machines/shared/core/cpu/mos6502.js).
+ * (core/cpu/mos6502.js is a symlink to implementations/js/machines/cpu/mos6502/mos6502.js).
  * The bus below models only what
  * Sabotage touches: 48K RAM, the 11 soft switches listed in docs/LAYOUT.md,
  * a keyboard latch, a cycle-count paddle timer, and the speaker toggle.

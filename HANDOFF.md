@@ -2710,3 +2710,18 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   音频内联；`http.server --directory _site` 六条路径全 200（/ /rust/web/ +pkg wasm
   /doubledragon_js/ /implementations/js/games/doubledragon_js/ /sabotage_js/）。
   .gitignore 加 `_site/`。线上复验=CI 绿后 curl（见后续批注）。
+## 2026-12-09 P6：JS 机器层归位批（ADR-005 硬件维度，纯路径批）
+- `implementations/js/machines/shared/` → `machines/cpu/mos6502/`（采纳外部架构讨论：
+  6502 是 CPU 架构维度，不该以 "shared" 这种归属模糊的名字存在，也不属于 Apple II
+  或任何游戏）；mos6502.js 与 README git mv，实现位扁平化为 `cpu/mos6502/mos6502.js`。
+- 两游戏 `workshop/core/cpu/mos6502.js` 符号链接重建（5 层 .. 穿越到
+  `machines/cpu/mos6502/mos6502.js`），`readlink -f` 双侧同指单一真源；
+  调用点/正则解析路径零改动（软链接形状不变）。
+- 路径字面量同步：sabotage machine.js 头注 + 其 web/bundle.js 重建（build_web 7 模块
+  774,134B）、implementations/README、implementations/js/README、
+  machines/cpu/mos6502/README（规格侧含新增「变体边界」节）、
+  Rust mos6502-core/src/lib.rs doc 注释一处。
+- 门禁读数与基线逐位一致：dd = idiom/*.js --check 全过 / index 实载 19 域 919 例程 /
+  klaus6502 PASS accesses=96241367 / span_audit 例程 932 互撞 0(6/1/1 先例基线) /
+  cyc 74451263 SENTINEL OK / machine_xcheck 30f PASS(state)；
+  sabotage = a2_xcheck 60 帧 mismatched 0 / check_idiom_coverage 50 例程 96 目标全覆盖。

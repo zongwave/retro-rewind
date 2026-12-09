@@ -14,7 +14,7 @@ Rust 复刻是两名独立选手。选手之间可以共用同一盘带子、同
 
 ## 1. Apple II 事件带（Sabotage 系）
 
-文件命名：`tape.<用途>.json`，例如 `sabotage_js/evidence/tape.fuzz20000.json`。
+文件命名：`tape.<用途>.json`，例如 `implementations/js/games/sabotage_js/evidence/tape.fuzz20000.json`。
 
 ```json
 {
@@ -50,7 +50,8 @@ Apple II 游戏循环入口 `MAIN`（Sabotage 为 `$40B4`）。第 N 帧的快�
 （Sabotage 为 `$4044`）首次到达时自动按下启动键（默认 `Y`）；带存在时第二次到达
 自动按 `Esc`（`$D9`）重开，直到回到 `MAIN`。
 
-Rust 侧 `rr-testkit::run_golden` 与 JS 侧 `rust/tools/emit_golden.js` 实现同一契约。
+Rust 侧 `rr-testkit::run_golden` 与 JS 侧
+`implementations/rust/tools/emit_golden.js` 实现同一契约。
 
 ---
 
@@ -77,7 +78,7 @@ Rust 侧 `rr-testkit::run_golden` 与 JS 侧 `rust/tools/emit_golden.js` 实现�
 
 ## 3. NES 控制器带（Double Dragon 系）
 
-文件命名：`tape_<场景>.json`，位于 `doubledragon_js/workshop/tapes/`。
+文件命名：`tape_<场景>.json`，位于 `implementations/js/games/doubledragon_js/workshop/tapes/`。
 
 ```json
 {
@@ -105,7 +106,7 @@ Up=bit4, Down=bit5, Left=bit6, Right=bit7`。
 ## 4. 逐帧 golden
 
 文件命名：`golden.<带名>.json` 或临时 `/tmp/*.json`，**不入库**（体积大、可由带重放）。
-由 `rust/tools/emit_golden.js` 从 JS 参考解释器生成：
+由 `implementations/rust/tools/emit_golden.js` 从 JS 参考解释器生成：
 
 ```json
 {
@@ -129,7 +130,7 @@ Up=bit4, Down=bit5, Left=bit6, Right=bit7`。
 - `--compiled --idiom` 生成时，JS 侧走编译 CPU + 手写 idiom 层，用于
   Original ↔ JS ↔ Rust 三方差分。
 
-差分器：`rust/tools/compare_goldens.js a.json b.json`（逐帧、非零退出即不一致）；
+差分器：`implementations/rust/tools/compare_goldens.js a.json b.json`（逐帧、非零退出即不一致）；
 Rust 侧 `rr-testkit::assert_golden` 打印同样的 `frames compared / mismatched / steps`。
 
 ---

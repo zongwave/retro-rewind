@@ -5,7 +5,7 @@
 //! the single Rust home of that component.
 //!
 //! The bus choreography is a direct port of the JavaScript reference core in
-//! `implementations/js/machines/shared/core/cpu/mos6502.js` (itself validated
+//! `implementations/js/machines/cpu/mos6502/mos6502.js` (itself validated
 //! against jsnes and the Klaus Dormann 6502 test suite), so the JS and Rust
 //! competitors keep instruction-level parity by construction.
 

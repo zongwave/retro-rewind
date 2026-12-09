@@ -46,7 +46,7 @@ Original ROM ──► jsnes ──────┐
 Reconstructed JS ────────────┘
 ```
 
-工具集中在 [`../doubledragon_js/workshop/`](../doubledragon_js/workshop/README.md)
+工具集中在 [`../implementations/js/games/doubledragon_js/workshop/`](../implementations/js/games/doubledragon_js/workshop/README.md)
 （自研 NMOS 6502 / NES Bus / 2C02 PPU / APU / MMC3 / DMA / IRQ / Joypad /
 机器状态快照，及 xcheck、compile_diff、routine_equiv、fuzz 等闸门）。
 

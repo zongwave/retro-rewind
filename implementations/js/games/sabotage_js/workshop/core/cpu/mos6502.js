@@ -1,1 +1,1 @@
-../../../../../machines/shared/core/cpu/mos6502.js
+../../../../../machines/cpu/mos6502/mos6502.js
