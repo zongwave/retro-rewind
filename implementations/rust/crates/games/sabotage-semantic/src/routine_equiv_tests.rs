@@ -907,6 +907,83 @@ fn routines() -> Vec<Routine> {
             ],
         },
         Routine {
+            name: "update_paras",
+            entry: 0x4ABE,
+            cases: vec![
+                // All eight records inactive: both delay_168 calls run and
+                // the cursor walks from $00 to $28.
+                Case::new("all-empty"),
+                // Slot 0 chute falls one row, then erase-old and draw-new
+                // both take the chute branch.
+                Case::new("normal-descent")
+                    .patch(0x436D, 0x01)
+                    .patch(0x4370, 0x10)
+                    .patch(0x4371, 0x10),
+                // Slot 0 bomber free-falls three rows and decays $81 to $80.
+                Case::new("freefall")
+                    .patch(0x436D, 0x81)
+                    .patch(0x436E, 0x81)
+                    .patch(0x4370, 0x10)
+                    .patch(0x4371, 0x10),
+                // $FF is the countdown floor and must not decay.
+                Case::new("freefall-max")
+                    .patch(0x436D, 0xFF)
+                    .patch(0x436E, 0xFF)
+                    .patch(0x4370, 0x10)
+                    .patch(0x4371, 0x10),
+                // A chute crosses the stop row: clean landing raises ground.
+                Case::new("landing-chute")
+                    .patch(0x436D, 0x01)
+                    .patch(0x436E, 0x01)
+                    .patch(0x4370, 0xB4)
+                    .patch(0x4371, 0xB4),
+                // A bomber lands on a normal column and takes the ground
+                // height down one before exploding.
+                Case::new("landing-bomber-collateral")
+                    .patch(0x436D, 0x81)
+                    .patch(0x436E, 0x81)
+                    .patch(0x436F, 0x02)
+                    .patch(0x4370, 0xA4)
+                    .patch(0x4371, 0xA4)
+                    .patch(0x43E5, 0x03),
+                // Column $10 is exempt from the collateral ground damage.
+                Case::new("landing-bomber-nocollateral")
+                    .patch(0x436D, 0x81)
+                    .patch(0x436E, 0x81)
+                    .patch(0x436F, 0x10)
+                    .patch(0x4370, 0xAF)
+                    .patch(0x4371, 0xAF)
+                    .patch(0x43F5, 0x01),
+                // A zero ground height also skips the collateral branch.
+                Case::new("landing-bomber-zero-ground")
+                    .patch(0x436D, 0x81)
+                    .patch(0x436E, 0x81)
+                    .patch(0x436F, 0x05)
+                    .patch(0x4370, 0xB4)
+                    .patch(0x4371, 0xB4),
+                // Inactive record with a chute in old_status: erase only.
+                Case::new("erase-chute")
+                    .patch(0x436E, 0x01)
+                    .patch(0x4371, 0x10),
+                // Inactive record with a bomber in old_status: erase only.
+                Case::new("erase-nochute")
+                    .patch(0x436E, 0x81)
+                    .patch(0x4371, 0x10),
+                // The last record ($78 = $23) still runs and then returns.
+                Case::new("last-slot")
+                    .patch(0x4390, 0x01)
+                    .patch(0x4391, 0x01)
+                    .patch(0x4393, 0x10)
+                    .patch(0x4394, 0x10),
+                Case::random("random0"),
+            ],
+        },
+        Routine {
+            name: "delay_168",
+            entry: 0x4BC3,
+            cases: vec![Case::new("basic"), Case::random("random0")],
+        },
+        Routine {
             name: "explode_gun",
             entry: 0x6C06,
             cases: vec![
