@@ -17,6 +17,9 @@ mod data;
 mod generated;
 mod semantic_routines;
 
+#[cfg(test)]
+mod routine_equiv_tests;
+
 pub use apple2_machine::machine::{fnv1a, Snapshot, FNV_SEED};
 pub use apple2_machine::{Apple2Bus, Cpu, VideoState};
 

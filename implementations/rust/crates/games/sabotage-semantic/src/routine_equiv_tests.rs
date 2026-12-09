@@ -1,0 +1,577 @@
+//! Routine-level differential: `semantic_routines` vs the generated
+//! instruction stream, from identical machine state.
+//!
+//! The generated stream is the instruction-level translation of the original
+//! program and is itself frame-level golden-verified against the JS reference.
+//! This test closes the gap between "the whole frame matches" and "this
+//! routine's branches match": it runs one routine from a controlled entry
+//! state on both implementations and compares the exact bus access sequence,
+//! cycle count, CPU state, RAM and soft-switch state.
+//!
+//! No ROM, Node or golden JSON is needed, so CI exercises real routine
+//! branches on every run.
+
+use crate::{generated, semantic_routines, SemanticMachine};
+use apple2_machine::bus::{Apple2Bus, Bus};
+use apple2_machine::cpu::Cpu;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Access {
+    Read(u16),
+    ReadConst(u16, u8),
+    Write(u16, u8),
+}
+
+struct LoggingBus {
+    inner: Apple2Bus,
+    log: Vec<Access>,
+}
+
+impl LoggingBus {
+    fn new(inner: Apple2Bus) -> Self {
+        Self {
+            inner,
+            log: Vec::new(),
+        }
+    }
+}
+
+impl Bus for LoggingBus {
+    fn read(&mut self, addr: u16) -> u8 {
+        let v = self.inner.read(addr);
+        self.log.push(Access::Read(addr));
+        v
+    }
+
+    fn write(&mut self, addr: u16, val: u8) {
+        self.inner.write(addr, val);
+        self.log.push(Access::Write(addr, val));
+    }
+
+    fn read_const(&mut self, addr: u16, val: u8) -> u8 {
+        let v = self.inner.read_const(addr, val);
+        self.log.push(Access::ReadConst(addr, v));
+        v
+    }
+
+    fn instruction_end(&mut self) -> (bool, bool) {
+        self.inner.instruction_end()
+    }
+
+    fn taken_branch(&mut self) {
+        self.inner.taken_branch();
+    }
+
+    fn interrupt_vector_override(&mut self, is_brk: bool) -> Option<u16> {
+        self.inner.interrupt_vector_override(is_brk)
+    }
+}
+
+fn clone_bus(src: &Apple2Bus) -> Apple2Bus {
+    let mut dst = Apple2Bus::new();
+    dst.ram.copy_from_slice(&src.ram[..]);
+    dst.key = src.key;
+    dst.key_latched = src.key_latched;
+    dst.trigger = src.trigger;
+    dst.spkr = src.spkr;
+    dst.spkr_toggles = src.spkr_toggles.clone();
+    dst.capture_spkr = src.capture_spkr;
+    dst.paddle = src.paddle;
+    dst.button = src.button;
+    dst.video = src.video;
+    dst.accesses = src.accesses;
+    dst
+}
+
+struct Rng(u64);
+
+impl Rng {
+    fn new(seed: u64) -> Self {
+        Self(seed)
+    }
+
+    fn u32(&mut self) -> u32 {
+        self.0 = self
+            .0
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        (self.0 >> 32) as u32
+    }
+
+    fn byte(&mut self) -> u8 {
+        self.u32() as u8
+    }
+
+    fn chance(&mut self, percent: u32) -> bool {
+        self.u32() % 100 < percent
+    }
+
+    fn range(&mut self, lo: u32, hi: u32) -> u32 {
+        lo + self.u32() % (hi - lo + 1)
+    }
+}
+
+#[derive(Clone)]
+struct Case {
+    name: String,
+    a: Option<u8>,
+    x: Option<u8>,
+    y: Option<u8>,
+    sp: Option<u8>,
+    flags: Option<[bool; 6]>,
+    patches: Vec<(u16, u8)>,
+    paddles: [Option<f64>; 4],
+    buttons: [Option<bool>; 3],
+    key: Option<u8>,
+    key_latched: Option<bool>,
+    random: bool,
+}
+
+impl Case {
+    fn new(name: impl Into<String>) -> Self {
+        Self {
+            name: name.into(),
+            a: None,
+            x: None,
+            y: None,
+            sp: None,
+            flags: None,
+            patches: Vec::new(),
+            paddles: [None; 4],
+            buttons: [None; 3],
+            key: None,
+            key_latched: None,
+            random: false,
+        }
+    }
+
+    fn random(name: impl Into<String>) -> Self {
+        let mut c = Self::new(name);
+        c.random = true;
+        c
+    }
+
+    fn with_a(mut self, v: u8) -> Self {
+        self.a = Some(v);
+        self
+    }
+
+    fn with_x(mut self, v: u8) -> Self {
+        self.x = Some(v);
+        self
+    }
+
+    fn patch(mut self, addr: u16, val: u8) -> Self {
+        self.patches.push((addr, val));
+        self
+    }
+
+    fn paddle(mut self, i: usize, v: f64) -> Self {
+        self.paddles[i] = Some(v);
+        self
+    }
+
+    fn button(mut self, i: usize, v: bool) -> Self {
+        self.buttons[i] = Some(v);
+        self
+    }
+}
+
+struct Routine {
+    name: &'static str,
+    entry: u16,
+    cases: Vec<Case>,
+}
+
+fn prepare(cpu: &mut Cpu, bus: &mut Apple2Bus, case: &Case, entry: u16, seed: u64) {
+    let mut rng = Rng::new(seed);
+    if case.random {
+        cpu.a = rng.byte();
+        cpu.x = rng.byte();
+        cpu.y = rng.byte();
+        cpu.sp = rng.range(0x80, 0xFD) as u8;
+        cpu.c = rng.chance(50);
+        cpu.z = rng.chance(50);
+        cpu.i = rng.chance(50);
+        cpu.d = rng.chance(50);
+        cpu.v = rng.chance(50);
+        cpu.n = rng.chance(50);
+        cpu.b = rng.chance(50);
+        for a in 0x00..=0xFFusize {
+            if rng.chance(50) {
+                bus.ram[a] = rng.byte();
+            }
+        }
+        for a in 0x0100..=0x01FFusize {
+            if rng.chance(25) {
+                bus.ram[a] = rng.byte();
+            }
+        }
+        for a in 0x0300..=0x03FFusize {
+            if rng.chance(10) {
+                bus.ram[a] = rng.byte();
+            }
+        }
+        for a in 0x0400..=0x07FFusize {
+            if rng.chance(5) {
+                bus.ram[a] = rng.byte();
+            }
+        }
+        for a in 0x2000..=0x3FFFusize {
+            if rng.chance(2) {
+                bus.ram[a] = rng.byte();
+            }
+        }
+        for a in 0x42D0..=0x42FFusize {
+            if rng.chance(50) {
+                bus.ram[a] = rng.byte();
+            }
+        }
+        for a in 0x5BE0..=0x5BE5usize {
+            if rng.chance(50) {
+                bus.ram[a] = rng.byte();
+            }
+        }
+        bus.key = rng.byte();
+        bus.key_latched = rng.chance(50);
+        for p in &mut bus.paddle {
+            *p = f64::from(rng.u32() % 1_200) / 1_000.0;
+        }
+        for b in &mut bus.button {
+            *b = rng.chance(50);
+        }
+        bus.trigger = u64::from(rng.u32() % 1_000);
+        bus.video.text = rng.chance(50);
+        bus.video.mixed = rng.chance(50);
+        bus.video.hires = rng.chance(50);
+        bus.video.page = if rng.chance(50) { 1 } else { 2 };
+    } else {
+        cpu.a = 0;
+        cpu.x = 0;
+        cpu.y = 0;
+        cpu.sp = 0xFD;
+        cpu.c = false;
+        cpu.z = false;
+        cpu.i = false;
+        cpu.d = false;
+        cpu.v = false;
+        cpu.n = false;
+        cpu.b = false;
+    }
+
+    if let Some(v) = case.a {
+        cpu.a = v;
+    }
+    if let Some(v) = case.x {
+        cpu.x = v;
+    }
+    if let Some(v) = case.y {
+        cpu.y = v;
+    }
+    if let Some(v) = case.sp {
+        cpu.sp = v;
+    }
+    if let Some([c, z, i, d, v, n]) = case.flags {
+        cpu.c = c;
+        cpu.z = z;
+        cpu.i = i;
+        cpu.d = d;
+        cpu.v = v;
+        cpu.n = n;
+    }
+    for &(addr, val) in &case.patches {
+        bus.ram[addr as usize] = val;
+    }
+    for i in 0..4 {
+        if let Some(v) = case.paddles[i] {
+            bus.paddle[i] = v;
+        }
+    }
+    for i in 0..3 {
+        if let Some(v) = case.buttons[i] {
+            bus.button[i] = v;
+        }
+    }
+    if let Some(k) = case.key {
+        bus.key = k;
+    }
+    if let Some(l) = case.key_latched {
+        bus.key_latched = l;
+    }
+
+    // RTS pulls lo, hi and then adds one. Seed the stack so every routine
+    // returns to the same sentinel; pushes go below SP and cannot clobber it.
+    let ret = 0x02FFu16;
+    let sp = cpu.sp;
+    bus.ram[(0x100 | u16::from(sp.wrapping_add(1))) as usize] = (ret & 0xff) as u8;
+    bus.ram[(0x100 | u16::from(sp.wrapping_add(2))) as usize] = (ret >> 8) as u8;
+
+    cpu.pc = entry;
+    cpu.crashed = false;
+    cpu.reset_pending = false;
+    cpu.pending_nmi = false;
+    cpu.pending_irq = false;
+    cpu.post_interrupt = false;
+
+    bus.accesses = 0;
+    bus.spkr = 0;
+    bus.spkr_toggles.clear();
+    bus.capture_spkr = true;
+}
+
+fn assert_cpu_eq(label: &str, sem: &Cpu, reference: &Cpu) {
+    assert_eq!(sem.a, reference.a, "{label}: A");
+    assert_eq!(sem.x, reference.x, "{label}: X");
+    assert_eq!(sem.y, reference.y, "{label}: Y");
+    assert_eq!(sem.sp, reference.sp, "{label}: SP");
+    assert_eq!(sem.pc, reference.pc, "{label}: PC");
+    assert_eq!(
+        sem.status() & !0x10,
+        reference.status() & !0x10,
+        "{label}: status flags"
+    );
+    assert_eq!(sem.crashed, reference.crashed, "{label}: crashed");
+}
+
+fn assert_log_eq(label: &str, sem: &[Access], reference: &[Access]) {
+    let n = sem.len().min(reference.len());
+    for i in 0..n {
+        if sem[i] != reference[i] {
+            let lo = i.saturating_sub(8);
+            let hi = (i + 8).min(n);
+            panic!(
+                "{label}: first bus divergence at #{i}: sem={:?} ref={:?}\n\
+                 sem[{lo}..{hi}]={:?}\nref[{lo}..{hi}]={:?}",
+                sem[i],
+                reference[i],
+                &sem[lo..hi],
+                &reference[lo..hi]
+            );
+        }
+    }
+    assert_eq!(
+        sem.len(),
+        reference.len(),
+        "{label}: bus access count (first {n} entries match)"
+    );
+}
+
+fn run_case(routine: &Routine, case: &Case, seed: u64) {
+    let label = format!("{}/{}", routine.name, case.name);
+    let base = SemanticMachine::new();
+
+    let mut sem_cpu = base.cpu.clone();
+    let mut sem_bus = clone_bus(&base.bus);
+    prepare(&mut sem_cpu, &mut sem_bus, case, routine.entry, seed);
+    let mut sem_bus = LoggingBus::new(sem_bus);
+    assert!(
+        semantic_routines::dispatch(&mut sem_cpu, &mut sem_bus),
+        "{label}: semantic dispatch missed ${:04X}",
+        routine.entry
+    );
+    let final_pc = sem_cpu.pc;
+
+    let mut ref_cpu = base.cpu.clone();
+    let mut ref_bus = clone_bus(&base.bus);
+    prepare(&mut ref_cpu, &mut ref_bus, case, routine.entry, seed);
+    let mut ref_bus = LoggingBus::new(ref_bus);
+    let mut steps = 0u64;
+    while ref_cpu.pc != final_pc {
+        assert!(
+            steps < 2_000_000,
+            "{label}: generated stream did not reach ${final_pc:04X} (stuck at ${:04X})",
+            ref_cpu.pc
+        );
+        if !generated::dispatch(&mut ref_cpu, &mut ref_bus) {
+            ref_cpu.step(&mut ref_bus);
+        }
+        steps += 1;
+    }
+
+    assert_cpu_eq(&label, &sem_cpu, &ref_cpu);
+    assert_eq!(
+        sem_bus.inner.accesses, ref_bus.inner.accesses,
+        "{label}: cycle count"
+    );
+    assert_eq!(sem_bus.inner.ram[..], ref_bus.inner.ram[..], "{label}: RAM");
+    assert_eq!(sem_bus.inner.key, ref_bus.inner.key, "{label}: key");
+    assert_eq!(
+        sem_bus.inner.key_latched, ref_bus.inner.key_latched,
+        "{label}: key_latched"
+    );
+    assert_eq!(
+        sem_bus.inner.trigger, ref_bus.inner.trigger,
+        "{label}: paddle trigger"
+    );
+    assert_eq!(sem_bus.inner.spkr, ref_bus.inner.spkr, "{label}: speaker");
+    assert_eq!(
+        sem_bus.inner.spkr_toggles, ref_bus.inner.spkr_toggles,
+        "{label}: speaker toggle timestamps"
+    );
+    assert_eq!(
+        sem_bus.inner.paddle, ref_bus.inner.paddle,
+        "{label}: paddles"
+    );
+    assert_eq!(
+        sem_bus.inner.button, ref_bus.inner.button,
+        "{label}: buttons"
+    );
+    assert_eq!(sem_bus.inner.video, ref_bus.inner.video, "{label}: video");
+    assert_log_eq(&label, &sem_bus.log, &ref_bus.log);
+}
+
+fn routines() -> Vec<Routine> {
+    vec![
+        Routine {
+            name: "delay_41k",
+            entry: 0x4207,
+            cases: vec![Case::new("basic"), Case::random("random0")],
+        },
+        Routine {
+            name: "read_paddle",
+            entry: 0x4212,
+            cases: vec![
+                Case::new("index0-zero").patch(0x42DE, 0).paddle(0, 0.0),
+                Case::new("index0-half").patch(0x42DE, 0).paddle(0, 0.5),
+                Case::new("index0-full").patch(0x42DE, 0).paddle(0, 1.0),
+                Case::new("index3-full").patch(0x42DE, 3).paddle(3, 0.9),
+                Case::new("index0-overflow").patch(0x42DE, 0).paddle(0, 1.5),
+                Case::random("random0"),
+                Case::random("random1"),
+                Case::random("random2"),
+            ],
+        },
+        Routine {
+            name: "check_button",
+            entry: 0x423F,
+            cases: vec![
+                Case::new("early-rts").patch(0x42DF, 0),
+                Case::new("debounce-decrement")
+                    .patch(0x42DF, 1)
+                    .patch(0x42D8, 2),
+                Case::new("button-up")
+                    .patch(0x42DF, 1)
+                    .patch(0x42D8, 0)
+                    .patch(0x42DE, 0)
+                    .button(0, false),
+                Case::new("button-down")
+                    .patch(0x42DF, 1)
+                    .patch(0x42D8, 0)
+                    .patch(0x42DE, 0)
+                    .button(0, true),
+                Case::new("button2-down")
+                    .patch(0x42DF, 1)
+                    .patch(0x42D8, 0)
+                    .patch(0x42DE, 2)
+                    .button(2, true),
+                Case::random("random0"),
+                Case::random("random1"),
+                Case::random("random2"),
+            ],
+        },
+        Routine {
+            name: "redraw_gun",
+            entry: 0x4624,
+            cases: vec![
+                Case::new("same-angle").patch(0x42E9, 0).patch(0x42EA, 0),
+                Case::new("next-angle").patch(0x42E9, 0).patch(0x42EA, 1),
+                Case::new("wrap-angle")
+                    .patch(0x42E9, 0x1F)
+                    .patch(0x42EA, 0x20),
+                Case::random("random0"),
+                Case::random("random1"),
+                Case::random("random2"),
+            ],
+        },
+        Routine {
+            name: "do_draw_score",
+            entry: 0x5C12,
+            cases: vec![
+                Case::new("zero").patch(0x42EB, 0x00).patch(0x42EC, 0x00),
+                Case::new("one").patch(0x42EB, 0x01).patch(0x42EC, 0x00),
+                Case::new("ninety-nine")
+                    .patch(0x42EB, 0x99)
+                    .patch(0x42EC, 0x00),
+                Case::new("max-bcd").patch(0x42EB, 0x99).patch(0x42EC, 0x99),
+                Case::new("all-ones")
+                    .patch(0x42EB, 0xFF)
+                    .patch(0x42EC, 0xFF),
+                Case::random("random0"),
+                Case::random("random1"),
+                Case::random("random2"),
+            ],
+        },
+        Routine {
+            name: "increase_score",
+            entry: 0x5BB8,
+            cases: vec![
+                Case::new("zero-plus-zero")
+                    .with_a(0x00)
+                    .with_x(0x00)
+                    .patch(0x42EB, 0x00)
+                    .patch(0x42EC, 0x00),
+                Case::new("carry")
+                    .with_a(0x01)
+                    .with_x(0x00)
+                    .patch(0x42EB, 0x99)
+                    .patch(0x42EC, 0x00),
+                Case::new("overflow")
+                    .with_a(0x99)
+                    .with_x(0x99)
+                    .patch(0x42EB, 0x99)
+                    .patch(0x42EC, 0x99),
+                Case::new("mid")
+                    .with_a(0x50)
+                    .with_x(0x50)
+                    .patch(0x42EB, 0x50)
+                    .patch(0x42EC, 0x50),
+                Case::random("random0"),
+                Case::random("random1"),
+                Case::random("random2"),
+            ],
+        },
+        Routine {
+            name: "reduce_score",
+            entry: 0x5BE6,
+            cases: vec![
+                Case::new("borrow-clamp")
+                    .with_a(0x01)
+                    .with_x(0x00)
+                    .patch(0x42EB, 0x00)
+                    .patch(0x42EC, 0x00),
+                Case::new("zero-minus-zero")
+                    .with_a(0x00)
+                    .with_x(0x00)
+                    .patch(0x42EB, 0x00)
+                    .patch(0x42EC, 0x00),
+                Case::new("borrow")
+                    .with_a(0x01)
+                    .with_x(0x00)
+                    .patch(0x42EB, 0x00)
+                    .patch(0x42EC, 0x01),
+                Case::new("max-minus-max")
+                    .with_a(0x99)
+                    .with_x(0x99)
+                    .patch(0x42EB, 0x99)
+                    .patch(0x42EC, 0x99),
+                Case::random("random0"),
+                Case::random("random1"),
+                Case::random("random2"),
+            ],
+        },
+    ]
+}
+
+#[test]
+fn semantic_routines_match_generated_stream() {
+    let mut total = 0usize;
+    for routine in routines() {
+        for (i, case) in routine.cases.iter().enumerate() {
+            let seed =
+                0x5AB0_0000 ^ u64::from(routine.entry) ^ (i as u64).wrapping_mul(0x9E37_79B9);
+            run_case(&routine, case, seed);
+            total += 1;
+        }
+    }
+    println!("routine differential: {total} cases passed");
+}

@@ -217,6 +217,22 @@ Rust（零 ROM 语义后端），先比 Original↔JS，再比 Rust↔JS，任�
 `$5C12` 分数绘制、`$4624` 枪械精灵重绘。命中入口时 `step()` 直接调用 Rust 函数，未命中的地址仍走
 `generated.rs` / 解释器，因此可以按族逐步扩大覆盖面而不改变帧边界契约。
 
+### 例程级差分测试（P10）
+
+`semantic_routines` 的每个例程都与 `generated.rs` 的指令级实现做入口级差分：
+从同一份受控机器状态（寄存器/标志/SP/PC、零页与目标 RAM、paddle/button/键盘、
+视频软开关、栈上哨兵返回地址）分别执行两条实现，逐项比较：
+
+- A/X/Y/SP/PC 与状态标志（忽略 B 位）、crashed；
+- 周期计数；
+- 完整 48K RAM；
+- key/key_latched/trigger/spkr/spkr_toggles/paddle/button/video；
+- **逐条总线访问序列**（地址 + 读值/写值）。
+
+测试位于 `sabotage-semantic/src/routine_equiv_tests.rs`，覆盖 7 个例程、46 个 case
+（含定向边界与随机状态），不依赖 ROM、Node 或 golden 文件，CI 每次运行真实分支。
+一旦某个例程的分支/总线访问与原指令流不一致，会在首个分歧点报出上下文。
+
 当前验证结果（2026-12）：
 
 - ROM 后端：启动/标题 200 帧、`tape.fuzz20000` **完整 20,000 帧**、九条 evidence 定向注入带

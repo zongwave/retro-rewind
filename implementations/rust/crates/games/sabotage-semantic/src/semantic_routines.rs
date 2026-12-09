@@ -73,9 +73,9 @@ fn branch_taken<B: Bus>(c: &mut Cpu, bus: &mut B, off: u16, dummy: u8) {
 }
 
 #[inline]
-fn do_rts<B: Bus>(c: &mut Cpu, bus: &mut B, opcode: u8) {
+fn do_rts<B: Bus>(c: &mut Cpu, bus: &mut B, opcode: u8, dummy: u8) {
     let _ = fetch_const(c, bus, opcode);
-    let _ = read_const(bus, c.pc, 0x00);
+    let _ = read_const(bus, c.pc, dummy);
     let _ = bus.read(0x100 | c.sp as u16);
     let lo = c.pull(bus);
     let hi = c.pull(bus);
@@ -135,7 +135,7 @@ fn delay_41k<B: Bus>(c: &mut Cpu, bus: &mut B) {
         }
     }
 
-    do_rts(c, bus, 0x60);
+    do_rts(c, bus, 0x60, 0xAE);
 }
 
 /// `$4212-$423E`: trigger the selected paddle, count until bit 7 clears, then
@@ -300,7 +300,7 @@ fn read_paddle<B: Bus>(c: &mut Cpu, bus: &mut B) {
     c.adc(v);
     edge(c);
 
-    do_rts(c, bus, 0x60);
+    do_rts(c, bus, 0x60, 0xAD);
 }
 
 /// `$423F-$4260`: debounce the fire button and call `fire_shell` on a new
@@ -321,7 +321,7 @@ fn check_button<B: Bus>(c: &mut Cpu, bus: &mut B) {
     }
     edge(c);
     if ret {
-        do_rts(c, bus, 0x60);
+        do_rts(c, bus, 0x60, 0x00);
         return;
     }
 
@@ -354,7 +354,7 @@ fn check_button<B: Bus>(c: &mut Cpu, bus: &mut B) {
         let _ = fetch_const(c, bus, 0x42);
         c.pc = 0x4260;
         edge(c);
-        do_rts(c, bus, 0x60);
+        do_rts(c, bus, 0x60, 0x00);
         return;
     }
 
@@ -378,7 +378,7 @@ fn check_button<B: Bus>(c: &mut Cpu, bus: &mut B) {
     }
     edge(c);
     if ret {
-        do_rts(c, bus, 0x60);
+        do_rts(c, bus, 0x60, 0x00);
         return;
     }
 
@@ -513,7 +513,7 @@ fn redraw_gun<B: Bus>(c: &mut Cpu, bus: &mut B) {
     }
     edge(c);
     if same {
-        do_rts(c, bus, 0x60);
+        do_rts(c, bus, 0x60, 0x00);
         return;
     }
 
@@ -676,7 +676,7 @@ fn redraw_gun<B: Bus>(c: &mut Cpu, bus: &mut B) {
     let _ = fetch_const(c, bus, 0x8D);
     abs_write(c, bus, 0x42E9, c.a);
     edge(c);
-    do_rts(c, bus, 0x60);
+    do_rts(c, bus, 0x60, 0x00);
 }
 
 const SCORE_GLYPH: u16 = 0x5c9d;
@@ -728,7 +728,7 @@ fn do_draw_score<B: Bus>(c: &mut Cpu, bus: &mut B) {
         c.nz(v);
         edge(c);
 
-        for _ in 0..4 {
+        for k in 0..4 {
             let _ = fetch_const(c, bus, 0x2E);
             rol_abs(c, bus, 0x5BE0);
             edge(c);
@@ -736,7 +736,9 @@ fn do_draw_score<B: Bus>(c: &mut Cpu, bus: &mut B) {
             rol_abs(c, bus, 0x5BE1);
             edge(c);
             let _ = fetch_const(c, bus, 0x2A);
-            let _ = read_const(bus, c.pc, 0x2E);
+            // The last unrolled ROL A ($5C42) is followed by the ASL at $5C43,
+            // so its dummy read sees 0x0A; the first three see 0x2E.
+            let _ = read_const(bus, c.pc, if k < 3 { 0x2E } else { 0x0A });
             c.a = c.rol(c.a);
             edge(c);
         }
@@ -867,7 +869,7 @@ fn do_draw_score<B: Bus>(c: &mut Cpu, bus: &mut B) {
         }
     }
 
-    do_rts(c, bus, 0x60);
+    do_rts(c, bus, 0x60, 0x00);
 }
 
 /// `$5BB8-$5BDF`: stash the BCD addend in A/X, redraw, add in decimal mode,
@@ -942,7 +944,7 @@ fn increase_score<B: Bus>(c: &mut Cpu, bus: &mut B) {
     jsr_push(c, bus, 0x12, 0x5C);
     do_draw_score(c, bus);
 
-    do_rts(c, bus, 0x60);
+    do_rts(c, bus, 0x60, 0x00);
 }
 
 /// `$5BE6-$5C11`: subtract the BCD subtrahend in A/X, clamp at zero when the
@@ -1029,5 +1031,5 @@ fn reduce_score<B: Bus>(c: &mut Cpu, bus: &mut B) {
     jsr_push(c, bus, 0x12, 0x5C);
     do_draw_score(c, bus);
 
-    do_rts(c, bus, 0x60);
+    do_rts(c, bus, 0x60, 0xAD);
 }
