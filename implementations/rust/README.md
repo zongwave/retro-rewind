@@ -1,4 +1,5 @@
-> 状态（2026-12-09）：workspace 已整迁 `implementations/rust/`（ADR-005 P3，crate 名与内部结构未动）。
+> 状态（2026-12-09）：workspace 在 `implementations/rust/`（ADR-005 P3 整迁、P7 物理分组）；
+> crate 名不变，目录按 **machine / games / frontends / testing** 四维分组。
 
 # Sabotage · Rust 归档核心
 
@@ -15,6 +16,23 @@ Rust 版现在有两条并行路径：
 | 角色 | 原样执行的 oracle、归档对照 | 长期可维护、可审计的游戏逻辑复刻 |
 | 正确性 | 对 JS 参考解释器逐帧 golden | 对 JS 参考解释器逐帧 masked golden |
 
+### 零 ROM ≠ 领域模型（compatibility / domain 双路径）
+
+`sabotage-semantic` 名字里的 "semantic" 指的是**语义模式层的产物**（构建期从 JS 编译
+产物生成的指令流 + 手写语义例程），它**仍然在 Apple II 机器模型上执行**：总线、软开关、
+HGR 时序、扬声器周期一个都不能少。所以它是"零 ROM 的兼容执行路径"，不是脱离机器的
+游戏领域模型。
+
+同一个游戏因此有两条路径，目录与 crate 命名保持区分：
+
+| 路径 | 回答的问题 | 依赖机器模型 | 现状 |
+|---|---|---|---|
+| compatibility | 原程序在这台机器上到底怎么跑 | 是 | `sabotage/`（ROM）+ `sabotage-semantic/`（零 ROM 指令流） |
+| domain | 这个游戏的状态、实体、规则本身是什么 | 否 | 双截龙 II 起步：`games/double-dragon-ii`（P5，无 golden 不落地） |
+
+两条路径目标不同，不能因为 domain 更好移植就丢掉 compatibility 的证据价值——
+后者才是"行为与原程序一致"这件事的证人。
+
 JS 版回答“这段程序重写成现代代码是什么样”；ROM 归档核心回答“十年后没有浏览器/Node
 生态时，怎样仍然把原程序原样跑起来”；零 ROM 语义后端回答“连原镜像都不再需要时，
 怎样保留可读、可维护、可跨端复用的游戏逻辑”。三条路径共用同一套帧边界与输入带，
@@ -23,35 +41,40 @@ JS 版回答“这段程序重写成现代代码是什么样”；ROM 归档核�
 ## 目录结构
 
 ```text
-rust/
-  Cargo.toml                 # workspace
+implementations/rust/
+  Cargo.toml                   # workspace，members 按下面四个分组列出
   crates/
-    mos6502-core/            # NMOS 6502 CPU（Klaus 验证核），总线无关，平台中立组件
-    apple2-machine/          # Apple II 机器层（总线/软开关/HGR/扬声器），不含任何 Sabotage 知识
-      src/cpu.rs             # NMOS 6502，全指令 + 总线周期时序
-      src/bus.rs             # 48K RAM、软开关、键盘/paddle/按钮/扬声器
-      src/video.rs           # HGR 280x192 + 文本 40x24 → RGBA
-      src/audio.rs           # 1-bit 扬声器 → PCM 合成
-      src/machine.rs         # CPU+Bus 组合、ROM 装载、快照/FNV
-      src/rom.rs             # 通用 ROM 分段装载助手
-      src/opcodes.rs         # 256 opcode 表
-    apple2-native/           # 可复用 native 壳（minifb 窗口、键位映射）
-    sabotage/                # ROM 归档适配层：ROM 布局、入口、BCD 分数、输入
-    sabotage-semantic/       # 零 ROM 语义后端
-      src/generated.rs       # 3,163 条指令 → Rust match（生成物）
-      src/handwritten.rs     # 手写语义例程（输入/计分族，逐总线访问对齐 JS idiom 层）
-      src/data.rs            # 5,633 个非代码 RAM 字节 + 入口状态（生成物）
-      src/cpu_ext.rs         # 与 JS 编译 CPU 对齐的取指/读写/边界助手
-      src/lib.rs             # SemanticMachine：RAM/软开关/输入/快照/渲染
-    sabotage-native/         # 原生离线播放器（默认语义后端，可切 ROM 后端）
-    sabotage-wasm/           # wasm-bindgen 绑定，两种后端共用一套 API
-    rr-testkit/              # 共享对拍夹具：tape/inject 解析、快照 diff、golden 循环
-  web/                       # Rust/WASM 浏览器 demo（默认零 ROM，可直接玩）
-  tools/emit_golden.js       # JS 参考解释器 → 逐帧 golden JSON（支持 --mask-code/--compiled/--idiom）
-  tools/compare_goldens.js   # 两份 golden JSON 逐帧差分
-  tools/three_way.sh         # Original ↔ JS(compiled+idiom) ↔ Rust 三方差分
-  tools/emit_semantic_rust.js# JS 编译产物 → Rust 指令流/数据表
-  ../.github/workflows/rust.yml  # fmt / clippy / test / wasm 构建 CI
+    machine/                   # 硬件维度：不含任何游戏知识
+      mos6502-core/            # NMOS 6502 CPU（Klaus 验证核），总线无关、平台中立
+        src/cpu.rs             #   全指令 + 总线周期时序
+        src/opcodes.rs         #   256 opcode 表
+      apple2-machine/          # Apple II 机器层（CPU+总线+视频+音频），不含 Sabotage 知识
+        src/bus.rs             #   48K RAM、软开关、键盘/paddle/按钮/扬声器
+        src/video.rs           #   HGR 280x192 + 文本 40x24 → RGBA
+        src/audio.rs           #   1-bit 扬声器 → PCM 合成
+        src/machine.rs         #   CPU+Bus 组合、ROM 装载、快照/FNV
+        src/rom.rs             #   通用 ROM 分段装载助手
+    games/                     # 领域维度：同一个游戏的不同实现路径并存
+      sabotage/                # ROM 兼容执行适配层：ROM 布局、入口、BCD 分数、输入
+      sabotage-semantic/       # 零 ROM 语义后端（见下「零 ROM ≠ 领域模型」）
+        src/generated.rs       #   3,163 条指令 → Rust match（生成物）
+        src/handwritten.rs     #   手写语义例程（输入/计分族，逐总线访问对齐 JS idiom 层）
+        src/data.rs            #   5,633 个非代码 RAM 字节 + 入口状态（生成物）
+        src/cpu_ext.rs         #   与 JS 编译 CPU 对齐的取指/读写/边界助手
+        src/lib.rs             #   SemanticMachine：RAM/软开关/输入/快照/渲染
+      double-dragon-ii/        # 双截龙 II 领域模型骨架（ADR-005 P5，对拍契约见 specs/gamediff）
+    frontends/                 # 前端维度：窗口/浏览器壳，不是硬件模拟
+      apple2-native/           # 可复用 native 壳（minifb 窗口、键位映射）
+      sabotage-native/         # 原生离线播放器（默认语义后端，可切 ROM 后端）
+      sabotage-wasm/           # wasm-bindgen 绑定，两种后端共用一套 API
+    testing/
+      rr-testkit/              # 共享对拍夹具：tape/inject 解析、快照 diff、golden 循环
+  web/                         # Rust/WASM 浏览器 demo（默认零 ROM，可直接玩）
+  tools/emit_golden.js         # JS 参考解释器 → 逐帧 golden JSON（--mask-code/--compiled/--idiom）
+  tools/compare_goldens.js     # 两份 golden JSON 逐帧差分
+  tools/three_way.sh           # Original ↔ JS(compiled+idiom) ↔ Rust 三方差分
+  tools/emit_semantic_rust.js  # JS 编译产物 → Rust 指令流/数据表
+  ../../../.github/workflows/rust.yml   # fmt / clippy / test / wasm 构建 CI
 ```
 
 `apple2-machine`/`mos6502-core` 和 `apple2-native` 不依赖 Sabotage；新增其它 Apple II 游戏时，只需再写一个
@@ -63,7 +86,7 @@ rust/
 需要 Rust 1.88+（`as_chunks`）。原生窗口在 Linux 上使用 X11（minifb）。
 
 ```bash
-cd rust
+cd implementations/rust
 cargo build --release
 
 # 默认：零 ROM 语义后端，不需要任何镜像
@@ -104,11 +127,11 @@ ROM 是用户自备的 14,080 字节合并镜像（`file[0x000..0x300] → $1D00
 
 ## 零 ROM 语义后端
 
-`crates/sabotage-semantic` 由 `tools/emit_semantic_rust.js` 从已入库的 JS 编译产物生成：
+`crates/games/sabotage-semantic` 由 `tools/emit_semantic_rust.js` 从已入库的 JS 编译产物生成：
 
-- `sabotage_js/workshop/gen/sabotage.prg.gen.js`：3,163 条指令的地址/字节/助记符；
-- `sabotage_js/workshop/gen/sabotage.data.gen.js`：5,633 个非代码 RAM 字节与入口状态；
-- `sabotage_js/workshop/gen/sabotage.code.ranges.json`：48 段代码区。
+- `../../js/games/sabotage_js/workshop/gen/sabotage.prg.gen.js`：3,163 条指令的地址/字节/助记符；
+- `../../js/games/sabotage_js/workshop/gen/sabotage.data.gen.js`：5,633 个非代码 RAM 字节与入口状态；
+- `../../js/games/sabotage_js/workshop/gen/sabotage.code.ranges.json`：48 段代码区。
 
 生成器把每条指令展开成一个 Rust `match` 分支，opcode/操作数字面量直接写进代码，
 取指、操作数读取、页跨界/写模式 dummy read、RMW 回写、JSR/RTS 栈周期、分支
@@ -119,7 +142,8 @@ taken/cross 周期都与 JS 编译模式逐周期一致。代码区在初始化�
 重新生成：
 
 ```bash
-node rust/tools/emit_semantic_rust.js
+# 在 implementations/rust 下执行；产物落 crates/games/sabotage-semantic/src/
+node tools/emit_semantic_rust.js
 ```
 
 生成物已入库，日常构建不需要 Node，也不需要 ROM。
@@ -133,8 +157,15 @@ PC/A/X/Y/SP/状态/周期计数/RAM 哈希/HGR 哈希/文本页哈希/视频软�
 执行原始镜像，但 RAM 哈希跳过代码区，因此可以与“代码区已抹成 `$FF`”的语义后端
 直接对拍。
 
+**别把两种 golden 拿反**：masked golden 连 `$1D00` 的 boot 镜像一起跳过，ROM 归档核心
+会把这两块真实字节算进 RAM 哈希，因此拿 masked golden 跑 ROM 后端必然从第 1 帧起
+`DIFF: ram`；ROM 后端要用**未 masked** 的 golden（如 `golden_tape20000.rom.json`），
+零 ROM 后端才用 masked 的（`golden_tape20000.masked.json`）。两套都要同时传
+`SABOTAGE_TAPE`——golden 是带输入带跑出来的，缺带会让游戏停在标题页，帧数对不上。
+
+
 ```bash
-cd rust
+cd implementations/rust
 
 # 1) 用 JS 参考解释器生成 masked golden
 SABOTAGE_BIN=/path/to/Sabotage node tools/emit_golden.js \
@@ -150,18 +181,18 @@ fuzz 输入带与定向注入带用同样方式，额外传 `SABOTAGE_TAPE` / `S
 ```bash
 SABOTAGE_BIN=/path/to/Sabotage node tools/emit_golden.js \
     --frames 20000 --mask-code \
-    --tape ../sabotage_js/evidence/tape.fuzz20000.json \
+    --tape ../../js/games/sabotage_js/evidence/tape.fuzz20000.json \
     --out /tmp/golden_tape20000.masked.json
 
 SABOTAGE_GOLDEN=/tmp/golden_tape20000.masked.json \
-SABOTAGE_TAPE=../sabotage_js/evidence/tape.fuzz20000.json \
+SABOTAGE_TAPE=../../js/games/sabotage_js/evidence/tape.fuzz20000.json \
     cargo test -p sabotage-semantic --test golden -- --nocapture
 ```
 
 三方差分把三条实现放在同一条输入带上：
 
 ```bash
-cd rust
+cd implementations/rust
 SABOTAGE_BIN=/path/to/Sabotage ./tools/three_way.sh 2000
 ```
 
@@ -225,7 +256,7 @@ python3 -m http.server 8765 --directory web
 
 ### 浏览器 demo
 
-`rust/web/` 打开即玩：默认使用内置零 ROM 语义后端，不需要选择文件。页面也保留
+`web/` 打开即玩：默认使用内置零 ROM 语义后端，不需要选择文件。页面也保留
 “选择自备 ROM”入口，选中 14,080 字节镜像后切换到 ROM 归档后端；ROM 只在本地浏览器
 内读取，不上传、不入库。两条后端共用 canvas 渲染、键盘/鼠标/触摸输入和最高分
 `localStorage`；页面实时显示当前分数与最高分，点击画面即可开始并开火。

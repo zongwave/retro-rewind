@@ -11,7 +11,7 @@ cd "$(dirname "$0")/.."
 
 FRAMES="${1:-2000}"
 BIN="${SABOTAGE_BIN:-/tmp/sabotage_zip/Sabotage}"
-TAPE="${SABOTAGE_TAPE:-../games/sabotage_js/evidence/tape.fuzz20000.json}"
+TAPE="${SABOTAGE_TAPE:-../js/games/sabotage_js/evidence/tape.fuzz20000.json}"
 OUT="${TMPDIR:-/tmp}/retro-rewind-three-way"
 mkdir -p "$OUT"
 

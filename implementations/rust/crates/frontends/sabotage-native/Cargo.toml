@@ -1,0 +1,13 @@
+[package]
+name = "sabotage-native"
+description = "Native offline Sabotage player (Apple II, 1981)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+apple2-machine = { path = "../../machine/apple2-machine" }
+apple2-native = { path = "../../frontends/apple2-native" }
+sabotage = { path = "../../games/sabotage" }
+sabotage-semantic = { path = "../../games/sabotage-semantic" }

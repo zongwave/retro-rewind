@@ -22,7 +22,7 @@
 
 生产端：`implementations/js/games/doubledragon_js/workshop/tools/domain_trace.js`
 （compiled+idiom、PRG 抹除=G1 零 ROM 运行时）。
-消费端：`implementations/rust/crates/double-dragon-ii/tests/`。
+消费端：`implementations/rust/crates/games/double-dragon-ii/tests/`。
 
 **边界**：本轨迹是复刻运行时的领域投影，不是原始硬件的独立观测；
 其可信度由 G1/G2 的机器级差分（machine_xcheck 0px/state）背书传递。

@@ -54,5 +54,5 @@ pub fn default_trace_path() -> std::path::PathBuf {
         return p.into();
     }
     Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../js/games/doubledragon_js/workshop/tapes/trace_play1.jsonl")
+        .join("../../../../js/games/doubledragon_js/workshop/tapes/trace_play1.jsonl")
 }

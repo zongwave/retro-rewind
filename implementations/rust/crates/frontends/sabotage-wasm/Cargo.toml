@@ -10,7 +10,7 @@ repository.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-apple2-machine = { path = "../apple2-machine" }
-sabotage = { path = "../sabotage" }
-sabotage-semantic = { path = "../sabotage-semantic" }
+apple2-machine = { path = "../../machine/apple2-machine" }
+sabotage = { path = "../../games/sabotage" }
+sabotage-semantic = { path = "../../games/sabotage-semantic" }
 wasm-bindgen = "0.2"

@@ -1,15 +1,19 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/mos6502-core",
-    "crates/apple2-machine",
-    "crates/apple2-native",
-    "crates/sabotage",
-    "crates/sabotage-native",
-    "crates/sabotage-wasm",
-    "crates/sabotage-semantic",
-    "crates/rr-testkit",
-    "crates/double-dragon-ii",
+    # 硬件维度：CPU 架构与机器平台（不含任何游戏知识）
+    "crates/machine/mos6502-core",
+    "crates/machine/apple2-machine",
+    # 领域维度：游戏（ROM 兼容执行 / 零 ROM 语义 / 领域模型）
+    "crates/games/sabotage",
+    "crates/games/sabotage-semantic",
+    "crates/games/double-dragon-ii",
+    # 前端维度：窗口/浏览器壳（不是硬件模拟，也不含游戏规则）
+    "crates/frontends/apple2-native",
+    "crates/frontends/sabotage-native",
+    "crates/frontends/sabotage-wasm",
+    # 验证夹具（跨 crate 共享的对拍脚手架）
+    "crates/testing/rr-testkit",
 ]
 
 [workspace.package]

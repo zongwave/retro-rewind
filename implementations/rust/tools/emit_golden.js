@@ -2,7 +2,7 @@
 "use strict";
 /* Emit frame-boundary golden snapshots from the JavaScript reference
  * interpreter (not the compiled layer). The Rust core consumes this JSON in
- * `crates/sabotage/tests/golden.rs`.
+ * `crates/games/sabotage/tests/golden.rs`.
  *
  *   SABOTAGE_BIN=/path/to/Sabotage node tools/emit_golden.js \
  *       --frames 2000 --tape implementations/js/games/sabotage_js/evidence/tape.fuzz20000.json \

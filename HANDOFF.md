@@ -2725,3 +2725,28 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   klaus6502 PASS accesses=96241367 / span_audit 例程 932 互撞 0(6/1/1 先例基线) /
   cyc 74451263 SENTINEL OK / machine_xcheck 30f PASS(state)；
   sabotage = a2_xcheck 60 帧 mismatched 0 / check_idiom_coverage 50 例程 96 目标全覆盖。
+## 2026-12-09 P7：Rust crates 物理分组批（ADR-005 采纳外部讨论，纯路径批）
+- crates/ 按四维分组（crate 名全部不变）：`machine/{mos6502-core,apple2-machine}`、
+  `games/{sabotage,sabotage-semantic,double-dragon-ii}`、
+  `frontends/{apple2-native,sabotage-native,sabotage-wasm}`、`testing/rr-testkit`；
+  workspace members 分组注释化，9 处 path 依赖重写。
+- 代码内路径字面量：double-dragon-ii/src/trace.rs 的 trace 相对路径 +1 层
+  （CARGO_MANIFEST_DIR 深一层）；emit_semantic_rust.js OUT 与头注；emit_golden.js 文档注释；
+  three_way.sh 默认带路径（P3 遗留少一层 → `../js/games/...`）。
+- **勘出 P4 遗留真 bug**：emit_semantic_rust.js 模板仍发 `apple2_core::{bus,cpu}`，
+  P4 只改了入库生成物没改生成器 ⇒ 任何一次重新生成都把语义后端打回不编译。
+  已修（发 `apple2_machine::`）并重跑生成器：generated.rs/data.rs 与入库版**逐字节相同**
+  （仅头注路径一行）⇒ 生成管线可复现入库产物。
+- 门禁（分组后复跑，全绿）：fmt --check 过；clippy --workspace --all-targets 无警告；
+  cargo test --workspace 全 ok（含 dd2 trace_golden 3 挂——证 trace.rs 新相对路径真读到
+  JS 侧 6000 帧 trace）；**双后端 20,000 帧全长 golden**：ROM 核心 vs
+  golden_tape20000.rom.json PASS(48s)、零 ROM 语义 vs golden_tape20000.masked.json PASS(52s)；
+  three_way.sh 2000 帧 Original↔JS↔Rust 双段 0 mismatch；wasm32 release Finished(36s)。
+- **判据纠偏（重要）**：masked golden（`--mask-code`）连 `$1D00` boot 镜像一起从 RAM
+  哈希里跳过，而 ROM 归档核心会把真实字节算进去 ⇒ 拿 masked golden 跑 ROM 后端
+  从第 1 帧起 `DIFF: ram`（我本次误用 /tmp/p4/original.json=masked 2000f 即中招）。
+  ROM 后端必须配未 masked golden；两者都要传 SABOTAGE_TAPE，否则停在标题页帧数对不上。
+  已写入 rust/README「别把两种 golden 拿反」。
+- rust/README：目录树重写为四维分组 + `cd implementations/rust` 等 P3 遗留命令路径
+  修正 + 新增「零 ROM ≠ 领域模型（compatibility / domain 双路径）」定位节
+  （sabotage-semantic 仍跑在 Apple II 机器模型上，不是领域模型；domain 侧=games/double-dragon-ii）。
