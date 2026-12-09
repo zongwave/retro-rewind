@@ -216,7 +216,9 @@ Rust（零 ROM 语义后端），先比 Original↔JS，再比 Rust↔JS，任�
 `$4207` 延时、`$4212` paddle 读取、`$423F` 按钮检查、`$5BB8`/`$5BE6` 加减分、
 `$5C12` 分数绘制、`$4624` 枪械精灵重绘，以及完整 Text 域
 `$718A` 文本指针、`$719A` 输出字符、`$7131` 十进制打印、`$7166` 字符串打印、
-`$6D8C` 标题页（清屏 + 标题/分数/最高分/说明页）。
+`$6D8C` 标题页（清屏 + 标题/分数/最高分/说明页），以及初始化与更新分发
+`$6C31` 枪座重绘、`$5CEC` 开局初始化、`$427A` 每帧更新分发（子例程经
+`run_to()` 回落到指令级实现）。
 命中入口时 `step()` 直接调用 Rust 函数，未命中的地址仍走
 `generated.rs` / 解释器，因此可以按族逐步扩大覆盖面而不改变帧边界契约。
 
@@ -232,7 +234,7 @@ Rust（零 ROM 语义后端），先比 Original↔JS，再比 Rust↔JS，任�
 - key/key_latched/trigger/spkr/spkr_toggles/paddle/button/video；
 - **逐条总线访问序列**（地址 + 读值/写值）。
 
-测试位于 `sabotage-semantic/src/routine_equiv_tests.rs`，覆盖 12 个例程、67 个 case
+测试位于 `sabotage-semantic/src/routine_equiv_tests.rs`，覆盖 15 个例程、74 个 case
 （含定向边界与随机状态），不依赖 ROM、Node 或 golden 文件，CI 每次运行真实分支。
 一旦某个例程的分支/总线访问与原指令流不一致，会在首个分歧点报出上下文。
 

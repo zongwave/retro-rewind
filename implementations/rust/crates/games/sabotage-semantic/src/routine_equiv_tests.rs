@@ -393,6 +393,7 @@ fn run_case(routine: &Routine, case: &Case, seed: u64) {
         steps += 1;
     }
 
+    assert_log_eq(&label, &sem_bus.log, &ref_bus.log);
     assert_cpu_eq(&label, &sem_cpu, &ref_cpu);
     assert_eq!(
         sem_bus.inner.accesses, ref_bus.inner.accesses,
@@ -422,7 +423,21 @@ fn run_case(routine: &Routine, case: &Case, seed: u64) {
         "{label}: buttons"
     );
     assert_eq!(sem_bus.inner.video, ref_bus.inner.video, "{label}: video");
-    assert_log_eq(&label, &sem_bus.log, &ref_bus.log);
+}
+
+fn hole_check_case() -> Case {
+    let mut case = Case::new("hole-check").patch(0x42BB, 0xFF);
+    let mut a = 0x34u8;
+    for row in 0..8u16 {
+        let page = 0x04 + row / 2;
+        let base = if row % 2 == 0 { 0x78 } else { 0xF8 };
+        for y in (0..8u16).rev() {
+            a ^= 0x65;
+            a = a.wrapping_add(0x92);
+            case = case.patch((page << 8) | (base + y), a);
+        }
+    }
+    case
 }
 
 fn routines() -> Vec<Routine> {
@@ -632,6 +647,25 @@ fn routines() -> Vec<Routine> {
                     .patch(0x77, 0x04)
                     .patch(0x78, 0x00),
             ],
+        },
+        Routine {
+            name: "do_updates",
+            entry: 0x427A,
+            cases: vec![
+                Case::new("no-hole-check").patch(0x42BB, 0x00),
+                hole_check_case(),
+                Case::random("random0"),
+            ],
+        },
+        Routine {
+            name: "draw_gun_base",
+            entry: 0x6C31,
+            cases: vec![Case::new("basic"), Case::random("random0")],
+        },
+        Routine {
+            name: "init_game",
+            entry: 0x5CEC,
+            cases: vec![Case::new("basic"), Case::random("random0")],
         },
         Routine {
             name: "print_title",

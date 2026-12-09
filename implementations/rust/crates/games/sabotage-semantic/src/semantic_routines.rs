@@ -11,6 +11,7 @@
 //! and have small, well-bounded spans.
 
 use crate::cpu_ext::{edge, fetch_const, read_const};
+use crate::generated;
 use apple2_machine::bus::Bus;
 use apple2_machine::cpu::Cpu;
 
@@ -33,6 +34,9 @@ pub fn dispatch<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
         0x7131 => print_dec16(c, bus),
         0x7166 => print_string(c, bus),
         0x6d8c => print_title(c, bus),
+        0x6c31 => draw_gun_base(c, bus),
+        0x5cec => init_game(c, bus),
+        0x427a => do_updates(c, bus),
         _ => return false,
     }
     true
@@ -1622,4 +1626,503 @@ fn print_title<B: Bus>(c: &mut Cpu, bus: &mut B) {
     call_print_string(c, bus);
 
     do_rts(c, bus, 0x60, 0xA2);
+}
+
+#[inline]
+fn sta_abs<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
+    let _ = fetch_const(c, bus, 0x8D);
+    abs_write(c, bus, base, c.a);
+    edge(c);
+}
+
+#[inline]
+fn sta_abs_x<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
+    let _ = fetch_const(c, bus, 0x9D);
+    let elo = fetch_const(c, bus, (base & 0xff) as u8);
+    let ehi = fetch_const(c, bus, (base >> 8) as u8);
+    let eb = ((ehi as u16) << 8) | elo as u16;
+    let ea = eb.wrapping_add(c.x as u16);
+    let _ = bus.read((eb & 0xff00) | (ea & 0x00ff));
+    bus.write(ea, c.a);
+    edge(c);
+}
+
+#[inline]
+fn lda_abs_x<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
+    let _ = fetch_const(c, bus, 0xBD);
+    let v = abs_x_read(c, bus, base);
+    c.a = v;
+    c.nz(v);
+    edge(c);
+}
+
+#[inline]
+fn dex<B: Bus>(c: &mut Cpu, bus: &mut B, dummy: u8) {
+    let _ = fetch_const(c, bus, 0xCA);
+    let _ = read_const(bus, c.pc, dummy);
+    c.x = c.x.wrapping_sub(1);
+    c.nz(c.x);
+    edge(c);
+}
+
+#[inline]
+fn dey<B: Bus>(c: &mut Cpu, bus: &mut B, dummy: u8) {
+    let _ = fetch_const(c, bus, 0x88);
+    let _ = read_const(bus, c.pc, dummy);
+    c.y = c.y.wrapping_sub(1);
+    c.nz(c.y);
+    edge(c);
+}
+
+#[inline]
+fn iny<B: Bus>(c: &mut Cpu, bus: &mut B, dummy: u8) {
+    let _ = fetch_const(c, bus, 0xC8);
+    let _ = read_const(bus, c.pc, dummy);
+    c.y = c.y.wrapping_add(1);
+    c.nz(c.y);
+    edge(c);
+}
+
+#[inline]
+fn cpx_imm<B: Bus>(c: &mut Cpu, bus: &mut B, v0: u8) {
+    let _ = fetch_const(c, bus, 0xE0);
+    let v = fetch_const(c, bus, v0);
+    c.cmp(c.x, v);
+    edge(c);
+}
+
+#[inline]
+fn cpy_imm<B: Bus>(c: &mut Cpu, bus: &mut B, v0: u8) {
+    let _ = fetch_const(c, bus, 0xC0);
+    let v = fetch_const(c, bus, v0);
+    c.cmp(c.y, v);
+    edge(c);
+}
+
+#[inline]
+fn jmp_abs<B: Bus>(c: &mut Cpu, bus: &mut B, target: u16) {
+    let _ = fetch_const(c, bus, 0x4C);
+    let lo = fetch_const(c, bus, (target & 0xff) as u8);
+    let hi = fetch_const(c, bus, (target >> 8) as u8);
+    c.pc = ((hi as u16) << 8) | lo as u16;
+    edge(c);
+}
+
+#[inline]
+fn sta_ind_y<B: Bus>(c: &mut Cpu, bus: &mut B, zp: u8) {
+    let _ = fetch_const(c, bus, 0x91);
+    ind_y_write(c, bus, zp, c.a);
+    edge(c);
+}
+
+#[inline]
+fn abs_inc<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
+    let elo = fetch_const(c, bus, (base & 0xff) as u8);
+    let ehi = fetch_const(c, bus, (base >> 8) as u8);
+    let ea = ((ehi as u16) << 8) | elo as u16;
+    let v0 = bus.read(ea);
+    bus.write(ea, v0);
+    let v = v0.wrapping_add(1);
+    c.nz(v);
+    bus.write(ea, v);
+}
+
+/// `$6C31-$6C5A`: XOR the static gun-base bitmap into HIRES rows $AE..$A9.
+fn draw_gun_base<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    ldx_imm(c, bus, 0xAE);
+    ldy_imm(c, bus, 0x12);
+    loop {
+        lda_abs_x(c, bus, 0x4D5E);
+        sta_zp(c, bus, 0x75);
+        lda_abs_x(c, bus, 0x4E1E);
+        sta_zp(c, bus, 0x74);
+
+        lda_imm(c, bus, 0xAA);
+        let _ = fetch_const(c, bus, 0x51);
+        let v = ind_y_read(c, bus, 0x74);
+        c.a ^= v;
+        c.nz(c.a);
+        edge(c);
+        sta_ind_y(c, bus, 0x74);
+
+        iny(c, bus, 0xA9);
+
+        lda_imm(c, bus, 0xD5);
+        let _ = fetch_const(c, bus, 0x51);
+        let v = ind_y_read(c, bus, 0x74);
+        c.a ^= v;
+        c.nz(c.a);
+        edge(c);
+        sta_ind_y(c, bus, 0x74);
+
+        iny(c, bus, 0xA9);
+
+        lda_imm(c, bus, 0x80);
+        let _ = fetch_const(c, bus, 0x51);
+        let v = ind_y_read(c, bus, 0x74);
+        c.a ^= v;
+        c.nz(c.a);
+        edge(c);
+        sta_ind_y(c, bus, 0x74);
+
+        dey(c, bus, 0x88);
+        dey(c, bus, 0xCA);
+        dex(c, bus, 0xE0);
+        cpx_imm(c, bus, 0xA9);
+
+        let _ = fetch_const(c, bus, 0xB0);
+        let _ = fetch_const(c, bus, 0xDB);
+        let taken = c.c;
+        if taken {
+            branch_taken(c, bus, 0xFFDB, 0x60);
+        }
+        edge(c);
+        if !taken {
+            break;
+        }
+    }
+    do_rts(c, bus, 0x60, 0x00);
+}
+
+#[inline]
+fn branch_rel<B: Bus>(
+    c: &mut Cpu,
+    bus: &mut B,
+    opcode: u8,
+    off: u8,
+    taken: bool,
+    dummy: u8,
+) -> bool {
+    let _ = fetch_const(c, bus, opcode);
+    let _ = fetch_const(c, bus, off);
+    if taken {
+        branch_taken(c, bus, (off as i8) as u16, dummy);
+    }
+    edge(c);
+    taken
+}
+
+/// `$5CEC-$5DE9`: clear the entity arrays and playfield, repaint the ground
+/// and score boxes, redraw the gun base, zero the score and tail-jump to
+/// DrawScore.
+fn init_game<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    ldx_imm(c, bus, 0x48);
+    lda_imm(c, bus, 0x00);
+    loop {
+        sta_abs_x(c, bus, 0x42F4);
+        dex(c, bus, 0xD0);
+        if !branch_rel(c, bus, 0xD0, 0xFA, !c.z, 0xA2) {
+            break;
+        }
+    }
+
+    ldx_imm(c, bus, 0x01);
+    loop {
+        for base in [
+            0x6B49u16, 0x6B4B, 0x6B4D, 0x6B4F, 0x6B51, 0x6B53, 0x6B55, 0x6B57,
+        ] {
+            sta_abs_x(c, bus, base);
+        }
+        dex(c, bus, 0x10);
+        if !branch_rel(c, bus, 0x10, 0xE5, !c.n, 0xA2) {
+            break;
+        }
+    }
+
+    ldx_imm(c, bus, 0x28);
+    lda_imm(c, bus, 0x00);
+    loop {
+        sta_abs_x(c, bus, 0x4344);
+        dex(c, bus, 0xD0);
+        if !branch_rel(c, bus, 0xD0, 0xFA, !c.z, 0xA2) {
+            break;
+        }
+    }
+
+    ldx_imm(c, bus, 0x0D);
+    loop {
+        lda_imm(c, bus, 0x00);
+        for base in [0x58A4u16, 0x58EA, 0x5896, 0x58DC, 0x586C, 0x5888] {
+            sta_abs_x(c, bus, base);
+        }
+        lda_imm(c, bus, 0x03);
+        for base in [0x587Au16, 0x58CE, 0x585E, 0x585E, 0x58B2, 0x58C0] {
+            sta_abs_x(c, bus, base);
+        }
+        dex(c, bus, 0x10);
+        if !branch_rel(c, bus, 0x10, 0xD5, !c.n, 0xA9) {
+            break;
+        }
+    }
+
+    lda_imm(c, bus, 0x34);
+    sta_abs(c, bus, 0x42EA);
+
+    lda_imm(c, bus, 0x00);
+    for base in [0x42E8u16, 0x5B28, 0x5B27, 0x6C5B] {
+        sta_abs(c, bus, base);
+    }
+
+    lda_imm(c, bus, 0x00);
+    ldx_imm(c, bus, 0x24);
+    loop {
+        sta_abs_x(c, bus, 0x43E5);
+        sta_abs_x(c, bus, 0x43BD);
+        dex(c, bus, 0xD0);
+        if !branch_rel(c, bus, 0xD0, 0xF7, !c.z, 0xA9) {
+            break;
+        }
+    }
+
+    lda_imm(c, bus, 0x04);
+    for base in [0x43F6u16, 0x43F7, 0x43F8, 0x43F9] {
+        sta_abs(c, bus, base);
+    }
+    lda_imm(c, bus, 0x03);
+    for base in [0x43F5u16, 0x43FA] {
+        sta_abs(c, bus, base);
+    }
+
+    lda_imm(c, bus, 0x20);
+    sta_zp(c, bus, 0x77);
+    lda_imm(c, bus, 0x00);
+    sta_zp(c, bus, 0x76);
+
+    ldx_imm(c, bus, 0x20);
+    let _ = fetch_const(c, bus, 0xA8);
+    let _ = read_const(bus, c.pc, 0x91);
+    c.y = c.a;
+    c.nz(c.y);
+    edge(c);
+
+    loop {
+        loop {
+            sta_ind_y(c, bus, 0x76);
+            iny(c, bus, 0xD0);
+            if !branch_rel(c, bus, 0xD0, 0xFB, !c.z, 0xE6) {
+                break;
+            }
+        }
+        let _ = fetch_const(c, bus, 0xE6);
+        zp_inc(c, bus, 0x77);
+        edge(c);
+        dex(c, bus, 0xD0);
+        if !branch_rel(c, bus, 0xD0, 0xF6, !c.z, 0xA2) {
+            break;
+        }
+    }
+
+    ldx_imm(c, bus, 0xBF);
+    loop {
+        lda_abs_x(c, bus, 0x4D5E);
+        sta_zp(c, bus, 0x77);
+        lda_abs_x(c, bus, 0x4E1E);
+        sta_zp(c, bus, 0x76);
+        ldy_imm(c, bus, 0x24);
+        loop {
+            lda_abs(c, bus, 0x5649);
+            sta_ind_y(c, bus, 0x76);
+            dey(c, bus, 0xAD);
+            lda_abs(c, bus, 0x564A);
+            sta_ind_y(c, bus, 0x76);
+            dey(c, bus, 0xD0);
+            if !branch_rel(c, bus, 0xD0, 0xF2, !c.z, 0xCA) {
+                break;
+            }
+        }
+        dex(c, bus, 0xE0);
+        cpx_imm(c, bus, 0xBE);
+        if !branch_rel(c, bus, 0xF0, 0xE1, c.z, 0xA2) {
+            break;
+        }
+    }
+
+    ldx_imm(c, bus, 0xBD);
+    loop {
+        lda_abs_x(c, bus, 0x4D5E);
+        sta_zp(c, bus, 0x77);
+        lda_abs_x(c, bus, 0x4E1E);
+        sta_zp(c, bus, 0x76);
+        ldy_imm(c, bus, 0x10);
+        lda_imm(c, bus, 0x7E);
+        sta_ind_y(c, bus, 0x76);
+        iny(c, bus, 0xA9);
+        lda_imm(c, bus, 0x7F);
+        loop {
+            sta_ind_y(c, bus, 0x76);
+            iny(c, bus, 0xC0);
+            cpy_imm(c, bus, 0x15);
+            if !branch_rel(c, bus, 0x90, 0xF9, !c.c, 0xA9) {
+                break;
+            }
+        }
+        lda_imm(c, bus, 0x3F);
+        sta_ind_y(c, bus, 0x76);
+        dex(c, bus, 0xE0);
+        cpx_imm(c, bus, 0xAF);
+        if !branch_rel(c, bus, 0xB0, 0xDD, c.c, 0x20) {
+            break;
+        }
+    }
+
+    jsr_push(c, bus, 0x31, 0x6C);
+    draw_gun_base(c, bus);
+
+    lda_imm(c, bus, 0x00);
+    sta_abs(c, bus, 0x42EB);
+    sta_abs(c, bus, 0x42EC);
+
+    jmp_abs(c, bus, 0x5BDC);
+    jsr_push(c, bus, 0x12, 0x5C);
+    do_draw_score(c, bus);
+    do_rts(c, bus, 0x60, 0x00);
+}
+
+/// Execute the generated/interpreter stream until `pc == target`. Used for
+/// nested calls whose callee is still instruction-level (the JS idiom layer
+/// calls its compiled subroutines the same way).
+fn run_to<B: Bus>(c: &mut Cpu, bus: &mut B, target: u16) {
+    while c.pc != target {
+        if dispatch(c, bus) {
+            continue;
+        }
+        if !generated::dispatch(c, bus) {
+            c.step(bus);
+        }
+    }
+}
+
+/// `$427A-$42BA`: per-frame update fan-out plus the copy-protection hole
+/// check every 256th frame.
+fn do_updates<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    jsr_push(c, bus, 0x8A, 0x62);
+    run_to(c, bus, 0x427D);
+
+    jsr_push(c, bus, 0x3F, 0x42);
+    run_to(c, bus, 0x4280);
+
+    jsr_push(c, bus, 0x5C, 0x6C);
+    run_to(c, bus, 0x4283);
+
+    jsr_push(c, bus, 0xEE, 0x52);
+    run_to(c, bus, 0x4286);
+
+    let _ = fetch_const(c, bus, 0xEE);
+    abs_inc(c, bus, 0x42BB);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xD0);
+    let _ = fetch_const(c, bus, 0x2F);
+    let taken = !c.z;
+    if taken {
+        branch_taken(c, bus, 0x002F, 0xA9);
+    }
+    edge(c);
+    if taken {
+        do_rts(c, bus, 0x60, 0x00);
+        return;
+    }
+
+    lda_imm(c, bus, 0x04);
+    sta_zp(c, bus, 0x01);
+    lda_imm(c, bus, 0x78);
+    sta_zp(c, bus, 0x00);
+    ldx_imm(c, bus, 0x08);
+    lda_imm(c, bus, 0x34);
+
+    'outer: loop {
+        ldy_imm(c, bus, 0x07);
+        loop {
+            let _ = fetch_const(c, bus, 0x49);
+            let v = fetch_const(c, bus, 0x65);
+            c.a ^= v;
+            c.nz(c.a);
+            edge(c);
+
+            let _ = fetch_const(c, bus, 0x18);
+            let _ = read_const(bus, c.pc, 0x69);
+            c.c = false;
+            edge(c);
+
+            let _ = fetch_const(c, bus, 0x69);
+            let v = fetch_const(c, bus, 0x92);
+            c.adc(v);
+            edge(c);
+
+            let _ = fetch_const(c, bus, 0xD1);
+            let v = ind_y_read(c, bus, 0x00);
+            c.cmp(c.a, v);
+            edge(c);
+
+            let _ = fetch_const(c, bus, 0xF0);
+            let _ = fetch_const(c, bus, 0x03);
+            let taken = c.z;
+            if taken {
+                branch_taken(c, bus, 0x0003, 0x20);
+            }
+            edge(c);
+            if !taken {
+                jsr_push(c, bus, 0x66, 0x42);
+                return;
+            }
+
+            dey(c, bus, 0x10);
+            if branch_rel(c, bus, 0x10, 0xF1, !c.n, 0xCA) {
+                continue;
+            }
+
+            dex(c, bus, 0xF0);
+            if branch_rel(c, bus, 0xF0, 0x0F, c.z, 0x48) {
+                do_rts(c, bus, 0x60, 0x00);
+                return;
+            }
+
+            let _ = fetch_const(c, bus, 0x48);
+            let _ = read_const(bus, c.pc, 0xA5);
+            c.push(bus, c.a);
+            edge(c);
+
+            let _ = fetch_const(c, bus, 0xA5);
+            let v = zp_read(c, bus, 0x00);
+            c.a = v;
+            c.nz(v);
+            edge(c);
+
+            let _ = fetch_const(c, bus, 0x18);
+            let _ = read_const(bus, c.pc, 0x69);
+            c.c = false;
+            edge(c);
+
+            let _ = fetch_const(c, bus, 0x69);
+            let v = fetch_const(c, bus, 0x80);
+            c.adc(v);
+            edge(c);
+
+            let _ = fetch_const(c, bus, 0x85);
+            zp_write(c, bus, 0x00, c.a);
+            edge(c);
+
+            let _ = fetch_const(c, bus, 0x68);
+            let _ = read_const(bus, c.pc, 0x90);
+            let _ = bus.read(0x100 | c.sp as u16);
+            c.a = c.pull(bus);
+            c.nz(c.a);
+            edge(c);
+
+            if branch_rel(c, bus, 0x90, 0xE1, !c.c, 0xE6) {
+                continue 'outer;
+            }
+
+            let _ = fetch_const(c, bus, 0xE6);
+            zp_inc(c, bus, 0x01);
+            edge(c);
+
+            if branch_rel(c, bus, 0xB0, 0xDD, c.c, 0x60) {
+                continue 'outer;
+            }
+
+            do_rts(c, bus, 0x60, 0x00);
+            return;
+        }
+    }
 }
