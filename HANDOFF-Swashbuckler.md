@@ -149,3 +149,23 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
   index.html keydown 把单字符键透传 `world.input.key`(大写);_smoke.js boot 态自动按 `N`(确定性)。
 - 键位口径:盘 instructions 片段只有 D/A/S/L/M;高刺 I/背刺 J 为原型推断(已注释)。
 - 验收:`_smoke.js` PASS hash=1fcead84 未漂移;boot/instr 帧 headless 出图目测通过。
+
+## 10. P6 Thrust/Parry/Block + OGRE(推断落地批,2026-12-09 深夜)✔
+- 证据分级:全部为**推断**——来源=§A abandonware 评论(Thrust/Parry/Block 可格挡、钉头大棒巨人 ogre);
+  盘明文无对应文本。代码注释与本节均按仓库纪律标注。
+- 机制(实现口径,可调参数都集中在标注处):
+  - 中位人形(PIRATE/SAMARI/OGRE)接近 ≤26px 停步起手 36 帧(渲染闪白预警),到点突刺,
+    玩家仍在 30px 内=game over(struck);玩家脱离则收势重来。低/高位兽类维持触身=失命。
+  - 水平刺(L/J)命中起手中敌人⇒格挡:攻方硬直 110 帧+震退 12px,不得分;硬直期补刺可无伤击杀。
+  - OGRE:mid 位,500 分,hp=3(三刺),wave>=3 才入池;精灵为推断剪影(右侧钉头棒)。
+  - 修复真 bug:boot/instr 分支原直接读 world.anyPress,被 frameInput 提前消费⇒鼠标点击无效;
+    改读 inp.anyEdge。_flowsim 的 click=N 断言暴露。
+- 验收:
+  - `_smoke.js` PASS score=100 kills=1 **hash=1fcead84 未漂移**(bot 首杀/死亡帧未变⇒冻结帧同像)。
+  - 新增 `_tests/_flowsim.js`(浏览器路径流程验收):boot N/I/click 三入口、title→playing、
+    起手→突刺致终、格挡(硬直+震退+0分)→硬直期补杀、OGRE hp3+wave 闸、over→(I)restart。全绿。
+  - `_browsim.js` 更新为打字机推进后断言 on-pixels>0(2504px)。
+  - 目测:p6_scene 亮帧预警闪白/硬直变暗/OGRE 剪影正确。
+- 口径变更(测试harness,非引擎规则):botKey mid 判定简化为 <30px 前L后J+追击硬直敌;
+  _smoke 移除旧"同键抑制"(引擎 stab 本就有边沿锁存,旧抑制会永久吞重复刺,与新机制必冲突)。
+- 冒烟基线 hash 备注:P6 后仍 1fcead84;若未来玩法定稿改动对局,按纪律重录基线并在提交信息注明。

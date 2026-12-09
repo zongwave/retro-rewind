@@ -104,6 +104,21 @@ const SPRITES = {
     '#...#...#',
     '.........',
   ],
+  // OGRE(推断剪影):右侧高举钉头棒
+  ogre: [
+    '.....###',
+    '.....#.#',
+    '..#..###',
+    '.###....',
+    '#####.#.',
+    '#.###.#.',
+    '..###.#.',
+    '..#.#...',
+    '..#.#...',
+    '.##.##..',
+    '.#...#..',
+    '##...##.',
+  ],
 };
 function normalize(def) {
   const rows = def.map(r => r.replace(/ /g, '.'));
@@ -159,7 +174,7 @@ function restart(world) {
   world.enemies = [];
   world.hitLog = [];
   world.player = { x: 140, y: 150, face: 1, moving: 0, cooldown: 0, anim: 0, swing: 0 };
-  world.input = { left: false, right: false, turn: false, stabI: false, stabJ: false, stabL: false, stabM: false };
+  world.input = { left: false, right: false, turn: false, stabI: false, stabJ: false, stabL: false, stabM: false, key: '' };
   world.lastInput = {};
 }
 const ENEMY_TYPES = [
@@ -168,11 +183,14 @@ const ENEMY_TYPES = [
   { name: 'DOG',     band: 'low',  score: 100, sprite: 'dog' },
   { name: 'SNAKE',   band: 'low',  score: 100, sprite: 'snake' },
   { name: 'SPIDER',  band: 'high', score: 300, sprite: 'spider' },
+  // OGRE(推断):钉头大棒巨人,仅证据=abandonware 评论(§A);盘明文无此文本。hp=3, wave>=3 才出场。
+  { name: 'OGRE',    band: 'mid',  score: 500, sprite: 'ogre', hp: 3, minWave: 3 },
 ];
 const BAND_Y = { low: 168, mid: 146, high: 120 };
 
 function spawnEnemy(world) {
-  const type = ENEMY_TYPES[Math.floor(world.rng() * ENEMY_TYPES.length)];
+  const pool = ENEMY_TYPES.filter(t => !t.minWave || world.wave >= t.minWave);
+  const type = pool[Math.floor(world.rng() * pool.length)];
   const fromLeft = world.rng() < 0.5;
   const speed = 0.5 + world.rng() * (1 + world.wave * 0.15);
   world.enemies.push({
@@ -181,7 +199,9 @@ function spawnEnemy(world) {
     y: BAND_Y[type.band],
     face: fromLeft ? 1 : -1,
     speed,
-    hp: 1,
+    hp: type.hp || 1,
+    windup: 0,                    // 起手动画倒计时(推断 Parry 窗口)
+    stun: 0,                      // 被格挡后的硬直
   });
 }
 
@@ -225,8 +245,8 @@ function tick(world) {
    * 不含任何 RNG/物理 ⇒ 不影响烟测对局哈希。 */
   if (world.state === 'boot' || world.state === 'instr') {
     world.bootChar++;
-    const key = world.input.key || (world.anyPress ? 'N' : '');
-    world.anyPress = false;
+    // anyEdge 由 frameInput 归并(含 anyPress 一次性旗标与映射键边沿);此前直接读 anyPress 会被 frameInput 提前消费掉
+    const key = world.input.key || (inp.anyEdge ? 'N' : '');
     if (world.state === 'boot') {
       if (key === 'N') { world.state = 'title'; world.bootChar = 0; }
       else if (key === 'I') { world.state = 'instr'; world.bootChar = 0; }
@@ -269,8 +289,15 @@ function tick(world) {
         if (e.hp <= 0) continue;
         if (e.type.band !== band) continue;
         const dx = Math.abs(e.x - tipX), dy = Math.abs(e.y - tipY);
-        const hit = rel !== 0 ? (dx < 14 && dy < 12) : (dx < 12 && dy < 12);
-        if (hit) { e.hp = 0; applyKill(world, e); killedHere++; }
+      const hit = rel !== 0 ? (dx < 14 && dy < 12) : (dx < 12 && dy < 12);
+        if (!hit) continue;
+        if (e.windup > 0) {            // 格挡命中(推断口径):不杀伤,攻方硬直+震退
+          e.windup = 0; e.stun = 110;
+          e.x += e.x < p.x ? -12 : 12;
+          continue;
+        }
+        e.hp -= 1;                     // 多 hp 敌人(OGRE=3,推断)需多刺
+          if (e.hp <= 0) { applyKill(world, e); killedHere++; }
       }
       world.hitLog.push({ f: world.frame, k, killed: killedHere });
     }
@@ -284,6 +311,30 @@ function tick(world) {
   }
   for (const e of world.enemies) {
     if (e.hp <= 0) continue;
+    /* Thrust/Parry/Block(推断,来源=abandonware 评论§A;盘明文无此文本):
+     * 中位人形(PIRATE/SAMARI/OGRE)进入 ~26px 即停步起手 36 帧(闪白预警),
+     * 到点突刺:若玩家仍在 30px 内 = game over(与触身同口径)。
+     * 玩家水平刺(L/J)打中起手中的敌人 ⇒ 格挡:攻方硬直 110 帧并被震退,失去抵抗力(不得分)。
+     * 低/高位兽类维持「触身=失命」原口径。 */
+    if (e.stun > 0) { e.stun--; continue; }
+    const dxp = world.player.x - e.x;
+    if (e.type.band === 'mid' && e.windup > 0) {
+      if (Math.abs(dxp) <= 30) {
+        e.windup--;
+        if (e.windup === 0) {
+          world.state = 'over';
+          if (world.score > world.best) { world.best = world.score; writeBest(world.best); }
+          world.hitLog.push({ f: world.frame, struck: true, score: world.score });
+          return;
+        }
+          continue;
+        }
+      e.windup = 0; // 玩家脱离则收势重来
+    }
+    if (e.type.band === 'mid' && Math.abs(dxp) <= 26 && e.windup === 0 && world.player.swing <= 0) {
+      e.windup = 36;
+      continue;
+    }
     e.x += e.face * e.speed;
     if (e.type.name === 'SNAKE') e.y = BAND_Y.low + Math.sin(world.frame * 0.2 + e.x) * 6;
     if (e.type.name === 'SPIDER') e.y = BAND_Y.high + Math.sin(world.frame * 0.3 + e.x) * 10;
@@ -382,11 +433,11 @@ function setPx(buf, x, y, c) {
   const o = (y * W + x) * 4;
   buf[o] = c[0]; buf[o + 1] = c[1]; buf[o + 2] = c[2]; buf[o + 3] = 255;
 }
-function drawSprite(buf, def, x, y, face) {
+function drawSprite(buf, def, x, y, face, color) {
   const d = normalize(def);
   const grid = face < 0 ? mirror(d.grid) : d.grid;
   for (let yy = 0; yy < d.h; yy++) for (let xx = 0; xx < d.w; xx++) {
-    if (grid[yy][xx]) setPx(buf, Math.round(x + xx), Math.round(y + yy), GREEN_ON);
+    if (grid[yy][xx]) setPx(buf, Math.round(x + xx), Math.round(y + yy), color || GREEN_ON);
   }
 }
 /* P4: 标题页派生资产（gen/assets.gen.js，构建期由 workshop/tools/gen_assets.js
@@ -446,6 +497,7 @@ function render(world, buf) {
     drawText(buf, "SO EN GARDE... AND GOOD LUCK...", 36, 96, GREEN_DIM);
     drawText(buf, 'A/D MOVE  S TURN', 76, 120, GREEN_DIM);
     drawText(buf, 'L THRUST  M LOW  I HIGH  J BACK', 60, 128, GREEN_DIM);
+    drawText(buf, 'STAB A WINDING-UP FOE TO PARRY', 64, 136, GREEN_DIM);
     drawText(buf, 'PRESS ANY STAB TO START', 68, 148, GREEN_ON);
     return;
   }
@@ -457,8 +509,10 @@ function render(world, buf) {
   for (const e of world.enemies) {
     if (e.hp <= 0) continue;
     const sp = e.type.sprite;
-    const look = (sp === 'dog') ? '.#..#...' : null;
-    drawSprite(buf, SPRITES[sp], e.x - (SPRITES[sp][0].length / 2), e.y, e.face);
+    let col = GREEN_ON;
+    if (e.windup > 0) col = ((world.frame >> 2) % 2 === 0) ? WHITE : GREEN_DIM; // 起手预警闪烁
+    else if (e.stun > 0) col = GREEN_DIM;                                        // 格挡后硬直
+    drawSprite(buf, SPRITES[sp], e.x - (SPRITES[sp][0].length / 2), e.y, e.face, col);
   }
   // player
   const look = p.swing > 0 ? 'lunge' : 'idle';
@@ -473,6 +527,7 @@ function render(world, buf) {
   }
   return buf;
 }
+const WHITE = [255, 255, 255];
 const GREEN_ON = [120, 255, 120];
 const GREEN_DIM = [40, 90, 40];
 
@@ -521,8 +576,8 @@ function botKey(world) {
     }
     // mid: 按朝向判断 L/J
     const ahead = e.x - p.x;
-    if (Math.abs(ahead) < 30 && Math.sign(ahead) === p.face) return 'L';
-    if (Math.abs(ahead) < 20) return p.face < 0 ? 'L' : 'J';
+    if ((e.windup > 0 || e.stun > 0) && Math.abs(ahead) > 26 && Math.abs(ahead) < 60) return ahead > 0 ? 'D' : 'A';
+    if (Math.abs(ahead) < 30) return Math.sign(ahead) === p.face ? 'L' : 'J';
   }
   return '';
 }

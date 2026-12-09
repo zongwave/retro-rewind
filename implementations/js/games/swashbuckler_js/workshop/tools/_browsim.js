@@ -10,6 +10,8 @@ const Swash = global.Swash;
 if (!Swash) { console.log('FAIL: window.Swash missing'); process.exit(1); }
 const w = Swash.makeWorld(1);
 w.best = 0;
+for (let i = 0; i < 240; i++) Swash.tick(w); // 打字机推进到文本可见
+w.state = 'boot'; w.bootChar = 999;          // 全量揭示后再渲一帧
 const buf = new Uint8ClampedArray(Swash.W * Swash.H * 4);
 Swash.render(w, buf);
 let on = 0, i = 0;

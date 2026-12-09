@@ -14,8 +14,8 @@ function run(frames, seed) {
     if (f === 10 && w.state === 'title') { w.state = 'playing'; keys[f] = 'T'; prevKey = ''; continue; }
     if (w.state !== 'playing') { keys[f] = ''; prevKey = ''; continue; }
     const k = Swash.botKey(w);
-    keys[f] = k !== prevKey ? k : '';
-    prevKey = k === 'L' || k === 'M' || k === 'I' || k === 'J' ? k : prevKey;
+    keys[f] = k; // 刺键一次性由引擎边沿锁存保证,长按安全
+    prevKey = k;
   }
   const buf = new Uint8ClampedArray(280 * 192 * 4);
   Swash.render(w, buf);
