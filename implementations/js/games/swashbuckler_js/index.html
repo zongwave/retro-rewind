@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>Swashbuckler — gameplay reconstruction</title>
+<style>
+  html, body { margin: 0; background: #000; height: 100%; overflow: hidden;
+    font-family: 'Courier New', monospace; color: #78ff78; }
+  #wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; }
+  canvas { image-rendering: pixelated; image-rendering: crisp-edges; border: 2px solid #2a5a2a;
+    box-shadow: 0 0 40px #0a3a0a inset; background: #000; }
+  #hint { margin-top: 10px; color: #5fbf5f; font-size: 14px; letter-spacing: 1px; }
+  kbd { border: 1px solid #3a8a3a; background: #0a2a0a; padding: 1px 5px; border-radius: 3px; }
+</style>
+<div id="wrap">
+  <canvas id="screen" width="840" height="576" tabindex="0"></canvas>
+  <div id="hint"><kbd>A</kbd>/<kbd>D</kbd> 移动 · <kbd>S</kbd> 转身 · <kbd>L</kbd> 平刺 · <kbd>M</kbd> 下刺 · <kbd>I</kbd> 高刺 · <kbd>J</kbd> 背手 · 刺中途被碰即败 · 标题页任一键/点击开局</div>
+  <div id="status" style="margin-top:6px;color:#3a8a3a;font-size:12px;"></div>
+</div>
+<script src="js/game.js"></script>
+<script>
+(function () {
+  const SCALE = 3;
+  const canvas = document.getElementById('screen');
+  const ctx = canvas.getContext('2d');
+  const buf = new ImageData(280, 192);
+  const world = Swash.makeWorld(1);
+  world.best = Swash.readBest ? Swash.readBest() : 0;
+
+  // —— 输入 (edge 语义由 game.tick 内处理) ——
+  const MAP = { KeyA: 'left', KeyD: 'right', KeyS: 'turn', KeyI: 'stabI', KeyJ: 'stabJ', KeyL: 'stabL', KeyM: 'stabM' };
+  const held = {};
+  const statusEl = document.getElementById('status');
+  // P1: 任一键/点击 = 一次性 anyPress 边沿(标题页开局); 映射键照常进 held
+  window.addEventListener('keydown', function (e) {
+    world.anyPress = true;
+    if (MAP[e.code]) { held[e.code] = true; e.preventDefault(); }
+  });
+  canvas.addEventListener('mousedown', function () { world.anyPress = true; canvas.focus(); });
+  canvas.focus(); if (window.focus) window.focus();
+  window.addEventListener('keyup', function (e) {
+    if (MAP[e.code]) { held[e.code] = false; e.preventDefault(); }
+  });
+  function syncInput() {
+    world.input = { left: !!held.KeyA, right: !!held.KeyD, turn: !!held.KeyS,
+      stabI: !!held.KeyI, stabJ: !!held.KeyJ, stabL: !!held.KeyL, stabM: !!held.KeyM };
+  }
+  function render() {
+    Swash.render(world, buf.data);
+    ctx.putImageData(buf, 0, 0);
+    if (statusEl) statusEl.textContent = 'frame=' + world.frame + ' · state=' + world.state + ' · focus=' + (document.hasFocus ? document.hasFocus() : '?');
+  }
+  // —— 主循环: 固定步长, 浏览器 60Hz 兜底 ——
+  let last = performance.now(), acc = 0;
+  const STEP = 1000 / 60;
+  function loop(now) {
+    requestAnimationFrame(loop);
+    acc += now - last; last = now;
+    if (acc > 250) acc = 250;      // 防卡顿螺旋
+    while (acc >= STEP) { syncInput(); Swash.tick(world); acc -= STEP; }
+    render();
+  }
+  // 首次 render 深拷贝 best(避免读 localStorage 抛错时崩溃)
+  render();
+  requestAnimationFrame(loop);
+})();
+</script>

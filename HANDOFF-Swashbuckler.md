@@ -1,0 +1,126 @@
+# HANDOFF — Swashbuckler（Apple II）「跑起来」交接
+> 写给接手的 agent（或人）。目标：把 Swashbuckler 玩起来 + 尽可能恢复原盘 HGR 美术。
+> 本文件与根目录 `HANDOFF.md`（双截龙 II 主干）无关，勿混淆；DD2 的 HANDOFF 是主线项目，本基线是独立支线。
+> 语言：中文（与仓库一致）。环境：Windows PowerShell；本地仓库在 `C:\Zong\Code\retro-rewind`。
+
+## 0. 任务一句话
+Swashbuckler 是 Apple II（1981 前后）剑斗游戏，唯一镜像是一张半破损盘。
+仓库定位（见 `implementations/js/games/swashbuckler_js/README.md` 与 `docs/ANALYSIS.md`）：
+**无法也无需字节级复刻**（无 boot、目录损坏、无 golden oracle），正路是**玩法级重制（route b）**：
+玩法规格已在手 → 手写 JS 引擎 + 构建期从盘上抽 HGR 美术；运行时零 ROM。
+当前进度：**可玩原型已跑通**（有本地服务可开玩），HGR 美术解码进行中（已能在 t07_8 单独窗口看出轮廓，但页边界未全部对齐）。
+
+## 1. 现状（接手时的实测结论）
+- ✅ **可玩原型已跑**：`implementations/js/games/swashbuckler_js/index.html` + `js/game.js`
+  - 键位：`A`/`D` 移动、`S` 转身、`L` 平刺、`M` 下刺、`I` 高刺、`J` 背手（来自 `docs/strings.txt` 说明页十字图与“刺同高/刺下方”指令）
+  - 敌人 5 类：PIRATES / SAMARIS / DOGS / SNAKES / SPIDERS；HUD：`YOUR SCORE` / `HIGH SCORE TO DATE`（字符串取自盘上 0x33d8/0x33e8）
+  - 双端：浏览器（`window.Swash` 注入 + `requestAnimationFrame`）+ Node `--headless` 确定性自检
+  - 冒烟：`node _tests/_smoke.js` → **PASS**（bot 真实击杀、重放 hash 一致）
+- ✅ **浏览器交互已知问题（2026-12-09 本会话已修，见 §4 P1 完成记录）**：`http://127.0.0.1:8124/` 能出 title 画面但**键盘/鼠标无反应**。根因大概率=焦点/输入语义：
+  - title 只认刺击键/`S` 开局，`A/D/Space/回车` 不响应；
+  - `S` 转身是“按住连翻”不是边沿（`world.input.turn` 被当成持续按）；
+  - 无鼠标支持、无 `window.focus()`。
+- 🔬 **HGR 美术解码进行中（下一步重点，见 §4 P2–P4）**：
+  - 用户（人类“眼睛 oracle”）已确认：`workshop/gallery_dsk_straight/t07_8.png` **最接近完整图像**（已有轮廓，但底部/局部还有黑白错位），其它窗口几乎不可辨。
+  - 结论：`.dsk` + **straight（文件顺序）** + `hires_index` 映射 + **2 轨窗口对齐**只对 t7-8 有效 ⇒ **真正的 8KB HGR 页不按每 2 轨对齐**，页起点在任意扇区偏移。
+
+## 2. 磁盘取证关键结论（别再重推，已实测）
+- **两个镜像，`.dsk` 才是正主**：
+  - `workshop/Swashbuckler (19xx)(-).zip`（42,200 B，planetemu 源）内含 `Swashbuckler (19xx)(-).dsk`（143,360 B，md5 `6F44D0AB68EBCC8C72B8082E15DBA419`）——开头是 6502 代码（`A5 27 C9 09...6C 3E 00`），**干净、可用**。
+  - `workshop/Swashbuckler.po`（从远程 `10.9.11.30:/tmp/swash/` 拉的，md5 `011F6553...`）是“nibble→PO 半破转储”，与 `.dsk` 字节差异 ~55%；用它解出的图全是噪声，**弃用**（历史参考留档）。
+- **`d5 aa` 不是磁盘标记，是 HGR 灰度抖动纹理**：全盘 `d5 aa` 高度集中在 T05–08/T19–22；`d5 96 0 个`、`de aa eb 0 个` ⇒ 无标准 DOS 扇区前/尾。按 7 位像素读，`d5`=`1101010`、`aa`=`1010101` = 斜条灰度填充。别再用“nibble 残留”解释它。
+- **HGR 映射已验证正确**（与 `implementations/rust/crates/machine/apple2-machine/src/video.rs` 同式，Sabotage 对拍过）：
+  `hires_base(y) = 0x2000 + (y&7)*0x400 + ((y>>3)&7)*0x80 + (y>>6)*0x28`（页内偏移 `-0x2000`）；每字节 7 位，bit6=最左像素。
+- T04/S02 全盘唯一近随机扇（熵 7.99）用途未知（可能校验表）；T13/T25 轨道逐字节相同（重复/保护痕迹）。
+
+## 3. 现有文件与命令（接手先跑一遍）
+```
+# 冒烟（原型引擎确定性自检）
+node implementations/js/games/swashbuckler_js/_tests/_smoke.js
+# headless 演示（bot 对局 + 帧画面 ASCII）
+node implementations/js/games/swashbuckler_js/js/game.js --headless 800 7
+# 本地静态服务（当前仓库不含服务器常驻；用这个启动）
+node implementations/js/games/swashbuckler_js/workshop/tools/serve_static.js   # → http://127.0.0.1:8124/
+```
+文件地图：
+```
+implementations/js/games/swashbuckler_js/
+  index.html                      # 可玩前端（canvas 280x192×3, 磷光绿）
+  js/game.js                      # 引擎/渲染/headless（零 ROM，双端导出）
+  _tests/_smoke.js                # 确定性冒烟（PASS）
+  docs/{ANALYSIS.md,sector_map.txt,strings.txt}   # 取证报告（唯一权威证据）
+  workshop/
+    Swashbuckler (19xx)(-).zip    # 原始 zip（gitignore）
+    _unzip_probe/… .dsk           # 正主镜像（gitignore）
+    Swashbuckler.po               # 半破 .po（gitignore，弃用参考）
+    gallery_dsk_straight/         # 34 窗口 straight PNG；t07_8 最接近完整图
+    gallery_best/ gallery_dsk/ gallery/   # 历史尝试（噪声，可删）
+    tools/                        # 全部解码探针/hgr 工具（见下）
+```
+`workshop/.gitignore` 已把 `*.po/*.dsk/*.nib/*.zip` 与全部 `gallery*`、`_unzip_probe/` 拉黑 ⇒ 原始镜像/解码产物**永不入库**（版权卫生，仓库铁律）。**别 `git add` 这些。**
+
+tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用/删）：
+- `hgr_decode.js`（直/dos 两种顺序整页 PNG）、`hgr_best.js`、`hgr_fit.js`、`hgr_fit2.js`（按平滑度选最优顺序）、`hgr_dsk_gallery.js`（straight 全窗口）
+- `ascii_preview.js`、`crop.js`、`page.js`、`rows.js`（40B/行直读——曾在 T34 看出桅杆帆船轮廓）、`probe.js`（字节统计）、`scan_nibble.js`（d5aa 分布）
+- `serve_static.js`（零依赖静态服务）、`dbg.js`、`_browsim.js`、`_pagesim.js`（浏览器/页面级模拟，用于无多模态时自检）
+
+## 4. 下一步（按优先级，给接手 agent 的任务书）
+- ✅ **P1 修浏览器交互（2026-12-09 完成：turn/开局边沿化＋anyPress 一次性旗标＋canvas tabindex/focus/点击开局＋状态行；_pagesim.js 补桩；smoke hash=1fcead84 未漂移）**：`game.js` 里 `S` 转身改为边沿触发（参照现有刺击的 edge/latch 口径，DD2 R-PAD-1 同思路）；`index.html`：
+  - title 开局条件放宽为“任一键/鼠标点击”（`world.input.anyKey` 边沿）；
+  - `window.focus()`、canvas `tabindex=0`、点击聚焦；底部加一行状态（frame/焦点 ok）便于用户反馈。
+  验收：`node _tests/_smoke.js` 仍 PASS + 浏览器点一下/按 A 能开局。
+- ✅ **P2 已完成（2026-12-09 本会话）**：`tools/hgr_slide.js`（256B 步进滑 8KB 窗，526 窗口评分）已入库，
+  产出 `gallery_dsk_slide/`（gitignore）。**肉眼复核（接手会话可看图）**：参照扇区 112（t07_8）评分排
+  **第 3**（#1/#2 是 pct<4% 的文字形态假阳性）；111/113 紧随其后且画面整体错位 ⇒ **页起点=112（T7/S0）
+  正确**；上半乱纹不是页起点错位，而是**页内块级置换/彩色双页交织**问题（真品是彩色 HGR，单页 8KB
+  灰度解码天然不完整，见 §A 截图 oracle）。`tools/hgr_fix.js` 槽级爬山（池±48，目标=边密度）在
+  seed 处即收敛（edges=25932）⇒ 单调平滑度目标不足以定序，换 P2.5。
+- **P2.5（新·当前最优路线）截图已知明文反推**：abandonware 截图 gif1 与扇区 112 页同物（标题页）＝
+  **像素级 ground truth**。流程：gif → 280×192 彩色 HGR（System.Drawing 解 GIF 已验证，562×386≈2×HGR，
+  PNG 已出到 TEMP）→ 按彩色 HGR 位规则（bit7：00 黑/01 紫/10 绿/11 白）反解 p1/p2 两页内存 → 切 256B
+  块与 `.do` 全部 560 扇最近邻匹配 → **直接读出页内 32 槽真实排列＋第二（颜色）页位置**。主盘与 `[b]`
+  在扇区 104–143 逐字节全等 ⇒ 该窗无坏扇分歧可用也无碍——反推不依赖坏扇修复。
+- **§A 溯源结案（2026-12-09，ANALYSIS §3 五条待办可销）**：myabandonware `swashbuckler-7n4` 的
+  “Game file English 111KB”＝已下载 `workshop/Swashbuckler_Apple-II_EN.zip`，内含三子档：
+  ①`(1982)(Datamost).do` md5=6F44D0AB…（与现行镜像 diff=0）；②`[b].dsk` md5=97E8EC9A…（对主盘
+  diff=16171B ⇒ 第二读渠道，跨全盘的坏扇补洞/交叉校验素材）；③`[m instructions Sledge Hammer].do`
+  md5=**011F6553…＝被弃用的“半破 PO”**（§2 勘正：它不是坏盘，是 Sledge Hammer 破解＋说明版，55%
+  差异来自破解改码与说明段）。出版：Datamost 1981/82，别名 Les Flibustiers；评论补充玩法＝
+  **Thrust/Parry/Block（可架挡）**＋**新敌人：持钉头大棒的巨人 ogre**，固定屏/翻屏。两枚 GIF 截图
+  （标题页＝扇112 页同物；实机页＝三横带：索具/决斗线/透视甲板+“00000”分数+尸体）在 `_unzip_en/`。
+- **P2 用扇区级滑动窗口找全 HGR 页（核心）**：写 `hgr_slide.js`——以 256B 步长在 `.dsk` 上滑 8192B 窗口（straight 顺序），`hires_index` 渲染，按“平滑度/边密度”排序，输出前 ~16 候选 PNG（含参照窗口 112 = 即 t07_8）到 `gallery_dsk_slide/`，**交用户肉眼挑出完整页**。已知参照必须排进榜单验证评分有效。
+- **P3 校正单页残留**：若某页“有轮廓但底部错位”，考虑：(a) 该页实际跨 3 轨/起点偏移；(b) 页内个别 256B 扇区属于其它位置（局部置换，用行内平滑度判定）；(c) 若纵向条纹像“黑白交错”，试 **display-order（每 40B 一行连续扫描线）** 渲染假设对比（`rows.js` 曾在 T34 读出船形）。哪个假设让 t07_8 更“正”就用哪个。
+- **P4 把真实美术接进游戏**：用户挑中的整页 → 裁剪角色/船/背景 → 替换 `js/game.js` 里手绘的像素精灵；或至少背景/标题用真实帧。素材落地后更新 `README.md` 状态。
+- **P5（可选）** 继续玩法完型：敌人出场节奏/难度曲线、GAME OVER 结算、更多波次；遵循仓库纪律=规则须有证据或明确标“推断”。
+
+## 5. 纪律与验证口径（仓库铁律，新 agent 必须守）
+1. **运行时零 ROM**：页面只跑重写 JS，绝不加载/执行原盘字节；美术/数据只能在**构建期**从 `.dsk` 抽出成表随源码入库（注成品，不注原字节）。
+2. 原始镜像 & 解码中间产物 gitignore，勿入库、勿 `git add`。
+3. **有证据才下结论**：机制/数值若来自推理，注释或文档里标“推断”；铁证来源 = `docs/ANALYSIS.md` + `strings.txt` 明文串。
+4. 可玩原型至少有确定性自检（`--headless` + `_smoke.js`），改动后重放 hash 不应漂移（当前 seed=7 基线 hash 见 smoke PASS 输出）。
+5. 与主线（双截龙 II `HANDOFF.md`）**互不干扰**：不 stage/不动 DD2 的 golden、sabotage 线。提交前 `git status` 核对新增都应在 `swashbuckler_js/` 下且镜像类被 ignore。
+6. 验收“跑起来”的最低线：本地能打开 `index.html`（起 serve_static）+ 键盘能开局、能击杀、能 GAME OVER 重开。
+
+## 6. 交接给下一棒之前，请先做
+- 跑 §3 全部三条命令，确认现状与本文一致（尤其 `_smoke.js` PASS）。
+- 若你（接手者）是多模态模型：直接开 `gallery_dsk_straight/index.html` 肉眼核对 t07_8 与其它窗口，把“哪些窗口是完整页”写回本文件的 P2 备注；若同是纯文本模型：照 §4 P2 把候选抛给用户挑。
+- 修完 P1 后在 §1 的“浏览器交互已知问题”下打勾。
+
+---
+*本 handoff 于 2026-12-09 由交接 agent 创建（P1/P2/P2.5/§A 增补于同日下午多模态接手会话*(P2/P2.5/§A/P1 增补于同日 17:4x 由多模态接手会话追加*，基于仓库 `swashbuckler_js/` 实时状态；路径均以 `C:\Zong\Code\retro-rewind` 为根。*
+
+## 7. P2.5 结案(2026-12-09 晚,本会话)✅
+- **乱纹根因结案**:旧 gallery 工具(`hgr_dsk_gallery.js` 等)按 **bit6=左** 解码,标准 HGR 是
+  **bit0=左**(= 本仓库 sabotage web 渲染器口径)。用 lsb 序直接渲染扇区 112 起 8KB:标题页
+  完整可读(双人持剑+哥特 SWASHBUCKLER+DATAMOST 签名),与 gif1 同物;**块序=扇区 112–143 线性,
+  无需任何重排**——§4 P2.5"反推槽序"流程因此不再需要(GIF 是扫描图,横向 ~545/560 压缩,
+  字节级滑窗匹配天然不中,别再走该路线)。
+- **彩色结案**:新增共享渲染器 `implementations/js/machines/systems/apple2/hgr.js`
+  (自 sabotage `workshop/web/main.js` 的已验证 artifact-color render() 抽取,硬件层、
+  游戏无关;palette blue/orange 主导+绿/紫稀疏,与 gif1 点色直方图分布一致)。
+  `gallery_color/title_shared.png` 为产物样例(3x)。Wikipedia《Apple II graphics》配色表
+  (pair 相位组一 {01绿,10紫}/组二 {01橙,10蓝},11白)与实现口径互证。
+- **旧工具勘正注**:今后 swashbuckler 侧一律以 `machines/systems/apple2/hgr.js` 为解码口径;
+  workshop/tools 里 bit6=左 的旧脚本(hgr_dsk_gallery.js/hgr_decode.js 等)保留作历史,勿再引用。
+- 门:`_smoke.js` PASS hash=1fcead84 未漂移;镜像/gif/gallery 全部仍被 ignore;sabotage 线未动。
+- 下一步:P4 用 `renderHiresMono/renderHires` 从 112 页裁真实精灵接进 `js/game.js`。

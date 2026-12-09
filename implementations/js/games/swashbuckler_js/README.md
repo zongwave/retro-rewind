@@ -1,4 +1,4 @@
-# Swashbuckler（Apple II, 19xx）· 语义重建 — 🚧 规划中
+﻿# Swashbuckler（Apple II, 19xx）· 语义重建 — 🚧 规划中
 
 一款剑斗游戏的 Apple II 磁盘镜像（planetemu 存档，`(19xx)(-)` 匿名）。**本项目定位为语义重建 / gameplay reconstruction：基于残存明文软件数据重建玩法**，而非字节级复刻。
 

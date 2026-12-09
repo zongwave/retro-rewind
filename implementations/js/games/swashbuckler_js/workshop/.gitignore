@@ -1,0 +1,13 @@
+﻿# 原始盘镜像与解码产物（版权卫生：不入库）
+*.po
+*.dsk
+*.nib
+*.zip
+# HGR 画廊成品（构建期可再生成）
+gallery/
+gallery_*/
+_unzip_probe/
+_unzip_en/
+*.gif
+
+dots1.txt
