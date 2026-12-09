@@ -1,0 +1,1283 @@
+P9 反汇编片段（源 = 原机内存导出 $0000-$C000，反汇编器 = sabotage_js/workshop/tools/disasm6502.js）
+工具：node C:/Zong/q/dis_mem.js <bin> <addrHex> <lenHex>
+说明：内存 dump 与 .dsk 属大文件/版权物，不入库；本文件只保留判读玩法所需的人工摘要片段。
+      逐条规则的落点已在 docs/P8_DYNAMIC.md 7 里按地址引用。
+
+===== $0b43 =====
+0b43  a9 04     lda #$04
+0b45  c5 ed     cmp $ED
+0b47  90 06     bcc $0B4F
+0b49  a9 05     lda #$05
+0b4b  85 ed     sta $ED
+0b4d  d0 0a     bne $0B59
+0b4f  a9 1c     lda #$1C
+0b51  c5 ed     cmp $ED
+0b53  b0 04     bcs $0B59
+0b55  a9 1c     lda #$1C
+0b57  85 ed     sta $ED
+0b59  38        sec 
+0b5a  ad d0 08  lda $08D0
+0b5d  e5 ed     sbc $ED
+0b5f  8d d7 08  sta $08D7
+0b62  38        sec 
+0b63  a5 ed     lda $ED
+0b65  ed d1 08  sbc $08D1
+0b68  8d d8 08  sta $08D8
+0b6b  38        sec 
+0b6c  ad d2 08  lda $08D2
+0b6f  e5 ed     sbc $ED
+0b71  8d d9 08  sta $08D9
+0b74  38        sec 
+0b75  a5 ed     lda $ED
+0b77  ed d3 08  sbc $08D3
+0b7a  8d da 08  sta $08DA
+0b7d  a9 02     lda #$02
+0b7f  cd d7 08  cmp $08D7
+0b82  90 0c     bcc $0B90
+0b84  ee d0 08  inc $08D0
+0b87  ad d0 08  lda $08D0
+0b8a  c9 1e     cmp #$1E
+0b8c  90 02     bcc $0B90
+0b8e  c6 ed     dec $ED
+0b90  ad d0 08  lda $08D0
+0b93  c9 07     cmp #$07
+0b95  b0 08     bcs $0B9F
+0b97  a9 07     lda #$07
+0b99  8d d0 08  sta $08D0
+0b9c  4c ab 0b  jmp $0BAB
+0b9f  ad d0 08  lda $08D0
+0ba2  c9 1e     cmp #$1E
+===== $0a8f =====
+0a8f  85 ef     sta $EF
+0a91  20 43 0b  jsr $0B43
+0a94  24 ec     bit $EC
+0a96  30 1b     bmi $0AB3
+0a98  a9 80     lda #$80
+0a9a  05 ec     ora $EC
+0a9c  85 ec     sta $EC
+0a9e  ad 54 c0  lda $C054
+0aa1  a9 80     lda #$80
+0aa3  05 e3     ora $E3
+0aa5  85 e3     sta $E3
+0aa7  20 00 0f  jsr $0F00
+0aaa  20 cc 0a  jsr $0ACC
+0aad  ad 55 c0  lda $C055
+0ab0  4c cb 0a  jmp $0ACB
+0ab3  a5 ec     lda $EC
+0ab5  29 7f     and #$7F
+0ab7  85 ec     sta $EC
+0ab9  ad 55 c0  lda $C055
+0abc  a5 e3     lda $E3
+0abe  29 7f     and #$7F
+0ac0  85 e3     sta $E3
+0ac2  20 00 0e  jsr $0E00
+0ac5  20 cc 0a  jsr $0ACC
+0ac8  ad 54 c0  lda $C054
+0acb  60        rts 
+0acc  20 0c 0c  jsr $0C0C
+0acf  20 00 10  jsr $1000
+0ad2  20 13 10  jsr $1013
+0ad5  20 26 10  jsr $1026
+0ad8  20 39 10  jsr $1039
+0adb  20 4c 10  jsr $104C
+0ade  60        rts 
+===== $11c0 =====
+11c0  0a        asl A
+11c1  4c 1b 0c  jmp $0C1B
+11c4  4c 08 12  jmp $1208
+11c7  a9 96     lda #$96
+11c9  85 50     sta $50
+11cb  a2 64     ldx #$64
+11cd  20 03 03  jsr $0303
+11d0  60        rts 
+11d1  a9 05     lda #$05
+11d3  8d ca 09  sta $09CA
+11d6  a9 ff     lda #$FF
+11d8  20 a8 fc  jsr $FCA8
+11db  ce ca 09  dec $09CA
+11de  d0 f6     bne $11D6
+11e0  60        rts 
+11e1  a9 02     lda #$02
+11e3  8d ca 09  sta $09CA
+11e6  a9 ff     lda #$FF
+11e8  20 a8 fc  jsr $FCA8
+11eb  ce ca 09  dec $09CA
+11ee  d0 f6     bne $11E6
+===== $1261 =====
+1261  2c e9 00  bit $00E9
+1264  10 1a     bpl $1280
+1266  70 18     bvs $1280
+1268  ad de 08  lda $08DE
+126b  c9 11     cmp #$11
+126d  d0 03     bne $1272
+126f  4c 81 12  jmp $1281
+1272  c9 13     cmp #$13
+1274  d0 03     bne $1279
+1276  4c d6 12  jmp $12D6
+1279  c9 14     cmp #$14
+127b  d0 03     bne $1280
+127d  4c 1d 13  jmp $131D
+1280  60        rts 
+1281  ad d7 08  lda $08D7
+1284  c9 04     cmp #$04
+1286  90 48     bcc $12D0
+1288  c9 06     cmp #$06
+128a  b0 0e     bcs $129A
+128c  a5 e8     lda $E8
+128e  c9 0a     cmp #$0A
+1290  f0 3e     beq $12D0
+1292  c9 08     cmp #$08
+1294  f0 3d     beq $12D3
+1296  c9 0c     cmp #$0C
+1298  f0 39     beq $12D3
+129a  ad d7 08  lda $08D7
+129d  c9 07     cmp #$07
+129f  b0 0e     bcs $12AF
+12a1  a5 e8     lda $E8
+12a3  c9 08     cmp #$08
+12a5  f0 2c     beq $12D3
+12a7  c9 0a     cmp #$0A
+12a9  f0 28     beq $12D3
+12ab  c9 0c     cmp #$0C
+12ad  f0 24     beq $12D3
+12af  ad d7 08  lda $08D7
+12b2  c9 0a     cmp #$0A
+12b4  b0 0a     bcs $12C0
+12b6  a5 e8     lda $E8
+12b8  c9 0a     cmp #$0A
+12ba  f0 77     beq $1333
+12bc  c9 0c     cmp #$0C
+12be  f0 73     beq $1333
+12c0  ad d7 08  lda $08D7
+12c3  c9 0e     cmp #$0E
+12c5  b0 b9     bcs $1280
+12c7  a5 e8     lda $E8
+12c9  c9 0a     cmp #$0A
+12cb  d0 b3     bne $1280
+12cd  4c 33 13  jmp $1333
+12d0  4c 40 13  jmp $1340
+12d3  4c 33 13  jmp $1333
+12d6  ad d7 08  lda $08D7
+12d9  c9 03     cmp #$03
+12db  b0 09     bcs $12E6
+12dd  a5 e8     lda $E8
+12df  c9 0e     cmp #$0E
+12e1  f0 03     beq $12E6
+12e3  4c 40 13  jmp $1340
+12e6  ad d7 08  lda $08D7
+12e9  c9 04     cmp #$04
+12eb  b0 0d     bcs $12FA
+12ed  a5 e8     lda $E8
+12ef  c9 08     cmp #$08
+12f1  b0 07     bcs $12FA
+12f3  c9 04     cmp #$04
+12f5  f0 03     beq $12FA
+12f7  4c 40 13  jmp $1340
+12fa  ad d7 08  lda $08D7
+12fd  c9 05     cmp #$05
+12ff  b0 09     bcs $130A
+1301  a5 e8     lda $E8
+1303  c9 0e     cmp #$0E
+1305  d0 03     bne $130A
+1307  4c 33 13  jmp $1333
+130a  ad d7 08  lda $08D7
+130d  c9 06     cmp #$06
+130f  b0 09     bcs $131A
+1311  a5 e8     lda $E8
+1313  c9 0a     cmp #$0A
+1315  d0 03     bne $131A
+1317  4c 40 13  jmp $1340
+131a  4c 80 12  jmp $1280
+131d  ad d7 08  lda $08D7
+1320  c9 05     cmp #$05
+1322  b0 0c     bcs $1330
+1324  a9 00     lda #$00
+1326  8d c3 09  sta $09C3
+1329  a2 5a     ldx #$5A
+132b  86 50     stx $50
+132d  20 03 03  jsr $0303
+1330  4c 80 12  jmp $1280
+1333  a2 3c     ldx #$3C
+1335  86 50     stx $50
+1337  20 03 03  jsr $0303
+133a  ee d0 08  inc $08D0
+133d  4c 80 12  jmp $1280
+1340  a9 0f     lda #$0F
+===== $1340 =====
+1340  a9 0f     lda #$0F
+1342  85 e8     sta $E8
+1344  20 8f 0a  jsr $0A8F
+1347  20 81 13  jsr $1381
+134a  20 d1 11  jsr $11D1
+134d  a9 00     lda #$00
+134f  85 e8     sta $E8
+1351  8d df 09  sta $09DF
+1354  20 8f 0a  jsr $0A8F
+1357  20 fe 11  jsr $11FE
+135a  a9 80     lda #$80
+135c  8d c3 09  sta $09C3
+135f  20 e1 11  jsr $11E1
+1362  20 6b 13  jsr $136B
+1365  20 89 19  jsr $1989
+1368  4c 0d 18  jmp $180D
+136b  ce c2 09  dec $09C2
+136e  f0 04     beq $1374
+===== $13fc =====
+13fc  4c 33 14  jmp $1433
+13ff  4c 33 14  jmp $1433
+1402  a9 1d     lda #$1D
+1404  8d d1 09  sta $09D1
+1407  ee d5 09  inc $09D5
+140a  20 8f 0a  jsr $0A8F
+140d  20 c7 11  jsr $11C7
+1410  20 d1 11  jsr $11D1
+1413  20 f1 11  jsr $11F1
+1416  a9 1e     lda #$1E
+1418  8d d1 09  sta $09D1
+141b  a9 02     lda #$02
+141d  85 e8     sta $E8
+141f  20 8f 0a  jsr $0A8F
+1422  ad cd 09  lda $09CD
+1425  09 40     ora #$40
+1427  8d cd 09  sta $09CD
+142a  20 fe 11  jsr $11FE
+142d  20 e1 11  jsr $11E1
+1430  20 4f 11  jsr $114F
+1433  60        rts 
+1434  ea        nop 
+1435  ea        nop 
+1436  ea        nop 
+1437  ea        nop 
+1438  ea        nop 
+1439  ea        nop 
+143a  60        rts 
+143b  20 54 14  jsr $1454
+143e  20 e4 14  jsr $14E4
+1441  20 a5 14  jsr $14A5
+1444  20 37 15  jsr $1537
+1447  ea        nop 
+1448  ea        nop 
+1449  ea        nop 
+144a  20 4a 15  jsr $154A
+144d  20 e0 14  jsr $14E0
+1450  20 7b 15  jsr $157B
+1453  60        rts 
+1454  2c cd 09  bit $09CD
+1457  10 4b     bpl $14A4
+1459  50 08     bvc $1463
+145b  a9 1e     lda #$1E
+
+===== $1650 =====
+1650  d0 08     bne $165A
+1652  a9 00     lda #$00
+1654  8d db 09  sta $09DB
+1657  4c 66 14  jmp $1466
+165a  4c a1 14  jmp $14A1
+165d  2c ce 09  bit $09CE
+1660  10 1d     bpl $167F
+1662  a5 e8     lda $E8
+1664  c9 0b     cmp #$0B
+1666  d0 17     bne $167F
+1668  a9 06     lda #$06
+166a  cd d9 08  cmp $08D9
+166d  90 10     bcc $167F
+166f  20 c7 11  jsr $11C7
+1672  20 f1 11  jsr $11F1
+1675  a9 00     lda #$00
+1677  8d ce 09  sta $09CE
+167a  a9 23     lda #$23
+167c  8d d2 08  sta $08D2
+167f  60        rts 
+1680  2c cf 09  bit $09CF
+1683  10 18     bpl $169D
+1685  a5 e8     lda $E8
+1687  c9 05     cmp #$05
+1689  d0 12     bne $169D
+168b  a9 05     lda #$05
+168d  cd da 08  cmp $08DA
+1690  90 0b     bcc $169D
+1692  20 c7 11  jsr $11C7
+1695  a9 00     lda #$00
+1697  8d cf 09  sta $09CF
+169a  8d d3 08  sta $08D3
+169d  60        rts 
+169e  d4 d1     nop $D1,X
+16a0  d1 d1     cmp ($D1),Y
+16a2  d1 d3     cmp ($D3),Y
+16a4  d3 d3     dcp ($D3),Y
+16a6  d1 d1     cmp ($D1),Y
+16a8  d2 d1     nop #$D1
+16aa  d2 d1     nop #$D1
+16ac  d2 d3     nop #$D3
+16ae  d1 d3     cmp ($D3),Y
+16b0  a9 11     lda #$11
+16b2  8d de 08  sta $08DE
+16b5  a9 24     lda #$24
+16b7  8d d0 08  sta $08D0
+16ba  a9 80     lda #$80
+16bc  85 e9     sta $E9
+16be  4c 03 18  jmp $1803
+16c1  8d 10 c0  sta $C010
+16c4  8d cb 09  sta $09CB
+16c7  60        rts 
+16c8  15 15     ora $15,X
+16ca  12        kil 
+16cb  12        kil 
+16cc  12        kil 
+16cd  13 15     slo ($15),Y
+16cf  13 13     slo ($13),Y
+16d1  11 14     ora ($14),Y
+16d3  15 15     ora $15,X
+16d5  12        kil 
+16d6  11 12     ora ($12),Y
+16d8  13 12     slo ($12),Y
+16da  15 11     ora $11,X
+16dc  13 13     slo ($13),Y
+16de  11 14     ora ($14),Y
+16e0  14 14     nop $14,X
+16e2  13 14     slo ($14),Y
+16e4  12        kil 
+16e5  13 12     slo ($12),Y
+16e7  13 12     slo ($12),Y
+16e9  15 12     ora $12,X
+16eb  13 15     slo ($15),Y
+16ed  13 12     slo ($12),Y
+16ef  13 a9     slo ($A9),Y
+16f1  24 8d     bit $8D
+16f3  d0 08     bne $16FD
+16f5  a9 80     lda #$80
+16f7  85 e9     sta $E9
+16f9  4c 03 18  jmp $1803
+16fc  15 13     ora $13,X
+16fe  12        kil 
+16ff  12        kil 
+===== $114f =====
+114f  ea        nop 
+1150  ea        nop 
+1151  ea        nop 
+1152  ea        nop 
+1153  ad c0 09  lda $09C0
+1156  c9 17     cmp #$17
+1158  d0 03     bne $115D
+115a  ee c2 09  inc $09C2
+115d  20 54 18  jsr $1854
+1160  60        rts 
+1161  ea        nop 
+1162  ea        nop 
+1163  60        rts 
+1164  4c 86 11  jmp $1186
+1167  2c e9 00  bit $00E9
+116a  10 e0     bpl $114C
+116c  70 de     bvs $114C
+116e  ad d7 08  lda $08D7
+1171  c9 0a     cmp #$0A
+1173  b0 d7     bcs $114C
+1175  ad de 08  lda $08DE
+1178  c9 11     cmp #$11
+117a  f0 0a     beq $1186
+117c  a9 05     lda #$05
+117e  cd d7 08  cmp $08D7
+===== $105f =====
+105f  2c e9 00  bit $00E9
+1062  10 7d     bpl $10E1
+1064  50 08     bvc $106E
+1066  a9 17     lda #$17
+1068  8d de 08  sta $08DE
+106b  4c e1 10  jmp $10E1
+106e  4c da 15  jmp $15DA
+1071  2c c4 09  bit $09C4
+1074  30 35     bmi $10AB
+1076  ad c5 09  lda $09C5
+1079  c9 05     cmp #$05
+107b  b0 14     bcs $1091
+107d  a4 4e     ldy $4E
+107f  b9 00 1d  lda $1D00,Y
+1082  c9 30     cmp #$30
+1084  b0 28     bcs $10AE
+1086  a9 80     lda #$80
+1088  0d c4 09  ora $09C4
+108b  8d c4 09  sta $09C4
+108e  4c a1 10  jmp $10A1
+1091  a4 4e     ldy $4E
+1093  b9 00 1d  lda $1D00,Y
+1096  c9 20     cmp #$20
+1098  90 14     bcc $10AE
+109a  c9 40     cmp #$40
+109c  90 e8     bcc $1086
+109e  4c ae 10  jmp $10AE
+10a1  2c e9 00  bit $00E9
+10a4  10 3b     bpl $10E1
+10a6  2c c4 09  bit $09C4
+10a9  10 03     bpl $10AE
+10ab  4c 09 12  jmp $1209
+10ae  a4 4e     ldy $4E
+10b0  b9 00 1d  lda $1D00,Y
+10b3  85 eb     sta $EB
+10b5  29 07     and #$07
+10b7  a8        tay 
+10b8  b9 00 1e  lda $1E00,Y
+10bb  8d de 08  sta $08DE
+10be  a5 eb     lda $EB
+10c0  c9 e6     cmp #$E6
+10c2  b0 07     bcs $10CB
+10c4  c9 64     cmp #$64
+10c6  90 0e     bcc $10D6
+10c8  4c de 10  jmp $10DE
+10cb  ee d0 08  inc $08D0
+10ce  a9 11     lda #$11
+10d0  8d de 08  sta $08DE
+10d3  4c de 10  jmp $10DE
+10d6  ce d0 08  dec $08D0
+10d9  a9 11     lda #$11
+10db  8d de 08  sta $08DE
+10de  20 8f 0a  jsr $0A8F
+10e1  60        rts 
+10e2  24 e3     bit $E3
+10e4  50 13     bvc $10F9
+10e6  20 5d 16  jsr $165D
+10e9  a5 e8     lda $E8
+10eb  c9 0a     cmp #$0A
+10ed  f0 10     beq $10FF
+10ef  c9 0c     cmp #$0C
+10f1  f0 03     beq $10F6
+10f3  4c 08 12  jmp $1208
+10f6  4c 67 11  jmp $1167
+10f9  20 80 16  jsr $1680
+10fc  4c 8b 13  jmp $138B
+10ff  2c e9 00  bit $00E9
+1102  10 48     bpl $114C
+1104  70 46     bvs $114C
+1106  ad d7 08  lda $08D7
+1109  c9 0d     cmp #$0D
+110b  b0 3f     bcs $114C
+110d  ad de 08  lda $08DE
+1110  c9 11     cmp #$11
+1112  f0 50     beq $1164
+1114  a9 09     lda #$09
+1116  cd d7 08  cmp $08D7
+1119  90 31     bcc $114C
+111b  a9 16     lda #$16
+111d  8d de 08  sta $08DE
+1120  ee c5 09  inc $09C5
+1123  20 8f 0a  jsr $0A8F
+1126  20 c7 11  jsr $11C7
+1129  20 d1 11  jsr $11D1
+112c  20 f1 11  jsr $11F1
+112f  a9 17     lda #$17
+1131  8d de 08  sta $08DE
+1134  a9 0e     lda #$0E
+1136  85 e8     sta $E8
+1138  20 8f 0a  jsr $0A8F
+113b  ad e9 00  lda $00E9
+113e  09 40     ora #$40
+1140  8d e9 00  sta $00E9
+1143  20 fe 11  jsr $11FE
+1146  20 e1 11  jsr $11E1
+1149  20 4f 11  jsr $114F
+114c  4c 08 12  jmp $1208
+===== $15da =====
+15da  2c da 09  bit $09DA
+15dd  30 27     bmi $1606
+15df  ad c5 09  lda $09C5
+15e2  c9 20     cmp #$20
+15e4  b0 2f     bcs $1615
+15e6  c9 0c     cmp #$0C
+15e8  b0 14     bcs $15FE
+15ea  c9 02     cmp #$02
+15ec  b0 08     bcs $15F6
+15ee  a9 86     lda #$86
+15f0  8d da 09  sta $09DA
+15f3  4c 18 16  jmp $1618
+15f6  a9 84     lda #$84
+15f8  8d da 09  sta $09DA
+15fb  4c 18 16  jmp $1618
+15fe  a9 82     lda #$82
+1600  8d da 09  sta $09DA
+1603  4c 18 16  jmp $1618
+1606  ce da 09  dec $09DA
+1609  a9 80     lda #$80
+160b  cd da 09  cmp $09DA
+160e  d0 08     bne $1618
+1610  a9 00     lda #$00
+1612  8d da 09  sta $09DA
+1615  4c 71 10  jmp $1071
+1618  4c de 10  jmp $10DE
+161b  60        rts 
+161c  2c db 09  bit $09DB
+161f  30 27     bmi $1648
+1621  ad d5 09  lda $09D5
+1624  c9 19     cmp #$19
+1626  b0 2f     bcs $1657
+1628  c9 08     cmp #$08
+162a  b0 0c     bcs $1638
+162c  c9 02     cmp #$02
+162e  b0 10     bcs $1640
+1630  a9 86     lda #$86
+1632  8d db 09  sta $09DB
+1635  4c 5a 16  jmp $165A
+1638  a9 84     lda #$84
+
+===== $1454 =====
+1454  2c cd 09  bit $09CD
+1457  10 4b     bpl $14A4
+1459  50 08     bvc $1463
+145b  a9 1e     lda #$1E
+145d  8d d1 09  sta $09D1
+1460  4c a4 14  jmp $14A4
+1463  4c 1c 16  jmp $161C
+1466  2c d6 09  bit $09D6
+1469  10 03     bpl $146E
+146b  4c 7f 15  jmp $157F
+146e  a4 4e     ldy $4E
+1470  b9 00 1d  lda $1D00,Y
+1473  85 eb     sta $EB
+1475  29 07     and #$07
+1477  09 08     ora #$08
+1479  a8        tay 
+147a  b9 00 1e  lda $1E00,Y
+147d  8d d1 09  sta $09D1
+1480  a5 eb     lda $EB
+1482  c9 5a     cmp #$5A
+1484  b0 07     bcs $148D
+1486  a9 80     lda #$80
+1488  8d d6 09  sta $09D6
+148b  a5 eb     lda $EB
+148d  c9 e6     cmp #$E6
+148f  b0 07     bcs $1498
+1491  c9 50     cmp #$50
+1493  b0 09     bcs $149E
+1495  4c a1 14  jmp $14A1
+1498  ee d1 08  inc $08D1
+149b  4c a1 14  jmp $14A1
+149e  ce d1 08  dec $08D1
+14a1  20 8f 0a  jsr $0A8F
+14a4  60        rts 
+14a5  2c ce 09  bit $09CE
+14a8  10 17     bpl $14C1
+14aa  ad d2 09  lda $09D2
+14ad  c9 1f     cmp #$1F
+14af  f0 08     beq $14B9
+14b1  a9 1f     lda #$1F
+14b3  8d d2 09  sta $09D2
+14b6  4c c1 14  jmp $14C1
+14b9  a9 20     lda #$20
+14bb  8d d2 09  sta $09D2
+14be  ce d2 08  dec $08D2
+14c1  60        rts 
+14c2  2c cf 09  bit $09CF
+===== $14a5 =====
+14a5  2c ce 09  bit $09CE
+14a8  10 17     bpl $14C1
+14aa  ad d2 09  lda $09D2
+14ad  c9 1f     cmp #$1F
+14af  f0 08     beq $14B9
+14b1  a9 1f     lda #$1F
+14b3  8d d2 09  sta $09D2
+14b6  4c c1 14  jmp $14C1
+14b9  a9 20     lda #$20
+14bb  8d d2 09  sta $09D2
+14be  ce d2 08  dec $08D2
+14c1  60        rts 
+14c2  2c cf 09  bit $09CF
+14c5  10 17     bpl $14DE
+14c7  ad d3 09  lda $09D3
+14ca  c9 21     cmp #$21
+14cc  f0 08     beq $14D6
+14ce  a9 21     lda #$21
+14d0  8d d3 09  sta $09D3
+14d3  4c de 14  jmp $14DE
+14d6  a9 22     lda #$22
+14d8  8d d3 09  sta $09D3
+14db  ee d3 08  inc $08D3
+14de  60        rts 
+14df  60        rts 
+14e0  ea        nop 
+14e1  ea        nop 
+14e2  ea        nop 
+14e3  60        rts 
+14e4  2c cd 09  bit $09CD
+===== $14e4 =====
+14e4  2c cd 09  bit $09CD
+14e7  10 30     bpl $1519
+14e9  70 2e     bvs $1519
+14eb  ad d1 09  lda $09D1
+14ee  c9 1b     cmp #$1B
+14f0  d0 03     bne $14F5
+14f2  4c 1a 15  jmp $151A
+14f5  c9 1c     cmp #$1C
+14f7  f0 2b     beq $1524
+14f9  ad d8 08  lda $08D8
+14fc  c9 04     cmp #$04
+14fe  90 34     bcc $1534
+1500  c9 05     cmp #$05
+1502  b0 15     bcs $1519
+1504  a5 e8     lda $E8
+1506  c9 08     cmp #$08
+1508  b0 0f     bcs $1519
+150a  c9 02     cmp #$02
+150c  f0 0b     beq $1519
+150e  c9 05     cmp #$05
+1510  f0 07     beq $1519
+1512  a2 3c     ldx #$3C
+1514  86 50     stx $50
+1516  20 03 03  jsr $0303
+1519  60        rts 
+151a  ad d8 08  lda $08D8
+151d  c9 05     cmp #$05
+151f  90 13     bcc $1534
+1521  4c 19 15  jmp $1519
+1524  ad d8 08  lda $08D8
+1527  c9 05     cmp #$05
+1529  b0 ee     bcs $1519
+152b  a5 e8     lda $E8
+152d  c9 05     cmp #$05
+152f  f0 e1     beq $1512
+1531  4c 34 15  jmp $1534
+1534  4c 40 13  jmp $1340
+1537  2c ce 09  bit $09CE
+153a  10 0a     bpl $1546
+153c  a9 05     lda #$05
+153e  cd d9 08  cmp $08D9
+1541  90 03     bcc $1546
+1543  4c 40 13  jmp $1340
+===== $1537 =====
+1537  2c ce 09  bit $09CE
+153a  10 0a     bpl $1546
+153c  a9 05     lda #$05
+153e  cd d9 08  cmp $08D9
+1541  90 03     bcc $1546
+1543  4c 40 13  jmp $1340
+1546  60        rts 
+1547  ea        nop 
+1548  ea        nop 
+1549  60        rts 
+154a  2c cf 09  bit $09CF
+154d  10 28     bpl $1577
+154f  a9 04     lda #$04
+1551  cd da 08  cmp $08DA
+1554  90 21     bcc $1577
+1556  a9 00     lda #$00
+1558  8d c3 09  sta $09C3
+155b  a2 5a     ldx #$5A
+155d  86 50     stx $50
+155f  20 03 03  jsr $0303
+1562  a9 00     lda #$00
+1564  8d cf 09  sta $09CF
+===== $154a =====
+154a  2c cf 09  bit $09CF
+154d  10 28     bpl $1577
+154f  a9 04     lda #$04
+1551  cd da 08  cmp $08DA
+1554  90 21     bcc $1577
+1556  a9 00     lda #$00
+1558  8d c3 09  sta $09C3
+155b  a2 5a     ldx #$5A
+155d  86 50     stx $50
+155f  20 03 03  jsr $0303
+1562  a9 00     lda #$00
+1564  8d cf 09  sta $09CF
+1567  8d d3 08  sta $08D3
+156a  ee df 09  inc $09DF
+156d  ad df 09  lda $09DF
+1570  c9 04     cmp #$04
+1572  90 03     bcc $1577
+1574  4c 40 13  jmp $1340
+1577  60        rts 
+1578  ea        nop 
+1579  ea        nop 
+157a  60        rts 
+157b  ea        nop 
+157c  ea        nop 
+157d  ea        nop 
+157e  60        rts 
+157f  ea        nop 
+1580  ea        nop 
+1581  ea        nop 
+1582  2c d6 09  bit $09D6
+1585  70 10     bvs $1597
+1587  a9 40     lda #$40
+1589  0d d6 09  ora $09D6
+158c  8d d6 09  sta $09D6
+158f  20 cb 15  jsr $15CB
+1592  a9 08     lda #$08
+1594  8d d9 09  sta $09D9
+1597  ce d9 09  dec $09D9
+159a  d0 0b     bne $15A7
+159c  a9 bf     lda #$BF
+159e  2d d6 09  and $09D6
+15a1  8d d6 09  sta $09D6
+15a4  4c 6e 14  jmp $146E
+15a7  ac d7 09  ldy $09D7
+15aa  b9 80 1e  lda $1E80,Y
+15ad  8d d8 09  sta $09D8
+15b0  29 1f     and #$1F
+15b2  8d d1 09  sta $09D1
+15b5  2c d8 09  bit $09D8
+15b8  10 0b     bpl $15C5
+15ba  50 06     bvc $15C2
+15bc  ee d1 08  inc $08D1
+15bf  4c c5 15  jmp $15C5
+15c2  ce d1 08  dec $08D1
+15c5  ce d7 09  dec $09D7
+15c8  4c a1 14  jmp $14A1
+15cb  a4 4e     ldy $4E
+15cd  b9 00 1d  lda $1D00,Y
+15d0  29 07     and #$07
+15d2  a8        tay 
+15d3  b9 48 1e  lda $1E48,Y
+15d6  8d d7 09  sta $09D7
+15d9  60        rts 
+
+===== $1000 =====
+1000  ad d0 08  lda $08D0
+1003  85 f9     sta $F9
+1005  ad de 08  lda $08DE
+1008  2c e9 00  bit $00E9
+100b  30 02     bmi $100F
+100d  a9 10     lda #$10
+100f  20 55 0a  jsr $0A55
+1012  60        rts 
+1013  ad d1 08  lda $08D1
+1016  85 f9     sta $F9
+1018  ad d1 09  lda $09D1
+101b  2c cd 09  bit $09CD
+101e  30 02     bmi $1022
+1020  a9 10     lda #$10
+1022  20 55 0a  jsr $0A55
+1025  60        rts 
+1026  ad d2 08  lda $08D2
+1029  85 f9     sta $F9
+102b  ad d2 09  lda $09D2
+102e  2c ce 09  bit $09CE
+1031  30 02     bmi $1035
+1033  a9 10     lda #$10
+1035  20 55 0a  jsr $0A55
+1038  60        rts 
+1039  ad d3 08  lda $08D3
+103c  85 f9     sta $F9
+103e  ad d3 09  lda $09D3
+1041  2c cf 09  bit $09CF
+1044  30 02     bmi $1048
+1046  a9 10     lda #$10
+1048  20 55 0a  jsr $0A55
+104b  60        rts 
+104c  ad d4 08  lda $08D4
+104f  85 f9     sta $F9
+1051  ad d4 09  lda $09D4
+1054  2c d0 09  bit $09D0
+1057  30 02     bmi $105B
+1059  a9 10     lda #$10
+105b  20 55 0a  jsr $0A55
+105e  60        rts 
+105f  2c e9 00  bit $00E9
+===== $0c0c =====
+0c0c  a5 ed     lda $ED
+0c0e  85 f9     sta $F9
+0c10  a5 e8     lda $E8
+0c12  20 55 0a  jsr $0A55
+0c15  60        rts 
+0c16  2c 00 c0  bit $C000
+0c19  10 4e     bpl $0C69
+0c1b  ad 00 c0  lda $C000
+0c1e  85 fe     sta $FE
+0c20  a9 00     lda #$00
+0c22  8d 10 c0  sta $C010
+0c25  8d cb 09  sta $09CB
+0c28  a5 fe     lda $FE
+0c2a  c9 d3     cmp #$D3
+0c2c  d0 1c     bne $0C4A
+0c2e  24 e3     bit $E3
+0c30  50 0b     bvc $0C3D
+0c32  a5 e3     lda $E3
+0c34  29 bf     and #$BF
+0c36  85 e3     sta $E3
+0c38  a9 01     lda #$01
+0c3a  4c 45 0c  jmp $0C45
+===== $0c7c =====
+0c7c  24 e3     bit $E3
+0c7e  50 17     bvc $0C97
+0c80  a9 09     lda #$09
+0c82  85 e8     sta $E8
+0c84  20 8f 0a  jsr $0A8F
+0c87  e6 ed     inc $ED
+0c89  a9 0d     lda #$0D
+0c8b  85 e8     sta $E8
+0c8d  20 8f 0a  jsr $0A8F
+0c90  a9 08     lda #$08
+0c92  85 e8     sta $E8
+0c94  4c 66 0c  jmp $0C66
+0c97  a9 07     lda #$07
+0c99  85 e8     sta $E8
+0c9b  20 8f 0a  jsr $0A8F
+0c9e  e6 ed     inc $ED
+0ca0  a9 06     lda #$06
+0ca2  85 e8     sta $E8
+0ca4  20 8f 0a  jsr $0A8F
+0ca7  a9 01     lda #$01
+0ca9  85 e8     sta $E8
+0cab  4c 66 0c  jmp $0C66
+0cae  24 e3     bit $E3
+0cb0  50 17     bvc $0CC9
+0cb2  a9 0d     lda #$0D
+0cb4  85 e8     sta $E8
+0cb6  20 8f 0a  jsr $0A8F
+0cb9  c6 ed     dec $ED
+0cbb  a9 09     lda #$09
+0cbd  85 e8     sta $E8
+0cbf  20 8f 0a  jsr $0A8F
+0cc2  a9 08     lda #$08
+0cc4  85 e8     sta $E8
+0cc6  4c 66 0c  jmp $0C66
+0cc9  a9 06     lda #$06
+0ccb  85 e8     sta $E8
+0ccd  20 8f 0a  jsr $0A8F
+0cd0  c6 ed     dec $ED
+0cd2  a9 07     lda #$07
+0cd4  85 e8     sta $E8
+0cd6  20 8f 0a  jsr $0A8F
+0cd9  a9 01     lda #$01
+0cdb  85 e8     sta $E8
+0cdd  4c 66 0c  jmp $0C66
+0ce0  24 e3     bit $E3
+0ce2  50 07     bvc $0CEB
+0ce4  a9 0e     lda #$0E
+0ce6  85 e8     sta $E8
+0ce8  4c 66 0c  jmp $0C66
+0ceb  a9 02     lda #$02
+0ced  85 e8     sta $E8
+0cef  4c 66 0c  jmp $0C66
+0cf2  24 e3     bit $E3
+0cf4  50 07     bvc $0CFD
+0cf6  a9 0c     lda #$0C
+0cf8  85 e8     sta $E8
+0cfa  4c 66 0c  jmp $0C66
+0cfd  a9 03     lda #$03
+0cff  85 e8     sta $E8
+0d01  4c 66 0c  jmp $0C66
+0d04  24 e3     bit $E3
+0d06  50 07     bvc $0D0F
+0d08  a9 08     lda #$08
+0d0a  85 e8     sta $E8
+0d0c  4c 66 0c  jmp $0C66
+0d0f  a9 01     lda #$01
+0d11  85 e8     sta $E8
+0d13  4c 66 0c  jmp $0C66
+0d16  ad c3 09  lda $09C3
+0d19  d0 0a     bne $0D25
+0d1b  a0 5a     ldy #$5A
+0d1d  84 50     sty $50
+0d1f  20 03 03  jsr $0303
+0d22  4c f2 0c  jmp $0CF2
+0d25  24 e3     bit $E3
+0d27  50 0e     bvc $0D37
+0d29  a9 09     lda #$09
+0d2b  85 e8     sta $E8
+0d2d  20 8f 0a  jsr $0A8F
+0d30  a9 0a     lda #$0A
+0d32  85 e8     sta $E8
+0d34  4c 66 0c  jmp $0C66
+0d37  a9 07     lda #$07
+0d39  85 e8     sta $E8
+0d3b  20 8f 0a  jsr $0A8F
+0d3e  a9 04     lda #$04
+0d40  85 e8     sta $E8
+0d42  4c 66 0c  jmp $0C66
+0d45  24 e3     bit $E3
+0d47  50 07     bvc $0D50
+0d49  a9 0b     lda #$0B
+0d4b  85 e8     sta $E8
+0d4d  4c 66 0c  jmp $0C66
+0d50  a9 05     lda #$05
+0d52  85 e8     sta $E8
+0d54  4c 66 0c  jmp $0C66
+0d57  0c 50 07  nop $0750
+0d5a  a9 0b     lda #$0B
+0d5c  85 e8     sta $E8
+0d5e  4c 77 0c  jmp $0C77
+0d61  a9 05     lda #$05
+0d63  85 e8     sta $E8
+0d65  4c 77 0c  jmp $0C77
+0d68  9d 28 3f  sta $3F28,X
+0d6b  9d a8 23  sta $23A8,X
+===== $0d45 =====
+0d45  24 e3     bit $E3
+0d47  50 07     bvc $0D50
+0d49  a9 0b     lda #$0B
+0d4b  85 e8     sta $E8
+0d4d  4c 66 0c  jmp $0C66
+0d50  a9 05     lda #$05
+0d52  85 e8     sta $E8
+0d54  4c 66 0c  jmp $0C66
+0d57  0c 50 07  nop $0750
+0d5a  a9 0b     lda #$0B
+0d5c  85 e8     sta $E8
+0d5e  4c 77 0c  jmp $0C77
+0d61  a9 05     lda #$05
+0d63  85 e8     sta $E8
+0d65  4c 77 0c  jmp $0C77
+0d68  9d 28 3f  sta $3F28,X
+0d6b  9d a8 23  sta $23A8,X
+0d6e  9d a8 27  sta $27A8,X
+0d71  9d a8 2b  sta $2BA8,X
+0d74  9d a8 2f  sta $2FA8,X
+0d77  9d a8 33  sta $33A8,X
+0d7a  9d a8 37  sta $37A8,X
+0d7d  9d a8 3b  sta $3BA8,X
+0d80  9d a8 3f  sta $3FA8,X
+0d83  9d 50 20  sta $2050,X
+
+1700  06 7b 00 60 84 61 48 63 5b 65 cf 67 53 69 d7 6a 
+1710  5b 6c ee 6d 72 6f 46 72 ca 73 3e 76 be 77 82 79 
+1720  10 7c 00 80 e4 81 18 84 4c 86 30 88 14 8a 48 8c 
+1730  3d 8d 0e 8f df 90 b0 92 80 94 66 96 db 97 58 98 
+1740  ec 98 80 99 14 9a a8 9a 24 04 19 09 0e 11 04 19 
+1750  50 8c 50 8c 50 8c 50 8c 50 8c 50 8c 50 8c 50 8c 
+1760  50 8c 50 8c 50 8c 50 8c 50 8c 15 01 0a 08 50 8c 
+1770  50 8c 50 8c 50 8c 50 8c 50 8c 50 8c 50 8c 50 8c 
+
+2-byte LE 指针(按姿态索引):
+0->7b06  1->6000  2->6184  3->6348  4->655b  5->67cf  6->6953  7->6ad7  8->6c5b  9->6dee  10->6f72  11->7246  12->73ca  13->763e  14->77be  15->7982  16->7c10  17->8000  18->81e4  19->8418  20->864c  21->8830  22->8a14  23->8c48  24->8d3d  25->8f0e  26->90df  27->92b0  28->9480  29->9666  30->97db  31->9858  32->98ec  33->9980  34->9a14  35->9aa8  36->424  37->919  38->110e  39->1904  40->8c50  41->8c50  42->8c50  43->8c50  44->8c50  45->8c50  46->8c50  47->8c50  48->8c50  49->8c50  50->8c50  51->8c50  52->8c50  53->115  54->80a  55->8c50  56->8c50  57->8c50  58->8c50  59->8c50  60->8c50  61->8c50  62->8c50  63->8c50
+
+$0A55 字面解释(lo=$1700+A,hi=+1):
+0->7b06  1->7b  2->6000  3->8460  4->6184  5->4861  6->6348  7->5b63  8->655b  9->cf65  10->67cf  11->5367  12->6953  13->d769  14->6ad7  15->5b6a  16->6c5b  17->ee6c  18->6dee  19->726d  20->6f72  21->466f  22->7246  23->ca72  24->73ca  25->3e73  26->763e  27->be76  28->77be  29->8277  30->7982  31->1079  32->7c10  33->7c  34->8000  35->e480  36->81e4  37->1881  38->8418  39->4c84  40->864c  41->3086  42->8830  43->1488  44->8a14  45->488a  46->8c48  47->3d8c  48->8d3d  49->e8d  50->8f0e  51->df8f  52->90df  53->b090  54->92b0  55->8092  56->9480  57->6694  58->9666  59->db96  60->97db  61->5897  62->9858  63->ec98
+
+
+
+
+===== P9 追加片段（同一内存 dump 重放；addr/len 见标题） =====
+
+===== $0ADF 新游戏初始化（命 3 / 分 0 / 出生位） =====
+0adf  a9 03     lda #$03
+0ae1  8d c2 09  sta $09C2
+0ae4  a9 00     lda #$00
+0ae6  8d c0 09  sta $09C0
+0ae9  8d c1 09  sta $09C1
+0aec  8d cb 09  sta $09CB
+0aef  8d df 09  sta $09DF
+0af2  8d c5 09  sta $09C5
+0af5  8d d5 09  sta $09D5
+0af8  8d c4 09  sta $09C4
+0afb  8d d6 09  sta $09D6
+0afe  8d d1 08  sta $08D1
+0b01  8d d3 08  sta $08D3
+0b04  8d e9 00  sta $00E9
+0b07  8d cd 09  sta $09CD
+0b0a  8d ce 09  sta $09CE
+0b0d  8d cf 09  sta $09CF
+0b10  8d d0 09  sta $09D0
+0b13  a9 1f     lda #$1F
+0b15  8d d0 08  sta $08D0
+0b18  8d d2 08  sta $08D2
+0b1b  a9 ff     lda #$FF
+0b1d  8d c3 09  sta $09C3
+0b20  ad 50 c0  lda $C050
+0b23  ad 52 c0  lda $C052
+0b26  ad 57 c0  lda $C057
+0b29  ad 54 c0  lda $C054
+0b2c  a9 40     lda #$40
+0b2e  85 e3     sta $E3
+0b30  a9 08     lda #$08
+0b32  85 e8     sta $E8
+0b34  a9 11     lda #$11
+0b36  85 ed     sta $ED
+0b38  a9 1f     lda #$1F
+0b3a  8d d2 09  sta $09D2
+0b3d  a9 21     lda #$21
+
+===== $1800 新游戏入口 + $180D 回合初始化 + $1827 主循环 + $1848 本局进行旗 =====
+1800  20 df 0a  jsr $0ADF
+1803  a9 ff     lda #$FF
+1805  8d de 09  sta $09DE
+1808  a9 80     lda #$80
+180a  8d e9 00  sta $00E9
+180d  a9 00     lda #$00
+180f  8d d1 08  sta $08D1
+1812  8d ce 09  sta $09CE
+1815  8d cf 09  sta $09CF
+1818  8d d3 08  sta $08D3
+181b  a9 20     lda #$20
+181d  8d d0 08  sta $08D0
+1820  8d d2 08  sta $08D2
+1823  a9 10     lda #$10
+1825  85 ed     sta $ED
+1827  20 16 0c  jsr $0C16
+182a  20 5f 10  jsr $105F
+182d  20 d5 19  jsr $19D5
+1830  20 54 14  jsr $1454
+1833  20 a5 14  jsr $14A5
+1836  20 c2 14  jsr $14C2
+1839  20 e2 10  jsr $10E2
+183c  20 61 12  jsr $1261
+183f  20 e4 14  jsr $14E4
+1842  20 37 15  jsr $1537
+1845  20 4a 15  jsr $154A
+1848  ad de 09  lda $09DE
+184b  d0 da     bne $1827
+184d  60        rts 
+184e  4c 27 18  jmp $1827
+1851  ea        nop 
+1852  ea        nop 
+1853  ea        nop 
+1854  ea        nop 
+1855  ad c1 09  lda $09C1
+1858  f0 03     beq $185D
+185a  4c c8 18  jmp $18C8
+185d  ad c0 09  lda $09C0
+
+===== $11E0 分数+1 ($11F1) 与 $114F 送命/派敌 =====
+11e0  60        rts 
+11e1  a9 02     lda #$02
+11e3  8d ca 09  sta $09CA
+11e6  a9 ff     lda #$FF
+11e8  20 a8 fc  jsr $FCA8
+11eb  ce ca 09  dec $09CA
+11ee  d0 f6     bne $11E6
+11f0  60        rts 
+11f1  18        clc 
+11f2  ee c0 09  inc $09C0
+11f5  90 03     bcc $11FA
+11f7  ee c1 09  inc $09C1
+11fa  4c 76 1b  jmp $1B76
+11fd  60        rts 
+11fe  a9 1e     lda #$1E
+1200  85 50     sta $50
+1202  a0 1e     ldy #$1E
+1204  20 03 03  jsr $0303
+1207  60        rts 
+1208  60        rts 
+1209  2c c4 09  bit $09C4
+120c  70 10     bvs $121E
+120e  a9 40     lda #$40
+1210  0d c4 09  ora $09C4
+1213  8d c4 09  sta $09C4
+1216  20 52 12  jsr $1252
+1219  a9 08     lda #$08
+121b  8d c9 09  sta $09C9
+121e  ce c9 09  dec $09C9
+1221  d0 0b     bne $122E
+1223  a9 bf     lda #$BF
+1225  2d c4 09  and $09C4
+1228  8d c4 09  sta $09C4
+122b  4c ae 10  jmp $10AE
+122e  ac c7 09  ldy $09C7
+1231  b9 80 1e  lda $1E80,Y
+1234  8d c8 09  sta $09C8
+1237  29 1f     and #$1F
+1239  8d de 08  sta $08DE
+123c  2c c8 09  bit $09C8
+123f  10 0b     bpl $124C
+1241  50 06     bvc $1249
+1243  ce d0 08  dec $08D0
+1246  4c 4c 12  jmp $124C
+1249  ee d0 08  inc $08D0
+124c  ce c7 09  dec $09C7
+124f  4c de 10  jmp $10DE
+1252  a4 4e     ldy $4E
+1254  b9 00 1d  lda $1D00,Y
+1257  29 07     and #$07
+1259  a8        tay 
+125a  b9 40 1e  lda $1E40,Y
+125d  8d c7 09  sta $09C7
+
+===== $1B76 分数里程碑 → 速度参数 → $1BD4 重开本回合 =====
+1b76  ad c0 09  lda $09C0
+1b79  c9 15     cmp #$15
+1b7b  f0 1f     beq $1B9C
+1b7d  c9 21     cmp #$21
+1b7f  f0 25     beq $1BA6
+1b81  c9 2b     cmp #$2B
+1b83  f0 2b     beq $1BB0
+1b85  c9 36     cmp #$36
+1b87  f0 2c     beq $1BB5
+1b89  c9 3e     cmp #$3E
+1b8b  f0 32     beq $1BBF
+1b8d  c9 4a     cmp #$4A
+1b8f  f0 33     beq $1BC4
+1b91  c9 53     cmp #$53
+1b93  f0 34     beq $1BC9
+1b95  c9 62     cmp #$62
+1b97  f0 35     beq $1BCE
+1b99  4c 89 19  jmp $1989
+1b9c  a9 09     lda #$09
+1b9e  8d 01 15  sta $1501
+1ba1  a9 0b     lda #$0B
+1ba3  4c d4 1b  jmp $1BD4
+1ba6  a9 13     lda #$13
+1ba8  20 de 1b  jsr $1BDE
+1bab  a9 1f     lda #$1F
+1bad  4c d4 1b  jmp $1BD4
+1bb0  a9 1b     lda #$1B
+1bb2  4c d4 1b  jmp $1BD4
+1bb5  a9 05     lda #$05
+1bb7  20 de 1b  jsr $1BDE
+1bba  a9 0b     lda #$0B
+1bbc  4c d4 1b  jmp $1BD4
+1bbf  a9 17     lda #$17
+1bc1  4c d4 1b  jmp $1BD4
+1bc4  a9 21     lda #$21
+1bc6  4c d4 1b  jmp $1BD4
+1bc9  a9 19     lda #$19
+1bcb  4c d4 1b  jmp $1BD4
+1bce  a9 0d     lda #$0D
+1bd0  4c d4 1b  jmp $1BD4
+1bd3  60        rts 
+1bd4  a2 00     ldx #$00
+1bd6  a0 80     ldy #$80
+1bd8  20 66 03  jsr $0366
+1bdb  4c 0d 18  jmp $180D
+1bde  8d 55 c0  sta $C055
+1be1  a2 00     ldx #$00
+1be3  a0 20     ldy #$20
+1be5  20 66 03  jsr $0366
+
+===== $19D5 特殊出场门 + $1A04/$1A22/$1A36 低位生物出场 =====
+19d5  ad c5 09  lda $09C5
+19d8  c9 05     cmp #$05
+19da  f0 f3     beq $19CF
+19dc  c9 0d     cmp #$0D
+19de  f0 ef     beq $19CF
+19e0  c9 16     cmp #$16
+19e2  f0 eb     beq $19CF
+19e4  ad d5 09  lda $09D5
+19e7  c9 06     cmp #$06
+19e9  f0 e7     beq $19D2
+19eb  c9 0b     cmp #$0B
+19ed  f0 e3     beq $19D2
+19ef  c9 13     cmp #$13
+19f1  f0 df     beq $19D2
+19f3  c9 17     cmp #$17
+19f5  f0 db     beq $19D2
+19f7  ad c0 09  lda $09C0
+19fa  c9 13     cmp #$13
+19fc  90 49     bcc $1A47
+19fe  29 01     and #$01
+1a00  d0 45     bne $1A47
+1a02  a9 0c     lda #$0C
+1a04  8d dd 09  sta $09DD
+1a07  a4 4e     ldy $4E
+1a09  b9 00 1d  lda $1D00,Y
+1a0c  cd dd 09  cmp $09DD
+1a0f  d0 03     bne $1A14
+1a11  4c 22 1a  jmp $1A22
+1a14  c9 27     cmp #$27
+1a16  d0 03     bne $1A1B
+1a18  4c 36 1a  jmp $1A36
+1a1b  c9 54     cmp #$54
+1a1d  d0 28     bne $1A47
+1a1f  4c 36 1a  jmp $1A36
+1a22  a9 80     lda #$80
+1a24  8d ce 09  sta $09CE
+1a27  a9 21     lda #$21
+1a29  8d d2 08  sta $08D2
+1a2c  a2 6e     ldx #$6E
+1a2e  86 50     stx $50
+1a30  20 03 03  jsr $0303
+1a33  4c 47 1a  jmp $1A47
+1a36  a9 80     lda #$80
+1a38  8d cf 09  sta $09CF
+1a3b  a9 00     lda #$00
+1a3d  8d d3 08  sta $08D3
+1a40  a2 b4     ldx #$B4
+1a42  86 50     stx $50
+1a44  20 03 03  jsr $0303
+1a47  60        rts 
+1a48  18        clc 
+1a49  ad c2 09  lda $09C2
+1a4c  10 02     bpl $1A50
+1a4e  a9 00     lda #$00
+1a50  69 30     adc #$30
+1a52  85 9f     sta $9F
+1a54  a9 22     lda #$22
+1a56  85 f9     sta $F9
+1a58  a9 a0     lda #$A0
+1a5a  85 fc     sta $FC
+1a5c  a9 00     lda #$00
+1a5e  85 a0     sta $A0
+1a60  a9 9f     lda #$9F
+1a62  a0 00     ldy #$00
+1a64  20 53 19  jsr $1953
+1a67  60        rts 
+1a68  ee c5 09  inc $09C5
+1a6b  4c 36 1a  jmp $1A36
+1a6e  ee d5 09  inc $09D5
+1a71  4c 22 1a  jmp $1A22
+1a74  b0 d2     bcs $1A48
+1a76  a9 00     lda #$00
+1a78  ad c5 09  lda $09C5
+1a7b  c9 05     cmp #$05
+1a7d  90 3a     bcc $1AB9
+1a7f  c9 08     cmp #$08
+1a81  90 0f     bcc $1A92
+1a83  c9 0c     cmp #$0C
+
+===== $1A78 击杀越多出生点越外推 =====
+1a78  ad c5 09  lda $09C5
+1a7b  c9 05     cmp #$05
+1a7d  90 3a     bcc $1AB9
+1a7f  c9 08     cmp #$08
+1a81  90 0f     bcc $1A92
+1a83  c9 0c     cmp #$0C
+1a85  90 11     bcc $1A98
+1a87  c9 10     cmp #$10
+1a89  90 13     bcc $1A9E
+1a8b  c9 14     cmp #$14
+1a8d  90 15     bcc $1AA4
+1a8f  4c aa 1a  jmp $1AAA
+1a92  ee d0 08  inc $08D0
+1a95  ce d1 08  dec $08D1
+1a98  ee d0 08  inc $08D0
+1a9b  ce d1 08  dec $08D1
+1a9e  ee d0 08  inc $08D0
+1aa1  ce d1 08  dec $08D1
+1aa4  ee d0 08  inc $08D0
+1aa7  ce d1 08  dec $08D1
+1aaa  ee d0 08  inc $08D0
+1aad  ce d1 08  dec $08D1
+1ab0  ee d0 08  inc $08D0
+1ab3  ce d1 08  dec $08D1
+1ab6  4c bc 1a  jmp $1ABC
+
+===== $1E00/$1E08 姿态表 + $1E40/$1E48 步进段长表 =====
+1e00  11 12     ora ($12),Y
+1e02  13 14     slo ($14),Y
+1e04  15 11     ora $11,X
+1e06  12        kil 
+1e07  11 18     ora ($18),Y
+1e09  19 1a 1b  ora $1B1A,Y
+1e0c  18        clc 
+1e0d  1a        nop 
+1e0e  19 1b 1f  ora $1F1B,Y
+1e11  1e 1f 1e  asl $1E1F,X
+1e14  1f 1e 1f  slo $1F1E,X
+1e17  1e 1d 1e  asl $1E1D,X
+1e1a  1f 1e 1f  slo $1F1E,X
+1e1d  1e 1f 1e  asl $1E1F,X
+1e20  1f 1d 1f  slo $1F1D,X
+1e23  b5 00     lda $00,X
+1e25  85 00     sta $00
+1e27  b5 01     lda $01,X
+1e29  85 01     sta $01
+1e2b  4c 91 1d  jmp $1D91
+1e2e  a5 00     lda $00
+1e30  95 00     sta $00,X
+1e32  a5 01     lda $01
+1e34  95 01     sta $01,X
+1e36  4c 91 1d  jmp $1D91
+1e39  a5 00     lda $00
+1e3b  81 00     sta ($00,X)
+1e3d  a0 00     ldy #$00
+1e3f  84 07     sty $07
+1e41  0f 17 1f  slo $1F17
+1e44  27 2f     rla $2F
+1e46  07 1f     slo $1F
+1e48  37 3f     rla $3F,X
+1e4a  47 4f     sre $4F
+1e4c  57 5f     sre $5F,X
+1e4e  37 3f     rla $3F,X
+
+===== $1D00 脚本表（256B，盘面静态：本会话 5 次独立 dump 逐字节相同） =====
+  sha256 = 77a8ffbc0650f654bd726ed294e9fd5c581f7be7caa1d0889748076d33728d84
+  不同字节数 = 255/256（近置换）
+  语义 = 每帧用 $4E 索引取一个脚本字节：&7 选姿态表项，[$64,$E6) 原地、<$64 逼近、>=$E6 后退，
+         >=$30 / <$20 / >=$40 参与进出"8 帧步进段"的门（$1071/$1466）
+  原始字节属内存 dump，按仓库卫生规则不入库（只留指纹）。

@@ -30,5 +30,5 @@
 
 - [x] 镜像取证与保护类型判定（2026-12-03，[`docs/ANALYSIS.md`](docs/ANALYSIS.md) · [`docs/sector_map.txt`](docs/sector_map.txt) · [`docs/strings.txt`](docs/strings.txt)）
 - [x] HGR 页拼装序恢复与图形资产解码（2026-12-09：标题页＝扇区 112–143 线性 + bit0=左，无重排；`gen/assets.gen.js` 为构建期派生资产；全盘扫描证实标题页是唯一位图页，实机画面为程序化绘制）
-- [ ] 玩法规格文档定稿
-- [x] JS 重制引擎与原型（`index.html` 直接可玩；`_tests/_smoke.js` 确定性自检 hash=1fcead84）
+- [x] 玩法规格定稿（2026-12-10 P9：原机动态取证 → [`docs/P8_DYNAMIC.md`](docs/P8_DYNAMIC.md) §7「玩法铁证」，规则表逐条带 6502 地址；旧的 P6 推断口径已作废）
+- [x] JS 重制引擎与原型（`index.html` 直接可玩；2026-12-10 起引擎改为 ML 口径，`_tests/_smoke.js` 基线 `score=108 kills=108 rounds=11 hash=97615759`，`_tests/_flowsim.js` 15 组规则断言、`workshop/tools/_browsim.js` 浏览器路径集成自检）

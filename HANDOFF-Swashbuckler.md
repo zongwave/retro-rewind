@@ -37,6 +37,10 @@ Swashbuckler 是 Apple II（1981 前后）剑斗游戏，唯一镜像是一张�
 ```
 # 冒烟（原型引擎确定性自检）
 node implementations/js/games/swashbuckler_js/_tests/_smoke.js
+# 玩法单点规则（P9 起 15 组断言）
+node implementations/js/games/swashbuckler_js/_tests/_flowsim.js
+# 浏览器路径（把 index.html 内联脚本跑在假 DOM 上）
+node implementations/js/games/swashbuckler_js/workshop/tools/_browsim.js
 # headless 演示（bot 对局 + 帧画面 ASCII）
 node implementations/js/games/swashbuckler_js/js/game.js --headless 800 7
 # 本地静态服务（当前仓库不含服务器常驻；用这个启动）
@@ -48,6 +52,7 @@ implementations/js/games/swashbuckler_js/
   index.html                      # 可玩前端（canvas 280x192×3, 磷光绿）
   js/game.js                      # 引擎/渲染/headless（零 ROM，双端导出）
   _tests/_smoke.js                # 确定性冒烟（PASS）
+  _tests/_flowsim.js              # P9 玩法单点规则断言
   docs/{ANALYSIS.md,sector_map.txt,strings.txt}   # 取证报告（唯一权威证据）
   workshop/
     Swashbuckler (19xx)(-).zip    # 原始 zip（gitignore）
@@ -224,3 +229,39 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
   一帧 ≈ **75K cycles**、`$0C16` 每帧轮询一次 ⇒ 喂键必须跨帧，短按被吞（第一版 driven 的
   I/J/K/L/M 假阴性成因）。姿态号实测 `I=0x14 J=0x12 L=0x10 M=0x11 A/D=0x08 S=0x01`；
   驱动态工具已入库 `workshop/tools/bot_driver.spec.ts`（含死锁自动 poke 兜底）。
+
+## 13. P9 玩法引擎换血：ML 铁证全部落进 `js/game.js`(2026-12-10)✅
+
+**这一批把"推断规格"换成"机器事实"**：P6/P8 的玩法部分是猜的，P9 之后 `js/game.js` 里
+每一条规则都有原机地址做证据（变量名 = 地址、函数名 = 例程地址）。证据全文 =
+`docs/P8_DYNAMIC.md` **§7「玩法铁证（P9 定稿）」**，反汇编判读片段 =
+`workshop/evidence/p9_disasm_excerpts.txt`。
+
+- **新增命令（三条门，接手先跑）**：
+  ```
+  node implementations/js/games/swashbuckler_js/_tests/_smoke.js       # 整局确定性 + 计分口径 + 渲染哈希
+  node implementations/js/games/swashbuckler_js/_tests/_flowsim.js     # 15 组单点规则断言
+  node implementations/js/games/swashbuckler_js/workshop/tools/_browsim.js  # index.html 内联脚本跑在假 DOM 上
+  ```
+- **新基线（旧 hash `1fcead84` 作废）**：`_smoke.js` = `PASS score=108 kills=108 rounds=11 hash=97615759`
+  （seed 7 / 1500 帧）。五 seed 表见 §7.15。
+- **P6 推断被推翻的三条（别再写回去）**：
+  1. **分数不是 100/杀**，`$11F1` 是 **一杀一分**（`$09C0++`，进位到 `$09C1`）；
+  2. 被刺不是掉命即结束：`$1340` 尾段 **`JMP $180D` 重开本回合**，只有 `$136B` 把 `$09DE` 清 0 才 game over；
+  3. "对拼/格挡"不是通用无敌帧：`$1281/$12D6/$131D` 是**距离 × 玩家姿态**的枚举表，
+     且 `$131D`（姿态 `$14`）会**打掉玩家的 L 键**（`$09C3=#$00` ⇒ L 退化成 J）。
+- **本批新踩并修掉的判读错**（细节见 §7）：`$160E/$1650` 数尽是 **fallthrough 走一步脚本**（不是"杀满才动"）；
+  `$15B5` 左侧步进步 **bit6=1→`INC $08D1`=逼近**（与右侧相反）；`$119E` 是 `#$08 >= $09C5 就返回`；
+  `$13B7` 是 `d==6→空刺停顿`；四个距离是 **8 位回绕**减法；里程碑 `$15` 档送进 `$0366` 的 A 是
+  **`$0B`**（`$09` 是写给 `$1501` 的）；`$0B43` 只在 **`$0A8F` 出帧时**算距离 ⇒
+  **同帧内先挪敌人再判命中会读到上一帧的距离快照**（原机行为，已用测试钉住）。
+- **版权卫生**：`$1D00`(256B) 与 `$1E80`(96B) 是盘面数据 ⇒ 代码里换成 mulberry32 生成的**同构替身**；
+  `$1E00/$1E08/$1E40/$1E48`（8B 姿态循环 + 等差段长）是状态机事实，保留原值。
+- **API 变更（index.html 已同步）**：新增 `press/step/score/restart/scriptRun/botRun/hash16/bufferAscii/
+  POSE/APOSE/KEYMAP/MILESTONES`；**删除** `ENEMY_TYPES/BAND_Y/singleRun/applyKeys/world.player/
+  world.enemies/world.score/input.{left,right,turn,stabI…}`。对局中输入是
+  `world.keyQueue.push(KEYMAP[k])`（硬件锁存 ⇒ 一帧只认最后一个键，**没有长按连发**）。
+- **P10 任务书（下一棒）**：① 从 `$6000-$9AA8` 条带抽真实精灵（40B/行、bit0=最左，
+  配 `$0900` 目的表 + `$1700` 指针，见 §7.6）替掉占位剪影；② 重做 `gallery_dsk_straight/`
+  与 `sheet_top24.png`（用户已指出基本错位）；③ 4 个 actor 的物种命名与 `$ED` 是水平还是层高
+  （§7.16 第 1/4 条）。

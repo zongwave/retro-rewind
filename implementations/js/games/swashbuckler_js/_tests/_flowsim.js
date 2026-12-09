@@ -1,91 +1,186 @@
-﻿// _flowsim.js — 浏览器路径流程验收:index.html 的 keydown 语义(anyPress 边沿 + input.key 透传)
-// 驱动 boot→instr→title→playing 全链,以及 P6 推断机制(起手/格挡/突刺/OGRE 多刺/restart)。
-// 与 _smoke.js 分工:smoke 管对局哈希确定性,本文件管状态机与新机制因果。
+// _flowsim.js — P9 玩法流程验收：逐条钉住 ML 铁证的因果关系（口径见 docs/P8_DYNAMIC.md §7）
+// 与 _smoke.js 分工：smoke 管整局哈希确定性/计分口径，本文件管状态机与单点规则因果。
 'use strict';
 const Swash = require('../js/game.js');
 const assert = require('assert');
+const Z = Swash.POSE, A = Swash.APOSE;
 const buf = new Uint8ClampedArray(Swash.W * Swash.H * 4);
 
-function mk() { const w = Swash.makeWorld(11); w.spawnTimer = 99999; return w; } // 关随机刷怪,手工构造
-function pressKey(w, k) { w.anyPress = true; w.input.key = k; }            // 模拟 index.html keydown
-function tickN(w, n) { for (let i = 0; i < n; i++) Swash.tick(w); }
-function stab(w, k) { w.pendingKey = k; Swash.tick(w); }
-function drawPx(w) { Swash.render(w, buf); let n = 0; for (let i = 0; i < buf.length; i += 4) if (buf[i] > 60) n++; return n; }
-function putEnemy(w, name, x, extra) {
-  const t = Swash.ENEMY_TYPES.find(t => t.name === name);
-  w.enemies.push(Object.assign({ type: t, x, y: Swash.BAND_Y[t.band], face: x > w.player.x ? -1 : 1, speed: 0, hp: t.hp || 1, windup: 0, stun: 0 }, extra || {}));
+function drawPx(w) {                                  // 渲染后统计亮点数（判"有没有画东西"）
+  Swash.render(w, buf);
+  let n = 0;
+  for (let i = 0; i < buf.length; i += 4) if (buf[i] + buf[i + 1] > 120) n++;
+  return n;
 }
+function live(seed) {                                  // boot → title → playing（走真实 $1800/$0ADF/$180D）
+  const w = Swash.makeWorld(seed === undefined ? 11 : seed);
+  w.input.key = 'N'; Swash.tick(w);
+  w.anyPress = true; Swash.tick(w);
+  w.cycles = 0; w.wait = 0;
+  return w;
+}
+function freeze(w) {                                   // 关掉两个人形的节拍倒计时，方便单帧构造
+  w.z.$09DA = 0; w.z.$09DB = 0; w.wait = 0; w.cycles = 0;
+  return w;
+}
+function press(w, ch) { if (ch) w.keyQueue.push(Swash.KEYMAP[ch]); Swash.tick(w); }
+function face(w, right) { w.z.$E3 = (w.z.$E3 & ~0x40) | (right ? 0x40 : 0); }
+function distR(w, d) { w.z.$08D0 = (w.z.$ED + d) & 0xFF; }   // $08D7 = $08D0 - $ED
+function distL(w, d) { w.z.$08D1 = (w.z.$ED - d) & 0xFF; }   // $08D8 = $ED - $08D1
 
-// 1) boot 流程:N 跳 / I 进说明 / 鼠标 anyPress 视作 N
+// 1) boot 打字机流程：N 跳标题 / I 进说明 / 说明页任意键回标题
 {
-  const w = mk(); assert.strictEqual(w.state, 'boot');
-  pressKey(w, 'N'); Swash.tick(w); assert.strictEqual(w.state, 'title', 'N skips to title');
-  const w2 = mk(); pressKey(w2, 'I'); Swash.tick(w2); assert.strictEqual(w2.state, 'instr');
-  w2.input = Object.assign({}, w2.input, { key: '' }); w2.anyPress = false;
-  pressKey(w2, 'Q'); Swash.tick(w2); assert.strictEqual(w2.state, 'title', 'any key leaves instr');
-  const w3 = mk(); w3.anyPress = true; Swash.tick(w3); assert.strictEqual(w3.state, 'title', 'click=N skip');
-  const w4 = mk();
-  assert.strictEqual(drawPx(w4), 0);      // boot 首帧=空白(打字机起点,原机行为)
-  tickN(w4, 60);
-  assert.ok(drawPx(w4) > 100,             // 60 帧后已打出可见文本
-    'boot typewriter reveals text');
+  const w = Swash.makeWorld(9);
+  assert.strictEqual(w.state, 'boot');
+  assert.strictEqual(drawPx(w), 0, 'boot 首帧 = 空白（打字机起点）');
+  Swash.step(w, ''); Swash.step(w, '');
+  assert.ok(drawPx(w) > 0, '打字机逐帧揭示文本');
+  const t = Swash.makeWorld(9); t.input.key = 'N'; Swash.tick(t);
+  assert.strictEqual(t.state, 'title', 'N → 标题页');
+  const i = Swash.makeWorld(9); i.input.key = 'I'; Swash.tick(i);
+  assert.strictEqual(i.state, 'instr', 'I → 说明页');
+  i.anyPress = true; Swash.tick(i);
+  assert.strictEqual(i.state, 'title', '说明页任意键 → 标题页');
+  const c = Swash.makeWorld(9); c.anyPress = true; Swash.tick(c);   // 鼠标点击视作 N
+  assert.strictEqual(c.state, 'title', '点击 = N');
 }
-// 2) title→playing(anyPress)
+// 2) 标题页任意键 → 新开局（$1800 → $0ADF：命 3 / 分 0 / 玩家回中间 / 右人形在场）
 {
-  const w = mk(); w.state = 'title'; w.anyPress = true; Swash.tick(w);
+  const w = live();
   assert.strictEqual(w.state, 'playing');
+  assert.strictEqual(w.z.$09C2, 3, '新开局 3 条命');
+  assert.strictEqual(Swash.score(w), 0);
+  assert.strictEqual(w.z.$ED, 0x10, '回合初始玩家位 $10');
+  assert.strictEqual(w.z.$08D0, 0x20, '回合初始右人形位 $20');
+  assert.strictEqual(w.z.$00E9, 0x80, '右人形在场');
+  assert.strictEqual(w.z.$09CD, 0x00, '左人形初始不在场');
+  assert.strictEqual(w.z.$09C3, 0xFF, 'L 键门禁打开');
+  assert.strictEqual(w.z.$E3 & 0x40, 0x40, '开局面向右（$0B2C=$40）');
 }
-// 3) 起手→突刺:玩家不作为 = game over(struck)
+// 3) A/D 一步一格（原机无长按连发）、S 转身翻 $E3 bit6
 {
-  const w = mk(); w.state = 'playing';
-  putEnemy(w, 'PIRATE', w.player.x + 20, { face: -1 });
-  tickN(w, 1);
-  assert.ok(w.enemies[0].windup > 0, 'attacker enters windup');
-  tickN(w, 40);
-  assert.strictEqual(w.state, 'over');
-  assert.ok(w.hitLog.some(h => h.struck), 'strike lands as struck event');
+  const w = live(); freeze(w);
+  press(w, 'D'); assert.strictEqual(w.z.$ED, 0x11, 'D 右移一格');
+  press(w, '');  assert.strictEqual(w.z.$ED, 0x11, '无键不连发（原机每键一步）');
+  press(w, 'A'); assert.strictEqual(w.z.$ED, 0x10, 'A 左移一格');
+  const f0 = w.z.$E3 & 0x40; press(w, 'S');
+  assert.notStrictEqual(w.z.$E3 & 0x40, f0, 'S 翻面向位');
+  assert.strictEqual(w.z.$E8, f0 ? Z.IDLE_L : Z.IDLE_R, 'S 落到该面待机姿态');
 }
-// 4) 格挡:起手中被水平刺命中 = 硬直+震退,不扣分不得分;硬直期补刺击杀
+// 4) $09C3 门禁：L 平刺被封 → 退化成 J 背手（$0D16 → $0D22）
 {
-  const w = mk(); w.state = 'playing';
-  putEnemy(w, 'PIRATE', w.player.x + 20, { face: -1 });
-  tickN(w, 2);
-  const e = w.enemies[0]; assert.ok(e.windup > 0);
-  const px = e.x;
-  w.player.face = 1; stab(w, 'L');
-  assert.ok(e.stun > 0 && e.windup === 0 && e.hp === 1, 'parry stuns without kill');
-  assert.ok(Math.abs(e.x - px) >= 12 && e.x > px, 'parry knockback away from player');
-  assert.strictEqual(w.score, 0, 'parry itself scores nothing');
-  e.x = w.player.x + 18;
-  tickN(w, 22);                        // 等玩家刺冷却(20f);硬直中的敌人不还手
-  assert.strictEqual(w.state, 'playing', 'stunned foe cannot strike');
-  stab(w, 'L'); // 追击补刺(硬直中无抵抗力)
-  assert.ok(e.hp <= 0 || !w.enemies.includes(e), 'stunned foe dies to follow-up');
-  assert.ok(w.score >= 100);
+  const w = live(); freeze(w); face(w, true); w.z.$09C3 = 0;
+  press(w, 'L');
+  assert.strictEqual(w.z.$E8, Z.BACK_R, '面向右时 L 退化为 $0C');
+  const w2 = live(); freeze(w2); face(w2, false); w2.z.$09C3 = 0;
+  press(w2, 'L');
+  assert.strictEqual(w2.z.$E8, Z.BACK_L, '面向左时 L 退化为 $03');
 }
-// 5) OGRE:wave>=3 才出场;hp=3 需三刺;§A 推断口径
+// 5) 击杀右人形（$10FF → $111B）：射程 9 内一刺必杀、$09C5++、随后 $1854 奇偶只派一个人形
 {
-  assert.ok(Swash.ENEMY_TYPES.some(t => t.name === 'OGRE'));
-  const w = mk(); w.state = 'playing'; w.player.face = 1;
-  const e0 = { hp: 3, stun: 500 }; // 先硬直钉住,单测 hp 堆叠(起手/格挡交互另有专测)
-  putEnemy(w, 'OGRE', w.player.x + 16, e0);
-  const e = w.enemies[0];
-  stab(w, 'L'); assert.strictEqual(e.hp, 2, 'ogre takes 1st stab');
-  tickN(w, 22); // 玩家刺冷却
-  stab(w, 'L'); assert.strictEqual(e.hp, 1, 'ogre takes 2nd stab');
-  tickN(w, 22);
-  stab(w, 'L'); assert.ok(e.hp <= 0, 'ogre dies on 3rd stab');
-  assert.ok(w.score >= 500, 'ogre worth 500');
-  // wave 过滤:构造 spawn 在 wave1 不会选到 OGRE(池内无它)
-  const pool = Swash.ENEMY_TYPES.filter(t => !t.minWave || 1 >= t.minWave);
-  assert.ok(!pool.some(t => t.name === 'OGRE'));
+  const w = live(); freeze(w); face(w, true); w.z.$08DE = 0x12; distR(w, 8);
+  press(w, 'L');
+  assert.strictEqual(Swash.score(w), 1, '一杀一分（$11F1）');
+  assert.strictEqual(w.z.$09C5, 1, '右人形击杀计数 ++');
+  assert.strictEqual(w.z.$09CD, 0x80, 'score=1 为奇 → $1854 只派左人形');
+  assert.strictEqual(w.z.$00E9, 0x00, '同时右人形清场');
+  assert.strictEqual(w.z.$08D1, 0, '左人形从左侧边界进场');
+  assert.ok(w.hitLog.some(h => h.kill === 1));
 }
-// 6) over→restart:I 边沿重开,P6 后 input 带 key 字段
+// 6) 射程边界：$08D7=9 命中（$10FF `> 9` 才拒）、=10 落空、$11 起手时同距离变成对拼 $1186
 {
-  const w = mk(); w.state = 'over'; w.score = 300;
-  stab(w, 'I');
-  assert.strictEqual(w.state, 'playing');
-  assert.strictEqual(w.score, 0);
-  assert.strictEqual(w.input.key, '', 'restart resets text key');
+  const hit = live(); freeze(hit); face(hit, true); hit.z.$08DE = 0x12; distR(hit, 9);
+  press(hit, 'L');
+  assert.strictEqual(Swash.score(hit), 1, '$08D7=9 仍在射程内');
+  const miss = live(); freeze(miss); face(miss, true); miss.z.$08DE = 0x12; distR(miss, 10);
+  press(miss, 'L');
+  assert.strictEqual(Swash.score(miss), 0, '$08D7=10 空刺不加分');
+  assert.strictEqual(miss.z.$00E9 & 0xC0, 0x80, '空刺后右人形仍在场');
+  const parry = live(); freeze(parry); face(parry, true); parry.z.$08DE = A.R_WIND; distR(parry, 8);
+  press(parry, 'L');
+  assert.strictEqual(Swash.score(parry), 0, '对拼（$1186）不加分');
+  assert.strictEqual(parry.z.$09C2, 3, '对拼不掉命');
+  assert.strictEqual(parry.z.$09CB, 1, '$09CB=1 → $1198 立刻返回（首碰不进快循环）');
 }
-console.log('FLOWSIM PASS  boot/instr/title/parry/strike/ogre/restart all green');
+// 7) 被刺（$1281 d<4 → $1340）：命 -1、L 键门禁关（$135C=$80）、$180D 重开本回合而非结束
+{
+  const w = live(); freeze(w); w.z.$08DE = A.R_WIND; distR(w, 3);
+  press(w, '');
+  assert.strictEqual(w.z.$09C2, 2, '被刺掉一条命');
+  assert.strictEqual(w.z.$09C3, 0x80, '$135C 关 L 键门禁');
+  assert.strictEqual(w.state, 'playing', '被刺只重开本回合');
+  assert.strictEqual(w.z.$ED, 0x10, '$180D 玩家回中间');
+  assert.strictEqual(w.z.$08D0, 0x20, '$180D 右人形回 $20');
+  assert.strictEqual(Swash.score(w), 0, '$180D 不清分数');
+  assert.ok(w.hitLog.some(h => h.round === 1));
+}
+// 8) 命数归零（$136B → $09DE=0 → $1848）：本局结束 → over
+{
+  const w = live(); freeze(w); w.z.$09C2 = 1; w.z.$08DE = A.R_WIND; distR(w, 3);
+  press(w, '');
+  assert.strictEqual(w.state, 'over', '命尽 → game over');
+  assert.strictEqual(w.z.$09DE, 0);
+}
+// 9) $114F 送命：分数 $09C0 从 $16 加到 $17 → 命 +1
+{
+  const w = live(); freeze(w); face(w, true); w.z.$09C0 = 0x16; w.z.$08DE = 0x12; distR(w, 8);
+  press(w, 'L');
+  assert.strictEqual(Swash.score(w), 0x17);
+  assert.strictEqual(w.z.$09C2, 4, '$115A 分数踩到 $17 → 送一条命');
+}
+// 10) $1B76 里程碑：分数踩到 $21 → 改速度参数 + 立刻重开本回合（不清分/命）
+{
+  const w = live(); freeze(w); face(w, true); w.z.$09C0 = 0x20; w.z.$08DE = 0x12; distR(w, 8);
+  press(w, 'L');
+  assert.strictEqual(Swash.score(w), 0x21, '里程碑保留并落在 $21');
+  assert.strictEqual(w.speed, 0x1F, '$1B8F 第二档速度参数 $1F');
+  assert.strictEqual(w.z.$ED, 0x10, '$1BD4 → $180D 重开本回合');
+  assert.strictEqual(w.z.$08D0, 0x20);
+  assert.strictEqual(w.z.$09C2, 3, '里程碑不掉命');
+  assert.strictEqual(w.z.$00E9 & 0x40, 0x00, '里程碑走 $1BD4 早退，不走击杀收尾');
+}
+// 11) 右低位生物：M'（$0B）射程 6 内击杀并加分（$165D）
+{
+  const w = live(); freeze(w); face(w, true); w.z.$09CE = 0x80; w.z.$08D2 = w.z.$ED + 6;
+  press(w, 'M');
+  assert.strictEqual(Swash.score(w), 1, '$166F 击杀加分');
+  assert.strictEqual(w.z.$09CE, 0, '击杀后撤出场');
+  assert.strictEqual(w.z.$08D2, 0x23, '$1676 复位出场位');
+}
+// 12) 左低位生物：M（$05）面向左移除它，但不加分（$1680）
+{
+  const w = live(); freeze(w); face(w, false); w.z.$09CF = 0x80; w.z.$08D3 = w.z.$ED - 5;  // ????? $0A8F ?? ? ?????????????
+  press(w, 'M');
+  assert.strictEqual(Swash.score(w), 0, '$1680 分支不计分');
+  assert.strictEqual(w.z.$09CF, 0, '左低位生物被移除');
+  assert.strictEqual(w.z.$09C2, 3);
+}
+// 13) $154A：左低位生物贴脸打掉 L 键并计数，累计满 4 次才吃刺
+{
+  const w = live(); freeze(w); w.z.$00E9 = 0; w.z.$09CF = 0x80; w.z.$08D3 = w.z.$ED - 4; w.z.$09DF = 3;
+  press(w, '');
+  assert.strictEqual(w.z.$09C2, 2, '第 4 次贴脸 → $1574 → $1340 被刺');
+  assert.strictEqual(w.z.$09DF, 0, '$1351 清贴脸计数');
+  assert.strictEqual(w.z.$09C3, 0x80, '被刺后 L 键门禁重新打开前为 $80');
+}
+// 14) 击杀后的 $11C7 停顿折算成空转帧：空转帧里既不读键也不推进 $4E（原机阻塞在 $0303）
+{
+  const w = live(); freeze(w); face(w, true); w.z.$08DE = 0x12; distR(w, 8);
+  press(w, 'L');
+  assert.ok(w.wait >= 1, '击杀停顿应折算出空转帧（wait=' + w.wait + '）');
+  const e4 = w.z.$4E;
+  w.keyQueue.push(Swash.KEYMAP.D);
+  Swash.tick(w);
+  assert.strictEqual(w.keyQueue.length, 1, '空转帧不读键');
+  assert.strictEqual(w.z.$4E, e4, '空转帧不推进脚本索引');
+}
+// 15) 渲染：对局画面有精灵、HUD 有分数文本（不同分数渲染哈希不同）
+{
+  const w = live();
+  const h0 = (() => { Swash.render(w, buf); return Swash.hash16(buf); })();
+  w.z.$09C0 = 0x09;
+  const h1 = (() => { Swash.render(w, buf); return Swash.hash16(buf); })();
+  assert.notStrictEqual(h0, h1, 'HUD 分数进入渲染');
+  assert.ok(drawPx(w) > 200, '对局画面有内容');
+}
+console.log('FLOWSIM PASS  boot/title/A-D-S/L 门禁/击杀/射程/对拼/被刺/送命/里程碑/低位生物/空转帧/HUD 全绿');
