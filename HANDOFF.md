@@ -2909,3 +2909,30 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 下批 **P5b7=R-MOVE-1 落地**（作用域仅「内核位移规则」：`kernel(θ,d)→(ΔX,ΔY)` + SX/SY 象限表 +
   T 表 65 项常量注 provenance；`trace.rs` 加 v3 字段/事件解析；`tests/model_vs_trace.rs` 解一条
   逐 T 事件比对 Δ 的测试。派发时机=R-MOVE-2、转态/清零=R-MOVE-3、外部写手=R-MOVE-2 明确排除）。
+
+## 2026-12-09 P5b7：R-MOVE-1 落地批（运动内核位移规则，第一条运动侧 Rust 规则）
+
+- **落地**：`crates/games/double-dragon-ii/src/motion.rs` —— `displacement(θ,d)→MotionDelta{x,y}`
+  + `coefficients(θ)`（bit6==0 才对调）+ `quadrant(θ)=θ>>6` + `SINE_TABLE[65]`（provenance
+  程序镜像 `$9EEF..$9F2F`，与 JS 侧 `motion_verify.js` 两份常量由该工具每次重读镜像比对锁死）
+  + `QUADRANT_X_SIGN=[1,1,-1,-1]`/`QUADRANT_Y_SIGN=[1,-1,-1,1]`（四臂 (+,+) (+,−) (−,−) (−,+)）。
+  分量 `=系数·d>>1`，单位=24 位坐标单位（`X=$80:$77:$A4`/`Y=$9B:$92:$89`），非帧末整数像素。
+- **差分**：`tests/model_vs_trace.rs::model_matches_motion_kernel`（全 6000 帧不限窗口）
+  **1822/1822 次实观测写回 Δ 与模型逐位相等（幅值+符号）**；并钉住三个见证计数
+  （核入口 1623 / d==0 早返 712 / 写回 1822）与恒等式 `写回 = 2×(入口−早返)`，golden 变形即失败。
+- **作用域纪律**：只承诺「给定 θ,d 的位移贡献」。**未**接进 `Game::tick()`——何时对哪个槽调用
+  内核、谁装载/清零 d、状态如何转换均无 golden（R-MOVE-2/3），先接线等于凭空发明派发；
+  `game.rs` 的 TODO 里显式记了这条理由。帧末坐标差分口径与被证据列出的 104 处非内核写手一律
+  排除在规则外（差分对象是变换件事件，不是帧末坐标）。
+- 契约侧：`specs/gamediff/README.md` v3 节新增「规则 R-MOVE-1」小节（公式全文+落地位置+差分读数
+  +明确排除项）；crate README 现状节同步（R-PAD-1 与 R-MOVE-1 双 ✅、纪律补「一次一条」）。
+- trace.rs 新增 v3 读取面：`read_motion_trace`/`MotionRow`（ang/dist/xfrac/y3 逐槽）/
+  `MotionEvent::{Kernel,Transform}`（`mev` 严格解析，畸形 token 直接报错而非跳过）/
+  `default_trace_v3_path`（env `DD2_TRACE_V3`）。
+- 门链：`cargo fmt --check` 过、`cargo clippy -p double-dragon-ii --all-targets` **0 警告**、
+  `cargo test -p double-dragon-ii` = lib 5 + model_vs_trace 2(挂 1 ignored) + trace_golden 6
+  **全绿**（基线 5 挂 1 → 13 挂 1，只增不减）。
+- 本批零 JS 改动（v3 golden 与采集器沿用 P5b6 入库版本，逐字节未动）；sabotage 线未触碰。
+- 下批 **P5b8=R-MOVE-2 取证**（`$0316` 写手 7 站归属 + `$9E38` 派发时机：谁在何帧对哪个槽调用、
+  节拍来源；候选口径=已证 `slot_restart_tail_81f2` 表装载 / `state15_init_8d91` 清零 /
+  `ret$8067` 七槽派发链）；取证闭合前 R-MOVE-1 保持「自由函数不接线」。

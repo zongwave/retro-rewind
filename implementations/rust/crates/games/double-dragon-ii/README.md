@@ -5,14 +5,24 @@
 `Game::tick()` = input → player → entities → scripts → collision → camera。
 
 ## 纪律
-- **无 golden 不落地**：每条规则必须复现 `specs/gamediff/` 定义的 dd2-trace/v1
-  golden（由零 ROM 的 JS 复刻运行时生产，可信度经 machine_xcheck 机器级差分传递）。
+- **无 golden 不落地**：每条规则必须复现 `specs/gamediff/` 定义的 dd2-trace golden
+  （v1/v2/v3，由零 ROM 的 JS 复刻运行时生产，可信度经 machine_xcheck 机器级差分传递）。
+- **一次一条**：一条规则一批，作用域写进规则文档；证据没闭合的部分（派发时机、参数
+  生命周期、状态转换）留在契约里当 TODO，不用抽象把它们提前补齐。
 - **无证据不命名**：地址/语义只在 idiom 层 doc 或 bot 实战口径有出处时断言，
   其余留 `TODO(evidence)`。
 - 运行时零 ROM；本 crate 不接触任何 ROM 字节。
 
-## 现状（batch 1，2026-12-09）
+## 现状（2026-12-09，P5b2/P5b7 后）
 - ✅ 领域词汇表：Pad/SceneMode/SlotState/WorldPos/Slot/EntityTable（出处见 domain.rs 注）
-- ✅ golden 生产端：`workshop/tools/domain_trace.js` + `tapes/trace_play1.jsonl`（6000 帧实战带）
-- ✅ golden 消费端：trace_golden.rs 3 测（解析/活性/状态字节证据域）
-- ⬜ 规则：逐批落地，`tests/model_vs_trace.rs` 每批变绿一项
+- ✅ golden 生产端：`workshop/tools/domain_trace.js`（`--contract v1|v2|v3`）+
+  `tapes/trace_play1{,_v2,_v3}.jsonl`（同一 6000 帧实战带；v3 为超集，含 24 位坐标第 3
+  字节、内核入参与调用粒度事件流 `mev`）
+- ✅ golden 消费端：trace_golden.rs 6 测（解析/活性/状态字节证据域 + v3 字段与 mev 严格解析）
+- ✅ 规则 **R-PAD-1**（input 边沿锁存）：`domain::PadLatch`，差分 2773/2773 帧零误差
+  （`tests/model_vs_trace.rs::model_matches_trace_pad_latch`，v2 golden，作用域=局内稳态）
+- ✅ 规则 **R-MOVE-1**（运动内核位移）：`motion::displacement`，1822/1822 次实观测 24 位
+  写回 Δ 逐位相等（`::model_matches_motion_kernel`，v3 golden；**未**接进 `Game::tick()`，
+  接线所需派发时机/参数生命周期属 R-MOVE-2/3）
+- ⬜ R-MOVE-2 参数生命周期（`$0316` 装载/清零与派发时机）→ R-MOVE-3 状态转换
+- ⬜ player/entities/scripts/collision/camera 各相位规则：逐批落地，`model_vs_trace.rs` 每批变绿一项

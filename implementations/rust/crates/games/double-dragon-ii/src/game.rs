@@ -21,6 +21,11 @@ impl Game {
     /// anchored cadence phase; play steady state in scope).
     /// TODO(evidence) per phase, in landing order:
     ///   player    — player_slot_scheduler + slot_motion_tick
+    ///             (R-MOVE-1 `motion::displacement` is landed as a free
+    ///             function but deliberately NOT called here yet: nothing is
+    ///             evidenced about *when* the kernel runs for a slot or who
+    ///             loads/clears its distance — wiring it before that evidence
+    ///             would invent dispatch. See R-MOVE-2/3 in specs/gamediff.)
     ///   entities  — slot_state_tick / slot_script_tick
     ///   scripts   — stage spawn tables (recordbuf/scenemode evidence)
     ///   collision — hit/throw rules (pair_* families)

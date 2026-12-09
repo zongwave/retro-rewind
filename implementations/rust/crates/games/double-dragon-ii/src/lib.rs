@@ -16,8 +16,11 @@
 //! ```
 //!
 //! Verification contract: every rule landed here must reproduce the
-//! `dd2-trace/v1` goldens (see `specs/gamediff/README.md`) produced by the
-//! zero-ROM JS runtime. No golden, no rule. No ROM at runtime, ever.
+//! `dd2-trace` goldens (v1/v2/v3, see `specs/gamediff/README.md`) produced by
+//! the zero-ROM JS runtime. No golden, no rule. No ROM at runtime, ever.
+//!
+//! Landed rules: **R-PAD-1** (input edge latch, [`PadLatch`]) and **R-MOVE-1**
+//! (motion kernel displacement, [`motion`]).
 //!
 //! Uncertainty policy: addresses/semantics are only asserted where the JS
 //! idiom layer or the battle-tested bot reader provides evidence; anything
@@ -25,7 +28,9 @@
 
 pub mod domain;
 pub mod game;
+pub mod motion;
 pub mod trace;
 
 pub use domain::{EntityTable, Pad, PadLatch, SceneMode, Slot, SlotState, WorldPos};
 pub use game::Game;
+pub use motion::{displacement, MotionDelta, SINE_TABLE};
