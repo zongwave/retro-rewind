@@ -25,7 +25,19 @@ const SPEC={
   F2:{f:3300,note:"目标圈等待环入口 $F1←2（模拟「已见过两次 NMI」）"},
   FM:{f:3300,note:"目标圈的 NMI 在 INC $F1 之前把它减 1（净效果=本次 NMI 不记账）"},
   SP:{f:3299,note:"慢道圈 $35←$80 ⇒ 该圈走快道"},
-  SM:{f:4099,note:"快道圈 $35←$00 ⇒ 该圈走慢道(本带快道段内从未观测过链入口)"}};
+  SM:{f:4099,note:"快道圈 $35←$00 ⇒ 该圈走慢道(本带快道段内从未观测过链入口)"},
+  /* E4/E5：P5b11 只证到「5 次翻转全在 STA $35@$EEF8，且判定输入=$E0 bit4 AND $063F bit7，
+     与 tape 的 Start 键重合」——那是**高相关**。E4 在判定读取时刻清掉 bit4（必要条件检验），
+     E5 在同一时刻、同一长度清掉另一个位 bit5（写入动作本身的对照）。*/
+  E4:{f:3999,until:4009,mask:0x10,note:"f3999..4009 每次 $EEE7 读 $E0 之前清 bit4 ⇒ 预测该窗内 $35 不翻转"},
+  /* E5 首版写的是「清 bit5」，实测 $E0 在窗口内只有 bit4 一个置位（pre=$10），清 bit5 是空写
+     ⇒ 那版退化成第二个 baseline，什么都没对照。改成**置**一个判定不看好的位（bit5），
+     才真正对照「在判定时刻写 $E0」这个动作本身。*/
+  E5:{f:4001,until:4001,mask:0x20,set:true,note:"对照：同一判定时刻把 bit5 置 1（判定只看 bit4 与 $063F bit7）⇒ 预测翻转照常"},
+  /* E6 正向：基线里 $063F=$80 在整个慢道段恒成立（带内取值只有 0/$80），差异全在 $E0 bit4，
+     所以单给一个非翻转圈的 $E0 置 bit4 就应当立刻翻转 ⇒ 「bit4 是充分条件」的正向检验。
+     窗口只开一帧：多圈连续置位会让 $35 每圈翻转一次（EOR #$80），那是另一个实验。*/
+  E6:{f:3299,until:3299,mask:0x10,set:true,note:"正向：f3299 这一圈判定时刻把 $E0 bit4 置 1（基线该圈 e0=$00）⇒ 预测立刻翻转，慢道段提前结束"}};
 const spec=RUN==="baseline"?null:SPEC[RUN]; if(!spec&&!RUN.startsWith("baseline")) throw new Error("未知 run "+RUN);
 const N=parseInt(arg("--frames","6000"),10);
 const [W0,W1]=arg("--win","3227-6000").split("-").map(v=>parseInt(v,10));
@@ -44,13 +56,24 @@ const TAKEN={bmi:(c)=>c.n===1,bcc:(c)=>c.c===0,beq:(c)=>c.z===1};
 /* 挂点表（log 址；phys=0x1E000+(log-$E000)，带内 $C000 窗固定在 8k bank14/15，见证据文档口径节）*/
 const T=[[0xed88,0xa9,"head"],[0xed92,0xa5,"lda35"],[0xed94,0x30,"br_fast","bmi"],
   [0xedc0,0x20,"jsr_fc43"],[0xedd9,0xa5,"wait0"],[0xeddd,0x90,"br_spin","bcc"],
-  [0xeddf,0xf0,"br_eq2","beq"],[0xede9,0xad,"tickinc"],[0xebf7,0xe6,"nmi_inc"]];
+  [0xeddf,0xf0,"br_eq2","beq"],[0xede9,0xad,"tickinc"],[0xebf7,0xe6,"nmi_inc"],
+  /* E4/E5 用：翻转判定的读取时刻与写入时刻（$EEE4 圈头服务，见证据文档反汇编）
+   *   $EEE7 LDA $E0 / $EEE9 AND #$10 / $EEEB BEQ 出口 / $EEED LDA $063F / $EEF0 BPL 出口
+   *   $EEF4 LDA $35 / $EEF6 EOR #$80 / $EEF8 STA $35   ⇒ $EEF8 = 翻转真的发生了 */
+  [0xeee7,0xa5,"lda_e0"],[0xeef8,0x85,"flip35"]];
 for(const e of T){ const ph=0x10000+e[0];
   if(prg[ph]!==e[1]) throw new Error("挂点 opcode 自检失败 log$"+e[0].toString(16)+" 期望 "+e[1].toString(16)
     +" 实为 "+prg[ph].toString(16)); }
 const TAG=new Map(T.map(e=>[e[0],e]));
 let frame=0, lap=-1, spins=0, epOpen=false;
+/* 干预可见性声明：E4/E5 写的是 RAM $E0 本身，同圈内其它读 $E0 的服务看到的也是改后的值；
+   这不破坏单变量性（对照 E5 同样写 $E0），但结论的作用域要写成「该判定输入」而非「只有该读者」。*/
+const selfWriteNote="（写入对象=RAM $E0，同圈其它读者同样可见）";
 const out={run:RUN,frames:N,win:arg("--win"),poke:null,laps:[],snap:[],f1w:[]};
+/* 干预窗记账：n=窗内命中判定挂点的次数，writes=其中真的改了 $E0 的次数
+ * （两者可以不等——E5 首版清 bit5 时 $E0 只有 bit4 置位，清它属于空写，n>writes=0 就说明
+ *   那一版什么都没干预，退化成第二个 baseline；对照必须让 writes>0）*/
+const ivStat={n:0,writes:0,last:null};
 let cur=null;
 const endLap=()=>{ if(cur){ out.laps.push(cur); cur=null; } };
 /* 干预与还原（都挂在决策时刻）*/
@@ -74,7 +97,7 @@ cpu.onEnd=()=>{
   const e=TAG.get(cpu.pc);
   if(e){ const name=e[2];
     if(name==="head"){ endLap(); lap++; cur={f0:frame,lap,a4:m[0x4a5],fast:null,chain:0,spins:0,
-        f1wait:null,eq2:null,tick:null,span:0}; spins=0; epOpen=false; }
+        f1wait:null,eq2:null,tick:null,span:0,e0:null,f63f:null,flip:0,s35:null}; spins=0; epOpen=false; }
     else if(name==="lda35"){ doPoke("lda35");
       if(spec&&(RUN==="SP"||RUN==="SM")&&out.poke&&out.poke.done&&!out.poke.restored&&lap>out.poke.lap){
         const cur35=m[0x35]&0xFF;
@@ -88,6 +111,16 @@ cpu.onEnd=()=>{
     else if(name==="jsr_fc43"&&cur) cur.chain=1;
     else if(name==="br_eq2"&&cur) cur.eq2=TAKEN.beq(cpu)?1:0;
     else if(name==="tickinc"&&cur) cur.tick=m[0x4a5];
+    else if(name==="lda_e0"){
+      if(cur){ cur.e0=m[0xe0]; cur.f63f=m[0x063f]; }
+      if(spec&&spec.mask&&frame>=spec.f&&frame<=spec.until){
+        ivStat.n++;
+        const pre=m[0xe0], post=spec.set?(pre|spec.mask)&0xFF:(pre&(~spec.mask))&0xFF;
+        if(pre!==post){ m[0xe0]=post; ivStat.writes++; ivStat.last={f:frame,lap,pre,post};
+          if(!out.poke) pokeLog({where:"$EEE7 LDA $E0 之前（窗口 "+spec.f+".."+spec.until+"，逐次"
+            +(spec.set?"置 ":"清 ")+(spec.mask===0x10?"bit4":"bit5")+"）",f:frame,until:spec.until,lap,addr:"$E0",pre,post,
+            note:spec.note+selfWriteNote}); } } }
+    else if(name==="flip35"&&cur){ cur.flip=1; cur.s35=m[0x35]; }
   }
   if(oe) oe();
 };
@@ -105,6 +138,7 @@ for(let f=0;f<N;f++){ frame=f;
   if(inWin(f)){ const row=[]; for(let s=0;s<7;s++) row.push(m[0x77+s]|(m[0x80+s]<<8), m[0x89+s]|(m[0x92+s]<<8));
     out.snap.push([f,row]); } }
 endLap();
+if(out.poke) Object.assign(out.poke,{n:ivStat.n,writes:ivStat.writes,last:ivStat.last});
 const jOut=arg("--json",null); if(jOut) fs.writeFileSync(jOut,JSON.stringify(out));
 console.log(RUN+": 圈="+out.laps.length+" 链入口="+out.laps.filter(l=>l.chain).length
   +" 跨度分布="+JSON.stringify(out.laps.reduce((o,l)=>((o[l.span]=(o[l.span]||0)+1),o),{}))
@@ -148,6 +182,17 @@ function compare(pa,pb){
   console.log("  $04A5 每圈 +1 违例数（两侧都算，含回绕）：基线="
     +base.laps.slice(1).filter((l,i)=>(l.tick-base.laps[i].tick+256)%256!==1).length
     +"  对照="+iv.laps.slice(1).filter((l,i)=>(l.tick-iv.laps[i].tick+256)%256!==1).length);
+  /* 翻转($EEF8 STA $35)发生圈对比：E4/E5 的因果读数就在这里 */
+  if(iv.laps.some(l=>l.flip)||base.laps.some(l=>l.flip)){
+    const fl=(arr)=>arr.filter(l=>l.flip).map(l=>"lap"+l.lap+"/f"+l.f0+"($35←"+((l.s35^0x80)&0xff).toString(16)+")");
+    console.log("  基线翻转圈 = "+(fl(base.laps).join(" ")||"-"));
+    console.log("  对照翻转圈 = "+(fl(iv.laps).join(" ")||"-"));
+    const w=iv.poke; const inWin=(l)=>l.flip&&l.f0>=w.f&&l.f0<=w.until;
+    console.log("  干预窗 f"+w.f+".."+w.until+" 内对照翻转次数="+iv.laps.filter(inWin).length
+      +"，基线同窗翻转次数="+base.laps.filter(inWin).length
+      +"；对照窗内每圈读数 e0="+iv.laps.filter(l=>l.f0>=w.f&&l.f0<=w.until).map(l=>l.e0===null?"-":l.e0.toString(16)).join(" ")
+        +" f63f="+iv.laps.filter(l=>l.f0>=w.f&&l.f0<=w.until).map(l=>l.f63f===null?"-":l.f63f.toString(16)).join(" "));
+  }
   let div=-1;
   outer: for(let i=0;i<Math.min(base.snap.length,iv.snap.length);i++)
     for(let c=0;c<14;c++) if(base.snap[i][1][c]!==iv.snap[i][1][c]){ div=base.snap[i][0]; break outer; }
