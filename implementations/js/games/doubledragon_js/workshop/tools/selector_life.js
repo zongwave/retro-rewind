@@ -23,7 +23,12 @@
  *      当场算预测值（常数/表+索引/间址指针/寄存器传递/入口寄存器）。执行与否用 P5b12
  *      定案的连续观察对：onEnd 的 pc 是下一条待执行址 ⇒ "def@D 执行过"= 上一次观察
  *      pc===log(D) 且本次 pc===log(D+len) 且两侧 physOf 都落回同一个 phys。
- * 用法: node tools/selector_life.js [--tape tape_play1] --frames 6000 --win 3227-6000 --json /tmp/sl.jsonl */
+ *   ⑤ **P5b20 两处口径修复**（详见上面 ③ 与写手层的注释）：分支 taken 按 physOf 比较；feeder 按
+ *      传输寄存器问值来源。二者只动「分支层」与「值来源层」，事件层（总线写、归属、装载站）
+ *      的字段一字不改——本批的回归自证就是把两次采集的 jsonl 去掉 {br,fk,fe,arm,alts,sdp,pred,ok}
+ *      之后与 P5b19 已提交那份比逐字节相同。
+ * 用法: node tools/selector_life.js [--tape tape_play1] --frames 6000 --win 3227-6000 --json /tmp/sl.jsonl
+ *      （--win 上界是**开区间**：3227-6000 才含 f5999；写成 3227-5999 会整帧丢掉末帧事件，P5b20 §6.1）*/
 const path=require("path"),fs=require("fs");
 const W=path.join(__dirname,".."), WD=path.join(W,"..");
 const argv=process.argv.slice(2),arg=(n,d)=>{const i=argv.indexOf(n);return i>=0?argv[i+1]:d;};
@@ -76,13 +81,26 @@ const entryReg=new Map();
 for(const r of SS.writerRoutines){ const orig=cpu.compiled[r.entry]; if(!orig) continue;
   cpu.compiled[r.entry]=(c)=>{ if(inWin(frame)) entryReg.set(r.entry,[c.a,c.y]); orig(c); }; }
 /* ── ③ 决策分支环：branchOf 全集（145 个写手例程 / 962 条相对分支）───────────── */
+/* **taken 判定勘正（P5b20，P5b19 §2.5 登记）**：原判定式 `c.pc===info.target` 拿**逻辑** PC 去比
+ * **物理**址。`info.target` 由静态反汇编在 P（物理 PRG 拼接数组）上算出，而 c.pc 是 CPU 的逻辑 PC；
+ * 两者只在 bank0-7 数值相等（p2log 对 bank>=8 给 $8000/$A000 窗口址，如 ph$1037e → log $837E）。
+ * 后果：物理 bank>=8 里的分支**永远记成 not taken**，于是所有多臂常数站全被判成「未定臂」
+ * （play1 158 条／advL3 112 条 CONST 不可判）。改成比 physOf(c.pc)——与本文件装载站层同一条口径
+ * （装载站按 phys 配对，P5b14 就写过「log 址多对一，按 log 配会把 bank4 记到 bank10 头上」）。
+ * 自检：每次钩子触发都必须归入 taken／not-taken 两类之一；若 physOf(c.pc) 既不等于 target 也不等于
+ * ph+len，计入 brUnres 并打印（不静默）。跨窗口的相对分支（目标跨过 $8000/$A000 边界）会落进这一类。*/
 const RN=16, rPh=new Int32Array(RN), rTk=new Int8Array(RN); let rp=0;
 let brHooked=0, brMiss=0;
+const brStats={"bank0-7":[0,0],"bank>=8":[0,0]}; let brUnres=0;
 for(const [ph,info] of SS.branchOf){ const orig=cpu.compiled[ph];
   if(!orig){ brMiss++; continue; }
   brHooked++;
+  const blen=SS.dec(ph).len, bkey=ph>=0x10000?"bank>=8":"bank0-7";
   cpu.compiled[ph]=(c)=>{ orig(c);
-    if(inWin(frame)){ rPh[rp]=ph; rTk[rp]=(c.pc===info.target)?1:0; rp=(rp+1)%RN; } };
+    if(inWin(frame)){ const np=cpu.physOf(c.pc), taken=(np===info.target)?1:0;
+      rPh[rp]=ph; rTk[rp]=taken; rp=(rp+1)%RN;
+      const st=brStats[bkey]; st[0]++; st[1]+=taken;
+      if(np!==info.target&&np!==ph+blen) brUnres++; } };
 }
 /* ── ④ 装载站观察（可裁决层；纪律同 P5b13"静态只算候选，逐例预测命中才算证据"）────
  * 观察口径：onEnd 每指令末尾触发一次，cpu.pc=下一条待执行址。所以"位于 ph D 的赋值指令
@@ -214,15 +232,20 @@ bus.write=function(addr,value){
       L.b7pre=(L.pre&0x80)?1:0; L.b7post=(L.post&0x80)?1:0;
       if(L.selSlot!==null){   // 选择子字节（含 STA $43,X 与 STA $45,X 两种写手形态）
         let f;
+        /* **传输寄存器勘正（P5b20，P5b19 §2.6 登记）**：`STA $43,Y`（op $99）的**索引**寄存器是 Y，
+         * 但写进内存的值来自**传输**寄存器 A。原式按 r.idx 问 feederOf「值从哪来」等于去问 Y 的来源
+         * ⇒ advL3 那 12 条 `STA $43,Y` 全被问成 CALLER_A_BARE（假反例）。装载站层早就按存储指令本身
+         * 定传输寄存器（P5b14 勘误过），这里与它统一：STA→A / STY→Y / STX→X。*/
+        const treg=r.mn==="STY"?"Y":(r.mn==="STX"?"X":"A");
         if(L.rmw){ f={kind:"RMW_"+r.mn,expr:r.mn+" $43,X(读改写)"}; }
-        else f=SS.feederOf(r.ip,r.idx==="Y"?"Y":"A");
+        else f=SS.feederOf(r.ip,treg);
         L.fk=f.kind; L.fe=f.expr||"";
         let pr=null;
         if(L.rmw){ L.fk="RMW"; L.ok=null; pr=null; }   // 配对结构在 [A2] 单独验（一次执行两条总线写）
         else if(f.kind==="CONST"&&f.armRule){
           // 用动态分支序列定臂：最后一次 taken 且目标=写站的分支 ⇒ 该臂的常数
           let last=null; for(const [b,t] of (L.br||[])) if(t&&b!==r.ip){ const d=SS.dec(b); if(d.target===r.ip) last=b; }
-          const arm=SS.armLoad(r.ip,r.idx==="Y"?"Y":"A",last);
+          const arm=SS.armLoad(r.ip,treg,last);
           L.arm=arm?("ph$"+arm.ph.toString(16)+"#$"+arm.imm.toString(16)):"(未定臂)";
           pr=arm?arm.imm:null;
           if(f.alts&&f.alts.length>1) L.alts=f.alts.map(v=>"#$"+v.toString(16)).join(",");
@@ -282,5 +305,7 @@ console.log("装载站观察：静态候选站="+DI.n+" 执行="+defTot[0]+" 自
   +"\n  自检反例站点数="+defMiss.size+"，前 6 站(只说明预测器建模缺口，不影响归属统计)="+
     [...defMiss.entries()].sort((a,b)=>b[1].n-a[1].n).slice(0,6).map(([k,v])=>"ph$"+k.toString(16)+"×"+v.n
       +" "+v.bytes+" "+v.txt+" pred="+v.imm+" obs="+v.obs).join("\n    "));
+console.log("分支 taken 分布（P5b20 修复后新增自检）="+JSON.stringify(brStats)
+  +" 未归类(既不等于 target 也不等于 ph+len)="+brUnres);
 console.log("帧窗 "+S0+".."+(S1-1)+" 事件="+logs.length+" lap="+lap+" 分支钩子="+brHooked+"/缺编译函数"+brMiss
   +"\n  事件计数="+JSON.stringify(cs)+"\n  值来源预测反例="+negs.length+"\n  写入分类="+JSON.stringify(Object.fromEntries(Object.entries(cnt).filter(([k])=>k.startsWith("sel")||k.startsWith("zp")||k.startsWith("scan")||k.startsWith("st6")||k.startsWith("UN")))));

@@ -1,0 +1,159 @@
+# P5b20 附录 E：多臂定臂的剩余分类与两个多臂站的分支环现场
+# 生成命令（依次）：
+#   node evidence/p5b20_arm_residual.js /tmp/p5b20/sl_play1.jsonl
+#   node evidence/p5b20_arm_residual.js /tmp/p5b20/sl_advl3.jsonl
+#   node evidence/p5b20_station_rings.js /tmp/p5b20/sl_advl3.jsonl 1037e
+#   node evidence/p5b20_station_rings.js /tmp/p5b20/sl_play1.jsonl 184af
+#   node evidence/p5b20_dis_range.js 10360-1038c 1845c-184b1
+# 口径：行首 * = 该分支 taken（本批修好后 bank>=8 才可能带 *）
+
+## E1 play1：CONST 事件的定臂剩余分类
+  ph$1322d    n=28  定臂=0   无目标记录=28  全not-taken=0   环深中位=16 臂:
+  ph$13217    n=17  定臂=0   无目标记录=17  全not-taken=0   环深中位=16 臂:
+  ph$12a00    n=14  定臂=0   无目标记录=14  全not-taken=0   环深中位=16 臂:
+  ph$1816d    n=12  定臂=0   无目标记录=12  全not-taken=0   环深中位=16 臂:
+  ph$1300e    n=12  定臂=0   无目标记录=12  全not-taken=0   环深中位=16 臂:
+  ph$184af    n=11  定臂=11  无目标记录=0   全not-taken=0   环深中位=16 臂:ph$1846d#$33×5;ph$18494#$2d×6
+  ph$868d     n=11  定臂=0   无目标记录=11  全not-taken=0   环深中位=16 臂:
+  ph$1038a    n=7   定臂=0   无目标记录=7   全not-taken=0   环深中位=16 臂:
+  ph$87b3     n=7   定臂=0   无目标记录=7   全not-taken=0   环深中位=16 臂:
+  ph$8765     n=6   定臂=0   无目标记录=6   全not-taken=0   环深中位=16 臂:
+  ph$10364    n=5   定臂=0   无目标记录=5   全not-taken=0   环深中位=16 臂:
+  ph$8589     n=4   定臂=0   无目标记录=4   全not-taken=0   环深中位=16 臂:
+  ph$12a4e    n=4   定臂=0   无目标记录=4   全not-taken=0   环深中位=16 臂:
+  ph$86f4     n=3   定臂=0   无目标记录=3   全not-taken=0   环深中位=16 臂:
+  ph$873a     n=3   定臂=0   无目标记录=3   全not-taken=0   环深中位=16 臂:
+  ph$1315e    n=3   定臂=0   无目标记录=3   全not-taken=0   环深中位=16 臂:
+  ph$8717     n=3   定臂=0   无目标记录=3   全not-taken=0   环深中位=16 臂:
+  ph$86d1     n=3   定臂=0   无目标记录=3   全not-taken=0   环深中位=16 臂:
+  ph$130b2    n=3   定臂=0   无目标记录=3   全not-taken=0   环深中位=16 臂:
+  ph$12f4e    n=1   定臂=0   无目标记录=1   全not-taken=0   环深中位=16 臂:
+  ph$138a3    n=1   定臂=0   无目标记录=1   全not-taken=0   环深中位=16 臂:
+  合计 CONST=158 定臂=11 无目标记录=147 全not-taken=0
+
+## E2 advL3：CONST 事件的定臂剩余分类
+  ph$1816d    n=14  定臂=0   无目标记录=14  全not-taken=0   环深中位=16 臂:
+  ph$1037e    n=14  定臂=10  无目标记录=4   全not-taken=0   环深中位=16 臂:ph$10378#$6b×5;ph$10374#$65×5
+  ph$12a00    n=13  定臂=0   无目标记录=13  全not-taken=0   环深中位=16 臂:
+  ph$1322d    n=11  定臂=0   无目标记录=11  全not-taken=0   环深中位=16 臂:
+  ph$104f8    n=9   定臂=0   无目标记录=9   全not-taken=0   环深中位=16 臂:
+  ph$104c7    n=6   定臂=0   无目标记录=6   全not-taken=0   环深中位=16 臂:
+  ph$184af    n=6   定臂=6   无目标记录=0   全not-taken=0   环深中位=16 臂:ph$18482#$11×1;ph$18494#$2d×4;ph$1846d#$33×1
+  ph$192fd    n=5   定臂=0   无目标记录=5   全not-taken=0   环深中位=16 臂:
+  ph$1300e    n=5   定臂=0   无目标记录=5   全not-taken=0   环深中位=16 臂:
+  ph$868d     n=4   定臂=0   无目标记录=4   全not-taken=0   环深中位=16 臂:
+  ph$1038a    n=4   定臂=0   无目标记录=4   全not-taken=0   环深中位=16 臂:
+  ph$87b3     n=4   定臂=0   无目标记录=4   全not-taken=0   环深中位=16 臂:
+  ph$a27a     n=4   定臂=0   无目标记录=4   全not-taken=0   环深中位=16 臂:
+  ph$a286     n=4   定臂=0   无目标记录=4   全not-taken=0   环深中位=16 臂:
+  ph$1935f    n=3   定臂=0   无目标记录=3   全not-taken=0   环深中位=16 臂:
+  ph$1d1a1    n=3   定臂=0   无目标记录=3   全not-taken=0   环深中位=16 臂:
+  ph$8a5a     n=3   定臂=0   无目标记录=3   全not-taken=0   环深中位=16 臂:
+  ph$12a4e    n=2   定臂=0   无目标记录=2   全not-taken=0   环深中位=16 臂:
+  ph$138a3    n=2   定臂=0   无目标记录=2   全not-taken=0   环深中位=16 臂:
+  ph$1817d    n=2   定臂=0   无目标记录=2   全not-taken=0   环深中位=16 臂:
+  ph$10364    n=1   定臂=0   无目标记录=1   全not-taken=0   环深中位=16 臂:
+  ph$102a0    n=1   定臂=0   无目标记录=1   全not-taken=0   环深中位=16 臂:
+  ph$864c     n=1   定臂=0   无目标记录=1   全not-taken=0   环深中位=16 臂:
+  ph$8665     n=1   定臂=0   无目标记录=1   全not-taken=0   环深中位=16 臂:
+  ph$8d43     n=1   定臂=0   无目标记录=1   全not-taken=0   环深中位=16 臂:
+  ph$86d1     n=1   定臂=0   无目标记录=1   全not-taken=0   环深中位=16 臂:
+  合计 CONST=124 定臂=16 无目标记录=108 全not-taken=0
+
+## E3 advL3 ph$1037e（script_state_switch_8318 三臂汇流站）逐例分支环
+ph$1037e 写入事件数=14
+ f18795 lap7179 slot4 pre=$ec post=$6a arm=(未定臂) pred=null ok=null 分支环=[beq@1278b->12796 beq@1278f->12796 *bne@12933->12938 *bne@1293a->1296b *bmi@12ff1->13021 bcc@12226->121e1 *bne@10ae9->10b1f beq@10473->10499 bcc@10481->10490 *bne@10489->10490 *bne@10497->104c9 *bne@1031d->10332 beq@10339->10395 *bne@1033f->10368 beq@1036e->10378 *bne@10372->1037c]
+ f18809 lap7186 slot4 pre=$ea post=$6b arm=ph$10378#$6b pred=107 ok=1 分支环=[bpl@121f5->1221f beq@121fb->12207 beq@121ff->12207 beq@12205->12219 *beq@12217->1221f bcc@12226->121e1 *bne@10ae9->10b1f beq@10473->10499 bcc@10481->10490 *bne@10489->10490 *bne@10497->104c9 *bne@1031d->10332 beq@10339->10395 *bne@1033f->10368 *beq@1036e->10378 *bne@1037a->1037e]
+ f18823 lap7193 slot4 pre=$eb post=$65 arm=ph$10374#$65 pred=101 ok=1 分支环=[beq@121fb->12207 beq@121ff->12207 beq@12205->12219 *beq@12217->1221f bcc@12226->121e1 *bne@10ae9->10b1f beq@10473->10499 bcc@10481->10490 *bne@10489->10490 *bne@10497->104c9 *bne@1031d->10332 beq@10339->10395 *bne@1033f->10368 beq@1036e->10378 bne@10372->1037c *bne@10376->1037e]
+ f18823 lap7193 slot5 pre=$ec post=$6a arm=ph$10374#$65 pred=101 ok=0 分支环=[*bne@1031d->10332 beq@10339->10395 *bne@1033f->10368 beq@1036e->10378 bne@10372->1037c *bne@10376->1037e *bne@10380->1038c *bne@10ae9->10b1f beq@10473->10499 *bcc@10481->10490 *bne@10497->104c9 *bne@1031d->10332 beq@10339->10395 *bne@1033f->10368 beq@1036e->10378 *bne@10372->1037c]
+ f18837 lap7200 slot5 pre=$ea post=$6b arm=ph$10378#$6b pred=107 ok=1 分支环=[beq@100cf->100d4 *beq@10208->10228 bcc@10230->10235 bne@104cf->10506 beq@104d4->10506 bcc@104e0->10506 *bcs@104e4->10506 *bne@10ae9->10b1f beq@10473->10499 *bcc@10481->10490 *bne@10497->104c9 *bne@1031d->10332 beq@10339->10395 *bne@1033f->10368 *beq@1036e->10378 *bne@1037a->1037e]
+ f18851 lap7207 slot5 pre=$6c post=$6a arm=(未定臂) pred=null ok=null 分支环=[bne@104cf->10506 beq@104d4->10506 bcc@104e0->10506 *bcs@104e4->10506 *bne@10ae9->10b1f beq@1027d->102a4 *beq@10281->1029e *bne@102a2->102b6 beq@10473->10499 *bcc@10481->10490 *bne@10497->104c9 *bne@1031d->10332 beq@10339->10395 *bne@1033f->10368 beq@1036e->10378 *bne@10372->1037c]
+ f18865 lap7214 slot5 pre=$ea post=$6b arm=ph$10378#$6b pred=107 ok=1 分支环=[beq@100cf->100d4 *beq@10208->10228 bcc@10230->10235 bne@104cf->10506 beq@104d4->10506 bcc@104e0->10506 *bcs@104e4->10506 *bne@10ae9->10b1f beq@10473->10499 *bcc@10481->10490 *bne@10497->104c9 *bne@1031d->10332 beq@10339->10395 *bne@1033f->10368 *beq@1036e->10378 *bne@1037a->1037e]
+ f18878 lap7221 slot5 pre=$eb post=$65 arm=ph$10374#$65 pred=101 ok=1 分支环=[bpl@121f5->1221f beq@121fb->12207 beq@121ff->12207 beq@12205->12219 *beq@12217->1221f bcc@12226->121e1 *bne@10ae9->10b1f beq@10473->10499 *bcc@10481->10490 *bne@10497->104c9 *bne@1031d->10332 beq@10339->10395 *bne@1033f->10368 beq@1036e->10378 bne@10372->1037c *bne@10376->1037e]
+ f19193 lap7378 slot5 pre=$ec post=$6a arm=(未定臂) pred=null ok=null 分支环=[*bne@12933->12938 *bne@1293a->1296b *bmi@130b7->13116 *bne@1311c->13125 *bcc@12226->121e1 *bpl@121e3->1221f bcc@12226->121e1 *bne@10ae9->10b1f beq@10473->10499 *bcc@10481->10490 *bne@10497->104c9 *bne@1031d->10332 beq@10339->10395 *bne@1033f->10368 beq@1036e->10378 *bne@10372->1037c]
+ f19207 lap7385 slot5 pre=$ea post=$6b arm=ph$10378#$6b pred=107 ok=1 分支环=[*bpl@129b5->129be *bne@129c3->129f6 *beq@129fc->12a07 bmi@12a0a->12a10 *bcc@12226->121e1 *bpl@121e3->1221f bcc@12226->121e1 *bne@10ae9->10b1f beq@10473->10499 *bcc@10481->10490 *bne@10497->104c9 *bne@1031d->10332 beq@10339->10395 *bne@1033f->10368 *beq@1036e->10378 *bne@1037a->1037e]
+ f19221 lap7392 slot5 pre=$eb post=$65 arm=ph$10374#$65 pred=101 ok=1 分支环=[*bne@1293a->1296b *bmi@12ff1->13021 *beq@13229->1322f *bcc@12226->121e1 *bpl@121e3->1221f bcc@12226->121e1 *bne@10ae9->10b1f beq@10473->10499 *bcc@10481->10490 *bne@10497->104c9 *bne@1031d->10332 beq@10339->10395 *bne@1033f->10368 beq@1036e->10378 bne@10372->1037c *bne@10376->1037e]
+ f19307 lap7435 slot4 pre=$ec post=$6a arm=(未定臂) pred=null ok=null 分支环=[beq@121ff->12207 beq@12205->12219 *beq@12217->1221f *bcc@12226->121e1 *bpl@121e3->1221f bcc@12226->121e1 *bne@10ae9->10b1f beq@10473->10499 bcc@10481->10490 *bne@10489->10490 *bne@10497->104c9 *bne@1031d->10332 beq@10339->10395 *bne@1033f->10368 beq@1036e->10378 *bne@10372->1037c]
+ f19320 lap7442 slot4 pre=$ea post=$6b arm=ph$10378#$6b pred=107 ok=1 分支环=[beq@121ff->12207 beq@12205->12219 *beq@12217->1221f *bcc@12226->121e1 *bpl@121e3->1221f bcc@12226->121e1 *bne@10ae9->10b1f beq@10473->10499 bcc@10481->10490 *bne@10489->10490 *bne@10497->104c9 *bne@1031d->10332 beq@10339->10395 *bne@1033f->10368 *beq@1036e->10378 *bne@1037a->1037e]
+ f19334 lap7449 slot4 pre=$eb post=$65 arm=ph$10374#$65 pred=101 ok=1 分支环=[beq@12205->12219 *beq@12217->1221f *bcc@12226->121e1 *bpl@121e3->1221f bcc@12226->121e1 *bne@10ae9->10b1f beq@10473->10499 bcc@10481->10490 *bne@10489->10490 *bne@10497->104c9 *bne@1031d->10332 beq@10339->10395 *bne@1033f->10368 beq@1036e->10378 bne@10372->1037c *bne@10376->1037e]
+
+## E4 play1 ph$184af（slot_selector_a_845c 的 sty $43,X 汇流站）逐例分支环
+ph$184af 写入事件数=11
+ f3242 lap8 slot0 pre=$81 post=$33 arm=ph$1846d#$33 pred=51 ok=1 分支环=[*bcs@1299c->12a07 *bmi@12a0a->12a10 bcc@12226->121e1 beq@1bc1d->1bc31 *bne@1bc21->1bc26 *beq@100cb->100d7 *bcc@100da->100dd *bcc@100ec->1013d *bcc@10145->101a6 *bne@104cf->10506 *bne@18179->18180 *bne@18437->1845c bcc@1845d->1847f bcs@18464->184af bcs@1846b->184af *bpl@18472->184af]
+ f3266 lap20 slot0 pre=$81 post=$2d arm=ph$18494#$2d pred=45 ok=1 分支环=[*bcs@1299c->12a07 *bmi@12a0a->12a10 bcc@12226->121e1 beq@1bc1d->1bc31 *bne@1bc21->1bc26 *beq@100cb->100d7 *bcc@100da->100dd *bcc@100ec->1013d *bcc@10145->101a6 *bne@104cf->10506 *bne@18179->18180 *bne@18437->1845c *bcc@1845d->1847f bcs@18484->184af bcs@1848b->184af *bpl@18499->184af]
+ f3306 lap40 slot0 pre=$81 post=$33 arm=ph$1846d#$33 pred=51 ok=1 分支环=[beq@1bc1d->1bc31 *bne@1bc21->1bc26 *bmi@8544->854e *bne@8550->8570 *beq@8579->858b *beq@100cb->100d7 *bcc@100da->100dd *bcc@100ec->1013d *bcc@10145->101a6 *bne@104cf->10506 *bne@18179->18180 *bne@18437->1845c bcc@1845d->1847f bcs@18464->184af bcs@1846b->184af *bpl@18472->184af]
+ f3410 lap92 slot0 pre=$81 post=$33 arm=ph$1846d#$33 pred=51 ok=1 分支环=[beq@1bc1d->1bc31 *bne@1bc21->1bc26 *bmi@8544->854e *bne@8550->8570 *beq@8579->858b *beq@100cb->100d7 *bcc@100da->100dd *bcc@100ec->1013d *bcc@10145->101a6 *bne@104cf->10506 *bne@18179->18180 *bne@18437->1845c bcc@1845d->1847f bcs@18464->184af bcs@1846b->184af *bpl@18472->184af]
+ f3434 lap104 slot0 pre=$81 post=$2d arm=ph$18494#$2d pred=45 ok=1 分支环=[*bne@1bc21->1bc26 *bmi@8544->854e *bne@8550->8570 beq@8579->858b *bcc@857f->858b *beq@100cb->100d7 *bcc@100da->100dd *bcc@100ec->1013d *bcc@10145->101a6 *bne@104cf->10506 *bne@18179->18180 *bne@18437->1845c *bcc@1845d->1847f bcs@18484->184af bcs@1848b->184af *bpl@18499->184af]
+ f3458 lap116 slot0 pre=$81 post=$33 arm=ph$1846d#$33 pred=51 ok=1 分支环=[beq@1bc1d->1bc31 *bne@1bc21->1bc26 *bmi@8544->854e *bne@8550->8570 *beq@8579->858b *beq@100cb->100d7 *bcc@100da->100dd *bcc@100ec->1013d *bcc@10145->101a6 *bne@104cf->10506 *bne@18179->18180 *bne@18437->1845c bcc@1845d->1847f bcs@18464->184af bcs@1846b->184af *bpl@18472->184af]
+ f3498 lap136 slot0 pre=$81 post=$2d arm=ph$18494#$2d pred=45 ok=1 分支环=[*bne@1bc21->1bc26 *bmi@8544->854e *bne@8550->8570 beq@8579->858b *bcc@857f->858b *beq@100cb->100d7 *bcc@100da->100dd *bcc@100ec->1013d *bcc@10145->101a6 *bne@104cf->10506 *bne@18179->18180 *bne@18437->1845c *bcc@1845d->1847f bcs@18484->184af bcs@1848b->184af *bpl@18499->184af]
+ f3554 lap164 slot0 pre=$81 post=$2d arm=ph$18494#$2d pred=45 ok=1 分支环=[bne@1320b->13219 *beq@13213->13219 bcc@12226->121e1 beq@1bc1d->1bc31 *bne@1bc21->1bc26 *beq@100cb->100d7 *bcc@100da->100dd *bcc@100ec->1013d *bcc@10145->101a6 *bne@104cf->10506 *bne@18179->18180 *bne@18437->1845c *bcc@1845d->1847f bcs@18484->184af bcs@1848b->184af *bpl@18499->184af]
+ f3650 lap212 slot0 pre=$81 post=$33 arm=ph$1846d#$33 pred=51 ok=1 分支环=[bcs@1317e->13187 *bcc@13185->1318b bcc@12226->121e1 beq@1bc1d->1bc31 *bne@1bc21->1bc26 *beq@100cb->100d7 *bcc@100da->100dd *bcc@100ec->1013d *bcc@10145->101a6 *bne@104cf->10506 *bne@18179->18180 *bne@18437->1845c bcc@1845d->1847f bcs@18464->184af bcs@1846b->184af *bpl@18472->184af]
+ f3690 lap232 slot0 pre=$81 post=$2d arm=ph$18494#$2d pred=45 ok=1 分支环=[bcc@12226->121e1 beq@1bc1d->1bc31 *bne@1bc21->1bc26 *bmi@8742->875f *bne@8761->8767 *beq@100cb->100d7 *bcc@100da->100dd *bcc@100ec->1013d *bcc@10145->101a6 *bne@104cf->10506 *bne@18179->18180 *bne@18437->1845c *bcc@1845d->1847f bcs@18484->184af bcs@1848b->184af *bpl@18499->184af]
+ f3818 lap296 slot0 pre=$81 post=$2d arm=ph$18494#$2d pred=45 ok=1 分支环=[*beq@129fc->12a07 bmi@12a0a->12a10 bcc@12226->121e1 beq@1bc1d->1bc31 *bne@1bc21->1bc26 *beq@100cb->100d7 *bcc@100da->100dd *bcc@100ec->1013d *bcc@10145->101a6 *bne@104cf->10506 *bne@18179->18180 *bne@18437->1845c *bcc@1845d->1847f bcs@18484->184af bcs@1848b->184af *bpl@18499->184af]
+
+## E5 两站的静态结构
+--- ph$10360..ph$1038c
+ph$10360  bne ph$10388       tgt=ph$10388  script_state_switch_8318
+ph$10362  lda #$12           tgt=  script_state_switch_8318
+ph$10364  sta $43,X          tgt=  script_state_switch_8318
+ph$10366  bne ph$1038c       tgt=ph$1038c  script_state_switch_8318
+ph$10368  lda $43,X          tgt=  script_state_switch_8318
+ph$1036a  and #$7f           tgt=  script_state_switch_8318
+ph$1036c  cmp #$6a           tgt=  script_state_switch_8318
+ph$1036e  beq ph$10378       tgt=ph$10378  script_state_switch_8318
+ph$10370  cmp #$6b           tgt=  script_state_switch_8318
+ph$10372  bne ph$1037c       tgt=ph$1037c  script_state_switch_8318
+ph$10374  lda #$65           tgt=  script_state_switch_8318
+ph$10376  bne ph$1037e       tgt=ph$1037e  script_state_switch_8318
+ph$10378  lda #$6b           tgt=  script_state_switch_8318
+ph$1037a  bne ph$1037e       tgt=ph$1037e  script_state_switch_8318
+ph$1037c  lda #$6a           tgt=  script_state_switch_8318
+ph$1037e  sta $43,X          tgt=  script_state_switch_8318
+ph$10380  bne ph$1038c       tgt=ph$1038c  script_state_switch_8318
+ph$10382  lda #$27           tgt=  script_state_switch_8318
+ph$10384  sta $43,X          tgt=  script_state_switch_8318
+ph$10386  bne ph$1038c       tgt=ph$1038c  script_state_switch_8318
+ph$10388  lda #$19           tgt=  script_state_switch_8318
+ph$1038a  sta $43,X          tgt=  script_state_switch_8318
+ph$1038c  lda $29            tgt=  script_state_switch_8318
+--- ph$1845c..ph$184b1
+ph$1845c  asl #$90           tgt=  slot_selector_a_845c
+ph$1845d  bcc ph$1847f       tgt=ph$1847f  slot_selector_a_845c
+ph$1845f  jsr $84c6          tgt=  slot_selector_a_845c
+ph$18462  ldy #$11           tgt=  slot_selector_a_845c
+ph$18464  bcs ph$184af       tgt=ph$184af  slot_selector_a_845c
+ph$18466  jsr $8587          tgt=  slot_selector_a_845c
+ph$18469  ldy #$31           tgt=  slot_selector_a_845c
+ph$1846b  bcs ph$184af       tgt=ph$184af  slot_selector_a_845c
+ph$1846d  ldy #$33           tgt=  slot_selector_a_845c
+ph$1846f  lda $0446,X        tgt=  slot_selector_a_845c
+ph$18472  bpl ph$184af       tgt=ph$184af  slot_selector_a_845c
+ph$18474  and #$f            tgt=  slot_selector_a_845c
+ph$18476  cmp #$4            tgt=  slot_selector_a_845c
+ph$18478  bne ph$184af       tgt=ph$184af  slot_selector_a_845c
+ph$1847a  ldy #$42           tgt=  slot_selector_a_845c
+ph$1847c  jmp $84af          tgt=  slot_selector_a_845c
+ph$1847f  jsr $84c6          tgt=  slot_selector_a_845c
+ph$18482  ldy #$11           tgt=  slot_selector_a_845c
+ph$18484  bcs ph$184af       tgt=ph$184af  slot_selector_a_845c
+ph$18486  jsr $853c          tgt=  slot_selector_a_845c
+ph$18489  ldy #$2f           tgt=  slot_selector_a_845c
+ph$1848b  bcs ph$184af       tgt=ph$184af  slot_selector_a_845c
+ph$1848d  jsr $8564          tgt=  slot_selector_a_845c
+ph$18490  ldy #$30           tgt=  slot_selector_a_845c
+ph$18492  bcs ph$184af       tgt=ph$184af  slot_selector_a_845c
+ph$18494  ldy #$2d           tgt=  slot_selector_a_845c
+ph$18496  lda $0446,X        tgt=  slot_selector_a_845c
+ph$18499  bpl ph$184af       tgt=ph$184af  slot_selector_a_845c
+ph$1849b  ldy #$42           tgt=  slot_selector_a_845c
+ph$1849d  and #$7f           tgt=  slot_selector_a_845c
+ph$1849f  tax $c0bd          tgt=  slot_selector_a_845c
+ph$184a0  lda $84c0,X        tgt=  slot_selector_a_845c
+ph$184a3  bpl ph$184ad       tgt=ph$184ad  slot_selector_a_845c
+ph$184a5  ldy #$43           tgt=  slot_selector_a_845c
+ph$184a7  cpx #$2            tgt=  slot_selector_a_845c
+ph$184a9  bne ph$184ad       tgt=ph$184ad  slot_selector_a_845c
+ph$184ab  ldy #$45           tgt=  slot_selector_a_845c
+ph$184ad  ldx $3b            tgt=  slot_selector_a_845c
+ph$184af  sty $43,X          tgt=  slot_selector_a_845c
+ph$184b1  lda #$5            tgt=  slot_selector_a_845c

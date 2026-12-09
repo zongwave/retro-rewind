@@ -1,0 +1,316 @@
+# P5b20 附录 A：play1 带（tape_play1，帧窗 f3227-5999）——量具修复后的 [S0]-[S4] 全表
+# 生成命令：node tools/selector_band.js /tmp/p5b20/sl_play1.jsonl /tmp/p5b18/base.json --label play1 --focus 101,106,107,108
+# 自证：本文件同命令跑两遍 cmp 逐字节相同；写手源 sl_play1.jsonl 与复跑 sl_play1_r2.jsonl 逐字节相同。
+# 与已提交 p5b19_band_play1.txt 的差异只在 [S3] 值来源层与分支自检行（正文 §5 归类），[S0]/[S1]/[S2]/[S4] 零差异。
+# P5b19 选择子的带作用域分析　带=play1　写手源=/tmp/p5b20/sl_play1.jsonl　派发源=/tmp/p5b18/base.json
+## [S0] 静态闭合：handler 向量表 ph$80CA 全 128 项扫完（与带无关）
+  含运动尾=49 项　无尾=79 项　按通路类型={"kernel":36,"tail9":13,"none":79,"unattributed":0}（kernel=例程可达链上有 JSR/JMP $9E38；tail9=可达 ph$9fbf 直线三连；unattributed=向量未归属）
+  含尾索引: 0,1,2,7,8,9,10,11*,12*,14,16,19,26,27,28,29,30,31,32,33,34,35,53,55,56*,58,68,72*,73*,74,93*,96,97,98,99,100,101,104,106*,107*,108*,109*,110*,112,113*,116,119,120*,125
+  （*＝经 ph$9fbf 那条公共尾巴；通路链见附录，不在此重复）
+## [S1] 本带三个集合的关系（R=路由过的索引 P=产生内核调用的索引 T=静态含尾）
+  |R|=19　|R∩T|=7　|R\T|=12（这些索引路由 741 次）　|P|=7　|T\R|=42（本带没路由到的含尾索引）
+  ① P 里有静态无尾的索引（＝存在未登记的第三条通道）=0（必须 0）
+  ② 路由到含尾索引却没产生任何内核调用（＝尾巴不必达）=0（必须 0）
+  ③ 静态无尾索引产生的内核调用数（负对照）=0（必须 0）
+  ④ 每个含尾索引的路由次数与内核调用次数是否逐项相等: **是**
+  本带路由事件触及的槽=0,2,3　产生内核调用的槽=0,2,3　（「M 随什么变化」的第一层候选：带内被扫描放行的槽集合）
+  逐项（索引 静态通路 / 路由槽 / 路由次数 / 内核次数）：
+    idx   0  含尾 slot_decay_tail_81ca:ph$81eb→$9E38　槽 023　路由 721　K 721
+    idx   1  含尾 slot_restart_tail_81f2:ph$8239→$9E38　槽 023　路由 612　K 612
+    idx   2  含尾 slot_timer_preset_825c:ph$8276→$9E38　槽 23　路由 113　K 113
+    idx   8  含尾 slot_init_tail_b_83ad:ph$83af分支→slot_init_tail_b_cold_83de | slot_init_tail_b_cold_83de:ph$83e4→$9E38　槽 0　路由 20　K 20
+    idx  13  **无尾**　槽 23　路由 130　K 0
+    idx  18  **无尾**　槽 02　路由 93　K 0
+    idx  20  **无尾**　槽 02　路由 18　K 0
+    idx  21  **无尾**　槽 03　路由 18　K 0
+    idx  22  **无尾**　槽 03　路由 18　K 0
+    idx  23  **无尾**　槽 0　路由 18　K 0
+    idx  24  **无尾**　槽 03　路由 68　K 0
+    idx  25  **无尾**　槽 0　路由 140　K 0
+    idx  26  含尾 pose7scale_a_87bf:ph$87fc→$9E38　槽 0　路由 42　K 42
+    idx  27  含尾 pose7scale_b_8803:ph$8835→pose7scale_a_87bf | pose7scale_a_87bf:ph$87fc→$9E38　槽 0　路由 48　K 48
+    idx  45  **无尾**　槽 023　路由 118　K 0
+    idx  51  **无尾**　槽 0　路由 40　K 0
+    idx  56  含尾 knockback_state19_8e4c:ph$8e65→ph$9fbf(直线三连必到 $9E38)　槽 2　路由 64　K 64
+    idx  61  **无尾**　槽 23　路由 68　K 0
+    idx  75  **无尾**　槽 2　路由 12　K 0
+## [S2] 装载解释（写手/装载站归属来自 selector_life.js；产生型＝低 7 位被换掉，保持型＝只动 bit7）
+  带内选择子写入事件=476　不同取值=19　产生型=227　保持型=249
+  idx 0   [产生K] 写 151（产生 76／保持 75）槽 0/2/3 f3259..5599 bit7 置位 75 次 RMW 0 次
+      ph$81d7 STA $43,X         @slot_decay_tail_81ca             n=75   产生型0/保持型75 槽023 f3261..5561
+          装载站(逐站): ph$81d5 ora #$80[alu]×75
+          低7位转移: 0→0×75
+          调用者: slot_scan_8058×75　feeder分类: SELF_OP×75
+      ph$1322d STA $45,X        @flip_toggle_b21a                 n=28   产生型28/保持型0 槽23 f3362..5560
+          装载站(逐站): ph$1322b lda #$0[imm/常量]×28
+          低7位转移: 1→0×28
+          调用者: behave5_stage_dispatch_afef×17 sub_ptype19_b05e×11　feeder分类: CONST/未定臂×28
+      ph$9fb3 STA $43,X         @stream_strip_high_9fb1           n=21   产生型21/保持型0 槽023 f3259..5537
+          装载站(逐站): ph$9fb1 and #$7f[alu]×21
+          低7位转移: 45→0×11 61→0×6 51→0×4
+          调用者: slot_stream_arm_8c86×11 stream_pair_select_8f05×6 state_transition_a370×4　feeder分类: CALLER_A×21
+      ph$868d STA $43,X         @anim6_timer_866b                 n=11   产生型11/保持型0 槽02 f3369..5599
+          装载站(逐站): ph$868b lda #$0[imm/常量]×11
+          低7位转移: 18→0×11
+          调用者: slot_scan_8058×11　feeder分类: CONST/未定臂×11
+      ph$8765 STA $43,X         @anim9_hold_8740                  n=6    产生型6/保持型0 槽03 f3629..5511
+          装载站(逐站): ph$8763 lda #$0[imm/常量]×6
+          低7位转移: 24→0×6
+          调用者: slot_scan_8058×6　feeder分类: CONST/未定臂×6
+      ph$8589 STA $43,X         @slot_offset_level_8542           n=4    产生型4/保持型0 槽23 f3367..3812
+          装载站(逐站): ph$8587 lda #$0[imm/常量]×4
+          低7位转移: 13→0×4
+          调用者: slot_scan_8058×4　feeder分类: CONST/未定臂×4
+      ph$86d1 STA $43,X         @anim7_timer_86b2                 n=3    产生型3/保持型0 槽02 f3833..5449
+          装载站(逐站): ph$86cf lda #$0[imm/常量]×3
+          低7位转移: 20→0×3
+          调用者: slot_scan_8058×3　feeder分类: CONST/未定臂×3
+      ph$86f4 STA $43,X         @anim8_timer_86d7                 n=3    产生型3/保持型0 槽03 f3569..5407
+          装载站(逐站): ph$86f2 lda #$0[imm/常量]×3
+          低7位转移: 21→0×3
+          调用者: slot_scan_8058×3　feeder分类: CONST/未定臂×3
+  idx 1   [产生K] 写 135（产生 56／保持 79）槽 0/2/3 f3227..5559 bit7 置位 69 次 RMW 0 次
+      ph$a02a STA $43,X         @slot_reset_deactivate_a026       n=69   产生型0/保持型69 槽023 f3227..5559
+          装载站(逐站): ph$a028 ora #$80[alu]×69
+          低7位转移: 1→1×69
+          调用者: slot_restart_tail_81f2×69　feeder分类: SELF_OP×69
+      ph$13217 STA $45,X        @flip_reset_gate_b203             n=17   产生型17/保持型0 槽23 f3446..5542
+          装载站(逐站): ph$13215 lda #$1[imm/常量]×17
+          低7位转移: 0→1×11 2→1×6
+          调用者: main_slot_scan_a1d3×17　feeder分类: CONST/未定臂×17
+      ph$12a00 STA $45,X        @behave_main_a994                 n=14   产生型14/保持型0 槽23 f3274..5500
+          装载站(逐站): ph$129fe lda #$1[imm/常量]×14
+          低7位转移: 0→1×10 2→1×3 75→1×1
+          调用者: main_slot_scan_a1d3×14　feeder分类: CONST/未定臂×14
+      ph$1300e STA $45,X        @behave5_stage_dispatch_afef      n=12   产生型5/保持型7 槽23 f3758..5558
+          装载站(逐站): ph$1300c lda #$1[imm/常量]×12
+          低7位转移: 1→1×7 0→1×5
+          调用者: main_slot_scan_a1d3×12　feeder分类: CONST/未定臂×12
+      ph$1816d STA $43,X        @slot_pre_state1_8164             n=12   产生型12/保持型0 槽0 f3262..3816
+          装载站(逐站): ph$1816b lda #$1[imm/常量]×12
+          低7位转移: 0→1×12
+          调用者: far_vector_trampoline_8081×12　feeder分类: CONST/未定臂×12
+      ph$12a4e STA $45,X        @timer_stage0_aa39                n=4    产生型1/保持型3 槽23 f3370..3838
+          装载站(逐站): ph$12a4c lda #$1[imm/常量]×4
+          低7位转移: 1→1×3 0→1×1
+          调用者: main_slot_scan_a1d3×4　feeder分类: CONST/未定臂×4
+      ph$130b2 STA $45,X        @sub_geom_band_b075               n=3    产生型3/保持型0 槽3 f4470..4730
+          装载站(逐站): ph$130b0 lda #$1[imm/常量]×3
+          低7位转移: 0→1×3
+          调用者: main_slot_scan_a1d3×3　feeder分类: CONST/未定臂×3
+      ph$1315e STA $45,X        @behave8_flip_rearm_b13c          n=3    产生型3/保持型0 槽23 f3612..3752
+          装载站(逐站): ph$1315c lda #$1[imm/常量]×3
+          低7位转移: 0→1×3
+          调用者: main_slot_scan_a1d3×3　feeder分类: CONST/未定臂×3
+      ph$138a3 STA $45,X        @timer_pair_gate_b83c             n=1    产生型1/保持型0 槽3 f3900..3900
+          装载站(逐站): ph$138a1 lda #$1[imm/常量]×1
+          低7位转移: 2→1×1
+          调用者: timer_stage2_aa83×1　feeder分类: CONST/未定臂×1
+  idx 2   [产生K] 写 20（产生 10／保持 10）槽 2/3 f3230..3858 bit7 置位 10 次 RMW 0 次
+      ph$a02a STA $43,X         @slot_reset_deactivate_a026       n=10   产生型0/保持型10 槽23 f3231..3858
+          装载站(逐站): ph$a028 ora #$80[alu]×10
+          低7位转移: 2→2×10
+          调用者: slot_timer_preset_825c×10　feeder分类: SELF_OP×10
+      ph$13795 STA $45,X        @engage_state_net_b716            n=7    产生型7/保持型0 槽23 f3230..3582
+          装载站(逐站): ph$13793 lda $19[mem/zp]×7
+          低7位转移: 1→2×7
+          调用者: behave10_pos_compare_b18d×5 behave_main_a994×2　feeder分类: VAR×7
+      ph$1378e STA $45,X        @engage_state_net_b716            n=2    产生型2/保持型0 槽2 f3296..3586
+          装载站(逐站): ph$1378c lda $19[mem/zp]×2
+          低7位转移: 1→2×2
+          调用者: behave_main_a994×1 behave10_pos_compare_b18d×1　feeder分类: VAR×2
+      ph$13859 STA $45,X        @timer_pair_gate_b83c             n=1    产生型1/保持型0 槽3 f3856..3856
+          装载站(逐站): ph$13856 lda $b830,Y[mem/abs,Y(表)]×1
+          低7位转移: 1→2×1
+          调用者: timer_stage2_aa83×1　feeder分类: TABLE_Y×1
+  idx 8   [产生K] 写 2（产生 1／保持 1）槽 0 f3314..3315 bit7 置位 1 次 RMW 0 次
+      ph$a02a STA $43,X         @slot_reset_deactivate_a026       n=1    产生型0/保持型1 槽0 f3315..3315
+          装载站(逐站): ph$a028 ora #$80[alu]×1
+          低7位转移: 8→8×1
+          调用者: slot_init_tail_b_83ad×1　feeder分类: SELF_OP×1
+      ph$181ca STA $43,X        @state_write_table_81ca           n=1    产生型1/保持型0 槽0 f3314..3314
+          装载站(逐站): (装载站缺失)undefined[undefined]×1
+          低7位转移: 51→8×1
+          调用者: timer40_state_gate_822d×1　feeder分类: UNKNOWN×1
+  idx 26  [产生K] 写 8（产生 4／保持 4）槽 0 f3739..5530 bit7 置位 4 次 RMW 0 次
+      ph$a02a STA $43,X         @slot_reset_deactivate_a026       n=4    产生型0/保持型4 槽0 f3740..5530
+          装载站(逐站): ph$a028 ora #$80[alu]×4
+          低7位转移: 26→26×4
+          调用者: pose7scale_a_87bf×4　feeder分类: SELF_OP×4
+      ph$af24 STA $43,X         @state_zero_window_aeeb           n=4    产生型4/保持型0 槽0 f3739..5529
+          装载站(逐站): ph$af22 lda ($29),Y[ptr/(zp),Y]×4
+          低7位转移: 0→26×3 1→26×1
+          调用者: substream_word_call_b10f×4　feeder分类: IND_Y×4
+  idx 27  [产生K] 写 6（产生 3／保持 3）槽 0 f3959..4730 bit7 置位 3 次 RMW 0 次
+      ph$a02a STA $43,X         @slot_reset_deactivate_a026       n=3    产生型0/保持型3 槽0 f3960..4730
+          装载站(逐站): ph$a028 ora #$80[alu]×3
+          低7位转移: 27→27×3
+          调用者: pose7scale_b_8803×3　feeder分类: SELF_OP×3
+      ph$afbb STA $43,X         @state_byte_immediate_afb5        n=3    产生型3/保持型0 槽0 f3959..4729
+          装载站(逐站): ph$afb7 lda ($29),Y[ptr/(zp),Y]×3
+          低7位转移: 0→27×3
+          调用者: substream_word_call_b10f×3　feeder分类: IND_Y×3
+  idx 56  [产生K] 写 8（产生 4／保持 4）槽 2 f3938..5553 bit7 置位 4 次 RMW 0 次
+      ph$a02a STA $43,X         @slot_reset_deactivate_a026       n=4    产生型0/保持型4 槽2 f3940..5553
+          装载站(逐站): ph$a028 ora #$80[alu]×4
+          低7位转移: 56→56×4
+          调用者: knockback_state19_8e4c×4　feeder分类: SELF_OP×4
+      ph$13139 STA $45,X        @behav_typestream_load_b126       n=4    产生型4/保持型0 槽2 f3938..5552
+          装载站(逐站): ph$13137 lda ($29),Y[ptr/(zp),Y]×4
+          低7位转移: 0→56×3 1→56×1
+          调用者: behave6_typegate_stream_b0b5×3 behave7_loader_flip_b0fe×1　feeder分类: IND_Y×4
+  idx 13  [路由过] 写 8（产生 4／保持 4）槽 2/3 f3276..3757 bit7 置位 4 次 RMW 0 次
+      ph$a02a STA $43,X         @slot_reset_deactivate_a026       n=4    产生型0/保持型4 槽23 f3277..3757
+          装载站(逐站): ph$a028 ora #$80[alu]×4
+          低7位转移: 13→13×4
+          调用者: slot_offset_level_8542×4　feeder分类: SELF_OP×4
+      ph$13859 STA $45,X        @timer_pair_gate_b83c             n=3    产生型3/保持型0 槽23 f3388..3756
+          装载站(逐站): ph$13856 lda $b830,Y[mem/abs,Y(表)]×3
+          低7位转移: 1→13×3
+          调用者: timer_stage2_aa83×3　feeder分类: TABLE_Y×3
+      ph$13780 STA $45,X        @engage_state_net_b716            n=1    产生型1/保持型0 槽3 f3276..3276
+          装载站(逐站): ph$1377e lda $19[mem/zp]×1
+          低7位转移: 1→13×1
+          调用者: behave_main_a994×1　feeder分类: VAR×1
+  idx 18  [路由过] 写 24（产生 12／保持 12）槽 0/2 f3353..5591 bit7 置位 12 次 RMW 0 次
+      ph$a02a STA $43,X         @slot_reset_deactivate_a026       n=12   产生型0/保持型12 槽02 f3355..5591
+          装载站(逐站): ph$a028 ora #$80[alu]×12
+          低7位转移: 18→18×12
+          调用者: anim6_timer_866b×12　feeder分类: SELF_OP×12
+      ph$87b3 STA $43,X         @state26_gate_876b                n=7    产生型7/保持型0 槽0 f3797..5589
+          装载站(逐站): ph$87b1 lda #$12[imm/常量]×7
+          低7位转移: 25→18×7
+          调用者: slot_scan_8058×7　feeder分类: CONST/未定臂×7
+      ph$10364 STA $43,X        @script_state_switch_8318         n=5    产生型5/保持型0 槽02 f3353..5584
+          装载站(逐站): ph$10362 lda #$12[imm/常量]×5
+          低7位转移: 56→18×4 8→18×1
+          调用者: slot_state_tick_806e×5　feeder分类: CONST/未定臂×5
+  idx 20  [路由过] 写 12（产生 6／保持 6）槽 0/2/3 f3560..5440 bit7 置位 3 次 RMW 3 次
+      ph$af90 STA $43,X         @cond_state_pick_af63             n=6    产生型6/保持型0 槽023 f3560..5440
+          装载站(逐站): ph$af8e lda ($29),Y[ptr/(zp),Y]×6
+          低7位转移: 0→20×3 45→20×2 1→20×1
+          调用者: substream_word_call_b10f×4 substream_call_by_table_afc2×2　feeder分类: IND_Y×6
+      ph$a02a STA $43,X         @slot_reset_deactivate_a026       n=3    产生型0/保持型3 槽02 f3824..5440
+          装载站(逐站): ph$a028 ora #$80[alu]×3
+          低7位转移: 20→20×3
+          调用者: anim7_timer_86b2×3　feeder分类: SELF_OP×3
+      ph$ae63 INC $43,X         @sprite_attr_dispatch_patch       n=3    产生型0/保持型3 槽03 f3560..5397
+          装载站(逐站): ph$ae5f and #$2[alu]×3
+          低7位转移: 20→20×3
+          调用者: dual_slot_emit_stage×3　feeder分类: RMW×3
+  idx 21  [路由过] 写 6（产生 3／保持 3）槽 0/3 f3560..5398 bit7 置位 3 次 RMW 3 次
+      ph$a02a STA $43,X         @slot_reset_deactivate_a026       n=3    产生型0/保持型3 槽03 f3560..5398
+          装载站(逐站): ph$a028 ora #$80[alu]×3
+          低7位转移: 21→21×3
+          调用者: anim8_timer_86d7×3　feeder分类: SELF_OP×3
+      ph$ae63 INC $43,X         @sprite_attr_dispatch_patch       n=3    产生型3/保持型0 槽03 f3560..5397
+          装载站(逐站): ph$ae5f and #$2[alu]×3
+          低7位转移: 20→21×3
+          调用者: dual_slot_emit_stage×3　feeder分类: RMW×3
+  idx 22  [路由过] 写 12（产生 6／保持 6）槽 0/3 f3599..5481 bit7 置位 3 次 RMW 3 次
+      ph$a02a STA $43,X         @slot_reset_deactivate_a026       n=3    产生型0/保持型3 槽03 f3658..4592
+          装载站(逐站): ph$a028 ora #$80[alu]×3
+          低7位转移: 22→22×3
+          调用者: anim7_relay18_86fa×3　feeder分类: SELF_OP×3
+      ph$ae63 INC $43,X         @sprite_attr_dispatch_patch       n=3    产生型0/保持型3 槽0 f3599..5481
+          装载站(逐站): ph$ae5f and #$2[alu]×3
+          低7位转移: 22→22×3
+          调用者: dual_slot_emit_stage×3　feeder分类: RMW×3
+      ph$af24 STA $43,X         @state_zero_window_aeeb           n=3    产生型3/保持型0 槽03 f3599..4591
+          装载站(逐站): ph$af22 lda ($29),Y[ptr/(zp),Y]×3
+          低7位转移: 0→22×1 1→22×1 61→22×1
+          调用者: substream_word_call_b10f×2 substream_call_by_table_afc2×1　feeder分类: IND_Y×3
+      ph$af90 STA $43,X         @cond_state_pick_af63             n=3    产生型3/保持型0 槽0 f3905..5481
+          装载站(逐站): ph$af8e lda ($29),Y[ptr/(zp),Y]×3
+          低7位转移: 0→22×3
+          调用者: substream_word_call_b10f×3　feeder分类: IND_Y×3
+  idx 23  [路由过] 写 6（产生 3／保持 3）槽 0 f3599..5482 bit7 置位 3 次 RMW 3 次
+      ph$a02a STA $43,X         @slot_reset_deactivate_a026       n=3    产生型0/保持型3 槽0 f3600..5482
+          装载站(逐站): ph$a028 ora #$80[alu]×3
+          低7位转移: 23→23×3
+          调用者: anim8_relay18_871d×3　feeder分类: SELF_OP×3
+      ph$ae63 INC $43,X         @sprite_attr_dispatch_patch       n=3    产生型3/保持型0 槽0 f3599..5481
+          装载站(逐站): ph$ae5f and #$2[alu]×3
+          低7位转移: 22→23×3
+          调用者: dual_slot_emit_stage×3　feeder分类: RMW×3
+  idx 24  [路由过] 写 12（产生 6／保持 6）槽 0/3 f3609..5493 bit7 置位 6 次 RMW 0 次
+      ph$a02a STA $43,X         @slot_reset_deactivate_a026       n=6    产生型0/保持型6 槽03 f3611..5493
+          装载站(逐站): ph$a028 ora #$80[alu]×6
+          低7位转移: 24→24×6
+          调用者: anim9_hold_8740×6　feeder分类: SELF_OP×6
+      ph$8717 STA $43,X         @anim7_relay18_86fa               n=3    产生型3/保持型0 槽03 f3668..4601
+          装载站(逐站): ph$8715 lda #$18[imm/常量]×3
+          低7位转移: 22→24×3
+          调用者: slot_scan_8058×3　feeder分类: CONST/未定臂×3
+      ph$873a STA $43,X         @anim8_relay18_871d               n=3    产生型3/保持型0 槽0 f3609..5491
+          装载站(逐站): ph$8738 lda #$18[imm/常量]×3
+          低7位转移: 23→24×3
+          调用者: slot_scan_8058×3　feeder分类: CONST/未定臂×3
+  idx 25  [路由过] 写 14（产生 7／保持 7）槽 0 f3758..5551 bit7 置位 7 次 RMW 0 次
+      ph$a02a STA $43,X         @slot_reset_deactivate_a026       n=7    产生型0/保持型7 槽0 f3759..5551
+          装载站(逐站): ph$a028 ora #$80[alu]×7
+          低7位转移: 25→25×7
+          调用者: state26_gate_876b×7　feeder分类: SELF_OP×7
+      ph$1038a STA $43,X        @script_state_switch_8318         n=7    产生型7/保持型0 槽0 f3758..5550
+          装载站(逐站): ph$10388 lda #$19[imm/常量]×7
+          低7位转移: 26→25×4 27→25×3
+          调用者: slot_state_tick_806e×7　feeder分类: CONST/未定臂×7
+  idx 45  [路由过] 写 26（产生 13／保持 13）槽 0/2/3 f3266..5473 bit7 置位 13 次 RMW 0 次
+      ph$a02a STA $43,X         @slot_reset_deactivate_a026       n=13   产生型0/保持型13 槽023 f3267..5473
+          装载站(逐站): ph$a028 ora #$80[alu]×13
+          低7位转移: 45→45×13
+          调用者: slot_stream_arm_8c86×13　feeder分类: SELF_OP×13
+      ph$13139 STA $45,X        @behav_typestream_load_b126       n=7    产生型7/保持型0 槽23 f3814..5472
+          装载站(逐站): ph$13137 lda ($29),Y[ptr/(zp),Y]×7
+          低7位转移: 0→45×7
+          调用者: behave6_typegate_stream_b0b5×7　feeder分类: IND_Y×7
+      ph$184af STY $43,X        @slot_selector_a_845c             n=6    产生型6/保持型0 槽0 f3266..3818
+          装载站(逐站): ph$18494 ldy #$2d[imm/常量]×6
+          低7位转移: 1→45×6
+          调用者: target_gate_stub_8183×6　feeder分类: CONST×6
+  idx 51  [路由过] 写 10（产生 5／保持 5）槽 0 f3242..3651 bit7 置位 5 次 RMW 0 次
+      ph$8d99 STA $43,X         @state15_init_8d91                n=5    产生型0/保持型5 槽0 f3243..3651
+          装载站(逐站): ph$8d97 ora #$80[alu]×5
+          低7位转移: 51→51×5
+          调用者: slot_scan_8058×5　feeder分类: SELF_OP×5
+      ph$184af STY $43,X        @slot_selector_a_845c             n=5    产生型5/保持型0 槽0 f3242..3650
+          装载站(逐站): ph$1846d ldy #$33[imm/常量]×5
+          低7位转移: 1→51×5
+          调用者: target_gate_stub_8183×5　feeder分类: CONST×5
+  idx 61  [路由过] 写 14（产生 7／保持 7）槽 2/3 f3586..5517 bit7 置位 7 次 RMW 0 次
+      ph$a02a STA $43,X         @slot_reset_deactivate_a026       n=7    产生型0/保持型7 槽23 f3588..5517
+          装载站(逐站): ph$a028 ora #$80[alu]×7
+          低7位转移: 61→61×7
+          调用者: stream_pair_select_8f05×7　feeder分类: SELF_OP×7
+      ph$13139 STA $45,X        @behav_typestream_load_b126       n=7    产生型7/保持型0 槽23 f3586..5516
+          装载站(逐站): ph$13137 lda ($29),Y[ptr/(zp),Y]×7
+          低7位转移: 0→61×6 1→61×1
+          调用者: behave6_typegate_stream_b0b5×7　feeder分类: IND_Y×7
+  idx 75  [路由过] 写 2（产生 1／保持 1）槽 2 f3334..3335 bit7 置位 1 次 RMW 0 次
+      ph$a02a STA $43,X         @slot_reset_deactivate_a026       n=1    产生型0/保持型1 槽2 f3335..3335
+          装载站(逐站): ph$a028 ora #$80[alu]×1
+          低7位转移: 75→75×1
+          调用者: state06_watch_9247×1　feeder分类: SELF_OP×1
+      ph$12f4e STA $45,X        @behave3_partner_hold_af3a        n=1    产生型1/保持型0 槽2 f3334..3334
+          装载站(逐站): ph$12f4c lda #$4b[imm/常量]×1
+          低7位转移: 1→75×1
+          调用者: main_slot_scan_a1d3×1　feeder分类: CONST/未定臂×1
+  focus idx 101：本带**没有任何** $43,x 写入记录，且本带路由 0 次 ⇒ 与「本带没激活该索引」自洽，不属归属缺口
+  focus idx 106：本带**没有任何** $43,x 写入记录，且本带路由 0 次 ⇒ 与「本带没激活该索引」自洽，不属归属缺口
+  focus idx 107：本带**没有任何** $43,x 写入记录，且本带路由 0 次 ⇒ 与「本带没激活该索引」自洽，不属归属缺口
+  focus idx 108：本带**没有任何** $43,x 写入记录，且本带路由 0 次 ⇒ 与「本带没激活该索引」自洽，不属归属缺口
+## [S3] 值来源两层审计（同一批选择子写入，两层各算一次命中/反例/不可判）
+  feeder 层（事件字段 fk/ok，静态反汇编找装载指令）命中=316 反例=0 不可判=160
+    反例归类=
+    不可判归类=CONST/未定臂[bank>=8]×107 CONST/未定臂[bank0-7]×40 RMW[bank0-7]×12 UNKNOWN[bank>=8]×1
+  装载站层（dph/dt/dp/dpok，最近一次执行的赋值指令＋其自身操作数）命中=464 反例=12 不可判=0
+    反例归类=ph$ae63 INC $43,X←装载站 ph$ae5f and #$2×12
+  分支环 taken 记录自检（写手事件携带的最近 16 条分支）：bank0-7 条数=1028 taken=1 计数=468　bank>=8 条数=6546 taken=1 计数=3139
+    ⇒ 判定式是「c.pc===info.target」，而 c.pc 是**逻辑** PC、info.target 是**物理**址：物理 bank>=8 映射进 $8000/$A000 窗口后两者数值不等 ⇒ 这类分支永远记成 not taken。
+    影响面＝采集器 [K] 段的「多臂常数定臂」（L.arm）；装载站层不用 taken ⇒ 本批装载归属不依赖这条口径。
+## [S4] 反证与盲区
+  写过但本窗口从未路由的取值=0 个: 
+  （以上说明「写入」≠「路由」：装载次数不能当派发次数用）
+  路由过但本窗口没有写入记录的索引=0 个: 无
+    （若有，说明该值在窗口开始前就已在 $43,x 里，装载归属必然缺一头）
+  含尾但本带从未路由=7,9,10,11,12,14,16,19,28,29,30,31,32,33,34,35,53,55,58,68,72,73,74,93,96,97,98,99,100,101,104,106,107,108,109,110,112,113,116,119,120,125　（这些索引在别的带／别的关卡里可能激活 ⇒ 任何「M 等于某七个索引」的表述都是带观测集合）
