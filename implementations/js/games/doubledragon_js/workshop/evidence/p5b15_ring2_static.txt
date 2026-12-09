@@ -1,0 +1,638 @@
+# P5b15 第二扫描环(族 B) 索引空间静态层　事件流=/tmp/sl.jsonl
+## [N1] 环2 环体 phys$121d3..12229(log$a1d3) 逐指令 + 索引访问落点
+  ph$121d3   log$a1d3   jsr $a22d                 
+  ph$121d6   log$a1d6   bcs ph$12228              
+  ph$121d8   log$a1d8   jsr $a278                 
+  ph$121db   log$a1db   ldx #$0                   
+  ph$121dd   log$a1dd   lda #$2                   
+  ph$121df   log$a1df   sta $3b                   
+  ph$121e1   log$a1e1   lda $3e,X                   ⇒ X∈0..3 落 $3e..$41  【＝环1 $3c,(X+2) 槽X+2】
+  ph$121e3   log$a1e3   bpl ph$1221f              
+  ph$121e5   log$a1e5   lda $c1,X                   ⇒ X∈0..3 落 $c1..$c4  【＝环1 $bf,(X+2) 槽X+2】
+  ph$121e7   log$a1e7   cmp #$1e                  
+  ph$121e9   log$a1e9   beq ph$1221f              
+  ph$121eb   log$a1eb   jsr $8020                 
+  ph$121ee   log$a1ee   jsr $a463                 
+  ph$121f1   log$a1f1   bcs ph$1221f              
+  ph$121f3   log$a1f3   lda $45,X                   ⇒ X∈0..3 落 $45..$48  【＝环1 $43,(X+2) 槽X+2】
+  ph$121f5   log$a1f5   bpl ph$1221f              
+  ph$121f7   log$a1f7   and #$7f                  
+  ph$121f9   log$a1f9   cmp #$12                  
+  ph$121fb   log$a1fb   beq ph$12207              
+  ph$121fd   log$a1fd   cmp #$5a                  
+  ph$121ff   log$a1ff   beq ph$12207              
+  ph$12201   log$a201   lda $4c,X                   ⇒ X∈0..3 落 $4c..$4f
+  ph$12203   log$a203   and #$43                  
+  ph$12205   log$a205   beq ph$12219              
+  ph$12207   log$a207   lda #$0                   
+  ph$12209   log$a209   sta $6c,X                   ⇒ X∈0..3 落 $6c..$6f  【＝环1 $6c,(X) 槽X】
+  ph$1220b   log$a20b   sta $047a,X                 ⇒ X∈0..3 落 $47a..$047d
+  ph$1220e   log$a20e   sta $0460,X                 ⇒ X∈0..3 落 $460..$0463
+  ph$12211   log$a211   sta $0464,X                 ⇒ X∈0..3 落 $464..$0467
+  ph$12214   log$a214   sta $0390                 
+  ph$12217   log$a217   beq ph$1221f              
+  ph$12219   log$a219   jsr $a5cb                 
+  ph$1221c   log$a21c   jsr $a92f                 
+  ph$1221f   log$a21f   inc $3b                   
+  ph$12221   log$a221   inx $3ba5                 
+  ph$12222   log$a222   lda $3b                   
+  ph$12224   log$a224   cmp #$4                   
+  ph$12226   log$a226   bcc ph$121e1              
+  ph$12228   log$a228   pla $68a8                 
+## [N2] 族 B 写站的 X 来源归属（从**动态实测入口** ownEntry 线性反汇编到写站）
+  STA $43,X     ph$a02c    slot_reset_deactivate_a026    n= 153 X={0,2,3} 落点={$43,$45,$46} 槽={0,2,3} 调用方传入  祖先=slot_restart_tail_81f2|slot_scan_8058|slot_timer_preset_825c|slot_stream_arm_8c86|slot_offset_level_8542|slot_init_tail_b_83ad|state06_watch_9247|anim6_timer_866b|anim8_timer_86d7|stream_pair_select_8f05|anim8_relay18_871d|anim9_hold_8740|anim7_relay18_86fa|pose7scale_a_87bf|state26_gate_876b|anim7_timer_86b2|knockback_state19_8e4c|pose7scale_b_8803
+  STA $43,X     ph$81d9    slot_decay_tail_81ca          n=  75 X={0,2,3} 落点={$43,$45,$46} 槽={0,2,3} 调用方传入  祖先=slot_scan_8058
+  STA $45,X     ph$1322f   flip_toggle_b21a              n=  28 X={0,1} 落点={$45,$46} 槽={2,3} 调用方传入  祖先=behave5_stage_dispatch_afef|main_slot_scan_a1d3|sub_ptype19_b05e
+  STA $43,X     ph$9fb5    stream_strip_high_9fb1        n=  21 X={0,3,2} 落点={$43,$46,$45} 槽={0,3,2} 调用方传入  祖先=state_transition_a370|state15_init_8d91|slot_stream_arm_8c86|slot_scan_8058|stream_pair_select_8f05
+  STA $45,X     ph$1313b   behav_typestream_load_b126    n=  18 X={1,0} 落点={$46,$45} 槽={3,2} 调用方传入  祖先=behave6_typegate_stream_b0b5|main_slot_scan_a1d3|behave7_loader_flip_b0fe
+  STA $45,X     ph$13219   flip_reset_gate_b203          n=  17 X={1,0} 落点={$46,$45} 槽={3,2} 调用方传入  祖先=main_slot_scan_a1d3
+  STA $45,X     ph$12a02   behave_main_a994              n=  14 X={1,0} 落点={$46,$45} 槽={3,2} 调用方传入  祖先=main_slot_scan_a1d3
+  STA $43,X     ph$1816f   slot_pre_state1_8164          n=  12 X={0} 落点={$43} 槽={0} 体内有 X 赋值  [ph$18164 ldx $3b]  祖先=far_vector_trampoline_8081|slot_frame_step_8020
+  STA $45,X     ph$13010   behave5_stage_dispatch_afef   n=  12 X={0,1} 落点={$45,$46} 槽={2,3} 调用方传入  祖先=main_slot_scan_a1d3
+  STY $43,X     ph$184b1   slot_selector_a_845c          n=  11 X={0} 落点={$43} 槽={0} 体内有 X 赋值  [ph$1849f tax $c0bd / ph$184ad ldx $3b]  祖先=target_gate_stub_8183|far_vector_trampoline_8081
+  STA $43,X     ph$868f    anim6_timer_866b              n=  11 X={0,2} 落点={$43,$45} 槽={0,2} 调用方传入  祖先=slot_scan_8058
+  STA $43,X     ph$af92    cond_state_pick_af63          n=   9 X={3,0,2} 落点={$46,$43,$45} 槽={3,0,2} 体内有 X 赋值  [ph$af7f ldx $12 / ph$af8a ldx $11]  祖先=substream_call_by_table_afc2|substream_word_call_b10f
+  STA $45,X     ph$13797   engage_state_net_b716         n=   7 X={0,1} 落点={$45,$46} 槽={2,3} 调用方传入  祖先=behave_main_a994|main_slot_scan_a1d3|behave10_pos_compare_b18d
+  STA $43,X     ph$af26    state_zero_window_aeeb        n=   7 X={0,3} 落点={$43,$46} 槽={0,3} 调用方传入  祖先=substream_word_call_b10f|substream_call_by_table_afc2
+  STA $43,X     ph$1038c   script_state_switch_8318      n=   7 X={0} 落点={$43} 槽={0} 调用方传入  祖先=slot_state_tick_806e|slot_scroll_tick_8020
+  STA $43,X     ph$87b5    state26_gate_876b             n=   7 X={0} 落点={$43} 槽={0} 调用方传入  祖先=slot_scan_8058
+  STA $43,X     ph$8767    anim9_hold_8740               n=   6 X={0,3} 落点={$43,$46} 槽={0,3} 调用方传入  祖先=slot_scan_8058
+  STA $43,X     ph$8d9b    state15_init_8d91             n=   5 X={0} 落点={$43} 槽={0} 体内有 X 赋值  [ph$8d91 ldx $19]  祖先=slot_scan_8058
+  STA $43,X     ph$10366   script_state_switch_8318      n=   5 X={0,2} 落点={$43,$45} 槽={0,2} 调用方传入  祖先=slot_state_tick_806e|slot_scroll_tick_8020
+  STA $43,X     ph$858b    slot_offset_level_8542        n=   4 X={3,2} 落点={$46,$45} 槽={3,2} 调用方传入  祖先=slot_scan_8058
+  STA $45,X     ph$12a50   timer_stage0_aa39             n=   4 X={1,0} 落点={$46,$45} 槽={3,2} 调用方传入  祖先=main_slot_scan_a1d3
+  STA $45,X     ph$1385b   timer_pair_gate_b83c          n=   4 X={1,0} 落点={$46,$45} 槽={3,2} 调用方传入  祖先=timer_stage2_aa83|main_slot_scan_a1d3
+  STA $43,X     ph$86f6    anim8_timer_86d7              n=   3 X={3,0} 落点={$46,$43} 槽={3,0} 调用方传入  祖先=slot_scan_8058
+  STA $43,X     ph$873c    anim8_relay18_871d            n=   3 X={0} 落点={$43} 槽={0} 调用方传入  祖先=slot_scan_8058
+  STA $45,X     ph$13160   behave8_flip_rearm_b13c       n=   3 X={1,0} 落点={$46,$45} 槽={3,2} 调用方传入  祖先=main_slot_scan_a1d3
+  STA $43,X     ph$8719    anim7_relay18_86fa            n=   3 X={3,0} 落点={$46,$43} 槽={3,0} 调用方传入  祖先=slot_scan_8058
+  STA $43,X     ph$86d3    anim7_timer_86b2              n=   3 X={2,0} 落点={$45,$43} 槽={2,0} 调用方传入  祖先=slot_scan_8058
+  STA $43,X     ph$afbd    state_byte_immediate_afb5     n=   3 X={0} 落点={$43} 槽={0} 体内有 X 赋值  [ph$afb9 ldx $11]  祖先=substream_word_call_b10f
+  STA $45,X     ph$130b4   sub_geom_band_b075            n=   3 X={1} 落点={$46} 槽={3} 调用方传入  祖先=main_slot_scan_a1d3
+  STA $45,X     ph$13790   engage_state_net_b716         n=   2 X={0} 落点={$45} 槽={2} 调用方传入  祖先=behave_main_a994|main_slot_scan_a1d3|behave10_pos_compare_b18d
+  STA $45,X     ph$13782   engage_state_net_b716         n=   1 X={1} 落点={$46} 槽={3} 调用方传入  祖先=behave_main_a994|main_slot_scan_a1d3
+  STA $43,X     ph$181cc   state_write_table_81ca        n=   1 X={0} 落点={$43} 槽={0} 调用方传入  祖先=timer40_state_gate_822d|far_vector_trampoline_8081
+  STA $45,X     ph$12f50   behave3_partner_hold_af3a     n=   1 X={0} 落点={$45} 槽={2} 调用方传入  祖先=main_slot_scan_a1d3
+  STA $45,X     ph$138a5   timer_pair_gate_b83c          n=   1 X={1} 落点={$46} 槽={3} 调用方传入  祖先=timer_stage2_aa83|main_slot_scan_a1d3
+  ⇒ 带内 14/34 站的 X 只取 0/1 且落点槽≥2；这些站的 X 若为调用方传入，则它**就是环2 的圈计数器**（环体 X=0..3，$3B=X+2）。
+## [N3] 索引惯例见证：同一体内既写 $43/$45 系又写 $6C,x 的例程，各自 X 从哪来
+  behav_latch_release_b116           $45系=Y $43系=. $6C,X=Y LDX$3B=. LDX$19=.  LDX:    访问:lda $45,X sta $6c,X
+  behave3_partner_hold_af3a          $45系=Y $43系=. $6C,X=Y LDX$3B=. LDX$19=.  LDX:    访问:lda $6c,X sta $6c,X lda $c1,X sta $45,X
+  behave4_pair_measure_af5c          $45系=Y $43系=. $6C,X=Y LDX$3B=. LDX$19=.  LDX:    访问:lda $6c,X sta $6c,X sta $45,X
+  behave5_stage_dispatch_afef        $45系=Y $43系=. $6C,X=Y LDX$3B=. LDX$19=.  LDX:    访问:lda $6c,X sta $6c,X sta $45,X
+  behave6_typegate_stream_b0b5       $45系=Y $43系=. $6C,X=Y LDX$3B=. LDX$19=.  LDX:    访问:lda $6c,X sta $6c,X lda $45,X sta $45,X
+  behave8_flip_rearm_b13c            $45系=Y $43系=. $6C,X=Y LDX$3B=. LDX$19=.  LDX:    访问:lda $6c,X sta $6c,X lda $c1,X sta $45,X
+  class_gate_set45_a8fb              $45系=Y $43系=. $6C,X=Y LDX$3B=. LDX$19=.  LDX:    访问:lda $6c,X sta $6c,X sta $45,X
+  engage_state_net_b716              $45系=Y $43系=. $6C,X=Y LDX$3B=. LDX$19=.  LDX:    访问:lda $4c,X lda $c1,X lda $6c,X sta $45,X lda $45,X sta $4c,X
+  gate11_ladder_dispatch_a92f        $45系=Y $43系=. $6C,X=Y LDX$3B=. LDX$19=.  LDX:    访问:lda $c1,X lda $4c,X lda $3e,X sta $3e,X sta $45,X lda $6c,X
+  main_slot_scan_a1d3                $45系=Y $43系=. $6C,X=Y LDX$3B=. LDX$19=.  LDX: ldx #$0   访问:lda $3e,X lda $c1,X lda $45,X lda $4c,X sta $6c,X
+  pair_behav_init_ab16               $45系=Y $43系=. $6C,X=Y LDX$3B=. LDX$19=.  LDX:    访问:lda $6c,X sta $6c,X sta $45,X
+  pair_measure_behav_a886            $45系=Y $43系=. $6C,X=Y LDX$3B=. LDX$19=.  LDX:    访问:lda $6c,X sta $6c,X lda $45,X sta $45,X
+  pair_state1_ac0a                   $45系=Y $43系=. $6C,X=Y LDX$3B=. LDX$19=.  LDX:    访问:lda $c1,X sbc $79,X sbc $82,X sta $6c,X lda $af,X lda $b8,X sta $45,X sta $af,X sta $b8,X sta $79,X
+  pair_state5_ae78                   $45系=Y $43系=. $6C,X=Y LDX$3B=. LDX$19=.  LDX:    访问:lda $af,X lda $b8,X lda $45,X sta $45,X sta $6c,X
+  pair_timer_aefd                    $45系=Y $43系=. $6C,X=Y LDX$3B=. LDX$19=.  LDX:    访问:sbc $79,X sbc $82,X sta $45,X lda $4c,X sta $6c,X
+  rts_lander_afe2                    $45系=Y $43系=. $6C,X=Y LDX$3B=. LDX$19=.  LDX:    访问:lda $45,X sta $6c,X
+  slot_service_a470                  $45系=Y $43系=. $6C,X=Y LDX$3B=Y LDX$19=.  LDX: ldx $3b   访问:lda $c1,X lda $45,X lda $79,X sta $6c,X lda $6a,X sta $6a,X lda $94,X adc $af,X lda $9d,X adc $b8,X
+  state80_pair_net_a868              $45系=Y $43系=. $6C,X=Y LDX$3B=. LDX$19=.  LDX:    访问:lda $6c,X sta $6c,X sta $45,X
+  state80_pair_net_alt_a8e0          $45系=Y $43系=. $6C,X=Y LDX$3B=. LDX$19=.  LDX:    访问:lda $6c,X sta $6c,X sta $45,X
+  timer_pair_gate_b83c               $45系=Y $43系=. $6C,X=Y LDX$3B=. LDX$19=.  LDX:    访问:lda $c1,X sta $45,X lda $45,X lda $4c,X sta $4c,X sta $6c,X
+  behav_typestream_load_b126         $45系=Y $43系=. $6C,X=. LDX$3B=. LDX$19=.  LDX:    访问:lda $c1,X sta $45,X
+  behave_main_a994                   $45系=Y $43系=. $6C,X=. LDX$3B=. LDX$19=.  LDX:    访问:lda $4c,X lda $45,X sta $45,X
+  flip_reset_gate_b203               $45系=Y $43系=. $6C,X=. LDX$3B=. LDX$19=.  LDX:    访问:lda $45,X sta $45,X
+  flip_toggle_b21a                   $45系=Y $43系=. $6C,X=. LDX$3B=. LDX$19=.  LDX:    访问:lda $45,X sta $45,X
+  pair_state0_ab5e                   $45系=Y $43系=. $6C,X=. LDX$3B=. LDX$19=.  LDX:    访问:lda $c1,X sbc $79,X sbc $82,X sbc $af,X sbc $b8,X sta $45,X lda $af,X sta $af,X lda $b8,X sta $b8,X
+  pair_state2_acf2                   $45系=Y $43系=. $6C,X=. LDX$3B=. LDX$19=.  LDX:    访问:sbc $94,X sbc $9d,X lda $65,X lda $c1,X sta $45,X
+  pair_state3_adcd                   $45系=Y $43系=. $6C,X=. LDX$3B=. LDX$19=.  LDX:    访问:lda $c1,X sta $45,X
+  scene_mode3_service_b37f           $45系=Y $43系=Y $6C,X=. LDX$3B=. LDX$19=.  LDX: ldx #$3 / ldx $2a / ldx $29 / ldx $05bc   访问:ldy $1e,X lsr $46,X sre $47,X lsr $b5,X ror $b5,X
+  slot_stream_spawn_92f7             $45系=Y $43系=. $6C,X=. LDX$3B=. LDX$19=.  LDX:    访问:sta $3e,X sta $45,X sta $4c,X lda $c1,X sta $79,X sta $82,X sta $94,X sta $9d,X sta $af,X sta $b8,X
+  sub_geom_band_b075                 $45系=Y $43系=. $6C,X=. LDX$3B=. LDX$19=.  LDX:    访问:lda $45,X sta $45,X
+  timer_stage0_aa39                  $45系=Y $43系=. $6C,X=. LDX$3B=. LDX$19=.  LDX:    访问:sta $45,X
+  （共 31 个候选见证例程，打印前 40）
+## [N3b] 关键见证例程逐指令（X 赋值处与索引访问**按程序顺序**并列 ⇒ 哪一段在子号空间、哪一段在槽号空间）
+  ### slot_service_a470  entry=ph$12470 log$a470 spans=ph$12470..ph$12580
+    ph$12470   tya $609d                 
+    ph$12471   sta $0460,X                 [X∈0..3→$0460..$0463]
+    ph$12474   sta $047a,X                 [X∈0..3→$047a..$047d]
+    ph$12477   sta $0389,X                 [X∈0..3→$0389..$038c]
+    ph$1247a   jsr $a580                 
+    ph$1247d   txa $a648                 
+    ph$1247e   pha $3ba6                 
+    ph$1247f   ldx $3b                     ★X 改写
+    ph$12481   jsr $85d3                 
+    ph$12484   pla $a5aa                   ★X 改写
+    ph$12485   tax $23a5                   ★X 改写
+    ph$12486   lda $23                   
+    ph$12488   sta $0363,X                 [X∈0..3→$0363..$0366]
+    ph$1248b   and #$7f                  
+    ph$1248d   cmp #$3                   
+    ph$1248f   bne ph$1249a              
+    ph$12491   txa $a648                 
+    ph$12492   pha $3ba6                 
+    ph$12493   ldx $3b                     ★X 改写
+    ph$12495   jsr $8aac                 
+    ph$12498   pla $a9aa                   ★X 改写
+    ph$12499   tax $00a9                   ★X 改写
+    ph$1249a   lda #$0                   
+    ph$1249c   sta $0383,X                 [X∈0..3→$0383..$0386]
+    ph$1249f   lda $c1,X                   [X∈0..3→$c1..$c4] 【环1 $bf,(X+2)】
+    ph$124a1   cmp #$7                   
+    ph$124a3   bne ph$124ac              
+    ph$124a5   lda #$1                   
+    ph$124a7   sta $0389,X                 [X∈0..3→$0389..$038c]
+    ph$124aa   bne ph$124d7              
+    ph$124ac   lda $45,X                   [X∈0..3→$45..$48] 【环1 $43,(X+2)】
+    ph$124ae   and #$7f                  
+    ph$124b0   cmp #$4                   
+    ph$124b2   bne ph$124d7              
+    ph$124b4   lda $0422                 
+    ph$124b7   bne ph$124bd              
+    ph$124b9   lda #$80                  
+    ph$124bb   bne ph$124c9              
+    ph$124bd   lda $79,X                   [X∈0..3→$79..$7c]
+    ph$124bf   cmp #$a8                  
+    ph$124c1   bne ph$124c7              
+    ph$124c3   lda #$8a                  
+    ph$124c5   bne ph$124c9              
+    ph$124c7   lda #$8b                  
+    ph$124c9   sta $036b,X                 [X∈0..3→$036b..$036e]
+    ph$124cc   lda #$2                   
+    ph$124ce   ora #$80                  
+    ph$124d0   sta $6c,X                   [X∈0..3→$6c..$6f] 【环1 $6c,(X)】
+    ph$124d2   lda #$6                   
+    ph$124d4   sta $0470,X                 [X∈0..3→$0470..$0473]
+    ph$124d7   lda $6a,X                   [X∈0..3→$6a..$6d]
+    ph$124d9   and #$f                   
+    ph$124db   beq ph$124e1              
+    ph$124dd   cmp #$1                   
+    ph$124df   bne ph$124e9              
+    ph$124e1   lda $6a,X                   [X∈0..3→$6a..$6d]
+    ph$124e3   ora #$80                  
+    ph$124e5   sta $6a,X                   [X∈0..3→$6a..$6d]
+    ph$124e7   bne ph$12540              
+    ph$124e9   ldy #$81                  
+    ph$124eb   jsr $a597                 
+    ph$124ee   bcs ph$12538              
+    ph$124f0   lda $d2                   
+    ph$124f2   clc $7869                 
+    ph$124f3   adc #$78                  
+    ph$124f5   sta $29                   
+    ph$124f7   lda $d3                   
+    ph$124f9   adc #$0                   
+    ph$124fb   sta $2a                   
+    ph$124fd   lda $94,X                   [X∈0..3→$94..$97]
+    ph$124ff   clc $af75                 
+    ph$12500   adc $af,X                   [X∈0..3→$af..$b2]
+    ph$12502   sta $2d                   
+    ph$12504   lda $9d,X                   [X∈0..3→$9d..$a0]
+    ph$12506   adc $b8,X                   [X∈0..3→$b8..$bb]
+    ph$12508   sta $2e                   
+    ph$1250a   lda $29                   
+    ph$1250c   sec $2de5                 
+    ph$1250d   sbc $2d                   
+    ph$1250f   sta $29                   
+    ph$12511   lda $2a                   
+    ph$12513   sbc $2e                   
+    ph$12515   sta $2a                   
+    ph$12517   bcs ph$1251c              
+    ph$12519   jsr $b260                 
+    ph$1251c   lda $29                   
+    ph$1251e   sec $78e9                 
+    ph$1251f   sbc #$78                  
+    ph$12521   sta $29                   
+    ph$12523   lda $2a                   
+  ### gate11_ladder_dispatch_a92f  entry=ph$1292f log$a92f spans=ph$1292f..ph$1297e
+    ph$1292f   lda $c1,X                   [X∈0..3→$c1..$c4] 【环1 $bf,(X+2)】
+    ph$12931   cmp #$f                   
+    ph$12933   bne ph$12938              
+    ph$12935   jmp $a83e                 
+    ph$12938   cmp #$11                  
+    ph$1293a   bne ph$1296b              
+    ph$1293c   lda $d1                   
+    ph$1293e   cmp #$2                   
+    ph$12940   beq ph$1295d              
+    ph$12942   lda $4c,X                   [X∈0..3→$4c..$4f]
+    ph$12944   and #$c0                  
+    ph$12946   bne ph$1296b              
+    ph$12948   inc $038e                 
+    ph$1294b   lda $038e                 
+    ph$1294e   cmp #$60                  
+    ph$12950   bcc ph$1295d              
+    ph$12952   beq ph$12966              
+    ph$12954   cmp #$c0                  
+    ph$12956   bcc ph$1296b              
+    ph$12958   lda #$0                   
+    ph$1295a   sta $038e                 
+    ph$1295d   lda $3e,X                   [X∈0..3→$3e..$41] 【环1 $3c,(X+2)】
+    ph$1295f   and #$ef                  
+    ph$12961   sta $3e,X                   [X∈0..3→$3e..$41] 【环1 $3c,(X+2)】
+    ph$12963   jmp $a96b                 
+    ph$12966   lda #$5a                  
+    ph$12968   sta $45,X                   [X∈0..3→$45..$48] 【环1 $43,(X+2)】
+    ph$1296a   rts $6cb5                 
+    ph$1296b   lda $6c,X                   [X∈0..3→$6c..$6f] 【环1 $6c,(X)】
+    ph$1296d   and #$7f                  
+    ph$1296f   asl #$a8                  
+    ph$12970   tay $7eb9                 
+    ph$12971   lda $a97e,Y               
+    ph$12974   sta $29                   
+    ph$12976   lda $a97f,Y               
+    ph$12979   sta $2a                   
+    ph$1297b   jmpi $0029                
+  ### engage_state_net_b716  entry=ph$13716 log$b716 spans=ph$13716..ph$13830
+    ph$13716   lda $4c,X                   [X∈0..3→$4c..$4f]
+    ph$13718   bmi ph$13724              
+    ph$1371a   lda $c1,X                   [X∈0..3→$c1..$c4] 【环1 $bf,(X+2)】
+    ph$1371c   cmp #$2                   
+    ph$1371e   beq ph$13727              
+    ph$13720   cmp #$f                   
+    ph$13722   beq ph$13727              
+    ph$13724   jmp $b82e                 
+    ph$13727   lda $0460,X                 [X∈0..3→$0460..$0463]
+    ph$1372a   beq ph$1373b              
+    ph$1372c   and #$1                   
+    ph$1372e   bne ph$13724              
+    ph$13730   lda $0460,X                 [X∈0..3→$0460..$0463]
+    ph$13733   bpl ph$13738              
+    ph$13735   jmp $b7f8                 
+    ph$13738   jmp $b7d3                 
+    ph$1373b   lda $c1,X                   [X∈0..3→$c1..$c4] 【环1 $bf,(X+2)】
+    ph$1373d   cmp #$f                   
+    ph$1373f   bne ph$13745              
+    ph$13741   lda #$2                   
+    ph$13743   bne ph$13757              
+    ph$13745   lda $0448,X                 [X∈0..3→$0448..$044b]
+    ph$13748   bpl ph$1374e              
+    ph$1374a   cmp #$84                  
+    ph$1374c   beq ph$13741              
+    ph$1374e   lda $04a5                 
+    ph$13751   and #$7                   
+    ph$13753   tay $30b9                 
+    ph$13754   lda $b830,Y               
+    ph$13757   sta $19                   
+    ph$13759   lda #$30                  
+    ph$1375b   sta $1a                   
+    ph$1375d   lda $6c,X                   [X∈0..3→$6c..$6f] 【环1 $6c,(X)】
+    ph$1375f   and #$7f                  
+    ph$13761   cmp #$a                   
+    ph$13763   bne ph$1376a              
+    ph$13765   lda $047c,X                 [X∈0..3→$047c..$047f]
+    ph$13768   sta $1a                   
+    ph$1376a   lda $0458,X                 [X∈0..3→$0458..$045b]
+    ph$1376d   cmp $1a                   
+    ph$1376f   bcc ph$13724              
+    ph$13771   lda $19                   
+    ph$13773   cmp #$2                   
+    ph$13775   beq ph$13785              
+    ph$13777   lda $045a,X                 [X∈0..3→$045a..$045d]
+    ph$1377a   cmp #$4                   
+    ph$1377c   bcs ph$13724              
+    ph$1377e   lda $19                   
+    ph$13780   sta $45,X                   [X∈0..3→$45..$48] 【环1 $43,(X+2)】
+    ph$13782   jmp $b7b1                 
+    ph$13785   lda $045a,X                 [X∈0..3→$045a..$045d]
+    ph$13788   cmp #$4                   
+    ph$1378a   bcs ph$13793              
+    ph$1378c   lda $19                   
+    ph$1378e   sta $45,X                   [X∈0..3→$45..$48] 【环1 $43,(X+2)】
+    ph$13790   jmp $b7b1                 
+    ph$13793   lda $19                   
+    ph$13795   sta $45,X                   [X∈0..3→$45..$48] 【环1 $43,(X+2)】
+    ph$13797   jsr $b235                 
+    ph$1379a   lda $046c,X                 [X∈0..3→$046c..$046f]
+    ph$1379d   bpl ph$137a8              
+    ph$1379f   and #$7f                  
+    ph$137a1   ora #$2                   
+    ph$137a3   pha $4120                 
+    ph$137a4   jsr $b241                 
+    ph$137a7   pla $b9a8                   ★X 改写
+    ph$137a8   tay $38b9                 
+    ph$137a9   lda $b838,Y               
+    ph$137ac   sta $0311,X                 [X∈0..3→$0311..$0314]
+    ph$137af   bne ph$137bf              
+    ph$137b1   lda $046c,X                 [X∈0..3→$046c..$046f]
+    ph$137b4   bpl ph$137bc              
+    ph$137b6   jsr $b23c                 
+    ph$137b9   jmp $b7bf                 
+    ph$137bc   jsr $b230                 
+    ph$137bf   lda $45,X                   [X∈0..3→$45..$48] 【环1 $43,(X+2)】
+    ph$137c1   cmp #$2                   
+    ph$137c3   beq ph$137cc              
+    ph$137c5   lda #$40                  
+    ph$137c7   sta $0460,X                 [X∈0..3→$0460..$0463]
+    ph$137ca   bne ph$1382c              
+    ph$137cc   lda #$80                  
+    ph$137ce   sta $0460,X                 [X∈0..3→$0460..$0463]
+    ph$137d1   bne ph$1382c              
+    ph$137d3   lda $0373,X                 [X∈0..3→$0373..$0376]
+    ph$137d6   bmi ph$137f0              
+    ph$137d8   lda #$2c                  
+    ph$137da   sta $19                   
+    ph$137dc   lda $6c,X                   [X∈0..3→$6c..$6f] 【环1 $6c,(X)】
+    ph$137de   and #$7f                  
+  ### timer_pair_gate_b83c  entry=ph$1383c log$b83c spans=ph$1383c..ph$138b5
+    ph$1383c   lda $c1,X                   [X∈0..3→$c1..$c4] 【环1 $bf,(X+2)】
+    ph$1383e   cmp #$2                   
+    ph$13840   beq ph$13845              
+    ph$13842   jmp $b8b3                 
+    ph$13845   lda $0460,X                 [X∈0..3→$0460..$0463]
+    ph$13848   beq ph$13850              
+    ph$1384a   and #$1                   
+    ph$1384c   bne ph$13842              
+    ph$1384e   beq ph$13885              
+    ph$13850   lda $04a5                 
+    ph$13853   and #$7                   
+    ph$13855   tay $30b9                 
+    ph$13856   lda $b830,Y               
+    ph$13859   sta $45,X                   [X∈0..3→$45..$48] 【环1 $43,(X+2)】
+    ph$1385b   lda $046c,X                 [X∈0..3→$046c..$046f]
+    ph$1385e   bpl ph$13867              
+    ph$13860   lda #$c0                  
+    ph$13862   sta $0311,X                 [X∈0..3→$0311..$0314]
+    ph$13865   bne ph$1386c              
+    ph$13867   lda #$40                  
+    ph$13869   sta $0311,X                 [X∈0..3→$0311..$0314]
+    ph$1386c   lda $45,X                   [X∈0..3→$45..$48] 【环1 $43,(X+2)】
+    ph$1386e   cmp #$2                   
+    ph$13870   beq ph$13879              
+    ph$13872   lda #$40                  
+    ph$13874   sta $0460,X                 [X∈0..3→$0460..$0463]
+    ph$13877   bne ph$1387e              
+    ph$13879   lda #$80                  
+    ph$1387b   sta $0460,X                 [X∈0..3→$0460..$0463]
+    ph$1387e   lda #$0                   
+    ph$13880   sta $0468,X                 [X∈0..3→$0468..$046b]
+    ph$13883   beq ph$138b1              
+    ph$13885   lda $0373,X                 [X∈0..3→$0373..$0376]
+    ph$13888   bmi ph$13894              
+    ph$1388a   inc $0468,X                 [X∈0..3→$0468..$046b]
+    ph$1388d   lda $0468,X                 [X∈0..3→$0468..$046b]
+    ph$13890   cmp #$16                  
+    ph$13892   bcc ph$138b1              
+    ph$13894   lda $0460,X                 [X∈0..3→$0460..$0463]
+    ph$13897   bmi ph$138a1              
+    ph$13899   lda $4c,X                   [X∈0..3→$4c..$4f]
+    ph$1389b   ora #$1                   
+    ph$1389d   sta $4c,X                   [X∈0..3→$4c..$4f]
+    ph$1389f   bne ph$138a5              
+    ph$138a1   lda #$1                   
+    ph$138a3   sta $45,X                   [X∈0..3→$45..$48] 【环1 $43,(X+2)】
+    ph$138a5   lda #$0                   
+    ph$138a7   sta $0466,X                 [X∈0..3→$0466..$0469]
+    ph$138aa   sta $0460,X                 [X∈0..3→$0460..$0463]
+    ph$138ad   sta $6c,X                   [X∈0..3→$6c..$6f] 【环1 $6c,(X)】
+    ph$138af   beq ph$138b3              
+    ph$138b1   sec $1860                 
+    ph$138b2   rts $6018                 
+    ph$138b3   clc $d960                 
+    ph$138b4   rts $b8d9                 
+  ### pair_state1_ac0a  entry=ph$12c0a log$ac0a spans=ph$12c0a..ph$12cf2
+    ph$12c0a   lda $c1,X                   [X∈0..3→$c1..$c4] 【环1 $bf,(X+2)】
+    ph$12c0c   cmp #$6                   
+    ph$12c0e   bcc ph$12c1c              
+    ph$12c10   cmp #$a                   
+    ph$12c12   bcs ph$12c1c              
+    ph$12c14   lda #$7                   
+    ph$12c16   sta $0470,X                 [X∈0..3→$0470..$0473]
+    ph$12c19   jmp $aee9                 
+    ph$12c1c   lda $0472,X                 [X∈0..3→$0472..$0475]
+    ph$12c1f   beq ph$12c27              
+    ph$12c21   cmp #$1                   
+    ph$12c23   beq ph$12c54              
+    ph$12c25   bne ph$12c81              
+    ph$12c27   lda $0474,X                 [X∈0..3→$0474..$0477]
+    ph$12c2a   sec $79f5                 
+    ph$12c2b   sbc $79,X                   [X∈0..3→$79..$7c]
+    ph$12c2d   sta $29                   
+    ph$12c2f   lda $0476,X                 [X∈0..3→$0476..$0479]
+    ph$12c32   sbc $82,X                   [X∈0..3→$82..$85]
+    ph$12c34   sta $2a                   
+    ph$12c36   bcs ph$12c42              
+    ph$12c38   jsr $b260                 
+    ph$12c3b   lda #$c0                  
+    ph$12c3d   sta $0311,X                 [X∈0..3→$0311..$0314]
+    ph$12c40   bne ph$12c47              
+    ph$12c42   lda #$40                  
+    ph$12c44   sta $0311,X                 [X∈0..3→$0311..$0314]
+    ph$12c47   lda $2a                   
+    ph$12c49   bne ph$12c68              
+    ph$12c4b   lda $29                   
+    ph$12c4d   cmp #$8                   
+    ph$12c4f   bcs ph$12c68              
+    ph$12c51   inc $0472,X                 [X∈0..3→$0472..$0475]
+    ph$12c54   ldy $0456,X                 [X∈0..3→$0456..$0459]
+    ph$12c57   lda $0359,Y                 [Y∈0..3→$0359..$035c]
+    ph$12c5a   cmp $035b,X                 [X∈0..3→$035b..$035e]
+    ph$12c5d   bne ph$12c69              
+    ph$12c5f   lda $0369,Y                 [Y∈0..3→$0369..$036c]
+    ph$12c62   bmi ph$12c69              
+    ph$12c64   lda #$0                   
+    ph$12c66   sta $6c,X                   [X∈0..3→$6c..$6f] 【环1 $6c,(X)】
+    ph$12c68   rts $80a9                 
+    ph$12c69   lda #$80                  
+    ph$12c6b   sta $0311,X                 [X∈0..3→$0311..$0314]
+    ph$12c6e   lda $0363,X                 [X∈0..3→$0363..$0366]
+    ph$12c71   bpl ph$12c7e              
+    ph$12c73   lda $0373,X                 [X∈0..3→$0373..$0376]
+    ph$12c76   bpl ph$12cf1              
+    ph$12c78   and #$7f                  
+    ph$12c7a   cmp #$2                   
+    ph$12c7c   bne ph$12cf1              
+    ph$12c7e   inc $0472,X                 [X∈0..3→$0472..$0475]
+    ph$12c81   txa $0149                 
+    ph$12c82   eor #$1                   
+    ph$12c84   tay $3eb9                 
+    ph$12c85   lda $003e,Y                 [Y∈0..3→$003e..$0041]
+    ph$12c88   bpl ph$12cae              
+    ph$12c8a   lda $036b,Y                 [Y∈0..3→$036b..$036e]
+    ph$12c8d   bpl ph$12cae              
+    ph$12c8f   lda $0311,Y                 [Y∈0..3→$0311..$0314]
+    ph$12c92   beq ph$12cae              
+    ph$12c94   lda $af,X                   [X∈0..3→$af..$b2]
+    ph$12c96   sec $aff9                 
+    ph$12c97   sbc $00af,Y                 [Y∈0..3→$00af..$00b2]
+    ph$12c9a   sta $29                   
+    ph$12c9c   lda $b8,X                   [X∈0..3→$b8..$bb]
+    ph$12c9e   sbc $00b8,Y                 [Y∈0..3→$00b8..$00bb]
+    ph$12ca1   sta $2a                   
+    ph$12ca3   lda $29                   
+    ph$12ca5   cmp #$28                  
+    ph$12ca7   bcs ph$12cae              
+    ph$12ca9   lda #$4b                  
+    ph$12cab   sta $45,X                   [X∈0..3→$45..$48] 【环1 $43,(X+2)】
+    ph$12cad   rts $04a9                 
+    ph$12cae   lda #$4                   
+    ph$12cb0   sta $45,X                   [X∈0..3→$45..$48] 【环1 $43,(X+2)】
+    ph$12cb2   lda $af,X                   [X∈0..3→$af..$b2]
+    ph$12cb4   sec $0ae9                 
+    ph$12cb5   sbc #$a                   
+    ph$12cb7   sta $af,X                   [X∈0..3→$af..$b2]
+    ph$12cb9   lda $b8,X                   [X∈0..3→$b8..$bb]
+    ph$12cbb   sbc #$0                   
+    ph$12cbd   sta $b8,X                   [X∈0..3→$b8..$bb]
+    ph$12cbf   lda $0474,X                 [X∈0..3→$0474..$0477]
+    ph$12cc2   sta $79,X                   [X∈0..3→$79..$7c]
+    ph$12cc4   lda $0476,X                 [X∈0..3→$0476..$0479]
+    ph$12cc7   sta $82,X                   [X∈0..3→$82..$85]
+    ph$12cc9   lda $0478,X                 [X∈0..3→$0478..$047b]
+    ph$12ccc   ora #$80                  
+    ph$12cce   sta $036b,X                 [X∈0..3→$036b..$036e]
+## [N5] 族 B 用到的基址 b，其 **b−2 孪生基址**在 ROM 里是否也被 X/Y 索引访问（块平移假设的可证伪检验）
+  base=$45 族B访问= 55  −2 孪生 $43 存在：族A  241 站 / 族B    2 站　※环2 选择子(=环1 $43,(X+2))
+  base=$6c 族B访问= 45  −2 孪生 $6a 存在：族A    6 站 / 族B    6 站　※状态字节
+  base=$c1 族B访问= 19  −2 孪生 $bf 存在：族A   33 站 / 族B    2 站
+  base=$4c 族B访问= 16  −2 孪生 $4a 存在：族A  139 站 / 族B    0 站　※环2 圈头 AND #$43 门
+  base=$af 族B访问= 10  −2 孪生 $ad 存在：族A   50 站 / 族B    1 站
+  base=$b8 族B访问= 10  −2 孪生 $b6 存在：族A   46 站 / 族B    1 站
+  base=$65 族B访问= 10  −2 孪生 $63 存在：族A   20 站 / 族B    1 站
+  base=$3e 族B访问=  9  −2 孪生 $3c 存在：族A   51 站 / 族B    5 站　※环2 圈头 BPL 门
+  base=$79 族B访问=  8  −2 孪生 $77 存在：族A   66 站 / 族B    4 站
+  base=$6a 族B访问=  6  −2 孪生 $68 **无任何 X/Y 索引访问**
+  base=$82 族B访问=  6  −2 孪生 $80 存在：族A   56 站 / 族B    4 站
+  base=$3c 族B访问=  5  −2 孪生 $3a **无任何 X/Y 索引访问**　※环1 门
+  base=$55 族B访问=  5  −2 孪生 $53 **无任何 X/Y 索引访问**
+  base=$77 族B访问=  4  −2 孪生 $75 **无任何 X/Y 索引访问**
+  base=$80 族B访问=  4  −2 孪生 $7e **无任何 X/Y 索引访问**
+  base=$94 族B访问=  4  −2 孪生 $92 存在：族A   38 站 / 族B    3 站
+  base=$92 族B访问=  3  −2 孪生 $90 **无任何 X/Y 索引访问**
+  base=$9b 族B访问=  3  −2 孪生 $99 **无任何 X/Y 索引访问**
+  base=$c7 族B访问=  3  −2 孪生 $c5 **无任何 X/Y 索引访问**
+  base=$9d 族B访问=  3  −2 孪生 $9b 存在：族A   22 站 / 族B    3 站
+  base=$5c 族B访问=  3  −2 孪生 $5a **无任何 X/Y 索引访问**
+  base=$43 族B访问=  2  −2 孪生 $41 **无任何 X/Y 索引访问**　※环1 选择子
+  base=$bf 族B访问=  2  −2 孪生 $bd **无任何 X/Y 索引访问**　※动画帧号
+  base=$ad 族B访问=  1  −2 孪生 $ab **无任何 X/Y 索引访问**
+## [N6] 状态字节候选基址 $6A / $6C（含对照 $43/$45/$3C/$3E）逐访问站的 X 来源归属
+ * 目的：判「槽号索引的数组」到底是哪一组基址。X 来源按**所在例程体内**的 LDX 判：$3B＝环1 槽号(环1 扫描器与 ring2 换算后的桥)，$19＝运动槽号，#imm＝常数，无＝调用方传入。
+  base=$6a 访问 12 站  族A=6 族B=6
+      族A X 来源分布: X=调用方×6
+      族B X 来源分布: LDX $3b×5  X=调用方×1
+  base=$6c 访问 54 站  族A=9 族B=45
+      族A X 来源分布: X=调用方×9
+      族B X 来源分布: X=调用方×43  LDX $3b×1  LDX ##$0×1
+  base=$43 访问 243 站  族A=241 族B=2
+      族A X 来源分布: X=调用方×192  LDX $19×18  LDX $11×5  LDX $12/$11×4  LDX ##$0/##$1×3  LDX $3b×3  LDX ##$4×3  LDX $19/$1a×2  LDX #$0435/$3b×2  LDX $12×2  LDX ##$1/##$2×2  LDX ##$1×1  LDX ##$0×1  LDX $11/$12×1  LDX $1a/$19×1  LDX ##$2×1
+      族B X 来源分布: X=调用方×2
+  base=$45 访问 57 站  族A=2 族B=55
+      族A X 来源分布: X=调用方×2
+      族B X 来源分布: X=调用方×50  LDX $3b×4  LDX ##$0×1
+  base=$3c 访问 56 站  族A=51 族B=5
+      族A X 来源分布: X=调用方×26  LDX ##$4×8  LDX $19×4  LDX ##$0×3  LDX ##$1×2  LDX $3b×2  LDX ##$0/##$1×2  LDX ##$0/$3b×1  LDX ##$8×1  LDX ##$2×1  LDX ##$1/##$2×1
+      族B X 来源分布: X=调用方×4  LDX ##$0/##$1×1
+  base=$3e 访问 11 站  族A=2 族B=9
+      族A X 来源分布: X=调用方×1  LDX ##$0×1
+      族B X 来源分布: LDX $3b×6  X=调用方×2  LDX ##$0×1
+## [N7] **位置感知**的 X 空间归属：每个访问站回找本例程内**它之前**最后一条给 X 赋值的指令
+  $3c (环1 门)
+      族A  调用方传入(沿外层 X)                       站点= 28  slot_script_tick_80c7 scene_slot_init_84ca slot_empty_gate_a2ab clear_high_bits_8500 …(+18)
+      族A  常数 X←#4                            站点=  6  scene_gate_bc14 pace_sched_tail_bb4f scene_mode9_service_bd9a
+      族A  现场恢复 tax(回到 txa/pha 之前那份 X)        站点=  4  enemy_spawn_sweep_d140 scene_gate_bc14 boss_meter_arm_bbac
+      族A  常数 X←#0                            站点=  4  slot_scan_8058 grab_pair_service_9683 pad_hint_gate_8b56 boss_meter_8c5b
+      族B  调用方传入(沿外层 X)                       站点=  4  slot_service_main_8a5d
+      族A  ★槽号 X←$3B                          站点=  3  slot_state_tick_806e slot_sweep_804f slot_frame_step_8020
+      族A  常数 X←#2                            站点=  2  cmd_slot_init_927a grab_seq_8d3d
+      族A  运动槽号 X←$19                         站点=  2  state5a_relay_9823
+      族A  常数 X←#1                            站点=  1  dead_slot_mark_9588
+      族B  常数 X←#0                            站点=  1  pair_midpoint_merge_9658
+      族A  常数 X←#8                            站点=  1  attract_park_loop_ef1f
+  $3e (环2 门)
+      族B  现场恢复 tax(回到 txa/pha 之前那份 X)        站点=  6  slot_service_a470
+      族B  调用方传入(沿外层 X)                       站点=  2  gate11_ladder_dispatch_a92f
+      族B  常数 X←#0                            站点=  1  main_slot_scan_a1d3
+      族A  调用方传入(沿外层 X)                       站点=  1  slot_stream_spawn_92f7
+      族A  常数 X←#0                            站点=  1  neg_scan_3e3f_8b47
+  $43 (环1 选择子)
+      族A  调用方传入(沿外层 X)                       站点=193  slot_script_tick_80c7 scene_slot_init_84ca obj_anim_table_scan_8aac slot_state_fix_8544 …(+134)
+      族A  现场恢复 tax(回到 txa/pha 之前那份 X)        站点= 12  enemy_spawn_sweep_d140 slot_animator_jmpi_80ad cam_pair_dist_846f grab_pair_service_9683 …(+5)
+      族A  其它装载 ldx $11                       站点= 10  sprite_attr_dispatch_patch state_neg_or_guard_aeda state_pos_neg_branch_af2b cond_state_pick_af63 …(+2)
+      族A  运动槽号 X←$19                         站点=  8  dual_slot_emit_stage state15_init_8d91 slot_reset_motion_8a51 screen_edge_clamp_96df …(+2)
+      族A  ★槽号 X←$3B                          站点=  5  slot_state_tick_806e slot_selector_a_845c slot_pre_state1_8164 window_state35_8253 …(+1)
+      族A  常数 X←#2                            站点=  3  cmd_slot_init_927a grab_seq_8d3d
+      族A  常数 X←#1                            站点=  2  spawn_pair_gate_d1d9 grab_pair_service_9683
+      族A  其它装载 ldx $1a                       站点=  2  dual_slot_emit_stage hit_target_gate_b14b
+      族A  其它装载 ldx $12                       站点=  2  state_if_negative_b0ee
+      族A  常数 X←#4                            站点=  2  pace_sched_tail_bb4f scene_mode9_service_bd9a
+      族B  调用方传入(沿外层 X)                       站点=  2  slot_service_main_8a5d
+      族A  常数 X←#0                            站点=  1  slot_scan_8058
+      族A  其它 pla                             站点=  1  pairrespawn_9004
+  $45 (环2 选择子)
+      族B  调用方传入(沿外层 X)                       站点= 49  flip_reset_gate_b203 flip_toggle_b21a gate11_ladder_dispatch_a92f behave_main_a994 …(+23)
+      族B  现场恢复 tax(回到 txa/pha 之前那份 X)        站点=  4  slot_service_a470
+      族B  常数 X←#0                            站点=  1  main_slot_scan_a1d3
+      族B  其它 pla                             站点=  1  engage_state_net_b716
+      族A  调用方传入(沿外层 X)                       站点=  1  slot_stream_spawn_92f7
+      族A  其它 pla                             站点=  1  slot_stream_spawn_92f7
+  $4a (标志A)
+      族A  调用方传入(沿外层 X)                       站点=126  clear_visible_bits slot_flag_reset_85ab slot_pair_load_833d slot_state_fix_8544 …(+64)
+      族A  其它装载 ldx $11                       站点=  4  sprite_attr_dispatch_patch state_neg_or_guard_aeda state_pos_neg_branch_af2b
+      族A  现场恢复 tax(回到 txa/pha 之前那份 X)        站点=  3  enemy_spawn_sweep_d140 cam_pair_dist_846f
+      族A  ★槽号 X←$3B                          站点=  3  slot_state_tick_806e
+      族A  常数 X←#2                            站点=  2  cmd_slot_init_927a grab_seq_8d3d
+      族A  常数 X←#1                            站点=  1  pad_hint_gate_8b56
+  $4c (标志C)
+      族B  调用方传入(沿外层 X)                       站点= 13  pair_flag_sink_a797 gate11_ladder_dispatch_a92f behave_main_a994 behave_timer_dispatch_aa18 …(+7)
+      族A  调用方传入(沿外层 X)                       站点=  4  cam_dist_gate_a597 slot_classifier_a5ee state_clear_a926 slot_stream_spawn_92f7
+      族B  其它 pla                             站点=  2  engage_state_net_b716
+      族B  常数 X←#0                            站点=  1  main_slot_scan_a1d3
+  $6a (状态候选A)
+      族A  调用方传入(沿外层 X)                       站点=  5  obj_flag_tramp_a463 sprite_merge_a580 slot_classify_b2dd
+      族B  现场恢复 tax(回到 txa/pha 之前那份 X)        站点=  5  slot_service_a470
+      族B  调用方传入(沿外层 X)                       站点=  1  pair_slot_scan_b38f
+      族A  现场恢复 tax(回到 txa/pha 之前那份 X)        站点=  1  prop_anchor_setup_bec7
+  $6c (状态候选C)
+      族B  调用方传入(沿外层 X)                       站点= 41  pair_flag_sink_a797 gate11_ladder_dispatch_a92f timer_stage4_aafa pair_behav_init_ab16 …(+21)
+      族A  调用方传入(沿外层 X)                       站点=  9  slot_classifier_a5ee sub_clear_b03d state_clear_a926
+      族B  其它 pla                             站点=  2  engage_state_net_b716
+      族B  现场恢复 tax(回到 txa/pha 之前那份 X)        站点=  1  slot_service_a470
+      族B  常数 X←#0                            站点=  1  main_slot_scan_a1d3
+  $77 (坐标77)
+      族A  调用方传入(沿外层 X)                       站点= 44  scene_slot_init_84ca slot_left_probe_8312 slot_low_gate_8335 pos_right_bias_83a5 …(+20)
+      族A  ★槽号 X←$3B                          站点=  8  slot_scroll_tick_8020 script_nudge_gate_8739
+      族A  现场恢复 tax(回到 txa/pha 之前那份 X)        站点=  4  enemy_spawn_sweep_d140 scene_gate_bc14 state4f_timer_9385
+      族A  其它 pla                             站点=  4  mov_accum_dispatch_8601
+      族B  调用方传入(沿外层 X)                       站点=  2  pair_dist_gate_867b
+      族B  常数 X←#1                            站点=  2  pair_midpoint_merge_9658
+      族A  常数 X←#2                            站点=  2  cmd_slot_init_927a grab_seq_8d3d
+      族A  常数 X←#1                            站点=  2  scroll16_step_8d0f
+      族A  运动槽号 X←$19                         站点=  1  anim_tag_848d
+      族A  常数 X←#4                            站点=  1  scene_mode9_service_bd9a
+  $79 (坐标79)
+      族B  调用方传入(沿外层 X)                       站点=  7  pair_diff_triplet_b272 pair_state0_ab5e pair_state1_ac0a pair_dist_gate_ad93 …(+1)
+      族A  调用方传入(沿外层 X)                       站点=  3  cam_dist_gate_a597 prop_anchor_setup_bec7
+      族B  现场恢复 tax(回到 txa/pha 之前那份 X)        站点=  1  slot_service_a470
+      族A  其它 pla                             站点=  1  slot_stream_spawn_92f7
+  $bf (帧号候选BF)
+      族A  调用方传入(沿外层 X)                       站点= 22  slot_restart_tail_81f2 script_cmd_8236 script_state_gate_8279 slot_timer_preset_825c …(+15)
+      族A  其它装载 ldx $12                       站点=  2  hp_sub_from_stream_ae9e substream_word_call_b10f
+      族A  其它装载 ldx $11                       站点=  2  substream_call_by_table_afc2 stream_relocate_nested_b019
+      族A  常数 X←#4                            站点=  2  pace_sched_tail_bb4f scene_mode9_service_bd9a
+      族A  常数 X←#2                            站点=  2  cmd_slot_init_927a grab_seq_8d3d
+      族B  调用方传入(沿外层 X)                       站点=  2  slot_service_main_8a5d
+      族A  其它装载 ldx $1a                       站点=  1  cmd_sprite_delta
+      族A  现场恢复 tax(回到 txa/pha 之前那份 X)        站点=  1  scene_gate_bc14
+      族A  运动槽号 X←$19                         站点=  1  state15_init_8d91
+  $c1 (帧号候选C1)
+      族B  调用方传入(沿外层 X)                       站点= 17  gate11_ladder_dispatch_a92f pair_state0_ab5e pair_state1_ac0a pair_state2_acf2 …(+8)
+      族A  调用方传入(沿外层 X)                       站点=  9  cam_dist_gate_a597 slot_classify_b2dd cooldown_reload_b506 class_adjust_sub_b653 …(+4)
+      族B  现场恢复 tax(回到 txa/pha 之前那份 X)        站点=  1  slot_service_a470
+      族B  常数 X←#0                            站点=  1  main_slot_scan_a1d3
+## [N8] 按**物理 bank** 客观复核『两条写手家族』：同一基址的访问站落在哪个 phys bank
+  base=$3c  ph$bank4×17  ph$bank8×12  ph$bankc×11  ph$bankd×11  ph$banke×2  ph$bank5×2  ph$bankf×1
+  base=$3e  ph$bank9×9  ph$bankc×2
+  base=$43  ph$bank4×170  ph$bankc×23  ph$bank8×22  ph$bank5×21  ph$bankd×5  ph$banke×2
+  base=$45  ph$bank9×55  ph$bankc×2
+  base=$4a  ph$bank4×114  ph$bank8×14  ph$bank5×5  ph$bankc×4  ph$banke×2
+  base=$4c  ph$bank9×19  ph$bankc×1
+  base=$6a  ph$bank9×12
+  base=$6c  ph$bank9×54
+  base=$77  ph$bankc×20  ph$bank4×19  ph$bank8×18  ph$bankd×9  ph$banke×2  ph$bank5×2
+  base=$79  ph$bank9×11  ph$bankc×1
+  base=$bf  ph$bank4×20  ph$bankd×5  ph$bank5×4  ph$bank8×3  ph$bankc×2  ph$bankf×1
+  base=$c1  ph$bank9×24  ph$bankc×4
+## [N4] $3E/$4A/$4B/$4C/$4D 的全 ROM 访问清单（按 phys 归属例程）
+  sta $4a,X      静态站点数=  66 涉及例程=63  base−2=$48(环1 侧同名数组?)  top: state26_gate_876b×2 state4c_crawl_90c1×2 state78_arm_9bf2×2 enemy_spawn_sweep_d140×1 sprite_attr_dispatch_patch×1
+  lda $4a,X      静态站点数=  62 涉及例程=54  base−2=$48(环1 侧同名数组?)  top: slot_state_tick_806e×3 slot_flag_reset_85ab×2 cam_pair_dist_846f×2 slot_offset_level_8542×2 state26_gate_876b×2
+  lda $4c,X      静态站点数=  17 涉及例程=15  base−2=$4a(环1 侧同名数组?)  top: behave_main_a994×2 engage_state_net_b716×2 cam_dist_gate_a597×1 slot_classifier_a5ee×1 pair_flag_sink_a797×1
+  ora $4a,X      静态站点数=  11 涉及例程=11  base−2=$48(环1 侧同名数组?)  top: knockback_state19_8e4c×1 pose7scale_a_87bf×1 pose7scale_b_8803×1 pose7scale_c_8838×1 pose7scale_d_886d×1
+  lda $3e,X      静态站点数=   6 涉及例程=4  base−2=$3c(环1 侧同名数组?)  top: slot_service_a470×3 main_slot_scan_a1d3×1 gate11_ladder_dispatch_a92f×1 neg_scan_3e3f_8b47×1
+  sta $3e,X      静态站点数=   5 涉及例程=3  base−2=$3c(环1 侧同名数组?)  top: slot_service_a470×3 gate11_ladder_dispatch_a92f×1 slot_stream_spawn_92f7×1
+  sta $4c,X      静态站点数=   3 涉及例程=3  base−2=$4a(环1 侧同名数组?)  top: engage_state_net_b716×1 timer_pair_gate_b83c×1 slot_stream_spawn_92f7×1
