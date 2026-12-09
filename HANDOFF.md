@@ -3598,3 +3598,65 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 门链：`cargo fmt -p double-dragon-ii -- --check` 过、`clippy -p double-dragon-ii --all-targets` 0 警告、
   `cargo test -p double-dragon-ii` = **13 通过 1 ignored**（5+2+6，与 P5b7–P5b19 基线逐项相同）；
   Rust 零改动、三份 golden 与 v3 契约与 idiom 全未动；**sabotage 未触碰、未 stage**。
+
+## 2026-12-09 P5b21：装载站家族的选择条件（两带 L1/L2 闭环＋`$4A,X` bit7 正反双向干预，零规则落地）
+- **本批结论一句话**：三个装载站家族（`script_state_switch_8318`／`partner_load_a22b`／
+  `script_state_gate_8279`）的**入口归属与选择条件已经闭合**——`slot_state_tick_806e` 里家族是否被
+  调用由 **`$4A,X` bit7** 决定（两带四条件合取 TP174/TN2187 与 TP640/TN2571、FP0 FN0；分支层
+  `bmi@ph$1009e` taken 与之逐数相同；正反双向干预各一次），家族成员内部的臂/支路预测 489 次 switch／
+  495 次成员调用**反例 0**，判别字节勘正为 **`$0361,X`**（旧读法 `$00BD,X` 会被 `ph$1035a beq` 到站
+  5 taken 0 否证）。但**这不等于运动派发已解释**：bit7 的自然置位写手仍未归属。
+- 产物：`tools/loader_family.js`（五层采集 S/E/B/D/W＋L3 干预口 `--at/--slot/--field/--op/--val`）、
+  `tools/loader_family2.js`（离带 L0/L0e/L1/L2a-e/L2d＋`--base/--iv` 干预对照）、
+  `tools/loader_family_static.js`（静态入口归属，不带参数跑 13 成员）；正文
+  `evidence/p5b21_loader_family_gate.md`＋附录 `p5b21_static.txt`／`p5b21_gate_{play1,advL3}.txt`／
+  `p5b21_l3_play1.txt`／`p5b21_collect_logs.txt`／`p5b21_checksums.txt`；原始 jsonl 在 `/tmp/p5b21/`
+  （不入库，只记 sha256：play1 10,412,440 B `d30a2ad8…`／advL3 16,415,722 B `f2d73b76…`）。
+- **自证六条**：① 假手术（`or #$00`）全带 **33132 行逐字节相同**，差异 0；② 两带采集双跑逐字节相同；
+  ③ 两处量具修复的作用面被逐行钉住（崩溃修复 play1 全带不变；WR 白名单补移位 RMW 后 advL3 **只有
+  434 行不同**，全部属同一站，play1 不变）；④ D 层自检 `pred==obs` 失配 play1 0/524、advL3 0/5280；
+  ⑤ 分支 taken 未归类＝0（两带）；⑥ partner/objgate 动态 caller 全落在静态候选内（不在候选内 0／
+  未归属 0）。家族 13 成员全字节副本＝1；partner 13 站、objgate 5 站。
+- **发现**：`[L1]` C1/C2/C3 单独使用各造出 2126/2187/2187（play1）与 2004/2571/2571（advL3）误报，
+  **C4 `$4A,X` bit7 单独就是完美预测器**；同 (低7位,X) 格子的正反样本＝0 ⇒ 自然带内无法区分，必须干预。
+  `[L2]` neg 负态门 174/174、640/640，flagset 103/103、575/575，gate 站 3/3；`clrctr` 458 次在字段层
+  (`$0361&7f==7`)／分支层 (`ph$10352 beq`)／成员入口层三路同数；`mode_gate_8507` 进位语义未取。
+  `[L0e]` `$0316` 距离 18 站（家族内 0），`slot_decay_tail_81ca ph$81ce` 721 次为主，**新站
+  `state60_65_countdown_9933 ph$09959 lsr $0316,X`**（advL3 434 事件/217 次语义写入，槽4/5；play1 0）
+  ＝第二台折半机。`[L3]` `and #$7f`@f3316 s0 ⇒ cmd/neg 自 f3316 全消失、L1 再预测 TP96 FP0 FN0；
+  `or #$80`@f3400 s0 ⇒ f3400…f3425 每 tick 造出 cmd+neg（14 次）、L1 再预测 TP139 FP0 FN0；干预帧其它
+  六槽快照逐字段差 0；注入的 bit7 在 f3429 被 `slot_decay_tail_81ca ph$081dd sta $4a,X`（`and #$3c`）清掉。
+- **勘误十条（正文 §2），最容易再踩的四条**：① `makeShell` 的入口址会**跑整条例程**，入口观察须走
+  ENTRY 钩；② **WR 白名单漏内存形 `asl/lsr/rol/ror`**（434 条未反解全是 `ph$09959`）；③ RMW 一次执行
+  产**两条** `bus.write`，语义次数＝事件/2；④ **`--val` 固定十进制解析**，`0x7f→0`、`0x80→0`，首跑正向
+  干预「无反应」是假阴性。另：`let p` 闭包捕获致 brUnres 1297→0；snap 键名 t/f/m 撞名；E 的 seq 必须在
+  orig 前；写后 PC 需自带 `resolveAt`；分析器四处静默坏逻辑（代号 vs 例程名钥匙混用／L2d 取最早 D／
+  partner 窗口未截断／IV 占 seq 使假手术报 3 万行差异）。
+- **后台任务陷阱（本批又踩两次）**：`cd X && A & B &` 会让 B 在原 cwd 跑且 `&&` 只绑第一个作业，`$W`
+  这类变量在 `&` 后的作业里可能为空 ⇒ **每个后台任务单开一条命令，node 脚本与 `--json` 一律写全绝对路径**。
+- **未闭合**：`$4A,X` **置位**写手未归属（只归到清除站 `ph$081dd`）与 bit 语义未定；`mode_gate_8507`
+  进位语义未取（`flagset→switch` 是观测必经、不是预测必经）；gate 第三道门与 objgate 第二判带内几乎
+  无正样本；`script_cmd_8236` 在 play1 每次 `bne@ph$1024c` 早退（174/174）的条件 `$19` 身份未取；
+  `ph$9959` 折半站触发条件及与 `$81ca` 折半机的关系未取；第四臂三批累计 0 观测；
+  `$0361/$0325/$044A/$00BD/$0359/$0422/$D1/$E0` 含义、`$63,x`、环1 状态基址、**R-MOVE-3**、E4/E1′
+  分叉通道（需 `$A4/$89`）照旧。
+- **下一批 P5b22 三选一**（按 md §11 偏好序）：① `$4A,X` 置位/清除站全归属＋bit 语义，接成「家族选择位
+  生命周期表」；② `ph$9959` 折半站条件＋与 `$81ca` 折半机对照（按 P5b8「724 次执行/60 次非零」口径）；
+  ③ `mode_gate_8507` 进位语义，把 `flagset→switch` 从必经升级成可预测。**候选派发模型仍不命名
+  R-MOVE-2、`Game::tick()` 不连接**；调度/槽扫描门/运动派发候选/选择子与参数生命周期/运动数值
+  (R-MOVE-1) 五层继续分开。
+- 命令速查：
+  ```
+  cd implementations/js/games/doubledragon_js/workshop
+  node tools/loader_family_static.js
+  node tools/loader_family.js --tape tape_play1 --frames 6000  --win  3227-6000  --json /tmp/p5b21/lf_play1.jsonl
+  node tools/loader_family.js --tape tape_advL3 --frames 20000 --win 18000-20000 --json /tmp/p5b21/lf_advl3.jsonl
+  node tools/loader_family2.js /tmp/p5b21/lf_play1.jsonl
+  node tools/loader_family2.js --base /tmp/p5b21/lf_play1.jsonl --iv /tmp/p5b21/lf_ivC2.jsonl
+  node evidence/p5b20_dis_range.js 81ca-81f2        # 按 phys 区间反汇编
+  ```
+  口径备忘：`--win` 上界**开区间**；`bank=ph>>13`，奇 bank→`$A000`、偶→`$8000`；phys 与 log 仅
+  bank0-7 数值相等；派发层观测用 `cpu.compiled[ph]`；play1 采集约 1 min、advL3 约 5–6 min。
+- 门链：`cargo fmt -p double-dragon-ii -- --check` 过、`clippy -p double-dragon-ii --all-targets` 0 警告、
+  `cargo test -p double-dragon-ii` = **13 通过 1 ignored**（5+2+6，与 P5b7–P5b20 基线逐项相同）；
+  Rust 零改动、三份 golden 与 v3 契约与 idiom 全未动；**sabotage 未触碰、未 stage**。

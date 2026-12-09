@@ -1,0 +1,135 @@
+== [lf_play1.jsonl] 事件计数={"chain":788,"W":2250,"E":5119,"B":21472,"frame":2773,"D":730} 帧跨度=3227…5999
+
+── [L0] 量具自证 ──
+  D 装载站：执行=730 强证据=524 弱=206 **强证据自检失配=0**（预测器本身错了才算，须 0）
+  B 分支站点：出现=26 个（家族 spans 内静态 57 条）；带内零执行的站点数=31（负面证据，不是量具缺陷）
+  E 家族入口计数={"scroll":2361,"tick":2361,"cmd":174,"neg":174,"flag":12,"switch":12,"objgate":18,"partner":7}
+  partner 动态 caller=2 种；不在静态候选(13 站)内的=0；未归属 caller=0
+  objgate 动态 caller=5 种；不在静态候选(5 站)内的=0；未归属 caller=0
+
+── [L0e] W 写入面普查（总线口径，家族内外一起列）──
+    [家族外] ang$030f..$0315 | behave10_pos_compare_b18d ph$131cf sta $0311,X 事件=1 语义写入=1
+    [家族外] ang$030f..$0315 | behave10_pos_compare_b18d ph$131dd sta $0311,X 事件=6 语义写入=6
+    [家族外] ang$030f..$0315 | behave10_pos_compare_b18d ph$131e4 sta $0311,X 事件=2 语义写入=2
+    [家族外] ang$030f..$0315 | behave_main_a994 ph$129b9 sta $0311,X 事件=98 语义写入=98
+    [家族外] ang$030f..$0315 | behave_main_a994 ph$129c0 sta $0311,X 事件=19 语义写入=19
+    [家族外] ang$030f..$0315 | behave_main_a994 ph$129de sta $0311,X 事件=2 语义写入=2
+    [家族外] ang$030f..$0315 | behave_main_a994 ph$129f3 sta $0311,X 事件=22 语义写入=22
+    [家族外] ang$030f..$0315 | engage_state_net_b716 ph$137ac sta $0311,X 事件=7 语义写入=7
+    [家族外] ang$030f..$0315 | facing_store_pos_b0ab ph$b0b6 sta $030f,X 事件=19 语义写入=19
+    [家族外] ang$030f..$0315 | flip_setter_net_b23c ph$13232 sta $0311,X 事件=12 语义写入=12
+    [家族外] ang$030f..$0315 | flip_setter_net_b23c ph$1323e sta $0311,X 事件=13 语义写入=13
+    [家族外] ang$030f..$0315 | flip_setter_net_b23c ph$1324a sta $0311,X 事件=66 语义写入=66
+    [家族外] ang$030f..$0315 | flip_setter_net_b23c ph$13256 sta $0311,X 事件=80 语义写入=80
+    [家族外] ang$030f..$0315 | slot_record_copy_9ff5 ph$a01c sta $030f,Y 事件=46 语义写入=46
+    [家族外] ang$030f..$0315 | state_write_table_81ca ph$181d2 sta $030f,X 事件=1 语义写入=1
+    [家族外] ang$030f..$0315 | sub_geom_band_b075 ph$1309e sta $0311,X 事件=85 语义写入=85
+    [家族外] ang$030f..$0315 | timer_pair_gate_b83c ph$13862 sta $0311,X 事件=3 语义写入=3
+    [家族外] ang$030f..$0315 | timer_pair_gate_b83c ph$13869 sta $0311,X 事件=1 语义写入=1
+    [家族外] ang$030f..$0315 | timer_stage0_aa39 ph$12a42 sta $0311,X 事件=1 语义写入=1
+    [家族外] ang$030f..$0315 | timer_stage0_aa39 ph$12a49 sta $0311,X 事件=3 语义写入=3
+    [家族外] ang$030f..$0315 | typepos_table_81b7 ph$181bd sta $030f,X 事件=188 语义写入=188
+    [家族外] dist$0316..$031c | anim6_timer_866b ph$8674 sta $0316,X 事件=12 语义写入=12
+    [家族外] dist$0316..$031c | anim7_relay18_86fa ph$8703 sta $0316,X 事件=3 语义写入=3
+    [家族外] dist$0316..$031c | anim7_timer_86b2 ph$86bb sta $0316,X 事件=3 语义写入=3
+    [家族外] dist$0316..$031c | anim8_relay18_871d ph$8726 sta $0316,X 事件=3 语义写入=3
+    [家族外] dist$0316..$031c | anim8_timer_86d7 ph$86e0 sta $0316,X 事件=3 语义写入=3
+    [家族外] dist$0316..$031c | anim9_hold_8740 ph$8749 sta $0316,X 事件=6 语义写入=6
+    [家族外] dist$0316..$031c | knockback_state19_8e4c ph$8e5a sta $0316,X 事件=4 语义写入=4
+    [家族外] dist$0316..$031c | pose7scale_a_87bf ph$87ce sta $0316,X 事件=4 语义写入=4
+    [家族外] dist$0316..$031c | pose7scale_b_8803 ph$8812 sta $0316,X 事件=3 语义写入=3
+    [家族外] dist$0316..$031c | slot_decay_tail_81ca ph$81ce sta $0316,X 事件=721 语义写入=721
+    [家族外] dist$0316..$031c | slot_init_tail_b_83ad ph$83b9 sta $0316,X 事件=1 语义写入=1
+    [家族外] dist$0316..$031c | slot_init_tail_b_83ad ph$83db sta $0316,X 事件=1 语义写入=1
+    [家族外] dist$0316..$031c | slot_restart_tail_81f2 ph$8204 sta $0316,X 事件=69 语义写入=69
+    [家族外] dist$0316..$031c | slot_stream_arm_8c86 ph$8c94 sta $0316,X 事件=13 语义写入=13
+    [家族外] dist$0316..$031c | slot_timer_preset_825c ph$826e sta $0316,X 事件=10 语义写入=10
+    [家族外] dist$0316..$031c | state06_watch_9247 ph$9250 sta $0316,X 事件=1 语义写入=1
+    [家族外] dist$0316..$031c | state15_init_8d91 ph$8d9d sta $0316,X 事件=5 语义写入=5
+    [家族外] dist$0316..$031c | state26_gate_876b ph$8774 sta $0316,X 事件=7 语义写入=7
+    [家族外] sel$43..$49 | anim6_timer_866b ph$868d sta $43,X 事件=11 语义写入=11
+    [家族外] sel$43..$49 | anim7_relay18_86fa ph$8717 sta $43,X 事件=3 语义写入=3
+    [家族外] sel$43..$49 | anim7_timer_86b2 ph$86d1 sta $43,X 事件=3 语义写入=3
+    [家族外] sel$43..$49 | anim8_relay18_871d ph$873a sta $43,X 事件=3 语义写入=3
+    [家族外] sel$43..$49 | anim8_timer_86d7 ph$86f4 sta $43,X 事件=3 语义写入=3
+    [家族外] sel$43..$49 | anim9_hold_8740 ph$8765 sta $43,X 事件=6 语义写入=6
+    [家族外] sel$43..$49 | behav_typestream_load_b126 ph$13139 sta $45,X 事件=18 语义写入=18
+    [家族外] sel$43..$49 | behave3_partner_hold_af3a ph$12f4e sta $45,X 事件=1 语义写入=1
+    [家族外] sel$43..$49 | behave5_stage_dispatch_afef ph$1300e sta $45,X 事件=12 语义写入=12
+    [家族外] sel$43..$49 | behave8_flip_rearm_b13c ph$1315e sta $45,X 事件=3 语义写入=3
+    [家族外] sel$43..$49 | behave_main_a994 ph$12a00 sta $45,X 事件=14 语义写入=14
+    [家族外] sel$43..$49 | cond_state_pick_af63 ph$af90 sta $43,X 事件=9 语义写入=9
+    [家族外] sel$43..$49 | engage_state_net_b716 ph$13780 sta $45,X 事件=1 语义写入=1
+    [家族外] sel$43..$49 | engage_state_net_b716 ph$1378e sta $45,X 事件=2 语义写入=2
+    [家族外] sel$43..$49 | engage_state_net_b716 ph$13795 sta $45,X 事件=7 语义写入=7
+    [家族外] sel$43..$49 | flip_reset_gate_b203 ph$13217 sta $45,X 事件=17 语义写入=17
+    [家族外] sel$43..$49 | flip_toggle_b21a ph$1322d sta $45,X 事件=28 语义写入=28
+    [家族内] sel$43..$49 | script_state_switch_8318 ph$10364 sta $43,X 事件=5 语义写入=5
+    [家族内] sel$43..$49 | script_state_switch_8318 ph$1038a sta $43,X 事件=7 语义写入=7
+    [家族外] sel$43..$49 | slot_decay_tail_81ca ph$81d7 sta $43,X 事件=75 语义写入=75
+    [家族外] sel$43..$49 | slot_offset_level_8542 ph$8589 sta $43,X 事件=4 语义写入=4
+    [家族外] sel$43..$49 | slot_pre_state1_8164 ph$1816d sta $43,X 事件=12 语义写入=12
+    [家族外] sel$43..$49 | slot_reset_deactivate_a026 ph$a02a sta $43,X 事件=153 语义写入=153
+    [家族外] sel$43..$49 | slot_selector_a_845c ph$184af sty $43,X 事件=11 语义写入=11
+    [家族外] sel$43..$49 | sprite_attr_dispatch_patch ph$ae63 inc $43,X 事件=12 语义写入=6
+    [家族外] sel$43..$49 | state15_init_8d91 ph$8d99 sta $43,X 事件=5 语义写入=5
+    [家族外] sel$43..$49 | state26_gate_876b ph$87b3 sta $43,X 事件=7 语义写入=7
+    [家族外] sel$43..$49 | state_byte_immediate_afb5 ph$afbb sta $43,X 事件=3 语义写入=3
+    [家族外] sel$43..$49 | state_write_table_81ca ph$181ca sta $43,X 事件=1 语义写入=1
+    [家族外] sel$43..$49 | state_zero_window_aeeb ph$af24 sta $43,X 事件=7 语义写入=7
+    [家族外] sel$43..$49 | stream_strip_high_9fb1 ph$9fb3 sta $43,X 事件=21 语义写入=21
+    [家族外] sel$43..$49 | sub_geom_band_b075 ph$130b2 sta $45,X 事件=3 语义写入=3
+    [家族外] sel$43..$49 | timer_pair_gate_b83c ph$13859 sta $45,X 事件=4 语义写入=4
+    [家族外] sel$43..$49 | timer_pair_gate_b83c ph$138a3 sta $45,X 事件=1 语义写入=1
+    [家族外] sel$43..$49 | timer_stage0_aa39 ph$12a4e sta $45,X 事件=4 语义写入=4
+
+── [L1] 家族选择：tick 入口四条件合取 → script_cmd_8236 是否被调用 ──
+  tick 调用=2361 预测走家族=174 实际走家族=174
+  TP=174 TN=2187 **误报=0 漏报=0**
+    C1 $43,X bit7 置位：派发样本内成立 174/174=100.0% 非派发样本内成立 2126/2187=97.2% ⇒ 单独用它当预测器 TP=174 误报=2126 漏报=0
+    C2 $43,X 低7位 != 39：派发样本内成立 174/174=100.0% 非派发样本内成立 2187/2187=100.0% ⇒ 单独用它当预测器 TP=174 误报=2187 漏报=0
+    C3 $4A,X&$4 == 0：派发样本内成立 174/174=100.0% 非派发样本内成立 2187/2187=100.0% ⇒ 单独用它当预测器 TP=174 误报=2187 漏报=0
+    C4 $4A,X bit7 置位：派发样本内成立 174/174=100.0% 非派发样本内成立 0/2187=0.0% ⇒ 单独用它当预测器 TP=174 误报=0 漏报=0
+  第二观测路径（分支层，与字段层独立）：bmi@ph$1009e taken=174  not=2126；到站次数=2300
+  门阶梯漏斗（到站次数／其中 taken）：
+    ph$10072 bpl→退出 = 2361／61   $43,X bit7=0 ⇒ 整条脚本家族不跑
+    ph$10078 beq→退出 = 2300／ 0   $43,X 低 7 位==#$27(39) ⇒ 排除
+    ph$1008c beq→跳过 = 2300／1955   $4A,X&$40==0 ⇒ 不清 $0369,X（不清零距离影子）
+    ph$1009a bne→退出 = 2300／ 0   $4A,X&$4 != 0 ⇒ 抑制位
+    ph$1009e bmi→家族 = 2300／174   $4A,X bit7 != 0 ⇒ 走 jsr $8236/$846f/$82ed 支路
+    ph$100a4 bne→他路 = 2126／ 0   $3C,X&$2 != 0 ⇒ 走 jsr $c00c 支路
+    ph$100a9 bpl→他路 = 2126／2126   $0369,X bit7==0 ⇒ 走 jsr $c00c 支路
+  同（$43 低7位, X）格子里**既走过又没走过**家族的=0 个（>0 ⇒ 四条件之外还有变量参与，或该格样本里 $4A,X 不同）
+  走家族(=cmd 入口)的 tick 里同时进入 script_neg_delta_82ed 的=174／174（$4A,X bit7 一支会同时跑 cmd 与 neg 两条 jsr）
+
+── [L2a] 家族成员入口的内部支路（判定现场 vs 分支实际 taken）──
+    ph$10268 beq 带内零执行
+    ph$1026c beq 带内零执行
+    ph$102df bcc 带内零执行
+    ph$10307 bpl 最后一次 SBC 的高字节 $30 bit7==0 → 进 flagset：到站=103 taken=12 预测命中=103/103=100.0% 反例=0
+    ph$102f0 bpl $0325,X bit7==0 → 直接 RTS（负态门）：到站=174 taken=71 预测命中=174/174=100.0% 反例=0
+    ph$10315 bcc mode_gate_8507 的 C=0 → 进 switch（**未建模**）：到站=12 taken=12  ⇒ 本批不产预测（mode_gate_8507 的进位语义未取）
+
+── [L2b] 臂预测 vs 本调用内实际写入（key=成员 预测／观测 多重集）──
+  按例程名归属：家族入口调用总数={"switch":12,"partner":7} 其中「本次调用内零写入」={"partner":7}（零写入是臂模型的合法结果，如不写 $43 的臂；不是归属缺口）；找不到所属调用的 W={}（须 0，否则写手环有未归属）
+    switch(自身写入) 预测=w$12 | 实际=w$12  ×5
+    switch(自身写入) 预测=w$19 | 实际=w$19  ×7
+  臂→被调成员（窗口=到下一次 switch 入口；窗口内其它槽的成员入口也算进来，故只作臂形状的第二观测路径，不作归属）：
+    switch(臂→窗口内成员入口) 预测臂=w$12 预测被调=(无被调) | 实际=(无)  ×4
+    switch(臂→窗口内成员入口) 预测臂=w$12 预测被调=(无被调) | 实际=partner  ×1
+    switch(臂→窗口内成员入口) 预测臂=w$19 预测被调=(无被调) | 实际=(无)  ×1
+    switch(臂→窗口内成员入口) 预测臂=w$19 预测被调=(无被调) | 实际=partner  ×6
+
+── [L2c] partner_load_a22b 的 cmp #$12（26 vs 108）──
+  每个 partner 调用内的 ph$a27d 读场分布={"0 条 $00bf,Y 读场（本调用有 $43 写入=false）":7}
+  partner 入口门（ph$0a22b lda $044a,X / ph$0a22e bpl 退）：
+    字段层（入口 $044A,X bit7）与分支层（bpl taken）对拍=7 例 反例=0；带内 partner 调用=7，其中入口即退=7（入口即退＝第二道门与写站都不会执行）
+
+── [L2e] obj_gate_cond_a329 → partner 的进入门（两判；静态 ph$0a329-$0a337）──
+    objgate 入口=18 第一判(bit7)可对拍=18 反例=0 第二判(<4)可对拍=0 反例=0
+    两判预测会 jsr $a22b 的=0；实际由 ph$a334 进入 partner 的=0（差值＝两判之后还有第三道门 ph$0a23a lda $a28a,Y/beq 退，本层不建模）
+  有 $43 写入的 partner 调用=0 预测命中= 反例=0
+
+── [L2d] 写手站的常数装载（D→W 紧邻配对，直落臂天然可表达）──
+    script_state_switch_8318 ph$10364 sta $43,X 写5 次 值={"12":5} 装载站=["ph$10362 lda #$12 → #12×5"] seq间隔={"1":5}
+    script_state_switch_8318 ph$1038a sta $43,X 写7 次 值={"19":7} 装载站=["ph$10388 lda #$19 → #19×7"] seq间隔={"1":7}

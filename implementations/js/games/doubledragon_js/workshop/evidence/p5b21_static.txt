@@ -1,0 +1,78 @@
+== slot_scroll_tick_8020 入口 ph$10020 spans 字节数=78 全字节副本=1（ph$10020）
+  副本 ph$10020 log$8020 归属=slot_scroll_tick_8020
+    分支进入=0
+    同窗 JSR/JMP=1  ph$10000 jmp @bank4_tramp_scrolltick_8000
+    跨窗 JSR/JMP(落到哪个副本取决于当时映射，交动态层)=2  ph$121eb jsr @main_slot_scan_a1d3 ; ph$1edc3 jsr @main_frame_loop_ed88
+    直落=**可能直落**（前一条 ph$1001f nop #$8a）
+== slot_state_tick_806e 入口 ph$1006e spans 字节数=89 全字节副本=1（ph$1006e）
+  副本 ph$1006e log$806e 归属=slot_state_tick_806e
+    分支进入=0
+    同窗 JSR/JMP=1  ph$1004f jsr @slot_scroll_tick_8020
+    跨窗 JSR/JMP(落到哪个副本取决于当时映射，交动态层)=0
+    直落=否(rts)（前一条 ph$1006d rts $3ba6）
+== script_cmd_8236 入口 ph$10236 spans 字节数=67 全字节副本=1（ph$10236）
+  副本 ph$10236 log$8236 归属=script_cmd_8236
+    分支进入=0
+    同窗 JSR/JMP=1  ph$100bd jsr @slot_state_tick_806e
+    跨窗 JSR/JMP(落到哪个副本取决于当时映射，交动态层)=0
+    直落=否(rts)（前一条 ph$10235 rts $e520）
+== script_state_gate_8279 入口 ph$10279 spans 字节数=73 全字节副本=1（ph$10279）
+  副本 ph$10279 log$8279 归属=script_state_gate_8279
+    分支进入=2  ph$10268 beq ph$10279 @script_cmd_8236 ; ph$102df bcc ph$10279 @script_swap_delta_82c2
+    同窗 JSR/JMP=0
+    跨窗 JSR/JMP(落到哪个副本取决于当时映射，交动态层)=0
+    直落=否(rts)（前一条 ph$10278 rts $3cb5）
+== script_swap_delta_82c2 入口 ph$102c2 spans 字节数=43 全字节副本=1（ph$102c2）
+  副本 ph$102c2 log$82c2 归属=script_swap_delta_82c2
+    分支进入=1  ph$1026c beq ph$102c2 @script_cmd_8236
+    同窗 JSR/JMP=0
+    跨窗 JSR/JMP(落到哪个副本取决于当时映射，交动态层)=0
+    直落=否(rts)（前一条 ph$102c1 rts $59bd）
+== script_neg_delta_82ed 入口 ph$102ed spans 字节数=29 全字节副本=1（ph$102ed）
+  副本 ph$102ed log$82ed 归属=script_neg_delta_82ed
+    分支进入=0
+    同窗 JSR/JMP=1  ph$100c3 jsr @slot_state_tick_806e
+    跨窗 JSR/JMP(落到哪个副本取决于当时映射，交动态层)=0
+    直落=否(rts)（前一条 ph$102ec rts $25bd）
+== script_flagset_jsr_830a 入口 ph$1030a spans 字节数=14 全字节副本=1（ph$1030a）
+  副本 ph$1030a log$830a 归属=script_flagset_jsr_830a
+    分支进入=1  ph$10307 bpl ph$1030a @script_neg_delta_82ed
+    同窗 JSR/JMP=0
+    跨窗 JSR/JMP(落到哪个副本取决于当时映射，交动态层)=0
+    直落=否(rts)（前一条 ph$10309 rts $71bd）
+== script_state_switch_8318 入口 ph$10318 spans 字节数=125 全字节副本=1（ph$10318）
+  副本 ph$10318 log$8318 归属=script_state_switch_8318
+    分支进入=1  ph$10315 bcc ph$10318 @script_flagset_jsr_830a
+    同窗 JSR/JMP=0
+    跨窗 JSR/JMP(落到哪个副本取决于当时映射，交动态层)=0
+    直落=否(rts)（前一条 ph$10317 rts $22ad）
+== script_tail_jsr89b3_8395 入口 ph$10395 spans 字节数=4 全字节副本=1（ph$10395）
+  副本 ph$10395 log$8395 归属=script_tail_jsr89b3_8395
+    分支进入=1  ph$10339 beq ph$10395 @script_state_switch_8318
+    同窗 JSR/JMP=0
+    跨窗 JSR/JMP(落到哪个副本取决于当时映射，交动态层)=0
+    直落=否(rts)（前一条 ph$10394 rts $b320）
+== script_clear_ctr_8399 入口 ph$10399 spans 字节数=6 全字节副本=1（ph$10399）
+  副本 ph$10399 log$8399 归属=script_clear_ctr_8399
+    分支进入=1  ph$10352 beq ph$10399 @script_state_switch_8318
+    同窗 JSR/JMP=0
+    跨窗 JSR/JMP(落到哪个副本取决于当时映射，交动态层)=0
+    直落=否(rts)（前一条 ph$10398 rts $00a9）
+== script_clear_ctr_gated_839f 入口 ph$1039f spans 字节数=17 全字节副本=1（ph$1039f）
+  副本 ph$1039f log$839f 归属=script_clear_ctr_gated_839f
+    分支进入=2  ph$10330 bcc ph$1039f @script_state_switch_8318 ; ph$10356 beq ph$1039f @script_state_switch_8318
+    同窗 JSR/JMP=0
+    跨窗 JSR/JMP(落到哪个副本取决于当时映射，交动态层)=0
+    直落=否(rts)（前一条 ph$1039e rts $00a9）
+== obj_gate_cond_a329 入口 ph$a329 spans 字节数=15 全字节副本=1（ph$a329）
+  副本 ph$a329 log$a329 归属=obj_gate_cond_a329
+    分支进入=0
+    同窗 JSR/JMP=0
+    跨窗 JSR/JMP(落到哪个副本取决于当时映射，交动态层)=5  ph$86c4 jsr @anim7_timer_86b2 ; ph$86e7 jsr @anim8_timer_86d7 ; ph$870a jsr @anim7_relay18_86fa ; ph$872d jsr @anim8_relay18_871d ; ph$8750 jsr @anim9_hold_8740
+    直落=否(rts)（前一条 ph$a328 rts $4abd）
+== partner_load_a22b 入口 ph$a22b spans 字节数=94 全字节副本=1（ph$a22b）
+  副本 ph$a22b log$a22b 归属=partner_load_a22b
+    分支进入=0
+    同窗 JSR/JMP=1  ph$a334 jsr @obj_gate_cond_a329
+    跨窗 JSR/JMP(落到哪个副本取决于当时映射，交动态层)=12  ph$87c6 jsr @pose7scale_a_87bf ; ph$880a jsr @pose7scale_b_8803 ; ph$883f jsr @pose7scale_c_8838 ; ph$8874 jsr @pose7scale_d_886d ; ph$88a4 jsr @pose7_bfstate_889d ; ph$8906 jsr @pose7_refresh2_88ff ; ph$8939 jsr @pose7_timer_8932 ; ph$8973 jsr @pose7_timer_b_896c ; ph$89ad jsr @pose7_timer_c_89a6 ; ph$89e7 jsr @pose7_clear_89e0 ; ph$96e6 jsr @screen_edge_clamp_96df ; ph$97d2 jsr @state58_arm_97cb
+    直落=否(rts)（前一条 ph$a22a rts $4abd）

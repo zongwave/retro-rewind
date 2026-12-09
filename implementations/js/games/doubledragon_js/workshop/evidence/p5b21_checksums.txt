@@ -1,0 +1,14 @@
+# P5b21 采集产物哈希（jsonl 不入库，只记 sha256 与双跑 cmp 结果）
+d30a2ad846e0e44b  lf_play1.jsonl  10412440 B
+d30a2ad846e0e44b  lf_play1_r2.jsonl  10412440 B
+f2d73b7616f40b3a  lf_advl3.jsonl  16415722 B
+f2d73b7616f40b3a  lf_advl3_r2.jsonl  16415722 B
+3274cb2c96eadb28  lf_sham.jsonl  10412571 B
+6cbb915dccb2433c  lf_ivA2.jsonl  10176654 B
+b781ee4291308639  lf_ivC2.jsonl  10305453 B
+2c30fd15d0f72560  lf_ivA.jsonl  10176652 B
+
+cmp lf_play1.jsonl lf_play1_r2.jsonl -> 逐字节相同
+cmp lf_advl3.jsonl lf_advl3_r2.jsonl -> 逐字节相同
+cmp lf_play1.jsonl pre_fix/lf_play1.jsonl(WR 扩展前) -> 逐字节相同
+cmp lf_play1_r3.jsonl(仅崩溃修复) pre_fix/lf_play1.jsonl -> 逐字节相同
