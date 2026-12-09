@@ -110,15 +110,21 @@ GAMES_PORT=8081 ./tools/serve.sh start  # 换端口
 
 ## 目录
 
-当前布局（迁移中，目标态见 docs/ARCHITECTURE.md / ADR-005）：
+当前布局（P1–P4 + P3b/P6/P7 已落，P5 进行中；目标态与迁移纪律见
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) / [ADR-005](docs/adr/ADR-005-orthogonal-layout.md)）：
 
 ```text
-games/ machines/                 # 领域证据边界 / 硬件规格边界（目标态，代码渐进归位）
+games/                           # 领域资料与证据的语言无关归属位（渐进归位）
+machines/                        # 硬件规格与平台定义（cpu/mos6502、systems/{apple2,nes}、formats）
 implementations/js/games/        # 双截龙 II / Sabotage / Swashbuckler（各含 workshop=验证车间）
-implementations/js/machines/     # 跨游戏共享机器层（单一真源 mos6502.js）
-implementations/rust/            # cargo workspace（mos6502-core / apple2-machine / sabotage 双后端 / native / wasm / rr-testkit）
-specs/                           # 跨语言数据契约（tape/golden/snapshot/evidence）
-docs/                            # METHOD / ARCHITECTURE / ADR / 游戏研究笔记
+implementations/js/machines/     # JS 机器实现：cpu/mos6502/ = 单一真源 mos6502.js（两游戏符号链接不分叉）
+implementations/rust/crates/     # cargo workspace，按维度分组：
+  machine/                       #   mos6502-core · apple2-machine（不含游戏知识）
+  games/                         #   sabotage（ROM）· sabotage-semantic（零 ROM）· double-dragon-ii（领域模型）
+  frontends/                     #   apple2-native · sabotage-native · sabotage-wasm
+  testing/                       #   rr-testkit（对拍夹具）
+specs/                           # 跨语言数据契约（tape/golden/snapshot/evidence/gamediff）
+docs/                            # METHOD / ARCHITECTURE / adr / 游戏研究笔记
 tools/  logs/  archive/
 ```
 

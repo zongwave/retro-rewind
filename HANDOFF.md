@@ -2750,3 +2750,22 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - rust/README：目录树重写为四维分组 + `cd implementations/rust` 等 P3 遗留命令路径
   修正 + 新增「零 ROM ≠ 领域模型（compatibility / domain 双路径）」定位节
   （sabotage-semantic 仍跑在 Apple II 机器模型上，不是领域模型；domain 侧=games/double-dragon-ii）。
+## 2026-12-09 P8：文档一致性批（采纳外部架构讨论的文档侧增补）
+- 根 README 过期读数修正：**919 例程 / 19 域**（原写 715、47 行写 709）；对拍口径改为
+  可核读的实际判据（131,072 桩状态对拍 / 919×4 例程黑盒 / cyc=74,451,263 /
+  DEBT COLD-UNCOVERED=0 + 16 块 ADR-004-A 留账）；Sabotage 49→**50 例程 / 13 域**
+  （gen_routine_doc 读数）；在线试玩与项目 README 全部指向 P2 后的新路径
+  （旧 `doubledragon_js/…` 相对链在 GitHub 上是死链）；Rust 段 crate 名 apple2-core→
+  mos6502-core+apple2-machine 并明确 sabotage-semantic≠领域模型；目录节重写为
+  machine/games/frontends/testing 分组形状。
+- docs/ARCHITECTURE.md 新增三节：**前端≠硬件（Input/Clock/Renderer/Audio/Storage 运行时
+  接口层 + 单向依赖图）**、**compatibility/domain 两条实现路径**、**CPU 变体边界**；
+  迁移表补 P3b/P6/P7 落地记录 + 「产物断言要跨步」CI 教训。
+- ADR-005 增补 4 条采纳（2A03≠NMOS 变体边界 / crates 物理分组 / 兼容执行≠领域模型 /
+  前端≠硬件）与 2 条不采纳（JS 游戏目录内部不拆散、sabotage-semantic 不改名）。
+- machines/cpu/mos6502/README 立「变体边界」节（2A03 十进制模式 no-op、中断/BRK 细节，
+  差异未逐条对照=PENDING，变体机制按需再抽）；nes/apple2/snapshot/evidence/golden/
+  gamediff/TAPE 各处过期路径（apple2-core、rust/、裸 *_js/）全部改到现路径；
+  games/README 现状改为「证据现随实现在 implementations/js/games/，本目录是语言无关归属位」。
+- 校验：Markdown 相对链接全量扫描 broken=0；活动文档再 grep 已无裸 `doubledragon_js/`、
+  `cd rust`、`apple2-core` 等过期提法（历史行/HANDOFF 旧记录不改写）。纯文档批，零代码改动。
