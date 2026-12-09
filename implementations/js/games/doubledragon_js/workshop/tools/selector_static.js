@@ -183,5 +183,56 @@ function buildDefIndex(){
   return {byNext,n};
 }
 
+/* ── handler 选择子 → **静态运动尾通路**判定（P5b18 起用；P5b19 起两处共用同一份实现）───────
+ * 为什么放这里：P5b18 发现「含运动尾的 handler 索引集合 M 换带不闭合」（advL3 多 4 个索引，
+ * 占该带内核入口 319/1955）。要判断一个新索引是「真的另一条运动通道」还是「已登记例程的尾巴」，
+ * 必须从向量表 `ph$80CA`（2×idx 索引，P5b9 勘正过缩放因子）走到例程，再在**指令边界**上找
+ * `JSR/JMP $9E38`，或走到 `ph$9FBF`（该入口 jsr $a370 / jsr $9dfd / jsr $9e38 / rts，直线必到内核）。
+ * 勘误（P5b18 踩过）：只扫本例程自己的 spans 会把**跨例程跳板**误判成「没有通路」——
+ * idx 107/108 的尾巴是 `jmp ph$9a57`，而那两条指令落在 `state70_snd_9a31` 的 spans 里。
+ * 所以跟跳板最多走 3 跳；只回答「能不能到」，不回答「每次路由是否都到」（那是 handler 自己的内部门）。*/
+const MOTION_KERNEL=0x9e38, MOTION_TAIL9=0x9fbf, HANDLER_TABLE=0x80ca;
+const handlerEntry=(idx)=>P[HANDLER_TABLE+2*idx]|(P[HANDLER_TABLE+2*idx+1]<<8);
+function motionTailOf(idx){
+  const entry=handlerEntry(idx), root=routineAt(entry);
+  if(!root) return {idx,entry,name:"(向量未归属)",kind:"unattributed",hops:[],seen:[]};
+  const seen=new Set(), chain=[], seenOrder=[];
+  /* 返回值：null＝没找到；否则 {kind:"kernel"|"tail9"} */
+  const walk=(r,depth)=>{
+    if(seen.has(r.name)) return null;
+    seen.add(r.name); seenOrder.push(r.name);
+    for(const [a,b] of r.spans){ let ph=a;
+      while(ph+3<=b){ const d=dec(ph);
+        if(d.op===0x20||d.op===0x4c){ const t=P[ph+1]|(P[ph+2]<<8);
+          if(t===MOTION_KERNEL){ chain.push(r.name+":ph$"+ph.toString(16)+"→$9E38"); return {kind:"kernel"}; }
+          if(t===MOTION_TAIL9){ chain.push(r.name+":ph$"+ph.toString(16)+"→ph$9fbf(直线三连必到 $9E38)");
+            return {kind:"tail9"}; }
+          if(depth<3){ const sub=routineAt(t);
+            if(sub&&sub.name!==r.name&&!seen.has(sub.name)){
+              chain.push(r.name+":ph$"+ph.toString(16)+"→"+sub.name);
+              const got=walk(sub,depth+1); if(got) return got;
+              chain.pop(); } } }
+        /* **相对分支的目标也是后继**（P5b19 补的第二类边）。不跟它会漏掉一整类尾巴：
+         * idx 8 的 `slot_init_tail_b_83ad` 体内三条分支（bmi/bcs/bne ph$83de）都跳进下一条
+         * 例程 `slot_init_tail_b_cold_83de`，而 JSR $9E38 在那条例程里（ph$83e4）——
+         * 只跟 JSR/JMP 会把它判成「无尾」，与 P5b9 实测的「idx 8 路由 20 次、内核调用 20 次」矛盾。*/
+        if(d.md==="r"){ const rel=P[ph+1], tgt=(ph+2+(rel<128?rel:rel-256))&0xffff;
+          if(depth<3){ const sub=routineAt(tgt);
+            if(sub&&sub.name!==r.name&&!seen.has(sub.name)){
+              chain.push(r.name+":ph$"+ph.toString(16)+"分支→"+sub.name);
+              const got=walk(sub,depth+1); if(got) return got;
+              chain.pop(); } } }
+        const last=ph; if(!(d.len>0)) break; ph+=d.len;
+        if(ph===b && !["rts","jmp","brk","rti"].includes(d.mn)){
+          /* span 末尾**直落**进下一条例程（这条边的存在本身由 span 边界给）*/
+          const sub=routineAt(b);
+          if(depth<3&&sub&&sub.name!==r.name&&!seen.has(sub.name)){
+            chain.push(r.name+":ph$"+last.toString(16)+"直落→"+sub.name);
+            const got=walk(sub,depth+1); if(got) return got; chain.pop(); } } } }
+    return null; };
+  const got=walk(root,0);
+  return {idx,entry,name:root.name,kind:got?got.kind:"none",hops:chain,seen:seenOrder}; }
+
 module.exports={P,p2log,hex4,routines,routineAt,routineByName,resolveWrite,sitesIn,armLoad,feederOf,
-  writerRoutines,allSites,branchOf,branchCount,dec,ownerOf,CAND,DEFR,ACC_OP,regOfDef,buildDefIndex};
+  writerRoutines,allSites,branchOf,branchCount,dec,ownerOf,CAND,DEFR,ACC_OP,regOfDef,buildDefIndex,
+  motionTailOf,handlerEntry,MOTION_KERNEL,MOTION_TAIL9,HANDLER_TABLE};

@@ -23,14 +23,19 @@
  *      当场算预测值（常数/表+索引/间址指针/寄存器传递/入口寄存器）。执行与否用 P5b12
  *      定案的连续观察对：onEnd 的 pc 是下一条待执行址 ⇒ "def@D 执行过"= 上一次观察
  *      pc===log(D) 且本次 pc===log(D+len) 且两侧 physOf 都落回同一个 phys。
- * 用法: node tools/selector_life.js --frames 6000 --win 3227-6000 --json /tmp/sl.jsonl */
+ * 用法: node tools/selector_life.js [--tape tape_play1] --frames 6000 --win 3227-6000 --json /tmp/sl.jsonl */
 const path=require("path"),fs=require("fs");
 const W=path.join(__dirname,".."), WD=path.join(W,"..");
 const argv=process.argv.slice(2),arg=(n,d)=>{const i=argv.indexOf(n);return i>=0?argv[i+1]:d;};
 const N=parseInt(arg("--frames","6000"),10);
 const [S0,S1]=arg("--win","3227-6000").split("-").map(v=>parseInt(v,10));
 const inWin=f=>f>=S0&&f<S1;
-const tapeDoc=JSON.parse(fs.readFileSync(path.join(W,"tapes/tape_play1.json"),"utf8"));
+/* --tape：默认 tape_play1，与 P5b14 已提交那条带逐字节同口径（不带该参数的运行必须能复现
+ * evidence/p5b14_selector_life.txt 的分析器输出，这是本批改动的自证）。P5b18 发现「含运动尾的
+ * handler 索引集合 M 换带不闭合」之后，写手归属必须能在**别的带**上重跑，否则答不了
+ * 「M 到底随什么变化」。除磁带之外没有任何口径改动。*/
+const TAPE=arg("--tape","tape_play1");
+const tapeDoc=JSON.parse(fs.readFileSync(path.join(W,"tapes/"+TAPE+".json"),"utf8"));
 const tape=tapeDoc.frames, pokes=new Map((tapeDoc.pokes||[]).map(p=>[p.frame,p.writes]));
 const {Machine}=require(path.join(W,"boards/dd2/machine.js"));
 const SS=require("./selector_static.js");
