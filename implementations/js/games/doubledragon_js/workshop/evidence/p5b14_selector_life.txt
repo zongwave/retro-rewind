@@ -1,0 +1,431 @@
+# P5b14 附录：选择子生命周期原始输出（复现用；正文见 p5b14_selector_writer_attribution.md）
+
+## 复现命令
+  cd implementations/js/games/doubledragon_js/workshop
+  node tools/selector_life.js   --frames 6000 --win 3227-6000 --json /tmp/sl.jsonl   # 采集，约 2 min
+  node tools/selector_life2.js  /tmp/sl.jsonl                                        # 离带分析 [A]-[L]，秒级
+# 可复现性：同一配置两次独立采集 → jsonl 逐字节相同；分析器两次输出逐字节相同。
+
+## 采集器运行日志（装载站自检＋事件计数，两次独立运行逐字节相同）
+  装载站观察：静态候选站=9349 执行=25766994 自检预测=实际=25669120 预测≠实际=97874 预测不可算=0 分寄存器(A/Y/X 各[执行,ok,bad,nul])={"A":[23144619,23046745,97874,0],"Y":[990583,990583,0,0],"X":[1631792,1631792,0,0]}
+    自检反例按操作数落点归类={"lda a @PPU/APU 寄存器":26914,"lda a @空/开放总线":70960}
+    自检反例站点数=20，前 6 站(只说明预测器建模缺口，不影响归属统计)=ph$1fdfc×35480 ad 16 40 lda $4016 pred=0 obs=64
+      ph$1fe05×35480 ad 17 40 lda $4017 pred=0 obs=64
+      ph$1ff9c×8504 ad 02 20 lda $2002 pred=0 obs=6
+      ph$1ebaf×2775 ad 02 20 lda $2002 pred=0 obs=152
+      ph$1ebb2×2775 ad 02 20 lda $2002 pred=0 obs=24
+      ph$1f5eb×2774 ad 02 20 lda $2002 pred=0 obs=8
+  帧窗 3227..5999 事件=16884 lap=1387 分支钩子=962/缺编译函数0
+    事件计数={"chain":788,"ring":787,"scan":5509,"enter":2361,"route":2361,"W":685,"K":1620,"frame":2773}
+    值来源预测反例=0
+    写入分类={"sel43_set":233,"zp4a_oth":181,"sel45_clr":115,"sel43_clr":116,"zp4a_set":12,"zp4a_clr":12,"zp4c_oth":4,"sel43_rmw":12}
+
+## 离带分析器输出 [A]-[L]
+# P5b14 选择子生命周期分析　源=/tmp/sl.jsonl　事件=16884　写入事件=685
+
+## [A] 采集归属：写手指令形态（按操作码）与落点地址（按字节）
+  形态sel43      n=361   set=233  clr=116  oth=0    rmw=12  
+  形态zp4a       n=205   set=12   clr=12   oth=181  rmw=0   
+  形态sel45      n=115   set=0    clr=115  oth=0    rmw=0   
+  形态zp4c       n=4     set=0    clr=0    oth=4    rmw=0   
+  [A1] 按落点地址（$43..$49 = 扫描环槽 0..6 的选择子字节；$4a/$4c/$4d 在带内扫描范围之外）
+   $43 槽0  n=181   set=86   clr=85   oth=0    rmw=10    写手指令形态=STA $43,X×160,STY $43,X×11,INC $43,X×10  X 取值=X=0
+   $45 槽2  n=146   set=73   clr=73   oth=0    rmw=0     写手指令形态=STA $43,X×89,STA $45,X×57  X 取值=X=0,X=2
+   $46 槽3  n=149   set=74   clr=73   oth=0    rmw=2     写手指令形态=STA $43,X×89,STA $45,X×58,INC $43,X×2  X 取值=X=1,X=3
+   $4a 非选择子n=84    set=8    clr=8    oth=68   rmw=0     写手指令形态=STA $4a,X×84  X 取值=X=0
+   $4c 非选择子n=61    set=4    clr=4    oth=53   rmw=0     写手指令形态=STA $4a,X×60,STA $4c,X×1  X 取值=X=0,X=2
+   $4d 非选择子n=64    set=0    clr=0    oth=64   rmw=0     写手指令形态=STA $4a,X×61,STA $4c,X×3  X 取值=X=1,X=3
+  → 选择子字节($43..$49)写入=464 条(非 RMW，含两种写手形态) + RMW 总线写 12 条；落在带内扫描范围之外=209 条（含未能反解的 0 条，见 [J]）
+  [A3] 影子字节自检：把带内 $40..$4f 的全部写入按事件序串成每地址一条链，检查每条写入的 pre 是否等于上一条写入留下的值（bus.write 覆盖整段 ⇒ 链完整）
+    观测到的地址=6 个，链式相接违例=0；被两种及以上写手指令形态写同一字节的地址=$43(STA $43,X+STY $43,X+INC $43,X) $45(STA $43,X+STA $45,X) $46(STA $43,X+STA $45,X+INC $43,X) $4c(STA $4a,X+STA $4c,X) $4d(STA $4a,X+STA $4c,X) ⇒ 数组归属必须按落点地址判，不能按写手指令的基址判（本批据此改正首版的剔除错误）
+  [A2] RMW 配对结构检查：一次执行发两条总线写(先回写原值再写 +1) ⇒ 执行=6 配对不合=0 站/落点槽=ph$ae63 X=3→槽3,ph$ae63 X=0→槽0 转移=14>15 16>17
+  [A2x] 一次执行发两条总线写，逐条明细(6 次执行): ph$ae63 INC $43,X X=3→槽3 pre=14 post=14 | ph$ae63 INC $43,X X=3→槽3 pre=14 post=15 | ph$ae63 INC $43,X X=0→槽0 pre=16 post=16 | ph$ae63 INC $43,X X=0→槽0 pre=16 post=17 | ph$ae63 INC $43,X X=0→槽0 pre=14 post=14 | ph$ae63 INC $43,X X=0→槽0 pre=14 post=15 | ph$ae63 INC $43,X X=0→槽0 pre=16 post=16 | ph$ae63 INC $43,X X=0→槽0 pre=16 post=17 | ph$ae63 INC $43,X X=0→槽0 pre=14 post=14 | ph$ae63 INC $43,X X=0→槽0 pre=14 post=15 | ph$ae63 INC $43,X X=0→槽0 pre=16 post=16 | ph$ae63 INC $43,X X=0→槽0 pre=16 post=17
+
+## [B] 带内选择子写手站全表（按写手指令聚合；形态＝操作码，落点槽＝地址）
+  ph$a02a     log$41002 STA $43,X   slot_reset_deactivate_a026@a026落点槽=0/2/3 n=153 set=153 clr=0    时序=环内写本槽@route            $6c@落点槽=0x0×119,0x86×12,0x85×10
+            └ idiom: $43,x |= #$80；$55/$5C,x=0；$031D/$0335,x=0；$032D,x=#$FF（槽停用重置，正文全字节确，$A03D=RTS）。入口=JSR 
+  ph$81d7     log$33239 STA $43,X   slot_decay_tail_81ca@81ca    落点槽=0/2/3 n=75  set=75  clr=0    时序=环内写本槽@route            $6c@落点槽=0x0×62,0x86×5,0x85×3
+            └ idiom: $0316,x 逻辑右移 1(STA ph$81ce，无条件写回)；$43,x 已负→BMI 直落 $81EB 尾（不清 $4A、不钳 $C7）；否则 $43,x|=#$8
+  ph$1322d    log$45613 STA $45,X   flip_toggle_b21a@1321a       落点槽=2/3  n=28  set=0   clr=28   时序=圈尾写槽2,圈尾写槽3            $6c@落点槽=0x0×28　$6c@写手X=0x85×28(两空间差2,映射未证)
+            └ idiom: $B21A 翻 $0311,x bit7（EOR #$80 字节确）；$B223 $45,x 低 7 位非 0 则清 0；两独立小体，JSR 外站 $B21A=4/$B22
+  ph$9fb3     log$40883 STA $43,X   stream_strip_high_9fb1@9fb1  落点槽=0/2/3 n=21  set=0   clr=21   时序=环内写本槽@route            $6c@落点槽=0x0×16,0x8a×3,0x1×2
+            └ idiom: A &= #$7F → $43,x；RTS。入口=已证 slot_stream_countdown_9f98 体内 BNE@$9FA5——勘：旧注『$9F98 BPL』支别
+  ph$13139    log$45369 STA $45,X   behav_typestream_load_b126@13126落点槽=2/3  n=18  set=0   clr=18   时序=圈尾写槽2,圈尾写槽3            $6c@落点槽=0x0×18　$6c@写手X=0x86×17,0x87×1(两空间差2,映射未证)
+            └ idiom: 按型号取行为字节：$C1,x*2 查 $B942 指针表(出 span)→$29:$2A；LDY $046A,x、($29),Y→$45,x；RTS——勘：旧注『第二读者 
+  ph$13217    log$45591 STA $45,X   flip_reset_gate_b203@13203   落点槽=2/3  n=17  set=0   clr=17   时序=圈尾写槽2,圈尾写槽3            $6c@落点槽=0x0×17　$6c@写手X=0x8a×16,0x0×1(两空间差2,映射未证)
+            └ idiom: JSR $B254（同域已证）后 $0460,x&$C0 门：==0 且 $45,x 低 7 位!=1 则 $45,x=1。
+  ph$12a00    log$43520 STA $45,X   behave_main_a994@12994       落点槽=2/3  n=14  set=0   clr=14   时序=圈尾写槽3,圈尾写槽2            $6c@落点槽=0x0×14　$6c@写手X=0x0×14(两空间差2,映射未证)
+            └ idiom: 主行为向量0(fz20k 查表入 1016)：$4C,x 负→RTS；JSR 已证 engage_state_net_b716 BCS→尾 $AA07（b201 转正）；$
+  ph$1816d    log$33133 STA $43,X   slot_pre_state1_8164@18164   落点槽=0    n=12  set=0   clr=12   时序=圈尾写槽0                  $6c@落点槽=0x0×5,0x8a×3,0x1×2
+            └ idiom: bank6 槽预置-态1：LDX $3B 取当前槽；LDY $042C,x 零→BEQ 直落 $8172；否则 A=#$01→$43,x ＋ JSR 已证 typepos_
+  ph$1300e    log$45070 STA $45,X   behave5_stage_dispatch_afef@12fef落点槽=2/3  n=12  set=0   clr=12   时序=圈尾写槽2,圈尾写槽3            $6c@落点槽=0x0×12　$6c@写手X=0x85×12(两空间差2,映射未证)
+            └ idiom: 主表 vec5 阶段派发(本区最热 fz 583/lg 443)：首入 $AFEF LDA $6C,X 负→锁存径，否则 ORA #$80 STA $6C,X 消耗标记（b
+  ph$184af    log$33967 STY $43,X   slot_selector_a_845c@1845c   落点槽=0    n=11  set=0   clr=11   时序=圈尾写槽0                  $6c@落点槽=0x0×6,0x8a×3,0x1×1
+            └ idiom: 目标选择链：ASL BCC 分两变体。变体1（C=1）：JSR 已证 slot_classify_lo_84c6→CS 采纳 Y=#$11；JSR 已证 slot_clas
+  ph$868d     log$34445 STA $43,X   anim6_timer_866b@866b        落点槽=0/2  n=11  set=0   clr=11   时序=环内写本槽@route            $6c@落点槽=0x0×8,0x85×3
+            └ idiom: TBL-$80CA idx18 handler(anim 姿态 $06 计时卸任)：$43,x BMI@$866D 直落共同尾；非负支 JSR 已证 $A026+清 $03
+  ph$af90     log$44944 STA $43,X   cond_state_pick_af63@af63    落点槽=0/2/3 n=9   set=0   clr=9    时序=圈尾写槽0,圈尾写槽3,圈尾写槽2      $6c@落点槽=0x0×4,0x86×3,0x85×2
+            └ idiom: 条件换态选：$2b=($29),1 作阈读；Y=#$02，$03e7,x<阈 保持 #2 否则 Y=#$04，STY $2b（偏移绝对值 2/4）——勘：旧注『+2 否则 
+  ph$13795    log$46997 STA $45,X   engage_state_net_b716@13716  落点槽=2/3  n=7   set=0   clr=7    时序=圈尾写槽2,圈尾写槽3            $6c@落点槽=0x0×7　$6c@写手X=0x8a×5,0x0×2(两空间差2,映射未证)
+            └ idiom: 交战状态网(入口=已证 behave_main_a994 首指令 JSR $A999 带块 fz 338/lg 1016 + 已证 behave10 内 JSR $B1A6
+  ph$af24     log$44836 STA $43,X   state_zero_window_aeeb@aeeb  落点槽=0/3  n=7   set=0   clr=7    时序=圈尾写槽0,圈尾写槽3            $6c@落点槽=0x0×3,0x86×3,0x8a×1
+            └ idiom: $43,$11&$7f∈{4c,44,18,0d} 或 <$3/≥$6(∉[3,6))→$43,$11=($29),#$04、adv=#$06；否则 $2b=($29),1
+  ph$1038a    log$33674 STA $43,X   script_state_switch_8318@10318落点槽=0    n=7   set=0   clr=7    时序=圈尾写槽0                  $6c@落点槽=0x8a×3,0x0×2,0x85×2
+            └ idiom: 状态切换机：$0422==5∧$0359,x==$0A∧$3C,x&1 且 $D1≥2 才细判——勘：$D1<2 腿 BCC@$8330→$839F（与 #6 支共腿）非落
+  ph$87b3     log$34739 STA $43,X   state26_gate_876b@876b       落点槽=0    n=7   set=0   clr=7    时序=环内写本槽@route            $6c@落点槽=0x85×6,0x0×1
+            └ idiom: TBL-$80CA idx25 handler（姿态 $0A 装载＋$041E,x 门控）：$43,x 非负支 JSR 已证 $A026＋清 $0316,x/$03E7,x
+  ph$8765     log$34661 STA $43,X   anim9_hold_8740@8740         落点槽=0/3  n=6   set=0   clr=6    时序=环内写本槽@route            $6c@落点槽=0x85×3,0x0×2,0x86×1
+            └ idiom: TBL-$80CA idx24（表对 40 87@phys$80FA 字确）handler(anim 姿态 $09 保持倒计时)：$43,x BMI 直落共同尾；非负支 J
+  ph$8d99     log$36249 STA $43,X   state15_init_8d91@8d91       落点槽=0    n=5   set=5   clr=0    时序=环内写本槽@route            $6c@落点槽=0x0×3,0x1×1,0x8a×1
+            └ idiom: 槽状态 $15 初始化：X=$19；$43,x BMI→直落尾（置位/清零段仅非负侧）：$43,x|=#$80、$0316,x/$5C,x/$55,x=#0、LDA #$4
+  ph$10364    log$33636 STA $43,X   script_state_switch_8318@10318落点槽=0/2  n=5   set=0   clr=5    时序=圈尾写槽2,圈尾写槽0            $6c@落点槽=0x0×4,0x83×1
+            └ idiom: 状态切换机：$0422==5∧$0359,x==$0A∧$3C,x&1 且 $D1≥2 才细判——勘：$D1<2 腿 BCC@$8330→$839F（与 #6 支共腿）非落
+  ph$8589     log$34185 STA $43,X   slot_offset_level_8542@8542  落点槽=2/3  n=4   set=0   clr=4    时序=环内写本槽@route            $6c@落点槽=0x0×4
+            └ idiom: 状态非负→JSR 已证 $A026 + LDA #$37 JSR 已证 far_jump_bank5_c006(返址 $854E 实证)；$55,x 非零→直落态迁 3；否
+  ph$12a4e    log$43598 STA $45,X   timer_stage0_aa39@12a39      落点槽=2/3  n=4   set=0   clr=4    时序=圈尾写槽3,圈尾写槽2            $6c@落点槽=0x0×4　$6c@写手X=0x1×4(两空间差2,映射未证)
+            └ idiom: 计时阶段0：$046C,x bit0→$0311,x=#$00 否则 #$80；——勘：漏记 LDA#$00 后 BEQ@$AA45 恒取 quirk(b240 stage
+  ph$13859    log$47193 STA $45,X   timer_pair_gate_b83c@1383c   落点槽=2/3  n=4   set=0   clr=4    时序=圈尾写槽3,圈尾写槽2            $6c@落点槽=0x0×4　$6c@写手X=0x1×4(两空间差2,映射未证)
+            └ idiom: 配对定时器门(入口=已证 timer_stage2_aa83 首指令 JSR $B83C——phys$12A83=20 3c b8 字确+xrefs 恰 1 站，lg 14
+  ph$86f4     log$34548 STA $43,X   anim8_timer_86d7@86d7        落点槽=0/3  n=3   set=0   clr=3    时序=环内写本槽@route            $6c@落点槽=0x0×2,0x85×1
+            └ idiom: TBL-$80CA idx21 handler(表对 d7 86@phys$80F4 字确)：同族姿态 #$08 版(不重置 $55,x——与 b233 anim7_rel
+  ph$873a     log$34618 STA $43,X   anim8_relay18_871d@871d      落点槽=0    n=3   set=0   clr=3    时序=环内写本槽@route            $6c@落点槽=0x85×2,0x0×1
+            └ idiom: TBL-$80CA idx23 handler（表对 1d 87@phys$80F8 字确）：86fa 同构姿态 #$08 版——守卫 BMI 跳尾、JSR 已证 $A02
+  ph$1315e    log$45406 STA $45,X   behave8_flip_rearm_b13c@1313c落点槽=2/3  n=3   set=0   clr=3    时序=圈尾写槽3,圈尾写槽2            $6c@落点槽=0x0×3　$6c@写手X=0x88×3(两空间差2,映射未证)
+            └ idiom: 主表 vec8 翻转再武装(fz 56/lg 16，vec8=3c b1@phys$1298E 字确)：首入头 ORA#$80 STA $6C,x 自锁——勘：副作用漏记（
+  ph$8717     log$34583 STA $43,X   anim7_relay18_86fa@86fa      落点槽=0/3  n=3   set=0   clr=3    时序=环内写本槽@route            $6c@落点槽=0x86×2,0x0×1
+            └ idiom: TBL-$80CA idx22 handler（表对 fa 86@phys$80F6 字确）：姿态 #$07 到点换态版——守卫 BMI 跳尾；JSR 已证 $A026+$
+  ph$86d1     log$34513 STA $43,X   anim7_timer_86b2@86b2        落点槽=0/2  n=3   set=0   clr=3    时序=环内写本槽@route            $6c@落点槽=0x0×2,0x86×1
+            └ idiom: TBL-$80CA idx20 handler(表对 b2 86@phys$80F2 字确；anim 姿态 $07 计时卸任)：$43,x 非负支 JSR 已证 $A026
+  ph$afbb     log$44987 STA $43,X   state_byte_immediate_afb5@afb5落点槽=0    n=3   set=0   clr=3    时序=圈尾写槽0                  $6c@落点槽=0x86×3
+            └ idiom: $43,$11=($29),#$01；adv=#$02→尾 JMP 已证 stream_advance_tail_b139。入口=表直入(计算派发)。体逐字节合。b240 
+  ph$130b2    log$45234 STA $45,X   sub_geom_band_b075@13075     落点槽=3    n=3   set=0   clr=3    时序=圈尾写槽3                  $6c@落点槽=0x0×3　$6c@写手X=0x85×3(两空间差2,映射未证)
+            └ idiom: 子表槽4 几何带判定（全冷；入口证据=$B033 子表槽 4 词向量 75 b0 字节对确，b217 五向量表复核）：$045E,x==0→BEQ $B03D；$045A,
+  ph$1378e    log$46990 STA $45,X   engage_state_net_b716@13716  落点槽=2    n=2   set=0   clr=2    时序=圈尾写槽2                  $6c@落点槽=0x0×2　$6c@写手X=0x0×1,0x8a×1(两空间差2,映射未证)
+            └ idiom: 交战状态网(入口=已证 behave_main_a994 首指令 JSR $A999 带块 fz 338/lg 1016 + 已证 behave10 内 JSR $B1A6
+  ph$13780    log$46976 STA $45,X   engage_state_net_b716@13716  落点槽=3    n=1   set=0   clr=1    时序=圈尾写槽3                  $6c@落点槽=0x0×1　$6c@写手X=0x0×1(两空间差2,映射未证)
+            └ idiom: 交战状态网(入口=已证 behave_main_a994 首指令 JSR $A999 带块 fz 338/lg 1016 + 已证 behave10 内 JSR $B1A6
+  ph$181ca    log$33226 STA $43,X   state_write_table_81ca@181ca 落点槽=0    n=1   set=0   clr=1    时序=圈尾写槽0                  $6c@落点槽=0x0×1
+            └ idiom: A(=状态)→$43,x；Y←$042C,x；$030F,x←TBL-81F5,Y(出 span 表)；TBL-81FE,Y==$FF(BEQ)跳过否则→$63,x；RTS
+  ph$12f4e    log$44878 STA $45,X   behave3_partner_hold_af3a@12f3a落点槽=2    n=1   set=0   clr=1    时序=圈尾写槽2                  $6c@落点槽=0x0×1　$6c@写手X=0x83×1(两空间差2,映射未证)
+            └ idiom: 主表 vec3 伙伴锁存检查：首入 $C1,x==$11→$45,x=#$44 否则 #$4B($AF48 LDA#44/$AF4A BNE 恒取) RTS；锁存径 $AF
+  ph$138a3    log$47267 STA $45,X   timer_pair_gate_b83c@1383c   落点槽=3    n=1   set=0   clr=1    时序=圈尾写槽3                  $6c@落点槽=0x0×1　$6c@写手X=0x1×1(两空间差2,映射未证)
+            └ idiom: 配对定时器门(入口=已证 timer_stage2_aa83 首指令 JSR $B83C——phys$12A83=20 3c b8 字确+xrefs 恰 1 站，lg 14
+  [B2] 每站实测装载站（写入值←哪条赋值指令、按该指令操作数算出的预测是否命中）
+  ph$a02a     slot_reset_deactivate_a026@a026STA $43,X   ← ph$a028 ora #$80                    [alu            ] n=153 预测命中=153/153 弱(输入=进来的 A) 写入值=$81×69,$ad×13,$92×12,$82×10,$bd×7,$99×7,$98×6,$8d×4,$9a×4,$b8×4,$95×3,$97×3,$96×3,$94×3,$9b×3,$88×1,$cb×1
+  ph$81d7     slot_decay_tail_81ca@81ca  STA $43,X   ← ph$81d5 ora #$80                    [alu            ] n=75  预测命中=75/75 弱(输入=进来的 A) 写入值=$80×75
+  ph$1322d    flip_toggle_b21a@1321a     STA $45,X   ← ph$1322b lda #$0                    [imm/常量         ] n=28  预测命中=28/28 强 写入值=$0×28
+  ph$9fb3     stream_strip_high_9fb1@9fb1STA $43,X   ← ph$9fb1 and #$7f                    [alu            ] n=21  预测命中=21/21 弱(输入=进来的 A) 写入值=$0×21
+  ph$13139    behav_typestream_load_b126@13126STA $45,X   ← ph$13137 lda ($29),Y                [ptr/(zp),Y     ] n=18  预测命中=18/18 强 写入值=$3d×7,$2d×7,$38×4
+  ph$13217    flip_reset_gate_b203@13203 STA $45,X   ← ph$13215 lda #$1                    [imm/常量         ] n=17  预测命中=17/17 强 写入值=$1×17
+  ph$12a00    behave_main_a994@12994     STA $45,X   ← ph$129fe lda #$1                    [imm/常量         ] n=14  预测命中=14/14 强 写入值=$1×14
+  ph$1816d    slot_pre_state1_8164@18164 STA $43,X   ← ph$1816b lda #$1                    [imm/常量         ] n=12  预测命中=12/12 强 写入值=$1×12
+  ph$1300e    behave5_stage_dispatch_afef@12fefSTA $45,X   ← ph$1300c lda #$1                    [imm/常量         ] n=12  预测命中=12/12 强 写入值=$1×12
+  ph$868d     anim6_timer_866b@866b      STA $43,X   ← ph$868b lda #$0                     [imm/常量         ] n=11  预测命中=11/11 强 写入值=$0×11
+  ph$af90     cond_state_pick_af63@af63  STA $43,X   ← ph$af8e lda ($29),Y                 [ptr/(zp),Y     ] n=9   预测命中=9/9 强 写入值=$14×6,$16×3
+  ph$13795    engage_state_net_b716@13716STA $45,X   ← ph$13793 lda $19                    [mem/zp         ] n=7   预测命中=7/7 强 写入值=$2×7
+  ph$af24     state_zero_window_aeeb@aeebSTA $43,X   ← ph$af22 lda ($29),Y                 [ptr/(zp),Y     ] n=7   预测命中=7/7 强 写入值=$1a×4,$16×3
+  ph$1038a    script_state_switch_8318@10318STA $43,X   ← ph$10388 lda #$19                   [imm/常量         ] n=7   预测命中=7/7 强 写入值=$19×7
+  ph$87b3     state26_gate_876b@876b     STA $43,X   ← ph$87b1 lda #$12                    [imm/常量         ] n=7   预测命中=7/7 强 写入值=$12×7
+  ph$184af    slot_selector_a_845c@1845c STY $43,X   ← ph$18494 ldy #$2d                   [imm/常量         ] n=6   预测命中=6/6 强 写入值=$2d×6
+  ph$8765     anim9_hold_8740@8740       STA $43,X   ← ph$8763 lda #$0                     [imm/常量         ] n=6   预测命中=6/6 强 写入值=$0×6
+  ph$184af    slot_selector_a_845c@1845c STY $43,X   ← ph$1846d ldy #$33                   [imm/常量         ] n=5   预测命中=5/5 强 写入值=$33×5
+  ph$8d99     state15_init_8d91@8d91     STA $43,X   ← ph$8d97 ora #$80                    [alu            ] n=5   预测命中=5/5 弱(输入=进来的 A) 写入值=$b3×5
+  ph$10364    script_state_switch_8318@10318STA $43,X   ← ph$10362 lda #$12                   [imm/常量         ] n=5   预测命中=5/5 强 写入值=$12×5
+  ph$8589     slot_offset_level_8542@8542STA $43,X   ← ph$8587 lda #$0                     [imm/常量         ] n=4   预测命中=4/4 强 写入值=$0×4
+  ph$12a4e    timer_stage0_aa39@12a39    STA $45,X   ← ph$12a4c lda #$1                    [imm/常量         ] n=4   预测命中=4/4 强 写入值=$1×4
+  ph$13859    timer_pair_gate_b83c@1383c STA $45,X   ← ph$13856 lda $b830,Y                [mem/abs,Y(表)   ] n=4   预测命中=4/4 强 写入值=$d×3,$2×1
+  ph$86f4     anim8_timer_86d7@86d7      STA $43,X   ← ph$86f2 lda #$0                     [imm/常量         ] n=3   预测命中=3/3 强 写入值=$0×3
+  ph$873a     anim8_relay18_871d@871d    STA $43,X   ← ph$8738 lda #$18                    [imm/常量         ] n=3   预测命中=3/3 强 写入值=$18×3
+  ph$1315e    behave8_flip_rearm_b13c@1313cSTA $45,X   ← ph$1315c lda #$1                    [imm/常量         ] n=3   预测命中=3/3 强 写入值=$1×3
+  ph$8717     anim7_relay18_86fa@86fa    STA $43,X   ← ph$8715 lda #$18                    [imm/常量         ] n=3   预测命中=3/3 强 写入值=$18×3
+  ph$86d1     anim7_timer_86b2@86b2      STA $43,X   ← ph$86cf lda #$0                     [imm/常量         ] n=3   预测命中=3/3 强 写入值=$0×3
+  ph$afbb     state_byte_immediate_afb5@afb5STA $43,X   ← ph$afb7 lda ($29),Y                 [ptr/(zp),Y     ] n=3   预测命中=3/3 强 写入值=$1b×3
+  ph$130b2    sub_geom_band_b075@13075   STA $45,X   ← ph$130b0 lda #$1                    [imm/常量         ] n=3   预测命中=3/3 强 写入值=$1×3
+  ph$1378e    engage_state_net_b716@13716STA $45,X   ← ph$1378c lda $19                    [mem/zp         ] n=2   预测命中=2/2 强 写入值=$2×2
+  ph$13780    engage_state_net_b716@13716STA $45,X   ← ph$1377e lda $19                    [mem/zp         ] n=1   预测命中=1/1 强 写入值=$d×1
+  ph$181ca    state_write_table_81ca@181caSTA $43,X   ← (无装载站) (入口寄存器口径)                    [entry(入口→写入间无赋值指令)] n=1   预测命中=1/1 弱(输入=进来的 A) 写入值=$8×1
+  ph$12f4e    behave3_partner_hold_af3a@12f3aSTA $45,X   ← ph$12f4c lda #$4b                   [imm/常量         ] n=1   预测命中=1/1 强 写入值=$4b×1
+  ph$138a3    timer_pair_gate_b83c@1383c STA $45,X   ← ph$138a1 lda #$1                    [imm/常量         ] n=1   预测命中=1/1 强 写入值=$1×1
+  合计站=34，写入=464，set=233，clr=231，oth=0
+
+## [C] 每站调用者归属（栈第 0 层返回址所在已证例程）
+  ph$1322d    flip_toggle_b21a@1321a        clr=28    ← behave5_stage_dispatch_afef / main_slot_scan_a1d3 / 未覆盖@log$134[非JSR]×10 ; sub_ptype19_b05e / main_slot_scan_a1d3 / 未覆盖@log$11f[非JSR]×10 ; behave5_stage_dispatch_afef / main_slot_scan_a1d3 / 未覆盖@log$11f[非JSR]×7 ; sub_ptype19_b05e / main_slot_scan_a1d3 / 未覆盖@log$134[非JSR]×1
+  ph$9fb3     stream_strip_high_9fb1@9fb1   clr=21    ← slot_stream_arm_8c86 / slot_scan_8058 / 未覆盖@log$4e00[非JSR]×5 ; state_transition_a370 / state15_init_8d91 / slot_scan_8058×4 ; slot_stream_arm_8c86 / slot_scan_8058 / 未覆盖@log$4e03[非JSR]×4 ; stream_pair_select_8f05 / slot_scan_8058 / 未覆盖@log$4e03[非JSR]×3 ; stream_pair_select_8f05 / slot_scan_8058 / 未覆盖@log$4e02[非JSR]×3 ; slot_stream_arm_8c86 / slot_scan_8058 / 未覆盖@log$4e02[非JSR]×2
+  ph$13139    behav_typestream_load_b126@13126clr=18    ← behave6_typegate_stream_b0b5 / main_slot_scan_a1d3 / 未覆盖@log$134[非JSR]×16 ; behave6_typegate_stream_b0b5 / main_slot_scan_a1d3 / 未覆盖@log$11f[非JSR]×1 ; behave7_loader_flip_b0fe / main_slot_scan_a1d3 / 未覆盖@log$11f[非JSR]×1
+  ph$13217    flip_reset_gate_b203@13203    clr=17    ← main_slot_scan_a1d3 / 未覆盖@log$134[非JSR] / far_wrap_bank4_8003×12 ; main_slot_scan_a1d3 / 未覆盖@log$11f[非JSR] / far_wrap_bank4_8003×5
+  ph$12a00    behave_main_a994@12994        clr=14    ← main_slot_scan_a1d3 / 未覆盖@log$134[非JSR] / far_wrap_bank4_8003×9 ; main_slot_scan_a1d3 / 未覆盖@log$11f[非JSR] / far_wrap_bank4_8003×5
+  ph$1816d    slot_pre_state1_8164@18164    clr=12    ← far_vector_trampoline_8081[非JSR] / slot_frame_step_8020 / main_frame_loop_ed88×12
+  ph$1300e    behave5_stage_dispatch_afef@12fefclr=12    ← main_slot_scan_a1d3 / 未覆盖@log$11f[非JSR] / far_wrap_bank4_8003×10 ; main_slot_scan_a1d3 / 未覆盖@log$134[非JSR] / far_wrap_bank4_8003×2
+  ph$184af    slot_selector_a_845c@1845c    clr=11    ← target_gate_stub_8183 / far_vector_trampoline_8081[非JSR] / slot_frame_step_8020×11
+  ph$868d     anim6_timer_866b@866b         clr=11    ← slot_scan_8058 / 未覆盖@log$4e00[非JSR] / 未覆盖@log$6fc[非JSR]×7 ; slot_scan_8058 / 未覆盖@log$4e02[非JSR] / 未覆盖@log$6fc[非JSR]×4
+  ph$af90     cond_state_pick_af63@af63     clr=9     ← substream_word_call_b10f / 未覆盖@log$2bbb[非JSR] / sprite_attr_dispatch_patch×7 ; substream_call_by_table_afc2 / 未覆盖@log$57bb[非JSR] / substream_word_call_b10f×2
+  ph$13795    engage_state_net_b716@13716   clr=7     ← behave10_pos_compare_b18d / main_slot_scan_a1d3 / 未覆盖@log$134[非JSR]×5 ; behave_main_a994 / main_slot_scan_a1d3 / 未覆盖@log$134[非JSR]×2
+  ph$af24     state_zero_window_aeeb@aeeb   clr=7     ← substream_word_call_b10f / 未覆盖@log$e8bc[非JSR] / sprite_attr_dispatch_patch×6 ; substream_call_by_table_afc2 / 未覆盖@log$49bc[非JSR] / sprite_attr_dispatch_patch×1
+  ph$1038a    script_state_switch_8318@10318clr=7     ← slot_state_tick_806e / slot_scroll_tick_8020 / 未覆盖@log$7b0[非JSR]×7
+  ph$87b3     state26_gate_876b@876b        clr=7     ← slot_scan_8058 / 未覆盖@log$4e00[非JSR] / 未覆盖@log$6fc[非JSR]×7
+  ph$8765     anim9_hold_8740@8740          clr=6     ← slot_scan_8058 / 未覆盖@log$4e00[非JSR] / 未覆盖@log$6fc[非JSR]×5 ; slot_scan_8058 / 未覆盖@log$4e03[非JSR] / 未覆盖@log$6fc[非JSR]×1
+  ph$10364    script_state_switch_8318@10318clr=5     ← slot_state_tick_806e / slot_scroll_tick_8020 / 未覆盖@log$b0[非JSR]×4 ; slot_state_tick_806e / slot_scroll_tick_8020 / 未覆盖@log$7b0[非JSR]×1
+  ph$8589     slot_offset_level_8542@8542   clr=4     ← slot_scan_8058 / 未覆盖@log$4e03[非JSR] / 未覆盖@log$6fc[非JSR]×3 ; slot_scan_8058 / 未覆盖@log$4e02[非JSR] / 未覆盖@log$6fc[非JSR]×1
+  ph$12a4e    timer_stage0_aa39@12a39       clr=4     ← main_slot_scan_a1d3 / 未覆盖@log$134[非JSR] / far_wrap_bank4_8003×4
+  ph$13859    timer_pair_gate_b83c@1383c    clr=4     ← timer_stage2_aa83 / main_slot_scan_a1d3 / 未覆盖@log$134[非JSR]×3 ; timer_stage2_aa83 / main_slot_scan_a1d3 / 未覆盖@log$11f[非JSR]×1
+  ph$86f4     anim8_timer_86d7@86d7         clr=3     ← slot_scan_8058 / 未覆盖@log$4e00[非JSR] / 未覆盖@log$6fc[非JSR]×2 ; slot_scan_8058 / 未覆盖@log$4e03[非JSR] / 未覆盖@log$6fc[非JSR]×1
+  ph$873a     anim8_relay18_871d@871d       clr=3     ← slot_scan_8058 / 未覆盖@log$4e00[非JSR] / 未覆盖@log$6fc[非JSR]×3
+  ph$1315e    behave8_flip_rearm_b13c@1313c clr=3     ← main_slot_scan_a1d3 / 未覆盖@log$11f[非JSR] / far_wrap_bank4_8003×2 ; main_slot_scan_a1d3 / 未覆盖@log$134[非JSR] / far_wrap_bank4_8003×1
+  ph$8717     anim7_relay18_86fa@86fa       clr=3     ← slot_scan_8058 / 未覆盖@log$4e00[非JSR] / 未覆盖@log$6fc[非JSR]×2 ; slot_scan_8058 / 未覆盖@log$4e03[非JSR] / 未覆盖@log$6fc[非JSR]×1
+  ph$86d1     anim7_timer_86b2@86b2         clr=3     ← slot_scan_8058 / 未覆盖@log$4e00[非JSR] / 未覆盖@log$6fc[非JSR]×2 ; slot_scan_8058 / 未覆盖@log$4e02[非JSR] / 未覆盖@log$6fc[非JSR]×1
+  ph$afbb     state_byte_immediate_afb5@afb5clr=3     ← substream_word_call_b10f / 未覆盖@log$97bc[非JSR] / sprite_attr_dispatch_patch×3
+  ph$130b2    sub_geom_band_b075@13075      clr=3     ← main_slot_scan_a1d3 / 未覆盖@log$11f[非JSR] / far_wrap_bank4_8003×3
+  ph$1378e    engage_state_net_b716@13716   clr=2     ← behave_main_a994 / main_slot_scan_a1d3 / 未覆盖@log$134[非JSR]×1 ; behave10_pos_compare_b18d / main_slot_scan_a1d3 / 未覆盖@log$134[非JSR]×1
+  ph$13780    engage_state_net_b716@13716   clr=1     ← behave_main_a994 / main_slot_scan_a1d3 / 未覆盖@log$134[非JSR]×1
+  ph$181ca    state_write_table_81ca@181ca  clr=1     ← timer40_state_gate_822d / far_vector_trampoline_8081[非JSR] / slot_frame_step_8020×1
+  ph$12f4e    behave3_partner_hold_af3a@12f3aclr=1     ← main_slot_scan_a1d3 / 未覆盖@log$11f[非JSR] / far_wrap_bank4_8003×1
+  ph$138a3    timer_pair_gate_b83c@1383c    clr=1     ← timer_stage2_aa83 / main_slot_scan_a1d3 / 未覆盖@log$134[非JSR]×1
+  写指令未被已证例程覆盖=0；调用者两级都未覆盖=0（/464）
+
+## [D] 清零站的判定路径（写事件前最近 16 条分支中属于本例程者，聚合签名）
+  ph$1322d    flip_toggle_b21a@1321a        clr=28  签名数=1  top=28/28
+        ×28  beq@13229·
+  ph$9fb3     stream_strip_high_9fb1@9fb1   clr=21  签名数=1  top=21/21
+        ×21  
+  ph$13139    behav_typestream_load_b126@13126clr=18  签名数=1  top=18/18
+        ×18  
+  ph$13217    flip_reset_gate_b203@13203    clr=17  签名数=1  top=17/17
+        ×17  bne@1320b· beq@13213·
+  ph$12a00    behave_main_a994@12994        clr=14  签名数=3  top=9/14
+        ×9   bpl@12996· bcs@1299c· bne@129a2· bcs@129a9· bcc@129b0· bpl@129b5· bne@129bc· beq@129fc·
+        ×3   bcs@1299c· bne@129a2· bcs@129a9· bcc@129b0· bpl@129b5· bne@129bc· beq@129fc·
+        ×2   bpl@12996· bcs@1299c· bne@129a2· bcs@129a9· bcc@129b0· bpl@129b5· bne@129c3· beq@129fc·
+  ph$1816d    slot_pre_state1_8164@18164    clr=12  签名数=1  top=12/12
+        ×12  beq@18169·
+  ph$1300e    behave5_stage_dispatch_afef@12fefclr=12  签名数=1  top=12/12
+        ×12  bmi@12ff1· bcc@12ffc· bpl@13001·
+  ph$184af    slot_selector_a_845c@1845c    clr=11  签名数=2  top=6/11
+        ×6   bcc@1845d· bcs@18484· bcs@1848b· bpl@18499·
+        ×5   bcc@1845d· bcs@18464· bcs@1846b· bpl@18472·
+  ph$868d     anim6_timer_866b@866b         clr=11  签名数=2  top=10/11
+        ×10  bmi@866d↓ bcc@8689·
+        ×1   bmi@866d↓ bcc@8689↓ bmi@866d↓ bcc@8689·
+  ph$af90     cond_state_pick_af63@af63     clr=9   签名数=4  top=5/9
+        ×5   bcc@af70↓ bmi@af86↓
+        ×2   bcc@af70· bmi@af86↓
+        ×1   bcc@af70↓ bmi@af86↓ bcc@af70↓ bmi@af86↓
+  ph$13795    engage_state_net_b716@13716   clr=7   签名数=1  top=7/7
+        ×7   bmi@13718· beq@1371e· beq@1372a· bne@1373f· bpl@13748· bne@13763· bcc@1376f· beq@13775· bcs@1378a·
+  ph$af24     state_zero_window_aeeb@aeeb   clr=7   签名数=3  top=4/7
+        ×4   beq@aef1· beq@aef5· beq@aef9· beq@aefd· bcc@af01↓ bcc@af1f·
+        ×2   beq@aef1· beq@aef5· beq@aef9· beq@aefd· bcc@af01↓ bcc@af1f↓
+        ×1   beq@aef1· beq@aef5· beq@aef9· beq@aefd· bcc@af01· bcs@af05↓ bcc@af1f·
+  ph$1038a    script_state_switch_8318@10318clr=7   签名数=1  top=7/7
+        ×7   bne@1031d· beq@10339· bne@1033f· bne@10348· beq@10352· beq@10356· beq@1035a· bne@10360·
+  ph$87b3     state26_gate_876b@876b        clr=7   签名数=1  top=7/7
+        ×7   bmi@876d↓ bne@8798↓ bne@87af·
+  ph$8765     anim9_hold_8740@8740          clr=6   签名数=1  top=6/6
+        ×6   bmi@8742↓ bne@8761·
+  ph$10364    script_state_switch_8318@10318clr=5   签名数=1  top=5/5
+        ×5   bne@1031d· beq@10339· bne@1033f· bne@10348· beq@10352· beq@10356· beq@1035a· bne@10360·
+  ph$8589     slot_offset_level_8542@8542   clr=4   签名数=1  top=4/4
+        ×4   bmi@8544↓ bne@8550· bpl@8560· beq@8579· bcc@857f·
+  ph$12a4e    timer_stage0_aa39@12a39       clr=4   签名数=2  top=3/4
+        ×3   beq@12a3e·
+        ×1   beq@12a3e· beq@12a45·
+  ph$13859    timer_pair_gate_b83c@1383c    clr=4   签名数=1  top=4/4
+        ×4   beq@13840· beq@13848·
+  ph$86f4     anim8_timer_86d7@86d7         clr=3   签名数=1  top=3/3
+        ×3   bmi@86d9↓ bcc@86f0·
+  ph$873a     anim8_relay18_871d@871d       clr=3   签名数=1  top=3/3
+        ×3   bmi@871f↓ bcc@8736·
+  ph$1315e    behave8_flip_rearm_b13c@1313c clr=3   签名数=1  top=3/3
+        ×3   bmi@1313e· bpl@13147· bne@13156·
+  ph$8717     anim7_relay18_86fa@86fa       clr=3   签名数=1  top=3/3
+        ×3   bmi@86fc↓ bcc@8713·
+  ph$86d1     anim7_timer_86b2@86b2         clr=3   签名数=1  top=3/3
+        ×3   bmi@86b4↓ bcc@86cd·
+  ph$afbb     state_byte_immediate_afb5@afb5clr=3   签名数=1  top=3/3
+        ×3   
+  ph$130b2    sub_geom_band_b075@13075      clr=3   签名数=1  top=3/3
+        ×3   beq@13078· bcs@1307f· bcc@1308a· bpl@13098· bmi@1309a· bne@130a1· beq@130ae·
+  ph$1378e    engage_state_net_b716@13716   clr=2   签名数=1  top=2/2
+        ×2   bmi@13718· beq@1371e· beq@1372a· bne@1373f· bpl@13748· bne@13763· bcc@1376f· beq@13775· bcs@1378a·
+  ph$13780    engage_state_net_b716@13716   clr=1   签名数=1  top=1/1
+        ×1   bmi@13718· beq@1371e· beq@1372a· bne@1373f· bpl@13748· bne@13763· bcc@1376f· beq@13775· bcs@1377c·
+  ph$181ca    state_write_table_81ca@181ca  clr=1   签名数=1  top=1/1
+        ×1   
+  ph$12f4e    behave3_partner_hold_af3a@12f3aclr=1   签名数=1  top=1/1
+        ×1   bmi@12f3c· bne@12f46·
+  ph$138a3    timer_pair_gate_b83c@1383c    clr=1   签名数=1  top=1/1
+        ×1   beq@13840· beq@13848· bne@1384c· beq@1384e· bmi@13888· bcc@13892· bmi@13897·
+
+## [E] 写入的时序定位（相对扫描环/handler/内核）
+  本槽被服务时写本槽(阶段=route)                                 294
+  扫描环完成后(圈尾)写槽2                                       62
+  扫描环完成后(圈尾)写槽3                                       60
+  扫描环完成后(圈尾)写槽0                                       48
+
+## [E2] 扫描门按槽的读入/route 分布（带内是否恒定）
+  槽0  读到=787  route(进handler)=787  被bit7挡=0    $003C 取值=0x80  ← 带内从不阻挡
+  槽1  读到=787  route(进handler)=0    被bit7挡=787  $003C 取值=0x0  ← 带内从不放行
+  槽2  读到=787  route(进handler)=787  被bit7挡=0    $003C 取值=0x81  ← 带内从不阻挡
+  槽3  读到=787  route(进handler)=787  被bit7挡=0    $003C 取值=0x81  ← 带内从不阻挡
+  槽4  读到=787  route(进handler)=0    被bit7挡=787  $003C 取值=0x0  ← 带内从不放行
+  槽5  读到=787  route(进handler)=0    被bit7挡=787  $003C 取值=0x0  ← 带内从不放行
+  槽6  读到=787  route(进handler)=0    被bit7挡=787  $003C 取值=0x0  ← 带内从不放行
+  合计 route=2361 被挡=3148　与 P5b10/P5b12 的 route=2361/skip_bit7=3148 逐数一致；4 个槽 787×4=3148 全程恒被挡、3 个槽全程恒放行 ⇒ 本带上槽级扫描门是**槽占用量**而不是帧可变条件
+
+## [F] 清零事件的槽状态上下文（两套索引空间分开给，不合并）
+  落点槽与写手 X 不一致的清零事件=115/231（全是 STA $45,X 站＝bank12/13 第二扫描环家族，两空间差 2）；STA $43,X 站两视角恒等
+  [F1] 按**落点槽**读 $6c/$0316/$003c（slot＝addr-$43）
+    state=0x0 d=0 $3c=0x81                  67
+    state=0x0 d=2 $3c=0x81                  61
+    state=0x0 d=0 $3c=0x80                  23
+    state=0x85 d=0 $3c=0x80                 18
+    state=0x86 d=0 $3c=0x80                 13
+    state=0x0 d=5 $3c=0x81                  10
+    state=0x0 d=4 $3c=0x80                  6
+    state=0x8a d=0 $3c=0x80                 6
+    state=0x0 d=1 $3c=0x81                  4
+    state=0x1 d=0 $3c=0x80                  4
+    state=0x8a d=4 $3c=0x80                 4
+    state=0x0 d=3 $3c=0x81                  4
+    state=0x86 d=4 $3c=0x80                 2
+    state=0x8a d=2 $3c=0x80                 2
+    state=0x83 d=0 $3c=0x80                 1
+    state=0x1 d=4 $3c=0x80                  1
+    state=0x0 d=2 $3c=0x80                  1
+    state=0x85 d=3 $3c=0x80                 1
+    state=0x0 d=3 $3c=0x80                  1
+    state=0x85 d=2 $3c=0x80                 1
+    state=0x8a d=3 $3c=0x80                 1
+  [F2] 按**写手指令 X**读同一组数组（＝写手例程自己分支所依据的那组字节；第二环家族体内用同一个 X 读写 $6C,x，见 ph$12209）
+    state=0x85 d=0 $3c=0x80                 35
+    state=0x0 d=0 $3c=0x80                  26
+    state=0x85 d=0 $3c=0x0                  23
+    state=0x0 d=0 $3c=0x81                  21
+    state=0x86 d=0 $3c=0x80                 21
+    state=0x8a d=0 $3c=0x80                 12
+    state=0x0 d=0 $3c=0x0                   11
+    state=0x0 d=4 $3c=0x80                  10
+    state=0x8a d=4 $3c=0x80                 10
+    state=0x86 d=0 $3c=0x0                  8
+    state=0x1 d=0 $3c=0x0                   7
+    state=0x8a d=0 $3c=0x0                  7
+    state=0x0 d=2 $3c=0x81                  6
+    state=0x1 d=0 $3c=0x80                  5
+    state=0x0 d=3 $3c=0x81                  4
+    state=0x8a d=2 $3c=0x80                 4
+    state=0x86 d=4 $3c=0x80                 3
+    state=0x83 d=0 $3c=0x80                 2
+    state=0x1 d=4 $3c=0x80                  2
+    state=0x88 d=0 $3c=0x0                  2
+    state=0x85 d=2 $3c=0x80                 2
+    state=0x85 d=3 $3c=0x80                 2
+    state=0x0 d=3 $3c=0x80                  2
+    state=0x8a d=3 $3c=0x80                 2
+    state=0x85 d=4 $3c=0x80                 1
+    state=0x88 d=2 $3c=0x80                 1
+    state=0x0 d=2 $3c=0x80                  1
+    state=0x87 d=0 $3c=0x80                 1
+  ⇒ 两表差异全部落在第二环家族站上：本批不判哪个索引空间才是领域意义上的槽号（留给 P5b15）。
+
+## [G] bit7 与低 7 位是否同变（选择子字节写入全量）
+  低7位不变 / bit7改变                          243
+  低7位改变 / bit7改变                          221
+  清零事件中选择子同时改变=221/231；其余 10 例的形状像「只清 bit7」，但装载站是 lda #$1 常数装载（见 [H]）⇒ 不能据此说存在独立的 bit7 开关
+  按写手指令形态分族: STA $43,X set×233  STA $45,X clr×115  STA $43,X clr×105  STY $43,X clr×11
+  按落点槽分族:   槽0.clr×85  槽0.set×86  槽2.clr×73  槽2.set×73  槽3.clr×73  槽3.set×74
+
+## [H] 清零事件分型（post 与 pre&$7f 的关系）＋目标选择子分布
+  形状剥位型(post=pre&$7f)=10  换值型=221  合计=231
+  换值型的新选择子(handler 索引)分布: 0x0×76 0x1×56 0x2d×13 0x12×12 0x2×10 0x3d×7 0x19×7 0x14×6 0x16×6 0x18×6 0x33×5 0xd×4 0x1a×4 0x38×4 0x1b×3 0x8×1 0x4b×1
+  形状剥位型逐站(机制＝装载常数 #$01，不是「只清 bit7」的位操作)：
+      ×7  ph$1300e imm/常量 装载站=ph$1300c lda #$1 pre=0x81→0x1
+      ×3  ph$12a4e imm/常量 装载站=ph$12a4c lda #$1 pre=0x81→0x1
+
+## [I] 反解失败的写入 0 条（逐条列明，不静默丢弃）
+
+## [J] 带内扫描范围之外的写入 n=209（$4a＝槽 7 的选择子字节，但带内扫描环只读槽 0..6；$4c/$4d 在数组之外 ⇒ 归属本批不下结论）
+  ph$81fd STA $4a,X→$4d @slot_restart_tail_81f2                     30
+  ph$81fd STA $4a,X→$4c @slot_restart_tail_81f2                     26
+  ph$81dd STA $4a,X→$4d @slot_decay_tail_81ca                       26
+  ph$81dd STA $4a,X→$4a @slot_decay_tail_81ca                       25
+  ph$81dd STA $4a,X→$4c @slot_decay_tail_81ca                       24
+  ph$ae49 STA $4a,X→$4a @sprite_attr_dispatch_patch                 16
+  ph$81fd STA $4a,X→$4a @slot_restart_tail_81f2                     13
+  ph$8681 STA $4a,X→$4a @anim6_timer_866b                           8
+  ph$8782 STA $4a,X→$4a @state26_gate_876b                          7
+  ph$87b9 STA $4a,X→$4a @state26_gate_876b                          7
+  ph$87de STA $4a,X→$4a @pose7scale_a_87bf                          4
+  ph$8e61 STA $4a,X→$4c @knockback_state19_8e4c                     4
+  ph$8681 STA $4a,X→$4c @anim6_timer_866b                           4
+  ph$8585 STA $4a,X→$4d @slot_offset_level_8542                     3
+  ph$8822 STA $4a,X→$4a @pose7scale_b_8803                          3
+  ph$1389d STA $4c,X→$4d @timer_pair_gate_b83c                      2
+  ph$ae49 STA $4a,X→$4d @sprite_attr_dispatch_patch                 2
+  ph$83c9 STA $4a,X→$4a @slot_init_tail_b_83ad                      1
+  ph$137f4 STA $4c,X→$4d @engage_state_net_b716                     1
+  ph$1389d STA $4c,X→$4c @timer_pair_gate_b83c                      1
+  ph$8585 STA $4a,X→$4c @slot_offset_level_8542                     1
+  ph$ae49 STA $4a,X→$4c @sprite_attr_dispatch_patch                 1
+  pre>post 分布: 0x0>0x0×139 0x0>0x40×19 0x40>0x0×19 0x40>0xc0×7 0xc0>0x40×7 0x0>0x80×5 0x80>0x0×5 0x0>0x1×4
+
+## [K] 选择子装载值来源：逐例预测命中（候选规则=静态 feeder）
+  SELF_OP  lda $43,X; ora #$80                 n=233  命中=233  反例=0   不可判=0    站:ph$a02a,ph$8d99,ph$81d7
+  CONST  #$1                                   n=66   命中=0    反例=0   不可判=66   站:ph$1816d,ph$12a00,ph$12a4e,ph$13217,ph$1315e,ph$1300e,ph$138a3,ph$130b2
+  CONST  #$0                                   n=55   命中=0    反例=0   不可判=55   站:ph$1322d,ph$8589,ph$868d,ph$86f4,ph$8765,ph$86d1
+  IND_Y  lda ($29),Y                           n=37   命中=37   反例=0   不可判=0    站:ph$af90,ph$13139,ph$af24,ph$afbb
+  CALLER_A  (A 来自调用方) and #$7f                 n=21   命中=21   反例=0   不可判=0    站:ph$9fb3
+  CONST  #$12                                  n=12   命中=0    反例=0   不可判=12   站:ph$10364,ph$87b3
+  CONST  #$45                                  n=11   命中=0    反例=0   不可判=11   站:ph$184af
+  VAR  lda $19                                 n=10   命中=10   反例=0   不可判=0    站:ph$13795,ph$13780,ph$1378e
+  CONST  #$19                                  n=7    命中=0    反例=0   不可判=7    站:ph$1038a
+  CONST  #$18                                  n=6    命中=0    反例=0   不可判=6    站:ph$873a,ph$8717
+  TABLE_Y  $b830,Y                             n=4    命中=4    反例=0   不可判=0    站:ph$13859
+  UNKNOWN  (体内无赋值指令)                           n=1    命中=0    反例=0   不可判=1    站:ph$181ca
+  CONST  #$4b                                  n=1    命中=0    反例=0   不可判=1    站:ph$12f4e
+  臂装载(多臂分类链)事件=158 命中=0 臂例: ph$184af→(未定臂) ; ph$1816d→(未定臂) ; ph$12a00→(未定臂) ; ph$12f4e→(未定臂) ; ph$10364→(未定臂) ; ph$1322d→(未定臂) ; ph$8589→(未定臂) ; ph$868d→(未定臂) ; ph$12a4e→(未定臂) ; ph$13217→(未定臂) ; ph$86f4→(未定臂) ; ph$873a→(未定臂) ; ph$1315e→(未定臂) ; ph$8765→(未定臂) ; ph$8717→(未定臂) ; ph$1038a→(未定臂) ; ph$1300e→(未定臂) ; ph$87b3→(未定臂) ; ph$86d1→(未定臂) ; ph$138a3→(未定臂) ; ph$130b2→(未定臂)
+  合计 n=464 命中=305 反例=0 不可判=159（反例逐条见 /tmp/sl.jsonl.neg.json）
+
+## [L] 装载站实测（本批交付口径）：写入值 vs「装载站按自身操作数＋进指令前现场」算出的预测值
+  ph$a02a STA $43,X  ←  ph$a028 ora #$80 @slot_reset_deactivate_a026  [alu]  n=153  命中=153  反例=0   弱=153 上游(非本例程装载)=0    写入值=$81×69,$ad×13,$92×12,$82×10
+  ph$81d7 STA $43,X  ←  ph$81d5 ora #$80 @slot_decay_tail_81ca  [alu]        n=75   命中=75   反例=0   弱=75  上游(非本例程装载)=0    写入值=$80×75
+  ph$1322d STA $45,X  ←  ph$1322b lda #$0 @flip_toggle_b21a  [imm/常量]        n=28   命中=28   反例=0   弱=0   上游(非本例程装载)=0    写入值=$0×28
+  ph$9fb3 STA $43,X  ←  ph$9fb1 and #$7f @stream_strip_high_9fb1  [alu]      n=21   命中=21   反例=0   弱=21  上游(非本例程装载)=0    写入值=$0×21
+  ph$13139 STA $45,X  ←  ph$13137 lda ($29),Y @behav_typestream_load_b126  [ptr/(zp),Y] n=18   命中=18   反例=0   弱=0   上游(非本例程装载)=0    写入值=$3d×7,$2d×7,$38×4
+  ph$13217 STA $45,X  ←  ph$13215 lda #$1 @flip_reset_gate_b203  [imm/常量]    n=17   命中=17   反例=0   弱=0   上游(非本例程装载)=0    写入值=$1×17
+  ph$12a00 STA $45,X  ←  ph$129fe lda #$1 @behave_main_a994  [imm/常量]        n=14   命中=14   反例=0   弱=0   上游(非本例程装载)=0    写入值=$1×14
+  ph$1816d STA $43,X  ←  ph$1816b lda #$1 @slot_pre_state1_8164  [imm/常量]    n=12   命中=12   反例=0   弱=0   上游(非本例程装载)=0    写入值=$1×12
+  ph$1300e STA $45,X  ←  ph$1300c lda #$1 @behave5_stage_dispatch_afef  [imm/常量] n=12   命中=12   反例=0   弱=0   上游(非本例程装载)=0    写入值=$1×12
+  ph$868d STA $43,X  ←  ph$868b lda #$0 @anim6_timer_866b  [imm/常量]          n=11   命中=11   反例=0   弱=0   上游(非本例程装载)=0    写入值=$0×11
+  ph$af90 STA $43,X  ←  ph$af8e lda ($29),Y @cond_state_pick_af63  [ptr/(zp),Y] n=9    命中=9    反例=0   弱=0   上游(非本例程装载)=0    写入值=$14×6,$16×3
+  ph$13795 STA $45,X  ←  ph$13793 lda $19 @engage_state_net_b716  [mem/zp]   n=7    命中=7    反例=0   弱=0   上游(非本例程装载)=0    写入值=$2×7
+  ph$af24 STA $43,X  ←  ph$af22 lda ($29),Y @state_zero_window_aeeb  [ptr/(zp),Y] n=7    命中=7    反例=0   弱=0   上游(非本例程装载)=0    写入值=$1a×4,$16×3
+  ph$1038a STA $43,X  ←  ph$10388 lda #$19 @script_state_switch_8318  [imm/常量] n=7    命中=7    反例=0   弱=0   上游(非本例程装载)=0    写入值=$19×7
+  ph$87b3 STA $43,X  ←  ph$87b1 lda #$12 @state26_gate_876b  [imm/常量]        n=7    命中=7    反例=0   弱=0   上游(非本例程装载)=0    写入值=$12×7
+  ph$184af STY $43,X  ←  ph$18494 ldy #$2d @slot_selector_a_845c  [imm/常量]   n=6    命中=6    反例=0   弱=0   上游(非本例程装载)=0    写入值=$2d×6
+  ph$8765 STA $43,X  ←  ph$8763 lda #$0 @anim9_hold_8740  [imm/常量]           n=6    命中=6    反例=0   弱=0   上游(非本例程装载)=0    写入值=$0×6
+  ph$184af STY $43,X  ←  ph$1846d ldy #$33 @slot_selector_a_845c  [imm/常量]   n=5    命中=5    反例=0   弱=0   上游(非本例程装载)=0    写入值=$33×5
+  ph$8d99 STA $43,X  ←  ph$8d97 ora #$80 @state15_init_8d91  [alu]           n=5    命中=5    反例=0   弱=5   上游(非本例程装载)=0    写入值=$b3×5
+  ph$10364 STA $43,X  ←  ph$10362 lda #$12 @script_state_switch_8318  [imm/常量] n=5    命中=5    反例=0   弱=0   上游(非本例程装载)=0    写入值=$12×5
+  ph$8589 STA $43,X  ←  ph$8587 lda #$0 @slot_offset_level_8542  [imm/常量]    n=4    命中=4    反例=0   弱=0   上游(非本例程装载)=0    写入值=$0×4
+  ph$12a4e STA $45,X  ←  ph$12a4c lda #$1 @timer_stage0_aa39  [imm/常量]       n=4    命中=4    反例=0   弱=0   上游(非本例程装载)=0    写入值=$1×4
+  ph$13859 STA $45,X  ←  ph$13856 lda $b830,Y @timer_pair_gate_b83c  [mem/abs,Y(表)] n=4    命中=4    反例=0   弱=0   上游(非本例程装载)=0    写入值=$d×3,$2×1
+  ph$86f4 STA $43,X  ←  ph$86f2 lda #$0 @anim8_timer_86d7  [imm/常量]          n=3    命中=3    反例=0   弱=0   上游(非本例程装载)=0    写入值=$0×3
+  ph$873a STA $43,X  ←  ph$8738 lda #$18 @anim8_relay18_871d  [imm/常量]       n=3    命中=3    反例=0   弱=0   上游(非本例程装载)=0    写入值=$18×3
+  ph$1315e STA $45,X  ←  ph$1315c lda #$1 @behave8_flip_rearm_b13c  [imm/常量] n=3    命中=3    反例=0   弱=0   上游(非本例程装载)=0    写入值=$1×3
+  ph$8717 STA $43,X  ←  ph$8715 lda #$18 @anim7_relay18_86fa  [imm/常量]       n=3    命中=3    反例=0   弱=0   上游(非本例程装载)=0    写入值=$18×3
+  ph$86d1 STA $43,X  ←  ph$86cf lda #$0 @anim7_timer_86b2  [imm/常量]          n=3    命中=3    反例=0   弱=0   上游(非本例程装载)=0    写入值=$0×3
+  ph$afbb STA $43,X  ←  ph$afb7 lda ($29),Y @state_byte_immediate_afb5  [ptr/(zp),Y] n=3    命中=3    反例=0   弱=0   上游(非本例程装载)=0    写入值=$1b×3
+  ph$130b2 STA $45,X  ←  ph$130b0 lda #$1 @sub_geom_band_b075  [imm/常量]      n=3    命中=3    反例=0   弱=0   上游(非本例程装载)=0    写入值=$1×3
+  ph$1378e STA $45,X  ←  ph$1378c lda $19 @engage_state_net_b716  [mem/zp]   n=2    命中=2    反例=0   弱=0   上游(非本例程装载)=0    写入值=$2×2
+  ph$13780 STA $45,X  ←  ph$1377e lda $19 @engage_state_net_b716  [mem/zp]   n=1    命中=1    反例=0   弱=0   上游(非本例程装载)=0    写入值=$d×1
+  ph$181ca STA $43,X  ←  (无装载站：入口寄存器口径)  [entry(入口→写入间无赋值指令)]                n=1    命中=1    反例=0   弱=1   上游(非本例程装载)=1    写入值=$8×1
+  ph$12f4e STA $45,X  ←  ph$12f4c lda #$4b @behave3_partner_hold_af3a  [imm/常量] n=1    命中=1    反例=0   弱=0   上游(非本例程装载)=0    写入值=$4b×1
+  ph$138a3 STA $45,X  ←  ph$138a1 lda #$1 @timer_pair_gate_b83c  [imm/常量]    n=1    命中=1    反例=0   弱=0   上游(非本例程装载)=0    写入值=$1×1
+  合计 n=464 命中=464 反例=0 其中弱证据=255 不可判=0
+  强证据(常数/表/间址/寄存器传递，且装载站在本例程内)=209，弱证据(输入是进来的 A：ALU/PLA/入口寄存器)=255，反例=0，不可判=0
+  本批 463 例(有装载站的写入)用到的装载站中自检反例(预测≠该指令实际写入寄存器)=0（全部装载站自检通过）　自检用到的现场：进指令前 a/x/y/sp/c 与 physOf 配对，均取自 onEnd 每指令一次的观察
+  静态 feeder 候选址 与 实测装载站 一致=431 不一致=32 静态无候选=0 动态无装载站=1
+    不一致×21  静态 ph$9fb1((A 来自调用方) and #$7f) / 实测 ph$9f9f [lda ($29),Y←上游] @ph$9fb3
+    不一致×6  静态 ph$184ab(#$45) / 实测 ph$18494 @ph$184af
+    不一致×5  静态 ph$184ab(#$45) / 实测 ph$1846d @ph$184af
+  入口→写入之间执行过的赋值指令数 nd：min=1 中位=4 max=1003（nd=1 即「装载完立刻写入」＝一次性装载；nd 大表示参数在例程里被反复算过）
+  RMW 逐例裁决：执行=6 结构合(第一条=post=pre 的回写，第二条=pre+1)=6 其中新值=旧值+1=6 反例=0（INC $43,X 只推进低 7 位还是整字节，看转移分布）
