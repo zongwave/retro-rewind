@@ -1,0 +1,29 @@
+# P5b16 附录：状态转换 $A370 写入面采集器原始输出（复现用；正文见 p5b16_state_transition_writeface.md）
+
+## 复现命令
+  cd implementations/js/games/doubledragon_js/workshop
+  node tools/state_trans.js   --frames 6000 --win 3227-6000 --json /tmp/st.jsonl   # 采集＋量具自证，约 50 s
+  node tools/state_trans2.js  /tmp/st.jsonl                                        # 离带分析 [S1]-[S11]，秒级
+
+## 可复现性
+  两次独立采集的 jsonl 逐字节相同：md5(/tmp/st.jsonl)=md5(/tmp/st2.jsonl)=8f997f3b99fe6d75b1a824aab493adaa（768,832 B / 347 条窗口记录）
+  本文件与 p5b16_static.txt 各双跑，两次输出逐字节相同。
+
+## 采集器 stdout（[C1] 写入归属自证 ＋ [C2] 窗口闭合与上下文口径）
+# P5b16 采集器：状态转换 $A370 写入面　指纹副本=ph$a370 缺编译壳=[]　转换次数=347（帧窗 3227..5999）
+## [C1] 量具自证：写入瞬间的指令必须是写类指令（口径 v2＝上一次 onEnd 看到的 pc）
+  总线写总数=4942  其中硬件栈($0100-$01ff)=1500  发生在 NMI 服务期内=1230　非写类指令归属=9 例
+    反例 rts @ph$9dfc  [硬件栈]   3
+    反例 lda @ph$9f9c  [硬件栈]   3
+    反例 ldy @ph$9de5  [硬件栈]   3
+## [C2] 窗口闭合口径
+  闭合方式=ldx19×347　NMI 进入总数=5889  RTI 总数=8595  看门狗超时=0
+  单窗口跨度（onEnd 拍数）：min=26 中位=26 max=556
+  单窗口字段写条数：min=8 中位=8 max=49 合计=3442
+  窗口上下文两种判据：活栈帧落在 interrupts 属主＝0/347；inNmi 计数>0＝70/347；两判据一致＝277/347
+  活栈帧前三帧（top 6）：
+    130×  $8574:slot_offset_level_8542 < $8067:slot_scan_8058 < $fc4e:far_wrap_bank2_8000
+    113×  $8275:slot_timer_preset_825c < $8067:slot_scan_8058 < $fc4e:far_wrap_bank2_8000
+    64×  $9fc1:triple_jsr_9fbf < $8067:slot_scan_8058 < $fc4e:far_wrap_bank2_8000
+    40×  $8db9:state15_init_8d91 < $8067:slot_scan_8058 < $fc4e:far_wrap_bank2_8000
+  入参 X vs $19（环1 槽号）：X==$19 的窗口=347 / 347　$3B==$19 的窗口=0

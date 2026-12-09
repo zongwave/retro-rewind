@@ -1,0 +1,288 @@
+# P5b16 附录：状态转换写入面离带分析原始输出（复现用；正文见 p5b16_state_transition_writeface.md）
+# P5b16 离带分析　输入=/tmp/st.jsonl　窗口=347　总线写=4942（字段 3442／硬件栈 1500）　闭包指令数=46 闭包例程数=6
+## [S1] 字段面按写手指令形态归并（core＝在 $A370 静态调用闭包内）
+  dec $55,X  [slot_stream_countdown_9f98] n=  694 core=  694 nmi~= 140 窗口= 347 落点=$57×308 $58×306 $55×80 值=0,1,ff,2,3,4
+  sta $00c7,Y  [flag_mirror_clamp]   n=  694 core=  694 nmi~= 140 窗口= 347 落点=$c9×308 $ca×306 $c7×80 值=20,21,22,1a,1b,23
+  sta $29  [state_transition_a370]   n=  347 core=  347 nmi~=  70 窗口= 347 落点=$29×347 值=8c,7a,6a,bb
+  sta $2a  [state_transition_a370]   n=  347 core=  347 nmi~=  70 窗口= 347 落点=$2a×347 值=85,82,8e,8d
+  sta $2b  [state_transition_a370]   n=  347 core=  347 nmi~=  70 窗口= 347 落点=$2b×347 值=93,81,68,bf
+  sta $2c  [state_transition_a370]   n=  347 core=  347 nmi~=  70 窗口= 347 落点=$2c×347 值=85,82,8e,8d
+  inc $5c,X  [stream_tail_timer_9fb6] n=  252 core=  252 nmi~=  66 窗口= 126 落点=$5f×124 $5e×100 $5c×28 值=1,2,3,0,4,5
+  sta $c7,X  [stream_tail_timer_9fb6] n=  126 core=  126 nmi~=  33 窗口= 126 落点=$ca×62 $c9×50 $c7×14 值=1a,1b,1c,1d,20,21
+  sta $55,X  [stream_tail_timer_9fb6] n=  126 core=  126 nmi~=  33 窗口= 126 落点=$58×62 $57×50 $55×14 值=1,2,4,0,8,16
+  sta $1b  [ppu_stream_update]       n=   20 core=    0 nmi~=  20 窗口=   4 落点=$1b×20 值=78,4a,1c,ee,7,0
+  sta $19  [ppu_stream_update]       n=   16 core=    0 nmi~=  16 窗口=   4 落点=$19×16 值=e5,2,3,0
+  sta $1a  [ppu_stream_update]       n=   16 core=    0 nmi~=  16 窗口=   4 落点=$1a×16 值=c6,8,0
+  sta $1c  [ppu_stream_update]       n=   16 core=    0 nmi~=  16 窗口=   4 落点=$1c×16 值=2e,0
+  sta $e9  [ppu_stream_update]       n=   12 core=    0 nmi~=  12 窗口=   4 落点=$e9×12 值=88
+  sta $19  [mirror_sort_oam_y]       n=   12 core=    0 nmi~=  12 窗口=   4 落点=$19×12 值=40,58,2,35,6c,3
+  sta $5c,X  [slot_stream_countdown_9f98] n=   10 core=   10 nmi~=   3 窗口=  10 落点=$5f×6 $5e×4 值=0
+  stx $05bb  [ppu_stream_update]     n=    8 core=    0 nmi~=   8 窗口=   4 落点=$5bb×8 值=ec,10,f0,14,60,84
+  inc $f1  [nmi_handler]             n=    8 core=    0 nmi~=   8 窗口=   4 落点=$f1×8 值=0,1
+  sta $00eb  [far_rts_bridge]        n=    8 core=    0 nmi~=   8 窗口=   4 落点=$eb×8 值=87,86
+  sta $1a  [mirror_sort_oam_y]       n=    8 core=    0 nmi~=   8 窗口=   4 落点=$1a×8 值=8,40,35,0,45
+  sta $f0  [frame_mode_tail]         n=    4 core=    0 nmi~=   4 窗口=   4 落点=$f0×4 值=80
+  sta $e9  [scroll_commit_d96d]      n=    4 core=    0 nmi~=   4 窗口=   4 落点=$e9×4 值=8a
+  sta $f0  [nmi_handler]             n=    4 core=    0 nmi~=   4 窗口=   4 落点=$f0×4 值=0
+  sta $eb  [nmi_handler]             n=    4 core=    0 nmi~=   4 窗口=   4 落点=$eb×4 值=86
+  sty $19  [oam_swap_update_d0a0]    n=    4 core=    0 nmi~=   4 窗口=   4 落点=$19×4 值=0
+  sta $1a  [oam_swap_update_d0a0]    n=    4 core=    0 nmi~=   4 窗口=   4 落点=$1a×4 值=ff
+  sta $43,X  [stream_strip_high_9fb1] n=    4 core=    4 nmi~=   1 窗口=   4 落点=$43×4 值=0
+## [S2] 落点身份：每条写手指令的 落点-基址 是否等于写入瞬间的索引寄存器（core 写手）
+  寻址判定违例=0（非 0 ⇒ 本表的数组身份不可信）
+  dec $55,X             per-slot(base+X)         n=  694 命中=  694 索引值集合={0,2,3} 值分布=0×240 1×160 ff×130 2×58 3×17 4×13 7×8  属主=slot_stream_countdown_9f98
+  sta $c7,Y             per-slot(base+Y)         n=  694 命中=  694 索引值集合={0,2,3} 值分布=20×54 21×54 22×54 1a×46 1b×38 23×38 16×37  属主=flag_mirror_clamp
+  sta $29               标量(零页/绝对，无索引)            n=  347 命中=  347 索引值集合={0} 值分布=8c×130 7a×113 6a×64 bb×40  属主=state_transition_a370
+  sta $2a               标量(零页/绝对，无索引)            n=  347 命中=  347 索引值集合={0} 值分布=85×130 82×113 8e×64 8d×40  属主=state_transition_a370
+  sta $2b               标量(零页/绝对，无索引)            n=  347 命中=  347 索引值集合={0} 值分布=93×130 81×113 68×64 bf×40  属主=state_transition_a370
+  sta $2c               标量(零页/绝对，无索引)            n=  347 命中=  347 索引值集合={0} 值分布=85×130 82×113 8e×64 8d×40  属主=state_transition_a370
+  inc $5c,X             per-slot(base+X)         n=  252 命中=  252 索引值集合={0,2,3} 值分布=1×62 2×53 3×42 0×33 4×30 5×22 6×10  属主=stream_tail_timer_9fb6
+  sta $c7,X             per-slot(base+X)         n=  126 命中=  126 索引值集合={0,2,3} 值分布=1a×15 1b×11 1c×11 1d×9 20×9 21×9 22×9  属主=stream_tail_timer_9fb6
+  sta $55,X             per-slot(base+X)         n=  126 命中=  126 索引值集合={0,2,3} 值分布=1×63 2×46 4×5 0×4 8×4 16×4  属主=stream_tail_timer_9fb6
+  sta $5c,X             per-slot(base+X)         n=   10 命中=   10 索引值集合={2,3} 值分布=0×10  属主=slot_stream_countdown_9f98
+  sta $43,X             per-slot(base+X)         n=    4 命中=    4 索引值集合={0} 值分布=0×4  属主=stream_strip_high_9fb1
+## [S2b] 索引一致性：写手指令的 落点-基址 与 环1 槽号 $19 / 窗口入参 X 是否同值
+  $55 <- dec,X               n=  694  落点-基址==窗口X: 694/694   落点-基址==$19: 694/694   写入瞬间索引寄存器==$19: 694/694
+  $c7 <- sta,Y               n=  694  落点-基址==窗口X: 694/694   落点-基址==$19: 694/694   写入瞬间索引寄存器==$19: 694/694
+  $5c <- inc,X               n=  252  落点-基址==窗口X: 252/252   落点-基址==$19: 252/252   写入瞬间索引寄存器==$19: 252/252
+  $c7 <- sta,X               n=  126  落点-基址==窗口X: 126/126   落点-基址==$19: 126/126   写入瞬间索引寄存器==$19: 126/126
+  $55 <- sta,X               n=  126  落点-基址==窗口X: 126/126   落点-基址==$19: 126/126   写入瞬间索引寄存器==$19: 126/126
+  $5c <- sta,X               n=   10  落点-基址==窗口X: 10/10   落点-基址==$19: 10/10   写入瞬间索引寄存器==$19: 10/10
+  $43 <- sta,X               n=    4  落点-基址==窗口X: 4/4   落点-基址==$19: 4/4   写入瞬间索引寄存器==$19: 4/4
+## [S3] 状态号→写入签名（core 写手；数组按基址归并，标量单列）
+  合计：窗口=347　流推进(sta $55,X 装载)=126/347　$C7 clamp($00c7,Y，$9DE5)=347/347　流尾 $C7,X 装载(与流推进同步)=126/347
+  st=$0     窗口=113　其中推进了参数流的(写进 $55,X)=58
+      $55,X      写=  284 值=0×113 1×113 ff×58
+      $c7,Y      写=  226 值=1a×46 1b×38 1c×36 1d×30 1e×24 1f×18 9a×10 9b×6
+      $5c,X      写=  121 值=1×26 2×22 0×20 3×20 4×16 5×12 6×5
+      $29        写=  113 值=7a×113
+      $2a        写=  113 值=82×113
+      $2b        写=  113 值=81×113
+      $2c        写=  113 值=82×113
+      $c7,X      写=   58 值=1a×15 1b×11 1c×11 1d×9 1e×7 1f×5
+  st=$15    窗口=40　其中推进了参数流的(写进 $55,X)=14
+      $55,X      写=   94 值=0×31 ff×18 1×18 4×10 3×9 2×8
+      $c7,Y      写=   80 值=16×37 15×16 2×14 96×7 95×4 82×2
+      $29        写=   40 值=bb×40
+      $2a        写=   40 值=8d×40
+      $2b        写=   40 值=bf×40
+      $2c        写=   40 值=8d×40
+      $5c,X      写=   28 值=1×10 2×9 0×5 3×4
+      $c7,X      写=   14 值=15×5 16×5 2×4
+      $43,X      写=    4 值=0×4
+  st=$3     窗口=130　其中推进了参数流的(写进 $55,X)=46
+      $55,X      写=  306 值=0×88 2×88 1×84 ff×46
+      $c7,Y      写=  260 值=20×54 21×54 22×54 23×38 24×30 0×30
+      $29        写=  130 值=8c×130
+      $2a        写=  130 值=85×130
+      $2b        写=  130 值=93×130
+      $2c        写=  130 值=85×130
+      $5c,X      写=   97 值=1×18 2×18 3×18 0×14 4×14 5×10 6×5
+      $c7,X      写=   46 值=20×9 21×9 22×9 23×9 24×5 0×5
+  st=$19    窗口=64　其中推进了参数流的(写进 $55,X)=8
+      $55,X      写=  136 值=0×12 ff×8 8×8 7×8 6×8 5×8 4×8 3×8
+      $c7,Y      写=  128 值=5×36 85×36 25×28 a5×28
+      $29        写=   64 值=6a×64
+      $2a        写=   64 值=8e×64
+      $2b        写=   64 值=68×64
+      $2c        写=   64 值=8e×64
+      $5c,X      写=   16 值=1×8 0×4 2×4
+      $c7,X      写=    8 值=5×4 25×4
+## [S4] 参数流指针核对（idiom 口径：$29:$2A＝流程序基址，$2B:$2C＝计时表）：$29:$2A / $2B:$2C 是否 == 表 $A390 的第 4·st 项
+  命中=347 反例/缺写=0
+    $3 → $858c / $8593            130 次
+    $0 → $827a / $8281            113 次
+    $19 → $8e6a / $8e68           64 次
+    $15 → $8dbb / $8dbf           40 次
+  表 $A390 体（0x68 字节，4 字节/状态号；lo,hi=流指针 参数1 参数2）
+  （idiom/statesvc.js 已登记 TBL-$A390 为 64 项 4 字节；本批动态只用到 4 项）
+    st=$0     7a 82 81 82   指针=$827a  参数=$81,$82
+    st=$1     84 84 89 84   指针=$8484  参数=$89,$84
+    st=$2     84 84 3e 85   指针=$8484  参数=$3e,$85
+    st=$3     8c 85 93 85   指针=$858c  参数=$93,$85
+    st=$4     bb 85 bf 85   指针=$85bb  参数=$bf,$85
+    st=$5     18 86 1c 86   指针=$8618  参数=$1c,$86
+    st=$6     f6 88 fc 88   指针=$88f6  参数=$fc,$88
+    st=$7     f9 88 fc 88   指针=$88f9  参数=$fc,$88
+    st=$8     2c 8a 3f 8a   指针=$8a2c  参数=$3f,$8a
+    st=$9     0c 8b 0e 8b   指针=$8b0c  参数=$e,$8b
+    st=$a     17 8b 1f 8b   指针=$8b17  参数=$1f,$8b
+    st=$b     78 8b 81 8b   指针=$8b78  参数=$81,$8b
+    st=$c     c2 8b d1 8b   指针=$8bc2  参数=$d1,$8b
+    st=$d     36 8c 40 8c   指针=$8c36  参数=$40,$8c
+    st=$e     75 8c 7e 8c   指针=$8c75  参数=$7e,$8c
+    st=$f     e3 8c d7 8c   指针=$8ce3  参数=$d7,$8c
+    st=$10    e7 8c d7 8c   指针=$8ce7  参数=$d7,$8c
+    st=$11    07 8d 0b 8d   指针=$8d07  参数=$b,$8d
+    st=$12    1f 8d 1b 8d   指针=$8d1f  参数=$1b,$8d
+    st=$13    7b 8d 77 8d   指针=$8d7b  参数=$77,$8d
+    st=$14    8d 8d 77 8d   指针=$8d8d  参数=$77,$8d
+    st=$15    bb 8d bf 8d   指针=$8dbb  参数=$bf,$8d
+    st=$16    e3 8d e9 8d   指针=$8de3  参数=$e9,$8d
+    st=$17    21 8e 2a 8e   指针=$8e21  参数=$2a,$8e
+    st=$18    45 8e 49 8e   指针=$8e45  参数=$49,$8e
+    st=$19    6a 8e 68 8e   指针=$8e6a  参数=$68,$8e
+    st=$1a    7f 8e 88 8e   指针=$8e7f  参数=$88,$8e
+    st=$1b    fe 8e 02 8f   指针=$8efe  参数=$2,$8f
+    st=$1c    68 8f 6f 8f   指针=$8f68  参数=$6f,$8f
+    st=$1d    6b 8f 6f 8f   指针=$8f6b  参数=$6f,$8f
+    st=$1e    c9 8f d0 8f   指针=$8fc9  参数=$d0,$8f
+    st=$1f    b7 90 be 90   指针=$90b7  参数=$be,$90
+    st=$20    15 91 1c 91   指针=$9115  参数=$1c,$91
+    st=$21    7d 91 80 91   指针=$917d  参数=$80,$91
+    st=$22    bf 91 c2 91   指针=$91bf  参数=$c2,$91
+    st=$23    ef 91 f5 91   指针=$91ef  参数=$f5,$91
+    st=$24    14 92 1a 92   指针=$9214  参数=$1a,$92
+    st=$25    40 92 44 92   指针=$9240  参数=$44,$92
+    st=$26    9d 92 a7 92   指针=$929d  参数=$a7,$92
+    st=$27    18 93 1d 93   指针=$9318  参数=$1d,$93
+    st=$28    a0 94 a4 94   指针=$94a0  参数=$a4,$94
+    st=$29    13 95 16 95   指针=$9513  参数=$16,$95
+    st=$2a    9c 95 9f 95   指针=$959c  参数=$9f,$95
+    st=$2b    10 96 14 96   指针=$9610  参数=$14,$96
+    st=$2c    ce 96 d4 96   指针=$96ce  参数=$d4,$96
+    st=$2d    0c 98 18 98   指针=$980c  参数=$18,$98
+    st=$2e    48 98 53 98   指针=$9848  参数=$53,$98
+    st=$2f    b7 90 bb 90   指针=$90b7  参数=$bb,$90
+    st=$30    96 99 ad 99   指针=$9996  参数=$ad,$99
+    st=$31    e2 99 e7 99   指针=$99e2  参数=$e7,$99
+    st=$32    25 9a 2b 9a   指针=$9a25  参数=$2b,$9a
+    st=$33    5c 9a 61 9a   指针=$9a5c  参数=$61,$9a
+    st=$34    58 9b 62 9b   指针=$9b58  参数=$62,$9b
+    st=$35    96 9b 99 9b   指针=$9b96  参数=$99,$9b
+    st=$36    ed 9b f0 9b   指针=$9bed  参数=$f0,$9b
+    st=$37    1b 9c 1e 9c   指针=$9c1b  参数=$1e,$9c
+    st=$38    6a 9c 75 9c   指针=$9c6a  参数=$75,$9c
+    st=$39    e3 9c e8 9c   指针=$9ce3  参数=$e8,$9c
+    st=$3a    08 9d 0b 9d   指针=$9d08  参数=$b,$9d
+    st=$3b    b7 98 bc 98   指针=$98b7  参数=$bc,$98
+    st=$3c    dc 98 e8 98   指针=$98dc  参数=$e8,$98
+    st=$3d    2e 99 31 99   指针=$992e  参数=$31,$99
+    st=$3e    2e 8b 30 8b   指针=$8b2e  参数=$30,$8b
+    st=$3f    96 9d 99 9d   指针=$9d96  参数=$99,$9d
+## [S5] 状态号本身有没有被写进某个字节（core 字段写，post==st）
+  值等于状态号的 core 字段写=172 例，占 core 字段写 3294 的 5.2%
+    $57 <- dec $55,X                  62
+    $58 <- dec $55,X                  51
+    $5f <- inc $5c,X                  20
+    $c7 <- sta $00c7,Y                16
+    $5e <- inc $5c,X                  13
+    $c7 <- sta $c7,X                  5
+    $5e <- sta $5c,X                  3
+    $5f <- sta $5c,X                  2
+  「命中窗口 / 该形态覆盖窗口」——状态真存在某个字节里，这个比值应当是 1：
+    $55,X <- dec $55,X                113 例      命中窗口= 113 / 覆盖窗口= 347 ＝ 0.33
+    $5c,X <- inc $5c,X                33 例       命中窗口=  33 / 覆盖窗口= 126 ＝ 0.26
+    $c7,Y <- sta $00c7,Y              16 例       命中窗口=  10 / 覆盖窗口= 347 ＝ 0.03
+    $c7,X <- sta $c7,X                5 例        命中窗口=   5 / 覆盖窗口= 126 ＝ 0.04
+    $5c,X <- sta $5c,X                5 例        命中窗口=   5 / 覆盖窗口=  10 ＝ 0.50
+  按窗口计：st!=0 的窗口里存在「写入值==本窗口状态号」的=28 / 234　⇒ 没有任何字节在每次换态时接收状态号
+  特别检验 $43,x：post==st 且 落点==$43+X 的写入=0 例
+  口径注：本带状态号只有 4 个取值（$0/$3/$15/$19），值相等很容易撞——判据用上面的比值，不用值相等。
+## [S6] P5b15 归属的反证检验＋选择子低 7 位变化明细
+  （core 写手 / 闭包外噪声 分列）
+  字段面出现次数  $6C core=0/噪声 0　$6A core=0/噪声 0　$43 core=4/噪声 0　$19 core=0/噪声 32（环1 槽号，core 必须为 0）　$3B core=0/噪声 0　$0316 core=0  $030F core=0
+  选择子低 7 位在窗口内变化=4 / 347（不变=343）
+    f3259 lap132 st=$15 X=0 179→0 写手=sta $43,X@ph$9fb3[stream_strip_high_9fb1]
+    f3427 lap216 st=$15 X=0 179→0 写手=sta $43,X@ph$9fb3[stream_strip_high_9fb1]
+    f3476 lap240 st=$15 X=0 179→0 写手=sta $43,X@ph$9fb3[stream_strip_high_9fb1]
+    f3668 lap336 st=$15 X=0 179→0 写手=sta $43,X@ph$9fb3[stream_strip_high_9fb1]
+## [S7] 请求方（栈上返回址）× 状态号
+  $3  ra=$8574[slot_offset_level_8542]  ra2=$8067[slot_scan_8058]                       130
+  $0  ra=$8275[slot_timer_preset_825c]  ra2=$8067[slot_scan_8058]                       113
+  $19  ra=$9fc1[triple_jsr_9fbf]  ra2=$8067[slot_scan_8058]                             64
+  $15  ra=$8db9[state15_init_8d91]  ra2=$8067[slot_scan_8058]                           40
+  窗口内的 JSR 调用（按硬件栈写还原，给控制流复核）：
+    jsr $9f98 → $9f98  [state_transition_a370]                  694
+    jsr $9de5 → $9de5  [state_transition_a370]                  694
+    jsr $fe62 → $fe62  [far_state_handler]                      8
+    jsr $c670 → $c670  [frame_mode_tail]                        8
+    jsr $d96d → $d96d  [nmi_handler]                            8
+    jsr $ff2d → $ff2d  [nmi_handler]                            8
+    jsr $d0a0 → $d0a0  [nmi_handler]                            8
+## [S8] 噪声分层：写手是否在 $A370 调用闭包内 × 属主域 × inNmi 计数（旁证）
+  字段写 × 闭包 × 属主域：core=1 属主域=entities×1906 core=1 属主域=statesvc×1388 core=0 属主域=ppu×88 core=0 属主域=interrupts×28 core=0 属主域=sprites×20 core=0 属主域=banking×8 core=0 属主域=camera×4
+  闭包外写手的属主（＝NMI/PPU 抢占噪声；全是 ppu/interrupts/sprites/camera 域 ⇒ 闭包判据自洽）：ppu ppu_stream_update×88 sprites mirror_sort_oam_y×20 interrupts nmi_handler×16 banking far_rts_bridge×8 interrupts oam_swap_update_d0a0×8 interrupts frame_mode_tail×4 camera scroll_commit_d96d×4
+  闭包内却属 NMI/PPU 域的写=0（应为 0，非 0 说明闭包过宽）
+  上下文判据对账：活栈帧落在 interrupts 属主的窗口=0/347；inNmi 计数>0 的窗口=70/347；两者一致=277/347
+  ⇒ 上下文以**活栈帧**为准（结构判据）；inNmi 计数只作旁证，它靠「SP+3 ＝ RTI」配对，2000 帧探针里 NMI 进入 1907 次 / RTI 只认出 1852 次，漏配会把计数卡在正数上（见 §2 勘误）。
+## [S9] 窗口闭合口径自检
+  闭合方式=ldx19×347
+  $A370 尾两条指令（SP 兜底早关一条会不会丢写）：
+    ph$a387  jsr $9f98
+    ph$a38a  jsr $9de5
+    ph$a38d  ldx $19
+    ph$a38f  rts $827a
+  字段面里非写类指令归属的写=0 例（应为中断在指令边界抢入时压栈的那几条）
+## [S11] 游标 $5C,X 与倒计时 $55,X 的推进形态
+  $5C,X 写入前后值（前 12）：0→0 (inc)×33 0→1 (inc)×33 1→1 (inc)×29 1→2 (inc)×29 2→2 (inc)×24 2→3 (inc)×24 3→3 (inc)×18 3→4 (inc)×18 4→4 (inc)×12 4→5 (inc)×12 5→5 (inc)×10 5→6 (inc)×10
+  $55,X 装载写入前后值（dec 之外，前 10）：255→1 (sta)×63 255→2 (sta)×46 255→4 (sta)×5 255→0 (sta)×4 255→8 (sta)×4 255→22 (sta)×4
+  $55,X 的 DEC：总线写=694（每次执行两条）　其中「由非负翻成负」(post 置 bit7 且 pre 未置)=130
+## [S10] 静态普查：调用 $A370 / $9FBF 的站点与状态号（全 PRG 平面，不依赖本带）
+  站点总数=61（含同名异体多副本）　状态号分布=A 来源非立即数×3 $0×1 $1×1 $2×1 $3×1 $4×1 $5×1 $8×1 $9×1 $a×1 $3e×1 $b×1 $c×1 $d×1 $e×1 $11×1 $12×1 $13×1 $14×1 $15×1
+  带内出现的状态号=$3×130 $0×113 $19×64 $15×40　⇒ 静态可见但带内未出现的状态号是幸存者偏差项
+  多起点对齐不一致（A 来源不可判）的站点=1
+  站点明细（ph／log／kind／A 来源／属主）：
+    ph$8273    jsr $a370   log=$8273    lda #$0               slot_timer_preset_825c
+    ph$8481    jmp $9fbf   log=$8481    lda #$1               anim_hop_8445
+    ph$84c9    jsr $9fbf   log=$84c9    lda #$2               anim_tag_848d
+    ph$8572    jsr $a370   log=$8572    lda #$3               slot_offset_level_8542
+    ph$85b4    jsr $a370   log=$85b4    lda #$4               anim_relay2_85a0
+    ph$8607    jsr $a370   log=$8607    lda #$5               anim_relay5_85f9
+    ph$88e4    jsr $a370   log=$88e4    tya $7020             pose7_bfstate_889d
+    ph$8a15    jsr $a370   log=$8a15    lda #$8               state8_watch39_8a06
+    ph$8af6    jsr $a370   log=$8af6    lda #$9               slot_service_main_8a5d
+    ph$8b11    jsr $a370   log=$8b11    lda #$a               slot_service_main_8a5d
+    ph$8b28    jsr $a370   log=$8b28    lda #$3e              slot_service_main_8a5d
+    ph$8b53    jsr $a370   log=$8b53    lda #$b               slot_anim_watch_8b31
+    ph$8bbe    jsr $a370   log=$8bbe    lda #$c               slot_snd_statec_8b89
+    ph$8c12    jsr $a370   log=$8c12    lda #$d               slot_snd_statee_8bfe
+    ph$8c71    jsr $a370   log=$8c71    lda #$e               slot_snd_statee2_8c63
+    ph$8d03    jsr $a370   log=$8d03    lda #$11              state11_relay_8cfa
+    ph$8d17    jsr $a370   log=$8d17    lda #$12              state12_relay_8d0e
+    ph$8d63    jsr $a370   log=$8d63    lda #$13              state13_flip_8d49
+    ph$8d89    jsr $a370   log=$8d89    lda #$14              state14_gate_8d80
+    ph$8db7    jsr $a370   log=$8db7    lda #$15              state15_init_8d91
+    ph$8dcb    jsr $a370   log=$8dcb    lda #$16              state16_relay_flip_8dc2
+    ph$8e1d    jsr $a370   log=$8e1d    lda #$17              state17_relay_8e14
+    ph$8e3b    jsr $a370   log=$8e3b    lda #$18            【对齐分歧 1】state18_gate_8e32
+    ph$8e65    jmp $9fbf   log=$8e65    lda #$19              knockback_state19_8e4c
+    ph$8e7b    jsr $a370   log=$8e7b    lda #$1a              state1a_relay_snd_8e6d
+    ph$8ee1    jsr $a370   log=$8ee1    lda #$1b              state1b_relay_flip_8ed8
+    ph$8f64    jsr $a370   log=$8f64    tya $7020             state1c1d_sel_8f51
+    ph$8f80    jsr $a370   log=$8f80    lda #$1e              state1e_pairlink_8f72
+    ph$90b3    jsr $a370   log=$90b3    lda #$1f              state1f_relay_90aa
+    ph$9102    jsr $a370   log=$9102    lda #$20              state4c_crawl_90c1
+    ph$9179    jsr $a370   log=$9179    lda #$21              state21_relay_9170
+    ph$918b    jsr $a370   log=$918b    lda #$22              state22_shift14_9182
+    ph$91e2    jsr $9fbf   log=$91e2    lda #$23              state23_callpair_91c4
+    ph$9211    jmp $9fbf   log=$9211    lda #$24              state24_tailjmp_91fa
+    ph$922d    jsr $a370   log=$922d    lda #$25              state25_init_921f
+    ph$9299    jsr $a370   log=$9299    lda #$26              state26_walk16_925b
+    ph$9314    jsr $a370   log=$9314    lda #$27              partner_reset_92c4
+    ph$9440    jsr $a370   log=$9440    lda #$28              state50_handoff_9423
+    ph$94c4    jsr $a370   log=$94c4    lda #$29              state51_handoff_94a7
+    ph$953e    jsr $a370   log=$953e    lda #$2a              state52_release_9518
+    ph$95d0    jsr $a370   log=$95d0    lda #$2b              state53_flag_setter_95a1
+    ph$9662    jsr $a370   log=$9662    lda #$2c              state55_release_9659
+    ph$9808    jsr $a370   log=$9808    lda #$2d              state59_relay_97fb
+    ph$9832    jsr $a370   log=$9832    lda #$2e              state5a_relay_9823
+    ph$9881    jsr $a370   log=$9881    lda #$2f              state5c_relay_9878
+    ph$98b4    jmp $9fbf   log=$98b4    lda #$3b              state5d_arm_9896
+    ph$98c9    jsr $a370   log=$98c9    lda #$3c              state5e_relay_98c0
+    ph$98fc    jsr $a370   log=$98fc    lda #$3d              state5f_partner_98f3
+    ph$9979    jsr $a370   log=$9979    lda #$30              state66_relay_9970
+    ph$99d0    jsr $a370   log=$99d0    lda #$31              state67_relay_99c3
+    ph$9a1e    jsr $a370   log=$9a1e    lda #$32              state69_arm_9a02
+    ph$9a59    jmp $9fbf   log=$9a59    lda #$33              state70_snd_9a31
+    ph$9b48    jsr $a370   log=$9b48    lda #$34              state75_relay_9b2f
+    ph$9b82    jsr $a370   log=$9b82    lda #$35              state76_relay_9b6b
+    ph$9bea    jmp $9fbf   log=$9bea    lda #$36              state77_init_9b9b
+    ph$9c14    jsr $a370   log=$9c14    lda #$37              state78_arm_9bf2
+    ph$9c57    jsr $a370   log=$9c57    lda #$38              state79_pos_9c20
+    ph$9cae    jsr $a370   log=$9cae    lda #$39              state7a_relay_9c7f
+    ph$9cfa    jsr $a370   log=$9cfa    lda #$3a              state7b_relay_9cec
+    ph$9d93    jmp $9fbf   log=$9d93    lda #$3f              state7e_pursuit_9d46
+    ph$9fbf    jsr $a370   log=$9fbf    ?                     triple_jsr_9fbf
+  已证例程名里的「stateNN」与站点实际状态号对不上的=26/47　⇒ 例程名里的 stateNN 不是状态号，别拿名字当参数读
+  带内实际命中的入口副本（来自采集窗口 ph 分布）：ph$a370×347
