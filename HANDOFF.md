@@ -2693,3 +2693,20 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   #[ignore]。workspace 全门禁绿(clippy 0err/test 25ok/fmt)。
 - 后续批序：input 锁存→player 静止规则(slot_motion_tick at rest 先跑通
   model_vs_trace)→相机(camera_accum_scroll)→碰撞对族。Sabotage 侧 P5 待其语义层收口。
+## 2026-12-09 P3b：Pages 产物路径修复批（线上 WASM demo 404 结案）
+- **实锤回归**：P3 把 workspace 搬到 implementations/rust 后，pages.yml "Build Rust/WASM demo"
+  步骤仍写 `../_site`（working-directory 下 = `implementations/_site`），而
+  upload-pages-artifact 的 path 是仓库根相对 `_site` ⇒ wasm 产物落在仓库外从未上传。
+  判据=curl 线上 `/rust/web/` 与 `/rust/web/pkg/sabotage_wasm_bg.wasm` 均 404，
+  而 CI 全绿（步骤内 test -f 也相对 ../_site，自证自欺）。根 README/rust README 宣传的
+  在线 demo 链接自 P3 起是死链。
+- **修复**：SITE="$GITHUB_WORKSPACE/_site" 锚定（禁 .. 穿越，本机 .. 解析本就反常）；
+  rust-cache workspaces: rust→implementations/rust；组装步末尾加**跨步断言**
+  `test -f _site/rust/web/pkg/sabotage_wasm_bg.wasm`（下一步验上一步产物，防再次静默丢件）。
+- **旧短链兜底**：组装步为 `/doubledragon_js/`、`/sabotage_js/` 生成 meta-refresh 跳转桩
+  （P2 迁移前 README/外部分享 URL 形状，防止已分发链接腐烂）。
+- **本地端到端复现验证**：直接从 pages.yml 用 yaml 解析抽出两步 run 体原样跑
+  （GITHUB_WORKSPACE=$PWD）→ wasm 步出 `_site/rust/web/pkg/`、组装步 29M 全绿含新断言与
+  音频内联；`http.server --directory _site` 六条路径全 200（/ /rust/web/ +pkg wasm
+  /doubledragon_js/ /implementations/js/games/doubledragon_js/ /sabotage_js/）。
+  .gitignore 加 `_site/`。线上复验=CI 绿后 curl（见后续批注）。

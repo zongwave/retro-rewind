@@ -28,7 +28,7 @@ jobs:
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: rust
+          workspaces: implementations/rust
 
       - name: Install wasm-bindgen-cli
         run: cargo install wasm-bindgen-cli --version 0.2.130
@@ -37,13 +37,17 @@ jobs:
         working-directory: implementations/rust
         run: |
           set -euo pipefail
+          # _site 固定在仓库根（upload-pages-artifact 的 path 是仓库根相对路径）。
+          # 曾因本步骤写了 ../_site（= implementations/_site）而把 wasm 产物落在
+          # 仓库外，Pages 上 /rust/web/ 静默 404。用 GITHUB_WORKSPACE 锚定，勿用 .. 穿越。
+          SITE="$GITHUB_WORKSPACE/_site"
           cargo build --release --target wasm32-unknown-unknown -p sabotage-wasm
-          mkdir -p ../_site/rust/web
-          cp web/index.html web/main.js ../_site/rust/web/
+          mkdir -p "$SITE/rust/web"
+          cp web/index.html web/main.js "$SITE/rust/web/"
           wasm-bindgen target/wasm32-unknown-unknown/release/sabotage_wasm.wasm \
-            --target web --out-dir ../_site/rust/web/pkg
-          test -f ../_site/rust/web/pkg/sabotage_wasm.js
-          test -f ../_site/rust/web/pkg/sabotage_wasm_bg.wasm
+            --target web --out-dir "$SITE/rust/web/pkg"
+          test -f "$SITE/rust/web/pkg/sabotage_wasm.js"
+          test -f "$SITE/rust/web/pkg/sabotage_wasm_bg.wasm"
 
       - name: Assemble static site
         run: |
@@ -84,6 +88,13 @@ jobs:
           open(p,'w',encoding='utf-8').write(s)
           print('audio inlined:',len(code),'bytes')
           PYINL
+          # 旧短链兜底跳转（P2 搬迁前 README/外部分享用的 URL 形状）
+          for slug in doubledragon_js sabotage_js; do
+            mkdir -p "_site/$slug"
+            printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=../implementations/js/games/%s/"><link rel="canonical" href="../implementations/js/games/%s/">页面已迁到 <a href="../implementations/js/games/%s/">implementations/js/games/%s/</a>。<br>\n' "$slug" "$slug" "$slug" "$slug" > "_site/$slug/index.html"
+          done
+          # 防再犯：wasm demo 必须在产物里（曾因路径穿越写到仓库外而静默 404）
+          test -f _site/rust/web/pkg/sabotage_wasm_bg.wasm || { echo "MISSING _site/rust/web/pkg"; exit 1; }
           touch _site/.nojekyll
           du -sh _site
 
