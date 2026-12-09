@@ -1,0 +1,50 @@
+# P5b27 jsonl 不入库，只记 sha256（采集器 tools/farreach.js；node v22.23.2）
+
+## 基线（各跑两遍，逐字节相同）
+2d3f89091c2552f09660a87e0e4ef36a48aad3a3bea6f52eba5d9ba72ee26f70  r_play1.jsonl
+2d3f89091c2552f09660a87e0e4ef36a48aad3a3bea6f52eba5d9ba72ee26f70  r_play1_r2.jsonl
+46316b096ce209e3fcabfac76143903571ac67193001420aff1420d9f3383540  r_advl3.jsonl
+46316b096ce209e3fcabfac76143903571ac67193001420aff1420d9f3383540  r_advl3_r2.jsonl
+
+## 行数与帧窗
+r_play1.jsonl          53043
+r_advl3.jsonl          67579
+p_sham_and.jsonl       53043
+p_sham_or.jsonl        53043
+p_iv36s.jsonl          51272
+p_iv3cs.jsonl          52754
+p_iv43s.jsonl          53044
+p_iv43t.jsonl          53044
+a_iv36s.jsonl          71950
+p_iv36.jsonl           51270
+smoke.jsonl            3094
+
+## 干预采集
+2d3f89091c2552f09660a87e0e4ef36a48aad3a3bea6f52eba5d9ba72ee26f70  p_sham_and.jsonl
+2d3f89091c2552f09660a87e0e4ef36a48aad3a3bea6f52eba5d9ba72ee26f70  p_sham_or.jsonl
+b4fa9989bbbcce9c92389f5fc7db35b4bb7602bfa7cb24fa174863442f1ddb56  p_iv36s.jsonl
+da958c1708f853db511ff303e921d922031c1eef1f42637fed9e57631d1359ec  p_iv3cs.jsonl
+71a05484e2532bc452b108bbd0ed4cd0ab9dbf73fcd39eda9aa84914fcb5faf1  p_iv43s.jsonl
+4f739644452e5868f4521db72c7a53d56543a306e392920cd1844f51961e337d  p_iv43t.jsonl
+ccc18cfdf72107618481c46a3e16222b6faa5529595f97da5f51ae265d097930  a_iv36s.jsonl
+8c2ec7eee464b94e6b35d0dc107b2637742a9cc6a49f20b52384a973fe264eb0  p_iv36.jsonl
+
+## 交叉对拍的对方量具（P5b26 的 jsonl，同样不入库）
+37a22bd79975a1882aac816e26fdb4375430b7d9e58a0dc3353df9fd9794940d  /tmp/p5b26/f_play1.jsonl
+0b2e572f3d12ef5752a3d2bcb6b234b923173896481b3922bba6b677ce51f185  /tmp/p5b26/f_advl3.jsonl
+
+## 入库附录自身（不含本文件；sha 在文件定稿后计算）
+06698b7c5f2ce774fc9508fd893a70b4225483176e7f50bd5df89230fcd05e2d  p5b27_advl3.txt
+32642a4614f56fb027068f2a95adac01f16e4900588a233910e2327938eadccd  p5b27_collect_logs.txt
+4734dda78eb50f3dffa73821b24be975acbe58ba5d5b8dfcdf4a12a9914c07ef  p5b27_l3_advl3_iv36.txt
+072bc5d6b530f8c3336f08e2f8e4fd9120f1c9b52be32ad1331c3ced23da866e  p5b27_l3_play1_iv36.txt
+355ebdf29526774f9ef463551826b48cb9f26b7a7c5ba57216764a70b54aa609  p5b27_l3_play1_iv36_allX.txt
+de52985c2e6e5ab61b0185d27156965b727a93473ccedc8947a86a4398e0d6d8  p5b27_l3_play1_iv3c.txt
+3b59d81df5ee7739ee4b84707e735e40057f05d6d2e27a506e62b5324c8f6057  p5b27_l3_play1_iv43.txt
+6657ff3046dd4d1a1066df556b77dcf8233b73b826035a8f669df99d3cc7d175  p5b27_l3_play1_iv43t.txt
+44a673ae779aaf99dcebd309169896f76dfcb30fdcee6c8fa68c4186884153db  p5b27_l3_play1_sham_and.txt
+5c1c95f15326940297224ba9f5c69524947a0dd601efffc1dc97d12e9bb3aac4  p5b27_l3_play1_sham_or.txt
+280b507daba427508fa49f21373ad83e2183f9c66e762b9cb0d34435f080e51a  p5b27_play1.txt
+a612b7a928f1dc9daba2c0c692a5404abdc8516a1d866ff8434caa8e018856c9  p5b27_static.txt
+a2031f8bf59579669a4c9da1ae681dab0d6f48445d9a2199b18b5e5ad82ac8c5  p5b27_xcheck_advl3.txt
+966bdd421103b8d527d6f668021b6d04a058a4c53841680c2c2130db1d54bf68  p5b27_xcheck_play1.txt

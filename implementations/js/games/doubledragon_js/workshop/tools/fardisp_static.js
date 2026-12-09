@@ -145,6 +145,38 @@ const T5=[]; for(const nm of CHAIN){ const r=SS.routineByName.get(nm); if(!r){T5
     callers:dedupeCallers(callers),sites:sp,fall}); }
 function dedupeCallers(list){ const seen=new Set(), out=[];
   for(const c of list){ const k=c.ph+"|"+c.kind; if(seen.has(k)) continue; seen.add(k); out.push(c); } return out; }
+/* ── [T9] 跳表数据（提到模块层：动态层 farreach.js 要拿它逐项核对派发落点）── */
+let T9LEN=0; while(T9LEN<0x80){ const a=0x180a4+2*T9LEN, lo=P[a], hi=P[a+1], t=lo|(hi<<8);
+  if(t<0x8000||t>0x9fff) break; const ph=0x18000+(t-0x8000); if(!SS.routineAt(ph)||!P[ph]) break; T9LEN++; }
+const T9ITEMS=[], T9ROWS=[], T9TG={}, T9TGT=new Map();
+for(let k=0;k<T9LEN;k++){ const a=0x180a4+2*k, t=P[a]|(P[a+1]<<8), ph=0x18000+(t-0x8000);
+  const r=SS.routineAt(ph), ent=r.entry===ph, d=SS.dec(ph); T9TG[r.name]=(T9TG[r.name]||0)+1;
+  T9ITEMS.push({k,log:hex4(t),ph,entry:ent,routine:r.name,off:ent?0:ph-r.entry,first:d.text,
+    span:r.spans.map((xx)=>hex5(xx[0])+"-"+hex5(xx[1])).join("/")});
+  if(!T9TGT.has(ph)) T9TGT.set(ph,[]); T9TGT.get(ph).push(k);
+  T9ROWS.push("k"+String(k).padStart(2)+"（idx="+k+"）→ log$"+t.toString(16)+" "+hex5(ph)+(ent?"":"（体内落点，距入口 +"+(ph-r.entry)+"）")+" @"+r.name); }
+/* ── [T10] 族 C 到达条件的静态面（P5b27）── */
+const RING9={entry:0x18020,lap1:0x18026,gate1:0x18028,fc83a:0x1802a,dec36:0x1802d,gate36:0x1802f,
+  leg61:0x18031,tramp:0x18037,js8739:0x1803a,js82f5:0x1803d,lap2:0x18051,gate2:0x18053,fc83b:0x18055,
+  r61:0x18061,sta43:0x1807e,rts61:0x18080,trampIn:0x18081,lda43:0x18084,bpl43:0x18086,and7f:0x18088,
+  cmp7f:0x1808a,beq7f:0x1808c,asl:0x1808e,tbl:0x18090,tbl2:0x18095,jmpi:0x180a0,rtsTramp:0x180a3,fc83:0x1FC83};
+const BRANCH=new Set(["bpl","bmi","beq","bne","bcc","bcs","bvs","bvc","jsr","jmp"]);
+const T10BR=[]; { let pp=0x18020; while(pp<0x180a4){ const d=SS.dec(pp); if(!(d.len>0)) break;
+  if(BRANCH.has(d.mn)){ let tgtPh=null;
+    const mt=/ph\$([0-9a-f]{1,5})/.exec(d.text||"");   /* 反汇编文本里的分支目标已是 phys */
+    if(mt) tgtPh=parseInt(mt[1],16);
+    else if(typeof d.rel==="number"){ tgtPh=pp+d.len+d.rel; }
+    else if(typeof d.abs==="number"&&d.abs>=0x8000&&d.abs<=0x9fff){ tgtPh=0x18000+(d.abs-0x8000); }
+    T10BR.push({ph:hex5(pp),mn:d.mn,txt:d.text,tgtPh:tgtPh===null?null:hex5(tgtPh),
+      tgtLog:tgtPh===null?null:hex4(0x8000+(tgtPh&0x1fff)),tgtOwn:tgtPh===null?null:ownName(tgtPh)}); }
+  pp+=d.len; } }
+const T10CALL=[]; for(const lt of [0x8020,0x8061,0x8081,0x86DF,0x8739,0x82F5,0xFC83]){
+  const sites=absSites(lt).map((st)=>{ const rp=resolveSameWindow(st.ph,lt); const hh=homeOf(lt);
+    const cls=rp!==null?("同窗→"+hex5(rp)+"@"+ownName(rp)):(hh!==null?("固定区唯一落点→"+hex5(hh)+"@"+ownName(hh)):"跨窗→运行时映射定");
+    return {ph:hex5(st.ph),log:hex4(logOf(st.ph)),mn:st.mn,win:"$"+winOf(st.ph).toString(16),cls,own:ownName(st.ph)}; });
+  T10CALL.push({tgt:hex4(lt),tgtPh:hex5(0x18000+(lt-0x8000)),tgtOwn:ownName(0x18000+(lt-0x8000)),n:sites.length,sites}); }
+const T10W36=census(0x0036,8).filter((x)=>x.kind==="W");
+const T10W3C=census(0x003c,8).filter((x)=>x.kind==="W");
 /* 打印与取证事实分离：本模块既是报告生成器，也是动态层（fardisp.js）的静态事实来源。
  * 不包一层就会在 require() 时把整份报告喷到 stdout（污染采集器日志），且拿不到任何导出。 */
 function report(){
@@ -199,19 +231,27 @@ console.log("\n## [T9] bank6 的 log$8020 槽环＋log$8081 远向量跳板（�
   console.log("  环 2＝log$804f..log$805e：$3b=4,5,6 三圈，门＝$3C,X bit7 置位，只做 jsr $FC83 不做派发；槽 2、3 两个环都不碰（那是 bank4 的 main_slot_scan_a1d3）");
   console.log("  跳板 log$8081：先 jsr $86DF，再 lda $43,X；bit7=0 直接 rts ⇒ **只有 $43,X 为负才派发**；and #$7f 后为 0 或 #$7f 也 rts；asl a（×2）→ 表 log$80A4；压 #$80/#$A2 造假返回址 $A280 后 jmpi ($29)");
   console.log("  与 bank2 的 log$80AD 同形（同为 lda $43,X→asl a→双字节表→jmpi），但表在 log$80A4 且只收负值；⇒ 同一个选择子 $43,X 有两张互不相干的向量表，取决于当时映射的是哪个 bank"); }
-{ let TLEN9=0; while(TLEN9<0x80){ const a=0x180a4+2*TLEN9, lo=P[a], hi=P[a+1], t=lo|(hi<<8);
-    if(t<0x8000||t>0x9fff) break; const ph=0x18000+(t-0x8000); if(!SS.routineAt(ph)||!P[ph]) break; TLEN9++; }
-  const rows9=[]; const tg={}; for(let k=0;k<TLEN9;k++){ const a=0x180a4+2*k, t=P[a]|(P[a+1]<<8), ph=0x18000+(t-0x8000);
-    const r=SS.routineAt(ph); const ent=r.entry===ph; tg[r.name]=(tg[r.name]||0)+1;
-    rows9.push("k"+String(k).padStart(2)+"（idx="+k+"）→ log$"+t.toString(16)+" "+hex5(ph)+(ent?"":"（体内落点，距入口 +"+(ph-r.entry)+"）")+" @"+r.name); }
-  console.log("  跳表 log$80A4 表长="+TLEN9+" 项（极大前缀：每项 2 字节、目标 ∈[$8000,$9FFF] 且落点已归属；超出即落进数据/代码）⇒ 选择子 $43,X&$7f ≥ "+TLEN9+" 会读到表外，动态层须给出值域");
-  for(const x of rows9) console.log("    "+x);
-  console.log("  目标去重="+JSON.stringify(tg)); }
+{ console.log("  跳表 log$80A4 表长="+T9LEN+" 项（极大前缀：每项 2 字节、目标 ∈[$8000,$9FFF] 且落点已归属；超出即落进数据/代码）⇒ 选择子 $43,X&$7f ≥ "+T9LEN+" 会读到表外，动态层须给出值域");
+  for(const x of T9ROWS) console.log("    "+x);
+  console.log("  目标去重="+JSON.stringify(T9TG)); }const NL10=String.fromCharCode(10);
+console.log(NL10+"## [T10] 族 C 到达条件的静态面（分支落点表＋跨窗调用点普查＋门字段写站普查）");
+{ console.log("  环 1／环 2／$8061 改写腿／log$8081 跳板 的全部转移指令（目标一律解析到 phys）：");
+  for(const b of T10BR) console.log("    "+b.ph+" "+b.txt+"  → "+(b.tgtPh||"(间接/寄存器目标)")+(b.tgtLog?("  log"+b.tgtLog.slice(1)):"")+"  @"+(b.tgtOwn||""));
+  console.log("  判读：环 1 圈首 lda $3C,X / bpl log$8040＝槽扫描门；lda $36,X / bpl log$8037＝改写腿 vs 跳板分流（**bpl 落跳板**，bit7=1 才落改写腿）；跳板 lda $43,X / bpl log$80a3＝bit7=0 直接 rts（**只有负值才派发**）、cmp #$7f / beq log$80a3＝第二个 rts 出口。"); }
+{ console.log("  谁能到达这些逻辑目标（全 ROM 扫 jsr/jmp 立即数；**同窗才静态可判**，跨窗落点取决于运行时映射）：");
+  for(const g of T10CALL){ console.log("    目标 "+g.tgt+"（bank6 副本＝"+g.tgtPh+"@"+g.tgtOwn+"）静态站点数="+g.n);
+    for(const st of g.sites) console.log("      "+st.ph+" "+st.mn+"  log"+st.log.slice(1)+"  "+st.win+" 窗  "+st.cls+"  @"+st.own); }
+  console.log("  判读：站点在 $8000/$A000 数据窗之外（尤其固定窗 $C000+，如主循环 ph$1edc3 jsr $8020）时静态**不能**判窗；⇒ 「主循环那句 jsr 落进 bank6」必须由动态层的环入口第 0 层 caller 直接给出，不能靠排除法（P5b26 §4.4 当时只能反证）。"); }
+{ const line=(c)=>"      "+hex5(c.ph)+" "+c.txt+(c.idx?("  索引,"+c.idx):"")+"  @"+c.own;
+  console.log("  门字段写站普查（全 ROM）：bit7 决定改写腿/跳板分流与槽扫描，所以「谁置/清 bit7」与「谁写值使 bit7 翻转（含 inc/dec 进位翻位）」都是候选；静态只给站点清单，判定留给动态层。");
+  console.log("    $0036..$003D 写站="+T10W36.length+" 条"); for(const c of T10W36) console.log(line(c));
+  console.log("    $003C..$0043 写站="+T10W3C.length+" 条（$40..$43 与选择子数组相邻，槽域必须按实际落点判）");
+  for(const c of T10W3C) console.log(line(c)); }
 console.log("\n## [T7] main_slot_scan_a1d3 的循环体（第二套槽环？）");
 { const r=SS.routineByName.get("main_slot_scan_a1d3"); const lo=r.spans[0][0],hi=r.spans[0][1];
   let p=lo; const rows=[]; while(p<hi){ const d=SS.dec(p); if(!(d.len>0)) break; rows.push(hex5(p)+" "+d.text); p+=d.len; }
   console.log("  span "+hex5(lo)+"-"+hex5(hi)+" 共 "+rows.length+" 条指令（全文，供人工核对循环边界与门字段）：");
   for(const x of rows) console.log("    "+x); }
 }
-module.exports={tableRows,TLEN,FTAB,FENTRY,FBOUND,t2rows,T3,T5,hex5,hex4,winOf,logOf,homeOf,resolveSameWindow,watchHit,sitesIn,calleesIn,CANONS,CANON};
+module.exports={tableRows,TLEN,FTAB,FENTRY,FBOUND,t2rows,T3,T5,hex5,hex4,winOf,logOf,homeOf,resolveSameWindow,watchHit,sitesIn,calleesIn,CANONS,CANON,T9LEN,T9ITEMS,T9ROWS,T9TG,T9TGT,RING9,T10BR,T10CALL,T10W36,T10W3C};
 if(require.main===module) report();

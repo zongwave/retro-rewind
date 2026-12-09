@@ -1,0 +1,94 @@
+# P5b27 族 C 到达条件 动态层分析  jsonl=/tmp/p5b27/r_advl3.jsonl  行数=67579
+
+## [C0] 输入自检
+  事件计数=[["A",4211],["B",12787],["E",1000],["F",2000],["H",928],["J",2410],["K",1955],["L",5000],["N",3203],["S",1826],["T",1874],["W",7204],["Z",23181]]
+  帧末快照帧域=18000-19999 共 2000 条  覆盖缺口=0  重复=0
+  写事件（总线级，只在带内入册）=23181  未反解=0  间接寻址=0  写手例程未归属=0
+  归属口径三分：指令基址命中数组基址=2275  仅靠「址只被一个数组覆盖」归属=20906  归属不明 arr=?=0
+  址落在两个数组重叠区的事件=111 按址=[["60",6],["67",105]]（重叠区＝$3c＝$36,6/$3c,0 与 $43＝$3c,7/$43,0；归属一律看指令基址，不看候选次序）
+  带内按数组=[["30f",1230],["316",655],["36",18832],["3c",1483],["43",294],["4a",687]]  按数组×槽={"36":{"0":4,"1":4,"4":1934,"5":16890},"43":{"0":105,"2":102,"3":42,"4":20,"5":25},"316":{"0":51,"2":129,"3":37,"4":76,"5":362},"30f":{"0":665,"2":387,"3":169,"4":4,"5":5},"3c":{"0":6,"2":988,"3":453,"4":14,"5":12,"6":10},"4a":{"0":59,"2":40,"3":17,"4":357,"5":214}}
+  带外（frame<18000）的写**本量具不入册**，故影子重放只从窗口首个快照播种，比较域＝带内。
+
+## [C1] 环入口恒等（两份 log$8020 副本各自直接计数；「跨窗 jsr 落进哪一份」不再靠排除法）
+  copy6（bank6 ph$18000）入口=1000  窗映射 bk0=[["12",1000]]（预期 bk0=12）  每帧次数分布=[["1",1000]]
+    第 0 层 caller=[["ph$1edc3@main_frame_loop_ed88",1000]]
+    第 1 层 caller=[["ph$1fffd@?",1000]]
+  copy4（bank4 ph$10000）入口=3211  窗映射 bk0=[["8",3211]]（预期 bk0=8）  每帧次数分布=[["1",390],["2",320],["3",264],["4",126],["5",177]]
+    第 0 层 caller=[["ph$121eb@main_slot_scan_a1d3",1410],["ph$1fc8c@far_wrap_bank4_8000",1801]]
+    第 1 层 caller=[["null@?",3211]]
+  跨窗站点侧 [J]（调用当时的 bk0 决定落点＝bk0*0x2000+$20 落进哪份副本）：
+    [["main_edc3 bk0=12→copy6",1000],["ring_a1eb bk0=8→copy4",1410]]
+  固定窗跳板 [W]（jsr $FC83 内部）st=[["in",1801],["js8000",1801],["jsff2d",1801],["lda",1801]]  js8000 时 bk0=[["8",1801]]
+  守恒一 copy6=1000 vs 站点侧(跨窗落 copy6)=1000 ⇒ 差=0
+  守恒二 copy4=3211 vs 跨窗落 copy4=1410 ＋ far_wrap js8000(bk0=8)=1801 ⇒ 合计=3211 差=0
+  守恒三 两副本入口之和=4211 vs 跨窗站点落两副本=2410 加固定窗跳板落点=1801 落点出两副本之外的站点=0
+  （W 的 bk0 是**改页之后**在 js$8000 处采的：lda #$04/jsr $ff2d 已把窗切到 bank4 ⇒ 同一句 jsr $FC83 无论由环 1 还是环 2 发出，都落进 bank4 的 ph$10000 跳板→copy4 入口，＝族 C 与族 B 的耦合点）
+
+## [C2] 圈级决策四元组 × 结果分类（一个 [L] 圈首到下一个 [L] 圈首之间＝一圈）
+  圈数=5000  按环=[["1",2000],["2",3000]]  结果分类=[["派发(jmpi)",913],["环 2 只 jsr $FC83（体内没有跳板腿）",864],["跳板 rts($43 bit7=0)",24],["跳过(扫描门)",3199]]
+  决策点 1（槽扫描门 $3C,X bit7）：b7_3c × 是否跳过={"b7=1/进入":1801,"b7=0/跳过":3199}
+    环 1（槽 0/1）{"b7_1":937,"b7_0":1063,"mixed":0}  环 2（槽 4/5/6）{"b7_1":864,"b7_0":2136,"mixed":0}  mixed≠0 即该字段单独不足以决定扫描（须查明伴随条件）
+  决策点 2（改写腿/跳板分流 $36,X bit7；只在进入扫描的环 1 圈内可见）：b7_36 × 腿={"b7=0/跳板 $8081":937}
+    带内改写腿样本=0  跳板样本=937  ⇒ 若改写腿样本为 0，则「$36,X bit7 决定分流」在自然运行里**缺正样本**，只能靠干预（见 --fld 0x36 --or 0x80）
+  圈首快照的 $43 与跳板读取时刻的 $43：bit7 不一致的跳板圈=7/937（同一圈内先跑 jsr $FC83→bank4 tick 链，$43,X 可能在读点之前被改写 ⇒ 决策变量只能取读点现场，不能取圈首）
+  决策点 3（跳板内 $43,X，取读点现场）：b7 × 结果=[["b7=0/跳板 rts($43 bit7=0)",24],["b7=1/派发(jmpi)",913]]
+    l7 值域（读点现场）=[0,88]  l7=0 的跳板圈=28  l7=$7f=0（静态判据：and #$7f 后**只**与 #$7f 比较 ⇒ l7=0 不是 rts 出口，会走表项 k=0）
+  确定性核查（同一决策输入不应出现两种结果；不唯一＝还有未建模的条件在起作用）：
+    按 (ring,X,b7_3c,b7_36)：分组=9  同组内结果不唯一=1
+      ring1/X0/b7_3c=1/b7_36=0 → 派发(jmpi) | 跳板 rts($43 bit7=0)
+    按 (ring,b7_3c,b7_36,b7_43)：分组=9  同组内结果不唯一=1
+      ring1/b7_3c=1/b7_36=0/b7_43=1 → 派发(jmpi) | 跳板 rts($43 bit7=0)
+    按 (X,b7,l7)（只看进入跳板的圈，取读点现场）：分组=14  同组内结果不唯一=0
+  圈内 jsr $FC83 执行=1801/5000（环 1 与环 2 各有一处；扫描门落空的圈不该有）  按环=[["1",937],["2",864]]  结果分类=[["派发(jmpi)",913],["环 2 只 jsr $FC83（体内没有跳板腿）",864],["跳板 rts($43 bit7=0)",24]]
+
+## [C3] 跳板恒等与静态 [T9] 逐项核对
+  入口=937  rts=937  表读=913  jmpi=913  目标例程入口(H)=928
+  bpl($43 bit7=0) tkn=[["0",913],["1",24]]  beq(l7=$7f) tkn=[["0",913]]
+  恒等一 入口==rts？ 是  ⇒ 跳板被调用后必定经 ph$180a3 收口（派发的目标 RTS 弹回假返回址 $80a2→+1＝$80a3，与提前 rts 走同一条尾，故入口与 rts 一一对应）
+  恒等二 入口 == jmpi+提前rts？ 是  jmpi=913 提前rts=24
+  恒等三 表读==jmpi？ 是
+  表读与静态跳表逐项不符=0（每一次表读都与 [T9] 表项一致）
+  表索引 k 值域=[0,88]  静态表长=96 ⇒ 越界=0  命中项=[["0",15],["1",622],["17",7],["18",26],["20",5],["25",76],["27",60],["45",28],["51",8],["88",66]]  未命中表项=86（静态 96 项清单不是运行清单）
+  jmpi 目标与紧随其后的 [H] 归属不符=0
+  rts 现场：b7=0（bit7 检查落空）=46  b7=1 且 l7=$7f=0  b7=1 其它 l7（＝派发后目标 RTS 弹回）=891
+
+## [C4] $43 选择子：bit7 转移矩阵＋每次派发前最后一次写手归属
+  带内 $43 写（总线级）=294  bit7 转移=[["0→0",14],["0→1",141],["1→0",139]]  按槽×转移={"s3":{"1→0":21,"0→1":21},"s2":{"1→0":51,"0→1":51},"s4":{"0→0":5,"0→1":8,"1→0":7},"s5":{"0→0":6,"0→1":10,"1→0":9},"s0":{"1→0":51,"0→1":51,"0→0":3}}
+  写手站分布=[["ph$102a0 sta $43,X[script_state_gate_8279]",1],["ph$10364 sta $43,X[script_state_switch_8318]",1],["ph$1037e sta $43,X[script_state_switch_8318]",14],["ph$1038a sta $43,X[script_state_switch_8318]",4],["ph$104c7 sta $43,X[cam_pair_dist_846f]",6],["ph$104f8 sta $43,X[scene_slot_init_84ca]",9],["ph$12a00 sta $45,X[behave_main_a994]",13],["ph$12a4e sta $45,X[timer_stage0_aa39]",2],["ph$1300e sta $45,X[behave5_stage_dispatch_afef]",5],["ph$13139 sta $45,X[behav_typestream_load_b126]",7],["ph$1322d sta $45,X[flip_toggle_b21a]",11],["ph$1378e sta $45,X[engage_state_net_b716]",4],["ph$13795 sta $45,X[engage_state_net_b716]",2],["ph$13859 sta $45,X[timer_pair_gate_b83c]",2],["ph$138a3 sta $45,X[timer_pair_gate_b83c]",2],["ph$1816d sta $43,X[slot_pre_state1_8164]",14],["ph$1817d sta $43,X[slot_pre_state0_8176]",2],["ph$184af sty $43,X[slot_selector_a_845c]",6],["ph$192fd sta $45,X[slot_stream_spawn_92f7]",5],["ph$1935f sta $0043,Y[slot_stream_spawn_92f7]",3],["ph$1d1a1 sta $43,X[enemy_spawn_sweep_d140]",3],["ph$81d7 sta $43,X[slot_decay_tail_81ca]",36],["ph$864c sta $0043,Y[anim_opp_mark_861f]",1],["ph$8665 sta $43,X[anim_opp_mark_861f]",1],["ph$868d sta $43,X[anim6_timer_866b]",4],["ph$86d1 sta $43,X[anim7_timer_86b2]",1],["ph$87b3 sta $43,X[state26_gate_876b]",4],["ph$8a5a sta $43,X[slot_reset_motion_8a51]",3],["ph$8d43 sta $43,X[init18_snd_timer_8d24]",1],["ph$8d99 sta $43,X[state15_init_8d91]",1],["ph$9fb3 sta $43,X[stream_strip_high_9fb1]",8],["ph$a02a sta $43,X[slot_reset_deactivate_a026]",104],["ph$a27a sta $0043,Y[partner_load_a22b]",4],["ph$a286 sta $0043,Y[partner_load_a22b]",4],["ph$af90 sta $43,X[cond_state_pick_af63]",2],["ph$afbb sta $43,X[state_byte_immediate_afb5]",4]]
+  置负（0→1）站=[["ph$81d7[slot_decay_tail_81ca]",36],["ph$8d99[state15_init_8d91]",1],["ph$a02a[slot_reset_deactivate_a026]",104]]  解除（1→0）站=[["ph$102a0[script_state_gate_8279]",1],["ph$10364[script_state_switch_8318]",1],["ph$1037e[script_state_switch_8318]",13],["ph$1038a[script_state_switch_8318]",4],["ph$104c7[cam_pair_dist_846f]",6],["ph$104f8[scene_slot_init_84ca]",9],["ph$12a00[behave_main_a994]",13],["ph$12a4e[timer_stage0_aa39]",2],["ph$1300e[behave5_stage_dispatch_afef]",5],["ph$13139[behav_typestream_load_b126]",7],["ph$1322d[flip_toggle_b21a]",11],["ph$1378e[engage_state_net_b716]",4],["ph$13795[engage_state_net_b716]",2],["ph$13859[timer_pair_gate_b83c]",2],["ph$138a3[timer_pair_gate_b83c]",2],["ph$1816d[slot_pre_state1_8164]",14],["ph$1817d[slot_pre_state0_8176]",2],["ph$184af[slot_selector_a_845c]",6],["ph$192fd[slot_stream_spawn_92f7]",5],["ph$1935f[slot_stream_spawn_92f7]",1],["ph$1d1a1[enemy_spawn_sweep_d140]",3],["ph$864c[anim_opp_mark_861f]",1],["ph$8665[anim_opp_mark_861f]",1],["ph$868d[anim6_timer_866b]",4],["ph$86d1[anim7_timer_86b2]",1],["ph$87b3[state26_gate_876b]",4],["ph$8d43[init18_snd_timer_8d24]",1],["ph$9fb3[stream_strip_high_9fb1]",8],["ph$af90[cond_state_pick_af63]",2],["ph$afbb[state_byte_immediate_afb5]",4]]
+  派发 jmpi 共 913 次，其前带内可见 $43 写手=589 次，带内无写手（初值来自带外播种）=324
+  按「派发前最后一次写手」=[["ph$81d7 sta $43,X[slot_decay_tail_81ca] slot0",15],["ph$8d99 sta $43,X[state15_init_8d91] slot0",8],["ph$a02a sta $43,X[slot_reset_deactivate_a026] slot0",566]]
+    无写手样本抽样：f18001 X=0 ; f18003 X=0 ; f18005 X=0 ; f18007 X=0 ; f18009 X=0 ; f18011 X=0
+  槽 0 的 $43 头四次写：f18649 1→0 sta $43,X@state_byte_immediate_afb5 ; f18649 0→1 sta $43,X@slot_reset_deactivate_a026 ; f18679 1→0 sta $43,X@script_state_switch_8318 ; f18681 0→1 sta $43,X@slot_reset_deactivate_a026
+
+## [C5] 门字段 $36/$3c 写站归属（对照静态 [T10] 全 ROM 普查）
+  $36 带内写=18832  bit7 转移=[["0→0",18832]]  按槽=[["0",4],["1",4],["4",1934],["5",16890]]
+    写手站分布=[["ph$121df sta $3b[main_slot_scan_a1d3]",978],["ph$1221f inc $3b[main_slot_scan_a1d3]",3912],["ph$18022 stx $3b[slot_frame_step_8020]",1000],["ph$18040 inc $3b[slot_sweep_preamble_8040]",4000],["ph$1804d stx $3b[slot_sweep_preamble_8040]",1000],["ph$18058 inc $3b[slot_sweep_804f]",6000],["ph$18f39 sta $36[script_cmd_dispatch_8f18]",4],["ph$18f3f sta $37[script_cmd_dispatch_8f18]",4],["ph$1df2e sta $3a[camera_scroll_metrics]",1934]]
+    翻动 bit7 的写站（门字段真正开门/关门的那一下）=(无)  ⇒ 没有翻动样本＝该门在本带只有单侧取值，缺正反对照
+    口径：数组域＝监视地址段本身，槽＝addr−base 只是偏移；段内的同址异变量标量写（inc $3b、sta $3a、sta $3e,X 等）同样进普查，不能按「门字段」二次筛掉
+    静态 134 站里带内执行 9 站；带内出现但不在静态普查=0（未执行≠不存在）
+  $3c 带内写=1483  bit7 转移=[["0→0",50],["0→1",11],["1→0",12],["1→1",1410]]  按槽=[["0",6],["2",988],["3",453],["4",14],["5",12],["6",10]]
+    写手站分布=[["ph$10504 sta $3c,X[clear_high_bits_8500]",3],["ph$1253c sta $3e,X[slot_service_a470]",14],["ph$1254a sta $3e,X[slot_service_a470]",1396],["ph$18419 sta $3c,X[slot_deactivate_8417]",3],["ph$18b35 sta $3e[stage_slot_svc_8b25]",3],["ph$18b37 sta $3f[stage_slot_svc_8b25]",3],["ph$18b39 sta $40[stage_slot_svc_8b25]",3],["ph$18b3b sta $41[stage_slot_svc_8b25]",3],["ph$18b3d sta $42[stage_slot_svc_8b25]",3],["ph$18f1d sta $3e[script_cmd_dispatch_8f18]",4],["ph$18f1f sta $3f[script_cmd_dispatch_8f18]",4],["ph$18f21 sta $40[script_cmd_dispatch_8f18]",4],["ph$18f23 sta $41[script_cmd_dispatch_8f18]",4],["ph$18f25 sta $42[script_cmd_dispatch_8f18]",4],["ph$192f9 sta $3e,X[slot_stream_spawn_92f7]",5],["ph$19355 sta $003c,Y[slot_stream_spawn_92f7]",3],["ph$19452 sta $3e[zp3e42_clear_9450]",3],["ph$19454 sta $3f[zp3e42_clear_9450]",3],["ph$19458 sta $40[zp3e42_clear_9450]",3],["ph$1945a sta $41[zp3e42_clear_9450]",3],["ph$1945c sta $42[zp3e42_clear_9450]",3],["ph$1d199 sta $3c,X[enemy_spawn_sweep_d140]",3],["ph$8ac1 sta $3c,X[slot_service_main_8a5d]",6]]
+    翻动 bit7 的写站（门字段真正开门/关门的那一下）=[["ph$08ac1 sta $3c,X[slot_service_main_8a5d] s2 1→0",4],["ph$08ac1 sta $3c,X[slot_service_main_8a5d] s3 1→0",2],["ph$10504 sta $3c,X[clear_high_bits_8500] s4 1→0",2],["ph$10504 sta $3c,X[clear_high_bits_8500] s5 1→0",1],["ph$18419 sta $3c,X[slot_deactivate_8417] s0 1→0",3],["ph$192f9 sta $3e,X[slot_stream_spawn_92f7] s2 0→1",4],["ph$192f9 sta $3e,X[slot_stream_spawn_92f7] s3 0→1",1],["ph$19355 sta $003c,Y[slot_stream_spawn_92f7] s4 0→1",2],["ph$19355 sta $003c,Y[slot_stream_spawn_92f7] s5 0→1",1],["ph$1d199 sta $3c,X[enemy_spawn_sweep_d140] s0 0→1",3]]  ⇒ 没有翻动样本＝该门在本带只有单侧取值，缺正反对照
+    口径：数组域＝监视地址段本身，槽＝addr−base 只是偏移；段内的同址异变量标量写（inc $3b、sta $3a、sta $3e,X 等）同样进普查，不能按「门字段」二次筛掉
+    静态 299 站里带内执行 23 站；带内出现但不在静态普查=0（未执行≠不存在）
+  环 1 圈首现场按槽：$3C,X bit7 取值集合 / $36,X bit7 取值集合={"X0":"3c bit7∈{1,0} 36 bit7∈{0}","X1":"3c bit7∈{0} 36 bit7∈{0}"}
+  ⇒ 某个 bit7 只取到一个值＝该决策点在本带缺正反样本（负面证据），干预才能补上另一侧。
+
+## [C6] 影子重放＝写面完备性（带内；$3d 不在监视面，q36[7] 不参与比较）
+  比较 89955 槽次  失配=0（带内写面对这些数组完备：每次帧末变化都有写事件支撑）
+
+## [C7] 与已发表数对照（精确多重集对拍走 --xcheck 模式）
+  带起点 f18000 ⇒ 参照 advL3 已发表数（窗口须一致：play1 3227-6000／advL3 18000-20000）
+  [N] bank2 扫描环路由=3203（已发表 3203）  [K] 内核=1955（已发表 1955）  其中 d>0=1585（已发表 1585）  d=0 早返=370
+  [K] 第 0 层 caller 分布=[["ph$81eb@slot_decay_tail_81ca",147],["ph$8239@slot_restart_tail_81f2",1240],["ph$8276@slot_timer_preset_825c",169],["ph$87fc@pose7scale_a_87bf",64],["ph$995f@state60_65_countdown_9933",217],["ph$9fc5@triple_jsr_9fbf",118]]
+  [E] 族 A 入口=1000  [H] 跳表目标入口=928  [A] 环入口=4211
+  派发目标按例程（H）=[["rts_lander_82f4",148],["slot_pre_state0_8176",622],["slot_pre_state1_8164",15],["target_gate_stub_8172",81],["timer40_state_gate_822d",8],["timer80_state_gate_8207",28],["typepos_jsr_stub_8283",26]]
+
+## [C8] 未检验项与负面证据
+  带内被扫到的槽 X=0,1,4,5,6（环 1 期望 {0,1}，环 2 期望 {4,5,6}；槽 2/3 属 bank4 main_slot_scan_a1d3）
+  改写腿 [R]=0  rts61=0  sta43=0  ⇒ 本带**没有**改写腿样本：$36,X bit7 只观测到 0，分流门的另一侧只能由干预产生
+  环 2 扫描门落空圈=2136/3000  环 1 扫描门落空圈=1063/2000
+  派发圈=913  派发之后带内出现 [K] 内核调用的圈=0（低值＝派发到含运动尾 handler 的表项在本带很少命中，不是矛盾，只是没样本）
+
+（本分析器不命名 R-MOVE-2、不连接 Game::tick()、不改 Rust、不动 golden 与 idiom）
