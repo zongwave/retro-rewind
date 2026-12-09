@@ -810,6 +810,103 @@ fn routines() -> Vec<Routine> {
             ],
         },
         Routine {
+            name: "try_create_flier",
+            entry: 0x619A,
+            cases: vec![
+                // $5B28 | $42D9 != 0 -> immediate rts.
+                Case::new("early-out").patch(0x5B28, 0x01),
+                // rng step crosses the spawn threshold -> rts.
+                Case::new("rng-above-threshold")
+                    .patch(0x5B28, 0x00)
+                    .patch(0x42D9, 0x00)
+                    .patch(0x42E4, 0x00)
+                    .patch(0x42EE, 0x10),
+                // All four flier records occupied -> no free slot.
+                Case::new("no-free-slot")
+                    .patch(0x5B28, 0x00)
+                    .patch(0x42D9, 0x00)
+                    .patch(0x42E4, 0x00)
+                    .patch(0x42EE, 0xFF)
+                    .patch(0x4345, 0x01)
+                    .patch(0x434F, 0x01)
+                    .patch(0x4359, 0x01)
+                    .patch(0x4363, 0x01),
+                // rng low byte carry increments the high byte, then spawns.
+                Case::new("rng-carry")
+                    .patch(0x5B28, 0x00)
+                    .patch(0x42D9, 0x00)
+                    .patch(0x42E4, 0xF0)
+                    .patch(0x42E5, 0x10)
+                    .patch(0x42EE, 0xFF)
+                    .patch(0x42EF, 0x00)
+                    .patch(0x42DA, 0x00)
+                    .patch(0x6277, 0x10),
+                // Lane 0 clear, direction bit 0 -> bomber flying left.
+                Case::new("spawn-bomber")
+                    .patch(0x5B28, 0x00)
+                    .patch(0x42D9, 0x00)
+                    .patch(0x42E4, 0x00)
+                    .patch(0x42E5, 0x10)
+                    .patch(0x42EE, 0xFF)
+                    .patch(0x42EF, 0x00)
+                    .patch(0x42DA, 0x00)
+                    .patch(0x6277, 0x10),
+                // Lane 0 clear, direction bit 1 -> helicopter flying right.
+                Case::new("spawn-heli")
+                    .patch(0x5B28, 0x00)
+                    .patch(0x42D9, 0x00)
+                    .patch(0x42E4, 0x01)
+                    .patch(0x42E5, 0x10)
+                    .patch(0x42EE, 0xFF)
+                    .patch(0x42EF, 0x00)
+                    .patch(0x42DA, 0x00)
+                    .patch(0x6277, 0x10),
+                // Comm flag adds 4 to the spawned status.
+                Case::new("spawn-comm")
+                    .patch(0x5B28, 0x00)
+                    .patch(0x42D9, 0x00)
+                    .patch(0x42E4, 0x01)
+                    .patch(0x42E5, 0x10)
+                    .patch(0x42EE, 0xFF)
+                    .patch(0x42EF, 0x00)
+                    .patch(0x42DA, 0x05)
+                    .patch(0x6277, 0x10),
+                // Same-row neighbour of the opposite type forces next lane,
+                // and the retry counter is exhausted -> give up.
+                Case::new("lane-collision-giveup")
+                    .patch(0x5B28, 0x00)
+                    .patch(0x42D9, 0x00)
+                    .patch(0x42E4, 0x00)
+                    .patch(0x42E5, 0x10)
+                    .patch(0x42EE, 0xFF)
+                    .patch(0x42EF, 0x01)
+                    .patch(0x42DA, 0x00)
+                    .patch(0x6277, 0x10)
+                    .patch(0x6281, 0x00)
+                    .patch(0x6282, 0x01)
+                    .patch(0x4345, 0x01)
+                    .patch(0x4349, 0x01)
+                    .patch(0x434A, 0x10),
+                // Collision on lane 1, retry moves to lane 2 and spawns.
+                Case::new("lane-retry-spawn")
+                    .patch(0x5B28, 0x00)
+                    .patch(0x42D9, 0x00)
+                    .patch(0x42E4, 0x00)
+                    .patch(0x42E5, 0x10)
+                    .patch(0x42EE, 0xFF)
+                    .patch(0x42EF, 0x02)
+                    .patch(0x42DA, 0x00)
+                    .patch(0x6278, 0x20)
+                    .patch(0x6279, 0x30)
+                    .patch(0x6281, 0x00)
+                    .patch(0x6282, 0x01)
+                    .patch(0x4345, 0x01)
+                    .patch(0x4349, 0x01)
+                    .patch(0x434A, 0x20),
+                Case::random("random0"),
+            ],
+        },
+        Routine {
             name: "explode_gun",
             entry: 0x6C06,
             cases: vec![

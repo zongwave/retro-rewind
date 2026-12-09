@@ -42,6 +42,7 @@ pub fn dispatch<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
         0x40b4 => main_loop(c, bus),
         0x441c => try_drop_para(c, bus),
         0x6928 => try_drop_bomb(c, bus),
+        0x619a => try_create_flier(c, bus),
         0x40dd => late_entry(c, bus),
         0x5dea => fire_shell(c, bus),
         0x5eac => update_shells(c, bus),
@@ -2498,6 +2499,205 @@ fn try_drop_bomb<B: Bus>(c: &mut Cpu, bus: &mut B) {
     }
 }
 
+/// `$619A-$6276`: roll the frame rng against the spawn threshold, find a free
+/// flier slot, divide the high rng byte into a lane index, then scan the flier
+/// table for a same-row neighbour of the opposite type. On a clear lane it
+/// seeds a helicopter (fly right) or bomber (fly left) record; a blocked lane
+/// advances to the next lane and retries a bounded number of times.
+fn try_create_flier<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    lda_abs(c, bus, 0x5B28);
+    ora_abs(c, bus, 0x42D9);
+    let pending = !c.z;
+    let _ = branch_rel(c, bus, 0xF0, 0x01, !pending, 0x60);
+    if pending {
+        do_rts(c, bus, 0x60, 0xAD);
+        return;
+    }
+
+    lda_abs(c, bus, 0x42E4);
+    clc(c, bus, 0x69);
+    adc_imm(c, bus, 0x43);
+    sta_abs(c, bus, 0x42E4);
+    let inc_hi = c.c;
+    let _ = branch_rel(c, bus, 0x90, 0x03, !inc_hi, 0xEE);
+    if inc_hi {
+        inc_abs(c, bus, 0x42E5);
+    }
+    cmp_abs(c, bus, 0x42EE);
+    let back_off = c.c;
+    let _ = branch_rel(c, bus, 0xB0, 0x13, back_off, 0xA2);
+    if back_off {
+        do_rts(c, bus, 0x60, 0x86);
+        return;
+    }
+
+    // $61B6: scan the four flier records (stride 10) for a free slot.
+    ldx_imm(c, bus, 0x00);
+    loop {
+        lda_abs_x(c, bus, 0x4345);
+        ora_abs_x(c, bus, 0x4349);
+        let empty = c.z;
+        let _ = branch_rel(c, bus, 0xF0, 0x0A, empty, 0x8A);
+        if empty {
+            break;
+        }
+        txa(c, bus, 0x18);
+        clc(c, bus, 0x69);
+        adc_imm(c, bus, 0x0A);
+        tax(c, bus, 0xE0);
+        cpx_imm(c, bus, 0x28);
+        let again = !c.c;
+        let _ = branch_rel(c, bus, 0x90, 0xEF, again, 0x60);
+        if again {
+            continue;
+        }
+        do_rts(c, bus, 0x60, 0x86);
+        return;
+    }
+
+    stx_zp(c, bus, 0x78);
+    ldy_abs(c, bus, 0x42EF);
+    iny(c, bus, 0x84);
+    sty_zp(c, bus, 0x75);
+    lda_imm(c, bus, 0x00);
+    sta_zp(c, bus, 0x74);
+    lda_abs(c, bus, 0x42E5);
+    ldx_imm(c, bus, 0x08);
+    loop {
+        ror_zp(c, bus, 0x75);
+        ror_zp(c, bus, 0x74);
+        tay(c, bus, 0x38);
+        sec(c, bus, 0xE5);
+        sbc_zp(c, bus, 0x74);
+        let gte = c.c;
+        let _ = branch_rel(c, bus, 0xB0, 0x01, gte, 0x98);
+        if !gte {
+            tya(c, bus, 0xCA);
+        }
+        dex(c, bus, 0xD0);
+        let div = !c.z;
+        let _ = branch_rel(c, bus, 0xD0, 0xF2, div, 0x85);
+        if div {
+            continue;
+        }
+        break;
+    }
+    sta_zp(c, bus, 0x77);
+    lda_abs(c, bus, 0x42E4);
+    and_imm(c, bus, 0x01);
+    sta_zp(c, bus, 0x76);
+    lda_abs(c, bus, 0x42EF);
+    sta_zp(c, bus, 0x79);
+
+    'outer: loop {
+        ldx_imm(c, bus, 0x00);
+        let mut next_lane = false;
+        loop {
+            lda_abs_x(c, bus, 0x4349);
+            let rec_empty = c.z;
+            let _ = branch_rel(c, bus, 0xF0, 0x1C, rec_empty, 0xA4);
+            if !rec_empty {
+                ldy_zp(c, bus, 0x77);
+                lda_abs_y(c, bus, 0x6277);
+                sec(c, bus, 0xFD);
+                sbc_abs_x(c, bus, 0x434A);
+                cmp_imm(c, bus, 0x0B);
+                let mut same_row = !c.c;
+                let _ = branch_rel(c, bus, 0x90, 0x04, same_row, 0xC9);
+                if !same_row {
+                    cmp_imm(c, bus, 0xF5);
+                    same_row = c.c;
+                    let _ = branch_rel(c, bus, 0x90, 0x0B, !c.c, 0xBD);
+                }
+                if same_row {
+                    lda_abs_x(c, bus, 0x4349);
+                    tay(c, bus, 0xB9);
+                    lda_abs_y(c, bus, 0x6281);
+                    cmp_zp(c, bus, 0x76);
+                    let nl = !c.z;
+                    let _ = branch_rel(c, bus, 0xD0, 0x46, nl, 0xBD);
+                    if nl {
+                        next_lane = true;
+                    }
+                }
+            }
+            if next_lane {
+                break;
+            }
+            txa(c, bus, 0x18);
+            clc(c, bus, 0x69);
+            adc_imm(c, bus, 0x0A);
+            tax(c, bus, 0xE0);
+            cpx_imm(c, bus, 0x28);
+            let loop1 = !c.c;
+            let _ = branch_rel(c, bus, 0x90, 0xD6, loop1, 0xA6);
+            if loop1 {
+                continue;
+            }
+
+            // $6223: no conflicting neighbour on this lane, spawn the flier.
+            ldx_zp(c, bus, 0x78);
+            ldy_zp(c, bus, 0x77);
+            lda_abs_y(c, bus, 0x6277);
+            sta_abs_x(c, bus, 0x434A);
+            ldy_zp(c, bus, 0x76);
+            let right = c.z;
+            let _ = branch_rel(c, bus, 0xF0, 0x0F, right, 0xA9);
+            if !right {
+                lda_imm(c, bus, 0x26);
+                sta_abs_x(c, bus, 0x434B);
+                lda_imm(c, bus, 0xFD);
+                sta_abs_x(c, bus, 0x434D);
+                lda_imm(c, bus, 0x04);
+                jmp_abs(c, bus, 0x624C);
+            } else {
+                lda_imm(c, bus, 0xFE);
+                sta_abs_x(c, bus, 0x434B);
+                lda_imm(c, bus, 0x03);
+                sta_abs_x(c, bus, 0x434D);
+                lda_imm(c, bus, 0x02);
+            }
+            ldy_abs(c, bus, 0x42DA);
+            let comm_add = !c.z;
+            let _ = branch_rel(c, bus, 0xF0, 0x03, !comm_add, 0x18);
+            if comm_add {
+                clc(c, bus, 0x69);
+                adc_imm(c, bus, 0x04);
+            }
+            sta_abs_x(c, bus, 0x4349);
+            lda_imm(c, bus, 0x00);
+            sta_abs_x(c, bus, 0x434E);
+            sta_abs_x(c, bus, 0x434C);
+            do_rts(c, bus, 0x60, 0xE6);
+            return;
+        }
+
+        // $6260: wrap the lane, consume one retry, restart the record scan.
+        inc_zp(c, bus, 0x77);
+        lda_zp(c, bus, 0x77);
+        cmp_abs(c, bus, 0x42EF);
+        let pick = !c.c;
+        let _ = branch_rel(c, bus, 0x90, 0x06, pick, 0xF0);
+        if !pick {
+            let pick2 = c.z;
+            let _ = branch_rel(c, bus, 0xF0, 0x04, pick2, 0xA9);
+            if !pick2 {
+                lda_imm(c, bus, 0x00);
+                sta_zp(c, bus, 0x77);
+            }
+        }
+        dec_zp(c, bus, 0x79);
+        let give_up = c.z;
+        let _ = branch_rel(c, bus, 0xF0, 0x03, give_up, 0x4C);
+        if give_up {
+            do_rts(c, bus, 0x60, 0x00);
+            return;
+        }
+        jmp_abs(c, bus, 0x61F7);
+        continue 'outer;
+    }
+}
+
 #[inline]
 fn branch_rel<B: Bus>(
     c: &mut Cpu,
@@ -3651,6 +3851,18 @@ fn inc_abs_x<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
 fn inc_zp<B: Bus>(c: &mut Cpu, bus: &mut B, addr: u8) {
     let _ = fetch_const(c, bus, 0xE6);
     zp_inc(c, bus, addr);
+    edge(c);
+}
+
+/// `ROR zp`: dummy write of the old value, then the rotated result.
+#[inline]
+fn ror_zp<B: Bus>(c: &mut Cpu, bus: &mut B, addr: u8) {
+    let _ = fetch_const(c, bus, 0x66);
+    let ea = fetch_const(c, bus, addr) as u16;
+    let v0 = bus.read(ea);
+    bus.write(ea, v0);
+    let v = c.ror(v0);
+    bus.write(ea, v);
     edge(c);
 }
 

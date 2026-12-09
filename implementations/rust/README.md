@@ -233,7 +233,9 @@ Rust（零 ROM 语义后端），先比 Original↔JS，再比 Rust↔JS，任�
 从 RNG 选定的槽位起轮转四个 flier 槽、命中首个不冲突跨度后经 `jsr_to()` 调用
 `drop_para`），以及轰炸机投弹决策 `$6928`（三个早退闸门、三槽空位扫描、
 十个字节步长的 flier 扫描、按方向与横向位置选择投放窗口、同槽/同列冲突检查，
-命中后从 flier 槽播种炸弹记录的列/x/y 并递减投弹计数）。
+命中后从 flier 槽播种炸弹记录的列/x/y 并递减投弹计数），以及敌机生成
+`$619A`（RNG 步进与生成阈值、四槽空位扫描、16 位/8 位除法选出航线、
+按行距与机型扫描同排邻居、空航线播种直升机/轰炸机记录、冲突时换航线并重试）。
 命中入口时 `step()` 直接调用 Rust 函数，未命中的地址仍走
 `generated.rs` / 解释器，因此可以按族逐步扩大覆盖面而不改变帧边界契约。
 
@@ -249,7 +251,7 @@ Rust（零 ROM 语义后端），先比 Original↔JS，再比 Rust↔JS，任�
 - key/key_latched/trigger/spkr/spkr_toggles/paddle/button/video；
 - **逐条总线访问序列**（地址 + 读值/写值）。
 
-测试位于 `sabotage-semantic/src/routine_equiv_tests.rs`，覆盖 26 个例程、147 个 case
+测试位于 `sabotage-semantic/src/routine_equiv_tests.rs`，覆盖 27 个例程、157 个 case
 （含定向边界与随机状态），不依赖 ROM、Node 或 golden 文件，CI 每次运行真实分支。
 一旦某个例程的分支/总线访问与原指令流不一致，会在首个分歧点报出上下文。
 
