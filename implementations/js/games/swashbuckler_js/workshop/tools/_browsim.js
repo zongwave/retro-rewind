@@ -7,6 +7,7 @@ const ROOT = 'C:/Zong/Code/retro-rewind/implementations/js/games/swashbuckler_js
 global.window = global;
 delete global.module;
 global.localStorage = { getItem: () => null, setItem: () => {} };
+global.SWASH_SPRITES = require(ROOT + 'gen/sprites.gen.js');   // browser side this is a <script src>; here we hang it on global
 eval(fs.readFileSync(ROOT + 'js/game.js', 'utf8'));
 const Swash = global.Swash;
 if (!Swash) { console.log('FAIL: window.Swash missing'); process.exit(1); }

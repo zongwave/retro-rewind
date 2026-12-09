@@ -79,20 +79,23 @@ $0C1B LDA $C000 -> $FE ; STA $C010(清选通) ; STA $09CB
 `LDA $08Dx → STA $F9`（绘制起点）、`LDA $09Dx`（姿态/精灵号）、`BIT $09CD..` 判 bit7
 决定 A=0 或 `$10`（**水平镜像/翻转偏移**）、`JSR $0A55`（精灵位块）。
 
-### 3.4 绘制器 `$0A55` / `$0A30`（自修改代码）
+### 3.4 绘制器 `$0A55` / `$0A15` / `$0A30`（自修改代码；P10 定稿口径，勘误 P8 初读）
 ```
-$0A55 STA $EB ; TAY ; LDA $1700,Y -> STA $0A72 / (+$04) -> STA $0A33 ; INY ; LDA $1700,Y
-      -> STA $0A73 / STA $0A34          ; 源指针来自 $1700 指针表
-      LDY #$03 ; LDA $7C10,Y ; STA $00FA,Y ; DEY ; BPL   ; 4 字节描述块 -> $FA-$FD
-$0A30 LDX $F9
-      LDA $7C80,X  (源地址 = 自修改 $0A33/$0A34)
-      ORA ($dest),X ; STA ($dest),X     ; 目的地址 lo 由 $0900 表写入 $0A36/$0A39
-      INC $0A33 (+$0A34) ; INX ; DEC $08C3 ; BNE
-      INY ; CPY $FD ; BNE               ; $FD=行数 $08C3=每行字节数
+$0A55  STA $EB / ASL / TAY / LDA $1700,Y        ; A=pose号 ⇒ $1700 指针表取精灵指针（*2 寻址）
+       STA $0A72 / STA $0A73                     ; 写自修改 LDA 绝对地址槽（描述块地址=指针本身）
+       ADC #$04 / STA $0A33 / STA $0A34          ; 像素源槽 = 指针+4（跳过 4 字节头，自修改）
+       LDY #$03 : LDA (自修改 $0A71),Y : STA $FA,Y : DEY : BPL   ; 4 字节头 → $FA-$FD
+       SEC / LDA $F9 / SBC $FA / STA $F9         ; 字节列 = 位置 - 头部 xoff
+$0A15  行循环：dest 行地址 lo/hi 由 $0800/$0900 表 + $08C4(#$20=PAGE1 / #$40=PAGE2)
+       写入自修改槽 ⇒ $0800/$0900 = 192 行 hires 行地址表（与 machines hgr.js 失配 0）
+$0A30  列循环：LDA src / ORA dest,X / STA dest,X / INC src / INX / DEC $08C3 / BNE
+       INY / CPY $FD / BNE                       ; 行数=($FD-$FC)&$FF，每行字节数=$FB
 ```
-=> **叠加（OR）式绘制**，精灵表指针在 `$1700`（16 项：`$6000,$6184,$6348,$655B,
-$67CF,$6953,$6AD7,$6C5B,$6DEE,$6F72,$7246,$73CA,$763E,$77BE,$7982,$7C10`，
-每项 388-724 字节的整幅条带），第二组 16 项 = 同一列表 `+$2000`（指向语言卡 RAM）。
+=> **叠加（OR）式绘制**：每个精灵块 = 4 字节头 `[xoff, 每行字节数 wb, 首行 row0, 终止行(不含) row1)`
+   + 行优先连续 7bit 位图（bit0=最左像素）；画到屏幕 x=(pos-xoff)*7px、y=row0。
+   P8 初读的「$7C10 描述块 / $7C80 像素源 / 16 项指针表 + 第二组 +$2000」**勘误**为：描述块与像素源
+   都是指向精灵块自身的自修改地址；`$1700` 指针表实测 **36 项**（#0=$7B06 擦除块、#16/#35 纯空白），
+   逐项尺寸/行带与提取见 §8。
 
 ### 3.5 双缓冲
 `$0E00` 清 PAGE1（`$2000-$3FFF`）比赛区，`$0F00` 清 PAGE2（`$4000-$5FFF`）同形状区域，
@@ -346,19 +349,19 @@ $08D7 <= $02 ⇒ INC $08D0（贴到 2 格内被推开）；$08D0 >= $1E ⇒ DEC 
 - `index.html` 的输入模型同步改成 `keyQueue`（对局中，硬件锁存 ⇒ 一帧只认最后一个键）+
   `input.key`（boot/instr 打字机）+ `anyPress`（title/over 的 PRESS ANY KEY）。
 
-### 7.15 实测基线（新引擎，旧 hash `1fcead84` 作废）
-
+### 7.15 实测基线（P10 真精灵，2026-12-10 重录；作废链：P6 `1fcead84` → P9 占位美术 `97615759`/`a4fa8bc1`/`038580b3`/`00df0df1`/`7c58f2f3`）
 ```
-node _tests/_smoke.js      → PASS  score=108 kills=108 rounds=11 hash=97615759（seed 7 / 1500 帧）
+node _tests/_smoke.js      → PASS  score=108 kills=108 rounds=11 hash=732c04d6（seed 7 / 1500 帧）
 node _tests/_flowsim.js    → FLOWSIM PASS（15 组断言：boot/title/A-D-S/L 门禁/击杀/射程/对拼/被刺/送命/里程碑/低位生物/空转帧/HUD）
-node workshop/tools/_browsim.js → 把 index.html 内联脚本跑在假 DOM 上，boot→title→playing 全链 + 3000 帧乱按不抛错
+node workshop/tools/_browsim.js → 把 index.html 内联脚本跑在假 DOM 上（挂 SWASH_SPRITES），boot→title→playing 全链 + 3000 帧乱按不抛错
 node js/game.js --headless 1500 <seed>：
-  seed 1   {score:87,  lives:4, rounds:8, hash:a4fa8bc1}
-  seed 7   {score:108, lives:2, rounds:11, hash:97615759}
-  seed 42  {score:70,  lives:3, rounds:7,  hash:038580b3}
-  seed 99  {score:135, lives:4, rounds:9,  hash:00df0df1}
-  seed 2024{score:93,  lives:3, rounds:9,  hash:7c58f2f3}
-被动局（完全不按键，seed 3）：frame=502、state=over、lives=0、score=0、rounds=4 ⇒ 被刺/掉命/game over 链路通。
+  seed 1   {score:87,  lives:4, rounds:8, hash:902c3a82}
+  seed 7   {score:108, lives:2, rounds:11, hash:732c04d6}
+  seed 42  {score:70,  lives:3, rounds:7,  hash:fada090f}
+  seed 99  {score:135, lives:4, rounds:9,  hash:6cecdb86}
+  seed 2024{score:93,  lives:3, rounds:9,  hash:60250f71}
+被动局（完全不按键，seed 3）：frame=502、state=over、lives=0、score=0、rounds=4 ⇒ 玩法层与 P9 零漂移（只有渲染哈希变）。
+（P9 基线原文留档：score/lives/rounds 全部逐字段相同，hash 为 97615759 一族。）
 ```
 
 ### 7.16 仍未闭合（不要当成已知）
@@ -367,8 +370,48 @@ node js/game.js --headless 1500 <seed>：
 2. `$09C5/$09D5` 的领域含义只钉到"该 actor 被击杀次数（影响节拍与出场门限）"，其与波次的关系未证。
 3. `$1186` 快循环在 JS 里被简化成"无键时跑其余 actor + `INC $4E` + 每轮记几百 cycles"，
    原机 `JSR $143B` 的确切子集未逐条对齐。
-4. `$ED` 到底是**水平位置**还是**层/高度**：本批按水平解释（`PX(p)=14+(p-5)*9`）能跑通全部判定，
-   但 `$1E80` 步进步同时改 `X` 与姿态 ⇒ 二维布局仍未裁决。
+4. 【P10 结案】`$ED`/`$08D0-$08D3` = **水平 hires 字节列**（0-39），x=(pos-xoff)×7 像素；
+   纵向位置由精灵头 row0 给定——"二维"分家成**列=位置字节、行=pose 头**两个独立来源，
+   `verify_sprites.js` 对真帧逐像素证实（精灵位 100% ⊆ 帧，见 §8.2）。`$1E80` 步进只动列字节。
 5. `$1D00` 中段字节（`$64/$5A/$50/$E6` 这些门限）的原始设计意图、`$09DD/#$3C/#$27/#$54` 门限含义。
-6. 精灵条带 `$6000-$9AA8` 还没抽成真实美术（40B/行、bit0=最左、`$0900` 目的表 / `$1700` 指针），
-   现渲染仍是占位剪影 ⇒ `gallery_dsk_straight/`、`sheet_top24.png` 待重做。
+6. 【P10 结案】真精灵已按 `$1700` 指针表 + 4 字节头口径提取（`workshop/tools/extract_sprites.js`）、
+   入库为派生资产 `gen/sprites.gen.js` 并接入渲染（§8）；`gallery_dsk_straight/` 已被 `frames_dyn/`
+   真帧取代；`sheet_top24.png` 重做仍待办（标题页美术已由 P4 `assets.gen.js` 承担）。
+
+## 8. 精灵格式与提取（P10 定稿，2026-12-10）
+
+### 8.1 格式与 pose 表
+- pose 号 = `$1700` 指针表索引 = 玩家 `$E8`（0x00-0x0F）= actor 姿态字节低 5 位（实跑域 $11-$22）。
+- 精灵块 = 4 字节头 `[xoff, wb 每行字节数, row0 首行, row1 终止行)` + `wb×(row1-row0)` 字节行优先 7bit 位图（bit0=最左）。
+- 绘制 = OR 叠加：x=(pos-xoff)×7px、y=row0；原机 `$0A00/$0A08` 只切 PAGE1/PAGE2 **不镜像**——
+  左/右朝向是两套独立 pose 组（玩家 0x01-0x07 / 0x08-0x0E；actor 0x11-0x17 / 0x18-0x1E）。
+- 36 pose 实测：人形带 row0=$48/$4C/$4D/$50 → row1=$7D/$80（脚线像素行 125-128）；低位带 pose23/31-34
+  row0=$64/$68；pose0=$7B06（56×32 倒地/擦除块，恰好接在 pose15 数据尾）；pose16/35 全空白（on=0）；
+  pose3 与 pose4 在盘上重叠 1 字节（指针表原样如此，绘制各取自己的字节数，无冲突）。
+  全量尺寸/头 4 字节表 = `node workshop/tools/extract_sprites.js <mem.bin>` 的输出（PNG 拼图 `workshop/frames_dyn/sprites_strip.png`）。
+- 工具：`workshop/tools/extract_sprites.js <mem.bin> [--ascii 1,17,23] [--gen gen/sprites.gen.js]`，
+  内置自证：`$0800/$0900` 行地址表 vs machines `hiresBase(y)` 192 行失配 0。
+- 派生资产：`gen/sprites.gen.js`（36 pose × base64 位图 + xoff/wb/row0/rows/on 元数据；版权卫生=仅派生素描位，无盘/内存镜像）。
+
+### 8.2 对照验证（`workshop/tools/verify_sprites.js <mem.bin> <hires.bin>`）
+OR 语义 ⇒ 真帧必须 ⊇ 该时刻全部精灵位。apple2js 成对快照（内存+hires 页）逐对核验：
+
+| 快照 | 在场对象 | 精灵位 | 帧内含 | 结论 |
+|---|---|---|---|---|
+| fin_30M | 右人形 pose=$11@30 + 玩家 pose=$08@16 | 1049 | 1049 | **100%** |
+| fin_35M | 右人形 pose=$11@28 + 玩家 pose=$08@16 | 1049 | 1049 | **100%** |
+| fin_45M | 右人形 pose=$11@25 + 玩家 pose=$08@16 | 1049 | 1049 | **100%** |
+| fin_50M | 右人形 pose=$12@22 + 玩家 pose=$08@16 | 1124 | 1124 | **100%** |
+| fin_25M | （$E8=$FF/$ED=$FF 擦除/重生段）+两 actor | 1171 | 361 | 内存与帧跨时刻 ⇒ 非反例 |
+| fin_40M | 右人形 pose=$11@22 + 玩家 pose=$08@16 | 1049 | 39 | $08C4 与抓取页不同步 ⇒ 非反例 |
+
+4/6 对**全部精灵位零漏**命中 ⇒ pose→指针→头→位序→字节列 全链正确；两个未中对的内存现场本身
+处于换幕/异页状态，没有发现「精灵位没画进帧」的反例。
+
+### 8.3 渲染接入
+- `js/game.js`：新增 `spriteSheet()`（懒解码 b64）与 `drawPose(buf, sheet, pose, pos, color)`（$0A15/$0A30 口径）；
+  **删除** 占位剪影 `SPRITES`、`normalize/mirror/playerSprite/actorSprite/drawSprite/drawActor` 与 `PX/GROUND/LOWY` 拟合；
+  甲板纹理贴到脚线 `FOOT=128` 以下；剑尖提示线改按人形带 row0=80 取 y（保留为射程 UX，原机剑在位图内）。
+- 导出 API：`SPRITES` → `SPR`（原始精灵表）；浏览器 `index.html` 新增 `<script src="gen/sprites.gen.js">`；
+  browsim 以 `global.SWASH_SPRITES` 挂载等价物。
+- 基线重录见 §7.15：玩法数值逐字段同 P9，渲染哈希换代（seed7 `97615759`→`732c04d6`）。

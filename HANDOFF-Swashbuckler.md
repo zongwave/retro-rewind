@@ -265,3 +265,22 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
   配 `$0900` 目的表 + `$1700` 指针，见 §7.6）替掉占位剪影；② 重做 `gallery_dsk_straight/`
   与 `sheet_top24.png`（用户已指出基本错位）；③ 4 个 actor 的物种命名与 `$ED` 是水平还是层高
   （§7.16 第 1/4 条）。
+
+## 14. P10 真精灵：$1700 36 pose 提取、接入渲染、像素级对照（2026-12-10）✅
+
+- **精灵格式破解并三重自证**：每精灵 = 4 字节头 `[xoff, 每行字节数, 首行 row0, 终止行)` + 行优先 7bit 位图（bit0=最左）；
+  绘制 = OR 叠加，x=(pos-xoff)×7px、y=row0；原机**不镜像**（左/右是两套 pose 组）。P8 §3.4 的「$7C10 描述块 /
+  $7C80 像素源 / 16 项表」勘误为自修改描述块 + 36 项表。全文 = `docs/P8_DYNAMIC.md` §8 + §3.4 重写。
+- **行地址表自证**：`$0800/$0900` 192 行 vs `implementations/js/machines/systems/apple2/hgr.js` 的 `hiresBase(y)` 失配 0
+  （machines 抽象层复用点：`implementations/js/machines/systems/apple2/`）。
+- **对照验证**：`workshop/tools/verify_sprites.js <mem.bin> <hires.bin>`——4/6 个成对快照（fin_30/35/45/50M）
+  精灵位 **100% ⊆ 真帧**；fin_25M（$E8=FF 擦除段）与 fin_40M（页不同步）是快照时序问题，非口径反例。
+- **新资产**：`gen/sprites.gen.js`（36 pose 派生位图，含空 pose16/35 与擦除块 pose0）；
+  工具 = `workshop/tools/extract_sprites.js`（提取/自证/ASCII 预览/`--gen` 导出）+ `verify_sprites.js`；
+  PNG 拼图 = `workshop/frames_dyn/sprites_strip.png`。
+- **渲染换血**：`js/game.js` 删占位剪影与 `playerSprite/actorSprite/PX/GROUND/LOWY`，改 `spriteSheet()/drawPose()` 原机口径；
+  `index.html`/`_browsim.js` 同步装载精灵表。三门全绿；**渲染哈希换代**（seed7 `97615759`→`732c04d6`，
+  五 seed 表见 `docs/P8_DYNAMIC.md` §7.15；被动局 frame=502/lives=0/score=0/rounds=4 不变 ⇒ 玩法零漂移）。
+- **§7.16 结案两条**：第 4 条（`$ED`=水平字节列，行由 pose 头给，二维分家）；第 6 条（真美术已接入）。
+- **P11 待办**：`sheet_top24.png` 重做（用户指出行列错位）；actor 物种命名（人形×2/低位×2 谁是谁，视觉已可猜，缺文本证据）；
+  `$1186` 快循环子集对齐；原机擦除动画（pose0/16 的 OR-only 局限：原机靠换页重放背景清帧，JS 版每帧重绘天然无残影）。

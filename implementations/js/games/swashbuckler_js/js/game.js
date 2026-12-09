@@ -1,4 +1,4 @@
-/* Swashbuckler — 玩法引擎（P9：ML 口径）
+/* Swashbuckler — 玩法引擎（P9：ML 口径 ／ P10：真实精灵渲染）
  * ===================================================================
  * 本文件不再是从盘明文猜玩法的 P6 原型，而是把 apple2js 动态取证拿到的
  * **原机 ML（$0A00-$1FFF）逐条搬进 JS**：
@@ -15,6 +15,22 @@
 'use strict';
 
 const W = 280, H = 192;
+
+// ---------- P10 真实精灵（gen/sprites.gen.js：从原机 $6000-$9AA8 提取，$0A55/$0A15/$0A30 口径） ----------
+// 浏览器：index.html 先加载 sprites.gen.js ⇒ 全局 SWASH_SPRITES；Node/测试：相对路径 require。
+let SPR0 = (typeof globalThis !== 'undefined' && globalThis.SWASH_SPRITES) || null;
+if (!SPR0 && typeof require === 'function') {
+  for (const p of ['../gen/sprites.gen.js', '../../gen/sprites.gen.js']) {
+    try { SPR0 = require(p); break; } catch (e) { /* 该路径不适用 */ }
+  }
+}
+let SPR_CACHE = null;
+function spriteSheet() {
+  if (SPR_CACHE) return SPR_CACHE;
+  if (!SPR0) return null;
+  SPR_CACHE = SPR0.poses.map(q => ({ p: q.p, xoff: q.xoff, wb: q.wb, row0: q.row0, rows: q.rows, on: q.on, bytes: b64ToBytes(q.b64) }));
+  return SPR_CACHE;
+}
 
 // ---------- 1. 时序模型（$0303 延时 = 双层减法循环） ----------
 const CYC_PER_TICK = 75000;                 // 一次主循环迭代 ≈ 75K cycles（$0C16 轮询点实测）
@@ -87,127 +103,8 @@ function buildSteps(seed) {
   return t;
 }
 
-// ---------- 像素精灵 (7px 列, '.'=off  '#'=on) ----------
-const SPRITES = {
-  // 剑客 (向右; 左向用镜像)
-  idle: [
-    '...#...',
-    '...##..',
-    '...##..',
-    '..#.#..',
-    '.#..#..',
-    '#...#..',
-    '##..###',
-    '###..##',
-    '..##...',
-    '..#.#..',
-    '..##...',
-    '##....#',
-  ],
-  lunge: [
-    '...##..',
-    '...##..',
-    '.#.##..',
-    '####...',
-    '..##...',
-    '#.##...',
-    '##.#...',
-    '.##....',
-    '...#...',
-    '...#...',
-    '...#...',
-    '.......',
-  ],
-  // 海盗 (中高, 与你同高)
-  pirate: [
-    '...#...',
-    '..###..',
-    '..###..',
-    '..##...',
-    '.#.#...',
-    '#..#.#.',
-    '##...##',
-    '.#..##.',
-    '.#..#..',
-    '.##....',
-    '.#.#...',
-    '.......',
-  ],
-  // 武士 SAMARIS (与你同高)
-  samari: [
-    '..#.#..',
-    '..###..',
-    '..##.#.',
-    '..#....',
-    '..###..',
-    '....#..',
-    '..##. #',
-    '.###.##',
-    '..##.#.',
-    '..#....',
-    '....#..',
-    '.......',
-  ].map(r => r.replace(/ /g, '.')),
-  // 狗 (低位)
-  dog: [
-    '........',
-    '.##...#.',
-    '#..##..#',
-    '#.######',
-    '##..####',
-    '.####...',
-    '.#..#...',
-    '..#..#..',
-  ],
-  // 蛇 (低位)
-  snake: [
-    '#........',
-    '##.......',
-    '.#.......',
-    '...#....#',
-    '....##.##',
-    '.......##',
-    '........#',
-    '.........',
-  ],
-  // 蜘蛛 (高位)
-  spider: [
-    '#...#...#',
-    '.##.#.##.',
-    '#..###..#',
-    '.##.#.##.',
-    '#...#...#',
-    '.........',
-  ],
-  // OGRE(推断剪影):右侧高举钉头棒
-  ogre: [
-    '.....###',
-    '.....#.#',
-    '..#..###',
-    '.###....',
-    '#####.#.',
-    '#.###.#.',
-    '..###.#.',
-    '..#.#...',
-    '..#.#...',
-    '.##.##..',
-    '.#...#..',
-    '##...##.',
-  ],
-};
-function normalize(def) {
-  const rows = def.map(r => r.replace(/ /g, '.'));
-  const h = rows.length, w = Math.max(...rows.map(r => r.length));
-  const grid = [];
-  for (let y = 0; y < h; y++) {
-    grid[y] = [];
-    for (let x = 0; x < w; x++) grid[y][x] = rows[y][x] === '#';
-  }
-  return { grid, w, h };
-}
-function mirror(grid) {
-  return grid.map(row => row.slice().reverse());
-}
+// （P10：P6 时代的占位剪影／normalize／mirror 已退役——真实精灵在 gen/sprites.gen.js，
+//   pose 号 = 原机 $1700 指针表索引，直接查表绘制，见 §15/§16。）
 
 
 // ---------- 3. 世界状态（字段名 = 原机地址；证据 = 写该字节的例程） ----------
@@ -842,12 +739,21 @@ function setPx(buf, x, y, c) {
   const o = (y * W + x) * 4;
   buf[o] = c[0]; buf[o + 1] = c[1]; buf[o + 2] = c[2]; buf[o + 3] = 255;
 }
-function drawSprite(buf, def, x, y, face, color) {
-  const d = normalize(def);
-  const grid = face < 0 ? mirror(d.grid) : d.grid;
-  for (let yy = 0; yy < d.h; yy++) for (let xx = 0; xx < d.w; xx++) {
-    if (grid[yy][xx]) setPx(buf, Math.round(x + xx), Math.round(y + yy), color || GREEN_ON);
+// $0A15/$0A30 口径绘一个 pose：字节列 = pos - xoff ⇒ x = (pos-xoff)*7px；行 = row0；bit0=最左像素。
+function drawPose(buf, sheet, pose, pos, color) {
+  const q = sheet && sheet[pose & 0x1F];
+  if (!q || !q.rows) return false;
+  const x0 = (pos - q.xoff) * 7;
+  for (let r = 0; r < q.rows; r++) {
+    const y = q.row0 + r;
+    if (y < 0 || y >= H) continue;
+    for (let b = 0; b < q.wb; b++) {
+      const bits = q.bytes[r * q.wb + b];
+      if (!bits) continue;
+      for (let i = 0; i < 7; i++) if ((bits >> i) & 1) setPx(buf, x0 + b * 7 + i, y, color);
+    }
   }
+  return true;
 }
 /* P4: 标题页派生资产（gen/assets.gen.js，构建期由 workshop/tools/gen_assets.js
  * 从 .dsk 扇区112页渲染量化——仅色板索引，无原始盘字节）。sim/headless 默认
@@ -881,45 +787,19 @@ function tickPrologue(w) {
   w.input.key = ''; w.anyPress = false;
 }
 
-// ---------- 15. 姿态 → 精灵（占位美术；真精灵在 $6000-$9AA8 条带里，P10 再抽） ----------
-const SPRITE_EXTRA = {
-  walkA: ['...#...', '..###..', '..#.#..', '..#.#..', '.#...#.', '.#...#.', '##....##', '.#....#.', '.#....#.', '..#..#..'],
-  walkB: ['...#...', '...##..', '..#.#..', '..##...', '.#..#..', '#....#.', '##...##.', '.#...#..', '.#...#..', '..#..#..'],
-  backStab: ['...##..', '...##..', '..####.', '.####..', '..##...##', '..##..#..', '..##.#...', '...##....', '...#.....', '...#.....'],
-  lowStab: ['...##..', '...##..', '..###..', '..##...', '.##....', '###....', '.#.#...', '..##.#.#', '...#..##', '......#.', '......#.'],
-  highStab: ['..#....', '..#.##.', '..####.', '..##...', '...#...', '...#...', '...#...', '...#...', '...#...', '.........'],
-  struck: ['..#..#.', '..####.', '...##..', '..####.', '.##..##', '#......#', '##....##', '.#....#.', '.#....#.', '..#..#..'],
-  fallen: ['........', '........', '........', '.....#..', '###..##.', '.#####..', '..#...#.', '###...##', '........', '........'],
-  lungeL: null,   // 由 lunge 镜像而来
-};
-Object.assign(SPRITES, SPRITE_EXTRA);
-SPRITES.lungeL = SPRITES.lunge.map(r => r.split('').reverse().join(''));   // 左侧突刺 = 右突刺水平镜像
-// 玩家姿态 → 精灵名 + 是否镜像（bit6=1 面向右 = 不镜像；bit6=0 面向左 = 镜像）
-function playerSprite(pose) {
-  const f = (pose & 0x08) !== 0;                    // bit6 组（$08-$0E）面向右
-  const base = pose & 0x07;
-  const table = { 0: 'idle', 1: 'idle', 2: 'highStab', 3: 'backStab', 4: 'lunge', 5: 'lowStab', 6: 'walkA', 7: 'walkB' };
-  if (pose === POSE.STRUCK) return { name: 'struck', face: 1 };
-  if (pose === 0x09) return { name: 'walkB', face: 1 };
-  if (pose === 0x0D) return { name: 'walkA', face: 1 };
-  return { name: table[base] || 'idle', face: f ? 1 : -1 };
-}
-// actor 姿态 → 精灵名（右侧人形 $11-$17 / 左侧人形 $18-$1E / 低位生物 $1F-$22）
-function actorSprite(pose) {
-  if (pose >= 0x1F) return { name: pose <= 0x20 ? 'dog' : 'snake', face: pose <= 0x20 ? -1 : 1 };
-  if (pose >= 0x1D) return { name: 'fallen', face: 1 };
-  if (pose >= 0x18) return { name: (pose & 1) ? 'samari' : 'lunge', face: 1 };
-  if (pose >= 0x11) return { name: (pose >= 0x16) ? 'fallen' : (pose & 1) ? 'pirate' : 'lungeL', face: -1 };
-  return { name: 'idle', face: 1 };
-}
+// ---------- 15. 姿态 → 精灵（P10：pose 号 = $1700 指针表索引，直接查表，无需镜像） ----------
+// 原机左/右朝向是两套独立 pose（玩家 0x01-0x07 左向组 / 0x08-0x0E 右向组，
+// actor 0x11-0x17 / 0x18-0x1E），绘制例程 $0A00/$0A08 只切显存页不镜像；
+// 旧的 playerSprite/actorSprite 名称查表与镜像语义随占位美术一并退役。
 
 // ---------- 16. 渲染（RGBA 280x192，绿色磷光观感） ----------
 const WHITE = [255, 255, 255];
 const GREEN_ON = [120, 255, 120];
 const GREEN_DIM = [40, 90, 40];
 const AMBER = [255, 170, 60];
-const PX = p => 14 + (p - 5) * 9;                   // 原机坐标 5..28 → 屏幕 x
-const GROUND = 138, LOWY = 158;
+const FOOT = 128;
+// P10：x 不再需要 PX() 拟合——精灵自带 (pos-xoff)*7 的原机口径；
+// FOOT=128 = 人形带终止行 row1=$80（实测 pose1/5/… 头 [.., $50, $80]）。
 function render(world, buf) {
   buf.fill(0);
   if (world.state === 'boot' || world.state === 'instr') {
@@ -950,32 +830,30 @@ function render(world, buf) {
   }
   const z = world.z;
   // 甲板纹理 + 地平线
-  for (let y = GROUND + 14; y < H; y++) for (let x = 0; x < W; x++) if (((x ^ y) & 1) === 0) setPx(buf, x, y, GREEN_DIM);
-  for (let x = 0; x < W; x++) setPx(buf, x, GROUND + 12, GREEN_DIM);
+  for (let y = FOOT + 2; y < H; y++) for (let x = 0; x < W; x++) if (((x ^ y) & 1) === 0) setPx(buf, x, y, GREEN_DIM);   // 甲板木纹（脚线 128 以下）
+  for (let x = 0; x < W; x++) setPx(buf, x, FOOT, GREEN_DIM);
   // HUD：$1A48 用 $09C2 画一位命数数字（半逆），这里画文字
   drawText(buf, 'SCORE ' + score(world), 6, 4, GREEN_ON);
   drawText(buf, 'HIGH ' + world.best, 200, 4, GREEN_DIM);
   drawText(buf, 'LIVES ' + z.$09C2, 6, 14, z.$09C2 <= 1 ? AMBER : GREEN_ON);
   if (!z.$09C3) drawText(buf, 'THRUST LOCKED', 170, 14, AMBER);   // $09C3=0 ⇒ L 键退化成 J
-  // 右人形($00E9/$08DE/$08D0)
-  if (z.$00E9 & 0x80) drawActor(buf, world, actorSprite(z.$08DE), PX(z.$08D0), GROUND, z.$00E9 & 0x40);
-  // 左人形($09CD/$09D1/$08D1)
-  if (z.$09CD & 0x80) drawActor(buf, world, actorSprite(z.$09D1), PX(z.$08D1), GROUND, z.$09CD & 0x40);
-  // 右低位生物($09CE/$09D2/$08D2)、左低位生物($09CF/$09D3/$08D3)
-  if (z.$09CE & 0x80) drawSprite(buf, SPRITES[actorSprite(z.$09D2).name], PX(z.$08D2) - 4, LOWY, -1, GREEN_ON);
-  if (z.$09CF & 0x80) drawSprite(buf, SPRITES[actorSprite(z.$09D3).name], PX(z.$08D3) - 4, LOWY, 1, GREEN_ON);
-  // 玩家
-  const ps = playerSprite(z.$E8);
+  // 真实精灵：pose = $1700 索引（actor pose 字节 &0x1F），字节列 = pos（$F9=pos-xoff），y = pose.row0
+  const sheet = spriteSheet();
+  if (z.$00E9 & 0x80) drawPose(buf, sheet, z.$08DE, z.$08D0, (z.$00E9 & 0x40) ? GREEN_DIM : GREEN_ON);  // 右人形
+  if (z.$09CD & 0x80) drawPose(buf, sheet, z.$09D1, z.$08D1, (z.$09CD & 0x40) ? GREEN_DIM : GREEN_ON);  // 左人形
+  if (z.$09CE & 0x80) drawPose(buf, sheet, z.$09D2, z.$08D2, GREEN_ON);                                 // 右低位生物
+  if (z.$09CF & 0x80) drawPose(buf, sheet, z.$09D3, z.$08D3, GREEN_ON);                                 // 左低位生物
   const struck = z.$E8 === POSE.STRUCK;
-  drawSprite(buf, SPRITES[ps.name] || SPRITES.idle, PX(z.$ED) - 4, GROUND - 6, ps.face, struck ? WHITE : GREEN_ON);
-  // 剑尖提示（姿态 $04/$0A/$03/$0C/$05/$0B 才有剑尖，射程可视化）
+  drawPose(buf, sheet, z.$E8, z.$ED, struck ? WHITE : GREEN_ON);                                        // 玩家
+  // 剑尖提示（射程可视化）：人形带 row0=80 ⇒ 平刺 y=104 / 低刺 y=124 / 高刺 y=88 起斜线
+  const faceR = (z.$E8 & 0x08) !== 0;                     // 右向 pose 组 $08-$0E
+  const tipX = z.$ED * 7 + 28;                            // 玩家 8 字节精灵的水平中柱
   if ([0x04, 0x0A, 0x03, 0x0C].indexOf(z.$E8) >= 0) {
-    const dir = ps.face, y = GROUND + 1;
-    for (let i = 0; i < 22; i++) setPx(buf, PX(z.$ED) + dir * (6 + i), y, GREEN_ON);
+    for (let i = 0; i < 22; i++) setPx(buf, tipX + (faceR ? 1 : -1) * (6 + i), 104, GREEN_ON);
   } else if (z.$E8 === 0x05 || z.$E8 === 0x0B) {
-    for (let i = 0; i < 18; i++) setPx(buf, PX(z.$ED) + ps.face * (6 + i), LOWY + 3, GREEN_ON);
+    for (let i = 0; i < 18; i++) setPx(buf, tipX + (faceR ? 1 : -1) * (6 + i), 124, GREEN_ON);
   } else if (z.$E8 === 0x02 || z.$E8 === 0x0E) {
-    for (let i = 0; i < 12; i++) setPx(buf, PX(z.$ED) + ps.face * (4 + i), GROUND - 16 + (i >> 1), GREEN_ON);
+    for (let i = 0; i < 12; i++) setPx(buf, tipX + (faceR ? 1 : -1) * (4 + i), 88 + (i >> 1), GREEN_ON);
   }
   if (world.state === 'over') {
     drawText(buf, 'GAME OVER', 106, 80, GREEN_ON);
@@ -983,10 +861,7 @@ function render(world, buf) {
   }
   return buf;
 }
-function drawActor(buf, world, sp, x, y, dead) {
-  const def = SPRITES[sp.name] || SPRITES.idle;
-  drawSprite(buf, def, x - 4, y - 6, sp.face, dead ? GREEN_DIM : GREEN_ON);
-}
+
 // ---------- 17. 反射式 bot（确定性自检/演示用；口径完全按 $10E2 的射程表） ----------
 function botKey(w) {
   const z = w.z, faceR = () => (z.$E3 & 0x40) !== 0;
@@ -1073,6 +948,6 @@ if (typeof require !== 'undefined' && require.main === module && process.argv.in
   bufferAscii(buf);
 }
 const API = { makeWorld, tick, render, botKey, press, step, score, restart, scriptRun, botRun, hash16, bufferAscii,
-  W, H, SPRITES, POSE, APOSE, KEYMAP, MILESTONES, readBest, writeBest };
+  W, H, SPR: SPR0, POSE, APOSE, KEYMAP, MILESTONES, readBest, writeBest };
 if (typeof module !== 'undefined') module.exports = API;
 if (typeof window !== 'undefined') window.Swash = API;
