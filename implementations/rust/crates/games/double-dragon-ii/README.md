@@ -25,5 +25,10 @@
   写回 Δ 逐位相等（`::model_matches_motion_kernel`，v3 golden；**未**接进 `Game::tick()`，
   接线所需派发时机/参数生命周期属 R-MOVE-2/3）。验证分工：Rust 测试只管「给定 θ,d 的数值律」，
   「哪个写回属于哪次内核调用」的配对关系由 JS 侧 `tools/motion_verify.js` 门禁验证（见契约 v3 节）
-- ⬜ R-MOVE-2 参数生命周期（`$0316` 装载/清零与派发时机）→ R-MOVE-3 状态转换
+- ⬜ R-MOVE-2 参数生命周期与派发：参数**来源**已闭合（P5b8：19 站写入全部落已证 handler，UNPROVEN=0；
+  P5b9：d **既不是路由条件也不是调用条件**——1620 次内核调用里 709 次入口 d 本身就是 0；另有 735 次
+  路由时刻 d=0，其中仅 54 次在 handler 尾部被装载成 d>0，其余 681 次带 0 进内核空跑）；派发侧有**候选模型**
+  「内核调用 ⟺ 该帧该槽被路由到 M=[0,1,2,8,26,27,56] 号 handler」（P5b9 执行流配对 1620=1620、
+  误报/漏报 0，741 次 M 外路由零调用），但帧级放行条件未取证 ⇒ **不命名、不落地**，见
+  `workshop/evidence/p5b9_motion_dispatch_routing.md` → R-MOVE-3 状态转换
 - ⬜ player/entities/scripts/collision/camera 各相位规则：逐批落地，`model_vs_trace.rs` 每批变绿一项

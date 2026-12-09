@@ -101,6 +101,13 @@ f2700-2711 确认转场/f3211-3226 入场转场，管线路径不同，规则不
    槽调用）与参数生命周期——那是 R-MOVE-2/3 的范围。
 4. 验收：`node tools/motion_verify.js tapes/trace_play1_v3.jsonl --from 3227`（退出码即门禁；
    读数与证据链见 `workshop/evidence/p5b6_rmove1_kernel_events.md`）。
+5. **本契约不含派发路由观测量**：`$43,x`（handler 选择子）、`$003C,x`（槽扫描门）、`$80CA`
+   向量表选择都不在 v1/v2/v3 字段里 ⇒ 「这一帧该槽会不会调用内核」目前只能由带内探针流
+   （`workshop/tools/motion_probe.js --mode route` + `motion_route2.js`）验证，**不能**用 golden
+   逐帧配对验证。派发路由的候选模型与读数见 `workshop/evidence/p5b9_motion_dispatch_routing.md`。
+6. **帧归属对长链不可靠**：运行时在 `ppu.frameEnded` 处交还 CPU，一条派发链可被切进两个帧号
+   （P5b9 实测：有路由的帧 910 > 有扫描环的帧 787，按帧桶配对产生 28 例假失配）。凡跨 vblank 的
+   长链断言一律按**执行流顺序**配对，不按帧桶。
 
 ### 规则 R-MOVE-1（运动内核极坐标→直角分解；本契约下第二条落地规则）
 
