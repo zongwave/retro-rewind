@@ -40,6 +40,7 @@ pub fn dispatch<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
         0x5cec => init_game(c, bus),
         0x427a => do_updates(c, bus),
         0x40b4 => main_loop(c, bus),
+        0x441c => try_drop_para(c, bus),
         0x40dd => late_entry(c, bus),
         0x5dea => fire_shell(c, bus),
         0x5eac => update_shells(c, bus),
@@ -1962,6 +1963,306 @@ fn make_sounds<B: Bus>(c: &mut Cpu, bus: &mut B) {
     do_rts(c, bus, 0x60, 0x00);
 }
 
+/// `$44DB-$453F`: try to drop a paratrooper into flier slot X. Returns
+/// `false` when the `drop_para` call did not return normally.
+fn try_drop_slot<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
+    lda_abs_x(c, bus, 0x45D9);
+    sta_zp(c, bus, 0x7B);
+    ldy_abs_x(c, bus, 0x45D5);
+    sty_zp(c, bus, 0x7D);
+    cpy_imm(c, bus, 0x08);
+    let next = c.c;
+    let _ = branch_rel(c, bus, 0xB0, 0x56, next, 0xD9);
+    if next {
+        return true;
+    }
+
+    cmp_abs_y(c, bus, 0x4614);
+    let next = !c.c;
+    let _ = branch_rel(c, bus, 0x90, 0x51, next, 0xD9);
+    if next {
+        return true;
+    }
+
+    cmp_abs_y(c, bus, 0x461C);
+    let lr_ok = c.z;
+    let _ = branch_rel(c, bus, 0xF0, 0x02, lr_ok, 0xB0);
+    if !lr_ok {
+        let next = c.c;
+        let _ = branch_rel(c, bus, 0xB0, 0x4A, next, 0xA2);
+        if next {
+            return true;
+        }
+    }
+
+    ldx_imm(c, bus, 0x03);
+    loop {
+        lda_zp(c, bus, 0x7D);
+        sec(c, bus, 0xFD);
+        sbc_abs_x(c, bus, 0x45D5);
+        let next1 = c.z;
+        let _ = branch_rel(c, bus, 0xF0, 0x3A, next1, 0x90);
+        if !next1 {
+            let next1 = !c.c;
+            let _ = branch_rel(c, bus, 0x90, 0x38, next1, 0x0A);
+            if !next1 {
+                asl_a(c, bus, 0x85);
+                sta_zp(c, bus, 0x7E);
+                ldy_abs_x(c, bus, 0x45C9);
+                let left1 = c.z;
+                let _ = branch_rel(c, bus, 0xF0, 0x16, left1, 0x18);
+                if left1 {
+                    lda_abs_x(c, bus, 0x45D1);
+                    sec(c, bus, 0xE5);
+                    sbc_zp(c, bus, 0x7E);
+                    let next1 = c.n;
+                    let _ = branch_rel(c, bus, 0x30, 0x12, next1, 0xC5);
+                    if !next1 {
+                        cmp_zp(c, bus, 0x7B);
+                        let next1 = !c.c;
+                        let _ = branch_rel(c, bus, 0x90, 0x0E, next1, 0xBD);
+                        if !next1 {
+                            lda_abs_x(c, bus, 0x45CD);
+                            sec(c, bus, 0xE5);
+                            sbc_zp(c, bus, 0x7E);
+                            let next1 = c.n;
+                            let _ = branch_rel(c, bus, 0x30, 0x06, next1, 0xC5);
+                            if !next1 {
+                                cmp_zp(c, bus, 0x7B);
+                                let next = c.z;
+                                let _ = branch_rel(c, bus, 0xF0, 0x08, next, 0x90);
+                                if next {
+                                    return true;
+                                }
+                                let next = !c.c;
+                                let _ = branch_rel(c, bus, 0x90, 0x06, next, 0xCA);
+                                if next {
+                                    return true;
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    clc(c, bus, 0x7D);
+                    adc_abs_x(c, bus, 0x45D1);
+                    cmp_zp(c, bus, 0x7B);
+                    let next1 = !c.c;
+                    let _ = branch_rel(c, bus, 0x90, 0x28, next1, 0xA5);
+                    if !next1 {
+                        lda_zp(c, bus, 0x7E);
+                        clc(c, bus, 0x7D);
+                        adc_abs_x(c, bus, 0x45CD);
+                        cmp_zp(c, bus, 0x7B);
+                        let next = c.z;
+                        let _ = branch_rel(c, bus, 0xF0, 0x24, next, 0x90);
+                        if next {
+                            return true;
+                        }
+                        let next = !c.c;
+                        let _ = branch_rel(c, bus, 0x90, 0x22, next, 0xB0);
+                        if next {
+                            return true;
+                        }
+                        let _ = branch_rel(c, bus, 0xB0, 0x1A, c.c, 0xBD);
+                    }
+                }
+            }
+        }
+
+        dex(c, bus, 0x10);
+        let more = !c.n;
+        if !branch_rel(c, bus, 0x10, 0xBB, more, 0x20) {
+            break;
+        }
+    }
+
+    jsr_push(c, bus, 0x4D, 0x45);
+    run_to(c, bus, 0x453F);
+    c.pc == 0x453F
+}
+
+/// `$441C-$454D`: decide whether to drop a paratrooper this frame. Counts
+/// live paras per ground column, snapshots each flier's projected landing row
+/// and span, then rotates through the four flier slots from an RNG-chosen
+/// index, dropping into the first slot whose span does not collide.
+fn try_drop_para<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    lda_abs(c, bus, 0x5B28);
+    ora_abs(c, bus, 0x42D9);
+    ora_abs(c, bus, 0x42DA);
+    let do_try = c.z;
+    let _ = branch_rel(c, bus, 0xF0, 0x01, do_try, 0x60);
+    if !do_try {
+        do_rts(c, bus, 0x60, 0xA2);
+        return;
+    }
+
+    ldx_imm(c, bus, 0x27);
+    lda_imm(c, bus, 0x00);
+    loop {
+        sta_abs_x(c, bus, 0x45A1);
+        dex(c, bus, 0x10);
+        let more = !c.n;
+        if !branch_rel(c, bus, 0x10, 0xFA, more, 0xA0) {
+            break;
+        }
+    }
+
+    ldy_imm(c, bus, 0x00);
+    loop {
+        lda_abs_y(c, bus, 0x436D);
+        ora_abs_y(c, bus, 0x436E);
+        let not_alive = c.z;
+        let _ = branch_rel(c, bus, 0xF0, 0x06, not_alive, 0xBE);
+        if !not_alive {
+            ldx_abs_y(c, bus, 0x436F);
+            inc_abs_x(c, bus, 0x45A1);
+        }
+        tya(c, bus, 0x18);
+        clc(c, bus, 0x69);
+        adc_imm(c, bus, 0x05);
+        tay(c, bus, 0xC0);
+        cpy_imm(c, bus, 0x28);
+        let cont = !c.c;
+        if !branch_rel(c, bus, 0x90, 0xE9, cont, 0xA2) {
+            break;
+        }
+    }
+
+    ldx_imm(c, bus, 0x04);
+    lda_imm(c, bus, 0xFF);
+    loop {
+        sta_abs_x(c, bus, 0x45D4);
+        dex(c, bus, 0xD0);
+        let cont = !c.z;
+        if !branch_rel(c, bus, 0xD0, 0xFA, cont, 0xA2) {
+            break;
+        }
+    }
+
+    ldx_imm(c, bus, 0x00);
+    stx_zp(c, bus, 0x7A);
+    loop {
+        stx_zp(c, bus, 0x78);
+        lda_abs_x(c, bus, 0x4345);
+        let next = c.z;
+        let _ = branch_rel(c, bus, 0xF0, 0x56, next, 0xBC);
+        if !next {
+            ldy_abs_x(c, bus, 0x4347);
+            sty_zp(c, bus, 0x7B);
+            lsr_a(c, bus, 0x29);
+            and_imm(c, bus, 0x01);
+            sta_zp(c, bus, 0x79);
+            let leftward = c.z;
+            let _ = branch_rel(c, bus, 0xF0, 0x02, leftward, 0x88);
+            if !leftward {
+                dey(c, bus, 0x88);
+                dey(c, bus, 0xC0);
+            }
+            cpy_imm(c, bus, 0x00);
+            let on_left = !c.n;
+            let _ = branch_rel(c, bus, 0x10, 0x02, on_left, 0xA0);
+            if !on_left {
+                ldy_imm(c, bus, 0x00);
+            }
+            sty_zp(c, bus, 0x76);
+            tya(c, bus, 0x18);
+            clc(c, bus, 0x69);
+            adc_imm(c, bus, 0x05);
+            cmp_imm(c, bus, 0x28);
+            let on_right = !c.c;
+            let _ = branch_rel(c, bus, 0x90, 0x02, on_right, 0xA9);
+            if !on_right {
+                lda_imm(c, bus, 0x27);
+            }
+            sta_zp(c, bus, 0x77);
+
+            ldy_abs(c, bus, 0x42EF);
+            lda_abs_y(c, bus, 0x6277);
+            ldy_imm(c, bus, 0x00);
+            sec(c, bus, 0xFD);
+            sbc_abs_x(c, bus, 0x4346);
+            jmp_abs(c, bus, 0x4495);
+            loop {
+                let iter = !c.z;
+                if !branch_rel(c, bus, 0xD0, 0xFA, iter, 0xA6) {
+                    break;
+                }
+                iny(c, bus, 0x38);
+                sec(c, bus, 0xE9);
+                sbc_imm(c, bus, 0x0E);
+            }
+
+            ldx_zp(c, bus, 0x7A);
+            tya(c, bus, 0x9D);
+            sta_abs_x(c, bus, 0x45D5);
+            lda_zp(c, bus, 0x76);
+            sta_abs_x(c, bus, 0x45CD);
+            lda_zp(c, bus, 0x77);
+            sta_abs_x(c, bus, 0x45D1);
+            lda_zp(c, bus, 0x79);
+            sta_abs_x(c, bus, 0x45C9);
+            let rightward = !c.z;
+            let _ = branch_rel(c, bus, 0xD0, 0x02, rightward, 0xA9);
+            if !rightward {
+                lda_imm(c, bus, 0x02);
+            }
+            clc(c, bus, 0x65);
+            adc_zp(c, bus, 0x7B);
+            sta_abs_x(c, bus, 0x45D9);
+        }
+
+        inc_zp(c, bus, 0x7A);
+        lda_zp(c, bus, 0x78);
+        clc(c, bus, 0x69);
+        adc_imm(c, bus, 0x0A);
+        tax(c, bus, 0xE0);
+        cpx_imm(c, bus, 0x28);
+        let cont = !c.c;
+        if !branch_rel(c, bus, 0x90, 0x97, cont, 0xAD) {
+            break;
+        }
+    }
+
+    lda_abs(c, bus, 0x42E4);
+    and_imm(c, bus, 0x1F);
+    sec(c, bus, 0xE9);
+    loop {
+        sbc_imm(c, bus, 0x04);
+        let cont = c.c;
+        if !branch_rel(c, bus, 0xB0, 0xFC, cont, 0x69) {
+            break;
+        }
+    }
+    adc_imm(c, bus, 0x04);
+    tax(c, bus, 0x86);
+    loop {
+        stx_zp(c, bus, 0x78);
+        lda_abs(c, bus, 0x42E5);
+        pha(c, bus, 0x2A);
+        rol_a(c, bus, 0x68);
+        pla(c, bus, 0x2A);
+        rol_a(c, bus, 0x8D);
+        sta_abs(c, bus, 0x42E5);
+        if !try_drop_slot(c, bus) {
+            return;
+        }
+        ldx_zp(c, bus, 0x78);
+        inx(c, bus, 0xE0);
+        cpx_imm(c, bus, 0x04);
+        let lt4 = !c.c;
+        let _ = branch_rel(c, bus, 0x90, 0x02, lt4, 0xA2);
+        if !lt4 {
+            ldx_imm(c, bus, 0x00);
+        }
+        dec_zp(c, bus, 0x7A);
+        let cont = !c.z;
+        if !branch_rel(c, bus, 0xD0, 0x83, cont, 0x60) {
+            break;
+        }
+    }
+    do_rts(c, bus, 0x60, 0xAD);
+}
+
 #[inline]
 fn branch_rel<B: Bus>(
     c: &mut Cpu,
@@ -3066,6 +3367,81 @@ fn lda_ind_y<B: Bus>(c: &mut Cpu, bus: &mut B, zp: u8) {
     let v = ind_y_read(c, bus, zp);
     c.a = v;
     c.nz(v);
+    edge(c);
+}
+
+#[inline]
+fn ora_abs<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
+    let _ = fetch_const(c, bus, 0x0D);
+    let v = abs_read(c, bus, base);
+    c.a |= v;
+    c.nz(c.a);
+    edge(c);
+}
+
+#[inline]
+fn ora_abs_y<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
+    let _ = fetch_const(c, bus, 0x19);
+    let v = abs_y_read(c, bus, base);
+    c.a |= v;
+    c.nz(c.a);
+    edge(c);
+}
+
+#[inline]
+fn inc_abs_x<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
+    let _ = fetch_const(c, bus, 0xFE);
+    let elo = fetch_const(c, bus, (base & 0xff) as u8);
+    let ehi = fetch_const(c, bus, (base >> 8) as u8);
+    let eb = ((ehi as u16) << 8) | elo as u16;
+    let ea = eb.wrapping_add(c.x as u16);
+    let _ = bus.read((eb & 0xFF00) | (ea & 0x00FF));
+    let v0 = bus.read(ea);
+    bus.write(ea, v0);
+    let v = v0.wrapping_add(1);
+    c.nz(v);
+    bus.write(ea, v);
+    edge(c);
+}
+
+#[inline]
+fn inc_zp<B: Bus>(c: &mut Cpu, bus: &mut B, addr: u8) {
+    let _ = fetch_const(c, bus, 0xE6);
+    zp_inc(c, bus, addr);
+    edge(c);
+}
+
+#[inline]
+fn lsr_a<B: Bus>(c: &mut Cpu, bus: &mut B, dummy: u8) {
+    let _ = fetch_const(c, bus, 0x4A);
+    let _ = read_const(bus, c.pc, dummy);
+    let v = c.lsr(c.a);
+    c.a = v;
+    edge(c);
+}
+
+#[inline]
+fn rol_a<B: Bus>(c: &mut Cpu, bus: &mut B, dummy: u8) {
+    let _ = fetch_const(c, bus, 0x2A);
+    let _ = read_const(bus, c.pc, dummy);
+    let v = c.rol(c.a);
+    c.a = v;
+    edge(c);
+}
+
+#[inline]
+fn cmp_abs_y<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
+    let _ = fetch_const(c, bus, 0xD9);
+    let v = abs_y_read(c, bus, base);
+    c.cmp(c.a, v);
+    edge(c);
+}
+
+#[inline]
+fn adc_abs_x<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
+    let _ = fetch_const(c, bus, 0x7D);
+    let v = abs_x_read(c, bus, base);
+    c.adc(v);
     edge(c);
 }
 

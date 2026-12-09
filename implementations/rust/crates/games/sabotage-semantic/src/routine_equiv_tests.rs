@@ -679,6 +679,50 @@ fn routines() -> Vec<Routine> {
             ],
         },
         Routine {
+            name: "try_drop_para",
+            entry: 0x441C,
+            cases: vec![
+                Case::new("early-out").patch(0x5B28, 0x01),
+                Case::new("no-fliers")
+                    .patch(0x5B28, 0x00)
+                    .patch(0x42D9, 0x00)
+                    .patch(0x42DA, 0x00)
+                    .patch(0x4345, 0x00)
+                    .patch(0x434F, 0x00)
+                    .patch(0x4359, 0x00)
+                    .patch(0x4363, 0x00)
+                    .patch(0x42E4, 0x00)
+                    .patch(0x42E5, 0x00),
+                Case::new("one-flier")
+                    .patch(0x5B28, 0x00)
+                    .patch(0x42D9, 0x00)
+                    .patch(0x42DA, 0x00)
+                    .patch(0x4345, 0x01)
+                    .patch(0x4346, 0x10)
+                    .patch(0x4347, 0x20)
+                    .patch(0x434F, 0x00)
+                    .patch(0x4359, 0x00)
+                    .patch(0x4363, 0x00)
+                    .patch(0x42E4, 0x15)
+                    .patch(0x42E5, 0x00)
+                    .patch(0x42EF, 0x00),
+                Case::new("one-flier-rng")
+                    .patch(0x5B28, 0x00)
+                    .patch(0x42D9, 0x00)
+                    .patch(0x42DA, 0x00)
+                    .patch(0x4345, 0x02)
+                    .patch(0x4346, 0x30)
+                    .patch(0x4347, 0x40)
+                    .patch(0x434F, 0x00)
+                    .patch(0x4359, 0x00)
+                    .patch(0x4363, 0x00)
+                    .patch(0x42E4, 0x3C)
+                    .patch(0x42E5, 0x01)
+                    .patch(0x42EF, 0x01),
+                Case::random("random0"),
+            ],
+        },
+        Routine {
             name: "explode_gun",
             entry: 0x6C06,
             cases: vec![
