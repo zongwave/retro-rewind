@@ -1,0 +1,208 @@
+########## phys 866b-8695
+$866b ph$0866b  b5 43    lda    $43,X
+$866d ph$0866d  30 14    bmi    ph$08683
+$866f ph$0866f  20 26 a0 jsr    $a026
+$8672 ph$08672  a9 00    lda    #$00
+$8674 ph$08674  9d 16 03 sta    $0316,X
+$8677 ph$08677  95 55    sta    $55,X
+$8679 ph$08679  a9 06    lda    #$06
+$867b ph$0867b  95 c7    sta    $c7,X
+$867d ph$0867d  b5 4a    lda    $4a,X
+$867f ph$0867f  29 3f    and    #$3f
+$8681 ph$08681  95 4a    sta    $4a,X
+$8683 ph$08683  f6 55    inc    $55,X
+$8685 ph$08685  b5 55    lda    $55,X
+$8687 ph$08687  c9 08    cmp    #$08
+$8689 ph$08689  90 04    bcc    ph$0868f
+$868b ph$0868b  a9 00    lda    #$00
+$868d ph$0868d  95 43    sta    $43,X
+$868f ph$0868f  20 e5 9d jsr    $9de5
+$8692 ph$08692  60       rts    
+$8693 ph$08693  b5 43    lda    $43,X
+
+########## phys 876b-87d0
+$876b ph$0876b  b5 43    lda    $43,X
+$876d ph$0876d  30 26    bmi    ph$08795
+$876f ph$0876f  20 26 a0 jsr    $a026
+$8772 ph$08772  a9 00    lda    #$00
+$8774 ph$08774  9d 16 03 sta    $0316,X
+$8777 ph$08777  9d e7 03 sta    $03e7,X
+$877a ph$0877a  a9 0a    lda    #$0a
+$877c ph$0877c  95 c7    sta    $c7,X
+$877e ph$0877e  b5 4a    lda    $4a,X
+$8780 ph$08780  29 7f    and    #$7f
+$8782 ph$08782  95 4a    sta    $4a,X
+$8784 ph$08784  a9 46    lda    #$46
+$8786 ph$08786  20 06 c0 jsr    $c006
+$8789 ph$08789  a9 20    lda    #$20
+$878b ph$0878b  95 55    sta    $55,X
+$878d ph$0878d  e0 02    cpx    #$02
+$878f ph$0878f  b0 04    bcs    ph$08795
+$8791 ph$08791  a9 14    lda    #$14
+$8793 ph$08793  95 55    sta    $55,X
+$8795 ph$08795  bd 1e 04 lda    $041e,X
+$8798 ph$08798  d0 13    bne    ph$087ad
+$879a ph$0879a  b5 bf    lda    $bf,X
+$879c ph$0879c  c9 07    cmp    #$07
+$879e ph$0879e  d0 05    bne    ph$087a5
+$87a0 ph$087a0  a9 28    lda    #$28
+$87a2 ph$087a2  95 43    sta    $43,X
+$87a4 ph$087a4  60       rts    
+$87a5 ph$087a5  a9 26    lda    #$26
+$87a7 ph$087a7  95 43    sta    $43,X
+$87a9 ph$087a9  20 e5 9d jsr    $9de5
+$87ac ph$087ac  60       rts    
+$87ad ph$087ad  d6 55    dec    $55,X
+$87af ph$087af  d0 0a    bne    ph$087bb
+$87b1 ph$087b1  a9 12    lda    #$12
+$87b3 ph$087b3  95 43    sta    $43,X
+$87b5 ph$087b5  b5 4a    lda    $4a,X
+$87b7 ph$087b7  29 3f    and    #$3f
+$87b9 ph$087b9  95 4a    sta    $4a,X
+$87bb ph$087bb  20 e5 9d jsr    $9de5
+$87be ph$087be  60       rts    
+$87bf ph$087bf  b5 43    lda    $43,X
+$87c1 ph$087c1  30 2e    bmi    ph$087f1
+$87c3 ph$087c3  20 26 a0 jsr    $a026
+$87c6 ph$087c6  20 2b a2 jsr    $a22b
+$87c9 ph$087c9  20 56 a0 jsr    $a056
+$87cc ph$087cc  a9 02    lda    #$02
+$87ce ph$087ce  9d 16 03 sta    $0316,X
+
+########## phys 09933-09975
+$9933 ph$09933  b5 43    lda    $43,X
+$9935 ph$09935  30 11    bmi    ph$09948
+$9937 ph$09937  20 26 a0 jsr    $a026
+$993a ph$0993a  b5 4a    lda    $4a,X
+$993c ph$0993c  29 3f    and    #$3f
+$993e ph$0993e  95 4a    sta    $4a,X
+$9940 ph$09940  a9 20    lda    #$20
+$9942 ph$09942  95 55    sta    $55,X
+$9944 ph$09944  a9 00    lda    #$00
+$9946 ph$09946  95 c7    sta    $c7,X
+$9948 ph$09948  d6 55    dec    $55,X
+$994a ph$0994a  d0 0d    bne    ph$09959
+$994c ph$0994c  b5 bf    lda    $bf,X
+$994e ph$0994e  38       sec    
+$994f ph$0994f  e9 12    sbc    #$12
+$9951 ph$09951  a8       tay    
+$9952 ph$09952  b9 63 99 lda    $9963,Y
+$9955 ph$09955  f0 02    beq    ph$09959
+$9957 ph$09957  95 43    sta    $43,X
+$9959 ph$09959  5e 16 03 lsr    $0316,X
+$995c ph$0995c  20 e5 9d jsr    $9de5
+$995f ph$0995f  20 38 9e jsr    $9e38
+$9962 ph$09962  60       rts    
+$9963 ph$09963  00       brk    
+$9964 ph$09964  00       brk    
+$9965 ph$09965  6f 00 66 rra    $6600
+$9968 ph$09968  00       brk    
+$9969 ph$09969  00       brk    
+$996a ph$0996a  00       brk    
+$996b ph$0996b  00       brk    
+$996c ph$0996c  00       brk    
+$996d ph$0996d  00       brk    
+$996e ph$0996e  00       brk    
+$996f ph$0996f  00       brk    
+$9970 ph$09970  b5 43    lda    $43,X
+$9972 ph$09972  30 03    bmi    ph$09977
+$9974 ph$09974  20 26 a0 jsr    $a026
+
+########## phys 81ca-8245
+$81ca ph$081ca  bd 16 03 lda    $0316,X
+$81cd ph$081cd  4a       lsr    #$9d
+$81ce ph$081ce  9d 16 03 sta    $0316,X
+$81d1 ph$081d1  b5 43    lda    $43,X
+$81d3 ph$081d3  30 16    bmi    ph$081eb
+$81d5 ph$081d5  09 80    ora    #$80
+$81d7 ph$081d7  95 43    sta    $43,X
+$81d9 ph$081d9  b5 4a    lda    $4a,X
+$81db ph$081db  29 3c    and    #$3c
+$81dd ph$081dd  95 4a    sta    $4a,X
+$81df ph$081df  b5 c7    lda    $c7,X
+$81e1 ph$081e1  29 7f    and    #$7f
+$81e3 ph$081e3  c9 03    cmp    #$03
+$81e5 ph$081e5  90 04    bcc    ph$081eb
+$81e7 ph$081e7  a9 02    lda    #$02
+$81e9 ph$081e9  95 c7    sta    $c7,X
+$81eb ph$081eb  20 38 9e jsr    $9e38
+$81ee ph$081ee  20 e5 9d jsr    $9de5
+$81f1 ph$081f1  60       rts    
+$81f2 ph$081f2  b5 43    lda    $43,X
+$81f4 ph$081f4  30 23    bmi    ph$08219
+$81f6 ph$081f6  20 26 a0 jsr    $a026
+$81f9 ph$081f9  b5 4a    lda    $4a,X
+$81fb ph$081fb  29 3e    and    #$3e
+$81fd ph$081fd  95 4a    sta    $4a,X
+$81ff ph$081ff  b4 bf    ldy    $bf,X
+$8201 ph$08201  b9 40 82 lda    $8240,Y
+$8204 ph$08204  9d 16 03 sta    $0316,X
+$8207 ph$08207  a9 04    lda    #$04
+$8209 ph$08209  95 55    sta    $55,X
+$820b ph$0820b  b5 c7    lda    $c7,X
+$820d ph$0820d  29 7f    and    #$7f
+$820f ph$0820f  c9 03    cmp    #$03
+$8211 ph$08211  b0 06    bcs    ph$08219
+$8213 ph$08213  a8       tay    
+$8214 ph$08214  b9 54 82 lda    $8254,Y
+$8217 ph$08217  95 5c    sta    $5c,X
+$8219 ph$08219  f6 55    inc    $55,X
+$821b ph$0821b  b5 55    lda    $55,X
+$821d ph$0821d  c9 05    cmp    #$05
+$821f ph$0821f  90 18    bcc    ph$08239
+$8221 ph$08221  a9 00    lda    #$00
+$8223 ph$08223  95 55    sta    $55,X
+$8225 ph$08225  b5 5c    lda    $5c,X
+$8227 ph$08227  a8       tay    
+$8228 ph$08228  b9 58 82 lda    $8258,Y
+$822b ph$0822b  95 c7    sta    $c7,X
+$822d ph$0822d  f6 5c    inc    $5c,X
+$822f ph$0822f  a9 03    lda    #$03
+$8231 ph$08231  d5 5c    cmp    $5c,X
+$8233 ph$08233  b0 04    bcs    ph$08239
+$8235 ph$08235  a9 00    lda    #$00
+$8237 ph$08237  95 5c    sta    $5c,X
+$8239 ph$08239  20 38 9e jsr    $9e38
+$823c ph$0823c  20 e5 9d jsr    $9de5
+$823f ph$0823f  60       rts    
+$8240 ph$08240  04 04    nop    $04
+$8242 ph$08242  02       kil    
+$8243 ph$08243  02       kil    
+$8244 ph$08244  02       kil    
+
+########## phys 825c-82a5
+$825c ph$0825c  b5 43    lda    $43,X
+$825e ph$0825e  30 11    bmi    ph$08271
+$8260 ph$08260  20 26 a0 jsr    $a026
+$8263 ph$08263  a0 05    ldy    #$05
+$8265 ph$08265  b5 bf    lda    $bf,X
+$8267 ph$08267  c9 0f    cmp    #$0f
+$8269 ph$08269  d0 02    bne    ph$0826d
+$826b ph$0826b  a0 08    ldy    #$08
+$826d ph$0826d  98       tya    
+$826e ph$0826e  9d 16 03 sta    $0316,X
+$8271 ph$08271  a9 00    lda    #$00
+$8273 ph$08273  20 70 a3 jsr    $a370
+$8276 ph$08276  20 38 9e jsr    $9e38
+$8279 ph$08279  60       rts    
+$827a ph$0827a  1a       nop    
+$827b ph$0827b  1b 1c 1d nop    $1d1c,Y
+$827e ph$0827e  1e 1f fe asl    $fe1f,X
+$8281 ph$08281  01 01    ora    ($01,X)
+$8283 ph$08283  01 01    ora    ($01,X)
+$8285 ph$08285  01 01    ora    ($01,X)
+$8287 ph$08287  b5 43    lda    $43,X
+$8289 ph$08289  30 1a    bmi    ph$082a5
+$828b ph$0828b  20 26 a0 jsr    $a026
+$828e ph$0828e  a9 00    lda    #$00
+$8290 ph$08290  9d 16 03 sta    $0316,X
+$8293 ph$08293  a9 06    lda    #$06
+$8295 ph$08295  95 55    sta    $55,X
+$8297 ph$08297  a9 04    lda    #$04
+$8299 ph$08299  b5 c7    lda    $c7,X
+$829b ph$0829b  29 7f    and    #$7f
+$829d ph$0829d  c9 04    cmp    #$04
+$829f ph$0829f  f0 04    beq    ph$082a5
+$82a1 ph$082a1  a9 01    lda    #$01
+$82a3 ph$082a3  95 5c    sta    $5c,X
+

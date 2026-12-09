@@ -1,0 +1,159 @@
+== P5b25 参数生命周期静态层：$0316,x 写站 × 腿归属 ==
+[A] 已证 spans 内 $0316..$031C 写站=60 条（形态全 ROM 扫描=60 条）
+    归属不到已证例程的形态命中=0
+    已证 spans 内静态不可判定的间接写站=4 条：ph$1fd7b@page4_fill_shift（sta ($4),Y） ph$1b656@scene_mode6_service_b5b9（sta ($29),Y） ph$1b745@scene_mode6_service_b5b9（sta ($b7),Y） ph$1b753@scene_mode6_service_b5b9（sta ($b7),Y）
+    已对齐有归属却没进表的形态=0（必须 0）
+    腿分布={"init":52,"nogate":3,"tail":3,"other":2}
+    预测子类分布（both＝每次路由都写／init＝只在决策前 b7=0 时写／tail＝只在 b7=1 时写／other·nogate＝预测域外）={"both":4,"init":51,"nogate":3,"other":2}  其中 RMW 形态（一次执行两条总线写）=ph$09959/LSR
+    预测域外的站（不进计数恒等，单独记账）=ph$0839d/nogate@slot_timer_clear_8397（无 handler 索引）  ph$09336/other@state28_partnerlock_9321  ph$09ac6/other@state72_table_9a9e  ph$102b1/nogate@script_state_gate_8279（无 handler 索引）  ph$1048d/nogate@cam_pair_dist_846f（无 handler 索引）
+    值来源分布={"SELF_OP":2,"TABLE_Y":1,"FROM_Y":1,"CONST":54,"OTHER":2}
+
+[B] P5b24 三个掩码清除站：同一例程内的 $0316 写站与 $4A 掩码写手是否同腿
+  · c26 state26_gate_876b 位门={"read":"ph$0876b","gate":"ph$0876d","skip":"ph$08795"}
+      $4A 写手=[{"ph":34690,"txt":"sta $4a,X","mn":"sta","val":"can","leg":"init"},{"ph":34745,"txt":"sta $4a,X","mn":"sta","val":"can","leg":"other"}]
+      $0316 写站=[{"ph":34676,"mn":"STA","txt":"sta $0316,X","leg":"init","src":"CONST:0x0","pred":"imm=0x0（清零）"}]
+      本例程内的运动内核调用=[]
+      ⇒ init 腿上同时有 $0316 写与 $4A 掩码写=是
+  · canim6 anim6_timer_866b 位门={"read":"ph$0866b","gate":"ph$0866d","skip":"ph$08683"}
+      $4A 写手=[{"ph":34433,"txt":"sta $4a,X","mn":"sta","val":"can","leg":"init"}]
+      $0316 写站=[{"ph":34420,"mn":"STA","txt":"sta $0316,X","leg":"init","src":"CONST:0x0","pred":"imm=0x0（清零）"}]
+      本例程内的运动内核调用=[]
+      ⇒ init 腿上同时有 $0316 写与 $4A 掩码写=是
+  · cs6065 state60_65_countdown_9933 位门={"read":"ph$09933","gate":"ph$09935","skip":"ph$09948"}
+      $4A 写手=[{"ph":39230,"txt":"sta $4a,X","mn":"sta","val":"can","leg":"init"}]
+      $0316 写站=[{"ph":39257,"mn":"LSR","txt":"lsr $0316,X","leg":"tail","src":"SELF_OP","pred":"pre>>1"}]
+      本例程内的运动内核调用=["ph$0995f:jsr"]
+      ⇒ init 腿上同时有 $0316 写与 $4A 掩码写=否
+
+[C] 预防性掩码站所在的衰减/重启尾（P5b24 §9 ivC 提到的 ph$81dd 家族）
+  · slot_decay_tail_81ca 位门={"read":"ph$081d1","gate":"ph$081d3","skip":"ph$081eb"} $4A=[{"ph":33245,"txt":"sta $4a,X","mn":"sta","val":"can","leg":"init"}] $0316=[{"ph":33230,"mn":"STA","txt":"sta $0316,X","leg":"init","src":"SELF_OP","pred":"pre>>1"}] K=["ph$081eb:jsr"]
+  · slot_restart_tail_81f2 位门={"read":"ph$081f2","gate":"ph$081f4","skip":"ph$08219"} $4A=[{"ph":33277,"txt":"sta $4a,X","mn":"sta","val":"can","leg":"init"}] $0316=[{"ph":33284,"mn":"STA","txt":"sta $0316,X","leg":"init","src":"TABLE_Y","pred":"rom[abs+Y]"}] K=["ph$08239:jsr"]
+  · clear_visible_bits 位门=null $4A=[{"ph":40383,"txt":"sta $4a,X","mn":"sta","val":"can","leg":"nogate"}] $0316=[] K=[]
+
+[D] 与 P5b8 已发表写站表对拍（19 站／879 写）：
+    ○ ph$1fd7b 不在 $0316,X 形态表里，但＝间接写站（page4_fill_shift，sta (zp),Y），静态不可判定属预期
+    19 站对拍：归属不符=0，间接形态豁免=1（应恰为 1 条 page4_fill_shift）
+
+[D2] 每个 handler 索引的参数动作（装载值／清零／自操作／所在腿／是否调内核）——参数生命周期表的静态面
+    有参数动作的索引数=59（128 项里）
+    000:081ce/init/pre>>1/K
+    001:08204/init/TABLE_Y/K
+    002:0826e/init/FROM_Y/K
+    003:08290/init/#0
+    005:08300/init/#0
+    006:0834f/init/#0
+    007:0837c/init/#2
+    008:083b9/init/#4 083db/init/#0
+    009:083f7/init/#5/K
+    010:08424/init/#8/K
+    011:0845c/init/#3/K
+    012:084a4/init/#a 0853a/tail/OTHER
+    014:085af/init/#3/K
+    016:08602/init/#3/K
+    017:08628/init/#0
+    018:08674/init/#0
+    020:086bb/init/#0
+    021:086e0/init/#0
+    022:08703/init/#0
+    023:08726/init/#0
+    024:08749/init/#0
+    025:08774/init/#0
+    026:087ce/init/#2/K
+    027:08812/init/#3/K
+    028:08847/init/#4/K
+    029:0887c/init/#6/K
+    030:088ac/init/#7/K
+    031:0890e/init/#2/K
+    032:08941/init/#10/K
+    033:0897b/init/#2/K
+    034:089b5/init/#5/K
+    045:08c94/init/#0
+    048:08d2d/init/#0
+    049:08d52/init/#0
+    051:08d9d/init/#0
+    056:08e5a/init/#3/K
+    058:08ea1/init/#4/K
+    063:08f7b/init/#0
+    072:091cd/init/#5
+    073:09203/init/#5/K
+    074:09228/init/#8/K
+    075:09250/init/#0
+    078:09336/other/#0
+    093:098af/init/#7/K
+    096:09959/tail/pre>>1/K
+    097:09959/tail/pre>>1/K
+    098:09959/tail/pre>>1/K
+    099:09959/tail/pre>>1/K
+    100:09959/tail/pre>>1/K
+    101:09959/tail/pre>>1/K
+    104:099f4/init/#10/K
+    108:09ac6/other/#1/K
+    109:09afe/init/#a/K
+    110:09b1b/init/#5/K
+    112:09b74/init/#c/K
+    113:09bbd/init/#10/K 09bc0/init/#10/K
+    116:09cdc/tail/OTHER/K
+    119:09d34/init/#10/K
+    125:09da5/init/#9/K
+
+[E] 全部写站明细（腿／值来源／所在例程／handler 索引）
+  ph$081ce  sta $0316,X        腿=init    值=SELF_OP     pred=pre>>1       routine=slot_decay_tail_81ca idx=[0] 内核=["jsr"]
+  ph$08204  sta $0316,X        腿=init    值=TABLE_Y     pred=rom[abs+Y]   routine=slot_restart_tail_81f2 idx=[1] 内核=["jsr"]
+  ph$0826e  sta $0316,X        腿=init    值=FROM_Y      pred=Y            routine=slot_timer_preset_825c idx=[2] 内核=["jsr"]
+  ph$08290  sta $0316,X        腿=init    值=CONST:0x0   pred=imm=0x0（清零）  routine=anim_walk_fwd_8287 idx=[3] 内核=[]
+  ph$08300  sta $0316,X        腿=init    值=CONST:0x0   pred=imm=0x0（清零）  routine=anim_walk_back_82f3 idx=[5] 内核=[]
+  ph$0834f  sta $0316,X        腿=init    值=CONST:0x0   pred=imm=0x0（清零）  routine=slot_init_tail_a_8343 idx=[6] 内核=[]
+  ph$0837c  sta $0316,X        腿=init    值=CONST:0x2   pred=imm=0x2      routine=anim_init3_8370 idx=[7] 内核=[]
+  ph$0839d  sta $0316,X        腿=nogate  值=CONST:0x0   pred=imm=0x0（清零）  routine=slot_timer_clear_8397 idx=[] 内核=["jsr"]
+  ph$083b9  sta $0316,X        腿=init    值=CONST:0x4   pred=imm=0x4      routine=slot_init_tail_b_83ad idx=[8] 内核=[]
+  ph$083db  sta $0316,X        腿=init    值=CONST:0x0   pred=imm=0x0（清零）  routine=slot_init_tail_b_83ad idx=[8] 内核=[]
+  ph$083f7  sta $0316,X        腿=init    值=CONST:0x5   pred=imm=0x5      routine=anim_init_83eb idx=[9] 内核=["jsr"]
+  ph$08424  sta $0316,X        腿=init    值=CONST:0x8   pred=imm=0x8      routine=anim_init2_8418 idx=[10] 内核=["jsr"]
+  ph$0845c  sta $0316,X        腿=init    值=CONST:0x3   pred=imm=0x3      routine=anim_hop_8445 idx=[11] 内核=["tailjmp"]
+  ph$084a4  sta $0316,X        腿=init    值=CONST:0xa   pred=imm=0xa      routine=anim_tag_848d idx=[12] 内核=[]
+  ph$0853a  sta $0316,Y        腿=tail    值=OTHER       pred=?            routine=anim_tag_848d idx=[12] 内核=[]
+  ph$085af  sta $0316,X        腿=init    值=CONST:0x3   pred=imm=0x3      routine=anim_relay2_85a0 idx=[14] 内核=["jsr"]
+  ph$08602  sta $0316,X        腿=init    值=CONST:0x3   pred=imm=0x3      routine=anim_relay5_85f9 idx=[16] 内核=["jsr"]
+  ph$08628  sta $0316,X        腿=init    值=CONST:0x0   pred=imm=0x0（清零）  routine=anim_opp_mark_861f idx=[17] 内核=[]
+  ph$08674  sta $0316,X        腿=init    值=CONST:0x0   pred=imm=0x0（清零）  routine=anim6_timer_866b idx=[18] 内核=[]
+  ph$086bb  sta $0316,X        腿=init    值=CONST:0x0   pred=imm=0x0（清零）  routine=anim7_timer_86b2 idx=[20] 内核=[]
+  ph$086e0  sta $0316,X        腿=init    值=CONST:0x0   pred=imm=0x0（清零）  routine=anim8_timer_86d7 idx=[21] 内核=[]
+  ph$08703  sta $0316,X        腿=init    值=CONST:0x0   pred=imm=0x0（清零）  routine=anim7_relay18_86fa idx=[22] 内核=[]
+  ph$08726  sta $0316,X        腿=init    值=CONST:0x0   pred=imm=0x0（清零）  routine=anim8_relay18_871d idx=[23] 内核=[]
+  ph$08749  sta $0316,X        腿=init    值=CONST:0x0   pred=imm=0x0（清零）  routine=anim9_hold_8740 idx=[24] 内核=[]
+  ph$08774  sta $0316,X        腿=init    值=CONST:0x0   pred=imm=0x0（清零）  routine=state26_gate_876b idx=[25] 内核=[]
+  ph$087ce  sta $0316,X        腿=init    值=CONST:0x2   pred=imm=0x2      routine=pose7scale_a_87bf idx=[26] 内核=["jsr"]
+  ph$08812  sta $0316,X        腿=init    值=CONST:0x3   pred=imm=0x3      routine=pose7scale_b_8803 idx=[27] 内核=["tailjmp"]
+  ph$08847  sta $0316,X        腿=init    值=CONST:0x4   pred=imm=0x4      routine=pose7scale_c_8838 idx=[28] 内核=["tailjmp"]
+  ph$0887c  sta $0316,X        腿=init    值=CONST:0x6   pred=imm=0x6      routine=pose7scale_d_886d idx=[29] 内核=["tailjmp"]
+  ph$088ac  sta $0316,X        腿=init    值=CONST:0x7   pred=imm=0x7      routine=pose7_bfstate_889d idx=[30] 内核=["tailjmp"]
+  ph$0890e  sta $0316,X        腿=init    值=CONST:0x2   pred=imm=0x2      routine=pose7_refresh2_88ff idx=[31] 内核=["tailjmp"]
+  ph$08941  sta $0316,X        腿=init    值=CONST:0x10  pred=imm=0x10     routine=pose7_timer_8932 idx=[32] 内核=["jsr"]
+  ph$0897b  sta $0316,X        腿=init    值=CONST:0x2   pred=imm=0x2      routine=pose7_timer_b_896c idx=[33] 内核=["jsr"]
+  ph$089b5  sta $0316,X        腿=init    值=CONST:0x5   pred=imm=0x5      routine=pose7_timer_c_89a6 idx=[34] 内核=["jsr"]
+  ph$08c94  sta $0316,X        腿=init    值=CONST:0x0   pred=imm=0x0（清零）  routine=slot_stream_arm_8c86 idx=[45] 内核=[]
+  ph$08d2d  sta $0316,X        腿=init    值=CONST:0x0   pred=imm=0x0（清零）  routine=init18_snd_timer_8d24 idx=[48] 内核=[]
+  ph$08d52  sta $0316,X        腿=init    值=CONST:0x0   pred=imm=0x0（清零）  routine=state13_flip_8d49 idx=[49] 内核=[]
+  ph$08d9d  sta $0316,X        腿=init    值=CONST:0x0   pred=imm=0x0（清零）  routine=state15_init_8d91 idx=[51] 内核=[]
+  ph$08e5a  sta $0316,X        腿=init    值=CONST:0x3   pred=imm=0x3      routine=knockback_state19_8e4c idx=[56] 内核=["tailjmp"]
+  ph$08ea1  sta $0316,X        腿=init    值=CONST:0x4   pred=imm=0x4      routine=state18_drain_8e90 idx=[58] 内核=["jsr"]
+  ph$08f7b  sta $0316,X        腿=init    值=CONST:0x0   pred=imm=0x0（清零）  routine=state1e_pairlink_8f72 idx=[63] 内核=[]
+  ph$091cd  sta $0316,X        腿=init    值=CONST:0x5   pred=imm=0x5      routine=state23_callpair_91c4 idx=[72] 内核=[]
+  ph$09203  sta $0316,X        腿=init    值=CONST:0x5   pred=imm=0x5      routine=state24_tailjmp_91fa idx=[73] 内核=["tailjmp"]
+  ph$09228  sta $0316,X        腿=init    值=CONST:0x8   pred=imm=0x8      routine=state25_init_921f idx=[74] 内核=["jsr"]
+  ph$09250  sta $0316,X        腿=init    值=CONST:0x0   pred=imm=0x0（清零）  routine=state06_watch_9247 idx=[75] 内核=[]
+  ph$09336  sta $0316,X        腿=other   值=CONST:0x0   pred=imm=0x0（清零）  routine=state28_partnerlock_9321 idx=[78] 内核=[]
+  ph$098af  sta $0316,X        腿=init    值=CONST:0x7   pred=imm=0x7      routine=state5d_arm_9896 idx=[93] 内核=["tailjmp"]
+  ph$09959  lsr $0316,X        腿=tail    值=SELF_OP     pred=pre>>1       routine=state60_65_countdown_9933 idx=[96,97,98,99,100,101] 内核=["jsr"]
+  ph$099f4  sta $0316,X        腿=init    值=CONST:0x10  pred=imm=0x10     routine=state68_init_99eb idx=[104] 内核=["jsr"]
+  ph$09ac6  sta $0316,X        腿=other   值=CONST:0x1   pred=imm=0x1      routine=state72_table_9a9e idx=[108] 内核=["tailjmp"]
+  ph$09afe  sta $0316,X        腿=init    值=CONST:0xa   pred=imm=0xa      routine=state73_snd_9aed idx=[109] 内核=["tailjmp"]
+  ph$09b1b  sta $0316,X        腿=init    值=CONST:0x5   pred=imm=0x5      routine=state74_snd_9b12 idx=[110] 内核=["tailjmp"]
+  ph$09b74  sta $0316,X        腿=init    值=CONST:0xc   pred=imm=0xc      routine=state76_relay_9b6b idx=[112] 内核=["jsr"]
+  ph$09bbd  sta $0316,X        腿=init    值=CONST:0x10  pred=imm=0x10     routine=state77_init_9b9b idx=[113] 内核=["tailjmp"]
+  ph$09bc0  sta $0316,X        腿=init    值=CONST:0x10  pred=imm=0x10     routine=state77_init_9b9b idx=[113] 内核=["tailjmp"]
+  ph$09cdc  sta $0316,X        腿=tail    值=OTHER       pred=?            routine=state7a_relay_9c7f idx=[116] 内核=["jsr"]
+  ph$09d34  sta $0316,X        腿=init    值=CONST:0x10  pred=imm=0x10     routine=state7d_init_9d2b idx=[119] 内核=["jsr"]
+  ph$09da5  sta $0316,X        腿=init    值=CONST:0x9   pred=imm=0x9      routine=state78_79_init_9d9c idx=[125] 内核=["jsr"]
+  ph$102b1  sta $0316,X        腿=nogate  值=CONST:0x0   pred=imm=0x0（清零）  routine=script_state_gate_8279 idx=[] 内核=[]
+  ph$1048d  sta $0316,X        腿=nogate  值=CONST:0x0   pred=imm=0x0（清零）  routine=cam_pair_dist_846f idx=[] 内核=[]
