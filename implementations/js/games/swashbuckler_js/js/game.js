@@ -124,7 +124,8 @@ function makeWorld(seed) {
   return {
     frame: 0,
     rng: mulberry32(seed || 1),
-    state: 'title',           // title | playing | over
+    state: 'boot',
+    bootChar: 0,              // boot | instr | title | playing | over (boot/instr=盘明文 HELLO 引导流程)
     score: 0,
     combo: 0,
     best: 0,
@@ -134,7 +135,7 @@ function makeWorld(seed) {
     wave: 1,
     pendingKey: null,          // headless script input
     anyPress: false,           // 浏览器侧任一键/点击的一次性边沿(开局用)
-    input: { left: false, right: false, turn: false, stabI: false, stabJ: false, stabL: false, stabM: false },
+    input: { left: false, right: false, turn: false, stabI: false, stabJ: false, stabL: false, stabM: false, key: '' },
     hitLog: [],                // deterministic record for verification
   };
 }
@@ -219,6 +220,22 @@ function tick(world) {
   const inp = frameInput(world);
   const stab = inp.stab;
   const p = world.player;
+  /* boot/instr：原盘 Applesoft HELLO 引导对话的打字机重现。文本为盘明文
+   * 逐字(0x12514/0x12601/0x1267d..0x12865，"SNAKES,SPIDERS" 逗号粘连为原样)。
+   * 不含任何 RNG/物理 ⇒ 不影响烟测对局哈希。 */
+  if (world.state === 'boot' || world.state === 'instr') {
+    world.bootChar++;
+    const key = world.input.key || (world.anyPress ? 'N' : '');
+    world.anyPress = false;
+    if (world.state === 'boot') {
+      if (key === 'N') { world.state = 'title'; world.bootChar = 0; }
+      else if (key === 'I') { world.state = 'instr'; world.bootChar = 0; }
+    } else if (key) {                      // instr: "TYPE A KEY WHEN YOU ARE READY."
+      world.state = 'title'; world.bootChar = 0;
+    }
+    world.input.key = '';
+    return;
+  }
   if (world.state === 'title') {
     if (inp.anyEdge) {
       world.state = 'playing';
@@ -299,6 +316,33 @@ function writeBest(v) {
 }
 
 // ---------- 渲染 (RGBA 280x192; 8-bit 绿色磷光 HGR 观感) ----------
+/* 盘明文逐字(0x12514/0x12601/0x1267d..0x12865),按 280px 宽折行(46 列内)。
+ * "SNAKES,SPIDERS" 逗号粘连为原样,非笔误。 */
+const BOOT_TEXT = [
+  "HELLO, THIS IS SWASHBUCKLER. A FAST",
+  "MOVING GAME WHERE YOU TRY TO KILL",
+  "PIRATES, SAMARIS, DOGS,",
+  "SNAKES,SPIDERS, ETC... .",
+  "YOU WILL NEED SOME INSTRUCTIONS ON",
+  "HOW TO MOVE SO WHEN YOU ARE READY",
+  "TO SEE INSTRUCTIONS PRESS 'I'.",
+  "",
+  "IF YOU DON'T WANT INSTRUCTIONS,",
+  "THEN PRESS 'N'.",
+];
+const INSTR_TEXT = [
+  "THE INSTRUCTIONS ARE LISTED BELOW.",
+  "TO MOVE RIGHT YOU PUSH 'D'.",
+  "TO MOVE LEFT YOU PUSH 'A'.",
+  "TO CHANGE THE DIRECTION THAT YOU",
+  "ARE LOOKING TOWARDS, PUSH 'S'.",
+  "TO STAB SOMETHING OF YOUR HEIGHT,",
+  "PUSH 'L'.",
+  "TO STAB SOMETHING BELOW YOUR",
+  "HEIGHT, PUSH 'M'.",
+  "BE READY FOR THE UNEXPECTED!",
+  "TYPE A KEY WHEN YOU ARE READY.",
+];
 const FONT5 = {
   A: ['01110','10001','11111','10001','10001'], B: ['11110','10001','11110','10001','11110'],
   C: ['01111','10000','10000','10000','01111'], D: ['11110','10001','10001','10001','11110'],
@@ -320,6 +364,7 @@ const FONT5 = {
   '8': ['01110','10001','01110','10001','01110'], '9': ['01110','10001','01111','00001','01110'],
   ' ': ['00000','00000','00000','00000','00000'], '.': ['00000','00000','00000','00000','00100'],
   '-': ['00000','00000','01110','00000','00000'], "'": ['00100','00100','00000','00000','00000'],
+  ',': ['00000','00000','00100','00100','01000'], '!': ['00100','00100','00100','00000','00100'],
 };
 function drawText(buf, text, x, y, color) {
   let cx = x;
@@ -366,6 +411,20 @@ function decodeTitlePage(assets) {
 }
 function render(world, buf) {
   buf.fill(0);
+  /* boot/instr 打字机(纯黑底,绿色): 按 bootChar 揭示折行后的盘明文。
+   * 文本见 BOOT_TEXT 注释;高/背刺键位为推断(盘 instructions 片段只有 D/A/S/L/M)。 */
+  if (world.state === 'boot' || world.state === 'instr') {
+    const src = world.state === 'boot' ? BOOT_TEXT : INSTR_TEXT;
+    const remain = world.bootChar | 0;
+    let n = 0, y = 16;
+    for (const line of src) {
+      if (n >= remain) break;
+      drawText(buf, line.slice(0, remain - n), 8, y, GREEN_ON);
+      n += line.length + 1;
+      y += 9;
+    }
+    return;
+  }
   // 背景: 大面积为黑, 边缘加抖动纹理(海面/甲板)
   for (let y = 120; y < H; y++) for (let x = 0; x < W; x++) {
     if (((x ^ y) & 1) === 0) setPx(buf, x, y, GREEN_DIM);

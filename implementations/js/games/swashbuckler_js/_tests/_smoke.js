@@ -10,6 +10,7 @@ function run(frames, seed) {
   for (let f = 0; f < frames; f++) {
     apply(w, keys[f - 1] || '');
     Swash.tick(w);
+    if (w.state === 'boot') { keys[f] = 'N'; prevKey = ''; continue; } // boot 页按 N 跳过(确定性)
     if (f === 10 && w.state === 'title') { w.state = 'playing'; keys[f] = 'T'; prevKey = ''; continue; }
     if (w.state !== 'playing') { keys[f] = ''; prevKey = ''; continue; }
     const k = Swash.botKey(w);
@@ -23,11 +24,12 @@ function run(frames, seed) {
   return { score: w.score, kills: w.hitLog.reduce((a, x) => a + (x.killed || 0), 0), hash: h.toString(16) };
 }
 function apply(w, keys) {
-  w.input = { left: false, right: false, turn: false, stabI: false, stabJ: false, stabL: false, stabM: false };
+  w.input = { left: false, right: false, turn: false, stabI: false, stabJ: false, stabL: false, stabM: false, key: '' };
   for (const k of keys) {
     if (k === 'A') w.input.left = true; else if (k === 'D') w.input.right = true; else if (k === 'S') w.input.turn = true;
     else if (k === 'I') w.input.stabI = true; else if (k === 'J') w.input.stabJ = true;
     else if (k === 'L') w.input.stabL = true; else if (k === 'M') w.input.stabM = true;
+    else if (k === 'N') w.input.key = 'N';
     else if (k === 'T') w.state = w.state === 'title' ? 'playing' : w.state;
   }
 }

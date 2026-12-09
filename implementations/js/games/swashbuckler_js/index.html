@@ -35,6 +35,7 @@
   // P1: 任一键/点击 = 一次性 anyPress 边沿(标题页开局); 映射键照常进 held
   window.addEventListener('keydown', function (e) {
     world.anyPress = true;
+    if (e.key && e.key.length === 1) world.input.key = e.key.toUpperCase(); // boot/instr 文本键
     if (MAP[e.code]) { held[e.code] = true; e.preventDefault(); }
   });
   canvas.addEventListener('mousedown', function () { world.anyPress = true; canvas.focus(); });
