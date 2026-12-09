@@ -1,10 +1,11 @@
-//! Hand-written semantic routines.
+//! Routine-level semantic implementations.
 //!
-//! These replace the generated instruction stream at a routine entry with a
-//! single Rust function. They are not a higher-level game rewrite: like the
-//! JavaScript idiom layer, they reproduce the original bus accesses, flags and
-//! cycle count exactly, only using loops/expressions instead of one generated
-//! match arm per instruction. The frame-boundary golden is unchanged.
+//! Where `generated.rs` carries one match arm per 6502 instruction, this layer
+//! reimplements a whole routine as one Rust function. It is not a higher-level
+//! game rewrite: like the JavaScript idiom layer, it reproduces the original
+//! bus accesses, flags and cycle count exactly, using loops and expressions
+//! instead of an instruction-by-instruction stream. The frame-boundary golden
+//! is unchanged.
 //!
 //! First family: the input routines at `$4207-$4260`, which run every frame
 //! and have small, well-bounded spans.
@@ -13,7 +14,7 @@ use crate::cpu_ext::{edge, fetch_const, read_const};
 use apple2_machine::bus::Bus;
 use apple2_machine::cpu::Cpu;
 
-/// Dispatch a hand-written routine by entry address.
+/// Dispatch a routine-level implementation by entry address.
 ///
 /// Returns `true` when the routine was executed. The routine leaves `pc` at
 /// the same continuation the original instruction stream would reach, so the

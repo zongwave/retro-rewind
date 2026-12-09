@@ -58,7 +58,7 @@ implementations/rust/
       sabotage/                # ROM 兼容执行适配层：ROM 布局、入口、BCD 分数、输入
       sabotage-semantic/       # 零 ROM 语义后端（见下「零 ROM ≠ 领域模型」）
         src/generated.rs       #   3,163 条指令 → Rust match（生成物）
-        src/handwritten.rs     #   手写语义例程（输入/计分族，逐总线访问对齐 JS idiom 层）
+        src/semantic_routines.rs #  例程级语义实现（输入/计分族，逐总线访问对齐 JS idiom 层）
         src/data.rs            #   5,633 个非代码 RAM 字节 + 入口状态（生成物）
         src/cpu_ext.rs         #   与 JS 编译 CPU 对齐的取指/读写/边界助手
         src/lib.rs             #   SemanticMachine：RAM/软开关/输入/快照/渲染
@@ -199,7 +199,7 @@ SABOTAGE_BIN=/path/to/Sabotage ./tools/three_way.sh 2000
 它依次跑 Original（JS 解释器 + 原镜像）、JS（编译产物 + 手写 idiom 层）、
 Rust（零 ROM 语义后端），先比 Original↔JS，再比 Rust↔JS，任一帧不一致即非零退出。
 
-手写语义层（`sabotage-semantic/src/handwritten.rs`）从边界清晰的小例程族开始，
+例程级语义层（`sabotage-semantic/src/semantic_routines.rs`）从边界清晰的小例程族开始，
 逐条替换生成的指令级分支，但保持总线访问序列、标志位与周期计数完全一致：
 `$4207` 延时、`$4212` paddle 读取、`$423F` 按钮检查、`$5BB8`/`$5BE6` 加减分、
 `$5C12` 分数绘制、`$4624` 枪械精灵重绘。命中入口时 `step()` 直接调用 Rust 函数，未命中的地址仍走
