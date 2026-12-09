@@ -1,0 +1,159 @@
+# P5b24 静态层：bit7 清除站的到达条件＋值判定＋init 可达（tools/bit4a_clear_static.js 生成）
+# 目标解析＝调用者自身窗口（同 8K bank）；跨窗目标静态不可判，单独计数
+
+########## 主清除站 ##########
+
+== c26  state26_gate_876b  writer ph$08782  base$4a（数组下标偏移 0）  bank=4 窗口$8000  handler索引=[25]  注：and #$7f；同例程 ph$87b9 还有第二条 and #$3f（在 $55,x 倒计数腿上，非 init 路径）
+   spans=[["0876b","087bf"]]
+   [A] entry ph$0876b  lda $43,X       len=2 对齐=true 归属=state26_gate_876b
+   [A] gate  ph$0876d  bmi ph$8795     len=2 对齐=true 归属=state26_gate_876b 期望=bmi
+   [A] writerph$08782  sta $4a,X       len=2 对齐=true 归属=state26_gate_876b 期望=sta
+   [B] 值判定=can（can＝写进去一定清掉 bit7／set＝只能置位／und＝A 由调用方留下，静态无权判）  赋值链=lda $43,X⇒? ; lda #$0⇒zero ; lda #$a⇒zero ; lda $4a,X⇒? ; and #$7f⇒zero
+   [C] init 落空腿走到写手=是  途经 2 跳：bmi ph$8795@ph$0876d（走落空腿） | jsr $a026@ph$0876f（不当内联）
+   [D] 真实入边=5（entry 0／中部 5）  幻影入边(旧口径)=3  跨窗不可判=0  绕闸旁路=0
+        中部入边 bmi ph$8795 @ph$0876d [state26_gate_876b] → ph$08795
+        中部入边 bcs ph$8795 @ph$0878f [state26_gate_876b] → ph$08795
+        中部入边 bne ph$87ad @ph$08798 [state26_gate_876b] → ph$087ad
+        中部入边 bne ph$87a5 @ph$0879e [state26_gate_876b] → ph$087a5
+        中部入边 bne ph$87bb @ph$087af [state26_gate_876b] → ph$087bb
+   [E] 本例程内写 $43,X 的站（＝重开侧：把选择子换回低 7 位）：ph$087a2 sta $43,X 值=zero $28 | ph$087a7 sta $43,X 值=zero $26 | ph$087b3 sta $43,X 值=zero $12
+
+== canim6  anim6_timer_866b  writer ph$08681  base$4a（数组下标偏移 0）  bank=4 窗口$8000  handler索引=[18]  注：and #$3f（连 bit6 一起清）
+   spans=[["0866b","08693"]]
+   [A] entry ph$0866b  lda $43,X       len=2 对齐=true 归属=anim6_timer_866b
+   [A] gate  ph$0866d  bmi ph$8683     len=2 对齐=true 归属=anim6_timer_866b 期望=bmi
+   [A] writerph$08681  sta $4a,X       len=2 对齐=true 归属=anim6_timer_866b 期望=sta
+   [B] 值判定=can（can＝写进去一定清掉 bit7／set＝只能置位／und＝A 由调用方留下，静态无权判）  赋值链=lda $43,X⇒? ; lda #$0⇒zero ; lda #$6⇒zero ; lda $4a,X⇒? ; and #$3f⇒zero
+   [C] init 落空腿走到写手=是  途经 2 跳：bmi ph$8683@ph$0866d（走落空腿） | jsr $a026@ph$0866f（不当内联）
+   [D] 真实入边=2（entry 0／中部 2）  幻影入边(旧口径)=2  跨窗不可判=0  绕闸旁路=0
+        中部入边 bmi ph$8683 @ph$0866d [anim6_timer_866b] → ph$08683
+        中部入边 bcc ph$868f @ph$08689 [anim6_timer_866b] → ph$0868f
+   [E] 本例程内写 $43,X 的站（＝重开侧：把选择子换回低 7 位）：ph$0868d sta $43,X 值=zero $0
+
+== cs6065  state60_65_countdown_9933  writer ph$0993e  base$4a（数组下标偏移 0）  bank=4 窗口$8000  handler索引=[96,97,98,99,100,101]  注：and #$3f；本例程是六槽表对 idx96-101 共用的 handler
+   spans=[["09933","09970"]]
+   [A] entry ph$09933  lda $43,X       len=2 对齐=true 归属=state60_65_countdown_9933
+   [A] gate  ph$09935  bmi ph$9948     len=2 对齐=true 归属=state60_65_countdown_9933 期望=bmi
+   [A] writerph$0993e  sta $4a,X       len=2 对齐=true 归属=state60_65_countdown_9933 期望=sta
+   [B] 值判定=can（can＝写进去一定清掉 bit7／set＝只能置位／und＝A 由调用方留下，静态无权判）  赋值链=lda $43,X⇒? ; lda $4a,X⇒? ; and #$3f⇒zero
+   [C] init 落空腿走到写手=是  途经 2 跳：bmi ph$9948@ph$09935（走落空腿） | jsr $a026@ph$09937（不当内联）
+   [D] 真实入边=3（entry 0／中部 3）  幻影入边(旧口径)=0  跨窗不可判=0  绕闸旁路=0
+        中部入边 bmi ph$9948 @ph$09935 [state60_65_countdown_9933] → ph$09948
+        中部入边 bne ph$9959 @ph$0994a [state60_65_countdown_9933] → ph$09959
+        中部入边 beq ph$9959 @ph$09955 [state60_65_countdown_9933] → ph$09959
+   [E] 本例程内写 $43,X 的站（＝重开侧：把选择子换回低 7 位）：ph$09957 sta $43,X 值=var lda $9963,Y
+
+== cspawn  slot_stream_spawn_92f7  writer ph$1930d  base$4c（数组下标偏移 2）  bank=12 窗口$8000  handler索引=[]  注：sta $4c,X（＝数组下标 X+2 的 $4A 字节）盲写 0；入口无位门
+   spans=[["192f7","19400"]]
+   [A] entry ph$192f7  lda #$81        len=2 对齐=true 归属=slot_stream_spawn_92f7
+   [A] gate  （本站无此字段：入口没有位门／闸门另在上游）
+   [A] writerph$1930d  sta $4c,X       len=2 对齐=true 归属=slot_stream_spawn_92f7 期望=sta
+   [B] 值判定=can（can＝写进去一定清掉 bit7／set＝只能置位／und＝A 由调用方留下，静态无权判）  赋值链=lda #$81⇒one ; lda #$0⇒zero ; lda #$0⇒zero
+   [C] init 落空腿走到写手=是  途经 0 跳：（直线）
+   [D] 真实入边=7（entry 3／中部 4）  幻影入边(旧口径)=13  跨窗不可判=0  绕闸旁路=0
+        中部入边 jmp $9368 @ph$1933d [slot_stream_spawn_92f7] → ph$19368
+        中部入边 jmp $93b4 @ph$19387 [slot_stream_spawn_92f7] → ph$193b4
+        中部入边 jmp $93fb @ph$193d2 [slot_stream_spawn_92f7] → ph$193fb
+        中部入边 jmp $93fb @ph$193d8 [slot_stream_spawn_92f7] → ph$193fb
+   [E] 本例程内写 $43,X 的站（＝重开侧：把选择子换回低 7 位）：（无）
+
+== cesweep  enemy_spawn_sweep_d140  writer ph$1d19d  base$4a（数组下标偏移 0）  bank=14 窗口$8000  handler索引=[]  注：lda #$8 / sta $4a,X 盲写（顺手把 $3c,x=#$80、$43,x=#$25 一起换发）；ph$1d147 的 bpl 读的是 $003c,X 占用位，不是 $43 闩锁——与前三站的位门不是一回事
+   spans=[["1d140","1d1d9"]]
+   [A] entry ph$1d140  ldx #$1         len=2 对齐=true 归属=enemy_spawn_sweep_d140
+   [A] gate  ph$1d147  bpl ph$1d14c    len=2 对齐=true 归属=enemy_spawn_sweep_d140 期望=bpl
+   [A] writerph$1d19d  sta $4a,X       len=2 对齐=true 归属=enemy_spawn_sweep_d140 期望=sta
+   [B] 值判定=can（can＝写进去一定清掉 bit7／set＝只能置位／und＝A 由调用方留下，静态无权判）  赋值链=lda $c⇒? ; lda $d⇒? ; lda $e⇒? ; lda $f⇒? ; lda #$80⇒one ; lda #$8⇒zero
+   [C] init 落空腿走到写手=否（先遇到 jmp $d1cf（无直落腿））  途经 0 跳：（直线）
+   [D] 真实入边=0（entry 0／中部 0）  幻影入边(旧口径)=8  跨窗不可判=0  绕闸旁路=0
+   [E] 本例程内写 $43,X 的站（＝重开侧：把选择子换回低 7 位）：ph$1d1a1 sta $43,X 值=zero $25
+
+########## 预防性掩码站（P5b22 勘误的两族＋重启站） ##########
+
+== pdecay  slot_decay_tail_81ca  writer ph$081dd  base$4a（数组下标偏移 0）  bank=4 窗口$8000  handler索引=[0]
+   spans=[["081ca","081f2"]]
+   [A] entry ph$081ca  lda $0316,X     len=3 对齐=true 归属=slot_decay_tail_81ca
+   [A] gate  ph$081d3  bmi ph$81eb     len=2 对齐=true 归属=slot_decay_tail_81ca 期望=bmi
+   [A] writerph$081dd  sta $4a,X       len=2 对齐=true 归属=slot_decay_tail_81ca 期望=sta
+   [B] 值判定=can（can＝写进去一定清掉 bit7／set＝只能置位／und＝A 由调用方留下，静态无权判）  赋值链=lda $0316,X⇒? ; lsr #$9d⇒zero ; lda $43,X⇒? ; ora #$80⇒one ; lda $4a,X⇒? ; and #$3c⇒zero
+   [C] init 落空腿走到写手=是  途经 1 跳：bmi ph$81eb@ph$081d3（走落空腿）
+   [D] 真实入边=2（entry 0／中部 2）  幻影入边(旧口径)=6  跨窗不可判=0  绕闸旁路=0
+        中部入边 bmi ph$81eb @ph$081d3 [slot_decay_tail_81ca] → ph$081eb
+        中部入边 bcc ph$81eb @ph$081e5 [slot_decay_tail_81ca] → ph$081eb
+   [E] 本例程内写 $43,X 的站（＝重开侧：把选择子换回低 7 位）：ph$081d7 sta $43,X 值=op ora #$80
+
+== prestart  slot_restart_tail_81f2  writer ph$081fd  base$4a（数组下标偏移 0）  bank=4 窗口$8000  handler索引=[1]
+   spans=[["081f2","0823f"]]
+   [A] entry ph$081f2  lda $43,X       len=2 对齐=true 归属=slot_restart_tail_81f2
+   [A] gate  （本站无此字段：入口没有位门／闸门另在上游）
+   [A] writerph$081fd  sta $4a,X       len=2 对齐=true 归属=slot_restart_tail_81f2 期望=sta
+   [B] 值判定=can（can＝写进去一定清掉 bit7／set＝只能置位／und＝A 由调用方留下，静态无权判）  赋值链=lda $43,X⇒? ; lda $4a,X⇒? ; and #$3e⇒zero
+   [C] init 落空腿走到写手=是  途经 2 跳：bmi ph$8219@ph$081f4（走落空腿） | jsr $a026@ph$081f6（不当内联）
+   [D] 真实入边=4（entry 0／中部 4）  幻影入边(旧口径)=5  跨窗不可判=0  绕闸旁路=0
+        中部入边 bmi ph$8219 @ph$081f4 [slot_restart_tail_81f2] → ph$08219
+        中部入边 bcs ph$8219 @ph$08211 [slot_restart_tail_81f2] → ph$08219
+        中部入边 bcc ph$8239 @ph$0821f [slot_restart_tail_81f2] → ph$08239
+        中部入边 bcs ph$8239 @ph$08233 [slot_restart_tail_81f2] → ph$08239
+   [E] 本例程内写 $43,X 的站（＝重开侧：把选择子换回低 7 位）：（无）
+
+== pvis  clear_visible_bits  writer ph$09dbf  base$4a（数组下标偏移 0）  bank=4 窗口$8000  handler索引=[127]
+   spans=[["09dbb","09dc6"]]
+   [A] entry （本站无此字段：入口没有位门／闸门另在上游）
+   [A] gate  （本站无此字段：入口没有位门／闸门另在上游）
+   [A] writerph$09dbf  sta $4a,X       len=2 对齐=true 归属=clear_visible_bits 期望=sta
+   [B] 值判定=can（can＝写进去一定清掉 bit7／set＝只能置位／und＝A 由调用方留下，静态无权判）  赋值链=lda $4a,X⇒? ; and #$7f⇒zero
+   [C] init 落空腿走到写手=是  途经 0 跳：（直线）
+   [D] 真实入边=0（entry 0／中部 0）  幻影入边(旧口径)=0  跨窗不可判=0  绕闸旁路=0
+   [E] 本例程内写 $43,X 的站（＝重开侧：把选择子换回低 7 位）：（无）
+
+########## 全站普查（已证 spans 内所有 base$48-$50 的存储站）##########
+站点总数=69  值判定 can=21  set=36  und=12  broken=0
+  寻址形态={"$4aX":66,"$4cX":3}（base$4c/$4d 等＝数组下标整体后移 2/3 的别名写，P5b22 勘误②同源）
+  can-clear 站（能关掉活窗口的候选，值判定=can）：
+    ph$081dd sta $4a,X    [slot_decay_tail_81ca] 索引偏移=0 handler索引=[0]
+    ph$081fd sta $4a,X    [slot_restart_tail_81f2] 索引偏移=0 handler索引=[1]
+    ph$08681 sta $4a,X    [anim6_timer_866b] 索引偏移=0 handler索引=[18]
+    ph$08782 sta $4a,X    [state26_gate_876b] 索引偏移=0 handler索引=[25]
+    ph$087b9 sta $4a,X    [state26_gate_876b] 索引偏移=0 handler索引=[25]
+    ph$08b4a sta $4a,X    [slot_anim_watch_8b31] 索引偏移=0 handler索引=[39]
+    ph$08c33 sta $4a,X    [slot_snd_statee_8bfe] 索引偏移=0 handler索引=[42]
+    ph$09647 sta $4a,X    [state54_reset_9617] 索引偏移=0 handler索引=[84]
+    ph$09716 sta $4a,X    [screen_edge_clamp_96df] 索引偏移=0 handler索引=[86]
+    ph$0993e sta $4a,X    [state60_65_countdown_9933] 索引偏移=0 handler索引=[96,97,98,99,100,101]
+    ph$099cc sta $4a,X    [state67_relay_99c3] 索引偏移=0 handler索引=[103]
+    ph$09a15 sta $4a,X    [state69_arm_9a02] 索引偏移=0 handler索引=[105]
+    ph$09bfb sta $4a,X    [state78_arm_9bf2] 索引偏移=0 handler索引=[114]
+    ph$09d05 sta $4a,X    [state7b_relay_9cec] 索引偏移=0 handler索引=[117]
+    ph$09d20 sta $4a,X    [state7c_countdown_9d0d] 索引偏移=0 handler索引=[118]
+    ph$09db9 sta $4a,X    [state7a_7e_clear_9db5] 索引偏移=0 handler索引=[126]
+    ph$09dbf sta $4a,X    [clear_visible_bits] 索引偏移=0 handler索引=[127]
+    ph$18d8a sta $4a,X    [grab_seq_8d3d] 索引偏移=0 handler索引=[]
+    ph$19292 sta $4a,X    [cmd_slot_init_927a] 索引偏移=0 handler索引=[]
+    ph$1930d sta $4c,X    [slot_stream_spawn_92f7] 索引偏移=2 handler索引=[]
+    ph$1d19d sta $4a,X    [enemy_spawn_sweep_d140] 索引偏移=0 handler索引=[]
+  und 站（静态无权判值，动态层必须自己记账）=12 条，其中 handler 入口例程内 8 条
+
+########## MASK_INIT：路由进来（$43,x bit7=0）就会关掉窗口的 handler 索引 ##########
+  |MASK_INIT|=20  idx=[0,1,18,25,39,42,86,96,97,98,99,100,101,103,105,114,117,118,126,127]
+   idx  0  写手 ph$081dd(slot_decay_tail_81ca)  例程=slot_decay_tail_81ca  该例程入口 ph$81ca
+   idx  1  写手 ph$081fd(slot_restart_tail_81f2)  例程=slot_restart_tail_81f2  该例程入口 ph$81f2
+   idx 18  写手 ph$08681(anim6_timer_866b)  例程=anim6_timer_866b  该例程入口 ph$866b
+   idx 25  写手 ph$08782(state26_gate_876b)  例程=state26_gate_876b  该例程入口 ph$876b
+   idx 39  写手 ph$08b4a(slot_anim_watch_8b31)  例程=slot_anim_watch_8b31  该例程入口 ph$8b31
+   idx 42  写手 ph$08c33(slot_snd_statee_8bfe)  例程=slot_snd_statee_8bfe  该例程入口 ph$8bfe
+   idx 86  写手 ph$09716(screen_edge_clamp_96df)  例程=screen_edge_clamp_96df  该例程入口 ph$96df
+   idx 96  写手 ph$0993e(state60_65_countdown_9933)  例程=state60_65_countdown_9933  该例程入口 ph$9933
+   idx 97  写手 ph$0993e(state60_65_countdown_9933)  例程=state60_65_countdown_9933  该例程入口 ph$9933
+   idx 98  写手 ph$0993e(state60_65_countdown_9933)  例程=state60_65_countdown_9933  该例程入口 ph$9933
+   idx 99  写手 ph$0993e(state60_65_countdown_9933)  例程=state60_65_countdown_9933  该例程入口 ph$9933
+   idx100  写手 ph$0993e(state60_65_countdown_9933)  例程=state60_65_countdown_9933  该例程入口 ph$9933
+   idx101  写手 ph$0993e(state60_65_countdown_9933)  例程=state60_65_countdown_9933  该例程入口 ph$9933
+   idx103  写手 ph$099cc(state67_relay_99c3)  例程=state67_relay_99c3  该例程入口 ph$99c3
+   idx105  写手 ph$09a15(state69_arm_9a02)  例程=state69_arm_9a02  该例程入口 ph$9a02
+   idx114  写手 ph$09bfb(state78_arm_9bf2)  例程=state78_arm_9bf2  该例程入口 ph$9bf2
+   idx117  写手 ph$09d05(state7b_relay_9cec)  例程=state7b_relay_9cec  该例程入口 ph$9cec
+   idx118  写手 ph$09d20(state7c_countdown_9d0d)  例程=state7c_countdown_9d0d  该例程入口 ph$9d0d
+   idx126  写手 ph$09db9(state7a_7e_clear_9db5)  例程=state7a_7e_clear_9db5  该例程入口 ph$9db5
+   idx127  写手 ph$09dbf(clear_visible_bits)  例程=clear_visible_bits  该例程入口 ph$9dbb
+  静态口径提醒：MASK_INIT 是「ROM 常量」，观测带内实际关掉过窗口的只是它被路由到的子集（与 P5b19 含尾集合 49 vs 带内 19/21 同一关系）。
+
+== 汇总：站字段自检失败=0（必须 0）  绕闸旁路=0（主清除站必须 0）

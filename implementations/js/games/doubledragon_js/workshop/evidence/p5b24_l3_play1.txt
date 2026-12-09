@@ -1,0 +1,208 @@
+################ play1 假手术（c26 f3759 s0 $43 or 0x0）
+
+== [L3] 干预对照（剥掉整条 IV 行＋剥掉 s/iv 元数据后按行对齐）
+  基线行数=6665  干预行数=6666  IV 事件：基线=0  干预=1
+  **假手术**（写入值等于原值）：整带应逐行不变
+  非 IV 行差异=0  首个差异行号=无差异  s 偏移集合=[0,1]  越界偏移=0  逆序=0  iv 标记行=1（应＝入口通道 IV 数 1）
+  ⇒ 与基线逐行相同＝假手术（零扰动）成立
+
+################ ivA（关闸阻断一次关闭：c26 f3759 s0 $43 or 0x80）
+
+== [L3] 干预对照（剥掉整条 IV 行＋剥掉 s/iv 元数据后按行对齐）
+  基线行数=6665  干预行数=6531  IV 事件：基线=0  干预=1
+  **真干预**：按预测该次关闭/不关闭应翻转
+   差异行 i=1624 t=E f=3759  字段差=ic:38777586→38777590 b7Post:0→1 pcPost:"ph$a026"→"ph$9de5"
+   差异行 i=1625 t=B f=3759  字段差=tkn:0→1 a:25→153 v43:25→153
+   差异行 i=1626 t=B f=3759  字段差=t:"R"→"B" ic:38777588→38777587 slot:0→undefined addr:67→undefined vpre:25→undefined v:153→undefined pc:"ph$a02c"→undefined a:153→123 y:50→undefined own:"slot_reset_deactivate_a026"→undefined ip:"ph$a02a"→undefined txt:"sta $43,X"→undefined md:"X"→undefined off:-7→undefined c0:{"r":"8771","ph":"ph$876f","own":"state26_gate_876b"}→undefined c1:{"r":"8067","ph":"ph$8065","own":"slot_scan_8058"}→undefined st:undefined→"c26" ph:undefined→"ph$8798" mn:undefined→"bne" tgt:undefined→"ph$87ad" tkn:undefined→1 sp:undefined→247 v43:undefined→153
+   差异行 i=1627 t=B f=3759  字段差=t:"W"→"B" ic:38777604→38777589 slot:0→undefined addr:74→undefined vpre:192→undefined v:64→undefined pc:"ph$8784"→undefined a:64→123 y:50→undefined own:"state26_gate_876b"→undefined ip:"ph$8782"→undefined txt:"sta $4a,X"→undefined md:"X"→undefined off:0→undefined c0:{"r":"8067","ph":"ph$8065","own":"slot_scan_8058"}→undefined c1:{"r":"4e00","ph":null,"own":null}→undefined st:undefined→"c26" ph:undefined→"ph$87af" mn:undefined→"bne" tgt:undefined→"ph$87bb" tkn:undefined→1 sp:undefined→247 v4a:undefined→192
+   差异行 i=1628 t=S f=3759  字段差=t:"B"→"S" st:"c26"→undefined ic:38777780→38777618 ph:"ph$878f"→undefined mn:"bcs"→undefined tgt:"ph$8795"→undefined tkn:0→undefined sp:247→undefined x:0→undefined a:32→undefined v43:153→1 v4a:64→0 slot:undefined→2 X:undefined→0 v3c:undefined→129 v55:undefined→2 vc7:undefined→129 v6c:undefined→0 vbf:undefined→2 v316:undefined→2 v041e:undefined→11 v369:undefined→0 b7:undefined→0 l7:undefined→1 b7a:undefined→0
+   差异行 i=1629 t=R f=3759  字段差=t:"B"→"R" st:"c26"→undefined ic:38777784→38777637 ph:"ph$8798"→undefined mn:"bne"→undefined tgt:"ph$87ad"→undefined tkn:1→undefined sp:247→undefined x:0→2 a:123→129 v43:153→undefined v4a:64→0 slot:undefined→2 addr:undefined→69 vpre:undefined→1 v:undefined→129 pc:undefined→"ph$a02c" y:undefined→2 own:undefined→"slot_reset_deactivate_a026" ip:undefined→"ph$a02a" txt:undefined→"sta $43,X" md:undefined→"X" off:undefined→-7 c0:undefined→{"r":"81f8","ph":"ph$81f6","own":"slot_restart_tail_81f2"} c1:undefined→{"r":"8067","ph":"ph$8065","own":"slot_scan_8058"}
+   差异行 i=1630 t=W f=3759  字段差=t:"B"→"W" st:"c26"→undefined ic:38777786→38777648 ph:"ph$87af"→undefined mn:"bne"→undefined tgt:"ph$87bb"→undefined tkn:1→undefined sp:247→undefined x:0→2 a:123→0 v43:153→129 v4a:64→undefined slot:undefined→2 addr:undefined→76 vpre:undefined→0 v:undefined→0 pc:undefined→"ph$81ff" y:undefined→2 own:undefined→"slot_restart_tail_81f2" ip:undefined→"ph$81fd" txt:undefined→"sta $4a,X" md:undefined→"X" off:undefined→0 c0:undefined→{"r":"8067","ph":"ph$8065","own":"slot_scan_8058"} c1:undefined→{"r":"4e02","ph":null,"own":null}
+   差异行 i=1631 t=S f=3759  字段差=ic:38777815→38777907 slot:2→3 X:0→6 v43:1→141 vc7:129→32 v041e:11→5 b7:0→1 l7:1→13
+  非 IV 行差异=5041  首个差异行号=1624  s 偏移集合=[0,1]  越界偏移=0  逆序=0  iv 标记行=1（应＝入口通道 IV 数 1）
+  首个分叉帧 f=3759  该帧之后帧末快照有差异的槽(槽→累计差异帧数)=[[0,1567],[2,1438],[3,934]]
+  首个帧末分叉帧 f=3759  该帧差异槽=[0]  差异值 $4A 基线=[64]->干预=[192]  $43 基线=[153]->干预=[153]
+  帧末有差异的帧数=2152（其余为级联，不作单变量结论）
+   分站计数 c26: 基线 E=140 B=427   干预 E=121 B=369
+   分站计数 canim6: 基线 E=93 B=186   干预 E=80 B=160
+   分站计数 cs6065: 基线 E=0 B=0   干预 E=0 B=0
+   写手 ph$81fd/sta $4a,X: 基线=69  干预=65
+   写手 ph$81dd/sta $4a,X: 基线=75  干预=78
+   写手 ph$8681/sta $4a,X: 基线=12  干预=10
+   写手 ph$8585/sta $4a,X: 基线=4  干预=5
+   写手 ph$1389d/sta $4c,X: 基线=3  干预=4
+   写手 ph$ae49/sta $4a,X: 基线=19  干预=18
+   写手 ph$8782/sta $4a,X: 基线=7  干预=6
+   写手 ph$87b9/sta $4a,X: 基线=7  干预=6
+   写手 ph$8e61/sta $4a,X: 基线=4  干预=3
+   写手 ph$8822/sta $4a,X: 基线=3  干预=2
+   [S] 路由：基线=2361 干预=2361   [F] 帧末：基线=2773 干预=2773
+   真关闭事件：基线=12  干预=10   真置位事件：基线=12  干预=10
+  [L3b] 入口通道干预 1 次，其中该 (站,帧,槽) 确有入口=1  没到达=0
+
+################ ivB（造一次关闭：canim6 f3799 s0 $4A or 0x80）
+
+== [L3] 干预对照（剥掉整条 IV 行＋剥掉 s/iv 元数据后按行对齐）
+  基线行数=6665  干预行数=6666  IV 事件：基线=0  干预=1
+  **真干预**：按预测该次关闭/不关闭应翻转
+   差异行 i=1812 t=B f=3799  字段差=v4a:0→128
+   差异行 i=1813 t=R f=3799  字段差=v4a:0→128
+   差异行 i=1814 t=W f=3799  字段差=vpre:0→128
+  非 IV 行差异=3  首个差异行号=1812  s 偏移集合=[0,1]  越界偏移=0  逆序=0  iv 标记行=1（应＝入口通道 IV 数 1）
+  首个分叉帧 f=3799  该帧之后帧末快照有差异的槽(槽→累计差异帧数)=[]
+  帧末有差异的帧数=0（其余为级联，不作单变量结论）
+   分站计数 c26: 基线 E=140 B=427   干预 E=140 B=427
+   分站计数 canim6: 基线 E=93 B=186   干预 E=93 B=186
+   分站计数 cs6065: 基线 E=0 B=0   干预 E=0 B=0
+   [S] 路由：基线=2361 干预=2361   [F] 帧末：基线=2773 干预=2773
+   真关闭事件：基线=12  干预=13   真置位事件：基线=12  干预=12
+  [L3b] 入口通道干预 1 次，其中该 (站,帧,槽) 确有入口=1  没到达=0
+
+################ ivB2（造一次到达：c26 f3761 s0 $43 and 0x7f）
+
+== [L3] 干预对照（剥掉整条 IV 行＋剥掉 s/iv 元数据后按行对齐）
+  基线行数=6665  干预行数=6535  IV 事件：基线=0  干预=1
+  **真干预**：按预测该次关闭/不关闭应翻转
+   差异行 i=1638 t=E f=3761  字段差=ic:38796431→38796427 b7Post:1→0 pcPost:"ph$9de5"→"ph$a026"
+   差异行 i=1639 t=B f=3761  字段差=tkn:1→0 a:153→25 v43:153→25
+   差异行 i=1640 t=R f=3761  字段差=t:"B"→"R" st:"c26"→undefined ic:38796428→38796429 ph:"ph$8798"→undefined mn:"bne"→undefined tgt:"ph$87ad"→undefined tkn:1→undefined sp:247→undefined a:123→153 v43:153→undefined slot:undefined→0 addr:undefined→67 vpre:undefined→25 v:undefined→153 pc:undefined→"ph$a02c" y:undefined→50 own:undefined→"slot_reset_deactivate_a026" ip:undefined→"ph$a02a" txt:undefined→"sta $43,X" md:undefined→"X" off:undefined→-7 c0:undefined→{"r":"8771","ph":"ph$876f","own":"state26_gate_876b"} c1:undefined→{"r":"8067","ph":"ph$8065","own":"slot_scan_8058"}
+   差异行 i=1641 t=W f=3761  字段差=t:"B"→"W" st:"c26"→undefined ic:38796430→38796445 ph:"ph$87af"→undefined mn:"bne"→undefined tgt:"ph$87bb"→undefined tkn:1→undefined sp:247→undefined a:123→64 v4a:64→undefined slot:undefined→0 addr:undefined→74 vpre:undefined→64 v:undefined→64 pc:undefined→"ph$8784" y:undefined→50 own:undefined→"state26_gate_876b" ip:undefined→"ph$8782" txt:undefined→"sta $4a,X" md:undefined→"X" off:undefined→0 c0:undefined→{"r":"8067","ph":"ph$8065","own":"slot_scan_8058"} c1:undefined→{"r":"4e00","ph":null,"own":null}
+   差异行 i=1642 t=B f=3761  字段差=t:"S"→"B" ic:38796459→38796621 slot:2→undefined X:0→undefined v43:129→153 v4a:0→64 v3c:129→undefined v55:0→undefined vc7:130→undefined v6c:0→undefined vbf:2→undefined v316:2→undefined v041e:11→undefined v369:0→undefined b7:1→undefined l7:1→undefined b7a:0→undefined st:undefined→"c26" ph:undefined→"ph$878f" mn:undefined→"bcs" tgt:undefined→"ph$8795" tkn:undefined→0 sp:undefined→247 x:undefined→0 a:undefined→32
+   差异行 i=1643 t=B f=3761  字段差=t:"S"→"B" ic:38796710→38796625 slot:3→undefined X:6→undefined v43:141→153 v4a:0→64 v3c:129→undefined v55:1→undefined vc7:32→undefined v6c:0→undefined vbf:2→undefined v316:2→undefined v041e:5→undefined v369:0→undefined b7:1→undefined l7:13→undefined b7a:0→undefined st:undefined→"c26" ph:undefined→"ph$8798" mn:undefined→"bne" tgt:undefined→"ph$87ad" tkn:undefined→1 sp:undefined→247 x:undefined→0 a:undefined→123
+   差异行 i=1644 t=B f=3761  字段差=t:"F"→"B" ic:38797577→38796627 q4a:[64,8,0,0,0,0,0]→undefined q43:[153,0,129,141,0,0,0]→undefined st:undefined→"c26" ph:undefined→"ph$87af" mn:undefined→"bne" tgt:undefined→"ph$87bb" tkn:undefined→1 sp:undefined→247 x:undefined→0 a:undefined→123 v43:undefined→153 v4a:undefined→64
+   差异行 i=1645 t=S f=3761  字段差=t:"F"→"S" f:3762→3761 ic:38807735→38796656 q4a:[64,8,0,0,0,0,0]→undefined q43:[153,0,129,141,0,0,0]→undefined slot:undefined→2 X:undefined→0 v43:undefined→129 v4a:undefined→0 v3c:undefined→129 v55:undefined→0 vc7:undefined→130 v6c:undefined→0 vbf:undefined→2 v316:undefined→2 v041e:undefined→11 v369:undefined→0 b7:undefined→1 l7:undefined→1 b7a:undefined→0
+  非 IV 行差异=5027  首个差异行号=1638  s 偏移集合=[0,1]  越界偏移=0  逆序=0  iv 标记行=1（应＝入口通道 IV 数 1）
+  首个分叉帧 f=3761  该帧之后帧末快照有差异的槽(槽→累计差异帧数)=[[0,1565],[2,1447],[3,934]]
+  首个帧末分叉帧 f=3797  该帧差异槽=[0]  差异值 $4A 基线=[0]->干预=[64]  $43 基线=[18]->干预=[153]
+  帧末有差异的帧数=2150（其余为级联，不作单变量结论）
+   分站计数 c26: 基线 E=140 B=427   干预 E=121 B=370
+   分站计数 canim6: 基线 E=93 B=186   干预 E=80 B=160
+   分站计数 cs6065: 基线 E=0 B=0   干预 E=0 B=0
+   写手 ph$81fd/sta $4a,X: 基线=69  干预=65
+   写手 ph$81dd/sta $4a,X: 基线=75  干预=78
+   写手 ph$8681/sta $4a,X: 基线=12  干预=10
+   写手 ph$8585/sta $4a,X: 基线=4  干预=5
+   写手 ph$1389d/sta $4c,X: 基线=3  干预=4
+   写手 ph$ae49/sta $4a,X: 基线=19  干预=18
+   写手 ph$87b9/sta $4a,X: 基线=7  干预=6
+   写手 ph$8e61/sta $4a,X: 基线=4  干预=3
+   写手 ph$8822/sta $4a,X: 基线=3  干预=2
+   [S] 路由：基线=2361 干预=2361   [F] 帧末：基线=2773 干预=2773
+   真关闭事件：基线=12  干预=10   真置位事件：基线=12  干预=10
+  [L3b] 入口通道干预 1 次，其中该 (站,帧,槽) 确有入口=1  没到达=0
+
+################ ivD（整带持续开闸：canim6 每次入口 $43 and 0x7f，412 次）
+
+== [L3] 干预对照（剥掉整条 IV 行＋剥掉 s/iv 元数据后按行对齐）
+  基线行数=6665  干预行数=8467  IV 事件：基线=0  干预=412
+  **真干预**：按预测该次关闭/不关闭应翻转
+   差异行 i=378 t=E f=3357  字段差=ic:34987462→34987458 b7Post:1→0 pcPost:"ph$9de5"→"ph$a026"
+   差异行 i=379 t=B f=3357  字段差=tkn:1→0 a:146→18 v43:146→18
+   差异行 i=380 t=R f=3357  字段差=t:"B"→"R" st:"canim6"→undefined ic:34987461→34987460 ph:"ph$8689"→undefined mn:"bcc"→undefined tgt:"ph$868f"→undefined tkn:1→undefined sp:247→undefined a:2→146 v43:146→undefined slot:undefined→0 addr:undefined→67 vpre:undefined→18 v:undefined→146 pc:undefined→"ph$a02c" y:undefined→36 own:undefined→"slot_reset_deactivate_a026" ip:undefined→"ph$a02a" txt:undefined→"sta $43,X" md:undefined→"X" off:undefined→-7 c0:undefined→{"r":"8671","ph":"ph$866f","own":"anim6_timer_866b"} c1:undefined→{"r":"8067","ph":"ph$8065","own":"slot_scan_8058"}
+   差异行 i=381 t=W f=3357  字段差=t:"S"→"W" ic:34987490→34987476 slot:2→0 X:0→undefined v43:203→146 v4a:0→undefined v3c:129→undefined v55:0→undefined vc7:6→undefined v6c:0→undefined vbf:2→undefined v316:0→undefined v041e:11→undefined v369:0→undefined b7:1→undefined l7:75→undefined b7a:0→undefined addr:undefined→74 vpre:undefined→0 v:undefined→0 pc:undefined→"ph$8683" a:undefined→0 x:undefined→0 y:undefined→36 own:undefined→"anim6_timer_866b" ip:undefined→"ph$8681" txt:undefined→"sta $4a,X" md:undefined→"X" off:undefined→0 c0:undefined→{"r":"8067","ph":"ph$8065","own":"slot_scan_8058"} c1:undefined→{"r":"4e00","ph":null,"own":null}
+   差异行 i=382 t=B f=3357  字段差=t:"S"→"B" ic:34987529→34987481 slot:3→undefined X:2→undefined v43:141→146 v3c:129→undefined v55:2→undefined vc7:33→undefined v6c:0→undefined vbf:2→undefined v316:2→undefined v041e:11→undefined v369:0→undefined b7:1→undefined l7:13→undefined b7a:0→undefined st:undefined→"canim6" ph:undefined→"ph$8689" mn:undefined→"bcc" tgt:undefined→"ph$868f" tkn:undefined→1 sp:undefined→247 x:undefined→0 a:undefined→1
+   差异行 i=383 t=S f=3357  字段差=t:"F"→"S" ic:34989646→34987510 q4a:[0,8,0,0,0,0,0]→undefined q43:[146,0,203,141,0,0,0]→undefined slot:undefined→2 X:undefined→0 v43:undefined→203 v4a:undefined→0 v3c:undefined→129 v55:undefined→0 vc7:undefined→6 v6c:undefined→0 vbf:undefined→2 v316:undefined→0 v041e:undefined→11 v369:undefined→0 b7:undefined→1 l7:undefined→75 b7a:undefined→0
+   差异行 i=384 t=S f=3357  字段差=t:"R"→"S" f:3358→3357 ic:34992076→34987549 slot:2→3 addr:69→undefined vpre:203→undefined v:1→undefined pc:"ph$12a02"→undefined a:1→undefined x:0→undefined y:4→undefined own:"behave_main_a994"→undefined ip:"ph$12a00"→undefined txt:"sta $45,X"→undefined md:"X"→undefined off:-5→undefined c0:{"r":"a21e","ph":"ph$1221c","own":"main_slot_scan_a1d3"}→undefined c1:{"r":"134","ph":null,"own":null}→undefined X:undefined→2 v43:undefined→141 v3c:undefined→129 v55:undefined→2 vc7:undefined→33 v6c:undefined→0 vbf:undefined→2 v316:undefined→2 v041e:undefined→11 v369:undefined→0 b7:undefined→1 l7:undefined→13 b7a:undefined→0
+   差异行 i=385 t=F f=3357  字段差=f:3358→3357 ic:34999540→34989643 q43:[146,0,1,141,0,0,0]→[146,0,203,141,0,0,0]
+  非 IV 行差异=7677  首个差异行号=378  s 偏移集合=[0,1,2,3,4,5]…（持续干预下偏移集合本就大，只看越界与逆序）  越界偏移=0  逆序=0  iv 标记行=412（应＝入口通道 IV 数 412）
+  首个分叉帧 f=3357  该帧之后帧末快照有差异的槽(槽→累计差异帧数)=[[0,1881],[2,1299],[3,2235]]
+  首个帧末分叉帧 f=3369  该帧差异槽=[0]  差异值 $4A 基线=[0]->干预=[0]  $43 基线=[0]->干预=[146]
+  帧末有差异的帧数=2619（其余为级联，不作单变量结论）
+   分站计数 c26: 基线 E=140 B=427   干预 E=20 B=61
+   分站计数 canim6: 基线 E=93 B=186   干预 E=412 B=824
+   分站计数 cs6065: 基线 E=0 B=0   干预 E=0 B=0
+   写手 ph$81fd/sta $4a,X: 基线=69  干预=100
+   写手 ph$81dd/sta $4a,X: 基线=75  干预=113
+   写手 ph$8681/sta $4a,X: 基线=12  干预=412
+   写手 ph$137f4/sta $4c,X: 基线=1  干预=2
+   写手 ph$8585/sta $4a,X: 基线=4  干预=3
+   写手 ph$1389d/sta $4c,X: 基线=3  干预=1
+   写手 ph$ae49/sta $4a,X: 基线=19  干预=8
+   写手 ph$87de/sta $4a,X: 基线=4  干预=1
+   写手 ph$8782/sta $4a,X: 基线=7  干预=1
+   写手 ph$87b9/sta $4a,X: 基线=7  干预=1
+   写手 ph$8e61/sta $4a,X: 基线=4  干预=0
+   写手 ph$8822/sta $4a,X: 基线=3  干预=0
+   [S] 路由：基线=2361 干预=2361   [F] 帧末：基线=2773 干预=2773
+   真关闭事件：基线=12  干预=2   真置位事件：基线=12  干预=2
+  [L3b] 入口通道干预 412 次，其中该 (站,帧,槽) 确有入口=412  没到达=0
+
+################ ivD 干预带自身过一遍分析器（看 [H3] 三层恒等是否仍在）
+== [H0] 量具自检
+  行数=8467  事件计数={"S":2361,"R":961,"W":643,"F":2773,"E":432,"IV":412,"B":885}
+  [W]/[R] 写指令反解失败=0（必须 0）  所属例程未归属=0（必须 0）
+  [S] 路由现场=2361  [E] 掩码站入口=432  [B] 分支事件=885  [W]=643  [R]=961  [F]=2773  [PK]=0  [IV]=412
+  影子重放：本文件含入口通道干预（412 条 IV 不经 bus.write）⇒ 干预带不做重放，只在基线上做重放
+  [E] 入口壳停点 ×（决策前→停点后）$43 bit7 交叉表=[["ph$866d \\ 决策前 b7=1 → 停后 b7=0",1],["ph$9de5 \\ 决策前 b7=1 → 停后 b7=0",1],["ph$9de5 \\ 决策前 b7=1 → 停后 b7=1",18],["ph$a026 \\ 决策前 b7=0 → 停后 b7=0",3],["ph$a026 \\ 决策前 b7=1 → 停后 b7=0",409]]
+  MASK_INIT(静态 ROM 常量)=[0,1,18,25,39,42,86,96,97,98,99,100,101,103,105,114,117,118,126,127]
+
+== [H1] 掩码清除站的到达集合恒等（预测＝入口**决策前** $43 bit7=0 ⇒ 站头 bmi 落空 ⇒ 写手必执行）
+  c26     入口=20（决策前 b7=0 ⇒ 预测到达 1／b7=1 ⇒ 预测不到达 19）  实际写手执行=1 匹配=1
+         FP(预测到达却没写手)=0  FN(写手出现但没有对应预测入口)=0
+         分支层：闸门 bmi 落空=1  taken=19  未归类=0  ⇒ 分支层与写手层差额=0（三个数必须两两相等：落空==写手==字段层预测）
+         入口槽=[0]  写手槽=[0]  入口第 0 层 caller=["ph$8065@slot_scan_8058"]  写手第 0 层 caller=["ph$8065@slot_scan_8058"]  一次入口内写手>1 次=否
+         写手真关闭(pre bit7=1→post 0)=1  空掩码写(pre bit7=0)=0
+  canim6  入口=412（决策前 b7=0 ⇒ 预测到达 2／b7=1 ⇒ 预测不到达 410）  实际写手执行=412 匹配=2
+         FP(预测到达却没写手)=0  FN(写手出现但没有对应预测入口)=410 ["3357#0","3359#0","3361#0","3363#0"]
+         分支层：闸门 bmi 落空=412  taken=0  未归类=0  ⇒ 分支层与写手层差额=0   本带在 canim6 注入 412 次＝字段层读数被人为改写（注入前的值才是 sn），恒等只在 分支层↔写手层 之间成立
+         入口槽=[0]  写手槽=[0]  入口第 0 层 caller=["ph$8065@slot_scan_8058"]  写手第 0 层 caller=["ph$8065@slot_scan_8058"]  一次入口内写手>1 次=否
+         写手真关闭(pre bit7=1→post 0)=1  空掩码写(pre bit7=0)=411
+  cs6065  入口=0（决策前 b7=0 ⇒ 预测到达 0／b7=1 ⇒ 预测不到达 0）  实际写手执行=0 匹配=0
+         FP(预测到达却没写手)=0  FN(写手出现但没有对应预测入口)=0
+         分支层：闸门 bmi 落空=0  taken=0  未归类=0  ⇒ 分支层与写手层差额=0（三个数必须两两相等：落空==写手==字段层预测）
+  汇总：FP=0  FN=410  层间不一致=0   本文件含入口注入 412 次 ⇒ FP/FN 读作**注入签名**（FN≈被人为翻转的注入数），全 0 判据只用于自然带
+
+== [H2] 逐站值判定执行表：语义写入次数 vs 真关掉活位 vs 空掩码写（静态判 can 的站才有资格关窗口）
+  带内 $4A 数组写入=643 次，其中真清掉一个活 bit7=2 次 ⇒ 其余是保持性或置位写
+  站（写指令／所属例程）                                                语义写  真关闭  空写  槽      本批站表角色
+  ph$8681 sta $4a,X [anim6_timer_866b]                        412      1   411  0	★mask  帧=3355,3357,3359,3361,3363,3365,3367,3369,3993,3995,3997,3999
+  ph$81dd sta $4a,X [slot_decay_tail_81ca]                    113      0   113  0,2,3	
+  ph$81fd sta $4a,X [slot_restart_tail_81f2]                  100      0   100  0,2,3	
+  ph$ae49 sta $4a,X [sprite_attr_dispatch_patch]                8      0     8  0,2	
+  ph$8585 sta $4a,X [slot_offset_level_8542]                    3      0     3  3	
+  ph$137f4 sta $4c,X [engage_state_net_b716]                    2      0     2  3	偏移2
+  ph$83c9 sta $4a,X [slot_init_tail_b_83ad]                     1      0     1  0	
+  ph$1389d sta $4c,X [timer_pair_gate_b83c]                     1      0     1  3	偏移2
+  ph$87de sta $4a,X [pose7scale_a_87bf]                         1      0     1  0	
+  ph$8782 sta $4a,X [state26_gate_876b]                         1      1     0  0	★mask  帧=3953
+  ph$87b9 sta $4a,X [state26_gate_876b]                         1      0     1  0	
+
+== [H3] 关闭事件三层对拍：A 路由预测（只用 [S]）／B 写手实写（[W] 真关闭）／C 帧末净变化（[F]）
+  |A 路由预测|=2  |B 写手真关闭|=2  |C 帧末净关闭|=2
+  A∖B（预测关掉但没有任何写手真清 bit7）=0   ⇒ 预测不漏报方向的反证
+  B∖A（真关闭但路由预测没给）=0
+  B∖C（写手清过 bit7 但帧末看不出净关闭）=0
+  C∖B（帧末净关闭但没有任何写手真清）=0   ⇒ 帧末通道与写手通道互相封顶
+  B 的站归属=[["ph$8681 [anim6_timer_866b]",1],["ph$8782 [state26_gate_876b]",1]]
+  A 的路由索引分布=[[18,1],[25,1]]（|MASK_INIT|=20 是 ROM 常量，带内被路由到的只是子集）
+  [H3b] B∖A 的写手归属={}   其中扫描环 init 掩码站=0（应为 0，若非 0 逐条核）
+  [H3b] 把关闭限定为 mask 站后重算格子=["b7_43=0 b7_4a=0 路由214/关闭0","b7_43=0 b7_4a=1 路由2/关闭2","b7_43=1 b7_4a=0 路由1524/关闭0"]  混格数=0   本文件含注入 ⇒ 关闭的**帧归属**可被人为推后，格子纯度只对自然带成立
+  [S] 路由数=2361
+
+== [H4] 正反格子（路由现场的 (l7∈MASK_INIT, $43 bit7, $4A bit7) 粒度能否区分关/不关）  ※本文件含注入，本节日后只作对照
+  idx∈MASK b7_43=0 b7_4a=0       路由=  214  该帧真关闭=    0  纯负格
+  idx∈MASK b7_43=0 b7_4a=1       路由=    2  该帧真关闭=    2  纯正格
+  idx∈MASK b7_43=1 b7_4a=0       路由= 1524  该帧真关闭=    0  纯负格
+  关键正格 idx∈MASK b7_43=0 b7_4a=1：路由=2 关闭=2  ⇒ 差额＝路由进来时 $43 bit7 虽为 0，但同一帧内该槽已被别的写手清过／或该站写手在别处执行
+
+== [H5] SET→CLR 窗口表（bit7 电平）＋与 P5b22 已发表窗口表对拍
+  slot0 窗口数=2 事件=S3315,C3355,S3932,C3953
+  窗口总数=2  关闭站不在本批清除站表内=0   ⇒ 关闭动作全部落在表列站上
+
+== [H6] 重开侧：窗口关闭之后，谁把 $43,x 换回低 7 位（bit7=0）＝下一次置位的先决条件
+  slot0  关闭 f3355 ph$8681(canim6)       换发 f3370 ph$182aa→$3b                  下次置位 f3932 ph$87de
+  slot0  关闭 f3953 ph$8782(c26)          换发 f3991 ph$87b3→$12                   下次置位 带内无
+  汇总：关闭事件=2  之后到下次置位之间没有低 7 位换发=0
+  换发站分布（值 bit7=0 的 $43,x 写入）=[["ph$182aa sty $43,X [window_state3b_8286]",1],["ph$87b3 sta $43,X [state26_gate_876b]",1]]
+
+== [H7] 路由现场其余字段的区分力（只在 l7∈MASK_INIT ∧ b7_43=0 ∧ b7_4a=1 的正样本里比较关/不关）
+  正样本=2（关闭=2／未关闭=0）   ⇒ 自然带内这一格没有负样本，本节整体退化为「无法区分条件与伴随状态」，只能靠 §L3 干预（同 P5b23 §[G2]）
+   v3c     组样本数为 0（正格内无对照）⇒ 无法比较
+   v55     组样本数为 0（正格内无对照）⇒ 无法比较
+   vc7     组样本数为 0（正格内无对照）⇒ 无法比较
+   v6c     组样本数为 0（正格内无对照）⇒ 无法比较
+   vbf     组样本数为 0（正格内无对照）⇒ 无法比较
+   v316    组样本数为 0（正格内无对照）⇒ 无法比较
+   v041e   组样本数为 0（正格内无对照）⇒ 无法比较
+   v369    组样本数为 0（正格内无对照）⇒ 无法比较
+   l7      组样本数为 0（正格内无对照）⇒ 无法比较

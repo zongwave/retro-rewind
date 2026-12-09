@@ -3784,3 +3784,69 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 门链：`cargo fmt -p double-dragon-ii -- --check` 过、`clippy -p double-dragon-ii --all-targets` **0 警告**、
   `cargo test -p double-dragon-ii` = **13 通过 1 ignored**（5+2+6，与 P5b7–P5b22 基线逐项相同）；
   Rust 零改动、三份 golden 与 v3 契约与 idiom 全未动；**sabotage 未触碰、未 stage**。
+
+## 2026-12-09 P5b24：`$4A,X` bit7 **清除侧**的到达条件（三层证据＋两带集合恒等＋六次定点干预，零规则落地）
+- **一句话**：P5b23 留下的反向账（窗口什么时候关、关掉后什么时候允许再开）已答——**关闭**＝该槽本轮被路由进
+  一个「init 腿带掩码写」的 handler 且 init 真执行（entry ⇒ 站头 `lda $43,X`/`bmi <尾段>` 的**落空支**，
+  决策前 `$43` bit7=0）走到 `lda $4a,X`/`and #imm`/`sta $4a,X`；**不是计时器到期**。**重开**＝`$43,x` 低 7 位被
+  换发；play1 12 次关闭后到下次置位前**全部**有换发（缺失 0，只有 `ph$87b3→$12`、`ph$868d→$0`），
+  advL3 换发站 8 个（含 `sta $45,X`/`sta $0043,Y` 别名）**缺失 2**（f19222/s5、f19336/s4 关闭后带内不再重开）。
+  ⇒ 关闭分三层，互不等价：**能力**（静态 can-clear 21 站／`MASK_INIT` 20 个 ROM 索引）≠**执行**（落空==写手：
+  play1 19＝c26 7/canim6 12/cs6065 0；advL3 13＝4/5/4）≠**生效**（真清活位：play1 12；advL3 17＝mask 9＋盲写 8）。
+- 产物：`tools/bit4a_clear_static.js`（站字段自检／绕闸旁路／值判定三分 can|set|und）、`tools/bit4a_clear.js`
+  （`[E]`入口现场+`[B]`闸门分支+`[L]`init 腿+`[W]`写手+`[R]`选择子换发+`[S]`路由现场+`[F]`帧末快照；干预口
+  入口通道 `--tag/--at/--slot/--field/--and|--or|--band`，**写手值通道 `--wfilter`（可叠加）`--wclear/--wset`**）、
+  `tools/bit4a_clear2.js`（`[H0]`影子重放／`[H1]`到达恒等／`[H3]+[H3b]`三层对拍／`[H4]`正反格子／`[H5]`窗口表／
+  `[H6]`重开侧／`[H7]`其它字段区分力／`[L3]+[L3b]`干预对照）；正文 `evidence/p5b24_clear_side_gate.md`
+  ＋附录 `p5b24_static.txt`／`p5b24_clear_{play1,advl3}.txt`／`p5b24_l3_{play1,advl3}.txt`／
+  `p5b24_dis_stations.txt`／`p5b24_collect_logs.txt`／`p5b24_checksums.txt`；jsonl 在 `/tmp/p5b24/`
+  （play1 `41a8a581…`／advL3 `411747cd…`，两带各跑三遍逐字节相同）。
+- 主证：`[H0]` 影子重放 play1 22005／advL3 17538 槽次失配 0；`[H1]` 两带三站 FP=0 FN=0、落空==写手、
+  入口与写手第 0 层 caller 全＝扫描环 `ph$8065=jsr $80ad`、入口壳停点 `ph$a026` ⇔ 决策前 b7=0 无一例外；
+  `[H3]` play1 A=B=C=12（四个差额全 0）、advL3 A9/B17/C17 且 **B∖A=8 全是盲写站**（`ph$1930d`×5＋`ph$1d19d`×3），
+  `[H3b]` 限定回 mask 站后混格 0；`[H4]/[H7]` 负面证据＝正格内无负样本（12/12、9/9），九字段全部
+  「组样本数为 0 ⇒ 无法比较」⇒ **必须靠干预**（本项目第四例）；`[H5]` 窗口 play1 12 段／advL3 18 段，
+  与 P5b22 独立通道双向缺失 0；口径三项对拍 play1 2361/209/476、advL3 3203/687/294 全中。
+- 干预（两次假手术剥 IV 行后整带 0 差异）：ivA（c26 `43 or 0x80`）bmi tkn 0→1、写手消失、首帧末分叉 f3759
+  只有槽 0（0x40→0xC0 窗口保住）；ivB（canim6 `4a or 0x80`）空掩码写变真关闭 12→13、**全带只 3 行不同、帧末差异 0**；
+  ivB2（c26 `43 and 0x7f`）新造一次空掩码写、真关闭不变；ivD（canim6 `--band` 412 次）`[L3b] 412/412`、
+  落空==写手 412、干预带上 `[H3]` A=B=C=2 仍成立（FN=410 是注入签名，不可按自然带判据读）；
+  **ivC**（拦盲写 `ph$1930d`）关闭帧与窗口总数 18 **完全不变**、记功 5 次迁到同帧预防站 `ph$81dd`
+  ⇒ **归因可迁移，站归属≠因果必要性**；**ivE**（拦 mask `ph$0993e`）真关闭 17→13、首帧末分叉 f18824 只槽 4
+  （0→0x80 窗口保住）、1176 帧持续分叉、该站写手 4→41 次 ⇒ **mask 站对自己那条窗口有独占因果力**。
+  盲写族领域身份＝**整槽复位／生成例程**（同例程换发 `$43`＋覆盖整个 `$4A`＋搬坐标），不是「绕过闸门的清除者」。
+- **勘误九条（正文 §2）**，最容易再踩的：① `[E]` 决策前 bit7 必须在 `orig` **之前**取（正腿第一件事 `jsr $a026`
+  的 `ora #$80` 会把它闩回去）⇒ 首版假数 c26 14/canim6 22 vs 真 7/12（同族**第四次**踩）；
+  ② `[L3]` 首版没整行剥 IV ⇒ 假手术虚报 5041 行差异（同族第四次）；③ 到达配对改**执行流序 FIFO**，
+  ivE 暴露 2 对跨 VBlank FP/FN（f19066#4↔f19067#4、f19126#4↔f19127#4，与 P5b9 RTS 帧归属同源）；
+  ④ `--wfilter` 必须可叠加多条，否则 ivC 会被同帧补做者误导成「它不必要」；⑤ 干预带上 `[H1]` FP/FN 读作注入签名；
+  ⑥ 格子纯度只对自然带成立（ivC 把关闭推后一帧 ⇒ 正格 14/9 混格）；⑦ 冷启动静默改状态（f3300 起跑 jsr=115 vs
+  f0 起跑 1053 ⇒ 先怀疑暖机）；⑧ 静态普查按物理址去重（220 条里 133 重复）；⑨ `Number.isInteger(base)` 守卫／
+  `cesweep ph$1d147 bpl` 读的是 `$003c,X` 占用位／分析器空组不得报「有区分力」。
+- 未闭合：`far_dispatch_8825` 家族归属表（盲写族的闸门在上游）；`MASK_INIT` 20 索引 vs 带内只出现 3 个（25/18/101）；
+  `$00BF`/`ph$09ae1`/`ph$09ad5`/`ph$9963` 表身份；`$43` bit6/5/3/0 与 `$044A/$0446/$0369/$0361/$0325/$0055/$00C7/$0063,x`；
+  候选派发模型 L2/L3 剩余（bit5 无对照、上游五判定）；第四臂三批累计 0 观测；E4/E1′（需 `$A4/$89`）；
+  环 1 真·状态基址；**R-MOVE-3**；本批只裁 bit7，bit6 随 `and #$3f` 一起被清但含义未定；三站 init 腿同时清零
+  `$0316`、`cs6065` 尾上挂 `lsr $0316,X`＋`jsr $9e38`——**登记为 R-MOVE-2 接点，未取证**。
+  单带零入口换方向继续存在（play1 cs6065=0 已由 advL3 217 入口／4 到达补上；advL3 未检验的站要另找带）。
+- 下一批 P5b25 三选一（建议按序）：① 把三站 init 腿对 `$0316` 的写入并入**参数生命周期表**（与 P5b8 装载/衰减链
+  拼成完整生命周期，仍不落规则）；② `far_dispatch_8825` 家族归属表（补 `[S]` 之外的第二套路由现场）；
+  ③ 补 `$A4/$89` 裁 E4/E1′。
+- 命令速查：
+  ```
+  cd implementations/js/games/doubledragon_js/workshop
+  node tools/bit4a_clear_static.js
+  node tools/bit4a_clear.js  --tape tape_play1 --frames  6000 --win  3227-6000  --json /tmp/p5b24/c_play1.jsonl
+  node tools/bit4a_clear.js  --tape tape_advL3 --frames 20000 --win 18000-20000 --json /tmp/p5b24/c_advl3.jsonl
+  node tools/bit4a_clear2.js /tmp/p5b24/c_play1.jsonl --p22 /tmp/p5b22/b_play1.jsonl
+  # 入口通道：假手术 --or 0／关闸 --or 0x80／开闸 --and 0x7f／整带 --band
+  node tools/bit4a_clear.js  --tape tape_play1 --frames 6000 --win 3227-6000 \
+       --tag c26 --at 3759 --slot 0 --field 43 --or 0x80 --json /tmp/p5b24/c_play1_ivA.jsonl
+  # 写手值通道（可叠加多条）
+  node tools/bit4a_clear.js  --tape tape_advL3 --frames 20000 --win 18000-20000 \
+       --wfilter 0x993e --wset 0x80 --json /tmp/p5b24/c_advl3_ivE.jsonl
+  node tools/bit4a_clear2.js --base /tmp/p5b24/c_play1.jsonl --iv /tmp/p5b24/c_play1_ivA.jsonl
+  ```
+- 门链：`cargo fmt -p double-dragon-ii -- --check` 过、`clippy -p double-dragon-ii --all-targets`（touch 全部 .rs
+  后重跑）**0 警告**、`cargo test -p double-dragon-ii` = **13 通过 1 ignored**（5+2+6，与 P5b7–P5b23 基线逐项相同）；
+  Rust 零改动、三份 golden 与 v3 契约与 idiom 全未动；**sabotage 未触碰、未 stage**。
