@@ -27,8 +27,9 @@ const m=ours.bus.mem;
 let frame=0; const logs=[];
 if(mode==="writer"){
   const bus=ours.bus, origWrite=bus.write.bind(bus);
+  const ADDRS=arg("--addrs","77,80").split(",").map(v=>parseInt(v,16));
   bus.write=function(addr,value){
-    if(inWin(frame)&&(addr===0x77||addr===0x80))
+    if(inWin(frame)&&ADDRS.includes(addr))
       logs.push({f:frame,addr,v:value,phys:ours.cpu.physOf(ours.cpu.pc)});  // PC=指令尾+1
     return origWrite(addr,value);
   };
