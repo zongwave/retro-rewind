@@ -57,11 +57,11 @@ implementations/rust/
     games/                     # 领域维度：同一个游戏的不同实现路径并存
       sabotage/                # ROM 兼容执行适配层：ROM 布局、入口、BCD 分数、输入
       sabotage-semantic/       # 零 ROM 语义后端（见下「零 ROM ≠ 领域模型」）
-        src/generated.rs       #   3,163 条指令 → Rust match（生成物）
-        src/semantic_routines.rs #  例程级语义实现（输入/计分族，逐总线访问对齐 JS idiom 层）
-        src/data.rs            #   5,633 个非代码 RAM 字节 + 入口状态（生成物）
-        src/cpu_ext.rs         #   与 JS 编译 CPU 对齐的取指/读写/边界助手
-        src/lib.rs             #   SemanticMachine：RAM/软开关/输入/快照/渲染
+        src/generated.rs         #   3,163 条指令 → Rust match（生成物）
+        src/semantic_routines.rs #   例程级语义实现（输入/计分族，逐总线访问对齐 JS idiom 层）
+        src/data.rs              #   5,633 个非代码 RAM 字节 + 入口状态（生成物）
+        src/cpu_ext.rs           #   与 JS 编译 CPU 对齐的取指/读写/边界助手
+        src/lib.rs               #   SemanticMachine：RAM/软开关/输入/快照/渲染
       double-dragon-ii/        # 双截龙 II 领域模型骨架（ADR-005 P5，对拍契约见 specs/gamediff）
     frontends/                 # 前端维度：窗口/浏览器壳，不是硬件模拟
       apple2-native/           # 可复用 native 壳（minifb 窗口、键位映射）
@@ -76,6 +76,18 @@ implementations/rust/
   tools/emit_semantic_rust.js  # JS 编译产物 → Rust 指令流/数据表
   ../../../.github/workflows/rust.yml   # fmt / clippy / test / wasm 构建 CI
 ```
+
+### 模块命名约定
+
+文件名描述**职责**，不描述产出方式：
+
+- `generated.rs` / `data.rs`：构建期生成，文件头标注生成器，不手改。
+- `semantic_routines.rs`：例程级语义实现——整段例程一个 Rust 函数，逐总线访问、
+  标志位与周期对齐原程序；与 `generated.rs` 的指令级流相对。
+- `cpu_ext.rs`：与 JS 编译 CPU 对齐的取指/读写/边界助手。
+- `lib.rs`：对外机器接口与调度。
+
+避免 `handwritten`、`misc`、`utils` 这类按作者或模糊范围命名的文件。
 
 `apple2-machine`/`mos6502-core` 和 `apple2-native` 不依赖 Sabotage；新增其它 Apple II 游戏时，只需再写一个
 类似 `sabotage/` 的薄适配层（ROM 布局 + 入口地址 + 游戏特有状态），核心与窗口壳直接复用。
