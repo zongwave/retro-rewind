@@ -16,6 +16,13 @@
 //! no write-back at all. That is the acceptance test in
 //! `tests/model_vs_trace.rs::model_matches_motion_kernel`.
 //!
+//! Division of labour between the two channels (do not conflate them): the
+//! Rust test checks the **numeric law given the parameters** — θ and d are
+//! taken from each observed event as already-given inputs. Which write-back
+//! belongs to which kernel call (slot/parameter pairing, `K(d>0)` ⇒ exactly
+//! two `T`s) is established on the **JS side** by `tools/motion_verify.js`
+//! (P5b6 evidence), not by this test; a mis-pairing is caught there, not here.
+//!
 //! Machine reading behind the rule (no ROM at runtime; this is provenance
 //! for the constants only):
 //! * `$9E38` entry reads the slot index from `$19`, `d = $0316,y`, and returns

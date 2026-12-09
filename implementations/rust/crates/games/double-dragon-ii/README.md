@@ -23,6 +23,7 @@
   （`tests/model_vs_trace.rs::model_matches_trace_pad_latch`，v2 golden，作用域=局内稳态）
 - ✅ 规则 **R-MOVE-1**（运动内核位移）：`motion::displacement`，1822/1822 次实观测 24 位
   写回 Δ 逐位相等（`::model_matches_motion_kernel`，v3 golden；**未**接进 `Game::tick()`，
-  接线所需派发时机/参数生命周期属 R-MOVE-2/3）
+  接线所需派发时机/参数生命周期属 R-MOVE-2/3）。验证分工：Rust 测试只管「给定 θ,d 的数值律」，
+  「哪个写回属于哪次内核调用」的配对关系由 JS 侧 `tools/motion_verify.js` 门禁验证（见契约 v3 节）
 - ⬜ R-MOVE-2 参数生命周期（`$0316` 装载/清零与派发时机）→ R-MOVE-3 状态转换
 - ⬜ player/entities/scripts/collision/camera 各相位规则：逐批落地，`model_vs_trace.rs` 每批变绿一项

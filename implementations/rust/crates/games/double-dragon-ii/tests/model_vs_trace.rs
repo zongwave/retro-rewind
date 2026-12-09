@@ -79,6 +79,14 @@ const WRITE_BACKS: usize = 1822;
 /// state transitions are R-MOVE-3, and the non-kernel coordinate writers listed
 /// in the evidence document are excluded by construction (the diff is against
 /// transform events, not against frame-end coordinate deltas).
+///
+/// Pairing vs arithmetic: this test consumes each write-back event's own
+/// `(slot, theta, dist)` as given input, so it proves the arithmetic only. The
+/// claim that a write-back *belongs* to a particular kernel entry with those
+/// parameters (slot/param pairing, one `K(d>0)` ⇒ exactly two `T`s) is owned by
+/// the JS acceptance tool `tools/motion_verify.js` (P5b6 evidence document).
+/// Passing here plus passing there is what backs R-MOVE-1; this test alone does
+/// not verify the call/pairing relation.
 #[test]
 fn model_matches_motion_kernel() {
     let trace = read_motion_trace(default_trace_v3_path());

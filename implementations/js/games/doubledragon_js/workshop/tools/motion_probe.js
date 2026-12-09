@@ -10,6 +10,10 @@
  * 教训注记: phys 同名逻辑址可为不同物理拷贝(bank6 $181CA≠bank4 $081CA)，
  *   静态 JSR 站点归属必以「调用时代码所在 bank」运行时解析，静态扫描必配本探杆。
  * mode=writer  : 记录 $77,x/$80,x 槽写入(帧/phys PC+1/写值)——PC+1 落站勘定教训。
+ * mode=param   : $0316,x(全部 7 槽)写入普查——每行 帧/槽/写前→写后/指令尾 PC+1/指令起始
+ *                猜测址/opcode 字节/bank/caller/该槽状态字节 $6C。用于 R-MOVE-2 参数生命周期
+ *                「写手是谁+写入参数从哪里来」两条链的分离取证（P5b8）。全带普查用
+ *                --win 0-6000；按站聚合 + 逐槽时间线一次出。
  * mode=dispatch: 在已证 $9E38 定点乘派发壳外记录入参($030F 角/$0316 距/$BF/$6C)
  *                与出参($2B:$2C/$2F:$30 分量、$A4/$AD 亚像素累加、x16 前后)。
  * 用法: node tools/motion_probe.js --mode writer --frames 4000 --win 3210-3300,3950-4000
@@ -56,6 +60,36 @@ if(mode==="writer"){
     if(pre)logs.push({...pre,c2B:m[0x2B]|(m[0x2C]<<8),c2F:m[0x2F]|(m[0x30]<<8),
       a4:m[0xA4+Y],ad:m[0xAD+Y],x1:m[0x77+Y]|(m[0x80+Y]<<8)});
   };
+}else if(mode==="param"){
+  const cpu=ours.cpu;
+  const p2log=ph=>{const b=ph>>13,o=ph&0x1FFF;return (b&1)?0xA000+o:0x8000+o;};
+  const bankOf=ph=>(ph>>14).toString(16);
+  const caller=()=>"ret$"+(((m[0x100|((cpu.sp+2)&0xFF)]<<8)|m[0x100|((cpu.sp+1)&0xFF)]).toString(16));
+  // ROM 字节必须走镜像读取：运行时 RAM 里的 PRG 已被 erase 抹成 $FF（零 ROM 复刻），
+  // 用 m[] 取指令字节只会得到 ff——本模式初版就踩了这个坑。
+  const prg=require("./rom_image.js").readRom([]).subarray(16);
+  const STORE={0x85:2,0x95:2,0x94:2,0x84:2,0x8c:3,0x8e:3,0x86:2,0x96:2,
+               0x8d:3,0x9d:3,0x99:3,0x81:2,0x91:2};
+  const idiomAll=require("../../idiom/index.js").flatMap(d=>d.routines||[]);
+  const routineOf=ph=>{                      // 该 phys 落在哪个已证例程 span 内
+    for(const r of idiomAll) if((r.spans||[]).some(([lo,hi])=>ph>=lo&&ph<hi))
+      return r.name+"@"+r.entryPhys.toString(16);
+    return "UNPROVEN";
+  };
+  const bus=ours.bus,ow=bus.write.bind(bus);
+  bus.write=function(addr,value){
+    const slot=addr-0x0316;
+    if(inWin(frame)&&slot>=0&&slot<7){
+      const ph=cpu.physOf(cpu.pc);                       // = 写指令结束后的 PC（写事件口径）
+      let start=null,op=null;
+      for(const len of [3,2,1]){ const st=ph-len, o=prg[st];
+        if(STORE[o]===len){ start=st; op=o; break; } }
+      logs.push({f:frame,slot,pre:m[addr],post:value,ph,log:p2log(ph),bank:bankOf(ph),
+        start,op,routine:start===null?"?":routineOf(start),
+        x:cpu.x,caller:caller(),st:m[0x6C+slot],y:m[0x19],sp:cpu.sp});
+    }
+    return ow(addr,value);
+  };
 }else if(mode==="bank"){
   const cpu=ours.cpu;
   // 址口径与 tools/disph.js p2log 同源：slot=ph>>13，偶 slot→$8000 窗，奇 slot→$A000 窗。
@@ -92,6 +126,33 @@ if(mode==="writer"){
   console.log("total writes:",logs.length,"| writer sites:",bySite.size);
   for(const [k,e] of [...bySite.entries()].sort((a,b)=>b[1].n-a[1].n))
     console.log(k,"writes:",e.n,"frames:",e.frames.slice(0,14).join(","),"vals:",e.vals.slice(0,14).map(v=>v.toString(16)).join(","));
+}else if(mode==="param"){
+  const pad=(v,n=2)=>v.toString(16).padStart(n,"0");
+  const jOut=arg("--json",null);
+  if(jOut){ fs.writeFileSync(jOut,logs.map(l=>JSON.stringify(l)).join("\n")+"\n");
+    console.log("param 写事件:",logs.length,"-> "+jOut); }
+  const bySite=new Map();
+  for(const L of logs){
+    const k=`${L.start===null?"?":"ph$"+L.start.toString(16)} op=${pad(L.op)} log$${L.log.toString(16)} b${L.bank} ${L.routine}`;
+    const e=bySite.get(k)||{n:0,slots:new Set(),pairs:new Map(),callers:new Set(),frames:[]};
+    e.n++;e.slots.add(L.slot);e.callers.add(L.caller);e.frames.push(L.f);
+    const pv=`${pad(L.pre)}->${pad(L.post)}`;e.pairs.set(pv,(e.pairs.get(pv)||0)+1);
+    bySite.set(k,e);
+  }
+  console.log("param 写事件:",logs.length,"写站:",bySite.size,
+    "槽分布:",JSON.stringify(logs.reduce((a,L)=>{a[L.slot]=(a[L.slot]||0)+1;return a;},{})));
+  console.log("(口径：ph$…=写指令**起始**址；事件读数 PC+1 见 --json 的 ph 字段)");
+  for(const [k,e] of [...bySite.entries()].sort((a,b)=>b[1].n-a[1].n))
+    console.log(k,"n="+e.n,"slots=["+[...e.slots].join(",")+"]",
+      "caller=["+[...e.callers].join(",")+"]",
+      "值迁移="+[...e.pairs.entries()].sort((a,b)=>b[1]-a[1]).slice(0,6).map(([p,c])=>p+"×"+c).join(" "),
+      "帧="+e.frames.slice(0,6).join(","));
+  if(!jOut){ console.log("--- 时间线（前 40 条）---");
+    for(const L of logs.slice(0,40))
+      console.log(`f${L.f} s${L.slot} ${pad(L.pre)}->${pad(L.post)} @ph$${(L.start===null?"?":L.start.toString(16))}`
+        +` b${L.bank} ${L.routine} X=${L.x} Y($19)=${L.y} st6C=${pad(L.st)} ${L.caller}`); }
+  if([...bySite.keys()].some(k=>/ UNPROVEN|\?$/.test(k)))
+    console.log("warn: 有写站不在已证例程 span 内（UNPROVEN/未知），须先归因再谈规则");
 }else if(mode==="bank"){
   console.log("bank-trace lines:",logs.length);
   for(const L of logs) console.log(L);

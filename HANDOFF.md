@@ -2936,3 +2936,54 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 下批 **P5b8=R-MOVE-2 取证**（`$0316` 写手 7 站归属 + `$9E38` 派发时机：谁在何帧对哪个槽调用、
   节拍来源；候选口径=已证 `slot_restart_tail_81f2` 表装载 / `state15_init_8d91` 清零 /
   `ret$8067` 七槽派发链）；取证闭合前 R-MOVE-1 保持「自由函数不接线」。
+
+## 2026-12-09 P5b8：`$0316` 参数生命周期全带普查批（R-MOVE-2 取证，零规则落地）
+
+- 目标=把 R-MOVE-2 拆成三条独立链（写手是谁 / 参数从哪来 / 什么条件决定写入或停写），本批先看前
+  两条能否在**全带 7 槽 × 6000 帧**上闭合。
+- 工具：`workshop/tools/motion_probe.js` 新增 `--mode param`（按**地址**捕 `$0316..$031C` 写入，
+  opcode 长度反推指令起始址、bank、caller、该槽状态字节，`--json` 导出）；新增离带分析器
+  `workshop/tools/motion_lifetime.js`（A 探针↔golden 互校 / B 段生命周期 / C 派发节拍）。
+  **坑（已注进工具）**：指令字节必须走 `rom_image.js` 镜像读——运行时 RAM 的 PRG 被 `erase` 抹成
+  `$FF`，用 `mem[]` 取字节只会拿到 `ff`（初版因此把写站全打成 `?`）。
+- **通道自证**：写手普查（bus.write 通道）vs v3 golden 帧末 `dist` 采样（帧末钩子通道），
+  **41972 个(帧,槽)失配 0**。
+- **写站全表 19 站 / 879 次写入 / UNPROVEN = 0**（每一次 d 变化都落在已证例程 span 内，caller 除
+  开机填充外全是 `ret$8067`）⇒ **「写手是谁」「参数从哪来」两条链在全带闭合**，无隐式递推。
+  主装载 `ph$8204 slot_restart_tail_81f2`（表 `$8240[$BF,x]`→2/4）；状态 handler 直接装载
+  `pose7scale_b_8803→3`（滑行，P5b5 只记了地址、本批命名）/`pose7scale_a_87bf→2`/
+  `knockback_state19_8e4c→3`（击退）/`slot_init_tail_b_83ad→4`（入场）；`slot_timer_preset_825c`
+  与 `ph$8204` 构成同槽 **2↔5 交替赋速**；清零站 = `state15_init_8d91`/`state26_gate_876b`/
+  `slot_stream_arm_8c86`/`anim6..9` 各族/`state06_watch_9247`；`ph$1fd7b`(b7) 属开机 RAM 填充不入规则。
+- **勘正 P5b5 一处表述过头**：衰减尾 `ph$81ce` 724 次执行中 **664 次是 `00→00` 空写**，真折半非零
+  仅 60 次（`02→01`×32、`01→00`×28）⇒ P5b5「从未折半过非零 d」是**窗口局限**不是全局性质；
+  但「逐帧衰减」模型依旧不成立、滑行与衰减尾无因果关系（裁定不变）。
+- **段生命周期**：55 个非零 d 段；24/55 严格恒值；27/55 全程未经衰减尾；装载/清零站分布全表入证据。
+  ⇒ 「装载一次性、段内恒定」须收窄为：**d 是 handler 维护的保持量**，可被具名 handler 再赋值、
+  可被衰减尾折半，**不存在按帧自动递推**。段内核派发合计 **911 = v3 golden K(d>0) 总数**（段模型无遗漏）。
+- **派发节拍未闭合 ⇒ R-MOVE-2 本批不命名**：间隔分布 `{2:520, 1:167, 3:164, 57:2, 58:1, 93:1, 402:2}`、
+  奇偶 `{奇653, 偶258}`、逐帧派发段 **0/54**；且有 **d 非零却 440 帧仅 20 次派发**的段
+  （`s2 f3995→4435`）⇒ **`d≠0 ⇏ 运动`**，闸门独立于参数。
+- **销账**：P5b6 待归因清单里的「`$0316` 写手 7 站」由本批 19 站普查（UNPROVEN=0）关闭；
+  R-MOVE-2 剩余问题改为**派发闸门**。
+- **随批勘正（仅文档/注释）R-MOVE-1 的验证分工口径**（回应「测试覆盖的是变换件事件而非完整调用关系」）：
+  契约 v3 节 / crate README / `motion.rs` 头注 / 测试文档注释四处写清——**JS 侧**
+  `motion_verify.js` 验证 K↔T **调用配对**（同槽、θ/d 相符、新 K 到即收口、`K(d>0)` 恰配 2 个 T），
+  **Rust 侧** `model_matches_motion_kernel` 只验证**给定 θ,d 时的数值律**（不独立复核配对，串位由
+  JS 门禁捕获）；并钉住推论边界 **R-MOVE-1 数值正确 ⇏ Rust 已能复现行走/滑行**（还需 R-MOVE-2/3）。
+- 证据 `workshop/evidence/p5b8_motion_param_lifetime.md`（复现命令、A 互校、19 站全表、55 段、
+  节拍分布、销账与分工口径）。
+- 门链：`cargo fmt -p double-dragon-ii -- --check` 过（`--all` 只报 sabotage 在途文件的 diff，
+  **不代其格式化**）、`clippy -p double-dragon-ii --all-targets` 0 警告、
+  `test -p double-dragon-ii` = lib 5 + model_vs_trace 2(挂 1) + trace_golden 6 = **13 通过 1 ignored**
+  （与 P5b7 基线逐项相同）。
+- 纪律复核：零规则落地、零运行时行为改动（JS 只动 `workshop/tools/*`，idiom/机器层未动，
+  v1/v2/v3 golden 未重生成）；Rust 侧仅文档注释；sabotage 线未触碰（其 `lib.rs`/
+  `semantic_routines.rs`/`routine_equiv_tests.rs` 在途改动未 stage）；写集仅 workshop + specs +
+  double-dragon-ii 文档注释 + HANDOFF。
+- 下批 **P5b9=R-MOVE-2 剩下半条链（派发闸门）**：把「哪些帧对哪个槽跑运动内核」与已证节拍三件套
+  对齐——`$07C8,x` 节拍、`$07CB,x` 步长（LSB=方向）、`$07BF/$07C2,x` 幅值、`$0730,x` bit4（步进允许）/
+  `$0728,x` bit5（步进置位）、状态字节 `$6C,x`。**先离带**用 v2/v3 golden 已有的
+  `beat/step/sacc/smag/mflg/sflg` 字段做相关性筛（v3 的 K 事件流即标签），再用 `motion_probe.js`
+  定点取闸；闭合前 R-MOVE-1 保持自由函数不接线。R-MOVE-3（行走/滑行/state15 转换条件与 x=63 因果）
+  另批，不混入。
