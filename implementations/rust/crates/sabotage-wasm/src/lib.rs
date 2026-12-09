@@ -163,11 +163,11 @@ impl SabotageWasm {
     }
 
     pub fn width(&self) -> usize {
-        apple2_core::video::W
+        apple2_machine::video::W
     }
 
     pub fn height(&self) -> usize {
-        apple2_core::video::H
+        apple2_machine::video::H
     }
 
     pub fn high_score(&self) -> u32 {
@@ -230,7 +230,7 @@ impl SabotageWasm {
         }
     }
 
-    fn bus(&self) -> &apple2_core::Apple2Bus {
+    fn bus(&self) -> &apple2_machine::Apple2Bus {
         match &self.backend {
             Backend::Rom(g) => &g.machine.bus,
             Backend::Semantic(g) => &g.bus,

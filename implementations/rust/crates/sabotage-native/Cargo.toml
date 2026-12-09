@@ -7,7 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-apple2-core = { path = "../apple2-core" }
+apple2-machine = { path = "../apple2-machine" }
 apple2-native = { path = "../apple2-native" }
 sabotage = { path = "../sabotage" }
 sabotage-semantic = { path = "../sabotage-semantic" }

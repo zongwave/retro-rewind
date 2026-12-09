@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
-use apple2_core::machine::Snapshot;
+use apple2_machine::machine::Snapshot;
 
 /// Read an environment variable, falling back to `default`.
 pub fn env_or(name: &str, default: &str) -> String {

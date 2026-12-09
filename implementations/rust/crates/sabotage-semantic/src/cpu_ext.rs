@@ -5,8 +5,8 @@
 //! so every helper here performs the same number of bus accesses as the JS
 //! reference.
 
-use apple2_core::bus::Bus;
-use apple2_core::cpu::Cpu;
+use apple2_machine::bus::Bus;
+use apple2_machine::cpu::Cpu;
 
 /// Fetch a build-time literal operand: one bus cycle, PC advances.
 #[inline]

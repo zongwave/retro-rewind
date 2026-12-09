@@ -8,31 +8,7 @@
 //! the cycle counter lives. The counter is therefore identical to the
 //! reference core's `cpu.accesses` and drives the paddle timers.
 
-/// One bus access per 6502 cycle.
-pub trait Bus {
-    fn read(&mut self, addr: u16) -> u8;
-    fn write(&mut self, addr: u16, val: u8);
-
-    /// A fetch whose value comes from the build-time image instead of RAM.
-    /// Only used by generated/compiled code; the interpreter never calls it.
-    fn read_const(&mut self, _addr: u16, val: u8) -> u8 {
-        val
-    }
-
-    /// Called at every instruction boundary. Returns `(nmi, irq)` requests.
-    fn instruction_end(&mut self) -> (bool, bool) {
-        (false, false)
-    }
-
-    /// Called when a branch is taken (for the "branch swallows a fresh IRQ"
-    /// quirk on machines that model it).
-    fn taken_branch(&mut self) {}
-
-    /// NMI hijack / IRQ release hook for the interrupt sequence.
-    fn interrupt_vector_override(&mut self, _is_brk: bool) -> Option<u16> {
-        None
-    }
-}
+pub use mos6502_core::Bus;
 
 /// apple2js paddle timing: bit 7 stays set while `delta < paddle * 2756`.
 pub const PADDLE_SCALE: f64 = 2756.0;

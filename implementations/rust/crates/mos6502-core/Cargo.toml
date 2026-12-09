@@ -1,0 +1,7 @@
+[package]
+name = "mos6502-core"
+description = "Cycle-accurate NMOS 6502 CPU core (Klaus-verified), bus-agnostic; shared by Apple II and NES machine crates"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true

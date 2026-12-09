@@ -3,10 +3,11 @@
 version = 4
 
 [[package]]
-name = "apple2-core"
+name = "apple2-machine"
 version = "0.1.0"
 dependencies = [
  "font8x8",
+ "mos6502-core",
  "serde_json",
 ]
 
@@ -14,7 +15,7 @@ dependencies = [
 name = "apple2-native"
 version = "0.1.0"
 dependencies = [
- "apple2-core",
+ "apple2-machine",
  "minifb",
 ]
 
@@ -232,6 +233,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "mos6502-core"
+version = "0.1.0"
+
+[[package]]
 name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -303,7 +308,7 @@ dependencies = [
 name = "rr-testkit"
 version = "0.1.0"
 dependencies = [
- "apple2-core",
+ "apple2-machine",
  "serde_json",
 ]
 
@@ -317,7 +322,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 name = "sabotage"
 version = "0.1.0"
 dependencies = [
- "apple2-core",
+ "apple2-machine",
  "rr-testkit",
  "serde_json",
 ]
@@ -326,7 +331,7 @@ dependencies = [
 name = "sabotage-native"
 version = "0.1.0"
 dependencies = [
- "apple2-core",
+ "apple2-machine",
  "apple2-native",
  "sabotage",
  "sabotage-semantic",
@@ -336,7 +341,7 @@ dependencies = [
 name = "sabotage-semantic"
 version = "0.1.0"
 dependencies = [
- "apple2-core",
+ "apple2-machine",
  "rr-testkit",
  "serde_json",
 ]
@@ -345,7 +350,7 @@ dependencies = [
 name = "sabotage-wasm"
 version = "0.1.0"
 dependencies = [
- "apple2-core",
+ "apple2-machine",
  "sabotage",
  "sabotage-semantic",
  "wasm-bindgen",

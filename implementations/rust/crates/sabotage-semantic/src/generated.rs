@@ -3,8 +3,8 @@
 // operand bytes are Rust literals; the runtime never reads the erased image.
 #![allow(clippy::all)]
 use crate::cpu_ext::*;
-use apple2_core::bus::Bus;
-use apple2_core::cpu::Cpu;
+use apple2_machine::bus::Bus;
+use apple2_machine::cpu::Cpu;
 
 /// Execute the instruction whose address is `c.pc`. Returns false when the
 /// address has no compiled instruction (runtime-written RAM stubs, data, or a

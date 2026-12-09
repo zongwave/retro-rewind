@@ -10,8 +10,8 @@
 //! and have small, well-bounded spans.
 
 use crate::cpu_ext::{edge, fetch_const, read_const};
-use apple2_core::bus::Bus;
-use apple2_core::cpu::Cpu;
+use apple2_machine::bus::Bus;
+use apple2_machine::cpu::Cpu;
 
 /// Dispatch a hand-written routine by entry address.
 ///

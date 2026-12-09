@@ -1,4 +1,4 @@
-//! `apple2-core` — a cycle-accurate, reusable Apple II emulator core.
+//! `apple2-machine` — a cycle-accurate, reusable Apple II emulator core.
 //!
 //! Design goals:
 //! * **Long-term archival**: plain Rust, no generated blobs, ROM loaded by the
@@ -15,15 +15,17 @@
 
 pub mod audio;
 pub mod bus;
-pub mod cpu;
 pub mod machine;
-pub mod opcodes;
 pub mod rom;
 pub mod video;
 
-pub use bus::{Apple2Bus, Bus, VideoState};
-pub use cpu::{Cpu, Mne, Mode};
+// The CPU component now lives in its own crate; re-export it so existing
+// paths (`apple2_machine::cpu::Cpu`, `::opcodes::OPS`, `::Bus`) keep working.
+pub use mos6502_core::{cpu, opcodes, Bus};
+
+pub use bus::{Apple2Bus, VideoState};
 pub use machine::{fnv1a, Apple2, Snapshot, FNV_SEED};
+pub use mos6502_core::{Cpu, Mne, Mode};
 
 /// Apple II 6502 clock (Hz).
 pub const CPU_HZ: f64 = 1_023_000.0;

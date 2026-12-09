@@ -1,11 +1,11 @@
 [package]
 name = "apple2-native"
-description = "Reusable native window/input shell for apple2-core (minifb, X11)"
+description = "Reusable native window/input shell for apple2-machine (minifb, X11)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
 [dependencies]
-apple2-core = { path = "../apple2-core" }
+apple2-machine = { path = "../apple2-machine" }
 minifb = { version = "0.27", default-features = false, features = ["x11"] }

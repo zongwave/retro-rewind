@@ -45,7 +45,7 @@ retro-rewind/
 | **P1 边界** | 只建目录边界与契约文档，**零代码移动** | 所有门链读数不变（本提交即 P1） |
 | **P2 JS 搬迁 ✅(12-09)** | `*_js/` → `implementations/js/games/`；`platform/shared` → `implementations/js/machines/` | dd 门链（node --check/index 实载/span_audit/cyc=74451263）+ klaus6502 + machine_xcheck + a2_xcheck 逐项复跑读数一致；Pages CI 构建过 |
 | **P3 Rust 搬迁 ✅(12-09)** | `rust/` → `implementations/rust/`，crate 名与内部结构不动 | cargo fmt/clippy/test + wasm 构建全绿 |
-| **P4 硬件拆分** | apple2-core 抽 `mos6502-core`，独立 `apple2-machine` | Sabotage ROM 后端与零 ROM 后端 golden 逐位不变 |
+| **P4 硬件拆分 ✅(12-09)** | apple2-core 抽 `mos6502-core`，独立 `apple2-machine` | Sabotage ROM 后端与零 ROM 后端 golden 逐位不变 |
 | **P5 领域模型** | 从已验 JS 语义提取场景/流程/角色/状态/规则 → Rust 游戏模型 | 与 JS 语义层行为对拍 |
 
 ## 迁移纪律

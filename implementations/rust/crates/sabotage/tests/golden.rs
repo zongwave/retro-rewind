@@ -39,7 +39,7 @@ impl GoldenMachine for M {
     fn poke(&mut self, addr: u16, value: u8) {
         self.0.machine.poke(addr, value);
     }
-    fn snapshot(&self) -> apple2_core::machine::Snapshot {
+    fn snapshot(&self) -> apple2_machine::machine::Snapshot {
         self.0.machine.snapshot()
     }
 }

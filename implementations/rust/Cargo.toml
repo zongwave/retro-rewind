@@ -1,7 +1,8 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/apple2-core",
+    "crates/mos6502-core",
+    "crates/apple2-machine",
     "crates/apple2-native",
     "crates/sabotage",
     "crates/sabotage-native",

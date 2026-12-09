@@ -162,10 +162,10 @@ const AUDIO_HZ: u32 = 48_000;
 
 fn write_wav(path: &str, game: &Game) -> io::Result<()> {
     let end_cycle = game.accesses();
-    let samples = apple2_core::audio::sample_count(0, end_cycle, CPU_HZ, AUDIO_HZ);
+    let samples = apple2_machine::audio::sample_count(0, end_cycle, CPU_HZ, AUDIO_HZ);
     let mut pcm = vec![0.0f32; samples];
     let mut state = false;
-    apple2_core::audio::synthesize(game.spkr_toggles(), 0, end_cycle, &mut state, &mut pcm);
+    apple2_machine::audio::synthesize(game.spkr_toggles(), 0, end_cycle, &mut state, &mut pcm);
 
     let data_len = (samples * 2) as u32;
     let mut out = Vec::with_capacity(44 + data_len as usize);

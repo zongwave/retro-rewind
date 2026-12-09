@@ -26,7 +26,8 @@ JS 版回答“这段程序重写成现代代码是什么样”；ROM 归档核�
 rust/
   Cargo.toml                 # workspace
   crates/
-    apple2-core/             # 可复用 Apple II 核，不含任何 Sabotage 知识
+    mos6502-core/            # NMOS 6502 CPU（Klaus 验证核），总线无关，平台中立组件
+    apple2-machine/          # Apple II 机器层（总线/软开关/HGR/扬声器），不含任何 Sabotage 知识
       src/cpu.rs             # NMOS 6502，全指令 + 总线周期时序
       src/bus.rs             # 48K RAM、软开关、键盘/paddle/按钮/扬声器
       src/video.rs           # HGR 280x192 + 文本 40x24 → RGBA
@@ -53,7 +54,7 @@ rust/
   ../.github/workflows/rust.yml  # fmt / clippy / test / wasm 构建 CI
 ```
 
-`apple2-core` 和 `apple2-native` 不依赖 Sabotage；新增其它 Apple II 游戏时，只需再写一个
+`apple2-machine`/`mos6502-core` 和 `apple2-native` 不依赖 Sabotage；新增其它 Apple II 游戏时，只需再写一个
 类似 `sabotage/` 的薄适配层（ROM 布局 + 入口地址 + 游戏特有状态），核心与窗口壳直接复用。
 零 ROM 语义后端的生成器也可复用：换一份 JS 编译产物即可生成新的 Rust 指令流。
 
@@ -242,9 +243,9 @@ python3 -m http.server 8765 --directory web
 
 ## 后续
 
-- native 音频输出（cpal/ALSA），复用 `apple2-core::audio` 的周期戳 toggle 流。
+- native 音频输出（cpal/ALSA），复用 `apple2_machine::audio` 的周期戳 toggle 流。
 - 扩展零 ROM 后端的输入带覆盖（更多关卡/分支、长局与高分路径）。
-- 以 `apple2-core` + `apple2-native` 为基座接入其它 Apple II 游戏，只新增适配层；
+- 以 `apple2-machine` + `apple2-native` 为基座接入其它 Apple II 游戏，只新增适配层；
   语义后端生成器可直接复用其 JS 编译产物。
 
 ## 版权卫生

@@ -2671,3 +2671,12 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   后续 cargo 不走 setsid 包装。
 - P4（apple2-core 抽 mos6502-core）/P5（Rust 领域模型）未动，属语义/结构重构，
   归 sabotage 线与后续 Rust 线按各自门禁排期。
+## 2026-12-09 P4：Rust 硬件拆分批（ADR-005 阶段4，结构重构零语义改动）
+- 新 crate mos6502-core：cpu.rs+opcodes.rs 整迁（git mv 保历史），Bus trait 随 CPU 走
+  （自包含无机器依赖）；apple2-core→apple2-machine 更名+瘦身（bus/video/audio/rom/machine），
+  re-export mos6502_core::{cpu,opcodes,Bus,Cpu,Mne,Mode}——全部下游 crate 零 import 改动。
+- 逐位判据：拆前基线 /tmp/p4/{original,js-idiom}.md5(8128253c…/57345152…)；拆后
+  sabotage(ROM 后端) golden PASS + sabotage-semantic(零 ROM) 2000 帧 golden PASS，
+  fmt/clippy/test --workspace 全绿、wasm release Finished。JS 侧未触碰。
+- 教训：Bus trait 复制须以原文全量核对（taken_branch/interrupt_vector_override
+  两个默认钩子差点漏抄）；perl -0 多行替换会叠加重复段，改整文件重写更稳。

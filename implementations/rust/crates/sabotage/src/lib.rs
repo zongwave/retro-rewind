@@ -2,9 +2,9 @@
 //!
 //! Everything Sabotage-specific lives here: the 14,080-byte merged ROM
 //! layout, entry points, frame boundary, BCD score addresses and the input
-//! mapping. The emulator itself is `apple2-core` and knows none of this.
+//! mapping. The emulator itself is `apple2-machine` and knows none of this.
 
-use apple2_core::machine::Apple2;
+use apple2_machine::machine::Apple2;
 
 /// The user-supplied merged image is 14,080 bytes ($3700).
 pub const ROM_LEN: usize = 0x3700;
@@ -58,7 +58,7 @@ impl Sabotage {
             return Err(RomError::WrongLength(rom.len()));
         }
         let mut machine = Apple2::new();
-        let segs = apple2_core::rom::segments(rom, &ROM_LAYOUT);
+        let segs = apple2_machine::rom::segments(rom, &ROM_LAYOUT);
         let refs: Vec<(u16, &[u8])> = segs.iter().map(|(a, b)| (*a, *b)).collect();
         machine.load_segments(&refs, ENTRY, ENTRY_SP);
         Ok(Self { machine })

@@ -1,10 +1,10 @@
-//! Reusable native front end for `apple2-core`.
+//! Reusable native front end for `apple2-machine`.
 //!
 //! Keeps windowing, scaling and keyboard mapping out of the emulator core so
 //! the same core can also be compiled to WASM. Game binaries provide a small
 //! adapter (see `sabotage-native`).
 
-use apple2_core::video::{H, W};
+use apple2_machine::video::{H, W};
 use minifb::{Key, KeyRepeat, Window, WindowOptions};
 
 pub use minifb::Key as WindowKey;

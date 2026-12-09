@@ -17,8 +17,8 @@ mod data;
 mod generated;
 mod handwritten;
 
-pub use apple2_core::machine::{fnv1a, Snapshot, FNV_SEED};
-pub use apple2_core::{Apple2Bus, Cpu, VideoState};
+pub use apple2_machine::machine::{fnv1a, Snapshot, FNV_SEED};
+pub use apple2_machine::{Apple2Bus, Cpu, VideoState};
 
 /// Main-loop boundary used by the differential harness.
 pub const MAIN: u16 = 0x40b4;
@@ -76,7 +76,7 @@ impl SemanticMachine {
         Self {
             cpu,
             bus,
-            fb: vec![0u8; apple2_core::video::W * apple2_core::video::H * 4],
+            fb: vec![0u8; apple2_machine::video::W * apple2_machine::video::H * 4],
             code_mask,
         }
     }
@@ -197,7 +197,7 @@ impl SemanticMachine {
         &self.bus.ram[..]
     }
     pub fn render(&mut self) -> &[u8] {
-        apple2_core::video::render(&self.bus.ram[..], self.bus.video, &mut self.fb);
+        apple2_machine::video::render(&self.bus.ram[..], self.bus.video, &mut self.fb);
         &self.fb
     }
 

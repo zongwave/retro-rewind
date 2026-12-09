@@ -14,8 +14,8 @@
 //! Flag/ALU semantics are the Klaus-verified logic from the hwref core; the
 //! undocumented-op quirks (ARR's C/V, ALR, ANE mask) follow the jsnes oracle.
 
-use crate::bus::Bus;
 use crate::opcodes::OPS;
+use crate::Bus;
 
 #[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
