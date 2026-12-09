@@ -1,4 +1,4 @@
-﻿# Swashbuckler（Apple II, 19xx）· 语义重建 — 🚧 规划中
+# Swashbuckler（Apple II, 19xx）· 语义重建 — ✅ 可玩原型（真实标题页美术已接入）
 
 一款剑斗游戏的 Apple II 磁盘镜像（planetemu 存档，`(19xx)(-)` 匿名）。**本项目定位为语义重建 / gameplay reconstruction：基于残存明文软件数据重建玩法**，而非字节级复刻。
 
@@ -29,6 +29,6 @@
 ## 状态
 
 - [x] 镜像取证与保护类型判定（2026-12-03，[`docs/ANALYSIS.md`](docs/ANALYSIS.md) · [`docs/sector_map.txt`](docs/sector_map.txt) · [`docs/strings.txt`](docs/strings.txt)）
-- [ ] HGR 页拼装序恢复与图形资产解码
+- [x] HGR 页拼装序恢复与图形资产解码（2026-12-09：标题页＝扇区 112–143 线性 + bit0=左，无重排；`gen/assets.gen.js` 为构建期派生资产；全盘扫描证实标题页是唯一位图页，实机画面为程序化绘制）
 - [ ] 玩法规格文档定稿
-- [ ] JS 重制引擎与原型
+- [x] JS 重制引擎与原型（`index.html` 直接可玩；`_tests/_smoke.js` 确定性自检 hash=1fcead84）

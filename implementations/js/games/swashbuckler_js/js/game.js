@@ -344,6 +344,26 @@ function drawSprite(buf, def, x, y, face) {
     if (grid[yy][xx]) setPx(buf, Math.round(x + xx), Math.round(y + yy), GREEN_ON);
   }
 }
+/* P4: 标题页派生资产（gen/assets.gen.js，构建期由 workshop/tools/gen_assets.js
+ * 从 .dsk 扇区112页渲染量化——仅色板索引，无原始盘字节）。sim/headless 默认
+ * 不挂资产；浏览器侧设置 world.assets 后标题页渲染真实美术。 */
+function b64ToBytes(s) {
+  if (typeof atob === 'function') { const bin = atob(s); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  return new Uint8Array(Buffer.from(s, 'base64'));
+}
+function decodeTitlePage(assets) {
+  if (assets._rgba) return assets._rgba;
+  const bytes = b64ToBytes(assets.title);
+  const rgba = new Uint8Array(assets.W * assets.H * 4);
+  const pal = assets.palette;
+  for (let i = 0; i < assets.W * assets.H; i++) {
+    const nib = (i & 1) ? (bytes[i >> 1] >> 4) : (bytes[i >> 1] & 15);
+    const c = pal[nib].rgb; const o = i * 4;
+    rgba[o] = c[0]; rgba[o + 1] = c[1]; rgba[o + 2] = c[2]; rgba[o + 3] = 255;
+  }
+  assets._rgba = rgba;
+  return rgba;
+}
 function render(world, buf) {
   buf.fill(0);
   // 背景: 大面积为黑, 边缘加抖动纹理(海面/甲板)
@@ -354,6 +374,11 @@ function render(world, buf) {
   // 地面水平线
   for (let x = 0; x < W; x++) setPx(buf, x, 114, GREEN_ON);
   if (world.state === 'title') {
+    if (world.assets) {
+      buf.set(decodeTitlePage(world.assets));
+      drawText(buf, 'PRESS ANY STAB TO START', 55, 168, [255, 150, 40]);
+      return;
+    }
     drawText(buf, 'SWASHBUCKLER', 62, 40, GREEN_ON);
     drawText(buf, 'THE YEAR IS 1683, THE PLACE IS THE', 28, 60, GREEN_DIM);
     drawText(buf, 'SPANISH MAIN. YOU ARE ON BOARD THE', 28, 68, GREEN_DIM);

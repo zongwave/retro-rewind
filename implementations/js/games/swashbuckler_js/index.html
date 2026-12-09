@@ -16,6 +16,7 @@
   <div id="hint"><kbd>A</kbd>/<kbd>D</kbd> 移动 · <kbd>S</kbd> 转身 · <kbd>L</kbd> 平刺 · <kbd>M</kbd> 下刺 · <kbd>I</kbd> 高刺 · <kbd>J</kbd> 背手 · 刺中途被碰即败 · 标题页任一键/点击开局</div>
   <div id="status" style="margin-top:6px;color:#3a8a3a;font-size:12px;"></div>
 </div>
+<script src="gen/assets.gen.js"></script>
 <script src="js/game.js"></script>
 <script>
 (function () {
@@ -25,6 +26,7 @@
   const buf = new ImageData(280, 192);
   const world = Swash.makeWorld(1);
   world.best = Swash.readBest ? Swash.readBest() : 0;
+  world.assets = (typeof SWASH_ASSETS !== 'undefined') ? SWASH_ASSETS : null;
 
   // —— 输入 (edge 语义由 game.tick 内处理) ——
   const MAP = { KeyA: 'left', KeyD: 'right', KeyS: 'turn', KeyI: 'stabI', KeyJ: 'stabJ', KeyL: 'stabL', KeyM: 'stabM' };
