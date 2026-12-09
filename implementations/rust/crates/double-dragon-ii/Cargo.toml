@@ -1,0 +1,10 @@
+[package]
+name = "double-dragon-ii"
+description = "Double Dragon II domain model (scenes/entities/rules), diffed against verified JS semantics via dd2-trace goldens"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+serde_json = "1"

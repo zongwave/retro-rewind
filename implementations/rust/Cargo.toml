@@ -9,6 +9,7 @@ members = [
     "crates/sabotage-wasm",
     "crates/sabotage-semantic",
     "crates/rr-testkit",
+    "crates/double-dragon-ii",
 ]
 
 [workspace.package]

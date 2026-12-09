@@ -2680,3 +2680,16 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   fmt/clippy/test --workspace 全绿、wasm release Finished。JS 侧未触碰。
 - 教训：Bus trait 复制须以原文全量核对（taken_branch/interrupt_vector_override
   两个默认钩子差点漏抄）；perl -0 多行替换会叠加重复段，改整文件重写更稳。
+## 2026-12-09 P5b1：双截龙 II 领域模型·骨架+对拍通道批（Rust 新 crate double-dragon-ii）
+- 新 specs/gamediff/（dd2-trace/v1 契约）：领域轨迹 JSONL=从**零 ROM 复刻运行时**
+  (compiled+idiom 抹 PRG)按带采样；槽口径=out-of-band 实证（bot_play 头注+6 万帧
+  实战带：槽0=玩家 x16=$77,$80 / y16=$89,$92 / 占用=$3C,x bit7 / 步进1 七槽）。
+- golden 生产端 workshop/tools/domain_trace.js → tapes/trace_play1.jsonl(6000f：
+  局内 2795f、玩家 87 个不同 x、敌槽活性 5984f 量化核验)。首版地址猜错
+  ($D0/$0077 系他族)被数据打脸→改实证口径；教训=地址必出处化，猜=错。
+- Rust 侧：领域词汇表(Pad/SceneMode/SlotState/WorldPos/Slot/EntityTable)+Game::tick
+  七相流水线骨架(相位挂 idiom 证据 TODO)+trace 读取器；测试 3 实挂(解析/活性/状态
+  字节证据域 00-0A∪0x83-0x8A 别名族——0x83-0x8A 系实测增补非 doc 先见)+diff 占位
+  #[ignore]。workspace 全门禁绿(clippy 0err/test 25ok/fmt)。
+- 后续批序：input 锁存→player 静止规则(slot_motion_tick at rest 先跑通
+  model_vs_trace)→相机(camera_accum_scroll)→碰撞对族。Sabotage 侧 P5 待其语义层收口。
