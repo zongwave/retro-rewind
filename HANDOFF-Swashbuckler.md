@@ -181,3 +181,41 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
   = BASIC 交权 ML 的接口,盘上已无 FIRSTFILE 目录条目(被并入自举链)。
 - 规格升级:boot/instr 文本+D/A/S/L/M = 盘面证据;I/J 高背刺、Parry、OGRE 维持推断。
 - 路线:ML 本体(0x2000 段,引用 $B4xx/$B5xx 工作页)静态反汇编→变量表→规则,多批次。
+
+## 12. P8 动态取证：游戏已在 apple2js 里真跑起来(2026-12-10)✅
+
+**这是本项目第一次拿到原机一手动态证据**（此前 P2-P7 全是盘面静态推断）。
+全文见 `implementations/js/games/swashbuckler_js/docs/P8_DYNAMIC.md`。
+
+- **三条勘误（上一会话的坑，务必别再踩）**：
+  1. **不需要自写 nibblizer**：apple2js `DiskII.setBinary(n,name,"do",buf)` 就是标准 DOS 3.3。
+     独立解码器 `test/nibcheck.spec.ts`：6 条磁轨 × 16 地址域、vol=254、校验和全对、
+     epilogue `DE AA EB`、96 fields / badTracks=0 → PASS。上一会话"非标准编码"是误判：
+     (a) `createDisk("do",…)` 未传 volume（→NaN→地址域成 `AA AA…`）；
+     (b) 解码器对**地址域**用了 6-and-2 —— 地址域是 **4-and-4**
+     （`D5 AA 96` + 4 对 `(xx,yy)`，`val=((xx<<1)|1)&yy`，域间无 `D5`），只有数据域是 6-and-2。
+  2. **卡死主因 = DiskII 的 1 秒 drive-off `window.setTimeout`**（jsdom 真定时器）。
+     修法：`cpu.reset()` **之前** `window.setTimeout = () => 0`。
+     `NibbleDiskDriver.tick()` 是空函数，不依赖 wall-clock ⇒ **不需要** `Atomics.wait` 模拟 1MHz。
+  3. **长时段用 `cpu.stepCycles(n)`**；`stepCyclesDebug(N,cb)` 跑长段会在 ~1M cycles 后把
+     PC 崩成 `$0000`，只能用于短窗口事件采样。
+- **装载闭环**：`cpu.reset()` 后自动引导链一路走到游戏，约 **28.5M cycles** 装载结束。
+  装载器实测事件序列 `SEEK→ADDROK(vol=254 trk=2 sec=N)→DATARD→DATAOK dst=$b500/$b400/…`
+  与 §LOADER 的 `$B8DC/$B944/$B9A0` 三个入口逐条对上；`$478` 是**半轨**单位。
+- **本体在低页 `$0900-$1FFF`**（`$A100-$B5FF` 只是装载暂存）。已钉：
+  主循环 `$0A91`（`BIT $EC` 键旗 / `$C054`,`$C055` 浮空总线 = **原版 RNG** / `$0E00`,`$0F00`
+  分别是 PAGE1/PAGE2 比赛区清零 = **双缓冲** / `$0ACC` 派发 5 个 actor）、
+  输入映射 `$0C16`（`S`→难度、`A`/`D` 上下层（实测 `$ED` 16→15→14 / 14→15→16）、
+  `I J K L M` 五个动作入口 `$0CE0/$0CF2/$0D04/$0D16/$0D45`）、
+  actor 表 `$08D0-$08D4/$08DE` + `$09CD-$09D4`（bit7=显示旗）、绘制器 `$0A55/$0A30`
+  （自修改代码 + `$1700` 指针表 → `$6000-$7C10` 16 条整幅背景/精灵条带，OR 叠加）。
+- **一手画面**：`workshop/frames_dyn/cap_sheet.png`（驱动态 20 个稳定帧）+
+  `frame_fighting.png`。船舱/蛛网/吊人 + 两剑客对峙·起手·突刺动画 + 骷髅 + 6 位分数。
+  ⇒ **取代 `gallery_dsk_straight/` 那批错位猜图**（用户已指出基本错误）。
+- **新增工具**（都可直接复用）：`workshop/tools/a2js_session.spec.ts`（harness 配方，
+  拷贝进 apple2js/test 即可跑，盘路径走 `A2JS_DSK`）、`frames_to_png.js`（8KB hires 裸页 →
+  PNG/拼图，复用 `machines/systems/apple2/hgr.js`）、`disasm_mem.js`（内存镜像反汇编，
+  复用 sabotage 的 6502 表）、`ml_disasm.js`（盘面扇区反汇编，本次入库）。
+- **未闭合（下一棒）**：分数/生命/波次/命中判定字节未钉（本批按键节拍没打出有效命中，
+  分数恒 `000000`）；5 actor 的姿态号→`$1700` 条带项映射未钉；`js/game.js` 仍是 P6
+  推断规格，等上述定稿再替换（届时 `_smoke.js` hash 会漂，需重录基线并注明）。

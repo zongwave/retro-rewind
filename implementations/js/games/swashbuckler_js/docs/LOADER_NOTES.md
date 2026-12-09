@@ -42,3 +42,21 @@
 - 下一步取证路线(玩法规格从 ML 本体来):以 0x2000 段为起点做静态反汇编
   (可复用 `sabotage_js/workshop/tools/disasm6502.js` 的 decode/operandText),
   先定位 $B5xx 工作页变量表(玩家坐标/敌人槽),再上溯规则——属多批次工作。
+
+## 6. 勘误（P8 动态取证，2026-12-10）：nibblization 与"非标准编码"
+
+上一会话在 apple2js 里跑盘时报"本盘 nibblization 非标准"，**结论作废**，实测如下：
+
+- `DiskII.setBinary(n, name, "do", buf)` 产生的 nibble 流**就是标准 DOS 3.3**。
+  独立解码器（`apple2js/test/nibcheck.spec.ts`）对 tracks 0/1/2/8/17/34：
+  各 16 个地址域、vol=$FE、逐域校验和 OK、epilogue `DE AA EB`、len=6602 ⇒
+  `TOTAL fields=96 badTracks=0` **PASS**。
+- 误判两处成因：
+  1. `createDisk("do", { ... })` **没传 volume** ⇒ undefined→NaN ⇒ 地址域写成 `AA AA …` 垃圾；
+  2. 解码器把**地址域**按 6-and-2 解。Apple DOS 3.3 地址域是 **4-and-4**：
+     `D5 AA 96` + 4 对 `(xx,yy)`，`val = ((xx<<1)|1) & yy`，**域之间没有 `D5` 分隔**；
+     只有**数据域**（`D5 AA AD` … `DE AA EB`）才是 6-and-2。
+- 由此 §1 "本盘不是标准 DOS 3.3 布局"要收窄口径：成立的是 **VTOC(T17/s0x 区)目录字段被破解
+  改盘损坏**（两条目同写 T2/S0），**不是** nibble 层非标准。游戏自带的快速装载器
+  （`$B8C0-$BFFF`，见 `P8_DYNAMIC.md §2`）在 apple2js 里逐扇区校验通过，
+  已实测读到 `trk=2 sec=1..15` 并落地 `$B500/$B400/…`。
