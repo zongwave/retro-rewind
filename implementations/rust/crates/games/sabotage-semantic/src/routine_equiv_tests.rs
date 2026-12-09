@@ -679,6 +679,15 @@ fn routines() -> Vec<Routine> {
             ],
         },
         Routine {
+            name: "explode_gun",
+            entry: 0x6C06,
+            cases: vec![
+                Case::new("first-time").patch(0x6C5B, 0x00),
+                Case::new("repeat").patch(0x6C5B, 0x01),
+                Case::random("random0"),
+            ],
+        },
+        Routine {
             name: "draw_gun_base",
             entry: 0x6C31,
             cases: vec![Case::new("basic"), Case::random("random0")],

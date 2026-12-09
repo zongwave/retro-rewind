@@ -226,7 +226,8 @@ Rust（零 ROM 语义后端），先比 Original↔JS，再比 Rust↔JS，任�
 擦除/16 位位移积分/逐像素碰撞探测/重绘/越界禁用，非活跃槽逐指令烧原延迟循环，
 碰撞命中时经 `jsr_to()` 回落到 para/bomb/flier 命中测试），以及三个命中测试本体
 `$5FCF` 炸弹、`$6018` 伞兵、`$688A` 直升机（列扫描、窗口判定、位图掩码命中后
-清状态、压六个 `add_shrapnel` 参数、置爆炸音效并加分）。
+清状态、压六个 `add_shrapnel` 参数、置爆炸音效并加分），以及枪械爆炸
+`$6C06`（清零枪角、重绘枪械、首次爆炸擦除枪座、压入六参数生成碎片）。
 命中入口时 `step()` 直接调用 Rust 函数，未命中的地址仍走
 `generated.rs` / 解释器，因此可以按族逐步扩大覆盖面而不改变帧边界契约。
 
@@ -242,7 +243,7 @@ Rust（零 ROM 语义后端），先比 Original↔JS，再比 Rust↔JS，任�
 - key/key_latched/trigger/spkr/spkr_toggles/paddle/button/video；
 - **逐条总线访问序列**（地址 + 读值/写值）。
 
-测试位于 `sabotage-semantic/src/routine_equiv_tests.rs`，覆盖 22 个例程、122 个 case
+测试位于 `sabotage-semantic/src/routine_equiv_tests.rs`，覆盖 23 个例程、125 个 case
 （含定向边界与随机状态），不依赖 ROM、Node 或 golden 文件，CI 每次运行真实分支。
 一旦某个例程的分支/总线访问与原指令流不一致，会在首个分歧点报出上下文。
 

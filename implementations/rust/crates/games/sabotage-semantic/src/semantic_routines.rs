@@ -34,6 +34,7 @@ pub fn dispatch<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
         0x7131 => print_dec16(c, bus),
         0x7166 => print_string(c, bus),
         0x6d8c => print_title(c, bus),
+        0x6c06 => explode_gun(c, bus),
         0x6c31 => draw_gun_base(c, bus),
         0x5cec => init_game(c, bus),
         0x427a => do_updates(c, bus),
@@ -1800,6 +1801,46 @@ fn draw_gun_base<B: Bus>(c: &mut Cpu, bus: &mut B) {
         }
     }
     do_rts(c, bus, 0x60, 0x00);
+}
+
+/// `$6C06-$6C30`: zero the gun angle, redraw the gun, erase the base on the
+/// first explosion, then push six shrapnel parameters and spawn the burst.
+fn explode_gun<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    ldx_imm(c, bus, 0x00);
+    stx_abs(c, bus, 0x42EA);
+
+    if !jsr_to(c, bus, 0x24, 0x46, 0x6C0E) {
+        return;
+    }
+
+    lda_abs(c, bus, 0x6C5B);
+    let skip = !c.z;
+    let _ = branch_rel(c, bus, 0xD0, 0x08, skip, 0x20);
+    if !skip {
+        if !jsr_to(c, bus, 0x31, 0x6C, 0x6C16) {
+            return;
+        }
+        lda_imm(c, bus, 0x01);
+        sta_abs(c, bus, 0x6C5B);
+    }
+
+    lda_imm(c, bus, 0x04);
+    pha(c, bus, 0xA9);
+    lda_imm(c, bus, 0x12);
+    pha(c, bus, 0xA9);
+    lda_imm(c, bus, 0x02);
+    pha(c, bus, 0xA9);
+    lda_imm(c, bus, 0xA4);
+    pha(c, bus, 0xA9);
+    lda_imm(c, bus, 0x00);
+    pha(c, bus, 0xA9);
+    lda_imm(c, bus, 0xFC);
+    pha(c, bus, 0x20);
+
+    if !jsr_to(c, bus, 0x0E, 0x51, 0x6C30) {
+        return;
+    }
+    do_rts(c, bus, 0x60, 0xA2);
 }
 
 #[inline]
