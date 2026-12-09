@@ -1,0 +1,125 @@
+--- ph$81d1..ph$81e0  slot_decay_tail_81ca：P5b21 记的清除站 ph$081dd 现场
+  ph$081d1  lda $43,X   [b5 43]  slot_decay_tail_81ca
+  ph$081d3  bmi ph$81eb   [30 16]  slot_decay_tail_81ca
+  ph$081d5  ora #$80   [09 80]  slot_decay_tail_81ca
+  ph$081d7  sta $43,X   [95 43]  slot_decay_tail_81ca
+  ph$081d9  lda $4a,X   [b5 4a]  slot_decay_tail_81ca
+  ph$081db  and #$3c   [29 3c]  slot_decay_tail_81ca
+  ph$081dd  sta $4a,X   [95 4a]  slot_decay_tail_81ca
+  ph$081df  lda $c7,X   [b5 c7]  slot_decay_tail_81ca
+--- ph$87d4..ph$87e1  pose7scale_a_87bf：play1 置位站
+  ph$087d4  dcp $a9   [c7 a9]  pose7scale_a_87bf
+  ph$087d6  slo ($9d,X)   [03 9d]  pose7scale_a_87bf
+  ph$087d8  and $3   [25 03]  pose7scale_a_87bf
+  ph$087da  lda #$c0   [a9 c0]  pose7scale_a_87bf
+  ph$087dc  ora $4a,X   [15 4a]  pose7scale_a_87bf
+  ph$087de  sta $4a,X   [95 4a]  pose7scale_a_87bf
+  ph$087e0  lda #$4   [a9 04]  pose7scale_a_87bf
+--- ph$87b8..ph$87c0  state26_gate_876b 的两个 sta 站（ph$87b9 / ph$8782 之一在此例程内）
+  ph$087b8  rla $4a95,Y   [3f 95 4a]  state26_gate_876b
+  ph$087bb  jsr $9de5   [20 e5 9d]  state26_gate_876b
+  ph$087be  rts $43b5   [60]  state26_gate_876b
+  ph$087bf  lda $43,X   [b5 43]  pose7scale_a_87bf
+--- ph$8778..ph$8786  state26_gate_876b 清除站 ph$8782 现场
+  ph$08778  isb $3   [e7 03]  state26_gate_876b
+  ph$0877a  lda #$a   [a9 0a]  state26_gate_876b
+  ph$0877c  sta $c7,X   [95 c7]  state26_gate_876b
+  ph$0877e  lda $4a,X   [b5 4a]  state26_gate_876b
+  ph$08780  and #$7f   [29 7f]  state26_gate_876b
+  ph$08782  sta $4a,X   [95 4a]  state26_gate_876b
+  ph$08784  lda #$46   [a9 46]  state26_gate_876b
+  ph$08786  jsr $c006   [20 06 c0]  state26_gate_876b
+--- ph$97da..ph$97e6  state58_arm_97cb：advL3 主要置位站
+  ph$097da  lda #$60   [a9 60]  state58_arm_97cb
+  ph$097dc  sta $032d,X   [9d 2d 03]  state58_arm_97cb
+  ph$097df  lda $4a,X   [b5 4a]  state58_arm_97cb
+  ph$097e1  ora #$c0   [09 c0]  state58_arm_97cb
+  ph$097e3  sta $4a,X   [95 4a]  state58_arm_97cb
+  ph$097e5  lda #$7   [a9 07]  state58_arm_97cb
+--- ph$9ac8..ph$9ad3  state72_table_9a9e：advL3 槽4/5 置位站
+  ph$09ac8  slo ($a9,X)   [03 a9]  state72_table_9a9e
+  ph$09aca  ora ($9d,X)   [01 9d]  state72_table_9a9e
+  ph$09acc  and $3   [25 03]  state72_table_9a9e
+  ph$09ace  lda #$80   [a9 80]  state72_table_9a9e
+  ph$09ad0  sta $4a,X   [95 4a]  state72_table_9a9e
+  ph$09ad2  jmp $9a57   [4c 57 9a]  state72_table_9a9e
+--- ph$19304..ph$19312  slot_stream_spawn_92f7：advL3 清除站（基址 $4c,X）
+  ph$19304  sta $0466,X   [9d 66 04]  slot_stream_spawn_92f7
+  ph$19307  sta $044c,X   [9d 4c 04]  slot_stream_spawn_92f7
+  ph$1930a  sta $0448,X   [9d 48 04]  slot_stream_spawn_92f7
+  ph$1930d  sta $4c,X   [95 4c]  slot_stream_spawn_92f7
+  ph$1930f  tya $b548   [98]  slot_stream_spawn_92f7
+  ph$19310  pha $c1b5   [48]  slot_stream_spawn_92f7
+  ph$19311  lda $c1,X   [b5 c1]  slot_stream_spawn_92f7
+--- ph$8e58..ph$8e64  knockback_state19_8e4c：两带共有置位站
+  ph$08e58  lda #$3   [a9 03]  knockback_state19_8e4c
+  ph$08e5a  sta $0316,X   [9d 16 03]  knockback_state19_8e4c
+  ph$08e5d  lda #$80   [a9 80]  knockback_state19_8e4c
+  ph$08e5f  ora $4a,X   [15 4a]  knockback_state19_8e4c
+  ph$08e61  sta $4a,X   [95 4a]  knockback_state19_8e4c
+  ph$08e63  lda #$19   [a9 19]  knockback_state19_8e4c
+--- ph$8676..ph$8684  anim6_timer_866b：两带清除站
+  ph$08676  slo ($95,X)   [03 95]  anim6_timer_866b
+  ph$08678  eor $a9,X   [55 a9]  anim6_timer_866b
+  ph$0867a  asl $95   [06 95]  anim6_timer_866b
+  ph$0867c  dcp $b5   [c7 b5]  anim6_timer_866b
+  ph$0867e  lsr #$29   [4a]  anim6_timer_866b
+  ph$0867f  and #$3f   [29 3f]  anim6_timer_866b
+  ph$08681  sta $4a,X   [95 4a]  anim6_timer_866b
+  ph$08683  inc $55,X   [f6 55]  anim6_timer_866b
+--- ph$1d192..ph$1d1a0  enemy_spawn_sweep_d140：advL3 清除站（写 $08）
+  ph$1d192  lda $0fa5   [ad a5 0f]  enemy_spawn_sweep_d140
+  ph$1d195  sta $b6,X   [95 b6]  enemy_spawn_sweep_d140
+  ph$1d197  lda #$80   [a9 80]  enemy_spawn_sweep_d140
+  ph$1d199  sta $3c,X   [95 3c]  enemy_spawn_sweep_d140
+  ph$1d19b  lda #$8   [a9 08]  enemy_spawn_sweep_d140
+  ph$1d19d  sta $4a,X   [95 4a]  enemy_spawn_sweep_d140
+  ph$1d19f  lda #$25   [a9 25]  enemy_spawn_sweep_d140
+--- ph$105b4..ph$105c0  slot_flag_reset_85ab：advL3 带内站点
+  ph$105b4  php $1bf0   [08]  slot_flag_reset_85ab
+  ph$105b5  beq ph$105d2   [f0 1b]  slot_flag_reset_85ab
+  ph$105b7  lda $4a,X   [b5 4a]  slot_flag_reset_85ab
+  ph$105b9  and #$f7   [29 f7]  slot_flag_reset_85ab
+  ph$105bb  sta $4a,X   [95 4a]  slot_flag_reset_85ab
+  ph$105bd  jsr $85d3   [20 d3 85]  slot_flag_reset_85ab
+  ph$105c0  lda $23   [a5 23]  slot_flag_reset_85ab
+--- ph$9db6..ph$9dc4  clear_visible_bits：advL3 高频站（写 $20，545 次）
+  ph$09db6  brk $3c95   [00]  state7a_7e_clear_9db5
+  ph$09db7  sta $3c,X   [95 3c]  state7a_7e_clear_9db5
+  ph$09db9  sta $4a,X   [95 4a]  state7a_7e_clear_9db5
+  ph$09dbb  lda $4a,X   [b5 4a]  clear_visible_bits
+  ph$09dbd  and #$7f   [29 7f]  clear_visible_bits
+  ph$09dbf  sta $4a,X   [95 4a]  clear_visible_bits
+  ph$09dc1  lda #$7f   [a9 7f]  clear_visible_bits
+  ph$09dc3  sta $c7,X   [95 c7]  clear_visible_bits
+--- ph$83c2..ph$83ce  slot_init_tail_b_83ad：play1 置位站
+  ph$083c2  ora $95   [05 95]  slot_init_tail_b_83ad
+  ph$083c4  dcp $b5   [c7 b5]  slot_init_tail_b_83ad
+  ph$083c6  lsr #$9   [4a]  slot_init_tail_b_83ad
+  ph$083c7  ora #$80   [09 80]  slot_init_tail_b_83ad
+  ph$083c9  sta $4a,X   [95 4a]  slot_init_tail_b_83ad
+  ph$083cb  lda #$1d   [a9 1d]  slot_init_tail_b_83ad
+  ph$083cd  jsr $c006   [20 06 c0]  slot_init_tail_b_83ad
+--- ph$8818..ph$8826  pose7scale_b_8803：两带共有置位站
+  ph$08818  dcp $a9   [c7 a9]  pose7scale_b_8803
+  ph$0881a  ora $9d   [05 9d]  pose7scale_b_8803
+  ph$0881c  and $3   [25 03]  pose7scale_b_8803
+  ph$0881e  lda #$c0   [a9 c0]  pose7scale_b_8803
+  ph$08820  ora $4a,X   [15 4a]  pose7scale_b_8803
+  ph$08822  sta $4a,X   [95 4a]  pose7scale_b_8803
+  ph$08824  lda #$6   [a9 06]  pose7scale_b_8803
+  ph$08826  jsr $9dc6   [20 c6 9d]  pose7scale_b_8803
+--- ph$8640..ph$864a  anim_opp_mark_861f：bit5 站点（sta $004a,Y）
+  ph$08640  bcc ph$865f   [90 1d]  anim_opp_mark_861f
+  ph$08642  lda $004a,Y   [b9 4a 00]  anim_opp_mark_861f
+  ph$08645  ora #$20   [09 20]  anim_opp_mark_861f
+  ph$08647  sta $004a,Y   [99 4a 00]  anim_opp_mark_861f
+  ph$0864a  lda #$7f   [a9 7f]  anim_opp_mark_861f
+--- ph$ae42..ph$ae4d  sprite_attr_dispatch_patch：bit6 置位站
+  ph$0ae42  slo ($b5,X)   [03 b5]  sprite_attr_dispatch_patch
+  ph$0ae44  lsr #$29   [4a]  sprite_attr_dispatch_patch
+  ph$0ae45  and #$fe   [29 fe]  sprite_attr_dispatch_patch
+  ph$0ae47  ora #$40   [09 40]  sprite_attr_dispatch_patch
+  ph$0ae49  sta $4a,X   [95 4a]  sprite_attr_dispatch_patch
+  ph$0ae4b  lda #$60   [a9 60]  sprite_attr_dispatch_patch
+  ph$0ae4d  sta $03c8,X   [9d c8 03]  sprite_attr_dispatch_patch

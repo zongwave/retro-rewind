@@ -1,0 +1,125 @@
+### 带  /tmp/p5b22/b_advl3.jsonl  行=8608  T=3211 E=2710 W=687 F=2000
+
+== [C0] 量具校验
+  W 未反解=0  PK（磁带 poke 命中 $4a..$50）=0  IV=0  tick 入口=3211  帧末快照=2000
+  家族调用事件 cmd=640 neg=640 成员事件种类=clrctr,cmd,flag,gate,neg,objgate,partner,switch
+
+== [C1] 写手站归属（语义次数＝RMW 两条合并后）
+  站数=20  W 事件=687 语义写入=687 未反解站=0 未归属例程站=0
+  站           指令                    所属例程                          语义次    置7   清7   保持   槽
+  ph$9dbf     sta $4a,X             clear_visible_bits            545    0    0    545  4,5
+  ph$81dd     sta $4a,X             slot_decay_tail_81ca          36     0    0    36   0,2,3
+  ph$81fd     sta $4a,X             slot_restart_tail_81f2        36     0    0    36   0,2,3
+  ph$97e3     sta $4a,X             state58_arm_97cb              9      9    0    0    0,2,3
+  ph$ae49     sta $4a,X             sprite_attr_dispatch_patch    6      0    0    6    0,2
+  ph$1930d    sta $4c,X             slot_stream_spawn_92f7        5      0    5    0    2,3
+  ph$8681     sta $4a,X             anim6_timer_866b              5      0    1    4    0,3
+  ph$9a55     sta $4a,X             state70_snd_9a31              5      0    0    5    4,5
+  ph$9a8d     sta $4a,X             state71_snd_9a7d              5      0    0    5    4,5
+  ph$8822     sta $4a,X             pose7scale_b_8803             4      4    0    0    0
+  ph$8782     sta $4a,X             state26_gate_876b             4      0    4    0    0
+  ph$87b9     sta $4a,X             state26_gate_876b             4      0    0    4    0
+  ph$a25a     sta $004a,Y           partner_load_a22b             4      0    0    4    4,5
+  ph$9ad0     sta $4a,X             state72_table_9a9e            4      4    0    0    4,5
+  ph$993e     sta $4a,X             state60_65_countdown_9933     4      0    4    0    4,5
+  ph$1935a    sta $004a,Y           slot_stream_spawn_92f7        3      0    0    3    4,5
+  ph$1d19d    sta $4a,X             enemy_spawn_sweep_d140        3      0    3    0    0
+  ph$105bb    sta $4a,X             slot_flag_reset_85ab          3      0    0    3    0
+  ph$8e61     sta $4a,X             knockback_state19_8e4c        1      1    0    0    3
+  ph$8647     sta $004a,Y           anim_opp_mark_861f            1      0    0    1    5
+
+== [C2] 按写事件重放七槽值（主证：漏写手必然 mismatch）
+  seq 乱序=0  tick 快照比较=3211 失配槽次=0  帧末比较=1999 失配槽次=0
+
+== [C3] bit7 生命周期与家族调用的集合恒等
+  slot0 SET=7 CLR=7 家族调用=260  SET站=[["ph$8822",4],["ph$97e3",3]]  CLR站=[["ph$8782",4],["ph$1d19d",3]]  SET→家族 tick 时延分位=[1,1,6,6,11,11,16,16]
+  slot2 SET=4 CLR=4 家族调用=524  SET站=[["ph$97e3",4]]  CLR站=[["ph$1930d",4]]  SET→家族 tick 时延分位=[2,2,5,5,8,8,11,11]
+  slot3 SET=3 CLR=2 家族调用=292  SET站=[["ph$97e3",2],["ph$8e61",1]]  CLR站=[["ph$1930d",1],["ph$8681",1]]  SET→家族 tick 时延分位=[3,3,6,6,9,9,12,12]
+  slot4 SET=2 CLR=2 家族调用=88  SET站=[["ph$9ad0",2]]  CLR站=[["ph$993e",2]]  SET→家族 tick 时延分位=[4,4,9,9,14,14,19,19]
+  slot5 SET=2 CLR=2 家族调用=116  SET站=[["ph$9ad0",2]]  CLR站=[["ph$993e",2]]  SET→家族 tick 时延分位=[5,5,10,10,15,15,20,20]
+  反例：家族调用无前置 SET=0  CLR 之后仍有家族调用=0  cmd 入口现场 bit7=0=0
+
+== [C3b] bit7=1 的 tick 多重集 ↔ 家族调用（本工具独立观测路径复核 P5b21 的 L1）
+  slot0 bit7=1 的 tick=130 其中走 cmd=130  cmd 总数=130
+  slot2 bit7=1 的 tick=262 其中走 cmd=262  cmd 总数=262
+  slot3 bit7=1 的 tick=146 其中走 cmd=146  cmd 总数=146
+  slot4 bit7=1 的 tick=44 其中走 cmd=44  cmd 总数=44
+  slot5 bit7=1 的 tick=58 其中走 cmd=58  cmd 总数=58
+  恒等检查 TP=640 FN=0（bit7=1 但没走 cmd）FP=0（走了 cmd 但 bit7=0）
+
+== [C3c] SET→CLR 窗口（bit7 是电平不是脉冲：一次置位服务多少次家族调用）
+  slot0  窗口数=7
+    SET@ph$8822(f18649,tk17650) → CLR@ph$8782(f18681) 窗口 tick=80 cmd=32 首次时延=1
+    SET@ph$8822(f18765,tk17940) → CLR@ph$8782(f18796) 窗口 tick=80 cmd=32 首次时延=1
+    SET@ph$97e3(f18848,tk18150) → CLR@ph$1d19d(f18934) 窗口 tick=158 cmd=44 首次时延=1
+    SET@ph$8822(f19179,tk18798) → CLR@ph$8782(f19210) 窗口 tick=64 cmd=32 首次时延=1
+    SET@ph$97e3(f19302,tk19046) → CLR@ph$1d19d(f19388) 窗口 tick=111 cmd=44 首次时延=1
+    SET@ph$8822(f19680,tk19441) → CLR@ph$8782(f19712) 窗口 tick=32 cmd=32 首次时延=1
+    SET@ph$97e3(f19802,tk19563) → CLR@ph$1d19d(f19888) 窗口 tick=65 cmd=44 首次时延=1
+  slot2  窗口数=4
+    SET@ph$97e3(f18312,tk16990) → CLR@ph$1930d(f18456) 窗口 tick=180 cmd=130 首次时延=2
+    SET@ph$97e3(f18781,tk17980) → CLR@ph$1930d(f18926) 窗口 tick=312 cmd=130 首次时延=2
+    SET@ph$97e3(f19293,tk19026) → CLR@ph$1930d(f19440) 窗口 tick=175 cmd=132 首次时延=2
+    SET@ph$97e3(f19832,tk19593) → CLR@ph$1930d(f19978) 窗口 tick=118 cmd=132 首次时延=2
+  slot3  窗口数=3
+    SET@ph$97e3(f18269,tk16924) → CLR@ph$1930d(f18456) 窗口 tick=246 cmd=130 首次时延=3
+    SET@ph$8e61(f18629,tk17600) → CLR@ph$8681(f18661) 窗口 tick=80 cmd=32 首次时延=3
+    SET@ph$97e3(f18808,tk18050) → CLR@带末 窗口 tick=0 cmd=130 首次时延=3
+  slot4  窗口数=2
+    SET@ph$9ad0(f18781,tk17980) → CLR@ph$993e(f18824) 窗口 tick=110 cmd=44 首次时延=4
+    SET@ph$9ad0(f19293,tk19026) → CLR@ph$993e(f19336) 窗口 tick=86 cmd=44 首次时延=3
+  slot5  窗口数=2
+    SET@ph$9ad0(f18808,tk18050) → CLR@ph$993e(f18880) 窗口 tick=175 cmd=72 首次时延=5
+    SET@ph$9ad0(f19179,tk18798) → CLR@ph$993e(f19222) 窗口 tick=88 cmd=44 首次时延=4
+
+== [C6] bit7 置位/清除事件的 caller 归属
+  SET ph$97e3 state58_arm_97cb <- ph$8065@slot_scan_8058 <- null@?  ×9  槽=3,2,0  写值=$c0  写后选择子低7位=88(raw $d8)
+      帧=18269,18312,18781,18808,18848,19293,19302,19802,19832
+      f18269 post v43=$d8 v3c=$81 v369=$0 v316=2 | f18312 post v43=$d8 v3c=$81 v369=$0 v316=2 | f18781 post v43=$d8 v3c=$81 v369=$0 v316=0
+  CLR ph$1930d slot_stream_spawn_92f7 <- ph$18a46@mode34_89f7 <- ph$18846@far_dispatch_8825  ×5  槽=2,3  写值=$0  写后选择子低7位=0(raw $0)
+      帧=18456,18456,18926,19440,19978
+      f18456 post v43=$0 v3c=$81 v369=$0 v316=2 | f18456 post v43=$0 v3c=$81 v369=$0 v316=2 | f18926 post v43=$0 v3c=$81 v369=$0 v316=0
+  SET ph$8822 pose7scale_b_8803 <- ph$8065@slot_scan_8058 <- null@?  ×4  槽=0  写值=$c0  写后选择子低7位=27(raw $9b)
+      帧=18649,18765,19179,19680
+      f18649 post v43=$9b v3c=$80 v369=$0 v316=3 | f18765 post v43=$9b v3c=$80 v369=$0 v316=3 | f19179 post v43=$9b v3c=$80 v369=$0 v316=3
+  CLR ph$8782 state26_gate_876b <- ph$8065@slot_scan_8058 <- null@?  ×4  槽=0  写值=$40  写后选择子低7位=25(raw $99)
+      帧=18681,18796,19210,19712
+      f18681 post v43=$99 v3c=$80 v369=$0 v316=0 | f18796 post v43=$99 v3c=$80 v369=$0 v316=0 | f19210 post v43=$99 v3c=$80 v369=$0 v316=0
+  SET ph$9ad0 state72_table_9a9e <- ph$8065@slot_scan_8058 <- null@?  ×4  槽=4,5  写值=$80  写后选择子低7位=108(raw $ec)
+      帧=18781,18808,19179,19293
+      f18781 post v43=$ec v3c=$82 v369=$0 v316=1 | f18808 post v43=$ec v3c=$82 v369=$0 v316=1 | f19179 post v43=$ec v3c=$82 v369=$0 v316=1
+  CLR ph$993e state60_65_countdown_9933 <- ph$8065@slot_scan_8058 <- null@?  ×4  槽=4,5  写值=$0  写后选择子低7位=101(raw $e5)
+      帧=18824,18880,19222,19336
+      f18824 post v43=$e5 v3c=$82 v369=$0 v316=1 | f18880 post v43=$e5 v3c=$82 v369=$0 v316=1 | f19222 post v43=$e5 v3c=$82 v369=$0 v316=1
+  CLR ph$1d19d enemy_spawn_sweep_d140 <- ph$18eeb@stage_gate_service_8ed3 <- ph$18828@far_dispatch_8825  ×3  槽=0  写值=$8  写后选择子低7位=88(raw $d8)
+      帧=18934,19388,19888
+      f18934 post v43=$d8 v3c=$80 v369=$0 v316=0 | f19388 post v43=$d8 v3c=$80 v369=$0 v316=0 | f19888 post v43=$d8 v3c=$80 v369=$0 v316=4
+  SET ph$8e61 knockback_state19_8e4c <- ph$8065@slot_scan_8058 <- null@?  ×1  槽=3  写值=$80  写后选择子低7位=56(raw $b8)
+      帧=18629
+      f18629 post v43=$b8 v3c=$81 v369=$0 v316=3
+  CLR ph$8681 anim6_timer_866b <- ph$8065@slot_scan_8058 <- null@?  ×1  槽=3  写值=$0  写后选择子低7位=18(raw $92)
+      帧=18661
+      f18661 post v43=$92 v3c=$81 v369=$0 v316=0
+
+== [C4] 位剖面（哪些站置/清哪一位）
+  bit7 置位站=ph$97e3×9,ph$8822×4,ph$9ad0×4,ph$8e61×1 | 清除站=ph$1930d×5,ph$8681×1,ph$8782×4,ph$993e×4,ph$1d19d×3
+  bit6 置位站=ph$97e3×8,ph$ae49×6 | 清除站=ph$81dd×1,ph$1930d×5,ph$87b9×4,ph$1d19d×3
+  bit5 置位站=ph$1935a×2,ph$8647×1 | 清除站=ph$a25a×4
+  bit4 带内从未变化
+  bit3 置位站=ph$1d19d×3 | 清除站=ph$105bb×3
+  bit2 带内从未变化
+  bit1 带内从未变化
+  bit0 带内从未变化
+  写入值直方图 top16=["$20×549","$0×94","$80×15","$c0×13","$40×10","$8×6"]
+  写入值里 bit7=1 的有 2 种（$80,$c0），bit7=0 的 4 种
+  能写出 bit7=1 的站=6 个
+    ph$97e3  sta $4a,X           state58_arm_97cb             值=$c0×9  调用上下文=[["-",9]]
+    ph$9a55  sta $4a,X           state70_snd_9a31             值=$80×5  调用上下文=[["-",5]]
+    ph$9a8d  sta $4a,X           state71_snd_9a7d             值=$80×5  调用上下文=[["-",5]]
+    ph$8822  sta $4a,X           pose7scale_b_8803            值=$c0×4  调用上下文=[["-",4]]
+    ph$9ad0  sta $4a,X           state72_table_9a9e           值=$80×4  调用上下文=[["-",4]]
+    ph$8e61  sta $4a,X           knockback_state19_8e4c       值=$80×1  调用上下文=[["-",1]]
+
+== [C5] 静态候选 ↔ 动态执行
+  静态（指令边界复核通过）=99  动态执行站=20  动态但不在静态候选=0
+  静态登记但本带 0 执行=79：ph$835f ph$838c ph$83c9 ph$8407 ph$8434 ph$8458 ph$84a0 ph$84f0 ph$8585 ph$85ab ph$85ea ph$8612 ph$86a3 ph$87de ph$8857 ph$888c ph$88bb ph$891e ph$8951 ph$898b ph$89c5 ph$89fa ph$8a11 ph$8b4a ph$8b94 ph$8bed ph$8c33 ph$8c59 ph$8ea8 ph$906b ph$90cc ph$9112 ph$91d9 ph$920d ph$92ea ph$9357 ph$93dd ph$9488 ph$94eb ph$9572 ph$95c1 ph$95f5 ph$9642 ph$9647 ph$9688 ph$9708 ph$9716 ph$98ab ph$9916 ph$99cc ph$9a15 ph$9b05 ph$9b27 ph$9b7b ph$9bfb ph$9c10 ph$9caa ph$9d05 ph$9d20 ph$9d3d ph$9d59 ph$9dac ph$9db9 ph$13360 ph$137f4 ph$1389d ph$18b90 ph$18b96 ph$18d8a ph$18fd4 ph$18fd6 ph$190e2 ph$190e8 ph$1921f ph$19221 ph$19223 ph$19292 ph$195fe ph$19600

@@ -1,0 +1,59 @@
+== [L3] 干预对照 base=/tmp/p5b22/b_play1.jsonl iv=/tmp/p5b22/b_p1_sham.jsonl
+  行数 base=5740 iv=5740 位置对齐差异行=0 首个分叉行=-1
+  差异按事件类型=[]
+  [L3b] 帧末快照按帧对齐：首个差异帧=null 差异帧数=0（共比较 2773 帧）  涉及槽=[]
+  [L3b] 前 8 个差异帧的涉事槽=
+  cmd: base=174 iv=174
+  neg: base=174 iv=174
+  switch: base=12 iv=12
+  flag: base=12 iv=12
+  gate: base=0 iv=0
+  partner: base=7 iv=7
+  objgate: base=18 iv=18
+  W 事件: base=209 iv=209
+  W 中 bit7 置位语义次数: base=12 iv=12
+== [L3] 干预对照 base=/tmp/p5b22/b_play1.jsonl iv=/tmp/p5b22/b_p1_ivA.jsonl
+  行数 base=5740 iv=5247 位置对齐差异行=4340 首个分叉行=1399 ({"s":1403,"t":"W","f":3740,"lap":257,"tk":771,"ic":38591439,"slot":0,"addr":74,"vpre":64,"v":64,"pc":"ph$87e0","a":192,"x":0,"y":52,"own":"pose7scale_a_87bf","s)
+  差异按事件类型=[["F",2689],["T",1535],["W",91],["E",25]]
+  [L3b] 帧末快照按帧对齐：首个差异帧=3740 差异帧数=1023（共比较 2773 帧）  涉及槽=[[0,969],[3,23],[2,146]]
+  [L3b] 前 8 个差异帧的涉事槽=f3740:0 f3741:0 f3742:0 f3743:0 f3744:0 f3745:0 f3746:0 f3747:0
+  [L3b] 首个差异帧 f3740 基线=$c0 $8 $0 $0 $0 $0 $0  干预=$40 $8 $0 $0 $0 $0 $0
+  cmd: base=174 iv=20
+  neg: base=174 iv=20
+  switch: base=12 iv=1
+  flag: base=12 iv=1
+  gate: base=0 iv=0
+  partner: base=7 iv=4
+  objgate: base=18 iv=11
+  W 事件: base=209 iv=159
+  W 中 bit7 置位语义次数: base=12 iv=1
+== [L3] 干预对照 base=/tmp/p5b22/b_play1.jsonl iv=/tmp/p5b22/b_p1_ivB.jsonl
+  行数 base=5740 iv=5598 位置对齐差异行=3785 首个分叉行=1955 ({"s":1959,"t":"W","f":3940,"lap":357,"tk":1071,"ic":40489407,"slot":2,"addr":76,"vpre":0,"v":0,"pc":"ph$8e63","a":128,"x":2,"y":112,"own":"knockback_state19_8e4)
+  差异按事件类型=[["F",2202],["T",1293],["E",203],["W",87]]
+  [L3b] 帧末快照按帧对齐：首个差异帧=3940 差异帧数=1349（共比较 2773 帧）  涉及槽=[[2,130],[0,1291]]
+  [L3b] 前 8 个差异帧的涉事槽=f3940:2 f3941:2 f3942:2 f3943:2 f3944:2 f3945:2 f3946:2 f3947:2
+  [L3b] 首个差异帧 f3940 基线=$0 $8 $80 $0 $0 $0 $0  干预=$0 $8 $0 $0 $0 $0 $0
+  cmd: base=174 iv=114
+  neg: base=174 iv=114
+  switch: base=12 iv=10
+  flag: base=12 iv=10
+  gate: base=0 iv=0
+  partner: base=7 iv=7
+  objgate: base=18 iv=23
+  W 事件: base=209 iv=186
+  W 中 bit7 置位语义次数: base=12 iv=11
+== [L3] 干预对照 base=/tmp/p5b22/b_play1.jsonl iv=/tmp/p5b22/b_p1_ivC.jsonl
+  行数 base=5740 iv=7888 位置对齐差异行=6413 首个分叉行=1474 ({"s":1478,"t":"W","f":3759,"lap":267,"tk":801,"ic":38777604,"slot":0,"addr":74,"vpre":192,"v":192,"pc":"ph$8784","a":64,"x":0,"y":50,"own":"state26_gate_876b",")
+  差异按事件类型=[["F",2241],["E",2084],["T",1563],["W",525]]
+  [L3b] 帧末快照按帧对齐：首个差异帧=3759 差异帧数=2121（共比较 2773 帧）  涉及槽=[[0,2087],[2,139]]
+  [L3b] 前 8 个差异帧的涉事槽=f3759:0 f3760:0 f3761:0 f3762:0 f3763:0 f3764:0 f3765:0 f3766:0
+  [L3b] 首个差异帧 f3759 基线=$40 $8 $0 $0 $0 $0 $0  干预=$c0 $8 $0 $0 $0 $0 $0
+  cmd: base=174 iv=551
+  neg: base=174 iv=551
+  switch: base=12 iv=523
+  flag: base=12 iv=523
+  gate: base=0 iv=0
+  partner: base=7 iv=1
+  objgate: base=18 iv=5
+  W 事件: base=209 iv=600
+  W 中 bit7 置位语义次数: base=12 iv=2

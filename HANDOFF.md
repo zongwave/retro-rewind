@@ -3660,3 +3660,71 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 门链：`cargo fmt -p double-dragon-ii -- --check` 过、`clippy -p double-dragon-ii --all-targets` 0 警告、
   `cargo test -p double-dragon-ii` = **13 通过 1 ignored**（5+2+6，与 P5b7–P5b20 基线逐项相同）；
   Rust 零改动、三份 golden 与 v3 契约与 idiom 全未动；**sabotage 未触碰、未 stage**。
+
+## 2026-12-09 P5b22：家族选择位 `$4A,X` 的写手全归属＋bit 生命周期（两带重放闭合＋三次定点干预，零规则落地）
+- **本批结论一句话**：P5b21 §10.1 那条「bit7 由谁置位」的账已答——**观测带内每一次 bit7 0→1
+  都由槽扫描环 `ph$08065 = jsr $80ad`（扫描门之后的那句 JSR）路由进去的 handler 写出**
+  （play1 12/12、advL3 18/18，写值 $80/$c0，写时选择子低 7 位＝play1 {8,26,27,56}／advL3
+  {27,56,88,108}）；清除动作一部分也在扫描环 handler（`state26_gate ph$8782` and #$7f、
+  `anim6_timer ph$8681` and #$3f、`state60_65_countdown ph$993e`），**一部分来自另一条派发家族**
+  （`far_dispatch_8825 → mode34_89f7 → slot_stream_spawn ph$1930d`、
+  `→ stage_gate_service_8ed3 → enemy_spawn_sweep ph$1d19d`）。bit7 是**电平不是脉冲**：一次置位开
+  一段 30–60 tick 窗口，其间该槽每次被扫到都走脚本家族（cmd 20–40 次），CLR 之后立刻停。
+- 产物：`tools/bit4a_static.js`（静态写手普查＋三分法）、`tools/bit4a_life.js`（四层采集
+  `[T]tick入口七槽快照/[E]家族成员入口+[caller]/[W]$4a..$50 每次写入/[F]帧末快照` ＋ L3 写手过滤器
+  `--filter <ph> --clear|--set <掩码>`）、`tools/bit4a_life2.js`（`[C0]..[C6]`＋`[L3]/[L3b]`）；
+  正文 `evidence/p5b22_flag_bit7_lifecycle.md`＋附录 `p5b22_static.txt`／`p5b22_life_{play1,advL3}.txt`／
+  `p5b22_l3_play1.txt`／`p5b22_dis_stations.txt`／`p5b22_collect_logs.txt`／`p5b22_checksums.txt`；
+  jsonl 在 `/tmp/p5b22/`（不入库记 sha256：play1 `3d98e51d…`／advL3 `90841a50…`）。
+- **主证＝重放闭合**：把已归属写事件按 seq 施加到影子状态，再与**每个 tick 入口七槽快照**和**每个帧末
+  快照**逐槽比较——play1 2360+2773 次比较、advL3 3211+1999 次，合计 **72,401 槽次零失配**。
+  漏一个写手必然暴露一次，故「写手已全归属」有可证伪判据，不再靠「未反解=0」自证。
+  配套：play1 13 站/209 写、advL3 20 站/687 写，未反解 0、未归属例程 0、动态⊄静态 0；
+  磁带 pokes 不经 `bus.write`，**必须单独记 `[PK]`** 否则重放必失配（本带 0 条命中）。
+- **独立路径复核**：`[C3b]` 只用 tick 入口快照重算「bit7=1 的 tick 多重集 ↔ cmd 调用多重集」＝
+  play1 TP174 FN0 FP0／advL3 TP640 FN0 FP0，与 P5b21 分支层 174/640 逐数相同。
+- **勘正 P5b21 §10.1**：`slot_decay_tail_81ca ph$081dd`（`lda $4a,X/and #$3c/sta`）play1 75 次
+  ＋advL3 36 次执行，**从未清掉过活的 bit7**；`clear_visible_bits ph$09dbf`（and #$7f）advL3 545 次
+  同样一次没清到 ⇒ 它们是**预防性掩码写入**，P5b21 说的「清除站」只在注入态成立。
+- **勘误八条（正文 §2），最容易再踩的四条**：① **分析器把生命周期表当队列 `shift()` 消耗掉后再统计**
+  ⇒ 首版打印「SET=0 CLR=1」，会得出「带内没有置位站」这个反向结论（统计与消耗必须分开）；
+  ② **归属按「字节地址−$4a」而不是写指令基址＋X**：`sta $4c,X`（X=0/1）落进 `$4c/$4d`＝槽 2/3，
+  其中 `ph$1930d` 正是 advL3 槽 2/3 唯一的清除站，按基址记账就漏；③ **静态超集要三分**
+  （候选 99／确证的操作数巧合 25／静态图外 521，「无法判定」必须为 0），首版把 521 记成无法判定＝
+  自造假嫌疑；④ **`sta` 不等于整字节赋值**：值多由 `lda $4a,X/and #imm` 或 `lda #imm/ora $4a,X`
+  在累加器里算出，只统计 sta 会把位级置清误读成整字节覆盖。另：`let` 计数器声明写在 bus.write
+  覆写之后＝TDZ 运行时 ReferenceError（`node --check` 不报）；`const` 插在 if/else 之间切断链（第三次踩）；
+  硬件栈第 1 层在扫描环 handler 内读出 0 ⇒ caller 只采信第 0 层；**后台采集必须 `setsid nohup`，
+  光 nohup 会被连会话回收**（advL3 首跑静默丢数据、零报错）。
+- **`$4A` 是多用途标志字节**（§8）：bit7 之外 bit6 由 `sprite_attr_dispatch_patch` 一族用、
+  bit5 由 partner/anim 用、bit3 由 respawn 用、bit0 有另一对站——**把整个 `$4A,X` 读成
+  「家族选择位」是错的**，本批结论只针对 bit7。写过的值 play1 `$00/$40/$80/$c0/$01`、
+  advL3 `$20/$00/$80/$c0/$40/$08`。
+- **[L3] 干预**（假手术 `--clear 0x00` 剥掉 IV 行后 5740 行零差异）：ivA 抹掉 `ph$87de` 的 bit7 ⇒
+  首分叉恰在 f3740 且只有槽 0 变（$c0→$40），cmd 174→20；ivB 抹掉 `ph$8e61` ⇒ 首分叉 f3940 只有槽 2
+  变，cmd→114；ivC 让清除站 `ph$8782` 保留 bit7（命中 521 次，属**持续干预**）⇒ 首分叉 f3759，
+  cmd 174→551、switch 12→523。下游计数变化含合法级联，**不是单变量结论**。
+- **未闭合**：置位站内部的**分支级进入条件**（5 个站各自「什么条件走到那句 sta」）未取；
+  `far_dispatch_8825` 这条非扫描环派发家族整体在观测图外；`sta $4c,X` 与数组的**别名意图**未定；
+  bit6/5/3/0 领域含义；候选派发模型 L2/L3 剩余项；第四臂 0 观测；E4/E1′ 分叉通道（需 `$A4/$89`）；
+  `$0361/$0325/$044A/$00BD` 身份、`$63,x`、环1 状态基址、**R-MOVE-3** 照旧。
+- **下一批 P5b23 三选一**：① 置位站的分支级进入条件（每个站一条可证伪预测＋一次干预）；
+  ② `far_dispatch_8825` 家族归属表；③ 补 `$A4/$89` 裁 E4/E1′。**候选派发模型仍不命名
+  R-MOVE-2、`Game::tick()` 不连接**；调度/槽扫描门/运动派发候选/选择子与参数生命周期/运动数值
+  (R-MOVE-1) 五层继续分开。
+- 命令速查：
+  ```
+  cd implementations/js/games/doubledragon_js/workshop
+  node tools/bit4a_static.js
+  node tools/bit4a_life.js  --tape tape_play1 --frames 6000  --win  3227-6000  --json /tmp/p5b22/b_play1.jsonl
+  node tools/bit4a_life.js  --tape tape_advL3 --frames 20000 --win 18000-20000 --json /tmp/p5b22/b_advl3.jsonl
+  node tools/bit4a_life2.js /tmp/p5b22/b_play1.jsonl
+  node tools/bit4a_life.js  --tape tape_play1 --frames 6000 --win 3227-6000 \
+       --filter 0x87de --clear 0x80 --json /tmp/p5b22/b_p1_ivA.jsonl      # --set 为正向
+  node tools/bit4a_life2.js --base /tmp/p5b22/b_play1.jsonl --iv /tmp/p5b22/b_p1_ivA.jsonl
+  ```
+  口径备忘：`--win` 上界开区间；`--filter/--clear/--set` 收 `0x` 前缀；干预通道是**站级**的
+  （该站每次执行都改，不是单帧单槽）；play1 约 1.5 min、advL3 约 5–6 min。
+- 门链：`cargo fmt -p double-dragon-ii -- --check` 过、`clippy -p double-dragon-ii --all-targets` 0 警告、
+  `cargo test -p double-dragon-ii` = **13 通过 1 ignored**（5+2+6，与 P5b7–P5b21 基线逐项相同）；
+  Rust 零改动、三份 golden 与 v3 契约与 idiom 全未动；**sabotage 未触碰、未 stage**。
