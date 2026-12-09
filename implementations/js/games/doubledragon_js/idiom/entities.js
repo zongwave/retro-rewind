@@ -1070,7 +1070,12 @@ const fixed_point_mul_dispatch = {
   name: "fixed_point_mul_dispatch",
   entryPhys: 0x09e38,
   spans: [[0x09e38, 0x09ecb]],
-  doc: "极坐标分解：$030F,y 角查 $9EEF 正弦表(sin/cos+bit6 对调)×$0316,y 距双路 8 轮定点乘→$2B:$2C/$2F:$30，按 ($030F>>4)&$0E 走 $9EE7 四臂派发符号合成尾。",
+  doc: "极坐标分解：$0316,y==0 先 RTS(不查表不派发)；否则 $030F,y 角 φ=θ&$3F 查 $9EEF 四分之一正弦表 "
+      + "得两系数 T[φ] 与 T[$40−φ]($9E4E SEC/SBC 实为 64−φ)，**θ bit6=0 才对调 $1A/$1B**($9E5D BNE 跳过 "
+      + "交换块；旧注「bit6 置位则对调」方向反，P5b5 随动态+字节双证勘正)；各与 $0316,y 做 8 轮移位条件"
+      + "累加乘，尾 LSR/ROR ⇒ 分量=d×表值>>1，落 $2B:$2C/$2F:$30；再按 (θ>>4)&$0E 走 $9EE7 四臂派发，"
+      + "四臂只是 X/Y 两轴加减号组合($9ECB=+/+、$9ED2=+/−、$9ED9=−/−、$9EE0=−/+)。动态口径(P5b5 800 帧"
+      + "全 slot 采样)：d=0 59 次调用 0 次进臂、d>0 223 次调用 223 次进臂。",
 };
 // $9ECB/$9ED2/$9ED9/$9EE0：$9F30/$9F4A/$9F64/$9F7E 四组合成对调用尾
 // （$9Fxx 变换件的两两组合入口）。b216 四 stub 正文逐字节确：ab=9F30+9F4A、ad=9F30+9F7E、
@@ -2218,8 +2223,12 @@ const script_stream_loader_a073 = {
 
 
 // —— 第四十三批（2026-12-03）：bank2 $81CA/$81F2 槽服务双尾块。
-// 入口=全 PRG 字节扫 JSR $81CA 恰 4 站（phys$18229/$1824F/$182C1/$18458 = bank6 log
-// $8229/$824F/$82C1/$8458）；JMP 与同 bank 分支入口均 0。b210 勘：旧注『bank2 调度孪生段
+// 入口(P5b5 动态 bank 探杆勘，原「4 站」记载作废)：原记「全 PRG 扫 JSR $81CA 恰 4 站
+// phys$18229/$1824F/$182C1/$18458」系跨 bank 同名逻辑址误归——4 站位于 bank6 的 $8000 窗，运行时
+// 解析到 bank6 dock phys$181ca(=已证 state_write_table_81ca：状态/角表装载，不碰 $0316)，与本例程
+// 无关。本例程动态入口=bank2 槽状态派发尾跳：f3225/3261/3284/3371/3900-3957 等帧 $0316,0 写手
+// ph$81ce(探杆 PC+1 读数 $81d1) b2、栈顶恒 ret$8067(=ph$08065 JSR $80AD 7 槽动画派发链内尾跳)。
+// 本 bank 静态 JMP/分支入口仍为 0。b210 勘：旧注『bank2 调度孪生段
 // $81B9/$81C4/$81C7 落穿』系跨 bank 同 log 地址误植——那串 log 属 bank5 phys$141B9 已证
 // player_slot_scheduler；本 bank 的 phys$081B0-$081C9 是数据，永不落穿进来。
 // $81CA：槽衰减尾——$0316,x >>=1；$43,x 若已负→BMI 直落 $81EB 尾（$4A/$C7 两段全跳过），
@@ -2229,11 +2238,16 @@ const slot_decay_tail_81ca = {
   name: "slot_decay_tail_81ca",
   entryPhys: 0x081ca,
   spans: [[0x081ca, 0x081f2]],
-  doc: "$0316,x 逻辑右移 1；$43,x 已负→BMI 直落 $81EB 尾（不清 $4A、不钳 $C7）；否则 $43,x|=#$80、"
-      + "$4A,x&=$3c、$C7,x 低 7 位 ≥3 时钳 #$02；尾 JSR 已证 $9E38 + JSR 已证 $9DE5 + RTS。入口="
-      + "全 PRG 扫 JSR $81CA 恰 4 站（phys$18229/$1824F/$182C1/$18458），JMP/分支入口 0。b210 勘："
-      + "旧注『已证 $81C7 落穿』系跨 bank 同 log 地址幻影（真身属 bank5 调度器）；负路跳过 "
-      + "$4A/$C7 两段旧注未记。",
+  doc: "$0316,x 逻辑右移 1(STA ph$81ce，无条件写回)；$43,x 已负→BMI 直落 $81EB 尾（不清 $4A、不钳 "
+      + "$C7）；否则 $43,x|=#$80、$4A,x&=$3c、$C7,x 低 7 位 ≥3 时钳 #$02；尾 JSR 已证 $9E38 + JSR 已证 "
+      + "$9DE5 + RTS。入口(P5b5 动态勘，替换旧「JSR 恰 4 站」记载)：那 4 站 phys$18229/$1824F/$182C1/"
+      + "$18458 在 bank6 窗内解析到 dock phys$181ca(state_write_table_81ca)，与本例程无调用关系；本例程"
+      + "静态 JSR/JMP/分支入口均 0，动态入口=bank2 槽状态派发尾跳(写事读 ph$81d1=STA ph$81ce 之 PC+1，"
+      + "b2，X=槽号，栈顶 ret$8067=ph$08065 JSR $80AD 动画派发链)。b210 勘：旧注『已证 $81C7 落穿』系跨 "
+      + "bank 同 log 地址幻影（真身属 bank5 调度器）；负路跳过 $4A/$C7 两段旧注未记。"
+      + "频率口径(P5b5，tape_play1 f3100-3400+3900-4400)：非逐帧——slot0 口径 800 帧内本尾仅写 18 次且 "
+      + "pre 恒 0(未真正折半过非零 d)；行走段 f3227 装载 d=4 后至 f3243 清零前本尾零次执行 ⇒ 禁止把本尾"
+      + "引作「行走→滑行=距离逐帧衰减」机制(该说 P5b5 作废：滑行=ph$8812 一次性 LDA #$03 装载后保持匀速)。",
 };
 // $81F2：槽停用重启尾——$43,x 非负→JSR 已证 $A026，负(BMI)直跳 $8219（b201 方向勘）；$4A,x &= #$3E；
 // $0316,x ← 表 $8240（24B 出 span）按 $BF,x 索引；$55,x=#$04；
@@ -2433,7 +2447,8 @@ const spawn_record_clear_8179 = {
 // transition $18587→$18589 实证执行)与 $1867E(LDX $59,y 指令首字节)的旧 STATIC-DATA
 // 判定系字节误判，本批例程化覆盖不重复记账。
 // 注意：本区 JSR $81CA 落 bank6 dock phys$181ca（未证区，透明续跑）——43 批曾把
-// bank6 侧 JSR 站点记为 bank2 $081ca 例程入口，归属待用修复版 predprobe 双窗复审。
+// bank6 侧 JSR 站点记为 bank2 $081ca 例程入口。P5b5 bank 探杆已复审闭合：归属确属本 dock
+// 的 state_write_table_81ca（该 4 站运行时代码全在 bank6），bank2 phys$081ca 的入口另记其 doc。
 const slot_target_gate_842b = {
   name: "slot_target_gate_842b",
   entryPhys: 0x1842b,
@@ -2719,7 +2734,7 @@ const cam_pair_dist_846f = {
 //   $822d←$8105/$8109、$82cb←$8151（次级表 $8100-$8163，其字节全为数据对，不划）。
 //   $81b7 调用者 JSR $816f/$8180/$8283；$81ca 调用者 JSR $8229/$824f/$82c1/$8458
 //   （后者=46 批 slot_selector_a_845c 内 JSR——46 批遗留归属勘定：bank6 侧 JSR $81CA
-//   落本 dock，非 bank2 $081ca）。
+//   落本 dock，非 bank2 $081ca；P5b5 motion_probe --mode bank 运行时复核同结论）。
 // 内嵌折算表出 span：$81EC(16B)/$81F5(11B)/$81FE-$8206(掩码表)/$827D/$8280/$82C5/$82C8。
 const slot_pre_state1_8164 = {
   name: "slot_pre_state1_8164",
