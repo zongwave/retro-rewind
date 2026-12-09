@@ -4106,3 +4106,52 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   **0 警告**、`cargo test -p double-dragon-ii` = **13 通过 1 ignored**（5+2+6，与 P5b7–P5b26 基线逐项相同）；
   Rust 零改动、三份 golden 与 v3 契约与 idiom 全未动；**sabotage 未触碰、未 stage**。
 - **交接状态**：本批已提交 `7e68152`（**未 push**，HEAD 起点 P5b26 `f97407f`）；工作区余下三处改动（`implementations/rust/README.md` 与 sabotage-semantic 两个 src）属另一 agent 的 sabotage 工作，本批未触碰、未 stage；下一批按 P5b28 三选一（推荐①六个 caller 的参数生命周期）另起批次，零规则落地纪律不变。
+
+## 2026-12-09 P5b28：运动内核 caller 站的**参数生命周期**＝哪个 handler 从哪取参数 × 为什么改 × 改完流向哪里（取证，零规则落地）
+
+- **一句话**：两带 3575 次内核入口的 `d=$0316`／`θ=$030F` **逐例归因完毕（UNPROVEN=0）**——
+  `θ` **两带全部透传**（3575/3575，θ 写手站首次成表，主站 `ph$181bd` 只写槽 0）；`d` 有 **2346 例透传**
+  （play1 808／advL3 1538），其余只有**折半／装载／清零**三种形态，且**六站「调用内核之后再写本数组」＝0 例（两带逐例）**。
+  流向：参数不在内核里消耗，而是**跨圈留在槽数组**里等下一个消费者（下一次读到相同值 800/1514、`d=0` 709/370、已变 108/66）。
+- **两处实质修正**：① **「六个 caller」是带性质不是内核性质**——advL3 出现**第七站** `ret$9961@ph$0995f`
+  （`state60_65_countdown_9933`，idx 96–101）**217 次**，100% 归第二条折半站 `ph$09959 lsr $0316,X`（真 RMW，434 写＝217 执行）；
+  ② **158 例「非运动 handler 但 d>0」的主解释是「参数不归它改」**（play1 132/158、advL3 235/245 体内一条写站都没有；
+  静态 [V6] 另有 54 个 kind=none 索引体内零写站），真写 `d` 的只有 26＋10 例。
+- **L3 四条**（两次假手术先立口径：剥 `s/ic/lap/iv` 后整带 0 行差／0/2773 分叉；advL3 假手术与基线同 sha）：
+  冻装载站 `ph$08204`→该圈 K 的 d 2→0 并出 K0、后续 `[A]` 全消失；冻折半站 `ph$081ce`→d 1→2、`[A]` 跟着改用 d=2；
+  改道 `--mov 13`（kind=none）→该圈装载与 K 双双消失、`d` 原样存活（**158 例通路的因果复现**）；
+  advL3 冻 `ph$09959`→**冻结反而造出运动**（d 0→1、K0→A，分叉只 2/2000 帧且只有 `q316[4]`）＝折半是内核之前的熄灭器（反向证据）。
+  **新口径**：`[A]` 臂事件跨 VBlank（`K`@f3519 的臂落在 f3520），「运动有没有发生」只能按执行流顺序读。
+- **对拍**：v3 golden 帧末 19411 槽次失配 0、K 多重集 1620 条 θ+d 失配 0、`T=1822==2×A`；
+  与 P5b25/P5b26 两套独立量具**四份** xcheck 双向缺失全 0（K 1620/1955、未折叠写 869/655、帧末 19411/14000 槽次）；
+  两带各跑三遍逐字节相同（play1 `71a38743…`／advL3 `0a55c6da…`，其中一遍是**修补量具后**的复跑）。
+- **量具勘误十二条**（正文 §2，四条会造假结论）：① **RMW 回写腿**被当独立预测 ⇒ advL3 虚报 4 条「预测不符」
+  （与该站 4 例 `>0→0` 同帧同槽；play1 折半站是 `lda/lsr/sta` 只 1 条总线写所以恒 0），现两口径并列；
+  ② **JSR 返回址＝+2 不是 +3**（静态 82 处 ret 列，否则静态/动态站点键永远差 1）；③ 数组归属按**写指令基址**不按区间
+  （advL3 V 侧 555 条同址异变量）；⑫ **后台采集要 `setsid` 且必须校验 jsonl 落盘**（advL3 `r2` 日志齐全但 jsonl 没落盘）。
+  另：`kCallOf` 的 `tailjmp` **恒真 255/255** ⇒ P5b25 附录 `内核=`／`/K` 列作废（其正文未消费该字段，结论不受影响）。
+- **新工具**：`tools/callerparam_static.js`（[V1]–[V7]）、`tools/callerparam.js`（采集，干预口 `--wkeep`／`--fld…--mov`）、
+  `tools/callerparam2.js`（[D0]–[D7]＋`--golden`/`--p5b12`/`--xcheck`/`--diff`）。
+  证据 `workshop/evidence/p5b28_caller_param_lifecycle.md`＋附录 15 份（`p5b28_{static,play1,advl3}.txt`、
+  `p5b28_l3_play1_{sham_and,sham_or,wkeep_load,wkeep_decay,mov43}.txt`、`p5b28_l3_advl3_{sham,wkeep9959}.txt`、
+  `p5b28_xcheck_{play1,advl3}_{p5b25,p5b26}.txt`、`p5b28_collect_logs.txt`、`p5b28_checksums.txt`）；jsonl 不入库只记 sha。
+- **命令速查**（`WS=implementations/js/games/doubledragon_js/workshop`，node 全路径 `/home/ft/.nvm/versions/node/v22.23.2/bin/node`）：
+  ```
+  cd $WS
+  node tools/callerparam_static.js > /tmp/p5b28/static.txt                       # 静态层，秒级
+  node tools/callerparam.js --tape tape_play1 --frames  6000 --win  3227-6000  --json /tmp/p5b28/c_play1.jsonl
+  node tools/callerparam.js --tape tape_advL3 --frames 20000 --win 18000-20000 --json /tmp/p5b28/c_advl3.jsonl
+  node tools/callerparam2.js /tmp/p5b28/c_play1.jsonl --p5b12 --golden tapes/trace_play1_v3.jsonl
+  node tools/callerparam2.js --xcheck /tmp/p5b28/c_advl3.jsonl /tmp/p5b26/f_advl3.jsonl
+  # 干预：--wkeep <写手phys> [--wframe F] ／ --fld 0x43 --at F --slot S --and|--or|--mov；后台一律 setsid nohup … < /dev/null & disown
+  ```
+  play1 约 2 min、advL3 约 4 min；`pkill -f "[c]allerparam\.js"`（否则杀掉自己的 exec_command）。
+- **P5b29 三选一**：① **折半的到达条件**（推荐：谁进 `idx0` 与 `idx96–101` 两条腿、什么状态才折半——两带已各有独立证人
+  `ph$081ce`/`ph$09959`，且 iv-wkeep-decay／iv-wkeep9959 已有因果）；② 装载站的**值来源链**（`ph$08204` 表内容与 Y 的来源、
+  `ph$0826e` 的 Y、`9fc5` 共享尾五个装载站按 idx 展开）；③ 那 26＋10 例「非运动 handler 真写 `d`」的写站门槛条件
+  ＋ 132/169 例「路过」的状态归属。
+- 门链：`cargo fmt -p double-dragon-ii -- --check` 过、`clippy -p double-dragon-ii --all-targets`（touch 全部 .rs 后重跑）
+  **0 警告**、`cargo test -p double-dragon-ii` = **13 通过 1 ignored**（5+2+6，与 P5b7–P5b27 基线逐项相同）；
+  Rust 零改动、三份 golden 与 v3 契约与 idiom 全未动；**sabotage 未触碰、未 stage**（对方 P13 已自成 `3694a86`）。
+- **交接状态**：本批提交后**未 push**；下一批按 P5b29 三选一起新批次，零规则落地纪律不变
+  （候选派发模型仍不命名 R-MOVE-2、`Game::tick()` 不连接、五层继续分开）。

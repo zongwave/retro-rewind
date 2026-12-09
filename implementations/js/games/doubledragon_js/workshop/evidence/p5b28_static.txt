@@ -1,0 +1,204 @@
+# P5b28 caller 站参数生命周期 静态层  （内核=$9E38 运动尾=$9FBF 尾内 jsr=ph$09fc5）
+
+## [V1] 内核调用点普查（已证 spans 内、指令边界）
+  jsr $9E38 站点=28   jsr $9FBF 站点=9
+   ph$081eb log81EB jsr  ret=log81ED  @slot_decay_tail_81ca [entities]  handler区间=[0]
+   ph$08239 log8239 jsr  ret=log823B  @slot_restart_tail_81f2 [entities]  handler区间=[1]
+   ph$08276 log8276 jsr  ret=log8278  @slot_timer_preset_825c [entities]  handler区间=[2]
+   ph$083a6 log83A6 jsr  ret=log83A8  @slot_timer_clear_8397 [entities]  handler区间=[7]
+   ph$083e4 log83E4 jsr  ret=log83E6  @slot_init_tail_b_cold_83de [entities]  handler区间=[8]
+   ph$08411 log8411 jsr  ret=log8413  @slot_service_tail_c_840e [entities]  handler区间=[9]
+   ph$08411 log8411 jsr  ret=log8413  @anim_init_83eb [entities]  handler区间=[9]
+   ph$0843e log843E jsr  ret=log8440  @anim_init2_8418 [entities]  handler区间=[10]
+   ph$085b7 log85B7 jsr  ret=log85B9  @anim_relay2_85a0 [entities]  handler区间=[14]
+   ph$08614 log8614 jsr  ret=log8616  @anim_relay5_85f9 [entities]  handler区间=[16]
+   ph$086ab log86AB jsr  ret=log86AD  @anim5_latch_8693 [statesvc]  handler区间=[19]
+   ph$087fc log87FC jsr  ret=log87FE  @pose7scale_a_87bf [statesvc]  handler区间=[26]
+   ph$08965 log8965 jsr  ret=log8967  @pose7_timer_8932 [statesvc]  handler区间=[32]
+   ph$0899f log899F jsr  ret=log89A1  @pose7_timer_b_896c [statesvc]  handler区间=[33]
+   ph$089d9 log89D9 jsr  ret=log89DB  @pose7_timer_c_89a6 [statesvc]  handler区间=[34]
+   ph$089ff log89FF jsr  ret=log8A01  @pose7_clear_89e0 [statesvc]  handler区间=[35]
+   ph$08e0d log8E0D jsr  ret=log8E0F  @state19_stream_8dee [statesvc]  handler区间=[53]
+   ph$08e3e log8E3E jsr  ret=log8E40  @state18_gate_8e32 [statesvc]  handler区间=[55]
+   ph$08ece log8ECE jsr  ret=log8ED0  @state18_drain_8e90 [statesvc]  handler区间=[58]
+   ph$09105 log9105 jsr  ret=log9107  @state4c_crawl_90c1 [statesvc]  handler区间=[68]
+   ph$09230 log9230 jsr  ret=log9232  @state25_init_921f [statesvc]  handler区间=[74]
+   ph$0995f log995F jsr  ret=log9961  @state60_65_countdown_9933 [statesvc]  handler区间=[96,97,98,99,100,101]
+   ph$099fe log99FE jsr  ret=log9A00  @state68_init_99eb [statesvc]  handler区间=[104]
+   ph$09b85 log9B85 jsr  ret=log9B87  @state76_relay_9b6b [statesvc]  handler区间=[112]
+   ph$09cdf log9CDF jsr  ret=log9CE1  @state7a_relay_9c7f [statesvc]  handler区间=[116]
+   ph$09d42 log9D42 jsr  ret=log9D44  @state7d_init_9d2b [statesvc]  handler区间=[119]
+   ph$09dae log9DAE jsr  ret=log9DB0  @state78_79_init_9d9c [statesvc]  handler区间=[125]
+   ph$09fc5 log9FC5 jsr  ret=log9FC7  @triple_jsr_9fbf [entities]  handler区间=[127]
+  --- jsr $9FBF（直线三连必到内核）---
+   ph$08481 log8481 jmp  @anim_hop_8445 [entities]  handler区间=[11]
+   ph$084c9 log84C9 jsr  @anim_tag_848d [entities]  handler区间=[12]
+   ph$08e65 log8E65 jmp  @knockback_state19_8e4c [statesvc]  handler区间=[56]
+   ph$091e2 log91E2 jsr  @state23_callpair_91c4 [statesvc]  handler区间=[72]
+   ph$09211 log9211 jmp  @state24_tailjmp_91fa [statesvc]  handler区间=[73]
+   ph$098b4 log98B4 jmp  @state5d_arm_9896 [statesvc]  handler区间=[93]
+   ph$09a59 log9A59 jmp  @state70_snd_9a31 [statesvc]  handler区间=[106]
+   ph$09bea log9BEA jmp  @state77_init_9b9b [statesvc]  handler区间=[113]
+   ph$09d93 log9D93 jmp  @state7e_pursuit_9d46 [statesvc]  handler区间=[120]
+
+## [V2] handler 索引 → 可达内核站点集合（跟 JSR/JMP＋相对分支＋span 直落，深度≤4）
+  本层 kind 分布=[["kernel",49],["none",79]]   有可达站点=49
+  与 selector_static.motionTailOf 的 kind 对拍：不符=0
+  站点→可达它的 handler 索引（静态）：站点数=27
+   ph$081eb ret=log81ED  idx=[0]
+   ph$08239 ret=log823B  idx=[1]
+   ph$08276 ret=log8278  idx=[2]
+   ph$083a6 ret=log83A8  idx=[7]
+   ph$083e4 ret=log83E6  idx=[8]
+   ph$08411 ret=log8413  idx=[9]
+   ph$0843e ret=log8440  idx=[10]
+   ph$085b7 ret=log85B9  idx=[14]
+   ph$08614 ret=log8616  idx=[16]
+   ph$086ab ret=log86AD  idx=[19]
+   ph$087fc ret=log87FE  idx=[26,27,28,29,30,31]
+   ph$08965 ret=log8967  idx=[32]
+   ph$0899f ret=log89A1  idx=[33]
+   ph$089d9 ret=log89DB  idx=[34]
+   ph$089ff ret=log8A01  idx=[35]
+   ph$08e0d ret=log8E0F  idx=[53]
+   ph$08e3e ret=log8E40  idx=[55]
+   ph$08ece ret=log8ED0  idx=[58]
+   ph$09105 ret=log9107  idx=[68]
+   ph$09230 ret=log9232  idx=[74]
+   ph$0995f ret=log9961  idx=[96,97,98,99,100,101]
+   ph$099fe ret=log9A00  idx=[104]
+   ph$09b85 ret=log9B87  idx=[112]
+   ph$09cdf ret=log9CE1  idx=[116]
+   ph$09d42 ret=log9D44  idx=[119]
+   ph$09dae ret=log9DB0  idx=[125]
+   ph$09fc5 ret=log9FC7  idx=[11,12,56,72,73,93,106,107,108,109,110,113,120]
+
+## [V3] P5b12 已发表六个 caller 站点：站内参数动作（$0316 距离 / $030F 角度）
+  ret$81ed（P5b12 计数 721）→ jsr 站点 ph$081eb @slot_decay_tail_81ca
+     spans=["ph$081ca-ph$081f2"] shared=false 该站点相对位置＝体内
+     $0316 距离 写站 1 条：
+       ph$081ce sta $0316,X  【调用前】  值=SELF_OP  腿=init  子类=both
+     $030F 角度 写站 0 条：
+     静态可达该站点的 handler idx=[0]   调用前 $0316 写站=1  调用后=0
+  ret$823b（P5b12 计数 612）→ jsr 站点 ph$08239 @slot_restart_tail_81f2
+     spans=["ph$081f2-ph$0823f"] shared=false 该站点相对位置＝体内
+     $0316 距离 写站 1 条：
+       ph$08204 sta $0316,X  【调用前】  值=TABLE_Y  腿=init  子类=init
+     $030F 角度 写站 0 条：
+     静态可达该站点的 handler idx=[1]   调用前 $0316 写站=1  调用后=0
+  ret$8278（P5b12 计数 113）→ jsr 站点 ph$08276 @slot_timer_preset_825c
+     spans=["ph$0825c-ph$0827a"] shared=false 该站点相对位置＝体内
+     $0316 距离 写站 1 条：
+       ph$0826e sta $0316,X  【调用前】  值=FROM_Y  腿=init  子类=init
+     $030F 角度 写站 0 条：
+     静态可达该站点的 handler idx=[2]   调用前 $0316 写站=1  调用后=0
+  ret$87fe（P5b12 计数 90）→ jsr 站点 ph$087fc @pose7scale_a_87bf
+     spans=["ph$087bf-ph$08803"] shared=false 该站点相对位置＝体内
+     $0316 距离 写站 1 条：
+       ph$087ce sta $0316,X  【调用前】  值=CONST:0x2  腿=init  子类=init
+     $030F 角度 写站 0 条：
+     静态可达该站点的 handler idx=[26,27,28,29,30,31]   调用前 $0316 写站=1  调用后=0
+  ret$9fc7（P5b12 计数 64）→ jsr 站点 ph$09fc5 @triple_jsr_9fbf
+     spans=["ph$09fbf-ph$09fc9"] shared=true 该站点相对位置＝体内
+     $0316 距离 写站 0 条：
+     $030F 角度 写站 0 条：
+     静态可达该站点的 handler idx=[11,12,56,72,73,93,106,107,108,109,110,113,120]   调用前 $0316 写站=0  调用后=0
+  ret$83e6（P5b12 计数 20）→ jsr 站点 ph$083e4 @slot_init_tail_b_cold_83de
+     spans=["ph$083de-ph$083e8"] shared=false 该站点相对位置＝体内
+     $0316 距离 写站 0 条：
+     $030F 角度 写站 0 条：
+     静态可达该站点的 handler idx=[8]   调用前 $0316 写站=0  调用后=0
+
+## [V4] 全部 28 条静态调用站的同形状展开（含带内未观测者）
+  注：同一条 jsr 站点被两条例程的 spans 同时覆盖（例程区间重叠）＝一条调用点两条归属，下面按站点归并并列出全部归属。
+   ph$081eb ret=log81ED 归属=["slot_decay_tail_81ca"]  $0316写站=1  $030F写站=0  可达它的idx=[0]
+   ph$08239 ret=log823B 归属=["slot_restart_tail_81f2"]  $0316写站=1  $030F写站=0  可达它的idx=[1]
+   ph$08276 ret=log8278 归属=["slot_timer_preset_825c"]  $0316写站=1  $030F写站=0  可达它的idx=[2]
+   ph$083a6 ret=log83A8 归属=["slot_timer_clear_8397"]  $0316写站=1  $030F写站=0  可达它的idx=[7]
+   ph$083e4 ret=log83E6 归属=["slot_init_tail_b_cold_83de"]  $0316写站=0  $030F写站=0  可达它的idx=[8]
+   ph$08411 ret=log8413 归属=["slot_service_tail_c_840e","anim_init_83eb"]  $0316写站=0  $030F写站=0  可达它的idx=[9]
+   ph$0843e ret=log8440 归属=["anim_init2_8418"]  $0316写站=1  $030F写站=0  可达它的idx=[10]
+   ph$085b7 ret=log85B9 归属=["anim_relay2_85a0"]  $0316写站=1  $030F写站=0  可达它的idx=[14]
+   ph$08614 ret=log8616 归属=["anim_relay5_85f9"]  $0316写站=1  $030F写站=0  可达它的idx=[16]
+   ph$086ab ret=log86AD 归属=["anim5_latch_8693"]  $0316写站=0  $030F写站=0  可达它的idx=[19]
+   ph$087fc ret=log87FE 归属=["pose7scale_a_87bf"]  $0316写站=1  $030F写站=0  可达它的idx=[26,27,28,29,30,31]
+   ph$08965 ret=log8967 归属=["pose7_timer_8932"]  $0316写站=1  $030F写站=0  可达它的idx=[32]
+   ph$0899f ret=log89A1 归属=["pose7_timer_b_896c"]  $0316写站=1  $030F写站=0  可达它的idx=[33]
+   ph$089d9 ret=log89DB 归属=["pose7_timer_c_89a6"]  $0316写站=1  $030F写站=0  可达它的idx=[34]
+   ph$089ff ret=log8A01 归属=["pose7_clear_89e0"]  $0316写站=0  $030F写站=0  可达它的idx=[35]
+   ph$08e0d ret=log8E0F 归属=["state19_stream_8dee"]  $0316写站=0  $030F写站=0  可达它的idx=[53]
+   ph$08e3e ret=log8E40 归属=["state18_gate_8e32"]  $0316写站=0  $030F写站=0  可达它的idx=[55]
+   ph$08ece ret=log8ED0 归属=["state18_drain_8e90"]  $0316写站=1  $030F写站=0  可达它的idx=[58]
+   ph$09105 ret=log9107 归属=["state4c_crawl_90c1"]  $0316写站=0  $030F写站=0  可达它的idx=[68]
+   ph$09230 ret=log9232 归属=["state25_init_921f"]  $0316写站=1  $030F写站=0  可达它的idx=[74]
+   ph$0995f ret=log9961 归属=["state60_65_countdown_9933"]  $0316写站=1  $030F写站=0  可达它的idx=[96,97,98,99,100,101]
+   ph$099fe ret=log9A00 归属=["state68_init_99eb"]  $0316写站=1  $030F写站=0  可达它的idx=[104]
+   ph$09b85 ret=log9B87 归属=["state76_relay_9b6b"]  $0316写站=1  $030F写站=0  可达它的idx=[112]
+   ph$09cdf ret=log9CE1 归属=["state7a_relay_9c7f"]  $0316写站=1  $030F写站=2  可达它的idx=[116]
+   ph$09d42 ret=log9D44 归属=["state7d_init_9d2b"]  $0316写站=1  $030F写站=0  可达它的idx=[119]
+   ph$09dae ret=log9DB0 归属=["state78_79_init_9d9c"]  $0316写站=1  $030F写站=0  可达它的idx=[125]
+   ph$09fc5 ret=log9FC7 归属=["triple_jsr_9fbf"]  $0316写站=0  $030F写站=0  可达它的idx=[11,12,56,72,73,93,106,107,108,109,110,113,120]
+
+## [V5] 角度参数 $030F 写站普查（形态级全 ROM；与 P5b25 的 $0316 普查同一族判据）
+  $030F 形态命中=29  其中已证例程内=27  且落在指令边界=27  归属失败=0
+  $0316 形态命中=60（P5b25 已发表 60 条已证写站，此处只作两表同判据的自检）
+  $030F 归属例程分布=[["anim_tag_848d",2],["facing_bump_80_b0ff",1],["facing_delta_pair_b0c9",1],["facing_store_pos_b0ab",1],["pair92_add_clear_8404",1],["pairrespawn_9004",1],["partner_load_a22b",1],["partner_reset_92c4",1],["script_state_gate_8279",1],["slot_record_copy_9ff5",1],["slot_type_check_8435",1],["state1e_pairlink_8f72",1],["state35_classifier_8199",2],["state50_handoff_9423",2],["state51_handoff_94a7",1],["state52_release_9518",1],["state55_release_9659",1],["state5f_partner_98f3",2],["state77_init_9b9b",1],["state7a_relay_9c7f",2],["state_write_table_81ca",1],["typepos_table_81b7",1]]
+  $030F 形态分布=[["ASL,X",2],["STA,X",14],["STA_Y,Y",13]]
+    （0x99＝sta abs,Y 槽号由 Y 给；RMW 形态若只出现在未归属区，属形态扫描的字节巧合，见下行）
+  未落在指令边界的 $030F 形态命中（逐条，必须逐条解释，不能当成噪声）：
+  完全归属不到的 $030F 形态命中：ph$3a991 ASL,X  ph$3ac41 ASL,X
+
+## [V6] 不含运动尾的 handler（kind=none）体内的参数写站＝158 例 d>0 的静态资格表
+  kind=none 的 idx 数=79  其中体内有参数写站=25（$0316 站合计 18、$030F 站合计 10）
+   idx3 @anim_walk_fwd_8287  $0316=["ph$08290 STA CONST"]  $030F=[]
+   idx5 @anim_walk_back_82f3  $0316=["ph$08300 STA CONST"]  $030F=[]
+   idx6 @slot_init_tail_a_8343  $0316=["ph$0834f STA CONST"]  $030F=[]
+   idx17 @anim_opp_mark_861f  $0316=["ph$08628 STA CONST"]  $030F=[]
+   idx18 @anim6_timer_866b  $0316=["ph$08674 STA CONST"]  $030F=[]
+   idx20 @anim7_timer_86b2  $0316=["ph$086bb STA CONST"]  $030F=[]
+   idx21 @anim8_timer_86d7  $0316=["ph$086e0 STA CONST"]  $030F=[]
+   idx22 @anim7_relay18_86fa  $0316=["ph$08703 STA CONST"]  $030F=[]
+   idx23 @anim8_relay18_871d  $0316=["ph$08726 STA CONST"]  $030F=[]
+   idx24 @anim9_hold_8740  $0316=["ph$08749 STA CONST"]  $030F=[]
+   idx25 @state26_gate_876b  $0316=["ph$08774 STA CONST"]  $030F=[]
+   idx45 @slot_stream_arm_8c86  $0316=["ph$08c94 STA CONST"]  $030F=[]
+   idx48 @init18_snd_timer_8d24  $0316=["ph$08d2d STA CONST"]  $030F=[]
+   idx49 @state13_flip_8d49  $0316=["ph$08d52 STA CONST"]  $030F=[]
+   idx51 @state15_init_8d91  $0316=["ph$08d9d STA CONST"]  $030F=[]
+   idx63 @state1e_pairlink_8f72  $0316=["ph$08f7b STA CONST"]  $030F=["ph$08fc5 STA OTHER"]
+   idx66 @pairrespawn_9004  $0316=[]  $030F=["ph$09093 STA OTHER"]
+   idx75 @state06_watch_9247  $0316=["ph$09250 STA CONST"]  $030F=[]
+   idx77 @partner_reset_92c4  $0316=[]  $030F=["ph$0930f STA OTHER"]
+   idx78 @state28_partnerlock_9321  $0316=["ph$09336 STA CONST"]  $030F=[]
+   idx80 @state50_handoff_9423  $0316=[]  $030F=["ph$09491 STA CONST","ph$09499 STA CONST"]
+   idx81 @state51_handoff_94a7  $0316=[]  $030F=["ph$0950c STA OTHER"]
+   idx82 @state52_release_9518  $0316=[]  $030F=["ph$09594 STA OTHER"]
+   idx85 @state55_release_9659  $0316=[]  $030F=["ph$096b4 STA OTHER"]
+   idx95 @state5f_partner_98f3  $0316=[]  $030F=["ph$09920 STA CONST","ph$0992a STA CONST"]
+  ⇒ 其余 54 个 idx 体内一条参数写站都没有：路由到它们时参数**原样存活**，
+    这解释了 158 例的一部分（参数不归它改），但「为什么带活参数被路由」仍要动态侧的状态解释。
+
+## [V7] 勘误：paramleg_static.kCallOf 的 tailjmp 判据恒真（P5b25 附录的 内核=/K 列不可用）
+  含 jmp 的已证例程=255   kCallOf 报出 tailjmp 的例程=255（＝全部 ⇒ 判据恒真，无判别力）
+  机理：kCallOf 里 SS.motionTailOf(ph) 的形参是 **handler 索引**，被传成了 phys；
+        且 motionTailOf 恒返回对象（找不到也返回 {kind:none}），if(t) 因此恒真。
+  样例=[{"r":"enemy_spawn_sweep_d140","ph":"ph$1d149","via":"(向量未归属)"},{"r":"spawn_origin_prep_d1ff","ph":"ph$1d26b","via":"(向量未归属)"},{"r":"spawn_record_clip_d2a7","ph":"ph$1d2f2","via":"(向量未归属)"},{"r":"motion_arm_copy_d466","ph":"ph$1d47c","via":"(向量未归属)"},{"r":"motion_arm_abs_off_d47f","ph":"ph$1d4a9","via":"(向量未归属)"},{"r":"motion_arm_diff_d4ac","ph":"ph$1d4d6","via":"(向量未归属)"}]
+  正确判据（本层 [V2] 的边关系）：对 128 个 handler 索引逐个可达 ⇒ 见上表；对**例程**问可达，
+        必须先问「哪些 handler 索引沿边到达该例程」，不能拿例程当索引传。
+  P5b25 附录里 内核=["tailjmp"] 的 14 行逐条复核（真＝确有通往内核的jmp 链；假＝只是普通 jmp）：
+     ph$0845c anim_hop_8445  本层可达性=kernel  经由的站点=["ph$09fc5"]
+     ph$08812 pose7scale_b_8803  本层可达性=kernel  经由的站点=["ph$087fc"]
+     ph$08847 pose7scale_c_8838  本层可达性=kernel  经由的站点=["ph$087fc"]
+     ph$0887c pose7scale_d_886d  本层可达性=kernel  经由的站点=["ph$087fc"]
+     ph$088ac pose7_bfstate_889d  本层可达性=kernel  经由的站点=["ph$087fc"]
+     ph$0890e pose7_refresh2_88ff  本层可达性=kernel  经由的站点=["ph$087fc"]
+     ph$08e5a knockback_state19_8e4c  本层可达性=kernel  经由的站点=["ph$09fc5"]
+     ph$09203 state24_tailjmp_91fa  本层可达性=kernel  经由的站点=["ph$09fc5"]
+     ph$098af state5d_arm_9896  本层可达性=kernel  经由的站点=["ph$09fc5"]
+     ph$09ac6 state72_table_9a9e  本层可达性=kernel  经由的站点=["ph$09fc5"]
+  同判据的 /K 标记：已证例程 919 条里被标 /K 的=283  （体内真有 jsr 站点=28 条，另有 9 条走 $9FBF 尾 ⇒ 明显过度标记）
+  ⇒ 结论：该列不能当「这条腿会调内核」的证据用；P5b25 的正文与判定没有引用它（kCallOf 只在 report 里打印，
+    paramleg.js／paramleg2.js 都不消费 .K 字段），所以那批的**结论**不受影响，但附录列必须按本表作废。
+
+零规则落地：候选派发模型仍不命名 R-MOVE-2，Game::tick() 不连接；
+调度／槽扫描门／运动派发候选／选择子与参数生命周期／运动数值（R-MOVE-1）五层继续分开。

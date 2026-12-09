@@ -1,0 +1,44 @@
+# P5b28 jsonl 校验（jsonl 不入库，只记 sha256 与行数）
+71a387436490b3fe4430975b178e7ab17288cc0efbd5e0b9185c1636a53a20a4  /tmp/p5b28/c_play1.jsonl
+71a387436490b3fe4430975b178e7ab17288cc0efbd5e0b9185c1636a53a20a4  /tmp/p5b28/r2_play1.jsonl
+71a387436490b3fe4430975b178e7ab17288cc0efbd5e0b9185c1636a53a20a4  /tmp/p5b28/r3_play1.jsonl
+0a55c6da51a5df3e0fe7db418b520ca8062650751980cd72bb9503a3ea5da4b0  /tmp/p5b28/c_advl3.jsonl
+0a55c6da51a5df3e0fe7db418b520ca8062650751980cd72bb9503a3ea5da4b0  /tmp/p5b28/r3_advl3.jsonl
+199d27b2fe7e9b290e50e87afa5fc979ef46ee6f61f819f12cbd13cac0a0c662  /tmp/p5b28/c_iv_sham_and.jsonl
+199d27b2fe7e9b290e50e87afa5fc979ef46ee6f61f819f12cbd13cac0a0c662  /tmp/p5b28/c_iv_sham_or.jsonl
+a0cfe17f2c4efadd47a517c6f6d022446f3e89442e10bb47095b36e5d55d1119  /tmp/p5b28/c_iv_wkeep_load.jsonl
+39a2e36e6448154a2ee0d3ac8190e6b3b4d51e4fd1e7c11cf0e7cc63375bb3d8  /tmp/p5b28/c_iv_wkeep_decay.jsonl
+6ad1d4dc7df30eba39d56862194691c5364f0fb4fe60a5246228ef4c4474a0a6  /tmp/p5b28/c_iv_mov43.jsonl
+0a55c6da51a5df3e0fe7db418b520ca8062650751980cd72bb9503a3ea5da4b0  /tmp/p5b28/c_iv_advl3_sham.jsonl
+9b3fa340778a0568637faf1ee06c050418f96a3fe7ff04aad226c89bae3b80fa  /tmp/p5b28/c_iv_advl3_wkeep9959.jsonl
+
+   12279 /tmp/p5b28/c_play1.jsonl
+   12279 /tmp/p5b28/r2_play1.jsonl
+   12279 /tmp/p5b28/r3_play1.jsonl
+   14201 /tmp/p5b28/c_advl3.jsonl
+   14201 /tmp/p5b28/r3_advl3.jsonl
+   14201 /tmp/p5b28/c_iv_advl3_sham.jsonl
+   14202 /tmp/p5b28/c_iv_advl3_wkeep9959.jsonl
+   12366 /tmp/p5b28/c_iv_mov43.jsonl
+   12280 /tmp/p5b28/c_iv_sham_and.jsonl
+   12280 /tmp/p5b28/c_iv_sham_or.jsonl
+   12371 /tmp/p5b28/c_iv_wkeep_decay.jsonl
+   11946 /tmp/p5b28/c_iv_wkeep_load.jsonl
+  154885 总计
+
+# 附录文件自身
+7ac093cdbb03fde4515e8ecec21730926d718c64ea49ee01fc379e854d314095  p5b28_advl3.txt
+6ea312f1e00e6ad6c06f040a2cb44a64de9263fa03f1f08a5904d5406c1c01ab  p5b28_collect_logs.txt
+0fd6a24fc467f2228024e5c64123f2a44cc0a7bf52014ba17516fcd34b3ac17e  p5b28_l3_advl3_sham.txt
+92cd30fd94b10fed892c17c16d36550033a70370489db5276238041c804daea8  p5b28_l3_advl3_wkeep9959.txt
+01bf81a4e2e05c93ad1bb8f5b5670e8ffa315011d2d6daf22ce8e9de9c43bfdf  p5b28_l3_play1_mov43.txt
+354f588742903b00bd9f3eb4766f809cd32831578ec60eb91fd384a5dc3effd9  p5b28_l3_play1_sham_and.txt
+1d3fb34102fc2eaf1f199ac0d0d40bcf8af68ee7f464fdbb46d9ac813d1e79df  p5b28_l3_play1_sham_or.txt
+ee68a44ba389ad657ce9773d7c26b170cce58c497e421aa51ad47ff8db6bc2c0  p5b28_l3_play1_wkeep_decay.txt
+854f590090519a9823499131b00f9ff1ccc270785b1bc5f7af035e77a78c25d0  p5b28_l3_play1_wkeep_load.txt
+d120dfdef407dc2a5b0dda56df3f556263eee3a9a3038e3ae6532624bd21b907  p5b28_play1.txt
+4ca5bd007f3f4b545733609d9789cebb83f7d83e05fe531c2c0935ae4587b119  p5b28_static.txt
+7445d86c7a4b921e6bd0687f25094a4d8f9cc4dbaf4140cd5aa0b7377f040288  p5b28_xcheck_advl3_p5b25.txt
+0d8ccc6f36e256d540b89f89d7b178610bcbc4aed7fa2963778ec4e52f2b33e4  p5b28_xcheck_advl3_p5b26.txt
+66ad7f3900a9440a691caec5f99e3712949480d022531d9dd3de36dd37b10f37  p5b28_xcheck_play1_p5b25.txt
+e9a92b8948e303ce2850062cec9284a0a31b4168e22ac6db00c48e5b3acd592d  p5b28_xcheck_play1_p5b26.txt
