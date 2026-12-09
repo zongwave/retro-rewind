@@ -180,6 +180,16 @@ impl Case {
         self.buttons[i] = Some(v);
         self
     }
+
+    fn key(mut self, v: u8) -> Self {
+        self.key = Some(v);
+        self
+    }
+
+    fn key_latched(mut self, v: bool) -> Self {
+        self.key_latched = Some(v);
+        self
+    }
 }
 
 struct Routine {
@@ -681,6 +691,118 @@ fn routines() -> Vec<Routine> {
                     .patch(0x42EC, 0x13)
                     .patch(0x42E6, 0x99)
                     .patch(0x42E7, 0x99),
+                Case::random("random0"),
+            ],
+        },
+        Routine {
+            name: "main_loop",
+            entry: 0x40B4,
+            cases: vec![
+                Case::new("delay-active").patch(0x42D9, 5),
+                Case::new("mode-ctr-zero").patch(0x42D9, 0).patch(0x42DA, 0),
+                Case::new("bomb-ctr-active")
+                    .patch(0x42D9, 0)
+                    .patch(0x42DA, 1)
+                    .patch(0x42DB, 2),
+                Case::new("arm-difficulty-5")
+                    .patch(0x42D9, 0)
+                    .patch(0x42DA, 1)
+                    .patch(0x42DB, 0)
+                    .patch(0x42E0, 5),
+                Case::new("arm-difficulty-3")
+                    .patch(0x42D9, 0)
+                    .patch(0x42DA, 1)
+                    .patch(0x42DB, 0)
+                    .patch(0x42E0, 3),
+                Case::random("random0"),
+            ],
+        },
+        Routine {
+            name: "late_entry",
+            entry: 0x40DD,
+            cases: vec![
+                Case::new("idle")
+                    .patch(0x4263, 0)
+                    .patch(0x42E2, 0)
+                    .patch(0x42E8, 0)
+                    .patch(0x42D7, 1)
+                    .patch(0x42E1, 0x10)
+                    .patch(0x42EA, 0x10)
+                    .patch(0x42DC, 0x10)
+                    .patch(0x42DF, 0)
+                    .patch(0x42DE, 0)
+                    .paddle(0, 0.5),
+                Case::new("fanout-drop")
+                    .patch(0x4263, 1)
+                    .patch(0x42E2, 0)
+                    .patch(0x42D6, 1)
+                    .patch(0x42E8, 0)
+                    .patch(0x42D7, 5)
+                    .patch(0x42E1, 0x10)
+                    .patch(0x42EA, 0x10)
+                    .patch(0x42DC, 0x10)
+                    .patch(0x42DF, 0)
+                    .patch(0x42DE, 0)
+                    .paddle(0, 0.5),
+                Case::new("key-left")
+                    .patch(0x4263, 0)
+                    .patch(0x42E2, 0)
+                    .patch(0x42E8, 0)
+                    .patch(0x42D7, 5)
+                    .patch(0x42E1, 0x10)
+                    .patch(0x42EA, 0x10)
+                    .patch(0x42DC, 0x10)
+                    .patch(0x42DF, 0)
+                    .patch(0x42DE, 0)
+                    .key(0xC4)
+                    .key_latched(true)
+                    .paddle(0, 0.5),
+                Case::new("key-right")
+                    .patch(0x4263, 0)
+                    .patch(0x42E2, 0)
+                    .patch(0x42E8, 0)
+                    .patch(0x42D7, 5)
+                    .patch(0x42E1, 0x10)
+                    .patch(0x42EA, 0x10)
+                    .patch(0x42DC, 0x10)
+                    .patch(0x42DF, 0)
+                    .patch(0x42DE, 0)
+                    .key(0xC6)
+                    .key_latched(true)
+                    .paddle(0, 0.5),
+                Case::new("paddle-large-move")
+                    .patch(0x4263, 0)
+                    .patch(0x42E2, 0)
+                    .patch(0x42E8, 0)
+                    .patch(0x42D7, 5)
+                    .patch(0x42E1, 0x10)
+                    .patch(0x42EA, 0x10)
+                    .patch(0x42DC, 0x00)
+                    .patch(0x42DF, 0)
+                    .patch(0x42DE, 0)
+                    .paddle(0, 1.0),
+                Case::new("gun-explode")
+                    .patch(0x4263, 0)
+                    .patch(0x42E2, 0)
+                    .patch(0x42E8, 0xFF)
+                    .patch(0x42D7, 5)
+                    .patch(0x42E1, 0x10)
+                    .patch(0x42EA, 0x10)
+                    .patch(0x42DC, 0x10)
+                    .patch(0x42DF, 0)
+                    .patch(0x42DE, 0)
+                    .paddle(0, 0.5),
+                Case::new("gun-timer-expire")
+                    .patch(0x4263, 0)
+                    .patch(0x42E2, 0)
+                    .patch(0x42E8, 1)
+                    .patch(0x42D7, 5)
+                    .patch(0x42E1, 0x10)
+                    .patch(0x42EA, 0x10)
+                    .patch(0x42DC, 0x10)
+                    .patch(0x42DF, 0)
+                    .patch(0x42DE, 0)
+                    .paddle(0, 0.5),
                 Case::random("random0"),
             ],
         },

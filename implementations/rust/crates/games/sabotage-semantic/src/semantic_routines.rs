@@ -37,6 +37,8 @@ pub fn dispatch<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
         0x6c31 => draw_gun_base(c, bus),
         0x5cec => init_game(c, bus),
         0x427a => do_updates(c, bus),
+        0x40b4 => main_loop(c, bus),
+        0x40dd => late_entry(c, bus),
         _ => return false,
     }
     true
@@ -1982,7 +1984,10 @@ fn init_game<B: Bus>(c: &mut Cpu, bus: &mut B) {
 /// nested calls whose callee is still instruction-level (the JS idiom layer
 /// calls its compiled subroutines the same way).
 fn run_to<B: Bus>(c: &mut Cpu, bus: &mut B, target: u16) {
-    while c.pc != target {
+    for _ in 0..65536 {
+        if c.pc == target || c.crashed || c.pending_nmi || c.pending_irq {
+            return;
+        }
         if dispatch(c, bus) {
             continue;
         }
@@ -1990,6 +1995,15 @@ fn run_to<B: Bus>(c: &mut Cpu, bus: &mut B, target: u16) {
             c.step(bus);
         }
     }
+}
+
+/// Call a still-instruction-level subroutine the way the JS idiom layer's
+/// `jsrTo` does: push the return address, run until it is reached, and report
+/// whether the callee returned normally.
+fn jsr_to<B: Bus>(c: &mut Cpu, bus: &mut B, lo: u8, hi: u8, ret: u16) -> bool {
+    jsr_push(c, bus, lo, hi);
+    run_to(c, bus, ret);
+    c.pc == ret
 }
 
 /// `$427A-$42BA`: per-frame update fan-out plus the copy-protection hole
@@ -2125,4 +2139,412 @@ fn do_updates<B: Bus>(c: &mut Cpu, bus: &mut B) {
             return;
         }
     }
+}
+
+#[inline]
+fn ldx_abs<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
+    let _ = fetch_const(c, bus, 0xAE);
+    let v = abs_read(c, bus, base);
+    c.x = v;
+    c.nz(v);
+    edge(c);
+}
+
+#[inline]
+fn stx_abs<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
+    let _ = fetch_const(c, bus, 0x8E);
+    abs_write(c, bus, base, c.x);
+    edge(c);
+}
+
+#[inline]
+fn abs_dec<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
+    let elo = fetch_const(c, bus, (base & 0xff) as u8);
+    let ehi = fetch_const(c, bus, (base >> 8) as u8);
+    let ea = ((ehi as u16) << 8) | elo as u16;
+    let v0 = bus.read(ea);
+    bus.write(ea, v0);
+    let v = v0.wrapping_sub(1);
+    c.nz(v);
+    bus.write(ea, v);
+}
+
+#[inline]
+fn dec_abs<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
+    let _ = fetch_const(c, bus, 0xCE);
+    abs_dec(c, bus, base);
+    edge(c);
+}
+
+#[inline]
+fn inc_abs<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
+    let _ = fetch_const(c, bus, 0xEE);
+    abs_inc(c, bus, base);
+    edge(c);
+}
+
+#[inline]
+fn txa<B: Bus>(c: &mut Cpu, bus: &mut B, dummy: u8) {
+    let _ = fetch_const(c, bus, 0x8A);
+    let _ = read_const(bus, c.pc, dummy);
+    c.a = c.x;
+    c.nz(c.a);
+    edge(c);
+}
+
+#[inline]
+fn tya<B: Bus>(c: &mut Cpu, bus: &mut B, dummy: u8) {
+    let _ = fetch_const(c, bus, 0x98);
+    let _ = read_const(bus, c.pc, dummy);
+    c.a = c.y;
+    c.nz(c.a);
+    edge(c);
+}
+
+#[inline]
+fn tay<B: Bus>(c: &mut Cpu, bus: &mut B, dummy: u8) {
+    let _ = fetch_const(c, bus, 0xA8);
+    let _ = read_const(bus, c.pc, dummy);
+    c.y = c.a;
+    c.nz(c.y);
+    edge(c);
+}
+
+#[inline]
+fn asl_a<B: Bus>(c: &mut Cpu, bus: &mut B, dummy: u8) {
+    let _ = fetch_const(c, bus, 0x0A);
+    let _ = read_const(bus, c.pc, dummy);
+    let b = c.a;
+    c.c = (b >> 7) & 1 != 0;
+    c.a = b << 1;
+    c.nz(c.a);
+    edge(c);
+}
+
+#[inline]
+fn eor_imm<B: Bus>(c: &mut Cpu, bus: &mut B, v0: u8) {
+    let _ = fetch_const(c, bus, 0x49);
+    let v = fetch_const(c, bus, v0);
+    c.a ^= v;
+    c.nz(c.a);
+    edge(c);
+}
+
+#[inline]
+fn cmp_imm<B: Bus>(c: &mut Cpu, bus: &mut B, v0: u8) {
+    let _ = fetch_const(c, bus, 0xC9);
+    let v = fetch_const(c, bus, v0);
+    c.cmp(c.a, v);
+    edge(c);
+}
+
+#[inline]
+fn adc_imm<B: Bus>(c: &mut Cpu, bus: &mut B, v0: u8) {
+    let _ = fetch_const(c, bus, 0x69);
+    let v = fetch_const(c, bus, v0);
+    c.adc(v);
+    edge(c);
+}
+
+#[inline]
+fn sbc_imm<B: Bus>(c: &mut Cpu, bus: &mut B, v0: u8) {
+    let _ = fetch_const(c, bus, 0xE9);
+    let v = fetch_const(c, bus, v0);
+    c.sbc(v);
+    edge(c);
+}
+
+#[inline]
+fn sbc_abs_x<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
+    let _ = fetch_const(c, bus, 0xFD);
+    let v = abs_x_read(c, bus, base);
+    c.sbc(v);
+    edge(c);
+}
+
+/// `$40B4-$40DC`: per-frame entry dispatch. Leaves `pc` at `$40DD`, `$40F0`
+/// or `$412A`; the latter two resume through the instruction-level stream.
+fn main_loop<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    lda_abs(c, bus, 0x42D9);
+    let taken = c.z;
+    if !branch_rel(c, bus, 0xF0, 0x06, taken, 0xCE) {
+        dec_abs(c, bus, 0x42D9);
+        jmp_abs(c, bus, 0x412A);
+        return;
+    }
+
+    lda_abs(c, bus, 0x42DA);
+    let taken = c.z;
+    if branch_rel(c, bus, 0xF0, 0x2C, taken, 0xAD) {
+        return;
+    }
+
+    lda_abs(c, bus, 0x42DB);
+    let taken = !c.z;
+    if branch_rel(c, bus, 0xD0, 0x61, taken, 0xA9) {
+        return;
+    }
+
+    lda_imm(c, bus, 0x64);
+    sta_abs(c, bus, 0x42D9);
+    lda_imm(c, bus, 0x00);
+    sta_abs(c, bus, 0x42EF);
+    sta_abs(c, bus, 0x42DA);
+    ldx_abs(c, bus, 0x42E0);
+    cpx_imm(c, bus, 0x05);
+    let taken = c.z;
+    branch_rel(c, bus, 0xF0, 0x4D, taken, 0xE8);
+}
+
+/// `$40DD-$4206`: per-frame game update reached from `main_loop`.
+fn late_entry<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    let _ = fetch_const(c, bus, 0xE8);
+    let _ = read_const(bus, c.pc, 0x8E);
+    c.x = c.x.wrapping_add(1);
+    c.nz(c.x);
+    edge(c);
+    stx_abs(c, bus, 0x42E0);
+    sta_abs(c, bus, 0x42DB);
+    lda_abs_x(c, bus, 0x440D);
+    sta_abs(c, bus, 0x42ED);
+    lda_abs_x(c, bus, 0x4413);
+    sta_abs(c, bus, 0x42EE);
+
+    inc_abs(c, bus, 0x42E2);
+    let taken = !c.z;
+    if !branch_rel(c, bus, 0xD0, 0x35, taken, 0xEE) {
+        inc_abs(c, bus, 0x42E3);
+        lda_abs(c, bus, 0x42E3);
+        cmp_imm(c, bus, 0x03);
+        let taken = !c.c;
+        if !branch_rel(c, bus, 0x90, 0x2B, taken, 0xA9) {
+            lda_imm(c, bus, 0x00);
+            sta_abs(c, bus, 0x42E3);
+            lda_imm(c, bus, 0x06);
+            sta_abs(c, bus, 0x42D9);
+            inc_abs(c, bus, 0x42EF);
+            lda_abs(c, bus, 0x42EF);
+            cmp_imm(c, bus, 0x06);
+            let taken = !c.c;
+            if !branch_rel(c, bus, 0x90, 0x17, taken, 0xA9) {
+                lda_imm(c, bus, 0x01);
+                sta_abs(c, bus, 0x42EF);
+                lda_imm(c, bus, 0x64);
+                sta_abs(c, bus, 0x42D9);
+                sta_abs(c, bus, 0x42DA);
+                ldx_abs(c, bus, 0x42E0);
+                let _ = fetch_const(c, bus, 0xE8);
+                let _ = read_const(bus, c.pc, 0x8A);
+                c.x = c.x.wrapping_add(1);
+                c.nz(c.x);
+                edge(c);
+                txa(c, bus, 0x0A);
+                asl_a(c, bus, 0x0A);
+                asl_a(c, bus, 0x8D);
+                sta_abs(c, bus, 0x42DB);
+            }
+        }
+    }
+
+    lda_abs(c, bus, 0x4263);
+    let taken = c.z;
+    if !branch_rel(c, bus, 0xF0, 0x22, taken, 0x20) {
+        if !jsr_to(c, bus, 0xF8, 0x58, 0x4132) {
+            return;
+        }
+        if !jsr_to(c, bus, 0xBE, 0x4A, 0x4135) {
+            return;
+        }
+        if !jsr_to(c, bus, 0x3F, 0x42, 0x4138) {
+            return;
+        }
+        if !jsr_to(c, bus, 0x5C, 0x6C, 0x413B) {
+            return;
+        }
+        if !jsr_to(c, bus, 0xAC, 0x5E, 0x413E) {
+            return;
+        }
+        if !jsr_to(c, bus, 0xD6, 0x69, 0x4141) {
+            return;
+        }
+        dec_abs(c, bus, 0x42D6);
+        let taken = !c.z;
+        if !branch_rel(c, bus, 0xD0, 0x0B, taken, 0xA9) {
+            lda_imm(c, bus, 0x15);
+            sta_abs(c, bus, 0x42D6);
+            if !jsr_to(c, bus, 0x1C, 0x44, 0x414E) {
+                return;
+            }
+            if !jsr_to(c, bus, 0x28, 0x69, 0x4151) {
+                return;
+            }
+        }
+    }
+
+    if !jsr_to(c, bus, 0x7A, 0x42, 0x4154) {
+        return;
+    }
+    lda_abs(c, bus, 0x42E8);
+    let taken = !c.z;
+    if !branch_rel(c, bus, 0xD0, 0x03, taken, 0x20) && !jsr_to(c, bus, 0x24, 0x46, 0x415C) {
+        return;
+    }
+    if !jsr_to(c, bus, 0x3F, 0x42, 0x415F) {
+        return;
+    }
+    dec_abs(c, bus, 0x42D7);
+    let taken = !c.z;
+    if !branch_rel(c, bus, 0xD0, 0x08, taken, 0xA9) {
+        lda_imm(c, bus, 0x0A);
+        sta_abs(c, bus, 0x42D7);
+        if !jsr_to(c, bus, 0x9A, 0x61, 0x416C) {
+            return;
+        }
+    }
+
+    lda_abs(c, bus, 0xC000);
+    let taken = !c.n;
+    if !branch_rel(c, bus, 0x10, 0x30, taken, 0xA2) {
+        ldx_imm(c, bus, 0x00);
+        stx_abs(c, bus, 0xC010);
+        cmp_imm(c, bus, 0xC4);
+        let taken = !c.z;
+        let mut set_new = false;
+        let mut check_rt = false;
+        if !branch_rel(c, bus, 0xD0, 0x0D, taken, 0xAD) {
+            lda_abs(c, bus, 0x42E1);
+            adc_imm(c, bus, 0x05);
+            cmp_imm(c, bus, 0x35);
+            let taken = !c.c;
+            if branch_rel(c, bus, 0x90, 0x15, taken, 0xA9) {
+                set_new = true;
+            } else {
+                lda_imm(c, bus, 0x34);
+                let taken = c.c;
+                if branch_rel(c, bus, 0xB0, 0x11, taken, 0xC9) {
+                    set_new = true;
+                } else {
+                    check_rt = true;
+                }
+            }
+        } else {
+            check_rt = true;
+        }
+        if check_rt {
+            cmp_imm(c, bus, 0xC6);
+            let taken = !c.z;
+            if !branch_rel(c, bus, 0xD0, 0x13, taken, 0xAD) {
+                lda_abs(c, bus, 0x42E1);
+                sbc_imm(c, bus, 0x06);
+                let taken = c.n;
+                if branch_rel(c, bus, 0x30, 0x04, taken, 0xC9) {
+                    lda_imm(c, bus, 0x04);
+                    set_new = true;
+                } else {
+                    cmp_imm(c, bus, 0x04);
+                    let taken = c.c;
+                    if !branch_rel(c, bus, 0xB0, 0x02, taken, 0xA9) {
+                        lda_imm(c, bus, 0x04);
+                    }
+                    set_new = true;
+                }
+            }
+        }
+        if set_new {
+            sta_abs(c, bus, 0x42E1);
+            jmp_abs(c, bus, 0x41A1);
+        } else if !jsr_to(c, bus, 0xEA, 0x5D, 0x41A1) {
+            return;
+        }
+    }
+
+    if !jsr_to(c, bus, 0x12, 0x42, 0x41A4) {
+        return;
+    }
+    tay(c, bus, 0x38);
+    let _ = fetch_const(c, bus, 0x38);
+    let _ = read_const(bus, c.pc, 0xFD);
+    c.c = true;
+    edge(c);
+    sbc_abs_x(c, bus, 0x42DC);
+    cmp_imm(c, bus, 0xFF);
+    let taken = c.c;
+    if !branch_rel(c, bus, 0xB0, 0x10, taken, 0xC9) {
+        cmp_imm(c, bus, 0x02);
+        let taken = !c.c;
+        if !branch_rel(c, bus, 0x90, 0x0C, taken, 0x98) {
+            tya(c, bus, 0x9D);
+            sta_abs_x(c, bus, 0x42DC);
+            sta_abs(c, bus, 0x42E1);
+            lda_imm(c, bus, 0x01);
+            sta_abs(c, bus, 0x42DF);
+        }
+    }
+
+    lda_abs(c, bus, 0x42DF);
+    let taken = !c.z;
+    if !branch_rel(c, bus, 0xD0, 0x08, taken, 0xAD) {
+        lda_abs(c, bus, 0x42DE);
+        eor_imm(c, bus, 0x01);
+        sta_abs(c, bus, 0x42DE);
+    }
+
+    lda_abs(c, bus, 0x42E1);
+    let _ = fetch_const(c, bus, 0x38);
+    let _ = read_const(bus, c.pc, 0xED);
+    c.c = true;
+    edge(c);
+    let _ = fetch_const(c, bus, 0xED);
+    let v = abs_read(c, bus, 0x42EA);
+    c.sbc(v);
+    edge(c);
+    let taken = !c.n;
+    if !branch_rel(c, bus, 0x10, 0x08, taken, 0xC9) {
+        cmp_imm(c, bus, 0xFC);
+        let taken = c.c;
+        if !branch_rel(c, bus, 0xB0, 0x0A, taken, 0xA9) {
+            lda_imm(c, bus, 0xFC);
+            let taken = c.n;
+            branch_rel(c, bus, 0x30, 0x06, taken, 0xC9);
+        }
+    } else {
+        cmp_imm(c, bus, 0x05);
+        let taken = !c.c;
+        if !branch_rel(c, bus, 0x90, 0x02, taken, 0xA9) {
+            lda_imm(c, bus, 0x04);
+        }
+    }
+
+    let _ = fetch_const(c, bus, 0x18);
+    let _ = read_const(bus, c.pc, 0x6D);
+    c.c = false;
+    edge(c);
+    let _ = fetch_const(c, bus, 0x6D);
+    let v = abs_read(c, bus, 0x42EA);
+    c.adc(v);
+    edge(c);
+    sta_abs(c, bus, 0x42EA);
+
+    lda_abs(c, bus, 0x42E8);
+    let taken = !c.z;
+    if !branch_rel(c, bus, 0xD0, 0x03, taken, 0x4C) {
+        jmp_abs(c, bus, 0x40B4);
+        return;
+    }
+    cmp_imm(c, bus, 0xFF);
+    let taken = !c.z;
+    if !branch_rel(c, bus, 0xD0, 0x08, taken, 0x20) {
+        if !jsr_to(c, bus, 0x06, 0x6C, 0x41F7) {
+            return;
+        }
+        lda_imm(c, bus, 0x64);
+        sta_abs(c, bus, 0x42E8);
+    }
+    dec_abs(c, bus, 0x42E8);
+    let taken = c.z;
+    if branch_rel(c, bus, 0xF0, 0x03, taken, 0x4C) {
+        jmp_abs(c, bus, 0x400E);
+        return;
+    }
+    jmp_abs(c, bus, 0x40B4);
 }
