@@ -124,3 +124,28 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
   workshop/tools 里 bit6=左 的旧脚本(hgr_dsk_gallery.js/hgr_decode.js 等)保留作历史,勿再引用。
 - 门:`_smoke.js` PASS hash=1fcead84 未漂移;镜像/gif/gallery 全部仍被 ignore;sabotage 线未动。
 - 下一步:P4 用 `renderHiresMono/renderHires` 从 112 页裁真实精灵接进 `js/game.js`。
+
+## 8. sheet_top24「其它小图行列错位」结案(2026-12-09 晚,本会话)✔
+- 用户目测:联系表第 3 行第 3 列与 title_shared 一致,其余小图行列错位。两点都对,且互为因果:
+  **那些"错位小图"全是标题页 8KB(扇区 112–143)的位移滑窗**,不是独立精灵。窗口起点相对 112
+  偏移 k 个扇区 ⇒ 每行 40B 基址错位 256k 字节 ⇒ HGR 8 行组旋转 + 列位移 (16k mod 40),
+  肉眼看就是"行换了顺序、整列横移"(s110/s113/s116 尚可辨认,s86–s104 只剩标题字带落在画面上部)。
+- 旧联系表误导性的三个原因:① 按 q=on−e 排 top24,把代码噪声页(s263–285)排进图里;
+  ② 目录/VTOC 静态(s0–23)on 占比与标题页同级,on/边缘密度无法区分(实测 e/on 两者都 >1.3);
+  ③ 缩略图只采偶数列,砍掉一半 artifact 色对相位,加重错位观感。
+- **可分判据(实测标定)**:色度直方图(去黑/白)里 blue+dimBlue 份额 —— 标题页族≈0.70、
+  violet 族份额≤0.06(青底+橙肤);随机数据/目录/代码页四色均匀≈0.17–0.22。
+  判据 blue≥0.5 且 violet≤0.12 ⇒ 命中窗口恰为连续区间 **s86..s137**(凡与 112–143 有实质重叠者),
+  区间外零命中 ⇒ 再次钉死「标题页是全盘唯一 HGR 位图」。
+- 工具 v3(`workshop/tools/hgr_scan2.js`):联系表=族内每 3 扇区取 1 格+s112 参考格,逐格标 sNNN,
+  2x2 均值降采样;top.json 改记 {ranked, titleFamily, sheetTiles}。图像在 gitignore 的
+  `_unzip_probe/gallery_scan2/`,仅工具与本文档入库。
+
+## 9. P5a 原机 boot 明文打字机流程落地(2026-12-09 深夜)✔
+- 流程:`boot →(I)instr→(任意键)title →(stab)playing`,`N` 跳过。文本=盘明文逐字
+  (0x12514/0x12601/0x1267d..0x12865,见 game.js `BOOT_TEXT/INSTR_TEXT` 注释;"SNAKES,SPIDERS"
+  粘连为原样)。boot/instr tick 分支不消耗 RNG ⇒ 烟测对局哈希不受影响。
+- 改动:makeWorld `bootChar:0`+`input.key`;render boot/instr 打字机(黑底绿字,FONT5 新增 `,` `!`);
+  index.html keydown 把单字符键透传 `world.input.key`(大写);_smoke.js boot 态自动按 `N`(确定性)。
+- 键位口径:盘 instructions 片段只有 D/A/S/L/M;高刺 I/背刺 J 为原型推断(已注释)。
+- 验收:`_smoke.js` PASS hash=1fcead84 未漂移;boot/instr 帧 headless 出图目测通过。
