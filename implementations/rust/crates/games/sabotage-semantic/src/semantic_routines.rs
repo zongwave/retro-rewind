@@ -32,6 +32,7 @@ pub fn dispatch<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
         0x719a => output_char(c, bus),
         0x7131 => print_dec16(c, bus),
         0x7166 => print_string(c, bus),
+        0x6d8c => print_title(c, bus),
         _ => return false,
     }
     true
@@ -1381,4 +1382,244 @@ fn print_string<B: Bus>(c: &mut Cpu, bus: &mut B) {
     edge(c);
 
     do_rts(c, bus, 0x60, 0x86);
+}
+
+#[inline]
+fn lda_imm<B: Bus>(c: &mut Cpu, bus: &mut B, v0: u8) {
+    let _ = fetch_const(c, bus, 0xA9);
+    let v = fetch_const(c, bus, v0);
+    c.a = v;
+    c.nz(v);
+    edge(c);
+}
+
+#[inline]
+fn ldx_imm<B: Bus>(c: &mut Cpu, bus: &mut B, v0: u8) {
+    let _ = fetch_const(c, bus, 0xA2);
+    let v = fetch_const(c, bus, v0);
+    c.x = v;
+    c.nz(v);
+    edge(c);
+}
+
+#[inline]
+fn ldy_imm<B: Bus>(c: &mut Cpu, bus: &mut B, v0: u8) {
+    let _ = fetch_const(c, bus, 0xA0);
+    let v = fetch_const(c, bus, v0);
+    c.y = v;
+    c.nz(v);
+    edge(c);
+}
+
+#[inline]
+fn lda_abs<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
+    let _ = fetch_const(c, bus, 0xAD);
+    let v = abs_read(c, bus, base);
+    c.a = v;
+    c.nz(v);
+    edge(c);
+}
+
+#[inline]
+fn sta_zp<B: Bus>(c: &mut Cpu, bus: &mut B, addr: u8) {
+    let _ = fetch_const(c, bus, 0x85);
+    zp_write(c, bus, addr, c.a);
+    edge(c);
+}
+
+#[inline]
+fn call_print_string<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    jsr_push(c, bus, 0x66, 0x71);
+    print_string(c, bus);
+}
+
+#[inline]
+fn call_print_dec16<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    jsr_push(c, bus, 0x31, 0x71);
+    print_dec16(c, bus);
+}
+
+/// `$6D8C-$7130`: clear the 24 text rows, then print the title, score, high
+/// score and instruction page. The 24 `print_string` calls carry their string
+/// inline, so each `JSR` return address is read back as the data pointer.
+fn print_title<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    ldx_imm(c, bus, 0x2E);
+    loop {
+        let _ = fetch_const(c, bus, 0xBD);
+        let v = abs_x_read(c, bus, 0x71A3);
+        c.a = v;
+        c.nz(v);
+        edge(c);
+        sta_zp(c, bus, 0x76);
+
+        let _ = fetch_const(c, bus, 0xBD);
+        let v = abs_x_read(c, bus, 0x71A4);
+        c.a = v;
+        c.nz(v);
+        edge(c);
+        sta_zp(c, bus, 0x77);
+
+        lda_imm(c, bus, 0xA0);
+        ldy_imm(c, bus, 0x27);
+
+        loop {
+            let _ = fetch_const(c, bus, 0x91);
+            ind_y_write(c, bus, 0x76, c.a);
+            edge(c);
+
+            let _ = fetch_const(c, bus, 0x88);
+            let _ = read_const(bus, c.pc, 0x10);
+            c.y = c.y.wrapping_sub(1);
+            c.nz(c.y);
+            edge(c);
+
+            let _ = fetch_const(c, bus, 0x10);
+            let _ = fetch_const(c, bus, 0xFB);
+            let taken = !c.n;
+            if taken {
+                branch_taken(c, bus, 0xFFFB, 0xCA);
+            }
+            edge(c);
+            if !taken {
+                break;
+            }
+        }
+
+        let _ = fetch_const(c, bus, 0xCA);
+        let _ = read_const(bus, c.pc, 0xCA);
+        c.x = c.x.wrapping_sub(1);
+        c.nz(c.x);
+        edge(c);
+
+        let _ = fetch_const(c, bus, 0xCA);
+        let _ = read_const(bus, c.pc, 0x10);
+        c.x = c.x.wrapping_sub(1);
+        c.nz(c.x);
+        edge(c);
+
+        let _ = fetch_const(c, bus, 0x10);
+        let _ = fetch_const(c, bus, 0xE9);
+        let taken = !c.n;
+        if taken {
+            branch_taken(c, bus, 0xFFE9, 0xA2);
+        }
+        edge(c);
+        if !taken {
+            break;
+        }
+    }
+
+    ldx_imm(c, bus, 0x06);
+    ldy_imm(c, bus, 0x00);
+    call_print_string(c, bus);
+
+    ldx_imm(c, bus, 0x06);
+    ldy_imm(c, bus, 0x01);
+    call_print_string(c, bus);
+
+    ldx_imm(c, bus, 0x05);
+    ldy_imm(c, bus, 0x03);
+    call_print_string(c, bus);
+
+    lda_abs(c, bus, 0x42EC);
+    sta_zp(c, bus, 0x7D);
+    lda_abs(c, bus, 0x42EB);
+    sta_zp(c, bus, 0x7C);
+    call_print_dec16(c, bus);
+
+    ldx_imm(c, bus, 0x15);
+    ldy_imm(c, bus, 0x03);
+    call_print_string(c, bus);
+
+    lda_abs(c, bus, 0x42E7);
+    sta_zp(c, bus, 0x7D);
+    lda_abs(c, bus, 0x42E6);
+    sta_zp(c, bus, 0x7C);
+    call_print_dec16(c, bus);
+
+    ldx_imm(c, bus, 0x00);
+    ldy_imm(c, bus, 0x05);
+    call_print_string(c, bus);
+
+    ldx_imm(c, bus, 0x00);
+    ldy_imm(c, bus, 0x06);
+    call_print_string(c, bus);
+
+    ldx_imm(c, bus, 0x00);
+    ldy_imm(c, bus, 0x07);
+    call_print_string(c, bus);
+
+    ldx_imm(c, bus, 0x00);
+    ldy_imm(c, bus, 0x08);
+    call_print_string(c, bus);
+
+    ldx_imm(c, bus, 0x00);
+    ldy_imm(c, bus, 0x09);
+    call_print_string(c, bus);
+
+    ldx_imm(c, bus, 0x00);
+    ldy_imm(c, bus, 0x0A);
+    call_print_string(c, bus);
+
+    ldx_imm(c, bus, 0x00);
+    ldy_imm(c, bus, 0x0B);
+    call_print_string(c, bus);
+
+    ldx_imm(c, bus, 0x00);
+    ldy_imm(c, bus, 0x0C);
+    call_print_string(c, bus);
+
+    ldx_imm(c, bus, 0x00);
+    ldy_imm(c, bus, 0x0D);
+    call_print_string(c, bus);
+
+    lda_imm(c, bus, 0x2C);
+    jsr_push(c, bus, 0x9A, 0x71);
+    output_char(c, bus);
+
+    ldx_imm(c, bus, 0x09);
+    ldy_imm(c, bus, 0x0D);
+    call_print_string(c, bus);
+
+    ldx_imm(c, bus, 0x00);
+    ldy_imm(c, bus, 0x0E);
+    call_print_string(c, bus);
+
+    ldx_imm(c, bus, 0x00);
+    ldy_imm(c, bus, 0x0F);
+    call_print_string(c, bus);
+
+    ldx_imm(c, bus, 0x00);
+    ldy_imm(c, bus, 0x10);
+    call_print_string(c, bus);
+
+    ldx_imm(c, bus, 0x0C);
+    ldy_imm(c, bus, 0x11);
+    call_print_string(c, bus);
+
+    ldx_imm(c, bus, 0x0C);
+    ldy_imm(c, bus, 0x12);
+    call_print_string(c, bus);
+
+    ldx_imm(c, bus, 0x0C);
+    ldy_imm(c, bus, 0x13);
+    call_print_string(c, bus);
+
+    ldx_imm(c, bus, 0x0C);
+    ldy_imm(c, bus, 0x14);
+    call_print_string(c, bus);
+
+    ldx_imm(c, bus, 0x0C);
+    ldy_imm(c, bus, 0x15);
+    call_print_string(c, bus);
+
+    ldx_imm(c, bus, 0x0C);
+    ldy_imm(c, bus, 0x16);
+    call_print_string(c, bus);
+
+    ldx_imm(c, bus, 0x02);
+    ldy_imm(c, bus, 0x17);
+    call_print_string(c, bus);
+
+    do_rts(c, bus, 0x60, 0xA2);
 }

@@ -634,6 +634,23 @@ fn routines() -> Vec<Routine> {
             ],
         },
         Routine {
+            name: "print_title",
+            entry: 0x6D8C,
+            cases: vec![
+                Case::new("zero-score")
+                    .patch(0x42EB, 0x00)
+                    .patch(0x42EC, 0x00)
+                    .patch(0x42E6, 0x00)
+                    .patch(0x42E7, 0x00),
+                Case::new("bcd-score")
+                    .patch(0x42EB, 0x42)
+                    .patch(0x42EC, 0x13)
+                    .patch(0x42E6, 0x99)
+                    .patch(0x42E7, 0x99),
+                Case::random("random0"),
+            ],
+        },
+        Routine {
             name: "print_string",
             entry: 0x7166,
             cases: vec![
