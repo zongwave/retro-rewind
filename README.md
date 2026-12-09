@@ -109,14 +109,14 @@ GAMES_PORT=8081 ./tools/serve.sh start  # 换端口
 当前布局（迁移中，目标态见 docs/ARCHITECTURE.md / ADR-005）：
 
 ```text
-doubledragon_js/    # 双截龙 II JS 复刻（workshop/ = 验证车间）
-sabotage_js/        # Apple II Sabotage JS 复刻（workshop/ = 验证车间）
-swashbuckler_js/    # Apple II Swashbuckler（占位+取证报告）
-rust/               # Sabotage Rust 核心（apple2-core / 零 ROM 语义 / native / wasm）
-platform/shared/    # 跨游戏共享的机器层（当前：单一真源 mos6502.js）
-specs/              # 跨语言数据契约（tape/golden/snapshot/evidence）
-games/ machines/ implementations/   # 三维正交目标边界（P1 已立，代码暂不迁）
-tools/  docs/  logs/  archive/
+games/ machines/                 # 领域证据边界 / 硬件规格边界（目标态，代码渐进归位）
+implementations/js/games/        # 双截龙 II / Sabotage / Swashbuckler（各含 workshop=验证车间）
+implementations/js/machines/     # 跨游戏共享机器层（单一真源 mos6502.js）
+implementations/rust/            # （P3 迁入点）当前仓根 rust/ cargo workspace
+rust/                            # Sabotage Rust 核心（P3 前暂在原地）
+specs/                           # 跨语言数据契约（tape/golden/snapshot/evidence）
+docs/                            # METHOD / ARCHITECTURE / ADR / 游戏研究笔记
+tools/  logs/  archive/
 ```
 
 每个游戏的证据链（带、注入、反汇编台账）留在各自目录里，互不牵连；

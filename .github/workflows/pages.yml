@@ -48,19 +48,19 @@ jobs:
       - name: Assemble static site
         run: |
           set -euo pipefail
-          mkdir -p _site/doubledragon_js _site/sabotage_js/workshop/web _site/swashbuckler_js _site/docs
+          mkdir -p _site/implementations/js/games/doubledragon_js _site/implementations/js/games/sabotage_js/workshop/web _site/implementations/js/games/swashbuckler_js _site/docs
           cp index.html _site/
-          cp doubledragon_js/index.html doubledragon_js/legacy.html doubledragon_js/dd2-bundle.js _site/doubledragon_js/
-          cp -r doubledragon_js/js _site/doubledragon_js/
-          cp -r doubledragon_js/docs _site/doubledragon_js/
-          cp sabotage_js/index.html sabotage_js/README.md _site/sabotage_js/
-          cp sabotage_js/workshop/web/bundle.js _site/sabotage_js/workshop/web/
-          cp -r sabotage_js/docs _site/sabotage_js/
-          cp swashbuckler_js/README.md _site/swashbuckler_js/
-          cp -r swashbuckler_js/docs _site/swashbuckler_js/
+          cp implementations/js/games/doubledragon_js/index.html implementations/js/games/doubledragon_js/legacy.html implementations/js/games/doubledragon_js/dd2-bundle.js _site/implementations/js/games/doubledragon_js/
+          cp -r implementations/js/games/doubledragon_js/js _site/implementations/js/games/doubledragon_js/
+          cp -r implementations/js/games/doubledragon_js/docs _site/implementations/js/games/doubledragon_js/
+          cp implementations/js/games/sabotage_js/index.html implementations/js/games/sabotage_js/README.md _site/implementations/js/games/sabotage_js/
+          cp implementations/js/games/sabotage_js/workshop/web/bundle.js _site/implementations/js/games/sabotage_js/workshop/web/
+          cp -r implementations/js/games/sabotage_js/docs _site/implementations/js/games/sabotage_js/
+          cp implementations/js/games/swashbuckler_js/README.md _site/implementations/js/games/swashbuckler_js/
+          cp -r implementations/js/games/swashbuckler_js/docs _site/implementations/js/games/swashbuckler_js/
           cp -r docs/games _site/docs/
           # 防再犯：页面引用的每个本地脚本必须真实存在于 _site（曾因漏拷 js/apu_audio.js 线上整站无声）
-          for page in doubledragon_js/index.html doubledragon_js/legacy.html sabotage_js/index.html; do
+          for page in implementations/js/games/doubledragon_js/index.html implementations/js/games/doubledragon_js/legacy.html implementations/js/games/sabotage_js/index.html; do
             base=$(dirname "$page")
             refs=$(grep -oE '(src|href)="[^"]+\.js"' "_site/$page" | cut -d'"' -f2 || true)
             for f in $refs; do
@@ -71,9 +71,9 @@ jobs:
           done
           # 音频层内联进页面：消除独立子请求，抗中间设备对脚本 URL 的伪造 404
                     python3 - <<'PYINL'
-          p='_site/doubledragon_js/index.html'
+          p='_site/implementations/js/games/doubledragon_js/index.html'
           s=open(p,encoding='utf-8').read()
-          code=open('doubledragon_js/js/apu_audio.js',encoding='utf-8').read()
+          code=open('implementations/js/games/doubledragon_js/js/apu_audio.js',encoding='utf-8').read()
           marker='/* 国内(联通等)网络对 github.io 常被中间设备伪造 404'
           assert marker in s, 'loader marker missing in index.html'
           assert '</script>' in s

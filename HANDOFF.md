@@ -2643,3 +2643,18 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   sabotage_js/HANDOFF.md、platform/shared/README.md；历史文档引用不改写）。
 - 执行代码/CI 路径零改动（pages.yml/rust.yml 的 doubledragon_js、rust 等
   路径在 P2/P3 随搬迁改）。dd 门链复跑读数不变为准绳。
+## 2026-12-09 P2：JS 实现搬迁批（ADR-005 阶段2，纯路径批）
+- git mv：三游戏目录 → implementations/js/games/（目录未改名、内部结构与证据链未动）；
+  platform/shared → implementations/js/machines/shared（platform/ 目录消失）。
+- 两游戏 workshop 内 mos6502.js 符号链接重建（旧 target 深度失效即断链，实测重建后
+  readlink -f 合单一真源）。
+- 路径字面量修正（零逻辑改动）：index.html 驿站三卡链接；pages.yml 站点组装全部
+  cp/校验路径；_smoke/_bundle_smoke URL；sabotage gen_disassembly 提示行；
+  machine.js 注释（bundle 已重建同步）。
+- 仓外工具引用（src/_tools 未随迁）改绝对路径：machine_xcheck/apu_xcheck/apu_fuzz
+  的 jsnes、tr_gen 的 dd2-1to1/asm——该机 .. 解析反常（realpath 与层数不符，疑环境层），
+  相对穿越不可靠，与 _smoke.js 既有绝对路径惯例一致。
+- 验证：dd 门链全绿（index 19/919、span_audit 932 基线、cyc 74451263、klaus6502
+  PASS 96241367）；machine_xcheck 复跑（见本批 commit 注）；sabotage a2_xcheck
+  60 帧 0 mismatch、build_web/check_idiom_coverage 绿；本地 8080 驿站+新路径页面/
+  bundle/audio 全 200。rust/ 与 CI rust 段未动（P3 处理）。
