@@ -161,6 +161,11 @@ impl Case {
         self
     }
 
+    fn with_y(mut self, v: u8) -> Self {
+        self.y = Some(v);
+        self
+    }
+
     fn patch(mut self, addr: u16, val: u8) -> Self {
         self.patches.push((addr, val));
         self
@@ -557,6 +562,103 @@ fn routines() -> Vec<Routine> {
                 Case::random("random0"),
                 Case::random("random1"),
                 Case::random("random2"),
+            ],
+        },
+        Routine {
+            name: "set_text_ptr",
+            entry: 0x718A,
+            cases: vec![
+                Case::new("row0").with_x(0).with_y(0),
+                Case::new("row1").with_x(5).with_y(1),
+                Case::new("row23").with_x(39).with_y(23),
+                Case::random("random0"),
+            ],
+        },
+        Routine {
+            name: "output_char",
+            entry: 0x719A,
+            cases: vec![
+                Case::new("char-a")
+                    .with_a(0x41)
+                    .patch(0x76, 0x00)
+                    .patch(0x77, 0x04)
+                    .patch(0x78, 0x00),
+                Case::new("char-col5")
+                    .with_a(0x42)
+                    .patch(0x76, 0x00)
+                    .patch(0x77, 0x04)
+                    .patch(0x78, 0x05),
+                Case::new("char-high")
+                    .with_a(0xFF)
+                    .patch(0x76, 0x00)
+                    .patch(0x77, 0x04)
+                    .patch(0x78, 0x27),
+                Case::random("random0")
+                    .patch(0x76, 0x00)
+                    .patch(0x77, 0x04)
+                    .patch(0x78, 0x00),
+            ],
+        },
+        Routine {
+            name: "print_dec16",
+            entry: 0x7131,
+            cases: vec![
+                Case::new("zero")
+                    .patch(0x7C, 0x00)
+                    .patch(0x7D, 0x00)
+                    .patch(0x76, 0x00)
+                    .patch(0x77, 0x04)
+                    .patch(0x78, 0x00),
+                Case::new("one")
+                    .patch(0x7C, 0x01)
+                    .patch(0x7D, 0x00)
+                    .patch(0x76, 0x00)
+                    .patch(0x77, 0x04)
+                    .patch(0x78, 0x00),
+                Case::new("ninety-nine")
+                    .patch(0x7C, 0x99)
+                    .patch(0x7D, 0x00)
+                    .patch(0x76, 0x00)
+                    .patch(0x77, 0x04)
+                    .patch(0x78, 0x00),
+                Case::new("max-bcd")
+                    .patch(0x7C, 0x99)
+                    .patch(0x7D, 0x99)
+                    .patch(0x76, 0x00)
+                    .patch(0x77, 0x04)
+                    .patch(0x78, 0x00),
+                Case::random("random0")
+                    .patch(0x76, 0x00)
+                    .patch(0x77, 0x04)
+                    .patch(0x78, 0x00),
+            ],
+        },
+        Routine {
+            name: "print_string",
+            entry: 0x7166,
+            cases: vec![
+                Case::new("empty").with_x(0).with_y(0).patch(0x0300, 0x00),
+                Case::new("one-char")
+                    .with_x(0)
+                    .with_y(0)
+                    .patch(0x0300, 0xC1)
+                    .patch(0x0301, 0x00),
+                Case::new("two-chars")
+                    .with_x(0)
+                    .with_y(0)
+                    .patch(0x0300, 0xC1)
+                    .patch(0x0301, 0xC2)
+                    .patch(0x0302, 0x00),
+                Case::new("col-offset")
+                    .with_x(5)
+                    .with_y(3)
+                    .patch(0x0300, 0xC8)
+                    .patch(0x0301, 0x00),
+                Case::random("random0")
+                    .with_x(0)
+                    .with_y(0)
+                    .patch(0x0300, 0xC1)
+                    .patch(0x0301, 0x00),
             ],
         },
     ]

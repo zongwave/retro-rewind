@@ -28,6 +28,10 @@ pub fn dispatch<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
         0x5be6 => reduce_score(c, bus),
         0x5c12 => do_draw_score(c, bus),
         0x4624 => redraw_gun(c, bus),
+        0x718a => set_text_ptr(c, bus),
+        0x719a => output_char(c, bus),
+        0x7131 => print_dec16(c, bus),
+        0x7166 => print_string(c, bus),
         _ => return false,
     }
     true
@@ -1032,4 +1036,349 @@ fn reduce_score<B: Bus>(c: &mut Cpu, bus: &mut B) {
     do_draw_score(c, bus);
 
     do_rts(c, bus, 0x60, 0xAD);
+}
+
+/// `$718A-$7199`: latch the column in `$78`, then load the text-row pointer
+/// from `text_line_addrs[row*2]` into `$76/$77`.
+fn set_text_ptr<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    let _ = fetch_const(c, bus, 0x86);
+    let ea = fetch_const(c, bus, 0x78) as u16;
+    bus.write(ea, c.x);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x98);
+    let _ = read_const(bus, c.pc, 0x0A);
+    c.a = c.y;
+    c.nz(c.a);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x0A);
+    let _ = read_const(bus, c.pc, 0xA8);
+    c.a = c.asl(c.a);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xA8);
+    let _ = read_const(bus, c.pc, 0xB9);
+    c.y = c.a;
+    c.nz(c.y);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xB9);
+    let v = abs_y_read(c, bus, 0x71A3);
+    c.a = v;
+    c.nz(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x85);
+    let ea = fetch_const(c, bus, 0x76) as u16;
+    bus.write(ea, c.a);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xB9);
+    let v = abs_y_read(c, bus, 0x71A4);
+    c.a = v;
+    c.nz(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x85);
+    let ea = fetch_const(c, bus, 0x77) as u16;
+    bus.write(ea, c.a);
+    edge(c);
+
+    do_rts(c, bus, 0x60, 0xA4);
+}
+
+/// `$719A-$71A2`: write `A|$80` to `($76),Y`, then advance the column.
+fn output_char<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    let _ = fetch_const(c, bus, 0xA4);
+    let ea = fetch_const(c, bus, 0x78) as u16;
+    let v = bus.read(ea);
+    c.y = v;
+    c.nz(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x09);
+    let v = fetch_const(c, bus, 0x80);
+    c.a |= v;
+    c.nz(c.a);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x91);
+    ind_y_write(c, bus, 0x76, c.a);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xE6);
+    zp_inc(c, bus, 0x78);
+    edge(c);
+
+    do_rts(c, bus, 0x60, 0x00);
+}
+
+/// `$7160-$7165`: `CLC / ADC #$30 / JMP output_char`, inlined so the caller
+/// keeps control after `output_char`'s RTS.
+fn print_dec16_char<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    let _ = fetch_const(c, bus, 0x18);
+    let _ = read_const(bus, c.pc, 0x69);
+    c.c = false;
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x69);
+    let v = fetch_const(c, bus, 0x30);
+    c.adc(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x4C);
+    let _ = fetch_const(c, bus, 0x9A);
+    let _ = fetch_const(c, bus, 0x71);
+    c.pc = 0x719A;
+    edge(c);
+
+    output_char(c, bus);
+}
+
+/// `$7155-$7165`: suppress leading zeroes, then print one BCD digit.
+fn print_dec16_maybe<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    let _ = fetch_const(c, bus, 0xA6);
+    let ea = fetch_const(c, bus, 0x7E) as u16;
+    let v = bus.read(ea);
+    c.x = v;
+    c.nz(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xD0);
+    let _ = fetch_const(c, bus, 0x07);
+    let to_char = !c.z;
+    if to_char {
+        branch_taken(c, bus, 0x0007, 0x85);
+    }
+    edge(c);
+    if to_char {
+        print_dec16_char(c, bus);
+        return;
+    }
+
+    let _ = fetch_const(c, bus, 0x85);
+    let ea = fetch_const(c, bus, 0x7E) as u16;
+    bus.write(ea, c.a);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xC9);
+    let v = fetch_const(c, bus, 0x00);
+    c.cmp(c.a, v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xD0);
+    let _ = fetch_const(c, bus, 0x01);
+    let to_char = !c.z;
+    if to_char {
+        branch_taken(c, bus, 0x0001, 0x60);
+    }
+    edge(c);
+    if to_char {
+        print_dec16_char(c, bus);
+        return;
+    }
+
+    do_rts(c, bus, 0x60, 0x18);
+}
+
+/// `$7131-$7165`: print `$7C/$7D` as four BCD digits, suppressing leading
+/// zeroes except for the final digit.
+fn print_dec16<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    let _ = fetch_const(c, bus, 0xA2);
+    let v = fetch_const(c, bus, 0x00);
+    c.x = v;
+    c.nz(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x86);
+    let ea = fetch_const(c, bus, 0x7E) as u16;
+    bus.write(ea, c.x);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xA5);
+    let ea = fetch_const(c, bus, 0x7D) as u16;
+    let v = bus.read(ea);
+    c.a = v;
+    c.nz(v);
+    edge(c);
+
+    for dummy in [0x4A, 0x4A, 0x4A, 0x20] {
+        let _ = fetch_const(c, bus, 0x4A);
+        let _ = read_const(bus, c.pc, dummy);
+        c.a = c.lsr(c.a);
+        edge(c);
+    }
+
+    jsr_push(c, bus, 0x55, 0x71);
+    print_dec16_maybe(c, bus);
+
+    let _ = fetch_const(c, bus, 0xA5);
+    let ea = fetch_const(c, bus, 0x7D) as u16;
+    let v = bus.read(ea);
+    c.a = v;
+    c.nz(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x29);
+    let v = fetch_const(c, bus, 0x0F);
+    c.a &= v;
+    c.nz(c.a);
+    edge(c);
+
+    jsr_push(c, bus, 0x55, 0x71);
+    print_dec16_maybe(c, bus);
+
+    let _ = fetch_const(c, bus, 0xA5);
+    let ea = fetch_const(c, bus, 0x7C) as u16;
+    let v = bus.read(ea);
+    c.a = v;
+    c.nz(v);
+    edge(c);
+
+    for dummy in [0x4A, 0x4A, 0x4A, 0x20] {
+        let _ = fetch_const(c, bus, 0x4A);
+        let _ = read_const(bus, c.pc, dummy);
+        c.a = c.lsr(c.a);
+        edge(c);
+    }
+
+    jsr_push(c, bus, 0x55, 0x71);
+    print_dec16_maybe(c, bus);
+
+    let _ = fetch_const(c, bus, 0xA5);
+    let ea = fetch_const(c, bus, 0x7C) as u16;
+    let v = bus.read(ea);
+    c.a = v;
+    c.nz(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x29);
+    let v = fetch_const(c, bus, 0x0F);
+    c.a &= v;
+    c.nz(c.a);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x4C);
+    let _ = fetch_const(c, bus, 0x60);
+    let _ = fetch_const(c, bus, 0x71);
+    c.pc = 0x7160;
+    edge(c);
+
+    print_dec16_char(c, bus);
+}
+
+/// `$7166-$7189`: print the high-bit-terminated string that follows the JSR
+/// in the caller's instruction stream. The two PLAs read the caller's return
+/// address as data, then the loop starts one byte later.
+fn print_string<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    jsr_push(c, bus, 0x8A, 0x71);
+    set_text_ptr(c, bus);
+
+    let _ = fetch_const(c, bus, 0x68);
+    let _ = read_const(bus, c.pc, 0x85);
+    let _ = bus.read(0x100 | c.sp as u16);
+    c.a = c.pull(bus);
+    c.nz(c.a);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x85);
+    let ea = fetch_const(c, bus, 0x7A) as u16;
+    bus.write(ea, c.a);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x68);
+    let _ = read_const(bus, c.pc, 0x85);
+    let _ = bus.read(0x100 | c.sp as u16);
+    c.a = c.pull(bus);
+    c.nz(c.a);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x85);
+    let ea = fetch_const(c, bus, 0x7B) as u16;
+    bus.write(ea, c.a);
+    edge(c);
+
+    loop {
+        let _ = fetch_const(c, bus, 0xE6);
+        zp_inc(c, bus, 0x7A);
+        edge(c);
+
+        let _ = fetch_const(c, bus, 0xD0);
+        let _ = fetch_const(c, bus, 0x02);
+        let no_carry = !c.z;
+        if no_carry {
+            branch_taken(c, bus, 0x0002, 0xE6);
+        }
+        edge(c);
+        if !no_carry {
+            let _ = fetch_const(c, bus, 0xE6);
+            zp_inc(c, bus, 0x7B);
+            edge(c);
+        }
+
+        let _ = fetch_const(c, bus, 0xA0);
+        let v = fetch_const(c, bus, 0x00);
+        c.y = v;
+        c.nz(v);
+        edge(c);
+
+        let _ = fetch_const(c, bus, 0xB1);
+        let v = ind_y_read(c, bus, 0x7A);
+        c.a = v;
+        c.nz(v);
+        edge(c);
+
+        let _ = fetch_const(c, bus, 0xF0);
+        let _ = fetch_const(c, bus, 0x08);
+        let bail = c.z;
+        if bail {
+            branch_taken(c, bus, 0x0008, 0x09);
+        }
+        edge(c);
+        if bail {
+            break;
+        }
+
+        let _ = fetch_const(c, bus, 0x09);
+        let v = fetch_const(c, bus, 0x80);
+        c.a |= v;
+        c.nz(c.a);
+        edge(c);
+
+        jsr_push(c, bus, 0x9A, 0x71);
+        output_char(c, bus);
+
+        let _ = fetch_const(c, bus, 0x4C);
+        let _ = fetch_const(c, bus, 0x6F);
+        let _ = fetch_const(c, bus, 0x71);
+        c.pc = 0x716F;
+        edge(c);
+    }
+
+    let _ = fetch_const(c, bus, 0xA5);
+    let ea = fetch_const(c, bus, 0x7B) as u16;
+    let v = bus.read(ea);
+    c.a = v;
+    c.nz(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x48);
+    let _ = read_const(bus, c.pc, 0xA5);
+    c.push(bus, c.a);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0xA5);
+    let ea = fetch_const(c, bus, 0x7A) as u16;
+    let v = bus.read(ea);
+    c.a = v;
+    c.nz(v);
+    edge(c);
+
+    let _ = fetch_const(c, bus, 0x48);
+    let _ = read_const(bus, c.pc, 0x60);
+    c.push(bus, c.a);
+    edge(c);
+
+    do_rts(c, bus, 0x60, 0x86);
 }
