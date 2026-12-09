@@ -101,7 +101,7 @@ cargo run --release -p sabotage-native -- \
 ```
 
 ROM 是用户自备的 14,080 字节合并镜像（`file[0x000..0x300] → $1D00`，
-`file[0x300..] → $2000`）。仓库**不包含、不再分发**任何原始游戏镜像；`rust/.gitignore`
+`file[0x300..] → $2000`）。仓库**不包含、不再分发**任何原始游戏镜像；`implementations/rust/.gitignore`
 已屏蔽常见 Apple II 介质后缀。
 
 操作：
