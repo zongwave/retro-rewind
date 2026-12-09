@@ -41,6 +41,9 @@ pub fn dispatch<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
         0x40dd => late_entry(c, bus),
         0x5dea => fire_shell(c, bus),
         0x5eac => update_shells(c, bus),
+        0x5fcf => test_bomb_shot(c, bus),
+        0x6018 => test_para_shot(c, bus),
+        0x688a => test_flier_shot(c, bus),
         _ => return false,
     }
     true
@@ -2838,6 +2841,83 @@ fn eor_ind_y<B: Bus>(c: &mut Cpu, bus: &mut B, zp: u8) {
     edge(c);
 }
 
+#[inline]
+fn ora_abs_x<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
+    let _ = fetch_const(c, bus, 0x1D);
+    let v = abs_x_read(c, bus, base);
+    c.a |= v;
+    c.nz(c.a);
+    edge(c);
+}
+
+#[inline]
+fn and_zp<B: Bus>(c: &mut Cpu, bus: &mut B, addr: u8) {
+    let _ = fetch_const(c, bus, 0x25);
+    let v = zp_read(c, bus, addr);
+    c.a &= v;
+    c.nz(c.a);
+    edge(c);
+}
+
+#[inline]
+fn cmp_zp<B: Bus>(c: &mut Cpu, bus: &mut B, addr: u8) {
+    let _ = fetch_const(c, bus, 0xC5);
+    let v = zp_read(c, bus, addr);
+    c.cmp(c.a, v);
+    edge(c);
+}
+
+#[inline]
+fn adc_abs_y<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
+    let _ = fetch_const(c, bus, 0x79);
+    let v = abs_y_read(c, bus, base);
+    c.adc(v);
+    edge(c);
+}
+
+#[inline]
+fn and_abs<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
+    let _ = fetch_const(c, bus, 0x2D);
+    let v = abs_read(c, bus, base);
+    c.a &= v;
+    c.nz(c.a);
+    edge(c);
+}
+
+#[inline]
+fn and_abs_y<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
+    let _ = fetch_const(c, bus, 0x39);
+    let v = abs_y_read(c, bus, base);
+    c.a &= v;
+    c.nz(c.a);
+    edge(c);
+}
+
+#[inline]
+fn sty_abs<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
+    let _ = fetch_const(c, bus, 0x8C);
+    abs_write(c, bus, base, c.y);
+    edge(c);
+}
+
+#[inline]
+fn lda_ind_y<B: Bus>(c: &mut Cpu, bus: &mut B, zp: u8) {
+    let _ = fetch_const(c, bus, 0xB1);
+    let v = ind_y_read(c, bus, zp);
+    c.a = v;
+    c.nz(v);
+    edge(c);
+}
+
+/// `PHA`: dummy fetch of the next opcode, then push A.
+#[inline]
+fn pha<B: Bus>(c: &mut Cpu, bus: &mut B, dummy: u8) {
+    let _ = fetch_const(c, bus, 0x48);
+    let _ = read_const(bus, c.pc, dummy);
+    c.push(bus, c.a);
+    edge(c);
+}
+
 /// `$5EAC-$5FCE`: move active shells, erase/redraw their pixel, and run the
 /// para/bomb/flier collision tests. Inactive slots burn the original delay
 /// loops so cycle counts stay identical.
@@ -3039,4 +3119,312 @@ fn update_shells<B: Bus>(c: &mut Cpu, bus: &mut B) {
         jmp_abs(c, bus, 0x5EAE);
     }
     do_rts(c, bus, 0x60, 0xA2);
+}
+
+/// `$5FCF-$6018`: scan the two falling bombs, project the shell into the bomb
+/// bitmap, test the sprite mask, and on a clash clear the bomb and tail-call
+/// `bomb_shot_fx`.
+fn test_bomb_shot<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    ldx_imm(c, bus, 0x00);
+    loop {
+        lda_abs_x(c, bus, 0x6B49);
+        ora_abs_x(c, bus, 0x6B51);
+        let skip = c.z;
+        if !branch_rel(c, bus, 0xF0, 0x2F, skip, 0xA5) {
+            lda_zp(c, bus, 0x7F);
+            sec(c, bus, 0xFD);
+            sbc_abs_x(c, bus, 0x6B4F);
+            cmp_imm(c, bus, 0x04);
+            let skip = c.c;
+            if !branch_rel(c, bus, 0xB0, 0x25, skip, 0x0A) {
+                asl_a(c, bus, 0x85);
+                sta_zp(c, bus, 0x74);
+                ldy_zp(c, bus, 0x7D);
+                lda_abs_y(c, bus, 0x4FF6);
+                sta_zp(c, bus, 0x87);
+                lda_abs_y(c, bus, 0x4EDE);
+                sec(c, bus, 0xFD);
+                sbc_abs_x(c, bus, 0x6B4D);
+                cmp_imm(c, bus, 0x02);
+                let skip = c.c;
+                if !branch_rel(c, bus, 0xB0, 0x10, skip, 0x65) {
+                    adc_zp(c, bus, 0x74);
+                    ldy_abs_x(c, bus, 0x6B4B);
+                    adc_abs_y(c, bus, 0x6BC7);
+                    tay(c, bus, 0xB9);
+                    lda_abs_y(c, bus, 0x6BCE);
+                    and_zp(c, bus, 0x87);
+                    let clash = !c.z;
+                    if branch_rel(c, bus, 0xD0, 0x06, clash, 0xE8) {
+                        lda_imm(c, bus, 0x00);
+                        sta_abs_x(c, bus, 0x6B51);
+                        jsr_push(c, bus, 0x1D, 0x6B);
+                        return;
+                    }
+                }
+            }
+        }
+        // @Next
+        inx(c, bus, 0xE0);
+        cpx_imm(c, bus, 0x02);
+        let back = !c.c;
+        if branch_rel(c, bus, 0x90, 0xC4, back, 0x60) {
+            continue;
+        }
+        break;
+    }
+    do_rts(c, bus, 0x60, 0xA9);
+}
+
+/// `$6018-$60AD`: scan the five para records for one in the shell's column and
+/// row window, test the para body mask, then spawn shrapnel and update the
+/// para/score state.
+fn test_para_shot<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    ldx_zp(c, bus, 0x7D);
+    lda_abs_x(c, bus, 0x4EDE);
+    sta_zp(c, bus, 0x81);
+    ldx_imm(c, bus, 0x00);
+    loop {
+        // @Loop_6021
+        'scan: {
+            lda_abs_x(c, bus, 0x436E);
+            let skip = c.z;
+            if branch_rel(c, bus, 0xF0, 0x29, skip, 0xBD) {
+                break 'scan;
+            }
+            lda_abs_x(c, bus, 0x436F);
+            cmp_zp(c, bus, 0x81);
+            let skip = !c.z;
+            if branch_rel(c, bus, 0xD0, 0x22, skip, 0xA5) {
+                break 'scan;
+            }
+            lda_zp(c, bus, 0x7F);
+            sec(c, bus, 0xFD);
+            sbc_abs_x(c, bus, 0x4371);
+            let skip = c.n;
+            if branch_rel(c, bus, 0x30, 0x1A, skip, 0xC9) {
+                break 'scan;
+            }
+            cmp_imm(c, bus, 0x0A);
+            let skip = c.c;
+            if branch_rel(c, bus, 0xB0, 0x16, skip, 0xA8) {
+                break 'scan;
+            }
+            tay(c, bus, 0xBD);
+            lda_abs_x(c, bus, 0x436E);
+            let with_chute = !c.n;
+            if !branch_rel(c, bus, 0x10, 0x04, with_chute, 0xC0) {
+                cpy_imm(c, bus, 0x04);
+                let skip = !c.c;
+                if branch_rel(c, bus, 0x90, 0x0C, skip, 0x84) {
+                    break 'scan;
+                }
+            }
+            // @WithChute_6043
+            sty_zp(c, bus, 0x83);
+            lda_abs_y(c, bus, 0x60AE);
+            ldy_zp(c, bus, 0x7D);
+            and_abs_y(c, bus, 0x4FF6);
+            let clash = !c.z;
+            if !branch_rel(c, bus, 0xD0, 0x0A, clash, 0x8A) {
+                break 'scan;
+            }
+            // @Clash_6059
+            stx_zp(c, bus, 0x82);
+            lda_imm(c, bus, 0x00);
+            ldy_zp(c, bus, 0x83);
+            cpy_imm(c, bus, 0x04);
+            let hit_body = c.c;
+            if !branch_rel(c, bus, 0xB0, 0x02, hit_body, 0xA9) {
+                lda_imm(c, bus, 0x01);
+            }
+            // @HitBody_6065
+            pha(c, bus, 0xC9);
+            cmp_imm(c, bus, 0x00);
+            let body1 = c.z;
+            if branch_rel(c, bus, 0xF0, 0x04, body1, 0xA9) {
+                lda_imm(c, bus, 0x04);
+            } else {
+                lda_imm(c, bus, 0x03);
+                let _ = branch_rel(c, bus, 0xD0, 0x02, true, 0xA9);
+            }
+            // @SetSound_6070
+            sta_abs(c, bus, 0x6CD5);
+            lda_imm(c, bus, 0x00);
+            sta_abs(c, bus, 0x6CD6);
+            lda_abs_x(c, bus, 0x436F);
+            pha(c, bus, 0xA9);
+            lda_imm(c, bus, 0x00);
+            pha(c, bus, 0xBD);
+            lda_abs_x(c, bus, 0x4371);
+            pha(c, bus, 0xA9);
+            lda_imm(c, bus, 0x00);
+            pha(c, bus, 0xA9);
+            lda_imm(c, bus, 0x02);
+            pha(c, bus, 0x20);
+            if !jsr_to(c, bus, 0x0E, 0x51, 0x608C) {
+                return;
+            }
+            ldx_zp(c, bus, 0x82);
+            lda_zp(c, bus, 0x83);
+            cmp_imm(c, bus, 0x04);
+            let tail = c.c;
+            if !branch_rel(c, bus, 0xB0, 0x07, tail, 0xA9) {
+                lda_imm(c, bus, 0xFF);
+                sta_abs_x(c, bus, 0x436D);
+                clc(c, bus, 0x60);
+                do_rts(c, bus, 0x60, 0xA9);
+                return;
+            }
+            lda_imm(c, bus, 0x00);
+            sta_abs_x(c, bus, 0x436D);
+            stx_zp(c, bus, 0x83);
+            lda_imm(c, bus, 0x02);
+            ldx_imm(c, bus, 0x00);
+            if !jsr_to(c, bus, 0xB8, 0x5B, 0x60A9) {
+                return;
+            }
+            ldx_zp(c, bus, 0x83);
+            clc(c, bus, 0x60);
+            do_rts(c, bus, 0x60, 0x00);
+            return;
+        }
+        // @Next_604F
+        if !next_para(c, bus) {
+            break;
+        }
+    }
+    do_rts(c, bus, 0x60, 0x86);
+}
+
+/// `$604F-$6058`: advance X by one 5-byte para record; returns whether the
+/// scan should continue (carry clear).
+#[inline]
+fn next_para<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
+    txa(c, bus, 0x18);
+    clc(c, bus, 0x69);
+    adc_imm(c, bus, 0x05);
+    tax(c, bus, 0xC9);
+    cmp_imm(c, bus, 0x28);
+    branch_rel(c, bus, 0x90, 0xC9, !c.c, 0x60)
+}
+
+/// `$688A-$6922`: scan the four flier records, project the shell into the old
+/// flier bitmap, test the sprite mask, and on a hit clear the status, push the
+/// six add_shrapnel arguments, arm the explosion sound and add score.
+fn test_flier_shot<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    sta_abs(c, bus, 0x6923);
+    stx_abs(c, bus, 0x6924);
+    sty_abs(c, bus, 0x6925);
+    ldx_imm(c, bus, 0x00);
+    loop {
+        // @Loop_6895
+        stx_abs(c, bus, 0x6926);
+        lda_abs_x(c, bus, 0x4345);
+        if branch_rel(c, bus, 0xF0, 0x4F, c.z, 0xBD) {
+            if !next_flier(c, bus) {
+                return;
+            }
+            continue;
+        }
+        lda_abs_x(c, bus, 0x4349);
+        if branch_rel(c, bus, 0xF0, 0x4A, c.z, 0x38) {
+            if !next_flier(c, bus) {
+                return;
+            }
+            continue;
+        }
+        sec(c, bus, 0xAD);
+        lda_abs(c, bus, 0x6924);
+        sbc_abs_x(c, bus, 0x4347);
+        cmp_imm(c, bus, 0x04);
+        if branch_rel(c, bus, 0xB0, 0x3F, c.c, 0xA8) {
+            if !next_flier(c, bus) {
+                return;
+            }
+            continue;
+        }
+        tay(c, bus, 0x38);
+        sec(c, bus, 0xAD);
+        lda_abs(c, bus, 0x6925);
+        sbc_abs_x(c, bus, 0x4346);
+        cmp_imm(c, bus, 0x0A);
+        if branch_rel(c, bus, 0xB0, 0x33, c.c, 0x0A) {
+            if !next_flier(c, bus) {
+                return;
+            }
+            continue;
+        }
+        asl_a(c, bus, 0x0A);
+        asl_a(c, bus, 0x84);
+        sty_zp(c, bus, 0x74);
+        adc_zp(c, bus, 0x74);
+        sta_abs(c, bus, 0x6927);
+        ldy_abs_x(c, bus, 0x4348);
+        lda_abs_y(c, bus, 0x6418);
+        ldy_abs_x(c, bus, 0x4345);
+        clc(c, bus, 0x79);
+        adc_abs_y(c, bus, 0x641F);
+        sta_zp(c, bus, 0x74);
+        lda_abs_y(c, bus, 0x6420);
+        sta_zp(c, bus, 0x75);
+        let noinc = !c.c;
+        if !branch_rel(c, bus, 0x90, 0x02, noinc, 0xE6) {
+            let _ = fetch_const(c, bus, 0xE6);
+            zp_inc(c, bus, 0x75);
+            edge(c);
+        }
+        ldy_abs(c, bus, 0x6927);
+        lda_ind_y(c, bus, 0x74);
+        and_abs(c, bus, 0x6923);
+        if branch_rel(c, bus, 0xF0, 0x08, c.z, 0xA9) {
+            if !next_flier(c, bus) {
+                return;
+            }
+            continue;
+        }
+        lda_imm(c, bus, 0x00);
+        sta_abs_x(c, bus, 0x4349);
+        jmp_abs(c, bus, 0x68F8);
+        break;
+    }
+
+    // @FlierHit_68F8
+    lda_imm(c, bus, 0x02);
+    pha(c, bus, 0xBD);
+    lda_abs_x(c, bus, 0x4347);
+    pha(c, bus, 0xBD);
+    lda_abs_x(c, bus, 0x4348);
+    pha(c, bus, 0xBD);
+    lda_abs_x(c, bus, 0x4346);
+    pha(c, bus, 0xBD);
+    lda_abs_x(c, bus, 0x434D);
+    pha(c, bus, 0xBD);
+    lda_abs_x(c, bus, 0x434E);
+    pha(c, bus, 0x20);
+    if !jsr_to(c, bus, 0x0E, 0x51, 0x6912) {
+        return;
+    }
+    lda_imm(c, bus, 0x08);
+    sta_abs(c, bus, 0x6CD5);
+    lda_imm(c, bus, 0x05);
+    ldx_imm(c, bus, 0x00);
+    stx_abs(c, bus, 0x6CD6);
+    if !jsr_to(c, bus, 0xB8, 0x5B, 0x6921) {
+        return;
+    }
+    clc(c, bus, 0x60);
+    do_rts(c, bus, 0x60, 0x00);
+}
+
+/// `$68EC-$68F7`: advance X by one 10-byte flier record; returns whether the
+/// scan should continue (carry clear).
+#[inline]
+fn next_flier<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
+    lda_abs(c, bus, 0x6926);
+    clc(c, bus, 0x69);
+    adc_imm(c, bus, 0x0A);
+    tax(c, bus, 0xC9);
+    cmp_imm(c, bus, 0x28);
+    branch_rel(c, bus, 0x90, 0x9E, !c.c, 0x60)
 }

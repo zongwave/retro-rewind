@@ -827,6 +827,212 @@ fn routines() -> Vec<Routine> {
             },
         },
         Routine {
+            name: "test_bomb_shot",
+            entry: 0x5FCF,
+            cases: vec![
+                // Both bomb records inactive: scan twice and return.
+                Case::new("no-bombs")
+                    .patch(0x6B49, 0x00)
+                    .patch(0x6B51, 0x00)
+                    .patch(0x6B4A, 0x00)
+                    .patch(0x6B52, 0x00),
+                // Active bomb but the shell row is too far away.
+                Case::new("bomb0-far-y")
+                    .patch(0x7D, 0x03)
+                    .patch(0x7F, 0x20)
+                    .patch(0x6B49, 0x01)
+                    .patch(0x6B51, 0x00)
+                    .patch(0x6B4F, 0x00)
+                    .patch(0x6B4D, 0x01)
+                    .patch(0x6B4B, 0x00),
+                // Row matches but the column is too far away.
+                Case::new("bomb0-far-x")
+                    .patch(0x7D, 0x03)
+                    .patch(0x7F, 0x20)
+                    .patch(0x6B49, 0x01)
+                    .patch(0x6B51, 0x00)
+                    .patch(0x6B4F, 0x20)
+                    .patch(0x6B4D, 0x10)
+                    .patch(0x6B4B, 0x00),
+                // Pixel overlap: clear the bomb and tail-call bomb_shot_fx.
+                Case::new("bomb0-hit")
+                    .patch(0x7D, 0x03)
+                    .patch(0x7F, 0x20)
+                    .patch(0x6B49, 0x01)
+                    .patch(0x6B51, 0x00)
+                    .patch(0x6B4F, 0x20)
+                    .patch(0x6B4D, 0x01)
+                    .patch(0x6B4B, 0x00),
+                Case::random("random0"),
+            ],
+        },
+        Routine {
+            name: "test_para_shot",
+            entry: 0x6018,
+            cases: vec![
+                // All eight para records inactive.
+                Case::new("no-paras")
+                    .patch(0x436E, 0x00)
+                    .patch(0x4373, 0x00)
+                    .patch(0x4378, 0x00)
+                    .patch(0x437D, 0x00)
+                    .patch(0x4382, 0x00)
+                    .patch(0x4387, 0x00)
+                    .patch(0x438C, 0x00)
+                    .patch(0x4391, 0x00),
+                // Column mismatch.
+                Case::new("column-miss")
+                    .patch(0x7D, 0x03)
+                    .patch(0x7F, 0x20)
+                    .patch(0x436E, 0x01)
+                    .patch(0x436F, 0x10)
+                    .patch(0x4371, 0x20),
+                // Row distance out of the 0..9 window.
+                Case::new("row-miss")
+                    .patch(0x7D, 0x03)
+                    .patch(0x7F, 0x20)
+                    .patch(0x436E, 0x01)
+                    .patch(0x436F, 0x01)
+                    .patch(0x4371, 0x00),
+                // In window but the body mask does not overlap the shell pixel.
+                Case::new("no-clash")
+                    .patch(0x7D, 0x00)
+                    .patch(0x7F, 0x20)
+                    .patch(0x436E, 0x01)
+                    .patch(0x436F, 0x01)
+                    .patch(0x4371, 0x20),
+                // Body pixel overlap: shrapnel + $436D,X = $FF tail.
+                Case::new("para0-hit")
+                    .patch(0x7D, 0x03)
+                    .patch(0x7F, 0x20)
+                    .patch(0x436E, 0x01)
+                    .patch(0x436F, 0x01)
+                    .patch(0x4371, 0x20),
+                // Chute variant (bit7 set) with row distance 4.
+                Case::new("para0-chute-hit")
+                    .patch(0x7D, 0x03)
+                    .patch(0x7F, 0x20)
+                    .patch(0x436E, 0x81)
+                    .patch(0x436F, 0x01)
+                    .patch(0x4371, 0x1C),
+                Case::random("random0"),
+            ],
+        },
+        Routine {
+            name: "test_flier_shot",
+            entry: 0x688A,
+            cases: vec![
+                // All four flier records inactive.
+                Case::new("no-fliers")
+                    .patch(0x4345, 0x00)
+                    .patch(0x434F, 0x00)
+                    .patch(0x4359, 0x00)
+                    .patch(0x4363, 0x00),
+                // Type present but status clear -> skip the record.
+                Case::new("status-clear")
+                    .with_a(0xFF)
+                    .with_x(0x20)
+                    .with_y(0x20)
+                    .patch(0x4345, 0x01)
+                    .patch(0x4349, 0x00)
+                    .patch(0x434F, 0x00)
+                    .patch(0x4359, 0x00)
+                    .patch(0x4363, 0x00),
+                // Column difference at/over 4 -> skip.
+                Case::new("x-window-miss")
+                    .with_a(0xFF)
+                    .with_x(0x20)
+                    .with_y(0x20)
+                    .patch(0x4345, 0x01)
+                    .patch(0x4347, 0x10)
+                    .patch(0x4349, 0x01)
+                    .patch(0x434F, 0x00)
+                    .patch(0x4359, 0x00)
+                    .patch(0x4363, 0x00),
+                // Row difference at/over 10 -> skip.
+                Case::new("y-window-miss")
+                    .with_a(0xFF)
+                    .with_x(0x20)
+                    .with_y(0x20)
+                    .patch(0x4345, 0x01)
+                    .patch(0x4346, 0x00)
+                    .patch(0x4347, 0x1F)
+                    .patch(0x4349, 0x01)
+                    .patch(0x434F, 0x00)
+                    .patch(0x4359, 0x00)
+                    .patch(0x4363, 0x00),
+                // In window but the bitmap byte does not overlap the pixel.
+                Case::new("mask-miss")
+                    .with_a(0xFF)
+                    .with_x(0x20)
+                    .with_y(0x20)
+                    .patch(0x4345, 0x01)
+                    .patch(0x4346, 0x1F)
+                    .patch(0x4347, 0x1F)
+                    .patch(0x4348, 0x00)
+                    .patch(0x4349, 0x01)
+                    .patch(0x434F, 0x00)
+                    .patch(0x4359, 0x00)
+                    .patch(0x4363, 0x00)
+                    .patch(0x6418, 0x00)
+                    .patch(0x6420, 0x00)
+                    .patch(0x6421, 0x20),
+                // Bitmap pointer add carries out of the low byte -> inc $75.
+                Case::new("carry-inc-highbyte")
+                    .with_a(0xFF)
+                    .with_x(0x20)
+                    .with_y(0x20)
+                    .patch(0x4345, 0x01)
+                    .patch(0x4346, 0x1F)
+                    .patch(0x4347, 0x1F)
+                    .patch(0x4348, 0x00)
+                    .patch(0x4349, 0x01)
+                    .patch(0x434F, 0x00)
+                    .patch(0x4359, 0x00)
+                    .patch(0x4363, 0x00)
+                    .patch(0x6418, 0x80)
+                    .patch(0x6420, 0x80)
+                    .patch(0x6421, 0x20),
+                // Pixel overlap: clear status, spawn shrapnel, add score.
+                Case::new("flier0-hit")
+                    .with_a(0xFF)
+                    .with_x(0x20)
+                    .with_y(0x20)
+                    .patch(0x4345, 0x01)
+                    .patch(0x4346, 0x1F)
+                    .patch(0x4347, 0x1F)
+                    .patch(0x4348, 0x00)
+                    .patch(0x4349, 0x01)
+                    .patch(0x434D, 0x00)
+                    .patch(0x434E, 0x00)
+                    .patch(0x434F, 0x00)
+                    .patch(0x4359, 0x00)
+                    .patch(0x4363, 0x00)
+                    .patch(0x6418, 0x00)
+                    .patch(0x6420, 0x00)
+                    .patch(0x6421, 0x20)
+                    .patch(0x2005, 0xFF),
+                // Hit on the second record via the 10-byte stride ($434F).
+                Case::new("flier1-hit")
+                    .with_a(0x0F)
+                    .with_x(0x30)
+                    .with_y(0x30)
+                    .patch(0x4345, 0x00)
+                    .patch(0x434F, 0x02)
+                    .patch(0x4350, 0x2F)
+                    .patch(0x4351, 0x2F)
+                    .patch(0x4352, 0x00)
+                    .patch(0x4353, 0x01)
+                    .patch(0x4359, 0x00)
+                    .patch(0x4363, 0x00)
+                    .patch(0x6418, 0x00)
+                    .patch(0x6420, 0x00)
+                    .patch(0x6422, 0x20)
+                    .patch(0x2005, 0x0F),
+                Case::random("random0"),
+            ],
+        },
+        Routine {
             name: "main_loop",
             entry: 0x40B4,
             cases: vec![
