@@ -1,0 +1,4 @@
+# 干预对照 base=/tmp/p5b26/f_advl3.jsonl(52197 行)  iv=/tmp/p5b26/f_advl3_wsham.jsonl(52197 行，IV 行 0 已整行剥除)
+  IV 行通道={}
+  剥 IV 后逐行比较：差异行=0  ⇒ 假手术（整带零差异，口径成立）
+  帧末快照无分叉

@@ -1,0 +1,163 @@
+# P5b26 第二套派发家族 动态层分析  jsonl=/tmp/p5b26/f_advl3.jsonl  行数=52197
+
+## [A0] 输入自检
+  事件计数={"P":57,"R":2702,"U":3598,"Z":282,"Y":2977,"X":69,"S":59,"W":5314,"V":5934,"E":1000,"M":3999,"B":1000,"D":1000,"T":1000,"G":1000,"F":2000,"N":3203,"K":1955,"C":14399,"L":647,"Q":2}
+  帧末快照帧域=18000-19999 共 2000 条，覆盖缺口=0  重复=0  lap 值域=-1..7781
+  写事件（总线级）=20992  未反解=0  间接寻址=45  写手例程未归属=0
+  无主写手（ip 不在已证 spans）按 pc={}
+  写面双口径（全带＝从 frame 0 起记，影子重放必须如此；带内＝快照帧域 18000-19999，与 P5b25 窗口数对拍只看带内这一列）：
+    全带={"41":57,"43":2702,"316":5314,"359":59,"361":69,"369":2977,"4a":3598,"3e7":282,"30f":5934}
+    带内={"41":22,"43":294,"316":655,"359":22,"361":32,"369":1049,"30f":1230,"3e7":27,"4a":687}
+
+## [A1] 族 A 入口恒等（事件层各记各的，谁也不给谁代证）
+  E=1000  B=1000(tkn=0 →1000, tkn=1 →0)  D=1000  ΣT=1000  G=1000
+  恒等：E==B? 是  D==B(tkn=0)? 是  ΣT==D? 是  G==E? 是
+  [E] 第 0 层 caller（静态唯一候选＝ph$1edba@main_frame_loop_ed88）={"ph$1edba@main_frame_loop_ed88":1000}
+  [G] 按闸门分类（gate=0 ⇒ 目标例程 RTS 弹回假返回址；gate=1 ⇒ $34&7≠0 跳过派发）={"gate=0":1000}
+  [G] 的第 0 层 caller={"main_frame_loop_ed88":1000}
+  [T] 的第 0 层 caller（应＝ph$18846@far_dispatch_8825 ⇒ 族 A 签名通道自身可用）={"ph$18846@far_dispatch_8825":1000}
+  [M] 各成员的第 0 层 caller={"pro→ph$18825@far_dispatch_8825":1000,"svc→ph$18828@far_dispatch_8825":1000,"mode34→ph$18846@far_dispatch_8825":999,"guard→ph$18849@far_dispatch_8825":1000}
+  [E]…[G] 括号=1000 个（未闭合=0）  D≠1 或 T≠1 的括号=0  括号内 D 分布={"1":1000}  T 分布={"1":1000}  M 分布={"2":1,"3":999}
+  每个括号恰好一次派发＝控制流闭合；括号按 seq 区间在分析器里重建，不参与写事件归因
+
+## [A2] $0424 值域与跳表逐项一致（动态 vs 静态 [T1]）
+  $0424 实测值域=9..19（静态表长=28 ⇒ 必须 ⊆[0,27]）  越界次数=0  逐值命中={"9":999,"19":1}
+  逐次派发目标与静态表项不符=0（带内每一次命中都对得上静态表）
+  [T] 表项目标入口与静态表不符=0
+  [T] 实际执行过的目标={"idx9:mode34_89f7":999,"idx3/16/17/19/22/27:skip_tramp_88c2":1}
+  带内命中的表项 idx=3,9（未命中 26 项 ⇒ 静态清单不是运行清单）
+
+## [A3] 写事件归因（先折叠 RMW 成对总线写，再按三条独立签名分类）
+  折叠=356 对 ⇒ 指令级写事件=20636（总线级 20992 条；与 P5b25 的 434 总线写＝217 次执行同一条判据）
+  （A＝族 A far 派发；B＝族 B tick 链；S＝扫描环 jsr $80ad；A+重叠＝两条签名同时命中，须单独查明；res＝残洞）
+    $41: {"res":17,"A":39,"B":1}
+    $43: {"res":163,"S":1618,"C":291,"B":572,"A":17}
+    $316: {"res":7,"S":5088,"B":2}
+    $359: {"res":18,"S":18,"A":14,"B":9}
+    $361: {"res":10,"B":51,"S":4,"A":4}
+    $369: {"res":16,"B":2948,"A":13}
+    $4a: {"res":119,"S":3456,"B":7,"A":16}
+    $3e7: {"res":138,"S":46}
+    $30f: {"res":105,"C":2808,"B":3001,"S":20}
+  残洞按写手＋调用链前两层：
+    ph$b0b6 sta $030f,X [facing_store_pos_b0ab] c0=ph$ae35@sprite_attr_dispatch_patch c1=ph$ae00@dual_slot_emit_stage c2=ph$ad78@object_scan_driver ×68
+    ph$ae40 inc $03e7,X [sprite_attr_dispatch_patch] c0=ph$ae00@dual_slot_emit_stage c1=ph$ad78@object_scan_driver c2=ph$1fc7d@far_wrap_bank2_8003 ×68
+    ph$ae49 sta $4a,X [sprite_attr_dispatch_patch] c0=ph$ae00@dual_slot_emit_stage c1=ph$ad78@object_scan_driver c2=ph$1fc7d@far_wrap_bank2_8003 ×68
+    ph$1fd7b sta ($4),Y [page4_fill_shift] c0=ph$1ed42@main_init_ed0d c1=ph$1fffd@? c2=ph$1fffd@? ×45
+    ph$af90 sta $43,X [cond_state_pick_af63] c0=ph$b129@substream_word_call_b10f c1=null@? c2=ph$ae35@sprite_attr_dispatch_patch ×39
+    ph$ad18 sta $03e7,X [timer_clear_if_flag34_8] c0=ph$1fc7d@far_wrap_bank2_8003 c1=ph$bf04@mode3_sched_bf00 c2=ph$1ffeb@? ×33
+    ph$ae40 inc $03e7,X [sprite_attr_dispatch_patch] c0=ph$ae1d@dual_slot_emit_stage c1=ph$ad78@object_scan_driver c2=ph$1fc7d@far_wrap_bank2_8003 ×30
+    ph$ae49 sta $4a,X [sprite_attr_dispatch_patch] c0=ph$ae1d@dual_slot_emit_stage c1=ph$ad78@object_scan_driver c2=ph$1fc7d@far_wrap_bank2_8003 ×30
+    ph$ae63 inc $43,X [sprite_attr_dispatch_patch] c0=ph$ae00@dual_slot_emit_stage c1=ph$ad78@object_scan_driver c2=ph$1fc7d@far_wrap_bank2_8003 ×24
+    ph$b0b6 sta $030f,X [facing_store_pos_b0ab] c0=ph$ae35@sprite_attr_dispatch_patch c1=ph$ae1d@dual_slot_emit_stage c2=ph$ad78@object_scan_driver ×22
+    ph$af90 sta $43,X [cond_state_pick_af63] c0=ph$afe7@substream_call_by_table_afc2 c1=null@? c2=ph$b129@substream_word_call_b10f ×20
+    ph$1d7fb sta $0,X [zp_clear_dd_dead_d7f7] c0=ph$1ed39@main_init_ed0d c1=ph$1fffd@? c2=ph$1fffd@? ×18
+    ph$ae63 inc $43,X [sprite_attr_dispatch_patch] c0=ph$ae1d@dual_slot_emit_stage c1=ph$ad78@object_scan_driver c2=ph$1fc7d@far_wrap_bank2_8003 ×17
+    ph$af24 sta $43,X [state_zero_window_aeeb] c0=ph$b129@substream_word_call_b10f c1=ph$1e8ba@? c2=ph$ae35@sprite_attr_dispatch_patch ×13
+    ph$afbb sta $43,X [state_byte_immediate_afb5] c0=ph$b129@substream_word_call_b10f c1=ph$97ba@? c2=ph$ae35@sprite_attr_dispatch_patch ×12
+    ph$b0b6 sta $030f,X [facing_store_pos_b0ab] c0=ph$afe7@substream_call_by_table_afc2 c1=null@? c2=ph$ae35@sprite_attr_dispatch_patch ×7
+    ph$af24 sta $43,X [state_zero_window_aeeb] c0=ph$afe7@substream_call_by_table_afc2 c1=null@? c2=ph$ae35@sprite_attr_dispatch_patch ×7
+    ph$1ef62 sta $3c,X [attract_park_loop_ef1f] c0=ph$1ed70@main_init_ed0d c1=ph$1fffd@? c2=ph$1fffd@? ×4
+    ph$192fd sta $45,X [slot_stream_spawn_92f7] c0=ph$18fb8@cmd_pack_spawn_8fa9 c1=ph$18f69@script_cmd_dispatch_8f18 c2=ph$18817@init_svc_8800 ×4
+    ph$19301 sta $036b,X [slot_stream_spawn_92f7] c0=ph$18fb8@cmd_pack_spawn_8fa9 c1=ph$18f69@script_cmd_dispatch_8f18 c2=ph$18817@init_svc_8800 ×4
+    ph$1930d sta $4c,X [slot_stream_spawn_92f7] c0=ph$18fb8@cmd_pack_spawn_8fa9 c1=ph$18f69@script_cmd_dispatch_8f18 c2=ph$18817@init_svc_8800 ×4
+    ph$1938c sta $035b,X [slot_stream_spawn_92f7] c0=ph$18fb8@cmd_pack_spawn_8fa9 c1=ph$18f69@script_cmd_dispatch_8f18 c2=ph$18817@init_svc_8800 ×4
+    ph$13f13 sta $035b,X [prop_anchor_setup_bec7] c0=ph$1db98@cam_target_accumulate_db62 c1=null@? c2=ph$1fc6e@far_wrap_bank4_8006_x ×3
+    ph$1935a sta $004a,Y [slot_stream_spawn_92f7] c0=null@? c1=null@? c2=ph$1bc86@scene_gate_bc14 ×3
+    ph$1935f sta $0043,Y [slot_stream_spawn_92f7] c0=null@? c1=null@? c2=ph$1bc86@scene_gate_bc14 ×3
+    ph$19371 sta $45,X [slot_stream_spawn_92f7] c0=ph$18fb8@cmd_pack_spawn_8fa9 c1=ph$18f69@script_cmd_dispatch_8f18 c2=ph$18817@init_svc_8800 ×2
+    ph$192fd sta $45,X [slot_stream_spawn_92f7] c0=ph$18fb8@cmd_pack_spawn_8fa9 c1=ph$18f69@script_cmd_dispatch_8f18 c2=ph$1893f@script_flag_dispatch_88f0 ×2
+    ph$19301 sta $036b,X [slot_stream_spawn_92f7] c0=ph$18fb8@cmd_pack_spawn_8fa9 c1=ph$18f69@script_cmd_dispatch_8f18 c2=ph$1893f@script_flag_dispatch_88f0 ×2
+    ph$1930d sta $4c,X [slot_stream_spawn_92f7] c0=ph$18fb8@cmd_pack_spawn_8fa9 c1=ph$18f69@script_cmd_dispatch_8f18 c2=ph$1893f@script_flag_dispatch_88f0 ×2
+    ph$1945a sta $41 [zp3e42_clear_9450] c0=ph$19161@cmd_full_spawn_914b c1=ph$18f69@script_cmd_dispatch_8f18 c2=ph$188c5@skip_tramp_88c2 ×2
+    ph$1945c sta $42 [zp3e42_clear_9450] c0=ph$19161@cmd_full_spawn_914b c1=ph$18f69@script_cmd_dispatch_8f18 c2=ph$188c5@skip_tramp_88c2 ×2
+    ph$1945a sta $41 [zp3e42_clear_9450] c0=ph$19161@cmd_full_spawn_914b c1=ph$18f69@script_cmd_dispatch_8f18 c2=ph$18b43@stage_slot_svc_8b25 ×2
+    ph$1945c sta $42 [zp3e42_clear_9450] c0=ph$19161@cmd_full_spawn_914b c1=ph$18f69@script_cmd_dispatch_8f18 c2=ph$18b43@stage_slot_svc_8b25 ×2
+    ph$afbb sta $43,X [state_byte_immediate_afb5] c0=ph$ae35@sprite_attr_dispatch_patch c1=ph$ae00@dual_slot_emit_stage c2=ph$ad78@object_scan_driver ×2
+    ph$1ef6d sta $45 [attract_park_loop_ef1f] c0=ph$1ed70@main_init_ed0d c1=ph$1fffd@? c2=ph$1fffd@? ×1
+    ph$195c2 sta $43 [player_spawn_init_95ad] c0=ph$18809@init_svc_8800 c1=ph$1ee7e@attract_screen_init_ee28 c2=ph$1ed85@main_init_ed0d ×1
+    ph$195c4 sta $44 [player_spawn_init_95ad] c0=ph$18809@init_svc_8800 c1=ph$1ee7e@attract_screen_init_ee28 c2=ph$1ed85@main_init_ed0d ×1
+    ph$195de sta $0369 [player_spawn_init_95ad] c0=ph$18809@init_svc_8800 c1=ph$1ee7e@attract_screen_init_ee28 c2=ph$1ed85@main_init_ed0d ×1
+    ph$195e1 sta $036a [player_spawn_init_95ad] c0=ph$18809@init_svc_8800 c1=ph$1ee7e@attract_screen_init_ee28 c2=ph$1ed85@main_init_ed0d ×1
+    ph$195e4 sta $0359 [player_spawn_init_95ad] c0=ph$18809@init_svc_8800 c1=ph$1ee7e@attract_screen_init_ee28 c2=ph$1ed85@main_init_ed0d ×1
+    ph$195e7 sta $035a [player_spawn_init_95ad] c0=ph$18809@init_svc_8800 c1=ph$1ee7e@attract_screen_init_ee28 c2=ph$1ed85@main_init_ed0d ×1
+    ph$195fe sta $4a [player_spawn_init_95ad] c0=ph$18809@init_svc_8800 c1=ph$1ee7e@attract_screen_init_ee28 c2=ph$1ed85@main_init_ed0d ×1
+    ph$19600 sta $4b [player_spawn_init_95ad] c0=ph$18809@init_svc_8800 c1=ph$1ee7e@attract_screen_init_ee28 c2=ph$1ed85@main_init_ed0d ×1
+    ph$18811 sta $0361 [init_svc_8800] c0=ph$1ee7e@attract_screen_init_ee28 c1=ph$1ed85@main_init_ed0d c2=ph$1fffd@? ×1
+    ph$18814 sta $0362 [init_svc_8800] c0=ph$1ee7e@attract_screen_init_ee28 c1=ph$1ed85@main_init_ed0d c2=ph$1fffd@? ×1
+    ph$18f23 sta $41 [script_cmd_dispatch_8f18] c0=ph$18817@init_svc_8800 c1=ph$1ee7e@attract_screen_init_ee28 c2=ph$1ed85@main_init_ed0d ×1
+    ph$18f25 sta $42 [script_cmd_dispatch_8f18] c0=ph$18817@init_svc_8800 c1=ph$1ee7e@attract_screen_init_ee28 c2=ph$1ed85@main_init_ed0d ×1
+    ph$afbb sta $43,X [state_byte_immediate_afb5] c0=ph$b129@substream_word_call_b10f c1=null@? c2=ph$ae35@sprite_attr_dispatch_patch ×1
+    ph$b0b6 sta $030f,X [facing_store_pos_b0ab] c0=ph$b129@substream_word_call_b10f c1=null@? c2=ph$ae35@sprite_attr_dispatch_patch ×1
+    ph$13f13 sta $035b,X [prop_anchor_setup_bec7] c0=ph$11f98@? c1=null@? c2=ph$1fc6e@far_wrap_bank4_8006_x ×1
+    ph$afae sta $43,X [facing_xor_state_af97] c0=ph$ae35@sprite_attr_dispatch_patch c1=ph$ae1d@dual_slot_emit_stage c2=ph$ad78@object_scan_driver ×1
+    ph$1945a sta $41 [zp3e42_clear_9450] c0=ph$19086@cmd_stage_reset_9086 c1=ph$18f69@script_cmd_dispatch_8f18 c2=ph$18b43@stage_slot_svc_8b25 ×1
+    ph$1945c sta $42 [zp3e42_clear_9450] c0=ph$19086@cmd_stage_reset_9086 c1=ph$18f69@script_cmd_dispatch_8f18 c2=ph$18b43@stage_slot_svc_8b25 ×1
+    ph$af5c sta $43,X [state_pos_neg_branch_af2b] c0=ph$b129@substream_word_call_b10f c1=null@? c2=ph$ae35@sprite_attr_dispatch_patch ×1
+    ph$af35 sta $43,X [state_pos_neg_branch_af2b] c0=ph$afe7@substream_call_by_table_afc2 c1=null@? c2=ph$b129@substream_word_call_b10f ×1
+    ph$1935a sta $004a,Y [slot_stream_spawn_92f7] c0=ph$1ba0c@scene_svc_countdown_b99d c1=null@? c2=null@? ×1
+    ph$1935f sta $0043,Y [slot_stream_spawn_92f7] c0=ph$1ba0c@scene_svc_countdown_b99d c1=null@? c2=null@? ×1
+    ph$19355 sta $003c,Y [slot_stream_spawn_92f7] c0=null@? c1=null@? c2=ph$1bc86@scene_gate_bc14 ×1
+    ph$afbb sta $43,X [state_byte_immediate_afb5] c0=ph$b129@substream_word_call_b10f c1=ph$1d2b9@spawn_record_clip_d2a7 c2=ph$ae35@sprite_attr_dispatch_patch ×1
+  [A3c] 族 C（bank6 的 log$8020 环经 log$8081 跳板）写事件 3099 条：按数组×槽={"43":{"0":291},"30f":{"0":2808}}
+    按写手例程={"slot_pre_state1_8164":166,"typepos_table_81b7":2808,"slot_selector_a_845c":89,"slot_pre_state0_8176":26,"slot_engage_85aa":3,"state4f5x_classifier_82cb":6,"window_state3b_8286":1}
+    （与静态 [T9] 的环 1＝槽 0,1 / 环 2＝槽 4,5,6 对照：槽 2、3 应一条也没有）
+  [A3b] 两条族 A 通道交叉核对：落在 E…G 括号内的写=56  两条同时命中=43  只在括号=13  只在 c 链签名=60
+    只在括号的按「链三层是否用尽＋写手」={"链三层用尽=是 写手=zp3e42_clear_9450":6,"链三层用尽=是 写手=slot_stream_spawn_92f7":7}
+    只在 c 链签名的按「写点自身是否在 far_dispatch 体内＋c0＋写手」={"写点在 far_dispatch 体内=false c0@ph$18b1e@slot_rec_load_8b12 写手=slot_stream_spawn_92f7":7,"写点在 far_dispatch 体内=false c0@ph$18893@box_gate_8885 写手=stage_slot_svc_8b25":2,"写点在 far_dispatch 体内=false c0@ph$18b43@stage_slot_svc_8b25 写手=script_cmd_dispatch_8f18":2,"写点在 far_dispatch 体内=false c0@ph$18846@far_dispatch_8825 写手=p1_service_8897":9,"写点在 far_dispatch 体内=false c0@ph$188c5@skip_tramp_88c2 写手=script_cmd_dispatch_8f18":6,"写点在 far_dispatch 体内=false c0@ph$1893f@script_flag_dispatch_88f0 写手=script_cmd_dispatch_8f18":2,"写点在 far_dispatch 体内=false c0@ph$18809@init_svc_8800 写手=player_spawn_init_95ad":16,"写点在 far_dispatch 体内=false c0@ph$19513@stage_init_chain_94fe 写手=init_svc_8800":4,"写点在 far_dispatch 体内=false c0@ph$18817@init_svc_8800 写手=script_cmd_dispatch_8f18":4,"写点在 far_dispatch 体内=false c0@ph$18a46@mode34_89f7 写手=slot_stream_spawn_92f7":8}NaN
+
+## [A4] 非规范基址写站裁决（静态 [T8] 与 P5b14『$45,x 是另一张表』的冲突，本层给判据）
+  · ph$1d7fb sta $0,X [zp_clear_dd_dead_d7f7] 寻址=X  偏移=-65  次数=18  X 值域=[65,82]  槽值域=[0,8]  越出 0..6=2  槽==$3b：3/18  槽==$19：0/18  归因={"res":18}
+  · ph$1ef62 sta $3c,X [attract_park_loop_ef1f] 寻址=X  偏移=-7  次数=4  X 值域=[5,8]  槽值域=[0,1]  越出 0..6=0  槽==$3b：2/4  槽==$19：0/4  归因={"res":4}
+  · ph$192fd sta $45,X [slot_stream_spawn_92f7] 寻址=X  偏移=+2  次数=15  X 值域=[0,1]  槽值域=[2,3]  越出 0..6=0  槽==$3b：0/15  槽==$19：0/15  归因={"res":6,"A":9}
+  · ph$1930d sta $4c,X [slot_stream_spawn_92f7] 寻址=X  偏移=+2  次数=15  X 值域=[0,1]  槽值域=[2,3]  越出 0..6=0  槽==$3b：0/15  槽==$19：0/15  归因={"res":6,"A":9}
+  · ph$19371 sta $45,X [slot_stream_spawn_92f7] 寻址=X  偏移=+2  次数=3  X 值域=[0,1]  槽值域=[2,3]  越出 0..6=0  槽==$3b：0/3  槽==$19：0/3  归因={"res":2,"A":1}
+  · ph$12a00 sta $45,X [behave_main_a994] 寻址=X  偏移=+2  次数=79  X 值域=[0,1]  槽值域=[2,3]  越出 0..6=0  槽==$3b：79/79  槽==$19：8/79  归因={"B":79}
+  · ph$13795 sta $45,X [engage_state_net_b716] 寻址=X  偏移=+2  次数=4  X 值域=[0,1]  槽值域=[2,3]  越出 0..6=0  槽==$3b：4/4  槽==$19：2/4  归因={"B":4}
+  · ph$1378e sta $45,X [engage_state_net_b716] 寻址=X  偏移=+2  次数=12  X 值域=[0,1]  槽值域=[2,3]  越出 0..6=0  槽==$3b：12/12  槽==$19：9/12  归因={"B":12}
+  · ph$1322d sta $45,X [flip_toggle_b21a] 寻址=X  偏移=+2  次数=151  X 值域=[0,1]  槽值域=[2,3]  越出 0..6=0  槽==$3b：151/151  槽==$19：0/151  归因={"B":151}
+  · ph$13139 sta $45,X [behav_typestream_load_b126] 寻址=X  偏移=+2  次数=89  X 值域=[0,1]  槽值域=[2,3]  越出 0..6=0  槽==$3b：89/89  槽==$19：0/89  归因={"B":89}
+  · ph$12a4e sta $45,X [timer_stage0_aa39] 寻址=X  偏移=+2  次数=8  X 值域=[0,1]  槽值域=[2,3]  越出 0..6=0  槽==$3b：8/8  槽==$19：0/8  归因={"B":8}
+  · ph$13859 sta $45,X [timer_pair_gate_b83c] 寻址=X  偏移=+2  次数=4  X 值域=[0,1]  槽值域=[2,3]  越出 0..6=0  槽==$3b：4/4  槽==$19：0/4  归因={"B":4}
+  · ph$13217 sta $45,X [flip_reset_gate_b203] 寻址=X  偏移=+2  次数=39  X 值域=[0,1]  槽值域=[2,3]  越出 0..6=0  槽==$3b：39/39  槽==$19：0/39  归因={"B":39}
+  · ph$138a3 sta $45,X [timer_pair_gate_b83c] 寻址=X  偏移=+2  次数=3  X 值域=[0,1]  槽值域=[2,3]  越出 0..6=0  槽==$3b：3/3  槽==$19：0/3  归因={"B":3}
+  · ph$1300e sta $45,X [behave5_stage_dispatch_afef] 寻址=X  偏移=+2  次数=47  X 值域=[0,1]  槽值域=[2,3]  越出 0..6=0  槽==$3b：47/47  槽==$19：0/47  归因={"B":47}
+  · ph$130b2 sta $45,X [sub_geom_band_b075] 寻址=X  偏移=+2  次数=30  X 值域=[0,1]  槽值域=[2,3]  越出 0..6=0  槽==$3b：30/30  槽==$19：0/30  归因={"B":30}
+  · ph$1315e sta $45,X [behave8_flip_rearm_b13c] 寻址=X  偏移=+2  次数=28  X 值域=[0,1]  槽值域=[2,3]  越出 0..6=0  槽==$3b：28/28  槽==$19：0/28  归因={"B":28}
+  · ph$1389d sta $4c,X [timer_pair_gate_b83c] 寻址=X  偏移=+2  次数=1  X 值域=[1,1]  槽值域=[3,3]  越出 0..6=0  槽==$3b：1/1  槽==$19：0/1  归因={"B":1}
+  · ph$12b28 sta $45,X [pair_behav_init_ab16] 寻址=X  偏移=+2  次数=2  X 值域=[0,1]  槽值域=[2,3]  越出 0..6=0  槽==$3b：2/2  槽==$19：0/2  归因={"B":2}
+  · ph$10504 sta $3c,X [clear_high_bits_8500] 寻址=X  偏移=-5  次数=1  X 值域=[5,5]  槽值域=[0,0]  越出 0..6=0  槽==$3b：0/1  槽==$19：1/1  归因={"B":1}
+  间接寻址写站（静态算不出 EA，运行时算出）=45 按写手={"ph$1fd7b[page4_fill_shift]":45}  落点数组分布={"316":7,"359":8,"361":8,"369":8,"3e7":7,"30f":7}  归因={"res":45}
+  判据说明：slot＝shift＋idxv 是恒等式（落进监视段就成立），**不能**当证据；能证伪的是①X 值域是否越出 0..6 ②槽号是否等于同一时刻循环槽 $3b／内核槽 $19 ③该写能否被路由解释
+
+## [A5] $03e7 身份（静态 [T4]＝8 写 6 读；本层只裁带内实际执行的部分）
+  写：总线 282 条 → 指令级 184 条；读点执行 [Q]=2
+  写手分布={"ph$1fd7b sta ($4),Y[page4_fill_shift]":7,"ph$ae40 inc $03e7,X[sprite_attr_dispatch_patch]":98,"ph$ad18 sta $03e7,X[timer_clear_if_flag34_8]":33,"ph$8777 sta $03e7,X[state26_gate_876b]":29,"ph$9364 sta $03e7,Y[state28_partnerlock_9321]":3,"ph$8a66 sta $03e7,X[slot_service_main_8a5d]":10,"ph$93aa sta $03e7,Y[state4f_timer_9385]":4}
+  写槽值域=[0,6]  归因={"res":138,"S":46}
+  读点分布={"ph$af6b[cond_state_pick_af63]":2}  读到的值分布={"0":2}
+  帧末逐槽比较：$03e7==$0316 共 9047 槽次，不等 4953 槽次，$03e7 非零槽次=424  帧域内 $03e7 全零的帧=1576/2000
+    抽样：f18000 s0 $03e7=0 $0316=4 ; f18000 s2 $03e7=1 $0316=2 ; f18000 s3 $03e7=0 $0316=2 ; f18001 s0 $03e7=0 $0316=4 ; f18001 s2 $03e7=1 $0316=2 ; f18001 s3 $03e7=0 $0316=2
+  静态 8 条写站带内执行 7 条；未执行：ph$09530 ph$09634（未执行≠不存在，换带可能命中）
+
+## [A6] 影子重放＝写面完备性（按 seq 施加全部写事件与磁带 poke，与每个帧末快照逐槽比较）
+  比较 125937 槽次  失配=0（写面对这九组数组完备：每一次帧末变化都有写事件支撑）
+
+## [A7] 族 B：bank4 的 scene_gate→两圈槽环→$8020→$806e→script 链
+  站点计数={"scroll":3211,"state":3211,"tick80c7":2004,"scene":1000,"scan":1000,"loopJs":1410,"triple":640,"cmd8236":640,"svc846f":640,"neg82ed":640,"gate8279":3}
+  $8020 入口的第 0 层 caller（静态三条：ph$10000 跳板 jmp／ph$121eb 槽环 jsr／ph$1edc3 主循环 jsr）={"ph$1fc8c@far_wrap_bank4_8000":1801,"ph$121eb@main_slot_scan_a1d3":1410}
+  每帧 $8020 次数分布={"1":390,"2":320,"3":264,"4":126,"5":177}
+  槽环 jsr 处 $3b 值域={"2":970,"3":440}（静态判据：只服务槽 2、3 两圈）
+  槽环扫描门现场：$3e,X bit7={"1":1410}  $c1,X==#$1e 命中=0/1410
+  三连与子调用计数 triple=640 cmd8236=640 svc846f=640 neg82ed=640（三连是子集的父集，静态＝jsr $8236/$846F/$82ED）
+  被分支抵达的两段：script_state_gate_8279=3  script_swap_delta_82c2=0（静态无 JSR/JMP 调用点，只由 $8236 体内 beq 落进 ⇒ 「静态进入者＝无」不等于「不执行」）
+  gate8279 决策前现场 $3c,X&3={"0":2,"2":1}  $bf,X={"0":2,"23":1}  $03e7,槽={"0":1,"1":2}  $0316,槽={"1":1,"3":2}
+
+## [A8] 残洞、未检验项、与已发表数对照
+  [N] 扫描环路由=3203（已发表 play1 2361／advL3 3203，精确对拍走同子窗口交叉表）
+  [N] 按槽路由分布={"0":937,"2":960,"3":442,"4":426,"5":438}  b7($43,X) 值分布={"0":689,"1":2514}（正文 §6 负面证据：某些槽在带内根本没有路由样本 ⇒ 缺正反对照）
+  [K] 运动内核=1955  d=0 早返=370  d>0 有效计算=1585（已发表 play1 1620／advL3 1955）
+  [K] 的第 0 层 caller 分布={"ph$8239@slot_restart_tail_81f2":1240,"ph$81eb@slot_decay_tail_81ca":147,"ph$8276@slot_timer_preset_825c":169,"ph$9fc5@triple_jsr_9fbf":118,"ph$87fc@pose7scale_a_87bf":64,"ph$995f@state60_65_countdown_9933":217}
+  写手直挂 [L] 计数=647  按站={"ph$10090":605,"ph$192fd":5,"ph$19301":5,"ph$1930d":5,"ph$1935a":3,"ph$1935f":3,"ph$1938c":5,"ph$10263":3,"ph$102b1":2,"ph$102a0":1,"ph$102bb":1,"ph$1d17c":3,"ph$1d19d":3,"ph$1d1a1":3}
+  帧末 $34 值域={"0":1935,"32":65}  帧末 $0424 值域={"9":1998,"19":2}  帧末 $0422 值域={"2":2000}
+
+（本分析器不命名 R-MOVE-2、不连接 Game::tick()、不改 Rust、不动 golden 与 idiom）

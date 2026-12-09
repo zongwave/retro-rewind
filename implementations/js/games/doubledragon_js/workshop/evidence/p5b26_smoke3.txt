@@ -1,0 +1,118 @@
+# P5b26 第二套派发家族 动态层分析  jsonl=/tmp/p5b26/smoke3.jsonl  行数=1769
+
+## [A0] 输入自检
+  事件计数={"P":6,"R":77,"U":38,"Z":7,"Y":12,"X":13,"S":30,"W":43,"V":99,"N":150,"K":86,"C":708,"F":100,"E":50,"M":150,"B":50,"D":50,"T":50,"G":50}
+  帧末快照帧域=3300-3399 共 100 条，覆盖缺口=0  重复=0  lap 值域=-1..87
+  写事件（总线级）=325  未反解=0  间接寻址=45  写手例程未归属=0
+  无主写手（ip 不在已证 spans）按 pc={}
+  写面双口径（全带＝从 frame 0 起记，影子重放必须如此；带内＝快照帧域 3300-3399，与 P5b25 窗口数对拍只看带内这一列）：
+    全带={"41":6,"43":77,"316":43,"359":30,"361":13,"369":12,"4a":38,"3e7":7,"30f":99}
+    带内={"43":26,"316":19,"359":14,"30f":58,"4a":12}
+
+## [A1] 族 A 入口恒等（事件层各记各的，谁也不给谁代证）
+  E=50  B=50(tkn=0 →50, tkn=1 →0)  D=50  ΣT=50  G=50
+  恒等：E==B? 是  D==B(tkn=0)? 是  ΣT==D? 是  G==E? 是
+  [E] 第 0 层 caller（静态唯一候选＝ph$1edba@main_frame_loop_ed88）={"ph$1edba@main_frame_loop_ed88":50}
+  [G] 按闸门分类（gate=0 ⇒ 目标例程 RTS 弹回假返回址；gate=1 ⇒ $34&7≠0 跳过派发）={"gate=0":50}
+  [G] 的第 0 层 caller={"main_frame_loop_ed88":50}
+  [T] 的第 0 层 caller（应＝ph$18846@far_dispatch_8825 ⇒ 族 A 签名通道自身可用）={"ph$18846@far_dispatch_8825":50}
+  [M] 各成员的第 0 层 caller={"pro→ph$18825@far_dispatch_8825":50,"svc→ph$18828@far_dispatch_8825":50,"guard→ph$18849@far_dispatch_8825":50}
+  [E]…[G] 括号=50 个（未闭合=0）  D≠1 或 T≠1 的括号=0  括号内 D 分布={"1":50}  T 分布={"1":50}  M 分布={"2":50}
+  每个括号恰好一次派发＝控制流闭合；括号按 seq 区间在分析器里重建，不参与写事件归因
+
+## [A2] $0424 值域与跳表逐项一致（动态 vs 静态 [T1]）
+  $0424 实测值域=0..0（静态表长=28 ⇒ 必须 ⊆[0,27]）  越界次数=0  逐值命中={"0":50}
+  逐次派发目标与静态表项不符=0（带内每一次命中都对得上静态表）
+  [T] 表项目标入口与静态表不符=0
+  [T] 实际执行过的目标={"idx0:box_gate_8885":50}
+  带内命中的表项 idx=0（未命中 27 项 ⇒ 静态清单不是运行清单）
+
+## [A3] 写事件归因（先折叠 RMW 成对总线写，再按三条独立签名分类）
+  折叠=0 对 ⇒ 指令级写事件=325（总线级 325 条；与 P5b25 的 434 总线写＝217 次执行同一条判据）
+  （A＝族 A far 派发；B＝族 B tick 链；S＝扫描环 jsr $80ad；A+重叠＝两条签名同时命中，须单独查明；res＝残洞）
+    $41: {"res":6}
+    $43: {"res":16,"S":37,"C":8,"B":16}
+    $316: {"res":7,"S":36}
+    $359: {"res":12,"S":18}
+    $361: {"res":10,"B":3}
+    $369: {"res":12}
+    $4a: {"res":13,"S":23,"B":2}
+    $3e7: {"res":7}
+    $30f: {"res":7,"C":46,"B":28,"S":18}
+  残洞按写手＋调用链前两层：
+    ph$1fd7b sta ($4),Y [page4_fill_shift] c0=ph$1ed42@main_init_ed0d c1=ph$1fffd@? c2=ph$1fffd@? ×45
+    ph$1d7fb sta $0,X [zp_clear_dd_dead_d7f7] c0=ph$1ed39@main_init_ed0d c1=ph$1fffd@? c2=ph$1fffd@? ×18
+    ph$1ef62 sta $3c,X [attract_park_loop_ef1f] c0=ph$1ed70@main_init_ed0d c1=ph$1fffd@? c2=ph$1fffd@? ×4
+    ph$192fd sta $45,X [slot_stream_spawn_92f7] c0=ph$18fb8@cmd_pack_spawn_8fa9 c1=ph$18f69@script_cmd_dispatch_8f18 c2=ph$18817@init_svc_8800 ×2
+    ph$19301 sta $036b,X [slot_stream_spawn_92f7] c0=ph$18fb8@cmd_pack_spawn_8fa9 c1=ph$18f69@script_cmd_dispatch_8f18 c2=ph$18817@init_svc_8800 ×2
+    ph$1930d sta $4c,X [slot_stream_spawn_92f7] c0=ph$18fb8@cmd_pack_spawn_8fa9 c1=ph$18f69@script_cmd_dispatch_8f18 c2=ph$18817@init_svc_8800 ×2
+    ph$19371 sta $45,X [slot_stream_spawn_92f7] c0=ph$18fb8@cmd_pack_spawn_8fa9 c1=ph$18f69@script_cmd_dispatch_8f18 c2=ph$18817@init_svc_8800 ×2
+    ph$1938c sta $035b,X [slot_stream_spawn_92f7] c0=ph$18fb8@cmd_pack_spawn_8fa9 c1=ph$18f69@script_cmd_dispatch_8f18 c2=ph$18817@init_svc_8800 ×2
+    ph$1ef6d sta $45 [attract_park_loop_ef1f] c0=ph$1ed70@main_init_ed0d c1=ph$1fffd@? c2=ph$1fffd@? ×1
+    ph$195c2 sta $43 [player_spawn_init_95ad] c0=ph$18809@init_svc_8800 c1=ph$1ee7e@attract_screen_init_ee28 c2=ph$1ed85@main_init_ed0d ×1
+    ph$195c4 sta $44 [player_spawn_init_95ad] c0=ph$18809@init_svc_8800 c1=ph$1ee7e@attract_screen_init_ee28 c2=ph$1ed85@main_init_ed0d ×1
+    ph$195de sta $0369 [player_spawn_init_95ad] c0=ph$18809@init_svc_8800 c1=ph$1ee7e@attract_screen_init_ee28 c2=ph$1ed85@main_init_ed0d ×1
+    ph$195e1 sta $036a [player_spawn_init_95ad] c0=ph$18809@init_svc_8800 c1=ph$1ee7e@attract_screen_init_ee28 c2=ph$1ed85@main_init_ed0d ×1
+    ph$195e4 sta $0359 [player_spawn_init_95ad] c0=ph$18809@init_svc_8800 c1=ph$1ee7e@attract_screen_init_ee28 c2=ph$1ed85@main_init_ed0d ×1
+    ph$195e7 sta $035a [player_spawn_init_95ad] c0=ph$18809@init_svc_8800 c1=ph$1ee7e@attract_screen_init_ee28 c2=ph$1ed85@main_init_ed0d ×1
+    ph$195fe sta $4a [player_spawn_init_95ad] c0=ph$18809@init_svc_8800 c1=ph$1ee7e@attract_screen_init_ee28 c2=ph$1ed85@main_init_ed0d ×1
+    ph$19600 sta $4b [player_spawn_init_95ad] c0=ph$18809@init_svc_8800 c1=ph$1ee7e@attract_screen_init_ee28 c2=ph$1ed85@main_init_ed0d ×1
+    ph$18811 sta $0361 [init_svc_8800] c0=ph$1ee7e@attract_screen_init_ee28 c1=ph$1ed85@main_init_ed0d c2=ph$1fffd@? ×1
+    ph$18814 sta $0362 [init_svc_8800] c0=ph$1ee7e@attract_screen_init_ee28 c1=ph$1ed85@main_init_ed0d c2=ph$1fffd@? ×1
+    ph$18f23 sta $41 [script_cmd_dispatch_8f18] c0=ph$18817@init_svc_8800 c1=ph$1ee7e@attract_screen_init_ee28 c2=ph$1ed85@main_init_ed0d ×1
+    ph$18f25 sta $42 [script_cmd_dispatch_8f18] c0=ph$18817@init_svc_8800 c1=ph$1ee7e@attract_screen_init_ee28 c2=ph$1ed85@main_init_ed0d ×1
+  [A3c] 族 C（bank6 的 log$8020 环经 log$8081 跳板）写事件 54 条：按数组×槽={"43":{"0":8},"30f":{"0":46}}
+    按写手例程={"slot_pre_state1_8164":4,"typepos_table_81b7":45,"slot_selector_a_845c":3,"state_write_table_81ca":2}
+    （与静态 [T9] 的环 1＝槽 0,1 / 环 2＝槽 4,5,6 对照：槽 2、3 应一条也没有）
+  [A3b] 两条族 A 通道交叉核对：落在 E…G 括号内的写=0  两条同时命中=0  只在括号=0  只在 c 链签名=0
+    只在括号的按「链三层是否用尽＋写手」={}
+    只在 c 链签名的按「写点自身是否在 far_dispatch 体内＋c0＋写手」={}NaN
+
+## [A4] 非规范基址写站裁决（静态 [T8] 与 P5b14『$45,x 是另一张表』的冲突，本层给判据）
+  · ph$1d7fb sta $0,X [zp_clear_dd_dead_d7f7] 寻址=X  偏移=-65  次数=18  X 值域=[65,82]  槽值域=[0,8]  越出 0..6=2  槽==$3b：3/18  槽==$19：0/18  归因={"res":18}
+  · ph$1ef62 sta $3c,X [attract_park_loop_ef1f] 寻址=X  偏移=-7  次数=4  X 值域=[5,8]  槽值域=[0,1]  越出 0..6=0  槽==$3b：2/4  槽==$19：0/4  归因={"res":4}
+  · ph$192fd sta $45,X [slot_stream_spawn_92f7] 寻址=X  偏移=+2  次数=2  X 值域=[0,1]  槽值域=[2,3]  越出 0..6=0  槽==$3b：0/2  槽==$19：0/2  归因={"res":2}
+  · ph$1930d sta $4c,X [slot_stream_spawn_92f7] 寻址=X  偏移=+2  次数=2  X 值域=[0,1]  槽值域=[2,3]  越出 0..6=0  槽==$3b：0/2  槽==$19：0/2  归因={"res":2}
+  · ph$19371 sta $45,X [slot_stream_spawn_92f7] 寻址=X  偏移=+2  次数=2  X 值域=[0,1]  槽值域=[2,3]  越出 0..6=0  槽==$3b：0/2  槽==$19：0/2  归因={"res":2}
+  · ph$12a00 sta $45,X [behave_main_a994] 寻址=X  偏移=+2  次数=7  X 值域=[0,1]  槽值域=[2,3]  越出 0..6=0  槽==$3b：7/7  槽==$19：2/7  归因={"B":7}
+  · ph$13795 sta $45,X [engage_state_net_b716] 寻址=X  偏移=+2  次数=2  X 值域=[0,1]  槽值域=[2,3]  越出 0..6=0  槽==$3b：2/2  槽==$19：1/2  归因={"B":2}
+  · ph$13780 sta $45,X [engage_state_net_b716] 寻址=X  偏移=+2  次数=1  X 值域=[1,1]  槽值域=[3,3]  越出 0..6=0  槽==$3b：1/1  槽==$19：0/1  归因={"B":1}
+  · ph$1378e sta $45,X [engage_state_net_b716] 寻址=X  偏移=+2  次数=1  X 值域=[0,0]  槽值域=[2,2]  越出 0..6=0  槽==$3b：1/1  槽==$19：1/1  归因={"B":1}
+  · ph$12f4e sta $45,X [behave3_partner_hold_af3a] 寻址=X  偏移=+2  次数=1  X 值域=[0,0]  槽值域=[2,2]  越出 0..6=0  槽==$3b：1/1  槽==$19：0/1  归因={"B":1}
+  · ph$1322d sta $45,X [flip_toggle_b21a] 寻址=X  偏移=+2  次数=1  X 值域=[0,0]  槽值域=[2,2]  越出 0..6=0  槽==$3b：1/1  槽==$19：0/1  归因={"B":1}
+  · ph$137f4 sta $4c,X [engage_state_net_b716] 寻址=X  偏移=+2  次数=1  X 值域=[1,1]  槽值域=[3,3]  越出 0..6=0  槽==$3b：1/1  槽==$19：0/1  归因={"B":1}
+  · ph$12a4e sta $45,X [timer_stage0_aa39] 寻址=X  偏移=+2  次数=1  X 值域=[1,1]  槽值域=[3,3]  越出 0..6=0  槽==$3b：1/1  槽==$19：0/1  归因={"B":1}
+  · ph$13859 sta $45,X [timer_pair_gate_b83c] 寻址=X  偏移=+2  次数=1  X 值域=[1,1]  槽值域=[3,3]  越出 0..6=0  槽==$3b：1/1  槽==$19：0/1  归因={"B":1}
+  间接寻址写站（静态算不出 EA，运行时算出）=45 按写手={"ph$1fd7b[page4_fill_shift]":45}  落点数组分布={"316":7,"359":8,"361":8,"369":8,"3e7":7,"30f":7}  归因={"res":45}
+  判据说明：slot＝shift＋idxv 是恒等式（落进监视段就成立），**不能**当证据；能证伪的是①X 值域是否越出 0..6 ②槽号是否等于同一时刻循环槽 $3b／内核槽 $19 ③该写能否被路由解释
+
+## [A5] $03e7 身份（静态 [T4]＝8 写 6 读；本层只裁带内实际执行的部分）
+  写：总线 7 条 → 指令级 7 条；读点执行 [Q]=0
+  写手分布={"ph$1fd7b sta ($4),Y[page4_fill_shift]":7}
+  写槽值域=[0,6]  归因={"res":7}
+  读点分布={}  读到的值分布={}
+  帧末逐槽比较：$03e7==$0316 共 502 槽次，不等 198 槽次，$03e7 非零槽次=0  帧域内 $03e7 全零的帧=100/100
+    抽样：f3300 s0 $03e7=0 $0316=4 ; f3300 s2 $03e7=0 $0316=5 ; f3300 s3 $03e7=0 $0316=2 ; f3301 s0 $03e7=0 $0316=4 ; f3301 s2 $03e7=0 $0316=5 ; f3301 s3 $03e7=0 $0316=2
+  静态 8 条写站带内执行 1 条；未执行：ph$08777 ph$08a66 ph$09364 ph$093aa ph$09530 ph$09634 ph$0ad18 ph$0ae40（未执行≠不存在，换带可能命中）
+
+## [A6] 影子重放＝写面完备性（按 seq 施加全部写事件与磁带 poke，与每个帧末快照逐槽比较）
+  比较 6237 槽次  失配=0（写面对这九组数组完备：每一次帧末变化都有写事件支撑）
+
+## [A7] 族 B：bank4 的 scene_gate→两圈槽环→$8020→$806e→script 链
+  站点计数={"scroll":150,"state":150,"tick80c7":128,"scene":50,"scan":50,"loopJs":100,"triple":20,"cmd8236":20,"svc846f":20,"neg82ed":20}
+  $8020 入口的第 0 层 caller（静态三条：ph$10000 跳板 jmp／ph$121eb 槽环 jsr／ph$1edc3 主循环 jsr）={"ph$1fc8c@far_wrap_bank4_8000":50,"ph$121eb@main_slot_scan_a1d3":100}
+  每帧 $8020 次数分布={"1":21,"2":21,"3":29}
+  槽环 jsr 处 $3b 值域={"2":50,"3":50}（静态判据：只服务槽 2、3 两圈）
+  槽环扫描门现场：$3e,X bit7={"1":100}  $c1,X==#$1e 命中=0/100
+  三连与子调用计数 triple=20 cmd8236=20 svc846f=20 neg82ed=20（三连是子集的父集，静态＝jsr $8236/$846F/$82ED）
+  被分支抵达的两段：script_state_gate_8279=0  script_swap_delta_82c2=0（静态无 JSR/JMP 调用点，只由 $8236 体内 beq 落进 ⇒ 「静态进入者＝无」不等于「不执行」）
+
+## [A8] 残洞、未检验项、与已发表数对照
+  [N] 扫描环路由=150（已发表 play1 2361／advL3 3203，精确对拍走同子窗口交叉表）
+  [N] 按槽路由分布={"0":50,"2":50,"3":50}  b7($43,X) 值分布={"0":13,"1":137}（正文 §6 负面证据：某些槽在带内根本没有路由样本 ⇒ 缺正反对照）
+  [K] 运动内核=86  d=0 早返=27  d>0 有效计算=59（已发表 play1 1620／advL3 1955）
+  [K] 的第 0 层 caller 分布={"ph$8239@slot_restart_tail_81f2":40,"ph$8276@slot_timer_preset_825c":17,"ph$83e4@slot_init_tail_b_cold_83de":20,"ph$81eb@slot_decay_tail_81ca":9}
+  写手直挂 [L] 计数=0  按站={}
+  帧末 $34 值域={"0":100}  帧末 $0424 值域={"0":100}  帧末 $0422 值域={"0":100}
+
+（本分析器不命名 R-MOVE-2、不连接 Game::tick()、不改 Rust、不动 golden 与 idiom）

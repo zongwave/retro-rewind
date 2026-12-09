@@ -1,0 +1,415 @@
+# P5b26 第二套派发家族 静态层（与磁带无关；零规则落地）
+
+## [T1] far 跳表 phys$1884D 原始字节两两解析：表长=28 项（idx＝$0424，字节偏移＝2×$0424）
+  表长判据＝从 idx0 起的极大前缀，每项目标 ∈[$8000,$9FFF] 且落点在已证 spans 的指令边界；表尾 phys$18885 = ph$18885 归属 box_gate_8885（其入口 ph$18885）＝恰是 idx0 的目标，不是第 28 项
+  idx 0 raw[85 88] → log$8885 ph$18885  @box_gate_8885   首指令:lda $0425  span=ph$18885-ph$18897
+  idx 1 raw[97 88] → log$8897 ph$18897  @p1_service_8897   首指令:lda $0429  span=ph$18897-ph$188c2
+  idx 2 raw[c9 88] → log$88c9 ph$188c9  @rec_eq4_88c9   首指令:jsr $92d5  span=ph$188c9-ph$188f0
+  idx 3 raw[c2 88] → log$88c2 ph$188c2  @skip_tramp_88c2   首指令:inc $0423  span=ph$188c2-ph$188c9
+  idx 4 raw[83 96] → log$9683 ph$19683  @grab_pair_service_9683   首指令:lda $0428  span=ph$19683-ph$1974a
+  idx 5 raw[56 8b] → log$8b56 ph$18b56  @pad_hint_gate_8b56   首指令:ldx #$0  span=ph$18b56-ph$18bbc
+  idx 6 raw[bc 8b] → log$8bbc ph$18bbc  @far_skip_8bbc   首指令:lda $0480  span=ph$18bbc-ph$18bc8
+  idx 7 raw[f0 88] → log$88f0 ph$188f0  @script_flag_dispatch_88f0   首指令:jsr $92d5  span=ph$188f0-ph$18945
+  idx 8 raw[e9 89] → log$89e9 ph$189e9  @attract_flag_89e9   首指令:lda $07fe  span=ph$189e9-ph$189f7
+  idx 9 raw[f7 89] → log$89f7 ph$189f7  @mode34_89f7   首指令:lda $34  span=ph$189f7-ph$18a6e
+  idx10 raw[bc 8b] → log$8bbc ph$18bbc  @far_skip_8bbc   首指令:lda $0480  span=ph$18bbc-ph$18bc8
+  idx11 raw[96 88] → log$8896 ph$18896（**体内裸 RTS 入口**＝空动作项）  @box_gate_8885   首指令:rts $29ad  span=ph$18885-ph$18897
+  idx12 raw[c8 8b] → log$8bc8 ph$18bc8  @timer_tick1_8bc8   首指令:lda $f5  span=ph$18bc8-ph$18be6
+  idx13 raw[e6 8b] → log$8be6 ph$18be6  @timer_tick4_8be6   首指令:lda $f5  span=ph$18be6-ph$18c0a
+  idx14 raw[a 8c] → log$8c0a ph$18c0a  @swing_svc_8c0a   首指令:lda $04a5  span=ph$18c0a-ph$18c40
+  idx15 raw[40 8c] → log$8c40 ph$18c40  @snd_step_8c40   首指令:jsr $cfc4  span=ph$18c40-ph$18c50
+  idx16 raw[c2 88] → log$88c2 ph$188c2  @skip_tramp_88c2   首指令:inc $0423  span=ph$188c2-ph$188c9
+  idx17 raw[c2 88] → log$88c2 ph$188c2  @skip_tramp_88c2   首指令:inc $0423  span=ph$188c2-ph$188c9
+  idx18 raw[50 8c] → log$8c50 ph$18c50  @hook_probe_8c50   首指令:jsr $fca1  span=ph$18c50-ph$18c5b
+  idx19 raw[c2 88] → log$88c2 ph$188c2  @skip_tramp_88c2   首指令:inc $0423  span=ph$188c2-ph$188c9
+  idx20 raw[5b 8c] → log$8c5b ph$18c5b  @boss_meter_8c5b   首指令:jsr $cf3c  span=ph$18c5b-ph$18ce4
+  idx21 raw[ea 8c] → log$8cea ph$18cea（非例程入口，落点在体内 op=ce）  @wave_count_svc_8ce4   首指令:dec $042a  span=ph$18ce4-ph$18d0f
+  idx22 raw[c2 88] → log$88c2 ph$188c2  @skip_tramp_88c2   首指令:inc $0423  span=ph$188c2-ph$188c9
+  idx23 raw[f 8d] → log$8d0f ph$18d0f  @scroll16_step_8d0f   首指令:lda $d0  span=ph$18d0f-ph$18d3d
+  idx24 raw[3d 8d] → log$8d3d ph$18d3d  @grab_seq_8d3d   首指令:lda $f9  span=ph$18d3d-ph$18dd3
+  idx25 raw[fc 8d] → log$8dfc ph$18dfc  @slot_rec_gate_8dfc   首指令:lda $0425  span=ph$18dfc-ph$18e11
+  idx26 raw[60 8e] → log$8e60 ph$18e60  @hold_timer_8e60   首指令:lda $063f  span=ph$18e60-ph$18e86
+  idx27 raw[c2 88] → log$88c2 ph$188c2  @skip_tramp_88c2   首指令:inc $0423  span=ph$188c2-ph$188c9
+  表尾之后 8 项原始解析（证明「再长就不成立」）：idx28=$25ad(出界) idx29=$f004(出界) idx30=$2009(出界) idx31=$8b47(在界但前缀已断) idx32=$0390(出界) idx33=$1220(出界) idx34=$608b(出界) idx35=$2520(出界)
+  索引侧上限核对：asl a ⇒ X＝(2×$0424)&$FF ⇒ $0424≥28 会读到表外、$0424≥$80 会回绕 ⇒ 动态层必须给出 $0424 实际值域
+
+## [T2] 谁进入 far_dispatch（log $8825 / 边界 $8849）
+  目标$8825  jsr @ph$107a7 log$87a7 [object_script_engine] 站点所在窗=$8000 窗  ⇒ 同窗，物理落点唯一 = ph$10825@cond_offset_delta_sign
+  目标$8825  jsr @ph$1edba log$edba [main_frame_loop_ed88] 站点所在窗=$e000 窗  ⇒ 跨窗，落点取决于运行时映射，交动态层
+  目标$8849：**全 PRG 无 JSR/JMP 静态调用点** ⇒ 该边界只能由两条路到达：①$882F 的 bne（$34&7≠0 时跳过派发）②far 目标例程末尾 RTS 弹回假返回址（压 #$88/#$48 ⇒ $8848，RTS 自带 +1 ⇒ $8849）
+
+## [T3] 家族成员及其同窗一层被调例程的写站普查（$43..$52／$030F..$031C／$03E5..$03EF）
+  家族根=25 个（表目标＋序言/尾声）；根内**数组**写站=4 条＋标量写站 10 条，同窗一层再贡献 46 条（明细见下，别名寻址的集中在 [T8]）
+  · far_dispatch_8825 入口 ph$18825  本例程写站=0  同窗被调=3  跨窗被调(不跟进)=0
+  · pad_select_service_98e4 入口 ph$198e4  本例程写站=0  同窗被调=1  跨窗被调(不跟进)=0
+      ↳经 ph$1990c jsr $8f18 到 script_cmd_dispatch_8f18：ph$18f23 sta $41 ; ph$18f25 sta $42
+  · stage_gate_service_8ed3 入口 ph$18ed3  本例程写站=0  同窗被调=0  跨窗被调(不跟进)=2
+  · stage_flag_guard_948f 入口 ph$1948f  本例程写站=0  同窗被调=0  跨窗被调(不跟进)=0
+  · box_gate_8885 入口 ph$18885  本例程写站=0  同窗被调=3  跨窗被调(不跟进)=0
+      ↳经 ph$18893 jsr $8b25 到 stage_slot_svc_8b25：ph$18b3b sta $41 ; ph$18b3d sta $42
+  · p1_service_8897 入口 ph$18897  本例程写站=2  同窗被调=2  跨窗被调(不跟进)=1
+      ph$188aa sta $42  基址$42  [scalar 规范=$43,x 选择子 标量写入（不是槽数组元素）]
+      ph$188b8 sta $42  基址$42  [scalar 规范=$43,x 选择子 标量写入（不是槽数组元素）]
+  · rec_eq4_88c9 入口 ph$188c9  本例程写站=0  同窗被调=2  跨窗被调(不跟进)=0
+      ↳经 ph$188ec jsr $8f18 到 script_cmd_dispatch_8f18：ph$18f23 sta $41 ; ph$18f25 sta $42
+  · skip_tramp_88c2 入口 ph$188c2  本例程写站=0  同窗被调=1  跨窗被调(不跟进)=0
+      ↳经 ph$188c5 jsr $8f18 到 script_cmd_dispatch_8f18：ph$18f23 sta $41 ; ph$18f25 sta $42
+  · grab_pair_service_9683 入口 ph$19683  本例程写站=2  同窗被调=9  跨窗被调(不跟进)=0
+      ph$19715 sta $43,X  基址$43,X  [array 规范=$43,x 选择子 规范基址：索引＝槽号]
+      ph$19727 sta $43,X  基址$43,X  [array 规范=$43,x 选择子 规范基址：索引＝槽号]
+      ↳经 ph$196b7 jsr $9770 到 grab_attempt_9770：ph$197bd sta $43,X ; ph$197e7 sta $43,X
+      ↳经 ph$196bf jsr $8f18 到 script_cmd_dispatch_8f18：ph$18f23 sta $41 ; ph$18f25 sta $42
+      ↳经 ph$196f0 jsr $9770 到 grab_attempt_9770：ph$197bd sta $43,X ; ph$197e7 sta $43,X
+      ↳经 ph$19740 jsr $8f18 到 script_cmd_dispatch_8f18：ph$18f23 sta $41 ; ph$18f25 sta $42
+  · pad_hint_gate_8b56 入口 ph$18b56  本例程写站=6  同窗被调=1  跨窗被调(不跟进)=3
+      ph$18b78 sta $43  基址$43  [scalar 规范=$43,x 选择子 标量写入（不是槽数组元素）]
+      ph$18b7a sta $44  基址$44  [scalar 规范=$43,x 选择子 标量写入（不是槽数组元素）]
+      ph$18b90 sta $4a  基址$4a  [scalar 规范=$4a,x 闩锁 标量写入（不是槽数组元素）]
+      ph$18b96 sta $4b  基址$4b  [scalar 规范=$4a,x 闩锁 标量写入（不是槽数组元素）]
+      ph$18b9a sta $0359  基址$359  [scalar 规范=$0359,x 标量写入（不是槽数组元素）]
+      ph$18b9d sta $035a  基址$35a  [scalar 规范=$0359,x 标量写入（不是槽数组元素）]
+      ↳经 ph$18bb8 jsr $8f18 到 script_cmd_dispatch_8f18：ph$18f23 sta $41 ; ph$18f25 sta $42
+  · far_skip_8bbc 入口 ph$18bbc  本例程写站=0  同窗被调=1  跨窗被调(不跟进)=0
+      ↳经 ph$18bc4 jsr $8f18 到 script_cmd_dispatch_8f18：ph$18f23 sta $41 ; ph$18f25 sta $42
+  · script_flag_dispatch_88f0 入口 ph$188f0  本例程写站=0  同窗被调=8  跨窗被调(不跟进)=0
+      ↳经 ph$1893f jsr $8f18 到 script_cmd_dispatch_8f18：ph$18f23 sta $41 ; ph$18f25 sta $42
+  · attract_flag_89e9 入口 ph$189e9  本例程写站=0  同窗被调=1  跨窗被调(不跟进)=0
+      ↳经 ph$189f3 jsr $8f18 到 script_cmd_dispatch_8f18：ph$18f23 sta $41 ; ph$18f25 sta $42
+  · mode34_89f7 入口 ph$189f7  本例程写站=0  同窗被调=8  跨窗被调(不跟进)=2
+      ↳经 ph$18a29 jsr $8b25 到 stage_slot_svc_8b25：ph$18b3b sta $41 ; ph$18b3d sta $42
+      ↳经 ph$18a46 jsr $92f7 到 slot_stream_spawn_92f7：ph$192fd sta $45,X ; ph$19301 sta $036b,X ; ph$1930d sta $4c,X ; ph$1935a sta $004a,Y ; ph$1935f sta $0043,Y ; ph$19371 sta $45,X ; ph$19379 sta $0311,X ; ph$1938c sta $035b,X
+  · timer_tick1_8bc8 入口 ph$18bc8  本例程写站=0  同窗被调=1  跨窗被调(不跟进)=2
+      ↳经 ph$18be2 jsr $8f18 到 script_cmd_dispatch_8f18：ph$18f23 sta $41 ; ph$18f25 sta $42
+  · timer_tick4_8be6 入口 ph$18be6  本例程写站=0  同窗被调=1  跨窗被调(不跟进)=2
+      ↳经 ph$18c06 jsr $8f18 到 script_cmd_dispatch_8f18：ph$18f23 sta $41 ; ph$18f25 sta $42
+  · swing_svc_8c0a 入口 ph$18c0a  本例程写站=0  同窗被调=2  跨窗被调(不跟进)=2
+      ↳经 ph$18c3c jsr $8f18 到 script_cmd_dispatch_8f18：ph$18f23 sta $41 ; ph$18f25 sta $42
+  · snd_step_8c40 入口 ph$18c40  本例程写站=0  同窗被调=0  跨窗被调(不跟进)=1
+  · hook_probe_8c50 入口 ph$18c50  本例程写站=0  同窗被调=0  跨窗被调(不跟进)=1
+  · boss_meter_8c5b 入口 ph$18c5b  本例程写站=2  同窗被调=1  跨窗被调(不跟进)=5
+      ph$18cd9 sta $41  基址$41  [scalar 规范=$43,x 选择子 标量写入（不是槽数组元素）]
+      ph$18cdb sta $42  基址$42  [scalar 规范=$43,x 选择子 标量写入（不是槽数组元素）]
+      ↳经 ph$18ce0 jsr $8f18 到 script_cmd_dispatch_8f18：ph$18f23 sta $41 ; ph$18f25 sta $42
+  · wave_count_svc_8ce4 入口 ph$18ce4  本例程写站=0  同窗被调=1  跨窗被调(不跟进)=2
+  · scroll16_step_8d0f 入口 ph$18d0f  本例程写站=0  同窗被调=1  跨窗被调(不跟进)=1
+  · grab_seq_8d3d 入口 ph$18d3d  本例程写站=2  同窗被调=2  跨窗被调(不跟进)=3
+      ph$18d86 sta $43,X  基址$43,X  [array 规范=$43,x 选择子 规范基址：索引＝槽号]
+      ph$18d8a sta $4a,X  基址$4a,X  [array 规范=$4a,x 闩锁 规范基址：索引＝槽号]
+  · slot_rec_gate_8dfc 入口 ph$18dfc  本例程写站=0  同窗被调=4  跨窗被调(不跟进)=0
+      ↳经 ph$18e0a jsr $8b25 到 stage_slot_svc_8b25：ph$18b3b sta $41 ; ph$18b3d sta $42
+  · hold_timer_8e60 入口 ph$18e60  本例程写站=0  同窗被调=1  跨窗被调(不跟进)=0
+      ↳经 ph$18e82 jsr $8f18 到 script_cmd_dispatch_8f18：ph$18f23 sta $41 ; ph$18f25 sta $42
+
+## [T4] $03e7 全 ROM 普查（W=写 r=读，含 $03e5..$03ef 邻字节）
+  W ph$08777 sta $03e7,X  索引,X  @state26_gate_876b
+  W ph$08a66 sta $03e7,X  索引,X  @slot_service_main_8a5d
+  W ph$09364 sta $03e7,Y  索引,Y  @state28_partnerlock_9321
+  r ph$093a4 lda $03e7,Y  索引,Y  @state4f_timer_9385
+  W ph$093aa sta $03e7,Y  索引,Y  @state4f_timer_9385
+  r ph$093c0 lda $03e7,Y  索引,Y  @state4f_timer_9385
+  r ph$0952a lda $03e7,Y  索引,Y  @state52_release_9518
+  W ph$09530 sta $03e7,Y  索引,Y  @state52_release_9518
+  r ph$0955a lda $03e7,Y  索引,Y  @state52_release_9518
+  W ph$09634 sta $03e7,Y  索引,Y  @state54_reset_9617
+  W ph$0ad18 sta $03e7,X  索引,X  @timer_clear_if_flag34_8
+  W ph$0ae40 inc $03e7,X  索引,X  @sprite_attr_dispatch_patch
+  r ph$0af1a lda $03e7,X  索引,X  @state_zero_window_aeeb
+  r ph$0af6b lda $03e7,X  索引,X  @cond_state_pick_af63
+  合计 14 条（W=8 r=6 ?=0）
+  对照：$0316 同法普查 = 80 条
+
+## [T5] bank4 tick 链（P5b25 遗留写站 ph$102b1 所在的这条）
+  · scene_gate_a1c8 入口 ph$121c8 log$a1c8 spans=ph$121c8-ph$121d3  直落=可能直落（前一条 ph$121c6 ora ($80,X)）
+      静态进入者：ph$10003 jmp[跨窗→运行时定]@bank4_tramp_scenegate_8003
+  · main_slot_scan_a1d3 入口 ph$121d3 log$a1d3 spans=ph$121d3-ph$12228  直落=可能直落（前一条 ph$121d1 beq ph$12228）
+      静态进入者：(无)
+  · slot_stream_spawn_92f7 入口 ph$192f7 log$92f7 spans=ph$192f7-ph$19400  直落=否(rts)（前一条 ph$192f6 rts $81a9）
+      静态进入者：ph$18a46 jsr[同窗→本副本]@mode34_89f7 ; ph$18b1e jsr[同窗→本副本]@slot_rec_load_8b12 ; ph$18fb8 jsr[同窗→本副本]@cmd_pack_spawn_8fa9
+      写站 ph$192fd sta $45,X  [zp $41..$52（选择子/闩锁页，规范基址 $43/$4a）]
+      写站 ph$19301 sta $036b,X  [$0359..$036D（脚本记录/状态页）]
+      写站 ph$1930d sta $4c,X  [zp $41..$52（选择子/闩锁页，规范基址 $43/$4a）]
+      写站 ph$1935a sta $004a,Y  [zp $41..$52（选择子/闩锁页，规范基址 $43/$4a）]
+      写站 ph$1935f sta $0043,Y  [zp $41..$52（选择子/闩锁页，规范基址 $43/$4a）]
+      写站 ph$19371 sta $45,X  [zp $41..$52（选择子/闩锁页，规范基址 $43/$4a）]
+      写站 ph$19379 sta $0311,X  [$030D..$031E（角度/距离参数页，规范基址 $030F/$0316）]
+      写站 ph$1938c sta $035b,X  [$0359..$036D（脚本记录/状态页）]
+  · enemy_spawn_sweep_d140 入口 ph$1d142 log$d142 spans=ph$1d140-ph$1d1d9  直落=可能直落（前一条 ph$1d13f isb $01a2,Y）
+      静态进入者：ph$18e90 jsr[固定区唯一落点→本副本（目标比登记入口早 2 字节）]@mode4_gate_8e86 ; ph$18eeb jsr[固定区唯一落点→本副本（目标比登记入口早 2 字节）]@stage_gate_service_8ed3
+      写站 ph$1d17c sta $0359,Y  [$0359..$036D（脚本记录/状态页）]
+      写站 ph$1d19d sta $4a,X  [zp $41..$52（选择子/闩锁页，规范基址 $43/$4a）]
+      写站 ph$1d1a1 sta $43,X  [zp $41..$52（选择子/闩锁页，规范基址 $43/$4a）]
+  · bank4_tramp_scrolltick_8000 入口 ph$10000 log$8000 spans=ph$10000-ph$10003  直落=可能直落（前一条 ph$0fffe beq ph$10003）
+      静态进入者：ph$03aa8 jsr[跨窗→运行时定]@(未归属) ; ph$1a448 jsr[跨窗→运行时定]@(未归属) ; ph$1fc2c jsr[跨窗→运行时定]@far_wrap_bank5_8000_w7ff ; ph$1fc4c jsr[跨窗→运行时定]@far_wrap_bank2_8000 ; ph$1fc8c jsr[跨窗→运行时定]@far_wrap_bank4_8000 ; ph$3aef6 jsr[跨窗→运行时定]@(未归属) ; ph$3bd4e jsr[跨窗→运行时定]@(未归属)
+  · slot_scroll_tick_8020 入口 ph$10020 log$8020 spans=ph$10020-ph$1006e  直落=可能直落（前一条 ph$1001f nop #$8a）
+      静态进入者：ph$10000 jmp[同窗→本副本]@bank4_tramp_scrolltick_8000 ; ph$121eb jsr[跨窗→运行时定]@main_slot_scan_a1d3 ; ph$1edc3 jsr[跨窗→运行时定]@main_frame_loop_ed88
+  · slot_state_tick_806e 入口 ph$1006e log$806e spans=ph$1006e-ph$100c7  直落=否(rts)（前一条 ph$1006d rts $3ba6）
+      静态进入者：ph$1004f jsr[同窗→本副本]@slot_scroll_tick_8020
+      写站 ph$10090 sta $0369,X  [$0359..$036D（脚本记录/状态页）]
+  · script_cmd_8236 入口 ph$10236 log$8236 spans=ph$10236-ph$10279  直落=否(rts)（前一条 ph$10235 rts $e520）
+      静态进入者：ph$100bd jsr[同窗→本副本]@slot_state_tick_806e
+      写站 ph$10270 sta $0359,X  [$0359..$036D（脚本记录/状态页）]
+      写站 ph$10275 sta $0361,X  [$0359..$036D（脚本记录/状态页）]
+  · script_state_gate_8279 入口 ph$10279 log$8279 spans=ph$10279-ph$102c2  直落=否(rts)（前一条 ph$10278 rts $3cb5）
+      静态进入者：(无)
+      写站 ph$1029a sta $43,X  [zp $41..$52（选择子/闩锁页，规范基址 $43/$4a）]
+      写站 ph$102a0 sta $43,X  [zp $41..$52（选择子/闩锁页，规范基址 $43/$4a）]
+      写站 ph$102b1 sta $0316,X  [$030D..$031E（角度/距离参数页，规范基址 $030F/$0316）]
+      写站 ph$102bb sta $030f,X  [$030D..$031E（角度/距离参数页，规范基址 $030F/$0316）]
+  · script_swap_delta_82c2 入口 ph$102c2 log$82c2 spans=ph$102c2-ph$102ed  直落=否(rts)（前一条 ph$102c1 rts $59bd）
+      静态进入者：(无)
+      写站 ph$102c9 sta $0359,X  [$0359..$036D（脚本记录/状态页）]
+      写站 ph$102d1 sta $0359,X  [$0359..$036D（脚本记录/状态页）]
+      写站 ph$102e3 sta $0359,X  [$0359..$036D（脚本记录/状态页）]
+      写站 ph$102e8 sta $0361,X  [$0359..$036D（脚本记录/状态页）]
+  · script_neg_delta_82ed 入口 ph$102ed log$82ed spans=ph$102ed-ph$1030a  直落=否(rts)（前一条 ph$102ec rts $25bd）
+      静态进入者：ph$100c3 jsr[同窗→本副本]@slot_state_tick_806e
+  · slot_script_tick_80c7 入口 ph$100c7 log$80c7 spans=ph$100c7-ph$101a7  直落=否(rts)（前一条 ph$100c6 rts $3cb5）
+      静态进入者：ph$100b4 jsr[同窗→本副本]@slot_state_tick_806e
+      写站 ph$10132 sta $0359,X  [$0359..$036D（脚本记录/状态页）]
+      写站 ph$10137 sta $0361,X  [$0359..$036D（脚本记录/状态页）]
+      写站 ph$10194 sta $43,X  [zp $41..$52（选择子/闩锁页，规范基址 $43/$4a）]
+      写站 ph$1019a sta $43,X  [zp $41..$52（选择子/闩锁页，规范基址 $43/$4a）]
+      写站 ph$1019e sta $0359,X  [$0359..$036D（脚本记录/状态页）]
+      写站 ph$101a3 sta $0361,X  [$0359..$036D（脚本记录/状态页）]
+
+## [T8] 非规范基址写站（预测，不预设结论）：若「索引＝槽号＋(规范基址−实际基址)」成立，落点就是扫描环正在用的同一批槽数组；动态层每条写事件都要检验
+  ph$192fd sta $45,X  最近规范=$43,x 选择子 偏移2  属主=slot_stream_spawn_92f7（经 ph$18a46 jsr $92f7）
+  ph$19301 sta $036b,X  最近规范=$0369,x 偏移2  属主=slot_stream_spawn_92f7（经 ph$18a46 jsr $92f7）
+  ph$1930d sta $4c,X  最近规范=$4a,x 闩锁 偏移2  属主=slot_stream_spawn_92f7（经 ph$18a46 jsr $92f7）
+  ph$19371 sta $45,X  最近规范=$43,x 选择子 偏移2  属主=slot_stream_spawn_92f7（经 ph$18a46 jsr $92f7）
+  ph$19379 sta $0311,X  最近规范=$030F,x 角度 偏移2  属主=slot_stream_spawn_92f7（经 ph$18a46 jsr $92f7）
+  ph$1938c sta $035b,X  最近规范=$0359,x 偏移2  属主=slot_stream_spawn_92f7（经 ph$18a46 jsr $92f7）
+  合计 6 条。与 P5b14『$45,x 是另一张表』的说法正面冲突 ⇒ 本批动态层给判据，静态层不裁决
+
+## [T6] 主循环里的兄弟调用（far_dispatch 与 bank4 tick 链是否同一层）
+  main_frame_loop_ed88 ph$1ed88 spans=ph$1ed88-ph$1edd9 内 JSR/JMP 共 21 条：
+     0 ph$1ed8c jsr $e7a2  同窗→ph$1e7a2@screenoff_records_e7a2
+     1 ph$1ed8f jsr $eee4  同窗→ph$1eee4@pad_up_flip_eee4
+     2 ph$1ed9c jsr $fc92  同窗→ph$1fc92@far_wrap_bank2_8006
+     3 ph$1ed9f jsr $dfad  跨窗→(跨窗，运行时定)
+     4 ph$1eda2 jsr $d6d0  跨窗→(跨窗，运行时定)
+     5 ph$1eda5 jsr $d9f3  跨窗→(跨窗，运行时定)
+     6 ph$1eda8 jsr $b1b0  跨窗→(跨窗，运行时定)
+     7 ph$1edab jsr $deda  跨窗→(跨窗，运行时定)
+     8 ph$1edae jsr $ba70  跨窗→(跨窗，运行时定)
+     9 ph$1edb1 jsr $bc14  跨窗→(跨窗，运行时定)
+    10 ph$1edb4 jsr $bd41  跨窗→(跨窗，运行时定)
+    11 ph$1edb7 jsr $a530  跨窗→(跨窗，运行时定)
+    12 ph$1edba jsr $8825  跨窗→(跨窗，运行时定)
+    13 ph$1edbd jsr $fc74  同窗→ph$1fc74@far_wrap_bank2_8003
+    14 ph$1edc0 jsr $fc43  同窗→ph$1fc43@far_wrap_bank2_8000
+    15 ph$1edc3 jsr $8020  跨窗→(跨窗，运行时定)
+    16 ph$1edc6 jsr $d039  跨窗→(跨窗，运行时定)
+    17 ph$1edcd jsr $c14e  跨窗→(跨窗，运行时定)
+    18 ph$1edd0 jsr $d9b9  跨窗→(跨窗，运行时定)
+    19 ph$1edd3 jsr $fefd  同窗→ph$1fefd@mmc3_r6_latch2_gated_fefd
+    20 ph$1edd6 jsr $e247  同窗→ph$1e247@record_write_stage_e247
+
+## [T9] bank6 的 log$8020 槽环＋log$8081 远向量跳板（动态层里扫描环解释不了的写站，其 c 链都停在 ph$180a0@far_vector_trampoline_8081）
+  log$8020-log$80a3 全文 63 条（与 bank2 的 log$8020 段**内容完全不同**⇒ 同 log 址不同例程，只能按 phys 归属）：
+    ph$18020 log$8020 ldx #$0
+    ph$18022 log$8022 stx $3b
+    ph$18024 log$8024 ldx $3b
+    ph$18026 log$8026 lda $3c,X
+    ph$18028 log$8028 bpl ph$18040
+    ph$1802a log$802a jsr $fc83
+    ph$1802d log$802d lda $36,X
+    ph$1802f log$802f bpl ph$18037
+    ph$18031 log$8031 jsr $8061
+    ph$18034 log$8034 jmp $803a
+    ph$18037 log$8037 jsr $8081
+    ph$1803a log$803a jsr $8739
+    ph$1803d log$803d jsr $82f5
+    ph$18040 log$8040 inc $3b
+    ph$18042 log$8042 lda $3b
+    ph$18044 log$8044 cmp #$2
+    ph$18046 log$8046 bcc ph$18024
+    ph$18048 log$8048 jsr $fc52
+    ph$1804b log$804b ldx #$4
+    ph$1804d log$804d stx $3b
+    ph$1804f log$804f ldx $3b
+    ph$18051 log$8051 lda $3c,X
+    ph$18053 log$8053 bpl ph$18058
+    ph$18055 log$8055 jsr $fc83
+    ph$18058 log$8058 inc $3b
+    ph$1805a log$805a lda $3b
+    ph$1805c log$805c cmp #$7
+    ph$1805e log$805e bcc ph$1804f
+    ph$18060 log$8060 rts $43b5
+    ph$18061 log$8061 lda $43,X
+    ph$18063 log$8063 and #$7f
+    ph$18065 log$8065 beq ph$18080
+    ph$18067 log$8067 cmp #$4
+    ph$18069 log$8069 beq ph$18080
+    ph$1806b log$806b cmp #$7f
+    ph$1806d log$806d beq ph$18080
+    ph$1806f log$806f lda $004a,X
+    ph$18072 log$8072 bmi ph$18080
+    ph$18074 log$8074 ldy #$0
+    ph$18076 log$8076 lda $0369,X
+    ph$18079 log$8079 bpl ph$1807d
+    ph$1807b log$807b ldy #$4
+    ph$1807d log$807d tya $4395
+    ph$1807e log$807e sta $43,X
+    ph$18080 log$8080 rts $df20
+    ph$18081 log$8081 jsr $86df
+    ph$18084 log$8084 lda $43,X
+    ph$18086 log$8086 bpl ph$180a3
+    ph$18088 log$8088 and #$7f
+    ph$1808a log$808a cmp #$7f
+    ph$1808c log$808c beq ph$180a3
+    ph$1808e log$808e asl #$a8
+    ph$1808f log$808f tay $a4b9
+    ph$18090 log$8090 lda $80a4,Y
+    ph$18093 log$8093 sta $29
+    ph$18095 log$8095 lda $80a5,Y
+    ph$18098 log$8098 sta $2a
+    ph$1809a log$809a lda #$80
+    ph$1809c log$809c pha $a2a9
+    ph$1809d log$809d lda #$a2
+    ph$1809f log$809f pha $296c
+    ph$180a0 log$80a0 jmpi $0029
+    ph$180a3 log$80a3 rts $8164
+  环 1＝log$8024..log$8046：$3b=0,1 两圈，门＝$3C,X bit7 置位；体内 $36,X bit7 置位→jsr $8061（改写 $43,X 的状态映射），否则 jsr $8081（远向量跳板）；随后固定 jsr $8739/jsr $82F5
+  环 2＝log$804f..log$805e：$3b=4,5,6 三圈，门＝$3C,X bit7 置位，只做 jsr $FC83 不做派发；槽 2、3 两个环都不碰（那是 bank4 的 main_slot_scan_a1d3）
+  跳板 log$8081：先 jsr $86DF，再 lda $43,X；bit7=0 直接 rts ⇒ **只有 $43,X 为负才派发**；and #$7f 后为 0 或 #$7f 也 rts；asl a（×2）→ 表 log$80A4；压 #$80/#$A2 造假返回址 $A280 后 jmpi ($29)
+  与 bank2 的 log$80AD 同形（同为 lda $43,X→asl a→双字节表→jmpi），但表在 log$80A4 且只收负值；⇒ 同一个选择子 $43,X 有两张互不相干的向量表，取决于当时映射的是哪个 bank
+  跳表 log$80A4 表长=96 项（极大前缀：每项 2 字节、目标 ∈[$8000,$9FFF] 且落点已归属；超出即落进数据/代码）⇒ 选择子 $43,X&$7f ≥ 96 会读到表外，动态层须给出值域
+    k 0（idx=0）→ log$8164 ph$18164 @slot_pre_state1_8164
+    k 1（idx=1）→ log$8176 ph$18176 @slot_pre_state0_8176
+    k 2（idx=2）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k 3（idx=3）→ log$8187 ph$18187 @state4_bit5_gate_8187
+    k 4（idx=4）→ log$8199 ph$18199 @state35_classifier_8199
+    k 5（idx=5）→ log$8192 ph$18192 @state4_bit2_gate_8192
+    k 6（idx=6）→ log$8253 ph$18253 @window_state35_8253
+    k 7（idx=7）→ log$82f4 ph$182f4 @rts_lander_82f4
+    k 8（idx=8）→ log$8253 ph$18253 @window_state35_8253
+    k 9（idx=9）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k10（idx=10）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k11（idx=11）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k12（idx=12）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k13（idx=13）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k14（idx=14）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k15（idx=15）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k16（idx=16）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k17（idx=17）→ log$82f4 ph$182f4 @rts_lander_82f4
+    k18（idx=18）→ log$8283 ph$18283 @typepos_jsr_stub_8283
+    k19（idx=19）→ log$82f4 ph$182f4 @rts_lander_82f4
+    k20（idx=20）→ log$82f4 ph$182f4 @rts_lander_82f4
+    k21（idx=21）→ log$82f4 ph$182f4 @rts_lander_82f4
+    k22（idx=22）→ log$82f4 ph$182f4 @rts_lander_82f4
+    k23（idx=23）→ log$82f4 ph$182f4 @rts_lander_82f4
+    k24（idx=24）→ log$82f4 ph$182f4 @rts_lander_82f4
+    k25（idx=25）→ log$82f4 ph$182f4 @rts_lander_82f4
+    k26（idx=26）→ log$82f4 ph$182f4 @rts_lander_82f4
+    k27（idx=27）→ log$82f4 ph$182f4 @rts_lander_82f4
+    k28（idx=28）→ log$82f4 ph$182f4 @rts_lander_82f4
+    k29（idx=29）→ log$82f4 ph$182f4 @rts_lander_82f4
+    k30（idx=30）→ log$82f4 ph$182f4 @rts_lander_82f4
+    k31（idx=31）→ log$82f4 ph$182f4 @rts_lander_82f4
+    k32（idx=32）→ log$82f4 ph$182f4 @rts_lander_82f4
+    k33（idx=33）→ log$82f4 ph$182f4 @rts_lander_82f4
+    k34（idx=34）→ log$82f4 ph$182f4 @rts_lander_82f4
+    k35（idx=35）→ log$82f4 ph$182f4 @rts_lander_82f4
+    k36（idx=36）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k37（idx=37）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k38（idx=38）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k39（idx=39）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k40（idx=40）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k41（idx=41）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k42（idx=42）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k43（idx=43）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k44（idx=44）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k45（idx=45）→ log$8207 ph$18207 @timer80_state_gate_8207
+    k46（idx=46）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k47（idx=47）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k48（idx=48）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k49（idx=49）→ log$822d ph$1822d @timer40_state_gate_822d
+    k50（idx=50）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k51（idx=51）→ log$822d ph$1822d @timer40_state_gate_822d
+    k52（idx=52）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k53（idx=53）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k54（idx=54）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k55（idx=55）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k56（idx=56）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k57（idx=57）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k58（idx=58）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k59（idx=59）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k60（idx=60）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k61（idx=61）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k62（idx=62）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k63（idx=63）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k64（idx=64）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k65（idx=65）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k66（idx=66）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k67（idx=67）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k68（idx=68）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k69（idx=69）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k70（idx=70）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k71（idx=71）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k72（idx=72）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k73（idx=73）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k74（idx=74）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k75（idx=75）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k76（idx=76）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k77（idx=77）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k78（idx=78）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k79（idx=79）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k80（idx=80）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k81（idx=81）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k82（idx=82）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k83（idx=83）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k84（idx=84）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k85（idx=85）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k86（idx=86）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k87（idx=87）→ log$82cb ph$182cb @state4f5x_classifier_82cb
+    k88（idx=88）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k89（idx=89）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k90（idx=90）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k91（idx=91）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k92（idx=92）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k93（idx=93）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k94（idx=94）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+    k95（idx=95）→ log$8175 ph$18175（体内落点，距入口 +3） @target_gate_stub_8172
+  目标去重={"slot_pre_state1_8164":1,"slot_pre_state0_8176":1,"target_gate_stub_8172":65,"state4_bit5_gate_8187":1,"state35_classifier_8199":1,"state4_bit2_gate_8192":1,"window_state35_8253":2,"rts_lander_82f4":19,"typepos_jsr_stub_8283":1,"timer80_state_gate_8207":1,"timer40_state_gate_822d":2,"state4f5x_classifier_82cb":1}
+
+## [T7] main_slot_scan_a1d3 的循环体（第二套槽环？）
+  span ph$121d3-ph$12228 共 38 条指令（全文，供人工核对循环边界与门字段）：
+    ph$121d3 jsr $a22d
+    ph$121d6 bcs ph$12228
+    ph$121d8 jsr $a278
+    ph$121db ldx #$0
+    ph$121dd lda #$2
+    ph$121df sta $3b
+    ph$121e1 lda $3e,X
+    ph$121e3 bpl ph$1221f
+    ph$121e5 lda $c1,X
+    ph$121e7 cmp #$1e
+    ph$121e9 beq ph$1221f
+    ph$121eb jsr $8020
+    ph$121ee jsr $a463
+    ph$121f1 bcs ph$1221f
+    ph$121f3 lda $45,X
+    ph$121f5 bpl ph$1221f
+    ph$121f7 and #$7f
+    ph$121f9 cmp #$12
+    ph$121fb beq ph$12207
+    ph$121fd cmp #$5a
+    ph$121ff beq ph$12207
+    ph$12201 lda $4c,X
+    ph$12203 and #$43
+    ph$12205 beq ph$12219
+    ph$12207 lda #$0
+    ph$12209 sta $6c,X
+    ph$1220b sta $047a,X
+    ph$1220e sta $0460,X
+    ph$12211 sta $0464,X
+    ph$12214 sta $0390
+    ph$12217 beq ph$1221f
+    ph$12219 jsr $a5cb
+    ph$1221c jsr $a92f
+    ph$1221f inc $3b
+    ph$12221 inx $3ba5
+    ph$12222 lda $3b
+    ph$12224 cmp #$4
+    ph$12226 bcc ph$121e1

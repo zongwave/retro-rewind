@@ -3942,3 +3942,95 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - 门链：`cargo fmt -p double-dragon-ii -- --check` 过、`clippy -p double-dragon-ii --all-targets`（touch 全部 .rs
   后重跑）**0 警告**、`cargo test -p double-dragon-ii` = **13 通过 1 ignored**（5+2+6，与 P5b7–P5b24 基线逐项相同）；
   Rust 零改动、三份 golden 与 v3 契约与 idiom 全未动；**sabotage 未触碰、未 stage**。
+
+## 2026-12-09 P5b26：扫描环解释不了的写站由谁执行＝第三条派发路径（bank6 `log$8020` 环 × `log$8081` 远向量跳板）（取证，零规则落地）
+
+- **一句话**：P5b25 留下的尾巴（`ph$102b1` 的写**没有 handler 索引**＝不被 bank2 扫描环解释）已裁。
+  **存在第三条独立派发路径**：bank6（`phys$18000` 窗）的 `log$8020` 槽环经 `log$8081` 远向量跳板、按
+  **`$43,X` 负值（bit7=1）**派发，跳表 `log$80A4`＝96 项双字节表项。它与 P5b18–20 已发表的 bank2 `log$80AD`
+  跳表**同形**（`lda $43,X → asl a → 双字节表 → jmpi ($29)`）、**同一个选择子 `$43,x`**，但**不同表、不同 bank、
+  不同槽域**：环 1＝槽 0,1（门 `$3C,X bit7`；体内 `$36,X bit7`＝1 走 `jsr $8061` 改写 `$43,X`，＝0 才 `jsr $8081` 派发）、
+  环 2＝槽 4,5,6（**只 `jsr $FC83`，不派发**）、**槽 2、3 两环都不碰**（那是 bank4 `main_slot_scan_a1d3`＝P5b25 的域）。
+  归因后带内残洞收敛：play1 `$030F` 216→26、`$43` 66→41；advL3 `$030F` 2913→105、`$43` 454→163。
+- **为什么叫「第三条」**：写事件归因拆成四个互不代证的签名通道 `S`（bank2 扫描环 `jsr $80AD`）／
+  `B`（bank4 tick 链 `scene_gate`→两圈槽环→`$8020`→`slot_state_tick_806e`→script）／`A`（P5b24 的
+  `far_dispatch_8825`，选择子 `$0424`、28 项表 `phys$1884D`）／新增 `C`。**`A` 在 play1 带内对九组数组一条写都没有**
+  （`[A3b]` 四格全 0）⇒ 解释者不是 `A` 而是 `C`。
+- 工具：新增 `tools/fardisp.js`（采集：`[E][B][D][T][G][M]` 族 A 五层括号＋`[C]` 族 B 站点＋`[N]` 路由现场＋
+  `[K]` 内核＋`[L]` 站内写手＋九组数组总线写面＋`[Q]` `$03e7` 读点；干预口 `--redir [--redirself]` 派发改写、
+  `--wkeep [0x站] [--wframe]` 写手冻结）、`tools/fardisp_static.js`（`[T1]–[T9]`，本批新增 **[T9]**＝bank6 环 63 条
+  反汇编全文＋跳板语义＋96 项跳表逐项＋目标去重；**[T1]–[T6] 前 207 行与首版逐字节相同**）、
+  `tools/fardisp2.js`（`[A0]–[A8]`＋`[L3]` 干预对照）、`tools/fardisp_xcheck.js`（与 P5b25 `paramleg` 量具同帧窗交叉对拍）。
+- 主证（两带 play1 f3227–6000／advL3 f18000–19999，另加独立短带 smoke3 f3300–3399）：
+  挂钩缺失=0、写面未反解=0、写手例程未归属=0、无主写手={}；**族 C 写事件 play1 215／advL3 3099／smoke3 54 条，
+  三带全部只落槽 0**（`$43`＋`$030F` 两组；写手＝`typepos_table_81b7`／`slot_pre_state1_8164`／`slot_selector_a_845c`／
+  `slot_pre_state0_8176`／`state4f5x_classifier_82cb`／`slot_engage_85aa`／`window_state3b_8286`／`state_write_table_81ca`），
+  与静态环槽域一致（槽 2/3 一条也没有，槽 1 一条也没有）；`[A6]` 影子重放 play1 174636／advL3 125937／smoke3 6237
+  槽次失配 0；**与 P5b25 独立量具交叉对拍两带全中**：路由四元组 (帧,槽,`$43`,`$0316`) 2361/2361、3203/3203，
+  内核 (ic,槽,d) 1620/1620、1955/1955，`$0316` 未折叠三元组 869/869、655/655，双向缺失全 0。
+- 结构结论三条：① **同一个选择子有两张互不相干的向量表**，取哪张取决于当时映射哪个 bank（`$80B9` 与 `log$808e`
+  都是 `asl a`＝×2 缩放，索引低 7 位）；② **主循环 `ph$1edc3 jsr $8020` 落进的是 bank6 不是 bank4** ⇒ 静态 `[T5]`
+  把它列为 bank4 `$8020` 入口**是错的**（动态第 0 层 caller 只有 `far_wrap_bank4_8000` 787/1801 ＋
+  `main_slot_scan_a1d3` 1574/1410，`ph$1edc3` 一次没出现）；③ **2361 是巧合不是因果**：play1 里 `[N]`＝bank4
+  `scroll/state`＝2361 看着同一计数器，advL3 里分开（`[N]3203` vs `scroll/state 3211`），因为两侧都是「每轮 3 × 787」。
+- `[A4]` 别名裁决（P5b14 遗留）：11 个 `sta $45,X/$4c,X`（X∈{0,1}⇒槽 2,3）写站（`behave_main_a994`、
+  `engage_state_net_b716`、`flip_toggle_b21a`、`timer_pair_gate_b83c`…）**槽==同刻 `$3b` 全命中且归因=B**
+  ⇒ 支持「同一批槽数组、索引＝槽−2」，反对 P5b14「另一张表」；反例 `slot_stream_spawn_92f7` 两站 0/2、0/4
+  ⇒ 该站不能用 `$3b` 基准裁（caller 不是 tick 环）。
+- `$03e7`（P5b25 遗留）**不是 `$0316` 副本**：帧末逐槽不等 play1 3361/16050、advL3 4953/9047，非零槽次 1556/424；
+  主写手 `sprite_attr_dispatch_patch` 的 `inc $03e7,X`（19/98），读点只到 `ph$af6b`/`ph$af1a`（值 0..3）；身份仍未闭合。
+- **L3 四条**：两次假手术先立口径（派发通道 `--redir 0 --redirself`＝把目标改成自己，原始只差 1 行即那条 `iv` 标记
+  空写，剥 IV 后**整带 0 行差异**；写手通道 `--wkeep 0x102b1 --wframe 12345` 命中 0 ⇒ 与 base **同一个 sha256**，
+  **预期内的假阴性**）；`--redir 18200` 首个差异位次 20391 **就是那次被改写的派发**（base `[M]mode34@ph$189f7` vs
+  iv `[T]skip_tramp@ph$188c2`，`x/y/a/sp`/`idx` 全同），首帧末分叉 f18202（`v34`），其后 `N3203→2488`、`K1955→1604`＝级联；
+  `--wkeep 0x102b1` **命中 25 次**，首差＝f18655 该站 `pre=3→post=0` 变 `3→3`，**首帧末分叉 f18655 `q316[0]:0→3` 恰在被冻槽**
+  ⇒ `ph$102b1` 真的在改运动距离参数（P5b25 那条洞的动态一半闭合），但**到达路径**仍未知（入口钩 3 次 vs 改值 25 次）。
+- **勘误二十条（正文 §2）**，影响结论的七条最容易再踩：① **编译壳 `cpu.compiled[ph]` 一次只执行一条指令** ⇒
+  「orig 前 push／orig 后 pop」的 ctx 作用域栈**恒空**，改硬件返回址链 `c0/c1/c2` 作归因通道（族 C 因此才被看见）；
+  ② **`p2log` 同 log 址不同例程**（bank4 与 bank6 的 `log$8020/$8058/$8065/$81CA` 内容全不同）⇒「同址同名」不成立，
+  一律按 `phys`（本批 `[T9]` 与 §4 的落点分家都由它引出）；③ **总线写面从 frame 0 起记（影子重放必须如此）而帧末
+  快照只在带内** ⇒ 混口径造出 `5314` vs `655` 假失配，`[A0]` 分两行、跨量具对拍必须传同一帧窗；④ **RMW 折叠口径不能
+  进跨量具对拍**（advL3 折叠 655→438，差 217＝`cs6065` 折半站执行次数，正是 P5b25 §2 判据的反向印证）；⑤ 族 A 签名
+  只认假返回址会漏 far 体内 `jsr` ⇒ 改按归属例程名判定；⑥ `which()` 用次序掩盖重叠 ⇒ 改集合式；⑦ 扫描环 `ph$08064`
+  的 `pha/pla` 使环内 `c0` 是**被压的 Y**（`r=4e00, ph=null`），真调用者在 `c1`。其余十三条：变量 `B` 与 `[B]` 事件数组
+  撞名（残洞打成 `[object Object]`）／残洞 key 漏 `c2`／`winOf` 未特判 `ph>=0x1C000`／调用目标比登记入口早 2 字节造成
+  假「静态无进入者」／require 静态模块喷 stdout 且无导出／最近规范基址不能当归属／**`slot＝shift＋idxv` 是恒等式不能当
+  证据**／间接 `($4),Y` 静态不可判定但运行时可解（未反解 14→0）／`$8279/$82c2` 静态无 JSR/JMP 只由体内 `beq` 落进
+  且**本批补刀**（25 vs 3 ⇒ 到达路径不止一条）／`diffMain` 顶层 `SNAP`/`cnt` TDZ（假手术一跑就崩）／`[A5]` 站点键两套
+  写法（归一化后 play1 4/8、advL3 7/8 自洽）／另有三条**附录打印口径**（隐含寻址助记符带伪操作数 `asl #$a8`、
+  `which()` 空集合尾部多打 `NaN`、`diffMain` 差异单元只列数组型字段所以标量 `v34` 那行是空的）。
+  收尾又给 `[A8]` 补了 **`[N]` 按槽路由分布**与 `b7($43,X)` 值分布两行——正文要引用「某些槽带内没有路由样本」这条
+  负面证据就必须让它能从附录复算，三条分析附录因此重跑，**除这两行外与首版逐行相同**。
+- 负面证据（正文 §6）：`$04A5&3==3` 本批两带仍无反证（也不翻案）；bank4 槽环两个门字段**无正反样本**
+  （`$3e,X bit7` 全 1＝1574/1574 与 1410/1410；`$c1,X==#$1e` 命中 0/1574 与 0/1410）；**扫描环路由缺对照**
+  （play1 `[N]` 只覆盖槽 {0,2,3}、advL3 {0,2,3,4,5}，**两带都没有槽 1 与槽 6**）；族 C 跳表 **84/96 项是空动作或纯 RTS**、
+  族 A 的 28 项表两带只命中 1／2 项 ⇒ **静态清单不是运行清单**；**族 C 的派发次数本批没有直接观测**（环无入口钩，
+  只证明「落在族 C 上的写确实落在族 C 上」）；smoke3 对 `$03e7` 无区分力（读点 0 次）。
+- 未闭合：① `[A3b]` advL3「有族 A 现场但在括号外」60 条 vs「在括号内但无现场」13 条（括号收口位置 vs c 链只三层，
+  两个解释都未排除；已验证写点自身全不在 `far_dispatch` 体内，尾声只有 `jsr $948f; rts`）；② **族 C 的到达条件**
+  （`$36,X bit7`、`$003C,X bit7` 作用域、**`$43,X` 负值由谁写**：`ph$1816d/ph$1817d/ph$184af/ph$af90`…、`$43,X&$7f`
+  值域、环入口钩缺失）；③ 第四条路径＝bank2 行为族（`object_scan_driver`←`far_wrap_bank2_8003`，`log$AD78` 静态无
+  调用点、`log$AE66` 是 `($29),Y`＋`$AE79` 字节表间接派发，`c0` 常为 null ⇒ 三层链不足以证明它是独立派发）；
+  ④ `ph$102b1` 的到达路径；⑤ `jsr $FC83` 身份；⑥ `$03e7` 身份；⑦ **bank 镜像只逐例核对 4 处**，勘误②目前还是案例集不是量表。
+  老账照旧：候选派发模型**不命名 R-MOVE-2**（L2/L3 剩余 `$003C` bit5、上游判定作用域）、逻辑 tick 调度层未并进来、
+  **R-MOVE-3**、E4/E1′（需 `$A4/$89`）、第四臂 0 观测、环 1 真·状态基址。
+- 下一批 P5b27 三选一（建议按序）：① **族 C 到达条件＋`$43,X` 负值来源**（最贴 R-MOVE-2 边界，并补环入口钩）；
+  ② bank2 行为族＋`far_wrap` 群（固定窗 `log$FCxx` 跳板）静态归属表，一次登记所有「跨窗 `jsr` 落点取决于运行时映射」
+  的站点（顺带把勘误②做成普查）；③ `$03e7` 身份＋bank 镜像系统性普查。
+- 产物：正文 `workshop/evidence/p5b26_second_dispatch_family.md`＋附录 `p5b26_static.txt`／`p5b26_play1.txt`／
+  `p5b26_advl3.txt`／`p5b26_smoke3.txt`／`p5b26_l3_{play1_sham,advl3_wsham,advl3_redir,advl3_wkeep}.txt`／
+  `p5b26_xcheck_{play1,advl3}.txt`／`p5b26_collect_logs.txt`／`p5b26_checksums.txt`；jsonl 不入库只记 sha256
+  （`/tmp/p5b26/`：play1 `37a22bd7…`、advL3 `0b2e572f…`，两带各跑两遍逐字节相同；`f_advl3_wsham` 与 base 同 sha＝预期假阴性）。
+- 命令速查：
+  ```
+  cd implementations/js/games/doubledragon_js/workshop
+  node tools/fardisp_static.js                                              # 静态家族表（[T1]–[T9]，与磁带无关）
+  node tools/fardisp.js --tape tape_play1 --frames  6000 --win  3227-6000  --json /tmp/p5b26/f_play1.jsonl
+  node tools/fardisp.js --tape tape_advL3 --frames 20000 --win 18000-20000 --json /tmp/p5b26/f_advl3.jsonl
+  node tools/fardisp2.js /tmp/p5b26/f_play1.jsonl                           # [A0]–[A8]
+  node tools/fardisp2.js --diff /tmp/p5b26/f_advl3.jsonl /tmp/p5b26/f_advl3_redir.jsonl    # [L3]
+  node tools/fardisp_xcheck.js /tmp/p5b26/f_play1.jsonl /tmp/p5b25/p_play1.jsonl 3227 5999 # 跨量具同帧窗对拍
+  ```
+- 门链：`cargo fmt -p double-dragon-ii -- --check` 过、`clippy -p double-dragon-ii --all-targets`（touch 全部 .rs
+  后重跑）**0 警告**、`cargo test -p double-dragon-ii` = **13 通过 1 ignored**（5+2+6，与 P5b7–P5b25 基线逐项相同）；
+  Rust 零改动、三份 golden 与 v3 契约与 idiom 全未动；**sabotage 未触碰、未 stage**。
