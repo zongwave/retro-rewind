@@ -2769,3 +2769,26 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   games/README 现状改为「证据现随实现在 implementations/js/games/，本目录是语言无关归属位」。
 - 校验：Markdown 相对链接全量扫描 broken=0；活动文档再 grep 已无裸 `doubledragon_js/`、
   `cd rust`、`apple2-core` 等过期提法（历史行/HANDOFF 旧记录不改写）。纯文档批，零代码改动。
+## 2026-12-09 P5b2：input 边沿锁存规则批（R-PAD-1，dd2-trace/v2 契约扩展）
+- 采集器 domain_trace.js 扩 `--contract v2`（v1 默认输出与入库 golden **逐字节复跑全等**）：
+  新增 $420/运动三件套($0730/$0728/$07C8/$07CB/$07BF/$07C2×7)/pad($E0..$E3)/pad2($04,$05)/inp 采样；
+  新 golden tapes/trace_play1_v2.jsonl(6000f)，v1 golden 原样保留（契约=超集，双档并存）。
+- **规则 R-PAD-1（领域线首条落地规则）**：局内稳态 pad 管线每 2 帧一组执行；管线帧末（带序）
+  `edges=pad&!history; history=pad`，非管线帧保持。作用域外显式声明：标题/菜单/转场段
+  （f1300-1424/2700-2711/3211-3226）管线走别的形态，规则不适用。
+- 证据通道（全部可复算）：①compiled 壳包裹探杆实测管线组内序与两帧节拍；②硬件位序=带序位反转
+  （read_pad_bits 8×ROL MSB 先行机理+实测样本 Right 0x80→$E0 0x01、B 0x02→0x40）；
+  ③全带递推复算 f3227-5999 **2773/2773 帧 0 误差**（相位=奇数帧锚定，写进契约文档）。
+- Rust 侧：domain.rs PadLatch(规则本体+hardware_byte 位序映射)+trace.rs v2 可选 PadRow
+  (自动探测，v1 兼容)+game.rs input 相接入+adopt 重锚 latch(相位由 harness 显式锚定)；
+  tests：model_matches_trace_pad_latch 自由运行 2773 帧差分 0 误差实挂；v2 golden 体检挂
+  （含 v1 行 pad=None 兼容性断言）。门=fmt --check 过/clippy -p 0 警告/test -p 5 挂全绿。
+- 勘定记录（防后批重踩）：**玩家行走不走 slot_motion_tick**（行走帧 mflg bit4=0、三件套静置，
+  x16 步进另有写手；anim_walk_fwd_8287 只驱 $ad:$a4,x+=#$0180 与动画计时）——x16 玩家写手归属
+  未证，禁止按「三件套步进」假名落地；松键后 8-14 帧惯性滑行(dx=1-2)+到达 x=63 视口锚点即停
+  两现象在册待机制确认。$04/$05 zp 与他族共用（H3 1790 误差实锤），仅管线瞬间语义可信。
+- CI 覆盖复核（P9 教训自查）：rust.yml paths 含 implementations/rust/**（本批 crate 改动在覆
+  盖内）；pages.yml push 无 paths 过滤。零运行时 JS 改动（idiom/gen/machine 未触碰），
+  v1 门链读数无需复跑（工具与带文件为纯增量）。
+- 下批候选（按既有顺位）：player 静止/行走规则（先须查明 x16 写手归属，探杆通道现成）→
+  camera(camera_accum_scroll) → 碰撞对族。Sabotage 线 P10+ 归另一 agent，勿入。

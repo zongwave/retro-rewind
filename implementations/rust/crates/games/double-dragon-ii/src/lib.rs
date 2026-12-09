@@ -6,7 +6,7 @@
 //!
 //! ```text
 //! Game::tick()
-//!     ├── input      (pad bits, tape-compatible)
+//!     ├── input      (pad bits, tape-compatible; R-PAD-1 landed)
 //!     ├── player     (slot 0: world position, state class)
 //!     ├── entities   (slots 1..6: occupancy, positions, state classes)
 //!     ├── scripts    (stage spawn/prop tables — TBD per evidence)
@@ -27,5 +27,5 @@ pub mod domain;
 pub mod game;
 pub mod trace;
 
-pub use domain::{EntityTable, Pad, SceneMode, Slot, SlotState, WorldPos};
+pub use domain::{EntityTable, Pad, PadLatch, SceneMode, Slot, SlotState, WorldPos};
 pub use game::Game;

@@ -21,6 +21,64 @@ impl Pad {
     pub const fn held(self, mask: u8) -> bool {
         self.0 & mask != 0
     }
+
+    /// Map tape bit order to the hardware shift-register byte ($E0 family):
+    /// `read_pad_bits` rolls 8 serial bits in MSB-first via ROL, so the
+    /// hardware byte is the bit-reversal of the tape order.
+    /// Evidenced on the v2 golden (Right tape 0x80 -> $E0 0x01; B 0x02 -> 0x40).
+    pub const fn hardware_byte(self) -> u8 {
+        self.0.reverse_bits()
+    }
+
+    /// Inverse of [`Pad::hardware_byte`].
+    pub const fn from_hardware_byte(b: u8) -> Pad {
+        Pad(b.reverse_bits())
+    }
+}
+
+/// Rule R-PAD-1 — in-play pad edge latch (dd2-trace/v2, specs/gamediff).
+///
+/// In stage play steady state the pad pipeline (read -> merge -> edge ring,
+/// JS evidence: `read_pad_bits` + `pad_merge_fe12` + the `$FD93` copy ring)
+/// runs every other frame. On a pipeline frame, in tape bit order:
+///   `edges = pad & !history; history = pad` —
+/// a held press therefore raises exactly one edge; on non-pipeline frames
+/// both fields hold. Scope: play steady state only; title/menu/transition
+/// frames take different paths and are out of scope for this rule.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct PadLatch {
+    /// Newly pressed bits this latch generation (hardware byte = `edges.hardware_byte()`).
+    pub edges: Pad,
+    /// The pad state at the last pipeline frame (`history.hardware_byte()` ~ $E2).
+    pub history: Pad,
+    /// Whether the next `tick` runs the pipeline. Cadence phase is machine
+    /// state, not a domain law: harnesses anchor it from the golden
+    /// (in trace_play1_v2 the pipeline frames are odd).
+    pub pipeline_due: bool,
+}
+
+impl Default for PadLatch {
+    fn default() -> Self {
+        PadLatch {
+            edges: Pad::default(),
+            history: Pad::default(),
+            pipeline_due: true,
+        }
+    }
+}
+
+impl PadLatch {
+    /// Advance one frame; returns whether the pipeline ran this frame.
+    pub fn tick(&mut self, pad: Pad) -> bool {
+        if !self.pipeline_due {
+            self.pipeline_due = true;
+            return false;
+        }
+        self.pipeline_due = false;
+        self.edges = Pad(pad.0 & !self.history.0);
+        self.history = pad;
+        true
+    }
 }
 
 /// Scene mode dispatch gate (trace field `mode`, JS evidence: the whole

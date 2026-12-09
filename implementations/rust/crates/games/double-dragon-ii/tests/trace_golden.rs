@@ -3,7 +3,7 @@
 //! per-rule in later batches (see model_vs_trace.rs).
 
 use double_dragon_ii::domain::SceneMode;
-use double_dragon_ii::trace::{default_trace_path, read_trace};
+use double_dragon_ii::trace::{default_trace_path, default_trace_v2_path, read_trace};
 
 #[test]
 fn golden_parses_and_frames_are_monotonic() {
@@ -76,4 +76,32 @@ fn slot_state_classes_stay_within_evidenced_range() {
             }
         }
     }
+}
+
+#[test]
+fn v2_golden_carries_pad_and_inp_fields() {
+    let rows = read_trace(default_trace_v2_path());
+    assert_eq!(rows.len(), 6000, "v2 golden frame count");
+    for r in &rows {
+        let pad = r.pad.expect("every v2 row carries pad fields");
+        // 2-player port on this tape is open-bus noise in early frames only;
+        // 1P witness: history byte must be pure bit-reversal of tape bits
+        // on pipeline frames from the steady-state anchor on (f >= 3227, odd).
+        if r.frame >= 3227 && r.frame % 2 == 1 {
+            assert_eq!(
+                pad.e2,
+                pad.inp.reverse_bits(),
+                "f{}: $E2 {} != reversed(inp {})",
+                r.frame,
+                pad.e2,
+                pad.inp
+            );
+        }
+    }
+    // v1 rows must still parse with pad = None (superset compatibility).
+    let v1 = read_trace(default_trace_path());
+    assert!(
+        v1.iter().all(|r| r.pad.is_none()),
+        "v1 golden must not carry pad fields"
+    );
 }

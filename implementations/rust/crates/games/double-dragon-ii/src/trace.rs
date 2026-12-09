@@ -3,12 +3,26 @@
 use crate::domain::{EntityTable, SceneMode, Slot, SlotState, WorldPos};
 use std::path::Path;
 
+/// v2-only sampled fields (dd2-trace/v2): pad registers + this frame's
+/// tape bits. Motion triplet fields stay on disk until a rule needs them.
+#[derive(Clone, Copy, Debug)]
+pub struct PadRow {
+    /// $E0 1P current/edge byte (hardware bit order).
+    pub e0: u8,
+    /// $E2 1P history byte (hardware bit order).
+    pub e2: u8,
+    /// Tape bits fed this frame (A=bit0 .. Right=bit7).
+    pub inp: u8,
+}
+
 /// One sampled frame. Hex strings are little-endian byte runs.
 #[derive(Clone, Copy, Debug)]
 pub struct TraceRow {
     pub frame: u64,
     pub mode: SceneMode,
     pub entities: EntityTable,
+    /// Present in v2 goldens, absent in v1.
+    pub pad: Option<PadRow>,
 }
 
 fn hex_bytes(s: &str) -> Vec<u8> {
@@ -39,10 +53,16 @@ pub fn read_trace<P: AsRef<Path>>(path: P) -> Vec<TraceRow> {
                 },
                 state: SlotState(st[i]),
             });
+            let pad = v.get("inp").map(|_| PadRow {
+                e0: hex_bytes(v["pad"].as_str().unwrap())[0],
+                e2: hex_bytes(v["pad"].as_str().unwrap())[2],
+                inp: v["inp"].as_u64().unwrap() as u8,
+            });
             TraceRow {
                 frame: v["f"].as_u64().unwrap(),
                 mode: SceneMode(v["mode"].as_u64().unwrap() as u8),
                 entities: EntityTable { slots },
+                pad,
             }
         })
         .collect()
@@ -55,4 +75,13 @@ pub fn default_trace_path() -> std::path::PathBuf {
     }
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../../js/games/doubledragon_js/workshop/tapes/trace_play1.jsonl")
+}
+
+/// Locate the v2 golden (env override `DD2_TRACE_V2`, else repo-relative).
+pub fn default_trace_v2_path() -> std::path::PathBuf {
+    if let Ok(p) = std::env::var("DD2_TRACE_V2") {
+        return p.into();
+    }
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../../js/games/doubledragon_js/workshop/tapes/trace_play1_v2.jsonl")
 }
