@@ -277,7 +277,10 @@ Rust（零 ROM 语义后端），先比 Original↔JS，再比 Rust↔JS，任�
 以及碎片×敌机命中测试 `$5552`（以步长 10 扫描四个 flier 槽，类型/状态与
 横向 `<4`/`==$FF`、纵向 `<$0A`/`>=$FC` 双闸门，按 `$6418/$641F/$6420`
 位图表投影出两列窗口并与碎片位图 AND；命中后清状态、压六参调用
-`$562B`、加 5 分、重装 `$83/$86` 并尾调 `$5444`）。
+`$562B`、加 5 分、重装 `$83/$86` 并尾调 `$5444`），以及潜行者行走帧绘制
+`$5A6B`（按 `$5B2A` 帧号查 `$5B4A` 指针表，把 12 字节帧复制到 `$5B58`
+暂存区，再按 `$5B2B` 行号与 `$5B29` 列偏移从 `$4D5E`/`$4E1E` 取 HIRES
+行地址，逐行 XOR 两字节写回）。
 命中入口时 `step()` 直接调用 Rust 函数，未命中的地址仍走
 `generated.rs` / 解释器，因此可以按族逐步扩大覆盖面而不改变帧边界契约。
 
@@ -293,7 +296,7 @@ Rust（零 ROM 语义后端），先比 Original↔JS，再比 Rust↔JS，任�
 - key/key_latched/trigger/spkr/spkr_toggles/paddle/button/video；
 - **逐条总线访问序列**（地址 + 读值/写值）。
 
-测试位于 `sabotage-semantic/src/routine_equiv_tests.rs`，覆盖 44 个例程、286 个 case
+测试位于 `sabotage-semantic/src/routine_equiv_tests.rs`，覆盖 45 个例程、292 个 case
 （含定向边界与随机状态），不依赖 ROM、Node 或 golden 文件，CI 每次运行真实分支。
 一旦某个例程的分支/总线访问与原指令流不一致，会在首个分歧点报出上下文。
 

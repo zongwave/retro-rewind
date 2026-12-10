@@ -498,6 +498,25 @@ fn shrap_frag(case: Case, screen_row: u8, y: u8, color_set: u8) -> Case {
     case
 }
 
+fn walking_para(case: Case, xlo: u8, xhi: u8, row: u8, ptr: u16) -> Case {
+    let idx = u16::from(xlo) * 2;
+    let mut case = case
+        .with_x(xlo)
+        .patch(0x5B2A, xlo)
+        .patch(0x5B29, xhi)
+        .patch(0x5B2B, row)
+        .patch(0x5B4A + idx, (ptr & 0xff) as u8)
+        .patch(0x5B4B + idx, (ptr >> 8) as u8);
+    for i in 0..12u16 {
+        case = case.patch(ptr + i, 0x80u8.wrapping_add((i as u8).wrapping_mul(3)));
+    }
+    for i in 0..6u16 {
+        case = case.patch(0x4D5E + i, 0x20u8.wrapping_add(i as u8));
+        case = case.patch(0x4E1E + i, i as u8);
+    }
+    case
+}
+
 fn shrp_hit_para(
     case: Case,
     shrp_y: u8,
@@ -2075,6 +2094,23 @@ fn routines() -> Vec<Routine> {
                 shrap_frag(Case::new("color-set"), 0x05, 0x02, 0x04),
                 // A high screen row walks further into the address tables.
                 shrap_frag(Case::new("row-high"), 0x3F, 0x03, 0x02),
+                Case::random("random0"),
+                Case::random("random1"),
+            ],
+        },
+        Routine {
+            name: "draw_walking_para",
+            entry: 0x5A6B,
+            cases: vec![
+                // Frame 0, first HIRES row.
+                walking_para(Case::new("frame0"), 0x00, 0x00, 0x00, 0x6000),
+                // Even frame index selects the second table entry.
+                walking_para(Case::new("frame2"), 0x02, 0x00, 0x40, 0x6000),
+                // xlo $60 -> X $C0 crosses the $5B4A page; row $A5 also
+                // crosses the $4D5E/$4E1E row tables.
+                walking_para(Case::new("page-cross"), 0x60, 0x00, 0xA5, 0x6100),
+                // Last HIRES row with a non-zero column offset.
+                walking_para(Case::new("high-row"), 0x00, 0x28, 0xBF, 0x6000),
                 Case::random("random0"),
                 Case::random("random1"),
             ],

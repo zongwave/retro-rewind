@@ -60,6 +60,7 @@ pub fn dispatch<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
         0x5420 => draw_shrap_frag(c, bus),
         0x5491 => test_shrp_hit_para(c, bus),
         0x5552 => test_shrp_hit_flier(c, bus),
+        0x5a6b => draw_walking_para(c, bus),
         0x40dd => late_entry(c, bus),
         0x5dea => fire_shell(c, bus),
         0x5eac => update_shells(c, bus),
@@ -4564,6 +4565,48 @@ fn draw_shrap_frag<B: Bus>(c: &mut Cpu, bus: &mut B) {
         break;
     }
     do_rts(c, bus, 0x60, 0x86);
+}
+
+/// `$5A6B-$5B26`: copy the 12-byte walking-trooper frame selected by
+/// `$5B2A` (x lo) into the `$5B58` staging buffer, then XOR six 2-byte rows
+/// into HIRES.  Each row reloads the row address from the `$4D5E`/`$4E1E`
+/// tables, XORs the staged pair, and steps Y back for the next row.
+fn draw_walking_para<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    lda_abs(c, bus, 0x5B2A);
+    asl_a(c, bus, 0xAA);
+    tax(c, bus, 0xBD);
+    lda_abs_x(c, bus, 0x5B4A);
+    sta_zp(c, bus, 0x76);
+    lda_abs_x(c, bus, 0x5B4B);
+    sta_zp(c, bus, 0x77);
+    ldy_imm(c, bus, 0x0B);
+    loop {
+        lda_ind_y(c, bus, 0x76);
+        sta_abs_y(c, bus, 0x5B58);
+        dey(c, bus, 0x10);
+        if !branch_rel(c, bus, 0x10, 0xF8, !c.n, 0xAE) {
+            break;
+        }
+    }
+    ldx_abs(c, bus, 0x5B2B);
+    ldy_abs(c, bus, 0x5B29);
+    for row in 0..6u16 {
+        lda_abs_x(c, bus, 0x4D5E + row);
+        sta_zp(c, bus, 0x77);
+        lda_abs_x(c, bus, 0x4E1E + row);
+        sta_zp(c, bus, 0x76);
+        lda_ind_y(c, bus, 0x76);
+        eor_abs(c, bus, 0x5B58 + row * 2);
+        sta_ind_y(c, bus, 0x76);
+        iny(c, bus, 0xB1);
+        lda_ind_y(c, bus, 0x76);
+        eor_abs(c, bus, 0x5B59 + row * 2);
+        sta_ind_y(c, bus, 0x76);
+        if row < 5 {
+            dey(c, bus, 0xBD);
+        }
+    }
+    do_rts(c, bus, 0x60, 0x00);
 }
 
 /// `$5491-$5503`: test the current shrapnel fragment against every live
