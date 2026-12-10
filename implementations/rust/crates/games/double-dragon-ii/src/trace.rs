@@ -17,15 +17,30 @@ pub struct PadRow {
 
 /// v3-only motion-kernel fields (dd2-trace/v3): the kernel's own inputs plus
 /// the third byte of each 24-bit coordinate (`X = $80:$77:$A4`, `Y = $9B:$92:$89`).
+///
+/// The whole byte triple of each coordinate is kept here (not just the third
+/// byte) so a consumer can assemble [`crate::Coord24`] from one place instead
+/// of re-deriving bytes from [`WorldPos`]; `TraceRow` still carries the traced
+/// integer projection.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct MotionRow {
     /// θ = `$030F,x` per slot (polar angle fed to the motion kernel).
     pub ang: [u8; crate::EntityTable::COUNT],
     /// d = `$0316,x` per slot (polar distance; 0 makes the kernel return early).
     pub dist: [u8; crate::EntityTable::COUNT],
-    /// Least-significant byte of each coordinate (`$A4,x` / `$9B,x`).
+    /// The third byte each axis adds to its traced integer pair — and the two
+    /// axes add it at *opposite* ends: `$A4,x` is X's sub-pixel LSB (below the
+    /// traced `x16 = $80:$77`), `$9B,x` is Y's carry extension (above the
+    /// traced `y16 = $92:$89`). Write-back chains `$9F30`/`$9F4A` byte-for-byte.
+    /// Assemble the full value with [`MotionTrace::coord_x`] / [`MotionTrace::coord_y`].
     pub xfrac: [u8; crate::EntityTable::COUNT],
     pub y3: [u8; crate::EntityTable::COUNT],
+    /// The two traced bytes, kept so the 24-bit assembly is explicit
+    /// (`xlo`/`xhi` = `$77,x`/`$80,x`; `ylo`/`yhi` = `$89,x`/`$92,x`).
+    pub xlo: [u8; crate::EntityTable::COUNT],
+    pub xhi: [u8; crate::EntityTable::COUNT],
+    pub ylo: [u8; crate::EntityTable::COUNT],
+    pub yhi: [u8; crate::EntityTable::COUNT],
 }
 
 /// Axis a coordinate-transform event wrote.
@@ -202,6 +217,24 @@ pub fn default_trace_path() -> std::path::PathBuf {
         .join("../../../../js/games/doubledragon_js/workshop/tapes/trace_play1.jsonl")
 }
 
+impl MotionTrace {
+    /// The full 24-bit X of a slot in frame `i`: `$80:$77:$A4` with `$A4` the
+    /// LSB (chain `$9F30`: `$A4 += $2F`, `$77 += $30`, `$80 += carry`).
+    pub fn coord_x(&self, i: usize, slot: usize) -> crate::Coord24 {
+        let m = &self.motion[i];
+        crate::Coord24::from_trace_bytes(m.xfrac[slot], m.xlo[slot], m.xhi[slot])
+    }
+
+    /// The full 24-bit Y of a slot in frame `i`: `$9B:$92:$89` with `$89` the
+    /// LSB (chain `$9F4A`: `$89 += $2B`, `$92 += $2C`, `$9B += carry`). Note the
+    /// field order differs from [`MotionTrace::coord_x`]: here `y3` is the *top*
+    /// byte, while `xfrac` is the *bottom* one.
+    pub fn coord_y(&self, i: usize, slot: usize) -> crate::Coord24 {
+        let m = &self.motion[i];
+        crate::Coord24::from_trace_bytes(m.ylo[slot], m.yhi[slot], m.y3[slot])
+    }
+}
+
 /// Read a `dd2-trace/v3` golden: v1/v2 rows plus the kernel event stream and
 /// the v3-only per-slot fields. Rows without the v3 fields are rejected — the
 /// event stream is the evidence the motion rule is diffed against.
@@ -232,6 +265,10 @@ pub fn read_motion_trace<P: AsRef<Path>>(path: P) -> MotionTrace {
             dist: field("dist"),
             xfrac: field("xfrac"),
             y3: field("y3"),
+            xlo: field("xlo"),
+            xhi: field("xhi"),
+            ylo: field("ylo"),
+            yhi: field("yhi"),
         });
     }
     MotionTrace {

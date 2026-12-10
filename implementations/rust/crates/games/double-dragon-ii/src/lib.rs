@@ -19,8 +19,16 @@
 //! `dd2-trace` goldens (v1/v2/v3, see `specs/gamediff/README.md`) produced by
 //! the zero-ROM JS runtime. No golden, no rule. No ROM at runtime, ever.
 //!
+//! A second, narrower channel backs the motion law: `dd2-kernel-grid/v1`
+//! ([`kernel_grid`]) executes the original routine on the plain 6502 interpreter
+//! over the *entire* input domain and this crate re-diffs against it, so the
+//! numeric law is total rather than sampled. The two channels are separate
+//! evidence and are cited separately in `specs/gamediff/README.md`.
+//!
 //! Landed rules: **R-PAD-1** (input edge latch, [`PadLatch`]) and **R-MOVE-1**
-//! (motion kernel displacement, [`motion`]).
+//! (motion kernel displacement, [`motion`]; its constants — table, coefficients,
+//! quadrant arms and the 24-bit write-back arithmetic — are machine-checked over
+//! all 65,536 input pairs by [`kernel_grid`]).
 //!
 //! Uncertainty policy: addresses/semantics are only asserted where the JS
 //! idiom layer or the battle-tested bot reader provides evidence; anything
@@ -28,9 +36,11 @@
 
 pub mod domain;
 pub mod game;
+pub mod kernel_grid;
 pub mod motion;
 pub mod trace;
 
 pub use domain::{EntityTable, Pad, PadLatch, SceneMode, Slot, SlotState, WorldPos};
 pub use game::Game;
-pub use motion::{displacement, MotionDelta, SINE_TABLE};
+pub use kernel_grid::{Arm, GridRow, Head, KernelGrid};
+pub use motion::{displacement, Coord24, MotionDelta, SINE_TABLE};

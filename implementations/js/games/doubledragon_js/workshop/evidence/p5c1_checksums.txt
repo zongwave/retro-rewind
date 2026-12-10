@@ -1,0 +1,11 @@
+# P5c1 校验和（dd2-kernel-grid/v1 通道）
+
+golden 入库（`tapes/dd2_kernel_grid_v1.jsonl`，257 行 = 1 head + 256 grid）；
+重跑 `node tools/kernel_grid.js` 必须逐字节复现同一文件（G1 报出的 sha256 即下表首行）。
+
+`tapes/dd2_kernel_grid_v1.jsonl`  sha256=829c85f989ed0be560fa5708fad91a541b942970f094ebaf3f86ea835e89da8d  871062 B
+`tools/kernel_grid.js`  sha256=6c965dce360729c0ed5c4a52cb9510d574e61a500f754f1fde46ec241b7249e1  19773 B
+`evidence/p5c1_kernel_grid.txt`  sha256=d745f5018d08681b51c6850f62c537fc29c4d6a97ca5cf6a68b10847b2c5e560  1721 B
+
+参照 ROM 图（由 `tools/rom_image.js` 重建，md5 由该工具自校验）：
+`md5(dd2.romdata.gen.js + dd2.codeconst.gen.js 重建图)` = b83eaf48d6047101ad604c830ba44e3a

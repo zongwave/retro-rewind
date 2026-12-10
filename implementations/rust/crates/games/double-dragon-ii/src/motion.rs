@@ -85,22 +85,107 @@ impl Neg for MotionDelta {
     }
 }
 
+/// A machine coordinate: the 24-bit accumulator the kernel's write-backs act
+/// on. Three bytes per slot, machine order (least significant byte first, the
+/// order the write-back chains `$9F30`/`$9F64` (X) and `$9F4A`/`$9F7E` (Y)
+/// receive product-low, product-high, carry):
+///
+/// * `X` = `$80:$77:$A4` — bytes `$A4` (LSB), `$77`, `$80` (MSB)
+/// * `Y` = `$9B:$92:$89` — bytes `$89` (LSB), `$92`, `$9B` (MSB)
+///
+/// **The two axes' traced integer pairs are not the same pair of bytes.** The
+/// golden samples `x16 = u16LE($77,x / $80,x)` — the *high* two bytes, so
+/// [`Coord24::to_x16`] reproduces it — and `y16 = u16LE($89,x / $92,x)` — the
+/// *low* two bytes, so [`Coord24::to_low16`] reproduces it. In other words the
+/// third traced byte sits *below* X's integer (a sub-pixel remainder that keeps
+/// accumulating while the integer holds: 54 such frames in the played tape) and
+/// *above* Y's (an extension byte that only ever receives the carry out of the
+/// position). This is not an inference: the write-back chains name the order
+/// byte by byte, and the `dd2-kernel-grid/v1` accumulation law holds over all
+/// 65,536 input pairs only under this order (see `tests/machine_grid.rs`).
+/// Keeping both the accumulator and its projection in the model is what lets a
+/// rule say "the position has not moved yet" without lying about the rest.
+///
+/// Arithmetic here is the machine's three-byte ADC/SBC carry chain, i.e.
+/// mod 2^24 with carry/borrow out of the top byte dropped. That is not an
+/// assumption: the whole (θ,d) domain, including start values chosen so that
+/// the chain wraps, is machine-executed in `dd2-kernel-grid/v1` and diffed in
+/// `tests/machine_grid.rs` (P5c1).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct Coord24(pub u32);
+
+impl Coord24 {
+    /// Assemble from three bytes, least significant first. For X that is
+    /// (`xfrac`, `xlo`, `xhi`) = (`$A4`, `$77`, `$80`); for Y it is
+    /// (`ylo`, `yhi`, `y3`) = (`$89`, `$92`, `$9B`) — note the trace field order
+    /// differs per axis, see the type-level note above.
+    pub const fn from_trace_bytes(lo: u8, mid: u8, hi: u8) -> Coord24 {
+        Coord24(((hi as u32) << 16) | ((mid as u32) << 8) | lo as u32)
+    }
+
+    /// The three bytes, least significant first (the machine's own order; the
+    /// trace stores X that way but lists Y as `$89`,`$92`,`$9B` under the field
+    /// names `ylo`,`yhi`,`y3`).
+    pub const fn to_bytes(self) -> [u8; 3] {
+        [
+            self.0 as u8,
+            ((self.0 >> 8) & 0xff) as u8,
+            ((self.0 >> 16) & 0xff) as u8,
+        ]
+    }
+
+    /// The traced X integer: the high two bytes (`$80:$77`), i.e. what
+    /// [`crate::WorldPos::x`] holds for a slot.
+    pub const fn to_x16(self) -> u16 {
+        ((self.0 >> 8) & 0xffff) as u16
+    }
+
+    /// The traced Y integer: the low two bytes (`$92:$89`), i.e. what
+    /// [`crate::WorldPos::y`] holds for a slot. Y is projected at the *other*
+    /// end of the accumulator from X — see the type-level note.
+    pub const fn to_low16(self) -> u16 {
+        (self.0 & 0xffff) as u16
+    }
+
+    /// Apply one motion step: the carry chain, mod 2^24.
+    pub const fn plus(self, delta: i32) -> Coord24 {
+        Coord24(self.0.wrapping_add(delta as u32) & 0x00ff_ffff)
+    }
+
+    /// Signed distance `self - other`, reading the 24-bit result as a
+    /// two's-complement quantity (the convention the machine's own distance
+    /// comparison uses is *not* this one — see the P5b36 ring-distance
+    /// evidence; this helper only serves "what did one write-back move".)
+    pub const fn delta_from(self, other: Coord24) -> i32 {
+        let raw = (self.0.wrapping_sub(other.0) & 0x00ff_ffff) << 8;
+        (raw as i32) >> 8
+    }
+}
+
 /// Which quarter of the turn θ points in (`θ >> 6`, the two top bits).
 pub const fn quadrant(theta: u8) -> usize {
     (theta >> 6) as usize
 }
 
-/// The two table coefficients after the `θ & $40` folding rule:
-/// `(y_coefficient, x_coefficient)`. Exposed because the pair, not the
-/// product, is what the original routine keeps in page zero.
+/// The two table coefficients after the folding rule at `$9E5F`, in the
+/// machine's own order: `($1A, $1B)`. `$1A` is what feeds the Y-channel
+/// product (`$2B:$2C`), `$1B` the X-channel one (`$2F:$30`, read by the
+/// write-back at `$9F30`), so reading the pair as `(y_coef, x_coef)` is the
+/// machine's arrangement, not a convention of this module.
+///
+/// Exposed because the *pair* is the folded quantity; the products are derived.
+/// It is machine-witnessed, but only at one point in the routine: the multiply
+/// loop shifts `$1A`/`$1B` themselves down to zero, so the producer samples
+/// them at `$9E67` (fold/swap done, multiply not yet started) — see
+/// `dd2-kernel-grid/v1` and [`crate::kernel_grid::KernelGrid::coefficient_divergences`].
 pub const fn coefficients(theta: u8) -> (u8, u8) {
     let phi = (theta & 0x3f) as usize;
-    let y = SINE_TABLE[phi];
-    let x = SINE_TABLE[0x40 - phi];
+    let t_phi = SINE_TABLE[phi]; // $9E48 → $1A on entry
+    let t_comp = SINE_TABLE[0x40 - phi]; // $9E53 → $1B on entry
     if theta & 0x40 == 0 {
-        (x, y)
+        (t_comp, t_phi) // $9E5F swap block runs
     } else {
-        (y, x)
+        (t_phi, t_comp) // $9E5D BNE skips it
     }
 }
 
@@ -122,6 +207,29 @@ pub const fn displacement(theta: u8, dist: u8) -> MotionDelta {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn coord24_projection_drops_only_the_fraction() {
+        // x16 is the high two bytes: the fractional byte never reaches it.
+        assert_eq!(Coord24::from_trace_bytes(0xff, 0x23, 0x01).to_x16(), 0x0123);
+        assert_eq!(
+            Coord24::from_trace_bytes(0xff, 0x23, 0x01).to_bytes(),
+            [0xff, 0x23, 0x01]
+        );
+    }
+
+    #[test]
+    fn coord24_arithmetic_wraps_at_24_bits() {
+        // Borrow out of the top byte is dropped, exactly like the ADC/SBC chain.
+        let low = Coord24(0x00_0010);
+        assert_eq!(low.plus(-0x20), Coord24(0xff_fff0));
+        let high = Coord24(0xff_fff0);
+        assert_eq!(high.plus(0x20), Coord24(0x00_0010));
+        // …and the wrap is visible in the integer projection too.
+        assert_eq!(low.plus(-0x20).to_x16(), 0xffff);
+        assert_eq!(Coord24(0x00_0010).delta_from(Coord24(0xff_fff0)), 0x20);
+        assert_eq!(Coord24(0xff_fff0).delta_from(Coord24(0x00_0010)), -0x20);
+    }
 
     #[test]
     fn table_shape_is_the_machine_table() {
