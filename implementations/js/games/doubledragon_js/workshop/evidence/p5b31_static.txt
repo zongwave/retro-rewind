@@ -1,0 +1,645 @@
+# P5b31 idx111 通道的值来源链——静态层（$29:$2A 指针族 ＋ 记录字节 0x6f 的来源）
+# 追问的三件事各自独立：① 写手是谁（$29:$2A 由谁装载）② 写入参数从哪来（($29)+1 那个字节）③ 什么条件决定写/不写
+
+## [S1] $29/$2A 写站全 ROM 形态普查（形态表同 P5b29：STA/STX/STY 的 zp,zpX,zpY,abs,absX,absY ＋ 六种 RMW ＋ 间接）
+
+### $29 指针低位（基址 0x29）：形态命中 284｜已证 spans 且指令边界对齐 190｜其中**间接写出站**（STA (zp),Y / (zp,X)＝经指针写内存，不是写指针）2｜**真写指针**（自有基址存储/RMW）188｜落在流程序家族内的 8
+    ┌ 站址        指令                  归属例程                                  类别
+    │ ph$080be  sta $29              slot_animator_jmpi_80ad                  自有基址
+    │ ph$084fc  sta $29              anim_tag_848d                            自有基址
+    │ ph$08517  sta $29              anim_tag_848d                            自有基址
+    │ ph$0852f  sta $29              anim_tag_848d                            自有基址
+    │ ph$0855c  sta $29              slot_offset_level_8542                   自有基址
+    │ ph$08569  sta $29              slot_offset_level_8542                   自有基址
+    │ ph$08c99  sta $29              slot_stream_arm_8c86                     自有基址
+    │ ph$08ca8  sta $29              slot_stream_arm_8c86                     自有基址
+    │ ph$08f13  sta $29              stream_pair_select_8f05                  自有基址
+    │ ph$08fad  sta $29              state1e_pairlink_8f72                    自有基址
+    │ ph$08fba  sta $29              state1e_pairlink_8f72                    自有基址
+    │ ph$09070  sta $29              pairrespawn_9004                         自有基址
+    │ ph$09079  sta $29              pairrespawn_9004                         自有基址
+    │ ph$090d7  sta $29              state4c_crawl_90c1                       自有基址
+    │ ph$090e9  sta $29              state4c_crawl_90c1                       自有基址
+    │ ph$09137  sta $29              stream_dual_load_9129                    自有基址
+    │ ph$0926d  sta $29              state26_walk16_925b                      自有基址
+    │ ph$09280  sta $29              state26_walk16_925b                      自有基址
+    │ ph$092f9  sta $29              partner_reset_92c4                       自有基址
+    │ ph$09304  sta $29              partner_reset_92c4                       自有基址
+    │ ph$094f5  sta $29              state51_handoff_94a7                     自有基址
+    │ ph$09501  sta $29              state51_handoff_94a7                     自有基址
+    │ ph$0957c  sta $29              state52_release_9518                     自有基址
+    │ ph$09589  sta $29              state52_release_9518                     自有基址
+    │ ph$095fa  sta $29              state53_flag_setter_95a1                 自有基址
+    │ ph$09607  sta $29              state53_flag_setter_95a1                 自有基址
+    │ ph$0969c  sta $29              state55_release_9659                     自有基址
+    │ ph$096a9  sta $29              state55_release_9659                     自有基址
+    │ ph$09e6a  sta $29              fixed_point_mul_dispatch                 自有基址
+    │ ph$09e8f  asl $29              fixed_point_mul_dispatch                 自有基址
+    │ ph$09ec1  sta $29              fixed_point_mul_dispatch                 自有基址
+    │ ph$0a010  sta $29              slot_record_copy_9ff5                    自有基址
+    │ ph$0a018  sta $29              slot_record_copy_9ff5                    自有基址
+    │ ph$0a0ef  sta $29              scenestream_walk_a0e8                    自有基址
+    │ ph$0a0fb  sta $29              scenestream_walk_a0e8                    自有基址
+    │ ph$0a25f  sta $29              partner_load_a22b                        自有基址
+    │ ph$0a26a  sta $29              partner_load_a22b                        自有基址
+    │ ph$0a2c7  sta $29              dist_sweep_body_a2af                     自有基址
+    │ ph$0a2d9  sta $29              dist_sweep_body_a2af                     自有基址
+    │ ph$0a2ef  sta $29              dist_sweep_body_a2af                     自有基址
+    │ ph$0a301  sta $29              dist_sweep_body_a2af                     自有基址
+    │ ph$0a376  sta $29              state_transition_a370                    自有基址
+    │ ph$0a81b  sta $29              hud_build_kick                           自有基址
+    │ ph$0a876  sta $29              hud_step_dispatch                        自有基址
+    │ ph$0a8d4  sta $29              bar_emit_t23_y20                         自有基址
+    │ ph$0a8e1  sta $29              bar_emit_t23_y20                         自有基址
+    │ ph$0a9f8  sta $29              bar_emit_t23_y60                         自有基址
+    │ ph$0aa05  sta $29              bar_emit_t23_y60                         自有基址
+    │ ph$0ab33  sta $29              bar_emit_t23_ya0                         自有基址
+    │ ph$0ae2c  sta $29              sprite_attr_dispatch_patch ⟨家族⟩          自有基址
+    │ ph$0afe5  sta $29              substream_call_by_table_afc2 ⟨家族⟩        自有基址
+    │ ph$0afee  sta $29              substream_call_by_table_afc2 ⟨家族⟩        自有基址
+    │ ph$0b038  sta $29              stream_relocate_nested_b019 ⟨家族⟩         自有基址
+    │ ph$0b047  sta $29              stream_relocate_nested_b019 ⟨家族⟩         自有基址
+    │ ph$0b127  sta $29              substream_word_call_b10f ⟨家族⟩            自有基址
+    │ ph$0b130  sta $29              substream_word_call_b10f ⟨家族⟩            自有基址
+    │ ph$0b13c  sta $29              stream_advance_tail_b139 ⟨家族⟩            自有基址
+    │ ph$0b223  sta $29              obj_state_gate_b210                      自有基址
+    │ ph$0b247  sta $29              obj_state_gate_b210                      自有基址
+    │ ph$0b285  sta $29              proximity_hit_detect                     自有基址
+    │ ph$0b2a9  sta $29              proximity_hit_detect                     自有基址
+    │ ph$0b2e7  sta $29              proximity_hit_detect                     自有基址
+    │ ph$0b30b  sta $29              proximity_hit_detect                     自有基址
+    │ ph$0b351  sta $29              proximity_hit_detect                     自有基址
+    │ ph$0b365  sta $29              abs_delta_vs_four                        自有基址
+    │ ph$0b37e  sta $29              abs_delta_vs_four                        自有基址
+    │ ph$0b3f0  sta $29              pair_table_ptr_gate                      自有基址
+    │ ph$0bf64  sta $29              viewport_window_test_bf5b                自有基址
+    │ ph$0bf79  sta $29              viewport_window_test_bf5b                自有基址
+    │ ph$0bf97  sta $29              viewport_window_test_bf5b                自有基址
+    │ ph$0bfac  sta $29              viewport_window_test_bf5b                自有基址
+    │ ph$103d6  sta $29              script_relocate_83b0                     自有基址
+    │ ph$104a4  sta $29              cam_pair_dist_846f                       自有基址
+    │ ph$105f2  sta $29              script_fetch_85d3                        自有基址
+    │ ph$106d0  sta $29              slot_record_ptrs                         自有基址
+    │ ph$106e3  sta $29              slot_record_ptrs                         自有基址
+    │ ph$10954  sta $29              slot_target_arrive_88f3                  自有基址
+    │ ph$122ae  sta $29              pair_center_dispatch_a278                自有基址
+    │ ph$12327  sta $29              pair_records_average_a2e5                自有基址
+    │ ph$12335  sta $29              pair_records_average_a2e5                自有基址
+    │ ph$124f5  sta $29              slot_service_a470                        自有基址
+    │ ph$1250f  sta $29              slot_service_a470                        自有基址
+    │ ph$12521  sta $29              slot_service_a470                        自有基址
+    │ ph$1259e  sta $29              cam_dist_gate_a597                       自有基址
+    │ ph$125ab  sta $29              cam_dist_gate_a597                       自有基址
+    │ ph$125bd  sta $29              cam_dist_gate_a597                       自有基址
+    │ ph$12847  sta $29              behav_jmpi_dispatch_a83e                 自有基址
+    │ ph$12974  sta $29              gate11_ladder_dispatch_a92f              自有基址
+    │ ph$12a25  sta $29              behave_timer_dispatch_aa18               自有基址
+    │ ph$12b42  sta $29              pair_stage_loader_ab3a                   自有基址
+    │ ph$12b81  sta $29              pair_state0_ab5e                         自有基址
+    │ ph$12bce  sta $29              pair_state0_ab5e                         自有基址
+    │ ph$12c2d  sta $29              pair_state1_ac0a                         自有基址
+    │ ph$12c9a  sta $29              pair_state1_ac0a                         自有基址
+    │ ph$12cd8  sta $29              pair_state1_ac0a                         自有基址
+    │ ph$12d09  sta $29              pair_state2_acf2                         自有基址
+    │ ph$12e8e  sta $29              pair_state5_ae78                         自有基址
+    │ ph$12f08  sta $29              pair_timer_aefd                          自有基址
+    │ ph$13029  sta $29              behave5_stage_dispatch_afef              自有基址
+    │ ph$1312d  sta $29              behav_typestream_load_b126               自有基址
+    │ ph$13267  sta $29              neg16_29_b260                            自有基址
+    │ ph$13278  sta $29              pair_diff_triplet_b272                   自有基址
+    │ ph$13292  sta $29              pair_diff_triplet_b272                   自有基址
+    │ ph$132a8  sta $29              pair_diff_triplet_b272                   自有基址
+    │ ph$132da  sta $29              ntsc_gate_tail_b2d0                      自有基址
+    │ ph$134a7  sta $29              pair_relay_tail_b478                     自有基址
+    │ ph$13561  sta $29              pair_measure_setup_b54a                  自有基址
+    │ ph$1359e  sta $29              pair_measure_setup_b54a                  自有基址
+    │ ph$135ab  sta $29              pair_measure_setup_b54a                  自有基址
+    │ ph$1360c  sta $29              pair_measure_setup_b54a                  自有基址
+    │ ph$13620  sta $29              pair_measure_setup_b54a                  自有基址
+    │ ph$1363d  sta $29              pair_measure_setup_b54a                  自有基址
+    │ ph$136c0  sta $29              pair_dist_gate_b6ae                      自有基址
+    │ ph$13f4b  sta $29              prop_anchor_setup_bec7                   自有基址
+    │ ph$18093  sta $29              far_vector_trampoline_8081               自有基址
+    │ ph$182fc  sta $29              slot_right_probe_82f5                    自有基址
+    │ ph$1831f  sta $29              slot_left_fix_831a                       自有基址
+    │ ph$18342  sta $29              slot_pair_load_833d                      自有基址
+    │ ph$18691  sta $29              pair_dist_gate_867b                      自有基址
+    │ ph$186b3  sta $29              pair_dist_gate_867b                      自有基址
+    │ ph$186ce  sta $29              pair_dist_gate_867b                      自有基址
+    │ ph$1871c  sta $29              flow_neg16_29_8715                       自有基址
+    │ ph$18839  sta $29              far_dispatch_8825                        自有基址
+    │ ph$18f4f  sta $29              script_cmd_dispatch_8f18                 自有基址
+    │ ph$18f5c  sta $29              script_cmd_dispatch_8f18                 自有基址
+    │ ph$192df  sta $29              record_pair_fetch_92d5                   自有基址
+    │ ph$1955f  sta $29              stage_param_ptr_calc_955a                自有基址
+    │ ph$19566  sta $29              stage_param_ptr_calc_955a                自有基址
+    │ ph$1a5b5  sta $29              hud_attract_service_a55c                 自有基址
+    │ ph$1ac66  sta $29              pace_sched_ac4e                          自有基址
+    │ ph$1ade2  sta $29              hud_attract_stream_player_adc0           自有基址
+    │ ph$1b63f  sta $29              scene_mode6_service_b5b9                 自有基址
+    │ ph$1b839  sta $29              scene_mode7_service_b7ff                 自有基址
+    │ ph$1b990  ror $0029,X          scene_alarm_arms_bars_b915               自有基址  [X 索引⇒落点随 X 变（同址异变量）]
+    │ ph$1baf5  sta $29              scene_gate_ba70                          自有基址
+    │ ph$1c070  sta $29              boot_scroll_init_c020                    自有基址
+    │ ph$1c0bc  sta $29              boot_scroll_init_c020                    自有基址
+    │ ph$1c0f9  sta $29              boot_scroll_init_c020                    自有基址
+    │ ph$1c170  sta $29              cam_x_base_gate_c160                     自有基址
+    │ ph$1c19c  sta $29              cam_advance_record_c191                  自有基址
+    │ ph$1c1c1  sta $29              cam_advance_record_c191                  自有基址
+    │ ph$1c2a7  sta $29              scroll_record_tail_c213                  自有基址
+    │ ph$1c44c  sta $29              cam_scroll_emit_c3f4                     自有基址
+    │ ph$1c532  sta $29              cam_scroll_emit_c3f4                     自有基址
+    │ ph$1c5a8  sta $29              record_emit_c596                         自有基址
+    │ ph$1c5bd  sta $29              record_emit_c596                         自有基址
+    │ ph$1c8d2  sta $29              record_index_guard_c8ad                  自有基址
+    │ ph$1c997  sta $29              record_ptr_c997                          自有基址
+    │ ph$1c9a3  asl $29              record_ptr_c997                          自有基址
+    │ ph$1c9bc  sta $29              record_ptr_c997                          自有基址
+    │ ph$1c9c9  sta $29              record_ptr_c997                          自有基址
+    │ ph$1cd94  sta $29              cmd_script_exec_cd20                     自有基址
+    │ ph$1cdf7  sta $29              cmd_script_dispatch_cdc6                 自有基址
+    │ ph$1ce0a  sta $29              cmd_script_dispatch_cdc6                 自有基址
+    │ ph$1cea2  sta $29              cmd_ptr_advance_ce9d                     自有基址
+    │ ph$1d243  sta $29              spawn_origin_prep_d1ff                   自有基址
+    │ ph$1d291  sta $29              spawn_origin_prep_d1ff                   自有基址
+    │ ph$1d647  sta $29              negate16_29_d640                         自有基址
+    │ ph$1d74c  sta $29              sprite_seq_reload_d741                   自有基址
+    │ ph$1d7aa  sta $29              sprite_seq_reload_d741                   自有基址
+    │ ph$1d805  sta $29              ram_clear_0300_dead_d803                 自有基址
+    │ ph$1da50  sta $29              x_off_plus64_vs_camera                   自有基址
+    │ ph$1da6e  sta $29              x_off_minus64_vs_camera                  自有基址
+    │ ph$1dada  sta $29              copy_d0_to_29                            自有基址
+    │ ph$1daf0  sta $29              clamp_camera_x_minus64                   自有基址
+    │ ph$1dafd  sta $29              clamp_camera_x_minus64                   自有基址
+    │ ph$1db08  sta $29              clamp_camera_x_minus192                  自有基址
+    │ ph$1de86  sta $0029,Y          cam_follow_delta_de34                    自有基址  [Y 索引⇒落点随 Y 变（同址异变量）]
+    │ ph$1de9a  sta $0029,Y          cam_follow_delta_de34                    自有基址  [Y 索引⇒落点随 Y 变（同址异变量）]
+    │ ph$1deef  sta $29              camera_scroll_metrics                    自有基址
+    │ ph$1df13  asl $29              camera_scroll_metrics                    自有基址
+    │ ph$1df6a  sta $29              camera_scroll_metrics                    自有基址
+    │ ph$1df8d  asl $29              camera_scroll_metrics                    自有基址
+    │ ph$1e0ab  sta $29              four_way_in_range_test                   自有基址
+    │ ph$1e0cc  sta $29              table_window_bounds                      自有基址
+    │ ph$1e0e9  sta $29              table_window_bounds                      自有基址
+    │ ph$1e0f4  sta $29              table_window_bounds                      自有基址
+    │ ph$1e264  sta $29              record_write_stage_e247                  自有基址
+    │ ph$1e2b3  sta $29              record_write_tileset_e296                自有基址
+    │ ph$1e851  sta $29              collect_sort_entities                    自有基址
+    │ ph$1e8f4  sta $29              cmd_nested_stream                        自有基址
+    │ ph$1e904  sta $29              cmd_nested_stream                        自有基址
+    │ ph$1e962  sta $29              cmd_sprite_delta                         自有基址
+    │ ph$1e972  sta $29              cmd_sprite_delta                         自有基址
+    │ ph$1e985  sta $29              cmd_advance_stream                       自有基址
+    │ ph$1f156  sta $29              demo_row_ptr_f14c                        自有基址
+    │ ph$1f6a0  sta $29              vram_string_paint_f69b                   自有基址
+    │ ph$1fb0b  sta $29              attract_text_driver_faaa                 自有基址
+    ├ 间接写出站（经 $29 指针写**内存**，本站不修改指针本身，单列）
+    │   ph$1b656  sta ($29),Y          scene_mode6_service_b5b9
+    │   ph$1d80f  sta ($29,X)          ram_clear_0300_dead_d803
+    └ 盲区声明：形态普查按**写指令自身基址**筛 ⇒ 看不见 ①变基址别名（如 sta $20,X 且 X=9）②栈回传（pla 后由别处 sta $29）之外的间接改写 ③未归属 spans 的 94 条形态命中。
+
+### $2A 指针高位（基址 0x2a）：形态命中 191｜已证 spans 且指令边界对齐 172｜其中**间接写出站**（STA (zp),Y / (zp,X)＝经指针写内存，不是写指针）0｜**真写指针**（自有基址存储/RMW）172｜落在流程序家族内的 8
+    ┌ 站址        指令                  归属例程                                  类别
+    │ ph$080c3  sta $2a              slot_animator_jmpi_80ad                  自有基址
+    │ ph$084fe  sta $2a              anim_tag_848d                            自有基址
+    │ ph$08554  sta $2a              slot_offset_level_8542                   自有基址
+    │ ph$08c9d  sta $2a              slot_stream_arm_8c86                     自有基址
+    │ ph$08cac  sta $2a              slot_stream_arm_8c86                     自有基址
+    │ ph$08f18  sta $2a              stream_pair_select_8f05                  自有基址
+    │ ph$08fb1  sta $2a              state1e_pairlink_8f72                    自有基址
+    │ ph$0907d  sta $2a              pairrespawn_9004                         自有基址
+    │ ph$09088  sta $2a              pairrespawn_9004                         自有基址
+    │ ph$090db  sta $2a              state4c_crawl_90c1                       自有基址
+    │ ph$090f1  sta $2a              state4c_crawl_90c1                       自有基址
+    │ ph$0913c  sta $2a              stream_dual_load_9129                    自有基址
+    │ ph$09272  sta $2a              state26_walk16_925b                      自有基址
+    │ ph$09288  sta $2a              state26_walk16_925b                      自有基址
+    │ ph$092fb  sta $2a              partner_reset_92c4                       自有基址
+    │ ph$094f9  sta $2a              state51_handoff_94a7                     自有基址
+    │ ph$09580  sta $2a              state52_release_9518                     自有基址
+    │ ph$095fe  sta $2a              state53_flag_setter_95a1                 自有基址
+    │ ph$096a0  sta $2a              state55_release_9659                     自有基址
+    │ ph$09e70  sta $2a              fixed_point_mul_dispatch                 自有基址
+    │ ph$09ec6  sta $2a              fixed_point_mul_dispatch                 自有基址
+    │ ph$0a0f3  sta $2a              scenestream_walk_a0e8                    自有基址
+    │ ph$0a0ff  sta $2a              scenestream_walk_a0e8                    自有基址
+    │ ph$0a261  sta $2a              partner_load_a22b                        自有基址
+    │ ph$0a2cd  sta $2a              dist_sweep_body_a2af                     自有基址
+    │ ph$0a2df  sta $2a              dist_sweep_body_a2af                     自有基址
+    │ ph$0a2f5  sta $2a              dist_sweep_body_a2af                     自有基址
+    │ ph$0a307  sta $2a              dist_sweep_body_a2af                     自有基址
+    │ ph$0a37b  sta $2a              state_transition_a370                    自有基址
+    │ ph$0a820  sta $2a              hud_build_kick                           自有基址
+    │ ph$0a87b  sta $2a              hud_step_dispatch                        自有基址
+    │ ph$0a8d8  sta $2a              bar_emit_t23_y20                         自有基址
+    │ ph$0a8e5  sta $2a              bar_emit_t23_y20                         自有基址
+    │ ph$0a9fc  sta $2a              bar_emit_t23_y60                         自有基址
+    │ ph$0aa09  sta $2a              bar_emit_t23_y60                         自有基址
+    │ ph$0ab37  sta $2a              bar_emit_t23_ya0                         自有基址
+    │ ph$0ae31  sta $2a              sprite_attr_dispatch_patch ⟨家族⟩          自有基址
+    │ ph$0afe2  sta $2a              substream_call_by_table_afc2 ⟨家族⟩        自有基址
+    │ ph$0afeb  sta $2a              substream_call_by_table_afc2 ⟨家族⟩        自有基址
+    │ ph$0b03e  sta $2a              stream_relocate_nested_b019 ⟨家族⟩         自有基址
+    │ ph$0b044  sta $2a              stream_relocate_nested_b019 ⟨家族⟩         自有基址
+    │ ph$0b124  sta $2a              substream_word_call_b10f ⟨家族⟩            自有基址
+    │ ph$0b12d  sta $2a              substream_word_call_b10f ⟨家族⟩            自有基址
+    │ ph$0b142  sta $2a              stream_advance_tail_b139 ⟨家族⟩            自有基址
+    │ ph$0b229  sta $2a              obj_state_gate_b210                      自有基址
+    │ ph$0b24d  sta $2a              obj_state_gate_b210                      自有基址
+    │ ph$0b28b  sta $2a              proximity_hit_detect                     自有基址
+    │ ph$0b2af  sta $2a              proximity_hit_detect                     自有基址
+    │ ph$0b2ed  sta $2a              proximity_hit_detect                     自有基址
+    │ ph$0b311  sta $2a              proximity_hit_detect                     自有基址
+    │ ph$0b348  sta $2a              proximity_hit_detect                     自有基址
+    │ ph$0b357  sta $2a              proximity_hit_detect                     自有基址
+    │ ph$0b36d  sta $2a              abs_delta_vs_four                        自有基址
+    │ ph$0b375  sta $2a              abs_delta_vs_four                        自有基址
+    │ ph$0b384  sta $2a              abs_delta_vs_four                        自有基址
+    │ ph$0b3f5  sta $2a              pair_table_ptr_gate                      自有基址
+    │ ph$0bf6a  sta $2a              viewport_window_test_bf5b                自有基址
+    │ ph$0bf81  sta $2a              viewport_window_test_bf5b                自有基址
+    │ ph$0bf9d  sta $2a              viewport_window_test_bf5b                自有基址
+    │ ph$0bfb4  sta $2a              viewport_window_test_bf5b                自有基址
+    │ ph$103db  sta $2a              script_relocate_83b0                     自有基址
+    │ ph$104aa  sta $2a              cam_pair_dist_846f                       自有基址
+    │ ph$105f7  sta $2a              script_fetch_85d3                        自有基址
+    │ ph$106db  sta $2a              slot_record_ptrs                         自有基址
+    │ ph$106e5  sta $2a              slot_record_ptrs                         自有基址
+    │ ph$10959  sta $2a              slot_target_arrive_88f3                  自有基址
+    │ ph$122b4  sta $2a              pair_center_dispatch_a278                自有基址
+    │ ph$1232d  sta $2a              pair_records_average_a2e5                自有基址
+    │ ph$1233b  sta $2a              pair_records_average_a2e5                自有基址
+    │ ph$124fb  sta $2a              slot_service_a470                        自有基址
+    │ ph$12515  sta $2a              slot_service_a470                        自有基址
+    │ ph$12527  sta $2a              slot_service_a470                        自有基址
+    │ ph$125a4  sta $2a              cam_dist_gate_a597                       自有基址
+    │ ph$125b1  sta $2a              cam_dist_gate_a597                       自有基址
+    │ ph$125c3  sta $2a              cam_dist_gate_a597                       自有基址
+    │ ph$1284c  sta $2a              behav_jmpi_dispatch_a83e                 自有基址
+    │ ph$12979  sta $2a              gate11_ladder_dispatch_a92f              自有基址
+    │ ph$12a2a  sta $2a              behave_timer_dispatch_aa18               自有基址
+    │ ph$12b47  sta $2a              pair_stage_loader_ab3a                   自有基址
+    │ ph$12b88  sta $2a              pair_state0_ab5e                         自有基址
+    │ ph$12bd5  sta $2a              pair_state0_ab5e                         自有基址
+    │ ph$12c34  sta $2a              pair_state1_ac0a                         自有基址
+    │ ph$12ca1  sta $2a              pair_state1_ac0a                         自有基址
+    │ ph$12cdd  sta $2a              pair_state1_ac0a                         自有基址
+    │ ph$12d10  sta $2a              pair_state2_acf2                         自有基址
+    │ ph$12e95  sta $2a              pair_state5_ae78                         自有基址
+    │ ph$12f0f  sta $2a              pair_timer_aefd                          自有基址
+    │ ph$1302e  sta $2a              behave5_stage_dispatch_afef              自有基址
+    │ ph$13132  sta $2a              behav_typestream_load_b126               自有基址
+    │ ph$1326f  sta $2a              neg16_29_b260                            自有基址
+    │ ph$1327f  sta $2a              pair_diff_triplet_b272                   自有基址
+    │ ph$13299  sta $2a              pair_diff_triplet_b272                   自有基址
+    │ ph$132af  sta $2a              pair_diff_triplet_b272                   自有基址
+    │ ph$134ac  sta $2a              pair_relay_tail_b478                     自有基址
+    │ ph$13566  sta $2a              pair_measure_setup_b54a                  自有基址
+    │ ph$13612  sta $2a              pair_measure_setup_b54a                  自有基址
+    │ ph$13626  sta $2a              pair_measure_setup_b54a                  自有基址
+    │ ph$13642  sta $2a              pair_measure_setup_b54a                  自有基址
+    │ ph$13f50  sta $2a              prop_anchor_setup_bec7                   自有基址
+    │ ph$18098  sta $2a              far_vector_trampoline_8081               自有基址
+    │ ph$18302  sta $2a              slot_right_probe_82f5                    自有基址
+    │ ph$18325  sta $2a              slot_left_fix_831a                       自有基址
+    │ ph$18348  sta $2a              slot_pair_load_833d                      自有基址
+    │ ph$18698  sta $2a              pair_dist_gate_867b                      自有基址
+    │ ph$186ba  sta $2a              pair_dist_gate_867b                      自有基址
+    │ ph$186d5  sta $2a              pair_dist_gate_867b                      自有基址
+    │ ph$18724  sta $2a              flow_neg16_29_8715                       自有基址
+    │ ph$1883e  sta $2a              far_dispatch_8825                        自有基址
+    │ ph$18f54  sta $2a              script_cmd_dispatch_8f18                 自有基址
+    │ ph$18f61  sta $2a              script_cmd_dispatch_8f18                 自有基址
+    │ ph$192e4  sta $2a              record_pair_fetch_92d5                   自有基址
+    │ ph$1956c  sta $2a              stage_param_ptr_calc_955a                自有基址
+    │ ph$1a5ba  sta $2a              hud_attract_service_a55c                 自有基址
+    │ ph$1ac6c  sta $2a              pace_sched_ac4e                          自有基址
+    │ ph$1ade7  sta $2a              hud_attract_stream_player_adc0           自有基址
+    │ ph$1b644  sta $2a              scene_mode6_service_b5b9                 自有基址
+    │ ph$1b726  asl $2a,X            scene_mode6_service_b5b9                 自有基址  [X 索引⇒落点随 X 变（同址异变量）]
+    │ ph$1b8b5  asl $2a,X            scene_mode7_service_b7ff                 自有基址  [X 索引⇒落点随 X 变（同址异变量）]
+    │ ph$1baf9  sta $2a              scene_gate_ba70                          自有基址
+    │ ph$1c075  sta $2a              boot_scroll_init_c020                    自有基址
+    │ ph$1c0c1  sta $2a              boot_scroll_init_c020                    自有基址
+    │ ph$1c0f6  sta $2a              boot_scroll_init_c020                    自有基址
+    │ ph$1c177  sta $2a              cam_x_base_gate_c160                     自有基址
+    │ ph$1c1a9  sta $2a              cam_advance_record_c191                  自有基址
+    │ ph$1c1b7  sta $2a              cam_advance_record_c191                  自有基址
+    │ ph$1c1d0  sta $2a              cam_advance_record_c191                  自有基址
+    │ ph$1c2ab  sta $2a              scroll_record_tail_c213                  自有基址
+    │ ph$1c451  sta $2a              cam_scroll_emit_c3f4                     自有基址
+    │ ph$1c53a  sta $2a              cam_scroll_emit_c3f4                     自有基址
+    │ ph$1c5a4  sta $2a              record_emit_c596                         自有基址
+    │ ph$1c5b3  sta $2a              record_emit_c596                         自有基址
+    │ ph$1c5c3  sta $2a              record_emit_c596                         自有基址
+    │ ph$1c8cf  sta $2a              record_index_guard_c8ad                  自有基址
+    │ ph$1c99b  sta $2a              record_ptr_c997                          自有基址
+    │ ph$1c9c2  sta $2a              record_ptr_c997                          自有基址
+    │ ph$1c9cf  sta $2a              record_ptr_c997                          自有基址
+    │ ph$1cd91  sta $2a              cmd_script_exec_cd20                     自有基址
+    │ ph$1ce07  sta $2a              cmd_script_dispatch_cdc6                 自有基址
+    │ ph$1cea8  sta $2a              cmd_ptr_advance_ce9d                     自有基址
+    │ ph$1d248  sta $2a              spawn_origin_prep_d1ff                   自有基址
+    │ ph$1d297  sta $2a              spawn_origin_prep_d1ff                   自有基址
+    │ ph$1d64f  sta $2a              negate16_29_d640                         自有基址
+    │ ph$1d751  sta $2a              sprite_seq_reload_d741                   自有基址
+    │ ph$1d7af  sta $2a              sprite_seq_reload_d741                   自有基址
+    │ ph$1d809  sta $2a              ram_clear_0300_dead_d803                 自有基址
+    │ ph$1da56  sta $2a              x_off_plus64_vs_camera                   自有基址
+    │ ph$1da74  sta $2a              x_off_minus64_vs_camera                  自有基址
+    │ ph$1dade  sta $2a              copy_d0_to_29                            自有基址
+    │ ph$1daf7  sta $2a              clamp_camera_x_minus64                   自有基址
+    │ ph$1daff  sta $2a              clamp_camera_x_minus64                   自有基址
+    │ ph$1db0f  sta $2a              clamp_camera_x_minus192                  自有基址
+    │ ph$1de8e  sta $002a,Y          cam_follow_delta_de34                    自有基址  [Y 索引⇒落点随 Y 变（同址异变量）]
+    │ ph$1dea2  sta $002a,Y          cam_follow_delta_de34                    自有基址  [Y 索引⇒落点随 Y 变（同址异变量）]
+    │ ph$1def6  sta $2a              camera_scroll_metrics                    自有基址
+    │ ph$1df0b  sta $2a              camera_scroll_metrics                    自有基址
+    │ ph$1df70  sta $2a              camera_scroll_metrics                    自有基址
+    │ ph$1df85  sta $2a              camera_scroll_metrics                    自有基址
+    │ ph$1e0b1  sta $2a              four_way_in_range_test                   自有基址
+    │ ph$1e0d1  sta $2a              table_window_bounds                      自有基址
+    │ ph$1e0ed  sta $2a              table_window_bounds                      自有基址
+    │ ph$1e0fa  sta $2a              table_window_bounds                      自有基址
+    │ ph$1e269  sta $2a              record_write_stage_e247                  自有基址
+    │ ph$1e2b8  sta $2a              record_write_tileset_e296                自有基址
+    │ ph$1e856  sta $2a              collect_sort_entities                    自有基址
+    │ ph$1e8fb  sta $2a              cmd_nested_stream                        自有基址
+    │ ph$1e901  sta $2a              cmd_nested_stream                        自有基址
+    │ ph$1e969  sta $2a              cmd_sprite_delta                         自有基址
+    │ ph$1e96f  sta $2a              cmd_sprite_delta                         自有基址
+    │ ph$1e98b  sta $2a              cmd_advance_stream                       自有基址
+    │ ph$1f15b  sta $2a              demo_row_ptr_f14c                        自有基址
+    │ ph$1f6a5  sta $2a              vram_string_paint_f69b                   自有基址
+    │ ph$1fb10  sta $2a              attract_text_driver_faaa                 自有基址
+    ├ 间接写出站（经 $2a 指针写**内存**，本站不修改指针本身，单列）
+    │   ph$11110  ?                    (未归属)
+    └ 盲区声明：形态普查按**写指令自身基址**筛 ⇒ 看不见 ①变基址别名（如 sta $20,X 且 X=9）②栈回传（pla 后由别处 sta $29）之外的间接改写 ③未归属 spans 的 19 条形态命中。
+
+### [S1b] 邻域别名候选（基址∈[0x22,0x2a] 且带 X/Y 索引的存储/RMW，可越过 $29/$2A）＝92 条
+    这些站**只有运行时 X/Y 落在 9/$1、$1 时才真碰到指针**，静态不能判 ⇒ 全部交给动态总线写钩子（[S8] 口径）。
+
+## [S2] 以 $29 为指针的间接访问站（0xB1=(zp),Y／0xA1=(zp,X)，含读与写）与所在域
+    指令字节 b1/a1/91/81 + 29 的原始命中所在例程（已证且对齐 154 条／未对齐 1 条，键含对齐标记）
+        12  stream_clamp_to_bounds
+        10  cam_scroll_emit_c3f4
+         8  cmd_script_exec_cd20
+         5  boot_scroll_init_c020
+         5  cam_advance_record_c191
+         5  scroll_record_tail_c213
+         5  spawn_origin_prep_d1ff
+         5  four_way_in_range_test
+         4  pair_relay_tail_b478
+         4  record_stream_parse_ae5d
+         4  cmd_emit_records_a
+         4  cmd_emit_records_b
+         3  state_zero_window_aeeb
+         3  cond_state_pick_af63
+         3  substream_word_call_b10f
+         3  cmd_stream3_emit_b
+         3  cmd_sprite_delta
+         3  demo_record_match_f110
+         3  vram_string_paint_f69b
+         2  slot_stream_countdown_9f98
+         2  hp_sub_from_stream_ae9e
+         2  state_pos_neg_branch_af2b
+         2  facing_xor_state_af97
+         2  substream_call_by_table_afc2
+         2  nested_dispatch_offset_b096
+         2  pair_table_ptr_gate
+         2  slot_target_arrive_88f3
+         2  pair_state1_ac0a
+         2  pair_measure_setup_b54a
+         2  prop_anchor_setup_bec7
+         2  record_pair_fetch_92d5
+         2  stage_param_snapshot_956f
+         2  player_spawn_init_95ad
+         2  hud_attract_service_a55c
+         2  attr_shadow_merge_c326
+         2  sprite_seq_reload_d741
+         2  cmd_stream2_emit_a
+         2  cmd_scaled_pair_emit
+         2  cmd_nested_stream
+         2  cmd_load_row_metric
+         1  scenestream_walk_a0e8
+         1  hud_build_kick
+         1  copy32_record_to_table
+         1  attr_vector_jmpi
+         1  hp_sub_immediate_aec0
+         1  state_neg_or_guard_aeda
+         1  state_byte_immediate_afb5
+         1  stream_relocate_nested_b019
+         1  bcd_slot_score_b072
+         1  nested_dispatch_b08a
+         1  state_if_negative_b0ee
+         1  behav_typestream_load_b126
+         1  scene_mode6_service_b5b9
+         1  cmd_stream_read_direct_ced7
+         1  ram_clear_0300_dead_d803
+         1  table_window_bounds
+         1  record_write_stage_e247
+         1  record_write_tileset_e296
+         1  cmd_fetch_dispatch
+         1  attract_text_driver_faaa
+    家族内（流程序解释器读记录字节）的站点：
+      ph$0ae68 lda ($29),Y ⟨家族⟩ attr_vector_jmpi
+      ph$0aea6 lda ($29),Y ⟨家族⟩ hp_sub_from_stream_ae9e
+      ph$0aebb lda ($29),Y ⟨家族⟩ hp_sub_from_stream_ae9e
+      ph$0aec4 lda ($29),Y ⟨家族⟩ hp_sub_immediate_aec0
+      ph$0aee2 lda ($29),Y ⟨家族⟩ state_neg_or_guard_aeda
+      ph$0af33 lda ($29),Y ⟨家族⟩ state_pos_neg_branch_af2b
+      ph$0af5a lda ($29),Y ⟨家族⟩ state_pos_neg_branch_af2b
+      ph$0af99 lda ($29),Y ⟨家族⟩ facing_xor_state_af97
+      ph$0afaa lda ($29),Y ⟨家族⟩ facing_xor_state_af97
+      ph$0afb7 lda ($29),Y ⟨家族⟩ state_byte_immediate_afb5
+      ph$0afdc lda ($29),Y ⟨家族⟩ substream_call_by_table_afc2
+      ph$0afe0 lda ($29),Y ⟨家族⟩ substream_call_by_table_afc2
+      ph$0b033 lda ($29),Y ⟨家族⟩ stream_relocate_nested_b019
+      ph$0b080 lda ($29),Y ⟨家族⟩ bcd_slot_score_b072
+      ph$0b08c lda ($29),Y ⟨家族⟩ nested_dispatch_b08a
+      ph$0b09f lda ($29),Y ⟨家族⟩ nested_dispatch_offset_b096
+      ph$0b0a6 lda ($29),Y ⟨家族⟩ nested_dispatch_offset_b096
+      ph$0b0f6 lda ($29),Y ⟨家族⟩ state_if_negative_b0ee
+      ph$0b11e lda ($29),Y ⟨家族⟩ substream_word_call_b10f
+      ph$0b122 lda ($29),Y ⟨家族⟩ substream_word_call_b10f
+      ph$0b134 lda ($29),Y ⟨家族⟩ substream_word_call_b10f
+    ⇒ $29:$2A 是**多例程复用指针**：归属必须按「写指令所在例程＋当时在跑哪条流」判定，不能按地址区间。
+
+## [S3] 流程序解释器：opcode 派发器 ph$0ae66 与向量表 ph$0ae79（项＝opcode×2，2 字节）
+    派发器体（逐字节）：ldy #0 / lda ($29),Y / asl / tay / lda $AE79,Y / sta $2b / lda $ae7a,Y / sta $2c / jmpi ($002b)
+    ⇒ 记录首字节＝opcode（asl 后作索引）；asl 丢 bit7 ⇒ **opcode≥$80 与 <$80 撞同一项**（本表只 18 项，$12 起越表）
+    op 0x00 →$AE9D  hitvec_noop_ae9d                  adv=[]（无 adv）  不写 $43
+        └ (体内无 jmp 公共尾＝rts 返回调用方 ⇒ 记录链结束)
+    op 0x01 →$AE9E  hp_sub_from_stream_ae9e           adv=[]+运行时（无 adv）  不写 $43
+        └ adv 证据：ph$0aebd←ph$0aebb lda ($29),Y（adv 运行时才知道）
+    op 0x02 →$AEC0  hp_sub_immediate_aec0             adv=[2]  不写 $43
+    op 0x03 →$AEDA  state_neg_or_guard_aeda           adv=[6]  站内写 $43,X ×1（ph$0aee4）
+    op 0x04 →$AF2B  state_pos_neg_branch_af2b         adv=[8]  站内写 $43,X ×2（ph$0af35,ph$0af5c）
+    op 0x05 →$AF97  facing_xor_state_af97             adv=[3]  站内写 $43,X ×1（ph$0afae）
+    op 0x06 →$AFB5  state_byte_immediate_afb5         adv=[2]  站内写 $43,X ×1（ph$0afbb）
+    op 0x07 →$AFC2  substream_call_by_table_afc2      adv=[9]  不写 $43
+    op 0x08 →$B019  stream_relocate_nested_b019       adv=[5]  不写 $43
+    op 0x09 →$B072  bcd_slot_score_b072               adv=[2]  不写 $43
+    op 0x0a →$B08A  nested_dispatch_b08a              adv=[2]  不写 $43
+    op 0x0b →$B096  nested_dispatch_offset_b096       adv=[]+运行时（无 adv）  不写 $43
+        └ adv 证据：ph$0b0a8←ph$0b0a6 lda ($29),Y（adv 运行时才知道）
+    op 0x0c →$B0AB  facing_store_pos_b0ab             adv=[1]  不写 $43
+    op 0x0d →$B0BE  facing_store_neg_b0be             adv=[1]  不写 $43
+    op 0x0e →$B0C9  facing_delta_pair_b0c9            adv=[1]  不写 $43
+    op 0x0f →$B0EE  state_if_negative_b0ee            adv=[2]  站内写 $43,X ×1（ph$0b0f8）
+    op 0x10 →$B0FF  facing_bump_80_b0ff               adv=[1]  不写 $43
+    op 0x11 →$B10F  substream_word_call_b10f          adv=[]+运行时（无 adv）  不写 $43
+        └ adv 证据：ph$0b136←ph$0b134 lda ($29),Y（adv 运行时才知道）
+    op 0x0f 就是本批主角：入口 ph$0b0ee（ldx $12 / lda $43,X / bpl 跳过 / ldy #1 / lda ($29),Y / sta $43,X / lda #2 / jmp $b139）
+      写指令起始 PC＝ph$0b0f8，写入事件 PC＝ph$0b0fa（两个口径必须同时留下）
+
+### [S3b] 三处签名的全 32 bank 唯一性（同名异体检查：若某签名在多 bank 出现，表址必须按执行 bank 换算）
+    唯一  派发器 a0 00 b1 29 0a a8 b9 ?? ?? 85 2b b9 ?? ?? 85 2c 6c 2b 00  →  ph$0ae66
+    唯一  装载站 a6 12 a5 0e 29 7f 0a a8 b9 32 ba 85 29 b9 33 ba 85 2a  →  ph$0ae21
+    唯一  op0x0f 例程 a6 12 b5 43 10 06 a0 01 b1 29 95 43 a9 02 4c  →  ph$0b0ee
+
+## [S4] 装载链：谁把 $29:$2A 装成记录址
+    ph$0adc6 dual_slot_emit_stage（dual_slot_emit_stage）：
+      $23:$24:$25 ← 槽 $19 的 $43/$0063/$030F 三连；$26:$27:$28 ← 槽 $1a 的同三连；
+      $05 bit1 置 → $0E..$10 ← $26/$27/$28 且 $11←$19、$12←$1a → jsr $AE21
+      $05 bit2 置 → $0E..$10 ← $23/$24/$25 且 $11←$1a、$12←$19 → jsr $AE21
+      ⇒ **$0E ＝ 记录属主槽（＝$12）自己的选择子**；多数 handler 写 $43,$11＝配对的另一槽，
+        而 op 0x0f 写的正是 $43,$12＝**属主槽自己**（P5b30 观测到的「槽 4/5 被写」就是这个 $12）。
+    ph$0ae21 sprite_attr_dispatch_patch：ldx $12 / lda $0E / and #$7F / asl / tay /
+      lda $BA32,Y → sta $29 / lda $ba33,Y → sta $2a / ldx $11 / jsr $ae66（＝派发）
+      表 log $BA32 在取数指令自身 bank（host ph$0ae21，16KB 基址 ph$08000）→ phys ph$0ba32（log 同名≠同一张表，必须按取指 bank 换算）
+
+### [S4b] 记录指针表 phys ph$0ba32，长度按**下标定义域**定界：Y=($0E&$7F)<<1 ∈ [0,254] ⇒ 128 项 2 字节
+    首字节落在派发域 [0x00,0x11] 的项＝121／不可派发（首字节>$11）＝7
+    不可派发项＝idx 121,122,123,124,125,126,127（这些选择子若真走到派发，会派发进非记录字节；本批不断言运行期是否发生）
+    distinct 记录指针＝43 个；下表给每条记录指针及其链（[S5]）
+
+### [S4c] $0E 的写手（表下标＝记录属主槽的选择子拷贝）
+    形态命中 92｜已证且对齐的自有写站 6（上界式：能不能装出某个值还要看各自的值来源）
+      ph$0adee  sta $e             dual_slot_emit_stage ⟨家族⟩
+      ph$0ae0b  sta $e             dual_slot_emit_stage ⟨家族⟩
+      ph$0bf45  sta $e             mode3_sched_bf00
+      ph$1c374  sta $e             attr_shadow_merge_c326
+      ph$1d3ed  sta $e             spawn_record_clip_d2a7
+      ph$1e810  sta $e             collect_sort_entities
+    家族内写 $0E 的站＝2 条：ph$0adee dual_slot_emit_stage　ph$0ae0b dual_slot_emit_stage（＝dual_slot_emit_stage 两臂）
+
+## [S5] 记录游走：从 43 条 distinct 记录指针出发，按 adv 集合与三类子流跳法走链
+    子流跳法（静态可枚举的偏移候选，运行时按 $bf,x 选一个 ⇒ 本层取**并集**，只会多走不会少走）：
+      op 0x07  偏移候选=0x01,0x03,0x05,0x07  op7 substream_call_by_table_afc2：Y=表[$bf,$11]（$12<2 用 $AFF5 否则 $B007）；$29:$2A←记录内字对（$29),Y/+$1），PLA 复原
+      op 0x08  偏移候选=0x01,0x03  op8 stream_relocate_nested_b019：Y=表[$bf,$11]（$12<2 用 $B04E 否则 $B060）；$29:$2A+=($29),Y（相对偏移，PLA 复原）
+      op 0x11  偏移候选=0x02,0x26,0x2c,0x2e,0x30,0x36,0x38,0x3e  op17(0x11) substream_word_call_b10f：Y=$bf,$12×2+2；$29:$2A←($29),Y/+$1（PLA 复原）
+    游走集＝258 个记录节点（步数 258，子流跳边 58 条，adv 未知断链节点 6 个）
+    游走集内 opcode 分布=[["0x00",44],["0x02",39],["0x03",4],["0x04",8],["0x05",3],["0x06",27],["0x07",2],["0x08",1],["0x09",9],["0x0a",39],["0x0c",26],["0x0d",4],["0x0e",3],["0x0f",10],["0x10",1],["0x11",6],["0x20",1],["0x2a",2],["0x2b",1],["0x30",2],["0x32",1],["0x43",1],["0x4a",6],["0x4c",3],["0x5d",1],["0x7f",1],["0x80",3],["0x85",1],["0x8b",1],["0x9d",2],["0xa9",1],["0xbf",1],["0xc7",2],["0xc9",1],["0xd0",1]]
+    走歪（首字节不可派发）的节点＝32 例：ph$0bdf8 opcode 0x4c 不在派发域 [00,0x11] ; ph$09100 opcode 0xa9 不在派发域 [00,0x11] ; ph$09326 opcode 0x4a 不在派发域 [00,0x11] ; ph$093bb opcode 0x4a 不在派发域 [00,0x11]
+
+### [S5b] 记录链全表（每条 distinct 记录指针一行；链＝按 adv 串起来的 opcode/operand 序列）
+    ph$09100 ←记录表 idx 124   0xa9
+    ph$09326 ←记录表 idx 125   0x4a
+    ph$093bb ←记录表 idx 126   0x4a
+    ph$0b0bb ←记录表 idx 127   0x4c
+    ph$0bb2a ←记录表 idx 45 项   0x00
+    ph$0bb2b ←记录表 idx 45   0x11
+    ph$0bbbf ←记录表 idx 46   0x02(0x06) 0x0a(0x29) 0x06(0x1b) 0x0c(0x00) 0x00
+    ph$0bbc7 ←记录表 idx 47   0x02(0x06) 0x0a(0x1a) 0x05(0x1f) 0x0c(0x09) 0x09(0x10) 0x00
+    ph$0bbd2 ←记录表 idx 48   0x11
+    ph$0bc0e ←记录表 idx 49   0x11
+    ph$0bc49 ←记录表 idx 50,51   0x07(0x63) 0x00
+    ph$0bc7d ←记录表 idx 52   0x02(0x05) 0x0a(0x1a) 0x06(0x1c) 0x0c(0x00) 0x00
+    ph$0bc85 ←记录表 idx 53   0x02(0x08) 0x0a(0x1a) 0x06(0x1b) 0x0c(0x09) 0x09(0x03) 0x00
+    ph$0bc8f ←记录表 idx 54   0x02(0x1a) 0x0a(0x1b) 0x06(0x1d) 0x0c(0x00) 0x00
+    ph$0bc97 ←记录表 idx 55,56   0x11
+    ph$0bcc1 ←记录表 idx 57   0x02(0x10) 0x06(0x22) 0x09(0x50) 0x0a(0x1b) 0x0e(0x00) 0x00
+    ph$0bccb ←记录表 idx 58   0x02(0x1e) 0x0a(0x1b) 0x06(0x20) 0x09(0x50) 0x0c(0x00) 0x00
+    ph$0bcd5 ←记录表 idx 59   0x02(0x14) 0x0a(0x1b) 0x06(0x21) 0x0c(0x09) 0x09(0x50) 0x00
+    ph$0bcdf ←记录表 idx 60   0x02(0x03) 0x0a(0x19) 0x0d(0x05) 0x05(0x1a) 0x00
+    ph$0bce8 ←记录表 idx 61   0x11
+    ph$0bd12 ←记录表 idx 62   0x02(0x03) 0x0a(0x19) 0x04(0x03) 0x0c(0x00) 0x00
+    ph$0bd20 ←记录表 idx 63,64,65,66,67   0x02(0x04) 0x0a(0x1a) 0x06(0x1b) 0x0c(0x00) 0x00
+    ph$0bd28 ←记录表 idx 68,69   0x11
+    ph$0bd46 ←记录表 idx 70   0x02(0x03) 0x0a(0x19) 0x06(0x1b) 0x00
+    ph$0bd4d ←记录表 idx 71   0x02(0x08) 0x0a(0x1a) 0x06(0x1c) 0x0c(0x00) 0x00
+    ph$0bd55 ←记录表 idx 72   0x02(0x08) 0x0a(0x1a) 0x05(0x1b) 0x0f(0x49) 0x0c(0x10) 0x10(0x00) 0x00
+    ph$0bd61 ←记录表 idx 73,74,75,76   0x02(0x08) 0x0a(0x1a) 0x06(0x20) 0x0c(0x00) 0x00
+    ph$0bd69 ←记录表 idx 15 项   0x02(0x06) 0x0a(0x1a) 0x06(0x1b) 0x0c(0x00) 0x00
+    ph$0bd71 ←记录表 idx 92,93   0x02(0x36) 0x0a(0x1a) 0x06(0x1d) 0x0c(0x00) 0x00
+    ph$0bd79 ←记录表 idx 94   0x02(0x08) 0x0a(0x1a) 0x0c(0x03) 0x03(0x03) 0x00
+    ph$0bd85 ←记录表 idx 8 项   0x02(0x14) 0x0a(0x1a) 0x0c(0x06) 0x06(0x1c) 0x00
+    ph$0bd8d ←记录表 idx 103,104,120   0x02(0x06) 0x0a(0x1a) 0x06(0x1b) 0x0f(0x76) 0x0c(0x00) 0x00
+    ph$0bd97 ←记录表 idx 105   0x02(0x04) 0x0a(0x1a) 0x06(0x1a) 0x0f(0x76) 0x00
+    ph$0bda0 ←记录表 idx 106,107,108,109   0x02(0x0a) 0x0a(0x1a) 0x06(0x1b) 0x0c(0x0f) 0x0f(0x76) 0x00
+    ph$0bdaa ←记录表 idx 110  ★链内含 op0x0f 操作数=0x6f   0x0f(0x6f) 0x0a(0x23) 0x03(0x00) 0x0c(0x00) 0x00
+    ph$0bdb6 ←记录表 idx 111   0x02(0x10) 0x0a(0x1a) 0x06(0x1c) 0x0c(0x00) 0x00
+    ph$0bdbe ←记录表 idx 112   0x02(0x08) 0x0a(0x3b) 0x06(0x1b) 0x0c(0x0f) 0x0f(0x7e) 0x00
+    ph$0bdc8 ←记录表 idx 113   0x02(0x08) 0x0a(0x1a) 0x06(0x1b) 0x0c(0x0f) 0x0f(0x7e) 0x00
+    ph$0bdd2 ←记录表 idx 114   0x02(0x08) 0x0a(0x1a) 0x06(0x1a) 0x0e(0x0f) 0x0f(0x67) 0x00
+    ph$0bddc ←记录表 idx 115   0x02(0x06) 0x0a(0x2e) 0x06(0x1c) 0x0c(0x00) 0x00
+    ph$0bde4 ←记录表 idx 116   0x02(0x08) 0x0a(0x1a) 0x06(0x1b) 0x0c(0x0f) 0x0f(0x75) 0x00
+    ph$0bdee ←记录表 idx 117,118,119   0x02(0x14) 0x0a(0x26) 0x0c(0x0f) 0x0f(0x6c) 0x06(0x1c) 0x00
+    ph$0bdf8 ←记录表 idx 121,122,123   0x4c
+
+### [S5c] 本批的答案（静态半边）：游走集里 op 0x0f 的节点＝10 个，其中操作数=0x6f 的＝1 个
+      记录节点 ph$0bdaa（log $BDAA）＝记录链起点，链长 5 节点，前 8 字节 0x0f 0x6f 0x0a 0x23 0x03 0x00 0x14 0x14
+      被记录表直接指向的项＝idx 110/0x6e；op0x0f 的语义＝该槽 $43 为负（bit7 置位＝park）时把 $43 写成记录第二字节 0x6f
+      ⇒ 装载参数：$0E＝0x6e（属主槽选择子低 7 位）→ 表项 ph$0bb0e → 记录址 $BDAA → 第二字节 0x6f；门＝lda $43,X / bpl（bit7）
+      ⇒ 0x6E（记录表项＝park 值 0xEE 的低 7 位）与 0x6F（写回 $43 的字节＝idx111 的选择子）**不在同一张表**，
+        下标域看起来重叠只因为两张表都是 2 字节索引：记录表读出记录 → 记录第二字节被写进 $43 → $43 低 7 位再作**动画 handler 表**的下标
+        （跨表配对，逐行见 [S5e]；勘误：本层首版把它写成「同一张表的自解锁对」，实测是两张不同的表，见 [S5e] 与证据正文 §勘误①）
+      其余 op0x0f 节点（操作数≠0x6f）＝9 个：ph$0bd5c:0x49 ph$0bd93:0x76 ph$0bd9d:0x76 ph$0bdf3:0x6c ph$0bda7:0x76 ph$0bdc5:0x7e ph$0bdcf:0x7e ph$0bdd9:0x67 ph$0bdeb:0x75
+
+### [S5d] 还有谁能把 $29:$2A 指向这些记录（按 ROM 内出现的**字对**扫描，上界式）
+      字对 0xaa 0xbd（=$BDAA）全 PRG 出现 25 处：ph$09e52(fixed_point_mul_dispatch)　ph$09ebd(fixed_point_mul_dispatch)　ph$0bb0e(数据段)　ph$0fda1(数据段)　ph$12a38(数据段)　ph$12b06(timer_stage4_aafa)　ph$140ab(spawn_dispatch_8026)　ph$14319(script_dispatch_jmpi_8317) …（RAM 里的指针只能由动态层观测，ROM 字对只是候选）
+
+## [S5e] 跨表配对：记录指针表 phys ph$0ba32（装载站索）vs 动画 handler 表 ph$80ca（扫描环索，P5b9 已证 ×2）
+    两张表都是 2 字节项 ⇒ 下标数值域重叠，但**不是一张表**；本节的对照就是 [S5c] 那条勘误的证据。
+      idx   十进制  记录表→记录址（首 6 字节／归属）                 动画表→handler（运动尾 kind）
+      0x6a   106   $BDA0 ph$0bda0 [0x02 0x0a 0x0a 0x1a 0x06 0x1b] (无主/数据)                      ph$09a31 state70_snd_9a31         tail9
+      0x6b   107   $BDA0 ph$0bda0 [0x02 0x0a 0x0a 0x1a 0x06 0x1b] (无主/数据)                      ph$09a7d state71_snd_9a7d         tail9
+      0x6c   108   $BDA0 ph$0bda0 [0x02 0x0a 0x0a 0x1a 0x06 0x1b] (无主/数据)                      ph$09a9e state72_table_9a9e       tail9
+      0x6d   109   $BDA0 ph$0bda0 [0x02 0x0a 0x0a 0x1a 0x06 0x1b] (无主/数据)                      ph$09aed state73_snd_9aed         tail9
+    ★ 0x6e   110   $BDAA ph$0bdaa [0x0f 0x6f 0x0a 0x23 0x03 0x00] (无主/数据)                      ph$09b12 state74_snd_9b12         tail9
+    ← 0x6f   111   $BDB6 ph$0bdb6 [0x02 0x10 0x0a 0x1a 0x06 0x1c] (无主/数据)                      ph$09b2f state75_relay_9b2f       none
+      0x70   112   $BDBE ph$0bdbe [0x02 0x08 0x0a 0x3b 0x06 0x1b] (无主/数据)                      ph$09b6b state76_relay_9b6b       kernel
+      0x71   113   $BDC8 ph$0bdc8 [0x02 0x08 0x0a 0x1a 0x06 0x1b] (无主/数据)                      ph$09b9b state77_init_9b9b        tail9
+      0x72   114   $BDD2 ph$0bdd2 [0x02 0x08 0x0a 0x1a 0x06 0x1a] (无主/数据)                      ph$09bf2 state78_arm_9bf2         none
+      ⇒ 记录表 idx 0x6e（＝park 值 0xEE 的低 7 位）指向的记录头两字节是 0f 6f；op 0x0F 把第二个字节写进 $43
+        ⇒ 该槽下一步在**动画表**里落到 idx 0x6f＝state75_relay_9b2f（运动尾 none）。这是**跨表**的一次交接，不是同一张表内 0x6e→0x6f 的自迁移。
+      ⇒ 顺带一条与运动派发候选直接相关的对照：park 期间该槽的动画表项是 idx 0x6e＝state74_snd_9b12，运动尾 kind=tail9
+        （经 state70_snd_9a31 直线三连必到 $9E38）⇒ 「park 住的槽」并不等于「不产生运动」，本批 [S] 路由 l7=110 的自然样本与此一致。
+      ⇒ 记录表 idx 0x6a–0x6d 四项**同名**（都指 $BDA0）⇒ 表下标到记录的映射不是一对一，$0E 的值域不能反推记录唯一性。
+
+## [S6] 全 PRG `0x0f 0x6f` 字节对普查（[S5] 游走集是有界下界，这里给补集）
+    256KB 里共 4 处（每条给所在 bank、是否在解释器所在 16KB bank、是否落游走集）：
+      ph$0bdaa  bank5  ★本 bank（$8000–$BFFF 窗）  游走集内  例程=(无主/数据)  上下文 0x0c 0x0f 0x76 0x00 0x0f 0x6f 0x0a 0x23 0x03 0x00 0x14 0x14
+      ph$22095  bank17  其它 bank（派发器取不到）  游走集外  例程=(无主/数据)  上下文 0xff 0xf7 0xfb 0x0f 0x0f 0x6f 0xef 0x00 0x00 0xf8 0x0c 0x04
+      ph$33fec  bank25  其它 bank（派发器取不到）  游走集外  例程=(无主/数据)  上下文 0x0a 0x2a 0x6f 0x0f 0x0f 0x6f 0xc7 0xe7 0x58 0x58 0x08 0x08
+      ph$3644a  bank27  其它 bank（派发器取不到）  游走集外  例程=(无主/数据)  上下文 0xbf 0x7f 0x00 0x00 0x0f 0x6f 0x76 0x7a 0x70 0x00 0x84 0x56
+    ⇒ 落在解释器可读窗内的只有 1 处：ph$0bdaa；与 [S5c] 的游走命中是同一条 ⇒ **静态唯一候选**。
+
+## [S7] 家族体内写 $43,X 的站（＝选择子能从流程序记录来的全部通道）＋记录偏移与门
+    ph$0aee4  state_neg_or_guard_aeda          记录偏移=0x05（ldy #$5）  lda ($29),Y=true  门=bpl ph$aeeb@ph$0aede
+    ph$0af35  state_pos_neg_branch_af2b        记录偏移=0x07（ldy #$7）  lda ($29),Y=true  门=bpl ph$af3c@ph$0af2f
+    ph$0af5c  state_pos_neg_branch_af2b        记录偏移=0x06（ldy #$6）  lda ($29),Y=true  门=bcs ph$af63@ph$0af56
+    ph$0afae  facing_xor_state_af97            记录偏移=(回找 14 字节内未见 ldy)（）  lda ($29),Y=true  门=bmi ph$afaa@ph$0afa7
+    ph$0afbb  state_byte_immediate_afb5        记录偏移=0x01（ldy #$1）  lda ($29),Y=true  门=(无分支夹在中间)
+    ph$0b0f8  state_if_negative_b0ee           记录偏移=0x01（ldy #$1）  lda ($29),Y=true  门=bpl ph$b0fa@ph$0b0f2
+    其中 ph$0b0f8（op 0x0f）＝偏移 1、门 bpl＝bit7；本批唯一有自然样本的一条。
+
+## [S8] 自检与口径边界（这一节是本层的可信度声明，不是装饰）
+    ① 游走集是**有界下界**不是上界：adv 未知的节点 6 个（adv 来自记录字节本身，静态不知道）
+       ⇒ 「游走集里只有一处 0f 6f」不能单独当结论，必须与 [S6] 全 ROM 普查合起来读；
+       [S6] 说明落在解释器可读窗内的 `0x0f 0x6f` 也只有同一处 ⇒ 两条各给一半，合起来才是「静态唯一候选」。
+    ② 子流跳法取的是**偏移候选并集**（$bf,x 运行时才知道）⇒ 游走集对子流方向是上界式，对 adv 未知方向是下界式，两个方向不可混说。
+    ③ adv 回找**只在指令边界上**进行（从 span 起点正向解码取边界，再逆向找最近一条写 A 的指令）；
+       勘误（本批实测踩到）：首版是**逐字节回退**，把 jmp $b139 的操作数字节 $4c 当成 lda #$4c，
+       于是 5 条 op 的 adv 被读成 76/未知——**误读不是保守失败，而是伪造出一个常量 adv 让链走歪**；
+       改正后 18 条 op 的 adv 与 idiom 文档逐条吻合（[S3]），这条从「风险声明」升级为「已修并核对」。
+    ④ 表定界用**下标定义域**（128 项）而不是「看起来像表」；逐项目录再给可派发性，7 项首字节不可派发 ⇒ 那张表的**有效定义域比寻址定义域小**，但小的那部分要靠动态证明（$0E 真取值范围）。
+    ⑤ log→phys 一律按取指指令自身 16KB bank 换算（ph$0ae21 → phys ph$0ba32）；
+       记录内的子流字对同样按派发器所在 bank 解释（运行时 bank 若不同，动态层用 cpu.physOf 复核）。
+    ⑥ $29:$2A 是多例程复用指针（[S2] 给了域分布）⇒ 本层 [S1] 的「谁有资格装载」是静态清单，
+       「这两带里真装载过什么」只有动态总线写钩子能答；**静态清单≠运行清单**。
+    ⑦ idiom 差异登记（**不改文件**）：entities.js 家族头注写「$11=己方槽、$12=对方槽」，
+       而 ph$0adc6 的字节是「$0E..$10 ← 属主槽三连、$12 ← 属主槽号」且 op 0x0f 写的是 $43,$12（属主槽自己）
+       ⇒ 该注释的己方/对方口径与「记录属主」角色不一致（多数 handler 写 $43,$11＝配对槽）。登记待核，不改文件。
+    ⑧ 本层零规则落地：不命名 R-MOVE-2、不连 Game::tick()、不改 Rust、不动 golden/v3 契约/idiom。

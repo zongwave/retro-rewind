@@ -1,0 +1,60 @@
+# P5b31 附录 · L3 干预 iv_wk（观测带 tape_advL4 窗口 f10300–11199）
+
+## 1) 命令行与采集汇总
+    tape=tape_advL4 frames=11200 win=10300-11200（上界开区间）ptr=fam  干预[writer]=ph$0b0f8 整带
+      事件计数=[["AR",1],["D",5],["E2",1],["F",900],["IV",1],["K",890],["L",1],["L0",1],["O",1],["OG",1],["P",141],["PTR",10],["R",7],["S",1502],["T",4],["W",1]]
+      挂钩缺失=0
+      [E2]装载站入口=1  [AR]臂写 $0E=1（写入值≠装载站入口的属主槽 $43 快照 ⇒ 0 条；快照≠写 $0E 当下的 $43[owner] ⇒ 0 条）
+      [L]表读装载=1  预测(按机器口径读表两字节)≠实际(CPU 装进 $29/$2A)=0  Y≠(idx<<1)=0  运行现场字节≠ROM 镜像=0
+      [D]派发器入口=5  [T]公共尾=4  [R]家族读 ($29),Y 站=7  distinct 指针=5
+      [D]opcode 分布=[["0xf",1],["0xa",1],["0x3",1],["0xc",1],["0x0",1]]
+      [D]指针分布(log/phys→次数)=[["$bdaa/ph$0bdaa",1],["$bdac/ph$0bdac",1],["$bdae/ph$0bdae",1],["$bdb4/ph$0bdb4",1],["$bdb5/ph$0bdb5",1]]
+      [O]op0F 入口=1（写指令起始 PC=ph$0b0f8，写入事件 PC=ph$0b0fa）=1  [OG]门=1  [W]写站执行=1  写站现场自相矛盾(读回字节≠写入值或 Y≠1 或 N=0)=0  门跳过(入口−写站)=0
+      [S]路由现场=1502  [K]内核=890  [P]$43 总线写=141  [PTR]模式=fam：$29/$2A 总线写合计(自有)=110804  家族内=10  别名/同址异变量=0  未反解=0  入流事件=10  distinct 自有站/别名站=173/0
+      [PTR]自有写手站（次数｜站 归属｜帧窗｜写值值域）：
+          15642  ph$1df13 camera_scroll_metrics               f10301-11199  值域=[0,120,128,188,192,222,224,239,240]
+          15642  ph$1df15 camera_scroll_metrics               f10301-11199  值域=[0,1,3,7,14,29,59,119,222,239]
+          13952  ph$09e8f fixed_point_mul_dispatch            f10301-11199  值域=[0,1,2,4,5,8,10,16,20,32,40,64] …共 15 个值
+          13952  ph$09e91 fixed_point_mul_dispatch            f10301-11199  值域=[0,1,2,4,5]
+           2734  ph$1e985 cmd_advance_stream                  f10301-11199  值域=[1,3,7,12,13,17,32,36,48,56,59,64] …共 63 个值
+           2734  ph$1e98b cmd_advance_stream                  f10301-11199  值域=[131,132,133,134,141,143,144,145,146,150,151,152] …共 16 个值
+           1922  ph$106d0 slot_record_ptrs                    f10300-11198  值域=[0,1,2,3,4,5,6,7,8,9,10,11] …共 256 个值
+           1922  ph$106db slot_record_ptrs                    f10300-11198  值域=[0,1]
+           1738  ph$1df1e camera_scroll_metrics               f10301-11199  值域=[222,239]
+           1502  ph$080be slot_animator_jmpi_80ad             f10301-11199  值域=[2,4,18,49,92,107,112,125,134,145,187,202] …共 14 个值
+           1502  ph$080c3 slot_animator_jmpi_80ad             f10301-11199  值域=[129,130,131,134,140,141,144,154,155,157]
+           1310  ph$0b3f0 pair_table_ptr_gate                 f10301-11199  值域=[14,66,90,120,132,220]
+           1310  ph$0b3f5 pair_table_ptr_gate                 f10301-11199  值域=[181,184]
+           1297  ph$0a876 hud_step_dispatch                   f10301-11199  值域=[30,49,85,99,122,149,153,176,186,203,223,230]
+           1297  ph$0a87b hud_step_dispatch                   f10301-11199  值域=[168,169,170,171]
+           1050  ph$1e851 collect_sort_entities               f10301-11199  值域=[9,24,25,41,48,55,58,69,72,77,89,101] …共 32 个值
+           1050  ph$1e856 collect_sort_entities               f10301-11199  值域=[131,132,133,134,141,143,145,146,150,151,153,154] …共 14 个值
+            872  ph$09e6a fixed_point_mul_dispatch            f10301-11199  值域=[1,2,4,5]
+        …其余 155 站共 29376 次
+      [L]$0E 的 idx 观测值域=[110]  分布=[["110",1]]
+      [S]路由 l7 分布=[["1",815],["127",450],["105",71],["51",36],["45",31],["0",20],["110",19],["7",16],["2",11],["66",10],["18",8],["106",7],["21",6],["107",2]]
+      干预写入拦截次数=1  入口干预触发=0
+
+## 2) IV/W 事件明细
+    {"s": 12927, "t": "L0", "f": 10992, "lap": 2751, "ic": 112726736, "e0": 238, "idx": 110, "s11": 0, "s12": 4, "X": 4, "c0": {"r": "ae02", "ph": "ph$0ae00", "own": "dual_slot_emit_stage"}}
+    {"s": 12928, "t": "L", "f": 10992, "lap": 2751, "ic": 112726741, "e0": 238, "idx": 110, "Y": 220, "tablog": "$bb0e", "tabph": "ph$0bb0e", "tbl_lo": 170, "tbl_hi": 189, "reclog": "$bdaa", "recph": "ph$0bdaa", "a29": 170, "a2a": 189, "recact": "$bdaa", "lo_src": "codeConst", "hi_src": "codeConst", "rom_lo": 170, "rom_hi": 189, "predEqAct": 1, "s11": 0, "s12": 4}
+    {"s": 12933, "f": 10992, "lap": 2751, "ic": 112726756, "slot": 4, "pair": 0, "X": 0, "v43": 238, "b7": 1, "lg": "$bdaa", "ph": "ph$0bdaa", "e0": 238, "vbf": 22, "s11": 0, "c0": {"r": "ae37", "ph": "ph$0ae35", "own": "sprite_attr_dispatch_patch"}, "iv": 0, "t": "O"}
+    {"s": 12934, "t": "OG", "f": 10992, "lap": 2751, "ic": 112726756, "slot": 4, "aven": 238, "n": 1, "writePath": 1, "ptrlog": "$bdaa", "ptrph": "ph$0bdaa"}
+    {"s": 12936, "t": "W", "f": 10992, "lap": 2751, "ic": 112726761, "slot": 4, "pair": 0, "v43pre": 238, "l7pre": 110, "b7pre": 1, "willWrite": 111, "l7w": 111, "b7w": 0, "ptrlog": "$bdaa", "ptrph": "ph$0bdaa", "recp1": 111, "recp1ph": "ph$0bdab", "recp1rom": 111, "aven": 238, "n": 1, "c0": {"r": "ae37", "ph": "ph$0ae35", "own": "sprite_attr_dispatch_patch"}, "e0": 238, "vbf": 22, "iv": 0, "consistent": 1}
+    {"s": 12937, "t": "IV", "f": 10992, "lap": 2751, "ic": 112726761, "ip": "ph$0b0f8", "addr": 71, "slot": 4, "arr": "43", "pre": 238, "from": 111, "to": 238, "keep": true, "chan": "wfilter"}
+
+## 3) 与基线对照（--diff，剥 s/ic/lap/iv 后逐位＋多重集＋帧末分叉）
+# P5b31 干预对照[diff] base=base_advl4.jsonl iv=iv_wk_advl4.jsonl
+  IV 明细={"s": 12937, "t": "IV", "f": 10992, "lap": 2751, "ic": 112726761, "ip": "ph$0b0f8", "addr": 71, "slot": 4, "arr": "43", "pre": 238, "from": 111, "to": 238, "keep": true, "chan": "wfilter"}
+  逐位比较：base=3465 行 iv=3466 行 首个差异位次=2395
+    base={"t": "P", "f": 10992, "addr": 71, "pc": "ph$0b0fa", "vpre": 238, "v": 111, "ip": "ph$0b0f8", "txt": "sta $43,X", "own": 1, "ownR": "state_if_negative_b0ee", "inFam": 1, "rmw": 0, "base": "0x43", "idx": "X", "x": 4, "y": 1, "a": 111, "slot": 4, "l7v": 111, "b7v": 0, "c0": {"r": "ae37", "ph": "ph$0ae35", "own": "sprite_attr_dispatch_patch"}, "c1": {"r": "ae02", "ph": "ph$0ae00", "own": "dual_slot_emit_stage"}}
+    iv  ={"t": "P", "f": 10992, "addr": 71, "pc": "ph$0b0fa", "vpre": 238, "v": 238, "ip": "ph$0b0f8", "txt": "sta $43,X", "own": 1, "ownR": "state_if_negative_b0ee", "inFam": 1, "rmw": 0, "base": "0x43", "idx": "X", "x": 4, "y": 1, "a": 111, "slot": 4, "l7v": 110, "b7v": 1, "c0": {"r": "ae37", "ph": "ph$0ae35", "own": "sprite_attr_dispatch_patch"}, "c1": {"r": "ae02", "ph": "ph$0ae00", "own": "dual_slot_emit_stage"}}
+  多重集差额：仅 base=333 条  仅 iv=334 条
+  帧末快照分叉帧=208 / 共有帧=900
+    首分叉帧 f10992：q43[4]:111→238
+
+## 4) 分叉字段直方（--forks）
+  多重集差额：仅 base=333 条  仅 iv=334 条
+  帧末快照分叉帧=208 / 共有帧=900
+    首分叉帧 f10992：q43[4]:111→238
+    分叉字段×次数={"q43[4]": 30, "e0": 8, "s11": 207, "s12": 17, "ptr": 7, "s19": 3, "q316[4]": 205, "s1a": 2}

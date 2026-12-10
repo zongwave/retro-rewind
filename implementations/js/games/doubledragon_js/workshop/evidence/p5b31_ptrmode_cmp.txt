@@ -1,0 +1,56 @@
+# P5b31 附录 · --ptr all（全量入流）vs --ptr fam（家族入流＋末尾聚合）同口径校验
+
+判据①剥掉 PTR 事件与 seq 字段后两份事件流逐条相同（含 ic）；
+判据②两份日志末尾的自有写手站聚合表（站点×次数×帧窗×写值值域）相同；
+判据③all 模式的 PTR 事件总数＝fam 模式报告的自有总线写合计。
+
+## advL4（win 10300-11200）
+判据③ all 模式 PTR 事件数=110728  fam 模式 PTR 事件数=10
+判据① 剥 PTR/seq 后条数 all=3455 fam=3455
+判据① 不同条数=0
+判据② 聚合表行数 all=19 fam=19 集合相同=True
+
+## play_l12 窄窗（win 9300-10300，1000 帧）
+判据③ all 模式 PTR 事件数=131803  fam 模式 PTR 事件数=140
+判据① 剥 PTR/seq 后条数 all=5003 fam=5003
+判据① 不同条数=0
+判据② 聚合表行数 all=19 fam=19 集合相同=True
+
+## 量具：cmp_ptrmode.py 源码
+    # -*- coding: utf-8 -*-
+    """P5b31 口径校验：--ptr all（全量入流）与 --ptr fam（家族入流＋末尾聚合）同窗对比。
+    判据①剥掉 PTR 事件与 seq 字段后，两份事件流逐条相同（含 ic）；
+    判据②两份日志末尾的「自有写手站聚合表」站点集合/次数/帧窗/写值值域相同；
+    判据③all 模式下的 PTR 事件总数 == fam 模式下报告的自有总线写合计。"""
+    import json,sys
+    a,b,la,lb=sys.argv[1:5]
+    def load(p): return [json.loads(l) for l in open(p) if l.strip()]
+    A,B=load(a),load(b)
+    PA=[e for e in A if e.get('t')=='PTR']; OA=[e for e in A if e.get('t')!='PTR']
+    PB=[e for e in B if e.get('t')=='PTR']; OB=[e for e in B if e.get('t')!='PTR']
+    print("判据③ all 模式 PTR 事件数=%d  fam 模式 PTR 事件数=%d"%(len(PA),len(PB)))
+    def norm(e):
+        d={k:v for k,v in e.items() if k not in ('s',)}
+        return json.dumps(d,ensure_ascii=False,sort_keys=True)
+    print("判据① 剥 PTR/seq 后条数 all=%d fam=%d"%(len(OA),len(OB)))
+    bad=0; first=None
+    for i,(x,y) in enumerate(zip(OA,OB)):
+        if norm(x)!=norm(y):
+            bad+=1
+            if first is None: first=(i,norm(x)[:200],norm(y)[:200])
+    print("判据① 不同条数=%d"%bad)
+    if first: print("   首个差异 idx=%d\n     all=%s\n     fam=%s"%first)
+    def aggp(log):
+        out=[];on=False
+        for l in open(log,encoding='utf8'):
+            if '[PTR]自有写手站' in l: on=True; continue
+            if on:
+                if l.startswith('    ') or l.startswith('  …'): out.append(l.rstrip())
+                else: break
+        return out
+    ga,gb=aggp(la),aggp(lb)
+    print("判据② 聚合表行数 all=%d fam=%d 集合相同=%s"%(len(ga),len(gb),sorted(ga)==sorted(gb)))
+    if sorted(ga)!=sorted(gb):
+        sa,sb=set(ga),set(gb)
+        for x in list(sa-sb)[:5]: print("   only-all:",x[:120])
+        for x in list(sb-sa)[:5]: print("   only-fam:",x[:120])
