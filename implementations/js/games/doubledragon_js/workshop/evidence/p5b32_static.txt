@@ -1,0 +1,265 @@
+# P5b32 op 0x0F 全节点同形状普查——静态层（10 个节点／17 个表下标／通道级差异）
+# 追问一句话：P5b31 只裁了 idx110 一条通道；『park→恢复』能不能一般化，取决于「同形状」同在哪一层。
+
+## [C1] 形状的决定者：op 0x0F 只有**一份**代码 ＋ 解释器的全部入口站
+    例程 ph$0b0ee state_if_negative_b0ee 逐指令（ROM 实字节反汇编）：
+      ph$0b0ee  ldx $12
+      ph$0b0f0  lda $43,X
+      ph$0b0f2  bpl ph$b0fa
+      ph$0b0f4  ldy #$1
+      ph$0b0f6  lda ($29),Y
+      ph$0b0f8  sta $43,X
+      ph$0b0fa  lda #$2
+      ph$0b0fc  jmp $b139
+    ⇒ 四件事写死在代码里，与「哪个节点」无关：门＝lda $43,$12 / bpl（bit7＝park 才写）；
+      写入值＝($29)+1（记录第二字节，Y=#1 写死）；写入目标＝$43,$12＝**记录属主槽自己**；adv＝#2。
+    签名唯一性复核（自证 P5b31 [S3b] 同一条）：15 字节签名 0xa6 0x12 0xb5 0x43 0x10 0x06 0xa0 0x01 0xb1 0x29 0x95 0x43 0xa9 0x02 0x4c ⇒ 全 32 bank 命中 1 处：ph$0b0ee；
+      再扩到 17 字节（含 jmp 的操作数低字节）⇒ 命中 1 处：ph$0b0ee。
+    ⇒ 只要动态观测到「PC=ph$0b0ee 执行」，门/口径/目标/adv 就与 P5b31 那条通道**逐字相同**——
+      这是「只有一份代码」的结论，不是「两个节点长得像」的归纳。
+
+### [C1b] 谁能进派发器（全 PRG 的 jsr/jmp $ae66 字面站）⇒ 记录起点与站内节点的两种进路
+      jsr  ph$0ae35  bank5  sprite_attr_dispatch_patch  记录内 opcode 归属＝家族内
+      jsr  ph$0afe7  bank5  substream_call_by_table_afc2  记录内 opcode 归属＝家族内
+      jsr  ph$0b040  bank5  stream_relocate_nested_b019  记录内 opcode 归属＝家族内
+      jsr  ph$0b129  bank5  substream_word_call_b10f  记录内 opcode 归属＝家族内
+      jmp  ph$0b144  bank5  stream_advance_tail_b139  记录内 opcode 归属＝家族内
+    ⇒ 除装载站 ph$0ae35 以外只有三条**子流跳**（op 0x07/0x08/0x11 站内）与公共尾的 jmp；
+      ⇒ 记录**起点**只能由装载站按下标装载；记录**站内**节点只有两种来路：上一条的 adv，或子流落点。
+      ⇒ 所以「一个 op0F 节点能不能被触发」＝「它的头下标能不能被 $0E 装出」＋「站内前驱链能不能走完」（[C4] 验子流那条）。
+
+## [C2] 游走集里的 op 0x0F 节点全表（共 10 个；操作数＝将来写进 $43 的字节）
+    节点        操作数 十进制 b7  头？  所在记录头(下标)        深度  操作数→动画 handler（运动尾）
+    ph$0bd5c  0x49   73   0    —   ph$0bd55[idx 72]   3   idx73 state24_tailjmp_91fa tail=tail9
+    ph$0bd93  0x76  118   0    —   ph$0bd8d[idx 103,104,120]   3   idx118 state7c_countdown_9d0d tail=none
+    ph$0bd9d  0x76  118   0    —   ph$0bd97[idx 105]   3   idx118 state7c_countdown_9d0d tail=none
+    ph$0bda7  0x76  118   0    —   ph$0bda0[idx 106,107,108,109]   4   idx118 state7c_countdown_9d0d tail=none
+    ph$0bdaa  0x6f  111   0    ★idx110   ph$0bdaa(idx110)   0   idx111 state75_relay_9b2f tail=none
+    ph$0bdc5  0x7e  126   0    —   ph$0bdbe[idx 112]   4   idx126 state7a_7e_clear_9db5 tail=none
+    ph$0bdcf  0x7e  126   0    —   ph$0bdc8[idx 113]   4   idx126 state7a_7e_clear_9db5 tail=none
+    ph$0bdd9  0x67  103   0    —   ph$0bdd2[idx 114]   4   idx103 state67_relay_99c3 tail=none
+    ph$0bdeb  0x75  117   0    —   ph$0bde4[idx 116]   4   idx117 state7b_relay_9cec tail=none
+    ph$0bdf3  0x6c  108   0    —   ph$0bdee[idx 117,118,119]   3   idx108 state72_table_9a9e tail=tail9
+    ⇒ 10 个节点分布在 10 条链上；其中**只有 1 个节点自己就是记录头**（★），
+      其余 9 个都是**站内节点**（深度 3–4），挂在 9 个记录头上。
+      涉及表下标＝17 个：72,103,104,105,106,107,108,109,110,112,113,114,116,117,118,119,120（下标定义域 0–127，可派发 121 项）
+      「操作数＝头下标＋1」只在 3/10 条上成立（ph$0bd5c ph$0bdaa ph$0bdeb）⇒ 数值巧合，不是机制；P5b31 那条 idx110→111 恰好在这三条里。
+
+## [C3] 记录指针表 phys ph$0ba32（128 项）：哪些**下标**的链里含 op 0x0F
+      记录 ph$0bd55（log $BD55）←idx 72   含节点 ph$0bd5c:0x49   头下标的 park 值候选＝0xc8
+      记录 ph$0bd8d（log $BD8D）←idx 103,104,120   含节点 ph$0bd93:0x76   头下标的 park 值候选＝0xe7,0xe8,0xf8
+      记录 ph$0bd97（log $BD97）←idx 105   含节点 ph$0bd9d:0x76   头下标的 park 值候选＝0xe9
+      记录 ph$0bda0（log $BDA0）←idx 106,107,108,109   含节点 ph$0bda7:0x76   头下标的 park 值候选＝0xea,0xeb,0xec,0xed
+      记录 ph$0bdaa（log $BDAA）←idx 110   含节点 ph$0bdaa:0x6f   头下标的 park 值候选＝0xee
+      记录 ph$0bdbe（log $BDBE）←idx 112   含节点 ph$0bdc5:0x7e   头下标的 park 值候选＝0xf0
+      记录 ph$0bdc8（log $BDC8）←idx 113   含节点 ph$0bdcf:0x7e   头下标的 park 值候选＝0xf1
+      记录 ph$0bdd2（log $BDD2）←idx 114   含节点 ph$0bdd9:0x67   头下标的 park 值候选＝0xf2
+      记录 ph$0bde4（log $BDE4）←idx 116   含节点 ph$0bdeb:0x75   头下标的 park 值候选＝0xf4
+      记录 ph$0bdee（log $BDEE）←idx 117,118,119   含节点 ph$0bdf3:0x6c   头下标的 park 值候选＝0xf5,0xf6,0xf7
+    含 op0F 的下标＝17/121（可派发项）；不可派发项＝idx 121,122,123,124,125,126,127（P5b31 [S4b]）
+    ⇒ park 值候选＝这些下标 |0x80（装载站的 $0E 来自属主槽 $43 快照，bit7 被 ora #$80 置上——P5b30）
+    ⇒ 但「候选」只是静态寻址能力；真被装出过哪些下标只能问动态（streamptr.js 的 [L] idx 值域）。
+
+## [C4] 每个 op0F 节点的**全部入边**（adv 前驱 vs 子流落点）
+      ph$0bd5c  adv 入边 1 条（ph$0bd59 adv0x05）  子流落点入边 0 条
+      ph$0bd93  adv 入边 1 条（ph$0bd91 adv0x06）  子流落点入边 0 条
+      ph$0bd9d  adv 入边 1 条（ph$0bd9b adv0x06）  子流落点入边 0 条
+      ph$0bda7  adv 入边 1 条（ph$0bda6 adv0x0c）  子流落点入边 0 条
+      ph$0bdaa  adv 入边 0 条（）  子流落点入边 0 条
+      ph$0bdc5  adv 入边 1 条（ph$0bdc4 adv0x0c）  子流落点入边 0 条
+      ph$0bdcf  adv 入边 1 条（ph$0bdce adv0x0c）  子流落点入边 0 条
+      ph$0bdd9  adv 入边 1 条（ph$0bdd8 adv0x0e）  子流落点入边 0 条
+      ph$0bdeb  adv 入边 1 条（ph$0bdea adv0x0c）  子流落点入边 0 条
+      ph$0bdf3  adv 入边 1 条（ph$0bdf2 adv0x0c）  子流落点入边 0 条
+    ⇒ 子流落点入边合计 0 条：10 个节点**都只能**由上一条的 adv 走到 ⇒ 触发条件完全由头下标决定
+    前驱链上含 adv 未知 op（0x01/0x0b/0x11 的 adv 来自记录字节）的节点＝0 ⇒ 10 条前驱链的 adv 全是常量，链在静态上就是确定的
+
+### [C4b] 前驱链上每条 op 的出口形状（jmp 公共尾站数／体内有无 rts／体内 store 目标）
+    只有「体内只有一条 jmp $b139 出口且没有 rts」的 op，才谈得上『装载后必然走到下一个节点』；
+    否则 adv 常量只说明**若**它走尾则走多远，不说明它一定走尾。
+      op 0x02@ph$0bd55 hp_sub_immediate_aec0      adv=2  jmp尾站=1  rts=0  体内 store: sta $2b / sta $041e,X
+      op 0x0a@ph$0bd57 nested_dispatch_b08a       adv=2  jmp尾站=1  rts=0  体内 store: (无)  **跨窗调用 jsr $c006@ph$0b08e**
+      op 0x05@ph$0bd59 facing_xor_state_af97      adv=3  jmp尾站=1  rts=0  体内 store: sta $43,X
+      op 0x02@ph$0bd8d hp_sub_immediate_aec0      adv=2  jmp尾站=1  rts=0  体内 store: sta $2b / sta $041e,X
+      op 0x0a@ph$0bd8f nested_dispatch_b08a       adv=2  jmp尾站=1  rts=0  体内 store: (无)  **跨窗调用 jsr $c006@ph$0b08e**
+      op 0x06@ph$0bd91 state_byte_immediate_afb5  adv=2  jmp尾站=1  rts=0  体内 store: sta $43,X
+      op 0x02@ph$0bd97 hp_sub_immediate_aec0      adv=2  jmp尾站=1  rts=0  体内 store: sta $2b / sta $041e,X
+      op 0x0a@ph$0bd99 nested_dispatch_b08a       adv=2  jmp尾站=1  rts=0  体内 store: (无)  **跨窗调用 jsr $c006@ph$0b08e**
+      op 0x06@ph$0bd9b state_byte_immediate_afb5  adv=2  jmp尾站=1  rts=0  体内 store: sta $43,X
+      op 0x02@ph$0bda0 hp_sub_immediate_aec0      adv=2  jmp尾站=1  rts=0  体内 store: sta $2b / sta $041e,X
+      op 0x0a@ph$0bda2 nested_dispatch_b08a       adv=2  jmp尾站=1  rts=0  体内 store: (无)  **跨窗调用 jsr $c006@ph$0b08e**
+      op 0x06@ph$0bda4 state_byte_immediate_afb5  adv=2  jmp尾站=1  rts=0  体内 store: sta $43,X
+      op 0x0c@ph$0bda6 facing_store_pos_b0ab      adv=1  jmp尾站=1  rts=0  体内 store: sta $030f,X
+      op 0x02@ph$0bdbe hp_sub_immediate_aec0      adv=2  jmp尾站=1  rts=0  体内 store: sta $2b / sta $041e,X
+      op 0x0a@ph$0bdc0 nested_dispatch_b08a       adv=2  jmp尾站=1  rts=0  体内 store: (无)  **跨窗调用 jsr $c006@ph$0b08e**
+      op 0x06@ph$0bdc2 state_byte_immediate_afb5  adv=2  jmp尾站=1  rts=0  体内 store: sta $43,X
+      op 0x0c@ph$0bdc4 facing_store_pos_b0ab      adv=1  jmp尾站=1  rts=0  体内 store: sta $030f,X
+      op 0x02@ph$0bdc8 hp_sub_immediate_aec0      adv=2  jmp尾站=1  rts=0  体内 store: sta $2b / sta $041e,X
+      op 0x0a@ph$0bdca nested_dispatch_b08a       adv=2  jmp尾站=1  rts=0  体内 store: (无)  **跨窗调用 jsr $c006@ph$0b08e**
+      op 0x06@ph$0bdcc state_byte_immediate_afb5  adv=2  jmp尾站=1  rts=0  体内 store: sta $43,X
+      op 0x0c@ph$0bdce facing_store_pos_b0ab      adv=1  jmp尾站=1  rts=0  体内 store: sta $030f,X
+      op 0x02@ph$0bdd2 hp_sub_immediate_aec0      adv=2  jmp尾站=1  rts=0  体内 store: sta $2b / sta $041e,X
+      op 0x0a@ph$0bdd4 nested_dispatch_b08a       adv=2  jmp尾站=1  rts=0  体内 store: (无)  **跨窗调用 jsr $c006@ph$0b08e**
+      op 0x06@ph$0bdd6 state_byte_immediate_afb5  adv=2  jmp尾站=1  rts=0  体内 store: sta $43,X
+      op 0x0e@ph$0bdd8 facing_delta_pair_b0c9     adv=1  jmp尾站=1  rts=0  体内 store: sta $2b / sta $2b / sta $030f,Y
+      op 0x02@ph$0bde4 hp_sub_immediate_aec0      adv=2  jmp尾站=1  rts=0  体内 store: sta $2b / sta $041e,X
+      op 0x0a@ph$0bde6 nested_dispatch_b08a       adv=2  jmp尾站=1  rts=0  体内 store: (无)  **跨窗调用 jsr $c006@ph$0b08e**
+      op 0x06@ph$0bde8 state_byte_immediate_afb5  adv=2  jmp尾站=1  rts=0  体内 store: sta $43,X
+      op 0x0c@ph$0bdea facing_store_pos_b0ab      adv=1  jmp尾站=1  rts=0  体内 store: sta $030f,X
+      op 0x02@ph$0bdee hp_sub_immediate_aec0      adv=2  jmp尾站=1  rts=0  体内 store: sta $2b / sta $041e,X
+      op 0x0a@ph$0bdf0 nested_dispatch_b08a       adv=2  jmp尾站=1  rts=0  体内 store: (无)  **跨窗调用 jsr $c006@ph$0b08e**
+      op 0x0c@ph$0bdf2 facing_store_pos_b0ab      adv=1  jmp尾站=1  rts=0  体内 store: sta $030f,X
+    ★ 本层**没能闭合**的一条（如实登记）：前驱链里凡带跨窗调用（目标是 $C000–$FFFF 那个 8KB 槽，
+      不是解释器所在的 16KB bank）的 op，其 callee 会不会改 $29:$2A 静态未归属 ⇒ 「装载后静态必到 op0F」
+      在这些链上要降级为「直到 callee 返回为止的 adv 唯一」。受影响节点＝ph$0bd5c ph$0bd93 ph$0bd9d ph$0bda7 ph$0bdc5 ph$0bdcf ph$0bdd9 ph$0bdeb ph$0bdf3（共 9 处调用）；
+      不受影响的只有记录头那条 ph$0bdaa（前驱链为空）。
+      ⇒ 本批 [C4c] 已把这条 callee 正名到 far 生成派发族并逐站点核过 store（可达集是有界下界）；
+      真值仍由动态裁：[G5]/[G5b] 判相邻 [D] 指针是否等于上一条 [T] 的 adv 结果，中途被改写会当场不符。
+    ⇒ 每行 jmp尾站=1 且 rts=0 ⇒ 前驱链只有唯一出口，装载后**静态必然**走到 op 0x0F 那一步；
+      这不是运行证据——装载本身有没有发生、$29 有没有中途被子流改写，归动态 [D]/[T]/[PTR]。
+
+### [C4c] 跨窗 callee 的静态归属：op 0x0a 的 jsr $c006 到底落到谁，可达集内有没有人写 $29:$2A
+      ✓ 　ph$1c006 [0x4c 0x20 0xfc]　$C006 跳表项＝JMP $FC20
+      ✓ 　ph$1fc2c [0x20 0x00 0x80]　far_wrap $FC20 体内 jsr $8000（在 ph$1fc2c）
+      ✓ 　ph$14000 [0x4c 0x26 0x80]　bank5 视图 $8000 跳板＝JMP $8026
+      ✓ 　ph$1fc27 [0xa9 0x05]　far_wrap 的换页参量＝LDA #$05（bank5）
+      可达入口（bank5 视图内，只跟绝对 jsr/jmp，深度≤6）＝7 个：
+        log $8000 → ph$14000 ⟨spawn_gate_trampoline_8000⟩
+        log $8026 → ph$14026 ⟨spawn_dispatch_8026⟩
+        log $80a8 → ph$140a8 ⟨spawn_dispatch_8026⟩
+        log $8167 → ph$14167 ⟨spawn_audio_halt_8167⟩
+        log $816c → ph$1416c ⟨spawn_exit_restore_816c⟩
+        log $8179 → ph$14179 ⟨spawn_record_clear_8179⟩
+        log $8503 → ph$14503 ⟨slot_flag20_reset_8503⟩
+      窗外（≥$C000，另一固定窗）未跟的绝对目标＝0 条　⇒ 可达集内没有换页调用（无 jsr $ff2d 类站点），bank 视图在整段 callee 内不变
+      可达集内全部存储/RMW 站点（19 条）：
+        ph$1402f spawn_dispatch_8026      sta $07fe
+        ph$1404f spawn_dispatch_8026      sta $07fe
+        ph$1405d spawn_dispatch_8026      sta $0721
+        ph$1406e spawn_dispatch_8026      sta $07fe
+        ph$14074 spawn_dispatch_8026      sta $0721
+        ph$14079 spawn_dispatch_8026      sta $4015
+        ph$14084 spawn_dispatch_8026      sta $07fe
+        ph$14097 spawn_dispatch_8026      stx $0738
+        ph$140aa spawn_dispatch_8026      asl #$aa
+        ph$14171 spawn_exit_restore_816c  sta $07fe
+        ph$1417b spawn_record_clear_8179  sta $4015
+        ph$14180 spawn_record_clear_8179  sta $071f,X
+        ph$14188 spawn_record_clear_8179  sta $07f0
+        ph$1418d spawn_record_clear_8179  sta $07f2
+        ph$14192 spawn_record_clear_8179  sta $07f3
+        ph$14169 spawn_audio_halt_8167    sta $4015
+        ph$14505 slot_flag20_reset_8503   sta $0728,X
+        ph$1450a slot_flag20_reset_8503   sta $0730,X
+        ph$14524 slot_flag20_reset_8503   sta $07fe
+      ★命中 $29:$2A 的站点＝0 条　⇒ op 0x0a 的跨窗 callee（far 生成派发族）在静态可达集内**不写** $29:$2A
+      口径：①只跟绝对 jsr/jmp，间接跳转/向量表与运行时算出的目标不跟（可达集是有界下界）；
+      ②`lda ($29),y`/`sta ($29),y` 这类以 $29 为**指针**的访问不算改写 $29；③零页变址写若基址不在
+      $29/$2a 上则不算命中，X/Y 运行时取值可能撞到的近邻基址已在清单里逐条列出，供反向核对；
+      ④本层仍是静态寻址能力，真值由 [G5]/[G5b] 的总线写手＋adv 连续性判（两带 554 对全符，见动态附录）。
+
+## [C5] 通道级差异：节点前的每条指令做什么（节点级同形状 ≠ 通道级同形状）
+    先给「家族内写 $43,X 的 op」的角色表（X 来自哪条 ldx 决定它写的是配对槽还是属主槽）：
+      ph$0aee4  op 0x03 state_neg_or_guard_aeda     X←$11＝配对槽  门 bpl ph$aeeb（在 ph$0aede）
+      ph$0af35  op 0x04 state_pos_neg_branch_af2b   X←$11＝配对槽  门 bpl ph$af3c（在 ph$0af2f）
+      ph$0af5c  op 0x04 state_pos_neg_branch_af2b   X←$11＝配对槽  门 bcs ph$af63（在 ph$0af56）
+      ph$0afae  op 0x05 facing_xor_state_af97       X←$11＝配对槽  门 bmi ph$afaa（在 ph$0afa7）
+      ph$0afbb  op 0x06 state_byte_immediate_afb5   X←$11＝配对槽  门 (无分支夹在中间)
+      ph$0b0f8  op 0x0f state_if_negative_b0ee      X←$12＝属主槽自己  门 bpl ph$b0fa（在 ph$0b0f2）
+    再给每个节点的完整前驱链（op＋记录字节＋该 op 是否写 $43）：
+      ph$0bd5c operand=0x49 ←头 ph$0bd55[idx 72] 链长 4：
+         0x02@ph$0bd55 → 0x0a@ph$0bd57 → 0x05@ph$0bd59(写$43) → 0x0f@ph$0bd5c(写$43)   记录前 10 字节 0x02 0x08 0x0a 0x1a 0x05 0x1b 0x1c 0x0f 0x49 0x0c
+      ph$0bd93 operand=0x76 ←头 ph$0bd8d[idx 103,104,120] 链长 4：
+         0x02@ph$0bd8d → 0x0a@ph$0bd8f → 0x06@ph$0bd91(写$43) → 0x0f@ph$0bd93(写$43)   记录前 10 字节 0x02 0x06 0x0a 0x1a 0x06 0x1b 0x0f 0x76 0x0c 0x00
+      ph$0bd9d operand=0x76 ←头 ph$0bd97[idx 105] 链长 4：
+         0x02@ph$0bd97 → 0x0a@ph$0bd99 → 0x06@ph$0bd9b(写$43) → 0x0f@ph$0bd9d(写$43)   记录前 10 字节 0x02 0x04 0x0a 0x1a 0x06 0x1a 0x0f 0x76 0x00 0x02
+      ph$0bda7 operand=0x76 ←头 ph$0bda0[idx 106,107,108,109] 链长 5：
+         0x02@ph$0bda0 → 0x0a@ph$0bda2 → 0x06@ph$0bda4(写$43) → 0x0c@ph$0bda6 → 0x0f@ph$0bda7(写$43)   记录前 10 字节 0x02 0x0a 0x0a 0x1a 0x06 0x1b 0x0c 0x0f 0x76 0x00
+      ph$0bdaa operand=0x6f ←头 ph$0bdaa[idx 110] 链长 1：
+         0x0f@ph$0bdaa(写$43)   记录前 10 字节 0x0f 0x6f 0x0a 0x23 0x03 0x00 0x14 0x14 0x1a 0x1a
+      ph$0bdc5 operand=0x7e ←头 ph$0bdbe[idx 112] 链长 5：
+         0x02@ph$0bdbe → 0x0a@ph$0bdc0 → 0x06@ph$0bdc2(写$43) → 0x0c@ph$0bdc4 → 0x0f@ph$0bdc5(写$43)   记录前 10 字节 0x02 0x08 0x0a 0x3b 0x06 0x1b 0x0c 0x0f 0x7e 0x00
+      ph$0bdcf operand=0x7e ←头 ph$0bdc8[idx 113] 链长 5：
+         0x02@ph$0bdc8 → 0x0a@ph$0bdca → 0x06@ph$0bdcc(写$43) → 0x0c@ph$0bdce → 0x0f@ph$0bdcf(写$43)   记录前 10 字节 0x02 0x08 0x0a 0x1a 0x06 0x1b 0x0c 0x0f 0x7e 0x00
+      ph$0bdd9 operand=0x67 ←头 ph$0bdd2[idx 114] 链长 5：
+         0x02@ph$0bdd2 → 0x0a@ph$0bdd4 → 0x06@ph$0bdd6(写$43) → 0x0e@ph$0bdd8 → 0x0f@ph$0bdd9(写$43)   记录前 10 字节 0x02 0x08 0x0a 0x1a 0x06 0x1a 0x0e 0x0f 0x67 0x00
+      ph$0bdeb operand=0x75 ←头 ph$0bde4[idx 116] 链长 5：
+         0x02@ph$0bde4 → 0x0a@ph$0bde6 → 0x06@ph$0bde8(写$43) → 0x0c@ph$0bdea → 0x0f@ph$0bdeb(写$43)   记录前 10 字节 0x02 0x08 0x0a 0x1a 0x06 0x1b 0x0c 0x0f 0x75 0x00
+      ph$0bdf3 operand=0x6c ←头 ph$0bdee[idx 117,118,119] 链长 4：
+         0x02@ph$0bdee → 0x0a@ph$0bdf0 → 0x0c@ph$0bdf2 → 0x0f@ph$0bdf3(写$43)   记录前 10 字节 0x02 0x14 0x0a 0x26 0x0c 0x0f 0x6c 0x06 0x1c 0x00
+    ⇒ 结论（可证伪）：节点级同形状＝门/写入值/目标/adv 由同一份代码决定（[C1]）；
+      但通道级**不同**：9 个站内节点各自嵌在一段多副作用程序里（前面有 op 0x02/0x05/0x06/0x0a/0x0c/0x0e，
+      其中写 $43 的是**配对槽 $11**，与属主槽的 park 写不同一步），且触发它们需要的是**头下标**，不是节点自己。
+
+## [C6] 补集普查：`0x0f XX` 字节对（游走集是**有界下界**，与 P5b31 [S6] 同一纪律）
+    全 256KB 里 0x0f 开头的字节对＝2576 处；落在解释器所在 16KB 窗（ph$08000–ph$0BFFF）＝132 处；其中落游走集＝10 处（＝[C2] 的 10 个节点，逐条相同）
+    窗内但**不在**游走集的 0x0f XX＝122 处（这些是「静态走不到」而非「不可能」：adv 未知／装载不到的记录／数据区巧合三者和）
+      ph$0802c 操作数 0xb0  例程=stage_gate_e8bit_800e  上下文 0xad 0x43 0x06 0xc9 0x0f 0xb0 0x19 0xa5 0xe8 0x09
+      ph$08268 操作数 0xd0  例程=slot_timer_preset_825c  上下文 0x05 0xb5 0xbf 0xc9 0x0f 0xd0 0x02 0xa0 0x08 0x98
+      ph$083d5 操作数 0x03  例程=slot_init_tail_b_83ad  上下文 0x02 0xb0 0x0a 0xbd 0x0f 0x03 0xd0 0x05 0xa9 0x00
+      ph$08462 操作数 0x03  例程=anim_hop_8445  上下文 0x03 0xa0 0x80 0xbd 0x0f 0x03 0xc9 0x80 0x90 0x02
+      ph$084aa 操作数 0x03  例程=anim_tag_848d  上下文 0x03 0xa0 0x80 0xbd 0x0f 0x03 0xc9 0x80 0x90 0x02
+      ph$0850b 操作数 0x03  例程=anim_tag_848d  上下文 0x00 0xa9 0x40 0x99 0x0f 0x03 0xbd 0x54 0x04 0xa8
+      ph$08526 操作数 0x03  例程=anim_tag_848d  上下文 0x04 0xa9 0xc0 0x99 0x0f 0x03 0xa5 0x29 0x49 0xff
+      ph$085e4 操作数 0xb9  例程=anim_opp_gate_85c2  上下文 0x00 0x29 0xc0 0xd0 0x0f 0xb9 0x4a 0x00 0x09 0x02
+      ph$086da 操作数 0x20  例程=anim8_timer_86d7  上下文 0x60 0xb5 0x43 0x30 0x0f 0x20 0x26 0xa0 0xa9 0x00
+      ph$086fd 操作数 0x20  例程=anim7_relay18_86fa  上下文 0x60 0xb5 0x43 0x30 0x0f 0x20 0x26 0xa0 0xa9 0x00
+      ph$08720 操作数 0x20  例程=anim8_relay18_871d  上下文 0x60 0xb5 0x43 0x30 0x0f 0x20 0x26 0xa0 0xa9 0x00
+      ph$08aac 操作数 0x8b  例程=slot_service_main_8a5d  上下文 0x0c 0xd0 0x03 0x4c 0x0f 0x8b 0xc9 0x11 0xd0 0x03
+      ph$08ce8 操作数 0x02  例程=(无主/数据)  上下文 0x0d 0x02 0x80 0x0e 0x0f 0x02 0x80 0x09 0x09 0x09
+      ph$08f4d 操作数 0x80  例程=(无主/数据)  上下文 0x80 0x04 0x04 0x0e 0x0f 0x80 0x06 0x04 0xb5 0x43
+      ph$08f69 操作数 0x80  例程=(无主/数据)  上下文 0x70 0xa3 0x60 0x0d 0x0f 0x80 0x0f 0x0e 0x0f 0x80
+      ph$08f6b 操作数 0x0e  例程=(无主/数据)  上下文 0x60 0x0d 0x0f 0x80 0x0f 0x0e 0x0f 0x80 0x04 0x04
+      ph$08f6d 操作数 0x80  例程=(无主/数据)  上下文 0x0f 0x80 0x0f 0x0e 0x0f 0x80 0x04 0x04 0x04 0xb5
+      ph$08fc0 操作数 0x03  例程=state1e_pairlink_8f72  上下文 0x20 0xd9 0x9f 0xb9 0x0f 0x03 0x18 0x69 0x80 0x99
+      ph$08fc6 操作数 0x03  例程=state1e_pairlink_8f72  上下文 0x18 0x69 0x80 0x99 0x0f 0x03 0x60 0x3a 0x3b 0x3c
+      ph$0908e 操作数 0x03  例程=pairrespawn_9004  上下文 0x20 0xd9 0x9f 0xb9 0x0f 0x03 0x18 0x69 0x80 0x99
+      ph$09094 操作数 0x03  例程=pairrespawn_9004  上下文 0x18 0x69 0x80 0x99 0x0f 0x03 0x4c 0x9d 0x90 0xa9
+      ph$0917d 操作数 0x0e  例程=(无主/数据)  上下文 0x20 0x70 0xa3 0x60 0x0f 0x0e 0x80 0x04 0x08 0xb5
+      ph$0930a 操作数 0x03  例程=partner_reset_92c4  上下文 0x20 0xd9 0x9f 0xb9 0x0f 0x03 0x18 0x69 0x80 0x99
+      ph$09310 操作数 0x03  例程=partner_reset_92c4  上下文 0x18 0x69 0x80 0x99 0x0f 0x03 0xa9 0x27 0x20 0x70
+      ph$09492 操作数 0x03  例程=state50_handoff_9423  上下文 0x08 0xa9 0x40 0x99 0x0f 0x03 0x4c 0x9c 0x94 0xa9
+      ph$0949a 操作数 0x03  例程=state50_handoff_9423  上下文 0x94 0xa9 0xc0 0x99 0x0f 0x03 0x20 0xe5 0x9d 0x60
+      ph$09507 操作数 0x03  例程=state51_handoff_94a7  上下文 0x20 0xd9 0x9f 0xb9 0x0f 0x03 0x18 0x69 0x80 0x99
+      ph$0950d 操作数 0x03  例程=state51_handoff_94a7  上下文 0x18 0x69 0x80 0x99 0x0f 0x03 0x20 0xe5 0x9d 0x60
+      ph$0958f 操作数 0x03  例程=state52_release_9518  上下文 0x20 0xd9 0x9f 0xb9 0x0f 0x03 0x18 0x69 0x80 0x99
+      ph$09595 操作数 0x03  例程=state52_release_9518  上下文 0x18 0x69 0x80 0x99 0x0f 0x03 0xa9 0x00 0x95 0x43
+      ph$096af 操作数 0x03  例程=state55_release_9659  上下文 0x20 0xd9 0x9f 0xb9 0x0f 0x03 0x18 0x69 0x80 0x99
+      ph$096b5 操作数 0x03  例程=state55_release_9659  上下文 0x18 0x69 0x80 0x99 0x0f 0x03 0x4c 0xca 0x96 0xa9
+      ph$09921 操作数 0x03  例程=state5f_partner_98f3  上下文 0x00 0xa9 0x40 0x9d 0x0f 0x03 0xbd 0x63 0x00 0x30
+      ph$0992b 操作数 0x03  例程=state5f_partner_98f3  上下文 0x05 0xa9 0xc0 0x9d 0x0f 0x03 0x60 0x1a 0x1b 0x9b
+      ph$099a9 操作数 0x10  例程=(无主/数据)  上下文 0x0b 0x0c 0x0d 0x0e 0x0f 0x10 0x11 0xff 0x02 0x02
+      ph$099ee 操作数 0x20  例程=state68_init_99eb  上下文 0x01 0xb5 0x43 0x30 0x0f 0x20 0x26 0xa0 0xa9 0x10
+      ph$09bb9 操作数 0x03  例程=state77_init_9b9b  上下文 0x9b 0xa9 0xc0 0x9d 0x0f 0x03 0xa9 0x10 0x9d 0x16
+      ph$09c96 操作数 0x03  例程=state7a_relay_9c7f  上下文 0x9d 0x63 0x00 0xbd 0x0f 0x03 0xc9 0x80 0x90 0x10
+      ph$09cca 操作数 0x03  例程=state7a_relay_9c7f  上下文 0x48 0xa9 0x40 0x9d 0x0f 0x03 0xbd 0x63 0x00 0x30
+      ph$09cd4 操作数 0x03  例程=state7a_relay_9c7f  上下文 0x05 0xa9 0xc0 0x9d 0x0f 0x03 0x68 0x49 0xff 0x18
+      …共 122 处，只列前 40
+    游走集内 op0F 操作数值集＝0x49 0x67 0x6c 0x6f 0x75 0x76 0x7e（distinct 7 个）
+    与 [C2] 合读：P5b31 的「0f 6f 唯一」是这 7 个操作数里被动态撞上的**那一个**；
+      其它操作数在窗内的同字节对是否另有所在（＝另一个可能的记录节点）逐条列上：
+      0x49：全 PRG 1 处，窗内 1 处 ph$0bd5c（游走集内 ph$0bd5c）
+      0x67：全 PRG 3 处，窗内 1 处 ph$0bdd9（游走集内 ph$0bdd9）
+      0x6c：全 PRG 2 处，窗内 1 处 ph$0bdf3（游走集内 ph$0bdf3）
+      0x6f：全 PRG 4 处，窗内 1 处 ph$0bdaa（游走集内 ph$0bdaa）
+      0x75：全 PRG 1 处，窗内 1 处 ph$0bdeb（游走集内 ph$0bdeb）
+      0x76：全 PRG 3 处，窗内 3 处 ph$0bd93 ph$0bd9d ph$0bda7（游走集内 ph$0bd93 ph$0bd9d ph$0bda7）
+      0x7e：全 PRG 4 处，窗内 2 处 ph$0bdc5 ph$0bdcf（游走集内 ph$0bdc5 ph$0bdcf）
+
+## [C7] 口径边界（本层的可信度声明）与 idiom 差异登记
+    ① 游走集是**有界下界**：adv 未知（op 0x01/0x0b/0x11）与子流偏移候选并集之外走不到 ⇒ [C2] 的 10 个节点
+       是「从 43 条 distinct 记录指针出发能走到的全部 op0F」，不是「全 ROM 里所有 0f XX」。后者由 [C6] 给补集。
+    ② 子流偏移候选是**并集**（$bf,x 运行时才知道）⇒ [C4] 的「子流入边 0 条」在并集意义下成立＝真结论；
+       反过来若并集里有落点，也要动态才能判哪条真能走。
+    ③ 两张表绝不混说（P5b31 勘误①）：[C2] 的「操作数→动画 handler」是**跨表**的一跳（记录表→记录→写 $43→动画表），
+       本层只给表读出的字节与归属名，不断言该 handler 真被执行（执行归 P5b9 的候选派发模型与动态 [S]/[K]）。
+    ④ 运动尾取自 selector_static.motionTailOf（P5b9/P5b19 建，深度≤3，跟 JSR/JMP 与相对分支两类边）；
+       tail9＝经 ph$9FBF 直线三连必到 $9E38。这里是**静态尾巴归属**，不是「这条通道一定产生运动」。
+    ⑤ 静态清单≠运行清单：本层给的是寻址能力与代码形状；「哪条通道真被触发过」只能由 streamptr.js 的
+       [D]/[O]/[OG]/[W]＋[L] idx 值域回答（见 p5b32 动态附录）。
+    ⑥ idiom 差异登记（**不改文件**，沿用 P5b31 [S8] ⑦）：entities.js 家族头注写「$11=己方槽、$12=对方槽」，
+       而字节的角色是「$12＝记录属主槽，op 0x0F 写 $43,$12＝属主自己；op 0x03/0x04/0x05/0x06 写 $43,$11＝配对槽」
+       （[C5] 的 X←ldx 归属逐条给出生成依据）。登记待核。
+    ⑦ 本层零规则落地：不命名 R-MOVE-2、不连 Game::tick()、不改 Rust、不动 golden／v3 契约／idiom。
+
+# 机器可读节点表已写 /tmp/p5b32/nodes_final.json（给 evidence/p5b32_census.py 吃，避免动态层把节点地址抄第二遍）

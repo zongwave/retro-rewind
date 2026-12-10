@@ -1,0 +1,119 @@
+# P5b32 采集台账（21 盘＝19 盘广度普查＋两带全带双跑；采集器 tools/streamptr.js，口径与 P5b31 逐字相同：--ptr fam --win 0-frames）
+# 每盘四行：命令行｜采集器首行（tape/frames/win/ptr）｜挂钩自检（缺失必须=0）｜rc 与耗时＋jsonl 大小
+# 启动方式：setsid nohup bash /tmp/p5b32/sweep.sh（一 job 一 Machine 一进程；log 落盘校验）
+
+── full_advl4_b
+tape=tape_advL4 frames=11200 win=0-11200（上界开区间）ptr=fam
+  挂钩缺失=0
+rc=0 secs=99 tape=tape_advL4 frames=11200 win=0-11200
+     jsonl 4796799 字节
+── full_advl4
+tape=tape_advL4 frames=11200 win=0-11200（上界开区间）ptr=fam
+  挂钩缺失=0
+rc=0 secs=93
+     jsonl 4796799 字节
+── full_p12_b
+tape=tape_play_l12 frames=13200 win=0-13200（上界开区间）ptr=fam
+  挂钩缺失=0
+rc=0 secs=124 tape=tape_play_l12 frames=13200 win=0-13200
+     jsonl 7553580 字节
+── full_p12
+tape=tape_play_l12 frames=13200 win=0-13200（上界开区间）ptr=fam
+  挂钩缺失=0
+rc=0 secs=122
+     jsonl 7553580 字节
+── sw_2p
+tape=tape_2p frames=11000 win=0-11000（上界开区间）ptr=fam
+  挂钩缺失=0
+rc=0 secs=118 tape=tape_2p frames=11000 win=0-11000
+     jsonl 9294791 字节
+── sw_advance_p1
+tape=tape_advance_p1 frames=60000 win=0-60000（上界开区间）ptr=fam
+  挂钩缺失=0
+rc=0 secs=571 tape=tape_advance_p1 frames=60000 win=0-60000
+     jsonl 28399950 字节
+── sw_advL2
+tape=tape_advL2 frames=50000 win=0-50000（上界开区间）ptr=fam
+  挂钩缺失=0
+rc=0 secs=524 tape=tape_advL2 frames=50000 win=0-50000
+     jsonl 26310040 字节
+── sw_advL3
+tape=tape_advL3 frames=60000 win=0-60000（上界开区间）ptr=fam
+  挂钩缺失=0
+rc=0 secs=519 tape=tape_advL3 frames=60000 win=0-60000
+     jsonl 27195642 字节
+── sw_bot10
+tape=tape_bot10 frames=60000 win=0-60000（上界开区间）ptr=fam
+  挂钩缺失=0
+rc=0 secs=603 tape=tape_bot10 frames=60000 win=0-60000
+     jsonl 26513664 字节
+── sw_bot6
+tape=tape_bot6 frames=90000 win=0-90000（上界开区间）ptr=fam
+  挂钩缺失=0
+rc=0 secs=954 tape=tape_bot6 frames=90000 win=0-90000
+     jsonl 37356812 字节
+── sw_bot9
+tape=tape_bot9 frames=60000 win=0-60000（上界开区间）ptr=fam
+  挂钩缺失=0
+rc=0 secs=529 tape=tape_bot9 frames=60000 win=0-60000
+     jsonl 22310858 字节
+── sw_bot_l5g
+tape=tape_bot_l5g frames=60000 win=0-60000（上界开区间）ptr=fam
+  挂钩缺失=0
+rc=0 secs=769 tape=tape_bot_l5g frames=60000 win=0-60000
+     jsonl 68218719 字节
+── sw_gameover
+tape=tape_gameover frames=20300 win=0-20300（上界开区间）ptr=fam
+  挂钩缺失=0
+rc=0 secs=214 tape=tape_gameover frames=20300 win=0-20300
+     jsonl 13084634 字节
+── sw_L00
+tape=tape_L00 frames=60000 win=0-60000（上界开区间）ptr=fam
+  挂钩缺失=0
+rc=0 secs=559 tape=tape_L00 frames=60000 win=0-60000
+     jsonl 22149018 字节
+── sw_L04
+tape=tape_L04 frames=60000 win=0-60000（上界开区间）ptr=fam
+  挂钩缺失=0
+rc=0 secs=579 tape=tape_L04 frames=60000 win=0-60000
+     jsonl 24454650 字节
+── sw_L06
+tape=tape_L06 frames=60000 win=0-60000（上界开区间）ptr=fam
+  挂钩缺失=0
+rc=0 secs=570 tape=tape_L06 frames=60000 win=0-60000
+     jsonl 26792391 字节
+── sw_L08
+tape=tape_L08 frames=60000 win=0-60000（上界开区间）ptr=fam
+  挂钩缺失=0
+rc=0 secs=523 tape=tape_L08 frames=60000 win=0-60000
+     jsonl 22993044 字节
+── sw_play1
+tape=tape_play1 frames=60000 win=0-60000（上界开区间）ptr=fam
+  挂钩缺失=0
+rc=0 secs=570 tape=tape_play1 frames=60000 win=0-60000
+     jsonl 29469913 字节
+── sw_play2
+tape=tape_play2 frames=90000 win=0-90000（上界开区间）ptr=fam
+  挂钩缺失=0
+rc=0 secs=928 tape=tape_play2 frames=90000 win=0-90000
+     jsonl 35389672 字节
+── sw_play_l10
+tape=tape_play_l10 frames=100000 win=0-100000（上界开区间）ptr=fam
+  挂钩缺失=0
+rc=0 secs=755 tape=tape_play_l10 frames=100000 win=0-100000
+     jsonl 24358041 字节
+── sw_play_l4
+tape=tape_play_l4 frames=100000 win=0-100000（上界开区间）ptr=fam
+  挂钩缺失=0
+rc=0 secs=1047 tape=tape_play_l4 frames=100000 win=0-100000
+     jsonl 48069362 字节
+── sw_play_l6
+tape=tape_play_l6 frames=100000 win=0-100000（上界开区间）ptr=fam
+  挂钩缺失=0
+rc=0 secs=963 tape=tape_play_l6 frames=100000 win=0-100000
+     jsonl 48828501 字节
+── sw_play_l8
+tape=tape_play_l8 frames=100000 win=0-100000（上界开区间）ptr=fam
+  挂钩缺失=0
+rc=0 secs=999 tape=tape_play_l8 frames=100000 win=0-100000
+     jsonl 49178811 字节
