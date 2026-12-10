@@ -58,6 +58,8 @@ pub fn dispatch<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
         0x510e => add_shrapnel(c, bus),
         0x52ee => update_shrapnel(c, bus),
         0x5420 => draw_shrap_frag(c, bus),
+        0x5491 => test_shrp_hit_para(c, bus),
+        0x5552 => test_shrp_hit_flier(c, bus),
         0x40dd => late_entry(c, bus),
         0x5dea => fire_shell(c, bus),
         0x5eac => update_shells(c, bus),
@@ -4562,6 +4564,447 @@ fn draw_shrap_frag<B: Bus>(c: &mut Cpu, bus: &mut B) {
         break;
     }
     do_rts(c, bus, 0x60, 0x86);
+}
+
+/// `$5491-$5503`: test the current shrapnel fragment against every live
+/// parachute slot. Overlap shifts the 2x5 fragment window and ANDs it against
+/// the para image mask `$60AE,Y`; a clash below row 4 pops the chute, a body
+/// hit clears the slot and scores +2, then six spawn params are pushed and
+/// `add_shrapnel` is called before re-arming `$83/$86` and tail-calling
+/// `$5402`.
+fn test_shrp_hit_para<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    ldx_zp(c, bus, 0x85);
+    lda_abs_x(c, bus, 0x587A);
+    sta_zp(c, bus, 0x84);
+    lda_abs_x(c, bus, 0x585E);
+    sta_zp(c, bus, 0x87);
+    ldx_imm(c, bus, 0x00);
+    'outer: loop {
+        stx_zp(c, bus, 0x88);
+        ldy_abs_x(c, bus, 0x436D);
+        let skip = c.z;
+        if branch_rel(c, bus, 0xF0, 0x53, skip, 0xBC) {
+            if para_next(c, bus) {
+                return;
+            }
+            continue 'outer;
+        }
+        ldy_abs_x(c, bus, 0x436E);
+        let skip = c.z;
+        if branch_rel(c, bus, 0xF0, 0x4E, skip, 0x38) {
+            if para_next(c, bus) {
+                return;
+            }
+            continue 'outer;
+        }
+        sec(c, bus, 0xBD);
+        lda_abs_x(c, bus, 0x436F);
+        sbc_zp(c, bus, 0x87);
+        cmp_imm(c, bus, 0x02);
+        let skip = c.c;
+        if branch_rel(c, bus, 0xB0, 0x44, skip, 0x85) {
+            if para_next(c, bus) {
+                return;
+            }
+            continue 'outer;
+        }
+        sta_zp(c, bus, 0x87);
+        lda_zp(c, bus, 0x84);
+        sec(c, bus, 0xFD);
+        sbc_abs_x(c, bus, 0x4371);
+        cpy_imm(c, bus, 0x00);
+        let has_chute = !c.n;
+        if branch_rel(c, bus, 0x10, 0x06, has_chute, 0xC9) {
+            // @HasChute_54C7
+            cmp_imm(c, bus, 0xFC);
+            let overlap = c.c;
+            if !branch_rel(c, bus, 0xB0, 0x04, overlap, 0xC9) {
+                cmp_imm(c, bus, 0x0A);
+                let next = c.c;
+                if branch_rel(c, bus, 0xB0, 0x2A, next, 0xC9) {
+                    if para_next(c, bus) {
+                        return;
+                    }
+                    continue 'outer;
+                }
+            }
+        } else {
+            cmp_imm(c, bus, 0x0A);
+            let overlap = !c.c;
+            if !branch_rel(c, bus, 0x90, 0x0A, overlap, 0xB0) {
+                let next = c.c;
+                if branch_rel(c, bus, 0xB0, 0x32, next, 0xC9) {
+                    if para_next(c, bus) {
+                        return;
+                    }
+                    continue 'outer;
+                }
+            }
+        }
+        // @Overlap_54CF
+        cmp_imm(c, bus, 0x00);
+        let below = c.n;
+        if branch_rel(c, bus, 0x30, 0x06, below, 0xA8) {
+            // @ParaBelow_54D9
+            eor_imm(c, bus, 0xFF);
+            clc(c, bus, 0x69);
+            adc_imm(c, bus, 0x01);
+            tax(c, bus, 0xA0);
+            ldy_imm(c, bus, 0x00);
+        } else {
+            tay(c, bus, 0xA2);
+            ldx_imm(c, bus, 0x00);
+            jmp_abs(c, bus, 0x54E1);
+        }
+        // @Comm_54E1
+        txa(c, bus, 0x0A);
+        asl_a(c, bus, 0x18);
+        clc(c, bus, 0x65);
+        adc_zp(c, bus, 0x87);
+        tax(c, bus, 0xB5);
+        let mut clash = false;
+        loop {
+            let v = zp_x_read(c, bus, 0x76);
+            c.a = v;
+            c.nz(v);
+            edge(c);
+            and_abs_y(c, bus, 0x60AE);
+            let hit = !c.z;
+            if branch_rel(c, bus, 0xD0, 0x16, hit, 0xC8) {
+                clash = true;
+                break;
+            }
+            iny(c, bus, 0xC0);
+            cpy_imm(c, bus, 0x0A);
+            let next = c.c;
+            if branch_rel(c, bus, 0xB0, 0x06, next, 0xE8) {
+                break;
+            }
+            inx(c, bus, 0xE8);
+            inx(c, bus, 0xE0);
+            cpx_imm(c, bus, 0x0A);
+            let cont = !c.c;
+            if branch_rel(c, bus, 0x90, 0xEE, cont, 0xA5) {
+                continue;
+            }
+            break;
+        }
+        if !clash {
+            if para_next(c, bus) {
+                return;
+            }
+            continue 'outer;
+        }
+        // @Clash_5504
+        ldx_zp(c, bus, 0x88);
+        cpy_imm(c, bus, 0x04);
+        let body = c.c;
+        let mut popped = false;
+        if branch_rel(c, bus, 0xB0, 0x0A, body, 0xA9) {
+            // @BodyShot_5514
+            lda_abs_x(c, bus, 0x436D);
+            let already = c.z;
+            if !branch_rel(c, bus, 0xF0, 0x05, already, 0xA9) {
+                lda_imm(c, bus, 0x00);
+                sta_abs_x(c, bus, 0x436D);
+            }
+        } else {
+            lda_imm(c, bus, 0xFF);
+            sta_abs_x(c, bus, 0x436D);
+            lda_imm(c, bus, 0x01);
+            jmp_abs(c, bus, 0x5527);
+            popped = true;
+        }
+        if !popped {
+            // @SkipZ_551E
+            lda_imm(c, bus, 0x02);
+            ldx_imm(c, bus, 0x00);
+            if !jsr_to(c, bus, 0xB8, 0x5B, 0x5525) {
+                return;
+            }
+            lda_imm(c, bus, 0x00);
+        }
+        // @Explode_5527
+        ldx_zp(c, bus, 0x88);
+        pha(c, bus, 0xBD);
+        lda_abs_x(c, bus, 0x436F);
+        pha(c, bus, 0xA9);
+        lda_imm(c, bus, 0x00);
+        pha(c, bus, 0xBD);
+        lda_abs_x(c, bus, 0x4371);
+        pha(c, bus, 0xA9);
+        lda_imm(c, bus, 0x00);
+        pha(c, bus, 0xA9);
+        lda_imm(c, bus, 0x01);
+        pha(c, bus, 0x20);
+        if !jsr_to(c, bus, 0x0E, 0x51, 0x553E) {
+            return;
+        }
+        // $553E tail: re-arm $83/$86 and tail-call $5402.
+        ldx_zp(c, bus, 0x85);
+        lda_abs_x(c, bus, 0x5850);
+        lsr_a(c, bus, 0x4A);
+        lsr_a(c, bus, 0x4A);
+        lsr_a(c, bus, 0x85);
+        sta_zp(c, bus, 0x83);
+        lda_abs_x(c, bus, 0x5896);
+        sta_zp(c, bus, 0x86);
+        if !jsr_to(c, bus, 0x02, 0x54, 0x5550) {
+            return;
+        }
+        clc(c, bus, 0x60);
+        do_rts(c, bus, 0x60, 0xA6);
+        return;
+    }
+}
+
+/// `$54F9-$5503`: advance X by one 5-byte para record; returns true when the
+/// scan is exhausted and the routine should return.
+#[inline]
+fn para_next<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
+    lda_zp(c, bus, 0x88);
+    clc(c, bus, 0x69);
+    adc_imm(c, bus, 0x05);
+    tax(c, bus, 0xE0);
+    cpx_imm(c, bus, 0x28);
+    let back = !c.c;
+    if branch_rel(c, bus, 0x90, 0x9C, back, 0x60) {
+        return false;
+    }
+    do_rts(c, bus, 0x60, 0xA6);
+    true
+}
+
+/// `$5552-$560A`: test the current shrapnel fragment against every live flier
+/// record. X-overlap gate first (dx < 4 or dx == $FF), then the dy window
+/// (< $0A or >= $FC), then a 2-column fragment window ANDed against the
+/// flier's CHR-derived bitmap through the `($89)` pointer; a clash clears the
+/// flier, pushes six `add_shrapnel` arguments, scores +2 and re-arms `$83/$86`
+/// before JSR `$5402`.
+fn test_shrp_hit_flier<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    ldx_zp(c, bus, 0x85);
+    lda_abs_x(c, bus, 0x587A);
+    sta_zp(c, bus, 0x84);
+    lda_abs_x(c, bus, 0x585E);
+    sta_zp(c, bus, 0x87);
+    ldx_imm(c, bus, 0x00);
+    'outer: loop {
+        stx_zp(c, bus, 0x88);
+        lda_abs_x(c, bus, 0x4345);
+        let inactive = c.z;
+        if branch_rel(c, bus, 0xF0, 0x05, inactive, 0xBD) {
+            if flier_next_via_jmp(c, bus) {
+                return;
+            }
+            continue 'outer;
+        }
+        lda_abs_x(c, bus, 0x4349);
+        let active = !c.z;
+        if !branch_rel(c, bus, 0xD0, 0x03, active, 0x4C) {
+            if flier_next_via_jmp(c, bus) {
+                return;
+            }
+            continue 'outer;
+        }
+        // @Active_556F
+        sec(c, bus, 0xA5);
+        lda_zp(c, bus, 0x87);
+        sbc_abs_x(c, bus, 0x4347);
+        cmp_imm(c, bus, 0x04);
+        let mut xok = false;
+        if branch_rel(c, bus, 0x90, 0x07, !c.c, 0xC9) {
+            xok = true;
+        } else {
+            cmp_imm(c, bus, 0xFF);
+            if branch_rel(c, bus, 0xF0, 0x03, c.z, 0x4C) {
+                xok = true;
+            }
+        }
+        if !xok {
+            if flier_next_via_jmp(c, bus) {
+                return;
+            }
+            continue 'outer;
+        }
+        // @XOverlap_5580
+        sta_zp(c, bus, 0x8B);
+        lda_zp(c, bus, 0x84);
+        sec(c, bus, 0xFD);
+        sbc_abs_x(c, bus, 0x4346);
+        cmp_imm(c, bus, 0x0A);
+        if !branch_rel(c, bus, 0x90, 0x04, !c.c, 0xC9) {
+            cmp_imm(c, bus, 0xFC);
+            if branch_rel(c, bus, 0x90, 0x6D, !c.c, 0xC9) {
+                if flier_next(c, bus) {
+                    return;
+                }
+                continue 'outer;
+            }
+        }
+        // @Overlap_5590
+        cmp_imm(c, bus, 0x00);
+        let below = c.n;
+        if branch_rel(c, bus, 0x30, 0x06, below, 0xA8) {
+            // @FlierBelow_559A
+            eor_imm(c, bus, 0xFF);
+            clc(c, bus, 0x69);
+            adc_imm(c, bus, 0x01);
+            tax(c, bus, 0xA0);
+            ldy_imm(c, bus, 0x00);
+        } else {
+            tay(c, bus, 0xA2);
+            ldx_imm(c, bus, 0x00);
+            jmp_abs(c, bus, 0x55A2);
+        }
+        // @Comm_55A2
+        txa(c, bus, 0x0A);
+        asl_a(c, bus, 0x85);
+        sta_zp(c, bus, 0x8C);
+        tya(c, bus, 0x0A);
+        asl_a(c, bus, 0x85);
+        sta_zp(c, bus, 0x82);
+        asl_a(c, bus, 0x0A);
+        asl_a(c, bus, 0x65);
+        adc_zp(c, bus, 0x82);
+        adc_zp(c, bus, 0x8B);
+        sta_zp(c, bus, 0x8B);
+        ldx_zp(c, bus, 0x88);
+        lda_abs_x(c, bus, 0x4345);
+        tay(c, bus, 0xB9);
+        lda_abs_y(c, bus, 0x641F);
+        sta_zp(c, bus, 0x89);
+        lda_abs_y(c, bus, 0x6420);
+        sta_zp(c, bus, 0x8A);
+        ldy_abs_x(c, bus, 0x4348);
+        lda_abs_y(c, bus, 0x6418);
+        clc(c, bus, 0x65);
+        adc_zp(c, bus, 0x89);
+        sta_zp(c, bus, 0x89);
+        if !branch_rel(c, bus, 0x90, 0x02, !c.c, 0xE6) {
+            inc_zp(c, bus, 0x8A);
+        }
+        // @NoInc_55D1
+        ldx_zp(c, bus, 0x8C);
+        ldy_zp(c, bus, 0x8B);
+        let mut clash = false;
+        loop {
+            lda_zp(c, bus, 0x8B);
+            let neg = c.n;
+            if !branch_rel(c, bus, 0x30, 0x08, neg, 0xB5) {
+                let v = zp_x_read(c, bus, 0x76);
+                c.a = v;
+                c.nz(v);
+                edge(c);
+                and_imm(c, bus, 0x7F);
+                and_ind_y(c, bus, 0x89);
+                if branch_rel(c, bus, 0xD0, 0x2A, !c.z, 0xC8) {
+                    clash = true;
+                    break;
+                }
+            }
+            // @SkipNeg_55E1
+            iny(c, bus, 0xE8);
+            inx(c, bus, 0xA5);
+            lda_zp(c, bus, 0x8B);
+            cmp_imm(c, bus, 0x03);
+            if !branch_rel(c, bus, 0xF0, 0x08, c.z, 0xB5) {
+                let v = zp_x_read(c, bus, 0x76);
+                c.a = v;
+                c.nz(v);
+                edge(c);
+                and_imm(c, bus, 0x7F);
+                and_ind_y(c, bus, 0x89);
+                if branch_rel(c, bus, 0xD0, 0x1A, !c.z, 0xC8) {
+                    clash = true;
+                    break;
+                }
+            }
+            // @NoChk2_55F1
+            iny(c, bus, 0xC8);
+            iny(c, bus, 0xC8);
+            iny(c, bus, 0xE8);
+            inx(c, bus, 0xC0);
+            cpy_imm(c, bus, 0x28);
+            if branch_rel(c, bus, 0xB0, 0x04, c.c, 0xE0) {
+                break;
+            }
+            cpx_imm(c, bus, 0x0A);
+            if branch_rel(c, bus, 0x90, 0xD8, !c.c, 0xA5) {
+                continue;
+            }
+            break;
+        }
+        if !clash {
+            if flier_next(c, bus) {
+                return;
+            }
+            continue 'outer;
+        }
+        // @Clash_560B
+        ldx_zp(c, bus, 0x88);
+        lda_imm(c, bus, 0x00);
+        sta_abs_x(c, bus, 0x4349);
+        lda_imm(c, bus, 0x02);
+        pha(c, bus, 0xBD);
+        lda_abs_x(c, bus, 0x4347);
+        pha(c, bus, 0xBD);
+        lda_abs_x(c, bus, 0x4348);
+        pha(c, bus, 0xBD);
+        lda_abs_x(c, bus, 0x4346);
+        pha(c, bus, 0xBD);
+        lda_abs_x(c, bus, 0x434D);
+        pha(c, bus, 0xA9);
+        lda_imm(c, bus, 0x00);
+        pha(c, bus, 0x20);
+        if !jsr_to(c, bus, 0x0E, 0x51, 0x562B) {
+            return;
+        }
+        lda_imm(c, bus, 0x05);
+        ldx_imm(c, bus, 0x00);
+        if !jsr_to(c, bus, 0xB8, 0x5B, 0x5632) {
+            return;
+        }
+        ldx_zp(c, bus, 0x85);
+        lda_abs_x(c, bus, 0x5850);
+        lsr_a(c, bus, 0x4A);
+        lsr_a(c, bus, 0x4A);
+        lsr_a(c, bus, 0x85);
+        sta_zp(c, bus, 0x83);
+        lda_abs_x(c, bus, 0x5896);
+        sta_zp(c, bus, 0x86);
+        if !jsr_to(c, bus, 0x02, 0x54, 0x5644) {
+            return;
+        }
+        clc(c, bus, 0x60);
+        do_rts(c, bus, 0x60, 0x00);
+        return;
+    }
+}
+
+/// `$55FD-$560A`: advance X by one 10-byte flier record; returns true when the
+/// scan is exhausted and the routine should return.
+#[inline]
+fn flier_next<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
+    lda_zp(c, bus, 0x88);
+    clc(c, bus, 0x69);
+    adc_imm(c, bus, 0x0A);
+    tax(c, bus, 0xE0);
+    cpx_imm(c, bus, 0x28);
+    let back = c.c;
+    if !branch_rel(c, bus, 0xB0, 0x03, back, 0x4C) {
+        jmp_abs(c, bus, 0x5560);
+        return false;
+    }
+    do_rts(c, bus, 0x60, 0xA6);
+    true
+}
+
+/// `$556C`/`$557D`: the inactive-record paths reach `NextFlier` through an
+/// explicit `JMP $55FD`.
+#[inline]
+fn flier_next_via_jmp<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
+    jmp_abs(c, bus, 0x55FD);
+    flier_next(c, bus)
 }
 
 /// `$454D-$4571`: RNG gate and free-slot scan for a paratrooper drop.

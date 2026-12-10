@@ -498,6 +498,60 @@ fn shrap_frag(case: Case, screen_row: u8, y: u8, color_set: u8) -> Case {
     case
 }
 
+fn shrp_hit_para(
+    case: Case,
+    shrp_y: u8,
+    shrp_xhi: u8,
+    para_status: u8,
+    para_old_status: u8,
+    para_xpos: u8,
+    para_old_ypos: u8,
+) -> Case {
+    case.patch(0x85, 0x00)
+        .patch(0x587A, shrp_y)
+        .patch(0x585E, shrp_xhi)
+        .patch(0x5850, 0x10)
+        .patch(0x5896, 0x03)
+        .patch(0x436D, para_status)
+        .patch(0x436E, para_old_status)
+        .patch(0x436F, para_xpos)
+        .patch(0x4371, para_old_ypos)
+        .patch(0x76, 0xFF)
+        .patch(0x60AE, 0xFF)
+        .patch(0x42E4, 0x00)
+        .patch(0x42E5, 0x00)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn shrp_hit_flier(
+    case: Case,
+    shrp_y: u8,
+    shrp_xhi: u8,
+    flier_type: u8,
+    flier_status: u8,
+    old_x_hi: u8,
+    old_x_lo: u8,
+    old_y: u8,
+    x_vel: u8,
+) -> Case {
+    case.patch(0x85, 0x00)
+        .patch(0x587A, shrp_y)
+        .patch(0x585E, shrp_xhi)
+        .patch(0x5850, 0x10)
+        .patch(0x5896, 0x03)
+        .patch(0x4345, flier_type)
+        .patch(0x4346, old_y)
+        .patch(0x4347, old_x_hi)
+        .patch(0x4348, old_x_lo)
+        .patch(0x4349, flier_status)
+        .patch(0x434D, x_vel)
+        .patch(0x76, 0xFF)
+        .patch(0x7E, 0xFF)
+        .patch(0x642A, 0xFF)
+        .patch(0x42E4, 0x00)
+        .patch(0x42E5, 0x00)
+}
+
 fn routines() -> Vec<Routine> {
     vec![
         Routine {
@@ -1927,6 +1981,84 @@ fn routines() -> Vec<Routine> {
                 shrap_slot0(Case::new("status-low"), 0x02, 0x10, 0x01, 0x40, 0x00, 0x08),
                 // y at/above the ground line takes the bcc Next path.
                 shrap_slot0(Case::new("y-above"), 0x03, 0x10, 0x01, 0x96, 0x00, 0x08),
+                Case::random("random0"),
+                Case::random("random1"),
+            ],
+        },
+        Routine {
+            name: "test_shrp_hit_flier",
+            entry: 0x5552,
+            cases: vec![
+                // No active flier records: scan all four and return.
+                Case::new("no-live"),
+                // Type 1, active, dx=0, dy=0: fragment window clashes.
+                shrp_hit_flier(
+                    Case::new("clash"),
+                    0x40,
+                    0x10,
+                    0x01,
+                    0x01,
+                    0x10,
+                    0x00,
+                    0x40,
+                    0x00,
+                ),
+                // Horizontal gap >= 4 (and not $FF) skips the record.
+                shrp_hit_flier(
+                    Case::new("x-miss"),
+                    0x40,
+                    0x10,
+                    0x01,
+                    0x01,
+                    0x20,
+                    0x00,
+                    0x40,
+                    0x00,
+                ),
+                // Vertical gap in [$0A,$FB] skips the record.
+                shrp_hit_flier(
+                    Case::new("y-far"),
+                    0x40,
+                    0x10,
+                    0x01,
+                    0x01,
+                    0x10,
+                    0x00,
+                    0x20,
+                    0x00,
+                ),
+                // dy = $FC is negative: the FlierBelow path negates it.
+                shrp_hit_flier(
+                    Case::new("flier-below"),
+                    0x40,
+                    0x10,
+                    0x01,
+                    0x01,
+                    0x10,
+                    0x00,
+                    0x44,
+                    0x00,
+                ),
+                Case::random("random0"),
+                Case::random("random1"),
+            ],
+        },
+        Routine {
+            name: "test_shrp_hit_para",
+            entry: 0x5491,
+            cases: vec![
+                // No live para slots: scan all eight records and return.
+                Case::new("no-live"),
+                // Chute still attached (old_status < $80): below row 4 pops it.
+                shrp_hit_para(Case::new("chute-pop"), 0x40, 0x10, 0x01, 0x01, 0x10, 0x40),
+                // Body shot: old_status >= 4 clears the slot and scores +2.
+                shrp_hit_para(Case::new("body-shot"), 0x40, 0x10, 0x05, 0x05, 0x10, 0x40),
+                // Old status has bit7 set: negative dy takes the ParaBelow path.
+                shrp_hit_para(Case::new("para-below"), 0x40, 0x10, 0x01, 0xFF, 0x10, 0x40),
+                // Horizontal gap >= 2 skips the slot.
+                shrp_hit_para(Case::new("x-miss"), 0x40, 0x10, 0x01, 0x01, 0x20, 0x40),
+                // Vertical gap >= $0A skips the slot.
+                shrp_hit_para(Case::new("y-far"), 0x40, 0x10, 0x01, 0x01, 0x10, 0x20),
                 Case::random("random0"),
                 Case::random("random1"),
             ],
