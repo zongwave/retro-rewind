@@ -20,7 +20,7 @@ function fakeEl(name) {
     name, handlers: {}, textContent: '',
     addEventListener(t, f) { (this.handlers[t] = this.handlers[t] || []).push(f); },
     focus() {},
-    getContext() { return { putImageData() {}, drawImage() {}, imageSmoothingEnabled: false }; },
+    getContext() { return { putImageData() {}, drawImage() {}, clearRect() {}, imageSmoothingEnabled: false }; },
   };
 }
 const canvas = fakeEl('screen'), statusEl = fakeEl('status');
