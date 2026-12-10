@@ -166,6 +166,11 @@ impl Case {
         self
     }
 
+    fn with_sp(mut self, v: u8) -> Self {
+        self.sp = Some(v);
+        self
+    }
+
     fn patch(mut self, addr: u16, val: u8) -> Self {
         self.patches.push((addr, val));
         self
@@ -2111,6 +2116,29 @@ fn routines() -> Vec<Routine> {
                 walking_para(Case::new("page-cross"), 0x60, 0x00, 0xA5, 0x6100),
                 // Last HIRES row with a non-zero column offset.
                 walking_para(Case::new("high-row"), 0x00, 0x28, 0xBF, 0x6000),
+                Case::random("random0"),
+                Case::random("random1"),
+            ],
+        },
+        Routine {
+            name: "bomb_shot_fx",
+            entry: 0x6B1D,
+            cases: vec![
+                Case::new("basic"),
+                Case::new("stack-low").with_sp(0x80),
+                Case::random("random0"),
+            ],
+        },
+        Routine {
+            name: "add_bomb_shrapnel",
+            entry: 0x6B2F,
+            cases: vec![
+                // Slot 0: plain table reads.
+                Case::new("slot0").with_x(0x00),
+                // Slot 7: last in-range bomb record.
+                Case::new("slot7").with_x(0x07),
+                // X $AB crosses the $6B55/$6B53/$6B57 table pages.
+                Case::new("page-cross").with_x(0xAB),
                 Case::random("random0"),
                 Case::random("random1"),
             ],

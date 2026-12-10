@@ -262,7 +262,10 @@ Rust（零 ROM 语义后端），先比 Original↔JS，再比 Rust↔JS，任�
 16 位 x 积分、纵向 y 积分与 `$9B`/`$AC` 落地判定、命中枪械时清状态、
 跑碎片尾并置 `$42E8` 枪毁计时），以及炸弹位图绘制 `$6A87`（四条扫描线、
 每行两字节异或写回并与原图比较，失配进入五条炮弹记录扫描，命中像素则清弹
-并尾调 `$6B1D` 的 bomb_shot_fx），以及敌机逐帧更新 `$628A`（四槽状态镜像、
+并尾调 `$6B1D` 的 bomb_shot_fx），以及炸弹爆炸效果 `$6B1D`（JSR `$6B2F`
+生成碎片，返回后置爆炸音效并尾调计分），以及炸弹碎片生成 `$6B2F`
+（压入类型 3、炸弹 x hi/lo+3、y 与两个零字节后转交 `$510E` 的 AddShrapnel），
+以及敌机逐帧更新 `$628A`（四槽状态镜像、
 直升机/轰炸机计数、按机型与像素偏移重建新旧精灵指针、旧帧擦除/新帧绘制、
 横向 7 像素瓦片回绕、越界退役、纵向速度积分，以及按直升机计数生成旋翼音），
 以及敌机旧/新帧绘制 `$6368`（各取四字节位图到 `$85-$8C`、解析 HIRES 行地址、
@@ -296,7 +299,7 @@ Rust（零 ROM 语义后端），先比 Original↔JS，再比 Rust↔JS，任�
 - key/key_latched/trigger/spkr/spkr_toggles/paddle/button/video；
 - **逐条总线访问序列**（地址 + 读值/写值）。
 
-测试位于 `sabotage-semantic/src/routine_equiv_tests.rs`，覆盖 45 个例程、292 个 case
+测试位于 `sabotage-semantic/src/routine_equiv_tests.rs`，覆盖 47 个例程、300 个 case
 （含定向边界与随机状态），不依赖 ROM、Node 或 golden 文件，CI 每次运行真实分支。
 一旦某个例程的分支/总线访问与原指令流不一致，会在首个分歧点报出上下文。
 

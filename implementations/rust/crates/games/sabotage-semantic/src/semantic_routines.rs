@@ -61,6 +61,8 @@ pub fn dispatch<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
         0x5491 => test_shrp_hit_para(c, bus),
         0x5552 => test_shrp_hit_flier(c, bus),
         0x5a6b => draw_walking_para(c, bus),
+        0x6b1d => bomb_shot_fx(c, bus),
+        0x6b2f => add_bomb_shrapnel(c, bus),
         0x40dd => late_entry(c, bus),
         0x5dea => fire_shell(c, bus),
         0x5eac => update_shells(c, bus),
@@ -3825,6 +3827,31 @@ fn draw_bomb<B: Bus>(c: &mut Cpu, bus: &mut B) {
         break;
     }
     do_rts(c, bus, 0x60, 0xBD);
+}
+
+/// `$6B1D-$6B2F`: JSR into `add_bomb_shrapnel`; the post-call tail at
+/// `$6B20` (explosion sound + score) stays in the generated stream.
+fn bomb_shot_fx<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    jsr_push(c, bus, 0x2F, 0x6B);
+}
+
+/// `$6B2F-$6B49`: push type 3, bomb x (hi, lo+3) and y plus two zero bytes,
+/// then tail-call `add_shrapnel` at `$510E`.
+fn add_bomb_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    lda_imm(c, bus, 0x03);
+    pha(c, bus, 0xBD);
+    lda_abs_x(c, bus, 0x6B55);
+    pha(c, bus, 0xBD);
+    lda_abs_x(c, bus, 0x6B53);
+    clc(c, bus, 0x69);
+    adc_imm(c, bus, 0x03);
+    pha(c, bus, 0xBD);
+    lda_abs_x(c, bus, 0x6B57);
+    pha(c, bus, 0xA9);
+    lda_imm(c, bus, 0x00);
+    pha(c, bus, 0x48);
+    pha(c, bus, 0x20);
+    jsr_push(c, bus, 0x0E, 0x51);
 }
 
 /// `$6AC9-$6B1C`: shell collision scan for one bomb bitmap byte. Called with a
