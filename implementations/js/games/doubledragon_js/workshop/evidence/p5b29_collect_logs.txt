@@ -1,0 +1,116 @@
+######## log_play1.txt
+=== pass1 tape_play1 win=3227-6000 ===
+tape=tape_play1 frames=6000 win=3227-6000（上界开区间）
+  事件计数=[["A",911],["D",721],["F",2773],["H",2361],["K",1620],["K0",709],["P",476],["S",2361],["T",3820]]
+  挂钩缺失=0
+  [S]路由=2361  [H]handler入口=2361（去重 120 址）  [D]折半站执行=721 [["ph$81ce",721]]  [K]内核=1620  [K0]早返=709  [A]四臂=911
+  [C]倒计时 dec=0  [Y]改写腿入口=0  [Y]表改写 sta=0（腿入口−sta＝表项为 0 被 beq 跳过的次数 0）
+  [P]$43 总线写=476（基址＝$43 的选择子写入 361／同址异变量 115）未反解=0 站点不在静态普查=0  RMW 执行数(首腿)/总线写条数=6  普查站点 133 条（已证对齐 117 条）
+  [T]$55 总线写=3820（基址＝$55 的倒计时写入 3820／同址异变量 0）未反解=0 站点不在静态普查=0  RMW 执行数(首腿)=1608
+  折半站执行按 cls=[["slot_decay_tail_81ca cls=decay",721]]
+  干预写入次数=0  入口干预触发=0
+  caller 分布(K 的栈顶返回址)=[["ret$81ed@ph$81eb",721],["ret$823b@ph$8239",612],["ret$8278@ph$8276",113],["ret$87fe@ph$87fc",90],["ret$9fc7@ph$9fc5",64],["ret$83e6@ph$83e4",20]]
+  带内写手站中不在**已证且对齐**子集＝[P]0 站/写 0 站 []  [T]0 站 []
+  $43 写手分布(前 14)=[["slot_decay_tail_81ca 写后l7=0",75],["slot_reset_deactivate_a026 写后l7=1",69],["stream_strip_high_9fb1 写后l7=0",21],["slot_reset_deactivate_a026 写后l7=45",13],["slot_pre_state1_8164 写后l7=1",12],["slot_reset_deactivate_a026 写后l7=18",12],["anim6_timer_866b 写后l7=0",11],["slot_reset_deactivate_a026 写后l7=2",10],["slot_reset_deactivate_a026 写后l7=61",7],["script_state_switch_8318 写后l7=25",7],["slot_reset_deactivate_a026 写后l7=25",7],["state26_gate_876b 写后l7=18",7],["slot_selector_a_845c 写后l7=45",6],["cond_state_pick_af63 写后l7=20",6]]
+rc=0  sha=e7448a32ba68fbad1376dc684f401ee3ce6ed98ec061175c82e6c762cbb45631  lines=15752
+=== pass2 tape_play1 win=3227-6000 ===
+tape=tape_play1 frames=6000 win=3227-6000（上界开区间）
+  事件计数=[["A",911],["D",721],["F",2773],["H",2361],["K",1620],["K0",709],["P",476],["S",2361],["T",3820]]
+  挂钩缺失=0
+  [S]路由=2361  [H]handler入口=2361（去重 120 址）  [D]折半站执行=721 [["ph$81ce",721]]  [K]内核=1620  [K0]早返=709  [A]四臂=911
+  [C]倒计时 dec=0  [Y]改写腿入口=0  [Y]表改写 sta=0（腿入口−sta＝表项为 0 被 beq 跳过的次数 0）
+  [P]$43 总线写=476（基址＝$43 的选择子写入 361／同址异变量 115）未反解=0 站点不在静态普查=0  RMW 执行数(首腿)/总线写条数=6  普查站点 133 条（已证对齐 117 条）
+  [T]$55 总线写=3820（基址＝$55 的倒计时写入 3820／同址异变量 0）未反解=0 站点不在静态普查=0  RMW 执行数(首腿)=1608
+  折半站执行按 cls=[["slot_decay_tail_81ca cls=decay",721]]
+  干预写入次数=0  入口干预触发=0
+  caller 分布(K 的栈顶返回址)=[["ret$81ed@ph$81eb",721],["ret$823b@ph$8239",612],["ret$8278@ph$8276",113],["ret$87fe@ph$87fc",90],["ret$9fc7@ph$9fc5",64],["ret$83e6@ph$83e4",20]]
+  带内写手站中不在**已证且对齐**子集＝[P]0 站/写 0 站 []  [T]0 站 []
+  $43 写手分布(前 14)=[["slot_decay_tail_81ca 写后l7=0",75],["slot_reset_deactivate_a026 写后l7=1",69],["stream_strip_high_9fb1 写后l7=0",21],["slot_reset_deactivate_a026 写后l7=45",13],["slot_pre_state1_8164 写后l7=1",12],["slot_reset_deactivate_a026 写后l7=18",12],["anim6_timer_866b 写后l7=0",11],["slot_reset_deactivate_a026 写后l7=2",10],["slot_reset_deactivate_a026 写后l7=61",7],["script_state_switch_8318 写后l7=25",7],["slot_reset_deactivate_a026 写后l7=25",7],["state26_gate_876b 写后l7=18",7],["slot_selector_a_845c 写后l7=45",6],["cond_state_pick_af63 写后l7=20",6]]
+rc=0  sha=e7448a32ba68fbad1376dc684f401ee3ce6ed98ec061175c82e6c762cbb45631  lines=15752
+######## log_play1_postfix.txt
+=== post-fix pass3 play1 ===
+tape=tape_play1 frames=6000 win=3227-6000（上界开区间）
+  事件计数=[["A",911],["D",721],["F",2773],["H",2361],["K",1620],["K0",709],["P",476],["S",2361],["T",3820]]
+  挂钩缺失=0
+  [S]路由=2361  [H]handler入口=2361（去重 120 址）  [D]折半站执行=721 [["ph$81ce",721]]  [K]内核=1620  [K0]早返=709  [A]四臂=911
+  [C]倒计时 dec=0  [Y]改写腿入口=0  [Y]表改写 sta=0（腿入口−sta＝表项为 0 被 beq 跳过的次数 0）
+  [P]$43 总线写=476（基址＝$43 的选择子写入 361／同址异变量 115）未反解=0 站点不在静态普查=0  RMW 执行数(首腿)/总线写条数=6  普查站点 133 条（已证对齐 117 条）
+  [T]$55 总线写=3820（基址＝$55 的倒计时写入 3820／同址异变量 0）未反解=0 站点不在静态普查=0  RMW 执行数(首腿)=1608
+  折半站执行按 cls=[["slot_decay_tail_81ca cls=decay",721]]
+  干预写入次数=0  入口干预触发=0
+  caller 分布(K 的栈顶返回址)=[["ret$81ed@ph$81eb",721],["ret$823b@ph$8239",612],["ret$8278@ph$8276",113],["ret$87fe@ph$87fc",90],["ret$9fc7@ph$9fc5",64],["ret$83e6@ph$83e4",20]]
+  带内写手站中不在**已证且对齐**子集＝[P]0 站/写 0 站 []  [T]0 站 []
+  $43 写手分布(前 14)=[["slot_decay_tail_81ca 写后l7=0",75],["slot_reset_deactivate_a026 写后l7=1",69],["stream_strip_high_9fb1 写后l7=0",21],["slot_reset_deactivate_a026 写后l7=45",13],["slot_pre_state1_8164 写后l7=1",12],["slot_reset_deactivate_a026 写后l7=18",12],["anim6_timer_866b 写后l7=0",11],["slot_reset_deactivate_a026 写后l7=2",10],["slot_reset_deactivate_a026 写后l7=61",7],["script_state_switch_8318 写后l7=25",7],["slot_reset_deactivate_a026 写后l7=25",7],["state26_gate_876b 写后l7=18",7],["slot_selector_a_845c 写后l7=45",6],["cond_state_pick_af63 写后l7=20",6]]
+rc=0 sha=e7448a32ba68fbad1376dc684f401ee3ce6ed98ec061175c82e6c762cbb45631 lines=15752
+=== post-fix pass4 play1 ===
+tape=tape_play1 frames=6000 win=3227-6000（上界开区间）
+  事件计数=[["A",911],["D",721],["F",2773],["H",2361],["K",1620],["K0",709],["P",476],["S",2361],["T",3820]]
+  挂钩缺失=0
+  [S]路由=2361  [H]handler入口=2361（去重 120 址）  [D]折半站执行=721 [["ph$81ce",721]]  [K]内核=1620  [K0]早返=709  [A]四臂=911
+  [C]倒计时 dec=0  [Y]改写腿入口=0  [Y]表改写 sta=0（腿入口−sta＝表项为 0 被 beq 跳过的次数 0）
+  [P]$43 总线写=476（基址＝$43 的选择子写入 361／同址异变量 115）未反解=0 站点不在静态普查=0  RMW 执行数(首腿)/总线写条数=6  普查站点 133 条（已证对齐 117 条）
+  [T]$55 总线写=3820（基址＝$55 的倒计时写入 3820／同址异变量 0）未反解=0 站点不在静态普查=0  RMW 执行数(首腿)=1608
+  折半站执行按 cls=[["slot_decay_tail_81ca cls=decay",721]]
+  干预写入次数=0  入口干预触发=0
+  caller 分布(K 的栈顶返回址)=[["ret$81ed@ph$81eb",721],["ret$823b@ph$8239",612],["ret$8278@ph$8276",113],["ret$87fe@ph$87fc",90],["ret$9fc7@ph$9fc5",64],["ret$83e6@ph$83e4",20]]
+  带内写手站中不在**已证且对齐**子集＝[P]0 站/写 0 站 []  [T]0 站 []
+  $43 写手分布(前 14)=[["slot_decay_tail_81ca 写后l7=0",75],["slot_reset_deactivate_a026 写后l7=1",69],["stream_strip_high_9fb1 写后l7=0",21],["slot_reset_deactivate_a026 写后l7=45",13],["slot_pre_state1_8164 写后l7=1",12],["slot_reset_deactivate_a026 写后l7=18",12],["anim6_timer_866b 写后l7=0",11],["slot_reset_deactivate_a026 写后l7=2",10],["slot_reset_deactivate_a026 写后l7=61",7],["script_state_switch_8318 写后l7=25",7],["slot_reset_deactivate_a026 写后l7=25",7],["state26_gate_876b 写后l7=18",7],["slot_selector_a_845c 写后l7=45",6],["cond_state_pick_af63 写后l7=20",6]]
+rc=0 sha=e7448a32ba68fbad1376dc684f401ee3ce6ed98ec061175c82e6c762cbb45631 lines=15752
+######## log_advl3.txt
+=== pass1 tape_advL3 win=18000-20000 ===
+tape=tape_advL3 frames=20000 win=18000-20000（上界开区间）
+  事件计数=[["A",1585],["C",217],["D",364],["F",2000],["H",3203],["K",1955],["K0",370],["P",294],["S",3203],["T",5672],["Y",2]]
+  挂钩缺失=0
+  [S]路由=3203  [H]handler入口=3203（去重 120 址）  [D]折半站执行=364 [["ph$81ce",147],["ph$9959",217]]  [K]内核=1955  [K0]早返=370  [A]四臂=1585
+  [C]倒计时 dec=217  [Y]改写腿入口=2  [Y]表改写 sta=0（腿入口−sta＝表项为 0 被 beq 跳过的次数 2）
+  [P]$43 总线写=294（基址＝$43 的选择子写入 241／同址异变量 53）未反解=0 站点不在静态普查=0  RMW 执行数(首腿)/总线写条数=0  普查站点 133 条（已证对齐 117 条）
+  [T]$55 总线写=5672（基址＝$55 的倒计时写入 5672／同址异变量 0）未反解=0 站点不在静态普查=0  RMW 执行数(首腿)=2508
+  折半站执行按 cls=[["slot_decay_tail_81ca cls=decay",147],["state60_65_countdown_9933 cls=countdown",217]]
+  干预写入次数=0  入口干预触发=0
+  caller 分布(K 的栈顶返回址)=[["ret$823b@ph$8239",1240],["ret$9961@ph$995f",217],["ret$8278@ph$8276",169],["ret$81ed@ph$81eb",147],["ret$9fc7@ph$9fc5",118],["ret$87fe@ph$87fc",64]]
+  带内写手站中不在**已证且对齐**子集＝[P]0 站/写 0 站 []  [T]0 站 []
+  $43 写手分布(前 14)=[["slot_decay_tail_81ca 写后l7=0",36],["slot_reset_deactivate_a026 写后l7=1",36],["slot_pre_state1_8164 写后l7=1",14],["scene_slot_init_84ca 写后l7=88",9],["slot_reset_deactivate_a026 写后l7=88",9],["slot_reset_deactivate_a026 写后l7=2",8],["stream_strip_high_9fb1 写后l7=0",8],["cam_pair_dist_846f 写后l7=38",6],["slot_reset_deactivate_a026 写后l7=38",6],["slot_reset_deactivate_a026 写后l7=18",5],["script_state_switch_8318 写后l7=106",5],["slot_reset_deactivate_a026 写后l7=106",5],["script_state_switch_8318 写后l7=107",5],["slot_reset_deactivate_a026 写后l7=107",5]]
+rc=0  sha=d462809ab415e30cc2fd8471fe95cdc3880ccfd5d75819195e40a5a76288f363  lines=18865
+=== pass2 tape_advL3 win=18000-20000 ===
+tape=tape_advL3 frames=20000 win=18000-20000（上界开区间）
+  事件计数=[["A",1585],["C",217],["D",364],["F",2000],["H",3203],["K",1955],["K0",370],["P",294],["S",3203],["T",5672],["Y",2]]
+  挂钩缺失=0
+  [S]路由=3203  [H]handler入口=3203（去重 120 址）  [D]折半站执行=364 [["ph$81ce",147],["ph$9959",217]]  [K]内核=1955  [K0]早返=370  [A]四臂=1585
+  [C]倒计时 dec=217  [Y]改写腿入口=2  [Y]表改写 sta=0（腿入口−sta＝表项为 0 被 beq 跳过的次数 2）
+  [P]$43 总线写=294（基址＝$43 的选择子写入 241／同址异变量 53）未反解=0 站点不在静态普查=0  RMW 执行数(首腿)/总线写条数=0  普查站点 133 条（已证对齐 117 条）
+  [T]$55 总线写=5672（基址＝$55 的倒计时写入 5672／同址异变量 0）未反解=0 站点不在静态普查=0  RMW 执行数(首腿)=2508
+  折半站执行按 cls=[["slot_decay_tail_81ca cls=decay",147],["state60_65_countdown_9933 cls=countdown",217]]
+  干预写入次数=0  入口干预触发=0
+  caller 分布(K 的栈顶返回址)=[["ret$823b@ph$8239",1240],["ret$9961@ph$995f",217],["ret$8278@ph$8276",169],["ret$81ed@ph$81eb",147],["ret$9fc7@ph$9fc5",118],["ret$87fe@ph$87fc",64]]
+  带内写手站中不在**已证且对齐**子集＝[P]0 站/写 0 站 []  [T]0 站 []
+  $43 写手分布(前 14)=[["slot_decay_tail_81ca 写后l7=0",36],["slot_reset_deactivate_a026 写后l7=1",36],["slot_pre_state1_8164 写后l7=1",14],["scene_slot_init_84ca 写后l7=88",9],["slot_reset_deactivate_a026 写后l7=88",9],["slot_reset_deactivate_a026 写后l7=2",8],["stream_strip_high_9fb1 写后l7=0",8],["cam_pair_dist_846f 写后l7=38",6],["slot_reset_deactivate_a026 写后l7=38",6],["slot_reset_deactivate_a026 写后l7=18",5],["script_state_switch_8318 写后l7=106",5],["slot_reset_deactivate_a026 写后l7=106",5],["script_state_switch_8318 写后l7=107",5],["slot_reset_deactivate_a026 写后l7=107",5]]
+rc=0  sha=d462809ab415e30cc2fd8471fe95cdc3880ccfd5d75819195e40a5a76288f363  lines=18865
+######## log_advl3_postfix.txt
+=== post-fix pass3 advl3 ===
+tape=tape_advL3 frames=20000 win=18000-20000（上界开区间）
+  事件计数=[["A",1585],["C",217],["D",364],["F",2000],["H",3203],["K",1955],["K0",370],["P",294],["S",3203],["T",5672],["Y",2]]
+  挂钩缺失=0
+  [S]路由=3203  [H]handler入口=3203（去重 120 址）  [D]折半站执行=364 [["ph$81ce",147],["ph$9959",217]]  [K]内核=1955  [K0]早返=370  [A]四臂=1585
+  [C]倒计时 dec=217  [Y]改写腿入口=2  [Y]表改写 sta=0（腿入口−sta＝表项为 0 被 beq 跳过的次数 2）
+  [P]$43 总线写=294（基址＝$43 的选择子写入 241／同址异变量 53）未反解=0 站点不在静态普查=0  RMW 执行数(首腿)/总线写条数=0  普查站点 133 条（已证对齐 117 条）
+  [T]$55 总线写=5672（基址＝$55 的倒计时写入 5672／同址异变量 0）未反解=0 站点不在静态普查=0  RMW 执行数(首腿)=2508
+  折半站执行按 cls=[["slot_decay_tail_81ca cls=decay",147],["state60_65_countdown_9933 cls=countdown",217]]
+  干预写入次数=0  入口干预触发=0
+  caller 分布(K 的栈顶返回址)=[["ret$823b@ph$8239",1240],["ret$9961@ph$995f",217],["ret$8278@ph$8276",169],["ret$81ed@ph$81eb",147],["ret$9fc7@ph$9fc5",118],["ret$87fe@ph$87fc",64]]
+  带内写手站中不在**已证且对齐**子集＝[P]0 站/写 0 站 []  [T]0 站 []
+  $43 写手分布(前 14)=[["slot_decay_tail_81ca 写后l7=0",36],["slot_reset_deactivate_a026 写后l7=1",36],["slot_pre_state1_8164 写后l7=1",14],["scene_slot_init_84ca 写后l7=88",9],["slot_reset_deactivate_a026 写后l7=88",9],["slot_reset_deactivate_a026 写后l7=2",8],["stream_strip_high_9fb1 写后l7=0",8],["cam_pair_dist_846f 写后l7=38",6],["slot_reset_deactivate_a026 写后l7=38",6],["slot_reset_deactivate_a026 写后l7=18",5],["script_state_switch_8318 写后l7=106",5],["slot_reset_deactivate_a026 写后l7=106",5],["script_state_switch_8318 写后l7=107",5],["slot_reset_deactivate_a026 写后l7=107",5]]
+rc=0 sha=d462809ab415e30cc2fd8471fe95cdc3880ccfd5d75819195e40a5a76288f363 lines=18865
+=== post-fix pass4 advl3 ===
+tape=tape_advL3 frames=20000 win=18000-20000（上界开区间）
+  事件计数=[["A",1585],["C",217],["D",364],["F",2000],["H",3203],["K",1955],["K0",370],["P",294],["S",3203],["T",5672],["Y",2]]
+  挂钩缺失=0
+  [S]路由=3203  [H]handler入口=3203（去重 120 址）  [D]折半站执行=364 [["ph$81ce",147],["ph$9959",217]]  [K]内核=1955  [K0]早返=370  [A]四臂=1585
+  [C]倒计时 dec=217  [Y]改写腿入口=2  [Y]表改写 sta=0（腿入口−sta＝表项为 0 被 beq 跳过的次数 2）
+  [P]$43 总线写=294（基址＝$43 的选择子写入 241／同址异变量 53）未反解=0 站点不在静态普查=0  RMW 执行数(首腿)/总线写条数=0  普查站点 133 条（已证对齐 117 条）
+  [T]$55 总线写=5672（基址＝$55 的倒计时写入 5672／同址异变量 0）未反解=0 站点不在静态普查=0  RMW 执行数(首腿)=2508
+  折半站执行按 cls=[["slot_decay_tail_81ca cls=decay",147],["state60_65_countdown_9933 cls=countdown",217]]
+  干预写入次数=0  入口干预触发=0
+  caller 分布(K 的栈顶返回址)=[["ret$823b@ph$8239",1240],["ret$9961@ph$995f",217],["ret$8278@ph$8276",169],["ret$81ed@ph$81eb",147],["ret$9fc7@ph$9fc5",118],["ret$87fe@ph$87fc",64]]
+  带内写手站中不在**已证且对齐**子集＝[P]0 站/写 0 站 []  [T]0 站 []
+  $43 写手分布(前 14)=[["slot_decay_tail_81ca 写后l7=0",36],["slot_reset_deactivate_a026 写后l7=1",36],["slot_pre_state1_8164 写后l7=1",14],["scene_slot_init_84ca 写后l7=88",9],["slot_reset_deactivate_a026 写后l7=88",9],["slot_reset_deactivate_a026 写后l7=2",8],["stream_strip_high_9fb1 写后l7=0",8],["cam_pair_dist_846f 写后l7=38",6],["slot_reset_deactivate_a026 写后l7=38",6],["slot_reset_deactivate_a026 写后l7=18",5],["script_state_switch_8318 写后l7=106",5],["slot_reset_deactivate_a026 写后l7=106",5],["script_state_switch_8318 写后l7=107",5],["slot_reset_deactivate_a026 写后l7=107",5]]
+rc=0 sha=d462809ab415e30cc2fd8471fe95cdc3880ccfd5d75819195e40a5a76288f363 lines=18865

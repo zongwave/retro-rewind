@@ -1,0 +1,328 @@
+# P5b29 折半的到达条件 静态层
+# 折半站＝ph$081ce(slot_decay_tail_81ca, sta $0316,X) 与 ph$09959(state60_65_countdown_9933, lsr $0316,X)
+# 路由选择子＝$43,x；bank2 跳板 ph$080B9 是 lda $43,X / asl a ⇒ 表索引＝$43,x & $7f（bit7 与路由无关，P5b9 勘正）
+
+## [W1] slot_decay_tail_81ca  entry=ph$081ca  spans=ph$081ca-ph$081f2
+    路由 idx=0（handlerEntry 全部＝$81CA）  折半站=ph$081ce
+      ph$081ca  log$81CA  lda $0316,X       
+      ph$081cd  log$81CD  lsr #$9d                [写]
+      ph$081ce  log$81CE  sta $0316,X             [写]   <<< 折半
+      ph$081d1  log$81D1  lda $43,X         
+      ph$081d3  log$81D3  bmi ph$81eb       
+      ph$081d5  log$81D5  ora #$80          
+      ph$081d7  log$81D7  sta $43,X               [写]
+      ph$081d9  log$81D9  lda $4a,X         
+      ph$081db  log$81DB  and #$3c          
+      ph$081dd  log$81DD  sta $4a,X               [写]
+      ph$081df  log$81DF  lda $c7,X         
+      ph$081e1  log$81E1  and #$7f          
+      ph$081e3  log$81E3  cmp #$3           
+      ph$081e5  log$81E5  bcc ph$81eb       
+      ph$081e7  log$81E7  lda #$2           
+      ph$081e9  log$81E9  sta $c7,X               [写]
+      ph$081eb  log$81EB  jsr $9e38         
+      ph$081ee  log$81EE  jsr $9de5         
+      ph$081f1  log$81F1  rts $43b5         
+    折半无条件性判据：**无条件**  （删除折半站后入口到不了任何出口＝每条执行路径都必过折半站）
+      入口直线直落到折半站＝true；spans 内指令节点=19；删站后可达节点=2
+      P5b25 位门口径：gate=ph$081d3 skip=ph$081eb（线性近似，仅作对照，判据以上面 CFG 为准）
+
+## [W1] state60_65_countdown_9933  entry=ph$09933  spans=ph$09933-ph$09970
+    路由 idx=96,97,98,99,100,101（handlerEntry 全部＝$9933）  折半站=ph$09959
+      ph$09933  log$9933  lda $43,X         
+      ph$09935  log$9935  bmi ph$9948       
+      ph$09937  log$9937  jsr $a026         
+      ph$0993a  log$993A  lda $4a,X         
+      ph$0993c  log$993C  and #$3f          
+      ph$0993e  log$993E  sta $4a,X               [写]
+      ph$09940  log$9940  lda #$20          
+      ph$09942  log$9942  sta $55,X               [写]
+      ph$09944  log$9944  lda #$0           
+      ph$09946  log$9946  sta $c7,X               [写]
+      ph$09948  log$9948  dec $55,X               [写]
+      ph$0994a  log$994A  bne ph$9959       
+      ph$0994c  log$994C  lda $bf,X         
+      ph$0994e  log$994E  sec $12e9         
+      ph$0994f  log$994F  sbc #$12          
+      ph$09951  log$9951  tay $63b9         
+      ph$09952  log$9952  lda $9963,Y       
+      ph$09955  log$9955  beq ph$9959       
+      ph$09957  log$9957  sta $43,X               [写]
+      ph$09959  log$9959  lsr $0316,X             [写]   <<< 折半
+      ph$0995c  log$995C  jsr $9de5         
+      ph$0995f  log$995F  jsr $9e38         
+      ph$09962  log$9962  rts $0000         
+      ph$09963  log$9963  brk $6f00         
+      ph$09964  log$9964  brk $006f         
+      ph$09965  log$9965  rra $6600         
+      ph$09968  log$9968  brk $0000         
+      ph$09969  log$9969  brk $0000         
+      ph$0996a  log$996A  brk $0000         
+      ph$0996b  log$996B  brk $0000         
+      ph$0996c  log$996C  brk $0000         
+      ph$0996d  log$996D  brk $0000         
+      ph$0996e  log$996E  brk $b500         
+      ph$0996f  log$996F  brk $43b5         
+    折半无条件性判据：**无条件**  （删除折半站后入口到不了任何出口＝每条执行路径都必过折半站）
+      入口直线直落到折半站＝false；spans 内指令节点=23；删站后可达节点=19
+      P5b25 位门口径：gate=ph$09935 skip=ph$09948（线性近似，仅作对照，判据以上面 CFG 为准）
+
+## [W1b] 结论：两站折半都无条件 ⇒ 「什么状态才折半」＝「路由怎么进这两个 idx」＋「站内自迁移」
+
+## [W1c] 两条例程的**路由自迁移**（站内的 $43,x 写回＝到达的持续机制）
+    slot_decay_tail_81ca：ph$081d7 sta $43,X
+    state60_65_countdown_9933：ph$09957 sta $43,X
+    注：slot_decay_tail_81ca 的 `lda $43,X / bmi / ora #$80 / sta $43,X` 把选择子置成 0x80|l7；
+    因跳板只取 & $7f 定标，写回后 l7 不变 ⇒ **park 住的槽每个逻辑 tick 再进同一条例程**（ora #$80 幂等）
+    slot_reset_deactivate_a026 也做同样的 ora #$80，而它正是倒计时例程 init 腿 jsr $a026 的目标 ⇒ init 腿第一次就置 bit7
+
+## [W2] $43,x 写站全 ROM 普查（形态含 zp,X/abs,X/六种 RMW 的 zp,X 与 abs,X/间接/累加器）
+    总形态命中=133  落在已证 spans 且指令边界对齐=117  未归属/未对齐=16
+    形态分布=[["ASL zp",12],["INC zpX",1],["STA (zp,X)",3],["STA absY",21],["STA zp",4],["STA zpX",88],["STY zpX",4]]
+    （对照 CPS.formCensus($43)：它只吃 abs,X 的 STA/STX/STY 与六种 RMW，命中=21 条 ⇒ 少掉的是 zp,X 形态）
+
+    到达能力＝「这个站写回的字节能不能让路由落进折半 idx(l7=0) 或倒计时 idx(l7∈[96,101])」：
+      CONST 直接判值；TABLE 查定界内的表；SELF_OP/OTHER/VAR/间接⇒**值域待动态**（静态清单≠运行清单）
+      ph$08589  sta $43,X            slot_offset_level_8542       折半侧=★可 倒计时侧=不  索引寄存器=X  来源=CONST 0x0
+      ph$08665  sta $43,X            anim_opp_mark_861f           折半侧=★可 倒计时侧=不  索引寄存器=X  来源=CONST 0x0
+      ph$0868d  sta $43,X            anim6_timer_866b             折半侧=★可 倒计时侧=不  索引寄存器=X  来源=CONST 0x0
+      ph$086d1  sta $43,X            anim7_timer_86b2             折半侧=★可 倒计时侧=不  索引寄存器=X  来源=CONST 0x0
+      ph$086f4  sta $43,X            anim8_timer_86d7             折半侧=★可 倒计时侧=不  索引寄存器=X  来源=CONST 0x0
+      ph$08765  sta $43,X            anim9_hold_8740              折半侧=★可 倒计时侧=不  索引寄存器=X  来源=CONST 0x0
+      ph$08a5a  sta $43,X            slot_reset_motion_8a51       折半侧=★可 倒计时侧=不  索引寄存器=X  来源=CONST 0x0
+      ph$08d43  sta $43,X            init18_snd_timer_8d24        折半侧=★可 倒计时侧=不  索引寄存器=X  来源=CONST 0x0
+      ph$0909b  sta $43,X            pairrespawn_9004             折半侧=★可 倒计时侧=不  索引寄存器=X  来源=CONST 0x0
+      ph$093c9  sta $43,X            state4f_timer_9385           折半侧=★可 倒计时侧=不  索引寄存器=X  来源=CONST 0x0
+      ph$09599  sta $43,X            state52_release_9518         折半侧=★可 倒计时侧=不  索引寄存器=X  来源=CONST 0x0
+      ph$09872  sta $43,X            state5b_countdown_985d       折半侧=★可 倒计时侧=不  索引寄存器=X  来源=CONST 0x0
+      ph$0991b  sta $0043,Y          state5f_partner_98f3         折半侧=★可 倒计时侧=不  索引寄存器=Y(跨槽!)  来源=CONST 0x0
+      ph$09957  sta $43,X            state60_65_countdown_9933    折半侧=表含 倒计时侧=不  索引寄存器=X  来源=TABLE_Y $9963[0..12]
+      ph$09a46  sta $43,X            state70_snd_9a31             折半侧=表含 倒计时侧=表含  索引寄存器=X  来源=TABLE_Y $9A71[0..11]
+      ph$09aad  sta $43,X            state72_table_9a9e           折半侧=表含 倒计时侧=不  索引寄存器=X  来源=TABLE_Y $9AE1[0..11]
+      ph$10406  sta $43,X            script_relocate_83b0         折半侧=★可 倒计时侧=不  索引寄存器=X  来源=CONST 0x0
+      ph$1817d  sta $43,X            slot_pre_state0_8176         折半侧=★可 倒计时侧=不  索引寄存器=X  来源=CONST 0x0
+      ph$18b78  sta $43              pad_hint_gate_8b56           折半侧=★可 倒计时侧=不  索引寄存器=  来源=CONST 0x0
+      ph$1928a  sta $43,X            cmd_slot_init_927a           折半侧=★可 倒计时侧=不  索引寄存器=X  来源=CONST 0x0
+      ph$195c2  sta $43              player_spawn_init_95ad       折半侧=★可 倒计时侧=不  索引寄存器=  来源=CONST 0x0
+    其中**表来源**的逐项去向（＝静态上唯一能把路由直接送进 96–101 的非常量通道）：
+      ph$09957 表$9963 定界 ph$09963-ph$0996f（定界依据＝min(所在 span 末, 下一条已证例程入口)） 非零 2/13 项：Y2=0x6f→idx111[state75_relay_9b2f]  Y4=0x66→idx102[state66_relay_9970]
+        零项 Y=0,1,3,5,6,7,8,9,10,11,12 ⇒ 调用方 beq 跳过写回（选择子原样留着）
+      ph$09a46 表$9A71 定界 ph$09a71-ph$09a7c（定界依据＝min(所在 span 末, 下一条已证例程入口)） 非零 3/12 项：Y3=0x65→idx101[state60_65_countdown_9933 ▲倒计时]  Y6=0x67→idx103[state67_relay_99c3]  Y7=0x7e→idx126[state7a_7e_clear_9db5]
+        零项 Y=0,1,2,4,5,8,9,10,11 ⇒ 调用方 beq 跳过写回（选择子原样留着）
+      ph$09aad 表$9AE1 定界 ph$09ae1-ph$09aec（定界依据＝min(所在 span 末, 下一条已证例程入口)） 非零 3/12 项：Y7=0x7e→idx126[state7a_7e_clear_9db5]  Y8=0x75→idx117[state7b_relay_9cec]  Y10=0x7e→idx126[state7a_7e_clear_9db5]
+        零项 Y=0,1,2,3,4,5,6,9,11 ⇒ 调用方 beq 跳过写回（选择子原样留着）
+    全部站点值来源分布=[["CONST 0x0",18],["CONST 0x1",1],["CONST 0x10",2],["CONST 0x12",2],["CONST 0x13",2],["CONST 0x18",2],["CONST 0x19",1],["CONST 0x1a",2],["CONST 0x1b",3],["CONST 0x1c",1],["CONST 0x1e",2],["CONST 0x1f",1],["CONST 0x23",2],["CONST 0x24",1],["CONST 0x25",1],["CONST 0x26",2],["CONST 0x27",1],["CONST 0x28",1],["CONST 0x2b",1],["CONST 0x2c",1],["CONST 0x3",2],["CONST 0x4",1],["CONST 0x40",1],["CONST 0x41",1],["CONST 0x4e",1],["CONST 0x5",2],["CONST 0x55",1],["CONST 0x56",1],["CONST 0x57",2],["CONST 0x58",1],["CONST 0x5c",1],["CONST 0x5f",1],["CONST 0x6",1],["CONST 0x68",1],["CONST 0x69",1],["CONST 0x6a",1],["CONST 0x6c",4],["CONST 0x7",1],["CONST 0x70",1],["CONST 0x71",1],["CONST 0x72",1],["CONST 0x73",1],["CONST 0x78",1],["CONST 0x7e",2],["CONST 0x7f",11],["FROM_Y",1],["OTHER",10],["SELF_OP",5],["TABLE_Y $9963[0..12]",1],["TABLE_Y $9A71[0..11]",1],["TABLE_Y $9AE1[0..11]",1],["UNKNOWN",1],["VAR",8]]
+    负面（与正面结论同等入册）：
+      ① 常量站里能直接写出 l7∈[96,101] 的：按 CPS 单值解析=0 条；按候选常量集合并判据（只放宽不收紧）=4 条（新增可达=4 条：ph$09653={0x0,0x2,0x3,0x10,0x55,0x62,0x7f}  ph$1037e={0x65,0x6a,0x6b}  ph$10384={0x27,0x65,0x6a,0x6b}  ph$1038a={0x19,0x27,0x65,0x6a,0x6b}） ⇒ 倒计时 idx 的到达通道＝上面的常量分支 ＋ 表项（上表 ▲）＋ VAR/脚本流 lda ($29),Y ＋ 带外，需动态裁
+         （勘误：本层首版此处写的是「没有任何常量站直接写 0x60–0x65／0xE0–0xE5」——那是单值解析漏掉多分支汇聚入边的产物，已被本批动态否证：两带 4 段倒计时的到达值 0x65 全部来自 ph$1037e[script_state_switch_8318]，见 [W2c]）
+      ② 跨槽写站 21 条（`sta $0043,Y` 一族）：写的是 **Y 槽**而不是当前 X 槽 ⇒
+         「谁在路由这个槽」与「谁改了这个槽的选择子」可以不是同一个执行上下文，归属只能按 addr−$43 反查（动态层判据）
+      ③ 值来源待动态的站点 20 条（含 ora #$80 的 park 族 6 条、lda ($29),Y 脚本流 7 条、间接写站 3 条
+
+    [W2c] 多分支汇聚站点（单值解析 vs 候选常量集不一致＝静态到达能力判据的漏判面）
+      ph$08505  sta $0043,Y          anim_tag_848d                  单值=CONST 0x78(折半不/倒计时不)  候选集={0x0,0x78} 合并判据(只放宽)=(折半★可/倒计时不)
+      ph$08ec4  sta $43,X            state18_drain_8e90             单值=CONST 0x13(折半不/倒计时不)  候选集={0x0,0x5,0x13,0x1e,0x80} 合并判据(只放宽)=(折半★可/倒计时不)
+      ph$093cd  sta $0043,Y          state4f_timer_9385             单值=CONST 0x1b(折半不/倒计时不)  候选集={0x0,0x1b} 合并判据(只放宽)=(折半★可/倒计时不)
+      ph$0963d  sta $0043,Y          state54_reset_9617             单值=CONST 0x7f(折半不/倒计时不)  候选集={0x0,0x10,0x7f} 合并判据(只放宽)=(折半★可/倒计时不)
+      ph$09653  sta $43,X            state54_reset_9617             单值=CONST 0x55(折半不/倒计时不)  候选集={0x0,0x2,0x3,0x10,0x55,0x62,0x7f} 合并判据(只放宽)=(折半★可/倒计时★可)
+      ph$09957  sta $43,X            state60_65_countdown_9933      单值=TABLE_Y $9963[0..12](折半表含/倒计时不)  候选集={}+非恒值 合并判据(只放宽)=(折半表含/倒计时待动态)
+      ph$09aad  sta $43,X            state72_table_9a9e             单值=TABLE_Y $9AE1[0..11](折半表含/倒计时不)  候选集={}+非恒值 合并判据(只放宽)=(折半表含/倒计时待动态)
+      ph$0ae63  inc $43,X            sprite_attr_dispatch_patch     单值=SELF_OP(折半继承/倒计时继承)  候选集={}+非恒值 合并判据(只放宽)=(折半待动态/倒计时待动态)
+      ph$1037e  sta $43,X            script_state_switch_8318       单值=CONST 0x6a(折半不/倒计时不)  候选集={0x65,0x6a,0x6b} 合并判据(只放宽)=(折半不/倒计时★可)
+      ph$10384  sta $43,X            script_state_switch_8318       单值=CONST 0x27(折半不/倒计时不)  候选集={0x27,0x65,0x6a,0x6b} 合并判据(只放宽)=(折半不/倒计时★可)
+      ph$1038a  sta $43,X            script_state_switch_8318       单值=CONST 0x19(折半不/倒计时不)  候选集={0x19,0x27,0x65,0x6a,0x6b} 合并判据(只放宽)=(折半不/倒计时★可)
+      ph$181aa  sta $43,X            state35_classifier_8199        单值=CONST 0x3(折半不/倒计时不)  候选集={0x0,0x3} 合并判据(只放宽)=(折半★可/倒计时不)
+      ph$181b4  sta $43,X            state35_classifier_8199        单值=CONST 0x5(折半不/倒计时不)  候选集={0x5,0x80} 合并判据(只放宽)=(折半★可/倒计时不)
+      ph$1827a  sty $43,X            window_state35_8253            单值=SELF_OP(折半继承/倒计时继承)  候选集={}+非恒值 合并判据(只放宽)=(折半待动态/倒计时待动态)
+      ph$182aa  sty $43,X            window_state3b_8286            单值=SELF_OP(折半继承/倒计时继承)  候选集={}+非恒值 合并判据(只放宽)=(折半待动态/倒计时待动态)
+      ph$182f1  sty $43,X            state4f5x_classifier_82cb      单值=SELF_OP(折半继承/倒计时继承)  候选集={}+非恒值 合并判据(只放宽)=(折半待动态/倒计时待动态)
+      ph$184af  sty $43,X            slot_selector_a_845c           单值=SELF_OP(折半继承/倒计时继承)  候选集={}+非恒值 合并判据(只放宽)=(折半待动态/倒计时待动态)
+      ph$19100  sta $43              cmd_arena_init_90d1            单值=CONST 0x56(折半不/倒计时不)  候选集={0x0,0x1,0x56,0xc9,0xd5} 合并判据(只放宽)=(折半★可/倒计时不)
+      ph$1d1a1  sta $43,X            enemy_spawn_sweep_d140         单值=CONST 0x25(折半不/倒计时不)  候选集={0x8,0x25,0x80} 合并判据(只放宽)=(折半★可/倒计时不)
+      单值解析与自身候选集不一致的 CONST 站点=30 条；判据结论发生改变的站点=19 条
+
+    [W2b] $43,x 写站全表（★l7=0 ／ ▲l7∈[96,101]）
+      ph$081d7  sta $43,X            slot_decay_tail_81ca               折半=待动态    倒计时=待动态    idx=X      OTHER
+      ph$08505  sta $0043,Y          anim_tag_848d                      折半=不      倒计时=不      idx=Y 跨槽 CONST 0x78
+      ph$08589  sta $43,X            slot_offset_level_8542         ★   折半=★可     倒计时=不      idx=X      CONST 0x0
+      ph$085ef  sta $43,X            anim_opp_gate_85c2                 折半=不      倒计时=不      idx=X      CONST 0x40
+      ph$085f6  sta $43,X            anim_opp_gate_85c2                 折半=不      倒计时=不      idx=X      CONST 0x10
+      ph$0864c  sta $0043,Y          anim_opp_mark_861f                 折半=不      倒计时=不      idx=Y 跨槽 CONST 0x7f
+      ph$08665  sta $43,X            anim_opp_mark_861f             ★   折半=★可     倒计时=不      idx=X      CONST 0x0
+      ph$0868d  sta $43,X            anim6_timer_866b               ★   折半=★可     倒计时=不      idx=X      CONST 0x0
+      ph$08699  sta $43,X            anim5_latch_8693                   折半=待动态    倒计时=待动态    idx=X      OTHER
+      ph$086d1  sta $43,X            anim7_timer_86b2               ★   折半=★可     倒计时=不      idx=X      CONST 0x0
+      ph$086f4  sta $43,X            anim8_timer_86d7               ★   折半=★可     倒计时=不      idx=X      CONST 0x0
+      ph$08717  sta $43,X            anim7_relay18_86fa                 折半=不      倒计时=不      idx=X      CONST 0x18
+      ph$0873a  sta $43,X            anim8_relay18_871d                 折半=不      倒计时=不      idx=X      CONST 0x18
+      ph$08765  sta $43,X            anim9_hold_8740                ★   折半=★可     倒计时=不      idx=X      CONST 0x0
+      ph$087a2  sta $43,X            state26_gate_876b                  折半=不      倒计时=不      idx=X      CONST 0x28
+      ph$087a7  sta $43,X            state26_gate_876b                  折半=不      倒计时=不      idx=X      CONST 0x26
+      ph$087b3  sta $43,X            state26_gate_876b                  折半=不      倒计时=不      idx=X      CONST 0x12
+      ph$08a5a  sta $43,X            slot_reset_motion_8a51         ★   折半=★可     倒计时=不      idx=X      CONST 0x0
+      ph$08be5  sta $43,X            slot_state49_8bdf                  折半=待动态    倒计时=待动态    idx=X      OTHER
+      ph$08d43  sta $43,X            init18_snd_timer_8d24          ★   折半=★可     倒计时=不      idx=X      CONST 0x0
+      ph$08d99  sta $43,X            state15_init_8d91                  折半=待动态    倒计时=待动态    idx=X      OTHER
+      ph$08e08  sta $43,X            state19_stream_8dee                折半=不      倒计时=不      idx=X      CONST 0x13
+      ph$08ec4  sta $43,X            state18_drain_8e90                 折半=不      倒计时=不      idx=X      CONST 0x13
+      ph$08fa4  sta $0043,Y          state1e_pairlink_8f72              折半=不      倒计时=不      idx=Y 跨槽 CONST 0x70
+      ph$08fe3  sta $0043,Y          state41_arm24_8fd6                 折半=不      倒计时=不      idx=Y 跨槽 CONST 0x24
+      ph$08fe8  sta $43,X            state41_arm24_8fd6                 折半=不      倒计时=不      idx=X      CONST 0x41
+      ph$09001  sta $43,X            state10_watch24_8feb               折半=不      倒计时=不      idx=X      CONST 0x10
+      ph$09017  sta $43,X            pairrespawn_9004                   折半=不      倒计时=不      idx=X      CONST 0x5c
+      ph$0905f  sta $0043,Y          pairrespawn_9004                   折半=待动态    倒计时=待动态    idx=Y 跨槽 VAR
+      ph$0909b  sta $43,X            pairrespawn_9004               ★   折半=★可     倒计时=不      idx=X      CONST 0x0
+      ph$092f4  sta $0043,Y          partner_reset_92c4                 折半=不      倒计时=不      idx=Y 跨槽 CONST 0x68
+      ph$0934c  sta $0043,Y          state28_partnerlock_9321           折半=不      倒计时=不      idx=Y 跨槽 CONST 0x7f
+      ph$09379  sta $43,X            state28_partnerlock_9321           折半=不      倒计时=不      idx=X      CONST 0x57
+      ph$093c9  sta $43,X            state4f_timer_9385             ★   折半=★可     倒计时=不      idx=X      CONST 0x0
+      ph$093cd  sta $0043,Y          state4f_timer_9385                 折半=不      倒计时=不      idx=Y 跨槽 CONST 0x1b
+      ph$09419  sta $43,X            state4f_timer_9385                 折半=不      倒计时=不      idx=X      CONST 0x57
+      ph$09480  sta $0043,Y          state50_handoff_9423               折半=不      倒计时=不      idx=Y 跨槽 CONST 0x1e
+      ph$094e3  sta $0043,Y          state51_handoff_94a7               折半=不      倒计时=不      idx=Y 跨槽 CONST 0x1f
+      ph$09577  sta $0043,Y          state52_release_9518               折半=不      倒计时=不      idx=Y 跨槽 CONST 0x1b
+      ph$09599  sta $43,X            state52_release_9518           ★   折半=★可     倒计时=不      idx=X      CONST 0x0
+      ph$095c6  sta $0043,Y          state53_flag_setter_95a1           折半=不      倒计时=不      idx=Y 跨槽 CONST 0x7f
+      ph$095ed  sta $0043,Y          state53_flag_setter_95a1           折半=不      倒计时=不      idx=Y 跨槽 CONST 0x1e
+      ph$0963d  sta $0043,Y          state54_reset_9617                 折半=不      倒计时=不      idx=Y 跨槽 CONST 0x7f
+      ph$09653  sta $43,X            state54_reset_9617                 折半=不      倒计时=不      idx=X      CONST 0x55
+      ph$09692  sta $0043,Y          state55_release_9659               折半=不      倒计时=不      idx=Y 跨槽 CONST 0x1c
+      ph$09758  sta $43,X            screen_edge_clamp_96df             折半=不      倒计时=不      idx=X      CONST 0x7f
+      ph$097b3  sta $43,X            partner_gate_table_978a            折半=不      倒计时=不      idx=X      CONST 0x5f
+      ph$09872  sta $43,X            state5b_countdown_985d         ★   折半=★可     倒计时=不      idx=X      CONST 0x0
+      ph$0991b  sta $0043,Y          state5f_partner_98f3           ★   折半=★可     倒计时=不      idx=Y 跨槽 CONST 0x0
+      ph$09957  sta $43,X            state60_65_countdown_9933          折半=表含     倒计时=不      idx=X      TABLE_Y $9963[0..12]
+      ph$099df  sta $43,X            state67_relay_99c3                 折半=不      倒计时=不      idx=X      CONST 0x7e
+      ph$09a46  sta $43,X            state70_snd_9a31                   折半=表含     倒计时=表含     idx=X      TABLE_Y $9A71[0..11]
+      ph$09aad  sta $43,X            state72_table_9a9e                 折半=表含     倒计时=不      idx=X      TABLE_Y $9AE1[0..11]
+      ph$09b3b  sta $43,X            state75_relay_9b2f                 折半=不      倒计时=不      idx=X      CONST 0x6c
+      ph$09ba1  sta $43,X            state77_init_9b9b                  折半=待动态    倒计时=待动态    idx=X      OTHER
+      ph$09d28  sta $43,X            state7c_countdown_9d0d             折半=不      倒计时=不      idx=X      CONST 0x7e
+      ph$09fb3  sta $43,X            stream_strip_high_9fb1             折半=待动态    倒计时=待动态    idx=X      OTHER
+      ph$0a02a  sta $43,X            slot_reset_deactivate_a026         折半=待动态    倒计时=待动态    idx=X      OTHER
+      ph$0a27a  sta $0043,Y          partner_load_a22b                  折半=不      倒计时=不      idx=Y 跨槽 CONST 0x1a
+      ph$0a286  sta $0043,Y          partner_load_a22b                  折半=不      倒计时=不      idx=Y 跨槽 CONST 0x6c
+      ph$0ae63  inc $43,X            sprite_attr_dispatch_patch         折半=继承     倒计时=继承     idx=X      SELF_OP
+      ph$0aee4  sta $43,X            state_neg_or_guard_aeda            折半=待动态    倒计时=待动态    idx=X      VAR
+      ph$0af0b  sta $43,X            state_zero_window_aeeb             折半=待动态    倒计时=待动态    idx=X      VAR
+      ph$0af24  sta $43,X            state_zero_window_aeeb             折半=待动态    倒计时=待动态    idx=X      VAR
+      ph$0af35  sta $43,X            state_pos_neg_branch_af2b          折半=待动态    倒计时=待动态    idx=X      VAR
+      ph$0af5c  sta $43,X            state_pos_neg_branch_af2b          折半=待动态    倒计时=待动态    idx=X      VAR
+      ph$0af90  sta $43,X            cond_state_pick_af63               折半=待动态    倒计时=待动态    idx=X      VAR
+      ph$0afae  sta $43,X            facing_xor_state_af97              折半=待动态    倒计时=待动态    idx=X      OTHER
+      ph$0afbb  sta $43,X            state_byte_immediate_afb5          折半=待动态    倒计时=待动态    idx=X      OTHER
+      ph$0b0f8  sta $43,X            state_if_negative_b0ee             折半=待动态    倒计时=待动态    idx=X      VAR
+      ph$0bfca  sta $0043,Y          viewport_window_test_bf5b          折半=待动态    倒计时=待动态    idx=Y 跨槽 OTHER
+      ph$10194  sta $43,X            slot_script_tick_80c7              折半=不      倒计时=不      idx=X      CONST 0x23
+      ph$1019a  sta $43,X            slot_script_tick_80c7              折半=不      倒计时=不      idx=X      CONST 0x7
+      ph$10224  sta $43,X            script_cmd_8203                    折半=不      倒计时=不      idx=X      CONST 0x6c
+      ph$1029a  sta $43,X            script_state_gate_8279             折半=不      倒计时=不      idx=X      CONST 0x1a
+      ph$102a0  sta $43,X            script_state_gate_8279             折半=不      倒计时=不      idx=X      CONST 0x6c
+      ph$10364  sta $43,X            script_state_switch_8318           折半=不      倒计时=不      idx=X      CONST 0x12
+      ph$1037e  sta $43,X            script_state_switch_8318           折半=不      倒计时=不      idx=X      CONST 0x6a
+      ph$10384  sta $43,X            script_state_switch_8318           折半=不      倒计时=不      idx=X      CONST 0x27
+      ph$1038a  sta $43,X            script_state_switch_8318           折半=不      倒计时=不      idx=X      CONST 0x19
+      ph$103ac  sta $43,X            script_clear_ctr_gated_839f        折半=不      倒计时=不      idx=X      CONST 0x1b
+      ph$10406  sta $43,X            script_relocate_83b0           ★   折半=★可     倒计时=不      idx=X      CONST 0x0
+      ph$104c7  sta $43,X            cam_pair_dist_846f                 折半=不      倒计时=不      idx=X      CONST 0x26
+      ph$104f8  sta $43,X            scene_slot_init_84ca               折半=不      倒计时=不      idx=X      CONST 0x58
+      ph$1054a  sta $43,X            slot_state_fix_8544                折半=不      倒计时=不      idx=X      CONST 0x23
+      ph$1093c  sta $43,X            slot_target_arrive_88f3            折半=不      倒计时=不      idx=X      CONST 0x5
+      ph$1096d  sta $43,X            slot_target_arrive_88f3            折半=不      倒计时=不      idx=X      CONST 0x3
+      ph$10b1b  sta $43,X            obj_anim_table_scan_8aac           折半=不      倒计时=不      idx=X      CONST 0x2b
+      ph$13358  sta $0043,Y          slot_classify_b2dd                 折半=不      倒计时=不      idx=Y 跨槽 CONST 0x7f
+      ph$1807e  sta $43,X            slot_state_remap_8061              折半=待动态    倒计时=待动态    idx=X      FROM_Y
+      ph$1816d  sta $43,X            slot_pre_state1_8164               折半=不      倒计时=不      idx=X      CONST 0x1
+      ph$1817d  sta $43,X            slot_pre_state0_8176           ★   折半=★可     倒计时=不      idx=X      CONST 0x0
+      ph$1818f  sta $43,X            state4_bit5_gate_8187              折半=不      倒计时=不      idx=X      CONST 0x4
+      ph$181aa  sta $43,X            state35_classifier_8199            折半=不      倒计时=不      idx=X      CONST 0x3
+      ph$181b4  sta $43,X            state35_classifier_8199            折半=不      倒计时=不      idx=X      CONST 0x5
+      ph$181ca  sta $43,X            state_write_table_81ca             折半=待动态    倒计时=待动态    idx=X      UNKNOWN
+      ph$1827a  sty $43,X            window_state35_8253                折半=继承     倒计时=继承     idx=X      SELF_OP
+      ph$182aa  sty $43,X            window_state3b_8286                折半=继承     倒计时=继承     idx=X      SELF_OP
+      ph$182f1  sty $43,X            state4f5x_classifier_82cb          折半=继承     倒计时=继承     idx=X      SELF_OP
+      ph$1844e  sta $43,X            slot_type_check_8435               折半=不      倒计时=不      idx=X      CONST 0x6
+      ph$184af  sty $43,X            slot_selector_a_845c               折半=继承     倒计时=继承     idx=X      SELF_OP
+      ph$185e6  sta $43,X            slot_engage_85aa                   折半=不      倒计时=不      idx=X      CONST 0x4e
+      ph$18b78  sta $43              pad_hint_gate_8b56             ★   折半=★可     倒计时=不      idx=       CONST 0x0
+      ph$18d86  sta $43,X            grab_seq_8d3d                      折半=不      倒计时=不      idx=X      CONST 0x2c
+      ph$19100  sta $43              cmd_arena_init_90d1                折半=不      倒计时=不      idx=       CONST 0x56
+      ph$1928a  sta $43,X            cmd_slot_init_927a             ★   折半=★可     倒计时=不      idx=X      CONST 0x0
+      ph$1935f  sta $0043,Y          slot_stream_spawn_92f7             折半=不      倒计时=不      idx=Y 跨槽 CONST 0x7f
+      ph$195c2  sta $43              player_spawn_init_95ad         ★   折半=★可     倒计时=不      idx=       CONST 0x0
+      ph$19715  sta $43,X            grab_pair_service_9683             折半=不      倒计时=不      idx=X      CONST 0x7f
+      ph$19727  sta $43,X            grab_pair_service_9683             折半=不      倒计时=不      idx=X      CONST 0x7f
+      ph$197bd  sta $43,X            grab_attempt_9770                  折半=不      倒计时=不      idx=X      CONST 0x7f
+      ph$197e7  sta $43,X            grab_attempt_9770                  折半=不      倒计时=不      idx=X      CONST 0x7f
+      ph$1bb92  sta $43,X            pace_sched_tail_bb4f               折半=不      倒计时=不      idx=X      CONST 0x71
+      ph$1bbfe  sta $43,X            scene_mode5_service_bbf2           折半=不      倒计时=不      idx=X      CONST 0x73
+      ph$1bc89  sta $43,X            scene_gate_bc14                    折半=不      倒计时=不      idx=X      CONST 0x72
+      ph$1bddc  sta $43,X            scene_mode9_service_bd9a           折半=不      倒计时=不      idx=X      CONST 0x69
+      ph$1d1a1  sta $43,X            enemy_spawn_sweep_d140             折半=不      倒计时=不      idx=X      CONST 0x25
+    [W2c] 形态命中但**未落在已证 spans／未对齐**的 16 条（字节巧合或归属缺口，不参与到达能力）：
+      ph$04d94 log$8D94  ASL zp  归属=无 对齐=false
+      ph$0d972 log$9972  STA (zp,X)  归属=无 对齐=false
+      ph$15239 log$9239  ASL zp  归属=无 对齐=false
+      ph$1558d log$958D  ASL zp  归属=无 对齐=false
+      ph$155b3 log$95B3  ASL zp  归属=无 对齐=false
+      ph$15be5 log$9BE5  ASL zp  归属=无 对齐=false
+      ph$15bf1 log$9BF1  ASL zp  归属=无 对齐=false
+      ph$15bfd log$9BFD  ASL zp  归属=无 对齐=false
+      ph$15da3 log$9DA3  ASL zp  归属=无 对齐=false
+      ph$15daf log$9DAF  ASL zp  归属=无 对齐=false
+      ph$15dd3 log$9DD3  ASL zp  归属=无 对齐=false
+      ph$15e05 log$9E05  ASL zp  归属=无 对齐=false
+      ph$16ea3 log$AEA3  ASL zp  归属=无 对齐=false
+      ph$354aa log$94AA  STA zp  归属=无 对齐=false
+      ph$3ba39 log$BA39  STA (zp,X)  归属=无 对齐=false
+      ph$3f3db log$B3DB  STA (zp,X)  归属=无 对齐=false
+
+## [W3] $55,x 倒计时 写站：已证对齐 71 条，其中落在两条折半/倒计时例程内 2 条
+      ph$09942  sta $55,X           state60_65_countdown_9933  来源=CONST 0x20
+      ph$09948  dec $55,X           state60_65_countdown_9933  来源=SELF_OP
+      装载站（CONST）共 39 条，本批关心倒计时族：
+        ph$09639  sta $55,X         state54_reset_9617             装载值=0x10
+        ph$0986a  sta $55,X         state5b_countdown_985d         装载值=0x5
+        ph$09942  sta $55,X         state60_65_countdown_9933      装载值=0x20
+        ph$09d1a  sta $55,X         state7c_countdown_9d0d         装载值=0x4
+        ph$0a02e  sta $55,X         slot_reset_deactivate_a026     装载值=0x0
+
+## [W3] $c7,x 写站：已证对齐 73 条，其中落在两条折半/倒计时例程内 2 条
+      ph$081e9  sta $c7,X           slot_decay_tail_81ca  来源=CONST 0x2
+      ph$09946  sta $c7,X           state60_65_countdown_9933  来源=CONST 0x0
+
+## [W3] $4a,x 写站：已证对齐 87 条，其中落在两条折半/倒计时例程内 2 条
+      ph$081dd  sta $4a,X           slot_decay_tail_81ca  来源=OTHER
+      ph$0993e  sta $4a,X           state60_65_countdown_9933  来源=OTHER
+
+## [W3] $bf,x（改写腿的 Y 来源） 写站：已证对齐 13 条，其中落在两条折半/倒计时例程内 0 条
+      （站外装载）ph$08b3e  sta $bf,X           slot_anim_watch_8b31
+      （站外装载）ph$09804  sta $bf,X           state59_relay_97fb
+      （站外装载）ph$1332c  sta $00bf,Y         slot_classify_b2dd
+      （站外装载）ph$13340  sta $00bf,Y         slot_classify_b2dd
+      （站外装载）ph$13347  sta $00bf,Y         slot_classify_b2dd
+      （站外装载）ph$18d82  sta $bf,X           grab_seq_8d3d
+      （站外装载）ph$19296  sta $bf,X           cmd_slot_init_927a
+      （站外装载）ph$19345  sta $00bf,Y         slot_stream_spawn_92f7
+      （站外装载）ph$195c0  sta $bf             player_spawn_init_95ad
+      （站外装载）ph$1bb8e  sta $bf,X           pace_sched_tail_bb4f
+      （站外装载）ph$1bbfa  sta $bf,X           scene_mode5_service_bbf2
+      （站外装载）ph$1bc85  sta $bf,X           scene_gate_bc14
+      （站外装载）ph$1bdd8  sta $bf,X           scene_mode9_service_bd9a
+
+## [W4] 改写腿表 $9963,Y（Y = $bf,x − $12；ph$09952 lda $9963,Y / beq $9959 / sta $43,X）
+    极大长度定界：表起点 ph$09963 在例程 span 内，span 末＝ph$09970，下一条已证例程起点＝ph$09970 ⇒ 硬上界＝13 字节（Y∈[0,12] ⇒ $bf,x∈[0x12,0x1e]）
+    非零项（＝能把路由带出 96–101 的去向）：Y2($bf=0x14)=0x6f→idx111[state75_relay_9b2f,尾=none]  Y4($bf=0x16)=0x66→idx102[state66_relay_9970,尾=none]
+    零项（Y=0,1,3,5,6,7,8,9,10,11,12）⇒ beq $9959 跳过 sta ⇒ **选择子原样留着**（自留在 96–101）
+    值域：表长 13，最小 0x00 最大 0x6f；含折半 idx(l7=0) 的项＝0 条；含倒计时 idx 的项＝0 条
+    动态必须给 $bf,x 值域：越出上界＝读到下一条例程的指令字节（静态清单给不了这个保护）
+
+## [W5] 与 P5b27 已发表结论核对（引用不重做）
+    P5b27 §④：$43,X 置负（bit7 0→1）只有三站 ph$81d7[slot_decay_tail_81ca]／ph$8d99[state15_init_8d91]／
+                ph$a02a[slot_reset_deactivate_a026]；解除（1→0）是三十来个站。
+      ph$081d7  sta $43,X         slot_decay_tail_81ca         值来源=OTHER  ⇒ bit7 置位但 l7 不变（ora #$80）＝**park**，不改路由
+      ph$08d99  sta $43,X         state15_init_8d91            值来源=OTHER  ⇒ bit7 置位但 l7 不变（ora #$80）＝**park**，不改路由
+      ph$0a02a  sta $43,X         slot_reset_deactivate_a026   值来源=OTHER  ⇒ bit7 置位但 l7 不变（ora #$80）＝**park**，不改路由
+    本层 [W2] 的形态普查给出同一三站且没有第四个 ora #$80 形态的 $43,x 写站（SELF_OP 族计数=5 条，逐条见 [W2b]）
+    注（口径差）：bit7 对 bank2 路由**无影响**（跳板 & $7f 定标），所以 P5b27 的「置负」三站解释的是
+    bank6 族 C 那条**另一张跳表**的门（那边 bmi 真分流），不是本批折半 idx 的到达条件——两件事不要混引。

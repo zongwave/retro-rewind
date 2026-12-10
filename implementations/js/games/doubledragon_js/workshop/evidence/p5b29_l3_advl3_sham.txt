@@ -1,0 +1,13 @@
+# P5b29 L3 [advl3_sham]  base=d_advl3_p1.jsonl  iv=i_advl3_sham.jsonl
+# P5b29 干预对照[diff] base=/tmp/p5b29/d_advl3_p1.jsonl(18865 行)  iv=/tmp/p5b29/i_advl3_sham.jsonl(18866 行，剥除 IV 行 1)
+  IV 明细=f19002 addr$47 s4 127→127
+  逐位比较：A=18865 行 B=18865 行  首个差异位次=无差异
+  多重集差额：仅 base=0 条  仅 iv=0 条
+  帧末分叉帧数=0/2000  前 6 帧=[]
+
+# P5b29 干预对照[forks] base=/tmp/p5b29/d_advl3_p1.jsonl(18865 行)  iv=/tmp/p5b29/i_advl3_sham.jsonl(18866 行，剥除 IV 行 1)
+  IV 明细=f19002 addr$47 s4 127→127
+  逐位比较：A=18865 行 B=18865 行  首个差异位次=无差异
+  多重集差额：仅 base=0 条  仅 iv=0 条
+  帧末分叉帧数=0/2000
+

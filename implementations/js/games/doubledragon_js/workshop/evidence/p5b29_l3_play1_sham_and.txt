@@ -1,0 +1,13 @@
+# P5b29 L3 [play1_sham_and]  base=d_play1_p1.jsonl  iv=i_play1_sham_and.jsonl
+# P5b29 干预对照[diff] base=/tmp/p5b29/d_play1_p1.jsonl(15752 行)  iv=/tmp/p5b29/i_play1_sham_and.jsonl(15753 行，剥除 IV 行 1)
+  IV 明细=f3231 addr$45 s2 2→2
+  逐位比较：A=15752 行 B=15752 行  首个差异位次=无差异
+  多重集差额：仅 base=0 条  仅 iv=0 条
+  帧末分叉帧数=0/2773  前 6 帧=[]
+
+# P5b29 干预对照[forks] base=/tmp/p5b29/d_play1_p1.jsonl(15752 行)  iv=/tmp/p5b29/i_play1_sham_and.jsonl(15753 行，剥除 IV 行 1)
+  IV 明细=f3231 addr$45 s2 2→2
+  逐位比较：A=15752 行 B=15752 行  首个差异位次=无差异
+  多重集差额：仅 base=0 条  仅 iv=0 条
+  帧末分叉帧数=0/2773
+
