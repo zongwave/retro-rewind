@@ -104,7 +104,7 @@ hook(0x0ad40,(c,orig)=>{ if(inWin(frame)) logs.push({s:seq++,t:"A",f:frame,lap,o
 /* ── 内环六道（＋档尾截断）────────────────────────────────────────────────── */
 hook(0x0ad46,(c,orig)=>{ if(inWin(frame)) logs.push({s:seq++,t:"B4",f:frame,lap,o:m[0x19],a:m[0x1a],z:c.z}); orig(c); });
 hook(0x0ad52,(c,orig)=>{ const o=m[0x19],a=m[0x1a]; if(inWin(frame)) logs.push({s:seq++,t:"B5",f:frame,lap,o,a,z:c.z,k1:CAT(o),k2:CAT(a)}); orig(c); });
-hook(0x0ad5b,(c,orig)=>{ const a=m[0x1a]; if(inWin(frame)) logs.push({s:seq++,t:"B6",f:frame,lap,o:m[0x19],a,b:m[0x1b],c:c.c,p:pred(a)}); orig(c); });
+hook(0x0ad5b,(c,orig)=>{ const a=m[0x1a],b=m[0x1b]; if(inWin(frame)) logs.push({s:seq++,t:"B6",f:frame,lap,o:m[0x19],a,b,c:c.c,p:pred(a),pf:pred(b)}); orig(c); });
 hook(0x0ad60,(c,orig)=>{ const o=m[0x19],a=m[0x1a];
   if(inWin(frame)) logs.push({s:seq++,t:"B7",f:frame,lap,o,a,c:c.c,y1:YC(o),y2:YC(a),d29:m[0x29],d2a:m[0x2a]}); orig(c); });
 hook(0x0ad69,(c,orig)=>{ const a=m[0x1a]; if(inWin(frame)) logs.push({s:seq++,t:"B8",f:frame,lap,o:m[0x19],a,c:c.c,b:m[0x1b],c1:m[0x1c],bf:m[0xbf+a],c7:m[0xc7+a],p2b:m[0x2b],p2c:m[0x2c]}); orig(c); });

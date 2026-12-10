@@ -1,0 +1,22 @@
+# P5c3 校验和（dd2-state-predicate-grid/v1 通道）
+
+golden 入库：
+  tapes/dd2_state_predicate_grid_v1.jsonl  1031 行 = 1 head + 6 factor + 1024 s（每行 64 点 = 65,536 抽样点）
+  tapes/dd2_state_predicate_live_v1.jsonl   315 行 = 1 head + 310 去重六元组 + 4 分盘汇总（原始 B6 调用 101,334 条）
+重跑 node tools/state_predicate_grid.js --live <四盘 pairloop --json 产物> 必须逐字节复现
+（闸门自报的 sha256 即下表前两行；本批实测重跑两次、且换 --out 目录后仍逐字节一致）。
+
+`tapes/dd2_state_predicate_grid_v1.jsonl`  sha256=2f18657334531b3434fcb8f23e83f5d5a56c42c5708b6098ad789d4da2623edc  1165523 B
+`tapes/dd2_state_predicate_live_v1.jsonl`  sha256=ac01c2e326fdc377c0b0430e792954b8194b960640f08d1a3fad89c05d7b5efa  13810 B
+`tools/state_predicate_grid.js`  sha256=a44d45657d32c287d4083c5fbc278acd4a4d66372f1efe5820fc68a7c6e5183b  26160 B
+`tools/pairloop.js`  sha256=c72a6871087e6a84a19ab4f6ee005c405df60f7b18fce980603054b5cb194d46  15930 B
+`evidence/p5c3_state_predicate_grid.md`  sha256=da379cdaa9ee6567be6feb44c54c786c26d7fc21d712578a625a22564eedee72  15078 B
+`evidence/p5c3_state_predicate_grid.txt`  sha256=9e96bf37ba2e9ccde7ffa74325f0db01e6675008fe808ed22e62126c803165ce  3274 B
+
+实战带输入（不入库，四盘 pairloop --json 产物；B6 条数见括号）：
+  pl_tape_play1.jsonl  sha256=b04955cfdc5b61bbe6f3db6e0340db013f1bca073968b37ef24422c1e2ee41b6  4769181 B  （B6 7837 条）
+  pl_tape_advL4.jsonl  sha256=032e054fe6ae3d5e817860b4585d7dbfdf5f889e816c2c04629dc450756d531d  15261599 B  （B6 25726 条）
+  pl_tape_play1_12k.jsonl  sha256=1cb120d76d6ea7e09a79ede8bc9d941c005c7796fa949f990ff07e679677f442  14664496 B  （B6 24112 条）
+  pl_tape_2p.jsonl  sha256=cf54185a2e31c3d418bccc7315c09a6cecd9557fbc783a171ab88adec8af74f9  24842827 B  （B6 43659 条）
+  合计 B6 调用 101334 条
+参照 ROM 图（tools/rom_image.js 重建自 dd2.romdata.gen.js + dd2.codeconst.gen.js）md5 = b83eaf48d6047101ad604c830ba44e3a

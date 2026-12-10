@@ -31,6 +31,14 @@
 //! threshold is machine-level filter semantics, so the law gets no `R-*` name
 //! and never reaches `Game::tick()` (see the P5b37 ruling quoted in [`ring16`]).
 //!
+//! A fourth channel covers a *state* predicate and stays machine-level too:
+//! `dd2-state-predicate-grid/v1` ([`state_pred_grid`]) executes `$B394` — the
+//! six-field gate that, per P5b37's funnel reading, rejects far more candidate
+//! object pairs than the distance gate does — and [`state_pred`] re-diffs it.
+//! Its domain is 2^48, so the channel proves per-field totality times a sampled
+//! conjunction rather than an enumeration, and none of the six bytes has any
+//! evidenced meaning yet, so this law gets no `R-*` name either.
+//!
 //! Landed rules: **R-PAD-1** (input edge latch, [`PadLatch`]) and **R-MOVE-1**
 //! (motion kernel displacement, [`motion`]; its constants — table, coefficients,
 //! quadrant arms and the 24-bit write-back arithmetic — are machine-checked over
@@ -46,6 +54,8 @@ pub mod kernel_grid;
 pub mod motion;
 pub mod predicate_grid;
 pub mod ring16;
+pub mod state_pred;
+pub mod state_pred_grid;
 pub mod trace;
 
 pub use domain::{EntityTable, Pad, PadLatch, SceneMode, Slot, SlotState, WorldPos};
@@ -56,3 +66,4 @@ pub use predicate_grid::{Exit, LiveGrid, LiveRecord, PredicateGrid};
 pub use ring16::{
     abs_ring_delta16, beyond_threshold, ring_delta16, u16_from_le, RingPredicate, THRESHOLD,
 };
+pub use state_pred::{Decider, Decision, SlotFields, FIELD_ADDRS};

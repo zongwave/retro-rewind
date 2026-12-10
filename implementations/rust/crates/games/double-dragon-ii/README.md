@@ -13,7 +13,7 @@
   其余留 `TODO(evidence)`。
 - 运行时零 ROM；本 crate 不接触任何 ROM 字节。
 
-## 现状（2026-12-10，P5b2/P5b7/P5c1/P5c2 后）
+## 现状（2026-12-10，P5b2/P5b7/P5c1/P5c2/P5c3 后）
 - ✅ 领域词汇表：Pad/SceneMode/SlotState/WorldPos/Slot/EntityTable（出处见 domain.rs 注）
 - ✅ golden 生产端：`workshop/tools/domain_trace.js`（`--contract v1|v2|v3`）+
   `tapes/trace_play1{,_v2,_v3}.jsonl`（同一 6000 帧实战带；v3 为超集，含 24 位坐标第 3
@@ -52,6 +52,23 @@
   **P5b37 明令：纵深阈 4 是机器级筛选语义，不得改写成游戏规则** ⇒ 这块永远是「机器怎么算」，
   不是「游戏是什么」；何时调用 `$B35A`、谁装载 `$0092/$009B` 属 dd2-trace 与 P5b36/P5b37 漏斗取证，
   两条通道互不背书
+- ✅ 第三条机器级网格通道 **dd2-state-predicate-grid/v1**（P5c3）：`workshop/tools/state_predicate_grid.js`
+  → `tapes/dd2_state_predicate_grid_v1.jsonl` ＋ `tapes/dd2_state_predicate_live_v1.jsonl`。参照机执行
+  六字段状态谓词 `$B394`（P5b37 漏斗里的 B6 **主筛**）。定义域是 2^48 ⇒ **分层证法**：逐字段全 256
+  扫描（全量，六张机器表）× 8 组「其余五字段=机器认证通过值」上下文 ＋ 65,536 个随机 48 位点的
+  **抽样**合取律 ＋ 短路次序由**落网分支**（进入共用 `SEC/CLC` 尾巴前最后执行的那条指令）给出并与
+  反汇编分支站表双向对拍 ⇒ 11/11 闸门；重跑逐字节一致。主证不是执行步数：段3 两条出口指令条数差 2
+  ⇒ `$B3BB` 之后所有落网深度 +2，步数是上下文相关的（首版因此红了两道闸门，见证据 §7①②）。
+  实战带四盘 101,334 条真调用逐条与六张表相同（去重后 310 个六元组）
+- ✅ **机器级状态谓词（非领域规则，不命名 `R-*`）**：`state_pred::{SlotFields, Decision, Decider}`
+  ＝ `$B394` 的六段短路（`field_rejects` 单字段谓词／`first_reject` 合取律／`decision` 落网站点）；
+  `tests/state_predicate_grid.rs` 8 测——6×256 因子表＝模型；六个**拒绝字面量从 golden 反读**
+  （f5 恰 {$1E}、f4 恰 {$7F,$FF}、f3 恰 `A&$C0==$C0`、f2 恰 bit7 清零 ∪ {$A7,$A8,$AA,$EA,$EB,$EC}）
+  而不采信本 crate 的常量；65,536 抽样点上合取律与短路次序（首个拒绝字段＝落网站点归属字段）双向相同；
+  站点分层与 golden head 的站点表↔crate `Decider::field()` 互校；步数通道与 head 静态模型自洽且
+  长路由 +2 有 >1,000 证人；**极性断言**（机器 C=0 是放行，`idiom/entities.js` 头注写反，勘误只登记
+  不改文件）；实战带 310/101,334/88,841 三重对账。**六个字节的语义一律未取证**（P5b38 实体身份取证
+  仍未做）⇒ 这块永远是「机器怎么筛」，不是「游戏是什么」
 - ⬜ R-MOVE-2 参数生命周期与派发：参数**来源**已闭合（P5b8：19 站写入全部落已证 handler，UNPROVEN=0；
   P5b9：d **既不是路由条件也不是调用条件**——1620 次内核调用里 709 次入口 d 本身就是 0；另有 735 次
   路由时刻 d=0，其中仅 54 次在 handler 尾部被装载成 d>0，其余 681 次带 0 进内核空跑）；派发侧有**候选模型**
