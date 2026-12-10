@@ -1,0 +1,30 @@
+# P5b33 装载站触发条件 动态层  tape=tape_play_l12 frames=13200 win=0-13200  挂钩缺失=0
+# 挂钩性质（shell＝idiom 整例程外壳，带 busy 重入位）：{"ph$0adc6":{"want":"ldx","bytes":"a6 19","shell":1},"ph$0adee":{"want":"sta","bytes":"85 0e","shell":0},"ph$0ae0b":{"want":"sta","bytes":"85 0e","shell":0},"ph$0ae21":{"want":"ldx","bytes":"a6 12","shell":1},"ph$0ad73":{"want":"jsr","bytes":"20 10","shell":0},"ph$0ad76":{"want":"bcs","bytes":"b0 0a","shell":0},"ph$0ad78":{"want":"jsr","bytes":"20 c6","shell":0},"ph$0b212":{"want":"sta","bytes":"85 05","shell":0},"ph$0b266":{"want":"sta","bytes":"85 05","shell":0},"ph$0b2c8":{"want":"sta","bytes":"85 05","shell":0},"ph$0b32a":{"want":"sta","bytes":"85 05","shell":0}}
+
+## [Q1] 触发链各环节计数（装载稀少在哪一层）
+  [GT] obj_state_gate_b210 被调（＝扫描环走到最后一道门）=1037
+  [GB] 门后 bcs 判定：carry=0（继续走到装载入口）=82 ｜ carry=1（跳过装载）=955
+  [CL] jsr $adc6 真执行（全 PRG 唯一静态入口站）=82
+  [E2] 装载臂外壳被进入=82 ｜ [AR] 臂写 $0e=86 ｜ [EM] 装载站入口=86
+  ⇒ 比值 [E2]/[CL]＝1.00（远大于 1 ⇒ E2 不是装载臂调用次数，见 [Q4]）
+
+## [Q2] 装载入口那一刻的 $05（臂资格）
+  [CL] 处 $05 位分布＝{"bit1=1 bit2=0":44,"bit1=0 bit2=1":32,"bit1=1 bit2=1":5,"bit1=0 bit2=0":1}
+  ⇒ bit1=bit2=0 的 [CL] 次＝1（走进装载臂但两臂都不跑＝一次装载也不发生）
+  [CL] 前最近一次 $05 写站（同帧）＝{"ph$0b2c8 置 bit1（＝arm1 资格）":44,"ph$0b32a 置 bit2（＝arm2 资格）":37,"ph$0b266 置 bit0":1}
+  [W5] 四个写站各自执行次数＝{"ph$0b212 清零 obj_state_gate_b210":"pre0x0→0x0","ph$0b212 清零 obj_state_gate_b210|n":1037,"ph$0b2c8 置 bit1（＝arm1 资格）":"pre0x0→0x2","ph$0b2c8 置 bit1（＝arm1 资格）|n":49,"ph$0b32a 置 bit2（＝arm2 资格）":"pre0x0→0x4","ph$0b32a 置 bit2（＝arm2 资格）|n":37,"ph$0b266 置 bit0":"pre0x0→0x1","ph$0b266 置 bit0|n":1}
+  [W5] 计数＝{"ph$0b212 清零 obj_state_gate_b210":1037,"ph$0b2c8 置 bit1（＝arm1 资格）":49,"ph$0b32a 置 bit2（＝arm2 资格）":37,"ph$0b266 置 bit0":1}
+
+## [Q3] 槽对定义域（静态预测 $19∈[0,4)／$1a∈($19,8)）
+  [CL] 的 $19 分布＝{"0":78,"2":2,"3":2} ｜ $1a 分布＝{"2":37,"3":39,"5":5,"6":1}
+  [CL] 槽对（$19→$1a）值域＝{"0→2":37,"0→3":39,"0→5":2,"3→5":2,"2→5":1,"2→6":1}
+
+## [Q4] 量具语义：[E2] 到底是哪一种进入（ΔSP＝外壳内 orig(c) 前后 SP 差）
+  {"ΔSP=-2 入口栈顶 c0=ph$0ad78":81,"ΔSP=0 入口栈顶 c0=ph$0ad78":1}
+  [AR] 臂写 $0e 时的栈顶返回站（真调用应为 ph$0ad78＝扫描环）＝{"arm1 c0=ph$0ad78":49,"arm2 c0=ph$0ad78":37}
+  [E2] 外壳执行前后 $0E 是否变化＝{"e0 被外壳改写":81,"e0 未变（外壳体没跑或被 busy 拒）":1}
+  样例（前 3 条 E2 的入口栈链）＝
+    f2684 ΔSP=-2 ch0=["$ad7a@ph$0ad78/object_scan_driver","$fc7f@ph$1fc7d/far_wrap_bank2_8003","$bf06@ph$0bf04/mode3_sched_bf00"]
+    f2738 ΔSP=-2 ch0=["$ad7a@ph$0ad78/object_scan_driver","$fc7f@ph$1fc7d/far_wrap_bank2_8003","$bf06@ph$0bf04/mode3_sched_bf00"]
+    f2806 ΔSP=-2 ch0=["$ad7a@ph$0ad78/object_scan_driver","$fc7f@ph$1fc7d/far_wrap_bank2_8003","$bf06@ph$0bf04/mode3_sched_bf00"]
+rc=0 secs=112 tape=tape_play_l12 frames=13200

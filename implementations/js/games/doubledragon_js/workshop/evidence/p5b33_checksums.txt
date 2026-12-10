@@ -1,0 +1,8 @@
+# P5b33 jsonl 不入库，只记 sha256（旧 23 盘的 sha 见 evidence/p5b32_checksums.txt）
+7623f9cca65d05d5d7b6271002e69a5dae660b093feae16116271f085374983f  /tmp/p5b33/ls_advl4.jsonl
+7b7302ba0633e163c10be61e783be413f8024046bf1326250b025c77732b47a1  /tmp/p5b33/ls_p12.jsonl
+cf846345c8f44d780762efc3697ed9e34dbaa365dfaf27ec7923efc8afa01d61  /tmp/p5b33/ls_2p.jsonl
+# 字节数
+354425 /tmp/p5b33/ls_2p.jsonl
+169727 /tmp/p5b33/ls_advl4.jsonl
+563784 /tmp/p5b33/ls_p12.jsonl

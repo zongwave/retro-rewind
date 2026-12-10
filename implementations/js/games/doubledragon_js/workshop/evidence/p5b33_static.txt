@@ -1,0 +1,216 @@
+# P5b33 装载站触发条件——静态层（装载臂 ph$0adc6 的臂选择／入口边界／上游扫描环／参数写站）
+# 口径：phys 址＝ph$xxxxx；逻辑址＝$xxxx；bank＝phys>>13（8KB 槽）；已证例程归属取交付层 idiom spans。
+
+## [E1] 装载臂本体逐指令（ph$0adc6–ph$0ae20 dual_slot_emit_stage，span 闭区间 [ph$0adc6,ph$0ae21）
+    ph$0adc6  a6 19      ldx $19   ⟨入口：X←$19⟩
+    ph$0adc8  b5 43      lda $43,X
+    ph$0adca  85 23      sta $23   ← 缓存 $43[$19 槽]
+    ph$0adcc  bd 63 00   lda $0063,X
+    ph$0adcf  85 24      sta $24   ← 缓存该槽 $0063/$030F
+    ph$0add1  bd 0f 03   lda $030f,X
+    ph$0add4  85 25      sta $25   ← 缓存该槽 $0063/$030F
+    ph$0add6  a6 1a      ldx $1a
+    ph$0add8  b5 43      lda $43,X
+    ph$0adda  85 26      sta $26   ← 缓存 $1a 槽三连
+    ph$0addc  bd 63 00   lda $0063,X
+    ph$0addf  85 27      sta $27   ← 缓存 $1a 槽三连
+    ph$0ade1  bd 0f 03   lda $030f,X
+    ph$0ade4  85 28      sta $28   ← 缓存 $1a 槽三连
+    ph$0ade6  a5 05      lda $5   ⟨臂选择：读 $05⟩
+    ph$0ade8  29 02      and #$2
+    ph$0adea  f0 17      beq ph$ae03
+    ph$0adec  a5 26      lda $26
+    ph$0adee  85 0e      sta $e   ⟨arm1 装载：sta $0e⟩
+    ph$0adf0  a5 27      lda $27
+    ph$0adf2  85 0f      sta $f   ← $0f/$10＝随记录带走的两个参数
+    ph$0adf4  a5 28      lda $28
+    ph$0adf6  85 10      sta $10   ← （$030F,x＝角度，与运动层衔接）
+    ph$0adf8  a5 19      lda $19
+    ph$0adfa  85 11      sta $11   ← 配对槽号／属主槽号
+    ph$0adfc  a5 1a      lda $1a
+    ph$0adfe  85 12      sta $12   ← 配对槽号／属主槽号
+    ph$0ae00  20 21 ae   jsr $ae21   ⟨arm1 → jsr 装载站 ph$0ae21⟩
+    ph$0ae03  a5 05      lda $5
+    ph$0ae05  29 04      and #$4
+    ph$0ae07  f0 17      beq ph$ae20
+    ph$0ae09  a5 23      lda $23
+    ph$0ae0b  85 0e      sta $e   ⟨arm2 装载：sta $0e⟩
+    ph$0ae0d  a5 24      lda $24
+    ph$0ae0f  85 0f      sta $f   ← $0f/$10＝随记录带走的两个参数
+    ph$0ae11  a5 25      lda $25
+    ph$0ae13  85 10      sta $10   ← （$030F,x＝角度，与运动层衔接）
+    ph$0ae15  a5 1a      lda $1a
+    ph$0ae17  85 11      sta $11   ← 配对槽号／属主槽号
+    ph$0ae19  a5 19      lda $19
+    ph$0ae1b  85 12      sta $12   ← 配对槽号／属主槽号
+    ph$0ae1d  20 21 ae   jsr $ae21   ⟨arm2 → jsr 装载站 ph$0ae21⟩
+    ph$0ae20  60         rts $12a6
+    结构断言（臂选择与两臂交叉；逐条打印实读字节）：
+      ✓ 入口 ldx $19  ph$0adc6 期望[a6 19] 实读[a6 19]
+      ✓ 入口 lda $43,X（zp,X 形态）  ph$0adc8 期望[b5 43] 实读[b5 43]
+      ✓ arm1 门 lda $05  ph$0ade6 期望[a5 05] 实读[a5 05]
+      ✓ arm1 门 and #$02  ph$0ade8 期望[29 02] 实读[29 02]
+      ✓ arm1 门 beq 跳过  ph$0adea 期望[f0 17] 实读[f0 17]
+      ✓ arm1 取 $26（＝$1a 槽的 $43 快照）  ph$0adec 期望[a5 26] 实读[a5 26]
+      ✓ arm1 sta $0e  ph$0adee 期望[85 0e] 实读[85 0e]
+      ✓ arm1 lda $19  ph$0adf8 期望[a5 19] 实读[a5 19]
+      ✓ arm1 sta $11（配对槽←$19）  ph$0adfa 期望[85 11] 实读[85 11]
+      ✓ arm1 lda $1a  ph$0adfc 期望[a5 1a] 实读[a5 1a]
+      ✓ arm1 sta $12（属主槽←$1a）  ph$0adfe 期望[85 12] 实读[85 12]
+      ✓ arm1 jsr ph$0ae21  ph$0ae00 期望[20 21 ae] 实读[20 21 ae]
+      ✓ arm2 门 lda $05  ph$0ae03 期望[a5 05] 实读[a5 05]
+      ✓ arm2 门 and #$04  ph$0ae05 期望[29 04] 实读[29 04]
+      ✓ arm2 门 beq 跳过  ph$0ae07 期望[f0 17] 实读[f0 17]
+      ✓ arm2 取 $23（＝$19 槽的 $43 快照）  ph$0ae09 期望[a5 23] 实读[a5 23]
+      ✓ arm2 sta $0e  ph$0ae0b 期望[85 0e] 实读[85 0e]
+      ✓ arm2 lda $1a  ph$0ae15 期望[a5 1a] 实读[a5 1a]
+      ✓ arm2 sta $11（配对槽←$1a）  ph$0ae17 期望[85 11] 实读[85 11]
+      ✓ arm2 lda $19  ph$0ae19 期望[a5 19] 实读[a5 19]
+      ✓ arm2 sta $12（属主槽←$19）  ph$0ae1b 期望[85 12] 实读[85 12]
+      ✓ arm2 jsr ph$0ae21  ph$0ae1d 期望[20 21 ae] 实读[20 21 ae]
+      断言合计 22/22 通过。
+    ⇒ 三条静态结论（不需要动态就能立，因为它们是字节本身）：
+      ① **臂选择＝$05 的 bit1／bit2**：and #$02 / and #$04 两个门，各带一条 beq 跳过；两位置位＝两臂都跑（双装载）。
+      ② **两臂交叉**：arm1 装的是 **$1a 槽**的三连（$26/$27/$28→$0e/$0f/$10，$12←$1a＝属主、$11←$19＝配对），
+         arm2 装的是 **$19 槽**的三连（$23/$24/$25→$0e/$0f/$10，$12←$19、$11←$1a）⇒ 属主槽不是固定的一方。
+      ③ **装载下标＝入口时刻缓存的属主槽 $43**（lda $43,X/sta $23 或 sta $26，两臂各自缓存一次）
+         ⇒ 表下标＝属主槽选择子本身；arm1 跑完一整条记录（含解释器改写 $43）之后 arm2 仍用**自己的缓存**，
+            这就是 P5b33 分析层 [H3] 那批 snapshot≠当下 $43 的静态解释（快照语义，不是量具故障）。
+      附带登记（不解释）：随槽三连还装 $0063,x→$0f 与 $030F,x→$10，$030F 正是运动层的角度参数（R-MOVE-2 参数生命周期衔接点）。
+
+## [E2] 谁能进装载臂（全 PRG 字面 jsr/jmp 落点普查 ＋ 逐站 bank 窗真伪核对）
+    判据：站点自身的 16KB bank 窗把目标逻辑址换算成 phys（l2p），再比对该 phys 处 6 字节与 ph$0adc6 处 6 字节；
+          字节不同＝那是一条**打到别的代码**的站（逻辑址同、物理内容异），不能算装载臂入口。
+    字面站（jsr/jmp 目标逻辑址 ∈ [$adc6,$ae20]）合计 5 处，逐站两种口径并列：
+    ph$0ad78  jsr $adc6  字节[20 c6 ad]  bank5  站点归属=object_scan_driver
+        本站窗→ph$0adc6 该处 6 字节[a6 19 b5 43 85 23] 装载臂首 6 字节[a6 19 b5 43 85 23]  ⇒ **同一份代码＝真入口**
+    ph$12de5  jmp $adeb  字节[4c eb ad]  bank9  站点归属=pair_state3_adcd
+        本站窗→ph$12deb 该处 6 字节[fe 72 04 bd 73 03] 装载臂首 6 字节[a6 19 b5 43 85 23]  ⇒ 别的代码（pair_state3_adcd）
+        若误按装载臂 bank 窗换算会得到 ph$0adeb（dual_slot_emit_stage）＝**假入口**，与 P5b9 的 phys$081CA／phys$181CA 同一类坑
+    ph$1ae0b  jmp $adee  字节[4c ee ad]  bank13  站点归属=hud_attract_stream_player_adc0
+        本站窗→ph$1adee 该处 6 字节[bd c4 ae 8d 8f 04] 装载臂首 6 字节[a6 19 b5 43 85 23]  ⇒ 别的代码（hud_attract_stream_player_adc0）
+        若误按装载臂 bank 窗换算会得到 ph$0adee（dual_slot_emit_stage）＝**假入口**，与 P5b9 的 phys$081CA／phys$181CA 同一类坑
+    ph$1ae34  jmp $ae17  字节[4c 17 ae]  bank13  站点归属=hud_attract_stream_player_adc0
+        本站窗→ph$1ae17 该处 6 字节[bd c7 ae 8d 8f 04] 装载臂首 6 字节[a6 19 b5 43 85 23]  ⇒ 别的代码（hud_attract_stream_player_adc0）
+        若误按装载臂 bank 窗换算会得到 ph$0ae17（dual_slot_emit_stage）＝**假入口**，与 P5b9 的 phys$081CA／phys$181CA 同一类坑
+    ph$1ae48  jmp $add1  字节[4c d1 ad]  bank13  站点归属=hud_attract_stream_player_adc0
+        本站窗→ph$1add1 该处 6 字节[a6 1a bd 1f b1 8d] 装载臂首 6 字节[a6 19 b5 43 85 23]  ⇒ 别的代码（hud_attract_stream_player_adc0）
+        若误按装载臂 bank 窗换算会得到 ph$0add1（dual_slot_emit_stage）＝**假入口**，与 P5b9 的 phys$081CA／phys$181CA 同一类坑
+    ⇒ **真入口只有 1 处**：ph$0ad78(object_scan_driver)；假阳性 4 处（跨 bank 同逻辑址，已按字节否证）。
+    ⇒ 全 PRG **没有** jmp／落点式进法 ⇒ 装载臂只能被 jsr 调用，且调用站唯一 ⇒ 触发条件的上游边界＝ph$0ad78 所在的扫描环 [E3]。
+    勘误登记（本层首版踩坑两条）：① 0x6c 是 **jmp (abs)**，其操作数是**存放跳转目标的地址**而不是目标本身；
+      首版把 ph$1597e／ph$159b2／ph$16fb8 三处 `6c 06 ae` 记成『jmp 到 $ae06』⇒ 假落点三条，已按操作码语义剔除。
+      ② 首版只列本站窗为真的站，把假阳性**静默丢掉**，读者看不到跨 bank 那批站点；已改成两口径并列打印。
+      （旁证：全 PRG 字面 `20 c6 ad` 命中 1 处，逐处见上表；字面 `4c c6 ad`（jmp $adc6）命中 0 处）
+
+## [E3] 唯一入口所在的扫描环 object_scan_driver（六道关卡＋槽对循环＝触发条件的真正闸门）
+    span＝[ph$0ad20,ph$0ad93]，逐指令：
+    ph$0ad20  a9 00      lda #$0
+    ph$0ad22  85 19      sta $19
+    ph$0ad24  a6 19      ldx $19
+    ph$0ad26  86 1b      stx $1b
+    ph$0ad28  e8         inx $1a86
+    ph$0ad29  86 1a      stx $1a
+    ph$0ad2b  20 94 b3   jsr $b394   → object_state_predicate  六段状态字段谓词链（$003C/$03F5/$0043/$004A/$00C7/$00BF），C=状态可用。
+    ph$0ad2e  b0 5a      bcs ph$ad8a
+    ph$0ad30  a9 00      lda #$0
+    ph$0ad32  85 1c      sta $1c
+    ph$0ad34  a5 19      lda $19
+    ph$0ad36  85 1b      sta $1b
+    ph$0ad38  20 d8 b3   jsr $b3d8   → pair_table_ptr_gate  $04 掩码(#$3F/$CF 按槽)+$B4D2[$00BF,x×2] 取指针→$29:$2A，偏移 $00C7,x×2 定槽读对→$2B:$2C
+    ph$0ad3b  b0 4d      bcs ph$ad8a
+    ph$0ad3d  2c 34 00   bit $0034   ← bit $0034（与 bvs 配成一道门）
+    ph$0ad40  70 06      bvs ph$ad48
+    ph$0ad42  a5 1a      lda $1a
+    ph$0ad44  c9 01      cmp #$1
+    ph$0ad46  f0 3a      beq ph$ad82
+    ph$0ad48  a4 19      ldy $19
+    ph$0ad4a  a6 1a      ldx $1a
+    ph$0ad4c  b9 93 ad   lda $ad93,Y   ← $ad93 表：两槽同类才继续（pair_class 表）
+    ph$0ad4f  dd 93 ad   cmp $ad93,X   ← $ad93 表：两槽同类才继续（pair_class 表）
+    ph$0ad52  f0 2e      beq ph$ad82
+    ph$0ad54  a5 1a      lda $1a
+    ph$0ad56  85 1b      sta $1b
+    ph$0ad58  20 94 b3   jsr $b394   → object_state_predicate  六段状态字段谓词链（$003C/$03F5/$0043/$004A/$00C7/$00BF），C=状态可用。
+    ph$0ad5b  b0 25      bcs ph$ad82
+    ph$0ad5d  20 5a b3   jsr $b35a   → abs_delta_vs_four  16 位绝对差 $0092:$009B,y−$0092:$009B,x→$29:$2A（Y=$19、X=$1A；负则 EOR+1 取补；b204 补
+    ph$0ad60  b0 20      bcs ph$ad82
+    ph$0ad62  a9 06      lda #$6
+    ph$0ad64  85 1c      sta $1c
+    ph$0ad66  20 d8 b3   jsr $b3d8   → pair_table_ptr_gate  $04 掩码(#$3F/$CF 按槽)+$B4D2[$00BF,x×2] 取指针→$29:$2A，偏移 $00C7,x×2 定槽读对→$2B:$2C
+    ph$0ad69  b0 17      bcs ph$ad82
+    ph$0ad6b  20 4b b1   jsr $b14b   → hit_target_gate_b14b  命中目标门（入口=JSR 静态站 phys$ad6b，已证 object_scan_driver 内，604 次/带，全 PRG 唯一站）。$04&
+    ph$0ad6e  b0 12      bcs ph$ad82
+    ph$0ad70  20 9b ad   jsr $ad9b   → slot_presence_mask_apply  两段同构：A=#$01 CMP $19 BCC 跳（唯 $19>$01 才做，X=$19）；$03CC,x==#$FF（在场）BEQ 跳——勘：头注
+    ph$0ad73  20 10 b2   jsr $b210   → obj_state_gate_b210  $05=0；$04&1==0 → 他窗出口；16 位差值装载组($29=$0e−$08/$2f=$0f−$09 族+TBL 门$218 beq 他窗
+    ph$0ad76  b0 0a      bcs ph$ad82
+    ph$0ad78  20 c6 ad   jsr $adc6   ★⟨装载臂唯一入口⟩
+    ph$0ad7b  a4 19      ldy $19
+    ph$0ad7d  b9 43 00   lda $0043,Y   ← 装载后看 $43[$19]，bpl＝没 park 就跳出内层循环
+    ph$0ad80  10 08      bpl ph$ad8a
+    ph$0ad82  e6 1a      inc $1a
+    ph$0ad84  a5 1a      lda $1a
+    ph$0ad86  c9 08      cmp #$8
+    ph$0ad88  90 b3      bcc ph$ad3d
+    ph$0ad8a  e6 19      inc $19
+    ph$0ad8c  a5 19      lda $19
+    ph$0ad8e  c9 04      cmp #$4
+    ph$0ad90  90 92      bcc ph$ad24
+    ph$0ad92  60         rts $0100
+    循环结构（逐字节）：
+      ph$0ad20  字节[a9 00]  lda #$0   lda #$00 / sta $19 ⇒ 外层 $19 从 0 起
+      ph$0ad28  字节[e8]  inx $1a86   inx（紧跟 ldx $19）⇒ 内层 $1a 从 $19+1 起 ⇒ 只扫**上三角**槽对
+      ph$0ad86  字节[c9 08]  cmp #$8   cmp #$08 ⇒ 内层 $1a<8
+      ph$0ad8e  字节[c9 04]  cmp #$4   cmp #$04 ⇒ 外层 $19<4
+    ⇒ 槽对定义域＝{(a,b): 0≤a<4, a<b<8}＝22 对／次调用；$19/$1a 是**槽号**而不是下标。
+    ⇒ 走到装载入口之前必须全过六道关卡（任一 bcs/beq 命中就整对跳过）：
+      ph$0ad58  字节[20 94 b3]  jsr $b394（第二次，X=$1b=$1a）  → object_state_predicate
+      ph$0ad5d  字节[20 5a b3]  jsr $b35a  → abs_delta_vs_four
+      ph$0ad66  字节[20 d8 b3]  jsr $b3d8 pair_table_ptr_gate  → pair_table_ptr_gate
+      ph$0ad6b  字节[20 4b b1]  jsr $b14b hit_target_gate_b14b  → hit_target_gate_b14b
+      ph$0ad70  字节[20 9b ad]  jsr $ad9b slot_presence_mask_apply（无 bcs，副作用）  → slot_presence_mask_apply
+      ph$0ad73  字节[20 10 b2]  jsr $b210 obj_state_gate_b210（最后一道）  → obj_state_gate_b210
+    ⇒ 装载稀少的第一层解释在**这里**：绝大多数槽对被前六道关卡拦掉，根本走不到 ph$0ad78。
+
+## [E4] $05（臂资格位）写站普查＝已证例程内 STA／RMW（zp 与 abs$00xx 两种形态）
+    ph$1d3f9  字节[85 05]  STA $05   [spawn_record_clip_d2a7]   值来源=lda $26  @ph$1d3f7  
+    ph$0b2c8  字节[85 05]  STA $05   [proximity_hit_detect]   值来源=ora $5  @ph$0b2c6  
+    ph$0b32a  字节[85 05]  STA $05   [proximity_hit_detect]   值来源=ora $5  @ph$0b328  
+    ph$0b212  字节[85 05]  STA $05   [obj_state_gate_b210]   值来源=lda #$0  @ph$0b210  只写低位
+        （立即数＝0x00 ⇒ 该站写入的位集合＝bit0:0 bit1:0 bit2:0）
+    ph$0b266  字节[85 05]  STA $05   [obj_state_gate_b210]   值来源=ora $5  @ph$0b264  
+    ph$1c91d  字节[26 05]  ROL $05   [div16_by_240]   值来源=lda $7  @ph$1c919  
+    ph$1c902  字节[85 05]  STA $05   [div_preamble_c8fe]   值来源=lda #$0  @ph$1c8fe  只写低位
+        （立即数＝0x00 ⇒ 该站写入的位集合＝bit0:0 bit1:0 bit2:0）
+    ph$1fe0c  字节[26 05]  ROL $05   [read_pad_bits]   值来源=lsr #$26  @ph$1fe0b  bit1/bit2 相关
+        （立即数＝0x26 ⇒ 该站写入的位集合＝bit0:0 bit1:1 bit2:1）
+    ph$1fd80  字节[c6 05]  DEC $05   [page4_fill_shift]   值来源=pla $00a0  @ph$1fd76  
+    ⇒ 已证例程内 $05 的直写/RMW 站合计 9 条；变址形态（目标随 X/Y 动）另有 2 条：
+      ph$1e800  字节[95 05 e6]  STA $05,X  [collect_sort_entities]  [变址⇒需运行时 X/Y]
+      ph$196d8  字节[36 05 37]  ROL $05,X  [grab_pair_service_9683]  [变址⇒需运行时 X/Y]
+    ⇒ 只有 **proximity_hit_detect** 两站写 bit1/bit2（0x02|pre 与 0x04|pre）；bit0 由 obj_state_gate_b210 置；
+      obj_state_gate_b210 入口 ph$0b212 又把 $05 整字节清零 ⇒ bit1/bit2 是**本次门判定内置起**的短命标志，
+      不是跨帧状态。谁调 proximity_hit_detect、判的是什么条件＝本批未闭合（动态层 [W5] 给现场与栈顶）。
+    边界：经 ($29),Y／($29) 一类**间接**写入不可静态枚举；未证 spans 之外（数据区巧合字节）不计入 ⇒ 本表是**有界下界**。
+
+## [E5] $19/$1a（槽对）写站普查＝已证例程内直写，object_scan_driver 内部那两个 inc 单列
+    $1a  已证例程内直写站共 62 条，分布在 35 条例程；top＝hud_attract_service_a55c×5 / hud_attract_stream_player_adc0×5 / slot_stream_spawn_92f7×4 / scene_mode3_service_b37f×3 / spawn_origin_prep_d1ff×2 / object_script_engine×2
+    $19  已证例程内直写站共 120 条，分布在 59 条例程；top＝four_way_in_range_test×5 / engage_state_net_b716×5 / cam_pair_cond_clamp_dd0b×5 / cooldown_reload_b506×4 / mirror_sort_oam_y×4 / bar_value_emit_scaled×4
+    扫描环自己推进槽对＝ph$0ad82[e6 1a] inc $1a 与 ph$0ad8a[e6 19] inc $19
+    ⇒ 槽对是**每次调用重新从 0 起的双层循环**（[E3]），装载时刻的属主槽只能是 0/2/3 一类小槽号——
+      这与 P5b33 分析层 [H8] 属主槽分布 {0,2,3 占 5112/5135} 一致；park 候选值却住在槽 4/5/6（[H5e]）⇒
+      命中稀少是**两个定义域几乎不相交**的结果，不是某个额外闸门。
+
+## [E6] 静态↔动态对照与未闭合
+    ① 静态预测「装载臂只能被 ph$0ad78 调用」⇒ 动态 [CL] 次数应≈真调用次数，而挂在例程首指令的
+      挂钩次数会**远大于**它（该地址上装的是 idiom 整例程外壳，两臂的 jsr 出 span 时外壳就返回，
+      栈顶仍是刚执行的那条 jsr ⇒ 旧 jsonl 的 [E2].c0 出现 ph$0ae00/ph$0ae1d 不是重入，是外壳返回点的口径）。
+      裁决口径＝动态层 [Q4]（ΔSP＋入口/返回两侧栈链）。
+    ② 静态预测「$19<4 且 $1a<$8 且 $1a>$19」⇒ 动态 [Q3] 的 [CL] 槽对值域必须落在 22 对之内。
+    ③ 静态预测「bit1/bit2 只在 proximity_hit_detect 两站内被置位」⇒ 动态 [W5] 必须看到该两站先于 [CL]，
+      且 obj_state_gate_b210 的清零站在同一次门判定内先跑；否则本表漏了写站（间接写或数据区巧合）。
+    未闭合（与正面结论同等入册）：proximity_hit_detect 的调用者与判定条件（＝bit1/bit2 的真正语义）；
+      $05 bit0 与 $04（obj_state_gate_b210 里的 $04&1）如何从对象状态产生；前六道关卡各自拦掉多少槽对
+      （本层只给关卡清单，比例归动态）；$0063,x/$030F,x 随三连装入 $0f/$10 之后的去处（衔接 R-MOVE-2 参数生命周期）；
+      21 盘 8 条通道 0 自然样本仍只是观测带性质，不能否证其永不发生。
+    本层零规则落地：不命名 R-MOVE-2、不连 Game::tick()、不改 Rust、不动 golden／v3 契约／idiom。
