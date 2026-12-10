@@ -948,6 +948,6 @@ if (typeof require !== 'undefined' && require.main === module && process.argv.in
   bufferAscii(buf);
 }
 const API = { makeWorld, tick, render, botKey, press, step, score, restart, scriptRun, botRun, hash16, bufferAscii,
-  W, H, SPR: SPR0, POSE, APOSE, KEYMAP, MILESTONES, readBest, writeBest };
+  W, H, SPR: SPR0, POSE, APOSE, KEYMAP, MILESTONES, readBest, writeBest, CYC_PER_TICK };
 if (typeof module !== 'undefined') module.exports = API;
 if (typeof window !== 'undefined') window.Swash = API;

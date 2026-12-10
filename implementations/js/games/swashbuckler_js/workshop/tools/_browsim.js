@@ -39,7 +39,7 @@ eval(inline[0]);
 
 function pump(frames) {                              // 推进 rAF 主循环
   for (let i = 0; i < frames; i++) {
-    tNow += 16.7;
+    tNow += 1000 * Swash.CYC_PER_TICK / 1023000;   // 原机帧长 ≈73.3ms（index.html 同源）
     const q = rafQ; rafQ = [];
     for (const f of q) f(tNow);
   }

@@ -66,9 +66,10 @@
         ' · BEST ' + world.best + ' · frame=' + world.frame + ' · state=' + world.state;
     }
   }
-  // —— 主循环: 固定步长, 浏览器 60Hz 兜底 ——
+  // —— 主循环：节拍对齐原机 —— 1 tick = 主循环 $1827 一次迭代 ≈ 75K cycles（P8b $0C16 轮询点实测），
+  //    Apple II 1.023MHz ⇒ 一帧 ≈ 73.3ms ≈ 13.6Hz。此前 60Hz 驱动 = 快原机 4.4 倍。
   let last = performance.now(), acc = 0;
-  const STEP = 1000 / 60;
+  const STEP = 1000 * Swash.CYC_PER_TICK / 1023000;
   function loop(now) {
     requestAnimationFrame(loop);
     acc += now - last; last = now;
