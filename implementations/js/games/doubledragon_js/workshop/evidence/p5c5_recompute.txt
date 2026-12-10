@@ -1,0 +1,353 @@
+[R0] 谓词模型 ⟺ P5c3 机器表  contract=dd2-state-predicate-grid/v1  routine=$b394  polarity=C=0 放行 / C=1 拦下（与 idiom 头注极性相反）
+     短路字段顺序（取自 golden）=$003c $03f5 $0043 $004a $00c7 $00bf
+     field0 $003c  机器拒绝值 128 个  模型失配 0  拒绝值={00 01 02 03 04 05 06 07…}
+     field1 $03f5  机器拒绝值 128 个  模型失配 0  拒绝值={80 81 82 83 84 85 86 87…}
+     field2 $0043  机器拒绝值 134 个  模型失配 0  拒绝值={00 01 02 03 04 05 06 07…}
+     field3 $004a  机器拒绝值 64 个  模型失配 0  拒绝值={c0 c1 c2 c3 c4 c5 c6 c7…}
+     field4 $00c7  机器拒绝值 2 个  模型失配 0  拒绝值={7f ff}
+     field5 $00bf  机器拒绝值 1 个  模型失配 0  拒绝值={1e}
+  ⇒ 合计 1536 点  失配 0  ✓ 判据本身由机器背书
+
+==============================================================================
+[BAND play1] /tmp/p5c5/e_p1.jsonl
+  层计数={'B': 10985, 'P': 10985, 'W': 7481, 'T': 2361, 'F': 2773}
+[R1] 重放闭合  应用写事件=7381  快照比对失配=0
+     ⇒ 带内六条数组的写手已全部归属（漏写手必然在此失配）
+[R2] 写站归属  带内窗写入事件=7481
+     未反解写事件=0
+     $003C  写入=1574  站=1
+          1574× ph$1254a sta $3e,X              [slot_service_a470]
+     $0043  写入=476  站=35
+           153× ph$0a02a sta $43,X              [slot_reset_deactivate_a026]
+            75× ph$081d7 sta $43,X              [slot_decay_tail_81ca]
+            28× ph$1322d sta $45,X              [flip_toggle_b21a]
+            21× ph$09fb3 sta $43,X              [stream_strip_high_9fb1]
+            18× ph$13139 sta $45,X              [behav_typestream_load_b126]
+            17× ph$13217 sta $45,X              [flip_reset_gate_b203]
+            14× ph$12a00 sta $45,X              [behave_main_a994]
+            12× ph$1816d sta $43,X              [slot_pre_state1_8164]
+            12× ph$0ae63 inc $43,X              [sprite_attr_dispatch_patch]
+            12× ph$1300e sta $45,X              [behave5_stage_dispatch_afef]
+            11× ph$184af sty $43,X              [slot_selector_a_845c]
+            11× ph$0868d sta $43,X              [anim6_timer_866b]
+        …共 35 站
+     $004A  写入=209  站=13
+            75× ph$081dd sta $4a,X              [slot_decay_tail_81ca]
+            69× ph$081fd sta $4a,X              [slot_restart_tail_81f2]
+            19× ph$0ae49 sta $4a,X              [sprite_attr_dispatch_patch]
+            12× ph$08681 sta $4a,X              [anim6_timer_866b]
+             7× ph$08782 sta $4a,X              [state26_gate_876b]
+             7× ph$087b9 sta $4a,X              [state26_gate_876b]
+             4× ph$08585 sta $4a,X              [slot_offset_level_8542]
+             4× ph$087de sta $4a,X              [pose7scale_a_87bf]
+             4× ph$08e61 sta $4a,X              [knockback_state19_8e4c]
+             3× ph$1389d sta $4c,X              [timer_pair_gate_b83c]
+             3× ph$08822 sta $4a,X              [pose7scale_b_8803]
+             1× ph$083c9 sta $4a,X              [slot_init_tail_b_83ad]
+        …共 13 站
+     $00BF  写入=0  站=0
+     $00C7  写入=5137  站=17
+          2361× ph$09dec sta $00c7,Y            [flag_mirror_clamp]
+          2361× ph$09df9 sta $00c7,Y            [flag_mirror_clamp]
+           176× ph$09fb6 sta $c7,X              [stream_tail_timer_9fb6]
+           154× ph$0822b sta $c7,X              [slot_restart_tail_81f2]
+            32× ph$081e9 sta $c7,X              [slot_decay_tail_81ca]
+            12× ph$0867b sta $c7,X              [anim6_timer_866b]
+             7× ph$087f7 sta $c7,X              [pose7scale_a_87bf]
+             7× ph$0877c sta $c7,X              [state26_gate_876b]
+             6× ph$0874e sta $c7,X              [anim9_hold_8740]
+             4× ph$087d3 sta $c7,X              [pose7scale_a_87bf]
+             3× ph$086e5 sta $c7,X              [anim8_timer_86d7]
+             3× ph$0872b sta $c7,X              [anim8_relay18_871d]
+        …共 17 站
+     $03F5  写入=0  站=0
+     六条数组合计=7396  窗内邻居=85
+[R3] $03F5..$03FB  带内写入=0  其中间接写 (zp),Y=0  间接写指令=[]
+     间接写所在帧=[]  直接寻址写=0
+     间接填充覆盖地址=0 个（应为 $3f5..$3fb 七个）  每地址次数=[]  每次填充写=[] 次  写入值=[]
+     快照（填充帧之前）={}  快照（填充帧起）={'0x0': 35938}
+     谓词入口实读={'0x0': 10985}  返回点实读={'0x0': 10985}
+[R4] $00BF  带内写入=0  写站=0
+        s0 写入=   0  快照取值={'0x0': 5134}  写帧=[]
+        s1 写入=   0  快照取值={'0x1': 5134}  写帧=[]
+        s2 写入=   0  快照取值={'0x2': 5134}  写帧=[]
+        s3 写入=   0  快照取值={'0x2': 5134}  写帧=[]
+        s4 写入=   0  快照取值={'0x0': 5134}  写帧=[]
+        s5 写入=   0  快照取值={'0x0': 5134}  写帧=[]
+        s6 写入=   0  快照取值={'0x0': 5134}  写帧=[]
+[R5] 谓词实喂复算  返回观测事件=10985  复算失配=0  放行=2961（27.0%）
+     索引 $1B 实值域=[0, 1, 2, 3, 4, 5, 6, 7]  槽域内(0..6)=9225  越界(≥7)=1760
+     站点 ph$0ad58[object_scan_driver]                 返回=  7837  放行=   900  复算失配=0
+     站点 ph$0ad2b[object_scan_driver]                 返回=  3148  放行=  2061  复算失配=0
+     首个拒绝字段={'field0': 6214, 'field2': 1727, 'field3': 83, 'pass': 2961}
+     逐字段独立拒绝计数={'field0': 6214, 'field2': 7931, 'field3': 90}  （同一调用可被多字段拒绝 ⇒ 两表口径不同）
+     ✓ 每个调用的判定都可由六个字节独立复算
+[R5b] 量具对照  入口↔返回配对=10985  配对内 $1B 不等=0  入口挂钩进位与 bcs 处进位不一致=34
+     ⇒ 差值全部落在「入口挂钩跑过 RTS 继续执行调用方代码」这条量具口径上；下表每一例的 model 都与机器 c 相同，只有 clate 不同
+       {"s": 435, "f": 3245, "Y": 7, "site": "ph$0ad58", "pre": ["0xb3", "0x0", "0x0", "0x0", "0x0", "0x0"], "clate": 0, "c": 1, "model": 1}
+       {"s": 1192, "f": 3277, "Y": 5, "site": "ph$0ad58", "pre": ["0x0", "0x0", "0x0", "0x0", "0x0", "0x0"], "clate": 0, "c": 1, "model": 1}
+       {"s": 1253, "f": 3280, "Y": 7, "site": "ph$0ad58", "pre": ["0xad", "0x0", "0x0", "0x0", "0x0", "0x0"], "clate": 0, "c": 1, "model": 1}
+       {"s": 1517, "f": 3292, "Y": 4, "site": "ph$0ad58", "pre": ["0x0", "0x0", "0x0", "0x0", "0x0", "0x0"], "clate": 0, "c": 1, "model": 1}
+[R6] 总线写面／tick 快照／谓词入口实读／返回点实读 四通道一致性  比对点=110700  失配=0  越界不参与=3520
+[R7] 窗内邻居写入=85  类数=12
+           32× $3e7  ph$0ae40 inc $03e7,X          [sprite_attr_dispatch_patch]
+           16× $3ee  ph$0b2d1 sta $03ee,X          [proximity_hit_detect]
+           16× $3e0  ph$0b2d5 sta $03e0,X          [proximity_hit_detect]
+            7× $3e7  ph$08777 sta $03e7,X          [state26_gate_876b]
+            4× $3ea  ph$0ae40 inc $03e7,X          [sprite_attr_dispatch_patch]
+            2× $3f1  ph$0b333 sta $03ee,X          [proximity_hit_detect]
+            2× $3e3  ph$0b337 sta $03e0,X          [proximity_hit_detect]
+            2× $3e9  ph$0ae40 inc $03e7,X          [sprite_attr_dispatch_patch]
+        …共 12 类
+[S] 每槽在 [T] 入口的取值分布（Top3）
+    $003C s0:0x80×2361  s1:0x0×2361  s2:0x81×2361  s3:0x81×2361  s4:0x0×2361  s5:0x0×2361  s6:0x0×2361
+    $0043 s0:0x80×480 0x99×399 0x81×344  s1:0x0×2361  s2:0x80×939 0x81×577 0xb8×188  s3:0x81×867 0x80×696 0x8d×297  s4:0x0×2361  s5:0x0×2361  s6:0x0×2361
+    $004A s0:0x0×1320 0x40×711 0xc0×270  s1:0x8×2361  s2:0x0×2135 0x80×192 0x40×18  s3:0x0×2235 0x40×90 0x1×36  s4:0x0×2361  s5:0x0×2361  s6:0x0×2361
+    $00BF s0:0x0×2361  s1:0x1×2361  s2:0x2×2361  s3:0x2×2361  s4:0x0×2361  s5:0x0×2361  s6:0x0×2361
+    $00C7 s0:0x2×453 0xa×300 0x82×246  s1:0x0×2361  s2:0x82×690 0x81×540 0x80×177  s3:0x1×666 0x2×561 0x0×309  s4:0x0×2361  s5:0x0×2361  s6:0x0×2361
+    $03F5 s0:0x0×2361  s1:0x0×2361  s2:0x0×2361  s3:0x0×2361  s4:0x0×2361  s5:0x0×2361  s6:0x0×2361
+
+==============================================================================
+[BAND advL4] /tmp/p5c5/e_advL4.jsonl
+  层计数={'F': 11200, 'W': 22081, 'B': 37132, 'P': 37132, 'T': 7364}
+[R1] 重放闭合  应用写事件=21559  快照比对失配=0
+     ⇒ 带内六条数组的写手已全部归属（漏写手必然在此失配）
+[R2] 写站归属  带内窗写入事件=22081
+     未反解写事件=0
+     $003C  写入=3834  站=31
+          3604× ph$1254a sta $3e,X              [slot_service_a470]
+            21× ph$18f1d sta $3e                [script_cmd_dispatch_8f18]
+            21× ph$18f1f sta $3f                [script_cmd_dispatch_8f18]
+            21× ph$18f21 sta $40                [script_cmd_dispatch_8f18]
+            21× ph$18f23 sta $41                [script_cmd_dispatch_8f18]
+            21× ph$18f25 sta $42                [script_cmd_dispatch_8f18]
+            17× ph$192f9 sta $3e,X              [slot_stream_spawn_92f7]
+            12× ph$195d6 sta $3c                [player_spawn_init_95ad]
+            12× ph$195d8 sta $3d                [player_spawn_init_95ad]
+            12× ph$19609 sta $3c                [player_spawn_init_95ad]
+            10× ph$188b8 sta $42                [p1_service_8897]
+             8× ph$188aa sta $42                [p1_service_8897]
+        …共 31 站
+     $0043  写入=1131  站=60
+           316× ph$0a02a sta $43,X              [slot_reset_deactivate_a026]
+           168× ph$081d7 sta $43,X              [slot_decay_tail_81ca]
+           103× ph$1816d sta $43,X              [slot_pre_state1_8164]
+            84× ph$09fb3 sta $43,X              [stream_strip_high_9fb1]
+            73× ph$184af sty $43,X              [slot_selector_a_845c]
+            38× ph$08d99 sta $43,X              [state15_init_8d91]
+            32× ph$0ae63 inc $43,X              [sprite_attr_dispatch_patch]
+            23× ph$12a00 sta $45,X              [behave_main_a994]
+            23× ph$13217 sta $45,X              [flip_reset_gate_b203]
+            20× ph$13139 sta $45,X              [behav_typestream_load_b126]
+            20× ph$0af90 sta $43,X              [cond_state_pick_af63]
+            19× ph$1322d sta $45,X              [flip_toggle_b21a]
+        …共 60 站
+     $004A  写入=1238  站=28
+           773× ph$09dbf sta $4a,X              [clear_visible_bits]
+           168× ph$081dd sta $4a,X              [slot_decay_tail_81ca]
+           154× ph$081fd sta $4a,X              [slot_restart_tail_81f2]
+            31× ph$0ae49 sta $4a,X              [sprite_attr_dispatch_patch]
+            17× ph$1930d sta $4c,X              [slot_stream_spawn_92f7]
+            13× ph$105bb sta $4a,X              [slot_flag_reset_85ab]
+            12× ph$195fe sta $4a                [player_spawn_init_95ad]
+            12× ph$19600 sta $4b                [player_spawn_init_95ad]
+             9× ph$08782 sta $4a,X              [state26_gate_876b]
+             8× ph$1935a sta $004a,Y            [slot_stream_spawn_92f7]
+             7× ph$1d7fb sta $0,X               [zp_clear_dd_dead_d7f7]
+             5× ph$08681 sta $4a,X              [anim6_timer_866b]
+        …共 28 站
+     $00BF  写入=70  站=10
+            12× ph$195c0 sta $bf                [player_spawn_init_95ad]
+            12× ph$195f2 sta $c0                [player_spawn_init_95ad]
+            12× ph$19049 sta $c1,X              [cmd_init_9039]
+            12× ph$1904b sta $c2,X              [cmd_init_9039]
+             8× ph$19345 sta $00bf,Y            [slot_stream_spawn_92f7]
+             7× ph$1d7fb sta $0,X               [zp_clear_dd_dead_d7f7]
+             2× ph$18b19 sta $c1,X              [slot_rec_load_8b12]
+             2× ph$1909a sta $c5                [cmd_stage_reset_9086]
+             2× ph$1bdd8 sta $bf,X              [scene_mode9_service_bd9a]
+             1× ph$09804 sta $bf,X              [state59_relay_97fb]
+     $00C7  写入=15619  站=34
+          6633× ph$09dec sta $00c7,Y            [flag_mirror_clamp]
+          6633× ph$09df9 sta $00c7,Y            [flag_mirror_clamp]
+           819× ph$0822b sta $c7,X              [slot_restart_tail_81f2]
+           773× ph$09dc3 sta $c7,X              [clear_visible_bits]
+           480× ph$09fb6 sta $c7,X              [stream_tail_timer_9fb6]
+            84× ph$1881f sta $c7,X              [zp_clear_881b]
+            35× ph$081e9 sta $c7,X              [slot_decay_tail_81ca]
+            30× ph$08ad4 sta $c7,X              [slot_service_main_8a5d]
+            30× ph$08ae8 sta $c7,X              [slot_service_main_8a5d]
+            11× ph$086e5 sta $c7,X              [anim8_timer_86d7]
+             9× ph$0877c sta $c7,X              [state26_gate_876b]
+             8× ph$0874e sta $c7,X              [anim9_hold_8740]
+        …共 34 站
+     $03F5  写入=7  站=1
+             7× ph$1fd7b sta ($4),Y             [page4_fill_shift]
+     六条数组合计=21899  窗内邻居=182
+[R3] $03F5..$03FB  带内写入=7  其中间接写 (zp),Y=7  间接写指令=['ph$1fd7b sta ($4),Y [page4_fill_shift]']
+     间接写所在帧=[4]  直接寻址写=0
+     间接填充覆盖地址=7 个（应为 $3f5..$3fb 七个）  每地址次数=[1]  每次填充写=[7] 次  写入值=['0x0']
+     快照（填充帧之前）={'0xff': 28}  快照（填充帧起）={'0x0': 129920}
+     谓词入口实读={'0x0': 37132}  返回点实读={'0x0': 37132}
+[R4] $00BF  带内写入=70  写站=10
+        s0 写入=  13  快照取值={'0xff': 4, '0x0': 18560}  写帧=[4, 2514, 6379, 7918, 8559, 8584]…
+        s1 写入=  13  快照取值={'0xff': 4, '0x0': 2510, '0x1': 16050}  写帧=[4, 2514, 6379, 7918, 8559, 8584]…
+        s2 写入=  16  快照取值={'0xff': 4, '0x0': 16, '0x1e': 3032, '0x2': 3888, '0x3': 8902, '0x6': 370, '0x4': 1472, '0x11': 269, '0xa': 611}  写帧=[4, 20, 2514, 3000, 3984, 4726]…
+        s3 写入=  13  快照取值={'0xff': 4, '0x0': 2510, '0x2': 3888, '0x3': 8902, '0x6': 370, '0x4': 1472, '0x11': 269, '0xa': 611, '0x1e': 538}  写帧=[4, 2514, 3984, 6379, 8559, 8584]…
+        s4 写入=   8  快照取值={'0xff': 4, '0x0': 10856, '0x1a': 3129, '0x15': 2483, '0x1b': 407, '0x16': 1082, '0x12': 603}  写帧=[4, 6379, 8559, 8863, 10479, 10665]…
+        s5 写入=   4  快照取值={'0xff': 4, '0x0': 13575, '0x1a': 3300, '0x16': 1082, '0x12': 603}  写帧=[4, 8559, 10705, 11022]
+        s6 写入=   3  快照取值={'0xff': 4, '0x0': 5117, '0x1e': 13443}  写帧=[4, 3572, 5808]
+[R5] 谓词实喂复算  返回观测事件=37132  复算失配=0  放行=8288（22.3%）
+     索引 $1B 实值域=[0, 1, 2, 3, 4, 5, 6, 7]  槽域内(0..6)=31900  越界(≥7)=5232
+     站点 ph$0ad58[object_scan_driver]                 返回= 25726  放行=  2700  复算失配=0
+     站点 ph$0ad2b[object_scan_driver]                 返回= 11400  放行=  5587  复算失配=0
+     站点 ph$0bf13[mode3_sched_bf00]                   返回=     6  放行=     1  复算失配=0
+     首个拒绝字段={'field0': 20667, 'field2': 7711, 'field3': 264, 'field4': 202, 'pass': 8288}
+     逐字段独立拒绝计数={'field0': 20667, 'field2': 24625, 'field3': 278, 'field4': 4929, 'field5': 4767}  （同一调用可被多字段拒绝 ⇒ 两表口径不同）
+     ✓ 每个调用的判定都可由六个字节独立复算
+[R5b] 量具对照  入口↔返回配对=37132  配对内 $1B 不等=0  入口挂钩进位与 bcs 处进位不一致=77
+     ⇒ 差值全部落在「入口挂钩跑过 RTS 继续执行调用方代码」这条量具口径上；下表每一例的 model 都与机器 c 相同，只有 clate 不同
+       {"s": 3560, "f": 2558, "Y": 7, "site": "ph$0ad58", "pre": ["0x81", "0x0", "0x0", "0x0", "0x0", "0x0"], "clate": 0, "c": 1, "model": 1}
+       {"s": 3761, "f": 2566, "Y": 7, "site": "ph$0ad58", "pre": ["0x81", "0x0", "0x0", "0x0", "0x0", "0x0"], "clate": 0, "c": 1, "model": 1}
+       {"s": 3962, "f": 2574, "Y": 7, "site": "ph$0ad58", "pre": ["0x81", "0x0", "0x0", "0x0", "0x0", "0x0"], "clate": 0, "c": 1, "model": 1}
+       {"s": 6476, "f": 2676, "Y": 0, "site": "ph$0ad2b", "pre": ["0x80", "0x0", "0x81", "0x0", "0x81", "0x0"], "clate": 1, "c": 0, "model": 0}
+[R6] 总线写面／tick 快照／谓词入口实读／返回点实读 四通道一致性  比对点=382800  失配=0  越界不参与=10464
+[R7] 窗内邻居写入=182  类数=46
+           30× $3e9  ph$0ae40 inc $03e7,X          [sprite_attr_dispatch_patch]
+           24× $3e7  ph$0ae40 inc $03e7,X          [sprite_attr_dispatch_patch]
+           15× $3f0  ph$0b333 sta $03ee,X          [proximity_hit_detect]
+           15× $3e2  ph$0b337 sta $03e0,X          [proximity_hit_detect]
+           12× $3ee  ph$0b2d1 sta $03ee,X          [proximity_hit_detect]
+           12× $3e0  ph$0b2d5 sta $03e0,X          [proximity_hit_detect]
+            8× $3ea  ph$0ae40 inc $03e7,X          [sprite_attr_dispatch_patch]
+            7× $3e7  ph$0ad18 sta $03e7,X          [timer_clear_if_flag34_8]
+        …共 46 类
+[S] 每槽在 [T] 入口的取值分布（Top3）
+    $003C s0:0x80×7364  s1:0x0×7364  s2:0x81×5614 0x0×936 0x1×814  s3:0x81×6126 0x0×1236 0x1×2  s4:0x0×4979 0x82×2385  s5:0x0×6159 0x82×1205  s6:0x0×7124 0xa0×240
+    $0043 s0:0x81×4404 0xb3×824 0xad×640  s1:0x0×7364  s2:0x81×2407 0xa6×1892 0x80×968  s3:0x81×4737 0x80×822 0xa6×791  s4:0x0×4481 0x7f×2562 0xe9×181  s5:0x0×5020 0x7f×2344  s6:0x0×7364
+    $004A s0:0x0×6882 0x40×354 0xc0×96  s1:0x8×7364  s2:0x0×4672 0x40×2186 0xc0×255  s3:0x0×6200 0x40×955 0xc0×147  s4:0x0×4662 0x20×2562 0x80×140  s5:0x0×5020 0x20×2344  s6:0x0×7364
+    $00BF s0:0x0×7364  s1:0x1×7364  s2:0x3×3985 0x2×2240 0x4×523  s3:0x3×3985 0x2×2240 0x4×523  s4:0x0×4481 0x15×867 0x16×765  s5:0x0×5020 0x1a×1154 0x16×765  s6:0x1e×5815 0x0×1549
+    $00C7 s0:0x81×1326 0x1×1295 0x2×953  s1:0x0×7364  s2:0x0×1337 0x7f×1308 0x1×1051  s3:0x0×1960 0x1×1151 0x81×911  s4:0x0×4938 0x7f×2105 0x84×91  s5:0x0×6159 0x7f×1205  s6:0x0×4432 0x3×2932
+    $03F5 s0:0x0×7364  s1:0x0×7364  s2:0x0×7364  s3:0x0×7364  s4:0x0×7364  s5:0x0×7364  s6:0x0×7364
+
+==============================================================================
+[BAND 2p] /tmp/p5c5/e_2p.jsonl
+  层计数={'F': 6000, 'W': 18232, 'B': 22776, 'P': 22776, 'T': 5948}
+[R1] 重放闭合  应用写事件=17503  快照比对失配=0
+     ⇒ 带内六条数组的写手已全部归属（漏写手必然在此失配）
+[R2] 写站归属  带内窗写入事件=18232
+     未反解写事件=0
+     $003C  写入=3000  站=14
+          2974× ph$1254a sta $3e,X              [slot_service_a470]
+             7× ph$1d7fb sta $0,X               [zp_clear_dd_dead_d7f7]
+             7× ph$1ef62 sta $3c,X              [attract_park_loop_ef1f]
+             2× ph$192f9 sta $3e,X              [slot_stream_spawn_92f7]
+             1× ph$1ef69 sta $3e                [attract_park_loop_ef1f]
+             1× ph$195d6 sta $3c                [player_spawn_init_95ad]
+             1× ph$195d8 sta $3d                [player_spawn_init_95ad]
+             1× ph$19609 sta $3c                [player_spawn_init_95ad]
+             1× ph$19612 sty $3d                [player_spawn_init_95ad]
+             1× ph$18f1d sta $3e                [script_cmd_dispatch_8f18]
+             1× ph$18f1f sta $3f                [script_cmd_dispatch_8f18]
+             1× ph$18f21 sta $40                [script_cmd_dispatch_8f18]
+        …共 14 站
+     $0043  写入=1244  站=33
+           362× ph$0a02a sta $43,X              [slot_reset_deactivate_a026]
+           233× ph$081d7 sta $43,X              [slot_decay_tail_81ca]
+            80× ph$13139 sta $45,X              [behav_typestream_load_b126]
+            72× ph$1322d sta $45,X              [flip_toggle_b21a]
+            65× ph$09fb3 sta $43,X              [stream_strip_high_9fb1]
+            52× ph$0868d sta $43,X              [anim6_timer_866b]
+            50× ph$12a00 sta $45,X              [behave_main_a994]
+            42× ph$0ae63 inc $43,X              [sprite_attr_dispatch_patch]
+            38× ph$1038a sta $43,X              [script_state_switch_8318]
+            38× ph$087b3 sta $43,X              [state26_gate_876b]
+            33× ph$0af90 sta $43,X              [cond_state_pick_af63]
+            33× ph$1300e sta $45,X              [behave5_stage_dispatch_afef]
+        …共 33 站
+     $004A  写入=606  站=16
+           233× ph$081dd sta $4a,X              [slot_decay_tail_81ca]
+            95× ph$081fd sta $4a,X              [slot_restart_tail_81f2]
+            80× ph$0ae49 sta $4a,X              [sprite_attr_dispatch_patch]
+            53× ph$08681 sta $4a,X              [anim6_timer_866b]
+            38× ph$08782 sta $4a,X              [state26_gate_876b]
+            38× ph$087b9 sta $4a,X              [state26_gate_876b]
+            24× ph$087de sta $4a,X              [pose7scale_a_87bf]
+            15× ph$08e61 sta $4a,X              [knockback_state19_8e4c]
+            15× ph$08822 sta $4a,X              [pose7scale_b_8803]
+             7× ph$1d7fb sta $0,X               [zp_clear_dd_dead_d7f7]
+             2× ph$1930d sta $4c,X              [slot_stream_spawn_92f7]
+             2× ph$105bb sta $4a,X              [slot_flag_reset_85ab]
+        …共 16 站
+     $00BF  写入=12  站=6
+             7× ph$1d7fb sta $0,X               [zp_clear_dd_dead_d7f7]
+             1× ph$09804 sta $bf,X              [state59_relay_97fb]
+             1× ph$195c0 sta $bf                [player_spawn_init_95ad]
+             1× ph$195f2 sta $c0                [player_spawn_init_95ad]
+             1× ph$19049 sta $c1,X              [cmd_init_9039]
+             1× ph$1904b sta $c2,X              [cmd_init_9039]
+     $00C7  写入=12979  站=17
+          6063× ph$09dec sta $00c7,Y            [flag_mirror_clamp]
+          6063× ph$09df9 sta $00c7,Y            [flag_mirror_clamp]
+           270× ph$09fb6 sta $c7,X              [stream_tail_timer_9fb6]
+           223× ph$0822b sta $c7,X              [slot_restart_tail_81f2]
+           125× ph$081e9 sta $c7,X              [slot_decay_tail_81ca]
+            53× ph$0867b sta $c7,X              [anim6_timer_866b]
+            39× ph$087f7 sta $c7,X              [pose7scale_a_87bf]
+            38× ph$0877c sta $c7,X              [state26_gate_876b]
+            24× ph$087d3 sta $c7,X              [pose7scale_a_87bf]
+            17× ph$086e5 sta $c7,X              [anim8_timer_86d7]
+            15× ph$08817 sta $c7,X              [pose7scale_b_8803]
+            13× ph$086c2 sta $c7,X              [anim7_timer_86b2]
+        …共 17 站
+     $03F5  写入=7  站=1
+             7× ph$1fd7b sta ($4),Y             [page4_fill_shift]
+     六条数组合计=17848  窗内邻居=384
+[R3] $03F5..$03FB  带内写入=7  其中间接写 (zp),Y=7  间接写指令=['ph$1fd7b sta ($4),Y [page4_fill_shift]']
+     间接写所在帧=[4]  直接寻址写=0
+     间接填充覆盖地址=7 个（应为 $3f5..$3fb 七个）  每地址次数=[1]  每次填充写=[7] 次  写入值=['0x0']
+     快照（填充帧之前）={'0xff': 28}  快照（填充帧起）={'0x0': 83608}
+     谓词入口实读={'0x0': 22776}  返回点实读={'0x0': 22776}
+[R4] $00BF  带内写入=12  写站=6
+        s0 写入=   2  快照取值={'0xff': 4, '0x0': 11944}  写帧=[4, 3009]
+        s1 写入=   2  快照取值={'0xff': 4, '0x0': 3005, '0x1': 8939}  写帧=[4, 3009]
+        s2 写入=   3  快照取值={'0xff': 4, '0x0': 16, '0x1e': 2989, '0x2': 8939}  写帧=[4, 20, 3009]
+        s3 写入=   2  快照取值={'0xff': 4, '0x0': 3005, '0x2': 8939}  写帧=[4, 3009]
+        s4 写入=   1  快照取值={'0xff': 4, '0x0': 11944}  写帧=[4]
+        s5 写入=   1  快照取值={'0xff': 4, '0x0': 11944}  写帧=[4]
+        s6 写入=   1  快照取值={'0xff': 4, '0x0': 11944}  写帧=[4]
+[R5] 谓词实喂复算  返回观测事件=22776  复算失配=0  放行=7444（32.7%）
+     索引 $1B 实值域=[0, 1, 2, 3, 4, 5, 6, 7]  槽域内(0..6)=19149  越界(≥7)=3627
+     站点 ph$0ad58[object_scan_driver]                 返回= 16828  放行=  2449  复算失配=0
+     站点 ph$0ad2b[object_scan_driver]                 返回=  5948  放行=  4995  复算失配=0
+     首个拒绝字段={'field0': 11134, 'field2': 3759, 'field3': 439, 'pass': 7444}
+     逐字段独立拒绝计数={'field0': 11134, 'field2': 14855, 'field3': 477}  （同一调用可被多字段拒绝 ⇒ 两表口径不同）
+     ✓ 每个调用的判定都可由六个字节独立复算
+[R5b] 量具对照  入口↔返回配对=22776  配对内 $1B 不等=0  入口挂钩进位与 bcs 处进位不一致=41
+     ⇒ 差值全部落在「入口挂钩跑过 RTS 继续执行调用方代码」这条量具口径上；下表每一例的 model 都与机器 c 相同，只有 clate 不同
+       {"s": 7339, "f": 3150, "Y": 4, "site": "ph$0ad58", "pre": ["0x0", "0x0", "0x0", "0x0", "0x0", "0x0"], "clate": 0, "c": 1, "model": 1}
+       {"s": 12926, "f": 3354, "Y": 2, "site": "ph$0ad2b", "pre": ["0x81", "0x0", "0xad", "0x0", "0xd", "0x2"], "clate": 1, "c": 0, "model": 0}
+       {"s": 18552, "f": 3582, "Y": 4, "site": "ph$0ad58", "pre": ["0x0", "0x0", "0x0", "0x0", "0x0", "0x0"], "clate": 0, "c": 1, "model": 1}
+       {"s": 21589, "f": 3710, "Y": 0, "site": "ph$0ad2b", "pre": ["0x80", "0x0", "0x80", "0x0", "0x82", "0x0"], "clate": 1, "c": 0, "model": 0}
+[R6] 总线写面／tick 快照／谓词入口实读／返回点实读 四通道一致性  比对点=229788  失配=0  越界不参与=7254
+[R7] 窗内邻居写入=384  类数=34
+           80× $3e8  ph$0ae40 inc $03e7,X          [sprite_attr_dispatch_patch]
+           80× $3e7  ph$0ae40 inc $03e7,X          [sprite_attr_dispatch_patch]
+           40× $3ef  ph$0b2d1 sta $03ee,X          [proximity_hit_detect]
+           40× $3e1  ph$0b2d5 sta $03e0,X          [proximity_hit_detect]
+           40× $3ee  ph$0b2d1 sta $03ee,X          [proximity_hit_detect]
+           40× $3e0  ph$0b2d5 sta $03e0,X          [proximity_hit_detect]
+           19× $3e8  ph$08777 sta $03e7,X          [state26_gate_876b]
+           19× $3e7  ph$08777 sta $03e7,X          [state26_gate_876b]
+        …共 34 类
+[S] 每槽在 [T] 入口的取值分布（Top3）
+    $003C s0:0x80×5948  s1:0x80×5948  s2:0x81×5948  s3:0x81×5948  s4:0x0×5948  s5:0x0×5948  s6:0x0×5948
+    $0043 s0:0x80×2004 0x99×1444 0x9b×585  s1:0x80×2320 0x99×1444 0x9a×548  s2:0x80×2013 0x81×1760 0xbd×640  s3:0x81×1780 0x80×1756 0xbd×640  s4:0x0×5948  s5:0x0×5948  s6:0x0×5948
+    $004A s0:0x0×2687 0x40×2244 0xc0×1016  s1:0x0×3002 0x40×2048 0xc0×896  s2:0x0×5627 0x80×320 0x1×1  s3:0x0×5308 0x80×640  s4:0x0×5948  s5:0x0×5948  s6:0x0×5948
+    $00BF s0:0x0×5948  s1:0x1×5948  s2:0x2×5948  s3:0x2×5948  s4:0x0×5948  s5:0x0×5948  s6:0x0×5948
+    $00C7 s0:0x82×1616 0x8a×1520 0x8b×776  s1:0x82×1956 0x8a×1520 0x8b×668  s2:0x2×2036 0x1×1944 0x16×384  s3:0x2×1880 0x1×1420 0x0×400  s4:0x0×5948  s5:0x0×5948  s6:0x0×5948
+    $03F5 s0:0x0×5948  s1:0x0×5948  s2:0x0×5948  s3:0x0×5948  s4:0x0×5948  s5:0x0×5948  s6:0x0×5948
+
+==============================================================================
+谓词返回观测事件合计=70893
+✓ R0–R7 全部闭合，零反例

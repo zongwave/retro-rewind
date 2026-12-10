@@ -1,0 +1,34 @@
+# P5c5 校验和（实体身份取证批次，2026-12-10）
+
+## 入库产物
+  tools/entity_life.js  sha256=574de9b8e4e2c6ba66c412d6e8c0931e42158c747a9c56fba7c7dcfca4fca416  19826 B
+  tools/entity_static.js  sha256=137c93d21e622ed0346bdea62ef2ec63d9441b0a9e7efe686bf69d5e1f32c8d1  14253 B
+  evidence/p5c5_entity_identity.md  sha256=f4a7baa7c33bbcc6c611982f8af6776bc32ab528c75beba181294bc8a6c5cf77  21138 B
+  evidence/p5c5_recompute.py  sha256=248589eef04444bdaa55b8266cdc4ee4f9150a683b53b42cf9e20714af368293  19322 B
+  evidence/p5c5_recompute.txt  sha256=a2b1d1e4fb949c8e0f6386dd4cf664a4171fdec8d5bf596d565728493f63884c  27685 B
+
+## 输入磁带（已入库，本批只读）
+  tapes/tape_play1.json  sha256=6919a6187a2595dde13ce206fc8bf1abe3c67ce4041a0a090f6684a65cab335e  121859 B
+  tapes/tape_advL4.json  sha256=42c633e4d96260e2d47afd8ae9ce59dace4359aada270dd27b5a22a2bd6e3831  188692 B
+  tapes/tape_2p.json  sha256=4f5aaf2580131a5b3a8b64c41f7a2d995385e7b4af2930b3c26b20deb36e602b  50398 B
+
+## 复用而不重证的前批 golden（只读；与 p5c3_checksums.txt 登记值逐字符相同）
+  tapes/dd2_state_predicate_grid_v1.jsonl  sha256=2f18657334531b3434fcb8f23e83f5d5a56c42c5708b6098ad789d4da2623edc  1165523 B
+
+## 事件流（不入库：三带合计 60645328 B ≈ 58 MiB；sha256 登记以备复现）
+  /tmp/p5c5/e_p1.jsonl  sha256=80f0b853aa212f6e6406af183c0db44e094710fe007b2b3b3093c8d7a701ff2b  9274043 B   play1 6,000 帧（窗 3227-6000）
+  /tmp/p5c5/e_advL4.jsonl  sha256=14e885ca63e9f21b4b95f9d9e02ac2868fb279076d0a03c7e5506b580de5c623  30644261 B   advL4 11,200 帧（0-11,200）
+  /tmp/p5c5/e_2p.jsonl  sha256=cf45775b4bfccf55f96ddf2630459ce1fdc077258abf2815e9356a5b176b87b2  20727024 B   2p 6,000 帧（0-6,000）
+  静态层输出 /tmp/p5c5/static.txt（13,729 B）不入库：node tools/entity_static.js 可重跑复现
+
+## 确定性
+  同工具＋同磁带重跑 play1：事件流 jsonl 与统计 txt 两次 cmp 均 0 差异（逐字节一致）
+  静态层 node tools/entity_static.js 提交前复跑，输出与采集时逐字节一致（cmp 0 差异）
+  python3 evidence/p5c5_recompute.py 退出码 0 ＝ R0–R7 全部闭合、零反例（本文件登记的复算层输出即其全文）
+
+## 门禁（本批 Rust 侧零改动 ⇒ 读数与 P5c4 逐项相同）
+  cargo fmt -p double-dragon-ii -- --check: 通过
+  cargo clippy -p double-dragon-ii --all-targets: 0 警告
+  cargo test -p double-dragon-ii: 46 通过 0 失败 1 ignored
+  cargo doc -p double-dragon-ii: 仅 1 条遗留告警（coef_at 链到私有项 COEF_AT）
+
