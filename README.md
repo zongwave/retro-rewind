@@ -56,7 +56,7 @@ JavaScript。每改写一批都要对拍——同一份输入，参考模拟器�
 ## Swashbuckler · Apple II
 
 <div align="center">
-  <a href="implementations/js/games/swashbuckler_js/"><img src="docs/games/swashbuckler.png" width="340" alt="Swashbuckler 实际运行截图：上=原机真 HGR 标题页，下=实战剑斗帧（真实精灵）"></a>
+  <a href="implementations/js/games/swashbuckler_js/"><img src="docs/games/swashbuckler.png" width="560" alt="Swashbuckler 实际运行截图：左=原机真 HGR 标题页，右=实战剑斗帧（真实精灵）"></a>
 </div>
 
 **[▶ 在线试玩](https://zongwave.github.io/retro-rewind/implementations/js/games/swashbuckler_js/)** ｜ [README](implementations/js/games/swashbuckler_js/README.md) ｜ [取证报告](implementations/js/games/swashbuckler_js/docs/ANALYSIS.md)
