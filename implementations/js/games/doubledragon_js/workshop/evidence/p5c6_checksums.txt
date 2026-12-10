@@ -1,0 +1,43 @@
+# P5c6 校验和（记录域取证批次，2026-12-10）
+
+## 入库产物
+  tools/record_domain_static.js  sha256=3ca1e6120a88abe69031c841ffb1df3a5c82ed1ec2fd6dc35fc6e799c6f6efaf  19792 B
+  tools/entity_life.js  sha256=0193cf2e9c453278a81ae2ce3e0267a9b9f82e303f46e1d91c91a5cff9a9918e  23946 B
+  tapes/dd2_record_domain_v1.jsonl  sha256=df525c8ff98d60ebf04863d73af9814aa36ed3a67abaf538e7911ae82898f93b  28704 B
+  evidence/p5c6_record_domain.md  sha256=76dd3f078a0f60817bc51ab9c61cf2e85e953df72b4b25b8c822ad65b595744a  17246 B
+  evidence/p5c6_recompute.py  sha256=78d956946de38a891f17ffc97fc69ab6affd8f4ade55170809d30eb2b9e58a17  20896 B
+  evidence/p5c6_recompute.txt  sha256=53d5a6883366fb930053f187ca88642d0f99ebe768b8f166375d8fc0185ca6fa  5376 B
+
+## 输入磁带（已入库，本批只读）
+  tapes/tape_play1.json  sha256=6919a6187a2595dde13ce206fc8bf1abe3c67ce4041a0a090f6684a65cab335e  121859 B
+  tapes/tape_advL4.json  sha256=42c633e4d96260e2d47afd8ae9ce59dace4359aada270dd27b5a22a2bd6e3831  188692 B
+  tapes/tape_2p.json  sha256=4f5aaf2580131a5b3a8b64c41f7a2d995385e7b4af2930b3c26b20deb36e602b  50398 B
+
+## 事件流（不入库：三带合计 68,051,050 B；sha256 登记以备复现）
+  /tmp/p5c6/e_p1.jsonl  sha256=6c7fed1d4f8e88396a474d7e4497cff01d44a4b001a9d9f1f79bd21d64b9ff59  10489198 B   play1 6,000 帧（窗 3227-6000）
+  /tmp/p5c6/e_advL4.jsonl  sha256=024e5d6a3175188ab612d0d279797a579c48170aa992ce8ed27a896ee896d2fd  34051658 B   advL4 11,200 帧（0-11,200）
+  /tmp/p5c6/e_2p.jsonl  sha256=3196e14db9a38bb2e2210678d6d3242e99367bcf069edd766aba6baf8d439f75  23510194 B   2p 6,000 帧（0-6,000）
+  /tmp/p5c6/e_p1_rerun.jsonl  sha256=6c7fed1d4f8e88396a474d7e4497cff01d44a4b001a9d9f1f79bd21d64b9ff59  10489198 B   play1 同工具重跑（与 e_p1.jsonl cmp 0 差异）
+  三带合计 68051050 B
+  静态层输出 /tmp/p5c6/static_a.txt  sha256=6aee1b16f9ab5f5eccb202617e0f35151a62554fc26bce146fe0fd87739d5656  8292 B 不入库：node tools/record_domain_static.js 可重跑复现
+
+## 复用而不重证的前批 golden（只读；与 p5c3／p5b36 登记值逐字符相同）
+  本批复算层**不依赖**任何前批 golden：记录域契约自带 raw 字节段，表长/组/行/八字节行全部由本批 golden 再导出。
+  前批结论只在文档 §0 的「复用清单」里以引用形式出现（P5b36 [V4]、P5c5 §2.1、P5c3、P5b37/P5b12 口径）。
+
+## 确定性
+  golden：node tools/record_domain_static.js --emit-golden 两次（含换目录）输出 cmp 0 差异，sha256 同上
+  静态层：node tools/record_domain_static.js 提交前复跑，输出与采集时逐字节一致（cmp 0 差异）
+  动态层：同工具＋同磁带重跑 play1 ⇒ /tmp/p5c6/e_p1.jsonl 与 e_p1_rerun.jsonl sha256 相同（cmp 0 差异）
+  统计 txt：s_p1.txt 与 s_p1_rerun.txt cmp 0 差异
+  复算层：python3 evidence/p5c6_recompute.py 退出码 0 ＝ R0–R6 全部闭合、零反例（本文件登记的输出即其全文）
+
+## 门禁（本批 Rust 侧零改动 ⇒ 读数与 P5c5 逐项相同）
+  cargo fmt -p double-dragon-ii -- --check: 通过
+  cargo clippy -p double-dragon-ii --all-targets: 0 警告（touch 全部 .rs 后重跑）
+  cargo test -p double-dragon-ii: 46 通过 1 ignored
+  cargo doc -p double-dragon-ii --no-deps: 仅 coef_at 一条遗留告警
+
+## 边界
+  R-MOVE-2 仍未命名；Game::tick() 未接线；机器级筛选/装载语义一律不命名 R-*；
+  sabotage 由另一 agent 开发，本批未触碰、未 stage（暂存区 sabotage 计数 0）；未 push。

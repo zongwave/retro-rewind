@@ -108,6 +108,38 @@ for(const st of predRetSites){ if(!hook(st.after,(c,orig)=>{ predRetN++;
     miss.push({neg:"pred_ret_hook_fail",site:hex5(st.after),own:st.own}); }
 L0("jsr $b394 站点="+predRetSites.map(x=>hex5(x.jsr)+"→观测点 "+hex5(x.after)+
    " ["+x.own+"] "+x.next).join("  |  "));
+/* [R] 记录域装载层：jsr $b3d8 的「组基→行指针→8 字节行」双层间接 ＋ 装载面现场。
+ * 口径沿用 [P] 的教训：返回进位只在「jsr 之后的那条指令」上读；入口址挂钩**只用来取装载前的
+ * 目标格现场**（那里读 pre 是安全的，读 orig() 之后的状态不安全）。
+ * 站点由静态扫描全图给出（tools/record_domain_static.js [S5] 同一口径），不靠注释。*/
+const recSites=[];
+for(let ph=0;ph<0x40010;ph++){ const d=SS.dec(ph);
+  if(d&&d.mn==="jsr"&&d.abs===0xb3d8) recSites.push({jsr:ph,after:ph+3,
+    next:SS.dec(ph+3)?String(SS.dec(ph+3).text).trim():"?",own:(SS.routineAt(ph)||{}).name||null}); }
+let recN=0,recPreBal=0;
+const cellSnap=(X)=>{ const o={}; for(let k=0;k<6;k++){
+    o["c"+(0x08+X+k).toString(16)]=m[0x08+X+k]; o["c"+(0x1d+X+k).toString(16)]=m[0x1d+X+k]; } return o; };
+const recPre=[];
+const GATE=SS.routineByName.get("pair_table_ptr_gate");
+if(!hook(GATE.entry,(c,orig)=>{ recPreBal++;
+  recPre.push({f:frame,inw:inWin(frame),X:m[0x1c],pre:cellSnap(m[0x1c]),
+    grp0:m[0x29]|(m[0x2a]<<8),row0:m[0x2b]|(m[0x2c]<<8)});
+  orig(c); })) miss.push({neg:"rec_gate_hook_fail"});
+for(const st of recSites){ if(!hook(st.after,(c,orig)=>{ recN++;
+    const p=recPre.pop();
+    if(p) recPreBal--;
+    if(inWin(frame)){ const Y=m[0x1b],X=m[0x1c];
+      logs.push({s:seq++,t:"R",f:frame,lap,tk:tickCall,ic,site:hex5(st.jsr),siteOwn:st.own,
+        c:c.c?1:0,Y,v19:m[0x19],v1a:m[0x1a],v1c:X,
+        bf:m[0xbf+Y],c7:m[0xc7+Y],
+        grp:m[0x29]|(m[0x2a]<<8),row:m[0x2b]|(m[0x2c]<<8),
+        preGrp:p?p.grp0:null,preRow:p?p.row0:null,
+        cam:[m[0xad+Y],m[0xb6+Y]],base:[m[0x77+Y],m[0x80+Y]],
+        pre:(p&&p.inw)?p.pre:null,post:cellSnap(X),preF:p?p.f:null}); }
+    orig(c); }))
+    miss.push({neg:"rec_ret_hook_fail",site:hex5(st.after),own:st.own}); }
+L0("jsr $b3d8 站点="+recSites.map(x=>hex5(x.jsr)+"→观测点 "+hex5(x.after)+" ["+x.own+"] "+x.next).join("  |  "));
+
 /* [W] 写入面 */
 /* [G] **全帧**（不受 --win 限制）的负证明计数器：$3E7..$3FF 与 $BF..$CD 每一次写入都记账，
  *     因为「$3F5.. 从未被写过」这种全称命题不能只在分析窗内成立。*/
@@ -258,5 +290,35 @@ L("\n[A7] 谓词调用站点与进位双通道");
   L("  入口挂钩进位(clate) 与返回观测点进位(c) 不一致="+lateBad+
     (exLate.length?"  例："+JSON.stringify(exLate):""));
   L("  ⇒ 判据一律用 [P].c；clate 的差值是**量具口径**问题，不是机器判定问题（详见 evidence §5）。"); }
+
+/* [A8] 记录域装载层汇总（本批批次问题：带内到底装载了哪个组／哪一行）*/
+L("\n[A8] 记录域装载（[R] 层）");
+{ const R=by("R");
+  L("  装载返回观测点="+R.length+"  入口挂钩="+recPreBal+" 挂钩未配对残余（应为 0）");
+  const sg=new Map(); for(const l of R){ const k=l.site+" ["+l.siteOwn+"]";
+    const e=sg.get(k)||{n:0,load:0,empty:0,ys:new Set()}; e.n++;
+    if(l.c===0) e.load++; else e.empty++; e.ys.add(l.Y); sg.set(k,e); }
+  for(const [k,v] of [...sg.entries()].sort((a,b)=>b[1].n-a[1].n))
+    L("    "+k.padEnd(44)+" 返回="+String(v.n).padStart(6)+"  装载(C=0)="+String(v.load).padStart(6)+
+      "  空记录(C=1)="+String(v.empty).padStart(6)+"  $1B 域{"+[...v.ys].sort((a,b)=>a-b).join(",")+"}");
+  const bfs=new Map(), grps=new Map(), rows=new Map(), pairs=new Map();
+  for(const l of R){ bfs.set(l.bf,(bfs.get(l.bf)||0)+1);
+    if(l.c===0){ grps.set(l.grp,(grps.get(l.grp)||0)+1); rows.set(l.row,(rows.get(l.row)||0)+1);
+      const k="$00BF=$"+l.bf.toString(16)+" $00C7=$"+l.c7.toString(16);
+      pairs.set(k,(pairs.get(k)||0)+1); } }
+  L("  装载事件里 $00BF 取值分布："+[...bfs.entries()].sort((a,b)=>b[1]-a[1])
+    .map(e=>"$"+e[0].toString(16)+"×"+e[1]).join(" "));
+  L("  装载事件里 $00BF≥30（越出表长）的次数="+
+    [...bfs.entries()].filter(e=>e[0]>=30).reduce((a,b)=>a+b[1],0));
+  L("  装载到的唯一组基数="+grps.size+"  唯一行数="+rows.size);
+  L("  装载 (bf,c7) 组合数="+pairs.size+"；最常见："+
+    [...pairs.entries()].sort((a,b)=>b[1]-a[1]).slice(0,12).map(e=>e[0]+"×"+e[1]).join("  "));
+  let delta=0, same=0; for(const l of R){ if(!l.pre) continue;
+    const ch=Object.keys(l.post).filter((k)=>l.pre[k]!==l.post[k]);
+    if(ch.length) delta++; else same++; }
+  L("  装载前后目标格有变化="+delta+"  完全未变="+same+"（空记录应当落在「完全未变」里）");
+  let pairBad=0; for(const l of R){ if(!l.pre) continue;
+    if(l.preF!==l.f) pairBad++; }
+  L("  入口/返回跨帧的装载事件="+pairBad+"（VBlank 落在例程中间；[R] 事件按返回点归属）"); }
 
 L("\n纪律：本工具只记现场不复算；六条数组的语义一律不在本批裁决（不命名 R-*、Game::tick() 不接线）。");
