@@ -12,7 +12,7 @@
   #hint { margin-top: 10px; color: #5fbf5f; font-size: 14px; letter-spacing: 1px; }
   kbd { border: 1px solid #3a8a3a; background: #0a2a0a; padding: 1px 5px; border-radius: 3px; }
 
-  /* ---- touch controls: shown only on coarse-pointer (touch) devices ---- */
+  /* ---- touch controls: two gesture rings, shown only on coarse-pointer devices ---- */
   #touch { display: none; }
   @media (pointer: coarse) {
     #touch { display: block; }
@@ -20,20 +20,23 @@
     canvas { max-height: calc(100vh - 168px); margin-top: 8px; }
   }
   #touch { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
-  .pad { position: absolute; bottom: 12px; pointer-events: auto;
+  .ring { position: absolute; bottom: 12px; width: 148px; height: 148px;
+    border: 2px solid #2a5a2a; border-radius: 50%; background: rgba(6, 26, 6, .45);
+    box-shadow: 0 0 24px #0a3a0a inset; pointer-events: auto;
     touch-action: none; -webkit-user-select: none; user-select: none; }
-  #padL { left: 12px; width: 140px; height: 140px; border: 2px solid #2a5a2a;
-    border-radius: 50%; background: rgba(6, 26, 6, .45); box-shadow: 0 0 24px #0a3a0a inset; }
-  .tbtn { position: absolute; width: 46px; height: 46px; border-radius: 50%;
-    border: 1px solid #3a8a3a; background: rgba(10, 42, 10, .85); color: #78ff78;
-    font: bold 17px 'Courier New', monospace; line-height: 46px; text-align: center; padding: 0; }
-  .tbtn:active { background: #124a12; }
-  #tb-A { left: 3px; top: 47px; }  #tb-D { right: 3px; top: 47px; }
-  #tb-S { left: 47px; bottom: 3px; }
-  #padR { right: 12px; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
-  #padR .row { display: flex; gap: 8px; }
-  #padR .tbtn { position: static; width: 54px; height: 54px; border-radius: 12px; line-height: 54px; }
-  #padR .tbtn.wide { width: 116px; }
+  .ring::before { content: ''; position: absolute; left: 50%; top: 50%;
+    width: 52px; height: 52px; margin: -26px 0 0 -26px; border: 1px solid #2a5a2a;
+    border-radius: 50%; }
+  .ring.on { background: rgba(18, 74, 18, .55); }
+  .zn { position: absolute; color: #78ff78; font: bold 14px 'Courier New', monospace;
+    pointer-events: none; opacity: .95; }
+  #ringL { left: 12px; }  #ringR { right: 12px; }
+  #ringL .zn.lzL { left: 10px; top: 67px; }   #ringL .zn.lzR { right: 10px; top: 67px; }
+  #ringL .zn.lzD { left: 66px; bottom: 10px; }
+  #ringR .zn.rzU { left: 67px; top: 10px; }   #ringR .zn.rzR { right: 10px; top: 67px; }
+  #ringR .zn.rzD { left: 67px; bottom: 10px; } #ringR .zn.rzL { left: 10px; top: 67px; }
+  #ringR .zn.rzC { left: 67px; top: 67px; }
+
 </style>
 <div id="wrap">
   <canvas id="screen" width="840" height="576" tabindex="0"></canvas>
@@ -44,15 +47,11 @@
 </div>
 
 <div id="touch">
-  <div class="pad" id="padL" title="move / turn">
-    <button class="tbtn" id="tb-A">A</button>
-    <button class="tbtn" id="tb-D">D</button>
-    <button class="tbtn" id="tb-S">S</button>
+  <div class="ring" id="ringL">
+    <b class="zn lzL">&lt;A</b><b class="zn lzR">D&gt;</b><b class="zn lzD">vS</b>
   </div>
-  <div class="pad" id="padR" title="attack">
-    <div class="row"><button class="tbtn" id="tb-I">I</button><button class="tbtn" id="tb-J">J</button></div>
-    <div class="row"><button class="tbtn" id="tb-L">L</button><button class="tbtn" id="tb-M">M</button></div>
-    <div class="row"><button class="tbtn wide" id="tb-K">K</button></div>
+  <div class="ring" id="ringR">
+    <b class="zn rzU">^I</b><b class="zn rzR">L&gt;</b><b class="zn rzD">vM</b><b class="zn rzL">&lt;J</b><b class="zn rzC">K</b>
   </div>
 </div>
 <script src="gen/assets.gen.js"></script>
@@ -91,8 +90,9 @@
   canvas.addEventListener('mousedown', function () { world.anyPress = true; canvas.focus(); });
   canvas.focus(); if (window.focus) window.focus();
 
-  // ---- touch buttons: same latch model as the keyboard (one push per tap, no auto-repeat) ----
+  // ---- gesture rings: zone decided by touch angle, same latch model as keyboard ----
   function touchPress(ch) {
+    if (!ch) return;
     if (world.state === 'playing') {
       const code = Swash.KEYMAP[ch];
       if (code) world.keyQueue.push(code);
@@ -101,21 +101,53 @@
     world.anyPress = true;
     if (world.state === 'boot' || world.state === 'instr') world.input.key = ch;
   }
-  ['A', 'D', 'S', 'I', 'J', 'K', 'L', 'M'].forEach(function (ch) {
-    const el = document.getElementById('tb-' + ch);
+  function bindRing(el, zoneOf) {
     if (!el || !el.addEventListener) return;
+    let activeId = null, lastZone = null;
+    function fire(e) {
+      const z = zoneOf(e);
+      if (!z || z === lastZone) return;
+      lastZone = z;
+      touchPress(z);
+    }
     el.addEventListener('pointerdown', function (e) {
       if (e.preventDefault) e.preventDefault();
-      touchPress(ch);
+      activeId = e.pointerId !== undefined ? e.pointerId : 1;
+      lastZone = null;
+      if (el.classList) el.classList.add('on');
+      if (world.state !== 'playing') { world.anyPress = true; }
+      fire(e);
     });
-  });
-  const ringEl = document.getElementById('padL');
-  if (ringEl && ringEl.addEventListener) {
-    ringEl.addEventListener('pointerdown', function (e) {           // tap ring rim = PRESS ANY KEY
-      if (e.preventDefault) e.preventDefault();
-      if (world.state !== 'playing') world.anyPress = true;
-    });
+    el.addEventListener('pointermove', function (e) { if (activeId !== null) fire(e); });
+    function end(e) {
+      if (activeId === null) return;
+      if (e.pointerId === undefined || e.pointerId === activeId) {
+        activeId = null; lastZone = null;
+        if (el.classList) el.classList.remove('on');
+      }
+    }
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
   }
+  function ringZone(el, e, map) {
+    if (!el.getBoundingClientRect || typeof e.clientX !== 'number') return null;
+    const r = el.getBoundingClientRect();
+    const dx = e.clientX - (r.left + r.width / 2);
+    const dy = e.clientY - (r.top + r.height / 2);
+    if (Math.hypot(dx, dy) <= r.width * 0.18) return map.center;
+    let deg = Math.atan2(dy, dx) * 180 / Math.PI;
+    if (deg < 0) deg += 360;                     // 0=right, clockwise: 90=down
+    const q = Math.round(((deg % 360) + 360) % 360 / 90) % 4;  // 0=R 1=D 2=L 3=U
+    return map[['R', 'D', 'L', 'U'][q]];
+  }
+  const ringLEl = document.getElementById('ringL');
+  const ringREl = document.getElementById('ringR');
+  bindRing(ringLEl, function (e) {              // left ring: move/turn by touch direction
+    return ringZone(ringLEl, e, { R: 'D', D: 'S', L: 'A', U: null, center: null });
+  });
+  bindRing(ringREl, function (e) {              // right ring: I high / L flat / M low / J back / K recover
+    return ringZone(ringREl, e, { R: 'L', D: 'M', L: 'J', U: 'I', center: 'K' });
+  });
 
   function render() {
     Swash.render(world, buf.data);
