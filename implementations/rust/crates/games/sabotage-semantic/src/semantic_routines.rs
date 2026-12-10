@@ -54,6 +54,7 @@ pub fn dispatch<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
         0x4c32 => draw_para_body(c, bus),
         0x6a87 => draw_bomb(c, bus),
         0x6368 => erase_draw_flier(c, bus),
+        0x4ce6 => check_fall_hit(c, bus),
         0x40dd => late_entry(c, bus),
         0x5dea => fire_shell(c, bus),
         0x5eac => update_shells(c, bus),
@@ -1761,6 +1762,14 @@ fn cpy_zp<B: Bus>(c: &mut Cpu, bus: &mut B, addr: u8) {
     let _ = fetch_const(c, bus, 0xC4);
     let v = zp_read(c, bus, addr);
     c.cmp(c.y, v);
+    edge(c);
+}
+
+#[inline]
+fn cpx_zp<B: Bus>(c: &mut Cpu, bus: &mut B, addr: u8) {
+    let _ = fetch_const(c, bus, 0xE4);
+    let v = zp_read(c, bus, addr);
+    c.cmp(c.x, v);
     edge(c);
 }
 
@@ -3958,6 +3967,78 @@ fn draw_para_no_chute<B: Bus>(c: &mut Cpu, bus: &mut B) {
     lda_ind_y(c, bus, 0x76);
     eor_imm(c, bus, 0x08);
     jmp_abs(c, bus, 0x4C32);
+}
+
+/// `$4CE6-$4D36`: scan the eight para records for one that overlaps the gun's
+/// column/row window. On a hit the record is marked `$FF` and `explode_para`
+/// is called; the routine then returns to the dispatcher at the `jsr` target.
+fn check_fall_hit<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    pha(c, bus, 0x8A);
+    txa(c, bus, 0x48);
+    pha(c, bus, 0xA2);
+    ldx_imm(c, bus, 0x00);
+    stx_zp(c, bus, 0x7F);
+    loop {
+        ldx_zp(c, bus, 0x7F);
+        lda_abs_x(c, bus, 0x436D);
+        ora_abs_x(c, bus, 0x436E);
+        let zero = c.z;
+        let _ = branch_rel(c, bus, 0xF0, 0x30, zero, 0xBD);
+        if !zero {
+            lda_abs_x(c, bus, 0x436F);
+            cmp_zp(c, bus, 0x7B);
+            let zero = c.z;
+            let _ = branch_rel(c, bus, 0xD0, 0x29, !zero, 0xE4);
+            if zero {
+                cpx_zp(c, bus, 0x78);
+                let zero = c.z;
+                let _ = branch_rel(c, bus, 0xF0, 0x25, zero, 0xA5);
+                if !zero {
+                    lda_zp(c, bus, 0x7D);
+                    clc(c, bus, 0x69);
+                    adc_imm(c, bus, 0x09);
+                    cmp_abs_x(c, bus, 0x4370);
+                    let carry = c.c;
+                    let _ = branch_rel(c, bus, 0x90, 0x1B, !carry, 0xBD);
+                    if carry {
+                        lda_abs_x(c, bus, 0x4370);
+                        clc(c, bus, 0x69);
+                        adc_imm(c, bus, 0x04);
+                        cmp_zp(c, bus, 0x7D);
+                        let carry = c.c;
+                        let _ = branch_rel(c, bus, 0x90, 0x11, !carry, 0xBD);
+                        if carry {
+                            lda_abs_x(c, bus, 0x436D);
+                            cmp_imm(c, bus, 0xFF);
+                            let zero = c.z;
+                            let _ = branch_rel(c, bus, 0xF0, 0x0A, zero, 0xA9);
+                            if !zero {
+                                lda_imm(c, bus, 0xFF);
+                                sta_abs_x(c, bus, 0x436D);
+                                lda_imm(c, bus, 0x01);
+                                jsr_push(c, bus, 0x36, 0x4D);
+                                explode_para(c, bus);
+                                return;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        lda_zp(c, bus, 0x7F);
+        clc(c, bus, 0x69);
+        adc_imm(c, bus, 0x05);
+        sta_zp(c, bus, 0x7F);
+        cmp_imm(c, bus, 0x28);
+        if branch_rel(c, bus, 0x90, 0xBB, !c.c, 0x68) {
+            continue;
+        }
+        break;
+    }
+    pla(c, bus, 0xAA);
+    tax(c, bus, 0x68);
+    pla(c, bus, 0x60);
+    do_rts(c, bus, 0x60, 0x48);
 }
 
 /// `$4D36-$4D4A`: push the para's x/y position plus three zero bytes and tail

@@ -1493,6 +1493,85 @@ fn routines() -> Vec<Routine> {
             ],
         },
         Routine {
+            name: "check_fall_hit",
+            entry: 0x4CE6,
+            cases: vec![
+                // All eight records empty: full scan, restore, rts.
+                Case::new("all-empty")
+                    .patch(0x436D, 0x00)
+                    .patch(0x436E, 0x00)
+                    .patch(0x4372, 0x00)
+                    .patch(0x4373, 0x00)
+                    .patch(0x4377, 0x00)
+                    .patch(0x4378, 0x00)
+                    .patch(0x437C, 0x00)
+                    .patch(0x437D, 0x00)
+                    .patch(0x4381, 0x00)
+                    .patch(0x4382, 0x00)
+                    .patch(0x4386, 0x00)
+                    .patch(0x4387, 0x00)
+                    .patch(0x438B, 0x00)
+                    .patch(0x438C, 0x00)
+                    .patch(0x4390, 0x00)
+                    .patch(0x4391, 0x00),
+                // Active record but a different column.
+                Case::new("no-column-match")
+                    .patch(0x436D, 0x01)
+                    .patch(0x436E, 0x00)
+                    .patch(0x436F, 0x11)
+                    .patch(0x4370, 0x20)
+                    .patch(0x7B, 0x10)
+                    .patch(0x78, 0x05)
+                    .patch(0x7D, 0x20),
+                // Column matches but the record index equals $78.
+                Case::new("row-skip")
+                    .patch(0x436D, 0x01)
+                    .patch(0x436E, 0x00)
+                    .patch(0x436F, 0x10)
+                    .patch(0x4370, 0x20)
+                    .patch(0x7B, 0x10)
+                    .patch(0x78, 0x00)
+                    .patch(0x7D, 0x20),
+                // Gun row window misses below the para.
+                Case::new("window-miss-low")
+                    .patch(0x436D, 0x01)
+                    .patch(0x436E, 0x00)
+                    .patch(0x436F, 0x10)
+                    .patch(0x4370, 0x40)
+                    .patch(0x7B, 0x10)
+                    .patch(0x78, 0x05)
+                    .patch(0x7D, 0x20),
+                // Gun row window misses above the para.
+                Case::new("window-miss-high")
+                    .patch(0x436D, 0x01)
+                    .patch(0x436E, 0x00)
+                    .patch(0x436F, 0x10)
+                    .patch(0x4370, 0x10)
+                    .patch(0x7B, 0x10)
+                    .patch(0x78, 0x05)
+                    .patch(0x7D, 0x20),
+                // Full window hit: record marked $FF and explode_para called.
+                Case::new("hit")
+                    .patch(0x436D, 0x01)
+                    .patch(0x436E, 0x00)
+                    .patch(0x436F, 0x10)
+                    .patch(0x4370, 0x20)
+                    .patch(0x7B, 0x10)
+                    .patch(0x78, 0x05)
+                    .patch(0x7D, 0x20),
+                // Already $FF: the hit is skipped.
+                Case::new("already-ff")
+                    .patch(0x436D, 0xFF)
+                    .patch(0x436E, 0x00)
+                    .patch(0x436F, 0x10)
+                    .patch(0x4370, 0x20)
+                    .patch(0x7B, 0x10)
+                    .patch(0x78, 0x05)
+                    .patch(0x7D, 0x20),
+                Case::random("random0"),
+            ],
+        },
+        Routine {
             name: "draw_para_body",
             entry: 0x4C32,
             cases: vec![
