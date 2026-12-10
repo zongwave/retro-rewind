@@ -1,0 +1,99 @@
+# Sabotage 独立领域模型（`sabotage-domain`）评估
+
+状态：评估结论，未实施。日期：2026-12-10。
+
+## 1. 问题
+
+当前 Rust 侧有两条执行路径：
+
+| crate | 路径 | 依赖 | 目标 |
+|---|---|---|---|
+| `sabotage` | ROM 兼容执行 | 原始镜像 + `apple2-machine` | 逐周期复现原程序 |
+| `sabotage-semantic` | 零 ROM 兼容执行 | `apple2-machine`（CPU/Bus/HGR/软开关） | 无 ROM 时仍复现机器行为 |
+
+两条路径都保留 Apple II 机器语义：6502 寄存器、总线访问、周期、HIRES 地址、
+软开关。`sabotage-semantic` 的 50 个手写例程已经用总线级差分证明与原指令流等价，
+但它**不是**独立游戏模型：它仍然按 6502 例程和内存布局组织。
+
+问题：是否值得再建一个不依赖 Apple II / 6502 的 `sabotage-domain`？
+
+## 2. 结论
+
+**值得做，但现在不是实施时机。** 建议先保持 `sabotage-semantic` 作为兼容基线，
+等下列触发条件出现后再立项：
+
+1. 需要非 Apple II 前端（原生窗口、Web/WASM 之外的平台）且不愿携带机器模拟；
+2. 需要修改游戏规则/平衡性，而兼容路径必须保持原样；
+3. 需要可读的实体/状态 API 供测试、回放或工具使用；
+4. `sabotage-semantic` 的机器耦合开始阻碍新功能，而不是仅仅“看起来不够现代”。
+
+在此之前，领域知识的真源仍是 JS 语义层 + Rust 语义例程 + 证据文档，三者互相校验。
+
+## 3. 已有可复用资产
+
+- **实体与状态清单**：`update_paras`、`update_fliers`、`update_bombs`、`update_shells`、
+  `update_shrapnel`、`check_sabotage` 等例程已经把槽位布局、状态字节、计时器、
+  速度/位置积分和碰撞窗口写成 Rust 函数。
+- **数值规则**：得分/最高分、波次与难度、投放闸门、地面高度表、HGR 位图掩码。
+- **验证夹具**：`routine_equiv_tests.rs`（311 case）、`three_way.sh`（Original↔JS↔Rust）、
+  20,000 帧 fuzz 带、九条 evidence 定向带。
+- **数据表**：`data.rs` 的稀疏 RAM、`generated.rs` 的指令流可作为行为 oracle。
+
+这些资产使领域模型不必从反汇编重新推导，而可以从“已证明等价的例程”提炼。
+
+## 4. 建议的 crate 形状（未来）
+
+```text
+crates/games/sabotage-domain/
+    src/
+        lib.rs
+        state.rs        # GameState: score/high_score/wave/ground/gun/entities
+        entities.rs     # Para/Flier/Bomb/Shell/Shrapnel 槽位与生命周期
+        rules.rs        # 投放、命中、得分、地面破坏、波次推进
+        clock.rs        # 固定步长 tick，不依赖 CPU 周期
+        input.rs        # 抽象输入（角度/开火/开始）
+        render.rs       # 可选：抽象绘制指令，不直接写 HGR
+    tests/
+        golden_vs_semantic.rs  # 同一输入带下与 sabotage-semantic 的状态对齐
+```
+
+原则：
+
+- **不引入 `apple2-machine` 依赖**；坐标、速度、计时器用显式整数/定点类型。
+- **不复制 6502 例程结构**；按游戏概念组织（实体、规则、时钟）。
+- **以 `sabotage-semantic` 为 oracle**：每个 tick 抽取规范化状态（分数、槽位、
+  位置、状态、计时器、地面高度），与语义后端对拍；差异必须可解释。
+- **渲染与音频是端口**，不是领域模型的一部分；HGR 位图只作为兼容后端的输出。
+
+## 5. 分阶段路线（若立项）
+
+1. **状态快照协议**：定义 `DomainSnapshot`（实体槽、分数、波次、地面、枪角），
+   在 `sabotage-semantic` 侧实现导出；先只读、不对拍。
+2. **只读镜像模型**：从语义后端每帧导入快照，领域模型只做查询/断言，
+   验证字段映射与生命周期。
+3. **纯函数规则**：先迁移无副作用规则（得分、投放闸门、命中窗口、
+   地面高度查询），用表驱动测试对齐语义例程。
+4. **固定步长 tick**：迁移实体更新与碰撞，逐步替换导入；每个子系统单独对拍。
+5. **前端接入**：原生/WASM 渲染端口；兼容后端继续作为回归 oracle。
+
+每阶段独立提交、独立门禁；任何阶段都不得修改 `sabotage-semantic` 的行为。
+
+## 6. 风险
+
+| 风险 | 说明 | 缓解 |
+|---|---|---|
+| 双实现漂移 | 领域模型与兼容后端各自演化 | 以语义后端为 oracle，CI 跑状态对拍 |
+| 过度抽象 | 为单游戏设计通用 ECS/运行时 | 只建 `sabotage-domain`，不建通用引擎 |
+| 丢失机器证据 | 领域模型“更好玩”但不再等价 | 兼容路径永久保留，golden 不降级 |
+| 周期语义 | 领域 tick 与原程序帧/周期不同 | 明确固定步长映射，逐帧对拍而非逐周期 |
+
+## 7. 建议
+
+短期（当前批次之后）：继续扩大 `sabotage-semantic` 的例程覆盖与验证强度，
+把 50 个命名例程的总线级等价固定下来；不新建 crate。
+
+中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
+先证明字段映射，再迁移规则。
+
+长期：`sabotage-domain` 与 `sabotage-semantic` 并存——前者回答“游戏是什么”，
+后者回答“原程序在 Apple II 上如何运行”。两者共享证据与夹具，不共享实现。

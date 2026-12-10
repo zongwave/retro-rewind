@@ -165,6 +165,10 @@ node tools/emit_semantic_rust.js
 执行这一步，并把 `workshop/gen/**` 与 `disasm6502.js` 纳入 `rust.yml` 的路径
 过滤，避免 JS 编译产物更新后 Rust 生成物悄悄过期。
 
+独立领域模型（`sabotage-domain`）的可行性、crate 形状、分阶段路线与风险见
+[`docs/sabotage-domain-evaluation.md`](docs/sabotage-domain-evaluation.md)。
+当前结论：值得做，但暂不实施；`sabotage-semantic` 继续作为兼容基线。
+
 ## 正确性验证
 
 Rust 核不靠“看起来像”验收。ROM 后端用 `sabotage/tests/golden.rs`，零 ROM 后端用
