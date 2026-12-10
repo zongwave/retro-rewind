@@ -69,6 +69,13 @@ const STEP_LEN_L = [55, 63, 71, 79, 87, 95, 55, 63];
 //   内含 sta $C055 + $0366 X=0/Y=#$20）再 A=#$1F / #$0B 进 $1BD4；其余档只有一次 $1BD4。
 const MILESTONES = [[0x15, 0x0B], [0x21, 0x1F], [0x2B, 0x1B], [0x36, 0x0B],
                     [0x3E, 0x17], [0x4A, 0x21], [0x53, 0x19], [0x62, 0x0D]];
+// P15 质量项（有意偏离原机，见 docs/P8_DYNAMIC §7.20）：攻击姿态保持上限。
+// 原机攻击姿态（THRUST/BACK/LOW）无任何超时：刺出后即便完全松键，$E8 永远保持出招态，
+// 主循环 $10E2 每帧判定 → 敌人一走进射程就被"空砍"击杀（挂机地雷）。原机靠玩家持续按键
+// + 键盘自动重复掩盖该行为；网页版触屏/单键场景没有重复流，故加衰减：连续 POSE_HOLD
+// 帧无键则自动回落待机姿态。8 帧 ≈ 0.5s，大于原机键重复间隔（30cps ≈ 2 tick），不影响正常连打。
+const POSE_HOLD = 8;
+const ATK_POSES = new Set([0x04, 0x0A, 0x03, 0x0C, 0x05, 0x0B]);  // THRUST_L/R BACK_L/R LOW_L/R
 const EXTRA_LIFE_AT = 0x17;             // $1156: 分数 == $17 加一条命
 const KEYMAP = { A: 0xC1, D: 0xC4, S: 0xD3, I: 0xC9, J: 0xCA, K: 0xCB, L: 0xCC, M: 0xCD };
 
@@ -166,6 +173,7 @@ function makeWorld(seed) {            // P12：真表后世界与 seed 无关（
     best: 0,
     assets: null,
     bootChar: 0,
+    poseHold: 0,                       // P15：攻击姿态已连续保持的无键帧数
     hitLog: [],                        // 验证用事件流水（确定性）
     flash: 0,                          // 被刺/击杀的视觉反馈帧
     drawFrames: 0,                     // $0A8F 出帧次数（原机一迭代可出多帧）
@@ -174,7 +182,7 @@ function makeWorld(seed) {            // P12：真表后世界与 seed 无关（
 function restart(w) {   // $16B0 → $1803：新开局（保留 best）
   if (score(w) > w.best) { w.best = score(w); writeBest(w.best); }
   w.z = makeZP(); w.cycles = 0; w.wait = 0; w.keyQueue.length = 0;
-  w.speed = 0x09; w.hitLog = []; w.frame = 0; w.flash = 0; w.drawFrames = 0;
+  w.speed = 0x09; w.poseHold = 0; w.hitLog = []; w.frame = 0; w.flash = 0; w.drawFrames = 0;
   w.state = 'playing';
 }
 function score(w) { return w.z.$09C1 * 256 + w.z.$09C0; }   // $09C1:$09C0
@@ -214,6 +222,11 @@ function r0C16(w) {
   if (!k) {                                   // $0C19 BPL $0C69：无键 → 只 INC $4E
     z.$E3 |= 0x80; z.$EC |= 0x80;
     z.$4E = (z.$4E + 1) & 0xFF;
+    // P15 质量项：攻击姿态超时回落（原机无此逻辑，见 POSE_HOLD 定义处注释）
+    if (ATK_POSES.has(z.$E8) && ++w.poseHold >= POSE_HOLD) {
+      z.$E8 = (z.$E3 & 0x40) ? POSE.IDLE_R : POSE.IDLE_L;
+      w.poseHold = 0;
+    }
     return;
   }
   r0C1B(w, k);
@@ -223,7 +236,7 @@ function r0C16(w) {
 function r0C1B(w, k) {
   const z = w.z;
   const faceR = () => (z.$E3 & 0x40) !== 0;
-  z.$FE = k; z.$09CB = 0;                      // $0C1E-$0C25
+  z.$FE = k; z.$09CB = 0; w.poseHold = 0;                      // $0C1E-$0C25
   z.$EC &= 0x7F; z.$E3 &= 0x7F;                // $0AB3 有键支路清 bit7
   switch (k) {
     case KEYMAP.S:                             // $0C2A 转身：翻 $E3 bit6 + 该面待机姿态

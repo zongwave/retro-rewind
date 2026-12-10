@@ -223,4 +223,21 @@ function distL(w, d) { w.z.$08D1 = (w.z.$ED - d) & 0xFF; }   // $08D8 = $ED - $0
   assert.notStrictEqual(h0, h1, 'HUD 分数进入渲染');
   assert.ok(drawPx(w) > 200, '对局画面有内容');
 }
-console.log('FLOWSIM PASS  boot/title/A-D-S/L 门禁/击杀/射程/对拼深浅/出生分档/被刺/送命/里程碑/低位生物/空转帧/HUD 全绿');
+// 16) P15 质量项：攻击姿态衰减——出招后松键，不再留下"挂机地雷"（原机攻击姿态永不过期）
+{
+  const w = live(); freeze(w); face(w, true); w.z.$08DE = 0x12; distR(w, 14);
+  press(w, 'L');
+  assert.strictEqual(w.z.$E8, Z.THRUST_R, '出招即刺姿');
+  for (let i = 0; i < 9; i++) { freeze(w); distR(w, 14); Swash.tick(w); }   // 9 帧无键
+  assert.strictEqual(w.z.$E8, Z.IDLE_R, 'POSE_HOLD 帧无键 → 自动回落待机');
+  w.z.$08DE = 0x12; distR(w, 9);
+  freeze(w); Swash.tick(w);
+  assert.strictEqual(Swash.score(w), 0, '衰减后敌人走进射程不再被空砍（旧行为=必杀）');
+  assert.strictEqual(w.z.$00E9 & 0xC0, 0x80, '衰减不误杀：右人形仍在场');
+  const w2 = live(); freeze(w2); face(w2, true); w2.z.$08DE = 0x12; distR(w2, 14);
+  press(w2, 'L');
+  for (let i = 0; i < 3; i++) { freeze(w2); distR(w2, 12); Swash.tick(w2); }
+  distR(w2, 9); freeze(w2); w2.keyQueue.push(Swash.KEYMAP.L); Swash.tick(w2);
+  assert.strictEqual(Swash.score(w2), 1, '衰减窗口内正常出招仍即时必杀（手感不变）');
+}
+console.log('FLOWSIM PASS  boot/title/A-D-S/L 门禁/击杀/射程/对拼深浅/出生分档/被刺/送命/里程碑/低位生物/空转帧/HUD/P15 姿态衰减 全绿');
