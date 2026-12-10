@@ -305,3 +305,12 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
 - `$09DD` 全码域仅 3 触点 ⇒ 生命周期结案；`#$3C` = 静默档。死段 `$18A8` 记录在案。
 - 基线 P11b：smoke `score=53 kills=53 rounds=5 hash=18cb22f4`（P11 `9f16ca11` 作废），五 seed 表见 §7.15；
   flowsim 新增 6c（双档出生间距断言）。§7.17 新章。
+
+### 15c. 开放项清扫（同日追加）✅
+
+- **`sheet_top24.png` 重做结案**：该图为未入库的中间产物（git ls-files 验证），其内容已由
+  `workshop/frames_dyn/sprites_strip.png`（`gen/sprites.gen.js` 同源提取，配色与 title_shared 一致）
+  取代，标题页美术由 P4 `assets.gen.js` 承担 ⇒ 不再单独重做。P8_DYNAMIC §7.16-6 同步改写为结案口径。
+- **$1D00 门限**：已在 P8_DYNAMIC §7.16 归为"经验参数"，停止追设计意图。
+- **剩余唯一开放项：actor 物种命名**（人形×2/低位×2 = 海盗/萨马里/狗/蛇/蜘蛛 谁是谁）——
+  `docs/strings.txt` 盘内明文无对应命名证据，视觉推测不肯当事实，挂起。

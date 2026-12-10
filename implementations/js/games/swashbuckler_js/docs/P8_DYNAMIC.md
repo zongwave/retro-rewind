@@ -393,7 +393,8 @@ seed 1     {score:79, lives:3, rounds:8, hash:380ab57e}
    `$1D00` 中段门限（`$64/$E6` 退避/逼近带）的设计意图仍归"经验参数"。
 6. 【P10 结案】真精灵已按 `$1700` 指针表 + 4 字节头口径提取（`workshop/tools/extract_sprites.js`）、
    入库为派生资产 `gen/sprites.gen.js` 并接入渲染（§8）；`gallery_dsk_straight/` 已被 `frames_dyn/`
-   真帧取代；`sheet_top24.png` 重做仍待办（标题页美术已由 P4 `assets.gen.js` 承担）。
+   真帧取代；`sheet_top24.png`（未入库的中间产物）结案：已由 `gen/sprites.gen.js` 提取的
+   `workshop/frames_dyn/sprites_strip.png` 条带图取代，标题页美术由 P4 `assets.gen.js` 承担，不再单独重做。
 
 ### 7.17 波次模型与 `$09DD` 全生命周期（P11b 结案，2026-12-10）
 
