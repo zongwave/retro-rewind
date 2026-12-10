@@ -613,11 +613,12 @@ function r1854(w) {                                // $1854 击杀后派发下�
   z.$00E9 = 0x80; z.$09CD = 0x80;                                  // $1898 双开
   r1A78(w);
 }
-function r1A78(w) {                                // $1A78 击杀越多，两个出生点越外推
-  const z = w.z, k = z.$09C5;
-  if (k < 5) return;
-  const n = k < 8 ? 1 : k < 0x0C ? 2 : k < 0x10 ? 3 : k < 0x14 ? 4 : 5;
+function r1A78(w) {                                // $1A78 双开出生间距分档（P11b 逐字节实断，旧表方向反了）
+  const z = w.z, k = z.$09C5;                        // 档位 = INC $08D0 / DEC $08D1 成对数（$1A92-$1AB3 级联）
+  if (k < 5) return;                                 // $1AB9 → $18B3 保持两侧默认边位 $20/$00
+  const n = k < 8 ? 6 : k < 0x0C ? 5 : k < 0x10 ? 4 : k < 0x14 ? 3 : 2;   // 5-7→$1A92(6) 8-B→5 C-F→4 10-13→3 ≥14→$1AAA(2)
   for (let i = 0; i < n; i++) { z.$08D0++; z.$08D1--; }
+  // 原机块尾 $1ABC JSR $0B43（出帧时重算距离快照）——JS 距离在 rXXXX 内即算，等价
 }
 function r19D5(w) {                                // $19D5 特殊出场门（低位生物入场）
   const z = w.z;

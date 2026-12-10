@@ -357,22 +357,23 @@ $08D7 <= $02 ⇒ INC $08D0（贴到 2 格内被推开）；$08D0 >= $1E ⇒ DEC 
 - `index.html` 的输入模型同步改成 `keyQueue`（对局中，硬件锁存 ⇒ 一帧只认最后一个键）+
   `input.key`（boot/instr 打字机）+ `anyPress`（title/over 的 PRESS ANY KEY）。
 
-### 7.15 实测基线（P11 快循环对齐，2026-12-10 重录；作废链：P6 `1fcead84` → P9 占位美术 `97615759`/`a4fa8bc1`/`038580b3`/`00df0df1`/`7c58f2f3` → P10 真精灵 `732c04d6` 一族）
+### 7.15 实测基线（P11b $1A78 分档修正，2026-12-10 重录；作废链：P6 `1fcead84` → P9 占位美术 `97615759`/`a4fa8bc1`/`038580b3`/`00df0df1`/`7c58f2f3` → P10 真精灵 `732c04d6` → P11 快循环 `9f16ca11`）
 
 > P11 漂移说明：`$13BB` 从"无效果"改为 `$1186` 左镜像（击退+快循环+会被刺）+ 深路径尾 `JMP $0C1B` 本帧解码，
-> 玩法数值**真实漂移**（非渲染换代）：seed 7 击杀 108→89 —— bot 此前白白吃左路空刺顿帧，现在要付代价。
+> 玩法数值**真实漂移**（非渲染换代）：seed 7 击杀 108→89（P11）→ 53（P11b：$1A78 中档外推 6 对，敌人出生更远，
+> bot 猎杀节奏随之变慢）。
 > P10 留档：smoke `score=108 kills=108 rounds=11 hash=732c04d6`；headless seeds
 > `{1:902c3a82(87/4/8)} {7:732c04d6(108/2/11)} {42:fada090f(70/3/7)} {99:6cecdb86(135/4/9)} {2024:60250f71(93/3/9)}`。
 ```
-node _tests/_smoke.js      → PASS  score=89 kills=89 rounds=8 hash=9f16ca11（seed 7 / 1500 帧）
-node _tests/_flowsim.js    → FLOWSIM PASS（19 组断言：boot/title/A-D-S/L 门禁/击杀/射程/对拼浅+深(6b P11)/被刺/送命/里程碑/低位生物/空转帧/HUD）
+node _tests/_smoke.js      → PASS  score=53 kills=53 rounds=5 hash=18cb22f4（seed 7 / 1500 帧）
+node _tests/_flowsim.js    → FLOWSIM PASS（断言族：boot/title/A-D-S/L 门禁/击杀/射程/对拼浅+深(6b P11)/出生分档(6c P11b)/被刺/送命/里程碑/低位生物/空转帧/HUD）
 node workshop/tools/_browsim.js → 把 index.html 内联脚本跑在假 DOM 上（挂 SWASH_SPRITES），boot→title→playing 全链 + 3000 帧乱按不抛错
 node js/game.js --headless 1500 <seed>：
-  seed 1   {score:74,  lives:3, rounds:8, hash:7e62696f}
-  seed 7   {score:89,  lives:4, rounds:8, hash:9f16ca11}
-  seed 42  {score:41,  lives:4, rounds:3,  hash:7efc5aef}
-  seed 99  {score:114, lives:4, rounds:9,  hash:e276e73c}
-  seed 2024{score:90,  lives:4, rounds:8,  hash:85bb2de8}
+seed 1     {score:79, lives:3, rounds:8, hash:380ab57e}
+  seed 7     {score:53, lives:3, rounds:5, hash:18cb22f4}
+  seed 42    {score:25, lives:4, rounds:2, hash:622d87ad}
+  seed 99    {score:101, lives:3, rounds:10, hash:81959a85}
+  seed 2024  {score:89, lives:4, rounds:8, hash:a5bc0f8e}
 被动局（完全不按键，seed 3）：state=over、lives=0、score=0（smoke 门 3/4 常绿；被动路径不触发 $1186/$13BB ⇒ 不吃 P11 漂移）。
 （P9 基线原文留档：score/lives/rounds 全部逐字段相同，hash 为 97615759 一族。）
 ```
@@ -380,16 +381,32 @@ node js/game.js --headless 1500 <seed>：
 ### 7.16 仍未闭合（不要当成已知）
 
 1. 4 个 actor 的**物种身份命名**（谁是人形/海盗/萨马里/狗/蛇/蜘蛛）——只有精灵条带位置，没有文本证据。
-2. `$09C5/$09D5` 的领域含义只钉到"该 actor 被击杀次数（影响节拍与出场门限）"，其与波次的关系未证。
+2. 【P11b 结案】不存在独立波次计数器 —— "波" = `$09C5/$09D5`（各侧人形被杀数）的四条下游：
+   `$15DA/$1650` 节拍、`$19D5` 一次性低位生物门（`$09C5∈{5,$0D,$16}`／`$09D5∈{6,$0B,$13,$17}` 触发后自增 ⇒ 每档只炸一次）、
+   `$119E/$13D1` 快循环门禁、`$1A78` 双开出生间距分档（§7.17）。
 3. 【P11 结案】`$143B` 子集逐条对齐（见 §7.11 P11 实断）：五个有效例程 + 两个死 stub；
    深路径尾 `JMP $0C1B` = 本帧解码已实现（`r0C1B/r0C1Btail`）；左镜像 `$13BB` 完整落地（不再是"无效果"）。
 4. 【P10 结案】`$ED`/`$08D0-$08D3` = **水平 hires 字节列**（0-39），x=(pos-xoff)×7 像素；
    纵向位置由精灵头 row0 给定——"二维"分家成**列=位置字节、行=pose 头**两个独立来源，
    `verify_sprites.js` 对真帧逐像素证实（精灵位 100% ⊆ 帧，见 §8.2）。`$1E80` 步进只动列字节。
-5. `$1D00` 中段字节（`$64/$5A/$50/$E6` 这些门限）的原始设计意图、`$09DD/#$3C/#$27/#$54` 门限含义。
+5. 【P11b 部分结案】`$09DD` 生命周期已全量钉死（全码域仅 3 个触点，§7.17）；`$27/$54` = 脚本字节直接触发左低位出场。
+   `$1D00` 中段门限（`$64/$E6` 退避/逼近带）的设计意图仍归"经验参数"。
 6. 【P10 结案】真精灵已按 `$1700` 指针表 + 4 字节头口径提取（`workshop/tools/extract_sprites.js`）、
    入库为派生资产 `gen/sprites.gen.js` 并接入渲染（§8）；`gallery_dsk_straight/` 已被 `frames_dyn/`
    真帧取代；`sheet_top24.png` 重做仍待办（标题页美术已由 P4 `assets.gen.js` 承担）。
+
+### 7.17 波次模型与 `$09DD` 全生命周期（P11b 结案，2026-12-10）
+
+- **`$09DD`（低位出场门限）全码域扫描**（`fin_end` dump $0000-$BFFF 找 `BIT/LDA/CMP/STA/INC/DEC $09DD`）：
+  只有 3 个触点 —— `STA $18CA`、`STA $1A04`、`CMP $1A0C`。⇒ `$1A04` 比对链 `{script==$09DD→右低位, ==$27/$54→左低位}`
+  是**唯一消费者**；`$09DD=#$3C`（分数≥256 或死段 `$18C8` 写入）与三档均不等 ⇒ **静默所有脚本驱动出场**。
+- **`$09DD` 装填路径**：`$19F7` 分数 ≥$13 且为偶 ⇒ `#$0C`（武装右低位）；`$1854` 分数高字节≠0 ⇒ `#$3C`（静默）。
+- **`$1A78` 出生间距分档（P11b 修正，此前 JS 抄反）**：`$1854` 双开两旗后 `JMP $1A78`，按 `$09C5` 走
+  `INC $08D0 / DEC $08D1` 成对级联：**5-7 杀→6 对 / 8-$0B→5 / $0C-$0F→4 / $10-$13→3 / ≥$14→2 / <5→默认边位**。
+  方向 = 每对把两侧人形各外推一列（右更右、左更左，8 位回绕），中盘（5-11 杀）出生**最远**，末盘回落 2 对。
+  块尾 `$1ABC JSR $0B43` 重算距离快照后 `JMP $18C3` 出帧。flowsim 6c 双档断言。
+- **死段 `$18A3/$18A8`**：`PHP; DEC $08D1; …$09C5>=$17⇒$09DD=#$3C` 段在 dump 内**无任何 JSR/JMP/分支入口**
+  （绝对引用全码域扫描零命中，前导字节非法码）⇒ 判死码，不实现。
 
 ## 8. 精灵格式与提取（P10 定稿，2026-12-10）
 

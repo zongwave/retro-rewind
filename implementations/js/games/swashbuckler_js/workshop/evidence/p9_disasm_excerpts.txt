@@ -1351,3 +1351,24 @@ $0A55 字面解释(lo=$1700+A,hi=+1):
 0c20  a9 00     lda #$00
 0c22  8d 10 c0  sta $C010
 0c25  8d cb 09  sta $09CB        ; =0（⇒ 按键帧 $09CB 被清；深路径靠 无键+姿态保持 的连续对拼到达）
+
+
+===== P11b (2026-12-10) $1854 dispatch / $1A78 spawn brackets / $09DD consumers / dead $18A8 =====
+// $09DD 全码域触点扫描（fin_end dump）：CMP $09DD @ $1A0C / STA $09DD @ $18CA, $1A04（仅此三处）
+1a78  ad c5 09  lda $09C5
+1a7b  c9 05     cmp #$05
+1a7d  90 3a     bcc $1AB9      ; <5 -> jmp $18B3 默认边位 $00/$20
+1a7f  c9 08     cmp #$08
+1a81  90 0f     bcc $1A92      ; 5-7  -> 6 对外推
+1a83  c9 0c     cmp #$0C
+1a85  90 11     bcc $1A98      ; 8-$0B -> 5 对
+1a87  c9 10     cmp #$10
+1a89  90 13     bcc $1A9E      ; $0C-$0F -> 4 对
+1a8b  c9 14     cmp #$14
+1a8d  90 15     bcc $1AA4      ; $10-$13 -> 3 对
+1a8f  4c aa 1a  jmp $1AAA      ; >=$14 -> 2 对
+1a92  ee d0 08 / ce d1 08  (x6 级联到 $1AB3，各入口落点递减)
+1ab6  4c bc 1a  jmp $1ABC      ; jsr $0B43 -> jmp $18C3(出帧 rts)
+// 死段：$18A3 INC $08D0/DEC $08D1、$18A8 PHP;DEC $08D1;...$09C5>=$17=> LDA #$3C/STA $09DD/JSR $1A04
+//       绝对引用（JSR/JMP $18A3..$18CB）全码域零命中，前导字节非法码 => 判死码。
+// $19CF/$19D2（P11 已引）：jmp $1A68=INC $09C5; jmp $1A36（左低位）；jmp $1A6E=INC $09D5; jmp $1A22（右低位）。

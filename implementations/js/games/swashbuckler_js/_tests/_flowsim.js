@@ -123,6 +123,25 @@ function distL(w, d) { w.z.$08D1 = (w.z.$ED - d) & 0xFF; }   // $08D8 = $ED - $0
   assert.ok(v.wait >= 1, '$13E6 JSR $143B 折算同上');
   assert.strictEqual(v.z.$09C2, 2, 'P11 实断：循环期间左人形出招命中 ⇒ 空刺顿帧有真实代价（旧注释「无效果」作废）');
 }
+// 6c) P11b 实断：$1854 双开 → $1A78 出生间距分档（INC $08D0/DEC $08D1 成对数，逐字节）
+//     档位 5-7→6 对 / 8-$0B→5 / $0C-$0F→4 / $10-$13→3 / ≥$14→2；<5 保持默认边位
+{
+  const w = live(); freeze(w); face(w, false);
+  w.z.$00E9 = 0x00; w.z.$09CD = 0x80; w.z.$09D1 = 0x18;   // 只左人形在场
+  w.z.$09C5 = 7; w.z.$09C0 = 0x16;                         // 击杀数走 5-7 档；分数避开里程碑
+  w.z.$08D0 = 0x20; distL(w, 5);
+  press(w, 'L');                                           // 射程 8 内击杀左人形 → $114F → $1854 双开
+  assert.strictEqual(w.z.$00E9 & 0x80, 0x80, '双开：右人形旗 $00E9 置位（$1898）');
+  assert.strictEqual(w.z.$09CD & 0x80, 0x80, '双开：左人形旗 $09CD 置位');
+  assert.strictEqual(w.z.$08D0, 0x26, '$09C5=7 → 6 对外推：$08D0 $20→$26（$1A92 级联，旧表 1 对是误读）');
+  assert.strictEqual(w.z.$08D1, (0x0B - 6) & 0xFF, '$08D1 同退 6 步（8 位回绕口径）');
+  const v = live(); freeze(v); face(v, false);
+  v.z.$00E9 = 0x00; v.z.$09CD = 0x80; v.z.$09D1 = 0x18;
+  v.z.$09C5 = 0x15; v.z.$09C0 = 0x25;                      // ≥$14 档
+  v.z.$08D0 = 0x20; distL(v, 5);
+  press(v, 'L');
+  assert.strictEqual(v.z.$08D0, 0x22, '$09C5=0x15 → 只 2 对外推（$1AAA 入口）');
+}
 // 7) 被刺（$1281 d<4 → $1340）：命 -1、L 键门禁关（$135C=$80）、$180D 重开本回合而非结束
 {
   const w = live(); freeze(w); w.z.$08DE = A.R_WIND; distR(w, 3);
@@ -204,4 +223,4 @@ function distL(w, d) { w.z.$08D1 = (w.z.$ED - d) & 0xFF; }   // $08D8 = $ED - $0
   assert.notStrictEqual(h0, h1, 'HUD 分数进入渲染');
   assert.ok(drawPx(w) > 200, '对局画面有内容');
 }
-console.log('FLOWSIM PASS  boot/title/A-D-S/L 门禁/击杀/射程/对拼/被刺/送命/里程碑/低位生物/空转帧/HUD 全绿');
+console.log('FLOWSIM PASS  boot/title/A-D-S/L 门禁/击杀/射程/对拼深浅/出生分档/被刺/送命/里程碑/低位生物/空转帧/HUD 全绿');
