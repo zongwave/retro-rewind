@@ -1,0 +1,737 @@
+# P5b34 距离闸门——静态层（ph$0b210 区域：三段距离比较 × $04 使能 × $05 命中 × 唯一 C 出口）
+# 口径：phys 址＝ph$xxxxx；逻辑址＝$xxxx；已证例程归属取交付层 idiom spans。本区域所在 bank 窗使
+#       phys 与 log 数值重合（$a000–$bfff 窗），故区域逻辑址区间＝[$b210,$b35a)。
+
+## [G1] 区域逐指令（ph$0b210–ph$0b35a；交付层 span：obj_state_gate_b210=[ph$0b210,ph$0b276)，proximity_hit_detect=[ph$0b276,ph$0b35a)）
+    ph$0b210  a9 00      lda #$0   ⟨段0 入口：整字节清 $05⟩
+    ph$0b212  85 05      sta $5
+    ph$0b214  a5 04      lda $4   ⟨段0 使能＝$04 bit0⟩
+    ph$0b216  29 01      and #$1
+    ph$0b218  f0 5c      beq ph$b276   ⟨使能关闭 → 直接进段1 入口 ph$b276⟩
+    ph$0b21a  a5 0a      lda $a
+    ph$0b21c  85 1b      sta $1b   ✗死写：$1B 写完后 cmp1 用的是 $1C，本路 $1B 直到 ph$0b240 被覆盖都没被读⟩
+    ph$0b21e  a5 0e      lda $e
+    ph$0b220  38         sec $08e5
+    ph$0b221  e5 08      sbc $8
+    ph$0b223  85 29      sta $29
+    ph$0b225  a5 0f      lda $f
+    ph$0b227  e5 09      sbc $9
+    ph$0b229  85 2a      sta $2a
+    ph$0b22b  10 07      bpl ph$b234
+    ph$0b22d  20 44 b3   jsr $b344   ⟨A<B：$2A:$29 取补（绝对值子程）⟩
+    ph$0b230  a5 10      lda $10
+    ph$0b232  85 1b      sta $1b   ✗死写：负向阈值 $10 装进 $1B，但下面的 cmp 用 $1C ⇒ 段0 cmp1 的阈值与符号无关⟩
+    ph$0b234  a5 2a      lda $2a
+    ph$0b236  d0 3e      bne ph$b276
+    ph$0b238  a5 29      lda $29
+    ph$0b23a  c5 1c      cmp $1c   ★段0 cmp1 判定：lo < $1C（正负两侧同一个阈值）
+    ph$0b23c  b0 38      bcs ph$b276
+    ph$0b23e  a5 0d      lda $d
+    ph$0b240  85 1b      sta $1b   ⟨段0 cmp2 正向阈值 $0D⟩
+    ph$0b242  a5 11      lda $11
+    ph$0b244  38         sec $0be5
+    ph$0b245  e5 0b      sbc $b
+    ph$0b247  85 29      sta $29
+    ph$0b249  a5 12      lda $12
+    ph$0b24b  e5 0c      sbc $c
+    ph$0b24d  85 2a      sta $2a
+    ph$0b24f  10 07      bpl ph$b258
+    ph$0b251  20 44 b3   jsr $b344
+    ph$0b254  a5 13      lda $13
+    ph$0b256  85 1b      sta $1b   ⟨段0 cmp2 负向阈值 $13⟩
+    ph$0b258  a5 2a      lda $2a
+    ph$0b25a  d0 1a      bne ph$b276
+    ph$0b25c  a5 29      lda $29
+    ph$0b25e  c5 1b      cmp $1b   ⟨段0 cmp2 判定：lo < $1B⟩
+    ph$0b260  b0 14      bcs ph$b276
+    ph$0b262  a9 01      lda #$1   ⟨段0 命中：$05|=#1（只参与尾段 C，不参与 P5b33 的两臂资格）⟩
+    ph$0b264  05 05      ora $5
+    ph$0b266  85 05      sta $5
+    ph$0b268  a4 1a      ldy $1a   ⟨段0 记录：$03EE[$19]←$03C1[$1A]；$03E0[$19]←$1A⟩
+    ph$0b26a  b9 c1 03   lda $03c1,Y
+    ph$0b26d  a6 19      ldx $19
+    ph$0b26f  9d ee 03   sta $03ee,X
+    ph$0b272  98         tya $e09d
+    ph$0b273  9d e0 03   sta $03e0,X
+    ph$0b276  a5 04      lda $4   ⟨段1 入口＝段0 三条出口的落点⟩
+    ph$0b278  29 02      and #$2
+    ph$0b27a  f0 5c      beq ph$b2d8   ⟨段1 使能＝$04 bit1⟩
+    ph$0b27c  a5 1f      lda $1f
+    ph$0b27e  85 1b      sta $1b   ⟨段1 cmp1 正向阈值 $1F⟩
+    ph$0b280  a5 0e      lda $e
+    ph$0b282  38         sec $1de5
+    ph$0b283  e5 1d      sbc $1d
+    ph$0b285  85 29      sta $29
+    ph$0b287  a5 0f      lda $f
+    ph$0b289  e5 1e      sbc $1e
+    ph$0b28b  85 2a      sta $2a
+    ph$0b28d  10 07      bpl ph$b296
+    ph$0b28f  20 44 b3   jsr $b344
+    ph$0b292  a5 10      lda $10
+    ph$0b294  85 1b      sta $1b   ⟨段1 cmp1 负向阈值 $10⟩
+    ph$0b296  a5 2a      lda $2a
+    ph$0b298  d0 3e      bne ph$b2d8
+    ph$0b29a  a5 29      lda $29
+    ph$0b29c  c5 1b      cmp $1b   ★段1 cmp1 判定：lo < $1B（随符号换阈值）
+    ph$0b29e  b0 38      bcs ph$b2d8
+    ph$0b2a0  a5 22      lda $22
+    ph$0b2a2  85 1b      sta $1b   ⟨段1 cmp2 正向阈值 $22⟩
+    ph$0b2a4  a5 11      lda $11
+    ph$0b2a6  38         sec $20e5
+    ph$0b2a7  e5 20      sbc $20
+    ph$0b2a9  85 29      sta $29
+    ph$0b2ab  a5 12      lda $12
+    ph$0b2ad  e5 21      sbc $21
+    ph$0b2af  85 2a      sta $2a
+    ph$0b2b1  10 07      bpl ph$b2ba
+    ph$0b2b3  20 44 b3   jsr $b344
+    ph$0b2b6  a5 13      lda $13
+    ph$0b2b8  85 1b      sta $1b   ⟨段1 cmp2 负向阈值 $13⟩
+    ph$0b2ba  a5 2a      lda $2a
+    ph$0b2bc  d0 1a      bne ph$b2d8
+    ph$0b2be  a5 29      lda $29
+    ph$0b2c0  c5 1b      cmp $1b   ⟨段1 cmp2 判定：lo < $1B⟩
+    ph$0b2c2  b0 14      bcs ph$b2d8
+    ph$0b2c4  a9 02      lda #$2   ★段1 命中：$05|=#2（＝P5b33 的 arm1 资格位）
+    ph$0b2c6  05 05      ora $5
+    ph$0b2c8  85 05      sta $5
+    ph$0b2ca  a4 1a      ldy $1a   ⟨段1 记录：同段0 方向（X=$19）⟩
+    ph$0b2cc  b9 c1 03   lda $03c1,Y
+    ph$0b2cf  a6 19      ldx $19
+    ph$0b2d1  9d ee 03   sta $03ee,X
+    ph$0b2d4  98         tya $e09d
+    ph$0b2d5  9d e0 03   sta $03e0,X
+    ph$0b2d8  a5 04      lda $4   ⟨段2 入口⟩
+    ph$0b2da  29 04      and #$4
+    ph$0b2dc  f0 5c      beq ph$b33a
+    ph$0b2de  a5 0a      lda $a   ⟨段2 使能＝$04 bit2⟩
+    ph$0b2e0  85 1b      sta $1b   ⟨段2 cmp_a 正向阈值 $0A⟩
+    ph$0b2e2  a5 23      lda $23
+    ph$0b2e4  38         sec $08e5
+    ph$0b2e5  e5 08      sbc $8
+    ph$0b2e7  85 29      sta $29
+    ph$0b2e9  a5 24      lda $24
+    ph$0b2eb  e5 09      sbc $9
+    ph$0b2ed  85 2a      sta $2a
+    ph$0b2ef  10 07      bpl ph$b2f8
+    ph$0b2f1  20 44 b3   jsr $b344
+    ph$0b2f4  a5 25      lda $25
+    ph$0b2f6  85 1b      sta $1b   ⟨段2 cmp_a 负向阈值 $25⟩
+    ph$0b2f8  a5 2a      lda $2a
+    ph$0b2fa  d0 3e      bne ph$b33a
+    ph$0b2fc  a5 29      lda $29
+    ph$0b2fe  c5 1b      cmp $1b   ⟨段2 cmp_a 判定：lo < $1B⟩
+    ph$0b300  b0 38      bcs ph$b33a
+    ph$0b302  a5 0d      lda $d
+    ph$0b304  85 1b      sta $1b   ⟨段2 cmp_b 正向阈值 $0D⟩
+    ph$0b306  a5 26      lda $26
+    ph$0b308  38         sec $0be5
+    ph$0b309  e5 0b      sbc $b
+    ph$0b30b  85 29      sta $29
+    ph$0b30d  a5 27      lda $27
+    ph$0b30f  e5 0c      sbc $c
+    ph$0b311  85 2a      sta $2a
+    ph$0b313  10 07      bpl ph$b31c
+    ph$0b315  20 44 b3   jsr $b344
+    ph$0b318  a5 28      lda $28
+    ph$0b31a  85 1b      sta $1b   ⟨段2 cmp_b 负向阈值 $28⟩
+    ph$0b31c  a5 2a      lda $2a
+    ph$0b31e  d0 1a      bne ph$b33a
+    ph$0b320  a5 29      lda $29
+    ph$0b322  c5 1b      cmp $1b   ⟨段2 cmp_b 判定：lo < $1B⟩
+    ph$0b324  b0 14      bcs ph$b33a
+    ph$0b326  a9 04      lda #$4   ★段2 命中：$05|=#4（＝P5b33 的 arm2 资格位；cmp_a 与 cmp_b 都过才置）
+    ph$0b328  05 05      ora $5
+    ph$0b32a  85 05      sta $5
+    ph$0b32c  a4 19      ldy $19   ⟨段2 记录：方向与段0/段1 相反（X=$1A、Y=$19）⟩
+    ph$0b32e  b9 c1 03   lda $03c1,Y
+    ph$0b331  a6 1a      ldx $1a
+    ph$0b333  9d ee 03   sta $03ee,X
+    ph$0b336  98         tya $e09d
+    ph$0b337  9d e0 03   sta $03e0,X
+    ph$0b33a  a5 05      lda $5   ⟨尾段：全区域唯一的 C 出口⟩
+    ph$0b33c  29 07      and #$7
+    ph$0b33e  f0 02      beq ph$b342
+    ph$0b340  18         clc $3860   ⟨$05&7≠0 → CLC（放行装载）⟩
+    ph$0b341  60         rts $6038
+    ph$0b342  38         sec $a560   ⟨$05&7==0 → SEC（跳过装载）⟩
+    ph$0b343  60         rts $2aa5
+    ph$0b344  a5 2a      lda $2a   ⟨绝对值子程：$2A:$29 取二补（16 位）⟩
+    ph$0b346  49 ff      eor #$ff
+    ph$0b348  85 2a      sta $2a
+    ph$0b34a  a5 29      lda $29
+    ph$0b34c  49 ff      eor #$ff
+    ph$0b34e  18         clc $0169
+    ph$0b34f  69 01      adc #$1
+    ph$0b351  85 29      sta $29
+    ph$0b353  a5 2a      lda $2a
+    ph$0b355  69 00      adc #$0
+    ph$0b357  85 2a      sta $2a
+    ph$0b359  60         rts $19a4
+    ⇒ 区域内解码 165 条指令，ph$0b210 起、ph$0b359 止（末条 rts），解码无断裂、无数据段 ⇒ 整块是一条直线流。
+
+## [G2] 结构断言（逐条打印实读字节）
+    · 段0（$04 bit0 → $05 bit0）
+      ✓ 清 $05  ph$0b210 期望[a9 00] 实读[a9 00]
+      ✓ sta $05  ph$0b212 期望[85 05] 实读[85 05]
+      ✓ 使能读 $04  ph$0b214 期望[a5 04] 实读[a5 04]
+      ✓ and #$01  ph$0b216 期望[29 01] 实读[29 01]
+      ✓ beq ph$b276  ph$0b218 期望[f0 5c] 实读[f0 5c]
+      ✓ ✗死写 lda $0A  ph$0b21a 期望[a5 0a] 实读[a5 0a]
+      ✓ ✗死写 sta $1b  ph$0b21c 期望[85 1b] 实读[85 1b]
+      ✓ cmp1 低字节 A=$0E  ph$0b21e 期望[a5 0e] 实读[a5 0e]
+      ✓ sec  ph$0b220 期望[38] 实读[38]
+      ✓ sbc $08  ph$0b221 期望[e5 08] 实读[e5 08]
+      ✓ sta $29  ph$0b223 期望[85 29] 实读[85 29]
+      ✓ cmp1 高字节 A=$0F  ph$0b225 期望[a5 0f] 实读[a5 0f]
+      ✓ sbc $09  ph$0b227 期望[e5 09] 实读[e5 09]
+      ✓ sta $2a  ph$0b229 期望[85 2a] 实读[85 2a]
+      ✓ 非负跳过取补  ph$0b22b 期望[10 07] 实读[10 07]
+      ✓ jsr $b344  ph$0b22d 期望[20 44 b3] 实读[20 44 b3]
+      ✓ ✗死写 lda $10  ph$0b230 期望[a5 10] 实读[a5 10]
+      ✓ ✗死写 sta $1b  ph$0b232 期望[85 1b] 实读[85 1b]
+      ✓ 高字节必须为 0  ph$0b234 期望[a5 2a] 实读[a5 2a]
+      ✓ bne → 段1 入口  ph$0b236 期望[d0 3e] 实读[d0 3e]
+      ✓ cmp1 lo  ph$0b238 期望[a5 29] 实读[a5 29]
+      ✓ ★cmp $1C（非 $1B）  ph$0b23a 期望[c5 1c] 实读[c5 1c]
+      ✓ bcs → 段1 入口  ph$0b23c 期望[b0 38] 实读[b0 38]
+      ✓ cmp2 正向阈值 $0D  ph$0b23e 期望[a5 0d] 实读[a5 0d]
+      ✓ sta $1b  ph$0b240 期望[85 1b] 实读[85 1b]
+      ✓ cmp2 低 A=$11  ph$0b242 期望[a5 11] 实读[a5 11]
+      ✓ sec  ph$0b244 期望[38] 实读[38]
+      ✓ sbc $0B  ph$0b245 期望[e5 0b] 实读[e5 0b]
+      ✓ sta $29  ph$0b247 期望[85 29] 实读[85 29]
+      ✓ cmp2 高 A=$12  ph$0b249 期望[a5 12] 实读[a5 12]
+      ✓ sbc $0C  ph$0b24b 期望[e5 0c] 实读[e5 0c]
+      ✓ sta $2a  ph$0b24d 期望[85 2a] 实读[85 2a]
+      ✓ 非负跳过取补  ph$0b24f 期望[10 07] 实读[10 07]
+      ✓ jsr $b344  ph$0b251 期望[20 44 b3] 实读[20 44 b3]
+      ✓ cmp2 负向阈值 $13  ph$0b254 期望[a5 13] 实读[a5 13]
+      ✓ 高字节必须为 0  ph$0b258 期望[a5 2a] 实读[a5 2a]
+      ✓ bne → 段1 入口  ph$0b25a 期望[d0 1a] 实读[d0 1a]
+      ✓ cmp2 lo  ph$0b25c 期望[a5 29] 实读[a5 29]
+      ✓ cmp $1B  ph$0b25e 期望[c5 1b] 实读[c5 1b]
+      ✓ bcs → 段1 入口  ph$0b260 期望[b0 14] 实读[b0 14]
+      ✓ 置 bit0  ph$0b262 期望[a9 01] 实读[a9 01]
+      ✓ ora $05  ph$0b264 期望[05 05] 实读[05 05]
+      ✓ sta $05  ph$0b266 期望[85 05] 实读[85 05]
+      ✓ 记录 ldy $1A  ph$0b268 期望[a4 1a] 实读[a4 1a]
+      ✓ lda $03C1,Y  ph$0b26a 期望[b9 c1 03] 实读[b9 c1 03]
+      ✓ ldx $19  ph$0b26d 期望[a6 19] 实读[a6 19]
+      ✓ sta $03EE,X  ph$0b26f 期望[9d ee 03] 实读[9d ee 03]
+      ✓ tya  ph$0b272 期望[98] 实读[98]
+      ✓ sta $03E0,X  ph$0b273 期望[9d e0 03] 实读[9d e0 03]
+    · 段1（$04 bit1 → $05 bit1＝arm1 资格）
+      ✓ 使能读 $04  ph$0b276 期望[a5 04] 实读[a5 04]
+      ✓ and #$02  ph$0b278 期望[29 02] 实读[29 02]
+      ✓ beq ph$b2d8  ph$0b27a 期望[f0 5c] 实读[f0 5c]
+      ✓ cmp1 正向阈值 $1F  ph$0b27c 期望[a5 1f] 实读[a5 1f]
+      ✓ sta $1b  ph$0b27e 期望[85 1b] 实读[85 1b]
+      ✓ cmp1 低 A=$0E  ph$0b280 期望[a5 0e] 实读[a5 0e]
+      ✓ sec  ph$0b282 期望[38] 实读[38]
+      ✓ sbc $1D  ph$0b283 期望[e5 1d] 实读[e5 1d]
+      ✓ sta $29  ph$0b285 期望[85 29] 实读[85 29]
+      ✓ cmp1 高 A=$0F  ph$0b287 期望[a5 0f] 实读[a5 0f]
+      ✓ sbc $1E  ph$0b289 期望[e5 1e] 实读[e5 1e]
+      ✓ sta $2a  ph$0b28b 期望[85 2a] 实读[85 2a]
+      ✓ 非负跳过取补  ph$0b28d 期望[10 07] 实读[10 07]
+      ✓ jsr $b344  ph$0b28f 期望[20 44 b3] 实读[20 44 b3]
+      ✓ cmp1 负向阈值 $10  ph$0b292 期望[a5 10] 实读[a5 10]
+      ✓ sta $1b  ph$0b294 期望[85 1b] 实读[85 1b]
+      ✓ 高字节必须为 0  ph$0b296 期望[a5 2a] 实读[a5 2a]
+      ✓ bne → 段2 入口  ph$0b298 期望[d0 3e] 实读[d0 3e]
+      ✓ cmp1 lo  ph$0b29a 期望[a5 29] 实读[a5 29]
+      ✓ cmp $1B  ph$0b29c 期望[c5 1b] 实读[c5 1b]
+      ✓ bcs → 段2 入口  ph$0b29e 期望[b0 38] 实读[b0 38]
+      ✓ cmp2 正向阈值 $22  ph$0b2a0 期望[a5 22] 实读[a5 22]
+      ✓ sta $1b  ph$0b2a2 期望[85 1b] 实读[85 1b]
+      ✓ cmp2 低 A=$11  ph$0b2a4 期望[a5 11] 实读[a5 11]
+      ✓ sec  ph$0b2a6 期望[38] 实读[38]
+      ✓ sbc $20  ph$0b2a7 期望[e5 20] 实读[e5 20]
+      ✓ sta $29  ph$0b2a9 期望[85 29] 实读[85 29]
+      ✓ cmp2 高 A=$12  ph$0b2ab 期望[a5 12] 实读[a5 12]
+      ✓ sbc $21  ph$0b2ad 期望[e5 21] 实读[e5 21]
+      ✓ sta $2a  ph$0b2af 期望[85 2a] 实读[85 2a]
+      ✓ 非负跳过取补  ph$0b2b1 期望[10 07] 实读[10 07]
+      ✓ jsr $b344  ph$0b2b3 期望[20 44 b3] 实读[20 44 b3]
+      ✓ cmp2 负向阈值 $13  ph$0b2b6 期望[a5 13] 实读[a5 13]
+      ✓ sta $1b  ph$0b2b8 期望[85 1b] 实读[85 1b]
+      ✓ 高字节必须为 0  ph$0b2ba 期望[a5 2a] 实读[a5 2a]
+      ✓ bne → 段2 入口  ph$0b2bc 期望[d0 1a] 实读[d0 1a]
+      ✓ cmp2 lo  ph$0b2be 期望[a5 29] 实读[a5 29]
+      ✓ cmp $1B  ph$0b2c0 期望[c5 1b] 实读[c5 1b]
+      ✓ bcs → 段2 入口  ph$0b2c2 期望[b0 14] 实读[b0 14]
+      ✓ 置 bit1  ph$0b2c4 期望[a9 02] 实读[a9 02]
+      ✓ ora $05  ph$0b2c6 期望[05 05] 实读[05 05]
+      ✓ sta $05  ph$0b2c8 期望[85 05] 实读[85 05]
+      ✓ 记录 ldy $1A  ph$0b2ca 期望[a4 1a] 实读[a4 1a]
+      ✓ lda $03C1,Y  ph$0b2cc 期望[b9 c1 03] 实读[b9 c1 03]
+      ✓ ldx $19  ph$0b2cf 期望[a6 19] 实读[a6 19]
+      ✓ sta $03EE,X  ph$0b2d1 期望[9d ee 03] 实读[9d ee 03]
+      ✓ tya  ph$0b2d4 期望[98] 实读[98]
+      ✓ sta $03E0,X  ph$0b2d5 期望[9d e0 03] 实读[9d e0 03]
+    · 段2（$04 bit2 → $05 bit2＝arm2 资格；两路都过才置位）
+      ✓ 使能读 $04  ph$0b2d8 期望[a5 04] 实读[a5 04]
+      ✓ and #$04  ph$0b2da 期望[29 04] 实读[29 04]
+      ✓ beq ph$b33a  ph$0b2dc 期望[f0 5c] 实读[f0 5c]
+      ✓ cmp_a 正向阈值 $0A  ph$0b2de 期望[a5 0a] 实读[a5 0a]
+      ✓ sta $1b  ph$0b2e0 期望[85 1b] 实读[85 1b]
+      ✓ cmp_a 低 A=$23  ph$0b2e2 期望[a5 23] 实读[a5 23]
+      ✓ sec  ph$0b2e4 期望[38] 实读[38]
+      ✓ sbc $08  ph$0b2e5 期望[e5 08] 实读[e5 08]
+      ✓ sta $29  ph$0b2e7 期望[85 29] 实读[85 29]
+      ✓ cmp_a 高 A=$24  ph$0b2e9 期望[a5 24] 实读[a5 24]
+      ✓ sbc $09  ph$0b2eb 期望[e5 09] 实读[e5 09]
+      ✓ sta $2a  ph$0b2ed 期望[85 2a] 实读[85 2a]
+      ✓ 非负跳过取补  ph$0b2ef 期望[10 07] 实读[10 07]
+      ✓ jsr $b344  ph$0b2f1 期望[20 44 b3] 实读[20 44 b3]
+      ✓ cmp_a 负向阈值 $25  ph$0b2f4 期望[a5 25] 实读[a5 25]
+      ✓ sta $1b  ph$0b2f6 期望[85 1b] 实读[85 1b]
+      ✓ 高字节必须为 0  ph$0b2f8 期望[a5 2a] 实读[a5 2a]
+      ✓ bne → 尾段  ph$0b2fa 期望[d0 3e] 实读[d0 3e]
+      ✓ cmp_a lo  ph$0b2fc 期望[a5 29] 实读[a5 29]
+      ✓ cmp $1B  ph$0b2fe 期望[c5 1b] 实读[c5 1b]
+      ✓ bcs → 尾段  ph$0b300 期望[b0 38] 实读[b0 38]
+      ✓ cmp_b 正向阈值 $0D  ph$0b302 期望[a5 0d] 实读[a5 0d]
+      ✓ sta $1b  ph$0b304 期望[85 1b] 实读[85 1b]
+      ✓ cmp_b 低 A=$26  ph$0b306 期望[a5 26] 实读[a5 26]
+      ✓ sec  ph$0b308 期望[38] 实读[38]
+      ✓ sbc $0B  ph$0b309 期望[e5 0b] 实读[e5 0b]
+      ✓ sta $29  ph$0b30b 期望[85 29] 实读[85 29]
+      ✓ cmp_b 高 A=$27  ph$0b30d 期望[a5 27] 实读[a5 27]
+      ✓ sbc $0C  ph$0b30f 期望[e5 0c] 实读[e5 0c]
+      ✓ sta $2a  ph$0b311 期望[85 2a] 实读[85 2a]
+      ✓ 非负跳过取补  ph$0b313 期望[10 07] 实读[10 07]
+      ✓ jsr $b344  ph$0b315 期望[20 44 b3] 实读[20 44 b3]
+      ✓ cmp_b 负向阈值 $28  ph$0b318 期望[a5 28] 实读[a5 28]
+      ✓ sta $1b  ph$0b31a 期望[85 1b] 实读[85 1b]
+      ✓ 高字节必须为 0  ph$0b31c 期望[a5 2a] 实读[a5 2a]
+      ✓ bne → 尾段  ph$0b31e 期望[d0 1a] 实读[d0 1a]
+      ✓ cmp_b lo  ph$0b320 期望[a5 29] 实读[a5 29]
+      ✓ cmp $1B  ph$0b322 期望[c5 1b] 实读[c5 1b]
+      ✓ bcs → 尾段  ph$0b324 期望[b0 14] 实读[b0 14]
+      ✓ 置 bit2  ph$0b326 期望[a9 04] 实读[a9 04]
+      ✓ ora $05  ph$0b328 期望[05 05] 实读[05 05]
+      ✓ sta $05  ph$0b32a 期望[85 05] 实读[85 05]
+      ✓ 记录 ldy $19（方向相反）  ph$0b32c 期望[a4 19] 实读[a4 19]
+      ✓ lda $03C1,Y  ph$0b32e 期望[b9 c1 03] 实读[b9 c1 03]
+      ✓ ldx $1A  ph$0b331 期望[a6 1a] 实读[a6 1a]
+      ✓ sta $03EE,X  ph$0b333 期望[9d ee 03] 实读[9d ee 03]
+      ✓ tya  ph$0b336 期望[98] 实读[98]
+      ✓ sta $03E0,X  ph$0b337 期望[9d e0 03] 实读[9d e0 03]
+    · 尾段（唯一的 C 出口）＋绝对值子程
+      ✓ lda $05  ph$0b33a 期望[a5 05] 实读[a5 05]
+      ✓ and #$07  ph$0b33c 期望[29 07] 实读[29 07]
+      ✓ beq ph$b342  ph$0b33e 期望[f0 02] 实读[f0 02]
+      ✓ clc  ph$0b340 期望[18] 实读[18]
+      ✓ rts  ph$0b341 期望[60] 实读[60]
+      ✓ sec  ph$0b342 期望[38] 实读[38]
+      ✓ rts  ph$0b343 期望[60] 实读[60]
+      ✓ 子程读 $2A  ph$0b344 期望[a5 2a] 实读[a5 2a]
+      ✓ eor #$FF  ph$0b346 期望[49 ff] 实读[49 ff]
+      ✓ sta $2a  ph$0b348 期望[85 2a] 实读[85 2a]
+      ✓ 读 $29  ph$0b34a 期望[a5 29] 实读[a5 29]
+      ✓ eor #$FF  ph$0b34c 期望[49 ff] 实读[49 ff]
+      ✓ clc  ph$0b34e 期望[18] 实读[18]
+      ✓ adc #$1  ph$0b34f 期望[69 01] 实读[69 01]
+      ✓ sta $29  ph$0b351 期望[85 29] 实读[85 29]
+      ✓ lda $2a  ph$0b353 期望[a5 2a] 实读[a5 2a]
+      ✓ adc #$0  ph$0b355 期望[69 00] 实读[69 00]
+      ✓ sta $2a  ph$0b357 期望[85 2a] 实读[85 2a]
+      ✓ 子程 rts  ph$0b359 期望[60] 实读[60]
+      断言合计 164/164 通过
+    ⇒ 五条静态结论（字节本身，不需要动态）：
+      ① **$b210–$b359 是一段连续程序**：段0 的三条出口（beq/bne/bcs）全部落在 ph$0b276，而 ph$0b276 正是交付层 proximity_hit_detect 的入口；段1 的出口落 ph$0b2d8，段2 的出口落 ph$0b33a ⇒ 头注里的「他窗出口」不是跨窗，是同一段的下一段（[G7] 登记）。
+      ② **每段先由 $04 的对应位开闸**（and #$1 / #$2 / #$4 各带一条 beq 跳过整段）⇒「1,295/1,601 次门调用
+         连 bit 都不置」的第一层正解候选是 **$04 使能掩码**，不是距离本身（比例归动态 [Q4]）。
+      ③ **判定式是带方向的双阈值距离比较**：diff=A−B（16 位，负则 jsr ph$0b344 取二补），命中 ⟺ diff 高字节==0
+         且 diff 低字节 < 阈值；阈值**默认正向、取补后换负向**（$1B 两段式装载）：
+           段0 cmp1 (A=$0F:$0E,B=$09:$08) ★阈值恒 $1C（见④） ｜ 段0 cmp2 (A=$12:$11,B=$0C:$0B) 正 $0D 负 $13
+           段1 cmp1 (A=$0F:$0E,B=$1E:$1D) 正 $1F 负 $10      ｜ 段1 cmp2 (A=$12:$11,B=$21:$20) 正 $22 负 $13
+           段2 cmp_a (A=$24:$23,B=$09:$08) 正 $0A 负 $25      ｜ 段2 cmp_b (A=$27:$26,B=$0C:$0B) 正 $0D 负 $28
+         三段都需**两路全过**才置位（第二路被第一路的 bne/bcs 短路）。
+      ④ **例外：段0 cmp1 的阈值与符号无关**——ph$0b21c 与 ph$0b232 两条 sta $1B 之后
+         紧跟的 cmp 用的却是 $1C（ph$0b23a 字节[c5 1c]），而那两处写入的 $1B 在此之前从未被读
+         （段0 cmp2 又在 ph$0b240 重写 $1B）⇒ 两条**死写**（不定性、只登记）：段0 cmp1 恒用 $1C。
+         $1C 在本扫描链里由 ph$0ad62 写 6（ph$0ad32 写 0 是给更早一次 jsr $b3d8 用的）⇒ 是否恒为 6 归动态 [Q6]。
+      ⑤ **尾段给出唯一的 C 出口，方向是「C=1 ⟺ $05&7==0」**（三段全未命中才 SEC）⇒ 调用方 ph$0ad76 的
+         bcs 语义＝「谁都没命中就跳过装载」。这同时**解释 P5b33 那条反例**：$05=0x01（只有 bit0）⇒ C=0 放行，
+         但 bit1/bit2 都没置 ⇒ 两臂都不跑、一次装载也不发生。头注写的「C=命中」方向相反（[G7] 登记）。
+
+## [G3] 出口唯一性（区域内控制流是否自包含）
+    区域内转移 28 条：区域内 28 条、越界 0 条
+      ph$0b218  beq ph$b276      → ph$0b276   [相对分支（按 ph+2+off 手算）] 目标归属=proximity_hit_detect
+      ph$0b22b  bpl ph$b234      → ph$0b234   [相对分支（按 ph+2+off 手算）] 目标归属=obj_state_gate_b210
+      ph$0b22d  jsr $b344        → ph$0b344   [绝对跳转（站点自身窗 l2p）] 目标归属=proximity_hit_detect
+      ph$0b236  bne ph$b276      → ph$0b276   [相对分支（按 ph+2+off 手算）] 目标归属=proximity_hit_detect
+      ph$0b23c  bcs ph$b276      → ph$0b276   [相对分支（按 ph+2+off 手算）] 目标归属=proximity_hit_detect
+      ph$0b24f  bpl ph$b258      → ph$0b258   [相对分支（按 ph+2+off 手算）] 目标归属=obj_state_gate_b210
+      ph$0b251  jsr $b344        → ph$0b344   [绝对跳转（站点自身窗 l2p）] 目标归属=proximity_hit_detect
+      ph$0b25a  bne ph$b276      → ph$0b276   [相对分支（按 ph+2+off 手算）] 目标归属=proximity_hit_detect
+      ph$0b260  bcs ph$b276      → ph$0b276   [相对分支（按 ph+2+off 手算）] 目标归属=proximity_hit_detect
+      ph$0b27a  beq ph$b2d8      → ph$0b2d8   [相对分支（按 ph+2+off 手算）] 目标归属=proximity_hit_detect
+      ph$0b28d  bpl ph$b296      → ph$0b296   [相对分支（按 ph+2+off 手算）] 目标归属=proximity_hit_detect
+      ph$0b28f  jsr $b344        → ph$0b344   [绝对跳转（站点自身窗 l2p）] 目标归属=proximity_hit_detect
+      ph$0b298  bne ph$b2d8      → ph$0b2d8   [相对分支（按 ph+2+off 手算）] 目标归属=proximity_hit_detect
+      ph$0b29e  bcs ph$b2d8      → ph$0b2d8   [相对分支（按 ph+2+off 手算）] 目标归属=proximity_hit_detect
+      ph$0b2b1  bpl ph$b2ba      → ph$0b2ba   [相对分支（按 ph+2+off 手算）] 目标归属=proximity_hit_detect
+      ph$0b2b3  jsr $b344        → ph$0b344   [绝对跳转（站点自身窗 l2p）] 目标归属=proximity_hit_detect
+      ph$0b2bc  bne ph$b2d8      → ph$0b2d8   [相对分支（按 ph+2+off 手算）] 目标归属=proximity_hit_detect
+      ph$0b2c2  bcs ph$b2d8      → ph$0b2d8   [相对分支（按 ph+2+off 手算）] 目标归属=proximity_hit_detect
+      ph$0b2dc  beq ph$b33a      → ph$0b33a   [相对分支（按 ph+2+off 手算）] 目标归属=proximity_hit_detect
+      ph$0b2ef  bpl ph$b2f8      → ph$0b2f8   [相对分支（按 ph+2+off 手算）] 目标归属=proximity_hit_detect
+      ph$0b2f1  jsr $b344        → ph$0b344   [绝对跳转（站点自身窗 l2p）] 目标归属=proximity_hit_detect
+      ph$0b2fa  bne ph$b33a      → ph$0b33a   [相对分支（按 ph+2+off 手算）] 目标归属=proximity_hit_detect
+      ph$0b300  bcs ph$b33a      → ph$0b33a   [相对分支（按 ph+2+off 手算）] 目标归属=proximity_hit_detect
+      ph$0b313  bpl ph$b31c      → ph$0b31c   [相对分支（按 ph+2+off 手算）] 目标归属=proximity_hit_detect
+      ph$0b315  jsr $b344        → ph$0b344   [绝对跳转（站点自身窗 l2p）] 目标归属=proximity_hit_detect
+      ph$0b31e  bne ph$b33a      → ph$0b33a   [相对分支（按 ph+2+off 手算）] 目标归属=proximity_hit_detect
+      ph$0b324  bcs ph$b33a      → ph$0b33a   [相对分支（按 ph+2+off 手算）] 目标归属=proximity_hit_detect
+      ph$0b33e  beq ph$b342      → ph$0b342   [相对分支（按 ph+2+off 手算）] 目标归属=proximity_hit_detect
+    RTS 出现位置＝ph$0b341 ph$0b343 ph$0b359  ⇒ 尾段 clc/sec 之后各一条（ph$0b341／ph$0b343）＋绝对值子程自身一条（ph$0b359，由区内的 jsr $b344 返回，不是区域出口）。
+    ⇒ 从 ph$0ad73 走进来，**只有尾段 clc/sec 两条返回**；中间没有任何提前 RTS ⇒「门被调一次」与
+      「走到尾段一次」是同一件事 ⇒ $05 的清零、三段的置位、C 的产出必然同帧同调用一次完成。
+
+## [G4] 谁能进这段（全 PRG 字面 jsr/jmp 落点普查，两口径并列）
+    字面站合计 75 处（其中区域**内部**站 6 处＝区域内对 $b344 子程的 jsr，不是入口）：
+    ph$0ad73  jsr $b210  字节[20 10 b2]  bank5  站点归属=object_scan_driver
+        本站窗→ph$0b210 6 字节[a9 00 85 05 a5 04]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ **真入口**
+    ph$122f5  jsr $b272  字节[20 72 b2]  bank9  站点归属=pair_records_average_a2e5
+        本站窗→ph$13272 6 字节[b5 94 38 f9 92 00]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（pair_diff_triplet_b272）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b272（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$1230b  jsr $b272  字节[20 72 b2]  bank9  站点归属=pair_records_average_a2e5
+        本站窗→ph$13272 6 字节[b5 94 38 f9 92 00]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（pair_diff_triplet_b272）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b272（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$123ff  jsr $b272  字节[20 72 b2]  bank9  站点归属=pair_store_both_a3b2
+        本站窗→ph$13272 6 字节[b5 94 38 f9 92 00]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（pair_diff_triplet_b272）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b272（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$12519  jsr $b260  字节[20 60 b2]  bank9  站点归属=slot_service_a470
+        本站窗→ph$13260 6 字节[a5 29 49 ff 18 69]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（neg16_29_b260）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b260（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$125b5  jsr $b260  字节[20 60 b2]  bank9  站点归属=cam_dist_gate_a597
+        本站窗→ph$13260 6 字节[a5 29 49 ff 18 69]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（neg16_29_b260）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b260（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$125cb  jsr $b2dd  字节[20 dd b2]  bank9  站点归属=cam_dist_gate_a597
+        本站窗→ph$132dd 6 字节[bd 4c 04 30 10 b5]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（slot_classify_b2dd）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b2dd（proximity_hit_detect）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$12864  jsr $b223  字节[20 23 b2]  bank9  站点归属=engage_gate_probe_a85f
+        本站窗→ph$13223 6 字节[b5 45 29 7f c9 00]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_toggle_b21a）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b223（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$12875  jsr $b23c  字节[20 3c b2]  bank9  站点归属=state80_pair_net_a868
+        本站窗→ph$1323c 6 字节[a9 c0 9d 11 03 b5]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b23c（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$1287b  jsr $b230  字节[20 30 b2]  bank9  站点归属=state80_pair_net_a868
+        本站窗→ph$13230 6 字节[a9 40 9d 11 03 b5]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b230（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$128d7  jsr $b223  字节[20 23 b2]  bank9  站点归属=pair_measure_behav_a886
+        本站窗→ph$13223 6 字节[b5 45 29 7f c9 00]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_toggle_b21a）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b223（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$128ed  jsr $b248  字节[20 48 b2]  bank9  站点归属=state80_pair_net_alt_a8e0
+        本站窗→ph$13248 6 字节[a9 40 9d 11 03 b5]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b248（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$128f3  jsr $b254  字节[20 54 b2]  bank9  站点归属=state80_pair_net_alt_a8e0
+        本站窗→ph$13254 6 字节[a9 c0 9d 11 03 b5]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b254（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$12a04  jsr $b223  字节[20 23 b2]  bank9  站点归属=behave_main_a994
+        本站窗→ph$13223 6 字节[b5 45 29 7f c9 00]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_toggle_b21a）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b223（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$12a0c  jsr $b235  字节[20 35 b2]  bank9  站点归属=behave_main_a994
+        本站窗→ph$13235 6 字节[b5 65 29 7f 95 65]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b235（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$12a10  jsr $b241  字节[20 41 b2]  bank9  站点归属=behave_main_a994
+        本站窗→ph$13241 6 字节[b5 65 09 80 95 65]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b241（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$12a65  jsr $b21a  字节[20 1a b2]  bank9  站点归属=timer_stage1_aa53
+        本站窗→ph$1321a 6 字节[bd 11 03 49 80 9d]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_toggle_b21a）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b21a（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$12a73  jsr $b23c  字节[20 3c b2]  bank9  站点归属=timer_stage1_aa53
+        本站窗→ph$1323c 6 字节[a9 c0 9d 11 03 b5]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b23c（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$12a7d  jsr $b230  字节[20 30 b2]  bank9  站点归属=timer_stage1_aa53
+        本站窗→ph$13230 6 字节[a9 40 9d 11 03 b5]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b230（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$12a93  jsr $b21a  字节[20 1a b2]  bank9  站点归属=timer_stage2_aa83
+        本站窗→ph$1321a 6 字节[bd 11 03 49 80 9d]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_toggle_b21a）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b21a（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$12ac4  jsr $b21a  字节[20 1a b2]  bank9  站点归属=timer_stage3_aabf
+        本站窗→ph$1321a 6 字节[bd 11 03 49 80 9d]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_toggle_b21a）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b21a（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$12b2f  jsr $b241  字节[20 41 b2]  bank9  站点归属=pair_behav_init_ab16
+        本站窗→ph$13241 6 字节[b5 65 09 80 95 65]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b241（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$12b34  jsr $b235  字节[20 35 b2]  bank9  站点归属=pair_behav_init_ab16
+        本站窗→ph$13235 6 字节[b5 65 29 7f 95 65]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b235（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$12b8c  jsr $b260  字节[20 60 b2]  bank9  站点归属=pair_state0_ab5e
+        本站窗→ph$13260 6 字节[a5 29 49 ff 18 69]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（neg16_29_b260）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b260（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$12bdd  jsr $b223  字节[20 23 b2]  bank9  站点归属=pair_state0_ab5e
+        本站窗→ph$13223 6 字节[b5 45 29 7f c9 00]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_toggle_b21a）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b223（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$12c38  jsr $b260  字节[20 60 b2]  bank9  站点归属=pair_state1_ac0a
+        本站窗→ph$13260 6 字节[a5 29 49 ff 18 69]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（neg16_29_b260）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b260（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$12d14  jsr $b260  字节[20 60 b2]  bank9  站点归属=pair_state2_acf2
+        本站窗→ph$13260 6 字节[a5 29 49 ff 18 69]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（neg16_29_b260）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b260（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$12d43  jsr $b230  字节[20 30 b2]  bank9  站点归属=pair_state2_acf2
+        本站窗→ph$13230 6 字节[a9 40 9d 11 03 b5]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b230（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$12d49  jsr $b23c  字节[20 3c b2]  bank9  站点归属=pair_state2_acf2
+        本站窗→ph$1323c 6 字节[a9 c0 9d 11 03 b5]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b23c（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$12de2  jsr $b230  字节[20 30 b2]  bank9  站点归属=pair_state3_adcd
+        本站窗→ph$13230 6 字节[a9 40 9d 11 03 b5]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b230（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$12de8  jsr $b23c  字节[20 3c b2]  bank9  站点归属=pair_state3_adcd
+        本站窗→ph$1323c 6 字节[a9 c0 9d 11 03 b5]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b23c（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$12ee9  jsr $b223  字节[20 23 b2]  bank9  站点归属=pair_clear_aee9
+        本站窗→ph$13223 6 字节[b5 45 29 7f c9 00]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_toggle_b21a）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b223（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$12f13  jsr $b260  字节[20 60 b2]  bank9  站点归属=pair_timer_aefd
+        本站窗→ph$13260 6 字节[a5 29 49 ff 18 69]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（neg16_29_b260）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b260（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$12f16  jsr $b23c  字节[20 3c b2]  bank9  站点归属=pair_timer_aefd
+        本站窗→ph$1323c 6 字节[a9 c0 9d 11 03 b5]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b23c（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$12f1b  jsr $b230  字节[20 30 b2]  bank9  站点归属=pair_timer_aefd
+        本站窗→ph$13230 6 字节[a9 40 9d 11 03 b5]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b230（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$12f78  jsr $b272  字节[20 72 b2]  bank9  站点归属=behave4_pair_measure_af5c
+        本站窗→ph$13272 6 字节[b5 94 38 f9 92 00]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（pair_diff_triplet_b272）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b272（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$12fb4  jsr $b241  字节[20 41 b2]  bank9  站点归属=behave4_pair_measure_af5c
+        本站窗→ph$13241 6 字节[b5 65 09 80 95 65]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b241（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$12fb8  jsr $b235  字节[20 35 b2]  bank9  站点归属=behave4_pair_measure_af5c
+        本站窗→ph$13235 6 字节[b5 65 29 7f 95 65]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b235（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$13003  jsr $b248  字节[20 48 b2]  bank9  站点归属=behave5_stage_dispatch_afef
+        本站窗→ph$13248 6 字节[a9 40 9d 11 03 b5]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b248（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$13009  jsr $b254  字节[20 54 b2]  bank9  站点归属=behave5_stage_dispatch_afef
+        本站窗→ph$13254 6 字节[a9 c0 9d 11 03 b5]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b254（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$13011  jsr $b223  字节[20 23 b2]  bank9  站点归属=behave5_stage_dispatch_afef
+        本站窗→ph$13223 6 字节[b5 45 29 7f c9 00]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_toggle_b21a）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b223（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$13019  jsr $b241  字节[20 41 b2]  bank9  站点归属=behave5_stage_dispatch_afef
+        本站窗→ph$13241 6 字节[b5 65 09 80 95 65]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b241（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$1301d  jsr $b235  字节[20 35 b2]  bank9  站点归属=behave5_stage_dispatch_afef
+        本站窗→ph$13235 6 字节[b5 65 29 7f 95 65]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b235（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$13071  jsr $b223  字节[20 23 b2]  bank9  站点归属=sub_ptype19_b05e
+        本站窗→ph$13223 6 字节[b5 45 29 7f c9 00]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_toggle_b21a）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b223（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$130f6  jsr $b23c  字节[20 3c b2]  bank9  站点归属=behave6_typegate_stream_b0b5
+        本站窗→ph$1323c 6 字节[a9 c0 9d 11 03 b5]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b23c（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$130fa  jsr $b230  字节[20 30 b2]  bank9  站点归属=behave6_typegate_stream_b0b5
+        本站窗→ph$13230 6 字节[a9 40 9d 11 03 b5]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b230（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$1310e  jsr $b23c  字节[20 3c b2]  bank9  站点归属=behave7_loader_flip_b0fe
+        本站窗→ph$1323c 6 字节[a9 c0 9d 11 03 b5]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b23c（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$13112  jsr $b230  字节[20 30 b2]  bank9  站点归属=behave7_loader_flip_b0fe
+        本站窗→ph$13230 6 字节[a9 40 9d 11 03 b5]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b230（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$13149  jsr $b248  字节[20 48 b2]  bank9  站点归属=behave8_flip_rearm_b13c
+        本站窗→ph$13248 6 字节[a9 40 9d 11 03 b5]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b248（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$1314f  jsr $b254  字节[20 54 b2]  bank9  站点归属=behave8_flip_rearm_b13c
+        本站窗→ph$13254 6 字节[a9 c0 9d 11 03 b5]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b254（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$13166  jsr $b21a  字节[20 1a b2]  bank9  站点归属=behave8_flip_rearm_b13c
+        本站窗→ph$1321a 6 字节[bd 11 03 49 80 9d]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_toggle_b21a）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b21a（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$131ec  jsr $b241  字节[20 41 b2]  bank9  站点归属=behave10_pos_compare_b18d
+        本站窗→ph$13241 6 字节[b5 65 09 80 95 65]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b241（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$131f2  jsr $b235  字节[20 35 b2]  bank9  站点归属=flip_svc_b1f2
+        本站窗→ph$13235 6 字节[b5 65 29 7f 95 65]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b235（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$131fd  jsr $b248  字节[20 48 b2]  bank9  站点归属=flip_svc_b1f2
+        本站窗→ph$13248 6 字节[a9 40 9d 11 03 b5]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b248（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$13203  jsr $b254  字节[20 54 b2]  bank9  站点归属=flip_reset_gate_b203
+        本站窗→ph$13254 6 字节[a9 c0 9d 11 03 b5]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b254（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$13281  jsr $b2bf  字节[20 bf b2]  bank9  站点归属=pair_diff_triplet_b272
+        本站窗→ph$132bf 6 字节[a9 00 85 19 a5 2a]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（ntsc_gate_b2bf）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b2bf（proximity_hit_detect）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$1329b  jsr $b2bf  字节[20 bf b2]  bank9  站点归属=pair_diff_triplet_b272
+        本站窗→ph$132bf 6 字节[a9 00 85 19 a5 2a]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（ntsc_gate_b2bf）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b2bf（proximity_hit_detect）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$132b1  jsr $b2bf  字节[20 bf b2]  bank9  站点归属=pair_diff_triplet_b272
+        本站窗→ph$132bf 6 字节[a9 00 85 19 a5 2a]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（ntsc_gate_b2bf）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b2bf（proximity_hit_detect）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$132c7  jsr $b260  字节[20 60 b2]  bank9  站点归属=ntsc_gate_b2bf
+        本站窗→ph$13260 6 字节[a5 29 49 ff 18 69]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（neg16_29_b260）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b260（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$13797  jsr $b235  字节[20 35 b2]  bank9  站点归属=engage_state_net_b716
+        本站窗→ph$13235 6 字节[b5 65 29 7f 95 65]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b235（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$137a4  jsr $b241  字节[20 41 b2]  bank9  站点归属=engage_state_net_b716
+        本站窗→ph$13241 6 字节[b5 65 09 80 95 65]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b241（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$137b6  jsr $b23c  字节[20 3c b2]  bank9  站点归属=engage_state_net_b716
+        本站窗→ph$1323c 6 字节[a9 c0 9d 11 03 b5]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b23c（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$137bc  jsr $b230  字节[20 30 b2]  bank9  站点归属=engage_state_net_b716
+        本站窗→ph$13230 6 字节[a9 40 9d 11 03 b5]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（flip_setter_net_b23c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b230（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$1b1bb  jmp $b25c  字节[4c 5c b2]  bank13  站点归属=scene_svc_gate_b1b0
+        本站窗→ph$1b25c 6 字节[ad 22 04 c9 09 f0]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（scene_svc_gate_b25c）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b25c（obj_state_gate_b210）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$1b26d  jsr $b27c  字节[20 7c b2]  bank13  站点归属=scene_mode9_service_b266
+        本站窗→ph$1b27c 6 字节[a9 00 9d 4e 06 bd]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（scene_mode9_service_b266）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b27c（proximity_hit_detect）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$1b275  jsr $b28a  字节[20 8a b2]  bank13  站点归属=scene_mode9_service_b266
+        本站窗→ph$1b28a 6 字节[a9 23 20 00 c0 b0]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（scene_mode9_service_b266）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b28a（proximity_hit_detect）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$1b2b1  jsr $b2c0  字节[20 c0 b2]  bank13  站点归属=scene_mode9_service_b266
+        本站窗→ph$1b2c0 6 字节[8a 48 0a a8 b9 23]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（scene_mode9_service_b266）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b2c0（proximity_hit_detect）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$1b2df  jsr $b2f7  字节[20 f7 b2]  bank13  站点归属=scene_mode9_service_b266
+        本站窗→ph$1b2f7 6 字节[8a 48 ae bc 05 a5]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（scene_mode9_service_b266）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b2f7（proximity_hit_detect）＝假入口风险（P5b9 phys$081CA 同类坑）
+    ph$25133  jmp $b284  字节[4c 84 b2]  bank18  站点归属=(无主/数据)
+        本站窗→ph$27284 6 字节[55 55 55 55 00 00]  区域首 6 字节[a9 00 85 05 a5 04]  ⇒ 别的代码（(无主/数据)）＝假入口
+        若误按区域所在 bank 窗换算会得到 ph$0b284（proximity_hit_detect）＝假入口风险（P5b9 phys$081CA 同类坑）
+    区域**内部**站（子程 jsr $b344，不是入口）6 处：ph$0b22d→ph$0b344 ph$0b251→ph$0b344 ph$0b28f→ph$0b344 ph$0b2b3→ph$0b344 ph$0b2f1→ph$0b344 ph$0b315→ph$0b344
+    ⇒ 外部真入口 **1 处**：ph$0ad73(object_scan_driver)；目标逻辑址落区域内的外部站共 69 处，其余均已按字节否证。
+    ⇒ 且真入口只打到 ph$0b210（段0 起头），没有任何站直接打进段1/段2/尾段 ⇒ 三段是**同一次调用的直线三段**，
+      段1/段2 不能单独被调用 ⇒「$05 被清零后同一次调用里最多各位置一次」。
+
+## [G5] $04（使能掩码）与 $05（命中结果）在已证例程内的写站普查
+    · $4：已证例程内直写/RMW 站 84 条，分布在 58 个例程；变址形态另有 41 条。
+      本扫描链上的例程（pair_table_ptr_gate×1 slot_presence_mask_apply×2 hit_target_gate_b14b×5）逐站列出；其余 55 个例程把 $4 当各自的 scratch，不参与本节结论。
+      ph$0b3e4  字节[85 04]  STA $4    [pair_table_ptr_gate]  低三位：清位（lda #0xcf; and $4 ⇒ 保留低三位 0x07）
+          写入前两条＝lda #$cf@ph$0b3e0  |  and $4@ph$0b3e2
+      ph$0adae  字节[85 04]  STA $4    [slot_presence_mask_apply]  低三位：清位（lda $4; and #0x94 ⇒ 保留低三位 0x04）
+          写入前两条＝lda $4@ph$0adaa  |  and #$94@ph$0adac
+      ph$0adc3  字节[85 04]  STA $4    [slot_presence_mask_apply]  低三位：清位（lda $4; and #0x62 ⇒ 保留低三位 0x02）
+          写入前两条＝lda $4@ph$0adbf  |  and #$62@ph$0adc1
+      ph$0b14f  字节[85 04]  STA $4    [hit_target_gate_b14b]  低三位：清位（lda $4; and #0xf8 ⇒ 保留低三位 0x00）
+          写入前两条＝lda $4@ph$0b14b  |  and #$f8@ph$0b14d
+      ph$0b1ab  字节[85 04]  STA $4    [hit_target_gate_b14b]  低三位：置位 0x01（lda #0x01; ora $4）
+          写入前两条＝lda #$1@ph$0b1a7  |  ora $4@ph$0b1a9
+      ph$0b1b9  字节[85 04]  STA $4    [hit_target_gate_b14b]  低三位：置位 0x02（lda $4; ora #0x02）
+          写入前两条＝lda $4@ph$0b1b5  |  ora #$2@ph$0b1b7
+      ph$0b1e3  字节[85 04]  STA $4    [hit_target_gate_b14b]  低三位：置位 0x04（lda #0x04; ora $4）
+          写入前两条＝lda #$4@ph$0b1df  |  ora $4@ph$0b1e1
+      ph$0b204  字节[85 04]  STA $4    [hit_target_gate_b14b]  低三位：置位 0x02（lda $4; ora #0x02）
+          写入前两条＝lda $4@ph$0b200  |  ora #$2@ph$0b202
+      链外占用者计数＝{"enemy_spawn_sweep_d140":1,"spawn_record_clip_d2a7":1,"record8_load_recenter":2,"obj_anim_table_scan_8aac":1,"slot_classifier_a5ee":1,"slot_selector_a_845c":2,"slot_classify_lo_84c6":3,"slot_classify_mid_853c":1,"slot_engage_85aa":1,"window_state35_8253":1,"window_state3b_8286":1,"behave_timer_dispatch_aa18":1,"timer_stage0_aa39":1,"timer_stage1_aa53":1,"timer_stage2_aa83":2,"timer_flip_toggle_aab5":1,"timer_stage3_aabf":1,"stage3_alt_aadc":1,"timer_stage4_aafa":2,"timer_pair_gate_b83c":1,"slot_stream_spawn_92f7":3,"player_spawn_init_95ad":1,"bcd_digit_add_be5e":2,"anim_tag_848d":1,"anim_opp_mark_861f":2,"div16_by_240":4,"div_preamble_c8fe":1,"read_pad_bits":1,"pad_ror_pair_dead_fe3d":1,"ppu_bulk_write":1,"cam_scroll_emit_c3f4":4,"tile_row_geometry_c394":3,"hud_build_kick":2,"hud_step_dispatch":2,"bar_emit_t23_y00":1,"bar_emit_t23_y20":1,"bar_emit_t23_y40":1,"bar_emit_t23_y60":1,"bar_emit_t23_y80":1,"bar_emit_t23_ya0":1,"bar_gate_t2b_y00":1,"bar_gate_t2b_y20":1,"bar_gate_t2b_y40":1,"bar_gate_t2b_y60":1,"bar_gate_t2b_y80":1,"bar_gate_t2b_ya0":1,"scene_mode5_service_bbf2":1,"script_cmd_dispatch_8f18":1,"cmd_full_spawn_914b":1,"mode34_89f7":1,"geom_gate_8a6e":2,"slot_rec_load_8b12":1,"pairrespawn_9004":1,"partner_load_a22b":1,"state28_partnerlock_9321":1}
+      链外变址 41 条（略；同样不算本链写站）
+      ⚠ 间接写（指针/堆栈恢复/PPU-DMA 等）不可静态枚举 ⇒ 本普查是**有界下界**。
+    · $5：已证例程内直写/RMW 站 9 条，分布在 7 个例程；变址形态另有 1 条。
+      本扫描链上的例程（proximity_hit_detect×2 obj_state_gate_b210×2）逐站列出；其余 5 个例程把 $5 当各自的 scratch，不参与本节结论。
+      ph$0b2c8  字节[85 05]  STA $5    [proximity_hit_detect]  低三位：置位 0x02（lda #0x02; ora $5）
+          写入前两条＝lda #$2@ph$0b2c4  |  ora $5@ph$0b2c6
+      ph$0b32a  字节[85 05]  STA $5    [proximity_hit_detect]  低三位：置位 0x04（lda #0x04; ora $5）
+          写入前两条＝lda #$4@ph$0b326  |  ora $5@ph$0b328
+      ph$0b212  字节[85 05]  STA $5    [obj_state_gate_b210]  低三位：写常量 0x00（低三位 0x00）
+          写入前两条＝lda #$0@ph$0b210
+      ph$0b266  字节[85 05]  STA $5    [obj_state_gate_b210]  低三位：置位 0x01（lda #0x01; ora $5）
+          写入前两条＝lda #$1@ph$0b262  |  ora $5@ph$0b264
+      链外占用者计数＝{"spawn_record_clip_d2a7":1,"div16_by_240":1,"div_preamble_c8fe":1,"read_pad_bits":1,"page4_fill_shift":1}
+      链外变址 1 条（略；同样不算本链写站）
+      ⚠ 间接写（指针/堆栈恢复/PPU-DMA 等）不可静态枚举 ⇒ 本普查是**有界下界**。
+    · 结论（静态层只到这一层）：$05 在已证例程内的写站全部落在本区域内（清零 1 + 置位 3）＋扫描链外的
+      scratch 占用者；$04 的**低三位**在扫描链上只有两类动作——hit_target_gate_b14b 入口 and #$f8 清零，
+      与该例程内部的 ora #$2 / ora #$4 两处置位 ⇒ **本区域三个段的使能位是上一道门（hit_target_gate_b14b）
+      写的**，不是本区域自己写的**；谁把 bit5/bit6/bit7 写进 $04（hit_target_gate 用 $04&$90/$60/$A0 做判据）归动态。
+
+## [G6] 三段用到的 16 位操作数对与阈值单元：已证例程内写站普查（只给候选，不命名语义）
+    · $08:$09 段0/段2 的 B 轴  →  直写/RMW 2 站／变址 3 站；占用者 top＝attr_shadow_merge_c326(1) scene_mode6_service_b5b9(1)
+    · $0B:$0C 段0/段2 的 B 轴第二路  →  直写/RMW 12 站／变址 2 站；占用者 top＝collect_sort_entities(3) attr_shadow_merge_c326(2) cmd_emit_records_a(2) spawn_record_clip_d2a7(1) screenoff_records_e7a2(1) stage_sprite_records(1)
+    · $0E:$0F 段0/段1 cmp1 的 A 轴（＝装载臂写的 $0e/$0f 三连）  →  直写/RMW 7 站／变址 0 站；占用者 top＝collect_sort_entities(2) dual_slot_emit_stage(2) spawn_record_clip_d2a7(1) mode3_sched_bf00(1) attr_shadow_merge_c326(1)
+        ★链上写站 ph$0adee  字节[85 0e]  STA $e    [dual_slot_emit_stage]  前一条＝lda $26@ph$0adec
+        ★链上写站 ph$0ae0b  字节[85 0e]  STA $e    [dual_slot_emit_stage]  前一条＝lda $23@ph$0ae09
+    · $11:$12 段0/段1 cmp2 的 A 轴（＝装载臂写的 $11/$12 槽号对）  →  直写/RMW 4 站／变址 0 站；占用者 top＝dual_slot_emit_stage(2) spawn_origin_prep_d1ff(1) mode3_sched_bf00(1)
+        ★链上写站 ph$0adfa  字节[85 11]  STA $11   [dual_slot_emit_stage]  前一条＝lda $19@ph$0adf8
+        ★链上写站 ph$0ae17  字节[85 11]  STA $11   [dual_slot_emit_stage]  前一条＝lda $1a@ph$0ae15
+    · $1D:$1E 段1 cmp1 的 B 轴  →  直写/RMW 16 站／变址 3 站；占用者 top＝spawn_record_clip_d2a7(4) motion_arm_diff_d4ac(1) motion_arm_set_anchor_d4d9(1) motion_arm_vel_sub_d4e7(1) motion_arm_set_ba_d584(1) counter_sub_floor_9fc9(1)
+    · $20:$21 段1 cmp2 的 B 轴  →  直写/RMW 102 站／变址 31 站；占用者 top＝object_delta_from_record(6) ppu_stream_update(6) ppu_palette_fill_e214(6) ppu_bulk_write(4) vram_slot_write2_f56e(4) spawn_record_clip_d2a7(3)
+    · $23:$24 段2 cmp_a 的 A 轴（＝arm2 缓存的 $19 槽三连）  →  直写/RMW 13 站／变址 0 站；占用者 top＝spawn_record_clip_d2a7(2) motion_arm_sub_d538(2) motion_arm_copy_d466(1) motion_arm_abs_off_d47f(1) motion_arm_diff_d4ac(1) motion_arm_vel_sub_d4e7(1)
+        ★链上写站 ph$0adca  字节[85 23]  STA $23   [dual_slot_emit_stage]  前一条＝lda $43,X@ph$0adc8
+    · $26:$27 段2 cmp_b 的 A 轴（＝arm1 缓存的 $1a 槽三连）  →  直写/RMW 5 站／变址 0 站；占用者 top＝spawn_record_clip_d2a7(3) dist_sq_pair_d679(1) dual_slot_emit_stage(1)
+        ★链上写站 ph$0adda  字节[85 26]  STA $26   [dual_slot_emit_stage]  前一条＝lda $43,X@ph$0add8
+    · $1C 段0 cmp1 阈值（扫描环 ph$0ad62 写 6）  →  直写/RMW 38 站／变址 0 站；占用者 top＝hud_attract_service_a55c(4) scene_mode3_service_b37f(4) object_script_engine(2) object_scan_driver(2) ppu_stream_update(2) cmd_script_dispatch_cdc6(2)
+        ★链上写站 ph$0ad32  字节[85 1c]  STA $1c   [object_scan_driver]  前一条＝lda #$0@ph$0ad30
+        ★链上写站 ph$0ad64  字节[85 1c]  STA $1c   [object_scan_driver]  前一条＝lda #$6@ph$0ad62
+    · $0A 段0 cmp2/段2 cmp_a 正向阈值  →  直写/RMW 7 站／变址 1 站；占用者 top＝attr_shadow_merge_c326(2) spawn_record_clip_d2a7(1) scene_mode8a_service_b1be(1) scene_mode9_service_b266(1) scene_alarm_arms_bars_b915(1) scene_svc_countdown_b99d(1)
+    · $0D 段0 cmp2/段2 cmp_b 正向阈值  →  直写/RMW 8 站／变址 1 站；占用者 top＝attr_shadow_merge_c326(3) collect_sort_entities(2) spawn_record_clip_d2a7(1) screenoff_records_e7a2(1) scene_mode3_service_b37f(1)
+    · $10 段0 cmp1(死)/段1 cmp1 负向阈值  →  直写/RMW 27 站／变址 0 站；占用者 top＝scene_mode8a_service_b1be(3) scene_mode3_service_b37f(3) dual_slot_emit_stage(2) frame_phase_service_d039(2) sprite_stream_service_d6d0(2) scene_mode6_service_b5b9(2)
+        ★链上写站 ph$0adf6  字节[85 10]  STA $10   [dual_slot_emit_stage]  前一条＝lda $28@ph$0adf4
+        ★链上写站 ph$0ae13  字节[85 10]  STA $10   [dual_slot_emit_stage]  前一条＝lda $25@ph$0ae11
+    · $13 段0 cmp2/段1 cmp2 负向阈值  →  直写/RMW 5 站／变址 0 站；占用者 top＝calibrated_wait_fe7b(2) spawn_origin_prep_d1ff(1) mode3_sched_bf00(1) record_index_guard_c8ad(1)
+    · $1F 段1 cmp1 正向阈值  →  直写/RMW 18 站／变址 1 站；占用者 top＝object_delta_from_record(7) hud_attract_service_a55c(3) spawn_record_clip_d2a7(2) spawn_origin_prep_d1ff(1) motion_arm_abs_off_d47f(1) motion_arm_set_b_rts_d578(1)
+    · $22 段1 cmp2 正向阈值  →  直写/RMW 13 站／变址 1 站；占用者 top＝spawn_record_clip_d2a7(5) motion_arm_copy_d466(1) motion_arm_abs_off_d47f(1) motion_arm_diff_d4ac(1) motion_arm_vel_sub_d4e7(1) motion_arm_two_offsets_d515(1)
+    · $25 段2 cmp_a 负向阈值  →  直写/RMW 8 站／变址 0 站；占用者 top＝spawn_record_clip_d2a7(4) dist_sq_pair_d679(1) dual_slot_emit_stage(1) div16_by_240(1) cam_scroll_emit_c3f4(1)
+        ★链上写站 ph$0add4  字节[85 25]  STA $25   [dual_slot_emit_stage]  前一条＝lda $030f,X@ph$0add1
+    · $28 段2 cmp_b 负向阈值  →  直写/RMW 7 站／变址 0 站；占用者 top＝spawn_record_clip_d2a7(2) cam_scroll_emit_c3f4(2) dual_slot_emit_stage(1) scroll_record_tail_c213(1) tile_row_geometry_c394(1)
+        ★链上写站 ph$0ade4  字节[85 28]  STA $28   [dual_slot_emit_stage]  前一条＝lda $030f,X@ph$0ade1
+    · $1B 阈值暂存（三段共用）  →  直写/RMW 61 站／变址 0 站；占用者 top＝proximity_hit_detect(8) hud_attract_service_a55c(5) obj_state_gate_b210(4) viewport_window_test_bf5b(4) scene_mode3_service_b37f(4) fixed_point_mul_dispatch(3)
+        ★链上写站 ph$0b27e  字节[85 1b]  STA $1b   [proximity_hit_detect]  前一条＝lda $1f@ph$0b27c
+        ★链上写站 ph$0b294  字节[85 1b]  STA $1b   [proximity_hit_detect]  前一条＝lda $10@ph$0b292
+        ★链上写站 ph$0b2a2  字节[85 1b]  STA $1b   [proximity_hit_detect]  前一条＝lda $22@ph$0b2a0
+        ★链上写站 ph$0b2b8  字节[85 1b]  STA $1b   [proximity_hit_detect]  前一条＝lda $13@ph$0b2b6
+        ★链上写站 ph$0b2e0  字节[85 1b]  STA $1b   [proximity_hit_detect]  前一条＝lda $a@ph$0b2de
+        ★链上写站 ph$0b2f6  字节[85 1b]  STA $1b   [proximity_hit_detect]  前一条＝lda $25@ph$0b2f4
+        ★链上写站 ph$0b304  字节[85 1b]  STA $1b   [proximity_hit_detect]  前一条＝lda $d@ph$0b302
+        ★链上写站 ph$0b31a  字节[85 1b]  STA $1b   [proximity_hit_detect]  前一条＝lda $28@ph$0b318
+        ★链上写站 ph$0ad36  字节[85 1b]  STA $1b   [object_scan_driver]  前一条＝lda $19@ph$0ad34
+        ★链上写站 ph$0ad56  字节[85 1b]  STA $1b   [object_scan_driver]  前一条＝lda $1a@ph$0ad54
+        ★链上写站 ph$0b21c  字节[85 1b]  STA $1b   [obj_state_gate_b210]  前一条＝lda $a@ph$0b21a
+        ★链上写站 ph$0b232  字节[85 1b]  STA $1b   [obj_state_gate_b210]  前一条＝lda $10@ph$0b230
+        ★链上写站 ph$0b240  字节[85 1b]  STA $1b   [obj_state_gate_b210]  前一条＝lda $d@ph$0b23e
+        ★链上写站 ph$0b256  字节[85 1b]  STA $1b   [obj_state_gate_b210]  前一条＝lda $13@ph$0b254
+    · $29:$2A 差值暂存（与 abs_delta_vs_four 同名共用）  →  直写/RMW 212 站／变址 2 站；占用者 top＝pair_measure_setup_b54a(6) proximity_hit_detect(5) scene_mode7_service_b7ff(5) record_ptr_c997(4) viewport_window_test_bf5b(4) camera_scroll_metrics(4)
+        ★链上写站 ph$0b285  字节[85 29]  STA $29   [proximity_hit_detect]  前一条＝sbc $1d@ph$0b283
+        ★链上写站 ph$0b2a9  字节[85 29]  STA $29   [proximity_hit_detect]  前一条＝sbc $20@ph$0b2a7
+        ★链上写站 ph$0b2e7  字节[85 29]  STA $29   [proximity_hit_detect]  前一条＝sbc $8@ph$0b2e5
+        ★链上写站 ph$0b30b  字节[85 29]  STA $29   [proximity_hit_detect]  前一条＝sbc $b@ph$0b309
+        ★链上写站 ph$0b351  字节[85 29]  STA $29   [proximity_hit_detect]  前一条＝adc #$1@ph$0b34f
+        ★链上写站 ph$0b365  字节[85 29]  STA $29   [abs_delta_vs_four]  前一条＝sbc $0092,X@ph$0b362
+        ★链上写站 ph$0b37e  字节[85 29]  STA $29   [abs_delta_vs_four]  前一条＝adc #$1@ph$0b37c
+        ★链上写站 ph$0b3f0  字节[85 29]  STA $29   [pair_table_ptr_gate]  前一条＝lda $b4d2,Y@ph$0b3ed
+        ★链上写站 ph$0b223  字节[85 29]  STA $29   [obj_state_gate_b210]  前一条＝sbc $8@ph$0b221
+        ★链上写站 ph$0b247  字节[85 29]  STA $29   [obj_state_gate_b210]  前一条＝sbc $b@ph$0b245
+    · $19/$1A 槽对（扫描环所有）  →  直写/RMW 120 站／变址 0 站；占用者 top＝four_way_in_range_test(5) engage_state_net_b716(5) cam_pair_cond_clamp_dd0b(5) cooldown_reload_b506(4) mirror_sort_oam_y(4) bar_value_emit_scaled(4)
+        ★链上写站 ph$0ad22  字节[85 19]  STA $19   [object_scan_driver]  前一条＝lda #$0@ph$0ad20
+        ★链上写站 ph$0ad8a  字节[e6 19]  INC $19   [object_scan_driver]  前一条＝bcc ph$ad3d@ph$0ad88
+    · $2B:$2C pair_table_ptr_gate 的读对暂存  →  直写/RMW 83 站／变址 0 站；占用者 top＝cam_scroll_emit_c3f4(9) scroll_record_tail_c213(6) record_ptr_c997(4) fixed_point_mul_dispatch(3) prop_anchor_setup_bec7(3) clamp_camera_y_minus90(2)
+        ★链上写站 ph$0b3fe  字节[85 2b]  STA $2b   [pair_table_ptr_gate]  前一条＝lda ($29),Y@ph$0b3fc
+    ⇒ 三条结构观察（静态，不定性）：
+      ① **段2 的两个 A 轴操作数 $24:$23 与 $27:$26 正是 P5b33 装载臂缓存槽三连的那批单元**（arm2 把 $19 槽的
+         $43/$0063/$030F 写进 $23/$24/$25，arm1 把 $1a 槽的写进 $26/$27/$28）⇒ **闸门消费与装载臂生产共用同一批
+         零页暂存**，且本层普查显示**整条扫描链上 $23/$24/$25/$26/$27/$28 只有装载臂一个写者**（链外占用者都
+         是别的上下文）⇒ 闸门在 ph$0ad73 读到的这六个单元**必然是上一次装载臂执行留下的缓存**（同一槽对迭代内
+         闸门先跑 ph$0ad73、装载臂后跑 ph$0ad78）⇒ 段2 的两个 A 轴到底是本对槽的数据还是**跨迭代残留**，只能靠
+         动态判定（[Q7]：段2 入口时 $23:$28 是否等于本槽对上一次的装载值）。同口径适用于 $0E:$0F 与 $10。
+      ② $29:$2A 既被本区域当差值暂存，又是 abs_delta_vs_four（前一道门 ph$0ad5d）的输出单元 ⇒ 本区域的写入
+         会**覆盖**上一道门留在 $29:$2A 的绝对差；是否有下游再读它，归 [G6] 占用者表与动态。
+      ③ $1B/$1C 这批阈值单元在几十个无关例程里是各自 scratch（占用者表见上）⇒「阈值由扫描环分派」只在
+         **本扫描链上下文**内成立；口径同 P5b33 对 $0f/$10 的处理。
+
+## [G7] idiom 头注差异登记（**只登记、不改文件**；改与不改由后续批次单独裁）
+    · obj_state_gate_b210 spans=["ph$0b210–ph$0b276"]
+      现头注＝$05=0；$04&1==0 → 他窗出口；16 位差值装载组($29=$0e−$08/$2f=$0f−$09 族+TBL 门$218 beq 他窗)。入口=JSR 静态站 phys$ad73 log$ad73。
+    · proximity_hit_detect spans=["ph$0b276–ph$0b35a"]
+      现头注＝双段门控距离比较（绝对值子程 $B344），命中置 $05 bit1/bit2 并记槽号，C=命中。
+    差异清单：
+      ✗a **C 方向反**：proximity_hit_detect 头注写「C=命中」，字节给出的是 C=1 ⟺ $05&7==0（三段全**未**命中）；
+         调用方 ph$0ad76 `bcs` 因此是「谁都没命中→跳过装载」，与头注读法完全相反。
+      ✗b **「他窗出口」不实**：obj_state_gate_b210 头注的出口 ph$b276 与 proximity_hit_detect 入口同一地址，
+         同属一段连续程序（span 边界 ph$0b276 是人为切的）；三段间的 bne/bcs 出口同理。
+      ✗c **doc 漏 bit0**：头注只说「命中置 $05 bit1/bit2」，实际段0 还置 bit0；bit0 只进尾段的 $05&7 判据
+         （影响 C），不参与 P5b33 的两臂资格 ⇒ 这是 P5b33 唯一反例（$05=0x01 放行但零装载）的机制。
+      ✗d **段0 cmp1 阈值口径**：头注写「TBL 门 $218 beq 他窗」，未提该路阈值实际取 $1C 而非 $1B，
+         且正负两条装载 $1B 的指令（ph$0b21c/ph$0b232）在该路内是死写。
+      ✗e **差值暂存口径**：头注写「$29=$0e−$08/$2f=$0f−$09 族」，字节是 $29=低字节差/$2A=高字节差（16 位一组），
+         没有 $2F；与 P5b33 [E1] 交叉口径一致（沿用，不重复登记）。
+      · 附带登记（不定性）：段0/段1 记录写回方向相同（X=$19），**段2 相反**（X=$1A）——领域含义未证，归后续。
