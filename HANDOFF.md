@@ -4360,3 +4360,72 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - **交接状态**：本批提交后**未 push**；下一批按 P5b32 三选一起新批次，零规则落地纪律不变
   （候选派发模型仍不命名 R-MOVE-2、`Game::tick()` 不连接、调度／槽扫描门／运动派发候选／选择子与参数生命周期／
   运动数值(R-MOVE-1) 五层继续分开）。
+
+## 2026-12-10 P5b32：op `0x0F` 其余 9 个节点的**同形状普查**（「park→恢复」能一般化到哪一层）（取证，零规则落地）
+
+- **本批提交＝`4f363b8`**；接手时 HEAD＝`1a9c5b9`（另一 agent 的 sabotage P13）←`f56a47d`(P5b31 交接)←`dff9d3a`(P5b31 正文)，
+  且 `origin/main..HEAD` 接手时＝**0**（P5b31 那两笔已被另一 agent 连带推上去，**不是我推的，本批也不 push**）。
+  工作区全程脏着 `sabotage-semantic/src/{semantic_routines,routine_equiv_tests}.rs` 与 `implementations/rust/README.md`
+  （另一 agent 在写），**未触碰、未 stage**；提交前后 `git diff --cached --name-only | grep -ci sabotage` 均＝0。
+- **只答一问**（P5b31 三选一之①）：「同形状」同在哪一层。三层裁决：
+
+| 层次 | 裁决 |
+| ---- | ---- |
+| 节点级同形状 | **成立**（不是归纳：op 0x0F 只有一份代码 `ph$0b0ee`，15/17 字节签名全 32 bank 各唯一 ⇒ 门＝bit7、写入值＝`($29)+1`、目标＝`$43,$12`＝属主槽自己、adv=2 与「哪个节点」无关） |
+| 通道级同形状 | **不成立**（9 个站内节点各嵌在链长 4–5 的多副作用程序里；写 `$43` 的 op 0x03/04/05/06 的 `X←$11`＝**配对槽**，op 0x0F 的 `X←$12`＝**属主槽自己**；操作数落到的动画 handler 十条各不相同） |
+| 恢复是否已在其余 9 条发生 | **只裁出 1 条**＝`idx116 → ph$0bdeb → 动画表 idx117`；其余 8 条 21 盘 1,285,700 帧 **0 自然样本** |
+
+- **★ 推翻一条预期**：P5b30/P5b31 的「9 个站内节点恒为 0」是**观测带性质**不是机制。`sw_play_l4`（100k 帧，21 盘里唯一
+  装出 idx116 的盘）：装载 idx=116 三次 → 头 `ph$0bde4` 的 `kth=1` 三次 → 节点 `ph$0bdeb` **D/O/OG/W=3/3/3/3**；
+  三例 f7194/lap1782 槽4、f8566/lap2468 槽5、f10114/lap3242 槽6，各 `$43 244(0xF4)→117(0x75)`；
+  动态链 `$bde4(02)→$bde6(0a)→$bde8(06)→$bdea(0c)→$bdeb(0f)→$bded(00)` 与 [C5] 静态预测**逐节点一致**；
+  `[G3b]` 游走集外 op0F `D 0／O 0` ⇒ 游走集没漏节点；同盘 `idx110` 全 0 ⇒ **两条通道带互斥**。
+- **静态**（`tools/op0fcensus_static.js`，[C1]–[C7]，265 行）：入口站穷举＝全 PRG 的 `jsr/jmp $ae66` 只有 5 处
+  （装载站 `ph$0ae35`／子流站 `ph$0afe7`、`ph$0b129`／嵌套搬迁 `ph$0b040`／公共尾 `jmp ph$0b144`），
+  10 个节点的**子流落点入边 0 条** ⇒ 站内节点只能随 adv 走 ⇒ **触发条件＝头下标能否被 `$0E` 装出**；
+  [C3] 含 op0F 下标 17/121，不可派发 `idx121–127`；[C2] 「操作数＝头下标＋1」只 3/10 成立 ⇒ 数值巧合不是机制；
+  [C6] 补集：全 256KB `0f XX` 2,576 处／16KB 窗 132 处／游走集内 10 处／窗内集外 122 处（走不到≠不可能）。
+- **[C4c] 跨窗 callee 正名**（把 [C4b] 的 ★没能闭合 收窄）：`jsr $c006@ph$0b08e` → `ph$1c006=JMP $FC20` →
+  `far_wrap_bank5_8000_w7ff`（`LDA #$05 JSR $FF2D` 换 bank5）→ `ph$14000=JMP $8026` → `spawn_dispatch_8026` 族；
+  可达集 7 入口／窗外未跟 0 条（callee 内不换页）／集内 19 条 store-RMW **命中 `$29:$2A` 0 条**；四条字节自检全 ✓。
+- **动态**（`evidence/p5b32_census.py` [G1]–[G8]，采集器 `tools/streamptr.js` 未改；21 盘全部 `rc=0`、挂钩缺失=0）：
+  合计 **1,285,700 帧／[L] 5,018 次**；命中含 op0F 下标 **6 次／3 盘**（advL4 idx110×1、p12 idx110×2、play_l4 idx116×3）；
+  `[L]` idx 并集 15 值里含 op0F 只有 110/116；未登记写手 0；`[G5]` 可判对子 **advL4 161/161、p12 393/393、play_l4 1983/1983**；
+  `[G5b]` op 0x0a 之后 adv 连续 21 盘 **5065/5065** ⇒ 没有一次跨窗 callee 改走 `$29` 的反例（[C4c] 的动态那一半）。
+- **★ 相关性边界（[G4b]，两张表的身份分开数）**：play_l4 `0xF4` 路由 **34** 次／装载 3 次、`0xF5` 路由 **18**／装载 0
+  （`0xF5` 是恢复后同帧再 park 的产物，不是等恢复的值）；p12 `0xEE` 路由 **127**／装载 2，`0xEA/EB/EC` 91/88/71／装载全 0；
+  advL4 `0xEE` 14／1、`0xE9` 69／0 ⇒ **被扫描环路由 ≠ 被装载站装载；装载不由 park 值单独决定**。
+  **装载站的触发条件＝本批留下的最大空白**（5,018 次装载只有 6 次命中含 op0F 的下标）。
+- **勘误**（正文 §6，①②会造假）：① **[G5] 首版按 caller 筛对子把子流边界记成 adv 不符**——旧版 advL4 可判 137＝124＋**13 不符**、
+  无法判定 41，那 13 条全是 `kth=8` 处 `ph$0bb6f→ph$0bb60`（adv=9）的合法子流改址边界，且按 caller 排除**误排 64 条**
+  （`ph$0ae35` 到 97 次而真装载 31 次 ⇒ **caller≠发生了装载**）；改成按两圈之间 `$29:$2A` 的**真实总线写手**分类
+  （`TAIL ph$0b13e/0b144`、`LOAD ph$0ae2e/0ae33`、`SUBW` 八站）后不符 0＋子流边界单列 81/197/922＋未登记写手 0。
+  ② **[C4c] 把两参字节助手 `b=(ph,n)=>P[ph+n]` 写成单参** ⇒ `P[NaN]` 参与比较静默得假、自检静默变 ✗；
+  教训＝**静态断言必须把比对到的字节打印出来**，只打 ✓/✗ 分不清不匹配与没读到。③「9 站内节点恒 0」→ 改写为「当前观测带内 0 样本」。
+  ④ 聚合器「命中」列语义更正为**命中装载次数**（合计行：装载到含 op0F 下标 6 次／3 盘）。
+  ⑤ `@c0=`（调用者站）与 `@pc=`（写指令起始）不可混读，写事件 `ph$0b0fa` vs 起始 `ph$0b0f8`。
+- **观察不提升为规则**：恢复后**同帧再 park**（`117→245` 由 `slot_reset_deactivate_a026@ph$0a02c` 写，调用者站 `ph$09cf0`
+  落在 `state7b_relay_9cec` span 内，正是 [C2] 给 idx117 的动画 handler；12 帧后 `245→127` 走 `ph$09fb5 stream_strip_high_9fb1`，
+  `0x7F` 来源未裁）；idx110 通道的 park 链 `238→111→108→236`（`236=0xEC` 是 idx108 的 park 值，而 idx108 的记录 `ph$0bda0`
+  自身也含 op0F 节点 `ph$0bda7`，但 21 盘 0 样本）；两通道带互斥 ⇒ 21 盘 tape **不足以**否证 8 条通道永不发生。
+- **未闭合**（正文 §7）：装载站触发条件（＝8 条通道 0 样本的正解）、`idx121–127` 可达性、`$0E` 家族外 4 站
+  （`ph$0bf45`/`ph$1c374`/`ph$1d3ed`/`ph$1e810`）、再 park 两跳的值来源与条件、`state_transition_a370` 的 `sta $29/$2a`、
+  R-MOVE-3 地界不碰、老账照抄 P5b31。idiom 差异**只登记不改文件**（同 P5b31 [S8]）。
+- **量具速查**（jsonl 不入库，sha 见 `evidence/p5b32_checksums.txt`；数据仍在 `/tmp/p5b32/`，23 份 588 MB）：
+  ```bash
+  WS=implementations/js/games/doubledragon_js/workshop; NODE=/home/ft/.nvm/versions/node/v22.23.2/bin/node; cd $WS
+  $NODE tools/op0fcensus_static.js --nodes-json /tmp/p5b32/nodes_final.json > /tmp/p5b32/static.txt   # 末行回显该路径，复现须同路径
+  /usr/bin/python3 evidence/p5b32_census.py --nodes /tmp/p5b32/nodes.json [--pair a b] <jsonl...>     # [G1]–[G8]
+  /usr/bin/python3 evidence/p5b32_sweep_agg.py --nodes /tmp/p5b32/nodes.json <21×jsonl>               # 21 盘聚合
+  bash /tmp/p5b32/one.sh <tape> <frames> <outname>       # 单盘采集：tools/streamptr.js --ptr fam --win 0-frames
+  ```
+  两个坑：`dec(ph)` 是**单参**（`selector_static.js`），字节助手 `b=(ph,n)` 必须两参；`sta $43,X` 的归属判定用 `dec().md==="X"`。
+- **P5b33 三选一**：① **装载站的触发条件**（谁能走到 `ph$0ae21`、以什么条件走到；能同时解释 8 条通道为何 0 样本，
+  并直接推进 R-MOVE-2 的参数装载一环；**推荐**）；② `park→恢复→再 park` 的逐跳语义（`0xEE→111→108→0xEC`、`0xF4→117→0xF5→0x7F`）；
+  ③ `idx121–127` 可达性＋`$0E` 家族外 4 条写站的触发条件（扫尾性质）。
+- 门链：`cargo fmt -p double-dragon-ii -- --check` 过、`clippy -p double-dragon-ii --all-targets`（touch 全部 .rs 后）**0 警告**、
+  `cargo test -p double-dragon-ii` = **13 通过 1 ignored**（5+2+6，与 P5b7–P5b31 各批基线逐项相同）；
+  Rust 零改动、三份 golden 与 v3 契约与 idiom 全未动；**sabotage 未触碰、未 stage**。
+- **交接状态**：本批提交后 `origin/main..HEAD`＝**1**（**未 push**）；下一批按 P5b33 三选一起新批次，零规则落地纪律不变
+  （候选派发模型仍不命名 R-MOVE-2、`Game::tick()` 不连接；调度／槽扫描门／候选派发／选择子与参数生命周期／
+  运动数值(R-MOVE-1) 五层继续分开）。
