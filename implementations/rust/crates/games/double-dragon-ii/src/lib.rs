@@ -25,6 +25,12 @@
 //! numeric law is total rather than sampled. The two channels are separate
 //! evidence and are cited separately in `specs/gamediff/README.md`.
 //!
+//! A third channel covers a *predicate* routine and stays machine-level on
+//! purpose: `dd2-predicate-grid/v1` ([`predicate_grid`]) executes `$B35A` over
+//! all 65,536 ring differences and [`ring16`] re-diffs it — but the 4 in that
+//! threshold is machine-level filter semantics, so the law gets no `R-*` name
+//! and never reaches `Game::tick()` (see the P5b37 ruling quoted in [`ring16`]).
+//!
 //! Landed rules: **R-PAD-1** (input edge latch, [`PadLatch`]) and **R-MOVE-1**
 //! (motion kernel displacement, [`motion`]; its constants — table, coefficients,
 //! quadrant arms and the 24-bit write-back arithmetic — are machine-checked over
@@ -38,9 +44,15 @@ pub mod domain;
 pub mod game;
 pub mod kernel_grid;
 pub mod motion;
+pub mod predicate_grid;
+pub mod ring16;
 pub mod trace;
 
 pub use domain::{EntityTable, Pad, PadLatch, SceneMode, Slot, SlotState, WorldPos};
 pub use game::Game;
 pub use kernel_grid::{Arm, GridRow, Head, KernelGrid};
 pub use motion::{displacement, Coord24, MotionDelta, SINE_TABLE};
+pub use predicate_grid::{Exit, LiveGrid, LiveRecord, PredicateGrid};
+pub use ring16::{
+    abs_ring_delta16, beyond_threshold, ring_delta16, u16_from_le, RingPredicate, THRESHOLD,
+};

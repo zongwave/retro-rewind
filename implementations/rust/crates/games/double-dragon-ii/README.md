@@ -13,7 +13,7 @@
   其余留 `TODO(evidence)`。
 - 运行时零 ROM；本 crate 不接触任何 ROM 字节。
 
-## 现状（2026-12-09，P5b2/P5b7 后）
+## 现状（2026-12-10，P5b2/P5b7/P5c1/P5c2 后）
 - ✅ 领域词汇表：Pad/SceneMode/SlotState/WorldPos/Slot/EntityTable（出处见 domain.rs 注）
 - ✅ golden 生产端：`workshop/tools/domain_trace.js`（`--contract v1|v2|v3`）+
   `tapes/trace_play1{,_v2,_v3}.jsonl`（同一 6000 帧实战带；v3 为超集，含 24 位坐标第 3
@@ -38,6 +38,20 @@
   （X 的 `$A4` 在 traced 整数之下 ⇒ sub-pixel 见证 54 例；Y 的 `$9B` 在 traced 整数之上）——
   全部由机器而非反汇编读法钉住。机器网格与实战带 1822 个 T 事件**不经模型**互校也必须相等
   （`machine_grid_agrees_with_the_played_tape`）。仍未接进 `Game::tick()`
+- ✅ 第二条机器级网格通道 **dd2-predicate-grid/v1**（P5c2）：`workshop/tools/predicate_grid.js`
+  → `tapes/dd2_predicate_grid_v1.jsonl` ＋ `tapes/dd2_predicate_live_v1.jsonl`。参照机在
+  **δ=(Y−X) mod 2^16 的全部 65,536 个取值**上逐点执行判定例程 `$B35A`，出口必须 ∈ 两个已知 RTS，
+  零页写手必须只有 `$29/$2A`；定义域坍缩（结果只依赖 δ）由 G2/G3/G4/G5 用机器 vs 机器证明；
+  实战带 12,493 条真调用（地道层编译机＋idiom，四盘）逐条与网格相同 ⇒ 9/9 闸门
+- ✅ **机器级数值律（非领域规则，不命名 `R-*`）**：`ring16::{ring_delta16, abs_ring_delta16,
+  beyond_threshold, RingPredicate}` ＝ `$B35A` 的 16 位环距与阈判定；`tests/predicate_grid.rs` 7 测——
+  65,536/65,536 点模型＝机器写回与返回进位；阈边界**从 golden 反读**＝（最大 C=0 写回 3, 最小 C=1
+  写回 4）而不采信本 crate 的常量；「返回站点」与「状态位」两条独立机器观测互证；环对称与 `$8000`
+  不动点；12,493 条实战带三重对账（操作数→δ、网格、模型）；`$92:$9B` 与 traced `y16=$89:$92`
+  确为不同字节对（`Coord24::to_high16()` / `to_low16()`，实战带上 14,353/14,381 个非零 Y 坐标两者不同）。
+  **P5b37 明令：纵深阈 4 是机器级筛选语义，不得改写成游戏规则** ⇒ 这块永远是「机器怎么算」，
+  不是「游戏是什么」；何时调用 `$B35A`、谁装载 `$0092/$009B` 属 dd2-trace 与 P5b36/P5b37 漏斗取证，
+  两条通道互不背书
 - ⬜ R-MOVE-2 参数生命周期与派发：参数**来源**已闭合（P5b8：19 站写入全部落已证 handler，UNPROVEN=0；
   P5b9：d **既不是路由条件也不是调用条件**——1620 次内核调用里 709 次入口 d 本身就是 0；另有 735 次
   路由时刻 d=0，其中仅 54 次在 handler 尾部被装载成 d>0，其余 681 次带 0 进内核空跑）；派发侧有**候选模型**

@@ -1,0 +1,16 @@
+# P5c2 校验和（dd2-predicate-grid/v1 通道）
+
+golden 入库：
+  tapes/dd2_predicate_grid_v1.jsonl  257 行 = 1 head + 256 row（每行 256 点 = 65,536 点全定义域）
+  tapes/dd2_predicate_live_v1.jsonl  12,498 行 = 1 head + 12,493 实战调用 + 4 分盘汇总
+重跑 node tools/predicate_grid.js --live <四盘 pairloop --json 产物> 必须逐字节复现（闸门自报的
+sha256 即下表前两行；本批实测重跑两次逐字节一致）。
+
+`tapes/dd2_predicate_grid_v1.jsonl`  sha256=0f4ddc936a84a6765e31a247be003bc06b3309cbd84df4a6ccfa4fc6dc271d73  404644 B
+`tapes/dd2_predicate_live_v1.jsonl`  sha256=76a664d9015eef3197ee1d23190cc1a22638ad842c67beafeace3977d9bba5f5  1169786 B
+`tools/predicate_grid.js`  sha256=d7cd89bf0f97402d656fe7d4f88c84dea7a8ae6b97fd9138aeb767e2f7b29b77  19374 B
+`evidence/p5c2_predicate_grid.md`  sha256=446324005300d10a33a605eb682baa2b33ac2862d9758f15bdb1aa12806cd657  12497 B
+`evidence/p5c2_predicate_grid.txt`  sha256=cadc9fa7b2a03c1b9242989c4f583c5fca8daee0b63ae3e2196b6004c846de05  2364 B
+
+实战带输入（不入库，四盘 pairloop --json 产物）：pl_play1(900) + pl_advl4(2700) + pl_p12(2616) + pl_2p(6277) = 12,493 条 B7 调用
+参照 ROM 图（tools/rom_image.js 重建自 dd2.romdata.gen.js + dd2.codeconst.gen.js）md5 = b83eaf48d6047101ad604c830ba44e3a

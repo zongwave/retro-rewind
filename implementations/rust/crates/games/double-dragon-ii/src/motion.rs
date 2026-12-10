@@ -147,6 +147,17 @@ impl Coord24 {
         (self.0 & 0xffff) as u16
     }
 
+    /// The *upper* pair of the accumulator (`$9B:$92` for Y, `$80:$77` for X),
+    /// numerically the same shift as [`Coord24::to_x16`] but named for the other
+    /// axis convention: `$B35A` subtracts exactly this pair of the Y coordinate,
+    /// whereas the trace's `y16` field is [`Coord24::to_low16`]. Both projections
+    /// exist so a caller has to say which one it means — P5c1 found a Y assembly
+    /// that was wrong at `$9B` while every test stayed green, because only one
+    /// projection was ever checked, and that identity holds either way.
+    pub const fn to_high16(self) -> u16 {
+        ((self.0 >> 8) & 0xffff) as u16
+    }
+
     /// Apply one motion step: the carry chain, mod 2^24.
     pub const fn plus(self, delta: i32) -> Coord24 {
         Coord24(self.0.wrapping_add(delta as u32) & 0x00ff_ffff)
