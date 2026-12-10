@@ -1391,3 +1391,38 @@ STA $09D2: $B3A $14B3 $14BB
 STA $09D3: $B3F $14D0 $14D8
 
 no LDA #$00 / STA <posebyte> sequence anywhere => spider pose0 never entered.
+
+===== P12 (2026-12-10) $1D00/$1E80 disk-static proof + $1A04 entry + $4E entropy scan =====
+-- (a) mem_play.bin (independent full-64K run) vs fin_end_mem.bin, $1D00-$1DFF and $1E00-$1EFF --
+  $1d00-$1dff: 256B, differing bytes = 0
+  $1e00-$1eff: 256B, differing bytes = 0
+-- (b) boot-stage fill check: unique byte values at fin_5M / fin_10M (00/FF fill => not yet loaded) --
+  fin_5M  $1d00-$1dff: unique=2 values=ff,0
+  fin_5M  $1e80-$1edf: unique=2 values=ff,0
+  fin_10M $1d00-$1dff: unique=2 values=ff,0
+  fin_10M $1e80-$1edf: unique=2 values=ff,0
+-- (c) $1A04 disasm (entry first instruction = STA $09DD = 8D DD 09) --
+  $1A04  8d dd 09  sta $09DD
+  $1A07  a4 4e  ldy $4E
+  $1A09  b9 00 1d  lda $1D00
+  $1A0C  cd dd 09  cmp $09DD
+  $1A0F  d0 03  bne $03
+  $1A11  4c 22 1a  jmp $1A22
+  $1A14  c9 27  cmp $27
+  $1A16  d0 03  bne $03
+  $1A18  4c 36 1a  jmp $1A36
+  $1A1B  c9 54  cmp $54
+  $1A1D  d0 28  bne $28
+  $1A1F  4c 36 1a  jmp $1A36
+  $1A22  a9 80  lda $80
+-- (d) $4E write census, all opcode families, $0000-$BFFF of fin_end --
+  INC $4E,zp(E6): $C69 $118D $11B4 $13C2 $13E9
+  ASL $4E,zp(06): $2124 $4124
+  note: the two ASL hits ($2124/$4124) sit inside hires page1/page2 art data (mirror pair), not code.
+  all five real write sites are INC $4E: $0C69 (key machine) + fast-loop $118D/$11B4/$13C2/$13E9.
+  => $4E monotonic (wraps 255->0); no reset, no store, no entropy source => deterministic system.
+-- (e) step table $1E80-$1EDF (96B) census: hi nibble 1=hold 9=retreat D=advance; lo5 = pose index --
+  hi-nibble counts: 1x=25 9x=20 dx=51
+  idx0=$d3 idx48=$19 (segment sentinels)
+  right seg [1,47] poses: 18,17,19,20
+  left  seg [49,95] poses: 24,26,25,27,28

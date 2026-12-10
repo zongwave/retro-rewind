@@ -17,27 +17,34 @@ assert.strictEqual(a.score, a.kills, 'ML 口径：一杀一分（score=' + a.sco
 assert.ok(a.hash && a.hash !== '00000000', 'render hash must be non-empty');
 assert.strictEqual(a.state, 'playing', 'bot 应能活到结尾（state=' + a.state + '）');
 
-// 2) 不同 seed → 不同脚本 → 不同画面哈希（$1D00/$1E80 替身确实参与演化）
+// 2) P12：真表=盘面静态数据、全机无 RNG ⇒ 世界与 seed 无关（不同 seed 必须同局面）
 const c = botGame(42, 1500);
-assert.notStrictEqual(c.hash, a.hash, 'different seeds must diverge');
+assert.strictEqual(c.hash, a.hash, 'seed must not affect the world (P12 real tables, no RNG)');
 assert.strictEqual(c.score, c.kills);
 
-// 3) 被动局（一键不按）：必须被刺 → 掉命 → game over → 停在 over 等待按键
+// 3) 被动局（P12 修订）：真表 + 实机 fin 长跑铁证（60M cycles 挂机不被刺、score=0 命=3）
+//    ⇒ idle 不掉命；旧"被动必死"断言是 P6 替身表时代的臆造，随真表一并修正
 {
   const w = Swash.makeWorld(3);
-  for (let f = 0; f < 4000 && w.state !== 'over'; f++) Swash.step(w, '');
-  assert.strictEqual(w.state, 'over', 'idle player must die out');
-  assert.strictEqual(w.z.$09C2, 0, 'lives must hit zero');
+  for (let f = 0; f < 4000; f++) Swash.step(w, '');
+  assert.strictEqual(w.state, 'playing', 'P12: idle must NOT die out (matches real-machine fin long-run)');
+  assert.strictEqual(w.z.$09C2, 3, 'idle lives unchanged');
   assert.strictEqual(Swash.score(w), 0, 'idle player scores nothing');
-  const before = w.frame;
-  Swash.step(w, '');                                  // over 页无键：原地等待
-  assert.strictEqual(w.state, 'over');
-  assert.ok(w.frame > before);
 }
-// 4) over → 任意键重开（$16B0 → $1803 → $0ADF）：命数回 3、分数清零
+// 4) 贴脸被刺×3 → over → 任意键重开（$16B0 → $1803 → $0ADF；配方同 flowsim 7/8）
 {
   const w = Swash.makeWorld(3);
-  for (let f = 0; f < 4000 && w.state !== 'over'; f++) Swash.step(w, '');
+  for (let f = 0; f < 200; f++) Swash.step(w, '');
+  assert.strictEqual(w.state, 'playing');
+  for (let i = 0; i < 3 && w.state !== 'over'; i++) {
+    for (let t = 0; t < 80 && w.state !== 'over'; t++) {
+      w.z.$00E9 |= 0x80;                              // 右人形在场
+      w.z.$08DE = Swash.APOSE.R_WIND;                 // pose=$11 → $1268 → $1281
+      w.z.$08D0 = (w.z.$ED + 3) & 0xFF;               // $08D7=3 < 4 → $1340 被刺
+      Swash.step(w, '');
+    }
+  }
+  assert.strictEqual(w.state, 'over', '3 次贴脸被刺必须打空命数');
   Swash.step(w, 'K');
   assert.strictEqual(w.state, 'playing', 'any key restarts');
   assert.strictEqual(w.z.$09C2, 3);

@@ -347,8 +347,10 @@ $08D7 <= $02 ⇒ INC $08D0（贴到 2 格内被推开）；$08D0 >= $1E ⇒ DEC 
 
 ### 7.14 JS 侧对照与版权卫生
 
-- 表数据里 `$1D00`（256B 洗牌）与 `$1E80`（96B 步进步）是**盘面数据** ⇒ 不内嵌原字节，
-  `buildShuffle()/buildSteps()` 用 mulberry32 生成**同构替身**（近置换 / 96 项带同样 bit 结构）；
+- 【P12 勘正】`$1D00`（256B 脚本表）与 `$1E80`（96B 步进步）同为**盘面静态数据**（全码域唯一间接写入者
+  `$B8C0+` 快速装载器装入，游戏 ML 零写入；`mem_play` 与 `fin_end` 两区 512B 逐字节全等 ⇒ 非 RNG 产物）
+  ⇒ 已内嵌真字节 `SCRIPT_TABLE/STEP_TABLE`；旧 mulberry32 PRNG 替身退役（替身曾把姿态集抄窄：
+  右 {17,18,19} vs 真 {17-20}、左 {24,25,26} vs 真 {24..28}）。
   `$1E00/$1E08/$1E40/$1E48` 这 32 字节是状态机事实（8 字节姿态循环 + 等差段长），保留原值。
 - 变量名 = 地址、函数名 = 例程地址 ⇒ 读 `js/game.js` 就是读反汇编。
 - 新增 API：`makeWorld/tick/render/botKey/press/step/score/restart/scriptRun/botRun/hash16/bufferAscii/
@@ -357,25 +359,20 @@ $08D7 <= $02 ⇒ INC $08D0（贴到 2 格内被推开）；$08D0 >= $1E ⇒ DEC 
 - `index.html` 的输入模型同步改成 `keyQueue`（对局中，硬件锁存 ⇒ 一帧只认最后一个键）+
   `input.key`（boot/instr 打字机）+ `anyPress`（title/over 的 PRESS ANY KEY）。
 
-### 7.15 实测基线（P11b $1A78 分档修正，2026-12-10 重录；作废链：P6 `1fcead84` → P9 占位美术 `97615759`/`a4fa8bc1`/`038580b3`/`00df0df1`/`7c58f2f3` → P10 真精灵 `732c04d6` → P11 快循环 `9f16ca11`）
+### 7.15 实测基线（P12 盘内真表，2026-12-10 重录；作废链：P6 `1fcead84` → P9 占位美术 `97615759`/`a4fa8bc1`/`038580b3`/`00df0df1`/`7c58f2f3` → P10 真精灵 `732c04d6` → P11 快循环 `9f16ca11` → P11b 分档 `18cb22f4`）
 
-> P11 漂移说明：`$13BB` 从"无效果"改为 `$1186` 左镜像（击退+快循环+会被刺）+ 深路径尾 `JMP $0C1B` 本帧解码，
-> 玩法数值**真实漂移**（非渲染换代）：seed 7 击杀 108→89（P11）→ 53（P11b：$1A78 中档外推 6 对，敌人出生更远，
-> bot 猎杀节奏随之变慢）。
-> P10 留档：smoke `score=108 kills=108 rounds=11 hash=732c04d6`；headless seeds
-> `{1:902c3a82(87/4/8)} {7:732c04d6(108/2/11)} {42:fada090f(70/3/7)} {99:6cecdb86(135/4/9)} {2024:60250f71(93/3/9)}`。
+> P12 换代说明：$1D00/$1E80 由 PRNG 替身换成盘内真表（§7.19），玩法数值真实漂移；
+> 全机确定性系统（无任何 RNG）⇒ **五 seed 收敛同果**，单基线即足。
+> P11b 留档：smoke `score=53 kills=53 rounds=5 hash=18cb22f4`；headless seeds
+> `{1:380ab57e(79/3/8)} {7:18cb22f4(53/3/5)} {42:622d87ad(25/4/2)} {99:81959a85(101/3/10)} {2024:a5bc0f8e(89/4/8)}`。
 ```
-node _tests/_smoke.js      → PASS  score=53 kills=53 rounds=5 hash=18cb22f4（seed 7 / 1500 帧）
+node _tests/_smoke.js      → PASS  score=29 kills=29 rounds=3 hash=4351a105（seed 7 / 1500 帧）
 node _tests/_flowsim.js    → FLOWSIM PASS（断言族：boot/title/A-D-S/L 门禁/击杀/射程/对拼浅+深(6b P11)/出生分档(6c P11b)/被刺/送命/里程碑/低位生物/空转帧/HUD）
 node workshop/tools/_browsim.js → 把 index.html 内联脚本跑在假 DOM 上（挂 SWASH_SPRITES），boot→title→playing 全链 + 3000 帧乱按不抛错
-node js/game.js --headless 1500 <seed>：
-seed 1     {score:79, lives:3, rounds:8, hash:380ab57e}
-  seed 7     {score:53, lives:3, rounds:5, hash:18cb22f4}
-  seed 42    {score:25, lives:4, rounds:2, hash:622d87ad}
-  seed 99    {score:101, lives:3, rounds:10, hash:81959a85}
-  seed 2024  {score:89, lives:4, rounds:8, hash:a5bc0f8e}
-被动局（完全不按键，seed 3）：state=over、lives=0、score=0（smoke 门 3/4 常绿；被动路径不触发 $1186/$13BB ⇒ 不吃 P11 漂移）。
-（P9 基线原文留档：score/lives/rounds 全部逐字段相同，hash 为 97615759 一族。）
+node js/game.js --headless 1500 <seed>：五 seed {1, 7, 42, 99, 2024} 全部同果
+  {score:29, lives:3, rounds:3, hash:4351a105}——确定性系统（无 RNG，§7.19），seed 不改变世界。
+被动局（完全不按键，seed 3）：state=playing、lives=3、score=0——真表下人形在 8-16 列外游走从不逼近
+⇒ 挂机不死（smoke 门 3）；与实机 fin 长跑 60M cycles score=0 lives=3 一致。门 4 = 贴脸被刺×3→over→K 重开。
 ```
 
 ### 7.16 仍未闭合（不要当成已知）
@@ -434,6 +431,23 @@ seed 1     {score:79, lives:3, rounds:8, hash:380ab57e}
 手册扫描与外部检索通道（mobygames/archive.org/ddg/wiki/bing、GitHub）均不可达。
 仅为视觉猜测：右侧壮汉像标题艺术图的络腮胡船长（PIRATE 候选），左侧尖檐帽瘦者（SAMARI 候选）。
 留待拿到说明书扫描后再钉。
+
+### 7.19 盘内真表与全机确定性（P12，2026-12-10）：$1D00/$1E80 结案 + "挂机不死"实断
+
+- **两表 = 盘面静态数据**：boot 阶段（fin_5M/fin_10M）两区仍是填充值（unique=2）⇒ 非 boot 装入；
+  开局前由 `$B8C0+` 快速装载器（全码域唯一间接写入者）装入，此后游戏 ML 零写入。
+  `mem_play.bin`（独立运行 64KB 全镜像）与 `fin_end` 两区 512B 逐字节全等 ⇒ **非 RNG 产物**。
+- **`$1A04` 入口首指令 = `STA $09DD`**（JS 已在调用点建模）。fin 长跑里 `$09DD=#$0C` 与 score=0 的
+  表面矛盾已破：该局曾到 score=26 装填过 #$0C，而 `$0ADF` 重开不清 `$09DD`。
+- **步进表真结构**（$1E80，96B）：右半段 [1,47] 姿态 {17,18,19,20}、左半段 [49,95] 姿态 {24,25,26,27,28}；
+  高 nibble 语义 `0x1x`=停 / `0x9x`=退 / `0xDx`=进；游标初值取 $1E40/$1E48，段内每步 DEC ≤7
+  ⇒ 索引天然有界（旧 JS 的 `%96`/`&0x5F` 掩码是凑数，已删）。
+- **全机无 RNG**：全码域 `$4E` 共 5 个写点、全部是 `INC $4E`（`$0C69` 键机 + 快循环体
+  `$118D/$11B4/$13C2/$13E9`），模 256 单调回绕，无复位、无随机写、无其它熵源
+  ⇒ Swashbuckler 是确定性系统：同输入 ⇒ 同结果。§7.15 五 seed 同果是推论，不是巧合。
+- **挂机不死**：真表下人形在 8-16 列外慢速游走，从不逼近 `$08D7<4` 刺及带，与实机 fin 长跑
+  （60M cycles、score=0、lives=3）一致；旧 smoke"被动必死"断言作废重写——门 3 = 挂机 4000 帧
+  仍 3 命；门 4 = 贴脸被刺×3 → over → K 重开。
 
 ## 8. 精灵格式与提取（P10 定稿，2026-12-10）
 
