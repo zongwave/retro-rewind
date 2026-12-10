@@ -72,6 +72,21 @@
 //! which slot "the player" is for the enemy-side arms stay unevidenced (P5b35
 //! §6), so this law gets no `R-*` name and no path into [`Game::tick`] either.
 //!
+//! An eighth channel covers the two stations *downstream* of that enable gate
+//! and stays machine-level like the others: `dd2-postgate-grid/v1`
+//! ([`postgate_grid`]) executes `slot_presence_mask_apply` (`$AD9B..$ADC5`) and
+//! `dual_slot_emit_stage` (`$ADC6..$AE20`) over stratified domains totalling
+//! 134,652 points, and [`postgate`] re-diffs both point by point, node paths
+//! included; `dd2-postgate-live/v1` carries the 227 distinct entry contexts
+//! behind the 1,896 calls the three real tapes make, and the test crate replays
+//! them through [`postgate`] against the *tape's* observed exits. Two readings
+//! the machine settled here: the side gate masks only slot numbers `<= 1`
+//! (opposite to the idiom header, which is left untouched), and because
+//! `$94 & $62 == 0` a point where both legs run annihilates `$04` to zero.
+//! Neither routine has an evidenced game meaning yet — who sets `$04`/`$05`,
+//! what the three bits are for and what the emitted record row feeds are all
+//! open — so neither gets an `R-*` name and neither reaches [`Game::tick`].
+//!
 //! Uncertainty policy: addresses/semantics are only asserted where the JS
 //! idiom layer or the battle-tested bot reader provides evidence; anything
 //! else stays `TODO(evidence)` — never guessed into existence.
@@ -84,6 +99,8 @@ pub mod hitgate;
 pub mod hitgate_grid;
 pub mod kernel_grid;
 pub mod motion;
+pub mod postgate;
+pub mod postgate_grid;
 pub mod predicate_grid;
 pub mod record;
 pub mod record_grid;
@@ -112,7 +129,16 @@ pub use hitgate_grid::{
 };
 pub use kernel_grid::{Arm, GridRow, Head, KernelGrid};
 pub use motion::{displacement, Coord24, MotionDelta, SINE_TABLE};
-pub use predicate_grid::{Exit, LiveGrid, LiveRecord, PredicateGrid};
+pub use postgate::{
+    annihilated, arm_of, face_allowed, plant as plant_postgate, presence as presence_law,
+    presence_code, side_gate_allows, stage as stage_law, stage_code, Ctx as PostgateCtx,
+    Mem as PostgateMem, Presence as PostgatePresence, Stage as PostgateStage, StageExit,
+};
+pub use postgate_grid::{
+    default_postgate_grid_path, default_postgate_live_path, read_postgate_grid, read_postgate_live,
+    replay as replay_postgate, Grid as PostgateGrid, Layer as PostgateLayer, Live as PostgateLive,
+    LiveRow as PostgateLiveRow, Replay as PostgateReplay,
+};
 pub use record::{
     alias_cell, index_of, load, resolve, sext_add, Addr, Load, Outcome, Raw, CELLS, ENTRY_FULL,
     ENTRY_LOADER, EXIT_EMPTY, EXIT_LOADED, SENTINEL, SPAN_HI, SPAN_LO, TAB,
