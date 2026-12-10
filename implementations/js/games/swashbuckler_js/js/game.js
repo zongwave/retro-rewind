@@ -209,13 +209,19 @@ function latchKey(w) {              // BIT $C000 / LDA $C000 / STA $C010（硬�
 }
 function r0C16(w) {
   const z = w.z;
-  const faceR = () => (z.$E3 & 0x40) !== 0;
   const k = latchKey(w);
   if (!k) {                                   // $0C19 BPL $0C69：无键 → 只 INC $4E
     z.$E3 |= 0x80; z.$EC |= 0x80;
     z.$4E = (z.$4E + 1) & 0xFF;
     return;
   }
+  r0C1B(w, k);
+}
+// $0C1B 入口：跳过 $0C16 的 BIT 守卫直接进键支路（LDA $C000→$FE / STA $C010 / $09CB=0）。
+// P11：$11C1/$13F6（$1186/$13BB 快循环收尾）JMP 到这里 ⇒ 结束快循环的键在【本帧】解码。
+function r0C1B(w, k) {
+  const z = w.z;
+  const faceR = () => (z.$E3 & 0x40) !== 0;
   z.$FE = k; z.$09CB = 0;                      // $0C1E-$0C25
   z.$EC &= 0x7F; z.$E3 &= 0x7F;                // $0AB3 有键支路清 bit7
   switch (k) {
@@ -456,24 +462,53 @@ function r114F(w) {                                // $114F：分数 $17 送一�
   if (score(w) === EXTRA_LIFE_AT) w.z.$09C2++;     // $115A
   r1854(w);
 }
-function r13BB(w) { r0303(w, 0x3C, 0x3C); }        // $13BB 空刺停顿（无效果）
+function r13BB(w) {                                // $13BB 向左出招的顿帧（$1186 左镜像，P11 实断"无效果"作废）
+  const z = w.z;
+  r0303(w, 0x3C, 0x3C); z.$4E = (z.$4E + 1) & 0xFF; z.$09CB++; z.$08D1--;   // $13BB-$13C7 击退左人形
+  if (z.$09CB === 1) return;                       // $13CD beq → $13FF JMP $1433(RTS) = 返回
+  if (z.$09C5 <= 8) return;                        // $13D1 镜像怪癖：左路仍比 $09C5（右人形击杀数），CMP $09C5 实测
+  z.$08D1++; r14E4(w); r0A8F(w);                   // $13D8-$13DE 复位并让左人形先出招
+  fastLoop(w, () => { z.$08D1++; r14E4(w); });     // $13E1-$13F3
+  if (w.abort) return;                             // 同 $1186：被刺即离场，post/收尾不执行
+  r0C1Btail(w);                                    // $13F6 JMP $0C1B
+}
 function r11C7(w) { r0303(w, 0x96, 0x64); }        // $11C7 击杀停顿 ≈ 1 tick
 function r11FE(w) { r0303(w, 0x1E, 0x1E); }        // $11FE 短停顿
-function r1186(w) {                                // $1186 对拼：击退 + 无键时空转（真实代价）
+function r1186(w) {                                // $1186 对拼：击退右人形 + 无键快循环
   const z = w.z;
-  r0303(w, 0x3C, 0x3C); z.$4E = (z.$4E + 1) & 0xFF; z.$09CB++; z.$08D0++;
-  if (z.$09CB === 1) return;                       // $1198
+  r0303(w, 0x3C, 0x3C); z.$4E = (z.$4E + 1) & 0xFF; z.$09CB++; z.$08D0++;   // $1186-$1192
+  if (z.$09CB === 1) return;                       // $1198 beq → $11C4 JMP $1208(RTS) = 返回
   if (z.$09C5 <= 8) return;                        // $119E: 8 >= $09C5 就返回 ⇒ 只有杀满 9 个以后才有这段
   z.$08D0--; r1261(w); r0A8F(w);                   // $11A3-$11A9
+  fastLoop(w, () => { z.$08D0--; r1261(w); });     // $11AC-$11BE
+  if (w.abort) return;                             // $1340 途中 JMP $180D 离场 ⇒ 后续全不执行
+  r0C1Btail(w);                                    // $11C1 JMP $0C1B：本帧立即解码
+}
+// $143B = 快循环体（$11B1/$13E6 JSR）：左人形驱动+左人形攻击+右低位驱动+双低位贴身。
+// P11 实断（5/5 dump 逐字节）：清单里 $14E0 与 $157B 都是 NOP×3+RTS 死 stub ⇒ 无操作。
+function r143B(w) { r1454(w); r14E4(w); r14A5(w); r1537(w); r154A(w); }
+// 快循环本体 $11AC/$13E1：BIT $C000 有键即出，否则 JSR $143B + INC $4E，$4E 回绕(256)即出。
+// 全程不画帧 ⇒ 每轮只几百 cycles；post 回调 = 出环后的 $11B8/$13ED（各再动一次目标）。
+function fastLoop(w, post) {
+  const z = w.z;
   let n = 0;
-  while (!w.abort && !w.keyQueue.length && n < 256 && z.$4E !== 0) {   // $11AC 无键 → 其余 actor 全速推进
-    r1454(w); r14E4(w); r14A5(w); r1537(w); r154A(w);
+  for (;;) {
+    if (w.abort || w.keyQueue.length) break;
+    r143B(w);
     z.$4E = (z.$4E + 1) & 0xFF; n++;
+    if (z.$4E === 0 || n >= 256) break;            // $11B6/$13EB BNE
   }
-  burn(w, n * 300);                                // 这段不画帧 ⇒ 每轮只几百 cycles
+  burn(w, n * 300);
   if (w.abort) return;
-  z.$08D0--; r1261(w); r0A8F(w);                   // $11B8-$11BE
-}// ---------- 10. 敌人对玩家的攻击 ----------
+  post(); r0A8F(w);
+}
+// $11C1/$13F6：JMP $0C1B —— 有键 → 本帧走键支路；$4E 回绕空键 → $0C66 只出帧 + INC $4E。
+function r0C1Btail(w) {
+  const k = latchKey(w);
+  if (k) r0C1B(w, k);
+  else { r0A8F(w); w.z.$4E = (w.z.$4E + 1) & 0xFF; }
+}
+// ---------- 10. 敌人对玩家的攻击 ----------
 function r1261(w) {                                // 右人形攻击分派（按它的姿态 $08DE）
   const z = w.z;
   if (!(z.$00E9 & 0x80) || (z.$00E9 & 0x40)) return;    // $1264/$1266

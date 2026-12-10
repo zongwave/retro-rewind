@@ -102,6 +102,27 @@ function distL(w, d) { w.z.$08D1 = (w.z.$ED - d) & 0xFF; }   // $08D8 = $ED - $0
   assert.strictEqual(parry.z.$09C2, 3, '对拼不掉命');
   assert.strictEqual(parry.z.$09CB, 1, '$09CB=1 → $1198 立刻返回（首碰不进快循环）');
 }
+// 6b) P11 实断：$1186/$13BB 深路径 —— 玩家保持刺姿 + 敌人持续起手 ⇒ 连续对拼（$09CB≥2）
+//     深路径 = 击退 + $143B 快循环（不画帧、至 $4E 回绕）+ $0C1B 本帧收尾；左路循环里会被刺 = 真实代价
+{
+  const w = live(); freeze(w); face(w, true); w.z.$08DE = A.R_WIND; distR(w, 8);
+  press(w, 'L');
+  assert.strictEqual(w.z.$09CB, 1, '首碰走 $1198 浅路径立刻返回');
+  freeze(w); w.z.$08DE = A.R_WIND; distR(w, 8); w.z.$09C5 = 9;
+  press(w, '');
+  assert.strictEqual(w.z.$09CB, 2, '第二碰过 $1198/$119E 进深路径');
+  assert.ok(w.wait >= 1, '$143B 快循环 256 轮只记几百 cycles/轮 ⇒ 折算成 wait 空转帧（不画帧）');
+  assert.strictEqual(Swash.score(w), 0, '对拼不加分');
+  const v = live(); freeze(v); face(v, false); v.z.$09CD = 0x80; v.z.$09D1 = 0x18; distL(v, 9);
+  press(v, 'L');
+  assert.strictEqual(v.z.$09CB, 1, '左路空刺 $13BB 首碰浅返回（$13C7 击退仍生效）');
+  assert.strictEqual(v.z.$08D1, (v.z.$ED - 10) & 0xFF, '$13C7 DEC $08D1：浅路径也击退左人形一步');
+  freeze(v); v.z.$09C5 = 9;
+  press(v, '');
+  assert.strictEqual(v.z.$09CB, 2, '左路深路径进 $13E1 快循环');
+  assert.ok(v.wait >= 1, '$13E6 JSR $143B 折算同上');
+  assert.strictEqual(v.z.$09C2, 2, 'P11 实断：循环期间左人形出招命中 ⇒ 空刺顿帧有真实代价（旧注释「无效果」作废）');
+}
 // 7) 被刺（$1281 d<4 → $1340）：命 -1、L 键门禁关（$135C=$80）、$180D 重开本回合而非结束
 {
   const w = live(); freeze(w); w.z.$08DE = A.R_WIND; distR(w, 3);

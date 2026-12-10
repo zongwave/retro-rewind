@@ -299,9 +299,17 @@ $08D7 <= $02 ⇒ INC $08D0（贴到 2 格内被推开）；$08D0 >= $1E ⇒ DEC 
 - `$1537`：右低位生物 `$08D9<=5` ⇒ 直接被刺。
 - `$154A`：左低位生物 `$08DA<=4` ⇒ `$09C3=#$00` + 延时 + 该只撤走 + `INC $09DF`；**`$09DF>=4` 才吃刺**。
 - `$1186` 对拼（玩家 `$0A/$0C` 打在起手姿态 `$11` 上）：`$50=#$3C`、`INC $4E`、`INC $09CB`、`INC $08D0`；
-  `$09CB==1` 或 `$09C5<=8` 直接返回；否则 `DEC $08D0; JSR $1261; JSR $0A8F` 后进 `$11AC` 快循环
-  （无键时只跑 `$1454,$14E4,$14A5,$1537,$154A` + `INC $4E`，不画帧 ⇒ 每轮几百 cycles，直到 `$4E` 回绕；
-  有键 ⇒ `JMP $0C1B` 解码）。
+  `$09CB==1` 或 `$09C5<=8` ⇒ `JMP $1208`（=RTS）返回；否则 `DEC $08D0; JSR $1261; JSR $0A8F` 后进 `$11AC` 快循环。
+  【P11 实断（5/5 dump 逐字节一致，evidence 追加段）】循环体 = `BIT $C000 / BMI 出 / JSR $143B / INC $4E / BNE`；
+  `$143B` 子集钉死 = `JSR $1454,$14E4,$14A5,$1537,$154A` 五个有效例程 + **`$14E0`/`157B` 两个 NOP×3+RTS 死 stub**
+  （清单原文有，功能为空 ⇒ JS `r143B` 只调五个）。出环（有键 **或** `$4E` 回绕）后 `DEC $08D0; JSR $1261; JSR $0A8F`，
+  尾段 **`JMP $0C1B`**：不走 `RTS` 回主循环下一帧，而是**本帧立即解码**（跳过 `$0C19` BIT 守卫；空键回绕走 `$0C66`
+  出帧 + `INC $4E`）。深路径的真实触发节奏 = **玩家保持刺姿 + 敌人持续起手** ⇒ 连续对拼（每碰一次 `$09CB++，
+  第二碰起 ≥2 且 `$09C5>8` 才进快循环）。
+- `$13BB` 向左出招顿帧 = `$1186` 的**左镜像**（`$13BB-$13F6`，同 dump 逐字节）：`DEC $08D1` 击退左人形 → 同样两道
+  门禁（**怪癖：比的仍是 `$09C5` 右人形击杀数**）→ `INC $08D1; JSR $14E4; JSR $0A8F` → `$13E1` 快循环（同一 `$143B`）
+  → post 再来一次 → `JMP $0C1B`。**此前 JS 把 `$13BB` 当"空刺停顿（无效果）"是误判**：左人形在循环里会出招，
+  空刺顿帧有真实代价（flowsim 6b 已钉：左路深路径这一帧被打掉一条命）。
 
 ### 7.12 击杀与被刺的完整节拍
 
@@ -349,18 +357,23 @@ $08D7 <= $02 ⇒ INC $08D0（贴到 2 格内被推开）；$08D0 >= $1E ⇒ DEC 
 - `index.html` 的输入模型同步改成 `keyQueue`（对局中，硬件锁存 ⇒ 一帧只认最后一个键）+
   `input.key`（boot/instr 打字机）+ `anyPress`（title/over 的 PRESS ANY KEY）。
 
-### 7.15 实测基线（P10 真精灵，2026-12-10 重录；作废链：P6 `1fcead84` → P9 占位美术 `97615759`/`a4fa8bc1`/`038580b3`/`00df0df1`/`7c58f2f3`）
+### 7.15 实测基线（P11 快循环对齐，2026-12-10 重录；作废链：P6 `1fcead84` → P9 占位美术 `97615759`/`a4fa8bc1`/`038580b3`/`00df0df1`/`7c58f2f3` → P10 真精灵 `732c04d6` 一族）
+
+> P11 漂移说明：`$13BB` 从"无效果"改为 `$1186` 左镜像（击退+快循环+会被刺）+ 深路径尾 `JMP $0C1B` 本帧解码，
+> 玩法数值**真实漂移**（非渲染换代）：seed 7 击杀 108→89 —— bot 此前白白吃左路空刺顿帧，现在要付代价。
+> P10 留档：smoke `score=108 kills=108 rounds=11 hash=732c04d6`；headless seeds
+> `{1:902c3a82(87/4/8)} {7:732c04d6(108/2/11)} {42:fada090f(70/3/7)} {99:6cecdb86(135/4/9)} {2024:60250f71(93/3/9)}`。
 ```
-node _tests/_smoke.js      → PASS  score=108 kills=108 rounds=11 hash=732c04d6（seed 7 / 1500 帧）
-node _tests/_flowsim.js    → FLOWSIM PASS（15 组断言：boot/title/A-D-S/L 门禁/击杀/射程/对拼/被刺/送命/里程碑/低位生物/空转帧/HUD）
+node _tests/_smoke.js      → PASS  score=89 kills=89 rounds=8 hash=9f16ca11（seed 7 / 1500 帧）
+node _tests/_flowsim.js    → FLOWSIM PASS（19 组断言：boot/title/A-D-S/L 门禁/击杀/射程/对拼浅+深(6b P11)/被刺/送命/里程碑/低位生物/空转帧/HUD）
 node workshop/tools/_browsim.js → 把 index.html 内联脚本跑在假 DOM 上（挂 SWASH_SPRITES），boot→title→playing 全链 + 3000 帧乱按不抛错
 node js/game.js --headless 1500 <seed>：
-  seed 1   {score:87,  lives:4, rounds:8, hash:902c3a82}
-  seed 7   {score:108, lives:2, rounds:11, hash:732c04d6}
-  seed 42  {score:70,  lives:3, rounds:7,  hash:fada090f}
-  seed 99  {score:135, lives:4, rounds:9,  hash:6cecdb86}
-  seed 2024{score:93,  lives:3, rounds:9,  hash:60250f71}
-被动局（完全不按键，seed 3）：frame=502、state=over、lives=0、score=0、rounds=4 ⇒ 玩法层与 P9 零漂移（只有渲染哈希变）。
+  seed 1   {score:74,  lives:3, rounds:8, hash:7e62696f}
+  seed 7   {score:89,  lives:4, rounds:8, hash:9f16ca11}
+  seed 42  {score:41,  lives:4, rounds:3,  hash:7efc5aef}
+  seed 99  {score:114, lives:4, rounds:9,  hash:e276e73c}
+  seed 2024{score:90,  lives:4, rounds:8,  hash:85bb2de8}
+被动局（完全不按键，seed 3）：state=over、lives=0、score=0（smoke 门 3/4 常绿；被动路径不触发 $1186/$13BB ⇒ 不吃 P11 漂移）。
 （P9 基线原文留档：score/lives/rounds 全部逐字段相同，hash 为 97615759 一族。）
 ```
 
@@ -368,8 +381,8 @@ node js/game.js --headless 1500 <seed>：
 
 1. 4 个 actor 的**物种身份命名**（谁是人形/海盗/萨马里/狗/蛇/蜘蛛）——只有精灵条带位置，没有文本证据。
 2. `$09C5/$09D5` 的领域含义只钉到"该 actor 被击杀次数（影响节拍与出场门限）"，其与波次的关系未证。
-3. `$1186` 快循环在 JS 里被简化成"无键时跑其余 actor + `INC $4E` + 每轮记几百 cycles"，
-   原机 `JSR $143B` 的确切子集未逐条对齐。
+3. 【P11 结案】`$143B` 子集逐条对齐（见 §7.11 P11 实断）：五个有效例程 + 两个死 stub；
+   深路径尾 `JMP $0C1B` = 本帧解码已实现（`r0C1B/r0C1Btail`）；左镜像 `$13BB` 完整落地（不再是"无效果"）。
 4. 【P10 结案】`$ED`/`$08D0-$08D3` = **水平 hires 字节列**（0-39），x=(pos-xoff)×7 像素；
    纵向位置由精灵头 row0 给定——"二维"分家成**列=位置字节、行=pose 头**两个独立来源，
    `verify_sprites.js` 对真帧逐像素证实（精灵位 100% ⊆ 帧，见 §8.2）。`$1E80` 步进只动列字节。

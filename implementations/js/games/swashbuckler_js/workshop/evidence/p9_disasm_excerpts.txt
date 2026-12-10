@@ -1281,3 +1281,73 @@ $0A55 字面解释(lo=$1700+A,hi=+1):
   语义 = 每帧用 $4E 索引取一个脚本字节：&7 选姿态表项，[$64,$E6) 原地、<$64 逼近、>=$E6 后退，
          >=$30 / <$20 / >=$40 参与进出"8 帧步进段"的门（$1071/$1466）
   原始字节属内存 dump，按仓库卫生规则不入库（只留指纹）。
+
+
+===== P11 (2026-12-10) $1186 fast loop / $13BB left mirror / $143B subset / $1208 / $0C1B =====
+// 取证口径同 §7：fin_30M/40M/50M/fin_end/bot 共 5 份独立 dump，以下窗口逐字节一致。
+1186  a2 3c     ldx #$3C
+1188  86 50     stx $50
+118a  20 03 03  jsr $0303
+118d  e6 4e     inc $4E
+118f  ee cb 09  inc $09CB
+1192  ee d0 08  inc $08D0
+1195  ad cb 09  lda $09CB
+1198  c9 01     cmp #$01
+119a  f0 28     beq $11C4        ; -> jmp $1208(RTS) = 返回
+119c  a9 08     lda #$08
+119e  cd c5 09  cmp $09C5
+11a1  b0 21     bcs $11C4        ; 8>=$09C5 返回
+11a3  ce d0 08  dec $08D0
+11a6  20 61 12  jsr $1261
+11a9  20 8f 0a  jsr $0A8F
+11ac  2c 00 c0  bit $C000
+11af  30 10     bmi $11B8
+11b1  20 3b 14  jsr $143B
+11b4  e6 4e     inc $4E
+11b6  d0 f4     bne $11AC
+11b8  ce d0 08  dec $08D0
+11bb  20 61 12  jsr $1261
+11be  20 8f 0a  jsr $0A8F
+11c1  4c 1b 0c  jmp $0C1B        ; 本帧立即解码（键支路跳过 BIT 守卫）
+11c4  4c 08 12  jmp $1208
+1208  60        rts
+143b  20 54 14  jsr $1454
+143e  20 e4 14  jsr $14E4
+1441  20 a5 14  jsr $14A5
+1444  20 37 15  jsr $1537
+1447  ea ea ea  nop x3
+144a  20 4a 15  jsr $154A
+144d  20 e0 14  jsr $14E0        ; NOP NOP NOP RTS（死 stub）
+1450  20 7b 15  jsr $157B        ; NOP NOP NOP RTS（死 stub；$157F/$1582 才是真代码他处入口）
+1453  60        rts
+// 左镜像 $13BB（$13A6/$13B7 jmp 至此，此前误判"空刺停顿无效果"）：
+13bb  a2 3c     ldx #$3C
+13bd  86 50     stx $50
+13bf  20 03 03  jsr $0303
+13c2  e6 4e     inc $4E
+13c4  ee cb 09  inc $09CB
+13c7  ce d1 08  dec $08D1        ; 击退左人形
+13ca  ad cb 09  lda $09CB
+13cd  c9 01     cmp #$01
+13cf  f0 2e     beq $13FF        ; -> jmp $1433(RTS)
+13d1  a9 08     lda #$08
+13d3  cd c5 09  cmp $09C5        ; 镜像怪癖：仍比 $09C5（右人形击杀数）
+13d6  b0 27     bcs $13FF
+13d8  ee d1 08  inc $08D1
+13db  20 e4 14  jsr $14E4
+13de  20 8f 0a  jsr $0A8F
+13e1  2c 00 c0  bit $C000
+13e4  30 10     bmi $13ED
+13e6  20 3b 14  jsr $143B
+13e9  e6 4e     inc $4E
+13eb  d0 f4     bne $13E1
+13ed  ee d1 08  inc $08D1
+13f0  20 e4 14  jsr $14E4
+13f3  20 8f 0a  jsr $0A8F
+13f6  4c 1b 0c  jmp $0C1B
+13f9  4c 37 14  jmp $1437
+0c1b  ad 00 c0  lda $C000
+0c1e  85 fe     sta $FE
+0c20  a9 00     lda #$00
+0c22  8d 10 c0  sta $C010
+0c25  8d cb 09  sta $09CB        ; =0（⇒ 按键帧 $09CB 被清；深路径靠 无键+姿态保持 的连续对拼到达）
