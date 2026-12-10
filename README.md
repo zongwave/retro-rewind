@@ -19,7 +19,7 @@ JavaScript。每改写一批都要对拍——同一份输入，参考模拟器�
 |---|---|---|---|
 | [双截龙 II（NES）](#双截龙-ii--nes) | 完整 ROM | jsnes，逐帧 0px | 主案例：机器级→语义级重构 |
 | [Sabotage（Apple II，1981）](#sabotage--apple-ii) | 完整软件 | apple2js，逐帧 0 mismatch | JS 复刻 + Rust 双后端 |
-| [Swashbuckler（Apple II）](#swashbuckler--apple-ii) | 半破磁盘转储 | 无（证据链 + 成对快照对拍） | ✅ 网页可玩 |
+| [Swashbuckler（Apple II）](#swashbuckler--apple-ii) | 半破磁盘转储 | 无（证据链 + 成对快照对拍） | 证据驱动的玩法重建 |
 
 三个项目构成一条证据梯度：从"有完整 Oracle 的字节级验证"到"无 Oracle 时只认残存证据的语义重建"——等级不同，方法同源。
 方法论见 [docs/METHOD.md](docs/METHOD.md)，目标架构与迁移纪律见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)，主干进度见 [HANDOFF.md](HANDOFF.md)。
@@ -61,7 +61,7 @@ JavaScript。每改写一批都要对拍——同一份输入，参考模拟器�
 
 **[▶ 在线试玩](https://zongwave.github.io/retro-rewind/implementations/js/games/swashbuckler_js/)** ｜ [README](implementations/js/games/swashbuckler_js/README.md) ｜ [取证报告](implementations/js/games/swashbuckler_js/docs/ANALYSIS.md)
 
-✅ **已可玩**（2026-12）。唯一镜像是半破 PO 转储（无 boot、目录损毁），没有可信 golden ⇒
+唯一镜像是半破 PO 转储（无 boot、目录损毁），没有可信 golden ⇒
 不做字节级复刻宣称，定位**证据驱动的玩法重建**：
 
 - 玩法引擎按原机 6502 ML 动态取证重写：变量名 = 原机地址、函数名 = 例程地址，每条规则附证据地址

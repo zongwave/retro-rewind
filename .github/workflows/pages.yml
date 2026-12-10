@@ -60,11 +60,14 @@ jobs:
           cp implementations/js/games/sabotage_js/index.html implementations/js/games/sabotage_js/README.md _site/implementations/js/games/sabotage_js/
           cp implementations/js/games/sabotage_js/workshop/web/bundle.js _site/implementations/js/games/sabotage_js/workshop/web/
           cp -r implementations/js/games/sabotage_js/docs _site/implementations/js/games/sabotage_js/
-          cp implementations/js/games/swashbuckler_js/README.md _site/implementations/js/games/swashbuckler_js/
+          cp implementations/js/games/swashbuckler_js/README.md implementations/js/games/swashbuckler_js/index.html _site/implementations/js/games/swashbuckler_js/
+          mkdir -p _site/implementations/js/games/swashbuckler_js/js _site/implementations/js/games/swashbuckler_js/gen
+          cp implementations/js/games/swashbuckler_js/js/game.js _site/implementations/js/games/swashbuckler_js/js/
+          cp implementations/js/games/swashbuckler_js/gen/assets.gen.js implementations/js/games/swashbuckler_js/gen/sprites.gen.js _site/implementations/js/games/swashbuckler_js/gen/
           cp -r implementations/js/games/swashbuckler_js/docs _site/implementations/js/games/swashbuckler_js/
           cp -r docs/games _site/docs/
           # 防再犯：页面引用的每个本地脚本必须真实存在于 _site（曾因漏拷 js/apu_audio.js 线上整站无声）
-          for page in implementations/js/games/doubledragon_js/index.html implementations/js/games/doubledragon_js/legacy.html implementations/js/games/sabotage_js/index.html; do
+          for page in implementations/js/games/doubledragon_js/index.html implementations/js/games/doubledragon_js/legacy.html implementations/js/games/sabotage_js/index.html implementations/js/games/swashbuckler_js/index.html; do
             base=$(dirname "$page")
             refs=$(grep -oE '(src|href)="[^"]+\.js"' "_site/$page" | cut -d'"' -f2 || true)
             for f in $refs; do
