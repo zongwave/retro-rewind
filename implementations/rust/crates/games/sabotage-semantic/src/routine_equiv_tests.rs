@@ -1573,6 +1573,128 @@ fn routines() -> Vec<Routine> {
             ],
         },
         Routine {
+            name: "erase_draw_flier",
+            entry: 0x6368,
+            cases: vec![
+                // Both statuses live: erase and draw rows until Y reaches $26.
+                Case::new("both-active")
+                    .with_y(0)
+                    .patch(0x76, 0x00)
+                    .patch(0x77, 0x81)
+                    .patch(0x7B, 0x00)
+                    .patch(0x7C, 0x82)
+                    .patch(0x79, 0x01)
+                    .patch(0x7A, 0x01)
+                    .patch(0x7E, 0x08)
+                    .patch(0x7F, 0x08)
+                    .patch(0x80, 0x20)
+                    .patch(0x81, 0x20),
+                // Old status only: erase path, draw branch skipped.
+                Case::new("erase-only")
+                    .with_y(0)
+                    .patch(0x76, 0x00)
+                    .patch(0x77, 0x81)
+                    .patch(0x7B, 0x00)
+                    .patch(0x7C, 0x82)
+                    .patch(0x79, 0x01)
+                    .patch(0x7A, 0x00)
+                    .patch(0x7E, 0x08)
+                    .patch(0x7F, 0x08)
+                    .patch(0x80, 0x20)
+                    .patch(0x81, 0x20),
+                // New status only: draw path, erase branch skipped.
+                Case::new("draw-only")
+                    .with_y(0)
+                    .patch(0x76, 0x00)
+                    .patch(0x77, 0x81)
+                    .patch(0x7B, 0x00)
+                    .patch(0x7C, 0x82)
+                    .patch(0x79, 0x00)
+                    .patch(0x7A, 0x01)
+                    .patch(0x7E, 0x08)
+                    .patch(0x7F, 0x08)
+                    .patch(0x80, 0x20)
+                    .patch(0x81, 0x20),
+                // Column at $26 takes the bcs skip on every byte.
+                Case::new("skip-column")
+                    .with_y(0)
+                    .patch(0x76, 0x00)
+                    .patch(0x77, 0x81)
+                    .patch(0x7B, 0x00)
+                    .patch(0x7C, 0x82)
+                    .patch(0x79, 0x01)
+                    .patch(0x7A, 0x01)
+                    .patch(0x7E, 0x08)
+                    .patch(0x7F, 0x08)
+                    .patch(0x80, 0x26)
+                    .patch(0x81, 0x26),
+                Case::random("random0"),
+            ],
+        },
+        Routine {
+            name: "draw_bomb",
+            entry: 0x6A87,
+            cases: vec![
+                // Screen bytes zero: XOR result equals the bitmap, no scan.
+                Case::new("no-collision")
+                    .with_x(0)
+                    .with_y(1)
+                    .patch(0x76, 0x00)
+                    .patch(0x77, 0x08)
+                    .patch(0x7F, 0x00)
+                    .patch(0x8021, 0x00)
+                    .patch(0x8025, 0x00)
+                    .patch(0x8029, 0x00)
+                    .patch(0x802D, 0x00),
+                // A mismatch enters the scan, but $7F zero returns at once.
+                Case::new("collision-noscan")
+                    .with_x(0)
+                    .with_y(1)
+                    .patch(0x76, 0x00)
+                    .patch(0x77, 0x08)
+                    .patch(0x7F, 0x00)
+                    .patch(0x8021, 0x01)
+                    .patch(0x8025, 0x01)
+                    .patch(0x8029, 0x01)
+                    .patch(0x802D, 0x01),
+                // Scan runs over eight empty shell records and returns.
+                Case::new("collision-scan-empty")
+                    .with_x(0)
+                    .with_y(1)
+                    .patch(0x76, 0x00)
+                    .patch(0x77, 0x08)
+                    .patch(0x7F, 0x01)
+                    .patch(0x8021, 0x01)
+                    .patch(0x8025, 0x01)
+                    .patch(0x8029, 0x01)
+                    .patch(0x802D, 0x01)
+                    .patch(0x42F5, 0x00)
+                    .patch(0x42FA, 0x00)
+                    .patch(0x42FF, 0x00)
+                    .patch(0x4304, 0x00)
+                    .patch(0x4309, 0x00)
+                    .patch(0x430E, 0x00)
+                    .patch(0x4313, 0x00)
+                    .patch(0x4318, 0x00),
+                // Shell 0 matches column/row/mask: bomb cleared and shot fx run.
+                Case::new("collision-hit")
+                    .with_x(0)
+                    .with_y(1)
+                    .patch(0x76, 0x00)
+                    .patch(0x77, 0x08)
+                    .patch(0x7F, 0x01)
+                    .patch(0x8021, 0x01)
+                    .patch(0x8025, 0x01)
+                    .patch(0x8029, 0x01)
+                    .patch(0x802D, 0x01)
+                    .patch(0x42F5, 0x01)
+                    .patch(0x42F8, 0x09)
+                    .patch(0x42F6, 0x00)
+                    .patch(0x6B51, 0xFF),
+                Case::random("random0"),
+            ],
+        },
+        Routine {
             name: "explode_gun",
             entry: 0x6C06,
             cases: vec![

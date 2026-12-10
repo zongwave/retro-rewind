@@ -52,6 +52,8 @@ pub fn dispatch<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
         0x4d36 => explode_para(c, bus),
         0x4bcb => draw_para_no_chute(c, bus),
         0x4c32 => draw_para_body(c, bus),
+        0x6a87 => draw_bomb(c, bus),
+        0x6368 => erase_draw_flier(c, bus),
         0x40dd => late_entry(c, bus),
         0x5dea => fire_shell(c, bus),
         0x5eac => update_shells(c, bus),
@@ -3663,6 +3665,216 @@ fn do_draw<B: Bus>(c: &mut Cpu, bus: &mut B) {
         return;
     }
     do_rts(c, bus, 0x60, 0xAD);
+}
+
+/// `$6368-$6418`: copy four bytes from each of the old/new flier bitmaps into
+/// `$85-$8C`, resolve the HIRES row addresses, then XOR four-byte runs into the
+/// old and new rows, skipping bytes at or past column `$26`.
+fn erase_draw_flier<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    ldy_imm(c, bus, 0x00);
+    loop {
+        for i in 0..4u8 {
+            lda_ind_y(c, bus, 0x76);
+            sta_zp(c, bus, 0x85 + i);
+            lda_ind_y(c, bus, 0x7B);
+            sta_zp(c, bus, 0x89 + i);
+            iny(c, bus, if i == 3 { 0x84 } else { 0xB1 });
+        }
+        sty_zp(c, bus, 0x84);
+        ldx_zp(c, bus, 0x7E);
+        lda_abs_x(c, bus, 0x4D5E);
+        sta_zp(c, bus, 0x83);
+        lda_abs_x(c, bus, 0x4E1E);
+        sta_zp(c, bus, 0x82);
+        inc_zp(c, bus, 0x7E);
+        ldx_zp(c, bus, 0x7F);
+        lda_abs_x(c, bus, 0x4D5E);
+        sta_zp(c, bus, 0x8E);
+        lda_abs_x(c, bus, 0x4E1E);
+        sta_zp(c, bus, 0x8D);
+        inc_zp(c, bus, 0x7F);
+
+        lda_zp(c, bus, 0x79);
+        let zero = c.z;
+        let _ = branch_rel(c, bus, 0xF0, 0x2D, zero, 0xA4);
+        if !zero {
+            ldy_zp(c, bus, 0x80);
+            for i in 0..4u8 {
+                cpy_imm(c, bus, 0x26);
+                let carry = c.c;
+                let _ = branch_rel(c, bus, 0xB0, 0x06, carry, 0xA5);
+                if !carry {
+                    lda_zp(c, bus, 0x85 + i);
+                    eor_ind_y(c, bus, 0x82);
+                    sta_ind_y(c, bus, 0x82);
+                }
+                if i < 3 {
+                    iny(c, bus, 0xC0);
+                }
+            }
+        }
+
+        lda_zp(c, bus, 0x7A);
+        let zero = c.z;
+        let _ = branch_rel(c, bus, 0xF0, 0x2D, zero, 0xA4);
+        if !zero {
+            ldy_zp(c, bus, 0x81);
+            for i in 0..4u8 {
+                cpy_imm(c, bus, 0x26);
+                let carry = c.c;
+                let _ = branch_rel(c, bus, 0xB0, 0x06, carry, 0xA5);
+                if !carry {
+                    lda_zp(c, bus, 0x89 + i);
+                    eor_ind_y(c, bus, 0x8D);
+                    sta_ind_y(c, bus, 0x8D);
+                }
+                if i < 3 {
+                    iny(c, bus, 0xC0);
+                }
+            }
+        }
+
+        ldy_zp(c, bus, 0x84);
+        cpy_imm(c, bus, 0x26);
+        let carry = c.c;
+        let _ = branch_rel(c, bus, 0xB0, 0x03, carry, 0x4C);
+        if carry {
+            do_rts(c, bus, 0x60, 0x00);
+            return;
+        }
+        jmp_abs(c, bus, 0x636A);
+    }
+}
+
+/// `$6A87-$6B1D`: XOR the bomb bitmap into the hires page. Four scan lines,
+/// two bytes per row; a mismatch against the original bitmap enters the shell
+/// collision scan, which walks five shell records and, on a pixel hit, clears
+/// the bomb and tail-calls `bomb_shot_fx` at `$6B1D`.
+fn draw_bomb<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    lda_imm(c, bus, 0x04);
+    sta_zp(c, bus, 0x79);
+    lda_abs_x(c, bus, 0x6BC7);
+    sta_zp(c, bus, 0x78);
+    loop {
+        ldx_zp(c, bus, 0x77);
+        lda_abs_x(c, bus, 0x4E1E);
+        sta_zp(c, bus, 0x7D);
+        lda_abs_x(c, bus, 0x4D5E);
+        sta_zp(c, bus, 0x7E);
+        inc_zp(c, bus, 0x77);
+        ldx_zp(c, bus, 0x78);
+        lda_abs_x(c, bus, 0x6BCE);
+        eor_ind_y(c, bus, 0x7D);
+        sta_ind_y(c, bus, 0x7D);
+        cmp_abs_x(c, bus, 0x6BCE);
+        let zero = c.z;
+        let _ = branch_rel(c, bus, 0xF0, 0x03, zero, 0x20);
+        if !zero {
+            jsr_push(c, bus, 0xC9, 0x6A);
+            if !check_bomb_coll(c, bus, 0x6AC9) {
+                return;
+            }
+        }
+        iny(c, bus, 0xBD);
+        lda_abs_x(c, bus, 0x6BCF);
+        eor_ind_y(c, bus, 0x7D);
+        sta_ind_y(c, bus, 0x7D);
+        cmp_abs_x(c, bus, 0x6BCF);
+        let zero = c.z;
+        let _ = branch_rel(c, bus, 0xF0, 0x03, zero, 0x20);
+        if !zero {
+            jsr_push(c, bus, 0xCF, 0x6A);
+            if !check_bomb_coll(c, bus, 0x6ACF) {
+                return;
+            }
+        }
+        dey(c, bus, 0xE8);
+        inx(c, bus, 0xE8);
+        inx(c, bus, 0x86);
+        stx_zp(c, bus, 0x78);
+        dec_zp(c, bus, 0x79);
+        if branch_rel(c, bus, 0xD0, 0xC8, !c.z, 0x60) {
+            continue;
+        }
+        break;
+    }
+    do_rts(c, bus, 0x60, 0xBD);
+}
+
+/// `$6AC9-$6B1C`: shell collision scan for one bomb bitmap byte. Called with a
+/// JSR from `draw_bomb`; returns `false` when the `bomb_shot_fx` tail does not
+/// return to `$6B0C` (the caller then bails out to the dispatcher).
+fn check_bomb_coll<B: Bus>(c: &mut Cpu, bus: &mut B, entry: u16) -> bool {
+    if entry == 0x6AC9 {
+        lda_abs_x(c, bus, 0x6BCE);
+        jmp_abs(c, bus, 0x6AD2);
+    } else {
+        lda_abs_x(c, bus, 0x6BCF);
+    }
+    sta_zp(c, bus, 0x7C);
+    lda_zp(c, bus, 0x7F);
+    let zero = c.z;
+    let _ = branch_rel(c, bus, 0xF0, 0x44, zero, 0xA9);
+    if zero {
+        do_rts(c, bus, 0x60, 0x20);
+        return true;
+    }
+    lda_imm(c, bus, 0x01);
+    sta_zp(c, bus, 0x81);
+    stx_zp(c, bus, 0x7A);
+    sty_zp(c, bus, 0x7B);
+    ldx_imm(c, bus, 0x00);
+    loop {
+        ldy_abs_x(c, bus, 0x42F5);
+        let zero = c.z;
+        let _ = branch_rel(c, bus, 0xF0, 0x28, zero, 0xBC);
+        if !zero {
+            ldy_abs_x(c, bus, 0x42F8);
+            cpy_zp(c, bus, 0x77);
+            let zero = c.z;
+            let _ = branch_rel(c, bus, 0xD0, 0x21, !zero, 0xBC);
+            if zero {
+                ldy_abs_x(c, bus, 0x42F6);
+                lda_abs_y(c, bus, 0x4EDE);
+                cmp_zp(c, bus, 0x7B);
+                let zero = c.z;
+                let _ = branch_rel(c, bus, 0xD0, 0x17, !zero, 0xB9);
+                if zero {
+                    lda_abs_y(c, bus, 0x4FF6);
+                    and_zp(c, bus, 0x7C);
+                    let zero = c.z;
+                    let _ = branch_rel(c, bus, 0xF0, 0x10, zero, 0xA9);
+                    if !zero {
+                        lda_imm(c, bus, 0x00);
+                        sta_abs_x(c, bus, 0x431D);
+                        ldx_zp(c, bus, 0x76);
+                        sta_abs_x(c, bus, 0x6B51);
+                        if !jsr_to(c, bus, 0x1D, 0x6B, 0x6B0C) {
+                            return false;
+                        }
+                        jmp_abs(c, bus, 0x6B18);
+                        ldy_zp(c, bus, 0x7B);
+                        ldx_zp(c, bus, 0x7A);
+                        do_rts(c, bus, 0x60, 0x20);
+                        return true;
+                    }
+                }
+            }
+        }
+        txa(c, bus, 0x18);
+        clc(c, bus, 0x69);
+        adc_imm(c, bus, 0x05);
+        tax(c, bus, 0xE0);
+        cpx_imm(c, bus, 0x28);
+        if branch_rel(c, bus, 0x90, 0xCA, !c.c, 0xA4) {
+            continue;
+        }
+        break;
+    }
+    ldy_zp(c, bus, 0x7B);
+    ldx_zp(c, bus, 0x7A);
+    do_rts(c, bus, 0x60, 0x20);
+    true
 }
 
 /// `$4C32-$4CE6`: draw the para body/chute rows. Entry A is the already-XORed
