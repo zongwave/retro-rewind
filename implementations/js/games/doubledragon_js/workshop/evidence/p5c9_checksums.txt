@@ -1,0 +1,7 @@
+# P5c9 checksums  (dd2-hitgate-grid/v1 + dd2-hitgate-live/v1)
+# 本文件自身不在清单内；重跑生成器（见证据 §8）后前两条应逐字节复现。
+1d3c3a66d58ceb919cc839e990808e4a715cd13dad1232d243c4b5d46f1ce3b8  tapes/dd2_hitgate_grid_v1.jsonl
+d29316b157680fff8a4405a0496aa0de10a2d0dda2849b6695e36e9c91373557  tapes/dd2_hitgate_live_v1.jsonl
+cca53b6c8553fa00201229ae58fb608d81ca15650df4e5905a32f093dee284ec  tools/hitgate_grid.js
+991b19ea7849f3bea3680339ab2669e554127bc1c2c7280db7e171a36d1166aa  evidence/p5c9_hitgate_grid.md
+3f700abaacefdb169dd4c6a9cd5a3f85e0e28a0b259fa3b766b15ec04ccabc97  evidence/p5c9_gate.txt

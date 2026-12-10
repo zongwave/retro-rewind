@@ -59,6 +59,19 @@
 //! quadrant arms and the 24-bit write-back arithmetic — are machine-checked over
 //! all 65,536 input pairs by [`kernel_grid`]).
 //!
+//! A seventh channel covers the *enable gate* and stays machine-level like the
+//! three, fourth, fifth and sixth ones: `dd2-hitgate-grid/v1`
+//! ([`hitgate_grid`]) executes `$B14B..$B20F` — the gate that decides, for one
+//! `(slot $19, slot $1A)` pair, whether the hit record may be written and which
+//! of three bits of `$04` it sets on the way out — over stratified domains
+//! totalling 134,672 points, and [`hitgate`] re-diffs it point by point, paths
+//! included; `dd2-hitgate-live/v1` carries the 2,242 distinct entry contexts
+//! behind the 8,887 calls of the three real tapes, and the test crate replays
+//! those contexts through [`hitgate`] against the *tape's* observed exit rather
+//! than against the producer's counters. Which record column consumes bit 0, 1 or 2 and
+//! which slot "the player" is for the enemy-side arms stay unevidenced (P5b35
+//! §6), so this law gets no `R-*` name and no path into [`Game::tick`] either.
+//!
 //! Uncertainty policy: addresses/semantics are only asserted where the JS
 //! idiom layer or the battle-tested bot reader provides evidence; anything
 //! else stays `TODO(evidence)` — never guessed into existence.
@@ -67,6 +80,8 @@ pub mod domain;
 pub mod game;
 pub mod gate;
 pub mod gate_grid;
+pub mod hitgate;
+pub mod hitgate_grid;
 pub mod kernel_grid;
 pub mod motion;
 pub mod predicate_grid;
@@ -84,6 +99,17 @@ pub use gate::{
     Leg, Stations, INPUT_BYTES, LEGS, SEG_BITS,
 };
 pub use gate_grid::{GateGrid, GateLive};
+// `gate` already owns the short names `Gate` and `Exit` at crate root, so the
+// seventh channel's types travel under prefixed aliases rather than shadowing
+// the distance gate's.
+pub use hitgate::{
+    judge as judge_hitgate, Exit as HitgateExit, Gate as HitgateGate, Verdict as HitgateVerdict,
+    SAME_KIND_REFUSES,
+};
+pub use hitgate_grid::{
+    default_hitgate_grid_path, default_hitgate_live_path, read_hitgate_grid, read_hitgate_live,
+    Layer as HitgateLayer, Live as HitgateLive, Replay as HitgateReplay,
+};
 pub use kernel_grid::{Arm, GridRow, Head, KernelGrid};
 pub use motion::{displacement, Coord24, MotionDelta, SINE_TABLE};
 pub use predicate_grid::{Exit, LiveGrid, LiveRecord, PredicateGrid};
