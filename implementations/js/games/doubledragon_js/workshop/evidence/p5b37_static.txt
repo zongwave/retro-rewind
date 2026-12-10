@@ -1,0 +1,271 @@
+# P5b37 `($19,$1A)` 槽对枚举与扫描漏斗 静态层（纪律＝零规则落地；不命名 R-MOVE-2、不接 Game::tick()）
+
+## [Q1] object_scan_driver 逐指令（ph$0ad20–ph$0ad93）
+  ph$0ad20  lda #$0             
+  ph$0ad22  sta $19             
+  ph$0ad24  ldx $19             
+  ph$0ad26  stx $1b             
+  ph$0ad28  inx $1a86           
+  ph$0ad29  stx $1a             
+  ph$0ad2b  jsr $b394           
+  ph$0ad2e  bcs ph$ad8a           → ph$0ad8a
+  ph$0ad30  lda #$0             
+  ph$0ad32  sta $1c             
+  ph$0ad34  lda $19             
+  ph$0ad36  sta $1b             
+  ph$0ad38  jsr $b3d8           
+  ph$0ad3b  bcs ph$ad8a           → ph$0ad8a
+  ph$0ad3d  bit $0034           
+  ph$0ad40  bvs ph$ad48           → ph$0ad48
+  ph$0ad42  lda $1a             
+  ph$0ad44  cmp #$1             
+  ph$0ad46  beq ph$ad82           → ph$0ad82
+  ph$0ad48  ldy $19             
+  ph$0ad4a  ldx $1a             
+  ph$0ad4c  lda $ad93,Y         
+  ph$0ad4f  cmp $ad93,X         
+  ph$0ad52  beq ph$ad82           → ph$0ad82
+  ph$0ad54  lda $1a             
+  ph$0ad56  sta $1b             
+  ph$0ad58  jsr $b394           
+  ph$0ad5b  bcs ph$ad82           → ph$0ad82
+  ph$0ad5d  jsr $b35a           
+  ph$0ad60  bcs ph$ad82           → ph$0ad82
+  ph$0ad62  lda #$6             
+  ph$0ad64  sta $1c             
+  ph$0ad66  jsr $b3d8           
+  ph$0ad69  bcs ph$ad82           → ph$0ad82
+  ph$0ad6b  jsr $b14b           
+  ph$0ad6e  bcs ph$ad82           → ph$0ad82
+  ph$0ad70  jsr $ad9b           
+  ph$0ad73  jsr $b210           
+  ph$0ad76  bcs ph$ad82           → ph$0ad82
+  ph$0ad78  jsr $adc6           
+  ph$0ad7b  ldy $19             
+  ph$0ad7d  lda $0043,Y         
+  ph$0ad80  bpl ph$ad8a           → ph$0ad8a
+  ph$0ad82  inc $1a             
+  ph$0ad84  lda $1a             
+  ph$0ad86  cmp #$8             
+  ph$0ad88  bcc ph$ad3d           → ph$0ad3d
+  ph$0ad8a  inc $19             
+  ph$0ad8c  lda $19             
+  ph$0ad8e  cmp #$4             
+  ph$0ad90  bcc ph$ad24           → ph$0ad24
+  ph$0ad92  rts $0100           
+  span 内 rts 站＝ph$0ad92（⇒ 本例程只有一条正常出口，所有闸门都靠分支汇聚到环尾）
+  ✓ [Q1a] 唯一 rts＝ph$0ad92
+  ✓ [Q1b] 外环起点 lda #$00/sta $19 ＋ $1B←$19/inx/$1A←X（内环起点 $1A=$19+1）  ph$0ad20 期望[a9 00 85 19 a6 19 86 1b e8 86 1a] 实读[a9 00 85 19 a6 19 86 1b e8 86 1a]
+  ✓ [Q1c] 外环谓词调用＋bcs 出  ph$0ad2b 期望[20 94 b3 b0 5a] 实读[20 94 b3 b0 5a]
+  ✓ [Q1d] $1C←0 与 $1B←$19 再装（外环侧别复位）  ph$0ad30 期望[a9 00 85 1c a5 19 85 1b] 实读[a9 00 85 1c a5 19 85 1b]
+  ✓ [Q1e] 外环指针门调用＋bcs 出  ph$0ad38 期望[20 d8 b3 b0 4d] 实读[20 d8 b3 b0 4d]
+  ✓ [Q1f] 内环起点 bit $0034(绝对址)/bvs 旁路  ph$0ad3d 期望[2c 34 00 70 06] 实读[2c 34 00 70 06]
+  ✓ [Q1g] $1A==1 跳过  ph$0ad42 期望[a5 1a c9 01 f0 3a] 实读[a5 1a c9 01 f0 3a]
+  ✓ [Q1h] 类别表比较（同类不交互）  ph$0ad48 期望[a4 19 a6 1a b9 93 ad dd 93 ad f0 2e] 实读[a4 19 a6 1a b9 93 ad dd 93 ad f0 2e]
+  ✓ [Q1i] $1B←$1A ＋内环谓词＋bcs  ph$0ad54 期望[a5 1a 85 1b 20 94 b3 b0 25] 实读[a5 1a 85 1b 20 94 b3 b0 25]
+  ✓ [Q1j] 绝对差阈调用＋bcs  ph$0ad5d 期望[20 5a b3 b0 20] 实读[20 5a b3 b0 20]
+  ✓ [Q1k] $1C←6 ＋内环指针门＋bcs  ph$0ad62 期望[a9 06 85 1c 20 d8 b3 b0 17] 实读[a9 06 85 1c 20 d8 b3 b0 17]
+  ✓ [Q1l] 命中目标门 $B14B＋bcs  ph$0ad6b 期望[20 4b b1 b0 12] 实读[20 4b b1 b0 12]
+  ✓ [Q1m] 在场掩码 $AD9B＋门 $B210＋bcs  ph$0ad70 期望[20 9b ad 20 10 b2 b0 0a] 实读[20 9b ad 20 10 b2 b0 0a]
+  ✓ [Q1n] 装载臂调用＋出内环判据（$0043[$19] bit7）  ph$0ad78 期望[20 c6 ad a4 19 b9 43 00 10 08] 实读[20 c6 ad a4 19 b9 43 00 10 08]
+  ✓ [Q1o] 内环推进 inc $1a / cmp #$8 / bcc 回内环头  ph$0ad82 期望[e6 1a a5 1a c9 08 90 b3] 实读[e6 1a a5 1a c9 08 90 b3]
+  ✓ [Q1p] 外环推进 inc $19 / cmp #$4 / bcc 回外环头  ph$0ad8a 期望[e6 19 a5 19 c9 04 90 92] 实读[e6 19 a5 19 c9 04 90 92]
+  ✓ [Q1q] 唯一出口 rts  ph$0ad92 期望[60] 实读[60]
+  [Q1r] 入口来源：上一例程 ph$0ad1e 的 bcc ph$ad0c 落点＝ph$0ad0c（≠本 span）⇒ 驱动由 timer_clear_if_flag34_8 的 **顺序落穿** 进入，不是 JSR
+        ph$0ad1f 归属＝[timer_clear_if_flag34_8]，其 span 上界＝本 span 下界 ph$0ad20
+
+## [Q2] 闸门清单（判定分支＝漏斗的层；落点 $0ad82＝出本对续内环，$0ad8a＝出内环进外环）
+  ✓ [Q2-1] ph$0ad2e bcs ph$ad8a      外环  ph$0ad8a   来源=jsr $b394 @ph$0ad2b（$1B=$19）  语义=属主槽自身状态谓词
+  ✓ [Q2-2] ph$0ad3b bcs ph$ad8a      外环  ph$0ad8a   来源=jsr $b3d8 @ph$0ad38（$1C=0,$1B=$19）  语义=属主槽记录指针门
+  ✓ [Q2-3] ph$0ad40 bvs ph$ad48      内环  ph$0ad48   来源=bit $0034 @ph$0ad3d  语义=V=$0034 bit6 ⇒ 旁路 Q3/Q4 两道（跳过 $1A==1 与同类判）
+  ✓ [Q2-4] ph$0ad46 beq ph$ad82      内环  ph$0ad82   来源=lda $1a / cmp #$01  语义=槽对 (0,1) 不做
+  ✓ [Q2-5] ph$0ad52 beq ph$ad82      内环  ph$0ad82   来源=lda $ad93,Y / cmp $ad93,X  语义=同类不交互（类别表 $AD93）
+  ✓ [Q2-6] ph$0ad5b bcs ph$ad82      内环  ph$0ad82   来源=jsr $b394 @ph$0ad58（$1B=$1A）  语义=候选槽状态谓词
+  ✓ [Q2-7] ph$0ad60 bcs ph$ad82      内环  ph$0ad82   来源=jsr $b35a @ph$0ad5d  语义=|Δ($009B:$0092)| ≥ 4 ⇒ 不同纵深行
+  ✓ [Q2-8] ph$0ad69 bcs ph$ad82      内环  ph$0ad82   来源=jsr $b3d8 @ph$0ad66（$1C=6,$1B=$1A）  语义=候选槽记录指针门
+  ✓ [Q2-9] ph$0ad6e bcs ph$ad82      内环  ph$0ad82   来源=jsr $b14b @ph$0ad6b  语义=命中目标门（P5b35 已裁）
+  ✓ [Q2-10] ph$0ad76 bcs ph$ad82      内环  ph$0ad82   来源=jsr $b210 @ph$0ad73  语义=三段距离闸门（P5b34 已裁）
+  ✓ [Q2-11] ph$0ad80 bpl ph$ad8a      内环  ph$0ad8a   来源=lda $0043[$19]  语义=bit7=0 ⇒ 出内环（档尾截断）
+  [Q2尾] 落点核查：除 Q2-11（bpl→$0ad8a）外全部落在 $0ad82/$0ad8a＝✓
+
+## [Q3] 类别表 $AD93 与静态配对矩阵（外层 $19=0..3，内层 $1A=$19+1..7）
+  $AD93[0..7]＝0 1 2 2 3 3 3 3  （其后字节 a9 01 c5 19 90 0f ＝ ph$0ad9b slot_presence_mask_apply 的 lda #$01/cmp $19/bcc，非表项）
+  类别分组＝类别0∈{0}  类别1∈{1}  类别2∈{2,3}  类别3∈{4,5,6,7}
+  上三角配对共 22 对（与 P5b33 [C7] 的『CL 槽对值域 ⊆ 22 对上三角』同口径）；其中同类死对＝1（V=0 时被 Q2-5 拦死）
+  矩阵（列＝$1A，行＝$19；同类＝静态死对）：
+    $19=0 ：  ·   ok   ok   ok   ok   ok   ok   ok 
+    $19=1 ：  ·   ·   ok   ok   ok   ok   ok   ok 
+    $19=2 ：  ·   ·   ·  同类  ok   ok   ok   ok 
+    $19=3 ：  ·   ·   ·   ·   ok   ok   ok   ok 
+  静态预测：V=0 时 (2,3) 永不出内环；(0,1) 被 Q2-4 拦死；$1A=1 只在 $19=0 时出现⇒Q2-4 恰拦那一条
+  ✓ [Q3a] 上三角＝22 对
+  ✓ [Q3b] 唯一同类死对＝(2,3)（$AD93[2]==$AD93[3]=2）；其余对上三角内均异类
+  [Q3c] 其余同类对（$19<4 且 $1A>$19 范围内）＝0 个（⇒ 类别闸门在本环内只作用于一对）
+
+## [Q4] 三段子程逐字节（原始字节交 python 独立解码复算；$B3D8/$B14B/$B210 已在 P5b35/P5b34/P5b36 取证，此处只引用）
+  ── object_state_predicate ph$0b394–ph$0b3d7 [object_state_predicate] 长度 68 字节
+      ph$0b394  ldy $1b
+      ph$0b396  lda $003c,Y
+      ph$0b399  bpl ph$b3d6  → ph$0b3d6
+      ph$0b39b  lda $03f5,Y
+      ph$0b39e  bmi ph$b3d6  → ph$0b3d6
+      ph$0b3a0  lda $0043,Y
+      ph$0b3a3  bpl ph$b3d6  → ph$0b3d6
+      ph$0b3a5  and #$7f
+      ph$0b3a7  cmp #$27
+      ph$0b3a9  beq ph$b3d6  → ph$0b3d6
+      ph$0b3ab  cmp #$28
+      ph$0b3ad  beq ph$b3d6  → ph$0b3d6
+      ph$0b3af  cmp #$2a
+      ph$0b3b1  beq ph$b3d6  → ph$0b3d6
+      ph$0b3b3  cmp #$6a
+      ph$0b3b5  bcc ph$b3bb  → ph$0b3bb
+      ph$0b3b7  cmp #$6d
+      ph$0b3b9  bcc ph$b3d6  → ph$0b3d6
+      ph$0b3bb  lda $004a,Y
+      ph$0b3be  and #$c0
+      ph$0b3c0  cmp #$c0
+      ph$0b3c2  beq ph$b3d6  → ph$0b3d6
+      ph$0b3c4  lda $00c7,Y
+      ph$0b3c7  and #$7f
+      ph$0b3c9  cmp #$7f
+      ph$0b3cb  beq ph$b3d6  → ph$0b3d6
+      ph$0b3cd  lda $00bf,Y
+      ph$0b3d0  cmp #$1e
+      ph$0b3d2  beq ph$b3d6  → ph$0b3d6
+      ph$0b3d4  clc $3860
+      ph$0b3d5  rts $6038
+      ph$0b3d6  sec $a660
+      ph$0b3d7  rts $1ca6
+  ── abs_delta_vs_four ph$0b35a–ph$0b393 [abs_delta_vs_four] 长度 58 字节
+      ph$0b35a  ldy $19
+      ph$0b35c  ldx $1a
+      ph$0b35e  lda $0092,Y
+      ph$0b361  sec $92fd
+      ph$0b362  sbc $0092,X
+      ph$0b365  sta $29
+      ph$0b367  lda $009b,Y
+      ph$0b36a  sbc $009b,X
+      ph$0b36d  sta $2a
+      ph$0b36f  bpl ph$b386  → ph$0b386
+      ph$0b371  lda #$ff
+      ph$0b373  eor $2a
+      ph$0b375  sta $2a
+      ph$0b377  lda #$ff
+      ph$0b379  eor $29
+      ph$0b37b  clc $0169
+      ph$0b37c  adc #$1
+      ph$0b37e  sta $29
+      ph$0b380  lda $2a
+      ph$0b382  adc #$0
+      ph$0b384  sta $2a
+      ph$0b386  lda $2a
+      ph$0b388  bne ph$b392  → ph$0b392
+      ph$0b38a  lda $29
+      ph$0b38c  cmp #$4
+      ph$0b38e  bcs ph$b392  → ph$0b392
+      ph$0b390  clc $3860
+      ph$0b391  rts $6038
+      ph$0b392  sec $a460
+      ph$0b393  rts $1ba4
+  ── slot_presence_mask_apply ph$0ad9b–ph$0adc5 [slot_presence_mask_apply] 长度 43 字节
+      ph$0ad9b  lda #$1
+      ph$0ad9d  cmp $19
+      ph$0ad9f  bcc ph$adb0  → ph$0adb0
+      ph$0ada1  ldx $19
+      ph$0ada3  lda $03cc,X
+      ph$0ada6  cmp #$ff
+      ph$0ada8  beq ph$adb0  → ph$0adb0
+      ph$0adaa  lda $4
+      ph$0adac  and #$94
+      ph$0adae  sta $4
+      ph$0adb0  lda #$1
+      ph$0adb2  cmp $1a
+      ph$0adb4  bcc ph$adc5  → ph$0adc5
+      ph$0adb6  ldx $1a
+      ph$0adb8  lda $03cc,X
+      ph$0adbb  cmp #$ff
+      ph$0adbd  beq ph$adc5  → ph$0adc5
+      ph$0adbf  lda $4
+      ph$0adc1  and #$62
+      ph$0adc3  sta $4
+      ph$0adc5  rts $19a6
+  [Q4a] 谓词 $B394 判定式（Y=$1B；C=1＝不可用）：$003C,y bit7=0 ∨ $03F5,y bit7=1 ∨ $0043,y bit7=0 ∨
+        $0043,y&$7F ∈ {$27,$28,$2A} ∨ ($0043,y&$7F ∈ [$6A,$6D)) ∨ $004A,y&$C0==$C0 ∨ $00C7,y&$7F==$7F ∨ $00BF,y==$1E
+  [Q4b] 绝对差阈 $B35A：d=$009B:$0092[$19] − $009B:$0092[$1A]（16 位有符号→取绝对值存 $29:$2A）；
+        C=1 ⇔ $2A≠0 ∨ $29≥4 ⇒ 调用方 bcs 出＝要求两槽 $009B:$0092 相距 <4（16 位定点，下同）
+  [Q4c] 在场掩码 $AD9B：$19≤1 且 $03CC[$19]≠$FF ⇒ $04 &= $94；$1A≤1 且 $03CC[$1A]≠$FF ⇒ $04 &= $62
+  [Q4d] RAWHEX（python 侧独立解码用，勿由 JS 结论代劳）：
+      object_state_predicate @ph$0b394 = a41bb93c00103bb9f5033036b943001031297fc927f02bc928f027c92af023c96a9004c96d901bb94a0029c0c9c0f012b9c700297fc97ff009b9bf00c91ef00218603860
+      abs_delta_vs_four @ph$0b35a = a419a61ab9920038fd92008529b99b00fd9b00852a1015a9ff452a852aa9ff45291869018529a52a6900852aa52ad008a529c904b00218603860
+      slot_presence_mask_apply @ph$0ad9b = a901c519900fa619bdcc03c9fff006a50429948504a901c51a900fa61abdcc03c9fff006a5042962850460
+
+## [Q5] $19/$1A/$1B/$1C 写者普查（全 PRG，按写指令**寻址模式**算落点；候选上界）
+  $19  链上直写＝2  链外直写＝161  链上变址候选＝0  间址候选（全域计数）＝340
+      ★链上 ph$0ad22  sta $19       [object_scan_driver]  字节[85 19]
+      ★链上 ph$0ad8a  inc $19       [object_scan_driver]  字节[e6 19]
+      · 链外直写占用者 top＝(无主/数据)(30) engage_state_net_b716(5) cam_pair_cond_clamp_dd0b(5) four_way_in_range_test(5) bar_value_emit_scaled(4)
+        例 ph$01617  dec $19  [(无主/数据)]
+        例 ph$01b69  dec $19  [(无主/数据)]
+        例 ph$02191  dec $19  [(无主/数据)]
+        例 ph$0224d  dec $19  [(无主/数据)]
+        …其余 157 站略
+  $1a  链上直写＝2  链外直写＝88  链上变址候选＝0  间址候选（全域计数）＝340
+      ★链上 ph$0ad29  stx $1a       [object_scan_driver]  字节[86 1a]
+      ★链上 ph$0ad82  inc $1a       [object_scan_driver]  字节[e6 1a]
+      · 链外直写占用者 top＝(无主/数据)(20) hud_attract_service_a55c(5) hud_attract_stream_player_adc0(5) cam_scroll_emit_c3f4(5) slot_stream_spawn_92f7(4)
+        例 ph$09059  sta $1a  [pairrespawn_9004]
+        例 ph$09e4b  sta $1a  [fixed_point_mul_dispatch]
+        例 ph$09e65  stx $1a  [fixed_point_mul_dispatch]
+        例 ph$09e7e  lsr $1a  [fixed_point_mul_dispatch]
+        …其余 84 站略
+  $1b  链上直写＝15  链外直写＝132  链上变址候选＝0  间址候选（全域计数）＝340
+      ★链上 ph$0ad26  stx $1b       [object_scan_driver]  字节[86 1b]
+      ★链上 ph$0ad36  sta $1b       [object_scan_driver]  字节[85 1b]
+      ★链上 ph$0ad56  sta $1b       [object_scan_driver]  字节[85 1b]
+      ★链上 ph$0b21c  sta $1b       [obj_state_gate_b210]  字节[85 1b]
+      ★链上 ph$0b232  sta $1b       [obj_state_gate_b210]  字节[85 1b]
+      ★链上 ph$0b240  sta $1b       [obj_state_gate_b210]  字节[85 1b]
+      ★链上 ph$0b256  sta $1b       [obj_state_gate_b210]  字节[85 1b]
+      ★链上 ph$0b27e  sta $1b       [proximity_hit_detect]  字节[85 1b]
+      ★链上 ph$0b294  sta $1b       [proximity_hit_detect]  字节[85 1b]
+      ★链上 ph$0b2a2  sta $1b       [proximity_hit_detect]  字节[85 1b]
+      ★链上 ph$0b2b8  sta $1b       [proximity_hit_detect]  字节[85 1b]
+      ★链上 ph$0b2e0  sta $1b       [proximity_hit_detect]  字节[85 1b]
+      ★链上 ph$0b2f6  sta $1b       [proximity_hit_detect]  字节[85 1b]
+      ★链上 ph$0b304  sta $1b       [proximity_hit_detect]  字节[85 1b]
+      ★链上 ph$0b31a  sta $1b       [proximity_hit_detect]  字节[85 1b]
+      · 链外直写占用者 top＝(无主/数据)(83) hud_attract_service_a55c(5) fixed_point_mul_dispatch(4) viewport_window_test_bf5b(4) scene_mode3_service_b37f(4)
+        例 ph$00e53  dec $1b  [(无主/数据)]
+        例 ph$00e58  dec $1b  [(无主/数据)]
+        例 ph$00e60  dec $1b  [(无主/数据)]
+        例 ph$01610  dec $1b  [(无主/数据)]
+        …其余 128 站略
+  $1c  链上直写＝2  链外直写＝128  链上变址候选＝0  间址候选（全域计数）＝340
+      ★链上 ph$0ad32  sta $1c       [object_scan_driver]  字节[85 1c]
+      ★链上 ph$0ad64  sta $1c       [object_scan_driver]  字节[85 1c]
+      · 链外直写占用者 top＝(无主/数据)(90) hud_attract_service_a55c(4) scene_mode3_service_b37f(4) state4f_timer_9385(2) object_script_engine(2)
+        例 ph$093e6  sta $1c  [state4f_timer_9385]
+        例 ph$093f2  sta $1c  [state4f_timer_9385]
+        例 ph$0a33a  sta $1c  [slot_param_call_a338]
+        例 ph$0a3a5  stx $1c  [(无主/数据)]
+        …其余 124 站略
+  口径：链上直写站才是动态层要钩的站；链外直写是否**真的**在本链执行过，由复算层
+        的『逐钩点预测值失配＝0』间接否证（有第三方写手必然造成预测失配）。
+
+## [Q6] 谁进入 object_scan_driver（ph$0ad20，逻辑 $AD20）
+  全 PRG 字面 jsr/jmp 目标＝$AD20 或 $AD00 的站＝1 处（按站点自身窗字节读回，窗类不同即否证）
+    ph$08003  jmp $AD00  站点自身窗逻辑址＝$8003  归属例程＝[bank2_tramp_sched_8003]  字节[4c 00 ad]  目标窗字节[a9 00 85 19]（＝lda #$00/sta $19 的骨架，供逐窗否证比对）
+  唯一确认通道＝timer_clear_if_flag34_8（ph$0ad00–ph$0ad1f）的**顺序落穿**：
+    其 $34 bit3(#$08) 非零在 ph$0ad09 RTS（本批 [Q1r] 给出上一例程末条分支不指向本 span）；
+    故每次驱动执行前必然先跑一遍 $03C8,x(x<4) 递减与 $03E7,x 清零——动态层用钩点计数验证这一层。
+
+## [Q7] idiom 头注差异登记（只登记，不改文件）
+  ✗a object_scan_driver 头注写『$0034 bit7 清零时跳过 $1A==1』：字节是 bit $0034 / **bvs** ⇒ 旁路位是 **bit6（V）**，
+     且 bvs 的落点 ph$0ad48 在**类别判之后**，即 V=1 同时旁路 Q2-4（$1A==1）与 Q2-5（同类不交互）两道；头注只提前者。
+  ✗b 头注把闸门顺序写成『谓词→距离差阈→指针门→$B14B→在场掩码→门 $B210』，未记**外环还有两道**（ph$0ad2b 谓词、
+     ph$0ad38 指针门），也未记 ph$0ad20 的 $19←0 复位与 ph$0ad92 唯一 rts（⇒ $19 出场恒为 4）。
+  ✗c abs_delta_vs_four 头注写『C=差≥4』正确，但未记**阈值 4 作用在 $009B:$0092 这 16 位上**（＝两槽纵深行几乎相同
+     才继续），读者容易误当成像素距离 4。
+
+═ 静态层断言 PASS=31 FAIL=0

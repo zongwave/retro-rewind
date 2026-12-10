@@ -1,0 +1,5 @@
+# P5b37 jsonl 不入库，只记 sha256（动态层原始事件流；复算层与本文全部由此重跑）
+# 采集工具＝tools/pairloop.js（v2，18 钩点）；命令与帧数见 tools/../evidence/p5b37_pair_enumeration.md §2
+053e11f9656484521998d632ddc4187c9817bf61a529aff7d48720da783f6987    14713491  pl_advl4.jsonl
+bd37d396000f093c736f5bcf05578ca42610fc75dda1b5d2a4552c7bf90810f2    19241838  pl_p12.jsonl
+30dfeaa15423c5bba27e1a850c8f215ea60dfd25d0a59c96d9e096910ec3c9b4    23961069  pl_2p.jsonl
