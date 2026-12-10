@@ -4155,3 +4155,68 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
   Rust 零改动、三份 golden 与 v3 契约与 idiom 全未动；**sabotage 未触碰、未 stage**（对方 P13 已自成 `3694a86`）。
 - **交接状态**：本批提交后**未 push**；下一批按 P5b29 三选一起新批次，零规则落地纪律不变
   （候选派发模型仍不命名 R-MOVE-2、`Game::tick()` 不连接、五层继续分开）。
+
+## 2026-12-10 P5b29：折半的**到达条件**＝谁把路由送进折半 idx × 什么状态才折半 × 倒计时类怎么离开（取证，零规则落地）
+
+- **提交 `3f5a580`**（HEAD←`7026f62`＝另一 agent 的 sabotage P13），**未 push**；工作区干净，sabotage 未触碰未 stage。
+- **本批只裁 P5b28 三选一里的 ①**（折半的到达条件）。三层判据：静态 `tools/decayreach_static.js`（[W1]–[W5]）、
+  动态 `tools/decayreach.js` 采集＋`tools/decayreach2.js` 分析（[E0]–[E7]）、因果＝字段注入干预（假手术先立口径）。
+- **三问的答案**：
+  1. **折半无条件**——静态 CFG 删站判据：删掉 `ph$081ce`／`ph$09959` 后例程入口到不了任何出口 ⇒ 每条路径必过。
+     所以「什么状态才折半」在站内问不出来，等价于「路由怎么进这两个 idx」＋「怎么留在那儿」。
+  2. **到达＝站外写手**：两带 **115 段全部 fresh、全部可归因**（play1 75/75 由 7 站、advL3 40/40 由 10 站，播种 0）。
+     折半 idx 的到达值只有一个字面量 `0x00`（111/115 段）；主写手 `flip_toggle_b21a@ph$1322d`（**别名基址 $45**）×28／×11、
+     `stream_strip_high_9fb1@ph$09fb3` ×21／×8。倒计时 idx 只有一条通道被走到＝`script_state_switch_8318@ph$1037e`
+     写 `0x65`（4 段），其三条入边是状态链 **`0x6a→0x6b→0x65`**（脚本三级推进落进倒计时，不是一击设定）。
+  3. **持续＝站内 park**：`ph$081d7 ora #$80/sta $43,X` 幂等（bit7 置位、低 7 位不变 ⇒ `& $7f` 定标后仍落回 idx0）
+     ⇒ 721 次折半只对应 **75 次到达**（advL3 364→40），最长段 107／125 次，**没人逐 tick 重写路由**。
+- **尾巴形状**（新结论）：一次到达至多 **2 次**非零折半，之后整段 `0→0` 空转（661/721、330/364）。
+  折半既不是逐帧衰减器也不止是熄灭器——**减半次数由装载值一次定死**。
+- **倒计时 `$55,x`**：init 腿自装 `0x20` → fall through `dec`；217 条 dec 里 **213 是同站后续圈**，4 段参数全来自本站 init；
+  到 0 仅 2 次 ⇒ 进改写腿 2 次、**表值 0 被 `beq` 跳过 ⇒ sta 0 次 ⇒ 槽自留 96–101**。
+  **腿稀少的原因＝回绕**（到 0 后无人重装载，`dec` 把 `$55` 折回 255，下次到 0 还要约 255 圈）。
+  表 `$9963` 定界 `ph$09963–ph$0996f`（13 字节），非零 2 项（`$bf=0x14`→idx111、`0x16`→idx102，尾都 none），
+  不含折半/倒计时 idx ⇒ 改写腿只能带出 96–101。
+- **一条作废的负面证据**：首版「没有任何常量站直接写 0x60–0x65」＝单值解析漏多分支汇聚入边的产物，已被动态否证。
+  补 `[W2c]` 候选常量集（正向 reaching-definition，`csMerge` **只放宽不收紧**）：30 站点单值≠候选集、19 条判据改变、
+  倒计时侧新增可达 4 条。`$43,x` 形态普查 133（已证对齐 117／未对齐 16），对照 `CPS.formCensus` 只有 21 条（少 `zp,X`）。
+- **对拍**：v3 golden 帧末 19411 槽次失配 0、K 多重集 1620/1620 双向缺失 0、`T=1822==2×A`；
+  与 P5b28 量具四份交叉对拍双向缺失全 0（`[S]` 2361/3203、`[K]` 1620/1955、帧末 19411/14000）；
+  两带各跑四遍 sha 逐字节相同（play1 `e7448a32…` 15752 行／advL3 `d462809a…` 18865 行——**上一版 HANDOFF 里 advL3 的尾号记错，以本行与 `log_advl3.txt` 为准**）。
+- **L3 八条**（三次假手术逐位 0 差异、分叉 0/2773 与 0/2000）：
+  `iv-mov0` 该圈路由 idx2→idx0 ⇒ **凭空多一条折半**并接 `K(d=1)`＋臂，首分叉只 `q43[2]/q316[2]`，S/H/F 不变而 `D 721→1045`＝park 级联；
+  `iv-mov13`（kind=none）该圈折半与内核双双消失；`iv-decay_gone` 改道 ⇒ **折半消失**且 `q316[3]:1→2`；
+  `iv-55to1` **改写腿入口从 f18942 提前到 f18882**，297 个分叉帧全含且只含 slot5 ＝「唯一触发条件＝`$55,x` 减到 0」的因果；
+  `iv-mov65` `H ph$81ca→ph$9933` ⇒ **折半总数 364 不变、站点此消彼长 147→140／217→224（dec 同步 217→224），K/A/P/S/H/F 全不变**
+  ＝两条折半站在内核边界等价；14 个分叉帧全 slot2。全带计数来自把干预 jsonl 重过一遍分析层（附录 `l3stats_*`），不靠肉眼读 diff。
+- **量具勘误七条**（正文 §2，三条会造假结论）：① **[E2] 到达判据颠倒**（`jsr $a026` 在路由后折半前写 `$43` ⇒
+  四段倒计时被记成 a026 让它到达；改成路由现场写手快照）；② **[E4] 装载→dec 配对不成立**（`$55` 是多例程共用计时数组，
+  改按同一 dec 站的连续段）；③ **静态单值解析漏汇聚入边**＋建图五坑（`&0xffff` 把 `ph$1037e` 折成 `0x318`、
+  reaching-def 是**正向**流、直线扫必须 kill、**kill 记未知而非无候选**、**gen 必须清未知位**）；
+  ④ `[Y]sta` 快照要在 `orig` 之前（否则 `pre==post`，真迁移被读成没迁移）；⑤ 打印少括号→整行 NaN；
+  ⑥ `--slot N` 落点 `$43+N` 与「基址 `$45` 别名索引站」是两回事；⑦ `S.slot`（扫描 Y 槽）≠`S.X`（当时 X 寄存器）⇒ 语义归属用 `slotI`。
+- **负面证据**：sta 腿两带 0 样本（造它要同时改 `$bf,x`＋`$43,x`，超单变量口径）；play1 带内倒计时 0 样本；
+  带内 `$bf,x` 只有 `0x00/0x02/0x06/0x0a/0x17`（观测面＝路由现场快照，非逐写）；`$9A71` 表通道 0 次动态观测；
+  133 条形态命中里 16 条未落已证 spans；候选常量集是上界近似（4 条新增可达只有 1 条被走到）；advL3 无 v3 golden。
+- **新工具**：`tools/decayreach_static.js`、`tools/decayreach.js`、`tools/decayreach2.js`；
+  证据 `workshop/evidence/p5b29_decay_arrival.md`＋附录 19 份（`p5b29_{static,play1,advl3}.txt`、
+  `p5b29_l3_*`（8）、`p5b29_l3stats_*`（5）、`p5b29_forkslots.js`、`p5b29_collect_logs.txt`、`p5b29_checksums.txt`）；jsonl 不入库只记 sha。
+- **命令速查**：
+  ```
+  cd $WS   # WS=implementations/js/games/doubledragon_js/workshop
+  node tools/decayreach_static.js > /tmp/p5b29/static.txt
+  node tools/decayreach.js  --tape tape_play1 --frames  6000 --win  3227-6000  --json /tmp/p5b29/d_play1_p1.jsonl
+  node tools/decayreach2.js /tmp/p5b29/d_play1_p1.jsonl --golden tapes/trace_play1_v3.jsonl --xcheck /tmp/p5b28/c_play1.jsonl
+  # 干预：--fld 0x43|0x55 --at F --slot S --and|--or|--mov V；后台一律 setsid nohup bash -c '…' & disown，并校验 jsonl 落盘＋sha
+  node tools/decayreach2.js --diff|--forks base.jsonl iv.jsonl
+  ```
+  play1 约 2 min、advL3 约 4 min；清理用 `pkill -f "[d]ecayreach"`（同一命令行不要再出现该字面串）。
+- **P5b30 三选一**：① **改写腿两去向**（idx111 `state75_relay_9b2f`／idx102 `state66_relay_9970`，尾都 none）的状态语义
+  ＋找一条 `$bf,x∈{0x14,0x16}` 的观测带（**推荐**：本批唯一「静态有／动态零」的一层）；
+  ② 装载站的**值来源链**（`ph$08204` 表内容与 Y 的来源、`ph$0826e` 的 Y、`9fc5` 共享尾五个装载站按 idx 展开）；
+  ③ 非运动 handler 的写站门槛＋ P5b28 那 132/169 例「路过」的状态归属。
+- 门链：`cargo fmt -p double-dragon-ii -- --check` 过、`clippy -p double-dragon-ii --all-targets`（touch 全部 .rs 后重跑）
+  **0 警告**、`cargo test -p double-dragon-ii` = **13 通过 1 ignored**（5+2+6，与 P5b7–P5b28 基线逐项相同）；
+  Rust 零改动、三份 golden 与 v3 契约与 idiom 全未动；**sabotage 未触碰、未 stage**。
+- **交接状态**：本批提交后**未 push**；下一批按 P5b30 三选一起新批次，零规则落地纪律不变
+  （候选派发模型仍不命名 R-MOVE-2、`Game::tick()` 不连接、五层继续分开）。
