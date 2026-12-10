@@ -160,6 +160,11 @@ node tools/emit_semantic_rust.js
 
 生成物已入库，日常构建不需要 Node，也不需要 ROM。
 
+生成一致性门禁：`tools/check_generated.sh` 会把生成器输出写到临时目录，与入库的
+`generated.rs`/`data.rs` 逐字节比较，不一致即非零退出。CI 在 `cargo fmt` 之前
+执行这一步，并把 `workshop/gen/**` 与 `disasm6502.js` 纳入 `rust.yml` 的路径
+过滤，避免 JS 编译产物更新后 Rust 生成物悄悄过期。
+
 ## 正确性验证
 
 Rust 核不靠“看起来像”验收。ROM 后端用 `sabotage/tests/golden.rs`，零 ROM 后端用

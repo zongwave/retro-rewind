@@ -22,7 +22,9 @@ const { MN, MD, LEN } = require(path.join(__dirname, "../../js/games/sabotage_js
 
 const ROOT = path.join(__dirname, "..");
 const JS_GEN = path.join(ROOT, "../js/games/sabotage_js/workshop/gen");
-const OUT = path.join(ROOT, "crates/games/sabotage-semantic/src");
+const OUT = process.env.SABOTAGE_RUST_OUT_DIR
+  ? path.resolve(process.env.SABOTAGE_RUST_OUT_DIR)
+  : path.join(ROOT, "crates/games/sabotage-semantic/src");
 
 const H = (n) => "0x" + (n & 0xffff).toString(16).toUpperCase().padStart(n > 0xff ? 4 : 2, "0");
 const HX = (n, w) => "$" + (n & 0xffff).toString(16).toUpperCase().padStart(w, "0");
