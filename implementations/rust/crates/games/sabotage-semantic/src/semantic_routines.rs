@@ -47,6 +47,7 @@ pub fn dispatch<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
         0x4bc3 => delay_168(c, bus),
         0x69d6 => update_bombs(c, bus),
         0x628a => update_fliers(c, bus),
+        0x58f8 => check_sabotage(c, bus),
         0x40dd => late_entry(c, bus),
         0x5dea => fire_shell(c, bus),
         0x5eac => update_shells(c, bus),
@@ -453,6 +454,29 @@ fn rol_abs<B: Bus>(c: &mut Cpu, bus: &mut B, addr: u16) {
     bus.write(ea, v0);
     let v = c.rol(v0);
     bus.write(ea, v);
+}
+
+/// `ASL abs`: dummy write of the old value, then the shifted result.
+#[inline]
+fn asl_abs<B: Bus>(c: &mut Cpu, bus: &mut B, addr: u16) {
+    let _ = fetch_const(c, bus, 0x0E);
+    let elo = fetch_const(c, bus, (addr & 0xff) as u8);
+    let ehi = fetch_const(c, bus, (addr >> 8) as u8);
+    let ea = ((ehi as u16) << 8) | elo as u16;
+    let v0 = bus.read(ea);
+    bus.write(ea, v0);
+    let v = c.asl(v0);
+    bus.write(ea, v);
+    edge(c);
+}
+
+/// `ADC abs`.
+#[inline]
+fn adc_abs<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
+    let _ = fetch_const(c, bus, 0x6D);
+    let v = abs_read(c, bus, base);
+    c.adc(v);
+    edge(c);
 }
 
 /// Emulate the six bus cycles of a `JSR abs` whose callee is inlined below.
@@ -3244,6 +3268,397 @@ fn update_fliers<B: Bus>(c: &mut Cpu, bus: &mut B) {
         do_rts(c, bus, 0x60, 0xA0);
         return;
     }
+}
+
+/// `$58F8-$5A6B`: detect a breached ground column and walk the saboteur
+/// toward the gun. Mirrors the JS idiom implementation instruction by
+/// instruction; the two `draw_walking_para` calls fall back to the generated
+/// stream through `run_to()`.
+fn check_sabotage<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    lda_abs(c, bus, 0x42E8);
+    let gun_dead = c.z;
+    let _ = branch_rel(c, bus, 0xF0, 0x01, gun_dead, 0x60);
+    if !gun_dead {
+        do_rts(c, bus, 0x60, 0xAD);
+        return;
+    }
+
+    lda_abs(c, bus, 0x5B27);
+    let walking = !c.z;
+    let _ = branch_rel(c, bus, 0xD0, 0x6F, walking, 0xA9);
+    if walking {
+        sabo_anim(c, bus);
+        return;
+    }
+
+    lda_imm(c, bus, 0x00);
+    sta_abs(c, bus, 0x5B28);
+
+    lda_abs(c, bus, 0x43F5);
+    cmp_imm(c, bus, 0x04);
+    let left = c.c;
+    let _ = branch_rel(c, bus, 0xB0, 0x34, left, 0xAD);
+    if left {
+        sabo_left(c, bus);
+        return;
+    }
+
+    lda_abs(c, bus, 0x43FA);
+    cmp_imm(c, bus, 0x04);
+    let right = c.c;
+    let _ = branch_rel(c, bus, 0xB0, 0x31, right, 0xAD);
+    if right {
+        sabo_right(c, bus);
+        return;
+    }
+
+    lda_abs(c, bus, 0x43F4);
+    cmp_imm(c, bus, 0x03);
+    let left = c.c;
+    let _ = branch_rel(c, bus, 0xB0, 0x26, left, 0xAD);
+    if left {
+        sabo_left(c, bus);
+        return;
+    }
+
+    lda_abs(c, bus, 0x43FB);
+    cmp_imm(c, bus, 0x03);
+    let right = c.c;
+    let _ = branch_rel(c, bus, 0xB0, 0x23, right, 0xA2);
+    if right {
+        sabo_right(c, bus);
+        return;
+    }
+
+    ldx_imm(c, bus, 0x0F);
+    lda_imm(c, bus, 0x00);
+    loop {
+        clc(c, bus, 0x7D);
+        adc_abs_x(c, bus, 0x43FA);
+        dex(c, bus, 0xD0);
+        if branch_rel(c, bus, 0xD0, 0xF9, !c.z, 0xC9) {
+            continue;
+        }
+        break;
+    }
+    cmp_imm(c, bus, 0x04);
+    let right = c.c;
+    let _ = branch_rel(c, bus, 0xB0, 0x14, right, 0xA2);
+    if right {
+        sabo_right(c, bus);
+        return;
+    }
+
+    ldx_imm(c, bus, 0x0F);
+    lda_imm(c, bus, 0x00);
+    loop {
+        clc(c, bus, 0x7D);
+        adc_abs_x(c, bus, 0x43E5);
+        dex(c, bus, 0xD0);
+        if branch_rel(c, bus, 0xD0, 0xF9, !c.z, 0xC9) {
+            continue;
+        }
+        break;
+    }
+    cmp_imm(c, bus, 0x04);
+    let left = c.c;
+    let _ = branch_rel(c, bus, 0xB0, 0x01, left, 0x60);
+    if left {
+        sabo_left(c, bus);
+        return;
+    }
+    do_rts(c, bus, 0x60, 0xA9);
+}
+
+fn sabo_left<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    lda_imm(c, bus, 0x01);
+    let _ = branch_rel(c, bus, 0x10, 0x02, !c.n, 0xA9);
+    sabo_comm(c, bus);
+}
+
+fn sabo_right<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    lda_imm(c, bus, 0x02);
+    sabo_comm(c, bus);
+}
+
+fn sabo_comm<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    sta_abs(c, bus, 0x5B28);
+    ldx_imm(c, bus, 0x00);
+    loop {
+        lda_abs_x(c, bus, 0x436D);
+        ora_abs_x(c, bus, 0x436E);
+        ora_abs(c, bus, 0x42D5);
+        ora_abs(c, bus, 0x6429);
+        let busy = !c.z;
+        let _ = branch_rel(c, bus, 0xD0, 0xE6, busy, 0x8A);
+        if busy {
+            do_rts(c, bus, 0x60, 0xA9);
+            return;
+        }
+        txa(c, bus, 0x18);
+        clc(c, bus, 0x69);
+        adc_imm(c, bus, 0x05);
+        tax(c, bus, 0xE0);
+        cpx_imm(c, bus, 0x28);
+        if branch_rel(c, bus, 0x90, 0xE9, !c.c, 0xA9) {
+            continue;
+        }
+        break;
+    }
+
+    lda_imm(c, bus, 0x01);
+    sta_abs(c, bus, 0x5B27);
+    lda_imm(c, bus, 0x00);
+    sta_abs(c, bus, 0x5B26);
+    sta_abs(c, bus, 0x5B2D);
+    sabo_anim(c, bus);
+}
+
+fn sabo_anim<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    lda_abs(c, bus, 0x5B2D);
+    ora_abs(c, bus, 0x5B26);
+    let moving = !c.z;
+    let _ = branch_rel(c, bus, 0xD0, 0x7F, moving, 0xAD);
+    if moving {
+        update_anim(c, bus);
+        return;
+    }
+
+    lda_abs(c, bus, 0x5B28);
+    cmp_imm(c, bus, 0x01);
+    let right_side = !c.z;
+    let _ = branch_rel(c, bus, 0xD0, 0x1E, right_side, 0xA2);
+    if right_side {
+        on_right_599f(c, bus);
+        return;
+    }
+
+    ldx_imm(c, bus, 0x11);
+    loop {
+        dex(c, bus, 0xBD);
+        lda_abs_x(c, bus, 0x43E5);
+        if branch_rel(c, bus, 0xF0, 0xFA, c.z, 0x38) {
+            continue;
+        }
+        sec(c, bus, 0xFD);
+        sbc_abs_x(c, bus, 0x43E6);
+        if branch_rel(c, bus, 0x90, 0xF4, !c.c, 0xE0) {
+            continue;
+        }
+        cpx_imm(c, bus, 0x10);
+        let need_move = !c.z;
+        let _ = branch_rel(c, bus, 0xD0, 0x06, need_move, 0xA9);
+        if need_move {
+            inc_abs_x(c, bus, 0x43E6);
+            jmp_abs(c, bus, 0x59B4);
+            prep_anim(c, bus);
+            return;
+        }
+        explode_gun_exit(c, bus);
+        return;
+    }
+}
+
+fn on_right_599f<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    ldx_imm(c, bus, 0x14);
+    loop {
+        inx(c, bus, 0xBD);
+        lda_abs_x(c, bus, 0x43E5);
+        if branch_rel(c, bus, 0xF0, 0xFA, c.z, 0x38) {
+            continue;
+        }
+        sec(c, bus, 0xFD);
+        sbc_abs_x(c, bus, 0x43E4);
+        if branch_rel(c, bus, 0x90, 0xF4, !c.c, 0xE0) {
+            continue;
+        }
+        cpx_imm(c, bus, 0x15);
+        let _ = branch_rel(c, bus, 0xF0, 0xE2, c.z, 0xFE);
+        if c.z {
+            explode_gun_exit(c, bus);
+            return;
+        }
+        inc_abs_x(c, bus, 0x43E4);
+        prep_anim(c, bus);
+        return;
+    }
+}
+
+fn explode_gun_exit<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    lda_imm(c, bus, 0xFF);
+    sta_abs(c, bus, 0x42E8);
+    do_rts(c, bus, 0x60, 0xFE);
+}
+
+fn prep_anim<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    ldy_imm(c, bus, 0x00);
+    sty_abs(c, bus, 0x5B2A);
+    ldy_imm(c, bus, 0x07);
+    sty_abs(c, bus, 0x5B26);
+    stx_abs(c, bus, 0x5B29);
+    dec_abs_x(c, bus, 0x43E5);
+    sta_abs(c, bus, 0x5B2C);
+    let _ = branch_rel(c, bus, 0xF0, 0x09, c.z, 0xC9);
+    if !c.z {
+        cmp_imm(c, bus, 0x01);
+        let _ = branch_rel(c, bus, 0xD0, 0x05, !c.z, 0xA0);
+        if !c.z {
+            got_height(c, bus);
+            return;
+        }
+        ldy_imm(c, bus, 0x03);
+        sty_abs(c, bus, 0x5B2C);
+    }
+    got_height(c, bus);
+}
+
+fn got_height<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    sec(c, bus, 0xE9);
+    sbc_imm(c, bus, 0x02);
+    let _ = branch_rel(c, bus, 0x30, 0x15, c.n, 0x8D);
+    if !c.n {
+        sta_abs(c, bus, 0x5B2D);
+        asl_abs(c, bus, 0x5B2D);
+        asl_abs(c, bus, 0x5B2D);
+        clc(c, bus, 0x6D);
+        adc_abs(c, bus, 0x5B2D);
+        sta_abs(c, bus, 0x5B2D);
+        lda_imm(c, bus, 0x02);
+        sta_abs(c, bus, 0x5B2C);
+    }
+    simple_move(c, bus);
+}
+
+fn simple_move<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    lda_abs_x(c, bus, 0x43E5);
+    tax(c, bus, 0xBD);
+    lda_abs_x(c, bus, 0x4D4A);
+    clc(c, bus, 0x69);
+    adc_imm(c, bus, 0x04);
+    sta_abs(c, bus, 0x5B2B);
+    update_anim(c, bus);
+}
+
+fn update_anim<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    jsr_push(c, bus, 0x6B, 0x5A);
+    run_to(c, bus, 0x59FC);
+    if c.pc != 0x59FC {
+        return;
+    }
+
+    ldy_abs(c, bus, 0x5B26);
+    let _ = branch_rel(c, bus, 0xF0, 0x58, c.z, 0xCE);
+    if c.z {
+        move_down(c, bus);
+        return;
+    }
+
+    dec_abs(c, bus, 0x5B26);
+    lda_abs(c, bus, 0x5B2C);
+    cmp_imm(c, bus, 0x01);
+    let _ = branch_rel(c, bus, 0x90, 0x12, !c.c, 0xF0);
+    if !c.c {
+        set0(c, bus);
+        return;
+    }
+    let _ = branch_rel(c, bus, 0xF0, 0x16, c.z, 0xC9);
+    if c.z {
+        set1(c, bus);
+        return;
+    }
+    cmp_imm(c, bus, 0x03);
+    let _ = branch_rel(c, bus, 0xD0, 0x06, !c.z, 0xB9);
+    if !c.z {
+        set2(c, bus);
+        return;
+    }
+    set3(c, bus);
+}
+
+fn set3<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    lda_abs_y(c, bus, 0x5B3B);
+    jmp_abs(c, bus, 0x5A26);
+    got_set(c, bus);
+}
+
+fn set2<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    lda_abs_y(c, bus, 0x5B42);
+    jmp_abs(c, bus, 0x5A26);
+    got_set(c, bus);
+}
+
+fn set0<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    lda_abs_y(c, bus, 0x5B2D);
+    jmp_abs(c, bus, 0x5A26);
+    got_set(c, bus);
+}
+
+fn set1<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    lda_abs_y(c, bus, 0x5B34);
+    got_set(c, bus);
+}
+
+fn got_set<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    clc(c, bus, 0x6D);
+    adc_abs(c, bus, 0x5B2B);
+    sta_abs(c, bus, 0x5B2B);
+    lda_abs(c, bus, 0x5B28);
+    cmp_imm(c, bus, 0x01);
+    let _ = branch_rel(c, bus, 0xD0, 0x15, !c.z, 0xEE);
+    if !c.z {
+        on_right_5a49(c, bus);
+        return;
+    }
+
+    inc_abs(c, bus, 0x5B2A);
+    lda_abs(c, bus, 0x5B2A);
+    cmp_imm(c, bus, 0x07);
+    let _ = branch_rel(c, bus, 0xD0, 0x29, !c.z, 0xEE);
+    if !c.z {
+        do_draw(c, bus);
+        return;
+    }
+    inc_abs(c, bus, 0x5B29);
+    lda_imm(c, bus, 0x00);
+    sta_abs(c, bus, 0x5B2A);
+    jmp_abs(c, bus, 0x5A67);
+    do_draw(c, bus);
+}
+
+fn on_right_5a49<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    dec_abs(c, bus, 0x5B2A);
+    let _ = branch_rel(c, bus, 0x10, 0x19, !c.n, 0xCE);
+    if !c.n {
+        do_draw(c, bus);
+        return;
+    }
+    dec_abs(c, bus, 0x5B29);
+    lda_imm(c, bus, 0x06);
+    sta_abs(c, bus, 0x5B2A);
+    jmp_abs(c, bus, 0x5A67);
+    do_draw(c, bus);
+}
+
+fn move_down<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    inc_abs(c, bus, 0x5B2B);
+    dec_abs(c, bus, 0x5B2D);
+    let _ = branch_rel(c, bus, 0xF0, 0x06, c.z, 0xEE);
+    if c.z {
+        do_draw(c, bus);
+        return;
+    }
+    inc_abs(c, bus, 0x5B2B);
+    dec_abs(c, bus, 0x5B2D);
+    do_draw(c, bus);
+}
+
+fn do_draw<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    jsr_push(c, bus, 0x6B, 0x5A);
+    run_to(c, bus, 0x5A6A);
+    if c.pc != 0x5A6A {
+        return;
+    }
+    do_rts(c, bus, 0x60, 0xAD);
 }
 
 #[inline]
