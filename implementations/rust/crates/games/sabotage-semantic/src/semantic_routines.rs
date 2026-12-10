@@ -57,6 +57,7 @@ pub fn dispatch<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
         0x4ce6 => check_fall_hit(c, bus),
         0x510e => add_shrapnel(c, bus),
         0x52ee => update_shrapnel(c, bus),
+        0x5420 => draw_shrap_frag(c, bus),
         0x40dd => late_entry(c, bus),
         0x5dea => fire_shell(c, bus),
         0x5eac => update_shells(c, bus),
@@ -506,6 +507,17 @@ fn jsr_push<B: Bus>(c: &mut Cpu, bus: &mut B, lo: u8, hi: u8) {
 fn zp_read<B: Bus>(c: &mut Cpu, bus: &mut B, addr: u8) -> u8 {
     let ea = fetch_const(c, bus, addr);
     bus.read(ea as u16)
+}
+
+/// `LDA zp,X`: fetch the zero-page base, dummy-read it, then read base+X
+/// (the index wraps within the zero page).
+#[inline]
+fn zp_x_read<B: Bus>(c: &mut Cpu, bus: &mut B, addr: u8) -> u8 {
+    let _ = fetch_const(c, bus, 0xB5);
+    let eb = fetch_const(c, bus, addr);
+    let _ = bus.read(eb as u16);
+    let ea = eb.wrapping_add(c.x) as u16;
+    bus.read(ea)
 }
 
 #[inline]
@@ -4494,6 +4506,62 @@ fn update_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
         jmp_abs(c, bus, 0x531D);
     }
     do_rts(c, bus, 0x60, 0xA5);
+}
+
+/// `$5420-$545F`: XOR a 2x5 shrapnel fragment into HIRES. The caller passes
+/// the screen row in X and the fragment's Y offset in Y; the routine picks the
+/// even/odd color masks from `$5646/$5647` and walks ten bitmap bytes, advancing
+/// the row pointer once per iteration.
+fn draw_shrap_frag<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    stx_zp(c, bus, 0x84);
+    tya(c, bus, 0x29);
+    let _ = fetch_const(c, bus, 0x29);
+    let v = fetch_const(c, bus, 0x01);
+    c.a &= v;
+    c.nz(c.a);
+    edge(c);
+    clc(c, bus, 0x65);
+    adc_zp(c, bus, 0x8F);
+    tax(c, bus, 0xBD);
+    lda_abs_x(c, bus, 0x5646);
+    sta_zp(c, bus, 0x8D);
+    lda_abs_x(c, bus, 0x5647);
+    sta_zp(c, bus, 0x8E);
+    ldx_imm(c, bus, 0x00);
+    loop {
+        stx_zp(c, bus, 0x82);
+        ldx_zp(c, bus, 0x84);
+        lda_abs_x(c, bus, 0x4D5E);
+        sta_zp(c, bus, 0x81);
+        lda_abs_x(c, bus, 0x4E1E);
+        sta_zp(c, bus, 0x80);
+        inc_zp(c, bus, 0x84);
+        ldx_zp(c, bus, 0x82);
+        let v = zp_x_read(c, bus, 0x76);
+        c.a = v;
+        c.nz(v);
+        edge(c);
+        and_zp(c, bus, 0x8D);
+        eor_ind_y(c, bus, 0x80);
+        sta_ind_y(c, bus, 0x80);
+        iny(c, bus, 0xE8);
+        inx(c, bus, 0xB5);
+        let v = zp_x_read(c, bus, 0x76);
+        c.a = v;
+        c.nz(v);
+        edge(c);
+        and_zp(c, bus, 0x8E);
+        eor_ind_y(c, bus, 0x80);
+        sta_ind_y(c, bus, 0x80);
+        dey(c, bus, 0xE8);
+        inx(c, bus, 0xE0);
+        cpx_imm(c, bus, 0x0A);
+        if branch_rel(c, bus, 0x90, 0xD6, !c.c, 0x60) {
+            continue;
+        }
+        break;
+    }
+    do_rts(c, bus, 0x60, 0x86);
 }
 
 /// `$454D-$4571`: RNG gate and free-slot scan for a paratrooper drop.

@@ -490,6 +490,14 @@ fn shrap_slot0(case: Case, status: u8, xlo: u8, xhi: u8, y: u8, xvel: u8, yvel: 
         .patch(0x42E8, 0x00)
 }
 
+fn shrap_frag(case: Case, screen_row: u8, y: u8, color_set: u8) -> Case {
+    let mut case = case.with_x(screen_row).with_y(y).patch(0x8F, color_set);
+    for i in 0..10u16 {
+        case = case.patch(0x76 + i, 0xA5u8.wrapping_add((i as u8).wrapping_mul(0x11)));
+    }
+    case
+}
+
 fn routines() -> Vec<Routine> {
     vec![
         Routine {
@@ -1919,6 +1927,22 @@ fn routines() -> Vec<Routine> {
                 shrap_slot0(Case::new("status-low"), 0x02, 0x10, 0x01, 0x40, 0x00, 0x08),
                 // y at/above the ground line takes the bcc Next path.
                 shrap_slot0(Case::new("y-above"), 0x03, 0x10, 0x01, 0x96, 0x00, 0x08),
+                Case::random("random0"),
+                Case::random("random1"),
+            ],
+        },
+        Routine {
+            name: "draw_shrap_frag",
+            entry: 0x5420,
+            cases: vec![
+                // Even fragment offset selects the first color mask.
+                shrap_frag(Case::new("even-row"), 0x00, 0x00, 0x00),
+                // Odd fragment offset selects the second color mask.
+                shrap_frag(Case::new("odd-row"), 0x00, 0x01, 0x00),
+                // Non-zero color set shifts the mask index.
+                shrap_frag(Case::new("color-set"), 0x05, 0x02, 0x04),
+                // A high screen row walks further into the address tables.
+                shrap_frag(Case::new("row-high"), 0x3F, 0x03, 0x02),
                 Case::random("random0"),
                 Case::random("random1"),
             ],
