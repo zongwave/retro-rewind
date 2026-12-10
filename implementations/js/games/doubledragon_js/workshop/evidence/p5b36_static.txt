@@ -1,0 +1,225 @@
+# P5b36 距离比较操作数的最后写者 静态层（起点 HEAD 见 evidence/p5b36_operand_provenance.md §0）
+
+## [V1] pair_table_ptr_gate＋record8（ph$0b3d8–ph$0b4d0）逐指令与写覆盖面
+  写站 ph$0b3e4  sta $4          base=$4   （直写，与 X 无关）   [pair_table_ptr_gate]
+  写站 ph$0b3f0  sta $29         base=$29   （直写，与 X 无关）   [pair_table_ptr_gate]
+  写站 ph$0b3f5  sta $2a         base=$2a   （直写，与 X 无关）   [pair_table_ptr_gate]
+  写站 ph$0b3fe  sta $2b         base=$2b   （直写，与 X 无关）   [pair_table_ptr_gate]
+  写站 ph$0b403  sta $2c         base=$2c   （直写，与 X 无关）   [pair_table_ptr_gate]
+  写站 ph$0b417  sta $1d,X       base=$1d +X   ⟶ X=0:$1d / X=6:$23   [record8_load_recenter]
+  写站 ph$0b41b  sta $1f,X       base=$1f +X   ⟶ X=0:$1f / X=6:$25   [record8_load_recenter]
+  写站 ph$0b420  sta $20,X       base=$20 +X   ⟶ X=0:$20 / X=6:$26   [record8_load_recenter]
+  写站 ph$0b425  sta $22,X       base=$22 +X   ⟶ X=0:$22 / X=6:$28   [record8_load_recenter]
+  写站 ph$0b432  sta $4          base=$4   （直写，与 X 无关）   [record8_load_recenter]
+  写站 ph$0b43a  sta $8,X        base=$8 +X   ⟶ X=0:$8 / X=6:$e   [record8_load_recenter]
+  写站 ph$0b43f  sta $a,X        base=$a +X   ⟶ X=0:$a / X=6:$10   [record8_load_recenter]
+  写站 ph$0b444  sta $b,X        base=$b +X   ⟶ X=0:$b / X=6:$11   [record8_load_recenter]
+  写站 ph$0b449  sta $d,X        base=$d +X   ⟶ X=0:$d / X=6:$13   [record8_load_recenter]
+  写站 ph$0b455  sta $4          base=$4   （直写，与 X 无关）   [record8_load_recenter]
+  写站 ph$0b460  sta $20,X       base=$20 +X   ⟶ X=0:$20 / X=6:$26   [record8_load_recenter]
+  写站 ph$0b46d  sta $21,X       base=$21 +X   ⟶ X=0:$21 / X=6:$27   [record8_load_recenter]
+  写站 ph$0b476  sta $b,X        base=$b +X   ⟶ X=0:$b / X=6:$11   [record8_load_recenter]
+  写站 ph$0b483  sta $c,X        base=$c +X   ⟶ X=0:$c / X=6:$12   [record8_load_recenter]
+  写站 ph$0b494  sta $1d,X       base=$1d +X   ⟶ X=0:$1d / X=6:$23   [record8_load_recenter]
+  写站 ph$0b4a0  sta $8,X        base=$8 +X   ⟶ X=0:$8 / X=6:$e   [record8_load_recenter]
+  写站 ph$0b4a9  sta $1d,X       base=$1d +X   ⟶ X=0:$1d / X=6:$23   [record8_load_recenter]
+  写站 ph$0b4b6  sta $1e,X       base=$1e +X   ⟶ X=0:$1e / X=6:$24   [record8_load_recenter]
+  写站 ph$0b4bf  sta $8,X        base=$8 +X   ⟶ X=0:$8 / X=6:$e   [record8_load_recenter]
+  写站 ph$0b4cc  sta $9,X        base=$9 +X   ⟶ X=0:$9 / X=6:$f   [record8_load_recenter]
+
+  [✓] X=$1C=0（外环，行指针 $1B=$19）展开写格＝$8 $9 $a $b $c $d $1d $1e $1f $20 $21 $22
+  [✓] X=$1C=6（内环，行指针 $1B=$1A）展开写格＝$e $f $10 $11 $12 $13 $23 $24 $25 $26 $27 $28
+  ⇒ 两半段装载＋重定心＋镜像＋关卡基合计覆盖 **24 格无空隙**：$08–$0D $0E–$13 $1D–$22 $23–$28。
+     （P5b36 前置笔记曾按「只数半段装载的 8 条 sta」推得空隙 $09/$0C/$0F/$12/$1E/$21/$24/$27，
+      实为**重定心尾段**的 sta $21,X/sta $0C,X/sta $1E,X/sta $09,X 在高字节页补的 −$100 修正写。见 [V5]。）
+  ✓ [V1a] 半段1 四条装载 sta $1d,x/$1f,x/$20,x/$22,x  ph$0b417 期望[95 1d b1 2b 95 1f c8 b1 2b 95 20 c8 b1 2b 95 22] 实读[95 1d b1 2b 95 1f c8 b1 2b 95 20 c8 b1 2b 95 22]
+  ✓ [V1b] 半段2 四条装载 sta $8,x/$a,x/$b,x/$d,x  ph$0b43a 期望[95 08 c8 b1 2b 95 0a c8 b1 2b 95 0b c8 b1 2b 95 0d] 实读[95 08 c8 b1 2b 95 0a c8 b1 2b 95 0b c8 b1 2b 95 0d]
+  ✓ [V1c] 重定心 sta $20,x…sta $21,x  ph$0b459 期望[b5 20 08 18 79 ad 00 95 20 b9 b6 00 69 00 28 10 03 18 69 ff 95 21] 实读[b5 20 08 18 79 ad 00 95 20 b9 b6 00 69 00 28 10 03 18 69 ff 95 21]
+  ✓ [V1d] 重定心 sta $b,x…sta $c,x  ph$0b46f 期望[b5 0b 08 18 79 ad 00 95 0b b9 b6 00 69 00 28 10 03 18 69 ff 95 0c] 实读[b5 0b 08 18 79 ad 00 95 0b b9 b6 00 69 00 28 10 03 18 69 ff 95 0c]
+  ✓ [V1e] 镜像取反两站 sta $1d,x / sta $8,x  ph$0b48a 期望[b5 1d 18 75 1f 49 ff 18 69 01 95 1d b5 08 18 75 0a 49 ff 18 69 01 95 08] 实读[b5 1d 18 75 1f 49 ff 18 69 01 95 1d b5 08 18 75 0a 49 ff 18 69 01 95 08]
+  ✓ [V1f] 关卡基 sta $1d,x…sta $1e,x / sta $8,x…sta $9,x  ph$0b4a2 期望[b5 1d 08 18 79 77 00 95 1d b9 80 00 69 00 28 10 03 18 69 ff 95 1e b5 08 08 18 79 77 00 95 08 b9 80 00 69 00 28 10 03 18 69 ff 95 09] 实读[b5 1d 08 18 79 77 00 95 1d b9 80 00 69 00 28 10 03 18 69 ff 95 1e b5 08 08 18 79 77 00 95 08 b9 80 00 69 00 28 10 03 18 69 ff 95 09]
+  ✓ [V1g] 空记录两条 $7F 短路 beq $b434 / beq $b457  ph$0b413 期望[c9 7f f0 1d] 实读[c9 7f f0 1d]
+  ✓ [V1h] 尾段落点 ph$0b434 与 ph$0b457  ph$0b434 期望[b1 2b c9 7f f0 1d] 实读[b1 2b c9 7f f0 1d]
+  ✓ [V1i] 记录指针为零 ⇒ jmp $b4d0（sec/rts）  ph$0b405 期望[05 2b d0 03 4c d0 b4] 实读[05 2b d0 03 4c d0 b4]
+  控制流要点（本批新增口径）：半段短路的 beq 落点 ph$0b434/ph$0b457 都在**重定心尾段之前**，
+  ⇒ 半段空记录只跳过那 4 条装载与那条 $04 在场位 ORA，**重定心/镜像/关卡基照常执行**，
+  ⇒ 空记录那一侧的 12 格会被「陈旧值＋本帧相机＋本帧关卡基」再算一遍（新鲜度问题的机制候选）。
+
+## [V2] 六条比较路（三段×两路）：A/B 两侧 16 位操作数与正负阈值（逐路字节断言）
+  [✓] s0c1 使能=$04 bit0  A=$0f:$0e  B=$09:$08  正阈值=$1c（死写 $0a）  负阈值=$10  判定@ph$0b23a   ⟨阈值恒取 $1C（＝扫描环写的常数 6）；ph$0b21c/ph$0b232 两条 sta $1b 是死写⟩
+      [✓] 该路正/负两条 sta $1b（ph$0b21c/ph$0b232）确实是死写，判定读 cmp $1c
+  [✓] s0c2 使能=$04 bit0  A=$12:$11  B=$0c:$0b  正阈值=$0d  负阈值=$13  判定@ph$0b25e
+  [✓] s1c1 使能=$04 bit1  A=$0f:$0e  B=$1e:$1d  正阈值=$1f  负阈值=$10  判定@ph$0b29c
+  [✓] s1c2 使能=$04 bit1  A=$12:$11  B=$21:$20  正阈值=$22  负阈值=$13  判定@ph$0b2c0
+  [✓] s2ca 使能=$04 bit2  A=$24:$23  B=$09:$08  正阈值=$0a  负阈值=$25  判定@ph$0b2fe
+  [✓] s2cb 使能=$04 bit2  A=$27:$26  B=$0c:$0b  正阈值=$0d  负阈值=$28  判定@ph$0b322
+  [✓] 六路的 A 侧全部落在 **X=6 侧 12 格**、B 侧全部落在 **X=0 侧 12 格**（无混侧）
+  [✓] 24 格全部被六路以「操作数」或「阈值」身份引用；未被引用＝无
+  · 同格既当操作数又当阈值（阈值的写入面与操作数同一）＝无
+  X=0 侧 12 格角色（X=6 侧整体 +6 同构）：
+    $08 ＝ 半段2 位置低（rec4，经镜像＋关卡基）
+    $09 ＝ 半段2 位置高（重定心尾段）
+    $0a ＝ 半段2 位移 rec5（阈值）
+    $0b ＝ 半段2 相机锚低（rec6＋$00AD）
+    $0c ＝ 半段2 相机锚高（重定心尾段）
+    $0d ＝ 半段2 位移 rec7（阈值）
+    $1d ＝ 半段1 位置低（rec0，经镜像＋关卡基）
+    $1e ＝ 半段1 位置高（重定心尾段）
+    $1f ＝ 半段1 位移 rec1（阈值）
+    $20 ＝ 半段1 相机锚低（rec2＋$00AD）
+    $21 ＝ 半段1 相机锚高（重定心尾段）
+    $22 ＝ 半段1 位移 rec3（阈值）
+  ⇒ 若最后写者确为 record8，则 8 字节记录＝**两条同构半段**（位置低/位移/相机锚低/阈值），
+    三段分别是 s0=两侧半段2 ↔ 半段2、s1=X6 半段2 ↔ X0 半段1、s2=X6 半段1 ↔ X0 半段2（交叉）。
+
+## [V3] 24 格写者普查（全 PRG；**按写指令寻址模式算落点**，含 base 不在窗内而变址落窗者）
+  口径：写手指令的**模式与基址**全部由 SS.dec() 解码得到（不再自建操作码表——
+     本批首版自建表把 $86/$a6/$84/$a4 当成 zp,X 模式，凭空造出 stx $1b 的『变址落 $1d』假站，
+     已废弃）。变址写是『可能落格』而非『必然落格』⇒ 未加运行期 X/Y 的普查是**候选上界**；
+     本链的 X＝$1C 只取 0/6（P5b35 [H4] 已证：扫描环 ph$0ad32 写 0、ph$0ad64 写 6），
+     故另给一列『按 X∈{0,6} 收敛后的链上变址站』，这一列才是与动态可比的。
+  全 PRG 存储/RMW 指令分类：直写落 24 格窗＝1031 站；零页/低页变址候选＝5357 站；间址（($29),Y 一类，静态不可枚举）＝1363 站。
+  ┌ 每格写者（链上＝P5b35 [H7] 驱动链例程；链外只给计数与占用者 top3）
+  │ $08  链上直写 0  链上变址 3（X∈{0,6} 收敛后 3）  链外直写 24  链外变址候选 987
+  │      ★链上变址 ph$0b43a  sta $8,X  需 X=0  [record8_load_recenter]  字节[95 08]
+  │      ★链上变址 ph$0b4a0  sta $8,X  需 X=0  [record8_load_recenter]  字节[95 08]
+  │      ★链上变址 ph$0b4bf  sta $8,X  需 X=0  [record8_load_recenter]  字节[95 08]
+  │      · 链外直写占用者＝(无主/数据)(22) scene_mode6_service_b5b9(1) attr_shadow_merge_c326(1)
+  │ $09  链上直写 0  链上变址 4（X∈{0,6} 收敛后 1）  链外直写 32  链外变址候选 1010
+  │      ★链上变址 ph$0b4cc  sta $9,X  需 X=0  [record8_load_recenter]  字节[95 09]
+  │      · 链外直写占用者＝(无主/数据)(23) sprite_stream_service_d6d0(2) slot_stream_spawn_92f7(1)
+  │ $0a  链上直写 0  链上变址 5（X∈{0,6} 收敛后 1）  链外直写 32  链外变址候选 1021
+  │      ★链上变址 ph$0b43f  sta $a,X  需 X=0  [record8_load_recenter]  字节[95 0a]
+  │      · 链外直写占用者＝(无主/数据)(25) attr_shadow_merge_c326(2) scene_mode8a_service_b1be(1)
+  │ $0b  链上直写 0  链上变址 7（X∈{0,6} 收敛后 2）  链外直写 21  链外变址候选 1023
+  │      ★链上变址 ph$0b444  sta $b,X  需 X=0  [record8_load_recenter]  字节[95 0b]
+  │      ★链上变址 ph$0b476  sta $b,X  需 X=0  [record8_load_recenter]  字节[95 0b]
+  │      · 链外直写占用者＝(无主/数据)(9) collect_sort_entities(3) attr_shadow_merge_c326(2)
+  │ $0c  链上直写 0  链上变址 8（X∈{0,6} 收敛后 1）  链外直写 160  链外变址候选 1048
+  │      ★链上变址 ph$0b483  sta $c,X  需 X=0  [record8_load_recenter]  字节[95 0c]
+  │      · 链外直写占用者＝(无主/数据)(149) cmd_emit_records_a(3) collect_sort_entities(2)
+  │ $0d  链上直写 0  链上变址 9（X∈{0,6} 收敛后 1）  链外直写 30  链外变址候选 1053
+  │      ★链上变址 ph$0b449  sta $d,X  需 X=0  [record8_load_recenter]  字节[95 0d]
+  │      · 链外直写占用者＝(无主/数据)(22) attr_shadow_merge_c326(3) collect_sort_entities(2)
+  │ $0e  链上直写 2  链上变址 9（X∈{0,6} 收敛后 3）  链外直写 74  链外变址候选 1080
+  │      ★链上直写 ph$0adee  sta $e  [dual_slot_emit_stage]  字节[85 0e]
+  │      ★链上直写 ph$0ae0b  sta $e  [dual_slot_emit_stage]  字节[85 0e]
+  │      ★链上变址 ph$0b43a  sta $8,X  需 X=6  [record8_load_recenter]  字节[95 08]
+  │      ★链上变址 ph$0b4a0  sta $8,X  需 X=6  [record8_load_recenter]  字节[95 08]
+  │      ★链上变址 ph$0b4bf  sta $8,X  需 X=6  [record8_load_recenter]  字节[95 08]
+  │      · 链外直写占用者＝(无主/数据)(69) collect_sort_entities(2) mode3_sched_bf00(1)
+  │ $0f  链上直写 2  链上变址 9（X∈{0,6} 收敛后 1）  链外直写 79  链外变址候选 1125
+  │      ★链上直写 ph$0adf2  sta $f  [dual_slot_emit_stage]  字节[85 0f]
+  │      ★链上直写 ph$0ae0f  sta $f  [dual_slot_emit_stage]  字节[85 0f]
+  │      ★链上变址 ph$0b4cc  sta $9,X  需 X=6  [record8_load_recenter]  字节[95 09]
+  │      · 链外直写占用者＝(无主/数据)(77) mode3_sched_bf00(1) spawn_record_clip_d2a7(1)
+  │ $10  链上直写 2  链上变址 9（X∈{0,6} 收敛后 1）  链外直写 46  链外变址候选 1140
+  │      ★链上直写 ph$0adf6  sta $10  [dual_slot_emit_stage]  字节[85 10]
+  │      ★链上直写 ph$0ae13  sta $10  [dual_slot_emit_stage]  字节[85 10]
+  │      ★链上变址 ph$0b43f  sta $a,X  需 X=6  [record8_load_recenter]  字节[95 0a]
+  │      · 链外直写占用者＝(无主/数据)(20) scene_mode8a_service_b1be(3) scene_mode3_service_b37f(3)
+  │ $11  链上直写 2  链上变址 9（X∈{0,6} 收敛后 2）  链外直写 9  链外变址候选 1145
+  │      ★链上直写 ph$0adfa  sta $11  [dual_slot_emit_stage]  字节[85 11]
+  │      ★链上直写 ph$0ae17  sta $11  [dual_slot_emit_stage]  字节[85 11]
+  │      ★链上变址 ph$0b444  sta $b,X  需 X=6  [record8_load_recenter]  字节[95 0b]
+  │      ★链上变址 ph$0b476  sta $b,X  需 X=6  [record8_load_recenter]  字节[95 0b]
+  │      · 链外直写占用者＝(无主/数据)(7) mode3_sched_bf00(1) spawn_origin_prep_d1ff(1)
+  │ $12  链上直写 2  链上变址 9（X∈{0,6} 收敛后 1）  链外直写 22  链外变址候选 1168
+  │      ★链上直写 ph$0adfe  sta $12  [dual_slot_emit_stage]  字节[85 12]
+  │      ★链上直写 ph$0ae1b  sta $12  [dual_slot_emit_stage]  字节[85 12]
+  │      ★链上变址 ph$0b483  sta $c,X  需 X=6  [record8_load_recenter]  字节[95 0c]
+  │      · 链外直写占用者＝(无主/数据)(20) mode3_sched_bf00(1) spawn_origin_prep_d1ff(1)
+  │ $13  链上直写 0  链上变址 9（X∈{0,6} 收敛后 1）  链外直写 16  链外变址候选 1184
+  │      ★链上变址 ph$0b449  sta $d,X  需 X=6  [record8_load_recenter]  字节[95 0d]
+  │      · 链外直写占用者＝(无主/数据)(11) calibrated_wait_fe7b(2) mode3_sched_bf00(1)
+  │ $1d  链上直写 0  链上变址 12（X∈{0,6} 收敛后 3）  链外直写 30  链外变址候选 1472
+  │      ★链上变址 ph$0b417  sta $1d,X  需 X=0  [record8_load_recenter]  字节[95 1d]
+  │      ★链上变址 ph$0b494  sta $1d,X  需 X=0  [record8_load_recenter]  字节[95 1d]
+  │      ★链上变址 ph$0b4a9  sta $1d,X  需 X=0  [record8_load_recenter]  字节[95 1d]
+  │      · 链外直写占用者＝(无主/数据)(14) spawn_record_clip_d2a7(4) counter_sub_floor_9fc9(1)
+  │ $1e  链上直写 0  链上变址 13（X∈{0,6} 收敛后 1）  链外直写 30  链外变址候选 1508
+  │      ★链上变址 ph$0b4b6  sta $1e,X  需 X=0  [record8_load_recenter]  字节[95 1e]
+  │      · 链外直写占用者＝(无主/数据)(15) spawn_record_clip_d2a7(4) object_script_engine(1)
+  │ $1f  链上直写 0  链上变址 14（X∈{0,6} 收敛后 1）  链外直写 30  链外变址候选 1534
+  │      ★链上变址 ph$0b41b  sta $1f,X  需 X=0  [record8_load_recenter]  字节[95 1f]
+  │      · 链外直写占用者＝(无主/数据)(11) object_delta_from_record(7) hud_attract_service_a55c(3)
+  │ $20  链上直写 0  链上变址 16（X∈{0,6} 收敛后 2）  链外直写 140  链外变址候选 1573
+  │      ★链上变址 ph$0b420  sta $20,X  需 X=0  [record8_load_recenter]  字节[95 20]
+  │      ★链上变址 ph$0b460  sta $20,X  需 X=0  [record8_load_recenter]  字节[95 20]
+  │      · 链外直写占用者＝(无主/数据)(24) slot_script_tick_80c7(6) ppu_stream_update(6)
+  │ $21  链上直写 0  链上变址 17（X∈{0,6} 收敛后 1）  链外直写 26  链外变址候选 1578
+  │      ★链上变址 ph$0b46d  sta $21,X  需 X=0  [record8_load_recenter]  字节[95 21]
+  │      · 链外直写占用者＝(无主/数据)(14) spawn_record_clip_d2a7(5) motion_arm_copy_d466(1)
+  │ $22  链上直写 0  链上变址 18（X∈{0,6} 收敛后 1）  链外直写 37  链外变址候选 1587
+  │      ★链上变址 ph$0b425  sta $22,X  需 X=0  [record8_load_recenter]  字节[95 22]
+  │      · 链外直写占用者＝(无主/数据)(24) spawn_record_clip_d2a7(5) obj_dist_arbitrate_8a2d(1)
+  │ $23  链上直写 1  链上变址 18（X∈{0,6} 收敛后 3）  链外直写 20  链外变址候选 1592
+  │      ★链上直写 ph$0adca  sta $23  [dual_slot_emit_stage]  字节[85 23]
+  │      ★链上变址 ph$0b417  sta $1d,X  需 X=6  [record8_load_recenter]  字节[95 1d]
+  │      ★链上变址 ph$0b494  sta $1d,X  需 X=6  [record8_load_recenter]  字节[95 1d]
+  │      ★链上变址 ph$0b4a9  sta $1d,X  需 X=6  [record8_load_recenter]  字节[95 1d]
+  │      · 链外直写占用者＝(无主/数据)(8) spawn_record_clip_d2a7(2) motion_arm_sub_d538(2)
+  │ $24  链上直写 1  链上变址 18（X∈{0,6} 收敛后 1）  链外直写 36  链外变址候选 1606
+  │      ★链上直写 ph$0adcf  sta $24  [dual_slot_emit_stage]  字节[85 24]
+  │      ★链上变址 ph$0b4b6  sta $1e,X  需 X=6  [record8_load_recenter]  字节[95 1e]
+  │      · 链外直写占用者＝(无主/数据)(17) scroll_record_tail_c213(4) tile_row_geometry_c394(3)
+  │ $25  链上直写 1  链上变址 18（X∈{0,6} 收敛后 1）  链外直写 12  链外变址候选 1615
+  │      ★链上直写 ph$0add4  sta $25  [dual_slot_emit_stage]  字节[85 25]
+  │      ★链上变址 ph$0b41b  sta $1f,X  需 X=6  [record8_load_recenter]  字节[95 1f]
+  │      · 链外直写占用者＝(无主/数据)(5) spawn_record_clip_d2a7(4) cam_scroll_emit_c3f4(1)
+  │ $26  链上直写 1  链上变址 18（X∈{0,6} 收敛后 2）  链外直写 59  链外变址候选 1630
+  │      ★链上直写 ph$0adda  sta $26  [dual_slot_emit_stage]  字节[85 26]
+  │      ★链上变址 ph$0b420  sta $20,X  需 X=6  [record8_load_recenter]  字节[95 20]
+  │      ★链上变址 ph$0b460  sta $20,X  需 X=6  [record8_load_recenter]  字节[95 20]
+  │      · 链外直写占用者＝(无主/数据)(54) spawn_record_clip_d2a7(4) dist_sq_pair_d679(1)
+  │ $27  链上直写 1  链上变址 18（X∈{0,6} 收敛后 1）  链外直写 36  链外变址候选 1648
+  │      ★链上直写 ph$0addf  sta $27  [dual_slot_emit_stage]  字节[85 27]
+  │      ★链上变址 ph$0b46d  sta $21,X  需 X=6  [record8_load_recenter]  字节[95 21]
+  │      · 链外直写占用者＝(无主/数据)(28) cam_scroll_emit_c3f4(3) tile_row_geometry_c394(2)
+  │ $28  链上直写 1  链上变址 18（X∈{0,6} 收敛后 1）  链外直写 14  链外变址候选 1658
+  │      ★链上直写 ph$0ade4  sta $28  [dual_slot_emit_stage]  字节[85 28]
+  │      ★链上变址 ph$0b425  sta $22,X  需 X=6  [record8_load_recenter]  字节[95 22]
+  │      · 链外直写占用者＝(无主/数据)(7) tile_row_geometry_c394(2) cam_scroll_emit_c3f4(2)
+  └ 另：链上变址但需 X∉{0,6} 的（＝上界噪声，本链不可能由 record8 落格）站数总计＝252 格次；未归入上表的链上直写窗内站＝16 站。
+
+## [V4] 记录来源链与 8 字节→12 格映射（复算口径；原始字节交 python 独立解码）
+  页表 ph$0b4d2 前 8 项（下标＝$00BF[$1B]×2）＝[$00BF=46556 → ph$0b5dc] [$00BF=46556 → ph$0b5dc] [$00BF=46350 → ph$0b50e] [$00BF=46426 → ph$0b55a] [$00BF=46502 → ph$0b5a6] [$00BF=46556 → ph$0b5dc] [$00BF=46878 → ph$0b71e] [$00BF=46822 → ph$0b6e6]
+  ✓ [V4a] 指针门：lda $00bf,x / asl / tay / lda $b4d2,y→$29 / lda $b4d3,y→$2a  ph$0b3e6 期望[a6 1b bd bf 00 0a a8 b9 d2 b4 85 29 b9 d3 b4 85 2a] 实读[a6 1b bd bf 00 0a a8 b9 d2 b4 85 29 b9 d3 b4 85 2a]
+  ✓ [V4b] 记录指针：lda $00c7,x / asl / tay / lda ($29),y→$2b / iny / lda ($29),y→$2c / ora $2b / beq→jmp $b4d0  ph$0b3f7 期望[bd c7 00 0a a8 b1 29 85 2b c8 b1 29 85 2c 05 2b d0 03 4c d0 b4] 实读[bd c7 00 0a a8 b1 29 85 2b c8 b1 29 85 2c 05 2b d0 03 4c d0 b4]
+  ✓ [V4c] 掩码站 lda #$3f/#$cf（按 $1C==0）and $04/sta $04  ph$0b3da 期望[a9 3f e0 00 f0 02 a9 cf 25 04 85 04] 实读[a9 3f e0 00 f0 02 a9 cf 25 04 85 04]
+  ✓ [V4d] 在场位 ORA 常量（X==0→$40 否则 $10；X==0→$80 否则 $20）  ph$0b428 期望[a9 40 e0 00 f0 02 a9 10 05 04 85 04] 实读[a9 40 e0 00 f0 02 a9 10 05 04 85 04]
+  映射公式（本批静态口径，动态层逐调用复算比对）：
+    rec0..rec7 ＝ ($2B:$2C)[0..7]，行指针 $2B:$2C ＝ *($B4D2[$00BF[$1B]×2] + 2×$00C7[$1B])
+    camLo16 = $00B6[$1B]:$00AD[$1B]（有符号）   base16 = $0080[$1B]:$0077[$1B]   mir = bit7($00C7[$1B])
+    half=0: d0=rec0,d1=rec1,d2=rec2,d3=rec3    half=1: d0=rec4,d1=rec5,d2=rec6,d3=rec7（rec0/rec4==#$7F ⇒ 该半段不装载）
+    X 侧格基 B0=8+X（half=1）、B1=0x1d+X（half=0）：
+      posLo_pre = (mir ? -(d0+d1)&$ff : d0) ；pos16 = posLo_pre + base16 ⇒ B0/B1 ← lo，B0+1/B1+1 ← hi−(bit7(posLo_pre)?$100:0)
+      cam16 = d2 + camLo16 ⇒ B0+3/B1+3 ← lo，B0+4/B1+4 ← hi−(bit7(d2)?$100:0)
+      B0+2 = d1（位移）   B0+5… 阈值＝d3（未改写，仍是记录字节）
+  原始字节 ph$0b3d8–ph$0b4d0（供 evidence/p5b36_recompute.py 自带解码器独立复算）：
+  RAWHEX a61ca93fe000f002a9cf25048504a61bbdbf000aa8b9d2b48529b9d3b4852abdc7000aa8b129852bc8b129852c052bd0034cd0b4a61ca000b12bc8c97ff01d951db12b951fc8b12b9520c8b12b9522c8a940e000f002a91005048504b12bc97ff01d9508c8b12b950ac8b12b950bc8b12b950da980e000f002a92005048504a41bb520081879ad009520b9b60069002810031869ff9521b50b081879ad00950bb9b60069002810031869ff950cb9c7001018b51d18751f49ff186901951db50818750a49ff1869019508b51d0818797700951db9800069002810031869ff951eb50808187977009508b9800069002810031869ff95091860
+
+## [V5] 对 P5b34 [G6] 的勘正登记（只登记；改不改文档由后续批次单独裁）
+  ✗a [G6] 每行的「变址 N 站」只统计 **base==目标格** 的变址写；record8 的 18 条 sta *,X 基址是
+     $08/$0A/$0B/$0D 与 $1D/$1F/$20/$22，X=6 时整体右移 6 ⇒ 落点 $0E–$13/$23–$28。
+     于是 [G6] 中「$23:$24 变址 0 站／$26:$27 变址 0 站／$0E:$0F 变址 0 站／$11:$12 变址 0 站」
+     与「$08:$09 变址 3 站、$1D:$1E 变址 3 站」都是**普查口径造成的下界**，不是「链上没有变址写者」。
+  ✗b 由 ✗a 直接推论：[G6] 末尾「整条扫描链上 $23..$28 只有装载臂一个写者 ⇒ 段2 闸门读到的是
+     上一次装载臂的缓存」这一观察**不成立**——record8（链上，且跑在闸门 ph$0ad73 之前）在 X=6
+     时写满 $23–$28。真实的新鲜度要看每次调用两半段是否被 #$7F 短路，由动态层逐调用裁决。
+  ✗c [G6] 未提阈值格（$0A/$0D/$10/$13/$1F/$22/$25/$28）与操作数格同属 record8 写覆盖面，
+     即「阈值是记录自带字节」若成立，其写者与操作数写者是**同一条 sta 序列**，不是两套来源。
+
+## [V6] idiom 头注差异登记（**只登记、不改文件**）
+  ✗a record8_load_recenter 头注写「X=槽」；字节给出 X＝$1C 且扫描环只写 0/6（ph$0ad32/0ad64），
+     实为**侧别偏移**（0＝外环行 $1B=$19 侧，6＝内环行 $1B=$1A 侧），不是槽号；按「槽」读会把
+     sta $1d,x 的落点读成 $1D＋槽号。
+  ✗b 同头注把「$7F＝该半段空记录短路」与 ③④⑤ 并列叙述，未记**短路落点在重定心之前**
+     （beq→ph$0b434／ph$0b457），故空记录那一侧仍被叠加相机/关卡基；文档读法会让人以为空记录
+     那一侧整段不动。
+  ✗c 同头注 ④ 的镜像条件写「$00C7,y<0」，而 ①② 的记录行下标也取 $00C7,x（asl 后 ×2 作记录号），
+     即同一个字节既当**记录号**又当**镜像标志**（bit7）；文档未点明这一双重身份。
+  · 附带（不定性）：dual_slot_emit_stage 也写 $0E–$13/$23–$28 中的 12 格，但它在闸门**之后**
+     （ph$0ad78 在 ph$0ad73 之后），与 record8 是**同迭代先后**关系；两者的胜负只能由动态层给。
+
+PASS=24 FAIL=0

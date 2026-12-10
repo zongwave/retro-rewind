@@ -1,0 +1,7 @@
+# P5b36 run4 正典 jsonl（带 carryPre）sha256 ｜ 生成：awrite.js ＠ HEAD 06fc9da ｜ 2026-12-10
+0a687734196514583ae6b545377e82f0c4e2dbe120e2c9c34896dbfb332866a9  /tmp/p5b36/aw_advl4.jsonl
+62ce8d4b0e88105b6c7ae386be8e361fc1fb7bf1ea11f2f8e756299ea7f0f42e  /tmp/p5b36/aw_p12.jsonl
+42fdcfdb9540c0debac1a9db8633baef57c1794c786dfc50d50b6bd86303eb93  /tmp/p5b36/aw_2p.jsonl
+
+# 留档（不入库，勿覆盖）：v1/ 最初量具、v2/ pend+fe 仍用 bus.read、v3/ run3 三盘（缺 carryPre）
+# 行数：advl4 61000 / p12 83946 / 2p 97820；口径 tape_advL4 11200 / tape_play_l12 13200 / tape_2p 11000，--win 0-N
