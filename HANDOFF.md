@@ -4284,3 +4284,79 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - **交接状态**：本批提交后**未 push**；下一批按 P5b31 三选一起新批次，零规则落地纪律不变
   （候选派发模型仍不命名 R-MOVE-2、`Game::tick()` 不连接、调度／槽扫描门／运动派发候选／选择子与参数生命周期／
   运动数值(R-MOVE-1) 五层继续分开）。
+
+## 2026-12-10 P5b31：`idx111` 通道的**值来源链**（写进 `$43` 的 `0x6F` 从哪来）（取证，零规则落地）
+
+- **本批提交＝`8b7b740`**（未 push）；接手时 HEAD＝`189b047`（P5b30 交接落笔），其间另一 agent 在 sabotage 侧
+  继续改 `semantic_routines.rs`／`routine_equiv_tests.rs`（工作区里始终是脏的，**本批全程未触碰、未 stage**；
+  提交前 `git diff --cached --name-only | grep -ci sabotage` = 0）。
+- **只答一问**，一句话结论：
+
+> **`0x6F` 不是任何代码里的常量写入**，而是流程序记录 `ph$0bdaa`（log `$BDAA`）的**第二个字节**，
+> 由记录指针表 `log $BA32`→phys `ph$0ba32` 的 **idx 110（`0x6E`）** 指到它；该下标＝`($0E&$7F)`，
+> 而 `$0E` 是**记录属主槽在装载站入口那一刻的 `$43` 快照**（`ph$0adc6` 两臂 `ph$0adee`/`ph$0ae0b` 写入，属主槽号进 `$12`）
+> ⇒ **表下标不是运动参数也不是状态号，就是被 park 住的那个选择子本身**。
+> 完整链：`$bf=0x16` →`pairrespawn_9004@ph$0905f` 装 `l7=110` →`a026@ph$0a02a ora #$80` 变 `0xEE`
+> →`ph$0ae21` 读表 →`$29:$2A=$bdaa` → 派发器读 `opcode=0x0F` → 门 `lda $43,X/bpl`（bit7）→
+> `ph$0b0f8 sta $43,X`（起始 `ph$0b0f8`／事件 `ph$0b0fa`）→ 下一圈扫描环用**动画表 `ph$80CA`** 取 idx111。
+
+- **静态**（`tools/streamptr_static.js`，[S1]–[S8]＋新增 [S5e]，645 行）：三处签名（派发器 `ph$0ae66`、装载站 `ph$0ae21`、
+  op0F 例程 `ph$0b0ee`）**全 32 bank 各唯一**；向量表 18 项 ⇒ 派发域 `[0x00,0x11]`，写 `$43,X` 的 op 只有 0x03/04/05/06/0F；
+  表窗按下标定义域定界＝**128 项**，121 项可派发、`idx121–127` 7 项不可；游走集 **258 节点／子流边 58／adv 断链 6**，
+  集内 op0F 节点 10 个而操作数 `=0x6F` **唯一＝`ph$0bdaa`**；补集 [S6]：全 256KB `0f 6f` 只有 4 处，可读窗内只有同一条
+  ⇒ 游走集（下界）＋补集两条合读才是**静态唯一候选**。
+- **★ 本批自己否证的一条静态结论**（已在工具内改正并新增 [S5e]）：`0xEE→0x6F` **不是同一张表的自解锁对**，是**两张表**——
+  记录指针表 `ph$0ba32`（装载站索）vs 动画 handler 表 `ph$80CA`（扫描环索 `×2`）；顺带两条事实：记录表 `idx0x6A–0x6D`
+  **四项同名**（都指 `$BDA0`）⇒ 下标到记录不是一对一；park 期该槽动画表项 `idx0x6E`＝`state74_snd_9b12` 运动尾 **tail9**
+  ⇒ **「park 住的槽」≠「不产生运动」**（advL4 自然证人前两圈正是 `l7=110 bit7=1` 且各有一条 `K d=5 θ=192`）。
+- **动态**（`tools/streamptr.js`，链拆四段各自可反证；两带各双跑逐字节相同：advL4 `8fdf381a…`、p12 `bd3eee00…`）：
+  臂写 `$0E` 的**快照口径** 51/51 成立而**快照≠当下 `$43[owner]` 有 4 次**；表读 52 次**预测≠实际 0**
+  （口径必须照抄 `memory.js read()`：那片在 `erase` 范围内，CPU 经 `codeConst` 读 `AA BD`）；
+  `[D]` 411 次 **opcode≠ROM 0**、`[L]→kth=1` 配对 51/51；op0F 三段 advL4 1/1/1、p12 2/2/2，现场自矛盾 0、门跳过 0；
+  `$0E` 下标值域 `{110}`／`{45,49,51,56,102,110}`，**`idx≥121` 两带 0 次**。
+- **`$29:$2A` 极热**（900 帧 110,728 次／173 站；3,900 帧 511,557 次／211 站，家族内仅 10／922）⇒ 默认 `--ptr fam`＋聚合，
+  并用**三条同口径判据**证明聚合不是少看（all 的 PTR 事件数==fam 自有合计 110,728/131,803；剥 PTR+seq 后事件流
+  3,455/5,003 条逐条相同含 `ic`；聚合表集合相同）。家族内入流恰好四类站（装载站、公共尾、子流字跳板、表跳板）。
+- **L3 六条**（两次假手术先把口径立住：剥 IV 行后 3,465 vs 3,465 **无差异**、多重集 0/0、分叉 0/900，两份 jsonl 同 sha）：
+  ① `--mov 0xb6` 改指针 ⇒ **写入值 `0x6F→0x10`**（记录第 2 字节@`ph$0bdb7`），首分叉只 `q43[4]:111→16`；
+  ② `--fld $0e --mov 0x6f` 换表项 ⇒ `kth=1` opcode `0x0F→0x02`、**`[O]/[OG]/[W]` 全 0**、`l7=111` 归零；
+  ③③′ `--wkeep ph$0b0f8` 两带拦 1／3 次 ⇒ `l7=111` 路由 1→0 与 2→0（advL4 的 `idx108` 入口 10→0）
+  ⇒ **两带内全部 idx111 到达 100% 由这条 `sta` 造成**；冻结后同一记录在 f11426/f12172 **再次**进入 op0F（bit7 从未被清）。
+  **口径警告**：冻结拦的是**总线写**，`sta` 仍执行 ⇒ `[W]` 计数不降，判据看 `[IV] chan=wfilter` 与 `[P]` 的 `v/l7v/b7v`。
+- **更正 P5b30 两处**：p12 第二证人「其后无 K」不成立（f11259 有 `K d=1 θ=192 l7=108`）；
+  写回→下次路由 Δ帧 以本批为准（1/0、1/0、0/0），早先的 2/1 出自**量具修补前**那份采集（其 `[L]` 预测字段作废）。
+- **勘误十一条**（①②③⑥⑦ 会造假结论，正文 §8）：`rdAny` 照抄 `read()`；`hook()` 同址嵌套＋一条误留 `hook()` 打坏派发；
+  `[O]` 不入流使门跳过变负；臂写是入口快照；`--ptr all` 195 MB ⇒ fam＋聚合必须配同口径判据；
+  **`--wkeep` 不吃 `ph$` 前缀（`parseInt("ph$0b0f8",10)=NaN`）⇒ 过滤器静默永不命中，幸 `!!警告` 兜住**
+  （修 `NUM` 时**不能**把无前缀裸数字改判 16 进制，`--at 10992` 是帧号；修后无干预基线 sha 逐字节相同）；
+  `--stats` 崩在 `json.dumps(集合)` ⇒ 该行之后全部统计静默丢失；adv 回找逐字节回退会**伪造常量 adv**；
+  `[S1]` 用 `idxReg` 标同址异变量；**采集自伤两条**（后台命令漏 `cd` 全带空跑；`pkill` 的匹配串写在同一行命令行里
+  把自己与刚启动的三份采集一起杀——字面串纪律适用于**同一行的其它命令**）。
+- **未闭合**（正文 §9）：`idx121–127` 带内 0 次；`$0E` 家族外 4 条写站（`ph$0bf45`/`ph$1c374`/`ph$1d3ed`/`ph$1e810`）
+  触发条件未取证；op0F **其余 9 个节点**（`0x76/0x49/0x7e/0x67/0x75/0x6c`）同形状但未裁 ⇒「park→恢复」目前只在这条通道有三层证据；
+  `ph$0bdaa` 无主/数据、被哪些选择子共享未归属；173/211 个复用装载者只到聚合层；`state_transition_a370` 的
+  `sta $29`（`ph$0a376`）／`sta $2a` 角色未裁；上游一跳 `lda $908f,Y`（`Y=0x16`）实读 `ph$090a5`，**落在已证 span 末 `ph$090a0` 之外**
+  ⇒ `tableBound` 的 `min(span 末,下一入口)` 在表跨 span 末时会**切短**；`$A370(#$34)` 装哪条流程序与 park 期重复换态幂等＝R-MOVE-3 地界。
+  idiom 差异**只登记不改文件**：`entities.js` 家族头注「`$11`=己方、`$12`=对方」与字节口径（`$12`＝属主槽）不一致。
+- **量具速查**（都是只增观测不改行为；jsonl 不入库，sha 见 `evidence/p5b31_checksums.txt`）：
+  ```bash
+  WS=implementations/js/games/doubledragon_js/workshop; NODE=/home/ft/.nvm/versions/node/v22.23.2/bin/node; cd $WS
+  $NODE tools/streamptr_static.js > /tmp/p5b31/static.txt                       # [S1]–[S8]＋[S5e]
+  $NODE tools/streamptr.js --tape tape_advL4 --frames 11200 --win 10300-11200 --ptr fam --json b.jsonl
+  $NODE tools/streamptr.js ... --iv-hook 0x0b0ee --fld 0x29 --at 10992 --ge --gate --mov 0xb6   # ① 指针改道
+  $NODE tools/streamptr.js ... --iv-hook 0x0ae21 --fld 0x0e --at 10992 --ge --mov 0x6f          # ② 换表项
+  $NODE tools/streamptr.js ... --wkeep 'ph$0b0f8'                                              # ③ 写手冻结（**要带引号**，$0 会被 shell 展开）
+  /usr/bin/python3 evidence/p5b31_chain.py --stats b.jsonl
+  /usr/bin/python3 evidence/p5b31_chain.py --chain --slot 4 --from 10988 --to 11000 b.jsonl
+  /usr/bin/python3 evidence/p5b31_chain.py --diff base.jsonl iv.jsonl      # 剥 s/ic/lap/iv
+  ```
+  清理后台：**别在同一条命令行里**出现 `tools/streamptr.js` 字面串（写成脚本文件再 `bash` 它）。
+- **P5b32 三选一**：① **op0F 其余 9 个操作数的同形状普查**（静态给记录址与门、动态给两带自然样本，
+  才能判断「park→恢复」能否一般化；**推荐**，本批只裁了一条通道）；② 记录 `ph$0bdaa` 的归属与共享
+  （43 条 distinct 记录指针 × 128 项表下标）；③ `$0E` 家族外 4 条写站的触发条件＋`idx121–127` 可达性。
+- 门链：`cargo fmt -p double-dragon-ii -- --check` 过、`clippy -p double-dragon-ii --all-targets`（touch 全部 .rs 后）**0 警告**、
+  `cargo test -p double-dragon-ii` = **13 通过 1 ignored**（5+2+6，与 P5b7–P5b30 基线逐项相同）；
+  Rust 零改动、三份 golden 与 v3 契约与 idiom 全未动；**sabotage 未触碰、未 stage**。
+- **交接状态**：本批提交后**未 push**；下一批按 P5b32 三选一起新批次，零规则落地纪律不变
+  （候选派发模型仍不命名 R-MOVE-2、`Game::tick()` 不连接、调度／槽扫描门／运动派发候选／选择子与参数生命周期／
+  运动数值(R-MOVE-1) 五层继续分开）。
