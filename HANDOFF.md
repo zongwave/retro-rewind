@@ -4429,3 +4429,65 @@ $1c596-$1c5f7 6.8 万(30)/$192f7-$19499 6.5 万(80)/$8c86-$8d1a 6.3 万(43)。
 - **交接状态**：本批提交后 `origin/main..HEAD`＝**1**（**未 push**）；下一批按 P5b33 三选一起新批次，零规则落地纪律不变
   （候选派发模型仍不命名 R-MOVE-2、`Game::tick()` 不连接；调度／槽扫描门／候选派发／选择子与参数生命周期／
   运动数值(R-MOVE-1) 五层继续分开）。
+
+## 2026-12-10 P5b33：装载站的**触发条件**＝谁走到 `jsr $adc6` × 为什么 5,018 次装载只 6 次命中含 op 0x0F 的下标（取证，零规则落地）
+
+- **本批提交** `19fcc49`（**未 push**）。起点：HEAD＝`4f363b8`（P5b32）＋另一 agent 的两笔 sabotage/P13 提交在上方，
+  全程未触碰 `implementations/rust/crates/games/sabotage-semantic/**`（工作区里那两份 modified 是别人的，未 stage）。
+- **只裁 P5b32 三选一之①**。三层裁决，缺一层会把话说大：
+  1. **入口边界闭合**：全 PRG 字面 `jsr/jmp` 目标 ∈ [`$adc6`,`$ae20`] 共 5 站，真入口**只有 1 处**
+     `ph$0ad78`（∈ `object_scan_driver`）；另 4 站（`ph$12de5`/`ph$1ae0b`/`ph$1ae34`/`ph$1ae48`，bank9/13）
+     按**站点自身 bank 窗下的 6 字节**比对否证为别的代码；`jmp $adc6` 命中 0 ⇒ 只能被 jsr 调用（P5b9 bank 坑的延伸）。
+  2. **臂选择与下标来源字节级闭合**：臂选择＝`$05` bit1/bit2（`and #$02`／`and #$04` 两道门）；
+     **两臂交叉**（arm1 装 `$1a` 槽三连、arm2 装 `$19` 槽三连 ⇒ 属主槽不是固定一方）；
+     下标＝**入口时刻缓存**的属主槽 `$43`（快照语义 ⇒ 23 盘 [H3] 那 56 例 `snapshot≠now43` 是机制不是故障）。
+  3. **装载稀少的正解＝两个定义域几乎不相交，不需要假想额外闸门**：arm2 属主槽＝`$19<4` ⇒ 结构性不可能命中
+     住在槽 4/5/6 的 park 候选值（23 盘 arm2 执行 827 次属主槽全是 0）；arm1 属主槽＝`$1a` 落在 {4,5,6} 的
+     只有 **15/5,135＝0.29%**；[H5e] 候选值只住在槽 4(705)/5(524)/6(119)；交集 15 次里 9 次真装出含 op0F 下标
+     （去掉两对双跑重复＝P5b32 报的 6 次）。
+- **动态漏斗**（新采三盘 35,400 帧：advL4 11,200／play_l12 13,200／2p 11,000；挂钩缺失 0）：
+  GT 门被调 **1,601** → 拦(carry=1) 1,295 → 放(carry=0) **306** → CL `jsr $adc6` **306** → E2 外壳入口 **306**
+  → AR 臂写 `$0E` **311** → EM 装载站 **311**；`$05` 写站＝清零站 1,601／bit1 253／bit2 58／bit0 1。
+  拦放比例各盘差很大（272:30／955:82／68:194）⇒ 门不是固定比例筛。
+- **[C1]–[C8] 八条恒等式反例 0**：`GB(carry=0)==CL`、`CL==E2`、清零站==GT、bit 置位 100% 落在 GT..GB 窗口内
+  （⇒ bit1/bit2 是门判定内置起现用，不是跨帧状态）、`AR==(CL∧bit1)+(CL∧bit2)` 且 bit 站执行数==带该 bit 的 CL 数、
+  次序链 `GT<GB<CL<E2<AR`、两臂交叉 311/311、CL 槽对值域 ⊆ 22 对上三角；[C8] 命中 3 次与 P5b32 另一套挂钩
+  **逐帧逐槽一致**（f10992/f10079/f11257，`$0E` 均 →`0xEE`）。
+- **★量具外壳语义定案**（`idiom/shell.js makeShell`，span＝[`ph$0adc6`,`ph$0ae20`)）：一次真调用恰好一条 E2
+  （三盘 306/306），但 E2 的 post 字段是**外壳返回时**口径而非例程结束时口径；旧 jsonl 的 `E2.c0`
+  （`ph$0ae00`×4275／`ph$0ae1d`×763）＝外壳跑到臂内 `jsr $ae21` 出 span 时的栈顶，**不是超采也不是重入**
+  （同批盘两套挂钩次数逐盘相等 30/31、82/86、194/194）。ΔSP 分档要配返回 pc 才定得了因：
+  ΔSP=−2 ⇒ 跑到臂 jsr；ΔSP=0 有**两种**（`pcOut=$adc8`＝只执行入口 `ldx $19` 就因 **pendingIrq** 边界返回，
+  其余指令由外层解释循环续跑＝旧 [H1b] 里 `e0==AR.e0pre` 65 例的来路；`pcOut=$ae20`＝两臂都不跑走到 span 外 `rts` 前）。
+- **自我纠错四条同批入册**（正文 §7）：① 本量具首版三份结果**全零事件**，根因＝主循环漏喂手柄
+  （`ours.bus.setButtons(1,tape[f]|0)`）停在标题画面，而当时自检是满足的 ⇒ **自检必须含每层计数非零**；
+  ② 「E2 比真调用超采约 118×」是误读（把 `c0` 分布当入口归属）；③ 校验器首版按同帧筛臂，把 p12 `f12113`
+  跨帧的第二臂（arm1 `f12113/s3004` → arm2 `f12114/s3006`）记成反例，改按事件流窗口后反例 0；
+  ④ `0x6c` 是 `jmp (abs)`（操作数＝指针址）⇒ 三条假落点剔除，且假阳性改为两口径并列打印不再静默丢。
+  另：上一轮记的「ΔSP=0 ⇒ busy 拒绝」**否证**（那次 crashed/resetPending/pendingNmi/blockStop/重入位全假，只有 IRQ 真）。
+- **未闭合**（正文 §8）：`proximity_hit_detect` 的调用者与判定条件（＝bit1/bit2 真正语义；也是
+  1,295/1,601 次门调用连 bit 都不置的第二层解释）；`obj_state_gate_b210` 的 **carry** 怎么产生
+  （与 `bit1|bit2` 在 305/306 同现但不等价——p12 `f11084` `$05=0x01` 门放行却零装载）、`$05 bit0`／`$04&1` 来源；
+  **前六道关卡各拦多少槽对**未量化（`object_scan_driver` 自身调用次数没挂 ⇒ 漏斗最上两层没有数字）；
+  `tape_2p` 槽对定义域只有 `0/1×2/3` 未裁；`$0063,x→$0f`、`$030F,x→$10` 之后的去处；`$05` 写站表是有界下界；
+  8 条通道 0 自然样本仍是观测带性质。老账照抄 P5b32。idiom 差异**只登记不改文件**（`$11/$12` 头注 vs 两臂交叉口径）。
+- **量具速查**（jsonl 不入库，sha 见 `evidence/p5b33_checksums.txt`；数据在 `/tmp/p5b33/`）：
+  ```bash
+  WS=implementations/js/games/doubledragon_js/workshop; NODE=/home/ft/.nvm/versions/node/v22.23.2/bin/node; cd $WS
+  $NODE tools/loadsite_static.js > /tmp/p5b33/static.txt                       # 静态层 [E1]–[E6]（22/22 断言）
+  $NODE tools/loadsite.js --tape tape_2p --frames 11000 --win 0-11000 --json /tmp/x.jsonl   # 动态采集器
+  /usr/bin/python3 evidence/p5b33_ls_check.py /tmp/a.jsonl /tmp/b.jsonl ...     # [C1]–[C8] 八条恒等式
+  /usr/bin/python3 evidence/p5b33_loadsite.py --hits /tmp/p5b32/full_*.jsonl /tmp/p5b32/sw_*.jsonl   # 23 盘分析层
+  ```
+  两个坑：`loadsite.js` 主循环**必须喂手柄**（不喂＝标题画面＝整条链零事件）；`W=path.join(__dirname,"..")` 是
+  `workshop`（gen 在 `workshop/game/gen`、磁带在 `workshop/tapes`、机器在 `workshop/boards/dd2`）。
+- **P5b34 三选一**：① **`proximity_hit_detect` 的调用者与判定条件**（bit1/bit2 的真正语义；能解释漏斗里最大的一块
+  ——1,295/1,601 次门调用连 bit 都不置；**推荐**）；② 漏斗最上两层：`object_scan_driver` 每次调用的 22 个槽对在
+  六道关卡上各被拦掉多少（把 GT 之上的数字补出来）；③ `$0f/$10` 的下游（`$0063,x`/`$030F,x` 装入后的去处，
+  R-MOVE-2 参数生命周期的直接衔接点）。
+- 门链：`cargo fmt -p double-dragon-ii -- --check` 过、`clippy -p double-dragon-ii --all-targets`（touch 全部 .rs 后）
+  **0 警告**、`cargo test -p double-dragon-ii` = **13 通过 1 ignored**（5+2+6，与 P5b7–P5b32 各批基线逐项相同）；
+  Rust 零改动、三份 golden 与 v3 契约与 idiom 全未动；**sabotage 未触碰、未 stage**。
+- **交接状态**：本批提交后 `origin/main..HEAD`＝**2**（内容批 `19fcc49` ＋ 本 HANDOFF 笔；**未 push**）；下一批按 P5b34 三选一起新批次，零规则落地纪律不变
+  （候选派发模型仍不命名 R-MOVE-2、`Game::tick()` 不连接；调度／槽扫描门／候选派发／选择子与参数生命周期／
+  运动数值(R-MOVE-1) 五层继续分开；**装载臂的触发条件本批已裁到门与槽对两层，不要重复取证**）。
