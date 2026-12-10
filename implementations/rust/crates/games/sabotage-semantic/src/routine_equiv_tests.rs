@@ -984,6 +984,69 @@ fn routines() -> Vec<Routine> {
             cases: vec![Case::new("basic"), Case::random("random0")],
         },
         Routine {
+            name: "update_bombs",
+            entry: 0x69D6,
+            cases: vec![
+                // Both slots inactive: no erase, no draw, straight to return.
+                Case::new("all-inactive"),
+                // An old sprite is erased before the slot is retired.
+                Case::new("erase-only")
+                    .patch(0x6B49, 0x01)
+                    .patch(0x6B4B, 0x03)
+                    .patch(0x6B4D, 0x20)
+                    .patch(0x6B4F, 0x50),
+                // Rightward bomb moves 3 pixels inside the tile.
+                Case::new("draw-right")
+                    .patch(0x6B51, 0x01)
+                    .patch(0x6B53, 0x03)
+                    .patch(0x6B55, 0x20)
+                    .patch(0x6B57, 0x50),
+                // Leftward bomb moves 3 pixels inside the tile.
+                Case::new("draw-left")
+                    .patch(0x6B51, 0x81)
+                    .patch(0x6B53, 0x03)
+                    .patch(0x6B55, 0x20)
+                    .patch(0x6B57, 0x50),
+                // Rightward step crosses 7 and carries into x_hi.
+                Case::new("right-wrap")
+                    .patch(0x6B51, 0x01)
+                    .patch(0x6B53, 0x05)
+                    .patch(0x6B55, 0x20)
+                    .patch(0x6B57, 0x50),
+                // Leftward step borrows and wraps back to 6.
+                Case::new("left-wrap")
+                    .patch(0x6B51, 0x81)
+                    .patch(0x6B53, 0x02)
+                    .patch(0x6B55, 0x20)
+                    .patch(0x6B57, 0x50),
+                // Still above the floor: no gun test.
+                Case::new("below-floor")
+                    .patch(0x6B51, 0x01)
+                    .patch(0x6B53, 0x03)
+                    .patch(0x6B55, 0x20)
+                    .patch(0x6B57, 0x50),
+                // Reaching exactly $9B enters the gun test and misses.
+                Case::new("at-floor")
+                    .patch(0x6B51, 0x01)
+                    .patch(0x6B53, 0x03)
+                    .patch(0x6B55, 0x20)
+                    .patch(0x6B57, 0x9A),
+                // Past $AC: the bomb hits the gun and arms the timer.
+                Case::new("hit-gun")
+                    .patch(0x6B51, 0x01)
+                    .patch(0x6B53, 0x03)
+                    .patch(0x6B55, 0x20)
+                    .patch(0x6B57, 0xB0),
+                // Second slot active: exercises the loop tail and stride.
+                Case::new("slot1-active")
+                    .patch(0x6B52, 0x01)
+                    .patch(0x6B54, 0x03)
+                    .patch(0x6B56, 0x20)
+                    .patch(0x6B58, 0x50),
+                Case::random("random0"),
+            ],
+        },
+        Routine {
             name: "explode_gun",
             entry: 0x6C06,
             cases: vec![

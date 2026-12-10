@@ -45,6 +45,7 @@ pub fn dispatch<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
         0x619a => try_create_flier(c, bus),
         0x4abe => update_paras(c, bus),
         0x4bc3 => delay_168(c, bus),
+        0x69d6 => update_bombs(c, bus),
         0x40dd => late_entry(c, bus),
         0x5dea => fire_shell(c, bus),
         0x5eac => update_shells(c, bus),
@@ -2945,6 +2946,137 @@ fn update_paras<B: Bus>(c: &mut Cpu, bus: &mut B) {
     }
 }
 
+/// `$69D6-$6A86`: per-frame bomb update for the two bomb slots. Erases the
+/// previous sprite, copies status to old_status, draws the current sprite,
+/// then integrates the horizontal velocity (with a 7-pixel tile wrap) and the
+/// vertical velocity. A bomb that falls past `$9B` either hits the gun
+/// (when the hit flag is set, or below `$AC`) or is retired; a hit clears the
+/// status, runs the shrapnel tail and arms the gun-destroy timer.
+fn update_bombs<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    ldx_imm(c, bus, 0x00);
+    stx_abs(c, bus, 0x6CD7);
+    stx_zp(c, bus, 0x7F);
+    loop {
+        stx_zp(c, bus, 0x76);
+        lda_imm(c, bus, 0x00);
+        sta_zp(c, bus, 0x81);
+        lda_abs_x(c, bus, 0x6B49);
+        let skip_erase = c.z;
+        let _ = branch_rel(c, bus, 0xF0, 0x11, skip_erase, 0xBD);
+        if !skip_erase {
+            lda_abs_x(c, bus, 0x6B4F);
+            sta_zp(c, bus, 0x77);
+            ldy_abs_x(c, bus, 0x6B4D);
+            lda_abs_x(c, bus, 0x6B4B);
+            tax(c, bus, 0x20);
+            jsr_push(c, bus, 0x87, 0x6A);
+            run_to(c, bus, 0x69F7);
+            if c.pc != 0x69F7 {
+                return;
+            }
+            ldx_zp(c, bus, 0x76);
+        }
+
+        lda_abs_x(c, bus, 0x6B51);
+        sta_abs_x(c, bus, 0x6B49);
+        let next = c.z;
+        let _ = branch_rel(c, bus, 0xF0, 0x7D, next, 0xE6);
+        if !next {
+            inc_zp(c, bus, 0x7F);
+            lda_abs_x(c, bus, 0x6B57);
+            sta_zp(c, bus, 0x77);
+            ldy_abs_x(c, bus, 0x6B55);
+            lda_abs_x(c, bus, 0x6B53);
+            tax(c, bus, 0x20);
+            jsr_push(c, bus, 0x87, 0x6A);
+            run_to(c, bus, 0x6A12);
+            if c.pc != 0x6A12 {
+                return;
+            }
+            inc_abs(c, bus, 0x6CD7);
+            dec_zp(c, bus, 0x7F);
+            ldx_zp(c, bus, 0x76);
+            ldy_abs_x(c, bus, 0x6B59);
+            lda_abs_x(c, bus, 0x6B55);
+            sta_abs_x(c, bus, 0x6B4D);
+            lda_abs_x(c, bus, 0x6B51);
+            let to_left = c.n;
+            let _ = branch_rel(c, bus, 0x30, 0x16, to_left, 0xBD);
+            if !to_left {
+                lda_abs_x(c, bus, 0x6B53);
+                sta_abs_x(c, bus, 0x6B4B);
+                clc(c, bus, 0x79);
+                adc_abs_y(c, bus, 0x6B5B);
+                cmp_imm(c, bus, 0x07);
+                let no_overflow = !c.c;
+                let _ = branch_rel(c, bus, 0x90, 0x19, no_overflow, 0xE9);
+                if !no_overflow {
+                    sbc_imm(c, bus, 0x07);
+                    inc_abs_x(c, bus, 0x6B55);
+                    jmp_abs(c, bus, 0x6A4E);
+                }
+            } else {
+                lda_abs_x(c, bus, 0x6B53);
+                sta_abs_x(c, bus, 0x6B4B);
+                sec(c, bus, 0xF9);
+                sbc_abs_y(c, bus, 0x6B5B);
+                let no_borrow = c.c;
+                let _ = branch_rel(c, bus, 0xB0, 0x05, no_borrow, 0x69);
+                if !no_borrow {
+                    adc_imm(c, bus, 0x07);
+                    dec_abs_x(c, bus, 0x6B55);
+                }
+            }
+
+            sta_abs_x(c, bus, 0x6B53);
+            inc_abs_x(c, bus, 0x6B59);
+            lda_abs_x(c, bus, 0x6B57);
+            sta_abs_x(c, bus, 0x6B4F);
+            clc(c, bus, 0x79);
+            adc_abs_y(c, bus, 0x6B91);
+            sta_abs_x(c, bus, 0x6B57);
+            cmp_imm(c, bus, 0x9B);
+            let below_floor = !c.c;
+            let _ = branch_rel(c, bus, 0x90, 0x19, below_floor, 0xA4);
+            if !below_floor {
+                ldy_zp(c, bus, 0x81);
+                let hit_flag_clear = c.z;
+                let _ = branch_rel(c, bus, 0xD0, 0x04, !hit_flag_clear, 0xC9);
+                let mut hit = !hit_flag_clear;
+                if hit_flag_clear {
+                    cmp_imm(c, bus, 0xAC);
+                    let above_gun = c.c;
+                    let _ = branch_rel(c, bus, 0x90, 0x11, !above_gun, 0xA9);
+                    hit = above_gun;
+                }
+                if hit {
+                    lda_imm(c, bus, 0x00);
+                    sta_abs_x(c, bus, 0x6B51);
+                    ldx_zp(c, bus, 0x76);
+                    jsr_push(c, bus, 0x2F, 0x6B);
+                    run_to(c, bus, 0x6A77);
+                    if c.pc != 0x6A77 {
+                        return;
+                    }
+                    lda_imm(c, bus, 0xFF);
+                    sta_abs(c, bus, 0x42E8);
+                    ldx_zp(c, bus, 0x76);
+                }
+            }
+        }
+
+        inx(c, bus, 0xE0);
+        cpx_imm(c, bus, 0x02);
+        let done = c.c;
+        let _ = branch_rel(c, bus, 0xB0, 0x03, done, 0x4C);
+        if done {
+            do_rts(c, bus, 0x60, 0xA9);
+            return;
+        }
+        jmp_abs(c, bus, 0x69DD);
+    }
+}
+
 #[inline]
 fn branch_rel<B: Bus>(
     c: &mut Cpu,
@@ -4023,6 +4155,14 @@ fn adc_abs_y<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
     let _ = fetch_const(c, bus, 0x79);
     let v = abs_y_read(c, bus, base);
     c.adc(v);
+    edge(c);
+}
+
+#[inline]
+fn sbc_abs_y<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
+    let _ = fetch_const(c, bus, 0xF9);
+    let v = abs_y_read(c, bus, base);
+    c.sbc(v);
     edge(c);
 }
 

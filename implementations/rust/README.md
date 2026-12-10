@@ -239,7 +239,10 @@ Rust（零 ROM 语义后端），先比 Original↔JS，再比 Rust↔JS，任�
 以及伞兵逐帧更新 `$4ABE`（八条记录步长 5 的 old_y/old_status 老化、伞兵 +1 /
 轰炸机 +3 下落与倒计时衰减、按列地面高度查停止行、安全着陆抬高地面 /
 轰炸机落地连带削低地面并爆炸加分、旧帧擦除与新帧重绘，绘制助手经 `run_to()`
-回落），以及其内层延时 `$4BC3`（18 次 dex/inx/dex/bne 循环）。
+回落），以及其内层延时 `$4BC3`（18 次 dex/inx/dex/bne 循环），以及炸弹
+逐帧更新 `$69D6`（两槽旧帧擦除/状态快照/新帧绘制、横向 7 像素瓦片回绕的
+16 位 x 积分、纵向 y 积分与 `$9B`/`$AC` 落地判定、命中枪械时清状态、
+跑碎片尾并置 `$42E8` 枪毁计时）。
 命中入口时 `step()` 直接调用 Rust 函数，未命中的地址仍走
 `generated.rs` / 解释器，因此可以按族逐步扩大覆盖面而不改变帧边界契约。
 
@@ -255,7 +258,7 @@ Rust（零 ROM 语义后端），先比 Original↔JS，再比 Rust↔JS，任�
 - key/key_latched/trigger/spkr/spkr_toggles/paddle/button/video；
 - **逐条总线访问序列**（地址 + 读值/写值）。
 
-测试位于 `sabotage-semantic/src/routine_equiv_tests.rs`，覆盖 29 个例程、171 个 case
+测试位于 `sabotage-semantic/src/routine_equiv_tests.rs`，覆盖 30 个例程、182 个 case
 （含定向边界与随机状态），不依赖 ROM、Node 或 golden 文件，CI 每次运行真实分支。
 一旦某个例程的分支/总线访问与原指令流不一致，会在首个分歧点报出上下文。
 
