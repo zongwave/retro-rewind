@@ -64,4 +64,9 @@ for (let f = 0; f < 3000; f++) {                    // 乱按一通：不许抛�
   if (!m) { console.log('FAIL: HUD 缺 SCORE：' + status()); process.exit(1); }
   killsSeen = Math.max(killsSeen, Number(m[1]));
 }
+// touch controls: 8 tbtn + ring must all bind pointerdown, and firing them must not throw
+const touchH = statusEl.handlers.pointerdown || [];
+if (touchH.length < 9) { console.log('FAIL: touch handlers=' + touchH.length); process.exit(1); }
+for (const h of touchH) h({ preventDefault() {} });
+pump(2);
 console.log('OK  index.html 内联脚本跑通 boot→title→playing，HUD=%s 最高分=%d', status(), killsSeen);

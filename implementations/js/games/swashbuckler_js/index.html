@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Swashbuckler — gameplay reconstruction</title>
 <style>
   html, body { margin: 0; background: #000; height: 100%; overflow: hidden;
@@ -10,6 +11,29 @@
     box-shadow: 0 0 40px #0a3a0a inset; background: #000; }
   #hint { margin-top: 10px; color: #5fbf5f; font-size: 14px; letter-spacing: 1px; }
   kbd { border: 1px solid #3a8a3a; background: #0a2a0a; padding: 1px 5px; border-radius: 3px; }
+
+  /* ---- touch controls: shown only on coarse-pointer (touch) devices ---- */
+  #touch { display: none; }
+  @media (pointer: coarse) {
+    #touch { display: block; }
+    #hint { display: none; }
+    canvas { max-height: calc(100vh - 168px); margin-top: 8px; }
+  }
+  #touch { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+  .pad { position: absolute; bottom: 12px; pointer-events: auto;
+    touch-action: none; -webkit-user-select: none; user-select: none; }
+  #padL { left: 12px; width: 140px; height: 140px; border: 2px solid #2a5a2a;
+    border-radius: 50%; background: rgba(6, 26, 6, .45); box-shadow: 0 0 24px #0a3a0a inset; }
+  .tbtn { position: absolute; width: 46px; height: 46px; border-radius: 50%;
+    border: 1px solid #3a8a3a; background: rgba(10, 42, 10, .85); color: #78ff78;
+    font: bold 17px 'Courier New', monospace; line-height: 46px; text-align: center; padding: 0; }
+  .tbtn:active { background: #124a12; }
+  #tb-A { left: 3px; top: 47px; }  #tb-D { right: 3px; top: 47px; }
+  #tb-S { left: 47px; bottom: 3px; }
+  #padR { right: 12px; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+  #padR .row { display: flex; gap: 8px; }
+  #padR .tbtn { position: static; width: 54px; height: 54px; border-radius: 12px; line-height: 54px; }
+  #padR .tbtn.wide { width: 116px; }
 </style>
 <div id="wrap">
   <canvas id="screen" width="840" height="576" tabindex="0"></canvas>
@@ -17,6 +41,19 @@
     <kbd>K</kbd> 收势 · <kbd>I</kbd> 高刺 · <kbd>J</kbd> 背手 · <kbd>L</kbd> 平刺 · <kbd>M</kbd> 下刺 ·
     标题页/结束页按任意键</div>
   <div id="status" style="margin-top:6px;color:#3a8a3a;font-size:12px;"></div>
+</div>
+
+<div id="touch">
+  <div class="pad" id="padL" title="move / turn">
+    <button class="tbtn" id="tb-A">A</button>
+    <button class="tbtn" id="tb-D">D</button>
+    <button class="tbtn" id="tb-S">S</button>
+  </div>
+  <div class="pad" id="padR" title="attack">
+    <div class="row"><button class="tbtn" id="tb-I">I</button><button class="tbtn" id="tb-J">J</button></div>
+    <div class="row"><button class="tbtn" id="tb-L">L</button><button class="tbtn" id="tb-M">M</button></div>
+    <div class="row"><button class="tbtn wide" id="tb-K">K</button></div>
+  </div>
 </div>
 <script src="gen/assets.gen.js"></script>
 <script src="gen/sprites.gen.js"></script>
@@ -53,6 +90,32 @@
   });
   canvas.addEventListener('mousedown', function () { world.anyPress = true; canvas.focus(); });
   canvas.focus(); if (window.focus) window.focus();
+
+  // ---- touch buttons: same latch model as the keyboard (one push per tap, no auto-repeat) ----
+  function touchPress(ch) {
+    if (world.state === 'playing') {
+      const code = Swash.KEYMAP[ch];
+      if (code) world.keyQueue.push(code);
+      return;
+    }
+    world.anyPress = true;
+    if (world.state === 'boot' || world.state === 'instr') world.input.key = ch;
+  }
+  ['A', 'D', 'S', 'I', 'J', 'K', 'L', 'M'].forEach(function (ch) {
+    const el = document.getElementById('tb-' + ch);
+    if (!el || !el.addEventListener) return;
+    el.addEventListener('pointerdown', function (e) {
+      if (e.preventDefault) e.preventDefault();
+      touchPress(ch);
+    });
+  });
+  const ringEl = document.getElementById('padL');
+  if (ringEl && ringEl.addEventListener) {
+    ringEl.addEventListener('pointerdown', function (e) {           // tap ring rim = PRESS ANY KEY
+      if (e.preventDefault) e.preventDefault();
+      if (world.state !== 'playing') world.anyPress = true;
+    });
+  }
 
   function render() {
     Swash.render(world, buf.data);
