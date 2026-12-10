@@ -55,6 +55,7 @@ pub fn dispatch<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
         0x6a87 => draw_bomb(c, bus),
         0x6368 => erase_draw_flier(c, bus),
         0x4ce6 => check_fall_hit(c, bus),
+        0x510e => add_shrapnel(c, bus),
         0x40dd => late_entry(c, bus),
         0x5dea => fire_shell(c, bus),
         0x5eac => update_shells(c, bus),
@@ -4059,6 +4060,230 @@ fn explode_para<B: Bus>(c: &mut Cpu, bus: &mut B) {
     jsr_push(c, bus, 0x0E, 0x51);
 }
 
+/// `$510E-$526C`: allocate up to N shrapnel fragments of a type at a
+/// column/row position. Eight `PLA`s pop the `JSR` return address plus six
+/// spawn parameters; the RNG is stepped per fragment, velocity/colour come
+/// from the `$526C..$52DC` tables, and the x/y offsets are sign-flipped when
+/// the RNG half-byte lands below the per-type threshold. The slot scan wraps X
+/// at `$0E` and gives up after `$0F` misses unless the fragment type is >= 3.
+fn add_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    stx_abs(c, bus, 0x52E3);
+    sty_abs(c, bus, 0x52E4);
+    pla(c, bus, 0xAA);
+    tax(c, bus, 0x68);
+    pla(c, bus, 0xA8);
+    tay(c, bus, 0x68);
+    pla(c, bus, 0x0A);
+    asl_a(c, bus, 0x0A);
+    asl_a(c, bus, 0x0A);
+    asl_a(c, bus, 0x8D);
+    sta_abs(c, bus, 0x52EC);
+    pla(c, bus, 0x0A);
+    asl_a(c, bus, 0x0A);
+    asl_a(c, bus, 0x0A);
+    asl_a(c, bus, 0x8D);
+    sta_abs(c, bus, 0x52EB);
+    pla(c, bus, 0x8D);
+    sta_abs(c, bus, 0x52EA);
+    pla(c, bus, 0x8D);
+    sta_abs(c, bus, 0x52E8);
+    pla(c, bus, 0x8D);
+    sta_abs(c, bus, 0x52E9);
+    pla(c, bus, 0x8D);
+    sta_abs(c, bus, 0x52E2);
+    asl_a(c, bus, 0x0A);
+    asl_a(c, bus, 0x0A);
+    asl_a(c, bus, 0x0A);
+    asl_a(c, bus, 0x8D);
+    sta_abs(c, bus, 0x52E7);
+    tya(c, bus, 0x48);
+    pha(c, bus, 0x8A);
+    txa(c, bus, 0x48);
+    pha(c, bus, 0xA9);
+    lda_imm(c, bus, 0x01);
+    sta_abs(c, bus, 0x52E0);
+    lda_abs(c, bus, 0x42E5);
+    lsr_a(c, bus, 0x29);
+    and_imm(c, bus, 0x03);
+    let pos_keep = !c.z;
+    if !branch_rel(c, bus, 0xD0, 0x05, pos_keep, 0xA9) {
+        lda_imm(c, bus, 0xFF);
+        sta_abs(c, bus, 0x52E0);
+    }
+    ldy_abs(c, bus, 0x52E2);
+    lda_abs(c, bus, 0x42E4);
+    and_imm(c, bus, 0x03);
+    adc_abs_y(c, bus, 0x52D0);
+    sta_abs(c, bus, 0x52E6);
+    ldx_abs(c, bus, 0x52E5);
+
+    loop {
+        lda_abs(c, bus, 0x42E4);
+        adc_imm(c, bus, 0x7B);
+        sta_abs(c, bus, 0x42E4);
+        lda_abs(c, bus, 0x42E5);
+        adc_imm(c, bus, 0xCF);
+        sta_abs(c, bus, 0x42E5);
+        lda_abs(c, bus, 0x42E4);
+        and_imm(c, bus, 0x0F);
+        clc(c, bus, 0x6D);
+        adc_abs(c, bus, 0x52E7);
+        tay(c, bus, 0xB9);
+        lda_abs_y(c, bus, 0x526C);
+        tay(c, bus, 0xA9);
+        lda_imm(c, bus, 0x0F);
+        sta_zp(c, bus, 0x74);
+
+        let mut use_slot = false;
+        loop {
+            inx(c, bus, 0xE0);
+            cpx_imm(c, bus, 0x0E);
+            let no_wrap = !c.c;
+            if !branch_rel(c, bus, 0x90, 0x02, no_wrap, 0xA2) {
+                ldx_imm(c, bus, 0x00);
+            }
+            lda_abs_x(c, bus, 0x5896);
+            cmp_imm(c, bus, 0x03);
+            let free = !c.c;
+            if branch_rel(c, bus, 0x90, 0x0B, free, 0xC6) {
+                use_slot = true;
+                break;
+            }
+            dec_zp(c, bus, 0x74);
+            let retry = !c.z;
+            if branch_rel(c, bus, 0xD0, 0xEE, retry, 0xC0) {
+                continue;
+            }
+            cpy_imm(c, bus, 0x03);
+            let keep = c.c;
+            if branch_rel(c, bus, 0xB0, 0x03, keep, 0x4C) {
+                use_slot = true;
+                break;
+            }
+            jmp_abs(c, bus, 0x525A);
+            break;
+        }
+
+        if use_slot {
+            tya(c, bus, 0x9D);
+            sta_abs_x(c, bus, 0x5896);
+            tay(c, bus, 0xAD);
+            lda_abs(c, bus, 0x42E5);
+            and_abs_y(c, bus, 0x52D5);
+            sta_abs_x(c, bus, 0x586C);
+            lda_abs(c, bus, 0x42E5);
+            rol_a(c, bus, 0xAD);
+            lda_abs(c, bus, 0x42E4);
+            ror_a(c, bus, 0x6A);
+            ror_a(c, bus, 0x6A);
+            ror_a(c, bus, 0x6A);
+            ror_a(c, bus, 0x39);
+            and_abs_y(c, bus, 0x52D5);
+            sta_abs_x(c, bus, 0x5888);
+            lda_abs(c, bus, 0x52E2);
+            cmp_imm(c, bus, 0x03);
+            let dbl = c.c;
+            if !branch_rel(c, bus, 0x90, 0x06, !dbl, 0x1E) {
+                asl_abs_x(c, bus, 0x5888);
+                asl_abs_x(c, bus, 0x586C);
+            }
+            lda_abs(c, bus, 0x52E9);
+            sta_abs_x(c, bus, 0x585E);
+            lda_abs(c, bus, 0x42E4);
+            eor_abs(c, bus, 0x42E5);
+            pha(c, bus, 0xAC);
+            ldy_abs(c, bus, 0x52E2);
+            and_abs_y(c, bus, 0x52C6);
+            cmp_abs_y(c, bus, 0x52CB);
+            let dont_neg = c.c;
+            if !branch_rel(c, bus, 0xB0, 0x0C, dont_neg, 0x48) {
+                pha(c, bus, 0xBD);
+                lda_abs_x(c, bus, 0x586C);
+                eor_imm(c, bus, 0xFF);
+                adc_imm(c, bus, 0x01);
+                sta_abs_x(c, bus, 0x586C);
+                pla(c, bus, 0x18);
+            }
+            clc(c, bus, 0x6D);
+            adc_abs(c, bus, 0x52E8);
+            jmp_abs(c, bus, 0x51FB);
+            loop {
+                cmp_imm(c, bus, 0x07);
+                let sub = c.c;
+                if !branch_rel(c, bus, 0xB0, 0xF7, sub, 0x0A) {
+                    break;
+                }
+                sbc_imm(c, bus, 0x07);
+                inc_abs_x(c, bus, 0x585E);
+            }
+            asl_a(c, bus, 0x0A);
+            asl_a(c, bus, 0x0A);
+            asl_a(c, bus, 0x9D);
+            sta_abs_x(c, bus, 0x5850);
+            pla(c, bus, 0x4A);
+            lsr_a(c, bus, 0x4A);
+            lsr_a(c, bus, 0x4A);
+            lsr_a(c, bus, 0x4A);
+            lsr_a(c, bus, 0x39);
+            and_abs_y(c, bus, 0x52BC);
+            cpy_imm(c, bus, 0x04);
+            let neg_y = c.z;
+            let mut do_neg = neg_y;
+            if !branch_rel(c, bus, 0xF0, 0x05, neg_y, 0xD9) {
+                cmp_abs_y(c, bus, 0x52C1);
+                let pos_y = c.c;
+                if !branch_rel(c, bus, 0xB0, 0x0C, pos_y, 0x48) {
+                    do_neg = true;
+                }
+            }
+            if do_neg {
+                pha(c, bus, 0xBD);
+                lda_abs_x(c, bus, 0x5888);
+                eor_imm(c, bus, 0xFF);
+                adc_imm(c, bus, 0x01);
+                sta_abs_x(c, bus, 0x5888);
+                pla(c, bus, 0x18);
+            }
+            clc(c, bus, 0x6D);
+            adc_abs(c, bus, 0x52EA);
+            sta_abs_x(c, bus, 0x587A);
+            lda_abs(c, bus, 0x52EB);
+            clc(c, bus, 0x7D);
+            adc_abs_x(c, bus, 0x586C);
+            sta_abs_x(c, bus, 0x586C);
+            lda_abs(c, bus, 0x52EC);
+            clc(c, bus, 0x7D);
+            adc_abs_x(c, bus, 0x5888);
+            sta_abs_x(c, bus, 0x5888);
+            lda_abs(c, bus, 0x52E0);
+            let reuse = c.z;
+            if !branch_rel(c, bus, 0xF0, 0x12, reuse, 0xCE) {
+                dec_abs(c, bus, 0x52E0);
+                lda_abs(c, bus, 0x42E4);
+                eor_abs(c, bus, 0x42E5);
+                and_imm(c, bus, 0x03);
+                tay(c, bus, 0xB9);
+                lda_abs_y(c, bus, 0x52DC);
+                sta_abs(c, bus, 0x52E1);
+            }
+            lda_abs(c, bus, 0x52E1);
+            sta_abs_x(c, bus, 0x58A4);
+        }
+
+        dec_abs(c, bus, 0x52E6);
+        let done = c.z;
+        if branch_rel(c, bus, 0xF0, 0x03, done, 0x4C) {
+            break;
+        }
+        jmp_abs(c, bus, 0x5164);
+    }
+
+    stx_abs(c, bus, 0x52E5);
+    ldx_abs(c, bus, 0x52E3);
+    ldy_abs(c, bus, 0x52E4);
+    do_rts(c, bus, 0x60, 0x00);
+}
+
 /// `$454D-$4571`: RNG gate and free-slot scan for a paratrooper drop.
 /// When a free slot is found the routine leaves `pc` at `$4571` so the
 /// generated stream continues with `drop_para_cont`.
@@ -5275,6 +5500,21 @@ fn inc_abs_x<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
 }
 
 #[inline]
+fn asl_abs_x<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
+    let _ = fetch_const(c, bus, 0x1E);
+    let elo = fetch_const(c, bus, (base & 0xff) as u8);
+    let ehi = fetch_const(c, bus, (base >> 8) as u8);
+    let eb = ((ehi as u16) << 8) | elo as u16;
+    let ea = eb.wrapping_add(c.x as u16);
+    let _ = bus.read((eb & 0xFF00) | (ea & 0x00FF));
+    let v0 = bus.read(ea);
+    bus.write(ea, v0);
+    let v = c.asl(v0);
+    bus.write(ea, v);
+    edge(c);
+}
+
+#[inline]
 fn dec_abs_x<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
     let _ = fetch_const(c, bus, 0xDE);
     let elo = fetch_const(c, bus, (base & 0xff) as u8);
@@ -5323,6 +5563,15 @@ fn rol_a<B: Bus>(c: &mut Cpu, bus: &mut B, dummy: u8) {
     let _ = fetch_const(c, bus, 0x2A);
     let _ = read_const(bus, c.pc, dummy);
     let v = c.rol(c.a);
+    c.a = v;
+    edge(c);
+}
+
+#[inline]
+fn ror_a<B: Bus>(c: &mut Cpu, bus: &mut B, dummy: u8) {
+    let _ = fetch_const(c, bus, 0x6A);
+    let _ = read_const(bus, c.pc, dummy);
+    let v = c.ror(c.a);
     c.a = v;
     edge(c);
 }

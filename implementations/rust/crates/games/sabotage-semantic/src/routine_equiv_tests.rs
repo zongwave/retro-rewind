@@ -1774,6 +1774,108 @@ fn routines() -> Vec<Routine> {
             ],
         },
         Routine {
+            name: "add_shrapnel",
+            entry: 0x510E,
+            cases: vec![
+                // Free slot scan: type 1, three fragments, no sign flips.
+                Case::new("free-slot")
+                    .patch(0x100, 0x00)
+                    .patch(0x101, 0x00)
+                    .patch(0x102, 0x10)
+                    .patch(0x103, 0x20)
+                    .patch(0x104, 0x00)
+                    .patch(0x105, 0x01)
+                    .patch(0x42E4, 0x00)
+                    .patch(0x42E5, 0x00)
+                    .patch(0x52E5, 0x00),
+                // All fourteen slots busy: budget expires and type < 3 gives up.
+                Case::new("all-busy-give-up")
+                    .patch(0x100, 0x00)
+                    .patch(0x101, 0x00)
+                    .patch(0x102, 0x10)
+                    .patch(0x103, 0x20)
+                    .patch(0x104, 0x00)
+                    .patch(0x105, 0x01)
+                    .patch(0x42E4, 0x00)
+                    .patch(0x42E5, 0x00)
+                    .patch(0x52E5, 0x00)
+                    .patch(0x5896, 0x03)
+                    .patch(0x5897, 0x03)
+                    .patch(0x5898, 0x03)
+                    .patch(0x5899, 0x03)
+                    .patch(0x589A, 0x03)
+                    .patch(0x589B, 0x03)
+                    .patch(0x589C, 0x03)
+                    .patch(0x589D, 0x03)
+                    .patch(0x589E, 0x03)
+                    .patch(0x589F, 0x03)
+                    .patch(0x58A0, 0x03)
+                    .patch(0x58A1, 0x03)
+                    .patch(0x58A2, 0x03)
+                    .patch(0x58A3, 0x03),
+                // Type >= 3 keeps an occupied slot after the budget expires.
+                Case::new("type3-force-slot")
+                    .patch(0x100, 0x00)
+                    .patch(0x101, 0x00)
+                    .patch(0x102, 0x10)
+                    .patch(0x103, 0x20)
+                    .patch(0x104, 0x00)
+                    .patch(0x105, 0x03)
+                    .patch(0x42E4, 0x00)
+                    .patch(0x42E5, 0x00)
+                    .patch(0x52E5, 0x00)
+                    .patch(0x5896, 0x03)
+                    .patch(0x5897, 0x03)
+                    .patch(0x5898, 0x03)
+                    .patch(0x5899, 0x03)
+                    .patch(0x589A, 0x03)
+                    .patch(0x589B, 0x03)
+                    .patch(0x589C, 0x03)
+                    .patch(0x589D, 0x03)
+                    .patch(0x589E, 0x03)
+                    .patch(0x589F, 0x03)
+                    .patch(0x58A0, 0x03)
+                    .patch(0x58A1, 0x03)
+                    .patch(0x58A2, 0x03)
+                    .patch(0x58A3, 0x03),
+                // RNG half-byte below the type-1 threshold flips x velocity.
+                Case::new("neg-x")
+                    .patch(0x100, 0x00)
+                    .patch(0x101, 0x00)
+                    .patch(0x102, 0x10)
+                    .patch(0x103, 0x20)
+                    .patch(0x104, 0x00)
+                    .patch(0x105, 0x01)
+                    .patch(0x42E4, 0x00)
+                    .patch(0x42E5, 0x01)
+                    .patch(0x52E5, 0x00),
+                // Type 4 takes the unconditional NegY branch.
+                Case::new("neg-y")
+                    .patch(0x100, 0x00)
+                    .patch(0x101, 0x00)
+                    .patch(0x102, 0x10)
+                    .patch(0x103, 0x20)
+                    .patch(0x104, 0x00)
+                    .patch(0x105, 0x04)
+                    .patch(0x42E4, 0x00)
+                    .patch(0x42E5, 0x00)
+                    .patch(0x52E5, 0x00),
+                // $52E0 starts at 1, so the second fragment reuses the colour.
+                Case::new("reuse-color")
+                    .patch(0x100, 0x00)
+                    .patch(0x101, 0x00)
+                    .patch(0x102, 0x10)
+                    .patch(0x103, 0x20)
+                    .patch(0x104, 0x00)
+                    .patch(0x105, 0x01)
+                    .patch(0x42E4, 0x00)
+                    .patch(0x42E5, 0x02)
+                    .patch(0x52E5, 0x00),
+                Case::random("random0"),
+                Case::random("random1"),
+            ],
+        },
+        Routine {
             name: "explode_gun",
             entry: 0x6C06,
             cases: vec![
