@@ -1493,6 +1493,86 @@ fn routines() -> Vec<Routine> {
             ],
         },
         Routine {
+            name: "draw_para_body",
+            entry: 0x4C32,
+            cases: vec![
+                // $7E nonzero: four plain XOR rows and the $4C8D rts.
+                Case::new("plain-rows")
+                    .with_x(9)
+                    .with_y(0)
+                    .patch(0x76, 0x00)
+                    .patch(0x77, 0x80)
+                    .patch(0x7E, 0x01),
+                // $7E zero and all four pixels zero: branch skips every jsr.
+                Case::new("check-all-zero")
+                    .with_x(9)
+                    .with_y(0)
+                    .patch(0x76, 0x00)
+                    .patch(0x77, 0x80)
+                    .patch(0x7E, 0x00)
+                    .patch(0x8028, 0x00)
+                    .patch(0x802C, 0x00)
+                    .patch(0x8030, 0x00)
+                    .patch(0x8034, 0x00),
+                // A nonzero first pixel takes the check_fall_hit jsr.
+                Case::new("check-hit-first")
+                    .with_x(9)
+                    .with_y(0)
+                    .patch(0x76, 0x00)
+                    .patch(0x77, 0x80)
+                    .patch(0x7E, 0x00)
+                    .patch(0x8028, 0x01)
+                    .patch(0x802C, 0x00)
+                    .patch(0x8030, 0x00)
+                    .patch(0x8034, 0x00),
+                // Nonzero pixels in every row take all four jsrs.
+                Case::new("check-hit-all")
+                    .with_x(9)
+                    .with_y(0)
+                    .patch(0x76, 0x00)
+                    .patch(0x77, 0x80)
+                    .patch(0x7E, 0x00)
+                    .patch(0x8028, 0x02)
+                    .patch(0x802C, 0x04)
+                    .patch(0x8030, 0x08)
+                    .patch(0x8034, 0x10),
+                Case::random("random0"),
+                Case::random("random1"),
+            ],
+        },
+        Routine {
+            name: "draw_para_no_chute",
+            entry: 0x4BCB,
+            cases: vec![
+                Case::new("slot0-row0").with_x(0).with_y(0),
+                Case::new("slot0-row7").with_x(0).with_y(7),
+                Case::new("slot5-row3").with_x(5).with_y(3),
+                Case::new("last-slot-row7").with_x(35).with_y(7),
+                Case::random("random0"),
+                Case::random("random1"),
+            ],
+        },
+        Routine {
+            name: "explode_para",
+            entry: 0x4D36,
+            cases: vec![
+                Case::new("slot0")
+                    .with_x(0)
+                    .patch(0x436F, 0x20)
+                    .patch(0x4370, 0x30),
+                Case::new("slot5")
+                    .with_x(5)
+                    .patch(0x4374, 0x7F)
+                    .patch(0x4375, 0xB4),
+                Case::new("last-slot")
+                    .with_x(35)
+                    .patch(0x4392, 0x01)
+                    .patch(0x4393, 0xFE),
+                Case::random("random0"),
+                Case::random("random1"),
+            ],
+        },
+        Routine {
             name: "explode_gun",
             entry: 0x6C06,
             cases: vec![

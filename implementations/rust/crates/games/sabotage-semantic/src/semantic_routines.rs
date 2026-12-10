@@ -49,6 +49,9 @@ pub fn dispatch<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
         0x628a => update_fliers(c, bus),
         0x58f8 => check_sabotage(c, bus),
         0x454d => drop_para(c, bus),
+        0x4d36 => explode_para(c, bus),
+        0x4bcb => draw_para_no_chute(c, bus),
+        0x4c32 => draw_para_body(c, bus),
         0x40dd => late_entry(c, bus),
         0x5dea => fire_shell(c, bus),
         0x5eac => update_shells(c, bus),
@@ -3660,6 +3663,107 @@ fn do_draw<B: Bus>(c: &mut Cpu, bus: &mut B) {
         return;
     }
     do_rts(c, bus, 0x60, 0xAD);
+}
+
+/// `$4C32-$4CE6`: draw the para body/chute rows. Entry A is the already-XORed
+/// first body pixel. `$7E` nonzero takes the plain XOR rows; zero takes the
+/// body rows, where each nonzero pixel calls `check_fall_hit` first.
+fn draw_para_body<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    sta_ind_y(c, bus, 0x76);
+    inx(c, bus, 0xBD);
+    lda_abs_x(c, bus, 0x4D5E);
+    sta_zp(c, bus, 0x77);
+    lda_abs_x(c, bus, 0x4E1E);
+    sta_zp(c, bus, 0x76);
+    lda_ind_y(c, bus, 0x76);
+    eor_imm(c, bus, 0x3E);
+    sta_ind_y(c, bus, 0x76);
+    inx(c, bus, 0xA5);
+    lda_zp(c, bus, 0x7E);
+    let zero = c.z;
+    let _ = branch_rel(c, bus, 0xF0, 0x44, zero, 0xBD);
+    if zero {
+        draw_para_body_check(c, bus);
+    } else {
+        draw_para_body_plain(c, bus);
+    }
+}
+
+/// `$4C4A-$4C8D`: plain XOR rows, no collision test.
+fn draw_para_body_plain<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    const IMM: [u8; 4] = [0x5D, 0x1C, 0x14, 0x22];
+    for (i, &imm) in IMM.iter().enumerate() {
+        lda_abs_x(c, bus, 0x4D5E);
+        sta_zp(c, bus, 0x77);
+        lda_abs_x(c, bus, 0x4E1E);
+        sta_zp(c, bus, 0x76);
+        lda_ind_y(c, bus, 0x76);
+        eor_imm(c, bus, imm);
+        sta_ind_y(c, bus, 0x76);
+        if i != 3 {
+            inx(c, bus, 0xBD);
+        }
+    }
+    do_rts(c, bus, 0x60, 0xBD);
+}
+
+/// `$4C8E-$4CE5`: body rows; each nonzero pixel calls `check_fall_hit`.
+fn draw_para_body_check<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    const IMM: [u8; 4] = [0x5D, 0x1C, 0x14, 0x22];
+    const RET: [u16; 4] = [0x4C9F, 0x4CB5, 0x4CCB, 0x4CE1];
+    for (i, &imm) in IMM.iter().enumerate() {
+        if i != 0 {
+            inx(c, bus, 0xBD);
+        }
+        lda_abs_x(c, bus, 0x4D5E);
+        sta_zp(c, bus, 0x77);
+        lda_abs_x(c, bus, 0x4E1E);
+        sta_zp(c, bus, 0x76);
+        lda_ind_y(c, bus, 0x76);
+        let zero = c.z;
+        let _ = branch_rel(c, bus, 0xF0, 0x03, zero, 0x20);
+        if !zero && !jsr_to(c, bus, 0xE6, 0x4C, RET[i]) {
+            return;
+        }
+        eor_imm(c, bus, imm);
+        sta_ind_y(c, bus, 0x76);
+    }
+    do_rts(c, bus, 0x60, 0x48);
+}
+
+/// `$4BCB-$4C32`: draws the chute-less falling paratrooper row. Bumps X to
+/// the body row, projects the hires address through the column tables, XORs
+/// the `$08` body pixel and tail-jumps into `draw_para_body` at `$4C32`.
+fn draw_para_no_chute<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    inx(c, bus, 0xE8);
+    inx(c, bus, 0xE8);
+    inx(c, bus, 0xE8);
+    inx(c, bus, 0xBD);
+    lda_abs_x(c, bus, 0x4D5E);
+    sta_zp(c, bus, 0x77);
+    lda_abs_x(c, bus, 0x4E1E);
+    sta_zp(c, bus, 0x76);
+    lda_ind_y(c, bus, 0x76);
+    eor_imm(c, bus, 0x08);
+    jmp_abs(c, bus, 0x4C32);
+}
+
+/// `$4D36-$4D4A`: push the para's x/y position plus three zero bytes and tail
+/// into `AddShrapnel` at `$510E`. The routine leaves `pc` at `$510E`; the
+/// generated stream runs the callee and its `rts` at `$4D49` returns to the
+/// caller.
+fn explode_para<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    pha(c, bus, 0xBD);
+    lda_abs_x(c, bus, 0x436F);
+    pha(c, bus, 0xA9);
+    lda_imm(c, bus, 0x00);
+    pha(c, bus, 0xBD);
+    lda_abs_x(c, bus, 0x4370);
+    pha(c, bus, 0xA9);
+    lda_imm(c, bus, 0x00);
+    pha(c, bus, 0x48);
+    pha(c, bus, 0x20);
+    jsr_push(c, bus, 0x0E, 0x51);
 }
 
 /// `$454D-$4571`: RNG gate and free-slot scan for a paratrooper drop.
