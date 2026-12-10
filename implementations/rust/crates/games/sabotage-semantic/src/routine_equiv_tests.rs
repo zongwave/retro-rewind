@@ -450,6 +450,17 @@ fn hole_check_case() -> Case {
     case
 }
 
+fn drop_para_busy_case() -> Case {
+    let mut case = Case::new("no-free-slot")
+        .patch(0x42E4, 0x00)
+        .patch(0x42E5, 0x00)
+        .patch(0x42ED, 0xFF);
+    for i in 0..40u16 {
+        case = case.patch(0x436D + i, 0x01);
+    }
+    case
+}
+
 /// Read a byte from the committed post-boot data image (0 if absent).
 fn data_byte(addr: u16) -> u8 {
     for t in crate::data::DATA.as_chunks::<3>().0 {
@@ -1443,6 +1454,42 @@ fn routines() -> Vec<Routine> {
                     .patch(0x5B28, 0x01)
                     .patch(0x5B26, 0x00)
                     .patch(0x5B2D, 0x01),
+            ],
+        },
+        Routine {
+            name: "drop_para",
+            entry: 0x454D,
+            cases: vec![
+                // Threshold 0 always bails after the RNG update.
+                Case::new("bail")
+                    .patch(0x42E4, 0x00)
+                    .patch(0x42E5, 0x00)
+                    .patch(0x42ED, 0x00),
+                // First slot is free: leave pc at $4571 for the tail.
+                Case::new("free-slot-first")
+                    .patch(0x42E4, 0x00)
+                    .patch(0x42E5, 0x00)
+                    .patch(0x42ED, 0xFF)
+                    .patch(0x436D, 0x00)
+                    .patch(0x436E, 0x00),
+                // First slot busy, second free: exercises the loop tail.
+                Case::new("free-slot-later")
+                    .patch(0x42E4, 0x00)
+                    .patch(0x42E5, 0x00)
+                    .patch(0x42ED, 0xFF)
+                    .patch(0x436D, 0x01)
+                    .patch(0x436E, 0x00)
+                    .patch(0x4372, 0x00)
+                    .patch(0x4373, 0x00),
+                // All eight records busy: scan ends at $4570 and returns.
+                drop_para_busy_case(),
+                Case::random("random0"),
+                Case::random("random1")
+                    .patch(0x42E4, 0x00)
+                    .patch(0x42E5, 0x00)
+                    .patch(0x42ED, 0xFF)
+                    .patch(0x436D, 0x00)
+                    .patch(0x436E, 0x00),
             ],
         },
         Routine {

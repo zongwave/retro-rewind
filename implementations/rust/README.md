@@ -231,7 +231,8 @@ Rust（零 ROM 语义后端），先比 Original↔JS，再比 Rust↔JS，任�
 以及音效推进 `$6C5C`（事件号/计数推进、查表取脉宽、九次扬声器翻转与可调延时），
 以及伞兵投放决策 `$441C`（按地面列统计存活伞兵、快照各直升机预计落点与横向跨度、
 从 RNG 选定的槽位起轮转四个 flier 槽、命中首个不冲突跨度后经 `jsr_to()` 调用
-`drop_para`），以及轰炸机投弹决策 `$6928`（三个早退闸门、三槽空位扫描、
+`drop_para`），以及伞兵投放闸门 `$454D`（RNG 步进与阈值早退、以步长 5 扫描八个
+记录槽，命中空槽后把 `pc` 留在 `$4571` 交指令级流继续播种），以及轰炸机投弹决策 `$6928`（三个早退闸门、三槽空位扫描、
 十个字节步长的 flier 扫描、按方向与横向位置选择投放窗口、同槽/同列冲突检查，
 命中后从 flier 槽播种炸弹记录的列/x/y 并递减投弹计数），以及敌机生成
 `$619A`（RNG 步进与生成阈值、四槽空位扫描、16 位/8 位除法选出航线、
@@ -263,7 +264,7 @@ Rust（零 ROM 语义后端），先比 Original↔JS，再比 Rust↔JS，任�
 - key/key_latched/trigger/spkr/spkr_toggles/paddle/button/video；
 - **逐条总线访问序列**（地址 + 读值/写值）。
 
-测试位于 `sabotage-semantic/src/routine_equiv_tests.rs`，覆盖 32 个例程、206 个 case
+测试位于 `sabotage-semantic/src/routine_equiv_tests.rs`，覆盖 33 个例程、212 个 case
 （含定向边界与随机状态），不依赖 ROM、Node 或 golden 文件，CI 每次运行真实分支。
 一旦某个例程的分支/总线访问与原指令流不一致，会在首个分歧点报出上下文。
 

@@ -48,6 +48,7 @@ pub fn dispatch<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
         0x69d6 => update_bombs(c, bus),
         0x628a => update_fliers(c, bus),
         0x58f8 => check_sabotage(c, bus),
+        0x454d => drop_para(c, bus),
         0x40dd => late_entry(c, bus),
         0x5dea => fire_shell(c, bus),
         0x5eac => update_shells(c, bus),
@@ -3659,6 +3660,44 @@ fn do_draw<B: Bus>(c: &mut Cpu, bus: &mut B) {
         return;
     }
     do_rts(c, bus, 0x60, 0xAD);
+}
+
+/// `$454D-$4571`: RNG gate and free-slot scan for a paratrooper drop.
+/// When a free slot is found the routine leaves `pc` at `$4571` so the
+/// generated stream continues with `drop_para_cont`.
+fn drop_para<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    lda_abs(c, bus, 0x42E4);
+    adc_imm(c, bus, 0x57);
+    sta_abs(c, bus, 0x42E4);
+    eor_abs(c, bus, 0x42E5);
+    cmp_abs(c, bus, 0x42ED);
+    let bail = c.c;
+    let _ = branch_rel(c, bus, 0xB0, 0x13, bail, 0xA0);
+    if bail {
+        do_rts(c, bus, 0x60, 0xA6);
+        return;
+    }
+
+    ldy_imm(c, bus, 0x00);
+    loop {
+        lda_abs_y(c, bus, 0x436D);
+        ora_abs_y(c, bus, 0x436E);
+        let free = c.z;
+        let _ = branch_rel(c, bus, 0xF0, 0x0A, free, 0x98);
+        if free {
+            return;
+        }
+        tya(c, bus, 0x18);
+        clc(c, bus, 0x69);
+        adc_imm(c, bus, 0x05);
+        tay(c, bus, 0xC0);
+        cpy_imm(c, bus, 0x28);
+        if branch_rel(c, bus, 0x90, 0xEF, !c.c, 0x60) {
+            continue;
+        }
+        break;
+    }
+    do_rts(c, bus, 0x60, 0xA6);
 }
 
 #[inline]
