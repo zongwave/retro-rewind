@@ -32,9 +32,14 @@
 //! composition", never "2^32 enumerated". Everything this reader hands back is
 //! machine data; [`crate::gate`] is what it gets diffed against.
 //!
-//! What this channel cannot prove: *when* `$B210` runs, who writes the operand
-//! cells, or what any of the sixteen-bit pairs means — the three-way question
-//! P5b34 left open is still open, so nothing here may be quoted as a game rule.
+//! What this channel cannot prove: *when* `$B210` runs, and which *entity* the
+//! two rows compared by each leg actually are. The operand writer itself is
+//! closed elsewhere (P5b36: the last writer of all 24 record cells at
+//! comparison time is `record8`, A side fresh in the current iteration, B side
+//! stale by 1-5); this reader neither re-proves that nor leans on it. The
+//! arrival condition of the `$04` enable bits is likewise closed by P5b35 and
+//! is treated here as pure input. Nothing in this module may be quoted as a
+//! game rule.
 use crate::gate::{
     self, Code, Leg, Stations, ENTRY, EXIT_ALLOW, EXIT_BLOCK, INPUT_BYTES, LEGS, NEGATE_SUB,
     SEG_BITS,

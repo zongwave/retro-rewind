@@ -4,12 +4,19 @@
 //!
 //! **This module deliberately carries no `R-*` name.** What is proven here is a
 //! *filter*, not a game rule: the boolean function the machine computes over a
-//! handful of zero-page cells. Which writer owns those cells, what the sixteen
-//! bit pairs *mean* (whose distance to whose), and when the routine is called
-//! are all outside this channel — see the negative evidence in
-//! `workshop/evidence/p5c4_gate_grid.md`. Per the P5b34 ruling ("准不准比" is
-//! machine-level filter semantics), none of it may be rewritten as a gameplay
-//! rule, and nothing here reaches `Game::tick()`.
+//! handful of zero-page cells. Which writer owns those cells is settled by a
+//! different channel, not by this one: P5b36 shows that at comparison time the
+//! last writer of every operand cell is `record8`, with the A-side row loaded
+//! inside the current inner-loop iteration (`[$1B] == $1A`) and the B-side row
+//! loaded 1-5 iterations earlier (`[$1B] == $19`). That licenses one name and
+//! one only — "the record of the row slot `$1A` lives in, versus the record of
+//! the row slot `$19` lives in" — and *not* "player versus some enemy": which
+//! entity each row is remains unproven (P5b38), and *when* `$B210` runs is
+//! outside this channel as well. See §8.1 of
+//! `workshop/evidence/p5c4_gate_grid.md`, which records exactly this erratum.
+//! Per the P5b34 ruling ("准不准比" is machine-level filter semantics), none of
+//! it may be rewritten as a gameplay rule, and nothing here reaches
+//! `Game::tick()`.
 //!
 //! The shape, read byte by byte from the program image
 //! (`workshop/tools/disph.js 0b210 0b35a`):
