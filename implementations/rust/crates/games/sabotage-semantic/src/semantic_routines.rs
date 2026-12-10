@@ -56,6 +56,7 @@ pub fn dispatch<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
         0x6368 => erase_draw_flier(c, bus),
         0x4ce6 => check_fall_hit(c, bus),
         0x510e => add_shrapnel(c, bus),
+        0x52ee => update_shrapnel(c, bus),
         0x40dd => late_entry(c, bus),
         0x5dea => fire_shell(c, bus),
         0x5eac => update_shells(c, bus),
@@ -4282,6 +4283,217 @@ fn add_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
     ldx_abs(c, bus, 0x52E3);
     ldy_abs(c, bus, 0x52E4);
     do_rts(c, bus, 0x60, 0x00);
+}
+
+/// `$52EE-$5401`: two passes over the 14 shrapnel fragments. Pass 1 redraws
+/// the old frame from the `*_old_*` mirrors (XOR erase); pass 2 advances the
+/// RNG LCG with the 6502's live carry chain, probes collisions (background,
+/// para, flier), copies the new state into the old mirrors, then integrates x
+/// with the `$38` wrap and the sign-preserving `yvel >> 3` gravity shift.
+fn update_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    ldx_imm(c, bus, 0x00);
+    stx_zp(c, bus, 0x85);
+    loop {
+        lda_abs_x(c, bus, 0x58B2);
+        lsr_a(c, bus, 0x4A);
+        lsr_a(c, bus, 0x4A);
+        lsr_a(c, bus, 0x85);
+        sta_zp(c, bus, 0x83);
+        lda_abs_x(c, bus, 0x58DC);
+        sta_zp(c, bus, 0x86);
+        if !jsr_to(c, bus, 0x02, 0x54, 0x5302) {
+            return;
+        }
+        ldx_zp(c, bus, 0x85);
+        ldy_abs_x(c, bus, 0x58C0);
+        lda_abs_x(c, bus, 0x58EA);
+        sta_zp(c, bus, 0x8F);
+        lda_abs_x(c, bus, 0x58CE);
+        tax(c, bus, 0x20);
+        if !jsr_to(c, bus, 0x20, 0x54, 0x5313) {
+            return;
+        }
+        inc_zp(c, bus, 0x85);
+        ldx_zp(c, bus, 0x85);
+        cpx_imm(c, bus, 0x0E);
+        let more = !c.c;
+        if !branch_rel(c, bus, 0x90, 0xD7, more, 0xA2) {
+            break;
+        }
+    }
+
+    ldx_imm(c, bus, 0x00);
+    loop {
+        stx_zp(c, bus, 0x85);
+        lda_abs(c, bus, 0x42E4);
+        adc_imm(c, bus, 0xCB);
+        sta_abs(c, bus, 0x42E4);
+        lda_abs(c, bus, 0x42E5);
+        adc_imm(c, bus, 0x39);
+        sta_abs(c, bus, 0x42E5);
+        ldx_zp(c, bus, 0x85);
+        lda_abs_x(c, bus, 0x5850);
+        lsr_a(c, bus, 0x4A);
+        lsr_a(c, bus, 0x4A);
+        lsr_a(c, bus, 0x85);
+        sta_zp(c, bus, 0x83);
+        lda_abs_x(c, bus, 0x5896);
+        sta_zp(c, bus, 0x86);
+        if !jsr_to(c, bus, 0x02, 0x54, 0x5341) {
+            return;
+        }
+        ldx_zp(c, bus, 0x85);
+        ldy_abs_x(c, bus, 0x585E);
+        lda_abs_x(c, bus, 0x587A);
+        tax(c, bus, 0x20);
+        if !jsr_to(c, bus, 0x60, 0x54, 0x534D) {
+            return;
+        }
+        let no_coll = c.c;
+        if !branch_rel(c, bus, 0xB0, 0x13, no_coll, 0xA6) {
+            ldx_zp(c, bus, 0x85);
+            lda_abs_x(c, bus, 0x5896);
+            cmp_imm(c, bus, 0x03);
+            let skip = !c.c;
+            if !branch_rel(c, bus, 0x90, 0x0A, skip, 0x20) {
+                if !jsr_to(c, bus, 0x91, 0x54, 0x535B) {
+                    return;
+                }
+                let p_miss = !c.c;
+                if !branch_rel(c, bus, 0x90, 0x05, p_miss, 0x20) {
+                    if !jsr_to(c, bus, 0x52, 0x55, 0x5360) {
+                        return;
+                    }
+                    let f_miss = !c.c;
+                    let _ = branch_rel(c, bus, 0x90, 0x00, f_miss, 0xA6);
+                }
+            }
+        }
+
+        ldx_zp(c, bus, 0x85);
+        ldy_abs_x(c, bus, 0x585E);
+        lda_abs_x(c, bus, 0x58A4);
+        sta_zp(c, bus, 0x8F);
+        lda_abs_x(c, bus, 0x587A);
+        tax(c, bus, 0x20);
+        if !jsr_to(c, bus, 0x20, 0x54, 0x5373) {
+            return;
+        }
+        ldx_zp(c, bus, 0x85);
+        lda_abs_x(c, bus, 0x58A4);
+        sta_abs_x(c, bus, 0x58EA);
+        lda_abs_x(c, bus, 0x5850);
+        sta_abs_x(c, bus, 0x58B2);
+        lda_abs_x(c, bus, 0x585E);
+        sta_abs_x(c, bus, 0x58C0);
+        lda_abs_x(c, bus, 0x587A);
+        sta_abs_x(c, bus, 0x58CE);
+        lda_abs_x(c, bus, 0x5896);
+        sta_abs_x(c, bus, 0x58DC);
+
+        let dead = c.z;
+        let mut disable = false;
+        if !branch_rel(c, bus, 0xF0, 0x64, dead, 0xBD) {
+            lda_abs_x(c, bus, 0x5850);
+            clc(c, bus, 0x7D);
+            adc_abs_x(c, bus, 0x586C);
+            let non_neg = !c.n;
+            if !branch_rel(c, bus, 0x10, 0x09, non_neg, 0x18) {
+                clc(c, bus, 0x69);
+                adc_imm(c, bus, 0x38);
+                dec_abs_x(c, bus, 0x585E);
+                jmp_abs(c, bus, 0x53B0);
+            } else {
+                cmp_imm(c, bus, 0x38);
+                let in_range = !c.c;
+                if !branch_rel(c, bus, 0x90, 0x05, in_range, 0xE9) {
+                    sbc_imm(c, bus, 0x38);
+                    inc_abs_x(c, bus, 0x585E);
+                }
+            }
+            sta_abs_x(c, bus, 0x5850);
+            lda_abs_x(c, bus, 0x585E);
+
+            let t1 = c.n;
+            if branch_rel(c, bus, 0x30, 0x3C, t1, 0xF0) {
+                disable = true;
+            }
+            if !disable {
+                let t2 = c.z;
+                if branch_rel(c, bus, 0xF0, 0x3A, t2, 0xC9) {
+                    disable = true;
+                }
+            }
+            if !disable {
+                cmp_imm(c, bus, 0x26);
+                let t3 = c.c;
+                if branch_rel(c, bus, 0xB0, 0x36, t3, 0xAD) {
+                    disable = true;
+                }
+            }
+            if !disable {
+                lda_abs(c, bus, 0x42E4);
+                and_imm(c, bus, 0x1F);
+                let t4 = c.z;
+                if branch_rel(c, bus, 0xF0, 0x2F, t4, 0x38) {
+                    disable = true;
+                }
+            }
+            if !disable {
+                sec(c, bus, 0xFE);
+                inc_abs_x(c, bus, 0x5888);
+                inc_abs_x(c, bus, 0x5888);
+                let neg_y = c.n;
+                if !branch_rel(c, bus, 0x30, 0x01, neg_y, 0x18) {
+                    clc(c, bus, 0x08);
+                }
+                php(c, bus, 0xBD);
+                lda_abs_x(c, bus, 0x5888);
+                ror_a(c, bus, 0x28);
+                plp(c, bus, 0x08);
+                php(c, bus, 0x6A);
+                ror_a(c, bus, 0x28);
+                plp(c, bus, 0x6A);
+                ror_a(c, bus, 0x18);
+                clc(c, bus, 0x7D);
+                adc_abs_x(c, bus, 0x587A);
+                sta_abs_x(c, bus, 0x587A);
+                cmp_imm(c, bus, 0xBE);
+                let t5 = c.c;
+                if branch_rel(c, bus, 0xB0, 0x10, t5, 0xAC) {
+                    disable = true;
+                }
+            }
+            if !disable {
+                ldy_abs(c, bus, 0x42E8);
+                let t6 = !c.z;
+                if !branch_rel(c, bus, 0xD0, 0x10, t6, 0xBC) {
+                    ldy_abs_x(c, bus, 0x5896);
+                    cpy_imm(c, bus, 0x03);
+                    let t7 = !c.c;
+                    if !branch_rel(c, bus, 0x90, 0x09, t7, 0xC9) {
+                        cmp_imm(c, bus, 0x96);
+                        let t8 = !c.c;
+                        if !branch_rel(c, bus, 0x90, 0x05, t8, 0xA9) {
+                            disable = true;
+                        }
+                    }
+                }
+            }
+        }
+        if disable {
+            lda_imm(c, bus, 0x00);
+            sta_abs_x(c, bus, 0x5896);
+        }
+        inx(c, bus, 0xE0);
+        cpx_imm(c, bus, 0x0E);
+        let done = c.c;
+        if branch_rel(c, bus, 0xB0, 0x03, done, 0x4C) {
+            break;
+        }
+        jmp_abs(c, bus, 0x531D);
+    }
+    do_rts(c, bus, 0x60, 0xA5);
 }
 
 /// `$454D-$4571`: RNG gate and free-slot scan for a paratrooper drop.

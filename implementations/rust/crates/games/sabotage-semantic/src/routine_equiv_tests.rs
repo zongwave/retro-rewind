@@ -472,6 +472,24 @@ fn data_byte(addr: u16) -> u8 {
     0
 }
 
+fn shrap_slot0(case: Case, status: u8, xlo: u8, xhi: u8, y: u8, xvel: u8, yvel: u8) -> Case {
+    case.patch(0x5850, xlo)
+        .patch(0x585E, xhi)
+        .patch(0x587A, y)
+        .patch(0x5888, yvel)
+        .patch(0x5896, status)
+        .patch(0x586C, xvel)
+        .patch(0x58A4, 0x07)
+        .patch(0x58B2, xlo)
+        .patch(0x58C0, xhi)
+        .patch(0x58CE, y)
+        .patch(0x58DC, status)
+        .patch(0x58EA, 0x07)
+        .patch(0x42E4, 0x00)
+        .patch(0x42E5, 0x00)
+        .patch(0x42E8, 0x00)
+}
+
 fn routines() -> Vec<Routine> {
     vec![
         Routine {
@@ -1871,6 +1889,36 @@ fn routines() -> Vec<Routine> {
                     .patch(0x42E4, 0x00)
                     .patch(0x42E5, 0x02)
                     .patch(0x52E5, 0x00),
+                Case::random("random0"),
+                Case::random("random1"),
+            ],
+        },
+        Routine {
+            name: "update_shrapnel",
+            entry: 0x52EE,
+            cases: vec![
+                // All fragments dead: pass 1 erases old frames, pass 2 only
+                // advances the RNG and skips the movement block.
+                Case::new("all-dead")
+                    .patch(0x42E4, 0x00)
+                    .patch(0x42E5, 0x00)
+                    .patch(0x42E8, 0x00),
+                // Slot 0 live: draw old/new frames, collide probe, mirror copy,
+                // x/y integration.
+                shrap_slot0(Case::new("one-active"), 0x03, 0x10, 0x01, 0x40, 0x02, 0x08),
+                // x + negative velocity wraps below zero and borrows xhi.
+                shrap_slot0(Case::new("x-wrap-low"), 0x03, 0x00, 0x02, 0x40, 0xFE, 0x08),
+                // x + positive velocity crosses $38 and carries into xhi.
+                shrap_slot0(Case::new("x-wrap-high"), 0x03, 0x30, 0x01, 0x40, 0x10, 0x08),
+                // xhi becomes zero: disable after x integration.
+                shrap_slot0(Case::new("disable-xhi"), 0x03, 0x10, 0x00, 0x40, 0x00, 0x08),
+                // Gun timer non-zero takes the bne Next path.
+                shrap_slot0(Case::new("gun-timer"), 0x03, 0x10, 0x01, 0x40, 0x00, 0x08)
+                    .patch(0x42E8, 0x01),
+                // Status below 3 takes the bcc Next path.
+                shrap_slot0(Case::new("status-low"), 0x02, 0x10, 0x01, 0x40, 0x00, 0x08),
+                // y at/above the ground line takes the bcc Next path.
+                shrap_slot0(Case::new("y-above"), 0x03, 0x10, 0x01, 0x96, 0x00, 0x08),
                 Case::random("random0"),
                 Case::random("random1"),
             ],
