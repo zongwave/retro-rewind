@@ -1,0 +1,6 @@
+# P5c8 checksums  (dd2-record-grid/v1)
+2741f72b915ea7b56464c76c5e8ec2fc4c68133ee147f0b39af40ac0f8bd95b4  tapes/dd2_record_grid_v1.jsonl
+b1707c0d73e6e506d679ba93c8a9addebcb07a7c32ee9c018b4d5b0ffc396b05  tools/record_grid.js
+c525139991d8e75346f5ba6153777c00f91959730a114906e2c00aedd1360815  evidence/p5c8_record_grid.md
+35101d0f86ea00cbffe7980209d52f8e0a009461edb2d5d3d86ebd01cea7d82b  evidence/p5c8_gate.txt
+df525c8ff98d60ebf04863d73af9814aa36ed3a67abaf538e7911ae82898f93b  tapes/dd2_record_domain_v1.jsonl

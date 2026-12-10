@@ -45,6 +45,15 @@
 //! conjunction rather than an enumeration, and none of the six bytes has any
 //! evidenced meaning yet, so this law gets no `R-*` name either.
 //!
+//! A sixth channel covers the record domain's *loader* and stays machine-level
+//! as well: `dd2-record-grid/v1` ([`record_grid`]) executes `$B3D8..$B4D1` — the
+//! two-level indirection that picks a record row and copies its eight bytes into
+//! twelve zero-page cells, which P5c6/P5c7 read statically — point by point over
+//! stratified domains, and [`record`] re-diffs it. The loader has no evidenced
+//! game meaning yet (who calls it, what the eight columns mean and which entity a
+//! group number is all stay open), so it gets no `R-*` name and no path into
+//! `Game::tick()` either.
+//!
 //! Landed rules: **R-PAD-1** (input edge latch, [`PadLatch`]) and **R-MOVE-1**
 //! (motion kernel displacement, [`motion`]; its constants — table, coefficients,
 //! quadrant arms and the 24-bit write-back arithmetic — are machine-checked over
@@ -61,6 +70,8 @@ pub mod gate_grid;
 pub mod kernel_grid;
 pub mod motion;
 pub mod predicate_grid;
+pub mod record;
+pub mod record_grid;
 pub mod ring16;
 pub mod state_pred;
 pub mod state_pred_grid;
@@ -76,6 +87,14 @@ pub use gate_grid::{GateGrid, GateLive};
 pub use kernel_grid::{Arm, GridRow, Head, KernelGrid};
 pub use motion::{displacement, Coord24, MotionDelta, SINE_TABLE};
 pub use predicate_grid::{Exit, LiveGrid, LiveRecord, PredicateGrid};
+pub use record::{
+    alias_cell, index_of, load, resolve, sext_add, Addr, Load, Outcome, Raw, CELLS, ENTRY_FULL,
+    ENTRY_LOADER, EXIT_EMPTY, EXIT_LOADED, SENTINEL, SPAN_HI, SPAN_LO, TAB,
+};
+pub use record_grid::{
+    default_record_domain_path, default_record_grid_path, read_record_grid, Class,
+    Head as RecordGridHead, RecordGrid, Spec as RecordSpec,
+};
 pub use ring16::{
     abs_ring_delta16, beyond_threshold, ring_delta16, u16_from_le, RingPredicate, THRESHOLD,
 };
