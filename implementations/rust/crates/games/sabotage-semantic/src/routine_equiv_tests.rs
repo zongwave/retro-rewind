@@ -2144,6 +2144,53 @@ fn routines() -> Vec<Routine> {
             ],
         },
         Routine {
+            name: "cold_init",
+            entry: 0x4000,
+            cases: vec![Case::new("basic"), Case::random("random0")],
+        },
+        Routine {
+            name: "warm_init",
+            entry: 0x400E,
+            cases: vec![
+                // Current high byte below the record: no promotion.
+                Case::new("hi-lower")
+                    .patch(0x42EC, 0x00)
+                    .patch(0x42E7, 0x01),
+                // Current high byte above the record: promote.
+                Case::new("hi-higher")
+                    .patch(0x42EC, 0x02)
+                    .patch(0x42E7, 0x01),
+                // Equal high bytes, low byte below: no promotion.
+                Case::new("lo-lower")
+                    .patch(0x42EC, 0x01)
+                    .patch(0x42E7, 0x01)
+                    .patch(0x42EB, 0x00)
+                    .patch(0x42E6, 0x01),
+                // Equal high bytes, low byte above: promote.
+                Case::new("lo-higher")
+                    .patch(0x42EC, 0x01)
+                    .patch(0x42E7, 0x01)
+                    .patch(0x42EB, 0x02)
+                    .patch(0x42E6, 0x01),
+                // Equal scores: the tie is promoted.
+                Case::new("tie")
+                    .patch(0x42EC, 0x01)
+                    .patch(0x42E7, 0x01)
+                    .patch(0x42EB, 0x01)
+                    .patch(0x42E6, 0x01),
+                Case::random("random0"),
+            ],
+        },
+        Routine {
+            name: "erase_and_start",
+            entry: 0x42BC,
+            cases: vec![
+                Case::new("basic"),
+                Case::random("random0"),
+                Case::random("random1"),
+            ],
+        },
+        Routine {
             name: "explode_gun",
             entry: 0x6C06,
             cases: vec![

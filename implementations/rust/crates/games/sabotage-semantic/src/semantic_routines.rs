@@ -22,6 +22,9 @@ use apple2_machine::cpu::Cpu;
 /// next `step()` resumes through the normal dispatcher.
 pub fn dispatch<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
     match c.pc {
+        0x4000 => cold_init(c, bus),
+        0x400e => warm_init(c, bus),
+        0x42bc => erase_and_start(c, bus),
         0x4207 => delay_41k(c, bus),
         0x4212 => read_paddle(c, bus),
         0x423f => check_button(c, bus),
@@ -124,6 +127,77 @@ fn do_rts<B: Bus>(c: &mut Cpu, bus: &mut B, opcode: u8, dummy: u8) {
     let _ = bus.read(c.pc);
     c.pc = c.pc.wrapping_add(1);
     edge(c);
+}
+
+/// `$4000-$400E`: clear current score and high score, then fall through into
+/// `warm_init` at `$400E` (the dispatcher picks it up on the next step).
+fn cold_init<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    lda_imm(c, bus, 0x00);
+    sta_abs(c, bus, 0x42EB);
+    sta_abs(c, bus, 0x42EC);
+    sta_abs(c, bus, 0x42E6);
+    sta_abs(c, bus, 0x42E7);
+}
+
+/// `$400E-$4044`: promote the current score to the high score when it wins,
+/// redraw the title page, latch text mode and prime the key-wait delay.  The
+/// `$4039` DEX/BNE pause loop stays in the generated stream.
+fn warm_init<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    lda_abs(c, bus, 0x42EC);
+    cmp_abs(c, bus, 0x42E7);
+    let mut new_high = false;
+    if !branch_rel(c, bus, 0x90, 0x16, !c.c, 0xD0) {
+        if !branch_rel(c, bus, 0xD0, 0x08, !c.z, 0xAD) {
+            lda_abs(c, bus, 0x42EB);
+            cmp_abs(c, bus, 0x42E6);
+            if !branch_rel(c, bus, 0x90, 0x0C, !c.c, 0xAD) {
+                new_high = true;
+            }
+        } else {
+            new_high = true;
+        }
+    }
+    if new_high {
+        lda_abs(c, bus, 0x42EC);
+        sta_abs(c, bus, 0x42E7);
+        lda_abs(c, bus, 0x42EB);
+        sta_abs(c, bus, 0x42E6);
+    }
+    jsr_push(c, bus, 0x8C, 0x6D);
+    print_title(c, bus);
+    if c.pc != 0x402F {
+        return;
+    }
+    lda_abs(c, bus, 0xC051);
+    lda_abs(c, bus, 0xC054);
+    ldy_imm(c, bus, 0x00);
+    ldx_imm(c, bus, 0x00);
+}
+
+/// `$42BC-$42D5`: wipe four pages starting at `$1D00` through the `($74),Y`
+/// pointer, then jump into `cold_init`.
+fn erase_and_start<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    ldx_imm(c, bus, 0x03);
+    lda_imm(c, bus, 0x1D);
+    sta_zp(c, bus, 0x75);
+    lda_imm(c, bus, 0x00);
+    sta_zp(c, bus, 0x74);
+    ldy_imm(c, bus, 0x00);
+    loop {
+        loop {
+            sta_ind_y(c, bus, 0x74);
+            iny(c, bus, 0xD0);
+            if !branch_rel(c, bus, 0xD0, 0xFB, !c.z, 0xE6) {
+                break;
+            }
+        }
+        inc_zp(c, bus, 0x75);
+        dex(c, bus, 0xD0);
+        if !branch_rel(c, bus, 0xD0, 0xF6, !c.z, 0x4C) {
+            break;
+        }
+    }
+    jmp_abs(c, bus, 0x4000);
 }
 
 /// `$4207-$4211`: 32x256 nested busy-wait.
