@@ -1,0 +1,16 @@
+# P5b30 附录 · L3 口径校准：两次假手术（各命中一次，剥 IV 行后必须零差异）
+# 生成命令：node tools/decayreach2.js --diff iv2/base_r.jsonl iv2/sham_and.jsonl ; 同前 sham_or
+# 采集器：tools/decayreach.js（重钩逐事件）／tools/bfscan.js（轻钩全带普查）；分析层 tools/decayreach2.js 与本仓库 evidence/p5b30_chain.py
+# jsonl 原始轨迹不入库，sha256 见 p5b30_checksums.txt
+
+# P5b29 干预对照[diff] base=/tmp/p5b30/iv2/base_r.jsonl(4870 行)  iv=/tmp/p5b30/iv2/sham_and.jsonl(4871 行，剥除 IV 行 1)
+  IV 明细=f9609 addr$c4 s5 23→23
+  逐位比较：A=4870 行 B=4870 行  首个差异位次=无差异
+  多重集差额：仅 base=0 条  仅 iv=0 条
+  帧末分叉帧数=0/900  前 6 帧=[]
+
+# P5b29 干预对照[diff] base=/tmp/p5b30/iv2/base_r.jsonl(4870 行)  iv=/tmp/p5b30/iv2/sham_or.jsonl(4871 行，剥除 IV 行 1)
+  IV 明细=f9609 addr$c4 s5 23→23
+  逐位比较：A=4870 行 B=4870 行  首个差异位次=无差异
+  多重集差额：仅 base=0 条  仅 iv=0 条
+  帧末分叉帧数=0/900  前 6 帧=[]

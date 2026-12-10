@@ -1,0 +1,176 @@
+# P5b30 附录 · 静态层（写站形态普查＋通道解构＋两去向体内）
+# 生成命令：node tools/bfreach_static.js
+# 采集器：tools/decayreach.js（重钩逐事件）／tools/bfscan.js（轻钩全带普查）；分析层 tools/decayreach2.js 与本仓库 evidence/p5b30_chain.py
+# jsonl 原始轨迹不入库，sha256 见 p5b30_checksums.txt
+
+# P5b30 改写腿的两个去向 ＋ $bf,x 装载能力 静态层
+# 改写腿 ph$0994c：lda $bf,X / sec / sbc #$12 / tay / lda $9963,Y / beq +5 / sta $43,X / lsr $0316,X / …
+
+## [X1] $bf,x 写站全 ROM 形态普查（形态表同 P5b29：STA/STX/STY 的 zp,zpX,abs,absX,absY ＋ 六种 RMW ＋ 间接）
+    形态命中=33  落在已证 spans 且指令边界对齐=13  其余（未归属/未对齐）=20
+    ┌ 站址        指令            归属例程                     单值来源              候选常量集（上界）
+    │ ph$08b3e  sta $bf,X       slot_anim_watch_8b31        CONST 0x0            {0x0}
+    │ ph$09804  sta $bf,X       state59_relay_97fb          CONST 0x1e           {0x1e}
+    │ ph$1332c  sta $00bf,Y     slot_classify_b2dd          OTHER                {}+非恒值
+    │ ph$13340  sta $00bf,Y     slot_classify_b2dd          CONST 0x1c           {0x1c}
+    │ ph$13347  sta $00bf,Y     slot_classify_b2dd          CONST 0x19           {0x19,0x1c}
+    │ ph$18d82  sta $bf,X       grab_seq_8d3d               CONST 0x11           {0x11}
+    │ ph$19296  sta $bf,X       cmd_slot_init_927a          CONST 0x1e           {0x0,0x2,0x1e,0x50,0xb0}
+    │ ph$19345  sta $00bf,Y     slot_stream_spawn_92f7      TABLE_X $0448[定界未知]  {}+非恒值
+    │ ph$195c0  sta $bf         player_spawn_init_95ad      CONST 0x0            {0x0}
+    │ ph$1bb8e  sta $bf,X       pace_sched_tail_bb4f        CONST 0x1d           {0x1d}
+    │ ph$1bbfa  sta $bf,X       scene_mode5_service_bbf2    CONST 0x13           {0x13}
+    │ ph$1bc85  sta $bf,X       scene_gate_bc14             CONST 0x18           {0x18}
+    │ ph$1bdd8  sta $bf,X       scene_mode9_service_bd9a    CONST 0x1b           {0x1b}
+    └ 逐站判「能不能写 0x14 / 0x16」（候选集是上界：不含＝判不，含未知＝不可判）
+      候选集里含 0x14 或 0x16 的站=0；明确不含的站=11；**不可判**（A 来自内存/表/ALU/jsr 之后）的站=2
+      表域 [0x12,0x1e] 内**有站能装**的值=["0x13","0x18","0x19","0x1b","0x1c","0x1d","0x1e"]（站数 {"0x1e":2,"0x1c":2,"0x19":1,"0x1d":1,"0x13":1,"0x18":1,"0x1b":1}）
+      表域内**没有任何已证站能装**的值=["0x12","0x14","0x15","0x16","0x17","0x1a"]  ← 其中 0x14 与 0x16 正是表里两个非零项
+      ⇒ 表可达 ≠ 非零项可达：**装载通道侧**目前没有通往 0x14/0x16 的已知站。
+
+## [X1b] 两条不可判 $bf 站的通道解构（顺取数指令再走一跳；表址按**该指令自身 bank** 换算）
+    ### 通道 A：slot_classify_b2dd 的类别表腿（站点 ph$1332c sta $00bf,Y）
+      字节核对： ph$132f3 起四条 `lsr a`（把 $6a,x&$70 缩成类别号）   ph$1331b `dec $1a`   ph$13327 `lda $b364,Y`
+      索引来源：`lda $6a,X / and #$70` >>4 ⇒ 类别 cat∈{1..7}；`cmp #$3 beq`／`cmp #$5 beq` **两条早退**
+                  ；再 `dec $1a` ⇒ Y = cat−1 ⇒ 实际可达索引 = {0,1,3,5}（cat 1/2/4/6）
+      表 phys ph$13364-ph$13369（长度 6，定界依据＝min(宿主 span 末, 下一条已证例程入口)）
+      表内容（索引→值）= 0→0x12  1→0x14  2→0x15  3→0x16  4→0x17  5→0x1a
+      可达类别给出的 $bf 值集 = {0x12(cat1),0x14(cat2),0x16(cat4),0x1a(cat6)} ；索引 2/4（cat 3/5 早退）对应 0x15/0x17 走不到
+      ⇒ **该通道能写出 0x14/0x16**：索引1=0x14、索引3=0x16
+      同一例程在同一条腿上还写：$0448,x=#$80|(cat−1)、$3c,y=#$82、**$43,y=#$7f**、$044a,y|=#$20、$044c,x|=#$80
+        （y＝从槽 4 起找到的第一个 $3c 高位为 0 的槽；y>6 ⇒ rts ⇒ 只可能落在槽 4/5/6）
+    ### 通道 B：slot_stream_spawn_92f7 的流程序字节腿（站点 ph$19345 sta $00bf,Y）
+      字节核对： ph$19321 `lda ($2b),Y`   ph$1932e `sta $0448,X`   ph$19342 `lda $0448,X`   ph$19349 `lda $851c,Y`
+      值来源＝**流程序字节**：`lda ($2b),Y` 取一个字节 → 非零则 `sta $0448,X` → `lda $0448,X / sta $00bf,Y`
+      ⇒ 静态上无界（$2b:$2C 由 state_transition_a370 从 $A390 表装载，随状态而变），值域只有动态能答。
+      但紧接的一句用刚写入的 $bf 当索引查花名册表 phys ph$1851c-ph$1853b（长度 32，定界依据＝min(宿主 span 末, 下一条已证例程入口)）
+        非零项（$bf→表值）= 0x14→0x01  0x15→0x02  0x16→0x03  0x17→0x04  0x1a→0x05  ⇒ **ROM 承认合法的 $bf 取值恰是 {0x14,0x15,0x16,0x17,0x1a}**
+        以 0x14/0x16 为**下标**查该表 = 0x14→0x01、0x16→0x03（两项都非零 ⇒ 花名册把这两个值当作合法 $bf 登记）
+      同一条腿还写：$3c,y=#$82、$4a,y=#$20、**$43,y=#$7f**、$044c,x|=#$80、$0448,x=花名册表值|$80
+
+## [X1c] 通道解构后的 Q2 答案（**推翻 [X1] 初判**）
+    [X1] 按「候选常量集不含 ⇒ 判不」给过一条负面结论：表域非零值 0x14/0x16 无站能装。
+    解构后：通道 A 的类别表**直接含 0x14（cat 2）与 0x16（cat 4）**，通道 B 的流程序字节腿
+    经花名册表承认 0x14/0x15/0x16/0x17/0x1a 五个合法值 ⇒ **静态上 0x14/0x16 有装载通道**，
+    P5b29 带内观测到的 $bf=0x17 正是这两条通道的公共值（动态写手＝通道 B 的 ph$19345，见正文）。
+    并且两条通道都把 $43,y 写成 **#$7f**（不是倒计时类），所以「装载 0x14/0x16」与
+    「走改写腿」不是一回事：**改写腿要求槽先落进 96–101**；而 idx111 的 $bf==$16 快路径
+    只要求 $43,x 的 l7=111 且 bit7=0 ＋ $bf,x==$16，**不需要改写腿**。
+
+## [X1d] 量具／口径勘误（本批新踩与复现）
+    ① **P5b29 的 DR.tableOf 只在 phys==log 的 bank2 成立**：它拿 log 址直接当 phys 下标。
+       本批差点读错两处——log$B364 在 bank2 落在 `abs_delta_vs_four` 的**代码字节**（读出来是 opcode），
+       log$851C 在 bank2 落在 `anim_tag_848d` 体内；正确的表在取数指令自身 bank 的 phys ph$13364／ph$1851c。⇒ 表定界与值域必须先做 bank 换算。
+    ② `census` 的形态筛按「写指令自身基址＝$bf」⇒ 变基址别名写看不见。动态实测到 ph$1d7fb
+       `sta $0,X`（X=$bf 时 EA 落窗口）、ph$19049 `sta $c1,X`、ph$195f2 `sta $c0` 等同址异变量；
+       ⇒ 本层 13 站是**资格清单**，不是穷尽清单（值域判据一律以动态地址窗口钩为准）。
+    ③ `srcOf` 把 **RAM 数组**（$0448,x）也标成 TABLE_X[定界未知]：ROM 表与 RAM 数组不是一回事，
+       前者可枚举值域、后者不可 ⇒ 报告里分开写，不共用「表值域」口径。
+
+## [X2] 改写腿的表 $9963（逐字节读 ROM，长度定界 ph$09963–ph$0996f＝13 项 ⇔ $bf∈[0x12,0x1e]）
+    $0012→0x00  $0013→0x00  $0014→0x6f  $0015→0x00  $0016→0x66  $0017→0x00  $0018→0x00  $0019→0x00  $001A→0x00  $001B→0x00  $001C→0x00  $001D→0x00  $001E→0x00
+    非零项=2  $bf=0x14→0x6f(l7=111=idx111 state75_relay_9b2f) ；$bf=0x16→0x66(l7=102=idx102 state66_relay_9970)
+    登记一条与 idiom 注记的差异（**本批不动 idiom，只登记**）：idiom/statesvc.js 的
+    state60_65_countdown_9933 注记写作「13B=00 00 6f 00+00×9」，实字节第 4 项（$bf=0x16）＝0x66，不是 00。
+    P5b29 已按实字节给出两项非零；本批逐字节复核一致。
+
+## [X3] 谁能把路由送进两个去向 idx（已证对齐的 $43,x 写站共 117 条）
+    idx111（state75_relay_9b2f）：常量/候选站=0  表通道=3  不可判站=24
+      含该 idx 的表通道=1 不含的表通道=2（ph$09a46 TABLE_Y $9A71[0..11]、ph$09aad TABLE_Y $9AE1[0..11]）
+      表通道 ph$09957 sta $43,X state60_65_countdown_9933  TABLE_Y $9963[0..12] 命中 0x6f@2
+      不可判站=24/117（A 来自内存／RAM 数组／ALU／jsr 之后）
+    idx102（state66_relay_9970）：常量/候选站=0  表通道=3  不可判站=24
+      含该 idx 的表通道=1 不含的表通道=2（ph$09a46 TABLE_Y $9A71[0..11]、ph$09aad TABLE_Y $9AE1[0..11]）
+      表通道 ph$09957 sta $43,X state60_65_countdown_9933  TABLE_Y $9963[0..12] 命中 0x66@4
+      不可判站=24/117（A 来自内存／RAM 数组／ALU／jsr 之后）
+    ⇒ 「常量站能送」= 0；**ROM 常量表里通往 111/102 的只有改写腿那张 $9963**。
+      但「不可判站」>0 ⇒ 静态不能把「改写腿是唯一通道」判死——本批动态正好抓到一条不走改写腿的 idx111 入口，见证据正文 §5（tape_advL4 f10992→f10995：改写腿入口 0 次而 idx111 入口 1 次）。
+
+## [X4] 两个去向的体内反汇编 ＋ 参数动作表（运动尾 kind 与再路由能力）
+### state75_relay_9b2f  entry=ph$09b2f  spans=ph$09b2f-ph$09b62
+    运动尾 kind=none（体内不含运动内核调用）
+      ph$09b2f  lda $43,X
+      ph$09b31  bmi ph$9b46
+      ph$09b33  lda $bf,X
+      ph$09b35  cmp #$16
+      ph$09b37  bne ph$9b3e
+      ph$09b39  lda #$6c
+      ph$09b3b  sta $43,X
+      ph$09b3d  rts $2620
+      ph$09b3e  jsr $a026
+      ph$09b41  lda #$22
+      ph$09b43  jsr $c006
+      ph$09b46  lda #$34
+      ph$09b48  jsr $a370
+      ph$09b4b  lda $43,X
+      ph$09b4d  and #$7f
+      ph$09b4f  cmp #$7f
+      ph$09b51  bne ph$9b57
+      ph$09b53  lda #$0
+      ph$09b55  sta $3c,X
+      ph$09b57  rts $1312
+      ph$09b58  kil $1413
+      ph$09b59  slo ($14),Y
+      ph$09b5b  ora $16,X
+      ph$09b5d  slo $18,X
+      ph$09b5f  ora $ff1a,Y
+    站内参数写=ph$09b3b $43,x 路由选择子（sta $43,X） ；ph$09b55 $3c,x 槽扫描门（sta $3c,X）
+    站内 $43,x 写（判「会不会再改路由」）=ph$09b3b sta $43,X
+    站内调用=ph$09b3e jsr $a026→slot_reset_deactivate_a026 ；ph$09b43 jsr $c006→far 跳表项（$C000 窗） ；ph$09b48 jsr $a370→state_transition_a370
+
+### state66_relay_9970  entry=ph$09970  spans=ph$09970-ph$09996
+    运动尾 kind=none（体内不含运动内核调用）
+      ph$09970  lda $43,X
+      ph$09972  bmi ph$9977
+      ph$09974  jsr $a026
+      ph$09977  lda #$30
+      ph$09979  jsr $a370
+      ph$0997c  lda $43,X
+      ph$0997e  and #$7f
+      ph$09980  cmp #$7f
+      ph$09982  bne ph$9988
+      ph$09984  lda #$0
+      ph$09986  sta $3c,X
+      ph$09988  lda $c7,X
+      ph$0998a  and #$7f
+      ph$0998c  cmp #$5
+      ph$0998e  bne ph$9995
+      ph$09990  lda #$24
+      ph$09992  jsr $c006
+      ph$09995  rts $0004
+    站内参数写=ph$09986 $3c,x 槽扫描门（sta $3c,X）
+    站内 $43,x 写（判「会不会再改路由」）=无
+    站内调用=ph$09974 jsr $a026→slot_reset_deactivate_a026 ；ph$09979 jsr $a370→state_transition_a370 ；ph$09992 jsr $c006→far 跳表项（$C000 窗）
+
+### 被调例程的参数动作（两去向共同的下半段）
+    slot_reset_deactivate_a026  entry=ph$0a026  参数写=sta $43,X ；sta $55,X
+    state_transition_a370  entry=ph$0a370  参数写=无（只查七组参数数组）
+    slot_stream_countdown_9f98  entry=ph$09f98  参数写=dec $55,X
+    flag_mirror_clamp  entry=ph$09dd2  参数写=sta $00c7,Y ；sta $00c7,Y
+    far_jump_bank5_c006＝$C000 跳表项（JMP $FC20→bank5 远包装）。idiom 注记把它按 A 的值称“音效编号”，
+    本批**不采用**该语义（未在本批取证范围内），只记「A 作参数、经 $C006 远跳表转出」。
+
+## [X5] 表装载值与 relay 自检值**互斥**（静态）
+    表给 $bf=0x14→idx111、$bf=0x16→idx102；而 idx111 体内只认 $bf,x==$16。
+    改写腿写入的 0x6f 是**非负数**（bit7=0）⇒ 下一圈进 idx111 时 guard `bmi` 不跳 ⇒ 走到 $bf 比较；
+    但此刻 $bf 仍是 0x14（就是它把路由送进来的）⇒ 比较不成立 ⇒ 走 jsr $a026＋$C006(#$22)＋$A370(#$34) 那条腿。
+    ⇒ **仅靠改写腿自身装载时，idx111 的 $bf==0x16 快路径（$43,x=#$6c 早退）走不到**：
+      要么 $bf 在「腿写入」与「下一圈路由」之间被改写，要么 $43,x=0x6f 由别的通道装载；
+      而 [X3] 表明别的通道目前只剩那 27 条含非恒值的站 ⇒ 静态不能判死，只有动态能判。
+    对照：idx102 体内**不读 $bf**，无此互斥问题。
+
+## [X6] idx111 快路径的目的地 idx108（唯一能把两个去向接回运动内核的静态边）
+    state72_table_9a9e  entry=ph$09a9e  运动尾 kind=tail9  hops=state72_table_9a9e:ph$9ad2→state70_snd_9a31 | state70_snd_9a31:ph$9a59→ph$9fbf(直线三连必到 $9E38)
+    ⇒ 静态链：改写腿 sta $43,X=#$6f →（下一圈）idx111 guard 非负 ∧ $bf,x==$16 → $43,x=#$6c
+       →（再下一圈）idx108 经 hops 抵达运动内核 $9E38。这条边**同时要求** $43=0x6f 与 $bf=0x16，
+       即 P5b29 的「装载选择子」与「装载状态向量」两条独立通道要在同一槽上碰头。
+
+## [X7] 静态层的答案与仍未闭合项
+    Q1（两去向的状态语义）＝**换态中继**：两者都是 TBL-$80CA 的 handler，体形是
+       guard($43,x bmi) →（可选装载）→ jsr $A026（park 选择子＋清 $55,x/$5c,x/$031d,x/$0335,x、$032d,x=$ff）
+       → A=#$34 / #$30 jsr $A370 换态（$A370＝A<<2 查 $A390 装流程序基址与计时表）→ 条件清 $3c,x（槽解除）
+       →（可选）经 $C006 远跳表带一个编号。两者运动尾都是 none ⇒ 改写腿的两个去向本身**不产生运动**；
+       唯一接回运动的静态边是 idx111 的 $bf==0x16 快路径 → idx108（kind=tail9）。
+    Q2（$bf 能不能被写成 0x14/0x16）＝13 条已证站里**没有任何一条的候选常量集含 0x14/0x16**，
+       但其中 2 条属「A 来自内存/表/ALU」不可判，且形态普查看不见别名/间接写 ⇒
+       **静态答不圆满，必须靠动态值域普查**（tools/bfscan.js，全磁带）。

@@ -1,0 +1,44 @@
+# P5b30 附录 · jsonl sha256（原始轨迹**不入库**，只登记指纹）
+# 口径：jsonl 是采集器逐事件输出，体积大且可由「磁带 + 采集器版本 + 命令行」重放；
+#       本批所有结论的复现路径见正文 §11，sha 用于确认「附录里的数字来自哪一份轨迹」。
+# 确定性：同一命令重复跑必须 sha 逐字节相同。本批三组：poke_lvl2 基线（四份同 sha＝量具修补前后对照）
+# 　　　　　　、play_l12 基线双跑、advL4 双跑——全部相同。
+
+## 观测带 tape_poke_lvl2（f9300–10199，干预窗口；基线 4,870 行）
+cfef799a889ebe1515601202145deee8b9ae2daea9d029f7e75e34df3d994bf9  iv/base.jsonl
+cfef799a889ebe1515601202145deee8b9ae2daea9d029f7e75e34df3d994bf9  iv/base2.jsonl
+cfef799a889ebe1515601202145deee8b9ae2daea9d029f7e75e34df3d994bf9  iv2/base_r.jsonl
+cfef799a889ebe1515601202145deee8b9ae2daea9d029f7e75e34df3d994bf9  iv2/base_r2.jsonl
+  ↑ 四份同一 sha：iv/base=修补前的采集、iv2/base_r=打补丁（--ge 与 !!警告）之后的复跑
+    ⇒ 量具修补对**无干预运行零影响**，P5b29 已入库的采集与 sha 不受本批改动影响。
+6763e3a468d44df1f91ff1b0c18667589d5ca4990deb6ce3f927091ae583b926  iv2/sham_and.jsonl
+6763e3a468d44df1f91ff1b0c18667589d5ca4990deb6ce3f927091ae583b926  iv2/sham_or.jsonl
+  ↑ 两次假手术 sha 相同（注入值＝原值 ⇒ 与彼此等价），但都**不等于**基线 sha：差别只在一条 [IV] 行。
+4f25c56a0debc8280cd9a18c088af00f8eac700df6a6658af93fbf8c7b1d8f85  iv2/iv_bf14.jsonl
+1101c2864f98f78f37f2141dcd6cea7477f5f0424d5cf111015b137b747fc2f4  iv2/iv_bf16.jsonl
+
+## 观测带 tape_play_l12（f9300–13199，10 次自然 sta；基线 46,714 行）
+618c72eed343bb5fef9c4d819f1771c9efcc60ec0572b66c24589b7284e4e8c6  iv2/p12_base.jsonl
+618c72eed343bb5fef9c4d819f1771c9efcc60ec0572b66c24589b7284e4e8c6  iv2/p12_base2.jsonl
+4ae8cd9ceb708ec74ca4f97894793798e02ec43d8f79597969f1de681d3d57c6  iv2/p12_wkeep957.jsonl
+  ↑ 双跑：p12_base == p12_base2。
+
+## 自然证人带 tape_advL4（f10300–11199，快路径；8,204 行）
+3485550ba54eb50a44636c38010eb125ccac048f4ed405b19de6bd86e4577ef5  d_advl4.jsonl
+3485550ba54eb50a44636c38010eb125ccac048f4ed405b19de6bd86e4577ef5  d_advl4_r2.jsonl
+  ↑ 双跑相同（采集摘要 d_advl4.txt 与 d_advl4_r2.txt 亦逐字节相同）。
+
+## 勘误②的实物：第一轮六份「干预」全部没触发 ⇒ 六份 sha 全等于基线
+cfef799a889ebe1515601202145deee8b9ae2daea9d029f7e75e34df3d994bf9  iv/base.jsonl
+cfef799a889ebe1515601202145deee8b9ae2daea9d029f7e75e34df3d994bf9  iv/base2.jsonl
+cfef799a889ebe1515601202145deee8b9ae2daea9d029f7e75e34df3d994bf9  iv/iv_bf14.jsonl
+cfef799a889ebe1515601202145deee8b9ae2daea9d029f7e75e34df3d994bf9  iv/iv_bf16.jsonl
+cfef799a889ebe1515601202145deee8b9ae2daea9d029f7e75e34df3d994bf9  iv/sham_and.jsonl
+cfef799a889ebe1515601202145deee8b9ae2daea9d029f7e75e34df3d994bf9  iv/sham_or.jsonl
+  ↑ 六份完全相同＝干预静默未落（--at 落在该槽未被扫描的帧上）。当时的「假手术 0 差异」全绿是**假通过**；
+    修具后（--ge ＋ ivFired==0 打 !!警告）的第二轮即 iv2/ 那一组，其 IV 触发=1 见 p5b30_collect_logs.txt。
+
+## 全磁带普查（33 带，bfscan 轻钩）
+  /tmp/p5b30/scan2/*.txt 共 33 份纯文本摘要，不入库；其聚合结果入册为 p5b30_census.txt。
+  普查为只读监视（不改内存）⇒ 无需 sha 契约；换机器重跑的判据是 p5b30_census.txt 里的
+  「静默变化合计=0 未反解合计=0」与三行 dom_* 值域。

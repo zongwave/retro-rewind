@@ -20,7 +20,9 @@
  *   [F] 帧末七槽快照（q43/q55/q316/q6c）——独立于总线写钩的第二观测通道
  * 用法: node tools/decayreach.js [--tape tape_play1] --frames 6000 --win 3227-6000 --json /tmp/d.jsonl
  *       干预：--wkeep <写手phys> [--wframe F]（写手冻结）／
- *             --fld 0x43|0x55 --at F --slot S --and 0x..|--or 0x..|--mov 0x.. [--each|--band] */
+ *             --fld <基址> --at F --slot S --and|--or|--mov 0x.. [--each|--band|--ge]
+ *             （--ge＝落在 frame>=F 的第一个该槽路由现场；不加则要求精确帧，帧号落在
+ *              该槽未被路由的帧上会**静默不触发**——P5b30 勘误） */
 const path=require("path"),fs=require("fs");
 const W=path.join(__dirname,".."), WD=path.join(W,"..");
 const argv=process.argv.slice(2),arg=(n,d)=>{const i=argv.indexOf(n);return i>=0?argv[i+1]:d;};
@@ -71,12 +73,16 @@ const snap=(X)=>({v43:m[A3+X],b7:b7(m[A3+X]),l7:l7(m[A3+X]),cls:clsOf(m[A3+X]),
   v316:m[D316+X],v55:m[A55+X],v6c:m[A6C+X],vbf:m[ABF+X],v3c:m[C3C+X]});
 /* ── [S] 路由现场（＋入口字段干预）──────────────────────────────────────────── */
 const IV=(arg("--fld",null)===null)?null:{base:NUM(arg("--fld",String(A3))),at:NUM(arg("--at","0")),
-  slot:NUM(arg("--slot","0")),and:arg("--and",null)===null?null:NUM(arg("--and","0xff")),
+  slot:NUM(arg("--slot","0")),ge:argv.includes("--ge"),and:arg("--and",null)===null?null:NUM(arg("--and","0xff")),
   or:arg("--or",null)===null?null:NUM(arg("--or","0")),mov:arg("--mov",null)===null?null:NUM(arg("--mov","0")),
   each:argv.includes("--each"),band:argv.includes("--band")};
 let ivFired=0;
 function applyIv(X){ if(!IV||X!==IV.slot) return null;
-  if(!IV.band&&frame!==IV.at) return null;
+  /* 勘误（P5b30）：--at F 是**精确帧**，而路由现场只在该槽真被扫描环读到时才存在。
+   * 某带某槽只在奇数帧被路由时，--at 一个偶数帧会让干预**静默不触发**：六条「干预」跑出来
+   * 是六份相同的基线（sha 全同），且假手术照样全绿＝假通过。故加 --ge＝落在 frame>=F 的
+   * 第一个该槽路由现场，并在末尾对 ivFired==0／wfltHit==0 显式报警。 */
+  if(!IV.band&&(IV.ge?frame<IV.at:frame!==IV.at)) return null;
   if(!IV.each&&!IV.band&&ivFired) return null;
   const addr=IV.base+X, pre=m[addr]; let post=pre;
   if(IV.and!==null) post=pre&IV.and; else if(IV.or!==null) post=pre|IV.or; else post=IV.mov;
@@ -250,6 +256,8 @@ console.log("  [T]$55 总线写="+tEv+"（基址＝$55 的倒计时写入 "+ownT
   "）未反解="+unresT+" 站点不在静态普查="+siteMissT+"  RMW 执行数(首腿)="+rmwPairT);
 console.log("  折半站执行按 cls="+JSON.stringify(Object.entries(dCls).sort()));
 console.log("  干预写入次数="+wfltHit+"  入口干预触发="+ivFired);
+if(IV&&ivFired===0) console.log("  !!警告 入口干预从未触发（该槽在请求帧没有路由现场；改用 --ge 落在下一个路由现场）⇒ 本批 L3 不成立");
+if(WFLT.length&&wfltHit===0) console.log("  !!警告 写手冻结从未命中（写手址或 --wframe 不对）⇒ 本批 L3 不成立");
 if(Object.keys(missByP).length) console.log("  [P]站点未登记明细="+JSON.stringify(Object.entries(missByP).sort((a,b)=>b[1]-a[1]).slice(0,12)));
 if(Object.keys(missByT).length) console.log("  [T]站点未登记明细="+JSON.stringify(Object.entries(missByT).sort((a,b)=>b[1]-a[1]).slice(0,12)));
 if(Object.keys(unresByP).length) console.log("  [P]未反解明细="+JSON.stringify(Object.entries(unresByP).sort((a,b)=>b[1]-a[1]).slice(0,8)));

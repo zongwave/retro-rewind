@@ -1,0 +1,48 @@
+# P5b30 附录 · 自然证人 A：tape_advL4 的快路径（idx111 入口与改写腿无关）
+# 生成命令：node tools/decayreach.js --tape tape_advL4 --frames 11200 --win 10300-11200 --json /tmp/p5b30/d_advl4.jsonl ; node tools/decayreach2.js <该 jsonl> ; python3 evidence/p5b30_chain.py --slot 4 --from 10985 --to 11000 <该 jsonl>
+# 采集器：tools/decayreach.js（重钩逐事件）／tools/bfscan.js（轻钩全带普查）；分析层 tools/decayreach2.js 与本仓库 evidence/p5b30_chain.py
+# jsonl 原始轨迹不入库，sha256 见 p5b30_checksums.txt
+
+## 该带的 [E4] 负面口径（改写腿 0 次 ⇒ idx111 入口与改写腿无关）
+## [E4] 倒计时 $55,x：装载→逐 tick dec→到 0 触发改写腿→路由去哪里
+  [C]dec 执行=0 条  [Y]改写腿入口=0  [Y]表改写 sta=0  ⇒ 表项为 0 被 beq 跳过=0 次（＝选择子原样留着，自留在 96–101）
+  本带内改写腿 0 次（play1 带内路由从不落进 96–101，与 P5b28 的「第七站 217 次只在 advL3」同形 ⇒ 负面证据）
+
+
+## 全带去向计数
+  [去向] handler 入口次数={"idx111/state75_relay_9b2f":1,"idx108/state72_table_9a9e":10}
+## 槽 4 逐事件链（f10985–f11000）
+### /tmp/p5b30/d_advl4.jsonl
+ S f10985 lap2747 l7=110 vbf=0x16 v55=1 v316=5
+ H f10985 lap2747 h登记=110 l7实际=110 ph$9b12
+ K f10985 lap2747 d=5 th=192 caller=ph$9fc5
+ A f10985 ph$9ee0 d=5 x=99/92/0
+ S f10987 lap2748 l7=110 vbf=0x16 v55=0 v316=5
+ H f10987 lap2748 h登记=110 l7实际=110 ph$9b12
+ K f10987 lap2748 d=5 th=192 caller=ph$9fc5
+ A f10987 ph$9ee0 d=5 x=242/89/0
+ S f10989 lap2749 l7=110 vbf=0x16 v55=2 v316=5
+ H f10989 lap2749 h登记=110 l7实际=110 ph$9b12
+ K f10989 lap2749 d=5 th=192 caller=ph$9fc5
+ A f10989 ph$9ee0 d=5 x=130/87/0
+ S f10991 lap2750 l7=110 vbf=0x16 v55=1 v316=5
+ H f10991 lap2750 h登记=110 l7实际=110 ph$9b12
+ K f10991 lap2750 d=5 th=192 caller=ph$9fc5
+ A f10991 ph$9ee0 d=5 x=19/85/0
+ P f10992 lap2751 ip=ph$b0f8 sta $43,X own=1 238→111 l7v=111 c1=ph$ae00
+ S f10993 lap2751 l7=111 vbf=0x16 v55=0 v316=5
+ H f10993 lap2751 h登记=111 l7实际=111 ph$9b2f
+ P f10993 lap2751 ip=ph$9b3b sta $43,X own=1 111→108 l7v=108 c1=None
+ S f10995 lap2752 l7=108 vbf=0x16 v55=0 v316=5
+ H f10995 lap2752 h登记=108 l7实际=108 ph$9a9e
+ P f10995 lap2752 ip=ph$a02a sta $43,X own=1 108→236 l7v=108 c1=ph$8065
+ K f10995 lap2752 d=1 th=192 caller=ph$9fc5
+ A f10995 ph$9ee0 d=1 x=150/82/0
+ S f10997 lap2753 l7=108 vbf=0x16 v55=2 v316=1
+ H f10997 lap2753 h登记=108 l7实际=108 ph$9a9e
+ K f10997 lap2753 d=1 th=192 caller=ph$9fc5
+ A f10997 ph$9ee0 d=1 x=24/82/0
+ S f10998 lap2754 l7=108 vbf=0x16 v55=1 v316=1
+ H f10998 lap2754 h登记=108 l7实际=108 ph$9a9e
+ K f10998 lap2754 d=1 th=192 caller=ph$9fc5
+ A f10998 ph$9ee0 d=1 x=155/81/0
