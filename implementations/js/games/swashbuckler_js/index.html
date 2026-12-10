@@ -6,7 +6,7 @@
   html, body { margin: 0; background: #000; height: 100%; overflow: hidden;
     font-family: 'Courier New', monospace; color: #78ff78; }
   #wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; }
-  canvas { image-rendering: pixelated; image-rendering: crisp-edges; border: 2px solid #2a5a2a;
+  canvas { image-rendering: pixelated; max-width: 96vw; max-height: calc(100vh - 92px); image-rendering: crisp-edges; border: 2px solid #2a5a2a;
     box-shadow: 0 0 40px #0a3a0a inset; background: #000; }
   #hint { margin-top: 10px; color: #5fbf5f; font-size: 14px; letter-spacing: 1px; }
   kbd { border: 1px solid #3a8a3a; background: #0a2a0a; padding: 1px 5px; border-radius: 3px; }
@@ -27,6 +27,8 @@
   const canvas = document.getElementById('screen');
   const ctx = canvas.getContext('2d');
   const buf = new ImageData(280, 192);
+  const off = document.createElement('canvas'); off.width = 280; off.height = 192;
+  const offCtx = off.getContext('2d');
   const world = Swash.makeWorld(1);
   world.best = Swash.readBest ? Swash.readBest() : 0;
   world.assets = (typeof SWASH_ASSETS !== 'undefined') ? SWASH_ASSETS : null;
@@ -54,7 +56,9 @@
 
   function render() {
     Swash.render(world, buf.data);
-    ctx.putImageData(buf, 0, 0);
+    offCtx.putImageData(buf, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(off, 0, 0, canvas.width, canvas.height);
     if (statusEl) {
       const z = world.z;
       statusEl.textContent = 'SCORE ' + Swash.score(world) + ' · LIVES ' + z.$09C2 +

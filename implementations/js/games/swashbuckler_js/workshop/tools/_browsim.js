@@ -20,11 +20,11 @@ function fakeEl(name) {
     name, handlers: {}, textContent: '',
     addEventListener(t, f) { (this.handlers[t] = this.handlers[t] || []).push(f); },
     focus() {},
-    getContext() { return { putImageData() {} }; },
+    getContext() { return { putImageData() {}, drawImage() {}, imageSmoothingEnabled: false }; },
   };
 }
 const canvas = fakeEl('screen'), statusEl = fakeEl('status');
-global.document = { getElementById: id => (id === 'screen' ? canvas : statusEl), hasFocus: () => true };
+global.document = { getElementById: id => (id === 'screen' ? canvas : statusEl), createElement: () => fakeEl('off'), hasFocus: () => true };
 global.ImageData = class { constructor(w, h) { this.width = w; this.height = h; this.data = new Uint8ClampedArray(w * h * 4); } };
 let rafQ = [];
 global.requestAnimationFrame = f => rafQ.push(f);
