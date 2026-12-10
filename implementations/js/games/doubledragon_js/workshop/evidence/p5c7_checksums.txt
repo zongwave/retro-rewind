@@ -1,0 +1,38 @@
+# P5c7 校验和（$00BF/$00C7 取值来源取证批次，2026-12-10）
+
+## 入库产物
+  tools/entity_source.js  sha256=3597f2393757e9bfef31703d717663b5c7c066fd431a04095b3fb098267ddb09  36271 B
+  tapes/dd2_source_domain_v1.jsonl  sha256=58e92c90336a2b68fd776620f9ac6ae40742bbeaa0e7f5c2f96b67f6af0ae4ee  927992 B（741 行）
+  evidence/p5c7_value_source.md  sha256=f8e45796f918f71d9a9d26ecfa6490125920742b1863e3b5ac838ec5e2d0bd94  18753 B
+  evidence/p5c7_recompute.py  sha256=a684368aa7e4da9c503332967b93bcb59446843b8e8cf124c480e62337de2852  19639 B
+  evidence/p5c7_recompute.txt  sha256=7d76662fca25594b48484b3ee4821cfdce2f55c62ac32b81c3ac7bd9ff9e433a  5476 B
+  本批不改 idiom 头注、不改 selector_static.js（§5⑤ 的 DEFR 差异只登记）
+
+## 输入磁带（已入库，本批只读）
+  tapes/tape_play1.json  sha256=6919a6187a2595dde13ce206fc8bf1abe3c67ce4041a0a090f6684a65cab335e  121859 B
+  tapes/tape_advL4.json  sha256=42c633e4d96260e2d47afd8ae9ce59dace4359aada270dd27b5a22a2bd6e3831  188692 B
+  tapes/tape_2p.json  sha256=4f5aaf2580131a5b3a8b64c41f7a2d995385e7b4af2930b3c26b20deb36e602b  50398 B
+
+## 事件流（不入库：三带合计 247,401,492 B；sha256 登记以备复现）
+  /tmp/p5c7/x_p1.jsonl     sha256=d0ced2d2041977d2d7a2d3ad555897d1ab37153b94f9d91d05ccfc73229f6643  41986508 B  play1 6,000 帧
+  /tmp/p5c7/x_2p.jsonl     sha256=f14536a8f0c5ad14b96f2c05ab955eb5c403d005282864699a1d5f1473f29dfe  69354540 B  2p 6,000 帧
+  /tmp/p5c7/x_advL4.jsonl  sha256=6b7a4b806ca990aecb1cb66663c561742e2618e220e2c4222f54760b10543abe  136060444 B  advL4 11,200 帧
+  /tmp/p5c7/x_p1_rerun.jsonl  sha256=d0ced2d2041977d2d7a2d3ad555897d1ab37153b94f9d91d05ccfc73229f6643  41986508 B（与 x_p1.jsonl cmp 0 差异）
+  三带命令一律带 --extra-sites [120827]（§2.3 的补挂站），不带时 play1 的 [A5] 未归属＝15
+  pass1（无补挂）读数不入库，只在 §2.3 引用其「未归属=15 全部来自 ph$1d7fb」一条
+
+## 确定性
+  golden：node tools/entity_source.js --emit-golden 两次（含换目录 /tmp 跑）⇒ cmp 0 差异，sha256 同上
+  动态层：同工具＋同磁带＋同 extra-sites 重跑 play1 ⇒ x_p1.jsonl 与 x_p1_rerun.jsonl sha256 相同（cmp 0 差异）
+  复算层：python3 evidence/p5c7_recompute.py 同命令重跑 ⇒ p5c7_recompute.txt 与重跑输出 cmp 0 差异，退出码 0
+
+## 门禁（本批 Rust 侧零改动 ⇒ 读数与 P5c5/P5c6 逐项相同）
+  cargo fmt -p double-dragon-ii -- --check: 通过
+  cargo clippy -p double-dragon-ii --all-targets: 0 警告（touch 全部 .rs 后重跑）
+  cargo test -p double-dragon-ii: 46 通过 1 ignored
+  cargo doc -p double-dragon-ii --no-deps: 仅 coef_at 一条遗留告警
+
+## 边界
+  R-MOVE-2 仍未命名；Game::tick() 未接线；机器级取值来源语义一律不命名 R-*；
+  JS 管归属配对／Python 管独立复算／Rust 只管已证数值律（R-MOVE-1）三者互不背书；
+  sabotage 由另一 agent 开发，本批未触碰、未 stage（暂存区 sabotage 计数 0）；未 push。
