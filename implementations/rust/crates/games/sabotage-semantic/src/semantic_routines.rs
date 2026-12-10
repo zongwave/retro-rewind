@@ -46,6 +46,7 @@ pub fn dispatch<B: Bus>(c: &mut Cpu, bus: &mut B) -> bool {
         0x4abe => update_paras(c, bus),
         0x4bc3 => delay_168(c, bus),
         0x69d6 => update_bombs(c, bus),
+        0x628a => update_fliers(c, bus),
         0x40dd => late_entry(c, bus),
         0x5dea => fire_shell(c, bus),
         0x5eac => update_shells(c, bus),
@@ -3077,6 +3078,174 @@ fn update_bombs<B: Bus>(c: &mut Cpu, bus: &mut B) {
     }
 }
 
+/// `$628A-$6367`: update the four flier records. Each record mirrors its
+/// status into the type byte, counts helicopters/bombers, rebuilds the old and
+/// new sprite pointers from the type and pixel offset, erases the old frame and
+/// draws the new one, integrates horizontal velocity with the 7-pixel tile
+/// wrap, retires off-screen records, integrates vertical velocity, then emits
+/// the rotor tone when any helicopter is active.
+fn update_fliers<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    ldx_imm(c, bus, 0x00);
+    stx_abs(c, bus, 0x6429);
+    stx_abs(c, bus, 0x42D5);
+
+    loop {
+        stx_zp(c, bus, 0x7D);
+        lda_abs_x(c, bus, 0x4345);
+        sta_zp(c, bus, 0x79);
+        tay(c, bus, 0xB9);
+        lda_abs_y(c, bus, 0x641F);
+        sta_zp(c, bus, 0x76);
+        lda_abs_y(c, bus, 0x6420);
+        sta_zp(c, bus, 0x77);
+        lda_abs_x(c, bus, 0x4349);
+        sta_abs_x(c, bus, 0x4345);
+        sta_zp(c, bus, 0x7A);
+
+        let inactive = c.z;
+        let _ = branch_rel(c, bus, 0xF0, 0x0C, inactive, 0xC9);
+        if !inactive {
+            cmp_imm(c, bus, 0x06);
+            let bomber = c.c;
+            let _ = branch_rel(c, bus, 0xB0, 0x05, bomber, 0xEE);
+            if !bomber {
+                inc_abs(c, bus, 0x6429);
+                let _ = branch_rel(c, bus, 0x90, 0x03, !c.c, 0xEE);
+            } else {
+                inc_abs(c, bus, 0x42D5);
+            }
+        }
+
+        tay(c, bus, 0xB9);
+        lda_abs_y(c, bus, 0x641F);
+        sta_zp(c, bus, 0x7B);
+        lda_abs_y(c, bus, 0x6420);
+        sta_zp(c, bus, 0x7C);
+
+        ldy_abs_x(c, bus, 0x4348);
+        lda_abs_y(c, bus, 0x6418);
+        clc(c, bus, 0x65);
+        adc_zp(c, bus, 0x76);
+        sta_zp(c, bus, 0x76);
+        let no_carry = !c.c;
+        let _ = branch_rel(c, bus, 0x90, 0x02, no_carry, 0xE6);
+        if !no_carry {
+            inc_zp(c, bus, 0x77);
+        }
+
+        ldy_abs_x(c, bus, 0x434C);
+        tya(c, bus, 0x9D);
+        sta_abs_x(c, bus, 0x4348);
+        lda_abs_y(c, bus, 0x6418);
+        clc(c, bus, 0x65);
+        adc_zp(c, bus, 0x7B);
+        sta_zp(c, bus, 0x7B);
+        let no_carry = !c.c;
+        let _ = branch_rel(c, bus, 0x90, 0x02, no_carry, 0xE6);
+        if !no_carry {
+            inc_zp(c, bus, 0x7C);
+        }
+
+        lda_abs_x(c, bus, 0x4346);
+        sta_zp(c, bus, 0x7E);
+        lda_abs_x(c, bus, 0x434A);
+        sta_abs_x(c, bus, 0x4346);
+        sta_zp(c, bus, 0x7F);
+        lda_abs_x(c, bus, 0x4347);
+        sta_zp(c, bus, 0x80);
+        lda_abs_x(c, bus, 0x434B);
+        sta_abs_x(c, bus, 0x4347);
+        sta_zp(c, bus, 0x81);
+
+        if !jsr_to(c, bus, 0x68, 0x63, 0x6304) {
+            return;
+        }
+
+        ldx_zp(c, bus, 0x7D);
+        clc(c, bus, 0xBD);
+        lda_abs_x(c, bus, 0x434D);
+        let leftward = c.n;
+        let _ = branch_rel(c, bus, 0x30, 0x0F, leftward, 0x7D);
+        if !leftward {
+            adc_abs_x(c, bus, 0x434C);
+            cmp_imm(c, bus, 0x07);
+            let no_wrap = !c.c;
+            let _ = branch_rel(c, bus, 0x90, 0x13, no_wrap, 0xFE);
+            if !no_wrap {
+                inc_abs_x(c, bus, 0x434B);
+                sbc_imm(c, bus, 0x07);
+                jmp_abs(c, bus, 0x6326);
+            }
+        } else {
+            adc_abs_x(c, bus, 0x434C);
+            let no_wrap = !c.n;
+            let _ = branch_rel(c, bus, 0x10, 0x06, no_wrap, 0xDE);
+            if !no_wrap {
+                dec_abs_x(c, bus, 0x434B);
+                clc(c, bus, 0x69);
+                adc_imm(c, bus, 0x07);
+            }
+        }
+
+        sta_abs_x(c, bus, 0x434C);
+        lda_abs_x(c, bus, 0x434B);
+        cmp_imm(c, bus, 0x2B);
+        let below_right = !c.c;
+        let _ = branch_rel(c, bus, 0x90, 0x09, below_right, 0xC9);
+        if !below_right {
+            cmp_imm(c, bus, 0xFD);
+            let past_left = c.c;
+            let _ = branch_rel(c, bus, 0xB0, 0x05, past_left, 0xA9);
+            if !past_left {
+                lda_imm(c, bus, 0x00);
+                sta_abs_x(c, bus, 0x4349);
+            }
+        }
+
+        lda_abs_x(c, bus, 0x434A);
+        clc(c, bus, 0x7D);
+        adc_abs_x(c, bus, 0x434E);
+        sta_abs_x(c, bus, 0x434A);
+        txa(c, bus, 0x18);
+        clc(c, bus, 0x69);
+        adc_imm(c, bus, 0x0A);
+        tax(c, bus, 0xC9);
+        cmp_imm(c, bus, 0x28);
+        let last = c.c;
+        let _ = branch_rel(c, bus, 0xB0, 0x03, last, 0x4C);
+        if !last {
+            jmp_abs(c, bus, 0x6292);
+            continue;
+        }
+
+        lda_abs(c, bus, 0x6429);
+        asl_a(c, bus, 0x0A);
+        asl_a(c, bus, 0x8D);
+        sta_abs(c, bus, 0x6429);
+        let silent = c.z;
+        let _ = branch_rel(c, bus, 0xF0, 0x0E, silent, 0xA9);
+        if silent {
+            do_rts(c, bus, 0x60, 0xA0);
+            return;
+        }
+
+        lda_imm(c, bus, 0x23);
+        sec(c, bus, 0xED);
+        sbc_abs(c, bus, 0x6429);
+        tay(c, bus, 0x2C);
+        loop {
+            bit_abs(c, bus, 0xC030);
+            nop(c, bus, 0x88);
+            dey(c, bus, 0xD0);
+            if !branch_rel(c, bus, 0xD0, 0xF9, !c.z, 0x60) {
+                break;
+            }
+        }
+        do_rts(c, bus, 0x60, 0xA0);
+        return;
+    }
+}
+
 #[inline]
 fn branch_rel<B: Bus>(
     c: &mut Cpu,
@@ -3550,6 +3719,26 @@ fn sbc_abs_x<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
     let _ = fetch_const(c, bus, 0xFD);
     let v = abs_x_read(c, bus, base);
     c.sbc(v);
+    edge(c);
+}
+
+#[inline]
+fn sbc_abs<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
+    let _ = fetch_const(c, bus, 0xED);
+    let v = abs_read(c, bus, base);
+    c.sbc(v);
+    edge(c);
+}
+
+/// `BIT abs`: read the operand, then copy bit 6 to V, bit 7 to N, and
+/// `A & operand == 0` to Z.
+#[inline]
+fn bit_abs<B: Bus>(c: &mut Cpu, bus: &mut B, base: u16) {
+    let _ = fetch_const(c, bus, 0x2C);
+    let v = abs_read(c, bus, base);
+    c.v = ((v >> 6) & 1) != 0;
+    c.z = (v & c.a) == 0;
+    c.n = (v >> 7) != 0;
     edge(c);
 }
 

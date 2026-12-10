@@ -1047,6 +1047,149 @@ fn routines() -> Vec<Routine> {
             ],
         },
         Routine {
+            name: "update_fliers",
+            entry: 0x628A,
+            cases: vec![
+                // All four records inactive: only the erase/draw helper runs.
+                Case::new("all-inactive")
+                    .patch(0x4345, 0x00)
+                    .patch(0x4349, 0x00)
+                    .patch(0x434F, 0x00)
+                    .patch(0x4353, 0x00)
+                    .patch(0x4359, 0x00)
+                    .patch(0x435D, 0x00)
+                    .patch(0x4363, 0x00)
+                    .patch(0x4367, 0x00),
+                // One helicopter: status 1, rightward velocity, rotor tone.
+                Case::new("heli-right")
+                    .patch(0x4345, 0x01)
+                    .patch(0x4346, 0x50)
+                    .patch(0x4347, 0x20)
+                    .patch(0x4348, 0x03)
+                    .patch(0x4349, 0x01)
+                    .patch(0x434A, 0x50)
+                    .patch(0x434B, 0x20)
+                    .patch(0x434C, 0x03)
+                    .patch(0x434D, 0x01)
+                    .patch(0x434E, 0x00)
+                    .patch(0x434F, 0x00)
+                    .patch(0x4353, 0x00)
+                    .patch(0x4359, 0x00)
+                    .patch(0x435D, 0x00)
+                    .patch(0x4363, 0x00)
+                    .patch(0x4367, 0x00),
+                // One bomber: status 6, leftward velocity, no rotor tone.
+                Case::new("bomber-left")
+                    .patch(0x4345, 0x06)
+                    .patch(0x4346, 0x50)
+                    .patch(0x4347, 0x20)
+                    .patch(0x4348, 0x03)
+                    .patch(0x4349, 0x06)
+                    .patch(0x434A, 0x50)
+                    .patch(0x434B, 0x20)
+                    .patch(0x434C, 0x03)
+                    .patch(0x434D, 0xFD)
+                    .patch(0x434E, 0x01)
+                    .patch(0x434F, 0x00)
+                    .patch(0x4353, 0x00)
+                    .patch(0x4359, 0x00)
+                    .patch(0x435D, 0x00)
+                    .patch(0x4363, 0x00)
+                    .patch(0x4367, 0x00),
+                // Rightward step reaches 7 and carries into x_hi.
+                Case::new("right-wrap")
+                    .patch(0x4345, 0x01)
+                    .patch(0x4346, 0x50)
+                    .patch(0x4347, 0x20)
+                    .patch(0x4348, 0x06)
+                    .patch(0x4349, 0x01)
+                    .patch(0x434A, 0x50)
+                    .patch(0x434B, 0x20)
+                    .patch(0x434C, 0x06)
+                    .patch(0x434D, 0x01)
+                    .patch(0x434E, 0x00)
+                    .patch(0x434F, 0x00)
+                    .patch(0x4353, 0x00)
+                    .patch(0x4359, 0x00)
+                    .patch(0x435D, 0x00)
+                    .patch(0x4363, 0x00)
+                    .patch(0x4367, 0x00),
+                // Leftward step borrows and wraps back to 6.
+                Case::new("left-wrap")
+                    .patch(0x4345, 0x01)
+                    .patch(0x4346, 0x50)
+                    .patch(0x4347, 0x20)
+                    .patch(0x4348, 0x02)
+                    .patch(0x4349, 0x01)
+                    .patch(0x434A, 0x50)
+                    .patch(0x434B, 0x20)
+                    .patch(0x434C, 0x02)
+                    .patch(0x434D, 0xFD)
+                    .patch(0x434E, 0x00)
+                    .patch(0x434F, 0x00)
+                    .patch(0x4353, 0x00)
+                    .patch(0x4359, 0x00)
+                    .patch(0x435D, 0x00)
+                    .patch(0x4363, 0x00)
+                    .patch(0x4367, 0x00),
+                // x_hi $2B is inside the off-screen kill window.
+                Case::new("offscreen-kill")
+                    .patch(0x4345, 0x01)
+                    .patch(0x4346, 0x50)
+                    .patch(0x4347, 0x2B)
+                    .patch(0x4348, 0x03)
+                    .patch(0x4349, 0x01)
+                    .patch(0x434A, 0x50)
+                    .patch(0x434B, 0x2B)
+                    .patch(0x434C, 0x03)
+                    .patch(0x434D, 0x00)
+                    .patch(0x434E, 0x00)
+                    .patch(0x434F, 0x00)
+                    .patch(0x4353, 0x00)
+                    .patch(0x4359, 0x00)
+                    .patch(0x435D, 0x00)
+                    .patch(0x4363, 0x00)
+                    .patch(0x4367, 0x00),
+                // x_hi $FD is past the left edge but is not retired.
+                Case::new("past-left-edge")
+                    .patch(0x4345, 0x01)
+                    .patch(0x4346, 0x50)
+                    .patch(0x4347, 0xFD)
+                    .patch(0x4348, 0x03)
+                    .patch(0x4349, 0x01)
+                    .patch(0x434A, 0x50)
+                    .patch(0x434B, 0xFD)
+                    .patch(0x434C, 0x03)
+                    .patch(0x434D, 0x00)
+                    .patch(0x434E, 0x00)
+                    .patch(0x434F, 0x00)
+                    .patch(0x4353, 0x00)
+                    .patch(0x4359, 0x00)
+                    .patch(0x435D, 0x00)
+                    .patch(0x4363, 0x00)
+                    .patch(0x4367, 0x00),
+                // Only the last record is active: loop tail reaches the tone.
+                Case::new("last-slot")
+                    .patch(0x4345, 0x00)
+                    .patch(0x4349, 0x00)
+                    .patch(0x434F, 0x00)
+                    .patch(0x4353, 0x00)
+                    .patch(0x4359, 0x00)
+                    .patch(0x435D, 0x00)
+                    .patch(0x4363, 0x01)
+                    .patch(0x4364, 0x50)
+                    .patch(0x4365, 0x20)
+                    .patch(0x4366, 0x03)
+                    .patch(0x4367, 0x01)
+                    .patch(0x4368, 0x50)
+                    .patch(0x4369, 0x20)
+                    .patch(0x436A, 0x03)
+                    .patch(0x436B, 0x01)
+                    .patch(0x436C, 0x00),
+                Case::random("random0"),
+            ],
+        },
+        Routine {
             name: "explode_gun",
             entry: 0x6C06,
             cases: vec![
