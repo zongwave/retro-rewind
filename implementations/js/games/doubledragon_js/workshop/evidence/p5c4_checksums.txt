@@ -1,0 +1,22 @@
+# P5c4 dd2-gate-grid/v1 校验和（2026-12-10）
+
+## 入库产物
+221a9f49923c60a939b377e4dd656cf6f8f95d3dfe29c0a914dbf3af982bc8a0  tapes/dd2_gate_grid_v1.jsonl
+7dfbf2b7b13631ec19320fc0408297162b6835fa7750ea12597687507369139d  tapes/dd2_gate_live_v1.jsonl
+8db6af68092d4a21894aa921d1161ae6c6cc9ab5431c0d2be2fa6189490afd2d  tools/gate_grid.js
+
+## 输入带（不入库，proxsite.js 原版采集）
+8e287050f0afc17727071f4ff1d7b04317d19a1dbbbaa9895ac4c67cb7fce433  /tmp/p5c4/px_tape_play1.jsonl
+97cfb3062d3a6f756b92365c25d77435697f63b34727eb7054decdb59b42ca46  /tmp/p5c4/px_tape_advL4.jsonl
+86586ba6e35d2516af13f0f3871f2cda3e008a4e369a170ababe96639070a572  /tmp/p5c4/px_tape_play1_12k.jsonl
+af87ca86c6a310ca4ccb1a98c5968bdafcf277b944897631d4e1511b9d52623e  /tmp/p5c4/px_tape_2p.jsonl
+
+## 尺寸
+1036195 tapes/dd2_gate_grid_v1.jsonl
+ 309725 tapes/dd2_gate_live_v1.jsonl
+1345920 总计
+
+## 门禁
+cargo fmt --check: 通过
+cargo clippy --all-targets: 0 警告
+cargo test: 46 通过 1 ignored

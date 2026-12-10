@@ -31,6 +31,12 @@
 //! threshold is machine-level filter semantics, so the law gets no `R-*` name
 //! and never reaches `Game::tick()` (see the P5b37 ruling quoted in [`ring16`]).
 //!
+//! A fifth channel covers the *distance gate* and stays machine-level as well:
+//! `dd2-gate-grid/v1` ([`gate_grid`]) executes `$B210` — the gate whose three
+//! signed comparisons P5b34 read statically — over its collapsible input domain
+//! and [`gate`] re-diffs it. Its verdict is filter semantics again, so it gets
+//! no `R-*` name and no path into `Game::tick()` either.
+//!
 //! A fourth channel covers a *state* predicate and stays machine-level too:
 //! `dd2-state-predicate-grid/v1` ([`state_pred_grid`]) executes `$B394` — the
 //! six-field gate that, per P5b37's funnel reading, rejects far more candidate
@@ -50,6 +56,8 @@
 
 pub mod domain;
 pub mod game;
+pub mod gate;
+pub mod gate_grid;
 pub mod kernel_grid;
 pub mod motion;
 pub mod predicate_grid;
@@ -60,6 +68,11 @@ pub mod trace;
 
 pub use domain::{EntityTable, Pad, PadLatch, SceneMode, Slot, SlotState, WorldPos};
 pub use game::Game;
+pub use gate::{
+    evaluate, leg_delta, leg_threshold, leg_verdict, leg_verdicts, magnitude, verdict, Code, Gate,
+    Leg, Stations, INPUT_BYTES, LEGS, SEG_BITS,
+};
+pub use gate_grid::{GateGrid, GateLive};
 pub use kernel_grid::{Arm, GridRow, Head, KernelGrid};
 pub use motion::{displacement, Coord24, MotionDelta, SINE_TABLE};
 pub use predicate_grid::{Exit, LiveGrid, LiveRecord, PredicateGrid};
