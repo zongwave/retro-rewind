@@ -1372,3 +1372,22 @@ $0A55 字面解释(lo=$1700+A,hi=+1):
 // 死段：$18A3 INC $08D0/DEC $08D1、$18A8 PHP;DEC $08D1;...$09C5>=$17=> LDA #$3C/STA $09DD/JSR $1A04
 //       绝对引用（JSR/JMP $18A3..$18CB）全码域零命中，前导字节非法码 => 判死码。
 // $19CF/$19D2（P11 已引）：jmp $1A68=INC $09C5; jmp $1A36（左低位）；jmp $1A6E=INC $09D5; jmp $1A22（右低位）。
+
+—— P11d（2026-12-10）敌方物种对照：$1E80 步进表全量 + 姿态字节 STA 触点 ——
+[由 node 直接从 fin_end_mem.bin 生成]
+== $1E80 step table (96B) pose=low5 bits ==
+1E80: d3 d2 d1 d1 d2 d1 d1 d1 93 94 93 92 91 91 91 91  poses: 13 12 11 11 12 11 11 11 13 14 13 12 11 11 11 11
+1E90: 11 d1 d1 d1 92 94 93 91 11 d1 d1 d1 d1 d1 d1 12  poses: 11 11 11 11 12 14 13 11 11 11 11 11 11 11 11 12
+1EA0: d2 d1 d2 d1 d2 d1 d2 d1 d1 d1 92 91 91 d1 d2 d1  poses: 12 11 12 11 12 11 12 11 11 11 12 11 11 11 12 11
+1EB0: 19 18 da 19 18 da 19 db 98 18 19 9a db db db db  poses: 19 18 1a 19 18 1a 19 1b 18 18 19 1a 1b 1b 1b 1b
+1EC0: da 18 da 19 18 18 db db 18 d8 1a 19 d8 db 19 db  poses: 1a 18 1a 19 18 18 1b 1b 18 18 1a 19 18 1b 19 1b
+1ED0: db db db db db d8 1a 19 9b 1c 9b 19 1a 18 99 18  poses: 1b 1b 1b 1b 1b 18 1a 19 1b 1c 1b 19 1a 18 19 18
+poses referenced: 13,12,11,14,19,18,1a,1b,1c
+
+== STA <posebyte> all touchpoints ==
+STA $08DE: $1068 $10BB $10D0 $10DB $111D $1131 $1239 $16B2
+STA $09D1: $1404 $1418 $145D $147D $15B2
+STA $09D2: $B3A $14B3 $14BB
+STA $09D3: $B3F $14D0 $14D8
+
+no LDA #$00 / STA <posebyte> sequence anywhere => spider pose0 never entered.
