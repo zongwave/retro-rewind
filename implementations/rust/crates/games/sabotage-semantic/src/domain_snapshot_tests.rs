@@ -18,6 +18,7 @@ fn snapshot_maps_documented_ram_layout() {
     m.poke(0x42ea, 0x30);
     m.poke(0x42e9, 0x2c);
     m.poke(0x42e8, 0xff);
+    m.poke(0x60ad, 0x01);
     m.poke(0x42d5, 0x02);
     m.poke(0x42d6, 0x11);
     m.poke(0x42d7, 0x16);
@@ -109,6 +110,7 @@ fn snapshot_maps_documented_ram_layout() {
     assert_eq!(s.old_gun_angle, 0x2c);
     assert_eq!(s.exploding_gun_counter, 0xff);
     assert!(s.gun_exploding());
+    assert_eq!(s.is_steerable, 1);
     assert_eq!(s.active_bomber_count, 2);
     assert_eq!(s.drop_event_counter, 0x11);
     assert_eq!(s.flier_create_counter, 0x16);

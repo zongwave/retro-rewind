@@ -13,7 +13,7 @@ without an Apple II emulator.
 | D1 | Snapshot protocol (`DomainSnapshot`, entity records, BCD scores, 8.8 fixed point) | done |
 | D2 | Read-only mirror (`GameState::from_snapshot`, queries, ground/landing helpers) | done |
 | D3 | Pure rules (`rules.rs`: score arithmetic, drop gates, turret, hit windows) | done |
-| D4 | Fixed-step tick (entity updates and collisions) | in progress: flier slice (`$628A`), bomb motion slice (`$69D6`), para motion slice (`$4ABE`), shrapnel spawn slice (`$510E`), para landing slice (`$4B0D` + landing branch) |
+| D4 | Fixed-step tick (entity updates and collisions) | in progress: flier slice (`$628A`), bomb motion slice (`$69D6`), para motion slice (`$4ABE`), shrapnel spawn slice (`$510E`), para landing slice (`$4B0D` + landing branch), shell motion slice (`$5EAC`) |
 | D5 | Front-end ports (native/WASM rendering) | planned |
 
 `sabotage-semantic` remains the behavioural oracle. `SemanticMachine::domain_snapshot()`
@@ -50,10 +50,20 @@ the type-4 y-velocity negate by +2 instead of +1, and the untouched `old_*`
 mirrors); the para landing slice calls it and the bomb-detonation slice
 will. The landing branch consumes shared state through `ParaWorld` (ground
 table, shrapnel pool, BCD score, RNG, `$52E5` scan cursor); the snapshot
-carries the cursor as `shrapnel_cursor`. Rendering side effects stay out of
-the domain contract, and `sabotage-semantic/src/domain_flier_tests.rs` /
+carries the cursor as `shrapnel_cursor`. The shell slice (`$5EAC`) latches
+the velocity once per shell — the stored `dx`/`dy` vector, or the `$60B8`
+gun-angle table (`SHELL_DELTA_TABLE`, 53 interleaved 8.8 entries) when
+`is_steerable` (`$60AD`, exported in the snapshot) is set — then runs the
+12/8-step budget, integrates `x += dx` / `y -= dy` with 16-bit wrapping,
+retires at `x_hi == 0` / `y_hi >= $BE` keeping the pre-motion record
+position, and writes the record back only on survival; the per-step screen
+probe that retires shells on para/bomb/flier hits reads HIRES and stays out
+of the domain model (the hit windows live in `rules.rs`). Rendering side
+effects stay out of the domain contract, and
+`sabotage-semantic/src/domain_flier_tests.rs` /
 `domain_bomb_tests.rs` / `domain_para_tests.rs` /
-`domain_para_landing_tests.rs` / `domain_shrapnel_tests.rs` diff the entity
+`domain_para_landing_tests.rs` / `domain_shell_tests.rs` /
+`domain_shrapnel_tests.rs` diff the entity
 state and the counters against the routines frame by frame. Remaining
 subsystems land as further diffed slices; see
 `docs/sabotage-domain-evaluation.md`.

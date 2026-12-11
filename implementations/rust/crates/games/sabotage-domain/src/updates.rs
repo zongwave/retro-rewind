@@ -6,11 +6,13 @@
 //! of the domain model by design; the cited routine entry lets
 //! `sabotage-semantic` diff the entity-state result of the same frame.
 
-use crate::entities::{Bomb, Flier, Para, Shrapnel};
+use crate::entities::{Bomb, Flier, Para, Shell, Shrapnel};
 use crate::rules::add_score;
-use crate::score::Bcd16;
+use crate::score::{Bcd16, Fixed8x8};
 use crate::spawn::{add_shrapnel, ShrapnelSpawn};
-use crate::state::{BOMB_SLOTS, FLIER_SLOTS, GROUND_COLUMNS, PARA_SLOTS, SHRAPNEL_SLOTS};
+use crate::state::{
+    BOMB_SLOTS, FLIER_SLOTS, GROUND_COLUMNS, PARA_SLOTS, SHELL_SLOTS, SHRAPNEL_SLOTS,
+};
 
 /// Counters `$628A` recomputes from scratch at the start of every frame.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -355,6 +357,123 @@ fn spawn_para_shrapnel(world: &mut ParaWorld, para: &Para) {
     let result = add_shrapnel(world.shrapnel, *world.rng, *world.shrapnel_cursor, &spawn);
     *world.rng = result.rng;
     *world.shrapnel_cursor = result.last_slot;
+}
+
+/// `$60B8`: the per-gun-angle shell velocity table, 53 entries of four
+/// interleaved bytes `[dy_lo, dy_hi, dx_lo, dx_hi]` (`$60B8..$618B`), each
+/// pair an 8.8 fixed-point pixel-per-step component. The profile is a unit
+/// circle fan — `dy ≈ 256·sin`, `dx ≈ 256·cos` over the angle
+/// sweep: entry 0 is all zeros, angle 1 flies straight along +x (`dx=256`),
+/// angle 28 straight up (`dy=256`), angle 52 back down to the other side
+/// (`dx=-252`). The game only ever indexes `4..=52` (see [`update_shells`]);
+/// the bytes come from the sparse post-boot RAM image in `sabotage-semantic`'s
+/// `data.rs`, and `domain_shell_tests.rs` pins them against the boot RAM.
+pub const SHELL_DELTA_TABLE: [u8; 212] = [
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x0f, 0x00, 0x00, 0x01, 0x1e, 0x00, 0xfe, 0x00,
+    0x2c, 0x00, 0xfc, 0x00, 0x3b, 0x00, 0xf9, 0x00, 0x49, 0x00, 0xf5, 0x00, 0x58, 0x00, 0xf1, 0x00,
+    0x65, 0x00, 0xeb, 0x00, 0x73, 0x00, 0xe5, 0x00, 0x80, 0x00, 0xde, 0x00, 0x8d, 0x00, 0xd6, 0x00,
+    0x99, 0x00, 0xcd, 0x00, 0xa5, 0x00, 0xc4, 0x00, 0xb0, 0x00, 0xba, 0x00, 0xba, 0x00, 0xb0, 0x00,
+    0xc4, 0x00, 0xa5, 0x00, 0xcd, 0x00, 0x99, 0x00, 0xd6, 0x00, 0x8d, 0x00, 0xde, 0x00, 0x80, 0x00,
+    0xe5, 0x00, 0x73, 0x00, 0xeb, 0x00, 0x65, 0x00, 0xf1, 0x00, 0x58, 0x00, 0xf5, 0x00, 0x49, 0x00,
+    0xf9, 0x00, 0x3b, 0x00, 0xfc, 0x00, 0x2c, 0x00, 0xfe, 0x00, 0x1e, 0x00, 0x00, 0x01, 0x0f, 0x00,
+    0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0xf1, 0xff, 0xfe, 0x00, 0xe2, 0xff, 0xfc, 0x00, 0xd4, 0xff,
+    0xf9, 0x00, 0xc5, 0xff, 0xf5, 0x00, 0xb7, 0xff, 0xf1, 0x00, 0xa8, 0xff, 0xeb, 0x00, 0x9b, 0xff,
+    0xe5, 0x00, 0x8d, 0xff, 0xde, 0x00, 0x80, 0xff, 0xd6, 0x00, 0x73, 0xff, 0xcd, 0x00, 0x67, 0xff,
+    0xc4, 0x00, 0x5c, 0xff, 0xba, 0x00, 0x50, 0xff, 0xb0, 0x00, 0x46, 0xff, 0xa5, 0x00, 0x3c, 0xff,
+    0x99, 0x00, 0x33, 0xff, 0x8d, 0x00, 0x2a, 0xff, 0x80, 0x00, 0x22, 0xff, 0x73, 0x00, 0x1b, 0xff,
+    0x65, 0x00, 0x15, 0xff, 0x58, 0x00, 0x0f, 0xff, 0x49, 0x00, 0x0b, 0xff, 0x3b, 0x00, 0x07, 0xff,
+    0x2c, 0x00, 0x04, 0xff,
+];
+
+/// `$5EAC-$5FCE`: advance the eight shell records by one frame (motion slice).
+///
+/// Per slot, in the original order:
+/// 1. a record with `status == 0` stops here — the original burns a per-slot
+///    busy-wait delay (`$5EB5-$5EC7`, timing only, the record never moves);
+/// 2. XOR-erase the pixel at the record position (`$5ECA-$5EE2`) — rendering,
+///    outside the domain model;
+/// 3. latch the velocity (`$5EE4-$5F1A`): `steerable == 0` reads the record's
+///    stored `dx`/`dy` — the vector `fire_shell` latched at launch;
+///    `steerable != 0` reads [`SHELL_DELTA_TABLE`] at `gun_angle * 4`, so the
+///    shell flies the live gun angle instead of its stored vector;
+/// 4. latch the step budget (`$5F32-$5F3B`): `(steerable ^ 1) << 2 + 8`, i.e.
+///    12 steps for a stored vector and 8 for the steered table velocity;
+/// 5. per step: `x += dx` as a wrapping 16-bit add (the lo carry enters hi)
+///    and retire the shell when the new `x_hi == 0` (`$5F4A` BEQ — the
+///    position wrapped below one pixel); then `y -= dy` as a wrapping 16-bit
+///    subtract (the lo borrow leaves hi) and retire when the new `y_hi >= $BE`
+///    (`$5F59` CMP + BCS — the shell left the top of the playfield); then
+///    probe the screen content at the new pixel (`$5F5D-$5F95`): a nonzero
+///    pixel runs the para/bomb/flier parity tests, any of which may retire
+///    the shell on a hit. The probe reads HIRES, which has no domain
+///    contract; the fixtures keep the screen empty, so the probe always
+///    misses and this slice stays pure motion — collision retirement lives
+///    in `shell_hits_para` / `shell_hits_bomb`.
+/// 6. budget exhausted (`$5F97-$5FB8`): XOR-draw the final pixel (rendering)
+///    and write the post-motion `x`/`y` back into the record;
+/// 7. retired (`$5FBB-$5FBF`): `status <- 0` only — the write-back at
+///    `$5FA2` is skipped, so a retired record keeps its pre-motion position.
+///
+/// # Contracts
+///
+/// `steerable` mirrors `$60AD`, written only by warm init (`$404E` stores 0,
+/// `$4059` increments), so it must be `0..=1`. `gun_angle` mirrors `$42EA`:
+/// every writer clamps into `4..=52` — init_game stores 52 (`$5D4C`), warm
+/// init stores 4 (`$4077`), the keyboard nudges clamp (`$417D`/`$418E`),
+/// `read_paddle` normalizes into the range (`$4237-$423C`), and the tracking
+/// step clamps without overshoot (`$41CA-$41E5`) — so the steered lookup
+/// stays inside [`SHELL_DELTA_TABLE`]. Out-of-contract inputs panic rather
+/// than silently diverge from the machine.
+pub fn update_shells(shells: &mut [Shell; SHELL_SLOTS], steerable: u8, gun_angle: u8) {
+    assert!(
+        steerable <= 1,
+        "is_steerable flag {steerable} outside the 0..=1 contract"
+    );
+    if steerable != 0 {
+        assert!(
+            (4..=52).contains(&gun_angle),
+            "gun angle {gun_angle} outside the 4..=52 contract"
+        );
+    }
+    for shell in shells.iter_mut() {
+        if !shell.is_active() {
+            continue;
+        }
+        let (dx, dy, steps) = if steerable != 0 {
+            let index = gun_angle as usize * 4;
+            (
+                Fixed8x8::new(SHELL_DELTA_TABLE[index + 3], SHELL_DELTA_TABLE[index + 2]),
+                Fixed8x8::new(SHELL_DELTA_TABLE[index + 1], SHELL_DELTA_TABLE[index]),
+                8,
+            )
+        } else {
+            (shell.dx, shell.dy, 12)
+        };
+        // The machine integrates through the zero-page latches ($7D-$80);
+        // the record only sees the write-back at $5FA2 when the shell
+        // survives the budget.
+        let mut x = shell.x.raw();
+        let mut y = shell.y.raw();
+        let mut retired = false;
+        for _ in 0..steps {
+            x = x.wrapping_add(dx.raw());
+            if (x >> 8) as u8 == 0 {
+                retired = true;
+                break;
+            }
+            y = y.wrapping_sub(dy.raw());
+            if (y >> 8) as u8 >= 0xbe {
+                retired = true;
+                break;
+            }
+        }
+        if retired {
+            shell.active = 0;
+        } else {
+            shell.x = Fixed8x8::from_raw(x);
+            shell.y = Fixed8x8::from_raw(y);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -740,5 +859,157 @@ mod tests {
             assert_eq!(world.ground[column as usize], 2);
             assert_eq!(world.score.value(), 1236);
         }
+    }
+}
+
+#[cfg(test)]
+mod shell_tests {
+    use super::*;
+
+    fn shell(active: u8, x: (u8, u8), y: (u8, u8), dx: (u8, u8), dy: (u8, u8)) -> Shell {
+        Shell {
+            active,
+            x: Fixed8x8::new(x.0, x.1),
+            y: Fixed8x8::new(y.0, y.1),
+            dx: Fixed8x8::new(dx.0, dx.1),
+            dy: Fixed8x8::new(dy.0, dy.1),
+        }
+    }
+
+    #[test]
+    fn inactive_shells_are_left_alone() {
+        let mut shells = [Shell::default(); SHELL_SLOTS];
+        shells[0] = shell(0, (0x10, 0x80), (0x30, 0x40), (0x00, 0xfe), (0x00, 0x02));
+        let before = shells;
+        update_shells(&mut shells, 0, 28);
+        assert_eq!(shells, before);
+    }
+
+    #[test]
+    fn a_stored_vector_runs_the_twelve_step_budget() {
+        // dx=2/step, dy=1/step from (0x1000, 0x3000): twelve steps end at
+        // (0x1018, 0x2FF4) — the y_lo subtraction borrows out of y_hi.
+        let mut shells = [Shell::default(); SHELL_SLOTS];
+        shells[0] = shell(1, (0x10, 0x00), (0x30, 0x00), (0x00, 0x02), (0x00, 0x01));
+        update_shells(&mut shells, 0, 4);
+        assert_eq!(shells[0].active, 1);
+        assert_eq!(shells[0].x, Fixed8x8::new(0x10, 0x18));
+        assert_eq!(shells[0].y, Fixed8x8::new(0x2f, 0xf4));
+    }
+
+    #[test]
+    fn the_lo_carry_enters_the_high_byte() {
+        // Twelve steps of dx=255 from (0x1080, 0x3000): 0x1080 + 0xBF4.
+        let mut shells = [Shell::default(); SHELL_SLOTS];
+        shells[0] = shell(1, (0x10, 0x80), (0x30, 0x00), (0x00, 0xff), (0x00, 0x00));
+        update_shells(&mut shells, 0, 4);
+        assert_eq!(shells[0].x, Fixed8x8::new(0x1c, 0x74));
+        assert_eq!(shells[0].y, Fixed8x8::new(0x30, 0x00));
+    }
+
+    #[test]
+    fn wrapping_x_below_one_pixel_retires_the_shell() {
+        // x = 0xFF40 + 0x0100 wraps to 0x0040: the new x_hi is zero, so the
+        // shell retires and the record keeps its pre-motion position.
+        let mut shells = [Shell::default(); SHELL_SLOTS];
+        shells[0] = shell(1, (0xff, 0x40), (0x30, 0x00), (0x01, 0x00), (0x00, 0x00));
+        update_shells(&mut shells, 0, 4);
+        assert_eq!(shells[0].active, 0);
+        assert_eq!(shells[0].x, Fixed8x8::new(0xff, 0x40));
+        assert_eq!(shells[0].y, Fixed8x8::new(0x30, 0x00));
+    }
+
+    #[test]
+    fn leaving_the_top_of_the_field_retires_the_shell() {
+        // y = 0 minus dy 1 wraps to 0xFFFF: the new y_hi ($FF) is >= $BE,
+        // so the shell retires on the first step with its record untouched.
+        let mut shells = [Shell::default(); SHELL_SLOTS];
+        shells[0] = shell(1, (0x10, 0x00), (0x00, 0x00), (0x00, 0x00), (0x00, 0x01));
+        update_shells(&mut shells, 0, 4);
+        assert_eq!(shells[0].active, 0);
+        assert_eq!(shells[0].x, Fixed8x8::new(0x10, 0x00));
+        assert_eq!(shells[0].y, Fixed8x8::new(0x00, 0x00));
+    }
+
+    #[test]
+    fn the_zero_vector_survives_the_whole_budget() {
+        // dx=dy=0 never trips either retirement test, so the shell runs all
+        // twelve steps and the write-back leaves the record unchanged.
+        let mut shells = [Shell::default(); SHELL_SLOTS];
+        shells[0] = shell(1, (0x10, 0x00), (0x30, 0x00), (0x00, 0x00), (0x00, 0x00));
+        update_shells(&mut shells, 0, 4);
+        assert_eq!(
+            shells[0],
+            shell(1, (0x10, 0x00), (0x30, 0x00), (0x00, 0x00), (0x00, 0x00))
+        );
+    }
+
+    #[test]
+    fn the_y_boundary_is_exclusive_at_be() {
+        // y_hi $BD survives the full budget; y_hi $BE retires on step one.
+        let mut shells = [Shell::default(); SHELL_SLOTS];
+        shells[0] = shell(1, (0x10, 0x00), (0xbd, 0x00), (0x00, 0x00), (0x00, 0x00));
+        shells[1] = shell(1, (0x10, 0x00), (0xbe, 0x00), (0x00, 0x00), (0x00, 0x00));
+        update_shells(&mut shells, 0, 4);
+        assert_eq!(shells[0].active, 1);
+        assert_eq!(shells[0].y, Fixed8x8::new(0xbd, 0x00));
+        assert_eq!(shells[1].active, 0);
+        assert_eq!(shells[1].y, Fixed8x8::new(0xbe, 0x00));
+    }
+
+    #[test]
+    fn the_steered_velocity_ignores_the_stored_vector() {
+        // Angle 28 is straight up (dy=256, dx=0): eight steps take y from
+        // 0x3000 to 0x2800 and leave x alone, even though the record stores
+        // a rightward vector.
+        let mut shells = [Shell::default(); SHELL_SLOTS];
+        shells[0] = shell(1, (0x10, 0x00), (0x30, 0x00), (0x01, 0x00), (0x00, 0x00));
+        update_shells(&mut shells, 1, 28);
+        assert_eq!(shells[0].active, 1);
+        assert_eq!(shells[0].x, Fixed8x8::new(0x10, 0x00));
+        assert_eq!(shells[0].y, Fixed8x8::new(0x28, 0x00));
+        assert_eq!(shells[0].dx, Fixed8x8::new(0x01, 0x00));
+    }
+
+    #[test]
+    fn the_steered_fan_moves_diagonally() {
+        // Angle 4: dy=44, dx=252 per step; eight steps add 0x7E0 to x and
+        // subtract 0x160 from y.
+        let mut shells = [Shell::default(); SHELL_SLOTS];
+        shells[0] = shell(1, (0x10, 0x00), (0x30, 0x00), (0x00, 0x00), (0x00, 0x00));
+        update_shells(&mut shells, 1, 4);
+        assert_eq!(shells[0].x, Fixed8x8::new(0x17, 0xe0));
+        assert_eq!(shells[0].y, Fixed8x8::new(0x2e, 0xa0));
+    }
+
+    #[test]
+    fn two_shells_advance_independently() {
+        let mut shells = [Shell::default(); SHELL_SLOTS];
+        shells[0] = shell(1, (0x10, 0x00), (0x30, 0x00), (0x00, 0x02), (0x00, 0x01));
+        shells[SHELL_SLOTS - 1] = shell(1, (0x20, 0x00), (0x40, 0x00), (0x00, 0x01), (0x00, 0x00));
+        update_shells(&mut shells, 0, 4);
+        assert_eq!(shells[0].x, Fixed8x8::new(0x10, 0x18));
+        assert_eq!(shells[0].y, Fixed8x8::new(0x2f, 0xf4));
+        assert_eq!(shells[SHELL_SLOTS - 1].x, Fixed8x8::new(0x20, 0x0c));
+        assert_eq!(shells[SHELL_SLOTS - 1].y, Fixed8x8::new(0x40, 0x00));
+        for (slot, shell) in shells.iter().enumerate().skip(1).take(SHELL_SLOTS - 2) {
+            assert_eq!(*shell, Shell::default(), "slot {slot} untouched");
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "outside the 4..=52 contract")]
+    fn a_gun_angle_outside_the_contract_panics() {
+        let mut shells = [Shell::default(); SHELL_SLOTS];
+        shells[0] = shell(1, (0x10, 0x00), (0x30, 0x00), (0x00, 0x00), (0x00, 0x00));
+        update_shells(&mut shells, 1, 3);
+    }
+
+    #[test]
+    #[should_panic(expected = "outside the 0..=1 contract")]
+    fn a_steerable_flag_outside_the_contract_panics() {
+        let mut shells = [Shell::default(); SHELL_SLOTS];
+        shells[0] = shell(1, (0x10, 0x00), (0x30, 0x00), (0x00, 0x00), (0x00, 0x00));
+        update_shells(&mut shells, 2, 28);
     }
 }

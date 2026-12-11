@@ -95,14 +95,18 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
    4 分、`increase_score` 先把 delta lo 异步入 RNG lo 再 BCD 加）、
    `spawn.rs::add_shrapnel`（`$510E` 弹片生成：RNG LCG + 活 carry chain、14 槽
    扫描 wrap/预算、`$520D` CPY 进位使 type-4 y 速度取反 +2 的 quirk、old 镜像
-   不碰）+ `clock.rs::tick`（接 flier、炸弹、伞兵与 landing；`$6429`/`$6CD7`
+   不碰）、`updates.rs::update_shells`（`$5EAC` 运动片：`$60AD` steerable 选
+   存储速度或 `$60B8` 炮角表速度（53 项 × 4 字节交错 dy_lo/dy_hi/dx_lo/dx_hi，
+   单位圆扇形）、12/8 步预算、x/y 16-bit 回绕积分、x_hi==0 / y_hi>=$BE
+   双边界退役、退役保留运动前位置；每步屏幕探测属碰撞片不接 tick）
+   + `clock.rs::tick`（接 flier、炸弹、伞兵、landing 与炮弹；`$6429`/`$6CD7`
    属内部计数不在快照，tick 只回写 `$42D5` 轰炸机计数；landing 共享状态
    `ParaWorld` 取 ground/弹片池/分数/RNG/`$52E5` 游标，快照相应新增
-   `shrapnel_cursor` 字段）。炸弹起爆尾
+   `shrapnel_cursor`、`is_steerable`（`$60AD`）字段）。炸弹起爆尾
    （`y >= $9B/$AC` + `$81` 渲染耦合位 + 弹片尾挂 + `$42E8` 炮塔爆炸计时）仍须
    先决定 `$81` 渲染耦合位如何进入领域契约。待迁移：
-   `$58F8` 破坏者行走、`$5EAC` 炮弹、`$52EE` 弹片、`$69D6` 起爆尾、
-   投放/造机闸门帧事件、炮塔转动与输入端口、分数/波次计数。
+   `$58F8` 破坏者行走、`$52EE` 弹片、`$69D6` 起爆尾、投放/造机闸门帧事件、
+   炮塔转动与输入端口、分数/波次计数。
 5. **前端接入**：原生/WASM 渲染端口；兼容后端继续作为回归 oracle。
 
 每阶段独立提交、独立门禁；任何阶段都不得修改 `sabotage-semantic` 的行为。
@@ -119,9 +123,9 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
 ## 7. 建议
 
 短期（当前批次之后）：D1/D2/D3 已完成，D4 已落地 flier 更新、炸弹运动（`$69D6`）、
-伞兵运动（`$4ABE`）、弹片生成（`$510E`）与伞兵 landing（`$4B0D` 裁决 +
-SafeLanding/collateral 分流，`explode_para` 尾接线）五片。下一步继续 D4：按
-「每子系统一片、片内入口级差分」推进剩余实体更新（建议序：炮弹 `$5EAC`、
+伞兵运动（`$4ABE`）、弹片生成（`$510E`）、伞兵 landing（`$4B0D` 裁决 +
+SafeLanding/collateral 分流，`explode_para` 尾接线）与炮弹运动（`$5EAC`）六片。
+下一步继续 D4：按「每子系统一片、片内入口级差分」推进剩余实体更新（建议序：
 破坏者 `$58F8`、弹片更新 `$52EE`（重）、投放/造机闸门、炮塔+输入、分数/波次；
 炸弹起爆尾仍须先决定 `$81` 渲染耦合位如何进入领域契约），仍以
 `sabotage-semantic` 为 oracle。

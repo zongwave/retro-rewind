@@ -14,13 +14,16 @@
 //!   with `explode_para` → `add_shrapnel` `$510E` for the shrapnel bursts).
 //!
 //! Not yet migrated (each will land as its own diffed slice): `$58F8`
-//! saboteur walk, `$5EAC` shell update, `$52EE` shrapnel update, the `$69D6`
-//! detonation tail, the `$441C`/`$6928`/`$619A` drop and create gates as
-//! frame events, turret rotation with its input port, and the score/wave
-//! counters.
+//! saboteur walk, `$52EE` shrapnel update, the `$69D6` detonation tail, the
+//! `$441C`/`$6928`/`$619A` drop and create gates as frame events, turret
+//! rotation with its input port, and the score/wave counters.
+//!
+//! `$5EAC` shell update joined the tick as a motion-only slice: the screen
+//! probe that retires shells on para/bomb/flier hits reads HIRES and stays
+//! out of the domain model (the collision rules live in `rules.rs`).
 
 use crate::state::DomainSnapshot;
-use crate::updates::{update_bombs, update_fliers, update_paras, ParaWorld};
+use crate::updates::{update_bombs, update_fliers, update_paras, update_shells, ParaWorld};
 
 /// Advance the domain model by one fixed-step frame.
 ///
@@ -36,6 +39,11 @@ use crate::updates::{update_bombs, update_fliers, update_paras, ParaWorld};
 /// [`ParaWorld`]: the ground column, the shrapnel slots, the BCD score, the
 /// RNG and the spawn cursor all live in the snapshot; the sound events and
 /// the draw latch stay dropped like the rotor counters.
+///
+/// `$5EAC` advances the shells with the snapshot's `is_steerable` and
+/// `current_gun_angle`; the machine's per-step screen probe (the para/bomb/
+/// flier parity tests) reads HIRES and is not modelled, so domain shells
+/// only retire at the `x_hi == 0` / `y_hi >= $BE` boundaries.
 pub fn tick(snapshot: &mut DomainSnapshot) {
     let frame = update_fliers(&mut snapshot.fliers);
     snapshot.active_bomber_count = frame.bomber_count;
@@ -51,13 +59,19 @@ pub fn tick(snapshot: &mut DomainSnapshot) {
             shrapnel_cursor: &mut snapshot.shrapnel_cursor,
         },
     );
+    update_shells(
+        &mut snapshot.shells,
+        snapshot.is_steerable,
+        snapshot.current_gun_angle,
+    );
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::entities::{Bomb, Flier, Para};
-    use crate::state::{BOMB_SLOTS, FLIER_SLOTS, PARA_SLOTS};
+    use crate::entities::{Bomb, Flier, Para, Shell};
+    use crate::score::Fixed8x8;
+    use crate::state::{BOMB_SLOTS, FLIER_SLOTS, PARA_SLOTS, SHELL_SLOTS};
 
     #[test]
     fn tick_on_an_empty_snapshot_is_a_no_op_beyond_the_counters() {
@@ -125,5 +139,46 @@ mod tests {
         assert_eq!(snapshot.paras[0].old_y, 100);
         assert_eq!(snapshot.paras[0].old_status, 0x80);
         assert_eq!(snapshot.paras[PARA_SLOTS - 1], Para::default());
+    }
+
+    #[test]
+    fn tick_advances_shells_at_the_stored_vector() {
+        let mut snapshot = DomainSnapshot::default();
+        snapshot.shells[0] = Shell {
+            active: 1,
+            x: Fixed8x8::new(0x10, 0x00),
+            y: Fixed8x8::new(0x30, 0x00),
+            dx: Fixed8x8::new(0x00, 0x02),
+            dy: Fixed8x8::new(0x00, 0x01),
+        };
+        tick(&mut snapshot);
+        // The stored-vector path runs the 12-step budget: +24 on x, -12 on y.
+        assert_eq!(snapshot.shells[0].active, 1);
+        assert_eq!(snapshot.shells[0].x, Fixed8x8::new(0x10, 0x18));
+        assert_eq!(snapshot.shells[0].y, Fixed8x8::new(0x2f, 0xf4));
+        assert_eq!(snapshot.shells[SHELL_SLOTS - 1], Shell::default());
+    }
+
+    #[test]
+    fn tick_flies_steered_shells_at_the_gun_angle() {
+        let mut snapshot = DomainSnapshot {
+            is_steerable: 1,
+            current_gun_angle: 28,
+            ..DomainSnapshot::default()
+        };
+        snapshot.shells[0] = Shell {
+            active: 1,
+            x: Fixed8x8::new(0x10, 0x00),
+            y: Fixed8x8::new(0x30, 0x00),
+            // A stored rightward vector must be ignored while steerable.
+            dx: Fixed8x8::new(0x01, 0x00),
+            ..Shell::default()
+        };
+        tick(&mut snapshot);
+        // Angle 28 is straight up (dy=256): the 8-step budget takes y to
+        // 0x2800 and leaves x alone.
+        assert_eq!(snapshot.shells[0].active, 1);
+        assert_eq!(snapshot.shells[0].x, Fixed8x8::new(0x10, 0x00));
+        assert_eq!(snapshot.shells[0].y, Fixed8x8::new(0x28, 0x00));
     }
 }

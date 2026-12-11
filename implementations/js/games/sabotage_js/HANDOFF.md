@@ -1,5 +1,72 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P23 sabotage-domain D4 第六片：炮弹运动 `$5EAC` + `$60B8` 速度表 + `is_steerable` 快照字段（Rust 领域线）
+
+- `update_shells`（`$5EAC-$5FCE`）运动片落地：per slot，status==0 只烧
+  busy-wait 延迟循环（`$5EB5-$5EC7`，纯时序，记录不动）；status!=0 先 XOR 擦
+  旧像素（`$5ECA-$5EE2`，渲染域外），速度**每片锁存一次**：`$60AD`==0 →
+  记录 dx/dy（发射时锁存的速度，`$5EE9-$5EFF`）；!=0 → `$60B8`+angle×4 表
+  速度（dy_lo/dy_hi/dx_lo/dx_hi 交错，`$5F02-$5F1A`）；预算 `$84`=
+  (steerable^1)<<2+8 → **12/8 步**。每步 x += dx（16-bit 回绕，lo 进位入
+  hi），**新 x_hi==0 → 退役**（`$5F4A` BEQ）；y -= dy（回绕，lo 借位离
+  hi），**新 y_hi>=$BE → 退役**（`$5F59` CMP/BCS）；然后探测新像素屏幕内容
+  （AND，`$5F5D-$5F95`），非零 → test_para/bomb/flier_shot（C=0 → 退役）——
+  **探测/碰撞域外**：夹具跑在全零 boot RAM 上探测恒 miss，退役规则见
+  `rules.rs`（shell_hits_para/bomb）。预算耗尽：XOR 画最终像素（渲染）+
+  回写 x/y 四字节入记录（`$5FA2`）；退役：**仅 status←0，记录保持运动前
+  位置**（回写跳过）。
+- **`$60B8` 表裁决**：53 项 × 4 字节 = 212 字节（`$60B8..$618B`），单位圆
+  扇形 dy≈256·sin、dx≈256·cos：entry 0 全零，a1≈0°（dx=256 正东）、
+  a28=90°（dy=256 正上）、a52≈170°（dx=-252 正西偏上）；从 data.rs 稀疏
+  三元组提取（缺字节=0x00，126/212 在 DATA），夹具
+  `the_delta_table_matches_boot_ram` 全表 RAM 对拍钉死。角度 [4,52] 契约
+  成立（init_game 52 `$5D4C`、warm init 4 `$4077`、键盘 ±5/6 clamp
+  `$417D/$418E`、read_paddle 归一化 `$4237-$423C`、tracking ±4 无过冲
+  `$41CA-$41E5`）；steerable ∈ {0,1} 仅 warm init 写（`$404E` STX 0 /
+  `$4059` INC），boot 值 0（不在 DATA、不在 code 范围）。两契约都是函数
+  内硬 assert（同 P22 纪律）。
+- **快照/tick 接入**：`DomainSnapshot` 新增 `is_steerable` 字段（`$60AD`，
+  domain_export 导出）；`current_gun_angle`（`$42EA`）原本已有。
+  `clock.rs::tick` 接 `update_shells(shells, is_steerable,
+  current_gun_angle)`；机器的每步屏幕探测不接（domain 炮弹只在 x/y 边界
+  退役），碰撞命中窗口仍留 rules.rs。快照测试补 `$60AD` poke/assert。
+- **hires 表勘误（调研段「160 行」说法订正，登记不手改）**：hi/lo 地址表
+  各 **192 项**（`$4D5E..$4E1D` / `$4E1E..$4EDD`，每屏幕行一项；
+  `$4E1E-$4D5E=0xC0`），行地址全落 `$2000-$3FFF`（row0=$2000、row1=$2400、
+  row191=$3FD0，经典 8 行交错布局）；xc_to_byte/xc_to_pixel 各 280 项
+  （x_hi 0..279，像素掩码周期 7：1,2,4,8,16,32,64,1...）。夹具用到的全部
+  (y_hi, x_hi) 组合（含 y_hi=$BD/$BE 退役前擦除、x_hi=$FF 回绕擦除）逐一
+  核算 erase/probe/draw 地址均在 hi-res 页内，不碰记录区/零页/栈。
+- 夹具：新 `domain_shell_tests.rs` 10 测——表 RAM 对拍 + 运动差分（全
+  inactive 延迟循环、存储速度 12 步含借位、lo 进位入 hi、x 回绕退役保
+  记录、y 顶部退役、y_hi=$BD/$BE 边界、steerable 角 28 正上 8 步、角 4
+  斜向、双 shell 独立）；domain 单测镜像同例（+12）+ tick 测试 2（存储
+  速度 12 步、steerable 角 28）。
+- **开发期自纠（如实登记）**：① 12×255 手算成 0xBC4（实为 0xBF4），单测
+  首跑暴露——函数正确，修期望值；② 曾因输出行错位把表读成 a27 附近
+  「异常」，带符号 dump 复核为干净单位圆扇形；③ clippy 三处
+  （needless_update、needless_range_loop×2）修掉，两 crate 0 警告。
+- 门禁：fmt/clippy 两 crate 0 警告（mos6502-core/apple2-machine 既有警告
+  不管）；sabotage-domain 63 过（49→63）；sabotage-semantic --lib 52 过
+  （42→52，+10）+ 集成 3 过；check_generated OK。
+- 环境如实报告：工作区 `.git` 只读，本地 main 停在 `780074c`（P20）；
+  提交经 `/tmp/rr-sabotage-p18` 克隆 fetch+ff 后进行，push 后 ls-remote
+  校验。
+- **炸弹尾 `$81` 调研（未决策，本片不决）**：`$81` = draw_bomb XOR 画命中
+  屏幕内容时设的碰撞标志（`$6ADA`，仅 $7F 活动计数≠0 的 draw 路径；erase
+  路径不设）。炸弹尾：y≥$9B 且 $81≠0 → HitGun；y≥$AC → HitGun；HitGun：
+  bomb_status←0 + add_bomb_shrapnel（`$6B2F`）+ **`$42E8`←$FF**
+  （gun_destroy_timer）。draw_bomb 内还有 shell 拦截扫描（stride 5、写
+  $431D+X——与 shell stride 9 对不上，存疑，炸弹片领地）。结论：早爆依赖
+  HIRES 屏幕内容 → 真契约分叉（输入参数 / 排除+登记发散 / 全建模），
+  **须用户决策**。
+- fire_shell（`$5DEA`）顺带调研登记：status←1、x_lo/y_lo←0、速度=表
+  [angle×4]、x_hi/y_hi 经 $469D[angle]→$5E83/$5E84、**RNG quirk
+  `$42E4 ^= x_hi`**——发射片素材，登记不迁移。
+- 下一片：**破坏者 `$58F8`**（炸弹尾仍被 `$81` 决策阻塞）→ 弹片更新
+  `$52EE`（重）→ 投放/造机闸门 → 炮塔+输入 → 分数/波次；fire_shell、
+  check_fall_hit、draw_bomb 系 pending。
+
 ## 2026-12-11 P22 sabotage-domain D4 第五片：伞兵 landing `$4B0D` 裁决 + SafeLanding/collateral 分流（Rust 领域线）
 
 - `update_paras`（`$4ABE`）从运动片扩为运动＋landing 完整片：landing 裁决

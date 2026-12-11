@@ -25,6 +25,8 @@ const RNG_STATE: usize = 0x42e4;
 const EXPLODING_GUN_COUNTER: usize = 0x42e8;
 const OLD_GUN_ANGLE: usize = 0x42e9;
 const CURRENT_GUN_ANGLE: usize = 0x42ea;
+/// `$60AD`: shell guidance mode (stored launch vector vs live gun angle).
+const IS_STEERABLE: usize = 0x60ad;
 const PARA_DROP_THRESHOLD: usize = 0x42ed;
 const FLIER_CREATE_THRESHOLD: usize = 0x42ee;
 const FLIER_HEIGHT_CAP: usize = 0x42ef;
@@ -72,6 +74,7 @@ pub fn snapshot(bus: &Apple2Bus) -> DomainSnapshot {
         current_gun_angle: ram[CURRENT_GUN_ANGLE],
         old_gun_angle: ram[OLD_GUN_ANGLE],
         exploding_gun_counter: ram[EXPLODING_GUN_COUNTER],
+        is_steerable: ram[IS_STEERABLE],
 
         active_bomber_count: ram[ACTIVE_BOMBER_COUNT],
         drop_event_counter: ram[DROP_EVENT_COUNTER],

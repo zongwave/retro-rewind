@@ -37,6 +37,6 @@ pub use state::{
     GROUND_STEP, PARA_SLOTS, SHELL_SLOTS, SHRAPNEL_SLOTS,
 };
 pub use updates::{
-    update_bombs, update_fliers, update_paras, BombFrame, FlierFrame, ParaWorld, BOMB_DX, BOMB_DY,
-    BOMB_VELOCITY_STEPS, PARA_STOP_ROW,
+    update_bombs, update_fliers, update_paras, update_shells, BombFrame, FlierFrame, ParaWorld,
+    BOMB_DX, BOMB_DY, BOMB_VELOCITY_STEPS, PARA_STOP_ROW, SHELL_DELTA_TABLE,
 };

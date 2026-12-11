@@ -29,6 +29,11 @@ pub struct DomainSnapshot {
     pub current_gun_angle: u8,
     pub old_gun_angle: u8,
     pub exploding_gun_counter: u8,
+    /// `$60AD`: shell guidance mode — 0 flies a shell at the vector `fire_shell`
+    /// stored at launch, nonzero flies it at the live gun angle (the
+    /// [`SHELL_DELTA_TABLE`](crate::updates::SHELL_DELTA_TABLE) velocities).
+    /// Written only by warm init (`$404E`/`$4059`), so the contract is 0..=1.
+    pub is_steerable: u8,
 
     pub active_bomber_count: u8,
     pub drop_event_counter: u8,
@@ -66,6 +71,7 @@ impl Default for DomainSnapshot {
             current_gun_angle: 0,
             old_gun_angle: 0,
             exploding_gun_counter: 0,
+            is_steerable: 0,
             active_bomber_count: 0,
             drop_event_counter: 0,
             flier_create_counter: 0,
