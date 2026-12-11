@@ -1257,9 +1257,20 @@ const DROWS=[]; const DBAD=[]; { let thrown=0, probes=0;
  *   ★**守卫为真不代表结论为真**：_regLoad 的 PPU 分支条件是 addr<0x4000，函数里根本没有
  *   case 0x4000，$4000 落到最后的 default:return this.dataBus（源码注释："APU registers are
  *   write-only"）。真正的 PPU 数据寄存器是 $2007，本通道一次也没读到过（读数见闸门文本）。
- *   现场实测：读 $4000 读回的就是**读之前的 CPU 数据总线锁存值**，读操作既不改锁存也不触发
+ *   现场实测：这段址读回的就是**读之前的 CPU 数据总线锁存值**，读操作既不改锁存也不触发
  *   _syncPpu（read() 的守卫 addr<0x8000&&(addr<0x4000||addr>=0x4020||addr===0x4017) 把
  *   $4000..$4016 整段排除）。
+ *   ★适用域＝_regLoad 落到 default 的那一段 **$4000..$4014**（add12b：本闸门的现场判据原先
+ *   只压 $4000 一个址，那是把整条主张拴在最 convenient 的一个点上）：$4015 有自己的那条 case
+ *   （apu.readReg：bit5 取 dataBus&$20，但 read() 不把读回值写回外部锁存）、$4016/$4017 是手柄
+ *   移位寄存器（(串位&$1f)|(锁存&$e0)，且 $4017 触发 _syncPpu）、$2000..$3FFF 走 PPU 分支
+ *   ——三组都不并入，并进来＝把"锁存"当成整段 io 的说法（跟 add12 换掉的那句假说法同级）。
+ *   分组依据不是对源码的推理，是 tools/io_latch_probe.js 的现场读数（读数存
+ *   evidence/p5c15_add12_probe.txt，断言不过该件非零退出）。
+ *   ★另一处容易读错的口径：下面 G13 文案里"逐点 k*:$4000"的那个 $4000 是**流基址 P**
+ *   （$29:$2A），实际 io 读落在 **P+Y**（Y 由腿定）⇒ **观察点个数与 io 读次数不是一个量**。
+ *   两个数都由现场记账打印（点数与读次数分别来自 IO_CASES.length 与 IOREAD 逐址求和），
+ *   本注释不写死读数——写死过一次的地方，换带之后就会变成第二句假话。
  *   ⇒ 这 4 点留观察的**真正原因**＝open-bus 锁存是"上一条总线事务"的值，要判它得把这条历史
  *   同时喂进实现②（受限模型）与实现③（闭式律）——82 列里没有"上一条总线事务"这一列。
  *   ★这是候选不是既有能力：只改 rdKind 把它当 RAM 判＝假判，本闸门不接受。
@@ -1307,14 +1318,21 @@ const perMirrorP={};
         IBAD.push("_regLoad 的 default 不再返回 this.dataBus＝\"读 $4000＝总线锁存\"没有来源"); }
     if(rd.indexOf("if(addr<0x8000&&(addr<0x4000||addr>=0x4020||addr===0x4017)) this._syncPpu(addr);")<0)
       IBAD.push("read() 里 _syncPpu 的守卫形状变了＝\"读 $4000 不触发 _syncPpu\"要重核");
-    /* 现场一致性：源码形状对了还得机器真的这么走 */
+    /* 现场一致性：源码形状对了还得机器真的这么走。
+     * ★适用域（add12b）＝_regLoad 落到 default 的那一段 $4000..$4014，不是整段 io：
+     *   $4015 有自己的 case（apu.readReg）且 read() 不写回外部锁存、$4016/$4017 是手柄移位
+     *   寄存器（$4017 还触发 _syncPpu）、$2000..$3FFF 走 PPU 分支——这三组**不该**满足下面
+     *   三条；把它们并进来＝把"锁存"当成整段 io。分组依据＝io_latch_probe.js 的现场读数。*/
+    let inSeg=0;
     for(const key of Object.keys(IOREAD)){ const a=Number(key), r=IOREAD[key];
-      if(a!==0x4000) continue;
-      if(r.eq!==r.n) IBAD.push("$4000 读回值不等于读前总线锁存 "+(r.n-r.eq)+"/"+r.n
+      if(a<0x4000||a>0x4014) continue;
+      inSeg+=r.n; const tag="$"+hex4(a);
+      if(r.eq!==r.n) IBAD.push(tag+" 读回值不等于读前总线锁存 "+(r.n-r.eq)+"/"+r.n
         +" 次＝open bus 说法与机器不符");
-      if(r.chg) IBAD.push("$4000 的读操作改了总线锁存 "+r.chg+"/"+r.n+" 次");
-      if(r.sync) IBAD.push("$4000 的读触发了 _syncPpu "+r.sync+"/"+r.n+" 次＝不该同步 PPU"); }
-    if(!IOREAD[0x4000]) IBAD.push("整张网格没读到过 $4000＝io 观察点的记账口径变了（观察域还成立吗）") } }
+      if(r.chg) IBAD.push(tag+" 的读操作改了总线锁存 "+r.chg+"/"+r.n+" 次");
+      if(r.sync) IBAD.push(tag+" 的读触发了 _syncPpu "+r.sync+"/"+r.n+" 次＝不该同步 PPU"); }
+    if(!inSeg) IBAD.push("整张网格在 $4000..$4014 一次都没读到＝io 观察点的记账口径变了"
+      +"（add12 前这条只压 $4000 单址；现在要整段为空才红，单址缺席不算违例）") } }
 { const perK={}; const byCause={};
   for(const c of IO_CASES){
     if(c.P>=RAM_N&&c.P<MIRROR_TOP) IBAD.push("镜像点又回到观察域（读路径的 &$7ff 译码被改回去了？）"
@@ -1358,18 +1376,30 @@ const perMirrorP={};
   if(whyBad) IBAD.push("无归属观察 "+whyBad+" 个");
   for(const key of Object.keys(OBS_WHY))
     if(key!=="io") IBAD.push("观察原因 "+key+"="+OBS_WHY[key]+" 未经本闸门归类"); }
-const R4000=IOREAD[0x4000]||{n:0,eq:0,chg:0,sync:0,val:{}};
+/* add12b：现场读数按**适用域**聚合（$4000..$4014），不按 $4000 单址——G13 的"逐点 k*:$4000"
+ * 里那个 $4000 是流基址 P（$29:$2A），实际 io 读落在 P+Y，只看 $4000 会把这段里大多数读漏掉。
+ * IOTOT＝整个 io 带 [$2000,$4017] 的读次数；IOCL.n＝其中落在锁存段的那一截。两个数分开印。*/
+const IOCL={n:0,eq:0,chg:0,sync:0,val:{}};
+for(const key of Object.keys(IOREAD)){ const a=Number(key);
+  if(a<0x4000||a>0x4014) continue; const r=IOREAD[key];
+  IOCL.n+=r.n; IOCL.eq+=r.eq; IOCL.chg+=r.chg; IOCL.sync+=r.sync;
+  for(const vv of Object.keys(r.val)) IOCL.val[vv]=(IOCL.val[vv]||0)+r.val[vv]; }
+const IOTOT=Object.keys(IOREAD).reduce((s2,k)=>s2+IOREAD[k].n,0);
 gate("G13-io-domain",IBAD.length===0,
   "io 域（add10b：镜像已搬进判定域）：观察点 "+IO_CASES.length+" 个，成因分布 "+JSON.stringify(
     IOROWS.reduce((a,r)=>{ a[r.cause]=(a[r.cause]||0)+1; return a; },{}))
   +"；逐点 "+IOROWS.map((r)=>"k"+r.k+":$"+r.P).join(" ")
   +"＝io-reg：★add12 勘正，$4000 **不是** PPU 数据寄存器（那是 $2007，本通道读到过 "+
   (IOREAD[0x2007]!==undefined?"1":"0")+" 次）：_regLoad 的 PPU 分支条件是 addr<0x4000 且没有"+
-  " case 0x4000，$4000 落到 default:return this.dataBus（APU 寄存器只写）⇒ 现场记账 "+R4000.n
-  +" 次读 $4000：读回值＝读前总线锁存 "+R4000.eq+"/"+R4000.n+" 次、读操作改锁存 "+R4000.chg
-  +" 次、触发 _syncPpu "+R4000.sync+" 次（read() 的守卫把 $4000..$4016 整段排除）；读到的值 "
-  +JSON.stringify(R4000.val)+"；本通道读过的 io 址＝"+Object.keys(IOREAD).sort((p,q)=>p-q)
-    .map((a)=>"$"+hex4(Number(a))+"×"+IOREAD[a].n+"次").join(" ")
+  " case 0x4000，$4000 落到 default:return this.dataBus（APU 寄存器只写）⇒ 锁存说法的适用域"+
+  "＝$4000..$4014（add12b：$4015 有自己的 case 且 read() 不写回外部锁存、$4016/$4017 是手柄位"+
+  "且 $4017 触发 _syncPpu、$2000..$3FFF 走 PPU 分支，三组都不并入）⇒ 现场记账这一段共 "+IOCL.n
+  +" 次读（其中 $4000 单独 "+((IOREAD[0x4000]||{n:0}).n)+" 次）：读回值＝读前总线锁存 "
+  +IOCL.eq+"/"+IOCL.n+" 次、读操作改锁存 "+IOCL.chg+" 次、触发 _syncPpu "+IOCL.sync
+  +" 次（read() 的守卫把 $4000..$4016 整段排除）；读到的值 "+JSON.stringify(IOCL.val)
+  +"；★点数与读次数不是一个量：上面 "+IO_CASES.length+" 个观察点里的 $4000 是**流基址 P**（$29:$2A）"
+  +"，实际 io 读落在 P+Y（Y 由腿定）；io 带 [$2000,$4017] 读总计 "+IOTOT+" 次，逐址＝"
+  +Object.keys(IOREAD).sort((p,q)=>p-q).map((a)=>"$"+hex4(Number(a))+"×"+IOREAD[a].n+"次").join(" ")
   +" ⇒ 留观察的真正原因＝open-bus 锁存是\"上一条总线事务\"的值，判它要同时改实现②与实现③"+
   "（82 列没有这一列），不是 PPU 不可知；只改 rdKind 当 RAM 判＝假判，本闸门不接受"
   +"；镜像证人 "+MIRROR_CASES.length+" 条（成员 "+MEMBER_SPEC.length+" × P2AV 落镜像带的高字节 "
@@ -1707,7 +1737,11 @@ const head={t:"head",chan:"dd2-arith-grid/v1",batch:"P5c15",contract:"dd2-arith-
     +"参照机 _regLoad 的 PPU 分支条件是 addr<0x4000 且整个函数没有 case 0x4000，$4000 落到"
     +"最后的 default:return this.dataBus ⇒ 读到的是 CPU 数据总线锁存（上一条总线事务的值），"
     +"本通道 82 列没有这一列＝口径边界；★add12 勘正：本条目原先写的是'读 PPU 数据寄存器'，"
-    +"那是误读——PPU 数据寄存器是 $2007，本通道读到 0 次，读 $4000 连 _syncPpu 都不触发）",
+    +"那是误读——PPU 数据寄存器是 $2007，本通道读到 0 次，读 $4000 连 _syncPpu 都不触发；"
+    +"★add12b 收紧两处口径：锁存说法的适用域＝$4000..$4014（$4015 有自己的 case、$4016/$4017 是"
+    +"手柄位且 $4017 触发 _syncPpu、$2000..$3FFF 走 PPU 分支，三组都不并入），而'逐点 k*:$4000'"
+    +"里的 $4000 是流基址 P（$29:$2A）、实际 io 读落在 P+Y ⇒ 观察点数与 io 读次数不是一个量，"
+    +"两个数都由现场记账打印）",
     "参照机 mos6502.js:122 二进制 sbc 的 V 式未取反＝该 SPEC 既有 quirk，本通道按参照机钉死，"
     +"不『顺手修正』成真 6502",
     "不命名 R-*；Game::tick() 不接线；领域 crate 零改动——本通道是机器级差分，不是领域重建"],
