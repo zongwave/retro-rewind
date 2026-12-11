@@ -16,7 +16,7 @@ ede3164730184d8c3952a409952837318335c691ca02c7909cc1b1a578a4e3cc  evidence/p5c15
 # 批次第二段（本次）：网格工具 tools/arithgrid.js 首跑→G0..G10 全过。
 # ★fix15 是**空操作草稿**（锚点选在同一行两侧，删了又插回原地；fix16 是其执行版）——
 #   与 P5c14 的 fix18/fix19 同一登记口径：登记条数 ≠ 有效改动条数。
-4d61e6f43588906a03f3f5837fa5e786e3981878f93b1dd49d4493b99058169d  tools/arithgrid.js
+cce51db88e19c549805d84e53ff079492da1f670c2cd5624c417c3a445c6c296  tools/arithgrid.js
 45d5fed7b6ab12499de14c0ea2aa9928b85f2076405093a1dce07ce66e00d010  evidence/p5c15_producer_fix7.py
 ebb46a38295841d0c4818983b649f6301f63d94546ac505c6b2f9d4a601c8912  evidence/p5c15_producer_fix8.py
 117a3ccc48c7d0649d3a1aca0d6803aecc675cac8efde8bff43dd27f9e88c157  evidence/p5c15_producer_fix9.py
@@ -81,3 +81,43 @@ e7ebc57c2fda9595e5ec07227d3ffdc57ea100682f51cca6c119ee8a4c3406b7  evidence/p5c15
 f873ad26887543c5da90d2391759c9445682bd21a8246efa5ea63fd90dfb6101  evidence/p5c15_producer_add7.py
 3a7357e59d4c27eb0197a2dd4a5d065b73b0cd1f37b9124bcab677fe7b4af64a  evidence/p5c15_producer_fix30.py
 4a5169a90aa01daeca1d5e6bf825f80d2b9a162e1b7c0c6d9b69c13233663496  evidence/p5c15_producer_fix31.py
+# 批次第七段（本段）：add8＝G17 重做＋G16 跨通道；fix32..fix36 全部是**自家缺陷登记**，不是判据演进。
+#   add8＝① G17 重做：旧块（BITNAME/PASSTHRU_DECL/STATCLASS/STAT_MIXED/STAT_READS）算完之后
+#     **没有任何闸门读它**＝一条从未接线的判据（与 fix24→fix25 的"空操作驱动"同一族，
+#     这次是本该判 status 位的整段计算悬空）；且旧 PASSTHRU_DECL 按**成员**登记，把 C 误列进
+#     k3/k4 的透传集——实测 C 只在没有 cmp 的负腿（neg／alias11）上透传，cmp 在参照机写 N/Z/C
+#     （mos6502.js:125），按成员登记看不见这个差别 ⇒ 新口径＝逐(探针×位) 222 行判决。
+#     ② 预测分四档 pass／const／local／fed 与实测三分类 pass／const／dep 双向对拍（fix35 收紧）；
+#     ③ G16 跨通道＝本工具静态读的 $AE79 表项值集合 ⟺ 已入库 advtail live tape 的两个独立机器
+#     读数（obs.head 读流首字节／obs.disp＝jmpi 后 cpu.pc）：ENT[head&$7F]===$disp 不符 0；
+#     ★缺席判据踩到的 JS 陷阱：判"下标不在表里"不能写 !ENT[k]——k0 的下标是 0，
+#     它在实战带里跑了 644 次，用 falsy 判会被当成"没跑过"（探索脚本真踩过，故此处显式比下标）。
+#   fix32＝add8 自己犯了它正要修的那个错：新 G17 计算侧落完，仍然**没写 gate()**＝同一缺陷复发；
+#     补闸门时另加三条反空转判据（判决行数必须＝探针×位、机器必须真跑过、三分类零证人必须登记）。
+#   fix33＝fix32 注入的 const 分布表达式括号不配对 ⇒ SyntaxError；同件把 dep 明细误印 constVal
+#     （该字段是 const 档专属，dep 行上是 undefined＝fix26/fix30 "打印不存在的东西"同族）。
+#   fix34＝fix33 修括号时把同一个 `]` 漏在第二处 ⇒ 改写为块体箭头，并**引入 node --check 语法门**
+#     （本段最划算的一条工程改进：fix35 的语法错就是被它当场拦下的）。
+#   fix35＝把"写手吃标志位"一档拆成 local／fed，判据变严不变松；dep 零证人改由机器数支撑
+#     （FEDROWS===0 才允许登记，FEDROWS 一变即成违例）。
+#     ★但这件 BODY 里自造了一处**假绿**：if(pred==="local") STAT_BAD.push(null) 紧跟
+#     STAT_BAD.splice(0,STAT_BAD.length) ⇒ 把此前累积的全部违例静默清空，而 G17 的判据就是这张表
+#     为空＝判据被自己作废；写的时候已知是错的、打算"下一件再删"——工具全绿时没人会想起来。
+#   fix36＝删掉那两行（连同一条死代码 fedOps 单元素调用），并加"代码行级"自检（splice/push(null)
+#     只许出现在注释里，不许出现在代码里）；本件第一版的自检被自己注释里提到的关键字绊倒，
+#     已改成按整行剥注释判——登记：自检脚本本身也要区分"代码里的形状"与"注释里提到它"。
+#   ★闸门条数勘误：交接口径写"18 条"，工具自计是 **19 条**（G0..G18 共 19 个 id，本段在 17 条
+#     基线上加 G16/G17 两条）。今后一律以工具自计为准，清单与提交说明里的条数都从读数抄。
+#   本段读数：19 条全 PASS，points=14188 判定=14176 观察=12 fails=0（点数不变，G16/G17 都是
+#   对既有 14,188 点与 37 根探针的另一些问法）；同工具两跑 stdout cmp 逐字节相同。
+#   G17＝222 判决行双向全过，pass=100 const=122 dep=0（dep 登记挂在 FEDROWS 0/1728 上），
+#   pathDrift 0，预测档分布 const 92／local 30／pass 100（无 fed＝与静态句式核一致）。
+#   G16＝一次通过：hop 1695、ROM md5 与本机一致、落点 11/18、表外落点 1275 次为反空转证人、
+#   k1 缺席用集合恒等声明（换带出现即红，不是永久豁免）。
+# ★工具哈希已同步重算 4d61e6f4→cce51db8（本清单第 19 行＝本次提交时状态）。
+d6163da8b279dd7f90826464e9a8d14cf6c24ae4db3f1b0ed136255516db2751  evidence/p5c15_producer_add8.py
+3a7933674f718619c071b64a6a1637aa0f62ff31f18d7470bb29be40eb6375cc  evidence/p5c15_producer_fix32.py
+fedf0bedf5beacefd3e6f67c7e2e18f8e32faaf670aa6f2740b919d559620c21  evidence/p5c15_producer_fix33.py
+ff5a2b2b5fc1c4beaad78de1b7668a6876adc7357071bcc6d8a0459f91edfbbf  evidence/p5c15_producer_fix34.py
+7b8f1409c001d67e5bd8ce4a9ff1ea94dba8a68f64678e6336117b6535dc3666  evidence/p5c15_producer_fix35.py
+194e1f88defbab321e3606079ab062f9ad62e582a78cd55d77848f67da70c65a  evidence/p5c15_producer_fix36.py

@@ -787,49 +787,141 @@ for(const m of MEMBER_SPEC){ const want=READABLE[m.k].cells.concat(
   const c=READ_CONTRACT[m.k];
   for(const key of ["law_minus_want","want_minus_law","seen_minus_law","law_minus_seen"])
     if(c[key].length) READ_CONTRACT_BAD.push("k"+m.k+" "+key+"["+c[key].join(",")+"]"); }
-/* ── G17 status 位透传：逐探针扫 64 个入口 status，每位分类成 透传／覆写恒定 ──────
- * 三分类里**不许有第四类**（出口位随入口位变但不是原样透传＝律不能照抄入口位）。
- * 声明的透传集来自"体内有没有写那一位的指令"：
- *   N/Z：全员体内都有 lda/cmp ⇒ 覆写；V：k1/k2 有 sbc（写 V），k3/k4 全程无 adc/sbc ⇒ 透传；
- *   C：k1/k2 有 sec+sbc ⇒ 覆写；k3/k4 只在**正腿**有 cmp，负腿只有 lda/bpl ⇒ 探针并集里透传。
- * D 不在 STAT64 扫描位内（由 G12 单独拒判），bit5 恒 1，bit1 是 Z（本 SPEC 的布局）。*/
-const BITNAME={7:"N",6:"V",4:"b",3:"D",2:"I",1:"Z",0:"C"};
-const PASSTHRU_DECL={1:["b","I"],2:["b","I"],3:["b","I","V","C"],4:["b","I","V","C"]};
-const STATCLASS={}; const STAT_MIXED=[]; const STAT_READS={};
-for(const m of MEMBER_SPEC){
-  /* ① 表：tab[探针序号][入口 status]=出口 status。跑机器只在这一遍。*/
-  const tab=PROBES[m.k].map((pr)=>{ const row={};
-    for(const st of STAT64) row[st]=execMachine(probeCtx(m.k,Object.assign({},pr,{st}))).status;
-    return row; });
-  STAT_READS[m.k]=tab.map((row,i0)=>({probe:PROBES[m.k][i0].tag,
-    samples:STAT64.map((st)=>hex(st)+"→"+hex(row[st])).join(" ")}));
-  const passthru=[],overwritten=[],mixed=[],inverted=[];
-  for(const bit of [7,6,4,2,1,0]){ const nm=BITNAME[bit];
-    let allIdent=true, allOver=true, anyOne=null, clean=true;
-    for(const row of tab){ let idn=0,ovr=0;
-      for(const st of STAT64){ const ib=(st>>bit)&1, ob=(row[st]>>bit)&1;
-        if(ob===ib) idn++; else ovr++; }
-      if(idn!==64) allIdent=false;
-      if(ovr!==64) allOver=false;
-      /* "全覆写"还要求**与入口无关**：同一探针上出口位出现两种值，
-       * 而那两种值只可能来自入口（体内没人写这位）以外的来源时才奇怪；
-       * 这里用"固定其余输入、只变这一位"的构造保证：出口位若有两种取值，
-       * 必是入口位驱动的 ⇒ 归 mixed/倒置，不许算覆写。*/
-      if(idn&&ovr) clean=false; }
-    if(allIdent) passthru.push(nm);
-    else if(allOver){ /* 出口位与入口位无关：逐探针应恒定 */
-      let consts=true;
-      for(const row of tab){ const s=new Set(STAT64.map((st)=>(row[st]>>bit)&1));
-        if(s.size!==1) consts=false; }
-      if(consts) overwritten.push(nm); else mixed.push(nm); }
-    else mixed.push(nm);
-    if(!clean) STAT_MIXED.push("k"+m.k+" "+nm+" 同一探针内既透传又被覆写（腿内不一致）"); }
-  STATCLASS[m.k]={passthru:passthru.slice().sort(),overwritten:overwritten.slice().sort(),
-    mixed:mixed.slice().sort()};
-  if(STATCLASS[m.k].passthru.join()!==PASSTHRU_DECL[m.k].slice().sort().join())
-    STAT_MIXED.push("k"+m.k+" 实测透传位["+STATCLASS[m.k].passthru.join(",")
-      +"] ≠ 声明["+PASSTHRU_DECL[m.k].slice().sort().join(",")+"]");
-  if(mixed.length) STAT_MIXED.push("k"+m.k+" 出现既非透传也非覆写恒定的位 ["+mixed.join(",")+"]"); }
+/* ── G17 status 位分类（本批重做）：逐(探针×位) 三分类 ＋ 写作集双向预测 ────────
+ * 旧块的两处硬伤（登记，不遮掩）：
+ *   ① 算完没有闸门读它 ⇒ "status 位透传"这句话从没被判过一次（判据没接线＝判据不存在）；
+ *   ② 声明 PASSTHRU_DECL 按**成员**登记透传集，把 C 列进 k3/k4：实测 C 只在 neg 探针
+ *     （那条腿体内根本没有 cmp——cmp 在参照机里写 N/Z/C，core/cpu/mos6502.js:125）上透传，
+ *     成员级聚合里 C 既非全透传也非全覆写 ⇒ 接上闸门就会红。它一直安静躺着，正是因为 ①。
+ *     教训＝透传是**逐(探针×位)**的性质，不是成员的性质。
+ * 三分类口径。同一探针把除这一位以外的输入全钉死 ⇒ 出口位必是入口各位的函数，于是三类穷尽：
+ *   pass  ＝64 行出口位恒等入口位（这位在这条路上根本没人写）
+ *   const ＝出口位对所有入口位都不变（体内把它覆写成定值）
+ *   dep   ＝其余；dep 必须把"到底随哪一位变"的依赖集 D 算出来登记——受别的入口位驱动
+ *            与受它自己驱动是两件事，不许只登记"变了"。
+ * 预测侧＝第二份口径，不看实测：OP_WRITES 逐条对着参照机抄，再按该探针 64 行**各自实际
+ * 走过的指令序列**算：
+ *   路上没有这位的写手                ⇒ 实测必须 pass  ← 双向：漏登记与多登记都会红
+ *   最后一个写手不吃标志位            ⇒ 必须 const
+ *   最后一个写手吃标志位，但该标志在本次执行里已被体内指令先立起来 ⇒ 仍必须 const（local）
+ *   最后一个写手吃标志位且该标志回溯到入口                    ⇒ 三档都可能（fed，唯一允许 dep 的档）
+ * ★fix35：把"吃标志位"一档拆成 local／fed 之后，判据是**变严**不是变松——本带实测全部落在
+ *   local（k1 的 adc 前一条是 clc，k1/k2 的 sbc 前一条是 sec，k3/k4 没有 adc/sbc），
+ *   于是 dep 档零证人这件事有了机器依据（FEDROWS===0），而不是一句"本带没扫到"。
+ * 另有两条现场检查：入口位还能决定**走哪条路**（分支读标志位）⇒ 逐探针比 64 行的执行序
+ * 签名、逐位比逐行预测；不一致即 pathDrift，声明默认空集，出现即红、悬空也红。*/
+const BITNAME={7:"N",6:"V",4:"b",2:"I",1:"Z",0:"C"};
+const BITSCAN=[7,6,4,2,1,0];
+/* 不可观测位必须点名，不能靠"没扫"蒙过去：*/
+const BIT_BLIND={5:"入口位恒置 1（STAT64 也恒 1）⇒ 这一位上透传与覆写不可分辨",
+  3:"D=1 由 G12 在入口拒判 ⇒ 本扫描的 64 个入口里根本没有 D=1 点"};
+/* 写作声明：逐条对着 core/cpu/mos6502.js 抄——adc/sbc:110-123 写 N,V,Z,C **且读 C**；
+ * cmp:125 写 N,Z,C；nz() 系（lda/ldx/ldy/and/ora/eor/inc/dec）只写 N,Z；clc/sec 写 C；
+ * cli/sei 写 I；sta/stx/sty/分支/jmp/纯转移不碰标志。按助记符登记在本通道是安全的：
+ * ASL/ROL 这类"寄存器形式与内存形式行为不同"的助记符根本不在四员体内。
+ * ★这份表说的是"这类指令会碰哪几位"，不是实测摘要：碰没碰到由上面的双向判据打分。*/
+const OP_WRITES={lda:"NZ",ldx:"NZ",ldy:"NZ",and:"NZ",eor:"NZ",ora:"NZ",inc:"NZ",dec:"NZ",
+  cmp:"NZC",adc:"NVZC",sbc:"NVZC",sec:"C",clc:"C",sei:"I",cli:"I",bit:"NZV",
+  sta:"",stx:"",sty:"",bpl:"",bmi:"",bvc:"",bvs:"",bcc:"",bcs:"",beq:"",bne:"",
+  tay:"",tax:"",txa:"",tya:"",iny:"",dey:"",inx:"",dex:"",jmp:""};
+/* 把标志位当**输入**吃进算术的只有这几条（四员体内只有 adc/sbc）——这是"出口位随入口位
+ * 变"在机器侧唯一合法的出处。mos6502.js:110-123 里 adc/sbc 读 this.c。*/
+const OP_READS_FLAG={adc:"C",sbc:"C",rol:"C",ror:"C"};
+/* 一条吃标志位的指令，它吃的那个标志是**从哪来的**：从这条指令往回扫本次执行序，先碰到
+ * 写该标志位的指令＝体内立起来（入口值早就没了）；一路扫到头＝来自入口。这条回溯把
+ * "体内有 adc/sbc"与"入口标志位真的进了算术"分成两件事——此前混成一件，于是 dep 档
+ * 零证人看起来像漏扫，实际上是结构不可达。*/
+function fedOps(ops){ const out=[];
+  ops.forEach((mn,j)=>{ const F=OP_READS_FLAG[mn]; if(!F) return;
+    for(let k=j-1;k>=0;k--) if(OP_WRITES[ops[k]].indexOf(F)>=0) return;
+    out.push(mn+"@"+j); }); return out; }
+/* 静态句式的机器核：本带每次执行 adc/sbc，前一条执行到的指令是否无条件写 C。
+ * 成立才有资格说"$aea2 clc／$aeaf·$aecb sec 挡在前面"，否则那句只是背反汇编。*/
+const UNCOND_C={clc:1,sec:1};
+/* 逐行预测用的路径漂移声明（默认空集＝本带每条探针的 64 个入口必须走同一条路）*/
+const DRIFT_DECL={};
+/* 三分类里某一类零证人的登记（应空：三类都必须有证人，否则那一档是空转判据）*/
+const CLASS_ZERO_DECL={};
+const STATROWS={}; const EXECD_MN=new Set();
+let STATRUN=0, STATEXITBAD=0, FEDROWS=0, FEEDOPROWS=0, FEDADJBAD=0;
+for(const m of MEMBER_SPEC){ const prs=[];
+  for(const pr of PROBES[m.k]){ const rows=STAT64.map((st)=>{
+      const mm=execMachine(probeCtx(m.k,Object.assign({},pr,{st}))); STATRUN++;
+      if(mm.cls!=="exit") STATEXITBAD++;
+      const ops=mm.pcs.map((pc)=>{ const mn=decode(pc).mn;
+        if(!(mn in OP_WRITES))
+          throw new Error("OP_WRITES 没覆盖执行到的助记符 "+mn+"（k"+m.k+" $"+hex4(pc)+"）");
+        EXECD_MN.add(mn); return mn; });
+      const fedL=fedOps(ops); FEDROWS+=fedL.length; FEEDOPROWS+=ops.filter((mn)=>OP_READS_FLAG[mn]).length;
+      ops.forEach((mn,j)=>{ if(OP_READS_FLAG[mn]&&(j<1||!UNCOND_C[ops[j-1]])) FEDADJBAD++; });
+      return {st,out:mm.status,ops,fed:fedL}; });
+    prs.push({tag:pr.tag,rows}); }
+  STATROWS[m.k]=prs; }
+const STATROWS_OUT=[]; const STAT_BAD=[]; let STAT_DRIFT=0;
+const WRIT_LASTWIT={};              /* "助记符/位"→它作为该位**最后**写手的判决行数（登记用）*/
+for(const m of MEMBER_SPEC) for(const pr of STATROWS[m.k]){
+  const bySt={}; for(const r of pr.rows) bySt[r.st]=r;
+  const sigs=new Set(pr.rows.map((r)=>r.ops.join(" ")));
+  const pkey="k"+m.k+"/"+pr.tag+"/路径";
+  if(sigs.size!==1){ STAT_DRIFT++;
+    if(!DRIFT_DECL[pkey]) STAT_BAD.push(pkey+" 64 个入口走出 "+sigs.size
+      +" 条不同执行序（分支读了来自入口的标志位）⇒ 按位三分类对这个探针不成立，"+
+      "要放行必须先在这里登记并说明是哪条分支读的哪一位"); continue; }
+  for(const bit of BITSCAN){ const nm=BITNAME[bit]; const key="k"+m.k+"/"+pr.tag+"/"+nm;
+    const ob=(r)=>(r.out>>bit)&1;
+    const D=BITSCAN.filter((pt)=>pr.rows.some((r)=>ob(r)!==ob(bySt[r.st^(1<<pt)])));
+    const isPass=pr.rows.every((r)=>ob(r)===((r.st>>bit)&1));
+    const cls=isPass?"pass":(D.length===0?"const":"dep");
+    if(isPass&&(D.length!==1||D[0]!==bit)) STAT_BAD.push(key
+      +" 自称透传但依赖集="+JSON.stringify(D)+"（恒等式自己不自洽）");
+    const lwOf=(r)=>{ let lw=-1; r.ops.forEach((mn,j)=>{ if(OP_WRITES[mn].indexOf(nm)>=0) lw=j; });
+      return lw; };
+    /* 逐行预测（四档）。回溯只看**最后一个写手**：更早的吃标志位指令的输出会被后面的写手盖掉，
+     * 它进不进算术与这位的出口值无关——这一点写清，否则又会退回 fix35 之前那种粗档。*/
+    const preds=[...new Set(pr.rows.map((r)=>{ const lw=lwOf(r);
+      if(lw<0) return "pass";
+      if(!OP_READS_FLAG[r.ops[lw]]) return "const";
+      const F=OP_READS_FLAG[r.ops[lw]];
+      for(let k=lw-1;k>=0;k--) if(OP_WRITES[r.ops[k]].indexOf(F)>=0) return "local";
+      return "fed"; }))];
+    if(preds.length!==1){ STAT_DRIFT++;
+      if(!DRIFT_DECL[key]) STAT_BAD.push(key+" 逐行预测不唯一 "+JSON.stringify(preds)
+        +"（该位有没有写手、或写手吃的标志来自哪里，随入口位而变）"); continue; }
+    const pred=preds[0];
+    if(pred==="pass"&&cls!=="pass") STAT_BAD.push(key+" 预测没人写这位，实测 "+cls
+      +" 依赖集 "+JSON.stringify(D)+"＝OP_WRITES 漏登记写手（或体内有没进白名单的写标志位指令）");
+    if((pred==="const"||pred==="local")&&cls!=="const") STAT_BAD.push(key+" 预测覆写恒定（"
+      +pred+"），实测 "+cls+" 依赖集 "+JSON.stringify(D)+"＝写手吃的标志其实来自入口，"
+      +"回溯口径或 OP_WRITES 有问题");
+    if(cls==="dep"&&D.join()!=="C") STAT_BAD.push(key+" dep 的依赖集 "+JSON.stringify(D)
+      +" 越出 {C}：体内除 adc/sbc 读 C 之外没有别的东西把入口标志位吃进算术");
+    for(const mn of new Set(pr.rows.map((r)=>r.ops[lwOf(r)]).filter((x)=>x)))
+      WRIT_LASTWIT[mn+"/"+nm]=(WRIT_LASTWIT[mn+"/"+nm]||0)+1;
+    STATROWS_OUT.push({k:m.k,tag:pr.tag,bit:nm,cls,pred,D:D.slice(),
+      constVal:cls==="const"?[...new Set(pr.rows.map(ob))][0]:null}); } }
+/* fix36：此处原有 STAT_BAD.splice(0,STAT_BAD.length)（fix35 自造）已删除。
+ * 它会把前面所有已累积违例清空，而 G17 的判据就是这张表为空 ⇒ 判据被自己作废。
+ * STAT_BAD 从这里继续累积后面的"零证人"检查，中途不清空。*/
+const PRED_WIT={},CLS_WIT={pass:0,const:0,dep:0};
+for(const r of STATROWS_OUT){ PRED_WIT[r.pred]=(PRED_WIT[r.pred]||0)+1; CLS_WIT[r.cls]++; }
+/* dep 零证人只有在"FEDROWS===0"时才允许登记：这一句的成立条件挂在机器数上，
+ * FEDROWS 一变，同一个位置立刻从登记变成违例（登记不许变成永久豁免）。*/
+if(!CLS_WIT.dep&&FEDROWS===0) CLASS_ZERO_DECL.dep="本带执行到 adc/sbc 共 "+FEEDOPROWS
+  +" 次，入口标志位喂进去的 "+FEDROWS+" 次，且相邻核不成立 "+FEDADJBAD
+  +" 次（k1 adc $aea3 前一条是 clc $aea2；k1 sbc $aeb0／k2 sbc $aecc 前一条是 sec；"
+  +"k3/k4 体内无 adc/sbc）⇒ 入口标志位结构上进不了算术，dep 档不可达＝不是漏扫";
+for(const c of Object.keys(CLS_WIT)) if(!CLS_WIT[c]&&!CLASS_ZERO_DECL[c])
+  STAT_BAD.push("三分类里的 "+c+" 类零证人＝那一档是空转判据（要么补探针，要么显式登记为什么本带走不到）");
+/* 写作声明的覆盖面拆两档：本带**没执行到**的助记符（声明覆盖面）与执行到了但从未成为
+ * 任何一位**最后写手**的条目（判据覆盖面）。都只登记不判据（与 G11_FULLMIS 同口径）。*/
+const WRIT_NOTUSED=Object.keys(OP_WRITES).filter((mn)=>!EXECD_MN.has(mn));
+const WRIT_NOLASTWIT=[]; for(const mn of Object.keys(OP_WRITES)) for(const nm of OP_WRITES[mn])
+  if(EXECD_MN.has(mn)&&!WRIT_LASTWIT[mn+"/"+nm]) WRIT_NOLASTWIT.push(mn+"/"+nm);
+const PASS_BY={}; for(const m of MEMBER_SPEC){ PASS_BY[m.k]={};
+  for(const bit of BITSCAN){ const nm=BITNAME[bit];
+    PASS_BY[m.k][nm]=STATROWS_OUT.filter((r)=>r.k===m.k&&r.bit===nm&&r.cls==="pass")
+      .map((r)=>r.tag); } }
+const PROBES_N17=MEMBER_SPEC.reduce((a,m)=>a+PROBES[m.k].length,0);
 /* ── 闸门 ───────────────────────────────────────────────────────────────────── */
 const G=[]; const gate=(id,ok,note)=>{ G.push({id,ok,note}); return ok; };
 /* G0 静态自证。判别式**在本工具里重新算一遍**（不是抄 arithshape 的结论）：
@@ -1186,6 +1278,96 @@ gate("G15-alias-collision",ALBAD.length===0,
   +" 点（同一格 "+WIT.v6same+" 点）；G9 的按址豁免总数 "+PERTSTAT.aliasSkip
   +"（此前恒 0＝那条豁免没证人）；加探针后三方对表差额 "+READ_CONTRACT_BAD.length
   +"、漏读违例 "+PERTSTAT.deadBad+"；违例 "+ALBAD.length+" "+JSON.stringify(ALBAD));
+/* ── G16 跨通道：本通道的表读法有没有实战侧的反证 ────────────────────────────
+ * 本批四员的入口全部来自"静态读 $AE79 双字节表项"（PRG[址] 直读）。此前只有静态自证
+ * （表双读数／与采集器 meta 对拍），没有实战反证。实战带 dd2-advtail-live/v1 的每条 hop
+ * 有两个**互相独立**的机器侧读数：obs.head＝机器从流首字节读到的那个字节
+ * （tools/advtail.js:159 readByte(ha)），obs.disp＝jmpi ($2B) 之后 cpu.pc 的实际落点
+ * （tools/advtail.js:175）。派发头 $AE66 的口径＝lda ($29),Y → asl（丢 bit7）→ tay →
+ * lda $AE79,Y ⇒ 表下标＝head&$7F。判据＝ENT[head&$7F] === disp，逐跳。
+ * ★方向只有 obs.disp 集合 ⊆ 现扫表项值集合；反向本来就不该成立（没跑过的表项＝观测带
+ *   覆盖不足）。本带必须有**表外**落点证人，否则这条包含判据是空转。
+ * ★判缺席必须显式比下标，不能用 !ENT[k]：k0 的下标是 0（表项 $AE9D＝终止者，本带 644 次），
+ *   探索脚本第一版就是这么写的，把那 644 次整批当成"落点越出表外"。*/
+const DISP_ABSENT={1:"实战三带里 k1/$AE9E 一次没跑过——按 P5c14 的 $B043 口径只判观测带"+
+  "覆盖不足，不判「k1 不执行」；声明用集合恒等，换带后 k1 一旦出现这条会红"};
+const XBAD=[]; const XV={dispBad:0,dispBadEx:[]};
+let xHop=0,xBit7=0,xWild=0,xNoDisp=0; const byDisp=new Map(); const bandOf={};
+{ const atLines=fs.readFileSync(path.join(W,"tapes/dd2_advtail_live_v1.jsonl"),"utf8")
+    .trim().split("\n").map(JSON.parse);
+  const atHead=atLines.find((l)=>l.t==="head");
+  if(!atHead||atHead.schema!=="dd2-advtail-live/v1")
+    throw new Error("跨通道输入不是 dd2-advtail-live/v1："+String(atHead&&atHead.schema));
+  if(atHead.romMd5!==ROM_MD5) XBAD.push("实战带 ROM md5 "+atHead.romMd5+" ≠ 本工具 "
+    +ROM_MD5+" ⇒ 两个通道读的不是同一张卡，跨通道比较根本不成立");
+  const entStr=TBL_ENTRY.map((v)=>hex4(v));
+  const dupEnt=entStr.length-new Set(entStr).size;
+  if(dupEnt) XBAD.push("表项值有重复 "+dupEnt+" 处 ⇒ 落点反推表下标不唯一，head→disp 判据失去意义");
+  for(const h of atLines){ if(h.t!=="hop") continue;
+    if(!h.obs||typeof h.obs.disp!=="string"||!Number.isInteger(h.obs.head)){ xNoDisp++; continue; }
+    xHop++; const d=h.obs.disp,H=h.obs.head;
+    byDisp.set(d,(byDisp.get(d)||0)+1);
+    (bandOf[h.tape]=bandOf[h.tape]||{})[d]=(bandOf[h.tape][d]||0)+1;
+    if(H&0x80) xBit7++;
+    const k=H&0x7f, want=k<TBL_N?entStr[k]:null;
+    if(want===null){ xWild++; continue; }
+    if(want!==d){ XV.dispBad++;
+      if(XV.dispBadEx.length<6) XV.dispBadEx.push(h.tape+" f"+h.frame+" head="+hex(H)
+        +" 预测 $"+want+" 实测 $"+d); } }
+  if(xNoDisp) XBAD.push("hop 行缺 obs.disp/obs.head "+xNoDisp+" 条");
+  const offTbl=[...byDisp.keys()].filter((d)=>entStr.indexOf(d)<0);
+  if(offTbl.length) XBAD.push("实战落点越出本工具现扫的 18 项表 "+JSON.stringify(offTbl.slice(0,6))
+    +"（head&$7F 越表的野派发 "+xWild+" 次——真出现要另立声明，不许混进这里）");
+  const fam=new Set(MEMBER_IDS.map((k)=>entStr[k]));
+  const famN=[...byDisp.entries()].filter(([d])=>fam.has(d)).reduce((a,e)=>a+e[1],0);
+  if(!(xHop-famN>0)) XBAD.push("本带没有一个表外（别的表项）落点 ⇒ 「disp 集合 ⊆ 表项值集合」是空转");
+  for(const m of MEMBER_SPEC) XV["k"+m.k]=byDisp.get(entStr[m.k])||0;
+  for(const k of MEMBER_IDS) if(!XV["k"+k]&&!DISP_ABSENT[k])
+    XBAD.push("k"+k+" 在本带 0 次却没有缺席声明（换带请把声明补上，别让它静悄悄通过）");
+  for(const k of Object.keys(DISP_ABSENT)) if(XV["k"+k])
+    XBAD.push("k"+k+" 的缺席声明已过时：本带实测 "+XV["k"+k]+" 次");
+  gate("G16-cross-tbl-live",
+    XBAD.length===0&&XV.dispBad===0&&xHop>0&&xWild===0,
+    "跨通道（只读已入库 tapes/dd2_advtail_live_v1.jsonl，hop "+xHop+" 条，ROM md5 与本机一致 "
+    +ROM_MD5+"）：本工具静态读的 $AE79 表（18 项，值唯一）对上实战逐跳的两个独立机器读数"+
+    " obs.head（流首字节）与 obs.disp（jmpi 后 cpu.pc）——ENT[head&$7F]===$disp 不符 "+XV.dispBad
+    +" 次 "+JSON.stringify(XV.dispBadEx)+"；落点种数 "+byDisp.size+"/18，逐落点 "
+    +[...byDisp.entries()].sort((a,b)=>b[1]-a[1]).map(([d,n])=>"$"+d+"(k"+entStr.indexOf(d)+")="+n).join(" ")
+    +"；本批四员 "+MEMBER_IDS.map((k)=>"k"+k+"="+XV["k"+k]).join(" ")
+    +"（逐带 "+MEMBER_SPEC.map((m)=>"k"+m.k+"{"+Object.keys(bandOf).map((t)=>t.replace("at_","")+":"+(bandOf[t][TBL_ENTRY[m.k]===undefined?"":hex4(TBL_ENTRY[m.k])]||0)).join(" ")+"}").join(" ")+
+    "）；表外落点 "+(xHop-famN)+" 次＝集合包含判据的反空转证人；head bit7 置位 "+xBit7
+    +" 次（本带 0 证人⇒asl 丢位 7 只能由 P5c14 的网格带负责，本闸门不主张）；越表野派发 "+xWild
+    +"；缺席声明 "+JSON.stringify(DISP_ABSENT)+"；违例 "+XBAD.length+" "+JSON.stringify(XBAD));
+}
+/* ★fix32：这条闸门是 add8 漏接的。add8 重做了 G17 的计算侧却没写 gate()，
+ * 于是"status 位分类"又一次成了算完就丢的死数据——与它正要修的旧缺陷同族。
+ * 三条反空转判据：判决行数＝探针数×位数（缺一格就红）／三分类每类都要有证人
+ * （零证人的档必须显式登记）／机器出口类必须全是 exit（否则扫的不是完整路径）。*/
+gate("G17-status-bit-classes",
+  STAT_BAD.length===0&&STATEXITBAD===0&&STATRUN>0
+  &&STATROWS_OUT.length===PROBES_N17*BITSCAN.length,
+  "status 位分类（逐(探针×位)，不是逐成员——旧 PASSTHRU_DECL 按成员登记把 C 误列进 k3/k4）："+
+  "机器跑 "+STATRUN+" 次，出口类不是 exit 的 "+STATEXITBAD+" 次（应 0）；判决行 "+STATROWS_OUT.length
+  +"＝探针 "+PROBES_N17+" × 位 "+BITSCAN.length+"；三分类证人 pass="+CLS_WIT.pass+" const="
+  +CLS_WIT.const+" dep="+CLS_WIT.dep+"（零证人的档必须登记，现登记 "+JSON.stringify(CLASS_ZERO_DECL)
+  +"）；pathDrift "+STAT_DRIFT+" 声明 "+JSON.stringify(DRIFT_DECL)
+  +"（默认空集＝每条探针的 64 个入口必须走同一条路）；不可观测位点名 "+JSON.stringify(BIT_BLIND)
+  +"；透传读数（逐员逐位列探针 tag，整员透传才写全部N）"+MEMBER_SPEC.map((m)=>"k"+m.k+"{"
+    +BITSCAN.map((b)=>BITNAME[b]).filter((nm)=>PASS_BY[m.k][nm].length)
+    .map((nm)=>nm+"@"+(PASS_BY[m.k][nm].length===PROBES[m.k].length?"全部"+PROBES[m.k].length
+      :PASS_BY[m.k][nm].join(","))).join(" ")+"}").join(" ")
+  +"；dep 明细（依赖集只允许 {C}，体内只有 adc/sbc 把入口标志位吃进算术）"
+  +JSON.stringify(STATROWS_OUT.filter((r)=>r.cls==="dep").map((r)=>"k"+r.k+"/"+r.tag+"/"+r.bit
+    +"←"+r.D.join("+")))   /* dep 行只印依赖集：constVal 是 const 档专属字段（fix26/fix30 同族）*/
+  +"；const 定值分布 "+JSON.stringify(BITSCAN.map((b)=>{ const vs=new Set();
+    for(const r of STATROWS_OUT) if(r.cls==="const"&&r.bit===BITNAME[b]) vs.add(r.constVal);
+    return BITNAME[b]+"{"+[...vs].join("|")+"}"; }).join(" "))
+  +"；入口标志位喂进算术 "+FEDROWS+"/"+FEEDOPROWS+" 次（相邻核不成立 "+FEDADJBAD
+  +" 次）＝dep 档可达性的机器依据；预测档分布 "+JSON.stringify(PRED_WIT)
+  +"；写作声明里本带没执行到的助记符 "+JSON.stringify(WRIT_NOTUSED)
+  +"；执行到但从未成为任何一位**最后写手**的条目（两句都只登记，不当判据）"
+  +JSON.stringify(WRIT_NOLASTWIT)
+  +"；违例 "+STAT_BAD.length+" "+JSON.stringify(STAT_BAD.slice(0,8)));
 /* ── G18 判据可证伪性 ──────────────────────────────────────────────────────────
  * 正解过不是证据，"写错了会被抓住"才是。探针机器事实只跑一遍（PCACHE），九个错法共用。*/
 const PCACHE={}; for(const m of MEMBER_SPEC)
