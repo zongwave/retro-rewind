@@ -16,7 +16,7 @@ ede3164730184d8c3952a409952837318335c691ca02c7909cc1b1a578a4e3cc  evidence/p5c15
 # 批次第二段（本次）：网格工具 tools/arithgrid.js 首跑→G0..G10 全过。
 # ★fix15 是**空操作草稿**（锚点选在同一行两侧，删了又插回原地；fix16 是其执行版）——
 #   与 P5c14 的 fix18/fix19 同一登记口径：登记条数 ≠ 有效改动条数。
-aec92627dbbcd0e0d5f424454a78d7623361babe6cbe91dff915f7ea95c6580c  tools/arithgrid.js
+4d61e6f43588906a03f3f5837fa5e786e3981878f93b1dd49d4493b99058169d  tools/arithgrid.js
 45d5fed7b6ab12499de14c0ea2aa9928b85f2076405093a1dce07ce66e00d010  evidence/p5c15_producer_fix7.py
 ebb46a38295841d0c4818983b649f6301f63d94546ac505c6b2f9d4a601c8912  evidence/p5c15_producer_fix8.py
 117a3ccc48c7d0649d3a1aca0d6803aecc675cac8efde8bff43dd27f9e88c157  evidence/p5c15_producer_fix9.py
@@ -65,3 +65,19 @@ a1cba079e768852ef173a299895596b4f503a4d83bc85e3ce6f2c1c45627a12e  evidence/p5c15
 #   闸门仍 13 条全过：points=14188 判定=14176 观察=12 fails=0。
 # ★工具哈希已同步重算 d9402b3f→aec92627（本清单第 19 行＝本次提交时状态）。
 e7ebc57c2fda9595e5ec07227d3ffdc57ea100682f51cca6c119ee8a4c3406b7  evidence/p5c15_producer_add6.py
+# 批次第六段（add7＋fix30＋fix31）：G12 D=1 拒判／G13 io 域拆成因／G14 机器侧变址记账／G15 别名。
+#   add7＝四闸门＋cpu.ea() 记账钩子＋四根别名探针（探针 12/3/10/12＝37 根）＋PERTSTAT.aliasSkipPer。
+#   fix30＝① G14 无证人声明的键形态写成 "3@0xaf0b"，站点键的构造是 k+"@"+hex4(pc)（不带 0x）
+#     ⇒ 声明永不命中，闸门以"没有区分证人"红（与 P5c14 head.idxSrc 写成裸数 11/12 同族＝
+#     声明里的地址形状字段必须与工具自己的构造口径逐字符对齐）；② G12 分家样例只打印
+#     aOut/status，而 k2/alias11 那处分家实际在 merged/steps 上 ⇒ 样例两行数字一模一样（fix29
+#     "注释与实现分家"同族）⇒ dCode 拆字段表，样例只打印真的不同的列及两边取值。
+#   fix31＝fix30 新加的"声明不许悬空"自检查 EAROWS，而 EAROWS 是本循环逐条 push 的 ⇒
+#     恰好把唯一该豁免的两条判成悬空（"对不存在的东西恒假"这一族又一例，只是这次假的是
+#     刚立的守卫）⇒ 改查循环前填好的 rec。
+#   闸门由 13 条增到 17 条全过；points=14188 判定=14176 观察=12 fails=0（点数不变，新增的
+#   全是对既有 14,188 点与 37 根探针的另一些问法）。
+# ★工具哈希已同步重算 aec92627→4d61e6f4（本清单第 19 行＝本次提交时状态）。
+f873ad26887543c5da90d2391759c9445682bd21a8246efa5ea63fd90dfb6101  evidence/p5c15_producer_add7.py
+3a7357e59d4c27eb0197a2dd4a5d065b73b0cd1f37b9124bcab677fe7b4af64a  evidence/p5c15_producer_fix30.py
+4a5169a90aa01daeca1d5e6bf825f80d2b9a162e1b7c0c6d9b69c13233663496  evidence/p5c15_producer_fix31.py
