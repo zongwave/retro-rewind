@@ -1,5 +1,64 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P22 sabotage-domain D4 第五片：伞兵 landing `$4B0D` 裁决 + SafeLanding/collateral 分流（Rust 领域线）
+
+- `update_paras`（`$4ABE`）从运动片扩为运动＋landing 完整片：landing 裁决
+  `$4B04-$4B10`、分流 `$4B12-$4B6B`、`explode_para`（`$4D36`）→
+  `add_shrapnel` 接线、`increase_score`（`$5BB8`）+2 分；共享状态走新
+  `ParaWorld`（ground 表 `$43E5`、14 槽弹片池、BCD 分数、RNG、`$52E5`
+  游标）；`clock.rs::tick` 用 disjoint field borrows 接入；
+  `DomainSnapshot` 新增 `shrapnel_cursor`（`$52E5`，Default 0）+
+  `domain_export.rs::SHRP_CURSOR` 导出。
+- **机器裁决事实**：① landing 裁决——stop=`stop_row[ground[col]]`（`$4D4A`
+  16 项表；`$4D5A` 起 4 字节 `10 20 40 80` 表外，ground≥16 属契约外），
+  CMP stop vs **运动后** y，BCS（stop≥y）跳过 ⇒ **严格小于才 landing**；
+  ② **`$4B12` STA `$7D` 是零页绘制锁存，不是记录钳制**——记录 y 保持运动后
+  值（`$4B01` 已写入 `para_ypos`），只清 status/old_status；stop row 只进
+  `$7D` 参与落地帧 draw，下一帧 status=0 走 Inactive，未钳的行永不再用
+  （P20 handoff「landing: y=stop」说法据此作废）；③ 分流按**运动前** status
+  （`$79` latch，`$4AE1`）BPL 判号：chute(≥0)→SafeLanding（`$4B6B`：
+  sound=0 域外、ground[col]+=1、`$79`=`$FF` 域外）；freefall(<0)→
+  ground==0 或 col==16(`$10`)/21(`$15`) → NoCollateral，否则 collateral：
+  ground−1、draw（域外）、**先 increase_score(2,0)**（`$4B44`）、**后
+  explode_para(0)**（`$4B4B`），**fall-through** 到 NoCollateral：sound=7、
+  **再 explode_para(0)**（`$4B5A`）、**再 increase_score(2,0)**（`$4B61`）。
+  即 collateral=分-爆-爆-分（双爆＋4 分），NoCollateral=爆-分（单爆＋2 分）；
+  ④ `explode_para` 读**记录**的 `para_xpos/para_ypos`（`$436F/$4370`）⇒
+  爆点 = 运动后 y（非 stop row）；push type 0、col_hi、0、row、0、0 →
+  JSR `add_shrapnel`；⑤ `increase_score`（`$5BB8`）：`EOR $42E4; STA $42E4`
+  ——delta lo 异步入 RNG lo，再 SED/CLC BCD 加（wrapping）；与弹片 RNG 链
+  交织，③ 的顺序可观测；⑥ 契约 assert：column < 40、ground_height < 16
+  （越界 panic，同 P19 vel_idx 纪律）。
+- **check_fall_hit（`$4CE6`）勘误（P20 段文字订正，登记不手改）**：P20 段作
+  「status=`$FF` + explode_para + abort」——反汇编实为 explode 后落
+  `$4D27` Next **继续扫描全部 8 槽，无 abort**；命中条件还含 rec.status≠`$FF`；
+  窗口 rec_y∈[y-4,y+9] u8 回绕 quirk；y 源 `$7D`（landing 帧 = stop row）。
+  本片仍不迁移（`update_paras` doc 登记为 pending evidence），夹具以不同列
+  保持其惰性。
+- 夹具：`domain_para_tests.rs` 加 `MotionWorld`（distinct 种子：score
+  `1234`、rng `0x1234`、cursor 0、ground 全 0；`assert_untouched` 加查
+  rng/score/cursor）；新增 `domain_para_landing_tests.rs` 8 测——chute safe
+  landing / stop-row 等值不 landing / freefall 未损单爆 / freefall 受损双爆
+  （cursor 跨双爆接续）/ 保护列 16+21 / `$80` 底 crossing（latch 读运动前
+  `$80` 为负）/ 双 landing cursor 接续 / 远距不 landing（世界逐字段惰性）。
+- **开发期自纠两处（如实登记）**：① domain 初版把记录 y 钳到 stop row
+  （误读 `$4B12` 为记录写入），8 测夹具首跑 7 败暴露——机器侧 y 全为运动后
+  值；去钳 + 文档修正（事实②）后全过。② 夹具 `diff_case` 初版在 world 的
+  拷贝上跑纯函数，测试断言却查从未更新的 world 本体（等值边界测还查了
+  未变的 slots）；改为先 seed 机器、再对 world 本体应用 `update_paras`、
+  返回期望记录供测试断言。
+- 门禁：fmt/clippy 两 crate 0 警告（mos6502-core/apple2-machine 既有警告
+  不管）；sabotage-domain 49 过（44→49，+5 landing 单元测试：不钳 y、
+  等值边界、双爆＋4 分、单爆＋2 分、保护列）；sabotage-semantic --lib
+  42 过（34→42，+8）+ 集成 3 过；check_generated OK。
+- 环境如实报告：工作区 `.git` 只读，本地 main 停在 `1a2f14a`（DD2 的）；
+  提交经 `/tmp/rr-sabotage-p18` 克隆 fetch+ff 后进行，push 后 ls-remote
+  校验。`$528C` 勘误沿用 P21 登记（本片无新进展）。
+- 下一片：**炸弹起爆尾**（`$69D6` 尾：`y >= $9B/$AC` + `$81` 渲染耦合位 +
+  弹片尾挂 + `$42E8` 炮塔爆炸计时；须先决 `$81` 契约决策）→ 炮弹 `$5EAC`
+  → 破坏者 `$58F8` → 弹片更新 `$52EE`（重）→ 投放/造机闸门 → 炮塔+输入
+  → 分数/波次；check_fall_hit 随擦除 draw 片一并迁移。
+
 ## 2026-12-11 P21 sabotage-domain D4 第四片：弹片生成 `add_shrapnel` `$510E`（Rust 领域线）
 
 - `sabotage-domain` 新增 `spawn.rs::add_shrapnel`（`$510E-$526B` 纯函数）+

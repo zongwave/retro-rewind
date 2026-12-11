@@ -6,8 +6,11 @@
 //! of the domain model by design; the cited routine entry lets
 //! `sabotage-semantic` diff the entity-state result of the same frame.
 
-use crate::entities::{Bomb, Flier, Para};
-use crate::state::{BOMB_SLOTS, FLIER_SLOTS, PARA_SLOTS};
+use crate::entities::{Bomb, Flier, Para, Shrapnel};
+use crate::rules::add_score;
+use crate::score::Bcd16;
+use crate::spawn::{add_shrapnel, ShrapnelSpawn};
+use crate::state::{BOMB_SLOTS, FLIER_SLOTS, GROUND_COLUMNS, PARA_SLOTS, SHRAPNEL_SLOTS};
 
 /// Counters `$628A` recomputes from scratch at the start of every frame.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -200,7 +203,38 @@ pub fn update_bombs(bombs: &mut [Bomb; BOMB_SLOTS]) -> BombFrame {
     frame
 }
 
-/// `$4ABE-$4BC2`: advance the eight para records by one frame (motion slice).
+/// `$4D4A`: the landing row for each ground height 0..=15 — ground 0 stops
+/// at `$B4` (180), five rows per height unit down to ground 11 (`$7D`), then
+/// `$01/$02/$04/$08`. Heights of 16 and above are outside the contract: the
+/// machine would read past the table into the `$4D5A` tail, which is not
+/// modelled.
+pub const PARA_STOP_ROW: [u8; 16] = [
+    0xb4, 0xaf, 0xaa, 0xa5, 0xa0, 0x9b, 0x96, 0x91, 0x8c, 0x87, 0x82, 0x7d, 0x01, 0x02, 0x04, 0x08,
+];
+
+/// The state the `$4ABE` landing branch touches beyond the para records.
+///
+/// These are the shared resources a landing consumes: the ground table
+/// (SafeLanding raises it, collateral lowers it), the shrapnel pool with its
+/// RNG and cursor state (`explode_para` → [`add_shrapnel`]), and the BCD
+/// score (`increase_score`). The sound events (`$6CD5`/`$6CD6`) and the draw
+/// latch (`$79`) stay outside the domain contract, like the rotor counters.
+pub struct ParaWorld<'a> {
+    /// `$43E5`: ground height per column; contract 0..=15.
+    pub ground: &'a mut [u8; GROUND_COLUMNS],
+    /// The fourteen shrapnel slots fragments land in.
+    pub shrapnel: &'a mut [Shrapnel; SHRAPNEL_SLOTS],
+    /// `$42EB`/`$42EC`: decimal add, wrapping like the machine's BCD ADC.
+    pub score: &'a mut Bcd16,
+    /// `$42E4`/`$42E5` (hi:lo): stepped per spawned fragment, and XOR-ed with
+    /// the score delta's low byte by `increase_score`.
+    pub rng: &'a mut u16,
+    /// `$52E5`: shrapnel slot-scan cursor, carried across calls.
+    pub shrapnel_cursor: &'a mut u8,
+}
+
+/// `$4ABE-$4BC2`: advance the eight para records by one frame (motion +
+/// landing).
 ///
 /// Per slot, in the original order:
 /// 1. mirror `old_y <- y` and `old_status <- status` — both unconditionally,
@@ -213,26 +247,43 @@ pub fn update_bombs(bombs: &mut [Bomb; BOMB_SLOTS]) -> BombFrame {
 ///    a chute). The decay is plain u8 subtraction: a countdown of `$80`
 ///    decays to `$7F`, which the sign bit reads as an open chute from the
 ///    next frame on — the machine-adjudicated flip, reproduced here;
-/// 5. store the integrated `y`.
+/// 5. store the integrated `y`;
+/// 6. the landing check against `PARA_STOP_ROW[ground[column]]`: a record
+///    lands only when the stop row sits **strictly below** `y` (the `$4B0D`
+///    CMP + BCS skips on stop row >= y). Landing clears `status`/
+///    `old_status`; the stop row itself only goes into the zero-page draw
+///    latch `$7D` (rendering domain), so the record's `y` keeps its
+///    post-motion value and the next frame reads the record as inactive.
+///    The landing then branches on the latched pre-motion status (`$79`):
+///    - chute (`>= 0`): SafeLanding — raise `ground[column]` by one. No
+///      shrapnel, no score.
+///    - free fall (`< 0`): when `ground[column]` is nonzero and the column
+///      is not 16 or 21, the collateral branch runs first: lower the ground,
+///      `increase_score(2, 0)`, then one `explode_para` burst. The
+///      NoCollateral branch always runs afterwards (collateral falls
+///      through): one more `explode_para` burst, then `increase_score(2, 0)`.
+///      A free-falling para therefore spawns two bursts and adds 4 points on
+///      a damaged column, one burst and 2 points on an undamaged column or
+///      on either protected column.
 ///
-/// Landing resolution (the routine compares `y` against `stop_row[ground]`
-/// from `$4D4A` — 16 entries, `$B4` (180) for ground 0 decaying with ground
-/// height — clamps, clears `status`/`old_status`, adjusts the ground column,
-/// scores, and tails into `explode_para`) is deliberately **not** part of
-/// this slice: the shrapnel spawn rule (`add_shrapnel`, `$510E`) has no
-/// domain model yet. Fixtures keep every record above its stop row until
-/// that lands. The para-para collision rule lives in the erase draw's
+/// `explode_para` (`$4D36`) is a type-0 spawn at the para's own (column,
+/// row) with zero velocity biases; `increase_score` (`$5BB8`) XOR-ed the
+/// delta's low byte into the RNG low byte before the decimal add, so the two
+/// interleave with the bursts' RNG chains and the order above is observable.
+///
+/// The para-para collision rule lives in the erase draw's
 /// `check_fall_hit` probe (same column, `y` window `[y-4, y+9]`, the updating
 /// record excluded, hit marks `$FF` and spawns shrapnel); it is registered
 /// here as pending evidence and kept out of fixtures by distinct columns.
 ///
 /// Note: the JS idiom comment "five para records" is stale — the loop bound
 /// `$28` with stride 5 walks eight records, matching `PARA_SLOTS`.
-pub fn update_paras(paras: &mut [Para; PARA_SLOTS]) {
+pub fn update_paras(paras: &mut [Para; PARA_SLOTS], world: &mut ParaWorld) {
     for para in paras.iter_mut() {
         para.old_y = para.y;
-        para.old_status = para.status;
-        if para.status == 0 {
+        let pre_status = para.status;
+        para.old_status = pre_status;
+        if pre_status == 0 {
             continue;
         }
         if para.is_chute() {
@@ -243,7 +294,67 @@ pub fn update_paras(paras: &mut [Para; PARA_SLOTS]) {
             }
             para.y = para.y.wrapping_add(3);
         }
+
+        // $4B04: landing check against the ground column's stop row.
+        let column = para.x as usize;
+        assert!(
+            column < GROUND_COLUMNS,
+            "para column {column} out of the ground table"
+        );
+        let ground_height = world.ground[column];
+        assert!(
+            ground_height < PARA_STOP_ROW.len() as u8,
+            "ground height {ground_height} exceeds the stop-row table"
+        );
+        let stop_row = PARA_STOP_ROW[ground_height as usize];
+        if stop_row >= para.y {
+            continue;
+        }
+
+        // $4B12: clear the record. The stop row only goes into the zero-page
+        // draw latch ($7D, rendering domain); the record keeps the
+        // post-motion y and the next frame reads it as inactive.
+        para.status = 0;
+        para.old_status = 0;
+        if (pre_status as i8) >= 0 {
+            // $4B6B SafeLanding: the ground column rises by one.
+            world.ground[column] = ground_height.wrapping_add(1);
+            continue;
+        }
+        if ground_height != 0 && para.x != 16 && para.x != 21 {
+            // $4B2F collateral: the ground falls by one, then score and the
+            // first burst (the order is observable through the RNG).
+            world.ground[column] = ground_height.wrapping_sub(1);
+            increase_para_score(world);
+            spawn_para_shrapnel(world, para);
+        }
+        // $4B4E NoCollateral (also the collateral fall-through): one more
+        // burst, then the second score add.
+        spawn_para_shrapnel(world, para);
+        increase_para_score(world);
     }
+}
+
+/// `$5BB8` with the fixed +2 delta the para landings use: XOR the delta's
+/// low byte into the RNG low byte, then the BCD add (wrapping, like the
+/// machine's decimal ADC).
+fn increase_para_score(world: &mut ParaWorld) {
+    let rng = *world.rng;
+    *world.rng = (rng & 0xff00) | u16::from(rng as u8 ^ 2);
+    *world.score = add_score(*world.score, Bcd16::new(2, 0));
+}
+
+/// `$4D36` explode_para: a type-0 shrapnel burst at the para's own position.
+fn spawn_para_shrapnel(world: &mut ParaWorld, para: &Para) {
+    let spawn = ShrapnelSpawn {
+        kind: 0,
+        row: para.y,
+        col_hi: para.x,
+        ..ShrapnelSpawn::default()
+    };
+    let result = add_shrapnel(world.shrapnel, *world.rng, *world.shrapnel_cursor, &spawn);
+    *world.rng = result.rng;
+    *world.shrapnel_cursor = result.last_slot;
 }
 
 #[cfg(test)]
@@ -511,5 +622,123 @@ mod tests {
         assert_eq!(bombs[1].x_lo, 0);
         assert_eq!(bombs[1].x_hi, 20);
         assert_eq!(bombs[1].y, 121);
+    }
+
+    fn para(status: u8, column: u8, y: u8) -> Para {
+        Para {
+            status,
+            old_status: 0,
+            x: column,
+            y,
+            old_y: 0,
+        }
+    }
+
+    struct ParaLandingWorld {
+        ground: [u8; GROUND_COLUMNS],
+        shrapnel: [Shrapnel; SHRAPNEL_SLOTS],
+        score: Bcd16,
+        rng: u16,
+        cursor: u8,
+    }
+
+    impl ParaLandingWorld {
+        fn new() -> Self {
+            Self {
+                ground: [0; GROUND_COLUMNS],
+                shrapnel: [Shrapnel::default(); SHRAPNEL_SLOTS],
+                score: Bcd16::new(0x34, 0x12),
+                rng: 0x1234,
+                cursor: 0,
+            }
+        }
+
+        fn para_world(&mut self) -> ParaWorld<'_> {
+            ParaWorld {
+                ground: &mut self.ground,
+                shrapnel: &mut self.shrapnel,
+                score: &mut self.score,
+                rng: &mut self.rng,
+                shrapnel_cursor: &mut self.cursor,
+            }
+        }
+    }
+
+    #[test]
+    fn a_chute_landing_clears_the_record_without_clamping_y() {
+        // $4B12 only clears status/old_status: the stop row reaches the
+        // zero-page draw latch ($7D), so the record keeps its post-motion y.
+        let mut paras = [Para::default(); PARA_SLOTS];
+        paras[0] = para(3, 5, 180);
+        let mut world = ParaLandingWorld::new();
+        update_paras(&mut paras, &mut world.para_world());
+        assert_eq!(
+            paras[0],
+            Para {
+                status: 0,
+                old_status: 0,
+                x: 5,
+                y: 181,
+                old_y: 180,
+            }
+        );
+        assert_eq!(world.ground[5], 1);
+        assert_eq!(world.score, Bcd16::new(0x34, 0x12));
+        assert!(world.shrapnel.iter().all(|s| s.status == 0));
+    }
+
+    #[test]
+    fn the_stop_row_equality_does_not_land() {
+        // The chute reaches exactly the stop row (180 == $B4); the $4B0D
+        // CMP + BCS skips, so the record stays active one frame longer.
+        let mut paras = [Para::default(); PARA_SLOTS];
+        paras[0] = para(3, 5, 179);
+        let mut world = ParaLandingWorld::new();
+        update_paras(&mut paras, &mut world.para_world());
+        assert_eq!(paras[0].y, 180);
+        assert_eq!(paras[0].status, 3);
+        assert_eq!(world.ground[5], 0);
+    }
+
+    #[test]
+    fn a_free_fall_on_damaged_ground_bursts_twice_and_scores_four() {
+        // Ground 3 at column 9 (stop row $A5 = 165): post-motion y is 166,
+        // the collateral chain runs (ground down, score, burst, then the
+        // NoCollateral fall-through: burst, score).
+        let mut paras = [Para::default(); PARA_SLOTS];
+        paras[0] = para(0xfe, 9, 163);
+        let mut world = ParaLandingWorld::new();
+        world.ground[9] = 3;
+        update_paras(&mut paras, &mut world.para_world());
+        assert_eq!(paras[0].status, 0);
+        assert_eq!(paras[0].y, 166);
+        assert_eq!(world.ground[9], 2);
+        assert_eq!(world.score.value(), 1238);
+        let spawned = world.shrapnel.iter().filter(|s| s.status != 0).count();
+        assert!(spawned >= 6, "both bursts must claim slots, got {spawned}");
+    }
+
+    #[test]
+    fn a_free_fall_on_undamaged_ground_bursts_once() {
+        let mut paras = [Para::default(); PARA_SLOTS];
+        paras[0] = para(0xff, 7, 178);
+        let mut world = ParaLandingWorld::new();
+        update_paras(&mut paras, &mut world.para_world());
+        assert_eq!(world.ground[7], 0);
+        assert_eq!(world.score.value(), 1236);
+        assert!(world.shrapnel.iter().any(|s| s.status != 0));
+    }
+
+    #[test]
+    fn the_protected_columns_take_no_collateral() {
+        for column in [16u8, 21] {
+            let mut paras = [Para::default(); PARA_SLOTS];
+            paras[0] = para(0xff, column, 178);
+            let mut world = ParaLandingWorld::new();
+            world.ground[column as usize] = 2;
+            update_paras(&mut paras, &mut world.para_world());
+            assert_eq!(world.ground[column as usize], 2);
+            assert_eq!(world.score.value(), 1236);
+        }
     }
 }

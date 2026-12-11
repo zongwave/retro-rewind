@@ -87,15 +87,20 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
    单独对拍。已落地：`updates.rs::update_fliers`（`$628A` 运动/退役/计数）、
    `updates.rs::update_bombs`（`$69D6` 运动片：单 tile 7-pixel wrap、vel_idx
    步进、dy 用步进前索引的 Y 锁存事实、`$6CD7` 重计数）、
-   `updates.rs::update_paras`（`$4ABE` 运动片：old 字段无条件镜像、伞兵 +1 /
-   自由落体与倒计时 +3、`$80`→`$7F` 的 u8 翻转读作开伞）、
+   `updates.rs::update_paras`（`$4ABE` 运动＋landing 片：old 字段无条件镜像、
+   伞兵 +1 / 自由落体与倒计时 +3、`$80`→`$7F` 的 u8 翻转读作开伞；landing
+   裁决 `stop_row[ground]` 严格低于运动后 y 才触发，`$4B12` 只清
+   status/old_status 不钳 y（stop row 只进 `$7D` 绘制锁存），SafeLanding 抬
+   ground、collateral（列 16/21 豁免）fall-through 到 NoCollateral 成双爆＋
+   4 分、`increase_score` 先把 delta lo 异步入 RNG lo 再 BCD 加）、
    `spawn.rs::add_shrapnel`（`$510E` 弹片生成：RNG LCG + 活 carry chain、14 槽
    扫描 wrap/预算、`$520D` CPY 进位使 type-4 y 速度取反 +2 的 quirk、old 镜像
-   不碰）+ `clock.rs::tick`（接 flier、炸弹与伞兵；`$6429`/`$6CD7` 属内部计数
-   不在快照，tick 只回写 `$42D5` 轰炸机计数）。伞兵 landing（`stop_row[ground]`
-   裁决 + `explode_para` 尾）已由 `add_shrapnel` 解锁；炸弹起爆尾
+   不碰）+ `clock.rs::tick`（接 flier、炸弹、伞兵与 landing；`$6429`/`$6CD7`
+   属内部计数不在快照，tick 只回写 `$42D5` 轰炸机计数；landing 共享状态
+   `ParaWorld` 取 ground/弹片池/分数/RNG/`$52E5` 游标，快照相应新增
+   `shrapnel_cursor` 字段）。炸弹起爆尾
    （`y >= $9B/$AC` + `$81` 渲染耦合位 + 弹片尾挂 + `$42E8` 炮塔爆炸计时）仍须
-   先决定 `$81` 渲染耦合位如何进入领域契约。待迁移：伞兵 landing、
+   先决定 `$81` 渲染耦合位如何进入领域契约。待迁移：
    `$58F8` 破坏者行走、`$5EAC` 炮弹、`$52EE` 弹片、`$69D6` 起爆尾、
    投放/造机闸门帧事件、炮塔转动与输入端口、分数/波次计数。
 5. **前端接入**：原生/WASM 渲染端口；兼容后端继续作为回归 oracle。
@@ -114,12 +119,12 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
 ## 7. 建议
 
 短期（当前批次之后）：D1/D2/D3 已完成，D4 已落地 flier 更新、炸弹运动（`$69D6`）、
-伞兵运动（`$4ABE`）与弹片生成（`$510E`）四片。下一步继续 D4：按「每子系统一片、
-片内入口级差分」推进剩余实体更新（建议序：伞兵 landing（`stop_row[ground]` +
-SafeLanding/collateral 分流，`explode_para` 尾已具备）、炮弹 `$5EAC`、破坏者
-`$58F8`、弹片更新 `$52EE`（重）、投放/造机闸门、炮塔+输入、分数/波次；炸弹
-起爆尾仍须先决定 `$81` 渲染耦合位如何进入领域契约），仍以 `sabotage-semantic`
-为 oracle。
+伞兵运动（`$4ABE`）、弹片生成（`$510E`）与伞兵 landing（`$4B0D` 裁决 +
+SafeLanding/collateral 分流，`explode_para` 尾接线）五片。下一步继续 D4：按
+「每子系统一片、片内入口级差分」推进剩余实体更新（建议序：炮弹 `$5EAC`、
+破坏者 `$58F8`、弹片更新 `$52EE`（重）、投放/造机闸门、炮塔+输入、分数/波次；
+炸弹起爆尾仍须先决定 `$81` 渲染耦合位如何进入领域契约），仍以
+`sabotage-semantic` 为 oracle。
 
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。

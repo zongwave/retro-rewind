@@ -51,6 +51,9 @@ pub struct DomainSnapshot {
     pub paras: [Para; PARA_SLOTS],
     pub bombs: [Bomb; BOMB_SLOTS],
     pub shrapnel: [Shrapnel; SHRAPNEL_SLOTS],
+    /// `$52E5`: the shrapnel slot-scan cursor — the slot the last
+    /// `add_shrapnel` call stopped probing on, and the next call's start.
+    pub shrapnel_cursor: u8,
 }
 
 impl Default for DomainSnapshot {
@@ -82,6 +85,7 @@ impl Default for DomainSnapshot {
             paras: [Para::default(); PARA_SLOTS],
             bombs: [Bomb::default(); BOMB_SLOTS],
             shrapnel: [Shrapnel::default(); SHRAPNEL_SLOTS],
+            shrapnel_cursor: 0,
         }
     }
 }

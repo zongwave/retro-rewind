@@ -58,6 +58,8 @@ const SHRP_OLD_X_COLUMN: usize = 0x58c0;
 const SHRP_OLD_Y: usize = 0x58ce;
 const SHRP_OLD_STATUS: usize = 0x58dc;
 const SHRP_OLD_COLOR: usize = 0x58ea;
+/// `$52E5`: shrapnel slot-scan cursor (the next `add_shrapnel` start).
+const SHRP_CURSOR: usize = 0x52e5;
 
 pub fn snapshot(bus: &Apple2Bus) -> DomainSnapshot {
     let ram: &[u8] = &bus.ram[..];
@@ -91,6 +93,7 @@ pub fn snapshot(bus: &Apple2Bus) -> DomainSnapshot {
         paras: std::array::from_fn(|slot| para(ram, PARA_BASE + slot * PARA_STRIDE)),
         bombs: std::array::from_fn(|slot| bomb(ram, slot)),
         shrapnel: std::array::from_fn(|slot| shrapnel(ram, slot)),
+        shrapnel_cursor: ram[SHRP_CURSOR],
     }
 }
 

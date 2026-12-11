@@ -28,7 +28,7 @@ HGR 时序、扬声器周期一个都不能少。所以它是"零 ROM 的兼容�
 | 路径 | 回答的问题 | 依赖机器模型 | 现状 |
 |---|---|---|---|
 | compatibility | 原程序在这台机器上到底怎么跑 | 是 | `sabotage/`（ROM）+ `sabotage-semantic/`（零 ROM 指令流） |
-| domain | 这个游戏的状态、实体、规则本身是什么 | 否 | `sabotage-domain/` D1/D2/D3 + D4 四片（快照协议 + 只读镜像 + 纯函数规则 + flier/炸弹/伞兵运动固定步长更新 + 弹片生成分配器）；双截龙 II `games/double-dragon-ii` |
+| domain | 这个游戏的状态、实体、规则本身是什么 | 否 | `sabotage-domain/` D1/D2/D3 + D4 五片（快照协议 + 只读镜像 + 纯函数规则 + flier/炸弹/伞兵运动固定步长更新 + 弹片生成分配器 + 伞兵 landing 分支）；双截龙 II `games/double-dragon-ii` |
 
 两条路径目标不同，不能因为 domain 更好移植就丢掉 compatibility 的证据价值——
 后者才是"行为与原程序一致"这件事的证人。
@@ -62,12 +62,12 @@ implementations/rust/
         src/data.rs              #   5,633 个非代码 RAM 字节 + 入口状态（生成物）
         src/cpu_ext.rs           #   与 JS 编译 CPU 对齐的取指/读写/边界助手
         src/lib.rs               #   SemanticMachine：RAM/软开关/输入/快照/渲染
-      sabotage-domain/         # 机器无关领域模型（D1-D3 + D4 四片：快照 + 只读镜像 + 纯规则 + 固定步长 tick）
+      sabotage-domain/         # 机器无关领域模型（D1-D3 + D4 五片：快照 + 只读镜像 + 纯规则 + 固定步长 tick）
         src/state.rs           #   DomainSnapshot / GameState / 地面与实体查询
         src/entities.rs        #   Shell/Flier/Para/Bomb/Shrapnel 原始字段
         src/score.rs           #   BCD 分数与 8.8 定点
         src/rules.rs           #   无副作用规则（D3）
-        src/updates.rs         #   固定步长实体更新纯函数（D4：flier `$628A`、炸弹运动 `$69D6`、伞兵运动 `$4ABE`）
+        src/updates.rs         #   固定步长实体更新纯函数（D4：flier `$628A`、炸弹运动 `$69D6`、伞兵运动＋landing `$4ABE`）
         src/spawn.rs           #   add_shrapnel 弹片生成分配器（D4：`$510E`）
         src/clock.rs           #   固定步长 tick 骨架（D4）
       double-dragon-ii/        # 双截龙 II 领域模型骨架（ADR-005 P5，对拍契约见 specs/gamediff）

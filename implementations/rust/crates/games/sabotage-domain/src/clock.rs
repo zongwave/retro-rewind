@@ -9,15 +9,18 @@
 //! it. Migrated so far:
 //!
 //! - `$628A` flier update: motion, retirement, bomber/helicopter counting.
+//! - `$69D6` bomb update: motion slice (the detonation tail is pending).
+//! - `$4ABE` paratrooper update: motion + landing (SafeLanding / collateral,
+//!   with `explode_para` → `add_shrapnel` `$510E` for the shrapnel bursts).
 //!
 //! Not yet migrated (each will land as its own diffed slice): `$58F8`
-//! saboteur walk, `$4ABE` paratrooper update, `$5EAC` shell update, `$69D6`
-//! bomb update, `$52EE` shrapnel update, the `$441C`/`$6928`/`$619A` drop and
-//! create gates as frame events, turret rotation with its input port, and the
-//! score/wave counters.
+//! saboteur walk, `$5EAC` shell update, `$52EE` shrapnel update, the `$69D6`
+//! detonation tail, the `$441C`/`$6928`/`$619A` drop and create gates as
+//! frame events, turret rotation with its input port, and the score/wave
+//! counters.
 
 use crate::state::DomainSnapshot;
-use crate::updates::{update_bombs, update_fliers, update_paras};
+use crate::updates::{update_bombs, update_fliers, update_paras, ParaWorld};
 
 /// Advance the domain model by one fixed-step frame.
 ///
@@ -28,12 +31,26 @@ use crate::updates::{update_bombs, update_fliers, update_paras};
 ///
 /// `$69D6` recomputes `$6CD7` (the active-bomb count) the same way; it is not
 /// exported by `DomainSnapshot`, so the tick drops the bomb-frame event too.
+///
+/// The `$4ABE` landing branch writes its shared state back through
+/// [`ParaWorld`]: the ground column, the shrapnel slots, the BCD score, the
+/// RNG and the spawn cursor all live in the snapshot; the sound events and
+/// the draw latch stay dropped like the rotor counters.
 pub fn tick(snapshot: &mut DomainSnapshot) {
     let frame = update_fliers(&mut snapshot.fliers);
     snapshot.active_bomber_count = frame.bomber_count;
     // The `$69D6` frame event (`$6CD7`) is not exported; drop it like `$6429`.
     update_bombs(&mut snapshot.bombs);
-    update_paras(&mut snapshot.paras);
+    update_paras(
+        &mut snapshot.paras,
+        &mut ParaWorld {
+            ground: &mut snapshot.ground,
+            shrapnel: &mut snapshot.shrapnel,
+            score: &mut snapshot.score,
+            rng: &mut snapshot.rng_state,
+            shrapnel_cursor: &mut snapshot.shrapnel_cursor,
+        },
+    );
 }
 
 #[cfg(test)]

@@ -13,7 +13,7 @@ without an Apple II emulator.
 | D1 | Snapshot protocol (`DomainSnapshot`, entity records, BCD scores, 8.8 fixed point) | done |
 | D2 | Read-only mirror (`GameState::from_snapshot`, queries, ground/landing helpers) | done |
 | D3 | Pure rules (`rules.rs`: score arithmetic, drop gates, turret, hit windows) | done |
-| D4 | Fixed-step tick (entity updates and collisions) | in progress: flier slice (`$628A`), bomb motion slice (`$69D6`), para motion slice (`$4ABE`), shrapnel spawn slice (`$510E`) |
+| D4 | Fixed-step tick (entity updates and collisions) | in progress: flier slice (`$628A`), bomb motion slice (`$69D6`), para motion slice (`$4ABE`), shrapnel spawn slice (`$510E`), para landing slice (`$4B0D` + landing branch) |
 | D5 | Front-end ports (native/WASM rendering) | planned |
 
 `sabotage-semantic` remains the behavioural oracle. `SemanticMachine::domain_snapshot()`
@@ -33,20 +33,30 @@ D4 adds `updates.rs` (per-frame entity state transitions) and `clock.rs`
 (`$628A`: 7-pixel tile wrap, retirement window, bomber/helicopter recount)
 and the bomb motion slice (`$69D6`: single-tile 7-pixel wrap, velocity-index
 step with the pre-increment `bomb_dy` latch, `$6CD7` recount; detonation and
-the shrapnel tail are pending their own slice), and the para motion slice
+the shrapnel tail are pending their own slice), and the para slice
 (`$4ABE`: unconditional old-field mirroring, chute +1 row vs free-fall /
 countdown +3 rows, the u8 `$80`→`$7F` countdown flip that reads as an open
-chute; landing resolution against `stop_row[ground]` and the `add_shrapnel`
-tail are pending the shrapnel-spawn slice). `spawn.rs` adds the shrapnel
+chute; the landing branch arbitrates `stop_row[ground]` strictly below the
+post-motion `y`, clears `status`/`old_status` without clamping `y` (the stop
+row only reaches the `$7D` draw latch), raises the ground on a SafeLanding
+and runs the collateral branch — which falls through into NoCollateral, so a
+damaged column spawns two bursts and scores 4 while an undamaged or
+protected column (16/21) spawns one and scores 2 — through the
+`explode_para` tail and `increase_score`, whose delta-lo XOR into the RNG
+low byte orders the two chains observably). `spawn.rs` adds the shrapnel
 spawn allocator (`$510E`: the RNG LCG with its live carry chain, the
 14-slot scan with wrap and probe budget, the `$520D` CPY carry that makes
 the type-4 y-velocity negate by +2 instead of +1, and the untouched `old_*`
-mirrors); the para landing and bomb-detonation slices call it. Rendering
-side effects stay out of the domain contract, and
-`sabotage-semantic/src/domain_flier_tests.rs` / `domain_bomb_tests.rs` /
-`domain_para_tests.rs` / `domain_shrapnel_tests.rs` diff the entity state and
-the counters against the routines frame by frame. Remaining subsystems land
-as further diffed slices; see `docs/sabotage-domain-evaluation.md`.
+mirrors); the para landing slice calls it and the bomb-detonation slice
+will. The landing branch consumes shared state through `ParaWorld` (ground
+table, shrapnel pool, BCD score, RNG, `$52E5` scan cursor); the snapshot
+carries the cursor as `shrapnel_cursor`. Rendering side effects stay out of
+the domain contract, and `sabotage-semantic/src/domain_flier_tests.rs` /
+`domain_bomb_tests.rs` / `domain_para_tests.rs` /
+`domain_para_landing_tests.rs` / `domain_shrapnel_tests.rs` diff the entity
+state and the counters against the routines frame by frame. Remaining
+subsystems land as further diffed slices; see
+`docs/sabotage-domain-evaluation.md`.
 
 ## Snapshot shape
 
@@ -54,7 +64,8 @@ as further diffed slices; see `docs/sabotage-domain-evaluation.md`.
 - mode: difficulty, bomber/heli counters, RNG, thresholds;
 - gun: desired/current/old angle and explosion counter;
 - ground: 40 column heights;
-- entities: 8 shells, 4 fliers, 8 paratroopers, 2 bombs, 14 shrapnel slots.
+- entities: 8 shells, 4 fliers, 8 paratroopers, 2 bombs, 14 shrapnel slots;
+- spawn state: the `$52E5` shrapnel slot-scan cursor carried across spawns.
 
 Raw bytes are preserved so snapshots compare exactly and remain useful for
 diagnostics. The domain model does not store CPU registers, bus cycles, soft

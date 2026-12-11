@@ -5,8 +5,10 @@
 //! routine to its sentinel return, and compares the entity state with the
 //! pure function. Rendering side effects (the HIRES XOR draws and the
 //! erase-path `check_fall_hit` probe) are outside the domain contract; the
-//! landing branch is not migrated yet, so every seed keeps the records above
-//! the stop row (ground 0 ⇒ `$B4` = 180) for the whole run.
+//! landing branch is covered in `domain_para_landing_tests.rs`; the motion
+//! cases here keep every seed above the stop row (ground 0 ⇒ `$B4` = 180)
+//! for the whole run, so the landing branch stays inert and the shared world
+//! state (ground, score, RNG, shrapnel, cursor) must come back untouched.
 //!
 //! Seeds use distinct columns: the erase draw's `check_fall_hit` probe
 //! (which fires once the previous frame's sprite sits under the erase
@@ -16,7 +18,9 @@
 //! excludes itself anyway.
 
 use crate::SemanticMachine;
-use sabotage_domain::{update_paras, Para, PARA_SLOTS};
+use sabotage_domain::{
+    update_paras, Bcd16, Para, ParaWorld, Shrapnel, GROUND_COLUMNS, PARA_SLOTS, SHRAPNEL_SLOTS,
+};
 
 const SENTINEL: u16 = 0x02ff;
 const PARA_BASE: u16 = 0x436d;
@@ -84,15 +88,73 @@ fn read_paras(m: &SemanticMachine) -> [Para; PARA_SLOTS] {
     })
 }
 
+/// The shared landing state, seeded with distinct values on both sides so
+/// any accidental write shows up. The motion cases never reach the stop
+/// row, so the world must come back exactly as it went in.
+struct MotionWorld {
+    ground: [u8; GROUND_COLUMNS],
+    shrapnel: [Shrapnel; SHRAPNEL_SLOTS],
+    score: Bcd16,
+    rng: u16,
+    cursor: u8,
+}
+
+impl MotionWorld {
+    fn new() -> Self {
+        Self {
+            ground: [0; GROUND_COLUMNS],
+            shrapnel: [Shrapnel::default(); SHRAPNEL_SLOTS],
+            score: Bcd16::new(0x34, 0x12),
+            rng: 0x1234,
+            cursor: 0,
+        }
+    }
+
+    fn para_world(&mut self) -> ParaWorld<'_> {
+        ParaWorld {
+            ground: &mut self.ground,
+            shrapnel: &mut self.shrapnel,
+            score: &mut self.score,
+            rng: &mut self.rng,
+            shrapnel_cursor: &mut self.cursor,
+        }
+    }
+
+    fn seed_machine(&self, m: &mut SemanticMachine) {
+        for addr in 0x43e5..0x43e5 + GROUND_COLUMNS as u16 {
+            m.poke(addr, self.ground[addr as usize - 0x43e5]);
+        }
+        m.poke(0x42eb, self.score.lo);
+        m.poke(0x42ec, self.score.hi);
+        m.poke(0x42e4, self.rng as u8);
+        m.poke(0x42e5, (self.rng >> 8) as u8);
+        m.poke(0x52e5, self.cursor);
+    }
+
+    fn assert_untouched(&self, m: &SemanticMachine, name: &str) {
+        let rng = m.peek(0x42e4) as u16 | (m.peek(0x42e5) as u16) << 8;
+        assert_eq!(rng, self.rng, "{name}: rng untouched");
+        assert_eq!(
+            (m.peek(0x42eb), m.peek(0x42ec)),
+            (self.score.lo, self.score.hi),
+            "{name}: score untouched"
+        );
+        assert_eq!(m.peek(0x52e5), self.cursor, "{name}: cursor untouched");
+    }
+}
+
 fn diff_case(name: &str, slots: &[Para; PARA_SLOTS]) {
     let mut expected = *slots;
-    update_paras(&mut expected);
+    let mut world = MotionWorld::new();
+    update_paras(&mut expected, &mut world.para_world());
 
     let mut m = SemanticMachine::new();
     seed_paras(&mut m, slots);
+    world.seed_machine(&mut m);
     run_routine(&mut m, 0x4abe);
 
     assert_eq!(read_paras(&m), expected, "{name}: para records");
+    world.assert_untouched(&m, name);
 }
 
 #[test]
@@ -215,11 +277,14 @@ fn countdown_flip_then_chute_over_three_frames() {
     ];
     let mut m = SemanticMachine::new();
     seed_paras(&mut m, &slots);
+    let mut world = MotionWorld::new();
+    world.seed_machine(&mut m);
     for frame in 0..3u32 {
         run_routine(&mut m, 0x4abe);
-        update_paras(&mut slots);
+        update_paras(&mut slots, &mut world.para_world());
         assert_eq!(read_paras(&m), slots, "frame {frame}: para records");
     }
+    world.assert_untouched(&m, "three-frame flip");
     assert_eq!(slots[0].status, 0x7f);
     assert_eq!(slots[0].y, 65);
 }
@@ -240,11 +305,14 @@ fn mixed_formation_over_twenty_frames() {
     ];
     let mut m = SemanticMachine::new();
     seed_paras(&mut m, &slots);
+    let mut world = MotionWorld::new();
+    world.seed_machine(&mut m);
     for frame in 0..20u32 {
         run_routine(&mut m, 0x4abe);
-        update_paras(&mut slots);
+        update_paras(&mut slots, &mut world.para_world());
         assert_eq!(read_paras(&m), slots, "frame {frame}: para records");
     }
+    world.assert_untouched(&m, "twenty-frame formation");
     assert_eq!((slots[0].status, slots[0].y), (3, 120));
     assert_eq!((slots[1].status, slots[1].y), (0xff, 120));
     assert_eq!((slots[2].status, slots[2].y), (0x7f, 124));
