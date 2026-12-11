@@ -54,6 +54,17 @@
 //! `restart_step` + `late_entry_step` + `update_game`, the head-vs-body
 //! split being the single `heli_mode_counter` increment the two entry paths
 //! differ by — and the lockstep resumes for the frames that follow.
+//!
+//! The P44 scenarios ride the frame head's bomber reset: the seeded wave's
+//! drop budget is spent, so the head's `$40C9` reset runs — stall ← 100,
+//! wave ← 0, bomber ← 0 — and the difficulty check falls through the
+//! `$40DD` late-entry header (difficulty ← 1, the two thresholds ← their
+//! tables, the mode counter +1): the first frame-level ride of that path.
+//! The companion scenario holds difficulty at the limit, where the same
+//! reset skips the late-entry header, the threshold loads and the mode
+//! counter alike. Both spans stay inside the 100-frame stall — the delay
+//! gate holds the mode counter frozen and both drop gates shut — so every
+//! frame matches field for field.
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
     late_entry_step, restart_step, tick, update_game, DomainSnapshot, GunInput, LateEntryInput,
@@ -475,12 +486,13 @@ fn tick_matches_the_machine_under_aimed_fire_with_registered_divergences() {
     assert_eq!(snap, final_machine);
 }
 
-/// RAM addresses the P42 bomber-wave seed pokes (the same layout the
-/// per-routine fixture files use).
+/// RAM addresses the P42 bomber-wave seed (and the P44 limit leg) pokes —
+/// the same layout the per-routine fixture files use.
 const DROP_EVENT_COUNTER: u16 = 0x42d6;
 const DELAY_COUNTER: u16 = 0x42d9;
 const BOMBER_MODE: u16 = 0x42da;
 const BOMB_DROP_COUNTER: u16 = 0x42db;
+const DIFFICULTY: u16 = 0x42e0;
 const FLIER_BASE: u16 = 0x4345;
 const FLIER_STRIDE: u16 = 10;
 
@@ -696,4 +708,242 @@ fn the_frame_diff_runs_across_the_restart_boundary() {
         let diffs = diff_fields(&snap, &m.domain_snapshot());
         assert!(diffs.is_empty(), "post-restart frame {frame}: {diffs:?}");
     }
+}
+
+/// P44: the bomber reset and the difficulty progression at frame level.
+/// The routine-level head fixture pinned the `$40C9` reset and the `$40DD`
+/// fall-through head-first; this is the first test that rides the
+/// fall-through through a full machine frame. The seeded wave's budget is
+/// spent (`$42DB` = 0), so frame 0's head sees delay==0 ∧ bomber≠0 ∧
+/// bomb_drop==0 and runs the reset — stall ← `$64`, wave ← 0, bomber ← 0 —
+/// then the difficulty check (0 ≠ 5) falls through the `$40DD` late-entry
+/// header: difficulty ← 1, the drop budget ← A = `$00`, both thresholds ←
+/// their tables at the new difficulty, and the mode counter increments
+/// (heli 1→2) before the body runs. The reset frame is divergence-free:
+/// the fall-through is symmetric — the boot frame that precedes it had
+/// already proven the rest of the head.
+///
+/// The frames that follow ride the 100-frame stall: the delay gate returns
+/// before the bomber gate, so the mode counter stays frozen at 2 and both
+/// drop gates stay shut — the para gate reads delay≠0, the bomb gate reads
+/// bomber==0 — the `$42D6` event gate fires twice in the span (frames 0 and
+/// 21) with both halves blocked, and the seeded bomber-mode flier (status
+/// `$08`, counted in the `$42D5` bomber count rather than the helicopter
+/// word) drifts left without a drop. Every frame matches field for field.
+#[test]
+fn the_frame_diff_rides_the_bomber_reset_and_the_difficulty_progression() {
+    let mut m = boot_quiet_game(2);
+    seed_bomber_wave(&mut m);
+    // The wave's budget is spent — the state a natural wave exhaustion
+    // lands in without the 4,608-frame wait. The flier stays parked for
+    // the ride; the shut bomb gate never spends the budget.
+    m.poke(BOMB_DROP_COUNTER, 0);
+    let mut snap = m.domain_snapshot();
+    let input = quiet_input();
+
+    // Frame 0 — the reset frame.
+    tick(&mut snap, input);
+    let pc = m.run_frame(400_000);
+    assert_eq!(pc, MAIN, "the reset frame left the loop at pc=${pc:04X}");
+    let machine = m.domain_snapshot();
+    assert_eq!(
+        diff_fields(&snap, &machine),
+        Vec::<String>::new(),
+        "the reset frame diverged from the machine"
+    );
+    // The reset witnesses — the empty diff above carries them to the
+    // domain side field for field.
+    assert_eq!(
+        machine.difficulty, 1,
+        "the fall-through did not step the difficulty"
+    );
+    assert_eq!(
+        machine.delay_counter, 100,
+        "the reset did not load the stall"
+    );
+    assert_eq!(
+        machine.bomber_mode, 0,
+        "the reset did not close the bomber wave"
+    );
+    assert_eq!(
+        machine.wave_counter, 0,
+        "the reset did not zero the wave counter"
+    );
+    assert_eq!(
+        machine.bomb_drop_counter, 0,
+        "the fall-through did not zero the drop budget"
+    );
+    assert_eq!(
+        machine.para_drop_threshold, 0x78,
+        "the fall-through did not load the para threshold"
+    );
+    assert_eq!(
+        machine.flier_create_threshold, 0x64,
+        "the fall-through did not load the flier threshold"
+    );
+    assert_eq!(
+        machine.heli_mode_counter, 2,
+        "the fall-through did not run the mode counter"
+    );
+    assert_eq!(
+        machine.active_bomber_count, 1,
+        "the seeded flier left the bomber count"
+    );
+
+    // Frames 1..23 — the stall.
+    for frame in 1..24u32 {
+        tick(&mut snap, input);
+        let pc = m.run_frame(400_000);
+        assert_eq!(
+            pc, MAIN,
+            "frame {frame}: the machine left the loop at pc=${pc:04X}"
+        );
+        let machine = m.domain_snapshot();
+        let diffs = diff_fields(&snap, &machine);
+        assert!(
+            diffs.is_empty(),
+            "frame {frame}: the tick diverged from the machine: {diffs:?}"
+        );
+        assert_eq!(
+            machine.delay_counter,
+            (100 - frame) as u8,
+            "frame {frame}: the stall did not count down"
+        );
+        assert_eq!(
+            machine.heli_mode_counter, 2,
+            "frame {frame}: the mode counter ran under the delay gate"
+        );
+        assert_eq!(
+            machine.difficulty, 1,
+            "frame {frame}: the difficulty moved again"
+        );
+        assert_eq!(
+            machine.bomber_mode, 0,
+            "frame {frame}: the bomber wave reopened"
+        );
+        assert_eq!(
+            machine.wave_counter, 0,
+            "frame {frame}: the wave counter moved"
+        );
+        assert_eq!(
+            machine.active_bomber_count, 1,
+            "frame {frame}: the seeded flier left the bomber count"
+        );
+        if frame == 21 {
+            // The event gate's second fire: `$42D6` hit zero and reloaded
+            // `$15` — the para and bomb halves both ran and stayed shut.
+            assert_eq!(
+                machine.drop_event_counter, 0x15,
+                "frame {frame}: the drop-event gate did not reload"
+            );
+        }
+    }
+    // The span ends in lockstep with the wave still shut: no bomb ever
+    // dropped (the budget stayed at zero), and the seeded flier is still
+    // in flight, drifted left of its parked column.
+    let final_machine = m.domain_snapshot();
+    assert_eq!(snap, final_machine);
+    assert!(
+        final_machine.bombs.iter().all(|bomb| !bomb.is_active()),
+        "a bomb dropped during the stall"
+    );
+    assert!(
+        final_machine.fliers[0].is_active(),
+        "the seeded flier retired during the stall"
+    );
+    assert!(
+        final_machine.fliers[0].x_column < 30,
+        "the seeded flier never drifted from its parked column"
+    );
+}
+
+/// P44, the limit leg: the same reset with difficulty already at 5. The
+/// `$40D9` check (`cpx #5`) sends the frame straight to the body — the
+/// `$40DD` late-entry header, the threshold loads and the mode counter all
+/// stay put — while the reset itself still runs (the stall loads, the wave
+/// closes). The routine-level fixture pinned the skip head-first; this
+/// rides it through a full frame. The contrast with the test above is the
+/// witness: the mode counter stays at 1 (no increment) and the thresholds
+/// keep their boot values (no table load).
+#[test]
+fn the_frame_diff_holds_at_the_bomber_reset_with_difficulty_at_the_limit() {
+    let mut m = boot_quiet_game(2);
+    seed_bomber_wave(&mut m);
+    m.poke(BOMB_DROP_COUNTER, 0);
+    m.poke(DIFFICULTY, 5);
+    let mut snap = m.domain_snapshot();
+    let input = quiet_input();
+
+    tick(&mut snap, input);
+    let pc = m.run_frame(400_000);
+    assert_eq!(
+        pc, MAIN,
+        "the limit reset frame left the loop at pc=${pc:04X}"
+    );
+    let machine = m.domain_snapshot();
+    assert_eq!(
+        diff_fields(&snap, &machine),
+        Vec::<String>::new(),
+        "the limit reset frame diverged from the machine"
+    );
+    assert_eq!(
+        machine.difficulty, 5,
+        "the limit check let the difficulty step"
+    );
+    assert_eq!(
+        machine.delay_counter, 100,
+        "the reset did not load the stall"
+    );
+    assert_eq!(
+        machine.bomber_mode, 0,
+        "the reset did not close the bomber wave"
+    );
+    assert_eq!(
+        machine.wave_counter, 0,
+        "the reset did not zero the wave counter"
+    );
+    assert_eq!(
+        machine.para_drop_threshold, 0x50,
+        "the skipped fall-through loaded the para threshold"
+    );
+    assert_eq!(
+        machine.flier_create_threshold, 0x40,
+        "the skipped fall-through loaded the flier threshold"
+    );
+    assert_eq!(machine.heli_mode_counter, 1, "the skipped mode counter ran");
+    assert_eq!(
+        machine.active_bomber_count, 1,
+        "the seeded flier left the bomber count"
+    );
+
+    for frame in 1..24u32 {
+        tick(&mut snap, input);
+        let pc = m.run_frame(400_000);
+        assert_eq!(
+            pc, MAIN,
+            "frame {frame}: the machine left the loop at pc=${pc:04X}"
+        );
+        let machine = m.domain_snapshot();
+        let diffs = diff_fields(&snap, &machine);
+        assert!(
+            diffs.is_empty(),
+            "frame {frame}: the tick diverged from the machine: {diffs:?}"
+        );
+        assert_eq!(
+            machine.delay_counter,
+            (100 - frame) as u8,
+            "frame {frame}: the stall did not count down"
+        );
+        assert_eq!(
+            machine.heli_mode_counter, 1,
+            "frame {frame}: the mode counter moved under the delay gate"
+        );
+        assert_eq!(machine.difficulty, 5, "frame {frame}: the difficulty moved");
+    }
+    let final_machine = m.domain_snapshot();
+    assert_eq!(snap, final_machine);
+    assert!(
+        final_machine.bombs.iter().all(|bomb| !bomb.is_active()),
+        "a bomb dropped during the stall"
+    );
 }

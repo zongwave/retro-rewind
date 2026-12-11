@@ -220,6 +220,21 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
    帧头 `$40B4-$40DC`，heli_mode 只由 late-entry 的 INC 加 1（完整 tick 会
    多加 1），clock.rs 据此把帧体提取为 `update_game`（tick = 帧头 + 帧体，
    行为不变），late_entry_step 的机器差分帧级闭合。
+   **帧头 bomber 重置/难度推进对拍 P44 落地**：`domain_tick_frame_tests.rs`
+   新增 `the_frame_diff_rides_the_bomber_reset_and_the_difficulty_progression`
+   与 `the_frame_diff_holds_at_the_bomber_reset_with_difficulty_at_the_limit`
+   ——seed poke `$42DB`=0 模拟波次预算耗尽（免 4608 帧自然等待），帧 0 帧头
+   跑 `$40C9` 重置（delay←`$64`/wave←0/bomber←0、A=`$00` 留存）+ `$40D6 ldx
+   difficulty`/`$40D9 cpx #5` 检查 + `$40DD` fall-through（difficulty←1、
+   bomb_drop←A=`$00`、阈值←tables[1]=0x78/0x64）+ `$40F0` 模式计数器
+   （heli 1→2），重置帧零分歧；随后 100 帧停顿内 delay 门冻结模式计数器、
+   双投放闸全闭（para 闸读 delay≠0、bomb 闸读 bomber=0），frames 1..23 锁步
+   （`$42D6` 事件闸帧 0/21 两开皆阻断、帧 21 重载 `$15` 证人；种子 flier
+   status=8 计入 `$42D5` 破坏者计数而非直升机字）。上限腿 poke difficulty=5，
+   `cpx #5` 跳过 late-entry/阈值/模式计数器（heli 保持 1、阈值保持 table[0]），
+   与主腿 heli 1→2 形成跳过证人。帧头四路径至此帧级闭合（delay 门 P40、
+   budget-hold P42、reset+fall-through P44、上限跳过 P44）；波次翻转留
+   routine 级覆盖 + P45 帧级候选。
 5. **前端接入**：原生/WASM 渲染端口；兼容后端继续作为回归 oracle。
 
 每阶段独立提交、独立门禁；任何阶段都不得修改 `sabotage-semantic` 的行为。
@@ -246,11 +261,15 @@ timer 尾、帧头、重启/late-entry；分数路径无需新片（P38）。P40
  证人，分类框架点亮 bomb_retired/gun 登记族）。
  P43 落地重启边界对拍（pc≠MAIN 帧级处理 + 头/体分割 `update_game` +
  late_entry_step 帧级机器差分闭合 + 重启后锁步恢复）。
+ P44 落地帧头 bomber 重置/难度推进对拍（`$42DB`=0 seed 耗尽预算 → `$40C9`
+ 重置 + `$40DD` fall-through 难度推进首跑完整机器帧 + difficulty 上限跳过腿；
+ 帧头四路径帧级闭合）。
  下一步仍以 `sabotage-semantic` 为 oracle：推进 warm init 取证与未接线
- 规则处置，P44 候选：①「机器 warm init 是否清 `$6429`」独立取证；
+ 规则处置，P45 候选：①「机器 warm init 是否清 `$6429`」独立取证；
  ②`rules.rs` `shell_hits_para`/`shell_hits_bomb` 未接线 tick 的处置
- （屏探针命中腿的域内近似 or 维持登记分歧）；③late-entry 难度推进路径
- （X=difficulty 入口）帧级差分。
+ （屏探针命中腿的域内近似 or 维持登记分歧）；③波次翻转 `$4113` 帧级差分
+ （heli_mode_counter=0x02FF + wave=5 seed 下一帧即 flip 装弹，帧头最后
+ 一条未帧级闭合路径）。
 
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。
