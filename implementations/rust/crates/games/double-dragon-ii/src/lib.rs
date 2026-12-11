@@ -111,10 +111,32 @@
 //! layer owns call attribution and event pairing; this crate owns only the
 //! machine-level semantics it can replay, and neither backs the other.
 //!
+//! The tenth machine-level channel ([`advtail`], [`advtail_grid`]) is the record
+//! stream's *advance tail* `$B139` together with the re-dispatch head `$AE66` it
+//! jumps into, plus the two flag stubs `$B147`/`$B149` that sit in the same
+//! proven span. The golden replays 1510 planted contexts on a plain 6502
+//! interpreter and 1695 real hops plus 552 stub entries off three call tapes; the
+//! rule it pins is `post = pre + adv` with the high byte taking only the low
+//! byte's carry, then an index of `(head << 1) & $FF` into the 18-entry
+//! little-endian table at `$AE79`. Two facts from this batch belong to the record:
+//! the stream pointer never leaves the cartridge window on a real tape, so the
+//! row-head byte has to be read through the tape's own MMC3 mapping (the identity
+//! mapping is what the committed viewport can replay, and anything else is
+//! refused, not guessed); and the stubs, which have **no** literal `jsr`/`jmp`
+//! target in the whole PRG, are entered 552 times through three relative branches
+//! inside the proven enable gate — "no literal target" is a statement about the
+//! disassembly, never about reachability. What a record row means, who picks the
+//! advance value and when the tail runs at all stay unevidenced: the dispatch
+//! timing is still a candidate model and R-MOVE-2 remains unnamed, so this channel
+//! gets no `R-*` name and no path into [`Game::tick`]. A clean replay here is
+//! **not** evidence that this crate can reproduce walking or sliding.
+//!
 //! Uncertainty policy: addresses/semantics are only asserted where the JS
 //! idiom layer or the battle-tested bot reader provides evidence; anything
 //! else stays `TODO(evidence)` — never guessed into existence.
 
+pub mod advtail;
+pub mod advtail_grid;
 pub mod domain;
 pub mod game;
 pub mod gate;
@@ -176,6 +198,22 @@ pub use record_grid::{
 // The ninth channel's short names would collide with the distance gate's
 // (`Exit`, `Head`, `Outcome`) and with the seventh's `face_allowed`, so they
 // travel under prefixed aliases.
+pub use advtail::{
+    advance as advtail_advance, code as advtail_code, code_width as advtail_code_width,
+    hop as advtail_hop, plant as advtail_plant, run as run_advtail, stub as advtail_stub,
+    Ctx as AdvtailCtx, Mem as AdvtailMem, Out as AdvtailOut, Rom as AdvtailRom,
+    Unit as AdvtailUnit, DISP as ADVTAIL_DISP, JMPI as ADVTAIL_JMPI, ST1 as ADVTAIL_ST1,
+    ST2 as ADVTAIL_ST2, TAIL as ADVTAIL_TAIL, TBL as ADVTAIL_TBL, TBL_N as ADVTAIL_TBL_N,
+};
+pub use advtail_grid::{
+    default_advtail_grid_path, default_advtail_live_path, live_replay as replay_advtail_live,
+    read_advtail_grid, read_advtail_live, replay as replay_advtail, Band as AdvtailBand,
+    Consts as AdvtailConsts, Grid as AdvtailGrid, Law as AdvtailLaw, Layer as AdvtailLayer,
+    Live as AdvtailLive, LiveReplay as AdvtailLiveReplay, LiveRow as AdvtailLiveRow,
+    LiveStub as AdvtailLiveStub, Replay as AdvtailReplay, FLAG_BITS as ADVTAIL_FLAG_BITS,
+    HOP_FIELDS as ADVTAIL_HOP_FIELDS, INP_FIELDS as ADVTAIL_INP_FIELDS,
+    PG_IDENTITY as ADVTAIL_PG_IDENTITY, STUB_FIELDS as ADVTAIL_STUB_FIELDS,
+};
 pub use ring16::{
     abs_ring_delta16, beyond_threshold, ring_delta16, u16_from_le, RingPredicate, THRESHOLD,
 };

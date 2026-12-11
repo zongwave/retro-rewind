@@ -1,0 +1,84 @@
+# P5c12 推进尾 $B139 机器级分层差分  grid=tapes/dd2_advtail_grid_v1.jsonl  用时 0.4s
+# ROM md5=b83eaf48d6047101ad604c830ba44e3a  静态站点：jmp $B139＝20（imm 17／stream 3）  $B147/$B149＝0 站
+
+## 层（网格共 1510 点）
+  H-ADV       n=  256  bad=0  出口类别={"0":256}  A（adv 全 256 值）
+  H-PRELO     n=  256  bad=0  出口类别={"0":256}  $29（入口指针低字节全 256 值）
+  H-CROSS     n=   48  bad=0  出口类别={"0":48}  $29 边界 × adv 边界
+  H-PREHI     n=   23  bad=0  出口类别={"0":23}  $2A（入口指针高字节 $00–$07）
+  H-WRAP      n=   13  bad=0  出口类别={"0":13}  16 位回绕带
+  H-HEAD      n=  128  bad=0  出口类别={"0":128}  行首字节 0–$7F（种到 post 处）
+  H-HEADHI    n=  128  bad=0  出口类别={"0":128}  行首字节 $80–$FF
+  H-2D        n=  256  bad=0  出口类别={"0":256}  adv × 行首字节（16×16）
+  H-OVL       n=   18  bad=0  出口类别={"0":18}  属性向量表 18 项全覆盖（ROM 覆盖层）
+  H-ALIAS     n=   16  bad=0  出口类别={"0":16}  post 落回 $29/$2A 的自指别名
+  H-UNREL     n=  128  bad=0  出口类别={"0":128}  垃圾流种子 128 值
+  H-STACK     n=  128  bad=0  出口类别={"0":128}  sp 与栈内容（垃圾流）
+  H-STATUS    n=   16  bad=0  出口类别={"0":16}  入口 status 16 组合（C/Z/D/I 各两态）
+  S1-STATUS   n=   48  bad=0  出口类别={"0":48}  CLC 桩：入口 status × 栈上返回址
+  S2-STATUS   n=   48  bad=0  出口类别={"0":48}  SEC 桩：同 S1-STATUS
+
+## 闸门：网格 13/13
+  [PASS] G0-static                  字面 jmp/jsr 目标普查：$B139＝20 站（立即数 17／流读 3）、$B147＝0 站、$B149＝0 站
+  [PASS] G1-machine-coverage        逐条指令真执行＋机器节点路径等于全序列：hop 16/16 指令、路径失配 0；st1 2/2 指令、路径失配 0；st2 2/2 指令、路径失配 0
+  [PASS] G2-machine-vs-model        逐点比较（类别／步数／出口标志／sp／post 指针／行首字节/表两字节／派发目的址／写面）：判定 1510 点，失配 0 点
+  [PASS] G3-advance-law             post＝pre＋adv（CLC 起步；高字节只吃低字节的进位，16 位溢出无钳位）：判定 1398 点，失配 0，跨页证人 224，不跨页证人 1174，高字节溢出证人 5
+  [PASS] G4-head-bit7               除行首字节自身与出口 C 之外没有任何输出依赖 bit7：成对全等 128/128，反例 0；另钉「出口 C＝行首字节 bit7（$AE6A asl 之后再没人动 C）」判定 1414 点反例 0
+  [PASS] G5-out-of-table            行首字节 ≥18 时索引落到 36 字节表之外、读 ROM 代码字节：野现场 873/1414，目的址落在表内 0／落在表外 1414
+  [PASS] G6-read-set-closure        读集闭合：H-UNREL 换 128 份垃圾流只剩 1 种输出；H-STACK 换 sp＋栈内容 128 份只剩 1 种输出（比较时抹掉本层故意扫的 sp）
+  [PASS] G7-write-face              写面必须落在允许集内（hop＝{$29,$2A,$2B,$2C}，双桩＝∅）：窗外写点 0
+  [PASS] G8-table-endianness        18 项全覆盖：派发目的址＝lo|(hi<<8)，基址 $AE79、步长 2 ⇒ 小端；判定 18 点
+  [PASS] G9-alias-selfread          post 落回 $29/$2A 时读到的是刚写进去的那一格：自指 $29 证人 3、自指 $2A 证人 4、普通 9，失配 0
+  [PASS] G10-stub-carry             $B147 出口 C=0、$B149 出口 C=1，其余字段（步数／sp／弹出返回址＋1／写面）逐字节相同：配对 48/48
+  [PASS] G11-exit-status            入口 status 16 组合下，这一跳算出来的 N/V/Z/C 全同（I/D/B/U 原样透传，比较时只留 N/V/Z/C）：只剩 1 种，判定 16 点
+  [PASS] G16-stub-entry-sites       入口站闭合：$B149 相对分支入口＝$b16c beq、$b17b beq、$b18a bcc（全在使能闸门 $b14b–$b210 内）；$B147 相对分支入口＝0；两者字面 jmp/jsr 均＝0；pg 映射恒等自检 flat($b139)==$b139 成立（⇒ 实战带 pg=4,5,14,15 时参照机与卡带视口同址）
+
+## 结论：GATE PASS  grid points=1510 mismatch=0 faceBad=0 pathBad=0
+# P5c12 推进尾 $B139 机器级分层差分  grid=tapes/dd2_advtail_grid_v1.jsonl  live=tapes/dd2_advtail_live_v1.jsonl  用时 0.8s
+# ROM md5=b83eaf48d6047101ad604c830ba44e3a  静态站点：jmp $B139＝20（imm 17／stream 3）  $B147/$B149＝0 站
+
+## 层（网格共 1510 点）
+  H-ADV       n=  256  bad=0  出口类别={"0":256}  A（adv 全 256 值）
+  H-PRELO     n=  256  bad=0  出口类别={"0":256}  $29（入口指针低字节全 256 值）
+  H-CROSS     n=   48  bad=0  出口类别={"0":48}  $29 边界 × adv 边界
+  H-PREHI     n=   23  bad=0  出口类别={"0":23}  $2A（入口指针高字节 $00–$07）
+  H-WRAP      n=   13  bad=0  出口类别={"0":13}  16 位回绕带
+  H-HEAD      n=  128  bad=0  出口类别={"0":128}  行首字节 0–$7F（种到 post 处）
+  H-HEADHI    n=  128  bad=0  出口类别={"0":128}  行首字节 $80–$FF
+  H-2D        n=  256  bad=0  出口类别={"0":256}  adv × 行首字节（16×16）
+  H-OVL       n=   18  bad=0  出口类别={"0":18}  属性向量表 18 项全覆盖（ROM 覆盖层）
+  H-ALIAS     n=   16  bad=0  出口类别={"0":16}  post 落回 $29/$2A 的自指别名
+  H-UNREL     n=  128  bad=0  出口类别={"0":128}  垃圾流种子 128 值
+  H-STACK     n=  128  bad=0  出口类别={"0":128}  sp 与栈内容（垃圾流）
+  H-STATUS    n=   16  bad=0  出口类别={"0":16}  入口 status 16 组合（C/Z/D/I 各两态）
+  S1-STATUS   n=   48  bad=0  出口类别={"0":48}  CLC 桩：入口 status × 栈上返回址
+  S2-STATUS   n=   48  bad=0  出口类别={"0":48}  SEC 桩：同 S1-STATUS
+
+## 闸门：网格 13/13，实战 5/5
+  [PASS] G0-static                  字面 jmp/jsr 目标普查：$B139＝20 站（立即数 17／流读 3）、$B147＝0 站、$B149＝0 站
+  [PASS] G1-machine-coverage        逐条指令真执行＋机器节点路径等于全序列：hop 16/16 指令、路径失配 0；st1 2/2 指令、路径失配 0；st2 2/2 指令、路径失配 0
+  [PASS] G2-machine-vs-model        逐点比较（类别／步数／出口标志／sp／post 指针／行首字节/表两字节／派发目的址／写面）：判定 1510 点，失配 0 点
+  [PASS] G3-advance-law             post＝pre＋adv（CLC 起步；高字节只吃低字节的进位，16 位溢出无钳位）：判定 1398 点，失配 0，跨页证人 224，不跨页证人 1174，高字节溢出证人 5
+  [PASS] G4-head-bit7               除行首字节自身与出口 C 之外没有任何输出依赖 bit7：成对全等 128/128，反例 0；另钉「出口 C＝行首字节 bit7（$AE6A asl 之后再没人动 C）」判定 1414 点反例 0
+  [PASS] G5-out-of-table            行首字节 ≥18 时索引落到 36 字节表之外、读 ROM 代码字节：野现场 873/1414，目的址落在表内 0／落在表外 1414
+  [PASS] G6-read-set-closure        读集闭合：H-UNREL 换 128 份垃圾流只剩 1 种输出；H-STACK 换 sp＋栈内容 128 份只剩 1 种输出（比较时抹掉本层故意扫的 sp）
+  [PASS] G7-write-face              写面必须落在允许集内（hop＝{$29,$2A,$2B,$2C}，双桩＝∅）：窗外写点 0
+  [PASS] G8-table-endianness        18 项全覆盖：派发目的址＝lo|(hi<<8)，基址 $AE79、步长 2 ⇒ 小端；判定 18 点
+  [PASS] G9-alias-selfread          post 落回 $29/$2A 时读到的是刚写进去的那一格：自指 $29 证人 3、自指 $2A 证人 4、普通 9，失配 0
+  [PASS] G10-stub-carry             $B147 出口 C=0、$B149 出口 C=1，其余字段（步数／sp／弹出返回址＋1／写面）逐字节相同：配对 48/48
+  [PASS] G11-exit-status            入口 status 16 组合下，这一跳算出来的 N/V/Z/C 全同（I/D/B/U 原样透传，比较时只留 N/V/Z/C）：只剩 1 种，判定 16 点
+  [PASS] G16-stub-entry-sites       入口站闭合：$B149 相对分支入口＝$b16c beq、$b17b beq、$b18a bcc（全在使能闸门 $b14b–$b210 内）；$B147 相对分支入口＝0；两者字面 jmp/jsr 均＝0；pg 映射恒等自检 flat($b139)==$b139 成立（⇒ 实战带 pg=4,5,14,15 时参照机与卡带视口同址）
+  [PASS] G12-live-machine-vs-model  实战带现场喂给参照机与模型：判定 1695 跳（跳内中断不计 6、入口 D=1 不判定 0、post 落 RAM 窗不计 0（采集器不记 RAM 快照）、post 落两个窗之外 0、span 码页不由 pg[1] 选中不计 0），机器⇄模型失配 0
+  [PASS] G13-live-observed          模型 ⇄ 现场观测（归因次序 post→head→disp→status）：post 指针 0、行首字节 0/1695（行首字节由 post 址＋现场 pg 映射从卡带读出，不再是种植输入 ⇒ 它是被预测的量）、派发目的址 0、出口 status 0、步数 0
+  [PASS] G14-live-stub-entry-closure $B147/$B149 双桩：字面 jmp/jsr 站＝0 但**不是**没入口——实战执行 $B149 552 次、$B147 0 次；入口 from 读数落在 [G16] 那三条分支站之外的＝0，另有 1 例 from=rti（中断正好插在分支落到桩与桩执行之间，返回址仍是桩入口，程序流归属不变，故单列不混进不符）；$B147 三种静态入口种类全 0 且三带 0 次执行 ⇒ 死代码候选（「死」的口径＝已证静态入口种类＋本批观测带，不下死代码结论）
+  [PASS] G17-live-stub-replay       双桩实战现场逐条喂参照机＋模型（种栈上返回址，不种别的）：判定 552 例（缺字段或入口 D=1 不计 0），机器⇄模型失配 0、rts 出口≠现场观测 0、出口 C 不等于桩种类（$B147⇒0／$B149⇒1）0、sp 两路不符 0
+  [PASS] G15-live-site-coverage     站点⇒adv 现场配对：立即数站点判定 1411 次（不符 0）、流读站点判定 284 次；带内出现的站点 12/20（缺的是本带没有的现场，不是采集失效 ⇒ 上游 [T] 计数见采集器 [Q0]）
+
+## 实战带
+  at_advl4  记录=17319 [T]=210 [H]=210 判定=207 中断不计=3 RAM窗post不计=0 窗间不计=0 码页不符不计=0 双桩判定=24 D=1 不判定=0 post 失配=0
+  at_p12  记录=22204 [T]=519 [H]=519 判定=516 中断不计=3 RAM窗post不计=0 窗间不计=0 码页不符不计=0 双桩判定=528 D=1 不判定=0 post 失配=0
+  at_2p  记录=21779 [T]=972 [H]=972 判定=972 中断不计=0 RAM窗post不计=0 窗间不计=0 码页不符不计=0 双桩判定=0 D=1 不判定=0 post 失配=0
+  adv 现场分布＝{"1":311,"2":803,"3":2,"6":116,"8":128,"9":51,"22":95,"26":56,"38":133}
+  站点现场计数＝{"ph$0b093":339,"ph$0aed7":340,"ph$0af94":127,"ph$0b136":284,"ph$0b0bb":311,"ph$0aff2":51,"ph$0b087":57,"ph$0af28":116,"ph$0afb2":2,"ph$0afbf":64,"ph$0af39":1,"ph$0b0fc":3}
+
+## 结论：GATE PASS  grid points=1510 mismatch=0 faceBad=0 pathBad=0  live points=1695 mmBad=0 postBad=0 dispBad=0 headBad=0 stBad=0
