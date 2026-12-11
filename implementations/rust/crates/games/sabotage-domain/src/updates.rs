@@ -151,9 +151,10 @@ pub struct BombFrame {
 ///
 /// Detonation (`y >= $9B` with a video-contact flag or `y >= $AC`, the
 /// shrapnel tail and the `$42E8` gun-explosion timer) is deliberately **not**
-/// part of this slice: the video-contact flag (`$81`) has no domain contract
-/// yet and the shrapnel tail belongs to the shrapnel slice. Fixtures keep the
-/// records below the detonation floor until that slice lands.
+/// part of this slice: it lands as [`bomb_detonation_step`], the pass the
+/// tick runs right after this one. The video-contact leg (`$81`) has no
+/// domain contract yet and stays pending; fixtures that only exercise this
+/// motion slice keep the records below the detonation floor.
 ///
 /// # Index contract
 ///
@@ -205,6 +206,89 @@ pub fn update_bombs(bombs: &mut [Bomb; BOMB_SLOTS]) -> BombFrame {
         bomb.y = bomb.y.wrapping_add(BOMB_DY[index]);
     }
     frame
+}
+
+/// `$AC` (172) — the gun floor: a bomb whose post-motion `y` reaches this
+/// row detonates even without video contact (the `$6A69 CMP #$AC` leg of
+/// the `$69D6` tail). The companion `$9B` (155) leg fires on the `$81`
+/// video-contact flag instead; that flag is a HIRES rendering artifact with
+/// no domain contract yet, so the contact leg stays unmodelled (see
+/// [`bomb_detonation_step`]).
+pub const BOMB_GUN_FLOOR: u8 = 0xac;
+
+/// The state the bomb detonation tail touches beyond the bomb records: the
+/// shrapnel pool the debris burst writes, its RNG and scan cursor, and the
+/// gun-destroy timer the tail arms.
+pub struct BombDetonationWorld<'a> {
+    /// The `$5850` records (twelve parallel fields, fourteen slots).
+    pub shrapnel: &'a mut [Shrapnel; SHRAPNEL_SLOTS],
+    /// `$42E4`/`$42E5` (hi:lo): the RNG the burst spends.
+    pub rng: &'a mut u16,
+    /// `$52E5`: shrapnel slot-scan cursor, carried across calls.
+    pub shrapnel_cursor: &'a mut u8,
+    /// `$42E8` — the gun-destroy timer: the tail stores `$FF` into it, and
+    /// the gun-timer tail (`$41E8`) later in the same frame consumes the
+    /// `$FF` edge as its explode trigger (the machine's `$52EE`/`$41E8` run
+    /// after `$69D6`).
+    pub exploding_gun_counter: &'a mut u8,
+}
+
+/// `$6A61-$6A7C`: the bomb detonation tail — the check `$69D6` runs per
+/// slot right after the bomb's `y` integration, migrated as a pass over the
+/// records that follows [`update_bombs`]. The slots are independent: the
+/// tail reads only the record's own post-motion state, and the only shared
+/// state it writes — the RNG, the scan cursor and `$42E8` — the next slot's
+/// motion never reads, so the post-loop pass observes the same machine
+/// sequence (slot 0's burst spends the RNG before slot 1's).
+///
+/// The machine's full condition is `y >= $9B` and (`$81 != 0` or
+/// `y >= $AC`): a bomb detonates on video contact at `$9B` (155) or on
+/// reaching the gun floor at `$AC` (172). The `$81` video-contact flag is
+/// set by the bomb sprite's HIRES XOR draw against lit pixels — a rendering
+/// artifact with no domain contract yet — so this slice models only the
+/// pure positional leg: an active record whose post-motion `y` reached
+/// [`BOMB_GUN_FLOOR`] detonates; records in the `[$9B, $AC)` contact band
+/// stay active here (a registered divergence pending the ruling on how the
+/// `$81` rendering-coupling flag enters the domain contract).
+///
+/// A detonating record (`$6A6D-$6A7C`):
+///
+/// 1. `status` clears — the `old_*` mirrors and the post-motion position
+///    keep the values the motion slice left;
+/// 2. `add_bomb_shrapnel` (`$6B2F`) spawns a type-3 burst at the bomb's own
+///    position: the six stack bytes are kind `3`, `x_hi`, `x_lo + 3` (u8
+///    wrap), `y` and two zero velocity biases;
+/// 3. `$42E8` (the gun-destroy timer) loads `$FF` — the gun-timer tail
+///    later in the same frame reads the `$FF` edge and runs `explode_gun`.
+///
+/// Out of the domain: the shell-hit path that `draw_bomb`'s collision scan
+/// runs before the motion (the `$6B1D` `bomb_shot_fx` tail — shrapnel,
+/// sound events and the score add) and the `$81` contact leg above.
+pub fn bomb_detonation_step(bombs: &mut [Bomb; BOMB_SLOTS], world: &mut BombDetonationWorld<'_>) {
+    for bomb in bombs.iter_mut() {
+        // `$69FF` keeps an inactive record out of the tail, and the
+        // `$6A69 CMP #$AC` leg decides the detonation on its own.
+        if bomb.status == 0 || bomb.y < BOMB_GUN_FLOOR {
+            continue;
+        }
+        // `$6A6D-$6A6F`: retire the record; the mirrors keep the motion
+        // values.
+        bomb.status = 0;
+        // `$6B2F add_bomb_shrapnel`: type 3 at (x_hi, x_lo + 3, y) with
+        // zero velocity biases.
+        let spawn = ShrapnelSpawn {
+            kind: 3,
+            row: bomb.y,
+            col_lo: bomb.x_lo.wrapping_add(3),
+            col_hi: bomb.x_hi,
+            ..ShrapnelSpawn::default()
+        };
+        let result = add_shrapnel(world.shrapnel, *world.rng, *world.shrapnel_cursor, &spawn);
+        *world.rng = result.rng;
+        *world.shrapnel_cursor = result.last_slot;
+        // `$6A77-$6A79`: arm the gun-destroy timer.
+        *world.exploding_gun_counter = 0xff;
+    }
 }
 
 /// `$4D4A`: the landing row for each ground height 0..=15 — ground 0 stops
@@ -2756,6 +2840,188 @@ mod tests {
             assert_eq!(world.ground[column as usize], 2);
             assert_eq!(world.score.value(), 1236);
         }
+    }
+}
+
+#[cfg(test)]
+mod bomb_detonation_tests {
+    use super::*;
+
+    fn bomb(status: u8, y: u8, column: u8, pixel: u8, vel_idx: u8) -> Bomb {
+        Bomb {
+            old_status: 0,
+            old_x_lo: 0xa5,
+            old_x_hi: 0xa5,
+            old_y: 0xa5,
+            status,
+            x_lo: pixel,
+            x_hi: column,
+            y,
+            velocity_index: vel_idx,
+        }
+    }
+
+    struct DetonationWorld {
+        shrapnel: [Shrapnel; SHRAPNEL_SLOTS],
+        rng: u16,
+        cursor: u8,
+        gun_timer: u8,
+    }
+
+    impl DetonationWorld {
+        fn new() -> Self {
+            Self {
+                shrapnel: [Shrapnel::default(); SHRAPNEL_SLOTS],
+                rng: 0x1234,
+                cursor: 0,
+                gun_timer: 0,
+            }
+        }
+
+        fn world(&mut self) -> BombDetonationWorld<'_> {
+            BombDetonationWorld {
+                shrapnel: &mut self.shrapnel,
+                rng: &mut self.rng,
+                shrapnel_cursor: &mut self.cursor,
+                exploding_gun_counter: &mut self.gun_timer,
+            }
+        }
+    }
+
+    /// One type-3 burst — the parameter record the machine's
+    /// `add_bomb_shrapnel` pushes — applied to the expected board. The
+    /// bytes are literals at the call sites, so a wiring mistake in the
+    /// tail (wrong kind, missing `+3`, a pre-motion row) diverges the board.
+    fn burst(
+        board: &mut [Shrapnel; SHRAPNEL_SLOTS],
+        rng: &mut u16,
+        cursor: &mut u8,
+        col_hi: u8,
+        col_lo: u8,
+        row: u8,
+    ) {
+        let spawn = ShrapnelSpawn {
+            kind: 3,
+            row,
+            col_lo,
+            col_hi,
+            x_velocity_bias_raw: 0,
+            y_velocity_bias_raw: 0,
+        };
+        let result = add_shrapnel(board, *rng, *cursor, &spawn);
+        *rng = result.rng;
+        *cursor = result.last_slot;
+    }
+
+    #[test]
+    fn a_bomb_at_the_gun_floor_detonates() {
+        let mut bombs = [Bomb::default(); BOMB_SLOTS];
+        bombs[0] = bomb(1, 0xac, 25, 4, 7);
+        let mut world = DetonationWorld::new();
+        bomb_detonation_step(&mut bombs, &mut world.world());
+        // `$6A6D`: the record retires; the mirrors and the post-motion
+        // position keep the values the motion slice left.
+        assert_eq!(
+            bombs[0],
+            Bomb {
+                old_status: 0,
+                old_x_lo: 0xa5,
+                old_x_hi: 0xa5,
+                old_y: 0xa5,
+                status: 0,
+                x_lo: 4,
+                x_hi: 25,
+                y: 0xac,
+                velocity_index: 7,
+            }
+        );
+        // `$6A77`: the gun-destroy timer arms.
+        assert_eq!(world.gun_timer, 0xff);
+        // The type-3 burst at (25, 4 + 3, $AC) — literal bytes.
+        let mut board = [Shrapnel::default(); SHRAPNEL_SLOTS];
+        let mut rng = 0x1234;
+        let mut cursor = 0;
+        burst(&mut board, &mut rng, &mut cursor, 25, 7, 0xac);
+        assert_eq!(world.shrapnel, board);
+        assert_eq!(world.rng, rng);
+        assert_eq!(world.cursor, cursor);
+        assert!(world.shrapnel.iter().any(|slot| slot.status != 0));
+    }
+
+    #[test]
+    fn a_bomb_short_of_the_gun_floor_stays_active() {
+        let mut bombs = [Bomb::default(); BOMB_SLOTS];
+        bombs[0] = bomb(1, 0xab, 25, 4, 7);
+        let mut world = DetonationWorld::new();
+        bomb_detonation_step(&mut bombs, &mut world.world());
+        assert_eq!(bombs[0], bomb(1, 0xab, 25, 4, 7));
+        assert_eq!(world.gun_timer, 0);
+        assert_eq!(world.rng, 0x1234);
+        assert_eq!(world.cursor, 0);
+        assert!(world
+            .shrapnel
+            .iter()
+            .all(|slot| *slot == Shrapnel::default()));
+    }
+
+    #[test]
+    fn the_contact_band_below_the_floor_stays_active() {
+        // `$9B..=$AB`: the machine's `$81` video-contact leg decides, and
+        // the flag has no domain contract — the tail keeps these records
+        // (the registered divergence, see [`bomb_detonation_step`]).
+        for y in [0x9bu8, 0xa5, 0xab] {
+            let mut bombs = [Bomb::default(); BOMB_SLOTS];
+            bombs[0] = bomb(1, y, 25, 4, 7);
+            let mut world = DetonationWorld::new();
+            bomb_detonation_step(&mut bombs, &mut world.world());
+            assert_eq!(bombs[0].status, 1, "y={y:#04x}");
+            assert_eq!(world.gun_timer, 0, "y={y:#04x}");
+        }
+    }
+
+    #[test]
+    fn an_inactive_bomb_is_skipped_even_above_the_floor() {
+        // `$69FF`: a record that was inactive at frame start never reaches
+        // the detonation check.
+        let mut bombs = [Bomb::default(); BOMB_SLOTS];
+        bombs[0] = bomb(0, 0xff, 25, 4, 7);
+        let mut world = DetonationWorld::new();
+        bomb_detonation_step(&mut bombs, &mut world.world());
+        assert_eq!(bombs[0], bomb(0, 0xff, 25, 4, 7));
+        assert_eq!(world.gun_timer, 0);
+        assert_eq!(world.rng, 0x1234);
+    }
+
+    #[test]
+    fn a_wrapped_y_below_the_floor_does_not_detonate() {
+        // The CMP compares the wrapped u8: a record whose y integral wrapped
+        // past `$FF` lands below the floor and stays active.
+        let mut bombs = [Bomb::default(); BOMB_SLOTS];
+        bombs[0] = bomb(1, 0x00, 25, 4, 7);
+        let mut world = DetonationWorld::new();
+        bomb_detonation_step(&mut bombs, &mut world.world());
+        assert_eq!(bombs[0].status, 1);
+        assert_eq!(world.gun_timer, 0);
+    }
+
+    #[test]
+    fn both_bombs_detonate_in_slot_order() {
+        let mut bombs = [bomb(1, 0xac, 10, 2, 0), bomb(0xff, 0xad, 30, 5, 3)];
+        let mut world = DetonationWorld::new();
+        bomb_detonation_step(&mut bombs, &mut world.world());
+        assert_eq!(bombs[0].status, 0);
+        assert_eq!(bombs[1].status, 0);
+        assert_eq!(world.gun_timer, 0xff);
+        // Slot order is observable through the RNG chain: the first burst
+        // spends `$42E4`/`$42E5`, the second continues where it left.
+        let mut board = [Shrapnel::default(); SHRAPNEL_SLOTS];
+        let mut rng = 0x1234;
+        let mut cursor = 0;
+        burst(&mut board, &mut rng, &mut cursor, 10, 5, 0xac);
+        burst(&mut board, &mut rng, &mut cursor, 30, 8, 0xad);
+        assert_eq!(world.shrapnel, board);
+        assert_eq!(world.rng, rng);
+        assert_eq!(world.cursor, cursor);
     }
 }
 

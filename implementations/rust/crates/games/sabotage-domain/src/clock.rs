@@ -9,7 +9,8 @@
 //! it. Migrated so far:
 //!
 //! - `$628A` flier update: motion, retirement, bomber/helicopter counting.
-//! - `$69D6` bomb update: motion slice (the detonation tail is pending).
+//! - `$69D6` bomb update: motion slice + detonation tail (the `$81`
+//!   video-contact leg of the detonation check stays pending).
 //! - `$4ABE` paratrooper update: motion + landing (SafeLanding / collateral,
 //!   with `explode_para` → `add_shrapnel` `$510E` for the shrapnel bursts).
 //! - `$58F8` saboteur walk: detection, arming and the column-cycle state
@@ -67,10 +68,9 @@
 //!   high-score copy plus the sticky `restart_pending` flag (the warm-init
 //!   board reset itself is a pending slice).
 //!
-//! Not yet migrated (each will land as its own diffed slice): the `$69D6`
-//! detonation tail, the score path (increase/reduce/display) and the
-//! `warm_init`/`init_game` restart transition that consumes
-//! `restart_pending`.
+//! Not yet migrated (each will land as its own diffed slice): the score
+//! path (increase/reduce/display) and the `warm_init`/`init_game` restart
+//! transition that consumes `restart_pending`.
 //!
 //! `$5EAC` shell update joined the tick as a motion-only slice: the screen
 //! probe that retires shells on para/bomb/flier hits reads HIRES and stays
@@ -80,10 +80,10 @@ use crate::input::{check_button_step, turret_input_step, ButtonWorld, GunInput, 
 use crate::rules::{gun_turn_step, promote_high_score};
 use crate::state::DomainSnapshot;
 use crate::updates::{
-    check_sabotage, fire_shell_step, frame_head_step, gun_timer_step, update_bomb_drop,
-    update_bombs, update_flier_create, update_fliers, update_para_drop, update_paras,
-    update_shells, update_shrapnel, FireWorld, FrameHeadWorld, GunTimerOutcome, GunTimerWorld,
-    ParaDropWorld, ParaWorld,
+    bomb_detonation_step, check_sabotage, fire_shell_step, frame_head_step, gun_timer_step,
+    update_bomb_drop, update_bombs, update_flier_create, update_fliers, update_para_drop,
+    update_paras, update_shells, update_shrapnel, BombDetonationWorld, FireWorld, FrameHeadWorld,
+    GunTimerOutcome, GunTimerWorld, ParaDropWorld, ParaWorld,
 };
 
 /// Advance the domain model by one fixed-step frame.
@@ -235,6 +235,22 @@ pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) {
     );
     // The `$69D6` frame event (`$6CD7`) is not exported; drop it like `$6429`.
     update_bombs(&mut snapshot.bombs);
+    // `$6A61-$6A7C`: the bomb detonation tail — a record whose post-motion y
+    // reached the gun floor (`$AC`) retires, spawns its type-3 shrapnel
+    // burst and arms the gun-destroy timer (`$42E8` ← `$FF`), which the
+    // frame's gun-timer tail consumes as its explode edge (the machine's
+    // `$52EE`/`$41E8` run after `$69D6` in the same frame). The `$81`
+    // video-contact leg has no domain contract yet — see
+    // [`bomb_detonation_step`](crate::updates::bomb_detonation_step).
+    bomb_detonation_step(
+        &mut snapshot.bombs,
+        &mut BombDetonationWorld {
+            shrapnel: &mut snapshot.shrapnel,
+            rng: &mut snapshot.rng_state,
+            shrapnel_cursor: &mut snapshot.shrapnel_cursor,
+            exploding_gun_counter: &mut snapshot.exploding_gun_counter,
+        },
+    );
     // `$4141`: the drop-event gate. DEC `$42D6`; at zero the machine reloads
     // `$15` and calls the drop routines — the paratrooper half (`$441C`)
     // first, then the bomb half (`$6928`), exactly like the `$414B`/`$414E`
@@ -700,6 +716,37 @@ mod tests {
             .any(|fragment| fragment.status != 0));
         assert!(!snapshot.restart_pending);
         assert_eq!(snapshot.high_score, Bcd16::ZERO);
+    }
+
+    #[test]
+    fn a_bomb_reaching_the_gun_floor_detonates_and_arms_the_gun_timer() {
+        let mut snapshot = DomainSnapshot {
+            paddle_prev: [0x34, 0x34],
+            ..DomainSnapshot::default()
+        };
+        // One bomb one row above the `$AC` floor: the motion slice lands it
+        // on the floor and the detonation tail fires.
+        snapshot.bombs[0] = Bomb {
+            status: 1,
+            x_lo: 4,
+            x_hi: 25,
+            y: 0xab,
+            ..Bomb::default()
+        };
+        tick(&mut snapshot, GunInput::default());
+        // The tail retires the bomb and arms the timer; the frame's
+        // gun-timer tail then consumes the `$FF` edge — the angle goes to
+        // zero, the bursts spawn, the timer reloads `$64` and DECs to `$63`:
+        // bomb detonation, gun explosion and the shrapnel motion step all
+        // land inside one tick.
+        assert_eq!(snapshot.bombs[0].status, 0);
+        assert_eq!(snapshot.bombs[0].y, 0xac);
+        assert_eq!(snapshot.current_gun_angle, 0);
+        assert_eq!(snapshot.exploding_gun_counter, 0x63);
+        assert!(snapshot
+            .shrapnel
+            .iter()
+            .any(|fragment| fragment.status != 0));
     }
 
     #[test]

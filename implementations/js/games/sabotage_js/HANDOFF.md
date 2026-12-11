@@ -1,5 +1,19 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P37 sabotage-domain D4 第二十片：炸弹起爆尾 `$6A61-$6A7C`——bomb_detonation_step：y≥$AC 纯位置起爆（status←0 + type-3 弹片尾 + `$42E8`←`$FF` 炮 timer 武装），tick 接线 + 域单测 ×6 + tick 测 ×1 + 夹具 ×3（Rust 领域线）
+
+- **实现（updates.rs 新增）**：`BOMB_GUN_FLOOR`（`$AC`=172）+ `BombDetonationWorld<'a>{shrapnel, rng, shrapnel_cursor, exploding_gun_counter}` + `bomb_detonation_step(bombs, world)`：
+  - 机器条件 `y≥$9B ∧ ($81≠0 ∨ y≥$AC)`；域只迁**纯位置腿** `y≥$AC`——`$81` 是 bomb sprite HIRES XOR 绘制对已点亮像素的视频接触标志（`draw_bomb` CheckComm 在 `$7F≠0` 活动绘制时置位），渲染域外无契约；`[$9B,$AC)` 接触带保持登记分歧，待 `$81` 渲染耦合位进入领域契约的裁决；
+  - 起爆三联（`$6A6D-$6A7C`）：status←0（mirror/post-motion 位形保持 motion slice 值）、`add_bomb_shrapnel`（`$6B2F`）type-3 burst——栈六字节 = kind `3`、`x_hi`、`x_lo+3`（u8 wrap）、`y`、`0`、`0`，`$42E8←$FF`（同帧 gun-timer tail `$41E8` 消费 `$FF` 边 → explode_gun：angle←0、type-4 burst、`$64` reload、DEC→`$63`）；
+  - **循环后 pass 等价论证**：槽独立——tail 只读本槽 post-motion 状态；其三个共享写（rng/cursor/`$42E8`）下一槽 motion 从不读；slot-0-先序经 RNG 链可观察（双槽同帧起爆的夹具即证人）；
+  - `$69FF` 语义：status==0 的槽不进 tail；y 比较用 wrapping 后 u8（回绕 y<$AC 保持存活）。
+- **tick 接线（clock.rs）**：`update_bombs` 后紧接 `bomb_detonation_step`（机器 `$52EE`/`$41E8` 均在 `$69D6` 之后，同帧顺序保持）；模块文档「Not yet migrated」移除起爆尾（剩：分数路径、warm_init/init_game 重启转移）；`$69D6` 迁移条目改为 motion + detonation tail（`$81` 接触腿 pending）。
+- **域单测（updates.rs `mod bomb_detonation_tests` ×6）**：①`$AC` 起爆——Bomb 全字段对比（mirror 0xa5 保持）+ gun_timer=`$FF` + 字面 burst 板/rng/cursor 对拍（kind 3、col_lo=4+3=7、row=`$AC` 字面量，防接线错）+ 板非空；②`$AB` 保持存活（world 全零写不变）；③`[$9B,$AB]` 接触带保持存活（y=`$9B`/`$A5`/`$AB` 三值，登记分歧证人）；④status=0 且 y=`$FF` 不进 tail；⑤回绕 y=`$00` 保持存活；⑥双槽按槽序起爆（顺序 burst 链：先 (10,5,`$AC`) 后 (30,8,`$AD`)，rng 链可观察）。
+- **tick 测（clock.rs ×1）**：`a_bomb_reaching_the_gun_floor_detonates_and_arms_the_gun_timer`——seed y=`$AB`/vel_idx=0 → tick：motion 落 `$AC` → 起爆武装 `$FF` → 同帧 gun-timer tail 消费（angle←0、`$64`→DEC→`$63`）——炸弹起爆+炮爆炸+弹片首次运动（`$52EE`，含随机 fizzle 链）一 tick 全落。
+- **夹具（domain_bomb_tests.rs ×3）**：`diff_detonation_case` 跑 `$69D6` routine 对拍 bomb 记录/`$6CD7`/shrapnel 板 12 字段/rng/`$52E5` cursor/`$42E8`——①y=`$AB`+1=`$AC` 起爆（**screen-independent**：`$81` 无论何值 y≥`$AC` 都起爆；mirror 0xa5 + `+3` 列偏置 + 可辨 row 钉参数记录）；②y=`$99`+1=`$9A`<`$9B` 不起爆（哨兵 world 字节 timer=`$5A`/rng=`0xabcd`/cursor=7 全保持——证无 stray 写）；③双槽 `$AB`/`$AC` 同帧起爆（槽序经 RNG 链）。**壳 status 8 字节（`$42F5`+5k）清零**挡 `bomb_shot_fx` 路径（shell-hit 出域：弹片+声音+分数）干扰——motion 夹具不依赖此清零（其 y 全程 <`$9B` 或接触无后果）。
+- **门禁（工作区）**：domain lib **238**（231+7）/ semantic --lib **183**（180+3）/ 集成 3 / fmt --check / clippy sabotage lib 0 警告 / check_generated OK。
+- **P38 候选**：`$81` 渲染耦合位裁决（evaluation §5——起爆接触带 `[`$9B`,`$AC`)` 迁移的前提）；整帧 tick 集成差分（late_entry routine 与 domain tick 对拍）；分数路径（increase/reduce/display——含 `bomb_shot_fx` `$6B1D` 尾 +25 分）；redraw_gun/`$42E9`；fire 碰撞侧（HIRES 探针域）。
+
 ## 2026-12-11 P36 sabotage-domain D4 第十九片：late_entry 首帧入口 `$40DD-$4127`——difficulty restack（INX `$FF`→0）+bomb_drop←A+阈值表读+heli/wave 计数器，域单测 ×5（Rust 领域线）
 
 - **实现（restart.rs 新增）**：`LateEntryInput{x, a}` + `late_entry_step(&mut DomainSnapshot, input)`：

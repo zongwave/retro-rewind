@@ -6,8 +6,9 @@
 //! sentinel return, and compares the entity state and the recomputed
 //! `$6CD7` count with the pure function. Rendering side effects (the HIRES
 //! XOR draws and the `$81` video-contact flag) are outside the domain
-//! contract; the detonation branch is not migrated yet, so every seed keeps
-//! the records below the `$AC` (172) floor for the whole run.
+//! contract; the motion cases keep the records below the `$AC` (172) floor
+//! for the whole run, and the detonation tail (`bomb_detonation_step`) is
+//! diffed by the dedicated cases at the bottom of this file.
 //!
 //! Seeds stay inside the ranges real frames produce (rows 0..=191, screen
 //! columns 0..=39, pixels 0..=6, velocity indices inside the 54-entry
@@ -15,7 +16,10 @@
 //! HIRES tables and the velocity tables stay in range.
 
 use crate::SemanticMachine;
-use sabotage_domain::{update_bombs, Bomb, BOMB_DX, BOMB_DY, BOMB_SLOTS};
+use sabotage_domain::{
+    bomb_detonation_step, update_bombs, Bomb, BombDetonationWorld, Shrapnel, BOMB_DX, BOMB_DY,
+    BOMB_SLOTS, SHRAPNEL_SLOTS,
+};
 
 const SENTINEL: u16 = 0x02ff;
 /// Parallel-array base: `old_status`, then one byte per field per slot.
@@ -254,4 +258,159 @@ fn bomb_update_over_many_frames_sweeps_the_tables() {
     assert_eq!(slots[1].velocity_index, 53);
     assert_eq!(slots[0].y, 166);
     assert_eq!(slots[1].y, 170);
+}
+
+// --- detonation tail fixtures ---------------------------------------------
+
+/// Shrapnel board bases (twelve parallel fields, fourteen slots each at
+/// stride 1 — `$5850..$58F7`), the RNG pair, the scan cursor and the
+/// gun-destroy timer: the shared state the detonation tail writes. Local
+/// mirrors, same convention as the shrapnel/gun-timer fixtures.
+const SHR_XPIX8: u16 = 0x5850;
+const SHR_XCOL: u16 = 0x585e;
+const SHR_XVEL: u16 = 0x586c;
+const SHR_Y: u16 = 0x587a;
+const SHR_YVEL: u16 = 0x5888;
+const SHR_STATUS: u16 = 0x5896;
+const SHR_COLOR: u16 = 0x58a4;
+const SHR_OLD_XPIX8: u16 = 0x58b2;
+const SHR_OLD_XCOL: u16 = 0x58c0;
+const SHR_OLD_Y: u16 = 0x58ce;
+const SHR_OLD_STATUS: u16 = 0x58dc;
+const SHR_OLD_COLOR: u16 = 0x58ea;
+const SHR_FOOTPRINT: u16 = 14 * 12;
+const RNG_LO: u16 = 0x42e4;
+const RNG_HI: u16 = 0x42e5;
+const PREV_SLOT: u16 = 0x52e5;
+const GUN_TIMER: u16 = 0x42e8;
+/// `$42F5`: the eight shell-status bytes (stride 5). Zeroed for the
+/// detonation cases: the routine's shell-collision scan would otherwise be
+/// able to fire `bomb_shot_fx` (shrapnel + sound + score), which stays
+/// outside the domain contract.
+const SHELL_STATUS_BASE: u16 = 0x42f5;
+const SHELL_STRIDE: u16 = 5;
+const SHELL_COUNT: u16 = 8;
+
+fn seed_detonation_world(m: &mut SemanticMachine, rng: u16, prev_slot: u8, gun_timer: u8) {
+    for addr in SHR_XPIX8..SHR_XPIX8 + SHR_FOOTPRINT {
+        m.poke(addr, 0);
+    }
+    m.poke(RNG_LO, rng as u8);
+    m.poke(RNG_HI, (rng >> 8) as u8);
+    m.poke(PREV_SLOT, prev_slot);
+    m.poke(GUN_TIMER, gun_timer);
+    for slot in 0..SHELL_COUNT {
+        m.poke(SHELL_STATUS_BASE + slot * SHELL_STRIDE, 0);
+    }
+}
+
+fn read_shrapnel(m: &SemanticMachine) -> [Shrapnel; SHRAPNEL_SLOTS] {
+    std::array::from_fn(|slot| {
+        let i = slot as u16;
+        Shrapnel {
+            x_pixel_x8: m.peek(SHR_XPIX8 + i),
+            x_column: m.peek(SHR_XCOL + i),
+            x_velocity: m.peek(SHR_XVEL + i),
+            y: m.peek(SHR_Y + i),
+            y_velocity: m.peek(SHR_YVEL + i),
+            status: m.peek(SHR_STATUS + i),
+            color: m.peek(SHR_COLOR + i),
+            old_x_pixel_x8: m.peek(SHR_OLD_XPIX8 + i),
+            old_x_column: m.peek(SHR_OLD_XCOL + i),
+            old_y: m.peek(SHR_OLD_Y + i),
+            old_status: m.peek(SHR_OLD_STATUS + i),
+            old_color: m.peek(SHR_OLD_COLOR + i),
+        }
+    })
+}
+
+/// Runs the `$69D6` routine over the seeded board and diffs everything the
+/// detonation tail can touch: the bomb records, the `$6CD7` count, the
+/// shrapnel board, the RNG word, the scan cursor and the gun-destroy timer.
+/// Returns the expected side for the caller's intent assertions.
+fn diff_detonation_case(
+    name: &str,
+    slots: &[Bomb; BOMB_SLOTS],
+    rng: u16,
+    prev_slot: u8,
+    gun_timer: u8,
+) -> ([Bomb; BOMB_SLOTS], [Shrapnel; SHRAPNEL_SLOTS], u16, u8, u8) {
+    let mut expected = *slots;
+    let frame = update_bombs(&mut expected);
+    let mut exp_board = [Shrapnel::default(); SHRAPNEL_SLOTS];
+    let mut exp_rng = rng;
+    let mut exp_cursor = prev_slot;
+    let mut exp_timer = gun_timer;
+    bomb_detonation_step(
+        &mut expected,
+        &mut BombDetonationWorld {
+            shrapnel: &mut exp_board,
+            rng: &mut exp_rng,
+            shrapnel_cursor: &mut exp_cursor,
+            exploding_gun_counter: &mut exp_timer,
+        },
+    );
+
+    let mut m = SemanticMachine::new();
+    seed_bombs(&mut m, slots);
+    seed_detonation_world(&mut m, rng, prev_slot, gun_timer);
+    run_routine(&mut m, 0x69d6);
+
+    assert_eq!(read_bombs(&m), expected, "{name}: bomb records");
+    assert_eq!(
+        m.peek(BOMB_ACTIVE_COUNT),
+        frame.active_count,
+        "{name}: active count"
+    );
+    assert_eq!(read_shrapnel(&m), exp_board, "{name}: shrapnel board");
+    let machine_rng = ((m.peek(RNG_HI) as u16) << 8) | m.peek(RNG_LO) as u16;
+    assert_eq!(machine_rng, exp_rng, "{name}: rng");
+    assert_eq!(m.peek(PREV_SLOT), exp_cursor, "{name}: scan cursor");
+    assert_eq!(m.peek(GUN_TIMER), exp_timer, "{name}: gun timer");
+    (expected, exp_board, exp_rng, exp_cursor, exp_timer)
+}
+
+#[test]
+fn bomb_detonation_at_the_gun_floor_matches_the_routine() {
+    // Post-motion y = $AB + 1 = $AC: the `$6A69 CMP` leg detonates with or
+    // without the `$81` video-contact flag, so the case is screen-
+    // independent. The distinguishable mirrors (0xa5) and the `+3` column
+    // bias pin the parameter record the tail pushes.
+    let slots = [bomb(1, 0xab, 25, 4, 0), inactive()];
+    let (expected, board, _, _, timer) =
+        diff_detonation_case("detonation at the floor", &slots, 0x1234, 0, 0);
+    assert_eq!(expected[0].status, 0);
+    assert_eq!(expected[0].y, 0xac);
+    assert_eq!(timer, 0xff);
+    assert!(board.iter().any(|fragment| fragment.status != 0));
+}
+
+#[test]
+fn a_bomb_below_the_contact_floor_matches_the_routine() {
+    // Post-motion y = $99 + 1 = $9A < $9B: the machine skips the check
+    // entirely, and the sentinel world bytes (timer `$5A`, RNG/cursor) must
+    // survive untouched.
+    let slots = [bomb(1, 0x99, 10, 3, 0), inactive()];
+    let (expected, board, rng, cursor, timer) =
+        diff_detonation_case("below the contact floor", &slots, 0xabcd, 7, 0x5a);
+    assert_eq!(expected[0].status, 1);
+    assert_eq!(expected[0].y, 0x9a);
+    assert_eq!(timer, 0x5a);
+    assert_eq!(rng, 0xabcd);
+    assert_eq!(cursor, 7);
+    assert!(board
+        .iter()
+        .all(|fragment| *fragment == Shrapnel::default()));
+}
+
+#[test]
+fn both_bombs_at_the_floor_detonate_in_slot_order() {
+    // Both records cross the floor in one frame; the slot order is
+    // observable through the shared RNG chain the two bursts spend.
+    let slots = [bomb(1, 0xab, 10, 2, 0), bomb(0xff, 0xac, 30, 5, 3)];
+    let (expected, _, _, _, timer) =
+        diff_detonation_case("both bombs at the floor", &slots, 0x4321, 3, 0);
+    assert_eq!(expected[0].status, 0);
+    assert_eq!(expected[1].status, 0);
+    assert_eq!(timer, 0xff);
 }

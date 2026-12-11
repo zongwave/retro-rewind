@@ -8,9 +8,9 @@
 //! Current scope (D1/D2/D3 + D4 slices): the snapshot protocol, a read-only
 //! mirror, pure rules, the fixed-step clock with the flier, bomb-motion,
 //! para-motion and saboteur subsystems migrated, and the `add_shrapnel`
-//! spawn allocator that the landing/detonation slices will call. Further subsystems join the
-//! tick incrementally, with `sabotage-semantic` kept as the behavioural
-//! oracle.
+//! spawn allocator that the landing and detonation slices call. Further
+//! subsystems join the tick incrementally, with `sabotage-semantic` kept as
+//! the behavioural oracle.
 
 pub mod clock;
 pub mod entities;
@@ -44,12 +44,12 @@ pub use state::{
     GROUND_COLUMNS, GROUND_STEP, PARA_SLOTS, SHELL_SLOTS, SHRAPNEL_SLOTS,
 };
 pub use updates::{
-    check_sabotage, fire_shell_step, frame_head_step, gun_timer_step, update_bomb_drop,
-    update_bombs, update_flier_create, update_fliers, update_para_drop, update_paras,
-    update_shells, update_shrapnel, BombFrame, FireWorld, FlierFrame, FrameHeadWorld,
-    GunTimerOutcome, GunTimerWorld, ParaDropWorld, ParaWorld, BOMB_DX, BOMB_DY,
-    BOMB_VELOCITY_STEPS, FLIER_ROWS, FLIER_TYPE_TABLE, LANE_WINDOW_HI, LANE_WINDOW_LO,
-    PARA_FALL_DIST, PARA_STOP_ROW, PARA_YMOVE_0, PARA_YMOVE_1, PARA_YMOVE_2, PARA_YMOVE_3,
-    SHELL_DELTA_TABLE, SHELL_MUZZLE_ANGLE_TABLE, SHELL_MUZZLE_SCREEN_HI_TABLE,
+    bomb_detonation_step, check_sabotage, fire_shell_step, frame_head_step, gun_timer_step,
+    update_bomb_drop, update_bombs, update_flier_create, update_fliers, update_para_drop,
+    update_paras, update_shells, update_shrapnel, BombDetonationWorld, BombFrame, FireWorld,
+    FlierFrame, FrameHeadWorld, GunTimerOutcome, GunTimerWorld, ParaDropWorld, ParaWorld, BOMB_DX,
+    BOMB_DY, BOMB_GUN_FLOOR, BOMB_VELOCITY_STEPS, FLIER_ROWS, FLIER_TYPE_TABLE, LANE_WINDOW_HI,
+    LANE_WINDOW_LO, PARA_FALL_DIST, PARA_STOP_ROW, PARA_YMOVE_0, PARA_YMOVE_1, PARA_YMOVE_2,
+    PARA_YMOVE_3, SHELL_DELTA_TABLE, SHELL_MUZZLE_ANGLE_TABLE, SHELL_MUZZLE_SCREEN_HI_TABLE,
     SHELL_MUZZLE_SCREEN_LO_TABLE, SHELL_MUZZLE_X_TABLE, SHELL_MUZZLE_Y_TABLE, SHRAPNEL_RNG_STEP,
 };
