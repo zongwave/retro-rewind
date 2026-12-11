@@ -7,7 +7,9 @@
 //! `sabotage-semantic` diff the entity-state result of the same frame.
 
 use crate::entities::{Bomb, Flier, Para, Shell, Shrapnel};
-use crate::rules::{add_score, table_at, FLIER_THRESHOLDS, PARA_THRESHOLDS};
+use crate::rules::{
+    add_score, subtract_score_clamped, table_at, FLIER_THRESHOLDS, PARA_THRESHOLDS,
+};
 use crate::score::{Bcd16, Fixed8x8};
 use crate::spawn::{add_shrapnel, ShrapnelSpawn};
 use crate::state::{
@@ -385,6 +387,78 @@ pub const SHELL_DELTA_TABLE: [u8; 212] = [
     0x2c, 0x00, 0x04, 0xff,
 ];
 
+/// `$469D`: the per-gun-angle muzzle index table, 53 entries for the angle
+/// range `0..=52` — the game only ever indexes `4..=52`, the same contract
+/// as [`SHELL_DELTA_TABLE`]. Entry `a` picks the muzzle column/row pair
+/// (`$5E83`/`$5E84` below) the shell wakes with; entries 1 and 2 are zero
+/// in the boot image and unused. The bytes come from the sparse post-boot
+/// RAM image in `sabotage-semantic`'s `data.rs`, and `domain_fire_tests.rs`
+/// pins them against the boot RAM.
+pub const SHELL_MUZZLE_ANGLE_TABLE: [u8; 53] = [
+    0x26, 0x00, 0x00, 0x02, 0x02, 0x02, 0x04, 0x04, 0x04, 0x06, 0x06, 0x06, 0x08, 0x08, 0x08, 0x0a,
+    0x0a, 0x0a, 0x0c, 0x0c, 0x0c, 0x0e, 0x0e, 0x0e, 0x10, 0x10, 0x10, 0x12, 0x12, 0x12, 0x14, 0x14,
+    0x14, 0x16, 0x16, 0x16, 0x18, 0x18, 0x18, 0x1a, 0x1a, 0x1a, 0x1c, 0x1c, 0x1c, 0x1e, 0x1e, 0x1e,
+    0x20, 0x20, 0x20, 0x22, 0x22,
+];
+
+/// `$5E83`: the muzzle x-hi table, indexed by [`SHELL_MUZZLE_ANGLE_TABLE`].
+/// The reachable indices are the even values `2..=34`; the array spans
+/// `0..=34` so the index is direct. The value is the shell record's x-hi
+/// byte (lo is zero) and feeds the first RNG mix.
+pub const SHELL_MUZZLE_X_TABLE: [u8; 35] = [
+    0x8b, 0xa6, 0x8b, 0xa4, 0x8b, 0xa2, 0x8a, 0xa1, 0x8a, 0x9f, 0x89, 0x9e, 0x86, 0x9d, 0x85, 0x9d,
+    0x83, 0x9c, 0x7f, 0x9c, 0x7d, 0x9c, 0x79, 0x9c, 0x75, 0x9c, 0x74, 0x9d, 0x73, 0x9e, 0x71, 0x9f,
+    0x70, 0xa0, 0x70,
+];
+
+/// `$5E84`: the muzzle y-hi table, indexed exactly like
+/// [`SHELL_MUZZLE_X_TABLE`] — the two tables overlap by one byte in ROM
+/// (`$5E84[z] = $5E83[z + 1]`). The value is the shell record's y-hi byte
+/// and also indexes [`SHELL_MUZZLE_SCREEN_HI_TABLE`]/
+/// [`SHELL_MUZZLE_SCREEN_LO_TABLE`].
+pub const SHELL_MUZZLE_Y_TABLE: [u8; 35] = [
+    0xa6, 0x8b, 0xa4, 0x8b, 0xa2, 0x8a, 0xa1, 0x8a, 0x9f, 0x89, 0x9e, 0x86, 0x9d, 0x85, 0x9d, 0x83,
+    0x9c, 0x7f, 0x9c, 0x7d, 0x9c, 0x79, 0x9c, 0x75, 0x9c, 0x74, 0x9d, 0x73, 0x9e, 0x71, 0x9f, 0x70,
+    0xa0, 0x70, 0xa4,
+];
+
+/// `$4D5E`: the HIRES screen-page hi byte per muzzle screen index. The
+/// machine builds the muzzle-flash screen pointer from this pair and XORs
+/// the flash pixel at it — the screen write stays out of the domain, but
+/// the hi byte also feeds the second RNG mix (`$5E4A`), whose remainder is
+/// observable. Reachable indices are `156..=162` and `164`; the array
+/// spans `0..=164`.
+pub const SHELL_MUZZLE_SCREEN_HI_TABLE: [u8; 165] = [
+    0x20, 0x24, 0x28, 0x2c, 0x30, 0x34, 0x38, 0x3c, 0x20, 0x24, 0x28, 0x2c, 0x30, 0x34, 0x38, 0x3c,
+    0x21, 0x25, 0x29, 0x2d, 0x31, 0x35, 0x39, 0x3d, 0x21, 0x25, 0x29, 0x2d, 0x31, 0x35, 0x39, 0x3d,
+    0x22, 0x26, 0x2a, 0x2e, 0x32, 0x36, 0x3a, 0x3e, 0x22, 0x26, 0x2a, 0x2e, 0x32, 0x36, 0x3a, 0x3e,
+    0x23, 0x27, 0x2b, 0x2f, 0x33, 0x37, 0x3b, 0x3f, 0x23, 0x27, 0x2b, 0x2f, 0x33, 0x37, 0x3b, 0x3f,
+    0x20, 0x24, 0x28, 0x2c, 0x30, 0x34, 0x38, 0x3c, 0x20, 0x24, 0x28, 0x2c, 0x30, 0x34, 0x38, 0x3c,
+    0x21, 0x25, 0x29, 0x2d, 0x31, 0x35, 0x39, 0x3d, 0x21, 0x25, 0x29, 0x2d, 0x31, 0x35, 0x39, 0x3d,
+    0x22, 0x26, 0x2a, 0x2e, 0x32, 0x36, 0x3a, 0x3e, 0x22, 0x26, 0x2a, 0x2e, 0x32, 0x36, 0x3a, 0x3e,
+    0x23, 0x27, 0x2b, 0x2f, 0x33, 0x37, 0x3b, 0x3f, 0x23, 0x27, 0x2b, 0x2f, 0x33, 0x37, 0x3b, 0x3f,
+    0x20, 0x24, 0x28, 0x2c, 0x30, 0x34, 0x38, 0x3c, 0x20, 0x24, 0x28, 0x2c, 0x30, 0x34, 0x38, 0x3c,
+    0x21, 0x25, 0x29, 0x2d, 0x31, 0x35, 0x39, 0x3d, 0x21, 0x25, 0x29, 0x2d, 0x31, 0x35, 0x39, 0x3d,
+    0x22, 0x26, 0x2a, 0x2e, 0x32,
+];
+
+/// `$4E1E`: the HIRES screen-page lo byte, indexed like
+/// [`SHELL_MUZZLE_SCREEN_HI_TABLE`]; the lo byte feeds the third RNG mix
+/// (`$5E55`), which rides the first mix's result.
+pub const SHELL_MUZZLE_SCREEN_LO_TABLE: [u8; 165] = [
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80,
+    0x28, 0x28, 0x28, 0x28, 0x28, 0x28, 0x28, 0x28, 0xa8, 0xa8, 0xa8, 0xa8, 0xa8, 0xa8, 0xa8, 0xa8,
+    0x28, 0x28, 0x28, 0x28, 0x28, 0x28, 0x28, 0x28, 0xa8, 0xa8, 0xa8, 0xa8, 0xa8, 0xa8, 0xa8, 0xa8,
+    0x28, 0x28, 0x28, 0x28, 0x28, 0x28, 0x28, 0x28, 0xa8, 0xa8, 0xa8, 0xa8, 0xa8, 0xa8, 0xa8, 0xa8,
+    0x28, 0x28, 0x28, 0x28, 0x28, 0x28, 0x28, 0x28, 0xa8, 0xa8, 0xa8, 0xa8, 0xa8, 0xa8, 0xa8, 0xa8,
+    0x50, 0x50, 0x50, 0x50, 0x50, 0x50, 0x50, 0x50, 0xd0, 0xd0, 0xd0, 0xd0, 0xd0, 0xd0, 0xd0, 0xd0,
+    0x50, 0x50, 0x50, 0x50, 0x50, 0x50, 0x50, 0x50, 0xd0, 0xd0, 0xd0, 0xd0, 0xd0, 0xd0, 0xd0, 0xd0,
+    0x50, 0x50, 0x50, 0x50, 0x50,
+];
+
 /// `$5EAC-$5FCE`: advance the eight shell records by one frame (motion slice).
 ///
 /// Per slot, in the original order:
@@ -474,6 +548,100 @@ pub fn update_shells(shells: &mut [Shell; SHELL_SLOTS], steerable: u8, gun_angle
             shell.y = Fixed8x8::from_raw(y);
         }
     }
+}
+
+/// The state `fire_shell` touches: the shell records, the launch angle and
+/// the gun-destroy gate (read), the RNG and the score (written).
+///
+/// `gun_angle` is passed by value — the routine only reads `$42EA` — and
+/// `exploding_gun_counter` mirrors `$42E8`, whose nonzero value gates the
+/// routine off.
+pub struct FireWorld<'a> {
+    /// The `$42F5` records (stride `$09`, eight slots).
+    pub shells: &'a mut [Shell; SHELL_SLOTS],
+    /// `$42EA` — the current gun angle (contract `4..=52`).
+    pub gun_angle: u8,
+    /// `$42E8` — the gun-destroy timer: nonzero gates the routine off.
+    pub exploding_gun_counter: u8,
+    /// `$42E4`/`$42E5` — the RNG word, low byte `$42E4` in the low half.
+    pub rng: &'a mut u16,
+    /// `$42EB`/`$42EC` — the BCD score.
+    pub score: &'a mut Bcd16,
+}
+
+/// `$5DEA-$5E82`: allocate a shell at the muzzle — the routine the
+/// keyboard fire branch (`$419E`) and the paddle fire button (check_button
+/// 's `JSR $4258`) call.
+///
+/// The sequence is the machine's:
+///
+/// - `$5DEA-$5DED`: the gun-destroy timer gates the routine — `$42E8`
+///   nonzero (the gun is exploding) returns without writing anything.
+/// - `$5DEF-$5DFD`: the find loop walks the eight records at stride `$09`
+///   and takes the first with `status == 0`; no free slot returns without
+///   writing anything (the `$0C` reload a calling check_button performs
+///   happens whatever this decides).
+/// - `$5E00-$5E0A`: the record wakes — `status <- 1`, both lo bytes `0`.
+/// - `$5E0D-$5E28`: the velocity latches from [`SHELL_DELTA_TABLE`] at
+///   `gun_angle * 4` — the same steered read `update_shells` performs.
+/// - `$5E2B-$5E41`: the muzzle position — [`SHELL_MUZZLE_ANGLE_TABLE`] at
+///   the angle picks the `$5E83`/`$5E84` entry for the x-hi/y-hi bytes.
+/// - `$5E38`/`$5E4A`/`$5E55`: the three RNG mixes the machine performs on
+///   the way to the screen pointer — low `^=` muzzle x-hi, high `^=`
+///   screen hi, low `^=` screen lo (the second low mix rides the first
+///   mix's result). The screen pointer and the muzzle-flash XOR draw stay
+///   out of the domain; the mixes are the observable remainder.
+/// - `$5E69-$5E78`: the sound tail (`$6CD5`/`$6CD6`) — no domain byte, it
+///   stays out.
+/// - `$5E7B-$5E7F`: `JSR $5BE6` reduce_score with `A = 1`, `X = 0` — the
+///   score loses one BCD unit, clamped at zero
+///   ([`subtract_score_clamped`](crate::rules::subtract_score_clamped));
+///   the scoreboard redraw stays out.
+///
+/// Returns whether a shell was allocated.
+///
+/// # Contracts
+///
+/// `gun_angle` mirrors `$42EA`: every writer clamps into `4..=52` (see
+/// [`update_shells`]); an out-of-contract angle panics rather than
+/// silently indexing outside [`SHELL_MUZZLE_ANGLE_TABLE`].
+pub fn fire_shell_step(world: &mut FireWorld<'_>) -> bool {
+    // `$5DEA-$5DED`: the gun-destroy timer gates the routine.
+    if world.exploding_gun_counter != 0 {
+        return false;
+    }
+    // `$5DEF-$5DFD`: the first free record — the machine walks X in steps
+    // of nine up to `$48`, the same eight records in the same order.
+    let Some(slot) = world.shells.iter().position(|shell| !shell.is_active()) else {
+        return false;
+    };
+    // `$5E0D-$5E12`: the velocity index — the current gun angle doubled
+    // twice (×4).
+    assert!(
+        (4..=52).contains(&world.gun_angle),
+        "gun angle {} outside the 4..=52 contract",
+        world.gun_angle
+    );
+    let index = world.gun_angle as usize * 4;
+    // `$5E2B-$5E31`: the muzzle entry the position tables index.
+    let muzzle = SHELL_MUZZLE_ANGLE_TABLE[world.gun_angle as usize] as usize;
+    let x_hi = SHELL_MUZZLE_X_TABLE[muzzle];
+    let y_hi = SHELL_MUZZLE_Y_TABLE[muzzle];
+    // `$5E00-$5E28`: wake the record and latch the launch state.
+    let shell = &mut world.shells[slot];
+    shell.active = 1;
+    shell.x = Fixed8x8::new(x_hi, 0);
+    shell.y = Fixed8x8::new(y_hi, 0);
+    shell.dx = Fixed8x8::new(SHELL_DELTA_TABLE[index + 3], SHELL_DELTA_TABLE[index + 2]);
+    shell.dy = Fixed8x8::new(SHELL_DELTA_TABLE[index + 1], SHELL_DELTA_TABLE[index]);
+    // `$5E38`/`$5E4A`/`$5E55`: the three RNG mixes — low byte `$42E4`,
+    // high byte `$42E5`, the state word in the snapshot's byte order.
+    *world.rng ^= x_hi as u16;
+    *world.rng ^= (SHELL_MUZZLE_SCREEN_HI_TABLE[y_hi as usize] as u16) << 8;
+    *world.rng ^= SHELL_MUZZLE_SCREEN_LO_TABLE[y_hi as usize] as u16;
+    // `$5E7B-$5E7F`: reduce_score(1, 0) — clamped at zero.
+    *world.score = subtract_score_clamped(*world.score, Bcd16::new(1, 0));
+    true
 }
 
 #[cfg(test)]
@@ -2490,6 +2658,195 @@ mod tests {
             assert_eq!(world.ground[column as usize], 2);
             assert_eq!(world.score.value(), 1236);
         }
+    }
+}
+
+#[cfg(test)]
+#[cfg(test)]
+mod fire_shell_tests {
+    use super::*;
+
+    /// Runs `fire_shell_step` once over the given state and returns whether
+    /// a shell was allocated.
+    fn fire(
+        shells: &mut [Shell; SHELL_SLOTS],
+        gun_angle: u8,
+        exploding_gun_counter: u8,
+        rng: &mut u16,
+        score: &mut Bcd16,
+    ) -> bool {
+        let mut world = FireWorld {
+            shells,
+            gun_angle,
+            exploding_gun_counter,
+            rng,
+            score,
+        };
+        fire_shell_step(&mut world)
+    }
+
+    #[test]
+    fn the_gun_destroy_timer_gates_the_routine() {
+        // `$5DEA`: a nonzero `$42E8` returns before any write.
+        let mut shells = [Shell::default(); SHELL_SLOTS];
+        shells[0] = Shell {
+            active: 1,
+            ..Shell::default()
+        };
+        let before = shells;
+        let mut rng = 0xabcd;
+        let mut score = Bcd16::new(0x34, 0x12);
+        assert!(!fire(&mut shells, 0x20, 1, &mut rng, &mut score));
+        assert_eq!(shells, before);
+        assert_eq!(rng, 0xabcd);
+        assert_eq!(score, Bcd16::new(0x34, 0x12));
+    }
+
+    #[test]
+    fn a_full_board_returns_without_writing() {
+        // `$5DEF-$5DFD`: no free record — the routine returns without the
+        // tail, so the RNG and the score stay untouched.
+        let mut shells = [Shell::default(); SHELL_SLOTS];
+        for shell in &mut shells {
+            *shell = Shell {
+                active: 1,
+                ..Shell::default()
+            };
+        }
+        let before = shells;
+        let mut rng = 0xabcd;
+        let mut score = Bcd16::new(0x34, 0x12);
+        assert!(!fire(&mut shells, 0x20, 0, &mut rng, &mut score));
+        assert_eq!(shells, before);
+        assert_eq!(rng, 0xabcd);
+        assert_eq!(score, Bcd16::new(0x34, 0x12));
+    }
+
+    #[test]
+    fn the_first_fire_wakes_the_first_free_slot() {
+        // Angle `$20` (muzzle `$14`): x=($7d,$00), y=($9c,$00), the velocity
+        // latches from `$60B8[$20*4]`. The garbage lo bytes prove the wake
+        // zeroes them.
+        let mut shells = [Shell::default(); SHELL_SLOTS];
+        shells[0] = Shell {
+            active: 0,
+            x: Fixed8x8::new(0x11, 0x22),
+            y: Fixed8x8::new(0x33, 0x44),
+            dx: Fixed8x8::new(0x55, 0x66),
+            dy: Fixed8x8::new(0x77, 0x88),
+        };
+        let mut rng = 0xabcd;
+        let mut score = Bcd16::new(0x34, 0x12);
+        assert!(fire(&mut shells, 0x20, 0, &mut rng, &mut score));
+        assert_eq!(
+            shells[0],
+            Shell {
+                active: 1,
+                x: Fixed8x8::new(0x7d, 0x00),
+                y: Fixed8x8::new(0x9c, 0x00),
+                dx: Fixed8x8::new(0xff, 0xc5),
+                dy: Fixed8x8::new(0x00, 0xf9),
+            }
+        );
+        for shell in &shells[1..] {
+            assert_eq!(*shell, Shell::default());
+        }
+        // The three mixes: `$42E4` ^= $7d, `$42E5` ^= $31, then `$42E4`
+        // ^= $d0 — 0xABCD rides to 0x9A60.
+        assert_eq!(rng, 0x9a60);
+        assert_eq!(score, Bcd16::new(0x33, 0x12));
+    }
+
+    #[test]
+    fn an_occupied_slot_pushes_the_shell_to_the_next_free_one() {
+        let mut shells = [Shell::default(); SHELL_SLOTS];
+        shells[0] = Shell {
+            active: 1,
+            ..Shell::default()
+        };
+        let mut rng = 0;
+        let mut score = Bcd16::new(0x34, 0x12);
+        assert!(fire(&mut shells, 0x20, 0, &mut rng, &mut score));
+        assert_eq!(shells[0].active, 1);
+        assert_eq!(shells[1].active, 1);
+        assert_eq!(shells[1].x, Fixed8x8::new(0x7d, 0x00));
+        assert_eq!(shells[2], Shell::default());
+    }
+
+    #[test]
+    fn the_score_loses_one_and_clamps_at_zero() {
+        // `$5E7B`: `JSR $5BE6` with A=1 — reduce_score(1, 0), clamped.
+        let mut shells = [Shell::default(); SHELL_SLOTS];
+        let mut rng = 0;
+        let mut score = Bcd16::new(0x34, 0x12);
+        assert!(fire(&mut shells, 0x20, 0, &mut rng, &mut score));
+        assert_eq!(score, Bcd16::new(0x33, 0x12));
+        score = Bcd16::ZERO;
+        assert!(fire(&mut shells, 0x20, 0, &mut rng, &mut score));
+        assert_eq!(score, Bcd16::ZERO);
+    }
+
+    #[test]
+    fn the_low_angle_boundary_matches_the_tables() {
+        // Angle `$04` (muzzle `$02`) — the first contract angle.
+        let mut shells = [Shell::default(); SHELL_SLOTS];
+        let mut rng = 0xabcd;
+        let mut score = Bcd16::new(0x34, 0x12);
+        assert!(fire(&mut shells, 0x04, 0, &mut rng, &mut score));
+        assert_eq!(shells[0].x, Fixed8x8::new(0x8b, 0x00));
+        assert_eq!(shells[0].y, Fixed8x8::new(0xa4, 0x00));
+        assert_eq!(shells[0].dx, Fixed8x8::new(0x00, 0xfc));
+        assert_eq!(shells[0].dy, Fixed8x8::new(0x00, 0x2c));
+        assert_eq!(rng, 0x9916);
+    }
+
+    #[test]
+    fn the_high_angle_boundary_matches_the_tables() {
+        // Angle `$34` (muzzle `$22`) — the last contract angle.
+        let mut shells = [Shell::default(); SHELL_SLOTS];
+        let mut rng = 0xabcd;
+        let mut score = Bcd16::new(0x34, 0x12);
+        assert!(fire(&mut shells, 0x34, 0, &mut rng, &mut score));
+        assert_eq!(shells[0].x, Fixed8x8::new(0x70, 0x00));
+        assert_eq!(shells[0].y, Fixed8x8::new(0xa4, 0x00));
+        assert_eq!(shells[0].dx, Fixed8x8::new(0xff, 0x04));
+        assert_eq!(shells[0].dy, Fixed8x8::new(0x00, 0x2c));
+        assert_eq!(rng, 0x99ed);
+    }
+
+    #[test]
+    fn the_velocity_latches_track_the_delta_table() {
+        // The record's dx/dy are the same steered `$60B8[angle*4]` reads
+        // update_shells uses, at angles away from the boundaries.
+        for (angle, dx, dy) in [
+            (10u8, Fixed8x8::new(0x00, 0xde), Fixed8x8::new(0x00, 0x80)),
+            (45u8, Fixed8x8::new(0xff, 0x2a), Fixed8x8::new(0x00, 0x8d)),
+        ] {
+            let mut shells = [Shell::default(); SHELL_SLOTS];
+            let mut rng = 0;
+            let mut score = Bcd16::ZERO;
+            assert!(fire(&mut shells, angle, 0, &mut rng, &mut score));
+            assert_eq!(shells[0].dx, dx);
+            assert_eq!(shells[0].dy, dy);
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "outside the 4..=52 contract")]
+    fn an_angle_below_the_contract_panics() {
+        let mut shells = [Shell::default(); SHELL_SLOTS];
+        let mut rng = 0;
+        let mut score = Bcd16::ZERO;
+        fire(&mut shells, 0x00, 0, &mut rng, &mut score);
+    }
+
+    #[test]
+    #[should_panic(expected = "outside the 4..=52 contract")]
+    fn an_angle_above_the_contract_panics() {
+        let mut shells = [Shell::default(); SHELL_SLOTS];
+        let mut rng = 0;
+        let mut score = Bcd16::ZERO;
+        fire(&mut shells, 53, 0, &mut rng, &mut score);
     }
 }
 

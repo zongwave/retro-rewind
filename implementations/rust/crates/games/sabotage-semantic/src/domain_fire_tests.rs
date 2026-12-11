@@ -1,0 +1,406 @@
+//! D4 differential: the `fire_shell` routine (`$5DEA-$5E82`) and its two
+//! in-frame call sites against `fire_shell_step`.
+//!
+//! The board runs a whole machine frame from `MAIN` and diffs the bytes the
+//! routine and its callers own: the eight shell records (`$42F5`, stride
+//! `$09`), `$42D8` (the debounce counter), `$42EB/$42EC` (the BCD score)
+//! and `$42E4/$42E5` (the RNG word, low byte in the low half).
+//!
+//! The frame seed keeps the machine's fire path isolated:
+//! - `$4263` = 0 skips the `$412F` group — with it `update_shells`, so an
+//!   allocated shell keeps the muzzle state the fire leaves (no motion
+//!   budget), and the frame runs exactly two `check_button` calls, the
+//!   `do_updates` one at `$427D` and the `$415C` one;
+//! - `$42E8` = 0 opens the routine's entry gate and degenerates the frame
+//!   tail to a bare `JMP MAIN` (no DEC), while `$4159` runs `redraw_gun` —
+//!   the seed latches `$42E9` to the current angle, so the redraw is the
+//!   `BEQ` no-op;
+//! - the gated case uses `$42E8` = `$02`, never `$01`: the tail DEC would
+//!   hit zero and `warm_init` would restart the game, breaking the seed;
+//! - the keyboard reads `$C000` = `$00` (no key latched), so the `$419E`
+//!   fire branch stays inert and the only fire source is the paddle
+//!   button through `$C061`;
+//! - the flier-create counter stays above its gate (`$02` → `$01`), the
+//!   copy-protection counter clears its wrap (`$00` → `$01`), the flier
+//!   footprint is zeroed and the paddles read released (`$34`, equal to
+//!   the seeded previous readings) — the input section runs its small
+//!   case and touches nothing the diff reads.
+//!
+//! Between the two `check_button` calls the machine runs `update_shrapnel`
+//! (`$52EE`), which spends the fourteen-step RNG chain even on an empty
+//! board — the domain side replays it with empty fragment records. The
+//! muzzle-flash XOR (`$5E5B-$5E67`, a screen write), the scoreboard
+//! redraws (`do_draw_score`, `$5BE0-$5BE2` plus HIRES) and the sound tail
+//! (`$6CD5/$6CD6`) stay out of the domain; the three RNG mixes and the BCD
+//! subtraction are the observable remainder.
+
+use crate::{SemanticMachine, MAIN};
+use sabotage_domain::{
+    check_button_step, fire_shell_step, update_shrapnel, Bcd16, ButtonWorld, FireWorld, Fixed8x8,
+    Shell, Shrapnel, SHELL_MUZZLE_ANGLE_TABLE, SHELL_MUZZLE_SCREEN_HI_TABLE,
+    SHELL_MUZZLE_SCREEN_LO_TABLE, SHELL_MUZZLE_X_TABLE, SHELL_MUZZLE_Y_TABLE, SHELL_SLOTS,
+    SHRAPNEL_SLOTS,
+};
+
+const SHELL_BASE: u16 = 0x42f5;
+const SHELL_STRIDE: u16 = 9;
+const BUTTON_FIRE_COUNTER: u16 = 0x42d8;
+const SET_TO_ONE: u16 = 0x4263;
+const FLIER_CREATE_COUNTER: u16 = 0x42d7;
+const GUN_TIMER: u16 = 0x42e8;
+const CP_CHECK_CTR: u16 = 0x42bb;
+const DELAY_COUNTER: u16 = 0x42d9;
+const BOMBER_MODE: u16 = 0x42da;
+const BOMB_DROP_COUNTER: u16 = 0x42db;
+const DIFFICULTY: u16 = 0x42e0;
+const DESIRED_GUN_ANGLE: u16 = 0x42e1;
+const HELI_MODE_LO: u16 = 0x42e2;
+const HELI_MODE_HI: u16 = 0x42e3;
+const RNG_LO: u16 = 0x42e4;
+const RNG_HI: u16 = 0x42e5;
+const OLD_GUN_ANGLE: u16 = 0x42e9;
+const GUN_ANGLE: u16 = 0x42ea;
+const SCORE_LO: u16 = 0x42eb;
+const SCORE_HI: u16 = 0x42ec;
+const PADDLE_PREV: u16 = 0x42dc;
+const PADDLE_NUM: u16 = 0x42de;
+const PADDLE_SEL_FLAG: u16 = 0x42df;
+const PARA_DROP_THRESHOLD: u16 = 0x42ed;
+const FLIER_CREATE_THRESHOLD: u16 = 0x42ee;
+const WAVE_COUNTER: u16 = 0x42ef;
+const FLIER_BASE: u16 = 0x4345;
+const FLIER_FOOTPRINT: u16 = 4 * 10;
+
+const MUZZLE_ANGLE_TABLE: u16 = 0x469d;
+const MUZZLE_X_TABLE: u16 = 0x5e83;
+const MUZZLE_Y_TABLE: u16 = 0x5e84;
+const SCREEN_HI_TABLE: u16 = 0x4d5e;
+const SCREEN_LO_TABLE: u16 = 0x4e1e;
+
+/// The full-frame seed: the shell records, the debounce counter, the gun
+/// angle and timer, the score, the RNG word and the paddle buttons.
+#[derive(Clone, Copy, Debug)]
+struct FireSeed {
+    shells: [Shell; SHELL_SLOTS],
+    button_fire_counter: u8,
+    gun_angle: u8,
+    gun_timer: u8,
+    score: Bcd16,
+    rng: u16,
+    paddle_buttons: [bool; 2],
+}
+
+impl FireSeed {
+    fn new(button_fire_counter: u8, gun_angle: u8, gun_timer: u8) -> Self {
+        Self {
+            shells: [Shell::default(); SHELL_SLOTS],
+            button_fire_counter,
+            gun_angle,
+            gun_timer,
+            score: Bcd16::new(0x34, 0x12),
+            rng: 0xabcd,
+            paddle_buttons: [true, false],
+        }
+    }
+
+    fn with_shells(mut self, shells: [Shell; SHELL_SLOTS]) -> Self {
+        self.shells = shells;
+        self
+    }
+
+    fn with_score(mut self, score: Bcd16) -> Self {
+        self.score = score;
+        self
+    }
+}
+
+/// Apply the steps the frame runs, in machine order, and run the machine
+/// frame; diff the full board and return the domain-side result.
+fn diff_case(name: &str, seed: &FireSeed) -> ([Shell; SHELL_SLOTS], u8, Bcd16, u16) {
+    let mut expected_shells = seed.shells;
+    let mut rng = seed.rng;
+    let mut score = seed.score;
+    let mut sel = 1;
+    let mut counter = seed.button_fire_counter;
+
+    // #1 — the `$427D` call inside `do_updates`.
+    if check_button_step(
+        &mut ButtonWorld {
+            paddle_sel_flag: &mut sel,
+            button_fire_counter: &mut counter,
+        },
+        0,
+        seed.paddle_buttons,
+    ) {
+        fire_shell_step(&mut FireWorld {
+            shells: &mut expected_shells,
+            gun_angle: seed.gun_angle,
+            exploding_gun_counter: seed.gun_timer,
+            rng: &mut rng,
+            score: &mut score,
+        });
+    }
+    // `$52EE` — the fourteen-step RNG chain; the fragments stay empty.
+    update_shrapnel(
+        &mut [Shrapnel::default(); SHRAPNEL_SLOTS],
+        &mut rng,
+        seed.gun_timer,
+    );
+    // #2 — the `$415C` call.
+    if check_button_step(
+        &mut ButtonWorld {
+            paddle_sel_flag: &mut sel,
+            button_fire_counter: &mut counter,
+        },
+        0,
+        seed.paddle_buttons,
+    ) {
+        fire_shell_step(&mut FireWorld {
+            shells: &mut expected_shells,
+            gun_angle: seed.gun_angle,
+            exploding_gun_counter: seed.gun_timer,
+            rng: &mut rng,
+            score: &mut score,
+        });
+    }
+
+    let mut m = SemanticMachine::new();
+    seed_machine(&mut m, seed);
+    m.button_down(0, seed.paddle_buttons[0]);
+    m.button_down(1, seed.paddle_buttons[1]);
+    // Both paddles released: count 0 → reading `$34`, equal to the seeded
+    // previous readings — the input section's small case, after both
+    // check_button calls and outside the diff anyway.
+    m.set_paddle(0, 0.0);
+    m.set_paddle(1, 0.0);
+    m.cpu.pc = MAIN;
+    m.cpu.sp = 0xfd;
+    m.cpu.crashed = false;
+    m.cpu.reset_pending = false;
+    m.cpu.pending_nmi = false;
+    m.cpu.pending_irq = false;
+    let end = m.run_frame(4_000_000);
+    assert_eq!(
+        end, MAIN,
+        "{name}: the frame did not return to the boundary (pc=${end:04X})"
+    );
+    assert_eq!(read_shells(&m), expected_shells, "{name}: shell records");
+    assert_eq!(
+        m.peek(BUTTON_FIRE_COUNTER),
+        counter,
+        "{name}: button fire counter"
+    );
+    assert_eq!(
+        Bcd16::new(m.peek(SCORE_LO), m.peek(SCORE_HI)),
+        score,
+        "{name}: score"
+    );
+    let machine_rng = m.peek(RNG_LO) as u16 | (m.peek(RNG_HI) as u16) << 8;
+    assert_eq!(machine_rng, rng, "{name}: rng");
+    (expected_shells, counter, score, rng)
+}
+
+fn seed_machine(m: &mut SemanticMachine, seed: &FireSeed) {
+    // Zero the flier footprint first — the boot image leaks ROM bytes into
+    // `$4345`, and `update_fliers` moves the records every frame.
+    for addr in FLIER_BASE..FLIER_BASE + FLIER_FOOTPRINT {
+        m.poke(addr, 0);
+    }
+    // The inert-body seed: every frame the head runs the body, and the
+    // body must stay clear of the diffed bytes.
+    m.poke(SET_TO_ONE, 0);
+    m.poke(FLIER_CREATE_COUNTER, 2);
+    m.poke(GUN_TIMER, seed.gun_timer);
+    m.poke(CP_CHECK_CTR, 0);
+    // The frame-head bytes: zero keeps the head on its simplest path (the
+    // mode counters bump once and the head jumps to the update group).
+    m.poke(DELAY_COUNTER, 0);
+    m.poke(BOMBER_MODE, 0);
+    m.poke(BOMB_DROP_COUNTER, 0);
+    m.poke(DIFFICULTY, 0);
+    m.poke(HELI_MODE_LO, 0);
+    m.poke(HELI_MODE_HI, 0);
+    m.poke(PARA_DROP_THRESHOLD, 0);
+    m.poke(FLIER_CREATE_THRESHOLD, 0);
+    m.poke(WAVE_COUNTER, 0);
+    // The gun: target equals current (rotation delta zero) and the old-angle
+    // latch equals current, so `redraw_gun` is the `BEQ` no-op.
+    m.poke(DESIRED_GUN_ANGLE, seed.gun_angle);
+    m.poke(GUN_ANGLE, seed.gun_angle);
+    m.poke(OLD_GUN_ANGLE, seed.gun_angle);
+    // The input bytes: the previous readings equal the released reading,
+    // so the input section runs its small case.
+    m.poke(PADDLE_PREV, 0x34);
+    m.poke(PADDLE_PREV + 1, 0x34);
+    m.poke(PADDLE_SEL_FLAG, 1);
+    m.poke(PADDLE_NUM, 0);
+    // The board bytes.
+    seed_shells(m, &seed.shells);
+    m.poke(BUTTON_FIRE_COUNTER, seed.button_fire_counter);
+    m.poke(SCORE_LO, seed.score.lo);
+    m.poke(SCORE_HI, seed.score.hi);
+    m.poke(RNG_LO, (seed.rng & 0xff) as u8);
+    m.poke(RNG_HI, (seed.rng >> 8) as u8);
+}
+
+fn seed_shells(m: &mut SemanticMachine, slots: &[Shell; SHELL_SLOTS]) {
+    for (slot, s) in slots.iter().enumerate() {
+        let base = SHELL_BASE + slot as u16 * SHELL_STRIDE;
+        for field in 0..SHELL_STRIDE {
+            m.poke(base + field, 0);
+        }
+        let bytes = [
+            s.active, s.x.hi, s.x.lo, s.y.hi, s.y.lo, s.dx.hi, s.dx.lo, s.dy.hi, s.dy.lo,
+        ];
+        for (field, &value) in bytes.iter().enumerate() {
+            m.poke(base + field as u16, value);
+        }
+    }
+}
+
+fn read_shells(m: &SemanticMachine) -> [Shell; SHELL_SLOTS] {
+    std::array::from_fn(|slot| {
+        let base = SHELL_BASE + slot as u16 * SHELL_STRIDE;
+        Shell {
+            active: m.peek(base),
+            x: Fixed8x8::new(m.peek(base + 1), m.peek(base + 2)),
+            y: Fixed8x8::new(m.peek(base + 3), m.peek(base + 4)),
+            dx: Fixed8x8::new(m.peek(base + 5), m.peek(base + 6)),
+            dy: Fixed8x8::new(m.peek(base + 7), m.peek(base + 8)),
+        }
+    })
+}
+
+fn pin_table(name: &str, table: &[u8], base: u16) {
+    let m = SemanticMachine::new();
+    let ram = (0..table.len())
+        .map(|i| m.peek(base + i as u16))
+        .collect::<Vec<u8>>();
+    assert_eq!(table, ram.as_slice(), "{name}");
+}
+
+#[test]
+fn the_muzzle_angle_table_matches_boot_ram() {
+    pin_table(
+        "muzzle angle",
+        &SHELL_MUZZLE_ANGLE_TABLE,
+        MUZZLE_ANGLE_TABLE,
+    );
+}
+
+#[test]
+fn the_muzzle_x_table_matches_boot_ram() {
+    pin_table("muzzle x", &SHELL_MUZZLE_X_TABLE, MUZZLE_X_TABLE);
+}
+
+#[test]
+fn the_muzzle_y_table_matches_boot_ram() {
+    pin_table("muzzle y", &SHELL_MUZZLE_Y_TABLE, MUZZLE_Y_TABLE);
+}
+
+#[test]
+fn the_screen_hi_table_matches_boot_ram() {
+    pin_table("screen hi", &SHELL_MUZZLE_SCREEN_HI_TABLE, SCREEN_HI_TABLE);
+}
+
+#[test]
+fn the_screen_lo_table_matches_boot_ram() {
+    pin_table("screen lo", &SHELL_MUZZLE_SCREEN_LO_TABLE, SCREEN_LO_TABLE);
+}
+
+#[test]
+fn a_button_fire_allocates_a_shell_at_the_muzzle() {
+    // Angle `$20` (muzzle `$14`): the record wakes at ($7d,$00)/($9c,$00),
+    // the score loses one, the three mixes ride 0xABCD to 0x9A60 and the
+    // shrapnel chain carries it to 0xC37B. Call #1 reloads `$0C`; call #2
+    // burns it to `$0B`.
+    let seed = FireSeed::new(0, 0x20, 0);
+    let (shells, counter, score, rng) = diff_case("button fire", &seed);
+    assert_eq!(shells[0].active, 1);
+    assert_eq!(shells[0].x, Fixed8x8::new(0x7d, 0x00));
+    assert_eq!(shells[0].y, Fixed8x8::new(0x9c, 0x00));
+    assert_eq!(shells[0].dx, Fixed8x8::new(0xff, 0xc5));
+    assert_eq!(shells[0].dy, Fixed8x8::new(0x00, 0xf9));
+    assert_eq!(shells[1], Shell::default());
+    assert_eq!(counter, 0x0b);
+    assert_eq!(score, Bcd16::new(0x33, 0x12));
+    assert_eq!(rng, 0xc37b);
+}
+
+#[test]
+fn the_gun_timer_gates_the_fire_but_not_the_reload() {
+    // `$42E8` = `$02`: the routine returns at its entry gate, but
+    // check_button still reloads `$0C` after the JSR — the machine's
+    // quirk — so the counter still lands on `$0B`. Only the fourteen-step
+    // chain touches the RNG, and the tail DEC takes the timer to `$01`.
+    let seed = FireSeed::new(0, 0x20, 2);
+    let (shells, counter, score, rng) = diff_case("gated", &seed);
+    assert_eq!(shells, [Shell::default(); SHELL_SLOTS]);
+    assert_eq!(counter, 0x0b);
+    assert_eq!(score, Bcd16::new(0x34, 0x12));
+    assert_eq!(rng, 0xd4e8);
+}
+
+#[test]
+fn a_full_board_returns_without_writing() {
+    // No free record: the find loop runs out at X = $48 and the routine
+    // returns before the tail — no shell, no RNG mix, no score change.
+    let mut shells = [Shell::default(); SHELL_SLOTS];
+    for shell in &mut shells {
+        *shell = Shell {
+            active: 1,
+            ..Shell::default()
+        };
+    }
+    let seed = FireSeed::new(0, 0x20, 0).with_shells(shells);
+    let (shells, counter, score, rng) = diff_case("full board", &seed);
+    assert_eq!(shells, seed.shells);
+    assert_eq!(counter, 0x0b);
+    assert_eq!(score, Bcd16::new(0x34, 0x12));
+    assert_eq!(rng, 0xd4e8);
+}
+
+#[test]
+fn the_score_clamps_at_zero() {
+    // reduce_score(1, 0) on a zero score: the borrow clamps to $0000.
+    let seed = FireSeed::new(0, 0x20, 0).with_score(Bcd16::ZERO);
+    let (shells, counter, score, rng) = diff_case("score clamp", &seed);
+    assert_eq!(shells[0].active, 1);
+    assert_eq!(counter, 0x0b);
+    assert_eq!(score, Bcd16::ZERO);
+    assert_eq!(rng, 0xc37b);
+}
+
+#[test]
+fn an_occupied_first_slot_pushes_the_shell_to_the_second() {
+    // The find loop walks the records in order; the occupied slot 0 stays
+    // untouched and the shell wakes at slot 1.
+    let mut shells = [Shell::default(); SHELL_SLOTS];
+    shells[0] = Shell {
+        active: 1,
+        ..Shell::default()
+    };
+    let seed = FireSeed::new(0, 0x20, 0).with_shells(shells);
+    let (shells, counter, score, rng) = diff_case("slot push", &seed);
+    assert_eq!(shells[0], seed.shells[0]);
+    assert_eq!(shells[1].active, 1);
+    assert_eq!(shells[1].x, Fixed8x8::new(0x7d, 0x00));
+    assert_eq!(shells[1].y, Fixed8x8::new(0x9c, 0x00));
+    assert_eq!(counter, 0x0b);
+    assert_eq!(score, Bcd16::new(0x33, 0x12));
+    assert_eq!(rng, 0xc37b);
+}
+
+#[test]
+fn the_high_angle_boundary_allocates_at_its_muzzle() {
+    // Angle `$34` (muzzle `$22`) — the last contract angle.
+    let seed = FireSeed::new(0, 0x34, 0);
+    let (shells, counter, score, rng) = diff_case("angle $34", &seed);
+    assert_eq!(shells[0].x, Fixed8x8::new(0x70, 0x00));
+    assert_eq!(shells[0].y, Fixed8x8::new(0xa4, 0x00));
+    assert_eq!(shells[0].dx, Fixed8x8::new(0xff, 0x04));
+    assert_eq!(shells[0].dy, Fixed8x8::new(0x00, 0x2c));
+    assert_eq!(counter, 0x0b);
+    assert_eq!(score, Bcd16::new(0x33, 0x12));
+    assert_eq!(rng, 0xc308);
+}

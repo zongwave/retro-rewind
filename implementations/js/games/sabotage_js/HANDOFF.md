@@ -1,5 +1,101 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P33 sabotage-domain D4 第十六片：fire_shell 本体 `$5DEA-$5E82` fire_shell_step——槽扫描+炮口/速度+RNG 三段混+分数尾，tick ×4 消费点 + 夹具（Rust 领域线）
+
+- **实现（updates.rs 新增）**：5 张新表——`SHELL_MUZZLE_ANGLE_TABLE`[53]
+  （`$469D`，炮口列索引）、`SHELL_MUZZLE_X_TABLE`[35]（`$5E83`，x_hi）、
+  `SHELL_MUZZLE_Y_TABLE`[35]（`$5E84`，y_hi；ROM 中两表重叠一字节：
+  `$5E84[z]=$5E83[z+1]`）、`SHELL_MUZZLE_SCREEN_HI_TABLE`[165]（`$4D5E`）、
+  `SHELL_MUZZLE_SCREEN_LO_TABLE`[165]（`$4E1E`）。表源=sabotage-semantic
+  `data.rs` 稀疏 post-boot RAM 镜像（缺失→0x00，与 peek 语义一致）；可达集：
+  angle `4..=52`→z∈{2,4,…,34}偶→s∈{156,157,158,159,160,161,162,164}（数组
+  跨 0..=34/0..=164 直接索引）。`FireWorld<'a>`（shells/gun_angle 值/
+  exploding_gun_counter 值/rng/score）+ `fire_shell_step(world) -> bool`：
+  闸 `$42E8`≠0→false；`position(!is_active)` 无空槽→false（机器 find loop
+  X≤`$48` stride `$09` 恰扫 8 槽，X=`$48`→BCC 不取→RTS）；angle assert
+  `4..=52`（默认快照 0 越契约——所有经 fire 路径的测试须种子
+  `current_gun_angle`）；record：active←1、x=(x_hi,0)、y=(y_hi,0)、
+  dx=(T[i+3],T[i+2])、dy=(T[i+1],T[i])，i=angle*4（`$60B8` 同 update_shells
+  的转向读）；RNG 三段混（rng=lo`$42E4`|hi`$42E5`<<8）：`rng^=x_hi`→
+  `rng^=(SCREEN_HI[y_hi]<<8)`→`rng^=SCREEN_LO[y_hi]`（第三段用第一段后的
+  值）；score=`subtract_score_clamped(score, (1,0))`；true。
+- **域外写面（登记不比）**：muzzle flash XOR `$5E5B-$5E67`（`$4EDE`/
+  `$4FF6`/`($76),Y` HIRES 像素）——屏写域外；声音尾 `$5E69-$5E78`
+  （`$6CD5`/`$6CD6`：N=1 或 ==1→`$6CD5`←1/`$6CD6`←0）——快照无对应字节；
+  `do_draw_score`（reduce_score 内 ×2）写 `$5BE0-$5BE2`+HIRES 记分板——
+  不在快照。
+- **tick 接线（clock.rs，×4 消费点）**：check_button #1/#2/#3 三处 + 键盘
+  fire 分支（`$419E`，`turret_input_step` 返回值）一处，均改为
+  `let fire = ...; if fire { fire_shell_now(snapshot); }`；新私有 helper
+  `fire_shell_now(&mut DomainSnapshot)`（构造 FireWorld；返回值丢弃——机器
+  调用方同样忽略分配结果：check_button 无论闸如何都重载 `$0C`，键盘分支
+  之后无它事）。模块文档/tick 文档更新（「Not yet migrated」剩：`$69D6`
+  起爆尾、炮 timer 尾 `$41E8`、分数路径）；input.rs 文档 6 处
+  「pending/dropped」措辞→「runs fire_shell_step」。
+- **单测（updates.rs `mod fire_shell_tests` ×10）**：timer 闸不写/满板不写
+  （RNG+score 亦不变）/`$20` 首空槽字面（active=1、x=($7d,0)、y=($9c,0)、
+  dx=($ff,$c5)、dy=($00,$f9)；预置垃圾 lo 字节被清零；槽 1+ 不变；
+  rng 0xABCD→0x9A60；score 1234→1233）/slot0 占用→落 slot1/score ZERO
+  钳位保持 0/边界 `$04`（x=$8b、y=$a4、dx=($00,$fc)、dy=($00,$2c)、
+  rng→0x9916）/边界 `$34`（x=$70、y=$a4、dx=($ff,$04)、dy=($00,$2c)、
+  rng→0x99ED）/速度与 `$60B8` 交叉验证（angle 10/45 字面）/angle 0 与 53
+  `#[should_panic]`。
+- **tick 测（clock.rs ×3）**：`tick_fires_a_shell_when_a_fire_key_presses`
+  （angle=0x20 种子+keyboard 0xc1→shells[0] 字面、1+ 不变）；新
+  `tick_does_not_fire_while_the_gun_timer_gates_the_routine`
+  （exploding_gun_counter=1→全 inactive——tick 自身不步进 timer，炮 timer
+  尾是 pending 片）；`tick_runs_the_fire_button_debounce_three_times_and_
+  allocates_on_the_first_press`（angle=0x20→#1 fire+`$0C`、#2/#3 DEC→
+  counter=`$0A`+shells[0].active=1）。
+- **夹具 domain_fire_tests.rs ×11**（semantic lib.rs 按字母序注册在
+  domain_button_tests 后）：5 表 pin（`SemanticMachine::new()`+peek 对拍
+  domain 表——`$469D`/`$5E83`/`$5E84`/`$4D5E`/`$4E1E`，同
+  `the_delta_table_matches_boot_ram` 范式）+ 6 整帧惰性差分。板 = 8 shell
+  记录（SHELL_BASE=`$42F5`/STRIDE=`$09`，72 字节）+ `$42D8` +
+  `$42EB/$42EC` + `$42E4/$42E5`；domain 侧机器序：#2 check_button_step
+  （`$427D`）→true 则 fire_shell_step→update_shrapnel(空, &mut rng,
+  gun_timer)（复现 14 步 RNG 链——机器 do_updates 在 check_button 后跑
+  make_sounds/update_shrapnel，空板也烧链）→#3 check_button_step（`$415C`）。
+  种子：flier footprint 清零、`$4263`=0（组跳过→只跑 `$427D`/`$415C` 两次
+  调用；update_shells 不跑→shell 保持炮口状态）、`$42D7`=2、**`$42E8`=0**
+  （fire 闸开；帧尾 `$42E8`==0→JMP MAIN 不 DEC；`$4159` redraw_gun 跑但
+  `$42E9` latch 到当前角→BEQ 裸 RTS）、`$42BB`=0、帧头 9 字节清零、
+  `$42EA`=`$42E1`=`$42E9`=angle（转动 delta 0）、paddle_prev=[$34,$34]+
+  双桨释放、sel=1、button_down(0/1)、**`$C000`=0 默认**（无键 latch→
+  `$416F` BPL→键盘 fire 分支惰性，唯一 fire 源是桨按钮 `$C061`）。6 用例：
+  ① 按钮 fire `$20`→slot0 字面+score-1+rng 0xABCD→0x9A60→链 0xC37B+
+  `$42D8`=`$0B`；② `$42E8`=`$02`→无 fire 但 check_button 仍重载 `$0C`→
+  DEC→`$0B`（机器 quirk）+rng 仅链 0xD4E8（**勿用 `$01`**：尾 DEC→0→
+  warm_init 重开局破坏种子）；③ 满板→全无 fire 全不变+`$42D8`=`$0B`；
+  ④ score=0 钳位保持 0；⑤ slot0 active→落 slot1（slot0 不变）；⑥ 边界
+  `$34` 字面+rng 0xC308。
+- **机器事实（补充登记）**：fire_shell `$5DEA` 入口 `LDA $42E8`/
+  `BNE $5DFF`（`$5DFF`=RTS）；find loop stride `$09`×8 槽（X≤`$48`），无空槽
+  →RTS **不走尾**；FoundSlot（`$5E00`）：status←1（`$42F5+X`）、x_lo
+  （`$42F7`）/y_lo（`$42F9`）←0、速度=`$60B8[angle*4..+3]`（=[dy_lo,dy_hi,
+  dx_lo,dx_hi]→record+8/+7/+6/+5）、`$469D[angle]`→Z→`$5E83[Z]`=x_hi
+  （record+1）/`$5E84[Z]`=y_hi（record+3）；RNG 三段混 `$5E38`/`$5E4A`/
+  `$5E55`（第三段 EOR 第一段后的 `$42E4`）；尾 `LDA #$01`/`LDX #$00`/
+  `JSR $5BE6` reduce_score（A=1、X=0：`$5BE4/$5BE5` stash→do_draw_score→
+  SED→`$42EB/$42EC` 16 位 BCD 减（carry 链）→借位钳 `$0000`→do_draw_score
+  再；==rules.rs `subtract_score_clamped`）。rng_state 字节序：domain_export
+  `word(ram,0x42e4)`=ram[`$42E4`]|ram[`$42E5`]<<8 → lo 在低半。redraw_gun
+  `$4624` 写面：零页 `$76-$7C`+HIRES 屏（XOR）+尾 `$42E9`←`$42EA`（latch）；
+  `$42E9`==`$42EA`→BEQ 裸 RTS。
+- **门禁（四件套）**：domain **210**（基线 199 + 单测 10 + tick 新 1）/
+  semantic --lib **169**（基线 158 + 夹具 11）/ 集成 3（golden/smoke/
+  tape_digest）全绿；fmt --check 干净；clippy 两 sabotage crate **0 警告**
+  （依赖 apple2-machine/mos6502-core 9 条既有）；check_generated OK。
+- **下一片 P34 候选**：炮 timer 尾（`$41E8`：DEC `$42E8`、`$FF`→explode_gun
+  +重装 `$64`、归零→warm_init 重开局——须裁决 warm_init 侧面=重启事件契约
+  与 explode_gun 写面；exploding_gun_counter 现由 check_sabotage/
+  sabo_cycle_start 写 `$FF` 但 domain 无人 DEC；夹具已证 `$02` 种子安全）或
+  redraw_gun/`$42E9` 路径（屏+旧角 latch）或分数路径（increase/reduce/
+  display 作为帧步；rules.rs 已有 add_score/subtract_score_clamped 对拍）或
+  fire 碰撞侧（test_bomb_shot `$5FCF`/test_para_shot `$6018`/test_flier_shot
+  `$688A` HIRES 探针域）。
+
+
 ## 2026-12-11 P32 sabotage-domain D4 第十五片：fire 按钮去抖 `$423F` check_button_step 接线 tick ×3（Rust 领域线）
 
 - **实现（input.rs 新增）**：ButtonWorld（2 个 `&mut` 字段：paddle_sel_flag

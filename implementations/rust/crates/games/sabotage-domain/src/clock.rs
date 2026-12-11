@@ -45,20 +45,25 @@
 //!   readings supplied per frame through
 //!   [`GunInput`](crate::input::GunInput). It sits between the flier-create
 //!   gate and the turret step, exactly where the machine runs it. The fire
-//!   branch (`JSR $5DEA` fire_shell) stays out — pending its own slice.
+//!   branch (`JSR $5DEA` fire_shell) requests a shell — the request runs
+//!   [`fire_shell_step`](crate::updates::fire_shell_step).
 //! - `$423F` paddle fire button: [`check_button_step`](crate::input::check_button_step)
 //!   — the `$42DF`-gated debounce (the `$0C` reload, the `DEX` burn-down) —
 //!   joined the tick at all three of the machine's call sites: the `$4135`
 //!   group call, the `do_updates` `$427D` call and the `$415C` call. Its
-//!   fire request (the `JSR $5DEA` inside) is reported but dropped, like
-//!   the keyboard fire branch, until fire_shell lands.
+//!   fire request (the `JSR $5DEA` inside) runs
+//!   [`fire_shell_step`](crate::updates::fire_shell_step), like the
+//!   keyboard fire branch.
+//! - `$5DEA` fire_shell: [`fire_shell_step`](crate::updates::fire_shell_step)
+//!   — the shell allocation (slot scan, muzzle position, velocity latch,
+//!   the three RNG mixes, the clamped score tail) — runs from both fire
+//!   sources in the tick: the keyboard fire branch and the paddle button.
+//!   The muzzle-flash screen draw and the sound tail stay out.
 //!
 //! Not yet migrated (each will land as its own diffed slice): the `$69D6`
 //! detonation tail, the gun-timer tail (`$41E8` — DEC `$42E8`, the explode
-//! trigger and the warm-init jump), fire_shell (`$5DEA`) proper — the
-//! check_button `$423F` debounce and the keyboard fire-key / paddle-button
-//! requests are wired, the shell allocation, velocity, RNG and score
-//! effects are pending — and the score path (increase/reduce/display).
+//! trigger and the warm-init jump) and the score path (increase/reduce/
+//! display).
 //!
 //! `$5EAC` shell update joined the tick as a motion-only slice: the screen
 //! probe that retires shells on para/bomb/flier hits reads HIRES and stays
@@ -68,9 +73,9 @@ use crate::input::{check_button_step, turret_input_step, ButtonWorld, GunInput, 
 use crate::rules::gun_turn_step;
 use crate::state::DomainSnapshot;
 use crate::updates::{
-    check_sabotage, frame_head_step, update_bomb_drop, update_bombs, update_flier_create,
-    update_fliers, update_para_drop, update_paras, update_shells, update_shrapnel, FrameHeadWorld,
-    ParaDropWorld, ParaWorld,
+    check_sabotage, fire_shell_step, frame_head_step, update_bomb_drop, update_bombs,
+    update_flier_create, update_fliers, update_para_drop, update_paras, update_shells,
+    update_shrapnel, FireWorld, FrameHeadWorld, ParaDropWorld, ParaWorld,
 };
 
 /// Advance the domain model by one fixed-step frame.
@@ -127,15 +132,15 @@ use crate::updates::{
 /// hardware readings ([`GunInput`] — the `$C000` byte and the paddle
 /// counter count) drive the desired angle and the paddle state, and the
 /// fire branch (a strobed key that is neither `$C4` nor `$C6` → `JSR
-/// $5DEA`) is reported by [`turret_input_step`] but dropped here until
-/// fire_shell lands.
+/// $5DEA`) runs [`fire_shell_step`] here — the routine allocates a shell
+/// at the current angle, gated on the gun-destroy timer.
 ///
 /// The `$423F` fire-button debounce runs up to three times per frame — the
 /// `$4135` call inside the `$4263` group, the `do_updates` `$427D` call and
 /// the `$415C` call after it — and the tick reproduces all three: the
 /// selected paddle's button (bit 7 of `$C061`/`$C062`) fires only through
-/// the `$42DF` gate and the `$0C`/`DEX` debounce, and the fire request is
-/// dropped here until fire_shell lands.
+/// the `$42DF` gate and the `$0C`/`DEX` debounce, and a fire request runs
+/// [`fire_shell_step`] here.
 ///
 /// The `$41CA` turret rotation step closes the frame: the machine moves the
 /// current gun angle at most four units toward the desired angle after the
@@ -194,9 +199,9 @@ pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) {
     );
     // `$4135`: check_button #1 — the `$4263` group's call, right after
     // `update_paras` (the machine's `make_sounds`/`update_shells` follow;
-    // make_sounds touches no modelled byte). The fire request is dropped
-    // here until fire_shell lands.
-    let _fire = check_button_step(
+    // make_sounds touches no modelled byte). A fire request runs the
+    // `$4258` JSR: allocate a shell at the current angle.
+    let fire = check_button_step(
         &mut ButtonWorld {
             paddle_sel_flag: &mut snapshot.paddle_sel_flag,
             button_fire_counter: &mut snapshot.button_fire_counter,
@@ -204,6 +209,9 @@ pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) {
         snapshot.paddle_num,
         input.paddle_buttons,
     );
+    if fire {
+        fire_shell_now(snapshot);
+    }
     update_shells(
         &mut snapshot.shells,
         snapshot.is_steerable,
@@ -247,8 +255,8 @@ pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) {
     snapshot.helicopter_count = frame.helicopter_count;
     // `$427D`: check_button #2 — inside `do_updates`, right after
     // `update_fliers` (the machine's `make_sounds`/`update_shrapnel`
-    // follow). The fire request is dropped here until fire_shell lands.
-    let _fire = check_button_step(
+    // follow). A fire request runs the `$4258` JSR.
+    let fire = check_button_step(
         &mut ButtonWorld {
             paddle_sel_flag: &mut snapshot.paddle_sel_flag,
             button_fire_counter: &mut snapshot.button_fire_counter,
@@ -256,6 +264,9 @@ pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) {
         snapshot.paddle_num,
         input.paddle_buttons,
     );
+    if fire {
+        fire_shell_now(snapshot);
+    }
     // `$52EE` runs last in the machine's frame (inside `do_updates`, after
     // the `$412F` group), so it sees the fragments `update_paras` spawned
     // this frame — and the RNG they left behind — exactly like the machine.
@@ -266,9 +277,8 @@ pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) {
     );
 
     // `$415C`: check_button #3 — after `do_updates` returns, right before
-    // the `$415F` flier-create gate. The fire request is dropped here
-    // until fire_shell lands.
-    let _fire = check_button_step(
+    // the `$415F` flier-create gate. A fire request runs the `$4258` JSR.
+    let fire = check_button_step(
         &mut ButtonWorld {
             paddle_sel_flag: &mut snapshot.paddle_sel_flag,
             button_fire_counter: &mut snapshot.button_fire_counter,
@@ -276,6 +286,9 @@ pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) {
         snapshot.paddle_num,
         input.paddle_buttons,
     );
+    if fire {
+        fire_shell_now(snapshot);
+    }
     // `$415F`: the flier-create gate — outside the `$4263` group, so it
     // runs every frame. DEC `$42D7`; at zero the machine reloads `$0A` and
     // calls try_create_flier (`$619A`), which reads the flier records
@@ -299,9 +312,8 @@ pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) {
     // turret rotation step, exactly where the machine runs them. The raw
     // readings arrive through `input`; the fire branch (a strobed key that
     // is neither `$C4` nor `$C6` → `JSR $5DEA` fire_shell, itself gated on
-    // `$42E8 == 0`) is not migrated, so the request is dropped here until
-    // the fire_shell slice lands.
-    let _fire_requested = turret_input_step(
+    // `$42E8 == 0`) runs [`fire_shell_step`] here.
+    let fire_requested = turret_input_step(
         &mut TurretInputWorld {
             desired_gun_angle: &mut snapshot.desired_gun_angle,
             paddle_prev: &mut snapshot.paddle_prev,
@@ -310,6 +322,10 @@ pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) {
         },
         input,
     );
+    if fire_requested {
+        // `$419E`: the JSR the fire key performs.
+        fire_shell_now(snapshot);
+    }
 
     // `$41CA`: the turret rotation step — move the current gun angle at most
     // four units toward the desired angle (`$42E1`). The machine runs this
@@ -319,6 +335,20 @@ pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) {
     // clamp the machine performs.
     snapshot.current_gun_angle =
         gun_turn_step(snapshot.current_gun_angle, snapshot.desired_gun_angle);
+}
+
+/// `$4258`/`$419E`: the JSR the fire requests perform — allocate a shell
+/// at the current gun angle. The allocation result is internal (the
+/// machine's callers ignore it too): the check_button reload happens
+/// whatever it decides, and the keyboard branch has nothing after it.
+fn fire_shell_now(snapshot: &mut DomainSnapshot) {
+    fire_shell_step(&mut FireWorld {
+        shells: &mut snapshot.shells,
+        gun_angle: snapshot.current_gun_angle,
+        exploding_gun_counter: snapshot.exploding_gun_counter,
+        rng: &mut snapshot.rng_state,
+        score: &mut snapshot.score,
+    });
 }
 
 #[cfg(test)]
@@ -556,13 +586,15 @@ mod tests {
     }
 
     #[test]
-    fn tick_drops_the_fire_key_request_until_fire_shell_lands() {
+    fn tick_fires_a_shell_when_a_fire_key_presses() {
         let mut snapshot = DomainSnapshot {
+            // fire_shell reads the current angle — the default 0 is
+            // outside the 4..=52 contract; seed a mid-range angle.
+            current_gun_angle: 0x20,
             paddle_prev: [0x34, 0x34],
             paddle_sel_flag: 1,
             ..DomainSnapshot::default()
         };
-        let shells_before = snapshot.shells;
         tick(
             &mut snapshot,
             GunInput {
@@ -571,10 +603,40 @@ mod tests {
                 paddle_buttons: [false, false],
             },
         );
-        // A key that is neither aim key requests fire_shell (`$5DEA`),
-        // which is not migrated — the request is dropped and no shell
-        // record is written.
-        assert_eq!(snapshot.shells, shells_before);
+        // A key that is neither aim key runs fire_shell (`$419E`): the
+        // first free record wakes with the angle-$20 muzzle state.
+        assert_eq!(
+            snapshot.shells[0],
+            Shell {
+                active: 1,
+                x: Fixed8x8::new(0x7d, 0),
+                y: Fixed8x8::new(0x9c, 0),
+                dx: Fixed8x8::new(0xff, 0xc5),
+                dy: Fixed8x8::new(0x00, 0xf9),
+            }
+        );
+        assert!(snapshot.shells[1..].iter().all(|shell| !shell.is_active()));
+    }
+
+    #[test]
+    fn tick_does_not_fire_while_the_gun_timer_gates_the_routine() {
+        let mut snapshot = DomainSnapshot {
+            current_gun_angle: 0x20,
+            exploding_gun_counter: 1,
+            paddle_prev: [0x34, 0x34],
+            paddle_sel_flag: 1,
+            ..DomainSnapshot::default()
+        };
+        tick(
+            &mut snapshot,
+            GunInput {
+                keyboard: 0xc1,
+                ..GunInput::default()
+            },
+        );
+        // `$5DEA-$5DED`: the nonzero timer returns before the slot scan —
+        // no record wakes (the tick does not step the timer itself; the
+        // gun-timer tail is a pending slice).
         assert!(snapshot.shells.iter().all(|shell| !shell.is_active()));
     }
 
@@ -811,8 +873,11 @@ mod tests {
     }
 
     #[test]
-    fn tick_runs_the_fire_button_debounce_three_times_and_drops_the_fire_request() {
+    fn tick_runs_the_fire_button_debounce_three_times_and_allocates_on_the_first_press() {
         let mut snapshot = DomainSnapshot {
+            // fire_shell reads the current angle — the default 0 is
+            // outside the 4..=52 contract; seed a mid-range angle.
+            current_gun_angle: 0x20,
             paddle_sel_flag: 1,
             ..DomainSnapshot::default()
         };
@@ -822,14 +887,13 @@ mod tests {
             paddle_buttons: [true, false],
             ..GunInput::default()
         };
-        let shells_before = snapshot.shells;
         tick(&mut snapshot, input);
-        // Call #1 (`$4135`) fires: the `$0C` reload. Call #2 (`$427D`) and
-        // #3 (`$415C`) then burn the debounce: $0C → $0B → $0A. The fire
-        // request itself is dropped (fire_shell is not migrated yet) — no
-        // shell record is allocated.
+        // Call #1 (`$4135`) fires: the `$0C` reload and the shell
+        // allocation. Call #2 (`$427D`) and #3 (`$415C`) then burn the
+        // debounce: $0C → $0B → $0A.
         assert_eq!(snapshot.button_fire_counter, 0x0a);
-        assert_eq!(snapshot.shells, shells_before);
+        assert_eq!(snapshot.shells[0].active, 1);
+        assert!(snapshot.shells[1..].iter().all(|shell| !shell.is_active()));
     }
 
     #[test]

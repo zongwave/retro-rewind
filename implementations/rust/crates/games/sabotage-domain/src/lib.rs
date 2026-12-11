@@ -42,9 +42,11 @@ pub use state::{
     GROUND_COLUMNS, GROUND_STEP, PARA_SLOTS, SHELL_SLOTS, SHRAPNEL_SLOTS,
 };
 pub use updates::{
-    check_sabotage, frame_head_step, update_bomb_drop, update_bombs, update_flier_create,
-    update_fliers, update_para_drop, update_paras, update_shells, update_shrapnel, BombFrame,
-    FlierFrame, FrameHeadWorld, ParaDropWorld, ParaWorld, BOMB_DX, BOMB_DY, BOMB_VELOCITY_STEPS,
-    FLIER_ROWS, FLIER_TYPE_TABLE, LANE_WINDOW_HI, LANE_WINDOW_LO, PARA_FALL_DIST, PARA_STOP_ROW,
-    PARA_YMOVE_0, PARA_YMOVE_1, PARA_YMOVE_2, PARA_YMOVE_3, SHELL_DELTA_TABLE, SHRAPNEL_RNG_STEP,
+    check_sabotage, fire_shell_step, frame_head_step, update_bomb_drop, update_bombs,
+    update_flier_create, update_fliers, update_para_drop, update_paras, update_shells,
+    update_shrapnel, BombFrame, FireWorld, FlierFrame, FrameHeadWorld, ParaDropWorld, ParaWorld,
+    BOMB_DX, BOMB_DY, BOMB_VELOCITY_STEPS, FLIER_ROWS, FLIER_TYPE_TABLE, LANE_WINDOW_HI,
+    LANE_WINDOW_LO, PARA_FALL_DIST, PARA_STOP_ROW, PARA_YMOVE_0, PARA_YMOVE_1, PARA_YMOVE_2,
+    PARA_YMOVE_3, SHELL_DELTA_TABLE, SHELL_MUZZLE_ANGLE_TABLE, SHELL_MUZZLE_SCREEN_HI_TABLE,
+    SHELL_MUZZLE_SCREEN_LO_TABLE, SHELL_MUZZLE_X_TABLE, SHELL_MUZZLE_Y_TABLE, SHRAPNEL_RNG_STEP,
 };

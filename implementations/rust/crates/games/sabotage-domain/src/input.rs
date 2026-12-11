@@ -15,16 +15,18 @@
 //! (`$415F`) and immediately before the turret rotation step (`$41CA`) —
 //! and the tick places [`turret_input_step`] in exactly that position.
 //!
-//! The fire branch is not migrated: a strobed key that is neither `$C4`
+//! The fire branch is migrated as [`fire_shell_step`]
+//! (crate::updates::fire_shell_step): a strobed key that is neither `$C4`
 //! (left) nor `$C6` (right) makes the machine `JSR $5DEA` (fire_shell),
-//! which writes shell records, the RNG and the score — registered in the
-//! handoff, pending its own slice. The step reports the request through
-//! its return value; the tick drops it until fire_shell lands.
+//! which writes shell records, the RNG and the score. The step reports
+//! the request through its return value; the tick runs the routine on
+//! each request.
 //!
 //! The paddle fire button joins the module as [`check_button_step`] — the
 //! `$423F` debounce the machine runs up to three times per frame (the
 //! `$4135` group call, the `do_updates` call and the `$415C` call) — with
-//! the same report-and-drop pattern for its fire request. Note that
+//! the same report pattern for its fire request — the tick runs
+//! [`fire_shell_step`](crate::updates::fire_shell_step) on each. Note that
 //! check_button only runs while `$42DF` is set, and nothing but a paddle
 //! big move or a warm init ever writes that latch.
 
@@ -94,8 +96,8 @@ pub struct TurretInputWorld<'a> {
     pub paddle_num: &'a mut u8,
     /// `$42DF` — the paddle sel flag: the "the paddle has driven the gun at
     /// least once" latch. A big move sets it; nothing clears it but a warm
-    /// init; it gates the paddle-number flip and (in the pending
-    /// check_button slice) whether the fire button is live at all.
+    /// init; it gates the paddle-number flip and whether the fire button
+    /// is live at all ([`check_button_step`]).
     pub paddle_sel_flag: &'a mut u8,
 }
 
@@ -105,8 +107,9 @@ pub struct TurretInputWorld<'a> {
 ///
 /// The keyboard section runs first: a strobed `$C4` raises the desired
 /// angle by six (clamped at `$34`), a strobed `$C6` lowers it by six
-/// (clamped at `$04`), and any other strobed key requests a shell (the
-/// pending fire_shell slice). The arithmetic is the machine's 8-bit
+/// (clamped at `$04`), and any other strobed key requests a shell — the
+/// request runs [`fire_shell_step`](crate::updates::fire_shell_step). The
+/// arithmetic is the machine's 8-bit
 /// `ADC`/`SBC` — wrapping, so a desired angle seeded outside the
 /// `4..=$34` play range wraps exactly like the hardware would (unreachable
 /// in normal play, pinned by the unit tests anyway).
@@ -150,9 +153,9 @@ pub fn turret_input_step(world: &mut TurretInputWorld<'_>, input: GunInput) -> b
                     4
                 };
             }
-            // `$419E`: any other key — JSR $5DEA fire_shell (pending; the
-            // machine's fire_shell is gated on $42E8 == 0 and writes shell
-            // records, the RNG and the score).
+            // `$419E`: any other key — JSR $5DEA fire_shell (the machine's
+            // fire_shell is gated on $42E8 == 0 and writes shell records,
+            // the RNG and the score).
             _ => fire_requested = true,
         }
     }
@@ -212,9 +215,9 @@ pub struct ButtonWorld<'a> {
 ///   fresh `$0C` reload takes about four frames to empty.
 /// - counter zero and the selected paddle's button (`LDA $C061,X` with
 ///   `X = $42DE`) not pressed (bit 7 clear, the `BPL`) → return.
-/// - otherwise → request a shell (the `JSR $5DEA` fire_shell — the pending
-///   fire_shell slice; the request rides the return value and the tick
-///   drops it until that lands) and reload the counter with `$0C`,
+/// - otherwise → request a shell (the `JSR $5DEA` fire_shell; the request
+///   rides the return value and the tick runs the routine) and reload the
+///   counter with `$0C`,
 ///   **whether or not fire_shell itself fires** (its own gate is
 ///   `$42E8 == 0`).
 ///
