@@ -6,8 +6,8 @@
 //! of the domain model by design; the cited routine entry lets
 //! `sabotage-semantic` diff the entity-state result of the same frame.
 
-use crate::entities::{Bomb, Flier};
-use crate::state::{BOMB_SLOTS, FLIER_SLOTS};
+use crate::entities::{Bomb, Flier, Para};
+use crate::state::{BOMB_SLOTS, FLIER_SLOTS, PARA_SLOTS};
 
 /// Counters `$628A` recomputes from scratch at the start of every frame.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -198,6 +198,52 @@ pub fn update_bombs(bombs: &mut [Bomb; BOMB_SLOTS]) -> BombFrame {
         bomb.y = bomb.y.wrapping_add(BOMB_DY[index]);
     }
     frame
+}
+
+/// `$4ABE-$4BC2`: advance the eight para records by one frame (motion slice).
+///
+/// Per slot, in the original order:
+/// 1. mirror `old_y <- y` and `old_status <- status` — both unconditionally,
+///    even for inactive records (the erase draw needs them);
+/// 2. a record with `status == 0` stops here (the routine jumps straight to
+///    the erase/draw block, which is rendering only);
+/// 3. an open chute (`status > 0`) descends one row;
+/// 4. free fall or pre-chute countdown (`status < 0`) drops three rows, and
+///    the countdown byte decays by one unless it is `$FF` (free fall without
+///    a chute). The decay is plain u8 subtraction: a countdown of `$80`
+///    decays to `$7F`, which the sign bit reads as an open chute from the
+///    next frame on — the machine-adjudicated flip, reproduced here;
+/// 5. store the integrated `y`.
+///
+/// Landing resolution (the routine compares `y` against `stop_row[ground]`
+/// from `$4D4A` — 16 entries, `$B4` (180) for ground 0 decaying with ground
+/// height — clamps, clears `status`/`old_status`, adjusts the ground column,
+/// scores, and tails into `explode_para`) is deliberately **not** part of
+/// this slice: the shrapnel spawn rule (`add_shrapnel`, `$510E`) has no
+/// domain model yet. Fixtures keep every record above its stop row until
+/// that lands. The para-para collision rule lives in the erase draw's
+/// `check_fall_hit` probe (same column, `y` window `[y-4, y+9]`, the updating
+/// record excluded, hit marks `$FF` and spawns shrapnel); it is registered
+/// here as pending evidence and kept out of fixtures by distinct columns.
+///
+/// Note: the JS idiom comment "five para records" is stale — the loop bound
+/// `$28` with stride 5 walks eight records, matching `PARA_SLOTS`.
+pub fn update_paras(paras: &mut [Para; PARA_SLOTS]) {
+    for para in paras.iter_mut() {
+        para.old_y = para.y;
+        para.old_status = para.status;
+        if para.status == 0 {
+            continue;
+        }
+        if para.is_chute() {
+            para.y = para.y.wrapping_add(1);
+        } else {
+            if para.is_countdown() {
+                para.status = para.status.wrapping_sub(1);
+            }
+            para.y = para.y.wrapping_add(3);
+        }
+    }
 }
 
 #[cfg(test)]

@@ -13,7 +13,7 @@ without an Apple II emulator.
 | D1 | Snapshot protocol (`DomainSnapshot`, entity records, BCD scores, 8.8 fixed point) | done |
 | D2 | Read-only mirror (`GameState::from_snapshot`, queries, ground/landing helpers) | done |
 | D3 | Pure rules (`rules.rs`: score arithmetic, drop gates, turret, hit windows) | done |
-| D4 | Fixed-step tick (entity updates and collisions) | in progress: flier slice (`$628A`), bomb motion slice (`$69D6`) |
+| D4 | Fixed-step tick (entity updates and collisions) | in progress: flier slice (`$628A`), bomb motion slice (`$69D6`), para motion slice (`$4ABE`) |
 | D5 | Front-end ports (native/WASM rendering) | planned |
 
 `sabotage-semantic` remains the behavioural oracle. `SemanticMachine::domain_snapshot()`
@@ -33,11 +33,15 @@ D4 adds `updates.rs` (per-frame entity state transitions) and `clock.rs`
 (`$628A`: 7-pixel tile wrap, retirement window, bomber/helicopter recount)
 and the bomb motion slice (`$69D6`: single-tile 7-pixel wrap, velocity-index
 step with the pre-increment `bomb_dy` latch, `$6CD7` recount; detonation and
-the shrapnel tail are pending their own slice). Rendering side effects stay
+the shrapnel tail are pending their own slice), and the para motion slice
+(`$4ABE`: unconditional old-field mirroring, chute +1 row vs free-fall /
+countdown +3 rows, the u8 `$80`→`$7F` countdown flip that reads as an open
+chute; landing resolution against `stop_row[ground]` and the `add_shrapnel`
+tail are pending the shrapnel-spawn slice). Rendering side effects stay
 out of the domain contract, and `sabotage-semantic/src/domain_flier_tests.rs`
-/ `domain_bomb_tests.rs` diff the entity state and the counters against the
-routines frame by frame. Remaining subsystems land as further diffed
-slices; see `docs/sabotage-domain-evaluation.md`.
+/ `domain_bomb_tests.rs` / `domain_para_tests.rs` diff the entity state and
+the counters against the routines frame by frame. Remaining subsystems land
+as further diffed slices; see `docs/sabotage-domain-evaluation.md`.
 
 ## Snapshot shape
 

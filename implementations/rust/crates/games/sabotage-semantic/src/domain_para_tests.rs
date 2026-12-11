@@ -1,0 +1,251 @@
+//! D4 differential: the pure para motion update in `sabotage-domain` against
+//! the verified `$4ABE` compatibility routine.
+//!
+//! Each case seeds the eight para records (`$436D`, stride 5), runs the
+//! routine to its sentinel return, and compares the entity state with the
+//! pure function. Rendering side effects (the HIRES XOR draws and the
+//! erase-path `check_fall_hit` probe) are outside the domain contract; the
+//! landing branch is not migrated yet, so every seed keeps the records above
+//! the stop row (ground 0 ⇒ `$B4` = 180) for the whole run.
+//!
+//! Seeds use distinct columns: the erase draw's `check_fall_hit` probe
+//! (which fires once the previous frame's sprite sits under the erase
+//! position) would otherwise mark a same-column neighbour `$FF` and tail into
+//! `explode_para` — a shrapnel spawn with no domain model yet. The probe stays
+//! inert while every record occupies its own column, and the updating record
+//! excludes itself anyway.
+
+use crate::SemanticMachine;
+use sabotage_domain::{update_paras, Para, PARA_SLOTS};
+
+const SENTINEL: u16 = 0x02ff;
+const PARA_BASE: u16 = 0x436d;
+const PARA_STRIDE: u16 = 5;
+
+fn run_routine(m: &mut SemanticMachine, entry: u16) {
+    m.cpu.sp = 0xfd;
+    m.bus.ram[0x01fe] = (SENTINEL & 0xff) as u8;
+    m.bus.ram[0x01ff] = (SENTINEL >> 8) as u8;
+    m.cpu.pc = entry;
+    m.cpu.crashed = false;
+    m.cpu.reset_pending = false;
+    m.cpu.pending_nmi = false;
+    m.cpu.pending_irq = false;
+    let mut steps = 0u64;
+    while m.cpu.pc != SENTINEL + 1 {
+        m.step();
+        steps += 1;
+        assert!(
+            steps < 2_000_000,
+            "routine ${entry:04X} stuck at ${:04X}",
+            m.cpu.pc
+        );
+    }
+}
+
+/// An active para with a distinguishable pre-motion mirror. With
+/// `old_status == 0` the routine skips the erase draw entirely, so the stale
+/// mirror bytes are never used for addressing; the mirror assertion still
+/// proves they get overwritten. `y` stays far below the 180 stop row of the
+/// untouched (zero) ground table.
+fn para(status: u8, column: u8, y: u8) -> Para {
+    Para {
+        status,
+        old_status: 0,
+        x: column,
+        y,
+        old_y: 0xa5,
+    }
+}
+
+fn seed_paras(m: &mut SemanticMachine, slots: &[Para; PARA_SLOTS]) {
+    for (slot, p) in slots.iter().enumerate() {
+        let base = PARA_BASE + slot as u16 * PARA_STRIDE;
+        for field in 0..PARA_STRIDE {
+            m.poke(base + field, 0);
+        }
+        let bytes = [p.status, p.old_status, p.x, p.y, p.old_y];
+        for (field, &value) in bytes.iter().enumerate() {
+            m.poke(base + field as u16, value);
+        }
+    }
+}
+
+fn read_paras(m: &SemanticMachine) -> [Para; PARA_SLOTS] {
+    std::array::from_fn(|slot| {
+        let base = PARA_BASE + slot as u16 * PARA_STRIDE;
+        Para {
+            status: m.peek(base),
+            old_status: m.peek(base + 1),
+            x: m.peek(base + 2),
+            y: m.peek(base + 3),
+            old_y: m.peek(base + 4),
+        }
+    })
+}
+
+fn diff_case(name: &str, slots: &[Para; PARA_SLOTS]) {
+    let mut expected = *slots;
+    update_paras(&mut expected);
+
+    let mut m = SemanticMachine::new();
+    seed_paras(&mut m, slots);
+    run_routine(&mut m, 0x4abe);
+
+    assert_eq!(read_paras(&m), expected, "{name}: para records");
+}
+
+#[test]
+fn para_update_matches_the_routine() {
+    // The erase-path case: `old_status != 0` makes the routine draw at the
+    // stale position first (rendering only); the domain result must equal the
+    // plain frame. Distinct columns keep the probe inert.
+    let erase_path = Para {
+        status: 5,
+        old_status: 7,
+        x: 12,
+        y: 100,
+        old_y: 99,
+    };
+    let cases: [(&str, [Para; PARA_SLOTS]); 7] = [
+        ("all inactive", [Para::default(); PARA_SLOTS]),
+        (
+            "inactive record still mirrors",
+            [
+                Para {
+                    status: 0,
+                    old_status: 3,
+                    x: 5,
+                    y: 60,
+                    old_y: 50,
+                },
+                Para::default(),
+                Para::default(),
+                Para::default(),
+                Para::default(),
+                Para::default(),
+                Para::default(),
+                Para::default(),
+            ],
+        ),
+        (
+            "chute descends one row",
+            [
+                para(3, 10, 100),
+                Para::default(),
+                Para::default(),
+                Para::default(),
+                Para::default(),
+                Para::default(),
+                Para::default(),
+                Para::default(),
+            ],
+        ),
+        (
+            "chute with erase path",
+            [
+                erase_path,
+                Para::default(),
+                Para::default(),
+                Para::default(),
+                Para::default(),
+                Para::default(),
+                Para::default(),
+                Para::default(),
+            ],
+        ),
+        (
+            "free fall drops three without decay",
+            [
+                para(0xff, 20, 50),
+                Para::default(),
+                Para::default(),
+                Para::default(),
+                Para::default(),
+                Para::default(),
+                Para::default(),
+                Para::default(),
+            ],
+        ),
+        (
+            "countdown decays and drops three",
+            [
+                para(0xfe, 30, 50),
+                Para::default(),
+                Para::default(),
+                Para::default(),
+                Para::default(),
+                Para::default(),
+                Para::default(),
+                Para::default(),
+            ],
+        ),
+        (
+            "countdown floor flips to chute",
+            [
+                para(0x80, 5, 50),
+                Para::default(),
+                Para::default(),
+                Para::default(),
+                Para::default(),
+                Para::default(),
+                Para::default(),
+                Para::default(),
+            ],
+        ),
+    ];
+    for (name, slots) in cases {
+        diff_case(name, &slots);
+    }
+}
+
+#[test]
+fn countdown_flip_then_chute_over_three_frames() {
+    // `$80` decays to `$7F` (an open chute from the machine's sign-bit view);
+    // the following frames descend one row each.
+    let mut slots = [
+        para(0x80, 8, 60),
+        Para::default(),
+        Para::default(),
+        Para::default(),
+        Para::default(),
+        Para::default(),
+        Para::default(),
+        Para::default(),
+    ];
+    let mut m = SemanticMachine::new();
+    seed_paras(&mut m, &slots);
+    for frame in 0..3u32 {
+        run_routine(&mut m, 0x4abe);
+        update_paras(&mut slots);
+        assert_eq!(read_paras(&m), slots, "frame {frame}: para records");
+    }
+    assert_eq!(slots[0].status, 0x7f);
+    assert_eq!(slots[0].y, 65);
+}
+
+#[test]
+fn mixed_formation_over_twenty_frames() {
+    // Chute, free fall and a long countdown sharing distinct columns: the
+    // countdown crosses the `$80` floor at frame 17 and finishes as a chute.
+    let mut slots = [
+        para(3, 10, 100),
+        para(0xff, 20, 60),
+        para(0x90, 30, 70),
+        Para::default(),
+        Para::default(),
+        Para::default(),
+        Para::default(),
+        Para::default(),
+    ];
+    let mut m = SemanticMachine::new();
+    seed_paras(&mut m, &slots);
+    for frame in 0..20u32 {
+        run_routine(&mut m, 0x4abe);
+        update_paras(&mut slots);
+        assert_eq!(read_paras(&m), slots, "frame {frame}: para records");
+    }
+    assert_eq!((slots[0].status, slots[0].y), (3, 120));
+    assert_eq!((slots[1].status, slots[1].y), (0xff, 120));
+    assert_eq!((slots[2].status, slots[2].y), (0x7f, 124));
+}

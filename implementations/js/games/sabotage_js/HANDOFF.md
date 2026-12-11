@@ -1,5 +1,46 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P20 sabotage-domain D4 第三片：伞兵运动 `$4ABE`（Rust 领域线）
+
+- `sabotage-domain` 新增 `updates.rs::update_paras`（`$4ABE-$4BC2` 运动片纯函数）：
+  每槽**无条件**镜像 `old_y<-y`、`old_status<-status`（inactive 也镜像——擦除 draw
+  需要旧值）；status==0 即停（例程直跳擦除/绘制块，纯渲染）；伞兵开伞
+  （status>0）降 1 行；自由落体/开伞倒计时（status<0）降 3 行，且倒计时字节
+  非 `$FF` 则 DEC 1——**普通 u8 减法**：`$80` DEC 成 `$7F`，下一帧起符号位读作
+  开伞，机器裁决的翻转 quirk 如实复现（`$4AC3` 一带的 `bne` 跳过 DEC 只豁免
+  `$FF`）。x（列）静态不横移。
+- **八条裁决**：循环界 `$28`=40 ÷ stride 5 = **8 条记录**，与 `PARA_SLOTS` 一致；
+  JS 地道层 `para.js` 注释 "five para records" 系 stale（登记勘误，不改 para.js）。
+- **landing check 挂起**（pending 证据已登记函数 doc）：`y` vs `stop_row[ground[col]]`
+  （表 `$4D4A` 16 项：ground 0→`$B4`(180) 每级 −5 递减至 ground 11→`$7D`(125)，
+  ground 12..15→`$01/$02/$04/$08`）；CMP A=stop_row, M=ypos，`bcs`=不 landing。
+  landing 时钳 y、清 status/old_status，按旧 status 分流：chute(bpl)→SafeLanding
+  （ground[col]+1、`$79=$FF`、`$6CD5/$6CD6`=0）；负→bomber collateral
+  （ground[col]≠0 且 col≠16/21 → ground−1 + draw + increase_score(2,0) +
+  explode_para；否则 NoCollateral：`$6CD5/$6CD6`=0 + explode_para + increase_score）。
+  阻塞者为 `add_shrapnel`（`$510E`）：RNG LCG 逐弹片步进 + live carry chain +
+  表 `$526C..$52DC` + 槽扫描 X 在 `$0E` 回绕、`$0F` 次未中放弃——重到自成一片，
+  且**同时阻塞伞兵 landing 与炸弹起爆尾**，故本片只做运动。
+- **check_fall_hit（`$4CE6`）登记为 pending**：由擦除 draw 的 `$7E=1` 路径触发
+  （仅无伞兵走此路；chute 用 `$4BE0` 纯 XOR 无探测，新 draw 用 `$7E=0` plain）；
+  扫 8 记录、跳过 inactive（status|old_status==0）、要求同列、`cpx $78` 排除自身、
+  垂直命中窗 `rec_y ∈ [y-4, y+9]`（+9/+4 加法有 u8 回绕 quirk）；命中且记录
+  status≠`$FF` → status=`$FF` + explode_para + abort。**夹具纪律：种子伞兵不同列
+  → 探测惰性**。
+- **draw 几何验证（滞后一帧、零渲染耦合）**：帧 n 擦除 old_y（=帧 n−1 的 draw 位，
+  精确抵消），新 draw 在帧首 y（记录已含 y_{n+1}）；行表 `$4D5E/$4E1E` 按 y+4
+  索引 ≤191 ⇒ y≤187；零视频页下视频始终干净——运动片无任何渲染契约。
+- 对拍夹具 `sabotage-semantic/src/domain_para_tests.rs`：7 组单帧槽位组合
+  （全 inactive；inactive 脏 old 仍镜像；chute+1；擦除路径域结果不变；`$FF`+3
+  不衰减；`$FE`→`$FD`；`$80`→`$7F`）+ 3 帧翻转连跑（`$80` y=60 → 终 `$7F`、y=65）
+  + 20 帧混合编队（chute/freefall/countdown 三态同跑；countdown 槽帧 17 过 `$80`
+  底 → 终 `$7F`、y=124），全过。
+- 门禁：fmt/clippy 两 crate 0 警告；sabotage-domain 36 过（35→36，+1 clock 测试）、
+  sabotage-semantic --lib 23 过（20→23，+3）+ 集成 3 过；check_generated OK。
+- 下一片建议序见 `docs/sabotage-domain-evaluation.md` §7：`add_shrapnel`（`$510E`）
+  优先——同时解锁伞兵 landing 与炸弹起爆尾；其后伞兵 landing、炮弹 `$5EAC`、
+  破坏者 `$58F8`、弹片更新 `$52EE`（重）、投放/造机闸门、炮塔+输入、分数/波次。
+
 ## 2026-12-11 P19 sabotage-domain D4 第二片：炸弹运动 `$69D6`（Rust 领域线）
 
 - `sabotage-domain` 新增 `updates.rs::update_bombs`（`$69D6` 运动片纯函数：

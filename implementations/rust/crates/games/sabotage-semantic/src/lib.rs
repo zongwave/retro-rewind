@@ -23,6 +23,8 @@ mod domain_bomb_tests;
 #[cfg(test)]
 mod domain_flier_tests;
 #[cfg(test)]
+mod domain_para_tests;
+#[cfg(test)]
 mod domain_rules_tests;
 #[cfg(test)]
 mod domain_snapshot_tests;

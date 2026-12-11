@@ -6,8 +6,8 @@
 //! consume without carrying an Apple II emulator.
 //!
 //! Current scope (D1/D2/D3 + D4 slices): the snapshot protocol, a read-only
-//! mirror, pure rules, and the fixed-step clock with the flier subsystem and
-//! the bomb motion slice migrated. Further subsystems join the tick incrementally, with
+//! mirror, pure rules, and the fixed-step clock with the flier, bomb-motion
+//! and para-motion subsystems migrated. Further subsystems join the tick incrementally, with
 //! `sabotage-semantic` kept as the behavioural oracle.
 
 pub mod clock;
@@ -30,5 +30,6 @@ pub use state::{
     GROUND_STEP, PARA_SLOTS, SHELL_SLOTS, SHRAPNEL_SLOTS,
 };
 pub use updates::{
-    update_bombs, update_fliers, BombFrame, FlierFrame, BOMB_DX, BOMB_DY, BOMB_VELOCITY_STEPS,
+    update_bombs, update_fliers, update_paras, BombFrame, FlierFrame, BOMB_DX, BOMB_DY,
+    BOMB_VELOCITY_STEPS,
 };

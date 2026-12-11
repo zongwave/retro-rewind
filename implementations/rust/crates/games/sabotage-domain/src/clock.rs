@@ -17,7 +17,7 @@
 //! score/wave counters.
 
 use crate::state::DomainSnapshot;
-use crate::updates::{update_bombs, update_fliers};
+use crate::updates::{update_bombs, update_fliers, update_paras};
 
 /// Advance the domain model by one fixed-step frame.
 ///
@@ -33,13 +33,14 @@ pub fn tick(snapshot: &mut DomainSnapshot) {
     snapshot.active_bomber_count = frame.bomber_count;
     // The `$69D6` frame event (`$6CD7`) is not exported; drop it like `$6429`.
     update_bombs(&mut snapshot.bombs);
+    update_paras(&mut snapshot.paras);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::entities::{Bomb, Flier};
-    use crate::state::{BOMB_SLOTS, FLIER_SLOTS};
+    use crate::entities::{Bomb, Flier, Para};
+    use crate::state::{BOMB_SLOTS, FLIER_SLOTS, PARA_SLOTS};
 
     #[test]
     fn tick_on_an_empty_snapshot_is_a_no_op_beyond_the_counters() {
@@ -89,5 +90,23 @@ mod tests {
         assert_eq!(snapshot.bombs[0].velocity_index, 1);
         assert_eq!(snapshot.bombs[0].y, 101);
         assert_eq!(snapshot.bombs[BOMB_SLOTS - 1], Bomb::default());
+    }
+
+    #[test]
+    fn tick_advances_paras_with_the_countdown_flip() {
+        let mut snapshot = DomainSnapshot::default();
+        snapshot.paras[0] = Para {
+            status: 0x80,
+            x: 10,
+            y: 100,
+            ..Para::default()
+        };
+        tick(&mut snapshot);
+        // The `$80` countdown decays to `$7F`, an open chute from now on.
+        assert_eq!(snapshot.paras[0].status, 0x7f);
+        assert_eq!(snapshot.paras[0].y, 103);
+        assert_eq!(snapshot.paras[0].old_y, 100);
+        assert_eq!(snapshot.paras[0].old_status, 0x80);
+        assert_eq!(snapshot.paras[PARA_SLOTS - 1], Para::default());
     }
 }
