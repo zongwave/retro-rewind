@@ -38,11 +38,13 @@
 //! `KBDSTRB` — so the board diff still lands; the key loop itself and the
 //! `init_game` board reset stay out (a pending slice).
 //!
-//! The `redraw_gun` screen draw and the `$42E9` old-angle latch (the
-//! explode edge runs redraw_gun at the new zero angle), the `draw_gun_base`
-//! XOR and the `$6C5B` once flag stay out of the domain; the six spawn
-//! bytes, the timer DEC/reload and the warm-init copy are the observable
-//! remainder.
+//! The `redraw_gun` screen draw, the `draw_gun_base` XOR and the `$6C5B`
+//! once flag stay out of the domain; the `$42E9` old-angle latch is pure
+//! RAM and now rides the board: the `$4159` call is the `BEQ` no-op that
+//! keeps the seeded value, and the explode edge's redraw_gun tail
+//! (`LDA $42EA; STA $42E9`) latches the zeroed angle. The six spawn bytes,
+//! the timer DEC/reload, the latch and the warm-init copy are the
+//! observable remainder.
 
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
@@ -134,6 +136,7 @@ impl GunTimerSeed {
 struct GunTimerBoard {
     gun_timer: u8,
     gun_angle: u8,
+    old_gun_angle: u8,
     shrapnel: [Shrapnel; SHRAPNEL_SLOTS],
     cursor: u8,
     rng: u16,
@@ -145,6 +148,10 @@ struct GunTimerBoard {
 fn diff_case(name: &str, seed: &GunTimerSeed) -> GunTimerBoard {
     let mut gun_timer = seed.gun_timer;
     let mut gun_angle = seed.gun_angle;
+    // The domain-side latch starts at the seeded value — the same byte the
+    // machine is poked with — so the diff sees the whole latch history:
+    // the `$4159` `BEQ` no-op keeps it, the explode edge lands it on zero.
+    let mut old_gun_angle = seed.gun_angle;
     let mut shrapnel = seed.shrapnel;
     let mut cursor = seed.cursor;
     let mut rng = seed.rng;
@@ -177,6 +184,7 @@ fn diff_case(name: &str, seed: &GunTimerSeed) -> GunTimerBoard {
     let outcome = gun_timer_step(&mut GunTimerWorld {
         exploding_gun_counter: &mut gun_timer,
         current_gun_angle: &mut gun_angle,
+        old_gun_angle: &mut old_gun_angle,
         shrapnel: &mut shrapnel,
         shrapnel_cursor: &mut cursor,
         rng: &mut rng,
@@ -213,6 +221,7 @@ fn diff_case(name: &str, seed: &GunTimerSeed) -> GunTimerBoard {
     let board = GunTimerBoard {
         gun_timer: m.peek(GUN_TIMER),
         gun_angle: m.peek(GUN_ANGLE),
+        old_gun_angle: m.peek(OLD_GUN_ANGLE),
         shrapnel: read_shrapnel(&m),
         cursor: m.peek(SHR_CURSOR),
         rng: m.peek(RNG_LO) as u16 | (m.peek(RNG_HI) as u16) << 8,
@@ -223,6 +232,7 @@ fn diff_case(name: &str, seed: &GunTimerSeed) -> GunTimerBoard {
         GunTimerBoard {
             gun_timer,
             gun_angle,
+            old_gun_angle,
             shrapnel,
             cursor,
             rng,
@@ -327,6 +337,8 @@ fn a_zero_timer_jumps_back_without_writing() {
     let board = diff_case("timer zero", &seed);
     assert_eq!(board.gun_timer, 0);
     assert_eq!(board.gun_angle, seed.gun_angle);
+    // The `$4159` redraw is the `BEQ` no-op — the latch keeps the seed.
+    assert_eq!(board.old_gun_angle, seed.gun_angle);
     assert_eq!(board.shrapnel, [Shrapnel::default(); SHRAPNEL_SLOTS]);
     assert_eq!(board.cursor, 0);
     assert_eq!(board.rng, 0xd4e8);
@@ -367,6 +379,8 @@ fn the_ff_edge_explodes_the_gun() {
     let board = diff_case("timer ff", &seed);
     assert_eq!(board.gun_timer, 0x63);
     assert_eq!(board.gun_angle, 0);
+    // The explode edge's redraw_gun latch (`$6C0B` tail) lands on zero.
+    assert_eq!(board.old_gun_angle, 0);
     assert!(board.shrapnel.iter().any(|fragment| fragment.is_active()));
     assert_ne!(board.rng, 0xd4e8);
     assert_eq!(board.high_score, seed.high_score);
@@ -398,6 +412,8 @@ fn the_explosion_scan_wraps_around_an_occupied_slot() {
     let board = diff_case("timer ff occupied", &seed);
     assert_eq!(board.gun_timer, 0x63);
     assert_eq!(board.gun_angle, 0);
+    // The explode edge's redraw_gun latch (`$6C0B` tail) lands on zero.
+    assert_eq!(board.old_gun_angle, 0);
     // The occupied slot survived the frame's motion step...
     assert_eq!(board.shrapnel[0].status, 5);
     // ...and the burst claimed the first free probe (slot 1).
@@ -415,6 +431,9 @@ fn the_expiry_leaves_for_warm_init_and_copies_the_high_score() {
     let board = diff_case("timer 01 restart", &seed);
     assert_eq!(board.gun_timer, 0);
     assert_eq!(board.gun_angle, seed.gun_angle);
+    // No explode edge — the latch does not run, the `$4159` `BEQ` no-op
+    // keeps the seeded value.
+    assert_eq!(board.old_gun_angle, seed.gun_angle);
     assert_eq!(board.high_score, seed.score);
     assert_eq!(board.shrapnel, [Shrapnel::default(); SHRAPNEL_SLOTS]);
     assert_eq!(board.cursor, 0);

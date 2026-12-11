@@ -1,4 +1,4 @@
-//! P40: the full-frame integration diff — the domain `tick` against the
+//! P40/P41: the full-frame integration diff — the domain `tick` against the
 //! machine's `run_frame` over the same seeded state.
 //!
 //! The evaluation §4 oracle principle asks for every tick's normalized state
@@ -18,22 +18,23 @@
 //! at count 0 (reading `$34`), wound paddles at `$FF` (reading `$04`), and
 //! the domain receives the same counts through `GunInput`.
 
-//! The scenario is the controlled one the P40 survey called for: no fire
-//! button means no shells (the `$5EAC` screen probe cannot retire one), and
-//! `bomber_mode` never opens within the span, so no bomb drops (the `$81`
-//! contact leg cannot fire) and with neither there is no shrapnel and no
-//! out-of-domain score event. All three registered divergence sources stay
-//! dark, so the tick must match the machine on every field, every frame.
-//!
-//! The first exploratory run of this harness earned its keep immediately:
-//! the only byte that ever differed was the helicopter word — `$628A`'s
-//! tail scales `$6429` by 4 (`LDA $6429; ASL; ASL; STA $6429`, the
-//! rotor-sound delay the flier fixture pins as `helicopter_count * 4`) and
-//! the tick wrote the raw count back. The write-back now carries the scale;
-//! everything else matched from frame 0 to 599 on the first run.
-
+//! Two scenarios live here. The P40 quiet scenario (no fire, no bombs)
+//! keeps all three registered divergence sources dark and demands exact
+//! equality on every field for 600 frames — the first exploratory run earned
+//! its keep by exposing the `$6429` rotor-word ×4 write-back (`$628A`'s tail
+//! scales the count by 4). The P41 eventful scenario fires with the keyboard
+//! aim and steers shells into the para/flier band: the registered divergence
+//! families light up, and every diverging field must carry a same-frame
+//! causal witness or the test goes red. The exploratory run of that scenario
+//! exposed the `$42E9` old-angle latch (the `$4159` redraw_gun write-back
+//! and the `$6C0B` explode-edge latch — both now in the tick) and the
+//! post-explode zero-angle window (`update_shells`' contract relaxed to
+//! `0..=52`; table entry 0 freezes a steered shell mid-flight).
 use crate::{SemanticMachine, KEYLOOP, MAIN};
-use sabotage_domain::{tick, DomainSnapshot, GunInput};
+use sabotage_domain::{
+    tick, DomainSnapshot, GunInput, BOMB_SLOTS, FLIER_SLOTS, PARA_SLOTS, SHELL_SLOTS,
+    SHRAPNEL_SLOTS,
+};
 
 /// Boot to the title, start a game with `Y`, and settle the input hardware
 /// into the quiet stimulus: both paddles released (count 0 on both sides),
@@ -194,4 +195,232 @@ fn tick_matches_the_machine_frame_for_frame_under_the_quiet_scenario() {
         snap.ground, start.ground,
         "no SafeLanding ever raised the ground"
     );
+}
+
+/// P41: one frame's registered-event evidence, gathered between the
+/// pre-tick snapshot and the post-tick machine snapshot. Every witness is a
+/// same-frame causal fact — the event that licenses a diverging field.
+#[derive(Debug)]
+struct ProbeEvidence {
+    /// Slots the machine retired while the shell was in flight on both
+    /// sides before the tick — the `$5EAC` screen-probe family.
+    shell_retired: Vec<usize>,
+    /// Slots whose para record the machine retired (status to zero) while
+    /// the domain record stayed active — the probe-hit target family.
+    para_retired: Vec<usize>,
+    /// The same for flier records.
+    flier_retired: Vec<usize>,
+    /// The same for bomb records — the `$81` contact family. The `$81`
+    /// flag itself is a rendering-owned byte and never enters the snapshot,
+    /// so the witness is the weak one: the bomb was active before the tick
+    /// and the machine dropped it this frame. The family stays registered
+    /// but unlit in the scenario below (no bomb ever drops in the span).
+    bomb_retired: Vec<usize>,
+    /// Shrapnel slots the machine activated this frame — the burst family.
+    burst_slots: Vec<usize>,
+    /// The machine's score moved up this frame.
+    score_up: bool,
+    /// The machine's helicopter word moved down this frame.
+    heli_down: bool,
+    /// The machine's RNG word moved.
+    rng_moved: bool,
+    /// The machine's shrapnel cursor moved.
+    cursor_moved: bool,
+}
+
+fn collect_evidence(
+    prev_shells_active: &[bool],
+    prev_bombs_active: &[bool],
+    domain: &DomainSnapshot,
+    machine: &DomainSnapshot,
+) -> ProbeEvidence {
+    let shell_retired = (0..SHELL_SLOTS)
+        .filter(|&i| {
+            prev_shells_active[i] && domain.shells[i].is_active() && !machine.shells[i].is_active()
+        })
+        .collect();
+    let para_retired = (0..PARA_SLOTS)
+        .filter(|&i| domain.paras[i].is_active() && !machine.paras[i].is_active())
+        .collect();
+    let flier_retired = (0..FLIER_SLOTS)
+        .filter(|&i| domain.fliers[i].is_active() && !machine.fliers[i].is_active())
+        .collect();
+    let bomb_retired = (0..BOMB_SLOTS)
+        .filter(|&i| {
+            prev_bombs_active[i] && domain.bombs[i].is_active() && !machine.bombs[i].is_active()
+        })
+        .collect();
+    // The burst family's footprint: a slot the cascade touched — either
+    // side holding an active fragment, or the old-status mirror of one.
+    // The same-frame spawn can retire before the boundary (the fizzle
+    // leaves the spawn's status in `old_status`), and the spawn's RNG draw
+    // shifts the fizzle decisions of every later slot the frame's walk
+    // reaches — so the touch test, not the final status, is the witness.
+    let burst_slots = (0..SHRAPNEL_SLOTS)
+        .filter(|&i| {
+            (machine.shrapnel[i].is_active() || machine.shrapnel[i].old_status != 0)
+                || (domain.shrapnel[i].is_active() || domain.shrapnel[i].old_status != 0)
+        })
+        .collect();
+    ProbeEvidence {
+        shell_retired,
+        para_retired,
+        flier_retired,
+        bomb_retired,
+        burst_slots,
+        score_up: (machine.score.hi, machine.score.lo) > (domain.score.hi, domain.score.lo),
+        heli_down: machine.helicopter_count < domain.helicopter_count,
+        rng_moved: machine.rng_state != domain.rng_state,
+        cursor_moved: machine.shrapnel_cursor != domain.shrapnel_cursor,
+    }
+}
+
+/// The registered-divergence classification: every diverging field must
+/// belong to a registered family whose same-frame causal witness holds.
+/// An unknown field — or a known field whose witness is missing — is red.
+///
+/// The causal closure: a target retirement hangs off the shell retirement
+/// (the `$5EAC` probe hit is the only divergence route that retires a
+/// para/flier), a burst hangs off a retirement (the explosion spawns it),
+/// the score and the helicopter word hang off the retirement they price,
+/// and the RNG/cursor trail hangs off the burst spawn (the draw spends it).
+fn classify_frame(frame: u32, diffs: &[String], ev: &ProbeEvidence) {
+    let probe_hit = !ev.shell_retired.is_empty();
+    let target_retired = !ev.para_retired.is_empty() || !ev.flier_retired.is_empty();
+    let bomb_retired = !ev.bomb_retired.is_empty();
+    let burst = !ev.burst_slots.is_empty();
+
+    assert!(
+        !target_retired || probe_hit,
+        "frame {frame}: a target retired with no shell retirement — unknown cause"
+    );
+    assert!(
+        !burst || target_retired || bomb_retired,
+        "frame {frame}: a shrapnel burst with no retirement — unknown cause"
+    );
+    assert!(
+        !ev.score_up || target_retired || bomb_retired,
+        "frame {frame}: the score moved up with no retirement — unknown cause"
+    );
+    assert!(
+        !ev.heli_down || !ev.flier_retired.is_empty(),
+        "frame {frame}: the helicopter word moved down with no flier retirement"
+    );
+    assert!(
+        !(ev.rng_moved || ev.cursor_moved) || burst,
+        "frame {frame}: the RNG or the cursor moved with no burst spawn"
+    );
+
+    for d in diffs {
+        let (field, slot) = match d.split_once('[') {
+            Some((base, rest)) => (
+                base,
+                rest.split(']').next().and_then(|s| s.parse::<usize>().ok()),
+            ),
+            None => (d.split(':').next().unwrap_or(d), None),
+        };
+        let registered = match (field, slot) {
+            ("shells", Some(i)) => ev.shell_retired.contains(&i),
+            ("paras", Some(i)) => ev.para_retired.contains(&i),
+            ("fliers", Some(i)) => ev.flier_retired.contains(&i),
+            ("bombs", Some(i)) => ev.bomb_retired.contains(&i),
+            ("shrapnel", Some(i)) => ev.burst_slots.contains(&i),
+            ("score", None) => ev.score_up,
+            ("helicopter_count", None) => ev.heli_down,
+            ("rng_state", None) => ev.rng_moved,
+            ("shrapnel_cursor", None) => ev.cursor_moved,
+            _ => false,
+        };
+        assert!(
+            registered,
+            "frame {frame}: divergence {d:?} is not a registered family event with its same-frame witness"
+        );
+    }
+}
+
+/// The eventful scenario under the registered-divergence framework. The
+/// keyboard aims the gun into the up-band (four `$C4` strobes raise the
+/// desired angle `$04` → `$1C`) and the fire key (`'Z' | $80` — any strobed
+/// key but `$C4`/`$C6` runs the `$419E` fire_shell JSR, no `$42DF` gate)
+/// strobes every 31 frames from frame 24. Two of those shells steer into a
+/// flier (frames 197 and 539): the machine's `$5EAC` screen probe retires
+/// the shell, the `$688A` flier check explodes the flier, the burst spawns,
+/// the score and the helicopter word move, and the RNG/cursor trail follows.
+///
+/// Every diverging frame is classified above — a field without its
+/// same-frame witness is red. Every other frame must be exactly equal (the
+/// quiet frames carry the strict-equality weight the P40 scenario has). The
+/// `$81` bomb family and the bomb_shot_fx score variant stay registered but
+/// unlit: no bomb drops in this span.
+#[test]
+fn tick_matches_the_machine_under_aimed_fire_with_registered_divergences() {
+    let mut m = boot_quiet_game(2);
+    let mut snap = m.domain_snapshot();
+    let presses = 4u32;
+    let mut diverged_frames = 0u32;
+    let mut shell_retirements = 0u32;
+    let mut flier_retirements = 0u32;
+    let mut score_events = 0u32;
+    for frame in 0..900u32 {
+        // Aim: one $C4 strobe every other frame until the press budget runs
+        // out — the machine gets the fresh key_down before the frame, the
+        // domain the same $C000 byte; the machine's KBDSTRB strobe clears
+        // bit 7 afterwards, so the following frames read "no key" on both
+        // sides.
+        let aim_frame = frame < presses * 2 && frame % 2 == 0;
+        let fire_frame = frame >= 24 && (frame - 24) % 31 == 0;
+        let keyboard = if aim_frame {
+            0xC4
+        } else if fire_frame {
+            0xDA
+        } else {
+            0
+        };
+        if keyboard != 0 {
+            m.key_down(keyboard);
+        }
+        let prev_shells_active: Vec<bool> = snap.shells.iter().map(|s| s.is_active()).collect();
+        let prev_bombs_active: Vec<bool> = snap.bombs.iter().map(|b| b.is_active()).collect();
+        tick(
+            &mut snap,
+            GunInput {
+                keyboard,
+                paddle_count: 0,
+                paddle_buttons: [false, false],
+            },
+        );
+        let pc = m.run_frame(400_000);
+        assert_eq!(
+            pc, MAIN,
+            "frame {frame}: the machine left the loop at pc=${pc:04X}"
+        );
+        let machine = m.domain_snapshot();
+        let diffs = diff_fields(&snap, &machine);
+        if !diffs.is_empty() {
+            diverged_frames += 1;
+            let ev = collect_evidence(&prev_shells_active, &prev_bombs_active, &snap, &machine);
+            shell_retirements += ev.shell_retired.len() as u32;
+            flier_retirements += ev.flier_retired.len() as u32;
+            if ev.score_up {
+                score_events += 1;
+            }
+            classify_frame(frame, &diffs, &ev);
+            // Resync isolates the cascade: the next frame starts from the
+            // machine's state, so one hit never chains into the next.
+            snap = machine;
+        }
+    }
+    // The scenario witnesses: the aim reached the up-band and the shells did
+    // retire fliers — the test cannot pass on a scenario that fired nothing.
+    // (The final score is *not* a witness: the fire key's BCD cost rides
+    // every shot and clamps at zero, so the kill bonuses can be spent back
+    // to zero by the later shots — the two score-up frames are the proof.)
+    assert_eq!(diverged_frames, 2, "expected the two flier-hit frames");
+    assert_eq!(shell_retirements, 2);
+    assert_eq!(flier_retirements, 2);
+    assert_eq!(score_events, 2);
+    // The span ends in lockstep: after the last resync the two sides
+    // evolved identically to the end.
+    let final_machine = m.domain_snapshot();
+    assert_eq!(snap, final_machine);
 }

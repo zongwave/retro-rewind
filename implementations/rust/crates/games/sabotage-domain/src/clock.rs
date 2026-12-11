@@ -147,6 +147,15 @@ use crate::updates::{
 /// after the RNG the spawn left behind, and the gun timer the saboteur's
 /// ExplodeGun wrote earlier in the frame gates the ground-line retirement.
 ///
+/// The `$4157` redraw latch sits between `do_updates` and the `$415C`
+/// check_button: while the gun-destroy timer is zero the machine calls
+/// `redraw_gun` (`$4624`), whose tail is `LDA $42EA; STA $42E9` — the
+/// old-angle latch. The screen XOR the redraw performs is out of the
+/// domain; the latch is pure RAM and the tick mirrors it, so at the frame
+/// boundary the old angle trails the current one by exactly the rotation
+/// step (which runs after this point). While the timer is nonzero the
+/// machine's `BNE` skips the redraw and the latch keeps its value.
+///
 /// The `$42D7` flier-create gate closes the frame: the machine's `$415F`
 /// DEC runs after `do_updates`, so the gate reads the flier records
 /// `update_fliers` moved this frame, and its spawn draw spends the RNG
@@ -333,6 +342,19 @@ pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) {
         snapshot.exploding_gun_counter,
     );
 
+    // `$4157-$415C`: the redraw latch — while the gun-destroy timer is
+    // zero the machine calls `redraw_gun` (`$4624`), whose tail is
+    // `LDA $42EA; STA $42E9`: the old angle latches the current angle as
+    // it stands. The screen XOR the redraw performs is out of the domain;
+    // the latch is pure RAM and the tick mirrors it. At the frame
+    // boundary the old angle therefore trails the current one by exactly
+    // the `$41CA` rotation step below (which runs after this point);
+    // while the timer is nonzero the machine's `BNE` skips the redraw and
+    // the latch keeps its value.
+    if snapshot.exploding_gun_counter == 0 {
+        snapshot.old_gun_angle = snapshot.current_gun_angle;
+    }
+
     // `$415C`: check_button #3 — after `do_updates` returns, right before
     // the `$415F` flier-create gate. A fire request runs the `$4258` JSR.
     let fire = check_button_step(
@@ -403,6 +425,7 @@ pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) {
     match gun_timer_step(&mut GunTimerWorld {
         exploding_gun_counter: &mut snapshot.exploding_gun_counter,
         current_gun_angle: &mut snapshot.current_gun_angle,
+        old_gun_angle: &mut snapshot.old_gun_angle,
         shrapnel: &mut snapshot.shrapnel,
         shrapnel_cursor: &mut snapshot.shrapnel_cursor,
         rng: &mut snapshot.rng_state,

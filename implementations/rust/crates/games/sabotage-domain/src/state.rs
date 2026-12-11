@@ -73,6 +73,11 @@ pub struct DomainSnapshot {
     pub difficulty: u8,
     pub desired_gun_angle: u8,
     pub current_gun_angle: u8,
+    /// `$42E9` — the old gun angle: `redraw_gun`'s tail
+    /// (`LDA $42EA; STA $42E9`) latches it every frame the gun-destroy
+    /// timer is zero, and the explode edge latches the zeroed angle. At
+    /// the frame boundary it therefore trails `current_gun_angle` by
+    /// exactly one rotation step while the turret turns.
     pub old_gun_angle: u8,
     pub exploding_gun_counter: u8,
     /// `$60AD`: shell guidance mode — 0 flies a shell at the vector `fire_shell`

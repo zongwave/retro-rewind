@@ -182,7 +182,21 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
    bomber_mode 不开→三处登记分歧源全暗）做 tick vs run_frame 同 seed 逐帧
    全字段严格对拍（600 帧），并在此过程中修复 `$6429` 转子字 ×4 回写
    （`$628A` 尾 `ASL; ASL` 缩放，flier 夹具早已钉住、tick 回写曾写原始计数）。
-   事件ful 场景的分歧对拍（resync + 按字段豁免 + 因果证人）是下一步。
+   **事件ful 分歧对拍 P41 落地**：`domain_tick_frame_tests.rs` 正式分类测试
+   `tick_matches_the_machine_under_aimed_fire_with_registered_divergences`——
+   键盘瞄准开火场景（seed 2：aim 步进 desired `$1C` 正上、fire 键按周期）
+   900 帧，分歧即 resync 隔离级联；`classify_frame` 按登记族校验同帧因果证人
+   （target 退役⇒同帧 shell 退役、burst⇒退役、score⇒退役、heli 降⇒flier 退役、
+   rng/cursor 动⇒burst；族外字段或证人缺失即 panic 带明细），seed 2 帧 197/539
+   双 flier 命中（para +2 / flier +5 击杀分数 + heli 计数降 + 弹片 burst 级联）
+   全部登记族闭合。过程中修 `$42E9` 老角度锁存（`$4157` 门控 `redraw_gun` 尾
+   `LDA $42EA; STA $42E9` 每帧回写、turret 旋转步进在 redraw 之后 ⇒ 帧边界
+   old=步进前 current 落后一步；tick 在 update_shrapnel 与 check_button#3 之间
+   补 `$4157` 锁存点、`GunTimerWorld` 加 `old_gun_angle` 字段、爆炸边锁存落 0）
+   与爆炸后零角窗契约（`update_shells` 断言 4..=52 → 0..=52：explode_gun 清零
+   后至 warm init 重写前角度 0 且 `is_steerable=1`，机器读 `SHELL_DELTA_TABLE`
+   索引 0 全零项 ⇒ steered shell 冻结飞行中；`fire_shell_step` 4..=52 不变——
+   入口门 `$42E8==0` 与零角窗互斥）。
 5. **前端接入**：原生/WASM 渲染端口；兼容后端继续作为回归 oracle。
 
 每阶段独立提交、独立门禁；任何阶段都不得修改 `sabotage-semantic` 的行为。
@@ -203,10 +217,14 @@ landing、弹片生成/更新、炮弹运动、破坏者行走、伞兵/炸弹�
 十一片，加炸弹起爆尾（`$81` per-slot 输入契约）、炮塔转动与输入端口、炮
 timer 尾、帧头、重启/late-entry；分数路径无需新片（P38）。P40 落地整帧
 集成差分（tick vs run_frame 同 seed 受控场景 600 帧全字段严格相等 +
-`$6429` 转子字 ×4 回写修复）。
-下一步仍以 `sabotage-semantic` 为 oracle：推进事件ful 场景的分歧对拍
-（resync-on-divergence + 按字段豁免框架——三处登记分歧：shell 屏探针退役、
-`$81` 接触带起爆、出域分数；每个分歧事件须带同帧因果证人，未知分歧即红）。
+ `$6429` 转子字 ×4 回写修复）。P41 落地事件ful 分歧对拍（分类框架 + seed 2
+ 键盘瞄准开火场景 + `$42E9` 老角度锁存修复 + 爆炸后零角窗契约放宽）。
+ 下一步仍以 `sabotage-semantic` 为 oracle：推进事件ful 场景的更多分歧族，
+ P42 候选：①炸弹族触发场景（bomber_mode 打开路径 + `$81` 级联证人接线）；
+ ②游戏结束/重启边界语义（pc≠MAIN 帧级处理，aim=2/6 seed 帧 794/465
+ pc=$4044 key loop）；③「机器 warm init 是否清 `$6429`」独立取证；
+ ④`rules.rs` `shell_hits_para`/`shell_hits_bomb` 未接线 tick 的处置
+ （屏探针命中腿的域内近似 or 维持登记分歧）。
 
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。

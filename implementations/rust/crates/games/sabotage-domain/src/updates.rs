@@ -473,9 +473,11 @@ fn spawn_para_shrapnel(world: &mut ParaWorld, para: &Para) {
 /// circle fan — `dy ≈ 256·sin`, `dx ≈ 256·cos` over the angle
 /// sweep: entry 0 is all zeros, angle 1 flies straight along +x (`dx=256`),
 /// angle 28 straight up (`dy=256`), angle 52 back down to the other side
-/// (`dx=-252`). The game only ever indexes `4..=52` (see [`update_shells`]);
-/// the bytes come from the sparse post-boot RAM image in `sabotage-semantic`'s
-/// `data.rs`, and `domain_shell_tests.rs` pins them against the boot RAM.
+/// (`dx=-252`). The tracking writers steer `4..=52`; the zero entry rides
+/// the post-explode window, where the machine reads it and a steered shell
+/// freezes mid-flight (see [`update_shells`]). The bytes come from the
+/// sparse post-boot RAM image in `sabotage-semantic`'s `data.rs`, and
+/// `domain_shell_tests.rs` pins them against the boot RAM.
 pub const SHELL_DELTA_TABLE: [u8; 212] = [
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x0f, 0x00, 0x00, 0x01, 0x1e, 0x00, 0xfe, 0x00,
     0x2c, 0x00, 0xfc, 0x00, 0x3b, 0x00, 0xf9, 0x00, 0x49, 0x00, 0xf5, 0x00, 0x58, 0x00, 0xf1, 0x00,
@@ -601,9 +603,14 @@ pub const SHELL_MUZZLE_SCREEN_LO_TABLE: [u8; 165] = [
 /// every writer clamps into `4..=52` — init_game stores 52 (`$5D4C`), warm
 /// init stores 4 (`$4077`), the keyboard nudges clamp (`$417D`/`$418E`),
 /// `read_paddle` normalizes into the range (`$4237-$423C`), and the tracking
-/// step clamps without overshoot (`$41CA-$41E5`) — so the steered lookup
-/// stays inside [`SHELL_DELTA_TABLE`]. Out-of-contract inputs panic rather
-/// than silently diverge from the machine.
+/// step clamps without overshoot (`$41CA-$41E5`) — with one window the
+/// tracking writers do not own: `explode_gun` stores zero (`$6C06-$6C08`),
+/// and the angle stays zero while the gun-destroy timer counts down until
+/// warm init rewrites it. The machine reads [`SHELL_DELTA_TABLE`] at index
+/// zero in that window — the entry is all zeros, so a steered shell simply
+/// freezes mid-flight — and the contract here is `0..=52` for the same
+/// reason. Out-of-contract inputs panic rather than silently diverge from
+/// the machine.
 pub fn update_shells(shells: &mut [Shell; SHELL_SLOTS], steerable: u8, gun_angle: u8) {
     assert!(
         steerable <= 1,
@@ -611,8 +618,8 @@ pub fn update_shells(shells: &mut [Shell; SHELL_SLOTS], steerable: u8, gun_angle
     );
     if steerable != 0 {
         assert!(
-            (4..=52).contains(&gun_angle),
-            "gun angle {gun_angle} outside the 4..=52 contract"
+            (0..=52).contains(&gun_angle),
+            "gun angle {gun_angle} outside the 0..=52 contract"
         );
     }
     for shell in shells.iter_mut() {
@@ -708,8 +715,10 @@ pub struct FireWorld<'a> {
 ///
 /// # Contracts
 ///
-/// `gun_angle` mirrors `$42EA`: every writer clamps into `4..=52` (see
-/// [`update_shells`]); an out-of-contract angle panics rather than
+/// `gun_angle` mirrors `$42EA`: the tracking writers clamp into `4..=52`
+/// (see [`update_shells`]), and the entry gate keeps the post-explode zero
+/// window (where the timer is nonzero) out of this routine — so the angle
+/// here is always `4..=52`; an out-of-contract angle panics rather than
 /// silently indexing outside [`SHELL_MUZZLE_ANGLE_TABLE`].
 pub fn fire_shell_step(world: &mut FireWorld<'_>) -> bool {
     // `$5DEA-$5DED`: the gun-destroy timer gates the routine.
@@ -779,6 +788,12 @@ pub struct GunTimerWorld<'a> {
     /// [`gun_turn_step`](crate::rules::gun_turn_step) is pure wrapping
     /// arithmetic, so turning from zero is safe (0 → at most +4 a frame).
     pub current_gun_angle: &'a mut u8,
+    /// `$42E9` — the old gun angle. The explode edge's `redraw_gun` call
+    /// (`$6C0B`) ends with `LDA $42EA; STA $42E9`: with the angle just
+    /// zeroed, the latch always lands on zero (when it was already zero
+    /// the redraw's `BEQ` skips the latch and the value stays zero). The
+    /// screen XOR the redraw performs stays out of the domain.
+    pub old_gun_angle: &'a mut u8,
     /// The `$5850` records (twelve parallel fields, fourteen slots).
     pub shrapnel: &'a mut [Shrapnel; SHRAPNEL_SLOTS],
     /// `$52E5` — the shrapnel slot-scan cursor.
@@ -803,6 +818,10 @@ pub struct GunTimerWorld<'a> {
 ///
 /// - `$6C06-$6C08`: `LDX #$00`/`STX $42EA` — the gun angle goes to zero
 ///   (the contract note lives on [`GunTimerWorld::current_gun_angle`]).
+/// - `$6C0B`: the `redraw_gun` JSR latches the old angle — its tail is
+///   `LDA $42EA; STA $42E9`, and with the angle just zeroed the latch
+///   ([`GunTimerWorld::old_gun_angle`]) lands on zero. The screen XOR it
+///   performs stays out of the domain.
 /// - `$6C1B-$6C30`: six `PHA`s spawn the burst through `add_shrapnel`
 ///   (`$510E`) — the push order (bottom → top) is `$04,$12,$02,$A4,$00,$FC`
 ///   and the callee's eight-`PLA` discipline pops the `JSR` return address
@@ -811,8 +830,7 @@ pub struct GunTimerWorld<'a> {
 ///   The spawn map: kind=`$04`, row=`$A4`, col_lo=`$02`, col_hi=`$12`,
 ///   x/y velocity bias raw = `$00`/`$FC`.
 ///
-/// Out of the domain: the `redraw_gun` JSR at `$6C0B` (the screen XOR and
-/// the `$42E9` old-angle latch — the fixture does not diff `$42E9`), the
+/// Out of the domain: the `redraw_gun` JSR at `$6C0B` screen XOR, the
 /// `$6C5B` once flag and the `draw_gun_base` (`$6C31`) screen XOR it gates.
 pub fn gun_timer_step(world: &mut GunTimerWorld<'_>) -> GunTimerOutcome {
     // `$41E8-$41ED`: a zero timer returns without writing anything — the
@@ -824,6 +842,10 @@ pub fn gun_timer_step(world: &mut GunTimerWorld<'_>) -> GunTimerOutcome {
     if *world.exploding_gun_counter == 0xff {
         // `$6C06-$6C08`: the gun angle goes to zero.
         *world.current_gun_angle = 0;
+        // `$6C0B`: the explode edge's redraw_gun tail — `LDA $42EA;
+        // STA $42E9` — latches the old angle onto the zeroed value (the
+        // `BEQ` skip when it was already zero leaves zero in place).
+        *world.old_gun_angle = 0;
         // `$6C1B-$6C30`: the burst — the six bytes explode_gun pushes.
         let spawn = ShrapnelSpawn {
             kind: 0x04,
@@ -3306,6 +3328,7 @@ mod gun_timer_tests {
     fn step(
         counter: &mut u8,
         angle: &mut u8,
+        old: &mut u8,
         shrapnel: &mut [Shrapnel; SHRAPNEL_SLOTS],
         cursor: &mut u8,
         rng: &mut u16,
@@ -3313,6 +3336,7 @@ mod gun_timer_tests {
         gun_timer_step(&mut GunTimerWorld {
             exploding_gun_counter: counter,
             current_gun_angle: angle,
+            old_gun_angle: old,
             shrapnel,
             shrapnel_cursor: cursor,
             rng,
@@ -3324,6 +3348,7 @@ mod gun_timer_tests {
         // `$41E8-$41ED`: the BNE not taken — JMP MAIN, no DEC, no spawn.
         let mut counter = 0;
         let mut angle = 0x20;
+        let mut old = 0x20;
         let mut shrapnel = [Shrapnel::default(); SHRAPNEL_SLOTS];
         let mut cursor = 5;
         let mut rng = 0xabcd;
@@ -3331,6 +3356,7 @@ mod gun_timer_tests {
             step(
                 &mut counter,
                 &mut angle,
+                &mut old,
                 &mut shrapnel,
                 &mut cursor,
                 &mut rng
@@ -3339,6 +3365,7 @@ mod gun_timer_tests {
         );
         assert_eq!(counter, 0);
         assert_eq!(angle, 0x20);
+        assert_eq!(old, 0x20);
         assert_eq!(shrapnel, [Shrapnel::default(); SHRAPNEL_SLOTS]);
         assert_eq!(cursor, 5);
         assert_eq!(rng, 0xabcd);
@@ -3349,6 +3376,7 @@ mod gun_timer_tests {
         // `$41FC`: the plain DEC — no explode edge, no other write.
         let mut counter = 0x05;
         let mut angle = 0x20;
+        let mut old = 0x20;
         let mut shrapnel = [Shrapnel::default(); SHRAPNEL_SLOTS];
         let mut cursor = 5;
         let mut rng = 0xabcd;
@@ -3356,6 +3384,7 @@ mod gun_timer_tests {
             step(
                 &mut counter,
                 &mut angle,
+                &mut old,
                 &mut shrapnel,
                 &mut cursor,
                 &mut rng
@@ -3364,6 +3393,7 @@ mod gun_timer_tests {
         );
         assert_eq!(counter, 0x04);
         assert_eq!(angle, 0x20);
+        assert_eq!(old, 0x20);
         assert_eq!(shrapnel, [Shrapnel::default(); SHRAPNEL_SLOTS]);
         assert_eq!(cursor, 5);
         assert_eq!(rng, 0xabcd);
@@ -3375,6 +3405,7 @@ mod gun_timer_tests {
         // other — the `$FF` edge is the only one that explodes.
         let mut counter = 0x64;
         let mut angle = 0x20;
+        let mut old = 0x20;
         let mut shrapnel = [Shrapnel::default(); SHRAPNEL_SLOTS];
         let mut cursor = 0;
         let mut rng = 0xabcd;
@@ -3382,6 +3413,7 @@ mod gun_timer_tests {
             step(
                 &mut counter,
                 &mut angle,
+                &mut old,
                 &mut shrapnel,
                 &mut cursor,
                 &mut rng
@@ -3389,6 +3421,7 @@ mod gun_timer_tests {
             GunTimerOutcome::Continued
         );
         assert_eq!(counter, 0x63);
+        assert_eq!(old, 0x20);
     }
 
     #[test]
@@ -3398,6 +3431,7 @@ mod gun_timer_tests {
         // continues.
         let mut counter = 0xff;
         let mut angle = 0x20;
+        let mut old = 0x20;
         let mut shrapnel = [Shrapnel::default(); SHRAPNEL_SLOTS];
         let mut cursor = 0;
         let mut rng = 0xabcd;
@@ -3405,6 +3439,7 @@ mod gun_timer_tests {
             step(
                 &mut counter,
                 &mut angle,
+                &mut old,
                 &mut shrapnel,
                 &mut cursor,
                 &mut rng
@@ -3412,6 +3447,8 @@ mod gun_timer_tests {
             GunTimerOutcome::Continued
         );
         assert_eq!(angle, 0);
+        // `$6C0B`: the explode edge's redraw_gun latch lands on zero.
+        assert_eq!(old, 0);
         assert_eq!(counter, 0x63);
         assert!(shrapnel.iter().any(|fragment| fragment.status != 0));
         assert_ne!(rng, 0xabcd);
@@ -3436,12 +3473,14 @@ mod gun_timer_tests {
 
         let mut counter = 0xff;
         let mut angle = 0x20;
+        let mut old = 0x20;
         let mut shrapnel = [Shrapnel::default(); SHRAPNEL_SLOTS];
         let mut cursor = 0;
         let mut rng = 0xabcd;
         step(
             &mut counter,
             &mut angle,
+            &mut old,
             &mut shrapnel,
             &mut cursor,
             &mut rng,
@@ -3450,6 +3489,7 @@ mod gun_timer_tests {
         assert_eq!(shrapnel, expected);
         assert_eq!(cursor, result.last_slot);
         assert_eq!(rng, result.rng);
+        assert_eq!(old, 0);
     }
 
     #[test]
@@ -3458,6 +3498,7 @@ mod gun_timer_tests {
         // would leave for warm init. The angle, the board and the RNG stay.
         let mut counter = 1;
         let mut angle = 0x20;
+        let mut old = 0x20;
         let mut shrapnel = [Shrapnel::default(); SHRAPNEL_SLOTS];
         let mut cursor = 3;
         let mut rng = 0xabcd;
@@ -3465,6 +3506,7 @@ mod gun_timer_tests {
             step(
                 &mut counter,
                 &mut angle,
+                &mut old,
                 &mut shrapnel,
                 &mut cursor,
                 &mut rng
@@ -3473,6 +3515,8 @@ mod gun_timer_tests {
         );
         assert_eq!(counter, 0);
         assert_eq!(angle, 0x20);
+        // No explode edge — the latch does not run, the old angle stays.
+        assert_eq!(old, 0x20);
         assert_eq!(shrapnel, [Shrapnel::default(); SHRAPNEL_SLOTS]);
         assert_eq!(cursor, 3);
         assert_eq!(rng, 0xabcd);
@@ -3615,11 +3659,25 @@ mod shell_tests {
     }
 
     #[test]
-    #[should_panic(expected = "outside the 4..=52 contract")]
+    #[should_panic(expected = "outside the 0..=52 contract")]
     fn a_gun_angle_outside_the_contract_panics() {
         let mut shells = [Shell::default(); SHELL_SLOTS];
         shells[0] = shell(1, (0x10, 0x00), (0x30, 0x00), (0x00, 0x00), (0x00, 0x00));
-        update_shells(&mut shells, 1, 3);
+        update_shells(&mut shells, 1, 53);
+    }
+
+    #[test]
+    fn a_zero_angle_freezes_a_steerable_shell() {
+        // The post-explode window: explode_gun zeroes the angle while the
+        // gun-destroy timer counts down, and the machine reads the all-zero
+        // table entry 0 — the steered shell keeps its position without
+        // moving and stays active until the restart.
+        let mut shells = [Shell::default(); SHELL_SLOTS];
+        shells[0] = shell(1, (0x10, 0x00), (0x30, 0x00), (0x00, 0x02), (0x00, 0x01));
+        update_shells(&mut shells, 1, 0);
+        assert_eq!(shells[0].x, Fixed8x8::new(0x10, 0x00));
+        assert_eq!(shells[0].y, Fixed8x8::new(0x30, 0x00));
+        assert_eq!(shells[0].active, 1);
     }
 
     #[test]
