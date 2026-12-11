@@ -1,5 +1,22 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P18 sabotage-domain D4 首片（Rust 领域线，非 JS）
+
+- `sabotage-domain` 新增 `updates.rs::update_fliers`（`$628A` 纯函数：7 像素
+  tile wrap 单向进位、退役窗 43..=252、轰炸机/直升机重计数）与 `clock.rs::tick`
+  骨架（当前只接 flier；`$42D5` 回写快照，`$6429` 属声音端口不回写）。
+- 对拍夹具 `sabotage-semantic/src/domain_flier_tests.rs`：入口级差分（sentinel
+  跑例程），9 组槽位组合 + 5 帧连跑 + 左飞一整圈退役，全过。**新事实**：`$6429`
+  帧尾被 `ASL;ASL` ×4 作 rotor 声音延时存回，RAM 终值 = count×4，差分必须按
+  此编码比较。
+- 选 flier 开片的理由：实体状态迁移与渲染完全解耦（`erase_draw_flier` 只 XOR
+  视频页 + 零页 scratch，无实体 RAM 副作用）；炸弹 `$69D6` 有 `$81` 渲染耦合位
+  （draw_bomb shell-scan 置位、把 detonation 阈值从 `$AC` 拉到 `$9B`），进领域
+  契约前须先决策，故后排。
+- 门禁：cargo fmt/clippy 两 crate 0 警告；sabotage-domain 29 过（16→29）、
+  sabotage-semantic --lib 16 过（13→3 新增）+ 集成 3 过。
+- 下一片建议序见 `docs/sabotage-domain-evaluation.md` §7（炸弹需先决 `$81` 契约）。
+
 ## 2026-12-08 目录重构（ST 线）
 
 - `core/cpu/mos6502.js` 已提升为单一真源 `platform/shared/core/cpu/mos6502.js`；

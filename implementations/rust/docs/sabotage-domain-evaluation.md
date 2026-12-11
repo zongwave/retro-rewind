@@ -1,6 +1,6 @@
 # Sabotage 独立领域模型（`sabotage-domain`）评估
 
-状态：D1/D2/D3 已实施，D4 起待推进。日期：2026-12-11。
+状态：D1/D2/D3 已实施；D4 已启动，首片（flier 更新 `$628A`）已落地并对拍通过。日期：2026-12-11。
 
 ## 1. 问题
 
@@ -51,12 +51,17 @@ crates/games/sabotage-domain/
         state.rs        # GameState: score/high_score/wave/ground/gun/entities
         entities.rs     # Para/Flier/Bomb/Shell/Shrapnel 槽位与生命周期
         rules.rs        # 投放、命中、得分、地面破坏、波次推进（D3）
-        clock.rs        # 固定步长 tick，不依赖 CPU 周期（D4）
-        input.rs        # 抽象输入（角度/开火/开始）
+        updates.rs      # 固定步长实体更新纯函数（D4，首片：flier `$628A`）
+        clock.rs        # 固定步长 tick，不依赖 CPU 周期（D4，逐片接入 updates）
+        input.rs        # 抽象输入（角度/开火/开始）——待首个消费输入的切片
         render.rs       # 可选：抽象绘制指令，不直接写 HGR
     tests/
         golden_vs_semantic.rs  # 同一输入带下与 sabotage-semantic 的状态对齐（D2 起）
 ```
+
+D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`（入口级差分，
+模式同 D3 的 `domain_rules_tests.rs`）；后续每迁移一个子系统，同址新增一个
+差分夹具文件。
 
 原则：
 
@@ -75,7 +80,12 @@ crates/games/sabotage-domain/
 3. **纯函数规则（完成）**：`rules.rs` 迁移无副作用规则（BCD 得分、投放/生成
    闸门、炮塔转动、伞兵/炮弹命中窗口），`domain_rules_tests.rs` 用语义例程
    入口级差分对齐。
-4. **固定步长 tick**：迁移实体更新与碰撞，逐步替换导入；每个子系统单独对拍。
+4. **固定步长 tick（进行中）**：迁移实体更新与碰撞，逐步替换导入；每个子系统
+   单独对拍。已落地：`updates.rs::update_fliers`（`$628A` 运动/退役/计数）+
+   `clock.rs::tick` 骨架（当前只接 flier；`$6429` 直升机计数属声音端口，tick
+   按原例程语义只回写 `$42D5` 轰炸机计数）。待迁移：`$58F8` 破坏者行走、
+   `$4ABE` 伞兵、`$5EAC` 炮弹、`$69D6` 炸弹、`$52EE` 弹片、投放/造机闸门帧事件、
+   炮塔转动与输入端口、分数/波次计数。
 5. **前端接入**：原生/WASM 渲染端口；兼容后端继续作为回归 oracle。
 
 每阶段独立提交、独立门禁；任何阶段都不得修改 `sabotage-semantic` 的行为。
@@ -91,9 +101,11 @@ crates/games/sabotage-domain/
 
 ## 7. 建议
 
-短期（当前批次之后）：D1 快照协议、D2 只读镜像与 D3 纯函数规则已经完成；
-下一步 D4 迁移固定步长 tick（实体更新与碰撞），仍以 `sabotage-semantic` 为
-oracle。
+短期（当前批次之后）：D1/D2/D3 已完成，D4 首片（flier 更新）已落地。下一步
+继续 D4：按「每子系统一片、片内入口级差分」推进剩余实体更新（建议序：炸弹
+`$69D6`——只有两槽、运动规则独立，但落地前须先决定 `$81` 渲染耦合位如何进入
+领域契约；其后伞兵 `$4ABE`、弹片 `$52EE`、炮弹 `$5EAC`），仍以
+`sabotage-semantic` 为 oracle。
 
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。

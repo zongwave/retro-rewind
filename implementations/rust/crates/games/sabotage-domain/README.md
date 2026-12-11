@@ -13,7 +13,7 @@ without an Apple II emulator.
 | D1 | Snapshot protocol (`DomainSnapshot`, entity records, BCD scores, 8.8 fixed point) | done |
 | D2 | Read-only mirror (`GameState::from_snapshot`, queries, ground/landing helpers) | done |
 | D3 | Pure rules (`rules.rs`: score arithmetic, drop gates, turret, hit windows) | done |
-| D4 | Fixed-step tick (entity updates and collisions) | next |
+| D4 | Fixed-step tick (entity updates and collisions) | in progress: flier slice (`$628A`) |
 | D5 | Front-end ports (native/WASM rendering) | planned |
 
 `sabotage-semantic` remains the behavioural oracle. `SemanticMachine::domain_snapshot()`
@@ -27,6 +27,14 @@ function cites the compatibility routine it mirrors, and
 controlled entry state and compares the observable result with the pure
 function (BCD score add/subtract, para/bomb/flier gates, turret turn and
 keyboard adjust, para-pair and shell hit windows).
+
+D4 adds `updates.rs` (per-frame entity state transitions) and `clock.rs`
+(the fixed-step `tick`). The first migrated subsystem is the flier update
+(`$628A`: 7-pixel tile wrap, retirement window, bomber/helicopter recount);
+rendering side effects stay out of the domain contract, and
+`sabotage-semantic/src/domain_flier_tests.rs` diffs the entity state and the
+two counters against the routine frame by frame. Remaining subsystems land
+as further diffed slices; see `docs/sabotage-domain-evaluation.md`.
 
 ## Snapshot shape
 

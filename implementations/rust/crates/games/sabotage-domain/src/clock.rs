@@ -1,0 +1,70 @@
+//! D4: the fixed-step frame clock (in progress).
+//!
+//! One [`tick`] call advances the domain model by exactly one game frame —
+//! the unit of time the compatibility backend uses at its `$40B4` main-loop
+//! boundary — without CPU cycles, bus accesses or soft switches.
+//!
+//! Migration is per subsystem, and each migrated subsystem is diffed against
+//! its compatibility routine in `sabotage-semantic` before the tick adopts
+//! it. Migrated so far:
+//!
+//! - `$628A` flier update: motion, retirement, bomber/helicopter counting.
+//!
+//! Not yet migrated (each will land as its own diffed slice): `$58F8`
+//! saboteur walk, `$4ABE` paratrooper update, `$5EAC` shell update, `$69D6`
+//! bomb update, `$52EE` shrapnel update, the `$441C`/`$6928`/`$619A` drop and
+//! create gates as frame events, turret rotation with its input port, and the
+//! score/wave counters.
+
+use crate::state::DomainSnapshot;
+use crate::updates::update_fliers;
+
+/// Advance the domain model by one fixed-step frame.
+///
+/// `$628A` zeroes and recounts `$42D5`/`$6429` from the flier records, so the
+/// tick writes the bomber count back into the snapshot. The helicopter count
+/// (`$6429`) only drives the compatibility backend's rotor sound and is not
+/// part of the domain contract, so the tick drops it.
+pub fn tick(snapshot: &mut DomainSnapshot) {
+    let frame = update_fliers(&mut snapshot.fliers);
+    snapshot.active_bomber_count = frame.bomber_count;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::entities::Flier;
+    use crate::state::FLIER_SLOTS;
+
+    #[test]
+    fn tick_on_an_empty_snapshot_is_a_no_op_beyond_the_counters() {
+        let mut snapshot = DomainSnapshot::default();
+        let before = snapshot.clone();
+        tick(&mut snapshot);
+        assert_eq!(snapshot, before);
+        assert_eq!(snapshot.active_bomber_count, 0);
+    }
+
+    #[test]
+    fn tick_advances_fliers_and_refreshes_the_bomber_count() {
+        let mut snapshot = DomainSnapshot {
+            // Stale on purpose: the flier recount overwrites it.
+            active_bomber_count: 7,
+            ..DomainSnapshot::default()
+        };
+        snapshot.fliers[0] = Flier {
+            status: 8,
+            x_column: 10,
+            x_pixel: 6,
+            x_velocity: 1,
+            y_velocity: 2,
+            ..Flier::default()
+        };
+        tick(&mut snapshot);
+        assert_eq!(snapshot.active_bomber_count, 1);
+        assert_eq!(snapshot.fliers[0].x_column, 11);
+        assert_eq!(snapshot.fliers[0].x_pixel, 0);
+        assert_eq!(snapshot.fliers[0].y, 2);
+        assert_eq!(snapshot.fliers[FLIER_SLOTS - 1], Flier::default());
+    }
+}
