@@ -124,7 +124,8 @@ const MEMBERS_LIT=[]; { const seq=(k)=>MEMBER_SPEC.find((m)=>m.k===k).pcs
     throw new Error("成员判定字面量集合变了："+a.join(" "));
   for(const s of a.slice(0,4)) MEMBERS_LIT.push(parseInt(s,16)); }
 const MEMBER_SET=new Set(MEMBERS_LIT), BAND_LO=3, BAND_HI=6;  /* 带＝[3,6) */
-const inMember=(v,w)=>MEMBER_SET.has(v)||(v>=BAND_LO&&v<=(w&WRONG.bandIncl?BAND_HI:BAND_HI-1));
+const inMember=(v,w)=>MEMBER_SET.has(v)||
+  (v>=((w&WRONG.bandLo)?BAND_LO-1:BAND_LO)&&v<=(w&WRONG.bandIncl?BAND_HI:BAND_HI-1));
 /* 全家族窗勘误扫描：$0363 作数据操作数必须 0 处（P5c13 的引用面写法在此否证） */
 let SCAN0363=0,SCAN0063=0,SCANZP63=0;
 for(let a=WIN_LO;a<WIN_HI;a++){ const o=decode(a); if(NO_MEM.has(o.md)) continue;
@@ -165,7 +166,8 @@ const readAbs=(ctx,ram,a)=>{ const kd=rdKind(a);
  * $041E/$03E7/$0063 是**绝对变址 ⇒ 不回绕**。
  * 参数 w 只服务 G18「判据可证伪性」：absWrap＝把绝对变址错当成回绕，zpWide＝把零页变址
  * 错当成不回绕。w=0 是正解，其余取值是**故意的错法**，用来证明本通道抓得住这类错。*/
-const WRONG={absWrap:1,zpWide:2,noClamp:4,bandIncl:8,bmiFlip:16,cmpFlip:32};
+const WRONG={absWrap:1,zpWide:2,noClamp:4,bandIncl:8,bmiFlip:16,cmpFlip:32,
+  bandLo:64,noMask:128,advIdx:256};
 const cellsOf=(ram,X11,X12,w)=>{ w=w||0;
   const zp=(b,x)=>((w&WRONG.zpWide)?(b+x)&0xffff:(b+x)&0xff);
   const ab=(b,x)=>((w&WRONG.absWrap)?(b+x)&0xff:(b+x)&0xffff);
@@ -225,7 +227,8 @@ function lawRoute(ctx,ram,w){ w=w||0; const m=MEMBER_SPEC.find((x)=>x.k===ctx.k)
     const A=rdRam(c.m41); reads.push(c.m41);
     const out=((w&WRONG.noClamp)||(A>=d))?(A-d)&0xff:0; wr(c.m41,out);
     leg=((w&WRONG.noClamp)||(A>=d))?"noclamp":"clamp";
-    adv=m.k===1?st(1):m.advLit; yOut=1; aOut=adv;
+    adv=m.k===1?st((w&WRONG.advIdx)?0:1):m.advLit;   /* 正解＝流第 1 字节 */
+    yOut=1; aOut=adv;
     return {leg,y:yIdx,writes,merged:merge(writes),adv,aOut,xOut,yOut,reads,
       yIdx,subtrahend:d,minuend:A,result:out}; }
   const sg=rdRam(c.s4a); reads.push(c.s4a);
@@ -233,8 +236,9 @@ function lawRoute(ctx,ram,w){ w=w||0; const m=MEMBER_SPEC.find((x)=>x.k===ctx.k)
   if(sg&0x80){ leg="neg"; y=(m.k===3)?5:7; }
   else { s43v=rdRam(c.s43); reads.push(c.s43);
     tested=s43v;
-    if(inMember(s43v&0x7f,w)){ leg="member"; y=(m.k===3)?4:6;
-      hitKind=MEMBER_SET.has(s43v&0x7f)?"lit":"band"; }
+    const testV=(w&WRONG.noMask)?s43v:(s43v&0x7f);   /* 正解＝先掩 bit7 */
+    if(inMember(testV,w)){ leg="member"; y=(m.k===3)?4:6;
+      hitKind=MEMBER_SET.has(testV)?"lit":"band"; }
     else { const c1=st(1); wr(0x2b,c1);
       const s3e=rdRam(c.s3e); reads.push(c.s3e);
       const lo=(w&WRONG.cmpFlip)?(s3e>=c1):(s3e<c1);
@@ -529,6 +533,12 @@ function one(ctx){ if(ctx.st&0x08) throw new Error("入口 D=1 不判定（十�
   PTS.push({k:m.k,ctx,f});
   points++;
   return {mm,md,law,cm,cd,bad,why}; }
+/* 探针签名＝**决策类**输出。**故意不含** r 系/p 系透传观察列（见 add2 说明第三条），
+ * 也不含任何"只是把入口值搬到出口"的列：它是 G11 无关性矩阵的数种数口径——
+ * 82 列全码会把"某字段只搬动透传列"错判成活值（k3 不读 m41，但 r41e 列会变）。
+ * 定义位置必须在层循环之前（const 不提升，写在后面会在层循环里撞 TDZ）。*/
+const probeSig=(mm)=>[mm.cls,mm.steps,hex(mm.adv&0xff),hex(mm.aOut),hex(mm.xOut),hex(mm.yOut),
+  hex(mm.status),mm.merged.map((x)=>hex4(x.ea)+"="+hex(x.dv)).join(" ")].join("|");
 /* ── 层 ─────────────────────────────────────────────────────────────────────── */
 const LAYERS=[],LAYER_POINTS=[];
 /* 层的输出码集合只统计**预测点**；观察点另按原因归类公开（同 P5c14 口径）。 */
@@ -629,19 +639,21 @@ const READABLE={
 const PROBES={
   1:[{tag:"y0",bfc:0xfe},{tag:"y1",bfc:0xff},{tag:"y2",bfc:0x00},{tag:"y3",bfc:0x01},
      {tag:"y4",bfc:0x02},{tag:"y5",bfc:0x03},{tag:"y6",bfc:0x04},{tag:"y7",bfc:0x05},
-     {tag:"clamp",bfc:0x03,m41:0x02},{tag:"noclamp",bfc:0x03,m41:0x40}],
+     {tag:"clamp",bfc:0x03,m41:0x02},{tag:"noclamp",bfc:0x03,m41:0x40},
+     {tag:"wrap12",x12:0x50}],
   2:[{tag:"noclamp",m41:0x30},{tag:"clamp",m41:0x01}],
   3:[{tag:"neg",s4a:0x80},{tag:"lit",s43:0x4c},{tag:"band",s43:0x05},
-     {tag:"lt",s43:0x01,s3e:0x00},{tag:"ge",s43:0x01,s3e:0x10}],
+     {tag:"lt",s43:0x01,s3e:0x00},{tag:"ge",s43:0x01,s3e:0x10},
+     {tag:"band6",s43:0x06},{tag:"band2",s43:0x02},{tag:"mask7f",s43:0xcc},
+     {tag:"wrap11",x11:0xc9}],
   4:[{tag:"neg",s4a:0x80},{tag:"lit",s43:0x44},{tag:"band",s43:0x03},
      {tag:"lt-inc",s43:0x01,s3e:0x00,sb0:0x80},{tag:"lt-ninc",s43:0x01,s3e:0x00,sb0:0x02},
-     {tag:"ge-inc",s43:0x01,s3e:0x10,sb0:0x80},{tag:"ge-ninc",s43:0x01,s3e:0x10,sb0:0x02}]};
+     {tag:"ge-inc",s43:0x01,s3e:0x10,sb0:0x80},{tag:"ge-ninc",s43:0x01,s3e:0x10,sb0:0x02},
+     {tag:"band6",s43:0x06},{tag:"band2",s43:0x02},{tag:"mask7f",s43:0xcc},
+     {tag:"wrap11",x11:0xc9}]};
 const probeCtx=(k,over)=>{ const o=Object.assign({},BASE[k],over||{});
   o.k=k; o.flag=F_ALL; if(o.sb0!==undefined){ o.sb=o.sb.slice(); o.sb[0]=o.sb0; delete o.sb0; }
   return CTX(o); };
-/* 探针签名＝决策类输出。**故意不含** r 系/p 系透传观察列（见 add2 说明第三条）。*/
-const probeSig=(mm)=>[mm.cls,mm.steps,hex(mm.adv&0xff),hex(mm.aOut),hex(mm.xOut),hex(mm.yOut),
-  hex(mm.status),mm.merged.map((x)=>hex4(x.ea)+"="+hex(x.dv)).join(" ")].join("|");
 function probePoint(k,over){ const ctx=probeCtx(k,over);
   const ram=Uint8Array.from(new Uint8Array(RAM_N)); const pl=plant(ram,ctx);
   const law=lawRoute(ctx,ram,0), mm=execMachine(ctx);
@@ -865,6 +877,57 @@ gate("G10-path-closure",Object.values(PATHBAD).reduce((a,b)=>a+b,0)===0&&LAWBAD.
   "路径不出体：判定域内出口类不是 exit 的点 "+LAWBAD.notExit+
   "；机器节点越出本员节点集 "+Object.values(PATHBAD).reduce((a,b)=>a+b,0)+
   "；出口类分布 "+JSON.stringify(CLDIST));
+
+/* ── G18 判据可证伪性 ──────────────────────────────────────────────────────────
+ * 正解过不是证据，"写错了会被抓住"才是。探针机器事实只跑一遍（PCACHE），九个错法共用。*/
+const PCACHE={}; for(const m of MEMBER_SPEC)
+  PCACHE[m.k]=PROBES[m.k].map((pr)=>({pr,base:probePoint(m.k,pr)}));
+const WRONG_NOTE={absWrap:"绝对变址当成零页回绕（$041E,x／$03E7,x／$0063,x 少一个字节页）",
+  zpWide:"零页变址当成不回绕（$bf,x／$43,x／$4a,x 跑到 $0100 以上）",
+  noClamp:"钳零减式改成真减（A<d 时不再取 0）",
+  bandIncl:"成员带上界 [3,6) 写成闭区间 [3,6]",
+  bandLo:"成员带下界 3 写成 2",
+  bmiFlip:"k4 的 xor bit7 取反（inc $2B 的极性接反）",
+  cmpFlip:"$03E7,x 与流[1] 的大小比较取反（bcc⇄bcs）",
+  noMask:"成员判定忘记 & $7F（bit7 被当成值的一部分）",
+  advIdx:"k1 的 adv 取流第 0 字节（差一错；正解＝流第 1 字节）"};
+/* 适用范围＝这条错法在**源码里**只可能改到哪些成员（lawRoute 读该标志的分支在哪一员体内）。
+ * ② 判据检验的正是这份声明：漏登记（错法其实影响 k2）与多登记（标志其实没人读）都会红。*/
+const WRONG_APPLIES={absWrap:[1,2,3,4],zpWide:[1,3,4],noClamp:[1,2],bandIncl:[3,4],
+  bandLo:[3,4],bmiFlip:[4],cmpFlip:[3,4],noMask:[3,4],advIdx:[1]};
+const FALSIFY={}; const FALSIFY_MISS=[]; const FALSIFY_LEAK=[]; let FALSIFY_ZERO=0;
+const lawViol=(ctx,ram,m,w,mm)=>{ let v;
+  try{ v=lawChecks(m,lawRoute(ctx,ram,w),mmFacts(mm)); }
+  catch(e){ if(!/^IOFENCE/.test(e.message)) throw e;
+    return {n:1,cols:"iofence",io:true}; }      /* 错法声称读 io＝与机器读到的 RAM 不一致 */
+  const n=Object.values(v).reduce((a,b)=>a+b,0);
+  return {n,cols:Object.entries(v).filter((x)=>x[1]).map((x)=>x[0]+":"+x[1]).join(" "),io:false}; };
+for(const wname of Object.keys(WRONG)){ const w=WRONG[wname]; const per={};
+  for(const m of MEMBER_SPEC){ let caught=0,io=0; const ex=[];
+    for(const ent of PCACHE[m.k]){ const r=lawViol(ent.base.ctx,ent.base.ram,m,w,ent.base.mm);
+      if(r.io) io++;
+      if(r.n>0){ caught++; if(ex.length<3) ex.push(ent.pr.tag+"["+r.cols+"]"); } }
+    per[m.k]={probes:PCACHE[m.k].length,caught,io,examples:ex}; }
+  FALSIFY[wname]=per;
+  for(const mk of WRONG_APPLIES[wname])
+    if(!per[mk].caught) FALSIFY_MISS.push(wname+"@k"+mk+"(0/"+per[mk].probes+")");
+  for(const mk of [1,2,3,4]) if(!WRONG_APPLIES[wname].includes(mk)&&per[mk].caught)
+    FALSIFY_LEAK.push(wname+"@k"+mk+"("+per[mk].caught+"/"+per[mk].probes+")"); }
+for(const m of MEMBER_SPEC) for(const ent of PCACHE[m.k])
+  FALSIFY_ZERO+=lawViol(ent.base.ctx,ent.base.ram,m,0,ent.base.mm).n;
+const PROBE_N=Object.keys(PROBES).reduce((a,k)=>a+PROBES[k].length,0);
+gate("G18-law-falsifiability",
+  FALSIFY_MISS.length===0&&FALSIFY_LEAK.length===0&&FALSIFY_ZERO===0,
+  "判据可证伪性：九种故意的错法 × "+PROBE_N+" 根探针，判据与 one() 同源（lawChecks 一份，不另抄）；"
+  +"抓住的探针数/该员探针数 "+Object.entries(FALSIFY).map(([n,per])=>" "+n+"{"
+    +Object.entries(per).map(([k,v])=>"k"+k+":"+v.caught+"/"+v.probes+(v.io?"(io"+v.io+")":"")).join(" ")+"}").join("")
+  +"；① 声明范围内一处都没抓住 "+FALSIFY_MISS.length+" "+JSON.stringify(FALSIFY_MISS)
+  +"；② 声明范围外串味 "+FALSIFY_LEAK.length+" "+JSON.stringify(FALSIFY_LEAK)
+  +"（串味＝错法改到了别处，适用范围声明是假的）；③ 正解违例 "+FALSIFY_ZERO
+  +"。错法含义 "+JSON.stringify(WRONG_NOTE)
+  +"；抓到的样例 "+JSON.stringify(Object.fromEntries(Object.entries(FALSIFY)
+    .map(([n,per])=>[n,Object.entries(per).filter(([,v])=>v.examples.length)
+      .map(([k,v])=>"k"+k+" "+v.examples.join(" "))]))));
 
 process.stdout.write(G.map((g)=>(g.ok?"PASS ":"FAIL ")+g.id+"  "+g.note).join("\n")+"\n"
   +"points="+points+" 判定="+(points-obsOnly)+" 观察="+obsOnly+" fails="+fails.length+"\n");

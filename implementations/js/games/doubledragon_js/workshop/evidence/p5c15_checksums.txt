@@ -16,7 +16,7 @@ ede3164730184d8c3952a409952837318335c691ca02c7909cc1b1a578a4e3cc  evidence/p5c15
 # 批次第二段（本次）：网格工具 tools/arithgrid.js 首跑→G0..G10 全过。
 # ★fix15 是**空操作草稿**（锚点选在同一行两侧，删了又插回原地；fix16 是其执行版）——
 #   与 P5c14 的 fix18/fix19 同一登记口径：登记条数 ≠ 有效改动条数。
-f1bf43a689403df0fbdfdf13c2c9b29b145cc620450b1e64f3069d90c1cbffe6  tools/arithgrid.js
+17ac557aeebccc53cea19d8a47d8b17531facf148df79a175c24d6f2deb9a8c9  tools/arithgrid.js
 45d5fed7b6ab12499de14c0ea2aa9928b85f2076405093a1dce07ce66e00d010  evidence/p5c15_producer_fix7.py
 ebb46a38295841d0c4818983b649f6301f63d94546ac505c6b2f9d4a601c8912  evidence/p5c15_producer_fix8.py
 117a3ccc48c7d0649d3a1aca0d6803aecc675cac8efde8bff43dd27f9e88c157  evidence/p5c15_producer_fix9.py
@@ -43,3 +43,11 @@ d9929f24de4eebaf19b04b0f6dfd538f66cfc02de1853e9c0b4fa9906c7ced25  evidence/p5c15
 42a0a14c4cb6fdc482370e6ec5ee30ac59e33b4c7b57835008b1b5e7ba383f80  evidence/p5c15_producer_add3.py
 # 注：add2 撤销了 add1 之后手写的 PERT_BASE/PERT_EXPECT/pertCtx 手稿（从未跑到）；
 #     fix24 引入的 plantMachine 空存写表由 fix25 撤销（假实验，见其 docstring）。
+# 批次第三段（add4＋add5）：边界探针＋G18 判据可证伪性。
+# ★工具哈希已同步重算（本清单第三行 tools/arithgrid.js＝本次提交时状态）：
+#   add4 改了错法表/探针集/probeSig 位置，add5 追加 G18 闸门。
+# add4 的锚点首版写错过一处（把 "  else { s43v=" 写成 "    s43v="），
+# 前两件补丁已应用后第三件才 assert 失败 ⇒ 留下半成品工具，靠 git checkout 复原；
+# 从此 add4 起补丁脚本改**两趟式**（先全部校验锚点，全中才统一替换）。
+a1cba079e768852ef173a299895596b4f503a4d83bc85e3ce6f2c1c45627a12e  evidence/p5c15_producer_add4.py
+8afdbf8a0bc62911b9b7eaf575386404030eaf98e41b43b03e15f5149af92a10  evidence/p5c15_producer_add5.py
