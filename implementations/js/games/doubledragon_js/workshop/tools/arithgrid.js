@@ -280,6 +280,29 @@ function newMachine(){ const m=new Machine(Buffer.from(romBuf));
   m.cpu.resetPending=false; m.mmc3.prgSel=0; m.mmc3.prg[0]=4; m.mmc3.prg[1]=5;
   m.mmc3.reloadPrg(); return m; }
 const MACH=newMachine();
+/* ── 机器侧 io 读记账（G13 的现场证人；add12）───────────────────────────────────
+ * 为什么要现场记账而不是读源码：第九段那句"$4000 读 PPU 数据寄存器"当时也有源码依据，而且
+ * 那条守卫（_dispatchLoad 里存在 return this._regLoad(addr)）**真的过了**——守卫为真不代表
+ * 结论为真，因为 $4000 在 _regLoad 里走的是 default（总线锁存），不是 PPU 分支。
+ * 本块只记机器事实，逐址聚合：读了几次、读回值是否＝读前锁存、读操作有没有改锁存、
+ * 有没有触发 _syncPpu。范围取整个 io 带 [$2000,$4017]，这样"本通道到底读到过哪些 io 址"
+ * 也是读数而不是推测。
+ * ★透传 constVal：read(addr,constVal) 的第二个参数是 $8000 段的 PRG 常量口径，包一层若把它
+ *   丢了，非 io 段读就换了语义（这会直接改 golden，不是小事）。*/
+const IOREAD={}; let IOREAD_SYNC=0;
+{ const b=MACH.bus, origRead=b.read, origSync=b._syncPpu;
+  b._syncPpu=function(addr){ IOREAD_SYNC++; return origSync.call(this,addr); };
+  b.read=function(addr,constVal){
+    if(addr<0x2000||addr>0x4017) return origRead.call(this,addr,constVal);
+    const lb=this.dataBus, s0=IOREAD_SYNC;
+    const v=origRead.call(this,addr,constVal);
+    const r=IOREAD[addr]||(IOREAD[addr]={n:0,eq:0,chg:0,sync:0,val:{}});
+    r.n++;
+    if(v===lb){ r.eq++; }
+    if(this.dataBus!==lb) r.chg++;
+    if(IOREAD_SYNC>s0) r.sync++;
+    r.val[hex(v)]=(r.val[hex(v)]||0)+1;
+    return v; }; }
 /* ── 机器侧变址记账（G14 的证人来源）───────────────────────────────────────────
  * 为什么不在 ctx 侧算址：索引寄存器在路径上会变（$43,x 读完还有 inx/txa 一类），ctx 侧算
  * 出来的是"我以为的址"。这里参照机每算一次有效址记一条：站点址 pc（ea 被调用时操作码刚吃过
@@ -1228,8 +1251,25 @@ const DROWS=[]; const DBAD=[]; { let thrown=0, probes=0;
  *       种植互撞 clob 必须＝0——镜像目标落在 $0000..$07 与 $0200..$07，离零页和 scratch
  *       只隔几格，撞了格的点不能当"镜像寻址已验证"的证人；
  *   (c) 剩下的观察点必须**全部**是 io-reg（$4000–$7FFF），并逐点公开 P。
- * ★剩下那点属**口径边界**而不是没查：$4000 落在 $2000..$4017，_dispatchLoad() 把它交给
- * _regLoad()＝读 PPU 数据寄存器，值由 PPU 现场决定，而本通道的 82 列里没有任何 PPU 状态。
+ * ★剩下那点属**口径边界**而不是没查——但本闸门原先给的理由是**错的**，add12 勘正：
+ *   原写"$4000 经 _dispatchLoad→_regLoad 读 PPU 数据寄存器，值由 PPU 现场决定"。这句错得隐蔽：
+ *   它有源码依据（_dispatchLoad 把 $2000..$4017 交给 _regLoad），G13 那条守卫也真的过了——
+ *   ★**守卫为真不代表结论为真**：_regLoad 的 PPU 分支条件是 addr<0x4000，函数里根本没有
+ *   case 0x4000，$4000 落到最后的 default:return this.dataBus（源码注释："APU registers are
+ *   write-only"）。真正的 PPU 数据寄存器是 $2007，本通道一次也没读到过（读数见闸门文本）。
+ *   现场实测：读 $4000 读回的就是**读之前的 CPU 数据总线锁存值**，读操作既不改锁存也不触发
+ *   _syncPpu（read() 的守卫 addr<0x8000&&(addr<0x4000||addr>=0x4020||addr===0x4017) 把
+ *   $4000..$4016 整段排除）。
+ *   ⇒ 这 4 点留观察的**真正原因**＝open-bus 锁存是"上一条总线事务"的值，要判它得把这条历史
+ *   同时喂进实现②（受限模型）与实现③（闭式律）——82 列里没有"上一条总线事务"这一列。
+ *   ★这是候选不是既有能力：只改 rdKind 把它当 RAM 判＝假判，本闸门不接受。
+ *   本闸门的 io 说法现在有两层来源：源码形状守卫（下面四条，形状一变即红）＋现场记账一致性
+ *   （$4000 每次读都必须"读回＝读前锁存、不改锁存、不同步 PPU"，违反即红）。
+ *   ★对照组的可复现件＝tools/io_latch_probe.js，读数原样存 evidence/p5c15_add12_probe.txt
+ *   （每址每摆位一台新机器，锁存摆 $5a/$37 两个取值）：$4015 是 APU 状态（bit5 取 dataBus&$20，
+ *   但 read() 不写回外部锁存）、$4016/$4017 是 (手柄串位&$1f)|(锁存&$e0) 且 $4017 触发 _syncPpu、
+ *   $2000/$2007 是 PPU 口（改锁存＋同步）、$4020 值透传但触发 _syncPpu
+ *   ⇒ "锁存"这个说法**不覆盖整段 io**，它只覆盖 _regLoad 落到 default 的那一段。
  * ★纠正一条我差点写进证据的说法：$0800 的读**不触发** _syncPpu——memory.js:86 那句在
  * else 分支里（addr≥$2000 才走得到），镜像分支在它之前就返回了。本通道不建模 PPU/APU
  * 时序，这一点对所有 RAM 读列一视同仁，不是镜像点新引入的盲区。
@@ -1254,7 +1294,27 @@ const perMirrorP={};
     if(!(mi>=0&&di>mi)) IBAD.push("读路径的 addr<0x2000 分支不在 _dispatchLoad 之前＝镜像说法不成立");
     /* io-reg 留观察的依据：$2000..$4017 整段交给寄存器读，不是 open bus */
     if(dl.indexOf("return this._regLoad(addr)")<0)
-      IBAD.push("_dispatchLoad 里没有 _regLoad＝io-reg 只能留观察这句话没有来源"); } }
+      IBAD.push("_dispatchLoad 里没有 _regLoad＝io-reg 只能留观察这句话没有来源");
+    /* ★add12：上面那条为真**不足以**说"$4000 读的是 PPU 寄存器"——第九段就是这么错的。
+     *   下面把 $4000 的真实路径逐条钉住：形状一变，本闸门的说法就没有来源（而不是继续绿着）。*/
+    const rl=seg("_regLoad(addr){","_regWrite(addr,value){");
+    if(!rl) IBAD.push("_regLoad 函数体定位失败＝$4000 的 io 说法无从核");
+    else { if(rl.indexOf("if(addr<0x4000){")<0)
+        IBAD.push("_regLoad 的 PPU 分支条件不再是 addr<0x4000＝\"$4000 不走 PPU 分支\"这句失效");
+      if(rl.indexOf("case 0x4000")>=0)
+        IBAD.push("_regLoad 里出现了 case 0x4000＝$4000 有了真寄存器语义，open bus 说法要重写");
+      if(rl.indexOf("default: return this.dataBus;")<0)
+        IBAD.push("_regLoad 的 default 不再返回 this.dataBus＝\"读 $4000＝总线锁存\"没有来源"); }
+    if(rd.indexOf("if(addr<0x8000&&(addr<0x4000||addr>=0x4020||addr===0x4017)) this._syncPpu(addr);")<0)
+      IBAD.push("read() 里 _syncPpu 的守卫形状变了＝\"读 $4000 不触发 _syncPpu\"要重核");
+    /* 现场一致性：源码形状对了还得机器真的这么走 */
+    for(const key of Object.keys(IOREAD)){ const a=Number(key), r=IOREAD[key];
+      if(a!==0x4000) continue;
+      if(r.eq!==r.n) IBAD.push("$4000 读回值不等于读前总线锁存 "+(r.n-r.eq)+"/"+r.n
+        +" 次＝open bus 说法与机器不符");
+      if(r.chg) IBAD.push("$4000 的读操作改了总线锁存 "+r.chg+"/"+r.n+" 次");
+      if(r.sync) IBAD.push("$4000 的读触发了 _syncPpu "+r.sync+"/"+r.n+" 次＝不该同步 PPU"); }
+    if(!IOREAD[0x4000]) IBAD.push("整张网格没读到过 $4000＝io 观察点的记账口径变了（观察域还成立吗）") } }
 { const perK={}; const byCause={};
   for(const c of IO_CASES){
     if(c.P>=RAM_N&&c.P<MIRROR_TOP) IBAD.push("镜像点又回到观察域（读路径的 &$7ff 译码被改回去了？）"
@@ -1298,12 +1358,20 @@ const perMirrorP={};
   if(whyBad) IBAD.push("无归属观察 "+whyBad+" 个");
   for(const key of Object.keys(OBS_WHY))
     if(key!=="io") IBAD.push("观察原因 "+key+"="+OBS_WHY[key]+" 未经本闸门归类"); }
+const R4000=IOREAD[0x4000]||{n:0,eq:0,chg:0,sync:0,val:{}};
 gate("G13-io-domain",IBAD.length===0,
   "io 域（add10b：镜像已搬进判定域）：观察点 "+IO_CASES.length+" 个，成因分布 "+JSON.stringify(
     IOROWS.reduce((a,r)=>{ a[r.cause]=(a[r.cause]||0)+1; return a; },{}))
   +"；逐点 "+IOROWS.map((r)=>"k"+r.k+":$"+r.P).join(" ")
-  +"＝io-reg：$4000 经 _dispatchLoad→_regLoad 读 PPU 数据寄存器，本通道 82 列不含 PPU"+
-  " ⇒ 按口径留观察（不是没查）"
+  +"＝io-reg：★add12 勘正，$4000 **不是** PPU 数据寄存器（那是 $2007，本通道读到过 "+
+  (IOREAD[0x2007]!==undefined?"1":"0")+" 次）：_regLoad 的 PPU 分支条件是 addr<0x4000 且没有"+
+  " case 0x4000，$4000 落到 default:return this.dataBus（APU 寄存器只写）⇒ 现场记账 "+R4000.n
+  +" 次读 $4000：读回值＝读前总线锁存 "+R4000.eq+"/"+R4000.n+" 次、读操作改锁存 "+R4000.chg
+  +" 次、触发 _syncPpu "+R4000.sync+" 次（read() 的守卫把 $4000..$4016 整段排除）；读到的值 "
+  +JSON.stringify(R4000.val)+"；本通道读过的 io 址＝"+Object.keys(IOREAD).sort((p,q)=>p-q)
+    .map((a)=>"$"+hex4(Number(a))+"×"+IOREAD[a].n+"次").join(" ")
+  +" ⇒ 留观察的真正原因＝open-bus 锁存是\"上一条总线事务\"的值，判它要同时改实现②与实现③"+
+  "（82 列没有这一列），不是 PPU 不可知；只改 rdKind 当 RAM 判＝假判，本闸门不接受"
   +"；镜像证人 "+MIRROR_CASES.length+" 条（成员 "+MEMBER_SPEC.length+" × P2AV 落镜像带的高字节 "
   +MIRROR_P2AV.length+" 个＝["+MIRROR_P2AV.map((v)=>hex(v)).join(",")+"]），逐 P 分布 "
   +JSON.stringify(perMirrorP)+"，逐条 "+MROWS.map((r)=>"k"+r.k+":$"+r.P+"→&$7ff=$"+r.mirror
@@ -1635,8 +1703,11 @@ const head={t:"head",chan:"dd2-arith-grid/v1",batch:"P5c15",contract:"dd2-arith-
     "四员之外的表项（k0 与 k5..k17）不在本通道；派发头 $AE66 的表读法由 G16 跨通道核对，体不执行",
     "adv 只钉『交给推进尾的值是什么、从哪来』；$B139 之后推进尾做什么不判",
     "status 两位不可观测：bit5 入口恒 1（透传与覆写不可分辨）／bit3＝D 由 G12 在入口拒判",
-    "io 观察点不打分（add10 起 $0800–$1FFF 已按 &$7ff 当 RAM 镜像进判定域；剩下的 io-reg 那点"
-    +"读 PPU 数据寄存器，本通道 82 列不含 PPU 状态＝口径边界）",
+    "io 观察点不打分（add10 起 $0800–$1FFF 已按 &$7ff 当 RAM 镜像进判定域；剩下的 4 点是 $4000："
+    +"参照机 _regLoad 的 PPU 分支条件是 addr<0x4000 且整个函数没有 case 0x4000，$4000 落到"
+    +"最后的 default:return this.dataBus ⇒ 读到的是 CPU 数据总线锁存（上一条总线事务的值），"
+    +"本通道 82 列没有这一列＝口径边界；★add12 勘正：本条目原先写的是'读 PPU 数据寄存器'，"
+    +"那是误读——PPU 数据寄存器是 $2007，本通道读到 0 次，读 $4000 连 _syncPpu 都不触发）",
     "参照机 mos6502.js:122 二进制 sbc 的 V 式未取反＝该 SPEC 既有 quirk，本通道按参照机钉死，"
     +"不『顺手修正』成真 6502",
     "不命名 R-*；Game::tick() 不接线；领域 crate 零改动——本通道是机器级差分，不是领域重建"],

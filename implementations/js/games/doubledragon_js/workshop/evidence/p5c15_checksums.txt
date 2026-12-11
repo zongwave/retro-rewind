@@ -16,7 +16,7 @@ ede3164730184d8c3952a409952837318335c691ca02c7909cc1b1a578a4e3cc  evidence/p5c15
 # 批次第二段（本次）：网格工具 tools/arithgrid.js 首跑→G0..G10 全过。
 # ★fix15 是**空操作草稿**（锚点选在同一行两侧，删了又插回原地；fix16 是其执行版）——
 #   与 P5c14 的 fix18/fix19 同一登记口径：登记条数 ≠ 有效改动条数。
-816bd6a7625bbc7ab773f5938127e5e6b0427f59cdf88e07ec5aedda6e59a939  tools/arithgrid.js
+e2bb84dc9f3531fdd6383d4408758d9d2a73e52b37f92b44489b6a91a90b992d  tools/arithgrid.js
 45d5fed7b6ab12499de14c0ea2aa9928b85f2076405093a1dce07ce66e00d010  evidence/p5c15_producer_fix7.py
 ebb46a38295841d0c4818983b649f6301f63d94546ac505c6b2f9d4a601c8912  evidence/p5c15_producer_fix8.py
 117a3ccc48c7d0649d3a1aca0d6803aecc675cac8efde8bff43dd27f9e88c157  evidence/p5c15_producer_fix9.py
@@ -160,9 +160,9 @@ ff5a2b2b5fc1c4beaad78de1b7668a6876adc7357071bcc6d8a0459f91edfbbf  evidence/p5c15
 1de07f1344aa73758916c789d49f57b4154e528811791839843340a42f96e8a1  evidence/p5c15_producer_fix37.py
 e854549c98c89025e080613400cab1dabd3d66f3cc3eeef40bdf1b111f0453ac  evidence/p5c15_producer_fix38.py
 # ── 本段新增的入库产物（golden 与闸门文本；重跑必逐字节相同）──────────────────
-2004ff66fa82b78875551cdab509cce89aecebe5b2354a6bda331f0407aea74a  tapes/dd2_arith_grid_v1.jsonl
-08b2e69523e049d2d1b45a777f09dc494c8f8ce24107c96a869c712bd014e776  tapes/dd2_arith_grid_v1.gate.txt
-cef6670b0587fbe47777bfa8c67fcb4bfd87b92cb075da07adeeb05741d5dd64  evidence/p5c15_gate.txt
+7dbdbf29c4de6dcf7a282431531048f983455613430b84396eab0751705d5dd0  tapes/dd2_arith_grid_v1.jsonl
+5f5ace4cf2159c4a038bf2788aa519c1df36523bc9c4e6fb6b20e2dce81ce84f  tapes/dd2_arith_grid_v1.gate.txt
+9dd27a976b5345ae861e75fd7eacaa71da384f10a483590afb3b3d3244d59695  evidence/p5c15_gate.txt
 # ── 批次第九段（本段）：io-mirror 从观察域搬进判定域（add10＋add10b），G13 重写 ──────
 # 依据＝参照机 boards/dd2/memory.js 的总线译码，按源码结构核而不是背结论：
 #   read():67  if(addr<0x2000){ value=this.dataBus=this.mem[addr&0x7ff]; }   ← 排在 io 派发之前
@@ -249,3 +249,41 @@ e5ffb020fed7b3546647ccd873ac574f704f38c65396f9042a2c3dbcd2017217  evidence/p5c15
 b04891aa7ef6f9ea66365e4b457fbe3d5fde525f748c5cd0320d15e5795485a8  evidence/p5c15_producer_add11.py
 5713f0c1e27f30e71b94f83cd3fa4630b7ba8822043f3b88e1652d287ca33792  evidence/p5c15_producer_add11b.py
 2b2afc0ca2d87e6cda5c218e4a17781e167dee2aa8bbdb76561f122aca90e560  evidence/p5c15_producer_add11c.py
+# 批次第十一段·第一件＝add12（本件）：勘正第九段写进证据的**第二个假源码说法**，并补上它的对照组
+# ★假说法＝"$4000 经 _dispatchLoad→_regLoad **读 PPU 数据寄存器**，值由 PPU 现场决定"。它错得隐蔽：
+#   当年确有源码依据（_dispatchLoad 把 $2000..$4017 交给 _regLoad），G13 那条旧守卫也**真的过了**——
+#   而旧守卫只核了"_dispatchLoad 里存在 return this._regLoad(addr)"。⇒ **守卫为真不代表结论为真**，
+#   这是清单里第一次记这一族（此前四族都是算完没接线／声明对不上／falsy 判缺席／注释写死数字）。
+# 真路径（现扫源码＋现场记账两路）：_regLoad 的 PPU 分支条件是 addr<0x4000、整个函数没有 case 0x4000、
+#   $4000 落到最后的 default:return this.dataBus（注释自己写着 APU registers are write-only）；真正的
+#   PPU 数据寄存器是 $2007（本通道读到 0 次）；读 $4000 连 _syncPpu 都不触发——read() 的守卫
+#   addr<0x8000&&(addr<0x4000||addr>=0x4020||addr===0x4017) 把 $4000..$4016 整段排除。
+# 本件三件产物：① 现场记账挂钩 IOREAD（装在 newMachine() 之后、one() 之前；★包一层必须透传
+#   constVal，丢了它等于换掉 $8000 段读语义＝会改 golden）；② 四条源码形状守卫＋现场一致性判据
+#   （$4000 每次读都必须"读回＝读前锁存 ∧ 不改锁存 ∧ 不同步 PPU"，违反即红）；③ G13 注记／闸门文本／
+#   golden head.notJudged 三处文本勘正（同一句话在三个产物里都错过，只改一处＝留下一份会继续被引用）。
+# ★对照组从"生产者 docstring 转述"升级成**入库可复现件**：tools/io_latch_probe.js（每个址、每个摆位
+#   各一台新机器，锁存摆 $5a/$37 两个取值，断言不过退出码 1）＋读数 evidence/p5c15_add12_probe.txt。
+#   理由＝上一批 add11c 刚补过一份"docstring 引用了却从来不存在"的证据件，不换第二种形状的同款问题。
+#   探针绊倒生产者两处，都记下来：(a) $4020 那一组"读后锁存没变"**不可分辨**（透传值＝摆位本身，写回
+#     的就是同一个值），所以它不能拿"锁存未改"当证人，分辨只靠 _syncPpu；(b) 第一版把对照组写成"同一
+#     台机器、同一初始锁存 0x5a"——共享一台机器时 $4016/$4017 的 strobe 移位寄存器与 $2007 的 PPU 内部
+#     锁存会在两次读数之间互相污染，而单摆位分不清"透传锁存"与"恒返回常数"。
+#   新读数（值得带走）：$4015 的 bit5＝dataBus&$20（摆 $5a→读回 $00，摆 $37→读回 $20）⇒"读回值里带着
+#   锁存的一位"与"这个读不更新外部锁存"两件事同时成立，别把它们混成一句。
+# 现场读数（工具自计＋探针自印）：网格读过的 io 址＝$4000×1 $4001×4 $4002×1 $4003×1 $4005×1（共 8 次）、
+#   $2007 读到 0 次。⇒ 这组读数顺手暴露了**下一处口径混用**：G13 文案里"逐点 k*:$4000"的 $4000 是流基址
+#   P（$29:$2A），实际 io 读落在 P+Y；而本件的现场判据只压了 $4000 一个址。锁存说法的真正适用域＝
+#   _regLoad 落到 default 的那一段 $4000..$4014（$4015 不更新外部总线、$4016/$4017 是手柄位且 $4017
+#   会 _syncPpu ⇒ 三组都不能并入）。**本件不改这条判据**，留给 add12b，一次只动一件事。
+# ★本段起生产者按第九段立的规矩执行：先把待写内容落 tools/.syntax_gate_tmp.js 过 node --check，
+#   过门后才写正式件并核对两边哈希相同（add12 是本段第一件按此规矩产出的；历史件哈希已入库，不改）。
+# 本段读数（工具自计）：19 条闸门全 PASS，points=14212 判定=14208 观察=4 点行=14212 fails=0，层 119，
+#   探针 37；同参数两跑 golden／闸门文本／stdout 三路 cmp 逐字节相同。
+# ★挂钩会不会扰动读语义，不由我说：14,212 条 t="p" 点行与**已入库** golden 逐字节 cmp 相同
+#   （只有 head 行的 notJudged 文案变＝本来就要改的那一处）。
+# ★哈希同步重算：工具 816bd6a7→e2bb84dc（第 19 行）、golden 2004ff66→7dbdbf29、闸门文本
+#   08b2e695→5f5ace4c、证据闸门文本 cef6670b→9dd27a97（tail -n +4 与闸门文件 cmp 相同）。
+401dbd7f34a67abd86b8937d08ad1d991a919c74e8394ab0102c99c7980f3be2  tools/io_latch_probe.js
+ee80bd1dd6260be9de69024a8037181a7ee9d63bd2d734e8216d58a1961481a0  evidence/p5c15_add12_probe.txt
+4a25b662d6e83910b89dccaeaa8d2b258c567c0aea3c7678502eb95663ff3a9d  evidence/p5c15_producer_add12.py
