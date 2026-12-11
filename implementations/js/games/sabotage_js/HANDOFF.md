@@ -1,5 +1,43 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P28 sabotage-domain D4 第十一片：造机闸门 `$619A` update_flier_create 实现 + tick 接线 + 夹具（Rust 领域线）
+
+- **实现**：updates.rs 增 FLIER_TYPE_TABLE（9 项 `[01 01 00 01 01 01 00 01
+  01]`，status 0..8 索引，heli 2/6→0、plane 4/8→1）+ `update_flier_create`
+  （7 参，机器事实⑯-㉑六阶段）：守卫 `$5B28|$42D9`≠0 → RTS（RNG 不动）；
+  RNG lo+=`$43`（本闸自有 LCG 常数）carry→hi+1、新 lo≥`$42EE` 回退（RNG
+  已耗）；空机槽**正序**槽 0..3（old_status|status==0，与炸弹闸先槽 1
+  不同）；车道哈希 8 轮 ROR `$75`=wave+1/`$74`=0 + SEC/SBC 贪心减（入场
+  C=0 由 `CMP $42EE` 落空所置、无借位 carry 旋入下轮、有借位 TYA 还原；
+  值域 `0..=wave`，python 全验证 W=1..6 max=W−1）；方向位=新 rng_lo&1
+  （0→FlyRight x_hi←`$FE`/x_vel←`$03`/基 2、1→FlyLeft x_hi←`$26`/
+  x_vel←`$FD`/基 4）；车道扫描：status==0 死机永不阻挡、活机 d=
+  FLIER_ROWS[lane]−y 回绕入 `[0,$0B)`∪[`$F5,$100)` 同行时
+  TYPE_TABLE[status]==方向位放行、≠换 NextLane（lane+1、>wave→0、DEC
+  `$79`、=0 GiveUp——wave=0 预算回绕 255 次重试，输出不可见、仅周期数
+  可见的 quirk）；生成尾：y←FLIER_ROWS[lane]、status=基+(`$42DA`≠0?4:0)、
+  y_vel/x_pixel←0、**old_* 不写、保持 stale**（机器不写，如实镜像）。
+- **tick 接线（clock.rs）**：`$42D7` 闸门在 update_shrapnel 后、`$4263`
+  组外每帧执行（对应机器 `$415F` DEC/BNE/重载 `$0A`/JSR `$619A`）；
+  wrapping_sub(1)，=0 → 重载 0x0A + update_flier_create；模块文档 + tick
+  文档更新（`$619A` 已迁移，待迁移剩炮塔+输入、分数/波次、`$69D6` 起爆
+  尾）；空快照测改名 `..._the_gates` + 补 flier_create_counter 断言与
+  rest 字段；新增两 tick 测（counter=1/threshold=0xff → slot 0 右向直升
+  机 y=0x04、counter→0x0A；counter>0 不触发）。
+- **lib.rs**：导出 update_flier_create + FLIER_TYPE_TABLE。
+- **夹具**：新增 `domain_flier_create_tests.rs` 18 测（1 表 pin：
+  FLIER_ROWS/TYPE_TABLE boot RAM 对拍 + 17 差分：两守卫、阈值回退仍耗
+  RNG、lo 进位、满表、正序空槽、右/左向生成、bomber 升级、old_* stale、
+  同型放行、异型换道、死机放行、同行带双边界、预算耗尽 GiveUp、wave=0
+  预算回绕、换道回零）；FlierCreateBoard seed 先清 footprint 再写；
+  diff_case 比 read_fliers 4 槽 + read_rng + `$42D7` 只读；semantic lib.rs
+  注册在 domain_flier_tests 前。
+- **门禁（四件套）**：domain 156（基线 136 + 单测 18 + tick 2）/
+  semantic --lib 133（基线 115 + 夹具 18）/ 集成 3 全绿；fmt --check 干净；
+  clippy 两 sabotage crate 0 警告；check_generated OK。
+- **下一片 P29**：建议序——炮塔转动 + 输入端口、分数/波次计数；`$69D6`
+  起爆尾须先裁决 `$81` 渲染耦合位（见 evaluation §7）。
+
 ## 2026-12-11 P27 sabotage-domain D4 第十片：炸弹投放闸门 `$6928` update_bomb_drop 实现 + tick 接线 + 夹具（Rust 领域线）
 
 - **实现**：updates.rs 增 `update_bomb_drop`（守卫 → 弹槽扫描 → 逐机扫描 →

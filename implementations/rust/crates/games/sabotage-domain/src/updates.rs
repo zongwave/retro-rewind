@@ -476,6 +476,333 @@ pub fn update_shells(shells: &mut [Shell; SHELL_SLOTS], steerable: u8, gun_angle
     }
 }
 
+#[cfg(test)]
+mod flier_create_tests {
+    use super::*;
+
+    /// Runs `update_flier_create` once over the given state and returns the
+    /// diffed board (fliers, rng).
+    fn run_create(
+        fliers: [Flier; FLIER_SLOTS],
+        rng: u16,
+        bomber_mode: u8,
+        wave_counter: u8,
+        threshold: u8,
+    ) -> ([Flier; FLIER_SLOTS], u16) {
+        let mut fliers = fliers;
+        let mut rng = rng;
+        update_flier_create(
+            &mut fliers,
+            &mut rng,
+            0,
+            0,
+            bomber_mode,
+            wave_counter,
+            threshold,
+        );
+        (fliers, rng)
+    }
+
+    /// A live flier record — the fields the lane scan reads.
+    fn live_flier(status: u8, y: u8) -> Flier {
+        Flier {
+            old_status: status,
+            status,
+            y,
+            ..Flier::default()
+        }
+    }
+
+    #[test]
+    fn an_active_sabotage_side_stops_the_gate() {
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        let mut rng = 0x0000;
+        update_flier_create(&mut fliers, &mut rng, 1, 0, 0, 0, 0xFF);
+        assert_eq!(fliers, [Flier::default(); FLIER_SLOTS]);
+        assert_eq!(rng, 0x0000);
+    }
+
+    #[test]
+    fn a_pending_delay_stops_the_gate() {
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        let mut rng = 0x0000;
+        update_flier_create(&mut fliers, &mut rng, 0, 1, 0, 0, 0xFF);
+        assert_eq!(fliers, [Flier::default(); FLIER_SLOTS]);
+        assert_eq!(rng, 0x0000);
+    }
+
+    #[test]
+    fn an_above_threshold_draw_backs_off_but_still_spends_the_rng() {
+        // lo $10 + $43 = $53 ≥ $20 — the gate backs off, but the step stays.
+        let (fliers, rng) = run_create([Flier::default(); FLIER_SLOTS], 0x0010, 0, 0, 0x20);
+        assert_eq!(rng, 0x0053);
+        assert_eq!(fliers, [Flier::default(); FLIER_SLOTS]);
+    }
+
+    #[test]
+    fn a_low_byte_carry_increments_the_high_byte() {
+        // lo $F0 + $43 wraps to $33 and carries into hi $10 → $11; the
+        // draw $33 < $FF spawns a leftward helicopter on row 0.
+        let (fliers, rng) = run_create([Flier::default(); FLIER_SLOTS], 0x10F0, 0, 0, 0xFF);
+        assert_eq!(rng, 0x1133);
+        assert_eq!(
+            fliers[0],
+            Flier {
+                y: FLIER_ROWS[0],
+                x_column: 0x26,
+                x_velocity: 0xFD,
+                status: 4,
+                ..Flier::default()
+            }
+        );
+    }
+
+    #[test]
+    fn a_full_table_ends_the_gate() {
+        let fliers = [
+            live_flier(2, 0x04),
+            live_flier(2, 0x12),
+            live_flier(2, 0x20),
+            live_flier(2, 0x2E),
+        ];
+        let (after, rng) = run_create(fliers, 0x0000, 0, 0, 0xFF);
+        assert_eq!(after, fliers);
+        assert_eq!(rng, 0x0043);
+    }
+
+    #[test]
+    fn the_first_free_slot_wins_in_slot_order() {
+        // Slots 0 and 1 are occupied — unlike the bomb gate, the spawn
+        // takes the first free record in slot order: slot 2. Both sit off
+        // the spawn row, so the lane scan ignores them.
+        let fliers = [
+            live_flier(2, 0x12),
+            live_flier(4, 0x20),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let (after, _) = run_create(fliers, 0x0000, 0, 0, 0xFF);
+        assert_eq!(after[0], fliers[0]);
+        assert_eq!(after[1], fliers[1]);
+        assert_eq!(
+            after[2],
+            Flier {
+                y: FLIER_ROWS[0],
+                x_column: 0x26,
+                x_velocity: 0xFD,
+                status: 4,
+                ..Flier::default()
+            }
+        );
+        assert_eq!(after[3], Flier::default());
+    }
+
+    #[test]
+    fn a_rightward_draw_spawns_a_rightward_helicopter() {
+        // lo $01 + $43 = $44 — bit 0 clear flies right.
+        let (fliers, rng) = run_create([Flier::default(); FLIER_SLOTS], 0x0001, 0, 0, 0xFF);
+        assert_eq!(rng, 0x0044);
+        assert_eq!(
+            fliers[0],
+            Flier {
+                y: FLIER_ROWS[0],
+                x_column: 0xFE,
+                x_velocity: 3,
+                status: 2,
+                ..Flier::default()
+            }
+        );
+    }
+
+    #[test]
+    fn a_leftward_draw_spawns_a_leftward_helicopter() {
+        // lo $00 + $43 = $43 — bit 0 set flies left.
+        let (fliers, _) = run_create([Flier::default(); FLIER_SLOTS], 0x0000, 0, 0, 0xFF);
+        assert_eq!(
+            fliers[0],
+            Flier {
+                y: FLIER_ROWS[0],
+                x_column: 0x26,
+                x_velocity: 0xFD,
+                status: 4,
+                ..Flier::default()
+            }
+        );
+    }
+
+    #[test]
+    fn the_comm_flag_upgrades_the_spawn_to_a_bomber() {
+        let (right, _) = run_create([Flier::default(); FLIER_SLOTS], 0x0001, 1, 0, 0xFF);
+        assert_eq!(right[0].status, 6);
+        let (left, _) = run_create([Flier::default(); FLIER_SLOTS], 0x0000, 1, 0, 0xFF);
+        assert_eq!(left[0].status, 8);
+    }
+
+    #[test]
+    fn the_spawn_leaves_the_old_records_stale() {
+        // A free record (old_status | status == 0) can still carry stale
+        // mirror bytes — the spawn never writes them.
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        fliers[0] = Flier {
+            old_y: 0x66,
+            old_x_column: 0x55,
+            old_x_pixel: 0x44,
+            ..Flier::default()
+        };
+        let (after, _) = run_create(fliers, 0x0000, 0, 0, 0xFF);
+        assert_eq!(after[0].old_y, 0x66);
+        assert_eq!(after[0].old_x_column, 0x55);
+        assert_eq!(after[0].old_x_pixel, 0x44);
+        assert_eq!(after[0].status, 4);
+    }
+
+    #[test]
+    fn a_matching_type_neighbour_never_blocks() {
+        // The rightward draw (dir 0) meets a helicopter (type 0) on the
+        // spawn row — a matching type never blocks; the spawn takes slot 1.
+        let fliers = [
+            live_flier(2, FLIER_ROWS[0]),
+            Flier::default(),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let (after, _) = run_create(fliers, 0x0001, 0, 0, 0xFF);
+        assert_eq!(after[0], fliers[0]);
+        assert_eq!(after[1].status, 2);
+        assert_eq!(after[1].y, FLIER_ROWS[0]);
+    }
+
+    #[test]
+    fn an_opposite_type_neighbour_moves_the_spawn_to_the_next_lane() {
+        // wave 2, hi $00 → lane 0; the plane (type 1) on row 0 rejects the
+        // rightward draw (dir 0) — the spawn retries lane 1 and rows[1].
+        let fliers = [
+            live_flier(4, FLIER_ROWS[0]),
+            Flier::default(),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let (after, _) = run_create(fliers, 0x0001, 0, 2, 0xFF);
+        assert_eq!(after[1].status, 2);
+        assert_eq!(after[1].y, FLIER_ROWS[1]);
+    }
+
+    #[test]
+    fn a_dead_record_never_blocks_the_lane() {
+        // A retired record (status 0, stale mirror) on the spawn row is
+        // skipped by the lane scan; the free slot 1 still spawns.
+        let fliers = [
+            Flier {
+                old_status: 2,
+                y: FLIER_ROWS[0],
+                ..Flier::default()
+            },
+            Flier::default(),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let (after, _) = run_create(fliers, 0x0000, 0, 0, 0xFF);
+        assert_eq!(after[0].old_status, 2);
+        assert_eq!(after[1].status, 4);
+        assert_eq!(after[1].y, FLIER_ROWS[0]);
+    }
+
+    #[test]
+    fn the_same_row_band_covers_both_wrapping_boundaries() {
+        // d = rows[0] − y: the same-row band is `[0, $0B)` ∪ `[$F5, $100)`.
+        // With wave 1 the one retry exhausts the budget, so a blocked lane
+        // gives up while a clear lane spawns on row 0.
+        for (y, blocks) in [(0xFA, true), (0xF9, false), (0x10, false), (0x0F, true)] {
+            let fliers = [
+                live_flier(4, y),
+                Flier::default(),
+                Flier::default(),
+                Flier::default(),
+            ];
+            let (after, _) = run_create(fliers, 0x0001, 0, 1, 0xFF);
+            if blocks {
+                assert_eq!(after[1], Flier::default(), "y={y:#04X} must block the lane");
+            } else {
+                assert_eq!(after[1].y, FLIER_ROWS[0], "y={y:#04X} must clear");
+            }
+        }
+    }
+
+    #[test]
+    fn an_exhausted_retry_budget_gives_up() {
+        // wave 1, hi $10 → lane 0; the plane on row 0 rejects the rightward
+        // draw — the one retry moves to lane 1, the budget hits zero and
+        // the gate gives up without spawning.
+        let fliers = [
+            live_flier(4, FLIER_ROWS[0]),
+            Flier::default(),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let (after, rng) = run_create(fliers, 0x1001, 0, 1, 0xFF);
+        assert_eq!(rng, 0x1044);
+        assert_eq!(after, fliers);
+    }
+
+    #[test]
+    fn a_zero_wave_wraps_the_retry_budget_to_255() {
+        // The machine's quirk: wave 0 loads budget $00, so the first DEC
+        // wraps to $FF — the lane-0 block retries 255 times before the
+        // wrapped budget hits zero and the gate gives up. (Output-identical
+        // to an immediate give-up, but the loop must terminate.)
+        let fliers = [
+            live_flier(4, FLIER_ROWS[0]),
+            Flier::default(),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let (after, _) = run_create(fliers, 0x0001, 0, 0, 0xFF);
+        assert_eq!(after, fliers);
+    }
+
+    #[test]
+    fn the_next_lane_wrap_restarts_at_lane_zero() {
+        // wave 2, hi $29 → lane 2; the plane on row 2 rejects the draw —
+        // lane 3 wraps to 0, and the clear lane 0 spawns there.
+        let fliers = [
+            live_flier(4, FLIER_ROWS[2]),
+            Flier::default(),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let (after, _) = run_create(fliers, 0x2901, 0, 2, 0xFF);
+        assert_eq!(after[0], fliers[0]);
+        assert_eq!(after[1].status, 2);
+        assert_eq!(after[1].y, FLIER_ROWS[0]);
+    }
+
+    #[test]
+    fn the_lane_hash_stays_inside_the_row_table() {
+        // The hash's range property: for every RNG high byte and every
+        // wave counter the lane lands in `0..=wave_counter` — the row-table
+        // canary can never fire on contract input.
+        for wave in 0..=5u8 {
+            for hi in 0..=0xFFu16 {
+                let (fliers, _) = run_create(
+                    [Flier::default(); FLIER_SLOTS],
+                    (hi << 8) | 0x01,
+                    0,
+                    wave,
+                    0xFF,
+                );
+                let lane = FLIER_ROWS
+                    .iter()
+                    .position(|&row| row == fliers[0].y)
+                    .expect("spawn inside the row table");
+                assert!(
+                    (lane as u8) <= wave,
+                    "lane {lane} escaped wave {wave} at hi {hi:#04X}"
+                );
+            }
+        }
+    }
+}
+
 /// The four y-move tables of the saboteur walk (`$5B2E`/`$5B35`/`$5B43`/
 /// `$5B3C` — note the machine lays them out in the order 0, 1, 3, 2). Each is
 /// seven signed row steps, indexed by the horizontal countdown's old value
@@ -1303,6 +1630,174 @@ pub fn update_bomb_drop(
         bomb.velocity_index = 0;
         *bomb_drop_counter = bomb_drop_counter.wrapping_sub(1);
         return;
+    }
+}
+
+/// `$6281`: the flier type table indexed by the status byte — the lane
+/// scan's same-row check compares it against the new flier's direction
+/// bit. The machine reads `$6281 + status`, so the nine entries start at
+/// `$6281` itself: the helicopters (statuses 2/6) map to 0 and the planes
+/// (statuses 4/8) to 1.
+pub const FLIER_TYPE_TABLE: [u8; 9] = [0x01, 0x01, 0x00, 0x01, 0x01, 0x01, 0x00, 0x01, 0x01];
+
+/// `$619A`: the flier-create gate — seed one flier record from the RNG draw
+/// when the `$42D7` frame counter hits zero.
+///
+/// The routine runs in six phases:
+///
+/// 1. **Guard** (`$619A`): an active sabotage side or a pending mode
+///    transition (`$5B28 | $42D9`) stops the gate before the RNG steps.
+/// 2. **RNG** (`$61A3`): the low byte steps by `$43` — this gate's own LCG
+///    constant — and the carry increments the high byte. The new low byte
+///    is the spawn draw: at or above `flier_create_threshold` (`$42EE`)
+///    the gate backs off, but the RNG step already happened.
+/// 3. **Slot scan** (`$61B6`): the first free flier record wins, scanned
+///    in slot order (unlike the bomb gate, which probes slot 1 first);
+///    a full table ends the gate.
+/// 4. **Lane hash** (`$61CC`): eight rounds of rotate-and-greedily-subtract
+///    map the (possibly incremented) RNG high byte onto a lane index in
+///    `0..=wave_counter` — the wave counter seeds the rotator, and each
+///    round subtracts the rotated bits only while the accumulator stays
+///    non-negative (the greedy `BCS`/`TYA` pair). The chain enters with
+///    carry clear — the `CMP $42EE` fall-through — and every round's
+///    no-borrow carry feeds the next rotate.
+/// 5. **Direction** (`$61EB`): the new RNG low byte's bit 0 — clear flies
+///    right (status base 2), set flies left (status base 4). The wave
+///    counter also loads the retry budget once.
+/// 6. **Lane scan** (`$61F7`): each live record (status ≠ 0) on the same
+///    row — the u8 row difference lands in `[0, $0B)` or `[$F5, $100)` —
+///    compares its type-table byte against the direction: a matching type
+///    never blocks, an opposite type moves the spawn to the next lane
+///    (`lane + 1`, wrapping to zero above the wave counter) and spends one
+///    retry; an exhausted budget gives up. A zero wave counter wraps the
+///    budget to 255 retries. When the scan clears, the record spawns:
+///    y ← `flier_rows[lane]`, the direction's x column/velocity, the
+///    status plus four in bomber mode, and zeroed velocities/pixel — the
+///    old_* mirror keeps its stale bytes (the machine never writes them).
+pub fn update_flier_create(
+    fliers: &mut [Flier; FLIER_SLOTS],
+    rng: &mut u16,
+    sabotage_side: u8,
+    delay_counter: u8,
+    bomber_mode: u8,
+    wave_counter: u8,
+    flier_create_threshold: u8,
+) {
+    if sabotage_side | delay_counter != 0 {
+        return;
+    }
+
+    // `$61A3`: the `$43` step — the carry rides into the high byte.
+    *rng = rng.wrapping_add(0x0043);
+    let rng_lo = (*rng & 0xFF) as u8;
+    // `$61B1`: the spawn draw — at or above the threshold the gate backs
+    // off, but the RNG step already happened.
+    if rng_lo >= flier_create_threshold {
+        return;
+    }
+
+    // `$61B6`: the first free record wins, in slot order.
+    let Some((slot, _)) = fliers
+        .iter()
+        .enumerate()
+        .find(|(_, flier)| flier.old_status | flier.status == 0)
+    else {
+        return;
+    };
+
+    // `$61CC`: the lane hash — eight rounds of rotating the wave counter
+    // and greedily subtracting its bits from the RNG high byte. The chain
+    // enters with carry clear (the `CMP $42EE` fall-through) and each
+    // round's no-borrow carry feeds the next rotate.
+    assert!(wave_counter <= 5, "wave counter outside the 0..=5 contract");
+    let mut rotated_wave = wave_counter.wrapping_add(1);
+    let mut rotated_zero = 0u8;
+    let mut accumulator = (*rng >> 8) as u8;
+    let mut carry = false;
+    for _ in 0..8 {
+        let shifted_in = rotated_wave & 1;
+        rotated_wave = (u8::from(carry) << 7) | (rotated_wave >> 1);
+        rotated_zero = (shifted_in << 7) | (rotated_zero >> 1);
+        // SEC/SBC: subtract only while the accumulator stays non-negative
+        // (the greedy `BCS`/`TYA` pair); the no-borrow carry rotates next.
+        if accumulator >= rotated_zero {
+            accumulator = accumulator.wrapping_sub(rotated_zero);
+            carry = true;
+        } else {
+            carry = false;
+        }
+    }
+    assert!(
+        (accumulator as usize) < FLIER_ROWS.len(),
+        "lane hash escaped the row table"
+    );
+    let mut lane = accumulator;
+
+    // `$61EB`: the direction bit — clear flies right, set flies left.
+    let direction = rng_lo & 1;
+    // `$61F2`: the retry budget — the wave counter, loaded once. A zero
+    // wave wraps the `DEC` to 255 retries (the machine's quirk).
+    let mut budget = wave_counter;
+
+    // `$61F7`: the lane scan — live records on the spawn row compare their
+    // type against the direction; an opposite type moves the lane and
+    // spends one retry, a dead record or a different row never blocks.
+    loop {
+        let mut next_lane = false;
+        for flier in fliers.iter() {
+            if flier.status == 0 {
+                continue;
+            }
+            // `$6200`: the u8 row difference against the lane's row — the
+            // wrap puts "same row" at `[0, $0B)` and `[$F5, $100)`.
+            let difference = FLIER_ROWS[lane as usize].wrapping_sub(flier.y);
+            if (0x0B..0xF5).contains(&difference) {
+                continue;
+            }
+            // `$620F`: a same-row neighbour of the opposite type moves the
+            // spawn to the next lane; a matching type never blocks.
+            assert!(
+                (flier.status as usize) < FLIER_TYPE_TABLE.len(),
+                "flier status outside the type-table window"
+            );
+            if FLIER_TYPE_TABLE[flier.status as usize] != direction {
+                next_lane = true;
+                break;
+            }
+        }
+        if !next_lane {
+            // `$6223`: the record spawns — the old_* mirror keeps its
+            // stale bytes; the machine never writes them here.
+            let flier = &mut fliers[slot];
+            flier.y = FLIER_ROWS[lane as usize];
+            let mut status: u8 = if direction == 0 {
+                flier.x_column = 0xFE;
+                flier.x_velocity = 0x03;
+                2
+            } else {
+                flier.x_column = 0x26;
+                flier.x_velocity = 0xFD;
+                4
+            };
+            // `$624C`: the comm flag upgrades the helicopter to a bomber.
+            if bomber_mode != 0 {
+                status = status.wrapping_add(4);
+            }
+            flier.status = status;
+            flier.y_velocity = 0;
+            flier.x_pixel = 0;
+            return;
+        }
+        // `$6260`: wrap the lane above the wave counter, spend one retry
+        // and rescan; an exhausted budget gives up.
+        lane = lane.wrapping_add(1);
+        if lane > wave_counter {
+            lane = 0;
+        }
+        budget = budget.wrapping_sub(1);
+        if budget == 0 {
+            return;
+        }
     }
 }
 

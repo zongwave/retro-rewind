@@ -13,7 +13,7 @@ without an Apple II emulator.
 | D1 | Snapshot protocol (`DomainSnapshot`, entity records, BCD scores, 8.8 fixed point) | done |
 | D2 | Read-only mirror (`GameState::from_snapshot`, queries, ground/landing helpers) | done |
 | D3 | Pure rules (`rules.rs`: score arithmetic, drop gates, turret, hit windows) | done |
-| D4 | Fixed-step tick (entity updates and collisions) | in progress: flier slice (`$628A`), bomb motion slice (`$69D6`), para motion slice (`$4ABE`), shrapnel spawn slice (`$510E`), para landing slice (`$4B0D` + landing branch), shell motion slice (`$5EAC`), saboteur walk slice (`$58F8`), shrapnel motion slice (`$52EE`), para-drop gate slice (`$441C` + `$454D`), bomb-drop gate slice (`$6928`) |
+| D4 | Fixed-step tick (entity updates and collisions) | in progress: flier slice (`$628A`), bomb motion slice (`$69D6`), para motion slice (`$4ABE`), shrapnel spawn slice (`$510E`), para landing slice (`$4B0D` + landing branch), shell motion slice (`$5EAC`), saboteur walk slice (`$58F8`), shrapnel motion slice (`$52EE`), para-drop gate slice (`$441C` + `$454D`), bomb-drop gate slice (`$6928`), flier-create gate slice (`$619A`) |
 | D5 | Front-end ports (native/WASM rendering) | planned |
 
 `sabotage-semantic` remains the behavioural oracle. `SemanticMachine::domain_snapshot()`
@@ -131,13 +131,36 @@ retired flier's stale mirror still blocks a lane whose window
 `[point − 5, point + 8)` covers its old column. The first flier that passes
 commits the bomb — status ← x_velocity, x_lo ← old_x_pixel, y ← old_y +
 `$0B`, velocity_index ← 0 — decrements `$42DB` and returns, so one gate
-frame drops at most one bomb. The tick refactors to the machine's order —
+frame drops at most one bomb. The flier-create gate slice (`$619A`) joins
+the same gate frame behind the bomb half — the machine's `$415F` DEC gate,
+outside the `$4263` group so it runs every frame: the guard stops the
+routine before the RNG steps when the sabotage side (`$5B28`) or the delay
+counter (`$42D9`) is nonzero; the low byte steps by this gate's own `$43`
+LCG constant with the carry riding into the high byte, and a fresh low byte
+at or above the create threshold (`$42EE`) backs the gate off — after the
+RNG step already happened; the free-slot scan takes the first record in
+slot order (unlike the bomb gate's slot-1-first probe); the lane hash runs
+eight rounds of rotating `wave_counter + 1` against zero with
+`SEC`/`SBC` greedy subtraction — entering with carry clear (the
+`CMP $42EE` fall-through) so the lane lands in `0..=wave_counter`; the
+direction bit is the fresh low byte's bit 0 (clear flies right, status base
+2; set flies left, status base 4) and the wave counter also loads the retry
+budget once; the lane scan checks live records on the spawn row — the u8
+row difference lands in `[0, $0B)` or `[$F5, $100)` — and a matching type
+never blocks, an opposite type moves the spawn to the next lane (wrapping
+above the wave counter) and spends one retry until the budget hits zero and
+the gate gives up (a zero wave counter wraps the budget to 255 retries); the
+surviving record spawns with `y ← flier_rows[lane]`, the direction's column
+and velocity, the status plus four in bomber mode, and zeroed velocities
+and pixel — the `old_*` mirror keeps its stale bytes. The tick refactors to
+the machine's order —
 `check_sabotage`, `update_paras`, `update_shells`, `update_bombs`, the drop
 gate (`$42D6` DEC, reload `$15` at zero, `update_para_drop` then
-`update_bomb_drop`), `update_fliers`, `update_shrapnel` —
+`update_bomb_drop`), `update_fliers`, `update_shrapnel`, the flier-create gate (`$42D7` DEC, reload `$0A` at zero, `update_flier_create`) —
 so the gate sees this frame's released landing slots and the flier positions
 the `do_updates` block has not moved yet. Rendering side
 effects stay out of the domain contract, and
+`sabotage-semantic/src/domain_flier_create_tests.rs` /
 `sabotage-semantic/src/domain_flier_tests.rs` /
 `domain_bomb_tests.rs` / `domain_bomb_drop_tests.rs` /
 `domain_para_tests.rs` /

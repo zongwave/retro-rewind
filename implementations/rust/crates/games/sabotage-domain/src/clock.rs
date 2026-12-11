@@ -26,10 +26,14 @@
 //! - `$6928` bomb-drop gate: the bomb half of the same `$42D6` frame event
 //!   ([`update_bomb_drop`](crate::updates::update_bomb_drop)), right behind
 //!   the paratrooper half in the machine's `$414B`/`$414E` JSR pair.
+//! - `$619A` flier-create gate: the `$42D7` frame event (DEC, reload
+//!   `$0A`, [`update_flier_create`](crate::updates::update_flier_create))
+//!   joined the tick after `do_updates`, where the machine's `$415F` DEC
+//!   lands.
 //!
 //! Not yet migrated (each will land as its own diffed slice): the `$69D6`
-//! detonation tail, the `$619A` flier-create gate as a frame event, turret
-//! rotation with its input port, and the score/wave counters.
+//! detonation tail, turret rotation with its input port, and the score/wave
+//! counters.
 //!
 //! `$5EAC` shell update joined the tick as a motion-only slice: the screen
 //! probe that retires shells on para/bomb/flier hits reads HIRES and stays
@@ -37,8 +41,8 @@
 
 use crate::state::DomainSnapshot;
 use crate::updates::{
-    check_sabotage, update_bomb_drop, update_bombs, update_fliers, update_para_drop, update_paras,
-    update_shells, update_shrapnel, ParaDropWorld, ParaWorld,
+    check_sabotage, update_bomb_drop, update_bombs, update_flier_create, update_fliers,
+    update_para_drop, update_paras, update_shells, update_shrapnel, ParaDropWorld, ParaWorld,
 };
 
 /// Advance the domain model by one fixed-step frame.
@@ -83,6 +87,12 @@ use crate::updates::{
 /// (via `explode_para` → `add_shrapnel`) get their first motion step here,
 /// after the RNG the spawn left behind, and the gun timer the saboteur's
 /// ExplodeGun wrote earlier in the frame gates the ground-line retirement.
+///
+/// The `$42D7` flier-create gate closes the frame: the machine's `$415F`
+/// DEC runs after `do_updates`, so the gate reads the flier records
+/// `update_fliers` moved this frame, and its spawn draw spends the RNG
+/// the shrapnel walk left behind. Like the `$42D6` gate, the counter
+/// wraps `$00` → `$FF` without firing.
 pub fn tick(snapshot: &mut DomainSnapshot) {
     // `$58F8` runs first in the machine's main-loop group (`$412F`, before
     // `update_paras` and the `do_updates` flier recount), so it sees the
@@ -159,6 +169,24 @@ pub fn tick(snapshot: &mut DomainSnapshot) {
         &mut snapshot.rng_state,
         snapshot.exploding_gun_counter,
     );
+
+    // `$415F`: the flier-create gate — outside the `$4263` group, so it
+    // runs every frame. DEC `$42D7`; at zero the machine reloads `$0A` and
+    // calls try_create_flier (`$619A`), which reads the flier records
+    // `update_fliers` moved above and spawns into the first free slot.
+    snapshot.flier_create_counter = snapshot.flier_create_counter.wrapping_sub(1);
+    if snapshot.flier_create_counter == 0 {
+        snapshot.flier_create_counter = 0x0A;
+        update_flier_create(
+            &mut snapshot.fliers,
+            &mut snapshot.rng_state,
+            snapshot.sabotage_side,
+            snapshot.delay_counter,
+            snapshot.bomber_mode,
+            snapshot.wave_counter,
+            snapshot.flier_create_threshold,
+        );
+    }
 }
 
 #[cfg(test)]
@@ -167,9 +195,10 @@ mod tests {
     use crate::entities::{Bomb, Flier, Para, Shell, Shrapnel};
     use crate::score::Fixed8x8;
     use crate::state::{BOMB_SLOTS, FLIER_SLOTS, PARA_SLOTS, SHELL_SLOTS};
+    use crate::updates::FLIER_ROWS;
 
     #[test]
-    fn tick_on_an_empty_snapshot_only_steps_the_shrapnel_rng_and_the_gate() {
+    fn tick_on_an_empty_snapshot_only_steps_the_shrapnel_rng_and_the_gates() {
         let mut snapshot = DomainSnapshot::default();
         let before = snapshot.clone();
         tick(&mut snapshot);
@@ -182,9 +211,13 @@ mod tests {
         // so the gate never fires on an empty frame and the RNG is untouched
         // by it.
         assert_eq!(snapshot.drop_event_counter, 0xff);
+        // The `$42D7` flier-create gate wraps the same way — neither gate
+        // fires on an empty frame, and neither steps the RNG.
+        assert_eq!(snapshot.flier_create_counter, 0xff);
         let mut rest = snapshot.clone();
         rest.rng_state = before.rng_state;
         rest.drop_event_counter = before.drop_event_counter;
+        rest.flier_create_counter = before.flier_create_counter;
         assert_eq!(rest, before);
         assert_eq!(snapshot.active_bomber_count, 0);
     }
@@ -273,6 +306,43 @@ mod tests {
         // DEC only: `$05` → `$04`, no reload, no drop.
         assert_eq!(snapshot.drop_event_counter, 4);
         assert_eq!(snapshot.paras[0], Para::default());
+    }
+
+    #[test]
+    fn tick_creates_a_flier_when_the_create_counter_hits_zero() {
+        let mut snapshot = DomainSnapshot {
+            flier_create_counter: 1,
+            flier_create_threshold: 0xff,
+            ..DomainSnapshot::default()
+        };
+        tick(&mut snapshot);
+        // The `$42D7` gate fired: the counter reloaded to `$0A` and the
+        // spawn draw — the shrapnel-stepped RNG low byte `$5E`, even →
+        // rightward — seeded slot 0 on row 0.
+        assert_eq!(snapshot.flier_create_counter, 0x0a);
+        assert_eq!(
+            snapshot.fliers[0],
+            Flier {
+                y: FLIER_ROWS[0],
+                x_column: 0xFE,
+                x_velocity: 3,
+                status: 2,
+                ..Flier::default()
+            }
+        );
+    }
+
+    #[test]
+    fn tick_does_not_create_while_the_create_counter_is_above_zero() {
+        let mut snapshot = DomainSnapshot {
+            flier_create_counter: 2,
+            flier_create_threshold: 0xff,
+            ..DomainSnapshot::default()
+        };
+        tick(&mut snapshot);
+        // DEC only: `$02` → `$01`, no reload, no spawn.
+        assert_eq!(snapshot.flier_create_counter, 1);
+        assert_eq!(snapshot.fliers, [Flier::default(); FLIER_SLOTS]);
     }
 
     #[test]
