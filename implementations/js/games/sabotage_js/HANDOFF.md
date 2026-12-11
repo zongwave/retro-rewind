@@ -1,5 +1,15 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P49 sabotage-domain D4 第三十二片：炸弹族八 seed 扫描——帧 38 接触起爆形状全 seed 保持 + flier 生成级联登记（`$81` RNG 尾泄漏进造机闸，双向）+ 边界 137/213 机理解开（Rust 领域线）
+
+- **动机（计划内）**：P48 候选②——多 seed 扫描扩到炸弹场景，验证炸弹族分类在多 seed 下成立。候选①（JS 声音渲染）经查已在 P2 搬迁批（`dc9ab26`）完成——`workshop/web/main.js` 有 `pumpAudio`/`spkrToggles`→PCM 路径，陈旧项，不做。
+- **扫描形态**：炸弹场景（`seed_bomber_wave` 停左向 flier 入投放窗 + 弹预算 `$42DB`=4）× seed 0-7，RNG poke `$42E4/E5` = seed 派生固定公式（同 P48，domain_snapshot 之前，双侧读同一 RAM）；帧 0..120——避开最早游戏结束边界 137（边界归 P43 族，本片不断言），分歧帧 collect_evidence + classify_frame + resync。
+- **结果**：八 seed 全部分歧仅帧 38——炸弹族形状跨 seed 保持：`$81` 接触早爆 + bomb 退役 + 炮侧级联（timer 武装 + 角度锁存）；bomb_ret=1 / gun_explode=1 / 终态锁步逐 seed 成立。边界观察（机理解开，不断言）：seed 0/3/4/5/6/7=帧 137——接裂武装 `$63`(99) 后逐帧 DEC，38+99=137；seed 1/2=帧 213——其 RNG 投出第二颗炸弹（status=3），帧 114 y≥`$AC` 位置腿（双侧同建模、无分歧）起爆 → 再武装 → 114+99=213。
+- **新族 flier 生成级联**：八 seed 中四个在帧 38 除炸弹接触外还有 fliers[1] 生成发散——seed 1/2：机器生成（status 6 / 右向 vel 3）/ 域未生成；seed 3/4：域生成（seed 3 status 8 左向 vel `$FD`，seed 4 status 6 右向）/ 机器未生成——**双向**。根因：炸弹接裂只在机器侧起爆 → 消耗 burst RNG → 机器的 flier 生成闸读到 post-burst RNG、域读 pre-burst → 生成决策分叉。flier 生成建模本身正确（P47；P48 fire 扫描无生成发散——shell 命中的 RNG 分叉恰未撞上生成闸开启帧）。级联只在帧 38（resync 后 RNG 重同步）。
+- **登记**：`ProbeEvidence.flier_spawn_cascade` = `!bomb_retired.is_empty() && rng_moved`（同帧炸弹接裂 + RNG 移动 = 级联证人）；classify_frame 注册表 `fliers[i]` ∨ cascade；flier 退役断言放宽为 `probe_hit ∨ shrapnel_flier ∨ cascade`（seed 3/4 的 domain-active ∧ machine-inactive 落入 flier_retired，但无 shell/burst+score 证人——帧 38 score_up=false，接裂不起爆加分）。健全性：flier status 写者全表新增第 5 个分叉源——生成闸 RNG 级联；bomb_retired 只在帧 38 点亮 → 放宽仅限接裂帧；P48（bomb_ret=0）与 P42/P43（帧 38 无 flier 发散）不受影响。
+- **门禁（工作区）**：domain lib **243** / semantic --lib **195**（194+1）/ 集成 3（golden/smoke/tape_digest）/ fmt --check / clippy domain 0 警告、semantic 新代码 0 警告（既有 22 条在未触碰文件）/ rustdoc 零漂移（改动文件是 `cfg(test)` 模块，rustdoc 不收录，构造性成立）/ check_generated OK。
+- **P50 候选**：① flier 生成级联受控取证——炸弹场景下控制两侧 RNG 分支（机器 post-burst / 域 pre-burst）命中生成闸开启帧，把「生成决策 = f(RNG 字）」钉成一一对应（现状是四 seed 双向自然分叉 + 登记闭合，缺受控因果证据）；② 多 seed 扫描扩到 para 场景（P38 式 para drop/landing 族），炸弹/开火/伞兵三大事件族并列。
+
 ## 2026-12-11 P48 sabotage-domain D4 第三十一片：分歧框架健壮性——八 seed 扫描 29 个非边界分歧帧全登记族闭合 + shrapnel-flier 族登记（`$5552` 屏幕门控未接线）+「+11」BCD 原始字节误读解开（Rust 领域线）
 
 - **动机（计划内）**：P47 候选①——分歧框架健壮性：多 seed 所有分歧可分类断言，挖未登记族。

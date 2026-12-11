@@ -323,6 +323,26 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
    `$5D51` 重置/`$6A79` 炸弹起爆，唯一 WarmInit 入口 = `$4204` timer 归零。
    `updates.rs` `check_fall_hit` 文档修正为「绘制腿」（旧措辞 "erase draw"
    与代码矛盾；零行为改动）。
+   **P49 炸弹族八 seed 扫描落地**：`domain_tick_frame_tests.rs` 新增
+   `the_bomb_contact_family_holds_across_the_eight_seed_sweep`——炸弹场景
+   （`seed_bomber_wave` 停左向 flier 入投放窗 + 弹预算）× seed 0-7，RNG poke
+   同 P48 公式（domain_snapshot 之前，双侧读同一 RAM）；帧 0..120（避开最早
+   边界 137，边界归 P43 族不断言）：分歧帧走 collect_evidence +
+   classify_frame + resync。八 seed 实测全部分歧仅帧 38——炸弹族形状跨 seed
+   保持（`$81` 接触早爆 + bomb 退役 + 炮侧级联武装），bomb_ret=1 /
+   gun_explode=1 / 终态锁步逐 seed 成立。边界观察（机理解开，不断言）：
+   seed 0/3/4/5/6/7=帧 137（接裂武装 `$63` 后 DEC 99 帧），seed 1/2=帧 213——
+   其 RNG 投出第二颗炸弹（status=3），帧 114 y≥`$AC` 位置腿（双侧同建模、无
+   分歧）起爆再武装（114+99=213）。**新登记族 flier 生成级联**：八 seed 中
+   四个在帧 38 还有 fliers[1] 生成发散（seed 1/2 机器生成/域未生成；seed 3/4
+   域生成/机器未生成——双向）。根因 = 炸弹接裂只在机器侧起爆 → 消耗 burst
+   RNG → 机器的 flier 生成闸读 post-burst RNG、域读 pre-burst → 生成决策分叉
+   （flier 生成建模本身正确，P47；P48 fire 扫描无生成发散——shell 命中的 RNG
+   分叉恰未撞上生成闸开启帧）。证人 = 同帧 bomb_retired ∧ rng_moved
+   （`flier_spawn_cascade`），注册表 `fliers[i]` ∨ cascade，flier 退役断言放宽
+   为 probe_hit ∨ shrapnel_flier ∨ cascade。健全性：flier status 写者全表新增
+   第 5 个分叉源（生成闸 RNG 级联）；bomb_retired 只在帧 38 点亮 → 放宽仅限
+   接裂帧，P48（bomb_ret=0）与 P42/P43（帧 38 无 flier 发散）不受影响。
 5. **前端接入**：原生/WASM 渲染端口；兼容后端继续作为回归 oracle。
 
 每阶段独立提交、独立门禁；任何阶段都不得修改 `sabotage-semantic` 的行为。
@@ -364,10 +384,15 @@ timer 尾、帧头、重启/late-entry；分数路径无需新片（P38）。P40
  右向窗第二投 → 帧 190 炮 floor 双侧同爆重武装 → span 280 帧锁步；死
  记录漂移 quirk `$6304` 无 status 门双侧镜像证人），深化首片闭合。
  下一步仍以 `sabotage-semantic` 为 oracle。P48 落地分歧框架健壮性（八 seed
- 扫描 29 个非边界分歧帧全登记族闭合、shrapnel-flier 族登记——见第 5 节），
- P49 候选（深化方向）：① JS 端声音输出渲染（SPKR 事件计数 → PCM，js 侧
- HANDOFF 可选项）；② 多 seed 扫描扩到炸弹场景（P42 式 seed poke → 弹 drop
- → `$81` 接触），验证炸弹族分类在多 seed 下成立。
+ 扫描 29 个非边界分歧帧全登记族闭合、shrapnel-flier 族登记——见第 5 节）。
+ P49 候选：① JS 端声音输出渲染——经查已在 P2 搬迁批（`dc9ab26`）完成
+ （`workshop/web/main.js` 的 `pumpAudio`/`spkrToggles`→PCM），陈旧项；
+ ② 多 seed 扫描扩到炸弹场景——P49 落地（八 seed 帧 38 形状保持 + flier
+ 生成级联登记——见第 5 节）。P50 候选（深化方向）：① flier 生成级联受控
+ 取证——炸弹场景下控制两侧 RNG 分支（机器 post-burst / 域 pre-burst）命中
+ 生成闸开启帧，把「生成决策 = f(RNG 字）」钉成一一对应（现状是四 seed 双向
+ 自然分叉 + 登记闭合，缺受控因果证据）；② 多 seed 扫描扩到 para 场景
+ （P38 式 para drop/landing 族），炸弹/开火/伞兵三大事件族并列。
 
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。

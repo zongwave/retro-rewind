@@ -277,6 +277,10 @@ struct ProbeEvidence {
     /// the `shrapnel_flier_witness` family: status cleared, the
     /// `old_status` mirror kept, `increase_score(5)` and the type-2
     /// burst the same frame).
+    /// The P49 spawn cascade also lands here when the fork leaves the
+    /// domain's record active and the machine's empty — the machine never
+    /// spawned it — and is licensed by `flier_spawn_cascade` instead of a
+    /// retirement witness.
     flier_retired: Vec<usize>,
     /// The same for bomb records — the `$81` contact family. The `$81`
     /// flag itself is a rendering-owned byte and never enters the snapshot,
@@ -285,6 +289,16 @@ struct ProbeEvidence {
     /// P41 fire scenario (no bomb drops in that span) and lit by the P42
     /// bomb scenario below.
     bomb_retired: Vec<usize>,
+    /// The flier-spawn cascade (P49): the machine's contact detonation
+    /// spends the frame's RNG draw, so the machine's flier-create gate
+    /// reads a post-burst word while the domain reads the pre-burst one —
+    /// the spawn decision forks in either direction (the machine spawns
+    /// where the domain stays empty, or the domain spawns where the
+    /// machine stays empty). The spawn modeling itself is correct (P47);
+    /// the fork is the bomb family's RNG tail leaking into the create
+    /// gate. The witness is the same-frame bomb retirement plus the RNG
+    /// move — the two facts the cascade hangs off.
+    flier_spawn_cascade: bool,
     /// Shrapnel slots the machine activated this frame — the burst family.
     burst_slots: Vec<usize>,
     /// The machine's score moved up this frame.
@@ -341,7 +355,7 @@ fn collect_evidence(
     let flier_retired = (0..FLIER_SLOTS)
         .filter(|&i| domain.fliers[i].is_active() && !machine.fliers[i].is_active())
         .collect();
-    let bomb_retired = (0..BOMB_SLOTS)
+    let bomb_retired: Vec<usize> = (0..BOMB_SLOTS)
         .filter(|&i| {
             prev_bombs_active[i] && domain.bombs[i].is_active() && !machine.bombs[i].is_active()
         })
@@ -358,6 +372,11 @@ fn collect_evidence(
                 || (domain.shrapnel[i].is_active() || domain.shrapnel[i].old_status != 0)
         })
         .collect();
+    // The P49 spawn cascade: the bomb family's contact detonation spends
+    // the frame's RNG draw, so the flier-create gate's spawn decision
+    // forks in either direction. The same-frame bomb retirement plus the
+    // RNG move is the whole witness.
+    let flier_spawn_cascade = !bomb_retired.is_empty() && machine.rng_state != domain.rng_state;
     ProbeEvidence {
         shell_retired,
         para_retired,
@@ -365,6 +384,7 @@ fn collect_evidence(
         para_body_shot,
         flier_retired,
         bomb_retired,
+        flier_spawn_cascade,
         burst_slots,
         score_up: (machine.score.hi, machine.score.lo) > (domain.score.hi, domain.score.lo),
         heli_down: machine.helicopter_count < domain.helicopter_count,
@@ -412,7 +432,10 @@ fn shrapnel_flier_witness(ev: &ProbeEvidence) -> bool {
 /// (the draw spends it), and the gun-side cascade hangs off the contact
 /// detonation: the latched angle hangs off the timer arming, and the arming
 /// hangs off the bomb retirement (the positional leg and the saboteur's
-/// breach arm both sides).
+/// breach arm both sides); the flier-spawn cascade hangs off the same
+/// bomb retirement — the machine-side detonation spends the frame's RNG
+/// draw, so the create gate's spawn decision forks in either direction
+/// (`flier_spawn_cascade`).
 fn classify_frame(frame: u32, diffs: &[String], ev: &ProbeEvidence) {
     let probe_hit = !ev.shell_retired.is_empty();
     let target_retired = !ev.para_retired.is_empty() || !ev.flier_retired.is_empty();
@@ -423,9 +446,9 @@ fn classify_frame(frame: u32, diffs: &[String], ev: &ProbeEvidence) {
     let shrapnel_flier = shrapnel_flier_witness(ev);
 
     assert!(
-        ev.flier_retired.is_empty() || probe_hit || shrapnel_flier,
-        "frame {frame}: flier slots {:?} retired with no shell retirement \
-         and no shrapnel-hit witness — unknown cause",
+        ev.flier_retired.is_empty() || probe_hit || shrapnel_flier || ev.flier_spawn_cascade,
+        "frame {frame}: flier slots {:?} retired with no shell retirement, \
+         no shrapnel-hit witness, and no spawn cascade — unknown cause",
         ev.flier_retired
     );
     assert!(
@@ -468,7 +491,7 @@ fn classify_frame(frame: u32, diffs: &[String], ev: &ProbeEvidence) {
         let registered = match (field, slot) {
             ("shells", Some(i)) => ev.shell_retired.contains(&i),
             ("paras", Some(i)) => ev.para_retired.contains(&i) || ev.para_chute_marked.contains(&i),
-            ("fliers", Some(i)) => ev.flier_retired.contains(&i),
+            ("fliers", Some(i)) => ev.flier_retired.contains(&i) || ev.flier_spawn_cascade,
             ("bombs", Some(i)) => ev.bomb_retired.contains(&i),
             ("shrapnel", Some(i)) => ev.burst_slots.contains(&i),
             ("score", None) => ev.score_up,
@@ -1590,5 +1613,100 @@ fn the_registered_divergence_framework_holds_across_the_eight_seed_sweep() {
                 case.seed
             );
         }
+    }
+}
+
+/// P49: the bomb family's robustness across an eight-seed sweep — the
+/// `$81` contact family's twin of P48's fire sweep. The bomber-wave
+/// stimulus is poked identically for every seed (`seed_bomber_wave` parks
+/// the leftward flier in the drop window and the drop budget); what varies
+/// across seeds is only the RNG word (seed-derived, poked after boot) and
+/// the boot high-score. The question: does the bomb family hold its shape —
+/// exactly one diverging frame, one bomb retirement, one gun explosion —
+/// across eight different RNG streams?
+///
+/// It does. Every seed diverges at exactly frame 38 — the machine's `$81`
+/// contact flag detonates the bomb early inside the `$9B..$AC` band while
+/// the tick keeps the record falling — and carries the bomb retirement plus
+/// the gun-side cascade it arms (the timer arming and the latched angle,
+/// both hanging off the bomb retirement). Four of the eight seeds fork the
+/// flier-spawn gate at the same frame: the machine-side detonation spends
+/// the frame's RNG draw, so the create gate reads a post-burst word on one
+/// side and the pre-burst one on the other — the fork runs in either
+/// direction (two seeds spawn on the machine only, two on the domain
+/// only), and the `flier_spawn_cascade` witness (the same-frame bomb
+/// retirement plus the RNG move) closes it; the spawn modeling itself is
+/// correct (P47). `classify_frame` closes the frame's witnesses for all
+/// eight seeds, and the resync at 38 isolates the cascade: no other frame
+/// diverges, and the span ends in lockstep.
+///
+/// The span stops at frame 120, before the earliest game-over boundary.
+/// The boundary itself is the P43 family and stays out of this slice — and
+/// it moves across seeds for a reason outside the bomb family: six seeds
+/// reach it at frame 137, while the two whose RNG drops a second bomb
+/// reach it at frame 213, where that second bomb's positional leg
+/// (`y >= $AC`, modeled on both sides, never diverging) detonates at frame
+/// 114 and re-arms the gun timer.
+#[test]
+fn the_bomb_contact_family_holds_across_the_eight_seed_sweep() {
+    const RNG_LO: u16 = 0x42e4;
+    const RNG_HI: u16 = 0x42e5;
+
+    for seed in 0..8u32 {
+        let mut m = boot_quiet_game(seed);
+        // The RNG seed lives in `$42E4/E5` — the boot seed is the
+        // high-score restore, not the RNG. Both sides read the same RAM, so
+        // the poke keeps the oracle valid; the formula is arbitrary but
+        // fixed.
+        m.poke(RNG_LO, seed.wrapping_mul(0x21).wrapping_add(0x13) as u8);
+        m.poke(RNG_HI, seed.wrapping_mul(0x5f).wrapping_add(0x7b) as u8);
+        seed_bomber_wave(&mut m);
+        let mut snap = m.domain_snapshot();
+        let input = quiet_input();
+        let mut diverged: Vec<u32> = Vec::new();
+        let mut bomb_retirements = 0u32;
+        let mut gun_explode_events = 0u32;
+        for frame in 0..120u32 {
+            let prev_shells_active: Vec<bool> = snap.shells.iter().map(|s| s.is_active()).collect();
+            let prev_bombs_active: Vec<bool> = snap.bombs.iter().map(|b| b.is_active()).collect();
+            tick(&mut snap, input);
+            let pc = m.run_frame(400_000);
+            assert_eq!(
+                pc, MAIN,
+                "seed {seed} frame {frame}: the machine left the loop at pc=${pc:04X}"
+            );
+            let machine = m.domain_snapshot();
+            let diffs = diff_fields(&snap, &machine);
+            if !diffs.is_empty() {
+                diverged.push(frame);
+                let ev = collect_evidence(&prev_shells_active, &prev_bombs_active, &snap, &machine);
+                bomb_retirements += ev.bomb_retired.len() as u32;
+                if ev.gun_exploded {
+                    gun_explode_events += 1;
+                }
+                classify_frame(frame, &diffs, &ev);
+                // Resync isolates the cascade, exactly like the single-seed
+                // P42 span.
+                snap = machine;
+            }
+        }
+        assert_eq!(
+            diverged,
+            vec![38],
+            "seed {seed}: the diverging frames moved"
+        );
+        assert_eq!(
+            bomb_retirements, 1,
+            "seed {seed}: the bomb retirements moved"
+        );
+        assert_eq!(
+            gun_explode_events, 1,
+            "seed {seed}: the gun explosions moved"
+        );
+        let final_machine = m.domain_snapshot();
+        assert_eq!(
+            snap, final_machine,
+            "seed {seed}: the span did not end in lockstep"
+        );
     }
 }
