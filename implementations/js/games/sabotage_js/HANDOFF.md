@@ -1,5 +1,14 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P55 sabotage-domain D4 第三十八片：破坏者全链跨重启边界端到端取证——候选②，八 seed ×（125 帧 + 重启 + 40 帧）零分歧，dig-walk → 边界爆炸 → timer → 游戏结束 → keyless → 重启 → 地形复位 → 锁步恢复全链钉死（Rust 领域线）
+
+- **动机（计划内）**：P55 候选②——破坏者链触发的游戏结束后续场景。P53 钉死自然检测→爆炸链、P54 钉死 dig-walk 周期，但都停在游戏结束边界；saboteur 的重启后侧未测。本片把 P54 dig-walk span 驮过边界，完成 saboteur 全链端到端。
+- **路线裁决（探针先行）**：先跑直探针——P54 刺激 × seed 0-7 ×（125 帧 + 重启 + 60 帧）：八 seed 全 CLEAN——边界帧 f125（pc=KEYLOOP、唯一分歧 restart_pending）、keyless pass StillWaiting、重启帧零分歧、**地形复位（g15 2→0、g16 4→3 = boot 值）**、重启后 60 帧锁步零分歧 → 按 P43 重启范式写正式测试。
+- **全链钉死（八 seed 全同）**：f0..f124 dig-walk 三周期 + 边界爆炸 + timer 倒计时（P54 span）零分歧；**f125 timer 归零 → 机器离开帧进 warm init 停 key loop**，tick 唯一分歧 = 域 only `restart_pending`（P43 边界契约）；keyless pass 机器自 key loop 空转不写、域 still-waiting 不写；**重启**：机器消费 'Y' 键 run init_game + reload tail + late-entry header + frame body 回 MAIN，域 replay `restart_step(Restarted)` + `late_entry_step` + `update_game` 逐帧一致；**地形复位（新证人）**：saboteur 挖的列（15: 5→2）与抬的邻列（16: 1→4）重启后回到 boot 高度（0 与 3）——损坏被抹掉；**锁步恢复**：后续 40 帧 field-for-field 一致（下一游戏结束远在 span 外——saboteur 需再走 walk-in cycle）。
+- **机制事实（新）**：重启后 warm init 全量复位地面表——saboteur 挖/抬的列回 boot 值，地形损坏不跨游戏保留。重启后场景 = 新鲜 quiet 游戏（para/flier 闸复位、生成恢复），域完全建模（零分歧）。
+- **门禁（工作区）**：semantic --lib **201**（200+1）/ domain lib **243** / 集成 3（golden/smoke/tape_digest）+ sabotage golden / fmt --check / clippy domain 0 警告、semantic 新代码 0 警告（既有 22 条在未触碰文件）/ rustdoc 零漂移（21=21，改动文件是 `cfg(test)` 模块）/ check_generated OK。
+- **P56 候选**：① para-para 碰撞 `check_fall_hit` 的 `$FF` 标记链建模（pending-evidence 族，需屏/探针建模——若建模可把 P52 的直 poke 换成碰撞自然路径）；② 多列挖掘图案（neighbour-raise 扫描回弹）或模式 1/3 帧级推进（若直 poke 多列可钉）；③ side 2（右扫描）帧级 dig-walk（P53/P54/P55 均 side 1）。
+
 ## 2026-12-11 P54 sabotage-domain D4 第三十七片：多列挖掘行走帧级取证——候选①非边界 breach 直 poke，八 seed × 125 帧零分歧，三挖掘周期 NeedMove/PrepAnim/MoveDown 帧级推进 + 挖列/抬邻列因果 → 重扫描边界爆炸 → timer → 游戏结束边界全链钉死（Rust 领域线）
 
 - **动机（计划内）**：P54 候选①——多列挖掘行走帧级场景。P53 机制事实：自然 breach 恒在边界列（side 1 扫描自 X=17 首个非零列即 16），自然链只走「检测→推迟→武装→立即爆炸」，多列挖掘行走（NeedMove/PrepAnim/MoveDown 帧级推进）在自然场景不可达，维持 routine 级钉死（P22 族）。本片直 poke 构造非边界 breach，把行走周期推到帧级。

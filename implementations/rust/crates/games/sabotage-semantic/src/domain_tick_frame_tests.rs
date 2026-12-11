@@ -2497,3 +2497,166 @@ fn the_saboteur_dig_walk_holds_across_the_eight_seed_sweep() {
         );
     }
 }
+
+/// P55: the saboteur chain completes across the restart boundary. P53
+/// pinned the natural detection→explode chain and P54 the dig-walk cycles,
+/// but both stopped at the game-over boundary — the post-restart side of
+/// the saboteur was untested. This slice rides the P54 dig-walk span across
+/// its boundary: the timer hits zero at frame 125, the machine parks in the
+/// key loop, the steer key restarts through the late-entry header, and the
+/// lockstep resumes. The new witness is the terrain reset — the saboteur's
+/// dug column (15: 5→2) and raised neighbour (16: 1→4) return to the boot
+/// heights (0 and 3) on the restart, so the damage is undone. The restart
+/// frame and the 40 frames that follow match field for field on all eight
+/// seeds.
+#[test]
+fn the_saboteur_chain_completes_across_the_restart_boundary() {
+    const RNG_LO: u16 = 0x42e4;
+    const RNG_HI: u16 = 0x42e5;
+    const FLIER_CREATE_GATE: u16 = 0x42d7;
+
+    for seed in 0..8u32 {
+        let mut m = boot_quiet_game(seed);
+        // The P54 stimulus: the RNG poke only feeds the burst, the para
+        // census and flier generator stay pressed so the sky is quiet, and
+        // the over-tall column 15 beside the under-cut column 16 drive the
+        // left-side detection and the dig walk.
+        m.poke(RNG_LO, seed.wrapping_mul(0x21).wrapping_add(0x13) as u8);
+        m.poke(RNG_HI, seed.wrapping_mul(0x5f).wrapping_add(0x7b) as u8);
+        m.poke(DROP_EVENT_COUNTER, 0xff);
+        m.poke(FLIER_CREATE_GATE, 0xff);
+        m.poke(GROUND_BASE + 15, 5);
+        m.poke(GROUND_BASE + 16, 1);
+        let mut snap = m.domain_snapshot();
+        let input = quiet_input();
+        // The P54 dig-walk span: three dig cycles, the boundary explosion
+        // and the timer countdown, every frame lockstep.
+        for frame in 0..125u32 {
+            tick(&mut snap, input);
+            let pc = m.run_frame(400_000);
+            assert_eq!(
+                pc, MAIN,
+                "seed {seed} frame {frame}: the machine left the loop at pc=${pc:04X}"
+            );
+            let machine = m.domain_snapshot();
+            let diffs = diff_fields(&snap, &machine);
+            assert!(
+                diffs.is_empty(),
+                "seed {seed} frame {frame}: the walk diverged: {diffs:?}"
+            );
+            snap = machine;
+        }
+        // The saboteur's damage before the boundary: column 15 dug down to
+        // 2 and its neighbour 16 raised up to 4.
+        assert_eq!(
+            snap.ground[15], 2,
+            "seed {seed}: column 15 did not dig down"
+        );
+        assert_eq!(
+            snap.ground[16], 4,
+            "seed {seed}: column 16 did not raise up"
+        );
+        // The boundary frame: the timer hits zero, the machine leaves the
+        // frame for warm init and parks in the key loop, and the tick's
+        // only divergence is the domain-only sticky flag (the P43 contract).
+        tick(&mut snap, input);
+        let pc = m.run_frame(400_000);
+        assert_eq!(
+            pc, KEYLOOP,
+            "seed {seed}: the boundary frame did not leave the loop"
+        );
+        let machine = m.domain_snapshot();
+        assert_eq!(
+            diff_fields(&snap, &machine),
+            vec!["restart_pending: domain=true machine=false"],
+            "seed {seed}: the boundary frame diverged beyond the sticky flag"
+        );
+        // The keyless pass: the machine spins in the key loop without
+        // writing; the domain's still-wait outcome writes nothing either.
+        let pc = m.run_frame(400_000);
+        assert_eq!(
+            pc, KEYLOOP,
+            "seed {seed}: the keyless pass left the key loop"
+        );
+        let outcome = restart_step(
+            &mut snap,
+            RestartInput {
+                keyboard: 0,
+                paddle_counts: [0, 0],
+            },
+        );
+        assert_eq!(
+            outcome,
+            RestartOutcome::StillWaiting,
+            "seed {seed}: the keyless pass restarted"
+        );
+        assert_eq!(
+            diff_fields(&snap, &m.domain_snapshot()),
+            vec!["restart_pending: domain=true machine=false"],
+            "seed {seed}: the keyless pass changed the board"
+        );
+        // The restart: the machine consumes the key and runs init_game +
+        // the reload tail + the late-entry header + the frame body (no
+        // frame head) and returns to MAIN; the domain replays the same
+        // three steps and matches field for field.
+        m.key_down(b'Y');
+        assert_eq!(
+            m.run_frame(400_000),
+            MAIN,
+            "seed {seed}: the restart did not return to MAIN"
+        );
+        m.key_up();
+        let outcome = restart_step(
+            &mut snap,
+            RestartInput {
+                keyboard: 0xd9,
+                paddle_counts: [0, 0],
+            },
+        );
+        assert_eq!(
+            outcome,
+            RestartOutcome::Restarted,
+            "seed {seed}: the restart did not fire"
+        );
+        assert!(
+            !snap.restart_pending,
+            "seed {seed}: the restart did not consume the sticky flag"
+        );
+        late_entry_step(&mut snap, LateEntryInput { x: 0xff, a: 0x34 });
+        update_game(&mut snap, input);
+        let machine = m.domain_snapshot();
+        assert_eq!(
+            diff_fields(&snap, &machine),
+            Vec::<String>::new(),
+            "seed {seed}: the restart frame drifted from the machine"
+        );
+        // The terrain reset — the new witness: the saboteur's dug column
+        // and raised neighbour return to the boot heights, so the damage
+        // is undone by the restart.
+        assert_eq!(
+            machine.ground[15], 0,
+            "seed {seed}: column 15 did not reset to the boot height"
+        );
+        assert_eq!(
+            machine.ground[16], 3,
+            "seed {seed}: column 16 did not reset to the boot height"
+        );
+        // The lockstep resumes: every frame from here on matches field for
+        // field until the span ends (the next game-over sits far past the
+        // span — the saboteur needs the walk-in cycle again).
+        snap = machine;
+        for frame in 1..=40u32 {
+            tick(&mut snap, input);
+            let pc = m.run_frame(400_000);
+            assert_eq!(
+                pc, MAIN,
+                "seed {seed} post-restart frame {frame}: the machine left the loop at pc=${pc:04X}"
+            );
+            let diffs = diff_fields(&snap, &m.domain_snapshot());
+            assert!(
+                diffs.is_empty(),
+                "seed {seed} post-restart frame {frame}: {diffs:?}"
+            );
+        }
+    }
+}

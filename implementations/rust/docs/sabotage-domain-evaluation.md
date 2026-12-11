@@ -445,6 +445,23 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
    1→2→3→4，模式序列 2/2/0、MoveDown 在 cycle 1；单列图案最干净（neighbour-
    raise 致扫描回弹，多列图案 bounce 不干净），模式 1/3 与多列扫描维持
    routine 级钉死（P22 族已覆盖）。
+   **P55 破坏者全链跨重启边界端到端取证落地**：`domain_tick_frame_tests.rs`
+   新增 `the_saboteur_chain_completes_across_the_restart_boundary`——P53 钉死
+   自然检测→爆炸链、P54 钉死 dig-walk 周期，但都停在游戏结束边界，saboteur
+   的重启后侧未测。本片把 P54 dig-walk span 驮过边界完成全链端到端。刺激同
+   P54（quiet boot + RNG poke + `$42D6`/`$42D7`=0xFF + ground[15]=5 /
+   ground[16]=1）。八 seed ×（125 帧 + 重启 + 40 帧）**全数零分歧**。链钉死：
+   f0..f124 dig-walk 三周期 + 边界爆炸 + timer 倒计时（P54 span）零分歧；f125
+   timer 归零 → 机器离开帧进 warm init 停 key loop，tick 唯一分歧 = 域 only
+   `restart_pending`（P43 边界契约）；keyless pass 机器自 key loop 空转不写、域
+   still-waiting 不写；重启：机器消费 'Y' 键 run init_game + reload tail +
+   late-entry header + frame body 回 MAIN，域 replay `restart_step(Restarted)` +
+   `late_entry_step` + `update_game` 逐帧一致；**地形复位（新证人）**：saboteur
+   挖的列（15: 5→2）与抬的邻列（16: 1→4）重启后回到 boot 高度（0 与 3）——损坏
+   被抹掉；锁步恢复：后续 40 帧 field-for-field 一致（下一游戏结束远在 span 外
+   ——saboteur 需再走 walk-in cycle）。机制事实：重启后 warm init 全量复位地面表
+   ——地形损坏不跨游戏保留，重启后场景 = 新鲜 quiet 游戏（para/flier 闸复位、
+   生成恢复），域完全建模。
 5. **前端接入**：原生/WASM 渲染端口；兼容后端继续作为回归 oracle。
 
 每阶段独立提交、独立门禁；任何阶段都不得修改 `sabotage-semantic` 的行为。
@@ -524,7 +541,15 @@ P55 候选（深化方向，顺延原 ②③ 编号）：② para-para 碰撞 `c
 的 `$FF` 标记链建模（pending-evidence 族，若建模可把 P52 的直 poke 换成
 碰撞自然路径）；③ 破坏者链触发的游戏结束后续场景（saboteur 触发的
 restart 后场景未测）；另可挖多列挖掘图案（neighbour-raise 扫描回弹）或
-模式 1/3 的帧级推进（若直 poke 多列可钉）。
+模式 1/3 的帧级推进（若直 poke 多列可钉）。——P55 落地：候选③——把 P54
+dig-walk span 驮过重启边界，八 seed ×（125 帧 + 重启 + 40 帧）零分歧，dig-walk
+→ 边界爆炸 → timer → 游戏结束 → keyless → 重启 → 地形复位 → 锁步恢复全链端到端
+钉死；新证人：重启后 warm init 全量复位地面表——saboteur 挖/抬的列回 boot 值，
+地形损坏不跨游戏保留——见第 5 节）。P56 候选（深化方向）：① para-para 碰撞
+`check_fall_hit` 的 `$FF` 标记链建模（pending-evidence 族，若建模可把 P52 的直
+poke 换成碰撞自然路径）；② 多列挖掘图案（neighbour-raise 扫描回弹）或模式 1/3
+的帧级推进（若直 poke 多列可钉）；③ side 2（右扫描）帧级 dig-walk（P53/P54/P55
+均 side 1）。
 
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。
