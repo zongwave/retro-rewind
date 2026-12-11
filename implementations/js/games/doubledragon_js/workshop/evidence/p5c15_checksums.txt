@@ -1,6 +1,9 @@
 # P5c15 checksums  (dd2-arith-grid/v1，第十三条通道)
 # 本文件自身不在清单内；批次进行中，随每件产物落地逐次追加。
-# 生产者补丁按编号数值序列出：fix1..6 是 bug 修复，add1 是新增判据（不是修复）。
+# ★清单里的哈希一律是**本次提交时**的内容哈希：tools/arithgrid.js 还会随 add4（G11..G18＋golden）
+#   再变一次，届时本清单必须同步重算——不留旧哈希，否则下一批拿旧哈希去核对新文件必然误报。
+# 生产者补丁按编号数值序列出：fixN 是 bug 修复，addN 是新增判据（不是修复）。
+# 批次第一段（已入库，见 cc1f3a0）：静态形状普查。
 625df22578c2ff35f7d285b37b562bdbb9fa63ff6e1251ec1324d1ca566482d4  tools/arithshape.js
 3e8f218602061bc466809a7c4760c4bfc77fade1691abb7a836b7740b5312e23  evidence/p5c15_shape.txt
 09447e29e673917c327d5e0e6ce0d25c098086b2fb517212e70b32865407b5e9  evidence/p5c15_producer_fix1.py
@@ -10,3 +13,33 @@
 647cb75d8dbb4e6aa3398c1fe2bce9c80a80385a6cbe2a69fafd0cac09384811  evidence/p5c15_producer_fix5.py
 56e5d0b388fbfe07d313dfc024fc9a896c4cc33aaaf1f6682f20a4840f6f7f9e  evidence/p5c15_producer_fix6.py
 ede3164730184d8c3952a409952837318335c691ca02c7909cc1b1a578a4e3cc  evidence/p5c15_producer_add1.py
+# 批次第二段（本次）：网格工具 tools/arithgrid.js 首跑→G0..G10 全过。
+# ★fix15 是**空操作草稿**（锚点选在同一行两侧，删了又插回原地；fix16 是其执行版）——
+#   与 P5c14 的 fix18/fix19 同一登记口径：登记条数 ≠ 有效改动条数。
+f1bf43a689403df0fbdfdf13c2c9b29b145cc620450b1e64f3069d90c1cbffe6  tools/arithgrid.js
+45d5fed7b6ab12499de14c0ea2aa9928b85f2076405093a1dce07ce66e00d010  evidence/p5c15_producer_fix7.py
+ebb46a38295841d0c4818983b649f6301f63d94546ac505c6b2f9d4a601c8912  evidence/p5c15_producer_fix8.py
+117a3ccc48c7d0649d3a1aca0d6803aecc675cac8efde8bff43dd27f9e88c157  evidence/p5c15_producer_fix9.py
+1c0fba2cb22dbae48446ccd9937fe6ccd79dbb2f00b13a5e1ef36f9e4c4da921  evidence/p5c15_producer_fix10.py
+957366e9403a085cd406075f1e3b849e1f9194c88190e1c340a7f77fd5ca5469  evidence/p5c15_producer_fix11.py
+e33622d7bc7ec35b3e0a81543be85c6f98949fb5fffa5a448dd4930c70c0aeb4  evidence/p5c15_producer_fix12.py
+2c6531869d625a2b881ac3482422c4f83abcd17a825edcccf3437efae047a93d  evidence/p5c15_producer_fix13.py
+9ae3bcb3017dca950c9e33b16caf32f35fcd510d426424db70c429cb3d278a26  evidence/p5c15_producer_fix14.py
+3b95211556737e66cdd2512d4d2e27da42ddeaf298cc6c2fd3ca1467dd616351  evidence/p5c15_producer_fix15.py
+5c3cbee63b682e264ed503295c017f1e8cdbb9405d6e166a2da988e1de3faa03  evidence/p5c15_producer_fix16.py
+6ae5c62cda380f62a03a8346cd8ee7629f168688c304495457a6e8ab5f1e606d  evidence/p5c15_producer_fix17.py
+9336615a287b405e7abd38c45687b6786c58815cc2f74716f5014ed69bf0b2ea  evidence/p5c15_producer_fix18.py
+6abf855e42894edf20cbbc43afaca1a37dbd0cc406bdc700ff01d90ee3507407  evidence/p5c15_producer_fix19.py
+c22901b50f3d5042da0bf804dac47dde833014964bd64340fcee80ba0f21d1e6  evidence/p5c15_producer_fix20.py
+f7c6309c1d94272b3d0166147615a23df7563d13ebe10e3aff20a7efbb22ecdd  evidence/p5c15_producer_fix21.py
+5087c53640ed7e69afee16f529ff9687069113777055c9b78c61d7c2ae562697  evidence/p5c15_producer_fix22.py
+9c575df0dbc4129fbaeedd684e816afb723f320c47990fd69cbb59f52b1bc4a4  evidence/p5c15_producer_fix23.py
+c780988b9ccae8090477e70dbc12e108c2cceb0c4feba70c49642fc6bf5300f0  evidence/p5c15_producer_fix24.py
+d69ee3c07a3c60a7cacc3bfbe37a483455fa8b2d15784d75ff4a974b77ac1d21  evidence/p5c15_producer_fix25.py
+e0c7bdbcbeba5214df77f7f7ca160b9c7ad57c8db934f2cd7c783a8b03602567  evidence/p5c15_producer_fix26.py
+9ad208281b40f089fb57bf7484c6e3a073163feb38ae35810e389896f0eae99d  evidence/p5c15_producer_fix27.py
+b6a7b96cc1ca9773fcab66f9daab9ae077c2c318a4bb36dc26369bd7ff1a0d2e  evidence/p5c15_producer_fix28.py
+d9929f24de4eebaf19b04b0f6dfd538f66cfc02de1853e9c0b4fa9906c7ced25  evidence/p5c15_producer_add2.py
+42a0a14c4cb6fdc482370e6ec5ee30ac59e33b4c7b57835008b1b5e7ba383f80  evidence/p5c15_producer_add3.py
+# 注：add2 撤销了 add1 之后手写的 PERT_BASE/PERT_EXPECT/pertCtx 手稿（从未跑到）；
+#     fix24 引入的 plantMachine 空存写表由 fix25 撤销（假实验，见其 docstring）。

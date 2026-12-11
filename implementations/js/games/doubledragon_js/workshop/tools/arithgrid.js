@@ -1,0 +1,877 @@
+"use strict";
+/* P5c15 · dd2-arith-grid/v1 生成器：属性向量表**算术/比较族**（k1/$AE9E、k2/$AEC0、
+ * k3/$AEDA、k4/$AF2B）的机器级分层差分——第十三条通道。
+ *
+ * 批次性质：机器级差分批次，**不是**取证批次。不命名 R-*，Game::tick() 不接线，
+ * 领域 crate 零改动（只新增机器级模块，按 P5c11..P5c14 先例）。
+ *
+ * 批次问题（三条，全部机器级）：
+ *   ① 四员的算术/比较式到底是什么——操作数从哪一格来、写回哪一格；
+ *   ② 写面（址＋值）能否逐点机器对拍；
+ *   ③ adv 有几种来源（这一条会把 P5c13「adv 是每员一条 ROM 字面量」的适用范围再收紧）。
+ *
+ * ★ 四员的静态形状（现扫 ROM；细节与逐项自证见 tools/arithshape.js 与 evidence/p5c15_shape.txt）
+ *   k1 $AE9E  d＝$041E,X − 流[Y]，**钳零**（无借位则取 0）；Y＝$bf,$12＋2（零页变址，会回绕）
+ *             adv＝**流第 1 字节**（数据，不是字面量）
+ *   k2 $AEC0  同一个钳零减式，d 的减数取**固定的流第 1 字节**；adv＝#$02
+ *   k3 $AEDA  按 $4A,X 的位 7 分负腿／正腿；正腿按 ($43,X&$7F) 是否命中
+ *             字面量集 {4C,44,18,0D} ∪ 带 [3,6) 决定写**流第 4 字节**还是走比较腿
+ *             （$03E7,X 与 流第 1 字节 比大小 ⇒ Y＝2 或 3）；adv＝#$06
+ *   k4 $AF2B  与 k3 同形（负腿 Y=7／成员腿 Y=6），else 腿多一段：
+ *             Y＝2 或 4（同一句 $03E7,X 比大小）⇒ sty $2B ⇒ 再由
+ *             bit7( $0063,$11 ^ $0063,$12 ^ 流第 0 字节 ) 决定要不要 `inc $2B`
+ *             ⇒ 最终 Y∈{2,3,4,5}；adv＝#$08
+ *   ⇒ 三种 adv 来源在**同一族内**并存：数据（k1）、字面量（k2/k3/k4，且四腿同值），
+ *     而 P5c14 的 k17（还原主流后从流里读）是第四种。
+ *
+ * ★ 两套变址口径在本批同时出现，必须分开钉住（G14）
+ *   零页变址（**回绕**）：$4A,X、$43,X（X＝$11）、$bf,X（k1，X＝$12）
+ *   绝对变址（**不回绕**）：$041E,X、$03E7,X、$0063,X（X＝$11 或 $12）
+ *   回绕能把 `$43,X` 的写回落到标量格自己（X=$CE ⇒ $11）、把 `$bf,X` 的索引落到 $00 页；
+ *   不回绕能让 `$041E,X` 越出 page4 的本数组、`$0063,X` 够到栈页（X≥$9D）。
+ *
+ * ★ 三份实现，互不复用
+ *   ① 参照机 boards/dd2/machine.js（真语义，只跑不改）
+ *   ② 受限指令级模型（本文件 execModel：28 个操作码自己实现一遍，越界即抛）
+ *   ③ **闭式律**（本文件 lawRoute：不走指令流，直接从现场算出腿、写面、adv、出口 X/Y/A）
+ *   G2 判 ①⟺②，G3..G7 判 ①⟺③（③与②不同源，所以"两条独立实现都对"比"模型自己对自己"强）。
+ *
+ * 停表口径：允许段＝本员节点集（现扫，不含派发头／不含别的表项），PC 到 $B139 即出口，
+ * adv＝此刻 A。体内无 jsr／无 rts／无 pha/pla（静态断言），所以栈是纯透传位。*/
+const fs=require("fs"), path=require("path"), crypto=require("crypto");
+const W=path.join(__dirname,"..");
+const {Machine}=require(path.join(W,"boards/dd2/machine.js"));
+const argv=process.argv.slice(2);
+const arg=(n,d)=>{const i=argv.indexOf(n);return i>=0?argv[i+1]:d;};
+const romBuf=require("./rom_image.js").readRom([]);
+const ROM_MD5=crypto.createHash("md5").update(romBuf).digest("hex");
+const PRG=romBuf.subarray(16);
+const STATUS0=0x24, SP0=0xfd, SEED0=0x5eed0b;
+const RAM_LO=0x0000, RAM_N=0x800;
+const TBL=0xae79, TBL_N=18, ADVANCE=0xb139;
+const WIN_LO=0xae66, WIN_HI=0xb14b;         /* 家族窗：只用来做全窗勘误扫描 */
+const STEP_BUDGET=140;
+const OUT=arg("--out",path.join(W,"tapes/dd2_arith_grid_v1.jsonl"));
+const hex=(n,w)=>n.toString(16).padStart(w||2,"0");
+const hex4=(n)=>n.toString(16).padStart(4,"0");
+const PG0=[4,5,14,15];
+const pgOf=(pg,a)=>pg[(a-0x8000)>>13]*0x2000+(a&0x1FFF);
+const specSrc=fs.readFileSync(path.join(W,"core","cpu","mos6502.js"),"utf8");
+const SPEC=specSrc.match(/const SPEC=`([\s\S]*?)`;/)[1].split(/\n/)
+  .flatMap((r)=>r.trim().split(/\s+/)).filter(Boolean);
+if(SPEC.length!==256) throw new Error("SPEC 项数应为 256，实为 "+SPEC.length);
+const LEN={m:1,c:1,i:2,r:2,z:2,X:2,Y:2,I:2,J:2,a:3,A:3,B:3};
+const MN=[],MD=[]; SPEC.forEach((e,i)=>{const p=e.split(",");MN[i]=p[0];MD[i]=p[1];});
+/* ★寻址模式字母表（本 SPEC；P5c15 的 fix4/fix5 事故就是把它读反了）
+ *   i=立即数(2B)  c=累加器移位(1B)  m=隐含  I=($zp),X  J=($zp),Y
+ *   z/$X/$Y=零页（**回绕**）  a/A/B=绝对（**不回绕**）  r=相对 */
+const IMMEDIATE_MD=new Set(["i"]), NO_MEM=new Set(["i","c","m","r"]);
+function decode(a){ const op=PRG[a],md=MD[op]||"m",len=LEN[md]||1;
+  const o={a,op,mn:MN[op]||("???$"+hex(op)),md,len};
+  if(md==="r")o.rel=(PRG[a+1]<<24)>>24;
+  else if(md==="i")o.imm=PRG[a+1];
+  else if(md==="z"||md==="X"||md==="Y"||md==="I"||md==="J")o.zp=PRG[a+1];
+  else if(md==="a"||md==="A"||md==="B")o.addr=PRG[a+1]|(PRG[a+2]<<8);
+  return o; }
+const BRMN={bpl:1,bmi:1,bvc:1,bvs:1,bcc:1,bcs:1,bne:1,beq:1};
+function walk(entry){ const seen=new Set(),br=[],jmps=[];
+  const st=[entry]; while(st.length){ let pc=st.pop();
+    for(let guard=0;guard<400;guard++){
+      if(pc>=ADVANCE||pc<WIN_LO){ break; }
+      if(seen.has(pc)) break; seen.add(pc);
+      const o=decode(pc);
+      if(o.mn==="rts"||o.mn==="jmpi"||o.mn==="jsr"||!OFF_OK(o)) break;
+      if(o.mn==="jmp"){ jmps.push({pc,t:o.addr}); if(o.addr!==ADVANCE) st.push(o.addr); break; }
+      if(o.mn in BRMN){ const t=(pc+2+o.rel)&0xffff, f=(pc+2)&0xffff;
+        br.push({pc,mn:o.mn,taken:t,fall:f}); st.push(f); st.push(t); break; }
+      pc=(pc+o.len)&0xffff; } }
+  return {pcs:[...seen].sort((a,b)=>a-b),br,jmps}; }
+const OFF_OK=(o)=>["lda","ldx","ldy","sta","stx","sty","adc","sbc","and","ora","eor","cmp",
+  "cpx","cpy","inc","dec","tay","tax","tay","clc","sec","cli","iny","dey","inx","dex","jmp",
+  "beq","bne","bcc","bcs","bpl","bmi","bvs","bvc"].includes(o.mn);
+/* ── 四员契约（入口／adv 种类／腿的出口站／成员判定字面量）──────────────────── */
+const MEMBER_SPEC=[
+  {k:1,entry:0xae9e,advKind:"stream1",advLit:null,legSite:null,clamped:0},
+  {k:2,entry:0xaec0,advKind:"lit",advLit:0x02,legSite:null,clamped:1},
+  {k:3,entry:0xaeda,advKind:"lit",advLit:0x06,legSite:0xaf07,clamped:0},
+  {k:4,entry:0xaf2b,advKind:"lit",advLit:0x08,legSite:0xaf58,clamped:0}];
+for(const m of MEMBER_SPEC){ const w=walk(m.entry);
+  m.pcs=w.pcs; m.br=w.br; m.nodeSet=new Set(w.pcs);
+  m.advSites=w.jmps.filter((j)=>j.t===ADVANCE).map((j)=>j.pc);
+  const ops=new Set(w.pcs.map((pc)=>decode(pc).mn));
+  for(const bad of ["jsr","rts","jmpi","pha","pla","php","plp","bit","txs","tsx","sed","cld"])
+    if(ops.has(bad)) throw new Error("k"+m.k+" 体内出现 "+bad+"，本通道口径要重定");
+  if(!w.jmps.length||w.jmps.some((j)=>j.t!==ADVANCE))
+    throw new Error("k"+m.k+" 的 jmp 不全是 jmp $B139");
+  m.ops=[...ops].sort(); }
+const OPS_USED=[...new Set(MEMBER_SPEC.flatMap((m)=>m.ops))].sort();
+/* adv 站点必须**紧邻** `jmp $B139`，且来源与契约一致（k1 从流读／其余 lda #imm） */
+for(const m of MEMBER_SPEC){ for(const site of m.advSites){
+    const prev=decode(m.pcs[m.pcs.indexOf(site)-1]);
+    if(prev.a+prev.len!==site) throw new Error("k"+m.k+" adv 站 $"+hex4(site)+" 的上一条不紧邻");
+    if(m.advKind==="lit"){ if(prev.mn!=="lda"||!IMMEDIATE_MD.has(prev.md)||prev.imm!==m.advLit)
+        throw new Error("k"+m.k+" 的 adv 站来源不是 lda #$"+hex(m.advLit)+"，实为 "+prev.mn); }
+    else { if(prev.mn!=="lda"||prev.md!=="J") throw new Error("k1 的 adv 站不是 lda ($29),Y");
+      const ldy=decode(m.pcs[m.pcs.indexOf(site)-2]);
+      if(ldy.mn!=="ldy"||ldy.imm!==1) throw new Error("k1 的 adv 站前两条不是 ldy #$01"); } } }
+/* 成员判定：字面量序列在 k3/k4 必须逐条相同；带判定 [3,6) 由两条 cmp 给出 */
+const MEMBERS_LIT=[]; { const seq=(k)=>MEMBER_SPEC.find((m)=>m.k===k).pcs
+    .map((pc)=>decode(pc)).filter((o)=>o.mn==="cmp"&&IMMEDIATE_MD.has(o.md)).map((o)=>hex(o.imm));
+  const a=seq(3),b=seq(4);
+  if(!a.length||JSON.stringify(a)!==JSON.stringify(b))
+    throw new Error("k3/k4 比较字面量序列不同源或为空："+JSON.stringify([a,b]));
+  if(a.join()!==["4c","44","18","0d","03","06"].join())
+    throw new Error("成员判定字面量集合变了："+a.join(" "));
+  for(const s of a.slice(0,4)) MEMBERS_LIT.push(parseInt(s,16)); }
+const MEMBER_SET=new Set(MEMBERS_LIT), BAND_LO=3, BAND_HI=6;  /* 带＝[3,6) */
+const inMember=(v,w)=>MEMBER_SET.has(v)||(v>=BAND_LO&&v<=(w&WRONG.bandIncl?BAND_HI:BAND_HI-1));
+/* 全家族窗勘误扫描：$0363 作数据操作数必须 0 处（P5c13 的引用面写法在此否证） */
+let SCAN0363=0,SCAN0063=0,SCANZP63=0;
+for(let a=WIN_LO;a<WIN_HI;a++){ const o=decode(a); if(NO_MEM.has(o.md)) continue;
+  if(o.md==="a"||o.md==="A"||o.md==="B"){ if(o.addr===0x0363)SCAN0363++; if(o.addr===0x0063)SCAN0063++; }
+  else if((o.md==="z"||o.md==="X"||o.md==="Y")&&o.zp===0x63) SCANZP63++; }
+/* 表双读数＋分区（沿用 P5c13/P5c14 的静态自证口径） */
+const TBL_ENTRY=[]; for(let k=0;k<TBL_N;k++) TBL_ENTRY.push(PRG[TBL+2*k]|(PRG[TBL+2*k+1]<<8));
+const TBL_ENTRY2=[]; for(let k=0;k<TBL_N;k++)
+  TBL_ENTRY2.push(romBuf[16+TBL+2*k]|(romBuf[16+TBL+2*k+1]<<8));
+const TBL_DOUBLE_BAD=TBL_ENTRY.filter((v,i)=>v!==TBL_ENTRY2[i]).length;
+const MEMBER_IDS=MEMBER_SPEC.map((m)=>m.k);
+if(TBL_ENTRY[1]!==0xae9e||TBL_ENTRY[2]!==0xaec0||TBL_ENTRY[3]!==0xaeda||TBL_ENTRY[4]!==0xaf2b)
+  throw new Error("表项 1..4 的入口与契约不符："+[1,2,3,4].map((k)=>hex4(TBL_ENTRY[k])).join(" "));
+/* ── 现场：种植 ───────────────────────────────────────────────────────────────
+ * 种植是有次序的覆写（后写盖先写），写序＝
+ *   ① 窗填充（样式或 mulberry32(seed) 垃圾）
+ *   ② 标量格 $11 $12 $29 $2A $2B $2C
+ *   ③ 数组格 $bf,$12 ／ $43,$11 ／ $4A,$11 ／ $041E,$11 ／ $03E7,$11 ／ $0063,$11 ／ $0063,$12
+ *      （址用**②之后回读**的 $11/$12 算——机器也是这么读的）
+ *   ④ 流字节 8 格（址用**③之后回读**的 $29:$2A 算）
+ * 于是别名能进网格而不是被口径预先排除：$43,$11 可以正好落在 $11/$29/$2B/$2C，
+ * $bf,$12 可以回绕到 $00 页，$0063,$11 与 $0063,$12 可以撞成同一格（X11==X12）。*/
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);
+  t=t+Math.imul(a^a>>>7,61|a)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const winPat=(i)=>(3*(i&0x55)+7)&0xff;
+const FLAG={pat:1,cell:2,strm:4};
+const CTX=(o)=>Object.assign({k:1,a:0,st:STATUS0,x:0,y:0,sp:SP0,x11:0x01,x12:0x02,
+  f29:0x00,f2a:0x06,b2b:0x00,b2c:0x00,bfc:0x03,s43:0x05,s4a:0x00,m41:0x30,s3e:0x10,
+  v6a:0x11,v6b:0x22,sb:[0x80,0x05,0x01,0x02,0x03,0x04,0x05,0x06],seed:SEED0,
+  flag:FLAG.pat|FLAG.cell|FLAG.strm,pg:null},o);
+const rdKind=(a)=>a<RAM_N?"ram":(a>=0x8000?"rom":"io");
+const romAt=(ctx,a)=>PRG[pgOf(ctx.pg||PG0,a)];
+const readAbs=(ctx,ram,a)=>{ const kd=rdKind(a);
+  if(kd==="ram")return ram[a]; if(kd==="rom")return romAt(ctx,a); return 0xcd; };
+/* 数组格／流格的**址**：全部由现场回读的 $11/$12/$29:$2A 决定（不是由 ctx 决定）——
+ * 这样机器与本工具算的是同一个址；ctx 只给值。*/
+/* 两套变址口径的正解（G14 钉它）：$bf/$43/$4A 是**零页变址 ⇒ 回绕**；
+ * $041E/$03E7/$0063 是**绝对变址 ⇒ 不回绕**。
+ * 参数 w 只服务 G18「判据可证伪性」：absWrap＝把绝对变址错当成回绕，zpWide＝把零页变址
+ * 错当成不回绕。w=0 是正解，其余取值是**故意的错法**，用来证明本通道抓得住这类错。*/
+const WRONG={absWrap:1,zpWide:2,noClamp:4,bandIncl:8,bmiFlip:16,cmpFlip:32};
+const cellsOf=(ram,X11,X12,w)=>{ w=w||0;
+  const zp=(b,x)=>((w&WRONG.zpWide)?(b+x)&0xffff:(b+x)&0xff);
+  const ab=(b,x)=>((w&WRONG.absWrap)?(b+x)&0xff:(b+x)&0xffff);
+  return {zp11:0x11,zp12:0x12,zp29:0x29,zp2a:0x2a,zp2b:0x2b,zp2c:0x2c,
+    bf:zp(0xbf,X12), s43:zp(0x43,X11), s4a:zp(0x4a,X11),
+    m41:ab(0x041e,X11), s3e:ab(0x03e7,X11), v6a:ab(0x0063,X11), v6b:ab(0x0063,X12)}; };
+const STREAM_N=8;
+function plan(ctx){ const ram=Uint8Array.from(new Uint8Array(RAM_N));
+  const out=[], intend=new Map();
+  const put=(a,v,cls)=>{ out.push([a,v&0xff,cls]); intend.set(cls,[a,v&0xff]); };
+  if(ctx.flag&FLAG.cell){ put(0x11,ctx.x11,"zp11"); put(0x12,ctx.x12,"zp12");
+    put(0x29,ctx.f29,"zp29"); put(0x2a,ctx.f2a,"zp2a");
+    put(0x2b,ctx.b2b,"zp2b"); put(0x2c,ctx.b2c,"zp2c"); }
+  /* ② 之后回读 ⇒ 数组格的址跟着机器走 */
+  for(const [a,v] of out) ram[a]=v;
+  const X11=ram[0x11], X12=ram[0x12];
+  if(ctx.flag&FLAG.cell){ const c=cellsOf(ram,X11,X12);
+    put(c.bf,ctx.bfc,"bf"); put(c.s43,ctx.s43,"s43"); put(c.s4a,ctx.s4a,"s4a");
+    put(c.m41,ctx.m41,"m41"); put(c.s3e,ctx.s3e,"s3e");
+    put(c.v6a,ctx.v6a,"v6a"); put(c.v6b,ctx.v6b,"v6b"); }
+  for(const [a,v] of out) ram[a]=v;
+  const P=(ram[0x29]|(ram[0x2a]<<8))&0xffff;
+  if(ctx.flag&FLAG.strm) for(let y=0;y<STREAM_N;y++){ const a=(P+y)&0xffff;
+    if(a<RAM_N) put(a,ctx.sb[y],"st"+y); }
+  return {out,intend,P,X11,X12}; }
+function plant(ram,ctx){ const pl=plan(ctx), rnd=mulberry32(ctx.seed);
+  for(let i=0;i<RAM_N;i++) ram[i]=(ctx.flag&FLAG.pat)?winPat(i):((rnd()*256)|0);
+  for(const [a,v] of pl.out){ if(a>=RAM_N) continue; ram[a]=v; }
+  return pl; }
+/* 别名/覆写登记：种植序里"我打算给 C 格的值"被后面的种植盖掉了多少格 */
+function clobbers(ctx,ram,pl){ const hit=[];
+  for(const [cls,[a,v]] of pl.intend) if(a<RAM_N&&ram[a]!==v) hit.push(cls);
+  return hit; }
+/* ── 实现③：闭式律（不走指令流；与受限模型不同源）─────────────────────────────
+ * 抛 IOFENCE＝这一点的流读落在 $0800-$7FFF（参照机那侧是扩展 RAM/open bus，
+ * 不是本通道口径）⇒ 整点转观察。返回：腿／写回顺序／最终写面／adv／出口 A,X,Y／读集。*/
+function lawRoute(ctx,ram,w){ w=w||0; const m=MEMBER_SPEC.find((x)=>x.k===ctx.k);
+  /* 入口指针/索引格按**这条路径真的读过**登记（逐条对反汇编，见 fix24 ①）：
+   * k1 $ae9e ldx $12 ＋ $aeaa ldx $11；k2 $aec0 只有 ldx $11；
+   * k3 $aeda 只有 ldx $11（尾段也无）；k4 只有 else 腿 $af7f 才 ldx $12。*/
+  const reads=[];
+  for(const a of [0x11,0x29,0x2a]) reads.push(a);
+  if(m.k===1) reads.push(0x12);
+  const P=(ram[0x29]|(ram[0x2a]<<8))&0xffff;
+  const X11=ram[0x11], X12=ram[0x12], c=cellsOf(ram,X11,X12,w);
+  const writes=[];
+  const rdRam=(a)=>{ if(a>=RAM_N) throw new Error("IOFENCE 律读到 io 区 $"+hex4(a)); return ram[a]; };
+  const st=(y)=>{ const a=(P+y)&0xffff;
+    if(rdKind(a)==="io") throw new Error("IOFENCE 律读流字节 $"+hex4(a)+"(Y="+hex(y)+")");
+    reads.push(a); return readAbs(ctx,ram,a); };
+  const wr=(a,v)=>{ writes.push({ea:a,dv:v&0xff}); };
+  let leg,y,adv,aOut,xOut=X11,yOut,tested=null,hitKind=null;
+  if(m.clamped||m.advKind==="stream1"){        /* k1 / k2：同一个钳零减式 */
+    let yIdx=1;
+    if(m.k===1){ const cell=rdRam(c.bf); reads.push(c.bf); yIdx=(cell+2)&0xff; }
+    const d=st(yIdx); wr(0x2b,d);
+    const A=rdRam(c.m41); reads.push(c.m41);
+    const out=((w&WRONG.noClamp)||(A>=d))?(A-d)&0xff:0; wr(c.m41,out);
+    leg=((w&WRONG.noClamp)||(A>=d))?"noclamp":"clamp";
+    adv=m.k===1?st(1):m.advLit; yOut=1; aOut=adv;
+    return {leg,y:yIdx,writes,merged:merge(writes),adv,aOut,xOut,yOut,reads,
+      yIdx,subtrahend:d,minuend:A,result:out}; }
+  const sg=rdRam(c.s4a); reads.push(c.s4a);
+  let s43v;
+  if(sg&0x80){ leg="neg"; y=(m.k===3)?5:7; }
+  else { s43v=rdRam(c.s43); reads.push(c.s43);
+    tested=s43v;
+    if(inMember(s43v&0x7f,w)){ leg="member"; y=(m.k===3)?4:6;
+      hitKind=MEMBER_SET.has(s43v&0x7f)?"lit":"band"; }
+    else { const c1=st(1); wr(0x2b,c1);
+      const s3e=rdRam(c.s3e); reads.push(c.s3e);
+      const lo=(w&WRONG.cmpFlip)?(s3e>=c1):(s3e<c1);
+      leg=lo?"lt":"ge"; y=lo?2:(m.k===3?3:4);   /* bcc 命中＝保 Y=2；否则 k3 iny→3、k4 ldy#4 */
+      if(m.k===4){ wr(0x2b,y); const c0=st(0); wr(0x2c,c0);
+        reads.push(0x12);               /* $af7f ldx $12：只有 else 腿读它 */
+        const xa=rdRam(c.v6a), xb=rdRam(c.v6b); reads.push(c.v6a,c.v6b);
+        const xv=xa^xb^c0, negBit=(xv&0x80)?1:0; leg+=(negBit?"-neg":"-pos");
+        if((negBit^(w&WRONG.bmiFlip?1:0))===0){ y=(y+1)&0xff; wr(0x2b,y); } } } }
+  const dv=st(y); wr(c.s43,dv);
+  adv=m.advLit; aOut=adv; yOut=y;
+  return {leg,y,writes,merged:merge(writes),adv,aOut,xOut,yOut,reads,stateAddr:c.s43,
+    stateW:dv,tested,hitKind}; }
+const merge=(ws)=>{ const mp=new Map(); for(const w of ws) mp.set(w.ea,w.dv);
+  return [...mp.entries()].map(([ea,dv])=>({ea,dv})); };
+/* ── 实现①：参照机 ─────────────────────────────────────────────────────────── */
+function newMachine(){ const m=new Machine(Buffer.from(romBuf));
+  m.cpu.resetPending=false; m.mmc3.prgSel=0; m.mmc3.prg[0]=4; m.mmc3.prg[1]=5;
+  m.mmc3.reloadPrg(); return m; }
+const MACH=newMachine();
+let RUN_INT=false;
+{ const proto=Object.getPrototypeOf(MACH.cpu), orig=proto.interruptSequence;
+  proto.interruptSequence=function(v,b){ RUN_INT=true; return orig.call(this,v,b); }; }
+const setPrg=(pg)=>{ const mm=MACH.mmc3; let ch=false;
+  for(let i=0;i<pg.length&&i<mm.prg.length;i++) if(mm.prg[i]!==pg[i]){mm.prg[i]=pg[i];ch=true;}
+  if(ch) mm.reloadPrg(); return ch; };
+const STOREMN=new Set(["sta","stx","sty"]), RMWMN=new Set(["inc","dec","asl","lsr","rol","ror"]);
+const SITE={}; for(const m of MEMBER_SPEC){ SITE[m.k]=new Map();
+  for(const pc of m.pcs){ const o=decode(pc);
+    if(STOREMN.has(o.mn)||RMWMN.has(o.mn))
+      SITE[m.k].set(pc,{mn:o.mn,md:o.md,zp:o.zp,addr:o.addr,rmw:RMWMN.has(o.mn)}); } }
+function eaOf(s,cpu){ switch(s.md){
+  case "z":return s.zp; case "X":return (s.zp+cpu.x)&0xff; case "Y":return (s.zp+cpu.y)&0xff;
+  case "a":return s.addr; case "A":return (s.addr+cpu.x)&0xffff; case "B":return (s.addr+cpu.y)&0xffff;
+  default:throw new Error("存写形状未登记 "+s.mn+"/"+s.md); } }
+const faceOf0=(base,mem)=>{ const out=[];
+  for(let i=0;i<RAM_N;i++) if(i<0x100||i>=0x200) if(mem[i]!==base[i]) out.push(i);
+  return out; };
+const LEGSITE={1:{clamp:0xaeb4},2:{clamp:0xaed0},
+  3:{neg:0xaee0,member:0xaf07,other:0xaf12},4:{neg:0xaf31,member:0xaf58,other:0xaf63}};
+const legObs=(k,pcs)=>{ const S=new Set(pcs), out=[], L=LEGSITE[k];
+  for(const name of Object.keys(L)) if(S.has(L[name])) out.push(name);
+  return out.join("+")||"none"; };
+/* ramPre＝外部已经种好的 RAM（扰动实验要带阴影，见 fix24/fix25）。
+ * 只换「种」这一步：执行与取数路径与主网格完全同源，不许另写一份驱动。*/
+function execMachine(ctx,ramPre){ const m=MEMBER_SPEC.find((x)=>x.k===ctx.k);
+  const ram=ramPre?ramPre:Uint8Array.from(new Uint8Array(RAM_N));
+  const pl=ramPre?plan(ctx):plant(ram,ctx);
+  const pg=ctx.pg||PG0, pgSave=pg.map((x,i)=>MACH.mmc3.prg[i]); setPrg(pg);
+  const mem=MACH.bus.mem, cpu=MACH.cpu;
+  mem.set(ram.subarray(0,RAM_N),RAM_LO);
+  cpu.pendingNmi=false; cpu.pendingIrq=false; RUN_INT=false;
+  const snap=Uint8Array.from(mem.subarray(RAM_LO,RAM_LO+RAM_N));
+  const c=cellsOf(snap,snap[0x11],snap[0x12]);        /* 址一律用**跑前现场**算 */
+  cpu.a=ctx.a&0xff; cpu.x=ctx.x&0xff; cpu.y=ctx.y&0xff; cpu.sp=ctx.sp&0xff;
+  cpu.status=ctx.st&0xff; cpu.crashed=false;
+  const b=MACH.bus; b.needNmi=b.prevNeedNmi=false; b.runIrq=b.prevRunIrq=false; b.irqFlags=0;
+  b.cycles=0; cpu.pc=m.entry;
+  let steps=0,cls="budget",adv=null,xtgt=null; const pcs=[],stores=[];
+  for(;;){ const pc=cpu.pc&0xffff;
+    if(pc===ADVANCE){ cls="exit"; adv=cpu.a&0xff; xtgt=pc; break; }
+    if(!m.nodeSet.has(pc)){ cls="left"; xtgt=pc; break; }
+    if(cpu.crashed){ cls="crash"; xtgt=pc; break; }
+    if(++steps>STEP_BUDGET){ cls="budget"; xtgt=pc; break; }
+    pcs.push(pc); const site=SITE[m.k].get(pc);
+    if(RUN_INT){ cls="intr"; break; }
+    cpu.step();
+    if(site){ const ea=eaOf(site,cpu);
+      const dv=site.rmw?mem[ea]:(site.mn==="sta"?cpu.a:site.mn==="stx"?cpu.x:cpu.y);
+      stores.push({ea,dv:dv&0xff}); } }
+  setPrg(pgSave);
+  const wface=faceOf0(snap,mem.subarray(RAM_LO,RAM_LO+RAM_N));
+  const rb=(a)=>a<RAM_N?mem[a]:0xcd;
+  return {cls,steps,adv:adv===null?(cpu.a&0xff):adv,xtgt,pcs,stores,merged:merge(stores),
+    wface,status:cpu.status,sp:cpu.sp,aOut:cpu.a&0xff,xOut:cpu.x&0xff,yOut:cpu.y&0xff,
+    p29:mem[0x29],p2a:mem[0x2a],p2b:mem[0x2b],p2c:mem[0x2c],
+    r43:rb(c.s43),r4a:rb(c.s4a),r41e:rb(c.m41),r3e7:rb(c.s3e),
+    r63a:rb(c.v6a),r63b:rb(c.v6b),r11:rb(0x11),r12:rb(0x12),
+    legObs:legObs(m.k,pcs),spEntry:ctx.sp&0xff,intr:RUN_INT,
+    clob:clobbers(ctx,mem.subarray(RAM_LO,RAM_LO+RAM_N),pl),cells:c}; }
+/* ── 实现②：受限指令级模型（28 个操作码自己实现，越界即抛）───────────────────
+ * 标志位布局与参照机一致：bit7 N／bit6 V／bit5 恒 1／bit4 b 影子／bit3 D／bit2 I／
+ * **bit1 是 Z**／bit0 C（core/cpu/mos6502.js:65）。b/D/I 是体内没人写的透传位。
+ * cmp 不碰 V；inc/iny 只碰 N,Z；adc/sbc 碰 N,V,Z,C（D=1 由 G12 拒判，不走十进制腿）。*/
+const MODEL_OPS=new Set([0xa6,0xa4,0xa9,0xa0,0xa8,0xb5,0xbd,0xb1,0x85,0x95,0x9d,0x84,
+  0x75,0xe5,0x29,0x45,0x5d,0xc5,0xc9,0xe6,0xc8,0x18,0x38,0x90,0xb0,0x10,0x30,0xf0,0xd0,0x4c]);
+function execModel(ctx,ram0){ const m=MEMBER_SPEC.find((x)=>x.k===ctx.k);
+  const ram=Uint8Array.from(ram0);
+  const st={n:(ctx.st>>7)&1,v:(ctx.st>>6)&1,c:ctx.st&1,z:0,
+    b:(ctx.st>>4)&1,d:(ctx.st>>3)&1,i:(ctx.st>>2)&1};
+  let a=ctx.a&0xff,x=ctx.x&0xff,y=ctx.y&0xff,sp=ctx.sp&0xff,pc=m.entry,steps=0;
+  const stores=[],tpath=[];
+  const sz=(v)=>{v&=0xff;st.n=v>>7;st.z=v?0:1;return v;};
+  const rdAbs=(at)=>{ if(at>=0x8000) return romAt(ctx,at);
+    if(at>=RAM_N) throw new Error("IOFENCE 模型读到 io 区 $"+hex4(at)); return ram[at]; };
+  const wr=(at,v)=>{ if(at>=RAM_N) throw new Error("IOFENCE 模型写进 io 区 $"+hex4(at));
+    if(at<0x100||at>=0x200) stores.push({ea:at,dv:v&0xff}); ram[at]=v&0xff; };
+  const br=(o)=>(pc+((o.rel<<24)>>24))&0xffff;
+  for(;;){ if(pc===ADVANCE) break;
+    if(!m.nodeSet.has(pc)) throw new Error("模型跑出本员节点集 $"+hex4(pc)
+      +" 轨迹 "+tpath.slice(-24).join(" ")+" inp="+inpOf(ctx));
+    if(steps>STEP_BUDGET) throw new Error("模型步数超 "+STEP_BUDGET+" 卡在 $"+hex4(pc)
+      +" 轨迹 "+tpath.slice(-24).join(" ")+" inp="+inpOf(ctx));
+    const o=decode(pc); tpath.push(hex4(pc)); pc=(pc+o.len)&0xffff; steps++;
+    if(!MODEL_OPS.has(o.op)) throw new Error("模型未转写的操作码 $"+hex(o.op)+"("+o.mn
+      +") pc=$"+hex4(o.a)+" inp="+inpOf(ctx));
+    switch(o.op){
+      case 0xa6: x=sz(ram[o.zp]); break;                          /* ldx zp */
+      case 0xa4: y=sz(ram[o.zp]); break;                          /* ldy zp */
+      case 0xa9: a=sz(o.imm); break;                              /* lda # */
+      case 0xa0: y=sz(o.imm); break;                              /* ldy # */
+      case 0xa8: y=sz(a); break;                                  /* tay */
+      case 0xb5: a=sz(ram[(o.zp+x)&0xff]); break;                 /* lda zp,X（回绕）*/
+      case 0xbd: a=sz(rdAbs((o.addr+x)&0xffff)); break;           /* lda abs,X（不回绕）*/
+      case 0xb1:{ const base=ram[o.zp]|(ram[(o.zp+1)&0xff]<<8);   /* lda (zp),Y */
+        a=sz(rdAbs((base+y)&0xffff)); break; }
+      case 0x85: wr(o.zp,a); break;                               /* sta zp */
+      case 0x95: wr((o.zp+x)&0xff,a); break;                      /* sta zp,X（回绕）*/
+      case 0x9d: wr((o.addr+x)&0xffff,a); break;                  /* sta abs,X（不回绕）*/
+      case 0x84: wr(o.zp,y); break;                               /* sty zp */
+      case 0x75:{ const mm=ram[(o.zp+x)&0xff],t=a+mm+st.c;         /* adc zp,X */
+        st.c=t>255?1:0; st.v=((~(a^mm)&(a^(t&0xff)))>>7)&1; a=sz(t); break; }
+      case 0xe5:{ const mm=ram[o.zp],t=a+(~mm&0xff)+st.c;          /* sbc zp（与参照机同式）*/
+        st.c=t>255?1:0; st.v=(((a^mm)&(a^(t&0xff)))>>7)&1; a=sz(t); break; }
+      case 0x29:{ a=sz(a&o.imm); break; }                          /* and # */
+      case 0x45:{ a=sz(a^ram[o.zp]); break; }                      /* eor zp（★异或，不是 and）*/
+      case 0x5d:{ a=sz(a^rdAbs((o.addr+x)&0xffff)); break; }        /* eor abs,X */
+      case 0xc5:{ const mm=ram[o.zp]; st.c=a>=mm?1:0; sz(a-mm); break; }   /* cmp zp */
+      case 0xc9:{ const mm=o.imm; st.c=a>=mm?1:0; sz(a-mm); break; }       /* cmp #（不碰 V）*/
+      case 0xe6:{ const nv=sz((ram[o.zp]+1)&0xff); ram[o.zp]=nv;   /* inc zp：只碰 N,Z */
+        if(o.zp<0x100||o.zp>=0x200) stores.push({ea:o.zp,dv:nv}); break; }
+      case 0xc8:{ y=sz((y+1)&0xff); break; }                       /* iny：只碰 N,Z */
+      case 0x18: st.c=0; break;                                    /* clc */
+      case 0x38: st.c=1; break;                                    /* sec */
+      case 0x90: if(!st.c) pc=br(o); break;
+      case 0xb0: if(st.c) pc=br(o); break;
+      case 0x10: if(!st.n) pc=br(o); break;
+      case 0x30: if(st.n) pc=br(o); break;
+      case 0xf0: if(st.z) pc=br(o); break;
+      case 0xd0: if(!st.z) pc=br(o); break;
+      case 0x4c: pc=o.addr; break;
+      default: throw new Error("不该到这里：$"+hex(o.op)); } }
+  const wface=[]; for(let i=0;i<RAM_N;i++) if(i<0x100||i>=0x200) if(ram[i]!==ram0[i]) wface.push(i);
+  const status=0x20|(st.n<<7)|(st.v<<6)|(st.b?0x10:0)|(st.d?8:0)|(st.i?4:0)|(st.z?2:0)|st.c;
+  const snap=ram0, c=cellsOf(snap,snap[0x11],snap[0x12]);
+  const rb=(at)=>at<RAM_N?ram[at]:0xcd;
+  return {cls:"exit",steps,status,sp,aOut:a,xOut:x,yOut:y,adv:a&0xff,xtgt:ADVANCE,
+    merged:merge(stores),stores,wface,tpath,
+    p29:ram[0x29],p2a:ram[0x2a],p2b:ram[0x2b],p2c:ram[0x2c],
+    r43:rb(c.s43),r4a:rb(c.s4a),r41e:rb(c.m41),r3e7:rb(c.s3e),
+    r63a:rb(c.v6a),r63b:rb(c.v6b),r11:rb(0x11),r12:rb(0x12),
+    spEntry:ctx.sp&0xff,spEnd:sp}; }
+/* ── 编码：inp（现场）／码（输出）─────────────────────────────────────────── */
+const INP_FIELDS=[["k",2],["a",2],["st",2],["x",2],["y",2],["sp",2],["x11",2],["x12",2],
+  ["f29",2],["f2a",2],["b2b",2],["b2c",2],["bfc",2],["s43",2],["s4a",2],["m41",2],["s3e",2],
+  ["v6a",2],["v6b",2],["sb0",2],["sb1",2],["sb2",2],["sb3",2],["sb4",2],["sb5",2],["sb6",2],
+  ["sb7",2],["seed",8],["flag",2],["pg0",2],["pg1",2],["pg2",2],["pg3",2]];
+const INP_W=INP_FIELDS.reduce((n,f)=>n+f[1],0);
+function inpOf(c){ return [hex(c.k),hex(c.a),hex(c.st),hex(c.x),hex(c.y),hex(c.sp),hex(c.x11),
+  hex(c.x12),hex(c.f29),hex(c.f2a),hex(c.b2b),hex(c.b2c),hex(c.bfc),hex(c.s43),hex(c.s4a),
+  hex(c.m41),hex(c.s3e),hex(c.v6a),hex(c.v6b),...c.sb.map((v)=>hex(v)),hex(c.seed,8),
+  hex(c.flag),...(c.pg||PG0).map((v)=>hex(v))].join(""); }
+if(INP_W!==inpOf(CTX()).length)
+  throw new Error("inp 宽度自检失败："+inpOf(CTX()).length+"≠"+INP_W);
+const CLS_CODE={exit:0,left:1,budget:2,crash:3,intr:4};
+const CODE_FIELDS=[["cls",0,2],["steps",2,3],["status",5,2],["sp",7,2],["adv",9,2],
+  ["aOut",11,2],["xOut",13,2],["yOut",15,2],["p29",17,2],["p2a",19,2],["p2b",21,2],["p2c",23,2],
+  ["r43",25,2],["r4a",27,2],["r41e",29,2],["r3e7",31,2],["r63a",33,2],["r63b",35,2],
+  ["r11",37,2],["r12",39,2],
+  ["ea1",41,4],["dv1",45,2],["ea2",47,4],["dv2",51,2],["ea3",53,4],["dv3",57,2],
+  ["ea4",59,4],["dv4",63,2],["face",65,17]];
+const CODE_W=82;
+{ let off=0; for(const [n,o,wd] of CODE_FIELDS){ if(o!==off)
+      throw new Error("CODE_FIELDS 错位："+n+" 声明 "+o+" 应为 "+off); off=o+wd; }
+  if(off!==CODE_W) throw new Error("CODE_FIELDS 总宽 "+off+"≠"+CODE_W); }
+const COL_AT=[]; for(const [n,o,wd] of CODE_FIELDS) for(let i=0;i<wd;i++) COL_AT.push(n);
+const FACE_SLOTS=4, MERGED_MAX=4;
+let storeMerge=0, faceOverflow=0;
+const obsFaceDigest=(w)=>{ let ax=0; for(const a of w) ax^=a;
+  return "|OBS"+hex(w.length,4)+hex(ax,4)+"00000"; };
+function codeOf(o,predicted){
+  if(predicted&&o.wface.length>FACE_SLOTS){ faceOverflow++;
+    throw new Error("预测点写面超出 "+FACE_SLOTS+" 址："+o.wface.map((a)=>hex4(a)).join(",")); }
+  const mp=new Map(); for(const s of o.merged) mp.set(s.ea,s.dv);
+  const st=[...mp.entries()].map(([ea,dv])=>({ea,dv}));   /* ★values() 只有值，没有址 */
+  if(st.length>MERGED_MAX) throw new Error("合并存写超出 "+MERGED_MAX+" 格");
+  const stx=[0,1,2,3].map((i)=>i<st.length?hex(st[i].ea,4)+hex(st[i].dv):"ffff").join("");
+  const face=predicted
+    ?"|"+[0,1,2,3].map((i)=>i<o.wface.length?hex(o.wface[i],4):"ffff").join("")
+    :obsFaceDigest(o.wface);
+  if(o.steps>0xfff) throw new Error("steps 超宽："+o.steps);
+  return hex(CLS_CODE[o.cls])+hex(o.steps,3)+hex(o.status)+hex(o.sp)+hex(o.adv&0xff)
+    +hex(o.aOut)+hex(o.xOut)+hex(o.yOut)+hex(o.p29)+hex(o.p2a)+hex(o.p2b)+hex(o.p2c)
+    +hex(o.r43)+hex(o.r4a)+hex(o.r41e)+hex(o.r3e7)+hex(o.r63a)+hex(o.r63b)+hex(o.r11)+hex(o.r12)
+    +stx+face; }
+/* ── 逐点判定 ─────────────────────────────────────────────────────────────── */
+const fails=[],LAWBAD={clamp:0,member:0,streamIdx:0,xorsign:0,adv:0,face:0,route:0,
+  domain:0,notExit:0};
+const WIT={clamp:0,noclamp:0,lit:{},band:{},outside:0,leg:{},yset:{},xsign:{},
+  zpwrap:0,abswide:0,alias:{},clob:{}};
+const OBS_WHY={}; const OBS_ALLOWED={io:1,intr:1};
+const CLDIST={};                       /* 出口类分布：G10 与观察归属都读它 */
+let points=0,obsOnly=0,whyBad=0,storeFaceBad=0;
+const MCOV={},BREDGE={},PATHBAD={};
+for(const m of MEMBER_SPEC){ MCOV[m.k]=new Set(); BREDGE[m.k]=new Map(); PATHBAD[m.k]=0; }
+const INC_SITE=0xaf88;                                  /* k4 的 `inc $2B` 站 */
+const PTS=[];
+const mmFacts=(mm)=>({cls:mm.cls,legObs:mm.legObs,merged:mm.merged,adv:mm.adv,
+  aOut:mm.aOut,xOut:mm.xOut,yOut:mm.yOut,r41e:mm.r41e,r43:mm.r43,
+  incExec:mm.pcs.includes(INC_SITE)});
+/* 律 ⟺ 机器：一份判据，两处复用（one() 打分／G18 量故意错法）。 */
+function lawChecks(m,law,f){ const bad={clamp:0,member:0,streamIdx:0,xorsign:0,adv:0,
+  face:0,route:0};
+  if(f.cls!=="exit") return bad;
+  const hasLeg=(n)=>f.legObs.split("+").includes(n);
+  if(m.clamped||m.advKind==="stream1"){
+    if(law.result!==f.r41e) bad.clamp++;
+    if(hasLeg("clamp")!==(law.leg==="clamp")) bad.clamp++; }
+  else { const mv=f.merged.find((x)=>x.ea===law.stateAddr);
+    if(!mv||mv.dv!==law.stateW) bad.streamIdx++;
+    if(f.r43!==law.stateW) bad.streamIdx++;
+    if(f.yOut!==law.y) bad.streamIdx++;
+    if(hasLeg("member")!==(law.leg==="member")) bad.member++;
+    if(hasLeg("neg")!==(law.leg==="neg")) bad.member++;
+    if(m.k===4&&!hasLeg("neg")&&!hasLeg("member"))
+      if(f.incExec!==(law.leg.endsWith("-pos"))) bad.xorsign++; }
+  if(f.adv!==law.adv) bad.adv++;
+  if(law.aOut!==f.aOut||law.xOut!==f.xOut||law.yOut!==f.yOut) bad.route++;
+  const lm=[...law.merged].sort((a,b)=>a.ea-b.ea);
+  const fm=[...f.merged].sort((a,b)=>a.ea-b.ea);
+  if(lm.map((x)=>hex4(x.ea)+hex(x.dv)).join()!==fm.map((x)=>hex4(x.ea)+hex(x.dv)).join())
+    bad.face++;
+  return bad; }
+function one(ctx){ if(ctx.st&0x08) throw new Error("入口 D=1 不判定（十进制模式未定义）");
+  const m=MEMBER_SPEC.find((x)=>x.k===ctx.k);
+  const ram=Uint8Array.from(new Uint8Array(RAM_N)); plant(ram,ctx);
+  const mm=execMachine(ctx);
+  for(const pc of mm.pcs){ MCOV[m.k].add(pc);
+    if(!m.nodeSet.has(pc)) PATHBAD[m.k]++; }
+  for(let i=0;i+1<mm.pcs.length;i++){ const o=decode(mm.pcs[i]);
+    if(!(o.mn in BRMN)) continue;
+    const taken=(mm.pcs[i+1]===((mm.pcs[i]+2+o.rel)&0xffff))?1:0;
+    const key=hex(mm.pcs[i],4); const cur=BREDGE[m.k].get(key)||[0,0]; cur[taken]++;
+    BREDGE[m.k].set(key,cur); }
+  for(const c of mm.clob) WIT.clob[c]=(WIT.clob[c]||0)+1;
+  let md=null,law=null,why="predict";
+  if(mm.intr){ why="intr"; OBS_WHY.intr=(OBS_WHY.intr||0)+1; }
+  else {
+    let lawIo=false,modelIo=false;
+    try{ law=lawRoute(ctx,ram,0); }catch(e){ if(/^IOFENCE/.test(e.message)) lawIo=true; else throw e; }
+    try{ md=execModel(ctx,ram); }catch(e){ if(/^IOFENCE/.test(e.message)) modelIo=true; else throw e; }
+    if(lawIo!==modelIo) LAWBAD.domain++;              /* 两份独立实现连"能不能算"都要一致 */
+    if(lawIo||modelIo){ why="io"; OBS_WHY.io=(OBS_WHY.io||0)+1; law=null; md=null; } }
+  CLDIST[mm.cls]=(CLDIST[mm.cls]||0)+1;
+  const cm=codeOf(mm,!!md);
+  if(!md||!law){ if(md||law) throw new Error("模型与律的判定域不一致");
+    obsOnly++; if(!OBS_ALLOWED[why]) whyBad++;
+    return {mm,md:null,law:null,cm,cd:null,why}; }
+  const cd=codeOf(md,true), bad=[];
+  for(let i=0;i<CODE_W;i++) if(cm[i]!==cd[i]) bad.push(i);
+  if(cm!==cd) fails.push({k:m.k,inp:inpOf(ctx),cm,cd,bad});
+  if(md.wface.map(hex4).join()!==mm.wface.map(hex4).join()) storeFaceBad++;
+  if(mm.cls!=="exit") LAWBAD.notExit++;
+  /* 闭式律 ⟺ 机器（第三份实现；址与值都由律自己算）
+   * 比较逻辑抽进 lawChecks()，好让 G18 用**同一套**判据去量六种故意的错法，
+   * 而不是另抄一遍——另抄一遍就会出现「正解过、错法也过」这种假可证伪。*/
+  const f=mmFacts(mm);
+  if(mm.cls==="exit"){ const v=lawChecks(m,law,f);
+    for(const key of Object.keys(v)) LAWBAD[key]+=v[key];
+    if(m.clamped||m.advKind==="stream1"){ if(law.leg==="clamp") WIT.clamp++; else WIT.noclamp++; }
+    else { WIT.yset[m.k+":"+law.y]=(WIT.yset[m.k+":"+law.y]||0)+1;
+      WIT.leg[m.k+":"+law.leg.split("-")[0]]=(WIT.leg[m.k+":"+law.leg.split("-")[0]]||0)+1;
+      if(law.tested!==null&&law.hitKind==="lit"){ const key=hex(law.tested&0x7f);
+        WIT.lit[key]=(WIT.lit[key]||0)+1; }
+      else if(law.tested!==null&&law.hitKind==="band"){ const key=hex(law.tested&0x7f);
+        WIT.band[key]=(WIT.band[key]||0)+1; }
+      /* 带外证人：正腿里既不是字面量也不在带内。**不许**用"剩下的都是 outside"的减法——
+       * 负腿的 tested 是 null，减法会把负腿混成带外证人。*/
+      else if(law.tested!==null) WIT.outside++;
+      if(m.k===4&&law.leg!=="neg"&&law.leg!=="member")
+        WIT.xsign[law.leg]=(WIT.xsign[law.leg]||0)+1; } }
+  /* 变址口径与别名证人（只对出口点算：这些址由现场算，未出口的现场不可信） */
+  if(mm.cls==="exit"){ const X11=ram[0x11], X12=ram[0x12];
+    if(m.k===1&&0xbf+X12>0xff) WIT.zpwrap++;
+    if((m.k===3||m.k===4)&&(0x43+X11>0xff||0x4a+X11>0xff)) WIT.zpwrap++;
+    if((m.k===1||m.k===2)&&0x041e+X11>=0x100) WIT.abswide++;
+    if((m.k===3||m.k===4)&&0x03e7+X11>=0x100) WIT.abswide++;
+    if(m.k===4&&0x0063+X11>=0x100) WIT.abswide++;
+    if((m.k===3||m.k===4)&&(0x43+X11>0xff||0x4a+X11>0xff))
+      WIT.alias[hex((0x43+X11)&0xff)]=(WIT.alias[hex((0x43+X11)&0xff)]||0)+1;
+    if(m.k===4&&X11===X12) WIT.alias["v6a==v6b"]=(WIT.alias["v6a==v6b"]||0)+1; }
+  PTS.push({k:m.k,ctx,f});
+  points++;
+  return {mm,md,law,cm,cd,bad,why}; }
+/* ── 层 ─────────────────────────────────────────────────────────────────────── */
+const LAYERS=[],LAYER_POINTS=[];
+/* 层的输出码集合只统计**预测点**；观察点另按原因归类公开（同 P5c14 口径）。 */
+function layer(id){ LAYERS.push({id,pts:0,obs:0,codes:new Set(),advs:new Set(),why:{}});
+  const cur=LAYERS[LAYERS.length-1];
+  return (ctx)=>{ const r=one(ctx); cur.pts++;
+    if(r.md){ cur.codes.add(r.cm); cur.advs.add(hex(r.mm.adv)); }
+    else { cur.obs++; cur.why[r.why]=(cur.why[r.why]||0)+1; }
+    LAYER_POINTS.push(JSON.stringify({t:"p",layer:id,k:ctx.k,inp:inpOf(ctx),
+      mcode:r.cm,rcode:r.cd,cls:r.mm.cls,why:r.why,leg:r.mm.legObs,
+      steps:r.mm.steps,wfn:r.mm.wface.length,wf:r.mm.wface.map(hex4).join(","),
+      path:r.mm.pcs.map((x)=>hex(x,4)).join(" ")}));
+    return r; }; }
+const F_ALL=FLAG.pat|FLAG.cell|FLAG.strm;
+/* 每员一个 BASE 现场：让**else 腿**成为基准腿（k3/k4），这样 $03E7 比较、流字节
+ * 装载、k4 的 xor 段都在基准路径上；负腿／成员腿由 S4A、S43 两条 256 扫覆盖。
+ * 注意 X12=$02 ⇒ $bf,X 格=$C1，故意避开 $11/$12/$29/$2A/$2B/$2C，否则「BF 层对本员
+ * 是死值」这条判据会因为别名而假报警。 */
+const BASE={
+  1:{k:1,x11:0x01,x12:0x02,f29:0x00,f2a:0x06,bfc:0x03,s43:0x00,s4a:0x00,m41:0x30,s3e:0x10,
+     v6a:0x11,v6b:0x22,sb:[0x80,0x05,0x01,0x02,0x03,0x04,0x05,0x06]},
+  2:{k:2,x11:0x01,x12:0x02,f29:0x00,f2a:0x06,bfc:0x03,s43:0x00,s4a:0x00,m41:0x30,s3e:0x10,
+     v6a:0x11,v6b:0x22,sb:[0x80,0x05,0x01,0x02,0x03,0x04,0x05,0x06]},
+  3:{k:3,x11:0x01,x12:0x02,f29:0x00,f2a:0x06,bfc:0x03,s43:0x01,s4a:0x00,m41:0x30,s3e:0x10,
+     v6a:0x11,v6b:0x22,sb:[0x80,0x05,0x01,0x02,0x03,0x04,0x05,0x06]},
+  4:{k:4,x11:0x01,x12:0x02,f29:0x00,f2a:0x06,bfc:0x03,s43:0x01,s4a:0x00,m41:0x30,s3e:0x10,
+     v6a:0x11,v6b:0x22,sb:[0x80,0x05,0x01,0x02,0x03,0x04,0x05,0x06]}};
+const BASEOF=(k,o)=>CTX(Object.assign({},BASE[k],o||{flag:F_ALL}));
+const STAT64=[]; for(let i=0;i<64;i++)
+  STAT64.push(0x20|((i&32)?0x80:0)|((i&16)?0x40:0)|((i&8)?0x10:0)|((i&4)?0x04:0)
+    |((i&2)?0x02:0)|(i&1));
+const SBV=[0x00,0x01,0x02,0x04,0x05,0x07,0x0f,0x10,0x11,0x20,0x40,0x7f,0x80,0xc0,0xfe,0xff];
+const SW64=[...Array.from({length:32},(_,i)=>i),...Array.from({length:32},(_,i)=>0x80+i)];
+const SPV=[0xfd,0x00,0x01,0x02,0x10,0x20,0x40,0x55,0x7f,0x80,0x99,0xaa,0xc0,0xe1,0xfe,0xff];
+const XYV=[0x00,0x01,0x02,0x03,0x07,0x08,0x0f,0x10,0x20,0x3f,0x40,0x55,0x7f,0x80,0x81,0x8f,
+  0x90,0xa0,0xb4,0xc0,0xc1,0xd0,0xe0,0xf0,0xf1,0xfb,0xfc,0xfd,0xfe,0xff];
+const P2AV=[0x00,0x01,0x04,0x06,0x07,0x08,0x0a,0x40];
+const PGV=[[4,5,14,15],[4,5,4,4],[4,5,5,15],[12,5,14,15]];
+/* 别名靶：让 `$43,X` 的写回正好落在标量格／scratch 格上，或让 `$bf,X` 回绕到 $00 页 */
+const ALIAS_X11=[0x00,0x01,0xbd,0xbe,0xc0,0xc9,0xca,0xce,0xd1,0xd7,0xe4,0xe8,0xf1,0xff];
+const ALIAS_X12=[0x00,0x02,0x3f,0x40,0x41,0x4f,0x50,0x5f,0x63,0x7f,0x9d,0xc1,0xfe,0xff];
+for(const m of MEMBER_SPEC){ const L=(id)=>layer(id+"@"+m.k); const B=(o)=>BASEOF(m.k,o);
+  const f=L("ADV");   for(let a=0;a<256;a++) f(B({a}));
+  const fx=L("XIN");  for(let x=0;x<256;x++) fx(B({x}));
+  const fy=L("YIN");  for(let y=0;y<256;y++) fy(B({y}));
+  const fxy=L("XY");  for(const x of XYV) for(const y of XYV) fxy(B({x,y}));
+  const fs=L("SP");   for(const sp of SPV) fs(B({sp}));
+  const fst=L("STAT");for(const st of STAT64) fst(B({st}));
+  const f11=L("X11"); for(let v=0;v<256;v++) f11(B({x11:v}));
+  const f12=L("X12"); for(let v=0;v<256;v++) f12(B({x12:v}));
+  const fbf=L("BF");  for(const v of SW64) fbf(B({bfc:v}));
+  const fm4=L("M41"); for(const v of SW64) fm4(B({m41:v}));
+  const f43=L("S43"); for(let v=0;v<256;v++) f43(B({s43:v}));
+  const f4a=L("S4A"); for(let v=0;v<256;v++) f4a(B({s4a:v}));
+  const f3e=L("S3E"); for(const v of SW64) f3e(B({s3e:v}));
+  const f6a=L("V6A"); for(const v of SW64) f6a(B({v6a:v}));
+  const f6b=L("V6B"); for(const v of SW64) f6b(B({v6b:v}));
+  /* 交互层：比较腿（$03E7,x vs 流[1]）× xor 极性（$0063,$11^$0063,$12^流[0]）。
+   * 这两件事共用同一条 else 腿，单参数层扫不出交叉——G6 的两个极性证人靠这层补齐。*/
+  if(m.k===4){ const fp2=L("POL");
+    for(const s3ev of [0x00,0x04,0x05,0x10]) for(const v6av of [0x11,0x91])
+      fp2(B({s3e:s3ev,v6a:v6av})); }
+  for(let y=0;y<STREAM_N;y++){ const fsb=L("SB"+y);
+    for(const v of SBV){ const sb=BASE[m.k].sb.slice(); sb[y]=v; fsb(B({sb})); } }
+  const fp=L("P29");  for(let v=0;v<256;v++) fp(B({f29:v}));
+  const fpa=L("P2A"); for(const v of P2AV) fpa(B({f2a:v}));
+  const fa=L("ALIAS");for(const v of ALIAS_X11) fa(B({x11:v}));
+  const fa2=L("ALIAS2");for(const v of ALIAS_X12) fa2(B({x12:v}));
+  const fpg=L("PG");  for(const g of PGV){ if(g[1]!==5)
+      throw new Error("PG 层会改变家族本体所在 bank，口径不成立");
+    if(pgOf(g,m.entry)!==m.entry) throw new Error("PG 层入口映射不等于逻辑址");
+    fpg(B({pg:g})); }
+  const fj=L("JUNK"); for(let i=0;i<32;i++)
+    fj(B({seed:SEED0+i*7919})); }
+/* ── 探针机制：判据由**律**声明，参照机只当证人 ──────────────────────────────
+ * G9 的读集闭合与 G17 的 status 透传都跑在这套探针上。探针不是随机点：
+ * 每个探针把**一条腿**钉死（负腿／成员腿／lt／ge／钳零／不钳／各个流下标），
+ * 于是"这条路径读了哪些格"是一个可反驳的命题，而不是全网格的统计平均。*/
+const CLASSES=["zp11","zp12","zp29","zp2a","zp2b","zp2c","bf","s43","s4a","m41","s3e",
+  "v6a","v6b","st0","st1","st2","st3","st4","st5","st6","st7"];
+/* 类名 → CTX 字段名。种植按类登记（plan 里的 intend），扰动按同一张表反查字段，
+ * 两者必须同源，否则"我以为改的是这一格"与"机器读到的这一格"会分家（见 fix12）。*/
+const PERT_FIELD={zp11:"x11",zp12:"x12",zp29:"f29",zp2a:"f2a",zp2b:"b2b",zp2c:"b2c",
+  bf:"bfc",s43:"s43",s4a:"s4a",m41:"m41",s3e:"s3e",v6a:"v6a",v6b:"v6b"};
+/* 每员**读集契约**（律侧声明；机器只当证人）：cells 与流下标两套分别立，
+ * 因为流下标由腿决定（k3 读 {1,2,3,4,5}，k4 多一个 流[0] 与 6/7 ⇒ {0..7} 全体）。
+ * 这条契约是 k3 与 k4 "同形但不等价"最省事的判别面：k3 从不读流第 0 字节。*/
+const READABLE={
+  1:{cells:["zp11","zp12","zp29","zp2a","bf","m41"],st:[0,1,2,3,4,5,6,7]},
+  2:{cells:["zp11","zp29","zp2a","m41"],st:[1]},
+  3:{cells:["zp11","zp29","zp2a","s4a","s43","s3e"],st:[1,2,3,4,5]},
+  /* k4 的 zp12 是 $af7f `ldx $12`——读来当 $0063,X 的 X 用。契约首版漏登记，
+   * 由 G9 的三方对表（律读∧机器证实，契约说没读）抓出来，按机器改契约。*/
+  4:{cells:["zp11","zp12","zp29","zp2a","s4a","s43","s3e","v6a","v6b"],st:[0,1,2,3,4,5,6,7]}};
+/* 探针集：每条腿一个，外加"钳零／不钳"与"inc／不 inc"两个极性。
+ * 注意 k4 的四条 else 腿探针必须**同时**给 sb0——xor 式是 流[0]^$0063,$11^$0063,$12，
+ * 只改 v6a 也能翻极性，但那样 st0 就永远是 dead，G9 的 st 覆盖会假报警。*/
+const PROBES={
+  1:[{tag:"y0",bfc:0xfe},{tag:"y1",bfc:0xff},{tag:"y2",bfc:0x00},{tag:"y3",bfc:0x01},
+     {tag:"y4",bfc:0x02},{tag:"y5",bfc:0x03},{tag:"y6",bfc:0x04},{tag:"y7",bfc:0x05},
+     {tag:"clamp",bfc:0x03,m41:0x02},{tag:"noclamp",bfc:0x03,m41:0x40}],
+  2:[{tag:"noclamp",m41:0x30},{tag:"clamp",m41:0x01}],
+  3:[{tag:"neg",s4a:0x80},{tag:"lit",s43:0x4c},{tag:"band",s43:0x05},
+     {tag:"lt",s43:0x01,s3e:0x00},{tag:"ge",s43:0x01,s3e:0x10}],
+  4:[{tag:"neg",s4a:0x80},{tag:"lit",s43:0x44},{tag:"band",s43:0x03},
+     {tag:"lt-inc",s43:0x01,s3e:0x00,sb0:0x80},{tag:"lt-ninc",s43:0x01,s3e:0x00,sb0:0x02},
+     {tag:"ge-inc",s43:0x01,s3e:0x10,sb0:0x80},{tag:"ge-ninc",s43:0x01,s3e:0x10,sb0:0x02}]};
+const probeCtx=(k,over)=>{ const o=Object.assign({},BASE[k],over||{});
+  o.k=k; o.flag=F_ALL; if(o.sb0!==undefined){ o.sb=o.sb.slice(); o.sb[0]=o.sb0; delete o.sb0; }
+  return CTX(o); };
+/* 探针签名＝决策类输出。**故意不含** r 系/p 系透传观察列（见 add2 说明第三条）。*/
+const probeSig=(mm)=>[mm.cls,mm.steps,hex(mm.adv&0xff),hex(mm.aOut),hex(mm.xOut),hex(mm.yOut),
+  hex(mm.status),mm.merged.map((x)=>hex4(x.ea)+"="+hex(x.dv)).join(" ")].join("|");
+function probePoint(k,over){ const ctx=probeCtx(k,over);
+  const ram=Uint8Array.from(new Uint8Array(RAM_N)); const pl=plant(ram,ctx);
+  const law=lawRoute(ctx,ram,0), mm=execMachine(ctx);
+  return {ctx,ram,pl,law,mm,sig:probeSig(mm)}; }
+/* 探针矩阵：逐探针 × 逐类。同址类别豁免（扰动的是同一格，vary/dead 都不成立）。*/
+/* 扰动集。"读过"＝至少一种有反应；"没读"＝三种都无反应。
+ * 单一扰动不够——钉腿的探针里扰动经常保持那位不变（fix23）。
+ * 指针/索引类另用大步长：阴影落点必须与基流块不重叠（fix24 ②）。*/
+const STD_DELTAS=[["xor5a",(v)=>v^0x5a],["plus1",(v)=>(v+1)&0xff],["xor80",(v)=>v^0x80]];
+const PTR_DELTAS=[["xor5a",(v)=>v^0x5a],["plus10",(v)=>(v+0x10)&0xff],["xor80",(v)=>v^0x80]];
+const PTR_CLASSES=new Set(["zp29","zp12"]);
+const deltasOf=(cls)=>PTR_CLASSES.has(cls)?PTR_DELTAS:STD_DELTAS;
+/* 阴影种植：把"扰动后的址会落到哪里"填成**与基值不同**的内容。
+ * 没有它，$29/$12 在这套"种植跟着址走"的口径下内容不可观测（fix24 ②）。
+ * 阴影只按**基线**算址，且必须落在基线读不到的地方——后者由 shadowBaseBad 自检。*/
+function shadowPlant(ram,base,cls,mk){
+  if(cls==="zp29"){ for(const [,fn] of PTR_DELTAS){
+      const P=((fn(base.f29))|(base.f2a<<8))&0xffff;
+      for(let y=0;y<STREAM_N;y++){ const a=(P+y)&0xffff; if(a<RAM_N) ram[a]=base.sb[y]^0xa5; } } }
+  else if(cls==="zp12"){
+      /* 同一个索引格在两家驱动**不同寻址**：k1 是 $bf,X 零页变址，
+       * k4 是 $af7f ldx $12 之后的 $0063,X 绝对变址 ⇒ 阴影按成员分开种。*/
+      for(const [,fn] of PTR_DELTAS){
+        if(mk===1) ram[(0xbf+fn(base.x12))&0xff]=base.bfc^0xa5;
+        if(mk===4) ram[(0x0063+fn(base.x12))&0xffff]=base.v6b^0xa5; } } }
+function perturbedSig(base,cls,fn){ const c2=Object.assign({},base.ctx,{sb:base.ctx.sb.slice()});
+  if(cls.startsWith("st")) c2.sb[+cls.slice(2)]=fn(c2.sb[+cls.slice(2)]);
+  else c2[PERT_FIELD[cls]]=fn(c2[PERT_FIELD[cls]]);
+  const ram2=Uint8Array.from(new Uint8Array(RAM_N)); plant(ram2,c2);
+  shadowPlant(ram2,base.ctx,cls,base.ctx.k);
+  return probeSig(execMachine(c2,ram2)); }
+const PERTSTAT={runs:0,deadOk:0,deadBad:0,aliasSkip:0,unplanted:0,inert:0,shadowBaseBad:0,
+  deadBadList:[],inertList:[],perProbe:[]};
+const READSEEN={}; const READLAW={};
+for(const m of MEMBER_SPEC){ const seen=READSEEN[m.k]=new Set();
+  const lawCls=READLAW[m.k]=new Set();
+  for(const pr of PROBES[m.k]){ const base=probePoint(m.k,pr);
+    const rdSet=new Set(base.law.reads);
+    const addrOf=(cls)=>{ const e=base.pl.intend.get(cls); return e?e[0]:null; };
+    const byAddr=new Map();
+    for(const cls of CLASSES){ const a=addrOf(cls); if(a===null) continue;
+      if(!byAddr.has(a)) byAddr.set(a,[]); byAddr.get(a).push(cls); }
+    let pv=0,pd=0,pi=0;
+    for(const cls of CLASSES){ const a=addrOf(cls);
+      if(a===null||a>=RAM_N){ PERTSTAT.unplanted++; continue; }
+      if((byAddr.get(a)||[]).length>1){ PERTSTAT.aliasSkip++; continue; }
+      const want=rdSet.has(a);
+      if(want) lawCls.add(cls);
+      /* 扰动写在**基现场**上：值就是机器将要读到的值（fix12 立的口径）*/
+      let effects=0;
+      if(PTR_CLASSES.has(cls)){        /* 自检：阴影本身不许改变基线（种在基线读不到的址）*/
+        const ramS=Uint8Array.from(new Uint8Array(RAM_N)); plant(ramS,base.ctx);
+        shadowPlant(ramS,base.ctx,cls,base.ctx.k);
+        if(probeSig(execMachine(base.ctx,ramS))!==base.sig) PERTSTAT.shadowBaseBad++; }
+      for(const [dname,fn] of deltasOf(cls)){
+        if(perturbedSig(base,cls,fn)!==base.sig) effects++;
+        PERTSTAT.runs++; }
+      if(!want&&effects>0){ PERTSTAT.deadBad++;
+        PERTSTAT.deadBadList.push("k"+m.k+"/"+pr.tag+"/"+cls+"("+effects+"/3)"); }
+      else if(!want) { PERTSTAT.deadOk++; pd++; }
+      else if(effects>0){ seen.add(cls); pv++; }
+      else { PERTSTAT.inert++; pi++;
+        PERTSTAT.inertList.push("k"+m.k+"/"+pr.tag+"/"+cls); }
+      }
+    PERTSTAT.perProbe.push({k:m.k,tag:pr.tag,leg:base.law.leg,cls:base.mm.cls,
+      vary:pv,dead:pd,inert:pi}); } }
+/* (c) 三方对表：手写契约 ⟺ 律自己的读集 ⟺ 机器证实的读集。
+ * 三个都不许有差额：契约是"我以为这四位各读什么"，律是"我写出来的读集"，
+ * 机器是"扰动实验看到的读集"。任何两个相同、第三个不同，都说明还有一处没对齐。*/
+const READ_CONTRACT={}; const READ_CONTRACT_BAD=[];
+for(const m of MEMBER_SPEC){ const want=READABLE[m.k].cells.concat(
+    READABLE[m.k].st.map((y)=>"st"+y)).sort();
+  const law=[...READLAW[m.k]].sort(); const seen=[...READSEEN[m.k]].sort();
+  const diff=(a,b)=>a.filter((x)=>!b.includes(x));
+  READ_CONTRACT[m.k]={want,law,seen,
+    law_minus_want:diff(law,want),want_minus_law:diff(want,law),
+    seen_minus_law:diff(seen,law),law_minus_seen:diff(law,seen)};
+  const c=READ_CONTRACT[m.k];
+  for(const key of ["law_minus_want","want_minus_law","seen_minus_law","law_minus_seen"])
+    if(c[key].length) READ_CONTRACT_BAD.push("k"+m.k+" "+key+"["+c[key].join(",")+"]"); }
+/* ── G17 status 位透传：逐探针扫 64 个入口 status，每位分类成 透传／覆写恒定 ──────
+ * 三分类里**不许有第四类**（出口位随入口位变但不是原样透传＝律不能照抄入口位）。
+ * 声明的透传集来自"体内有没有写那一位的指令"：
+ *   N/Z：全员体内都有 lda/cmp ⇒ 覆写；V：k1/k2 有 sbc（写 V），k3/k4 全程无 adc/sbc ⇒ 透传；
+ *   C：k1/k2 有 sec+sbc ⇒ 覆写；k3/k4 只在**正腿**有 cmp，负腿只有 lda/bpl ⇒ 探针并集里透传。
+ * D 不在 STAT64 扫描位内（由 G12 单独拒判），bit5 恒 1，bit1 是 Z（本 SPEC 的布局）。*/
+const BITNAME={7:"N",6:"V",4:"b",3:"D",2:"I",1:"Z",0:"C"};
+const PASSTHRU_DECL={1:["b","I"],2:["b","I"],3:["b","I","V","C"],4:["b","I","V","C"]};
+const STATCLASS={}; const STAT_MIXED=[]; const STAT_READS={};
+for(const m of MEMBER_SPEC){
+  /* ① 表：tab[探针序号][入口 status]=出口 status。跑机器只在这一遍。*/
+  const tab=PROBES[m.k].map((pr)=>{ const row={};
+    for(const st of STAT64) row[st]=execMachine(probeCtx(m.k,Object.assign({},pr,{st}))).status;
+    return row; });
+  STAT_READS[m.k]=tab.map((row,i0)=>({probe:PROBES[m.k][i0].tag,
+    samples:STAT64.map((st)=>hex(st)+"→"+hex(row[st])).join(" ")}));
+  const passthru=[],overwritten=[],mixed=[],inverted=[];
+  for(const bit of [7,6,4,2,1,0]){ const nm=BITNAME[bit];
+    let allIdent=true, allOver=true, anyOne=null, clean=true;
+    for(const row of tab){ let idn=0,ovr=0;
+      for(const st of STAT64){ const ib=(st>>bit)&1, ob=(row[st]>>bit)&1;
+        if(ob===ib) idn++; else ovr++; }
+      if(idn!==64) allIdent=false;
+      if(ovr!==64) allOver=false;
+      /* "全覆写"还要求**与入口无关**：同一探针上出口位出现两种值，
+       * 而那两种值只可能来自入口（体内没人写这位）以外的来源时才奇怪；
+       * 这里用"固定其余输入、只变这一位"的构造保证：出口位若有两种取值，
+       * 必是入口位驱动的 ⇒ 归 mixed/倒置，不许算覆写。*/
+      if(idn&&ovr) clean=false; }
+    if(allIdent) passthru.push(nm);
+    else if(allOver){ /* 出口位与入口位无关：逐探针应恒定 */
+      let consts=true;
+      for(const row of tab){ const s=new Set(STAT64.map((st)=>(row[st]>>bit)&1));
+        if(s.size!==1) consts=false; }
+      if(consts) overwritten.push(nm); else mixed.push(nm); }
+    else mixed.push(nm);
+    if(!clean) STAT_MIXED.push("k"+m.k+" "+nm+" 同一探针内既透传又被覆写（腿内不一致）"); }
+  STATCLASS[m.k]={passthru:passthru.slice().sort(),overwritten:overwritten.slice().sort(),
+    mixed:mixed.slice().sort()};
+  if(STATCLASS[m.k].passthru.join()!==PASSTHRU_DECL[m.k].slice().sort().join())
+    STAT_MIXED.push("k"+m.k+" 实测透传位["+STATCLASS[m.k].passthru.join(",")
+      +"] ≠ 声明["+PASSTHRU_DECL[m.k].slice().sort().join(",")+"]");
+  if(mixed.length) STAT_MIXED.push("k"+m.k+" 出现既非透传也非覆写恒定的位 ["+mixed.join(",")+"]"); }
+/* ── 闸门 ───────────────────────────────────────────────────────────────────── */
+const G=[]; const gate=(id,ok,note)=>{ G.push({id,ok,note}); return ok; };
+/* G0 静态自证。判别式**在本工具里重新算一遍**（不是抄 arithshape 的结论）：
+ * 本工具的 walk 遇到 jsr 就停（jsr 那条指令本身进节点集），
+ * arithshape 的 walk 越过 jsr 续走——两版对"体内有没有 jsr"必须给同一个答案，
+ * 否则四员的立论就只有一份证据。 */
+const DISC=[]; for(let k=0;k<TBL_N;k++){ const w=walk(TBL_ENTRY[k]);
+  let hasJsr=false; const refs=new Set();
+  for(const pc of w.pcs){ const o=decode(pc); if(o.mn==="jsr") hasJsr=true;
+    if((o.md==="A"||o.md==="B")&&(o.addr===0x03e7||o.addr===0x041e)) refs.add(hex4(o.addr)); }
+  DISC.push({k,nodes:w.pcs.length,hasJsr,rts:w.pcs.some((pc)=>decode(pc).mn==="rts"),
+    refs:[...refs].sort(),hit:!hasJsr&&refs.size>0}); }
+const DISC_SEL=DISC.filter((d)=>d.hit).map((d)=>d.k);
+/* 28 个操作码＝已入库 tools/arithshape.js 对本族四员现扫的集合（p5c15_shape.txt），
+ * 不是本批新约。它是"受限模型与闭式律的覆盖域"：用到的 op 必须全在域内，
+ * 否则 G2/G3..G8 的"全覆盖"不成立。 */
+const WHITELIST=new Set(("10 18 29 30 38 45 4c 5d 75 84 85 90 95 9d a0 a4 a6 a8 a9 b0 b1 b5 bd"
+  +" c5 c8 c9 e5 e6 f0").split(" "));   /* ★括号：split 绑得比 + 紧（见 fix19）*/
+const OPS_OUTSIDE=OPS_USED.filter((mn)=>!OFF_OK({mn}));
+/* ★白名单是**操作码**集合：直接从节点集收 op，不经助记符反查（一个助记符多个 op）*/
+const OPS_USED_OP=[...new Set(MEMBER_SPEC.flatMap((m)=>m.pcs.map((pc)=>PRG[pc])))].sort((a,b)=>a-b);
+const OPS_OUTSIDE_OP=OPS_USED_OP.filter((op)=>!WHITELIST.has(hex(op)));
+gate("G0-static-census",
+  TBL_DOUBLE_BAD===0&&DISC_SEL.join()===MEMBER_IDS.join()&&SCAN0363===0&&SCAN0063===4
+  &&SCANZP63===0&&OPS_OUTSIDE.length===0&&OPS_OUTSIDE_OP.length===0
+  &&MEMBERS_LIT.join()==="76,68,24,13",
+  "表双读数失配 "+TBL_DOUBLE_BAD+"；判别式（体内无 jsr ∧ 绝对变址引用命中 $03E7|$041E）"+
+  "本工具重算选出 ["+DISC_SEL.join()+"]（应 ["+MEMBER_IDS.join()+"]，与已入库 arithshape 同读数）"+
+  "；全家族窗 $0363 作数据操作数 "+SCAN0363+" 处（应 0＝P5c13 那条引用面写法在此否证）"+
+  "／$0063 "+SCAN0063+" 处（应 4）／零页 $63 "+SCANZP63+" 处（应 0）；"+
+  "四员用到的助记符越出本通道 OFF_OK 白名单 "+OPS_OUTSIDE.length+" 个 ["+OPS_OUTSIDE.join(" ")+"]"+
+  "，用到的 "+OPS_USED_OP.length+" 个操作码里越出覆盖域（域内 "+WHITELIST.size+" 个）"
+  +OPS_OUTSIDE_OP.length+" 个 ["
+  +OPS_OUTSIDE_OP.map((op)=>"$"+hex(op)).join(" ")+"]；成员判定字面量 "+MEMBERS_LIT.join(","));
+/* G1 节点覆盖双向＋分支两条出边：静态说有的节点，机器必须真走过；
+ * 机器走过的节点，静态必须登记过（否则节点集不是轨迹的包络）。*/
+{ let unvisited=[],offPath=[],edgeMiss=[];
+  for(const m of MEMBER_SPEC){ for(const pc of m.pcs) if(!MCOV[m.k].has(pc)) unvisited.push("k"+m.k+" "+hex4(pc));
+    for(const pc of MCOV[m.k]) if(!m.nodeSet.has(pc)) offPath.push("k"+m.k+" "+hex4(pc));
+    for(const b of m.br){ const e=BREDGE[m.k].get(hex(b.pc,4))||[0,0];
+      if(!e[0]||!e[1]) edgeMiss.push("k"+m.k+" "+hex4(b.pc)+":"+b.mn+"["+e.join("/")+"]"); } }
+  gate("G1-machine-coverage",unvisited.length===0&&offPath.length===0&&edgeMiss.length===0,
+    "静态节点未被机器走过 "+unvisited.length+" ["+unvisited.slice(0,8).join(" ")+"]；"+
+    "机器走过但静态未登记 "+offPath.length+" ["+offPath.slice(0,6).join(" ")+"]；"+
+    "缺一条出边的分支站 "+edgeMiss.length+" ["+edgeMiss.slice(0,8).join(" ")+"]"+
+    "（分支站合计 "+MEMBER_SPEC.reduce((a,m)=>a+m.br.length,0)+" 个）"); }
+gate("G2-machine-vs-model",fails.length===0,
+  "逐点参照机⟺受限模型（"+CODE_W+" 列逐字符）："+(points-obsOnly)+" 点判定，失配 "+fails.length+
+  "；观察点 "+obsOnly+"（归属分布 "+JSON.stringify(OBS_WHY)+"，无归属 "+whyBad+
+  "）；两份独立实现连『能不能算』都不一致的点 "+LAWBAD.domain);
+gate("G3-clamp-sub-law",LAWBAD.clamp===0&&WIT.clamp>0&&WIT.noclamp>0,
+  "钳零减式（$041E,x − 流字节：无借位保值、有借位取 0）：违例 "+LAWBAD.clamp+
+  "，证人 钳零 "+WIT.clamp+"／不钳 "+WIT.noclamp+"（两腿都必须有证人，缺一腿＝只验了一半）");
+gate("G4-member-set-law",LAWBAD.member===0&&Object.keys(WIT.lit).length===4
+  &&Object.keys(WIT.band).length===3&&WIT.outside>0,
+  "成员判定律（($43,x&$7F) ∈ 字面量集{4C,44,18,0D} ∪ 带[3,6)）：违例 "+LAWBAD.member+
+  "；字面量证人 "+JSON.stringify(WIT.lit)+"（应四个字面量各有）；带内证人 "+JSON.stringify(WIT.band)+
+  "（应 3/4/5 三个）；带外证人 "+WIT.outside+"（必须 >0，否则带边界从未被否定过）");
+/* Y 取值**集合**逐成员相等（不是数个数：凑数一样的组合分布也能过计数判据）。
+ * 每个值来自哪条腿是死的：neg→k3:5/k4:7，member→k3:4/k4:6，
+ * else 的 lt/ge 与 inc/不inc → 2/3/4/5。 */
+const YSET_WANT={3:["3:2","3:3","3:4","3:5"],4:["4:2","4:3","4:4","4:5","4:6","4:7"]};
+const yKeys=Object.keys(WIT.yset).sort(); const yWant=[].concat(...Object.values(YSET_WANT)).sort();
+const yMissing=yWant.filter((x)=>!WIT.yset[x]); const yExtra=yKeys.filter((x)=>!yWant.includes(x));
+gate("G5-stream-index-law",LAWBAD.streamIdx===0&&yMissing.length===0&&yExtra.length===0,
+  "流字节索引律（写回值＝流第 Y 字节，Y 由腿定）：违例 "+LAWBAD.streamIdx+
+  "；Y 键集合缺 "+yMissing.length+" ["+yMissing.join(" ")+"] 多 "+yExtra.length+
+  " ["+yExtra.join(" ")+"]（要 ["+yWant.join(" ")+"]）；实际证人 "+JSON.stringify(WIT.yset));
+const XS_WANT=["ge-neg","ge-pos","lt-neg","lt-pos"];
+const xsMissing=XS_WANT.filter((x)=>!(WIT.xsign[x]>0));
+gate("G6-xor-sign-law",LAWBAD.xorsign===0&&xsMissing.length===0,
+  "k4 的 xor-符号律（bit7( 流[0] ^ $0063,$11 ^ $0063,$12 ) 决定要不要 inc $2B ⇒ Y=3/5 或 2/4）："+
+  "违例 "+LAWBAD.xorsign+"；缺证人的 腿×极性 组合 "+xsMissing.length+" ["+xsMissing.join(" ")+
+  "]；实际证人 "+JSON.stringify(WIT.xsign)+
+  "（$"+hex4(INC_SITE)+" 执行 ⟺ 腿以 -pos 结尾，双向都要有证人）");
+gate("G7-adv-source-law",LAWBAD.adv===0,
+  "adv 来源律（k1＝流第 1 字节＝**数据**；k2/k3/k4＝ROM 字面量 #$02/#$06/#$08 且四腿同值）："+
+  "违例 "+LAWBAD.adv+"；k1 的 adv 种数判据见 G11 的 SB1@1 层");
+gate("G8-store-face",LAWBAD.face===0&&storeFaceBad===0&&faceOverflow===0,
+  "写面闭合：律算的存写表 ⟺ 机器逐点，违例 "+LAWBAD.face+"；模型与机器写面不一致 "+storeFaceBad+
+  " 点；预测点写面超出 "+FACE_SLOTS+" 格 "+faceOverflow+" 点（超出＝抛，不静默截断）");
+/* G9 三条方向（fix23 立的设计，fix24/fix26 补齐口径）：
+ *   (a) 漏读方向：律在本探针没读的格 ⇒ 三种扰动必须全无反应；
+ *   (b) 类级正向＋(c) 三方对表：READABLE 契约 ⟺ 律的读集 ⟺ 机器证实的读集；
+ *   外加阴影自检（阴影不许改变基线签名）。
+ * inert（读了但这条腿把它丢弃）只公开不判死——它是腿语义的正面证据。*/
+gate("G9-read-set-closure",
+  PERTSTAT.deadBad===0&&PERTSTAT.shadowBaseBad===0&&READ_CONTRACT_BAD.length===0,
+  "读集闭合：扰动 "+PERTSTAT.runs+" 次（探针 "+PROBES[1].length+"/"+PROBES[2].length+"/"+
+  PROBES[3].length+"/"+PROBES[4].length+" 根 × 每类 "+STD_DELTAS.length+"/"+PTR_DELTAS.length+" 种扰动）；"
+  +"(a) 漏读违例 "+PERTSTAT.deadBad+" ["+PERTSTAT.deadBadList.slice(0,8).join(" ")+"]；"
+  +"负例（律说没读、三种扰动全无反应）"+PERTSTAT.deadOk+
+  "；inert（律读了，但这三种扰动没跨过这条腿的判定边界，或该值在这条腿上被丢弃——两种都登记，不合并叙述）"+PERTSTAT.inert+" 例，样例 ["
+  +PERTSTAT.inertList.slice(0,10).join(" ")+"]；同址别名豁免 "+PERTSTAT.aliasSkip+
+  "；未种进 RAM 豁免 "+PERTSTAT.unplanted+"；阴影污染基线 "+PERTSTAT.shadowBaseBad+
+  "；(b)(c) 三方对表违例 "+READ_CONTRACT_BAD.length+" "+JSON.stringify(READ_CONTRACT_BAD));
+gate("G10-path-closure",Object.values(PATHBAD).reduce((a,b)=>a+b,0)===0&&LAWBAD.notExit===0,
+  "路径不出体：判定域内出口类不是 exit 的点 "+LAWBAD.notExit+
+  "；机器节点越出本员节点集 "+Object.values(PATHBAD).reduce((a,b)=>a+b,0)+
+  "；出口类分布 "+JSON.stringify(CLDIST));
+
+process.stdout.write(G.map((g)=>(g.ok?"PASS ":"FAIL ")+g.id+"  "+g.note).join("\n")+"\n"
+  +"points="+points+" 判定="+(points-obsOnly)+" 观察="+obsOnly+" fails="+fails.length+"\n");
+if(fails.length){ const grp={}; for(const f of fails){ const cols=[...new Set(f.bad.map((i)=>COL_AT[i]))].join("+");
+    grp[cols]=(grp[cols]||0)+1; }
+  process.stdout.write("\n失配按差异列归类："+Object.entries(grp).sort((a,b)=>b[1]-a[1])
+    .map(([c,n])=>c+"×"+n).join("  ")+"\n");
+  for(const f of fails.slice(0,4))
+    process.stdout.write("FAIL k="+f.k+" inp="+f.inp+"\n  机器 "+f.cm+"\n  模型 "+f.cd
+      +"\n  差异列 "+[...new Set(f.bad.map((i)=>COL_AT[i]))].join(",")+"\n"); }
