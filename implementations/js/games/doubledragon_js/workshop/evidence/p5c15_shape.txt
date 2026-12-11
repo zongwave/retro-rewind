@@ -1,0 +1,67 @@
+# P5c15 静态形状普查 · 算术/比较族 [1,2,3,4]（dd2-arith-grid/v1 前置件）
+# ROM md5=b83eaf48d6047101ad604c830ba44e3a  表 $AE79 18 项  家族窗 $ae66..$b14b  推进尾 $b139
+
+## G-A 表双读数与分区闭合（静态自证）
+  表双读数失配 0 项 []；体内含 rts 的表项 [0]（应只有 0）
+  判别式（无 jsr ∧ 绝对变址引用命中 $03E7|$041E）选出 = [1,2,3,4]（应 [1,2,3,4]）
+  五族分区覆盖 18 项？缺 []；重叠检查＝18 席位（k0 同时是终止者与写入侧首员，按 P5c13 口径）
+
+## G-B 四员逐条（现扫）
+  k1 入口 $ae9e  节点 17  分支站 1  jsr 0  rts 0  jmp $B139 1  实战三带派发 0 次
+     分支站：$aeb2 bcs→取$aeb6/落$aeb4
+     零页变址（回绕）1 项：bf
+     零页直址：11 12 2b 2bW
+     绝对变址（不回绕）：$041e $041eW
+     绝对直址：-；间接：29,Y；代码引用：jmp $b139
+     adv 站点：$aebd A←lda (29),Y@aebb
+  k2 入口 $aec0  节点 12  分支站 1  jsr 0  rts 0  jmp $B139 1  实战三带派发 175 次
+     分支站：$aece bcs→取$aed2/落$aed0
+     零页变址（回绕）0 项：-
+     零页直址：11 2b 2bW
+     绝对变址（不回绕）：$041e $041eW
+     绝对直址：-；间接：29,Y；代码引用：jmp $b139
+     adv 站点：$aed7 A←lda #02@aed5
+  k3 入口 $aeda  节点 39  分支站 8  jsr 0  rts 0  jmp $B139 3  实战三带派发 117 次
+     分支站：$aede bpl→取$aeeb/落$aee0，$aef1 beq→取$af07/落$aef3，$aef5 beq→取$af07/落$aef7，$aef9 beq→取$af07/落$aefb，$aefd beq→取$af07/落$aeff，$af01 bcc→取$af12/落$af03，$af05 bcs→取$af12/落$af07，$af1f bcc→取$af22/落$af21
+     零页变址（回绕）3 项：43 43W 4a
+     零页直址：11 2b 2bW
+     绝对变址（不回绕）：$03e7
+     绝对直址：-；间接：29,Y；代码引用：jmp $b139
+     adv 站点：$af0f A←lda #06@af0d；$af28 A←lda #06@af26；$aee8 A←lda #06@aee6
+  k4 入口 $af2b  节点 51  分支站 9  jsr 0  rts 0  jmp $B139 3  实战三带派发 128 次
+     分支站：$af2f bpl→取$af3c/落$af31，$af42 beq→取$af58/落$af44，$af46 beq→取$af58/落$af48，$af4a beq→取$af58/落$af4c，$af4e beq→取$af58/落$af50，$af52 bcc→取$af63/落$af54，$af56 bcs→取$af63/落$af58，$af70 bcc→取$af74/落$af72，$af86 bmi→取$af8a/落$af88
+     零页变址（回绕）3 项：43 43W 4a
+     零页直址：11 12 2b 2bR/M 2bW 2c 2cW
+     绝对变址（不回绕）：$0063 $03e7
+     绝对直址：-；间接：29,Y；代码引用：jmp $b139
+     adv 站点：$af60 A←lda #08@af5e；$af94 A←lda #08@af92；$af39 A←lda #08@af37
+  四员未知读写形状必须为空：[]（应 []）
+
+## G-C k3/k4 的比较字面量序列（两员必须逐条相同）
+  k3 cmp #imm 序列（6 条）：4c 44 18 0d 03 06
+  k4 cmp #imm 序列（6 条）：4c 44 18 0d 03 06
+  两员比较字面量序列逐条相同 ✓
+
+## G-D 跨通道观测带覆盖（只读 tapes/dd2_advtail_live_v1.jsonl，hop 1695 条）
+  落点分布：$ae9d(k0)=644 $b0ab(k12)=287 $aec0(k2)=175 $b08a(k10)=164 $af2b(k4)=128 $aeda(k3)=117 $afb5(k6)=64 $b072(k9)=58 $afc2(k7)=32 $b0be(k13)=24 $af97(k5)=2
+  本批四员合计 420 次／1695 跳
+    k1 $ae9e：at_advl4=0 at_p12=0 at_2p=0
+    k2 $aec0：at_advl4=35 at_p12=85 at_2p=55
+    k3 $aeda：at_advl4=5 at_p12=23 at_2p=89
+    k4 $af2b：at_advl4=21 at_p12=54 at_2p=53
+
+## G-E 勘误核证 · 全窗口（$ae66..$b14b）逐指令数据操作数扫描
+  $0363：0 处  
+  $zp63：0 处  
+  $0063：4 处  af7c lda $0063,XR，af81 eor $0063,XR，af9f eor $0063,XR，afa4 eor $0063,XR
+  $03e7：2 处  af1a lda $03e7,XR，af6b lda $03e7,XR
+  $041e：4 处  aeac lda $041e,XR，aeb6 sta $041e,XW，aec8 lda $041e,XR，aed2 sta $041e,XW
+  $zp43：12 处  aee4 sta $43,XW，aeeb lda $43,XR，af0b sta $43,XW，af24 sta $43,XW，af35 sta $43,XW，af3c lda $43,XR …（截 6 条）
+  $zp4a：2 处  aedc lda $4a,XR，af2d lda $4a,XR
+  ⇒ 勘误候选成立与否＝**全窗口 $0363 作数据操作数 0 处**；k4 真用的是绝对变址 $0063,x（4 处）。
+
+## G-F CFG 分支两条出边闭合（静态自证）
+  四员分支出边未闭合 0 条：[]（应 []）
+
+## G-G 观测带覆盖的口径提醒
+  零次＝观测带覆盖问题，**不判「该员不执行」**（与 P5c14 的 $B043 同口径）。
