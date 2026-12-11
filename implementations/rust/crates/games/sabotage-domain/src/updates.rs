@@ -8,7 +8,8 @@
 
 use crate::entities::{Bomb, Flier, Para, Shell, Shrapnel};
 use crate::rules::{
-    add_score, subtract_score_clamped, table_at, FLIER_THRESHOLDS, PARA_THRESHOLDS,
+    add_score, para_pair_collision, subtract_score_clamped, table_at, FLIER_THRESHOLDS,
+    PARA_THRESHOLDS,
 };
 use crate::score::{Bcd16, Fixed8x8};
 use crate::spawn::{add_shrapnel, ShrapnelSpawn};
@@ -375,6 +376,11 @@ pub struct ParaWorld<'a> {
 ///      A free-falling para therefore spawns two bursts and adds 4 points on
 ///      a damaged column, one burst and 2 points on an undamaged column or
 ///      on either protected column.
+/// 7. the draw leg's `check_fall_hit` scan (`$4CE6`) then runs — for every
+///    record that was active at the loop head, including one that landed
+///    this frame (its draw runs at the stop row) — before the next record's
+///    motion block; see the collision paragraph below.
+///
 ///
 /// `explode_para` (`$4D36`) is a type-0 spawn at the para's own (column,
 /// row) with zero velocity biases; `increase_score` (`$5BB8`) XOR-ed the
@@ -382,70 +388,133 @@ pub struct ParaWorld<'a> {
 /// interleave with the bursts' RNG chains and the order above is observable.
 ///
 /// The para-para collision rule lives in the para draw's `check_fall_hit`
-/// probe (`$4CE6`, run from the draw leg with `coll_check_flag == 0` — the
-/// erase leg skips it; same column, `y` window `[y-4, y+9]`, the updating
-/// record excluded, hit marks `$FF` and spawns shrapnel). The screen-gated
-/// shrapnel-para test (`$5491`) shares the `$FF` chute-loss signature but
-/// stays unwired as well — the domain has no screen and no bitmaps. Both
-/// are registered as pending evidence and kept out of fixtures by distinct
-/// columns.
+/// probe (`$4CE6-$4D36`), wired into the draw leg of every record that was
+/// active at the loop head: after the record's motion/landing block, the
+/// scan walks the eight records in slot order (the drawer's own slot
+/// excluded through `$78`) and marks every candidate that (1) still carries
+/// a status byte (`status | old_status != 0`), (2) shares the drawer's
+/// column, (3) sits in the row window — the two unsigned checks
+/// `(draw_row+9) >= cand_y` and `(cand_y+4) >= draw_row`, both mod 256,
+/// the `$4D02`/`$4D0C` `ADC`+`CMP`+`BCC` pair — and (4) is not yet `$FF`.
+/// A mark writes `status = $FF` (the `old_status` mirror keeps its value)
+/// and fires one `explode_para` burst at the candidate's current record
+/// position with type 1 (`$4D22`'s `LDA #$01`, unlike the landing path's
+/// `$00`); no score. The scan does not stop at the first hit — every
+/// candidate in the window is marked in slot order before the next
+/// record's motion block runs, and the marks interleave with it through
+/// the shared RNG. `draw_row` is the `$7D` latch the draw leg reads: the
+/// record's pre-motion y, clamped to the stop row when it lands this frame
+/// (`$4B12`).
+///
+/// Residual (pending evidence): the probe runs per non-zero body pixel of
+/// the drawer's sprite, so the machine gates it on the screen; the domain
+/// has no screen. The 58-observation probe sweep (catch-up, below-start,
+/// free-fall-candidate and chute-drawer families) found the gate open in
+/// every tested state — the drawer's own sprite writes the checked rows —
+/// so here the window alone decides; a fixture state that closed the gate
+/// would diverge (over-mark). The screen-gated shrapnel-para test (`$5491`)
+/// shares the `$FF` chute-loss signature and stays unwired for the same
+/// missing-screen reason.
 ///
 /// Note: the JS idiom comment "five para records" is stale — the loop bound
 /// `$28` with stride 5 walks eight records, matching `PARA_SLOTS`.
 pub fn update_paras(paras: &mut [Para; PARA_SLOTS], world: &mut ParaWorld) {
-    for para in paras.iter_mut() {
-        para.old_y = para.y;
-        let pre_status = para.status;
-        para.old_status = pre_status;
-        if pre_status == 0 {
-            continue;
-        }
-        if para.is_chute() {
-            para.y = para.y.wrapping_add(1);
-        } else {
-            if para.is_countdown() {
-                para.status = para.status.wrapping_sub(1);
+    for index in 0..PARA_SLOTS {
+        // $4AC2-$4BC2: mirror the record, advance it one frame and resolve
+        // a landing. The block yields the draw leg's $7D row latch: the
+        // pre-motion y, clamped to the stop row when the record lands.
+        let draw_row = {
+            let para = &mut paras[index];
+            para.old_y = para.y;
+            let pre_status = para.status;
+            para.old_status = pre_status;
+            if pre_status == 0 {
+                // $4AE8: inactive records jump straight to the erase/draw
+                // legs, which render only — the draw leg's Inactive branch
+                // ($4BB1) skips the body JSR, so no scan runs for them.
+                continue;
             }
-            para.y = para.y.wrapping_add(3);
-        }
+            // $4AD1: the $7D latch takes the record's pre-motion y; the
+            // motion below writes the record but leaves $7D alone, and the
+            // landing branch clamps it to the stop row ($4B12).
+            let pre_motion_y = para.y;
+            if para.is_chute() {
+                para.y = para.y.wrapping_add(1);
+            } else {
+                if para.is_countdown() {
+                    para.status = para.status.wrapping_sub(1);
+                }
+                para.y = para.y.wrapping_add(3);
+            }
 
-        // $4B04: landing check against the ground column's stop row.
-        let column = para.x as usize;
-        assert!(
-            column < GROUND_COLUMNS,
-            "para column {column} out of the ground table"
-        );
-        let ground_height = world.ground[column];
-        assert!(
-            ground_height < PARA_STOP_ROW.len() as u8,
-            "ground height {ground_height} exceeds the stop-row table"
-        );
-        let stop_row = PARA_STOP_ROW[ground_height as usize];
-        if stop_row >= para.y {
-            continue;
-        }
+            // $4B04: landing check against the ground column's stop row.
+            let column = para.x as usize;
+            assert!(
+                column < GROUND_COLUMNS,
+                "para column {column} out of the ground table"
+            );
+            let ground_height = world.ground[column];
+            assert!(
+                ground_height < PARA_STOP_ROW.len() as u8,
+                "ground height {ground_height} exceeds the stop-row table"
+            );
+            let stop_row = PARA_STOP_ROW[ground_height as usize];
+            if stop_row >= para.y {
+                // $4B0D: the record keeps flying; $7D stays the pre-motion y.
+                pre_motion_y
+            } else {
+                // $4B12: clear the record. The stop row only goes into the
+                // zero-page draw latch ($7D, rendering domain); the record
+                // keeps the post-motion y and the next frame reads it as
+                // inactive.
+                para.status = 0;
+                para.old_status = 0;
+                if (pre_status as i8) >= 0 {
+                    // $4B6B SafeLanding: the ground column rises by one.
+                    world.ground[column] = ground_height.wrapping_add(1);
+                } else {
+                    if ground_height != 0 && para.x != 16 && para.x != 21 {
+                        // $4B2F collateral: the ground falls by one, then
+                        // score and the first burst (the order is observable
+                        // through the RNG).
+                        world.ground[column] = ground_height.wrapping_sub(1);
+                        increase_para_score(world);
+                        spawn_para_shrapnel(world, para, 0);
+                    }
+                    // $4B4E NoCollateral (also the collateral fall-through):
+                    // one more burst, then the second score add.
+                    spawn_para_shrapnel(world, para, 0);
+                    increase_para_score(world);
+                }
+                // The landed record still draws (at the stop row), so its
+                // draw leg's scan runs below.
+                stop_row
+            }
+        };
 
-        // $4B12: clear the record. The stop row only goes into the zero-page
-        // draw latch ($7D, rendering domain); the record keeps the
-        // post-motion y and the next frame reads it as inactive.
-        para.status = 0;
-        para.old_status = 0;
-        if (pre_status as i8) >= 0 {
-            // $4B6B SafeLanding: the ground column rises by one.
-            world.ground[column] = ground_height.wrapping_add(1);
-            continue;
+        // $4C9C: the draw leg's check_fall_hit scan ($4CE6). Slot order,
+        // the drawer's own record excluded; the machine's loop does not
+        // stop at the first hit — every candidate in the window is marked
+        // before the next record's motion block runs. The window rule is
+        // the routine-level reference `rules::para_pair_collision`; the
+        // drawn view carries the `$7D` latch (pre-motion y / stop row) in
+        // place of the record's post-motion y — the rule reads the drawn
+        // view's column and row only.
+        let drawn = Para {
+            x: paras[index].x,
+            y: draw_row,
+            ..Para::default()
+        };
+        for (cand_index, cand) in paras.iter_mut().enumerate() {
+            if !para_pair_collision(&drawn, index as u8, cand, cand_index as u8) {
+                continue;
+            }
+            // $4D1D: mark (the old_status mirror keeps its value) and
+            // explode_para with type 1 ($4D22) at the candidate's current
+            // record values — no score.
+            cand.status = 0xff;
+            spawn_para_shrapnel(world, cand, 1);
         }
-        if ground_height != 0 && para.x != 16 && para.x != 21 {
-            // $4B2F collateral: the ground falls by one, then score and the
-            // first burst (the order is observable through the RNG).
-            world.ground[column] = ground_height.wrapping_sub(1);
-            increase_para_score(world);
-            spawn_para_shrapnel(world, para);
-        }
-        // $4B4E NoCollateral (also the collateral fall-through): one more
-        // burst, then the second score add.
-        spawn_para_shrapnel(world, para);
-        increase_para_score(world);
     }
 }
 
@@ -458,10 +527,12 @@ fn increase_para_score(world: &mut ParaWorld) {
     *world.score = add_score(*world.score, Bcd16::new(2, 0));
 }
 
-/// `$4D36` explode_para: a type-0 shrapnel burst at the para's own position.
-fn spawn_para_shrapnel(world: &mut ParaWorld, para: &Para) {
+/// `$4D36` explode_para: a shrapnel burst of type `kind` at the para's own
+/// position with zero velocity biases. The landing path passes 0
+/// (`$4B49`/`$4B55`); the `check_fall_hit` mark passes 1 (`$4D22`).
+fn spawn_para_shrapnel(world: &mut ParaWorld, para: &Para, kind: u8) {
     let spawn = ShrapnelSpawn {
-        kind: 0,
+        kind,
         row: para.y,
         col_hi: para.x,
         ..ShrapnelSpawn::default()

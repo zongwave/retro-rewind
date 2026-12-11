@@ -1,5 +1,14 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P57 sabotage-domain D4 第四十片：para-para 碰撞 `check_fall_hit` `$FF` 标记链建模——代码窗口规则全接线，五族 × 八 seed × 60 帧零分歧 + 多标记级联证人，type-1 burst 实证确证 kind、`$7D` pre-motion 锁存语义钉死（Rust 领域线）
+
+- **动机（计划内）**：P57 候选①——P52 登记的 pending-evidence（当时结论「纯投放路径不可达，`$FF` 直 poke 唯一」），`check_fall_hit`（`$4CE6-$4D36`）draw leg 扫描从未接入域。本片把规则完全表征并接入 `update_paras`。
+- **路线裁决（探针先行）**：四族直探针（quiet boot + RNG poke lo=seed*0x21+0x13 / hi=seed*0x5f+0x7b + `$42D6`/`$42D7`=0xFF，para record 直 poke）：catch-up gap0 0..14 + below-start gap0 0..6、freefall 候选恒距 0..8、chute drawer × 未动候选 delta −4..7——58/58 观测零例外，**mark ⟺ 代码窗口**（非精灵几何——probe4 推翻候选精灵偏移模型）：`(draw_row+9) mod 256 ≥ cand_y ∧ (cand_y+4) mod 256 ≥ draw_row`、同列、排除自槽、`status≠$FF`。屏门恒开（own-sprite 自门控），登记 residual。
+- **机制事实（新）**：① 扫描**不在首中停止**——机器循环标记后继续（三伞兵探针实证：drawer 单次扫描同标两候选，被标的 `$FF` free-faller 自身 draw 又反标 drawer——三条 record 帧 0 内全 `$FF`；若首中即停 s2 会留 `$FE`）；② mark burst = **type 1**（`$4D22` `LDA #$01`，不同于落地路径 `$00`）——burst 片数实测 {3..7} = COUNT_TAB[1] 区间确证 kind=1（纠正勘察笔记的 type-0 假设），count = (rng_lo&3)+3+(rng_hi&1)；③ `$7D` 锁存 = pre-motion y（motion 段只写 record `$4370`），落地帧钳 stop_row（`$4B12`）——首版实现误用 post-motion y 致 catch-up 场景早一帧标记，probe1 16 场景零分歧修正；④ 时序交错：扫描在槽 i 的 motion/landing 与槽 i+1 的 motion 之间（j<i 候选 post-motion、j>i pre-motion），共享 RNG 链可观测；⑤ `$FF` 过滤器：已标候选退出后续扫描（below-start 族 mark 来源唯一 = free-faller 的 draw，chute 的 draw 扫不到 `$FF` 候选）。
+- **链钉死**：正式测试 `the_check_fall_hit_mark_chain_holds_across_the_eight_seed_sweep`——五族（catch-up f2 mark / below-start f0 / freefall-candidate f0 / chute-drawer f0 / multi-mark-cascade 三槽 f0 全 `$FF`）× 八 seed × 60 帧域-机逐帧零分歧 + mark 帧见证（防真空）。probe1 原分歧字段（rng_state / shrapnel_cursor / paras[0].status / shrapnel[1..5]）全收敛；`spawn_para_shrapnel` 参数化 kind（落地 0 / mark 1）。
+- **门禁（工作区）**：semantic --lib **203**（202+1，四探针已删）/ domain lib **243** / 集成 3（golden/smoke/tape_digest）+ sabotage golden / fmt --check / clippy domain 0 警告、semantic 新代码 0 警告（既有 22 条在未触碰文件）/ rustdoc 零漂移（21=21）/ check_generated OK。
+- **P58 候选**：① 屏门 residual 取证（未测屏态下门若闭域将 over-mark——需屏/位图建模或自然长带扫描扩展证据）；② 多列挖掘图案（neighbour-raise 扫描回弹）或模式 1/3 帧级推进（若直 poke 多列可钉）；③ side 2 全链镜像扩展（自然 breach 链——para 落地抬 g21 3→4 → 立即爆炸——或重启边界 P55 镜像，视探针裁决）。
+
 ## 2026-12-11 P56 sabotage-domain D4 第三十九片：破坏者右扫描镜像行走帧级取证——候选③，八 seed × 125 帧 + 边界帧零分歧，三挖掘周期 + 借位证人 + 边界爆炸 + timer + 游戏结束边界全钉（side 2 镜像，Rust 领域线）
 
 - **动机（计划内）**：P56 候选③——side 2（右扫描）帧级 dig-walk。P53/P54/P55 均 side 1（左扫描），side-2 路径帧级无覆盖：扫描方向（X 自 20 递增）、水平步借位（x_lo−1，逢 `$80` 借位 x_hi−1 / x_lo=6）、边界爆炸列（21 vs 16）均与 side 1 不同。routine 级夹具（P22 族）已钉借位/进位，本片钉帧级集成。

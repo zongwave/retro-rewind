@@ -13,8 +13,9 @@
 //! latched pre-motion status; the collateral branch (nonzero ground, columns
 //! 16/21 exempt) falls through into NoCollateral, so a free-falling para
 //! spawns two bursts and adds 4 points on a damaged column, one burst and 2
-//! points elsewhere. The `check_fall_hit` probe stays out via distinct
-//! columns.
+//! points elsewhere. The `check_fall_hit` draw-leg scan (wired in P57) stays
+//! quiet in these fixtures because the records sit in distinct columns; the
+//! mark chain itself is pinned frame-by-frame in `domain_tick_frame_tests.rs`.
 
 use crate::SemanticMachine;
 use sabotage_domain::{

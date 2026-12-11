@@ -2066,9 +2066,10 @@ fn the_flier_create_gate_matches_its_rng_word_across_the_eight_seed_sweep() {
 /// 4 or more, so a dropped para's stop row stays at `$A5` (165) or lower,
 /// while the longest free-fall reach across every (wave, lane) combination
 /// tops out at row 102. The reachable free-fall state is the direct poke —
-/// `$FF`, free fall without a chute, the state the para-para collision marks
-/// (a pending-evidence family) — parked in the `$436D` records before the
-/// first tick.
+/// `$FF`, free fall without a chute, the state the para-para collision
+/// `check_fall_hit` marks (wired in P57; the mark chain is pinned by
+/// `the_check_fall_hit_mark_chain_holds_across_the_eight_seed_sweep`) —
+/// parked in the `$436D` records before the first tick.
 ///
 /// The stimulus (`seed_freefall_paras`): three free-fall paras at row 4 —
 /// column 5 (damaged unprotected: ground 2), column 16 (the protected
@@ -2854,5 +2855,107 @@ fn the_saboteur_right_scan_walk_holds_across_the_eight_seed_sweep() {
             snap.exploding_gun_counter, 0,
             "seed {seed}: the timer did not reach zero"
         );
+    }
+}
+
+#[test]
+fn the_check_fall_hit_mark_chain_holds_across_the_eight_seed_sweep() {
+    const RNG_LO: u16 = 0x42e4;
+    const RNG_HI: u16 = 0x42e5;
+    const FLIER_CREATE_GATE: u16 = 0x42d7;
+
+    fn poke_para(m: &mut SemanticMachine, slot: usize, status: u8, x: u8, y: u8) {
+        let base = PARA_BASE + (slot as u16) * PARA_STRIDE;
+        m.poke(base, status);
+        m.poke(base + 1, status);
+        m.poke(base + 2, x);
+        m.poke(base + 3, y);
+        m.poke(base + 4, y);
+    }
+
+    // The P57 probe sweep (58 observations) condensed into five lockstep
+    // families: (name, the poked records as (status, x, y), the slots whose
+    // status byte witnesses the mark, the frame the first mark must land
+    // on). Every family runs the domain tick against the machine frame by
+    // frame — the mark (`status = $FF`, the `old_status` mirror kept), the
+    // type-1 burst and the shared-RNG interleaving all have to match.
+    type Family = (&'static str, &'static [(u8, u8, u8)], &'static [usize], u32);
+    let families: [Family; 5] = [
+        // Catch-up: the faller (slot 1) closes at 2 rows/frame and its
+        // draw marks the chute once the boundary window opens
+        // (draw_row + 9 == cand_y).
+        ("catch-up", &[(0x02, 7, 60), (0xff, 7, 48)], &[0], 2),
+        // Below-start: the faller starts 5 rows under the chute — the
+        // (cand_y + 4 >= draw_row) edge (61 + 4 == 65); gap 6 would miss.
+        ("below-start", &[(0x02, 7, 60), (0xff, 7, 65)], &[0], 0),
+        // Free-fall candidate: the countdown drawer's own scan skips the
+        // $FF faller; the faller's draw marks the countdown at the
+        // (draw_row + 9 == cand_y) edge (44 + 9 == 53).
+        (
+            "freefall-candidate",
+            &[(0xfe, 7, 50), (0xff, 7, 44)],
+            &[0],
+            0,
+        ),
+        // Chute drawer over an unmoved countdown candidate (j > i): the
+        // window reads the candidate's pre-motion y; delta 6 sits inside
+        // the probed [-4, 9] band.
+        ("chute-drawer", &[(0x02, 7, 50), (0xfe, 7, 56)], &[1], 0),
+        // Multi-mark cascade: the drawer's single scan marks BOTH the
+        // countdown and the faller (the loop does not stop at the first
+        // hit), and the freshly marked faller's own draw marks the chute
+        // back — all three records land on $FF within frame 0.
+        (
+            "multi-mark-cascade",
+            &[(0x02, 7, 50), (0xfe, 7, 52), (0xff, 7, 55)],
+            &[0, 1, 2],
+            0,
+        ),
+    ];
+
+    for (name, records, witness, mark_frame) in families {
+        for seed in 0..8u32 {
+            let mut m = boot_quiet_game(seed);
+            // Same RNG formula as the P56 sweep: the seed only feeds the
+            // burst allocation, never the window rule.
+            m.poke(RNG_LO, seed.wrapping_mul(0x21).wrapping_add(0x13) as u8);
+            m.poke(RNG_HI, seed.wrapping_mul(0x5f).wrapping_add(0x7b) as u8);
+            // Keep the sky quiet: no drop events, no flier generation.
+            m.poke(DROP_EVENT_COUNTER, 0xff);
+            m.poke(FLIER_CREATE_GATE, 0xff);
+            for (slot, (status, x, y)) in records.iter().enumerate() {
+                poke_para(&mut m, slot, *status, *x, *y);
+            }
+            let mut snap = m.domain_snapshot();
+            let input = quiet_input();
+            let mut first_mark: Option<u32> = None;
+            for frame in 0..60u32 {
+                tick(&mut snap, input);
+                let pc = m.run_frame(400_000);
+                assert_eq!(
+                    pc, MAIN,
+                    "{name} seed {seed} frame {frame}: the machine left the loop at pc=${pc:04X}"
+                );
+                let machine = m.domain_snapshot();
+                let diffs = diff_fields(&snap, &machine);
+                assert!(
+                    diffs.is_empty(),
+                    "{name} seed {seed} frame {frame}: the mark chain diverged: {diffs:?}"
+                );
+                if first_mark.is_none()
+                    && witness
+                        .iter()
+                        .any(|slot| m.peek(PARA_BASE + (*slot as u16) * PARA_STRIDE) == 0xff)
+                {
+                    first_mark = Some(frame);
+                }
+                snap = machine;
+            }
+            assert_eq!(
+                first_mark,
+                Some(mark_frame),
+                "{name} seed {seed}: the mark landed on the wrong frame"
+            );
+        }
     }
 }

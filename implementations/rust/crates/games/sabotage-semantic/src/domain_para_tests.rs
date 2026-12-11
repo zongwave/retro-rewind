@@ -3,19 +3,22 @@
 //!
 //! Each case seeds the eight para records (`$436D`, stride 5), runs the
 //! routine to its sentinel return, and compares the entity state with the
-//! pure function. Rendering side effects (the HIRES XOR draws and the
-//! erase-path `check_fall_hit` probe) are outside the domain contract; the
-//! landing branch is covered in `domain_para_landing_tests.rs`; the motion
-//! cases here keep every seed above the stop row (ground 0 ⇒ `$B4` = 180)
-//! for the whole run, so the landing branch stays inert and the shared world
-//! state (ground, score, RNG, shrapnel, cursor) must come back untouched.
+//! pure function. The HIRES XOR draws stay outside the domain contract; the
+//! `check_fall_hit` draw-leg scan is wired into the pure function (P57) and
+//! the landing branch is covered in `domain_para_landing_tests.rs`; the
+//! motion cases here keep every seed above the stop row (ground 0 ⇒ `$B4` =
+//! 180) for the whole run, so the landing branch stays inert and the shared
+//! world state (ground, score, RNG, shrapnel, cursor) must come back
+//! untouched.
 //!
-//! Seeds use distinct columns: the erase draw's `check_fall_hit` probe
-//! (which fires once the previous frame's sprite sits under the erase
-//! position) would otherwise mark a same-column neighbour `$FF` and tail into
-//! `explode_para` — a shrapnel spawn with no domain model yet. The probe stays
-//! inert while every record occupies its own column, and the updating record
-//! excludes itself anyway.
+//! Seeds use distinct columns: the draw leg's scan would otherwise mark a
+//! same-column neighbour inside the row window `$FF` and tail into
+//! `explode_para` — and the machine's probe is gated on the screen buffer,
+//! whose state these standalone runs do not control, while the domain
+//! models the window without a screen. Distinct columns keep the scan inert
+//! on both sides; the updating record excludes itself anyway. The
+//! frame-level lockstep (screen state and all) is pinned in
+//! `domain_tick_frame_tests.rs`.
 
 use crate::SemanticMachine;
 use sabotage_domain::{

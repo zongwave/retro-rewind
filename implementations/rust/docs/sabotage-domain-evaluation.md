@@ -481,6 +481,29 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
    side 2 七步水平位移 = 一次借位 + 六次普通减，x_lo 回 0 / x_hi−1（镜像
    side 1 的六次普通加 + 一次进位）；diff 序列 4/2/0 与 side 1 镜像对称，帧
    时序完全相同。
+   **P57 para-para 碰撞 `check_fall_hit` `$FF` 标记链建模落地**：`updates.rs`
+   `update_paras` 接入 draw leg 扫描（`$4CE6-$4D36`）——P52 曾登记
+   pending-evidence（当时结论「纯投放路径不可达，`$FF` 直 poke 唯一」），本片
+   把规则完全表征并接线。规则 = 代码窗口（58 观测探针扫描零例外）：每个
+   loop-head 活跃 record 的 motion/landing 块之后，其 draw leg 按槽序扫描八
+   条 record（`$78` 排除自槽），标记所有满足：有状态字节（`status|old_status
+   ≠0`）、与 drawer 同列、行窗口 `(draw_row+9) ≥ cand_y ∧ (cand_y+4) ≥ draw_row`
+   （均 mod 256）、且非 `$FF` 的候选；mark = `status=$FF`（old_status 镜像保
+   留）+ 一次 **type-1** explode_para burst（`$4D22` `LDA #$01`，不同于落地
+   路径的 `$00`——burst 片数实测 {3..7} = COUNT_TAB[1] 区间确证 kind=1，纠正
+   勘察时的 type-0 假设），无分数。扫描**不在首中停止**——机器循环标记后继续
+   （三伞兵探针实证：drawer 单次扫描同标两候选，被标的 `$FF` free-faller 自
+   身 draw 又反标 drawer——三条 record 帧 0 内全 `$FF`）。`draw_row` = `$7D`
+   锁存：pre-motion y，落地帧钳 stop_row（`$4B12`）——motion 段只写 record
+   `$4370`，`$7D` 保持 pre-motion 值。时序交错：扫描在槽 i 的块与槽 i+1 的
+   motion 之间（j<i 候选 post-motion、j>i pre-motion），共享 RNG 链可观测。
+   Residual（pending-evidence）：探针按 drawer body 非零像素运行（屏门），
+   58 观测扫描证恒开（own-sprite 自门控）——域无屏，未测屏态下若门闭域将
+   over-mark，fixture 控场景。正式测试
+   `the_check_fall_hit_mark_chain_holds_across_the_eight_seed_sweep`：五族
+   （catch-up/below-start/freefall-candidate/chute-drawer/multi-mark-cascade）
+   × 八 seed × 60 帧零分歧 + mark 帧见证（防真空）；probe1 原分歧字段
+   （rng_state / shrapnel_cursor / paras[0].status / shrapnel[1..5]）全收敛。
 5. **前端接入**：原生/WASM 渲染端口；兼容后端继续作为回归 oracle。
 
 每阶段独立提交、独立门禁；任何阶段都不得修改 `sabotage-semantic` 的行为。
@@ -578,6 +601,14 @@ diff 4/2/0 镜像 side 1）→ 边界爆炸（f26，side 2 ∧ col==21）→ tim
 挖掘图案（neighbour-raise 扫描回弹）或模式 1/3 帧级推进（若直 poke 多列可
 钉）；③ side 2 全链镜像扩展（自然 breach 链——para 落地抬 g21 3→4 → 立即
 爆炸——或重启边界 P55 镜像，视探针裁决）。
+—P57 落地：候选①——`check_fall_hit` draw leg 扫描接入 `update_paras`（槽序
+全扫不断、代码窗口 `(draw_row+9) ≥ cand_y ∧ (cand_y+4) ≥ draw_row`、type-1
+burst、`$7D` = pre-motion y / 落地钳 stop_row），五族 × 八 seed × 60 帧
+零分歧 + 多标记级联证人——见第 5 节）。P58 候选（深化方向）：① 屏门
+residual 取证（未测屏态下门若闭域将 over-mark——需屏/位图建模或自然长带
+扫描扩展证据）；② 多列挖掘图案（neighbour-raise 扫描回弹）或模式 1/3 帧级
+推进（若直 poke 多列可钉）；③ side 2 全链镜像扩展（自然 breach 链——para
+落地抬 g21 3→4 → 立即爆炸——或重启边界 P55 镜像，视探针裁决）。
 
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。
