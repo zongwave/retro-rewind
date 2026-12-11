@@ -131,6 +131,27 @@
 //! gets no `R-*` name and no path into [`Game::tick`]. A clean replay here is
 //! **not** evidence that this crate can reproduce walking or sliding.
 //!
+//! The eleventh machine-level channel ([`rowhandler`], [`rowhandler_grid`]) is what
+//! the re-dispatch head's `jmpi` actually lands *in*: the eight members of the
+//! 18-entry attribute-vector table `$AE79` that make up the motion layer's write
+//! side (`k = 0, 5, 6, 12, 13, 14, 15, 16` — selected by a predicate re-derived
+//! from ROM, not by a hand-picked list). `dd2-rowhandler-grid/v1` runs 14,380
+//! planted contexts through a plain 6502 interpreter over 75 layers and
+//! [`rowhandler`] re-diffs each one; `dd2-rowhandler-live/v1` replays the 1,024
+//! handler entries the three real tapes judge, including the row-head byte the
+//! model has to *produce* out of the cartridge viewport because `($29)` never sat
+//! in RAM on any tape. Two structural facts: only `k0`'s single `rts` ends the
+//! stream — every other member jumps back into the tenth channel's `$B139`, so the
+//! record stream is driven by the handlers themselves and not by a scheduler — and
+//! the written value of four of the eight members is decidable from the planted
+//! memory alone (`$40`/`$C0` by a sign bit, a 16-bit no-borrow flag, an XOR's sign
+//! leg). Membership also stops the batch at a clean seam: `k1..k4` do arithmetic on
+//! other entity arrays and the ten `jsr` members leave their own bodies, so all
+//! fourteen stay outside this channel. Who routes a slot onto a member and what the
+//! written byte means as a game object remain unevidenced, so this channel gets no
+//! `R-*` name and no path into [`Game::tick`], and a clean replay here is again
+//! **not** evidence that this crate can reproduce walking or sliding.
+//!
 //! Uncertainty policy: addresses/semantics are only asserted where the JS
 //! idiom layer or the battle-tested bot reader provides evidence; anything
 //! else stays `TODO(evidence)` — never guessed into existence.
@@ -151,6 +172,8 @@ pub mod predicate_grid;
 pub mod record;
 pub mod record_grid;
 pub mod ring16;
+pub mod rowhandler;
+pub mod rowhandler_grid;
 pub mod rowinterp;
 pub mod rowinterp_grid;
 pub mod state_pred;
@@ -216,6 +239,30 @@ pub use advtail_grid::{
 };
 pub use ring16::{
     abs_ring_delta16, beyond_threshold, ring_delta16, u16_from_le, RingPredicate, THRESHOLD,
+};
+// The eleventh channel's short names (`Ctx`, `Mem`, `Out`, `Rom`, `Grid`, `Live`,
+// `Layer`, `Replay`, `TBL`) are already taken by the ninth and tenth channels at
+// crate root, so everything here travels under a `Rowhandler*` alias.
+pub use rowhandler::{
+    code as rowhandler_code, plant as plant_rowhandler, plant_eff as plant_rowhandler_eff,
+    run as run_rowhandler, stack_slot as rowhandler_stack_slot, store_law as rowhandler_store_law,
+    win_pat as rowhandler_win_pat, zp_alias as rowhandler_zp_alias, Ctx as RowhandlerCtx,
+    Mem as RowhandlerMem, Member as RowhandlerMember, Out as RowhandlerOut, Rom as RowhandlerRom,
+    Store as RowhandlerStore, ADVANCE as ROWHANDLER_ADVANCE, ALIAS_CELLS as ROWHANDLER_ALIAS_CELLS,
+    CODE_W as ROWHANDLER_CODE_W, CV_SLOTS as ROWHANDLER_CV_SLOTS, FAM_LO as ROWHANDLER_FAM_LO,
+    MOTION_ABS as ROWHANDLER_MOTION_ABS, PATCH_TAIL as ROWHANDLER_PATCH_TAIL,
+    PG_IDENTITY as ROWHANDLER_PG_IDENTITY, PUBLIC_TAIL as ROWHANDLER_PUBLIC_TAIL,
+    TBL as ROWHANDLER_TBL, TBL_N as ROWHANDLER_TBL_N, WIN_N as ROWHANDLER_WIN_N,
+};
+pub use rowhandler_grid::{
+    decode_inp as decode_rowhandler_inp, default_grid_path as default_rowhandler_grid_path,
+    default_live_path as default_rowhandler_live_path, live_replay as replay_rowhandler_live,
+    read_grid as read_rowhandler_grid, read_live as read_rowhandler_live,
+    replay as replay_rowhandler, Band as RowhandlerBand, Consts as RowhandlerConsts,
+    Grid as RowhandlerGrid, Layer as RowhandlerLayer, LayerHead as RowhandlerLayerHead,
+    Live as RowhandlerLive, LiveReplay as RowhandlerLiveReplay, LiveRow as RowhandlerLiveRow,
+    LiveUnit as RowhandlerLiveUnit, Obs as RowhandlerObs, Replay as RowhandlerReplay,
+    Sum as RowhandlerSum, Unit as RowhandlerUnit,
 };
 pub use rowinterp::{
     cells as rowinterp_cells, face_allowed as rowinterp_face_allowed, plant as plant_rowinterp,

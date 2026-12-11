@@ -666,8 +666,7 @@ fn exit_flags_recompute_nvzc_and_pass_the_rest_through() {
     assert_eq!(
         g.layers
             .iter()
-            .map(|l| l.inp.iter())
-            .flatten()
+            .flat_map(|l| l.inp.iter())
             .filter(|t| decode_inp(t, "sweep").entry_decimal())
             .count(),
         0,
