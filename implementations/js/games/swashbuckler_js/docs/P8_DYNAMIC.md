@@ -431,6 +431,9 @@ node js/game.js --headless 1500 <seed>：五 seed {1, 7, 42, 99, 2024} 全部同
 手册扫描与外部检索通道（mobygames/archive.org/ddg/wiki/bing、GitHub）均不可达。
 仅为视觉猜测：右侧壮汉像标题艺术图的络腮胡船长（PIRATE 候选），左侧尖檐帽瘦者（SAMARI 候选）。
 留待拿到说明书扫描后再钉。
+> 2026-12-11 复核：本机 clash 代理仅放行 `github.com`/`raw.githubusercontent.com`，archive.org /
+> mobygames / wikipedia / google-books / myabandonware 均连接超时（000/failed handshake）——外部检索
+> 通道仍不可达，本条继续挂起；同时确认 `workshop/_unzip_en/` 仅有 3 张盘镜像 + 2 张 GIF，无说明书扫描件。
 
 ### 7.19 盘内真表与全机确定性（P12，2026-12-10）：$1D00/$1E80 结案 + "挂机不死"实断
 
