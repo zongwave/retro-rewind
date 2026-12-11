@@ -28,7 +28,7 @@ HGR 时序、扬声器周期一个都不能少。所以它是"零 ROM 的兼容�
 | 路径 | 回答的问题 | 依赖机器模型 | 现状 |
 |---|---|---|---|
 | compatibility | 原程序在这台机器上到底怎么跑 | 是 | `sabotage/`（ROM）+ `sabotage-semantic/`（零 ROM 指令流） |
-| domain | 这个游戏的状态、实体、规则本身是什么 | 否 | `sabotage-domain/` D1/D2/D3 + D4 九片（快照协议 + 只读镜像 + 纯函数规则 + flier/炸弹/伞兵/炮弹运动、破坏者行走与弹片更新固定步长更新 + 弹片生成分配器 + 伞兵 landing 分支 + 伞兵投放闸门）；双截龙 II `games/double-dragon-ii` |
+| domain | 这个游戏的状态、实体、规则本身是什么 | 否 | `sabotage-domain/` D1/D2/D3 + D4 十片（快照协议 + 只读镜像 + 纯函数规则 + flier/炸弹/伞兵/炮弹运动、破坏者行走与弹片更新固定步长更新 + 弹片生成分配器 + 伞兵 landing 分支 + 伞兵投放闸门 + 炸弹投放闸门）；双截龙 II `games/double-dragon-ii` |
 
 两条路径目标不同，不能因为 domain 更好移植就丢掉 compatibility 的证据价值——
 后者才是"行为与原程序一致"这件事的证人。
@@ -62,12 +62,12 @@ implementations/rust/
         src/data.rs              #   5,633 个非代码 RAM 字节 + 入口状态（生成物）
         src/cpu_ext.rs           #   与 JS 编译 CPU 对齐的取指/读写/边界助手
         src/lib.rs               #   SemanticMachine：RAM/软开关/输入/快照/渲染
-      sabotage-domain/         # 机器无关领域模型（D1-D3 + D4 九片：快照 + 只读镜像 + 纯规则 + 固定步长 tick）
+      sabotage-domain/         # 机器无关领域模型（D1-D3 + D4 十片：快照 + 只读镜像 + 纯规则 + 固定步长 tick）
         src/state.rs           #   DomainSnapshot / GameState / 地面与实体查询
         src/entities.rs        #   Shell/Flier/Para/Bomb/Shrapnel 原始字段
         src/score.rs           #   BCD 分数与 8.8 定点
         src/rules.rs           #   无副作用规则（D3）
-        src/updates.rs         #   固定步长实体更新纯函数（D4：flier `$628A`、炸弹运动 `$69D6`、伞兵运动＋landing `$4ABE`、炮弹运动 `$5EAC`、破坏者行走 `$58F8`、弹片更新 `$52EE`、伞兵投放闸门 `$441C`+`$454D`）
+        src/updates.rs         #   固定步长实体更新纯函数（D4：flier `$628A`、炸弹运动 `$69D6`、伞兵运动＋landing `$4ABE`、炮弹运动 `$5EAC`、破坏者行走 `$58F8`、弹片更新 `$52EE`、伞兵投放闸门 `$441C`+`$454D`、炸弹投放闸门 `$6928`）
         src/spawn.rs           #   add_shrapnel 弹片生成分配器（D4：`$510E`）
         src/clock.rs           #   固定步长 tick 骨架（D4）
       double-dragon-ii/        # 双截龙 II 领域模型骨架（ADR-005 P5，对拍契约见 specs/gamediff）
@@ -214,8 +214,20 @@ LDA/PHA/ROL/PLA/ROL/STA——PLA 恢复原 hi，rotate 对退化为单 rotate（
 XOR≥`$42ED` 否决、空槽、ground+普查≥4 否决、挂机下 10 像素；`$42EF` 改名
 wave_counter）由 `clock.rs::tick` P26 重构新序
 （check_sabotage→update_paras→update_shells→update_bombs→闸门 DEC `$42D6`/
-零重载 `$15`+update_para_drop→update_fliers→update_shrapnel）接入；
+零重载 `$15`+update_para_drop+update_bomb_drop→update_fliers→update_shrapnel）接入；
+炸弹投放闸门片 `updates.rs::update_bomb_drop`（`$6928`：守卫 `$42DA`≠0 ∧
+`$42D9`=0 ∧ `$42DB`≠0——`$42DB` 由主循环按 (difficulty+1)*4 重载，本闸只消费
+并 DEC；弹槽扫描先槽 1 后槽 0，status|old_status==0 为空槽；逐机扫描：
+x_vel bit7 左向要求 old_x∈[$1C,$20) 且投放点=old_x−1、右向要求 old_x∈[4,8)
+且投放点=old_x+3（`ADC #$03` 入场 carry 为 `CMP #$08` 所置 0，范围内恒不
+进位），窗口外拒绝；投放点先写 bomb x_hi 再入冲突检查（被拒候选留残留
+字节），冲突检查仅当候选 old_y==`$6277`（flier_rows[0]）才运行：同行他机被
+BEQ 跳过永不阻挡、非同行他机 old_x∈[点−5, 点+8) 半开区间即阻挡，且不查
+他机 old_status（退役机 stale 镜像仍阻挡），阻挡或拒绝即扫下一票，首票通过
+即提交（status←x_vel、x_lo←old_x_pixel、y←old_y+`$0B`、velocity_index←0、
+DEC `$42DB`、RTS——每闸至多一弹）；
 `sabotage-semantic/src/domain_flier_tests.rs` / `domain_bomb_tests.rs` /
+`domain_bomb_drop_tests.rs` /
 `domain_para_tests.rs` / `domain_para_drop_tests.rs` /
 `domain_para_landing_tests.rs` /
 `domain_shell_tests.rs` / `domain_shrapnel_tests.rs` /

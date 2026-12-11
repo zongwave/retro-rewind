@@ -127,9 +127,22 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
    同行互不阻塞）、分配尾（`drop_para`：rng_lo += `$57` + 扫描终态 carry、
    XOR ≥ `$42ED` 否决、空槽扫描、ground[col] + 普查 ≥4 否决、伞兵挂机下
    10 像素）；`$42EF` 改名 wave_counter（早期片命名错误修正））
+   `updates.rs::update_bomb_drop`（`$6928` 炸弹投放闸门片：守卫 `$42DA`≠0 且
+   `$42D9`=0 且 `$42DB`≠0（`$42DB` 由主循环按 (difficulty+1)*4 重载，本闸只
+   消费并 DEC）、弹槽扫描（先槽 1 后槽 0，status|old_status==0 为空槽，满表
+   即止）、逐机扫描（old_status==0 跳过；x_vel bit7 左向要求 old_x ∈
+   [$1C,$20) 且投放点 = old_x−1，右向要求 old_x ∈ [4,8) 且投放点 = old_x+3
+   ——`ADC #$03` 入场 carry 为 `CMP #$08` 所置 0，范围内恒不进位；窗口外拒绝
+   该机票）、投放点先写 bomb x_hi 再入冲突检查（被拒候选留下残留字节）、
+   冲突检查仅当候选 old_y == `$6277`（flier_rows[0]）才运行：同行他机被 BEQ
+   跳过永不阻挡，其余他机 old_x ∈ [点−5, 点+8) 半开区间即阻挡，且不查他机
+   old_status（退役机 stale 镜像仍阻挡）、阻挡或拒绝即扫下一票；首票通过即
+   提交（status ← x_vel、x_lo ← old_x_pixel、y ← old_y + `$0B`、
+   velocity_index ← 0、DEC `$42DB`、RTS——每闸至多一弹））
    + `clock.rs::tick`（P26 重构为机器新序：check_sabotage → update_paras →
    update_shells → update_bombs → 投放闸门（DEC `$42D6`；=0 重载 `$15` +
-   update_para_drop；炸弹半 `$6928` P27 接）→ update_fliers → update_shrapnel；
+   update_para_drop + update_bomb_drop，即 `$414B`/`$414E` JSR 对）→
+   update_fliers → update_shrapnel；
    闸门在 paras 后（当帧 landing 释放槽可见）、fliers 前（机在 do_updates
    才动）；破坏者仍在最前（`$412F` 先于 `do_updates`），看到的是上一帧的
    ground/伞兵/机计数；`$6429` 直升机计数随破坏者片进快照（占用扫描要读），
@@ -142,8 +155,7 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
    `$42E8` 当帧门控落地线退役）。炸弹起爆尾
    （`y >= $9B/$AC` + `$81` 渲染耦合位 + 弹片尾挂 + `$42E8` 炮塔爆炸计时）仍须
    先决定 `$81` 渲染耦合位如何进入领域契约。待迁移：
-   `$69D6` 起爆尾、炸弹投放闸门（`$6928`）、造机闸门（`$619A`）、
-   炮塔转动与输入端口、分数/波次计数。
+   `$69D6` 起爆尾、造机闸门（`$619A`）、炮塔转动与输入端口、分数/波次计数。
 5. **前端接入**：原生/WASM 渲染端口；兼容后端继续作为回归 oracle。
 
 每阶段独立提交、独立门禁；任何阶段都不得修改 `sabotage-semantic` 的行为。
@@ -162,10 +174,10 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
 短期（当前批次之后）：D1/D2/D3 已完成，D4 已落地 flier 更新、炸弹运动（`$69D6`）、
 伞兵运动（`$4ABE`）、弹片生成（`$510E`）、伞兵 landing（`$4B0D` 裁决 +
 SafeLanding/collateral 分流，`explode_para` 尾接线）、炮弹运动（`$5EAC`）、
-破坏者行走（`$58F8`）、弹片更新（`$52EE` 运动）与伞兵投放闸门（`$441C`+
-`$454D`）九片。
+   破坏者行走（`$58F8`）、弹片更新（`$52EE` 运动）、伞兵投放闸门（`$441C`+
+   `$454D`）与炸弹投放闸门（`$6928`）十片。
 下一步继续 D4：按「每子系统一片、片内入口级差分」推进剩余实体更新（建议序：
-炸弹投放闸门（`$6928`）、造机闸门（`$619A`）、炮塔+输入、分数/波次；
+造机闸门（`$619A`）、炮塔+输入、分数/波次；
 炸弹起爆尾仍须先决定 `$81` 渲染耦合位如何进入领域契约），仍以
 `sabotage-semantic` 为 oracle。
 

@@ -1,5 +1,48 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P27 sabotage-domain D4 第十片：炸弹投放闸门 `$6928` update_bomb_drop 实现 + tick 接线 + 夹具（Rust 领域线）
+
+- **实现**：updates.rs 增 `update_bomb_drop`（守卫 → 弹槽扫描 → 逐机扫描 →
+  冲突检查 → 提交）：守卫 `$42DA`≠0 ∧ `$42D9`=0 ∧ `$42DB`≠0（`$42DB` 由主
+  循环 `$4120-$4127` 按 (difficulty+1)*4 重载，本闸只消费 + DEC）；弹槽扫描
+  先槽 1 后槽 0（status|old_status==0 为空槽，`enumerate().rev().find`），
+  满表即止；逐机扫描：old_status==0 跳过、x_vel bit7 左向要求 old_x ∈
+  [$1C,$20) 且投点 = old_x−1、右向要求 old_x ∈ [4,8) 且投点 = old_x+3
+  （ADC 入场 carry 为 CMP #$08 所置 0，范围内恒不进位——oracle 的 C=1
+  回退分支属契约内不可达死代码，domain 不镜像）；投点**先写** bomb x_hi
+  再入冲突检查（被拒候选留残留字节，⑬ quirk 如实镜像）；冲突检查仅当候选
+  old_y == FLIER_ROWS[0] 才运行：同行他机跳过永不阻挡、非同行他机
+  old_x ∈ [点−5, 点+8) 半开区间即阻挡，且**不查他机 old_status**（退役机
+  stale 镜像仍阻挡）；首票通过即提交（status←x_vel、x_lo←old_x_pixel、
+  y←old_y+$0B、velocity_index←0、DEC `$42DB`、return——每闸至多一弹）。
+- **自纠③（冲突检查方向，推翻分析段⑭）**：⑭ 写「他机 old_y==$04 且窗口
+  内 → 冲突」——**方向反了**！三方一致（DISASSEMBLY.md:4332-4430 +
+  sabotage.prg.gen.js 碰撞扫描 18824-18908 的 `$6994 beq $69A1` +
+  oracle semantic_routines.rs:2431-2640）：机器 `LDA 他机 old_y; CMP
+  $6277; BEQ`——**同行（==$6277）他机被 BEQ 跳过、永不阻挡**；只有
+  **非同行**他机 old_x_hi ∈ [$77,$78) 才是冲突，且扫描不读他机
+  old_status。单测与夹具各设 pin 测（`a_top_row_neighbour_never_blocks_the_lane`
+  / `a_retired_fliers_stale_mirror_still_blocks`）。按本文件惯例（自纠①
+  先例）不改写⑭原文，以本段为准。
+- **tick 接线（clock.rs）**：闸门零分支 update_para_drop 后追加
+  update_bomb_drop（对应机器 `$414B`/`$414E` JSR 对）；模块文档 + tick 文档
+  更新（`$6928` 已迁移，待迁移剩 `$619A` 造机闸门等）；新增 tick 测
+  `tick_drops_a_bomb_when_the_drop_counter_hits_zero`（bomber=1/delay=0/
+  ctr=4/drop_event_counter=1/有效机 → 弹落槽 1、ctr=3、
+  drop_event_counter=0x15）；空快照测不变（counter 0→255 闸门未触发）。
+- **lib.rs**：导出 update_bomb_drop（fmt 排序在 update_bombs 前）。
+- **夹具**：新增 `domain_bomb_drop_tests.rs` 14 测（boot `$6277` ==
+  FLIER_ROWS[0] 对拍、三守卫、满表、槽 0 回退、右向基本落、左向落、同行
+  跳过永不阻挡、冲突交棒、残留 quirk、stale 镜像、窗口半开四点、非同行
+  直落）；BombBoard Default 置 bomber_mode=1/counter=4 方便投放路径；
+  diff_case 比 read_bombs 两槽 9 字段 + `$42DB`，fliers/`$42D9`/`$42DA`
+  只读断言；semantic lib.rs 注册在 domain_bomb_tests 前（字母序）。
+- **门禁（四件套）**：domain 136（基线 115 + 单测 20 + tick 1）/
+  semantic --lib 115（基线 101 + 夹具 14）/ 集成 3 全绿；fmt --check 干净；
+  clippy 两 sabotage crate 0 警告；check_generated OK。
+- **下一片 P28**：try_create_flier（`$619A`）+ `$42D7` 计数器，机器事实
+  ⑯-㉑ 见 P26 分析登记段。
+
 ## 2026-12-11 P26 sabotage-domain D4 第九片：伞兵投放闸门 `$441C`+`$454D` update_para_drop 实现 + tick 重构 + 夹具（Rust 领域线）
 
 - **实现**：updates.rs 增 FLIER_ROWS/LANE_WINDOW_LO/LANE_WINDOW_HI/PARA_FALL_DIST

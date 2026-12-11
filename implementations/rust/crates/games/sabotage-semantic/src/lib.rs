@@ -19,6 +19,8 @@ mod generated;
 mod semantic_routines;
 
 #[cfg(test)]
+mod domain_bomb_drop_tests;
+#[cfg(test)]
 mod domain_bomb_tests;
 #[cfg(test)]
 mod domain_flier_tests;

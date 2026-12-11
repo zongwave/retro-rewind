@@ -13,7 +13,7 @@ without an Apple II emulator.
 | D1 | Snapshot protocol (`DomainSnapshot`, entity records, BCD scores, 8.8 fixed point) | done |
 | D2 | Read-only mirror (`GameState::from_snapshot`, queries, ground/landing helpers) | done |
 | D3 | Pure rules (`rules.rs`: score arithmetic, drop gates, turret, hit windows) | done |
-| D4 | Fixed-step tick (entity updates and collisions) | in progress: flier slice (`$628A`), bomb motion slice (`$69D6`), para motion slice (`$4ABE`), shrapnel spawn slice (`$510E`), para landing slice (`$4B0D` + landing branch), shell motion slice (`$5EAC`), saboteur walk slice (`$58F8`), shrapnel motion slice (`$52EE`), para-drop gate slice (`$441C` + `$454D`) |
+| D4 | Fixed-step tick (entity updates and collisions) | in progress: flier slice (`$628A`), bomb motion slice (`$69D6`), para motion slice (`$4ABE`), shrapnel spawn slice (`$510E`), para landing slice (`$4B0D` + landing branch), shell motion slice (`$5EAC`), saboteur walk slice (`$58F8`), shrapnel motion slice (`$52EE`), para-drop gate slice (`$441C` + `$454D`), bomb-drop gate slice (`$6928`) |
 | D5 | Front-end ports (native/WASM rendering) | planned |
 
 `sabotage-semantic` remains the behavioural oracle. `SemanticMachine::domain_snapshot()`
@@ -116,14 +116,31 @@ leftward spans subtract — covers it; a passing slot runs the allocation tail:
 `rng_lo += $57` plus the live scan carry, the XOR against the `$42ED`
 threshold, the free-slot scan, the ground + census cap of 4, and the new para
 hangs ten pixels under its flier. The `$42EF` field renames to `wave_counter`
-(an early-slice naming fix). The tick refactors to the machine's order —
+(an early-slice naming fix). The bomb-drop gate slice (`$6928`) joins the
+same gate frame behind the paratrooper half — the machine's `$414B`/`$414E`
+JSR pair: the guard needs bomber mode (`$42DA`) live, the delay counter
+(`$42D9`) cleared and the main loop's bomb-drop counter (`$42DB`, reloaded
+with `(difficulty + 1) * 4`) nonzero; the slot scan probes the bomb records
+slot 1 first; each live flier projects a drop point — a leftward flier in
+columns `$1C..=$1F` drops at column − 1, a rightward flier in `4..=7` at
+column + 3 — and the point is written into the bomb's `x_hi` before the lane
+check runs, so a rejected candidate leaves the stale byte behind. The lane
+check fires only for a top-row flier (`old_y = FLIER_ROWS[0]`): other fliers
+on that row are skipped and their `old_status` is never consulted, so a
+retired flier's stale mirror still blocks a lane whose window
+`[point − 5, point + 8)` covers its old column. The first flier that passes
+commits the bomb — status ← x_velocity, x_lo ← old_x_pixel, y ← old_y +
+`$0B`, velocity_index ← 0 — decrements `$42DB` and returns, so one gate
+frame drops at most one bomb. The tick refactors to the machine's order —
 `check_sabotage`, `update_paras`, `update_shells`, `update_bombs`, the drop
-gate (`$42D6` DEC, reload `$15` at zero), `update_fliers`, `update_shrapnel` —
+gate (`$42D6` DEC, reload `$15` at zero, `update_para_drop` then
+`update_bomb_drop`), `update_fliers`, `update_shrapnel` —
 so the gate sees this frame's released landing slots and the flier positions
 the `do_updates` block has not moved yet. Rendering side
 effects stay out of the domain contract, and
 `sabotage-semantic/src/domain_flier_tests.rs` /
-`domain_bomb_tests.rs` / `domain_para_tests.rs` /
+`domain_bomb_tests.rs` / `domain_bomb_drop_tests.rs` /
+`domain_para_tests.rs` /
 `domain_para_drop_tests.rs` / `domain_para_landing_tests.rs` /
 `domain_shell_tests.rs` /
 `domain_shrapnel_tests.rs` / `domain_shrapnel_update_tests.rs` /

@@ -1207,6 +1207,105 @@ fn drop_para(
     para.y = flier_old_y.wrapping_add(0x0A);
 }
 
+/// `$6928`: the bomb half of the `$42D6` drop-event gate — seed one bomb
+/// record from a flier that crosses its drop lane, if a free record exists.
+///
+/// The routine runs in four phases:
+///
+/// 1. **Guard** (`$6928`): bomber mode (`$42DA`) must be live, the start
+///    delay (`$42D9`) must be cleared and the main loop's bomb-drop counter
+///    (`$42DB`, reloaded with `(difficulty + 1) * 4`) must be nonzero. The
+///    gate only consumes the counter; the reload belongs to the main loop.
+/// 2. **Slot scan** (`$6938`): the two bomb records are probed slot 1 first
+///    (`status | old_status`), then slot 0; a full table ends the gate.
+/// 3. **Flier scan** (`$6949`): each live flier (old_status ≠ 0) projects a
+///    drop point — a leftward flier (x_velocity bit 7) must sit in columns
+///    `$1C..=$1F` and drops at column - 1, a rightward flier must sit in
+///    columns `4..=7` and drops at column + 3 (the `ADC #$03` enters with
+///    the `CMP #$08` carry, which is clear for every column in range). Any
+///    other column rejects the flier and the scan moves on.
+/// 4. **Drop window** (`$696F`): the point is written into the bomb's `x_hi`
+///    *before* the lane check runs, so a rejected candidate leaves the
+///    stale byte behind. The check itself only fires for a flier on the top
+///    row (`old_y = flier_rows[0]`): other fliers on that same row are
+///    skipped (`BEQ`), and any remaining flier whose old column falls in
+///    `[point - 5, point + 8)` blocks the lane — its own `old_status` is
+///    never consulted, so a retired flier's stale mirror still blocks. A
+///    blocked (or rejected) candidate advances to the next flier; the first
+///    flier that passes commits the bomb — status ← x_velocity, x_lo ←
+///    old_x_pixel, y ← old_y + `$0B`, velocity_index ← 0 — decrements
+///    `$42DB` and returns, so one gate frame drops at most one bomb.
+pub fn update_bomb_drop(
+    fliers: &[Flier; FLIER_SLOTS],
+    bomber_mode: u8,
+    delay_counter: u8,
+    bombs: &mut [Bomb; BOMB_SLOTS],
+    bomb_drop_counter: &mut u8,
+) {
+    if bomber_mode == 0 || delay_counter != 0 || *bomb_drop_counter == 0 {
+        return;
+    }
+
+    // `$6938`: probe slot 1 first, then slot 0; a full table ends the gate.
+    let Some((slot, _)) = bombs
+        .iter()
+        .enumerate()
+        .rev()
+        .find(|(_, bomb)| bomb.status | bomb.old_status == 0)
+    else {
+        return;
+    };
+
+    for (index, flier) in fliers.iter().enumerate() {
+        if flier.old_status == 0 {
+            continue;
+        }
+        // `$694E`: the drop point — west of a leftward flier, east of a
+        // rightward one; any other column rejects the flier.
+        let point = if flier.x_velocity & 0x80 != 0 {
+            if !(0x1C..0x20).contains(&flier.old_x_column) {
+                continue;
+            }
+            flier.old_x_column.wrapping_sub(1)
+        } else {
+            if !(4..8).contains(&flier.old_x_column) {
+                continue;
+            }
+            flier.old_x_column.wrapping_add(3)
+        };
+
+        // `$696F`: the point lands in the bomb's `x_hi` before the lane
+        // check — a rejected candidate leaves the stale byte behind — and
+        // the window spans `[point - 5, point + 8)`.
+        bombs[slot].x_hi = point;
+        let window_lo = point.wrapping_add(8).wrapping_sub(0x0D);
+        let window_hi = point.wrapping_add(8);
+
+        // `$6986`: the lane check only runs for a top-row flier; other
+        // fliers on that row are skipped, and their `old_status` is never
+        // consulted — a retired flier's stale mirror still blocks.
+        if flier.old_y == FLIER_ROWS[0] {
+            let blocked = fliers.iter().enumerate().any(|(other_index, other)| {
+                other_index != index
+                    && other.old_y != FLIER_ROWS[0]
+                    && (window_lo..window_hi).contains(&other.old_x_column)
+            });
+            if blocked {
+                continue;
+            }
+        }
+
+        // `$69B6`: commit the record and leave — at most one bomb per gate.
+        let bomb = &mut bombs[slot];
+        bomb.status = flier.x_velocity;
+        bomb.x_lo = flier.old_x_pixel;
+        bomb.y = flier.old_y.wrapping_add(0x0B);
+        bomb.velocity_index = 0;
+        *bomb_drop_counter = bomb_drop_counter.wrapping_sub(1);
+        return;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2734,5 +2833,473 @@ mod para_drop_tests {
                 para_drop_threshold: 0xff,
             },
         );
+    }
+}
+
+#[cfg(test)]
+mod bomb_drop_tests {
+    use super::*;
+
+    /// Runs `update_bomb_drop` once over fresh state and returns the diffed
+    /// board (bombs, counter).
+    fn run_bomb_drop(
+        fliers: &[Flier; FLIER_SLOTS],
+        bomber_mode: u8,
+        delay_counter: u8,
+        bomb_drop_counter: u8,
+    ) -> ([Bomb; BOMB_SLOTS], u8) {
+        let mut bombs = [Bomb::default(); BOMB_SLOTS];
+        let mut counter = bomb_drop_counter;
+        update_bomb_drop(fliers, bomber_mode, delay_counter, &mut bombs, &mut counter);
+        (bombs, counter)
+    }
+
+    /// A flier with the five fields the drop scan reads.
+    fn bomb_flier(
+        old_status: u8,
+        old_y: u8,
+        old_x_column: u8,
+        old_x_pixel: u8,
+        x_velocity: u8,
+    ) -> Flier {
+        Flier {
+            old_status,
+            old_y,
+            old_x_column,
+            old_x_pixel,
+            x_velocity,
+            ..Flier::default()
+        }
+    }
+
+    /// A live rightward flier below the top row: column 5, pixel `$20`,
+    /// velocity 3 — drop point 8, window `[3, 16)`, and no lane check below
+    /// the top row.
+    fn lower_right_flier() -> Flier {
+        bomb_flier(2, 0x12, 5, 0x20, 3)
+    }
+
+    #[test]
+    fn a_quiet_bomber_mode_stops_the_gate() {
+        let fliers = [
+            lower_right_flier(),
+            Flier::default(),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let (bombs, counter) = run_bomb_drop(&fliers, 0, 0, 4);
+        assert_eq!(bombs, [Bomb::default(); BOMB_SLOTS]);
+        assert_eq!(counter, 4);
+    }
+
+    #[test]
+    fn a_pending_delay_stops_the_gate() {
+        let fliers = [
+            lower_right_flier(),
+            Flier::default(),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let (bombs, counter) = run_bomb_drop(&fliers, 1, 1, 4);
+        assert_eq!(bombs, [Bomb::default(); BOMB_SLOTS]);
+        assert_eq!(counter, 4);
+    }
+
+    #[test]
+    fn a_zero_drop_counter_stops_the_gate() {
+        let fliers = [
+            lower_right_flier(),
+            Flier::default(),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let (bombs, counter) = run_bomb_drop(&fliers, 1, 0, 0);
+        assert_eq!(bombs, [Bomb::default(); BOMB_SLOTS]);
+        assert_eq!(counter, 0);
+    }
+
+    #[test]
+    fn two_occupied_bomb_records_stop_the_scan() {
+        let fliers = [
+            lower_right_flier(),
+            Flier::default(),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let mut bombs = [Bomb::default(); BOMB_SLOTS];
+        bombs[0].status = 1;
+        bombs[1].old_status = 2;
+        let mut counter = 4;
+        update_bomb_drop(&fliers, 1, 0, &mut bombs, &mut counter);
+        assert_eq!(
+            bombs,
+            [
+                Bomb {
+                    status: 1,
+                    ..Bomb::default()
+                },
+                Bomb {
+                    old_status: 2,
+                    ..Bomb::default()
+                },
+            ]
+        );
+        assert_eq!(counter, 4);
+    }
+
+    #[test]
+    fn the_first_free_record_is_slot_one() {
+        let fliers = [
+            lower_right_flier(),
+            Flier::default(),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let (bombs, counter) = run_bomb_drop(&fliers, 1, 0, 4);
+        // Both records are free: the scan takes slot 1 and leaves slot 0.
+        assert_ne!(bombs[1], Bomb::default());
+        assert_eq!(bombs[0], Bomb::default());
+        assert_eq!(counter, 3);
+    }
+
+    #[test]
+    fn the_slot_zero_fallback_takes_the_last_record() {
+        let fliers = [
+            lower_right_flier(),
+            Flier::default(),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let mut bombs = [Bomb::default(); BOMB_SLOTS];
+        bombs[1].status = 1;
+        let mut counter = 4;
+        update_bomb_drop(&fliers, 1, 0, &mut bombs, &mut counter);
+        assert_eq!(
+            bombs[0],
+            Bomb {
+                status: 3,
+                x_lo: 0x20,
+                x_hi: 8,
+                y: 0x1D,
+                velocity_index: 0,
+                ..Bomb::default()
+            }
+        );
+        assert_eq!(
+            bombs[1],
+            Bomb {
+                status: 1,
+                ..Bomb::default()
+            }
+        );
+        assert_eq!(counter, 3);
+    }
+
+    #[test]
+    fn a_rightward_flier_drops_a_bomb() {
+        let fliers = [
+            lower_right_flier(),
+            Flier::default(),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let (bombs, counter) = run_bomb_drop(&fliers, 1, 0, 4);
+        assert_eq!(
+            bombs[1],
+            Bomb {
+                status: 3,
+                x_lo: 0x20,
+                x_hi: 8,
+                y: 0x1D,
+                velocity_index: 0,
+                ..Bomb::default()
+            }
+        );
+        assert_eq!(bombs[0], Bomb::default());
+        assert_eq!(counter, 3);
+    }
+
+    #[test]
+    fn a_leftward_flier_drops_one_column_west() {
+        let fliers = [
+            bomb_flier(8, 0x12, 0x1D, 0x20, 0x83),
+            Flier::default(),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let (bombs, counter) = run_bomb_drop(&fliers, 1, 0, 4);
+        assert_eq!(
+            bombs[1],
+            Bomb {
+                status: 0x83,
+                x_lo: 0x20,
+                x_hi: 0x1C,
+                y: 0x1D,
+                velocity_index: 0,
+                ..Bomb::default()
+            }
+        );
+        assert_eq!(counter, 3);
+    }
+
+    #[test]
+    fn the_right_window_rejects_columns_outside_four_to_seven() {
+        for column in [3, 8] {
+            let fliers = [
+                bomb_flier(2, 0x12, column, 0x20, 3),
+                Flier::default(),
+                Flier::default(),
+                Flier::default(),
+            ];
+            let (bombs, counter) = run_bomb_drop(&fliers, 1, 0, 4);
+            assert_eq!(bombs, [Bomb::default(); BOMB_SLOTS], "column {column}");
+            assert_eq!(counter, 4, "column {column}");
+        }
+    }
+
+    #[test]
+    fn the_left_window_rejects_columns_outside_one_c_to_one_f() {
+        for column in [0x1B, 0x20] {
+            let fliers = [
+                bomb_flier(8, 0x12, column, 0x20, 0x83),
+                Flier::default(),
+                Flier::default(),
+                Flier::default(),
+            ];
+            let (bombs, counter) = run_bomb_drop(&fliers, 1, 0, 4);
+            assert_eq!(bombs, [Bomb::default(); BOMB_SLOTS], "column {column:#04X}");
+            assert_eq!(counter, 4, "column {column:#04X}");
+        }
+    }
+
+    #[test]
+    fn a_dead_flier_is_not_a_candidate() {
+        let fliers = [
+            bomb_flier(0, 0x12, 5, 0x20, 3),
+            Flier::default(),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let (bombs, counter) = run_bomb_drop(&fliers, 1, 0, 4);
+        assert_eq!(bombs, [Bomb::default(); BOMB_SLOTS]);
+        assert_eq!(counter, 4);
+    }
+
+    #[test]
+    fn a_top_row_candidate_checks_the_other_fliers() {
+        let fliers = [
+            bomb_flier(2, 0x04, 4, 0, 3),
+            bomb_flier(2, 0x12, 10, 0, 0),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let (bombs, counter) = run_bomb_drop(&fliers, 1, 0, 4);
+        // The lower flier's column 10 sits inside the `[2, 15)` window and
+        // blocks the drop — but the point pre-write already landed, so the
+        // stale byte stays in the bomb record.
+        assert_eq!(
+            bombs,
+            [
+                Bomb::default(),
+                Bomb {
+                    x_hi: 7,
+                    ..Bomb::default()
+                },
+            ]
+        );
+        assert_eq!(counter, 4);
+    }
+
+    #[test]
+    fn a_top_row_neighbour_never_blocks_the_lane() {
+        let fliers = [
+            bomb_flier(2, 0x04, 4, 0, 3),
+            bomb_flier(2, 0x04, 10, 0, 0),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let (bombs, counter) = run_bomb_drop(&fliers, 1, 0, 4);
+        // The second flier shares the top row: the machine's `BEQ` skips
+        // it, so even though its column sits inside the `[2, 15)` window it
+        // never blocks.
+        assert_eq!(
+            bombs[1],
+            Bomb {
+                status: 3,
+                x_hi: 7,
+                y: 0x0F,
+                velocity_index: 0,
+                ..Bomb::default()
+            }
+        );
+        assert_eq!(counter, 3);
+    }
+
+    #[test]
+    fn a_lower_row_candidate_drops_without_the_lane_check() {
+        let fliers = [
+            bomb_flier(2, 0x12, 5, 0x20, 3),
+            bomb_flier(2, 0x12, 10, 0, 0),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let (bombs, counter) = run_bomb_drop(&fliers, 1, 0, 4);
+        // Neither flier is on the top row, so the window `[3, 16)` is never
+        // consulted and slot 0 drops straight through.
+        assert_eq!(bombs[1].status, 3);
+        assert_eq!(bombs[1].x_hi, 8);
+        assert_eq!(counter, 3);
+    }
+
+    #[test]
+    fn the_window_is_half_open_at_both_ends() {
+        for (other_x, drops) in [(1, true), (2, false), (14, false), (15, true)] {
+            let fliers = [
+                bomb_flier(2, 0x04, 4, 0, 3),
+                bomb_flier(2, 0x12, other_x, 0, 0),
+                Flier::default(),
+                Flier::default(),
+            ];
+            let (bombs, counter) = run_bomb_drop(&fliers, 1, 0, 4);
+            if drops {
+                assert_eq!(bombs[1].status, 3, "other column {other_x}");
+                assert_eq!(counter, 3, "other column {other_x}");
+            } else {
+                assert_eq!(
+                    bombs,
+                    [
+                        Bomb::default(),
+                        Bomb {
+                            x_hi: 7,
+                            ..Bomb::default()
+                        },
+                    ],
+                    "other column {other_x}"
+                );
+                assert_eq!(counter, 4, "other column {other_x}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_first_qualifying_flier_wins() {
+        let fliers = [
+            bomb_flier(2, 0x12, 5, 0x20, 3),
+            bomb_flier(2, 0x12, 6, 0, 4),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let (bombs, counter) = run_bomb_drop(&fliers, 1, 0, 4);
+        // Slot 0 commits first and the routine returns: the bomb carries
+        // slot 0's velocity, not slot 1's.
+        assert_eq!(bombs[1].status, 3);
+        assert_eq!(counter, 3);
+    }
+
+    #[test]
+    fn a_collision_hands_the_lane_to_the_next_flier() {
+        let fliers = [
+            bomb_flier(2, 0x04, 4, 0, 3),
+            bomb_flier(2, 0x12, 7, 0, 4),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let (bombs, counter) = run_bomb_drop(&fliers, 1, 0, 4);
+        // Slot 0 (top row, point 7) is blocked by slot 1's column; slot 1
+        // sits below the top row, skips the lane check and commits with
+        // point 10.
+        assert_eq!(
+            bombs[1],
+            Bomb {
+                status: 4,
+                x_hi: 10,
+                y: 0x1D,
+                velocity_index: 0,
+                ..Bomb::default()
+            }
+        );
+        assert_eq!(counter, 3);
+    }
+
+    #[test]
+    fn a_rejected_candidate_leaves_its_point_behind() {
+        let fliers = [
+            bomb_flier(2, 0x04, 4, 0, 3),
+            bomb_flier(2, 0x04, 5, 0, 3),
+            bomb_flier(2, 0x12, 10, 0, 0),
+            Flier::default(),
+        ];
+        let (bombs, counter) = run_bomb_drop(&fliers, 1, 0, 4);
+        // The lower flier's column 10 blocks both top-row windows (`[2,
+        // 15)` and `[3, 16)`), and its own column (10) sits outside the
+        // right window, so nothing drops — but the last pre-write (point 8)
+        // stays behind.
+        assert_eq!(
+            bombs,
+            [
+                Bomb::default(),
+                Bomb {
+                    x_hi: 8,
+                    ..Bomb::default()
+                },
+            ]
+        );
+        assert_eq!(counter, 4);
+    }
+
+    #[test]
+    fn a_retired_fliers_stale_mirror_still_blocks() {
+        let fliers = [
+            bomb_flier(2, 0x04, 4, 0, 3),
+            bomb_flier(0, 0x12, 10, 0, 0),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let (bombs, counter) = run_bomb_drop(&fliers, 1, 0, 4);
+        // The lane check never consults `old_status`: slot 1 is retired,
+        // but its stale mirror still sits inside the `[2, 15)` window.
+        assert_eq!(
+            bombs,
+            [
+                Bomb::default(),
+                Bomb {
+                    x_hi: 7,
+                    ..Bomb::default()
+                },
+            ]
+        );
+        assert_eq!(counter, 4);
+    }
+
+    #[test]
+    fn a_leftward_top_row_flier_checks_the_upper_window() {
+        for (other_x, drops) in [(30, false), (36, true)] {
+            let fliers = [
+                bomb_flier(8, 0x04, 0x1D, 0, 0x83),
+                bomb_flier(2, 0x12, other_x, 0, 0),
+                Flier::default(),
+                Flier::default(),
+            ];
+            let (bombs, counter) = run_bomb_drop(&fliers, 1, 0, 4);
+            // Point 28: window `[23, 36)`.
+            if drops {
+                assert_eq!(bombs[1].status, 0x83, "other column {other_x}");
+                assert_eq!(bombs[1].x_hi, 0x1C, "other column {other_x}");
+                assert_eq!(counter, 3, "other column {other_x}");
+            } else {
+                assert_eq!(
+                    bombs,
+                    [
+                        Bomb::default(),
+                        Bomb {
+                            x_hi: 0x1C,
+                            ..Bomb::default()
+                        },
+                    ],
+                    "other column {other_x}"
+                );
+                assert_eq!(counter, 4, "other column {other_x}");
+            }
+        }
     }
 }

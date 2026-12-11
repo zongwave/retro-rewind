@@ -23,11 +23,13 @@
 //!   `$15`, [`update_para_drop`](crate::updates::update_para_drop)) joined
 //!   the tick in the machine's `$412F`-group position, between the bombs and
 //!   `do_updates`.
+//! - `$6928` bomb-drop gate: the bomb half of the same `$42D6` frame event
+//!   ([`update_bomb_drop`](crate::updates::update_bomb_drop)), right behind
+//!   the paratrooper half in the machine's `$414B`/`$414E` JSR pair.
 //!
 //! Not yet migrated (each will land as its own diffed slice): the `$69D6`
-//! detonation tail, the `$6928`/`$619A` bomb-drop and flier-create gates as
-//! frame events, turret rotation with its input port, and the score/wave
-//! counters.
+//! detonation tail, the `$619A` flier-create gate as a frame event, turret
+//! rotation with its input port, and the score/wave counters.
 //!
 //! `$5EAC` shell update joined the tick as a motion-only slice: the screen
 //! probe that retires shells on para/bomb/flier hits reads HIRES and stays
@@ -35,8 +37,8 @@
 
 use crate::state::DomainSnapshot;
 use crate::updates::{
-    check_sabotage, update_bombs, update_fliers, update_para_drop, update_paras, update_shells,
-    update_shrapnel, ParaDropWorld, ParaWorld,
+    check_sabotage, update_bomb_drop, update_bombs, update_fliers, update_para_drop, update_paras,
+    update_shells, update_shrapnel, ParaDropWorld, ParaWorld,
 };
 
 /// Advance the domain model by one fixed-step frame.
@@ -71,6 +73,11 @@ use crate::updates::{
 /// also precedes `do_updates`), and the para records after `update_paras`
 /// released this frame's landing slots. The counter wraps `$00` → `$FF`
 /// without firing, so an idle frame never drops.
+///
+/// The bomb half (`$6928`) follows the paratrooper half inside the same
+/// zero branch — the machine's `$414B`/`$414E` JSR pair — and consumes
+/// `$42DA`/`$42D9`/`$42DB`: at most one bomb per fired gate, seeded from
+/// the first flier that crosses its drop lane.
 ///
 /// `$52EE` closes the frame: the fragments `update_paras` spawned this frame
 /// (via `explode_para` → `add_shrapnel`) get their first motion step here,
@@ -112,10 +119,11 @@ pub fn tick(snapshot: &mut DomainSnapshot) {
     update_bombs(&mut snapshot.bombs);
     // `$4141`: the drop-event gate. DEC `$42D6`; at zero the machine reloads
     // `$15` and calls the drop routines — the paratrooper half (`$441C`)
-    // lands here, the bomb half (`$6928`) joins in P27. The gate reads the
-    // flier records before `update_fliers` moves them and the para records
-    // after `update_paras` released this frame's landing slots, mirroring
-    // the machine's `$412F`-group ordering.
+    // first, then the bomb half (`$6928`), exactly like the `$414B`/`$414E`
+    // JSR pair. The gate reads the flier records before `update_fliers`
+    // moves them and the para records after `update_paras` released this
+    // frame's landing slots, mirroring the machine's `$412F`-group
+    // ordering.
     snapshot.drop_event_counter = snapshot.drop_event_counter.wrapping_sub(1);
     if snapshot.drop_event_counter == 0 {
         snapshot.drop_event_counter = 0x15;
@@ -131,6 +139,13 @@ pub fn tick(snapshot: &mut DomainSnapshot) {
                 wave_counter: snapshot.wave_counter,
                 para_drop_threshold: snapshot.para_drop_threshold,
             },
+        );
+        update_bomb_drop(
+            &snapshot.fliers,
+            snapshot.bomber_mode,
+            snapshot.delay_counter,
+            &mut snapshot.bombs,
+            &mut snapshot.bomb_drop_counter,
         );
     }
     let frame = update_fliers(&mut snapshot.fliers);
@@ -200,6 +215,44 @@ mod tests {
         assert_eq!(snapshot.paras[0].y, 0x0e);
         assert_eq!(snapshot.paras[0].old_status, 0);
         assert_eq!(snapshot.paras[1], Para::default());
+    }
+
+    #[test]
+    fn tick_drops_a_bomb_when_the_drop_counter_hits_zero() {
+        let mut snapshot = DomainSnapshot::default();
+        // One rightward bomber below the top row, column 5: the gate's drop
+        // point is column 8, and a lower-row candidate skips the lane check
+        // entirely. Bomber mode is live, the delay cleared and `$42DB` at 4.
+        snapshot.fliers[0] = Flier {
+            old_status: 6,
+            old_y: 0x12,
+            old_x_column: 5,
+            old_x_pixel: 0x20,
+            status: 6,
+            x_velocity: 3,
+            ..Flier::default()
+        };
+        snapshot.bomber_mode = 1;
+        snapshot.bomb_drop_counter = 4;
+        snapshot.drop_event_counter = 1;
+        tick(&mut snapshot);
+        // The gate fired: `$42D6` reloaded to `$15`, the bomb seeded from
+        // the flier into the first free record (slot 1) and `$42DB` stepped
+        // down to 3.
+        assert_eq!(snapshot.drop_event_counter, 0x15);
+        assert_eq!(snapshot.bomb_drop_counter, 3);
+        assert_eq!(
+            snapshot.bombs[1],
+            Bomb {
+                status: 3,
+                x_lo: 0x20,
+                x_hi: 8,
+                y: 0x1D,
+                velocity_index: 0,
+                ..Bomb::default()
+            }
+        );
+        assert_eq!(snapshot.bombs[0], Bomb::default());
     }
 
     #[test]
