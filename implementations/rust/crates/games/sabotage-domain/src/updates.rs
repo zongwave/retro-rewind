@@ -381,10 +381,14 @@ pub struct ParaWorld<'a> {
 /// delta's low byte into the RNG low byte before the decimal add, so the two
 /// interleave with the bursts' RNG chains and the order above is observable.
 ///
-/// The para-para collision rule lives in the erase draw's
-/// `check_fall_hit` probe (same column, `y` window `[y-4, y+9]`, the updating
-/// record excluded, hit marks `$FF` and spawns shrapnel); it is registered
-/// here as pending evidence and kept out of fixtures by distinct columns.
+/// The para-para collision rule lives in the para draw's `check_fall_hit`
+/// probe (`$4CE6`, run from the draw leg with `coll_check_flag == 0` — the
+/// erase leg skips it; same column, `y` window `[y-4, y+9]`, the updating
+/// record excluded, hit marks `$FF` and spawns shrapnel). The screen-gated
+/// shrapnel-para test (`$5491`) shares the `$FF` chute-loss signature but
+/// stays unwired as well — the domain has no screen and no bitmaps. Both
+/// are registered as pending evidence and kept out of fixtures by distinct
+/// columns.
 ///
 /// Note: the JS idiom comment "five para records" is stale — the loop bound
 /// `$28` with stride 5 walks eight records, matching `PARA_SLOTS`.

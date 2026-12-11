@@ -1,5 +1,17 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P48 sabotage-domain D4 第三十一片：分歧框架健壮性——八 seed 扫描 29 个非边界分歧帧全登记族闭合 + shrapnel-flier 族登记（`$5552` 屏幕门控未接线）+「+11」BCD 原始字节误读解开（Rust 领域线）
+
+- **动机（计划内）**：P47 候选①——分歧框架健壮性：多 seed 所有分歧可分类断言，挖未登记族。
+- **扫描形态**：开火场景（aim 4×`$C4` 偶帧 0-7、`$DA` 帧 ≥24 每 31 帧）× seed 0-7，RNG poke `$42E4/E5` = seed 派生固定公式（domain_snapshot 之前，双侧读同一 RAM）；每 seed 至多 900 帧，分歧帧 collect_evidence + classify_frame + resync，边界帧（pc≠MAIN）断言唯一分歧 = 域独占 `restart_pending`（P43 族），非边界 seed 断言终态锁步。
+- **结果**：八 seed 29 个非边界分歧帧全登记族闭合（seed 0: 229/539/542 边界 643；seed 1: 74/104/229/383 边界 702；seed 2: 73 边界 577；seed 3: 229/353/374/375/383/445/507/570/724；seed 4: 135/166/445/476/570/576/724；seed 5: 无 边界 514；seed 6: 476 边界 682；seed 7: 229/384/663/755）。计数器：shell 退役 25 / flier 退役 27 / para chute 丢失 1（seed 3 帧 374）/ para body 击 1（帧 375）/ shrapnel-flier 命中 2。
+- **新族 shrapnel-flier**：`$5552` TestShrpHitFlier（屏幕门控、未接线）——flier 退役而无同帧 shell 退役，证人 = 同帧价位 + type2 burst（`shrapnel_flier_witness`：flier_retired ∧ ¬shell_retired ∧ burst ∧ score_up）。健全性 = flier status 写者全表仅四处：`$6254` 生成（域已建模）/`$6336` 运动退役（双侧同构永不分歧）/`$68e6` shell 路（shell 同退 = probe_hit）/`$560f` shrapnel 路（本族）。seed 0 帧 542、seed 4 各一次。帧 542 全签名：f1 {st:0, os:4} 退役（只写 status 保留镜像）+ BCD 5→10 + type2 burst 13 片（cursor 12→11）+ RNG 消耗 + 无 heli 同帧降（滞后）。
+- **「+11」解开**：帧 542 score `lo:5→lo:16` 是 `Bcd16` Debug 原始字节输出——`lo:16` = `$10` = BCD 10，实际增量 +5 = 单次 flier 命中（`$562B` increase_score(5)）。加分表全表无 +11 路（IncreaseScore 调用者仅 +2×4/+5×2；ReduceScore 仅开火 −1 钳 0）。
+- **机制勘察登记**（代码级解码，本片证据沉淀）：① CheckFallHit `$4CE6` 挂 para 绘制腿（`coll_check_flag==0`；`$4B97` 注释与代码矛盾，以代码为准），同列 y 窗 `[row-4, row+9]`、非自身 ∧ status≠`$FF` → `$FF` 标 + type1 burst，可复活已退役记录；② TestShrpHitPara `$5491`：status≠0∧old_status≠0、x 差 {0,1}、y 窗 chute `[0,9]∪[0xFC,0xFF]`/freefall `<10` 有符号、bitmap AND；chute 腿 `$FF`+type1、body 腿 status←0+score2+type0，弹片命中后不退役；③ UpdateShrapnel `$52EE`：14 槽每帧各 RNG+=($CB,$39)，屏幕探测 ∧ status≥3 才门 para 测试，flier 测试其后无条件跑，old_* 碰撞测试后写回；④ AddShrapnel `$510E`：count=[6,3,11,14,14][type]+(rng&3)，槽搜索 prev+1 起 15 步找 status<3，全满大块覆写/小块跳过，`$52E5`=最后使用槽；⑤ IncreaseScore `$5BB8` 副作用 rng_state←diff_low XOR rng_lo（BCD 加前）——每次加分事件更新 RNG（域 increase_para_score 已镜像）；⑥ heli 字 `$6429` 滞后一帧（UpdateFliers 计于 UpdateShrapnel 前，帧 542/543 实证）；⑦ 破坏者基座边缘（x=16/21）→ `$5995` `$FF` 武装，`$42E8` 写者仅 `$41F9`/`$5995`/`$5D51`/`$6A79`，唯一 WarmInit 入口 `$4204`。
+- **文档修正**：`updates.rs` `check_fall_hit`「erase draw」→ 绘制腿（`coll_check_flag==0`），补 TestShrpHitPara 未接线说明（零行为改动）。
+- **门禁（工作区）**：domain lib **243** / semantic --lib **194**（193+1）/ 集成 3（golden/smoke/tape_digest）/ fmt --check / clippy domain 0 警告、semantic 新代码 0 警告（既有 22 条在未触碰文件）/ rustdoc 基线对照零漂移（P47 clone 同口径 21 行 = 20 个体 + 1 summary，本片同数）/ check_generated OK。
+- **P49 候选**：① JS 端声音输出渲染（SPKR 事件计数 → PCM，js 侧 HANDOFF 可选项）；② 多 seed 扫描扩到炸弹场景（P42 式 seed poke → 弹 drop → `$81` 接触），验证炸弹族分类在多 seed 下成立。
+
 ## 2026-12-11 P47 sabotage-domain D4 第三十片：完整轰炸机周期帧级集成场景——停顿尽首投双侧零分歧 + `$81` 接触唯一分歧帧 + 右向窗第二投 + 炮 floor 重武装，死记录漂移 quirk 双侧镜像（Rust 领域线）
 
 - **动机（计划内）**：P46 候选①——填补「停顿尽→炸弹门开→首投」过渡（P42 直接 poke 闸跳过停顿、P45 停在停顿前），完整周期链帧级集成。

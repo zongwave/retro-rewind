@@ -253,7 +253,30 @@ struct ProbeEvidence {
     /// Slots whose para record the machine retired (status to zero) while
     /// the domain record stayed active — the probe-hit target family.
     para_retired: Vec<usize>,
-    /// The same for flier records.
+    /// Slots the machine moved to chute-less free-fall (`$FF`) while the
+    /// domain record kept its chute — the P48 shot-leg family. The two
+    /// machine routes share the signature (status ← `$FF`, the
+    /// `old_status` mirror untouched, a burst spawns): `CheckFallHit`
+    /// (`$4CE6`, the para-para draw-pass probe) and the `TestShrpHitPara`
+    /// (`$5491`) chute leg (the screen-gated shrapnel-para test). Both are
+    /// unwired — the domain has no screen and no bitmaps — and the
+    /// registered witness is the same-frame burst the mark explodes.
+    para_chute_marked: Vec<usize>,
+    /// Slots the machine retired through a shot leg: status cleared but
+    /// the `old_status` mirror kept — the `$551B`/`$609D` body-shot stores
+    /// write status only, unlike the landing's double clear (`$4B16`/
+    /// `$4B19`), which both sides model identically and never diverges.
+    /// The shell variant rides the `$5EAC` probe (the shell retires with
+    /// it); the `$5491` body leg leaves no shell footprint.
+    para_body_shot: Vec<usize>,
+    /// Slots the machine retired while the domain record stayed active.
+    /// The machine's retirement routes: the `$6336` motion retirement
+    /// (column window — modeled on both sides, never diverges), the
+    /// `$688A` shell test (the shell retires with it — the `probe_hit`
+    /// witness), and the `$5552` shrapnel test (screen-gated, unwired —
+    /// the `shrapnel_flier_witness` family: status cleared, the
+    /// `old_status` mirror kept, `increase_score(5)` and the type-2
+    /// burst the same frame).
     flier_retired: Vec<usize>,
     /// The same for bomb records — the `$81` contact family. The `$81`
     /// flag itself is a rendering-owned byte and never enters the snapshot,
@@ -294,8 +317,26 @@ fn collect_evidence(
             prev_shells_active[i] && domain.shells[i].is_active() && !machine.shells[i].is_active()
         })
         .collect();
-    let para_retired = (0..PARA_SLOTS)
+    let para_retired: Vec<usize> = (0..PARA_SLOTS)
         .filter(|&i| domain.paras[i].is_active() && !machine.paras[i].is_active())
+        .collect();
+    // The P48 shot-leg families. The chute loss: the machine moved the
+    // record to `$FF` while the domain kept the chute, and the mark leaves
+    // the `old_status` mirror untouched — so the mirrors agree and the
+    // status is the whole signature. The body-shot retirement: the machine
+    // cleared the status but kept the mirror (the shot-leg stores write
+    // status only — the landing's double clear never diverges).
+    let para_chute_marked = (0..PARA_SLOTS)
+        .filter(|&i| {
+            machine.paras[i].status == 0xff
+                && domain.paras[i].status != 0xff
+                && machine.paras[i].old_status == domain.paras[i].old_status
+        })
+        .collect();
+    let para_body_shot = para_retired
+        .iter()
+        .copied()
+        .filter(|&i| machine.paras[i].old_status != 0)
         .collect();
     let flier_retired = (0..FLIER_SLOTS)
         .filter(|&i| domain.fliers[i].is_active() && !machine.fliers[i].is_active())
@@ -320,6 +361,8 @@ fn collect_evidence(
     ProbeEvidence {
         shell_retired,
         para_retired,
+        para_chute_marked,
+        para_body_shot,
         flier_retired,
         bomb_retired,
         burst_slots,
@@ -332,31 +375,66 @@ fn collect_evidence(
     }
 }
 
+/// The shrapnel-flier family's frame-level witness: a flier retirement
+/// with no shell retirement rides the `$5552` screen-gated test, whose
+/// hit prices the flier (`increase_score(5)`, `$562B`) and explodes it
+/// (the type-2 burst, `$5628` `AddShrapnel`) the same frame. The two
+/// other retirement routes cannot produce this signature: the `$6336`
+/// motion retirement is modeled on both sides and never diverges, and
+/// the `$688A` shell test retires the shell with its target (`probe_hit`).
+/// The hit leaves the `old_status` mirror untouched (`$560F` writes the
+/// status only), so the record keeps its pre-hit mirror until the next
+/// frame's `$62A7` overwrite.
+fn shrapnel_flier_witness(ev: &ProbeEvidence) -> bool {
+    !ev.flier_retired.is_empty()
+        && ev.shell_retired.is_empty()
+        && !ev.burst_slots.is_empty()
+        && ev.score_up
+}
+
 /// The registered-divergence classification: every diverging field must
 /// belong to a registered family whose same-frame causal witness holds.
 /// An unknown field — or a known field whose witness is missing — is red.
 ///
 /// The causal closure: a target retirement hangs off the shell retirement
-/// (the `$5EAC` probe hit is the only divergence route that retires a
-/// para/flier), a burst hangs off a retirement (the explosion spawns it),
-/// the score and the helicopter word hang off the retirement they price,
-/// the RNG/cursor trail hangs off the burst spawn (the draw spends it), and
-/// the gun-side cascade hangs off the contact detonation: the latched angle
-/// hangs off the timer arming, and the arming hangs off the bomb retirement
-/// (the positional leg and the saboteur's breach arm both sides).
+/// or the para shot leg — the `$5EAC` probe retires the shell and its
+/// target together, while the `$551B`/`$609D` body-shot stores retire the
+/// para alone and keep the `old_status` mirror (the landing's double clear
+/// is modeled on both sides and never diverges); a flier retirement with
+/// no shell retirement hangs off the shrapnel test (`$5552`, screen-gated
+/// and unwired) — witnessed by the same-frame price and burst; a chute
+/// loss (`$FF`, the mirror untouched) hangs off the burst it explodes
+/// (`$4CE6` para-para or `$5491` shrapnel-para — both unwired,
+/// screen/geometry-gated); a burst
+/// hangs off a retirement, a bomb retirement, or a chute loss (the
+/// explosion spawns it), the score and the helicopter word hang off the
+/// retirement they price, the RNG/cursor trail hangs off the burst spawn
+/// (the draw spends it), and the gun-side cascade hangs off the contact
+/// detonation: the latched angle hangs off the timer arming, and the arming
+/// hangs off the bomb retirement (the positional leg and the saboteur's
+/// breach arm both sides).
 fn classify_frame(frame: u32, diffs: &[String], ev: &ProbeEvidence) {
     let probe_hit = !ev.shell_retired.is_empty();
     let target_retired = !ev.para_retired.is_empty() || !ev.flier_retired.is_empty();
     let bomb_retired = !ev.bomb_retired.is_empty();
     let burst = !ev.burst_slots.is_empty();
+    let para_marked = !ev.para_chute_marked.is_empty();
+    let body_shot = !ev.para_body_shot.is_empty();
+    let shrapnel_flier = shrapnel_flier_witness(ev);
 
     assert!(
-        !target_retired || probe_hit,
-        "frame {frame}: a target retired with no shell retirement — unknown cause"
+        ev.flier_retired.is_empty() || probe_hit || shrapnel_flier,
+        "frame {frame}: flier slots {:?} retired with no shell retirement \
+         and no shrapnel-hit witness — unknown cause",
+        ev.flier_retired
     );
     assert!(
-        !burst || target_retired || bomb_retired,
-        "frame {frame}: a shrapnel burst with no retirement — unknown cause"
+        ev.para_retired.is_empty() || probe_hit || body_shot,
+        "frame {frame}: a para retired with no shell retirement and no shot-leg mirror — unknown cause"
+    );
+    assert!(
+        !burst || target_retired || bomb_retired || para_marked,
+        "frame {frame}: a shrapnel burst with no retirement, bomb, or chute loss — unknown cause"
     );
     assert!(
         !ev.score_up || target_retired || bomb_retired,
@@ -389,7 +467,7 @@ fn classify_frame(frame: u32, diffs: &[String], ev: &ProbeEvidence) {
         };
         let registered = match (field, slot) {
             ("shells", Some(i)) => ev.shell_retired.contains(&i),
-            ("paras", Some(i)) => ev.para_retired.contains(&i),
+            ("paras", Some(i)) => ev.para_retired.contains(&i) || ev.para_chute_marked.contains(&i),
             ("fliers", Some(i)) => ev.flier_retired.contains(&i),
             ("bombs", Some(i)) => ev.bomb_retired.contains(&i),
             ("shrapnel", Some(i)) => ev.burst_slots.contains(&i),
@@ -1232,4 +1310,285 @@ fn the_frame_diff_rides_the_full_bomber_cycle_through_contact_and_rearm() {
     assert_eq!(final_machine.exploding_gun_counter, 10);
     assert_eq!(final_machine.wave_counter, 1);
     assert_eq!(final_machine.bomber_mode, 0x64);
+}
+
+/// P48: the registered-divergence framework under an eight-seed sweep —
+/// the robustness pass over the framework the single-seed scenarios built.
+///
+/// The framework had only ever been ridden on hand-picked seeds (P41's
+/// seed 2, the P42/P43 bomb scenario, P45's flip seed, P47's mid-flight
+/// seed). This throws the fire scenario at seeds 0 through 7 — the RNG
+/// word poked into `$42E4/E5` after boot (the boot seed is the high-score
+/// restore, not the RNG; the formula below is arbitrary but deterministic) — and
+/// demands every diverging frame carry a registered family and its
+/// same-frame witness, exactly as the single-seed scenarios do.
+///
+/// The sweep lit the P48 family: seed 3's frames 374/375 are the
+/// screen-gated shrapnel-para test `TestShrpHitPara` (`$5491`, called from
+/// `UpdateShrapnel`'s `$5358` when a status ≥ 3 fragment's bitmap overlaps
+/// the screen). Frame 374 — the chute leg: a fragment overlapping para[0]'s
+/// chute rows strips it to `$FF` (the `old_status` mirror untouched) and
+/// spawns a type-1 burst (five fragments into slots 5,7,8,9,11 — the slot
+/// walk skips big fragments; the cursor tracks the last slot used, 4→11).
+/// Frame 375 — the body leg: a second fragment retires the free-falling
+/// record (status only, the mirror kept at `$FF` — the signature that
+/// separates a shot from the landing's double clear), prices it at +2 and
+/// spawns a type-0 burst. The sibling `CheckFallHit` (`$4CE6`, the
+/// para-para draw-pass probe sharing the chute-loss signature) is
+/// geometrically excluded here: the only other active para sits in column
+/// 13, and the mark demands the mark column match.
+///
+/// The sweep also lit the shrapnel-flier family: seed 0's frame 542 (and
+/// one hit in seed 4) retires a flier with no shell retirement in the same
+/// frame — the `$5552` `TestShrpHitFlier` route, whose hit prices the
+/// flier at +5 (`$562B`) and spawns the type-2 burst the witness demands.
+/// The frame's score read `lo: 5 → lo: 16`, which cost a detour: `Bcd16`'s
+/// Debug prints the raw bytes, and `lo: 16` is `$10` — BCD ten. The delta
+/// was +5, a single hit; there is no +11 path in the score table (every
+/// `IncreaseScore` caller adds 2 or 5, and the routine XORs the delta's
+/// low byte into the RNG as a side effect, `$5BBE`).
+///
+/// The boundary seeds (0/1/2/5/6) run into the game over — the gun timer
+/// arms on the saboteur's foundation breach (`$5995`) or a bomb
+/// detonation (`$6A79`), both modeled on both sides — and the boundary
+/// frame itself is the P43 family: the machine parks in the key loop at
+/// pc=`$4044` and the single divergence is the domain-only
+/// `restart_pending`. The span runs 900 frames; the non-boundary seeds
+/// (3/4/7) must end in exact lockstep.
+#[test]
+fn the_registered_divergence_framework_holds_across_the_eight_seed_sweep() {
+    const RNG_LO: u16 = 0x42e4;
+    const RNG_HI: u16 = 0x42e5;
+
+    struct Case {
+        seed: u32,
+        /// The diverging frames before the boundary, resync-per-frame order.
+        diverged: Vec<u32>,
+        /// The frame the machine left the loop at, if the span reached it.
+        boundary: Option<u32>,
+        shell_retirements: u32,
+        flier_retirements: u32,
+        para_chute_marks: u32,
+        para_body_shots: u32,
+        /// Frames where the shrapnel-flier family's witness held (a
+        /// flier retirement with no shell retirement, priced and
+        /// exploded the same frame).
+        flier_shrapnel_hits: u32,
+    }
+
+    let cases = [
+        Case {
+            seed: 0,
+            diverged: vec![229, 539, 542],
+            boundary: Some(643),
+            shell_retirements: 2,
+            flier_retirements: 3,
+            para_chute_marks: 0,
+            para_body_shots: 0,
+            flier_shrapnel_hits: 1,
+        },
+        Case {
+            seed: 1,
+            diverged: vec![74, 104, 229, 383],
+            boundary: Some(702),
+            shell_retirements: 4,
+            flier_retirements: 4,
+            para_chute_marks: 0,
+            para_body_shots: 0,
+            flier_shrapnel_hits: 0,
+        },
+        Case {
+            seed: 2,
+            diverged: vec![73],
+            boundary: Some(577),
+            shell_retirements: 1,
+            flier_retirements: 1,
+            para_chute_marks: 0,
+            para_body_shots: 0,
+            flier_shrapnel_hits: 0,
+        },
+        Case {
+            seed: 3,
+            diverged: vec![229, 353, 374, 375, 383, 445, 507, 570, 724],
+            boundary: None,
+            shell_retirements: 7,
+            flier_retirements: 7,
+            para_chute_marks: 1,
+            para_body_shots: 1,
+            flier_shrapnel_hits: 0,
+        },
+        Case {
+            seed: 4,
+            diverged: vec![135, 166, 445, 476, 570, 576, 724],
+            boundary: None,
+            shell_retirements: 6,
+            flier_retirements: 7,
+            para_chute_marks: 0,
+            para_body_shots: 0,
+            flier_shrapnel_hits: 1,
+        },
+        Case {
+            seed: 5,
+            diverged: vec![],
+            boundary: Some(514),
+            shell_retirements: 0,
+            flier_retirements: 0,
+            para_chute_marks: 0,
+            para_body_shots: 0,
+            flier_shrapnel_hits: 0,
+        },
+        Case {
+            seed: 6,
+            diverged: vec![476],
+            boundary: Some(682),
+            shell_retirements: 1,
+            flier_retirements: 1,
+            para_chute_marks: 0,
+            para_body_shots: 0,
+            flier_shrapnel_hits: 0,
+        },
+        Case {
+            seed: 7,
+            diverged: vec![229, 384, 663, 755],
+            boundary: None,
+            shell_retirements: 4,
+            flier_retirements: 4,
+            para_chute_marks: 0,
+            para_body_shots: 0,
+            flier_shrapnel_hits: 0,
+        },
+    ];
+
+    for case in &cases {
+        let mut m = boot_quiet_game(case.seed);
+        // The RNG seed lives in `$42E4/E5` — the boot seed is the
+        // high-score restore. Both sides read the same RAM, so the poke
+        // keeps the oracle valid; the formula is arbitrary but fixed.
+        m.poke(
+            RNG_LO,
+            case.seed.wrapping_mul(0x21).wrapping_add(0x13) as u8,
+        );
+        m.poke(
+            RNG_HI,
+            case.seed.wrapping_mul(0x5f).wrapping_add(0x7b) as u8,
+        );
+        let mut snap = m.domain_snapshot();
+        let presses = 4u32;
+        let mut diverged: Vec<u32> = Vec::new();
+        let mut boundary = None;
+        let mut shell_retirements = 0u32;
+        let mut flier_retirements = 0u32;
+        let mut para_chute_marks = 0u32;
+        let mut para_body_shots = 0u32;
+        let mut flier_shrapnel_hits = 0u32;
+        for frame in 0..900u32 {
+            let aim_frame = frame < presses * 2 && frame % 2 == 0;
+            let fire_frame = frame >= 24 && (frame - 24) % 31 == 0;
+            let keyboard = if aim_frame {
+                0xC4
+            } else if fire_frame {
+                0xDA
+            } else {
+                0
+            };
+            if keyboard != 0 {
+                m.key_down(keyboard);
+            }
+            let prev_shells_active: Vec<bool> = snap.shells.iter().map(|s| s.is_active()).collect();
+            let prev_bombs_active: Vec<bool> = snap.bombs.iter().map(|b| b.is_active()).collect();
+            tick(
+                &mut snap,
+                GunInput {
+                    keyboard,
+                    paddle_count: 0,
+                    paddle_buttons: [false, false],
+                },
+            );
+            let pc = m.run_frame(400_000);
+            let machine = m.domain_snapshot();
+            if pc != MAIN {
+                // The P43 boundary family: the gun timer's DEC hit zero,
+                // the machine left the frame for warm init and parks in
+                // the key loop; the single divergence is the domain-only
+                // sticky flag. The arm route (saboteur breach or bomb
+                // detonation) is modeled on both sides — the boundary is
+                // the shared WarmInit entry, not a divergence family.
+                assert_eq!(
+                    pc, KEYLOOP,
+                    "seed {}: unexpected exit pc=${pc:04X}",
+                    case.seed
+                );
+                assert_eq!(
+                    diff_fields(&snap, &machine),
+                    vec!["restart_pending: domain=true machine=false"],
+                    "seed {} frame {frame}: the boundary frame diverged \
+                     beyond the sticky flag",
+                    case.seed
+                );
+                boundary = Some(frame);
+                break;
+            }
+            let diffs = diff_fields(&snap, &machine);
+            if !diffs.is_empty() {
+                diverged.push(frame);
+                let ev = collect_evidence(&prev_shells_active, &prev_bombs_active, &snap, &machine);
+                shell_retirements += ev.shell_retired.len() as u32;
+                flier_retirements += ev.flier_retired.len() as u32;
+                para_chute_marks += ev.para_chute_marked.len() as u32;
+                para_body_shots += ev.para_body_shot.len() as u32;
+                if shrapnel_flier_witness(&ev) {
+                    flier_shrapnel_hits += 1;
+                }
+                classify_frame(frame, &diffs, &ev);
+                // Resync isolates the cascade, exactly like the
+                // single-seed scenarios.
+                snap = machine;
+            }
+        }
+        assert_eq!(
+            diverged, case.diverged,
+            "seed {}: the diverging frames moved",
+            case.seed
+        );
+        assert_eq!(
+            boundary, case.boundary,
+            "seed {}: the boundary moved",
+            case.seed
+        );
+        assert_eq!(
+            shell_retirements, case.shell_retirements,
+            "seed {}: the shell retirements moved",
+            case.seed
+        );
+        assert_eq!(
+            flier_retirements, case.flier_retirements,
+            "seed {}: the flier retirements moved",
+            case.seed
+        );
+        assert_eq!(
+            para_chute_marks, case.para_chute_marks,
+            "seed {}: the chute losses moved",
+            case.seed
+        );
+        assert_eq!(
+            para_body_shots, case.para_body_shots,
+            "seed {}: the body shots moved",
+            case.seed
+        );
+        assert_eq!(
+            flier_shrapnel_hits, case.flier_shrapnel_hits,
+            "seed {}: the shrapnel-flier hits moved",
+            case.seed
+        );
+        if case.boundary.is_none() {
+            // The span ends in lockstep: after the last resync the two
+            // sides evolved identically to the end.
+            let final_machine = m.domain_snapshot();
+            assert_eq!(
+                snap, final_machine,
+                "seed {}: the span did not end in lockstep",
+                case.seed
+            );
+        }
+    }
 }
