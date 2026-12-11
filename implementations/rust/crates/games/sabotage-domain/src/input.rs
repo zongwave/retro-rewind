@@ -19,10 +19,14 @@
 //! (left) nor `$C6` (right) makes the machine `JSR $5DEA` (fire_shell),
 //! which writes shell records, the RNG and the score — registered in the
 //! handoff, pending its own slice. The step reports the request through
-//! its return value; the tick drops it until fire_shell lands. (The
-//! paddle fire button — check_button `$423F` — is a separate pending
-//! slice; note that check_button only runs while `$42DF` is set, and
-//! nothing but a paddle big move or a warm init ever writes that latch.)
+//! its return value; the tick drops it until fire_shell lands.
+//!
+//! The paddle fire button joins the module as [`check_button_step`] — the
+//! `$423F` debounce the machine runs up to three times per frame (the
+//! `$4135` group call, the `do_updates` call and the `$415C` call) — with
+//! the same report-and-drop pattern for its fire request. Note that
+//! check_button only runs while `$42DF` is set, and nothing but a paddle
+//! big move or a warm init ever writes that latch.
 
 /// The raw input readings of one machine frame.
 ///
@@ -36,12 +40,18 @@
 /// paddle through `$C070`), capped at `$FF` when the count wraps. The
 /// domain does not model the loop's timing — [`read_paddle_value`]
 /// consumes the count the way `$4225` does.
+///
+/// `paddle_buttons` carries the `$C061`/`$C062` button states (bit 7 set =
+/// pressed); [`check_button_step`] reads the entry the selected paddle
+/// number (`$42DE`) indexes, exactly like the machine's `LDA $C061,X`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct GunInput {
     /// The `$C000` byte (bit 7 = strobe).
     pub keyboard: u8,
     /// The paddle counter count (0..=$FF).
     pub paddle_count: u8,
+    /// The `$C061`/`$C062` button states, indexed by paddle number.
+    pub paddle_buttons: [bool; 2],
 }
 
 /// `$4225`–`$423E`: the normalization half of read_paddle (`$4212`) — turn
@@ -171,6 +181,73 @@ pub fn turret_input_step(world: &mut TurretInputWorld<'_>, input: GunInput) -> b
     fire_requested
 }
 
+/// The state the paddle fire button debounce owns: the "the paddle has
+/// driven the gun" latch that gates the routine, and the debounce counter
+/// itself.
+///
+/// `paddle_sel_flag` (`$42DF`) is the same byte [`TurretInputWorld`]
+/// writes — the turret step sets it on a big paddle move, and check_button
+/// only runs while it is set; the two steps borrow it at different points
+/// of the frame, never at the same one.
+pub struct ButtonWorld<'a> {
+    /// `$42DF` — the paddle sel flag: check_button is inert while it is
+    /// clear (nothing but a big paddle move or a warm init ever writes it).
+    pub paddle_sel_flag: &'a mut u8,
+    /// `$42D8` — the button fire counter: a fresh press reloads `$0C`;
+    /// while it is non-zero every call just decrements it (the debounce).
+    pub button_fire_counter: &'a mut u8,
+}
+
+/// `$423F`–`$4260`: the paddle fire button debounce — the routine the
+/// machine calls up to three times per frame (the `$4135` call inside the
+/// `$4263` group, the `do_updates` call at `$427D` and the `$415C` call
+/// after it).
+///
+/// The sequence is the machine's, byte for byte:
+///
+/// - `$42DF` clear → return immediately, **without touching the counter**
+///   (the debounce only runs once the paddle has driven the gun).
+/// - counter non-zero → decrement it (the `DEX`/`STX $42D8`) and return —
+///   the debounce burn-down: at the machine's three calls per frame a
+///   fresh `$0C` reload takes about four frames to empty.
+/// - counter zero and the selected paddle's button (`LDA $C061,X` with
+///   `X = $42DE`) not pressed (bit 7 clear, the `BPL`) → return.
+/// - otherwise → request a shell (the `JSR $5DEA` fire_shell — the pending
+///   fire_shell slice; the request rides the return value and the tick
+///   drops it until that lands) and reload the counter with `$0C`,
+///   **whether or not fire_shell itself fires** (its own gate is
+///   `$42E8 == 0`).
+///
+/// `paddle_num` is `$42DE` and `button` the `$C061`/`$C062` pair, indexed
+/// exactly like the machine's `LDA $C061,X`. Returns whether the press
+/// asked for a shell.
+pub fn check_button_step(world: &mut ButtonWorld<'_>, paddle_num: u8, button: [bool; 2]) -> bool {
+    // `$423F-$4242`: the sel flag gates everything — an inert call does
+    // not burn the debounce counter.
+    if *world.paddle_sel_flag == 0 {
+        return false;
+    }
+    // `$4244-$424D`: a live counter is the debounce — burn one of its
+    // ticks and return.
+    if *world.button_fire_counter != 0 {
+        *world.button_fire_counter = world.button_fire_counter.wrapping_sub(1);
+        return false;
+    }
+    // `$4250-$4256`: the selected paddle's button — bit 7 clear (the
+    // `BPL`) means not pressed.
+    debug_assert!(
+        paddle_num < 2,
+        "machine invariant: $42DE only ever holds 0 or 1"
+    );
+    if !button[usize::from(paddle_num)] {
+        return false;
+    }
+    // `$4258-$425D`: a fresh press — request the shell and reload the
+    // debounce counter, whatever fire_shell's own gate decides.
+    *world.button_fire_counter = 0x0c;
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -250,6 +327,7 @@ mod tests {
             GunInput {
                 keyboard: 0xc4,
                 paddle_count: 0,
+                paddle_buttons: [false, false],
             },
         );
         assert!(!fire);
@@ -271,6 +349,7 @@ mod tests {
             GunInput {
                 keyboard: 0xc4,
                 paddle_count: 0,
+                paddle_buttons: [false, false],
             },
         );
         // $30 + 6 = $36 ≥ $35 → the clamp.
@@ -293,6 +372,7 @@ mod tests {
             GunInput {
                 keyboard: 0xc4,
                 paddle_count: 0,
+                paddle_buttons: [false, false],
             },
         );
         assert_eq!(desired, 0x05);
@@ -312,6 +392,7 @@ mod tests {
             GunInput {
                 keyboard: 0xc6,
                 paddle_count: 0,
+                paddle_buttons: [false, false],
             },
         );
         assert_eq!(desired, 0x1a);
@@ -332,6 +413,7 @@ mod tests {
             GunInput {
                 keyboard: 0xc6,
                 paddle_count: 0,
+                paddle_buttons: [false, false],
             },
         );
         assert_eq!(desired, 0x04);
@@ -345,6 +427,7 @@ mod tests {
             GunInput {
                 keyboard: 0xc6,
                 paddle_count: 0,
+                paddle_buttons: [false, false],
             },
         );
         assert_eq!(desired, 0x04);
@@ -364,6 +447,7 @@ mod tests {
             GunInput {
                 keyboard: 0xc1,
                 paddle_count: 0,
+                paddle_buttons: [false, false],
             },
         );
         assert!(fire);
@@ -386,6 +470,7 @@ mod tests {
             GunInput {
                 keyboard: 0x44,
                 paddle_count: 0,
+                paddle_buttons: [false, false],
             },
         );
         assert!(!fire);
@@ -514,6 +599,7 @@ mod tests {
             GunInput {
                 keyboard: 0,
                 paddle_count: 0xff,
+                paddle_buttons: [false, false],
             },
         );
         // count $FF → reading $04; diff $04 - $34 = $D0 → big move.
@@ -553,11 +639,105 @@ mod tests {
             GunInput {
                 keyboard: 0xc4,
                 paddle_count: 0,
+                paddle_buttons: [false, false],
             },
         );
         // keyboard: $20 + 6 = $26; then the paddle big move drives $34.
         assert_eq!(desired, 0x34);
         assert_eq!(prev[0], 0x34);
         assert_eq!(sel, 1);
+    }
+
+    // ---- check_button_step ----
+
+    /// Apply the button step; returns the fire request.
+    fn button_step(sel: &mut u8, counter: &mut u8, num: u8, button: [bool; 2]) -> bool {
+        check_button_step(
+            &mut ButtonWorld {
+                paddle_sel_flag: sel,
+                button_fire_counter: counter,
+            },
+            num,
+            button,
+        )
+    }
+
+    #[test]
+    fn a_clear_sel_flag_makes_the_call_inert_even_with_a_press() {
+        // `$423F-$4242`: the debounce never runs until the paddle has
+        // driven the gun — and an inert call does not burn the counter.
+        let mut sel = 0;
+        let mut counter = 0x05;
+        let fire = button_step(&mut sel, &mut counter, 0, [true, false]);
+        assert!(!fire);
+        assert_eq!(counter, 0x05);
+    }
+
+    #[test]
+    fn a_live_counter_burns_one_tick_without_firing() {
+        // `$4244-$424D`: counter non-zero → DEC, no fire request.
+        let mut sel = 1;
+        let mut counter = 0x05;
+        let fire = button_step(&mut sel, &mut counter, 0, [true, false]);
+        assert!(!fire);
+        assert_eq!(counter, 0x04);
+    }
+
+    #[test]
+    fn a_zero_counter_with_an_unpressed_button_does_nothing() {
+        // `$4250-$4256`: the `BPL` on the clear bit 7 returns before the
+        // reload — counter stays at zero.
+        let mut sel = 1;
+        let mut counter = 0;
+        let fire = button_step(&mut sel, &mut counter, 0, [false, false]);
+        assert!(!fire);
+        assert_eq!(counter, 0);
+    }
+
+    #[test]
+    fn a_fresh_press_requests_a_shell_and_reloads_the_counter() {
+        // `$4258-$425D`: pressed with a zero counter → fire request and
+        // the `$0C` reload.
+        let mut sel = 1;
+        let mut counter = 0;
+        let fire = button_step(&mut sel, &mut counter, 0, [true, false]);
+        assert!(fire);
+        assert_eq!(counter, 0x0c);
+    }
+
+    #[test]
+    fn the_paddle_number_indexes_the_button_array() {
+        // `$4250-$4253`: `LDX $42DE` / `LDA $C061,X` — paddle 1 reads the
+        // second entry.
+        let mut sel = 1;
+        let mut counter = 0;
+        let fire = button_step(&mut sel, &mut counter, 1, [false, true]);
+        assert!(fire);
+        assert_eq!(counter, 0x0c);
+    }
+
+    #[test]
+    fn a_press_on_the_other_paddles_button_does_not_fire() {
+        // The index is real: paddle 0 with only paddle 1's button pressed
+        // reads the clear `$C061`.
+        let mut sel = 1;
+        let mut counter = 0;
+        let fire = button_step(&mut sel, &mut counter, 0, [false, true]);
+        assert!(!fire);
+        assert_eq!(counter, 0);
+    }
+
+    #[test]
+    fn the_debounce_burn_down_then_lets_the_next_call_fire() {
+        // The `$0C` reload empties over successive calls: one burn-down
+        // from `$01` reaches zero, and the very next call fires.
+        let mut sel = 1;
+        let mut counter = 0x01;
+        let fire = button_step(&mut sel, &mut counter, 0, [true, false]);
+        assert!(!fire);
+        assert_eq!(counter, 0);
+        let fire = button_step(&mut sel, &mut counter, 0, [true, false]);
+        assert!(fire);
+        assert_eq!(counter, 0x0c);
     }
 }

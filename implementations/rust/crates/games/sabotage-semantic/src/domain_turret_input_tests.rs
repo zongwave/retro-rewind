@@ -102,6 +102,7 @@ impl InputStimulus {
         GunInput {
             keyboard: self.key.map_or(0, |ascii| ascii | 0x80),
             paddle_count: self.paddle_count,
+            paddle_buttons: [false, false],
         }
     }
 }

@@ -23,6 +23,8 @@ mod domain_bomb_drop_tests;
 #[cfg(test)]
 mod domain_bomb_tests;
 #[cfg(test)]
+mod domain_button_tests;
+#[cfg(test)]
 mod domain_flier_create_tests;
 #[cfg(test)]
 mod domain_flier_tests;

@@ -1,5 +1,76 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P32 sabotage-domain D4 第十五片：fire 按钮去抖 `$423F` check_button_step 接线 tick ×3（Rust 领域线）
+
+- **实现（input.rs 新增）**：ButtonWorld（2 个 `&mut` 字段：paddle_sel_flag
+  `$42DF`——与 TurretInputWorld 共享同一字节，turret 步桨段置位、
+  check_button 读取，两步在帧内不同点位借用；button_fire_counter
+  `$42D8`）+ check_button_step(world, paddle_num, button[2]) -> bool：
+  `$42DF`==0→立即返回（**不 DEC counter**——惰性调用不烧去抖）；
+  counter≠0→wrapping_sub(1) 返回（去抖燃烧，`$0C` 按每帧 3 调用约 4 帧
+  烧完）；button[num] 未按下（bit7=0，机器 `BPL`）→返回；按下→
+  counter←`$0C` + 返回 true（fire 请求——机器 `JSR $5DEA` 无论 fire_shell
+  自身闸 `$42E8`==0 是否真发射都**在 JSR 之后重载 `$0C`**，机器 quirk，
+  夹具用例 ②⑤ 钉死）。paddle_num debug_assert <2 后直接索引（同 `$42DE`
+  机器不变量范式）。
+- **GunInput 契约扩展**：+paddle_buttons[2]（`$C061`/`$C062` 按钮状态，按
+  `$42DE` 索引，机器 `LDA $C061,X`）；全部 13 处字面量补齐（input.rs
+  ×10 / clock.rs ×2 / turret 夹具 gun_input() ×1）。
+- **tick 接线（clock.rs，机器序）**：三处——#1 `$4135`（`$4263` 组内，
+  update_paras 后、update_shells 前；机器夹在中间的 make_sounds 写面不触
+  任何建模字节，位置无关）；#2 `$427D`（do_updates 内，update_fliers 后、
+  update_shrapnel 前）；#3 `$415C`（do_updates 返回后、`$415F` flier 闸门
+  前）。三处均 `let _fire = check_button_step(...)` + fire 请求丢弃
+  （pending fire_shell 片）。模块文档 + `$423F` bullet、tick 文档 +
+  `$423F` 段、「Not yet migrated」改为：`$69D6` 起爆尾、炮 timer 尾
+  （`$41E8`）、**fire_shell（`$5DEA`）本体**（check_button 去抖与键盘
+  fire 键/桨按钮请求已接线，shell 槽/速度/RNG/分数效果 pending）、分数
+  路径。
+- **单测 input.rs ×7**：sel=0 惰性（counter `$05` 不动）/counter≠0 DEC 不
+  fire（`$05`→`$04`）/counter==0 未按下不动/按下→true+`$0C`/num=1 索引
+  button[1]/按另一桨按钮不 fire/`$01` 烧完下次调用 fire。
+- **tick 测 ×2**：① sel=1/counter=0/num=0/button=[true,false]→tick 后
+  counter=`$0A`（#1 fire+`$0C`、#2→`$0B`、#3→`$0A`）+ shells 不变（fire
+  请求丢弃）；② sel=0/counter=`$05`/按下（paddle_prev=[$34,$34]→帧尾输入
+  段 SmallMove 不置 sel）→counter 保持 `$05`。
+- **夹具 domain_button_tests.rs ×6**（semantic lib.rs 按字母序注册）：整帧
+  惰性差分（P30/P31 范式）；**板只比 `$42D8`**（`$42DF`/`$42DE` 终值归输
+  入段管，P31 已差分；本帧 check_button 只读它们）；种子：flier footprint
+  清零、`$4263`=0（**组跳过→只跑 `$427D`/`$415C` 两次调用**，domain 侧
+  check_button_step 应用两次）、`$42D7`=2、`$42E8`=`$05`（fire_shell 门
+  裸 RTS→零副作用；无 redraw；炮 timer DEC `$05`→`$04` 回 MAIN）、
+  `$42BB`=0、帧头 9 字节清零、paddle_prev=[$34,$34]+双桨释放（输入段
+  diff=0→SmallMove，在 check_button 之后跑，不影响 `$42D8`）；bus 按钮经
+  button_down(0/1)（`$C061`→button[0]、`$C062`→button[1]，默认
+  [false,false,true] 的 [2] 不参与）。6 用例：① sel=0 惰性（counter=`$05`
+  不动）；② sel=1/counter=0/按下→`$0B`（#1 fire+`$0C`、#2 DEC）；③
+  counter=0 未按下→0；④ counter=`$05` 按下→`$03`（两次 DEC 不 fire）；
+  ⑤ counter=`$01` 按下→`$0C`（#1 DEC→`$00`、#2 fire+`$0C`）；⑥ num=1/
+  button=[false,true]→`$0B`（索引区分：若误索引 button[0] 则得 0）。
+  diff_case 返回 (counter, fire 请求数)，②⑤⑥ 的 fire 数=1 同时钉死。
+- **机器事实（补充登记）**：check_button 每帧至多 3 次——①`$4135`（`$4263`
+  组内，update_paras 后）、②`$427D`（do_updates 内，update_fliers 后、
+  make_sounds/update_shrapnel 前）、③`$415C`（do_updates 返回后、`$415F`
+  闸门前）；`$4263`==0 时只跑 ②③。帧尾序 `$41E8`：`$42E8`==0→JMP MAIN
+  （**不 DEC**）；≠0→CMP `$FF`（等→explode_gun+重装 `$64`）→DEC→结果 0→
+  warm_init（`$400E` 重开局），否则→JMP MAIN。fire_shell 入口 `$5DEA LDA
+  $42E8`/`BNE $5DFF`（`$5DFF`=`RTS`）。
+- **门禁（四件套）**：domain **199**（基线 190 + 单测 7 + tick 2）/
+  semantic --lib **158**（基线 152 + 夹具 6）/ 集成 3（golden/smoke/
+  tape_digest）全绿；fmt --check 干净；clippy 两 sabotage crate **0 警告**
+  （`--all-targets` 下 domain_turret_input_tests.rs 测试代码 22 条既有
+  警告与 P31 基线相同，非本片引入；依赖 apple2-machine/mos6502-core 9 条
+  既有）；check_generated OK。
+- **下一片 P33 候选**：炮 timer 尾（`$41E8`，机器事实见上——须裁决
+  warm_init 侧面=重启事件契约与 explode_gun 效果写面；exploding_gun_counter
+  现由 check_sabotage/sabo_cycle_start 写 `$FF` 但 domain 无人 DEC）或
+  fire_shell 本体（素材全登记：status←1、x_lo/y_lo←0、速度=`$60B8`
+  [angle×4]、x_hi/y_hi 经 `$469D[angle]`→`$5E83`/`$5E84`、RNG quirk
+  `$42E4^=x_hi`、入口闸 `$42E8`==0、尾 JSR `$5BE6` reduce_score；`$469D`/
+  `$5E83`/`$5E84` 表需构建期抽取；HIRES 像素擦除域外）或分数路径
+  （increase/reduce/display；rules.rs 已有 add_score/subtract_score_clamped
+  对拍）。
+
 ## 2026-12-11 P31 sabotage-domain D4 第十四片：炮塔输入端口 `$416C-$419E`/`$41A1-$41BA` + read_paddle 归一化 `$4212`（Rust 领域线）
 
 - **输入契约裁决（P30 登记的裁决点）**：**tick 收原始参数**——

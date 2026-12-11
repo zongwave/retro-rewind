@@ -46,18 +46,25 @@
 //!   [`GunInput`](crate::input::GunInput). It sits between the flier-create
 //!   gate and the turret step, exactly where the machine runs it. The fire
 //!   branch (`JSR $5DEA` fire_shell) stays out — pending its own slice.
+//! - `$423F` paddle fire button: [`check_button_step`](crate::input::check_button_step)
+//!   — the `$42DF`-gated debounce (the `$0C` reload, the `DEX` burn-down) —
+//!   joined the tick at all three of the machine's call sites: the `$4135`
+//!   group call, the `do_updates` `$427D` call and the `$415C` call. Its
+//!   fire request (the `JSR $5DEA` inside) is reported but dropped, like
+//!   the keyboard fire branch, until fire_shell lands.
 //!
 //! Not yet migrated (each will land as its own diffed slice): the `$69D6`
 //! detonation tail, the gun-timer tail (`$41E8` — DEC `$42E8`, the explode
-//! trigger and the warm-init jump), the fire-button path (check_button
-//! `$423F` debounce + fire_shell `$5DEA`, including the keyboard fire-key
-//! branch) and the score path (increase/reduce/display).
+//! trigger and the warm-init jump), fire_shell (`$5DEA`) proper — the
+//! check_button `$423F` debounce and the keyboard fire-key / paddle-button
+//! requests are wired, the shell allocation, velocity, RNG and score
+//! effects are pending — and the score path (increase/reduce/display).
 //!
 //! `$5EAC` shell update joined the tick as a motion-only slice: the screen
 //! probe that retires shells on para/bomb/flier hits reads HIRES and stays
 //! out of the domain model (the collision rules live in `rules.rs`).
 
-use crate::input::{turret_input_step, GunInput, TurretInputWorld};
+use crate::input::{check_button_step, turret_input_step, ButtonWorld, GunInput, TurretInputWorld};
 use crate::rules::gun_turn_step;
 use crate::state::DomainSnapshot;
 use crate::updates::{
@@ -123,6 +130,13 @@ use crate::updates::{
 /// $5DEA`) is reported by [`turret_input_step`] but dropped here until
 /// fire_shell lands.
 ///
+/// The `$423F` fire-button debounce runs up to three times per frame — the
+/// `$4135` call inside the `$4263` group, the `do_updates` `$427D` call and
+/// the `$415C` call after it — and the tick reproduces all three: the
+/// selected paddle's button (bit 7 of `$C061`/`$C062`) fires only through
+/// the `$42DF` gate and the `$0C`/`DEX` debounce, and the fire request is
+/// dropped here until fire_shell lands.
+///
 /// The `$41CA` turret rotation step closes the frame: the machine moves the
 /// current gun angle at most four units toward the desired angle after the
 /// input and before the gun-timer check. The desired angle is the one the
@@ -178,6 +192,18 @@ pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) {
             shrapnel_cursor: &mut snapshot.shrapnel_cursor,
         },
     );
+    // `$4135`: check_button #1 — the `$4263` group's call, right after
+    // `update_paras` (the machine's `make_sounds`/`update_shells` follow;
+    // make_sounds touches no modelled byte). The fire request is dropped
+    // here until fire_shell lands.
+    let _fire = check_button_step(
+        &mut ButtonWorld {
+            paddle_sel_flag: &mut snapshot.paddle_sel_flag,
+            button_fire_counter: &mut snapshot.button_fire_counter,
+        },
+        snapshot.paddle_num,
+        input.paddle_buttons,
+    );
     update_shells(
         &mut snapshot.shells,
         snapshot.is_steerable,
@@ -219,6 +245,17 @@ pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) {
     let frame = update_fliers(&mut snapshot.fliers);
     snapshot.active_bomber_count = frame.bomber_count;
     snapshot.helicopter_count = frame.helicopter_count;
+    // `$427D`: check_button #2 — inside `do_updates`, right after
+    // `update_fliers` (the machine's `make_sounds`/`update_shrapnel`
+    // follow). The fire request is dropped here until fire_shell lands.
+    let _fire = check_button_step(
+        &mut ButtonWorld {
+            paddle_sel_flag: &mut snapshot.paddle_sel_flag,
+            button_fire_counter: &mut snapshot.button_fire_counter,
+        },
+        snapshot.paddle_num,
+        input.paddle_buttons,
+    );
     // `$52EE` runs last in the machine's frame (inside `do_updates`, after
     // the `$412F` group), so it sees the fragments `update_paras` spawned
     // this frame — and the RNG they left behind — exactly like the machine.
@@ -228,6 +265,17 @@ pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) {
         snapshot.exploding_gun_counter,
     );
 
+    // `$415C`: check_button #3 — after `do_updates` returns, right before
+    // the `$415F` flier-create gate. The fire request is dropped here
+    // until fire_shell lands.
+    let _fire = check_button_step(
+        &mut ButtonWorld {
+            paddle_sel_flag: &mut snapshot.paddle_sel_flag,
+            button_fire_counter: &mut snapshot.button_fire_counter,
+        },
+        snapshot.paddle_num,
+        input.paddle_buttons,
+    );
     // `$415F`: the flier-create gate — outside the `$4263` group, so it
     // runs every frame. DEC `$42D7`; at zero the machine reloads `$0A` and
     // calls try_create_flier (`$619A`), which reads the flier records
@@ -499,6 +547,7 @@ mod tests {
             GunInput {
                 keyboard: 0xc4,
                 paddle_count: 0,
+                paddle_buttons: [false, false],
             },
         );
         // `$C4`: desired +6 ($20 → $26); the turret follows by +4.
@@ -519,6 +568,7 @@ mod tests {
             GunInput {
                 keyboard: 0xc1,
                 paddle_count: 0,
+                paddle_buttons: [false, false],
             },
         );
         // A key that is neither aim key requests fire_shell (`$5DEA`),
@@ -758,5 +808,47 @@ mod tests {
         tick(&mut snapshot, GunInput::default());
         assert_eq!(snapshot.shrapnel[0].y, 0x96);
         assert_eq!(snapshot.shrapnel[0].status, 3);
+    }
+
+    #[test]
+    fn tick_runs_the_fire_button_debounce_three_times_and_drops_the_fire_request() {
+        let mut snapshot = DomainSnapshot {
+            paddle_sel_flag: 1,
+            ..DomainSnapshot::default()
+        };
+        // The counter starts at zero, paddle 0 is selected and the input
+        // presses paddle 0's button.
+        let input = GunInput {
+            paddle_buttons: [true, false],
+            ..GunInput::default()
+        };
+        let shells_before = snapshot.shells;
+        tick(&mut snapshot, input);
+        // Call #1 (`$4135`) fires: the `$0C` reload. Call #2 (`$427D`) and
+        // #3 (`$415C`) then burn the debounce: $0C → $0B → $0A. The fire
+        // request itself is dropped (fire_shell is not migrated yet) — no
+        // shell record is allocated.
+        assert_eq!(snapshot.button_fire_counter, 0x0a);
+        assert_eq!(snapshot.shells, shells_before);
+    }
+
+    #[test]
+    fn tick_leaves_the_debounce_counter_alone_while_the_sel_flag_is_clear() {
+        let mut snapshot = DomainSnapshot {
+            button_fire_counter: 5,
+            // The paddle reads its own previous value, so the late-frame
+            // turret input sees a zero diff (SmallMove) and never latches —
+            // the sel flag stays clear through the whole frame.
+            paddle_prev: [0x34, 0x34],
+            ..DomainSnapshot::default()
+        };
+        let input = GunInput {
+            paddle_buttons: [true, false],
+            ..GunInput::default()
+        };
+        tick(&mut snapshot, input);
+        // All three calls are inert (`$42DF` clear): no DEC, no fire.
+        assert_eq!(snapshot.button_fire_counter, 5);
+        assert_eq!(snapshot.paddle_sel_flag, 0);
     }
 }
