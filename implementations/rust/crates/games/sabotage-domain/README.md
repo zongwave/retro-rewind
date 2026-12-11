@@ -13,7 +13,7 @@ without an Apple II emulator.
 | D1 | Snapshot protocol (`DomainSnapshot`, entity records, BCD scores, 8.8 fixed point) | done |
 | D2 | Read-only mirror (`GameState::from_snapshot`, queries, ground/landing helpers) | done |
 | D3 | Pure rules (`rules.rs`: score arithmetic, drop gates, turret, hit windows) | done |
-| D4 | Fixed-step tick (entity updates and collisions) | in progress: flier slice (`$628A`), bomb motion slice (`$69D6`), para motion slice (`$4ABE`), shrapnel spawn slice (`$510E`), para landing slice (`$4B0D` + landing branch), shell motion slice (`$5EAC`) |
+| D4 | Fixed-step tick (entity updates and collisions) | in progress: flier slice (`$628A`), bomb motion slice (`$69D6`), para motion slice (`$4ABE`), shrapnel spawn slice (`$510E`), para landing slice (`$4B0D` + landing branch), shell motion slice (`$5EAC`), saboteur walk slice (`$58F8`) |
 | D5 | Front-end ports (native/WASM rendering) | planned |
 
 `sabotage-semantic` remains the behavioural oracle. `SemanticMachine::domain_snapshot()`
@@ -58,12 +58,25 @@ gun-angle table (`SHELL_DELTA_TABLE`, 53 interleaved 8.8 entries) when
 retires at `x_hi == 0` / `y_hi >= $BE` keeping the pre-motion record
 position, and writes the record back only on survival; the per-step screen
 probe that retires shells on para/bomb/flier hits reads HIRES and stays out
-of the domain model (the hit windows live in `rules.rs`). Rendering side
+of the domain model (the hit windows live in `rules.rs`). The saboteur slice
+(`$58F8`) is the walk state machine: detection (single-column checks plus the
+two 15-byte sums that skip their boundary column), the para/flier busy-scan
+deferral, the arming frame that runs a full column cycle, the explode-at-
+boundary branch (`$42E8 <- $FF`), the column setup (neighbour raise, column
+dig, the four y-move modes — the DEC-flag BEQ makes mode 1 reachable when the
+dug column would vanish) and the walk step (y-move tables indexed by the
+countdown's old value minus one, the side-1 carry at `x_lo == 7`, the side-2
+borrow at `x_lo == 0`, and the two-rows-per-frame MoveDown phase). The scan's
+out-of-table wrap stays out: the domain panics on it as an out-of-contract
+canary. `helicopter_count` (`$6429`) joined the snapshot with this slice —
+the busy scan reads it — and the tick runs `check_sabotage` first, mirroring
+the machine's main-loop order, so the walk sees the previous frame's ground,
+para records and counters. Rendering side
 effects stay out of the domain contract, and
 `sabotage-semantic/src/domain_flier_tests.rs` /
 `domain_bomb_tests.rs` / `domain_para_tests.rs` /
 `domain_para_landing_tests.rs` / `domain_shell_tests.rs` /
-`domain_shrapnel_tests.rs` diff the entity
+`domain_shrapnel_tests.rs` / `domain_saboteur_tests.rs` diff the entity
 state and the counters against the routines frame by frame. Remaining
 subsystems land as further diffed slices; see
 `docs/sabotage-domain-evaluation.md`.
@@ -75,6 +88,8 @@ subsystems land as further diffed slices; see
 - gun: desired/current/old angle and explosion counter;
 - ground: 40 column heights;
 - entities: 8 shells, 4 fliers, 8 paratroopers, 2 bombs, 14 shrapnel slots;
+- saboteur: the `$5B26-$5B2D` walk block (minus `$5B28`, kept as
+  `sabotage_side`) plus the `$6429` helicopter count the busy scan reads;
 - spawn state: the `$52E5` shrapnel slot-scan cursor carried across spawns.
 
 Raw bytes are preserved so snapshots compare exactly and remain useful for

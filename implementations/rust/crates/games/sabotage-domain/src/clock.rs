@@ -12,9 +12,12 @@
 //! - `$69D6` bomb update: motion slice (the detonation tail is pending).
 //! - `$4ABE` paratrooper update: motion + landing (SafeLanding / collateral,
 //!   with `explode_para` → `add_shrapnel` `$510E` for the shrapnel bursts).
+//! - `$58F8` saboteur walk: detection, arming and the column-cycle state
+//!   machine (the `draw_walking_para` JSRs stay out; the scan's out-of-table
+//!   wrap is an out-of-contract panic, see `check_sabotage`).
 //!
-//! Not yet migrated (each will land as its own diffed slice): `$58F8`
-//! saboteur walk, `$52EE` shrapnel update, the `$69D6` detonation tail, the
+//! Not yet migrated (each will land as its own diffed slice): `$52EE`
+//! shrapnel update, the `$69D6` detonation tail, the
 //! `$441C`/`$6928`/`$619A` drop and create gates as frame events, turret
 //! rotation with its input port, and the score/wave counters.
 //!
@@ -23,7 +26,9 @@
 //! out of the domain model (the collision rules live in `rules.rs`).
 
 use crate::state::DomainSnapshot;
-use crate::updates::{update_bombs, update_fliers, update_paras, update_shells, ParaWorld};
+use crate::updates::{
+    check_sabotage, update_bombs, update_fliers, update_paras, update_shells, ParaWorld,
+};
 
 /// Advance the domain model by one fixed-step frame.
 ///
@@ -44,9 +49,30 @@ use crate::updates::{update_bombs, update_fliers, update_paras, update_shells, P
 /// `current_gun_angle`; the machine's per-step screen probe (the para/bomb/
 /// flier parity tests) reads HIRES and is not modelled, so domain shells
 /// only retire at the `x_hi == 0` / `y_hi >= $BE` boundaries.
+///
+/// `$58F8` runs before the flier recount, mirroring the machine's main loop
+/// (`$412F` before `do_updates`): the saboteur sees the previous frame's
+/// ground, para records and bomber/helicopter counters. The recount below
+/// then writes both counters back — `$6429` joined the contract with the
+/// saboteur slice, which defers the walk while it is nonzero.
 pub fn tick(snapshot: &mut DomainSnapshot) {
+    // `$58F8` runs first in the machine's main-loop group (`$412F`, before
+    // `update_paras` and the `do_updates` flier recount), so it sees the
+    // ground, para records and the two flier counters exactly as the previous
+    // frame left them. The tick keeps that order: the saboteur reads the
+    // snapshot's counters, and the recount below refreshes them afterwards.
+    check_sabotage(
+        &mut snapshot.sabotage_side,
+        &mut snapshot.saboteur,
+        &mut snapshot.ground,
+        &snapshot.paras,
+        snapshot.active_bomber_count,
+        snapshot.helicopter_count,
+        &mut snapshot.exploding_gun_counter,
+    );
     let frame = update_fliers(&mut snapshot.fliers);
     snapshot.active_bomber_count = frame.bomber_count;
+    snapshot.helicopter_count = frame.helicopter_count;
     // The `$69D6` frame event (`$6CD7`) is not exported; drop it like `$6429`.
     update_bombs(&mut snapshot.bombs);
     update_paras(
@@ -157,6 +183,61 @@ mod tests {
         assert_eq!(snapshot.shells[0].x, Fixed8x8::new(0x10, 0x18));
         assert_eq!(snapshot.shells[0].y, Fixed8x8::new(0x2f, 0xf4));
         assert_eq!(snapshot.shells[SHELL_SLOTS - 1], Shell::default());
+    }
+
+    #[test]
+    fn tick_arms_and_walks_the_saboteur_on_a_ground_breach() {
+        let mut snapshot = DomainSnapshot::default();
+        // A three-high column at 15 (below the single-check threshold of 4
+        // for column 16, above the 3-high check for column 15) breaches the
+        // left side; the scan stops at 15 (column 16 is flat), so the walk
+        // arms and the same frame digs, raises column 16 and steps once.
+        snapshot.ground[15] = 5;
+        tick(&mut snapshot);
+        assert_eq!(snapshot.sabotage_side, 1);
+        assert_eq!(snapshot.saboteur.walk_in_progress, 1);
+        assert_eq!(snapshot.saboteur.walk_x_hi, 15);
+        assert_eq!(snapshot.saboteur.walk_x_lo, 1);
+        assert_eq!(snapshot.saboteur.horizontal_mvmt, 6);
+        // diff 5 → extra_drop 15, mode 2; walk_y = stop_row[4] + 4 - 1
+        // (YMOVE_2 index 6 is $FF).
+        assert_eq!(snapshot.saboteur.anim_mode, 2);
+        assert_eq!(snapshot.saboteur.extra_drop, 15);
+        assert_eq!(snapshot.saboteur.walk_y, 0xa3);
+        assert_eq!(snapshot.ground[15], 4);
+        assert_eq!(snapshot.ground[16], 1);
+        assert_eq!(snapshot.exploding_gun_counter, 0);
+    }
+
+    #[test]
+    fn tick_defers_the_saboteur_while_a_para_is_live() {
+        let mut snapshot = DomainSnapshot::default();
+        snapshot.ground[16] = 4;
+        snapshot.paras[2].status = 3;
+        tick(&mut snapshot);
+        // The breach writes the side but the live para defers the walk.
+        assert_eq!(snapshot.sabotage_side, 1);
+        assert_eq!(snapshot.saboteur.walk_in_progress, 0);
+        assert_eq!(snapshot.ground[16], 4);
+    }
+
+    #[test]
+    fn tick_refreshes_the_helicopter_count_from_the_flier_records() {
+        let mut snapshot = DomainSnapshot {
+            helicopter_count: 9,
+            ..DomainSnapshot::default()
+        };
+        snapshot.fliers[0] = Flier {
+            status: 3,
+            ..Flier::default()
+        };
+        snapshot.fliers[1] = Flier {
+            status: 8,
+            ..Flier::default()
+        };
+        tick(&mut snapshot);
+        assert_eq!(snapshot.helicopter_count, 1);
+        assert_eq!(snapshot.active_bomber_count, 1);
     }
 
     #[test]

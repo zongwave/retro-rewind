@@ -6,9 +6,9 @@
 //! consume without carrying an Apple II emulator.
 //!
 //! Current scope (D1/D2/D3 + D4 slices): the snapshot protocol, a read-only
-//! mirror, pure rules, the fixed-step clock with the flier, bomb-motion and
-//! para-motion subsystems migrated, and the `add_shrapnel` spawn allocator
-//! that the landing/detonation slices will call. Further subsystems join the
+//! mirror, pure rules, the fixed-step clock with the flier, bomb-motion,
+//! para-motion and saboteur subsystems migrated, and the `add_shrapnel`
+//! spawn allocator that the landing/detonation slices will call. Further subsystems join the
 //! tick incrementally, with `sabotage-semantic` kept as the behavioural
 //! oracle.
 
@@ -33,10 +33,11 @@ pub use spawn::{
     VEL_MASK, XPOS_HALF, XPOS_MASK, YPOS_HALF, YPOS_MASK,
 };
 pub use state::{
-    DomainSnapshot, GameState, BOMB_SLOTS, FLIER_SLOTS, GROUND_BASELINE, GROUND_COLUMNS,
-    GROUND_STEP, PARA_SLOTS, SHELL_SLOTS, SHRAPNEL_SLOTS,
+    DomainSnapshot, GameState, SaboteurWalk, BOMB_SLOTS, FLIER_SLOTS, GROUND_BASELINE,
+    GROUND_COLUMNS, GROUND_STEP, PARA_SLOTS, SHELL_SLOTS, SHRAPNEL_SLOTS,
 };
 pub use updates::{
-    update_bombs, update_fliers, update_paras, update_shells, BombFrame, FlierFrame, ParaWorld,
-    BOMB_DX, BOMB_DY, BOMB_VELOCITY_STEPS, PARA_STOP_ROW, SHELL_DELTA_TABLE,
+    check_sabotage, update_bombs, update_fliers, update_paras, update_shells, BombFrame,
+    FlierFrame, ParaWorld, BOMB_DX, BOMB_DY, BOMB_VELOCITY_STEPS, PARA_STOP_ROW, PARA_YMOVE_0,
+    PARA_YMOVE_1, PARA_YMOVE_2, PARA_YMOVE_3, SHELL_DELTA_TABLE,
 };

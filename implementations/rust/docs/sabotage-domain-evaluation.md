@@ -98,14 +98,25 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
    不碰）、`updates.rs::update_shells`（`$5EAC` 运动片：`$60AD` steerable 选
    存储速度或 `$60B8` 炮角表速度（53 项 × 4 字节交错 dy_lo/dy_hi/dx_lo/dx_hi，
    单位圆扇形）、12/8 步预算、x/y 16-bit 回绕积分、x_hi==0 / y_hi>=$BE
-   双边界退役、退役保留运动前位置；每步屏幕探测属碰撞片不接 tick）
-   + `clock.rs::tick`（接 flier、炸弹、伞兵、landing 与炮弹；`$6429`/`$6CD7`
-   属内部计数不在快照，tick 只回写 `$42D5` 轰炸机计数；landing 共享状态
-   `ParaWorld` 取 ground/弹片池/分数/RNG/`$52E5` 游标，快照相应新增
-   `shrapnel_cursor`、`is_steerable`（`$60AD`）字段）。炸弹起爆尾
+   双边界退役、退役保留运动前位置；每步屏幕探测属碰撞片不接 tick）、
+   `updates.rs::check_sabotage`（`$58F8` 破坏者片：守卫 `$42E8`、单列检查
+   （列 16/21 ≥4、列 15/22 ≥3）+ 两条 15 字节求和（列 22..=36 / 1..=15，各
+   跳过边界列 21/0）、占用扫描（伞兵 status|old_status | `$42D5` | `$6429`）
+   推迟、arming 帧整周期、扫描停在边界列 → ExplodeGun（`$42E8 ← $FF`）、
+   NeedMove 抬邻列 / PrepAnim 挖列 + 四档 y-move 模式（DEC 标志 BEQ 使模式 1
+   可达——挖到 0 高列时模式取差值原样）、行走步（倒计时旧值−1 索引 y-move
+   表、side1 x_lo 逢 7 进位 / side2 逢 0 借位、MoveDown 每帧两行）；扫描
+   wrap 出表外 RAM 属契约外 panic 金丝雀）
+   + `clock.rs::tick`（接破坏者、flier、炸弹、伞兵、landing 与炮弹；破坏者
+   按主循环序放在最前（`$412F` 先于 `do_updates`），看到的是上一帧的
+   ground/伞兵/机计数；`$6429` 直升机计数随破坏者片进快照（占用扫描要读），
+   tick 与 `$42D5` 一并从 FlierFrame 回写；`$6CD7` 仍属内部计数不在快照；
+   landing 共享状态 `ParaWorld` 取 ground/弹片池/分数/RNG/`$52E5` 游标，快照
+   相应新增 `shrapnel_cursor`、`is_steerable`（`$60AD`）、`saboteur`
+   （`$5B26-$5B2D` 行走块）、`helicopter_count`（`$6429`）字段）。炸弹起爆尾
    （`y >= $9B/$AC` + `$81` 渲染耦合位 + 弹片尾挂 + `$42E8` 炮塔爆炸计时）仍须
    先决定 `$81` 渲染耦合位如何进入领域契约。待迁移：
-   `$58F8` 破坏者行走、`$52EE` 弹片、`$69D6` 起爆尾、投放/造机闸门帧事件、
+   `$52EE` 弹片、`$69D6` 起爆尾、投放/造机闸门帧事件、
    炮塔转动与输入端口、分数/波次计数。
 5. **前端接入**：原生/WASM 渲染端口；兼容后端继续作为回归 oracle。
 
@@ -124,9 +135,10 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
 
 短期（当前批次之后）：D1/D2/D3 已完成，D4 已落地 flier 更新、炸弹运动（`$69D6`）、
 伞兵运动（`$4ABE`）、弹片生成（`$510E`）、伞兵 landing（`$4B0D` 裁决 +
-SafeLanding/collateral 分流，`explode_para` 尾接线）与炮弹运动（`$5EAC`）六片。
+SafeLanding/collateral 分流，`explode_para` 尾接线）、炮弹运动（`$5EAC`）与
+破坏者行走（`$58F8`）七片。
 下一步继续 D4：按「每子系统一片、片内入口级差分」推进剩余实体更新（建议序：
-破坏者 `$58F8`、弹片更新 `$52EE`（重）、投放/造机闸门、炮塔+输入、分数/波次；
+弹片更新 `$52EE`（重）、投放/造机闸门、炮塔+输入、分数/波次；
 炸弹起爆尾仍须先决定 `$81` 渲染耦合位如何进入领域契约），仍以
 `sabotage-semantic` 为 oracle。
 

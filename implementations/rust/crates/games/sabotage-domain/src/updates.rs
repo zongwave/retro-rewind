@@ -11,7 +11,7 @@ use crate::rules::add_score;
 use crate::score::{Bcd16, Fixed8x8};
 use crate::spawn::{add_shrapnel, ShrapnelSpawn};
 use crate::state::{
-    BOMB_SLOTS, FLIER_SLOTS, GROUND_COLUMNS, PARA_SLOTS, SHELL_SLOTS, SHRAPNEL_SLOTS,
+    SaboteurWalk, BOMB_SLOTS, FLIER_SLOTS, GROUND_COLUMNS, PARA_SLOTS, SHELL_SLOTS, SHRAPNEL_SLOTS,
 };
 
 /// Counters `$628A` recomputes from scratch at the start of every frame.
@@ -472,6 +472,319 @@ pub fn update_shells(shells: &mut [Shell; SHELL_SLOTS], steerable: u8, gun_angle
         } else {
             shell.x = Fixed8x8::from_raw(x);
             shell.y = Fixed8x8::from_raw(y);
+        }
+    }
+}
+
+/// The four y-move tables of the saboteur walk (`$5B2E`/`$5B35`/`$5B43`/
+/// `$5B3C` — note the machine lays them out in the order 0, 1, 3, 2). Each is
+/// seven signed row steps, indexed by the horizontal countdown's old value
+/// minus one: the first step of a column uses index 6, the last index 0.
+///
+/// The machine reaches the tables one byte before their nominal start
+/// (`lda $5B2D,Y` for mode 0, `$5B34,Y` for mode 1, `$5B3B,Y` for mode 3,
+/// `$5B42,Y` for mode 2 — `$5B2D` is `para_extra_drop`, which doubles as the
+/// mode-0 table base minus one). The domain keeps the tables distinct from
+/// the walk state; the fixtures pin all four tables against the boot RAM.
+pub const PARA_YMOVE_0: [i8; 7] = [1, 1, 0, -1, -2, -2, -2];
+pub const PARA_YMOVE_1: [i8; 7] = [0, 0, 0, 0, 0, 0, 0];
+pub const PARA_YMOVE_2: [i8; 7] = [2, 2, 2, 1, 0, -1, -1];
+pub const PARA_YMOVE_3: [i8; 7] = [2, 2, 1, 0, -1, -2, -2];
+
+/// `$58F8-$5A6A`: detect a breached ground column and advance the saboteur
+/// walk by one frame.
+///
+/// The routine is a cyclic state machine over [`SaboteurWalk`] plus the
+/// ground table, and runs exactly one phase per call (the compatibility
+/// backend JSRs it once per frame, first in the main-loop group — before
+/// `update_paras` and the flier recount, so the detection sees the ground and
+/// the para/flier counters as the previous frame left them):
+///
+/// 1. guard (`$58F8-$58FD`): `exploding_gun_counter != 0` returns immediately;
+/// 2. detection (`$58FE-$5940`, only while `walk_in_progress == 0`): `$5B28`
+///    resets to 0, then a breach is looked for in this order — column 16
+///    (`$43F5`) >= 4 picks side 1, column 21 (`$43FA`) >= 4 picks side 2,
+///    column 15 (`$43F4`) >= 3 picks side 1, column 22 (`$43FB`) >= 3 picks
+///    side 2, the 15-byte sum of columns 22..=36 >= 4 picks side 2, the
+///    15-byte sum of columns 1..=15 >= 4 picks side 1. Both sums skip their
+///    boundary column (21 and 0) — the X=15..1 loops add fifteen bytes, not
+///    sixteen. A detected breach writes `$5B28` **before** the busy scan;
+/// 3. busy scan (`$5949-$5963`, SaboComm): any live para (`status |
+///    old_status` of the eight `$436D`-stride records) or a nonzero
+///    `active_bomber_count`/`helicopter_count` (OR-ed into the accumulator
+///    every iteration) defers the walk with RTS — `$5B28` keeps the detected
+///    side while `walk_in_progress` stays 0;
+/// 4. arming (`$5965-$5971`): `walk_in_progress <- 1`, `horizontal_mvmt <- 0`,
+///    `extra_drop <- 0`, then straight through into the walk phase — the
+///    arming frame runs a full column cycle;
+/// 5. column cycle (`$5972-$59F6`): while `extra_drop | horizontal_mvmt` is
+///    nonzero the frame only steps the walker (the update step below); at
+///    zero the cycle restarts — a scan walks the columns towards the gun
+///    boundary (left: X=16 down, stop at the first nonzero column whose height
+///    is >= the column to its right; right: X=21 up, mirror against the
+///    column to the left). Stopping at the boundary column (16 / 21) explodes
+///    the gun (`$42E8 <- $FF`) instead of walking; otherwise the neighbour
+///    column towards the gun is raised (`INC`), the scanned column is dug
+///    (`DEC`) and the walk is re-seeded: `walk_x_hi <- X`, `walk_x_lo <- 0`,
+///    `horizontal_mvmt <- 7`, the y-move mode latches from the pre-dig height
+///    difference against the neighbour (see [`SaboteurWalk::anim_mode`]), and
+///    `walk_y <- PARA_STOP_ROW[dug ground] + 4`;
+/// 6. the frame then falls through into the walk step (the machine's
+///    SimpleMove falls into UpdateAnim in the same frame).
+///
+/// The two `draw_walking_para` JSRs (`$59F9`/`$5A67`) XOR the sprite at the
+/// old and new position — rendering, outside the domain model.
+///
+/// # Contracts
+///
+/// - `ground` stays in `0..=15` (P22 discipline); a scan that finds no stop
+///   column inside its span walks X past the table — the machine keeps
+///   reading `$43E5+X` for X=$FF.. (left) or X=$40.. (right), which lands in
+///   the threshold tables and code bytes, not in ground. That state is
+///   treated as outside the contract: the domain panics instead of silently
+///   diverging, and the reachability question stays registered in the
+///   sabotage-js HANDOFF.
+/// - `exploding_gun_counter` is written `$FF` by the explode branch and read
+///   nowhere else in the domain yet (the gun-explosion subsystem that
+///   consumes it is a later slice).
+pub fn check_sabotage(
+    side: &mut u8,
+    walk: &mut SaboteurWalk,
+    ground: &mut [u8; GROUND_COLUMNS],
+    paras: &[Para; PARA_SLOTS],
+    active_bomber_count: u8,
+    helicopter_count: u8,
+    exploding_gun_counter: &mut u8,
+) {
+    if *exploding_gun_counter != 0 {
+        return;
+    }
+    if walk.walk_in_progress == 0
+        && !sabo_detect(
+            side,
+            walk,
+            ground,
+            paras,
+            active_bomber_count,
+            helicopter_count,
+        )
+    {
+        return;
+    }
+    // SaboAnim ($5972): mid-walk frames only step; the cycle restarts when
+    // both the horizontal countdown and the extra drop reach zero.
+    if walk.extra_drop | walk.horizontal_mvmt != 0 {
+        saboteur_update_anim(*side, walk);
+        return;
+    }
+    sabo_cycle_start(*side, walk, ground, exploding_gun_counter);
+}
+
+/// `$58FE-$5971`: the detection + arming half. Returns true when the walk
+/// armed (the caller falls through into the walk phase); false covers "no
+/// breach" and "breach but the sky is busy" alike.
+fn sabo_detect(
+    side: &mut u8,
+    walk: &mut SaboteurWalk,
+    ground: &[u8; GROUND_COLUMNS],
+    paras: &[Para; PARA_SLOTS],
+    active_bomber_count: u8,
+    helicopter_count: u8,
+) -> bool {
+    *side = 0;
+    let detected = if ground[16] >= 4 {
+        1
+    } else if ground[21] >= 4 {
+        2
+    } else if ground[15] >= 3 {
+        1
+    } else if ground[22] >= 3 {
+        2
+    } else {
+        // The right sum adds columns 22..=36 (X=15..1 against $43FA skips
+        // column 21); the left sum adds columns 1..=15 (skipping column 0).
+        let right_sum = (22..=36).fold(0u8, |acc, column| acc.wrapping_add(ground[column]));
+        if right_sum >= 4 {
+            2
+        } else {
+            let left_sum = (1..=15).fold(0u8, |acc, column| acc.wrapping_add(ground[column]));
+            if left_sum >= 4 {
+                1
+            } else {
+                0
+            }
+        }
+    };
+    if detected == 0 {
+        return false;
+    }
+    *side = detected;
+    // SaboComm ($5949): the para/flier OR runs inside the slot loop, but
+    // every iteration ORs the same two counters, so hoisting them out keeps
+    // the semantics and drops eight redundant ORs.
+    let fliers_live = active_bomber_count | helicopter_count;
+    for para in paras {
+        if para.status | para.old_status | fliers_live != 0 {
+            return false;
+        }
+    }
+    walk.walk_in_progress = 1;
+    walk.horizontal_mvmt = 0;
+    walk.extra_drop = 0;
+    true
+}
+
+/// `$597A-$59F6`: the cycle-start half — scan towards the gun, raise the
+/// neighbour column, dig the scanned column, re-seed the walk, then step it
+/// (the machine falls through SimpleMove into UpdateAnim in the same frame).
+fn sabo_cycle_start(
+    side: u8,
+    walk: &mut SaboteurWalk,
+    ground: &mut [u8; GROUND_COLUMNS],
+    exploding_gun_counter: &mut u8,
+) {
+    let (column, diff) = if side == 1 {
+        sabo_scan_left(ground)
+    } else {
+        sabo_scan_right(ground)
+    };
+    let column = column as usize;
+    if (side == 1 && column == 16) || (side == 2 && column == 21) {
+        // ExplodeGun ($5993): the walker reached the gun boundary.
+        *exploding_gun_counter = 0xff;
+        return;
+    }
+    // NeedMove ($5999/$59B1): raise the neighbour column towards the gun.
+    // The scan's A holds the pre-INC difference, so `diff` above already
+    // reflects the pre-INC ground; the INC only changes the stored column.
+    let neighbour = if side == 1 { column + 1 } else { column - 1 };
+    ground[neighbour] = ground[neighbour].wrapping_add(1);
+    // PrepAnim ($59B4): re-seed the walk, then dig the column it stands on.
+    walk.walk_x_lo = 0;
+    walk.horizontal_mvmt = 7;
+    walk.walk_x_hi = column as u8;
+    let dug = ground[column].wrapping_sub(1);
+    ground[column] = dug;
+    // The mode latches from the pre-dig difference. The BEQ after the DEC
+    // tests the dug column becoming zero (ground was 1), **not** the
+    // difference: a diff of 1 with ground > 1 becomes mode 3, but a diff of
+    // 1 on a one-high column keeps mode 1 (the all-zero table).
+    let mut mode = diff;
+    if dug != 0 && diff == 1 {
+        mode = 3;
+    }
+    let below_two = diff.wrapping_sub(2);
+    if below_two & 0x80 == 0 {
+        // (diff - 2) * 5 — the machine's ASL/ASL/ADC-self-add, mod 256.
+        walk.extra_drop = below_two.wrapping_mul(5);
+        mode = 2;
+    }
+    walk.anim_mode = mode;
+    // SimpleMove ($59EC): the walker's row hangs four pixels above the stop
+    // row of the dug column.
+    assert!(
+        dug < PARA_STOP_ROW.len() as u8,
+        "dug ground height {dug} outside the 0..=15 contract"
+    );
+    walk.walk_y = PARA_STOP_ROW[dug as usize].wrapping_add(4);
+    // UpdateAnim falls through from SimpleMove in the same frame.
+    saboteur_update_anim(side, walk);
+}
+
+/// `$5981-$5991` (left) and `$599F-$59B1` (right): scan the columns towards
+/// the gun for the first column the walker may claim. Returns the stopping
+/// column plus its pre-dig height difference against the neighbour column —
+/// the difference the scan's SBC left in A and the walk setup consumes.
+///
+/// Left: X counts 16 down, the column stops when nonzero and `ground[X] >=
+/// ground[X+1]` (the SBC borrows only when the column is strictly lower than
+/// its right neighbour). Right mirrors against the left neighbour.
+fn sabo_scan_left(ground: &[u8; GROUND_COLUMNS]) -> (u8, u8) {
+    let mut column: i32 = 17;
+    loop {
+        column -= 1;
+        assert!(
+            column >= 0,
+            "saboteur left scan wrapped past column 0 — outside the contract (the machine reads $44E4 onward)"
+        );
+        let column = column as usize;
+        let height = ground[column];
+        if height == 0 {
+            continue;
+        }
+        let neighbour = ground[column + 1];
+        if height < neighbour {
+            continue;
+        }
+        return (column as u8, height.wrapping_sub(neighbour));
+    }
+}
+
+fn sabo_scan_right(ground: &[u8; GROUND_COLUMNS]) -> (u8, u8) {
+    let mut column: i32 = 20;
+    loop {
+        column += 1;
+        assert!(
+            column <= 39,
+            "saboteur right scan wrapped past column 39 — outside the contract (the machine reads $440D onward)"
+        );
+        let column = column as usize;
+        let height = ground[column];
+        if height == 0 {
+            continue;
+        }
+        let neighbour = ground[column - 1];
+        if height < neighbour {
+            continue;
+        }
+        return (column as u8, height.wrapping_sub(neighbour));
+    }
+}
+
+/// `$59F9-$5A6A`: one walk step. Erases the sprite at the old position (the
+/// first `draw_walking_para` JSR — rendering), steps, and draws again (the
+/// second JSR). With `horizontal_mvmt == 0` and a nonzero `extra_drop` the
+/// frame instead runs MoveDown (`$5A59-$5A66`): up to two whole rows of
+/// drop, consuming one `extra_drop` per row, with no horizontal motion.
+fn saboteur_update_anim(side: u8, walk: &mut SaboteurWalk) {
+    let countdown = walk.horizontal_mvmt;
+    if countdown == 0 {
+        // MoveDown: the DEC + BEQ pair drops one row when the counter hits
+        // zero after the first decrement, two rows otherwise.
+        walk.walk_y = walk.walk_y.wrapping_add(1);
+        walk.extra_drop = walk.extra_drop.wrapping_sub(1);
+        if walk.extra_drop != 0 {
+            walk.walk_y = walk.walk_y.wrapping_add(1);
+            walk.extra_drop = walk.extra_drop.wrapping_sub(1);
+        }
+        return;
+    }
+    walk.horizontal_mvmt = countdown.wrapping_sub(1);
+    // The y-move tables are indexed by the countdown's old value minus one
+    // (Y = old countdown, tables read from base-minus-one). An out-of-range
+    // countdown would index past the seven-byte tables — the machine would
+    // read the neighbouring table; the domain panics instead.
+    let index = (countdown - 1) as usize;
+    let delta = match walk.anim_mode {
+        0 => PARA_YMOVE_0[index],
+        1 => PARA_YMOVE_1[index],
+        3 => PARA_YMOVE_3[index],
+        _ => PARA_YMOVE_2[index],
+    };
+    walk.walk_y = walk.walk_y.wrapping_add(delta as u8);
+    if side == 1 {
+        walk.walk_x_lo = walk.walk_x_lo.wrapping_add(1);
+        if walk.walk_x_lo == 7 {
+            walk.walk_x_hi = walk.walk_x_hi.wrapping_add(1);
+            walk.walk_x_lo = 0;
+        }
+    } else {
+        // BPL tests the DEC result's sign bit: the borrow path fires for any
+        // result >= $80 (in the walk's lifecycle, x_lo was 0).
+        walk.walk_x_lo = walk.walk_x_lo.wrapping_sub(1);
+        if walk.walk_x_lo & 0x80 != 0 {
+            walk.walk_x_hi = walk.walk_x_hi.wrapping_sub(1);
+            walk.walk_x_lo = 6;
         }
     }
 }
@@ -1011,5 +1324,313 @@ mod shell_tests {
         let mut shells = [Shell::default(); SHELL_SLOTS];
         shells[0] = shell(1, (0x10, 0x00), (0x30, 0x00), (0x00, 0x00), (0x00, 0x00));
         update_shells(&mut shells, 2, 28);
+    }
+}
+
+#[cfg(test)]
+mod saboteur_tests {
+    use super::*;
+
+    /// Runs `check_sabotage` once over a copy of the inputs and returns the
+    /// diffed board (side, walk, ground, gun timer).
+    fn sabo_once(
+        side: u8,
+        walk: &SaboteurWalk,
+        ground: &[u8; GROUND_COLUMNS],
+        paras: &[Para; PARA_SLOTS],
+        active_bomber_count: u8,
+        helicopter_count: u8,
+        gun: u8,
+    ) -> (u8, SaboteurWalk, [u8; GROUND_COLUMNS], u8) {
+        let mut side = side;
+        let mut walk = *walk;
+        let mut ground = *ground;
+        let mut gun = gun;
+        check_sabotage(
+            &mut side,
+            &mut walk,
+            &mut ground,
+            paras,
+            active_bomber_count,
+            helicopter_count,
+            &mut gun,
+        );
+        (side, walk, ground, gun)
+    }
+
+    fn armed() -> SaboteurWalk {
+        SaboteurWalk {
+            walk_in_progress: 1,
+            ..SaboteurWalk::default()
+        }
+    }
+
+    #[test]
+    fn the_left_single_check_arms_and_walks_the_first_cycle() {
+        let mut ground = [0u8; GROUND_COLUMNS];
+        ground[15] = 5;
+        let (side, walk, ground, gun) = sabo_once(
+            0,
+            &SaboteurWalk::default(),
+            &ground,
+            &[Para::default(); PARA_SLOTS],
+            0,
+            0,
+            0,
+        );
+        assert_eq!(side, 1);
+        assert_eq!(walk.walk_in_progress, 1);
+        assert_eq!(walk.walk_x_hi, 15);
+        assert_eq!(walk.walk_x_lo, 1);
+        assert_eq!(walk.horizontal_mvmt, 6);
+        assert_eq!(walk.anim_mode, 2);
+        assert_eq!(walk.extra_drop, 15);
+        // stop_row[4] + 4 = $A4, minus YMOVE_2[6] ($FF = -1).
+        assert_eq!(walk.walk_y, 0xa3);
+        assert_eq!(ground[15], 4);
+        assert_eq!(ground[16], 1);
+        assert_eq!(gun, 0);
+    }
+
+    #[test]
+    fn the_right_sum_arms_the_mirror_cycle() {
+        let mut ground = [0u8; GROUND_COLUMNS];
+        ground[30] = 4;
+        let (side, walk, ground, _gun) = sabo_once(
+            0,
+            &SaboteurWalk::default(),
+            &ground,
+            &[Para::default(); PARA_SLOTS],
+            0,
+            0,
+            0,
+        );
+        assert_eq!(side, 2);
+        assert_eq!(walk.walk_x_hi, 29);
+        assert_eq!(walk.walk_x_lo, 6);
+        assert_eq!(walk.horizontal_mvmt, 6);
+        assert_eq!(walk.anim_mode, 2);
+        assert_eq!(walk.extra_drop, 10);
+        // stop_row[3] + 4 = $A9, minus YMOVE_2[6].
+        assert_eq!(walk.walk_y, 0xa8);
+        assert_eq!(ground[29], 1);
+        assert_eq!(ground[30], 3);
+    }
+
+    #[test]
+    fn the_boundary_scan_explodes_the_gun() {
+        let mut ground = [0u8; GROUND_COLUMNS];
+        ground[16] = 5;
+        let (side, walk, ground, gun) = sabo_once(
+            0,
+            &SaboteurWalk::default(),
+            &ground,
+            &[Para::default(); PARA_SLOTS],
+            0,
+            0,
+            0,
+        );
+        // The walk arms, then the scan stops at the boundary: the gun
+        // explodes and the armed walk stays frozen behind the guard.
+        assert_eq!(side, 1);
+        assert_eq!(walk.walk_in_progress, 1);
+        assert_eq!(walk.horizontal_mvmt, 0);
+        assert_eq!(walk.extra_drop, 0);
+        assert_eq!(ground[16], 5);
+        assert_eq!(gun, 0xff);
+    }
+
+    #[test]
+    fn a_live_para_defers_the_walk_but_keeps_the_side() {
+        let mut ground = [0u8; GROUND_COLUMNS];
+        ground[16] = 4;
+        let mut paras = [Para::default(); PARA_SLOTS];
+        paras[2].old_status = 1;
+        let (side, walk, ground, gun) =
+            sabo_once(0, &SaboteurWalk::default(), &ground, &paras, 0, 0, 0);
+        assert_eq!(side, 1);
+        assert_eq!(walk.walk_in_progress, 0);
+        assert_eq!(ground[16], 4);
+        assert_eq!(gun, 0);
+    }
+
+    #[test]
+    fn the_bomber_and_helicopter_counts_defer_the_walk() {
+        let mut ground = [0u8; GROUND_COLUMNS];
+        ground[15] = 3;
+        let (side, walk, _, _) = sabo_once(
+            0,
+            &SaboteurWalk::default(),
+            &ground,
+            &[Para::default(); PARA_SLOTS],
+            1,
+            0,
+            0,
+        );
+        assert_eq!((side, walk.walk_in_progress), (1, 0));
+        let (side, walk, _, _) = sabo_once(
+            0,
+            &SaboteurWalk::default(),
+            &ground,
+            &[Para::default(); PARA_SLOTS],
+            0,
+            2,
+            0,
+        );
+        assert_eq!((side, walk.walk_in_progress), (1, 0));
+    }
+
+    #[test]
+    fn mode_one_latches_when_the_dug_column_would_vanish() {
+        // diff 1 on a one-high column: the DEC flag (not the diff) drives the
+        // BEQ, so the mode stays 1 and the all-zero table holds the row.
+        let mut ground = [0u8; GROUND_COLUMNS];
+        ground[14] = 3;
+        ground[15] = 1;
+        let (_side, walk, ground, _) = sabo_once(
+            0,
+            &SaboteurWalk::default(),
+            &ground,
+            &[Para::default(); PARA_SLOTS],
+            0,
+            0,
+            0,
+        );
+        assert_eq!(walk.anim_mode, 1);
+        assert_eq!(walk.extra_drop, 0);
+        assert_eq!(walk.walk_y, 0xb8);
+        assert_eq!(walk.horizontal_mvmt, 6);
+        assert_eq!(ground[15], 0);
+        assert_eq!(ground[16], 1);
+    }
+
+    #[test]
+    fn mode_three_latches_for_a_one_high_cliff() {
+        let mut ground = [0u8; GROUND_COLUMNS];
+        ground[13] = 1;
+        ground[14] = 1;
+        ground[15] = 2;
+        ground[16] = 1;
+        ground[17] = 2;
+        let (_side, walk, ground, _) = sabo_once(
+            0,
+            &SaboteurWalk::default(),
+            &ground,
+            &[Para::default(); PARA_SLOTS],
+            0,
+            0,
+            0,
+        );
+        assert_eq!(walk.anim_mode, 3);
+        assert_eq!(walk.extra_drop, 0);
+        // stop_row[1] + 4 = $B3, minus YMOVE_3[6] ($FE = -2).
+        assert_eq!(walk.walk_y, 0xb1);
+        assert_eq!(ground[15], 1);
+        assert_eq!(ground[16], 2);
+        assert_eq!(ground[17], 2);
+    }
+
+    #[test]
+    fn move_down_drops_two_rows_and_consumes_two() {
+        let mut walk = armed();
+        walk.extra_drop = 5;
+        walk.walk_y = 0x40;
+        let (_, walk, _, _) = sabo_once(
+            1,
+            &walk,
+            &[0u8; GROUND_COLUMNS],
+            &[Para::default(); PARA_SLOTS],
+            0,
+            0,
+            0,
+        );
+        assert_eq!(walk.walk_y, 0x42);
+        assert_eq!(walk.extra_drop, 3);
+        assert_eq!(walk.horizontal_mvmt, 0);
+    }
+
+    #[test]
+    fn the_horizontal_steps_carry_and_borrow_the_lo_byte() {
+        // Side 1: x_lo 6 → 7 carries into x_hi; YMOVE_0[0] = +1.
+        let mut walk = armed();
+        walk.horizontal_mvmt = 1;
+        walk.walk_x_hi = 10;
+        walk.walk_x_lo = 6;
+        walk.walk_y = 0x40;
+        walk.anim_mode = 0;
+        let (_, walk, _, _) = sabo_once(
+            1,
+            &walk,
+            &[0u8; GROUND_COLUMNS],
+            &[Para::default(); PARA_SLOTS],
+            0,
+            0,
+            0,
+        );
+        assert_eq!((walk.walk_x_hi, walk.walk_x_lo), (11, 0));
+        assert_eq!(walk.horizontal_mvmt, 0);
+        assert_eq!(walk.walk_y, 0x41);
+
+        // Side 2: x_lo 0 → $FF borrows into x_hi (x_lo←6); YMOVE_3[0] = +2.
+        let mut walk = armed();
+        walk.horizontal_mvmt = 1;
+        walk.walk_x_hi = 10;
+        walk.walk_x_lo = 0;
+        walk.walk_y = 0x40;
+        walk.anim_mode = 3;
+        let (_, walk, _, _) = sabo_once(
+            2,
+            &walk,
+            &[0u8; GROUND_COLUMNS],
+            &[Para::default(); PARA_SLOTS],
+            0,
+            0,
+            0,
+        );
+        assert_eq!((walk.walk_x_hi, walk.walk_x_lo), (9, 6));
+        assert_eq!(walk.walk_y, 0x42);
+    }
+
+    #[test]
+    #[should_panic(expected = "left scan wrapped past column 0")]
+    fn a_left_scan_without_a_stop_column_panics() {
+        // Armed on flat ground: the machine would keep reading $43E5+X for
+        // X=$FF.. — outside the contract, the domain panics instead.
+        let walk = armed();
+        sabo_once(
+            1,
+            &walk,
+            &[0u8; GROUND_COLUMNS],
+            &[Para::default(); PARA_SLOTS],
+            0,
+            0,
+            0,
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "right scan wrapped past column 39")]
+    fn a_right_scan_without_a_stop_column_panics() {
+        let walk = armed();
+        sabo_once(
+            2,
+            &walk,
+            &[0u8; GROUND_COLUMNS],
+            &[Para::default(); PARA_SLOTS],
+            0,
+            0,
+            0,
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "outside the 0..=15 contract")]
+    fn a_dug_column_above_the_stop_row_contract_panics() {
+        // ground 17 at column 15 (armed walk): the scan stops there, the dig
+        // leaves 16, and the stop-row lookup has no entry — contract break.
+        let mut ground = [0u8; GROUND_COLUMNS];
+        ground[15] = 17;
+        let walk = armed();
+        sabo_once(1, &walk, &ground, &[Para::default(); PARA_SLOTS], 0, 0, 0);
     }
 }

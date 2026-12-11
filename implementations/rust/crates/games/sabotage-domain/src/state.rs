@@ -10,6 +10,45 @@ pub const PARA_SLOTS: usize = 8;
 pub const BOMB_SLOTS: usize = 2;
 pub const SHRAPNEL_SLOTS: usize = 14;
 
+/// The saboteur walk state block (`$5B26-$5B2D`, minus `$5B28` which lives in
+/// [`DomainSnapshot::sabotage_side`]).
+///
+/// `$58F8` drives this block as a cyclic state machine: it detects a breached
+/// ground column, arms the walk once the sky is clear, then steps the walker
+/// one column at a time (seven horizontal steps per column, optionally
+/// followed by extra rows of drop) until the gun boundary column is reached —
+/// at which point the gun explodes instead of the walk continuing.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SaboteurWalk {
+    /// `$5B26` para_horiz_mvmt: horizontal step countdown within the current
+    /// column — 7..=1 while stepping, 0 when the column phase ends. The
+    /// machine's update loop reads it as the y-move table index (old value
+    /// minus one) before decrementing it.
+    pub horizontal_mvmt: u8,
+    /// `$5B27`: walk-in-progress flag. 1 from the moment [`check_sabotage`]
+    /// arms the walk until the snapshot is reset; the routine skips ground
+    /// detection while it is set.
+    pub walk_in_progress: u8,
+    /// `$5B29` parwalk_x_hi: the walker's current screen column.
+    pub walk_x_hi: u8,
+    /// `$5B2A` parwalk_x_lo: pixel offset inside the 2×6 walker sprite —
+    /// counts 0..=6 up (side 1, carry at 7) or down (side 2, borrow at 0)
+    /// across the seven steps of a column.
+    pub walk_x_lo: u8,
+    /// `$5B2B` parwalk_y: the walker's row. Seeded from
+    /// `PARA_STOP_ROW[ground column] + 4` at each column, then stepped by the
+    /// y-move tables (and by whole rows during the extra-drop phase).
+    pub walk_y: u8,
+    /// `$5B2C`: y-move table selector — 0, 1, 2 or 3, latched by the column
+    /// setup from the height difference against the neighbour column.
+    pub anim_mode: u8,
+    /// `$5B2D` para_extra_drop: extra rows to drop after the horizontal phase
+    /// ends — `(diff - 2) * 5` (mod 256) for a cliff of `diff >= 2`, zero for
+    /// the flat and gentle-difficulty codes. The machine doubles as the
+    /// mode-0 y-move table base minus one; the domain keeps them apart.
+    pub extra_drop: u8,
+}
+
 /// Ground rows are measured from the bottom of the 192-line screen.
 pub const GROUND_BASELINE: i16 = 180;
 /// Each ground-height unit raises the landing row by five pixels.
@@ -44,6 +83,13 @@ pub struct DomainSnapshot {
     pub bomb_drop_counter: u8,
     /// `$5B28`: nonzero while a saboteur is on the ground.
     pub sabotage_side: u8,
+    /// The `$5B26-$5B2D` saboteur walk state (minus `$5B28`).
+    pub saboteur: SaboteurWalk,
+    /// `$6429`: active flier records with status `1..=5` (helicopters).
+    /// `$58F8` defers the saboteur walk while it is nonzero, so the counter
+    /// is part of the contract even though the rotor sound that motivated
+    /// keeping it internal is not.
+    pub helicopter_count: u8,
     pub heli_mode_counter: u16,
     pub rng_state: u16,
     pub para_drop_threshold: u8,
@@ -80,6 +126,8 @@ impl Default for DomainSnapshot {
             bomber_mode: 0,
             bomb_drop_counter: 0,
             sabotage_side: 0,
+            saboteur: SaboteurWalk::default(),
+            helicopter_count: 0,
             heli_mode_counter: 0,
             rng_state: 0,
             para_drop_threshold: 0,

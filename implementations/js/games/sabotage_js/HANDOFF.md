@@ -1,5 +1,83 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P24 sabotage-domain D4 第七片：破坏者 `$58F8` check_sabotage + `SaboteurWalk` 状态块 + ymove 表裁决（Rust 领域线）
+
+- `check_sabotage`（`$58F8-$5A6A`）落地：7 参纯函数
+  `check_sabotage(side, walk, ground, paras, active_bomber_count,
+  helicopter_count, exploding_gun_counter)`（无返回，状态全走引用）；新
+  `SaboteurWalk` 结构（`$5B26-$5B2D` 七字段：horizontal_mvmt `$5B26`、
+  walk_in_progress `$5B27`、walk_x_hi `$5B29`、walk_x_lo `$5B2A`、walk_y
+  `$5B2B`、anim_mode `$5B2C`、extra_drop `$5B2D`；`$5B28` side 仍在
+  `DomainSnapshot.sabotage_side`）+ 快照 `saboteur` 字段；
+  `helicopter_count`（`$6429`）进快照契约。
+- **机器事实（本段登记 ①-⑬；①③ 修正旧 HANDOFF/本线旧转录错误）**：
+  ① **PrepAnim 的 BEQ 测 DEC 标志**（挖后列变 0，即 ground_old==1），**不是
+  diff==0** → **mode 1 可达**（ground_old==1 && diff==1 → mode 保持 1，
+  ymove_1 全零）。旧 HANDOFF「mode 1 经 setup 不可达」**错误**，此处修正。
+  ② **求和循环**：右和列 22..=36（跳列 21）、左和列 1..=15（跳列 0），各
+  15 次迭代（X=15..1，DEX/BNE 于 0 退出）。③ **ymove 寻址**：表基比名义
+  起点小 1（Set0=`$5B2D+Y`，Y=mvmt 旧值 1..7 → 索引 0..6）；字节：
+  ymove_0 `$5B2E`=[01 01 00 FF FE FE FE]、ymove_1 `$5B35`=全 0、ymove_3
+  `$5B3C`=[02 02 01 00 FF FE FE]、ymove_2 `$5B43`=[02 02 02 01 00 FF FF]；
+  **FF=-1 不是 -2**（首次转录错误致 4 测失败，已修；夹具/tick 期望值相应
+  0xa2→0xa3、0xb1→0xb2、0xa7→0xa8）。④ **扫描 wrap quirk**：左扫 X 过 0
+  回卷读 `$44E4`；右扫 X 过 39 读 `$440D`（para_thresholds/代码字节）。
+  契约外 → domain panic 金丝雀（"left scan wrapped past column 0" / "right
+  scan wrapped past column 39"）。可达性未证伪（契约内可构造严格递增链），
+  登记为开放问题。⑤ **arming 帧整周期**：SaboComm arm → 直通 SaboAnim →
+  扫描 → 挖 → PrepAnim → UpdateAnim 同帧完成。⑥ **ExplodeGun**：扫描停在
+  边界列（左 X==16 / 右 X==21）→ `$42E8←$FF`；walk_in_progress 保持 1
+  （机器不清），下一帧守卫冻结。⑦ **NeedMove 抬邻列向炮**：左 INC
+  ground[X+1]、右 INC ground[X-1]；PrepAnim 挖 ground[X]。**diff 在
+  INC/挖之前算**（扫描 A 穿过 INC 携带）。⑧ **MoveDown**：mvmt==0 &&
+  extra_drop≠0：y+=1、extra_drop-=1；若 extra_drop≠0 再一轮（每帧至多两
+  行）；无 x/mvmt 变化。⑨ **检测**：col16≥4→side1、col21≥4→side2、
+  col15≥3→side1、col22≥3→side2、右和≥4→side2、左和≥4→side1；检测开头
+  `$5B28←0`；**detected side 在忙扫描之前写入**（推迟的行走留下非零
+  side）。忙扫描：伞兵 status|old_status | `$42D5` | `$6429` 任一非零 →
+  推迟（RTS）。⑩ **帧序决策**：主循环 `$412F` check_sabotage 组内最前
+  （先于 update_paras/do_updates）→ 看到上一帧 flier 重计数；tick 把
+  check_sabotage 放 update_fliers 前保持该语义。⑪ **`$6429` 进契约**：P20
+  曾作声音专用丢弃；破坏者忙扫描需要 → 快照字段，tick 从 FlierFrame 回写。
+  ⑫ 伞兵扫描：8 槽 stride 5，`$436D+X` status / `$436E+X` old_status。
+  ⑬ ground/dug ≥16 契约外（P22 纪律）→ PARA_STOP_ROW 索引 assert
+  （"outside the 0..=15 contract"）。
+- **列循环裁决**（sabo_cycle_start）：扫描停在第一个「非零且高度 ≥ 向炮
+  方向邻列」的列；停在边界列 → ExplodeGun；否则 INC 邻列 + DEC 挖 + 重
+  seed（walk_x_hi←X、x_lo←0、mvmt←7），mode 从**挖前 diff** 锁存：diff==0
+  → mode 0（平）；diff==1 && dug==0 → mode 1（缓）；diff==1 && dug≠0 →
+  mode 3；diff≥2 → mode 2 + extra_drop=(diff-2)*5（mod 256，机器
+  ASL/ASL/ADC-self-add）；walk_y←PARA_STOP_ROW[dug]+4。行走步：y +=
+  ymove[mvmt_old-1]，mvmt-=1；side 1 x_lo+1 于 7 进位入 x_hi，side 2 x_lo-1
+  借位（结果 ≥$80）x_hi-1、x_lo←6。两个 `draw_walking_para` JSR
+  （`$59F9`/`$5A67`）XOR 旧/新位置精灵——渲染域外（只写 HIRES + `$5B58`
+  帧缓冲，不入 board），夹具跑在全零 boot RAM 上。
+- 夹具：新 `domain_saboteur_tests.rs` **19** 测——ymove 四表 RAM 对拍 + 18
+  差分例（守卫冻结、无破坏复位 side、左/右单列与求和 arm、arming 帧整
+  周期、双边界 explode、左和跳列 0、伞兵/炸弹机/直升机三路推迟、mode
+  3/mode 1 锁存、MoveDown 两行与末行、side 1 进位、side 2 借位）；domain
+  单测 +12（含 3 should_panic 金丝雀：左/右扫描 wrap、dug≥16）+ tick 测
+  +3（地面破坏 arm 行走、活伞兵推迟、helicopter 回写）。
+- **已验证例值**（夹具/tick 钉死）：ground[15]=5（单列≥3→side1）：扫停
+  15、diff=5、INC ground[16]→1、dug=4、mode2、extra_drop=15、
+  walk_y=0xA0+4-1=**0xA3**、mvmt=6、x_lo=1、x_hi=15。ground[16]=5 →
+  爆炸：gun=0xFF、walking=1、mvmt=0、extra_drop=0、ground 不变。
+  ground[30]=4（右和）：side2、扫停 30、diff=4、extra_drop=10、
+  walk_y=0xA5+4-1=**0xA8**、x_hi=29、x_lo=6（借位）。mode3：
+  ground[13..17]=1,1,2,1,2：扫过 16（1<2）停 15（2≥1）、diff=1、dug=1≠0
+  → mode3、walk_y=0xAF+4-2=**0xB1**（YMOVE_3[6]=-2）。mode1：ground[14]=3、
+  ground[15]=1：停 15、diff=1、dug=0 → mode 保持 1、walk_y=0xB4+4=
+  **0xB8**。move_down：extra_drop=5 → y+2、extra_drop=3。
+- 门禁：domain **78** 过（63→78）；semantic --lib **71** 过（52→71，+19
+  夹具）+ 集成 3 过；fmt OK；clippy 两 sabotage crate 0 警告
+  （mos6502-core/apple2-machine 既有警告不管）；check_generated OK。
+- 环境如实报告：工作区 `.git` 只读，本地 main 停在 `780074c`（P20）；
+  提交经 `/tmp/rr-sabotage-p18` 克隆（P23 `8c7bcd3`）进行，push 后
+  ls-remote 校验 + 工作区/克隆 cmp。
+- 下一片：炸弹尾 `$81` 仍被用户决策阻塞（已问未答，不阻塞）→ 弹片更新
+  `$52EE`（重）→ 投放/造机闸门 → 炮塔+输入 → 分数/波次；fire_shell、
+  check_fall_hit、draw_bomb 系 pending。
+
 ## 2026-12-11 P23 sabotage-domain D4 第六片：炮弹运动 `$5EAC` + `$60B8` 速度表 + `is_steerable` 快照字段（Rust 领域线）
 
 - `update_shells`（`$5EAC-$5FCE`）运动片落地：per slot，status==0 只烧

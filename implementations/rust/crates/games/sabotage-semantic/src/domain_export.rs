@@ -5,7 +5,9 @@
 //! reads RAM; it never writes, steps, or changes bus timing.
 
 use apple2_machine::bus::Apple2Bus;
-use sabotage_domain::{Bcd16, Bomb, DomainSnapshot, Fixed8x8, Flier, Para, Shell, Shrapnel};
+use sabotage_domain::{
+    Bcd16, Bomb, DomainSnapshot, Fixed8x8, Flier, Para, SaboteurWalk, Shell, Shrapnel,
+};
 
 const CUR_SCORE: usize = 0x42eb;
 const HIGH_SCORE: usize = 0x42e6;
@@ -18,6 +20,17 @@ const DELAY_COUNTER: usize = 0x42d9;
 const BOMBER_MODE: usize = 0x42da;
 const BOMB_DROP_COUNTER: usize = 0x42db;
 const SABOTAGE_SIDE: usize = 0x5b28;
+/// The `$5B26-$5B2D` saboteur walk block (minus `$5B28`).
+const PARA_HORIZ_MVMT: usize = 0x5b26;
+const WALK_IN_PROGRESS: usize = 0x5b27;
+const PARWALK_X_HI: usize = 0x5b29;
+const PARWALK_X_LO: usize = 0x5b2a;
+const PARWALK_Y: usize = 0x5b2b;
+const SABO_ANIM_MODE: usize = 0x5b2c;
+const PARA_EXTRA_DROP: usize = 0x5b2d;
+/// `$6429`: helicopter count — `$58F8` defers the saboteur walk while it is
+/// nonzero, so it belongs to the domain contract (see `FlierFrame`).
+const HELICOPTER_COUNT: usize = 0x6429;
 const DIFFICULTY: usize = 0x42e0;
 const DESIRED_GUN_ANGLE: usize = 0x42e1;
 const HELI_MODE_COUNTER: usize = 0x42e2;
@@ -84,6 +97,16 @@ pub fn snapshot(bus: &Apple2Bus) -> DomainSnapshot {
         bomber_mode: ram[BOMBER_MODE],
         bomb_drop_counter: ram[BOMB_DROP_COUNTER],
         sabotage_side: ram[SABOTAGE_SIDE],
+        saboteur: SaboteurWalk {
+            horizontal_mvmt: ram[PARA_HORIZ_MVMT],
+            walk_in_progress: ram[WALK_IN_PROGRESS],
+            walk_x_hi: ram[PARWALK_X_HI],
+            walk_x_lo: ram[PARWALK_X_LO],
+            walk_y: ram[PARWALK_Y],
+            anim_mode: ram[SABO_ANIM_MODE],
+            extra_drop: ram[PARA_EXTRA_DROP],
+        },
+        helicopter_count: ram[HELICOPTER_COUNT],
         heli_mode_counter: word(ram, HELI_MODE_COUNTER),
         rng_state: word(ram, RNG_STATE),
         para_drop_threshold: ram[PARA_DROP_THRESHOLD],

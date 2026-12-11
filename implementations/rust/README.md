@@ -28,7 +28,7 @@ HGR 时序、扬声器周期一个都不能少。所以它是"零 ROM 的兼容�
 | 路径 | 回答的问题 | 依赖机器模型 | 现状 |
 |---|---|---|---|
 | compatibility | 原程序在这台机器上到底怎么跑 | 是 | `sabotage/`（ROM）+ `sabotage-semantic/`（零 ROM 指令流） |
-| domain | 这个游戏的状态、实体、规则本身是什么 | 否 | `sabotage-domain/` D1/D2/D3 + D4 六片（快照协议 + 只读镜像 + 纯函数规则 + flier/炸弹/伞兵/炮弹运动固定步长更新 + 弹片生成分配器 + 伞兵 landing 分支）；双截龙 II `games/double-dragon-ii` |
+| domain | 这个游戏的状态、实体、规则本身是什么 | 否 | `sabotage-domain/` D1/D2/D3 + D4 七片（快照协议 + 只读镜像 + 纯函数规则 + flier/炸弹/伞兵/炮弹运动与破坏者行走固定步长更新 + 弹片生成分配器 + 伞兵 landing 分支）；双截龙 II `games/double-dragon-ii` |
 
 两条路径目标不同，不能因为 domain 更好移植就丢掉 compatibility 的证据价值——
 后者才是"行为与原程序一致"这件事的证人。
@@ -62,12 +62,12 @@ implementations/rust/
         src/data.rs              #   5,633 个非代码 RAM 字节 + 入口状态（生成物）
         src/cpu_ext.rs           #   与 JS 编译 CPU 对齐的取指/读写/边界助手
         src/lib.rs               #   SemanticMachine：RAM/软开关/输入/快照/渲染
-      sabotage-domain/         # 机器无关领域模型（D1-D3 + D4 六片：快照 + 只读镜像 + 纯规则 + 固定步长 tick）
+      sabotage-domain/         # 机器无关领域模型（D1-D3 + D4 七片：快照 + 只读镜像 + 纯规则 + 固定步长 tick）
         src/state.rs           #   DomainSnapshot / GameState / 地面与实体查询
         src/entities.rs        #   Shell/Flier/Para/Bomb/Shrapnel 原始字段
         src/score.rs           #   BCD 分数与 8.8 定点
         src/rules.rs           #   无副作用规则（D3）
-        src/updates.rs         #   固定步长实体更新纯函数（D4：flier `$628A`、炸弹运动 `$69D6`、伞兵运动＋landing `$4ABE`、炮弹运动 `$5EAC`）
+        src/updates.rs         #   固定步长实体更新纯函数（D4：flier `$628A`、炸弹运动 `$69D6`、伞兵运动＋landing `$4ABE`、炮弹运动 `$5EAC`、破坏者行走 `$58F8`）
         src/spawn.rs           #   add_shrapnel 弹片生成分配器（D4：`$510E`）
         src/clock.rs           #   固定步长 tick 骨架（D4）
       double-dragon-ii/        # 双截龙 II 领域模型骨架（ADR-005 P5，对拍契约见 specs/gamediff）
@@ -184,12 +184,19 @@ chain、14 槽扫描 wrap/预算、`$520D` CPY 进位使 type-4 y 速度取反 +
 old 镜像不碰）供 landing/起爆尾调用，第五片 `updates.rs::update_shells`
 （`$5EAC` 炮弹运动：`$60AD` steerable 选存储速度或 `$60B8` 炮角表速度、
 12/8 步预算、x/y 16-bit 回绕积分、x_hi==0 / y_hi>=$BE 双边界退役且退役保留
-运动前位置，每步屏幕探测属碰撞片不接 tick）由 `clock.rs::tick` 接入；
+运动前位置，每步屏幕探测属碰撞片不接 tick），破坏者片
+`updates.rs::check_sabotage`（`$58F8` 破坏者行走：单列检查 + 两条跳边界列的
+15 字节求和、伞兵/机占用扫描推迟、arming 帧整周期、扫描停在边界列 →
+ExplodeGun、抬邻列/挖列/四档 y-move 模式（DEC 标志 BEQ 使模式 1 可达）、
+倒计时旧值−1 索引 y-move 表 + side1 逢 7 进位/side2 逢 0 借位 + MoveDown
+每帧两行；扫描 wrap 出表外 RAM 属契约外 panic 金丝雀）由 `clock.rs::tick`
+按主循环序（`$412F` 先于 `do_updates`）接入，`$6429` 直升机计数随本片进快照；
 `sabotage-semantic/src/domain_flier_tests.rs` / `domain_bomb_tests.rs` /
-`domain_para_tests.rs` / `domain_shell_tests.rs` / `domain_shrapnel_tests.rs`
+`domain_para_tests.rs` / `domain_shell_tests.rs` / `domain_shrapnel_tests.rs` /
+`domain_saboteur_tests.rs`
 对例程做逐帧入口级差分（含 `$6429` 直升机计数的 ×4 声音延时编码、54 项炸弹
-速度表与 53 项炮弹速度表的 RAM 对拍、伞兵 `$80`→`$7F` 翻转连跑与弹片 8 表
-RAM 对拍），
+速度表、53 项炮弹速度表与四张 y-move 表的 RAM 对拍、伞兵 `$80`→`$7F` 翻转
+连跑与弹片 8 表 RAM 对拍），
 不改变兼容后端行为；炸弹起爆尾（`$81` 渲染耦合位 + 弹片尾挂）仍须先决定
 `$81` 契约，伞兵 landing（`stop_row[ground]` + `explode_para` 尾）已由
 `add_shrapnel` 解锁。`SemanticMachine::domain_snapshot()`
