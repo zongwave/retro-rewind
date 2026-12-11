@@ -1,0 +1,73 @@
+# P5c14 嵌套派发族（k7/k8/k17＝jsr $AE66 三员）机器级分层差分  grid=tapes/dd2_nest_grid_v1.jsonl
+# ROM md5=b83eaf48d6047101ad604c830ba44e3a  家族窗 $ae66–$b14b  表 $ae79 18 项  k0=$ae9d  派发头律=ldy lda asl tay lda lda jmpi  步数预算 520
+
+## 层（网格共 6684 点，层数 45，观察点 143）
+  ADV@7      n=  256  obs=  0  预测码种=   1  
+  STAT@7     n=   64  obs=  0  预测码种=   8  
+  SP@7       n=  256  obs=  0  预测码种= 256  
+  XIN@7      n=  256  obs=  0  预测码种=   1  
+  YIN@7      n=  256  obs=  0  预测码种=   1  
+  X11@7      n=  256  obs=  4  预测码种=   1  domain:4
+  X12@7      n=  256  obs=  0  预测码种=   2  
+  BF@7       n=  256  obs=  0  预测码种=   1  
+  SUBROW@7   n=   24  obs= 22  预测码种=   2  row:22
+  ILHI@7     n=   48  obs= 25  预测码种=  23  domain:1 io:6 row:18
+  P29@7      n=  256  obs=  0  预测码种= 256  
+  SELF@7     n=    1  obs=  0  预测码种=   1  
+  JUNK@7     n=   32  obs=  0  预测码种=   1  
+  ALIAS@7    n=    7  obs=  4  预测码种=   1  domain:4
+  PG@7       n=    4  obs=  0  预测码种=   1  
+  ADV@8      n=  256  obs=  0  预测码种=   1  
+  STAT@8     n=   64  obs=  0  预测码种=   4  
+  SP@8       n=  256  obs=  0  预测码种= 256  
+  XIN@8      n=  256  obs=  0  预测码种=   1  
+  YIN@8      n=  256  obs=  0  预测码种=   1  
+  X11@8      n=  256  obs=  4  预测码种=   1  domain:4
+  X12@8      n=  256  obs=  0  预测码种=   2  
+  BF@8       n=  256  obs=  3  预测码种=   1  domain:3
+  SUBROW@8   n=   24  obs= 22  预测码种=   2  row:22
+  ILHI@8     n=   48  obs=  0  预测码种=   6  
+  P29@8      n=  256  obs=  0  预测码种= 256  
+  SELF@8     n=    1  obs=  0  预测码种=   1  
+  JUNK@8     n=   32  obs=  0  预测码种=   1  
+  ALIAS@8    n=    7  obs=  4  预测码种=   1  domain:4
+  PG@8       n=    4  obs=  0  预测码种=   1  
+  ADV@17     n=  256  obs=  0  预测码种=   1  
+  STAT@17    n=   64  obs=  0  预测码种=   4  
+  SP@17      n=  256  obs=  0  预测码种= 256  
+  XIN@17     n=  256  obs=  0  预测码种=   1  
+  YIN@17     n=  256  obs=  0  预测码种=   1  
+  X11@17     n=  256  obs=  0  预测码种=   1  
+  X12@17     n=  256  obs=  4  预测码种=   1  domain:4
+  BF@17      n=  256  obs=  0  预测码种=   3  
+  SUBROW@17  n=   24  obs= 22  预测码种=   2  row:22
+  ILHI@17    n=   48  obs= 25  预测码种=  23  domain:1 io:6 row:18
+  P29@17     n=  256  obs=  0  预测码种= 256  
+  SELF@17    n=    1  obs=  0  预测码种=   1  
+  JUNK@17    n=   32  obs=  0  预测码种=  32  
+  ALIAS@17   n=    7  obs=  4  预测码种=   1  domain:4
+  PG@17      n=    4  obs=  0  预测码种=   1  
+
+## 17 条闸门（原文照抄 tapes/dd2_nest_grid_v1.gate.txt）
+PASS G0-static-census  表双读数失配 0／体内含 rts 的表项 [0]（应只有 0）／偏移表邻接失配 0／索引图命中组 4（应 4）
+PASS G0b-index-map  128 项索引图里 k0/k7/k8/k17 的命中下标 = {"44701":[0],"44994":[7],"45081":[8],"45327":[17]}；表外 110 项里 49 个 < $8000、8 个落回家族窗
+PASS G1-machine-coverage  未被参照机执行的节点 0 []；缺出边的分支站 0 []
+PASS G2-machine-vs-model  逐点机器⟺模型：6541 点判定，失配 0；观察点 143（其中路径触及 $0800-$7FFF 而整点不判 0 点，最后一条 ；律定义域外 29 点不判，其中机器仍返回 14 点）
+PASS G3-derivation-law  子流指针/行首字节 派生⟺机器读数 失配 0
+PASS G4-restore-law  $29:$2A 还原为入口值 违例 0
+PASS G5-stack-law  栈平衡（返回站 sp＝入口-2／minSp＝入口-4／出口 sp＝入口）违例 0
+PASS G6-returnsite-law  返回时 $29:$2A 仍是子流指针且出口＝$B139 违例 0
+PASS G7-adv-law  adv 律（k7=#$09 k8=#$05 k17＝还原后主流第 1 字节）违例 0
+PASS G8-return-condition  一跳版「子流行首 (row&$7F)==0 ⇔ 一跳命中 k0 弹回(hops==0)」双向违例 0；多跳弹回另计（见 G15）
+PASS G9-store-face  写面/存写表：码内失配 0，写面差异点 0，同址合并 0 点，观察点存写截断 0
+PASS G10-path-in-table  一跳 ret 点的路径越出「本员节点 ∪ 共用段」：三员分别 0/0/0（多跳 ret 点的越表节点读数 246 个，另由 G15 判正向律）
+PASS G15-multihop  多跳弹回 27 点，hops 分布 {"1":27}，（返回站 $29:$2A − 子指针）分布 {"0002":12,"0003":3,"0001":12}；越表节点读数 246（去重 77 址），其中不在家族并集内的 0（并集 312 址）
+PASS G11-irrelevance  输出码种数违例   ||  XIN@7=1（应 1）[pred=256/obs=0 -][入口 X 是死值] | XIN@8=1（应 1）[pred=256/obs=0 -][入口 X 是死值] | XIN@17=1（应 1）[pred=256/obs=0 -][入口 X 是死值] | YIN@7=1（应 1）[pred=256/obs=0 -][入口 Y 是死值] | YIN@8=1（应 1）[pred=256/obs=0 -][入口 Y 是死值] | YIN@17=1（应 1）[pred=256/obs=0 -][入口 Y 是死值] | ADV@7=1（应 1）[pred=256/obs=0 -][入口 A 是死值（adv 不来自入口 A）] | ADV@8=1（应 1）[pred=256/obs=0 -][入口 A 是死值（adv 不来自入口 A）] | ADV@17=1（应 1）[pred=256/obs=0 -][入口 A 是死值（adv 不来自入口 A）] | STAT@7=8（应 8）[pred=64/obs=0 -][透传 V b I（体内无 adc/asl 写 V，无 php/plp）] | STAT@8=4（应 4）[pred=64/obs=0 -][只透传 b I（体内 $B03C adc #$00 改写 V）] | STAT@17=4（应 4）[pred=64/obs=0 -][只透传 b I（体内 $B11B adc #$02 改写 V）] | X11@17=1（应 1）[pred=256/obs=0 -][k17 不读 $11（它按 $12 取偏移）] | X11@7=1（只登记不判）[pred=252/obs=4 domain:4][k7 按 $11 取偏移索引] | X12@7=2（应 2）[pred=256/obs=0 -][k7 的 $12 只用于选腿] | X12@8=2（应 2）[pred=256/obs=0 -][k8 的 $12 只用于选腿] | ILHI@8=6（应 6）[pred=48/obs=0 -][k8 的内联是**单字节**，高字节无作用]
+PASS G12-d-flag-rejected  入口 D=1 被拒绝打分（否则十进制模式下参照机与模型都未定义）
+PASS G13-law-domain  定义域外 29 点，前置条件分布 {"zp11":6,"zp12":6,"zp29":6,"zp2a":6,"cell":2,"il":3}（未声明的条件 ）；观察原因无归属 0；观察原因合计 {"domain":29,"row":102,"io":12}
+PASS G16-cross-channel  实战 k0 弹回 646 次，去向 {"b12c":284,"ae38":311,"afea":51}（应只落在 ae38＝直接派发 ∪ 三员返回站 afea(k7)/b043(k8)/b12c(k17)）；集合外去向 0 个 []；来源 tapes/dd2_rowhandler_live_v1.jsonl
+points=6684 mismatch=0 obsOnly=143
+
+## 结论：GATE PASS  grid points=6684 mismatch=0 obsOnly=143 ioFence=0 storeMerge=0 层数=45
+# 定义域外 29 点（机器仍返回 14 点）；观察原因合计 {"domain": 29, "row": 102, "io": 12}
+# 跨通道输入＝tapes/dd2_rowhandler_live_v1.jsonl（已入库的 P5c13 产物，本批只读不改）

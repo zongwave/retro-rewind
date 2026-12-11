@@ -166,6 +166,8 @@ pub mod hitgate;
 pub mod hitgate_grid;
 pub mod kernel_grid;
 pub mod motion;
+pub mod nest;
+pub mod nest_grid;
 pub mod postgate;
 pub mod postgate_grid;
 pub mod predicate_grid;
