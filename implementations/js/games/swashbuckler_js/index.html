@@ -44,6 +44,9 @@
     <kbd>K</kbd> 收势 · <kbd>I</kbd> 高刺 · <kbd>J</kbd> 背手 · <kbd>L</kbd> 平刺 · <kbd>M</kbd> 下刺 ·
     标题页/结束页按任意键</div>
   <div id="status" style="margin-top:6px;color:#3a8a3a;font-size:12px;"></div>
+  <button id="btnAuto" type="button" title="bot 自动操控（反射式 botKey，测试全部操控映射）"
+    style="margin-top:6px;font:bold 13px 'Courier New',monospace;background:#0a2a0a;color:#78ff78;
+    border:1px solid #3a8a3a;border-radius:3px;padding:2px 12px;cursor:pointer;">AUTO OFF</button>
 </div>
 
 <div id="touch">
@@ -185,6 +188,22 @@
     return ringZone(ringREl, e, { R: 'L', D: 'M', L: 'J', U: 'I', center: 'K' });
   });
 
+  // ---- AUTO(bot) 模式：启用反射式 botKey 自动操控（测试全部操控映射） ----
+  const autoBtn = document.getElementById('btnAuto');
+  let auto = false;
+  function setAuto(v) {
+    auto = v;
+    if (autoBtn) autoBtn.textContent = 'AUTO ' + (auto ? 'ON' : 'OFF');
+    if (autoBtn) { autoBtn.style.color = auto ? '#ffff78' : '#78ff78'; autoBtn.style.borderColor = auto ? '#78ff78' : '#3a8a3a'; }
+  }
+  if (autoBtn && autoBtn.addEventListener) {
+    autoBtn.addEventListener('click', function () { initAudio(); setAuto(!auto); });
+  }
+  function autoAct() {
+    if (world.state === 'boot') { world.input.key = 'N'; return; }
+    if (world.state === 'instr' || world.state === 'title' || world.state === 'over') { world.anyPress = true; return; }
+    if (world.state === 'playing') { const k = Swash.botKey(world); if (k) Swash.press(world, k); }
+  }
   function render() {
     Swash.render(world, buf.data);
     offCtx.putImageData(buf, 0, 0);
@@ -205,7 +224,7 @@
     requestAnimationFrame(loop);
     acc += now - last; last = now;
     if (acc > 250) acc = 250;      // 防卡顿螺旋
-    while (acc >= STEP) { Swash.tick(world); acc -= STEP; }
+    while (acc >= STEP) { if (auto) autoAct(); Swash.tick(world); acc -= STEP; }
     render();
   }
   render();

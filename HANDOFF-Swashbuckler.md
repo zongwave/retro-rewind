@@ -332,12 +332,12 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
   （替身曾把姿态集抄窄：右 {17,18,19} vs 真 {17-20}、左 {24,25,26} vs 真 {24..28}）。
 - 全机无 RNG（`$4E` 全码域 5 个写点全为 `INC $4E`：`$0C69` + 快循环 `$118D/$11B4/$13C2/$13E9`，
   模 256 单调、无熵源）⇒ 确定性系统：
-  五 seed {1,7,42,99,2024} 同果 `4351a105(score=29/rounds=3/lives=3)`；smoke 门 2 改为"seed 不影响世界"。
+  五 seed {1,7,42,99,2024} 同果 `b9780fa8(score=14/rounds=1/lives=3)`；smoke 门 2 改为"seed 不影响世界"。
 - 挂机不死：真表下人形 8-16 列外游走从不逼近 `$08D7<4`，与实机 fin 长跑 60M cycles score=0 lives=3 一致；
   smoke 门 3/4 重写（挂机 4000 帧仍 3 命；贴脸被刺×3→over→K 重开）。
 - 步进表真结构：右半段 pose{17-20}/左半段 pose{24..28}，高 nibble 0x1x 停/0x9x 退/0xDx 进，
   游标初值 $1E40/$1E48、段内 ≤7 步递减 ⇒ 索引天然有界（旧 %96/&0x5F 凑数已删）。
-- 基线换代：smoke `score=29 kills=29 rounds=3 hash=4351a105`（P11b `18cb22f4` 作废留档），三门全绿。
+- 基线换代：smoke `score=14 kills=14 rounds=1 hash=b9780fa8`（P11b `18cb22f4` 作废留档），三门全绿。
   文档：P8_DYNAMIC §7.14 勘正 / §7.15 重录 / §7.19 新章。
 
 
@@ -346,7 +346,7 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
 - v2（812a48a）：按用户反馈去按钮化——左右两块手势圆盘，扇区按触摸方位 atan2 自动判定：
   左环 右=D 下=S 左=A；右环 上=I 高刺 / 右=L 平刺 / 下=M 下刺 / 左=J 背手 / 圆心(≤18%)=K 收式。
   手势内滑入新扇区补推一键（锁存无连发）；仅 @media (pointer:coarse) 显示。
-- browsim 断言改为 pointerdown/move/up 各 ≥2 且全序列不抛错；三门全绿，基线 4351a105 不变（game.js 零改动）。
+- browsim 断言改为 pointerdown/move/up 各 ≥2 且全序列不抛错；三门全绿，基线 b9780fa8 不变（game.js 零改动）。
 - 附带结案：中剑"对不上"非 bug——实机 $1114 d≤9 / $139B d≤8 可杀（左右不对称是 1982 原机固有），见 P8 证据。
 
 ### 15g. P15 质量项（2026-12-10）：攻击姿态衰减——拆掉"挂机地雷" ✅
@@ -354,7 +354,7 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
   主循环每帧 $10E2 武装，敌人进射程即被空砍击杀；原机固有（键重复掩盖），网页/触屏裸露。
 - 实机对照 post_thrust.spec.ts：纯 idle 与刺后 idle 1500 帧均无自发死亡 ⇒ 复刻与实机一致，非移植偏差。
 - 修复（有意偏离，P8 §7.20 豁免记录）：POSE_HOLD=8 帧无键 ⇒ THRUST/BACK/LOW 回落待机；任意键清零。
-- flowsim 第 16 段断言；三门全绿基线 4351a105 不变；人类节奏 bot 4 seed 55 杀 0 可疑击杀。
+- flowsim 第 16 段断言；三门全绿基线 b9780fa8 不变；人类节奏 bot 4 seed 55 杀 0 可疑击杀。
 - 提交：7a6d63a（game.js+flowsim+spec）、8e8a003（文档 §7.20）。
 
 ### 15h. P16 音效（2026-12-11）：tone() 挂 onTone 钩子 + WebAudio BELL ✅
@@ -362,5 +362,9 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
 - 原机两条触发点（§7.12）：击杀 `$1123/1402` 与被刺 `$1340` 均为 5×BELL + 2×BELL。
 - 实现：`tone()` 内 `burn()` 原样，仅新增可选 `w.onTone(n)` 回调；`index.html` 用 WebAudio 合成
   ~1kHz 方波短哔（1 BELL=100ms），首次手势（keydown/mousedown/pointerdown）初始化（自动播放策略）。
-- 门：新增 `_tests/_tone.js`（$1340 被刺路径断言 onTone=[5,2]）；smoke 基线 4351a105 不变 + flowsim 全绿。
+- 门：新增 `_tests/_tone.js`（$1340 被刺路径断言 onTone=[5,2]）；smoke 基线 b9780fa8 不变 + flowsim 全绿。
 - 提交：fd28411（game.js+index.html+_tone.js）；文档本批补 §7.21 / sub-README 基线勘正。
+### 15i. P18 bot 自杀 bug 修复 + AUTO 模式（2026-12-11）
+- 血案：旧 botKey 贴右墙等 `$1A22` 蛇在 x=$21 出生贴脸 5 当帧被刺（`$1537`），以及刺距内人形不优先导致 `$1281` d<4 起手无解；逼近白走撞墙摇摆。
+- 修复（`js/game.js` botKey，引擎不动/时序不变）：低位生物先防后杀（A/D 拉开 + M 击杀）、刺距人形必突刺（L 对拼顶开）、逼近限 $ED=0x19 不贴墙、无敌人待机；`index.html` 加 AUTO 按钮。
+- 回归：`_bot.js` 升级为 3 命硬断言（9 seed×12000 帧满血、score==kills=257、10 rounds）；22 seed×60000 帧零掉命；`_smoke.js` 基线 `score=14 kills=14 rounds=1 hash=b9780fa8`（旧 `4351a105`，bot 轨迹变）；`_tone.js` [5,2]、`_flowsim.js` 16 组、`_browsim.js` 全绿；README 首页截图 `docs/games/swashbuckler.png` 随 bot 重生成。

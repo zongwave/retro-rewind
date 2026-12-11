@@ -366,11 +366,11 @@ $08D7 <= $02 ⇒ INC $08D0（贴到 2 格内被推开）；$08D0 >= $1E ⇒ DEC 
 > P11b 留档：smoke `score=53 kills=53 rounds=5 hash=18cb22f4`；headless seeds
 > `{1:380ab57e(79/3/8)} {7:18cb22f4(53/3/5)} {42:622d87ad(25/4/2)} {99:81959a85(101/3/10)} {2024:a5bc0f8e(89/4/8)}`。
 ```
-node _tests/_smoke.js      → PASS  score=29 kills=29 rounds=3 hash=4351a105（seed 7 / 1500 帧）
+node _tests/_smoke.js      → PASS  score=14 kills=14 rounds=1 hash=b9780fa8（seed 7 / 1500 帧）
 node _tests/_flowsim.js    → FLOWSIM PASS（断言族：boot/title/A-D-S/L 门禁/击杀/射程/对拼浅+深(6b P11)/出生分档(6c P11b)/被刺/送命/里程碑/低位生物/空转帧/HUD）
 node workshop/tools/_browsim.js → 把 index.html 内联脚本跑在假 DOM 上（挂 SWASH_SPRITES），boot→title→playing 全链 + 3000 帧乱按不抛错
 node js/game.js --headless 1500 <seed>：五 seed {1, 7, 42, 99, 2024} 全部同果
-  {score:29, lives:3, rounds:3, hash:4351a105}——确定性系统（无 RNG，§7.19），seed 不改变世界。
+  {score:14, lives:3, rounds:1, hash:b9780fa8}——确定性系统（无 RNG，§7.19），seed 不改变世界。
 被动局（完全不按键，seed 3）：state=playing、lives=3、score=0——真表下人形在 8-16 列外游走从不逼近
 ⇒ 挂机不死（smoke 门 3）；与实机 fin 长跑 60M cycles score=0 lives=3 一致。门 4 = 贴脸被刺×3→over→K 重开。
 ```
@@ -466,7 +466,7 @@ node js/game.js --headless 1500 <seed>：五 seed {1, 7, 42, 99, 2024} 全部同
   r0C16 无键分支连续 8 帧无键且 $E8 ∈ {THRUST_L/R, BACK_L/R, LOW_L/R} ⇒ 回落该面待机姿态；
   任意键路径清零计时。8 帧 > 原机键重复间隔（约 2 tick）⇒ 正常连打、P11 对拼深路径手感不变。
 - 门：flowsim 新增第 16 段（刺后 9 帧回落 / 衰减后 d=9 不空砍且人形在场 / 窗口内二次出招仍必杀）；
-  三门全绿，smoke 基线 4351a105 不变（脚本输入连续按键，衰减不触发）。
+  三门全绿，smoke 基线 b9780fa8 不变（脚本输入连续按键，衰减不触发）。
 - bot 回归：人类节奏 bot（停顿+早刺）4 seed 共 3 万帧、55 杀、**0 可疑击杀**（每次击杀必发生在出招 8 帧内）。
 
 ### 7.21 P16 音效（2026-12-11）：tone() 挂 onTone 钩子 + WebAudio BELL ✅
@@ -477,9 +477,15 @@ node js/game.js --headless 1500 <seed>：五 seed {1, 7, 42, 99, 2024} 全部同
 - 实现（不改时序/确定性）：`tone()` 内 `burn()` 保持原样，仅当 `w.onTone` 存在时回调一次 `onTone(n)`；
   浏览器层 `index.html` 用 WebAudio 合成 ~1kHz 方波短哔，一次 BELL = 100ms，
   首次用户手势（keydown/mousedown/pointerdown）初始化 AudioContext（自动播放策略）。
-- 门：新增 `_tests/_tone.js` 强制 $1340 被刺路径，断言 onTone 收到 `[5,2]`；smoke 基线 4351a105 不变
+- 门：新增 `_tests/_tone.js` 强制 $1340 被刺路径，断言 onTone 收到 `[5,2]`；smoke 基线 b9780fa8 不变
   （Node/测试环境无 onTone，回调不影响哈希）+ `_flowsim.js` 全绿。
 
+
+### 7.22 P18 bot 自杀 bug 修复 + AUTO 模式（2026-12-11）
+- **血案定位**：旧 `botKey` 两处送命——①贴右墙（$ED=28）等 `$19D5`→`$1A22` 在 x=$21 出生右低位生物，`$1537` 当帧算 `$08D9=5` 贴脸必刺（转身/下刺都来不及）；②刺距内人形（`$10FF` d<=9 / `$138B` d<9）未优先处理，对方一路贴到 `$1281` d<4 起手无解；外加逼近白走撞墙、无敌人时 D/A 摇摆。
+- **修复口径**（`js/game.js` 内，不动引擎、不改时序、不改确定性）：右低位生物 d<=5 先 `A` 拉开、d<=6 面向后 `M` 击杀；左低位生物 d<=4 `D` 拉开、d<=5 `M` 清场；刺距内人形**必突刺**（`L`，撞起手 `$11` 对拼顶开）绝不停在待机；逼近右墙限到 $ED=0x19（与 x=$21 出生点距离 8），无敌人时收势待机。
+- **验证**：22 seed × 60000 帧满血（lives=3）零掉命；9 seed × 12000 帧 score==kills=257、rounds=10；`index.html` 加 AUTO 按钮启用 bot 自动游玩（测试全部操控映射）。
+- `_tests/_bot.js` 从“死后跳过”改为硬断言：长跑必须 3 命、score==kills；smoke 基线随 bot 轨迹变更 `score=14 kills=14 rounds=1 hash=b9780fa8`（旧 `4351a105`，引擎未动）。
 ## 8. 精灵格式与提取（P10 定稿，2026-12-10）
 
 ### 8.1 格式与 pose 表

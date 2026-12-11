@@ -915,22 +915,47 @@ function render(world, buf) {
 // ---------- 17. 反射式 bot（确定性自检/演示用；口径完全按 $10E2 的射程表） ----------
 function botKey(w) {
   const z = w.z, faceR = () => (z.$E3 & 0x40) !== 0;
-  const Rlow = (z.$09CE & 0x80) ? z.$08D9 : 99;      // $165D 射程 6，$1537 贴脸 5 = 被刺
+  const Rlow = (z.$09CE & 0x80) ? z.$08D9 : 99;      // $165D 射程 6，$1537 贴脸 5 = 当帧被刺
   const Llow = (z.$09CF & 0x80) ? z.$08DA : 99;      // $1680 射程 5，$154A 贴脸 4 = 打掉 L 键
   const Rhum = ((z.$00E9 & 0xC0) === 0x80) ? z.$08D7 : 99;   // $10FF 射程 9
   const Lhum = ((z.$09CD & 0xC0) === 0x80) ? z.$08D8 : 99;   // $138B 射程 8
-  if (Rlow <= 9 && Rlow <= Llow) return faceR() ? 'M' : 'S';
-  if (Llow <= 9) return faceR() ? 'S' : 'M';
-  if (Rhum <= Lhum) {
-    if (Rhum > 9) return 'D';                         // 追：D 递增 $ED 逼近右侧目标
-    if (!faceR()) return 'S';
-    if (Rhum >= 7) return 'L';                        // $10FF 射程 9 内突刺
-    return 'K';                                       // 收势待机：$1281 的 $08 组能格挡 $11 起手
+  if (Rlow === 99 && Llow === 99 && Rhum === 99 && Lhum === 99) {
+    return faceR() ? 'K' : 'S';                      // 无敌人：收势待机（别再白走撞墙）
   }
-  if (Lhum > 9) return 'A';                           // 追：A 递减 $ED 逼近左侧目标
-  if (faceR()) return 'S';
-  return Lhum < 9 ? 'L' : 'K';
+  if (Rlow <= 9) {                                   // 右低位生物（蛇）：贴 5 格内当帧被刺，必须抢在出生贴脸前拉开/去杀
+    if (Rlow <= 5) return 'A';                       // 贴脸：左移一步拉开（转身→下刺来不及）
+    if (!faceR()) return 'S';                        // 有余量先转身面向它
+    if (Rlow <= 6) return 'M';                       // $165D 射程内下刺击杀
+    return 'K';                                      // 7-9：收势待机等它再近
+  }
+  if (Llow <= 8) {                                   // 左低位生物：$154A 贴 4 内打掉 L 键并计数（满 4 才吃刺）
+    if (Llow <= 4) return 'D';                       // 贴脸：右移一步拉开
+    if (faceR()) return 'S';
+    if (Llow <= 5) return 'M';                       // 下刺清掉（$1680，不加分但清场）
+    return 'K';
+  }
+  // 已在刺距内的人形优先处理，别让另一侧趁机贴到 d<4
+  const RhumIn = Rhum <= 9, LhumIn = Lhum <= 8;
+  if (RhumIn && (!LhumIn || Rhum <= Lhum)) {
+    if (!faceR()) return 'S';
+    return 'L';                                      // $10FF d<=9 击杀；撞起手 $11 对拼顶开，绝不能停在待机等它贴脸
+  }
+  if (LhumIn) {
+    if (faceR()) return 'S';
+    return 'L';                                      // $138B d<9 击杀
+  }
+  if (Rhum <= Lhum) {
+    if (z.$ED >= 0x19) return 'A';                   // 逼近但别贴右墙：$1A22 在 x=$21 出生，$ED>=28 ⇒ 出生帧 d5 必死
+    return 'D';
+  }
+  if (Lhum > 9) {
+    if (z.$ED <= 0x0D) return 'D';                   // 别贴左墙：$1A36 在 x=0 出生
+    return 'A';
+  }
+  if (faceR()) return 'K';
+  return 'S';
 }
+
 function press(w, ch) { const k = KEYMAP[ch]; if (k) w.keyQueue.push(k); return w; }
 
 // ---------- 18. 存储（headless 安全） ----------
