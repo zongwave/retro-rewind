@@ -1664,9 +1664,22 @@ gate("G18-law-falsifiability",
  * fix39 修的那个形状，所以这里不判"看起来合理"，直接抛。*/
 if(points!==LAYER_POINTS.length) throw new Error("计数分家：points="+points
   +" ≠ 点行数 "+LAYER_POINTS.length+"（有一条 one() 没落成点行，或累加漏了某条返回路径）");
+/* ★末行那两个量必须分开说。`fails` 只是 **G2 的点级失配**，不是"闸门红了几条"——这个形状是
+ * add12b 做反向验证时看清楚的：注入假读之后 G13 已经 FAIL、退出码也是 1，可 stdout 的最后一行
+ * 照样印 `fails=0`，而人（和日志）最后看的就是这一行。⇒ ① 列名改成 `点失配=`（说清它属于谁）；
+ * ② 补一列 `闸门=P/T PASS`，红的条目把 id 直接列出来；③ 登记表自身上自检：id 一旦重复，一条
+ * FAIL 会被同名的另一条盖掉——那是比漏判更糟的形状，因为它让"我看到全绿"这句话失去意义。*/
+const GIDS=new Set(G.map((g)=>g.id));
+if(G.length===0||GIDS.size!==G.length)
+  throw new Error("闸门登记表有问题：条数 "+G.length+"，唯一 id "+GIDS.size
+    +"（id 重复＝一条 FAIL 会被同名的另一条盖掉，汇总数与退出码都不再可信）");
+const GPASS=G.filter((g)=>g.ok).length;
 const GTEXT=G.map((g)=>(g.ok?"PASS ":"FAIL ")+g.id+"  "+g.note).join("\n")+"\n"
   +"points="+points+" 判定="+(points-obsOnly)+" 观察="+obsOnly
-  +" 点行="+LAYER_POINTS.length+" fails="+fails.length+"\n";
+  +" 点行="+LAYER_POINTS.length+" 点失配="+fails.length
+  +" 闸门="+GPASS+"/"+G.length+" PASS"
+  +(GPASS===G.length?"":"　红： "+G.filter((g)=>!g.ok).map((g)=>g.id).join(" ")
+    +"（点失配＝G2 的点级失配，与闸门红不红是两个量；权威判据是本列与退出码）")+"\n";
 const GOUT=OUT.replace(/\.jsonl$/,".gate.txt");
 if(GOUT===OUT) throw new Error("--out 必须以 .jsonl 结尾，否则闸门文本会覆盖 golden："+OUT);
 const RAW_LINE=JSON.stringify({t:"raw",lo:"0",hi:hex(PRG.length,5),bank:0x2000,

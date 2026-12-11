@@ -16,7 +16,7 @@ ede3164730184d8c3952a409952837318335c691ca02c7909cc1b1a578a4e3cc  evidence/p5c15
 # 批次第二段（本次）：网格工具 tools/arithgrid.js 首跑→G0..G10 全过。
 # ★fix15 是**空操作草稿**（锚点选在同一行两侧，删了又插回原地；fix16 是其执行版）——
 #   与 P5c14 的 fix18/fix19 同一登记口径：登记条数 ≠ 有效改动条数。
-a91bf7ac3c1d5a7c173111b2494f528390571b2d1fb7bf8653b684e8c2082893  tools/arithgrid.js
+9ad9824befe9d957bdcc14c0b5ed5e7f8a1bdd84299f3eb09d5e7e4c0c6b8f38  tools/arithgrid.js
 45d5fed7b6ab12499de14c0ea2aa9928b85f2076405093a1dce07ce66e00d010  evidence/p5c15_producer_fix7.py
 ebb46a38295841d0c4818983b649f6301f63d94546ac505c6b2f9d4a601c8912  evidence/p5c15_producer_fix8.py
 117a3ccc48c7d0649d3a1aca0d6803aecc675cac8efde8bff43dd27f9e88c157  evidence/p5c15_producer_fix9.py
@@ -161,8 +161,8 @@ ff5a2b2b5fc1c4beaad78de1b7668a6876adc7357071bcc6d8a0459f91edfbbf  evidence/p5c15
 e854549c98c89025e080613400cab1dabd3d66f3cc3eeef40bdf1b111f0453ac  evidence/p5c15_producer_fix38.py
 # ── 本段新增的入库产物（golden 与闸门文本；重跑必逐字节相同）──────────────────
 6572efe96d55b8c7cc8e3e80769f7325dbdf7f9eb6dc5caf3ebbe45dcade6c14  tapes/dd2_arith_grid_v1.jsonl
-437647bd1eeda67fac8c913c2e2cb5e5880941be391d2004c8c7f8114d9a754b  tapes/dd2_arith_grid_v1.gate.txt
-61a9ad5c264b122a2abfe3cdbe7f62230a84a7e4211f1871345a489fe16d788a  evidence/p5c15_gate.txt
+214bfbc0112a9381c79d70d2ef74097a9359063ab8195bbe5bbb6ef3af803da8  tapes/dd2_arith_grid_v1.gate.txt
+5d4910f7704971ac8b946269e60325dff5e0e70aeafc3d694c56aca53d90fddf  evidence/p5c15_gate.txt
 # ── 批次第九段（本段）：io-mirror 从观察域搬进判定域（add10＋add10b），G13 重写 ──────
 # 依据＝参照机 boards/dd2/memory.js 的总线译码，按源码结构核而不是背结论：
 #   read():67  if(addr<0x2000){ value=this.dataBus=this.mem[addr&0x7ff]; }   ← 排在 io 派发之前
@@ -317,3 +317,31 @@ ee80bd1dd6260be9de69024a8037181a7ee9d63bd2d734e8216d58a1961481a0  evidence/p5c15
 # ★哈希同步重算：工具 e2bb84dc→a91bf7ac、golden 7dbdbf29→6572efe9、闸门文本 5f5ace4c→437647bd、
 #   证据闸门文本 9dd27a97→61a9ad5c（tail -n +4 与闸门文件 cmp 相同）。
 f2b3968431c501322a6a625b39091d77c035d8c033d08a5588dc622e186ebb17  evidence/p5c15_producer_add12b.py
+# 批次第十一段·第三件＝add13（本件）：汇总行把"点级失配"与"闸门红没红"混成一个读数——列名、列数、
+# 登记表自检一起补；顺带把注记里写死的条数换成指向正文的指针
+# 现场起因（不是找茬，是 add12b 反向验证时亲眼看到的）：注入假读之后 stdout 上
+#   `FAIL G13-io-domain` 印出来了、`process.exitCode` 也是 1，**可末行照样印 `fails=0`**。
+#   `fails` 从来只是 G2 的点级失配（`gate("G2-...",fails.length===0&&...)`），列名却长得像
+#   "总共失败几个"——而人眼和日志最后接触的就是这一行。⇒ 与 fix39（`判定=points-obsOnly` 把观察
+#   减两遍）同一族：**一个名字挂两个量，其中一个还是空的**。
+# 三件事：① `fails=` → `点失配=`（点级失配是 G2 的私有量，不许冒充总失败数）；② 末行补
+#   `闸门=P/T PASS`，有红条目就把 id 直接列进行里——这一列由 G 现算，不是把"19"再抄一遍；
+#   ③ 登记表自检：条数≠唯一 id 数、或条数为零 ⇒ 直接抛（id 重复会让一条 FAIL 被同名的另一条盖掉，
+#   那时"我看到全绿"这句话就没有意义了——比漏判更糟，因为它看起来像判据）。
+# 注记勘正：`evidence/p5c15_gate.txt` 第二行原先写死"探针 12/3/10/12=37 根  闸门 19 条"，换成指向
+#   正文的指针（条数与 PASS 数在末行、探针根数见 G9/G12 注记）。写死过一次的地方，加一条闸门就变
+#   第二句假话——本清单第十段已经为一句"语法门不过就不写盘"付过一次账了。
+# ★反向验证（G18 口径，临时注入件跑完即删）：同一条假读（假装 $4001 读回≠读前锁存）下末行变成
+#   `… 点失配=0 闸门=18/19 PASS　红： G13-io-domain（点失配＝G2 的点级失配…权威判据是本列与退出码）`
+#   且退出码 1；`点失配` 仍是 0 —— 这正好演示两个量**本来就该分家**，改完之后末行不再骗人。
+# 本件**不动 golden**：`tapes/dd2_arith_grid_v1.jsonl` 哈希与 add12b 入库态相同（`6572efe9…`，
+#   末行汇总不在 golden 里；head.counts 里那个 mismatch 是同一个点级量的 JSON 名字，本件不改它）。
+# 生产者自绊一处按纪律登记：生成器把含 JS `\n` 转义的锚点写进**普通三引号**里，Python 先把
+#   `\n` 变成真换行 ⇒ 生产现场 PASS1 报"锚点命中 0 次"。修成 `r\'\'\'`（raw）包住所有 OLD/NEW 块。
+#   这条对以后所有生产者都成立：锚点里带反斜杠转义，就必须 raw。
+# 本段读数（工具自计）：19 条闸门全 PASS，points=14212 判定=14208 观察=4 点行=14212 点失配=0
+#   闸门=19/19 PASS，层 119；同参数两跑 golden／闸门文本／stdout 三路 cmp 逐字节相同；14,212 条
+#   点行与已入库 golden 逐字节 cmp 相同。
+# ★哈希同步重算：工具 a91bf7ac→9ad9824b、闸门文本 437647bd→214bfbc0、证据闸门文本
+#   61a9ad5c→5d4910f7（tail -n +4 与闸门文件 cmp 相同）；golden 不变。
+f87d26c2dfa159521581bc36a43b6fc037f91d1bc0bfdc3eb2e0bf90cb6e5edf  evidence/p5c15_producer_add13.py
