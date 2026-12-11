@@ -86,6 +86,8 @@ pub fn snapshot(bus: &Apple2Bus) -> DomainSnapshot {
     DomainSnapshot {
         score: Bcd16::new(ram[CUR_SCORE], ram[CUR_SCORE + 1]),
         high_score: Bcd16::new(ram[HIGH_SCORE], ram[HIGH_SCORE + 1]),
+        // The restart flag is domain-only — no RAM byte feeds it.
+        restart_pending: false,
 
         difficulty: ram[DIFFICULTY],
         desired_gun_angle: ram[DESIRED_GUN_ANGLE],

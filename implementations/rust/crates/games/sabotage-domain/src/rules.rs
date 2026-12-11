@@ -77,6 +77,25 @@ pub fn subtract_score_clamped(current: Bcd16, delta: Bcd16) -> Bcd16 {
     }
 }
 
+/// `$400E-$4029`: the warm-init high-score copy — the current score becomes
+/// the new high score when it ties or beats the stored one.
+///
+/// The machine compares the raw bytes, high byte first: `LDA $42EC`/
+/// `CMP $42E7` (a strictly lower high byte skips the copy, a strictly
+/// higher one takes it), then `LDA $42EB`/`CMP $42E6` (only a strictly
+/// lower low byte skips it; an equal one falls through to the copy). That
+/// is an unsigned lexicographic tuple compare of `(hi, lo)` — **not** a
+/// decimal decode: an invalid BCD nibble sorts by its raw byte, which
+/// [`Bcd16::value`] would decode arithmetically differently (the `$9A` vs
+/// `$A0` case the tests pin).
+pub fn promote_high_score(score: Bcd16, high: Bcd16) -> Bcd16 {
+    if (score.hi, score.lo) >= (high.hi, high.lo) {
+        score
+    } else {
+        high
+    }
+}
+
 /// `$441C`: paratroopers are only considered while no saboteur is on the
 /// ground, no mode/delay transition is pending and the bomber phase is off.
 pub fn para_drop_gate_open(snapshot: &DomainSnapshot) -> bool {
@@ -424,5 +443,51 @@ mod tests {
         assert_eq!(table_at(&PARA_THRESHOLDS, 5), 0xfe);
         assert_eq!(table_at(&FLIER_THRESHOLDS, 3), 0xae);
         assert_eq!(table_at(&FLIER_ROWS, 5), 0x4a);
+    }
+
+    #[test]
+    fn promote_high_score_copies_a_beating_or_tying_score() {
+        // A higher score replaces the stored high.
+        assert_eq!(
+            promote_high_score(Bcd16::new(0x34, 0x12), Bcd16::new(0x00, 0x00)),
+            Bcd16::new(0x34, 0x12)
+        );
+        // A lower one leaves it alone.
+        assert_eq!(
+            promote_high_score(Bcd16::new(0x12, 0x00), Bcd16::new(0x99, 0x09)),
+            Bcd16::new(0x99, 0x09)
+        );
+        // A tie falls through to the copy (the second CMP's equal case).
+        assert_eq!(
+            promote_high_score(Bcd16::new(0x05, 0x01), Bcd16::new(0x05, 0x01)),
+            Bcd16::new(0x05, 0x01)
+        );
+        // The high byte decides first: `$00FF` loses to `$0100` even though
+        // the decimal decode of `$00FF` (165) exceeds `$0100` (100) — the
+        // byte compare is the machine's, not the decode's.
+        assert_eq!(
+            promote_high_score(Bcd16::new(0xff, 0x00), Bcd16::new(0x00, 0x01)),
+            Bcd16::new(0x00, 0x01)
+        );
+    }
+
+    #[test]
+    fn promote_high_score_compares_bytes_not_decimal_values() {
+        // Invalid BCD: the machine's CMP orders raw bytes, and the decode
+        // of `$9A` (100) equals the decode of `$A0` (100) — value() cannot
+        // tell the pair apart, the byte compare keeps the higher byte.
+        assert_eq!(
+            promote_high_score(Bcd16::new(0x9a, 0x00), Bcd16::new(0xa0, 0x00)),
+            Bcd16::new(0xa0, 0x00)
+        );
+        assert_eq!(
+            Bcd16::new(0x9a, 0x00).value(),
+            Bcd16::new(0xa0, 0x00).value()
+        );
+        // The low byte breaks a high-byte tie the same raw way.
+        assert_eq!(
+            promote_high_score(Bcd16::new(0x0a, 0x00), Bcd16::new(0x99, 0x00)),
+            Bcd16::new(0x99, 0x00)
+        );
     }
 }

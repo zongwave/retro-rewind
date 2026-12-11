@@ -59,23 +59,31 @@
 //!   the three RNG mixes, the clamped score tail) — runs from both fire
 //!   sources in the tick: the keyboard fire branch and the paddle button.
 //!   The muzzle-flash screen draw and the sound tail stay out.
+//! - `$41E8` gun-timer tail: [`gun_timer_step`](crate::updates::gun_timer_step)
+//!   — the DEC `$42E8`, the `$FF` explode edge (the gun angle to zero, the
+//!   `explode_gun` shrapnel spawn, the `$64` reload) and the warm-init jump
+//!   — closed the tick after the turret step. The `redraw_gun` screen draw
+//!   and the `$6C5B` once flag stay out; the warm-init jump arrives as the
+//!   high-score copy plus the sticky `restart_pending` flag (the warm-init
+//!   board reset itself is a pending slice).
 //!
 //! Not yet migrated (each will land as its own diffed slice): the `$69D6`
-//! detonation tail, the gun-timer tail (`$41E8` — DEC `$42E8`, the explode
-//! trigger and the warm-init jump) and the score path (increase/reduce/
-//! display).
+//! detonation tail, the score path (increase/reduce/display) and the
+//! `warm_init`/`init_game` restart transition that consumes
+//! `restart_pending`.
 //!
 //! `$5EAC` shell update joined the tick as a motion-only slice: the screen
 //! probe that retires shells on para/bomb/flier hits reads HIRES and stays
 //! out of the domain model (the collision rules live in `rules.rs`).
 
 use crate::input::{check_button_step, turret_input_step, ButtonWorld, GunInput, TurretInputWorld};
-use crate::rules::gun_turn_step;
+use crate::rules::{gun_turn_step, promote_high_score};
 use crate::state::DomainSnapshot;
 use crate::updates::{
-    check_sabotage, fire_shell_step, frame_head_step, update_bomb_drop, update_bombs,
-    update_flier_create, update_fliers, update_para_drop, update_paras, update_shells,
-    update_shrapnel, FireWorld, FrameHeadWorld, ParaDropWorld, ParaWorld,
+    check_sabotage, fire_shell_step, frame_head_step, gun_timer_step, update_bomb_drop,
+    update_bombs, update_flier_create, update_fliers, update_para_drop, update_paras,
+    update_shells, update_shrapnel, FireWorld, FrameHeadWorld, GunTimerOutcome, GunTimerWorld,
+    ParaDropWorld, ParaWorld,
 };
 
 /// Advance the domain model by one fixed-step frame.
@@ -153,6 +161,14 @@ use crate::updates::{
 /// difficulty increment, the mode counters and the wave flip. The drop and
 /// flier gates below then read the delay/bomber/wave/threshold bytes the
 /// head just wrote — the same order the machine's frame runs them.
+///
+/// The `$41E8` gun-timer tail closes the frame: after the turret step the
+/// machine DECs `$42E8`, runs `explode_gun` once on the `$FF` edge (the gun
+/// angle goes to zero, the shrapnel burst spawns, the timer reloads `$64`)
+/// and leaves for `warm_init` (`$400E`) when the DEC hits zero. The tick
+/// cannot leave the frame, so the restart arrives as warm init's first
+/// deterministic action — the high-score copy — plus the sticky
+/// `restart_pending` flag.
 pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) {
     // `$40B4`: the frame-head state machine opens every machine frame —
     // the delay/bomber dispatch, the bomber reset + difficulty increment
@@ -335,6 +351,27 @@ pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) {
     // clamp the machine performs.
     snapshot.current_gun_angle =
         gun_turn_step(snapshot.current_gun_angle, snapshot.desired_gun_angle);
+
+    // `$41E8-$4204`: the gun-timer tail — the frame's last bytes. A zero
+    // timer jumps straight back to `MAIN`; the `$FF` edge explodes the gun
+    // (angle zero, shrapnel spawn, timer reload `$64`); the DEC then ends
+    // the frame — a zero result leaves the machine for `warm_init` ($400E).
+    // The tick cannot leave the frame, so the restart arrives as warm init's
+    // first deterministic action (the high-score copy) plus the sticky
+    // `restart_pending` flag.
+    match gun_timer_step(&mut GunTimerWorld {
+        exploding_gun_counter: &mut snapshot.exploding_gun_counter,
+        current_gun_angle: &mut snapshot.current_gun_angle,
+        shrapnel: &mut snapshot.shrapnel,
+        shrapnel_cursor: &mut snapshot.shrapnel_cursor,
+        rng: &mut snapshot.rng_state,
+    }) {
+        GunTimerOutcome::Continued => {}
+        GunTimerOutcome::Restart => {
+            snapshot.high_score = promote_high_score(snapshot.score, snapshot.high_score);
+            snapshot.restart_pending = true;
+        }
+    }
 }
 
 /// `$4258`/`$419E`: the JSR the fire requests perform — allocate a shell
@@ -355,7 +392,7 @@ fn fire_shell_now(snapshot: &mut DomainSnapshot) {
 mod tests {
     use super::*;
     use crate::entities::{Bomb, Flier, Para, Shell, Shrapnel};
-    use crate::score::Fixed8x8;
+    use crate::score::{Bcd16, Fixed8x8};
     use crate::state::{BOMB_SLOTS, FLIER_SLOTS, PARA_SLOTS, SHELL_SLOTS};
     use crate::updates::FLIER_ROWS;
 
@@ -635,9 +672,74 @@ mod tests {
             },
         );
         // `$5DEA-$5DED`: the nonzero timer returns before the slot scan —
-        // no record wakes (the tick does not step the timer itself; the
-        // gun-timer tail is a pending slice).
+        // no record wakes. The frame tail then DECs the timer to zero, so
+        // the restart flag rides along (the tail slice lands below).
         assert!(snapshot.shells.iter().all(|shell| !shell.is_active()));
+        assert!(snapshot.restart_pending);
+        assert_eq!(snapshot.exploding_gun_counter, 0);
+    }
+
+    #[test]
+    fn the_gun_timer_tail_decays_and_the_ff_edge_explodes() {
+        // `$FF`: the tail explodes the gun — the angle goes to zero, the
+        // burst spawns, the timer reloads `$64` and the DEC lands on `$63`:
+        // the frame continues, no restart.
+        let mut snapshot = DomainSnapshot {
+            current_gun_angle: 0x20,
+            desired_gun_angle: 0x20,
+            exploding_gun_counter: 0xff,
+            paddle_prev: [0x34, 0x34],
+            ..DomainSnapshot::default()
+        };
+        tick(&mut snapshot, GunInput::default());
+        assert_eq!(snapshot.current_gun_angle, 0);
+        assert_eq!(snapshot.exploding_gun_counter, 0x63);
+        assert!(snapshot
+            .shrapnel
+            .iter()
+            .any(|fragment| fragment.status != 0));
+        assert!(!snapshot.restart_pending);
+        assert_eq!(snapshot.high_score, Bcd16::ZERO);
+    }
+
+    #[test]
+    fn the_timer_expiry_promotes_the_score_and_raises_the_restart_flag() {
+        // `$01`: the DEC hits zero — the machine would leave for warm
+        // init. The tick copies the score into the high score (warm init's
+        // first deterministic action) and raises the sticky flag. No explode
+        // edge, so the angle and the empty board stay.
+        let mut snapshot = DomainSnapshot {
+            score: Bcd16::new(0x34, 0x12),
+            high_score: Bcd16::ZERO,
+            current_gun_angle: 0x20,
+            desired_gun_angle: 0x20,
+            exploding_gun_counter: 1,
+            paddle_prev: [0x34, 0x34],
+            ..DomainSnapshot::default()
+        };
+        tick(&mut snapshot, GunInput::default());
+        assert!(snapshot.restart_pending);
+        assert_eq!(snapshot.high_score, Bcd16::new(0x34, 0x12));
+        assert_eq!(snapshot.exploding_gun_counter, 0);
+        assert_eq!(snapshot.current_gun_angle, 0x20);
+        assert!(snapshot
+            .shrapnel
+            .iter()
+            .all(|fragment| !fragment.is_active()));
+    }
+
+    #[test]
+    fn the_restart_copy_spares_a_beaten_high_score() {
+        let mut snapshot = DomainSnapshot {
+            score: Bcd16::new(0x11, 0x00),
+            high_score: Bcd16::new(0x00, 0x34),
+            exploding_gun_counter: 1,
+            paddle_prev: [0x34, 0x34],
+            ..DomainSnapshot::default()
+        };
+        tick(&mut snapshot, GunInput::default());
+        assert!(snapshot.restart_pending);
+        assert_eq!(snapshot.high_score, Bcd16::new(0x00, 0x34));
     }
 
     #[test]

@@ -62,6 +62,13 @@ pub const GROUND_STEP: i16 = 5;
 pub struct DomainSnapshot {
     pub score: Bcd16,
     pub high_score: Bcd16,
+    /// The gun-timer tail expired this frame: the machine left `MAIN` for
+    /// `warm_init` (`$400E`), a frame the tick cannot express, so the tick
+    /// raises this flag instead — after copying the score into the high
+    /// score, warm init's first deterministic action. Domain-only: the
+    /// flag has no RAM byte. It is sticky until the caller performs the
+    /// restart transition (the warm-init board reset — a pending slice).
+    pub restart_pending: bool,
 
     pub difficulty: u8,
     pub desired_gun_angle: u8,
@@ -120,6 +127,7 @@ impl Default for DomainSnapshot {
         Self {
             score: Bcd16::ZERO,
             high_score: Bcd16::ZERO,
+            restart_pending: false,
             difficulty: 0,
             desired_gun_angle: 0,
             current_gun_angle: 0,

@@ -644,6 +644,104 @@ pub fn fire_shell_step(world: &mut FireWorld<'_>) -> bool {
     true
 }
 
+/// What the gun-timer tail decided this frame: the machine either continues
+/// the main loop or leaves it for the warm restart.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GunTimerOutcome {
+    /// The timer stayed live (or was zero — the tail jumped straight back).
+    /// The machine `JMP`s to `MAIN`.
+    Continued,
+    /// The DEC hit zero — the machine `JMP`s to `warm_init` (`$400E`). The
+    /// tick has nowhere to jump, so the caller mirrors warm init's first
+    /// deterministic action (the high-score copy) and raises the snapshot's
+    /// restart flag (see
+    /// [`DomainSnapshot::restart_pending`](crate::state::DomainSnapshot::restart_pending)).
+    Restart,
+}
+
+/// The state the gun-timer tail (`$41E8-$4204`) touches: the timer itself,
+/// the gun angle `explode_gun` zeroes, the shrapnel board the explosion
+/// spawn writes and the RNG/scan cursor the spawn spends.
+pub struct GunTimerWorld<'a> {
+    /// `$42E8` — the gun-destroy timer: read every frame, reloaded `$64` on
+    /// the explode edge, DEC'd otherwise.
+    pub exploding_gun_counter: &'a mut u8,
+    /// `$42EA` — the current gun angle; `explode_gun` stores zero into it.
+    /// The zero breaks the `4..=52` contract the other writers keep — that
+    /// is the machine's behavior: `fire_shell_step`'s entry gate
+    /// (`$42E8 != 0`) returns before its angle assertion, and
+    /// [`gun_turn_step`](crate::rules::gun_turn_step) is pure wrapping
+    /// arithmetic, so turning from zero is safe (0 → at most +4 a frame).
+    pub current_gun_angle: &'a mut u8,
+    /// The `$5850` records (twelve parallel fields, fourteen slots).
+    pub shrapnel: &'a mut [Shrapnel; SHRAPNEL_SLOTS],
+    /// `$52E5` — the shrapnel slot-scan cursor.
+    pub shrapnel_cursor: &'a mut u8,
+    /// `$42E4`/`$42E5` — the RNG word, low byte `$42E4` in the low half.
+    pub rng: &'a mut u16,
+}
+
+/// `$41E8-$4204`: the gun-timer tail — the last bytes of the machine frame.
+///
+/// The sequence is the machine's:
+///
+/// - `$41E8-$41ED`: `LDA $42E8`/`BNE` — a zero timer jumps straight back to
+///   `MAIN`; nothing is written, not even the DEC.
+/// - `$41F0-$41F9`: `CMP #$FF` — the `$FF` edge runs `explode_gun` (`$6C06`)
+///   once and reloads the timer with `$64`.
+/// - `$41FC-$4204`: `DEC $42E8`; a zero result leaves for `warm_init`
+///   (`$400E`) instead of back to `MAIN` — the [`GunTimerOutcome::Restart`]
+///   the tick turns into the high-score copy plus the restart flag.
+///
+/// `explode_gun` (`$6C06-$6C30`) writes, inside the domain:
+///
+/// - `$6C06-$6C08`: `LDX #$00`/`STX $42EA` — the gun angle goes to zero
+///   (the contract note lives on [`GunTimerWorld::current_gun_angle`]).
+/// - `$6C1B-$6C30`: six `PHA`s spawn the burst through `add_shrapnel`
+///   (`$510E`) — the push order (bottom → top) is `$04,$12,$02,$A4,$00,$FC`
+///   and the callee's eight-`PLA` discipline pops the `JSR` return address
+///   plus the six parameters (the `spawn` module doc pins the convention;
+///   the stack balances because `$513D`/`$5140` re-push the address bytes).
+///   The spawn map: kind=`$04`, row=`$A4`, col_lo=`$02`, col_hi=`$12`,
+///   x/y velocity bias raw = `$00`/`$FC`.
+///
+/// Out of the domain: the `redraw_gun` JSR at `$6C0B` (the screen XOR and
+/// the `$42E9` old-angle latch — the fixture does not diff `$42E9`), the
+/// `$6C5B` once flag and the `draw_gun_base` (`$6C31`) screen XOR it gates.
+pub fn gun_timer_step(world: &mut GunTimerWorld<'_>) -> GunTimerOutcome {
+    // `$41E8-$41ED`: a zero timer returns without writing anything — the
+    // DEC itself is skipped.
+    if *world.exploding_gun_counter == 0 {
+        return GunTimerOutcome::Continued;
+    }
+    // `$41F0-$41F9`: the `$FF` edge — explode once, reload the timer.
+    if *world.exploding_gun_counter == 0xff {
+        // `$6C06-$6C08`: the gun angle goes to zero.
+        *world.current_gun_angle = 0;
+        // `$6C1B-$6C30`: the burst — the six bytes explode_gun pushes.
+        let spawn = ShrapnelSpawn {
+            kind: 0x04,
+            row: 0xa4,
+            col_lo: 0x02,
+            col_hi: 0x12,
+            x_velocity_bias_raw: 0x00,
+            y_velocity_bias_raw: 0xfc,
+        };
+        let result = add_shrapnel(world.shrapnel, *world.rng, *world.shrapnel_cursor, &spawn);
+        *world.rng = result.rng;
+        *world.shrapnel_cursor = result.last_slot;
+        // `$41F7-$41F9`: reload the timer with `$64`.
+        *world.exploding_gun_counter = 0x64;
+    }
+    // `$41FC-$4204`: DEC — a zero result leaves the frame for warm init.
+    *world.exploding_gun_counter = world.exploding_gun_counter.wrapping_sub(1);
+    if *world.exploding_gun_counter == 0 {
+        GunTimerOutcome::Restart
+    } else {
+        GunTimerOutcome::Continued
+    }
+}
+
 #[cfg(test)]
 mod flier_create_tests {
     use super::*;
@@ -2847,6 +2945,187 @@ mod fire_shell_tests {
         let mut rng = 0;
         let mut score = Bcd16::ZERO;
         fire(&mut shells, 53, 0, &mut rng, &mut score);
+    }
+}
+
+#[cfg(test)]
+mod gun_timer_tests {
+    use super::*;
+
+    /// Runs `gun_timer_step` once over the given state.
+    fn step(
+        counter: &mut u8,
+        angle: &mut u8,
+        shrapnel: &mut [Shrapnel; SHRAPNEL_SLOTS],
+        cursor: &mut u8,
+        rng: &mut u16,
+    ) -> GunTimerOutcome {
+        gun_timer_step(&mut GunTimerWorld {
+            exploding_gun_counter: counter,
+            current_gun_angle: angle,
+            shrapnel,
+            shrapnel_cursor: cursor,
+            rng,
+        })
+    }
+
+    #[test]
+    fn a_zero_timer_jumps_back_without_writing() {
+        // `$41E8-$41ED`: the BNE not taken — JMP MAIN, no DEC, no spawn.
+        let mut counter = 0;
+        let mut angle = 0x20;
+        let mut shrapnel = [Shrapnel::default(); SHRAPNEL_SLOTS];
+        let mut cursor = 5;
+        let mut rng = 0xabcd;
+        assert_eq!(
+            step(
+                &mut counter,
+                &mut angle,
+                &mut shrapnel,
+                &mut cursor,
+                &mut rng
+            ),
+            GunTimerOutcome::Continued
+        );
+        assert_eq!(counter, 0);
+        assert_eq!(angle, 0x20);
+        assert_eq!(shrapnel, [Shrapnel::default(); SHRAPNEL_SLOTS]);
+        assert_eq!(cursor, 5);
+        assert_eq!(rng, 0xabcd);
+    }
+
+    #[test]
+    fn a_live_timer_steps_down() {
+        // `$41FC`: the plain DEC — no explode edge, no other write.
+        let mut counter = 0x05;
+        let mut angle = 0x20;
+        let mut shrapnel = [Shrapnel::default(); SHRAPNEL_SLOTS];
+        let mut cursor = 5;
+        let mut rng = 0xabcd;
+        assert_eq!(
+            step(
+                &mut counter,
+                &mut angle,
+                &mut shrapnel,
+                &mut cursor,
+                &mut rng
+            ),
+            GunTimerOutcome::Continued
+        );
+        assert_eq!(counter, 0x04);
+        assert_eq!(angle, 0x20);
+        assert_eq!(shrapnel, [Shrapnel::default(); SHRAPNEL_SLOTS]);
+        assert_eq!(cursor, 5);
+        assert_eq!(rng, 0xabcd);
+    }
+
+    #[test]
+    fn the_reloaded_timer_decays_like_any_other_value() {
+        // `$64` → `$63`: the frame after the reload steps down like any
+        // other — the `$FF` edge is the only one that explodes.
+        let mut counter = 0x64;
+        let mut angle = 0x20;
+        let mut shrapnel = [Shrapnel::default(); SHRAPNEL_SLOTS];
+        let mut cursor = 0;
+        let mut rng = 0xabcd;
+        assert_eq!(
+            step(
+                &mut counter,
+                &mut angle,
+                &mut shrapnel,
+                &mut cursor,
+                &mut rng
+            ),
+            GunTimerOutcome::Continued
+        );
+        assert_eq!(counter, 0x63);
+    }
+
+    #[test]
+    fn the_ff_edge_explodes_once_and_reloads() {
+        // `$41F0` CMP #$FF: the angle goes to zero, the burst spawns, the
+        // timer reloads `$64` — then the DEC lands on `$63`, so the frame
+        // continues.
+        let mut counter = 0xff;
+        let mut angle = 0x20;
+        let mut shrapnel = [Shrapnel::default(); SHRAPNEL_SLOTS];
+        let mut cursor = 0;
+        let mut rng = 0xabcd;
+        assert_eq!(
+            step(
+                &mut counter,
+                &mut angle,
+                &mut shrapnel,
+                &mut cursor,
+                &mut rng
+            ),
+            GunTimerOutcome::Continued
+        );
+        assert_eq!(angle, 0);
+        assert_eq!(counter, 0x63);
+        assert!(shrapnel.iter().any(|fragment| fragment.status != 0));
+        assert_ne!(rng, 0xabcd);
+    }
+
+    #[test]
+    fn the_explosion_spawn_matches_a_direct_add_shrapnel_call() {
+        // Pins the spawn map: the machine's six pushed bytes are
+        // kind `$04`, row `$A4`, col_lo `$02`, col_hi `$12`, velocity bias
+        // `$00`/`$FC` — a direct call with those bytes must land the same
+        // board, cursor and RNG.
+        let spawn = ShrapnelSpawn {
+            kind: 0x04,
+            row: 0xa4,
+            col_lo: 0x02,
+            col_hi: 0x12,
+            x_velocity_bias_raw: 0x00,
+            y_velocity_bias_raw: 0xfc,
+        };
+        let mut expected = [Shrapnel::default(); SHRAPNEL_SLOTS];
+        let result = add_shrapnel(&mut expected, 0xabcd, 0, &spawn);
+
+        let mut counter = 0xff;
+        let mut angle = 0x20;
+        let mut shrapnel = [Shrapnel::default(); SHRAPNEL_SLOTS];
+        let mut cursor = 0;
+        let mut rng = 0xabcd;
+        step(
+            &mut counter,
+            &mut angle,
+            &mut shrapnel,
+            &mut cursor,
+            &mut rng,
+        );
+
+        assert_eq!(shrapnel, expected);
+        assert_eq!(cursor, result.last_slot);
+        assert_eq!(rng, result.rng);
+    }
+
+    #[test]
+    fn the_last_tick_returns_restart() {
+        // `$01`: not the explode edge — the DEC hits zero and the machine
+        // would leave for warm init. The angle, the board and the RNG stay.
+        let mut counter = 1;
+        let mut angle = 0x20;
+        let mut shrapnel = [Shrapnel::default(); SHRAPNEL_SLOTS];
+        let mut cursor = 3;
+        let mut rng = 0xabcd;
+        assert_eq!(
+            step(
+                &mut counter,
+                &mut angle,
+                &mut shrapnel,
+                &mut cursor,
+                &mut rng
+            ),
+            GunTimerOutcome::Restart
+        );
+        assert_eq!(counter, 0);
+        assert_eq!(angle, 0x20);
+        assert_eq!(shrapnel, [Shrapnel::default(); SHRAPNEL_SLOTS]);
+        assert_eq!(cursor, 3);
+        assert_eq!(rng, 0xabcd);
     }
 }
 
