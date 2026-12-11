@@ -1,5 +1,138 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P26 分析登记：投放/造机闸门三例程 try_drop_para/try_drop_bomb/try_create_flier 机器事实与 carry 链裁决（实现分批：P26 伞兵投放 / P27 炸弹投放 / P28 造机）
+
+- **切片拆分决策**：三例程合一片过大（合计 ~700 字节反汇编、carry 链各异），
+  按子系统拆三片：**P26 = try_drop_para（`$441C`）+ drop_para（`$454D`）+
+  `$42D6` 计数器接线**；P27 = try_drop_bomb（`$6928`，加入 `$42D6` 帧）；
+  P28 = try_create_flier（`$619A`）+ `$42D7` 计数器。oracle 全在 dispatch：
+  `$441C`/`$454D`/`$6928`/`$619A`（semantic_routines.rs:46/54/47/48；
+  try_drop_para:2234、try_drop_slot:2114、drop_para:5157、try_drop_bomb:2431、
+  try_create_flier:2643）。
+- **帧事件计数器（主循环 `$412A` 起）**：`$4263`（set_to_one）≠0 才进
+  `$412F` 组：check_sabotage(`$412F`) → update_paras(`$4132`) →
+  check_button/make_sounds → update_shells(`$413B`) → update_bombs(`$413E`)
+  → **DEC `$42D6`；=0 → 重载 `$15` + try_drop_para(`$414B`) +
+  try_drop_bomb(`$414E`)** → do_updates(`$4151`：update_fliers → … →
+  update_shrapnel) → redraw_gun（`$42E8`==0）→ check_button →
+  **DEC `$42D7`；=0 → 重载 `$0A` + try_create_flier(`$4169`)**（此闸门在
+  `$4263` 组外）。tick 现状不碰两计数器。
+- **tick 重构（P26 必做）**：闸门依赖 = 伞兵记录（update_paras 后——当帧
+  landing 释放的槽可见）+ 炸弹记录（update_bombs 后——try_drop_bomb 读空槽）
+  + 机记录（update_fliers 前——机在 do_updates 里才动）。现有 tick 序
+  fliers→bombs→paras→shells 无法安置「paras 后、fliers 前」→ 重构为
+  **check_sabotage → update_paras → update_shells → update_bombs → 闸门
+  （DEC/重载 + update_para_drop）→ update_fliers → update_shrapnel**。
+  既有依赖全保：check_sabotage < update_fliers（P24，计数器见上帧）✓；
+  update_paras < update_shrapnel（P25）✓；ExplodeGun 写 `$42E8` < shrapnel
+  读 ✓；新序反而更贴机器序（paras `$4132` 先于 fliers do_updates）。
+- **空快照 tick 行为再变化（P26）**：drop_event_counter 0 → DEC → 255
+  （BNE 不触发，RNG 不受影响）；tick 空帧测期望再改（记录除两计数器外
+  不变；rng 仍 0x291B）。P28 加 `$42D7` 同理。
+- **`$42EF` 命名自纠**：快照字段 `flier_height_cap` 实为 **wave_counter**
+  （主循环 `$40D0` 清零 / `$4109` INC / `$410F` CMP #$06 / ≥6 → 1；
+  domain_snapshot_tests ≤5 断言已是波形语义）。P26 改名 `wave_counter`
+  （state.rs / domain_export.rs FLIER_HEIGHT_CAP→WAVE_COUNTER / 两测试），
+  登记为早期片命名错误修正。契约值域 0..=5（FLIER_ROWS 索引 assert）。
+- **try_drop_para 机器事实（①-⑨）**：
+  ① 守卫：`$5B28 | $42D9 | $42DA` 任一非零 → RTS。
+  ② 车道计数 `$45A1[0..39]` 清零（X=$27..0）；活伞兵（status|old_status
+  ≠0，8 槽 stride 5 `$436D/$436E`）→ INC `$45A1[para_xpos]`（para_xpos
+  ≤39 契约，越界写穿 `$45C9` 属机器 quirk，域 assert）。
+  ③ `$45D4..D7` ← $FF（X=4..1，投放记录行表预填）。
+  ④ 机扫描（X = 槽字节偏移 0/10/20/30；`$7A` 每槽 INC → 恒 4）：死机
+  （old_status `$4345`==0）留 $FF 记录；活机：`$7B`=old_x_hi(`$4347`)、
+  `$79`=(old_status>>1)&1（**bit1 方向位**：FlyRight status=2→1、
+  FlyLeft=4→0、bomber 6→1、8→0）；右向 DEY DEY（Y−2）；CPY #$00/BPL
+  符号钳位（Y≥$80 → 0）；left=`$76`=钳位 Y、right=`$77`=min(Y+5,$27)；
+  行数循环：A = flier_rows[wave]−old_y（SEC/SBC），while A≠0 { Y++;
+  A−=14 }（u8 回绕；**契约：差必须为偶**——gcd(14,256)=2，奇数机器永动
+  → 域 panic 金丝雀；Y 唯一解 k∈[0,127]，14k≡d mod 256）；记录：
+  `$45D5[$7A]`=row、`$45CD`=left、`$45D1`=right、`$45C9`=dir、
+  col = old_x_hi + (dir≠0 ? dir : 2)（右向+1、左向+2）→ `$45D9`。
+  ⑤ RNG 选槽：A = rng_lo & $1F；mod-4 环（SBC #$04 至借位 + ADC #$04）
+  → X = A mod 4 **且 ADC #$04 出口 C 恒 1**（A_prev = 252+(A0 mod 4)，
+  +4 ≥ 256）；`$78` = X。
+  ⑥ 选择环恒 `$7A`=4 轮（DEC 至 0），槽序 s, s+1, s+2, s+3 (mod 4)，
+  s = A0 mod 4。每轮先 **hi ROL×2**（PHA/ROL/PLA/ROL）：
+  rol2(a,c) = ((a>>6) | (c<<1) | (a<<2)) & 0xFF；轮 0 C0=1（⑤ 裁决），
+  轮 i>0 **C0 = (slot_{i−1}==3)**（INX 后 CPX #$04 置 C；DEC/BNE 不碰 C）。
+  候选检查（try_drop_slot）：row ≥ 8 → 跳；col ∉ [`$4614[row]`,
+  `$461C[row]`] → 跳；阻塞扫描 X=3..0（含自身）：diff = row−row[X]
+  （SEC/SBC），diff==0 或借位 → Next1；d2 = 2×diff（ASL，row<8 → ≤14）；
+  **右向（dir[X]≠0）阻塞 ⟺ left[X]+2d ≤ col ≤ right[X]+2d**（A1=d2+right
+  <col→Next1；A2=d2+left，≤col 阻塞）；**左向阻塞 ⟺
+  left[X]−2d ≤ col ≤ right[X]−2d**（SBC 负 → Next1）。无阻塞 → JSR
+  drop_para（返 `$453F`，**环继续——一次调用可落多伞兵**，≤4）。
+  ⑦ drop_para：rng_lo += $57 + **C_live**（候选扫描最后标志 op 决定——
+  DEX/BPL/BNE 不碰 C，C 来自最后 CMP/SBC/ADC 路径；域以显式 carry 变量
+  贯穿扫描裁决）；A = rng_lo_new **XOR** rng_hi；≥ `$42ED`
+  （para_drop_threshold）→ RTS。空伞兵槽（status|old_status==0）无 →
+  RTS。地面检查：ground[col] + lane_count[col] ≥ 4 → RTS。否则分配：
+  para_xpos ← col、INC lane_count[col]、para_status ← PARA_FALL_DIST[row]
+  （`$460C`）、para_ypos ← flier_old_y[选中槽×10] + $0A（`$78` = 选中槽，
+  候选扫描不碰）。
+  ⑧ 表数据（RAM 对拍目标）：flier_rows `$6277` = [04 12 20 2E 3C 4A 58
+  66]（索引 0..5 契约）；LANE_WINDOW_LO `$4614` = [05 05 07 09 0B 0D 0F
+  11]；LANE_WINDOW_HI `$461C` = [22 22 20 1E 1C 1A 18 16]；PARA_FALL_DIST
+  `$460C` = [85 89 8E 93 97 9C A1 A5]。
+  ⑨ 记录布局：机 stride 10（old_status `$4345`、old_y `$4346`、old_x_hi
+  `$4347`、old_x_lo `$4348`、status `$4349`、y `$434A`、x_hi `$434B`、
+  x_lo `$434C`、x_vel `$434D`、y_vel `$434E`）；伞兵 stride 5（status
+  `$436D`、old_status `$436E`、x `$436F`、y `$4370`、old_y `$4371`）；
+  ground `$43E5`+col。scratch：`$45A1` 车道计数 40、`$45C9/D1/D5/D9` 四
+  记录、`$74-$7E` 零页。
+- **try_drop_bomb 机器事实（P27 实现；⑩-⑮）**：
+  ⑩ 守卫：`$42DA`==0 → RTS；`$42D9`≠0 → RTS；**`$42DB`==0 → RTS**
+  （bomb_drop_ctr 非零才投；波形 ramp 写 (difficulty+1)*4，投一次 DEC）。
+  ⑪ 空炸弹槽：**先槽 1**（status `$6B52` | old `$6B4A`）后槽 0
+  （`$6B51/$6B49`）；无 → RTS。布局 = P19 字段 stride 2（base `$6B49`、
+  footprint 18）。
+  ⑫ 机扫描（Y=0/10/20/30）：old_status==0 → next；x_vel(`$434D`) bit7
+  （BMI）→ 左向：需 old_x_hi ∈ [$1C,$20)，投点 = old_x_hi **−1**
+  （SBC #$00，C=0 自 CMP #$20）；右向：需 old_x_hi ∈ [4,8)，投点 =
+  old_x_hi **+3**（ADC #$03，C=0 自 CMP #$08）。
+  ⑬ TryDrop：**bomb_x_hi[槽] ← 投点先写**（冲突检查前——**候选被跳后
+  仍残留，quirk**）；`$78`=投点+8、`$77`=投点+8−$0D=投点−5（SEC/SBC）。
+  ⑭ 冲突检查**仅当候选 old_y == flier_rows[0]（$04）**：扫其它机槽
+  （X≠Y，stride 10）：他机 old_y==$04 且 old_x_hi ∈ [$77,$78) → 冲突 →
+  下一候选；否则 DropBomb。候选 old_y ≠ $04 → 直接 DropBomb。
+  ⑮ DropBomb：bomb_status ← flier_x_vel[Y]（**机速度字节即炸弹 status**）、
+  bomb_x_lo ← flier_old_x_lo(`$4348`)、bomb_y ← flier_old_y + $0B、
+  bomb_vel_idx ← 0、DEC `$42DB`。多候选：冲突 → 下一机，后选 TryDrop
+  覆写 bomb_x_hi；全冲突 → 残留最后 TryDrop 值。
+- **try_create_flier 机器事实（P28 实现；⑯-㉑）**：
+  ⑯ 守卫：`$5B28 | $42D9` ≠0 → RTS。
+  ⑰ RNG：lo += **$43**（CLC；常数异于其它 LCG）；carry → hi += 1。新 lo
+  ≥ `$42EE`（flier_create_threshold）→ RTS。
+  ⑱ 空机槽：old_status|status == 0（stride 10，先 0 后 10/20/30）；无 →
+  RTS。
+  ⑲ 车道哈希：`$75` = wave_counter+1、`$74`=0；8 轮 {ROR `$75`（carry-in
+  = 上轮 SBC 或入场 C——**裁决：入场 C=0**，CMP $42EE 落空路径 + CLC/CPX
+  链）；ROR `$74`（承 `$75` bit0）；A = rng_hi − `$74`（SEC/SBC），无借位
+  保留、有借位还原（max 跟踪）}；`$77` = 结果。
+  ⑳ 方向：`$76` = rng_lo & 1（新 lo）；0 → FlyRight（x_hi←$FE、
+  x_vel←$03、status 基 2）；1 → FlyLeft（x_hi←$26、x_vel←$FD、基 4）。
+  ㉑ 车道扫描（`$79`=wave_counter 次尝试预算）：活机（status≠0）diff =
+  flier_rows[`$77`] − y(`$434A`)；diff < $0B 或 ≥ $F5 → 同行：
+  TYPE_TABLE[status]（`$6281`=[01 01 00 01 01 01 00 01]，status 8 →
+  `$6289`=01）== `$76` → Next（不阻塞）；≠ → NextLane（`$77`+1，>
+  wave_counter → 0；DEC `$79`；=0 → GiveUp RTS；否则重扫）。全过 → 生成：
+  y ← flier_rows[`$77`]、status ← 基 + (`$42DA`≠0 ? 4 : 0)、y_vel←0、
+  x_lo←0。
+- **P26 实现清单（按序）**：① state.rs：flier_height_cap → wave_counter
+  改名 + domain_export.rs WAVE_COUNTER + domain_snapshot_tests 两断言；
+  ② updates.rs：FLIER_ROWS/LANE_WINDOW_LO/LANE_WINDOW_HI/PARA_FALL_DIST
+  常量 + `update_para_drop`（显式 carry 变量贯穿候选扫描；奇偶金丝雀；
+  para_xpos≤39 assert；wave_counter≤5 assert）+ lib.rs 导出；③ clock.rs：
+  tick 重构（新序）+ 闸门 DEC/重载 + 空帧测改 + 新 tick 测；④ 新夹具
+  `domain_para_drop_tests.rs`（范式同 P25：footprint seed + pc=$441C 跑至
+  sentinel；diff_case 比伞兵记录 + RNG + 车道…车道表属 scratch 不入快照——
+  比伞兵 8 槽 + rng + `$42D6`；含表 RAM 对拍 ×4、奇偶金丝雀 should_panic、
+  多落例、C_live 两态例、阈值/满槽/高地三态不分配但 RNG 仍耗例）；
+  ⑤ 门禁四件套；⑥ 文档（evaluation.md + 两 README + 本 HANDOFF P26 实现段）。
+- 门禁基线（P25 后）：domain 93、semantic --lib 84、集成 3。
+
 ## 2026-12-11 P25 sabotage-domain D4 第八片：弹片更新 `$52EE` update_shrapnel 运动片 + RNG 活 carry 链裁决 + 帧序决策（Rust 领域线）
 
 - `update_shrapnel`（`$52EE-$5401`）运动片落地：3 参纯函数
