@@ -76,9 +76,9 @@
 //! bomb drops and the budget stays untouched.
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
-    late_entry_step, restart_step, tick, update_flier_create, update_game, DomainSnapshot, Flier,
-    GunInput, LateEntryInput, RestartInput, RestartOutcome, BOMB_SLOTS, FLIER_SLOTS, PARA_SLOTS,
-    SHELL_SLOTS, SHRAPNEL_RNG_STEP, SHRAPNEL_SLOTS,
+    late_entry_step, restart_step, tick, update_flier_create, update_game, Bcd16, DomainSnapshot,
+    Flier, GunInput, LateEntryInput, RestartInput, RestartOutcome, BOMB_SLOTS, FLIER_SLOTS,
+    PARA_SLOTS, SHELL_SLOTS, SHRAPNEL_RNG_STEP, SHRAPNEL_SLOTS,
 };
 
 /// Boot to the title, start a game with `Y`, and settle the input hardware
@@ -610,6 +610,9 @@ const HELI_MODE_HI: u16 = 0x42e3;
 const WAVE_COUNTER: u16 = 0x42ef;
 const FLIER_BASE: u16 = 0x4345;
 const FLIER_STRIDE: u16 = 10;
+const PARA_BASE: u16 = 0x436d;
+const PARA_STRIDE: u16 = 5;
+const GROUND_BASE: u16 = 0x43e5;
 
 /// Opens the bomber wave by seed and parks a leftward flier in the `$694E`
 /// drop window: the natural flip lands ~4608 frames in (past the game's
@@ -664,6 +667,42 @@ fn seed_para_wave(m: &mut SemanticMachine) {
     for slot in 1..8u16 {
         for field in 0..FLIER_STRIDE {
             m.poke(FLIER_BASE + slot * FLIER_STRIDE + field, 0);
+        }
+    }
+}
+
+/// P52: the free-fall stimulus. The drop plan cannot deliver a free-fall
+/// landing — the drop allocation's ground guard refuses drops onto columns
+/// at height 4 or more, so a dropped para's stop row stays at `$A5` (165)
+/// or lower while the longest countdown window tops out at row 102 — and
+/// the reachable free-fall state is the direct poke: `$FF`, free fall
+/// without a chute, the state the para-para collision marks. Three paras at
+/// row 4 pin the three sub-branches: column 5 on damaged unprotected ground
+/// (collateral + NoCollateral, +4, ground −1), the protected column 16 on
+/// ground 2 (NoCollateral only, +2) and clean column 3 (NoCollateral only,
+/// +2). The drop-event counter parks at `$FF` so the `$42D6` census never
+/// runs inside the span.
+fn seed_freefall_paras(m: &mut SemanticMachine) {
+    m.poke(DROP_EVENT_COUNTER, 0xff);
+    m.poke(GROUND_BASE + 5, 2);
+    m.poke(GROUND_BASE + 16, 2);
+    m.poke(GROUND_BASE + 3, 0);
+    // The para record fields in `$436D` order: status, old_status, x, y,
+    // old_y — free fall ($FF), row 4, columns 5 / 16 / 3.
+    let paras = [
+        [0xffu8, 0, 5, 4, 0],
+        [0xff, 0, 16, 4, 0],
+        [0xff, 0, 3, 4, 0],
+    ];
+    for (slot, para) in paras.iter().enumerate() {
+        for (field, &value) in para.iter().enumerate() {
+            m.poke(PARA_BASE + slot as u16 * PARA_STRIDE + field as u16, value);
+        }
+    }
+    // Clear the remaining para slots so only the seeded three are live.
+    for slot in 3..8u16 {
+        for field in 0..PARA_STRIDE {
+            m.poke(PARA_BASE + slot * PARA_STRIDE + field, 0);
         }
     }
 }
@@ -2010,6 +2049,110 @@ fn the_flier_create_gate_matches_its_rng_word_across_the_eight_seed_sweep() {
             ),
             expected_fork,
             "seed {seed}: the fork pattern moved"
+        );
+    }
+}
+
+/// P52: the free-fall collateral leg's frame-level forensics — the landing
+/// branch the P50 sweep only saw at the routine level — across an
+/// eight-seed sweep.
+///
+/// The P50 para sweep's landings were all SafeLanding: a dropped para's
+/// countdown opens its chute within six frames, long above the ground. The
+/// free-fall branch (the `< 0` latch: collateral on a damaged unprotected
+/// column, then the NoCollateral fall-through) needs a para that reaches its
+/// stop row before the chute flips — and the drop plan cannot deliver one:
+/// the drop allocation's ground guard refuses drops onto columns at height
+/// 4 or more, so a dropped para's stop row stays at `$A5` (165) or lower,
+/// while the longest free-fall reach across every (wave, lane) combination
+/// tops out at row 102. The reachable free-fall state is the direct poke —
+/// `$FF`, free fall without a chute, the state the para-para collision marks
+/// (a pending-evidence family) — parked in the `$436D` records before the
+/// first tick.
+///
+/// The stimulus (`seed_freefall_paras`): three free-fall paras at row 4 —
+/// column 5 (damaged unprotected: ground 2), column 16 (the protected
+/// column: ground 2) and column 3 (clean: ground 0) — with the drop-event
+/// counter parked at `$FF` so the census never runs inside the span. The
+/// sweep pins the whole landing decomposition: zero divergence on every
+/// frame (the machine reproduces the landing branch, the collateral ground
+/// decrement, the score adds with their RNG XOR and the shrapnel bursts
+/// exactly), the score moving at frames 55 and 58 only — the two landing
+/// moments (row 4 plus three rows a frame: stop row `$AA` crossed at frame
+/// 55, `$B4` at frame 58) — the final score 08 (damaged column +4,
+/// protected +2, clean +2), the ground table ending at 1 / 2 / 0 (collateral
+/// lowered column 5; the protected column and the clean column never moved),
+/// and the landing frame's shrapnel pool near saturation (three type-0
+/// bursts).
+#[test]
+fn the_freefall_collateral_leg_holds_across_the_eight_seed_sweep() {
+    const RNG_LO: u16 = 0x42e4;
+    const RNG_HI: u16 = 0x42e5;
+
+    for seed in 0..8u32 {
+        let mut m = boot_quiet_game(seed);
+        // The RNG seed lives in `$42E4/E5` — the same formula the P49/P51
+        // sweeps run; the landing arithmetic itself is seed-independent,
+        // the RNG streams only feed the bursts' slot allocation and fizzle.
+        m.poke(RNG_LO, seed.wrapping_mul(0x21).wrapping_add(0x13) as u8);
+        m.poke(RNG_HI, seed.wrapping_mul(0x5f).wrapping_add(0x7b) as u8);
+        seed_freefall_paras(&mut m);
+        let mut snap = m.domain_snapshot();
+        let input = quiet_input();
+        let mut score_moves: Vec<u32> = Vec::new();
+        let mut shrapnel_at_landing = 0usize;
+        for frame in 0..150u32 {
+            let score_before = snap.score;
+            tick(&mut snap, input);
+            let pc = m.run_frame(400_000);
+            assert_eq!(
+                pc, MAIN,
+                "seed {seed} frame {frame}: the machine left the loop at pc=${pc:04X}"
+            );
+            let machine = m.domain_snapshot();
+            let diffs = diff_fields(&snap, &machine);
+            assert!(
+                diffs.is_empty(),
+                "seed {seed} frame {frame}: the landing cascade diverged: {diffs:?}"
+            );
+            if snap.score != score_before {
+                score_moves.push(frame);
+            }
+            if frame == 55 {
+                shrapnel_at_landing = snap.shrapnel.iter().filter(|s| s.status != 0).count();
+            }
+        }
+        // The two landing moments: the damaged/protected pair at frame 55
+        // (stop row `$AA` at ground 2, row 4 + 3×56 = 172) and the clean
+        // column at frame 58 (stop row `$B4` at ground 0, row 181).
+        assert_eq!(
+            score_moves,
+            vec![55, 58],
+            "seed {seed}: the score moves moved — the landing moments shifted"
+        );
+        // The score decomposition: +4 (collateral + NoCollateral), +2
+        // (protected column), +2 (clean column) — BCD 08.
+        assert_eq!(
+            snap.score,
+            Bcd16::new(8, 0),
+            "seed {seed}: the final score moved"
+        );
+        // The ground table: collateral lowered column 5 (2 -> 1); the
+        // protected column 16 and the clean column 3 never moved.
+        assert_eq!(
+            snap.ground[5], 1,
+            "seed {seed}: column 5's collateral decrement moved"
+        );
+        assert_eq!(
+            snap.ground[16], 2,
+            "seed {seed}: the protected column moved"
+        );
+        assert_eq!(snap.ground[3], 0, "seed {seed}: the clean column moved");
+        // The bursts: three type-0 spawns at the landing frame saturate the
+        // fourteen-slot pool (the fizzle trims one or two by the boundary).
+        assert!(
+            shrapnel_at_landing >= 13,
+            "seed {seed}: the landing frame's shrapnel pool never filled — the bursts never spawned"
         );
     }
 }

@@ -384,6 +384,27 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
    计数器 boot `$1D`=29，闸帧 28 触发（ctr 1→0、reload `$0A`），此后每 10
    帧一闸——帧 38 = 闸帧；P49「20 字段」帧 38 分歧之谜解开 = 分歧字段含
    shrapnel[0..13]（炸弹 burst，机器 active/域零）。
+   **P52 free-fall collateral 腿帧级取证落地**：`domain_tick_frame_tests.rs`
+   新增 `the_freefall_collateral_leg_holds_across_the_eight_seed_sweep`——
+   landing 的 `< 0` 分支（collateral + NoCollateral）P50 只到 routine 级，
+   帧级全走 SafeLanding。刺激 `seed_freefall_paras`：quiet boot + RNG poke
+   （P49 公式）+ `$42D6`=0xFF（census span 内不跑）+ ground[5]=2（损坏非
+   保护列）/ ground[16]=2（保护列）/ ground[3]=0（净列）+ 三条 `$FF` para
+   row 4（`$436D` 序 status/old_status/x/y/old_y）。**可达性结论（关键取证
+   发现）**：纯投放路径不可达 free-fall 落地——drop 分配的地面守卫
+   （`ground + lane_counts >= 4` → 拒绝）使被投 para 的 stop row 恒 ≥
+   `$A5`(165)，而所有 (wave, lane) 组合的最长 free-fall 窗口（`PARA_FALL_DIST`
+   6..29 帧 × 3 行/帧，census row = wave − lane）顶多到 row 102；SafeLanding
+   地面抬升同被守卫封顶（≤4 → `$A0`=160）。唯一可达 free-fall 态 = 直 poke
+   `$FF`（free fall without chute——para-para 碰撞 `check_fall_hit`/
+   shrapnel-para 探针标记的态，均属登记 pending-evidence 族、未接线；态本身
+   机器合法）。八 seed × 150 帧**全数零分歧**——机器精确复现 landing 分支
+   （`$79` pre-motion 锁存）、collateral 地面递减、score +2 ×2 带 RNG XOR、
+   三条 type-0 burst（`COUNT_TAB[0]`=6 + RNG 抖动 6-10 片，14 槽池饱和）。
+   落地分解钉死（八 seed 全同）：f55 损坏列 +4（g5 2→1）+ 保护列 16 仅
+   NoCollateral +2（g16 恒 2——保护检查生效）、f58 净列仅 NoCollateral +2
+   （g3 恒 0——ground==0 路径）；score_moves=[55,58]、终态 score=08、ground
+   终态 1/2/0。
 5. **前端接入**：原生/WASM 渲染端口；兼容后端继续作为回归 oracle。
 
 每阶段独立提交、独立门禁；任何阶段都不得修改 `sabotage-semantic` 的行为。
@@ -438,10 +459,14 @@ timer 尾、帧头、重启/late-entry；分数路径无需新片（P38）。P40
 `$619A` 取两侧闸字，`update_flier_create` 逐字回放，八 seed 全 flier 数组
 对拍 + Δ≠0 + 钉死分叉模式（弹片常数步进 `$291B` 为新机制事实——见第 5
 节）。P52 候选（深化方向，顺延原 ②③ 编号）：② free-fall collateral 腿
-帧级取证——
- 构造伞兵带倒数落地 stimulus，把 +2/+4 分 + burst 从 routine 级推到帧级；
+帧级取证——P52 落地：`$FF` 直 poke 三分支 stimulus（纯投放路径经算术证明
+不可达——地面守卫封顶 stop row ≥ `$A5`，最长 free-fall 窗口顶多 row 102），
+八 seed 零分歧 + 落地分解钉死（损坏列 +4 / 保护列 +2 / 净列 +2——见第 5
+节）；
  ③ saboteur/check_sabotage 族多 seed 扫描（para 落地 → 地面表抬升 → 破坏者
- 交互链，帧级未测）。
+交互链，帧级未测）——P53 候选主体；另可挖 para-para 碰撞 `check_fall_hit`
+的 `$FF` 标记链（pending-evidence 族，需屏/探针建模，若建模可把 P52 的直
+poke 换成碰撞自然路径）。
 
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。

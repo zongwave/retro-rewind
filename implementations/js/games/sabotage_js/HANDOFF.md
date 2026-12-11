@@ -1,5 +1,16 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P52 sabotage-domain D4 第三十五片：free-fall collateral 腿帧级取证——八 seed × 150 帧零分歧扫描，三分支落地分解全数钉死（损坏非保护列 +4 / 保护列 16 +2 / 净列 +2）+ 可达性结论（纯投放路径不可达，`$FF` 直 poke 唯一）（Rust 领域线）
+
+- **动机（计划内）**：P52 候选②——free-fall collateral 腿（landing 的 `< 0` 分支）P50 只到 routine 级（`domain_para_landing_tests`），帧级全走 SafeLanding（伞开早于落地、score 不动）。本片把 +2/+4 分 + burst 从 routine 级推到帧级。
+- **可达性结论（关键取证发现，代码级 + 算术）**：**纯投放路径不可达 free-fall 落地**——drop 分配的地面守卫（`ground + lane_counts >= 4` → 拒绝）使被投 para 的 stop row 恒 ≥ `$A5`(165)；而所有 (wave, lane) 组合的最长 free-fall 窗口（row 4 + 3 行/帧 × 倒数帧，`PARA_FALL_DIST[0..7]` = `$85..$A5` → 6..29 帧，census row = wave − lane）顶多到 row 102。102 < 165 → 不可达。SafeLanding 地面抬升同样被守卫封顶（≤4 → stop row `$A0`=160 > 102）。boot 地面（lit block 高 3-4）亦同。**唯一可达 free-fall 态 = 直 poke `$FF`**（free fall without chute——para-para 碰撞 `check_fall_hit`（`$4CE6`）/ shrapnel-para 探针（`$5491`）标记的态，两者均属登记 pending-evidence 族、未接线；态本身机器合法，`$FF` 不衰减、3 行/帧恒速）。
+- **刺激（新增 `seed_freefall_paras`）**：quiet boot + RNG poke（P49 公式）+ `$42D6`=0xFF（census 在 span 内不跑）+ ground[5]=2（损坏非保护列）/ ground[16]=2（保护列）/ ground[3]=0（净列）+ 三条 `$FF` para row 4（`$436D` 记录序 status/old_status/x/y/old_y，槽 0-2，槽 3-7 清零）。
+- **结果**：八 seed × 150 帧**全数零分歧**——机器精确复现 free-fall 级联：landing 分支（`$79` pre-motion 锁存）、collateral 地面递减、score +2 ×2 带 RNG XOR（`increase_score` 低字节 ^2）、三条 type-0 burst（`COUNT_TAB[0]`=6 + RNG 抖动 → 6-10 片/burst，14 槽池饱和）。落地分解钉死（八 seed 全同）：**f55**——A 损坏列（ground 2 → stop `$AA`=170，y=172）：collateral（g5 2→1 + score2 + burst）+ NoCollateral（burst + score2）= +4；B 保护列 16：仅 NoCollateral +2（g16 恒 2——保护检查生效）；**f58**——C 净列（ground 0 → stop `$B4`=180，y=181）：仅 NoCollateral +2（g3 恒 0——ground==0 路径）。score_moves=[55,58] 全 seed 一致、终态 score=08、ground 终态 1/2/0。
+- **落地时序**：para row 4、3 行/帧——frame k 后 y = 4+3(k+1)；f55 y=172 > 170（ground 2）、f58 y=181 > 180（ground 0）。
+- **shrapnel 见证**：f55 池 13-14/14 active（三 burst 18-30 片入 14 槽池 + fizzle 修剪 1-2 片），span 内衰减到 0。
+- **门禁（工作区）**：semantic --lib **198**（197+1）/ domain lib **243** / 集成 3（golden/smoke/tape_digest）+ sabotage golden / fmt --check / clippy domain 0 警告、semantic 新代码 0 警告（既有 22 条在未触碰文件）/ rustdoc 零漂移（改动文件是 `cfg(test)` 模块，构造性成立）/ check_generated OK。
+- **P53 候选**：③ saboteur/check_sabotage 族多 seed 扫描（para 落地 → 地面表抬升 → 破坏者交互链，帧级未测）；另可挖：para-para 碰撞 `check_fall_hit` 的 `$FF` 标记链（pending-evidence 族，需屏/探针建模——若建模则可把本片的 `$FF` 直 poke 换成碰撞自然路径）。
+
 ## 2026-12-11 P51 sabotage-domain D4 第三十四片：flier 生成级联受控取证——步级 trace 取两侧闸字、八 seed `update_flier_create` 逐字回放一一对应钉死（机器 pre-burst / 域常数步进，分叉模式钉死）（Rust 领域线）
 
 - **动机（计划内）**：P51 候选①——把 P49 登记族 flier 生成级联的「生成决策 = f(RNG 字)」钉成一一对应（现状是四 seed 双向自然分叉 + 登记闭合，缺受控因果证据）。
