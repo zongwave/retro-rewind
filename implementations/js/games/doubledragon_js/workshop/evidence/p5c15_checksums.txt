@@ -16,7 +16,7 @@ ede3164730184d8c3952a409952837318335c691ca02c7909cc1b1a578a4e3cc  evidence/p5c15
 # 批次第二段（本次）：网格工具 tools/arithgrid.js 首跑→G0..G10 全过。
 # ★fix15 是**空操作草稿**（锚点选在同一行两侧，删了又插回原地；fix16 是其执行版）——
 #   与 P5c14 的 fix18/fix19 同一登记口径：登记条数 ≠ 有效改动条数。
-1fa29daacc6582dc3578c03826c89daf69fd098bf692577a27bf1cccbfaeee02  tools/arithgrid.js
+5a579920575ed26792b07f7dbc2ee17bfb7ad57d20daa8c1854db4dae6da91a9  tools/arithgrid.js
 45d5fed7b6ab12499de14c0ea2aa9928b85f2076405093a1dce07ce66e00d010  evidence/p5c15_producer_fix7.py
 ebb46a38295841d0c4818983b649f6301f63d94546ac505c6b2f9d4a601c8912  evidence/p5c15_producer_fix8.py
 117a3ccc48c7d0649d3a1aca0d6803aecc675cac8efde8bff43dd27f9e88c157  evidence/p5c15_producer_fix9.py
@@ -160,9 +160,9 @@ ff5a2b2b5fc1c4beaad78de1b7668a6876adc7357071bcc6d8a0459f91edfbbf  evidence/p5c15
 1de07f1344aa73758916c789d49f57b4154e528811791839843340a42f96e8a1  evidence/p5c15_producer_fix37.py
 e854549c98c89025e080613400cab1dabd3d66f3cc3eeef40bdf1b111f0453ac  evidence/p5c15_producer_fix38.py
 # ── 本段新增的入库产物（golden 与闸门文本；重跑必逐字节相同）──────────────────
-fa9e7409ce92404a545705eebc15c6badbe97404ec5f669eb67bd6c67036c715  tapes/dd2_arith_grid_v1.jsonl
-4b646406089c205b2f641e8950b9a389d8355c7e2ecebf03b5cc9a518cd389ee  tapes/dd2_arith_grid_v1.gate.txt
-c35fe2e855a3cb314da8893b227c552f59584a9c7222104f6013283ee7e017be  evidence/p5c15_gate.txt
+167e2f93643dc2ccbe41db3340f92f4def474bc74aeeb4518c9dbeefbe6a875b  tapes/dd2_arith_grid_v1.jsonl
+cb13bd9f3c7e114b865e29058d1ca7e46b591353c7b8b507697d9957bc4514e6  tapes/dd2_arith_grid_v1.gate.txt
+259538ce5aaf729e2f760451f0900db1be9411bfff225163daf007b41659d879  evidence/p5c15_gate.txt
 # ── 批次第九段（本段）：io-mirror 从观察域搬进判定域（add10＋add10b），G13 重写 ──────
 # 依据＝参照机 boards/dd2/memory.js 的总线译码，按源码结构核而不是背结论：
 #   read():67  if(addr<0x2000){ value=this.dataBus=this.mem[addr&0x7ff]; }   ← 排在 io 派发之前
@@ -372,6 +372,36 @@ f87d26c2dfa159521581bc36a43b6fc037f91d1bc0bfdc3eb2e0bf90cb6e5edf  evidence/p5c15
 # ★哈希同步重算：工具 9ad9824b→1fa29daa、golden 6572efe9→fa9e7409、闸门文本
 #   214bfbc0→4b646406、证据闸门文本 5d4910f7→c35fe2e8（tail -n +4 与闸门文件 cmp 相同）。
 #   上一段那句"本件**不动 golden**"说的是 add13 当时，不是现在的清单值。
-58170b8fc05b1434253be26cd37885da7f11779b925bbd195b5e29f550bb1f5c  tools/openbus_lineage_falsify.js
-cfd5f9dc973aa30396491edbe725a328dc5f20eaf80a08ba50913a84959ec2fa  evidence/p5c15_add14_falsify.txt
+aab7cd88204edaf5194fa030dc14b53e51dcb81b888e5cb09d2958e02b58324d  tools/openbus_lineage_falsify.js
+5b07ff297769d2cb21a0931114253c7553b5de1484b336020ba5ef7b3979e662  evidence/p5c15_add14_falsify.txt
 82cdda701d96d5b2da1728eb526c178e4e4560a22f08e79b492b73a83dd611c9  evidence/p5c15_producer_add14.py
+
+# ── 批次第十一段·第 6 件（add15）：上一段那句"判它要同时喂进实现②与实现③"是**声称**，本批量它——量出来是两半
+# 新闸门 G20-io-lineage-model-side（现 21 条）。它问的是：G19 那条血缘，模型侧能不能自己算出来？
+#  ② 受限模型 execModel 能：加一份**最小总线锁存** lastTx（次序＝取指最后一个操作数字节 → 间接读指针
+#     低格 → 高格 → 目标读；写在 wr() 之后），在 io 栅栏处把"上一条事务"交出去，机器在同一次运行的
+#     **首次 io 读**上四个点逐点同意（4/4 命中，锁存来源全是 read $002A）。
+#  ③ 闭式律 lawRoute 不能：它不走指令流，没有"总线历史"这个输入——本批不硬造（硬造＝把本带那一项
+#     分布当成律）。★两半之外还有第三件事先前被那句话盖住了：**栅栏之后②自己也停住**（判定域一致性
+#     由 LAWBAD.domain 与 one() 那句 throw 守着，本批一字未动），所以一次运行里有几次 io 读它只交出
+#     第一次的预测——本带 4 个点共 8 次实读，②只覆盖 4 次。这一半不写成已完成。
+# G20 三条判据：① 每个观察点至少一次 $4000..$4014 实读且各点之和＝G19 段内读次数（闭合，8==8）；
+#   ② 模型预测全部命中机器（不命中就点名"模型给的 $xx／机器实读 $yy"），且每个点都要有预测
+#     （认不出这条 io 是哪条指令做的就红＝宁可红，不静默降级）；③ 绑定表行数＝IO_CASES＝OBS_WHY.io
+#   且每行都是 law 与 model **同时** IOFENCE（判定域没被这批悄悄搬动）。
+# ★反向验证扩到 8 行：baseline＋七种错法，每行只许红自己那一个闸门、其余照旧绿（串味不算证人）。
+#   新两行 modelLatchLow（锁存停在指针低字节 $29 ⇒ 只红 G20，G19 全绿）与 runIoNoReset
+#   （逐次清单不清零 ⇒ 闭合判据抓到 18≠8，只红 G20）；读数同一份文件 evidence/p5c15_add14_falsify.txt
+#   （文件名沿用 add14，抬头已改成 add14/add15 共同件）。
+# ★生产者自绊一处按纪律登记：PASS2 先抓到"闭合判据只在注记里说了、代码里没实现"——注记跑在判据前面
+#   是本清单第④号的形状，补上 IO2SEG!==LNSEG.n 那条才过门；另删掉一条与逐行重复、还带误导条件的
+#   覆盖率判据（"IO2BAD.length===0 才报覆盖不足"＝前面一红它就不说话了）。
+# 现场读数：21 条闸门全 PASS，points=14212 判定=14208 观察=4 点行=14212 点失配=0；
+#   点行 14,212 条与 add14 入库态逐字节 cmp 相同；golden 只有 head 一行变（逐行 diff＝差异行 1）；
+#   两跑三路 cmp 相同；证据闸门文本注记三行未变、tail 与闸门文件 cmp 相同；清单自审失配 0。
+# ★哈希同步重算：工具 1fa29daa→5a579920、golden fa9e7409→167e2f93、闸门文本 4b646406→cb13bd9f、
+#   证据闸门文本 c35fe2e8→259538ce、反向验证件 58170b8f→aab7cd88、其读数 cfd5f9dc→5b07ff29。
+# 下一批候选：把②那半真正接上（要么让模型在栅栏后继续走下去、要么明写"②只到栅栏"为通道边界——
+#   两者都要先动 LAWBAD.domain 这条判定域一致性不变量，属通道语义变更，得单独一批说清代价）／
+#   HANDOFF 是否压缩仍由用户定。
+b3c78bc7dd78e28f78df12cd32663f3fd98da4572bdf683128116c525a12e51d  evidence/p5c15_producer_add15.py

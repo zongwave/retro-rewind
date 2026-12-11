@@ -290,6 +290,10 @@ const MACH=newMachine();
  * ★透传 constVal：read(addr,constVal) 的第二个参数是 $8000 段的 PRG 常量口径，包一层若把它
  *   丢了，非 io 段读就换了语义（这会直接改 golden，不是小事）。*/
 const IOREAD={}; let IOREAD_SYNC=0;
+/* add15：逐次运行的 io 实读清单（G20 用它把"观察点 ↔ 机器实读 ↔ 模型预测"三样绑在一起）。
+ * 与 IOREAD 的分工＝聚合与顺序两件事：IOREAD 逐址求和（G13/G19 用），RUN_IO 保运行内顺序
+ * （G20 用）。每次 execMachine 开头清空 ⇒ 一行＝一次运行，这一点是闭合判据的前提。*/
+const RUN_IO=[];
 /* add14：上一条总线事务的账（G19 的证人来源）。为什么不直接读 dataBus——G13 已经在比
  * "读回值＝dataBus"，那还是拿被检对象自己的状态当依据；G19 换一个独立口径：挂钩按事务流
  * 复算一份，写事务、非 io 段读、io 段读各算一条，值取该事务**驱动到总线上的那个字节**。
@@ -320,6 +324,7 @@ const LASTTX={kind:"none",addr:0,value:0}; const LASTCNT={write:0,read:0}; let I
     if(IOREAD_SYNC>s0) r.sync++;
     r.val[hex(v)]=(r.val[hex(v)]||0)+1;
     const pk=prev.kind+"$"+hex4(prev.addr)+"="+hex(prev.value);
+    RUN_IO.push({addr:addr,v:v,prev:pk});
     r.prev[pk]=(r.prev[pk]||0)+1;
     r.ks["k"+IO_K]=(r.ks["k"+IO_K]||0)+1;
     if(v!==prev.value) r.bad++;      /* ★比的是复算值；比 dataBus 的那一条是 G13 的 eq */
@@ -387,6 +392,7 @@ function execMachine(ctx,ramPre){ const m=MEMBER_SPEC.find((x)=>x.k===ctx.k);
   const pl=ramPre?plan(ctx):plant(ram,ctx);
   EA_K=ctx.k;                    /* 变址记账的归属（G14）*/
   IO_K=ctx.k;                    /* io 血缘记账的归属（G19，同一种形状）*/
+  RUN_IO.length=0;               /* 一行＝一次运行（G20 的闭合判据靠它）*/
   const pg=ctx.pg||PG0, pgSave=pg.map((x,i)=>MACH.mmc3.prg[i]); setPrg(pg);
   const mem=MACH.bus.mem, cpu=MACH.cpu;
   mem.set(ram.subarray(0,RAM_N),RAM_LO);
@@ -432,18 +438,27 @@ function execModel(ctx,ram0){ const m=MEMBER_SPEC.find((x)=>x.k===ctx.k);
   let a=ctx.a&0xff,x=ctx.x&0xff,y=ctx.y&0xff,sp=ctx.sp&0xff,pc=m.entry,steps=0;
   const stores=[],tpath=[];
   const sz=(v)=>{v&=0xff;st.n=v>>7;st.z=v?0:1;return v;};
-  const rdAbs=(at)=>{ if(at>=0x8000) return romAt(ctx,at);
-    if(at>=MIRROR_TOP) throw new Error("IOFENCE 模型读到 io 区 $"+hex4(at));
-    return ram[at&MIRROR_MASK]; };   /* add10：与参照机 memory.js:67 同式（&$7ff）*/
+  /* add15：模型侧的**最小总线锁存**。只管一件事——"最后一次驱动总线的事务"，因为那正是 io 栅栏
+   * 处要交出去的东西。次序照参照机记：取指（最后一个操作数字节）→ 间接读的指针低字节 → 指针高字节
+   * → 目标读；写事务在 wr() 之后记。★它不是完整总线时序模型，除"栅栏处的上一条"以外不作任何主张。*/
+  let lastTx={kind:"none",addr:0,v:0};
+  const rdAbs=(at)=>{ if(at>=0x8000){ const v=romAt(ctx,at);
+      lastTx={kind:"fetch",addr:at,v:v}; return v; }
+    if(at>=MIRROR_TOP) throw Object.assign(new Error("IOFENCE 模型读到 io 区 $"+hex4(at)),
+      {ioPred:{addr:at,v:lastTx.v,kind:lastTx.kind,tx:lastTx.addr}});
+    const v=ram[at&MIRROR_MASK]; lastTx={kind:"read",addr:at,v:v}; return v; };
   const wr=(at,v)=>{ if(at>=RAM_N) throw new Error("IOFENCE 模型写进 io 区 $"+hex4(at));
-    if(at<0x100||at>=0x200) stores.push({ea:at,dv:v&0xff}); ram[at]=v&0xff; };
+    if(at<0x100||at>=0x200) stores.push({ea:at,dv:v&0xff}); ram[at]=v&0xff;
+    lastTx={kind:"write",addr:at,v:v&0xff}; };   /* 写也算一条总线事务（add15）*/
   const br=(o)=>(pc+((o.rel<<24)>>24))&0xffff;
   for(;;){ if(pc===ADVANCE) break;
     if(!m.nodeSet.has(pc)) throw new Error("模型跑出本员节点集 $"+hex4(pc)
       +" 轨迹 "+tpath.slice(-24).join(" ")+" inp="+inpOf(ctx));
     if(steps>STEP_BUDGET) throw new Error("模型步数超 "+STEP_BUDGET+" 卡在 $"+hex4(pc)
       +" 轨迹 "+tpath.slice(-24).join(" ")+" inp="+inpOf(ctx));
-    const o=decode(pc); tpath.push(hex4(pc)); pc=(pc+o.len)&0xffff; steps++;
+    const o=decode(pc);
+    lastTx={kind:"fetch",addr:(pc+o.len-1)&0xffff,v:romAt(ctx,(pc+o.len-1)&0xffff)};
+    tpath.push(hex4(pc)); pc=(pc+o.len)&0xffff; steps++;
     if(!MODEL_OPS.has(o.op)) throw new Error("模型未转写的操作码 $"+hex(o.op)+"("+o.mn
       +") pc=$"+hex4(o.a)+" inp="+inpOf(ctx));
     switch(o.op){
@@ -454,7 +469,9 @@ function execModel(ctx,ram0){ const m=MEMBER_SPEC.find((x)=>x.k===ctx.k);
       case 0xa8: y=sz(a); break;                                  /* tay */
       case 0xb5: a=sz(ram[(o.zp+x)&0xff]); break;                 /* lda zp,X（回绕）*/
       case 0xbd: a=sz(rdAbs((o.addr+x)&0xffff)); break;           /* lda abs,X（不回绕）*/
-      case 0xb1:{ const base=ram[o.zp]|(ram[(o.zp+1)&0xff]<<8);   /* lda (zp),Y */
+      case 0xb1:{ const lo=ram[o.zp]; lastTx={kind:"read",addr:o.zp,v:lo};
+        const hi=ram[(o.zp+1)&0xff]; lastTx={kind:"read",addr:(o.zp+1)&0xff,v:hi};
+        const base=lo|(hi<<8);   /* lda (zp),Y：指针两格各读一次，次序＝低→高（add15 记账）*/
         a=sz(rdAbs((base+y)&0xffff)); break; }
       case 0x85: wr(o.zp,a); break;                               /* sta zp */
       case 0x95: wr((o.zp+x)&0xff,a); break;                      /* sta zp,X（回绕）*/
@@ -550,6 +567,7 @@ const fails=[],LAWBAD={clamp:0,member:0,streamIdx:0,xorsign:0,adv:0,face:0,route
 const WIT={clamp:0,noclamp:0,lit:{},band:{},outside:0,leg:{},yset:{},xsign:{},
   zpwrap:0,abswide:0,alias:{},clob:{},v6distinct:0,v6same:0};
 const IO_CASES=[];                /* 每个 io 观察点的 {k,P,cls}：G13 按 P 拆成因 */
+const IO_LINK=[];                 /* 同一个点的绑定行：机器实读序列＋模型侧预测（G20）*/
 /* 镜像证人（add10）：P 落在镜像带且**进了判定域**的点。逐 (P,槽) 记一条，
  * 判定域＝模型与律都没抛 IOFENCE 且参照机出口类是 exit（one() 里只在 md/law 都在时加）。*/
 const MIRROR_CASES=[];
@@ -618,10 +636,15 @@ function one(ctx){ assertJudgable(ctx);
   else {
     let lawIo=false,modelIo=false;
     try{ law=lawRoute(ctx,ram,0); }catch(e){ if(/^IOFENCE/.test(e.message)) lawIo=true; else throw e; }
-    try{ md=execModel(ctx,ram); }catch(e){ if(/^IOFENCE/.test(e.message)) modelIo=true; else throw e; }
+    let mdIoPred=null;
+    try{ md=execModel(ctx,ram); }catch(e){ if(/^IOFENCE/.test(e.message)){ modelIo=true;
+        mdIoPred=e.ioPred||null; } else throw e; }   /* 栅栏照旧抛，预测只是顺带交出来 */
     if(lawIo!==modelIo) LAWBAD.domain++;              /* 两份独立实现连"能不能算"都要一致 */
     if(lawIo||modelIo){ why="io"; OBS_WHY.io=(OBS_WHY.io||0)+1; law=null; md=null;
-      IO_CASES.push({k:m.k,P:ram[0x29]|(ram[0x2a]<<8),cls:mm.cls}); } }
+      const PP=ram[0x29]|(ram[0x2a]<<8);
+      IO_CASES.push({k:m.k,P:PP,cls:mm.cls});
+      IO_LINK.push({k:m.k,P:PP,cls:mm.cls,both:lawIo&&modelIo,
+        reads:RUN_IO.slice(),pred:mdIoPred}); } }
   CLDIST[mm.cls]=(CLDIST[mm.cls]||0)+1;
   const PFOR=ram[0x29]|(ram[0x2a]<<8);
   if(md&&law&&PFOR>=RAM_N&&PFOR<MIRROR_TOP)
@@ -1745,6 +1768,60 @@ gate("G19-io-openbus-lineage",LNBAD.length===0,
   +"历史同时喂进实现②与实现③（82 列没有\"上一条总线事务\"这一列）"
   +"；违例 "+LNBAD.length+" "+JSON.stringify(LNBAD));
 
+/* ── G20 观察点 ↔ 机器实读 ↔ 模型侧总线锁存（add15）──────────────────────────────
+ * G19 只回答了"机器那边的血缘对不对"。本闸门回答下一个问题：**这条血缘模型侧能不能自己算出来**。
+ * 量完的结果是把上一批那句"判它要喂进②与③"切成两半（细节见 execModel 里 lastTx 的注记）：
+ *   ② 受限模型能算——最小总线锁存在栅栏处交出"上一条事务"，机器在同一次运行的**首次** io 读上
+ *      逐点同意；但栅栏之后它照旧停住（判定域一致性由 LAWBAD.domain 与 one() 那句 throw 守着，
+ *      本批一字未动），所以它交不出第二次 io 读的预测，也交不出整点出口码。
+ *   ③ 闭式律不能算——lawRoute 不走指令流，没有"总线历史"这个输入；82 列里也没有这一列。
+ *      硬把本带那一项分布写成一条律＝把观测带当规则，本闸门不接受。
+ * 三条判据＝① 每个观察点都至少有一次 $4000..$4014 实读且各点之和＝G19 段内读次数（闭合）；
+ * ② 预测全部命中机器且覆盖点数＝观察点数（少一个＝模型认不出那条 io 是哪条指令做的，宁可红）；
+ * ③ 绑定表行数＝IO_CASES＝OBS_WHY.io，且每行都是 law 与 model **同时** IOFENCE（判定域没被搬动）。
+ * ★反向验证＝tools/openbus_lineage_falsify.js 的 modelLatchLow／runIoNoReset 两行，各自只红本闸门。*/
+const IO2BAD=[]; const IO2ROWS=[]; let IO2SEG=0, IO2PRED=0, IO2HIT=0, IO2READS=0;
+const LNTXKIND={};
+for(const row of IO_LINK){
+  const seg=row.reads.filter((x)=>x.addr>=0x4000&&x.addr<=0x4014);
+  IO2READS+=row.reads.length; IO2SEG+=seg.length;
+  if(!seg.length) IO2BAD.push("观察点 k"+row.k+" P=$"+hex4(row.P)+" 一次 $4000..$4014 的机器实读都没有"
+    +"＝观察点的成因说法与机器事实脱钩（这点的 io 归属要重写）");
+  let hit=null;
+  if(row.pred){ IO2PRED++; LNTXKIND[row.pred.kind]=(LNTXKIND[row.pred.kind]||0)+1;
+    hit=!!(seg.length&&seg[0].v===row.pred.v); if(hit) IO2HIT++;
+    if(!hit) IO2BAD.push("模型预测 k"+row.k+" 给 $"+hex(row.pred.v)+"（来自 "+row.pred.kind+" $"
+      +hex4(row.pred.tx)+"），机器实读是 "+(seg.length?"$"+hex(seg[0].v):"无")
+      +"＝模型以为的上一条事务不是机器的那个"); }
+  else IO2BAD.push("观察点 k"+row.k+" P=$"+hex4(row.P)+" 没拿到模型侧预测＝模型认不出这条 io 读是哪条"
+    +"指令做的（访问次序要补进 lastTx，或者把这条明确降级成不预测并登记）");
+  if(!row.both) IO2BAD.push("观察点 k"+row.k+" 不是 law 与 model 同时 IOFENCE＝判定域被搬动了"
+    +"（本批声明：观察点一字未动）");
+  IO2ROWS.push({k:row.k,P:hex4(row.P),cls:row.cls,n:seg.length,
+    reads:seg.map((x)=>"$"+hex4(x.addr)+"="+hex(x.v)).join(" "),
+    pred:row.pred?(row.pred.kind+"$"+hex4(row.pred.tx)+"="+hex(row.pred.v)):"none",
+    hit:hit}); }
+if(IO2SEG!==LNSEG.n) IO2BAD.push("观察点 io 实读合计 "+IO2SEG+" ≠ G19 段内读次数 "+LNSEG.n
+    +"＝有 io 读不属于任何观察点，或者观察点这边少记了一笔（闭合判据：两边必须是同一批读）");
+if(IO_LINK.length!==IO_CASES.length)
+  IO2BAD.push("绑定表 "+IO_LINK.length+" 行 ≠ 观察点 "+IO_CASES.length+" 个＝有一笔观察没进表，表自己在漏");
+if(IO_CASES.length!==(OBS_WHY.io||0))
+  IO2BAD.push("观察点 "+IO_CASES.length+" 个 ≠ io 归属计数 "+(OBS_WHY.io||0)
+    +"＝观察原因的口径分家（fix39 同族：两条计数路径必须撞上）");
+gate("G20-io-lineage-model-side",IO2BAD.length===0,
+  "观察点 ↔ 机器实读 ↔ 模型锁存（add15）：绑定 "+IO_LINK.length+" 行，逐行 "
+  +IO2ROWS.map((r)=>"k"+r.k+":$"+r.P+" 实读"+r.n+"["+r.reads+"] 模型"+r.pred
+    +(r.hit===null?"(无预测)":(r.hit?"(命中首读)":"(不命中)"))).join(" ")
+  +"；★实读合计 "+IO2SEG+" 次必须＝G19 段内读次数 "+LNSEG.n+"（观察点与机器事实闭合：谁也不许多一笔"
+  +"或少一笔；io 带整段 [$2000,$4017] 实读 "+IO2READS+" 次一并公开）"
+  +"；模型侧 "+IO2HIT+"/"+IO2PRED+" 命中机器首读，上一条事务种类 "+JSON.stringify(LNTXKIND)
+  +"；★覆盖率是判据，但覆盖**次数**不是全部：模型在栅栏处停住，所以一次运行有几次 io 读它就只交"
+  +"出第一次的预测——本带 "+IO_LINK.length+" 个点共 "+IO2SEG+" 次实读，模型只覆盖 "+IO2PRED+" 次，"
+  +"剩下那半与「闭式律没有总线历史输入」这一半一起＝那 4 点仍不判的确切原因，两半都不许说成已完成"
+  +"；★判定域一字未动：观察 "+obsOnly+" 点（io 归属 "+(OBS_WHY.io||0)+"），每行都是 law 与 model"
+  +" 同时 IOFENCE；本闸门不搬观察点，只把缺口切成两个可验收的子问题"
+  +"；违例 "+IO2BAD.length+" "+JSON.stringify(IO2BAD));
+
 /* ── 落盘：golden ＋闸门文本（add9）─────────────────────────────────────────
  * 三行型与 P5c14 tools/nestgrid.js 一致：head（自描述口径）＋ raw（ROM 视口）＋ 点行。
  * 闸门文本与 stdout 用**同一个字符串** GTEXT，不是两份实现——于是"重定向 stdout 得到的
@@ -1844,7 +1921,9 @@ const head={t:"head",chan:"dd2-arith-grid/v1",batch:"P5c15",contract:"dd2-arith-
     +"手柄位且 $4017 触发 _syncPpu、$2000..$3FFF 走 PPU 分支，三组都不并入），而'逐点 k*:$4000'"
     +"里的 $4000 是流基址 P（$29:$2A）、实际 io 读落在 P+Y ⇒ 观察点数与 io 读次数不是一个量，"
     +"两个数都由现场记账打印）；★add14：\"上一条总线事务的值\"这句血缘说法另有独立口径的机器证人"
-    +"＝G19-io-openbus-lineage（分布与边界都写在那条注记里，本条目只留指针不复述读数）",
+    +"＝G19-io-openbus-lineage（分布与边界都写在那条注记里，本条目只留指针不复述读数）；"
+    +"★add15 把'判它要喂进实现②与实现③'这句话量成了两个可验收的子问题（②能算出栅栏处的上一条"
+    +"事务但栅栏后停住；③根本没有总线历史这个输入）＝G20-io-lineage-model-side，读数在那条注记里",
     "参照机 mos6502.js:122 二进制 sbc 的 V 式未取反＝该 SPEC 既有 quirk，本通道按参照机钉死，"
     +"不『顺手修正』成真 6502",
     "不命名 R-*；Game::tick() 不接线；领域 crate 零改动——本通道是机器级差分，不是领域重建"],
