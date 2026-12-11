@@ -16,7 +16,7 @@ ede3164730184d8c3952a409952837318335c691ca02c7909cc1b1a578a4e3cc  evidence/p5c15
 # 批次第二段（本次）：网格工具 tools/arithgrid.js 首跑→G0..G10 全过。
 # ★fix15 是**空操作草稿**（锚点选在同一行两侧，删了又插回原地；fix16 是其执行版）——
 #   与 P5c14 的 fix18/fix19 同一登记口径：登记条数 ≠ 有效改动条数。
-cce51db88e19c549805d84e53ff079492da1f670c2cd5624c417c3a445c6c296  tools/arithgrid.js
+327624d49e144e481ec0e251324824aafa49449ed46b39d33dd4e6a2f0e6e312  tools/arithgrid.js
 45d5fed7b6ab12499de14c0ea2aa9928b85f2076405093a1dce07ce66e00d010  evidence/p5c15_producer_fix7.py
 ebb46a38295841d0c4818983b649f6301f63d94546ac505c6b2f9d4a601c8912  evidence/p5c15_producer_fix8.py
 117a3ccc48c7d0649d3a1aca0d6803aecc675cac8efde8bff43dd27f9e88c157  evidence/p5c15_producer_fix9.py
@@ -121,3 +121,45 @@ fedf0bedf5beacefd3e6f67c7e2e18f8e32faaf670aa6f2740b919d559620c21  evidence/p5c15
 ff5a2b2b5fc1c4beaad78de1b7668a6876adc7357071bcc6d8a0459f91edfbbf  evidence/p5c15_producer_fix34.py
 7b8f1409c001d67e5bd8ce4a9ff1ea94dba8a68f64678e6336117b6535dc3666  evidence/p5c15_producer_fix35.py
 194e1f88defbab321e3606079ab062f9ad62e582a78cd55d77848f67da70c65a  evidence/p5c15_producer_fix36.py
+# 批次第八段（本段）：add9＝golden 与闸门文本真的落盘；fix37＝码长不是定宽（golden 结构自检抓出来的）；
+#   fix38＝注释里三处写死"28 个操作码"（纯注释件）。
+#   add9 的问题形状＝**假开关**：OUT 在文件头定义、全文没有第二处引用它，LAYER_POINTS 攒了
+#     14,200 行点记录也从不落盘——计算做了、证据没出仓。这与 fix24（空操作驱动）、fix32（G17 没写
+#     gate）是同一族的"产物侧"版本：工具全绿，但读者拿不到点，只能信我的闸门读数，
+#     而通道约定里"golden 可脱离生成脚本重放"根本不成立。
+#     做法照 P5c14 tools/nestgrid.js 先例：head（自描述口径）＋ raw（ROM 视口）＋ 点行；
+#     闸门文本与 stdout 共用同一个字符串 GTEXT ⇒ "重定向 stdout 的文件"与工具写的 .gate.txt
+#     必然逐字节相同（这句本身可跑：本段跑过）；--out 不以 .jsonl 结尾直接抛，否则 .gate.txt
+#     的替换会算出同名并把 golden 覆盖掉；闸门失败设 process.exitCode=1（此前只打印不置码）。
+#     raw 记**整张 PRG**（$40000＝32 个 $2000 bank）而不是只 $8000–$FFFF：P29/P2A 层把 $29:$2A
+#     送进 $0000–$7FFF、PG 层把窗口 2/3 换成别的 bank，只给高位段会让一部分字节成为读者盲区，
+#     而机器读得到也照样判了（P5c14 raw 段同一判据）。
+#   ★fix37 是本段最值钱的一条，且它的发现方式值得留名：不是读代码，是**解析自己刚写出的 golden**
+#     逐行核字段宽度——inp 全 72 对，mcode 却是 {80,78,76} 三种，而 CODE_FIELDS/CODE_W 声明 82。
+#     根因＝存写槽的空槽填充写成 "ffff"（4 字符）而有存写的槽是 6 字符 ⇒ 码长＝82-2*(4-k)；
+#     后果分三级：① 我差点把"码定宽 82"写进 golden 的 head（那就是往产物里写一句假声明）；
+#     ② CODE_FIELDS 声明 face 在偏移 65，只有 4 槽满时才对，少一槽 face 整体左移 2 位；
+#     ③ COL_AT（给失配点标"差异列名"的表）假设码长 82，短码上从第一个缺失槽往后全部错位
+#        ⇒ 判据本身仍对（比较用整串相等），但**失败时打印的诊断会指着错误的列名**。
+#     旁证＝P5c14 nestgrid.js:431 同一段用的是 "ffffff"（6 字符），其 golden 实测码长恒 81＝声明值，
+#     所以这是我把那段句式抄过来时把填充宽度抄短了，不是口径分歧。
+#     ★真正缺的是那道自检：CODE_FIELDS 核过**声明**的偏移累加，从没核过 codeOf **实际产出**的串长
+#     ⇒ 本件同时加 if(s.length!==CODE_W) throw，让声明宽度和产出宽度必须撞上。
+#     加长填充是双射，判据不变：改前/改后闸门文本 19 行逐字节相同（diff 0 行）。
+#   fix38＝覆盖域的两个量被同一句 28 糊过去（静态用到 29／模型实现 30）；改法不是换成新的写死数字，
+#     是把数量从注释里拿掉、只留读数出处（G0 注记与 head.coverDomain）。
+#   add9/fix37/fix38 三件各自的自检也都翻过一次车，登记：add9 第一版把 const GTEXT 行尾的 ) 留成
+#     了原 process.stdout.write(...) 的收尾括号（node --check 当场拦下）；fix37 第一版自检拿
+#     '"ffff").join("")' 当禁止形状，被 face 那行合法的 4hex 填充绊倒（face 槽只放址，本来就该 4 字符）；
+#     fix38 第一版把"个操作码"这个短语本身当违规，被 G0 的机器打印注记绊倒——判据要盯形状/数字，不是盯词。
+#   本段读数：19 条闸门全 PASS，points=14188 判定=14176 观察=12 fails=0；同参数两跑 golden 与
+#   闸门文本均逐字节相同；golden 结构自检＝inp 宽恒 72（14,200 行全覆盖），mcode 宽恒 82，
+#   rcode 宽恒 82（判定 14,188 行）／缺省 12 行＝观察点（why=io）。零规则落地。
+# ★工具哈希已同步重算 cce51db8→327624d4（本清单第 19 行＝本次提交时状态）。
+9ca9941c9fb9831d81038124a3df537a0c1f23fcafb83a8835712ef42b696778  evidence/p5c15_producer_add9.py
+1de07f1344aa73758916c789d49f57b4154e528811791839843340a42f96e8a1  evidence/p5c15_producer_fix37.py
+e854549c98c89025e080613400cab1dabd3d66f3cc3eeef40bdf1b111f0453ac  evidence/p5c15_producer_fix38.py
+# ── 本段新增的入库产物（golden 与闸门文本；重跑必逐字节相同）──────────────────
+cb037c67a8810fbc46df85dbe633a76af0407c35cc8d9f1f98199fe34f6a050b  tapes/dd2_arith_grid_v1.jsonl
+f24bb06dcac27eadeba335eb2b32c3762e88e3e5ccd14ed2da7d2e8a2d1acdaa  tapes/dd2_arith_grid_v1.gate.txt
+c7a72da00e5a1a0a2a9bd1a78ab404ea57da72e1a46b811eda535e39277637d4  evidence/p5c15_gate.txt
