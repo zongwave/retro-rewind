@@ -16,7 +16,7 @@ ede3164730184d8c3952a409952837318335c691ca02c7909cc1b1a578a4e3cc  evidence/p5c15
 # 批次第二段（本次）：网格工具 tools/arithgrid.js 首跑→G0..G10 全过。
 # ★fix15 是**空操作草稿**（锚点选在同一行两侧，删了又插回原地；fix16 是其执行版）——
 #   与 P5c14 的 fix18/fix19 同一登记口径：登记条数 ≠ 有效改动条数。
-9ad9824befe9d957bdcc14c0b5ed5e7f8a1bdd84299f3eb09d5e7e4c0c6b8f38  tools/arithgrid.js
+1fa29daacc6582dc3578c03826c89daf69fd098bf692577a27bf1cccbfaeee02  tools/arithgrid.js
 45d5fed7b6ab12499de14c0ea2aa9928b85f2076405093a1dce07ce66e00d010  evidence/p5c15_producer_fix7.py
 ebb46a38295841d0c4818983b649f6301f63d94546ac505c6b2f9d4a601c8912  evidence/p5c15_producer_fix8.py
 117a3ccc48c7d0649d3a1aca0d6803aecc675cac8efde8bff43dd27f9e88c157  evidence/p5c15_producer_fix9.py
@@ -160,9 +160,9 @@ ff5a2b2b5fc1c4beaad78de1b7668a6876adc7357071bcc6d8a0459f91edfbbf  evidence/p5c15
 1de07f1344aa73758916c789d49f57b4154e528811791839843340a42f96e8a1  evidence/p5c15_producer_fix37.py
 e854549c98c89025e080613400cab1dabd3d66f3cc3eeef40bdf1b111f0453ac  evidence/p5c15_producer_fix38.py
 # ── 本段新增的入库产物（golden 与闸门文本；重跑必逐字节相同）──────────────────
-6572efe96d55b8c7cc8e3e80769f7325dbdf7f9eb6dc5caf3ebbe45dcade6c14  tapes/dd2_arith_grid_v1.jsonl
-214bfbc0112a9381c79d70d2ef74097a9359063ab8195bbe5bbb6ef3af803da8  tapes/dd2_arith_grid_v1.gate.txt
-5d4910f7704971ac8b946269e60325dff5e0e70aeafc3d694c56aca53d90fddf  evidence/p5c15_gate.txt
+fa9e7409ce92404a545705eebc15c6badbe97404ec5f669eb67bd6c67036c715  tapes/dd2_arith_grid_v1.jsonl
+4b646406089c205b2f641e8950b9a389d8355c7e2ecebf03b5cc9a518cd389ee  tapes/dd2_arith_grid_v1.gate.txt
+c35fe2e855a3cb314da8893b227c552f59584a9c7222104f6013283ee7e017be  evidence/p5c15_gate.txt
 # ── 批次第九段（本段）：io-mirror 从观察域搬进判定域（add10＋add10b），G13 重写 ──────
 # 依据＝参照机 boards/dd2/memory.js 的总线译码，按源码结构核而不是背结论：
 #   read():67  if(addr<0x2000){ value=this.dataBus=this.mem[addr&0x7ff]; }   ← 排在 io 派发之前
@@ -345,3 +345,33 @@ f2b3968431c501322a6a625b39091d77c035d8c033d08a5588dc622e186ebb17  evidence/p5c15
 # ★哈希同步重算：工具 a91bf7ac→9ad9824b、闸门文本 437647bd→214bfbc0、证据闸门文本
 #   61a9ad5c→5d4910f7（tail -n +4 与闸门文件 cmp 相同）；golden 不变。
 f87d26c2dfa159521581bc36a43b6fc037f91d1bc0bfdc3eb2e0bf90cb6e5edf  evidence/p5c15_producer_add13.py
+
+# ── 批次第十一段·第 5 件（add14）：G13 里那句"读回值＝上一条总线事务的值"从 prose 变成机器闸门
+# G19-io-openbus-lineage。动机不是补功能，是 G13 的 io 现场判据一直拿**被检对象自己的状态**当依据
+# （比的是 dataBus）——第九段那个"守卫为真不代表结论为真"在这里的孪生形状是**锁存为真不代表血缘为真**。
+# ⇒ 挂钩自己按事务流复算一份（写事务＋非 io 段读＋io 段读各算一条，值取调用**后**的 dataBus：
+#   memory.js 的 $4015 分支明确不写回外部锁存，取返回值＝把内部读当成驱动过总线），io 读之前取快照。
+# ★本件最重要的一处形状修正在挂钩里：原先 `if(addr<0x2000||addr>0x4017) return origRead(...)` 的
+#   早退分支**不记账**，而那才是绝大多数"上一条事务"（取指／零页／镜像读）——不记它就没有上一条可谈。
+# 四条防空转判据：① 复算＝读回；② 归属键集合恒等（恰为 k1..k4，且求和＝段内读次数＝fix39 同族）；
+#   ③ 挂钩两类计数都不为零（仪器自己是不是死的）；④ 至少一条证人的上一条事务在 io 带之外
+#   （④ 一度把 kind=none 的哨兵当成"带外证人"，是反向验证件把它照出来的：见下）。
+# ★反向验证件＝tools/openbus_lineage_falsify.js（清单第⑪条：对照组不许由生产者 docstring 转述）：
+#   baseline＋五种错法各起一台机器跑，每行把 G19 注记里的"违例"原文抓出来印，断言不过非零退出。
+#   核心证人＝offByOne 行：只把复算写成 prev.value+1，**G13 仍 PASS 而 G19 红** ⇒ 两条口径确实不是一条。
+#   ★本件被自己的对照组绊倒两次并如实登记：(a) 早先注释把 noEarlyReturnAccount 写成 ④ 的证人，
+#     实测那一行是 ①（7/8）红、④ 没红——④ 的证人换成了新加的 nonIoNoAccount 行；(b) nonIoNoAccount
+#     第一次跑也只红 ①＋kind=none，因为 kind=none 的哨兵地址 $0000 被 ④ 当成"带外事务"蒙过去了
+#     ⇒ ④ 现在先跳过 kind=none。两处都是"注释里的机制说法跑在测量前面"，已按实测口径改回。
+# 现场读数（工具自计）：20 条闸门全 PASS，points=14212 判定=14208 观察=4 点行=14212 点失配=0；
+#   G19 复算＝读回 8/8，归属 {k1:2,k2:1,k3:2,k4:3}（求和＝8＝段内读次数），上一条事务分布只有一项
+#   ＝读 $002A 得 $40，即产生该 io 址的那条间接读刚把流指针 $29:$2A 的高字节搬上总线 ⇒ 读回的那个字节
+#   是**指针高字节**，不是任何外设驱动的值（这句话在注记里由分布现算，分布一变即不再印）。
+# ★零观察点搬迁：那 4 点仍不判（末行 观察= 一列未变）；点行 14,212 条与 add13 入库态逐字节 cmp 相同，
+#   golden 只有 head 一行变（gates 多一条＋notJudged 加了指针），逐行 diff 定位＝差异行 1。
+# ★哈希同步重算：工具 9ad9824b→1fa29daa、golden 6572efe9→fa9e7409、闸门文本
+#   214bfbc0→4b646406、证据闸门文本 5d4910f7→c35fe2e8（tail -n +4 与闸门文件 cmp 相同）。
+#   上一段那句"本件**不动 golden**"说的是 add13 当时，不是现在的清单值。
+58170b8fc05b1434253be26cd37885da7f11779b925bbd195b5e29f550bb1f5c  tools/openbus_lineage_falsify.js
+cfd5f9dc973aa30396491edbe725a328dc5f20eaf80a08ba50913a84959ec2fa  evidence/p5c15_add14_falsify.txt
+82cdda701d96d5b2da1728eb526c178e4e4560a22f08e79b492b73a83dd611c9  evidence/p5c15_producer_add14.py

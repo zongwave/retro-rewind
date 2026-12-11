@@ -1,0 +1,29 @@
+# P5c15 add14 · G19-io-openbus-lineage 反向验证读数（node tools/openbus_lineage_falsify.js 原样输出）
+# 判据：baseline 必须全绿；每一种错法都必须 rc≠0 且点名 G19-io-openbus-lineage；★offByOne 这一行额外要求 G13-io-domain 仍 PASS——这就是"G13 的 dataBus 口径"与
+#   "G19 的事务流复算口径"不是一条通道的证人。临时件与本件产物都在系统临时目录，仓库 tapes/ 未被写入。
+
+[baseline] 正解（不改一处）：本件先证明跑法本身不产生红
+  rc=0  G19-io-openbus-lineage=PASS  G13-io-domain=PASS
+  G19 注记里的违例原文：违例 0 []
+
+[offByOne] 血缘复算故意差一：把上一条事务的值 +1 再比（G13 的 eq 记账看不见这一处）
+  rc=1  G19-io-openbus-lineage=FAIL  G13-io-domain=PASS
+  G19 注记里的违例原文：违例 1 ["事务流复算的上一条总线事务值与实际读回值不符 8/8 次＝\"读回值＝上一条总线事务的值\"这句话与机器不符"]
+
+[deadWriteHook] write 包装只转发不记账＝写事务从事务流里消失（挂钩半死）
+  rc=1  G19-io-openbus-lineage=FAIL  G13-io-domain=PASS
+  G19 注记里的违例原文：违例 1 ["事务流挂钩有一类是死的：read 记 1192583 条、write 记 0 条（任一类为零＝包装被删或 CPU 换了引用方式，血缘全是空谈）"]
+
+[noEarlyReturnAccount] 把早退分支改回 add14 之前的原样：非 io 段读不记账
+  rc=1  G19-io-openbus-lineage=FAIL  G13-io-domain=PASS
+  G19 注记里的违例原文：违例 1 ["事务流复算的上一条总线事务值与实际读回值不符 7/8 次＝\"读回值＝上一条总线事务的值\"这句话与机器不符"]
+
+[nonIoNoAccount] 非 io 段读与写都只计数不记事务（LASTTX 只剩 io 读自己）＝上一条事务退化成前一次 io 读
+  rc=1  G19-io-openbus-lineage=FAIL  G13-io-domain=PASS
+  G19 注记里的违例原文：违例 3 ["事务流复算的上一条总线事务值与实际读回值不符 1/8 次＝\"读回值＝上一条总线事务的值\"这句话与机器不符","有 1 条 io 读之前事务流还是空的（kind=none）＝没有上一条事务可谈，复算无从谈起","没有一条血缘证人的上一条事务落在 io 带之外＝事务流里只剩 io 读自己（取指／零页／镜像读／写全没记账，那种『上一条』只是前一次 io 读，不是上一条总线事务）"]
+
+[noAttribution] 撤掉归属赋值（IO_K 永不设）＝血缘证人全归 knull
+  rc=1  G19-io-openbus-lineage=FAIL  G13-io-domain=PASS
+  G19 注记里的违例原文：违例 5 ["血缘证人归属出现非成员键 knull＝IO_K 没归上（归属挂钩漏了某条执行路径）","成员 k1 在 $4000..$4014 一条血缘证人也没有＝本闸门对它空转","成员 k2 在 $4000..$4014 一条血缘证人也没有＝本闸门对它空转","成员 k3 在 $4000..$4014 一条血缘证人也没有＝本闸门对它空转","成员 k4 在 $4000..$4014 一条血缘证人也没有＝本闸门对它空转"]
+
+本件 PASS：正解全绿，注入的错法各行都被 G19 抓住并点名，其中 offByOne 只有 G19 红而 G13-io-domain 全绿。
