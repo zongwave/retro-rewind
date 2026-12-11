@@ -1,5 +1,15 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P42 sabotage-domain D4 第二十五片：炸弹族触发场景落地——`$81` 接触起爆分歧对拍（bomber_mode seed poke × 地形接触块 × 炮侧级联证人），分类框架点亮 bomb_retired + gun 登记族（Rust 领域线）
+
+- **动机（计划内）**：P41 候选①——炸弹族触发场景（bomber_mode 打开路径 + `$81` 级联证人接线）。P41 的 `bomb_retired` 登记族在开火场景整 span 未点亮（该 span 无炸弹投放），P42 点亮它并把炮侧级联（`$42E8` 武装 → explode_gun → 弹片/RNG 尾）接进因果闭包。
+- **勘察一（自然波次不可达，必须 seed poke）**：波次翻转（`$4113`，wave_counter 到 6）需 ~4608 帧，而游戏 ~934 帧即结束（破坏者炸炮 → timer 倒数 → KEYLOOP；安静跑 719 帧、P41 开火跑 934 帧）→ 场景在 boot 后 poke：`$42D9`=0、`$42DA`=`$64`、`$42DB`=4、`$42D6`=1 + flier 槽 0 预置（左向 `$1E` 列停在 `$694E` 投放窗——old_x∈[$1C,$20) 且投放点=old_x−1；行 `$30` 避开 FLIER_ROWS[0] 使顶行 lane check 不跑），槽 1-7 清零。para_drop 闸门在 bomber_mode≠0 时被阻断（`sabotage_side|delay_counter|bomber_mode != 0 → return`）→ 场景无伞兵干扰。
+- **勘察二（分歧唯一性）**：破坏者检测在天空忙（para.status|old_status|active_bomber_count|helicopter_count ≠0）时不出现；破坏者 ExplodeGun 是**对称的**（两侧都跑 check_sabotage）→ 不产生分歧。**唯一单边武装炮 timer 的路径 = `$81` 接触起爆**（域侧 video_contact=false 不起爆）——这正是 bomb_retired → gun 级联的因果锚点。
+- **勘察三（接触源与帧 38 签名）**：接触源 = HGR 行 157-165、列 17-20 的稳定点亮块（地形 hill，boot 后即存在；ground[17..21]=[4,4,4,4]）；炸弹从 x_hi=`$1D` 左漂到 `$13` 落到该块，帧 38 y=`$9E`(158)∈[$9B,$AC) 接触起爆。分歧签名：bombs[1]（domain status=`$FD` 左向仍落、y=`$9E`；machine status=0 退役、y/x 冻结同值）+ current_gun_angle（domain 4 / machine 0）+ old_gun_angle（4 / 0）+ exploding_gun_counter（domain 0 / machine `$63`=99：`$FF` 边当帧被 gun-timer 尾 `$41E8` 消费 → explode_gun → `$64` 重载 → DEC）+ rng_state + shrapnel_cursor + shrapnel[0..13] 全部 14 槽（add_shrapnel 每次调用生成多枚弹片：COUNT_TAB[3]=COUNT_TAB[4]=14）。**仅 1 个分歧帧**（resync 隔离级联，其后两侧锁步到 span 末）；机器在帧 137（38+99）timer 归零离开 MAIN——span 取 0..120 停在它之前。
+- **实现（domain_tick_frame_tests.rs）**：① `ProbeEvidence` 加两证人：`gun_timer_armed`（machine timer≠0 ∧ domain timer==0）、`gun_exploded`（machine current_gun_angle==0 ∧ domain ≠0）；② `classify_frame` 因果闭包扩展：`gun_exploded ⇒ gun_timer_armed`、`gun_timer_armed ⇒ bomb_retired`（位置腿与破坏者 breach 两侧对称，接触族是唯一单边武装路径）；字段登记加 `exploding_gun_counter`/`current_gun_angle`/`old_gun_angle`；③ `seed_bomber_wave()`（RAM 地址常量 `$42D6`/`$42D9`/`$42DA`/`$42DB`/`$4345`+10 步进）；④ 新测试 `tick_matches_the_machine_under_a_bomb_contact_with_registered_divergences`：seed 2 + seed_bomber_wave，0..120 帧，断言 diverged_frames==1、bomb_retirements==1、gun_explode_events==1、终态 snap==machine。
+- **门禁（工作区）**：domain lib **243**（不变）/ semantic --lib **188**（187+1）/ 集成 3（golden/smoke/tape_digest）/ fmt --check / clippy sabotage-domain --all-targets 0 警告、semantic 新代码 0 警告（lib test 22 条全在未触碰的 domain_frame_head/turret_input 既有夹具，与 origin/main 一致）/ check_generated OK / rustdoc 不受影响（测试模块 cfg(test)）。
+- **P43 候选**：①游戏结束/重启边界语义（pc≠MAIN 帧级处理，aim=2/6 seed 帧 794/465 pc=$4044 key loop）；②「机器 warm init 是否清 `$6429`」独立取证；③`rules.rs` `shell_hits_para`/`shell_hits_bomb` 未接线 tick 的处置（屏探针命中腿的域内近似 or 维持登记分歧）。
+
 ## 2026-12-11 P41 sabotage-domain D4 第二十四片：事件ful 场景分歧对拍落地——分类框架（登记族 + 同帧因果证人 + 未知即红 + resync 隔离）× 键盘瞄准开火场景（seed 2 双 flier 命中帧 197/539），并修 `$42E9` 老角度锁存与爆炸后零角窗契约（Rust 领域线）
 
 - **动机（计划内）**：P40 登记的「P41 候选」——带火场景的分歧对拍，resync-on-divergence + 按字段豁免框架，每个分歧事件带同帧因果证人，未知分歧即红。

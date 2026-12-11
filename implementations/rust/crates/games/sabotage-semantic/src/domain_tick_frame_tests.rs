@@ -30,6 +30,20 @@
 //! and the `$6C0B` explode-edge latch — both now in the tick) and the
 //! post-explode zero-angle window (`update_shells`' contract relaxed to
 //! `0..=52`; table entry 0 freezes a steered shell mid-flight).
+//!
+//! The P42 scenario lights the third registered family — the `$81` contact
+//! detonation. The natural bomber wave (the `$4113` flip) lands ~4608 frames
+//! in, past the game's end (the saboteur destroys the gun around frame 900
+//! in any scenario that leaves the sky quiet), so the wave is opened by
+//! seed: the bomber mode, its drop budget and a leftward flier parked in the
+//! `$694E` window are poked into the machine before the first tick. The bomb
+//! falls onto the lit terrain block at rows 157..165 / columns 17..20, the
+//! machine's `$81` flag fires inside the `$9B..$AC` band, and the detonation
+//! tail retires the bomb early while the tick (no screen model) supplies
+//! `false` and keeps the record falling. The diverging frame carries the
+//! bomb retirement plus the whole gun-side cascade it arms — the `$42E8`
+//! `$FF` edge, the latched gun angle, the shrapnel bursts and the RNG/cursor
+//! trail — and every field must carry its same-frame witness.
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
     tick, DomainSnapshot, GunInput, BOMB_SLOTS, FLIER_SLOTS, PARA_SLOTS, SHELL_SLOTS,
@@ -213,8 +227,9 @@ struct ProbeEvidence {
     /// The same for bomb records — the `$81` contact family. The `$81`
     /// flag itself is a rendering-owned byte and never enters the snapshot,
     /// so the witness is the weak one: the bomb was active before the tick
-    /// and the machine dropped it this frame. The family stays registered
-    /// but unlit in the scenario below (no bomb ever drops in the span).
+    /// and the machine dropped it this frame. The family is unlit in the
+    /// P41 fire scenario (no bomb drops in that span) and lit by the P42
+    /// bomb scenario below.
     bomb_retired: Vec<usize>,
     /// Shrapnel slots the machine activated this frame — the burst family.
     burst_slots: Vec<usize>,
@@ -226,6 +241,15 @@ struct ProbeEvidence {
     rng_moved: bool,
     /// The machine's shrapnel cursor moved.
     cursor_moved: bool,
+    /// The machine's gun-destroy timer moved off zero this frame while the
+    /// domain's stayed at zero — the contact detonation stores `$FF` into
+    /// `$42E8` and the frame's gun-timer tail consumes the edge. The
+    /// positional leg and the saboteur's breach arm both sides, so the only
+    /// one-sided arming route is the contact family.
+    gun_timer_armed: bool,
+    /// The machine's gun angle latched to zero this frame while the
+    /// domain's did not — the `$FF` edge ran `explode_gun` (`$6C06`).
+    gun_exploded: bool,
 }
 
 fn collect_evidence(
@@ -272,6 +296,8 @@ fn collect_evidence(
         heli_down: machine.helicopter_count < domain.helicopter_count,
         rng_moved: machine.rng_state != domain.rng_state,
         cursor_moved: machine.shrapnel_cursor != domain.shrapnel_cursor,
+        gun_timer_armed: machine.exploding_gun_counter != 0 && domain.exploding_gun_counter == 0,
+        gun_exploded: machine.current_gun_angle == 0 && domain.current_gun_angle != 0,
     }
 }
 
@@ -283,7 +309,10 @@ fn collect_evidence(
 /// (the `$5EAC` probe hit is the only divergence route that retires a
 /// para/flier), a burst hangs off a retirement (the explosion spawns it),
 /// the score and the helicopter word hang off the retirement they price,
-/// and the RNG/cursor trail hangs off the burst spawn (the draw spends it).
+/// the RNG/cursor trail hangs off the burst spawn (the draw spends it), and
+/// the gun-side cascade hangs off the contact detonation: the latched angle
+/// hangs off the timer arming, and the arming hangs off the bomb retirement
+/// (the positional leg and the saboteur's breach arm both sides).
 fn classify_frame(frame: u32, diffs: &[String], ev: &ProbeEvidence) {
     let probe_hit = !ev.shell_retired.is_empty();
     let target_retired = !ev.para_retired.is_empty() || !ev.flier_retired.is_empty();
@@ -310,6 +339,14 @@ fn classify_frame(frame: u32, diffs: &[String], ev: &ProbeEvidence) {
         !(ev.rng_moved || ev.cursor_moved) || burst,
         "frame {frame}: the RNG or the cursor moved with no burst spawn"
     );
+    assert!(
+        !ev.gun_exploded || ev.gun_timer_armed,
+        "frame {frame}: the gun angle latched with no timer arming — unknown cause"
+    );
+    assert!(
+        !ev.gun_timer_armed || bomb_retired,
+        "frame {frame}: the gun-destroy timer was armed with no bomb detonation — unknown cause"
+    );
 
     for d in diffs {
         let (field, slot) = match d.split_once('[') {
@@ -329,6 +366,9 @@ fn classify_frame(frame: u32, diffs: &[String], ev: &ProbeEvidence) {
             ("helicopter_count", None) => ev.heli_down,
             ("rng_state", None) => ev.rng_moved,
             ("shrapnel_cursor", None) => ev.cursor_moved,
+            ("exploding_gun_counter", None) => ev.gun_timer_armed,
+            ("current_gun_angle", None) => ev.gun_exploded,
+            ("old_gun_angle", None) => ev.gun_exploded,
             _ => false,
         };
         assert!(
@@ -421,6 +461,94 @@ fn tick_matches_the_machine_under_aimed_fire_with_registered_divergences() {
     assert_eq!(score_events, 2);
     // The span ends in lockstep: after the last resync the two sides
     // evolved identically to the end.
+    let final_machine = m.domain_snapshot();
+    assert_eq!(snap, final_machine);
+}
+
+/// RAM addresses the P42 bomber-wave seed pokes (the same layout the
+/// per-routine fixture files use).
+const DROP_EVENT_COUNTER: u16 = 0x42d6;
+const DELAY_COUNTER: u16 = 0x42d9;
+const BOMBER_MODE: u16 = 0x42da;
+const BOMB_DROP_COUNTER: u16 = 0x42db;
+const FLIER_BASE: u16 = 0x4345;
+const FLIER_STRIDE: u16 = 10;
+
+/// Opens the bomber wave by seed and parks a leftward flier in the `$694E`
+/// drop window: the natural flip lands ~4608 frames in (past the game's
+/// end), so the mode, its drop budget and the flier are poked before the
+/// first tick and the snapshot both sides start from carries them. The
+/// flier's row stays off `FLIER_ROWS[0]` so the top-row lane check does not
+/// run; the bomb commits into slot 1 (the gate probes slot 1 first) and
+/// falls onto the lit terrain block below.
+fn seed_bomber_wave(m: &mut SemanticMachine) {
+    m.poke(DELAY_COUNTER, 0);
+    m.poke(BOMBER_MODE, 0x64);
+    m.poke(BOMB_DROP_COUNTER, 4);
+    m.poke(DROP_EVENT_COUNTER, 1);
+    // The flier record fields in `$4345` order: old_status, old_y,
+    // old_x_column, old_x_pixel, status, y, x_column, x_pixel, x_velocity,
+    // y_velocity. Leftward (bit 7) at column `$1E` — the drop point is
+    // `$1D`, and the bomb drifts onto the lit block at columns 17..20.
+    let flier = [8u8, 0x30, 0x1e, 0x00, 8, 0x30, 0x1e, 0x00, 0xfd, 0x00];
+    for (field, &value) in flier.iter().enumerate() {
+        m.poke(FLIER_BASE + field as u16, value);
+    }
+    // Clear the other flier slots so only the seeded one is live.
+    for slot in 1..8u16 {
+        for field in 0..FLIER_STRIDE {
+            m.poke(FLIER_BASE + slot * FLIER_STRIDE + field, 0);
+        }
+    }
+}
+
+/// P42: the bomb family under the registered-divergence framework. The
+/// seeded bomber wave drops a bomb from the parked flier; it falls onto the
+/// lit terrain block and the machine's `$81` contact flag detonates it early
+/// inside the `$9B..$AC` band, while the tick keeps the record falling (no
+/// screen model, `video_contact` is `false`). The single diverging frame
+/// carries the bomb retirement plus the gun-side cascade it arms, and every
+/// field must carry its same-frame witness. The span stops at frame 120 —
+/// the armed timer counts down to the restart at frame 137, past the span.
+#[test]
+fn tick_matches_the_machine_under_a_bomb_contact_with_registered_divergences() {
+    let mut m = boot_quiet_game(2);
+    seed_bomber_wave(&mut m);
+    let mut snap = m.domain_snapshot();
+    let input = quiet_input();
+    let mut diverged_frames = 0u32;
+    let mut bomb_retirements = 0u32;
+    let mut gun_explode_events = 0u32;
+    for frame in 0..120u32 {
+        let prev_shells_active: Vec<bool> = snap.shells.iter().map(|s| s.is_active()).collect();
+        let prev_bombs_active: Vec<bool> = snap.bombs.iter().map(|b| b.is_active()).collect();
+        tick(&mut snap, input);
+        let pc = m.run_frame(400_000);
+        assert_eq!(
+            pc, MAIN,
+            "frame {frame}: the machine left the loop at pc=${pc:04X}"
+        );
+        let machine = m.domain_snapshot();
+        let diffs = diff_fields(&snap, &machine);
+        if !diffs.is_empty() {
+            diverged_frames += 1;
+            let ev = collect_evidence(&prev_shells_active, &prev_bombs_active, &snap, &machine);
+            bomb_retirements += ev.bomb_retired.len() as u32;
+            if ev.gun_exploded {
+                gun_explode_events += 1;
+            }
+            classify_frame(frame, &diffs, &ev);
+            // Resync isolates the cascade: the next frame starts from the
+            // machine's state, so the contact hit never chains into the
+            // domain's later positional detonation.
+            snap = machine;
+        }
+    }
+    // The scenario witnesses: exactly one contact detonation, and the gun
+    // exploded once off it.
+    assert_eq!(diverged_frames, 1, "expected the single bomb-contact frame");
+    assert_eq!(bomb_retirements, 1);
+    assert_eq!(gun_explode_events, 1);
     let final_machine = m.domain_snapshot();
     assert_eq!(snap, final_machine);
 }

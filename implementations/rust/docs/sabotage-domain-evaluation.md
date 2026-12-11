@@ -197,6 +197,18 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
    后至 warm init 重写前角度 0 且 `is_steerable=1`，机器读 `SHELL_DELTA_TABLE`
    索引 0 全零项 ⇒ steered shell 冻结飞行中；`fire_shell_step` 4..=52 不变——
    入口门 `$42E8==0` 与零角窗互斥）。
+   **炸弹族触发对拍 P42 落地**：`domain_tick_frame_tests.rs` 新增
+   `tick_matches_the_machine_under_a_bomb_contact_with_registered_divergences`——
+   自然波次翻转（`$4113`，~4608 帧）超出游戏寿命（~934 帧），场景以 seed
+   poke 打开 bomber_mode（`$42DA`=`$64` + 投放预算）并把左向 flier 停在
+   `$694E` 投放窗；炸弹落到行 157-165/列 17-20 的地形点亮块，机器 `$81`
+   接触标志在 [$9B,$AC) 带内提前起爆（域侧 video_contact=false 保持下落），
+   唯一分歧帧（帧 38）携带炸弹退役 + 炮侧级联（`$FF` 边当帧 explode_gun：
+   角度锁存 0、`$64` 重载倒数、type-3/4 弹片尾 + RNG/游标痕迹，机器帧 137
+   timer 归零离开 MAIN）。分类框架点亮 bomb_retired 族：`ProbeEvidence` 加
+   `gun_timer_armed`/`gun_exploded` 同帧证人，因果闭包扩为
+   `gun_exploded ⇒ gun_timer_armed ⇒ bomb_retired`（位置腿与破坏者 breach
+   两侧对称，接触族是唯一单边武装路径）。
 5. **前端接入**：原生/WASM 渲染端口；兼容后端继续作为回归 oracle。
 
 每阶段独立提交、独立门禁；任何阶段都不得修改 `sabotage-semantic` 的行为。
@@ -219,12 +231,13 @@ timer 尾、帧头、重启/late-entry；分数路径无需新片（P38）。P40
 集成差分（tick vs run_frame 同 seed 受控场景 600 帧全字段严格相等 +
  `$6429` 转子字 ×4 回写修复）。P41 落地事件ful 分歧对拍（分类框架 + seed 2
  键盘瞄准开火场景 + `$42E9` 老角度锁存修复 + 爆炸后零角窗契约放宽）。
- 下一步仍以 `sabotage-semantic` 为 oracle：推进事件ful 场景的更多分歧族，
- P42 候选：①炸弹族触发场景（bomber_mode 打开路径 + `$81` 级联证人接线）；
- ②游戏结束/重启边界语义（pc≠MAIN 帧级处理，aim=2/6 seed 帧 794/465
- pc=$4044 key loop）；③「机器 warm init 是否清 `$6429`」独立取证；
- ④`rules.rs` `shell_hits_para`/`shell_hits_bomb` 未接线 tick 的处置
- （屏探针命中腿的域内近似 or 维持登记分歧）。
+ P42 落地炸弹族触发对拍（bomber_mode seed poke + `$81` 接触起爆 + 炮侧级联
+ 证人，分类框架点亮 bomb_retired/gun 登记族）。
+ 下一步仍以 `sabotage-semantic` 为 oracle：推进事件ful 场景的边界语义与
+ 未接线规则处置，P43 候选：①游戏结束/重启边界语义（pc≠MAIN 帧级处理，
+ aim=2/6 seed 帧 794/465 pc=$4044 key loop）；②「机器 warm init 是否清
+ `$6429`」独立取证；③`rules.rs` `shell_hits_para`/`shell_hits_bomb` 未接线
+ tick 的处置（屏探针命中腿的域内近似 or 维持登记分歧）。
 
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。
