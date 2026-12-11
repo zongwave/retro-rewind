@@ -1,5 +1,76 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P29 sabotage-domain D4 第十二片：炮塔转动步 `$41CA` 接线 tick（Rust 领域线）
+
+- **实现（clock.rs）**：tick 末尾（flier-create 闸门 `$42D7` 后、函数
+  返回前）接炮塔转动步 `$41CA-$41E5`：`current_gun_angle =
+  gun_turn_step(current, desired)`——机器序为键盘/摇杆输入（更新 desired
+  角 `$42E1`）→ 炮塔步 → 炮 timer 检查（`$41E8` 读 `$42E8`，==0 回帧头
+  `$40B4`）；desired 经快照进入（兼容后端从输入端口驱动），域步即符号差
+  钳位：`desired-current` 按 i8 解释、clamp `[-4,+4]` 加回 current
+  （`gun_turn_step`，rules.rs:103，D3 已迁移对拍，本片只接线）。模块
+  文档 + tick 文档更新（增 `$41CA` bullet；「Not yet migrated」改为剩
+  `$69D6` 起爆尾、炮塔输入端口（键盘/摇杆）、分数/波次计数）。
+- **测试**：新增两 tick 测——current=0/desired=10 → 4（正差钳 +4）；
+  current=10/desired=0 → 6（负差钳 −4）。
+- **门禁（四件套）**：domain 158（基线 156 + tick 2）/ semantic --lib
+  133 / 集成 3（golden/smoke/tape_digest）全绿；fmt --check 干净；
+  clippy 两 sabotage crate 0 警告（依赖 apple2-machine/mos6502-core
+  警告为既有）；check_generated OK。
+- **下一片 P30**：帧头状态机 `$40B4-$4127`（见下条分析登记；纯状态
+  字段齐备但 oracle 无干净例程边界）或炮塔输入契约（tick 收参 vs
+  后端预置快照 + paddle 状态 `$42DC/$42DE/$42DF` 入快照，D1 变更）；
+  `$69D6` 起爆尾须先裁决 `$81` 渲染耦合位（见 evaluation §7）。
+
+## 2026-12-11 P29 分析登记：帧头状态机 `$40B4`–`$4127` 与炮塔输入端口机器事实（bomber_mode=`$64` 修正 + 切片边界）
+
+（三方核对：DISASSEMBLY.md `$40B4`-`$41E5` 段 = semantic_routines.rs
+main_loop:5690/late_entry:5723 = P29 会话分析；本回合逐行复核，含
+warm-init 入口路径补充。）
+
+- **帧头状态机 `$40B4-$4127`**（`$4263` 组前，六段 + 尾）：①delay 闸
+  `$40B4`：`$42D9`≠0→DEC+JMP `$412A`；=0→落 `$40BF`。②bomber 闸
+  `$40BF`：`$42DA`==0→落 `$40F0`；≠0→查 `$42DB`：≠0→JMP `$412A`（bomber
+  波活跃时跳过 UpdModeCtr）；==0→轰炸机重置 `$40C9`：delay←$64、wave←0、
+  bomber←0（A←$00 共用）、difficulty==5→JMP `$412A`（跳增量），否则落
+  `$40DD`。③late_entry `$40DD`：difficulty←X+1、bomb_drop_counter←A=
+  **$00**（主循环路径 quirk）、para 阈值←`$440D[X]`→`$42ED`、flier 阈值
+  ←`$4413[X]`→`$42EE`、落 `$40F0`。④UpdModeCtr `$40F0`：INC `$42E2`
+  BNE→update；回绕→INC `$42E3`、<3→update；≥3→`$42E3`←0、delay←6、INC
+  wave、<6→update；≥6→落 `$4113`。⑤波次翻转 `$4113`：wave←1、delay←
+  $64、**bomber←A=$64(100)**（`$4118 LDA #$64`/`$411D STA $42DA` 重装
+  ——**修正 P29 会话早前「bomber 恒 0」误读**：波次翻转把 bomber_mode
+  重装 100 开新 bomber 波，仅 `$40D3` 轰炸机重置路径清 0）、
+  bomb_drop_counter←(difficulty+1)*4（LDX `$42E0`/INX/TXA/ASL×2）、
+  **difficulty 不回写**。⑥尾 `$41E8`：`$42E8`==0→JMP `$40B4` 回帧头；
+  ≠0→`$41F0`（==`$FF`→explode_gun + `$42E8`←$64；否则 `$41FC` DEC
+  `$42E8`，=0→JMP `$400E` warm_init 重开局，≠0→回帧头）。
+- **bomb_drop_counter A quirk（两条入口路径）**：主循环路径（`$40DB`
+  落 `$40DD`）：A 自 `$40CE LDA #$00` 后恒 **$00**→bomb_drop_counter
+  恒 0；**warm-init 入口路径**（`$40AF LDX #$FF`→`$40B1 JMP $40DD`，
+  本回合新核）：A=read_paddle 返回值（桨读数，delay_41k 只动 X/Y 不碰
+  A）→首帧 bomb_drop_counter←桨读数；X=$FF→INX→difficulty←0。
+- **difficulty 不对称 quirk**：只在 `$40DD` 轰炸机重置路径回写
+  difficulty←X+1；`$4113` 波次翻转只读 `$42E0` 不回写。
+- **炮塔输入端口**：键盘 `$416C-$419E`（`$C000` KBD，N=0→跳 `$41A1`；
+  `$C010` KBDSTRB；`$C4`→LDA `$42E1`+ADC #$05+carry（CMP #$C4 等值
+  C=1）=实 +6、CMP #$35 钳 ≤$34；`$C6`→SBC #$06（等值 C=1 → 实 −6）、
+  BMI/CMP #$04 钳 ≥$04；其它→JSR `$5DEA` fire_shell）；摇杆
+  `$41A1-$41BA`（JSR `$4212` read_paddle→Y；SEC/SBC `$42DC,X`：diff=
+  当前−paddle0_prev，diff∈[2,$FE]→paddle0_prev←Y、`$42E1`←Y、`$42DF`
+  ←1，否则 SmallMove；SmallMove `$41BD`：`$42DF`==0→`$42DE`^=1）；炮塔
+  步 `$41CA-$41E5`=`gun_turn_step`（D3 对拍，P29 接线，见上段）。
+- **快照缺字段**：paddle0_prev `$42DC`、paddle_num `$42DE`、
+  paddle_sel_flag `$42DF`（warm-init `$4094`/`$4097` 置零 + `$409A`/
+  `$40A6` 两 read_paddle seed paddle0_prev）。阈值表 `$440D`/`$4413`
+  已在 rules.rs（PARA_THRESHOLDS 等）。
+- **切片边界建议（P30 裁决点）**：帧头状态机纯状态字段齐备（delay/
+  bomber/difficulty/wave/`$42E2`/`$42E3`/两阈值/bomb_drop_counter 全在
+  快照或 rules 表）但 oracle 无干净例程边界——main_loop 留 pc 于
+  `$40DD`/`$40F0`/`$412A`、late_entry 落入 `$4263` 组连续块，夹具差分
+  需 `$4263`=0 跳组+哨兵或整帧计数器对比；炮塔输入需先裁决输入契约
+  （tick 收参 vs 后端预置快照）+paddle 状态入快照（D1 变更）。
+
 ## 2026-12-11 P28 sabotage-domain D4 第十一片：造机闸门 `$619A` update_flier_create 实现 + tick 接线 + 夹具（Rust 领域线）
 
 - **实现**：updates.rs 增 FLIER_TYPE_TABLE（9 项 `[01 01 00 01 01 01 00 01

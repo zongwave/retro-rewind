@@ -30,15 +30,21 @@
 //!   `$0A`, [`update_flier_create`](crate::updates::update_flier_create))
 //!   joined the tick after `do_updates`, where the machine's `$415F` DEC
 //!   lands.
+//! - `$41CA` turret rotation step: [`gun_turn_step`](crate::rules::gun_turn_step)
+//!   (the signed-delta clamp, diffed in D3) joined the tick after the
+//!   flier-create gate; the keyboard/paddle input that drives the desired
+//!   angle stays out — the compatibility backend supplies it through the
+//!   snapshot.
 //!
 //! Not yet migrated (each will land as its own diffed slice): the `$69D6`
-//! detonation tail, turret rotation with its input port, and the score/wave
-//! counters.
+//! detonation tail, the turret input port (keyboard/paddle), and the
+//! score/wave counters.
 //!
 //! `$5EAC` shell update joined the tick as a motion-only slice: the screen
 //! probe that retires shells on para/bomb/flier hits reads HIRES and stays
 //! out of the domain model (the collision rules live in `rules.rs`).
 
+use crate::rules::gun_turn_step;
 use crate::state::DomainSnapshot;
 use crate::updates::{
     check_sabotage, update_bomb_drop, update_bombs, update_flier_create, update_fliers,
@@ -93,6 +99,12 @@ use crate::updates::{
 /// `update_fliers` moved this frame, and its spawn draw spends the RNG
 /// the shrapnel walk left behind. Like the `$42D6` gate, the counter
 /// wraps `$00` → `$FF` without firing.
+///
+/// The `$41CA` turret rotation step closes the frame: the machine moves the
+/// current gun angle at most four units toward the desired angle after the
+/// input and before the gun-timer check. The desired angle arrives through
+/// the snapshot (the compatibility backend drives it from the keyboard and
+/// paddle), so the domain step is the signed-delta clamp alone.
 pub fn tick(snapshot: &mut DomainSnapshot) {
     // `$58F8` runs first in the machine's main-loop group (`$412F`, before
     // `update_paras` and the `do_updates` flier recount), so it sees the
@@ -187,6 +199,15 @@ pub fn tick(snapshot: &mut DomainSnapshot) {
             snapshot.flier_create_threshold,
         );
     }
+
+    // `$41CA`: the turret rotation step — move the current gun angle at most
+    // four units toward the desired angle (`$42E1`). The machine runs this
+    // after the keyboard/paddle input (which updates `$42E1`) and before the
+    // gun-timer check; the desired angle arrives through the snapshot (the
+    // compatibility backend drives it from the input ports), so the domain
+    // step is the same signed-delta clamp the machine performs.
+    snapshot.current_gun_angle =
+        gun_turn_step(snapshot.current_gun_angle, snapshot.desired_gun_angle);
 }
 
 #[cfg(test)]
@@ -343,6 +364,30 @@ mod tests {
         // DEC only: `$02` → `$01`, no reload, no spawn.
         assert_eq!(snapshot.flier_create_counter, 1);
         assert_eq!(snapshot.fliers, [Flier::default(); FLIER_SLOTS]);
+    }
+
+    #[test]
+    fn tick_turns_the_gun_toward_the_desired_angle() {
+        let mut snapshot = DomainSnapshot {
+            current_gun_angle: 0,
+            desired_gun_angle: 10,
+            ..DomainSnapshot::default()
+        };
+        tick(&mut snapshot);
+        // Delta 10 clamps to +4: the gun moves four units toward the target.
+        assert_eq!(snapshot.current_gun_angle, 4);
+    }
+
+    #[test]
+    fn tick_turns_the_gun_toward_a_lower_desired_angle() {
+        let mut snapshot = DomainSnapshot {
+            current_gun_angle: 10,
+            desired_gun_angle: 0,
+            ..DomainSnapshot::default()
+        };
+        tick(&mut snapshot);
+        // Delta −10 clamps to −4: the gun moves four units down.
+        assert_eq!(snapshot.current_gun_angle, 6);
     }
 
     #[test]
