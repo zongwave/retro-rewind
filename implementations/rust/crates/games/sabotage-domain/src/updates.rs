@@ -938,6 +938,275 @@ pub fn update_shrapnel(
     }
 }
 
+/// `$6277`: the flier row table indexed by the wave counter — every entry
+/// sits on the 14-pixel row grid (`$04 + 14 × n`). Only indices `0..=5` are
+/// reachable: the main loop wraps the wave counter at `$06`.
+pub const FLIER_ROWS: [u8; 8] = [0x04, 0x12, 0x20, 0x2E, 0x3C, 0x4A, 0x58, 0x66];
+/// `$4614`: left edge of the per-row drop window.
+pub const LANE_WINDOW_LO: [u8; 8] = [0x05, 0x05, 0x07, 0x09, 0x0B, 0x0D, 0x0F, 0x11];
+/// `$461C`: right edge of the per-row drop window.
+pub const LANE_WINDOW_HI: [u8; 8] = [0x22, 0x22, 0x20, 0x1E, 0x1C, 0x1A, 0x18, 0x16];
+/// `$460C`: the parachute fall distance — the status byte a newly dropped
+/// para starts with.
+pub const PARA_FALL_DIST: [u8; 8] = [0x85, 0x89, 0x8E, 0x93, 0x97, 0x9C, 0xA1, 0xA5];
+
+/// Shared state the paratrooper drop gate (`$441C` + `$454D`) consumes.
+pub struct ParaDropWorld<'a> {
+    pub paras: &'a mut [Para; PARA_SLOTS],
+    pub rng: &'a mut u16,
+    pub ground: &'a [u8; GROUND_COLUMNS],
+    pub wave_counter: u8,
+    pub para_drop_threshold: u8,
+}
+
+/// One flier's projected drop plan (`$45C9` dir / `$45CD` left / `$45D1`
+/// right / `$45D5` row / `$45D9` col). Dead flier slots keep the `$FF` row
+/// sentinel the routine pre-fills, so the selection scan skips them.
+#[derive(Clone, Copy)]
+struct FlierDropRecord {
+    dir: u8,
+    left: u8,
+    right: u8,
+    row: u8,
+    col: u8,
+}
+
+/// `$52EE`-frame sibling `$441C`: decide whether to drop a paratrooper this
+/// frame, and if so where — the drop-event half of the `$42D6` gate.
+///
+/// The routine runs in four phases:
+///
+/// 1. **Guard** (`$441C`): an active sabotage side, a non-zero delay counter
+///    or bomber mode stops the gate.
+/// 2. **Lane census** (`$4428`): every live para (`status | old_status`)
+///    marks its ground column (`$45A1`); the census feeds the ground-cap
+///    check in the allocation tail.
+/// 3. **Flier scan** (`$4455`): each live flier (old_status ≠ 0) projects a
+///    drop plan — the direction bit (old_status bit 1), the span `[left,
+///    right]` around its column (rightward fliers shift two lanes left, the
+///    span clamps at zero, the right edge caps at `$27`), the row index
+///    (subtract `$0E` from `flier_rows[wave] − old_y` until the accumulator
+///    wraps to zero — the 14-pixel grid keeps the difference even), and the
+///    drop column (old x column + 1 rightward, + 2 leftward).
+/// 4. **Selection** (`$44C2`): the RNG low byte modulo 4 picks the starting
+///    slot; the loop visits all four slots in order, rotating the RNG high
+///    byte twice per slot (the first rotate pair enters with C=1 — the
+///    mod-4 loop's final `ADC #$04` always carries; later pairs inherit
+///    `C = (previous slot == 3)` from the `CPX #$04`). A slot passes when
+///    its row is under 8, its column sits inside the row's window
+///    (`$4614`/`$461C`), and no other flier's shifted span covers it — the
+///    rightward span shifts right by twice the row gap, the leftward span
+///    left. A passing slot runs [`drop_para`], and the loop continues, so
+///    one gate frame can drop several paras.
+///
+/// The machine's carry flag rides the whole selection: whatever the last
+/// candidate check leaves in it is what `drop_para` adds into the RNG low
+/// byte (`ADC #$57`). The scan below mirrors that carry explicitly.
+pub fn update_para_drop(
+    fliers: &[Flier; FLIER_SLOTS],
+    sabotage_side: u8,
+    delay_counter: u8,
+    bomber_mode: u8,
+    world: &mut ParaDropWorld,
+) {
+    if sabotage_side | delay_counter | bomber_mode != 0 {
+        return;
+    }
+
+    let mut lane_counts = [0u8; GROUND_COLUMNS];
+    for para in world.paras.iter() {
+        if para.status | para.old_status != 0 {
+            let column = para.x as usize;
+            assert!(
+                column < GROUND_COLUMNS,
+                "para x outside the 40-column contract"
+            );
+            lane_counts[column] = lane_counts[column].wrapping_add(1);
+        }
+    }
+
+    assert!(
+        world.wave_counter <= 5,
+        "wave counter outside the 0..=5 contract"
+    );
+    let row_base = FLIER_ROWS[world.wave_counter as usize];
+    let mut records = [FlierDropRecord {
+        dir: 0,
+        left: 0,
+        right: 0,
+        row: 0xFF,
+        col: 0,
+    }; FLIER_SLOTS];
+    for (slot, flier) in fliers.iter().enumerate() {
+        if flier.old_status == 0 {
+            continue;
+        }
+        let direction = (flier.old_status >> 1) & 1;
+        let mut span_left = flier.old_x_column;
+        if direction != 0 {
+            span_left = span_left.wrapping_sub(2);
+        }
+        // CPY #$00 / BPL: the span's signed byte clamps at zero.
+        if span_left & 0x80 != 0 {
+            span_left = 0;
+        }
+        let span_right = span_left.wrapping_add(5).min(0x27);
+
+        let difference = row_base.wrapping_sub(flier.old_y);
+        assert!(
+            difference % 2 == 0,
+            "flier y off the 14-pixel row grid — the `$4491` loop would spin"
+        );
+        let mut row = 0u8;
+        let mut accumulator = difference;
+        while accumulator != 0 {
+            row = row.wrapping_add(1);
+            accumulator = accumulator.wrapping_sub(0x0E);
+        }
+
+        records[slot] = FlierDropRecord {
+            dir: direction,
+            left: span_left,
+            right: span_right,
+            row,
+            col: flier
+                .old_x_column
+                .wrapping_add(if direction != 0 { direction } else { 2 }),
+        };
+    }
+
+    // `$44C2`: the RNG low byte modulo 4 picks the starting slot.
+    let low_byte = *world.rng as u8;
+    let mut slot = (low_byte & 0x1F) % 4;
+    let mut carry = false;
+    for _ in 0..4 {
+        // `$44D1`: LDA/PHA/ROL/PLA/ROL — the PLA restores the original high
+        // byte, so the first rotate's result is discarded and the pair
+        // degenerates to a single rotate whose carry-in is the high byte's
+        // own bit 7. The selection carry never enters here; it only rides
+        // into `drop_para`'s `ADC #$57`.
+        let high = (*world.rng >> 8) & 0xFF;
+        let rotated = ((high << 1) | (high >> 7)) & 0xFF;
+        *world.rng = (*world.rng & 0x00FF) | (rotated << 8);
+
+        let record = records[slot as usize];
+        let row = record.row;
+        let col = record.col;
+        if row < 8 && col >= LANE_WINDOW_LO[row as usize] && col <= LANE_WINDOW_HI[row as usize] {
+            let mut blocked = false;
+            for candidate in (0..FLIER_SLOTS).rev() {
+                let other = records[candidate];
+                // SEC; SBC — the gap, and the borrow when it underflows.
+                let diff = row.wrapping_sub(other.row);
+                carry = row >= other.row;
+                if diff == 0 || !carry {
+                    continue;
+                }
+                // `$4501`: ASL — the doubled gap. The carry it leaves is
+                // discarded by the CLC/SEC that follows, so it never reaches
+                // drop_para.
+                let double = diff.wrapping_mul(2);
+                if other.dir != 0 {
+                    // `$4509`: CLC; ADC right — the rightward span shifts
+                    // right by the doubled gap; the CMP that follows is what
+                    // leaves the carry.
+                    let edge = double.wrapping_add(other.right);
+                    carry = edge >= col; // CMP $7B
+                    if edge < col {
+                        continue; // BCC $4539
+                    }
+                    // `$4511`: CLC; ADC left — the span's inner edge.
+                    let inner = double.wrapping_add(other.left);
+                    carry = inner >= col; // CMP $7B
+                    if inner <= col {
+                        blocked = true; // BEQ / BCC $453F
+                        break;
+                    }
+                } else {
+                    // Leftward: the span shifts left by the doubled gap.
+                    let edge = other.right.wrapping_sub(double);
+                    carry = other.right >= double; // SEC; SBC
+                    if edge & 0x80 != 0 {
+                        continue; // BMI
+                    }
+                    carry = edge >= col; // CMP
+                    if edge < col {
+                        continue; // BCC
+                    }
+                    let inner = other.left.wrapping_sub(double);
+                    carry = other.left >= double; // SEC; SBC
+                    if inner & 0x80 != 0 {
+                        continue; // BMI
+                    }
+                    carry = inner >= col; // CMP
+                    if inner <= col {
+                        blocked = true; // BEQ / BCC
+                        break;
+                    }
+                }
+            }
+            if !blocked {
+                // `$453C`: the allocation tail runs, then the selection loop
+                // continues with the next slot.
+                drop_para(
+                    record.col,
+                    record.row,
+                    carry,
+                    fliers[slot as usize].old_y,
+                    &mut lane_counts,
+                    world,
+                );
+            }
+        }
+
+        // `$453F`: advance the slot (the CPX #$04 carry is discarded by the
+        // next rotate's PLA, so it never feeds anything).
+        slot = if slot == 3 { 0 } else { slot + 1 };
+    }
+}
+
+/// `$454D`: the drop allocation — step the RNG low byte with the live scan
+/// carry, gate on the XOR threshold, then place a para under its flier if a
+/// free slot and ground remain.
+fn drop_para(
+    col: u8,
+    row: u8,
+    carry: bool,
+    flier_old_y: u8,
+    lane_counts: &mut [u8; GROUND_COLUMNS],
+    world: &mut ParaDropWorld,
+) {
+    let low = (*world.rng as u8)
+        .wrapping_add(0x57)
+        .wrapping_add(carry as u8);
+    *world.rng = (*world.rng & 0xFF00) | u16::from(low);
+    let high = ((*world.rng >> 8) & 0xFF) as u8;
+    if low ^ high >= world.para_drop_threshold {
+        return;
+    }
+    let Some(index) = world
+        .paras
+        .iter()
+        .position(|para| para.status | para.old_status == 0)
+    else {
+        return;
+    };
+    let column = col as usize;
+    assert!(
+        column < GROUND_COLUMNS,
+        "drop column outside the 40-column contract"
+    );
+    if world.ground[column].wrapping_add(lane_counts[column]) >= 4 {
+        return;
+    }
+    let para = &mut world.paras[index];
+    para.x = col;
+    lane_counts[column] = lane_counts[column].wrapping_add(1);
+    para.status = PARA_FALL_DIST[row as usize];
+    // `$4597`: the new para hangs ten pixels under its flier.
+    para.y = flier_old_y.wrapping_add(0x0A);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2018,5 +2287,452 @@ mod shrapnel_motion_tests {
         assert_eq!(slot.old_y, 0x33);
         assert_eq!(slot.old_status, 0);
         assert_eq!(slot.old_color, 0x08);
+    }
+}
+
+#[cfg(test)]
+mod para_drop_tests {
+    use super::*;
+
+    /// Runs `update_para_drop` once over fresh state and returns the diffed
+    /// board (paras, RNG).
+    fn run_drop(
+        fliers: &[Flier; FLIER_SLOTS],
+        rng: u16,
+        threshold: u8,
+        wave: u8,
+    ) -> ([Para; PARA_SLOTS], u16) {
+        let mut paras = [Para::default(); PARA_SLOTS];
+        let mut rng = rng;
+        let ground = [0u8; GROUND_COLUMNS];
+        update_para_drop(
+            fliers,
+            0,
+            0,
+            0,
+            &mut ParaDropWorld {
+                paras: &mut paras,
+                rng: &mut rng,
+                ground: &ground,
+                wave_counter: wave,
+                para_drop_threshold: threshold,
+            },
+        );
+        (paras, rng)
+    }
+
+    /// Same, but with the guard flags exposed.
+    fn run_drop_guarded(
+        fliers: &[Flier; FLIER_SLOTS],
+        sabotage_side: u8,
+        delay_counter: u8,
+        bomber_mode: u8,
+    ) -> ([Para; PARA_SLOTS], u16) {
+        let mut paras = [Para::default(); PARA_SLOTS];
+        let mut rng = 0x1234u16;
+        let ground = [0u8; GROUND_COLUMNS];
+        update_para_drop(
+            fliers,
+            sabotage_side,
+            delay_counter,
+            bomber_mode,
+            &mut ParaDropWorld {
+                paras: &mut paras,
+                rng: &mut rng,
+                ground: &ground,
+                wave_counter: 0,
+                para_drop_threshold: 0xff,
+            },
+        );
+        (paras, rng)
+    }
+
+    /// A live flier with the three fields the drop plan reads.
+    fn drop_flier(old_status: u8, old_y: u8, old_x_column: u8) -> Flier {
+        Flier {
+            old_status,
+            old_y,
+            old_x_column,
+            ..Flier::default()
+        }
+    }
+
+    #[test]
+    fn a_saboteur_on_the_ground_stops_the_gate() {
+        let fliers = [
+            drop_flier(2, 0x04, 10),
+            Flier::default(),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let (paras, rng) = run_drop_guarded(&fliers, 1, 0, 0);
+        assert_eq!(paras, [Para::default(); PARA_SLOTS]);
+        assert_eq!(rng, 0x1234);
+    }
+
+    #[test]
+    fn a_pending_delay_stops_the_gate() {
+        let fliers = [
+            drop_flier(2, 0x04, 10),
+            Flier::default(),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let (paras, rng) = run_drop_guarded(&fliers, 0, 1, 0);
+        assert_eq!(paras, [Para::default(); PARA_SLOTS]);
+        assert_eq!(rng, 0x1234);
+    }
+
+    #[test]
+    fn the_bomber_mode_stops_the_gate() {
+        let fliers = [
+            drop_flier(2, 0x04, 10),
+            Flier::default(),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let (paras, rng) = run_drop_guarded(&fliers, 0, 0, 1);
+        assert_eq!(paras, [Para::default(); PARA_SLOTS]);
+        assert_eq!(rng, 0x1234);
+    }
+
+    #[test]
+    fn a_row_zero_flier_drops_under_itself() {
+        let fliers = [
+            drop_flier(2, 0x04, 10),
+            Flier::default(),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let (paras, rng) = run_drop(&fliers, 0x0000, 0xff, 0);
+        // Rightward: col = 10 + 1, row 0, and the self-scan leaves C set so
+        // the allocation steps the RNG low byte by `$57 + 1`.
+        assert_eq!(paras[0].x, 11);
+        assert_eq!(paras[0].status, 0x85);
+        assert_eq!(paras[0].y, 0x0e);
+        assert_eq!(paras[0].old_status, 0);
+        assert_eq!(paras[1], Para::default());
+        assert_eq!(rng, 0x0058);
+    }
+
+    #[test]
+    fn the_live_scan_carry_steps_the_rng_low_byte() {
+        // The selected slot (2, row 0) is scanned last against slot 0, which
+        // sits one row higher: the gap underflows, so the scan leaves C clear
+        // and the allocation steps the RNG by `$57` alone.
+        let fliers = [
+            drop_flier(2, 0x04, 34),
+            Flier::default(),
+            drop_flier(2, 0x12, 10),
+            Flier::default(),
+        ];
+        let (paras, rng) = run_drop(&fliers, 0x0002, 0xff, 1);
+        assert_eq!(paras[0].x, 11);
+        assert_eq!(paras[0].status, 0x85);
+        assert_eq!(paras[0].y, 0x1c);
+        assert_eq!(rng, 0x0059);
+    }
+
+    #[test]
+    #[should_panic(expected = "14-pixel row grid")]
+    fn an_odd_row_gap_panics_the_grid_canary() {
+        // `$04 - $05` wraps to `$FF` — odd, so the `$4491` loop would spin
+        // forever on the machine; the domain refuses to imitate that.
+        let fliers = [
+            drop_flier(2, 0x05, 10),
+            Flier::default(),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let _ = run_drop(&fliers, 0x0000, 0xff, 0);
+    }
+
+    #[test]
+    fn the_wave_counter_picks_the_row_table() {
+        // Wave 1: old_y `$12` is row 0 (fall distance `$85`), old_y `$04` is
+        // row 1 (fall distance `$89`).
+        let fliers = [
+            drop_flier(2, 0x12, 10),
+            Flier::default(),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let (paras, _) = run_drop(&fliers, 0x0000, 0xff, 1);
+        assert_eq!(paras[0].status, 0x85);
+
+        let fliers = [
+            drop_flier(2, 0x04, 10),
+            Flier::default(),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let (paras, _) = run_drop(&fliers, 0x0000, 0xff, 1);
+        assert_eq!(paras[0].status, 0x89);
+    }
+
+    #[test]
+    fn the_direction_bit_moves_the_drop_column() {
+        // old_status bit 1: 2 (fly right) → col = x + 1; 4 (fly left) →
+        // col = x + 2.
+        let fliers = [
+            drop_flier(2, 0x04, 10),
+            Flier::default(),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let (paras, _) = run_drop(&fliers, 0x0000, 0xff, 0);
+        assert_eq!(paras[0].x, 11);
+
+        let fliers = [
+            drop_flier(4, 0x04, 10),
+            Flier::default(),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let (paras, _) = run_drop(&fliers, 0x0000, 0xff, 0);
+        assert_eq!(paras[0].x, 12);
+    }
+
+    #[test]
+    fn the_row_window_bounds_the_drop_column() {
+        // Row 0's window is `$05..=$22`: cols 4 and 35 fall outside, 5 and 34
+        // inside (the flier sits one column left of its drop point).
+        for (old_x, drops) in [(3u8, false), (4, true), (33, true), (34, false)] {
+            let fliers = [
+                drop_flier(2, 0x04, old_x),
+                Flier::default(),
+                Flier::default(),
+                Flier::default(),
+            ];
+            let (paras, _) = run_drop(&fliers, 0x0000, 0xff, 0);
+            assert_eq!(paras[0] != Para::default(), drops, "col {}", old_x + 1);
+        }
+    }
+
+    #[test]
+    fn a_rightward_flier_blocks_the_row_below() {
+        // Wave 1: the blocker sits on row 0 (old_y `$12`), the candidate on
+        // row 1 (old_y `$04`). The blocker's rightward span `[8, 13]` shifts
+        // right by the doubled row gap (2) to `[10, 15]`, which covers the
+        // candidate's col 10 — the candidate is skipped, the blocker drops.
+        let fliers = [
+            drop_flier(2, 0x12, 10),
+            drop_flier(2, 0x04, 9),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let (paras, rng) = run_drop(&fliers, 0x0000, 0xff, 1);
+        assert_eq!(paras[0].x, 11);
+        assert_eq!(paras[1], Para::default());
+        assert_eq!(rng, 0x0058);
+    }
+
+    #[test]
+    fn a_leftward_flier_blocks_the_row_below() {
+        // The blocker flies left (old_status 4): its span `[12, 17]` shifts
+        // LEFT by the doubled row gap to `[10, 15]`, covering the candidate's
+        // col 10.
+        let fliers = [
+            drop_flier(4, 0x12, 12),
+            drop_flier(4, 0x04, 8),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let (paras, _) = run_drop(&fliers, 0x0000, 0xff, 1);
+        assert_eq!(paras[0].x, 14);
+        assert_eq!(paras[1], Para::default());
+    }
+
+    #[test]
+    fn the_rightward_span_clamps_at_zero() {
+        // A rightward flier at column 1 would project span_left = `$FF`; the
+        // machine's CPY/BPL clamp forces it to 0, so the blocker's shifted
+        // span is `[2, 7]` — which covers the row-1 candidate's col 7. (The
+        // blocker's own col 2 is outside row 0's window, so it never drops.)
+        let fliers = [
+            drop_flier(2, 0x12, 1),
+            drop_flier(2, 0x04, 6),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let (paras, rng) = run_drop(&fliers, 0x0000, 0xff, 1);
+        assert_eq!(paras, [Para::default(); PARA_SLOTS]);
+        assert_eq!(rng, 0x0000);
+    }
+
+    #[test]
+    fn the_xor_threshold_can_veto_the_drop() {
+        let fliers = [
+            drop_flier(2, 0x04, 10),
+            Flier::default(),
+            Flier::default(),
+            Flier::default(),
+        ];
+        // Threshold 0: any XOR clears it, so nothing allocates — but the RNG
+        // still stepped once.
+        let (paras, rng) = run_drop(&fliers, 0x0000, 0x00, 0);
+        assert_eq!(paras, [Para::default(); PARA_SLOTS]);
+        assert_eq!(rng, 0x0058);
+    }
+
+    #[test]
+    fn a_full_para_pool_vetoes_the_allocation() {
+        let fliers = [
+            drop_flier(2, 0x04, 10),
+            Flier::default(),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let mut paras = [Para {
+            status: 1,
+            ..Para::default()
+        }; PARA_SLOTS];
+        let mut rng = 0x0000u16;
+        let ground = [0u8; GROUND_COLUMNS];
+        update_para_drop(
+            &fliers,
+            0,
+            0,
+            0,
+            &mut ParaDropWorld {
+                paras: &mut paras,
+                rng: &mut rng,
+                ground: &ground,
+                wave_counter: 0,
+                para_drop_threshold: 0xff,
+            },
+        );
+        // No free slot: the RNG still stepped once (low `$00 + $57 + 1`).
+        assert_eq!(rng, 0x0058);
+        assert!(paras.iter().all(|para| para.status == 1));
+    }
+
+    #[test]
+    fn the_ground_cap_vetoes_the_allocation() {
+        let fliers = [
+            drop_flier(2, 0x04, 10),
+            Flier::default(),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let mut ground = [0u8; GROUND_COLUMNS];
+        ground[11] = 4;
+        let mut paras = [Para::default(); PARA_SLOTS];
+        let mut rng = 0x0000u16;
+        update_para_drop(
+            &fliers,
+            0,
+            0,
+            0,
+            &mut ParaDropWorld {
+                paras: &mut paras,
+                rng: &mut rng,
+                ground: &ground,
+                wave_counter: 0,
+                para_drop_threshold: 0xff,
+            },
+        );
+        // `$43E5[11] + lane count = 4 + 0 ≥ 4`: no allocation, RNG stepped.
+        assert_eq!(rng, 0x0058);
+        assert_eq!(paras, [Para::default(); PARA_SLOTS]);
+    }
+
+    #[test]
+    fn the_lane_census_counts_live_paras_toward_the_cap() {
+        let fliers = [
+            drop_flier(2, 0x04, 10),
+            Flier::default(),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let mut ground = [0u8; GROUND_COLUMNS];
+        ground[11] = 3;
+        let mut paras = [Para::default(); PARA_SLOTS];
+        paras[0] = Para {
+            status: 1,
+            x: 11,
+            ..Para::default()
+        };
+        let mut rng = 0x0000u16;
+        update_para_drop(
+            &fliers,
+            0,
+            0,
+            0,
+            &mut ParaDropWorld {
+                paras: &mut paras,
+                rng: &mut rng,
+                ground: &ground,
+                wave_counter: 0,
+                para_drop_threshold: 0xff,
+            },
+        );
+        // The census charges the live para's column: 3 + 1 = 4 vetoes.
+        assert_eq!(rng, 0x0058);
+        assert_eq!(paras[1], Para::default());
+    }
+
+    #[test]
+    fn one_gate_frame_can_drop_several_paras() {
+        // Two rightward fliers on the same row: the same-row gap skips the
+        // blocking scan, so both slots drop in one frame.
+        let fliers = [
+            drop_flier(2, 0x04, 10),
+            drop_flier(2, 0x04, 20),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let (paras, rng) = run_drop(&fliers, 0x0000, 0xff, 0);
+        assert_eq!(paras[0].x, 11);
+        assert_eq!(paras[1].x, 21);
+        // Slot 0 drops first (low `$00 + $57 + 1 = $58`), then slot 1
+        // (low `$58 + $57 + 1 = $B0`).
+        assert_eq!(rng, 0x00b0);
+    }
+
+    #[test]
+    fn the_selection_rotates_the_rng_high_byte_four_times() {
+        // No live flier: the selection loop still runs its four rotate
+        // pairs. `$12 → $24 → $48 → $90 → $21` — each pair is a single
+        // rotate whose carry-in is the byte's own bit 7 (the PLA discards
+        // the first rotate's result).
+        let fliers = [Flier::default(); FLIER_SLOTS];
+        let (paras, rng) = run_drop(&fliers, 0x1234, 0xff, 0);
+        assert_eq!(paras, [Para::default(); PARA_SLOTS]);
+        assert_eq!(rng, 0x2134);
+    }
+
+    #[test]
+    #[should_panic(expected = "wave counter outside the 0..=5 contract")]
+    fn a_wave_counter_above_five_panics() {
+        let fliers = [Flier::default(); FLIER_SLOTS];
+        let _ = run_drop(&fliers, 0x0000, 0xff, 6);
+    }
+
+    #[test]
+    #[should_panic(expected = "para x outside the 40-column contract")]
+    fn a_para_column_above_thirty_nine_panics() {
+        let fliers = [Flier::default(); FLIER_SLOTS];
+        let mut paras = [Para::default(); PARA_SLOTS];
+        paras[0] = Para {
+            status: 1,
+            x: 40,
+            ..Para::default()
+        };
+        let mut rng = 0u16;
+        let ground = [0u8; GROUND_COLUMNS];
+        update_para_drop(
+            &fliers,
+            0,
+            0,
+            0,
+            &mut ParaDropWorld {
+                paras: &mut paras,
+                rng: &mut rng,
+                ground: &ground,
+                wave_counter: 0,
+                para_drop_threshold: 0xff,
+            },
+        );
     }
 }

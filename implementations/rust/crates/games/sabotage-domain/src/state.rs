@@ -94,7 +94,7 @@ pub struct DomainSnapshot {
     pub rng_state: u16,
     pub para_drop_threshold: u8,
     pub flier_create_threshold: u8,
-    pub flier_height_cap: u8,
+    pub wave_counter: u8,
 
     pub ground: [u8; GROUND_COLUMNS],
     pub shells: [Shell; SHELL_SLOTS],
@@ -132,7 +132,7 @@ impl Default for DomainSnapshot {
             rng_state: 0,
             para_drop_threshold: 0,
             flier_create_threshold: 0,
-            flier_height_cap: 0,
+            wave_counter: 0,
             ground: [0; GROUND_COLUMNS],
             shells: [Shell::default(); SHELL_SLOTS],
             fliers: [Flier::default(); FLIER_SLOTS],

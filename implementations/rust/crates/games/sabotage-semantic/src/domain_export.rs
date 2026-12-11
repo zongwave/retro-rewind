@@ -42,7 +42,7 @@ const CURRENT_GUN_ANGLE: usize = 0x42ea;
 const IS_STEERABLE: usize = 0x60ad;
 const PARA_DROP_THRESHOLD: usize = 0x42ed;
 const FLIER_CREATE_THRESHOLD: usize = 0x42ee;
-const FLIER_HEIGHT_CAP: usize = 0x42ef;
+const WAVE_COUNTER: usize = 0x42ef;
 
 const SHELL_BASE: usize = 0x42f5;
 const SHELL_STRIDE: usize = 9;
@@ -111,7 +111,7 @@ pub fn snapshot(bus: &Apple2Bus) -> DomainSnapshot {
         rng_state: word(ram, RNG_STATE),
         para_drop_threshold: ram[PARA_DROP_THRESHOLD],
         flier_create_threshold: ram[FLIER_CREATE_THRESHOLD],
-        flier_height_cap: ram[FLIER_HEIGHT_CAP],
+        wave_counter: ram[WAVE_COUNTER],
 
         ground: std::array::from_fn(|column| ram[GROUND_BASE + column]),
         shells: std::array::from_fn(|slot| shell(ram, SHELL_BASE + slot * SHELL_STRIDE)),

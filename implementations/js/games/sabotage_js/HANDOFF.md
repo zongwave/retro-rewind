@@ -1,5 +1,37 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P26 sabotage-domain D4 第九片：伞兵投放闸门 `$441C`+`$454D` update_para_drop 实现 + tick 重构 + 夹具（Rust 领域线）
+
+- **实现**：updates.rs 增 FLIER_ROWS/LANE_WINDOW_LO/LANE_WINDOW_HI/PARA_FALL_DIST
+  四表常量 + `ParaDropWorld` + `update_para_drop`（守卫 → 车道普查 → 逐机投放
+  计划 → RNG 选槽 → 窗口/阻塞 → 分配尾）+ 私有 `drop_para`；奇偶行差、wave>5、
+  col>39 为契约外 panic 金丝雀；选择 carry 显式贯穿候选扫描（逐路径与机器
+  SBC/CMP 对账），drop_para 的 `ADC #$57` 消费扫描终态 carry。
+- **tick 重构（clock.rs）**：新序 check_sabotage → update_paras → update_shells
+  → update_bombs → 闸门（DEC `$42D6`；=0 重载 `$15` + update_para_drop；炸弹半
+  `$6928` P27 接）→ update_fliers → update_shrapnel；闸门在 paras 后（当帧
+  landing 释放槽可见）、fliers 前（机在 do_updates 才动）。空快照 tick 行为再
+  变化：drop_event_counter 0 → DEC → 255（BNE 不触发，RNG 不受影响）；空帧测
+  改名修复，新增两闸门 tick 测（counter=1 触发落伞兵 / counter=5 不触发）。
+- **命名自纠落地**：`$42EF` flier_height_cap → wave_counter（state.rs /
+  domain_export.rs WAVE_COUNTER / 两测试断言；契约值域 0..=5）。
+- **自纠①（rotate 链终裁，推翻分析段⑤/⑥）**：机器 `$44D1` 序列是
+  `LDA $42E5; PHA; ROL; PLA; ROL; STA $42E5`——PLA 恢复原 hi，**第一个 ROL
+  结果被丢弃**！实际行为 = 单 rotate new_hi = (hi<<1) | (hi>>7)，carry-in 恒为
+  hi 自身 bit7，选择 carry 根本不进入 rotate。分析段 rol2+C0 链（C0=1 /
+  C0=(slot==3)，及更早的「首推 a>>6→a>>7」修正）全部无效。C_live 裁决
+  （`ADC #$57` 取候选扫描终态 carry）不受影响，仍成立。
+- **自纠②（rotate 存储 bug）**：初插入代码 `| u16::from(rotated)` 把新高字节
+  OR 进了低字节位；修为 `| (rotated << 8)`（显式 `& 0xFF` 掩码，同时消掉
+  clippy useless_conversion 警告）。
+- **夹具**：新增 `domain_para_drop_tests.rs` 17 测（四表 RAM 对拍、基本落、
+  C_live 两态、三守卫、窗外、方向位、右/左阻塞、阈值/满池/地面/普查四否决、
+  多落、rotate 链、wave 行表）；diff_case 比伞兵 8 槽 + RNG + flier/ground/
+  守卫字节只读不变量。奇偶金丝雀不入夹具（oracle 永动 → 4M 步断言兜底；
+  domain should_panic 已覆盖契约）。
+- **门禁（四件套）**：domain 115 / semantic --lib 101 / 集成 3 全绿；
+  fmt --check 干净；clippy 两 sabotage crate 0 警告；check_generated OK。
+
 ## 2026-12-11 P26 分析登记：投放/造机闸门三例程 try_drop_para/try_drop_bomb/try_create_flier 机器事实与 carry 链裁决（实现分批：P26 伞兵投放 / P27 炸弹投放 / P28 造机）
 
 - **切片拆分决策**：三例程合一片过大（合计 ~700 字节反汇编、carry 链各异），

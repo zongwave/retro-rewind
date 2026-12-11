@@ -13,7 +13,7 @@ without an Apple II emulator.
 | D1 | Snapshot protocol (`DomainSnapshot`, entity records, BCD scores, 8.8 fixed point) | done |
 | D2 | Read-only mirror (`GameState::from_snapshot`, queries, ground/landing helpers) | done |
 | D3 | Pure rules (`rules.rs`: score arithmetic, drop gates, turret, hit windows) | done |
-| D4 | Fixed-step tick (entity updates and collisions) | in progress: flier slice (`$628A`), bomb motion slice (`$69D6`), para motion slice (`$4ABE`), shrapnel spawn slice (`$510E`), para landing slice (`$4B0D` + landing branch), shell motion slice (`$5EAC`), saboteur walk slice (`$58F8`), shrapnel motion slice (`$52EE`) |
+| D4 | Fixed-step tick (entity updates and collisions) | in progress: flier slice (`$628A`), bomb motion slice (`$69D6`), para motion slice (`$4ABE`), shrapnel spawn slice (`$510E`), para landing slice (`$4B0D` + landing branch), shell motion slice (`$5EAC`), saboteur walk slice (`$58F8`), shrapnel motion slice (`$52EE`), para-drop gate slice (`$441C` + `$454D`) |
 | D5 | Front-end ports (native/WASM rendering) | planned |
 
 `sabotage-semantic` remains the behavioural oracle. `SemanticMachine::domain_snapshot()`
@@ -95,11 +95,37 @@ shells). The tick runs the slice last in the frame, mirroring `do_updates`:
 fragments `update_paras` spawned this frame get their first motion here on
 the RNG the spawn left behind, and the gun timer ExplodeGun wrote earlier in
 the frame gates the ground line. An all-dead frame is not a no-op — it
-still steps the RNG fourteen times (`0x0000` → `0x291B`). Rendering side
+still steps the RNG fourteen times (`0x0000` → `0x291B`). The para-drop gate
+slice (`$441C` + `$454D`) decides each gate frame whether a paratrooper drops
+and where: the guard (`$5B28` sabotage side, `$42D9` delay counter, `$42DA`
+bomber mode) stops the routine before the lane census; the census marks every
+live para's ground column; each live flier projects a drop plan — the
+direction bit (old_status bit 1), the span clamped at zero and capped at
+`$27` around its column, the row index from `FLIER_ROWS[wave_counter] −
+old_y` walked down in `$0E` steps (the 14-pixel grid keeps the difference
+even — an odd gap would spin the machine forever, so the domain panics as an
+out-of-contract canary), and the drop column (old column +1 rightward, +2
+leftward). The selection loop visits the four slots from `rng_lo & $1F` mod 4,
+rotating the RNG high byte once per slot — the machine's `$44D1` pair
+`LDA/PHA/ROL/PLA/ROL/STA` restores the original high byte through the stack,
+so the rotate pair degenerates to a single rotate whose carry-in is the high
+byte's own bit 7, and the selection carry never enters it. A slot passes when
+its row is under 8, its column sits inside the row's `$4614`/`$461C` window,
+and no other flier's span — shifted by twice the row gap, rightward spans add,
+leftward spans subtract — covers it; a passing slot runs the allocation tail:
+`rng_lo += $57` plus the live scan carry, the XOR against the `$42ED`
+threshold, the free-slot scan, the ground + census cap of 4, and the new para
+hangs ten pixels under its flier. The `$42EF` field renames to `wave_counter`
+(an early-slice naming fix). The tick refactors to the machine's order —
+`check_sabotage`, `update_paras`, `update_shells`, `update_bombs`, the drop
+gate (`$42D6` DEC, reload `$15` at zero), `update_fliers`, `update_shrapnel` —
+so the gate sees this frame's released landing slots and the flier positions
+the `do_updates` block has not moved yet. Rendering side
 effects stay out of the domain contract, and
 `sabotage-semantic/src/domain_flier_tests.rs` /
 `domain_bomb_tests.rs` / `domain_para_tests.rs` /
-`domain_para_landing_tests.rs` / `domain_shell_tests.rs` /
+`domain_para_drop_tests.rs` / `domain_para_landing_tests.rs` /
+`domain_shell_tests.rs` /
 `domain_shrapnel_tests.rs` / `domain_shrapnel_update_tests.rs` /
 `domain_saboteur_tests.rs` diff the entity
 state and the counters against the routines frame by frame. Remaining

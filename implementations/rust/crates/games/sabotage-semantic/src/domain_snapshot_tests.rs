@@ -140,7 +140,7 @@ fn snapshot_maps_documented_ram_layout() {
     assert_eq!(s.rng_state, 0xabcd);
     assert_eq!(s.para_drop_threshold, 0x21);
     assert_eq!(s.flier_create_threshold, 0x43);
-    assert_eq!(s.flier_height_cap, 4);
+    assert_eq!(s.wave_counter, 4);
 
     let shell = s.shells[0];
     assert!(shell.is_active());
@@ -266,7 +266,7 @@ fn domain_state_mirrors_semantic_machine_for_1200_frames() {
             snapshot.high_score
         );
         assert!(snapshot.difficulty <= 5, "frame {frame}");
-        assert!(snapshot.flier_height_cap <= 5, "frame {frame}");
+        assert!(snapshot.wave_counter <= 5, "frame {frame}");
 
         for column in 0..40usize {
             assert_eq!(
