@@ -424,6 +424,27 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
    **自然 breach 恒在边界列**——side 1 扫描自 X=17 起首个非零列即 16，故
    自然链只走「检测→推迟→武装→立即爆炸」，多列挖掘行走帧级未自然触发，
    维持 routine 级钉死（P22 族）。
+   **P54 多列挖掘行走帧级取证落地**：`domain_tick_frame_tests.rs` 新增
+   `the_saboteur_dig_walk_holds_across_the_eight_seed_sweep`——P53 机制事实
+   自然 breach 恒在边界列，多列挖掘行走（NeedMove/PrepAnim/MoveDown 帧级
+   推进）在自然场景不可达，本片直 poke 构造非边界 breach 推到帧级。刺激：
+   quiet boot + RNG poke（P49 公式）+ `$42D6`=0xFF（压 para census）+
+   `$42D7`=0xFF（压 flier 生成）+ ground[15]=5 / ground[16]=1（ground[17]
+   留 boot=4）。检测路径 ground[16]=1<4、ground[21]=3<4、ground[15]=5≥3 →
+   side 1；扫描 16: 1<4 continue、15: 5≥1 stop。八 seed × 125 帧**全数零
+   分歧**且行走完全同构（行走确定性、无 RNG；仅爆炸 burst seed 依赖）。链
+   钉死：f0 立即武装 side 1、cycle 1 认领列 15（dig 5→4、raise 16: 1→2，
+   diff=4 → extra_drop=10、mode 2、walk_y=`$A4`）；f0-f6 水平步（mode 2
+   表）；f7-f11 MoveDown（ed 10→0，y +2/帧）；f12 cycle 2 扫描停 15（g15
+   4→3、g16 2→3，diff=2 → ed=0、mode 2）；f19 cycle 3 扫描停 15（g15 3→2、
+   g16 3→4，diff=0 → mode 0）；f26 扫描停 16（g16=4 ≥ g17=4）→ 爆炸（`$FF`
+   边被帧尾 gun-timer 消费、reload `$64`、DEC → `$63`，walker 已到列 16）；
+   f26..f124 timer `$63`→`$01`（walk 冻结）；f125 timer 归零 → 机器离开帧
+   进 warm init 停 key loop，tick 唯一分歧 = 域 only `restart_pending`（P43
+   边界契约）。机制事实：三周期单列（列 15）认领——dig 5→4→3→2、raise 16:
+   1→2→3→4，模式序列 2/2/0、MoveDown 在 cycle 1；单列图案最干净（neighbour-
+   raise 致扫描回弹，多列图案 bounce 不干净），模式 1/3 与多列扫描维持
+   routine 级钉死（P22 族已覆盖）。
 5. **前端接入**：原生/WASM 渲染端口；兼容后端继续作为回归 oracle。
 
 每阶段独立提交、独立门禁；任何阶段都不得修改 `sabotage-semantic` 的行为。
@@ -493,7 +514,17 @@ poke 换成碰撞自然路径）。——P53 落地：quiet 场景零 poke 自�
 para 落地序列），钉 NeedMove/PrepAnim/MoveDown 帧级推进 + 挖列/抬邻列
 因果；② para-para 碰撞 `check_fall_hit` 的 `$FF` 标记链建模（pending-
 evidence 族）；③ 破坏者链触发的游戏结束后续场景（重启后锁步恢复 P43
-已测，saboteur 触发的 restart 后场景未测）。
+已测，saboteur 触发的 restart 后场景未测）。——P54 落地：候选①直 poke
+构造非边界 breach（ground[15]=5 / ground[16]=1，ground[17] 留 boot=4），
+八 seed × 125 帧零分歧，三挖掘周期（dig 5→2 / raise 16: 1→4，模式
+2/2/0、MoveDown cycle 1）→ 重扫描边界爆炸 → timer → 游戏结束边界全链
+钉死；机制事实：单列图案最干净（neighbour-raise 致扫描回弹，多列图案
+bounce 不干净），模式 1/3 与多列扫描维持 routine 级钉死——见第 5 节）。
+P55 候选（深化方向，顺延原 ②③ 编号）：② para-para 碰撞 `check_fall_hit`
+的 `$FF` 标记链建模（pending-evidence 族，若建模可把 P52 的直 poke 换成
+碰撞自然路径）；③ 破坏者链触发的游戏结束后续场景（saboteur 触发的
+restart 后场景未测）；另可挖多列挖掘图案（neighbour-raise 扫描回弹）或
+模式 1/3 的帧级推进（若直 poke 多列可钉）。
 
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。

@@ -1,5 +1,14 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P54 sabotage-domain D4 第三十七片：多列挖掘行走帧级取证——候选①非边界 breach 直 poke，八 seed × 125 帧零分歧，三挖掘周期 NeedMove/PrepAnim/MoveDown 帧级推进 + 挖列/抬邻列因果 → 重扫描边界爆炸 → timer → 游戏结束边界全链钉死（Rust 领域线）
+
+- **动机（计划内）**：P54 候选①——多列挖掘行走帧级场景。P53 机制事实：自然 breach 恒在边界列（side 1 扫描自 X=17 首个非零列即 16），自然链只走「检测→推迟→武装→立即爆炸」，多列挖掘行走（NeedMove/PrepAnim/MoveDown 帧级推进）在自然场景不可达，维持 routine 级钉死（P22 族）。本片直 poke 构造非边界 breach，把行走周期推到帧级。
+- **路线裁决（探针先行）**：先跑直 poke 探针——quiet boot + RNG poke（P49 公式 lo=seed*0x21+0x13、hi=seed*0x5f+0x7b）+ `$42D6`=0xFF（压 para census）+ `$42D7`=0xFF（压 flier 生成）+ ground[15]=5 / ground[16]=1（ground[17] 留 boot=4）× seed 0-7 × 200 帧：八 seed 行走**完全同构**（行走确定性、无 RNG；仅爆炸 burst seed 依赖），零分歧 → 按 P52 决策点优先受控直 poke。检测路径：ground[16]=1<4（fail）、ground[21]=3<4（fail）、ground[15]=5≥3 → side 1；扫描 16: 1<4 continue、15: 5≥1 stop。
+- **行走链钉死（八 seed 全同）**：**f0 读静空天空立即武装 side 1，cycle 1 认领列 15**（dig 5→4、raise 16: 1→2，diff=4 → extra_drop=10、mode 2、walk_y=`$A4`、mvmt 7→6 cycle_start fall-through 一步）；f0-f6 水平步（mode 2 表）；**f7-f11 MoveDown**（ed 10→8→6→4→2→0，y +2/帧，5 帧）；f12 cycle 2 扫描停 15（g15 4→3、g16 2→3，diff=2 → ed=0、mode 2、walk_y=`$A9`）；f19 cycle 3 扫描停 15（g15 3→2、g16 3→4，diff=0 → mode 0、walk_y=`$AE`）；f19-f25 水平步（mode 0 表）；**f26 扫描停 16（g16=4 ≥ g17=4）→ 爆炸**：`$FF` 边被帧尾 gun-timer 消费（angle 0、type-4 burst、reload `$64`、DEC → `$63`），walker 已到列 16（hi=16、mvmt=0、mode=0、ed=0）；f26..f124 timer `$63`→`$01`（walk 冻结——check_sabotage 在 timer≠0 时直返）；**f125 timer 归零 → 机器离开帧进 warm init 停 key loop，tick 唯一分歧 = 域 only `restart_pending`（P43 边界契约）**。
+- **机制事实（新）**：三周期单列（列 15）认领——dig 5→4→3→2、raise 16: 1→2→3→4，模式序列 2/2/0、MoveDown 在 cycle 1（ed=10）。这 exercises NeedMove（raise 16 ×3）、PrepAnim（dig 15 ×3 + mode latch）、水平步（mode 2/0 表）、MoveDown（10 ed）、重扫描→爆炸。**单列图案最干净**：neighbour-raise 机制导致扫描回弹，多列图案 bounce 不干净；模式 1/3 与多列扫描维持 routine 级钉死（P22 族已覆盖）。行走 seed 无关、burst seed 依赖、双侧零分歧。
+- **门禁（工作区）**：semantic --lib **200**（199+1）/ domain lib **243** / 集成 3（golden/smoke/tape_digest）+ sabotage golden / fmt --check / clippy domain 0 警告、semantic 新代码 0 警告（既有 22 条在未触碰文件）/ rustdoc 零漂移（21=21，改动文件是 `cfg(test)` 模块）/ check_generated OK。
+- **P55 候选**：① para-para 碰撞 `check_fall_hit` 的 `$FF` 标记链建模（pending-evidence 族，需屏/探针建模——若建模可把 P52 的直 poke 换成碰撞自然路径）；② 破坏者链触发的游戏结束后续场景（重启后锁步恢复 P43 已测，saboteur 触发的 restart 后场景未测）；③ 多列挖掘图案（neighbour-raise 扫描回弹）或模式 1/3 的帧级推进（若直 poke 多列可钉）。
+
 ## 2026-12-11 P53 sabotage-domain D4 第三十六片：破坏者自然链帧级取证——quiet 场景零 poke，八 seed × 720 帧零分歧，para 落地抬升 → 检测推迟 → 武装即炸 → timer → 游戏结束边界全链钉死（Rust 领域线）
 
 - **动机（计划内）**：P53 候选③——saboteur/check_sabotage 族多 seed 帧级扫描（para 落地 → 地面表抬升 → 破坏者交互链，帧级未测）。
