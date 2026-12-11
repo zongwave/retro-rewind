@@ -1,6 +1,6 @@
 # Sabotage 独立领域模型（`sabotage-domain`）评估
 
-状态：评估结论，未实施。日期：2026-12-10。
+状态：D1/D2 已实施，D3 起待推进。日期：2026-12-11。
 
 ## 1. 问题
 
@@ -19,8 +19,9 @@
 
 ## 2. 结论
 
-**值得做，但现在不是实施时机。** 建议先保持 `sabotage-semantic` 作为兼容基线，
-等下列触发条件出现后再立项：
+**值得做；D1/D2 已立项并落地。** `sabotage-semantic` 继续作为兼容基线，
+`sabotage-domain` 先提供快照协议与只读镜像，再逐步迁移纯规则与固定步长 tick。
+下列触发条件用于判断后续阶段是否继续推进：
 
 1. 需要非 Apple II 前端（原生窗口、Web/WASM 之外的平台）且不愿携带机器模拟；
 2. 需要修改游戏规则/平衡性，而兼容路径必须保持原样；
@@ -41,7 +42,7 @@
 
 这些资产使领域模型不必从反汇编重新推导，而可以从“已证明等价的例程”提炼。
 
-## 4. 建议的 crate 形状（未来）
+## 4. crate 形状（D1/D2 已落地）
 
 ```text
 crates/games/sabotage-domain/
@@ -49,12 +50,12 @@ crates/games/sabotage-domain/
         lib.rs
         state.rs        # GameState: score/high_score/wave/ground/gun/entities
         entities.rs     # Para/Flier/Bomb/Shell/Shrapnel 槽位与生命周期
-        rules.rs        # 投放、命中、得分、地面破坏、波次推进
-        clock.rs        # 固定步长 tick，不依赖 CPU 周期
+        rules.rs        # 投放、命中、得分、地面破坏、波次推进（D3）
+        clock.rs        # 固定步长 tick，不依赖 CPU 周期（D4）
         input.rs        # 抽象输入（角度/开火/开始）
         render.rs       # 可选：抽象绘制指令，不直接写 HGR
     tests/
-        golden_vs_semantic.rs  # 同一输入带下与 sabotage-semantic 的状态对齐
+        golden_vs_semantic.rs  # 同一输入带下与 sabotage-semantic 的状态对齐（D2 起）
 ```
 
 原则：
@@ -65,12 +66,12 @@ crates/games/sabotage-domain/
   位置、状态、计时器、地面高度），与语义后端对拍；差异必须可解释。
 - **渲染与音频是端口**，不是领域模型的一部分；HGR 位图只作为兼容后端的输出。
 
-## 5. 分阶段路线（若立项）
+## 5. 分阶段路线
 
-1. **状态快照协议**：定义 `DomainSnapshot`（实体槽、分数、波次、地面、枪角），
-   在 `sabotage-semantic` 侧实现导出；先只读、不对拍。
-2. **只读镜像模型**：从语义后端每帧导入快照，领域模型只做查询/断言，
-   验证字段映射与生命周期。
+1. **状态快照协议（完成）**：`DomainSnapshot` 覆盖分数、模式、炮塔、地面与
+   五类实体槽；`sabotage-semantic` 提供只读导出。
+2. **只读镜像模型（完成）**：`GameState::from_snapshot` 提供查询/断言；
+   1200 帧逐帧验证字段映射与实体生命周期。
 3. **纯函数规则**：先迁移无副作用规则（得分、投放闸门、命中窗口、
    地面高度查询），用表驱动测试对齐语义例程。
 4. **固定步长 tick**：迁移实体更新与碰撞，逐步替换导入；每个子系统单独对拍。
@@ -89,8 +90,9 @@ crates/games/sabotage-domain/
 
 ## 7. 建议
 
-短期（当前批次之后）：继续扩大 `sabotage-semantic` 的例程覆盖与验证强度，
-把 50 个命名例程的总线级等价固定下来；不新建 crate。
+短期（当前批次之后）：D1 快照协议与 D2 只读镜像已经完成；下一步 D3 迁移
+无副作用规则（BCD 计分、投放闸门、命中窗口、地面高度查询），仍以
+`sabotage-semantic` 为 oracle。
 
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。

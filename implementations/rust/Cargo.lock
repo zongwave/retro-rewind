@@ -335,6 +335,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "sabotage-domain"
+version = "0.1.0"
+
+[[package]]
 name = "sabotage-native"
 version = "0.1.0"
 dependencies = [
@@ -350,6 +354,7 @@ version = "0.1.0"
 dependencies = [
  "apple2-machine",
  "rr-testkit",
+ "sabotage-domain",
  "serde_json",
 ]
 

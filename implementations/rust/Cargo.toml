@@ -7,6 +7,7 @@ members = [
     # 领域维度：游戏（ROM 兼容执行 / 零 ROM 语义 / 领域模型）
     "crates/games/sabotage",
     "crates/games/sabotage-semantic",
+    "crates/games/sabotage-domain",
     "crates/games/double-dragon-ii",
     # 前端维度：窗口/浏览器壳（不是硬件模拟，也不含游戏规则）
     "crates/frontends/apple2-native",

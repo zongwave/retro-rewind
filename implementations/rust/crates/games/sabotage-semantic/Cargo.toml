@@ -8,6 +8,7 @@ description = "ROM-free semantic reimplementation of Sabotage (Apple II, 1981)"
 
 [dependencies]
 apple2-machine = { path = "../../machine/apple2-machine" }
+sabotage-domain = { path = "../sabotage-domain" }
 
 [dev-dependencies]
 serde_json = "1"

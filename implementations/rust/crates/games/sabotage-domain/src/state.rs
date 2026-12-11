@@ -1,0 +1,245 @@
+//! Snapshot protocol and read-only domain mirror.
+
+use crate::entities::{Bomb, Flier, Para, Shell, Shrapnel};
+use crate::score::Bcd16;
+
+pub const GROUND_COLUMNS: usize = 40;
+pub const SHELL_SLOTS: usize = 8;
+pub const FLIER_SLOTS: usize = 4;
+pub const PARA_SLOTS: usize = 8;
+pub const BOMB_SLOTS: usize = 2;
+pub const SHRAPNEL_SLOTS: usize = 14;
+
+/// Ground rows are measured from the bottom of the 192-line screen.
+pub const GROUND_BASELINE: i16 = 180;
+/// Each ground-height unit raises the landing row by five pixels.
+pub const GROUND_STEP: i16 = 5;
+
+/// Complete game state exported by the compatibility backend.
+///
+/// This is a data contract, not an emulator snapshot: it contains no CPU
+/// registers, bus cycles, soft switches, or HIRES memory.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DomainSnapshot {
+    pub score: Bcd16,
+    pub high_score: Bcd16,
+
+    pub difficulty: u8,
+    pub desired_gun_angle: u8,
+    pub current_gun_angle: u8,
+    pub old_gun_angle: u8,
+    pub exploding_gun_counter: u8,
+
+    pub active_bomber_count: u8,
+    pub drop_event_counter: u8,
+    pub flier_create_counter: u8,
+    pub button_fire_counter: u8,
+    pub delay_counter: u8,
+    pub bomber_mode: u8,
+    pub bomb_drop_counter: u8,
+    pub heli_mode_counter: u16,
+    pub rng_state: u16,
+    pub para_drop_threshold: u8,
+    pub flier_create_threshold: u8,
+    pub flier_height_cap: u8,
+
+    pub ground: [u8; GROUND_COLUMNS],
+    pub shells: [Shell; SHELL_SLOTS],
+    pub fliers: [Flier; FLIER_SLOTS],
+    pub paras: [Para; PARA_SLOTS],
+    pub bombs: [Bomb; BOMB_SLOTS],
+    pub shrapnel: [Shrapnel; SHRAPNEL_SLOTS],
+}
+
+impl Default for DomainSnapshot {
+    fn default() -> Self {
+        Self {
+            score: Bcd16::ZERO,
+            high_score: Bcd16::ZERO,
+            difficulty: 0,
+            desired_gun_angle: 0,
+            current_gun_angle: 0,
+            old_gun_angle: 0,
+            exploding_gun_counter: 0,
+            active_bomber_count: 0,
+            drop_event_counter: 0,
+            flier_create_counter: 0,
+            button_fire_counter: 0,
+            delay_counter: 0,
+            bomber_mode: 0,
+            bomb_drop_counter: 0,
+            heli_mode_counter: 0,
+            rng_state: 0,
+            para_drop_threshold: 0,
+            flier_create_threshold: 0,
+            flier_height_cap: 0,
+            ground: [0; GROUND_COLUMNS],
+            shells: [Shell::default(); SHELL_SLOTS],
+            fliers: [Flier::default(); FLIER_SLOTS],
+            paras: [Para::default(); PARA_SLOTS],
+            bombs: [Bomb::default(); BOMB_SLOTS],
+            shrapnel: [Shrapnel::default(); SHRAPNEL_SLOTS],
+        }
+    }
+}
+
+impl DomainSnapshot {
+    pub fn score_value(&self) -> u16 {
+        self.score.value()
+    }
+
+    pub fn high_score_value(&self) -> u16 {
+        self.high_score.value()
+    }
+
+    pub fn is_bomber_mode(&self) -> bool {
+        self.bomber_mode != 0
+    }
+
+    pub fn gun_exploding(&self) -> bool {
+        self.exploding_gun_counter != 0
+    }
+}
+
+/// Read-only view over a [`DomainSnapshot`].
+///
+/// The mirror performs no emulation and owns no hidden state. Later stages add
+/// pure rules and a fixed-step tick on top of the same snapshot fields.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GameState {
+    snapshot: DomainSnapshot,
+}
+
+impl GameState {
+    pub fn from_snapshot(snapshot: DomainSnapshot) -> Self {
+        Self { snapshot }
+    }
+
+    pub fn snapshot(&self) -> &DomainSnapshot {
+        &self.snapshot
+    }
+
+    pub fn into_snapshot(self) -> DomainSnapshot {
+        self.snapshot
+    }
+
+    pub fn score(&self) -> u16 {
+        self.snapshot.score_value()
+    }
+
+    pub fn high_score(&self) -> u16 {
+        self.snapshot.high_score_value()
+    }
+
+    pub fn difficulty(&self) -> u8 {
+        self.snapshot.difficulty
+    }
+
+    pub fn gun_angle(&self) -> u8 {
+        self.snapshot.current_gun_angle
+    }
+
+    pub fn desired_gun_angle(&self) -> u8 {
+        self.snapshot.desired_gun_angle
+    }
+
+    pub fn gun_exploding(&self) -> bool {
+        self.snapshot.gun_exploding()
+    }
+
+    pub fn is_bomber_mode(&self) -> bool {
+        self.snapshot.is_bomber_mode()
+    }
+
+    pub fn ground_height(&self, column: usize) -> Option<u8> {
+        self.snapshot.ground.get(column).copied()
+    }
+
+    /// Landing row for a ground column, clamped to the visible screen.
+    pub fn landing_row(&self, column: usize) -> Option<u8> {
+        let height = i16::from(self.ground_height(column)?);
+        Some((GROUND_BASELINE - GROUND_STEP * height).clamp(0, 191) as u8)
+    }
+
+    pub fn shells(&self) -> &[Shell; SHELL_SLOTS] {
+        &self.snapshot.shells
+    }
+
+    pub fn fliers(&self) -> &[Flier; FLIER_SLOTS] {
+        &self.snapshot.fliers
+    }
+
+    pub fn paras(&self) -> &[Para; PARA_SLOTS] {
+        &self.snapshot.paras
+    }
+
+    pub fn bombs(&self) -> &[Bomb; BOMB_SLOTS] {
+        &self.snapshot.bombs
+    }
+
+    pub fn shrapnel(&self) -> &[Shrapnel; SHRAPNEL_SLOTS] {
+        &self.snapshot.shrapnel
+    }
+
+    pub fn active_shells(&self) -> impl Iterator<Item = &Shell> {
+        self.snapshot.shells.iter().filter(|s| s.is_active())
+    }
+
+    pub fn active_fliers(&self) -> impl Iterator<Item = &Flier> {
+        self.snapshot.fliers.iter().filter(|f| f.is_active())
+    }
+
+    pub fn active_paras(&self) -> impl Iterator<Item = &Para> {
+        self.snapshot.paras.iter().filter(|p| p.is_active())
+    }
+
+    pub fn active_bombs(&self) -> impl Iterator<Item = &Bomb> {
+        self.snapshot.bombs.iter().filter(|b| b.is_active())
+    }
+
+    pub fn active_shrapnel(&self) -> impl Iterator<Item = &Shrapnel> {
+        self.snapshot.shrapnel.iter().filter(|s| s.is_active())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn landing_row_uses_ground_height() {
+        let mut snapshot = DomainSnapshot::default();
+        snapshot.ground[5] = 4;
+        let state = GameState::from_snapshot(snapshot);
+        assert_eq!(state.ground_height(5), Some(4));
+        assert_eq!(state.landing_row(5), Some(160));
+        assert_eq!(state.ground_height(40), None);
+        assert_eq!(state.landing_row(40), None);
+    }
+
+    #[test]
+    fn landing_row_clamps_to_screen() {
+        let mut snapshot = DomainSnapshot::default();
+        snapshot.ground[1] = 40;
+        let state = GameState::from_snapshot(snapshot);
+        assert_eq!(state.landing_row(1), Some(0));
+    }
+
+    #[test]
+    fn entity_activity_helpers() {
+        let mut snapshot = DomainSnapshot::default();
+        snapshot.shells[0].active = 1;
+        snapshot.fliers[1].status = 6;
+        snapshot.paras[2].status = 0xff;
+        snapshot.bombs[0].status = 1;
+        snapshot.shrapnel[3].status = 2;
+        let state = GameState::from_snapshot(snapshot);
+        assert_eq!(state.active_shells().count(), 1);
+        assert_eq!(state.active_fliers().count(), 1);
+        assert_eq!(state.active_paras().count(), 1);
+        assert_eq!(state.active_bombs().count(), 1);
+        assert_eq!(state.active_shrapnel().count(), 1);
+        assert!(state.fliers()[1].is_bomber());
+        assert!(state.paras()[2].is_freefall());
+    }
+}

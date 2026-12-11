@@ -14,8 +14,12 @@
 
 mod cpu_ext;
 mod data;
+mod domain_export;
 mod generated;
 mod semantic_routines;
+
+#[cfg(test)]
+mod domain_snapshot_tests;
 
 #[cfg(test)]
 mod routine_equiv_tests;
@@ -216,6 +220,19 @@ impl SemanticMachine {
     }
     pub fn current_score(&self) -> u32 {
         read_bcd(self.peek(CUR_HI)) as u32 * 100 + read_bcd(self.peek(CUR_LO)) as u32
+    }
+
+    /// Read-only projection into the machine-independent domain model.
+    ///
+    /// This does not alter execution, bus state, or timing. The address map is
+    /// documented in `implementations/js/games/sabotage_js/docs/LAYOUT.md`.
+    pub fn domain_snapshot(&self) -> sabotage_domain::DomainSnapshot {
+        domain_export::snapshot(&self.bus)
+    }
+
+    /// Convenience wrapper around [`Self::domain_snapshot`].
+    pub fn domain_state(&self) -> sabotage_domain::GameState {
+        sabotage_domain::GameState::from_snapshot(self.domain_snapshot())
     }
 }
 

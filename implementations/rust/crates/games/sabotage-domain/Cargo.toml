@@ -1,0 +1,9 @@
+[package]
+name = "sabotage-domain"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Machine-independent Sabotage (Apple II, 1981) domain model"
+
+[dependencies]
