@@ -412,7 +412,12 @@ pub struct ParaWorld<'a> {
 /// free-fall-candidate and chute-drawer families) found the gate open in
 /// every tested state — the drawer's own sprite writes the checked rows —
 /// so here the window alone decides; a fixture state that closed the gate
-/// would diverge (over-mark). The screen-gated shrapnel-para test (`$5491`)
+/// would diverge (over-mark). Natural play cannot settle it either: the P58
+/// long-band sweep (eight seeds × 450 frames of the para wave) froze the
+/// closest same-column gap at 21 rows — the drop gate's 21-frame cadence
+/// plus the row-0 countdown's 12-row catch-up hold every same-column pair
+/// above the window — so the gate stays exercised only by the direct poke.
+/// The screen-gated shrapnel-para test (`$5491`)
 /// shares the `$FF` chute-loss signature and stays unwired for the same
 /// missing-screen reason.
 ///

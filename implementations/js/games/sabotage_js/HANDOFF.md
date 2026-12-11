@@ -1,5 +1,15 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P58 sabotage-domain D4 第四十一片：屏门 residual 取证——自然长带扫描 + 可达性算术，自然投放零 `$FF` mark、同列 gap 冻结 21 > 窗口 9，mark 链经纯投放路径结构性不可达，residual 维持 pending/poke-only（Rust 领域线）
+
+- **动机（计划内）**：P57 候选①——屏门 residual（域 `check_fall_hit` 扫描恒开，未测屏态下门若闭域将 over-mark；P57 登记 pending-evidence）。本片以自然长带扫描 + 可达性算术取证，裁决 residual 去向。
+- **路线裁决（探针先行）**：P50 刺激 `seed_para_wave`（`$42D6`=1 → 每 21 帧闸 + row-0 伞兵生成，BOMBER_MODE=0 para-only）× 8 seeds × 450 帧锁步（tick + run_frame + diff_fields 全空——扫描接线后自然长带不破坏锁步）+ 自然 mark 检测（para status → `$FF` 跳变）+ 同列对 Δy 时序。**结果：自然 marks = 0；同列对仅 seed 1（f126/f147 col 10）与 seed 6（f294/f315 col 25）两次，最小 Δy = 21，窗口（Δy ≤ 9）从未闭合。**
+- **机制事实（新）**：① 投放列**非** RNG 直选——flier 列 +1（右向）/+2（左向），RNG 只做投放接受/拒绝门（`low^high >= para_drop_threshold`）+ 地面守卫 `ground[col]+lane_counts[col] >= 4` 拒投（伞兵落地抬 ground，同列投放自然封顶）；② 自然投放**全为 row 0**（spawn y `$0E`、初始 status `PARA_FALL_DIST[0]=$85` = 6 帧 pre-chute countdown）；③ drop 闸每 21 帧一发（`$15` reload）→ 同列对恰相隔 21 帧；④ **可达性算术**：第二发投放时第一发已落 33 行（6 countdown 帧 × 3 + 15 chute 帧 × 1），第二发 6 帧 countdown 至多追赶 12 行（2 行/帧差速，`$80`→`$7F` 翻 chute 后 gap 冻结）→ 同列 gap 冻结 33−12 = **21 > 窗口 9**。轨迹探针逐帧钉死（seed 1：f147 gap=33 → f153 gap=21 冻结；seed 6 同构）。
+- **链钉死**：正式测试 `the_para_mark_chain_stays_unreachable_across_the_eight_seed_sweep`——八 seed × 450 帧锁步零分歧 + 零 `$FF` mark + 扫描 armed 见证（同列对确实形成，防真空）+ closest gap ≥ 10。
+- **residual 裁决**：**维持 pending/poke-only**——自然动力学永不闭合窗口，自然对局无法区分恒开域扫描与屏门机器扫描；`$FF` 仅 P57 直 poke 可达；屏门问题需屏/位图建模（非自然对局可解）。
+- **门禁（工作区）**：semantic --lib **204**（203+1，探针已删）/ domain lib **243** / 集成 3（golden/smoke/tape_digest）+ sabotage golden / fmt --check / clippy domain 0 警告、semantic 新代码 0 警告（基线 41 条在未触碰 frame_head/turret 文件）/ rustdoc 零漂移（21=21，改动文件为 cfg(test)）/ check_generated OK。
+- **P59 候选**：① 多列挖掘图案（neighbour-raise 扫描回弹）或模式 1/3 帧级推进（若直 poke 多列可钉）；② side-2 全链镜像扩展（自然 breach 链——para 落地抬 g21 3→4 → 立即爆炸——或重启边界 P55 镜像，视探针裁决）。
+
 ## 2026-12-11 P57 sabotage-domain D4 第四十片：para-para 碰撞 `check_fall_hit` `$FF` 标记链建模——代码窗口规则全接线，五族 × 八 seed × 60 帧零分歧 + 多标记级联证人，type-1 burst 实证确证 kind、`$7D` pre-motion 锁存语义钉死（Rust 领域线）
 
 - **动机（计划内）**：P57 候选①——P52 登记的 pending-evidence（当时结论「纯投放路径不可达，`$FF` 直 poke 唯一」），`check_fall_hit`（`$4CE6-$4D36`）draw leg 扫描从未接入域。本片把规则完全表征并接入 `update_paras`。

@@ -2959,3 +2959,110 @@ fn the_check_fall_hit_mark_chain_holds_across_the_eight_seed_sweep() {
         }
     }
 }
+
+/// P58: the para-para `check_fall_hit` (`$4CE6`) mark chain under natural
+/// drop dynamics — the reachability fact the P57 pending-evidence left open.
+///
+/// The stimulus is the P50 para wave (`seed_para_wave`): the quiet boot with
+/// the `$42D6` event gate armed, the delay and bomber phases off and the
+/// parked flier feeding the drop plan. The drops come from the flier-create
+/// gate's row-0 spawns — every drop is row 0 (initial status `$85`, the six
+/// frame pre-chute countdown, spawn row `$0E`) — and the event gate fires
+/// every 21 frames (`$15` reload).
+///
+/// The claim: the mark chain never fires. Two paras share a column only when
+/// the gate drops them 21 frames apart; at the second drop the first has
+/// already fallen 33 rows (six countdown frames at three rows each, then
+/// fifteen chute frames at one), and the second's six frame countdown catches
+/// up at most 12 rows (two rows per frame of differential) before `$80` decays
+/// to `$7F` and flips it to the chute. The same-column gap therefore freezes
+/// at 33 − 12 = 21 rows — above the `$4CE6` window's nine. The scan runs every
+/// frame the paras draw, but a same-column candidate never sits inside the row
+/// window, so no para is ever marked `$FF`.
+///
+/// The witnesses keep the claim from going vacuous: every seed drops at least
+/// one para, the sweep arms the scan (two live paras share a column) on the
+/// seeds whose RNG lines the drops up — in this sweep seeds 1 and 6 — and the
+/// closest same-column gap never drops below ten.
+///
+/// The screen-door residual (P57) stays pending: natural drop dynamics never
+/// close the window, so natural play cannot tell the always-open domain scan
+/// from a screen-gated machine scan — the `$FF` state remains reachable only
+/// by the direct poke the P57 sweep pinned. The span stops at frame 450, short
+/// of the mode counter's wave event (~frame 766), as in the P50 sweep.
+#[test]
+fn the_para_mark_chain_stays_unreachable_across_the_eight_seed_sweep() {
+    const RNG_LO: u16 = 0x42e4;
+    const RNG_HI: u16 = 0x42e5;
+
+    let mut armed_frames = 0u32;
+    let mut closest_gap = u16::MAX;
+    let mut marks = 0u32;
+
+    for seed in 0..8u32 {
+        let mut m = boot_quiet_game(seed);
+        // The RNG seed lives in `$42E4/E5` — the same poke formula as the P48
+        // to P50 sweeps, before the snapshot so both sides read the same RAM.
+        m.poke(RNG_LO, seed.wrapping_mul(0x21).wrapping_add(0x13) as u8);
+        m.poke(RNG_HI, seed.wrapping_mul(0x5f).wrapping_add(0x7b) as u8);
+        seed_para_wave(&mut m);
+        let mut snap = m.domain_snapshot();
+        let input = quiet_input();
+        let mut prev_status: Vec<u8> = snap.paras.iter().map(|p| p.status).collect();
+        let mut seed_drops = 0u32;
+        for frame in 0..450u32 {
+            tick(&mut snap, input);
+            let pc = m.run_frame(400_000);
+            assert_eq!(
+                pc, MAIN,
+                "seed {seed} frame {frame}: the machine left the loop at pc=${pc:04X}"
+            );
+            let machine = m.domain_snapshot();
+            let diffs = diff_fields(&snap, &machine);
+            assert!(
+                diffs.is_empty(),
+                "seed {seed} frame {frame}: the para family diverged — {diffs:?}"
+            );
+            for (i, para) in machine.paras.iter().enumerate() {
+                if para.status == 0xff && prev_status[i] != 0xff {
+                    marks += 1;
+                }
+                if para.status != 0 && prev_status[i] == 0 {
+                    seed_drops += 1;
+                }
+            }
+            // The scan arms whenever two live paras share a column: the
+            // drawer's own-sprite gate is open (P57), so a same-column
+            // candidate would be marked if it sat in the row window.
+            for i in 0..8 {
+                for j in (i + 1)..8 {
+                    let (a, b) = (machine.paras[i], machine.paras[j]);
+                    if a.status != 0 && b.status != 0 && a.x == b.x {
+                        armed_frames += 1;
+                        let gap = a.y.max(b.y) - a.y.min(b.y);
+                        closest_gap = closest_gap.min(u16::from(gap));
+                    }
+                }
+            }
+            prev_status = machine.paras.iter().map(|p| p.status).collect();
+            snap = machine;
+        }
+        assert!(
+            seed_drops >= 1,
+            "seed {seed}: no para dropped — the sweep is vacuous"
+        );
+    }
+    // The sweep-level witnesses and the reachability claim.
+    assert_eq!(
+        marks, 0,
+        "a natural $FF mark fired — the same-column gap closed the window"
+    );
+    assert!(
+        armed_frames >= 1,
+        "the scan never armed — no two live paras ever shared a column"
+    );
+    assert!(
+        closest_gap >= 10,
+        "the closest same-column gap ({closest_gap}) entered the mark window (<= 9)"
+    );
+}

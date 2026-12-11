@@ -504,6 +504,22 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
    （catch-up/below-start/freefall-candidate/chute-drawer/multi-mark-cascade）
    × 八 seed × 60 帧零分歧 + mark 帧见证（防真空）；probe1 原分歧字段
    （rng_state / shrapnel_cursor / paras[0].status / shrapnel[1..5]）全收敛。
+   **P58 屏门 residual 取证——自然长带扫描 + 可达性算术：mark 链经纯投放
+   路径结构性不可达，residual 维持 pending**（P57 候选①）：探针 = P50 刺激
+   `seed_para_wave` 八 seed × 450 帧锁步（diff_fields 全空），实证自然投放
+   **零 `$FF` mark**——同列对最小 Δy = 21（seed 1：slot 0/1 于 f126/f147 投
+   入 col 10；seed 6：slot 3/4 于 f294/f315 投入 col 25），窗口（Δy ≤ 9）
+   从未闭合。机制 = 投放动力学冻结同列 gap：drop 闸每 21 帧一发（`$42D6`
+   reload `$15`），自然投放全为 row 0（初始 status `$85` = 6 帧 pre-chute
+   countdown、spawn y `$0E`）；同列对相隔 21 帧，第二发投放时第一发已落 33
+   行（6 countdown 帧 × 3 + 15 chute 帧 × 1），第二发 6 帧 countdown 至多追
+   赶 12 行（2 行/帧差速，`$80`→`$7F` 翻 chute 后 gap 冻结）→ 33−12 = **21 >
+   窗口 9**。正式测试
+   `the_para_mark_chain_stays_unreachable_across_the_eight_seed_sweep`：八
+   seed × 450 帧锁步零分歧 + 零 `$FF` mark + 扫描 armed 见证（同列对确实
+   形成，防真空）+ closest gap ≥ 10。屏门 residual **维持 pending**：自然
+   动力学永不闭合窗口，自然对局无法区分恒开域扫描与屏门机器扫描——`$FF`
+   仍只经 P57 直 poke 可达；屏门问题需屏/位图建模（非自然对局可解）。
 5. **前端接入**：原生/WASM 渲染端口；兼容后端继续作为回归 oracle。
 
 每阶段独立提交、独立门禁；任何阶段都不得修改 `sabotage-semantic` 的行为。
@@ -609,6 +625,15 @@ residual 取证（未测屏态下门若闭域将 over-mark——需屏/位图建
 扫描扩展证据）；② 多列挖掘图案（neighbour-raise 扫描回弹）或模式 1/3 帧级
 推进（若直 poke 多列可钉）；③ side 2 全链镜像扩展（自然 breach 链——para
 落地抬 g21 3→4 → 立即爆炸——或重启边界 P55 镜像，视探针裁决）。
+—P58 落地：候选①——屏门 residual 取证 = 自然长带扫描 + 可达性算术：P50 刺
+激 `seed_para_wave` 八 seed × 450 帧锁步零分歧、自然 `$FF` 零 mark、同列对最
+小 Δy=21——drop 闸 21 帧（`$42D6` reload `$15`）+ row 0 投放（`$85` 6 帧
+countdown）追赶上限 12 行 → 同列 gap 冻结 33−12 = 21 > 窗口 9，mark 链经纯
+投放路径结构性不可达；residual 维持 pending（`$FF` 仅 P57 直 poke 可达，屏
+门问题需屏/位图建模、非自然对局可解）——见第 5 节）。P59 候选（深化方向）：
+① 多列挖掘图案（neighbour-raise 扫描回弹）或模式 1/3 帧级推进（若直 poke
+多列可钉）；② side 2 全链镜像扩展（自然 breach 链——para 落地抬 g21 3→4 →
+立即爆炸——或重启边界 P55 镜像，视探针裁决）。
 
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。
