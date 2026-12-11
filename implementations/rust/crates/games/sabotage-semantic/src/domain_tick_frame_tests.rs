@@ -65,6 +65,15 @@
 //! counter alike. Both spans stay inside the 100-frame stall — the delay
 //! gate holds the mode counter frozen and both drop gates shut — so every
 //! frame matches field for field.
+//!
+//! The P45 scenario rides the wave flip: the mode counters are seeded at
+//! the block boundary (`$42E2/E3` = 0x02FF) with the wave counter one step
+//! short, so the next frame's head wraps into the third sub-count, the
+//! stall loads, the wave steps to 6 and the `$4113` flip re-arms the
+//! bomber wave — the state a natural game reaches only at frame ~4607.
+//! The flip frame is divergence-free, and the stall that follows holds
+//! the armed wave shut: every gate reads the stall, no flier flies, so no
+//! bomb drops and the budget stays untouched.
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
     late_entry_step, restart_step, tick, update_game, DomainSnapshot, GunInput, LateEntryInput,
@@ -486,13 +495,17 @@ fn tick_matches_the_machine_under_aimed_fire_with_registered_divergences() {
     assert_eq!(snap, final_machine);
 }
 
-/// RAM addresses the P42 bomber-wave seed (and the P44 limit leg) pokes —
-/// the same layout the per-routine fixture files use.
+/// RAM addresses the P42 bomber-wave seed (and the P44 limit leg and the
+/// P45 wave-flip seed) poke — the same layout the per-routine fixture
+/// files use.
 const DROP_EVENT_COUNTER: u16 = 0x42d6;
 const DELAY_COUNTER: u16 = 0x42d9;
 const BOMBER_MODE: u16 = 0x42da;
 const BOMB_DROP_COUNTER: u16 = 0x42db;
 const DIFFICULTY: u16 = 0x42e0;
+const HELI_MODE_LO: u16 = 0x42e2;
+const HELI_MODE_HI: u16 = 0x42e3;
+const WAVE_COUNTER: u16 = 0x42ef;
 const FLIER_BASE: u16 = 0x4345;
 const FLIER_STRIDE: u16 = 10;
 
@@ -942,6 +955,118 @@ fn the_frame_diff_holds_at_the_bomber_reset_with_difficulty_at_the_limit() {
     }
     let final_machine = m.domain_snapshot();
     assert_eq!(snap, final_machine);
+    assert!(
+        final_machine.bombs.iter().all(|bomb| !bomb.is_active()),
+        "a bomb dropped during the stall"
+    );
+}
+
+/// P45: the wave flip at frame level — the last frame-head path the
+/// earlier spans never rode. The mode counters reach the third sub-count
+/// only at the block boundary (every 768 frames), and the flip itself
+/// (`$4113`, wave ≥ 6) needs the sixth boundary — ~4607 frames into a
+/// natural game, past its end. The seed puts the counters there instead:
+/// the mode word at 0x02FF (the next increment wraps into the third
+/// sub-count) and the wave counter at 5. Frame 0's head runs the mode
+/// counters, the wrap loads the stall and steps the wave to 6, and the
+/// flip re-arms the bomber wave: wave ← 1, stall ← `$64`, bomber ←
+/// `$64`, and the drop budget ← (difficulty + 1) * 4 = 4 — difficulty is
+/// read, not written. The flip frame is divergence-free, and the stall
+/// that follows holds the armed wave shut: the delay gate freezes the mode
+/// counters, the bomb gate reads delay ≠ 0, and the flier-create gate reads
+/// the same — no flier flies, so no bomb can drop and the budget stays
+/// untouched.
+#[test]
+fn the_frame_diff_catches_the_wave_flip_and_rearms_the_bomber_wave() {
+    let mut m = boot_quiet_game(2);
+    // The block boundary with the wave counter one step short — the state
+    // a natural game accumulates over six 768-frame rounds, seeded here
+    // instead of waiting the ~4607 frames.
+    m.poke(HELI_MODE_LO, 0xff);
+    m.poke(HELI_MODE_HI, 0x02);
+    m.poke(WAVE_COUNTER, 5);
+    let mut snap = m.domain_snapshot();
+    let input = quiet_input();
+
+    // Frame 0 — the flip frame.
+    tick(&mut snap, input);
+    let pc = m.run_frame(400_000);
+    assert_eq!(pc, MAIN, "the flip frame left the loop at pc=${pc:04X}");
+    let machine = m.domain_snapshot();
+    assert_eq!(
+        diff_fields(&snap, &machine),
+        Vec::<String>::new(),
+        "the flip frame diverged from the machine"
+    );
+    // The flip witnesses — the empty diff above carries them to the
+    // domain side field for field.
+    assert_eq!(
+        machine.wave_counter, 1,
+        "the flip did not reset the wave counter"
+    );
+    assert_eq!(
+        machine.delay_counter, 100,
+        "the flip did not load the clear-out stall"
+    );
+    assert_eq!(
+        machine.bomber_mode, 100,
+        "the flip did not re-arm the bomber wave"
+    );
+    assert_eq!(
+        machine.bomb_drop_counter, 4,
+        "the flip did not arm the drop budget at (difficulty + 1) * 4"
+    );
+    assert_eq!(
+        machine.heli_mode_counter, 0,
+        "the flip did not reset the mode counters"
+    );
+    assert_eq!(machine.difficulty, 0, "the flip wrote the difficulty");
+
+    // Frames 1..23 — the stall with the wave armed but every gate shut.
+    for frame in 1..24u32 {
+        tick(&mut snap, input);
+        let pc = m.run_frame(400_000);
+        assert_eq!(
+            pc, MAIN,
+            "frame {frame}: the machine left the loop at pc=${pc:04X}"
+        );
+        let machine = m.domain_snapshot();
+        let diffs = diff_fields(&snap, &machine);
+        assert!(
+            diffs.is_empty(),
+            "frame {frame}: the tick diverged from the machine: {diffs:?}"
+        );
+        assert_eq!(
+            machine.delay_counter,
+            (100 - frame) as u8,
+            "frame {frame}: the stall did not count down"
+        );
+        assert_eq!(
+            machine.bomber_mode, 100,
+            "frame {frame}: the bomber wave moved"
+        );
+        assert_eq!(
+            machine.bomb_drop_counter, 4,
+            "frame {frame}: the drop budget was spent"
+        );
+        assert_eq!(
+            machine.heli_mode_counter, 0,
+            "frame {frame}: the mode counter ran under the delay gate"
+        );
+        assert_eq!(
+            machine.wave_counter, 1,
+            "frame {frame}: the wave counter moved"
+        );
+        assert_eq!(machine.difficulty, 0, "frame {frame}: the difficulty moved");
+    }
+    let final_machine = m.domain_snapshot();
+    assert_eq!(snap, final_machine);
+    // The armed wave never fired: no flier flew (the create gate reads the
+    // stall), so the drop window stayed empty and no bomb exists.
+    assert!(
+        final_machine.fliers.iter().all(|flier| !flier.is_active()),
+        "a flier flew during the stall"
+    );
     assert!(
         final_machine.bombs.iter().all(|bomb| !bomb.is_active()),
         "a bomb dropped during the stall"

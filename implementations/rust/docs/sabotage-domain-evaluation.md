@@ -235,6 +235,17 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
    与主腿 heli 1→2 形成跳过证人。帧头四路径至此帧级闭合（delay 门 P40、
    budget-hold P42、reset+fall-through P44、上限跳过 P44）；波次翻转留
    routine 级覆盖 + P45 帧级候选。
+   **波次翻转对拍 P45 落地**：`domain_tick_frame_tests.rs` 新增
+   `the_frame_diff_catches_the_wave_flip_and_rearms_the_bomber_wave`——seed
+   poke `$42E2/E3`=0x02FF（块边界）+ `$42EF`=5（flip 差一步），帧 0 帧头模式
+   计数器 wrap 进第三子计（`$40FF` delay←6 + wave←6）→ `$4113` flip 重装：
+   wave←1 / delay←`$64` / bomber←`$64` / bomb_drop←(difficulty+1)*4=4
+   （difficulty 只读不写，`ldx/inx/txa/asl/asl`），flip 帧零分歧；frames
+   1..23 停顿锁步武装波冻结（para/bomb/flier-create 三闸全读停顿≠0，flier/
+   bomb 槽全零、预算未花）。场景入场须 bomber=0（seed_bomber_wave 会开
+   bomber=0x64，帧头 bomber 门挡住模式计数器/flip）。帧头五路径全数帧级
+   闭合（delay 门 P40、budget-hold P42、reset+fall-through P44、上限跳过
+   P44、波次翻转 P45）。
 5. **前端接入**：原生/WASM 渲染端口；兼容后端继续作为回归 oracle。
 
 每阶段独立提交、独立门禁；任何阶段都不得修改 `sabotage-semantic` 的行为。
@@ -264,12 +275,12 @@ timer 尾、帧头、重启/late-entry；分数路径无需新片（P38）。P40
  P44 落地帧头 bomber 重置/难度推进对拍（`$42DB`=0 seed 耗尽预算 → `$40C9`
  重置 + `$40DD` fall-through 难度推进首跑完整机器帧 + difficulty 上限跳过腿；
  帧头四路径帧级闭合）。
+ P45 落地波次翻转对拍（模式计数器块边界 + wave=5 seed → `$4113` flip 重装
+ 首跑完整机器帧；帧头五路径全数帧级闭合）。
  下一步仍以 `sabotage-semantic` 为 oracle：推进 warm init 取证与未接线
- 规则处置，P45 候选：①「机器 warm init 是否清 `$6429`」独立取证；
+ 规则处置，P46 候选：①「机器 warm init 是否清 `$6429`」独立取证；
  ②`rules.rs` `shell_hits_para`/`shell_hits_bomb` 未接线 tick 的处置
- （屏探针命中腿的域内近似 or 维持登记分歧）；③波次翻转 `$4113` 帧级差分
- （heli_mode_counter=0x02FF + wave=5 seed 下一帧即 flip 装弹，帧头最后
- 一条未帧级闭合路径）。
+ （屏探针命中腿的域内近似 or 维持登记分歧）。
 
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。

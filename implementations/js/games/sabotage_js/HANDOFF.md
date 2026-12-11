@@ -1,5 +1,15 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P45 sabotage-domain D4 第二十八片：波次翻转 `$4113` 帧级差分落地——seed poke 模式计数器块边界 + wave=5，次帧 flip 重装轰炸机波，帧头五路径全数帧级闭合（Rust 领域线）
+
+- **动机（计划内）**：P44 候选③——波次翻转帧级差分。自然 flip 需 wave≥6（6 个块边界 ≈4607 帧）超游戏寿命（~934 帧）；routine 级夹具早已钉住 flip（`the_wave_flip_rearms_the_bomber_wave_without_touching_difficulty` 等），帧级从未跑到。P44 闭合帧头四路径后，flip 是最后一条未帧级闭合的路径。
+- **勘察一（反汇编 `$4113-$4127`）**：flip 尾 = wave←1 / delay←`$64` / bomber←`$64`（A 留存）/ `ldx difficulty; inx; txa; asl; asl; sta bomb_drop` ← (difficulty+1)*4——difficulty 只读不写；域 `frame_head_step` 与条带逐条一致（routine 夹具已钉）。flip 前置：`$40F0` 模式计数器 lo 0xFF→0 wrap → hi+1=3（非 <3）→ `$40FF` hi←0、delay←6、wave 5→6（非 <6）→ `$4113`。
+- **勘察二（探针实测）**：`boot_quiet_game(2)` 后态 flier 槽全零（Y 帧已跑 init_game/update_fliers，boot 镜像泄漏残字节已被处理）、heli=0x0001、wave=0、drop_evt=0x1d、bomb_drop=52（Y 帧 A=`$34` quirk 残留）。poke `$42E2/E3`=0x02FF + `$42EF`=5 → 帧 0 = flip 帧零分歧：heli 0x02FF→0x0000（lo wrap + hi reset）、delay=100、bomber=100、bomb_drop=4=(0+1)*4、wave 5→1、difficulty=0 不动；frames 1..23 停顿锁步（delay 99→77、武装波冻结、模式计数器冻结 0），全闸读停顿≠0（para/bomb/flier-create 三闸）→ flier/bomb 槽全零（预算未花）。**注意场景不用 seed_bomber_wave**——它会开 bomber=0x64，帧头 bomber 门（≠0 ∧ `$42DB`≠0 → `$40C7`）会挡住模式计数器/flip；flip 场景需要 bomber=0 入场。
+- **新测试（`the_frame_diff_catches_the_wave_flip_and_rearms_the_bomber_wave`）**：`boot_quiet_game(2)` + poke heli=0x02FF/wave=5，帧 0 flip 帧零分歧 + 六证人（wave=1/delay=100/bomber=100/bomb_drop=4/heli=0/difficulty=0），frames 1..23 锁步 + 每帧证人（delay 倒数、武装波/预算/模式计数器/wave/difficulty 全冻结），终态 `snap==machine` + flier/bomb 槽全零（武装波未开火）。新增 `HELI_MODE_LO`/`HELI_MODE_HI`/`WAVE_COUNTER` 三地址常量；模块文档加 P45 段。
+- **门禁（工作区）**：domain lib **243**（不变）/ semantic --lib **192**（191+1）/ 集成 3 / fmt --check / clippy domain 0 警告 + 新测试文件 0 警告 / check_generated OK / rustdoc **20=基线**。
+- **帧头闭合里程碑**：五路径全数帧级闭合——delay 门（P40）、budget-hold（P42）、reset+fall-through（P44）、上限跳过（P44）、波次翻转（P45）。
+- **P46 候选**：①「机器 warm init 是否清 `$6429`」独立取证（行为证据已足：P43 边界 diff `helicopter_count` 匹配 + 重启夹具 `$6429=1` 保持；剩代码字节追踪）；②`rules.rs` `shell_hits_para`/`shell_hits_bomb` 未接线 tick 的处置（契约决策片：屏探针命中腿属出域，可能「维持登记分歧」+文档）。
+
 ## 2026-12-11 P44 sabotage-domain D4 第二十七片：帧头 bomber 重置/难度推进帧级差分落地——`$40C9` 重置 × `$40DD` fall-through × difficulty 上限跳过腿首跑完整机器帧，帧头路径帧级闭合（Rust 领域线）
 
 - **动机（计划内）**：P43 候选③——late-entry 难度推进路径（X=difficulty 入口）帧级差分。routine 级夹具（`domain_frame_head_tests.rs`）早已钉住重置/fall-through/上限跳过三种板，但帧级（tick vs run_frame）从未跑到：P40/P41 安静场景 bomber=0 跳过 `$40DD`；P42 波次预算 4→3 从未耗尽（帧头恒在 `$40C7` 返回）；P43 重启帧跳过帧头。帧头路径帧级闭合进度：delay 门（P40）✓、budget-hold（P42）✓、重启边界（P43，非帧头路径）✓，剩 reset+fall-through 与上限跳过。
