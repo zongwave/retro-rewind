@@ -1,6 +1,6 @@
 # Sabotage 独立领域模型（`sabotage-domain`）评估
 
-状态：D1/D2/D3 已实施；D4 已启动，首片（flier 更新 `$628A`）已落地并对拍通过。日期：2026-12-11。
+状态：D1/D2/D3 已实施；D4 进行中——首片（flier 更新 `$628A`）与第二片（炸弹运动 `$69D6`，起爆尾挂起）已落地并对拍通过。日期：2026-12-11。
 
 ## 1. 问题
 
@@ -59,9 +59,9 @@ crates/games/sabotage-domain/
         golden_vs_semantic.rs  # 同一输入带下与 sabotage-semantic 的状态对齐（D2 起）
 ```
 
-D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`（入口级差分，
-模式同 D3 的 `domain_rules_tests.rs`）；后续每迁移一个子系统，同址新增一个
-差分夹具文件。
+D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs` 与
+`sabotage-semantic/src/domain_bomb_tests.rs`（入口级差分，模式同 D3 的
+`domain_rules_tests.rs`）；后续每迁移一个子系统，同址新增一个差分夹具文件。
 
 原则：
 
@@ -81,11 +81,14 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`（入口级�
    闸门、炮塔转动、伞兵/炮弹命中窗口），`domain_rules_tests.rs` 用语义例程
    入口级差分对齐。
 4. **固定步长 tick（进行中）**：迁移实体更新与碰撞，逐步替换导入；每个子系统
-   单独对拍。已落地：`updates.rs::update_fliers`（`$628A` 运动/退役/计数）+
-   `clock.rs::tick` 骨架（当前只接 flier；`$6429` 直升机计数属声音端口，tick
-   按原例程语义只回写 `$42D5` 轰炸机计数）。待迁移：`$58F8` 破坏者行走、
-   `$4ABE` 伞兵、`$5EAC` 炮弹、`$69D6` 炸弹、`$52EE` 弹片、投放/造机闸门帧事件、
-   炮塔转动与输入端口、分数/波次计数。
+   单独对拍。已落地：`updates.rs::update_fliers`（`$628A` 运动/退役/计数）、
+   `updates.rs::update_bombs`（`$69D6` 运动片：单 tile 7-pixel wrap、vel_idx
+   步进、dy 用步进前索引的 Y 锁存事实、`$6CD7` 重计数）+ `clock.rs::tick`（接
+   flier 与炸弹；`$6429`/`$6CD7` 属内部计数不在快照，tick 只回写 `$42D5`
+   轰炸机计数）。炸弹起爆尾（`y >= $9B/$AC` + `$81` 渲染耦合位 + 弹片尾挂 +
+   `$42E8` 炮塔爆炸计时）挂起，待 `$81` 领域契约与弹片片落地。待迁移：
+   `$58F8` 破坏者行走、`$4ABE` 伞兵、`$5EAC` 炮弹、`$52EE` 弹片、`$69D6`
+   起爆尾、投放/造机闸门帧事件、炮塔转动与输入端口、分数/波次计数。
 5. **前端接入**：原生/WASM 渲染端口；兼容后端继续作为回归 oracle。
 
 每阶段独立提交、独立门禁；任何阶段都不得修改 `sabotage-semantic` 的行为。
@@ -101,11 +104,11 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`（入口级�
 
 ## 7. 建议
 
-短期（当前批次之后）：D1/D2/D3 已完成，D4 首片（flier 更新）已落地。下一步
-继续 D4：按「每子系统一片、片内入口级差分」推进剩余实体更新（建议序：炸弹
-`$69D6`——只有两槽、运动规则独立，但落地前须先决定 `$81` 渲染耦合位如何进入
-领域契约；其后伞兵 `$4ABE`、弹片 `$52EE`、炮弹 `$5EAC`），仍以
-`sabotage-semantic` 为 oracle。
+短期（当前批次之后）：D1/D2/D3 已完成，D4 首片（flier 更新）与炸弹运动片
+（`$69D6`）已落地。下一步继续 D4：按「每子系统一片、片内入口级差分」推进
+剩余实体更新（建议序：伞兵 `$4ABE`——八槽但规则独立；弹片 `$52EE`——落地后
+解锁炸弹起爆尾；炮弹 `$5EAC`；炸弹起爆尾 `$69D6`——须先决定 `$81` 渲染耦合位
+如何进入领域契约），仍以 `sabotage-semantic` 为 oracle。
 
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。

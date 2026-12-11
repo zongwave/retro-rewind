@@ -17,7 +17,7 @@
 //! score/wave counters.
 
 use crate::state::DomainSnapshot;
-use crate::updates::update_fliers;
+use crate::updates::{update_bombs, update_fliers};
 
 /// Advance the domain model by one fixed-step frame.
 ///
@@ -25,16 +25,21 @@ use crate::updates::update_fliers;
 /// tick writes the bomber count back into the snapshot. The helicopter count
 /// (`$6429`) only drives the compatibility backend's rotor sound and is not
 /// part of the domain contract, so the tick drops it.
+///
+/// `$69D6` recomputes `$6CD7` (the active-bomb count) the same way; it is not
+/// exported by `DomainSnapshot`, so the tick drops the bomb-frame event too.
 pub fn tick(snapshot: &mut DomainSnapshot) {
     let frame = update_fliers(&mut snapshot.fliers);
     snapshot.active_bomber_count = frame.bomber_count;
+    // The `$69D6` frame event (`$6CD7`) is not exported; drop it like `$6429`.
+    update_bombs(&mut snapshot.bombs);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::entities::Flier;
-    use crate::state::FLIER_SLOTS;
+    use crate::entities::{Bomb, Flier};
+    use crate::state::{BOMB_SLOTS, FLIER_SLOTS};
 
     #[test]
     fn tick_on_an_empty_snapshot_is_a_no_op_beyond_the_counters() {
@@ -66,5 +71,23 @@ mod tests {
         assert_eq!(snapshot.fliers[0].x_pixel, 0);
         assert_eq!(snapshot.fliers[0].y, 2);
         assert_eq!(snapshot.fliers[FLIER_SLOTS - 1], Flier::default());
+    }
+
+    #[test]
+    fn tick_advances_bombs_and_drops_the_active_count() {
+        let mut snapshot = DomainSnapshot::default();
+        snapshot.bombs[0] = Bomb {
+            status: 1,
+            x_lo: 6,
+            x_hi: 10,
+            y: 100,
+            ..Bomb::default()
+        };
+        tick(&mut snapshot);
+        assert_eq!(snapshot.bombs[0].x_lo, 2);
+        assert_eq!(snapshot.bombs[0].x_hi, 11);
+        assert_eq!(snapshot.bombs[0].velocity_index, 1);
+        assert_eq!(snapshot.bombs[0].y, 101);
+        assert_eq!(snapshot.bombs[BOMB_SLOTS - 1], Bomb::default());
     }
 }

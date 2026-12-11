@@ -5,9 +5,9 @@
 //! compatibility backend exports and that future native/WASM front ends can
 //! consume without carrying an Apple II emulator.
 //!
-//! Current scope (D1/D2/D3 + the first D4 slice): the snapshot protocol, a
-//! read-only mirror, pure rules, and the fixed-step clock with the flier
-//! subsystem migrated. Further subsystems join the tick incrementally, with
+//! Current scope (D1/D2/D3 + D4 slices): the snapshot protocol, a read-only
+//! mirror, pure rules, and the fixed-step clock with the flier subsystem and
+//! the bomb motion slice migrated. Further subsystems join the tick incrementally, with
 //! `sabotage-semantic` kept as the behavioural oracle.
 
 pub mod clock;
@@ -29,4 +29,6 @@ pub use state::{
     DomainSnapshot, GameState, BOMB_SLOTS, FLIER_SLOTS, GROUND_BASELINE, GROUND_COLUMNS,
     GROUND_STEP, PARA_SLOTS, SHELL_SLOTS, SHRAPNEL_SLOTS,
 };
-pub use updates::{update_fliers, FlierFrame};
+pub use updates::{
+    update_bombs, update_fliers, BombFrame, FlierFrame, BOMB_DX, BOMB_DY, BOMB_VELOCITY_STEPS,
+};

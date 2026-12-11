@@ -13,7 +13,7 @@ without an Apple II emulator.
 | D1 | Snapshot protocol (`DomainSnapshot`, entity records, BCD scores, 8.8 fixed point) | done |
 | D2 | Read-only mirror (`GameState::from_snapshot`, queries, ground/landing helpers) | done |
 | D3 | Pure rules (`rules.rs`: score arithmetic, drop gates, turret, hit windows) | done |
-| D4 | Fixed-step tick (entity updates and collisions) | in progress: flier slice (`$628A`) |
+| D4 | Fixed-step tick (entity updates and collisions) | in progress: flier slice (`$628A`), bomb motion slice (`$69D6`) |
 | D5 | Front-end ports (native/WASM rendering) | planned |
 
 `sabotage-semantic` remains the behavioural oracle. `SemanticMachine::domain_snapshot()`
@@ -29,12 +29,15 @@ function (BCD score add/subtract, para/bomb/flier gates, turret turn and
 keyboard adjust, para-pair and shell hit windows).
 
 D4 adds `updates.rs` (per-frame entity state transitions) and `clock.rs`
-(the fixed-step `tick`). The first migrated subsystem is the flier update
-(`$628A`: 7-pixel tile wrap, retirement window, bomber/helicopter recount);
-rendering side effects stay out of the domain contract, and
-`sabotage-semantic/src/domain_flier_tests.rs` diffs the entity state and the
-two counters against the routine frame by frame. Remaining subsystems land
-as further diffed slices; see `docs/sabotage-domain-evaluation.md`.
+(the fixed-step `tick`). The migrated subsystems are the flier update
+(`$628A`: 7-pixel tile wrap, retirement window, bomber/helicopter recount)
+and the bomb motion slice (`$69D6`: single-tile 7-pixel wrap, velocity-index
+step with the pre-increment `bomb_dy` latch, `$6CD7` recount; detonation and
+the shrapnel tail are pending their own slice). Rendering side effects stay
+out of the domain contract, and `sabotage-semantic/src/domain_flier_tests.rs`
+/ `domain_bomb_tests.rs` diff the entity state and the counters against the
+routines frame by frame. Remaining subsystems land as further diffed
+slices; see `docs/sabotage-domain-evaluation.md`.
 
 ## Snapshot shape
 

@@ -1,5 +1,36 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P19 sabotage-domain D4 第二片：炸弹运动 `$69D6`（Rust 领域线）
+
+- `sabotage-domain` 新增 `updates.rs::update_bombs`（`$69D6` 运动片纯函数：
+  `old_status` 拷贝后 status==0 即停——与 flier 的无条件镜像不同；单 tile
+  7-wrap 单向进位（方向取 status 符号位，`bmi`）；vel_idx u8 步进；`old_y`
+  镜像；y += dy）。**机器裁决新事实**：dy 用**步进前**索引——原例程 `$6A19`
+  把 vel_idx 锁进 Y，`$6A51` INC 的是 RAM 字节，`$6A5B` 读 `bomb_dy,Y` 时
+  Y 未重载；dx/dy 同帧同索引，存储值下一帧才生效（JS 地道层与语义 trace 一致，
+  52 帧连跑差分证实）。`$6CD7` 帧首清零逐活跃槽 +1，作 `BombFrame` 事件返回
+  （不在快照，tick 丢弃，同 `$6429`）。
+- **表尺寸勘误**：`bomb_dx`/`bomb_dy` 各 **54 字节**（`$6B5B..$6B90` /
+  `$6B91..$6BC6`，DISASSEMBLY 连续 `.byte` 块与 `data.rs` 启动后 RAM 逐字节
+  一致）；LAYOUT.md 旧记「16 字节」已订正。dx 是 3→0 衰减（阻力状），dy 是
+  1→5 递增（重力状）。`domain_bomb_tests.rs::velocity_tables_match_the_post_boot_ram`
+  逐字节对拍常数。
+- **索引契约**：vel_idx < 54，越界 panic 不静默。可达性证明：dy 全部 ≥1 ⇒ y
+  严格递增 ⇒ 自最低投弹行（flier_rows `$6277` 首项 4，+11 = 15）起最迟第 54
+  活跃帧触 `$AC`(172) 起爆线，起爆帧清 status ⇒ 每次查表索引 ≤53（第 53 项只在
+  起爆帧被读，运动片不建模）。
+- **起爆尾挂起**（`y ≥ $9B` + `$81`/`$AC` 判定 + add_bomb_shrapnel 尾挂 +
+  `$42E8=$FF`）：`$81`（现位 draw XOR 到非零视频字节 ⇒ check_bomb_coll 置位）
+  无领域契约，弹片槽属弹片片；夹具全程 y < 172 绕开。
+- 对拍夹具 `sabotage-semantic/src/domain_bomb_tests.rs`：11 组单帧槽位组合
+  （含擦除路径不改变域结果、inactive 不镜像、x_lo==dx 无借位、未钳制像素单次
+  wrap、dx=0 项）+ `$6CD7` 计数 + 54 项表 RAM 对拍 + 双槽 52 帧扫表（vel_idx
+  0..52 全覆盖、y 终值 166/170），全过。
+- 门禁：fmt/clippy 两 crate 0 警告；sabotage-domain 35 过（29→35，+5 单元 +1
+  clock）、sabotage-semantic --lib 20 过（16→20）+ 集成 3 过；check_generated OK。
+- 下一片建议序见 `docs/sabotage-domain-evaluation.md` §7：伞兵 `$4ABE` →
+  弹片 `$52EE`（解锁炸弹起爆尾）→ 炮弹 `$5EAC`。
+
 ## 2026-12-11 P18 sabotage-domain D4 首片（Rust 领域线，非 JS）
 
 - `sabotage-domain` 新增 `updates.rs::update_fliers`（`$628A` 纯函数：7 像素
