@@ -1,5 +1,21 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P35 sabotage-domain D4 第十八片：重启转移 restart_step——KEYLOOP 键接受（is_steerable `$60AD`）+init_game `$5CEC` 清板+reload tail `$405F-$40B1` paddle 校准，restart_pending 消费 + 夹具（Rust 领域线）
+
+- **实现（restart.rs 新增）**：RestartInput{keyboard, paddle_counts:[u8;2]} + RestartOutcome{StillWaiting, Restarted} + `restart_step(&mut DomainSnapshot, input)`：
+  - `$4044-$4047`：keyboard bit7=0 → StillWaiting **无任何写**（机器 BPL 回环）；
+  - `$404B/$404E`：任何有键按下 → is_steerable←0（STX `$C010` KBDSTRB 域外 + STX `$60AD` 域内）；
+  - `$4051-$4059`：`$D9`→is_steerable←1 继续；`$CE`→按原样继续；其他→StillWaiting（机器 BNE 回环）；
+  - **init_game（`$5CEC-$5DE9`）域内面**：shells 8 记录/fliers 4 记录全清（域侧 `[default(); N]`）；bombs 每槽 8 字段清（velocity_index 对 `$6B59/$6B5A` 幸存）；shrapnel 12 数组（6 零数组+6 预置 3 数组，x_pixel_x8 `$5850` 幸存，x_column 双写 `$5D3B/$5D3E` duplicate quirk）；`$42E8`/`$5B28`/`$5B27`←0；gun angle←`$34` 但 tail 覆盖为 4（域取净值 4）；ground 列 **1..=36** 清（**列 0 与列 37..=39 幸存**，见下条教训）+ 炮座 bump（16←3、17..20←4、21←3）；score←0；`$6C5B` once flag 清（无快照字段）。
+  - **reload tail（`$405F-$40B1`）域内面**：`$42D7`/`$42D6`←`$1E`、`$42EA`/`$42E1`←4、`$42D8`/`$42EF`/`$42D9`/`$42DA`/`$42E2E3`/`$42E0`/`$42DE`/`$42DF`←0、paddle 校准（paddle_num→1、paddle_prev←read_paddle_value(count)×2）；restart_pending←false（消费）。
+  - **重启幸存字段（机器 quirk，域侧保持不写）**：paras[8] 全部、bomb velocity_index、shrapnel x_pixel_x8、cursor `$52E5`、active_bomber_count `$42D5`、helicopter_count `$6429`、bomb_drop_counter `$42DB`、old_gun_angle `$42E9`、rng、high_score、阈值 `$42ED/$42EE`、saboteur 除 walk_in_progress 外全部。
+- **⚠ 教训 1（store-DEX-BNE 循环范围，机器事实 off-by-one）**：init_game 三个清除循环都是 `LDX #N; loop: STA base,X; DEX; BNE` 形式——**store 范围 X=`$N..$01`，X=0 从不 store 即退出**：shells `$42F4+X`（X=`$48..0`）→ **`$42F4` 前置字节不清**；fliers `$4344+X`（X=`$28..0`）→ **`$4344` 不清**；ground `$43E5+X` 与 `$43BD+X` 同一循环（X=`$24..0`）→ **ground 列 0 与 `$43BD[0]` 不清**（`$43BD` 只清 `$43BE-$43E1`）。对照：bombs（`LDX #1; DEX; BPL`——X=0 仍执行）与 shrapnel（`LDX #$0D; DEX; BPL`——X=`$0D..$00` 全清）无此问题。域侧 ground 清除必须 `&mut snapshot.ground[1..37]`（首版 take(37) 误清列 0，已修）；夹具把 `$42F4`/`$4344`/`$43BD[0]` 改成**不变**负断言（0x5a/0xa5/0x96）钉精确清除范围，另加 `$43BD[1]==0` 已清正断言。
+- **⚠ 教训 2（stray key 排查结论）**：杂键例机器 is_steerable 未写 0 的根因**不在机器**——KEYLOOP 生成码（`$4044` LDA `$C000`→`$4047` BPL→`$4049` LDX #0→`$404B` STX `$C010`→`$404E` STX `$60AD`→CMP/BNE 环）逐条核对正确；根因是**夹具 still-wait 分支从未 `m.key_down`**：机器读不到键，is_steerable 保持种子值 1，域侧写 0 → diff 败。修：else 分支 `if key & 0x80 != 0 { m.key_down(key); }`。教训：still-wait 分支要区分「无键」与「有键但杂键」——键必须真的按下机器才会 latch（KBDSTRB 后键即清，杂键只过第一遍）。
+- **夹具（domain_restart_tests.rs 新 ×4；semantic lib.rs 字母序 domain_para_tests 与 domain_rules_tests 之间）**：boot_to_title(None)→KEYLOOP→seed_machine（全垃圾种子+canary：`$42F4`/`$4344`/`$43BD`/`$6C5B`）→domain_snapshot() 作域 pre-state（+restart_pending=true）→restart_step→机器 key_down+run_until(LATE_ENTRY `$40DD`, 4M)（有效键）或 step+run_until(KEYLOOP, 10k)（still-wait）→canary 断言→**全快照 diff**（restart_pending 两侧归一 false，分支断言 flag 消费）。用例：①`$CE` 重启；②`$D9` 武装转向+重启；③`$C1` 杂键 latch 0+等待；④`$41` 无键全不变。
+- **单测（restart.rs ×5）**：无键全不变/杂键只写 is_steerable←0/`$CE` 全板重启（含 ground 列 0 幸存断言）/`$D9` 武装重启/paddle 校准跟随 counts（`$FF`→`$04`、`$00`→`$34`）。
+- **门禁（工作区）**：domain lib **226**（221+5）/ semantic --lib **180**（176+4）/ 集成 3（golden+smoke+tape_digest）/ fmt --check / clippy sabotage lib 口径 0 警告（依赖 apple2-machine 7+mos6502-core 2 既有；lib-test 22 条既有警告全在 P32/P33 夹具，非本片引入）/ check_generated OK。
+- **P36 候选**：首帧入口 quirk——`$40DD INX`（X:`$FF`→0）→STX `$42E0`（difficulty restack）；`$40E1 STA $42DB`←残留 A=read_paddle 归一化值（桨释放=`$34`；delay_41k 不改 A）；阈值表[0]；跳过 main_loop 头。其余候选：redraw_gun/`$42E9`（屏+旧角 latch）；分数路径（increase/reduce/display 帧步；rules.rs 已有 add_score/subtract_score_clamped 对拍）；`$69D6` 起爆尾（含 `$81` 渲染耦合位裁决——evaluation doc §5 明示须先决定）；fire 碰撞侧（test_bomb_shot `$5FCF`/test_para_shot `$6018`/test_flier_shot `$688A` HIRES 探针域）。
+
 ## 2026-12-11 P34 sabotage-domain D4 第十七片：炮 timer 尾 `$41E8-$4204` gun_timer_step——DEC+explode_gun（角度归零+弹片生成）+重启契约 restart_pending + 高分拷贝，tick 尾接线 + 夹具（Rust 领域线）
 
 - **实现（updates.rs 新增）**：GunTimerOutcome{Continued, Restart} + GunTimerWorld（5 个 &mut 字段：exploding_gun_counter `$42E8`、current_gun_angle `$42EA`、shrapnel[14]、shrapnel_cursor `$52E5`、rng `$42E4/$42E5`）+ gun_timer_step：
