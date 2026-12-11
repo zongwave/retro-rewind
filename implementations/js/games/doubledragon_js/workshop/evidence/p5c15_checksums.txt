@@ -16,7 +16,7 @@ ede3164730184d8c3952a409952837318335c691ca02c7909cc1b1a578a4e3cc  evidence/p5c15
 # 批次第二段（本次）：网格工具 tools/arithgrid.js 首跑→G0..G10 全过。
 # ★fix15 是**空操作草稿**（锚点选在同一行两侧，删了又插回原地；fix16 是其执行版）——
 #   与 P5c14 的 fix18/fix19 同一登记口径：登记条数 ≠ 有效改动条数。
-d9402b3f3f9c06b4a5d9d19dadb00d4a8fc20b0a2b6838468f899b5b65c14645  tools/arithgrid.js
+aec92627dbbcd0e0d5f424454a78d7623361babe6cbe91dff915f7ea95c6580c  tools/arithgrid.js
 45d5fed7b6ab12499de14c0ea2aa9928b85f2076405093a1dce07ce66e00d010  evidence/p5c15_producer_fix7.py
 ebb46a38295841d0c4818983b649f6301f63d94546ac505c6b2f9d4a601c8912  evidence/p5c15_producer_fix8.py
 117a3ccc48c7d0649d3a1aca0d6803aecc675cac8efde8bff43dd27f9e88c157  evidence/p5c15_producer_fix9.py
@@ -55,3 +55,13 @@ a1cba079e768852ef173a299895596b4f503a4d83bc85e3ce6f2c1c45627a12e  evidence/p5c15
 # 的内存 ⇒ 报的是"程序自己写了这格"（k1/k2 每条点都算覆写），于是 G11 想要的别名过滤器
 # 根本不存在（决策码种数实测全为 0）。改法＝只换比较对象（跑前种植快照），程序写面仍归 G8。
 09e073106811c5cf2c48022b00c685381aa2f8e8dc870f732d91fcbf77eceedf  evidence/p5c15_producer_fix29.py
+# 批次第五段（add6）：G11 无关性矩阵落地（口径＝决策码种数，不是 82 列全码）。
+#   实测＝层×成员 117 格违例 0；**按 82 列全码数种数会把 34 格死值判成活值**
+#   （例 M41@k3 全码 64 种／决策码 1 种）⇒ layer() 新增 decodes/clobPts 两列，
+#   clob 点从种数里摘出（fix29 之后该字段才真是"种植互撞"）。
+#   新增常量：LAYER_CLASS／G11_DECL（1 | "vary" | 精确数字 | null 四档）／
+#   BASEREAD（律侧基准腿读集）／CARRIED（阴影盲区声明，逐员登记）／
+#   G11_ROWS／G11_BAD／G11_FULLMIS（后者只是登记，不当判据）。
+#   闸门仍 13 条全过：points=14188 判定=14176 观察=12 fails=0。
+# ★工具哈希已同步重算 d9402b3f→aec92627（本清单第 19 行＝本次提交时状态）。
+e7ebc57c2fda9595e5ec07227d3ffdc57ea100682f51cca6c119ee8a4c3406b7  evidence/p5c15_producer_add6.py
