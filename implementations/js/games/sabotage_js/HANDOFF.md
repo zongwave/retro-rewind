@@ -6,7 +6,7 @@
 - **改动（clock.rs 模块文档，零代码）**：「Not yet migrated」段改「Every domain slice has now landed」+ 分数路径/重启转移/late_entry_step 归宿登记 + 「What remains is verification」段（整帧集成差分：tick vs 机器 run_frame 同 seed 对拍——per-subsystem 差分已覆盖各片、snapshot 镜像测试覆盖 RAM 投影，但无测试跑 tick 对活帧）。restart_step/late_entry_step 补 intra-doc 链接（`crate::restart::*`，lib.rs 已导出）。
 - **核实**：rustdoc 警告数 P38 基线 21 = P39 21（零新增；21 条全为既有——redundant link target 在未触碰的 L25/29/32/35 等）。
 - **门禁（工作区）**：domain lib 242 / fmt --check / clippy sabotage lib 0 警告（doc-only，semantic/集成不受影响未跑）。
-- **P40 候选**：整帧 tick 集成差分（tick vs run_frame 同 seed 对拍；P36 教训——semantic late_entry 一步整帧跳 `$40B4`，需帧边界处理；domain_snapshot_tests 的 1200 帧测试只验 RAM→snapshot 投影非 tick 对拍）。
+- **P40 候选 + 可行性勘察**：整帧 tick 集成差分（tick vs run_frame 同 seed 对拍）。**勘察结论——任意对局下精确全帧相等不可行**：tick 是游戏逻辑模型，带三处登记分歧——①shell update 在 tick 是 motion-only（`update_shells` 只在 x 回绕界退役），机器 `$5EAC` 跑 HIRES 屏探针在 para/bomb/flier 命中时退役 shell（碰撞规则 `shell_hits_para`/`shell_hits_bomb` 在 rules.rs 但未接线 tick）→ shell 板分歧；②`$81` video_contact tick 供 false、机器由 active draw 置位 → 接触带 bomb 起爆分歧；③bomb_shot_fx +25 / 碰撞探针分数出域 → score 分歧。故 P40 只能取**受控场景**（seed 使无 shell 命中、无接触带 bomb、屏暗）或**按字段豁免**的分歧对拍，不能裸跑任意对局求全等。P36 教训（semantic late_entry 一步整帧跳 `$40B4`，需帧边界处理）与 domain_snapshot_tests 1200 帧只验 RAM→snapshot 投影（非 tick 对拍）仍适用。
 
 ## 2026-12-11 P38 sabotage-domain D4 第二十一片：`$81` 接触腿契约化——bomb_detonation_step 收 per-slot `video_contact` 输入，`BOMB_CONTACT_FLOOR`（`$9B`）+ 接触带起爆全条件（status≠0 ∧ y≥$9B ∧ (contact ∨ y≥$AC)），tick 供 `[false; BOMB_SLOTS]` 登记分歧 + 域单测 ×3 + tick 测 ×1 + 夹具 ×2（Rust 领域线）
 
