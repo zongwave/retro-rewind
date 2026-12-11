@@ -50,6 +50,12 @@ const ROM_MD5=crypto.createHash("md5").update(romBuf).digest("hex");
 const PRG=romBuf.subarray(16);
 const STATUS0=0x24, SP0=0xfd, SEED0=0x5eed0b;
 const RAM_LO=0x0000, RAM_N=0x800;
+/* ★镜像带（add10）：参照机 memory.js:67/102 对 addr<$2000 一律走 mem[addr&$7ff]
+ * ⇒ $0800/$0a00…$1FFF 都是同一份 2KB RAM 的镜像，不是外设。读路径按这个译码；
+ * 写路径的围栏仍留在 RAM_N——理由不写在注释里，由 G13 的机器证人钉住（全网格逐站
+ * 存写址最大值必须 < RAM_N）。*/
+const MIRROR_TOP=0x2000, MIRROR_MASK=0x7ff;
+const mirAddr=(a)=>a<MIRROR_TOP?(a&MIRROR_MASK):a;
 const TBL=0xae79, TBL_N=18, ADVANCE=0xb139;
 const WIN_LO=0xae66, WIN_HI=0xb14b;         /* 家族窗：只用来做全窗勘误扫描 */
 const STEP_BUDGET=140;
@@ -158,10 +164,13 @@ const CTX=(o)=>Object.assign({k:1,a:0,st:STATUS0,x:0,y:0,sp:SP0,x11:0x01,x12:0x0
   f29:0x00,f2a:0x06,b2b:0x00,b2c:0x00,bfc:0x03,s43:0x05,s4a:0x00,m41:0x30,s3e:0x10,
   v6a:0x11,v6b:0x22,sb:[0x80,0x05,0x01,0x02,0x03,0x04,0x05,0x06],seed:SEED0,
   flag:FLAG.pat|FLAG.cell|FLAG.strm,pg:null},o);
-const rdKind=(a)=>a<RAM_N?"ram":(a>=0x8000?"rom":"io");
+/* add10：<$2000 整段都是 RAM（镜像后 &<MIRROR_MASK）；$2000–$7FFF 才是本通道的 io
+ * （PPU/APU 寄存器与扩展区 open bus——参照机那边有 _syncPpu／open bus 真语义，
+ *   本工具给不出可信值 ⇒ 那部分继续整点转观察）。*/
+const rdKind=(a)=>a<MIRROR_TOP?"ram":(a>=0x8000?"rom":"io");
 const romAt=(ctx,a)=>PRG[pgOf(ctx.pg||PG0,a)];
 const readAbs=(ctx,ram,a)=>{ const kd=rdKind(a);
-  if(kd==="ram")return ram[a]; if(kd==="rom")return romAt(ctx,a); return 0xcd; };
+  if(kd==="ram")return ram[a&MIRROR_MASK]; if(kd==="rom")return romAt(ctx,a); return 0xcd; };
 /* 数组格／流格的**址**：全部由现场回读的 $11/$12/$29:$2A 决定（不是由 ctx 决定）——
  * 这样机器与本工具算的是同一个址；ctx 只给值。*/
 /* 两套变址口径的正解（G14 钉它）：$bf/$43/$4A 是**零页变址 ⇒ 回绕**；
@@ -192,7 +201,12 @@ function plan(ctx){ const ram=Uint8Array.from(new Uint8Array(RAM_N));
     put(c.v6a,ctx.v6a,"v6a"); put(c.v6b,ctx.v6b,"v6b"); }
   for(const [a,v] of out) ram[a]=v;
   const P=(ram[0x29]|(ram[0x2a]<<8))&0xffff;
-  if(ctx.flag&FLAG.strm) for(let y=0;y<STREAM_N;y++){ const a=(P+y)&0xffff;
+  /* add10：流字节种在**镜像目标**上。只把读路径改成镜像而这里不动，$0800/$0a00 那些点
+   * 读到的仍是窗纹填充——那等于"改了口径却没换证人"，判过了也不说明镜像寻址对。
+   * 种在目标上还可能与标量格/数组格互撞（本带 P=$0800→$0000..$07、$0a00→$0200..$07，
+   * 与 $11/$12/$29/$2A/$2B/$2C 与三个数组格都不撞）；真撞了由 clobbers 记成互撞点，
+   * G13 要求镜像证人 clob＝0，不允许拿互撞点充当干净证人。*/
+  if(ctx.flag&FLAG.strm) for(let y=0;y<STREAM_N;y++){ const a=mirAddr((P+y)&0xffff);
     if(a<RAM_N) put(a,ctx.sb[y],"st"+y); }
   return {out,intend,P,X11,X12}; }
 function plant(ram,ctx){ const pl=plan(ctx), rnd=mulberry32(ctx.seed);
@@ -220,7 +234,8 @@ function lawRoute(ctx,ram,w){ w=w||0; const m=MEMBER_SPEC.find((x)=>x.k===ctx.k)
   const P=(ram[0x29]|(ram[0x2a]<<8))&0xffff;
   const X11=ram[0x11], X12=ram[0x12], c=cellsOf(ram,X11,X12,w);
   const writes=[];
-  const rdRam=(a)=>{ if(a>=RAM_N) throw new Error("IOFENCE 律读到 io 区 $"+hex4(a)); return ram[a]; };
+  const rdRam=(a)=>{ if(a>=MIRROR_TOP) throw new Error("IOFENCE 律读到 io 区 $"+hex4(a));
+    return ram[a&MIRROR_MASK]; };   /* add10：镜像带按参照机译码读，不是 io */
   const st=(y)=>{ const a=(P+y)&0xffff;
     if(rdKind(a)==="io") throw new Error("IOFENCE 律读流字节 $"+hex4(a)+"(Y="+hex(y)+")");
     reads.push(a); return readAbs(ctx,ram,a); };
@@ -372,7 +387,8 @@ function execModel(ctx,ram0){ const m=MEMBER_SPEC.find((x)=>x.k===ctx.k);
   const stores=[],tpath=[];
   const sz=(v)=>{v&=0xff;st.n=v>>7;st.z=v?0:1;return v;};
   const rdAbs=(at)=>{ if(at>=0x8000) return romAt(ctx,at);
-    if(at>=RAM_N) throw new Error("IOFENCE 模型读到 io 区 $"+hex4(at)); return ram[at]; };
+    if(at>=MIRROR_TOP) throw new Error("IOFENCE 模型读到 io 区 $"+hex4(at));
+    return ram[at&MIRROR_MASK]; };   /* add10：与参照机 memory.js:67 同式（&$7ff）*/
   const wr=(at,v)=>{ if(at>=RAM_N) throw new Error("IOFENCE 模型写进 io 区 $"+hex4(at));
     if(at<0x100||at>=0x200) stores.push({ea:at,dv:v&0xff}); ram[at]=v&0xff; };
   const br=(o)=>(pc+((o.rel<<24)>>24))&0xffff;
@@ -488,6 +504,12 @@ const fails=[],LAWBAD={clamp:0,member:0,streamIdx:0,xorsign:0,adv:0,face:0,route
 const WIT={clamp:0,noclamp:0,lit:{},band:{},outside:0,leg:{},yset:{},xsign:{},
   zpwrap:0,abswide:0,alias:{},clob:{},v6distinct:0,v6same:0};
 const IO_CASES=[];                /* 每个 io 观察点的 {k,P,cls}：G13 按 P 拆成因 */
+/* 镜像证人（add10）：P 落在镜像带且**进了判定域**的点。逐 (P,槽) 记一条，
+ * 判定域＝模型与律都没抛 IOFENCE 且参照机出口类是 exit（one() 里只在 md/law 都在时加）。*/
+const MIRROR_CASES=[];
+/* 存写址的机器证人（add10b）：逐站记账（SITE 站点，站点覆盖全写面由 G8 判）里最大的那个
+ * 总线址。写路径的围栏留在 RAM_N 这件事的全部依据就是它。*/
+const WSTORE={max:0,at:"0000",n:0};
 const OBS_WHY={}; const OBS_ALLOWED={io:1,intr:1};
 const CLDIST={};                       /* 出口类分布：G10 与观察归属都读它 */
 let points=0,obsOnly=0,whyBad=0,storeFaceBad=0;
@@ -538,6 +560,8 @@ function one(ctx){ assertJudgable(ctx);
     const key=hex(mm.pcs[i],4); const cur=BREDGE[m.k].get(key)||[0,0]; cur[taken]++;
     BREDGE[m.k].set(key,cur); }
   for(const c of mm.clob) WIT.clob[c]=(WIT.clob[c]||0)+1;
+  for(const s of mm.stores){ WSTORE.n++;
+    if(s.ea>WSTORE.max){ WSTORE.max=s.ea; WSTORE.at=hex4(s.ea); } }
   let md=null,law=null,why="predict";
   if(mm.intr){ why="intr"; OBS_WHY.intr=(OBS_WHY.intr||0)+1; }
   else {
@@ -548,6 +572,9 @@ function one(ctx){ assertJudgable(ctx);
     if(lawIo||modelIo){ why="io"; OBS_WHY.io=(OBS_WHY.io||0)+1; law=null; md=null;
       IO_CASES.push({k:m.k,P:ram[0x29]|(ram[0x2a]<<8),cls:mm.cls}); } }
   CLDIST[mm.cls]=(CLDIST[mm.cls]||0)+1;
+  const PFOR=ram[0x29]|(ram[0x2a]<<8);
+  if(md&&law&&PFOR>=RAM_N&&PFOR<MIRROR_TOP)
+    MIRROR_CASES.push({k:m.k,P:PFOR,clob:mm.clob.length});
   const cm=codeOf(mm,!!md);
   if(!md||!law){ if(md||law) throw new Error("模型与律的判定域不一致");
     obsOnly++; if(!OBS_ALLOWED[why]) whyBad++;
@@ -735,7 +762,10 @@ const deltasOf=(cls)=>PTR_CLASSES.has(cls)?PTR_DELTAS:STD_DELTAS;
 function shadowPlant(ram,base,cls,mk){
   if(cls==="zp29"){ for(const [,fn] of PTR_DELTAS){
       const P=((fn(base.f29))|(base.f2a<<8))&0xffff;
-      for(let y=0;y<STREAM_N;y++){ const a=(P+y)&0xffff; if(a<RAM_N) ram[a]=base.sb[y]^0xa5; } } }
+      /* add10：扰动必须打在**读路径真正会读的那个格**上（镜像目标），否则打在没人读的
+       * $0800 上，G9 会拿"没反应"判成"律读错了"——那是我自己造的假违例。*/
+      for(let y=0;y<STREAM_N;y++){ const a=mirAddr((P+y)&0xffff);
+        if(a<RAM_N) ram[a]=base.sb[y]^0xa5; } } }
   else if(cls==="zp12"){
       /* 同一个索引格在两家驱动**不同寻址**：k1 是 $bf,X 零页变址，
        * k4 是 $af7f ldx $12 之后的 $0063,X 绝对变址 ⇒ 阴影按成员分开种。*/
@@ -980,10 +1010,11 @@ gate("G0-static-census",
     "机器走过但静态未登记 "+offPath.length+" ["+offPath.slice(0,6).join(" ")+"]；"+
     "缺一条出边的分支站 "+edgeMiss.length+" ["+edgeMiss.slice(0,8).join(" ")+"]"+
     "（分支站合计 "+MEMBER_SPEC.reduce((a,m)=>a+m.br.length,0)+" 个）"); }
-gate("G2-machine-vs-model",fails.length===0,
+gate("G2-machine-vs-model",fails.length===0&&LAWBAD.domain===0,
   "逐点参照机⟺受限模型（"+CODE_W+" 列逐字符）："+(points-obsOnly)+" 点判定，失配 "+fails.length+
   "；观察点 "+obsOnly+"（归属分布 "+JSON.stringify(OBS_WHY)+"，无归属 "+whyBad+
-  "）；两份独立实现连『能不能算』都不一致的点 "+LAWBAD.domain);
+  "）；两份独立实现连『能不能算』都不一致的点 "+LAWBAD.domain
+  +"（add10b 起这个数计入本闸门条件：此前只打印不判＝把登记当判据引用）");
 gate("G3-clamp-sub-law",LAWBAD.clamp===0&&WIT.clamp>0&&WIT.noclamp>0,
   "钳零减式（$041E,x − 流字节：无借位保值、有借位取 0）：违例 "+LAWBAD.clamp+
   "，证人 钳零 "+WIT.clamp+"／不钳 "+WIT.noclamp+"（两腿都必须有证人，缺一腿＝只验了一半）");
@@ -1072,7 +1103,7 @@ for(const m of MEMBER_SPEC){ const ctx=BASEOF(m.k);
  * 主网格这种"改值"根本改不到它真正看的那格。要判这类格活不活只有 G9 的阴影种植。*/
 const CARRIED={1:["zp12","zp29","zp2a"],2:["zp29","zp2a"],3:["zp29","zp2a"],
   4:["zp12","zp29","zp2a"]};
-const G11_ROWS=[],G11_BAD=[]; let G11_FULLMIS=0;
+const G11_ROWS=[],G11_BAD=[]; let G11_FULLMIS=0; let P2A_SUM="";
 { const by={};
   for(const l of LAYERS){ const at=l.id.lastIndexOf("@");
     const base=l.id.slice(0,at), k=+l.id.slice(at+1); (by[base]=by[base]||{})[k]=l; }
@@ -1098,6 +1129,8 @@ const G11_ROWS=[],G11_BAD=[]; let G11_FULLMIS=0;
         if(l.decodes.size===1&&read&&!CARRIED[k].includes(cls))
           G11_BAD.push(lay+"@k"+k+" 律说基准腿读了 "+cls+" 但决策码只 1 种，"+
             "又不在阴影盲区声明里（律的读集虚胖）"); } } }
+  P2A_SUM=Object.keys(by["P2A"]||{}).sort().map((k)=>"k"+k+" pts="+by["P2A"][k].pts
+    +" obs="+by["P2A"][k].obs+" 决策码="+by["P2A"][k].decodes.size).join("；");
   for(const m of MEMBER_SPEC){ const live=[];
     for(const lay of Object.keys(LAYER_CLASS)){ const l=(by[lay]||{})[m.k];
       if(!l) continue;
@@ -1112,7 +1145,10 @@ gate("G11-independence-matrix",G11_BAD.length===0,
   "；若按全码数种数会把 "+G11_FULLMIS+" 格死值判成活值（例 M41@k3 全码 64 种／决策码 1 种）"+
   "；读数 "+G11_ROWS.map((r)=>r.layer+"@k"+r.k+"="+(r.decl===null?"reg":JSON.stringify(r.decl))
     +"/"+r.dec+(r.clob?("+c"+r.clob):"")).join(" ")+
-  "；基准腿读集（律侧）"+JSON.stringify(BASEREAD)+"；阴影盲区声明 "+JSON.stringify(CARRIED));
+  "；基准腿读集（律侧）"+JSON.stringify(BASEREAD)+"；阴影盲区声明 "+JSON.stringify(CARRIED)
+  +"；P2A 层读数（add10 之后镜像点也进判定域，zp2a 的盲区声明现在连镜像带一起覆盖）"
+  +P2A_SUM+"＝决策码仍 1 种，因为**种植跟着址走**：改 $2A 等于把整块流字节连地址一起搬，"
+  +"改不到律真正看的那格（要判它活不活只有 G9 的阴影种植）");
 /* ── G12 入口 D=1 拒判 ───────────────────────────────────────────────────────
  * 三段判据：守卫必须真的抛／网格的入口域里根本没有 D=1／守卫不是空转。
  * 第三段用**现扫**的 op 集合而不是手抄名单：D 只在 adc/sbc 上有效，所以
@@ -1161,46 +1197,101 @@ const DROWS=[]; const DBAD=[]; { let thrown=0, probes=0;
       +(r.ex.length?"["+r.ex.join(" ")+"]":"")).join(" ")
     +"（*=现扫含 adc/sbc；不带星的是守卫在本带上的空转档，仍须保留：一旦别的腿引入 adc/sbc，"+
     "上面的反向判据会红）；违例 "+DBAD.length+" "+JSON.stringify(DBAD)); }
-/* ── G13 io 观察点：拆两种成因 ────────────────────────────────────────────────
- * "12 个观察点全归 io"这句话太粗。$0800-$1FFF 在参照机里是 **RAM 镜像**
- * （boards/dd2/memory.js 的总线读路径与写路径都是 mem[addr&0x7ff]，本闸门按源码结构核这句
- * 话而不是背结论），这类点下一批可按 &$7ff 精确建模消掉；$4000 那类是真寄存器/手柄区，
- * 只能留观察。两种成因的处置不同，所以不许继续挤在一个数字里。*/
-const IOROWS=[]; const IBAD=[];
+/* ── G13 io 域：镜像进判定域之后还剩什么不能判（add10b 重写）────────────────────
+ * 本批改的是**处置**不是说法。此前 12 个观察点里 8 个是 $0800/$0a00：它们在参照机里
+ * 根本不是外设——read() 的 `if(addr<0x2000) value=this.dataBus=this.mem[addr&0x7ff]`
+ * 排在 io 派发**之前**就返回，与 write() 同式 ⇒ 那是同一份 2KB RAM 的镜像。add10 把
+ * 读路径按 &$7ff 建模之后这 8 点进了判定域，于是本闸门的判据换成三条：
+ *   (a) 观察域里**不许**再有 $0800–$1FFF 的点（读路径的镜像译码若被改回去，这里立刻红）；
+ *   (b) 镜像证人条数＝成员数 × P2AV 里落在镜像带的高字节数，且每个 (成员,P) 恰好一条、
+ *       种植互撞 clob 必须＝0——镜像目标落在 $0000..$07 与 $0200..$07，离零页和 scratch
+ *       只隔几格，撞了格的点不能当"镜像寻址已验证"的证人；
+ *   (c) 剩下的观察点必须**全部**是 io-reg（$4000–$7FFF），并逐点公开 P。
+ * ★剩下那点属**口径边界**而不是没查：$4000 落在 $2000..$4017，_dispatchLoad() 把它交给
+ * _regLoad()＝读 PPU 数据寄存器，值由 PPU 现场决定，而本通道的 82 列里没有任何 PPU 状态。
+ * ★纠正一条我差点写进证据的说法：$0800 的读**不触发** _syncPpu——memory.js:86 那句在
+ * else 分支里（addr≥$2000 才走得到），镜像分支在它之前就返回了。本通道不建模 PPU/APU
+ * 时序，这一点对所有 RAM 读列一视同仁，不是镜像点新引入的盲区。
+ * ★写路径的围栏仍留在 RAM_N，但这句话不再靠注释撑着：逐站记账的存写址最大值由 WSTORE
+ * 记（站点覆盖全写面由 G8 判）。写一旦进镜像带，参照机照写而模型按围栏抛 IOFENCE ⇒
+ * 两份实现的判定域分家（LAWBAD.domain，add10b 起计入 G2 条件），WSTORE 则是正面证人，
+ * 不必只能从分家反推。*/
+const IOROWS=[]; const MROWS=[]; const IBAD=[];
+const MIRROR_P2AV=P2AV.filter((v)=>((v<<8)>=RAM_N)&&((v<<8)<MIRROR_TOP));
+const perMirrorP={};
 { const memLines=fs.readFileSync(path.join(W,"boards/dd2/memory.js"),"utf8");
   const seg=(a,b)=>{ const i=memLines.indexOf(a), j=memLines.indexOf(b);
     return (i>=0&&j>i)?memLines.slice(i,j):null; };
   const rd=seg("read(addr,constVal){","write(addr,value){");
   const wr=seg("write(addr,value){","_syncPpu(addr){");
-  if(!rd||!wr) IBAD.push("memory.js 的总线读/写函数体定位失败＝镜像说法没有来源");
+  const dl=seg("_dispatchLoad(addr){","_dispatchWrite(addr,value){");
+  if(!rd||!wr||!dl) IBAD.push("memory.js 的总线读/写/派发函数体定位失败＝本闸门的说法没有来源");
   else { if(rd.indexOf("mem[addr&0x7ff]")<0) IBAD.push("总线读路径没有 mem[addr&0x7ff]");
-    if(wr.indexOf("mem[addr&0x7ff]")<0) IBAD.push("总线写路径没有 mem[addr&0x7ff]"); } }
-{ const cause=(P)=>P>=0x4000?"io-reg":(P<0x1000?"io-mirror":"io-other");
-  const perK={}; const byCause={};
-  for(const c of IO_CASES){ const cz=cause(c.P); byCause[cz]=(byCause[cz]||0)+1;
+    if(wr.indexOf("mem[addr&0x7ff]")<0) IBAD.push("总线写路径没有 mem[addr&0x7ff]");
+    /* 镜像分支必须排在 io 派发**之前**，否则"$0800 是 RAM"在参照机里不成立 */
+    const mi=rd.indexOf("if(addr<0x2000){"), di=rd.indexOf("_dispatchLoad");
+    if(!(mi>=0&&di>mi)) IBAD.push("读路径的 addr<0x2000 分支不在 _dispatchLoad 之前＝镜像说法不成立");
+    /* io-reg 留观察的依据：$2000..$4017 整段交给寄存器读，不是 open bus */
+    if(dl.indexOf("return this._regLoad(addr)")<0)
+      IBAD.push("_dispatchLoad 里没有 _regLoad＝io-reg 只能留观察这句话没有来源"); } }
+{ const perK={}; const byCause={};
+  for(const c of IO_CASES){
+    if(c.P>=RAM_N&&c.P<MIRROR_TOP) IBAD.push("镜像点又回到观察域（读路径的 &$7ff 译码被改回去了？）"
+      +" k"+c.k+" P=$"+hex4(c.P));
+    const cz=c.P>=0x4000?"io-reg":"io-other";
+    byCause[cz]=(byCause[cz]||0)+1;
     const t=(perK[c.k]=perK[c.k]||{}); t[cz]=(t[cz]||0)+1;
     IOROWS.push({k:c.k,P:hex4(c.P),cls:c.cls,cause:cz});
-    if(cz==="io-other") IBAD.push("第三种 io 成因未声明 k"+c.k+" P=$"+hex4(c.P));
-    /* 镜像档必须**真的能精确建模**：镜像目标 &0x7ff 要落在本通道的 RAM 窗口内 */
-    if(cz==="io-mirror"&&((c.P&0x7ff)+STREAM_N)>=RAM_N)
-      IBAD.push("io-mirror 的镜像目标越出 RAM 窗口 k"+c.k+" P=$"+hex4(c.P));
-    if(cz==="io-reg"&&c.P<0x4000) IBAD.push("io-reg 却不在寄存器区 P=$"+hex4(c.P)); }
+    if(cz==="io-other") IBAD.push("第三种 io 成因未声明 k"+c.k+" P=$"+hex4(c.P)); }
+  /* (c) 观察域剩下的必须全是 io-reg */
+  if(IOROWS.length!==(byCause["io-reg"]||0))
+    IBAD.push("观察域里除了 io-reg 还有别的成因 "+JSON.stringify(byCause));
   for(const m of MEMBER_SPEC){ const t=perK[m.k]||{};
-    if((t["io-mirror"]||0)!==2||(t["io-reg"]||0)!==1)
-      IBAD.push("k"+m.k+" io 成因分布 "+JSON.stringify(t)+"（应 io-mirror 2／io-reg 1）"); }
-  if(IO_CASES.length!==12) IBAD.push("io 点数 "+IO_CASES.length+"（应 12）");
+    if((t["io-reg"]||0)!==1) IBAD.push("k"+m.k+" 观察点分布 "+JSON.stringify(t)+"（应只剩 io-reg 1 个）"); }
+  if(IO_CASES.length!==MEMBER_SPEC.length)
+    IBAD.push("io 观察点 "+IO_CASES.length+" 个（应＝成员数 "+MEMBER_SPEC.length+"，每员一个 $4000）");
+  for(const l of LAYERS){
+    if(l.why.io&&/^P2A@/.test(l.id)===false)
+      IBAD.push("层 "+l.id+" 冒出 io 观察 "+l.why.io+"（io 只该来自指针高位那一层）");
+    if(/^P2A@/.test(l.id)&&l.obs!==1)
+      IBAD.push("层 "+l.id+" 观察点 "+l.obs+"（镜像点进判定域后应只剩 $4000 那 1 个）"); }
+  /* (b) 镜像证人 */
+  const perMK={};
+  for(const c of MIRROR_CASES){ const kk="k"+c.k+"@$"+hex4(c.P);
+    perMK[kk]=(perMK[kk]||0)+1; perMirrorP[hex4(c.P)]=(perMirrorP[hex4(c.P)]||0)+1;
+    if(c.clob) IBAD.push("镜像证人带种植互撞，不能当镜像寻址的证人 "+kk+" clob="+c.clob);
+    if(!MIRROR_P2AV.includes(c.P>>8))
+      IBAD.push("镜像证人的 P=$"+hex4(c.P)+" 不来自指针高位层（P2AV 落镜像带的是 "
+        +MIRROR_P2AV.map((v)=>hex(v)).join(",")+"）");
+    if(((c.P&0x7ff)+STREAM_N)>=RAM_N) IBAD.push("镜像目标越出本通道 RAM 窗口 "+kk);
+    MROWS.push({k:c.k,P:hex4(c.P),mirror:hex4(c.P&0x7ff),clob:c.clob}); }
+  const wantN=MEMBER_SPEC.length*MIRROR_P2AV.length;
+  if(MIRROR_CASES.length!==wantN) IBAD.push("镜像证人 "+MIRROR_CASES.length+" 条（应 "+wantN
+    +"＝成员 "+MEMBER_SPEC.length+" × P2AV 落在镜像带的高字节 "+MIRROR_P2AV.length+" 个）");
+  const want=new Set();
+  for(const m of MEMBER_SPEC) for(const v of MIRROR_P2AV) want.add("k"+m.k+"@$"+hex4(v<<8));
+  for(const kk of Object.keys(perMK)) if(!want.has(kk)) IBAD.push("多出的镜像证人 "+kk);
+  for(const kk of want) if(!perMK[kk]) IBAD.push("缺镜像证人 "+kk);
+  if(WSTORE.max>=RAM_N) IBAD.push("存写落进镜像/io 区：全网格逐站存写址最大 $"+hex4(WSTORE.max)
+    +" ≥ RAM_N $"+hex4(RAM_N)+" ⇒ 写路径也必须按 &$7ff 译码，围栏不能再留在 RAM_N");
   if(whyBad) IBAD.push("无归属观察 "+whyBad+" 个");
-  for(const l of LAYERS) if(l.why.io&&/^P2A@/.test(l.id)===false)
-    IBAD.push("层 "+l.id+" 冒出 io 观察 "+l.why.io+"（io 只该来自指针高位那一层）");
   for(const key of Object.keys(OBS_WHY))
     if(key!=="io") IBAD.push("观察原因 "+key+"="+OBS_WHY[key]+" 未经本闸门归类"); }
 gate("G13-io-domain",IBAD.length===0,
-  "io 域拆成因：观察点 "+IO_CASES.length+" 个，成因分布 "+JSON.stringify(
+  "io 域（add10b：镜像已搬进判定域）：观察点 "+IO_CASES.length+" 个，成因分布 "+JSON.stringify(
     IOROWS.reduce((a,r)=>{ a[r.cause]=(a[r.cause]||0)+1; return a; },{}))
-  +"；io-mirror＝$0800/$0a00（参照机 mem[addr&0x7ff] 的 RAM 镜像，下一批可按 &$7ff 精确建模"+
-  "消掉）；io-reg＝$4000（真寄存器/手柄区，只能留观察）；镜像说法的源码核＝memory.js 总线读"+
-  "路径与写路径各有 mem[addr&0x7ff]；逐点 "+IOROWS.map((r)=>"k"+r.k+":$"+r.P).join(" ")
-  +"；层归属＝全部落在 P2A 层；违例 "+IBAD.length+" "+JSON.stringify(IBAD));
+  +"；逐点 "+IOROWS.map((r)=>"k"+r.k+":$"+r.P).join(" ")
+  +"＝io-reg：$4000 经 _dispatchLoad→_regLoad 读 PPU 数据寄存器，本通道 82 列不含 PPU"+
+  " ⇒ 按口径留观察（不是没查）"
+  +"；镜像证人 "+MIRROR_CASES.length+" 条（成员 "+MEMBER_SPEC.length+" × P2AV 落镜像带的高字节 "
+  +MIRROR_P2AV.length+" 个＝["+MIRROR_P2AV.map((v)=>hex(v)).join(",")+"]），逐 P 分布 "
+  +JSON.stringify(perMirrorP)+"，逐条 "+MROWS.map((r)=>"k"+r.k+":$"+r.P+"→&$7ff=$"+r.mirror
+    +"/clob"+r.clob).join(" ")+"（clob 全 0＝镜像目标没撞标量格，才配当证人）"
+  +"；写围栏的机器证人＝逐站存写址最大 $"+hex4(WSTORE.max)+"（< RAM_N $"+hex4(RAM_N)
+  +" ⇒ 写路径不需要镜像译码；站点覆盖全写面由 G8 判）"
+  +"；镜像说法的源码核＝memory.js read() 的 addr<0x2000 分支排在 _dispatchLoad 之前 ＋ "
+  +"write() 同式 ＋ _dispatchLoad 里 $2000..$4017 走 _regLoad"
+  +"；违例 "+IBAD.length+" "+JSON.stringify(IBAD));
 /* ── G14 两套变址口径的机器侧证人 ─────────────────────────────────────────────
  * 与 G18 的分工：G18 量的是"律写错会不会被抓"（律侧可证伪）；G14 量的是"机器本身按哪套
  * 口径走"（机器侧口径）。两者互相引用但不互为证据。
@@ -1503,7 +1594,8 @@ const head={t:"head",chan:"dd2-arith-grid/v1",batch:"P5c15",contract:"dd2-arith-
     "四员之外的表项（k0 与 k5..k17）不在本通道；派发头 $AE66 的表读法由 G16 跨通道核对，体不执行",
     "adv 只钉『交给推进尾的值是什么、从哪来』；$B139 之后推进尾做什么不判",
     "status 两位不可观测：bit5 入口恒 1（透传与覆写不可分辨）／bit3＝D 由 G12 在入口拒判",
-    "io 观察点不打分（io-mirror 8 点可按 &$7ff 精确建模＝下一批候选；io-reg 4 点只能留观察）",
+    "io 观察点不打分（add10 起 $0800–$1FFF 已按 &$7ff 当 RAM 镜像进判定域；剩下的 io-reg 那点"
+    +"读 PPU 数据寄存器，本通道 82 列不含 PPU 状态＝口径边界）",
     "参照机 mos6502.js:122 二进制 sbc 的 V 式未取反＝该 SPEC 既有 quirk，本通道按参照机钉死，"
     +"不『顺手修正』成真 6502",
     "不命名 R-*；Game::tick() 不接线；领域 crate 零改动——本通道是机器级差分，不是领域重建"],

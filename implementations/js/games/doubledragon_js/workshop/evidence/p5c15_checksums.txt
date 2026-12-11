@@ -16,7 +16,7 @@ ede3164730184d8c3952a409952837318335c691ca02c7909cc1b1a578a4e3cc  evidence/p5c15
 # 批次第二段（本次）：网格工具 tools/arithgrid.js 首跑→G0..G10 全过。
 # ★fix15 是**空操作草稿**（锚点选在同一行两侧，删了又插回原地；fix16 是其执行版）——
 #   与 P5c14 的 fix18/fix19 同一登记口径：登记条数 ≠ 有效改动条数。
-327624d49e144e481ec0e251324824aafa49449ed46b39d33dd4e6a2f0e6e312  tools/arithgrid.js
+8ef4caaf69bc9369cf6ac6085f9bd708841794e3da962e2d03afbcd12d71d695  tools/arithgrid.js
 45d5fed7b6ab12499de14c0ea2aa9928b85f2076405093a1dce07ce66e00d010  evidence/p5c15_producer_fix7.py
 ebb46a38295841d0c4818983b649f6301f63d94546ac505c6b2f9d4a601c8912  evidence/p5c15_producer_fix8.py
 117a3ccc48c7d0649d3a1aca0d6803aecc675cac8efde8bff43dd27f9e88c157  evidence/p5c15_producer_fix9.py
@@ -160,6 +160,35 @@ ff5a2b2b5fc1c4beaad78de1b7668a6876adc7357071bcc6d8a0459f91edfbbf  evidence/p5c15
 1de07f1344aa73758916c789d49f57b4154e528811791839843340a42f96e8a1  evidence/p5c15_producer_fix37.py
 e854549c98c89025e080613400cab1dabd3d66f3cc3eeef40bdf1b111f0453ac  evidence/p5c15_producer_fix38.py
 # ── 本段新增的入库产物（golden 与闸门文本；重跑必逐字节相同）──────────────────
-cb037c67a8810fbc46df85dbe633a76af0407c35cc8d9f1f98199fe34f6a050b  tapes/dd2_arith_grid_v1.jsonl
-f24bb06dcac27eadeba335eb2b32c3762e88e3e5ccd14ed2da7d2e8a2d1acdaa  tapes/dd2_arith_grid_v1.gate.txt
-c7a72da00e5a1a0a2a9bd1a78ab404ea57da72e1a46b811eda535e39277637d4  evidence/p5c15_gate.txt
+2db028159ca31c4e3d46fdb0e27126e6d74cfc5c2889b62740d44377bd87161e  tapes/dd2_arith_grid_v1.jsonl
+1a07fbb11a898d2323314a177d8a06865eb80a55a2ab6339359501601b018a0c  tapes/dd2_arith_grid_v1.gate.txt
+5e590e6df569ebcbe20a12d051460629836d97d96add03f408f62eb7577e0062  evidence/p5c15_gate.txt
+# ── 批次第九段（本段）：io-mirror 从观察域搬进判定域（add10＋add10b），G13 重写 ──────
+# 依据＝参照机 boards/dd2/memory.js 的总线译码，按源码结构核而不是背结论：
+#   read():67  if(addr<0x2000){ value=this.dataBus=this.mem[addr&0x7ff]; }   ← 排在 io 派发之前
+#   write():102 if(addr<0x2000){ this.mem[addr&0x7ff]=value; }
+#   _dispatchLoad():123 $2000..$4017 → return this._regLoad(addr)             ← $4000 读的是 PPU 数据寄存器
+# ⇒ $0800/$0a00 是同一份 2KB RAM 的镜像，不是外设：此前 rdKind 把 ≥RAM_N 一律当 io，P2A 层
+#   $2A=08/0a 的 8 个点整点转观察，而那 8 点本来就可以判。
+# add10 改读路径全套 6 处（rdKind/readAbs、律 rdRam、模型 rdAbs、**plan 的流字节种到镜像目标**、
+#   **shadowPlant 的流扰动打在镜像目标**）——后两处最容易漏：只改读路径而种/扰不跟着镜像走，
+#   那 8 点读到的仍是窗纹填充（判了等于没控制），或扰动打在没人读的格上造出 G9 的假违例。
+# add10b 把 G13 换成三条判据：(a) 观察域不许再有 $0800–$1FFF 的点（改回去立刻红）；
+#   (b) 镜像证人＝成员 4 × P2AV 落镜像带的高字节 2 个＝8 条、每个 (成员,P) 恰好一条、clob 必须全 0；
+#   (c) 剩下的观察必须全是 io-reg 并逐点公开。另写围栏机器证人 WSTORE、G2 把 LAWBAD.domain 计入条件。
+# ★本段纠正一条我自己写错、且差点进证据文档的说法：add10 docstring 原写"$0800 读还会顺带
+#   _syncPpu（memory.js:86）"是**错的**——:86 那句在 else 分支里（addr≥$2000 才走得到），
+#   镜像分支在它之前就返回。勘正走 add10d，并重放 add10 断言工具哈希仍 bba42355 ⇒ 注释勘正
+#   对产出字节零影响，由哈希证明而不是由我说。
+# ★真正的 PPU 边界是 $4000（_regLoad 读数据寄存器）：本通道 82 列不含 PPU 状态 ⇒ 那 4 点
+#   按口径留观察，写清楚而不是装作没有。
+# 本段读数（工具自计）：19 条闸门全 PASS，points=14196 判定=14192 观察=4 fails=0；
+#   镜像证人 8＝{"0800":4,"0a00":4}，clob 全 0；写围栏机器证人＝逐站存写址最大 $051d＜$0800；
+#   观察点只剩 k1..k4 各一个 $4000；同参数两跑 golden/闸门文本/stdout 三者逐字节相同。
+# 本段生产者自陷一处（登记）＝add10b 首版有两处把 gate(...) 的收尾 `);` 写成 `"),`（G2、G11
+#   各一处），以及 G13 注记里少写一个字符串拼接的 `+`；三次都由 node --check 当场拦下（该门
+#   自 fix34 立起后已第三次救场），语法门不过就不写盘。
+#   （上一行末）三件生产者：
+99f146e20e80d5101635b6855db9c3e8f218b80c58b6f6e6d67279604f982620  evidence/p5c15_producer_add10.py
+82de7dbe751efe44e47774211901c53900fff9270844e0a17776cd82e4f58e2d  evidence/p5c15_producer_add10b.py
+d9c32ea67d788272f82ad501f1df8a2f4a72b4e4ae3be69d47e348124cd02c32  evidence/p5c15_producer_add10d.py
