@@ -35,6 +35,8 @@ mod domain_shell_tests;
 #[cfg(test)]
 mod domain_shrapnel_tests;
 #[cfg(test)]
+mod domain_shrapnel_update_tests;
+#[cfg(test)]
 mod domain_snapshot_tests;
 
 #[cfg(test)]

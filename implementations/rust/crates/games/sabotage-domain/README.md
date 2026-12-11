@@ -13,7 +13,7 @@ without an Apple II emulator.
 | D1 | Snapshot protocol (`DomainSnapshot`, entity records, BCD scores, 8.8 fixed point) | done |
 | D2 | Read-only mirror (`GameState::from_snapshot`, queries, ground/landing helpers) | done |
 | D3 | Pure rules (`rules.rs`: score arithmetic, drop gates, turret, hit windows) | done |
-| D4 | Fixed-step tick (entity updates and collisions) | in progress: flier slice (`$628A`), bomb motion slice (`$69D6`), para motion slice (`$4ABE`), shrapnel spawn slice (`$510E`), para landing slice (`$4B0D` + landing branch), shell motion slice (`$5EAC`), saboteur walk slice (`$58F8`) |
+| D4 | Fixed-step tick (entity updates and collisions) | in progress: flier slice (`$628A`), bomb motion slice (`$69D6`), para motion slice (`$4ABE`), shrapnel spawn slice (`$510E`), para landing slice (`$4B0D` + landing branch), shell motion slice (`$5EAC`), saboteur walk slice (`$58F8`), shrapnel motion slice (`$52EE`) |
 | D5 | Front-end ports (native/WASM rendering) | planned |
 
 `sabotage-semantic` remains the behavioural oracle. `SemanticMachine::domain_snapshot()`
@@ -71,12 +71,37 @@ out-of-table wrap stays out: the domain panics on it as an out-of-contract
 canary. `helicopter_count` (`$6429`) joined the snapshot with this slice —
 the busy scan reads it — and the tick runs `check_sabotage` first, mirroring
 the machine's main-loop order, so the walk sees the previous frame's ground,
-para records and counters. Rendering side
+para records and counters. The shrapnel motion slice (`$52EE`) advances
+the fourteen fragments: every slot steps the RNG LCG first — the live carry
+chain gives slot 0 an extra carry entering the loop (`SHRAPNEL_RNG_STEP`
+= `$39CB`, plus one for slot 0; the other thirteen step by the bare
+constant), and the step runs regardless of status because the fizzle test
+consumes the updated low byte — then the old-field mirrors sync
+unconditionally, `status == 0` skips the motion, and live fragments
+integrate x with the `$38` sub-column wrap (a bit-7 sum wraps by adding
+`$38` and decrementing the column, an in-range sum at or past the
+threshold wraps by subtracting and incrementing; a sum of exactly zero
+does not borrow), retire at `x_column == 0` or at/past `$26` before any
+gravity, fizzle out on `(rng_lo & $1F) == 0` after the column retirement
+but still before the y motion, then fall under gravity (`y_velocity += 2`,
+`y += y_velocity >> 3` with the sign bit replicated — floor division, so
+`$FE` steps to `$FF`, i.e. −1) and retire at `y >= $BE` unconditionally or,
+while the gun timer (`$42E8`) is clear, at `status >= 3 && y >= $96`. A
+retired fragment only loses its status — position, velocities, color and
+mirrors keep their values. The per-step screen probe and the para/flier hit
+tests read HIRES and sprite masks and never write the fragment record, so
+they stay out of the domain (the hit rules land in `rules.rs`, as with the
+shells). The tick runs the slice last in the frame, mirroring `do_updates`:
+fragments `update_paras` spawned this frame get their first motion here on
+the RNG the spawn left behind, and the gun timer ExplodeGun wrote earlier in
+the frame gates the ground line. An all-dead frame is not a no-op — it
+still steps the RNG fourteen times (`0x0000` → `0x291B`). Rendering side
 effects stay out of the domain contract, and
 `sabotage-semantic/src/domain_flier_tests.rs` /
 `domain_bomb_tests.rs` / `domain_para_tests.rs` /
 `domain_para_landing_tests.rs` / `domain_shell_tests.rs` /
-`domain_shrapnel_tests.rs` / `domain_saboteur_tests.rs` diff the entity
+`domain_shrapnel_tests.rs` / `domain_shrapnel_update_tests.rs` /
+`domain_saboteur_tests.rs` diff the entity
 state and the counters against the routines frame by frame. Remaining
 subsystems land as further diffed slices; see
 `docs/sabotage-domain-evaluation.md`.

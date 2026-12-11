@@ -15,9 +15,13 @@
 //! - `$58F8` saboteur walk: detection, arming and the column-cycle state
 //!   machine (the `draw_walking_para` JSRs stay out; the scan's out-of-table
 //!   wrap is an out-of-contract panic, see `check_sabotage`).
+//! - `$52EE` shrapnel update: motion slice (the RNG step chain, the `$38`
+//!   x wrap, the sign-preserving y gravity and the retirement boundaries;
+//!   the screen probe and the para/flier hit tests stay out — the collision
+//!   rules belong to `rules.rs`, the way the shell parity tests did).
 //!
-//! Not yet migrated (each will land as its own diffed slice): `$52EE`
-//! shrapnel update, the `$69D6` detonation tail, the
+//! Not yet migrated (each will land as its own diffed slice): the `$69D6`
+//! detonation tail, the
 //! `$441C`/`$6928`/`$619A` drop and create gates as frame events, turret
 //! rotation with its input port, and the score/wave counters.
 //!
@@ -27,7 +31,8 @@
 
 use crate::state::DomainSnapshot;
 use crate::updates::{
-    check_sabotage, update_bombs, update_fliers, update_paras, update_shells, ParaWorld,
+    check_sabotage, update_bombs, update_fliers, update_paras, update_shells, update_shrapnel,
+    ParaWorld,
 };
 
 /// Advance the domain model by one fixed-step frame.
@@ -55,6 +60,11 @@ use crate::updates::{
 /// ground, para records and bomber/helicopter counters. The recount below
 /// then writes both counters back — `$6429` joined the contract with the
 /// saboteur slice, which defers the walk while it is nonzero.
+///
+/// `$52EE` closes the frame: the fragments `update_paras` spawned this frame
+/// (via `explode_para` → `add_shrapnel`) get their first motion step here,
+/// after the RNG the spawn left behind, and the gun timer the saboteur's
+/// ExplodeGun wrote earlier in the frame gates the ground-line retirement.
 pub fn tick(snapshot: &mut DomainSnapshot) {
     // `$58F8` runs first in the machine's main-loop group (`$412F`, before
     // `update_paras` and the `do_updates` flier recount), so it sees the
@@ -90,21 +100,36 @@ pub fn tick(snapshot: &mut DomainSnapshot) {
         snapshot.is_steerable,
         snapshot.current_gun_angle,
     );
+    // `$52EE` runs last in the machine's frame (inside `do_updates`, after
+    // the `$412F` group), so it sees the fragments `update_paras` spawned
+    // this frame — and the RNG they left behind — exactly like the machine.
+    update_shrapnel(
+        &mut snapshot.shrapnel,
+        &mut snapshot.rng_state,
+        snapshot.exploding_gun_counter,
+    );
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::entities::{Bomb, Flier, Para, Shell};
+    use crate::entities::{Bomb, Flier, Para, Shell, Shrapnel};
     use crate::score::Fixed8x8;
     use crate::state::{BOMB_SLOTS, FLIER_SLOTS, PARA_SLOTS, SHELL_SLOTS};
 
     #[test]
-    fn tick_on_an_empty_snapshot_is_a_no_op_beyond_the_counters() {
+    fn tick_on_an_empty_snapshot_only_steps_the_shrapnel_rng() {
         let mut snapshot = DomainSnapshot::default();
         let before = snapshot.clone();
         tick(&mut snapshot);
-        assert_eq!(snapshot, before);
+        // The empty frame still steps the shrapnel RNG fourteen times: the
+        // machine's `$52EE` loop runs the step for every slot, status or
+        // not (0x0000 + 0x39CC + 13 × 0x39CB = 0x291B). Every other record
+        // stays put.
+        assert_eq!(snapshot.rng_state, 0x291B);
+        let mut rest = snapshot.clone();
+        rest.rng_state = before.rng_state;
+        assert_eq!(rest, before);
         assert_eq!(snapshot.active_bomber_count, 0);
     }
 
@@ -261,5 +286,62 @@ mod tests {
         assert_eq!(snapshot.shells[0].active, 1);
         assert_eq!(snapshot.shells[0].x, Fixed8x8::new(0x10, 0x00));
         assert_eq!(snapshot.shells[0].y, Fixed8x8::new(0x28, 0x00));
+    }
+
+    #[test]
+    fn tick_advances_the_shrapnel_fragments() {
+        let mut snapshot = DomainSnapshot::default();
+        snapshot.shrapnel[0] = Shrapnel {
+            x_pixel_x8: 0x10,
+            x_column: 0x10,
+            x_velocity: 0x05,
+            y: 0x40,
+            y_velocity: 0x00,
+            status: 1,
+            color: 0x07,
+            ..Shrapnel::default()
+        };
+        tick(&mut snapshot);
+        let slot = &snapshot.shrapnel[0];
+        assert_eq!(slot.status, 1);
+        assert_eq!(slot.x_pixel_x8, 0x15);
+        assert_eq!(slot.x_column, 0x10);
+        assert_eq!(slot.y_velocity, 0x02);
+        assert_eq!(slot.y, 0x40);
+        assert_eq!(slot.old_x_pixel_x8, 0x10);
+        // The frame steps the RNG fourteen times: 0x0000 + 0x39CC +
+        // 13 × 0x39CB = 0x291B (the saboteur/para/shell slices consume none).
+        assert_eq!(snapshot.rng_state, 0x291B);
+    }
+
+    #[test]
+    fn tick_gates_the_shrapnel_ground_line_on_the_gun_timer() {
+        let make = || Shrapnel {
+            x_pixel_x8: 0x10,
+            x_column: 0x10,
+            x_velocity: 0x01,
+            y: 0x94,
+            y_velocity: 0x10,
+            status: 3,
+            color: 0x07,
+            ..Shrapnel::default()
+        };
+        // yvel $12 shifts 2 rows: y $94 → $96, the ground line. With the gun
+        // intact the heavy fragment dies there.
+        let mut snapshot = DomainSnapshot::default();
+        snapshot.shrapnel[0] = make();
+        tick(&mut snapshot);
+        assert_eq!(snapshot.shrapnel[0].y, 0x96);
+        assert_eq!(snapshot.shrapnel[0].status, 0);
+        // With the gun exploding the same row survives (and the guard also
+        // freezes the saboteur walk for the frame).
+        let mut snapshot = DomainSnapshot {
+            exploding_gun_counter: 1,
+            ..DomainSnapshot::default()
+        };
+        snapshot.shrapnel[0] = make();
+        tick(&mut snapshot);
+        assert_eq!(snapshot.shrapnel[0].y, 0x96);
+        assert_eq!(snapshot.shrapnel[0].status, 3);
     }
 }

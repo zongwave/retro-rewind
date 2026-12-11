@@ -37,7 +37,7 @@ pub use state::{
     GROUND_COLUMNS, GROUND_STEP, PARA_SLOTS, SHELL_SLOTS, SHRAPNEL_SLOTS,
 };
 pub use updates::{
-    check_sabotage, update_bombs, update_fliers, update_paras, update_shells, BombFrame,
-    FlierFrame, ParaWorld, BOMB_DX, BOMB_DY, BOMB_VELOCITY_STEPS, PARA_STOP_ROW, PARA_YMOVE_0,
-    PARA_YMOVE_1, PARA_YMOVE_2, PARA_YMOVE_3, SHELL_DELTA_TABLE,
+    check_sabotage, update_bombs, update_fliers, update_paras, update_shells, update_shrapnel,
+    BombFrame, FlierFrame, ParaWorld, BOMB_DX, BOMB_DY, BOMB_VELOCITY_STEPS, PARA_STOP_ROW,
+    PARA_YMOVE_0, PARA_YMOVE_1, PARA_YMOVE_2, PARA_YMOVE_3, SHELL_DELTA_TABLE, SHRAPNEL_RNG_STEP,
 };

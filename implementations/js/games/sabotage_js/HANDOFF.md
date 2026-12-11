@@ -1,5 +1,101 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P25 sabotage-domain D4 第八片：弹片更新 `$52EE` update_shrapnel 运动片 + RNG 活 carry 链裁决 + 帧序决策（Rust 领域线）
+
+- `update_shrapnel`（`$52EE-$5401`）运动片落地：3 参纯函数
+  `update_shrapnel(slots: &mut [Shrapnel; SHRAPNEL_SLOTS], rng: &mut u16,
+  exploding_gun_counter: u8)`（无返回，状态全走引用）；新
+  `SHRAPNEL_RNG_STEP: u16 = 0x39CB` 公开常量 + 私常量（X_WRAP=`$38`、
+  MAX_COLUMN=`$26`、FIZZLE_MASK=`$1F`、GRAVITY=2、BOTTOM_ROW=`$BE`、
+  GROUND_ROW=`$96`）+ `sign_fill_shift3`（ROR×3 链 PHP/PLP carry 复原 =
+  floor 除，`$FE→$FF` 即 −1）；`clock.rs::tick` 接在 `update_shells` 后
+  （帧末）。oracle=`semantic_routines.rs:4409` 指令级镜像；
+  `routine_equiv_tests.rs:1984` 既有 10 等价 case 全过。
+- **机器事实（本段登记 ①-⑭）**：
+  ① **RNG 活 carry 链**：pass 2 每槽一步 `lo += $CB + C; hi += $39 +
+  carry`。**slot 0 入场 C=1**（pass 1 出口 `CPX #$0E` X=14→C=1），
+  **slots 1..13 入场 C=0**（回环 `CPX` X<14→C=0）→ u16 等价：slot 0 +=
+  0x39CC、其余 += 0x39CB。**14 槽无条件步进**（含 inactive）——熄灭测试
+  消费更新后 lo。
+  ② **镜像同步**（`$5373-$5390`）：old_* ← current 五字段，**无条件**
+  （含 status==0），在运动前——old_* = 本帧绘制位置（pass 1 下帧擦除）。
+  ③ **status==0 跳过**（`$5393` BEQ，Z 来自最后 LDA status `$538D`）。
+  ④ **x 积分**（`$5395-$53B0`）：sum = x_pixel_x8 + x_velocity；bit7
+  置位 → x_pixel=sum+$38、x_column−1；否则 sum≥$38 → sum−$38、
+  x_column+1；否则存 sum。**sum==0x00（恰 256）不借位**（边缘例已钉）。
+  ⑤ **列退役**（`$53B3-$53BC`）：x_column==0 || ≥$26 → disable（BMI
+  情形被无符号比较涵盖）；**先于重力**——退役当帧无重力。
+  ⑥ **随机熄灭**（`$53BE-$53C3`）：(更新后 rng_lo & $1F)==0 → disable；
+  在列退役后、重力前。**帧内序：x 移动 → 列退役 → 熄灭 → 重力/y 移动 →
+  y 退役**。
+  ⑦ **重力+y**（`$53C5-$53DD`）：yvel += 2；y += sign_fill_shift3(yvel)
+  （yvel>>3，bit7 置位则 |= $E0；floor 除非截断）。
+  ⑧ **y 退役**（`$53E0-$53F2`）：y ≥ $BE 无条件；否则**仅当 `$42E8`==0**：
+  status≥3 && y≥$96 → disable。gun timer ≠0 → BNE 整体跳过落地检查。
+  ⑨ **Disable**（`$53F4`）：仅 status←0，位置/速度/颜色/镜像保持。
+  ⑩ **屏幕探针 L_5460（`$5460`）**：无碰撞 C=1（`CPX #$0A` 出口）→ BCS
+  跳命中测试；碰撞 CLC C=0。**伞兵/机命中测试（`$5491`/`$5552`）C=0=命中
+  （带副作用：杀伞兵/+2 分、杀机/+5 分/add_shrapnel）、C=1=未命中**；
+  只读精灵缓冲/HIRES/精灵掩码（伞兵 old_status/old_ypos、机
+  old_x_hi/old_x_lo/old_y），**从不写弹片记录** → 运动结果与其无关 →
+  域外（碰撞规则归 rules.rs，同 P23 shell 先例；后续片）。
+  ⑪ **帧序**：主循环 `$412F` 组：check_sabotage → update_paras(`$4132`)
+  → button/sounds → update_shells(`$413B`) → update_bombs(`$413E`) → drop
+  闸门 → do_updates(`$4151`)：update_fliers(`$628A`) → button/sounds →
+  **update_shrapnel(`$52EE`，帧内最末)** → 拷贝保护。tick 放帧末：保
+  「update_paras 当帧 add_shrapnel 生成的碎片当帧获首次运动（RNG 链续接）」
+  +「ExplodeGun 当帧写的 `$42E8` 当帧门控落地线」。
+  ⑫ **记录布局**（SoA，字段数组 stride 14）：xlo `$5850+X`、xhi `$585E`、
+  xvel `$586C`、y `$587A`、yvel `$5888`、status `$5896`、color `$58A4`、
+  old_xlo `$58B2`、old_xhi `$58C0`、old_y `$58CE`、old_status `$58DC`、
+  old_color `$58EA`。footprint 168 字节。RNG `$42E4`(lo)/`$42E5`(hi)、
+  gun timer `$42E8`、cursor `$52E5`（update 不用）。
+  ⑬ **RNG 步进常数与 add_shrapnel 不同**：update 用 0x39CB，
+  add_shrapnel 用 0xCF7B。
+  ⑭ **tick 空帧行为变化**：空快照也步进 RNG 14 次（0x0000→0x291B）——
+  既有测试如实改名 `tick_on_an_empty_snapshot_is_a_no_op_beyond_the_
+  counters` → `tick_on_an_empty_snapshot_only_steps_the_shrapnel_rng`。
+- **自纠登记（两条）**：① fizzle 测试期望曾把熄灭写在 x 移动前——实现与
+  机器均正确（先完成 x 移动再死），测试期望已纠；② RNG 链终值手算
+  0x311B 错，经 u16 wrapping/byte-wise/cumulative 三算法对拍纠为
+  **0x291B**。
+- **已验证例值**（夹具/tick 钉死）：rng 0x0000、14 inactive → 末态
+  **0x291B**。slot0 lo=0x14：0x14+0xCC=0xE0，&0x1F=0 → 熄灭；碎片
+  **先完成 x 移动**（xpix 0x10→0x15）再死、无重力。xpix=0x02、
+  xvel=0xFE：sum=0x00 不借位列不变。status3、y=0x94、yvel=0x10 →
+  y=0x96：gun=0 死 / gun=1 活 / status=2 活。y=0xBD、yvel=0x10 →
+  y=0xBF ≥ $BE 死（任意 status）。yvel=0x20→shift 4；0xFC→$FF（y−1）。
+- 夹具：新 `domain_shrapnel_update_tests.rs` **13** 测——all_inactive
+  （byte-wise replay 对拍链）/ one_active / x_wrap_low / x_wrap_high /
+  column_zero / column_high / fizzle / ground_line 三态 / bottom_edge /
+  retired_keeps / RNG 常数 / multi_slot / random_frames（LCG 种子 6 轮）。
+  范式：SemanticMachine::new() + footprint 168 字节清零 + 12 字段×14 槽 +
+  RNG + gun timer seed；para 记录（`$436D`）与 flier 记录（`$4345`）清零
+  保碰撞路径无副作用；run_update：sp=$FD、sentinel $02FF @ $01fe/ff、
+  pc=0x52EE、step 至 pc==SENTINEL+1（<4M 步）；diff_case 比 read_slots +
+  read_rng + gun timer 只读断言。domain 单测 +13（sign_fill floor 除、
+  slot0 额外进位、fizzle 序、无熄灭步进、列借位、恰满 wrap、低/高列退役、
+  重力符号填充、底边任意 status、地线重 status+完好炮、镜像先于运动、
+  inactive 同步镜像保持）+ tick 测 +2（空帧 RNG 改名测、活碎片推进）。
+  陷阱登记：`patterned()` status=0x02 是**活动**碎片（会列退役死亡）——
+  inactive 用例须 status=0 版本。
+- 文档：`docs/sabotage-domain-evaluation.md` §5 加 update_shrapnel 条目 +
+  tick 说明 + 帧序注、待迁移去 `$52EE`、§7 七片→八片；两 README 同步
+  （sabotage-domain/README.md D4 表行+段落+夹具清单；rust/README.md 表格/
+  树注释/updates.rs 注释/正文片描述，顺带补登 P22 漏列的
+  `domain_para_landing_tests.rs`）。
+- 门禁：domain **93** 过（78→93：+13 单测 +2 tick 测）；semantic --lib
+  **84** 过（71→84，+13 夹具）+ 集成 3 过；fmt OK；clippy 两 sabotage
+  crate 0 警告（mos6502-core/apple2-machine 既有警告不管）；
+  check_generated OK。
+- 环境如实报告：工作区 `.git` 只读，本地 main 停在 `780074c`（P20）；
+  提交经 `/tmp/rr-sabotage-p18` 克隆（P24 `f82f9d2`）进行，push 后
+  ls-remote 校验 + 工作区/克隆 cmp。
+- 下一片：投放/造机闸门（`$441C`/`$6928`/`$619A` 帧事件）→ 炮塔+输入 →
+  分数/波次；弹片碰撞规则（rules.rs `shrapnel_hits_para/flier`，含击杀/
+  分数/爆发副作用）可作后续片；`$69D6` 起爆尾仍被 `$81` 用户决策阻塞
+  （已问未答，不阻塞）。
+
 ## 2026-12-11 P24 sabotage-domain D4 第七片：破坏者 `$58F8` check_sabotage + `SaboteurWalk` 状态块 + ymove 表裁决（Rust 领域线）
 
 - `check_sabotage`（`$58F8-$5A6A`）落地：7 参纯函数

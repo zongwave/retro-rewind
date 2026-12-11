@@ -789,6 +789,155 @@ fn saboteur_update_anim(side: u8, walk: &mut SaboteurWalk) {
     }
 }
 
+/// `$52EE-$5401`: the per-slot RNG increment of the shrapnel update —
+/// `lo += $CB + C`, then `hi += $39 + carry`. The update loop steps this
+/// once per fragment every frame, independent of status; slot 0 of the frame
+/// enters with C=1 (see [`update_shrapnel`]), the other thirteen with C=0.
+pub const SHRAPNEL_RNG_STEP: u16 = 0x39CB;
+
+/// `$539F`/`$53AB`: the x-pixel wrap threshold — `x_pixel_x8` counts seven
+/// sub-columns of eight pixels, so a sum at or past `$38` wraps into the next
+/// column.
+const SHRAPNEL_X_WRAP: u8 = 0x38;
+/// `$53BA`: columns at or past `$26` are off the right edge.
+const SHRAPNEL_MAX_COLUMN: u8 = 0x26;
+/// `$53C1`: the random-fizzle mask — a fragment dies when the updated RNG
+/// low byte has all five low bits clear.
+const SHRAPNEL_FIZZLE_MASK: u8 = 0x1F;
+/// `$53C6`/`$53C9`: the two increments of the per-frame gravity.
+const SHRAPNEL_GRAVITY: u8 = 2;
+/// `$53E0`: the bottom edge — rows at or past `$BE` are off the screen.
+const SHRAPNEL_BOTTOM_ROW: u8 = 0xBE;
+/// `$53F0`: the ground line — heavy fragments (`status >= 3`) die here while
+/// the gun is intact.
+const SHRAPNEL_GROUND_ROW: u8 = 0x96;
+
+/// `$53CF-$53D8`: `value >> 3` with the sign bit replicated — the machine's
+/// ROR×3 chain with the PHP/PLP carry restore, seeded by the SEC/BMI/CLC pair
+/// before it. Floor division by eight, not the truncating Rust shift: `$FE`
+/// shifts to `$FF` (-1), not 31.
+fn sign_fill_shift3(value: u8) -> u8 {
+    let shifted = value >> 3;
+    if value & 0x80 != 0 {
+        0xE0 | shifted
+    } else {
+        shifted
+    }
+}
+
+/// `$52EE-$5401`: advance the fourteen shrapnel fragments by one frame
+/// (motion slice).
+///
+/// The routine runs two passes: pass 1 XOR-erases the old frame from the
+/// `old_*` mirrors (rendering, outside the domain model); pass 2 steps the
+/// RNG once per slot, probes collisions, redraws, syncs the mirrors, then
+/// integrates the motion and retires fragments that left the playfield. This
+/// slice models pass 2's state transitions:
+///
+/// 1. **RNG step** (`$531F-$532C`): `lo += $CB + C`, then `hi += $39 +
+///    carry`, on the 6502's live carry flag. The carry chain is adjudicated:
+///    pass 1's exit `CPX #$0E` (X=14) leaves C=1, so slot 0 steps by
+///    [`SHRAPNEL_RNG_STEP`] plus one; every loop-back runs `CPX #$0E` with
+///    X<14, leaving C=0, so slots 1..13 step by the bare constant. The step
+///    runs for all fourteen slots regardless of status — the fizzle test
+///    below consumes the updated low byte.
+/// 2. **Mirror sync** (`$5373-$5390`): `old_* <- current` for every slot,
+///    inactive ones included, before the motion — the mirrors describe the
+///    position this frame's draw painted (pass 1 erases them next frame). The
+///    screen probe and the para/flier hit tests (`$5460`/`$5491`/`$5552`) run
+///    between the RNG step and the sync, but they read the sprite buffer,
+///    HIRES and sprite masks (rendering-domain artifacts) and never write the
+///    fragment record, so the motion result is independent of them and they
+///    stay out of the domain model (the collision rules land in `rules.rs`,
+///    the way the shell parity tests did).
+/// 3. **Inactive skip** (`$5393`): `status == 0` skips the motion; the mirrors
+///    stay synced.
+/// 4. **x integration** (`$5395-$53B0`): `sum = x_pixel_x8 + x_velocity`; a
+///    sum with bit 7 set wraps by adding [`SHRAPNEL_X_WRAP`] and decrementing
+///    `x_column`, a sum at or past the wrap threshold wraps by subtracting it
+///    and incrementing `x_column`, otherwise the sum is stored as-is. A
+///    healthy fragment keeps `x_pixel_x8` in `0..=0x37`.
+/// 5. **Column retirement** (`$53B3-$53BC`): the fragment dies when
+///    `x_column` is 0 or at or past [`SHRAPNEL_MAX_COLUMN`] (the machine's
+///    BMI/BEQ/CMP triple — the BMI case is subsumed by the unsigned compare).
+///    The check runs before the y motion: a retired fragment gets no gravity
+///    that frame.
+/// 6. **Random fizzle** (`$53BE-$53C3`): the updated RNG low byte ANDed with
+///    [`SHRAPNEL_FIZZLE_MASK`] being zero kills the fragment — a one-in-32
+///    per-frame random lifetime, also before the y motion.
+/// 7. **Gravity + y integration** (`$53C5-$53DD`): `y_velocity += 2`, then
+///    `y += y_velocity >> 3` through [`sign_fill_shift3`] (floor, not
+///    truncate).
+/// 8. **Retirement** (`$53E0-$53F2`): `y >= $BE` kills unconditionally;
+///    otherwise the ground-line check applies only while
+///    `exploding_gun_counter == 0`: a fragment with `status >= 3` at
+///    `y >= $96` dies. The gun timer (`$42E8`) is written by the saboteur's
+///    ExplodeGun (`$5993`) and, in a later slice, the bomb tail.
+///
+/// A retired fragment (`Disable`, `$53F4`) only clears `status` — position,
+/// velocities, color and mirrors keep their values.
+pub fn update_shrapnel(
+    slots: &mut [Shrapnel; SHRAPNEL_SLOTS],
+    rng: &mut u16,
+    exploding_gun_counter: u8,
+) {
+    for (index, slot) in slots.iter_mut().enumerate() {
+        // Slot 0 enters the carry chain with C=1 (pass 1's exit compare);
+        // every other slot with C=0.
+        let step = if index == 0 {
+            SHRAPNEL_RNG_STEP.wrapping_add(1)
+        } else {
+            SHRAPNEL_RNG_STEP
+        };
+        *rng = rng.wrapping_add(step);
+
+        // Mirror sync — unconditional, before the motion.
+        slot.old_x_pixel_x8 = slot.x_pixel_x8;
+        slot.old_x_column = slot.x_column;
+        slot.old_y = slot.y;
+        slot.old_status = slot.status;
+        slot.old_color = slot.color;
+
+        if slot.status == 0 {
+            continue;
+        }
+
+        // x integration with the $38 wrap and the column carry/borrow.
+        let sum = slot.x_pixel_x8.wrapping_add(slot.x_velocity);
+        if sum & 0x80 != 0 {
+            slot.x_pixel_x8 = sum.wrapping_add(SHRAPNEL_X_WRAP);
+            slot.x_column = slot.x_column.wrapping_sub(1);
+        } else if sum >= SHRAPNEL_X_WRAP {
+            slot.x_pixel_x8 = sum.wrapping_sub(SHRAPNEL_X_WRAP);
+            slot.x_column = slot.x_column.wrapping_add(1);
+        } else {
+            slot.x_pixel_x8 = sum;
+        }
+
+        // Column retirement — before the y motion, no gravity for the dead.
+        if slot.x_column == 0 || slot.x_column >= SHRAPNEL_MAX_COLUMN {
+            slot.status = 0;
+            continue;
+        }
+        // Random fizzle — also before the y motion.
+        if (*rng as u8) & SHRAPNEL_FIZZLE_MASK == 0 {
+            slot.status = 0;
+            continue;
+        }
+
+        // Gravity, then the sign-preserving row step.
+        slot.y_velocity = slot.y_velocity.wrapping_add(SHRAPNEL_GRAVITY);
+        slot.y = slot.y.wrapping_add(sign_fill_shift3(slot.y_velocity));
+
+        // Bottom edge, then the ground line (gated on the gun timer).
+        if slot.y >= SHRAPNEL_BOTTOM_ROW
+            || (exploding_gun_counter == 0 && slot.status >= 3 && slot.y >= SHRAPNEL_GROUND_ROW)
+        {
+            slot.status = 0;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1632,5 +1781,242 @@ mod saboteur_tests {
         ground[15] = 17;
         let walk = armed();
         sabo_once(1, &walk, &ground, &[Para::default(); PARA_SLOTS], 0, 0, 0);
+    }
+}
+
+#[cfg(test)]
+mod shrapnel_motion_tests {
+    use super::*;
+
+    fn shr(status: u8, xpix: u8, xcol: u8, xvel: u8, y: u8, yvel: u8, color: u8) -> Shrapnel {
+        Shrapnel {
+            x_pixel_x8: xpix,
+            x_column: xcol,
+            x_velocity: xvel,
+            y,
+            y_velocity: yvel,
+            status,
+            color,
+            ..Shrapnel::default()
+        }
+    }
+
+    /// One active fragment in slot 0, everything else inactive. `rng_lo`
+    /// picks the frame's RNG start (the lo byte drives the fizzle test).
+    fn one_live(
+        status: u8,
+        xpix: u8,
+        xcol: u8,
+        xvel: u8,
+        y: u8,
+        yvel: u8,
+        rng_lo: u8,
+    ) -> ([Shrapnel; SHRAPNEL_SLOTS], u16) {
+        let mut slots = [Shrapnel::default(); SHRAPNEL_SLOTS];
+        slots[0] = shr(status, xpix, xcol, xvel, y, yvel, 0x07);
+        (slots, rng_lo as u16)
+    }
+
+    #[test]
+    fn the_sign_fill_shift_is_floor_division() {
+        assert_eq!(sign_fill_shift3(0x00), 0);
+        assert_eq!(sign_fill_shift3(0x07), 0);
+        assert_eq!(sign_fill_shift3(0x08), 1);
+        assert_eq!(sign_fill_shift3(0x22), 4);
+        assert_eq!(sign_fill_shift3(0x7F), 0x0F);
+        assert_eq!(sign_fill_shift3(0x80), 0xF0);
+        assert_eq!(sign_fill_shift3(0xFE), 0xFF);
+        assert_eq!(sign_fill_shift3(0xFF), 0xFF);
+    }
+
+    #[test]
+    fn the_rng_chain_gives_slot_zero_the_extra_carry() {
+        let mut slots = [Shrapnel::default(); SHRAPNEL_SLOTS];
+        let mut rng = 0x0000u16;
+        update_shrapnel(&mut slots, &mut rng, 0);
+        // Independent byte-wise replay of the live carry chain: slot 0
+        // enters with C=1, every later slot with C=0.
+        let mut lo = 0u8;
+        let mut hi = 0u8;
+        for index in 0..SHRAPNEL_SLOTS {
+            let entry_carry = if index == 0 { 1 } else { 0 };
+            let wide = lo as u16 + 0xCB + entry_carry;
+            let carry = wide >> 8;
+            lo = wide as u8;
+            hi = hi.wrapping_add(0x39).wrapping_add(carry as u8);
+        }
+        assert_eq!(rng, ((hi as u16) << 8) | lo as u16);
+        // Hand-checked endpoints: slot 0 is 0x0000 + 0x39CC = 0x39CC, slot 1
+        // lands on 0x7397 ($CC + $CB = $197 carries into the hi byte), and
+        // the fourteen-step chain finishes on 0x291B.
+        assert_eq!(rng, 0x291B);
+    }
+
+    #[test]
+    fn the_fizzle_kills_after_the_x_motion_but_before_gravity() {
+        // Slot 0 with lo=$14: $14 + $CC = $E0, and $E0 & $1F == 0 — the
+        // frame's first fizzle. The machine checks the fizzle after the x
+        // integration and before the gravity block, so the fragment finishes
+        // its horizontal step and dies without any vertical motion.
+        let (mut slots, mut rng) = one_live(1, 0x10, 0x10, 0x05, 0x50, 0x00, 0x14);
+        update_shrapnel(&mut slots, &mut rng, 0);
+        assert_eq!(slots[0].status, 0);
+        assert_eq!(slots[0].x_pixel_x8, 0x15);
+        assert_eq!(slots[0].x_column, 0x10);
+        assert_eq!(slots[0].y, 0x50);
+        assert_eq!(slots[0].y_velocity, 0x00);
+        assert_eq!(slots[0].old_x_pixel_x8, 0x10);
+        assert_eq!(slots[0].old_status, 0x01);
+    }
+
+    #[test]
+    fn the_rng_step_survives_without_a_fizzle() {
+        // Same seed family, lo=$00: no slot fizzles (every updated low byte
+        // keeps a set bit in $1F), so the fragment moves normally.
+        let (mut slots, mut rng) = one_live(1, 0x30, 0x10, 0x10, 0x40, 0x00, 0x00);
+        update_shrapnel(&mut slots, &mut rng, 0);
+        assert_eq!(slots[0].status, 1);
+        assert_eq!(slots[0].x_pixel_x8, 0x08);
+        assert_eq!(slots[0].x_column, 0x11);
+    }
+
+    #[test]
+    fn x_motion_borrows_a_column_below_zero() {
+        let (mut slots, mut rng) = one_live(1, 0x00, 0x10, 0xFF, 0x40, 0x00, 0x00);
+        update_shrapnel(&mut slots, &mut rng, 0);
+        assert_eq!(slots[0].x_pixel_x8, 0x37);
+        assert_eq!(slots[0].x_column, 0x0F);
+    }
+
+    #[test]
+    fn the_exact_full_wrap_needs_no_borrow() {
+        // $02 + $FE = $100: the sum is $00 with bit 7 clear — stored as-is,
+        // no column change (the ADC carry dies at the BPL).
+        let (mut slots, mut rng) = one_live(1, 0x02, 0x10, 0xFE, 0x40, 0x00, 0x00);
+        update_shrapnel(&mut slots, &mut rng, 0);
+        assert_eq!(slots[0].x_pixel_x8, 0x00);
+        assert_eq!(slots[0].x_column, 0x10);
+    }
+
+    #[test]
+    fn the_low_column_edge_retires_before_gravity() {
+        // Sum $90 borrows the column to 0: the fragment dies, and the y
+        // motion (gravity included) never runs.
+        let (mut slots, mut rng) = one_live(1, 0x30, 0x01, 0x60, 0x40, 0x08, 0x00);
+        update_shrapnel(&mut slots, &mut rng, 0);
+        assert_eq!(slots[0].status, 0);
+        assert_eq!(slots[0].x_pixel_x8, 0xC8);
+        assert_eq!(slots[0].x_column, 0x00);
+        assert_eq!(slots[0].y, 0x40);
+        assert_eq!(slots[0].y_velocity, 0x08);
+    }
+
+    #[test]
+    fn the_high_column_edge_retires() {
+        let (mut slots, mut rng) = one_live(1, 0x30, 0x25, 0x10, 0x40, 0x00, 0x00);
+        update_shrapnel(&mut slots, &mut rng, 0);
+        assert_eq!(slots[0].status, 0);
+        assert_eq!(slots[0].x_column, 0x26);
+    }
+
+    #[test]
+    fn gravity_steps_y_with_the_sign_fill() {
+        let mut slots = [Shrapnel::default(); SHRAPNEL_SLOTS];
+        slots[1] = shr(1, 0x10, 0x10, 0x01, 0x40, 0x20, 0x03);
+        slots[2] = shr(1, 0x10, 0x10, 0x01, 0x50, 0xFC, 0x05);
+        let mut rng = 0x0000u16;
+        update_shrapnel(&mut slots, &mut rng, 0);
+        // yvel $20 -> $22, shift 4: y $40 -> $44.
+        assert_eq!(slots[1].y_velocity, 0x22);
+        assert_eq!(slots[1].y, 0x44);
+        // yvel $FC -> $FE, sign-filled shift $FF: y $50 -> $4F.
+        assert_eq!(slots[2].y_velocity, 0xFE);
+        assert_eq!(slots[2].y, 0x4F);
+    }
+
+    #[test]
+    fn the_bottom_edge_retires_any_status() {
+        let (mut slots, mut rng) = one_live(1, 0x10, 0x10, 0x01, 0xBD, 0x10, 0x00);
+        update_shrapnel(&mut slots, &mut rng, 0);
+        // yvel $12, shift 2: y $BD -> $BF >= $BE.
+        assert_eq!(slots[0].y, 0xBF);
+        assert_eq!(slots[0].status, 0);
+    }
+
+    #[test]
+    fn the_ground_line_needs_heavy_status_and_an_intact_gun() {
+        // (a) heavy fragment, intact gun: dies at y >= $96.
+        let (mut slots, mut rng) = one_live(3, 0x10, 0x10, 0x01, 0x94, 0x10, 0x00);
+        update_shrapnel(&mut slots, &mut rng, 0);
+        assert_eq!(slots[0].y, 0x96);
+        assert_eq!(slots[0].status, 0);
+        // (b) the same fragment with the gun exploding: survives.
+        let (mut slots, mut rng) = one_live(3, 0x10, 0x10, 0x01, 0x94, 0x10, 0x00);
+        update_shrapnel(&mut slots, &mut rng, 1);
+        assert_eq!(slots[0].y, 0x96);
+        assert_eq!(slots[0].status, 3);
+        // (c) a light fragment at the same row: survives.
+        let (mut slots, mut rng) = one_live(2, 0x10, 0x10, 0x01, 0x94, 0x10, 0x00);
+        update_shrapnel(&mut slots, &mut rng, 0);
+        assert_eq!(slots[0].y, 0x96);
+        assert_eq!(slots[0].status, 2);
+    }
+
+    #[test]
+    fn the_mirror_sync_precedes_the_motion() {
+        let mut slots = [Shrapnel::default(); SHRAPNEL_SLOTS];
+        slots[0] = Shrapnel {
+            x_pixel_x8: 0x10,
+            x_column: 0x10,
+            x_velocity: 0x05,
+            y: 0x50,
+            y_velocity: 0x00,
+            status: 1,
+            color: 0x07,
+            old_x_pixel_x8: 0xA5,
+            old_x_column: 0x5A,
+            old_y: 0xC3,
+            old_status: 0x02,
+            old_color: 0x9E,
+        };
+        let mut rng = 0x0000u16;
+        update_shrapnel(&mut slots, &mut rng, 0);
+        let slot = &slots[0];
+        assert_eq!(slot.old_x_pixel_x8, 0x10);
+        assert_eq!(slot.old_x_column, 0x10);
+        assert_eq!(slot.old_y, 0x50);
+        assert_eq!(slot.old_status, 0x01);
+        assert_eq!(slot.old_color, 0x07);
+        assert_eq!(slot.x_pixel_x8, 0x15);
+        assert_eq!(slot.y_velocity, 0x02);
+        assert_eq!(slot.y, 0x50);
+    }
+
+    #[test]
+    fn inactive_slots_sync_their_mirrors_and_stay_put() {
+        let mut slots = [Shrapnel::default(); SHRAPNEL_SLOTS];
+        slots[3] = Shrapnel {
+            x_pixel_x8: 0x21,
+            x_column: 0x09,
+            x_velocity: 0x77,
+            y: 0x33,
+            y_velocity: 0x55,
+            status: 0,
+            color: 0x08,
+            ..Shrapnel::default()
+        };
+        let mut rng = 0x1234u16;
+        update_shrapnel(&mut slots, &mut rng, 0);
+        let slot = &slots[3];
+        assert_eq!(slot.status, 0);
+        assert_eq!(slot.x_pixel_x8, 0x21);
+        assert_eq!(slot.x_column, 0x09);
+        assert_eq!(slot.y, 0x33);
+        assert_eq!(slot.y_velocity, 0x55);
+        assert_eq!(slot.old_x_pixel_x8, 0x21);
+        assert_eq!(slot.old_x_column, 0x09);
+        assert_eq!(slot.old_y, 0x33);
+        assert_eq!(slot.old_status, 0);
+        assert_eq!(slot.old_color, 0x08);
     }
 }
