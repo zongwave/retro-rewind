@@ -3066,3 +3066,249 @@ fn the_para_mark_chain_stays_unreachable_across_the_eight_seed_sweep() {
         "the closest same-column gap ({closest_gap}) entered the mark window (<= 9)"
     );
 }
+
+/// P59: the y-move modes 1 and 3 walk at frame level, and the neighbour-raise
+/// scan rebound digs multiple columns. P54 pinned the frame-level dig-walk on
+/// the mode-2/mode-0 tables (diff 4 → 2 → 0); the P22 routine fixtures pinned
+/// the mode-1/mode-3 latches, but never rode them across frames. This slice
+/// pokes the three one-high-diff terrain patterns the natural sweep cannot
+/// reach (P53: natural breaches sit at the boundary columns, and the
+/// multi-column dig is not naturally reachable) and locks the machine to the
+/// domain frame for frame:
+///
+/// - **M1** digs column 15 at a one-high diff over zero — the dug column
+///   would vanish, so the BEQ after the DEC keeps mode 1 (the all-zero
+///   table): seven frames at the constant row `$B8` (stop_row[0] + 4), the
+///   last step carrying x into column 16.
+/// - **M3** rides the P22 cliff (columns 13..=17 = 1,1,2,1,2): the scan
+///   passes 16 (1 < 2) and stops at 15 (2 ≥ 1); mode 3's cliff table walks
+///   the row down two and back up (`$B1 $AF $AE $AE $AF $B1 $B3` — net
+///   zero), the x carry lands on 16.
+/// - **RB** is the rebound: with 16/15 flat the scan stops at 14, digs it
+///   and raises 15; the rescan rebounds onto the raised column and digs 15
+///   (mode 1 again) — the multi-column pattern — before the boundary column
+///   arms the gun.
+///
+/// All three end with the rescan stopping at boundary column 16 (the raised
+/// column stands at or above its right neighbour) and the gun arming on the
+/// `$63` reload; the boot terrain (columns 10..=24 = 0,0,0,0,0,0,3,4,4,4,4,3,0,0,
+/// identical across seeds) keeps the natural detection dark until the pokes.
+/// The walk path carries no RNG: every seed walks the same frames; only the
+/// burst is seed-dependent, so the records below exclude the shrapnel pool.
+#[test]
+fn the_saboteur_mode_walk_and_scan_rebound_hold_across_the_eight_seed_sweep() {
+    const RNG_LO: u16 = 0x42e4;
+    const RNG_HI: u16 = 0x42e5;
+    const DROP_EVENT_COUNTER: u16 = 0x42d6;
+    const FLIER_CREATE_GATE: u16 = 0x42d7;
+
+    // One scenario per terrain pattern: the pokes for columns 13..=17, the
+    // expected dig records (the frame, the terrain after the dig, the latched
+    // mode, the extra-drop budget), the expected 20-frame walk trajectory
+    // (x_hi, x_lo, walk_y, mvmt, ed, mode, exploding_gun_counter), the
+    // expected boom frame, and the expected final terrain.
+    type DigRecord = (u32, Vec<u8>, u8, u8);
+    type WalkRecord = (u8, u8, u8, u8, u8, u8, u8);
+    struct Scenario {
+        name: &'static str,
+        pokes: [(u16, u8); 5],
+        digs: Vec<DigRecord>,
+        walk: Vec<WalkRecord>,
+        boom_frame: u32,
+        terrain: Vec<u8>,
+    }
+    let scenarios = vec![
+        Scenario {
+            name: "M1",
+            pokes: [(13, 1), (14, 2), (15, 1), (16, 0), (17, 0)],
+            digs: vec![(0, vec![1, 2, 0, 1, 0], 1, 0)],
+            walk: vec![
+                (15, 1, 0xb8, 6, 0, 1, 0x00),
+                (15, 2, 0xb8, 5, 0, 1, 0x00),
+                (15, 3, 0xb8, 4, 0, 1, 0x00),
+                (15, 4, 0xb8, 3, 0, 1, 0x00),
+                (15, 5, 0xb8, 2, 0, 1, 0x00),
+                (15, 6, 0xb8, 1, 0, 1, 0x00),
+                (16, 0, 0xb8, 0, 0, 1, 0x00),
+                (16, 0, 0xb8, 0, 0, 1, 0x63),
+                (16, 0, 0xb8, 0, 0, 1, 0x62),
+                (16, 0, 0xb8, 0, 0, 1, 0x61),
+                (16, 0, 0xb8, 0, 0, 1, 0x60),
+                (16, 0, 0xb8, 0, 0, 1, 0x5f),
+                (16, 0, 0xb8, 0, 0, 1, 0x5e),
+                (16, 0, 0xb8, 0, 0, 1, 0x5d),
+                (16, 0, 0xb8, 0, 0, 1, 0x5c),
+                (16, 0, 0xb8, 0, 0, 1, 0x5b),
+                (16, 0, 0xb8, 0, 0, 1, 0x5a),
+                (16, 0, 0xb8, 0, 0, 1, 0x59),
+                (16, 0, 0xb8, 0, 0, 1, 0x58),
+                (16, 0, 0xb8, 0, 0, 1, 0x57),
+            ],
+            boom_frame: 7,
+            terrain: vec![1, 2, 0, 1, 0],
+        },
+        Scenario {
+            name: "M3",
+            pokes: [(13, 1), (14, 1), (15, 2), (16, 1), (17, 2)],
+            digs: vec![(0, vec![1, 1, 1, 2, 2], 3, 0)],
+            walk: vec![
+                (15, 1, 0xb1, 6, 0, 3, 0x00),
+                (15, 2, 0xaf, 5, 0, 3, 0x00),
+                (15, 3, 0xae, 4, 0, 3, 0x00),
+                (15, 4, 0xae, 3, 0, 3, 0x00),
+                (15, 5, 0xaf, 2, 0, 3, 0x00),
+                (15, 6, 0xb1, 1, 0, 3, 0x00),
+                (16, 0, 0xb3, 0, 0, 3, 0x00),
+                (16, 0, 0xb3, 0, 0, 3, 0x63),
+                (16, 0, 0xb3, 0, 0, 3, 0x62),
+                (16, 0, 0xb3, 0, 0, 3, 0x61),
+                (16, 0, 0xb3, 0, 0, 3, 0x60),
+                (16, 0, 0xb3, 0, 0, 3, 0x5f),
+                (16, 0, 0xb3, 0, 0, 3, 0x5e),
+                (16, 0, 0xb3, 0, 0, 3, 0x5d),
+                (16, 0, 0xb3, 0, 0, 3, 0x5c),
+                (16, 0, 0xb3, 0, 0, 3, 0x5b),
+                (16, 0, 0xb3, 0, 0, 3, 0x5a),
+                (16, 0, 0xb3, 0, 0, 3, 0x59),
+                (16, 0, 0xb3, 0, 0, 3, 0x58),
+                (16, 0, 0xb3, 0, 0, 3, 0x57),
+            ],
+            boom_frame: 7,
+            terrain: vec![1, 1, 1, 2, 2],
+        },
+        Scenario {
+            name: "RB",
+            pokes: [(13, 3), (14, 1), (15, 0), (16, 0), (17, 0)],
+            digs: vec![
+                (0, vec![3, 0, 1, 0, 0], 1, 0),
+                (7, vec![3, 0, 0, 1, 0], 1, 0),
+            ],
+            walk: vec![
+                (14, 1, 0xb8, 6, 0, 1, 0x00),
+                (14, 2, 0xb8, 5, 0, 1, 0x00),
+                (14, 3, 0xb8, 4, 0, 1, 0x00),
+                (14, 4, 0xb8, 3, 0, 1, 0x00),
+                (14, 5, 0xb8, 2, 0, 1, 0x00),
+                (14, 6, 0xb8, 1, 0, 1, 0x00),
+                (15, 0, 0xb8, 0, 0, 1, 0x00),
+                (15, 1, 0xb8, 6, 0, 1, 0x00),
+                (15, 2, 0xb8, 5, 0, 1, 0x00),
+                (15, 3, 0xb8, 4, 0, 1, 0x00),
+                (15, 4, 0xb8, 3, 0, 1, 0x00),
+                (15, 5, 0xb8, 2, 0, 1, 0x00),
+                (15, 6, 0xb8, 1, 0, 1, 0x00),
+                (16, 0, 0xb8, 0, 0, 1, 0x00),
+                (16, 0, 0xb8, 0, 0, 1, 0x63),
+                (16, 0, 0xb8, 0, 0, 1, 0x62),
+                (16, 0, 0xb8, 0, 0, 1, 0x61),
+                (16, 0, 0xb8, 0, 0, 1, 0x60),
+                (16, 0, 0xb8, 0, 0, 1, 0x5f),
+                (16, 0, 0xb8, 0, 0, 1, 0x5e),
+            ],
+            boom_frame: 14,
+            terrain: vec![3, 0, 0, 1, 0],
+        },
+    ];
+
+    for Scenario {
+        name,
+        pokes,
+        digs: expected_digs,
+        walk: expected_walk,
+        boom_frame: expected_boom,
+        terrain: expected_terrain,
+    } in scenarios
+    {
+        for seed in 0..8u32 {
+            let mut m = boot_quiet_game(seed);
+            m.poke(RNG_LO, seed.wrapping_mul(0x21).wrapping_add(0x13) as u8);
+            m.poke(RNG_HI, seed.wrapping_mul(0x5f).wrapping_add(0x7b) as u8);
+            // Press the para census and the flier generator so the sky stays
+            // quiet and the detection fires on the first frame (the P54
+            // stimulus).
+            m.poke(DROP_EVENT_COUNTER, 0xff);
+            m.poke(FLIER_CREATE_GATE, 0xff);
+            for (column, height) in pokes {
+                m.poke(GROUND_BASE + column, height);
+            }
+            let mut snap = m.domain_snapshot();
+            let input = quiet_input();
+            let mut digs: Vec<DigRecord> = Vec::new();
+            let mut walk: Vec<WalkRecord> = Vec::new();
+            let mut prev_terrain = snap.ground[13..18].to_vec();
+            let mut boom_frame: Option<u32> = None;
+            let mut boom_grew = false;
+            let mut prev_shrapnel = snap.shrapnel.iter().filter(|s| s.status != 0).count();
+            for frame in 0..20u32 {
+                tick(&mut snap, input);
+                let pc = m.run_frame(400_000);
+                assert_eq!(
+                    pc, MAIN,
+                    "scenario {name} seed {seed} frame {frame}: the machine left the loop at pc=${pc:04X}"
+                );
+                let machine = m.domain_snapshot();
+                let diffs = diff_fields(&snap, &machine);
+                assert!(
+                    diffs.is_empty(),
+                    "scenario {name} seed {seed} frame {frame}: the mode walk diverged: {diffs:?}"
+                );
+                let terrain = machine.ground[13..18].to_vec();
+                if terrain != prev_terrain {
+                    digs.push((
+                        frame,
+                        terrain.clone(),
+                        machine.saboteur.anim_mode,
+                        machine.saboteur.extra_drop,
+                    ));
+                    prev_terrain = terrain;
+                }
+                let w = &machine.saboteur;
+                walk.push((
+                    w.walk_x_hi,
+                    w.walk_x_lo,
+                    w.walk_y,
+                    w.horizontal_mvmt,
+                    w.extra_drop,
+                    w.anim_mode,
+                    machine.exploding_gun_counter,
+                ));
+                let cur_shrapnel = machine.shrapnel.iter().filter(|s| s.status != 0).count();
+                if boom_frame.is_none() && machine.exploding_gun_counter == 0x63 {
+                    boom_frame = Some(frame);
+                    boom_grew = cur_shrapnel > prev_shrapnel;
+                }
+                prev_shrapnel = cur_shrapnel;
+                snap = machine;
+            }
+            assert_eq!(
+                digs, expected_digs,
+                "scenario {name} seed {seed}: the dig records moved"
+            );
+            assert_eq!(
+                walk, expected_walk,
+                "scenario {name} seed {seed}: the walk trajectory moved"
+            );
+            assert_eq!(
+                boom_frame,
+                Some(expected_boom),
+                "scenario {name} seed {seed}: the explosion frame moved"
+            );
+            assert!(
+                boom_grew,
+                "scenario {name} seed {seed}: the explosion frame spawned no burst"
+            );
+            // The end state: the side holds, the terrain stays frozen at the
+            // last dig, and the walk block sits frozen through the countdown
+            // (the trajectory tail above pins it frame for frame).
+            assert_eq!(
+                snap.sabotage_side, 1,
+                "scenario {name} seed {seed}: the side moved"
+            );
+            assert_eq!(
+                snap.ground[13..18].to_vec(),
+                expected_terrain,
+                "scenario {name} seed {seed}: the final terrain moved"
+            );
+        }
+    }
+}

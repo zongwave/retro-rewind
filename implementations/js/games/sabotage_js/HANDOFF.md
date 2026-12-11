@@ -1,5 +1,15 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P59 sabotage-domain D4 第四十二片：y-move 模式 1/3 帧级推进 + neighbour-raise 扫描回弹多列挖掘——候选①，三地形直 poke × 八 seed × 20 帧零分歧，模式 1 恒行 / 模式 3 悬崖表往返 / 回弹双挖链全钉帧级；候选② side-2 镜像探针裁决放弃（Rust 领域线）
+
+- **动机（计划内）**：P58 候选①②。②先经探针裁决（本段复跑核数后删探针），①为本片主体——y-move 模式 1/3 仅 routine 级钉死（P22 族锁存夹具：`mode_three_latches_for_a_one_high_cliff` / `mode_one_latches_when_the_dug_column_would_vanish`），帧级推进无覆盖；多列挖掘图案 P53 已证非自然可达，需直 poke。
+- **候选②裁决（side-2 全链镜像，探针用毕即删）**：side-2 自然检测确实出现——seed 6 f424、seed 7 f429，均由 `right_sum(22..36)>=4` 触发（当时 g21=3，**非** g21→4 路径）。seed 6：side 2 @f424（瞬态）→ side 1 @f477（g16→4）→ 游戏结束 f654（side-1 链）；seed 7：side 2 @f429 持续（g21 f648 达 4、g22 f641 达 3，但 walk 被忙天空推迟，720 帧内无游戏结束）。裁决：②(a)「para 落地抬 g21 3→4 → 立即爆炸」**不是**自然触发机制（自然 side-2 触发是 right_sum，且链不干净闭合）；②(b) 重启镜像与 P55 高度重叠（重启机制 side 无关，边际价值低）⇒ 候选②放弃。
+- **候选①路线裁决（探针先行）**：三地形 poke（列 13..17）× 八 seed × 20 帧锁步（tick + run_frame + diff_fields 全空）+ boot 地形普查：ground[10..24] = 0,0,0,0,0,0,3,4,4,4,4,3,0,0（seed 无关；g16=3/g17=4 正是 P54 扫描能过 16 直到抬到 4 的背景）。24 跑零例外；行走路径字段八 seed 全同，仅 burst 计数 seed 依赖。
+- **机制事实（新）**：① 模式 1（one-high diff 落在零上、挖列消失 → DEC 后 BEQ 保持模式 1）：全零表七帧恒行 `$B8`（stop_row[0]+4），末步进位 x_lo=7 → x_hi 15→16；② 模式 3（P22 悬崖 1,1,2,1,2：扫描过 16（1<2）停 15（2≥1））：悬崖表步列 `$B1 $AF $AE $AE $AF $B1 $B3` 往返（−2,−2,−1,0,+1,+2,+2，净零回种子行）；③ **回弹多列挖掘**：[13..17]=3,1,0,0,0 → 扫描过 16/15 停 14（1≥0），挖 14 抬 15（模式 1）；重扫描过 16（0）回弹停 15（1≥0），挖 15 抬 16（模式 1 再现）——两挖掘周期（帧 0/7），多列图案经直 poke 钉死；④ 三场景终局都是重扫描停在边界列 16（抬升列 ≥ 其右邻）→ 爆炸 `$63` reload（M1/M3 f7、RB f14），爆炸后 walk 块冻结、timer 倒计时（轨迹尾部逐帧钉死）；⑤ quiet boot 自然检测恒暗（side=0），poke 图案才点火。
+- **链钉死**：正式测试 `the_saboteur_mode_walk_and_scan_rebound_hold_across_the_eight_seed_sweep`——三场景 × 八 seed × 20 帧逐帧锁步零分歧 + dig 记录（帧/地形/模式/预算）/ 20 帧行走轨迹（x_hi/x_lo/walk_y/mvmt/ed/mode/egc）/ 爆炸帧 / 终地形全数精确断言；场景表用函数内 `struct Scenario`（避开 type_complexity，新代码 clippy 零警告）。
+- **门禁（工作区）**：semantic --lib **205**（204+1，探针已删）/ domain lib **243** / 集成 3（golden/smoke/tape_digest）/ fmt --check / clippy domain 0 警告、改动文件 0 警告 / rustdoc 零漂移（改动文件为 cfg(test)）/ check_generated OK。
+- **P60 候选**：① TestShrpHitPara `$5491` 弹片-伞兵命中规则（P57 勘察已登记、未接线：chute 腿 `$FF`+type1 / body 腿 status←0+score2+type0、命中不退役，窗口进 rules.rs、屏探留域外）；② 多列挖掘扩展——带回弹的 MoveDown/模式 2 组合（diff≥2 周期，若 bounce 钉得干净）；③ 屏门位图建模（P57/P58 residual，重工程）。
+
 ## 2026-12-11 P58 sabotage-domain D4 第四十一片：屏门 residual 取证——自然长带扫描 + 可达性算术，自然投放零 `$FF` mark、同列 gap 冻结 21 > 窗口 9，mark 链经纯投放路径结构性不可达，residual 维持 pending/poke-only（Rust 领域线）
 
 - **动机（计划内）**：P57 候选①——屏门 residual（域 `check_fall_hit` 扫描恒开，未测屏态下门若闭域将 over-mark；P57 登记 pending-evidence）。本片以自然长带扫描 + 可达性算术取证，裁决 residual 去向。
