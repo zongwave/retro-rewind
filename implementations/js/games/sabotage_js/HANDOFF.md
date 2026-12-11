@@ -1,5 +1,15 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P51 sabotage-domain D4 第三十四片：flier 生成级联受控取证——步级 trace 取两侧闸字、八 seed `update_flier_create` 逐字回放一一对应钉死（机器 pre-burst / 域常数步进，分叉模式钉死）（Rust 领域线）
+
+- **动机（计划内）**：P51 候选①——把 P49 登记族 flier 生成级联的「生成决策 = f(RNG 字)」钉成一一对应（现状是四 seed 双向自然分叉 + 登记闭合，缺受控因果证据）。
+- **方法**：同 P49 刺激（`seed_bomber_wave` + RNG poke）× seed 0-7；帧 0..38 逐帧零分歧断言（锁步前提）；帧 38 机器步级 trace 停在造机闸入口 `$619A`（`run_until` 先查 pred 再 step = 停在 pc 到达、指令未执行时）→ snapshot = 闸字 + 生成前 flier RAM → 跑完帧取终态；域侧一次 tick。**新机制事实——弹片常数步进**：`update_shrapnel` 在闸前无条件跑，每帧恒定消耗 14 槽 × `$39CB` + 1 = `$291B`（与活动槽数无关；clock.rs 空快照测试的 `$291B` 即此常数）；域侧炸弹永不起爆（无屏模型）→ 闸是常数之后唯一消费者，**域闸字 = 帧始字 + `$291B`，全帧 RNG 轨迹 = 帧始 + `$291B` + `$43`（断言钉死）**。机器闸字只能 trace 取：`$81` 接触起爆尾在闸前（tick 第四步）消耗炸弹 burst RNG，炮爆炸在闸后（gun timer 尾 `$FF` 边）→ 机器终态 ≠ 闸字 + `$43`，公式反推不可行。
+- **回放对拍**：域自己的 `update_flier_create`（pub，lib 已 re-export）调用两次——两侧闸字各一次，guard 参数（sabotage/delay/bomber/wave/threshold）全取闸入口 snapshot 不硬编码；断言返回的全 flier 数组与各自侧终态**逐字节一致**（含 old_* 镜像——两侧 spawn 都保留旧值；闸后无 flier 写者，机器炮爆炸只碰 shrapnel/炮字段）。
+- **结果**：八 seed 全绿。分叉模式钉死（slot 1 status，0=退避 / 6=右向轰炸机 / 8=左向轰炸机）：seed 1/2 机器-only 生成（6/8）、3/4 域-only（8/6）、5/6 一致生成（6/6、8/8）、0/7 一致退避——**四种决策制度全数在扫描内，非真空**。Δ = 炸弹 burst 闸前消耗：`$2835`×4 seed（0/1/4/5）/ `$C72B`×2（2/3）/ `$F7B0`（6）/ `$96A6`（7）。
+- **机理复核（探针实测，P49 级联叙述成立——确证非修正）**：造机计数器 boot `$1D`=29，闸帧 28 触发（ctr 1→0、reload `$0A`），此后每 10 帧一闸——帧 38 = 闸帧；P49「20 字段」帧 38 分歧之谜解开 = 分歧字段含 shrapnel[0..13]（炸弹 burst，机器 active/域零）。双向分叉确证：seed 1 机器生成 f1(st=6, os=0, yc=4, xc=254, vx=3)（yc=4 = flier_rows[0] 生成特征）/域退避，seed 3 反向（域生成 f1(st=8, xc=38, vx=253)/机器退避）。
+- **门禁（工作区）**：semantic --lib **197**（196+1）/ domain lib **243** / 集成 3（golden/smoke/tape_digest）+ sabotage golden / fmt --check / clippy domain 0 警告、semantic 新代码 0 警告（既有 22 条在未触碰文件）/ rustdoc 零漂移（改动文件是 `cfg(test)` 模块，rustdoc 不收录，构造性成立）/ check_generated OK。
+- **P52 候选**：② free-fall collateral 腿帧级取证——构造伞兵带倒数落地 stimulus（地面表预抬/高处投放），把 +2/+4 分 + burst 从 routine 级推到帧级；③ saboteur/check_sabotage 族多 seed 扫描（para 落地 → 地面表抬升 → 破坏者交互链，帧级未测）。
+
 ## 2026-12-11 P50 sabotage-domain D4 第三十三片：para 族帧级集成——八 seed × 450 帧零分歧扫描（投放闸/投放计划/RNG 槽选择/倒数→开伞/SafeLanding 地面表抬升全数精确复现）+ 造机闸 row-0 伞兵投放链（Rust 领域线）
 
 - **动机（计划内）**：P50 候选②——多 seed 扫描扩到 para 场景，炸弹/开火/伞兵三大事件族并列。para 族此前无帧级受控刺激——投放计划/RNG 槽选择/下落/landing 只有 routine 级对拍（`domain_para_drop_tests`/`domain_para_landing_tests`），帧级仅以 P48 fire 扫描中的偶然形态出现（shrapnel-para 腿的 chute 丢失/body 击）。

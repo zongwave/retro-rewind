@@ -362,6 +362,28 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
    衰减/landing 清零）——**para 退役 ⇒ landing**，retires≥1 ∧ score_moves==0
    ⇒ SafeLanding 确证发生。span 450 帧止于模式计数器第三子计 wrap 前（boot
    `$0001` 约帧 766 才到 `$40FF` delay/wave 事件）。
+   **P51 flier 生成级联受控取证落地**：`domain_tick_frame_tests.rs` 新增
+   `the_flier_create_gate_matches_its_rng_word_across_the_eight_seed_sweep`
+   ——把 P49 登记族的「生成决策 = f(RNG 字)」钉成一一对应。方法：同 P49
+   刺激 × seed 0-7，帧 0..38 逐帧零分歧断言（锁步前提）；帧 38 机器步级
+   trace 停在造机闸入口 `$619A`（`run_until` 先查 pred 再 step = 停在 pc
+   到达、指令未执行时），snapshot = 闸字 + 生成前 flier RAM，再跑完帧；域
+   侧一次 tick。**新机制事实——弹片常数步进**：`update_shrapnel` 在闸前
+   无条件跑，每帧恒定消耗 14 槽 × `$39CB` + 1 = `$291B`（与活动槽数无关）；
+   域侧炸弹永不起爆（无屏模型）→ 闸是常数之后唯一消费者，域闸字 = 帧始字
+   + `$291B`，全帧 RNG 轨迹 = 帧始 + `$291B` + `$43`（断言钉死）。机器闸
+   字只能 trace 取：`$81` 接触起爆尾在闸前（tick 第四步）消耗炸弹 burst
+   RNG，炮爆炸在闸后（gun timer 尾 `$FF` 边）→ 机器终态 ≠ 闸字 + `$43`。
+   回放域自己的 `update_flier_create` 两次（两侧闸字各一次，参数全取闸入口
+   snapshot），断言全 flier 数组与各自终态一致（含 old_* 镜像字节——两侧
+   spawn 都保留旧值）+ Δ≠0 + 钉死分叉模式。结果：八 seed 全绿——seed 1/2
+   机器-only 生成（st=6 右 / st=8 左）、3/4 域-only（st=8 左 / st=6 右）、
+   5/6 一致生成（6/6、8/8）、0/7 一致退避——四种决策制度全数在扫描内，
+   非真空；Δ = 炸弹 burst 闸前消耗（`$2835`×4 seed / `$C72B`×2 / `$F7B0` /
+   `$96A6`）。机理复核（探针实测，P49 级联叙述成立——确证非修正）：造机
+   计数器 boot `$1D`=29，闸帧 28 触发（ctr 1→0、reload `$0A`），此后每 10
+   帧一闸——帧 38 = 闸帧；P49「20 字段」帧 38 分歧之谜解开 = 分歧字段含
+   shrapnel[0..13]（炸弹 burst，机器 active/域零）。
 5. **前端接入**：原生/WASM 渲染端口；兼容后端继续作为回归 oracle。
 
 每阶段独立提交、独立门禁；任何阶段都不得修改 `sabotage-semantic` 的行为。
@@ -412,7 +434,11 @@ timer 尾、帧头、重启/late-entry；分数路径无需新片（P38）。P40
  分支证人——见第 5 节）。P51 候选（深化方向）：① flier 生成级联受控取证
  ——炸弹场景下控制两侧 RNG 分支（机器 post-burst / 域 pre-burst）命中生成闸
  开启帧，把「生成决策 = f(RNG 字）」钉成一一对应（现状是四 seed 双向自然
- 分叉 + 登记闭合，缺受控因果证据）；② free-fall collateral 腿帧级取证——
+分叉 + 登记闭合，缺受控因果证据）——P51 落地：步级 trace 停在闸入口
+`$619A` 取两侧闸字，`update_flier_create` 逐字回放，八 seed 全 flier 数组
+对拍 + Δ≠0 + 钉死分叉模式（弹片常数步进 `$291B` 为新机制事实——见第 5
+节）。P52 候选（深化方向，顺延原 ②③ 编号）：② free-fall collateral 腿
+帧级取证——
  构造伞兵带倒数落地 stimulus，把 +2/+4 分 + burst 从 routine 级推到帧级；
  ③ saboteur/check_sabotage 族多 seed 扫描（para 落地 → 地面表抬升 → 破坏者
  交互链，帧级未测）。

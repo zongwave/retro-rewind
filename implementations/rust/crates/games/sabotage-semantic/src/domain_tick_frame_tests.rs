@@ -76,9 +76,9 @@
 //! bomb drops and the budget stays untouched.
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
-    late_entry_step, restart_step, tick, update_game, DomainSnapshot, Flier, GunInput,
-    LateEntryInput, RestartInput, RestartOutcome, BOMB_SLOTS, FLIER_SLOTS, PARA_SLOTS, SHELL_SLOTS,
-    SHRAPNEL_SLOTS,
+    late_entry_step, restart_step, tick, update_flier_create, update_game, DomainSnapshot, Flier,
+    GunInput, LateEntryInput, RestartInput, RestartOutcome, BOMB_SLOTS, FLIER_SLOTS, PARA_SLOTS,
+    SHELL_SLOTS, SHRAPNEL_RNG_STEP, SHRAPNEL_SLOTS,
 };
 
 /// Boot to the title, start a game with `Y`, and settle the input hardware
@@ -1852,6 +1852,164 @@ fn the_para_family_runs_divergence_free_across_the_eight_seed_sweep() {
         assert_eq!(
             snap, final_machine,
             "seed {seed}: the span did not end in lockstep"
+        );
+    }
+}
+
+/// P51: the flier-create cascade's controlled forensics — the spawn
+/// decision pinned to its RNG word, one-to-one.
+///
+/// The P49 sweep registered the flier-create family through its cascade
+/// witness (the bomb retirement arms the burst, the create gate reads the
+/// post-burst word). This slice closes the loop at the gate itself: the
+/// machine is traced step by step to the gate entry (`$619A`, before the
+/// guard and before the `$43` step), the gate word and the flier RAM are
+/// snapshotted there, and the domain's own `update_flier_create` is then
+/// replayed against both sides' gate words.
+///
+/// The measured timeline: the create counter boots at `$1D`, the gate
+/// fires at frame 28 (ctr `$01`->`$00`, reload `$0A`), then every ten
+/// frames — frame 38 under this stimulus is a gate frame, and the bomb's
+/// contact detonation arms the gun timer in the same frame. On the
+/// machine the bomb's contact detonation tail runs before the gate (the
+/// `$81` flag, the tick's fourth step) and spends the burst's RNG there —
+/// the gun's own explode edge belongs to the gun-timer tail, after the
+/// gate, so the machine's frame end is not its gate word plus the `$43`
+/// step and only the trace pins the word. On the domain the bomb never
+/// detonates (no screen model) and the gate is the frame's only RNG
+/// consumer after the constant shrapnel pass, so its word is the
+/// frame-start word advanced by that constant step. The two gate words
+/// differ by exactly the burst's pre-gate consumption — the fork root
+/// cause — while the flier state entering the gate is identical on both
+/// sides: the divergence family (the bomb retirement, the gun cascade,
+/// the shrapnel burst) never touches a flier record.
+///
+/// The pinned fork pattern: seeds 1/2 spawn machine-only, 3/4 domain-only,
+/// 5/6 agree on a spawn, 0/7 agree on a back-off — all four decision
+/// regimes (spawned rightward, spawned leftward, backed off on both sides,
+/// backed off in one and spawned in the other) in one sweep, so the
+/// correspondence can never go vacuous.
+#[test]
+fn the_flier_create_gate_matches_its_rng_word_across_the_eight_seed_sweep() {
+    const RNG_LO: u16 = 0x42e4;
+    const RNG_HI: u16 = 0x42e5;
+    const FLIER_CREATE_GATE: u16 = 0x619a;
+    /// The shrapnel pass's per-frame RNG trail: one step per slot (slot 0
+    /// enters the carry chain, +1) — constant, active slots or not.
+    const SHRAPNEL_FRAME_RNG: u16 = (SHRAPNEL_SLOTS as u16)
+        .wrapping_mul(SHRAPNEL_RNG_STEP)
+        .wrapping_add(1);
+
+    for seed in 0..8u32 {
+        let mut m = boot_quiet_game(seed);
+        // The same stimulus the P49 sweep ran: the RNG poke, the opened
+        // bomber wave and the parked flier.
+        m.poke(RNG_LO, seed.wrapping_mul(0x21).wrapping_add(0x13) as u8);
+        m.poke(RNG_HI, seed.wrapping_mul(0x5f).wrapping_add(0x7b) as u8);
+        seed_bomber_wave(&mut m);
+        let mut snap = m.domain_snapshot();
+        let input = quiet_input();
+        // Frames 0..38: the P49 sweep pins frame 38 as this stimulus's
+        // only diverging frame — the lockstep premise of the gate trace.
+        for frame in 0..38u32 {
+            tick(&mut snap, input);
+            let pc = m.run_frame(400_000);
+            assert_eq!(
+                pc, MAIN,
+                "seed {seed} frame {frame}: the machine left the loop at pc=${pc:04X}"
+            );
+            let machine = m.domain_snapshot();
+            let diffs = diff_fields(&snap, &machine);
+            assert!(
+                diffs.is_empty(),
+                "seed {seed} frame {frame}: the lockstep premise broke: {diffs:?}"
+            );
+        }
+        // Frame 38: trace the machine to the gate entry. The snapshot
+        // there carries the pre-guard RNG word and the pre-spawn flier
+        // RAM — the exact inputs the create gate reads — then the frame
+        // runs to completion.
+        assert!(
+            m.run_until(|pc| pc == FLIER_CREATE_GATE, 400_000).is_ok(),
+            "seed {seed}: the machine never reached the flier-create gate on frame 38"
+        );
+        let at_gate = m.domain_snapshot();
+        let machine_gate_word = at_gate.rng_state;
+        let pc = m.run_frame(400_000);
+        assert_eq!(
+            pc, MAIN,
+            "seed {seed}: the machine left the loop at pc=${pc:04X}"
+        );
+        let machine_final = m.domain_snapshot();
+        // The domain: one tick over the same frame-start state. The
+        // shrapnel pass runs before the create gate and steps the RNG a
+        // constant amount per frame; the bomb never detonates on this side
+        // and the gate is the frame's only consumer after it, so the gate
+        // reads the frame-start word plus that constant step, and the
+        // frame's whole RNG trail is the two amounts.
+        let frame_start_word = snap.rng_state;
+        let domain_gate_word = frame_start_word.wrapping_add(SHRAPNEL_FRAME_RNG);
+        tick(&mut snap, input);
+        let domain_final = snap;
+        assert_eq!(
+            domain_final.rng_state,
+            domain_gate_word.wrapping_add(0x43),
+            "seed {seed}: the domain's post-gate RNG trail moved — the create gate is not the frame's only late consumer"
+        );
+        // The reference replay: the domain's own create function over the
+        // gate-entry flier RAM, once per side's word. The word is the only
+        // input that differs — the spawn outcome must follow it one-to-one.
+        let replay = |word: u16| {
+            let mut fliers = at_gate.fliers;
+            let mut rng = word;
+            update_flier_create(
+                &mut fliers,
+                &mut rng,
+                at_gate.sabotage_side,
+                at_gate.delay_counter,
+                at_gate.bomber_mode,
+                at_gate.wave_counter,
+                at_gate.flier_create_threshold,
+            );
+            fliers
+        };
+        let machine_expect = replay(machine_gate_word);
+        let domain_expect = replay(domain_gate_word);
+        assert_eq!(
+            domain_expect, domain_final.fliers,
+            "seed {seed}: the domain's spawn did not match the reference replay at the domain word"
+        );
+        assert_eq!(
+            machine_expect, machine_final.fliers,
+            "seed {seed}: the machine's spawn did not match the reference replay at the machine word"
+        );
+        // The fork root cause: the machine's burst ran before its gate
+        // read, the domain's gate read the frame-start word advanced only
+        // by the constant shrapnel step.
+        assert_ne!(
+            machine_gate_word, domain_gate_word,
+            "seed {seed}: the gate words matched — the burst never reached the machine's create gate"
+        );
+        // The pinned fork pattern — slot 1's status at the frame boundary
+        // (0 = the gate backed off, 6 = rightward bomber, 8 = leftward
+        // bomber), domain side then machine side.
+        let expected_fork: (u8, u8) = match seed {
+            0 => (0, 0),
+            1 => (0, 6),
+            2 => (0, 8),
+            3 => (8, 0),
+            4 => (6, 0),
+            5 => (6, 6),
+            6 => (8, 8),
+            _ => (0, 0),
+        };
+        assert_eq!(
+            (
+                domain_final.fliers[1].status,
+                machine_final.fliers[1].status
+            ),
+            expected_fork,
+            "seed {seed}: the fork pattern moved"
         );
     }
 }
