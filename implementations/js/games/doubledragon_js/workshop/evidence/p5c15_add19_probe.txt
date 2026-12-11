@@ -1,0 +1,328 @@
+# P5c15 add19 · 给 prev vs addrHi 造一个能开庭审的现场（重跑：node tools/io_prev_disambiguate.js）
+# 现场全部由本件当场摆出来：A 族＝总线级合成事务序（不经指令流）；B 族＝真 6502 指令流（程序在 $6000 SRAM，cpu.step() 逐条跑）。
+# ★边界：两族量的都是参照实现 boards/dd2/memory.js 的 io 读回路，不是真机硬件；通道的可验证范围本来就止于参照机。
+# 通道、golden、闸门文本一字未动；本件不判定、不进闸门表、不命名 R-*、不写 tapes/。
+
+[源码结构守卫]（判读只在这几条分支还长成这样时成立）
+  在  APU 写只读口读回＝总线锁存
+  在  PPU 写只读口读回＝openBus 锁存
+  在  手柄口＝总线高 3 位 | 设备低 5 位
+  在  $4015 的读返回值不上外部总线（分支体 113 字符，出现 dataBus 赋值：false）
+
+[A 族·现场落点]（每行一台新机器；prev 必须正是我们摆下去的那一笔，不是「看起来像」）
+  cold  冷机零事务：没有任何前一笔，总线锁存与 PPU 锁存都在复位值
+    落点：prev=（无前一笔）  读前 dataBus=$00  读前 openBus=$00（现场事务 0 笔；自检 过）
+  ram$0316=$5a  先读一次 RAM $0316=[$5a]：prev 是一条纯 RAM 读
+    落点：prev=R $0316 驱动总线 $5a  读前 dataBus=$5a  读前 openBus=$00（现场事务 1 笔；自检 过）
+  wr$4011=$77  先写一次 APU 写口 $4011=[$77]：prev 是一条写事务（写当场驱动总线）
+    落点：prev=W $4011 驱动总线 $77  读前 dataBus=$77  读前 openBus=$00（现场事务 1 笔；自检 过）
+  ppu$2006=$9c  写 PPU 写口 $2006=[$9c]（put openBus）再读 RAM $0316=[$5a]：prev 与 openBus 分家
+    落点：prev=R $0316 驱动总线 $5a  读前 dataBus=$5a  读前 openBus=$9c（现场事务 2 笔；自检 过）
+  rd$4015  读 RAM $0316=[$5a] 之后再读 $4015（APU 状态口，内部应答）：看这笔读到底有没有驱动总线
+    落点：prev=R $4015 驱动总线 $5a  读前 dataBus=$5a  读前 openBus=$00（现场事务 2 笔；自检 过）
+    $4015 那一笔：返回 $00，读前 dataBus $5a，读后 dataBus $5a（没驱动总线）
+  joyA$5a  读 RAM $0316=[$5a] 后两手柄按下 A：$4016/$4017 低 5 位该来自设备，高 3 位仍来自总线
+    落点：prev=R $0316 驱动总线 $5a  读前 dataBus=$5a  读前 openBus=$00（现场事务 1 笔；自检 过）
+
+[A 族·读数表]（组／址／现场／实读／prev／址高字节／openBus／谁预测中）
+  ─ FLOAT：$4000..$4013 APU 写只读口：_regLoad 落到 default→return this.dataBus
+    $4000  cold  实读 $00  prev   —    hi $40  ob $00  → openBus
+    $4004  cold  实读 $00  prev   —    hi $40  ob $00  → openBus
+    $400b  cold  实读 $00  prev   —    hi $40  ob $00  → openBus
+    $4013  cold  实读 $00  prev   —    hi $40  ob $00  → openBus
+    $4000  ram$0316=$5a  实读 $5a  prev $5a(R)  hi $40  ob $00  → prev   [分手样本]
+    $4004  ram$0316=$5a  实读 $5a  prev $5a(R)  hi $40  ob $00  → prev   [分手样本]
+    $400b  ram$0316=$5a  实读 $5a  prev $5a(R)  hi $40  ob $00  → prev   [分手样本]
+    $4013  ram$0316=$5a  实读 $5a  prev $5a(R)  hi $40  ob $00  → prev   [分手样本]
+    $4000  wr$4011=$77  实读 $77  prev $77(W)  hi $40  ob $00  → prev   [分手样本]
+    $4004  wr$4011=$77  实读 $77  prev $77(W)  hi $40  ob $00  → prev   [分手样本]
+    $400b  wr$4011=$77  实读 $77  prev $77(W)  hi $40  ob $00  → prev   [分手样本]
+    $4013  wr$4011=$77  实读 $77  prev $77(W)  hi $40  ob $00  → prev   [分手样本]
+    $4000  ppu$2006=$9c  实读 $5a  prev $5a(R)  hi $40  ob $9c  → prev   [分手样本]
+    $4004  ppu$2006=$9c  实读 $5a  prev $5a(R)  hi $40  ob $9c  → prev   [分手样本]
+    $400b  ppu$2006=$9c  实读 $5a  prev $5a(R)  hi $40  ob $9c  → prev   [分手样本]
+    $4013  ppu$2006=$9c  实读 $5a  prev $5a(R)  hi $40  ob $9c  → prev   [分手样本]
+    $4000  rd$4015  实读 $5a  prev $5a(R)  hi $40  ob $00  → prev   [分手样本]
+    $4004  rd$4015  实读 $5a  prev $5a(R)  hi $40  ob $00  → prev   [分手样本]
+    $400b  rd$4015  实读 $5a  prev $5a(R)  hi $40  ob $00  → prev   [分手样本]
+    $4013  rd$4015  实读 $5a  prev $5a(R)  hi $40  ob $00  → prev   [分手样本]
+    $4000  joyA$5a  实读 $5a  prev $5a(R)  hi $40  ob $00  → prev   [分手样本]
+    $4004  joyA$5a  实读 $5a  prev $5a(R)  hi $40  ob $00  → prev   [分手样本]
+    $400b  joyA$5a  实读 $5a  prev $5a(R)  hi $40  ob $00  → prev   [分手样本]
+    $4013  joyA$5a  实读 $5a  prev $5a(R)  hi $40  ob $00  → prev   [分手样本]
+  ─ PPUWO：$2001/$2003/$2006 PPU 写只读口：case 0x1/0x3/0x6→return ppu.openBus
+    $2001  cold  实读 $00  prev   —    hi $20  ob $00  → openBus
+    $2003  cold  实读 $00  prev   —    hi $20  ob $00  → openBus
+    $2006  cold  实读 $00  prev   —    hi $20  ob $00  → openBus
+    $2001  ram$0316=$5a  实读 $00  prev $5a(R)  hi $20  ob $00  → openBus   [分手样本]
+    $2003  ram$0316=$5a  实读 $00  prev $5a(R)  hi $20  ob $00  → openBus   [分手样本]
+    $2006  ram$0316=$5a  实读 $00  prev $5a(R)  hi $20  ob $00  → openBus   [分手样本]
+    $2001  wr$4011=$77  实读 $00  prev $77(W)  hi $20  ob $00  → openBus   [分手样本]
+    $2003  wr$4011=$77  实读 $00  prev $77(W)  hi $20  ob $00  → openBus   [分手样本]
+    $2006  wr$4011=$77  实读 $00  prev $77(W)  hi $20  ob $00  → openBus   [分手样本]
+    $2001  ppu$2006=$9c  实读 $9c  prev $5a(R)  hi $20  ob $9c  → openBus   [分手样本]
+    $2003  ppu$2006=$9c  实读 $9c  prev $5a(R)  hi $20  ob $9c  → openBus   [分手样本]
+    $2006  ppu$2006=$9c  实读 $9c  prev $5a(R)  hi $20  ob $9c  → openBus   [分手样本]
+    $2001  rd$4015  实读 $00  prev $5a(R)  hi $20  ob $00  → openBus   [分手样本]
+    $2003  rd$4015  实读 $00  prev $5a(R)  hi $20  ob $00  → openBus   [分手样本]
+    $2006  rd$4015  实读 $00  prev $5a(R)  hi $20  ob $00  → openBus   [分手样本]
+    $2001  joyA$5a  实读 $00  prev $5a(R)  hi $20  ob $00  → openBus   [分手样本]
+    $2003  joyA$5a  实读 $00  prev $5a(R)  hi $20  ob $00  → openBus   [分手样本]
+    $2006  joyA$5a  实读 $00  prev $5a(R)  hi $20  ob $00  → openBus   [分手样本]
+  ─ PAD：$4016/$4017 手柄口：读回＝(dataBus&$e0)|(设备&$1f)＝一半总线一半设备
+    $4016  cold  实读 $00  prev   —    hi $40  ob $00  → openBus
+    $4017  cold  实读 $00  prev   —    hi $40  ob $00  → openBus
+    $4016  ram$0316=$5a  实读 $40  prev $5a(R)  hi $40  ob $00  → addrHi   [分手样本]
+    $4017  ram$0316=$5a  实读 $40  prev $5a(R)  hi $40  ob $00  → addrHi   [分手样本]
+    $4016  wr$4011=$77  实读 $60  prev $77(W)  hi $40  ob $00  → 两条候选都不中   [分手样本]
+    $4017  wr$4011=$77  实读 $60  prev $77(W)  hi $40  ob $00  → 两条候选都不中   [分手样本]
+    $4016  ppu$2006=$9c  实读 $40  prev $5a(R)  hi $40  ob $9c  → addrHi   [分手样本]
+    $4017  ppu$2006=$9c  实读 $40  prev $5a(R)  hi $40  ob $9c  → addrHi   [分手样本]
+    $4016  rd$4015  实读 $40  prev $5a(R)  hi $40  ob $00  → addrHi   [分手样本]
+    $4017  rd$4015  实读 $40  prev $5a(R)  hi $40  ob $00  → addrHi   [分手样本]
+    $4016  joyA$5a  实读 $41  prev $5a(R)  hi $40  ob $00  → 两条候选都不中   [分手样本]
+    $4017  joyA$5a  实读 $41  prev $5a(R)  hi $40  ob $00  → 两条候选都不中   [分手样本]
+  ─ DEV：$2002 状态／$2004 OAM／$2007 数据／$4015 APU 状态：设备整个接管读回值
+    $2002  cold  实读 $00  prev   —    hi $20  ob $00  → openBus
+    $2004  cold  实读 $00  prev   —    hi $20  ob $00  → openBus
+    $2007  cold  实读 $00  prev   —    hi $20  ob $00  → openBus
+    $4015  cold  实读 $00  prev   —    hi $40  ob $00  → openBus
+    $2002  ram$0316=$5a  实读 $00  prev $5a(R)  hi $20  ob $00  → openBus   [分手样本]
+    $2004  ram$0316=$5a  实读 $00  prev $5a(R)  hi $20  ob $00  → openBus   [分手样本]
+    $2007  ram$0316=$5a  实读 $00  prev $5a(R)  hi $20  ob $00  → openBus   [分手样本]
+    $4015  ram$0316=$5a  实读 $00  prev $5a(R)  hi $40  ob $00  → openBus   [分手样本]
+    $2002  wr$4011=$77  实读 $00  prev $77(W)  hi $20  ob $00  → openBus   [分手样本]
+    $2004  wr$4011=$77  实读 $00  prev $77(W)  hi $20  ob $00  → openBus   [分手样本]
+    $2007  wr$4011=$77  实读 $00  prev $77(W)  hi $20  ob $00  → openBus   [分手样本]
+    $4015  wr$4011=$77  实读 $20  prev $77(W)  hi $40  ob $00  → 两条候选都不中   [分手样本]
+    $2002  ppu$2006=$9c  实读 $1c  prev $5a(R)  hi $20  ob $9c  → 两条候选都不中   [分手样本]
+    $2004  ppu$2006=$9c  实读 $00  prev $5a(R)  hi $20  ob $9c  → 两条候选都不中   [分手样本]
+    $2007  ppu$2006=$9c  实读 $00  prev $5a(R)  hi $20  ob $9c  → 两条候选都不中   [分手样本]
+    $4015  ppu$2006=$9c  实读 $00  prev $5a(R)  hi $40  ob $9c  → 两条候选都不中   [分手样本]
+    $2002  rd$4015  实读 $00  prev $5a(R)  hi $20  ob $00  → openBus   [分手样本]
+    $2004  rd$4015  实读 $00  prev $5a(R)  hi $20  ob $00  → openBus   [分手样本]
+    $2007  rd$4015  实读 $00  prev $5a(R)  hi $20  ob $00  → openBus   [分手样本]
+    $4015  rd$4015  实读 $00  prev $5a(R)  hi $40  ob $00  → openBus   [分手样本]
+    $2002  joyA$5a  实读 $00  prev $5a(R)  hi $20  ob $00  → openBus   [分手样本]
+    $2004  joyA$5a  实读 $00  prev $5a(R)  hi $20  ob $00  → openBus   [分手样本]
+    $2007  joyA$5a  实读 $00  prev $5a(R)  hi $20  ob $00  → openBus   [分手样本]
+    $4015  joyA$5a  实读 $00  prev $5a(R)  hi $40  ob $00  → openBus   [分手样本]
+
+[A 族·判决计数]（分母＝有前一笔的记录数；cold 现场单独列，不计入）
+  址组      条数  分手(prev≠hi)  prev 中  addrHi 中  openBus 中  两条都不中
+  FLOAT       20             20      20         0          0          0
+  PPUWO       15             15       0         0         15         15
+  PAD         10             10       0         6          0          4
+  DEV         20             20       0         0         15         20
+  合计      65             65      20         6         30         39
+  cold 现场（零事务）另计 13 条：FLOAT 组实读 $00 $00 $00 $00（＝总线上线前的锁存初值）
+
+[A 族·分手样本点名]（prev≠addrHi 的每一条，谁赢）
+  $4000  FLOAT  ram$0316=$5a  实读 $5a  prev $5a  hi $40  openBus $00  ⇒ prev 赢，addrHi 输
+  $4004  FLOAT  ram$0316=$5a  实读 $5a  prev $5a  hi $40  openBus $00  ⇒ prev 赢，addrHi 输
+  $400b  FLOAT  ram$0316=$5a  实读 $5a  prev $5a  hi $40  openBus $00  ⇒ prev 赢，addrHi 输
+  $4013  FLOAT  ram$0316=$5a  实读 $5a  prev $5a  hi $40  openBus $00  ⇒ prev 赢，addrHi 输
+  $2001  PPUWO  ram$0316=$5a  实读 $00  prev $5a  hi $20  openBus $00  ⇒ 两条都不中
+  $2003  PPUWO  ram$0316=$5a  实读 $00  prev $5a  hi $20  openBus $00  ⇒ 两条都不中
+  $2006  PPUWO  ram$0316=$5a  实读 $00  prev $5a  hi $20  openBus $00  ⇒ 两条都不中
+  $4016  PAD  ram$0316=$5a  实读 $40  prev $5a  hi $40  openBus $00  ⇒ addrHi 赢，prev 输
+  $4017  PAD  ram$0316=$5a  实读 $40  prev $5a  hi $40  openBus $00  ⇒ addrHi 赢，prev 输
+  $2002  DEV  ram$0316=$5a  实读 $00  prev $5a  hi $20  openBus $00  ⇒ 两条都不中
+  $2004  DEV  ram$0316=$5a  实读 $00  prev $5a  hi $20  openBus $00  ⇒ 两条都不中
+  $2007  DEV  ram$0316=$5a  实读 $00  prev $5a  hi $20  openBus $00  ⇒ 两条都不中
+  $4015  DEV  ram$0316=$5a  实读 $00  prev $5a  hi $40  openBus $00  ⇒ 两条都不中
+  $4000  FLOAT  wr$4011=$77  实读 $77  prev $77  hi $40  openBus $00  ⇒ prev 赢，addrHi 输
+  $4004  FLOAT  wr$4011=$77  实读 $77  prev $77  hi $40  openBus $00  ⇒ prev 赢，addrHi 输
+  $400b  FLOAT  wr$4011=$77  实读 $77  prev $77  hi $40  openBus $00  ⇒ prev 赢，addrHi 输
+  $4013  FLOAT  wr$4011=$77  实读 $77  prev $77  hi $40  openBus $00  ⇒ prev 赢，addrHi 输
+  $2001  PPUWO  wr$4011=$77  实读 $00  prev $77  hi $20  openBus $00  ⇒ 两条都不中
+  $2003  PPUWO  wr$4011=$77  实读 $00  prev $77  hi $20  openBus $00  ⇒ 两条都不中
+  $2006  PPUWO  wr$4011=$77  实读 $00  prev $77  hi $20  openBus $00  ⇒ 两条都不中
+  $4016  PAD  wr$4011=$77  实读 $60  prev $77  hi $40  openBus $00  ⇒ 两条都不中
+  $4017  PAD  wr$4011=$77  实读 $60  prev $77  hi $40  openBus $00  ⇒ 两条都不中
+  $2002  DEV  wr$4011=$77  实读 $00  prev $77  hi $20  openBus $00  ⇒ 两条都不中
+  $2004  DEV  wr$4011=$77  实读 $00  prev $77  hi $20  openBus $00  ⇒ 两条都不中
+  $2007  DEV  wr$4011=$77  实读 $00  prev $77  hi $20  openBus $00  ⇒ 两条都不中
+  $4015  DEV  wr$4011=$77  实读 $20  prev $77  hi $40  openBus $00  ⇒ 两条都不中
+  $4000  FLOAT  ppu$2006=$9c  实读 $5a  prev $5a  hi $40  openBus $9c  ⇒ prev 赢，addrHi 输
+  $4004  FLOAT  ppu$2006=$9c  实读 $5a  prev $5a  hi $40  openBus $9c  ⇒ prev 赢，addrHi 输
+  $400b  FLOAT  ppu$2006=$9c  实读 $5a  prev $5a  hi $40  openBus $9c  ⇒ prev 赢，addrHi 输
+  $4013  FLOAT  ppu$2006=$9c  实读 $5a  prev $5a  hi $40  openBus $9c  ⇒ prev 赢，addrHi 输
+  $2001  PPUWO  ppu$2006=$9c  实读 $9c  prev $5a  hi $20  openBus $9c  ⇒ 两条都不中
+  $2003  PPUWO  ppu$2006=$9c  实读 $9c  prev $5a  hi $20  openBus $9c  ⇒ 两条都不中
+  $2006  PPUWO  ppu$2006=$9c  实读 $9c  prev $5a  hi $20  openBus $9c  ⇒ 两条都不中
+  $4016  PAD  ppu$2006=$9c  实读 $40  prev $5a  hi $40  openBus $9c  ⇒ addrHi 赢，prev 输
+  $4017  PAD  ppu$2006=$9c  实读 $40  prev $5a  hi $40  openBus $9c  ⇒ addrHi 赢，prev 输
+  $2002  DEV  ppu$2006=$9c  实读 $1c  prev $5a  hi $20  openBus $9c  ⇒ 两条都不中
+  $2004  DEV  ppu$2006=$9c  实读 $00  prev $5a  hi $20  openBus $9c  ⇒ 两条都不中
+  $2007  DEV  ppu$2006=$9c  实读 $00  prev $5a  hi $20  openBus $9c  ⇒ 两条都不中
+  $4015  DEV  ppu$2006=$9c  实读 $00  prev $5a  hi $40  openBus $9c  ⇒ 两条都不中
+  $4000  FLOAT  rd$4015  实读 $5a  prev $5a  hi $40  openBus $00  ⇒ prev 赢，addrHi 输
+  $4004  FLOAT  rd$4015  实读 $5a  prev $5a  hi $40  openBus $00  ⇒ prev 赢，addrHi 输
+  $400b  FLOAT  rd$4015  实读 $5a  prev $5a  hi $40  openBus $00  ⇒ prev 赢，addrHi 输
+  $4013  FLOAT  rd$4015  实读 $5a  prev $5a  hi $40  openBus $00  ⇒ prev 赢，addrHi 输
+  $2001  PPUWO  rd$4015  实读 $00  prev $5a  hi $20  openBus $00  ⇒ 两条都不中
+  $2003  PPUWO  rd$4015  实读 $00  prev $5a  hi $20  openBus $00  ⇒ 两条都不中
+  $2006  PPUWO  rd$4015  实读 $00  prev $5a  hi $20  openBus $00  ⇒ 两条都不中
+  $4016  PAD  rd$4015  实读 $40  prev $5a  hi $40  openBus $00  ⇒ addrHi 赢，prev 输
+  $4017  PAD  rd$4015  实读 $40  prev $5a  hi $40  openBus $00  ⇒ addrHi 赢，prev 输
+  $2002  DEV  rd$4015  实读 $00  prev $5a  hi $20  openBus $00  ⇒ 两条都不中
+  $2004  DEV  rd$4015  实读 $00  prev $5a  hi $20  openBus $00  ⇒ 两条都不中
+  $2007  DEV  rd$4015  实读 $00  prev $5a  hi $20  openBus $00  ⇒ 两条都不中
+  $4015  DEV  rd$4015  实读 $00  prev $5a  hi $40  openBus $00  ⇒ 两条都不中
+  $4000  FLOAT  joyA$5a  实读 $5a  prev $5a  hi $40  openBus $00  ⇒ prev 赢，addrHi 输
+  $4004  FLOAT  joyA$5a  实读 $5a  prev $5a  hi $40  openBus $00  ⇒ prev 赢，addrHi 输
+  $400b  FLOAT  joyA$5a  实读 $5a  prev $5a  hi $40  openBus $00  ⇒ prev 赢，addrHi 输
+  $4013  FLOAT  joyA$5a  实读 $5a  prev $5a  hi $40  openBus $00  ⇒ prev 赢，addrHi 输
+  $2001  PPUWO  joyA$5a  实读 $00  prev $5a  hi $20  openBus $00  ⇒ 两条都不中
+  $2003  PPUWO  joyA$5a  实读 $00  prev $5a  hi $20  openBus $00  ⇒ 两条都不中
+  $2006  PPUWO  joyA$5a  实读 $00  prev $5a  hi $20  openBus $00  ⇒ 两条都不中
+  $4016  PAD  joyA$5a  实读 $41  prev $5a  hi $40  openBus $00  ⇒ 两条都不中
+  $4017  PAD  joyA$5a  实读 $41  prev $5a  hi $40  openBus $00  ⇒ 两条都不中
+  $2002  DEV  joyA$5a  实读 $00  prev $5a  hi $20  openBus $00  ⇒ 两条都不中
+  $2004  DEV  joyA$5a  实读 $00  prev $5a  hi $20  openBus $00  ⇒ 两条都不中
+  $2007  DEV  joyA$5a  实读 $00  prev $5a  hi $20  openBus $00  ⇒ 两条都不中
+  $4015  DEV  joyA$5a  实读 $00  prev $5a  hi $40  openBus $00  ⇒ 两条都不中
+
+[B 族·真指令流读数]（程序在 $6000，cpu.step() 逐条跑；事务序由 CPU 生成，不是本件排的）
+  ─ B1-绝对寻址 io 读（形状⑴的对照）
+    LDA #$77 / STA $4004 / LDA $4004：写完紧接着的那笔不是 io 读，而是下一条指令的取指
+    程序字节 a9 77 8d 04 40 ad 04 40／跑 3 步
+    事务序 10 笔／io 带内读 1 笔／装载自检 过／crashed=false／跑完 pc=$6008 a=$40
+      R $6000=$a9 (总线 $a9)  pc=$6000
+      R $6001=$77 (总线 $77)  pc=$6001   前一笔 R $6000 驱动 $a9
+      R $6002=$8d (总线 $8d)  pc=$6002   前一笔 R $6001 驱动 $77
+      R $6003=$04 (总线 $04)  pc=$6003   前一笔 R $6002 驱动 $8d
+      R $6004=$40 (总线 $40)  pc=$6004   前一笔 R $6003 驱动 $04
+      W $4004  (总线 $77)  pc=$6005   ← io 带内   前一笔 R $6004 驱动 $40
+      R $6005=$ad (总线 $ad)  pc=$6005   前一笔 W $4004 驱动 $77
+      R $6006=$04 (总线 $04)  pc=$6006   前一笔 R $6005 驱动 $ad
+      R $6007=$40 (总线 $40)  pc=$6007   前一笔 R $6006 驱动 $04
+      R $4004=$40 (总线 $40)  pc=$6008   ← io 带内   前一笔 R $6007 驱动 $40
+  ─ B2-abs,X 跨页进 $4006
+    LDA #$9C / STA $2006（put openBus=$9C）/ LDX #$0B / LDA $3FFB,X：$3FFB+$0B 跨页，先做同页 dummy 读 $3F06
+    程序字节 a9 9c 8d 06 20 a2 0b bd fb 3f／跑 4 步
+    事务序 13 笔／io 带内读 2 笔／装载自检 过／crashed=false／跑完 pc=$600a a=$9c
+      R $6000=$a9 (总线 $a9)  pc=$6000
+      R $6001=$9c (总线 $9c)  pc=$6001   前一笔 R $6000 驱动 $a9
+      R $6002=$8d (总线 $8d)  pc=$6002   前一笔 R $6001 驱动 $9c
+      R $6003=$06 (总线 $06)  pc=$6003   前一笔 R $6002 驱动 $8d
+      R $6004=$20 (总线 $20)  pc=$6004   前一笔 R $6003 驱动 $06
+      W $2006  (总线 $9c)  pc=$6005   ← io 带内   前一笔 R $6004 驱动 $20
+      R $6005=$a2 (总线 $a2)  pc=$6005   前一笔 W $2006 驱动 $9c
+      R $6006=$0b (总线 $0b)  pc=$6006   前一笔 R $6005 驱动 $a2
+      R $6007=$bd (总线 $bd)  pc=$6007   前一笔 R $6006 驱动 $0b
+      R $6008=$fb (总线 $fb)  pc=$6008   前一笔 R $6007 驱动 $bd
+      R $6009=$3f (总线 $3f)  pc=$6009   前一笔 R $6008 驱动 $fb
+      R $3f06=$9c (总线 $9c)  pc=$600a   ← io 带内   前一笔 R $6009 驱动 $3f
+      R $4006=$9c (总线 $9c)  pc=$600a   ← io 带内   前一笔 R $3f06 驱动 $9c
+  ─ B3-(zp),y 跨页进 $4006
+    指针 $20:$21=$3F:$F6，LDY #$10 → 真址 $4006；跨页的 dummy 落在 $3F00|(a&$FF)＝$3F06（PPU 镜像口）
+    程序字节 a9 9c 8d 06 20 a0 10 b1 20  装载 $0020=$f6 $0021=$3f／跑 4 步
+    事务序 14 笔／io 带内读 2 笔／装载自检 过／crashed=false／跑完 pc=$6009 a=$9c
+      R $6000=$a9 (总线 $a9)  pc=$6000
+      R $6001=$9c (总线 $9c)  pc=$6001   前一笔 R $6000 驱动 $a9
+      R $6002=$8d (总线 $8d)  pc=$6002   前一笔 R $6001 驱动 $9c
+      R $6003=$06 (总线 $06)  pc=$6003   前一笔 R $6002 驱动 $8d
+      R $6004=$20 (总线 $20)  pc=$6004   前一笔 R $6003 驱动 $06
+      W $2006  (总线 $9c)  pc=$6005   ← io 带内   前一笔 R $6004 驱动 $20
+      R $6005=$a0 (总线 $a0)  pc=$6005   前一笔 W $2006 驱动 $9c
+      R $6006=$10 (总线 $10)  pc=$6006   前一笔 R $6005 驱动 $a0
+      R $6007=$b1 (总线 $b1)  pc=$6007   前一笔 R $6006 驱动 $10
+      R $6008=$20 (总线 $20)  pc=$6008   前一笔 R $6007 驱动 $b1
+      R $0020=$f6 (总线 $f6)  pc=$6009   前一笔 R $6008 驱动 $20
+      R $0021=$3f (总线 $3f)  pc=$6009   前一笔 R $0020 驱动 $f6
+      R $3f06=$9c (总线 $9c)  pc=$6009   ← io 带内   前一笔 R $0021 驱动 $3f
+      R $4006=$9c (总线 $9c)  pc=$6009   ← io 带内   前一笔 R $3f06 驱动 $9c
+  ─ B4-abs,X 跨页进 PPU 状态口
+    LDX #$08 / LDA $1FFA,X：dummy 落在 $1F02（＝$0702 的 RAM 镜像，装载写 $5A），真址 $2002＝PPU 状态口（设备应答）
+    程序字节 a9 9c 8d 06 20 a2 08 bd fa 1f  装载 $0702=$5a／跑 4 步
+    事务序 13 笔／io 带内读 1 笔／装载自检 过／crashed=false／跑完 pc=$600a a=$1c
+      R $6000=$a9 (总线 $a9)  pc=$6000
+      R $6001=$9c (总线 $9c)  pc=$6001   前一笔 R $6000 驱动 $a9
+      R $6002=$8d (总线 $8d)  pc=$6002   前一笔 R $6001 驱动 $9c
+      R $6003=$06 (总线 $06)  pc=$6003   前一笔 R $6002 驱动 $8d
+      R $6004=$20 (总线 $20)  pc=$6004   前一笔 R $6003 驱动 $06
+      W $2006  (总线 $9c)  pc=$6005   ← io 带内   前一笔 R $6004 驱动 $20
+      R $6005=$a2 (总线 $a2)  pc=$6005   前一笔 W $2006 驱动 $9c
+      R $6006=$08 (总线 $08)  pc=$6006   前一笔 R $6005 驱动 $a2
+      R $6007=$bd (总线 $bd)  pc=$6007   前一笔 R $6006 驱动 $08
+      R $6008=$fa (总线 $fa)  pc=$6008   前一笔 R $6007 驱动 $bd
+      R $6009=$1f (总线 $1f)  pc=$6009   前一笔 R $6008 驱动 $fa
+      R $1f02=$5a (总线 $5a)  pc=$600a   前一笔 R $6009 驱动 $1f
+      R $2002=$1c (总线 $1c)  pc=$600a   ← io 带内   前一笔 R $1f02 驱动 $5a
+  ─ B5-IRQ 挂在边界（形状⑶能不能造）
+    IRQ 线拉着且 i=0 时跑 LDA $4004：中断在指令边界响应，取指与 io 读之间插不进事务（步数给到 3，否则压根进不了中断）
+    程序字节 ad 04 40／跑 3 步
+    事务序 14 笔／io 带内读 1 笔／装载自检 过／crashed=false／跑完 pc=$ec35 a=$40（被中断劫走）
+      R $6000=$ad (总线 $ad)  pc=$6000
+      R $6001=$04 (总线 $04)  pc=$6001   前一笔 R $6000 驱动 $ad
+      R $6002=$40 (总线 $40)  pc=$6002   前一笔 R $6001 驱动 $04
+      R $4004=$40 (总线 $40)  pc=$6003   ← io 带内   前一笔 R $6002 驱动 $40
+      R $6003=$00 (总线 $00)  pc=$6003   前一笔 R $4004 驱动 $40
+      R $6003=$00 (总线 $00)  pc=$6003   前一笔 R $6003 驱动 $00
+      W $01fd  (总线 $60)  pc=$6003   前一笔 R $6003 驱动 $00
+      W $01fc  (总线 $03)  pc=$6003   前一笔 W $01fd 驱动 $60
+      W $01fb  (总线 $20)  pc=$6003   前一笔 W $01fc 驱动 $03
+      R $fffe=$34 (总线 $34)  pc=$6003   前一笔 W $01fb 驱动 $20
+      R $ffff=$ec (总线 $ec)  pc=$6003   前一笔 R $fffe 驱动 $34
+      R $ec34=$48 (总线 $48)  pc=$ec34   前一笔 R $ffff 驱动 $ec
+      R $ec35=$8a (总线 $8a)  pc=$ec35   前一笔 R $ec34 驱动 $48
+      W $01fa  (总线 $40)  pc=$ec35   前一笔 R $ec35 驱动 $8a
+
+[B 族·io 读的来源判定]（每条 io 读现算：prev／址高字节／openBus 谁等于实读；prev 的来历按取指与跨页 dummy 分别标出）
+  B1  读 $4004 实读 $40  prev $6007→$40(取指)  hi $40  ob $00  → prev+addrHi
+  B2  读 $3f06 实读 $9c  prev $6009→$3f(取指)  hi $3f  ob $9c  → openBus
+  B2  读 $4006 实读 $9c  prev $3f06→$9c(跨页同页 dummy)  hi $40  ob $9c  → prev+openBus   [分手样本]
+  B3  读 $3f06 实读 $9c  prev $0021→$3f(其它)  hi $3f  ob $9c  → openBus
+  B3  读 $4006 实读 $9c  prev $3f06→$9c(跨页同页 dummy)  hi $40  ob $9c  → prev+openBus   [分手样本]
+  B4  读 $2002 实读 $1c  prev $1f02→$5a(跨页同页 dummy)  hi $20  ob $9c  → 两条候选都不中   [分手样本]
+  B5  读 $4004 实读 $40  prev $6002→$40(取指)  hi $40  ob $00  → prev+addrHi
+
+[B 族·判决计数]
+  io 读 7 条；prev 是 pc−1 处取指 3 条；prev 是跨页同页 dummy 读 3 条；prev 是写事务 0 条；prev≠addrHi（分手样本）3 条
+  prev 中 4/7  addrHi 中 2/7  openBus 中 4/7  两条都不中 1/7
+
+[判读]（每条都由上面几张表现算，与本件的断言一一对应；没有一句写死）
+  ① A 族（总线级事务序）能不能开庭：能——prev≠addrHi 共 65/65 条。FLOAT 组（APU 写只读口）prev 中 20/20、addrHi 中 0/20，分手样本里 addrHi 赢 0 条＝总线锁存这一条在写只读口上全胜。
+  ② 但 prev 不是唯一来源：PPU 写只读口 18 条全部读回 openBus 锁存（其中 prev 输 15 条）；DEV 组 20/24 条 prev 输（设备整个接管应答）；$4015 那一笔返回 $00 却没驱动总线（读前读后 dataBus 同为 $5a）＝应答根本不上总线；PAD 组是混合口：高 3 位来自总线锁存、低 5 位来自设备（正反对照＝按 A 的现场实读 $41 $41、未按键的现场实读 $40 $40 $60 $60 $40 $40 $40 $40，而这些现场总线锁存的低 5 位是 $1a $1a $17 $17 $1a $1a $1a $1a $1a $1a，实读低 5 位与它不一致的有 10/10 条），本组 addrHi 赢而 prev 输 6/10 条、两条都不中 4/10 条。所以参照实现在 io 带上执行的是「总线锁存／设备应答／openBus 锁存」三选一再加手柄口的按位混合，单写 prev 或单写 addrHi 都会漏。
+  ③ 真指令流（B 族）里 prev 与 addrHi 分手 3/7 条，全部由跨页变址的那笔同页 dummy 读造成（prev 是取指的 3 条一条都没分手，与 add18 长带 100.0% 那条实测同向）。
+  ④ 三个候选形状只有 ⑵ 存在：形状⑵＝跨页同页 dummy 读，B 族实拿 3 条；形状⑴（写后立即读）在真指令流里造不出——io 读的紧邻前一笔是写事务的共 0 条，因为写完 CPU 必然先取下一条指令，写值早被取指覆盖（A 族的 wr$4011 现场能摆出这个次序，但那是合成事务序，不是程序能排出的次序）；形状⑶（IRQ 插在取指与 io 读之间）也造不出——B5 里 io 读 $4004 落在第 3 笔、取中断向量落在第 9 笔，中断在指令边界响应。add18 结尾预注册的三个形状到此全部有裁决。
+  ⑤ 对通道的意思：prev 与 addrHi 不是同一句话的两种写法（本件给出分手现场，且分手要靠寻址方式而不是换观测带），但参照实现的 io 读回值本来就不止一个来源，add17/add18 的读数都只在没有设备应答、没被 PPU 写口锁存、不是手柄口的址上等价。通道维持 add18 定的边界（②只到 io 栅栏），本件不改动它、不接任何规则。
+
+[断言]
+  PASS  格式化自检：hex() 必须截到指定位宽（实测 hex(4000,4)=4000，hex(5a,2)=5a）＝第一版括号错位，pad 变成前缀，整张表的址都多印两个 0——本件第一版就是这么印出去的
+  PASS  源码结构守卫：APU 写只读口读回＝总线锁存（boards/dd2/memory.js 里那条分支还在）＝下面三组的分组与判读全靠这三条分支的形状；它改了而本件没察觉，这张表就成了旧实现的成绩单
+  PASS  源码结构守卫：PPU 写只读口读回＝openBus 锁存（boards/dd2/memory.js 里那条分支还在）＝下面三组的分组与判读全靠这三条分支的形状；它改了而本件没察觉，这张表就成了旧实现的成绩单
+  PASS  源码结构守卫：手柄口＝总线高 3 位 | 设备低 5 位（boards/dd2/memory.js 里那条分支还在）＝下面三组的分组与判读全靠这三条分支的形状；它改了而本件没察觉，这张表就成了旧实现的成绩单
+  PASS  源码结构守卫：$4015 的读返回值不上外部总线（实测 分支体 130 字符，出现 dataBus 赋值：false）＝「上一条事务的值」与「总线上还剩什么」在 $4015 上会分开，rd$4015 那个现场的全部意义都在它身上
+  PASS  A 族现场落点自证：每一次 prev 都必须正是我们摆下去的那一笔（实测 0 处不对）＝现场没落地，表里的 prev 就只是别人的事务，整张表作废
+  PASS  总线可见不变量：每条 A 族记录的 prev 值必须＝读前 dataBus（实测 0 条例外）＝「上一条事务的值」只能取总线上留下的那个值；取成交口的返回值，rd$4015 那一行会自己打脸
+  PASS  动态证据（不只是源码形状）：rd$4015 现场里 $4015 那一笔必须做到「有返回值、但读前读后 dataBus 同值」（实测 13/13 条满足）＝否则下面「prev 在 $4015 之后仍是 $5a」这条读数就没有依据
+  PASS  A 族必须有 prev≠addrHi 的样本（实测 65/65 条）＝一条都没有，这个现场就没有开庭资格，本件白跑
+  PASS  FLOAT 组（APU 写只读口）每一条实读都必须＝读前 dataBus（实测 0/24 条例外）＝这条是「$40xx 浮空口读回总线锁存」的全部内涵
+  PASS  FLOAT 组的分手样本里 addrHi 一次都不许赢（实测 0 条）＝「本件把 prev 判成 A 族唯一来源」这句判读就靠这条撑着
+  PASS  PPUWO 组每一条实读都必须＝ppu.openBus（实测 0/18 条例外）＝这是第三个来源存在的直接证据；不成立就是那条分支没走到，本件关于第三来源的说法作废
+  PASS  PPUWO 组里必须至少有一条 prev 输掉的样本（实测 15/18 条）＝一条都没有，PPU 写口的读数就还能被 prev 单独解释，第三来源没被证成
+  PASS  DEV 组必须至少有一条 prev 输掉的样本（实测 20/24 条）＝设备在应答的址上 prev 必须输，否则与 add18 在长带上看到的「$2002/$4016 反例」对不上号
+  PASS  PAD 组（$4016/$4017）每条记录的高 3 位都必须来自总线锁存：(实读&$e0)===(prev 驱动值&$e0)（实测 0/10 条例外）＝手柄口是半总线半设备，这条锁住总线那一半
+  PASS  PAD 组的低 5 位必须整半边来自设备而不是总线：按 A 的现场（joyA$5a）里实读低 5 位必须＝$01（A 位）；并且每条记录的实读低 5 位都不许等于总线锁存（prev 驱动值）的低 5 位（实测不等 10/10 条；按 A 组实读 $41 $41，未按键组实读 $40 $40 $60 $60 $40 $40 $40 $40）＝只有这个正反对照成立，才能说手柄口是「高 3 位总线＋低 5 位设备」；若实读低 5 位跟总线锁存的低 5 位一致，本组就只测到总线那一半
+  PASS  PAD 组必须出现 addrHi 赢、prev 输的样本（实测 6/10 条）＝这正是手柄口的陷阱：$40xx 的址高字节本来就是 $40，与总线锁存的高 3 位天然同值，看着像 addrHi 预测准
+  PASS  PAD 组必须出现两条候选都不中的样本（实测 4/10 条）＝设备把低 5 位改了以后，单写 prev 或单写 addrHi 都会输
+  PASS  B 族装载自检：程序字节与摆值必须真的落进 bus.mem（实测 5 段全部落位，未落位 0 段）＝程序没进内存，CPU 跑的是别的东西，整段事务序都不算数
+  PASS  B 族 CPU 不许崩（实测 5/5 段没崩；crashed 的段：无）＝崩在中间的事务序不能用来裁决形状存在与否
+  PASS  [B1-绝对寻址 io 读（形状⑴的对照）] 现场必须真的读到探针址 $4004（实测 io 带内读 $4004）＝没读到探针址，这段程序就没有裁判资格（第一版栽在步数不够：形状压根没发生，却被当成实测）
+  PASS  [B2-abs,X 跨页进 $4006] 现场必须真的读到探针址 $4006（实测 io 带内读 $3f06 $4006）＝没读到探针址，这段程序就没有裁判资格（第一版栽在步数不够：形状压根没发生，却被当成实测）
+  PASS  [B3-(zp),y 跨页进 $4006] 现场必须真的读到探针址 $4006（实测 io 带内读 $3f06 $4006）＝没读到探针址，这段程序就没有裁判资格（第一版栽在步数不够：形状压根没发生，却被当成实测）
+  PASS  [B4-abs,X 跨页进 PPU 状态口] 现场必须真的读到探针址 $2002（实测 io 带内读 $2002）＝没读到探针址，这段程序就没有裁判资格（第一版栽在步数不够：形状压根没发生，却被当成实测）
+  PASS  [B5-IRQ 挂在边界（形状⑶能不能造）] 现场必须真的读到探针址 $4004（实测 io 带内读 $4004）＝没读到探针址，这段程序就没有裁判资格（第一版栽在步数不够：形状压根没发生，却被当成实测）
+  PASS  B 族（真指令流）也必须拿到 prev≠addrHi 的样本（实测 io 读 7 条，其中分手 3 条）＝跨页形状没造出来，B 族就只剩 B1 那种结构对照
+  PASS  B 族分手样本的 prev 不许是 pc−1 处取指（实测 0/3 条是）＝取指取的就是操作数高字节，它天生分手不了这两派
+  PASS  B 族分手样本必须全部是跨页那次同页 dummy 读造成的（实测分手 3 条，按「非取指且同低字节不同址」认出的 dummy 读 3 条，其中不是 dummy 造成的分手 0 条）＝认不出 dummy 读，就只能说分手发生了而说不出它是谁造成的；判读里那句「全部分手都由跨页 dummy 造成」全靠这条
+  PASS  形状⑴在真指令流里必须造不出来：B 族 io 读的紧邻前一笔不许是写事务（实测 0 条是）＝写之后 CPU 必然先取下一条指令，写值早被取指覆盖；这条如果哪天不再是 0，说明核的取指口径变了，「写后立即读」要重新开庭
+  PASS  形状⑶的现场必须真的发生过：B5 要真的被中断劫走并取过中断向量（实测劫走=true、取向量址=$fffe）＝第一版只给 1 步，压根没进中断，把「没发生」当成了「不存在」
+  PASS  形状⑶（IRQ 插在取指与 io 读之间）实测：io 读 $4004 落在事务序第 3 笔，取中断向量落在第 9 笔＝中断在指令边界响应，插不进取指与 io 读之间；这条不成立就得重写「io 读的前一笔只有取指或跨页 dummy 两种」这句话
+  PASS  cold 现场（零事务）的 FLOAT 实读必须还是 $00（实测 $4000=$00 $4004=$00 $400b=$00 $4013=$00）＝冷机总线锁存初值不是 0 的话，前面所有「读回＝锁存」的读数都要重算
+  PASS  两条候选规则都不许全对（prev 20/65，addrHi 6/65）＝全对说明这张表在任何情形下都宣布同一个人赢，那它没有裁判资格
+
+本件 PASS：现场落点、来源判定、分手样本、三个形状的裁决都由上面几张表现算；通道、golden、闸门文本一字未动。
