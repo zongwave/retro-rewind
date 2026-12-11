@@ -688,6 +688,19 @@ for(const m of MEMBER_SPEC){ const L=(id)=>layer(id+"@"+m.k); const B=(o)=>BASEO
   const f43=L("S43"); for(let v=0;v<256;v++) f43(B({s43:v}));
   const f4a=L("S4A"); for(let v=0;v<256;v++) f4a(B({s4a:v}));
   const f3e=L("S3E"); for(const v of SW64) f3e(B({s3e:v}));
+  /* 交叉层 S43X（add11）＝给 G14 的 $af0b／$af5c 两条无证人腿补证人。构造见
+   * evidence/p5c15_producer_add11.py 的 docstring：X＝$11 装载，要越页就得 X≥$BD，而越页后
+   * $43,X 与 $4a,X 两个回绕落点相差正好 7 ⇒ 把流块 P 摆到 $43,X 的落点上（P＝X−$BD），
+   * sb[0] 给成员值、sb[7] 给 bit7=0，三条条件才同时成立。
+   * 诚实边界：本层的点**没有**同格的非越页对照组——非越页一侧要求 $43+X≤$FF，那时落点
+   * 落在不受控的 RAM 上，本工具的 ctx 给不出那个值。所以"越页/不越页"的对照来自同站的
+   * 另一条腿与既有 399 点，不来自本层内部。*/
+  if(m.k===3||m.k===4){ const fsx=L("S43X");
+    for(const [x11v,carr] of [[0xfd,0x4c],[0xfe,0x44],[0xff,0x18],
+                              [0xfd,0x0d],[0xfd,0x03],[0xfd,0x05]]){
+      const sb=BASE[m.k].sb.slice(); sb[0]=carr; sb[7]=0x00;
+      fsx(B({x11:x11v,f29:(x11v-0xbd)&0xff,f2a:0x00,sb})); } }
+
   const f6a=L("V6A"); for(const v of SW64) f6a(B({v6a:v}));
   const f6b=L("V6B"); for(const v of SW64) f6b(B({v6b:v}));
   /* 交互层：比较腿（$03E7,x vs 流[1]）× xor 极性（$0063,$11^$0063,$12^流[0]）。
@@ -1096,6 +1109,9 @@ const G11_DECL={
   SB4:{1:1,2:1,3:1,4:16}, SB5:{1:16,2:1,3:1,4:1},
   SB6:{1:1,2:1,3:1,4:1}, SB7:{1:1,2:1,3:1,4:1},
   P29:{1:1,2:1,3:1,4:1}, P2A:{1:1,2:1,3:1,4:1},
+  /* S43X 是**多变量交叉层**（一次同时动 x11/f29/sb0/sb7），单格归因不成立 ⇒ 不进
+   * LAYER_CLASS，在声明表里登记成 null＝只登记不判据（G11 的读集交叉判据跳过它）。*/
+  S43X:{3:null,4:null},
   ALIAS:{1:"vary",2:"vary",3:"vary",4:"vary"}, ALIAS2:{1:1,2:1,3:1,4:1}};
 /* 基准腿上"这员读了哪些格"由**律自己**说（G9 用的是机器证实的读集，两份口径不同源）。*/
 const BASEREAD={};
@@ -1308,11 +1324,23 @@ for(const m of MEMBER_SPEC){ const t={};
   for(const pc of m.pcs){ const o=decode(pc);
     if(["X","Y","A","B","I","J"].includes(o.md)) t[hex4(pc)]={md:o.md,mn:o.mn}; }
   EA_STATIC[m.k]=t; }
-/* 无证人登记：这两站是**成员腿上的 sta $43,x**——本带这条腿的 X 最大 $81，base $43 加上
- * 之后仍不越页 ⇒ 回绕与不回绕给同一个 EA。同一站点在另一条腿上有证人（over=1），所以这
- * **不是几何不可能**，而是本观测带没覆盖 ⇒ 换观测带候选（见证据文档 §10）。*/
-const EA_NOWIT={"3@af0b":"成员腿 sta $43,x：本带该腿 X≤$81，未越页（同一站的另一条腿 over=1）",
-                "4@af5c":"成员腿 sta $43,x：同上"};
+/* 无证人登记＝空集。这两站（k3 $af0b／k4 $af5c＝成员判定通过后那条 sta $43,x）此前登记的是
+ * 一句诚实的覆盖不足："本带这条腿的 X 上界不够，$43+X 从不越页 ⇒ 两套口径给同一个 EA"——
+ * **不是几何不可能，只是没观测到**。add11 的交叉层 S43X 把 X 推到越页一侧、并把流块本体摆在
+ * $43,X 的回绕落点上（构造见该层注释与 add11 生产者；静态字节逐条核见 evidence/p5c15_add11.txt），
+ * 两站的区分证人都不再是零 ⇒ 登记随之撤销。
+ * ★随撤销勘正旧登记里一句抄错的因果（形状＝把"同形"读成"同站"）：原文写"同一站的另一条腿
+ *   over=1"。逐字节反汇编（tools/disph.js，与执行语义共用 core/cpu/mos6502.js 那张 SPEC 表）显示
+ *   $af0b 只能从成员判定到达（cmp #$4c/#$44/#$18/#$0d 命中 beq，或 cmp #$03 的 bcc 与 cmp #$06 的
+ *   bcs 都不成立而落穿），它自己没有第二条腿；读数里那个 over=1 属于**另一个站** $aee4——它是
+ *   $aedc lda $4a,X 的 bpl **不落穿**（bit7=1）那条路上的同形 sta $43,X。两件事被旧登记写成一件。
+ * ★撤销的**方式**才是本件要留名的地方：不是我发现旧声明过时之后手工删掉，而是 add11 跑完 G14
+ *   先自己红了"无证人声明已过时"两条。那条判据（下面 if(decl&&g.dist>0)）与登记同时存在才有意义：
+ *   登记一旦过时必然变成违例，所以它永远只是"当前观测带的豁免"，不是永久豁免。
+ * ★登记为空 ≠ 这两条声明侧判据有证人——闸门文本把这个数机器打出来（命中站点 0 条）。零证人就明写
+ *   零证人，不许因为代码还写着就当成守卫已验证；换带必然再出现登记站，故保留。当前观测带里一直
+ *   生效的只有 if(!decl&&g.dist===0)：任何站既没登记又没证人 ⇒ 立刻红。*/
+const EA_NOWIT={};
 const EAROWS=[]; const EABAD=[];
 { const rec={};
   for(const key of Object.keys(EAW)){ const g=EAW[key];
@@ -1345,7 +1373,10 @@ gate("G14-indexing-convention",
   "（pc-1 那条指令的操作码在本 SPEC 表里的模式字母＝ea() 收到的字母）失配 "+EA_SELFBAD
   +"——这一条只证明仪器记账归对了站，不是对机器的语义主张；站点集合恒等：静态解码的变址站"+
   " ⟺ 机器侧记账站，双向差额见违例；站点级判据＝区分证人>0（该站至少一次两套口径给出不同"+
-  " EA），无证人必须显式登记 "+JSON.stringify(EA_NOWIT)+"；读数 "
+  " EA），无证人必须显式登记（当前登记 "+JSON.stringify(EA_NOWIT)+"，其中命中站点 "+
+  EAROWS.filter((r)=>r.decl).length+" 条＝声明侧两条判据（声明过时即红／悬空豁免即红）此刻"+
+  "的证人条数：登记为空时这两条恒不触发，此处明写零证人，不许把还写着的代码当成已验证的守卫；"+
+  "一直生效的是未登记且无证人即红这一条）；读数 "
   +EAROWS.map((r)=>r.key+"."+r.md+"/"+r.kind+" n="+r.n+" dist="+r.dist+" over="+r.over
     +" base="+hex4(r.bmin)+".."+hex4(r.bmax)+" imax="+hex(r.imax)).join(" ")
   +"；与 G18 的分工＝G18 是律侧（absWrap/zpWide 两种错法必须被抓住），本闸门是机器侧"+

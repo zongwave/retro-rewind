@@ -16,7 +16,7 @@ ede3164730184d8c3952a409952837318335c691ca02c7909cc1b1a578a4e3cc  evidence/p5c15
 # 批次第二段（本次）：网格工具 tools/arithgrid.js 首跑→G0..G10 全过。
 # ★fix15 是**空操作草稿**（锚点选在同一行两侧，删了又插回原地；fix16 是其执行版）——
 #   与 P5c14 的 fix18/fix19 同一登记口径：登记条数 ≠ 有效改动条数。
-537df41bddfdb896bccbee4866c3ad3bb283792143ea9fbaca62198926871575  tools/arithgrid.js
+816bd6a7625bbc7ab773f5938127e5e6b0427f59cdf88e07ec5aedda6e59a939  tools/arithgrid.js
 45d5fed7b6ab12499de14c0ea2aa9928b85f2076405093a1dce07ce66e00d010  evidence/p5c15_producer_fix7.py
 ebb46a38295841d0c4818983b649f6301f63d94546ac505c6b2f9d4a601c8912  evidence/p5c15_producer_fix8.py
 117a3ccc48c7d0649d3a1aca0d6803aecc675cac8efde8bff43dd27f9e88c157  evidence/p5c15_producer_fix9.py
@@ -160,9 +160,9 @@ ff5a2b2b5fc1c4beaad78de1b7668a6876adc7357071bcc6d8a0459f91edfbbf  evidence/p5c15
 1de07f1344aa73758916c789d49f57b4154e528811791839843340a42f96e8a1  evidence/p5c15_producer_fix37.py
 e854549c98c89025e080613400cab1dabd3d66f3cc3eeef40bdf1b111f0453ac  evidence/p5c15_producer_fix38.py
 # ── 本段新增的入库产物（golden 与闸门文本；重跑必逐字节相同）──────────────────
-23202369604486ea1af53a02a6f22740eb46b6eadd4dd7802a7edd55c28e44cf  tapes/dd2_arith_grid_v1.jsonl
-c55615cafab443cc83794933dee649c0eb095e69a6438d52de9d4f722896b0dd  tapes/dd2_arith_grid_v1.gate.txt
-9e750efcd2711f2b79c46e291e938d1f4301b74e6c556930f866fae93a4b8a6c  evidence/p5c15_gate.txt
+2004ff66fa82b78875551cdab509cce89aecebe5b2354a6bda331f0407aea74a  tapes/dd2_arith_grid_v1.jsonl
+08b2e69523e049d2d1b45a777f09dc494c8f8ce24107c96a869c712bd014e776  tapes/dd2_arith_grid_v1.gate.txt
+cef6670b0587fbe47777bfa8c67fcb4bfd87b92cb075da07adeeb05741d5dd64  evidence/p5c15_gate.txt
 # ── 批次第九段（本段）：io-mirror 从观察域搬进判定域（add10＋add10b），G13 重写 ──────
 # 依据＝参照机 boards/dd2/memory.js 的总线译码，按源码结构核而不是背结论：
 #   read():67  if(addr<0x2000){ value=this.dataBus=this.mem[addr&0x7ff]; }   ← 排在 io 派发之前
@@ -208,3 +208,44 @@ d9c32ea67d788272f82ad501f1df8a2f4a72b4e4ae3be69d47e348124cd02c32  evidence/p5c15
 # 本段改前/改后闸门文本 diff 只有两行（G2 的判定点数 14192→14196、汇总行），没有任何判据翻转；
 #   19 条仍全 PASS，points=14200 判定=14196 观察=4 点行=14200 fails=0，两跑三路 cmp 全同。
 23a5e07326524329b701b88d4b2f42375c931893193a5e608a636a728159d0a6  evidence/p5c15_producer_fix39.py
+
+# ── 批次第十段（本段）：G14 两条无证人腿补证人，再撤销登记（add11＋add11b＋add11c）───────
+# 本段的验收不是"登记被删了"，而是**登记被机器判成过时之后才删**：add11 造出交叉层 S43X 之后
+#   G14 按设计红 2 条（"3@af0b／4@af5c 无证人声明已过时：现在区分证人 6 条"），add11b 才撤登记。
+#   if(decl&&g.dist>0) 这条判据与登记同时存在才有意义＝登记只是当前观测带的豁免。撤销后闸门
+#   文本改由机器打印"当前登记 {}，其中命中站点 0 条"＝明写声明侧两条判据（过时即红／悬空即红）
+#   当前零证人，不许把还写着的代码当成已验证的守卫；一直生效的是 if(!decl&&g.dist===0)。
+# 构造（S43X 层，k3/k4 各 6 点＝12 点，points 14200→14212，层 117→119）＝X 由 $aeda ldx $11 装载
+#   ⇒ 要越页只能改 $11 这一格（改入口 X 寄存器没用）；分歧条件 $43+X≥$100 ⇔ X≥$BD，回绕落点
+#   t1＝X−$BD，bit7 门读的 $4a,X 落点 t2＝X−$B6，t2−t1＝7 与 X 无关 ⇒ 把流块本体摆在 P＝t1 且把
+#   $29:$2A 也设成 P（自指摆位），sb[0] 就充当成员判定读的 RAM[$43,X]、sb[7] 就充当 bit7 门读的
+#   RAM[$4a,X]，两道门才同时过。X 取 $fd/$fe/$ff（P＝$40/$41/$42），成员值 4C/44/18/0D/03/05。
+#   ★诚实边界（层注释与 add11.txt 同口径）：本层**没有**同格的非越页对照组——非越页一侧落点在
+#   ctx 控制范围外，摆不出成员值；对照来自同形另一站（$aee4/$af35）与既有非越页点。S43X 一次同时
+#   动 x11/f29/sb0/sb7＝多变量交叉层，单格归因不成立 ⇒ 不进 LAYER_CLASS 判据，登记 null。
+# ★本段抓出并勘正**旧登记里抄错的因果**（形状＝把"同形"读成"同站"）：旧登记写"（同一站的另一条
+#   腿 over=1）"。逐字节反汇编显示 $af0b 只能从成员判定到达（四个 cmp 命中 beq，或 cmp #$03 的 bcc
+#   与 cmp #$06 的 bcs 都不成立而落穿），它没有第二条腿；那个 over=1 属于**另一个站** $aee4＝
+#   $aedc lda $4a,X 的 bpl 不落穿（bit7=1）那条路上的同形 sta $43,X。随撤销勘正，不带进新注释。
+# ★add11c 补一份**从来没存在过的证据件**：add11 的 docstring 写"静态核过，见
+#   evidence/p5c15_add11.txt"，而该文件从来不存在（本通道 evidence/ 只有 shape/gate/checksums 与
+#   生产者）。这比数字错更危险：下一批人会以为静态一半已经证过。本件用 tools/disph.js（与执行语义
+#   共用 core/cpu/mos6502.js 那张 SPEC 表）反汇编两条段＋逐条断言 35 个 (址,助记符,操作数)，断言
+#   不过不写盘；$BD/$B6 的来历也写成算术，读者不必心算。
+# ★勘正一条**清单自己写过的假话**：第九段注记写"语法门不过就不写盘"，而实现从来是先写后检
+#   （实测行号 add9 126/127、add10 109/110、add10b 175/179、fix39 50/52 都是 write_bytes 在前、
+#   node --check 在后）⇒ 那句话没有实现支撑，四次语法错都真的先写了盘，只是随后靠 git checkout
+#   复原，所以没人发现——与 fix24 空操作驱动／fix32 算完没接线同一族（这次是"文档里的守卫"）。
+#   本段起 add11b 改成先把待写内容落 tools/.syntax_gate_tmp.js 过门，过门后才写正式文件，并核对
+#   临时件与正式件哈希相同；留下的半成品用"逐块退回＋sha256 等于改前读数"复原（已验：回退后与
+#   add11 态逐字符相同，且 G14 重新红在那 2 条），不是手工敲回去。
+# 本段读数（工具自计）：19 条闸门全 PASS，points=14212 判定=14208 观察=4 点行=14212 fails=0，
+#   层 119，G14 两站 dist=6 over=6、违例 0；同参数两跑 golden／闸门文本／stdout 三路逐字节相同；
+#   golden 结构自检＝inp 宽恒 72、mcode 宽恒 82、rcode 宽恒 82（14208 判定行）＋4 行 rcode=null
+#   （why=io），head.counts 加法闭合 14208+4=14212。★add11b 相对 add11 只改注释与闸门文案 ⇒
+#   14,212 条点行逐字节未变（拿 add11 态那份 golden 的 t="p" 行 cmp 证明，不是靠叙述）。
+# ★工具哈希已同步重算 537df41b→816bd6a7（本清单第 19 行＝本次提交时状态）。
+e5ffb020fed7b3546647ccd873ac574f704f38c65396f9042a2c3dbcd2017217  evidence/p5c15_add11.txt
+b04891aa7ef6f9ea66365e4b457fbe3d5fde525f748c5cd0320d15e5795485a8  evidence/p5c15_producer_add11.py
+5713f0c1e27f30e71b94f83cd3fa4630b7ba8822043f3b88e1652d287ca33792  evidence/p5c15_producer_add11b.py
+2b2afc0ca2d87e6cda5c218e4a17781e167dee2aa8bbdb76561f122aca90e560  evidence/p5c15_producer_add11c.py

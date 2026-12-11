@@ -1,0 +1,103 @@
+# P5c15 add11c·G14 两条无证人腿 $af0b／$af5c 的**静态字节**证据（add11 构造的前提；零规则落地）
+# 生成＝python3 evidence/p5c15_producer_add11c.py（反汇编器 tools/disph.js，与执行语义共用
+#   core/cpu/mos6502.js 那张 SPEC 表 ⇒ 这里读到的助记符/寻址模式与机器解码同源，不是另抄一份表）
+# 本文件只回答**静态**一半：站内指令形状与越页算术。动态一半（证人真的出现过）在
+#   tapes/dd2_arith_grid_v1.gate.txt 的 G14 行（两站 dist/over 由机器打出来），不在这里主张。
+
+## 1. k3 $AEDA 段（k4 $AF2B 段与之逐指令同形，只有 #$05/#$07、#$04/#$06 与出口 #$06/#$08 不同）
+
+$aeda  a6 11      ldx     $11
+$aedc  b5 4a      lda     $4a,X
+$aede  10 0b      bpl     ph$0aeeb
+$aee0  a0 05      ldy     #$05
+$aee2  b1 29      lda     ($29),Y
+$aee4  95 43      sta     $43,X
+$aee6  a9 06      lda     #$06
+$aee8  4c 39 b1   jmp     $b139
+$aeeb  b5 43      lda     $43,X
+$aeed  29 7f      and     #$7f
+$aeef  c9 4c      cmp     #$4c
+$aef1  f0 14      beq     ph$0af07
+$aef3  c9 44      cmp     #$44
+$aef5  f0 10      beq     ph$0af07
+$aef7  c9 18      cmp     #$18
+$aef9  f0 0c      beq     ph$0af07
+$aefb  c9 0d      cmp     #$0d
+$aefd  f0 08      beq     ph$0af07
+$aeff  c9 03      cmp     #$03
+$af01  90 0f      bcc     ph$0af12
+$af03  c9 06      cmp     #$06
+$af05  b0 0b      bcs     ph$0af12
+$af07  a0 04      ldy     #$04
+$af09  b1 29      lda     ($29),Y
+$af0b  95 43      sta     $43,X
+$af0d  a9 06      lda     #$06
+$af0f  4c 39 b1   jmp     $b139
+$af12  a0 01      ldy     #$01
+$af14  b1 29      lda     ($29),Y
+
+## 2. 从上面这段读出来的四个事实（每条都可在 §1/§3 的字节里核）
+
+(F1) X 来自 RAM 而不是 CPU 寄存器：$aeda a6 11 = ldx $11 ⇒ X＝RAM[$11]。
+     所以观测带要控制 X，只能改 $11 这一格（本工具 ctx 的 x11 字段），改入口 X 寄存器没用。
+(F2) 成员判定之前先有一道 bit7 门：$aedc lda $4a,X / $aede bpl $aeeb ⇒ 只有 RAM[$4a,X] 的
+     bit7=0 才走得到成员判定；bit7=1 落穿到 $aee0（ldy #$05 / lda ($29),Y / $aee4 sta $43,X）。
+     ★$aee4 是**另一个站**，只是与 $af0b 同形（都是 sta $43,X）。旧登记把这两件事写成
+     "同一站的另一条腿 over=1"，是抄错的因果；随 add11b 撤销登记时勘正（见其 docstring ①）。
+(F3) 成员判定＝lda $43,X / and #$7f / 四字面量 #$4c,#$44,#$18,#$0d / 带 [3,6)（cmp #$03 bcc 出、
+     cmp #$06 bcs 出）。⇒ 判定读的是 **RAM[$43,X]**：越页与否直接决定它读哪一格。
+(F4) 两条 sta $43,X 腿各读一个不同的流字节再写回（$af09 lda ($29),Y,Y=#$04／$af5a Y=#$06），
+     写回本身不改变 X ⇒ 一次"到达 $af0b"要同时凑齐 (F1)(F2)(F3) 三件事。
+
+## 3. k4 $AF2B 段
+
+$af2b  a6 11      ldx     $11
+$af2d  b5 4a      lda     $4a,X
+$af2f  10 0b      bpl     ph$0af3c
+$af31  a0 07      ldy     #$07
+$af33  b1 29      lda     ($29),Y
+$af35  95 43      sta     $43,X
+$af37  a9 08      lda     #$08
+$af39  4c 39 b1   jmp     $b139
+$af3c  b5 43      lda     $43,X
+$af3e  29 7f      and     #$7f
+$af40  c9 4c      cmp     #$4c
+$af42  f0 14      beq     ph$0af58
+$af44  c9 44      cmp     #$44
+$af46  f0 10      beq     ph$0af58
+$af48  c9 18      cmp     #$18
+$af4a  f0 0c      beq     ph$0af58
+$af4c  c9 0d      cmp     #$0d
+$af4e  f0 08      beq     ph$0af58
+$af50  c9 03      cmp     #$03
+$af52  90 0f      bcc     ph$0af63
+$af54  c9 06      cmp     #$06
+$af56  b0 0b      bcs     ph$0af63
+$af58  a0 06      ldy     #$06
+$af5a  b1 29      lda     ($29),Y
+$af5c  95 43      sta     $43,X
+$af5e  a9 08      lda     #$08
+$af60  4c 39 b1   jmp     $b139
+
+## 4. 越页算术：为什么证人只能这样造（add11 的 S43X 层按此摆位）
+
+  两套口径的分歧点＝零页变址 $43,X 回绕 vs 不回绕。分歧出现 ⟺ $43+X ≥ $100 ⟺ X ≥ $BD。
+  回绕落点 t1＝($43+X)&$FF＝X−$BD；bit7 门读的 $4a,X 落点 t2＝($4a+X)&$FF＝X−$B6；
+  t2−t1＝$4a−$43＝7（与 X 无关）。所以只要把**流块本体**摆在 P＝t1，就有
+  RAM[P]＝sb[0] 充当 (F3) 要的成员值，RAM[P+7]＝sb[7] 充当 (F2) 要的 bit7=0——
+  两个受控落点同时成立，靠的是"流块基址 $29:$2A 也设成 P"这个自指摆位。
+
+  X($11)   $43+X    t1=$43,X回绕   t2=$4a,X回绕   P=$29:$2A   sb[0]→成员值   sb[7]→bit7
+  $fd     $140     $40           $47           $40:$00     见 tools/arithgrid.js 的 S43X 层 carr 列表          0
+  $fe     $141     $41           $48           $41:$00     见 tools/arithgrid.js 的 S43X 层 carr 列表          0
+  $ff     $142     $42           $49           $42:$00     见 tools/arithgrid.js 的 S43X 层 carr 列表          0
+
+  本层 X 取 $fd/$fe/$ff 三点（对应 P＝$40/$41/$42），成员值取 4C/44/18/0D/03/05 六种 ⇒ 每员 6 点。
+  ★诚实边界：本层**没有**同格的非越页对照组。非越页一侧要求 $43+X≤$FF，那时 (F2)(F3) 读的是
+    不受本工具 ctx 控制的 RAM 格，摆不出成员值 ⇒ 越页/不越页的对照来自同形的另一站
+    （$aee4/$af35，读数见 G14）与既有非越页点，不来自 S43X 层内部。这句话与 S43X 层注释同口径。
+
+## 5. 断言（生成时逐条核过，任一不过就不写盘）
+
+  共 35 条 (址,助记符,操作数) 断言全过：k3 19 条＋k4 16 条，覆盖 F1..F4 与两条 sta $43,X 腿。
+  算术断言：三个 X 都满足 $43+X≥$100、t1＝X−$BD、t2＝X−$B6、t2−t1＝7。
