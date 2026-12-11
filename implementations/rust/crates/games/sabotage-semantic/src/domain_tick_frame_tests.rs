@@ -2660,3 +2660,199 @@ fn the_saboteur_chain_completes_across_the_restart_boundary() {
         }
     }
 }
+
+/// P56: the right-scan mirror of P54's dig-walk — candidate ③ of the
+/// evaluation: P53/P54/P55 all walked side 1 (the left scan), so the side-2
+/// path stays untested at frame level. A quiet sky with the tall column on
+/// the right (22 → 5) beside an under-cut boundary column (21 → 1) drives
+/// the right-side detection (`ground[22] >= 3`), the right scan steps over
+/// the low boundary column and stops at 22, and the saboteur walks column
+/// 22 down three steps while raising its neighbour 21 — the exact mirror of
+/// P54, down to the diff sequence 4/2/0 and therefore the frame timing.
+/// The side-2-specific witness is the horizontal step: side 2 decrements
+/// `x_lo`, so the first step borrows (`x_lo` 0 → `$FF` → `x_hi` − 1,
+/// `x_lo` = 6) where side 1's carry only fires on the seventh step; after
+/// the seven steps the walker's `x_hi` reaches the boundary column 21, the
+/// rescan stops there and the gun arms. The walk is deterministic across
+/// the eight seeds (no RNG on the walk path); only the burst is
+/// seed-dependent.
+#[test]
+fn the_saboteur_right_scan_walk_holds_across_the_eight_seed_sweep() {
+    const RNG_LO: u16 = 0x42e4;
+    const RNG_HI: u16 = 0x42e5;
+    const FLIER_CREATE_GATE: u16 = 0x42d7;
+
+    for seed in 0..8u32 {
+        let mut m = boot_quiet_game(seed);
+        // The RNG seed lives in `$42E4/E5` — the boot seed is the
+        // high-score restore, not the RNG. Both sides read the same RAM, so
+        // the poke keeps the oracle valid; the formula is arbitrary but
+        // fixed. It only feeds the burst, never the walk.
+        m.poke(RNG_LO, seed.wrapping_mul(0x21).wrapping_add(0x13) as u8);
+        m.poke(RNG_HI, seed.wrapping_mul(0x5f).wrapping_add(0x7b) as u8);
+        // Press the para census and the flier generator so the sky stays
+        // quiet and the detection fires on the first frame.
+        m.poke(DROP_EVENT_COUNTER, 0xff);
+        m.poke(FLIER_CREATE_GATE, 0xff);
+        // Candidate ③: column 22 stands one tall (5), the boundary column
+        // 21 stands low (1) — side 2's right scan steps over 21 and stops
+        // at 22, and the walk digs 22 / raises 21 until the rescan reaches
+        // the boundary column.
+        m.poke(GROUND_BASE + 22, 5);
+        m.poke(GROUND_BASE + 21, 1);
+        let mut snap = m.domain_snapshot();
+        let input = quiet_input();
+        // One record per dig cycle: the frame, the two touched columns, the
+        // latched anim mode and the extra-drop budget.
+        let mut dig_records: Vec<(u32, u8, u8, u8, u8)> = Vec::new();
+        let mut explode_frame: Option<u32> = None;
+        let mut explode_side: u8 = 0;
+        let mut explode_walk = SaboteurWalk::default();
+        let mut explode_shrapnel: usize = 0;
+        let mut explode_prev_shrapnel: usize = 0;
+        let mut prev_shrapnel = snap.shrapnel.iter().filter(|s| s.status != 0).count();
+        for frame in 0..125u32 {
+            let g22_before = snap.ground[22];
+            tick(&mut snap, input);
+            let pc = m.run_frame(400_000);
+            assert_eq!(
+                pc, MAIN,
+                "seed {seed} frame {frame}: the machine left the loop at pc=${pc:04X}"
+            );
+            let machine = m.domain_snapshot();
+            let diffs = diff_fields(&snap, &machine);
+            assert!(
+                diffs.is_empty(),
+                "seed {seed} frame {frame}: the walk diverged: {diffs:?}"
+            );
+            if frame == 0 {
+                // The side-2 borrow witness: the first horizontal step of
+                // the cycle decrements `x_lo` from 0, the `$80` test fires
+                // the borrow — `x_hi` drops to the boundary column 21 and
+                // `x_lo` latches at 6. (Side 1's first step is the quiet
+                // `x_lo` = 1; its carry only fires on the seventh step.)
+                assert_eq!(
+                    machine.saboteur.walk_x_hi, 21,
+                    "seed {seed}: the first side-2 step did not borrow into the boundary column"
+                );
+                assert_eq!(
+                    machine.saboteur.walk_x_lo, 6,
+                    "seed {seed}: the borrow path did not latch x_lo at 6"
+                );
+            }
+            let cur_shrapnel = machine.shrapnel.iter().filter(|s| s.status != 0).count();
+            if machine.ground[22] != g22_before {
+                dig_records.push((
+                    frame,
+                    machine.ground[22],
+                    machine.ground[21],
+                    machine.saboteur.anim_mode,
+                    machine.saboteur.extra_drop,
+                ));
+            }
+            if explode_frame.is_none() && machine.exploding_gun_counter == 0x63 {
+                explode_frame = Some(frame);
+                explode_side = machine.sabotage_side;
+                explode_walk = machine.saboteur;
+                explode_shrapnel = cur_shrapnel;
+                explode_prev_shrapnel = prev_shrapnel;
+            }
+            prev_shrapnel = cur_shrapnel;
+            snap = machine;
+        }
+        // The three dig cycles — identical on all eight seeds and identical
+        // to P54's side-1 cycles (the diff sequence 4/2/0 is the mirror's
+        // own): cycle 1 raises the extra-drop budget (diff 4 → ed 10, mode
+        // 2); cycle 2 reuses mode 2 with an empty budget; cycle 3 flattens
+        // the column (mode 0). Each cycle digs column 22 one step and
+        // raises 21 one.
+        assert_eq!(
+            dig_records,
+            vec![(0, 4, 2, 2, 10), (12, 3, 3, 2, 0), (19, 2, 4, 0, 0),],
+            "seed {seed}: the right-scan dig-walk cycles moved"
+        );
+        // The explosion: the rescan reaches the boundary column 21 and the
+        // gun arms — the frame's own tail consumes the `$FF` edge and
+        // reloads the timer `$63`.
+        assert_eq!(
+            explode_frame,
+            Some(26),
+            "seed {seed}: the explosion frame moved"
+        );
+        assert_eq!(
+            explode_side, 2,
+            "seed {seed}: the explosion armed the wrong side"
+        );
+        assert!(
+            explode_shrapnel > explode_prev_shrapnel,
+            "seed {seed}: the explosion frame spawned no burst"
+        );
+        // The walk block at the explosion: the walker reached the boundary
+        // column 21 through the borrow path — `x_lo` sits back at 0 (seven
+        // steps: one borrow + six plain decrements) — and its animation
+        // completed: in-progress stays set, the countdown and the
+        // extra-drop budget are spent.
+        assert_eq!(
+            explode_walk.walk_in_progress, 1,
+            "seed {seed}: the walk cleared its in-progress flag on the explode path"
+        );
+        assert_eq!(
+            explode_walk.horizontal_mvmt, 0,
+            "seed {seed}: the walk countdown did not reach zero at the explosion"
+        );
+        assert_eq!(
+            explode_walk.walk_x_hi, 21,
+            "seed {seed}: the walker did not reach the boundary column"
+        );
+        assert_eq!(
+            explode_walk.walk_x_lo, 0,
+            "seed {seed}: the borrow path did not return x_lo to zero"
+        );
+        assert_eq!(
+            explode_walk.anim_mode, 0,
+            "seed {seed}: the anim mode did not flatten at the explosion"
+        );
+        assert_eq!(
+            explode_walk.extra_drop, 0,
+            "seed {seed}: the extra-drop budget did not empty at the explosion"
+        );
+        // The end-of-span state: the side holds at 2, column 22 is dug down
+        // to 2 and 21 raised to 4, the walk block freezes through the
+        // countdown (the tick returns early while the gun timer runs), and
+        // the timer sits at `$01` one frame before the boundary.
+        assert_eq!(snap.sabotage_side, 2, "seed {seed}: the side moved");
+        assert_eq!(snap.ground[22], 2, "seed {seed}: column 22 moved");
+        assert_eq!(snap.ground[21], 4, "seed {seed}: column 21 moved");
+        assert_eq!(
+            snap.saboteur, explode_walk,
+            "seed {seed}: the walk block moved during the countdown"
+        );
+        assert_eq!(
+            snap.exploding_gun_counter, 1,
+            "seed {seed}: the timer did not reach $01 at the span's end"
+        );
+        // The boundary frame: the timer hits zero, the machine leaves the
+        // frame for warm init and parks in the key loop, and the tick's only
+        // divergence is the domain-only sticky flag (the P43 contract).
+        tick(&mut snap, input);
+        let pc = m.run_frame(400_000);
+        assert_eq!(
+            pc, KEYLOOP,
+            "seed {seed}: the boundary frame did not leave the loop"
+        );
+        let machine = m.domain_snapshot();
+        assert_eq!(
+            diff_fields(&snap, &machine),
+            vec!["restart_pending: domain=true machine=false"],
+            "seed {seed}: the boundary frame diverged beyond the sticky flag"
+        );
+        assert!(
+            snap.restart_pending,
+            "seed {seed}: the tick did not raise the sticky flag"
+        );
+        assert_eq!(
+            snap.exploding_gun_counter, 0,
+            "seed {seed}: the timer did not reach zero"
+        );
+    }
+}

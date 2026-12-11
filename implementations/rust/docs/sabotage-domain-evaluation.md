@@ -462,6 +462,25 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
    ——saboteur 需再走 walk-in cycle）。机制事实：重启后 warm init 全量复位地面表
    ——地形损坏不跨游戏保留，重启后场景 = 新鲜 quiet 游戏（para/flier 闸复位、
    生成恢复），域完全建模。
+   **P56 破坏者右扫描镜像行走帧级取证落地**：`domain_tick_frame_tests.rs`
+   新增 `the_saboteur_right_scan_walk_holds_across_the_eight_seed_sweep`——
+   P53/P54/P55 均 side 1（左扫描），side-2 路径帧级无覆盖：扫描方向（X 自
+   20 递增）、水平步借位（x_lo−1，逢 `$80` 借位 x_hi−1 / x_lo=6）与边界
+   爆炸列（21 vs 16）均与 side 1 不同。刺激镜像 P54（quiet boot + RNG poke
+   + `$42D6`/`$42D7`=0xFF + ground[22]=5 / ground[21]=1，ground[20] 留
+   boot=4）。八 seed × 125 帧 + 边界帧**全数零分歧**。链钉死（八 seed 全同）：
+   检测走 ground[22]≥3→side 2（ground[16]=3<4、ground[21]=1<4 均 fail），右
+   扫描跳过 21（1<4）停于 22（5≥1）；三挖掘周期与 P54 完全同构（diff 4/2/0
+   → ed 10/0/0，帧 0/12/19：g22 5→4→3→2、g21 1→2→3→4）；**side-2 专属证人
+   （帧 0）**：首个水平步即借位——x_lo 0→`$FF`→x_hi 22→21、x_lo 锁 6（side 1
+   首步是安静的 x_lo=1，进位第七步才触发）；f26 重扫描停 21（g21=4 ≥
+   g20=4）→ side 2 ∧ col==21 → ExplodeGun（`$FF` 边被帧尾消费：angle 0、
+   type-4 burst 0→14 槽位饱和、reload `$64`→`$63`）；f26..f124 timer 倒计时
+   （walk 冻结，x_hi=21/x_lo=0 保持）；f125 timer 归零 → warm init 停 key
+   loop，tick 唯一分歧 = 域 only `restart_pending`（P43 边界契约）。机制事实：
+   side 2 七步水平位移 = 一次借位 + 六次普通减，x_lo 回 0 / x_hi−1（镜像
+   side 1 的六次普通加 + 一次进位）；diff 序列 4/2/0 与 side 1 镜像对称，帧
+   时序完全相同。
 5. **前端接入**：原生/WASM 渲染端口；兼容后端继续作为回归 oracle。
 
 每阶段独立提交、独立门禁；任何阶段都不得修改 `sabotage-semantic` 的行为。
@@ -549,7 +568,16 @@ dig-walk span 驮过重启边界，八 seed ×（125 帧 + 重启 + 40 帧）零
 `check_fall_hit` 的 `$FF` 标记链建模（pending-evidence 族，若建模可把 P52 的直
 poke 换成碰撞自然路径）；② 多列挖掘图案（neighbour-raise 扫描回弹）或模式 1/3
 的帧级推进（若直 poke 多列可钉）；③ side 2（右扫描）帧级 dig-walk（P53/P54/P55
-均 side 1）。
+均 side 1）。——P56 落地：候选③——镜像 P54 刺激（ground[22]=5 /
+ground[21]=1），八 seed × 125 帧 + 边界帧零分歧，三挖掘周期（帧 0/12/19，
+diff 4/2/0 镜像 side 1）→ 边界爆炸（f26，side 2 ∧ col==21）→ timer → 游戏
+结束边界（f125 restart_pending）全钉；side-2 专属证人：首个水平步即借位
+（x_hi 22→21、x_lo 锁 6），七步 x_lo 回 0 达边界列 21——见第 5 节）。P57
+候选（深化方向）：① para-para 碰撞 `check_fall_hit` 的 `$FF` 标记链建模
+（pending-evidence 族，若建模可把 P52 的直 poke 换成碰撞自然路径）；② 多列
+挖掘图案（neighbour-raise 扫描回弹）或模式 1/3 帧级推进（若直 poke 多列可
+钉）；③ side 2 全链镜像扩展（自然 breach 链——para 落地抬 g21 3→4 → 立即
+爆炸——或重启边界 P55 镜像，视探针裁决）。
 
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。

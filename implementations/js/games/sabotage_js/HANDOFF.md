@@ -1,5 +1,14 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P56 sabotage-domain D4 第三十九片：破坏者右扫描镜像行走帧级取证——候选③，八 seed × 125 帧 + 边界帧零分歧，三挖掘周期 + 借位证人 + 边界爆炸 + timer + 游戏结束边界全钉（side 2 镜像，Rust 领域线）
+
+- **动机（计划内）**：P56 候选③——side 2（右扫描）帧级 dig-walk。P53/P54/P55 均 side 1（左扫描），side-2 路径帧级无覆盖：扫描方向（X 自 20 递增）、水平步借位（x_lo−1，逢 `$80` 借位 x_hi−1 / x_lo=6）、边界爆炸列（21 vs 16）均与 side 1 不同。routine 级夹具（P22 族）已钉借位/进位，本片钉帧级集成。
+- **路线裁决（探针先行）**：镜像 P54 刺激跑直探针——quiet boot + RNG poke（lo=seed*0x21+0x13、hi=seed*0x5f+0x7b）+ `$42D6`/`$42D7`=0xFF + ground[22]=5 / ground[21]=1（ground[20] 留 boot=4）× seed 0-7 × 125 帧 + 边界帧：八 seed 全 CLEAN——检测走 ground[22]≥3→side 2（ground[16]=3<4、ground[21]=1<4 均 fail）、右扫描跳过 21（1<4）停于 22（5≥1）、三周期证人与 P54 完全同构（diff 4/2/0 → ed 10/0/0，帧 0/12/19）、爆炸 f26 side=2、walk_x_hi=21 / x_lo=0、边界帧 KEYLOOP + 仅 restart_pending → 写正式测试。
+- **链钉死（八 seed 全同）**：f0 检测武装 side 2，cycle 1 认领列 22（dig 5→4、raise 21: 1→2，diff=4 → ed=10、mode 2、walk_y=`$A4`）；**side-2 专属证人（帧 0）**：首个水平步即借位——x_lo 0→`$FF`→x_hi 22→21、x_lo 锁 6（side 1 首步是安静的 x_lo=1，进位第七步才触发）；f0-f6 水平步；f7-f11 MoveDown（ed 10→0，y +2/帧）；f12 cycle 2（g22 4→3、g21 2→3，diff=2 → ed=0、mode 2）；f19 cycle 3（g22 3→2、g21 3→4，diff=0 → mode 0）；f19-f25 水平步；**f26 重扫描停 21（g21=4 ≥ g20=4）→ side 2 ∧ col==21 → 爆炸**：`$FF` 边被帧尾 gun-timer 消费（angle 0、type-4 burst 0→14 槽位饱和、reload `$64`→`$63`），walker 已到列 21（hi=21、lo=0、mvmt=0、mode=0、ed=0）；f26..f124 timer `$63`→`$01`（walk 冻结）；**f125 timer 归零 → 机器离开帧进 warm init 停 key loop，tick 唯一分歧 = 域 only `restart_pending`（P43 边界契约）**。
+- **机制事实（新）**：side 2 七步水平位移 = 一次借位 + 六次普通减——x_lo 回 0、x_hi−1（镜像 side 1 的六次普通加 + 一次进位 x_lo 回 0 / x_hi+1），七步即达边界列。diff 序列 4/2/0 与 side 1 单列刺激镜像对称，帧时序完全相同（周期 0/12/19、爆炸 f26、边界 f125）。side 2 与 side 1 是同一机制的两个镜像实例，域模型两侧零分歧证明对称建模正确。
+- **门禁（工作区）**：semantic --lib **202**（201+1）/ domain lib **243** / 集成 3（golden/smoke/tape_digest）+ sabotage golden / fmt --check / clippy domain 0 警告、semantic 新代码 0 警告（既有 22 条在未触碰文件）/ rustdoc 零漂移（21=21，改动文件是 `cfg(test)` 模块）/ check_generated OK。
+- **P57 候选**：① para-para 碰撞 `check_fall_hit` 的 `$FF` 标记链建模（pending-evidence 族，需屏/探针建模——若建模可把 P52 的直 poke 换成碰撞自然路径）；② 多列挖掘图案（neighbour-raise 扫描回弹）或模式 1/3 帧级推进（若直 poke 多列可钉）；③ side 2 全链镜像扩展（自然 breach 链——para 落地抬 g21 3→4 → 立即爆炸——或重启边界 P55 镜像，视探针裁决）。
+
 ## 2026-12-11 P55 sabotage-domain D4 第三十八片：破坏者全链跨重启边界端到端取证——候选②，八 seed ×（125 帧 + 重启 + 40 帧）零分歧，dig-walk → 边界爆炸 → timer → 游戏结束 → keyless → 重启 → 地形复位 → 锁步恢复全链钉死（Rust 领域线）
 
 - **动机（计划内）**：P55 候选②——破坏者链触发的游戏结束后续场景。P53 钉死自然检测→爆炸链、P54 钉死 dig-walk 周期，但都停在游戏结束边界；saboteur 的重启后侧未测。本片把 P54 dig-walk span 驮过边界，完成 saboteur 全链端到端。
