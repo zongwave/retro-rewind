@@ -40,7 +40,7 @@ function delayCycles(p50, x) {              // $0303: 内层 DEX/BNE ≈5cy × $
 }
 function burn(w, cycles) { w.cycles += cycles; }        // 溢出在 tick 末折算成 wait 帧
 function r0303(w, p50, x) { burn(w, delayCycles(p50, x)); }
-function tone(w, n) { burn(w, n * 20); }                // $FCA8 BELL × n（$11D1/$11E1 的 $09CA 计数）
+function tone(w, n) { burn(w, n * 20); if (w.onTone) w.onTone(n); }   // $FCA8 BELL × n；onTone 可选音频钩子（不改时序/确定性）
 
 // ---------- 2. 常量表（证据地址见注释） ----------
 // 玩家姿态号 $E8：键→姿态机 $0C16（bit6=1 为面向右的一组，bit6=0 面向左的一组）

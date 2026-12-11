@@ -69,12 +69,47 @@
   world.best = Swash.readBest ? Swash.readBest() : 0;
   world.assets = (typeof SWASH_ASSETS !== 'undefined') ? SWASH_ASSETS : null;
 
+  // ---- $C030 speaker: onTone(n) fires from game.js tone() (/ $FCA8 BELL x n) ----
+  // WebAudio must start inside a user gesture (autoplay policy); pure sounds are
+  // square-wave clicks at ~1 kHz, one per BELL, spaced like the Apple II bell.
+  let actx = null, audioGain = null, audioStart = null;
+  function initAudio() {
+    if (actx) { if (actx.state === 'suspended') actx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    actx = new AC();
+    audioGain = actx.createGain();
+    audioGain.gain.value = 0.10;
+    audioGain.connect(actx.destination);
+    audioStart = null;
+    if (actx.state === 'suspended') actx.resume();
+  }
+  function playTone() {
+    if (!actx || actx.state !== 'running') return;
+    const t0 = Math.ceil(actx.currentTime * 1000) / 1000 + 0.005;
+    if (audioStart === null || t0 > audioStart + 0.3) audioStart = t0;
+    const osc = actx.createOscillator();
+    const g = actx.createGain();
+    osc.type = 'square';
+    osc.frequency.value = 1000;
+    g.gain.setValueAtTime(0.0001, audioStart);
+    g.gain.exponentialRampToValueAtTime(1.0, audioStart + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, audioStart + 0.09);
+    osc.connect(g); g.connect(audioGain);
+    osc.start(audioStart); osc.stop(audioStart + 0.10);
+    audioStart += 0.10;
+  }
+  world.onTone = function (n) {
+    for (let i = 0; i < n; i++) playTone();
+  };
+
   // —— 输入模型（P9 起与原机一致）———————————————————————————————
   // 对局中：键值进 keyQueue（硬件锁存 $C000/$C010 ⇒ 一帧只认最后一个键，无长按连发）
   // boot/instr：走打字机流程的文本键（N 跳过 / I 看说明 / 任意键回标题）
   // title/over：一次性 anyPress 边沿（原机 $1B49 PRESS ANY KEY 死等）
   const statusEl = document.getElementById('status');
   window.addEventListener('keydown', function (e) {
+    initAudio();
     const ch = (e.key || '').toUpperCase();
     if (world.state === 'playing') {
       const code = Swash.KEYMAP[ch];
@@ -87,7 +122,7 @@
     }
     if (e.code && e.code.indexOf('Arrow') === 0) e.preventDefault();
   });
-  canvas.addEventListener('mousedown', function () { world.anyPress = true; canvas.focus(); });
+  canvas.addEventListener('mousedown', function () { initAudio(); world.anyPress = true; canvas.focus(); });
   canvas.focus(); if (window.focus) window.focus();
 
   // ---- gesture rings: zone decided by touch angle, same latch model as keyboard ----
@@ -111,6 +146,7 @@
       touchPress(z);
     }
     el.addEventListener('pointerdown', function (e) {
+      initAudio();
       if (e.preventDefault) e.preventDefault();
       activeId = e.pointerId !== undefined ? e.pointerId : 1;
       lastZone = null;
