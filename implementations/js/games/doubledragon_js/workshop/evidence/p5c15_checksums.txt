@@ -16,7 +16,7 @@ ede3164730184d8c3952a409952837318335c691ca02c7909cc1b1a578a4e3cc  evidence/p5c15
 # 批次第二段（本次）：网格工具 tools/arithgrid.js 首跑→G0..G10 全过。
 # ★fix15 是**空操作草稿**（锚点选在同一行两侧，删了又插回原地；fix16 是其执行版）——
 #   与 P5c14 的 fix18/fix19 同一登记口径：登记条数 ≠ 有效改动条数。
-17ac557aeebccc53cea19d8a47d8b17531facf148df79a175c24d6f2deb9a8c9  tools/arithgrid.js
+d9402b3f3f9c06b4a5d9d19dadb00d4a8fc20b0a2b6838468f899b5b65c14645  tools/arithgrid.js
 45d5fed7b6ab12499de14c0ea2aa9928b85f2076405093a1dce07ce66e00d010  evidence/p5c15_producer_fix7.py
 ebb46a38295841d0c4818983b649f6301f63d94546ac505c6b2f9d4a601c8912  evidence/p5c15_producer_fix8.py
 117a3ccc48c7d0649d3a1aca0d6803aecc675cac8efde8bff43dd27f9e88c157  evidence/p5c15_producer_fix9.py
@@ -51,3 +51,7 @@ d9929f24de4eebaf19b04b0f6dfd538f66cfc02de1853e9c0b4fa9906c7ced25  evidence/p5c15
 # 从此 add4 起补丁脚本改**两趟式**（先全部校验锚点，全中才统一替换）。
 a1cba079e768852ef173a299895596b4f503a4d83bc85e3ce6f2c1c45627a12e  evidence/p5c15_producer_add4.py
 8afdbf8a0bc62911b9b7eaf575386404030eaf98e41b43b03e15f5149af92a10  evidence/p5c15_producer_add5.py
+# 批次第四段（fix29）：clob 字段名与实现不一致——注释说"种植互撞"，实现传的是**跑完之后**
+# 的内存 ⇒ 报的是"程序自己写了这格"（k1/k2 每条点都算覆写），于是 G11 想要的别名过滤器
+# 根本不存在（决策码种数实测全为 0）。改法＝只换比较对象（跑前种植快照），程序写面仍归 G8。
+09e073106811c5cf2c48022b00c685381aa2f8e8dc870f732d91fcbf77eceedf  evidence/p5c15_producer_fix29.py

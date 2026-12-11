@@ -197,7 +197,11 @@ function plant(ram,ctx){ const pl=plan(ctx), rnd=mulberry32(ctx.seed);
   for(let i=0;i<RAM_N;i++) ram[i]=(ctx.flag&FLAG.pat)?winPat(i):((rnd()*256)|0);
   for(const [a,v] of pl.out){ if(a>=RAM_N) continue; ram[a]=v; }
   return pl; }
-/* 别名/覆写登记：种植序里"我打算给 C 格的值"被后面的种植盖掉了多少格 */
+/* 种植互撞登记：种植序里"我打算给 C 格的值"被**后面的种植**盖掉了多少格。
+ * ★比较对象必须是**跑前**的种植快照：拿跑完的内存比，报的是"程序自己写了这格"
+ *   （k1/k2 体内本来就要 sta $2B ⇒ 每条点都算覆写），那个是 G8 的写面，不是别名。
+ *   这个字段是 G11 无关性矩阵的过滤器：互撞的点上"某一格的值变了"必然连带别的格，
+ *   拿它判"死值"会假报警，所以这类点从决策码种数里摘出去，另由 G15 公开。*/
 function clobbers(ctx,ram,pl){ const hit=[];
   for(const [cls,[a,v]] of pl.intend) if(a<RAM_N&&ram[a]!==v) hit.push(cls);
   return hit; }
@@ -318,7 +322,7 @@ function execMachine(ctx,ramPre){ const m=MEMBER_SPEC.find((x)=>x.k===ctx.k);
     r43:rb(c.s43),r4a:rb(c.s4a),r41e:rb(c.m41),r3e7:rb(c.s3e),
     r63a:rb(c.v6a),r63b:rb(c.v6b),r11:rb(0x11),r12:rb(0x12),
     legObs:legObs(m.k,pcs),spEntry:ctx.sp&0xff,intr:RUN_INT,
-    clob:clobbers(ctx,mem.subarray(RAM_LO,RAM_LO+RAM_N),pl),cells:c}; }
+    clob:clobbers(ctx,snap,pl),cells:c}; }
 /* ── 实现②：受限指令级模型（28 个操作码自己实现，越界即抛）───────────────────
  * 标志位布局与参照机一致：bit7 N／bit6 V／bit5 恒 1／bit4 b 影子／bit3 D／bit2 I／
  * **bit1 是 Z**／bit0 C（core/cpu/mos6502.js:65）。b/D/I 是体内没人写的透传位。
