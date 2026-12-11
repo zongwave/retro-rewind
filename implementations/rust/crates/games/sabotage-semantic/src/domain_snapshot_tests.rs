@@ -25,6 +25,7 @@ fn snapshot_maps_documented_ram_layout() {
     m.poke(0x42d9, 0x09);
     m.poke(0x42da, 0x01);
     m.poke(0x42db, 0x0c);
+    m.poke(0x5b28, 0x01);
     m.poke(0x42e2, 0x34);
     m.poke(0x42e3, 0x12);
     m.poke(0x42e4, 0xcd);
@@ -62,15 +63,25 @@ fn snapshot_maps_documented_ram_layout() {
 
     m.poke(0x43e5 + 5, 0x04);
 
+    // Bomb slots are nine parallel arrays at $6B49..$6B5A.
     m.poke(0x6b49, 0x01);
-    m.poke(0x6b4a, 0x02);
-    m.poke(0x6b4b, 0x03);
-    m.poke(0x6b4c, 0x04);
-    m.poke(0x6b4d, 0x05);
-    m.poke(0x6b4e, 0x06);
-    m.poke(0x6b4f, 0x07);
-    m.poke(0x6b50, 0x08);
-    m.poke(0x6b51, 0x09);
+    m.poke(0x6b4b, 0x02);
+    m.poke(0x6b4d, 0x03);
+    m.poke(0x6b4f, 0x04);
+    m.poke(0x6b51, 0x05);
+    m.poke(0x6b53, 0x06);
+    m.poke(0x6b55, 0x07);
+    m.poke(0x6b57, 0x08);
+    m.poke(0x6b59, 0x09);
+    m.poke(0x6b4a, 0x11);
+    m.poke(0x6b4c, 0x12);
+    m.poke(0x6b4e, 0x13);
+    m.poke(0x6b50, 0x14);
+    m.poke(0x6b52, 0x15);
+    m.poke(0x6b54, 0x16);
+    m.poke(0x6b56, 0x17);
+    m.poke(0x6b58, 0x18);
+    m.poke(0x6b5a, 0x19);
 
     for slot in 0..14u16 {
         m.poke(0x5850 + slot, 0x10 + slot as u8);
@@ -105,6 +116,8 @@ fn snapshot_maps_documented_ram_layout() {
     assert_eq!(s.delay_counter, 9);
     assert!(s.is_bomber_mode());
     assert_eq!(s.bomb_drop_counter, 0x0c);
+    assert_eq!(s.sabotage_side, 1);
+    assert!(s.sabotage_active());
     assert_eq!(s.heli_mode_counter, 0x1234);
     assert_eq!(s.rng_state, 0xabcd);
     assert_eq!(s.para_drop_threshold, 0x21);
@@ -152,6 +165,17 @@ fn snapshot_maps_documented_ram_layout() {
     assert_eq!(bomb.x_hi, 7);
     assert_eq!(bomb.y, 8);
     assert_eq!(bomb.velocity_index, 9);
+
+    let bomb1 = s.bombs[1];
+    assert_eq!(bomb1.old_status, 0x11);
+    assert_eq!(bomb1.old_x_lo, 0x12);
+    assert_eq!(bomb1.old_x_hi, 0x13);
+    assert_eq!(bomb1.old_y, 0x14);
+    assert_eq!(bomb1.status, 0x15);
+    assert_eq!(bomb1.x_lo, 0x16);
+    assert_eq!(bomb1.x_hi, 0x17);
+    assert_eq!(bomb1.y, 0x18);
+    assert_eq!(bomb1.velocity_index, 0x19);
 
     let frag = s.shrapnel[3];
     assert_eq!(frag.x_pixel_x8, 0x13);
@@ -248,7 +272,7 @@ fn domain_state_mirrors_semantic_machine_for_1200_frames() {
             observed[2] |= para.is_active();
         }
         for (slot, bomb) in snapshot.bombs.iter().enumerate() {
-            assert_eq!(bomb.status, m.peek(0x6b49 + (slot * 9 + 4) as u16));
+            assert_eq!(bomb.status, m.peek(0x6b51 + slot as u16));
             observed[3] |= bomb.is_active();
         }
         for (slot, frag) in snapshot.shrapnel.iter().enumerate() {

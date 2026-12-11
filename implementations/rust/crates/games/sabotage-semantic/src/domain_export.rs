@@ -17,6 +17,7 @@ const BUTTON_FIRE_COUNTER: usize = 0x42d8;
 const DELAY_COUNTER: usize = 0x42d9;
 const BOMBER_MODE: usize = 0x42da;
 const BOMB_DROP_COUNTER: usize = 0x42db;
+const SABOTAGE_SIDE: usize = 0x5b28;
 const DIFFICULTY: usize = 0x42e0;
 const DESIRED_GUN_ANGLE: usize = 0x42e1;
 const HELI_MODE_COUNTER: usize = 0x42e2;
@@ -35,8 +36,15 @@ const FLIER_STRIDE: usize = 10;
 const PARA_BASE: usize = 0x436d;
 const PARA_STRIDE: usize = 5;
 const GROUND_BASE: usize = 0x43e5;
-const BOMB_BASE: usize = 0x6b49;
-const BOMB_STRIDE: usize = 9;
+const BOMB_OLD_STATUS: usize = 0x6b49;
+const BOMB_OLD_X_LO: usize = 0x6b4b;
+const BOMB_OLD_X_HI: usize = 0x6b4d;
+const BOMB_OLD_Y: usize = 0x6b4f;
+const BOMB_STATUS: usize = 0x6b51;
+const BOMB_X_LO: usize = 0x6b53;
+const BOMB_X_HI: usize = 0x6b55;
+const BOMB_Y: usize = 0x6b57;
+const BOMB_VELOCITY_INDEX: usize = 0x6b59;
 
 const SHRP_X_PIXEL_X8: usize = 0x5850;
 const SHRP_X_COLUMN: usize = 0x585e;
@@ -70,6 +78,7 @@ pub fn snapshot(bus: &Apple2Bus) -> DomainSnapshot {
         delay_counter: ram[DELAY_COUNTER],
         bomber_mode: ram[BOMBER_MODE],
         bomb_drop_counter: ram[BOMB_DROP_COUNTER],
+        sabotage_side: ram[SABOTAGE_SIDE],
         heli_mode_counter: word(ram, HELI_MODE_COUNTER),
         rng_state: word(ram, RNG_STATE),
         para_drop_threshold: ram[PARA_DROP_THRESHOLD],
@@ -80,7 +89,7 @@ pub fn snapshot(bus: &Apple2Bus) -> DomainSnapshot {
         shells: std::array::from_fn(|slot| shell(ram, SHELL_BASE + slot * SHELL_STRIDE)),
         fliers: std::array::from_fn(|slot| flier(ram, FLIER_BASE + slot * FLIER_STRIDE)),
         paras: std::array::from_fn(|slot| para(ram, PARA_BASE + slot * PARA_STRIDE)),
-        bombs: std::array::from_fn(|slot| bomb(ram, BOMB_BASE + slot * BOMB_STRIDE)),
+        bombs: std::array::from_fn(|slot| bomb(ram, slot)),
         shrapnel: std::array::from_fn(|slot| shrapnel(ram, slot)),
     }
 }
@@ -124,17 +133,17 @@ fn para(ram: &[u8], base: usize) -> Para {
     }
 }
 
-fn bomb(ram: &[u8], base: usize) -> Bomb {
+fn bomb(ram: &[u8], slot: usize) -> Bomb {
     Bomb {
-        old_status: ram[base],
-        old_x_lo: ram[base + 1],
-        old_x_hi: ram[base + 2],
-        old_y: ram[base + 3],
-        status: ram[base + 4],
-        x_lo: ram[base + 5],
-        x_hi: ram[base + 6],
-        y: ram[base + 7],
-        velocity_index: ram[base + 8],
+        old_status: ram[BOMB_OLD_STATUS + slot],
+        old_x_lo: ram[BOMB_OLD_X_LO + slot],
+        old_x_hi: ram[BOMB_OLD_X_HI + slot],
+        old_y: ram[BOMB_OLD_Y + slot],
+        status: ram[BOMB_STATUS + slot],
+        x_lo: ram[BOMB_X_LO + slot],
+        x_hi: ram[BOMB_X_HI + slot],
+        y: ram[BOMB_Y + slot],
+        velocity_index: ram[BOMB_VELOCITY_INDEX + slot],
     }
 }
 

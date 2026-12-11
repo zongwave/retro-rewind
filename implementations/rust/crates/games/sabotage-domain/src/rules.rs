@@ -1,0 +1,428 @@
+//! D3: pure, machine-independent rules.
+//!
+//! Every function here is a direct re-expression of a verified compatibility
+//! routine in `sabotage-semantic`; the routine entry addresses are cited so the
+//! two implementations can be diffed. Nothing in this module reads or writes
+//! Apple II memory, CPU registers, bus cycles or soft switches.
+//!
+//! The behavioural oracle remains `sabotage-semantic`: `domain_rules_tests.rs`
+//! runs the cited routines from controlled entry states and compares their
+//! observable results with these functions.
+
+use crate::entities::{Bomb, Para};
+use crate::score::Bcd16;
+use crate::state::DomainSnapshot;
+
+/// `$440D`: paratrooper drop probability per difficulty (`/256`).
+pub const PARA_THRESHOLDS: [u8; 6] = [0x50, 0x78, 0xa0, 0xc8, 0xe6, 0xfe];
+/// `$4413`: flier creation probability per difficulty (`/256`).
+pub const FLIER_THRESHOLDS: [u8; 6] = [0x40, 0x64, 0x90, 0xae, 0xd6, 0xfe];
+/// `$6277`: minimum flier row per difficulty.
+pub const FLIER_ROWS: [u8; 6] = [0x04, 0x12, 0x20, 0x2e, 0x3c, 0x4a];
+/// `$60AE`: paratrooper body byte per row offset 0..=9.
+pub const PARA_BODY_MASK: [u8; 10] = [0x1c, 0x3e, 0x7f, 0x41, 0x2a, 0x3e, 0x5d, 0x1c, 0x14, 0x22];
+/// `$6BC7`: bomb sprite row offsets (row * 8).
+pub const BOMB_ROW_OFFSETS: [u8; 7] = [0x00, 0x08, 0x10, 0x18, 0x20, 0x28, 0x30];
+/// `$6BCE`: seven bomb sprite rows, eight bytes each.
+pub const BOMB_IMAGES: [[u8; 8]; 7] = [
+    [0xb8, 0x80, 0xfc, 0x80, 0xfc, 0x80, 0xb8, 0x80],
+    [0xf0, 0x80, 0xf8, 0x81, 0xf8, 0x81, 0xf0, 0x80],
+    [0xe0, 0x81, 0xf0, 0x83, 0xf0, 0x83, 0xe0, 0x81],
+    [0xc0, 0x83, 0xe0, 0x87, 0xe0, 0x87, 0xc0, 0x83],
+    [0x80, 0x87, 0xc0, 0x8f, 0xc0, 0x8f, 0x80, 0x87],
+    [0x80, 0x8e, 0x80, 0x9f, 0x80, 0x9f, 0x80, 0x8e],
+    [0x80, 0x9c, 0x80, 0xbe, 0x80, 0xbe, 0x80, 0x9c],
+];
+
+/// `$4EDE`: HIRES byte column (1..=40) for a 0..=279 pixel.
+pub const fn x_pixel_to_column(x_pixel: u16) -> u8 {
+    (x_pixel / 7 + 1) as u8
+}
+
+/// `$4FF6`: HIRES bit mask for a 0..=279 pixel.
+pub const fn x_pixel_mask(x_pixel: u16) -> u8 {
+    1u8 << (x_pixel % 7)
+}
+
+/// Table lookup that mirrors the original's unclamped index: callers pass a
+/// difficulty that the game keeps in `0..=5`.
+pub fn table_at(table: &[u8; 6], difficulty: u8) -> u8 {
+    table[difficulty as usize % 6]
+}
+
+/// `$5BB8`: 16-bit packed-BCD add, exactly the NMOS decimal `ADC` sequence.
+///
+/// The original stores the addend in `A`/`X`, then runs
+/// `LDA $42EB; ADC $5BE4; STA $42EB; LDA $42EC; ADC $5BE5; STA $42EC`.
+/// `LDA` does not touch carry, so the low-byte decimal carry propagates into
+/// the high byte.
+pub fn add_score(current: Bcd16, delta: Bcd16) -> Bcd16 {
+    let (lo, carry) = adc_decimal(current.lo, delta.lo, false);
+    let (hi, _) = adc_decimal(current.hi, delta.hi, carry);
+    Bcd16::new(lo, hi)
+}
+
+/// `$5BE6`: 16-bit packed-BCD subtract, clamped to zero on borrow.
+///
+/// The original subtracts low then high with the carry chain and tests the
+/// final carry; when it is clear (borrow) both score bytes are overwritten
+/// with zero.
+pub fn subtract_score_clamped(current: Bcd16, delta: Bcd16) -> Bcd16 {
+    let (lo, carry) = sbc_decimal(current.lo, delta.lo, true);
+    let (hi, carry) = sbc_decimal(current.hi, delta.hi, carry);
+    if carry {
+        Bcd16::new(lo, hi)
+    } else {
+        Bcd16::ZERO
+    }
+}
+
+/// `$441C`: paratroopers are only considered while no saboteur is on the
+/// ground, no mode/delay transition is pending and the bomber phase is off.
+pub fn para_drop_gate_open(snapshot: &DomainSnapshot) -> bool {
+    snapshot.sabotage_side == 0 && snapshot.delay_counter == 0 && snapshot.bomber_mode == 0
+}
+
+/// `$6928`: bombs only drop during the bomber phase, outside a delay, while
+/// the wave still has bombs left.
+pub fn bomb_drop_gate_open(snapshot: &DomainSnapshot) -> bool {
+    snapshot.bomber_mode != 0 && snapshot.delay_counter == 0 && snapshot.bomb_drop_counter != 0
+}
+
+/// `$619A`: fliers are only created while no saboteur is on the ground and no
+/// mode/delay transition is pending.
+pub fn flier_create_gate_open(snapshot: &DomainSnapshot) -> bool {
+    snapshot.sabotage_side == 0 && snapshot.delay_counter == 0
+}
+
+/// `$41CA-$41E5`: move the turret at most four angle units toward the target.
+///
+/// The original computes `desired - current` as an 8-bit signed delta, clamps
+/// it to `[-4, 4]` and adds it back. The signed interpretation is the
+/// original's, including its wraparound for deltas outside `-128..=127`.
+pub fn gun_turn_step(current: u8, desired: u8) -> u8 {
+    let delta = desired.wrapping_sub(current) as i8;
+    current.wrapping_add(delta.clamp(-4, 4) as u8)
+}
+
+/// `$4171-$4198`: keyboard turret adjustment.
+///
+/// `D` (`$C4`) adds six units clamped to 52; `F` (`$C6`) subtracts six
+/// clamped to 4; any other key does not move the turret (`None`, the caller
+/// fires instead).
+pub fn adjust_gun_angle(desired: u8, key: u8) -> Option<u8> {
+    match key {
+        0xc4 => Some(desired.saturating_add(6).min(52)),
+        0xc6 => Some(desired.saturating_sub(6).max(4)),
+        _ => None,
+    }
+}
+
+/// `$4CE6`: two paratroopers overlap when they share a column, occupy
+/// different slots and their rows are within `[-4, +9]`.
+///
+/// `drawn` is the paratrooper currently being drawn (`$7B`/`$7D`); `other` is
+/// the slot being scanned. The routine only explodes `other`, and only when
+/// it is not already in free fall.
+pub fn para_pair_collision(drawn: &Para, drawn_offset: u8, other: &Para, other_offset: u8) -> bool {
+    if other.status | other.old_status == 0 {
+        return false;
+    }
+    if other.x != drawn.x || other_offset == drawn_offset {
+        return false;
+    }
+    let high = drawn.y.wrapping_add(9);
+    if other.y > high {
+        return false;
+    }
+    let low = other.y.wrapping_add(4);
+    if low < drawn.y {
+        return false;
+    }
+    other.status != 0xff
+}
+
+/// `$6018`: shell-versus-paratrooper window and body-mask test.
+///
+/// The routine uses the paratrooper's *previous* status and row (`$436E` /
+/// `$4371`) because that is the sprite currently on screen. Free-falling
+/// paratroopers (`old_status` bit 7 set) only collide from row offset 4 down.
+pub fn shell_hits_para(shell_x_pixel: u16, shell_y: u8, para: &Para) -> bool {
+    if para.old_status == 0 {
+        return false;
+    }
+    if para.x != x_pixel_to_column(shell_x_pixel) {
+        return false;
+    }
+    let dy = shell_y.wrapping_sub(para.old_y);
+    if dy & 0x80 != 0 || dy >= 10 {
+        return false;
+    }
+    if para.old_status & 0x80 != 0 && dy < 4 {
+        return false;
+    }
+    PARA_BODY_MASK[dy as usize] & x_pixel_mask(shell_x_pixel) != 0
+}
+
+/// `$5FCF`: shell-versus-bomb window and sprite-mask test.
+///
+/// `old_x_lo` is the bomb's `x mod 7` and indexes the row-offset table; the
+/// original computes the sprite index without clamping, so this mirrors the
+/// 8-bit wrapping arithmetic.
+pub fn shell_hits_bomb(shell_x_pixel: u16, shell_y: u8, bomb: &Bomb) -> bool {
+    if bomb.old_status | bomb.status == 0 {
+        return false;
+    }
+    let dy = shell_y.wrapping_sub(bomb.old_y);
+    if dy >= 4 {
+        return false;
+    }
+    let column = x_pixel_to_column(shell_x_pixel);
+    let dcol = column.wrapping_sub(bomb.old_x_hi);
+    if dcol >= 2 {
+        return false;
+    }
+    let offset = BOMB_ROW_OFFSETS[(bomb.old_x_lo as usize) % 7];
+    let index = dcol.wrapping_add(dy.wrapping_mul(2)).wrapping_add(offset);
+    let row = BOMB_IMAGES[(index as usize / 8) % 7];
+    row[index as usize % 8] & x_pixel_mask(shell_x_pixel) != 0
+}
+
+/// NMOS 6502 decimal `ADC`, matching `mos6502-core` bit for bit (including
+/// invalid BCD nibbles, which stay observable in corrupt snapshots).
+fn adc_decimal(a: u8, b: u8, carry: bool) -> (u8, bool) {
+    let mut lo = i32::from(a & 0x0f) + i32::from(b & 0x0f) + i32::from(carry);
+    let mut hi = i32::from(a >> 4) + i32::from(b >> 4);
+    if lo > 9 {
+        hi += 1;
+        lo += 6;
+    }
+    if hi > 9 {
+        hi += 6;
+    }
+    let carry_out = hi > 0x0f;
+    ((((hi << 4) | (lo & 0x0f)) & 0xff) as u8, carry_out)
+}
+
+/// NMOS 6502 decimal `SBC`, matching `mos6502-core` bit for bit.
+fn sbc_decimal(a: u8, b: u8, carry: bool) -> (u8, bool) {
+    let mut lo = i32::from(a & 0x0f) - i32::from(b & 0x0f) - i32::from(!carry);
+    let mut hi = i32::from(a >> 4) - i32::from(b >> 4);
+    if lo < 0 {
+        lo += 10;
+        hi -= 1;
+    }
+    let carry_out = if hi < 0 {
+        hi += 10;
+        false
+    } else {
+        true
+    };
+    ((((hi << 4) | lo) & 0xff) as u8, carry_out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn para(status: u8, old_status: u8, x: u8, y: u8, old_y: u8) -> Para {
+        Para {
+            status,
+            old_status,
+            x,
+            y,
+            old_y,
+        }
+    }
+
+    fn bomb(old_status: u8, old_x_lo: u8, old_x_hi: u8, old_y: u8, status: u8) -> Bomb {
+        Bomb {
+            old_status,
+            old_x_lo,
+            old_x_hi,
+            old_y,
+            status,
+            ..Bomb::default()
+        }
+    }
+
+    #[test]
+    fn bcd_score_adds_like_the_original() {
+        let cases = [
+            (0, 0, 0),
+            (1, 9, 10),
+            (56, 1234, 1290),
+            (9999, 1, 0),
+            (9950, 60, 10),
+            (1234, 8765, 9999),
+        ];
+        for (cur, delta, want) in cases {
+            let got = add_score(Bcd16::from_value(cur), Bcd16::from_value(delta));
+            assert_eq!(got.value(), want, "{cur} + {delta}");
+            assert!(got.is_valid());
+        }
+    }
+
+    #[test]
+    fn bcd_score_subtracts_and_clamps() {
+        let cases = [
+            (100, 40, 60),
+            (1000, 999, 1),
+            (5, 10, 0),
+            (0, 0, 0),
+            (9999, 1, 9998),
+            (100, 100, 0),
+        ];
+        for (cur, delta, want) in cases {
+            let got = subtract_score_clamped(Bcd16::from_value(cur), Bcd16::from_value(delta));
+            assert_eq!(got.value(), want, "{cur} - {delta}");
+            assert!(got.is_valid());
+        }
+    }
+
+    #[test]
+    fn drop_gates_follow_the_mode_flags() {
+        let mut s = DomainSnapshot::default();
+        assert!(para_drop_gate_open(&s));
+        assert!(flier_create_gate_open(&s));
+        assert!(!bomb_drop_gate_open(&s));
+
+        s.sabotage_side = 1;
+        assert!(!para_drop_gate_open(&s));
+        assert!(!flier_create_gate_open(&s));
+
+        s.sabotage_side = 0;
+        s.delay_counter = 3;
+        assert!(!para_drop_gate_open(&s));
+        assert!(!flier_create_gate_open(&s));
+
+        s.delay_counter = 0;
+        s.bomber_mode = 1;
+        assert!(!para_drop_gate_open(&s));
+        assert!(flier_create_gate_open(&s));
+        assert!(!bomb_drop_gate_open(&s));
+
+        s.bomb_drop_counter = 4;
+        assert!(bomb_drop_gate_open(&s));
+    }
+
+    #[test]
+    fn gun_turn_is_limited_to_four_units() {
+        assert_eq!(gun_turn_step(10, 10), 10);
+        assert_eq!(gun_turn_step(10, 20), 14);
+        assert_eq!(gun_turn_step(10, 3), 6);
+        assert_eq!(gun_turn_step(50, 4), 46);
+        assert_eq!(gun_turn_step(0, 0x7f), 4);
+        assert_eq!(gun_turn_step(0, 0x80), 0xfc);
+        assert_eq!(gun_turn_step(5, 0xfa), 1);
+        for current in 0..=255u8 {
+            for desired in 0..=255u8 {
+                let next = gun_turn_step(current, desired);
+                let step = i16::from(next) - i16::from(current);
+                assert!((-4..=4).contains(&(step as i8)), "{current}->{desired}");
+            }
+        }
+    }
+
+    #[test]
+    fn keyboard_adjustment_clamps_to_the_playable_arc() {
+        assert_eq!(adjust_gun_angle(40, 0xc4), Some(46));
+        assert_eq!(adjust_gun_angle(48, 0xc4), Some(52));
+        assert_eq!(adjust_gun_angle(52, 0xc4), Some(52));
+        assert_eq!(adjust_gun_angle(40, 0xc6), Some(34));
+        assert_eq!(adjust_gun_angle(6, 0xc6), Some(4));
+        assert_eq!(adjust_gun_angle(4, 0xc6), Some(4));
+        assert_eq!(adjust_gun_angle(28, b' ' | 0x80), None);
+    }
+
+    #[test]
+    fn para_pair_needs_same_column_and_overlapping_rows() {
+        let drawn = para(1, 1, 10, 100, 100);
+        assert!(para_pair_collision(&drawn, 0, &para(1, 1, 10, 109, 109), 5));
+        assert!(para_pair_collision(&drawn, 0, &para(1, 1, 10, 96, 96), 5));
+        assert!(!para_pair_collision(
+            &drawn,
+            0,
+            &para(1, 1, 10, 110, 110),
+            5
+        ));
+        assert!(!para_pair_collision(&drawn, 0, &para(1, 1, 10, 95, 95), 5));
+        assert!(!para_pair_collision(
+            &drawn,
+            0,
+            &para(1, 1, 11, 100, 100),
+            5
+        ));
+        assert!(!para_pair_collision(&drawn, 0, &drawn, 0));
+        assert!(!para_pair_collision(
+            &drawn,
+            0,
+            &para(0xff, 0xff, 10, 100, 100),
+            5
+        ));
+    }
+
+    #[test]
+    fn shell_para_window_uses_old_row_and_body_mask() {
+        // Column 2 holds pixels 7..13 (masks 0x01..0x40).
+        let p = para(1, 1, 2, 50, 50);
+        // Row 0 mask is 0x1c (bits 2..4): pixels 9, 10, 11 hit.
+        assert!(!shell_hits_para(7, 50, &p));
+        assert!(!shell_hits_para(8, 50, &p));
+        assert!(shell_hits_para(9, 50, &p));
+        assert!(shell_hits_para(10, 50, &p));
+        assert!(shell_hits_para(11, 50, &p));
+        assert!(!shell_hits_para(12, 50, &p));
+        // Row window is [-4, +9] rows around the old row.
+        assert!(shell_hits_para(8, 59, &p));
+        assert!(!shell_hits_para(8, 60, &p));
+        assert!(!shell_hits_para(8, 49, &p));
+        assert!(!shell_hits_para(15, 50, &p));
+        // Free fall only collides from offset 4; row 4 mask is 0x2a.
+        let f = para(0xff, 0xff, 2, 50, 50);
+        assert!(!shell_hits_para(8, 50, &f));
+        assert!(!shell_hits_para(8, 53, &f));
+        assert!(shell_hits_para(8, 54, &f));
+    }
+
+    #[test]
+    fn shell_bomb_window_uses_sprite_rows() {
+        // Bomb row 0 is b8 80 fc 80 fc 80 b8 80 (bits 3..5 set).
+        let b = bomb(1, 0, 2, 50, 1);
+        assert!(shell_hits_bomb(10, 50, &b));
+        assert!(shell_hits_bomb(11, 50, &b));
+        assert!(shell_hits_bomb(12, 50, &b));
+        assert!(!shell_hits_bomb(9, 50, &b));
+        assert!(!shell_hits_bomb(13, 50, &b));
+        // Row window is [0, 3] relative to the old row.
+        assert!(shell_hits_bomb(10, 53, &b));
+        assert!(!shell_hits_bomb(10, 54, &b));
+        assert!(!shell_hits_bomb(10, 49, &b));
+        // dy=1 selects row 2 (fc): pixel 9 (mask 0x04) hits.
+        assert!(shell_hits_bomb(9, 51, &b));
+        // Only two adjacent columns are considered.
+        assert!(!shell_hits_bomb(17, 50, &b));
+        assert!(!shell_hits_bomb(21, 50, &b));
+        assert!(!shell_hits_bomb(10, 50, &bomb(0, 0, 2, 50, 0)));
+    }
+
+    #[test]
+    fn pixel_helpers_match_the_tables() {
+        assert_eq!(x_pixel_to_column(0), 1);
+        assert_eq!(x_pixel_to_column(6), 1);
+        assert_eq!(x_pixel_to_column(7), 2);
+        assert_eq!(x_pixel_to_column(279), 40);
+        assert_eq!(x_pixel_mask(0), 1);
+        assert_eq!(x_pixel_mask(6), 0x40);
+        assert_eq!(x_pixel_mask(7), 1);
+        assert_eq!(x_pixel_mask(279), 0x40);
+    }
+
+    #[test]
+    fn difficulty_tables_are_indexed_by_difficulty() {
+        assert_eq!(table_at(&PARA_THRESHOLDS, 0), 0x50);
+        assert_eq!(table_at(&PARA_THRESHOLDS, 5), 0xfe);
+        assert_eq!(table_at(&FLIER_THRESHOLDS, 3), 0xae);
+        assert_eq!(table_at(&FLIER_ROWS, 5), 0x4a);
+    }
+}

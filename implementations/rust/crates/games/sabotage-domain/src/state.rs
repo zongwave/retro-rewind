@@ -37,6 +37,8 @@ pub struct DomainSnapshot {
     pub delay_counter: u8,
     pub bomber_mode: u8,
     pub bomb_drop_counter: u8,
+    /// `$5B28`: nonzero while a saboteur is on the ground.
+    pub sabotage_side: u8,
     pub heli_mode_counter: u16,
     pub rng_state: u16,
     pub para_drop_threshold: u8,
@@ -68,6 +70,7 @@ impl Default for DomainSnapshot {
             delay_counter: 0,
             bomber_mode: 0,
             bomb_drop_counter: 0,
+            sabotage_side: 0,
             heli_mode_counter: 0,
             rng_state: 0,
             para_drop_threshold: 0,
@@ -98,6 +101,10 @@ impl DomainSnapshot {
 
     pub fn gun_exploding(&self) -> bool {
         self.exploding_gun_counter != 0
+    }
+
+    pub fn sabotage_active(&self) -> bool {
+        self.sabotage_side != 0
     }
 }
 

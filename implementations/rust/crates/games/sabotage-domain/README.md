@@ -12,14 +12,21 @@ without an Apple II emulator.
 |---|---|---|
 | D1 | Snapshot protocol (`DomainSnapshot`, entity records, BCD scores, 8.8 fixed point) | done |
 | D2 | Read-only mirror (`GameState::from_snapshot`, queries, ground/landing helpers) | done |
-| D3 | Pure rules (score arithmetic, drop gates, hit windows) | next |
-| D4 | Fixed-step tick (entity updates and collisions) | planned |
+| D3 | Pure rules (`rules.rs`: score arithmetic, drop gates, turret, hit windows) | done |
+| D4 | Fixed-step tick (entity updates and collisions) | next |
 | D5 | Front-end ports (native/WASM rendering) | planned |
 
 `sabotage-semantic` remains the behavioural oracle. `SemanticMachine::domain_snapshot()`
 projects its RAM into `DomainSnapshot` without stepping the CPU or changing bus
 state. The address map is documented in
 `implementations/js/games/sabotage_js/docs/LAYOUT.md`.
+
+`rules.rs` is pure: it takes values/records, never `apple2-machine`. Every
+function cites the compatibility routine it mirrors, and
+`sabotage-semantic/src/domain_rules_tests.rs` runs that routine from a
+controlled entry state and compares the observable result with the pure
+function (BCD score add/subtract, para/bomb/flier gates, turret turn and
+keyboard adjust, para-pair and shell hit windows).
 
 ## Snapshot shape
 

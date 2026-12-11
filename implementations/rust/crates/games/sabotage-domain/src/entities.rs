@@ -83,7 +83,8 @@ impl Para {
     }
 }
 
-/// One of the two bomb slots (`$6B49 + 9*i`).
+/// One of the two bomb slots, gathered from the nine parallel arrays at
+/// `$6B49..$6B5A` (stride 1 between slots, 2 bytes between fields).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Bomb {
     pub old_status: u8,

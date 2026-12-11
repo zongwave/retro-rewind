@@ -19,6 +19,8 @@ mod generated;
 mod semantic_routines;
 
 #[cfg(test)]
+mod domain_rules_tests;
+#[cfg(test)]
 mod domain_snapshot_tests;
 
 #[cfg(test)]
