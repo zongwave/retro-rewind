@@ -16,7 +16,7 @@ ede3164730184d8c3952a409952837318335c691ca02c7909cc1b1a578a4e3cc  evidence/p5c15
 # 批次第二段（本次）：网格工具 tools/arithgrid.js 首跑→G0..G10 全过。
 # ★fix15 是**空操作草稿**（锚点选在同一行两侧，删了又插回原地；fix16 是其执行版）——
 #   与 P5c14 的 fix18/fix19 同一登记口径：登记条数 ≠ 有效改动条数。
-8ef4caaf69bc9369cf6ac6085f9bd708841794e3da962e2d03afbcd12d71d695  tools/arithgrid.js
+537df41bddfdb896bccbee4866c3ad3bb283792143ea9fbaca62198926871575  tools/arithgrid.js
 45d5fed7b6ab12499de14c0ea2aa9928b85f2076405093a1dce07ce66e00d010  evidence/p5c15_producer_fix7.py
 ebb46a38295841d0c4818983b649f6301f63d94546ac505c6b2f9d4a601c8912  evidence/p5c15_producer_fix8.py
 117a3ccc48c7d0649d3a1aca0d6803aecc675cac8efde8bff43dd27f9e88c157  evidence/p5c15_producer_fix9.py
@@ -160,9 +160,9 @@ ff5a2b2b5fc1c4beaad78de1b7668a6876adc7357071bcc6d8a0459f91edfbbf  evidence/p5c15
 1de07f1344aa73758916c789d49f57b4154e528811791839843340a42f96e8a1  evidence/p5c15_producer_fix37.py
 e854549c98c89025e080613400cab1dabd3d66f3cc3eeef40bdf1b111f0453ac  evidence/p5c15_producer_fix38.py
 # ── 本段新增的入库产物（golden 与闸门文本；重跑必逐字节相同）──────────────────
-2db028159ca31c4e3d46fdb0e27126e6d74cfc5c2889b62740d44377bd87161e  tapes/dd2_arith_grid_v1.jsonl
-1a07fbb11a898d2323314a177d8a06865eb80a55a2ab6339359501601b018a0c  tapes/dd2_arith_grid_v1.gate.txt
-5e590e6df569ebcbe20a12d051460629836d97d96add03f408f62eb7577e0062  evidence/p5c15_gate.txt
+23202369604486ea1af53a02a6f22740eb46b6eadd4dd7802a7edd55c28e44cf  tapes/dd2_arith_grid_v1.jsonl
+c55615cafab443cc83794933dee649c0eb095e69a6438d52de9d4f722896b0dd  tapes/dd2_arith_grid_v1.gate.txt
+9e750efcd2711f2b79c46e291e938d1f4301b74e6c556930f866fae93a4b8a6c  evidence/p5c15_gate.txt
 # ── 批次第九段（本段）：io-mirror 从观察域搬进判定域（add10＋add10b），G13 重写 ──────
 # 依据＝参照机 boards/dd2/memory.js 的总线译码，按源码结构核而不是背结论：
 #   read():67  if(addr<0x2000){ value=this.dataBus=this.mem[addr&0x7ff]; }   ← 排在 io 派发之前
@@ -192,3 +192,19 @@ e854549c98c89025e080613400cab1dabd3d66f3cc3eeef40bdf1b111f0453ac  evidence/p5c15
 99f146e20e80d5101635b6855db9c3e8f218b80c58b6f6e6d67279604f982620  evidence/p5c15_producer_add10.py
 82de7dbe751efe44e47774211901c53900fff9270844e0a17776cd82e4f58e2d  evidence/p5c15_producer_add10b.py
 d9c32ea67d788272f82ad501f1df8a2f4a72b4e4ae3be69d47e348124cd02c32  evidence/p5c15_producer_add10d.py
+# ── fix39（随第九段之后落地）：汇总行的 `判定` 把观察点减了两遍 ────────────────────
+# 发现方式＝**解析自己刚写出的 golden**（fix37 同一做法，这次抓的是第二个量）：golden 有 14200
+#   条点行，工具写 points=14196 观察=4，而 14192+4=14196≠14200——点数关系对不上产物自己。
+# 根因＝`points++` 只在判定点那条路径上执行（观察点在 return 前就返回），points 本来就是判定数，
+#   汇总行与 head.counts 却又各减一次 obsOnly。第八段登记的 points=14188 判定=14176 观察=12
+#   同样差一个观察数（按本段口径真值＝points 14200／判定 14188／观察 12）。
+# 改法＝① points 定义为全部记录数（观察那条返回路径也累加）② 判定＝points−obsOnly 这才成立
+#   （G2 文案与 head.counts 自动跟着对）③ 汇总行多印 `点行=`（层循环落盘的点行数），并把
+#   points===点行数 变成硬自检：两条计数路径必须撞上，此前没有这道检查，所以这个偏差在产物里
+#   安静地活了两批。
+# ★反向验证（新判据必须可证伪）＝把 obs 分支的 points++ 撤掉再跑，工具立刻抛
+#   "计数分家：points=14196 ≠ 点行数 14200"——撤掉的那个数字正是修之前的读数，说明这道守卫
+#   盯的就是这个缺陷形状，不是装饰。
+# 本段改前/改后闸门文本 diff 只有两行（G2 的判定点数 14192→14196、汇总行），没有任何判据翻转；
+#   19 条仍全 PASS，points=14200 判定=14196 观察=4 点行=14200 fails=0，两跑三路 cmp 全同。
+23a5e07326524329b701b88d4b2f42375c931893193a5e608a636a728159d0a6  evidence/p5c15_producer_fix39.py

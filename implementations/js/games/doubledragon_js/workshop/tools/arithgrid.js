@@ -512,6 +512,11 @@ const MIRROR_CASES=[];
 const WSTORE={max:0,at:"0000",n:0};
 const OBS_WHY={}; const OBS_ALLOWED={io:1,intr:1};
 const CLDIST={};                       /* 出口类分布：G10 与观察归属都读它 */
+/* fix39：points＝**全部记录数**（判定＋观察），obsOnly 是其中属观察域的那部分
+ * ⇒ 判定＝points−obsOnly。此前 points 只在判定点上累加（观察点在 return 前返回），
+ * 而汇总行与 head.counts 又各减一次 obsOnly＝观察被减了两遍；golden 的 14200 条点行
+ * ＝14196 判定＋4 观察，是产物自己揭出这句话不成立（fix37 同一发现方式）。
+ * 下面那条 points===LAYER_POINTS.length 的硬自检是本段新加的，缺了它这两批都看不见。*/
 let points=0,obsOnly=0,whyBad=0,storeFaceBad=0;
 const MCOV={},BREDGE={},PATHBAD={};
 for(const m of MEMBER_SPEC){ MCOV[m.k]=new Set(); BREDGE[m.k]=new Map(); PATHBAD[m.k]=0; }
@@ -577,8 +582,8 @@ function one(ctx){ assertJudgable(ctx);
     MIRROR_CASES.push({k:m.k,P:PFOR,clob:mm.clob.length});
   const cm=codeOf(mm,!!md);
   if(!md||!law){ if(md||law) throw new Error("模型与律的判定域不一致");
-    obsOnly++; if(!OBS_ALLOWED[why]) whyBad++;
-    return {mm,md:null,law:null,cm,cd:null,why}; }
+    obsOnly++; points++; if(!OBS_ALLOWED[why]) whyBad++;
+    return {mm,md:null,law:null,cm,cd:null,why}; }   /* fix39：观察点也是一条记录 */
   const cd=codeOf(md,true), bad=[];
   for(let i=0;i<CODE_W;i++) if(cm[i]!==cd[i]) bad.push(i);
   if(cm!==cd) fails.push({k:m.k,inp:inpOf(ctx),cm,cd,bad});
@@ -1526,8 +1531,13 @@ gate("G18-law-falsifiability",
  * 三行型与 P5c14 tools/nestgrid.js 一致：head（自描述口径）＋ raw（ROM 视口）＋ 点行。
  * 闸门文本与 stdout 用**同一个字符串** GTEXT，不是两份实现——于是"重定向 stdout 得到的
  * 文件"与工具写的 .gate.txt 必然逐字节相同，这句话本身就成了可跑的自检（add9 跑过两遍 cmp）。*/
+/* 两条计数路径必须撞上：one() 的逐点累加 ⟺ 层循环落盘的点行数。差一个观察数就是
+ * fix39 修的那个形状，所以这里不判"看起来合理"，直接抛。*/
+if(points!==LAYER_POINTS.length) throw new Error("计数分家：points="+points
+  +" ≠ 点行数 "+LAYER_POINTS.length+"（有一条 one() 没落成点行，或累加漏了某条返回路径）");
 const GTEXT=G.map((g)=>(g.ok?"PASS ":"FAIL ")+g.id+"  "+g.note).join("\n")+"\n"
-  +"points="+points+" 判定="+(points-obsOnly)+" 观察="+obsOnly+" fails="+fails.length+"\n";
+  +"points="+points+" 判定="+(points-obsOnly)+" 观察="+obsOnly
+  +" 点行="+LAYER_POINTS.length+" fails="+fails.length+"\n";
 const GOUT=OUT.replace(/\.jsonl$/,".gate.txt");
 if(GOUT===OUT) throw new Error("--out 必须以 .jsonl 结尾，否则闸门文本会覆盖 golden："+OUT);
 const RAW_LINE=JSON.stringify({t:"raw",lo:"0",hi:hex(PRG.length,5),bank:0x2000,
