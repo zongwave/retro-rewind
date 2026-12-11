@@ -1,5 +1,14 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P53 sabotage-domain D4 第三十六片：破坏者自然链帧级取证——quiet 场景零 poke，八 seed × 720 帧零分歧，para 落地抬升 → 检测推迟 → 武装即炸 → timer → 游戏结束边界全链钉死（Rust 领域线）
+
+- **动机（计划内）**：P53 候选③——saboteur/check_sabotage 族多 seed 帧级扫描（para 落地 → 地面表抬升 → 破坏者交互链，帧级未测）。
+- **路线裁决（探针先行）**：先跑路线 A（自然链）探针——quiet 场景（P40 刺激，零 poke）× seed 0-7 × 1300 帧：八 seed 链帧**完全同构**（quiet boot 的生成日程在该 span 内 seed 无关），自然触发稳定可控 → 按 P52 决策点优先自然；路线 B（直 poke 多列行走）降级为 P54 候选。
+- **自然链钉死（八 seed 全同）**：boot hill 列 16 高 3（一伞即 breach）；f225/f372/f414 早期 SafeLanding 抬远列（31、6/14、32）；**f525 列 16 伞兵（status `$7F`、y=165）越过 stop row `$A5`（ground 3）→ 记录清零 + 列 3→4 = breach**；f526 检测写 side 1 但天空忙（3 para + 1 flier + heli 字）→ walk 推迟、side 存活（`$5B28` 写先于忙扫描）；f619 最后一伞落地（列 6，ground 1→2）天空清空；**f620 读静空天空武装 walk，左扫描停在列 16 = 炮界 → 当帧爆炸：`$FF` 边被帧尾 gun-timer 消费（angle 0、type-4 burst 0→14 饱和、timer reload `$64`、DEC → `$63`），walk 块保持全零（爆炸路径不播种，只置 wip）**；f621..f718 timer `$63`→`$01`（walk 冻结——check_sabotage 在 timer≠0 时直返）；f719 timer 归零 → 机器离开帧进 warm init 停 key loop，tick 唯一分歧 = 域 only `restart_pending`（P43 边界契约）。
+- **机制事实（新）**：**自然 breach 恒在边界列**——side 1 扫描自 X=17 起首个非零列即 16（列 16 高 3→4 即停），故自然链只走「检测→推迟→武装→立即爆炸」；多列挖掘行走（NeedMove/PrepAnim/MoveDown 帧级推进）在自然场景不可达，维持 routine 级钉死（`domain_saboteur_tests` P22 族）。
+- **门禁（工作区）**：semantic --lib **199**（198+1）/ domain lib **243** / 集成 3（golden/smoke/tape_digest）+ sabotage golden / fmt --check / clippy domain 0 警告、semantic 新代码 0 警告（既有 22 条在未触碰文件）/ rustdoc 零漂移（21=21，改动文件是 `cfg(test)` 模块）/ check_generated OK。
+- **P54 候选**：① 多列挖掘行走帧级场景——自然 breach 恒在边界列，需构造非边界 breach（如 ground[15]≥3 且 ground[16]<4 直 poke，或受控 para 落地序列），钉 NeedMove/PrepAnim/MoveDown 帧级推进 + 挖列/抬邻列因果；② para-para 碰撞 `check_fall_hit` 的 `$FF` 标记链建模（pending-evidence 族，需屏/探针建模——若建模可把 P52 的直 poke 换成碰撞自然路径）；③ 破坏者链触发的游戏结束后续（重启后锁步恢复 P43 已测，saboteur 触发的 restart 后场景未测）。
+
 ## 2026-12-11 P52 sabotage-domain D4 第三十五片：free-fall collateral 腿帧级取证——八 seed × 150 帧零分歧扫描，三分支落地分解全数钉死（损坏非保护列 +4 / 保护列 16 +2 / 净列 +2）+ 可达性结论（纯投放路径不可达，`$FF` 直 poke 唯一）（Rust 领域线）
 
 - **动机（计划内）**：P52 候选②——free-fall collateral 腿（landing 的 `< 0` 分支）P50 只到 routine 级（`domain_para_landing_tests`），帧级全走 SafeLanding（伞开早于落地、score 不动）。本片把 +2/+4 分 + burst 从 routine 级推到帧级。

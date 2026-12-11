@@ -405,6 +405,25 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
    NoCollateral +2（g16 恒 2——保护检查生效）、f58 净列仅 NoCollateral +2
    （g3 恒 0——ground==0 路径）；score_moves=[55,58]、终态 score=08、ground
    终态 1/2/0。
+   **P53 saboteur 自然链帧级取证落地**：`domain_tick_frame_tests.rs` 新增
+   `the_saboteur_chain_holds_across_the_eight_seed_sweep`——破坏者交互链
+   （para 落地 → 地面表抬升 → 检测 → 武装 → 边界爆炸 → timer → 游戏结束
+   边界）帧级未测，本片以 quiet 场景（P40 刺激，零 poke）自然走完，八 seed
+   × 720 帧**全数零分歧**且链帧完全同构（quiet boot 的生成日程在该 span
+   内 seed 无关——探针 0..=7 钉死同帧）。链钉死：boot hill 列 16 高 3（一伞
+   即 breach）；f225/f372/f414 早期 SafeLanding 抬远列（31、6/14、32）；
+   **f525 列 16 伞兵（status `$7F`、y=165）越过 stop row `$A5`（ground 3）
+   → 记录清零 + 列 3→4 = breach**；f526 检测写 side 1 但天空忙（3 para +
+   1 flier + heli 字）→ walk 推迟、side 存活（`$5B28` 写先于忙扫描）；f619
+   最后一伞落地（列 6，ground 1→2）天空清空；**f620 读静空天空武装 walk，
+   左扫描停在列 16 = 炮界 → 当帧爆炸：`$FF` 边被帧尾 gun-timer 消费（angle
+   0、type-4 burst 0→14 饱和、timer reload `$64`、DEC → `$63`），walk 块
+   保持全零（爆炸路径不播种，只置 wip）**；f621..f718 timer `$63`→`$01`
+   （walk 冻结）；f719 timer 归零 → 机器离开帧进 warm init 停 key loop，
+   tick 唯一分歧 = 域 only `restart_pending`（P43 边界契约）。机制事实：
+   **自然 breach 恒在边界列**——side 1 扫描自 X=17 起首个非零列即 16，故
+   自然链只走「检测→推迟→武装→立即爆炸」，多列挖掘行走帧级未自然触发，
+   维持 routine 级钉死（P22 族）。
 5. **前端接入**：原生/WASM 渲染端口；兼容后端继续作为回归 oracle。
 
 每阶段独立提交、独立门禁；任何阶段都不得修改 `sabotage-semantic` 的行为。
@@ -466,7 +485,15 @@ timer 尾、帧头、重启/late-entry；分数路径无需新片（P38）。P40
  ③ saboteur/check_sabotage 族多 seed 扫描（para 落地 → 地面表抬升 → 破坏者
 交互链，帧级未测）——P53 候选主体；另可挖 para-para 碰撞 `check_fall_hit`
 的 `$FF` 标记链（pending-evidence 族，需屏/探针建模，若建模可把 P52 的直
-poke 换成碰撞自然路径）。
+poke 换成碰撞自然路径）。——P53 落地：quiet 场景零 poke 自然链，八 seed
+× 720 帧零分歧（f525 列 16 伞兵落地抬升 → f526 检测推迟 → f620 武装即炸
+→ f719 游戏结束边界；机制事实：自然 breach 恒在边界列，多列挖掘行走帧级
+不可自然触发——见第 5 节）。P54 候选（深化方向）：① 多列挖掘行走帧级
+场景——构造非边界 breach（ground[15]≥3 且 ground[16]<4 直 poke 或受控
+para 落地序列），钉 NeedMove/PrepAnim/MoveDown 帧级推进 + 挖列/抬邻列
+因果；② para-para 碰撞 `check_fall_hit` 的 `$FF` 标记链建模（pending-
+evidence 族）；③ 破坏者链触发的游戏结束后续场景（重启后锁步恢复 P43
+已测，saboteur 触发的 restart 后场景未测）。
 
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。

@@ -77,8 +77,8 @@
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
     late_entry_step, restart_step, tick, update_flier_create, update_game, Bcd16, DomainSnapshot,
-    Flier, GunInput, LateEntryInput, RestartInput, RestartOutcome, BOMB_SLOTS, FLIER_SLOTS,
-    PARA_SLOTS, SHELL_SLOTS, SHRAPNEL_RNG_STEP, SHRAPNEL_SLOTS,
+    Flier, GunInput, LateEntryInput, RestartInput, RestartOutcome, SaboteurWalk, BOMB_SLOTS,
+    FLIER_SLOTS, PARA_SLOTS, SHELL_SLOTS, SHRAPNEL_RNG_STEP, SHRAPNEL_SLOTS,
 };
 
 /// Boot to the title, start a game with `Y`, and settle the input hardware
@@ -2153,6 +2153,178 @@ fn the_freefall_collateral_leg_holds_across_the_eight_seed_sweep() {
         assert!(
             shrapnel_at_landing >= 13,
             "seed {seed}: the landing frame's shrapnel pool never filled — the bursts never spawned"
+        );
+    }
+}
+
+/// P53: the natural saboteur chain under an eight-seed sweep — the
+/// para landing raises the ground table, the detection arms the walk, the
+/// scan stops at the gun boundary, the gun explodes, the timer runs out and
+/// the machine leaves the frame — every frame in lockstep, on all eight
+/// seeds.
+///
+/// The quiet scenario (the P40 stimulus, no pokes) is the natural home of
+/// the saboteur family: SafeLanding paras raise their columns one at a
+/// time, and the boot hill's column 16 starts at height 3 — one landing
+/// short of the 4-high breach. The chain runs identically on all eight
+/// seeds (the quiet boot's spawn schedule is seed-independent in this
+/// span — the probe pinned the same frames on 0..=7):
+///
+/// - f225/f372/f414: earlier SafeLandings raise far columns (31, 6/14, 32)
+///   — none near the gun.
+/// - f525: the chute para on column 16 (status `$7F`, y 165) crosses its
+///   stop row `$A5` (ground 3) — the record clears (status and mirror both
+///   zero) and the column rises 3 → 4: the breach.
+/// - f526: detection writes side 1, but the sky is busy (three paras, one
+///   flier, the helicopter word nonzero) — the walk defers while the side
+///   survives (the `$5B28` write precedes the busy scan).
+/// - f619: the last para lands (column 6, ground 1 → 2) — the sky clears.
+/// - f620: `check_sabotage` reads the quiet sky, arms the walk, and the
+///   left scan stops at column 16 — the gun boundary — so the gun explodes
+///   this frame: the `$FF` edge is consumed by the frame's own gun-timer
+///   tail (angle 0, the type-4 burst saturates the 14-slot pool, timer
+///   reload `$64`, DEC → `$63`). The walk block stays zeroed — the explode
+///   path never seeds it, only the in-progress flag is set.
+/// - f621..f718: the timer counts `$63` → `$01`; the walk stays frozen
+///   (`check_sabotage` returns on the nonzero timer).
+/// - f719: the timer hits zero — the machine leaves the frame for warm
+///   init and parks in the key loop; the tick's only divergence is the
+///   domain-only sticky `restart_pending` flag (the P43 boundary contract).
+///
+/// The whole 720-frame chain is divergence-free on every seed — the
+/// machine reproduces the landing branch, the deferral, the boundary
+/// explode, the burst and the timer exactly, field for field.
+#[test]
+fn the_saboteur_chain_holds_across_the_eight_seed_sweep() {
+    for seed in 0..8u32 {
+        let mut m = boot_quiet_game(seed);
+        let mut snap = m.domain_snapshot();
+        let input = quiet_input();
+        let mut landing_frame: Option<u32> = None;
+        let mut side_frame: Option<u32> = None;
+        let mut arm_frame: Option<u32> = None;
+        for frame in 0..719u32 {
+            let ground16_before = snap.ground[16];
+            let side_before = snap.sabotage_side;
+            let wip_before = snap.saboteur.walk_in_progress;
+            let paras_before = snap.paras;
+            let shrapnel_before = snap.shrapnel.iter().filter(|s| s.status != 0).count();
+            tick(&mut snap, input);
+            let pc = m.run_frame(400_000);
+            assert_eq!(
+                pc, MAIN,
+                "seed {seed} frame {frame}: the machine left the loop at pc=${pc:04X}"
+            );
+            let machine = m.domain_snapshot();
+            let diffs = diff_fields(&snap, &machine);
+            assert!(
+                diffs.is_empty(),
+                "seed {seed} frame {frame}: the chain diverged: {diffs:?}"
+            );
+            // The landing: the chute para on column 16 clears its record
+            // and the column rises 3 → 4 in the same frame.
+            if landing_frame.is_none() && machine.ground[16] == 4 && ground16_before == 3 {
+                let landed = (0..PARA_SLOTS).any(|slot| {
+                    paras_before[slot].x == 16
+                        && paras_before[slot].status != 0
+                        && machine.paras[slot].status == 0
+                });
+                assert!(
+                    landed,
+                    "seed {seed} frame {frame}: column 16 rose with no para landing"
+                );
+                landing_frame = Some(frame);
+            }
+            // The detection: the side is written while the sky is busy —
+            // the walk defers, the side survives.
+            if side_frame.is_none() && machine.sabotage_side != side_before {
+                let sky_busy = machine.paras.iter().any(|para| para.status != 0)
+                    || machine.fliers.iter().any(|flier| flier.status != 0)
+                    || machine.helicopter_count != 0
+                    || machine.active_bomber_count != 0;
+                assert!(
+                    sky_busy,
+                    "seed {seed} frame {frame}: the detection fired on a quiet sky"
+                );
+                side_frame = Some(frame);
+            }
+            // The arming frame: the walk arms and the gun explodes — the
+            // `$FF` edge consumed by the frame's own tail, the burst
+            // saturating the pool from empty.
+            if arm_frame.is_none() && machine.saboteur.walk_in_progress != wip_before {
+                assert_eq!(
+                    machine.sabotage_side, 1,
+                    "seed {seed} frame {frame}: the walk armed on the wrong side"
+                );
+                assert_eq!(
+                    machine.exploding_gun_counter, 0x63,
+                    "seed {seed} frame {frame}: the explode frame's timer did not reload"
+                );
+                assert_eq!(
+                    machine.current_gun_angle, 0,
+                    "seed {seed} frame {frame}: the gun angle did not latch to zero"
+                );
+                let shrapnel_after = machine.shrapnel.iter().filter(|s| s.status != 0).count();
+                assert!(
+                    shrapnel_after > shrapnel_before,
+                    "seed {seed} frame {frame}: the explode frame spawned no burst"
+                );
+                arm_frame = Some(frame);
+            }
+            snap = machine;
+        }
+        // The chain's pinned frames — identical on all eight seeds.
+        assert_eq!(
+            landing_frame,
+            Some(525),
+            "seed {seed}: the column-16 landing moved"
+        );
+        assert_eq!(
+            side_frame,
+            Some(526),
+            "seed {seed}: the detection frame moved"
+        );
+        assert_eq!(arm_frame, Some(620), "seed {seed}: the arming frame moved");
+        // The walk block stays zeroed on the explode path — only the
+        // in-progress flag is set.
+        assert_eq!(
+            snap.saboteur,
+            SaboteurWalk {
+                walk_in_progress: 1,
+                ..SaboteurWalk::default()
+            },
+            "seed {seed}: the walk block moved on the explode path"
+        );
+        // The timer span: `$63` at frame 620 counts down to `$01` at frame
+        // 718 (the reload `$64` minus the two DEC passes).
+        assert_eq!(
+            snap.exploding_gun_counter, 1,
+            "seed {seed}: the timer did not reach $01 at the span's end"
+        );
+        assert_eq!(snap.sabotage_side, 1, "seed {seed}: the side moved");
+        assert_eq!(snap.ground[16], 4, "seed {seed}: the breach column moved");
+        // The boundary frame: the timer hits zero, the machine leaves the
+        // frame for warm init, and the tick's only divergence is the
+        // domain-only sticky flag (the P43 contract).
+        tick(&mut snap, input);
+        let pc = m.run_frame(400_000);
+        assert_eq!(
+            pc, KEYLOOP,
+            "seed {seed}: the boundary frame did not leave the loop"
+        );
+        let machine = m.domain_snapshot();
+        assert_eq!(
+            diff_fields(&snap, &machine),
+            vec!["restart_pending: domain=true machine=false"],
+            "seed {seed}: the boundary frame diverged beyond the sticky flag"
+        );
+        assert!(
+            snap.restart_pending,
+            "seed {seed}: the tick did not raise the sticky flag"
+        );
+        assert_eq!(
+            snap.exploding_gun_counter, 0,
+            "seed {seed}: the timer did not reach zero"
         );
     }
 }
