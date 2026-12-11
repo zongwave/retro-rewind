@@ -66,12 +66,27 @@
 //!   `explode_gun` shrapnel spawn, the `$64` reload) and the warm-init jump
 //!   — closed the tick after the turret step. The `redraw_gun` screen draw
 //!   and the `$6C5B` once flag stay out; the warm-init jump arrives as the
-//!   high-score copy plus the sticky `restart_pending` flag (the warm-init
-//!   board reset itself is a pending slice).
+//!   high-score copy plus the sticky `restart_pending` flag — the board
+//!   reset that consumes it is [`restart_step`](crate::restart::restart_step),
+//!   run by the caller (the tick cannot leave the frame).
 //!
-//! Not yet migrated (each will land as its own diffed slice): the score
-//! path (increase/reduce/display) and the `warm_init`/`init_game` restart
-//! transition that consumes `restart_pending`.
+//! Every domain slice has now landed. The score path needs no slice: the
+//! BCD arithmetic is [`add_score`](crate::rules::add_score) /
+//! [`subtract_score_clamped`](crate::rules::subtract_score_clamped), diffed
+//! against `$5BB8`/`$5BE6` in `sabotage-semantic`, and the callers are either
+//! wired (para landing `+2`, fire-shell cost `-1`) or out of the domain (the
+//! HIRES collision probes, the `bomb_shot_fx` `+25` tail, the
+//! `do_draw_score` screen write). The restart transition is
+//! [`restart_step`](crate::restart::restart_step) (key loop + `init_game`
+//! board reset + reload tail, diffed as full snapshots, run by the caller);
+//! the late-entry header is [`late_entry_step`](crate::restart::late_entry_step)
+//! (domain tests; its machine diff needs the full-frame integration below).
+//!
+//! What remains is verification, not a new slice: a full-frame integration
+//! diff running [`tick`] against the machine's `run_frame` over the same
+//! seeded state. The per-subsystem diffs cover each piece and the snapshot
+//! mirror test covers the RAM projection, but no test yet runs the tick
+//! against a live frame.
 //!
 //! `$5EAC` shell update joined the tick as a motion-only slice: the screen
 //! probe that retires shells on para/bomb/flier hits reads HIRES and stays

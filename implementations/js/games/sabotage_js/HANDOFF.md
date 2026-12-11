@@ -1,5 +1,13 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P39 sabotage-domain D4 第二十二片：clock.rs 迁移状态文档清理——「Not yet migrated」两条陈旧登记移出（分数路径 P38 证无需新片；重启转移 P35 已落 restart_step），改登记「全域切片已落地 + 剩整帧集成验证」（Rust 领域线）
+
+- **动机（文档准确性）**：clock.rs「Not yet migrated」两条均陈旧——①分数路径：P38 考察证 increase/reduce 的 BCD 算术由 `rules::add_score`/`subtract_score_clamped` 覆盖（semantic 夹具 `$5BB8`/`$5BE6` 对拍），调用者要么已接线（para landing +2、fire_shell 成本 −1）要么出域（HIRES 碰撞探针、bomb_shot_fx +25、do_draw_score 写屏），无需新片；②重启转移：P35 已落 `restart_step`（键环+init_game 清板+reload tail，domain_restart_tests.rs 全快照机器夹具），但 P34 加入该条目后 P35 漏删（`git log -L` 证：该行 P33/P34/P37 动过，P35/P36 未动）。gun-timer tail bullet 的「warm-init board reset itself is a pending slice」同陈旧，一并修正。
+- **改动（clock.rs 模块文档，零代码）**：「Not yet migrated」段改「Every domain slice has now landed」+ 分数路径/重启转移/late_entry_step 归宿登记 + 「What remains is verification」段（整帧集成差分：tick vs 机器 run_frame 同 seed 对拍——per-subsystem 差分已覆盖各片、snapshot 镜像测试覆盖 RAM 投影，但无测试跑 tick 对活帧）。restart_step/late_entry_step 补 intra-doc 链接（`crate::restart::*`，lib.rs 已导出）。
+- **核实**：rustdoc 警告数 P38 基线 21 = P39 21（零新增；21 条全为既有——redundant link target 在未触碰的 L25/29/32/35 等）。
+- **门禁（工作区）**：domain lib 242 / fmt --check / clippy sabotage lib 0 警告（doc-only，semantic/集成不受影响未跑）。
+- **P40 候选**：整帧 tick 集成差分（tick vs run_frame 同 seed 对拍；P36 教训——semantic late_entry 一步整帧跳 `$40B4`，需帧边界处理；domain_snapshot_tests 的 1200 帧测试只验 RAM→snapshot 投影非 tick 对拍）。
+
 ## 2026-12-11 P38 sabotage-domain D4 第二十一片：`$81` 接触腿契约化——bomb_detonation_step 收 per-slot `video_contact` 输入，`BOMB_CONTACT_FLOOR`（`$9B`）+ 接触带起爆全条件（status≠0 ∧ y≥$9B ∧ (contact ∨ y≥$AC)），tick 供 `[false; BOMB_SLOTS]` 登记分歧 + 域单测 ×3 + tick 测 ×1 + 夹具 ×2（Rust 领域线）
 
 - **裁决（`$81` 进入领域契约的方式）**：检测留渲染层（同 GunInput 硬件读取模式）——`$81` 以**每槽输入标志** `video_contact: [bool; BOMB_SLOTS]` 进入域契约；域建模完整机器条件 `status≠0 ∧ y≥$9B ∧ (contact[slot] ∨ y≥$AC)`。依据：evaluation §5「先决定 `$81` 渲染耦合位如何进入领域契约」；机器 branch 序 `$6A61 CMP #$9B/BCC` → `$6A65 LDY $81/BNE HitGun` → `$6A69 CMP #$AC/BCC`——`$9B` 以下不读标志，`$9B` 起标志腿先于位置腿。
