@@ -343,6 +343,25 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
    为 probe_hit ∨ shrapnel_flier ∨ cascade。健全性：flier status 写者全表新增
    第 5 个分叉源（生成闸 RNG 级联）；bomb_retired 只在帧 38 点亮 → 放宽仅限
    接裂帧，P48（bomb_ret=0）与 P42/P43（帧 38 无 flier 发散）不受影响。
+   **P50 para 族帧级集成（八 seed 零分歧扫描）落地**：
+   `domain_tick_frame_tests.rs` 新增
+   `the_para_family_runs_divergence_free_across_the_eight_seed_sweep`——para
+   族此前无帧级受控刺激（投放计划/RNG 槽选择/下落/landing 只有 routine 级
+   对拍，帧级仅以 P48 fire 扫描的偶然形态出现）。刺激 `seed_para_wave`：
+   quiet boot + `$42D6`=1（事件闸下帧开、reload `$15`=21 帧周期）+
+   delay/bomber 归零（`$441C` 守卫）+ 停左向 flier（喂投放计划；wave 0 其
+   row 落 lane 窗外永不投放）；bomber=0 → `$6928` 炸弹半闸永不开——para-only
+   场景。八 seed × 450 帧**全数零分歧 + 终态锁步**：投放闸/lane 统计/窗口与
+   阻断检查/RNG 槽选择（低字节 %4 起槽 + 高字节四轮旋转）/下落/SafeLanding
+   地面表抬升/造机闸/flier 退役在八条 RNG 流下全数精确复现机器。伞兵来源 =
+   造机闸 row-0 生成（wave 0 仅 lane 0），事件闸每 21 帧统计选投放槽；首投
+   seed 0 帧 105。见证：para 投放每 seed 2-12、落地 1-7、flier 字移动 4-15
+   次、score 全程不动（SafeLanding 分支——投放 `$85` 倒数 6 帧内衰减到 `$7F`
+   开伞，伞开早于落地；free-fall collateral 腿 +2/+4 分留 routine 级，其帧级
+   表现 = P48 登记族）。para status 写者全表仅三处（drop 分配/`update_paras`
+   衰减/landing 清零）——**para 退役 ⇒ landing**，retires≥1 ∧ score_moves==0
+   ⇒ SafeLanding 确证发生。span 450 帧止于模式计数器第三子计 wrap 前（boot
+   `$0001` 约帧 766 才到 `$40FF` delay/wave 事件）。
 5. **前端接入**：原生/WASM 渲染端口；兼容后端继续作为回归 oracle。
 
 每阶段独立提交、独立门禁；任何阶段都不得修改 `sabotage-semantic` 的行为。
@@ -384,15 +403,19 @@ timer 尾、帧头、重启/late-entry；分数路径无需新片（P38）。P40
  右向窗第二投 → 帧 190 炮 floor 双侧同爆重武装 → span 280 帧锁步；死
  记录漂移 quirk `$6304` 无 status 门双侧镜像证人），深化首片闭合。
  下一步仍以 `sabotage-semantic` 为 oracle。P48 落地分歧框架健壮性（八 seed
- 扫描 29 个非边界分歧帧全登记族闭合、shrapnel-flier 族登记——见第 5 节）。
- P49 候选：① JS 端声音输出渲染——经查已在 P2 搬迁批（`dc9ab26`）完成
- （`workshop/web/main.js` 的 `pumpAudio`/`spkrToggles`→PCM），陈旧项；
- ② 多 seed 扫描扩到炸弹场景——P49 落地（八 seed 帧 38 形状保持 + flier
- 生成级联登记——见第 5 节）。P50 候选（深化方向）：① flier 生成级联受控
- 取证——炸弹场景下控制两侧 RNG 分支（机器 post-burst / 域 pre-burst）命中
- 生成闸开启帧，把「生成决策 = f(RNG 字）」钉成一一对应（现状是四 seed 双向
- 自然分叉 + 登记闭合，缺受控因果证据）；② 多 seed 扫描扩到 para 场景
- （P38 式 para drop/landing 族），炸弹/开火/伞兵三大事件族并列。
+ 扫描 29 个非边界分歧帧全登记族闭合、shrapnel-flier 族登记——见第 5 节）；
+ P49 落地炸弹族八 seed 扫描（帧 38 形状全 seed 保持 + flier 生成级联登记
+ ——见第 5 节；其候选① JS 声音渲染经查已在 P2 搬迁批 `dc9ab26` 完成，
+ `workshop/web/main.js` 的 `pumpAudio`/`spkrToggles`→PCM，陈旧项）。
+ P50 候选：① flier 生成级联受控取证（顺延）；② 多 seed 扫描扩到 para
+ 场景——P50 落地（八 seed × 450 帧零分歧扫描，para 族帧级集成 + SafeLanding
+ 分支证人——见第 5 节）。P51 候选（深化方向）：① flier 生成级联受控取证
+ ——炸弹场景下控制两侧 RNG 分支（机器 post-burst / 域 pre-burst）命中生成闸
+ 开启帧，把「生成决策 = f(RNG 字）」钉成一一对应（现状是四 seed 双向自然
+ 分叉 + 登记闭合，缺受控因果证据）；② free-fall collateral 腿帧级取证——
+ 构造伞兵带倒数落地 stimulus，把 +2/+4 分 + burst 从 routine 级推到帧级；
+ ③ saboteur/check_sabotage 族多 seed 扫描（para 落地 → 地面表抬升 → 破坏者
+ 交互链，帧级未测）。
 
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。

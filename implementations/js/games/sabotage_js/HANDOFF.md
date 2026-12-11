@@ -1,5 +1,15 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P50 sabotage-domain D4 第三十三片：para 族帧级集成——八 seed × 450 帧零分歧扫描（投放闸/投放计划/RNG 槽选择/倒数→开伞/SafeLanding 地面表抬升全数精确复现）+ 造机闸 row-0 伞兵投放链（Rust 领域线）
+
+- **动机（计划内）**：P50 候选②——多 seed 扫描扩到 para 场景，炸弹/开火/伞兵三大事件族并列。para 族此前无帧级受控刺激——投放计划/RNG 槽选择/下落/landing 只有 routine 级对拍（`domain_para_drop_tests`/`domain_para_landing_tests`），帧级仅以 P48 fire 扫描中的偶然形态出现（shrapnel-para 腿的 chute 丢失/body 击）。
+- **刺激（新增 `seed_para_wave`）**：quiet boot + `$42D6`=1（事件闸下帧开、reload `$15`=21 帧周期）+ delay/bomber 归零（`$441C` 守卫：sabotage_side∧delay∧bomber 全 0）+ seed_bomber_wave 的停左向 flier（喂投放计划的 per-flier 记录；wave 0 其 row 落 lane 窗外，永不投放）。bomber=0 → `$6928` 炸弹半闸永不开、帧头重置路径不入——场景 para-only。boot 实测：delay=$00/bomber=$00/budget=$34/drop_evt=$1D/wave=$00/para_thr=$50/flier_thr=$40/mode=$0001。
+- **结果**：八 seed × 450 帧**全数零分歧 + 终态锁步**——投放闸/lane 统计/窗口与阻断检查/RNG 槽选择（低字节 %4 起槽 + 高字节四轮旋转）/下落/SafeLanding 地面表抬升/造机闸/flier 退役在八条 RNG 流下全数精确复现机器。伞兵来源 = 造机闸 row-0 生成（wave 0 仅 lane 0），事件闸每 21 帧统计选投放槽；首投 seed 0 帧 105。见证（防真空）：para 投放每 seed 2-12、落地 1-7、flier 字移动 4-15 次、score 全程不动。
+- **landing 语义确证**（代码级 + 帧级）：`$4ABE` landing 须 stop row 严格低于 post-motion y（`$4B0D` CMP+BCS）；分支按 pre-motion 锁存 status（`$79`）——chute（≥0）SafeLanding = 地列 +1、无弹片无分；free-fall（<0）= 地列非零且列≠16/21 先 collateral（地列 −1 + score2 + burst），其后 NoCollateral 恒跑（burst + score2）——损列 +4/双 burst、否则 +2/单 burst。投放 status = `PARA_FALL_DIST[row]`（`$85`，逐帧衰减，`$85`→`$7F` 符号翻转 = 开伞）——伞开早于落地 → 本场景 landing 全走 SafeLanding 分支（score_moves=0 证人）；free-fall collateral 腿（+2/+4 分）留 routine 级，其帧级表现 = P48 登记族。para status 写者全表仅三处：drop 分配（`PARA_FALL_DIST`）/ update_paras 衰减 / landing 清零——**para 退役 ⇒ landing**（check_sabotage 只读），故 retires≥1 ∧ score_moves==0 ⇒ SafeLanding 确证发生。
+- **span 说明**：450 帧止于模式计数器第三子计 wrap 前——boot 计数器 `$0001` 约帧 766 才到 `$40FF` 的 delay/wave 事件（delay←6 + wave++），帧头 delay/wave 腿留本片外（同 P48/P49 span 口径）。
+- **门禁（工作区）**：domain lib **243** / semantic --lib **196**（195+1）/ 集成 3（golden/smoke/tape_digest）+ sabotage golden / fmt --check / clippy domain 0 警告、semantic 新代码 0 警告（既有 22 条在未触碰文件）/ rustdoc 零漂移（改动文件是 `cfg(test)` 模块，rustdoc 不收录，构造性成立）/ check_generated OK。
+- **P51 候选**：① flier 生成级联受控取证（P49 登记族的因果钉死——控制两侧 RNG 分支命中造机闸开启帧，把「生成决策 = f(RNG 字)」钉成一一对应）；② free-fall collateral 腿帧级取证——构造伞兵带倒数落地 stimulus（地面表预抬/高处投放），把 +2/+4 分 + burst 从 routine 级推到帧级；③ saboteur/check_sabotage 族多 seed 扫描（para 落地 → 地面表抬升 → 破坏者交互链，帧级未测）。
+
 ## 2026-12-11 P49 sabotage-domain D4 第三十二片：炸弹族八 seed 扫描——帧 38 接触起爆形状全 seed 保持 + flier 生成级联登记（`$81` RNG 尾泄漏进造机闸，双向）+ 边界 137/213 机理解开（Rust 领域线）
 
 - **动机（计划内）**：P48 候选②——多 seed 扫描扩到炸弹场景，验证炸弹族分类在多 seed 下成立。候选①（JS 声音渲染）经查已在 P2 搬迁批（`dc9ab26`）完成——`workshop/web/main.js` 有 `pumpAudio`/`spkrToggles`→PCM 路径，陈旧项，不做。

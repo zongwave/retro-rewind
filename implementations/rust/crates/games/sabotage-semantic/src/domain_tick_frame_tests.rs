@@ -639,6 +639,35 @@ fn seed_bomber_wave(m: &mut SemanticMachine) {
     }
 }
 
+/// P50: the para-wave stimulus. The `$441C` drop gate needs the sabotage
+/// side, the delay counter and the bomber mode all off — the quiet boot
+/// already holds `sabotage_side == 0`, so the stimulus zeroes the delay and
+/// the bomber phase and arms the `$42D6` event gate (`$42D6`=1 → DEC → 0
+/// next frame, reload `$15`: every 21 frames after). The parked leftward
+/// flier (the `seed_bomber_wave` record) feeds the drop plan's per-flier
+/// records; at wave 0 its row lands outside the lane window, so it never
+/// drops — the sweep's paras come from the flier-create gate's row-0
+/// spawns. The bomber mode stays 0, so the `$6928` bomb half never opens
+/// and the head's reset path stays out: the scenario is para-only.
+fn seed_para_wave(m: &mut SemanticMachine) {
+    m.poke(DELAY_COUNTER, 0);
+    m.poke(BOMBER_MODE, 0);
+    m.poke(DROP_EVENT_COUNTER, 1);
+    // The parked leftward flier record, in `$4345` order: old_status,
+    // old_y, old_x_column, old_x_pixel, status, y, x_column, x_pixel,
+    // x_velocity, y_velocity — the same record the bomb wave seeds.
+    let flier = [8u8, 0x30, 0x1e, 0x00, 8, 0x30, 0x1e, 0x00, 0xfd, 0x00];
+    for (field, &value) in flier.iter().enumerate() {
+        m.poke(FLIER_BASE + field as u16, value);
+    }
+    // Clear the other flier slots so only the seeded one is live.
+    for slot in 1..8u16 {
+        for field in 0..FLIER_STRIDE {
+            m.poke(FLIER_BASE + slot * FLIER_STRIDE + field, 0);
+        }
+    }
+}
+
 /// P42: the bomb family under the registered-divergence framework. The
 /// seeded bomber wave drops a bomb from the parked flier; it falls onto the
 /// lit terrain block and the machine's `$81` contact flag detonates it early
@@ -1702,6 +1731,122 @@ fn the_bomb_contact_family_holds_across_the_eight_seed_sweep() {
         assert_eq!(
             gun_explode_events, 1,
             "seed {seed}: the gun explosions moved"
+        );
+        let final_machine = m.domain_snapshot();
+        assert_eq!(
+            snap, final_machine,
+            "seed {seed}: the span did not end in lockstep"
+        );
+    }
+}
+
+/// P50: the para family's frame-level integration — the drop-event gate's
+/// paratrooper half, the fall and the landing branch — across an
+/// eight-seed sweep. The P48/P49 sweeps classified divergences in the fire
+/// and bomb families; the para family had no frame-level stimulus of its
+/// own — its drop plan, RNG slot selection, fall and landing were covered
+/// at the routine level only (`domain_para_drop_tests` /
+/// `domain_para_landing_tests`), and its frame-level appearances were the
+/// incidental ones the fire sweep met (the chute loss and the body shot of
+/// the shrapnel-para legs).
+///
+/// The stimulus (`seed_para_wave`): the quiet boot with the drop event
+/// armed, the delay and bomber phases off (the `$441C` guard) and the
+/// parked leftward flier feeding the drop plan. At wave 0 the parked
+/// record's row lands outside the lane window, so the paras the sweep
+/// witnesses come from the flier-create gate's row-0 spawns: the event
+/// gate's every-21-frames census picks the drop slots, the drop plan walks
+/// them, the para falls — the drop's countdown status (`$85`) decaying to
+/// the open chute (`$7F`) within six frames — and the landing branch is
+/// the SafeLanding one: the chute is open long before the ground, so the
+/// ground column rises and no score ever moves.
+///
+/// The claim: zero divergence. Every frame of every seed matches field for
+/// field — the drop gate, the lane census, the window and blocking checks,
+/// the RNG slot selection, the fall, the SafeLanding ground raise, the
+/// flier-create gate and the flier retirement all reproduce the machine
+/// exactly across eight RNG streams. The witnesses keep the sweep from
+/// going vacuous: every seed drops and lands at least one para, the flier
+/// word moves, and the score never moves — the free-fall collateral leg
+/// stays at the routine level, its frame-level appearances being the
+/// registered P48 families.
+///
+/// The span stops at frame 450, short of the mode counter's third
+/// sub-count wrap: the boot counter `$0001` reaches `$40FF`'s delay/wave
+/// event only around frame 766, so the head's delay/wave leg stays out of
+/// this slice, as it stays out of the P48/P49 spans.
+#[test]
+fn the_para_family_runs_divergence_free_across_the_eight_seed_sweep() {
+    const RNG_LO: u16 = 0x42e4;
+    const RNG_HI: u16 = 0x42e5;
+
+    for seed in 0..8u32 {
+        let mut m = boot_quiet_game(seed);
+        // The RNG seed lives in `$42E4/E5` — the same poke formula as the
+        // P48 and P49 sweeps, before the snapshot so both sides read the
+        // same RAM.
+        m.poke(RNG_LO, seed.wrapping_mul(0x21).wrapping_add(0x13) as u8);
+        m.poke(RNG_HI, seed.wrapping_mul(0x5f).wrapping_add(0x7b) as u8);
+        seed_para_wave(&mut m);
+        let mut snap = m.domain_snapshot();
+        let input = quiet_input();
+        let mut para_drops = 0u32;
+        let mut para_retires = 0u32;
+        let mut score_moves = 0u32;
+        let mut heli_moves = 0u32;
+        let mut prev_para_active: Vec<bool> = snap.paras.iter().map(|p| p.status != 0).collect();
+        let mut prev_score = snap.score;
+        let mut prev_heli = snap.helicopter_count;
+        for frame in 0..450u32 {
+            tick(&mut snap, input);
+            let pc = m.run_frame(400_000);
+            assert_eq!(
+                pc, MAIN,
+                "seed {seed} frame {frame}: the machine left the loop at pc=${pc:04X}"
+            );
+            let machine = m.domain_snapshot();
+            let diffs = diff_fields(&snap, &machine);
+            assert!(
+                diffs.is_empty(),
+                "seed {seed} frame {frame}: the para family diverged — {diffs:?}"
+            );
+            for (i, p) in machine.paras.iter().enumerate() {
+                if p.status != 0 && !prev_para_active[i] {
+                    para_drops += 1;
+                }
+                if p.status == 0 && prev_para_active[i] {
+                    para_retires += 1;
+                }
+            }
+            prev_para_active = machine.paras.iter().map(|p| p.status != 0).collect();
+            if machine.score != prev_score {
+                score_moves += 1;
+                prev_score = machine.score;
+            }
+            if machine.helicopter_count != prev_heli {
+                heli_moves += 1;
+                prev_heli = machine.helicopter_count;
+            }
+        }
+        // The witnesses: the scenario ran the family on every seed.
+        assert!(
+            para_drops >= 1,
+            "seed {seed}: no para dropped — the sweep is vacuous"
+        );
+        assert!(
+            para_retires >= 1,
+            "seed {seed}: no para landed — the sweep is vacuous"
+        );
+        assert!(
+            heli_moves >= 1,
+            "seed {seed}: the flier word never moved — the create gate stayed shut"
+        );
+        // Every landing was a SafeLanding — the drops open their chutes
+        // long before the ground, so the score never moved (the free-fall
+        // collateral leg is the routine level's, not this scenario's).
+        assert_eq!(
+            score_moves, 0,
+            "seed {seed}: the score moved — a scoring landing fired"
         );
         let final_machine = m.domain_snapshot();
         assert_eq!(
