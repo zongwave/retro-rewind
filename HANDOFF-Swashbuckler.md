@@ -356,3 +356,11 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
 - 修复（有意偏离，P8 §7.20 豁免记录）：POSE_HOLD=8 帧无键 ⇒ THRUST/BACK/LOW 回落待机；任意键清零。
 - flowsim 第 16 段断言；三门全绿基线 4351a105 不变；人类节奏 bot 4 seed 55 杀 0 可疑击杀。
 - 提交：7a6d63a（game.js+flowsim+spec）、8e8a003（文档 §7.20）。
+
+### 15h. P16 音效（2026-12-11）：tone() 挂 onTone 钩子 + WebAudio BELL ✅
+- 用户报【游玩没有声音】：`tone(w,n)` 只烧 `n*20` 周期（$FCA8 BELL 时序），从未驱动 $C030 扬声器。
+- 原机两条触发点（§7.12）：击杀 `$1123/1402` 与被刺 `$1340` 均为 5×BELL + 2×BELL。
+- 实现：`tone()` 内 `burn()` 原样，仅新增可选 `w.onTone(n)` 回调；`index.html` 用 WebAudio 合成
+  ~1kHz 方波短哔（1 BELL=100ms），首次手势（keydown/mousedown/pointerdown）初始化（自动播放策略）。
+- 门：新增 `_tests/_tone.js`（$1340 被刺路径断言 onTone=[5,2]）；smoke 基线 4351a105 不变 + flowsim 全绿。
+- 提交：fd28411（game.js+index.html+_tone.js）；文档本批补 §7.21 / sub-README 基线勘正。

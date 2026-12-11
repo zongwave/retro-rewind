@@ -466,6 +466,17 @@ node js/game.js --headless 1500 <seed>：五 seed {1, 7, 42, 99, 2024} 全部同
   三门全绿，smoke 基线 4351a105 不变（脚本输入连续按键，衰减不触发）。
 - bot 回归：人类节奏 bot（停顿+早刺）4 seed 共 3 万帧、55 杀、**0 可疑击杀**（每次击杀必发生在出招 8 帧内）。
 
+### 7.21 P16 音效（2026-12-11）：tone() 挂 onTone 钩子 + WebAudio BELL ✅
+- 用户反馈【游玩没有声音】：game.js 的 `tone(w,n)` 只烧 `n*20` 周期（模拟 $FCA8 BELL 的时序），
+  从未驱动 Apple II $C030 扬声器 ⇒ 网页版全程静音。
+- 原机两条音效触发点（§7.12 击杀/被刺节拍）：击杀 `$1123-$1129` 5×BELL + `$1357-$135F` 2×BELL
+  （r111B/r1402 与 r1340 同款）：`r0A8F→r11C7→5×BELL→r11FE→2×BELL`。
+- 实现（不改时序/确定性）：`tone()` 内 `burn()` 保持原样，仅当 `w.onTone` 存在时回调一次 `onTone(n)`；
+  浏览器层 `index.html` 用 WebAudio 合成 ~1kHz 方波短哔，一次 BELL = 100ms，
+  首次用户手势（keydown/mousedown/pointerdown）初始化 AudioContext（自动播放策略）。
+- 门：新增 `_tests/_tone.js` 强制 $1340 被刺路径，断言 onTone 收到 `[5,2]`；smoke 基线 4351a105 不变
+  （Node/测试环境无 onTone，回调不影响哈希）+ `_flowsim.js` 全绿。
+
 ## 8. 精灵格式与提取（P10 定稿，2026-12-10）
 
 ### 8.1 格式与 pose 表
