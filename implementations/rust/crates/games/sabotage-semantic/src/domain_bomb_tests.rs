@@ -4,11 +4,13 @@
 //! Each case seeds the two bomb records (nine parallel arrays, `$6B49..$6B5A`,
 //! stride 1 between slots and 2 bytes between fields), runs the routine to its
 //! sentinel return, and compares the entity state and the recomputed
-//! `$6CD7` count with the pure function. Rendering side effects (the HIRES
-//! XOR draws and the `$81` video-contact flag) are outside the domain
-//! contract; the motion cases keep the records below the `$AC` (172) floor
-//! for the whole run, and the detonation tail (`bomb_detonation_step`) is
-//! diffed by the dedicated cases at the bottom of this file.
+//! `$6CD7` count with the pure function. The `$81` video-contact flag is
+//! detected by the routine's HIRES XOR draw against the screen, so the
+//! detonation fixtures either poke a lit pixel at the bomb's pre-motion draw
+//! position or keep the page dark; the motion cases keep the records below
+//! the `$AC` (172) floor for the whole run, and the detonation tail
+//! (`bomb_detonation_step`) is diffed by the dedicated cases at the bottom of
+//! this file.
 //!
 //! Seeds stay inside the ranges real frames produce (rows 0..=191, screen
 //! columns 0..=39, pixels 0..=6, velocity indices inside the 54-entry
@@ -324,6 +326,22 @@ fn read_shrapnel(m: &SemanticMachine) -> [Shrapnel; SHRAPNEL_SLOTS] {
     })
 }
 
+/// The HIRES row-address tables (`$4D5E` hi / `$4E1E` lo): the draw reads
+/// the sprite's screen bytes through `((hi << 8) | lo) + column` at row `y`
+/// (and `y + 1..=3` for the four scan lines). Row 159's base is `$3DD0`, so
+/// column 25 lands on `$3DE9` — HIRES-page RAM, safely away from the seeded
+/// records.
+const HIRES_ROW_HI: u16 = 0x4d5e;
+const HIRES_ROW_LO: u16 = 0x4e1e;
+
+/// The screen address the active draw touches at row `y + k`, column `col`.
+fn sprite_row_addr(m: &SemanticMachine, y: u8, k: u8, col: u8) -> u16 {
+    let row = y.wrapping_add(k) as u16;
+    let hi = m.peek(HIRES_ROW_HI + row) as u16;
+    let lo = m.peek(HIRES_ROW_LO + row) as u16;
+    ((hi << 8) | lo) + col as u16
+}
+
 /// Runs the `$69D6` routine over the seeded board and diffs everything the
 /// detonation tail can touch: the bomb records, the `$6CD7` count, the
 /// shrapnel board, the RNG word, the scan cursor and the gun-destroy timer.
@@ -334,6 +352,8 @@ fn diff_detonation_case(
     rng: u16,
     prev_slot: u8,
     gun_timer: u8,
+    video_contact: [bool; BOMB_SLOTS],
+    prepare: impl FnOnce(&mut SemanticMachine),
 ) -> ([Bomb; BOMB_SLOTS], [Shrapnel; SHRAPNEL_SLOTS], u16, u8, u8) {
     let mut expected = *slots;
     let frame = update_bombs(&mut expected);
@@ -349,11 +369,13 @@ fn diff_detonation_case(
             shrapnel_cursor: &mut exp_cursor,
             exploding_gun_counter: &mut exp_timer,
         },
+        video_contact,
     );
 
     let mut m = SemanticMachine::new();
     seed_bombs(&mut m, slots);
     seed_detonation_world(&mut m, rng, prev_slot, gun_timer);
+    prepare(&mut m);
     run_routine(&mut m, 0x69d6);
 
     assert_eq!(read_bombs(&m), expected, "{name}: bomb records");
@@ -377,8 +399,15 @@ fn bomb_detonation_at_the_gun_floor_matches_the_routine() {
     // independent. The distinguishable mirrors (0xa5) and the `+3` column
     // bias pin the parameter record the tail pushes.
     let slots = [bomb(1, 0xab, 25, 4, 0), inactive()];
-    let (expected, board, _, _, timer) =
-        diff_detonation_case("detonation at the floor", &slots, 0x1234, 0, 0);
+    let (expected, board, _, _, timer) = diff_detonation_case(
+        "detonation at the floor",
+        &slots,
+        0x1234,
+        0,
+        0,
+        [false; BOMB_SLOTS],
+        |_| {},
+    );
     assert_eq!(expected[0].status, 0);
     assert_eq!(expected[0].y, 0xac);
     assert_eq!(timer, 0xff);
@@ -391,8 +420,15 @@ fn a_bomb_below_the_contact_floor_matches_the_routine() {
     // entirely, and the sentinel world bytes (timer `$5A`, RNG/cursor) must
     // survive untouched.
     let slots = [bomb(1, 0x99, 10, 3, 0), inactive()];
-    let (expected, board, rng, cursor, timer) =
-        diff_detonation_case("below the contact floor", &slots, 0xabcd, 7, 0x5a);
+    let (expected, board, rng, cursor, timer) = diff_detonation_case(
+        "below the contact floor",
+        &slots,
+        0xabcd,
+        7,
+        0x5a,
+        [false; BOMB_SLOTS],
+        |_| {},
+    );
     assert_eq!(expected[0].status, 1);
     assert_eq!(expected[0].y, 0x9a);
     assert_eq!(timer, 0x5a);
@@ -408,9 +444,59 @@ fn both_bombs_at_the_floor_detonate_in_slot_order() {
     // Both records cross the floor in one frame; the slot order is
     // observable through the shared RNG chain the two bursts spend.
     let slots = [bomb(1, 0xab, 10, 2, 0), bomb(0xff, 0xac, 30, 5, 3)];
-    let (expected, _, _, _, timer) =
-        diff_detonation_case("both bombs at the floor", &slots, 0x4321, 3, 0);
+    let (expected, _, _, _, timer) = diff_detonation_case(
+        "both bombs at the floor",
+        &slots,
+        0x4321,
+        3,
+        0,
+        [false; BOMB_SLOTS],
+        |_| {},
+    );
     assert_eq!(expected[0].status, 0);
     assert_eq!(expected[1].status, 0);
     assert_eq!(timer, 0xff);
+}
+
+#[test]
+fn video_contact_in_the_band_detonates_via_the_draw() {
+    // The active draw XORs the sprite into the HIRES page at the bomb's
+    // pre-motion position; a lit pixel there sets `$81`, and the contact
+    // band (`$9B..=$AB`) detonates. The poke lands on the first draw byte:
+    // row $9F's base ($3DD0) plus column 25 = $3DE9.
+    let slots = [bomb(1, 0x9f, 25, 4, 0), inactive()];
+    let (expected, _, _, _, timer) = diff_detonation_case(
+        "video contact in the band",
+        &slots,
+        0x1234,
+        0,
+        0,
+        [true, false],
+        |m| {
+            let addr = sprite_row_addr(m, 0x9f, 0, 25);
+            assert_eq!(addr, 0x3de9);
+            m.poke(addr, 0xff);
+        },
+    );
+    assert_eq!(expected[0].status, 0);
+    assert_eq!(expected[0].y, 0xa0);
+    assert_eq!(timer, 0xff);
+}
+
+#[test]
+fn a_dark_band_stays_active_on_both_sides() {
+    // Same seed, dark page: the active draw XORs into `$00` bytes, the
+    // collision check never fires, `$81` stays clear, and the contact band
+    // stays active — the positional leg has not reached `$AC` yet.
+    let slots = [bomb(1, 0x9f, 25, 4, 0), inactive()];
+    let (expected, board, rng, cursor, timer) =
+        diff_detonation_case("dark band", &slots, 0xabcd, 7, 0x5a, [false, false], |_| {});
+    assert_eq!(expected[0].status, 1);
+    assert_eq!(expected[0].y, 0xa0);
+    assert_eq!(timer, 0x5a);
+    assert_eq!(rng, 0xabcd);
+    assert_eq!(cursor, 7);
+    assert!(board
+        .iter()
+        .all(|fragment| *fragment == Shrapnel::default()));
 }

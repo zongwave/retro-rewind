@@ -9,8 +9,9 @@
 //! it. Migrated so far:
 //!
 //! - `$628A` flier update: motion, retirement, bomber/helicopter counting.
-//! - `$69D6` bomb update: motion slice + detonation tail (the `$81`
-//!   video-contact leg of the detonation check stays pending).
+//! - `$69D6` bomb update: motion slice + detonation tail (the check takes
+//!   the `$81` video-contact flag as a per-slot input; the tick supplies
+//!   `false` — a registered divergence).
 //! - `$4ABE` paratrooper update: motion + landing (SafeLanding / collateral,
 //!   with `explode_para` → `add_shrapnel` `$510E` for the shrapnel bursts).
 //! - `$58F8` saboteur walk: detection, arming and the column-cycle state
@@ -78,7 +79,7 @@
 
 use crate::input::{check_button_step, turret_input_step, ButtonWorld, GunInput, TurretInputWorld};
 use crate::rules::{gun_turn_step, promote_high_score};
-use crate::state::DomainSnapshot;
+use crate::state::{DomainSnapshot, BOMB_SLOTS};
 use crate::updates::{
     bomb_detonation_step, check_sabotage, fire_shell_step, frame_head_step, gun_timer_step,
     update_bomb_drop, update_bombs, update_flier_create, update_fliers, update_para_drop,
@@ -240,7 +241,9 @@ pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) {
     // burst and arms the gun-destroy timer (`$42E8` ← `$FF`), which the
     // frame's gun-timer tail consumes as its explode edge (the machine's
     // `$52EE`/`$41E8` run after `$69D6` in the same frame). The `$81`
-    // video-contact leg has no domain contract yet — see
+    // video-contact flag is read by the rendering-owning caller (the screen
+    // model is out of the domain); the tick has no screen and supplies
+    // `false` — a registered divergence, see
     // [`bomb_detonation_step`](crate::updates::bomb_detonation_step).
     bomb_detonation_step(
         &mut snapshot.bombs,
@@ -250,6 +253,7 @@ pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) {
             shrapnel_cursor: &mut snapshot.shrapnel_cursor,
             exploding_gun_counter: &mut snapshot.exploding_gun_counter,
         },
+        [false; BOMB_SLOTS],
     );
     // `$4141`: the drop-event gate. DEC `$42D6`; at zero the machine reloads
     // `$15` and calls the drop routines — the paratrooper half (`$441C`)
@@ -747,6 +751,33 @@ mod tests {
             .shrapnel
             .iter()
             .any(|fragment| fragment.status != 0));
+    }
+
+    #[test]
+    fn a_bomb_in_the_contact_band_stays_active_in_the_tick() {
+        // The tick has no screen model, so the `$81` contact flag is
+        // `false`: a bomb that lands in the `[$9B, $AC)` contact band stays
+        // active (the registered divergence — the positional leg still
+        // fires at `$AC`).
+        let mut snapshot = DomainSnapshot {
+            paddle_prev: [0x34, 0x34],
+            ..DomainSnapshot::default()
+        };
+        snapshot.bombs[0] = Bomb {
+            status: 1,
+            x_lo: 4,
+            x_hi: 25,
+            y: 0x9f,
+            ..Bomb::default()
+        };
+        tick(&mut snapshot, GunInput::default());
+        assert_eq!(snapshot.bombs[0].status, 1);
+        assert_eq!(snapshot.bombs[0].y, 0xa0);
+        assert_eq!(snapshot.exploding_gun_counter, 0);
+        assert!(snapshot
+            .shrapnel
+            .iter()
+            .all(|fragment| fragment.status == 0));
     }
 
     #[test]

@@ -153,8 +153,10 @@ pub struct BombFrame {
 /// shrapnel tail and the `$42E8` gun-explosion timer) is deliberately **not**
 /// part of this slice: it lands as [`bomb_detonation_step`], the pass the
 /// tick runs right after this one. The video-contact leg (`$81`) has no
-/// domain contract yet and stays pending; fixtures that only exercise this
-/// motion slice keep the records below the detonation floor.
+/// domain contract for detection, so it enters as a per-slot input the
+/// rendering-owning caller supplies (see [`bomb_detonation_step`]);
+/// fixtures that only exercise this motion slice keep the records below the
+/// detonation floor.
 ///
 /// # Index contract
 ///
@@ -216,6 +218,12 @@ pub fn update_bombs(bombs: &mut [Bomb; BOMB_SLOTS]) -> BombFrame {
 /// [`bomb_detonation_step`]).
 pub const BOMB_GUN_FLOOR: u8 = 0xac;
 
+/// `$9B` (155) — the contact-check floor: the row from which the `$69D6`
+/// detonation check reads the `$81` video-contact flag (`$6A61 CMP #$9B` /
+/// BCC). Below this row the flag is never read; at or above it the bomb
+/// detonates on contact or on reaching [`BOMB_GUN_FLOOR`].
+pub const BOMB_CONTACT_FLOOR: u8 = 0x9b;
+
 /// The state the bomb detonation tail touches beyond the bomb records: the
 /// shrapnel pool the debris burst writes, its RNG and scan cursor, and the
 /// gun-destroy timer the tail arms.
@@ -243,13 +251,16 @@ pub struct BombDetonationWorld<'a> {
 ///
 /// The machine's full condition is `y >= $9B` and (`$81 != 0` or
 /// `y >= $AC`): a bomb detonates on video contact at `$9B` (155) or on
-/// reaching the gun floor at `$AC` (172). The `$81` video-contact flag is
-/// set by the bomb sprite's HIRES XOR draw against lit pixels — a rendering
-/// artifact with no domain contract yet — so this slice models only the
-/// pure positional leg: an active record whose post-motion `y` reached
-/// [`BOMB_GUN_FLOOR`] detonates; records in the `[$9B, $AC)` contact band
-/// stay active here (a registered divergence pending the ruling on how the
-/// `$81` rendering-coupling flag enters the domain contract).
+/// reaching the gun floor at `$AC` (172). The `$81` flag is set by
+/// `draw_bomb`'s HIRES XOR of the sprite against lit pixels — pixel state
+/// is rendering domain, so **contact detection stays out of the contract**
+/// and the flag arrives as a per-slot input: the rendering-owning caller
+/// reports whether the bomb's active sprite draw touched a lit pixel at the
+/// bomb's pre-motion position this frame (the erase draw runs with the flag
+/// latch `$7F` clear and never sets `$81`; only the active draw does). The
+/// tick has no screen model and supplies `[false; BOMB_SLOTS]` — a
+/// registered divergence: contact-band detonations do not fire inside the
+/// tick; the positional leg fires either way.
 ///
 /// A detonating record (`$6A6D-$6A7C`):
 ///
@@ -263,12 +274,22 @@ pub struct BombDetonationWorld<'a> {
 ///
 /// Out of the domain: the shell-hit path that `draw_bomb`'s collision scan
 /// runs before the motion (the `$6B1D` `bomb_shot_fx` tail — shrapnel,
-/// sound events and the score add) and the `$81` contact leg above.
-pub fn bomb_detonation_step(bombs: &mut [Bomb; BOMB_SLOTS], world: &mut BombDetonationWorld<'_>) {
-    for bomb in bombs.iter_mut() {
+/// sound events and the score add) and the contact detection behind the
+/// `video_contact` input.
+pub fn bomb_detonation_step(
+    bombs: &mut [Bomb; BOMB_SLOTS],
+    world: &mut BombDetonationWorld<'_>,
+    video_contact: [bool; BOMB_SLOTS],
+) {
+    for (slot, bomb) in bombs.iter_mut().enumerate() {
         // `$69FF` keeps an inactive record out of the tail, and the
-        // `$6A69 CMP #$AC` leg decides the detonation on its own.
-        if bomb.status == 0 || bomb.y < BOMB_GUN_FLOOR {
+        // `$6A61 CMP #$9B` + BCC never reads the flag below the floor.
+        if bomb.status == 0 || bomb.y < BOMB_CONTACT_FLOOR {
+            continue;
+        }
+        // `$6A65-$6A6B`: the flag leg (`LDY $81` / BNE) and the positional
+        // leg (`CMP #$AC` / BCC).
+        if !video_contact[slot] && bomb.y < BOMB_GUN_FLOOR {
             continue;
         }
         // `$6A6D-$6A6F`: retire the record; the mirrors keep the motion
@@ -2918,7 +2939,7 @@ mod bomb_detonation_tests {
         let mut bombs = [Bomb::default(); BOMB_SLOTS];
         bombs[0] = bomb(1, 0xac, 25, 4, 7);
         let mut world = DetonationWorld::new();
-        bomb_detonation_step(&mut bombs, &mut world.world());
+        bomb_detonation_step(&mut bombs, &mut world.world(), [false; BOMB_SLOTS]);
         // `$6A6D`: the record retires; the mirrors and the post-motion
         // position keep the values the motion slice left.
         assert_eq!(
@@ -2953,7 +2974,7 @@ mod bomb_detonation_tests {
         let mut bombs = [Bomb::default(); BOMB_SLOTS];
         bombs[0] = bomb(1, 0xab, 25, 4, 7);
         let mut world = DetonationWorld::new();
-        bomb_detonation_step(&mut bombs, &mut world.world());
+        bomb_detonation_step(&mut bombs, &mut world.world(), [false; BOMB_SLOTS]);
         assert_eq!(bombs[0], bomb(1, 0xab, 25, 4, 7));
         assert_eq!(world.gun_timer, 0);
         assert_eq!(world.rng, 0x1234);
@@ -2965,18 +2986,77 @@ mod bomb_detonation_tests {
     }
 
     #[test]
-    fn the_contact_band_below_the_floor_stays_active() {
-        // `$9B..=$AB`: the machine's `$81` video-contact leg decides, and
-        // the flag has no domain contract — the tail keeps these records
-        // (the registered divergence, see [`bomb_detonation_step`]).
+    fn the_contact_band_stays_active_without_video_contact() {
+        // `$9B..=$AB` with the `$81` flag clear: the tail keeps these
+        // records — the tick's registered divergence, since the tick has no
+        // screen model (see [`bomb_detonation_step`]).
         for y in [0x9bu8, 0xa5, 0xab] {
             let mut bombs = [Bomb::default(); BOMB_SLOTS];
             bombs[0] = bomb(1, y, 25, 4, 7);
             let mut world = DetonationWorld::new();
-            bomb_detonation_step(&mut bombs, &mut world.world());
+            bomb_detonation_step(&mut bombs, &mut world.world(), [false; BOMB_SLOTS]);
             assert_eq!(bombs[0].status, 1, "y={y:#04x}");
             assert_eq!(world.gun_timer, 0, "y={y:#04x}");
         }
+    }
+
+    #[test]
+    fn video_contact_in_the_band_detonates() {
+        // `$6A65-$6A6B`: with the `$81` flag set, the contact band
+        // detonates before the positional leg is ever consulted.
+        for y in [0x9bu8, 0xa0, 0xab] {
+            let mut bombs = [Bomb::default(); BOMB_SLOTS];
+            bombs[0] = bomb(1, y, 25, 4, 7);
+            let mut world = DetonationWorld::new();
+            bomb_detonation_step(&mut bombs, &mut world.world(), [true, false]);
+            assert_eq!(bombs[0].status, 0, "y={y:#04x}");
+            assert_eq!(world.gun_timer, 0xff, "y={y:#04x}");
+            let mut board = [Shrapnel::default(); SHRAPNEL_SLOTS];
+            let mut rng = 0x1234;
+            let mut cursor = 0;
+            burst(&mut board, &mut rng, &mut cursor, 25, 7, y);
+            assert_eq!(world.shrapnel, board, "y={y:#04x}");
+            assert_eq!(world.rng, rng, "y={y:#04x}");
+            assert_eq!(world.cursor, cursor, "y={y:#04x}");
+        }
+    }
+
+    #[test]
+    fn the_contact_floor_gates_the_flag() {
+        // `$6A61 CMP #$9B` / BCC: below the contact floor the flag is never
+        // read; at the floor it is.
+        let mut bombs = [Bomb::default(); BOMB_SLOTS];
+        bombs[0] = bomb(1, 0x9a, 25, 4, 7);
+        let mut world = DetonationWorld::new();
+        bomb_detonation_step(&mut bombs, &mut world.world(), [true, false]);
+        assert_eq!(bombs[0].status, 1);
+        assert_eq!(world.gun_timer, 0);
+
+        let mut bombs = [Bomb::default(); BOMB_SLOTS];
+        bombs[0] = bomb(1, 0x9b, 25, 4, 7);
+        let mut world = DetonationWorld::new();
+        bomb_detonation_step(&mut bombs, &mut world.world(), [true, false]);
+        assert_eq!(bombs[0].status, 0);
+        assert_eq!(world.gun_timer, 0xff);
+    }
+
+    #[test]
+    fn the_video_contact_flag_is_per_slot() {
+        // The flag belongs to the slot: with only slot 1's flag set, slot
+        // 0's record stays active and only slot 1 bursts.
+        let mut bombs = [bomb(1, 0xa0, 25, 4, 7), bomb(1, 0xa0, 30, 8, 3)];
+        let mut world = DetonationWorld::new();
+        bomb_detonation_step(&mut bombs, &mut world.world(), [false, true]);
+        assert_eq!(bombs[0].status, 1);
+        assert_eq!(bombs[1].status, 0);
+        assert_eq!(world.gun_timer, 0xff);
+        let mut board = [Shrapnel::default(); SHRAPNEL_SLOTS];
+        let mut rng = 0x1234;
+        let mut cursor = 0;
+        burst(&mut board, &mut rng, &mut cursor, 30, 11, 0xa0);
+        assert_eq!(world.shrapnel, board);
+        assert_eq!(world.rng, rng);
+        assert_eq!(world.cursor, cursor);
     }
 
     #[test]
@@ -2986,7 +3066,8 @@ mod bomb_detonation_tests {
         let mut bombs = [Bomb::default(); BOMB_SLOTS];
         bombs[0] = bomb(0, 0xff, 25, 4, 7);
         let mut world = DetonationWorld::new();
-        bomb_detonation_step(&mut bombs, &mut world.world());
+        // Even with the flag set: the status gate runs first.
+        bomb_detonation_step(&mut bombs, &mut world.world(), [true, false]);
         assert_eq!(bombs[0], bomb(0, 0xff, 25, 4, 7));
         assert_eq!(world.gun_timer, 0);
         assert_eq!(world.rng, 0x1234);
@@ -2999,7 +3080,9 @@ mod bomb_detonation_tests {
         let mut bombs = [Bomb::default(); BOMB_SLOTS];
         bombs[0] = bomb(1, 0x00, 25, 4, 7);
         let mut world = DetonationWorld::new();
-        bomb_detonation_step(&mut bombs, &mut world.world());
+        // Below the contact floor the flag is never read, so `[true, _]`
+        // cannot resurrect it either.
+        bomb_detonation_step(&mut bombs, &mut world.world(), [true, false]);
         assert_eq!(bombs[0].status, 1);
         assert_eq!(world.gun_timer, 0);
     }
@@ -3008,7 +3091,7 @@ mod bomb_detonation_tests {
     fn both_bombs_detonate_in_slot_order() {
         let mut bombs = [bomb(1, 0xac, 10, 2, 0), bomb(0xff, 0xad, 30, 5, 3)];
         let mut world = DetonationWorld::new();
-        bomb_detonation_step(&mut bombs, &mut world.world());
+        bomb_detonation_step(&mut bombs, &mut world.world(), [false; BOMB_SLOTS]);
         assert_eq!(bombs[0].status, 0);
         assert_eq!(bombs[1].status, 0);
         assert_eq!(world.gun_timer, 0xff);
