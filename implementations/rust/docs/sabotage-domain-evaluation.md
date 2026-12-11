@@ -209,6 +209,17 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
    `gun_timer_armed`/`gun_exploded` 同帧证人，因果闭包扩为
    `gun_exploded ⇒ gun_timer_armed ⇒ bomb_retired`（位置腿与破坏者 breach
    两侧对称，接触族是唯一单边武装路径）。
+   **重启边界对拍 P43 落地**：`domain_tick_frame_tests.rs` 新增
+   `the_frame_diff_runs_across_the_restart_boundary`——P42 炸弹场景帧 137
+   timer 归零，机器离帧入 warm_init 停 keyloop（run_frame 返回 KEYLOOP），
+   边界帧唯一 diff = 域独占 `restart_pending`（tick 镜像 prologue 高分拷贝
+   + sticky 标志）；无键等待腿（keyloop 自旋不写 vs StillWaiting）与重启腿
+   （机器按键 → init_game → reload tail → late-entry 头 → 帧体（无帧头）→
+   MAIN）域侧重放为 `restart_step` + `late_entry_step` + `update_game`，
+   恢复后 40 帧全字段零 diff 锁步。机器轨迹实测钉住头/体分割：重启帧跳过
+   帧头 `$40B4-$40DC`，heli_mode 只由 late-entry 的 INC 加 1（完整 tick 会
+   多加 1），clock.rs 据此把帧体提取为 `update_game`（tick = 帧头 + 帧体，
+   行为不变），late_entry_step 的机器差分帧级闭合。
 5. **前端接入**：原生/WASM 渲染端口；兼容后端继续作为回归 oracle。
 
 每阶段独立提交、独立门禁；任何阶段都不得修改 `sabotage-semantic` 的行为。
@@ -233,11 +244,13 @@ timer 尾、帧头、重启/late-entry；分数路径无需新片（P38）。P40
  键盘瞄准开火场景 + `$42E9` 老角度锁存修复 + 爆炸后零角窗契约放宽）。
  P42 落地炸弹族触发对拍（bomber_mode seed poke + `$81` 接触起爆 + 炮侧级联
  证人，分类框架点亮 bomb_retired/gun 登记族）。
- 下一步仍以 `sabotage-semantic` 为 oracle：推进事件ful 场景的边界语义与
- 未接线规则处置，P43 候选：①游戏结束/重启边界语义（pc≠MAIN 帧级处理，
- aim=2/6 seed 帧 794/465 pc=$4044 key loop）；②「机器 warm init 是否清
- `$6429`」独立取证；③`rules.rs` `shell_hits_para`/`shell_hits_bomb` 未接线
- tick 的处置（屏探针命中腿的域内近似 or 维持登记分歧）。
+ P43 落地重启边界对拍（pc≠MAIN 帧级处理 + 头/体分割 `update_game` +
+ late_entry_step 帧级机器差分闭合 + 重启后锁步恢复）。
+ 下一步仍以 `sabotage-semantic` 为 oracle：推进 warm init 取证与未接线
+ 规则处置，P44 候选：①「机器 warm init 是否清 `$6429`」独立取证；
+ ②`rules.rs` `shell_hits_para`/`shell_hits_bomb` 未接线 tick 的处置
+ （屏探针命中腿的域内近似 or 维持登记分歧）；③late-entry 难度推进路径
+ （X=difficulty 入口）帧级差分。
 
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。

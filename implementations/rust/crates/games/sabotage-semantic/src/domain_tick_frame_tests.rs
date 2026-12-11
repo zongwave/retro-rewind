@@ -44,10 +44,20 @@
 //! bomb retirement plus the whole gun-side cascade it arms — the `$42E8`
 //! `$FF` edge, the latched gun angle, the shrapnel bursts and the RNG/cursor
 //! trail — and every field must carry its same-frame witness.
+//!
+//! The P43 scenario rides the P42 span across its game-over boundary: the
+//! armed timer hits zero at frame 137, the machine leaves the frame for
+//! warm init and parks in the key loop, and the boundary frame's single
+//! divergence is the domain-only `restart_pending` flag (the tick mirrors
+//! the prologue's high-score copy). The steer key then restarts through the
+//! late-entry header and the frame body — the domain side replays it as
+//! `restart_step` + `late_entry_step` + `update_game`, the head-vs-body
+//! split being the single `heli_mode_counter` increment the two entry paths
+//! differ by — and the lockstep resumes for the frames that follow.
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
-    tick, DomainSnapshot, GunInput, BOMB_SLOTS, FLIER_SLOTS, PARA_SLOTS, SHELL_SLOTS,
-    SHRAPNEL_SLOTS,
+    late_entry_step, restart_step, tick, update_game, DomainSnapshot, GunInput, LateEntryInput,
+    RestartInput, RestartOutcome, BOMB_SLOTS, FLIER_SLOTS, PARA_SLOTS, SHELL_SLOTS, SHRAPNEL_SLOTS,
 };
 
 /// Boot to the title, start a game with `Y`, and settle the input hardware
@@ -551,4 +561,139 @@ fn tick_matches_the_machine_under_a_bomb_contact_with_registered_divergences() {
     assert_eq!(gun_explode_events, 1);
     let final_machine = m.domain_snapshot();
     assert_eq!(snap, final_machine);
+}
+
+/// P43: the frame diff runs across the game-over boundary and back. The
+/// P42 bomb scenario's armed timer hits zero at frame 137: the machine
+/// leaves the frame for warm init and parks in the key loop, while the
+/// tick mirrors the prologue's high-score copy and raises the sticky
+/// `restart_pending` — the boundary frame's single divergence (the flag is
+/// domain-only; the machine's export hardcodes it false). A keyless pass
+/// keeps both sides waiting without a write; the steer key then restarts:
+/// the machine tails from the reload tail into the late-entry header and
+/// runs the frame body *without* the frame head, so the domain side
+/// replays it as `restart_step` + `late_entry_step` + `update_game` — the
+/// head-vs-body split is exactly the `heli_mode_counter` increment the two
+/// entry paths differ by — and the lockstep resumes for the frames that
+/// follow.
+#[test]
+fn the_frame_diff_runs_across_the_restart_boundary() {
+    let mut m = boot_quiet_game(2);
+    seed_bomber_wave(&mut m);
+    let mut snap = m.domain_snapshot();
+    let input = quiet_input();
+    let mut diverged_frames = 0u32;
+    let mut boundary = None;
+    for frame in 0..200u32 {
+        let prev_shells_active: Vec<bool> = snap.shells.iter().map(|s| s.is_active()).collect();
+        let prev_bombs_active: Vec<bool> = snap.bombs.iter().map(|b| b.is_active()).collect();
+        tick(&mut snap, input);
+        let pc = m.run_frame(400_000);
+        let machine = m.domain_snapshot();
+        if pc != MAIN {
+            // The boundary frame: the gun timer's DEC hit zero, the machine
+            // left the frame for warm init and parks in the key loop.
+            assert_eq!(pc, KEYLOOP, "frame {frame}: unexpected exit pc=${pc:04X}");
+            boundary = Some(frame);
+            // The single divergence: the domain-only sticky flag — the
+            // prologue's high-score copy and the whole frame match on both
+            // sides.
+            assert_eq!(
+                diff_fields(&snap, &machine),
+                vec!["restart_pending: domain=true machine=false"],
+                "frame {frame}: the boundary frame diverged beyond the sticky flag"
+            );
+            assert!(
+                snap.restart_pending,
+                "frame {frame}: the tick did not raise the sticky flag"
+            );
+            assert_eq!(
+                snap.exploding_gun_counter, 0,
+                "frame {frame}: the gun timer did not reach zero"
+            );
+            break;
+        }
+        let diffs = diff_fields(&snap, &machine);
+        if !diffs.is_empty() {
+            diverged_frames += 1;
+            let ev = collect_evidence(&prev_shells_active, &prev_bombs_active, &snap, &machine);
+            classify_frame(frame, &diffs, &ev);
+            // Resync isolates the cascade, exactly like the P42 span.
+            snap = machine;
+        }
+    }
+    // The span reached the boundary with exactly the P42 bomb-contact
+    // divergence (frame 38) and nothing else; the timer span (frame 38 +
+    // 99) puts the boundary at frame 137.
+    let bframe = boundary.expect("the scenario never reached the boundary");
+    assert_eq!(diverged_frames, 1, "expected the single bomb-contact frame");
+    assert_eq!(
+        bframe, 137,
+        "the timer span moved — re-check the bomb witness"
+    );
+
+    // The keyless pass: the machine spins in the key loop without writing;
+    // the domain's still-wait outcome writes nothing either.
+    let pc = m.run_frame(400_000);
+    assert_eq!(pc, KEYLOOP, "the keyless pass left the key loop");
+    let outcome = restart_step(
+        &mut snap,
+        RestartInput {
+            keyboard: 0,
+            paddle_counts: [0, 0],
+        },
+    );
+    assert_eq!(outcome, RestartOutcome::StillWaiting);
+    assert_eq!(
+        diff_fields(&snap, &m.domain_snapshot()),
+        vec!["restart_pending: domain=true machine=false"],
+        "the keyless pass changed the board"
+    );
+
+    // The restart: the machine consumes the key, runs init_game + the
+    // reload tail + the late-entry header + the frame body (no frame head)
+    // and returns to MAIN; the domain replays the same three steps.
+    m.key_down(b'Y');
+    assert_eq!(
+        m.run_frame(400_000),
+        MAIN,
+        "the restart did not return to MAIN"
+    );
+    m.key_up();
+    let outcome = restart_step(
+        &mut snap,
+        RestartInput {
+            keyboard: 0xd9,
+            paddle_counts: [0, 0],
+        },
+    );
+    assert_eq!(outcome, RestartOutcome::Restarted);
+    assert!(
+        !snap.restart_pending,
+        "the restart did not consume the sticky flag"
+    );
+    // The late-entry entry registers: X=$FF (the reload tail's `LDX`),
+    // A = the last paddle reading (the released paddle normalizes to
+    // `$34` — the routine-level restart test pins the same reading).
+    late_entry_step(&mut snap, LateEntryInput { x: 0xff, a: 0x34 });
+    update_game(&mut snap, input);
+    assert_eq!(
+        diff_fields(&snap, &m.domain_snapshot()),
+        Vec::<String>::new(),
+        "the restart frame drifted from the machine"
+    );
+
+    // The lockstep resumes: every frame from here on matches field for
+    // field until the span ends (the next game-over sits far past the
+    // span — the saboteur needs the walk-in cycle).
+    for frame in 1..=40u32 {
+        tick(&mut snap, input);
+        let pc = m.run_frame(400_000);
+        assert_eq!(
+            pc, MAIN,
+            "post-restart frame {frame}: the machine left the loop at pc=${pc:04X}"
+        );
+        let diffs = diff_fields(&snap, &m.domain_snapshot());
+        assert!(diffs.is_empty(), "post-restart frame {frame}: {diffs:?}");
+    }
 }

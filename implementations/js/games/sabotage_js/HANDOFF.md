@@ -1,5 +1,15 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P43 sabotage-domain D4 第二十六片：游戏结束/重启边界语义落地——帧级差分跑过 KEYLOOP 边界与重启（P42 炸弹场景帧 137 timer 归零 × pc≠MAIN 帧级处理 × 头/体分割重放），late_entry_step 的机器差分帧级闭合（Rust 领域线）
+
+- **动机（计划内）**：P42 候选①——游戏结束/重启边界语义（pc≠MAIN 帧级处理）。P41/P42 的帧级测试每帧断言 pc==MAIN，P42 场景机器帧 137 离开 MAIN（timer 归零）即止步；边界此前只有 routine 级覆盖（domain_restart_tests 把机器停在 LATE_ENTRY，late_entry_step 的机器差分登记为 pending）。
+- **勘察（机器轨迹实测，探针逐步 pc 记录）**：按键后轨迹 = keyloop（`$4044-$405C`，逐条解释执行）→ JSR init_game（`$5CEC`，**语义例程原子执行**，1 步）→ reload tail（`$405F-$40B1`，逐条，含 paddle 校准 JSR `$4212`/`$4207`）→ `LDX #$FF` → `$40B1` 跳 late_entry（`$40DD`，**原子例程 = late-entry 头 + 完整帧体**，1 步落 MAIN `$40B4`）。`$40DD` 入口 X=`$FF`、A=`$34`（最后 paddle 读数，释放态归一值）——与 restart.rs 文档一致。**重启帧跳过帧头 `$40B4-$40DC`**：heli_mode 只由 late-entry 的 INC 加 1（0→1）；域侧若跑完整 tick（含帧头模式计数器）会多加 1——探针 replay A（restart+late+tick）唯一 diff = `heli_mode_counter`（2 vs 1），钉住头/体分割是两条入口路径的唯一差别。
+- **边界帧语义（帧 137 = 38+99 timer 跨度）**：机器 `run_frame` 返回 KEYLOOP（gun-timer tail DEC→0 → warm_init prologue 高分拷贝 → keyloop）；域 tick `GunTimerOutcome::Restart` → `promote_high_score` 高分镜像（字节级字典序 max，与机器 prologue 拷贝一致——score=0/high=2 两侧同值）+ `restart_pending=true`。**唯一 diff = `restart_pending: domain=true machine=false`**（域独占标志，机器导出恒 false）；其余全字段（timer=0/score/high/delay/bomber/bomb_drop/difficulty/heli/wave）两侧一致。
+- **域侧重构（clock.rs）**：tick 中 `frame_head_step` 之后的帧体提取为 `pub fn update_game(snapshot, input)`（`$412A-$4204`）；tick = 帧头 + 帧体，行为不变（domain lib 243 不变）；lib.rs 导出 `update_game`；模块文档记录重启帧入口约定（late_entry_step + update_game，无帧头）。
+- **新测试（`the_frame_diff_runs_across_the_restart_boundary`）**：① P42 场景（seed 2 + bomber poke）0..200 帧照旧 classify+resync，断言 diverged_frames==1（帧 38 炸弹接触）且边界==帧 137（timer 跨度证人）；② 边界帧唯一 diff 逐字断言 + 证人（restart_pending=true、timer==0）；③ 无键等待腿：机器 run_frame 返回 KEYLOOP（keyloop 自旋不写）+ `restart_step(keyboard=0)`→StillWaiting，diff 不变；④ 重启腿：`key_down(b'Y')`→机器 run_frame→MAIN；域 `restart_step(0xd9,[0,0])`→Restarted + `late_entry_step({x:0xff,a:0x34})` + `update_game` → **零 diff**；⑤ 恢复后 40 帧 tick vs run_frame 全字段零 diff（锁步恢复；下一个 game-over 在 span 远外——破坏者需行走周期）。
+- **门禁（工作区）**：domain lib **243**（不变）/ semantic --lib **189**（188+1）/ 集成 3 / fmt --check / clippy domain 0 警告 + P43 新代码 0 警告 / check_generated OK / rustdoc 20=基线（20 条全为 clock.rs 模块文档既有链接，update_game 无新增）。
+- **P44 候选**：①「机器 warm init 是否清 `$6429`」独立取证；②`rules.rs` `shell_hits_para`/`shell_hits_bomb` 未接线 tick 的处置（屏探针命中腿的域内近似 or 维持登记分歧）；③late-entry 难度推进路径（X=difficulty 入口）帧级差分。
+
 ## 2026-12-11 P42 sabotage-domain D4 第二十五片：炸弹族触发场景落地——`$81` 接触起爆分歧对拍（bomber_mode seed poke × 地形接触块 × 炮侧级联证人），分类框架点亮 bomb_retired + gun 登记族（Rust 领域线）
 
 - **动机（计划内）**：P41 候选①——炸弹族触发场景（bomber_mode 打开路径 + `$81` 级联证人接线）。P41 的 `bomb_retired` 登记族在开火场景整 span 未点亮（该 span 无炸弹投放），P42 点亮它并把炮侧级联（`$42E8` 武装 → explode_gun → 弹片/RNG 尾）接进因果闭包。

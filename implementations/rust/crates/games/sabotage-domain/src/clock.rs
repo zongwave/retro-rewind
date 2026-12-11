@@ -80,7 +80,9 @@
 //! [`restart_step`](crate::restart::restart_step) (key loop + `init_game`
 //! board reset + reload tail, diffed as full snapshots, run by the caller);
 //! the late-entry header is [`late_entry_step`](crate::restart::late_entry_step)
-//! (domain tests; its machine diff needs the full-frame integration below).
+//! (its frame-level machine diff rides the restart-boundary test in
+//! `sabotage-semantic`); the frame body is [`update_game`] — [`tick`] minus
+//! the frame head, the entry the restart frame takes.
 //!
 //! What remains is verification, not a new slice: a full-frame integration
 //! diff running [`tick`] against the machine's `run_frame` over the same
@@ -214,6 +216,19 @@ pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) {
         wave_counter: &mut snapshot.wave_counter,
     });
 
+    update_game(snapshot, input);
+}
+
+/// `$412A`-$4204: the frame body — every machine routine between the frame
+/// head and the gun-timer tail's loop-back. [`tick`] is the frame head plus
+/// this body; the restart frame enters here *without* the head: the machine
+/// tails from the reload tail into the late-entry header
+/// ([`late_entry_step`](crate::restart::late_entry_step)) and falls through
+/// to the body, so the head's mode counters do not run on that frame. The
+/// frame-level restart test in `sabotage-semantic` pins that entry against
+/// the machine (the head-vs-body split is the single `heli_mode_counter`
+/// increment the two paths differ by).
+pub fn update_game(snapshot: &mut DomainSnapshot, input: GunInput) {
     // `$58F8` runs first in the machine's main-loop group (`$412F`, before
     // `update_paras` and the `do_updates` flier recount), so it sees the
     // ground, para records and the two flier counters exactly as the previous
