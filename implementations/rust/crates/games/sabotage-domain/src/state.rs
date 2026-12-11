@@ -81,6 +81,14 @@ pub struct DomainSnapshot {
     pub delay_counter: u8,
     pub bomber_mode: u8,
     pub bomb_drop_counter: u8,
+    /// `$42DC`/`$42DD`: the last paddle reading per paddle, indexed by
+    /// `paddle_num` (the machine's `SBC $42DC,X`).
+    pub paddle_prev: [u8; 2],
+    /// `$42DE`: the selected paddle number (machine invariant: 0 or 1).
+    pub paddle_num: u8,
+    /// `$42DF`: the paddle sel flag — the "the paddle has driven the gun at
+    /// least once" latch (see [`crate::input`]).
+    pub paddle_sel_flag: u8,
     /// `$5B28`: nonzero while a saboteur is on the ground.
     pub sabotage_side: u8,
     /// The `$5B26-$5B2D` saboteur walk state (minus `$5B28`).
@@ -125,6 +133,9 @@ impl Default for DomainSnapshot {
             delay_counter: 0,
             bomber_mode: 0,
             bomb_drop_counter: 0,
+            paddle_prev: [0; 2],
+            paddle_num: 0,
+            paddle_sel_flag: 0,
             sabotage_side: 0,
             saboteur: SaboteurWalk::default(),
             helicopter_count: 0,

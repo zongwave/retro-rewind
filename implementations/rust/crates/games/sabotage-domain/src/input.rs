@@ -1,0 +1,563 @@
+//! Machine-independent model of the turret input ports — the keyboard scan
+//! (`$416C`–`$419E`), the paddle movement detection (`$41A1`–`$41BA`) and
+//! the paddle normalization (`$4212`–`$423E`) that drive the desired gun
+//! angle (`$42E1`).
+//!
+//! The hardware side stays with the backend: the soft switches (`$C000`
+//! KBD, `$C064`/`$C065` the paddle counters, `$C070` PTRIG) are polled by
+//! the compatibility backend or a front end, and the domain consumes the
+//! raw readings through [`GunInput`]. What the domain models is everything
+//! the machine's input section does with those readings: the key strobe
+//! dispatch with its `$34`/`$04` clamps, the paddle normalization, the
+//! movement threshold and the paddle-number flip.
+//!
+//! The machine runs this section every frame — after the flier-create gate
+//! (`$415F`) and immediately before the turret rotation step (`$41CA`) —
+//! and the tick places [`turret_input_step`] in exactly that position.
+//!
+//! The fire branch is not migrated: a strobed key that is neither `$C4`
+//! (left) nor `$C6` (right) makes the machine `JSR $5DEA` (fire_shell),
+//! which writes shell records, the RNG and the score — registered in the
+//! handoff, pending its own slice. The step reports the request through
+//! its return value; the tick drops it until fire_shell lands. (The
+//! paddle fire button — check_button `$423F` — is a separate pending
+//! slice; note that check_button only runs while `$42DF` is set, and
+//! nothing but a paddle big move or a warm init ever writes that latch.)
+
+/// The raw input readings of one machine frame.
+///
+/// `keyboard` is the byte the machine reads from `$C000` (KBD): bit 7 set
+/// means a key is strobed and bits 0-6 carry its ASCII code; bit 7 clear
+/// is the machine's "no key" case (`BPL` at `$416F`) and the low bits are
+/// ignored then, exactly like the hardware.
+///
+/// `paddle_count` is the value the `$C064`/`$C065` busy-wait loop leaves in
+/// Y when it exits (the count the backend observes after triggering the
+/// paddle through `$C070`), capped at `$FF` when the count wraps. The
+/// domain does not model the loop's timing — [`read_paddle_value`]
+/// consumes the count the way `$4225` does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct GunInput {
+    /// The `$C000` byte (bit 7 = strobe).
+    pub keyboard: u8,
+    /// The paddle counter count (0..=$FF).
+    pub paddle_count: u8,
+}
+
+/// `$4225`–`$423E`: the normalization half of read_paddle (`$4212`) — turn
+/// the raw paddle counter count into a gun angle.
+///
+/// The machine shifts the count right twice (`Y >> 2`), subtracts 8 and
+/// clamps the result into `[0, $30]` (the `$74` scratch), then returns
+/// `$30 - $74 + 3 + C` — the carry from the subtraction is always set (the
+/// value never exceeds `$30`), so the reading is `$34 - $74`. The reading
+/// therefore spans `4..=$34`, the gun-angle range, with the count extremes
+/// mapping onto it: `0` → `$34`, `$FF` → `$04`.
+pub fn read_paddle_value(count: u8) -> u8 {
+    // `$4226-$4227`: two logical shifts right.
+    let shifted = count >> 2;
+    // `$4228-$422D`: subtract 8, clamp at zero when the subtraction borrows.
+    let lowered = shifted.saturating_sub(8);
+    // `$422F-$4233`: clamp at $30.
+    let normalized = if lowered >= 0x31 { 0x30 } else { lowered };
+    // `$4237-$423C`: $30 - normalized + 3 + carry(1).
+    0x34 - normalized
+}
+
+/// The state the turret input ports own: the desired angle the keyboard and
+/// the paddle both drive, plus the three paddle bytes the movement
+/// detection reads and writes.
+///
+/// `paddle_num` (`$42DE`) indexes `paddle_prev` (`$42DC`/`$42DD`) exactly
+/// like the machine's `SBC $42DC,X`. The machine invariant is that `$42DE`
+/// only ever holds 0 or 1 — warm init writes `$00` then increments to
+/// `$01`, and the small-move flip is an `EOR #$01` — so the index is in
+/// bounds for every reachable state; an out-of-range seed is a contract
+/// violation and traps on the bounds check.
+pub struct TurretInputWorld<'a> {
+    /// `$42E1` — the desired gun angle (the turret step's target).
+    pub desired_gun_angle: &'a mut u8,
+    /// `$42DC`/`$42DD` — the last paddle reading per paddle, indexed by
+    /// `paddle_num`.
+    pub paddle_prev: &'a mut [u8; 2],
+    /// `$42DE` — the selected paddle number (0 or 1).
+    pub paddle_num: &'a mut u8,
+    /// `$42DF` — the paddle sel flag: the "the paddle has driven the gun at
+    /// least once" latch. A big move sets it; nothing clears it but a warm
+    /// init; it gates the paddle-number flip and (in the pending
+    /// check_button slice) whether the fire button is live at all.
+    pub paddle_sel_flag: &'a mut u8,
+}
+
+/// `$416C`–`$41BA`: the turret input ports — the keyboard scan and the
+/// paddle movement detection the machine runs between the flier-create
+/// gate and the turret rotation step of every frame.
+///
+/// The keyboard section runs first: a strobed `$C4` raises the desired
+/// angle by six (clamped at `$34`), a strobed `$C6` lowers it by six
+/// (clamped at `$04`), and any other strobed key requests a shell (the
+/// pending fire_shell slice). The arithmetic is the machine's 8-bit
+/// `ADC`/`SBC` — wrapping, so a desired angle seeded outside the
+/// `4..=$34` play range wraps exactly like the hardware would (unreachable
+/// in normal play, pinned by the unit tests anyway).
+///
+/// The paddle section runs unconditionally after it: the normalized
+/// reading ([`read_paddle_value`]) is compared against the selected
+/// paddle's previous reading; a difference of 2..=$FE (a real move — 0, 1
+/// and the backwards one-step `$FF` are the small cases) latches the
+/// reading as the new previous value, drives the desired angle to it and
+/// sets the sel flag. A small move flips the paddle number instead — but
+/// only while the sel flag is clear.
+///
+/// Returns whether a strobed key requested a shell (a key that is neither
+/// `$C4` nor `$C6` with bit 7 set).
+pub fn turret_input_step(world: &mut TurretInputWorld<'_>, input: GunInput) -> bool {
+    // `$416C-$419E`: the keyboard scan. The strobe bit is the machine's
+    // `BPL` test — a byte without bit 7 is "no key", however the low bits
+    // look.
+    let mut fire_requested = false;
+    if input.keyboard & 0x80 != 0 {
+        match input.keyboard {
+            // `$4176-$4185`: left — +6 (the `ADC #$05` rides the carry the
+            // equal `CMP #$C4` set), clamped at $34.
+            0xC4 => {
+                let raised = world.desired_gun_angle.wrapping_add(6);
+                *world.desired_gun_angle = if raised >= 0x35 { 0x34 } else { raised };
+            }
+            // `$4187-$4196`: right — −6 (the `SBC #$06` rides the carry
+            // the equal `CMP #$C6` set), clamped at $04 — a borrow (result
+            // ≥ $80) counts as "below the floor" too.
+            0xC6 => {
+                let lowered = world.desired_gun_angle.wrapping_sub(6);
+                // `$4190` BMI: the subtraction borrowed (result ≥ $80) —
+                // the floor. `$4192-$4194` CMP #$04/BCS keeps $04..=$7F;
+                // the fall-through (`$4196`) clamps the rest.
+                *world.desired_gun_angle = if lowered >= 0x80 {
+                    4
+                } else if lowered >= 4 {
+                    lowered
+                } else {
+                    4
+                };
+            }
+            // `$419E`: any other key — JSR $5DEA fire_shell (pending; the
+            // machine's fire_shell is gated on $42E8 == 0 and writes shell
+            // records, the RNG and the score).
+            _ => fire_requested = true,
+        }
+    }
+
+    // `$41A1-$41BA`: the paddle movement detection. read_paddle (`$4212`)
+    // loaded X with the paddle number; the domain indexes the previous
+    // readings the same way.
+    let reading = read_paddle_value(input.paddle_count);
+    debug_assert!(
+        *world.paddle_num < 2,
+        "machine invariant: $42DE only ever holds 0 or 1"
+    );
+    let selected = usize::from(*world.paddle_num);
+    let diff = reading.wrapping_sub(world.paddle_prev[selected]);
+    if (2..=0xFE).contains(&diff) {
+        // `$41B1-$41BA`: a real move — latch the reading, drive the
+        // desired angle to it, set the sel flag.
+        world.paddle_prev[selected] = reading;
+        *world.desired_gun_angle = reading;
+        *world.paddle_sel_flag = 1;
+    } else if *world.paddle_sel_flag == 0 {
+        // `$41BD-$41C7` (SmallMove): the sel flag gates the flip — with
+        // it set (the paddle has driven the gun), the paddle number stays.
+        *world.paddle_num ^= 1;
+    }
+    fire_requested
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Apply the step to a board; returns the fire request.
+    fn step(
+        desired: &mut u8,
+        prev: &mut [u8; 2],
+        num: &mut u8,
+        sel: &mut u8,
+        input: GunInput,
+    ) -> bool {
+        turret_input_step(
+            &mut TurretInputWorld {
+                desired_gun_angle: desired,
+                paddle_prev: prev,
+                paddle_num: num,
+                paddle_sel_flag: sel,
+            },
+            input,
+        )
+    }
+
+    // ---- read_paddle_value ----
+
+    #[test]
+    fn the_zero_count_normalizes_to_the_max_angle() {
+        assert_eq!(read_paddle_value(0), 0x34);
+    }
+
+    #[test]
+    fn the_count_below_eight_still_normalizes_to_the_max_angle() {
+        // Y >> 2 = 7 at count 31: the subtraction borrows and the zero
+        // clamp takes over.
+        assert_eq!(read_paddle_value(31), 0x34);
+        assert_eq!(read_paddle_value(32), 0x34);
+    }
+
+    #[test]
+    fn the_mid_range_counts_step_one_for_one() {
+        // count 36: 36 >> 2 = 9, 9 - 8 = 1 → $34 - 1.
+        assert_eq!(read_paddle_value(36), 0x33);
+        // count 200: 200 >> 2 = 50, 50 - 8 = 42 ($2A) → $34 - $2A.
+        assert_eq!(read_paddle_value(200), 0x0a);
+    }
+
+    #[test]
+    fn the_value_just_under_the_clamp_maps_to_five() {
+        // count 220: 55 - 8 = 47 ($2F) < $31 → kept → $34 - $2F = $05.
+        assert_eq!(read_paddle_value(220), 0x05);
+    }
+
+    #[test]
+    fn the_upper_clamp_takes_over_at_the_threshold() {
+        // count 224: 56 - 8 = 48 ($30) → the clamp keeps $30 → $04.
+        assert_eq!(read_paddle_value(224), 0x04);
+        // count 228: 57 - 8 = 49 ($31) → the CMP #$31 clamp → $30 → $04.
+        assert_eq!(read_paddle_value(228), 0x04);
+        // count $FF: 63 - 8 = 55 → clamped → $04.
+        assert_eq!(read_paddle_value(0xff), 0x04);
+    }
+
+    // ---- turret_input_step: the keyboard section ----
+
+    #[test]
+    fn the_left_key_raises_the_desired_angle_by_six() {
+        let mut desired = 0x20;
+        let mut prev = [0x34, 0x34];
+        let mut num = 0;
+        // sel set: the small move below must not flip the paddle number.
+        let mut sel = 1;
+        let fire = step(
+            &mut desired,
+            &mut prev,
+            &mut num,
+            &mut sel,
+            GunInput {
+                keyboard: 0xc4,
+                paddle_count: 0,
+            },
+        );
+        assert!(!fire);
+        assert_eq!(desired, 0x26);
+        assert_eq!(num, 0);
+    }
+
+    #[test]
+    fn the_left_key_clamps_at_the_max_angle() {
+        let mut desired = 0x30;
+        let mut prev = [0x34, 0x34];
+        let mut num = 0;
+        let mut sel = 1;
+        step(
+            &mut desired,
+            &mut prev,
+            &mut num,
+            &mut sel,
+            GunInput {
+                keyboard: 0xc4,
+                paddle_count: 0,
+            },
+        );
+        // $30 + 6 = $36 ≥ $35 → the clamp.
+        assert_eq!(desired, 0x34);
+    }
+
+    #[test]
+    fn the_left_key_wraps_like_the_eight_bit_adc() {
+        // The machine's ADC wraps — a desired angle outside the play range
+        // (unreachable in normal play) wraps exactly like the hardware.
+        let mut desired = 0xff;
+        let mut prev = [0x34, 0x34];
+        let mut num = 0;
+        let mut sel = 1;
+        step(
+            &mut desired,
+            &mut prev,
+            &mut num,
+            &mut sel,
+            GunInput {
+                keyboard: 0xc4,
+                paddle_count: 0,
+            },
+        );
+        assert_eq!(desired, 0x05);
+    }
+
+    #[test]
+    fn the_right_key_lowers_the_desired_angle_by_six() {
+        let mut desired = 0x20;
+        let mut prev = [0x34, 0x34];
+        let mut num = 0;
+        let mut sel = 1;
+        step(
+            &mut desired,
+            &mut prev,
+            &mut num,
+            &mut sel,
+            GunInput {
+                keyboard: 0xc6,
+                paddle_count: 0,
+            },
+        );
+        assert_eq!(desired, 0x1a);
+    }
+
+    #[test]
+    fn the_right_key_clamps_at_the_min_angle() {
+        // $04 - 6 borrows ($FE ≥ $80) → the floor.
+        let mut desired = 0x04;
+        let mut prev = [0x34, 0x34];
+        let mut num = 0;
+        let mut sel = 1;
+        step(
+            &mut desired,
+            &mut prev,
+            &mut num,
+            &mut sel,
+            GunInput {
+                keyboard: 0xc6,
+                paddle_count: 0,
+            },
+        );
+        assert_eq!(desired, 0x04);
+        // $09 - 6 = $03 < 4 → the floor.
+        desired = 0x09;
+        step(
+            &mut desired,
+            &mut prev,
+            &mut num,
+            &mut sel,
+            GunInput {
+                keyboard: 0xc6,
+                paddle_count: 0,
+            },
+        );
+        assert_eq!(desired, 0x04);
+    }
+
+    #[test]
+    fn a_strobed_key_that_is_neither_aim_key_requests_a_shell() {
+        let mut desired = 0x20;
+        let mut prev = [0x34, 0x34];
+        let mut num = 0;
+        let mut sel = 1;
+        let fire = step(
+            &mut desired,
+            &mut prev,
+            &mut num,
+            &mut sel,
+            GunInput {
+                keyboard: 0xc1,
+                paddle_count: 0,
+            },
+        );
+        assert!(fire);
+        assert_eq!(desired, 0x20);
+    }
+
+    #[test]
+    fn a_byte_without_the_strobe_bit_is_no_key() {
+        // 'D' without bit 7: the machine's BPL at $416F skips the whole
+        // keyboard section — the low bits are ignored.
+        let mut desired = 0x20;
+        let mut prev = [0x34, 0x34];
+        let mut num = 0;
+        let mut sel = 1;
+        let fire = step(
+            &mut desired,
+            &mut prev,
+            &mut num,
+            &mut sel,
+            GunInput {
+                keyboard: 0x44,
+                paddle_count: 0,
+            },
+        );
+        assert!(!fire);
+        assert_eq!(desired, 0x20);
+    }
+
+    // ---- turret_input_step: the paddle section ----
+
+    #[test]
+    fn a_big_move_latches_the_reading_and_drives_the_desired_angle() {
+        let mut desired = 0x20;
+        let mut prev = [0x00, 0x00];
+        let mut num = 0;
+        let mut sel = 0;
+        let fire = step(
+            &mut desired,
+            &mut prev,
+            &mut num,
+            &mut sel,
+            GunInput::default(),
+        );
+        assert!(!fire);
+        // count 0 → reading $34; diff $34 - 0 = $34 → big move.
+        assert_eq!(prev, [0x34, 0x00]);
+        assert_eq!(desired, 0x34);
+        assert_eq!(sel, 1);
+        assert_eq!(num, 0);
+    }
+
+    #[test]
+    fn an_unmoved_paddle_with_the_sel_flag_clear_flips_the_paddle_number() {
+        let mut desired = 0x20;
+        let mut prev = [0x34, 0x34];
+        let mut num = 0;
+        let mut sel = 0;
+        step(
+            &mut desired,
+            &mut prev,
+            &mut num,
+            &mut sel,
+            GunInput::default(),
+        );
+        // diff 0 → SmallMove; sel clear → the flip.
+        assert_eq!(num, 1);
+        assert_eq!(desired, 0x20);
+        assert_eq!(sel, 0);
+    }
+
+    #[test]
+    fn an_unmoved_paddle_with_the_sel_flag_set_does_not_flip() {
+        let mut desired = 0x20;
+        let mut prev = [0x34, 0x34];
+        let mut num = 0;
+        let mut sel = 1;
+        step(
+            &mut desired,
+            &mut prev,
+            &mut num,
+            &mut sel,
+            GunInput::default(),
+        );
+        assert_eq!(num, 0);
+        assert_eq!(desired, 0x20);
+    }
+
+    #[test]
+    fn the_one_step_moves_count_as_small() {
+        // diff 1 (prev $33): SmallMove → flip.
+        let mut desired = 0x20;
+        let mut prev = [0x33, 0x33];
+        let mut num = 0;
+        let mut sel = 0;
+        step(
+            &mut desired,
+            &mut prev,
+            &mut num,
+            &mut sel,
+            GunInput::default(),
+        );
+        assert_eq!(num, 1);
+        // diff $FF (prev $35, the backwards one-step): also SmallMove.
+        prev = [0x35, 0x35];
+        num = 0;
+        sel = 0;
+        step(
+            &mut desired,
+            &mut prev,
+            &mut num,
+            &mut sel,
+            GunInput::default(),
+        );
+        assert_eq!(num, 1);
+        assert_eq!(prev, [0x35, 0x35]);
+    }
+
+    #[test]
+    fn the_two_step_move_is_the_first_big_move() {
+        let mut desired = 0x20;
+        let mut prev = [0x32, 0x32];
+        let mut num = 0;
+        let mut sel = 0;
+        step(
+            &mut desired,
+            &mut prev,
+            &mut num,
+            &mut sel,
+            GunInput::default(),
+        );
+        // diff 2 → big move.
+        assert_eq!(prev[0], 0x34);
+        assert_eq!(desired, 0x34);
+        assert_eq!(sel, 1);
+    }
+
+    #[test]
+    fn the_full_count_paddle_jumps_to_the_other_extreme_as_a_big_move() {
+        let mut desired = 0x20;
+        let mut prev = [0x34, 0x34];
+        let mut num = 0;
+        let mut sel = 1;
+        step(
+            &mut desired,
+            &mut prev,
+            &mut num,
+            &mut sel,
+            GunInput {
+                keyboard: 0,
+                paddle_count: 0xff,
+            },
+        );
+        // count $FF → reading $04; diff $04 - $34 = $D0 → big move.
+        assert_eq!(prev[0], 0x04);
+        assert_eq!(desired, 0x04);
+    }
+
+    #[test]
+    fn the_paddle_number_one_indexes_the_second_previous_reading() {
+        let mut desired = 0x20;
+        let mut prev = [0x11, 0x34];
+        let mut num = 1;
+        let mut sel = 0;
+        step(
+            &mut desired,
+            &mut prev,
+            &mut num,
+            &mut sel,
+            GunInput::default(),
+        );
+        // diff $34 - prev[1] = 0 → SmallMove → flip; prev[0] untouched.
+        assert_eq!(num, 0);
+        assert_eq!(prev, [0x11, 0x34]);
+    }
+
+    #[test]
+    fn the_paddle_section_runs_after_the_keyboard_and_overwrites_it() {
+        let mut desired = 0x20;
+        let mut prev = [0x00, 0x00];
+        let mut num = 0;
+        let mut sel = 0;
+        step(
+            &mut desired,
+            &mut prev,
+            &mut num,
+            &mut sel,
+            GunInput {
+                keyboard: 0xc4,
+                paddle_count: 0,
+            },
+        );
+        // keyboard: $20 + 6 = $26; then the paddle big move drives $34.
+        assert_eq!(desired, 0x34);
+        assert_eq!(prev[0], 0x34);
+        assert_eq!(sel, 1);
+    }
+}

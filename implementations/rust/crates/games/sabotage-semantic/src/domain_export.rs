@@ -33,6 +33,11 @@ const PARA_EXTRA_DROP: usize = 0x5b2d;
 const HELICOPTER_COUNT: usize = 0x6429;
 const DIFFICULTY: usize = 0x42e0;
 const DESIRED_GUN_ANGLE: usize = 0x42e1;
+/// `$42DC`/`$42DD`: the last paddle reading per paddle, indexed by
+/// `$42DE` (the machine's `SBC $42DC,X`).
+const PADDLE_PREV: usize = 0x42dc;
+const PADDLE_NUM: usize = 0x42de;
+const PADDLE_SEL_FLAG: usize = 0x42df;
 const HELI_MODE_COUNTER: usize = 0x42e2;
 const RNG_STATE: usize = 0x42e4;
 const EXPLODING_GUN_COUNTER: usize = 0x42e8;
@@ -84,6 +89,9 @@ pub fn snapshot(bus: &Apple2Bus) -> DomainSnapshot {
 
         difficulty: ram[DIFFICULTY],
         desired_gun_angle: ram[DESIRED_GUN_ANGLE],
+        paddle_prev: [ram[PADDLE_PREV], ram[PADDLE_PREV + 1]],
+        paddle_num: ram[PADDLE_NUM],
+        paddle_sel_flag: ram[PADDLE_SEL_FLAG],
         current_gun_angle: ram[CURRENT_GUN_ANGLE],
         old_gun_angle: ram[OLD_GUN_ANGLE],
         exploding_gun_counter: ram[EXPLODING_GUN_COUNTER],

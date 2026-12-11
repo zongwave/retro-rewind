@@ -1,5 +1,84 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P31 sabotage-domain D4 第十四片：炮塔输入端口 `$416C-$419E`/`$41A1-$41BA` + read_paddle 归一化 `$4212`（Rust 领域线）
+
+- **输入契约裁决（P30 登记的裁决点）**：**tick 收原始参数**——
+  `tick(&mut DomainSnapshot, GunInput)`。GunInput = { keyboard: `$C000`
+  原始字节（bit7=strobe，低 7 位 ASCII；bit7=0 即机器 `BPL` 无键），
+  paddle_count: `$C064,X` busy-wait 计数（0..=$FF，`$C070` PTRIG 后由后端
+  轮询硬件供给——域不建模循环时序）}。理由：输入→瞄准映射（钳位/diff
+  阈值/翻转）是游戏规则而非硬件管道；tick 签名变更只波及 clock.rs 测试
+  （无生产调用方）。fire 分支（非 `$C4`/`$C6` 键→`JSR $5DEA`）不迁移——
+  turret_input_step 以返回值上报请求，tick 丢弃（pending fire_shell 片）。
+- **实现（input.rs 新模块）**：read_paddle_value（`$4225-$423E` 归一化
+  半：Y>>2 −8 钳 [0,$30]→`$34−v`；count 0→`$34`、`$FF`→`$04`，读数域
+  `[4,$34]`）+ TurretInputWorld（4 个 `&mut` 字段：desired_gun_angle
+  `$42E1`/paddle_prev `$42DC,$42DD`/paddle_num `$42DE`/paddle_sel_flag
+  `$42DF`）+ turret_input_step：键盘段（bit7 strobe 闸；`$C4`→+6 钳
+  ≤`$34`（wrapping ADC，`$417D` 骑 `CMP #$C4` 等值 C=1）；`$C6`→−6 钳
+  ≥`$04`（wrapping SBC，借位 ≥`$80` 也落地板）；其它→fire 请求）；桨段
+  （无条件）：reading vs prev[X]（X=paddle_num——**机器不变量 `$42DE`∈
+  {0,1}**：warm_init 写 `$00` 再 INC 到 `$01`、SmallMove 翻转是 `EOR
+  #$01`；越界 seed=契约违反，bounds check trap），diff∈[2,$FE]→大移
+  （prev[X]←reading、desired←reading、sel←1），否则 SmallMove（sel==0→
+  num^=1；sel==1→不动）。
+- **快照 D1（state.rs）**：+paddle_prev[2]/paddle_num/paddle_sel_flag；
+  domain_export +4 地址（0x42dc-0x42df）；布局契约测试 +4 poke/assert。
+- **tick 接线（clock.rs）**：turret_input_step 置于 flier-create 闸门后、
+  gun_turn_step 前（机器 `$416C`/`$41A1`→`$41CA` 序）；模块文档 + tick
+  文档更新；「Not yet migrated」改为 `$69D6` 起爆尾、炮 timer 尾
+  （`$41E8`）、fire 按钮路径（check_button `$423F` + fire_shell `$5DEA`，
+  含键盘 fire 键分支）、分数路径（increase/reduce/display）。
+- **单测 input.rs ×20**：read_paddle_value ×5（0/31/32/36/200/220/224/
+  228/`$FF` 边界）；键盘 ×7（+6/钳 `$34`/wrapping `$FF`→`$05`/−6/地板
+  双路/fire 请求/无 strobe 位忽略低位）；桨 ×8（大移 latch/SmallMove
+  翻转/sel=1 不翻/diff=1/diff=`$FF`/diff=2 边界/`$FF` 计数跳变/num=1
+  索引 prev[1]/键盘被大移覆盖）。
+- **tick 测 ×2 + 空快照测重写**：tick_aims_the_gun_with_the_left_key
+  （`$C4`→desired `$26`、turret 随 +4）；tick_drops_the_fire_key_request_
+  until_fire_shell_lands（fire 键→shells 不变）；空快照测改名
+  `..._the_input_ports` + 新断言（默认输入：count 0→reading `$34`→diff
+  `$34` 大移→desired/`$42DC`/sel、turret +4）+ rest 豁免 4 字段。旧炮塔
+  两测加中性 paddle seeding（prev=[$34,$34]+sel=1→输入步中性）。
+- **夹具 domain_turret_input_tests.rs ×10**：整帧惰性差分（P30 同范式；
+  `$42E8`=$05 同时把 fire_shell 门成裸 RTS→fire 键用例零副作用）；确定
+  性桨激励（无总线仪表）：set_paddle(0.0)→首次 `$C064` 读 bit7 即清→
+  count 0→reading `$34`；set_paddle(2.0)→阈值 5512 accesses vs ~9
+  accesses/迭代（fetch_const/read_const 各计 1 access）→count 255 回绕
+  `$FF`→reading `$04`。10 用例：count-0 大移（兼证机器 count 确为 0）/
+  SmallMove 翻转（sel=0）/不翻（sel=1）/diff=`$FF`/左键 +6/左键钳/右键
+  地板/键盘被大移覆盖/`$FF` 计数跳变（兼证回绕）/fire 键请求。
+- **机器事实登记**：fire_shell 入口闸 **`$42E8`==0**（`$5DEA LDA
+  $42E8`/`BNE→RTS`——timer 非零不发射）；fire_shell 写面=shell 槽+
+  `$42E4`/`$42E5`（RNG）+`$6CD5`/`$6CD6`（声音）+reduce_score（`$5BE6`）
+  +`($76),Y`（HIRES 屏地址，`$4D5E`/`$4E1E` 表）——不触输入字节；
+  make_sounds 写面=`$6CD5`/`$6CD6`+零页 `$76-$79`——不触输入字节；
+  check_button：`$42DF`==0→RTS；≠0→`$42D8` 去抖（≠0→DEC 返回；==0→读
+  `$C061,X` 按钮，按下→fire_shell+`$42D8`←$0C）；**`$42DF` latch 语义**：
+  写者仅 warm_init（`$4097`←0）与桨大移（`$41BA`←1），游戏中永不清→
+  「桨曾接管瞄准」latch，同时门 check_button 激活与 paddle_num 翻转；
+  **fire 按钮亦桨索引**（`$4250 LDX $42DE`→`$C061`/`$C062`）；warm_init
+  桨种子：`$42DE`/`$42DF`←0 + 2×read_paddle 种子 `$42DC`/`$42DD`（中间
+  INC `$42DE`）+ delay_41k。
+- **漂移登记**：rules.rs adjust_gun_angle（D3 legacy helper，saturating
+  语义）与 input.rs turret_input_step（机器忠实 wrapping 语义）在可达域
+  `$42E1`∈[4,$34]（warm_init 置 `$04`、键盘/桨永不越界）等价；不可达域
+  （如 `$FF`）语义不同（机器 wrapping、legacy saturating）——后续片可
+  统一或废弃 adjust_gun_angle。
+- **门禁（四件套）**：domain **190**（基线 168 + 单测 20 + tick 2）/
+  semantic --lib **152**（基线 142 + 夹具 10）/ 集成 3（golden/smoke/
+  tape_digest）全绿；fmt --check 干净；clippy 两 sabotage crate **0 警告**
+  （input.rs `manual !Range::contains` 改机器序 if/else-if 链；依赖
+  apple2-machine/mos6502-core 9 条既有）；check_generated OK。
+- **下一片 P32**：炮 timer 尾（`$41E8`：`$42E8` DEC、`$FF`→explode_gun+
+  重装 $64、归零→warm_init 重开局——须裁决 `$81` 渲染耦合位与 warm_init
+  侧面，见 evaluation §7）或 fire 按钮路径（check_button `$423F` +
+  fire_shell `$5DEA`，含键盘 fire 键分支；fire_shell 素材已登记：
+  status←1、x_lo/y_lo←0、速度=`$60B8[angle×4]`、x_hi/y_hi 经
+  `$469D[angle]`→`$5E83`/`$5E84`、RNG quirk `$42E4^=x_hi`、入口闸
+  `$42E8`==0、尾 JSR `$5BE6` reduce_score）或分数路径
+  （increase/reduce/display）。
+
 ## 2026-12-11 P30 sabotage-domain D4 第十三片：帧头状态机 `$40B4-$4127` frame_head_step 实现 + tick 前置 + 夹具（Rust 领域线）
 
 - **实现（updates.rs）**：FrameHeadWorld（8 个 `&mut` 标量；`heli_mode_counter`

@@ -32,24 +32,32 @@
 //!   lands.
 //! - `$41CA` turret rotation step: [`gun_turn_step`](crate::rules::gun_turn_step)
 //!   (the signed-delta clamp, diffed in D3) joined the tick after the
-//!   flier-create gate; the keyboard/paddle input that drives the desired
-//!   angle stays out — the compatibility backend supplies it through the
-//!   snapshot.
+//!   flier-create gate.
 //! - `$40B4` frame head: the frame-entry state machine
 //!   ([`frame_head_step`](crate::updates::frame_head_step)) — the delay /
 //!   bomber dispatch, the bomber reset + difficulty increment, the mode
 //!   counters and the wave flip — opened the tick, where the machine's
 //!   `$40B4` (`MAIN`) frame boundary starts the frame.
+//! - `$416C` turret input ports: [`turret_input_step`](crate::input::turret_input_step)
+//!   — the keyboard scan (`$C4`/`$C6` aim keys with the `$34`/`$04`
+//!   clamps), the paddle normalization (the `$4212` half) and the movement
+//!   detection (big-move latch vs SmallMove flip) — with the raw hardware
+//!   readings supplied per frame through
+//!   [`GunInput`](crate::input::GunInput). It sits between the flier-create
+//!   gate and the turret step, exactly where the machine runs it. The fire
+//!   branch (`JSR $5DEA` fire_shell) stays out — pending its own slice.
 //!
 //! Not yet migrated (each will land as its own diffed slice): the `$69D6`
-//! detonation tail, the turret input port (keyboard/paddle), and the
-//! gun-timer tail (`$41E8` — DEC `$42E8`, the explode trigger and the
-//! warm-init jump).
+//! detonation tail, the gun-timer tail (`$41E8` — DEC `$42E8`, the explode
+//! trigger and the warm-init jump), the fire-button path (check_button
+//! `$423F` debounce + fire_shell `$5DEA`, including the keyboard fire-key
+//! branch) and the score path (increase/reduce/display).
 //!
 //! `$5EAC` shell update joined the tick as a motion-only slice: the screen
 //! probe that retires shells on para/bomb/flier hits reads HIRES and stays
 //! out of the domain model (the collision rules live in `rules.rs`).
 
+use crate::input::{turret_input_step, GunInput, TurretInputWorld};
 use crate::rules::gun_turn_step;
 use crate::state::DomainSnapshot;
 use crate::updates::{
@@ -107,18 +115,26 @@ use crate::updates::{
 /// the shrapnel walk left behind. Like the `$42D6` gate, the counter
 /// wraps `$00` → `$FF` without firing.
 ///
+/// The `$416C`/`$41A1` turret input ports run between the flier-create gate
+/// and the turret step, exactly where the machine runs them: the raw
+/// hardware readings ([`GunInput`] — the `$C000` byte and the paddle
+/// counter count) drive the desired angle and the paddle state, and the
+/// fire branch (a strobed key that is neither `$C4` nor `$C6` → `JSR
+/// $5DEA`) is reported by [`turret_input_step`] but dropped here until
+/// fire_shell lands.
+///
 /// The `$41CA` turret rotation step closes the frame: the machine moves the
 /// current gun angle at most four units toward the desired angle after the
-/// input and before the gun-timer check. The desired angle arrives through
-/// the snapshot (the compatibility backend drives it from the keyboard and
-/// paddle), so the domain step is the signed-delta clamp alone.
+/// input and before the gun-timer check. The desired angle is the one the
+/// input step just left in the snapshot, so the domain step is the
+/// signed-delta clamp alone.
 ///
 /// The `$40B4` frame head opens the frame: `MAIN` is the head's entry, so
 /// the tick starts with the delay/bomber dispatch, the bomber reset +
 /// difficulty increment, the mode counters and the wave flip. The drop and
 /// flier gates below then read the delay/bomber/wave/threshold bytes the
 /// head just wrote — the same order the machine's frame runs them.
-pub fn tick(snapshot: &mut DomainSnapshot) {
+pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) {
     // `$40B4`: the frame-head state machine opens every machine frame —
     // the delay/bomber dispatch, the bomber reset + difficulty increment
     // (`$40DD`), the mode counters (`$40F0`) and the wave flip (`$4113`)
@@ -230,12 +246,29 @@ pub fn tick(snapshot: &mut DomainSnapshot) {
         );
     }
 
+    // `$416C-$41BA`: the turret input ports — the keyboard scan and the
+    // paddle movement detection — run between the flier-create gate and the
+    // turret rotation step, exactly where the machine runs them. The raw
+    // readings arrive through `input`; the fire branch (a strobed key that
+    // is neither `$C4` nor `$C6` → `JSR $5DEA` fire_shell, itself gated on
+    // `$42E8 == 0`) is not migrated, so the request is dropped here until
+    // the fire_shell slice lands.
+    let _fire_requested = turret_input_step(
+        &mut TurretInputWorld {
+            desired_gun_angle: &mut snapshot.desired_gun_angle,
+            paddle_prev: &mut snapshot.paddle_prev,
+            paddle_num: &mut snapshot.paddle_num,
+            paddle_sel_flag: &mut snapshot.paddle_sel_flag,
+        },
+        input,
+    );
+
     // `$41CA`: the turret rotation step — move the current gun angle at most
     // four units toward the desired angle (`$42E1`). The machine runs this
     // after the keyboard/paddle input (which updates `$42E1`) and before the
-    // gun-timer check; the desired angle arrives through the snapshot (the
-    // compatibility backend drives it from the input ports), so the domain
-    // step is the same signed-delta clamp the machine performs.
+    // gun-timer check; the desired angle is the one the input step above
+    // left in the snapshot, so the domain step is the same signed-delta
+    // clamp the machine performs.
     snapshot.current_gun_angle =
         gun_turn_step(snapshot.current_gun_angle, snapshot.desired_gun_angle);
 }
@@ -249,10 +282,11 @@ mod tests {
     use crate::updates::FLIER_ROWS;
 
     #[test]
-    fn tick_on_an_empty_snapshot_only_steps_the_shrapnel_rng_the_gates_and_the_frame_head() {
+    fn tick_on_an_empty_snapshot_steps_the_shrapnel_rng_the_gates_the_frame_head_and_the_input_ports(
+    ) {
         let mut snapshot = DomainSnapshot::default();
         let before = snapshot.clone();
-        tick(&mut snapshot);
+        tick(&mut snapshot, GunInput::default());
         // The empty frame still steps the shrapnel RNG fourteen times: the
         // machine's `$52EE` loop runs the step for every slot, status or
         // not (0x0000 + 0x39CC + 13 × 0x39CB = 0x291B). Every other record
@@ -269,11 +303,27 @@ mod tests {
         // bomber = 0 fall through to the mode counters, so `$42E2`
         // increments once (`$42E3` untouched).
         assert_eq!(snapshot.heli_mode_counter, 1);
+        // The input ports (`$416C`/`$41A1`) ran: no key (bit 7 of `$C000`
+        // clear), the paddle count 0 normalizes to `$34`
+        // (`read_paddle_value(0)`) and the diff `$34 - $00` is a big move —
+        // the reading latches into `$42DC`, drives the desired angle and
+        // sets the sel flag.
+        assert_eq!(snapshot.desired_gun_angle, 0x34);
+        assert_eq!(snapshot.paddle_prev, [0x34, 0]);
+        assert_eq!(snapshot.paddle_sel_flag, 1);
+        assert_eq!(snapshot.paddle_num, 0);
+        // The turret step (`$41CA`) followed the input: the diff `$34 -
+        // $00` clamps to +4.
+        assert_eq!(snapshot.current_gun_angle, 4);
         let mut rest = snapshot.clone();
         rest.rng_state = before.rng_state;
         rest.drop_event_counter = before.drop_event_counter;
         rest.flier_create_counter = before.flier_create_counter;
         rest.heli_mode_counter = before.heli_mode_counter;
+        rest.desired_gun_angle = before.desired_gun_angle;
+        rest.current_gun_angle = before.current_gun_angle;
+        rest.paddle_prev = before.paddle_prev;
+        rest.paddle_sel_flag = before.paddle_sel_flag;
         assert_eq!(rest, before);
         assert_eq!(snapshot.active_bomber_count, 0);
     }
@@ -295,7 +345,7 @@ mod tests {
         };
         snapshot.para_drop_threshold = 0xff;
         snapshot.drop_event_counter = 1;
-        tick(&mut snapshot);
+        tick(&mut snapshot, GunInput::default());
         // The gate fired: the counter reloaded to `$15` and the para landed
         // ten pixels under its flier with the row-0 fall distance.
         assert_eq!(snapshot.drop_event_counter, 0x15);
@@ -324,7 +374,7 @@ mod tests {
         snapshot.bomber_mode = 1;
         snapshot.bomb_drop_counter = 4;
         snapshot.drop_event_counter = 1;
-        tick(&mut snapshot);
+        tick(&mut snapshot, GunInput::default());
         // The gate fired: `$42D6` reloaded to `$15`, the bomb seeded from
         // the flier into the first free record (slot 1) and `$42DB` stepped
         // down to 3.
@@ -358,7 +408,7 @@ mod tests {
         };
         snapshot.para_drop_threshold = 0xff;
         snapshot.drop_event_counter = 5;
-        tick(&mut snapshot);
+        tick(&mut snapshot, GunInput::default());
         // DEC only: `$05` → `$04`, no reload, no drop.
         assert_eq!(snapshot.drop_event_counter, 4);
         assert_eq!(snapshot.paras[0], Para::default());
@@ -371,7 +421,7 @@ mod tests {
             flier_create_threshold: 0xff,
             ..DomainSnapshot::default()
         };
-        tick(&mut snapshot);
+        tick(&mut snapshot, GunInput::default());
         // The `$42D7` gate fired: the counter reloaded to `$0A` and the
         // spawn draw — the shrapnel-stepped RNG low byte `$5E`, even →
         // rightward — seeded slot 0 on row 0.
@@ -395,7 +445,7 @@ mod tests {
             flier_create_threshold: 0xff,
             ..DomainSnapshot::default()
         };
-        tick(&mut snapshot);
+        tick(&mut snapshot, GunInput::default());
         // DEC only: `$02` → `$01`, no reload, no spawn.
         assert_eq!(snapshot.flier_create_counter, 1);
         assert_eq!(snapshot.fliers, [Flier::default(); FLIER_SLOTS]);
@@ -406,9 +456,15 @@ mod tests {
         let mut snapshot = DomainSnapshot {
             current_gun_angle: 0,
             desired_gun_angle: 10,
+            // Neutral paddle state: the count-0 reading `$34` matches
+            // `$42DC`, so the input step's SmallMove sees the sel flag set
+            // and leaves the desired angle untouched — this test pins the
+            // turret step, not the input ports.
+            paddle_prev: [0x34, 0x34],
+            paddle_sel_flag: 1,
             ..DomainSnapshot::default()
         };
-        tick(&mut snapshot);
+        tick(&mut snapshot, GunInput::default());
         // Delta 10 clamps to +4: the gun moves four units toward the target.
         assert_eq!(snapshot.current_gun_angle, 4);
     }
@@ -418,11 +474,58 @@ mod tests {
         let mut snapshot = DomainSnapshot {
             current_gun_angle: 10,
             desired_gun_angle: 0,
+            // Neutral paddle state, as above.
+            paddle_prev: [0x34, 0x34],
+            paddle_sel_flag: 1,
             ..DomainSnapshot::default()
         };
-        tick(&mut snapshot);
+        tick(&mut snapshot, GunInput::default());
         // Delta −10 clamps to −4: the gun moves four units down.
         assert_eq!(snapshot.current_gun_angle, 6);
+    }
+
+    #[test]
+    fn tick_aims_the_gun_with_the_left_key() {
+        let mut snapshot = DomainSnapshot {
+            desired_gun_angle: 0x20,
+            // Neutral paddle state keeps the input ports' paddle half quiet
+            // (diff 0, sel flag set): the move comes from the keyboard only.
+            paddle_prev: [0x34, 0x34],
+            paddle_sel_flag: 1,
+            ..DomainSnapshot::default()
+        };
+        tick(
+            &mut snapshot,
+            GunInput {
+                keyboard: 0xc4,
+                paddle_count: 0,
+            },
+        );
+        // `$C4`: desired +6 ($20 → $26); the turret follows by +4.
+        assert_eq!(snapshot.desired_gun_angle, 0x26);
+        assert_eq!(snapshot.current_gun_angle, 4);
+    }
+
+    #[test]
+    fn tick_drops_the_fire_key_request_until_fire_shell_lands() {
+        let mut snapshot = DomainSnapshot {
+            paddle_prev: [0x34, 0x34],
+            paddle_sel_flag: 1,
+            ..DomainSnapshot::default()
+        };
+        let shells_before = snapshot.shells;
+        tick(
+            &mut snapshot,
+            GunInput {
+                keyboard: 0xc1,
+                paddle_count: 0,
+            },
+        );
+        // A key that is neither aim key requests fire_shell (`$5DEA`),
+        // which is not migrated — the request is dropped and no shell
+        // record is written.
+        assert_eq!(snapshot.shells, shells_before);
+        assert!(snapshot.shells.iter().all(|shell| !shell.is_active()));
     }
 
     #[test]
@@ -436,7 +539,7 @@ mod tests {
             difficulty: 3,
             ..DomainSnapshot::default()
         };
-        tick(&mut snapshot);
+        tick(&mut snapshot, GunInput::default());
         assert_eq!(snapshot.heli_mode_counter, 0);
         assert_eq!(snapshot.delay_counter, 0x64);
         assert_eq!(snapshot.wave_counter, 1);
@@ -460,7 +563,7 @@ mod tests {
             y_velocity: 2,
             ..Flier::default()
         };
-        tick(&mut snapshot);
+        tick(&mut snapshot, GunInput::default());
         assert_eq!(snapshot.active_bomber_count, 1);
         assert_eq!(snapshot.fliers[0].x_column, 11);
         assert_eq!(snapshot.fliers[0].x_pixel, 0);
@@ -478,7 +581,7 @@ mod tests {
             y: 100,
             ..Bomb::default()
         };
-        tick(&mut snapshot);
+        tick(&mut snapshot, GunInput::default());
         assert_eq!(snapshot.bombs[0].x_lo, 2);
         assert_eq!(snapshot.bombs[0].x_hi, 11);
         assert_eq!(snapshot.bombs[0].velocity_index, 1);
@@ -495,7 +598,7 @@ mod tests {
             y: 100,
             ..Para::default()
         };
-        tick(&mut snapshot);
+        tick(&mut snapshot, GunInput::default());
         // The `$80` countdown decays to `$7F`, an open chute from now on.
         assert_eq!(snapshot.paras[0].status, 0x7f);
         assert_eq!(snapshot.paras[0].y, 103);
@@ -514,7 +617,7 @@ mod tests {
             dx: Fixed8x8::new(0x00, 0x02),
             dy: Fixed8x8::new(0x00, 0x01),
         };
-        tick(&mut snapshot);
+        tick(&mut snapshot, GunInput::default());
         // The stored-vector path runs the 12-step budget: +24 on x, -12 on y.
         assert_eq!(snapshot.shells[0].active, 1);
         assert_eq!(snapshot.shells[0].x, Fixed8x8::new(0x10, 0x18));
@@ -530,7 +633,7 @@ mod tests {
         // left side; the scan stops at 15 (column 16 is flat), so the walk
         // arms and the same frame digs, raises column 16 and steps once.
         snapshot.ground[15] = 5;
-        tick(&mut snapshot);
+        tick(&mut snapshot, GunInput::default());
         assert_eq!(snapshot.sabotage_side, 1);
         assert_eq!(snapshot.saboteur.walk_in_progress, 1);
         assert_eq!(snapshot.saboteur.walk_x_hi, 15);
@@ -551,7 +654,7 @@ mod tests {
         let mut snapshot = DomainSnapshot::default();
         snapshot.ground[16] = 4;
         snapshot.paras[2].status = 3;
-        tick(&mut snapshot);
+        tick(&mut snapshot, GunInput::default());
         // The breach writes the side but the live para defers the walk.
         assert_eq!(snapshot.sabotage_side, 1);
         assert_eq!(snapshot.saboteur.walk_in_progress, 0);
@@ -572,7 +675,7 @@ mod tests {
             status: 8,
             ..Flier::default()
         };
-        tick(&mut snapshot);
+        tick(&mut snapshot, GunInput::default());
         assert_eq!(snapshot.helicopter_count, 1);
         assert_eq!(snapshot.active_bomber_count, 1);
     }
@@ -592,7 +695,7 @@ mod tests {
             dx: Fixed8x8::new(0x01, 0x00),
             ..Shell::default()
         };
-        tick(&mut snapshot);
+        tick(&mut snapshot, GunInput::default());
         // Angle 28 is straight up (dy=256): the 8-step budget takes y to
         // 0x2800 and leaves x alone.
         assert_eq!(snapshot.shells[0].active, 1);
@@ -613,7 +716,7 @@ mod tests {
             color: 0x07,
             ..Shrapnel::default()
         };
-        tick(&mut snapshot);
+        tick(&mut snapshot, GunInput::default());
         let slot = &snapshot.shrapnel[0];
         assert_eq!(slot.status, 1);
         assert_eq!(slot.x_pixel_x8, 0x15);
@@ -642,7 +745,7 @@ mod tests {
         // intact the heavy fragment dies there.
         let mut snapshot = DomainSnapshot::default();
         snapshot.shrapnel[0] = make();
-        tick(&mut snapshot);
+        tick(&mut snapshot, GunInput::default());
         assert_eq!(snapshot.shrapnel[0].y, 0x96);
         assert_eq!(snapshot.shrapnel[0].status, 0);
         // With the gun exploding the same row survives (and the guard also
@@ -652,7 +755,7 @@ mod tests {
             ..DomainSnapshot::default()
         };
         snapshot.shrapnel[0] = make();
-        tick(&mut snapshot);
+        tick(&mut snapshot, GunInput::default());
         assert_eq!(snapshot.shrapnel[0].y, 0x96);
         assert_eq!(snapshot.shrapnel[0].status, 3);
     }

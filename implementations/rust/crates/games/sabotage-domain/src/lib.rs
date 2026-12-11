@@ -14,6 +14,7 @@
 
 pub mod clock;
 pub mod entities;
+pub mod input;
 pub mod rules;
 pub mod score;
 pub mod spawn;
@@ -22,6 +23,7 @@ pub mod updates;
 
 pub use clock::tick;
 pub use entities::{Bomb, Flier, Para, Shell, Shrapnel};
+pub use input::{read_paddle_value, turret_input_step, GunInput, TurretInputWorld};
 pub use rules::{
     add_score, adjust_gun_angle, bomb_drop_gate_open, flier_create_gate_open, gun_turn_step,
     para_drop_gate_open, para_pair_collision, shell_hits_bomb, shell_hits_para,
