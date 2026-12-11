@@ -87,6 +87,30 @@
 //! what the three bits are for and what the emitted record row feeds are all
 //! open — so neither gets an `R-*` name and neither reaches [`Game::tick`].
 //!
+//! A ninth channel covers the *record-row interpreter* — the head that turns a
+//! row pointer into an attribute-vector address — and stays machine-level like
+//! the third through eighth: `dd2-rowinterp-grid/v1` ([`rowinterp_grid`])
+//! executes `$AE21..$AE37` plus `$AE66..$AE76` (both heads, ending at the first
+//! `jmpi ($002B)`) and `$AE38..$AE65` (the patch tail) over stratified domains
+//! totalling 2,898 points, and [`rowinterp`] re-diffs each point's exit class,
+//! step count, dispatch target, destination cells *and node path*;
+//! `dd2-rowinterp-live/v1` carries the 2,651 distinct entry contexts the three
+//! real tapes judge (310 dispatch-head, 2,030 attribute-vector and 311 patch-tail
+//! calls, out of 2,036 hits on the attribute vector's four external sites), each
+//! replayed against the *tape's* observed dispatch target, cells and `rts`
+//! target. Two structural facts belong to this channel: `$AE38` has no literal
+//! `jsr`/`jmp` target anywhere in the PRG — the
+//! patch tail is reached only by returning from `$AE35`'s `jsr`, and what the
+//! tail returns *through* is the loader arm's own return address, so a
+//! `rts`-target check is also a check on the caller; and the four arithmetic
+//! columns of the tail are indexed by an X register that `LDX $11` latches, so
+//! at `x = $C7` the tail rewrites `$11` itself through `$4A,x` and still patches
+//! the cells of `$C7`. What the 18 attribute targets do, which entity a row
+//! describes and who may enter the patch tail all stay unevidenced, so this
+//! channel gets no `R-*` name and no path into [`Game::tick`] either. The JS
+//! layer owns call attribution and event pairing; this crate owns only the
+//! machine-level semantics it can replay, and neither backs the other.
+//!
 //! Uncertainty policy: addresses/semantics are only asserted where the JS
 //! idiom layer or the battle-tested bot reader provides evidence; anything
 //! else stays `TODO(evidence)` — never guessed into existence.
@@ -105,6 +129,8 @@ pub mod predicate_grid;
 pub mod record;
 pub mod record_grid;
 pub mod ring16;
+pub mod rowinterp;
+pub mod rowinterp_grid;
 pub mod state_pred;
 pub mod state_pred_grid;
 pub mod trace;
@@ -147,7 +173,25 @@ pub use record_grid::{
     default_record_domain_path, default_record_grid_path, read_record_grid, Class,
     Head as RecordGridHead, RecordGrid, Spec as RecordSpec,
 };
+// The ninth channel's short names would collide with the distance gate's
+// (`Exit`, `Head`, `Outcome`) and with the seventh's `face_allowed`, so they
+// travel under prefixed aliases.
 pub use ring16::{
     abs_ring_delta16, beyond_threshold, ring_delta16, u16_from_le, RingPredicate, THRESHOLD,
+};
+pub use rowinterp::{
+    cells as rowinterp_cells, face_allowed as rowinterp_face_allowed, plant as plant_rowinterp,
+    planted_x11, postdispatch as postdispatch_law, rowinterp as rowinterp_head_law,
+    run as run_rowinterp, write_face as rowinterp_write_face, Ctx as RowinterpCtx,
+    Exit as RowinterpExit, Head as RowinterpHead, Mem as RowinterpMem, Outcome as RowinterpOutcome,
+    Ru as RowinterpStation, ATTRJMPI_ENTRY, ATTRJMPI_NODES, ATTRJMPI_NODE_STEPS, DISP_PC,
+    JUNK_SEED, POSTDISPATCH_ENTRY, POSTDISPATCH_NODES, POSTDISPATCH_NODE_STEPS, PTAB, RET,
+    ROWINTERP_ENTRY, ROWINTERP_NODES, ROWINTERP_NODE_STEPS, ROW_PTR_MAX, TBL,
+};
+pub use rowinterp_grid::{
+    default_rowinterp_grid_path, default_rowinterp_live_path, live_replay as replay_rowinterp_live,
+    read_rowinterp_grid, read_rowinterp_live, replay as replay_rowinterp, Grid as RowinterpGrid,
+    Layer as RowinterpLayer, Live as RowinterpLive, LiveReplay as RowinterpLiveReplay,
+    LiveRow as RowinterpLiveRow, Replay as RowinterpReplay,
 };
 pub use state_pred::{Decider, Decision, SlotFields, FIELD_ADDRS};

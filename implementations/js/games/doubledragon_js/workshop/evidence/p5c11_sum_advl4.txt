@@ -1,0 +1,16 @@
+# P5c11 记录行解释器三站 实战带采集  tape=tape_advL4 frames=11200 win=0-11200  挂钩缺失=0
+# 挂钩外壳标记＝{"ph$0ae21":{"want":"ldx","why":"E1 rowinterp 入口（ldx $12）","shell":1},"ph$0ae38":{"want":"ldx","why":"E3 postdispatch 入口（ldx $11；只能由 jsr $AE35 的 RTS 弹回进入）","shell":0},"ph$0ae65":{"want":"rts","why":"X3 postdispatch 出口（rts；postPc＝弹回址）","shell":0},"ph$0ae66":{"want":"ldy","why":"E2 attrjmpi 入口（ldy #$00）","shell":1},"ph$0ae76":{"want":"jmpi","why":"T/DJ 派发出口（jmpi ($002B)；post 字段取离开后 cpu.pc）","shell":0}}
+
+## [Q0] 逐层计数自检（任何一层为 0 ⇒ 先区分「采集失效」与「本带真无样本」：看上游站计数）
+  [E1] rowinterp 入口＝31  [T] rowinterp 派发＝31
+  [E2] attrjmpi 入口＝282（internal＝31／external＝251）  [DJ] 独立派发＝251
+  [E3] postdispatch 入口＝31  [X3] 出口＝31  [INT]＝16665
+
+## [Q1] caller 证人（[E1] 栈顶返回址分布：jsr $AE00 ⇒ AE03／jsr $AE1D ⇒ AE20）
+  E1 返回址分布＝{"ae02":12,"ae1f":19}
+  E3 栈顶分布（rts 弹掉 #$AE37 之后的栈顶＝装载臂 jsr 压的原始返回址 $AE02/$AE1F；其＋1 必须逐点等于 [X3].postPc ⇒ 完整链栈纪律证人）＝{"ae02":12,"ae1f":19}
+
+## [Q2] 派发目的址与 X3 弹回址分布
+  [T] 目的 handler 分布＝{"b10f":25,"afc2":3,"aec0":2,"b0ee":1}
+  [X3] postPc 分布（＝E3 栈顶＋1：$ae03/$ae20＝装载臂返回站。$AE38 是**入口**——handler 的 RTS 弹 jsr $AE35 压的 #$AE37 才到达；$AE65 的 RTS 弹的是装载臂的原始返回址）＝{"ae03":12,"ae20":19}
+

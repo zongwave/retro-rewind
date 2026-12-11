@@ -1,0 +1,44 @@
+# P5c11 · dd2-rowinterp-grid/v1 生成器完整闸门输出（逐字记录）
+#
+# 命令：node tools/rowinterp_grid.js --live /tmp/p5c11d/ri_advl4.jsonl,/tmp/p5c11d/ri_p12.jsonl,/tmp/p5c11d/ri_2p.jsonl
+#       （不带 --out／--live-out ⇒ 两个产物直接写 workshop/tapes/；三份 --live 输入由
+#        tools/rowinterp.js 在三条实战带上重新采得，采集命令见证据 §9）
+# 本次运行的两个产物与**待入库**的 tapes/dd2_rowinterp_grid_v1.jsonl、
+# tapes/dd2_rowinterp_live_v1.jsonl 经 cmp 逐字节相同（见 evidence/p5c11_checksums.txt），
+# 因此这份 GATE 清单描述的就是入库的那两份 golden，而不是另一次运行。
+# 不带 --live 时同一命令输出 GATE PASS 14/14（G11–G13 属实战带通道，记在 live golden 的
+# head.gates），网格文件仍逐字节相同；换 cwd（workshop／/tmp／/home/ft）与 --out／--live-out
+# 换目录共四种跑法，两份产物都与入库版本 cmp 逐字节相同（见证据 §8）。
+# 三条 --live 输入本身也是重新采的：三个 jsonl 与上一轮采集（生成这两份 golden 用的那三份）
+# cmp 逐字节相同 ⇒ 采集器与参照机在当前工作树上仍给同一份现场。
+# 本次跑之前改过工具的**两处控制台输出**（G11–G13 行首数字原来是"列出计数之和"，把
+# r1 与 r1Uniq 相加 ⇒ 31 次调用印成「判定 62」；以及 G13 之后新增一条去重判据判别力的登记）。
+# 两处都不写进 golden：改完后重跑，两份产物与改之前 cmp 逐字节相同。
+#
+✓ G0 结构自检：三节点表逐条铺满各自声明的址段，分支 taken/next ＝ ROM 字节、转移目标必须是节点起点 — rowinterp 20 条/0 分支，attrjmpi 9/0，postdispatch 22/4
+✓ G0b 静态归属：$AE21 恰 2 站（都在装载臂体内 jsr）；$AE66 恰 5 站（span 内 1＋外部 4，含 $B144 续派发尾）；$AE38 **0 站** ⇒ postdispatch 只能由栈返回进入 — $AE21 ← ph$0ae00 ph$0ae1d ｜ $AE66 ← ph$0ae35 ph$0afe7 ph$0b040 ph$0b129 ph$0b144 ｜ $AE38 ← 无字面站
+  · 登记（不作判据）：属性向量表 $AE79–$AE9C 在 span 内，按先例 TBL-9383 不另立台账；宽度自检＝36 B＝18 项 ⇒ idiom 头注『18 项』成立（本批初稿误读成 20 项，被宽度自检翻出）
+✓ G1a 每条声明的指令都被机器真执行过（三站各自址段，机器观测 PC 集＝声明指令集） — rowinterp 20/20，attrjmpi 9/9，postdispatch 22/22；缺  多 
+✓ G1b 每条分支的两条出边各有机器证人 — 出边证人缺 0
+✓ G1c 出口类别都有证人：rowinterp／attrjmpi＝dispatch，postdispatch＝rts-post — rowinterp {"dispatch":1204} ｜ attrjmpi {"dispatch":593} ｜ postdispatch {"rtsPost":1101}
+✓ G2 逐点机器 ⟺ 模型（类别／步数／目的单元／派发目的址／rts 弹址／写面 六项全等） — 共 2898 点；失配层 0
+✓ G3 派发律：目的址＝$AE79 表[2·(($29),0&$7F)] 两字节；行指针＝$BA32+2·($0E&$7F)（独立入口＝$29:$2A 原值）；两次 ASL 都折进 8 位 ⇒ 表内偏移 2·索引≤$FE 永不跨页、行首字节 bit7 无效 — 判定 1535 点（跳过不可预测 262），反例 0
+  · 登记（不作判据）：目的址落回 span 内的点＝395（表字节被种成 span 内址或真表本来如此）：按通道口径仍算离开
+  · 登记（不作判据）：行首字节可达索引 0..127 ⇒ 索引 18..127 读进表尾之后的 handler 代码字节（野派发带），本批判定 573 点：只钉地址律，可达性属取证带
+✓ G4 真表：ROM 属性向量表 $AE79 的 18 项在两入口各逐条派发一次，目的址＝表两字节原值（两入口 36 点全对） — 反例 0
+  · 登记（不作判据）：18 项目 互不相同＝是（18 个）；表项 0＝$ae9d＝$AE9D（p2 自检：该址起首字节＝$60 RTS 的形状）；索引 18..127 读的是表尾之后的 handler 代码字节 ⇒ 只钉地址律，可达性属取证带
+✓ G5 postdispatch 字节律：入口 $43,x 置位 ⇒ 四单元零改动；否则 $03E7,x+1、$4A,x=($4A,x&$FE)|$40、$03C8,x=#$60，且仅 #$14≤$43,x<$17 且**读回**的 $03C1[$12] bit1 才 INC $43,x（读回按写后读别名取 #$60 或 INC 后的 $03E7,x） — 判定 1101 点（跳过 0）：bit7 早退 134／INC 402／不 INC 565／RAW1 别名 30／RAW2 别名 21｜反例 0
+  · 登记（不作判据）：标量回绕别名证人：$4A,x 折回 $11（改写 X 标量但 X 寄存器不变）1 点、折回 $12（$AE5A 的 LDY 会重载改写后的值）1 点——C-X11 的 x=$C7 就是机器与初稿模型唯一的分叉点，模型已按 6502 寄存器锁存语义修正
+✓ G6 行首字节 bit7 无效：同 (v | v+$80) 的 128 对现场，六项观测码逐对全等 — 反例 0
+✓ G7 写面闭合：全部 2898 点的写面 ⊆ 允许写面 ∪ 栈窗 $0100–$01FF（rowinterp=$29:$2A:$2B:$2C／attrjmpi=$2B:$2C／postdispatch=以有效 $11 末值算址的四个变址单元——种植覆写标量时允许集随有效 X 平移，见 C-X11 x=$CE） — 反例 0／写面不可预测 0
+✓ G8 无关性：同垃圾种子下 16 个入口 status ⇒ 同一观测码（每组确实含 16 个点，判据不空转） — 组数 16（每组 16 点）；反例 0
+✓ G9 栈证人：jsr $AE35 压回 #$AE37 ⇒ 执行完 span 后栈顶两字节＝[37 AE]、栈顶＋1＝$AE38（＝postdispatch 入口；预置返回址 $B400 已被 jsr 顶掉）；两点的派发目的址＝真表项 0＝$AE9D — 反例 0
+  · 登记（不作判据）：$AE65 的 RTS 弹的是『入口栈顶＋1』：网格预置＝$B401，实战＝jsr $AE35 压的 #$AE37 ⇒ $AE38；『写后 PC』与『指令起始 PC』两种址在本通道同时出现（参见 $9F41/$9F49 先例）
+✓ G10 层行 round-trip：head.layers 的 fix／swept／inp 逐行解码再编码 ＝ 原行，且每个 CTX 字段单独往返全等 — 共 2898 行；反例 0
+✓ G11 实战带 rowinterp：[advl4 p12 2p] 的 [E1] 入口现场 ⇒ 参照机重跑＋模型复算 ⟺ [T] 的派发目的址与 $0E..$12/$29:$2A 七格 — advl4 判定 31 次调用（r1=31 r1BadDisp=0 r1BadCells=0 r1BadModel=0 r1BadWin=0 r1Uniq=31 r1Conflict=0） ｜ p12 判定 86 次调用（r1=86 r1BadDisp=0 r1BadCells=0 r1BadModel=0 r1BadWin=0 r1Uniq=86 r1Conflict=0） ｜ 2p 判定 193 次调用（r1=193 r1BadDisp=0 r1BadCells=0 r1BadModel=0 r1BadWin=0 r1Uniq=193 r1Conflict=0）｜不计：中断窗 1／窗外 0／未闭合 0
+✓ G12 实战带 attrjmpi（独立入口）：external [E2]（internal 的现场由上一条覆盖，不重复判） ⇒ 复算 ⟺ [DJ] 的派发目的址与 $29:$2A:$2B:$2C；外部站带内触发次数原样登记 — advl4 判定 250 次调用（r2=250 r2BadDisp=0 r2BadCells=0 r2BadModel=0 r2BadWin=0 r2Uniq=250 r2Conflict=0） ｜ p12 判定 615 次调用（r2=615 r2BadDisp=0 r2BadCells=0 r2BadModel=0 r2BadWin=0 r2Uniq=615 r2Conflict=0） ｜ 2p 判定 1165 次调用（r2=1165 r2BadDisp=0 r2BadCells=0 r2BadModel=0 r2BadWin=0 r2Uniq=1165 r2Conflict=0）｜外部 [E2] 总数 2036（0＝本带无外部样本，属取证问题不属本判据）
+✓ G13 实战带 postdispatch：[E3] 入口现场（栈返回址以 rs 种回）⇒ 复算 ⟺ [X3] 的四个目的单元末值与 RTS 弹回址 postPc（实战弹的是装载臂 jsr 的原始返回址 ⇒ postPc＝E3 栈顶＋1；$AE38 是入口：handler 的 RTS 弹 jsr $AE35 压的 #$AE37 才到达这里） — advl4 判定 31 次调用（r3=31 r3BadCells=0 r3BadPc=0 r3BadModel=0 r3BadWin=0 r3Uniq=31 r3Conflict=0） ｜ p12 判定 86 次调用（r3=86 r3BadCells=0 r3BadPc=0 r3BadModel=0 r3BadWin=0 r3Uniq=86 r3Conflict=0） ｜ 2p 判定 194 次调用（r3=194 r3BadCells=0 r3BadPc=0 r3BadModel=0 r3BadWin=0 r3Uniq=194 r3Conflict=0）｜不计：中断窗 0／窗外 0／未闭合 0
+  · 登记（不作判据）：去重判据的判别力（判定调用数／去重现场数）—— rowinterp 310/310 ｜ attrjmpi 2030/2030 ｜ postdispatch 311/311：三个比值都＝1 ⇒ 本批三带里**没有一个现场出现过第二次**，所以 r*Conflict=0 没有证人，它只保证『同一现场若给出两种判定一定会被记下来』，不证明这条判据抓到过东西
+
+GATE PASS 17/17  网格 2898 点  实战 2651 次调用
+golden=/home/ft/wzong/workspace/src/games/implementations/js/games/doubledragon_js/workshop/tapes/dd2_rowinterp_grid_v1.jsonl  live=/home/ft/wzong/workspace/src/games/implementations/js/games/doubledragon_js/workshop/tapes/dd2_rowinterp_live_v1.jsonl
