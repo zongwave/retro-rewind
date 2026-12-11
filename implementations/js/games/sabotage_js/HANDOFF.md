@@ -1,5 +1,19 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P36 sabotage-domain D4 第十九片：late_entry 首帧入口 `$40DD-$4127`——difficulty restack（INX `$FF`→0）+bomb_drop←A+阈值表读+heli/wave 计数器，域单测 ×5（Rust 领域线）
+
+- **实现（restart.rs 新增）**：`LateEntryInput{x, a}` + `late_entry_step(&mut DomainSnapshot, input)`：
+  - `$40DD INX`（X←X+1）→ `$40DE STX $42E0`（difficulty←X）；重启路径 X=`$FF`→0，难度递进路径 X=difficulty→difficulty+1；
+  - `$40E1 STA $42DB`（bomb_drop_counter←A=最后 read_paddle 结果；重启路径=A=`$34` 释放桨）；
+  - `$40E4/$40E7`：para_drop_threshold←`PARA_THRESHOLDS[X]`（`$440D` 表，6 项 `$50,$78,$A0,$C8,$E6,$FE`）；`$40EA/$40ED`：flier_create_threshold←`FLIER_THRESHOLDS[X]`（`$4413` 表，6 项 `$40,$64,$90,$AE,$D6,$FE`）——表源=data.rs 稀疏 post-boot RAM 镜像；
+  - `$40F0 INC $42E2`（heli_mode lo←+1）；BNE：lo≠0→跳过 wave 逻辑（重启路径 tail 置 heli=0→INC→1→BNE taken）；
+  - lo==0 时 wave 逻辑：`$40F5 INC $42E3`（hi←+1）→CMP #$03/BCC（hi<3→return）→hi←0+delay←6+wave←+1→CMP #$06/BCC（wave<6→return）→wave←1+delay←100+bomber_mode←100+`$4120-$4127` bomb_drop←(difficulty+1)×4（TXA/ASL/ASL）。
+- **⚠ 教训 3（u16 低字节 wrapping_add 不回绕）**：`heli_mode_counter: u16` 的 lo 提取 `(counter & 0xFF)` 结果是 u16（0x00FF），`.wrapping_add(1)` 在 u16 上得到 0x0100（不在 0xFF 处回绕）——必须先 `as u8` 再 wrapping_add：`((counter & 0xFF) as u8).wrapping_add(1)`。hi 同理。首版漏了 as u8 导致 3 个单测败（lo=0x0100 而非 0x0000，BNE 判错）。
+- **⚠ 发现（语义机执行模型）**：semantic_routines.rs 在 `$40DD` 有整帧 routine `late_entry()`——一步执行 `$40DD-$4206` 全序列（header+UpdateGame 全部 JSR+gun timer）后 JMP `$40B4`（main_loop）。因此 `m.step()` 在 `$40DD` 不可逐指令停在 `$412A`（UpdateGame）——机器直接跳到 `$40B4`。P36 夹具（run_until UPDATE_GAME）因此失败：机器已跑完整帧（shrapnel 被 update_shrapnel 修改、heli 被 main_loop 二次 INC）。**P36 只保留域单测 ×5**；机器侧差分需整帧 tick 集成（P37+ 候选）。
+- **单测（restart.rs ×5）**：①重启路径（X=`$FF`,A=`$34`）：difficulty=0、bomb_drop=`$34`、para=`$50`、flier=`$40`、heli=1；②递进路径（X=2,A=`$20`）：difficulty=3、para=`$C8`（table[3]）、flier=`$AE`；③heli wrap（0x00FF）：lo 回绕→hi=1→0x0100、delay 不变；④wave reset（0x02FF,wave=0）：hi=3→heli=0、delay=6、wave=1、bomber_mode 不变；⑤wave wrap（0x02FF,wave=5）：wave=6→1、delay=100、bomber_mode=100、bomb_drop=(0+1)×4=4。
+- **门禁（工作区）**：domain lib **231**（226+5）/ semantic --lib **180**（与 P35 同，无新夹具）/ 集成 3 / fmt --check / clippy sabotage lib 0 警告 / check_generated OK。
+- **P37 候选**：整帧 tick 集成差分（late_entry routine 一步跳 `$40B4`，需 domain tick 覆盖 main_loop dispatch+UpdateGame+gun timer 全序列后与机器 run_frame 对拍）；redraw_gun/`$42E9`；分数路径；`$69D6` 起爆尾（`$81` 渲染耦合位裁决）；fire 碰撞侧。
+
 ## 2026-12-11 P35 sabotage-domain D4 第十八片：重启转移 restart_step——KEYLOOP 键接受（is_steerable `$60AD`）+init_game `$5CEC` 清板+reload tail `$405F-$40B1` paddle 校准，restart_pending 消费 + 夹具（Rust 领域线）
 
 - **实现（restart.rs 新增）**：RestartInput{keyboard, paddle_counts:[u8;2]} + RestartOutcome{StillWaiting, Restarted} + `restart_step(&mut DomainSnapshot, input)`：

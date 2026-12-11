@@ -28,7 +28,7 @@ pub use input::{
     check_button_step, read_paddle_value, turret_input_step, ButtonWorld, GunInput,
     TurretInputWorld,
 };
-pub use restart::{restart_step, RestartInput, RestartOutcome};
+pub use restart::{late_entry_step, restart_step, LateEntryInput, RestartInput, RestartOutcome};
 pub use rules::{
     add_score, adjust_gun_angle, bomb_drop_gate_open, flier_create_gate_open, gun_turn_step,
     para_drop_gate_open, para_pair_collision, promote_high_score, shell_hits_bomb, shell_hits_para,

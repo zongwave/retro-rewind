@@ -48,14 +48,27 @@
 //!   two `delay_41k` calls, the `$43BD` pre-ground array and the `$6C5B`
 //!   once flag (both cleared, no snapshot field), the HIRES page clear
 //!   (`$2000-$3FFF`), the ground/box repaint, the gun-base XOR and the
-//!   DrawScore tail. The first-frame entry quirk (the `INX` difficulty
-//!   restack and the `$42DB` ← A store at `$40DD-$40E1`) belongs to the
-//!   next frame and stays a pending slice.
+//!   DrawScore tail.
+//! - The late-entry header (`$40DD-$4127`) runs between the restart tail
+//!   and the frame's UpdateGame entry: the `INX` difficulty restack
+//!   (X=`$FF`→0 on restart), the `$42DB` ← A store (the last paddle
+//!   reading), the threshold-table reads (`$440D`/`$4413` indexed by the
+//!   post-INX X), and the heli-mode/wave counter logic. [`late_entry_step`]
+//!   implements it; the restart path enters with X=`$FF` and A = the last
+//!   `read_paddle` result, the difficulty-progression path enters with
+//!   X = difficulty.
 
 use crate::entities::{Flier, Shell};
 use crate::input::read_paddle_value;
 use crate::score::Bcd16;
 use crate::state::{DomainSnapshot, FLIER_SLOTS, SHELL_SLOTS};
+
+/// The paratrooper drop thresholds (`$440D`, 6 entries for difficulty
+/// 0..5) and the flier creation thresholds (`$4413`, 6 entries). The
+/// tables live in post-boot RAM; the values come from the sparse RAM
+/// image in `sabotage-semantic/src/data.rs`.
+const PARA_THRESHOLDS: [u8; 6] = [0x50, 0x78, 0xA0, 0xC8, 0xE6, 0xFE];
+const FLIER_THRESHOLDS: [u8; 6] = [0x40, 0x64, 0x90, 0xAE, 0xD6, 0xFE];
 
 /// What one restart pass consumes: the key-loop key and the two paddle
 /// counter counts the calibration reads, in machine order.
@@ -187,9 +200,70 @@ pub fn restart_step(snapshot: &mut DomainSnapshot, input: RestartInput) -> Resta
     RestartOutcome::Restarted
 }
 
+/// What the late-entry header consumes: the X and A register values at
+/// `$40DD` entry. The restart tail leaves X=`$FF` and A = the last
+/// `read_paddle` result; the difficulty-progression path leaves
+/// X = difficulty.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LateEntryInput {
+    /// The X register at `$40DD` (before the `INX`).
+    pub x: u8,
+    /// The A register at `$40DD` (the last paddle reading).
+    pub a: u8,
+}
+
+/// `$40DD-$4127`: the late-entry header that runs between the restart
+/// tail (or the difficulty-progression dispatch) and the frame's
+/// UpdateGame entry. The machine always falls through to `$412A`;
+/// this function applies the in-domain writes and returns.
+pub fn late_entry_step(snapshot: &mut DomainSnapshot, input: LateEntryInput) {
+    // `$40DD`: INX (X ← X+1).
+    let x = input.x.wrapping_add(1);
+    // `$40DE`: STX $42E0 (difficulty ← X).
+    snapshot.difficulty = x;
+    // `$40E1`: STA $42DB (bomb_drop_counter ← A).
+    snapshot.bomb_drop_counter = input.a;
+    // `$40E4/$40E7`: para_drop_threshold ← para_thresholds[X].
+    snapshot.para_drop_threshold = PARA_THRESHOLDS[x as usize % 6];
+    // `$40EA/$40ED`: flier_create_threshold ← flier_thresholds[X].
+    snapshot.flier_create_threshold = FLIER_THRESHOLDS[x as usize % 6];
+    // `$40F0`: INC $42E2 (heli_mode lo ← +1).
+    let lo = ((snapshot.heli_mode_counter & 0xFF) as u8).wrapping_add(1);
+    snapshot.heli_mode_counter = (snapshot.heli_mode_counter & 0xFF00) | lo as u16;
+    // `$40F3`: BNE $412A — if lo != 0 the wave logic is skipped.
+    if lo != 0 {
+        return;
+    }
+    // `$40F5`: INC $42E3 (heli_mode hi ← +1).
+    let hi = (((snapshot.heli_mode_counter >> 8) & 0xFF) as u8).wrapping_add(1);
+    snapshot.heli_mode_counter = (hi as u16) << 8;
+    // `$40FB/$40FD`: CMP #$03 / BCC $412A — if hi < 3, skip the wave reset.
+    if hi < 3 {
+        return;
+    }
+    // `$40FF-$4101`: hi ← 0 (the counter wraps to zero).
+    snapshot.heli_mode_counter = 0;
+    // `$4104-$4106`: delay ← 6.
+    snapshot.delay_counter = 6;
+    // `$4109`: INC $42EF (wave ← +1).
+    snapshot.wave_counter = snapshot.wave_counter.wrapping_add(1);
+    // `$410F/$4111`: CMP #$06 / BCC $412A — if wave < 6, skip the reset.
+    if snapshot.wave_counter < 6 {
+        return;
+    }
+    // `$4113-$4115`: wave ← 1.
+    snapshot.wave_counter = 1;
+    // `$4118-$411D`: delay ← 100, bomber_mode ← 100.
+    snapshot.delay_counter = 100;
+    snapshot.bomber_mode = 100;
+    // `$4120-$4127`: bomb_drop ← (difficulty+1) * 4 (the difficulty
+    // restack value doubled twice).
+    snapshot.bomb_drop_counter = x.wrapping_add(1).wrapping_mul(4);
+}
+
 #[cfg(test)]
 mod restart_tests {
-    use super::{restart_step, RestartInput, RestartOutcome};
+    use super::{late_entry_step, restart_step, LateEntryInput, RestartInput, RestartOutcome};
     use crate::entities::{Bomb, Flier, Para, Shell, Shrapnel};
     use crate::input::read_paddle_value;
     use crate::score::Bcd16;
@@ -434,5 +508,67 @@ mod restart_tests {
             snapshot.paddle_prev,
             [read_paddle_value(0xff), read_paddle_value(0x00)]
         );
+    }
+
+    #[test]
+    fn the_restart_path_restacks_difficulty_and_seeds_bomb_drop() {
+        let mut snapshot = seeded();
+        snapshot.heli_mode_counter = 0;
+        late_entry_step(&mut snapshot, LateEntryInput { x: 0xff, a: 0x34 });
+        assert_eq!(snapshot.difficulty, 0);
+        assert_eq!(snapshot.bomb_drop_counter, 0x34);
+        assert_eq!(snapshot.para_drop_threshold, 0x50);
+        assert_eq!(snapshot.flier_create_threshold, 0x40);
+        assert_eq!(snapshot.heli_mode_counter, 1);
+    }
+
+    #[test]
+    fn the_progression_path_increments_difficulty() {
+        let mut snapshot = seeded();
+        snapshot.heli_mode_counter = 0;
+        late_entry_step(&mut snapshot, LateEntryInput { x: 2, a: 0x20 });
+        assert_eq!(snapshot.difficulty, 3);
+        assert_eq!(snapshot.bomb_drop_counter, 0x20);
+        assert_eq!(snapshot.para_drop_threshold, 0xc8);
+        assert_eq!(snapshot.flier_create_threshold, 0xae);
+        assert_eq!(snapshot.heli_mode_counter, 1);
+    }
+
+    #[test]
+    fn the_heli_wrap_increments_the_high_byte_and_stops() {
+        let mut snapshot = seeded();
+        snapshot.heli_mode_counter = 0x00ff;
+        snapshot.delay_counter = 0xaa;
+        late_entry_step(&mut snapshot, LateEntryInput { x: 0xff, a: 0x34 });
+        assert_eq!(snapshot.heli_mode_counter, 0x0100);
+        assert_eq!(snapshot.delay_counter, 0xaa);
+    }
+
+    #[test]
+    fn the_wave_reset_fires_when_heli_reaches_three() {
+        let mut snapshot = seeded();
+        snapshot.heli_mode_counter = 0x02ff;
+        snapshot.wave_counter = 0;
+        snapshot.delay_counter = 0xaa;
+        late_entry_step(&mut snapshot, LateEntryInput { x: 0xff, a: 0x34 });
+        assert_eq!(snapshot.heli_mode_counter, 0);
+        assert_eq!(snapshot.delay_counter, 6);
+        assert_eq!(snapshot.wave_counter, 1);
+        assert_eq!(snapshot.bomber_mode, 1);
+    }
+
+    #[test]
+    fn the_wave_counter_wrap_restacks_bomb_drop() {
+        let mut snapshot = seeded();
+        snapshot.heli_mode_counter = 0x02ff;
+        snapshot.wave_counter = 5;
+        snapshot.delay_counter = 0xaa;
+        snapshot.bomber_mode = 0;
+        late_entry_step(&mut snapshot, LateEntryInput { x: 0xff, a: 0x34 });
+        assert_eq!(snapshot.heli_mode_counter, 0);
+        assert_eq!(snapshot.delay_counter, 100);
+        assert_eq!(snapshot.wave_counter, 1);
+        assert_eq!(snapshot.bomber_mode, 100);
+        assert_eq!(snapshot.bomb_drop_counter, 4);
     }
 }
