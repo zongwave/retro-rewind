@@ -1,5 +1,15 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P46 sabotage-domain D4 第二十九片：warm init `$6429` 代码级取证 + 未接线规则处置——转子字唯一写者 = UpdateFliers、stale-word 窗口契约入代码；`shell_hits_para`/`shell_hits_bomb` 维持登记分歧（契约决策，仅文档零行为改动）（Rust 领域线）
+
+- **动机（计划内）**：P45 候选①②——最后两片「取证/契约」片，评估文档短期计划的收尾。
+- **① warm init `$6429` 取证（代码级）**：结论 = **warm init 不清 `$6429`**。证据链（全 listing 检索 `active_heli_count`）：全程序该字节仅 6 处代码引用——`$628c` UpdateFliers 入口 STX 清零、`$62b2` 扫描 INC（status<6）、`$634f/$6354` @HeliSound 尾 LDA→ASL×2→STA（×4 回写）、`$635c` 声音 SBC 只读、`$5957` check_sabotage 占用 ORA 只读——**唯一写者 = UpdateFliers**；WarmInit（`$400e-$4043` = 高分拷贝 + PrintTitleAndInstr + 文本模式 + 暂停 + keyloop）/ ColdInit（`$4000` 仅分数清零）/ InitGame（`$5cec`：shells/bombs/fliers×4/shrapnel/ground/screen/gun 角/gun timer/sabotage 标志——不写 `$6429`/`$42d5`）全不碰。`$42d5`（active_bomber_count）同构（唯一写者 UpdateFliers：`$628f` 清零 + `$62b7` INC；只读 `$5954`/`$6c83`）。**stale-word 窗口契约**：gun timer 归零（game over）后 `$6429` 保留上一局最后的 ×4 转子字，穿越 warm init → keyloop → restart → init_game 不变，仅在重启帧帧体的 UpdateFliers（入口清零 + 扫描 + ×4 回写）被覆盖。域侧已一致：restart_step 不写 `helicopter_count`（routine 测试 "Survivors" 组断言 + `active_bomber_count` 同组早已钉住），P43 帧级零 diff 重启帧 = 帧级证人。取证结论写入 restart.rs 模块文档 survivors 条（唯一写者的代码级依据）。
+- **② 未接线规则处置（契约决策）**：`shell_hits_para`（`$6018`）/ `shell_hits_bomb`（`$5fcf`）= **维持登记分歧**，不接线 tick。理由：机器命中检测读渲染后的 HIRES/精灵缓冲（`$5eac` 屏探针），探针结果依赖渲染（含零角冻结壳与 `$81` 接触标志 quirk），域无屏契约；接线几何近似 = 用另一条规则替代机器探针规则，违反 oracle 原则（评估 §6「丢失机器证据」风险）；可观察后果已由帧级登记分歧框架钉住（P41 shell_retired→target_retired→burst→score→RNG/cursor 同帧证人、P42 bomb 族），未来任何改变结果的接线会让帧测试即红。规则角色定位 = 机器窗口算术的参考实现 + routine 级 oracle 对齐（`domain_rules_tests` 跑 `$6018`/`$5fcf` 机器例程与纯函数差分 + 单元测试覆盖窗口边界）。处置写入 rules.rs 两规则的文档注释（wiring status 条）；updates.rs::update_shells 契约文档已有「probe reads HIRES, no domain contract」条，无需改动。
+- **附带观察（不改，仅记录）**：P42 seed_bomber_wave 的「clear other flier slots」循环 `for slot in 1..8`——FLIER_SLOTS=4（flier 记录 4×10B `$4345-$436c`，`flier_base` `$4344` 为垫字节；`$436d` 起是 para 记录 8×5B），slots 4..7 实际 poke 的是 para 记录清零——para 在 seed 时全 inactive，清零 no-op 无副作用（P42-P45 全绿为证）；helper 注释「other flier slots」对 slots 4..7 不准确，属 P42 既有代码，不动（改动会触碰已提交场景调校）。
+- **门禁（工作区）**：domain lib **243** / semantic --lib **192** / fmt --check / clippy domain 0 警告 / rustdoc **20=基线**（文档注释纯散文无新链接）。本片仅文档零行为改动（restart.rs/rules.rs 文档注释 + 本 handoff + 评估文档）。
+- **D4 短期计划闭合**：P40 整帧集成差分 / P41 事件ful 分类框架 / P42 炸弹族 / P43 重启边界 / P44 帧头重置+难度推进 / P45 波次翻转 / P46 取证+契约处置——帧头五路径帧级闭合、登记分歧族全数点亮、剩余取证/契约疑问全解。评估文档短期（D4）计划全部落地；中期「前端接入」（阶段 5）为条件触发（评估 §2），未启动。
+- **P47 候选（深化方向，无强制剩余项）**：① 完整轰炸机周期帧级集成场景（P45 式 flip seed + 停窗 flier → 停顿尽 → 首投 → 接触 → gun timer → game over，P42 分歧族全链帧级）；② 分歧框架健壮性：多 seed/tape 跑登记分歧框架，断言所有分歧可分类，挖未登记族（右向投放窗 `[4,8)`、右向炸弹漂移、para 碰撞等）；③ JS 端声音输出渲染（SPKR 事件计数 → PCM，js 侧 HANDOFF 可选项）。
+
 ## 2026-12-11 P45 sabotage-domain D4 第二十八片：波次翻转 `$4113` 帧级差分落地——seed poke 模式计数器块边界 + wave=5，次帧 flip 重装轰炸机波，帧头五路径全数帧级闭合（Rust 领域线）
 
 - **动机（计划内）**：P44 候选③——波次翻转帧级差分。自然 flip 需 wave≥6（6 个块边界 ≈4607 帧）超游戏寿命（~934 帧）；routine 级夹具早已钉住 flip（`the_wave_flip_rearms_the_bomber_wave_without_touching_difficulty` 等），帧级从未跑到。P44 闭合帧头四路径后，flip 是最后一条未帧级闭合的路径。

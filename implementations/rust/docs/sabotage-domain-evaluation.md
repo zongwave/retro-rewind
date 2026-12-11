@@ -246,6 +246,20 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
    bomber=0x64，帧头 bomber 门挡住模式计数器/flip）。帧头五路径全数帧级
    闭合（delay 门 P40、budget-hold P42、reset+fall-through P44、上限跳过
    P44、波次翻转 P45）。
+   **P46 取证与契约处置落地**：① warm init `$6429` 代码级取证——转子字
+   （`$6429` active_heli_count / `$42D5` active_bomber_count）唯一写者 =
+   `UpdateFliers`（入口清零 `$628c/$628f` + 扫描 INC `$62b2/$62b7` +
+   @HeliSound ×4 回写 `$634f-$6354`；其余仅占用 ORA `$5954/$5957` 与声音
+   SBC `$635c` 只读），WarmInit/ColdInit/InitGame 全不碰——stale-word
+   穿越 game-over 窗口，仅在重启帧帧体的 UpdateFliers 被重计数覆盖；域
+   restart_step 不写这两字（routine "Survivors" 断言 + P43 帧级零 diff
+   证人），结论写入 restart.rs 模块文档。② `rules.rs` `shell_hits_para`/
+   `shell_hits_bomb` 维持登记分歧、不接线 tick——机器命中检测读渲染后
+   HIRES（`$5EAC` 探针），无域契约，几何近似会替代机器探针规则（违反
+   oracle 原则）；可观察后果由帧级登记分歧框架钉住，规则保持窗口算术
+   参考实现 + routine 级 oracle 对齐（`$6018`/`$5FCF` 差分），处置写入
+   规则文档注释。D4 短期计划至此全部落地：帧头五路径帧级闭合、登记
+   分歧族全数点亮、剩余取证/契约疑问全解。
 5. **前端接入**：原生/WASM 渲染端口；兼容后端继续作为回归 oracle。
 
 每阶段独立提交、独立门禁；任何阶段都不得修改 `sabotage-semantic` 的行为。
@@ -277,10 +291,15 @@ timer 尾、帧头、重启/late-entry；分数路径无需新片（P38）。P40
  帧头四路径帧级闭合）。
  P45 落地波次翻转对拍（模式计数器块边界 + wave=5 seed → `$4113` flip 重装
  首跑完整机器帧；帧头五路径全数帧级闭合）。
- 下一步仍以 `sabotage-semantic` 为 oracle：推进 warm init 取证与未接线
- 规则处置，P46 候选：①「机器 warm init 是否清 `$6429`」独立取证；
- ②`rules.rs` `shell_hits_para`/`shell_hits_bomb` 未接线 tick 的处置
- （屏探针命中腿的域内近似 or 维持登记分歧）。
+ P46 落地 warm init `$6429` 代码级取证（转子字唯一写者 = UpdateFliers，
+ stale-word 窗口契约入 restart.rs 文档）+ `shell_hits_para`/`shell_hits_bomb`
+ 维持登记分歧（契约决策：几何近似会替代机器探针规则，违反 oracle 原则；
+ 仅文档零行为改动）。D4 短期计划全部落地——帧头五路径帧级闭合、登记
+ 分歧族全数点亮、剩余取证/契约疑问全解。
+ 下一步仍以 `sabotage-semantic` 为 oracle，P47 候选（深化方向）：① 完整
+ 轰炸机周期帧级集成场景（flip seed + 停窗 flier → 首投 → 接触 → gun
+ timer → game over 全链）；② 分歧框架健壮性（多 seed/tape 所有分歧可
+ 分类断言，挖未登记族）；③ JS 端声音输出渲染（可选）。
 
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。

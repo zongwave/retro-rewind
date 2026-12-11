@@ -36,7 +36,16 @@
 //!   the RNG word, the high score, the drop thresholds, the bomber and
 //!   helicopter counts (`$42D5`/`$6429`), the bomb-drop counter (`$42DB`),
 //!   the old gun angle (`$42E9`) and the rest of the saboteur walk block
-//!   survive the restart — the machine does not reset them.
+//!   survive the restart — the machine does not reset them. The count words
+//!   have no writer outside `UpdateFliers` (the entry zeroing `$628C`/
+//!   `$628F`, the scan increments `$62B2`/`$62B7` and the ×4 rotor
+//!   write-back `$634F-$6354`; the only other references are the read-only
+//!   occupancy ORA `$5954`/`$5957` and the sound `SBC` `$635C`): warm init,
+//!   cold init and `init_game` never touch them, so the stale words persist
+//!   through the game-over window until the restart frame's own
+//!   `UpdateFliers` run recounts them (the P46 code forensics; the routine
+//!   "survivors" assertions and the frame-level restart zero-diff pin both
+//!   ends).
 //! - The reload tail (`$405F-$40B1`) writes the two cooldowns (`$42D6`/
 //!   `$42D7` ← `$1E`), the gun and target angles (← 4), the fire/delay/
 //!   wave counters, the bomber mode, the heli-mode counter and the

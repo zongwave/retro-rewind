@@ -166,6 +166,16 @@ pub fn para_pair_collision(drawn: &Para, drawn_offset: u8, other: &Para, other_o
 /// The routine uses the paratrooper's *previous* status and row (`$436E` /
 /// `$4371`) because that is the sprite currently on screen. Free-falling
 /// paratroopers (`old_status` bit 7 set) only collide from row offset 4 down.
+///
+/// Wiring status (P46 contract decision): deliberately not wired into the
+/// tick. The machine's hit test reads the rendered HIRES/sprite buffer (the
+/// `$5EAC` screen probe), which has no domain contract, so `update_shells`
+/// stays pure motion and the probe-hit leg stays a registered frame-level
+/// divergence with its same-frame witnesses. These rules remain the
+/// reference implementation of the machine's window arithmetic — oracle-
+/// aligned at the routine level (`$6018`) — and wiring a geometric
+/// approximation into the tick would substitute a different rule from the
+/// machine's probe, against the oracle principle.
 pub fn shell_hits_para(shell_x_pixel: u16, shell_y: u8, para: &Para) -> bool {
     if para.old_status == 0 {
         return false;
@@ -188,6 +198,11 @@ pub fn shell_hits_para(shell_x_pixel: u16, shell_y: u8, para: &Para) -> bool {
 /// `old_x_lo` is the bomb's `x mod 7` and indexes the row-offset table; the
 /// original computes the sprite index without clamping, so this mirrors the
 /// 8-bit wrapping arithmetic.
+///
+/// Wiring status: the same contract decision as `shell_hits_para` — not
+/// wired into the tick (the screen probe is out of domain), oracle-aligned
+/// at the routine level (`$5FCF`), with the probe-hit leg kept as a
+/// registered frame-level divergence.
 pub fn shell_hits_bomb(shell_x_pixel: u16, shell_y: u8, bomb: &Bomb) -> bool {
     if bomb.old_status | bomb.status == 0 {
         return false;
