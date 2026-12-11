@@ -27,6 +27,8 @@ mod domain_para_tests;
 #[cfg(test)]
 mod domain_rules_tests;
 #[cfg(test)]
+mod domain_shrapnel_tests;
+#[cfg(test)]
 mod domain_snapshot_tests;
 
 #[cfg(test)]

@@ -13,7 +13,7 @@ without an Apple II emulator.
 | D1 | Snapshot protocol (`DomainSnapshot`, entity records, BCD scores, 8.8 fixed point) | done |
 | D2 | Read-only mirror (`GameState::from_snapshot`, queries, ground/landing helpers) | done |
 | D3 | Pure rules (`rules.rs`: score arithmetic, drop gates, turret, hit windows) | done |
-| D4 | Fixed-step tick (entity updates and collisions) | in progress: flier slice (`$628A`), bomb motion slice (`$69D6`), para motion slice (`$4ABE`) |
+| D4 | Fixed-step tick (entity updates and collisions) | in progress: flier slice (`$628A`), bomb motion slice (`$69D6`), para motion slice (`$4ABE`), shrapnel spawn slice (`$510E`) |
 | D5 | Front-end ports (native/WASM rendering) | planned |
 
 `sabotage-semantic` remains the behavioural oracle. `SemanticMachine::domain_snapshot()`
@@ -37,9 +37,14 @@ the shrapnel tail are pending their own slice), and the para motion slice
 (`$4ABE`: unconditional old-field mirroring, chute +1 row vs free-fall /
 countdown +3 rows, the u8 `$80`→`$7F` countdown flip that reads as an open
 chute; landing resolution against `stop_row[ground]` and the `add_shrapnel`
-tail are pending the shrapnel-spawn slice). Rendering side effects stay
-out of the domain contract, and `sabotage-semantic/src/domain_flier_tests.rs`
-/ `domain_bomb_tests.rs` / `domain_para_tests.rs` diff the entity state and
+tail are pending the shrapnel-spawn slice). `spawn.rs` adds the shrapnel
+spawn allocator (`$510E`: the RNG LCG with its live carry chain, the
+14-slot scan with wrap and probe budget, the `$520D` CPY carry that makes
+the type-4 y-velocity negate by +2 instead of +1, and the untouched `old_*`
+mirrors); the para landing and bomb-detonation slices call it. Rendering
+side effects stay out of the domain contract, and
+`sabotage-semantic/src/domain_flier_tests.rs` / `domain_bomb_tests.rs` /
+`domain_para_tests.rs` / `domain_shrapnel_tests.rs` diff the entity state and
 the counters against the routines frame by frame. Remaining subsystems land
 as further diffed slices; see `docs/sabotage-domain-evaluation.md`.
 

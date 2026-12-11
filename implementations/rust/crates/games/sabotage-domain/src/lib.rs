@@ -6,14 +6,17 @@
 //! consume without carrying an Apple II emulator.
 //!
 //! Current scope (D1/D2/D3 + D4 slices): the snapshot protocol, a read-only
-//! mirror, pure rules, and the fixed-step clock with the flier, bomb-motion
-//! and para-motion subsystems migrated. Further subsystems join the tick incrementally, with
-//! `sabotage-semantic` kept as the behavioural oracle.
+//! mirror, pure rules, the fixed-step clock with the flier, bomb-motion and
+//! para-motion subsystems migrated, and the `add_shrapnel` spawn allocator
+//! that the landing/detonation slices will call. Further subsystems join the
+//! tick incrementally, with `sabotage-semantic` kept as the behavioural
+//! oracle.
 
 pub mod clock;
 pub mod entities;
 pub mod rules;
 pub mod score;
+pub mod spawn;
 pub mod state;
 pub mod updates;
 
@@ -25,6 +28,10 @@ pub use rules::{
     subtract_score_clamped, x_pixel_mask, x_pixel_to_column,
 };
 pub use score::{Bcd16, Fixed8x8};
+pub use spawn::{
+    add_shrapnel, ShrapnelSpawn, ShrapnelSpawnResult, COLOR_SETS, COUNT_TAB, FRAG_TYPE_TABLE,
+    VEL_MASK, XPOS_HALF, XPOS_MASK, YPOS_HALF, YPOS_MASK,
+};
 pub use state::{
     DomainSnapshot, GameState, BOMB_SLOTS, FLIER_SLOTS, GROUND_BASELINE, GROUND_COLUMNS,
     GROUND_STEP, PARA_SLOTS, SHELL_SLOTS, SHRAPNEL_SLOTS,

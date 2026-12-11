@@ -1,0 +1,313 @@
+//! D4 differential: the pure `add_shrapnel` spawn allocator in
+//! `sabotage-domain` against the verified `$510E` compatibility routine.
+//!
+//! Each case seeds the twelve parallel shrapnel arrays (`$5850`, fourteen
+//! slots at stride 1), the RNG pair (`$42E4`/`$42E5`) and the slot-scan
+//! cursor (`$52E5`), parks the six spawn bytes plus the sentinel return
+//! address on the stack, and runs the routine to its return. The entity
+//! state, the final RNG and the cursor must equal the pure function's.
+//!
+//! Stack frame: the six parameters were pushed in the order type, col_hi,
+//! col_lo, row, x-bias, y-bias, then the `JSR` return address. The eight
+//! entry `PLA`s consume them (the first two into X/Y as garbage), and the
+//! two `PHA`s before the `RTS` re-push the return address, so the parked
+//! sentinel must sit at `sp+1` (low) / `sp+2` (high) for the entry `sp`.
+
+use crate::SemanticMachine;
+use sabotage_domain::{
+    add_shrapnel, Shrapnel, ShrapnelSpawn, ShrapnelSpawnResult, COLOR_SETS, COUNT_TAB,
+    FRAG_TYPE_TABLE, SHRAPNEL_SLOTS, VEL_MASK, XPOS_HALF, XPOS_MASK, YPOS_HALF, YPOS_MASK,
+};
+
+const SENTINEL: u16 = 0x02ff;
+/// Entry stack pointer for the parked parameter frame.
+const SPAWN_SP: u8 = 0xf5;
+/// Entry X/Y sentinels; the routine saves and restores them.
+const ENTRY_X: u8 = 0x33;
+const ENTRY_Y: u8 = 0x44;
+
+/// Parallel-array bases: seven spawn fields then the five old mirrors,
+/// fourteen slots each at stride 1 (`$5850..$58F7`).
+const SHR_XPIX8: u16 = 0x5850;
+const SHR_XCOL: u16 = 0x585e;
+const SHR_XVEL: u16 = 0x586c;
+const SHR_Y: u16 = 0x587a;
+const SHR_YVEL: u16 = 0x5888;
+const SHR_STATUS: u16 = 0x5896;
+const SHR_COLOR: u16 = 0x58a4;
+const SHR_OLD_XPIX8: u16 = 0x58b2;
+const SHR_OLD_XCOL: u16 = 0x58c0;
+const SHR_OLD_Y: u16 = 0x58ce;
+const SHR_OLD_STATUS: u16 = 0x58dc;
+const SHR_OLD_COLOR: u16 = 0x58ea;
+const SHR_FOOTPRINT: u16 = 14 * 12;
+
+const RNG_LO: u16 = 0x42e4;
+const RNG_HI: u16 = 0x42e5;
+const PREV_SLOT: u16 = 0x52e5;
+const COLOR_MODE: u16 = 0x52e0;
+const COLOR_TMP: u16 = 0x52e1;
+
+fn run_spawn(m: &mut SemanticMachine, spawn: &ShrapnelSpawn) {
+    // Parameter frame, low to high: parked return address (low byte at
+    // sp+1), then y-bias, x-bias, row, col_lo, col_hi, type — the exact
+    // reverse of the caller's push order.
+    m.bus.ram[0x01f6] = (SENTINEL & 0xff) as u8;
+    m.bus.ram[0x01f7] = (SENTINEL >> 8) as u8;
+    m.bus.ram[0x01f8] = spawn.y_velocity_bias_raw;
+    m.bus.ram[0x01f9] = spawn.x_velocity_bias_raw;
+    m.bus.ram[0x01fa] = spawn.row;
+    m.bus.ram[0x01fb] = spawn.col_lo;
+    m.bus.ram[0x01fc] = spawn.col_hi;
+    m.bus.ram[0x01fd] = spawn.kind;
+    m.cpu.sp = SPAWN_SP;
+    m.cpu.x = ENTRY_X;
+    m.cpu.y = ENTRY_Y;
+    m.cpu.pc = 0x510e;
+    m.cpu.crashed = false;
+    m.cpu.reset_pending = false;
+    m.cpu.pending_nmi = false;
+    m.cpu.pending_irq = false;
+    let mut steps = 0u64;
+    while m.cpu.pc != SENTINEL + 1 {
+        m.step();
+        steps += 1;
+        assert!(steps < 2_000_000, "routine stuck at ${:04X}", m.cpu.pc);
+    }
+    assert_eq!(m.cpu.x, ENTRY_X, "entry X restored");
+    assert_eq!(m.cpu.y, ENTRY_Y, "entry Y restored");
+}
+
+fn seed_machine(
+    m: &mut SemanticMachine,
+    slots: &[Shrapnel; SHRAPNEL_SLOTS],
+    rng: u16,
+    prev_slot: u8,
+) {
+    for addr in SHR_XPIX8..SHR_XPIX8 + SHR_FOOTPRINT {
+        m.poke(addr, 0);
+    }
+    for (slot, s) in slots.iter().enumerate() {
+        let i = slot as u16;
+        m.poke(SHR_XPIX8 + i, s.x_pixel_x8);
+        m.poke(SHR_XCOL + i, s.x_column);
+        m.poke(SHR_XVEL + i, s.x_velocity);
+        m.poke(SHR_Y + i, s.y);
+        m.poke(SHR_YVEL + i, s.y_velocity);
+        m.poke(SHR_STATUS + i, s.status);
+        m.poke(SHR_COLOR + i, s.color);
+        m.poke(SHR_OLD_XPIX8 + i, s.old_x_pixel_x8);
+        m.poke(SHR_OLD_XCOL + i, s.old_x_column);
+        m.poke(SHR_OLD_Y + i, s.old_y);
+        m.poke(SHR_OLD_STATUS + i, s.old_status);
+        m.poke(SHR_OLD_COLOR + i, s.old_color);
+    }
+    m.poke(RNG_LO, rng as u8);
+    m.poke(RNG_HI, (rng >> 8) as u8);
+    m.poke(PREV_SLOT, prev_slot);
+    // Scratch the routine overwrites before reading; a stale sentinel here
+    // would expose an ordering mistake.
+    m.poke(COLOR_MODE, 0x5a);
+    m.poke(COLOR_TMP, 0x5a);
+}
+
+fn read_slots(m: &SemanticMachine) -> [Shrapnel; SHRAPNEL_SLOTS] {
+    std::array::from_fn(|slot| {
+        let i = slot as u16;
+        Shrapnel {
+            x_pixel_x8: m.peek(SHR_XPIX8 + i),
+            x_column: m.peek(SHR_XCOL + i),
+            x_velocity: m.peek(SHR_XVEL + i),
+            y: m.peek(SHR_Y + i),
+            y_velocity: m.peek(SHR_YVEL + i),
+            status: m.peek(SHR_STATUS + i),
+            color: m.peek(SHR_COLOR + i),
+            old_x_pixel_x8: m.peek(SHR_OLD_XPIX8 + i),
+            old_x_column: m.peek(SHR_OLD_XCOL + i),
+            old_y: m.peek(SHR_OLD_Y + i),
+            old_status: m.peek(SHR_OLD_STATUS + i),
+            old_color: m.peek(SHR_OLD_COLOR + i),
+        }
+    })
+}
+
+fn spawn_result(m: &SemanticMachine) -> ShrapnelSpawnResult {
+    ShrapnelSpawnResult {
+        rng: (m.peek(RNG_HI) as u16) << 8 | m.peek(RNG_LO) as u16,
+        last_slot: m.peek(PREV_SLOT),
+    }
+}
+
+/// Run both sides from the same seed and compare everything observable.
+fn diff_case(
+    name: &str,
+    seed: &[Shrapnel; SHRAPNEL_SLOTS],
+    rng: u16,
+    prev_slot: u8,
+    spawn: &ShrapnelSpawn,
+) -> ShrapnelSpawnResult {
+    let mut expected = *seed;
+    let expected_result = add_shrapnel(&mut expected, rng, prev_slot, spawn);
+
+    let mut m = SemanticMachine::new();
+    seed_machine(&mut m, seed, rng, prev_slot);
+    run_spawn(&mut m, spawn);
+
+    assert_eq!(read_slots(&m), expected, "{name}: shrapnel arrays");
+    assert_eq!(spawn_result(&m), expected_result, "{name}: rng/cursor");
+    expected_result
+}
+
+fn spawn(kind: u8) -> ShrapnelSpawn {
+    ShrapnelSpawn {
+        kind,
+        ..ShrapnelSpawn::default()
+    }
+}
+
+/// A free slot carrying a distinctive pattern in every field: any field the
+/// routine misses keeps the pattern instead of the computed value, and the
+/// `old_*` mirrors must survive untouched in every case.
+fn patterned_free() -> Shrapnel {
+    Shrapnel {
+        x_pixel_x8: 0xa5,
+        x_column: 0x5a,
+        x_velocity: 0xa5,
+        y: 0x5a,
+        y_velocity: 0xa5,
+        status: 0,
+        color: 0x5a,
+        old_x_pixel_x8: 0xa5,
+        old_x_column: 0x5a,
+        old_y: 0xa5,
+        old_status: 0x5a,
+        old_color: 0xa5,
+    }
+}
+
+fn patterned_busy(status: u8) -> Shrapnel {
+    Shrapnel {
+        status,
+        ..patterned_free()
+    }
+}
+
+fn empty_board() -> [Shrapnel; SHRAPNEL_SLOTS] {
+    std::array::from_fn(|_| patterned_free())
+}
+
+fn full_board() -> [Shrapnel; SHRAPNEL_SLOTS] {
+    std::array::from_fn(|_| patterned_busy(3))
+}
+
+#[test]
+fn the_tables_match_boot_ram() {
+    let m = SemanticMachine::new();
+    let table =
+        |base: u16, len: usize| -> Vec<u8> { (0..len).map(|i| m.peek(base + i as u16)).collect() };
+    assert_eq!(FRAG_TYPE_TABLE.as_slice(), table(0x526c, 80).as_slice());
+    assert_eq!(YPOS_MASK.as_slice(), table(0x52bc, 5).as_slice());
+    assert_eq!(YPOS_HALF.as_slice(), table(0x52c1, 5).as_slice());
+    assert_eq!(XPOS_MASK.as_slice(), table(0x52c6, 5).as_slice());
+    assert_eq!(XPOS_HALF.as_slice(), table(0x52cb, 5).as_slice());
+    assert_eq!(COUNT_TAB.as_slice(), table(0x52d0, 5).as_slice());
+    assert_eq!(VEL_MASK.as_slice(), table(0x52d5, 7).as_slice());
+    assert_eq!(COLOR_SETS.as_slice(), table(0x52dc, 4).as_slice());
+}
+
+#[test]
+fn an_empty_board_spawn_matches_the_routine() {
+    // Type 0, rng 0, cursor 0: six fragments claim slots 1..=6; the
+    // patterned seeds prove every written field, and the old mirrors
+    // survive.
+    diff_case("empty type 0", &empty_board(), 0x0000, 0, &spawn(0));
+}
+
+#[test]
+fn the_type_four_quirk_matches_the_routine() {
+    // The machine adjudication of the `$520D` CPY #$04 carry: type-4
+    // y-velocity negates with +2, and fourteen fragments claim every slot
+    // exactly once from cursor 0.
+    diff_case("type 4 golden", &empty_board(), 0x0000, 0, &spawn(4));
+}
+
+#[test]
+fn a_nonzero_rng_and_type_match_the_routine() {
+    // Type 3 doubles both velocities (the `$51C5` ASL pair); the nonzero
+    // rng walks a different fragment chain than the golden zero.
+    diff_case("type 3 rng 0x1234", &empty_board(), 0x1234, 0, &spawn(3));
+}
+
+#[test]
+fn a_full_board_skips_small_fragments() {
+    // Type-0 fragments are always frag_type 1/2 (< 3): every probe budget
+    // exhausts and nothing is overwritten.
+    diff_case("full board type 0", &full_board(), 0x0000, 0, &spawn(0));
+}
+
+#[test]
+fn a_full_board_overwrites_with_large_fragments() {
+    // Type 4 reaches frag_type >= 3 for most nibbles, so the exhausted
+    // scans overwrite the last probed slot instead of skipping.
+    diff_case("full board type 4", &full_board(), 0x0000, 0, &spawn(4));
+}
+
+#[test]
+fn the_cursor_wraps_at_fourteen() {
+    // Cursor 13: the first probe wraps to slot 0, then claims forward.
+    diff_case("wrap cursor 13", &empty_board(), 0x0000, 13, &spawn(0));
+}
+
+#[test]
+fn mixed_use_and_skip_matches_the_routine() {
+    // Slots 1..=8 busy: five fragments claim 9..=13, the sixth exhausts
+    // its budget on the busy ring and is skipped (cursor ends at 0).
+    let mut seed = empty_board();
+    for slot in seed.iter_mut().take(9).skip(1) {
+        *slot = patterned_busy(3);
+    }
+    diff_case("mixed use/skip", &seed, 0x0000, 0, &spawn(0));
+}
+
+#[test]
+fn the_biases_shift_the_rng_chain() {
+    // y-bias 31 stores $F8; fragment 1 of rng 0 ends with $F9, so the
+    // bias ADC carries into fragment 2's RNG step. x-bias exercises the
+    // other bias slot on a doubled-velocity type.
+    let carried = ShrapnelSpawn {
+        kind: 0,
+        y_velocity_bias_raw: 31,
+        ..ShrapnelSpawn::default()
+    };
+    diff_case("y-bias carry", &empty_board(), 0x0000, 0, &carried);
+
+    let x_biased = ShrapnelSpawn {
+        kind: 4,
+        x_velocity_bias_raw: 5,
+        y_velocity_bias_raw: 200,
+        ..ShrapnelSpawn::default()
+    };
+    diff_case("x/y bias type 4", &empty_board(), 0x0100, 3, &x_biased);
+}
+
+#[test]
+fn the_color_modes_match_the_routine() {
+    // (rng_hi >> 1) & 3 != 0 keeps one color for the burst; == 0 picks a
+    // per-fragment color from the post-step RNG mix.
+    diff_case("single color", &empty_board(), 0x0200, 0, &spawn(0));
+    diff_case("per-fragment color", &empty_board(), 0x0000, 0, &spawn(0));
+}
+
+#[test]
+fn a_scattered_position_matches_the_routine() {
+    // Nonzero row/column exercise the `$51F0` column add, the div-7 carry
+    // into `$52E9`, and the y = y_off + row wrap at 255.
+    let scattered = ShrapnelSpawn {
+        kind: 1,
+        row: 177,
+        col_lo: 6,
+        col_hi: 200,
+        ..ShrapnelSpawn::default()
+    };
+    diff_case("scattered position", &empty_board(), 0x1234, 2, &scattered);
+}

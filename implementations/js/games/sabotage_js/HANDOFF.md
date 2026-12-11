@@ -1,5 +1,58 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P21 sabotage-domain D4 第四片：弹片生成 `add_shrapnel` `$510E`（Rust 领域线）
+
+- `sabotage-domain` 新增 `spawn.rs::add_shrapnel`（`$510E-$526B` 纯函数）+
+  `ShrapnelSpawn`/`ShrapnelSpawnResult` + 8 张表常量（FRAG_TYPE `$526C` 80B、
+  YPOS_MASK `$52BC`、YPOS_HALF `$52C1`、XPOS_MASK `$52C6`、XPOS_HALF `$52CB`、
+  COUNT_TAB `$52D0`、VEL_MASK `$52D5`、COLOR_SETS `$52DC`）。伞兵 landing 与
+  炸弹起爆尾的公共尾挂；本片只生成分配，不调用方。
+- **栈纪律**：调用方按序推 6 字节（type、col_hi、col_lo、row、x_bias_raw、
+  y_bias_raw）+ JSR 回址；例程 8 个 PLA 消费（前两个进 X/Y 当 garbage），
+  bias ×8（ASL×3）入 `$52EB/$52EC`；RTS 前 TYA/TXA 两次 PHA 把回址原样垫回
+  （栈中性）。纯函数直接收 6 参数记录。夹具栈帧：sp=`$F5`，PCL 在 sp+1
+  （`$01F6`）、PCH 在 sp+2（`$01F7`）、参数 `$01F8..$01FD`（与前次 handoff
+  草图差一字节，按 mos6502-core `push`/`pull` 先写后减/先加后读重推）。
+- **机器裁决事实**：① count 藏进位——`$5149` LSR 把 `rng_hi&1` 留在 C，
+  `$515B` ADC 消费：`count = (rng_lo&3) + count_tab[type] + (rng_hi&1)`（≤18
+  ⇒ 首片 C_in=0）；② 活 carry chain——每片 RNG `lo+=$7B+C`、`hi+=$CF+carry`，
+  唯一逃逸出片体的进位 = `$5237` y-bias ADC 的 carry-out → 下一片 C_in，
+  跳过片留 C=0（`$5198` CPY）；③ `$51B0` ROL 结果被 `$51B1` LDA 覆盖——只有
+  carry-out（`rng_hi>>7`）重要，free/exhausted 路径的 C 不影响 yvel；④ **type-4
+  quirk**——`$520D` CPY #$04 留 C=1，BEQ→NegY 使 yvel=`~yvel+2`（非 +1）；
+  type≠4 且 y_off<YPOS_HALF → `~yvel+1`；x 取反恒走 BCC（C=0）正规二补；
+  ⑤ type≥3 双速度 ×2（先 ASL `$5888,X` 后 `$586C,X`）；⑥ 槽扫描 X 自 `$52E5`
+  跨片跨调用延续，INX 后 ≥14→0，status<3 为 free，预算 15（DEC `$74`/BNE），
+  耗尽时 frag_type≥3 → 覆写最后探测槽、否则跳过本片，X 不重置；⑦ **old_\*
+  镜像不碰**（只写 status/xvel/yvel/xcol/xpix8/y/color 7 个新字段）；⑧ 返回：
+  X 终值→`$52E5`，rng=`hi<<8|lo`（同快照约定）。frag_type 索引
+  `(rng_lo&$0F)+type*16` 查 80B 表；type 契约 0..=4，越界 panic（同 P19
+  vel_idx 纪律）。
+- **`$528C` 勘误（已裁决，登记不手改）**：DISASSEMBLY.md `$528C` 行作 FRAG_TYPE
+  t2 前 8 字节 `01×8`，data.rs 启动捕获为 `01 01 01 02 02 02 03 03`
+  （`$528F..$5293` 差 5 字节）。重跑 `SABOTAGE_BIN=/tmp/sabotage_zip/Sabotage
+  node tools/extract_data.js` → gen 文件与入库版逐字节相同（git 无 diff）⇒
+  data.rs=可复现的运行真源；DISASSEMBLY 行疑似笔误（像抄了 `$527C` 行）。
+  DISASSEMBLY.md 是生成文档（gen_disassembly.js），只登记。夹具
+  `the_tables_match_boot_ram` 对 8 表逐字节对拍启动 RAM，常数与真源一致。
+- **开发期自纠两处**（如实登记）：实现漏了 xvel/yvel 写回槽（单元测试首跑
+  捕获）；颜色链手算笔误——fragment 2/3 的 mix 重推为 `$68/$1F`，颜色应
+  `$07/$04`（原稿 `$03`），夹具差分证实。
+- 对拍夹具 `sabotage-semantic/src/domain_shrapnel_tests.rs`：11 测——8 表 vs
+  启动 RAM + 10 组差分（空板 type0/type4 golden/type3 非零 rng；满板跳过/满板
+  覆写；cursor 13 wrap；部分占用混合用+跳过；y-bias 进位连 rng；x/y 双 bias；
+  单色/逐片颜色；非零 row/col 散布含 y 回绕），全过。patterned 种子同时证明
+  old_* 不变与每个被写字段都落到槽。
+- 门禁：fmt/clippy 两 crate 0 警告（mos6502-core/apple2-machine 既有警告不管）；
+  sabotage-domain 44 过（36→44，+8 spawn 单元测试）、sabotage-semantic --lib
+  34 过（23→34，+11）+ 集成 3 过；check_generated OK。
+- 环境如实报告：工作区 `.git` 只读，本地 main 停在 `1a2f14a`（DD2 的）；提交
+  经 `/tmp/rr-sabotage-p18` 克隆 fetch+ff 后进行，push 后 ls-remote 校验。
+- 下一片：**伞兵 landing**（已解锁）——`stop_row` 表 `$4D4A` 16 项、
+  SafeLanding/collateral 分流、`check_fall_hit` 规则、`explode_para` 接线；其后
+  炸弹起爆尾（须 `$81` 契约决策）、炮弹 `$5EAC`、破坏者 `$58F8`、弹片更新
+  `$52EE`（重）、投放/造机闸门、炮塔+输入、分数/波次。
+
 ## 2026-12-11 P20 sabotage-domain D4 第三片：伞兵运动 `$4ABE`（Rust 领域线）
 
 - `sabotage-domain` 新增 `updates.rs::update_paras`（`$4ABE-$4BC2` 运动片纯函数）：
