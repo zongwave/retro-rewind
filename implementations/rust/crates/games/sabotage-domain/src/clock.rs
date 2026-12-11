@@ -35,10 +35,16 @@
 //!   flier-create gate; the keyboard/paddle input that drives the desired
 //!   angle stays out — the compatibility backend supplies it through the
 //!   snapshot.
+//! - `$40B4` frame head: the frame-entry state machine
+//!   ([`frame_head_step`](crate::updates::frame_head_step)) — the delay /
+//!   bomber dispatch, the bomber reset + difficulty increment, the mode
+//!   counters and the wave flip — opened the tick, where the machine's
+//!   `$40B4` (`MAIN`) frame boundary starts the frame.
 //!
 //! Not yet migrated (each will land as its own diffed slice): the `$69D6`
 //! detonation tail, the turret input port (keyboard/paddle), and the
-//! score/wave counters.
+//! gun-timer tail (`$41E8` — DEC `$42E8`, the explode trigger and the
+//! warm-init jump).
 //!
 //! `$5EAC` shell update joined the tick as a motion-only slice: the screen
 //! probe that retires shells on para/bomb/flier hits reads HIRES and stays
@@ -47,8 +53,9 @@
 use crate::rules::gun_turn_step;
 use crate::state::DomainSnapshot;
 use crate::updates::{
-    check_sabotage, update_bomb_drop, update_bombs, update_flier_create, update_fliers,
-    update_para_drop, update_paras, update_shells, update_shrapnel, ParaDropWorld, ParaWorld,
+    check_sabotage, frame_head_step, update_bomb_drop, update_bombs, update_flier_create,
+    update_fliers, update_para_drop, update_paras, update_shells, update_shrapnel, FrameHeadWorld,
+    ParaDropWorld, ParaWorld,
 };
 
 /// Advance the domain model by one fixed-step frame.
@@ -105,7 +112,30 @@ use crate::updates::{
 /// input and before the gun-timer check. The desired angle arrives through
 /// the snapshot (the compatibility backend drives it from the keyboard and
 /// paddle), so the domain step is the signed-delta clamp alone.
+///
+/// The `$40B4` frame head opens the frame: `MAIN` is the head's entry, so
+/// the tick starts with the delay/bomber dispatch, the bomber reset +
+/// difficulty increment, the mode counters and the wave flip. The drop and
+/// flier gates below then read the delay/bomber/wave/threshold bytes the
+/// head just wrote — the same order the machine's frame runs them.
 pub fn tick(snapshot: &mut DomainSnapshot) {
+    // `$40B4`: the frame-head state machine opens every machine frame —
+    // the delay/bomber dispatch, the bomber reset + difficulty increment
+    // (`$40DD`), the mode counters (`$40F0`) and the wave flip (`$4113`)
+    // all run before the `$412F` group's check_sabotage. The gates below
+    // read the delay/bomber/wave/threshold bytes the head just wrote,
+    // exactly like the machine.
+    frame_head_step(&mut FrameHeadWorld {
+        delay_counter: &mut snapshot.delay_counter,
+        bomber_mode: &mut snapshot.bomber_mode,
+        bomb_drop_counter: &mut snapshot.bomb_drop_counter,
+        difficulty: &mut snapshot.difficulty,
+        heli_mode_counter: &mut snapshot.heli_mode_counter,
+        para_drop_threshold: &mut snapshot.para_drop_threshold,
+        flier_create_threshold: &mut snapshot.flier_create_threshold,
+        wave_counter: &mut snapshot.wave_counter,
+    });
+
     // `$58F8` runs first in the machine's main-loop group (`$412F`, before
     // `update_paras` and the `do_updates` flier recount), so it sees the
     // ground, para records and the two flier counters exactly as the previous
@@ -219,7 +249,7 @@ mod tests {
     use crate::updates::FLIER_ROWS;
 
     #[test]
-    fn tick_on_an_empty_snapshot_only_steps_the_shrapnel_rng_and_the_gates() {
+    fn tick_on_an_empty_snapshot_only_steps_the_shrapnel_rng_the_gates_and_the_frame_head() {
         let mut snapshot = DomainSnapshot::default();
         let before = snapshot.clone();
         tick(&mut snapshot);
@@ -235,10 +265,15 @@ mod tests {
         // The `$42D7` flier-create gate wraps the same way — neither gate
         // fires on an empty frame, and neither steps the RNG.
         assert_eq!(snapshot.flier_create_counter, 0xff);
+        // The frame head (`$40B4`) opened the frame: delay = 0 and
+        // bomber = 0 fall through to the mode counters, so `$42E2`
+        // increments once (`$42E3` untouched).
+        assert_eq!(snapshot.heli_mode_counter, 1);
         let mut rest = snapshot.clone();
         rest.rng_state = before.rng_state;
         rest.drop_event_counter = before.drop_event_counter;
         rest.flier_create_counter = before.flier_create_counter;
+        rest.heli_mode_counter = before.heli_mode_counter;
         assert_eq!(rest, before);
         assert_eq!(snapshot.active_bomber_count, 0);
     }
@@ -388,6 +423,26 @@ mod tests {
         tick(&mut snapshot);
         // Delta −10 clamps to −4: the gun moves four units down.
         assert_eq!(snapshot.current_gun_angle, 6);
+    }
+
+    #[test]
+    fn tick_flips_the_wave_when_the_mode_counters_wrap() {
+        let mut snapshot = DomainSnapshot {
+            // `$42E2` = `$FF`, `$42E3` = 2: the frame head wraps both mode
+            // counters, loads delay ← 6 and advances the wave counter from
+            // 5 to 6 — the flip re-arms the bomber wave.
+            heli_mode_counter: 0x02ff,
+            wave_counter: 5,
+            difficulty: 3,
+            ..DomainSnapshot::default()
+        };
+        tick(&mut snapshot);
+        assert_eq!(snapshot.heli_mode_counter, 0);
+        assert_eq!(snapshot.delay_counter, 0x64);
+        assert_eq!(snapshot.wave_counter, 1);
+        assert_eq!(snapshot.bomber_mode, 0x64);
+        assert_eq!(snapshot.bomb_drop_counter, 16);
+        assert_eq!(snapshot.difficulty, 3);
     }
 
     #[test]

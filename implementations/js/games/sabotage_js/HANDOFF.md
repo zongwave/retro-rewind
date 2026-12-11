@@ -1,5 +1,57 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P30 sabotage-domain D4 第十三片：帧头状态机 `$40B4-$4127` frame_head_step 实现 + tick 前置 + 夹具（Rust 领域线）
+
+- **实现（updates.rs）**：FrameHeadWorld（8 个 `&mut` 标量；`heli_mode_counter`
+  u16 按快照导出方式打包 `$42E2|$42E3<<8`，两字节各自 8 位回绕如机器 `INC`）
+  + `frame_head_step` 六段：①delay 闸 `$40B4`（`$42D9`≠0→DEC+返回，跳其余
+  全部）；②bomber 闸 `$40BF`（`$42DA`==0→直落模式计数器；≠0 且 `$42DB`≠0
+  →全跳；==0→重置）；③轰炸机重置 `$40C9`（delay←$64、wave←0、bomber←0，
+  同一 A=$00；difficulty==5→跳增量+模式计数器）；④late_entry `$40DD`
+  （difficulty←+1、bomb_drop_counter←$00 主循环路径 quirk、两阈值←表
+  **[新 difficulty]**——`$40E4`/`$40EA` 的 X 已过 INX，登记为 P29 分析段
+  「阈值←`$440D[X]`」的精确化）；⑤UpdModeCtr `$40F0`（`$42E2`+1 回绕→
+  `$42E3`+1、<3 停；≥3→`$42E3`←0、delay←6、wave+1、<6 停）；⑥波次翻转
+  `$4113`（wave←1、delay←$64、bomber←$64 重装、bomb_drop_counter←
+  (difficulty+1)*4、difficulty 只读不回写）。模块文档 + tick 文档更新。
+- **tick 接线（clock.rs）**：`frame_head_step` 前置于 check_sabotage——机器帧
+  从 `$40B4`（=MAIN，harness 帧边界）开帧，帧头先于 `$412F` 组；闸门读帧头
+  刚写的 delay/bomber/wave/阈值字节，与机器同序。「Not yet migrated」改为
+  `$69D6` 起爆尾、炮塔输入端口（键盘/摇杆）、炮 timer 尾（`$41E8`：DEC
+  `$42E8`、`$6C06` explode 触发、归零 warm_init 重开局）。
+- **单测 updates.rs::frame_head_tests ×9**：delay 闸、bomber 预算全跳、
+  difficulty=5 停在重置、重置+增量+阈值加载、模式回绕 <3、回绕 =3（delay←6
+  +wave+1）、高字节独立回绕（$FF→$00<3 只存计数器）、波次翻转（difficulty
+  不动）、重置+回绕同帧（翻转不可能——重置先清 wave）。tick 测 ×1：
+  波次翻转 e2e（heli=0x02FF/wave=5/difficulty=3 → tick 后 wave←1、delay←
+  $64、bomber←$64、bomb_drop←16、difficulty=3）。空快照 tick 测改名
+  `..._the_gates_and_the_frame_head` + heli_mode_counter 0→1 断言。
+- **夹具 domain_frame_head_tests.rs ×9**：P29 登记的「oracle 无干净例程
+  边界」裁决落地——main_loop 不 RTS（留 pc 于 `$40DD/$40F0/$412A`）、
+  late_entry 直落 `$4263` 组，故采用**整帧惰性差分**：从 pc=MAIN 跑完整
+  一帧（run_frame 止于 MAIN）只比帧头自有 9 字节；惰性种子 `$4263`=0（跳
+  `$412F` 组+`$42D6` 闸门——`try_drop_bomb` 的 `$42DB` DEC 被隔离）、
+  `$42D7`=2、`$42E8`=$05（无 redraw/explode/warm_init）、`$42DF`=0
+  （check_button 惰性）、`$42BB`=0（拷贝保护计数器避开回绕——回绕触发
+  hole 检查→`$4266` self_destruct）、flier footprint 清零（boot 镜像向
+  `$4345` 漏 ROM 字节而 update_fliers 每帧动机记录）；9 用例与单测一一
+  对应，全部 run_frame 回 MAIN。**首次钉住 `$440D`/`$4413` boot 表 ==
+  PARA_THRESHOLDS/FLIER_THRESHOLDS 常量**（机器读表 vs 纯函数读常量，
+  late-entry 两用例对拍）。
+- **门禁（四件套）**：domain 168（基线 158 + 单测 9 + tick 1）/ semantic
+  --lib 142（基线 133 + 夹具 9）/ 集成 3（golden/smoke/tape_digest）全绿；
+  fmt --check 干净；clippy 两 sabotage crate 0 警告；check_generated OK。
+- **机器事实补充**：do_updates（`$427A`）= update_fliers + check_button +
+  make_sounds + update_shrapnel + 拷贝保护计数器 `$42BB`（INC，每 256 帧
+  回绕一次 hole 检查）；update_shrapnel 空表也走 14 步 RNG（与 P25 空帧
+  0x291B 一致）；帧头 9 字节的写者全 oracle 仅 main_loop/late_entry
+  （+try_drop_bomb 的 `$42DB` DEC，被 `$4263`=0 隔离）——隔离性已 grep
+  验证 + 夹具实证。
+- **下一片 P31**：炮塔输入端口（键盘 `$416C-$419E`/摇杆 `$41A1-$41BA`；
+  须先裁决输入契约 tick 收参 vs 后端预置快照 + paddle 状态 `$42DC/$42DE/
+  $42DF` 入快照 D1）或炮 timer 尾（`$41E8` + `$81` 渲染耦合位裁决，见
+  evaluation §7）；分数/游戏结束（high_score 比较）路径随尾片。
+
 ## 2026-12-11 P29 sabotage-domain D4 第十二片：炮塔转动步 `$41CA` 接线 tick（Rust 领域线）
 
 - **实现（clock.rs）**：tick 末尾（flier-create 闸门 `$42D7` 后、函数

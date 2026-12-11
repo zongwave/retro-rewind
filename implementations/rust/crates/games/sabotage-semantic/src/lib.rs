@@ -27,6 +27,8 @@ mod domain_flier_create_tests;
 #[cfg(test)]
 mod domain_flier_tests;
 #[cfg(test)]
+mod domain_frame_head_tests;
+#[cfg(test)]
 mod domain_para_drop_tests;
 #[cfg(test)]
 mod domain_para_landing_tests;

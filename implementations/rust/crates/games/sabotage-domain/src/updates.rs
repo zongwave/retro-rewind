@@ -7,7 +7,7 @@
 //! `sabotage-semantic` diff the entity-state result of the same frame.
 
 use crate::entities::{Bomb, Flier, Para, Shell, Shrapnel};
-use crate::rules::add_score;
+use crate::rules::{add_score, table_at, FLIER_THRESHOLDS, PARA_THRESHOLDS};
 use crate::score::{Bcd16, Fixed8x8};
 use crate::spawn::{add_shrapnel, ShrapnelSpawn};
 use crate::state::{
@@ -1798,6 +1798,312 @@ pub fn update_flier_create(
         if budget == 0 {
             return;
         }
+    }
+}
+
+/// The scalar state the frame head (`$40B4`–`$4127`) owns.
+///
+/// Every field is a machine byte the head reads or writes; the entity
+/// records stay outside this step. `heli_mode_counter` packs the machine's
+/// two mode counters the way the snapshot export reads them — the low byte
+/// is `$42E2` (incremented every frame) and the high byte is `$42E3` (the
+/// every-third-frame sub-counter) — and the step wraps each byte at eight
+/// bits, exactly like the machine's `INC`.
+pub struct FrameHeadWorld<'a> {
+    pub delay_counter: &'a mut u8,
+    pub bomber_mode: &'a mut u8,
+    pub bomb_drop_counter: &'a mut u8,
+    pub difficulty: &'a mut u8,
+    pub heli_mode_counter: &'a mut u16,
+    pub para_drop_threshold: &'a mut u8,
+    pub flier_create_threshold: &'a mut u8,
+    pub wave_counter: &'a mut u8,
+}
+
+/// `$40B4`–`$4127`: the frame-head state machine the machine runs before
+/// the `$412F` group of every frame.
+///
+/// The frame opens at `$40B4` (`MAIN`, the differential harness's frame
+/// boundary) and runs six stages before the update group:
+///
+/// 1. **Delay gate** (`$40B4`): a nonzero `$42D9` decrements and the frame
+///    jumps straight to the update group — nothing else in the head runs.
+/// 2. **Bomber gate** (`$40BF`): `$42DA` == 0 falls through to the mode
+///    counters; otherwise a nonzero `$42DB` (the bomber wave's drop
+///    budget) also skips ahead, and only an empty budget reaches the
+///    reset.
+/// 3. **Bomber reset** (`$40C9`): delay ← `$64`, wave ← 0, bomber ← 0 —
+///    all from the same `A = $00` the late entry stores into `$42DB`. A
+///    difficulty of 5 skips the increment (and with it the mode counters).
+/// 4. **Late entry** (`$40DD`): difficulty ← difficulty + 1,
+///    bomb_drop_counter ← `$00` (the main-loop path's `A` is the reset's
+///    `LDA #$00` — the warm-init entry into `$40DD` is the one path that
+///    carries a paddle reading instead), the two drop thresholds ← their
+///    tables at the *new* difficulty, then fall-through into the mode
+///    counters.
+/// 5. **Mode counters** (`$40F0`): `$42E2` increments every frame; its
+///    `$FF` wrap increments `$42E3`, and every third sub-count resets it,
+///    loads delay ← 6 and advances the wave counter.
+/// 6. **Wave flip** (`$4113`): a wave counter reaching 6 wraps to 1,
+///    reloads delay ← `$64`, re-arms bomber ← `$64` and the bomber wave's
+///    drop budget ← (difficulty + 1) * 4 — difficulty is read, never
+///    written here (only the reset path at `$40DD` increments it).
+///
+/// The gun-timer tail (`$41E8`) stays outside this step: the domain tick
+/// ends at the turret rotation, and the explode/warm-init tail lands as
+/// its own slice.
+pub fn frame_head_step(world: &mut FrameHeadWorld) {
+    // `$40B4`: the delay gate — DEC `$42D9`, then straight to `$412A`.
+    if *world.delay_counter != 0 {
+        *world.delay_counter = world.delay_counter.wrapping_sub(1);
+        return;
+    }
+
+    // `$40BF`: the bomber gate.
+    if *world.bomber_mode != 0 {
+        if *world.bomb_drop_counter != 0 {
+            // `$40C7`: the bomber wave still holds drop budget — skip the
+            // reset and the mode counters alike.
+            return;
+        }
+
+        // `$40C9`: the bomber reset — delay ← `$64`, wave ← 0, bomber ← 0.
+        *world.delay_counter = 0x64;
+        *world.wave_counter = 0;
+        *world.bomber_mode = 0;
+
+        // `$40D9`: difficulty 5 skips the increment — and the mode
+        // counters with it.
+        if *world.difficulty == 5 {
+            return;
+        }
+
+        // `$40DD`: the late entry — difficulty ← X + 1, bomb_drop_counter
+        // ← A = `$00`, thresholds ← their tables at the new difficulty.
+        let difficulty = world.difficulty.wrapping_add(1);
+        *world.difficulty = difficulty;
+        *world.bomb_drop_counter = 0;
+        *world.para_drop_threshold = table_at(&PARA_THRESHOLDS, difficulty);
+        *world.flier_create_threshold = table_at(&FLIER_THRESHOLDS, difficulty);
+    }
+
+    // `$40F0`: the mode counters — `$42E2` (the packed low byte)
+    // increments; its `$FF` wrap increments `$42E3` (the high byte).
+    let packed = *world.heli_mode_counter;
+    let low = (packed & 0xff) as u8;
+    let high = (packed >> 8) as u8;
+    let low_next = low.wrapping_add(1);
+    if low_next != 0 {
+        // `$40F3`: no wrap — the frame goes on.
+        *world.heli_mode_counter = low_next as u16 | (high as u16) << 8;
+        return;
+    }
+    let high_next = high.wrapping_add(1);
+    if high_next < 3 {
+        // `$40FD`: fewer than three frames into the third — the sub-count
+        // keeps climbing next frame.
+        *world.heli_mode_counter = (high_next as u16) << 8;
+        return;
+    }
+    // `$40FF`: every third frame — sub-count ← 0, delay ← 6, wave++.
+    *world.heli_mode_counter = 0;
+    *world.delay_counter = 6;
+    let wave = world.wave_counter.wrapping_add(1);
+    *world.wave_counter = wave;
+    if wave < 6 {
+        // `$4111`: the wave counter still has room.
+        return;
+    }
+    // `$4113`: the wave flip — wave ← 1, delay ← `$64`, bomber ← `$64`,
+    // drop budget ← (difficulty + 1) * 4. Difficulty is read, not written.
+    *world.wave_counter = 1;
+    *world.delay_counter = 0x64;
+    *world.bomber_mode = 0x64;
+    *world.bomb_drop_counter = world.difficulty.wrapping_add(1).wrapping_mul(4);
+}
+
+#[cfg(test)]
+mod frame_head_tests {
+    use super::*;
+
+    /// A standalone frame-head state: the eight machine bytes plus the
+    /// packed mode counters, stepped through the pure function.
+    struct State {
+        delay_counter: u8,
+        bomber_mode: u8,
+        bomb_drop_counter: u8,
+        difficulty: u8,
+        heli_mode_counter: u16,
+        para_drop_threshold: u8,
+        flier_create_threshold: u8,
+        wave_counter: u8,
+    }
+
+    impl State {
+        fn new() -> Self {
+            Self {
+                delay_counter: 0,
+                bomber_mode: 0,
+                bomb_drop_counter: 0,
+                difficulty: 0,
+                heli_mode_counter: 0,
+                para_drop_threshold: 0,
+                flier_create_threshold: 0,
+                wave_counter: 0,
+            }
+        }
+
+        fn step(&mut self) {
+            frame_head_step(&mut FrameHeadWorld {
+                delay_counter: &mut self.delay_counter,
+                bomber_mode: &mut self.bomber_mode,
+                bomb_drop_counter: &mut self.bomb_drop_counter,
+                difficulty: &mut self.difficulty,
+                heli_mode_counter: &mut self.heli_mode_counter,
+                para_drop_threshold: &mut self.para_drop_threshold,
+                flier_create_threshold: &mut self.flier_create_threshold,
+                wave_counter: &mut self.wave_counter,
+            });
+        }
+    }
+
+    #[test]
+    fn the_delay_gate_decrements_and_skips_the_rest_of_the_head() {
+        let mut state = State::new();
+        state.delay_counter = 5;
+        state.step();
+        assert_eq!(state.delay_counter, 4);
+        assert_eq!(state.heli_mode_counter, 0);
+        assert_eq!(state.bomber_mode, 0);
+        assert_eq!(state.wave_counter, 0);
+    }
+
+    #[test]
+    fn a_bomber_wave_with_budget_skips_everything() {
+        let mut state = State::new();
+        state.bomber_mode = 1;
+        state.bomb_drop_counter = 4;
+        state.difficulty = 2;
+        state.step();
+        assert_eq!(state.delay_counter, 0);
+        assert_eq!(state.bomber_mode, 1);
+        assert_eq!(state.bomb_drop_counter, 4);
+        assert_eq!(state.difficulty, 2);
+        assert_eq!(state.heli_mode_counter, 0);
+        assert_eq!(state.wave_counter, 0);
+    }
+
+    #[test]
+    fn the_bomber_reset_at_maximum_difficulty_stops_at_the_reset() {
+        let mut state = State::new();
+        state.bomber_mode = 1;
+        state.difficulty = 5;
+        state.wave_counter = 3;
+        state.para_drop_threshold = 0x11;
+        state.flier_create_threshold = 0x22;
+        state.step();
+        // The reset writes; the increment and the mode counters skip.
+        assert_eq!(state.delay_counter, 0x64);
+        assert_eq!(state.wave_counter, 0);
+        assert_eq!(state.bomber_mode, 0);
+        assert_eq!(state.difficulty, 5);
+        assert_eq!(state.bomb_drop_counter, 0);
+        assert_eq!(state.para_drop_threshold, 0x11);
+        assert_eq!(state.flier_create_threshold, 0x22);
+        assert_eq!(state.heli_mode_counter, 0);
+    }
+
+    #[test]
+    fn the_bomber_reset_increments_difficulty_and_loads_the_thresholds() {
+        let mut state = State::new();
+        state.bomber_mode = 1;
+        state.difficulty = 2;
+        state.wave_counter = 3;
+        state.step();
+        // The reset + the late entry, then one mode-counter increment.
+        assert_eq!(state.delay_counter, 0x64);
+        assert_eq!(state.wave_counter, 0);
+        assert_eq!(state.bomber_mode, 0);
+        assert_eq!(state.difficulty, 3);
+        assert_eq!(state.bomb_drop_counter, 0);
+        assert_eq!(state.para_drop_threshold, table_at(&PARA_THRESHOLDS, 3));
+        assert_eq!(state.flier_create_threshold, table_at(&FLIER_THRESHOLDS, 3));
+        assert_eq!(state.heli_mode_counter, 1);
+    }
+
+    #[test]
+    fn the_mode_counter_wrap_below_three_stops_at_the_sub_count() {
+        let mut state = State::new();
+        state.heli_mode_counter = 0x00ff;
+        state.wave_counter = 1;
+        state.step();
+        // `$42E2` wraps to `$00`, `$42E3` climbs to 1 — below three, so
+        // delay and wave stay put.
+        assert_eq!(state.heli_mode_counter, 0x0100);
+        assert_eq!(state.delay_counter, 0);
+        assert_eq!(state.wave_counter, 1);
+    }
+
+    #[test]
+    fn the_mode_counter_wrap_at_three_loads_delay_and_advances_the_wave() {
+        let mut state = State::new();
+        state.heli_mode_counter = 0x02ff;
+        state.wave_counter = 1;
+        state.step();
+        // `$42E3` reaches 3: reset to `$00`, delay ← 6, wave 1 → 2.
+        assert_eq!(state.heli_mode_counter, 0);
+        assert_eq!(state.delay_counter, 6);
+        assert_eq!(state.wave_counter, 2);
+    }
+
+    #[test]
+    fn the_high_mode_byte_wraps_independently() {
+        let mut state = State::new();
+        state.heli_mode_counter = 0xffff;
+        state.step();
+        // Both bytes wrap: `$42E3` $FF → $00 is below three, so only the
+        // counters store — delay and wave stay put.
+        assert_eq!(state.heli_mode_counter, 0);
+        assert_eq!(state.delay_counter, 0);
+        assert_eq!(state.wave_counter, 0);
+    }
+
+    #[test]
+    fn the_wave_flip_rearms_the_bomber_wave_without_touching_difficulty() {
+        let mut state = State::new();
+        state.heli_mode_counter = 0x02ff;
+        state.wave_counter = 5;
+        state.difficulty = 3;
+        state.step();
+        // The flip: wave ← 1, delay ← `$64`, bomber ← `$64`, drop budget
+        // ← (3 + 1) * 4 — and difficulty stays 3.
+        assert_eq!(state.heli_mode_counter, 0);
+        assert_eq!(state.wave_counter, 1);
+        assert_eq!(state.delay_counter, 0x64);
+        assert_eq!(state.bomber_mode, 0x64);
+        assert_eq!(state.bomb_drop_counter, 16);
+        assert_eq!(state.difficulty, 3);
+    }
+
+    #[test]
+    fn a_reset_and_a_mode_wrap_can_land_in_the_same_frame() {
+        let mut state = State::new();
+        state.bomber_mode = 1;
+        state.difficulty = 0;
+        state.heli_mode_counter = 0x02ff;
+        state.wave_counter = 5;
+        state.step();
+        // Reset (wave ← 0, difficulty ← 1, thresholds ← table[1]) then the
+        // wrap: sub-count → 3, delay ← 6, wave 0 → 1 — no flip (the reset
+        // zeroed the wave counter first).
+        assert_eq!(state.difficulty, 1);
+        assert_eq!(state.para_drop_threshold, table_at(&PARA_THRESHOLDS, 1));
+        assert_eq!(state.flier_create_threshold, table_at(&FLIER_THRESHOLDS, 1));
+        assert_eq!(state.heli_mode_counter, 0);
+        assert_eq!(state.delay_counter, 6);
+        assert_eq!(state.wave_counter, 1);
+        assert_eq!(state.bomber_mode, 0);
+        assert_eq!(state.bomb_drop_counter, 0);
     }
 }
 
