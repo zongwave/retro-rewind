@@ -55,6 +55,8 @@ mod domain_shrapnel_update_tests;
 #[cfg(test)]
 mod domain_snapshot_tests;
 #[cfg(test)]
+mod domain_tick_frame_tests;
+#[cfg(test)]
 mod domain_turret_input_tests;
 
 #[cfg(test)]

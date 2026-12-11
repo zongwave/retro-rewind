@@ -19,8 +19,9 @@ use crate::state::{
 /// Counters `$628A` recomputes from scratch at the start of every frame.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct FlierFrame {
-    /// `$6429`: active records with status `1..=5` (helicopters). Internal to
-    /// the compatibility backend (rotor-sound delay); not exported.
+    /// `$6429`: active records with status `1..=5` (helicopters), raw count.
+    /// The machine's RAM word is this count scaled ×4 by the routine's tail
+    /// (the rotor-sound delay); the tick applies the scale on write-back.
     pub helicopter_count: u8,
     /// `$42D5`: active records with status `>= 6` (bombers). Exported as
     /// `DomainSnapshot::active_bomber_count`.

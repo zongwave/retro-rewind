@@ -1,5 +1,17 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P40 sabotage-domain D4 第二十三片：整帧 tick 集成差分地基 + `$6429` 转子字 ×4 回写修复——tick vs run_frame 同 seed 受控场景 600 帧全字段严格对拍（Rust 领域线）
+
+- **动机（计划内）**：evaluation §4 oracle 原则「每个 tick 抽取规范化状态…与语义后端对拍；差异必须可解释」的整帧形态，即 P39 登记的「What remains is verification」。per-subsystem 差分已覆盖各片、snapshot 镜像测试覆盖 RAM 投影，但此前无测试跑 tick 对活帧。
+- **地基（`sabotage-semantic/src/domain_tick_frame_tests.rs`，新）**：`boot_quiet_game(seed)`（boot_to_title→Y 开局→MAIN，双 paddle 释放 0.0、双按钮松、无键）+ `quiet_input()`（`GunInput{keyboard:0, paddle_count:0, buttons:[false,false]}`——输入桥接即 turret 夹具钉住的释放 paddle 计数 0→读数 `$34` 映射）+ `diff_fields()`（逐字段带槽位/列名 + 两侧值）+ 锁步循环：每帧先 `tick(&mut snap, input)` 再 `m.run_frame(400_000)`，pc 必回 MAIN，两侧逐帧全字段比对。一个 run_frame = 一次完整主循环（跑到 pc 回 MAIN/KEYLOOP），与 tick 的「`$40B4` 帧头→`$41E8` 炮 timer 尾」一一对应。
+- **受控场景（P40 补遗勘察的落地）**：无开火（无 shell→`$5EAC` 屏探针无从退役）、bomber_mode 600 帧不打开（无炸弹→`$81` 接触腿无从置位）、无弹片、分数恒 0——三处登记分歧源全暗，理论上应全等。探索版先行：锁步 + 分歧即 resync（隔离级联），600 帧跑出 **493 个分歧事件，全部同一字段**：`helicopter_count: domain=1 machine=4`（帧 49 起，heli 1→2 时变 1→4/2→8）。
+- **根因（机器证据）**：`$628A` 重计数循环后尾段 `LDA $6429; ASL; ASL; STA $6429`（`semantic_routines.rs` `$628A` 尾——机器 RAM 字节 = heli 计数 ×4，转子音效延迟字，供 `LDA #$23; SEC; SBC $6429; TAY` 忙等环）；flier 夹具（P18）早已钉住该不变量（`HELI_COUNT_SCALED` + `frame.helicopter_count.wrapping_mul(4)` 对拍），但 tick 回写写的是原始计数——快照投影（domain_export 直读 `$6429`）与 tick 状态从此分家。check_sabotage 占用扫描只做非零或测试（`active_bomber_count | helicopter_count`），×4 不改非零性，故破坏者片一直未暴露此差。
+- **修复（sabotage-domain）**：clock.rs 回写改 `frame.helicopter_count.wrapping_mul(4)` + 注释；tick 文档「the tick drops it」陈旧段改写（`$6429` 已入契约 + ×4 语义）；state.rs 字段文档改「转子字 = heli×4，非零当且仅当有 heli，`$58F8` 只读非零性」；updates.rs FlierFrame 文档「not exported」陈旧修正（原始计数 vs RAM ×4 字）；tick 单测断言 1→4（seed 9 保留证覆写）。restart 路径不受影响（restart_step 不写该字段，domain_restart_tests 的 `$6429=1` 保持对拍仍绿）。
+- **最终测试 ×1**：`tick_matches_the_machine_frame_for_frame_under_the_quiet_scenario`——600 帧逐帧全字段严格相等（修复后零分歧）+ 非空洞证人五件：flier 出现过（首现帧 48，heli 波）、para 投放过（首现帧 70）、RNG 前进（闸门消耗）、heli_mode_counter 前进（帧头在跑）、ground 抬升过（22→29，+7 列）。
+- **ground 抬升归因（勘察证据）**：地面变化列 ≠ 当前活动伞兵列——刚 landing 的伞兵 status 清零（`$4B12`）从观测里消失；SafeLanding 文档腿「chute (>=0)：抬 ground+1，无弹片无分数」+ 分数恒 0 + 无弹片 ⇒ 抬升全部为 SafeLanding（status `$7F`=127 即 `$80` 倒计时衰减开伞态，机器裁决翻转有文档腿）。自由落体分支（collateral/NoCollateral，+2/+4 分 + 弹片）本场景未触发——与「无分数无弹片」自洽。
+- **门禁（工作区）**：domain lib **242**（计数不变，`tick_refreshes_the_helicopter_count_from_the_flier_records` 断言值 1→4）/ semantic --lib **186**（185+1）/ 集成 3 / fmt --check / clippy sabotage lib 0 警告 / rustdoc 20 警告=基线（零新增）/ check_generated OK。
+- **P41 候选**：事件ful 场景分歧对拍——带火/带投放的长场景，resync-on-divergence + 按字段豁免框架（三处登记分歧：shell 屏探针退役、`$81` 接触带起爆、出域分数），每个分歧事件须带因果证人（分歧字段 + 触发条件同帧成立），未知分歧即红。另登记：「机器 warm init 是否清 `$6429`」未独立取证（restart 夹具绿=两侧一致保持，暂不需动）。
+
 ## 2026-12-11 P39 sabotage-domain D4 第二十二片：clock.rs 迁移状态文档清理——「Not yet migrated」两条陈旧登记移出（分数路径 P38 证无需新片；重启转移 P35 已落 restart_step），改登记「全域切片已落地 + 剩整帧集成验证」（Rust 领域线）
 
 - **动机（文档准确性）**：clock.rs「Not yet migrated」两条均陈旧——①分数路径：P38 考察证 increase/reduce 的 BCD 算术由 `rules::add_score`/`subtract_score_clamped` 覆盖（semantic 夹具 `$5BB8`/`$5BE6` 对拍），调用者要么已接线（para landing +2、fire_shell 成本 −1）要么出域（HIRES 碰撞探针、bomb_shot_fx +25、do_draw_score 写屏），无需新片；②重启转移：P35 已落 `restart_step`（键环+init_game 清板+reload tail，domain_restart_tests.rs 全快照机器夹具），但 P34 加入该条目后 P35 漏删（`git log -L` 证：该行 P33/P34/P37 动过，P35/P36 未动）。gun-timer tail bullet 的「warm-init board reset itself is a pending slice」同陈旧，一并修正。

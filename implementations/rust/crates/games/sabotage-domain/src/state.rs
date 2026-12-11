@@ -100,10 +100,13 @@ pub struct DomainSnapshot {
     pub sabotage_side: u8,
     /// The `$5B26-$5B2D` saboteur walk state (minus `$5B28`).
     pub saboteur: SaboteurWalk,
-    /// `$6429`: active flier records with status `1..=5` (helicopters).
-    /// `$58F8` defers the saboteur walk while it is nonzero, so the counter
-    /// is part of the contract even though the rotor sound that motivated
-    /// keeping it internal is not.
+    /// `$6429`: the rotor-sound word — active flier records with status
+    /// `1..=5` (helicopters), scaled ×4 by the `$628A` tail
+    /// (`LDA $6429; ASL; ASL; STA $6429`). Nonzero exactly when a
+    /// helicopter is live; `$58F8` defers the saboteur walk on that nonzero
+    /// test alone, so the scale is behaviourally invisible there. The tick
+    /// reproduces the scaled word (the flier fixture pins the RAM invariant
+    /// `helicopter_count * 4`).
     pub helicopter_count: u8,
     pub heli_mode_counter: u16,
     pub rng_state: u16,

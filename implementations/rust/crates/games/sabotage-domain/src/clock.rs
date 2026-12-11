@@ -105,9 +105,11 @@ use crate::updates::{
 /// Advance the domain model by one fixed-step frame.
 ///
 /// `$628A` zeroes and recounts `$42D5`/`$6429` from the flier records, so the
-/// tick writes the bomber count back into the snapshot. The helicopter count
-/// (`$6429`) only drives the compatibility backend's rotor sound and is not
-/// part of the domain contract, so the tick drops it.
+/// tick writes the bomber count back into the snapshot. The helicopter side
+/// is the rotor-sound word: the routine's tail scales `$6429` by 4
+/// (`LDA $6429; ASL; ASL; STA $6429`), so the tick writes the raw count
+/// scaled by 4 — the snapshot projects the RAM byte, and `$58F8` reads it
+/// through its nonzero test alone.
 ///
 /// `$69D6` recomputes `$6CD7` (the active-bomb count) the same way; it is not
 /// exported by `DomainSnapshot`, so the tick drops the bomb-frame event too.
@@ -303,7 +305,11 @@ pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) {
     }
     let frame = update_fliers(&mut snapshot.fliers);
     snapshot.active_bomber_count = frame.bomber_count;
-    snapshot.helicopter_count = frame.helicopter_count;
+    // `$628A` closes with `LDA $6429; ASL; ASL; STA $6429` — the RAM byte is
+    // the rotor-sound word (helicopter count × 4), not the raw count. The
+    // snapshot projects RAM, so the write-back carries the scale; the flier
+    // fixture pins the invariant `helicopter_count * 4`.
+    snapshot.helicopter_count = frame.helicopter_count.wrapping_mul(4);
     // `$427D`: check_button #2 — inside `do_updates`, right after
     // `update_fliers` (the machine's `make_sounds`/`update_shrapnel`
     // follow). A fire request runs the `$4258` JSR.
@@ -983,7 +989,8 @@ mod tests {
             ..Flier::default()
         };
         tick(&mut snapshot, GunInput::default());
-        assert_eq!(snapshot.helicopter_count, 1);
+        // The `$628A` tail scales the word by 4: 1 helicopter record → 4.
+        assert_eq!(snapshot.helicopter_count, 4);
         assert_eq!(snapshot.active_bomber_count, 1);
     }
 

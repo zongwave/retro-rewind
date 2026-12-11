@@ -170,10 +170,19 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
    （`$5B26-$5B2D` 行走块）、`helicopter_count`（`$6429`）字段；弹片按主循环
    序放在帧末（`do_updates` 内 `$52EE` 最迟），当帧 `update_paras` 经
    `add_shrapnel` 生成的碎片当帧即获首次运动，破坏者 ExplodeGun 当帧写入的
-   `$42E8` 当帧门控落地线退役）。炸弹起爆尾
-   （`y >= $9B/$AC` + `$81` 渲染耦合位 + 弹片尾挂 + `$42E8` 炮塔爆炸计时）仍须
-   先决定 `$81` 渲染耦合位如何进入领域契约。待迁移：
-   `$69D6` 起爆尾、炮塔转动与输入端口、分数/波次计数。
+   `$42E8` 当帧门控落地线退役）。炸弹起爆尾 P37/P38 已落地：纯位置腿
+   `y >= $AC` 起爆（status 清 + type-3 弹片尾挂 + `$42E8` 炮 timer 武装），
+   `$81` 以 per-slot `video_contact` 输入标志进入领域契约（检测留渲染层），
+   tick 供 `false` 登记分歧。炮塔转动与输入端口、炮 timer 尾、帧头、重启/
+   late-entry 均已落地（`frame_head_step`/`turret_input_step`/`check_button_step`/
+   `fire_shell_step`/`gun_turn_step`/`gun_timer_step`/`restart_step`/`late_entry_step`
+   全在 tick）；分数路径无需新片（P38：BCD 算术由 `rules::add_score`/
+   `subtract_score_clamped` 覆盖，调用者要么已接线要么出域）。
+   **整帧集成差分 P40 落地**：`domain_tick_frame_tests.rs` 以受控场景（无开火、
+   bomber_mode 不开→三处登记分歧源全暗）做 tick vs run_frame 同 seed 逐帧
+   全字段严格对拍（600 帧），并在此过程中修复 `$6429` 转子字 ×4 回写
+   （`$628A` 尾 `ASL; ASL` 缩放，flier 夹具早已钉住、tick 回写曾写原始计数）。
+   事件ful 场景的分歧对拍（resync + 按字段豁免 + 因果证人）是下一步。
 5. **前端接入**：原生/WASM 渲染端口；兼容后端继续作为回归 oracle。
 
 每阶段独立提交、独立门禁；任何阶段都不得修改 `sabotage-semantic` 的行为。
@@ -189,15 +198,15 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
 
 ## 7. 建议
 
-短期（当前批次之后）：D1/D2/D3 已完成，D4 已落地 flier 更新、炸弹运动（`$69D6`）、
-伞兵运动（`$4ABE`）、弹片生成（`$510E`）、伞兵 landing（`$4B0D` 裁决 +
-SafeLanding/collateral 分流，`explode_para` 尾接线）、炮弹运动（`$5EAC`）、
-   破坏者行走（`$58F8`）、弹片更新（`$52EE` 运动）、伞兵投放闸门（`$441C`+
-   `$454D`）与炸弹投放闸门（`$6928`）、造机闸门（`$619A`）十一片。
-下一步继续 D4：按「每子系统一片、片内入口级差分」推进剩余实体更新（建议序：
-炮塔+输入、分数/波次；
-炸弹起爆尾仍须先决定 `$81` 渲染耦合位如何进入领域契约），仍以
-`sabotage-semantic` 为 oracle。
+短期：D1/D2/D3 已完成；D4 全片落地——flier 更新、炸弹运动、伞兵运动 +
+landing、弹片生成/更新、炮弹运动、破坏者行走、伞兵/炸弹投放闸门、造机闸门
+十一片，加炸弹起爆尾（`$81` per-slot 输入契约）、炮塔转动与输入端口、炮
+timer 尾、帧头、重启/late-entry；分数路径无需新片（P38）。P40 落地整帧
+集成差分（tick vs run_frame 同 seed 受控场景 600 帧全字段严格相等 +
+`$6429` 转子字 ×4 回写修复）。
+下一步仍以 `sabotage-semantic` 为 oracle：推进事件ful 场景的分歧对拍
+（resync-on-divergence + 按字段豁免框架——三处登记分歧：shell 屏探针退役、
+`$81` 接触带起爆、出域分数；每个分歧事件须带同帧因果证人，未知分歧即红）。
 
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。
