@@ -1,8 +1,8 @@
 "use strict";
-// _bot.js - bot quality regression: multi-seed long runs must not throw, must keep the
-// 3-life base (a bot that earns the score bonus life may hold more, but must never spend its
-// base reserve), and score must equal kills. Discipline: a regression to wall-hugging /
-// idle-at-pointblank / thrust-into-wind-up would instantly lose a life here.
+// _bot.js - bot quality regression: multi-seed long runs must NEVER lose a life (not even the
+// +1 score bonus life), and score must equal kills. Discipline: THRUST_R($0A) into a wind-up
+// enemy ($11) at d<6 is a mandatory death ($1281 d<6+THRUST), so any thrust-at-close-range
+// regression instantly shows up as a peak drop here (incl. the 4->3 bonus-life spend).
 const Swash = require("../js/game.js");
 const assert = require("assert");
 
@@ -13,28 +13,25 @@ for (const seed of seeds) {
     ran++;
     const script = Swash.botRun(seed, frames);          // reflective bot pre-runs a key script
     const w = Swash.makeWorld(seed);
-    let minLives = 3, firstLoss = -1;
-    let peakLives = 3;
+    let peakLives = 3, firstLoss = -1;
     for (let f = 0; f < frames; f++) {                  // out-of-range / bad refs would throw here
       Swash.step(w, script[f]);
       if (w.z.$09C2 > peakLives) peakLives = w.z.$09C2;
-      if (w.z.$09C2 < peakLives) {                     // any life loss, even 4->3 (bonus-life spend)
+      if (w.z.$09C2 < peakLives) {                     // ANY life loss, incl. 4->3 (bonus-life spend)
         if (firstLoss < 0) firstLoss = f + 1;
         console.warn("  ! bot lost a life (seed " + seed + " F=" + (f + 1) + " lives " + peakLives + "->" + w.z.$09C2 + ")");
         peakLives = w.z.$09C2;
       }
-      if (w.z.$09C2 < minLives) minLives = w.z.$09C2;
     }
     assert.ok(w.z.$09C2 >= 0, "lives never negative (seed " + seed + ")");
     assert.ok(Swash.score(w) >= 0, "score never negative (seed " + seed + ")");
     assert.ok(w.state === "playing" || w.state === "over", "valid state (seed " + seed + ")");
     const kills = w.hitLog.filter((h) => h.kill).length;
     assert.strictEqual(Swash.score(w), kills, "score == kills (seed " + seed + " F=" + frames + ")");
-    assert.ok(minLives >= 3, "bot never spends its 3-life reserve (seed " + seed + " F=" + frames + " lost@f=" + firstLoss + " minLives=" + minLives + ")");
-    assert.ok(w.z.$09C2 >= 3, "bot ends with its 3-life reserve (seed " + seed + " F=" + frames + " lives=" + w.z.$09C2 + ")");
+    assert.strictEqual(firstLoss, -1, "bot must never lose a life, incl. 4->3 bonus spend (seed " + seed + " F=" + frames + " lost@f=" + firstLoss + ")");
     if (frames < 12000) {
       assert.strictEqual(w.state, "playing", "bot keeps playing (seed " + seed + " F=" + frames + ")");
     }
   }
 }
-console.log("PASS  bot runs = " + ran + ", all seeds keep 3 lives, score==kills");
+console.log("PASS  bot runs = " + ran + ", zero life loss (incl. bonus), score==kills");

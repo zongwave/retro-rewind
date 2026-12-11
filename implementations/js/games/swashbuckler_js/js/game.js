@@ -938,7 +938,9 @@ function botKey(w) {
   const RhumIn = Rhum <= 9, LhumIn = Lhum <= 8;
   if (RhumIn && (!LhumIn || Rhum <= Lhum)) {
     if (!faceR()) return 'S';
-    return 'L';                                      // $10FF d<=9 击杀；撞起手 $11 对拼顶开，绝不能停在待机等它贴脸
+    // d<=6 用 J'($0C)：$08DE 在步进段当帧能翻 R_WIND($11) 并贴近，THRUST_R($0A) 撞上 r1281 d<6=必死；
+    // BACK_R($0C) 在 d<=6 被判格挡($1333)顶开、且 d<=5 仍能送走非起手人形($1167)，d>=7 才用 L'($0A) 正常击杀
+    return (Rhum <= 6) ? 'J' : 'L';
   }
   if (LhumIn) {
     if (faceR()) return 'S';
