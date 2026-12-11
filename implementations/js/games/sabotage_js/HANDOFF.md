@@ -1,5 +1,16 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-11 P47 sabotage-domain D4 第三十片：完整轰炸机周期帧级集成场景——停顿尽首投双侧零分歧 + `$81` 接触唯一分歧帧 + 右向窗第二投 + 炮 floor 重武装，死记录漂移 quirk 双侧镜像（Rust 领域线）
+
+- **动机（计划内）**：P46 候选①——填补「停顿尽→炸弹门开→首投」过渡（P42 直接 poke 闸跳过停顿、P45 停在停顿前），完整周期链帧级集成。
+- **场景与双侧 seed**：P45 flip seed 重装轰炸机波（帧 0 flip：delay=100/bomber=`$64`/bomb_drop=4/wave=1）。帧 100 中途双侧 seed：机器 poke flier 槽 0（左向行 `$30`/列 `$1D`/速度 `$FD`）+ `$42D6`=1；域快照同步构造 Flier 记录 + drop_event=1（P40 锁步钉住记录布局，双侧同源——此前探针只 poke 机器侧致帧 100 假分歧，修后首投零分歧）。该帧帧头 delay 1→0 恰落事件闸（bomber 门自帧 101 才接管）→ 首投：预算 4→3、弹入槽 1（st←`$FD` 左向漂移、y←old_y+`$0B`=`$3B`）。
+- **分歧帧**：帧 138 首弹落 lit 地形块（`$9B..$AC` 带，x_hi=18）→ 机器 `$81` 接触起爆 = span（0..280）唯一分歧帧（20 字段：弹退役 + 炮角锁存/`$FF` 重武装/rng/cursor/弹片×14），classify_frame 分类 + resync 隔离，证人全（与 P42 帧 38 同族）。
+- **后续链（零分歧验证）**：帧 142 造机闸右向跟进 flier（status=`$06`、lane 1 y=`$12`）入右向窗 `4..=7` old 镜像 → 第二投（预算 3→2、st←`$03`、y=`$1D`；槽 1 复用——`$69FC` old_status 拷贝无条件执行，退役帧镜像于首个非活动帧刷零）。帧 190 第二弹达炮 floor（`$AC`，y=`$AF`）→ 双侧位置腿同爆 → `$FF` → explode_gun → 100 → DEC → 99 重武装（覆盖首 timer 倒计时 48）。帧 191-279 锁步。
+- **新 quirk 证人（死记录漂移）**：机器 `$6304` 位置更新腿无 status 门——flier 记录退役后仍随旧速度漂移（seed flier col 252 退役后槽 0 仍逐帧移动至 span 末）；域 update_fliers 步骤 3-6 本就无活动门（仅步骤 2 计数分活动），同构镜像，双侧零分歧。
+- **span 与边界**：span 止于帧 280（重武装 timer 99−(279−190)=10，距帧 289 归零 → WarmInit 边界留 10 帧裕量）；探针实测帧 289 边界唯一分歧 = 域独占 `restart_pending`（P43 族），边界本体归 P43，P47 不重复。
+- **门禁（工作区）**：domain lib **243** / semantic --lib **193**（192+1）/ 集成 3 / fmt --check / clippy domain 0 警告、semantic 新代码 0 警告 / rustdoc **20=基线** / check_generated OK。
+- **P48 候选**：① 分歧框架健壮性（多 seed/tape 所有分歧可分类断言，挖未登记族——右向投放窗/右向炸弹漂移已由 P47 帧级点亮，可扩多 seed 统计断言）；② JS 端声音输出渲染（SPKR 事件计数 → PCM，js 侧 HANDOFF 可选项）。
+
 ## 2026-12-11 P46 sabotage-domain D4 第二十九片：warm init `$6429` 代码级取证 + 未接线规则处置——转子字唯一写者 = UpdateFliers、stale-word 窗口契约入代码；`shell_hits_para`/`shell_hits_bomb` 维持登记分歧（契约决策，仅文档零行为改动）（Rust 领域线）
 
 - **动机（计划内）**：P45 候选①②——最后两片「取证/契约」片，评估文档短期计划的收尾。

@@ -76,8 +76,9 @@
 //! bomb drops and the budget stays untouched.
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
-    late_entry_step, restart_step, tick, update_game, DomainSnapshot, GunInput, LateEntryInput,
-    RestartInput, RestartOutcome, BOMB_SLOTS, FLIER_SLOTS, PARA_SLOTS, SHELL_SLOTS, SHRAPNEL_SLOTS,
+    late_entry_step, restart_step, tick, update_game, DomainSnapshot, Flier, GunInput,
+    LateEntryInput, RestartInput, RestartOutcome, BOMB_SLOTS, FLIER_SLOTS, PARA_SLOTS, SHELL_SLOTS,
+    SHRAPNEL_SLOTS,
 };
 
 /// Boot to the title, start a game with `Y`, and settle the input hardware
@@ -1071,4 +1072,164 @@ fn the_frame_diff_catches_the_wave_flip_and_rearms_the_bomber_wave() {
         final_machine.bombs.iter().all(|bomb| !bomb.is_active()),
         "a bomb dropped during the stall"
     );
+}
+
+/// P47: the full bomber cycle in one frame-level scenario. The P45 flip
+/// seed re-arms the bomber wave at frame 0, the 100-frame stall runs, and
+/// on the stall's last frame a mid-flight seed parks a leftward flier in
+/// the drop window and opens the event gate: the head's delay decrement
+/// lands on zero and the event gate runs the same frame (the bomber gate
+/// only takes over from frame 101), so the first bomb commits off the
+/// seeded flier — the stall-to-first-drop transition itself verifies
+/// under strict equality (P42 poked the gate directly and skipped the
+/// stall; P45 stopped before the stall). The bomb falls onto the lit
+/// terrain block and the machine's `$81` contact flag detonates it at
+/// frame 138 — the single registered divergence, classified and resynced
+/// like P42's. The spawn gate keeps the cycle running: a rightward
+/// follow-up flier drains the budget once more at frame 142, its bomb
+/// detonates on the gun floor at frame 190 — the positional leg both
+/// sides model — and the re-armed timer counts down through the span's
+/// end. The span stops at frame 280: the re-armed timer hits zero at
+/// frame 289 (warm init + key loop), past the span — P43 owns the
+/// boundary.
+#[test]
+fn the_frame_diff_rides_the_full_bomber_cycle_through_contact_and_rearm() {
+    let mut m = boot_quiet_game(2);
+    m.poke(HELI_MODE_LO, 0xff);
+    m.poke(HELI_MODE_HI, 0x02);
+    m.poke(WAVE_COUNTER, 5);
+    let mut snap = m.domain_snapshot();
+    let input = quiet_input();
+    let mut diverged_frames: Vec<u32> = Vec::new();
+    let mut bomb_retirements = 0u32;
+    let mut gun_explode_events = 0u32;
+    for frame in 0..280u32 {
+        if frame == 100 {
+            // The mid-flight seed, on both sides. The machine takes the
+            // pokes; the domain record mirrors the RAM one-to-one — the
+            // layout P40's lockstep pins. The flier's row stays off
+            // `FLIER_ROWS[0]` so the top-row lane check does not run.
+            let flier = [4u8, 0x30, 0x1d, 0x00, 4, 0x30, 0x1d, 0x00, 0xfd, 0x00];
+            for (field, &value) in flier.iter().enumerate() {
+                m.poke(FLIER_BASE + field as u16, value);
+            }
+            m.poke(DROP_EVENT_COUNTER, 1);
+            snap.fliers[0] = Flier {
+                old_status: 4,
+                old_y: 0x30,
+                old_x_column: 0x1d,
+                old_x_pixel: 0,
+                status: 4,
+                y: 0x30,
+                x_column: 0x1d,
+                x_pixel: 0,
+                x_velocity: 0xfd,
+                y_velocity: 0,
+            };
+            snap.drop_event_counter = 1;
+        }
+        let prev_shells_active: Vec<bool> = snap.shells.iter().map(|s| s.is_active()).collect();
+        let prev_bombs_active: Vec<bool> = snap.bombs.iter().map(|b| b.is_active()).collect();
+        tick(&mut snap, input);
+        let pc = m.run_frame(400_000);
+        assert_eq!(
+            pc, MAIN,
+            "frame {frame}: the machine left the loop at pc=${pc:04X}"
+        );
+        let machine = m.domain_snapshot();
+        // The first-drop witness: on the stall's last frame the gate
+        // spends the budget 4→3 and the bomb commits into slot 1 (the
+        // slot scan probes slot 1 first) — status ← the flier's leftward
+        // velocity, y ← old_y + `$0B`. Both sides ran this frame under
+        // strict equality: the divergence set below excludes it.
+        if frame == 100 {
+            assert_eq!(
+                machine.bomb_drop_counter, 3,
+                "frame {frame}: the budget did not move"
+            );
+            assert!(
+                machine.bombs[1].is_active(),
+                "frame {frame}: no bomb committed"
+            );
+            assert_eq!(
+                machine.bombs[1].status, 0xfd,
+                "frame {frame}: the status is not the flier's velocity"
+            );
+            assert_eq!(
+                machine.bombs[1].y, 59,
+                "frame {frame}: the drop row is wrong"
+            );
+        }
+        // The follow-up drop: the spawned rightward flier crossed its
+        // `$694E` window on frame 142's gate (its old column mirror sat
+        // in `4..=7`) — the budget 3→2 and the bomb drifts rightward off
+        // the flier's velocity. The slot scan finds slot 1 free again:
+        // the retire frame's `old_status` mirror refreshes to zero on the
+        // first inactive frame.
+        if frame == 142 {
+            assert_eq!(
+                machine.bomb_drop_counter, 2,
+                "frame {frame}: the second drop missed"
+            );
+            assert_eq!(
+                machine.bombs[1].status, 0x03,
+                "frame {frame}: the follow-up is not rightward"
+            );
+            assert_eq!(
+                machine.bombs[1].y, 29,
+                "frame {frame}: the follow-up drop row is wrong"
+            );
+        }
+        // The re-arm: the follow-up bomb reached the gun floor (`$AC`) at
+        // frame 190 — the positional leg both sides model — and the
+        // detonation stored `$FF` into the gun timer: the frame's tail
+        // ran explode_gun and reloaded 100, DEC to 99 over the first
+        // timer's countdown (48 at frame 189).
+        if frame == 190 {
+            assert_eq!(
+                machine.exploding_gun_counter, 99,
+                "frame {frame}: the re-arm did not land"
+            );
+            assert!(
+                !machine.bombs[1].is_active(),
+                "frame {frame}: the bomb is still falling"
+            );
+        }
+        let diffs = diff_fields(&snap, &machine);
+        if !diffs.is_empty() {
+            diverged_frames.push(frame);
+            let ev = collect_evidence(&prev_shells_active, &prev_bombs_active, &snap, &machine);
+            bomb_retirements += ev.bomb_retired.len() as u32;
+            if ev.gun_exploded {
+                gun_explode_events += 1;
+            }
+            classify_frame(frame, &diffs, &ev);
+            // Resync isolates the cascade: the next frame starts from the
+            // machine's state, so the contact hit never chains into the
+            // domain's later positional detonation.
+            snap = machine;
+        }
+    }
+    // The scenario witnesses: exactly one diverging frame — the contact
+    // detonation — and the gun exploded once off it.
+    assert_eq!(
+        diverged_frames,
+        vec![138],
+        "expected the single bomb-contact frame"
+    );
+    assert_eq!(bomb_retirements, 1);
+    assert_eq!(gun_explode_events, 1);
+    let final_machine = m.domain_snapshot();
+    assert_eq!(snap, final_machine);
+    // The cycle witnesses past the contact: the follow-up flier retired
+    // and the spawn gate's later draws stayed out of the windows (the
+    // budget held at 2), the seeded flier's slot kept drifting as a dead
+    // record (the machine's `$6304` motion leg has no status gate), and
+    // the re-armed timer was still counting down at the span's end —
+    // 99 − (279 − 190) = 10, ten frames of margin short of the frame-289
+    // restart the P43 boundary test owns.
+    assert_eq!(final_machine.bomb_drop_counter, 2);
+    assert_eq!(final_machine.exploding_gun_counter, 10);
+    assert_eq!(final_machine.wave_counter, 1);
+    assert_eq!(final_machine.bomber_mode, 0x64);
 }
