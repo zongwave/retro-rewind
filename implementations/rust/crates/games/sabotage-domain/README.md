@@ -13,7 +13,7 @@ without an Apple II emulator.
 | D1 | Snapshot protocol (`DomainSnapshot`, entity records, BCD scores, 8.8 fixed point) | done |
 | D2 | Read-only mirror (`GameState::from_snapshot`, queries, ground/landing helpers) | done |
 | D3 | Pure rules (`rules.rs`: score arithmetic, drop gates, turret, hit windows) | done |
-| D4 | Fixed-step tick (entity updates and collisions) | in progress: flier slice (`$628A`), bomb motion slice (`$69D6`), para motion slice (`$4ABE`), shrapnel spawn slice (`$510E`), para landing slice (`$4B0D` + landing branch), shell motion slice (`$5EAC`), saboteur walk slice (`$58F8`), shrapnel motion slice (`$52EE`), para-drop gate slice (`$441C` + `$454D`), bomb-drop gate slice (`$6928`), flier-create gate slice (`$619A`) |
+| D4 | Fixed-step tick (entity updates and collisions) | in progress: flier slice (`$628A`), bomb motion slice (`$69D6`), para motion slice (`$4ABE`), shrapnel spawn slice (`$510E`), para landing slice (`$4B0D` + landing branch), shell motion slice (`$5EAC`), saboteur walk slice (`$58F8`), shrapnel motion slice (`$52EE`), para-drop gate slice (`$441C` + `$454D`), bomb-drop gate slice (`$6928`), flier-create gate slice (`$619A`), bomb-detonation tail (`$6A61`), fire tail (`$5DEA`), gun-timer tail (`$41E8`), frame head (`$40B4`), turret/paddle/button input (`$416C`, `$4212`, `$423F`), shrapnel and shell hit tails (`$52EE`/`$5491`/`$5552`, `$5EAC` tails), restart and late entry (`$4044`/`$40DD`), sound pair and player (`$6CD5`/`$6CD6`, `$6C5C`) |
 | D5 | Front-end ports (native/WASM rendering) | planned |
 
 `sabotage-semantic` remains the behavioural oracle. `SemanticMachine::domain_snapshot()`
@@ -160,17 +160,55 @@ gate (`$42D6` DEC, reload `$15` at zero, `update_para_drop` then
 so the gate sees this frame's released landing slots and the flier positions
 the `do_updates` block has not moved yet. Rendering side
 effects stay out of the domain contract, and
-`sabotage-semantic/src/domain_flier_create_tests.rs` /
-`sabotage-semantic/src/domain_flier_tests.rs` /
-`domain_bomb_tests.rs` / `domain_bomb_drop_tests.rs` /
-`domain_para_tests.rs` /
-`domain_para_drop_tests.rs` / `domain_para_landing_tests.rs` /
-`domain_shell_tests.rs` /
-`domain_shrapnel_tests.rs` / `domain_shrapnel_update_tests.rs` /
-`domain_saboteur_tests.rs` diff the entity
-state and the counters against the routines frame by frame. Remaining
-subsystems land as further diffed slices; see
-`docs/sabotage-domain-evaluation.md`.
+`sabotage-semantic` diffs each slice against the routine frame by frame:
+per-routine fixtures (`domain_flier_tests`, `domain_bomb_tests`,
+`domain_para_tests`, `domain_shell_tests`, `domain_shrapnel_tests`,
+`domain_shrapnel_update_tests`, `domain_saboteur_tests`,
+`domain_para_landing_tests`, `domain_para_drop_tests`, `domain_bomb_drop_tests`,
+`domain_flier_create_tests`, `domain_fire_tests`, `domain_gun_timer_tests`,
+`domain_frame_head_tests`, `domain_button_tests`, `domain_turret_input_tests`,
+`domain_restart_tests`), the frame-level hit-chain and tail fixtures
+(`domain_shrapnel_chain_tests`, `domain_shell_chain_tests`,
+`domain_shell_tails_tests`), the sound fixtures (`domain_sound_tests` plus the
+`sound` unit tests), the screen-gate forensic families
+(`domain_gate_forensics_tests`, `domain_screenfeed_tests`,
+`domain_shell_screenfeed_tests`) and the whole-frame diff
+(`domain_tick_frame_tests`). Remaining subsystems land as further diffed
+slices; see `docs/sabotage-domain-evaluation.md`.
+
+The tail slices put the machine's **order** inside the frame model, not just
+its end state: the shrapnel tails (`$5491`/`$5552`) write status and score
+**before** the fragment burst, while the shell tails (`$5EAC`) write sound and
+burst **before** status — and because `increase_score` (`$5BB8`) XORs the
+delta's low byte into `rng_lo`, the two orders are visible in the next burst's
+geometry, so the two families cannot share one helper (`ShellTails` has a
+`sound` field, `ShrapnelTails` deliberately has none: the shrapnel hit legs
+never write the pair).
+
+`sound.rs` models the sound pair `$6CD5` (effect) / `$6CD6` (step) that
+`make_sounds` (`$6C5C`) advances once per call: `SOUND_STEP_TABLE` (the ten
+16-byte voice rows at `$6CD8`, pinned byte-for-byte against the ROM, with the
+`$6D78` pointer table pinned as the same window), `SoundGate` (`$6CD7` mutes
+everything but effect 6; `$42D5` re-arms an idle pair with effect 9), and
+`advance_sound`, whose three exits (`Frozen` / `Stepped` / `Rearmed`) reproduce
+two load-bearing orders — `inc $6CD6` runs **before** the wrap test against the
+captured entry nibble, and `lda $6CD5` re-reads the effect **after** the re-arm
+store. `$C030` reads are `9 * (voice != 0)` (`$6CB8 ldx #$09` + `$6CCB dex` +
+`$6CCC bne`, body-before-test), which is what pins a branch a snapshot cannot
+see. The P69b wiring slice put the pair's three writers at their machine
+moments: the para safety leg stores `0/0` before `inc $43E5,X`, the free-fall
+leg stores `7/0` between its two bursts (`$4B50`/`$4B57`), and the fire tail
+re-arms to `1/0` only when the pair is idle or already sounding effect 1
+(`$5E69-$5E78`) — one byte separates the two para legs, which the ground delta
+alone could not.
+
+Two tracked gaps stay open, both documented at the call sites: the tick lends a
+local `[0xff, 0x00]` rather than a pair it owns, and `$6CD7` (the active-bomb
+census the tick already computes as `BombFrame.active_count`) is not exported.
+Moving both into `DomainSnapshot`, and driving `advance_sound` at the machine's
+**two** per-frame calls (`$4138`, then `$4280` inside `do_updates` — their
+gates differ by one frame's census, measured on 66 of 2002 bomber-phase
+frames), is the next slice.
 
 ## Snapshot shape
 
@@ -182,6 +220,9 @@ subsystems land as further diffed slices; see
 - saboteur: the `$5B26-$5B2D` walk block (minus `$5B28`, kept as
   `sabotage_side`) plus the `$6429` helicopter count the busy scan reads;
 - spawn state: the `$52E5` shrapnel slot-scan cursor carried across spawns.
+
+Not in the snapshot yet (tracked, see the gaps above): the sound pair
+`$6CD5`/`$6CD6` and the active-bomb census `$6CD7`.
 
 Raw bytes are preserved so snapshots compare exactly and remain useful for
 diagnostics. The domain model does not store CPU registers, bus cycles, soft
