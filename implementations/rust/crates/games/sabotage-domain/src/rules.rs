@@ -281,8 +281,11 @@ pub enum ShrapnelParaHit {
 /// the `$5460` screen probe (fragment pixels against the rendered HIRES)
 /// plus the `status >= 3` large-fragment gate (`$5354`); the probe has no
 /// domain contract, so the probe-hit leg stays a registered frame-level
-/// divergence. The rule is the oracle-aligned reference of the routine's
-/// window arithmetic, pinned at the routine level (`$5491`).
+/// divergence. The frame-level composition
+/// [`update_shrapnel_with_collisions`](crate::updates::update_shrapnel_with_collisions)
+/// wires the two ordered tests behind a caller-resolved probe (P64). The
+/// rule is the oracle-aligned reference of the routine's window
+/// arithmetic, pinned at the routine level (`$5491`).
 pub fn shrapnel_hits_para(
     shrapnel: &Shrapnel,
     paras: &[Para; PARA_SLOTS],
@@ -380,7 +383,10 @@ pub const FLIER_BMP_WINDOW: usize = 95;
 /// Wiring status: the same P46/P60 contract decision — not wired into the
 /// tick. The screen probe and the `status >= 3` gate have no domain
 /// contract, so the probe-hit leg stays a registered frame-level divergence;
-/// the rule is the oracle-aligned reference of the routine's window
+/// the frame-level composition
+/// [`update_shrapnel_with_collisions`](crate::updates::update_shrapnel_with_collisions)
+/// wires the two ordered tests behind a caller-resolved probe (P64); the
+/// rule is the oracle-aligned reference of the routine's window
 /// arithmetic, pinned at the routine level (`$5552`).
 pub fn shrapnel_hits_flier(
     shrapnel: &Shrapnel,

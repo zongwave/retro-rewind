@@ -9,7 +9,8 @@
 use crate::entities::{Bomb, Flier, Para, Shell, Shrapnel};
 use crate::rules::{
     add_score, para_pair_collision, shell_hits_bomb, shell_hits_flier, shell_hits_para,
-    subtract_score_clamped, table_at, FLIER_SUB_IMAGE, FLIER_THRESHOLDS, PARA_THRESHOLDS,
+    shrapnel_hits_flier, shrapnel_hits_para, subtract_score_clamped, table_at, ShrapnelParaHit,
+    FLIER_BMP_WINDOW, FLIER_SUB_IMAGE, FLIER_THRESHOLDS, PARA_THRESHOLDS,
 };
 use crate::score::{Bcd16, Fixed8x8};
 use crate::spawn::{add_shrapnel, ShrapnelSpawn};
@@ -420,10 +421,10 @@ pub struct ParaWorld<'a> {
 /// The screen-gated shrapnel-para test (`$5491`)
 /// shares the `$FF` chute-loss signature and stays unwired for the same
 /// missing-screen reason; its window arithmetic is the routine-level
-/// reference [`shrapnel_hits_para`](crate::rules::shrapnel_hits_para). Its
+/// reference [`shrapnel_hits_para`]. Its
 /// flier sibling (`$5552`, run only on a para miss behind the same probe
 /// chain) stays unwired for the same reason; its window arithmetic is
-/// [`shrapnel_hits_flier`](crate::rules::shrapnel_hits_flier).
+/// [`shrapnel_hits_flier`].
 ///
 /// Note: the JS idiom comment "five para records" is stale — the loop bound
 /// `$28` with stride 5 walks eight records, matching `PARA_SLOTS`.
@@ -1835,8 +1836,8 @@ fn sign_fill_shift3(value: u8) -> u8 {
 ///    fragment record, so the motion result is independent of them and they
 ///    stay out of the domain model (the collision rules land in `rules.rs`,
 ///    the way the shell parity tests did; `$5491` is
-///    [`shrapnel_hits_para`](crate::rules::shrapnel_hits_para), and `$5552`
-///    is [`shrapnel_hits_flier`](crate::rules::shrapnel_hits_flier)).
+///    [`shrapnel_hits_para`], and `$5552`
+///    is [`shrapnel_hits_flier`]).
 /// 3. **Inactive skip** (`$5393`): `status == 0` skips the motion; the mirrors
 ///    stay synced.
 /// 4. **x integration** (`$5395-$53B0`): `sum = x_pixel_x8 + x_velocity`; a
@@ -1877,51 +1878,176 @@ pub fn update_shrapnel(
             SHRAPNEL_RNG_STEP
         };
         *rng = rng.wrapping_add(step);
+        shrapnel_motion_slot(slot, rng, exploding_gun_counter);
+    }
+}
 
-        // Mirror sync — unconditional, before the motion.
-        slot.old_x_pixel_x8 = slot.x_pixel_x8;
-        slot.old_x_column = slot.x_column;
-        slot.old_y = slot.y;
-        slot.old_status = slot.status;
-        slot.old_color = slot.color;
+/// The mirror sync + motion half of one `$52EE` slot — everything after
+/// the collision leg. Shared by [`update_shrapnel`] and
+/// [`update_shrapnel_with_collisions`].
+fn shrapnel_motion_slot(slot: &mut Shrapnel, rng: &mut u16, exploding_gun_counter: u8) {
+    // Mirror sync — unconditional, before the motion.
+    slot.old_x_pixel_x8 = slot.x_pixel_x8;
+    slot.old_x_column = slot.x_column;
+    slot.old_y = slot.y;
+    slot.old_status = slot.status;
+    slot.old_color = slot.color;
 
-        if slot.status == 0 {
-            continue;
-        }
+    if slot.status == 0 {
+        return;
+    }
 
-        // x integration with the $38 wrap and the column carry/borrow.
-        let sum = slot.x_pixel_x8.wrapping_add(slot.x_velocity);
-        if sum & 0x80 != 0 {
-            slot.x_pixel_x8 = sum.wrapping_add(SHRAPNEL_X_WRAP);
-            slot.x_column = slot.x_column.wrapping_sub(1);
-        } else if sum >= SHRAPNEL_X_WRAP {
-            slot.x_pixel_x8 = sum.wrapping_sub(SHRAPNEL_X_WRAP);
-            slot.x_column = slot.x_column.wrapping_add(1);
+    // x integration with the $38 wrap and the column carry/borrow.
+    let sum = slot.x_pixel_x8.wrapping_add(slot.x_velocity);
+    if sum & 0x80 != 0 {
+        slot.x_pixel_x8 = sum.wrapping_add(SHRAPNEL_X_WRAP);
+        slot.x_column = slot.x_column.wrapping_sub(1);
+    } else if sum >= SHRAPNEL_X_WRAP {
+        slot.x_pixel_x8 = sum.wrapping_sub(SHRAPNEL_X_WRAP);
+        slot.x_column = slot.x_column.wrapping_add(1);
+    } else {
+        slot.x_pixel_x8 = sum;
+    }
+
+    // Column retirement — before the y motion, no gravity for the dead.
+    if slot.x_column == 0 || slot.x_column >= SHRAPNEL_MAX_COLUMN {
+        slot.status = 0;
+        return;
+    }
+    // Random fizzle — also before the y motion.
+    if (*rng as u8) & SHRAPNEL_FIZZLE_MASK == 0 {
+        slot.status = 0;
+        return;
+    }
+
+    // Gravity, then the sign-preserving row step.
+    slot.y_velocity = slot.y_velocity.wrapping_add(SHRAPNEL_GRAVITY);
+    slot.y = slot.y.wrapping_add(sign_fill_shift3(slot.y_velocity));
+
+    // Bottom edge, then the ground line (gated on the gun timer).
+    if slot.y >= SHRAPNEL_BOTTOM_ROW
+        || (exploding_gun_counter == 0 && slot.status >= 3 && slot.y >= SHRAPNEL_GROUND_ROW)
+    {
+        slot.status = 0;
+    }
+}
+
+/// Shared state the `$52EE` collision leg consumes: the two target
+/// families, the caller-resolved fragment bitmaps and the caller-resolved
+/// flier sprite windows.
+///
+/// A hit writes the target record exactly as the test routine does:
+///
+/// - para (`$5504-$5527`): the clashing `para_img` row decides — a chute
+///   row (`< 4`) strips the chute (`status <- $FF`, the para survives as
+///   free fall), a body row kills the record (`status <- 0`). The `old_*`
+///   mirrors and the position stay;
+/// - flier (`$560B-$560F`): `status <- 0` — `old_status` stays (the
+///   `$5562` gate reads `old_status`, so the slot stays testable until the
+///   next frame's motion re-latches the mirror).
+///
+/// The fragment record itself is never written by the leg — a hit does not
+/// retire the shrapnel (`$5491`/`$5552` only read it), so the motion slice
+/// runs on unchanged.
+pub struct ShrapnelCollisionWorld<'a> {
+    /// The `$436D` records (stride `$05`, eight slots).
+    pub paras: &'a mut [Para; PARA_SLOTS],
+    /// The `$4345` records (stride `$0A`, four slots).
+    pub fliers: &'a mut [Flier; FLIER_SLOTS],
+    /// The `$76` fragment windows, one per shrapnel slot — resolved by the
+    /// caller through `shrapnel_addrs` (`$5658`, indexed by the fragment
+    /// status) × `shrapnel_offsets` (`$5651`, indexed by `x_pixel_x8 >> 3`)
+    /// exactly as `GetShrapnelBitmap` (`$5402`) does, before the run.
+    pub frag_bitmaps: &'a [[u8; 10]; SHRAPNEL_SLOTS],
+    /// The resolved `$5552` sprite windows, one per flier slot — resolved
+    /// through `flier_addrs` (`$641F`) × `flier_bmp_off` (`$6418`) exactly
+    /// as `$55B2-$55CF` does, before the run.
+    pub flier_bitmaps: &'a [[u8; FLIER_BMP_WINDOW]; FLIER_SLOTS],
+}
+
+/// `$52EE-$5401`: advance the fourteen shrapnel records by one frame
+/// including the screen-gate collision leg — the full-frame composition of
+/// the motion slice and the two shrapnel-side parity rules.
+///
+/// The motion is identical to [`update_shrapnel`] (the per-slot RNG step
+/// with the slot-0 carry, the unconditional mirror sync, the `$38` x wrap
+/// with the column carry/borrow, the column retirement, the random fizzle,
+/// the `+2` gravity with the sign-preserving `>> 3` row step, and the
+/// retirement boundaries). What the zero-screen motion fixture cannot
+/// reach is added here: per slot, at the *pre-motion* position, the
+/// routine tests the fragment against the screen and the two target
+/// families — the `$5460` gate (the fragment bitmap AND `$7F` against the
+/// HIRES bytes of the 2×5 block at (`y`, `x_column`)), then the `$5354`
+/// compare skips the parity rules for small fragments (`status < 3`), then
+/// the ordered tests [`shrapnel_hits_para`] over the eight slots and
+/// [`shrapnel_hits_flier`] over the four — the first hit stops the leg
+/// (`$535B`/`$5360` bcc), and the fragment itself is never retired by a
+/// hit.
+///
+/// # Contracts
+///
+/// `rng` and `exploding_gun_counter` carry the same contract as
+/// [`update_shrapnel`]. `probe` is the routine's only screen dependency,
+/// resolved by the caller: it reports whether the `$5460` gate opens for
+/// the fragment bitmap at the slot's pre-motion screen position — the OR
+/// over the ten block bytes of `bitmap[k] & $7F` AND the HIRES byte at
+/// (`y + k / 2`, `x_column + k % 2`), nonzero. The caller resolves it from
+/// the live screen exactly as the routine does; the tick has no screen
+/// model and stays on the motion-only [`update_shrapnel`], so the
+/// gate-hit leg remains a registered frame-level divergence — the same
+/// posture as [`update_shells_with_collisions`]'s probe.
+///
+/// Out of the domain, as in [`update_shells_with_collisions`]: the pass-1
+/// XOR erase (`$52F2`), the `$5370` XOR draw, and the hit tails' burst /
+/// score / RNG writes (`AddShrapnel`, `IncreaseScore`) — the routine-level
+/// parity tests pin those as machine witnesses. The shrapnel family plays
+/// **no sound event** on a hit (unlike the shell family's `$6CD5`/`$6CD6`
+/// writes) — the sound pair stays untouched.
+pub fn update_shrapnel_with_collisions(
+    slots: &mut [Shrapnel; SHRAPNEL_SLOTS],
+    rng: &mut u16,
+    exploding_gun_counter: u8,
+    world: &mut ShrapnelCollisionWorld<'_>,
+    probe: impl Fn(&[u8; 10], u8, u8) -> bool,
+) {
+    for (index, slot) in slots.iter_mut().enumerate() {
+        // Slot 0 enters the carry chain with C=1 (pass 1's exit compare);
+        // every other slot with C=0.
+        let step = if index == 0 {
+            SHRAPNEL_RNG_STEP.wrapping_add(1)
         } else {
-            slot.x_pixel_x8 = sum;
+            SHRAPNEL_RNG_STEP
+        };
+        *rng = rng.wrapping_add(step);
+
+        // `$534A`-`$5360`: the collision leg runs at the pre-motion
+        // position, before the `$5373` old_* mirror. The `$5354` compare
+        // skips the parity rules for small fragments.
+        if slot.status >= 3 && probe(&world.frag_bitmaps[index], slot.y, slot.x_column) {
+            if let Some(hit) = shrapnel_hits_para(slot, world.paras, &world.frag_bitmaps[index]) {
+                match hit {
+                    // `$5504-$5511`: a chute-row hit strips the chute —
+                    // status $FF, the para survives as free fall.
+                    ShrapnelParaHit::ChutePop { slot: para_slot } => {
+                        world.paras[para_slot as usize].status = 0xff;
+                    }
+                    // `$5514-$5527`: a body-row hit kills the record.
+                    ShrapnelParaHit::BodyShot { slot: para_slot } => {
+                        world.paras[para_slot as usize].status = 0;
+                    }
+                }
+            } else if let Some(flier_slot) = shrapnel_hits_flier(
+                slot,
+                world.fliers,
+                &world.frag_bitmaps[index],
+                world.flier_bitmaps,
+            ) {
+                // `$560B-$560F`: the flier retires; old_status stays.
+                world.fliers[flier_slot as usize].status = 0;
+            }
         }
 
-        // Column retirement — before the y motion, no gravity for the dead.
-        if slot.x_column == 0 || slot.x_column >= SHRAPNEL_MAX_COLUMN {
-            slot.status = 0;
-            continue;
-        }
-        // Random fizzle — also before the y motion.
-        if (*rng as u8) & SHRAPNEL_FIZZLE_MASK == 0 {
-            slot.status = 0;
-            continue;
-        }
-
-        // Gravity, then the sign-preserving row step.
-        slot.y_velocity = slot.y_velocity.wrapping_add(SHRAPNEL_GRAVITY);
-        slot.y = slot.y.wrapping_add(sign_fill_shift3(slot.y_velocity));
-
-        // Bottom edge, then the ground line (gated on the gun timer).
-        if slot.y >= SHRAPNEL_BOTTOM_ROW
-            || (exploding_gun_counter == 0 && slot.status >= 3 && slot.y >= SHRAPNEL_GROUND_ROW)
-        {
-            slot.status = 0;
-        }
+        shrapnel_motion_slot(slot, rng, exploding_gun_counter);
     }
 }
 
@@ -4333,6 +4459,385 @@ mod shell_collision_tests {
         assert_eq!(shells[0].x, Fixed8x8::new(0x10, 0x00));
         assert_eq!(shells[0].y, Fixed8x8::new(0x30, 0x00));
         assert_eq!(paras[0].status, 0);
+    }
+}
+
+#[cfg(test)]
+mod shrapnel_collision_tests {
+    use super::*;
+
+    /// The resting fragment: fixed pixel and column, zero velocities — the
+    /// motion slice only advances the mirrors and gravity, so the probe-time
+    /// position is the constructed position.
+    fn frag(status: u8, xcol: u8, y: u8) -> Shrapnel {
+        Shrapnel {
+            x_pixel_x8: 0x10,
+            x_column: xcol,
+            x_velocity: 0,
+            y,
+            y_velocity: 0,
+            status,
+            color: 0x07,
+            ..Shrapnel::default()
+        }
+    }
+
+    fn para(old_status: u8, x: u8, old_y: u8) -> Para {
+        Para {
+            status: old_status,
+            old_status,
+            x,
+            y: old_y,
+            old_y,
+        }
+    }
+
+    fn flier(old_status: u8, old_y: u8, old_x_column: u8, status: u8) -> Flier {
+        Flier {
+            old_status,
+            old_y,
+            old_x_column,
+            old_x_pixel: old_x_column % 7,
+            status,
+            ..Flier::default()
+        }
+    }
+
+    /// The hot fragment bitmap: every byte $7F, so any tested mask row
+    /// clashes (the machine's bitmap is record-determined; the tests pick
+    /// the value).
+    fn hot_frag_bitmaps() -> [[u8; 10]; SHRAPNEL_SLOTS] {
+        [[0x7f; 10]; SHRAPNEL_SLOTS]
+    }
+
+    fn hot_flier_windows() -> [[u8; FLIER_BMP_WINDOW]; FLIER_SLOTS] {
+        [[0x7f; FLIER_BMP_WINDOW]; FLIER_SLOTS]
+    }
+
+    fn dark_flier_windows() -> [[u8; FLIER_BMP_WINDOW]; FLIER_SLOTS] {
+        [[0; FLIER_BMP_WINDOW]; FLIER_SLOTS]
+    }
+
+    /// Slot 0 carries the fragment, the other thirteen stay inactive.
+    fn slot0(sh: Shrapnel) -> [Shrapnel; SHRAPNEL_SLOTS] {
+        let mut slots = [Shrapnel::default(); SHRAPNEL_SLOTS];
+        slots[0] = sh;
+        slots
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn run_case(
+        slots: &mut [Shrapnel; SHRAPNEL_SLOTS],
+        rng: &mut u16,
+        gun_counter: u8,
+        paras: &mut [Para; PARA_SLOTS],
+        fliers: &mut [Flier; FLIER_SLOTS],
+        frag_bitmaps: &[[u8; 10]; SHRAPNEL_SLOTS],
+        flier_bitmaps: &[[u8; FLIER_BMP_WINDOW]; FLIER_SLOTS],
+        probe: impl Fn(&[u8; 10], u8, u8) -> bool,
+    ) {
+        update_shrapnel_with_collisions(
+            slots,
+            rng,
+            gun_counter,
+            &mut ShrapnelCollisionWorld {
+                paras,
+                fliers,
+                frag_bitmaps,
+                flier_bitmaps,
+            },
+            probe,
+        );
+    }
+
+    #[test]
+    fn a_dark_gate_reduces_to_the_motion_slice() {
+        // The anti-drift invariant: with the gate never lit, the full
+        // composition must equal the motion slice even with every target
+        // armed inside a window — slots and RNG alike.
+        let mut slots = [Shrapnel::default(); SHRAPNEL_SLOTS];
+        slots[0] = frag(3, 0x10, 0x40);
+        slots[1] = frag(4, 0x12, 0x42);
+        let mut motion = slots;
+        let mut rng_motion = 0x0000u16;
+        update_shrapnel(&mut motion, &mut rng_motion, 0);
+
+        let mut collision = slots;
+        let mut rng_collision = 0x0000u16;
+        let mut paras = [Para::default(); PARA_SLOTS];
+        paras[0] = para(1, 0x10, 0x40);
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        fliers[0] = flier(4, 0x40, 0x10, 4);
+        run_case(
+            &mut collision,
+            &mut rng_collision,
+            0,
+            &mut paras,
+            &mut fliers,
+            &hot_frag_bitmaps(),
+            &hot_flier_windows(),
+            |_, _, _| false,
+        );
+        assert_eq!(collision, motion);
+        assert_eq!(rng_collision, rng_motion);
+        assert_eq!(paras[0].status, 1);
+        assert_eq!(fliers[0].status, 4);
+    }
+
+    #[test]
+    fn an_open_gate_without_targets_passes_through() {
+        // The gate opens over an empty board: the rules run and miss, and
+        // the fragment takes the motion the motion-only slice gives it.
+        let mut slots = slot0(frag(3, 0x10, 0x40));
+        let mut rng = 0x0000u16;
+        let mut paras = [Para::default(); PARA_SLOTS];
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        run_case(
+            &mut slots,
+            &mut rng,
+            0,
+            &mut paras,
+            &mut fliers,
+            &hot_frag_bitmaps(),
+            &hot_flier_windows(),
+            |_, _, _| true,
+        );
+        assert_eq!(slots[0].status, 3);
+        assert_eq!(slots[0].x_pixel_x8, 0x10);
+        assert_eq!(slots[0].x_column, 0x10);
+        assert_eq!(slots[0].y, 0x40);
+        assert_eq!(slots[0].y_velocity, 2);
+        assert_eq!(slots[0].old_status, 3);
+        assert!(paras.iter().all(|p| *p == Para::default()));
+        assert!(fliers.iter().all(|f| *f == Flier::default()));
+    }
+
+    #[test]
+    fn an_open_gate_with_para_and_flier_armed_retires_the_para_first() {
+        // The `$5491`-then-`$5552` order: the chute para at (column $10,
+        // row $40) clashes first (dx 0, dy 0 — chute row 0) and the flier
+        // behind it is never tested.
+        let mut slots = slot0(frag(3, 0x10, 0x40));
+        let mut rng = 0x0000u16;
+        let mut paras = [Para::default(); PARA_SLOTS];
+        paras[0] = para(1, 0x10, 0x40);
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        fliers[0] = flier(4, 0x40, 0x10, 4);
+        run_case(
+            &mut slots,
+            &mut rng,
+            0,
+            &mut paras,
+            &mut fliers,
+            &hot_frag_bitmaps(),
+            &hot_flier_windows(),
+            |_, _, _| true,
+        );
+        assert_eq!(paras[0].status, 0xff);
+        assert_eq!(paras[0].old_status, 1);
+        assert_eq!(fliers[0].status, 4);
+        // The hit does not retire the fragment — it takes the motion.
+        assert_eq!(slots[0].status, 3);
+        assert_eq!(slots[0].old_status, 3);
+    }
+
+    #[test]
+    fn a_para_column_gate_miss_falls_through_to_the_flier() {
+        // The para sits at column $12, the fragment at column $10: the
+        // `$5491` dx gate misses and the flier clashes instead.
+        let mut slots = slot0(frag(3, 0x10, 0x40));
+        let mut rng = 0x0000u16;
+        let mut paras = [Para::default(); PARA_SLOTS];
+        paras[0] = para(1, 0x12, 0x40);
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        fliers[0] = flier(4, 0x40, 0x10, 4);
+        run_case(
+            &mut slots,
+            &mut rng,
+            0,
+            &mut paras,
+            &mut fliers,
+            &hot_frag_bitmaps(),
+            &hot_flier_windows(),
+            |_, _, _| true,
+        );
+        assert_eq!(paras[0].status, 1);
+        assert_eq!(fliers[0].status, 0);
+        assert_eq!(fliers[0].old_status, 4);
+        assert_eq!(slots[0].status, 3);
+    }
+
+    #[test]
+    fn the_chute_row_strips_the_chute_and_the_body_row_kills() {
+        // Chute row (dy 0, para row 0): `$5504` writes $FF — free fall,
+        // the para survives without its chute.
+        let mut slots = slot0(frag(3, 0x10, 0x40));
+        let mut rng = 0x0000u16;
+        let mut paras = [Para::default(); PARA_SLOTS];
+        paras[0] = para(1, 0x10, 0x40);
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        run_case(
+            &mut slots,
+            &mut rng,
+            0,
+            &mut paras,
+            &mut fliers,
+            &hot_frag_bitmaps(),
+            &dark_flier_windows(),
+            |_, _, _| true,
+        );
+        assert_eq!(paras[0].status, 0xff);
+
+        // Body row (dy 5, para row 5 — mask $3e): `$5514` kills the
+        // record and keeps the mirror.
+        let mut slots = slot0(frag(3, 0x10, 0x40));
+        let mut rng = 0x0000u16;
+        let mut paras = [Para::default(); PARA_SLOTS];
+        paras[0] = para(1, 0x10, 0x3b);
+        run_case(
+            &mut slots,
+            &mut rng,
+            0,
+            &mut paras,
+            &mut fliers,
+            &hot_frag_bitmaps(),
+            &dark_flier_windows(),
+            |_, _, _| true,
+        );
+        assert_eq!(paras[0].status, 0);
+        assert_eq!(paras[0].old_status, 1);
+    }
+
+    #[test]
+    fn a_free_falling_para_below_is_not_hit_on_the_chute_rows() {
+        // The free-falling record's window is only [0, 9]: a fragment four
+        // rows below (dy $FC) is the chute's "para below the fragment"
+        // case, but the unsigned compare skips it for a free fall — the
+        // flier behind gets tested and clashes.
+        let mut slots = slot0(frag(3, 0x10, 0x40));
+        let mut rng = 0x0000u16;
+        let mut paras = [Para::default(); PARA_SLOTS];
+        paras[0] = para(0xff, 0x10, 0x44);
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        fliers[0] = flier(4, 0x40, 0x10, 4);
+        run_case(
+            &mut slots,
+            &mut rng,
+            0,
+            &mut paras,
+            &mut fliers,
+            &hot_frag_bitmaps(),
+            &hot_flier_windows(),
+            |_, _, _| true,
+        );
+        assert_eq!(paras[0].status, 0xff);
+        assert_eq!(fliers[0].status, 0);
+
+        // Contrast: the same geometry with a chute para (old_status $01,
+        // bit 7 clear) clashes on the extra [$FC, $FF] window — chute row
+        // (fragment row 4 against para row 0) — and the flier is not
+        // tested.
+        let mut slots = slot0(frag(3, 0x10, 0x40));
+        let mut rng = 0x0000u16;
+        let mut paras = [Para::default(); PARA_SLOTS];
+        paras[0] = para(1, 0x10, 0x44);
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        fliers[0] = flier(4, 0x40, 0x10, 4);
+        run_case(
+            &mut slots,
+            &mut rng,
+            0,
+            &mut paras,
+            &mut fliers,
+            &hot_frag_bitmaps(),
+            &hot_flier_windows(),
+            |_, _, _| true,
+        );
+        assert_eq!(paras[0].status, 0xff);
+        assert_eq!(fliers[0].status, 4);
+    }
+
+    #[test]
+    fn the_small_fragment_gate_skips_the_parity_rules() {
+        // `$5354`: status 2 is a small fragment — the gate opens but the
+        // compare skips both rules; the record only takes the motion.
+        let mut slots = slot0(frag(2, 0x10, 0x40));
+        let mut rng = 0x0000u16;
+        let mut paras = [Para::default(); PARA_SLOTS];
+        paras[0] = para(1, 0x10, 0x40);
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        fliers[0] = flier(4, 0x40, 0x10, 4);
+        run_case(
+            &mut slots,
+            &mut rng,
+            0,
+            &mut paras,
+            &mut fliers,
+            &hot_frag_bitmaps(),
+            &hot_flier_windows(),
+            |_, _, _| true,
+        );
+        assert_eq!(paras[0].status, 1);
+        assert_eq!(fliers[0].status, 4);
+        assert_eq!(slots[0].status, 2);
+        assert_eq!(slots[0].y_velocity, 2);
+        assert_eq!(slots[0].old_status, 2);
+    }
+
+    #[test]
+    fn the_flier_scan_stops_at_the_first_hit_slot() {
+        // Both fliers sit inside the same window; the scan stops at slot
+        // 0 and slot 1 is never tested.
+        let mut slots = slot0(frag(3, 0x10, 0x40));
+        let mut rng = 0x0000u16;
+        let mut paras = [Para::default(); PARA_SLOTS];
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        fliers[0] = flier(4, 0x40, 0x10, 4);
+        fliers[1] = flier(4, 0x40, 0x10, 4);
+        run_case(
+            &mut slots,
+            &mut rng,
+            0,
+            &mut paras,
+            &mut fliers,
+            &hot_frag_bitmaps(),
+            &hot_flier_windows(),
+            |_, _, _| true,
+        );
+        assert_eq!(fliers[0].status, 0);
+        assert_eq!(fliers[0].old_status, 4);
+        assert_eq!(fliers[1].status, 4);
+    }
+
+    #[test]
+    fn a_hit_never_retires_the_fragment() {
+        // `$5491`/`$5552` never write the fragment record: the chute pops
+        // and the fragment carries on through the motion — mirror latched
+        // before the motion, gravity applied after the hit.
+        let mut slots = slot0(frag(3, 0x10, 0x40));
+        let mut rng = 0x0000u16;
+        let mut paras = [Para::default(); PARA_SLOTS];
+        paras[0] = para(1, 0x10, 0x40);
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        run_case(
+            &mut slots,
+            &mut rng,
+            0,
+            &mut paras,
+            &mut fliers,
+            &hot_frag_bitmaps(),
+            &dark_flier_windows(),
+            |_, _, _| true,
+        );
+        assert_eq!(slots[0].status, 3);
+        assert_eq!(slots[0].x_pixel_x8, 0x10);
+        assert_eq!(slots[0].x_column, 0x10);
+        assert_eq!(slots[0].y, 0x40);
+        assert_eq!(slots[0].y_velocity, 2);
+        assert_eq!(slots[0].old_x_pixel_x8, 0x10);
+        assert_eq!(slots[0].old_y, 0x40);
+        assert_eq!(slots[0].old_status, 3);
+        assert_eq!(paras[0].status, 0xff);
     }
 }
 

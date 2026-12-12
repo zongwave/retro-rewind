@@ -662,6 +662,47 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
    参数（harness 从机器常量表解析 = 机器入口契约）。门禁：semantic --lib 221
    （211+10）/ domain lib 261（252+9）/ 集成 3 / fmt 净 / clippy domain 0、
    semantic 22 全基线 / rustdoc 20 全基线 / check_generated OK。
+
+   **P64 `$5460` 弹片门帧级链场景落地**（P64 候选③）：路线裁决——motion 切片
+   已建模且 tick 已接线（`update_shrapnel` motion-only），两规则 `$5491`/`$5552`
+   已逐条对拍（P60/P61）→ 唯一未建模 = 屏门 + 帧内碰撞链 + 镜像/motion/disable
+   次序 → probe 作**调用方解析闭包**（同 P63 姿势），HIRES 直 poke 点亮单像素，
+   全链 `$52EE` 十四槽跑到哨兵，域侧 `update_shrapnel_with_collisions` 同记录 +
+   probe 闭包预测整帧，无命中场景 strict 全板 + RNG 精确对拍。机制事实：①
+   `$52EE` 结构：pass1 old_* 擦除（恒帧率）→ 逐槽 RNG 步（slot0 +$cb/$39 进位）
+   → 位图（`$5658`+status×2 × `$5651`+(xpix>>3) 反序回拷）→ `$5460` 门（bcs
+   @NoColl）→ `cmp#3` bcc（小碎片跳过规则）→ `$5491` para 腿（命中 → chute
+   $FF/type1 或 body 0/+2/type0，C=0 直落 @NoColl 跳过 flier）→ `$5552` flier 腿
+   → 三出口汇 @NoColl：`$5362` 画 → `$5373` 镜像 old_*←current（含 status）→
+   `beq @Next`（status==0 跳过 motion）→ motion（x 积分 + 双边界 + **1/32 RNG
+   自检 @Disable** + 重力 + y 积分 + y≥190 / 大碎片 y≥150 disable）；② `$5460`
+   门：X=row（hires_addr 192 项）、**Y=列直索引（无 xc 表！反汇编确认，旧
+   HANDOFF 公式 xc_byte 是笔误）**——2×5 块（位图 10 字节 &0x7f）AND 屏行字节，
+   奇数位图字节恒 0x80 → mask 0 门只测偶列；③ flier 命中尾：flier status←0
+   （**old_status 保留**，`$5562` 双状态门——当帧已退役 flier 对后续弹片跳过）
+   +5 分 + type-2 burst 取飞艇自身 x_vel/y_vel=0；**弹片家族命中无声音事件**
+   （`$6CD5`/`$6CD6` 哨兵 $AA/$BB 逐场景钉死）；④ **burst 同帧生死**：AddShrapnel
+   `$510E` 自 prev_slot+1 扫描空槽（15 迭代回绕、大碎片可覆写），status=
+   frag_type[type*16+(rng&0f)]（type2 表索引 6-15 ≥3）、velocity=rng&vel_mask+
+   物体速度×8、color=color_sets[rng&3] 或前值；burst 碎片当帧即被主循环处理
+   （门→碰撞→镜像→motion→1/32 自检）——**实体被禁用 != 机器状态清零**：@Disable
+   只写 status←0，old_*/velocity/位置残值保留（1/32 自检在 x 积分后、重力前，
+   yvel/y 保持初值）；type0/1 burst 全 <3 规则免疫；type2 burst 可再测 flier
+   窗口（cold 窗清零隔离）。对拍裁决：strict（①②⑥⑧A 无命中）= 全板 + RNG
+   精确；!strict（③④⑤⑦⑧B 命中）= para/flier/score/sound/gun timer 精确、RNG
+   不对拍（burst 域外消耗）、槽「域预测空且机器非空 → 容忍 burst 落点」——同帧
+   死亡残值与存活落点同等容忍；burst 域外容差 != 降低标准，para/flier/score/
+   sound 严格断言仍是证人。链钉死：domain `shrapnel_collision_tests` ×9 +
+   semantic `domain_shrapnel_chain_tests` ×9 测试 / 8 次全链 `$52EE` 帧级对拍
+   （暗门双碎片全武装/开门无目标/para chute 先中/para body +2/para 列门 miss 落
+   flier +5/st2 门跳过/flier 首中停 + cold 窗隔离/dy $FD 两段 freefall miss +
+   chute 中 $FF/常量表钉死）——域侧 `update_shrapnel_with_collisions` == 机器
+   `$52EE` 整帧零分歧。契约——不接线（tick 维持 motion-only `update_shrapnel`），
+   probe/flier 窗口作调用方解析参数（flier 窗口同 P62 契约，`FLIER_BMP_WINDOW=95`
+   覆盖 ×10 步长越界）。门禁：semantic --lib 230（221+9）/ domain lib 270
+   （261+9）/ 集成 3 / fmt 净 / clippy domain 0、semantic 22 全基线 / rustdoc 20
+   全基线（新 doc 链接裸写——shrapnel_hits_para/flier 已在 updates.rs 作用域，
+   显式目标触发 redundant lint）/ check_generated OK。
 5. **前端接入**：原生/WASM 渲染端口；兼容后端继续作为回归 oracle。
 
 每阶段独立提交、独立门禁；任何阶段都不得修改 `sabotage-semantic` 的行为。
@@ -852,6 +893,28 @@ draw 是 XOR 翻转**（暗字节 XOR mask=变亮）；probe 仅边界检查后�
 重工程——落地可接线整个 probe-hit 腿）；② 多列挖掘扩展——带回弹 MoveDown/模式 2
 组合（P59 候选②，仍开放）；③ 弹片门 `$5460` 帧级链场景（P63 范式搬到
 `$5491`/`$5552` 弹片家族）。
+
+—P64 落地：候选③——`$52EE` 全链帧级场景：motion 切片 + 两规则已建模，唯一未
+建模 = 屏门 + 帧内碰撞链 → probe 作调用方解析闭包（P63 姿势），HIRES 直 poke
+点亮单像素，十四槽跑到哨兵，域侧 `update_shrapnel_with_collisions` 同记录 +
+probe 闭包预测整帧，无命中场景 strict 全板 + RNG 精确对拍；机制：`$52EE`
+pass1 old_* 擦除 → 逐槽 RNG 步 → 位图（`$5658`×`$5651` 反序回拷）→ `$5460` 门
+（**Y=列直索引无 xc 表**，旧 HANDOFF 公式 xc_byte 是笔误）→ `cmp#3` 小碎片跳过
+→ `$5491`/`$5552` 有序命中腿 → @NoColl 画 → 镜像 → motion → 1/32 RNG 自检 +
+y≥190 / 大碎片 y≥150 disable；flier 命中尾 status←0（**old_status 保留**，双状态
+门跳过当帧已退役）+5 + type-2 burst 取自身速度，弹片家族命中无声音事件
+（$AA/$BB 哨兵逐场景）；**burst 同帧生死**：AddShrapnel 自 prev_slot+1 扫描空槽，
+burst 碎片当帧即被主循环处理，@Disable 只写 status←0 留 old_*/velocity 残值——
+**实体被禁用 != 机器状态清零**；type0/1 burst 规则免疫，type2 burst 再测 flier
+窗口（cold 窗清零隔离）。对拍裁决：命中场景容忍「域预测空槽」的一切机器态
+（存活落点与同帧死亡残值同等），para/flier/score/sound 仍严格——域外容差 !=
+降低标准。链钉死：domain ×9 + semantic ×9 测试 / 8 次全链对拍 + 常量表（blank
+$5666 全零/图集指针/子图偏移 9+10k/s3/s2/s4 子图/flier_addrs/flier_bmp_off 40k）。
+契约——不接线（tick 维持 motion-only），probe/flier 窗口作调用方解析参数——见
+第 5 节）。P65 候选（深化方向）：① 屏门位图建模（P57/P58 residual + `$5460`
+自然可达性，重工程——落地可接线整个 probe-hit 腿）；② 多列挖掘扩展——带回弹
+MoveDown/模式 2 组合（P59 候选②，仍开放）；③ 炮弹链屏证人扩展或弹片链多碎片
+场景。
 
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。

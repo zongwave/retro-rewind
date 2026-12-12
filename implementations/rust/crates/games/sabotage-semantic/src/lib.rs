@@ -51,6 +51,8 @@ mod domain_shell_chain_tests;
 #[cfg(test)]
 mod domain_shell_tests;
 #[cfg(test)]
+mod domain_shrapnel_chain_tests;
+#[cfg(test)]
 mod domain_shrapnel_tests;
 #[cfg(test)]
 mod domain_shrapnel_update_tests;
