@@ -1,0 +1,4 @@
+# P5b38 jsonl 不入库，只记 sha256（装载事件流本体；本文 §1–§5 全部读数可由它＋tools/loadevent_chain.js 重跑）
+# 采集命令＝node tools/loadevent_chain.js --tape tape_play1 --frames 6000 --win 3227-6000 --json <该文件>
+# 两跑（同一命令跑两次）jsonl 与 stdout 均逐字节相同；变异电池见 p5b38_mut.txt
+3baf6601ae1104ff34c73feba9679cfaa81aecbf018dec3a83d578f155a2c645    558844  lec_play1_3227-6000.jsonl（行数 2489）
