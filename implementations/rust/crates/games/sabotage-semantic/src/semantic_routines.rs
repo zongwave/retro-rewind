@@ -6650,6 +6650,11 @@ fn update_shells<B: Bus>(c: &mut Cpu, bus: &mut B) {
                 lda_abs_x(c, bus, 0x4FF6);
                 and_ind_y(c, bus, 0x76);
                 let no_hit = c.z;
+                // P68a forensic hook (test-only): log this `$5F70` probe
+                // gate call — the screen byte, the nose mask, the AND.
+                // Off by default; see `domain_shell_screenfeed_tests`.
+                #[cfg(test)]
+                crate::domain_shell_screenfeed_tests::probe_gate(c, bus);
                 if !branch_rel(c, bus, 0xF0, 0x23, no_hit, 0x86) {
                     stx_zp(c, bus, 0x85);
                     sty_zp(c, bus, 0x86);
@@ -6657,6 +6662,8 @@ fn update_shells<B: Bus>(c: &mut Cpu, bus: &mut B) {
                     if !jsr_to(c, bus, 0x18, 0x60, 0x5F7D) {
                         return;
                     }
+                    #[cfg(test)]
+                    crate::domain_shell_screenfeed_tests::note_para(c);
                     let para_miss = !c.c;
                     if branch_rel(c, bus, 0x90, 0x3C, para_miss, 0x20) {
                         disable = true;
@@ -6665,6 +6672,8 @@ fn update_shells<B: Bus>(c: &mut Cpu, bus: &mut B) {
                     if !jsr_to(c, bus, 0xCF, 0x5F, 0x5F82) {
                         return;
                     }
+                    #[cfg(test)]
+                    crate::domain_shell_screenfeed_tests::note_bomb(c);
                     let bomb_miss = !c.c;
                     if branch_rel(c, bus, 0x90, 0x37, bomb_miss, 0xA4) {
                         disable = true;
@@ -6677,6 +6686,8 @@ fn update_shells<B: Bus>(c: &mut Cpu, bus: &mut B) {
                     if !jsr_to(c, bus, 0x8A, 0x68, 0x5F91) {
                         return;
                     }
+                    #[cfg(test)]
+                    crate::domain_shell_screenfeed_tests::note_flier(c);
                     let flier_miss = !c.c;
                     if branch_rel(c, bus, 0x90, 0x28, flier_miss, 0xA6) {
                         disable = true;

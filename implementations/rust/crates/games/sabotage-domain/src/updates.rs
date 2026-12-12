@@ -836,17 +836,261 @@ pub struct ShellCollisionWorld<'a> {
 /// frame-level divergence — the same posture as
 /// [`bomb_detonation_step`]'s `video_contact` input.
 ///
-/// Out of the domain, as in [`update_shells`]: the per-slot XOR erase
-/// (`$5ECA`), the final XOR draw (`$5F9B`), and the hit tails'
-/// score/sound/burst/RNG/shrapnel writes (`IncreaseScore`, `AddShrapnel`,
-/// `$6CD5`/`$6CD6`) — the routine-level parity tests pin those as
-/// machine witnesses.
+/// The hit tails' out-of-record writes (`AddShrapnel`, `IncreaseScore`,
+/// the `$6CD5`/`$6CD6` pair and the RNG/cursor they move) stay out of this
+/// entry point — pass [`ShellTails`] to [`update_shells_with_tails`] for the
+/// frame that models them. The per-slot XOR erase (`$5ECA`) and the final XOR
+/// draw (`$5F9B`) stay out of both: rendering, with no domain byte.
 pub fn update_shells_with_collisions(
     shells: &mut [Shell; SHELL_SLOTS],
     steerable: u8,
     gun_angle: u8,
     world: &mut ShellCollisionWorld<'_>,
     probe: impl Fn(u8, u8) -> bool,
+) {
+    let mut probe = probe;
+    shell_frame(shells, steerable, gun_angle, world, None, &mut probe);
+}
+
+/// Which family a shell hit tail served, in the machine's test order
+/// (`$5F7A` para → `$5F82` bomb → `$5F91` flier, first hit wins).
+///
+/// The variant carries the three numbers the tail is built from — its
+/// `AddShrapnel` kind byte, its `[$6CD5, $6CD6]` sound pair and its BCD
+/// score delta — because the machine derives all three from the same branch
+/// and no two of them share a value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ShellTailKind {
+    /// `$6018` hit with row offset `dy < 4`: the chute is stripped
+    /// (`status <- $FF`, the para survives as free fall), sound `3/0`,
+    /// a type-1 burst, **no score** (`$606A`/`$6070`/`$6089`/`$6096`).
+    ParaChute,
+    /// `$6018` hit with `dy >= 4`: the para dies (`status <- 0`, written
+    /// **unconditionally**), sound `4/0`, a type-0 burst, `+2`
+    /// (`$606E`/`$6070`/`$6089`/`$609D`/`$60A6`).
+    ParaBody,
+    /// `$5FCF` hit: the bomb dies (`status <- 0`), a type-3 burst at the
+    /// bomb's **live** position, sound `6/0`, `+$19`
+    /// (`$6010` → `$6B1D`/`$6B2F`/`$6B22`/`$6B2C`).
+    Bomb,
+    /// `$688A` hit: the flier dies (`status <- 0`), a type-2 burst at the
+    /// flier's **`old_*` mirror** with its velocity bytes as the biases,
+    /// sound `8/0`, `+5` (`$68E6`/`$690F`/`$6914`/`$691E`).
+    Flier,
+}
+
+impl ShellTailKind {
+    /// The `AddShrapnel` type byte this tail pushes (`$52E2`).
+    pub const fn frag_kind(self) -> u8 {
+        match self {
+            ShellTailKind::ParaChute => 1,
+            ShellTailKind::ParaBody => 0,
+            ShellTailKind::Bomb => 3,
+            ShellTailKind::Flier => 2,
+        }
+    }
+
+    /// The `[$6CD5, $6CD6]` pair this tail writes. The counter byte is `$00`
+    /// in all four branches (`$6075`/`$6B29`/`$691B`); the shrapnel-side
+    /// tails (`$5491`/`$5552`) never touch this pair at all, which is why
+    /// [`ShrapnelTails`] has no sound field and this one does.
+    pub const fn sound(self) -> [u8; 2] {
+        let effect = match self {
+            ShellTailKind::ParaChute => 3,
+            ShellTailKind::ParaBody => 4,
+            ShellTailKind::Bomb => 6,
+            ShellTailKind::Flier => 8,
+        };
+        [effect, 0]
+    }
+
+    /// The raw delta byte this tail hands `IncreaseScore` (`$5BB8`), which
+    /// adds it as **packed BCD** under `sed` — `$19` is nineteen points, not
+    /// twenty-five. The chute strip is the only shell tail with no delta.
+    pub const fn score_delta(self) -> u8 {
+        match self {
+            ShellTailKind::ParaChute => 0,
+            ShellTailKind::ParaBody => 2,
+            ShellTailKind::Bomb => 0x19,
+            ShellTailKind::Flier => 5,
+        }
+    }
+}
+
+/// One hit tail the frame ran, in run order.
+///
+/// The tails share the RNG, the score, the sound pair and the `$52E5` cursor,
+/// so per-caller equality needs the *sequence*, not just the totals: two
+/// frames can place the same number of fragments and still disagree about
+/// which shell scored first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ShellTailEvent {
+    /// The shell slot (`$42F5 + 9 * i`) whose probe hit produced this tail.
+    pub shell_slot: u8,
+    /// Which family was hit.
+    pub kind: ShellTailKind,
+    /// The target's own slot: para `0..8`, bomb `0..2`, flier `0..4`.
+    pub target_slot: u8,
+}
+
+/// What one `$5EAC` frame's hit tails did, counted as they ran.
+///
+/// Unlike [`ShrapnelTailReport`] there is no "ahead of / behind the loop"
+/// split: the shell loop walks shell slots, and the fragments it spawns land
+/// in the *shrapnel* pool, which this routine does not walk. Whether a
+/// fragment is seen this frame is decided by the `$52EE` frame's order in the
+/// caller, not here (open item: same-frame `$52EE`-after-`$5EAC` scheduling).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ShellTailReport {
+    /// Hit tails that ran — one burst each.
+    pub hit_tails: u16,
+    /// ... split by family, so a model that hits the wrong family cannot hide.
+    pub para_chute: u16,
+    pub para_body: u16,
+    pub bomb: u16,
+    pub flier: u16,
+    /// RNG advances `AddShrapnel` burned across this frame's bursts — one
+    /// `$5164` step per *scheduled* fragment, the schedule
+    /// `(rng_lo & $03) + COUNT_TAB[kind] + (rng_hi & $01)` fixed by each call's
+    /// entry RNG. Same accounting as [`ShrapnelTailReport::frag_attempts`].
+    pub frag_attempts: u16,
+    /// Pool slots the bursts claimed — **one count per write**, so two
+    /// bursts that land on the same slot count twice (the second overwrites
+    /// the first). The machine's own entry-vs-exit pool diff cannot see that
+    /// case; [`ShellTailReport::frags_distinct`] is the counter it can.
+    pub frags: u16,
+    /// Bit `s` set once any burst has written slot `s`.
+    pub frags_slot_bits: u16,
+    /// ... of which landed on a record that was still live (`status != 0`).
+    pub frags_overwritten: u16,
+    /// The tails in run order, at most one per shell slot.
+    pub events: [Option<ShellTailEvent>; SHELL_SLOTS],
+    /// How many `events` entries are filled.
+    pub event_count: usize,
+}
+
+/// The out-of-record writers the `$5EAC` hit tails reach: the shrapnel pool,
+/// the RNG, the score, the sound pair and the `AddShrapnel` scan cursor.
+///
+/// This is the shell-side twin of [`ShrapnelTails`], with two differences the
+/// ROM forces (see the `$52EE`/`$5EAC` contrast table in
+/// `docs/sabotage-domain-evaluation.md`):
+///
+/// - the sound pair `$6CD5`/`$6CD6` **is** in the shell tails and **is not**
+///   in the shrapnel tails — the shrapnel hit legs never write it, every shell
+///   hit tail does;
+/// - the tail order differs per family, and the two families disagree for the
+///   *same* family: the shrapnel para tail writes status and score **before**
+///   its burst (`$550C`/`$5522` precede `$553B`), the shell para tail runs
+///   sound → burst → status → score (`$6070`/`$6089`/`$609D`/`$60A6`). Since
+///   `IncreaseScore` XORs the delta into `rng_lo` (`$5BBE`), the order is
+///   directly observable in the next burst's fragment geometry — so the two
+///   families cannot share one tail helper.
+pub struct ShellTails<'a> {
+    /// The `$5850` pool the bursts scatter into (fourteen slots).
+    pub shrapnel: &'a mut [Shrapnel; SHRAPNEL_SLOTS],
+    /// `$42E4`/`$42E5` — the RNG both `AddShrapnel` and `IncreaseScore` move.
+    pub rng: &'a mut u16,
+    /// `$42EB`/`$42EC` — the score pair `IncreaseScore` adds to.
+    pub score: &'a mut Bcd16,
+    /// `[$6CD5, $6CD6]` — the sound effect/counter pair. Last tail wins;
+    /// a frame with no tail leaves it untouched, which the fixtures use as a
+    /// witness that a quiet frame really was quiet.
+    pub sound: &'a mut [u8; 2],
+    /// `$52E5` — the `AddShrapnel` scan cursor, carried in from the caller
+    /// (out-of-`$5EAC` spawn callers, and the `$52EE` tails, move it too).
+    pub shrapnel_cursor: &'a mut u8,
+    /// What the tails did. The frame accumulates into it and never clears it.
+    pub report: ShellTailReport,
+}
+
+impl ShellTailReport {
+    /// How many different pool slots this frame's bursts touched. This is the
+    /// counter a machine-side pool diff can reproduce even when two bursts
+    /// landed on the same slot, so it is the one the fixtures reconcile
+    /// against the board.
+    pub fn frags_distinct(&self) -> u16 {
+        u16::try_from(self.frags_slot_bits.count_ones()).unwrap_or(u16::MAX)
+    }
+}
+
+impl<'a> ShellTails<'a> {
+    /// `$510E`: one hit tail's burst, run at the machine's moment with the
+    /// machine's own parameter record. Counts the scheduled fragment steps
+    /// from the **entry** RNG (the schedule is read before the call burns it)
+    /// and tallies the slots the call claimed.
+    fn burst(&mut self, spawn: &ShrapnelSpawn) {
+        let before = *self.shrapnel;
+        let rng_entry = *self.rng;
+        self.report.frag_attempts +=
+            (rng_entry & 3) + u16::from(COUNT_TAB[spawn.kind as usize]) + ((rng_entry >> 8) & 1);
+        let result = add_shrapnel(self.shrapnel, *self.rng, *self.shrapnel_cursor, spawn);
+        *self.rng = result.rng;
+        *self.shrapnel_cursor = result.last_slot;
+        self.report.hit_tails += 1;
+        for (slot, (was, now)) in before.iter().zip(self.shrapnel.iter()).enumerate() {
+            if shrapnel_spawn_fields_match(was, now) {
+                continue;
+            }
+            self.report.frags += 1;
+            self.report.frags_slot_bits |= 1 << slot;
+            if was.status != 0 {
+                self.report.frags_overwritten += 1;
+            }
+        }
+    }
+
+    /// `$6CD5`/`$6CD6` plus the per-family counters and the event record, run
+    /// at the point in the tail where the machine writes the sound byte.
+    fn note(&mut self, shell_slot: usize, kind: ShellTailKind, target_slot: usize) {
+        self.sound.copy_from_slice(&kind.sound());
+        match kind {
+            ShellTailKind::ParaChute => self.report.para_chute += 1,
+            ShellTailKind::ParaBody => self.report.para_body += 1,
+            ShellTailKind::Bomb => self.report.bomb += 1,
+            ShellTailKind::Flier => self.report.flier += 1,
+        }
+        assert!(
+            self.report.event_count < SHELL_SLOTS,
+            "more hit tails than shell slots in one $5EAC frame"
+        );
+        self.report.events[self.report.event_count] = Some(ShellTailEvent {
+            shell_slot: shell_slot as u8,
+            kind,
+            target_slot: target_slot as u8,
+        });
+        self.report.event_count += 1;
+    }
+
+    /// `$60A2`/`$6B2C`/`$691E`: the tail's `IncreaseScore`, in its own slot of
+    /// the tail's order (the chute strip has no delta and never reaches here).
+    fn score(&mut self, kind: ShellTailKind) {
+        let delta = kind.score_delta();
+        if delta != 0 {
+            increase_score(self.rng, self.score, delta);
+        }
+    }
+}
+
+/// `$5EAC-$5FCE`: the eight-slot shell frame — motion, the two boundary
+/// retirements, the probe gate, the ordered parity legs and (optionally) the
+/// hit tails — shared by [`update_shells_with_collisions`] and
+/// [`update_shells_with_tails`].
+///
+/// The legs read the **live** records: a para the tails stripped to `$FF`
+/// this frame is still testable by a later shell (`$6018` gates on
+/// `old_status`, which nothing here writes), and a bomb or flier the tails
+/// cleared stays testable for the rest of the frame too, because the
+/// `$5FD1` bomb gate ORs `status` with the untouched `old_status` mirror —
+/// the machine's own "kill is not visible until the next frame's mirror
+/// re-latch", which the fixtures pin.
+fn shell_frame(
+    shells: &mut [Shell; SHELL_SLOTS],
+    steerable: u8,
+    gun_angle: u8,
+    world: &mut ShellCollisionWorld<'_>,
+    mut tails: Option<&mut ShellTails<'_>>,
+    probe: &mut dyn FnMut(u8, u8) -> bool,
 ) {
     assert!(
         steerable <= 1,
@@ -858,7 +1102,7 @@ pub fn update_shells_with_collisions(
             "gun angle {gun_angle} outside the 0..=52 contract"
         );
     }
-    for shell in shells.iter_mut() {
+    for (shell_slot, shell) in shells.iter_mut().enumerate() {
         if !shell.is_active() {
             continue;
         }
@@ -889,38 +1133,109 @@ pub fn update_shells_with_collisions(
                 // never runs.
                 continue;
             }
-            // `$5F7A`-`$5F91`: the caller's ordered parity tests. The
-            // first hit retires the shell ($5FBB) and the bcc skips the
-            // remaining routines.
+            // `$5F7A`-`$5F91`: the caller's ordered parity tests. The first
+            // hit retires the shell ($5FBB) and the bcc skips the remaining
+            // routines, so at most one tail runs per step.
             let mut hit = false;
-            for para in world.paras.iter_mut() {
+            let mut para_hit = None;
+            for (slot, para) in world.paras.iter_mut().enumerate() {
                 if shell_hits_para(x_hi as u16, y_hi, para) {
-                    // `$608C-$60A0`: the row offset decides the write —
-                    // a chute-row hit strips the chute ($FF, free fall),
-                    // a body-row hit kills the record.
-                    let row_diff = y_hi.wrapping_sub(para.old_y);
-                    para.status = if row_diff < 4 { 0xff } else { 0 };
-                    hit = true;
+                    para_hit = Some((slot, *para));
                     break;
                 }
             }
+            if let Some((slot, para)) = para_hit {
+                // `$605B-$6061`: the row offset picks the flag, and the flag
+                // *is* the burst's kind byte — chute rows (dy < 4) spawn a
+                // type-1 burst, body rows a type-0 one.
+                let chute = y_hi.wrapping_sub(para.old_y) < 4;
+                let kind = if chute {
+                    ShellTailKind::ParaChute
+                } else {
+                    ShellTailKind::ParaBody
+                };
+                if let Some(t) = tails.as_mut() {
+                    // $6070: sound first ...
+                    t.sound.copy_from_slice(&kind.sound());
+                    // ... $6089: the burst at the para's drawn position
+                    // (x / old_y) with the $02 y-velocity bias ...
+                    t.burst(&ShrapnelSpawn {
+                        kind: kind.frag_kind(),
+                        row: para.old_y,
+                        col_hi: para.x,
+                        y_velocity_bias_raw: 0x02,
+                        ..ShrapnelSpawn::default()
+                    });
+                }
+                // $6096/$609D: status after the burst, written
+                // unconditionally (the shrapnel-side para leg's $5517
+                // conditional clear is a different routine).
+                world.paras[slot].status = if chute { 0xff } else { 0 };
+                if let Some(t) = tails.as_mut() {
+                    // $60A6: score last, and only for a body row.
+                    t.score(kind);
+                    t.note(shell_slot, kind, slot);
+                }
+                hit = true;
+            }
             if !hit {
-                for bomb in world.bombs.iter_mut() {
+                let mut bomb_hit = None;
+                for (slot, bomb) in world.bombs.iter_mut().enumerate() {
                     if shell_hits_bomb(x_hi as u16, y_hi, bomb) {
-                        // `$600E-$6010`: status clears, old_status stays
-                        // (the $5FD1 gate ORs both fields).
-                        bomb.status = 0;
-                        hit = true;
+                        bomb_hit = Some((slot, *bomb));
                         break;
                     }
                 }
+                if let Some((slot, bomb)) = bomb_hit {
+                    // $6010: status clears first — the mirror stays, so the
+                    // slot remains testable (see the frame doc).
+                    world.bombs[slot].status = 0;
+                    if let Some(t) = tails.as_mut() {
+                        // $6B2F inside BombShotFx: the burst runs before the
+                        // sound write, and it reads the bomb's **live**
+                        // x_lo/x_hi/y — while the hit test above used
+                        // old_x_hi/old_y. Two coordinate sources, one frame.
+                        t.burst(&ShrapnelSpawn {
+                            kind: ShellTailKind::Bomb.frag_kind(),
+                            row: bomb.y,
+                            col_hi: bomb.x_hi,
+                            col_lo: bomb.x_lo.wrapping_add(3),
+                            ..ShrapnelSpawn::default()
+                        });
+                        // $6B22/$6B29, then the $6B2C tail call into
+                        // IncreaseScore(#$19) inside the same routine — a
+                        // BCD add, so nineteen points.
+                        t.sound.copy_from_slice(&ShellTailKind::Bomb.sound());
+                        t.score(ShellTailKind::Bomb);
+                        t.note(shell_slot, ShellTailKind::Bomb, slot);
+                    }
+                    hit = true;
+                }
             }
             if !hit {
-                if let Some(slot) =
-                    shell_hits_flier(x_hi as u16, y_hi, world.fliers, world.flier_bitmaps)
-                {
-                    // `$68E4-$68E6`: status clears, old_status stays.
+                let flier_hit =
+                    shell_hits_flier(x_hi as u16, y_hi, world.fliers, world.flier_bitmaps);
+                if let Some(slot) = flier_hit {
+                    // $68E6: status clears first, mirror stays.
                     world.fliers[slot as usize].status = 0;
+                    if let Some(t) = tails.as_mut() {
+                        let flier = world.fliers[slot as usize];
+                        // $690F: geometry from the old_* mirror, with the
+                        // velocity bytes used raw as the bias bytes ($510E
+                        // does the x8 itself).
+                        t.burst(&ShrapnelSpawn {
+                            kind: ShellTailKind::Flier.frag_kind(),
+                            row: flier.old_y,
+                            col_hi: flier.old_x_column,
+                            col_lo: flier.old_x_pixel,
+                            x_velocity_bias_raw: flier.x_velocity,
+                            y_velocity_bias_raw: flier.y_velocity,
+                        });
+                        // $6914/$691B, then $691E IncreaseScore(+5).
+                        t.sound.copy_from_slice(&ShellTailKind::Flier.sound());
+                        t.score(ShellTailKind::Flier);
+                        t.note(shell_slot, ShellTailKind::Flier, slot as usize);
+                    }
                     hit = true;
                 }
             }
@@ -940,6 +1255,54 @@ pub fn update_shells_with_collisions(
     }
 }
 
+/// `$5EAC-$5FCE` with the hit tails' out-of-record writes modelled: the same
+/// frame as [`update_shells_with_collisions`] *plus* the `AddShrapnel`
+/// bursts, the `IncreaseScore` adds, the `$6CD5`/`$6CD6` sound pair, the RNG
+/// they burn and the `$52E5` cursor they drag, all tallied into
+/// [`ShellTails::report`].
+///
+/// The three tails run the machine's own order per family, which is *not* one
+/// order for all three (the whole point of passing tails at all):
+///
+/// | tail | order |
+/// |---|---|
+/// | para chute `$6059` | sound `3/0` → burst(kind 1, `y_bias=$02`) → `status <- $FF` → *(no score)* |
+/// | para body `$6059` | sound `4/0` → burst(kind 0, `y_bias=$02`) → `status <- 0` → `+2` |
+/// | bomb `$6B1D` | `status <- 0` → burst(kind 3, **live** `x_lo+$03`/`x_hi`/`y`) → sound `6/0` → `+$19` (19 BCD) |
+/// | flier `$68F8` | `status <- 0` → burst(kind 2, **`old_*`** geometry, velocity bytes as biases) → sound `8/0` → `+5` |
+///
+/// The order is observable rather than cosmetic: `IncreaseScore` XORs its
+/// delta's low byte into `rng_lo` (`$5BBE`) before the decimal add, so a tail
+/// that scored before its burst would feed a different RNG into
+/// `AddShrapnel` and place different fragments. The para chute is the one
+/// tail with no score at all, so its burst sees the untouched RNG.
+///
+/// # Contracts
+///
+/// `steerable`/`gun_angle`/`probe` carry the same contract as
+/// [`update_shells_with_collisions`]. `tails.shrapnel_cursor` must carry the
+/// `$52E5` value the caller found on entry: out-of-`$5EAC` spawn callers
+/// (`$5DEA`'s muzzle burst is not one, but the `$52EE` tails and the
+/// para/flier explosion spawns are) move it between frames. `world
+/// .flier_bitmaps` must be resolved through `flier_addrs` × `flier_bmp_off`
+/// before the run, exactly as `$68C2-$68D8` does.
+///
+/// Out of the domain still: the XOR erase/draw of the shell pixel, the
+/// `$5C12` score-digit redraws that `IncreaseScore` performs into the seven
+/// text pages (screen-feed domain — see `domain_screenfeed_tests.rs`), and
+/// the `$5DEA` launch routine's own three-way RNG mix and `-1` score (a
+/// different routine, called by the fire branch, not by `$5EAC`). The tick
+/// keeps [`update_shells`]' motion-only slice (P46 contract).
+pub fn update_shells_with_tails(
+    shells: &mut [Shell; SHELL_SLOTS],
+    steerable: u8,
+    gun_angle: u8,
+    world: &mut ShellCollisionWorld<'_>,
+    tails: &mut ShellTails<'_>,
+    mut probe: impl FnMut(u8, u8) -> bool,
+) {
+    shell_frame(shells, steerable, gun_angle, world, Some(tails), &mut probe);
+}
 /// The state `fire_shell` touches: the shell records, the launch angle and
 /// the gun-destroy gate (read), the RNG and the score (written).
 ///

@@ -809,6 +809,44 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
    契约不变——不接线（屏仍由调用方喂，tick 维持 motion-only）。门禁：semantic --lib
    238 / domain lib 270 / 集成 3 / fmt 净 / clippy domain 0、semantic 22 全基线 /
    rustdoc domain 20、semantic 0 / check_generated OK。
+   **P68 `$5EAC` 炮弹链命中尾出域写者域化**（P67 候选①/②的炮弹侧）：`ShellTails`
+   （弹片池 + RNG + packed-BCD 分数 + **声音对 `$6CD5/$6CD6`** + `$52E5` 光标 + 报告）
+   与 `update_shells_with_tails`（碰撞腿共享体 `shell_frame(..., Option<&mut
+   ShellTails>, probe)`，collisions 版成薄包装）把四支尾的出域写者接进帧模型。
+   ★三尾次序与弹片族 `$52EE` **相反 ⇒ 两族不可共用 tail helper**：para `$6059`
+   = sound(3|4) → burst(kind 1|0，取 `para.x`/`old_y`，`y_bias=#$02`) →
+   `status←$FF/0`（**无条件**，对比弹片 `$5517 beq` 的条件写）→ 仅 body 之后 `+2`；
+   bomb `$6010→$6B1D` = `status←0` → burst kind3 取 **live** `x_lo+$03/x_hi/y`
+   （碰撞判据 `$5FCF` 却用 `old_x_hi/old_y`——同帧两套坐标源各自都对）→ sound 6/0 →
+   `+$19`；flier `$68E6→$68F8` = `status←0` → burst kind2 取 **`old_*` 镜像** +
+   自身速度字节当 bias → sound 8/0 → `+5`；弹片侧 para 尾是 status/score 先于 burst
+   （`$550C`/`$5522` 早于 `$553B`）——**同一家族在两链里次序相反**，而 `$5BBE EOR
+   $42E4` 把 delta 低字节 XOR 进 `rng_lo`，次序在下一 burst 的碎片几何上立即可见。
+   ★ROM 勘正：bomb 分数 `lda #$19` + `sed` ⇒ **BCD 十九点，不是旧备忘录的 +25**
+   （测试钉 `0x0099 + $19 = 0x0118`）。★`frag_attempts` **不可**由 RNG excess 反解
+   （`$5164` 无 CLC 的活进位链使每步是 `$CF7B` 或 `$CF7C`，excess 只能定界；首版
+   固定步长反解的假精度断言已删）。`frags` 是写入次数、`frags_distinct()` 是去重
+   槽位数（两次 burst 可砸同槽，机器 pool diff 看不见这种塌缩，故另存
+   `frags_slot_bits` 并按去重口径核板）。探针格见证规则：`$5ECA` 擦除格（循环前）
+   必须与探针格不相交，探针格只允许等于本弹 `$5F9B` 出射画格（循环后）——否则快照
+   是该例程自己的输出而非其输入。声音对是炮弹族独有（弹片命中尾从不写它）。
+   **P68a `$5EAC` 屏门自然可达性取证**（同批，`domain_shell_screenfeed_tests`）：
+   8 种子 ×2 档 ×2000 帧合计 `probe_calls=662891 gate_lits=2353 para_ran=2353
+   para_hits=258 bomb_ran=2095 bomb_hits=0 flier_ran=2095 flier_hits=118
+   bomb_live_probes=0` ⇒ 自然对局 376 枚炮弹靠探针退役，para/flier 高频可达、
+   **bomb 可达性为零**（亮门带活炸弹的探针一次都没有，是几何不可达而非样本不足）；
+   恒等式 `para_ran ≡ gate_lits`、`bomb_ran ≡ gate_lits − para_hits`、
+   `flier_ran ≡ bomb_ran − bomb_hits` 把 para→bomb→flier 首中即停钉成计数方程；
+   ★seed 987654 在炮弹链不再是零命中线（弹片线 P65a 它是）：baseline
+   `50443 探针/157 亮门 → 13 para + 8 flier`。阳性对照 ×4（para 先中 / para 空→bomb
+   / bomb 空→flier / 亮门全空可分辨）。钉死：`domain_shell_tails_tests` ×8（四尾各一
+   + 两弹同帧链（事件序、后写覆盖先写、BCD 累加）+ 满池放弃扫描与覆写 + 静默帧
+   负对照「RNG/光标/池/分数/声音全不动」+ 同列双伞兵首槽短路）与
+   `domain_shell_screenfeed_tests` ×7。契约不变——不接线（`clock.rs::tick` 维持
+   motion-only `update_shells`，屏馈送属判据层）。门禁：semantic --lib 253
+   （238+8+7）/ domain lib 270 / 集成 3 / fmt 净 / clippy 本批两新文件 0 警告
+   （`domain_frame_head_tests` 19、`domain_turret_input_tests` 22 为 12-11 既有基线）
+   / rustdoc domain 20、semantic 0 / check_generated OK。
 
 5. **前端接入**：原生/WASM 渲染端口；兼容后端继续作为回归 oracle。
 
@@ -1101,6 +1139,27 @@ OK——见第 5 节）。P68 候选（深化方向）：① 屏馈送扩到炮�
 其余调用方接法（炸弹 `AddBombShrapnel` type-3、炮击 type-3/4——spawn 纯函数已在域内，
 差在各链命中尾次序接线）；③ 域内 HIRES 像素模型（终局自足，重工程）；④ 多列挖掘
 扩展（P59 候选②，仍开放）。
+—P68 落地：候选①的炮弹侧 + 候选②合批——`$5EAC` 四支命中尾的出域写者（AddShrapnel
+burst、`IncreaseScore`、声音对 `$6CD5/$6CD6`、`$52E5` 光标）接进帧模型
+（`ShellTails`/`update_shells_with_tails`，碰撞腿共享体 `shell_frame`），P63 的帧级
+场景从此在尾上也逐字节闭合。★本批最值钱一条＝**同一家族在两条链里次序相反**：弹片侧
+para 尾 status/score 先于 burst，炮弹侧 para 尾是 sound→burst→status→score，而
+`IncreaseScore $5BBE` 把 delta 低字节 XOR 进 `rng_lo` ⇒ 次序在下一 burst 的碎片几何上
+直接可观测，两族不可共用 tail helper（合并会造出一条机器上不存在的次序）。★两条勘正/
+自纠：bomb 分数是 `lda #$19` 配 `sed` ⇒ BCD **+19** 而非旧备忘录的 +25；`frag_attempts`
+不能由 RNG excess 反解（`$5164` 无 CLC 的活进位链 ⇒ 每步 `$CF7B` 或 `$CF7C`，excess
+只够定界），首版按固定步长反解的假精度断言删除。`frags`（写入次数）与
+`frags_distinct()`（去重槽位）分账——两次 burst 砸同槽时机器 pool diff 只认后者。
+同批 P68a 取证：8 种子 662,891 次探针 / 2,353 亮门 / 376 枚自然退役（para 258 +
+flier 118、**bomb 0 且 `bomb_live_probes=0`** ⇒ bomb 尾在自然对局里几何不可达，只能靠
+阳性对照与受控夹具钉），seed 987654 在炮弹链不再是零命中线。钉死
+`domain_shell_tails_tests` ×8 + `domain_shell_screenfeed_tests` ×7；门禁 semantic --lib
+253 / domain 270 / 集成 3 / fmt 净 / clippy 本批文件 0 / rustdoc domain 20、semantic 0
+/check_generated OK——见第 5 节）。P69 候选（深化方向）：① `$510E` 其余调用方的命中尾
+接法（炸弹 `AddBombShrapnel` type-3、炮击 type-3/4 的帧级次序——spawn 纯函数与 tail
+骨架均已在域内，差在逐链核 ROM 接参）；② 域内 HIRES 像素模型（终局自足，重工程）；
+③ 多列挖掘扩展（P59 候选②，仍开放）；④ 同帧 `$52EE`-after-`$5EAC` 调度——炮弹尾产的
+碎片当帧是否被弹片链看见（`ShellTailReport` doc 挂的 open item）。
 
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。
