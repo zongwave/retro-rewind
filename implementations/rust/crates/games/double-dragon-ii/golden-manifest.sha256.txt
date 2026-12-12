@@ -1,0 +1,76 @@
+# dd2 golden data manifest — the identity of every byte the Rust domain
+# differential reads.
+#
+# Regenerate:  cargo run --offline -p double-dragon-ii --example regen_golden_manifest -- --write
+# Compare:     cargo run --offline -p double-dragon-ii --example regen_golden_manifest -- --check
+# Audited by:  cargo test -p double-dragon-ii --offline --test golden_audit
+#
+# Layout, one file at a time:
+#   pinned      <sha256> <bytes> <repo-relative-path>
+#   unconsumed  -        -      <repo-relative-path>
+# followed by '#claim: <one sentence>' for pinned, '#note: <one sentence>' for
+# unconsumed. A claim is written by hand: the generator copies an existing one
+# and never invents a new one (a new path comes out as TODO-CLAIM and fails).
+#
+# pinned = a reader in this crate opens the file (golden_audit::CHANNELS) and
+# the sha256/byte pair below is re-computed by tests/golden_audit.rs.
+# unconsumed = the file sits in an audited directory but no reader here opens
+# it; registered so it cannot join a differential unnoticed, not pinned.
+#
+# A pin proves IDENTITY, not correctness: it says the bytes diffed today are
+# the bytes somebody reviewed. Whether the recording is a faithful account of
+# the original program is a claim of the JS producer's evidence documents.
+#
+# Re-recording a golden is a deliberate act: re-run the generator with --write,
+# rewrite the affected claim, and name the golden in the commit message.
+# No test ever rewrites this file.
+pinned 899449b396b58d9134c09ad1217fdea8a741eab2ebb5374399cd6b15ca8fe895 249402 implementations/js/games/doubledragon_js/workshop/tapes/dd2_advtail_grid_v1.jsonl
+#claim: Machine execution of the record stream's advance tail $B139, the re-dispatch head $AE66 it jumps into and the stubs $B147/$B149 over planted contexts: pins post = pre + adv (high byte takes only the low byte's carry) and the (head << 1) & $FF index into $AE79.
+pinned 311323b0fee77c6c968a38344746a215cfaeed17d9eb929b694604ab690959da 776302 implementations/js/games/doubledragon_js/workshop/tapes/dd2_advtail_live_v1.jsonl
+#claim: The 1,695 real hops plus 552 stub entries off three call tapes, including the row-head byte that has to be read through the tape's own MMC3 mapping.
+pinned 221a9f49923c60a939b377e4dd656cf6f8f95d3dfe29c0a914dbf3af982bc8a0 1036195 implementations/js/games/doubledragon_js/workshop/tapes/dd2_gate_grid_v1.jsonl
+#claim: Machine execution of the distance gate $B210 over its collapsible domain (all ring deltas x relevant thresholds x a finite composition layer): machine-level only.
+pinned 7dfbf2b7b13631ec19320fc0408297162b6835fa7750ea12597687507369139d 309725 implementations/js/games/doubledragon_js/workshop/tapes/dd2_gate_live_v1.jsonl
+#claim: The live $B210 call contexts off the three tapes, replayed through the gate law.
+pinned 1d3c3a66d58ceb919cc839e990808e4a715cd13dad1232d243c4b5d46f1ce3b8 780062 implementations/js/games/doubledragon_js/workshop/tapes/dd2_hitgate_grid_v1.jsonl
+#claim: Machine execution of the enable gate $B14B..$B20F over 134,672 stratified points including per-point machine node paths: machine-level only.
+pinned d29316b157680fff8a4405a0496aa0de10a2d0dda2849b6695e36e9c91373557 330873 implementations/js/games/doubledragon_js/workshop/tapes/dd2_hitgate_live_v1.jsonl
+#claim: The 2,242 distinct entry contexts behind the 8,887 real enable-gate calls, replayed against the tape's own observed exit rather than the producer's counters.
+pinned 829c85f989ed0be560fa5708fad91a541b942970f094ebaf3f86ea835e89da8d 871062 implementations/js/games/doubledragon_js/workshop/tapes/dd2_kernel_grid_v1.jsonl
+#claim: Machine execution of the motion kernel $9E38 over all 65,536 (theta,dist) input pairs: the total-domain witness for R-MOVE-1's numeric law, where the trace band itself only ever samples 21 pairs.
+pinned 6e5fecda715e3a0d4ef579e4cec725b0fe11491bd2869c4f4b742f5f0983b698 2830730 implementations/js/games/doubledragon_js/workshop/tapes/dd2_nest_grid_v1.jsonl
+#claim: Machine execution of the nested-dispatch family k7/k8/k17 of the attribute-vector table: machine-level only, and it does not name R-MOVE-2.
+pinned ece41307e159e697ee9d623d3de2e99f04acf4986e38c53f02bd4877abd4043a 4620465 implementations/js/games/doubledragon_js/workshop/tapes/dd2_postgate_grid_v1.jsonl
+#claim: Machine execution of the two stations downstream of the enable gate ($AD9B..$ADC5 and $ADC6..$AE20) over 134,652 stratified points, node paths included: machine-level only.
+pinned b6d98b083c80ae86b2543e995d7386032a27ddb8e28e6cf5c9169fb69a505b87 420421 implementations/js/games/doubledragon_js/workshop/tapes/dd2_postgate_live_v1.jsonl
+#claim: The 227 distinct entry contexts behind the 1,896 real downstream calls, replayed against the tape's own observed dispatch target, cells and rts target.
+pinned 0f4ddc936a84a6765e31a247be003bc06b3309cbd84df4a6ccfa4fc6dc271d73 404644 implementations/js/games/doubledragon_js/workshop/tapes/dd2_predicate_grid_v1.jsonl
+#claim: Machine execution of the predicate routine $B35A over all 65,536 ring differences: machine-level filter semantics only, no domain meaning and no R-* name.
+pinned 76a664d9015eef3197ee1d23190cc1a22638ad842c67beafeace3977d9bba5f5 1169786 implementations/js/games/doubledragon_js/workshop/tapes/dd2_predicate_live_v1.jsonl
+#claim: The 12,493 real $B35A calls of the three gameplay tapes as machine-level contexts, replayed against ring16's law.
+pinned df525c8ff98d60ebf04863d73af9814aa36ed3a67abaf538e7911ae82898f93b 28704 implementations/js/games/doubledragon_js/workshop/tapes/dd2_record_domain_v1.jsonl
+#claim: The record-domain image that the loader channel uses as its domain data: a recording of RAM content, not a rule.
+pinned 2741f72b915ea7b56464c76c5e8ec2fc4c68133ee147f0b39af40ac0f8bd95b4 2125249 implementations/js/games/doubledragon_js/workshop/tapes/dd2_record_grid_v1.jsonl
+#claim: Machine execution of the record-domain loader $B3D8..$B4D1: addressing layer 16,384 total plus three 2^16 arithmetic tables, machine-level only.
+pinned d86bbbcf11cd9b69a63f7ed97027299fb52fc33f19e84a375a2f5c3ee17abd61 2926478 implementations/js/games/doubledragon_js/workshop/tapes/dd2_rowhandler_grid_v1.jsonl
+#claim: Machine execution of the eight motion-write members (k = 0, 5, 6, 12, 13, 14, 15, 16) of the 18-entry attribute-vector table $AE79 over 14,380 planted contexts on 75 layers: machine-level only.
+pinned 2a97b1c7dca60b3271c15920993cc31434fc38ae066fe829d40a0b9d88b55dd6 485854 implementations/js/games/doubledragon_js/workshop/tapes/dd2_rowhandler_live_v1.jsonl
+#claim: The 1,024 live handler entries off the three tapes, where the model has to produce the row-head byte out of the cartridge viewport itself; doubles as the nest channel's cross-check source.
+pinned e4727563398ece7538c0993d8f713d332c42949fabec4883eb6ea47411bcbccc 215556 implementations/js/games/doubledragon_js/workshop/tapes/dd2_rowinterp_grid_v1.jsonl
+#claim: Machine execution of the record-row interpreter's three stations ($AE21 head, $AE38 patch tail, $AE66 re-dispatch head) over 2,898 stratified points incl. dispatch target and node path: machine-level only.
+pinned a9ae68a25a27759a5a7aeb44727c6b4beb4852672eb3e7335f47eb8c9ee29846 6249402 implementations/js/games/doubledragon_js/workshop/tapes/dd2_rowinterp_live_v1.jsonl
+#claim: The 2,651 distinct live entry contexts the three real tapes judge for those three stations (310 dispatch-head, 2,030 attribute-vector, 311 patch-tail).
+pinned 2f18657334531b3434fcb8f23e83f5d5a56c42c5708b6098ad789d4da2623edc 1165523 implementations/js/games/doubledragon_js/workshop/tapes/dd2_state_predicate_grid_v1.jsonl
+#claim: Machine execution of the six-field state predicate $B394: per-field totality times a sampled conjunction, machine-level only.
+pinned ac01c2e326fdc377c0b0430e792954b8194b960640f08d1a3fad89c05d7b5efa 13810 implementations/js/games/doubledragon_js/workshop/tapes/dd2_state_predicate_live_v1.jsonl
+#claim: The live $B394 call contexts off the tapes that carry the conjunction sample, machine-level only.
+pinned adf52bf60ba8ed3a18bd36530160be6d89caaa42de1d4039197af2870a52b15d 940898 implementations/js/games/doubledragon_js/workshop/tapes/trace_play1.jsonl
+#claim: dd2-trace/v1 frame-by-frame domain projection (mode/occ/x16/y16/st) of tape play1, recorded by the zero-ROM JS runtime: the scene/entity baseline every domain diff is read against.
+pinned 1ebc3a3a3f491564baf723abfa8de466877dea53661cb5c2bc89abbfb58aa894 2094349 implementations/js/games/doubledragon_js/workshop/tapes/trace_play1_v2.jsonl
+#claim: dd2-trace/v2 (v1 superset + $420/mflg/sflg/beat/step/sacc/smag/pad/pad2/inp): the per-frame witness for R-PAD-1's input edge latch and for the pad pipeline anchor.
+pinned ab6f12f1952115fc72fb5c6609654b4812f600c3dc23edc5e706673056d5fa24 2750505 implementations/js/games/doubledragon_js/workshop/tapes/trace_play1_v3.jsonl
+#claim: dd2-trace/v3 (v2 superset + 24-bit coordinate third byte + mev call-grain stream): the K inputs and T write-backs that the R-MOVE-1 tick wiring is diffed against at event grain (v3 limitation 2 rules out frame-end diffing).
+unconsumed - - implementations/js/games/doubledragon_js/workshop/tapes/dd2_arith_grid_v1.jsonl
+#note: P5c15 attribute-vector arithmetic family (dd2-arith-grid/v1, k1..k4): registered so it cannot enter a Rust differential unreviewed; this crate has no reader for it yet.
+unconsumed - - implementations/js/games/doubledragon_js/workshop/tapes/dd2_source_domain_v1.jsonl
+#note: Physical PRG image channel (dd2-source-domain/v1): produced for the JS line and read by no reader in this crate — registered so it cannot enter a Rust differential unreviewed.

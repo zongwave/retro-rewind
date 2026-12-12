@@ -163,6 +163,18 @@
 //! `R-*` name and no path into [`Game::tick`], and a clean replay here is again
 //! **not** evidence that this crate can reproduce walking or sliding.
 //!
+//! Verification plumbing, **not** a rule channel: [`golden_audit`] pins the
+//! *identity* of every golden this crate reads — the path helpers in the
+//! modules above are the inventory, `golden-manifest.sha256.txt` records
+//! sha256 + byte count + one sentence on what each file is being used to prove,
+//! and `tests/golden_audit.rs` re-computes it. Files that sit next to the
+//! golden but that no reader here opens are registered as `unconsumed` (seen,
+//! not pinned), so they cannot join a differential unnoticed. This adds no
+//! `R-*` name, no phase in [`Game::tick`] and no new sampling: a pin says the
+//! bytes diffed today are the bytes somebody reviewed, and says nothing about
+//! whether the recording is faithful — that claim stays with the JS producer's
+//! evidence documents.
+//!
 //! Uncertainty policy: addresses/semantics are only asserted where the JS
 //! idiom layer or the battle-tested bot reader provides evidence; anything
 //! else stays `TODO(evidence)` — never guessed into existence.
@@ -173,6 +185,7 @@ pub mod domain;
 pub mod game;
 pub mod gate;
 pub mod gate_grid;
+pub mod golden_audit;
 pub mod hitgate;
 pub mod hitgate_grid;
 pub mod kernel_grid;
@@ -200,6 +213,14 @@ pub use gate::{
     Leg, Stations, INPUT_BYTES, LEGS, SEG_BITS,
 };
 pub use gate_grid::{GateGrid, GateLive};
+pub use golden_audit::{
+    active_overrides, audit as audit_golden, audit_live as audit_golden_live, audited_dirs,
+    consumed_relative_paths, default_manifest_path, hash_file, helper_for, probe_world,
+    repo_relative, resolve as resolve_golden_helper, sha256_hex, tapes_dir, Channel, Entry,
+    Finding as GoldenFinding, Kind as GoldenKind, Manifest as GoldenManifest, World as GoldenWorld,
+    AUDITED_EXTENSIONS, CHANNELS as GOLDEN_CHANNELS, HEADER as GOLDEN_MANIFEST_HEADER,
+    OVERRIDE_ENV_VARS as GOLDEN_OVERRIDE_ENV_VARS,
+};
 // `gate` already owns the short names `Gate` and `Exit` at crate root, so the
 // seventh channel's types travel under prefixed aliases rather than shadowing
 // the distance gate's.

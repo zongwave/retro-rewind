@@ -1582,3 +1582,91 @@ CI 覆盖问题的镜像。**只加触发条件，不动任何作业步骤**；�
 现全量：`cargo test -p double-dragon-ii --offline` 15 个 `test result` 全绿、共 **195** 条通过
 （lib 13、`model_vs_trace` 5＋1 ignored，其余与接线批次一数不差）；
 `cargo clippy -p double-dragon-ii --offline --all-targets` 零警告；`cargo fmt --all -- --check` 干净。
+
+## golden 数据审计链（P5c16，2026-12-12；**零规则扩展**：不命名 `R-*`、不给 `Game::tick()` 接相位、不改任何既有断言的口径或阈值）
+
+**这条补的是哪一处缺口**：上一节 ④ 把 `workshop/tapes/**` 列进了 CI 的 `paths`，于是"数据被动过 ⇒ Rust 作业会重跑"成立；
+但"跑的是哪一份数据、是不是大家认的那一份"此前无人作证——`tests/trace_golden.rs` 里没有任何校验和痕迹。
+本节把"外部 manifest ↔ CI"之间这段补成"外部 manifest ↔ **身份钉** ↔ CI"，并且只做这一件。
+
+**清单从读者来，不从目录来**：`src/golden_audit.rs::CHANNELS` 逐条登记本 crate 的 golden 读者——本 crate 读 golden 的
+入口只有各模块顶部的 `default_*_path()` helper（除 nest 两个外都带 env 覆盖），共 **24 个 helper ⇒ 去重 23 个文件**
+（`dd2_rowhandler_live_v1.jsonl` 被 rowhandler 与 nest 两条通道共用）。审计**调用这些 helper 本身**取路径，
+所以"清单"与"真正读它的代码"不能各说各话；helper 换了文件名 ⇒ `HelperDrift` 红，env 覆盖存在 ⇒ 审计**拒绝在被动过手脚的世界上跑**。
+审计范围＝这些读者打开的扩展名（现只有 `.jsonl`）：同目录的输入带 `*.json`、`*.bin`、生产者笔记 `*.gate.txt`、子目录 `sweep/`
+**不在审计内**——越过这条界属于生产端边界变更，另批处理，不由审计顺手扩张。
+
+**身份钉在哪**：`implementations/rust/crates/games/double-dragon-ii/golden-manifest.sha256.txt`（Rust 侧，
+**不放** `implementations/js/**`，那里由主 agent 持有）。每条＝路径 + sha256 + 字节数 + 一句话"这份数据在证明什么"：
+**pinned 23 条**（合计 32,795,995 字节 ≈ 31.3 MiB）／**registered-unconsumed 2 条**
+（`dd2_source_domain_v1.jsonl`＝物理 PRG 图像通道、`dd2_arith_grid_v1.jsonl`＝P5c15 属性向量算术族 k1..k4，本 crate **无读者**
+⇒ **登记但不钉**：既不会被漏看，也不能未经登记就进入差分）。
+
+**失配分类，各自一条断言，不靠同一条兜底**（`tests/golden_audit.rs`，23 测；一次哈希遍历由 `OnceLock` 共享，全套 ≈4.6s）：
+
+| 失配 | 独占证人 |
+|---|---|
+| ① 内容变了（sha256 不符）| `every_pinned_hash_matches_the_bytes_on_disk` |
+| ② manifest 有、文件没了 | `every_registered_file_is_present` |
+| ③ 文件在、manifest 没登记 | `every_audited_file_on_disk_is_registered` |
+| ④ 字节数不符（哈希仍对）| `every_pinned_byte_count_matches_the_data` |
+| ⑤ 钉了却没写"在证明什么" | `every_pinned_entry_states_its_claim` |
+| ⑥ 读者开着它却没钉 | `every_reader_is_pinned` |
+
+另有：`sha256_matches_the_reference_vectors`（本 crate **自带**的无依赖 SHA-256 先过 NIST 三例——workspace 锁文件不在本 crate 写边界内，
+故不引第三方 crate——再对 golden）、`hash_file_matches_whole_buffer_hash`（分块读＋部分块缓冲 与 整块哈希，在 64 KiB 读边界与每个
+`mod 64` 填充情形上一致）、`the_manifest_file_is_byte_stable_under_regeneration`（manifest 必须等于自身数据的规范化渲染）、
+`malformed_manifest_lines_are_rejected_not_skipped`（**畸形行报错而非跳过**——会跳过坏行的 manifest 从那一行起就不再审计）、
+`the_manifest_lives_on_the_rust_side`、`the_audit_scope_is_what_the_readers_open`，
+以及 `the_clean_synthetic_world_is_silent` ＋ 六条 `*_fires_the_*_class_and_only_that`：**合成世界**逐类造反例并要求
+"恰好只有这一类响"。合成夹具这一对（干净夹具必须 0 finding ＋ 每类恰好一条）是**永久性的空变异自检**：
+干净夹具若不静默，上面任何一条都是恒真腿；反之某类若被别类顺带兜住，"只有这一类"就会红。
+
+**再生成路径（不许测试悄悄更新自己）**：
+
+```text
+cargo run --offline -p double-dragon-ii --example regen_golden_manifest -- --write   # 重写
+cargo run --offline -p double-dragon-ii --example regen_golden_manifest -- --check   # 只比对，drift ⇒ 退出码 1
+```
+
+脚本落点 `examples/regen_golden_manifest.rs`。生成器只算路径与哈希，**不发明 claim**：已有 claim 逐字搬过去，
+新路径写成 `TODO-CLAIM` 并以退出码 1 要求人工补写；审计同样拒绝任何 claim 为空或含 `TODO-CLAIM` 的 pinned 条目
+（工具不许凭空造出"这份数据在证明什么"）。**约定（新增，与 ④ 的 CI 触发条件配合生效）**：重录任一 golden 后，
+必须在同一笔提交里显式跑一次 `--write`、重写受影响的那句 claim，并在**提交说明里点名改了哪份 golden**；
+任何测试都不写这份 manifest，`golden_audit::audit` 只把它当数据读。
+
+**变异电池 6 条（先过空变异自检，再跑满 16 套件；改前备份＋改后 sha256 还原核对＝`49b9c2750e2e…46fb5` 逐字回原）**：
+
+| 变异 | 空变异自检（干净基线上被比较的值确实会变）| 结果 |
+|---|---|---|
+| M1 `trace_play1_v3.jsonl` 的 pinned sha256 改一个 hex 字符 | 基线上"登记值==实算值"成立（`ab6f12f19521…`），第 41 字符 `d→0` | 被抓 2 条：① ＋ `the_live_audit_is_silent`（规范化渲染自洽 ⇒ 字节稳定腿**按设计保持绿**）|
+| M2 删掉 `dd2_nest_grid_v1` 的条目与其 claim | 该文件在磁盘上、基线上确有此条目 | 被抓 7 条：③ ＋ ⑥ ＋ 四条**样本数下限**腿（pinned 22<23、登记 24<25）＋ 汇总腿 |
+| M3 登记一个磁盘上不存在的 `dd2_ghost_channel_v1.jsonl`（**插进规范化位置**）| 该路径基线上确实不存在；插入行本身字节稳定 | 被抓 2 条：② ＋ 汇总腿；字节稳定腿仍绿 ⇒ 证明 ② 不是被它顺带兜住的 |
+| M4 `dd2_record_domain_v1` 字节数 28704→28703（哈希不动）| 基线上"登记字节数==真实 28704" | 被抓 2 条：④ ＋ 汇总腿 |
+| M5 删掉 `dd2_kernel_grid_v1` 的 `#claim:` 行 | 基线上该行存在且 203 字符非空 | 被抓 3 条：⑤ ＋ 汇总腿 ＋ 字节稳定腿（渲染会补出空 claim ⇒ 顺带红，如实登记）|
+| M6 把 `dd2_gate_live_v1` 降级成 `unconsumed`（数据一字未动）| 基线上它是 pinned 且真被 `gate_grid::default_gate_live_path` 读 | 被抓 6 条：⑥ ＋ 汇总腿 ＋ 三条 pinned 下限腿 ＋ 字节稳定腿；**这条正是哈希钉自己-cover 不到的那类**：数据完好、哈希仍对，差分却在读一份没有钉的数据 |
+
+无一条是构造性空变异：每条自检都在基线上核过"被比较的值会变"，且 6/6 都有独占证人变红。
+
+**哈希钉证明什么、不证明什么**：它只证明"今天参与差分的这 25 份数据＝有人审过并登记过的那一份"，
+以及"没有第四份数据能在无人登记的情况下进入差分"。它**不**证明 golden 本身录对了（录像是 JS 生产端各 evidence 文档的事）；
+**不**证明差分有意义（本审计一条规则都不跑，也不碰 `Game::tick()`）；**不**证明审计目录之外不存在别的 golden
+（扫描被扩展名与目录集界住，越界是生产端边界变更）；更**不**代替 ①..⑥ 之外的规则证人——它管数据身份，不管语义。
+
+现全量：`cargo test -p double-dragon-ii --offline` **16** 个 `test result` 全绿（新增 `golden_audit` 23 条；其余 195 条与上批逐字相同，
+既有的 R-PAD-1／R-MOVE-1 断言一字未改）；`cargo clippy -p double-dragon-ii --offline --all-targets` 零警告；
+`cargo fmt -p double-dragon-ii -- --check` 干净。
+
+**主 agent 独立复核（不采信交付自述）**：清单、哈希、退出码全部另跑一遍。① 用 `python hashlib` 独立重算全部 23 条 pinned 的
+sha256 与字节数：23/23 逐条相符，合计 32,795,995 字节；② 独立数一遍 `src/` 里的读者 helper（含 `v2`／`v3` 这类带数字的名字，
+正则必须允许数字，只写 `[a-z_]*` 会少数三条）：**24 个**，与 `CHANNELS` 条目数相等；③ 独立列 tapes 目录：磁盘 `.jsonl` 25 份
+＝23 pinned ＋ 2 unconsumed，"在盘未登记"与"登记不在盘"两个方向都是空集；④ `--check` 退出码 0（`manifest up to date: 23 pinned,
+2 registered-unconsumed`）；⑤ `cargo test -p double-dragon-ii --offline --no-fail-fast` 复跑：**16 套件 218 passed / 0 failed**；
+`cargo clean -p` 后 clippy 全量重跑零警告；`cargo fmt -p double-dragon-ii -- --check` 干净。
+
+**★复核查出的残余缺口（登记为开放项，本批不修，修它属于扩范围）**：清单本身仍是**手写**的。类③
+（`every_audited_file_on_disk_is_registered`）能兜住的是"审计目录里冒出一份新 `.jsonl`"；如果将来某批新增一个读者 helper，
+把它指向**审计目录之外**的目录、或让它打开 `.jsonl` 以外的扩展名，`probe_world` 的目录扫描看不见它，`CHANNELS` 里也没有它的条目，
+于是这条通道**静默地**不受审计——没有任何测试要求"第 25 个 helper 必须进 `CHANNELS`"。现存的
+`data_outside_the_audited_directories_is_reported_as_off_scope` 只审判"已经写进 manifest 且落在审计目录外"的条目，兜不住这种情形。
+候选修法（另批）：`build.rs` 式源码扫描或 `include_str!` 汇总各模块 helper 名单，把"读者集合"从人工登记变成编译期事实。
