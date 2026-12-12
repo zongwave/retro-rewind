@@ -1,0 +1,17 @@
+# 首跑之前的第 0 跑：电池 harness 自己崩了（不是判据证据，登记为量具自纠 §7⑬）
+# 现象＝rc=1、stdout 里没有任何 BA*/电池总计 行——正是「崩溃不是证据」的形态。
+# 机理＝base[b] 存的是 (stdout, OBS集) 元组，VACUOUS 探测把元组直接喂给 vec()→splitlines。
+# 修法＝vec(base[b][0])。崩溃发生在 BA10/BA11 的 VACUOUS 分支，前面的 CAUGHT 判定被一起带走。
+Traceback (most recent call last):
+  File ".../workshop/evidence/p5b50_battery.py", line 101, in <module>
+    got=list(ex.map(one,CASES))
+  File ".../concurrent/futures/_base.py", line 619, in result_iterator
+    yield _result_or_cancel(fs.pop())
+  File ".../concurrent/futures/thread.py", line 59, in run
+    result = self.fn(*self.args, **self.kwargs)
+  File ".../workshop/evidence/p5b50_battery.py", line 98, in one
+    v="VACUOUS" if (vec(out)==vec(base[b]) and rc==0) else ...
+  File ".../workshop/evidence/p5b50_battery.py", line 72, in vec
+    [l.strip() for l in out.splitlines() if l.strip().startswith(("[PASS]","[FAIL]","[OBS]"))
+AttributeError: 'tuple' object has no attribute 'splitlines'
+rc=1

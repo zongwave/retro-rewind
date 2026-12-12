@@ -1,0 +1,8 @@
+net in-window entry/jmp: 787 787
+per-tick (entry.f - jmp.f) 直方: {0: 785, 1: 2}
+hist entry: {1: 111, 2: 562, 3: 111, 402: 2} hist jmp: {1: 110, 2: 564, 3: 110, 402: 2}
+dj!=0 的 tick 下标: [244, 474]
+  tick#244 jmp.f=3715 entry.f=3716 | entry 侧邻间隔 [3, 1] | jmp 侧邻间隔 [2, 2]
+  tick#474 jmp.f=4575 entry.f=4576 | entry 侧邻间隔 [3, 2] | jmp 侧邻间隔 [2, 3]
+直方差 entry-jmp: {1: 1, 2: -2, 3: 1}
+带 0 jmp 站的 rti 复入帧号: [3716, 4447, 4576] ∩ 切断帧号: [3716, 4576]

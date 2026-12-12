@@ -1,0 +1,26 @@
+# P5b50 交付跑与钉值复验（工具 tools/tickframe_forensics.js，同一份定稿字节）
+
+带  档名键                       两跑逐字节  rc  带钉重跑
+0  tape_play1|6000|w3227      SAME  rc=0  钉值对拍 差异=0
+1  tape_long|6000             SAME  rc=0  钉值对拍 差异=0
+2  tape_advance_p1|12000      SAME  rc=0  钉值对拍 差异=0
+3  tape_bot9|12000            SAME  rc=0  钉值对拍 差异=0
+
+带钉重跑与首跑的差：只允许差「钉值行」与「总计/钉值未录行」两行 ⇒
+  band0: 读数逐字节相同
+  band1: 读数逐字节相同
+  band2: 读数逐字节相同
+  band3: 读数逐字节相同
+
+总计行（首跑 a ＝ 带钉重跑）：
+  band0   总计 PASS=10 FAIL=0 OBS=1 ｜带钉   总计 PASS=10 FAIL=0 OBS=1
+  band1   总计 PASS=9 FAIL=0 OBS=2 ｜带钉   总计 PASS=9 FAIL=0 OBS=2
+  band2   总计 PASS=9 FAIL=0 OBS=2 ｜带钉   总计 PASS=9 FAIL=0 OBS=2
+  band3   总计 PASS=9 FAIL=0 OBS=2 ｜带钉   总计 PASS=9 FAIL=0 OBS=2
+
+## 补丁后第三次复验（C5a 摘掉与 C5b 重复的 schedWin 布尔腿＋dropentry 改按 entry 自身序号跳）
+四带重跑读数与上表首跑**逐字节相同**（只差钉值行/总计行），钉值对拍差异仍全 0：
+  band0: 读数 SAME＋钉值对拍 差异=0
+  band1: 读数 SAME＋钉值对拍 差异=0
+  band2: 读数 SAME＋钉值对拍 差异=0
+  band3: 读数 SAME＋钉值对拍 差异=0
