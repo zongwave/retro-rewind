@@ -6800,3 +6800,27 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 ⑩ 交领域线口径定案（已投 Bacon）：要 tick 轴请固定站点并写明是哪一个——带 0 上 `ph$0800e` 净＝787、`ph$08000` 剔 rti 净＝787，事件数与 Δ`$04A5` 相同、帧归属最多差一帧；别按 `$8000` 的 `onEnd` 到站数算 tick（raw 790 含 3 笔 rti 复入）；任何帧间隔结论必须带「观测站＋是否剔 rti」两个限定。本批不改变 P5c17 的 golden 不可逐帧复算结论。
 
 ⑪ 纪律照旧：R-MOVE-2 不命名、候选派发模型仍称「候选」、`Game::tick()` 不连、golden／idiom／契约／通道／trace 采集器一字未改、Rust 领域 crate 零改动零 stage（`implementations/rust/**` 的未提交改动属领域线 Bacon）、sabotage 零改动零 stage（staged 名单 sabotage 命中 0）。
+
+## 第三十一段（本批＝P5b51 装载位 `$4A,x` bit7：置位/清除初始化块的进入条件；远端 `1eaab2c`，基线 origin/main `a1847a0`＝sabotage P70a；本地 main 未推进＝本批改走临时 worktree 私有 index 提交）
+
+① 本批答 P5b22 §11-1/§11-2「那 11 个 `sta $4a,x` 站所在的初始化块，什么条件走到那句写入」。**答＝由守卫时刻的 `$43,x` bit7 决定**：11 站所在初始化块的头守护全是 `lda $43,X` + `bmi <落点>`，四带逐调用四格全落在对角（FP=FN=0，FP 含 `noguard|1`）。守卫判定量的身份也钉住了：头守护执行时 `A==$43,x` 命中 100%，走向是 bit7 的纯函数（b7=0 一律 fall、b7=1 一律 taken，零反例），同段其它分支因 `A≠$43,x` 被排除。
+
+② **`ph$087b9` 的 D 派发时刻 bit7 不是进入条件**：两个极性各有 32/252 违例，它自己的守卫 `ph$87af` 在汇合点之后测 `dec $55,X`。反向伴随读数＝初始化块跑过后同槽下次派发 bit7=1，唯一例外是 anim6 的 `ph$0868d lda #$0 / sta $43,X`（登记未归属）。
+
+③ 新量具四件（不动已发表工具）：`tools/armcond_static.js`（静态层：`$4a..$50` 写手普查按写指令寻址模式归组＋跨例程 CFG 支配集＋head-guard 判定＋TAIL-AMBIG 标记；产物 `evidence/p5b51_static.md|json` 与 99 站名册 `p5b51_sites.json`，动态层默认读它互校，四带差异 0）、`tools/armcond_life.js`（采集层，钩派发站 `ph$080c7`／22 条相对分支／入口＋入口旗／目标 STA／干预还原／落点／`$4a..$50` 总线写）、`tools/armcond_life2.js`（分析层 C0..C8）、`tools/armcond_ivdiff.js`（干预对照）。
+
+④ 判据：四带 `FAIL=[]`；C5 恒等（`Δ$03c1,x` == 后一次派发 bit7==0?1:0）带 0 **2358/2358**；C3e 向量表证人带 0 **407/407**；C6 名册内 W⇄S 38 vs 38 失配 0；名册外写手带 0 共 171 笔（`ph$81dd` 75／`ph$81fd` 69／`ph$ae49` 19／`ph$8585` 4／`ph$1389d` 3／`ph$137f4` 1）；四带 stdout other=0、挂点物理址失配 0、W 未反解 0、entered 全部「从入口直落」。
+
+⑤ 定点干预四条：E0 假手术 20 命中、干预前事件流 395 条逐行相同、全局读数不变；E1（i7=18 anim6 slot0 force1）f3355 fall→taken、该站 STA 1→0、全局 STA 12→7；E2（force0）7 次 taken→fall、STA 0→1、全局 STA 12→28；E1b（i7=56 knockback slot2 force1）9 命中、f3940 fall→taken、STA 4→0。**归因边界＝只有第一个命中点是单变量，其后已级联分叉**。工具口径：干预必须带 `--iv-i7`，否则 20 次命中全落别的 handler、全靠兜底还原＝没牙。
+
+⑥ 变异电池 `evidence/p5b51_battery.py` 19 条（跑前写死预期）＝BASE 1／CAUGHT 14／VACUOUS 2（dropP、onlyF）／THROW 2／BAD 0。两条预期修正留档：routesel 首版构造性空（窗口里没 E）；flipbit7all 首版预期 VACUOUS 而实测 `FAIL=["C5"]`＝预期错了，`ph$080b4` 的 `inc $03c1,x` 坐在 `bmi ph$80b7` 之前，这条计数恒等本身就是 bit7 的第二个机器证人。
+
+⑦ 量具勘正六条：B 层 `dec()` 的 target 是逻辑 16 位而 `physOf()` 返物理址，走向必须跑完指令后在逻辑空间比；`dec().text` 对单字节隐含指令会把下一字节附成 imm（`asl #$a8` 实为 `ASL A`），判型用 `mn/md/len/bytes` 不用 text 正则；S 层配对判据一律 `retAt(0)===0x8067`（`jsr $80ad` 压 `ph$08067`，扫描环 `pha` 压槽号）；E 锚点＝入口＋1 与头守护同址，故「E 计数＝守卫计数」是构造使然而非独立证人，独立证人是 C3e（项偏移＝低 7 位×2，**不是** 2×i7）；C5 方向按「后一次派发」而非同帧；11 站里 10 站的守卫落点是两腿汇合点，P 层降格为观察量（dropP 登记 VACUOUS）。
+
+⑧ 可重复性＝交付四带×两跑 stdout/pin 逐字节相同（cmp 八对全 SAME）；入库后以归档 jsonl 复算，`armcond_life2` 输出与归档 analysis 逐字节相同、电池合计与归档 battery_out 逐字节相同。复现命令随批入库（`evidence/p5b51_runs.sh`、`evidence/p5b51_iv.sh`、文档 §6）；事件级 jsonl 沿用旧口径不入库。
+
+⑨ 本批不证明＝`$43,x` bit7 之外字段语义；117 个 `$43,x` 写手里谁在什么条件下清 bit7（anim6 `ph$0868d` 与 state26 `ph$087a2/$087a7/$087b3` 只见形态未成表）；`ph$0a026` 是否就是置 bit7 的手（未单独钩）；带外行为（带 0 只有槽 0/2/3 被派发）；清除站对 `$4a,x` 其它位的写入语义；不给派发时机下结论。开放项照旧五条见证据文 §8。
+
+⑩ 交领域线口径（已投 Bacon）：滑行 `d=3` 是 pose7scale_b 初始化块的一次性装载（`ph$08810`），此后由 `$43,x` bit7 保证该块不再重跑；各块装载值 a=2／b=3／knockback=3／slot_init_tail_b=4／state72=1；领域侧应写成「首次进入该状态」的转换守卫，不是帧计数器。
+
+⑪ 纪律照旧：R-MOVE-2 不命名、候选派发模型仍称「候选」、`Game::tick()` 不连、golden／idiom／契约／通道／trace 采集器一字未动；sabotage（apple-87）零改动零 stage（其 P70a `a1847a0` 正是本批基线）；`implementations/rust/**` 的未提交改动属领域线 sub-agent，本批零 rust 文件入库。本段纯追加、零删除。
