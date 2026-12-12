@@ -1,0 +1,23 @@
+# P5b44 sha256 清单（stdout/jsonl 产出于 /tmp/p44；标「入库」者随本批提交）
+# 重新计算: sha256sum <path>
+
+e438d9ecb13a3162d96f5062a9b6c495c26bd9e1ca31c4211ac6cc4e6d473daa  tools/loadtrigger_chain.js  bytes=55261  入库
+07f9736fd1a0c063dbfacd2e1994d0abe04bbe45fd41375f188f957c2e5e466e  evidence/p5b44_load_trigger.md  bytes=16020  入库
+679178b23ad0ffdb9da07e1b88d7268b428df924e51d157ec3d6b0cf2f1bd290  evidence/p5b44_battery.py  bytes=7731  入库
+b6174ce724d8ff8ed039c52d8c975145b755b6b8646c15363227f4e00a7ba3ac  evidence/p5b44_battery_out.txt  bytes=5455  入库
+07ef9c229b82abf875253f96c22cff6c2decc2fb331b5363e9b2330284acdbfe  evidence/p5b44_battery_out_run1.txt  bytes=5136  入库（首遍实跑，保留判读来路）
+e13031722013a09b24f98959aff166df4c99b445e0ed9a56b2072e616b3e64ec  evidence/stdout/D_smoke_a.txt  bytes=8603  入库
+e13031722013a09b24f98959aff166df4c99b445e0ed9a56b2072e616b3e64ec  evidence/stdout/D_smoke_b.txt  bytes=8603  入库
+0bda8ea0a8a469d7a4e77ee92eb62113a0910665a0f6dc81ed27df6f89d802ed  evidence/stdout/D_main_a.txt  bytes=13172  入库
+0bda8ea0a8a469d7a4e77ee92eb62113a0910665a0f6dc81ed27df6f89d802ed  evidence/stdout/D_main_b.txt  bytes=13172  入库
+fc1fe945f3e9eeea261ff728ca755e4cfa1dc5d9310722215a4990ec02c976b5  evidence/stdout/D_full_a.txt  bytes=13236  入库
+fc1fe945f3e9eeea261ff728ca755e4cfa1dc5d9310722215a4990ec02c976b5  evidence/stdout/D_full_b.txt  bytes=13236  入库
+dbb792aa3468fb8093e52dbd3891d0081d5b4d0abcbd85c0175cb46a107bc720  evidence/stdout/D_adv_a.txt  bytes=16015  入库
+dbb792aa3468fb8093e52dbd3891d0081d5b4d0abcbd85c0175cb46a107bc720  evidence/stdout/D_adv_b.txt  bytes=16015  入库
+4ba682ee5411278a6e21bf818ab6f2a0eb354ab8c87812d0de69b53b9effc5d9  evidence/stdout/D_bot_a.txt  bytes=14730  入库
+4ba682ee5411278a6e21bf818ab6f2a0eb354ab8c87812d0de69b53b9effc5d9  evidence/stdout/D_bot_b.txt  bytes=14730  入库
+c192013e112fa7248043feba39b8468a0b5c75ca2802d9879e3144e1cac08c1e  /tmp/p44/PIN_smoke.txt  bytes=8648  临时（PIN 提取档，不入库；入库件为工具里的 PIN 表）
+3eaf591494020917a8e4a06c4c8f11fea6a768da376d62484de31764c2dc8070  /tmp/p44/PIN_main.txt  bytes=13217  临时（PIN 提取档，不入库；入库件为工具里的 PIN 表）
+bb57663658ba72aef76f7e085d5b70ded4ac1de34ce79e751c5ecba49ce0a439  /tmp/p44/PIN_full.txt  bytes=13280  临时（PIN 提取档，不入库；入库件为工具里的 PIN 表）
+e6096ad6a5b50bb1aa4e697165e01a54ed6591973a6403e6a191e40a9f63ac17  /tmp/p44/PIN_adv.txt  bytes=16053  临时（PIN 提取档，不入库；入库件为工具里的 PIN 表）
+7a549070cf2f922807950413bf08e76e9b0c4d80abe71475e3526a12256d4ed9  /tmp/p44/PIN_bot.txt  bytes=14774  临时（PIN 提取档，不入库；入库件为工具里的 PIN 表）

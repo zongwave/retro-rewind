@@ -1,0 +1,111 @@
+PIN[tape_long|6000]={"siteCnt":{"8f18|ph$18817":1,"9039|ph$18fab":1,"92d5|ph$18b12":2,"8f18|ph$18b43":1,"8f18|ph$188c5":1,"92d5|ph$188f0":31},"fetchE":36,"fetchDisp":3,"fetchPlain":33,"initE":1,"disp17":{"ph$18817":1,"ph$188c5":1,"ph$188ec":0,"ph$1893f":0,"ph$189f3":0,"ph$18b43":1,"ph$18bb8":0,"ph$18bc4":0,"ph$18be2":0,"ph$18c06":0,"ph$18c3c":0,"ph$18ce0":0,"ph$18e82":0,"ph$192cb":0,"ph$196bf":0,"ph$19740":0,"ph$1990c":0},"callers":{"派发口@ph$18f18@script_cmd_dispatch_8f18":3,"ph$18b12@slot_rec_load_8b12":2,"ph$188f0@script_flag_dispatch_88f0":31},"pairs":{"0x00/0x00":3,"0x00/0x01":1,"0x00/0x02":32},"firstFrames":{"派发口 ph$18f18":1769,"ph$18b12":3243,"ph$188f0":5799},"initCallers":{"ph$18fac@cmd_pack_spawn_8fa9":1},"acts":3,"actPair":{"ph$18817 op=0x00 → ph$18fa9":1,"ph$18b43 op=0x01 → ph$19086":1,"ph$188c5 op=0x07 → ph$190bc":1},"vecOutside":{},"writers":{"$0423 | ph$1fd7b sta ($4),Y @page4_fill_shift":1,"$0422 | ph$1fd7b sta ($4),Y @page4_fill_shift":1,"$0422 | ph$1ed63 sta $0422 @main_init_ed0d":1,"$0422 | ph$1ee33 sta $0422 @attract_screen_init_ee28":1,"$0423 | ph$1ee38 sta $0423 @attract_screen_init_ee28":1,"$0423 | ph$1880e sta $0423 @init_svc_8800":1,"$0423 | ph$18b40 inc $0423 @stage_slot_svc_8b25":2,"$0423 | ph$188c2 inc $0423 @skip_tramp_88c2":2},"vals":{"$0422":{"0x00":3},"$0423":{"0x00":4,"0x01":2,"0x02":1}},"nestDist":{"nest=1":3},"opDist":{"op=0x00":1,"op=0x01":1,"op=0x07":1},"takeover":1,"orphanOp":0,"orphanRtr":0,"unattrib":0,"ptrChecked":36,"ptrBad":0,"xBad":0,"banks":{"F@ph$192d5":36,"I@ph$19039":1},"vec9039":["8F6D#0→ph$18fa9@cmd_pack_spawn_8fa9","8F6D#3→ph$190bd@cmd_boot_chain_90bd","8F6D#9→ph$1914b@cmd_full_spawn_914b"],"writerOfFetch":{"422←ph$1ee33 sta $0422":36,"423←ph$1880e sta $0423":3,"423←ph$18b40 inc $0423":1,"423←ph$188c2 inc $0423":32},"shellDist":{"派发口 depth=1":3,"普通站 depth=0":33},"shellBad":0,"peerBad":0,"actRows":[{"f":1769,"caller":"ph$18817@init_svc_8800","in17":1,"op":"0x00","nest":1,"nestInit":1,"nestDisp":1,"handler":"ph$18fa9@cmd_pack_spawn_8fa9","vecMatch":1,"vecInRoster":1,"closed":"rtr","tail":"8fa9"},{"f":5647,"caller":"ph$18b43@stage_slot_svc_8b25","in17":1,"op":"0x01","nest":1,"nestInit":0,"nestDisp":1,"handler":"ph$19086@cmd_stage_reset_9086","vecMatch":1,"vecInRoster":1,"closed":"rtr","tail":null},{"f":5797,"caller":"ph$188c5@skip_tramp_88c2","in17":1,"op":"0x07","nest":1,"nestInit":0,"nestDisp":1,"handler":"ph$190bc@cmd_rts_90bc","vecMatch":1,"vecInRoster":1,"closed":"rtr","tail":null}],"callerPairs":{"派发口 0x00/0x00":1,"ph$18b12 0x00/0x00":2,"派发口 0x00/0x01":1,"派发口 0x00/0x02":1,"ph$188f0 0x00/0x02":31}}
+== P5b44 装载触发条件（tape=tape_long 帧 0..5999 钉键=tape_long|6000）==
+[链1 静态名册] jsr $92d5=6 站／jsr $9039=3 站／jsr|jmp $8f18=17 站；record_pair_fetch_92d5 体 20 条逐字节合＋体内分支 0；cmd_init_9039 体 10 条合
+   [92d5] 站点 ph$188c9 20d592 span归属=rec_eq4_88c9 带内命中=0 首中=（本带无）
+   [92d5] 站点 ph$188f0 20d592 span归属=script_flag_dispatch_88f0 带内命中=31 首中=f5799
+   [92d5] 站点 ph$18a07 20d592 span归属=mode34_89f7 带内命中=0 首中=（本带无）
+   [92d5] 站点 ph$18a37 20d592 span归属=mode34_89f7 带内命中=0 首中=（本带无）
+   [92d5] 站点 ph$18b12 20d592 span归属=slot_rec_load_8b12 带内命中=2 首中=f3243
+   [92d5] 站点 ph$18f18 20d592 span归属=script_cmd_dispatch_8f18 带内命中=3（该站点同时是派发例程入口 ⇒ 命中取派发侧） 首中=（本带无）
+   [9039] 站点 ph$18fab 203990 span归属=cmd_pack_spawn_8fa9 带内命中=1 首中=（本带无）
+   [9039] 站点 ph$190bf 203990 span归属=cmd_boot_chain_90bd 带内命中=0 首中=（本带无）
+   [9039] 站点 ph$1914d 203990 span归属=cmd_full_spawn_914b 带内命中=0 首中=（本带无）
+   [8f18] 派发站点带内命中（17 站，命令从哪条路径进派发）：
+      ph$18817 span归属=init_svc_8800 命中=1
+      ph$188c5 span归属=skip_tramp_88c2 命中=1
+      ph$188ec span归属=rec_eq4_88c9 命中=0
+      ph$1893f span归属=script_flag_dispatch_88f0 命中=0
+      ph$189f3 span归属=attract_flag_89e9 命中=0
+      ph$18b43 span归属=stage_slot_svc_8b25 命中=1
+      ph$18bb8 span归属=pad_hint_gate_8b56 命中=0
+      ph$18bc4 span归属=far_skip_8bbc 命中=0
+      ph$18be2 span归属=timer_tick1_8bc8 命中=0
+      ph$18c06 span归属=timer_tick4_8be6 命中=0
+      ph$18c3c span归属=swing_svc_8c0a 命中=0
+      ph$18ce0 span归属=boss_meter_8c5b 命中=0
+      ph$18e82 span归属=hold_timer_8e60 命中=0
+      ph$192cb span归属=cmd_next_92c6 命中=0
+      ph$196bf span归属=grab_pair_service_9683 命中=0
+      ph$19740 span归属=grab_pair_service_9683 命中=0
+      ph$1990c span归属=pad_select_service_98e4 命中=0
+[链1 向量表] TBL-8F6D 连续 30 槽 op=0x00..0x1d（X=ASL(op) 不进位支）；所谓高表 TBL-8FA5 就是这张表的尾两槽 $8fa5/$8fa7（ASL 进位支，op=$80/$81）：
+   8F6D#0 op=0x00 → $8fa9 ph$18fa9 宿主=cmd_pack_spawn_8fa9 ⟨9039站宿主⟩
+   8F6D#1 op=0x01 → $9086 ph$19086 宿主=cmd_stage_reset_9086
+   8F6D#2 op=0x02 → $90bc ph$190bc 宿主=cmd_rts_90bc
+   8F6D#3 op=0x03 → $90bd ph$190bd 宿主=cmd_boot_chain_90bd ⟨9039站宿主⟩
+   8F6D#4 op=0x04 → $90c9 ph$190c9 宿主=cmd_count_load_90c9
+   8F6D#5 op=0x05 → $90d1 ph$190d1 宿主=cmd_arena_init_90d1
+   8F6D#6 op=0x06 → $910a ph$1910a 宿主=cmd_hint80_910a
+   8F6D#7 op=0x07 → $90bc ph$190bc 宿主=cmd_rts_90bc
+   8F6D#8 op=0x08 → $912d ph$1912d 宿主=cmd_mode_trip_912d
+   8F6D#9 op=0x09 → $914b ph$1914b 宿主=cmd_full_spawn_914b ⟨9039站宿主⟩
+   8F6D#10 op=0x0a → $911e ph$1911e 宿主=cmd_hint03_911e
+   8F6D#11 op=0x0b → $9168 ph$19168 宿主=cmd_flag35_set_9168
+   8F6D#12 op=0x0c → $916f ph$1916f 宿主=cmd_demo_init_916f
+   8F6D#13 op=0x0d → $9191 ph$19191 宿主=cmd_f5_reset_9191
+   8F6D#14 op=0x0e → $91d0 ph$191d0 宿主=cmd_msg_init_91d0
+   8F6D#15 op=0x0f → $9199 ph$19199 宿主=cmd_demo_mode_9199
+   8F6D#16 op=0x10 → $91e6 ph$191e6 宿主=cmd_flag5f_3_91e6
+   8F6D#17 op=0x11 → $91ec ph$191ec 宿主=cmd_flag5f_1_91ec
+   8F6D#18 op=0x12 → $91a7 ph$191a7 宿主=cmd_score_init_91a7
+   8F6D#19 op=0x13 → $91e0 ph$191e0 宿主=cmd_snd08_91e0
+   8F6D#20 op=0x14 → $91f2 ph$191f2 宿主=cmd_boss_init_91f2
+   8F6D#21 op=0x15 → $9241 ph$19241 宿主=cmd_ptrs_set_9241
+   8F6D#22 op=0x16 → $924c ph$1924c 宿主=cmd_snd_ind_924c
+   8F6D#23 op=0x17 → $90bc ph$190bc 宿主=cmd_rts_90bc
+   8F6D#24 op=0x18 → $9254 ph$19254 宿主=cmd_player_reset_9254
+   8F6D#25 op=0x19 → $92ae ph$192ae 宿主=cmd_relaunch_92ae
+   8F6D#26 op=0x1a → $92b5 ph$192b5 宿主=cmd_hud_set_92b5
+   8F6D#27 op=0x1b → $92c0 ph$192c0 宿主=cmd_flaga5_40_92c0
+   8F6D#28 op=0x1c → $92c6 ph$192c6 宿主=cmd_next_92c6
+   8F6D#29 op=0x1d → $92ce ph$192ce 宿主=cmd_flag34_set_92ce
+   8FA5#0 op=0x80 → $92c6 ph$192c6 宿主=cmd_next_92c6
+   8FA5#1 op=0x81 → $92ce ph$192ce 宿主=cmd_flag34_set_92ce
+   ⟨9039 站宿主⟩＝该向量的 handler span 里含 jsr $9039 站：8F6D#0→ph$18fa9@cmd_pack_spawn_8fa9, 8F6D#3→ph$190bd@cmd_boot_chain_90bd, 8F6D#9→ph$1914b@cmd_full_spawn_914b
+[链2 入口归属] 装载入口的 JSR 站（jsrPh＝栈上返回址再退一字节＝JSR 指令自身）：
+   ph$188f0@script_flag_dispatch_88f0 ×31 首次=f5799
+   ph$18b12@slot_rec_load_8b12 ×2 首次=f3243
+   派发口@ph$18f18@script_cmd_dispatch_8f18 ×3 首次=f1769
+[链2b 派发口装载] jsr 站＝ph$18f18 的入口=3／普通站点侧=33；层位读数={"普通站 depth=0":33,"派发口 depth=1":3} 在场性反例=0 栈槽同伴证人反例=0（★派发例程第一条指令即 jsr $92d5 ⇒ 这一站没有独立的"站点 JSR 执行"事件，只有派发侧）
+[链3 装载输入] 入口时刻 $0422/$0423 读数分布：{"0x00/0x00":3,"0x00/0x01":1,"0x00/0x02":32}
+[链3 站点侧值域] （站点＝JSR 指令本身；X 由体内 txa/pha 保，出口守恒见 C6）
+   ph$188f0 站点快照=31 次（入口按 jsr 站归属=31）X={"14":31} $0422={"0x00":31} $0423={"0x02":31}
+   ph$18b12 站点快照=2 次（入口按 jsr 站归属=2）X={"1":2} $0422={"0x00":2} $0423={"0x00":2}
+[链3 指针复算] 可核样例=36（复算＝入口时刻按体内算法独立算 TBL-992D→$29:$2A→($29),Y；观测＝体内两条 lda ($29),Y 的实际地址）失配=0
+   #3 f1769 $0422=0x00 $0423=0x00 表@$992d=0x4b,0x99 → 复算 ptr=$994b eff=$994b/$994c｜观测 ["$994b","$994c"] 游标最近写手 422←ph$1ee33 sta $0422 423←ph$1880e sta $0423
+   #7 f3243 $0422=0x00 $0423=0x00 表@$992d=0x4b,0x99 → 复算 ptr=$994b eff=$994b/$994c｜观测 ["$994b","$994c"] 游标最近写手 422←ph$1ee33 sta $0422 423←ph$1880e sta $0423
+   #9 f4413 $0422=0x00 $0423=0x00 表@$992d=0x4b,0x99 → 复算 ptr=$994b eff=$994b/$994c｜观测 ["$994b","$994c"] 游标最近写手 422←ph$1ee33 sta $0422 423←ph$1880e sta $0423
+   #12 f5647 $0422=0x00 $0423=0x01 表@$992d=0x4b,0x99 → 复算 ptr=$994b eff=$994d/$994e｜观测 ["$994d","$994e"] 游标最近写手 422←ph$1ee33 sta $0422 423←ph$18b40 inc $0423
+   #15 f5797 $0422=0x00 $0423=0x02 表@$992d=0x4b,0x99 → 复算 ptr=$994b eff=$994f/$9950｜观测 ["$994f","$9950"] 游标最近写手 422←ph$1ee33 sta $0422 423←ph$188c2 inc $0423
+   #17 f5799 $0422=0x00 $0423=0x02 表@$992d=0x4b,0x99 → 复算 ptr=$994b eff=$994f/$9950｜观测 ["$994f","$9950"] 游标最近写手 422←ph$1ee33 sta $0422 423←ph$188c2 inc $0423
+[链3 写手名册] $0422/$0423 写入站点：
+   $0422 | ph$1ed63 sta $0422 @main_init_ed0d ×1
+   $0422 | ph$1ee33 sta $0422 @attract_screen_init_ee28 ×1
+   $0422 | ph$1fd7b sta ($4),Y @page4_fill_shift ×1
+   $0423 | ph$1880e sta $0423 @init_svc_8800 ×1
+   $0423 | ph$188c2 inc $0423 @skip_tramp_88c2 ×2
+   $0423 | ph$18b40 inc $0423 @stage_slot_svc_8b25 ×2
+   $0423 | ph$1ee38 sta $0423 @attract_screen_init_ee28 ×1
+   $0423 | ph$1fd7b sta ($4),Y @page4_fill_shift ×1
+[链3 写手值域] {"$0422":{"0x00":3},"$0423":{"0x00":4,"0x01":2,"0x02":1}}
+[链4 派发激活] 共 3 次；op 分布={"op=0x00":1,"op=0x01":1,"op=0x07":1}；单次激活内装载次数分布={"nest=1":3}；尾跳接管 8fa9=1；无激活 op=0；无激活伪返回=0
+[链4 表外 op] （声明＝30 槽 op 0x00..0x1d；落在名册外＝op≥$1e 读到 $8fa9 起的代码字节，登记不判红）：（本带无）
+   ph$18817 op=0x00 → ph$18fa9 ×1
+   ph$188c5 op=0x07 → ph$190bc ×1
+   ph$18b43 op=0x01 → ph$19086 ×1
+   #2 f1769 caller=ph$18817(init_svc_8800,17站内=是) $0422=0x00 $0423=0x00 op=0x00 装载嵌套=1 9039嵌套=1 派发嵌套=1 表={"side":"TBL-8F6D","op":"0x00","idx":0,"tbl":"$8f6d","pred":"$8fa9","predPh":"ph$18fa9","zp":"$8fa9","zpMatch":1,"inRoster":1,"got":"$8fa9"} 落点=ph$18fa9(cmd_pack_spawn_8fa9) 匹配=1 名册内=是 闭合=rtr 尾跳=8fa9
+   #11 f5647 caller=ph$18b43(stage_slot_svc_8b25,17站内=是) $0422=0x00 $0423=0x01 op=0x01 装载嵌套=1 9039嵌套=0 派发嵌套=1 表={"side":"TBL-8F6D","op":"0x01","idx":1,"tbl":"$8f6f","pred":"$9086","predPh":"ph$19086","zp":"$9086","zpMatch":1,"inRoster":1,"got":"$9086"} 落点=ph$19086(cmd_stage_reset_9086) 匹配=1 名册内=是 闭合=rtr
+   #14 f5797 caller=ph$188c5(skip_tramp_88c2,17站内=是) $0422=0x00 $0423=0x02 op=0x07 装载嵌套=1 9039嵌套=0 派发嵌套=1 表={"side":"TBL-8F6D","op":"0x07","idx":7,"tbl":"$8f7b","pred":"$90bc","predPh":"ph$190bc","zp":"$90bc","zpMatch":1,"inRoster":1,"got":"$90bc"} 落点=ph$190bc(cmd_rts_90bc) 匹配=1 名册内=是 闭合=rtr
+[链4 9039 入口归属] ph$18fac@cmd_pack_spawn_8fa9 ×1
+[PASS] C1 静态名册＋体自检：站点 92d5=6/9039=3/8f18=17；体自检实跑 30/30 条；体内分支=0；向量表 30+2 项（后 2 项与低表槽 28/29 同址）
+[PASS] C2 装载入口恒等（普通站点侧）：非派发口站点合计=33 非派发口入口=33（入口总=36 派发口=3） 未归属=0
+[PASS] C2b 派发口装载＝派发激活：派发口入口=3 派发激活=3 在场性反例=0 栈槽同伴证人反例=0 单次激活内派发口装载次数≠1 的激活=0 层位读数={"普通站 depth=0":33,"派发口 depth=1":3}（★派发例程第一条指令就是 jsr $92d5 ⇒ 一次激活恰好一次派发口装载）
+[PASS] C3 9039 入口三重恒等：站点合计=1 入口=1 命中=1 未归属=0
+[PASS] C4 bank 证人单一：读数={"F@ph$192d5":36,"I@ph$19039":1}（同一逻辑址若落在两个物理 bank ⇒ 这里先红，不许按逻辑址合并例程）
+[PASS] C5 指针独立复算＝体内观测：可核样例=36 失配=0
+[PASS] C6 X 进出守恒：入口=36 出口登记=36 不守恒=0
+[PASS] C7 派发激活闭合：激活=3 未闭合=0 无激活的 op 读数=0 无激活的伪返回=0 尾跳接管=1
+[PASS] C8 handler 落点＝表值预测：可核激活=3 失配=0
+[PASS] C9 $0422/$0423 写手全反解：写入笔数={"$0422":3,"$0423":7} 反解不出={}
+[PASS] C10 钉值对拍（键=tape_long|6000）：全 32 项一致
+[总计] 11/11 PASS（另有 0 条空判据 OBS＝本带无可核样本，不参与 PASS/FAIL）
