@@ -1,0 +1,43 @@
+MA01  被抓                           args: --mv-dir
+      实跑: {"missing": [], "extra": [], "fails": ["C3b", "C4"]}
+      说明: 走向恒记 taken：fall 侧全归零 ⇒ 走向钉与断点钉都必须红
+MA02  被抓                           args: --mv-breakpoint
+      实跑: {"missing": [], "extra": [], "fails": ["C4"]}
+      说明: 断点取最后一条未满足 ⇒ 断点钉必须红
+MA03  被抓                           args: --mv-nobit
+      实跑: {"missing": [], "extra": [], "fails": ["C5"]}
+      说明: 位『写后为 1』恒假 ⇒ 门控位读数钉必须红
+MA04  被抓                           args: --mv-escape
+      实跑: {"missing": [], "extra": [], "fails": ["C2", "C4"]}
+      说明: escape 侧当到达：边按错的一侧走 ⇒ 路径线性检查（落点越界／边上另有分支）必红，断点定位取的方向也错 ⇒ C4 必红；★C3b 按设计保持绿——走向是按 (ph,side) 计数的，与 need/esc 取哪一侧无关，首轮实跑正是 C3b 绿、C2 红，期望据此校正（不是拿实跑凑期望：C3b 绿有明确的机制解释）
+MA05  被抓                           args: --mv-census1
+      实跑: {"missing": [], "extra": [], "fails": ["C8"]}
+      说明: 静态名册只数已证对齐站 ⇒ 名册钉必须红
+MA06  被抓（另抓到 C3b）                  args: --mv-drop-decl 1f3fd
+      实跑: {"missing": [], "extra": ["C3b"], "fails": ["C2", "C3b"]}
+      说明: 删掉 R3 的恒取分支声明 ⇒ 路径线性检查必须抓到（造出对象）
+MA07  被抓（另抓到 C3b）                  args: --mv-drop-decl 194aa
+      实跑: {"missing": [], "extra": ["C3b"], "fails": ["C2", "C3b"]}
+      说明: 删掉 R1 的 bpl 声明 ⇒ 同上
+MA08  被抓                           args: --mv-wronly
+      实跑: {"missing": [], "extra": [], "fails": ["C6"]}
+      说明: 写手反解只认 sta ⇒ 必须造出『反解不出写手』
+MA09  被抓                           args: --mv-badsta
+      实跑: {"rc": 1, "stderr": "/home/ft/wzong/workspace/retro-rewind/implementations/js/games/doubledragon_js/workshop/tools/station_guard.js:161"}
+      说明: 站点 sta 期望地址写错 ⇒ 加载自检必须抛错（自检有牙）
+MA10  被抓                           args: --poke-s1-station --mv-nostation
+      实跑: {"missing": [], "extra": [], "fails": ["C9"]}
+      说明: 干预造出到站后摘掉站点计数 ⇒ 干预到站钉必须红（造出对象＋摘判据）
+MA11  被抓                           args: --poke-s1-station --mv-pokeafter
+      实跑: {"missing": [], "extra": [], "fails": ["C9"]}
+      说明: 注入点后移到分支之后：到站**次数不变**（仍 1 次），但首帧从 f3246 挪到 f3232 ⇒ 靠 C9 的**首帧钉**才抓得住（首轮实跑证明只钉多重集的 C9 对这类变异没有牙，据此给 C9 加 first）
+MA12  按设计空变异                       args: --mv-nostation
+      实跑: {"fails": [], "stdout==基线": true}
+      说明: 基线摘站点计数＝构造性空变异（基线本就 0 次到站）★不计入证据
+MA13  按设计空变异                       args: --mv-pathwalk
+      实跑: {"fails": [], "stdout==基线": true}
+      说明: 基线关路径线性检查＝空变异（边上本无分支）★不计入证据，与 MA06/07 配对读
+MA14  只登记（不计入证据）                   args: --mv-nogate
+      实跑: {"fails": ["C5", "C6"]}
+      说明: 基线摘掉门控写入史采集 ★不计入证据，与 MA03/08 配对读
+[电池总计] 被抓 11 ／ 按设计空变异 2 ／ 只登记 1 ／ 异常 0

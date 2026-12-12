@@ -1,0 +1,47 @@
+# P5b43 sha256 清单（stdout/jsonl 产出于 /tmp/p5b43F；标「入库」者随本批提交）
+# 重新计算: sha256sum <path>
+
+927ac832da3ac591fa17efe03542e0cfc76df5185d9890e4a90d5aa3a1ae2f95  tool tools/station_guard.js  bytes=45772  入库
+2d2f86a22c3822f59ea8d6ccd4dd7b8505bb64bf87880231c44497558dd61a33  evidence p5b43_station_guard.md  bytes=12128  入库
+ca29e0da07a521730e9c861c8f956bf7ed5f3abcdab3bfc7d7df281d977bf250  battery p5b43_battery.py  bytes=5645  入库
+cf455a348fe18b24d43ac4f74b5c949e2f2d83a2e9bcc7b501ca9dfe8e557faa  battery stdout p5b43_battery_out.txt  bytes=3626  入库
+6bf72317ace4febb6843f93564e60f522473ad10a0cb6e4eaebe5a412f59e8d5  stdout p5b43_smoke_a.txt  bytes=11010  入库
+6bf72317ace4febb6843f93564e60f522473ad10a0cb6e4eaebe5a412f59e8d5  stdout p5b43_smoke_b.txt  bytes=11010  入库
+132fb4252ecab2852eee009d58b0ec3ea43ae78e046a57c5783f6979dad15061  stdout p5b43_main_a.txt  bytes=13279  入库
+132fb4252ecab2852eee009d58b0ec3ea43ae78e046a57c5783f6979dad15061  stdout p5b43_main_b.txt  bytes=13279  入库
+ad8402a7042333daba77cc85ef0306efad8703e4902ca67affb3caddfce9c3a4  stdout p5b43_full_a.txt  bytes=13672  入库
+ad8402a7042333daba77cc85ef0306efad8703e4902ca67affb3caddfce9c3a4  stdout p5b43_full_b.txt  bytes=13672  入库
+0eb5a994ad97c8cb756bfdc0f98fd2733f0bd4bbf5de3e1bf765ca95591c3b26  stdout p5b43_poke_a_s1entry.txt  bytes=13086  入库
+0eb5a994ad97c8cb756bfdc0f98fd2733f0bd4bbf5de3e1bf765ca95591c3b26  stdout p5b43_poke_b_s1entry.txt  bytes=13086  入库
+b7d83256322c80a11cd718ee7d39423a6b3d92aff3712a1334e34883663f1e3b  stdout p5b43_poke_a_s1station.txt  bytes=13453  入库
+b7d83256322c80a11cd718ee7d39423a6b3d92aff3712a1334e34883663f1e3b  stdout p5b43_poke_b_s1station.txt  bytes=13453  入库
+bbf3e2dcbc2aa09e84c445aa3b4f18996e314548d8051088007d00cf05cf469d  stdout p5b43_poke_a_s1station0.txt  bytes=14222  入库
+bbf3e2dcbc2aa09e84c445aa3b4f18996e314548d8051088007d00cf05cf469d  stdout p5b43_poke_b_s1station0.txt  bytes=14222  入库
+dc1101534a871f7827c1b6f4fce3c7a305545048bcfd98c1919ff6b390557280  stdout p5b43_poke_a_s2.txt  bytes=13238  入库
+dc1101534a871f7827c1b6f4fce3c7a305545048bcfd98c1919ff6b390557280  stdout p5b43_poke_b_s2.txt  bytes=13238  入库
+7eda91db61060c7206fe36388ffa7b5ebabfc35665fec530036fb8ed783b4702  stdout p5b43_poke_a_s3hi.txt  bytes=13022  入库
+7eda91db61060c7206fe36388ffa7b5ebabfc35665fec530036fb8ed783b4702  stdout p5b43_poke_b_s3hi.txt  bytes=13022  入库
+7efda9804506254f65f4c23b2741005d3d6ad1d7731b89d4b57350599aeacf5a  stdout p5b43_poke_a_s3lo.txt  bytes=12928  入库
+7efda9804506254f65f4c23b2741005d3d6ad1d7731b89d4b57350599aeacf5a  stdout p5b43_poke_b_s3lo.txt  bytes=12928  入库
+7ea2960ec244d2fcbbb4647e52e72bfb62c1dbeca17b19798b7a076961812727  stdout p5b43_poke_a_s3eq.txt  bytes=12908  入库
+7ea2960ec244d2fcbbb4647e52e72bfb62c1dbeca17b19798b7a076961812727  stdout p5b43_poke_b_s3eq.txt  bytes=12908  入库
+a4051518689f071589a86ba08c97668f77b62c119791e60d563bd7f86874bf1e  jsonl  smoke_a (不入库)  bytes=412  —
+a4051518689f071589a86ba08c97668f77b62c119791e60d563bd7f86874bf1e  jsonl  smoke_b (不入库)  bytes=412  —
+6d6c014aa57715fcd5378cee66ffd77403777a50b85b9bddc7e568bed822787d  jsonl  main_a (不入库)  bytes=539  —
+6d6c014aa57715fcd5378cee66ffd77403777a50b85b9bddc7e568bed822787d  jsonl  main_b (不入库)  bytes=539  —
+b1d3e94331c8f56e1e7fe25fb0bda63fa950bf9ff249148c38bea40bdc888d04  jsonl  full_a (不入库)  bytes=541  —
+b1d3e94331c8f56e1e7fe25fb0bda63fa950bf9ff249148c38bea40bdc888d04  jsonl  full_b (不入库)  bytes=541  —
+b47d2b714703daef02c00421b1722415dde2834b19a730ec7ff18df5628a67e2  jsonl  poke_a_s1entry (不入库)  bytes=651  —
+b47d2b714703daef02c00421b1722415dde2834b19a730ec7ff18df5628a67e2  jsonl  poke_b_s1entry (不入库)  bytes=651  —
+965f53a47ab493a0156bac5b0c0b6a1088069d84d4b836238e87580474ab21e1  jsonl  poke_a_s1station (不入库)  bytes=770  —
+965f53a47ab493a0156bac5b0c0b6a1088069d84d4b836238e87580474ab21e1  jsonl  poke_b_s1station (不入库)  bytes=770  —
+9b08dda25aadb3e088fb5135950ff3baf836c2fb9d2150fb1d5bf379eac66ea8  jsonl  poke_a_s1station0 (不入库)  bytes=95729  —
+9b08dda25aadb3e088fb5135950ff3baf836c2fb9d2150fb1d5bf379eac66ea8  jsonl  poke_b_s1station0 (不入库)  bytes=95729  —
+79a6abe1a0f151c557535c2268ee5d9c8b15e6f9c3accf35e039d66063aa9079  jsonl  poke_a_s2 (不入库)  bytes=772  —
+79a6abe1a0f151c557535c2268ee5d9c8b15e6f9c3accf35e039d66063aa9079  jsonl  poke_b_s2 (不入库)  bytes=772  —
+31bfc7936ed961b5375292491dff37bd5d41755277e1e185325ca966e4351f83  jsonl  poke_a_s3hi (不入库)  bytes=773  —
+31bfc7936ed961b5375292491dff37bd5d41755277e1e185325ca966e4351f83  jsonl  poke_b_s3hi (不入库)  bytes=773  —
+7c0da40a59efc2c004a2ca31e742b4cc011d2e22011b46eddb32bb062deeff4a  jsonl  poke_a_s3lo (不入库)  bytes=679  —
+7c0da40a59efc2c004a2ca31e742b4cc011d2e22011b46eddb32bb062deeff4a  jsonl  poke_b_s3lo (不入库)  bytes=679  —
+fd5299b8af65633de9f51175de17d8e55af4738170584c99b28e1a16071d78e4  jsonl  poke_a_s3eq (不入库)  bytes=681  —
+fd5299b8af65633de9f51175de17d8e55af4738170584c99b28e1a16071d78e4  jsonl  poke_b_s3eq (不入库)  bytes=681  —

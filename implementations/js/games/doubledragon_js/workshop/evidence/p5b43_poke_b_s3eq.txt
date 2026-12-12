@@ -1,0 +1,141 @@
+== P5b43 未到达站的断点定位（tape=tape_play1 帧 0..5999 档=main 干预=s3-eq）==
+[自检] 路线 5 条／声明点 30：字节＋例程归属＋分支两候选＋站点 sta 目标＋路径线性＋干预注入点字节 全部通过
+[链1 路径线性] 边 30 条，反常 0 条
+[R1] 链式推进 $0422←TBL-959E[$0422]（唯一入口＝上游门 ph$19493 BNE 冷支）　站点=ph$194c8 $0422　到站=0
+   ph$1948f x  837  lda $34             [entry] 　上游门 stage_flag_guard_948f 入口 lda $34
+   ph$19493 x  837  bne ph$194a7        [branch] taken=0 fall=837 需要=taken ✗从未出现　$34 bit4 置位才进 $94a7（冷支）
+   ph$194aa x    0  bpl ph$194fd        [branch] taken=0 fall=0 需要=fall ✗从未出现　$063f bit7 置（负）才不跳 $94fd
+   ph$194b4 x    0  bcc ph$194b0        [branch] taken=0 fall=0 需要=fall ✗从未出现　$f1<3 自环等待；≥3 才前进
+   ph$194ba x    0  bne ph$194ce        [branch] taken=0 fall=0 需要=fall ✗从未出现　$34 bit0 清零才不进 $94ce 比较支
+   ph$194c0 x    0  beq ph$194fd        [branch] taken=0 fall=0 需要=fall ✗从未出现　$34 bit2 置位才不跳 $94fd
+   ph$194c2 x    0  ldx $0422           [pre] 　站点前 ldx $0422
+   ph$194c5 x    0  lda $959e,X         [tbl] 　lda $959e,X＝读表时刻证人（基线到不了）
+   ★断点＝未满足@ph$19493（x837）：$34 bit4 置位才进 $94a7（冷支）　判定输入={"f":2726,"ic":28194927,"rds":{"$34":0}}
+[R2] 链式推进 $0422←TBL-959E[$0422]（演示流初始化首步）　站点=ph$1f2f5 $0422　到站=0
+   ph$1f2e9 x    1  lda $35             [entry] 　例程入口 lda $35
+   ph$1f2ed x    1  beq ph$1f366        [branch] taken=1 fall=0 需要=fall ✗从未出现　$35 bit6 置位才不 BEQ 早退 $f366
+   ph$1f2ef x    0  ldx $0422           [pre] 　站点前 ldx $0422
+   ph$1f2f2 x    0  lda $959e,X         [tbl] 　lda $959e,X＝读表时刻证人
+   ★断点＝未满足@ph$1f2ed（x1）：$35 bit6 置位才不 BEQ 早退 $f366　判定输入={"f":1416,"ic":15316853,"rds":{"$35":0}}
+[R3] 表装载 $0422←TBL-94E4[$0435]（比较三分支：BEQ/BCC 跳过）　站点=ph$1f468 $0422　到站=0
+   ph$1f3df x    1  lda $35             [entry] 　例程入口 lda $35（ora #$20／sta $35 之后一路直落）
+   ph$1f3fd x    1  bne ph$1f401        [branch] taken=1 fall=0 需要=taken ✔出现　lda #$80 ⇒ Z=0，bne 恒取；ph$1f3ff ldy #$0 是死壳
+   ph$1f450 x 1266  beq ph$1f430        [branch] taken=1265 fall=1 需要=fall ✔出现　等待环：$E0 bit4 清零则回环 ph$1f430
+   ph$1f454 x    1  beq ph$1f46b        [branch] taken=0 fall=1 需要=fall ✔出现　lda #$80 后 BEQ＝死壳（恒不取，与 idiom 现注同）
+   ph$1f456 x    1  ldy $0435           [pre] 　ldy $0435／lda $0422＝站点前的装载段，也是 S3 注入点
+   ph$1f45c x    1  beq ph$1f46b        [branch] taken=0 fall=1 需要=fall ✔出现　$0422==0 则 BEQ 跳过整段比较
+   ph$1f461 x    1  beq ph$1f46b        [branch] taken=1 fall=0 需要=fall ✗从未出现　$0422==TBL-94E4[Y] 则 BEQ 跳过
+   ph$1f463 x    0  bcc ph$1f46b        [branch] taken=0 fall=0 需要=fall ✗从未出现　$0422<TBL-94E4[Y] 则 BCC 跳过 ⇒ 站点只在 ＞ 时到
+   ph$1f465 x    0  lda $94e4,Y         [tbl] 　lda $94e4,Y＝读表时刻证人
+   ★断点＝未满足@ph$1f461（x1）：$0422==TBL-94E4[Y] 则 BEQ 跳过　判定输入={"f":2700,"ic":27941173,"rds":{"$0422":12,"$0435":"?$0435","TBL94E4":12}}
+[R4a] 清零 sta $0423——路线 a：$34 bit7 置位侧　站点=ph$18ea9 $0423　到站=0
+   ph$18e86 x    0  lda $34             [entry] 　例程入口 lda $34
+   ph$18e88 x    0  bpl ph$18e9e        [branch] taken=0 fall=0 需要=fall ✗从未出现　bit7 置（负）⇒ BPL 不跳，走 a 侧
+   ph$18e8e x    0  bpl ph$18e94        [branch] taken=0 fall=0 需要=taken ✗从未出现　$3c|$3d 非负 ⇒ 进 ph$18e94；负则 jsr $d140 RTS
+   ph$18e9a x    0  beq ph$18eb3        [branch] taken=0 fall=0 需要=fall ✗从未出现　$0432|$0433 为零 ⇒ BEQ 走 $8eb3 支
+   ph$18e9c x    0  bne ph$18ea7        [branch] taken=0 fall=0 需要=taken ✗从未出现　BNE ph$18ea7 ⇒ 站点唯一入口
+   ★断点＝入口零执行@ph$18e86（x0）：例程入口 lda $34　判定输入=（该点无读数登记）
+[R4b] 清零 sta $0423——路线 b：$34 bit7 清零侧　站点=ph$18ea9 $0423　到站=0
+   ph$18e86 x    0  lda $34             [entry] 　例程入口 lda $34
+   ph$18e88 x    0  bpl ph$18e9e        [branch] taken=0 fall=0 需要=taken ✗从未出现　bit7 清（正）⇒ BPL 跳进 ph$18e9e，走 b 侧
+   ph$18ea0 x    0  bmi ph$18ed2        [branch] taken=0 fall=0 需要=fall ✗从未出现　$3c 负 ⇒ BMI 离站去 ph$18ed2
+   ph$18ea5 x    0  beq ph$18eb3        [branch] taken=0 fall=0 需要=fall ✗从未出现　$0432 为零 ⇒ BEQ 走 $8eb3 支
+   ★断点＝入口零执行@ph$18e86（x0）：例程入口 lda $34　判定输入=（该点无读数登记）
+[链2 走向] 落点非两候选（OTHER）＝0
+[链3 门控位] 写后为 1／为 0 逐位读数：
+   $0034 bit0     one=0 zero=2536
+   $0034 bit2     one=0 zero=2536
+   $0034 bit4     one=0 zero=2536
+   $0034 bit7     one=0 zero=2536
+   $0035 bit2     one=0 zero=13
+   $0035 bit6     one=0 zero=13
+   $003c bit7     one=1 zero=3
+   $003d bit7     one=0 zero=3
+   $00f1 非零       one=7462 zero=8382
+   $0422 非零       one=0 zero=3
+   $0423 非零       one=0 zero=3
+   $0432 非零       one=1 zero=1
+   $0433 非零       one=0 zero=2
+   $0434 非零       one=0 zero=2
+   $063f bit7     one=7 zero=7
+   $0034 带内写入=2536 笔 反解不出写手=0 最近一笔=f2710 写 0x00
+   $0035 带内写入=13 笔 反解不出写手=0 最近一笔=f5600 写 0x00
+   $003c 带内写入=4 笔 反解不出写手=0 最近一笔=f2710 写 0x80
+   $003d 带内写入=3 笔 反解不出写手=0 最近一笔=f2710 写 0x00
+   $00f1 带内写入=15844 笔 反解不出写手=0 最近一笔=f5999 写 0x01
+   $0422 带内写入=3 笔 反解不出写手=0 最近一笔=f2710 写 0x00
+   $0423 带内写入=3 笔 反解不出写手=0 最近一笔=f2710 写 0x00
+   $0432 带内写入=2 笔 反解不出写手=0 最近一笔=f2710 写 0x04
+   $0433 带内写入=2 笔 反解不出写手=0 最近一笔=f2710 写 0x00
+   $0434 带内写入=2 笔 反解不出写手=0 最近一笔=f4 写 0x00
+   $063f 带内写入=14 笔 反解不出写手=0 最近一笔=f2744 写 0x80
+[链3 写手站点名册]
+   $0034 | ph$195bc sta $34 @player_spawn_init_95ad ×1
+   $0034 | ph$1d7fb sta $0,X @zp_clear_dd_dead_d7f7 ×1
+   $0034 | ph$1ed5c sta $34 @main_init_ed0d ×1
+   $0034 | ph$1ee60 sta $34 @attract_screen_init_ee28 ×1
+   $0034 | ph$1f43b sta $34 @scene_init_seq_f3df ×1266
+   $0034 | ph$1f447 sta $34 @scene_init_seq_f3df ×1266
+   $0035 | ph$1d7fb sta $0,X @zp_clear_dd_dead_d7f7 ×1
+   $0035 | ph$1ed5e sta $35 @main_init_ed0d ×1
+   $0035 | ph$1ed83 sta $35 @main_init_ed0d ×1
+   $0035 | ph$1ee66 sta $35 @attract_screen_init_ee28 ×1
+   $0035 | ph$1eef8 sta $35 @pad_up_flip_eee4 ×6
+   $0035 | ph$1f3e3 sta $35 @scene_init_seq_f3df ×1
+   $0035 | ph$1f47a sta $35 @scene_init_seq_f3df ×1
+   $0035 | ph$1faae sta $35 @attract_text_driver_faaa ×1
+   $003c | ph$195d6 sta $3c @player_spawn_init_95ad ×1
+   $003c | ph$19609 sta $3c @player_spawn_init_95ad ×1
+   $003c | ph$1d7fb sta $0,X @zp_clear_dd_dead_d7f7 ×1
+   $003c | ph$1ef62 sta $3c,X @attract_park_loop_ef1f ×1
+   $003d | ph$195d8 sta $3d @player_spawn_init_95ad ×1
+   $003d | ph$1d7fb sta $0,X @zp_clear_dd_dead_d7f7 ×1
+   $003d | ph$1ef62 sta $3c,X @attract_park_loop_ef1f ×1
+   $00f1 | ph$1eb5e inc $f1 @alt_frame_handler ×2572
+   $00f1 | ph$1eb92 inc $f1 @frame_handler_f0 ×2532
+   $00f1 | ph$1ebf7 inc $f1 @nmi_handler ×6548
+   $00f1 | ph$1ed8a sta $f1 @main_frame_loop_ed88 ×1637
+   $00f1 | ph$1eeb1 sta $f1 @attract_screen_init_ee28 ×1
+   $00f1 | ph$1eecc sta $f1 @nmi_handshake_eeca ×1
+   $00f1 | ph$1efda sta $f1 @attract_park_loop_ef1f ×113
+   $00f1 | ph$1f432 sta $f1 @scene_init_seq_f3df ×1266
+   $00f1 | ph$1fb93 sta $f1 @pad_idle_wait_fb91 ×1174
+   $0422 | ph$1ed63 sta $0422 @main_init_ed0d ×1
+   $0422 | ph$1ee33 sta $0422 @attract_screen_init_ee28 ×1
+   $0422 | ph$1fd7b sta ($4),Y @page4_fill_shift[间接] ×1
+   $0423 | ph$1880e sta $0423 @init_svc_8800 ×1
+   $0423 | ph$1ee38 sta $0423 @attract_screen_init_ee28 ×1
+   $0423 | ph$1fd7b sta ($4),Y @page4_fill_shift[间接] ×1
+   $0432 | ph$1ee59 sty $0432 @attract_screen_init_ee28 ×1
+   $0432 | ph$1fd7b sta ($4),Y @page4_fill_shift[间接] ×1
+   $0433 | ph$1ee3f sta $0433 @attract_screen_init_ee28 ×1
+   $0433 | ph$1fd7b sta ($4),Y @page4_fill_shift[间接] ×1
+   $0434 | ph$1ed60 sta $0434 @main_init_ed0d ×1
+   $0434 | ph$1fd7b sta ($4),Y @page4_fill_shift[间接] ×1
+   $063f | ph$1cdb4 sta $063f @cmd_script_exec_cd20 ×1
+   $063f | ph$1d70e sta $063f @sprite_stream_service_d6d0 ×3
+   $063f | ph$1d73d sta $063f @sprite_stream_service_d6d0 ×3
+   $063f | ph$1eec6 sta $063f @attract_screen_init_ee28 ×1
+   $063f | ph$1f00e sta $063f @attract_park_loop_ef1f ×1
+   $063f | ph$1f5be stx $063f @pump_park3_f5bc ×4
+   $063f | ph$1fd7b sta ($4),Y @page4_fill_shift[间接] ×1
+[链3 静态名册（census 全形态／已证对齐）] 全={"$0034":31,"$0035":23,"$003c":65,"$003d":2,"$00f1":20,"$0422":5,"$0423":3,"$0432":7,"$0433":1,"$0434":1,"$063f":14} 已证对齐={"$0034":18,"$0035":20,"$003c":26,"$003d":1,"$00f1":12,"$0422":5,"$0423":3,"$0432":7,"$0433":1,"$0434":1,"$063f":14}　★census 只数「指令里直接出现该地址」的形态，不含 ($4),Y 一类间址别名（P5b42 已证那种写手不在名册里）
+[链3 表读数] 窗口级证人偏移＝{"$8000":65536,"$e000":65536}  静态：TBL-94E4[0x01]=0x0c  TBL-959E[0x00]=0x00
+[链3 表读数] 运行末（cpu.physOf 当下锁存）：TBL-94E4[0x01]=0x0c  TBL-959E[0x00]=0x00　两路一致=是（无证一侧不参与判等）　$0422=0x00 $0423=0x00 $0435=0x01
+[链3 读表时刻证人] 共 0 例（基线应为 0：站点到不了就读不到表）
+[链3 phys 证人] 挂点数=11 失配=0　★窗口级证人≠读表时刻证人：基线走不到读表指令，静态表读数靠的是同窗口内别的挂点
+[链4 干预] 注入 1 次（上限 1）档=s3-eq 注入点=ph$1f456　f2700 ph$1f456 $0422 0x00→set→0x0c@决策前
+[保护] $f1 自环强制跳出=0 次（上限 20000；基线必须 0，非 0 ⇒ 干预跑里那个等待环不再由正常执行流推进）
+── 判据 ──
+[C1 每条声明分支的落点必须落在 taken／fall 两候选之内（口径自检：cpu.pc 是逻辑 PC）] PASS　OTHER=0
+[C2 每条路线的每条边必须逐条走到下一声明点且边上无其它分支（否则「站点⟺逐条与」这句不成立）] PASS　边=30 反常=0
+[C9 干预档 s3-eq 的到站多重集与到站首帧必须等于钉值（★首帧也钉：注入点后移这类变异不改次数、只改发生在哪一帧）] PASS　本跑={} 首帧={} 钉值={} 首帧={}
+[C9b 干预档 s3-eq 的注入次数与自环保护计数必须等于钉值（注入没生效／等待环改由保护推进 ⇒ 先在这里红，不留到到达读数里猜原因）] PASS　注入=1/1 loopGuard=0/0
+[C8 静态写手名册逐字节钉住（census 口径＝decayreach_static，mn 大写词表）] PASS　本跑={"$0034":31,"$0035":23,"$003c":65,"$003d":2,"$00f1":20,"$0422":5,"$0423":3,"$0432":7,"$0433":1,"$0434":1,"$063f":14}
+[C10 $f1 自环保护在基线必须 0 次（非 0 ⇒ 本报告里有被人工干预救回来的路径）] PASS　loopGuard=0（干预档只登记不判等）
+[OBS] C3 OBS：干预档 s3-eq 下不判等（干预就是要改到达），到站=0 逐路线={}
+[OBS] C4 OBS：干预档 s3-eq 下不判基线断点钉，本跑＝{"R1":"未满足@ph$19493","R2":"未满足@ph$1f2ed","R3":"未满足@ph$1f461","R4a":"入口零执行@ph$18e86","R4b":"入口零执行@ph$18e86"}
+[OBS] C5 OBS：干预档 s3-eq 下不判基线门控位钉，本跑＝{"$0034 bit0":[0,2536],"$0034 bit2":[0,2536],"$0034 bit4":[0,2536],"$0034 bit7":[0,2536],"$0035 bit2":[0,13],"$0035 bit6":[0,13],"$003c bit7":[1,3],"$003d bit7":[0,3],"$00f1 非零":[7462,8382],"$0422 非零":[0,3],"$0423 非零":[0,3],"$0432 非零":[1,1],"$0433 非零":[0,2],"$0434 非零":[0,2],"$063f bit7":[7,7]}
+[OBS] C6 OBS：干预档 s3-eq 下不判基线写入钉，本跑写入={"$0034":2536,"$0035":13,"$003c":4,"$003d":3,"$00f1":15844,"$0422":3,"$0423":3,"$0432":2,"$0433":2,"$0434":2,"$063f":14} unres={"$0034":0,"$0035":0,"$003c":0,"$003d":0,"$00f1":0,"$0422":0,"$0423":0,"$0432":0,"$0433":0,"$0434":0,"$063f":0}
+[OBS] C7 OBS：干预档 s3-eq 下不判基线表读数钉，本跑＝{"y":"0x01","a422":"0x00","a423":"0x00","t94e4":"0x0c","t959e":"0x00"} 读表时刻证人=0 例（bus.mem↔ROM 镜像失配=0）
+[总计] 6/6 PASS
