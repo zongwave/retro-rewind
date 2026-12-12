@@ -1,0 +1,1329 @@
+//! Tick-axis **recomputability** witnesses (specs/gamediff, "P5c17 A2/A3" and the
+//! P5c18 addendum). P5c17 measured these numbers with a python script and wrote
+//! them into prose; this file makes CI re-measure them on every run, from the
+//! same goldens, read-only.
+//!
+//! Three things are asserted, and each says something different:
+//!
+//!   * **A refutation.** For every candidate proxy the contract fields offer, its
+//!     own reading (frame count **and** inter-frame gap histogram) is pinned, and
+//!     it is required to disagree with the forensic authority (P5b10 §2.2: 787
+//!     chain-entry frames, gaps `{1:111, 2:562, 3:111, 402:2}`) in **both**
+//!     quantities, separately. Green means "these proxies are measurably not the
+//!     logical tick axis" — a refutation, never a confirmation.
+//!   * **A necessary condition.** Inside the band, the lane-flip *decision input*
+//!     that v2 `pad` does carry starts exactly at the five fast/slow segment
+//!     boundaries P5b12 §7 tabulates, five times, and nowhere else in the band.
+//!     "Necessary" is load-bearing wording: the golden samples `pad` at
+//!     **frame end**, while the intervention evidence read that value at the
+//!     decision point, so a bit that is set only briefly inside a frame is
+//!     invisible here. Turning this into a sufficient check needs the event-level
+//!     read of requirement A-4.
+//!   * **A reconciliation.** The reads the tick axis still needs (A-1..A-4) are
+//!     derived to be absent from the goldens' own JSON keys, so the day sampling
+//!     lands the tests go red until the contract table and the requirement table
+//!     are both updated.
+//!
+//! What a green run does **not** prove, and must never be quoted as proving:
+//!   * that the golden is a correct recording of the original program (the numbers
+//!     are read from it, not checked against it — this file measures the golden, it
+//!     does not audit it; identity is P5c16's `golden-manifest.sha256.txt`);
+//!   * that the logical tick rhythm works any particular way, that the tick axis is
+//!     2 frames, or that any proxy could be repaired into an axis: no tick is
+//!     modelled here, `Game::tick()` gains no phase, and nothing is named `R-*`;
+//!   * that the authority itself is right: only its **internal** cross-checks and
+//!     its agreement with two other published readouts are asserted, never a
+//!     recomputation of it (the field that would allow one is requirement A-1);
+//!   * that the readings generalise past this band: f3227..5599 is one input tape
+//!     (`tape_play1`), and the pad-bit witness is band-scoped **on purpose** —
+//!     outside the band the same bit marks other things, which its own test pins;
+//!   * that the lane-flip bit's **origin** is anything: "this decision input drives
+//!     the fast/slow flip" and "where the input comes from" stay unmerged, exactly
+//!     as P5b12 §10 left them;
+//!   * that the three look-alike bits are related: `mflg` bit 4 (slot-motion gate),
+//!     the lane state bit (not sampled), and `pad` byte 0 bit 4 (flip decision
+//!     input) are three different things and are never compared with each other.
+
+use double_dragon_ii::golden_audit::{
+    bit_frames_by_slot, calibre_findings, changed_frames, default_manifest_path,
+    frozen_coordinate_frames, gap_histogram, golden_field_keys, mev_frames, pad_bit_edges,
+    pad_bit_frames, reconcile_axis_reads, resolve, runs_of_consecutive_frames, station_gap_delta,
+    AxisFinding, AxisReading, AxisRequirement, AxisRows, ContractField, TickAxisCalibre, AXIS_BAND,
+    AXIS_FIELD_CONTRACT, AXIS_OPEN_BAND_FROM, AXIS_REQUIREMENTS, CHANNELS, MOTION_GATE_BIT,
+    PAD_FLIP_BIT, SCAN_GATE_BIT, TICK_AXIS_AUTHORITY_FRAMES, TICK_AXIS_AUTHORITY_GAPS,
+    TICK_AXIS_AUTHORITY_RING_EVENTS, TICK_AXIS_AUTHORITY_SLOT_READS,
+    TICK_AXIS_BOOT_PREFIX_LAST_FRAME, TICK_AXIS_CALIBRES, TICK_AXIS_JUMP_FRAMES,
+    TICK_AXIS_JUMP_GAPS, TICK_AXIS_SPLIT_TICKS, TICK_AXIS_STATION_GAP_DELTA,
+};
+use double_dragon_ii::golden_audit::{frames_all_slots_set, frames_any_slot_set};
+use double_dragon_ii::trace::{default_trace_path, default_trace_v2_path, default_trace_v3_path};
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::OnceLock;
+
+/// The two goldens the witnesses measure, parsed once for the whole binary.
+struct Live {
+    v2: AxisRows,
+    v3: AxisRows,
+    band2: Vec<double_dragon_ii::golden_audit::AxisRow>,
+    band3: Vec<double_dragon_ii::golden_audit::AxisRow>,
+    open2: Vec<double_dragon_ii::golden_audit::AxisRow>,
+    all2: Vec<double_dragon_ii::golden_audit::AxisRow>,
+}
+
+static LIVE: OnceLock<Live> = OnceLock::new();
+
+fn live() -> &'static Live {
+    LIVE.get_or_init(|| {
+        let v2 = AxisRows::read(&default_trace_v2_path()).expect("the v2 golden is readable");
+        let v3 = AxisRows::read(&default_trace_v3_path()).expect("the v3 golden is readable");
+        let open2 = v2.open_band();
+        let all2 = v2.rows.clone();
+        Live {
+            band2: v2.band(),
+            band3: v3.band(),
+            open2,
+            all2,
+            v2,
+            v3,
+        }
+    })
+}
+
+/// The live key sets, one per tier, in contract order.
+fn live_keys() -> [BTreeSet<String>; 3] {
+    [
+        golden_field_keys(&default_trace_path()).expect("the v1 golden is readable"),
+        golden_field_keys(&default_trace_v2_path()).expect("the v2 golden is readable"),
+        golden_field_keys(&default_trace_v3_path()).expect("the v3 golden is readable"),
+    ]
+}
+
+fn live_data(keys: &[BTreeSet<String>; 3]) -> Vec<(&'static str, &BTreeSet<String>)> {
+    vec![("v1", &keys[0]), ("v2", &keys[1]), ("v3", &keys[2])]
+}
+
+fn gaps(pairs: &[(u64, usize)]) -> BTreeMap<u64, usize> {
+    pairs.iter().copied().collect()
+}
+
+fn findings_of(findings: &[AxisFinding], class: fn(&AxisFinding) -> bool) -> Vec<String> {
+    findings
+        .iter()
+        .filter(|finding| class(finding))
+        .map(AxisFinding::describe)
+        .collect()
+}
+
+fn is_unregistered_key(finding: &AxisFinding) -> bool {
+    matches!(finding, AxisFinding::KeyInDataNotRegistered { .. })
+}
+fn is_absent_field(finding: &AxisFinding) -> bool {
+    matches!(finding, AxisFinding::RegisteredKeyAbsentFromData { .. })
+}
+fn is_missing_tier(finding: &AxisFinding) -> bool {
+    matches!(finding, AxisFinding::TierWithoutData { .. })
+}
+fn is_unknown_claim(finding: &AxisFinding) -> bool {
+    matches!(finding, AxisFinding::ClaimNamesUnknownRequirement { .. })
+}
+fn is_table_disagreement(finding: &AxisFinding) -> bool {
+    matches!(
+        finding,
+        AxisFinding::RequirementRowDisagreesWithContract { .. }
+    )
+}
+fn is_double_owner(finding: &AxisFinding) -> bool {
+    matches!(finding, AxisFinding::RequirementClaimedByTwoFields { .. })
+}
+fn is_orphan_requirement_key(finding: &AxisFinding) -> bool {
+    matches!(finding, AxisFinding::RequirementNamesAbsentKey { .. })
+}
+fn is_authority(finding: &AxisFinding) -> bool {
+    matches!(
+        finding,
+        AxisFinding::AuthorityGapCountInconsistent { .. }
+            | AxisFinding::AuthorityGapTableMalformed
+            | AxisFinding::AuthoritySlotReadCountInconsistent { .. }
+            | AxisFinding::AuthorityEventCountInconsistent { .. }
+    )
+}
+
+// ---------------------------------------------------------------------------
+// The band the published numbers belong to
+// ---------------------------------------------------------------------------
+
+/// Every reading below is quoted for a specific frame band; a witness that
+/// silently measured a different band would still print plausible numbers. This
+/// pins the band itself, and that the goldens are longer than it.
+#[test]
+fn the_bands_hold_the_frames_the_readings_were_quoted_for() {
+    let live = live();
+    assert!(
+        live.v2.rows.len() >= 4000 && live.v3.rows.len() >= 4000,
+        "the goldens shrank to {} / {} rows: the band test below cannot mean anything",
+        live.v2.rows.len(),
+        live.v3.rows.len()
+    );
+    assert_eq!(live.band2.len(), 2373, "v2 rows inside {AXIS_BAND:?}");
+    assert_eq!(live.band3.len(), 2373, "v3 rows inside {AXIS_BAND:?}");
+    assert_eq!(live.band2.first().map(|r| r.frame), Some(3227));
+    assert_eq!(live.band2.last().map(|r| r.frame), Some(5599));
+    assert_eq!(live.band3.first().map(|r| r.frame), Some(3227));
+    assert_eq!(live.band3.last().map(|r| r.frame), Some(5599));
+    assert!(
+        live.band2.len() < live.v2.rows.len(),
+        "the band is not a band if it covers the whole tape"
+    );
+    // The pad-bit witness deliberately has no upper bound (P5b12 §7 runs to
+    // f5999); pin how much wider that band is.
+    assert_eq!(
+        live.open2.len(),
+        2773,
+        "v2 rows at or after {AXIS_OPEN_BAND_FROM}"
+    );
+}
+
+/// This file measures goldens through the helpers P5c16 registered and pinned,
+/// so its numbers are tied to the identity audit rather than to a path somebody
+/// typed again.
+#[test]
+fn the_axis_witnesses_read_pinned_channels() {
+    let pinned = [
+        ("trace::default_trace_path", "trace_play1.jsonl"),
+        ("trace::default_trace_v2_path", "trace_play1_v2.jsonl"),
+        ("trace::default_trace_v3_path", "trace_play1_v3.jsonl"),
+    ];
+    assert!(pinned.len() >= 3);
+    assert!(CHANNELS.len() >= 24);
+    for (helper, file) in pinned {
+        assert!(
+            CHANNELS
+                .iter()
+                .any(|channel| channel.helper == helper && channel.file == file),
+            "`{helper}` is not registered as reading {file}: an unpinned golden"
+        );
+        assert_eq!(
+            resolve(helper)
+                .and_then(|path| Some(path.file_name()?.to_owned()))
+                .map(|name| name.to_string_lossy().into_owned())
+                .as_deref(),
+            Some(file),
+            "`{helper}` no longer points at the file the inventory names"
+        );
+    }
+    assert!(default_manifest_path().is_file());
+}
+
+// ---------------------------------------------------------------------------
+// Refutation: no contract field is the logical tick axis
+// ---------------------------------------------------------------------------
+
+/// `mflg` bit 4 (`$0730,x`, the slot-motion gate) is set in **every** frame of
+/// the band: a signal with no negative sample cannot select 787 frames out of
+/// 2373, so it carries no tick information at all. Pinned with both counts
+/// deliberately: `any` slot answers 2373, `all seven` slots answers 0.
+///
+/// Proves: the field is band-constant, and the any/all distinction is measured.
+/// Does not prove: that the motion gate is always open for a *reason*, nor
+/// anything about the tick axis beyond "this field does not identify it".
+#[test]
+fn mflg_bit4_carries_no_information_on_this_band() {
+    let band = &live().band2;
+    let any = frames_any_slot_set(band, |row| row.mflg(), MOTION_GATE_BIT);
+    let all = frames_all_slots_set(band, |row| row.mflg(), MOTION_GATE_BIT);
+    assert_eq!(any.len(), 2373, "frames with mflg bit 4 set in any slot");
+    assert_eq!(
+        all.len(),
+        0,
+        "frames with mflg bit 4 set in all seven slots"
+    );
+    assert_eq!(
+        any.len(),
+        band.len(),
+        "an every-frame signal cannot be a tick axis: nothing is left out"
+    );
+    let reading = AxisReading::from_frames(&any);
+    assert_eq!(reading.gaps, gaps(&[(1, 2372)]));
+    assert!(
+        !reading.count_matches_authority() && !reading.gaps_match_authority(),
+        "an every-frame signal must disagree with the authority, and it does not"
+    );
+}
+
+/// `beat` (`$07C8,x`) changes on 1490 of the 2373 frames, with a gap histogram
+/// dominated by 1: it moves almost every frame, so it is on a different axis from
+/// a tick counter that fires roughly every second frame.
+#[test]
+fn beat_changes_are_not_the_tick_axis() {
+    let changed = changed_frames(&live().band2, |row| row.beat());
+    assert!(
+        changed.len() >= 500,
+        "only {} changed frames",
+        changed.len()
+    );
+    let reading = AxisReading::from_frames(&changed);
+    assert_eq!(reading.frames, 1490, "frames where beat changed");
+    assert_eq!(
+        reading.gaps,
+        gaps(&[(1, 1480), (2, 6), (77, 1), (401, 2)]),
+        "beat's interval distribution"
+    );
+    assert!(
+        !reading.count_matches_authority(),
+        "beat's frame count ({}) must stay clear of the authority's {}",
+        reading.frames,
+        TICK_AXIS_AUTHORITY_FRAMES
+    );
+    assert!(
+        !reading.gaps_match_authority(),
+        "beat's gap histogram must stay clear of the authority's"
+    );
+}
+
+/// `sflg` bit 5 (`$0728,x`) is set on 152 frames whose typical spacing is 10–11
+/// frames: a slower beat, again not the tick axis.
+#[test]
+fn sflg_bit5_is_not_the_tick_axis() {
+    let set = frames_any_slot_set(&live().band2, |row| row.sflg(), 1 << 5);
+    assert!(set.len() >= 100, "only {} frames", set.len());
+    let reading = AxisReading::from_frames(&set);
+    assert_eq!(
+        reading.frames, 152,
+        "frames with sflg bit 5 set in any slot"
+    );
+    assert_eq!(
+        reading.gaps,
+        gaps(&[(5, 8), (6, 5), (10, 26), (11, 110), (406, 1), (411, 1)]),
+        "sflg's interval distribution"
+    );
+    assert!(!reading.count_matches_authority());
+    assert!(!reading.gaps_match_authority());
+}
+
+/// Neither `mev` stream is the tick axis either: 964 frames carry a kernel event
+/// and 881 of them a kernel entry, and **both** disagree with the authority in
+/// both quantities. The reason is structural and stays stated: an event stream
+/// only covers frames where the kernel ran, and its chains cross frame numbers, so
+/// it cannot enumerate ticks whose distance parameter was zero.
+#[test]
+fn mev_streams_are_not_the_tick_axis() {
+    let band = &live().band3;
+    let any = AxisReading::from_frames(&mev_frames(band, false));
+    let kernel = AxisReading::from_frames(&mev_frames(band, true));
+    assert!(any.frames >= 500 && kernel.frames >= 500);
+    assert_eq!(any.frames, 964, "frames with a non-empty mev stream");
+    assert_eq!(
+        any.gaps,
+        gaps(&[(1, 424), (2, 470), (3, 66), (6, 1), (402, 2)])
+    );
+    assert_eq!(
+        kernel.frames, 881,
+        "frames whose mev stream holds a K event"
+    );
+    assert_eq!(
+        kernel.gaps,
+        gaps(&[(1, 290), (2, 489), (3, 98), (6, 1), (402, 2)])
+    );
+    for reading in [&any, &kernel] {
+        assert!(
+            !reading.count_matches_authority(),
+            "mev's frame count ({}) must stay clear of the authority's {}",
+            reading.frames,
+            TICK_AXIS_AUTHORITY_FRAMES
+        );
+        assert!(
+            !reading.gaps_match_authority(),
+            "mev's gap histogram must stay clear of the authority's"
+        );
+    }
+    assert!(
+        kernel.frames < any.frames,
+        "K-events should be a strict subset here, or the two readings collapsed"
+    );
+}
+
+/// "Seven slots did not move this frame" is a **proxy**, not a judgement: it
+/// selects 1702 frames, and a slow-lane frame where every distance parameter is
+/// zero looks exactly like a frame the tick never reached. Pinned anyway, so a
+/// future re-recording that changes the proxy changes this test rather than a
+/// paragraph.
+#[test]
+fn frozen_coordinates_are_a_proxy_not_an_axis() {
+    let frozen = frozen_coordinate_frames(&live().band2);
+    assert!(frozen.len() >= 1000, "only {} frozen frames", frozen.len());
+    let reading = AxisReading::from_frames(&frozen);
+    assert_eq!(
+        reading.frames, 1702,
+        "frames where no traced coordinate moved"
+    );
+    assert_eq!(
+        reading.gaps,
+        gaps(&[
+            (1, 1309),
+            (2, 264),
+            (3, 61),
+            (4, 44),
+            (5, 9),
+            (6, 3),
+            (7, 2),
+            (8, 4),
+            (9, 1),
+            (11, 1),
+            (12, 1),
+            (17, 2)
+        ]),
+        "frozen-coordinate interval distribution"
+    );
+    assert!(!reading.count_matches_authority());
+    assert!(!reading.gaps_match_authority());
+}
+
+/// The contrast itself, in one place: the authority's two numbers against all six
+/// candidate readings, both directions, and the requirement that the candidates
+/// are not merely different from the authority but different from each other —
+/// otherwise "refuted" could mean "all six are the same wrong thing".
+#[test]
+fn no_proxy_reproduces_either_authority_reading() {
+    let live = live();
+    let authority = AxisReading::authority();
+    assert_eq!(authority.frames, 787);
+    assert_eq!(
+        authority.gaps,
+        gaps(&[(1, 111), (2, 562), (3, 111), (402, 2)])
+    );
+    let candidates = [
+        (
+            "mflg every frame",
+            AxisReading::from_frames(&frames_any_slot_set(
+                &live.band2,
+                |row| row.mflg(),
+                MOTION_GATE_BIT,
+            )),
+        ),
+        (
+            "beat change",
+            AxisReading::from_frames(&changed_frames(&live.band2, |row| row.beat())),
+        ),
+        (
+            "sflg bit 5",
+            AxisReading::from_frames(&frames_any_slot_set(&live.band2, |row| row.sflg(), 1 << 5)),
+        ),
+        (
+            "mev non-empty",
+            AxisReading::from_frames(&mev_frames(&live.band3, false)),
+        ),
+        (
+            "mev with K",
+            AxisReading::from_frames(&mev_frames(&live.band3, true)),
+        ),
+        (
+            "frozen coordinates",
+            AxisReading::from_frames(&frozen_coordinate_frames(&live.band2)),
+        ),
+    ];
+    assert!(candidates.len() >= 6);
+    let mut counts = Vec::new();
+    for (name, reading) in &candidates {
+        assert!(
+            reading.frames != authority.frames,
+            "{name} now matches the authority's frame count: the refutation is dead"
+        );
+        assert_ne!(
+            reading.gaps, authority.gaps,
+            "{name} now reproduces the authority's interval distribution"
+        );
+        counts.push(reading.frames);
+    }
+    for (index, count) in counts.iter().enumerate() {
+        for other in &counts[index + 1..] {
+            assert_ne!(count, other, "two candidates collapsed onto one count");
+        }
+    }
+}
+
+/// The authority leg is a **citation**, so the only thing checkable here is that
+/// the citation is internally sound and agrees with the two other published
+/// readouts of the same object. Pinned as three separate arithmetic facts rather
+/// than as "this constant equals itself".
+///
+/// Proves: the transcribed numbers are mutually consistent (gap table accounts for
+/// `count - 1` entries, `7 x 787` equals the published slot-scan count, and a
+/// second document counts the same 787 events). Does not prove the tick axis is
+/// 787 frames — that claim belongs to P5b10, and this crate cannot recompute it
+/// (requirement A-1).
+#[test]
+fn the_authority_leg_is_cross_checked_not_self_referential() {
+    let named: usize = TICK_AXIS_AUTHORITY_GAPS
+        .iter()
+        .map(|(_, count)| count)
+        .sum();
+    assert_eq!(
+        named + 1,
+        TICK_AXIS_AUTHORITY_FRAMES,
+        "a gap table over n entries names n - 1 gaps"
+    );
+    assert_eq!(
+        TICK_AXIS_AUTHORITY_FRAMES * 7,
+        TICK_AXIS_AUTHORITY_SLOT_READS,
+        "the published slot-scan count must tie to the entry count"
+    );
+    assert_eq!(
+        TICK_AXIS_AUTHORITY_FRAMES, TICK_AXIS_AUTHORITY_RING_EVENTS,
+        "the second document counts the same object differently"
+    );
+    assert!(
+        TICK_AXIS_AUTHORITY_FRAMES <= live().band2.len(),
+        "the authority's entries must fit inside the band they are compared in"
+    );
+    let findings = reconcile_axis_reads(
+        &live_data(&live_keys()),
+        AXIS_FIELD_CONTRACT,
+        AXIS_REQUIREMENTS,
+        TICK_AXIS_CALIBRES,
+        TICK_AXIS_STATION_GAP_DELTA,
+        TICK_AXIS_SPLIT_TICKS,
+    );
+    assert!(
+        findings_of(&findings, is_authority).is_empty(),
+        "authority cross-checks failed: {:?}",
+        findings_of(&findings, is_authority)
+    );
+}
+
+// ---------------------------------------------------------------------------
+// The one thing the golden does carry: the flip decision input
+// ---------------------------------------------------------------------------
+
+/// The five fast/slow segment boundaries of P5b12 §7 (slow f3225..3999, paused
+/// f4001..4399, slow f4401..4799, paused f4801..5199, slow f5201..5599, paused
+/// f5601..5999).
+const SEGMENT_BOUNDARIES: [u64; 5] = [4001, 4401, 4801, 5201, 5601];
+
+/// **Necessary-condition check only.** Inside the open band, `pad` byte 0 bit 4 —
+/// the lane-flip decision input — is 1 on exactly ten frames, in five runs of two
+/// that begin exactly at [`SEGMENT_BOUNDARIES`], the byte is exactly `$10` on
+/// every one of them, and the bit flips five times up and five times down.
+///
+/// Proves: within the band, a flip cannot have happened at a frame boundary whose
+/// frame-end snapshot does not show this bit, and cannot have happened more than
+/// five times. This is the golden-side half of P5b12 §9's E4 sample (pre = `$10`).
+///
+/// Does **not** prove: that the frame-end snapshot equals the decision-instant
+/// readout — the intervention evidence reads the value at the decision point, and a
+/// bit set only briefly inside a frame leaves no trace here (that is requirement
+/// A-4). Does not prove the bit **causes** the flip (that is P5b12's intervention
+/// evidence, not a golden reading), and says nothing about where the bit comes from.
+#[test]
+fn pad_bit4_matches_the_segment_boundaries_as_a_necessary_condition() {
+    let open = &live().open2;
+    let set = pad_bit_frames(open, PAD_FLIP_BIT);
+    assert!(set.len() >= 10, "only {set:?} frames carry the flip bit");
+    assert_eq!(
+        set,
+        vec![4001, 4002, 4401, 4402, 4801, 4802, 5201, 5202, 5601, 5602],
+        "frames whose frame-end pad byte shows bit 4"
+    );
+    let runs = runs_of_consecutive_frames(&set);
+    assert_eq!(runs.len(), 5, "five flips, five runs");
+    assert!(runs.iter().all(|(_, length)| *length == 2));
+    let starts: Vec<u64> = runs.iter().map(|(start, _)| *start).collect();
+    assert_eq!(
+        starts, SEGMENT_BOUNDARIES,
+        "the bit must start exactly at the segment boundaries"
+    );
+    let wrong_byte: Vec<u64> = open
+        .iter()
+        .filter(|row| row.pad0 & PAD_FLIP_BIT != 0 && row.pad0 != PAD_FLIP_BIT)
+        .map(|row| row.frame)
+        .collect();
+    assert_eq!(
+        wrong_byte,
+        Vec::<u64>::new(),
+        "the whole byte is $10 on these frames; other bits appear nowhere"
+    );
+    let (rising, falling) = pad_bit_edges(open, PAD_FLIP_BIT);
+    assert_eq!(rising, SEGMENT_BOUNDARIES.to_vec());
+    assert_eq!(falling, vec![4003, 4403, 4803, 5203, 5603]);
+}
+
+/// The band scoping above is load-bearing, and this is its witness: the **same
+/// bit** over the whole tape also lights up at f0/f1 (bus-reset junk), at f1300,
+/// across f2700..2714 and at f3200 — none of which is a segment boundary. So the
+/// alignment is a property of the band, not of the bit, and nobody may quote it as
+/// "bit 4 marks segment boundaries" in general.
+#[test]
+fn pad_bit4_alignment_is_band_scoped() {
+    let all = &live().all2;
+    let set = pad_bit_frames(all, PAD_FLIP_BIT);
+    assert!(set.len() >= 29);
+    assert_eq!(set.len(), 29, "whole-tape frames showing the flip bit");
+    let extra: Vec<u64> = live()
+        .open2
+        .iter()
+        .filter(|row| row.pad0 & PAD_FLIP_BIT != 0)
+        .filter(|row| {
+            !SEGMENT_BOUNDARIES.contains(&row.frame)
+                && !SEGMENT_BOUNDARIES.contains(&(row.frame - 1))
+        })
+        .map(|row| row.frame)
+        .collect();
+    assert_eq!(
+        extra,
+        Vec::<u64>::new(),
+        "inside the band nothing else carries the bit"
+    );
+    let (rising, falling) = pad_bit_edges(all, PAD_FLIP_BIT);
+    assert_eq!(
+        rising,
+        vec![1300, 2700, 3200, 4001, 4401, 4801, 5201, 5601],
+        "three rises precede the band: the alignment does not extend backwards"
+    );
+    assert_eq!(falling.len(), 9, "the reset-junk run adds one extra fall");
+    assert_eq!(rising.len(), 8);
+}
+
+// ---------------------------------------------------------------------------
+// The reconciliation sentinel: what is still not sampled
+// ---------------------------------------------------------------------------
+
+/// Requirements A-1..A-4 are **not** satisfied by any contract field, checked
+/// against the keys the goldens themselves carry. This is the consistency witness
+/// for the A-1..A-3 reconciliation table in `specs/gamediff`: if someone adds the
+/// tick-counter / lane-state / AND-input / decision-instant sampling without
+/// updating both tables, this test reddens rather than the requirement quietly
+/// becoming stale.
+///
+/// Proves: the field sets of v1/v2/v3 are exactly the registered ones, nothing
+/// claims a requirement, and no requirement claims a field. Does not prove the
+/// four requests are the right ones, and does not prove a future field named
+/// "tick" measures the tick counter — it checks registration, not semantics.
+#[test]
+fn the_tick_axis_reads_are_still_unsampled() {
+    let keys = live_keys();
+    assert_eq!(keys[0].len(), 8, "v1 field count");
+    assert_eq!(keys[1].len(), 18, "v2 field count");
+    assert_eq!(keys[2].len(), 23, "v3 field count");
+    assert_eq!(
+        AXIS_FIELD_CONTRACT.len(),
+        23,
+        "the contract must register them all"
+    );
+    assert!(AXIS_REQUIREMENTS.len() >= 4);
+    let findings = reconcile_axis_reads(
+        &live_data(&keys),
+        AXIS_FIELD_CONTRACT,
+        AXIS_REQUIREMENTS,
+        TICK_AXIS_CALIBRES,
+        TICK_AXIS_STATION_GAP_DELTA,
+        TICK_AXIS_SPLIT_TICKS,
+    );
+    assert_eq!(
+        findings,
+        Vec::<AxisFinding>::new(),
+        "live reconciliation must be silent"
+    );
+    assert!(
+        AXIS_FIELD_CONTRACT
+            .iter()
+            .all(|field| field.satisfies.is_none()),
+        "a contract field claims to close a requirement: this test's premise is gone"
+    );
+    assert!(
+        AXIS_REQUIREMENTS
+            .iter()
+            .all(|row| row.satisfied_by.is_none()),
+        "a requirement claims to be closed: this test's premise is gone"
+    );
+    for required in ["mev", "pad", "mflg"] {
+        assert!(
+            keys[1].contains(required) || keys[2].contains(required),
+            "the witnesses read {required:?}, so it must be in the live key set"
+        );
+    }
+}
+
+/// A reconciliation that always returned "silent" would make the test above green
+/// forever, so the sentinel's teeth are tested class by class: each way the three
+/// tables can come apart fires **its own** finding and nothing else.
+fn tiny_contract(v2_field: bool, satisfies: Option<&'static str>) -> Vec<ContractField> {
+    let mut fields = vec![
+        ContractField {
+            tier: "v1",
+            key: "f",
+            read_by: "x",
+            satisfies: None,
+        },
+        ContractField {
+            tier: "v1",
+            key: "occ",
+            read_by: "x",
+            satisfies,
+        },
+    ];
+    if v2_field {
+        fields.push(ContractField {
+            tier: "v2",
+            key: "pad",
+            read_by: "x",
+            satisfies: None,
+        });
+    }
+    fields
+}
+
+fn tiny_requirements(satisfied_by: Option<&'static str>) -> Vec<AxisRequirement> {
+    vec![AxisRequirement {
+        id: "A-1",
+        read: "one byte per frame",
+        satisfied_by,
+    }]
+}
+
+fn keys_of(names: &[&str]) -> BTreeSet<String> {
+    names.iter().map(|name| (*name).to_string()).collect()
+}
+
+fn tiny_data(v2: bool) -> Vec<(&'static str, BTreeSet<String>)> {
+    if v2 {
+        vec![
+            ("v1", keys_of(&["f", "occ"])),
+            ("v2", keys_of(&["f", "occ", "pad"])),
+        ]
+    } else {
+        vec![("v1", keys_of(&["f", "occ"]))]
+    }
+}
+
+/// Borrowed view of an owned data set, for the synthetic cases.
+/// Synthetic aggregate run: station calibres are a clean hand-built pair, so a
+/// mutation in the calibre block can never make a class-isolation assertion fail
+/// for the wrong reason. The published calibres have their own witnesses, and the
+/// live wiring is asserted by the sentinel above.
+fn synth_reconcile(
+    data: &[(&'static str, &BTreeSet<String>)],
+    contract: &[ContractField],
+    requirements: &[AxisRequirement],
+) -> Vec<AxisFinding> {
+    let pair = synth_pair();
+    reconcile_axis_reads(data, contract, requirements, &pair, SYNTH_DELTA, 1)
+}
+
+fn borrowed<'a>(
+    data: &'a [(&'static str, BTreeSet<String>)],
+) -> Vec<(&'static str, &'a BTreeSet<String>)> {
+    data.iter().map(|(tier, keys)| (*tier, keys)).collect()
+}
+
+#[test]
+fn the_reconciliation_fires_on_unregistered_data_alone() {
+    let data = tiny_data(true);
+    let extra = vec![
+        ("v1", keys_of(&["f", "occ", "tickc"])),
+        ("v2", keys_of(&["f", "occ", "pad"])),
+    ];
+    let findings = synth_reconcile(
+        &borrowed(&extra),
+        &tiny_contract(true, None),
+        &tiny_requirements(None),
+    );
+    assert_eq!(findings_of(&findings, is_unregistered_key).len(), 1);
+    assert!(findings_of(&findings, is_unregistered_key)[0].contains("tickc"));
+    assert_eq!(
+        non_authority(&findings).len(),
+        1,
+        "one class only: {findings:?}"
+    );
+    let _ = data;
+}
+
+#[test]
+fn the_reconciliation_fires_on_a_vanished_field_alone() {
+    let shrunk = vec![("v1", keys_of(&["f"]))];
+    let findings = synth_reconcile(
+        &borrowed(&shrunk),
+        &tiny_contract(false, None),
+        &tiny_requirements(None),
+    );
+    assert_eq!(findings_of(&findings, is_absent_field).len(), 1);
+    assert_eq!(
+        non_authority(&findings).len(),
+        1,
+        "one class only: {findings:?}"
+    );
+}
+
+#[test]
+fn the_reconciliation_fires_on_a_dropped_tier_alone() {
+    // The contract registers a v2 field; the caller stopped passing v2 data.
+    let findings = synth_reconcile(
+        &borrowed(&tiny_data(false)),
+        &tiny_contract(true, None),
+        &tiny_requirements(None),
+    );
+    assert_eq!(findings_of(&findings, is_missing_tier).len(), 1);
+    assert_eq!(
+        non_authority(&findings).len(),
+        1,
+        "one class only: {findings:?}"
+    );
+}
+
+/// The exact seam the task asks about: a batch that adds the sampling and updates
+/// only **one** of the two tables. Both directions are checked, and in both the
+/// reconciliation-table disagreement is the finding.
+#[test]
+fn the_reconciliation_fires_on_a_half_updated_table_alone() {
+    // Field registered as closing A-1, requirement row still says unsampled.
+    let findings = synth_reconcile(
+        &borrowed(&tiny_data(true)),
+        &tiny_contract(true, Some("A-1")),
+        &tiny_requirements(None),
+    );
+    assert_eq!(findings_of(&findings, is_table_disagreement).len(), 1);
+    assert_eq!(
+        non_authority(&findings).len(),
+        1,
+        "one class only: {findings:?}"
+    );
+
+    // Mirror: requirement row names the key, contract field never claims it.
+    let findings = synth_reconcile(
+        &borrowed(&tiny_data(true)),
+        &tiny_contract(true, None),
+        &tiny_requirements(Some("occ")),
+    );
+    assert_eq!(findings_of(&findings, is_table_disagreement).len(), 1);
+    assert_eq!(
+        non_authority(&findings).len(),
+        1,
+        "one class only: {findings:?}"
+    );
+
+    // A row naming a key that no tier carries: orphan key plus disagreement.
+    let findings = synth_reconcile(
+        &borrowed(&tiny_data(true)),
+        &tiny_contract(true, None),
+        &tiny_requirements(Some("tickc")),
+    );
+    assert_eq!(findings_of(&findings, is_orphan_requirement_key).len(), 1);
+    assert_eq!(findings_of(&findings, is_table_disagreement).len(), 1);
+}
+
+#[test]
+fn the_reconciliation_fires_on_an_unknown_claim_alone() {
+    let findings = synth_reconcile(
+        &borrowed(&tiny_data(true)),
+        &tiny_contract(true, Some("A-9")),
+        &tiny_requirements(None),
+    );
+    assert_eq!(findings_of(&findings, is_unknown_claim).len(), 1);
+    assert_eq!(
+        non_authority(&findings).len(),
+        1,
+        "one class only: {findings:?}"
+    );
+}
+
+#[test]
+fn the_reconciliation_fires_on_double_ownership_alone() {
+    let contract = vec![
+        ContractField {
+            tier: "v1",
+            key: "occ",
+            read_by: "x",
+            satisfies: Some("A-1"),
+        },
+        ContractField {
+            tier: "v1",
+            key: "f",
+            read_by: "x",
+            satisfies: Some("A-1"),
+        },
+    ];
+    let findings = synth_reconcile(
+        &borrowed(&tiny_data(false)),
+        &contract,
+        &tiny_requirements(Some("occ")),
+    );
+    assert_eq!(findings_of(&findings, is_double_owner).len(), 1);
+    assert_eq!(
+        non_authority(&findings).len(),
+        1,
+        "one class only: {findings:?}"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// The $003C,x correction, recomputable in one line
+// ---------------------------------------------------------------------------
+
+/// P5c17's correction to v3 limitation 5: v1's `occ` **is** the seven raw bytes of
+/// `$003C,x`, so the claim "inside the band this byte is collinear with the slot
+/// number" is recomputable from the golden alone. Bit 7 of slots 0, 2, 3 is set on
+/// all 2373 frames; bit 7 of slots 1, 4, 5, 6 is clear on all 2373.
+///
+/// Proves: the collinearity is a property of the pinned golden, so the correction
+/// is not a reading somebody has to trust. Does not prove anything about dispatch:
+/// bit 7 is one necessary condition of the scan gate passing, the handler selector
+/// is still unsampled, R-MOVE-2 stays unnamed, and `Game::tick()` gains nothing.
+#[test]
+fn occ_bit7_is_collinear_with_the_slot_number() {
+    let band = &live().band2;
+    let per_slot = bit_frames_by_slot(band, |row| row.occ, SCAN_GATE_BIT);
+    assert_eq!(per_slot.len(), 7);
+    assert!(band.len() >= 2000);
+    for (slot, expected) in per_slot.iter().enumerate() {
+        let want = if matches!(slot, 0 | 2 | 3) {
+            (band.len(), 0)
+        } else {
+            (0, band.len())
+        };
+        assert_eq!(
+            *expected, want,
+            "slot {slot} bit 7 must follow the slot number"
+        );
+    }
+    let never_set: Vec<usize> = per_slot
+        .iter()
+        .enumerate()
+        .filter(|(_, (set, _))| *set != 0 && *set != band.len())
+        .map(|(slot, _)| slot)
+        .collect();
+    assert_eq!(
+        never_set,
+        Vec::<usize>::new(),
+        "no slot is partly collinear"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Station calibres: the P5b50 interval reading rules, fixed not guessed
+// ---------------------------------------------------------------------------
+
+/// One synthetic station reading, so the calibre class tests never have to edit
+/// a published number to prove they have teeth.
+fn calibre(
+    station: &'static str,
+    rti_excluded: bool,
+    frames: usize,
+    gaps: &'static [(u64, usize)],
+) -> TickAxisCalibre {
+    TickAxisCalibre {
+        station,
+        rti_excluded,
+        frames,
+        gaps,
+    }
+}
+
+/// Four ticks, three intervals.
+const SYNTH_A_GAPS: &[(u64, usize)] = &[(1, 2), (3, 1)];
+/// The same four ticks read one frame later at the other station: one interval
+/// moved from 1 to 2, which is what one frame-boundary split does.
+const SYNTH_B_GAPS: &[(u64, usize)] = &[(1, 1), (2, 1), (3, 1)];
+/// The hand-written answer for the pair above: `B - A`.
+const SYNTH_DELTA: &[(u64, i64)] = &[(1, -1), (2, 1)];
+
+fn synth_pair() -> Vec<TickAxisCalibre> {
+    vec![
+        calibre("alpha site", true, 4, SYNTH_A_GAPS),
+        calibre("beta site", true, 4, SYNTH_B_GAPS),
+    ]
+}
+
+fn calibre_tags(findings: &[AxisFinding]) -> Vec<String> {
+    findings.iter().map(AxisFinding::describe).collect()
+}
+
+/// P5b50 settled the disagreement between the two published interval histograms:
+/// same 787 ticks, different observation stations, frame attribution off by at
+/// most one. Pinned here as the *relationship*, not as a recomputation: this
+/// crate cannot derive either table (P5c17's limit, which P5b50 s10 restates).
+///
+/// Proves: both calibres state a station and an rti status, both account for
+/// 787 ticks internally, both select the same number of ticks, and their tables
+/// are **not** equal (so "the station matters" is a measured difference, not a
+/// slogan). Does not prove the tick rhythm, which station is "the right one", or
+/// anything about the golden: both rows are citations.
+#[test]
+fn the_two_stations_count_the_same_ticks_and_differ_only_by_attribution() {
+    assert!(
+        TICK_AXIS_CALIBRES.len() >= 2,
+        "one calibre alone cannot express an attribution difference"
+    );
+    for row in TICK_AXIS_CALIBRES {
+        assert!(
+            row.rti_excluded,
+            "{}: a raw arrival count is not a tick count (the jump site's is 790, three of \
+             which are one tick counted twice)",
+            row.station
+        );
+        assert_eq!(
+            row.frames, TICK_AXIS_AUTHORITY_FRAMES,
+            "{} must select the same 787 ticks",
+            row.station
+        );
+        let named: usize = row.gaps.iter().map(|(_, count)| count).sum();
+        assert_eq!(
+            named + 1,
+            row.frames,
+            "{}: gap table accounts for count - 1",
+            row.station
+        );
+    }
+    assert_ne!(
+        TICK_AXIS_CALIBRES[0].gaps, TICK_AXIS_CALIBRES[1].gaps,
+        "both stations publish the same table now: either a correction merged them or the \
+         station qualifier is decoration"
+    );
+    // The registry rows are the published numbers, not somebody's paraphrase.
+    assert_eq!(TICK_AXIS_CALIBRES[0].gaps, TICK_AXIS_AUTHORITY_GAPS);
+    assert_eq!(TICK_AXIS_CALIBRES[1].gaps, TICK_AXIS_JUMP_GAPS);
+    assert_eq!(TICK_AXIS_JUMP_FRAMES, TICK_AXIS_AUTHORITY_FRAMES);
+    assert!(
+        calibre_findings(
+            TICK_AXIS_CALIBRES,
+            TICK_AXIS_STATION_GAP_DELTA,
+            TICK_AXIS_SPLIT_TICKS
+        )
+        .is_empty(),
+        "live station calibres are not self-consistent"
+    );
+}
+
+/// The delta between the two published tables, pinned **with its direction**.
+/// The two forensic batches write this difference in opposite signs, so a
+/// directionless pin would let a sign flip pass as an edit.
+///
+/// Proves: registered tables give exactly `{1:-1, 2:+2, 3:-1}` for jump-minus-entry
+/// and the exact negation the other way, and that the moved intervals are exactly
+/// `2 x` the published number of frame-boundary-split ticks. Does not prove the
+/// split-tick count itself (that needs the per-tick table, which lives in the
+/// forensic line) and does not recompute a single frame number.
+#[test]
+fn the_published_station_delta_is_pinned_with_its_direction() {
+    let entry = &TICK_AXIS_CALIBRES[0];
+    let jump = &TICK_AXIS_CALIBRES[1];
+    let forward = station_gap_delta(jump.gaps, entry.gaps);
+    assert_eq!(
+        forward,
+        TICK_AXIS_STATION_GAP_DELTA.to_vec(),
+        "jump-site minus entry-site must stay exactly the published delta"
+    );
+    let back = station_gap_delta(entry.gaps, jump.gaps);
+    let negated: Vec<(u64, i64)> = forward.iter().map(|(gap, d)| (*gap, -d)).collect();
+    assert_eq!(
+        back, negated,
+        "the reverse reading must be the exact negation"
+    );
+    assert!(
+        !forward.is_empty(),
+        "an empty delta means the two tables merged: this test would be a tautology"
+    );
+    let moves: i64 = forward.iter().map(|(_, d)| d.abs()).sum();
+    assert_eq!(
+        moves,
+        i64::try_from(2 * TICK_AXIS_SPLIT_TICKS).expect("small"),
+        "each tick a frame boundary cuts rewrites exactly two intervals"
+    );
+}
+
+/// P5b50 s10's two qualifiers, as a registration witness rather than prose: every
+/// interval claim in this crate carries a station name and an explicit rti status,
+/// and there are at least two of them to compare.
+///
+/// Proves: no interval reading can be added silently unlabelled, and two rows
+/// cannot share one label. Does not prove a label is *accurate* — matching a
+/// station name to a real observation point is the forensic line's business.
+#[test]
+fn every_interval_calibre_names_its_station_and_rti_status() {
+    assert!(TICK_AXIS_CALIBRES.len() >= 2);
+    let mut labels: Vec<&str> = TICK_AXIS_CALIBRES.iter().map(|row| row.station).collect();
+    for row in TICK_AXIS_CALIBRES {
+        assert!(
+            !row.station.trim().is_empty(),
+            "calibre at index {} has no station label",
+            labels.len()
+        );
+    }
+    labels.sort_unstable();
+    let unique = labels.len();
+    labels.dedup();
+    assert_eq!(
+        labels.len(),
+        unique,
+        "two calibres share one station label: the qualifier distinguishes nothing"
+    );
+    for row in TICK_AXIS_CALIBRES {
+        assert!(
+            row.gaps.windows(2).all(|pair| pair[0].0 < pair[1].0)
+                && row.gaps.iter().all(|(_, count)| *count > 0),
+            "{}: published tables are increasing and non-zero",
+            row.station
+        );
+    }
+}
+
+/// The steady-state band this whole file measures is deliberately above the
+/// boot/title prefix, where the tick counter does not advance at all.
+///
+/// Proves: every band constant in this file starts strictly above the last frame
+/// of that prefix, so no witness here can be quietly fed boot-prefix ticks.
+/// Does not prove what happens inside the prefix, nor that 3227 is the earliest
+/// safe frame — only that it is above the published prefix end.
+#[test]
+fn the_axis_band_sits_above_the_boot_prefix() {
+    // Checked against the frames actually measured, not only against the band
+    // constants: a band whose first row drifted would otherwise still pass.
+    let first_measured = live().band2.first().expect("the band holds rows").frame;
+    let first_open = live()
+        .open2
+        .first()
+        .expect("the open band holds rows")
+        .frame;
+    assert_eq!(first_measured, AXIS_BAND.0);
+    assert_eq!(first_open, AXIS_OPEN_BAND_FROM);
+    assert!(
+        TICK_AXIS_BOOT_PREFIX_LAST_FRAME < first_measured,
+        "boot prefix ends at frame {TICK_AXIS_BOOT_PREFIX_LAST_FRAME}, inside the measured band"
+    );
+    assert!(TICK_AXIS_BOOT_PREFIX_LAST_FRAME < first_open);
+    let allowed = i64::try_from(2 * TICK_AXIS_SPLIT_TICKS).expect("small");
+    assert!(
+        allowed > 0,
+        "a zero split count makes the tie check a vacuous zero"
+    );
+}
+
+/// The calibre block is wired into the aggregate, not merely callable: hand the
+/// aggregate a clean contract and a broken station pair and the station finding
+/// has to come out of it. Without this leg, deleting the wiring line would keep
+/// every other test green, which is exactly the dead-wire shape.
+#[test]
+fn the_aggregate_reports_a_station_calibre_problem() {
+    let mut broken = synth_pair();
+    broken[1].gaps = SYNTH_A_GAPS; // both stations reading one table
+    let findings = reconcile_axis_reads(&[], &[], &[], &broken, SYNTH_DELTA, 1);
+    let fired = calibre_tags(&findings);
+    assert!(
+        fired
+            .iter()
+            .any(|text| text.contains("same interval table")),
+        "the aggregate swallowed the station problem: {fired:?}"
+    );
+}
+
+/// Class isolation, one class at a time, on synthetic stations: a histogram that
+/// moves on one station only fires the delta class.
+#[test]
+fn a_lone_station_histogram_move_fires_the_delta_class() {
+    let findings = calibre_findings(&synth_pair(), &[(1, -1), (2, 2)], 1);
+    let fired = calibre_tags(&findings);
+    assert_eq!(
+        fired.len(),
+        1,
+        "expected exactly the delta class: {fired:?}"
+    );
+    assert!(findings
+        .iter()
+        .all(|f| matches!(f, AxisFinding::StationGapDeltaDiffers { .. })));
+}
+
+/// The two stations publishing one merged table fires the identical class (and
+/// nothing else, once the expected delta and split count are set to match).
+#[test]
+fn a_merged_station_table_fires_the_identical_class() {
+    let merged = vec![
+        calibre("alpha site", true, 4, SYNTH_A_GAPS),
+        calibre("beta site", true, 4, SYNTH_A_GAPS),
+    ];
+    let findings = calibre_findings(&merged, &[], 0);
+    let fired = calibre_tags(&findings);
+    assert_eq!(
+        fired.len(),
+        1,
+        "expected only the identical class: {fired:?}"
+    );
+    assert!(findings
+        .iter()
+        .all(|f| matches!(f, AxisFinding::StationsReadIdentically { .. })));
+}
+
+/// An unlabelled station is the exact thing P5b50 s10 forbids.
+#[test]
+fn a_blank_station_label_fires_the_unlabelled_class() {
+    let mut pair = synth_pair();
+    pair[0].station = "   ";
+    let findings = calibre_findings(&pair, SYNTH_DELTA, 1);
+    let fired = calibre_tags(&findings);
+    assert_eq!(
+        fired.len(),
+        1,
+        "expected only the unlabelled class: {fired:?}"
+    );
+    assert!(findings
+        .iter()
+        .all(|f| matches!(f, AxisFinding::CalibreUnlabelled { .. })));
+}
+
+/// Both stations counted one tick higher: internally unsound, yet equal to each
+/// other, so only the per-calibre count class may fire.
+#[test]
+fn a_station_count_slip_fires_the_count_class_alone() {
+    let mut pair = synth_pair();
+    for row in &mut pair {
+        row.frames += 1;
+    }
+    let findings = calibre_findings(&pair, SYNTH_DELTA, 1);
+    let fired = calibre_tags(&findings);
+    assert_eq!(fired.len(), 2, "one finding per station: {fired:?}");
+    assert!(findings
+        .iter()
+        .all(|f| matches!(f, AxisFinding::CalibreGapCountInconsistent { .. })));
+}
+
+/// The split-tick tie is a real arithmetic tie, not a comment: claim one cut tick
+/// and the four moved intervals stop adding up.
+#[test]
+fn a_split_tick_count_slip_fires_the_tie_class_alone() {
+    let findings = calibre_findings(&synth_pair(), SYNTH_DELTA, 3);
+    let fired = calibre_tags(&findings);
+    assert_eq!(fired.len(), 1, "expected only the tie class: {fired:?}");
+    assert!(findings
+        .iter()
+        .all(|f| matches!(f, AxisFinding::SplitTickTieBroken { .. })));
+}
+
+/// A one-row registry would make every cross-station check silently vacuous, so
+/// it has to be a finding rather than an empty list.
+#[test]
+fn a_one_row_registry_fires_the_short_registry_class() {
+    let findings = calibre_findings(&synth_pair()[..1], SYNTH_DELTA, 1);
+    let fired = calibre_tags(&findings);
+    assert_eq!(
+        fired.len(),
+        1,
+        "expected only the registry class: {fired:?}"
+    );
+    assert!(findings
+        .iter()
+        .all(|f| matches!(f, AxisFinding::CalibreRegistryTooShort { .. })));
+}
+
+// ---------------------------------------------------------------------------
+// Permanent vacuity self-check for every counter in this file
+// ---------------------------------------------------------------------------
+
+/// The anti-vacuity witness for the whole file: on four hand-built rows whose
+/// answers were written down by hand before the code ran, every counter has to
+/// produce exactly the hand answer — including the two counters whose live answers
+/// differ by design (`any` slot: 3, `all seven`: 1) and the reconciliation over a
+/// self-consistent synthetic world, which must stay silent. A counter that
+/// silently returned nothing, or a reconcile that always returned empty, dies here
+/// rather than making every live assertion above unfalsifiable.
+#[test]
+fn the_clean_synthetic_axis_readings_are_silent() {
+    let row = |frame: u64, mflg: u8, sflg: u8, beat: u8, pad0: u8, x: u8, mev: Option<&str>| {
+        double_dragon_ii::golden_audit::AxisRow {
+            frame,
+            occ: [0; 7],
+            mflg: [mflg; 7],
+            sflg: [sflg; 7],
+            beat: [beat; 7],
+            pad0,
+            coords: [[x; 7]; 4],
+            mev: mev.map(str::to_string),
+        }
+    };
+    let mut rows = vec![
+        row(0, 0x10, 0x00, 1, 0x00, 0, None),
+        row(1, 0x00, 0x20, 1, 0x10, 1, Some("K0:0000")),
+        row(2, 0x10, 0x20, 2, 0x10, 1, Some("T0:X+0000:5")),
+        row(4, 0x10, 0x00, 2, 0x00, 1, Some("")),
+    ];
+    // Two rows must differ in *how many* slots carry the bit, otherwise "any slot"
+    // and "all seven slots" could be the same counter and the distinction below
+    // would be unfalsifiable.
+    rows[0].mflg[1..].fill(0x00); // frame 0: slot 0 only -> any, not all
+    rows[2].mflg[2..].fill(0x00); // frame 2: two slots   -> any, not all
+                                  // frame 4 keeps all seven -> any and all.
+
+    let any = frames_any_slot_set(&rows, |r| r.mflg(), PAD_FLIP_BIT);
+    assert_eq!(any, vec![0, 2, 4], "any-slot counter, in frame numbers");
+    assert_eq!(any.len(), 3, "the probe must pick a minority of its rows");
+    let all = frames_all_slots_set(&rows, |r| r.mflg(), PAD_FLIP_BIT);
+    assert_eq!(
+        all,
+        vec![4],
+        "all-seven counter must not collapse into any-slot"
+    );
+    assert_eq!(changed_frames(&rows, |r| r.beat()), vec![2]);
+    assert_eq!(frozen_coordinate_frames(&rows), vec![2, 4]);
+    assert_eq!(
+        mev_frames(&rows, false),
+        vec![1, 2],
+        "an empty stream is not a sample"
+    );
+    assert_eq!(mev_frames(&rows, true), vec![1]);
+    assert_eq!(pad_bit_frames(&rows, PAD_FLIP_BIT), vec![1, 2]);
+    assert_eq!(pad_bit_edges(&rows, PAD_FLIP_BIT), (vec![1], vec![4]));
+    // The run split needs a gap next to a run, which the probe's own frames do
+    // not offer, so feed both branches directly.
+    assert_eq!(
+        runs_of_consecutive_frames(&[1, 2, 4]),
+        vec![(1, 2), (4, 1)],
+        "runs must split at a gap and keep a length"
+    );
+    assert_eq!(gap_histogram(&[0, 2, 4]), gaps(&[(2, 2)]));
+    assert_eq!(gap_histogram(&[1, 2, 4]), gaps(&[(1, 1), (2, 1)]));
+    let per_slot = bit_frames_by_slot(&rows, |r| r.mflg(), PAD_FLIP_BIT);
+    assert_eq!(per_slot[0], (3, 1));
+    assert_eq!(per_slot[1], (2, 2), "slot 1 is set on two of the four rows");
+    assert_eq!(per_slot[2], (1, 3));
+    // A v2-shaped row set (no mev field at all) measures nothing rather than
+    // inventing a stream: that is why the mev witnesses pin a v3 count.
+    let no_streams: Vec<double_dragon_ii::golden_audit::AxisRow> = rows
+        .iter()
+        .map(|r| double_dragon_ii::golden_audit::AxisRow { mev: None, ..*r })
+        .collect();
+    assert_eq!(mev_frames(&no_streams, false), Vec::<u64>::new());
+
+    // The station helpers get the same treatment: hand-built pair, hand-written
+    // answers. Without this the whole calibre block could be a no-op that reports
+    // "consistent" forever.
+    assert_eq!(
+        station_gap_delta(SYNTH_B_GAPS, SYNTH_A_GAPS),
+        SYNTH_DELTA.to_vec(),
+        "the delta helper must produce the hand-written difference, not an empty table"
+    );
+    assert_eq!(station_gap_delta(SYNTH_A_GAPS, SYNTH_A_GAPS), Vec::new());
+    assert_eq!(station_gap_delta(&[], &[]), Vec::new());
+    assert!(
+        calibre_findings(&synth_pair(), SYNTH_DELTA, 1).is_empty(),
+        "a self-consistent synthetic station pair must stay silent"
+    );
+
+    let contract = tiny_contract(true, None);
+    let requirements = tiny_requirements(None);
+    let data = tiny_data(true);
+    let findings = synth_reconcile(&borrowed(&data), &contract, &requirements);
+    assert_eq!(
+        non_authority(&findings),
+        Vec::<String>::new(),
+        "a consistent synthetic world must stay silent: {:?}",
+        findings
+    );
+}
+
+/// Descriptions of the findings that are not about the authority transcription
+/// numbers. The synthetic cases isolate one reconciliation class each, and the
+/// authority has its own witness, so a citation slip in a published number must
+/// not be what makes a class-isolation assertion fail: that would let a real
+/// reconciliation class hide behind an unrelated red.
+fn non_authority(findings: &[AxisFinding]) -> Vec<String> {
+    findings
+        .iter()
+        .filter(|finding| !is_authority(finding))
+        .map(AxisFinding::describe)
+        .collect()
+}

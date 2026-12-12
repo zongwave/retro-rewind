@@ -20,6 +20,14 @@
 //!   failure class has its own [`Finding`] and its own test: content hash, byte
 //!   count, registered-but-absent, present-but-unregistered, consumed-but-not
 //!   pinned, missing claim.
+//! * The **tick-axis witnesses** at the end of this module go one step further
+//!   than identity: they *re-measure* the two trace goldens the differentials
+//!   already read ([`AxisRows::read`], [`golden_field_keys`]) and pin what those
+//!   measurements say — that no contract field is the logical tick axis, that the
+//!   lane-flip input is a **necessary condition** at the segment boundaries, and
+//!   that the reads the tick axis still needs are still absent
+//!   ([`reconcile_axis_reads`]). Identity says the bytes were reviewed; these say
+//!   what the reviewed bytes do and do not make decidable.
 //!
 //! Not a rule: no `R-*` name, no phase in [`Game::tick`](crate::Game::tick), no
 //! 6502 address participates in any comparison here. A pin proves **identity**
@@ -1412,6 +1420,1154 @@ pub fn census(snapshot: &[SourceFile], lib_src: &str, channels: &[Channel]) -> V
             findings.push(CensusFinding::StaleAuditorHelper {
                 helper: (*helper).to_string(),
             });
+        }
+    }
+    findings
+}
+
+// ---------------------------------------------------------------------------
+// The tick-axis recomputation witnesses
+// ---------------------------------------------------------------------------
+//
+// P5c17 answered a coordination question — *can the logical tick rhythm be
+// recomputed from the goldens this crate already reads?* — with a script whose
+// numbers then lived in prose. Prose rots: nothing re-runs it, and a re-recorded
+// golden changes nothing in it. This section makes the same measurements
+// **witnesses CI runs**, reading the same goldens read-only through the very
+// path helpers P5c16 pinned, so the bytes measured are bytes whose identity is
+// already audited.
+//
+// Three conclusions, each with its own test class:
+//
+//   1. **Refutation** (P5c17 A2). None of the candidate proxies available in the
+//      contract fields *is* the tick axis. A refutation is pinned the only way it
+//      can be: the proxy's own reading (count + gap histogram) is pinned, the
+//      forensic authority is pinned, and the two are required to disagree in
+//      **both** quantities separately. Green here means "this proxy is
+//      measurably not the axis" — never "the axis behaves like this".
+//   2. **Necessary condition** (P5c17 A2-1). Inside the band, the lane-flip
+//      *input* bit that v2 `pad` does carry starts exactly at the five fast/slow
+//      segment boundaries P5b12 §7 tabulates. Necessary only: a frame-end
+//      snapshot is not the decision-instant readout (the intervention evidence
+//      reads that value at the decision point, which is requirement A-4), so a
+//      bit set only briefly inside a frame would be invisible here.
+//   3. **Reconciliation sentinel** (P5c17 A1). The reads the tick axis still
+//      needs are absent from the contract. It is derived from the JSON keys the
+//      goldens *actually carry*, so it trips when sampling lands: a key that
+//      nobody registered is a finding, and a registration that leaves the
+//      requirement table saying "unsampled" is a finding too.
+//
+// Deliberately absent: no tick model, no phase in [`Game::tick`](crate::Game::tick),
+// no `R-*` name, no new sampling, no golden touched, and no 6502 address in any
+// comparison — every address below is a citation in a comment, and the only
+// strings the code compares are key names taken verbatim from the golden itself
+// (one of which happens to be spelled like an address).
+//
+// Three look-alike bits stay separate throughout: the slot-motion gate bit
+// (`$0730,x` bit 4 = v2 `mflg`), the lane **state** bit (`$35` bit 7 — not
+// sampled, requirement A-2), and the lane **flip decision input** (`$E0` bit 4 =
+// v2 `pad` byte 0 bit 4). And the two conclusions "that decision input drives the
+// fast/slow flip" and "where that input comes from" are **not** merged here either;
+// P5b12 §10 lists the second as unproven.
+
+/// Number of slots every per-slot hex field of the golden covers.
+pub const AXIS_SLOTS: usize = crate::EntityTable::COUNT;
+
+/// Per-slot byte vector as the golden stores it.
+pub type SlotBytes = [u8; AXIS_SLOTS];
+
+/// Selector for one per-slot field of an [`AxisRow`], passed as a function
+/// pointer so a witness has to name the field it is measuring.
+pub type SlotField = fn(&AxisRow) -> SlotBytes;
+
+/// Inclusive video-frame band the published proxy readings are quoted for: the
+/// frame range P5b10 §2.2 gives for the chain entries, so the authority and the
+/// proxies are counted over the same frames.
+pub const AXIS_BAND: (u64, u64) = (3227, 5599);
+
+/// Lowest frame of the open-ended band the pad-bit witness uses. P5b12 §7's
+/// segment table runs to f5999, so an upper bound would silently drop the last
+/// of the five segment boundaries.
+pub const AXIS_OPEN_BAND_FROM: u64 = 3227;
+
+/// The lane-flip decision input, as sampled in v2 `pad` byte 0 (hardware bit
+/// order). One witness only ever asks for this bit.
+pub const PAD_FLIP_BIT: u8 = 1 << 4;
+
+/// The slot-motion gate bit of v2 `mflg`. **Not** the bit above, and **not** the
+/// lane state bit: three different addresses, three different roles.
+pub const MOTION_GATE_BIT: u8 = 1 << 4;
+
+/// The scan-gate bit of v1 `occ`, i.e. bit 7 of `$003C,x`. See the P5c17 A3
+/// correction: `occ` *is* that address's seven raw bytes.
+pub const SCAN_GATE_BIT: u8 = 1 << 7;
+
+/// One golden row, reduced to the fields a tick-axis reading needs. Fields the
+/// v1 golden lacks are simply absent from it, which is why [`AxisRows::read`]
+/// refuses a v1 file rather than zero-filling.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AxisRow {
+    /// Frame number as the producer numbered it.
+    pub frame: u64,
+    /// v1 `occ` — one raw byte per slot.
+    pub occ: SlotBytes,
+    /// v2 `mflg` — one raw byte per slot.
+    pub mflg: SlotBytes,
+    /// v2 `sflg` — one raw byte per slot.
+    pub sflg: SlotBytes,
+    /// v2 `beat` — one raw byte per slot.
+    pub beat: SlotBytes,
+    /// v2 `pad` byte 0: the first pad register, at frame end.
+    pub pad0: u8,
+    /// The four traced coordinate bytes per slot, in the order
+    /// `xlo`, `xhi`, `ylo`, `yhi` — compared as a block, so "nothing moved" means
+    /// the integer projection of every slot is untouched.
+    pub coords: [SlotBytes; 4],
+    /// v3 `mev`: `None` when the file has no such field (a v2 golden), `Some`
+    /// with the frame's event stream otherwise.
+    pub mev: Option<String>,
+}
+
+impl AxisRow {
+    /// Field selector: v2 `mflg`.
+    pub fn mflg(&self) -> SlotBytes {
+        self.mflg
+    }
+
+    /// Field selector: v2 `sflg`.
+    pub fn sflg(&self) -> SlotBytes {
+        self.sflg
+    }
+
+    /// Field selector: v2 `beat`.
+    pub fn beat(&self) -> SlotBytes {
+        self.beat
+    }
+}
+
+/// Golden rows, as one tick-axis witness reads them.
+#[derive(Debug)]
+pub struct AxisRows {
+    pub rows: Vec<AxisRow>,
+}
+
+/// The union of the JSON keys a golden file carries, without decoding a row.
+///
+/// This is what makes the reconciliation sentinel a witness over **data** rather
+/// than over somebody's memory of the contract: new sampling trips it whether or
+/// not anyone updates a list. It covers every tier, including v1, which
+/// [`AxisRows::read`] deliberately refuses because that tier has no flag fields.
+pub fn golden_field_keys(path: &Path) -> Result<BTreeSet<String>, String> {
+    let text = std::fs::read_to_string(path)
+        .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+    let mut keys = BTreeSet::new();
+    for (index, line) in text.lines().filter(|l| !l.is_empty()).enumerate() {
+        let value: serde_json::Value = serde_json::from_str(line)
+            .map_err(|e| format!("{} line {}: {e}", path.display(), index + 1))?;
+        let object = value
+            .as_object()
+            .ok_or_else(|| format!("{} line {}: not a JSON object", path.display(), index + 1))?;
+        keys.extend(object.keys().cloned());
+    }
+    Ok(keys)
+}
+
+/// Hex to bytes, rejecting rather than panicking on a corrupt field.
+fn hex_to_bytes(text: &str) -> Result<Vec<u8>, String> {
+    if !text.len().is_multiple_of(2) {
+        return Err(format!("golden hex field {:?} has odd length", text));
+    }
+    (0..text.len())
+        .step_by(2)
+        .map(|i| {
+            u8::from_str_radix(&text[i..i + 2], 16)
+                .map_err(|e| format!("golden hex field {:?} is not hex: {e}", text))
+        })
+        .collect()
+}
+
+fn slot_of(value: &serde_json::Value, key: &str) -> Result<SlotBytes, String> {
+    let text = value
+        .get(key)
+        .and_then(serde_json::Value::as_str)
+        .ok_or_else(|| format!("golden row has no string field {key:?}"))?;
+    let bytes = hex_to_bytes(text)?;
+    bytes.try_into().map_err(|short: Vec<u8>| {
+        format!(
+            "golden field {:?} carries {} slot bytes, expected {}",
+            key,
+            short.len(),
+            AXIS_SLOTS
+        )
+    })
+}
+
+fn byte_of(value: &serde_json::Value, key: &str, index: usize) -> Result<u8, String> {
+    let text = value
+        .get(key)
+        .and_then(serde_json::Value::as_str)
+        .ok_or_else(|| format!("golden row has no string field {key:?}"))?;
+    let bytes = hex_to_bytes(text)?;
+    bytes
+        .get(index)
+        .copied()
+        .ok_or_else(|| format!("golden field {:?} is shorter than {} bytes", key, index + 1))
+}
+
+impl AxisRows {
+    /// Read a v2 or v3 trace golden. A malformed row is an error, not a skipped
+    /// sample: a witness that silently measures fewer frames would quietly
+    /// change its own denominator.
+    pub fn read(path: &Path) -> Result<AxisRows, String> {
+        let text = std::fs::read_to_string(path)
+            .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+        let mut rows = Vec::new();
+        for (index, line) in text.lines().filter(|l| !l.is_empty()).enumerate() {
+            let value: serde_json::Value = serde_json::from_str(line)
+                .map_err(|e| format!("{} line {}: {e}", path.display(), index + 1))?;
+            value.as_object().ok_or_else(|| {
+                format!("{} line {}: not a JSON object", path.display(), index + 1)
+            })?;
+            let frame = value
+                .get("f")
+                .and_then(serde_json::Value::as_u64)
+                .ok_or_else(|| format!("{} line {}: no frame number", path.display(), index + 1))?;
+            let mev = match value.get("mev") {
+                Some(field) => Some(
+                    field
+                        .as_str()
+                        .ok_or_else(|| {
+                            format!("{} line {}: mev is not a string", path.display(), index + 1)
+                        })?
+                        .to_string(),
+                ),
+                None => None,
+            };
+            rows.push(AxisRow {
+                frame,
+                occ: slot_of(&value, "occ")?,
+                mflg: slot_of(&value, "mflg")?,
+                sflg: slot_of(&value, "sflg")?,
+                beat: slot_of(&value, "beat")?,
+                pad0: byte_of(&value, "pad", 0)?,
+                coords: [
+                    slot_of(&value, "xlo")?,
+                    slot_of(&value, "xhi")?,
+                    slot_of(&value, "ylo")?,
+                    slot_of(&value, "yhi")?,
+                ],
+                mev,
+            });
+        }
+        Ok(AxisRows { rows })
+    }
+
+    /// Rows inside [`AXIS_BAND`], in file order.
+    pub fn band(&self) -> Vec<AxisRow> {
+        self.rows
+            .iter()
+            .filter(|row| AXIS_BAND.0 <= row.frame && row.frame <= AXIS_BAND.1)
+            .cloned()
+            .collect()
+    }
+
+    /// Rows at or after [`AXIS_OPEN_BAND_FROM`], with no upper bound.
+    pub fn open_band(&self) -> Vec<AxisRow> {
+        self.rows
+            .iter()
+            .filter(|row| row.frame >= AXIS_OPEN_BAND_FROM)
+            .cloned()
+            .collect()
+    }
+}
+
+/// Frames where **at least one** slot has `bit` set.
+pub fn frames_any_slot_set(rows: &[AxisRow], field: SlotField, bit: u8) -> Vec<u64> {
+    rows.iter()
+        .filter(|row| field(row).iter().any(|byte| *byte & bit != 0))
+        .map(|row| row.frame)
+        .collect()
+}
+
+/// Frames where **every** slot has `bit` set. Deliberately a second function and
+/// not a flag: on this band `any` answers 2373 and `all` answers 0, so a witness
+/// that silently swapped the two would still print a plausible-looking reading.
+pub fn frames_all_slots_set(rows: &[AxisRow], field: SlotField, bit: u8) -> Vec<u64> {
+    rows.iter()
+        .filter(|row| field(row).iter().all(|byte| *byte & bit != 0))
+        .map(|row| row.frame)
+        .collect()
+}
+
+/// Frames where the selected per-slot vector differs from the previous row's.
+/// "Previous row" means previous row **of the slice passed in**, which is why
+/// callers pass a band rather than a whole tape.
+pub fn changed_frames(rows: &[AxisRow], field: SlotField) -> Vec<u64> {
+    rows.windows(2)
+        .filter(|pair| field(&pair[0]) != field(&pair[1]))
+        .map(|pair| pair[1].frame)
+        .collect()
+}
+
+/// Frames where no traced coordinate byte of any slot moved between this row and
+/// the previous one.
+pub fn frozen_coordinate_frames(rows: &[AxisRow]) -> Vec<u64> {
+    rows.windows(2)
+        .filter(|pair| pair[0].coords == pair[1].coords)
+        .map(|pair| pair[1].frame)
+        .collect()
+}
+
+/// Frames carrying a `mev` event stream. `kernel_only` additionally requires a
+/// kernel-entry token. A file without the field at all (v2) yields no frames: the
+/// witnesses pin their counts against a v3 golden, so pointing them at v2 reddens
+/// them instead of measuring nothing.
+pub fn mev_frames(rows: &[AxisRow], kernel_only: bool) -> Vec<u64> {
+    rows.iter()
+        .filter(|row| match &row.mev {
+            Some(stream) => !stream.is_empty() && (!kernel_only || stream.contains('K')),
+            None => false,
+        })
+        .map(|row| row.frame)
+        .collect()
+}
+
+/// Frames where `bit` of the frame-end pad byte is set.
+pub fn pad_bit_frames(rows: &[AxisRow], bit: u8) -> Vec<u64> {
+    rows.iter()
+        .filter(|row| row.pad0 & bit != 0)
+        .map(|row| row.frame)
+        .collect()
+}
+
+/// `(0->1, 1->0)` transitions of `bit` between consecutive rows. Each list names
+/// the frame whose **frame-end snapshot** first shows the new value, which is
+/// exactly why these edges are a necessary condition and not a decision-time
+/// measurement.
+pub fn pad_bit_edges(rows: &[AxisRow], bit: u8) -> (Vec<u64>, Vec<u64>) {
+    let mut rising = Vec::new();
+    let mut falling = Vec::new();
+    for pair in rows.windows(2) {
+        let was = pair[0].pad0 & bit != 0;
+        let now = pair[1].pad0 & bit != 0;
+        if now && !was {
+            rising.push(pair[1].frame);
+        } else if was && !now {
+            falling.push(pair[1].frame);
+        }
+    }
+    (rising, falling)
+}
+
+/// Runs of consecutive frames as `(start, length)` from an increasing list.
+pub fn runs_of_consecutive_frames(frames: &[u64]) -> Vec<(u64, usize)> {
+    let mut runs: Vec<(u64, usize)> = Vec::new();
+    for (index, frame) in frames.iter().enumerate() {
+        let extends = index > 0 && frames[index - 1] + 1 == *frame;
+        if extends {
+            if let Some(last) = runs.last_mut() {
+                last.1 += 1;
+            }
+        } else {
+            runs.push((*frame, 1));
+        }
+    }
+    runs
+}
+
+/// Per slot, `(frames with bit set, frames without it)`, in slot order.
+pub fn bit_frames_by_slot(rows: &[AxisRow], field: SlotField, bit: u8) -> Vec<(usize, usize)> {
+    (0..AXIS_SLOTS)
+        .map(|slot| {
+            let set = rows
+                .iter()
+                .filter(|row| field(row)[slot] & bit != 0)
+                .count();
+            (set, rows.len() - set)
+        })
+        .collect()
+}
+
+/// Histogram of the gaps between consecutive frames of an increasing list: the
+/// quantity a candidate tick axis has to reproduce, next to its frame count.
+pub fn gap_histogram(frames: &[u64]) -> BTreeMap<u64, usize> {
+    let mut hist = BTreeMap::new();
+    for pair in frames.windows(2) {
+        *hist.entry(pair[1] - pair[0]).or_insert(0) += 1;
+    }
+    hist
+}
+
+/// One candidate tick axis: the two quantities the forensic authority publishes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AxisReading {
+    /// How many frames the candidate selects.
+    pub frames: usize,
+    /// Gaps between consecutive selected frames.
+    pub gaps: BTreeMap<u64, usize>,
+}
+
+impl AxisReading {
+    /// Summarise a frame list.
+    pub fn from_frames(frames: &[u64]) -> AxisReading {
+        AxisReading {
+            frames: frames.len(),
+            gaps: gap_histogram(frames),
+        }
+    }
+
+    /// The authority: chain-entry frames, P5b10 §2.2. Cited, **not** recomputed —
+    /// the field that would make it recomputable is exactly what requirement A-1
+    /// asks for, and this file's whole point is that no contract field carries it.
+    pub fn authority() -> AxisReading {
+        AxisReading {
+            frames: TICK_AXIS_AUTHORITY_FRAMES,
+            gaps: TICK_AXIS_AUTHORITY_GAPS.iter().copied().collect(),
+        }
+    }
+
+    /// Does the candidate select as many frames as the authority does?
+    pub fn count_matches_authority(&self) -> bool {
+        self.frames == TICK_AXIS_AUTHORITY_FRAMES
+    }
+
+    /// Does the candidate reproduce the authority's interval distribution?
+    pub fn gaps_match_authority(&self) -> bool {
+        self.gaps == Self::authority().gaps
+    }
+}
+
+/// P5b10 §2.2: chain-entry frames inside f3227..5599 (`1986` further frames of
+/// that band never enter the chain at all).
+pub const TICK_AXIS_AUTHORITY_FRAMES: usize = 787;
+
+/// P5b10 §2.2: gaps between consecutive entries; the two `402` gaps are the idle
+/// frames at the tail of the band.
+pub const TICK_AXIS_AUTHORITY_GAPS: &[(u64, usize)] = &[(1, 111), (2, 562), (3, 111), (402, 2)];
+
+/// P5b10 §5: the same measurement reports `slot_read = 5509 = 7 x 787`. A second,
+/// independent published number that fixes the frame count above.
+pub const TICK_AXIS_AUTHORITY_SLOT_READS: usize = 5509;
+
+/// P5b12 §3/§4: that batch's own tally names the same object `ring 787`. A second
+/// document, so a transcription slip in one of the two is caught by the other.
+pub const TICK_AXIS_AUTHORITY_RING_EVENTS: usize = 787;
+
+// --- Station calibres for the interval readings (P5b50) ---------------------
+//
+// P5b50 closed the disagreement between the two published interval histograms:
+// a video-frame boundary can sit **inside** one logical tick, so the sites of a
+// single tick get recorded in two adjacent frames. Both published tables are
+// right; they are readings taken at different observation stations. Its rule for
+// this line (P5b50 §10) is mechanical and is what the rest of this block enforces:
+//
+//   * fix **one** station and say which one;
+//   * never derive the tick axis from the jump site's raw arrival count (three of
+//     those arrivals are the same tick counted twice);
+//   * every interval claim carries **two qualifiers**: the station, and whether
+//     re-entries were excluded.
+//
+// Both rows below are **citations** — this crate still cannot recompute either of
+// them (P5c17's limit stands, and P5b50 §10 says so explicitly). What is pinned is
+// the *relationship* between the two published readings, so that a later edit to
+// either one has to move the other one and the delta with it.
+
+/// One published tick-axis interval reading plus the two mandatory qualifiers.
+#[derive(Debug, Clone, Copy)]
+pub struct TickAxisCalibre {
+    /// Station label, in words. No machine address belongs in the domain layer:
+    /// the address is a citation, so it lives in the registry docs below.
+    pub station: &'static str,
+    /// Whether same-tick re-entries were excluded from the count. A reading that
+    /// does not state this is unusable: the jump site's raw count is 790 and the
+    /// extra three arrivals are one tick counted twice.
+    pub rti_excluded: bool,
+    /// How many ticks the reading selects inside the published window.
+    pub frames: usize,
+    /// Its published gap histogram, as `(gap, count)` in increasing gap order.
+    pub gaps: &'static [(u64, usize)],
+}
+
+/// P5b49 §2 / P5b50 §2: the jump site selects 787 ticks once its three re-entries
+/// are removed; its window count before removal is 790.
+pub const TICK_AXIS_JUMP_FRAMES: usize = 787;
+
+/// P5b49: that station's interval distribution over the same 787 ticks.
+pub const TICK_AXIS_JUMP_GAPS: &[(u64, usize)] = &[(1, 110), (2, 564), (3, 110), (402, 2)];
+
+/// The two published readings of the same 787 ticks, one per observation station:
+/// `chain entry site` is P5b10 §2.2 (and P5b50 §0.2 corrects P5b49's attribution of
+/// it: that batch's own text names the entry site, not the jump site), and
+/// `dispatch jump site` is P5b49 after removing its three re-entries.
+pub const TICK_AXIS_CALIBRES: &[TickAxisCalibre] = &[
+    TickAxisCalibre {
+        station: "chain entry site",
+        rti_excluded: true,
+        frames: TICK_AXIS_AUTHORITY_FRAMES,
+        gaps: TICK_AXIS_AUTHORITY_GAPS,
+    },
+    TickAxisCalibre {
+        station: "dispatch jump site",
+        rti_excluded: true,
+        frames: TICK_AXIS_JUMP_FRAMES,
+        gaps: TICK_AXIS_JUMP_GAPS,
+    },
+];
+
+/// P5b50 §0.1, with its sign: `jump site minus entry site` = `{1: -1, 2: +2, 3: -1}`.
+/// Pinned **directionally** on purpose: the two batches write this difference in
+/// opposite directions, and a signless pin is how the next batch loses an hour.
+pub const TICK_AXIS_STATION_GAP_DELTA: &[(u64, i64)] = &[(1, -1), (2, 2), (3, -1)];
+
+/// P5b50 §0: inside this window exactly this many ticks are cut by a frame
+/// boundary. Moving those two ticks one frame reproduces one published table from
+/// the other, which is why both can be right.
+pub const TICK_AXIS_SPLIT_TICKS: usize = 2;
+
+/// P5b50 §0.3: the prefix of same-arrival pairs that never advance the tick
+/// counter ends at this frame and is byte-identical across all four bands, so it
+/// belongs to boot/title, not to game steady state. [`AXIS_BAND`] starts above it.
+pub const TICK_AXIS_BOOT_PREFIX_LAST_FRAME: u64 = 133;
+
+/// Multiset difference `a - b` of two `(gap, count)` tables, zero entries dropped.
+pub fn station_gap_delta(a: &[(u64, usize)], b: &[(u64, usize)]) -> Vec<(u64, i64)> {
+    let mut table: BTreeMap<u64, i64> = BTreeMap::new();
+    for (gap, count) in a {
+        *table.entry(*gap).or_default() += i64::try_from(*count).unwrap_or(i64::MAX);
+    }
+    for (gap, count) in b {
+        *table.entry(*gap).or_default() -= i64::try_from(*count).unwrap_or(i64::MAX);
+    }
+    table.into_iter().filter(|(_, delta)| *delta != 0).collect()
+}
+
+/// The station-calibre checks: the two qualifiers present, each table internally
+/// sound, the two readings about the same number of ticks, their difference equal
+/// to the pinned delta, and that delta tied to the split-tick count. An empty
+/// result means the published calibres still say what P5b50 fixed them to mean.
+pub fn calibre_findings(
+    calibres: &[TickAxisCalibre],
+    expected_delta: &[(u64, i64)],
+    split_ticks: usize,
+) -> Vec<AxisFinding> {
+    let mut findings = Vec::new();
+    if calibres.len() < 2 {
+        findings.push(AxisFinding::CalibreRegistryTooShort {
+            entries: calibres.len(),
+        });
+    }
+    for (index, calibre) in calibres.iter().enumerate() {
+        if calibre.station.trim().is_empty() {
+            findings.push(AxisFinding::CalibreUnlabelled { index });
+        }
+        let named: usize = calibre.gaps.iter().map(|(_, count)| count).sum();
+        if named + 1 != calibre.frames {
+            findings.push(AxisFinding::CalibreGapCountInconsistent {
+                station: calibre.station,
+                frames: calibre.frames,
+                gaps_named: named,
+            });
+        }
+    }
+    let (Some(first), Some(second)) = (calibres.first(), calibres.get(1)) else {
+        return findings;
+    };
+    if first.frames != second.frames {
+        findings.push(AxisFinding::StationFrameCountsDiffer {
+            first: first.frames,
+            second: second.frames,
+        });
+    }
+    if first.gaps == second.gaps {
+        findings.push(AxisFinding::StationsReadIdentically {
+            frames: first.frames,
+        });
+    }
+    let found = station_gap_delta(second.gaps, first.gaps);
+    let moves: i64 = found.iter().map(|(_, delta)| delta.abs()).sum();
+    if found != expected_delta {
+        findings.push(AxisFinding::StationGapDeltaDiffers {
+            expected: expected_delta.to_vec(),
+            found,
+        });
+    }
+    // One split tick rewrites exactly two intervals, so the multiset difference
+    // cannot move more than `2 x split_ticks` of them. Pinned as equality: the
+    // published pair moves four, which is the whole of two ticks.
+    let allowed = i64::try_from(2 * split_ticks).unwrap_or(i64::MAX);
+    if moves != allowed {
+        findings.push(AxisFinding::SplitTickTieBroken {
+            gap_moves: moves,
+            split_ticks,
+        });
+    }
+    findings
+}
+
+/// One field of the trace contract, registered so the reconciliation can tell
+/// "not sampled" apart from "not written down".
+#[derive(Debug)]
+pub struct ContractField {
+    /// Which golden tier carries it: `v1`, `v2` or `v3`.
+    pub tier: &'static str,
+    /// The JSON key, verbatim as the producer spells it.
+    pub key: &'static str,
+    /// Which reader parses it, or `"unconsumed"`. Evidence for the auditor, not a
+    /// comparison — same convention as [`Channel::reader`].
+    pub read_by: &'static str,
+    /// Requirement this field closes, if any. Every entry is `None` today, which
+    /// is the fact the sentinel test is built to keep true.
+    pub satisfies: Option<&'static str>,
+}
+
+/// Everything the three trace tiers carry. Enumerated from the golden's own keys
+/// (see [`AxisRows::keys`]), and the reconciliation compares it against the file
+/// in both directions, so this list cannot quietly run ahead of or behind the data.
+pub const AXIS_FIELD_CONTRACT: &[ContractField] = &[
+    // -- v1: the seven-slot world snapshot, present in all three tiers ----------
+    ContractField {
+        tier: "v1",
+        key: "f",
+        read_by: "trace::read_trace",
+        satisfies: None,
+    },
+    ContractField {
+        tier: "v1",
+        key: "mode",
+        read_by: "trace::read_trace",
+        satisfies: None,
+    },
+    ContractField {
+        tier: "v1",
+        key: "occ",
+        read_by: "trace::read_trace, golden_audit::AxisRows",
+        satisfies: None,
+    },
+    ContractField {
+        tier: "v1",
+        key: "xlo",
+        read_by: "trace::read_trace, golden_audit::AxisRows",
+        satisfies: None,
+    },
+    ContractField {
+        tier: "v1",
+        key: "xhi",
+        read_by: "trace::read_trace, golden_audit::AxisRows",
+        satisfies: None,
+    },
+    ContractField {
+        tier: "v1",
+        key: "ylo",
+        read_by: "trace::read_trace, golden_audit::AxisRows",
+        satisfies: None,
+    },
+    ContractField {
+        tier: "v1",
+        key: "yhi",
+        read_by: "trace::read_trace, golden_audit::AxisRows",
+        satisfies: None,
+    },
+    ContractField {
+        tier: "v1",
+        key: "st",
+        read_by: "trace::read_trace",
+        satisfies: None,
+    },
+    // -- v2: pad and flag bytes -------------------------------------------------
+    ContractField {
+        tier: "v2",
+        key: "$420",
+        read_by: "unconsumed",
+        satisfies: None,
+    },
+    ContractField {
+        tier: "v2",
+        key: "mflg",
+        read_by: "golden_audit::AxisRows",
+        satisfies: None,
+    },
+    ContractField {
+        tier: "v2",
+        key: "sflg",
+        read_by: "golden_audit::AxisRows",
+        satisfies: None,
+    },
+    ContractField {
+        tier: "v2",
+        key: "beat",
+        read_by: "golden_audit::AxisRows",
+        satisfies: None,
+    },
+    ContractField {
+        tier: "v2",
+        key: "step",
+        read_by: "unconsumed",
+        satisfies: None,
+    },
+    ContractField {
+        tier: "v2",
+        key: "sacc",
+        read_by: "unconsumed",
+        satisfies: None,
+    },
+    ContractField {
+        tier: "v2",
+        key: "smag",
+        read_by: "unconsumed",
+        satisfies: None,
+    },
+    ContractField {
+        tier: "v2",
+        key: "pad",
+        read_by: "trace::read_trace, golden_audit::AxisRows",
+        satisfies: None,
+    },
+    ContractField {
+        tier: "v2",
+        key: "pad2",
+        read_by: "trace::read_trace",
+        satisfies: None,
+    },
+    ContractField {
+        tier: "v2",
+        key: "inp",
+        read_by: "trace::read_trace",
+        satisfies: None,
+    },
+    // -- v3: the motion kernel's own inputs and event stream --------------------
+    ContractField {
+        tier: "v3",
+        key: "ang",
+        read_by: "trace::read_motion_trace",
+        satisfies: None,
+    },
+    ContractField {
+        tier: "v3",
+        key: "dist",
+        read_by: "trace::read_motion_trace",
+        satisfies: None,
+    },
+    ContractField {
+        tier: "v3",
+        key: "xfrac",
+        read_by: "trace::read_motion_trace",
+        satisfies: None,
+    },
+    ContractField {
+        tier: "v3",
+        key: "y3",
+        read_by: "trace::read_motion_trace",
+        satisfies: None,
+    },
+    ContractField {
+        tier: "v3",
+        key: "mev",
+        read_by: "trace::read_motion_trace, golden_audit::AxisRows",
+        satisfies: None,
+    },
+];
+
+/// A read the domain side would need in order to recompute something it currently
+/// can only cite. `satisfied_by` is the reconciliation half: filling it in is a
+/// deliberate edit, and the sentinel test requires it to agree with
+/// [`AXIS_FIELD_CONTRACT`] rather than merely to look plausible.
+#[derive(Debug)]
+pub struct AxisRequirement {
+    /// Requirement id as written in `specs/gamediff` (P5c17 A2/A3).
+    pub id: &'static str,
+    /// The shape of the read, with no field name — naming and the producer side
+    /// belong to the forensic line.
+    pub read: &'static str,
+    /// The contract key that closes it, or `None` while it is still open.
+    pub satisfied_by: Option<&'static str>,
+}
+
+/// The four open requests of P5c17, all of them **unsampled today**.
+///
+/// Retirement condition, per row and mechanically enforced by
+/// [`reconcile_axis_reads`]: when a batch adds the sampling, it must add the new
+/// key to [`AXIS_FIELD_CONTRACT`] (otherwise the golden starts carrying a key no
+/// registration mentions, class [`AxisFinding::KeyInDataNotRegistered`]) *and*
+/// set this row's `satisfied_by` to that key
+/// (otherwise the two tables disagree). Half of that is a red test, not a TODO.
+pub const AXIS_REQUIREMENTS: &[AxisRequirement] = &[
+    AxisRequirement {
+        id: "A-1",
+        read: "logical tick counter, one byte per frame",
+        satisfied_by: None,
+    },
+    AxisRequirement {
+        id: "A-2",
+        read: "fast/slow lane state bit, one byte per frame",
+        satisfied_by: None,
+    },
+    AxisRequirement {
+        id: "A-3",
+        read: "the second AND input of the lane decision, one byte per frame",
+        satisfied_by: None,
+    },
+    AxisRequirement {
+        id: "A-4",
+        read: "pad byte at the lane decision instant, event-ordered rather than per frame",
+        satisfied_by: None,
+    },
+];
+
+/// One way the tick-axis reconciliation or its authority can be wrong. Each class
+/// has its own test in `tests/tick_axis_audit.rs`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AxisFinding {
+    /// The golden carries a key the contract table does not register: new
+    /// sampling has landed without anyone writing down what it is for.
+    KeyInDataNotRegistered { tier: &'static str, key: String },
+    /// The contract registers a key this golden tier no longer carries.
+    RegisteredKeyAbsentFromData {
+        tier: &'static str,
+        key: &'static str,
+    },
+    /// A tier the contract registers was not handed to the reconciliation, so it
+    /// was silently left unchecked.
+    TierWithoutData { tier: &'static str },
+    /// A contract field claims to satisfy a requirement id that does not exist.
+    ClaimNamesUnknownRequirement {
+        key: &'static str,
+        requirement: &'static str,
+    },
+    /// The requirement table and the contract fields disagree about what closes a
+    /// requirement: one side moved, the other did not.
+    RequirementRowDisagreesWithContract {
+        requirement: &'static str,
+        expected: Option<String>,
+        found: Option<&'static str>,
+    },
+    /// Two contract fields both claim to close one requirement.
+    RequirementClaimedByTwoFields {
+        requirement: &'static str,
+        first: &'static str,
+        second: &'static str,
+    },
+    /// A requirement row names a key, but no golden tier carries it.
+    RequirementNamesAbsentKey {
+        requirement: &'static str,
+        key: &'static str,
+    },
+    /// The authority's gap histogram does not account for its frame count, so at
+    /// least one of the two transcribed numbers is wrong.
+    AuthorityGapCountInconsistent { frames: usize, gaps_named: usize },
+    /// The authority's gap table is malformed (unsorted, duplicated, or a zero
+    /// count), i.e. transcribed wrongly.
+    AuthorityGapTableMalformed,
+    /// The authority's frame count contradicts the second published number that
+    /// ties it to the slot-scan count.
+    AuthoritySlotReadCountInconsistent { frames: usize, slot_reads: usize },
+    /// The authority's frame count contradicts the other document's count of the
+    /// same object.
+    AuthorityEventCountInconsistent {
+        frames: usize,
+        other_document: usize,
+    },
+    /// The station registry no longer holds the two published readings, so the
+    /// "station matters" lesson cannot be checked at all.
+    CalibreRegistryTooShort {
+        /// How many calibres are registered.
+        entries: usize,
+    },
+    /// An interval reading carries no station label, which P5b50 s10 forbids.
+    CalibreUnlabelled {
+        /// Registry index of the offending row.
+        index: usize,
+    },
+    /// One station's own gap table does not account for its own tick count.
+    CalibreGapCountInconsistent {
+        /// Which station.
+        station: &'static str,
+        /// Ticks it claims to select.
+        frames: usize,
+        /// Intervals its table names.
+        gaps_named: usize,
+    },
+    /// The two stations no longer count the same number of ticks, which is the
+    /// one thing that made "different tables, same rhythm" survivable.
+    StationFrameCountsDiffer {
+        /// First registry row's count.
+        first: usize,
+        /// Second registry row's count.
+        second: usize,
+    },
+    /// The two stations now publish the same interval table: either a correction
+    /// merged them, or the station qualifier has become decoration.
+    StationsReadIdentically {
+        /// The shared tick count.
+        frames: usize,
+    },
+    /// The published difference between the two stations' tables moved.
+    StationGapDeltaDiffers {
+        /// Pinned delta, jump site minus entry site.
+        expected: Vec<(u64, i64)>,
+        /// What the registered tables say now.
+        found: Vec<(u64, i64)>,
+    },
+    /// The interval multiset moved by an amount the split-tick count cannot
+    /// explain: each tick a frame boundary cuts rewrites exactly two intervals.
+    SplitTickTieBroken {
+        /// Total intervals moved, counted with multiplicity.
+        gap_moves: i64,
+        /// Pinned number of ticks the frame boundary cuts.
+        split_ticks: usize,
+    },
+}
+
+impl AxisFinding {
+    /// One-line description for failure messages.
+    pub fn describe(&self) -> String {
+        match self {
+            AxisFinding::KeyInDataNotRegistered { tier, key } => format!(
+                "the {tier} golden carries field {key:?}, which AXIS_FIELD_CONTRACT does not \
+                 register: new sampling without a reconciliation entry"
+            ),
+            AxisFinding::RegisteredKeyAbsentFromData { tier, key } => format!(
+                "AXIS_FIELD_CONTRACT registers {key:?} for {tier}, but no golden row of that \
+                 tier carries it"
+            ),
+            AxisFinding::TierWithoutData { tier } => format!(
+                "AXIS_FIELD_CONTRACT registers fields for {tier} but no key set was supplied \
+                 for that tier, so it was not checked"
+            ),
+            AxisFinding::ClaimNamesUnknownRequirement { key, requirement } => format!(
+                "contract field {key:?} claims to satisfy requirement {requirement}, which \
+                 AXIS_REQUIREMENTS does not list"
+            ),
+            AxisFinding::RequirementRowDisagreesWithContract {
+                requirement,
+                expected,
+                found,
+            } => format!(
+                "requirement {requirement} says satisfied_by {:?} while the contract fields say \
+                 {:?}: the reconciliation table and the field registration are out of step",
+                expected.clone().unwrap_or_default(),
+                found.unwrap_or_default()
+            ),
+            AxisFinding::RequirementClaimedByTwoFields {
+                requirement,
+                first,
+                second,
+            } => format!(
+                "requirement {requirement} is claimed by both {first:?} and {second:?}: one \
+                 read, one owner"
+            ),
+            AxisFinding::RequirementNamesAbsentKey { requirement, key } => format!(
+                "requirement {requirement} says it is closed by {key:?}, which no golden tier \
+                 carries: a reconciliation table ahead of the sampling"
+            ),
+            AxisFinding::AuthorityGapCountInconsistent { frames, gaps_named } => format!(
+                "the tick-axis authority names {gaps_named} gaps between consecutive entries but \
+                 claims {frames} entries (a gap table accounts for count - 1)"
+            ),
+            AxisFinding::AuthorityGapTableMalformed => "the tick-axis authority's gap table is \
+                 unsorted, duplicated, or holds a zero count: transcribed wrongly"
+                .to_owned(),
+            AxisFinding::AuthoritySlotReadCountInconsistent { frames, slot_reads } => format!(
+                "the authority claims {frames} entry frames, which does not tie to the published \
+                 slot-scan count {slot_reads} = {AXIS_SLOTS} x frames"
+            ),
+            AxisFinding::AuthorityEventCountInconsistent {
+                frames,
+                other_document,
+            } => format!(
+                "the authority claims {frames} entry frames while the second document counts \
+                 {other_document} events of the same object"
+            ),
+            AxisFinding::CalibreRegistryTooShort { entries } => format!(
+                "only {entries} tick-axis station calibre(s) are registered: with fewer than two \
+                 there is nothing to compare, so the station qualifier is unchecked"
+            ),
+            AxisFinding::CalibreUnlabelled { index } => format!(
+                "tick-axis calibre #{index} carries no station label: an interval reading must \
+                 name its observation station (P5b50 s10)"
+            ),
+            AxisFinding::CalibreGapCountInconsistent {
+                station,
+                frames,
+                gaps_named,
+            } => format!(
+                "the {station} tick-axis calibre names {gaps_named} intervals but claims {frames} \
+                 ticks (a gap table accounts for count - 1)"
+            ),
+            AxisFinding::StationFrameCountsDiffer { first, second } => format!(
+                "the two tick-axis stations select {first} and {second} ticks: the published claim \
+                 is that both select the same ticks and differ only in frame attribution"
+            ),
+            AxisFinding::StationsReadIdentically { frames } => format!(
+                "both tick-axis stations now publish the same interval table over {frames} ticks: \
+                 the station qualifier has become decoration, or a correction was merged wrongly"
+            ),
+            AxisFinding::StationGapDeltaDiffers { expected, found } => format!(
+                "the published station delta is {expected:?} but the registered tables give \
+                 {found:?} (jump site minus entry site): one histogram moved alone"
+            ),
+            AxisFinding::SplitTickTieBroken {
+                gap_moves,
+                split_ticks,
+            } => format!(
+                "the two stations' tables move {gap_moves} intervals, which {split_ticks} split \
+                 tick(s) cannot account for (each cut tick rewrites exactly two)"
+            ),
+        }
+    }
+}
+
+/// The authority's own internal consistency. All three legs are cross-checks
+/// against **other published numbers**, so none of them is the tautology "this
+/// constant equals itself"; none of them proves the tick rhythm either.
+pub fn authority_findings() -> Vec<AxisFinding> {
+    let mut findings = Vec::new();
+    let named: usize = TICK_AXIS_AUTHORITY_GAPS
+        .iter()
+        .map(|(_, count)| count)
+        .sum();
+    if named + 1 != TICK_AXIS_AUTHORITY_FRAMES {
+        findings.push(AxisFinding::AuthorityGapCountInconsistent {
+            frames: TICK_AXIS_AUTHORITY_FRAMES,
+            gaps_named: named,
+        });
+    }
+    let malformed = TICK_AXIS_AUTHORITY_GAPS
+        .iter()
+        .any(|(_, count)| *count == 0)
+        || TICK_AXIS_AUTHORITY_GAPS
+            .windows(2)
+            .any(|pair| pair[0].0 >= pair[1].0);
+    if malformed {
+        findings.push(AxisFinding::AuthorityGapTableMalformed);
+    }
+    if TICK_AXIS_AUTHORITY_FRAMES
+        .checked_mul(AXIS_SLOTS)
+        .map(|product| product != TICK_AXIS_AUTHORITY_SLOT_READS)
+        .unwrap_or(true)
+    {
+        findings.push(AxisFinding::AuthoritySlotReadCountInconsistent {
+            frames: TICK_AXIS_AUTHORITY_FRAMES,
+            slot_reads: TICK_AXIS_AUTHORITY_SLOT_READS,
+        });
+    }
+    if TICK_AXIS_AUTHORITY_FRAMES != TICK_AXIS_AUTHORITY_RING_EVENTS {
+        findings.push(AxisFinding::AuthorityEventCountInconsistent {
+            frames: TICK_AXIS_AUTHORITY_FRAMES,
+            other_document: TICK_AXIS_AUTHORITY_RING_EVENTS,
+        });
+    }
+    findings
+}
+
+/// Registration tier rank: a v3 golden carries every field registered for v1 and
+/// v2 as well, so registration is **inherited** downwards. An unknown label has no
+/// rank, which makes every one of its keys look unregistered — fail-closed.
+pub fn tier_rank(tier: &str) -> Option<u8> {
+    match tier {
+        "v1" => Some(1),
+        "v2" => Some(2),
+        "v3" => Some(3),
+        _ => None,
+    }
+}
+
+/// Compare the golden's own key sets with the contract, and the contract's
+/// requirement claims with the requirement table. `data` is one entry per tier,
+/// usually built from [`AxisRows::keys`].
+///
+/// An empty result is the only acceptable answer for the live goldens. It proves
+/// only that the three tables still describe the same set of fields — that the
+/// tick axis's missing reads are **still** missing, and that nobody has smuggled a
+/// read in without saying so. It proves nothing about whether a registered read is
+/// useful, and nothing about the rhythm itself.
+pub fn reconcile_axis_reads(
+    data: &[(&'static str, &BTreeSet<String>)],
+    contract: &[ContractField],
+    requirements: &[AxisRequirement],
+    calibres: &[TickAxisCalibre],
+    expected_station_delta: &[(u64, i64)],
+    split_ticks: usize,
+) -> Vec<AxisFinding> {
+    let mut findings = authority_findings();
+    findings.extend(calibre_findings(
+        calibres,
+        expected_station_delta,
+        split_ticks,
+    ));
+
+    for field in contract {
+        let Some((_, keys)) = data.iter().find(|(tier, _)| *tier == field.tier) else {
+            findings.push(AxisFinding::TierWithoutData { tier: field.tier });
+            continue;
+        };
+        if !keys.contains(field.key) {
+            findings.push(AxisFinding::RegisteredKeyAbsentFromData {
+                tier: field.tier,
+                key: field.key,
+            });
+        }
+    }
+    for (tier, keys) in data {
+        let here = tier_rank(tier);
+        for key in keys.iter() {
+            let registered = contract.iter().any(|field| {
+                field.key == key
+                    && match (tier_rank(field.tier), here) {
+                        (Some(registered), Some(carried)) => registered <= carried,
+                        _ => false,
+                    }
+            });
+            if !registered {
+                findings.push(AxisFinding::KeyInDataNotRegistered {
+                    tier,
+                    key: key.clone(),
+                });
+            }
+        }
+    }
+
+    for field in contract {
+        if let Some(claimed) = field.satisfies {
+            if !requirements.iter().any(|row| row.id == claimed) {
+                findings.push(AxisFinding::ClaimNamesUnknownRequirement {
+                    key: field.key,
+                    requirement: claimed,
+                });
+            }
+        }
+    }
+
+    for requirement in requirements {
+        let claimants: Vec<&'static str> = contract
+            .iter()
+            .filter(|field| field.satisfies == Some(requirement.id))
+            .map(|field| field.key)
+            .collect();
+        let found = claimants.first().copied();
+        if claimants.len() > 1 {
+            findings.push(AxisFinding::RequirementClaimedByTwoFields {
+                requirement: requirement.id,
+                first: claimants[0],
+                second: claimants[1],
+            });
+        }
+        if found != requirement.satisfied_by {
+            findings.push(AxisFinding::RequirementRowDisagreesWithContract {
+                requirement: requirement.id,
+                expected: requirement.satisfied_by.map(str::to_string),
+                found,
+            });
+        }
+        if let Some(key) = requirement.satisfied_by {
+            let present = data
+                .iter()
+                .any(|(_, keys)| keys.iter().any(|carried| carried == key));
+            if !present {
+                findings.push(AxisFinding::RequirementNamesAbsentKey {
+                    requirement: requirement.id,
+                    key,
+                });
+            }
         }
     }
     findings
