@@ -1239,6 +1239,26 @@ domain lib **285**、semantic --lib **259**、集成三条绿。★**仍未接�
 （故 tick 内开火尾恒走武装分支，无导出字节依赖），帧边界锁步（每帧两次 `advance_sound`）属 P69b-2，
 `$6CD5/$6CD6`/`$6CD7` 进快照契约属 P70。
 
+**—P70a 落地（`$6CD7` 进快照契约＝静音门进域）**：`DomainSnapshot::active_bomb_count`（读 `$6CD7`）＋
+`clock::tick` 每帧把 `update_bombs(…).active_count` **写回**——P69 段里「`clock.rs:278` 明写把它丢了」那句作废；
+`restart.rs` 幸存者名册 +1（`$6CD7` 全 ROM 只有 `$69D8 stx`/`$6A12 inc` 两个写者，warm init 不碰 ⇒ 跨重启存活）；
+`updates.rs` 的 `BombFrame::active_count` 文档同步。★命名辨析（两套计数别混）：`active_bomber_count` = `$42D5`
+（status ≥ 6 的飞机，播放器重武装门），`active_bomb_count` = `$6CD7`（活弹，播放器静音门）。判据三条：
+① domain 单测「门是**发布**不是累加」——陈旧值 `$09` 必须被覆盖：一枚 `y=$ab` 的弹本帧撞 `$AC` 地板退役**仍计 1**
+（`$69D6` 数在退役尾 `$6A61` 之前），下一帧无弹 ⇒ `$00`（门会关，latch 在这里红）；② `domain_snapshot_tests`
+投影 `poke $6cd7=$03`；③ `domain_tick_frame_tests` 新场景
+`published_bomb_gate_locksteps_with_ram_under_the_bomber_phase`——**每帧 adopt 整份快照** ⇒ 单字节锁步，别的字段
+串不进读数；只 poke 相位字节 `$42DA`（自然磁带过不了关 ⇒ `$6CD7` 的真写者 `$6A12` 永不被走到），门字节本身一个
+字都不 poke。读数 `quiet/seed4321 ran=217 lit=48 mismatch=0`、`aimed/seed2 ran=469 lit=48 mismatch=0`，两档各断言
+`ran ≥ 150 ∧ lit > 0 ∧ lit < ran`（既开又关才算证到「每帧重算」）。★该文件原有两条场景**从不生弹**（其文档自陈
+"no bomb drops in this span"）⇒ 给 `diff_fields` 加的那一行在这两条带里是 0 对 0、无牙，牙齿全在③，注释里写明。
+取证附注（私有副本 `/tmp/p70probe`，未入库）：另一种姿势「拿帧边界快照自己重算 `update_bombs` 再对 RAM」在
+987654 纯带 217 帧（门亮 48）／987654 开火 535 帧（门亮 150）／seed2 开火 535 帧（门亮 150）三条带上也与 RAM
+全等 ⇒ 计数窗口（机器 `$69D6` 跑在同帧 `update_shells` 之后：`$413B → $413E`，域 tick 同序）本批无可观测差
+（P68a 已证炮弹打不到活弹），但判据层应当直接读 `snapshot().active_bomb_count` 而不是重算。门禁：domain lib
+**286**（285+1）/ semantic --lib **260**（259+1）/ 集成 3（golden·smoke·tape_digest 各 1）/ fmt 净 /
+clippy 本批 7 文件 0 / rustdoc domain 20（基线不动）/ `check_generated.sh` 两 OK。
+
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。
 

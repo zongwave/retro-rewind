@@ -134,6 +134,7 @@ fn diff_fields(domain: &DomainSnapshot, machine: &DomainSnapshot) -> Vec<String>
     cmp_scalar!(exploding_gun_counter);
     cmp_scalar!(is_steerable);
     cmp_scalar!(active_bomber_count);
+    cmp_scalar!(active_bomb_count);
     cmp_scalar!(drop_event_counter);
     cmp_scalar!(flier_create_counter);
     cmp_scalar!(button_fire_counter);
@@ -3310,5 +3311,105 @@ fn the_saboteur_mode_walk_and_scan_rebound_hold_across_the_eight_seed_sweep() {
                 "scenario {name} seed {seed}: the final terrain moved"
             );
         }
+    }
+}
+
+/// P70a: the published mute gate `$6CD7`.
+///
+/// `$69D6` republishes `$6CD7` from scratch every frame (`stx` at `$69D8`, one
+/// `inc` per live bomb at `$6A12`) and the player `$6C5C` mutes on it at `$6C6A`,
+/// so the byte is contract rather than bookkeeping: the tick writes the count
+/// back instead of dropping it. The claim is pinned per frame against the
+/// machine's own byte with the domain snapshot **adopted from RAM every frame**,
+/// so it is a single-byte lockstep and no unrelated field can chain into the
+/// reading. That adoption is also why this test exists at all: in the two
+/// scenarios above no bomb ever drops, so the shared `diff_fields` line for this
+/// field compares zero against zero and carries no weight there.
+///
+/// The bomber-phase byte `$42DA` is poked at the frame boundary for the reason
+/// P69a gives for the same poke: a natural tape never completes a wave, and the
+/// wave-progress block at `$4113` is what arms the bomber wave. The gate byte
+/// itself is never poked — `inc $6CD7` fills it from the machine's own live
+/// bombs, which is what makes this a test rather than a tautology.
+///
+/// The band must also **close** the gate (`lit < frames`): a latch that kept the
+/// previous value would match on the lit frames and still be wrong, because the
+/// machine's `stx` at frame start is exactly what lets the sound through again.
+#[test]
+fn published_bomb_gate_locksteps_with_ram_under_the_bomber_phase() {
+    // (label, seed, frames, fire-key stimulus) — the phase poke is on for both.
+    for (label, seed, frames_want, fire) in [
+        ("quiet", 4321u32, 600u32, false),
+        ("aimed", 2u32, 900u32, true),
+    ] {
+        let mut m = boot_quiet_game(seed);
+        let mut lit = 0u64;
+        let mut mismatches = 0u64;
+        let mut samples: Vec<String> = Vec::new();
+        let mut ran = 0u64;
+        for frame in 0..frames_want {
+            m.poke(0x42da, 1);
+            let keyboard = if !fire {
+                0
+            } else if frame < 8 && frame % 2 == 0 {
+                0xC4
+            } else if frame >= 24 && (frame - 24) % 31 == 0 {
+                0xDA
+            } else {
+                0
+            };
+            if keyboard != 0 {
+                m.key_down(keyboard);
+            }
+            let mut snap = m.domain_snapshot();
+            tick(
+                &mut snap,
+                GunInput {
+                    keyboard,
+                    paddle_count: 0,
+                    paddle_buttons: [false, false],
+                },
+            );
+            let pc = m.run_frame(400_000);
+            if pc != MAIN {
+                // The band ends when the game does (the saboteur dies for real
+                // once the bombers fly); the floor below keeps it a band.
+                break;
+            }
+            ran += 1;
+            let ram = m.domain_snapshot().active_bomb_count;
+            if ram != 0 {
+                lit += 1;
+            }
+            if snap.active_bomb_count != ram {
+                mismatches += 1;
+                if samples.len() < 6 {
+                    samples.push(format!(
+                        "frame {frame}: domain={:?} machine={:?}",
+                        snap.active_bomb_count, ram
+                    ));
+                }
+            }
+        }
+        println!(
+            "[p70a-bomb-gate] band={label} seed={seed} frames={ran} lit={lit} mismatches={mismatches}"
+        );
+        assert!(
+            ran >= 150,
+            "{label}: the band only ran {ran} frames, too short to test anything"
+        );
+        assert_eq!(
+            mismatches, 0,
+            "{label}: {mismatches} frames where the tick's published $6CD7 disagreed with RAM: {samples:?}"
+        );
+        assert!(
+            lit > 0,
+            "{label}: the gate never opened, so the live-bomb path was never exercised"
+        );
+        assert!(
+            lit < ran,
+            "{label}: the gate was open on all {ran} frames, so the per-frame recompute was never \
+             witnessed closing"
+        );
     }
 }

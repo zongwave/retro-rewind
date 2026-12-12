@@ -87,6 +87,15 @@ pub struct DomainSnapshot {
     pub is_steerable: u8,
 
     pub active_bomber_count: u8,
+    /// `$6CD7`: the sound mute gate — how many bomb records carry a nonzero
+    /// status. `$69D6` recomputes it from scratch every frame (`stx` at `$69D8`,
+    /// one `inc` per live bomb at `$6A12`), which is why it survives as a
+    /// per-frame published count rather than a counter anyone owns. The player
+    /// `$6C5C` reads it at `$6C6A` and mutes every effect but effect `6` while
+    /// it is nonzero, so the number is audible, not bookkeeping. Counted before
+    /// the motion and detonation legs, so a bomb retiring this frame still
+    /// counts — the same window as [`BombFrame`](crate::updates::BombFrame).
+    pub active_bomb_count: u8,
     pub drop_event_counter: u8,
     pub flier_create_counter: u8,
     pub button_fire_counter: u8,
@@ -143,6 +152,7 @@ impl Default for DomainSnapshot {
             exploding_gun_counter: 0,
             is_steerable: 0,
             active_bomber_count: 0,
+            active_bomb_count: 0,
             drop_event_counter: 0,
             flier_create_counter: 0,
             button_fire_counter: 0,

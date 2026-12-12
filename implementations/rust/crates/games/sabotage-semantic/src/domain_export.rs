@@ -31,6 +31,9 @@ const PARA_EXTRA_DROP: usize = 0x5b2d;
 /// `$6429`: helicopter count — `$58F8` defers the saboteur walk while it is
 /// nonzero, so it belongs to the domain contract (see `FlierFrame`).
 const HELICOPTER_COUNT: usize = 0x6429;
+/// `$6CD7`: the sound mute gate — the live bomb count `$69D6` republishes
+/// every frame. Nonzero mutes every effect but effect `6` in the player `$6C5C`.
+const ACTIVE_BOMB_COUNT: usize = 0x6cd7;
 const DIFFICULTY: usize = 0x42e0;
 const DESIRED_GUN_ANGLE: usize = 0x42e1;
 /// `$42DC`/`$42DD`: the last paddle reading per paddle, indexed by
@@ -100,6 +103,7 @@ pub fn snapshot(bus: &Apple2Bus) -> DomainSnapshot {
         is_steerable: ram[IS_STEERABLE],
 
         active_bomber_count: ram[ACTIVE_BOMBER_COUNT],
+        active_bomb_count: ram[ACTIVE_BOMB_COUNT],
         drop_event_counter: ram[DROP_EVENT_COUNTER],
         flier_create_counter: ram[FLIER_CREATE_COUNTER],
         button_fire_counter: ram[BUTTON_FIRE_COUNTER],

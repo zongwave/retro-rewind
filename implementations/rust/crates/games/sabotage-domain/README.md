@@ -202,13 +202,12 @@ re-arms to `1/0` only when the pair is idle or already sounding effect 1
 (`$5E69-$5E78`) — one byte separates the two para legs, which the ground delta
 alone could not.
 
-Two tracked gaps stay open, both documented at the call sites: the tick lends a
-local `[0xff, 0x00]` rather than a pair it owns, and `$6CD7` (the active-bomb
-census the tick already computes as `BombFrame.active_count`) is not exported.
-Moving both into `DomainSnapshot`, and driving `advance_sound` at the machine's
-**two** per-frame calls (`$4138`, then `$4280` inside `do_updates` — their
-gates differ by one frame's census, measured on 66 of 2002 bomber-phase
-frames), is the next slice.
+One tracked gap stays open, documented at the call sites: the tick lends a
+local `[0xff, 0x00]` rather than a pair it owns, so a fire made inside the tick
+always sees an idle pair. Making `$6CD5`/`$6CD6` domain state and driving
+`advance_sound` at the machine's **two** per-frame calls (`$4138`, then `$4280`
+inside `do_updates` — their gates differ by one frame's census, measured on 66
+of 2002 bomber-phase frames) is the next slice.
 
 ## Snapshot shape
 
@@ -219,10 +218,13 @@ frames), is the next slice.
 - entities: 8 shells, 4 fliers, 8 paratroopers, 2 bombs, 14 shrapnel slots;
 - saboteur: the `$5B26-$5B2D` walk block (minus `$5B28`, kept as
   `sabotage_side`) plus the `$6429` helicopter count the busy scan reads;
-- spawn state: the `$52E5` shrapnel slot-scan cursor carried across spawns.
+- spawn state: the `$52E5` shrapnel slot-scan cursor carried across spawns;
+- mute gate: the `$6CD7` active-bomb census `$69D6` republishes every frame and
+  the sound player `$6C5C` mutes on (`active_bomb_count`; distinct from
+  `active_bomber_count`, the `$42D5` count of `status >= 6` fliers).
 
-Not in the snapshot yet (tracked, see the gaps above): the sound pair
-`$6CD5`/`$6CD6` and the active-bomb census `$6CD7`.
+Not in the snapshot yet (tracked, see the gap above): the sound pair
+`$6CD5`/`$6CD6`.
 
 Raw bytes are preserved so snapshots compare exactly and remain useful for
 diagnostics. The domain model does not store CPU registers, bus cycles, soft

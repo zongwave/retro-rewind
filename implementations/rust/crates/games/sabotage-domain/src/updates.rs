@@ -125,7 +125,8 @@ pub const BOMB_DY: [u8; BOMB_VELOCITY_STEPS] = [
 pub struct BombFrame {
     /// `$6CD7`: bomb records with a nonzero status at frame start (counted
     /// before the motion/detonation checks, so a bomb retiring this frame is
-    /// still counted). Not exported by `DomainSnapshot`; the tick drops it.
+    /// still counted). The tick publishes it as `DomainSnapshot::active_bomb_count`;
+    /// the player `$6C5C` mutes on it.
     pub active_count: u8,
 }
 

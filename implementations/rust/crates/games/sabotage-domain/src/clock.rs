@@ -282,8 +282,11 @@ pub fn update_game(snapshot: &mut DomainSnapshot, input: GunInput) {
         snapshot.is_steerable,
         snapshot.current_gun_angle,
     );
-    // The `$69D6` frame event (`$6CD7`) is not exported; drop it like `$6429`.
-    update_bombs(&mut snapshot.bombs);
+    // `$69D6` republishes the sound mute gate `$6CD7` from scratch every frame
+    // (live records at frame start, so one retiring this frame still counts).
+    // It is an exported byte — the player `$6C5C` gates on it — so the tick
+    // writes it back instead of dropping it.
+    snapshot.active_bomb_count = update_bombs(&mut snapshot.bombs).active_count;
     // `$6A61-$6A7C`: the bomb detonation tail — a record whose post-motion y
     // reached the gun floor (`$AC`) retires, spawns its type-3 shrapnel
     // burst and arms the gun-destroy timer (`$42E8` ← `$FF`), which the
@@ -1043,6 +1046,38 @@ mod tests {
         // The `$628A` tail scales the word by 4: 1 helicopter record → 4.
         assert_eq!(snapshot.helicopter_count, 4);
         assert_eq!(snapshot.active_bomber_count, 1);
+    }
+
+    /// `$6CD7` is a published byte, not a counter the caller owns: every tick
+    /// overwrites it with this frame's live-record count. Two machine facts ride
+    /// on that — a bomb that detonates part-way through the frame is still
+    /// counted (`$69D6` counts at frame start, the detonation tail at
+    /// `$6A61` runs later), and a frame with no live bombs clears the gate
+    /// rather than leaving the old value to keep muting the player `$6C5C`.
+    #[test]
+    fn tick_publishes_the_live_bomb_count_as_the_mute_gate() {
+        let mut snapshot = DomainSnapshot {
+            // A stale gate: an accumulator would read 10 here, not 1.
+            active_bomb_count: 9,
+            ..DomainSnapshot::default()
+        };
+        snapshot.bombs[0] = Bomb {
+            status: 1,
+            x_lo: 4,
+            x_hi: 25,
+            // One `BOMB_DY[0]` step under the `$AC` detonation floor, so this
+            // very frame retires the record.
+            y: 0xab,
+            ..Bomb::default()
+        };
+        tick(&mut snapshot, GunInput::default());
+        assert_eq!(snapshot.bombs[0].status, 0, "fixture must detonate");
+        assert_eq!(snapshot.active_bomb_count, 1);
+        tick(&mut snapshot, GunInput::default());
+        assert_eq!(
+            snapshot.active_bomb_count, 0,
+            "no live bomb ⇒ the gate opens"
+        );
     }
 
     #[test]
