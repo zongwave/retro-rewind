@@ -6824,3 +6824,27 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 ⑩ 交领域线口径（已投 Bacon）：滑行 `d=3` 是 pose7scale_b 初始化块的一次性装载（`ph$08810`），此后由 `$43,x` bit7 保证该块不再重跑；各块装载值 a=2／b=3／knockback=3／slot_init_tail_b=4／state72=1；领域侧应写成「首次进入该状态」的转换守卫，不是帧计数器。
 
 ⑪ 纪律照旧：R-MOVE-2 不命名、候选派发模型仍称「候选」、`Game::tick()` 不连、golden／idiom／契约／通道／trace 采集器一字未动；sabotage（apple-87）零改动零 stage（其 P70a `a1847a0` 正是本批基线）；`implementations/rust/**` 的未提交改动属领域线 sub-agent，本批零 rust 文件入库。本段纯追加、零删除。
+
+## 第三十二段（本批＝P5b52 路由索引字节 `$43,x` 的 bit7：置位站、清除侧与装载块准入；远端 `918bb3a`，基线 origin/main `a2fa486`＝sabotage P70b；本地 main 未推进＝本批改走临时 worktree 私有 index 提交；37 个路径全在 `doubledragon_js/workshop/**`，逐文件 blob 比对 37/37 SAME）
+
+① 答 P5b51 §8 开放项 2。新量具三件：`tools/bit43_life.js`（采集：117 名册站读 `evidence/p5b51_static.json` 的 `writers43`＋逐站字节自检、11 装载站、派发站 `ph$080c7`、`$43..$49` 总线写反解；干预做在总线写层，一处实现同时覆盖名册站与别名站）、`tools/bit43_life2.js`（分析 C0/C1/C2/C2b/C3/C5/C6/C8＋C4/C7 观察＋11 个变异开关）、`tools/bit43_ivdiff.js`（干预对照）。四带读数 D 2361/4099/6296/11641、S 38/72/63/127、C1 有执行名册站 21/25/31/33。
+
+② ★名册不完备（新发现）：117 站对 `$43..$49` 不是完备写手集。C2b 派发读数的最近写手归属（名册内／名册外／窗口内无写手）＝带 0 2243/115/3、带 1 3988/111/0、带 2 6106/190/0、带 3 11223/418/0。名册外主体是 `sta $45,X` 一族（bank12/13 behave/flip/engage：`ph$1322d`/`13139`/`13217`/`12a00`/`1300e`/`13795`…），`$45,X` 是同一七个字节加 2 的基址写法，落点因此集中在 slot2/slot3（带 0 57/58）。预设被否证留档：首版预设「名册外写手不碰 bit7」，被带 0 的 115/115 否证。
+
+③ ★bit7 是路由索引字节的第 8 位，不是独立标志位：pure 置位 233/480/351/1237 全来自三站（`ph$0a02a` slot_reset_deactivate、`ph$081d7` slot_decay_tail、`ph$08d99` state15_init），站内都有 `ora #$80`（C8a 违例 0）；pure 清除（保留低 7 位只清 bit7）带 0/1/3＝0，带 2 仅 1 笔＝`ph$195c2 lda #$0/sta $43`（pre 恰 0x80，数据巧合）⇒ 本批带内 bit7 的清除全是「换一个新的不带 bit7 的路由索引」的伴随效果。
+
+④ ★装载块准入＝守卫时刻 bit7==0，因果闭合：C3 宿主派发 bit7≠0 违例四带全 0（装载 38/72/63/127；已证例外 `ph$087b9` 单列 7/14/8/23）。E5 单命中（`--iv-site 0x181ca --iv-slot 0 --iv-max 1`，前缀 271 条逐行相同）：基线 f3314 写 0x08→f3315 派发 bit7=0→装载 `ph$083c9`；干预写 0x88→f3316 bit7=1→该装载消失、下次装载换成 f3381 的 `ph$08681`、全局装载 38→24（级联，只有第一命中点单变量）。E0/E4/E6 假手术全局读数逐字段相同。E1（force0 ×20）槽 0 的 bit7=0 派发 86→97 而装载 38→38；E3（force1 @`ph$1322d` ×14）槽 2 的 bit7=0 派发 73→59 而装载不动 ⇒ **bit7=0 只是装载的必要条件**，还要路由到含装载尾的 handler（与 P5b9 路由集合并起来才完整）。
+
+⑤ ★`$03c1,x` 是 8 位回绕计数器：C5 的 Δ 恒等必须按模 256，相符 2358/4095/6291/11638、违例 0；带 2/3 各 3 笔 255→0（`nowrap` 变异在这两带 CAUGHT|C5(3)，带 0/1 VACUOUS）。P5b51 只在带 0 量过，缺的就是这条腿。
+
+⑥ 判据四带 FAIL=[]；四带×两跑 stdout/pin/jsonl 逐字节相同；入库后以归档 jsonl 复算四带 analysis 与四带电池逐字节相同（recompute band0..3 SAME）；复现命令入库 `evidence/p5b52_runs.sh`。电池（预期跑前写死）＝带 0/1 BASE1/CAUGHT7/VACUOUS3/THROW1/BAD0、带 2/3（`--has-wrap`）BASE1/CAUGHT8/VACUOUS2/THROW1/BAD0；VACUOUS 登记 dropS/dropall/nowrap。
+
+⑦ 量具勘正八条（证据文 §1）：槽号必须由写指令有效地址算（名册 21 站 `sta $0043,Y`、3 站 `sta $43`，首版带 1/2/3 假越界 1/14/7）；C5 按模 256；位算子是 2 字节立即数且 site 串要 `parseInt`（`NUM("ph$0a02a")`=NaN）；pure 清除不要求位算子；ivdiff 前缀必须剔 IV 行；C3 的 `ph$087b9` 豁免须有 `--mv-keepknown` 证人（红 7/8 笔）；电池 badfile 必须让整条命令只有坏输入；C4 行内注释与代码语义不符（注释说只统计 pure，实为 Y 层 bit7 1→0 全量含 swap），注释改正而四带输出逐字节未变。
+
+⑧ 本批不证明：别名 `sta $45,X` 族的宿主语义及其低 7 位是否与路由索引同源；`ph$195c2` 之外清除站的存在性（带内计数 0 只说这四条带没走到）；带外行为；装载的完整前置条件；`$03c1,x` 的玩法语义；C1 的观测划分不等于名册外站的静态归属。开放项六条见证据文 §9。
+
+⑨ 交领域线口径：`$43,x` ＝ 已初始化位(bit7)<<7 | handler 路由索引(低 7 位)；装载块准入写作「决策时刻 bit7==0」；清除侧不是位算子而是换 handler 时整字节替换的伴随 ⇒ 领域侧写成「换状态／换 handler 会重置已初始化位，于是新 handler 的初始化块跑一次」；装载值随 handler 固定（a=2／b=3／knockback=3／slot_init_tail_b=4／state72=1），`STA $4a,x` 执行时 `$0316` 已是终值。
+
+⑩ 并行线：sabotage（apple-87）本批是基线也是邻居——其 P70b `a2fa486` 由它自己按规程推送，规程文件已升 v4（`/home/ft/wzong/howto_git_push_apple.md`，新增「私有 clone 路线」一节并把 commit/push 步骤原文转达给它）；领域线 Bacon 的 P5c18b 已由它自己提交推送（`666230f`），P5c19（装载条件独立成规则，拟名 R-PARAM-1）待它回报。DD2 本地下一步候选：别名 `sta $45,X` 族宿主归属、P5b51 §8 的 TAIL-AMBIG 35 站、anim6 的 7 次 pre==post、`$03c1,x` 读侧语义。
+
+⑪ 纪律照旧：R-MOVE-2 不命名、候选派发模型仍称「候选」、`Game::tick()` 不连、golden／idiom／契约／通道／trace 采集器一字未动；sabotage 零改动零 stage；`implementations/rust/**` 属领域线，本批零 rust 文件入库。本段纯追加、零删除。
