@@ -1,0 +1,49 @@
+== P5b40 `$bf,x` 参数生命周期（tape=tape_play1 帧 0..5999，装载侧窗 3227..5999）==
+[挂点自检] `ldy $bf,X`@ph$081ff `lda $8240,Y`@ph$08201 `sta $0316,X`@ph$08204 全部通过
+[窗口] 总线写 $bf..$bf+6＝12（own 2／alias 10／unres 0／poke 0）  窗内=0
+[窗口] own 站（基址＝$bf）=ph$09804 sta $bf,X×1  ph$195c0 sta $bf×1
+[窗口] alias 站（同址异变量／变基址）=ph$1d7fb sta $0,X×7  ph$19049 sta $c1,X×1  ph$1904b sta $c2,X×1  ph$195f2 sta $c0×1
+[窗口] 值域 own={"0x1e":1,"0x00":1} alias={"0x00":7,"0x01":1,"0x02":2} unres={} poke={}
+[通道对账] P5b30 已发表（tape_play1 全 60000 帧普查）＝写总 16／自有 3／别名 13／未反解 0　本跑帧 0..5999＝12/2/10/0（口径不同：本跑截到 f5999，只登记不判等）
+── [W] 全部窗口写入逐笔（本批主表）──
+  f4 slot0 0xff→0x00  [alias] 写手=ph$1d7fb sta $0,X 基址0x00,X（自身数组下标191）  例程=zp_clear_dd_dead_d7f7  现场{a:0x00,x:0xbf,y:0x00} 值侧=def-in-routine @ph$1d7f9 lda #$0[zp_clear_dd_dead_d7f7] 预测0==观测0 距139条def
+  f4 slot1 0xff→0x00  [alias] 写手=ph$1d7fb sta $0,X 基址0x00,X（自身数组下标192）  例程=zp_clear_dd_dead_d7f7  现场{a:0x00,x:0xc0,y:0x00} 值侧=def-in-routine @ph$1d7f9 lda #$0[zp_clear_dd_dead_d7f7] 预测0==观测0 距140条def
+  f4 slot2 0xff→0x00  [alias] 写手=ph$1d7fb sta $0,X 基址0x00,X（自身数组下标193）  例程=zp_clear_dd_dead_d7f7  现场{a:0x00,x:0xc1,y:0x00} 值侧=def-in-routine @ph$1d7f9 lda #$0[zp_clear_dd_dead_d7f7] 预测0==观测0 距141条def
+  f4 slot3 0xff→0x00  [alias] 写手=ph$1d7fb sta $0,X 基址0x00,X（自身数组下标194）  例程=zp_clear_dd_dead_d7f7  现场{a:0x00,x:0xc2,y:0x00} 值侧=def-in-routine @ph$1d7f9 lda #$0[zp_clear_dd_dead_d7f7] 预测0==观测0 距142条def
+  f4 slot4 0xff→0x00  [alias] 写手=ph$1d7fb sta $0,X 基址0x00,X（自身数组下标195）  例程=zp_clear_dd_dead_d7f7  现场{a:0x00,x:0xc3,y:0x00} 值侧=def-in-routine @ph$1d7f9 lda #$0[zp_clear_dd_dead_d7f7] 预测0==观测0 距143条def
+  f4 slot5 0xff→0x00  [alias] 写手=ph$1d7fb sta $0,X 基址0x00,X（自身数组下标196）  例程=zp_clear_dd_dead_d7f7  现场{a:0x00,x:0xc4,y:0x00} 值侧=def-in-routine @ph$1d7f9 lda #$0[zp_clear_dd_dead_d7f7] 预测0==观测0 距144条def
+  f4 slot6 0xff→0x00  [alias] 写手=ph$1d7fb sta $0,X 基址0x00,X（自身数组下标197）  例程=zp_clear_dd_dead_d7f7  现场{a:0x00,x:0xc5,y:0x00} 值侧=def-in-routine @ph$1d7f9 lda #$0[zp_clear_dd_dead_d7f7] 预测0==观测0 距145条def
+  f20 slot2 0x00→0x1e  [own] 写手=ph$09804 sta $bf,X 基址0xbf,X（自身数组下标2）  例程=state59_relay_97fb  现场{a:0x1e,x:0x02,y:0xb2} 值侧=def-in-routine @ph$09802 lda #$1e[state59_relay_97fb] 预测30==观测30 距0条def
+  f3209 slot0 0x00→0x00  [own] 写手=ph$195c0 sta $bf 基址0xbf  例程=player_spawn_init_95ad  现场{a:0x00,x:0xff,y:0x03} 值侧=def-in-routine @ph$195be lda #$0[player_spawn_init_95ad] 预测0==观测0 距0条def
+  f3209 slot1 0x00→0x01  [alias] 写手=ph$195f2 sta $c0 基址0xc0  例程=player_spawn_init_95ad  现场{a:0x01,x:0xff,y:0x03} 值侧=def-in-routine @ph$195f0 lda #$1[player_spawn_init_95ad] 预测1==观测1 距0条def
+  f3209 slot2 0x1e→0x02  [alias] 写手=ph$19049 sta $c1,X 基址0xc1,X（自身数组下标0）  例程=cmd_init_9039  现场{a:0x02,x:0x00,y:0x0b} 值侧=def-in-routine @ph$19047 lda ($2b),Y[cmd_init_9039] 预测2==观测2 距0条def
+  f3209 slot3 0x00→0x02  [alias] 写手=ph$1904b sta $c2,X 基址0xc2,X（自身数组下标0）  例程=cmd_init_9039  现场{a:0x02,x:0x00,y:0x0b} 值侧=def-in-routine @ph$19047 lda ($2b),Y[cmd_init_9039] 预测2==观测2 距0条def
+── [L] 装载侧：`$BF,x` 是谁给的（窗内 69 次装载）──
+  slot0 装载=13  $BF,x={"0x00":13}  写入 d={"0x04":13}  来源写入龄=18..608帧  来源归属={"←f3209 ph$195c0 [own] 龄18帧":1,"←f3209 ph$195c0 [own] 龄54帧":1,"←f3209 ph$195c0 [own] 龄76帧":1,"←f3209 ph$195c0 [own] 龄164帧":1,"←f3209 ph$195c0 [own] 龄222帧":1,"←f3209 ph$195c0 [own] 龄244帧":1,"←f3209 ph$195c0 [own] 龄270帧":1,"←f3209 ph$195c0 [own] 龄308帧":1,"←f3209 ph$195c0 [own] 龄364帧":1,"←f3209 ph$195c0 [own] 龄424帧":1,"←f3209 ph$195c0 [own] 龄462帧":1,"←f3209 ph$195c0 [own] 龄500帧":1,"←f3209 ph$195c0 [own] 龄608帧":1}
+  slot2 装载=26  $BF,x={"0x02":26}  写入 d={"0x02":26}  来源写入龄=18..2326帧  来源归属={"←f3209 ph$19049 [alias] 龄18帧":1,"←f3209 ph$19049 [alias] 龄87帧":1,"←f3209 ph$19049 [alias] 龄124帧":1,"←f3209 ph$19049 [alias] 龄150帧":1,"←f3209 ph$19049 [alias] 龄168帧":1,"←f3209 ph$19049 [alias] 龄226帧":1,"←f3209 ph$19049 [alias] 龄302帧":1,"←f3209 ph$19049 [alias] 龄360帧":1,"←f3209 ph$19049 [alias] 龄368帧":1,"←f3209 ph$19049 [alias] 龄376帧":1,"←f3209 ph$19049 [alias] 龄395帧":1,"←f3209 ph$19049 [alias] 龄428帧":1,"←f3209 ph$19049 [alias] 龄467帧":1,"←f3209 ph$19049 [alias] 龄544帧":1,"←f3209 ph$19049 [alias] 龄550帧":1,"←f3209 ph$19049 [alias] 龄670帧":1,"←f3209 ph$19049 [alias] 龄786帧":1,"←f3209 ph$19049 [alias] 龄1288帧":1,"←f3209 ph$19049 [alias] 龄1290帧":1,"←f3209 ph$19049 [alias] 龄1332帧":1,"←f3209 ph$19049 [alias] 龄1448帧":1,"←f3209 ph$19049 [alias] 龄1550帧":1,"←f3209 ph$19049 [alias] 龄1566帧":1,"←f3209 ph$19049 [alias] 龄2090帧":1,"←f3209 ph$19049 [alias] 龄2110帧":1,"←f3209 ph$19049 [alias] 龄2326帧":1}
+  slot3 装载=30  $BF,x={"0x02":30}  写入 d={"0x02":30}  来源写入龄=18..2350帧  来源归属={"←f3209 ph$1904b [alias] 龄18帧":1,"←f3209 ph$1904b [alias] 龄67帧":1,"←f3209 ph$1904b [alias] 龄162帧":1,"←f3209 ph$1904b [alias] 龄238帧":1,"←f3209 ph$1904b [alias] 龄288帧":1,"←f3209 ph$1904b [alias] 龄299帧":1,"←f3209 ph$1904b [alias] 龄310帧":1,"←f3209 ph$1904b [alias] 龄404帧":1,"←f3209 ph$1904b [alias] 龄437帧":1,"←f3209 ph$1904b [alias] 龄498帧":1,"←f3209 ph$1904b [alias] 龄531帧":1,"←f3209 ph$1904b [alias] 龄606帧":1,"←f3209 ph$1904b [alias] 龄630帧":1,"←f3209 ph$1904b [alias] 龄692帧":1,"←f3209 ph$1904b [alias] 龄741帧":1,"←f3209 ph$1904b [alias] 龄1262帧":1,"←f3209 ph$1904b [alias] 龄1290帧":1,"←f3209 ph$1904b [alias] 龄1332帧":1,"←f3209 ph$1904b [alias] 龄1352帧":1,"←f3209 ph$1904b [alias] 龄1424帧":1,"←f3209 ph$1904b [alias] 龄1523帧":1,"←f3209 ph$1904b [alias] 龄1552帧":1,"←f3209 ph$1904b [alias] 龄1994帧":1,"←f3209 ph$1904b [alias] 龄2054帧":1,"←f3209 ph$1904b [alias] 龄2099帧":1,"←f3209 ph$1904b [alias] 龄2104帧":1,"←f3209 ph$1904b [alias] 龄2146帧":1,"←f3209 ph$1904b [alias] 龄2292帧":1,"←f3209 ph$1904b [alias] 龄2334帧":1,"←f3209 ph$1904b [alias] 龄2350帧":1}
+[装载合计] 窗内=69  按槽={"slot0":13,"slot2":26,"slot3":30}  $BF,x 值域={"0x00":13,"0x02":56}  写入 d 值域={"0x04":13,"0x02":56}
+[登记] 带内对 $8000-$9FFF 的总线写=155009 笔，其中 MMC3 命令/数据口 $8000/$8001/$A000/$A001 占 155009 笔＝正常机器行为不作判据；表体区间 $8240..$833f 的写=0 笔（写手=）
+[def 索引覆盖]=开 命中 mn=="tax"=85 实改成 X 的=85　⇒ 未动 selector_static.js／loadevent_chain.js
+[def 写侧] 合成补记（synth=开）=40554 明细=[["X|tsx@far_rts_bridge",36559],["Y|tay@ppu_stream_update",1455],["Y|dey@delay_calibrated",1418],["A|lda@mmc3_r6_latch2_gated_fefd",794],["A|and@obj_anim_table_scan_8aac",174],["A|lda@obj_anim_table_scan_8aac",154]]；未补记=0 改值原因未知=0 配对断裂=0
+[登记] 全机 def 自检缺口归类（只登记）=[["lda a @空/开放总线",70960],["lda a @PPU/APU 寄存器",26914]]
+       例 ph$1ff9c lda $2002 预测0 实际6 现场{a:6,x:2,y:0,sp:253,c:0} bytes=ad 02 20
+       例 ph$1ff9c lda $2002 预测0 实际6 现场{a:6,x:2,y:0,sp:253,c:0} bytes=ad 02 20
+       例 ph$1ff9c lda $2002 预测0 实际6 现场{a:6,x:2,y:0,sp:253,c:0} bytes=ad 02 20
+       例 ph$1ff9c lda $2002 预测0 实际6 现场{a:6,x:2,y:0,sp:253,c:0} bytes=ad 02 20
+       例 ph$1ff9c lda $2002 预测0 实际6 现场{a:6,x:2,y:0,sp:253,c:0} bytes=ad 02 20
+       例 ph$1ff9c lda $2002 预测0 实际6 现场{a:6,x:2,y:0,sp:253,c:0} bytes=ad 02 20
+── 判据 ──
+PASS D1 被本件用作依据的 def 必须预测==实际且全部可算 :: 用作依据=12 预测=实际=12 预测≠实际=0 不可算=0　※全机 def 自检只登记不判定：执行=25807548 预测=实际=25709674 预测≠实际=97874 不可算=0
+PASS D2 零静默：帧末值变了而该帧该槽没有写入事件 ⇒ 必须 0 :: 静默=0　比较槽帧=19411（窗内，逐帧逐槽）　※窗内写入笔数=0（＝0 时本条只证「帧末实读与窗口起点种下的影子一致」，写入侧推进影子那条腿在本窗没有样本，不许当成已验——推进腿的证人在窗内含写入的窗口里跑）
+PASS D3 每一次窗口写入都有写手指令＋值侧给出者，且未被写入时刻现场否证 :: 窗口写入=12 未反解=0 值侧无归属=0 值侧被否证=0（交叉见证实际比对=12） 值侧给出方式={"def-in-routine":12}
+PASS D3b 交叉见证不得空转：witnessN 必须等于值侧查过 def 的写入笔数 :: witnessN=12 应等=12（窗口写入=12 rmw=0 UNATTRIBUTED=0）　※这条与窗口无关：rmw／UNATTRIBUTED 两类本来就不查 def，故不进入分母
+PASS D4 值侧复算：给出者的预测必须等于它在指令末尾观测到的那个值 :: 可判定=12 反例=0 读改写(值来自被改前字节，另计)=0 poke 通道(非原程序写手，另计)=0　※mem/ptr 取数的预测与那次读同源（同一次 readByte），这条判的是「建模写没写错」，不是独立第三方见证
+PASS D5 消费归属：每一次装载读到的 `$BF,x` 必须等于该字节带内最近一次写入的值（钉 69/69，逐槽来源指纹钉住） :: 装载=69(钉 69) 带内无写入记录=0 与最近一次写入不符=0 逐槽来源指纹=slot0←f3209 ph$195c0 [own]×13  slot2←f3209 ph$19049 [alias]×26  slot3←f3209 ph$1904b [alias]×30(钉 slot0←f3209 ph$195c0 [own]×13  slot2←f3209 ph$19049 [alias]×26  slot3←f3209 ph$1904b [alias]×30)　※这条只证「装载读到的那个字节确实是带内某次写入留下的」，不证那次写入的值为什么是这个数（那是 D4＋§[W] 主表的事），更不证 `$BF,x` 的语义是谁定义的（`$bf,x` 与 `$c0/$c1/$c2,x` 是同址两视图，见主表 alias 行）
+PASS D6 三级链复算：Y==`$bf,X`、写入 `$0316,x` 的字节==`$8240[Y]`==镜像字节==机器当下字节 :: 装载三连齐备=69/69 `ldy` 语义不符=0 表读与镜像/当下不符=0 写入 d≠表字节=0　表体区间 $8240..$833f 带内总线写＝0 笔（放宽到整页：只会误报不会漏报）
+PASS D8 def 层对 A/X/Y 无静默盲区（未补记=0、改值原因未知=0、合成补记预测==实际） :: 合成补记=40554 其中预测≠实际=0　索引缺位(未补记)=0{}　改值原因未知=0{}　配对断裂(只登记)=0 前 8 类=[]
+PASS D8b tax 覆盖确在起作用：合成补记里 X|tax@ 必须为 0（关覆盖或索引回退即红） :: X|tax@=0（合成补记合计=40554）　※不依赖窗口：覆盖生效时 tax 走索引，合成层不该看见它
+PASS D8c 合成补记明细指纹必须等于已发表钉（新助记符／新例程出现即红） :: 本跑=[["X|tsx@far_rts_bridge",36559],["Y|tay@ppu_stream_update",1455],["Y|dey@delay_calibrated",1418],["A|lda@mmc3_r6_latch2_gated_fefd",794],["A|and@obj_anim_table_scan_8aac",174],["A|lda@obj_anim_table_scan_8aac",154]]　钉=[["X|tsx@far_rts_bridge",36559],["Y|tay@ppu_stream_update",1455],["Y|dey@delay_calibrated",1418],["A|lda@mmc3_r6_latch2_gated_fefd",794],["A|and@obj_anim_table_scan_8aac",174],["A|lda@obj_anim_table_scan_8aac",154]]
+PASS D9 装载侧与 P5b38 已发表数对账（窗内主装载 ph$08204＝69 次，按槽 0/2/3＝13/26/30） :: 本跑装载=69 按槽={"0":13,"2":26,"3":30}（P5b38 已发表 ph$08204 站 69 次；按槽分布是本批新测）
+OBS D7 只登记不判定（P5b30 那条是全 60000 帧普查，本跑帧 0..5999）：本跑=12/2/10/0 poke=0
+断言 11/11 PASS

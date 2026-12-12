@@ -1,0 +1,29 @@
+# P5b40 入库件 sha256／字节数／行数（本批全部读数可由 tools/bfvalue_chain.js ＋下面两条采集命令重跑）
+# 主窗＝node tools/bfvalue_chain.js --tape tape_play1 --frames 6000 --win 3227-6000 --json <主窗 jsonl>
+# 全带＝node tools/bfvalue_chain.js --tape tape_play1 --frames 60000 --win 0-60000 --json <全带 jsonl>
+# 冒烟＝node tools/bfvalue_chain.js --tape tape_play1 --frames 400 --win 0-400（不产 jsonl）
+# 主窗两跑（同一命令跑两次）stdout 与 jsonl 均逐字节相同；变异电池 13 条见 p5b40_mut.txt
+a85727a7947aa1842e2f9d520c4d953924312df13132dc2ca8c834094adb4f23       35729  tools/bfvalue_chain.js（行 468）
+d2d08e77d0bb85982ed1d632b84056ebe5a46c28590c9e8e50d218874a4c2a86       12330  evidence/p5b40_play1.txt（行 49）
+cdd0c7e21af6bab2441f1b338b125eefa94a057eef65a9c4a36111ec8a0c156e       41413  evidence/p5b40_fullwin.txt（行 53）
+db6490bd0e5eb35f6e58a2848bd174f17f1c46d58574f5de4cc44f503bcf069d        6922  evidence/p5b40_smoke.txt（行 42）
+190d1643782bcbba9a35ca8ed4ec474251bbf2eaad811d9d97e59a9425572ef8        5685  evidence/p5b40_mut.txt（行 41）
+7dad19da4bca01ff20f52e5ee591d69e655019632b216c0ccd33291812764fb2       13821  evidence/p5b40_bfvalue_lifecycle.md（行 186）
+
+# jsonl 不入库，只记 sha256（[W] 写入事件＋[L] 装载事件本体）：
+3f3055ff9375c74b60a9e821bb8e32b49b75ba38ecd2d593e5b3724094703210       22889  主窗 jsonl（行 81＝W12＋L69，全部走完三连）
+dc390510a1f147c10840df55358d370b1e0246cff98841fcd633d428a6fe4a75      208485  全带 jsonl（行 776＝W16＋L760；其中 L 有 759 条走完三连、1 条 f42239/slot2 缺 STA 腿，见主文档 §4）
+
+# 事件本体条数与 stdout 的独立一致性（现算，不是抄 stdout）：
+#   主窗 W=12 与 stdout「总线写＝12」相等；L 走完三连 69 与 D5/D9 的 69 相等。
+#   全带 W=16 与 stdout「总线写＝16」相等；L 走完三连 759 与 D6「759/759」相等。
+
+# 三处已发表数对账（本批现算，非自证）：
+#   P5b30 tape_play1 全带普查 16／3／13／0  ←→  本批全带跑 D7 同口径 16/3/13/0（逐项相等）
+#   P5b38 主装载站 ph$08204 窗内 69 次        ←→  本批 D9 69 次，按槽 13/26/30（按槽为本批新测）
+#   P5b39 def 自检 25,807,548／预测≠实际 97,874／合成补记 40,554 六类 ←→  本批逐字相同
+#   ⇒ 换了量具（新工具、新挂点）而共享 def 层三项读数一字未变＝两条独立通道仍咬在同一事实上。
+#   ★另：--no-taxfix 变异现出 X|tax@＝96,077，与 P5b39 独立量到的 96,077 一字不差（见 p5b40_mut.txt）。
+
+# 本批零规则落地：不命名 R-MOVE-2、不连 Game::tick()、Rust 领域 crate 零改动、
+# golden／idiom／契约／通道四件一字未动（哈希见 evidence/p5c15_checksums.txt，清单仍 100 条）。
