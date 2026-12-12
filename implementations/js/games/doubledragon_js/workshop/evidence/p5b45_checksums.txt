@@ -1,0 +1,19 @@
+# P5b45 sha256 清单（交付跑/电池产出于 /tmp/p45g，入库件为下列 p5b45_* 与工具、证据文）
+# 重新计算: sha256sum <path>
+
+# 交付跑口径：五档 × 两跑，全部用最终工具字节（PIN 表已填），均带 --dump-pin
+
+868dd76afd6dd5ca377992dcf55fc27a11dd2fbc13bf5c0cf5a9399781e51f2d  tools/idx434_forensics.js  bytes=48949  入库
+2304692f6c49877148696128f7d2d6e27f743a58231baf47fa3fc00b9e49ef1c  evidence/p5b45_idx434_lineage.md  bytes=22428  入库
+520ad4d321aa1379ee312c1924dd3b355281b5fffed038d7215340a2b072e0df  evidence/p5b45_battery.py  bytes=6814  入库
+0fadc4d74e20a352b909e4bf7ce6d19ecc436dd51d14667f47ed7ed53907f933  evidence/p5b45_battery_out.txt  bytes=3765  入库
+c0f0df96ec8184efc704aac510fa66ea0e4ea2ec83a8c4cacf943889a652323f  evidence/p5b45_smoke_a.txt  bytes=9308  入库
+c0f0df96ec8184efc704aac510fa66ea0e4ea2ec83a8c4cacf943889a652323f  evidence/p5b45_smoke_b.txt  bytes=9308  入库
+816e3b44787ede185606022aa50cb15844da5dcdc944d4fd2db1dcc38dee56c6  evidence/p5b45_main_a.txt  bytes=9968  入库
+816e3b44787ede185606022aa50cb15844da5dcdc944d4fd2db1dcc38dee56c6  evidence/p5b45_main_b.txt  bytes=9968  入库
+fc6f3322cb508b8bee6cf9debc3e729cea4640ace584ea9bbe67cf1bf6b52e77  evidence/p5b45_full_a.txt  bytes=9971  入库
+fc6f3322cb508b8bee6cf9debc3e729cea4640ace584ea9bbe67cf1bf6b52e77  evidence/p5b45_full_b.txt  bytes=9971  入库
+0a8e821a8978e11f514c5393ed94f8fb30cc99f981cffa1a80799d135adc3d06  evidence/p5b45_adv_a.txt  bytes=10105  入库
+0a8e821a8978e11f514c5393ed94f8fb30cc99f981cffa1a80799d135adc3d06  evidence/p5b45_adv_b.txt  bytes=10105  入库
+4c1b4398e418594ef1f1593e1a506451a47c821a72464349f7aa86df49ad21ca  evidence/p5b45_bot_a.txt  bytes=9699  入库
+4c1b4398e418594ef1f1593e1a506451a47c821a72464349f7aa86df49ad21ca  evidence/p5b45_bot_b.txt  bytes=9699  入库
