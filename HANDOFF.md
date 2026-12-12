@@ -6727,3 +6727,52 @@ P5b38 证到「主装载 `ph$08204` 的距离＝`$8240[$BF,x]`」，本批答「
 ⑪ 并行线（防重做）：领域线 Bacon 的 P5c17（`evidence/p5c17_tick_axis_recomputability.md`）主 agent 已独立复核通过——其 §2 的 python 脚本原样重跑全部数字复现（2373/2373、bit4 帧 {4001,4002}{4401,4402}{4801,4802}{5201,5202}{5601,5602}、beat 1490＝{1:1480,2:6,77:1,401:2}、sflg 152、mev 964、mev∋K 881、occ bit7 槽 0/2/3 恒置位、still 1702），其结论「现有 golden 无法逐帧复算 tick 轴、`$E0 bit4` 是唯一在 golden 里的必要条件」可采信；Bacon 仍在写 `double-dragon-ii` 的 `golden_audit.rs`/tests（约 +943 行未提交）。本批另补交 P5b37 漏档 `evidence/p5b37_smoke_v2_tool.txt`。本段纯追加、零删除。
 
 ⑫ 纪律照旧：R-MOVE-2 不命名、候选派发模型仍称「候选」、`Game::tick()` 不连、golden／idiom／契约／通道四件一字未改、Rust 领域 crate 零改动、sabotage 零改动零 stage（本批 18 个路径全在 `doubledragon_js/workshop/**`，越界检查命中 0）。
+
+## 第二十九段（本批＝P5b49 四地址写手账 `$04A5/$E0/$35/$063F` 与 tick 轴口径；远端 a3a21d8，基线 origin/main 57a8951＝apple 的 P69a 勘正；本地 main 未推进，走临时 worktree 私有 index；17 个路径全在 `doubledragon_js/workshop/**`，逐文件 blob 比对 17/17 SAME）
+
+① 主题＝答领域线 P5c17 自登记的取证需求 A-1..A-4（要事件级读数，帧末快照不算）。新量具
+`tools/tickwriters_ledger.js`（首次入库，不动任何已发表工具；名册从 PRG 现解＋逐站字节自检；快照
+`p5b49_snapshots.json`；钉值 `p5b49_pins.json` 四带×25 项；事件流 `p5b49_events_play1.jsonl` 4357 条）。
+四条答案：A-1 `$04A5` 唯一写手 `ph$1edef inc $04a5`（宿主 `frame_tick_gate_ede9`，RMW 因子 2），写值覆盖
+全 0x00..0xff ⇒ 回绕计数器；A-2 `$35` 唯一写手 `ph$1eef8`（宿主 `pad_up_flip_eee4`）带内 5 次
+0x80/0x00/0x80/0x00/0x80 ＝ f4001/4401/4801/5201/5601；A-3 `$063F` 唯一写手 `ph$1d70e`（宿主
+`sprite_stream_service_d6d0`）全带 1 笔 f3243 写 0x80，判定时刻 5 次读到的都是它；A-4 `$E0 bit4`
+来源链 `ph$1fd8b read_pad_bits`（8 轮 `$4016/$4017`＋`rol $e0`）⇒ `ph$1fe12` OR `$4` ⇒ `ph$1fd9a`
+边沿写回 `sta $e0,X`＝`new&(new^old)`（上升沿）⇒ `ph$1eee7` `and #$10`；八位扫描导出决策 bit4
+＝本盘输入序列 bit3 的上升沿（唯一零违例非常数位）。★「bit4 控制快慢道翻转」(P5b12) 与「bit4 从哪来」
+两条命题不合并。
+
+② ★tick 轴口径：`$8000` 的 `onEnd` 到站数把「中断正好在该指令边界、RTI 再回到 `$8000`」计第二次
+（带 0 窗内 3 笔 f3716/f4447/f4576，Δ`$04A5`=0 与之一一对应，来路 `ph$1ec26` 的助记符就是 `rti`）。
+剔 rti 后净 entry 787 ＝ P5b10 已发表的 787，Δ`$04A5` `{1:784,201:2}` 逐字相同；帧间隔直方差 `{1:-1,2:+2,3:-1}`
+（786 个间隔里 784 逐字相同＝同一事件的帧归属差一帧）→ 拆出 C5b 把该差值钉住并登记为开放项。
+三站同窗 tb(跳板头 `ph$1fc43`)=787 / entry(`ph$08000`)=790 / scan(`ph$08058`)=791，别的带上互有大小
+（main：tb 1196 > entry 1193）⇒「恒等」不普适。
+
+③ 交付：四带×两跑 8 次全 rc=0、每带两跑逐字节相同；带 0 12 PASS/0 FAIL/0 OBS，main/adv 9 PASS+3 OBS、
+bot 8 PASS+4 OBS（bot 的额外 OBS＝C11 正样本 0），钉值对拍四带差异 0。
+
+④ ★变异电池首跑 BAD=5，全部定性为「工具缺陷 3 条＋预期过窄 2 条」，且都在复跑之前改完：
+`--mv-nowrite` 从没接线（摘与不摘逐字节相同＝假证人，P5b48 同型第二次）；摘反解后 `hex5(null)` 抛异常
+（`rc=1` 且无 `[FAIL]` 行＝崩溃不是证据）；`--mv-tapeprev` 取 `x.pt` 与 `x.tape` 同帧同值＝变异没牙；
+C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子）；C9 的 C9b 这条腿以总线侧 `lastE0` 为源，
+被摘时 0 样本仍报 PASS（死腿假绿）。预期侧：MB06 → `{C2,C3,C4,C7}`、MB08 → `{C6,C9}`
+（C9a 的期望值也按位算＝C9 是位探针的第二证人）、MB14 → `{C9}`（原预期「摘掉 C6 就全绿」是拿未证的
+唯一性当证人）。复跑 BAD=0＝CAUGHT 9／THROW 1／REGISTER 3／VACUOUS 2。
+
+⑤ 定稿字节重跑四带×两跑与已存档逐字节相同（`p5b49_rerun_cmp.txt`：八份 SAME＋四带两跑互等）
+⇒「接线补牙对基线世界 inert」的证人，故读数与钉值沿用首版、不重录。量具自纠累计 18→24 条。
+
+⑥ 不证明（全文见证据文 §8）：不证 `$04A5` 的递增驱动任何东西；不证 bit4 的位序对应哪个物理按键；
+不证 `$35` 的 0x80/0x00 就是领域意义的快慢道；不证这四个地址在别的带／盘／窗口没有别的写手；
+不证三站在带外等价；15 条变异只打在带 0/带 1。开放项：P5b10 逐事件帧表对照、别的 phys 拷贝到站族归属、
+窗口外 114 对 Δ`$04A5`=0 的第二条到站路径、`sprite_stream_service_d6d0` 与 state 15 的关系、
+`$4016/$4017` 硬件语义。
+
+⑦ 并行线：sabotage 线＝tmux `apple-87`，本批零改动零 stage，其 P68/P69a 已按同一 worktree 规程入库
+（origin tip 62a51c8 就是它的 P69a），推送规程 v2 已再次投递到它的输入队列。领域线＝subagent Bacon
+（`implementations/rust/**` 下未提交的 `golden_audit` 文件属它，本批一个 rust 文件都没 stage）。
+
+⑧ 下一批建议：开放项 1（P5b10 逐事件帧表／帧计数器推进时刻对照，用来闭合 C5b 的差一帧）优先，
+其次是开放项 2/3（别的 phys 拷贝到站族与那条不推进 tick 的到站路径）。本批不命名 R-MOVE-2、
+不接 `Game::tick()`、golden／idiom／契约／通道／trace 采集器一字未动。
