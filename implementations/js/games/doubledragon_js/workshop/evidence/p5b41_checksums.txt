@@ -1,0 +1,47 @@
+# P5b41 入库件 sha256／字节数／行数（本批全部读数可由 tools/recstream_chain.js ＋下面三条采集命令重跑）
+# 主窗＝node tools/recstream_chain.js --tape tape_play1 --frames 6000 --win 3227-6000 --json <主窗 jsonl>
+# 全带＝node tools/recstream_chain.js --tape tape_play1 --frames 60000 --win 3227-60000 --json <全带 jsonl>
+# 冒烟＝node tools/recstream_chain.js --tape tape_play1 --frames 400 --win 0-400（不产 jsonl）
+# 判据一律按全跑事件，窗口只用于 [L]（记录流第一次消费在 f3209，早于播放窗）——见证据文 §12-1
+# 主窗两跑 stdout 与 jsonl 均逐字节相同；全带亦两跑相同；变异电池 15 条见 p5b41_mut.txt
+3819ebb58a65e5a5280ef7cdb17ea998f0bbac03e170edc02e2daf14bf366d91     32821  tools/recstream_chain.js（行 418）
+e7a5a7885326c2df6ee45a97f623508c1e1a50d207fc13b20d360ba72b97f198        4710  evidence/p5b41_play1.txt（行 33，7/7 PASS）
+2756484271795b9a2b70479c2107252023c9e3a45185a0ecad82c2b5fac5561e        5828  evidence/p5b41_fullwin.txt（行 39，9/9 PASS）
+9c6d1d840adc71943fec19a2228f06eb6fad35a9938ce841fd441f4e8a6891fe        4285  evidence/p5b41_smoke.txt（行 26，1/7 PASS＋六条空判据）
+31259a72c22c954af05cd4384b0faa4943e5e64328bb3fe2921752fe0de82dad        4675  evidence/p5b41_mut.txt（行 45，15 条漏抓 0）
+2b61209b18e002e648f51297dcaf26fa3388cd3cb42d99a755a9b1f51c31dfad       20367  evidence/p5b41_recstream_chain.md（行 279）
+
+# ★sha256 归属说明：工具在跑出主窗／全带输出之后又加了 --mv-xoff／--mv-yoff 两条变异开关
+#   （只为电池用，默认路径零改动）。加完后主窗 stdout＋jsonl、全带 stdout＋jsonl、冒烟 stdout
+#   全部重跑并与上面入库件逐字节核对相同（见本批会话记录），故此 sha 与全部读数对应。
+
+# 一次性脚本（不入库，只登记用途与出处，避免"数字无法复算"）：
+#   §S0 census 读数＝tools/decayreach_static.js 的 census(addr) 现算（筛 inProven && aligned）；
+#   线性反汇编口径 94／90、`9f 9a` 全 ROM 唯一、无立即数形态、反汇编片段＝三份一次性 node 脚本，
+#   都只读 SS.P／SS.dec，不改任何文件；重算需照 §1 写的口径自行重写（本批刻意不把一次性脚本入库，
+#   因为它们不含判据，入库会被误读成量具）。
+
+# jsonl 不入库，只记 sha256（事件本体，逐条含 s/t/f/lap/ic）：
+54e35c462f9a7b5946a4d557e0fda3b193c424c1272a159ef848d6d28ea78678       11017  主窗 jsonl（行 87＝W12＋G1＋E1＋R2＋S2＋L69）
+ba3e59dd210896ba4f7acd3ded688b98dfb7a2fe4eca2f1fa6d2663a226bf34c       90900  全带 jsonl（行 787＝W16＋G2＋E2＋R4＋S4＋L759）
+
+# 事件本体条数与 stdout 的独立一致性（现算，不是抄 stdout）：
+#   主窗 12＋1＋1＋2＋2＋69＝87 ＝ 行数；全带 16＋2＋2＋4＋4＋759＝787 ＝ 行数。
+#   主窗 W=12 与 stdout「总线写 $bf..$bf+6＝12」相等；L=69 与 D6/D9 的 69 相等。
+#   全带 W=16 与 stdout 相等；L=759 与 D7 的 759 相等；G=2 与「走完五站＝2」相等。
+
+# p5b41_mut.txt 的一处格式处理（内容与电池 stdout 逐行相同，仅尾部字节）：
+#   电池用 cut -c1-170 截断首条 FAIL 行，按字节切会把多字节汉字切成半截 ⇒ 6 行尾部留下非法字节序列
+#   （会让 grep 把整份日志当二进制）。入库前对每行做 utf-8 安全截断（只丢弃行尾不完整序列），
+#   逐行比对确认内容行差异 0；未改动任何一条判定、红条、期望字段。
+#   ★过程债（同等入册）：电池 v1 还有两处会让"漏抓统计"说谎的脚本缺陷（摘判据类判定式恒判
+#   ★不符；MA14 patch 锚点缩进写错导致那条空跑却仍印"幸存"），v1 日志不入库，入库的是修好后 v2 的整跑。
+
+# 三处已发表数对账（本批现算，非自证）：
+#   P5b40 全带 $BF 写 16＝own3/alias13/unres0、装载 759  ←→  本批 D7 本跑=16,3,13,0,759（逐项相等）
+#   P5b38 主装载站 ph$08204 主窗 69 次                    ←→  本批 [L] 69 次（按槽 13/26/30 为新测）
+#   P5b40 主窗 $BF,x 值域 {0x00:13,0x02:56}／d {0x04:13,0x02:56} ←→ 本批逐项相等
+#   ⇒ 换了量具、换了挂点，而共享的 $BF／[L] 侧读数一字未变＝两条独立通道仍咬在同一事实上。
+
+# 本批零规则落地：不命名 R-MOVE-2、不连 Game::tick()、Rust 领域 crate 零改动（基线 195 条全绿）、
+# golden／idiom／契约／通道四件一字未动（哈希见 evidence/p5c15_checksums.txt，清单仍 100 条）。
