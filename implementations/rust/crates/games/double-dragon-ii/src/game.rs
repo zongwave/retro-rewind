@@ -3,6 +3,7 @@
 //! Rules are landed one-per-batch behind golden traces — see specs/gamediff.
 
 use crate::domain::{EntityTable, Pad, PadLatch, SceneMode};
+use crate::motion::{Axis, MotionTable, Move, WriteBack};
 
 #[derive(Debug, Default)]
 pub struct Game {
@@ -14,27 +15,69 @@ pub struct Game {
     pub pad: Pad,
     /// Input-phase state: rule R-PAD-1 (see `PadLatch` docs, specs/gamediff v2).
     pub pad_latch: PadLatch,
+    /// Motion-phase state: rule R-MOVE-1 as a stateful step (see `MotionTable`).
+    pub motion: MotionTable,
 }
 
 impl Game {
     /// Advance one frame. Landed rules: input = R-PAD-1 (`PadLatch::tick`,
-    /// anchored cadence phase; play steady state in scope).
+    /// anchored cadence phase; play steady state in scope); motion = R-MOVE-1
+    /// (`MotionTable::run_pending`, the step queue handed over by the caller).
+    ///
+    /// Phase order: input, then motion — the pad pipeline is what produces the
+    /// bits a move is eventually explained by, and the motion phase is where a
+    /// step's write-backs belong. The frame counter names the frame being
+    /// executed, so a step opened here is stamped with it.
+    ///
+    /// Why *this* rule could be wired and the others still cannot: R-MOVE-1 says
+    /// what one step contributes given `(slot, theta, dist)`, and every part of
+    /// that is golden-verified (`dd2-trace/v3` write-back events, and
+    /// `dd2-kernel-grid/v1` over all 65,536 input pairs). What is *not* verified
+    /// is the caller, so the caller stayed a parameter: moves arrive as domain
+    /// events through [`Game::request_move`], and the motion kernel is
+    /// deliberately NOT called here on the model's own initiative: the model
+    /// never decides that something should move, only what a move it was
+    /// explicitly told about contributes.
     /// TODO(evidence) per phase, in landing order:
-    ///   player    — player_slot_scheduler + slot_motion_tick
-    ///             (R-MOVE-1 `motion::displacement` is landed as a free
-    ///             function but deliberately NOT called here yet: nothing is
-    ///             evidenced about *when* the kernel runs for a slot or who
-    ///             loads/clears its distance — wiring it before that evidence
-    ///             would invent dispatch. See R-MOVE-2/3 in specs/gamediff.)
-    ///   entities  — slot_state_tick / slot_script_tick
-    ///   scripts   — stage spawn tables (recordbuf/scenemode evidence)
-    ///   collision — hit/throw rules (pair_* families)
-    ///   camera    — camera_accum_scroll
+    ///   player    — player_slot_scheduler: *when* a slot is dispatched and who
+    ///             loads/clears its distance (R-MOVE-2). This is not merely a
+    ///             sampling gap: the dispatch routing observables (`$43,x` scan
+    ///             selector, `$003C,x` slot gate) are in no trace contract at all,
+    ///             so nothing here may invent a schedule (specs/gamediff v3
+    ///             limitation 5).
+    ///   entities  — slot_state_tick / slot_script_tick: state transitions
+    ///             (R-MOVE-3) — transition conditions are not closed yet.
+    ///   scripts   — stage spawn tables (recordbuf/scenemode evidence): which row
+    ///             a stage plays and what a row *means* is unevidenced, and the
+    ///             record-stream channels (P5c9..P5c15) stay machine-level.
+    ///   collision — hit/throw rules (pair_* families): the gate/enable/post-gate
+    ///             channels prove routine semantics, not who calls them.
+    ///   camera    — camera_accum_scroll: not sampled by any contract.
     pub fn tick(&mut self, pad: Pad) {
         self.pad = pad;
         // input phase — R-PAD-1
         self.pad_latch.tick(pad);
         self.frame += 1;
+        // motion phase — R-MOVE-1: open a step for every move the caller queued.
+        self.motion.run_pending(self.frame);
+    }
+
+    /// Hand a domain event to the motion phase: *this slot is ordered to move by
+    /// polar (`theta`, `dist`)*. Consumed by the next [`Game::tick`].
+    ///
+    /// This is deliberately an *input* the caller supplies. Which slot, which
+    /// frame and where the angle/distance came from is R-MOVE-2/R-MOVE-3 and has
+    /// no golden; a caller that wants to claim those has to bring its own
+    /// evidence, not ask this crate to guess.
+    pub fn request_move(&mut self, m: Move) {
+        self.motion.queue(m);
+    }
+
+    /// Hand over one axis of a slot's in-flight step, advancing the model's own
+    /// position accumulator by the component the rule computes. `None` means the
+    /// model never scheduled that write-back.
+    pub fn write_back(&mut self, slot: usize, axis: Axis) -> Option<WriteBack> {
+        self.motion.write_back(slot, axis)
     }
 
     /// Adopt one sampled trace row as authoritative state (diff harness:
@@ -49,6 +92,17 @@ impl Game {
         if let Some(pad) = row.pad {
             self.pad_latch.history = Pad::from_hardware_byte(pad.e2);
             self.pad_latch.edges = Pad::from_hardware_byte(pad.e0);
+        }
+    }
+
+    /// Anchor the motion phase's position accumulators from one v3 row
+    /// (v3 is where the third byte of each coordinate is sampled, so this is the
+    /// only contract the accumulators can be anchored from). Harness-only, same
+    /// discipline as [`Game::adopt`]: anchor once, then free-run.
+    pub fn adopt_motion(&mut self, trace: &crate::trace::MotionTrace, i: usize) {
+        for slot in 0..EntityTable::COUNT {
+            self.motion
+                .set_position(slot, trace.coord_x(i, slot), trace.coord_y(i, slot));
         }
     }
 }

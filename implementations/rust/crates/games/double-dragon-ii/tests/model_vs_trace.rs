@@ -1,9 +1,9 @@
 //! Model-vs-golden differential. Un-#[ignore] per landed rule; each rule
 //! batch must leave this file greener, never redder (specs/gamediff).
 
-use double_dragon_ii::domain::Pad;
+use double_dragon_ii::domain::{EntityTable, Pad};
 use double_dragon_ii::game::Game;
-use double_dragon_ii::motion::displacement;
+use double_dragon_ii::motion::{displacement, Move};
 use double_dragon_ii::trace::{
     default_trace_v2_path, default_trace_v3_path, read_motion_trace, read_trace, Axis, MotionEvent,
 };
@@ -162,6 +162,385 @@ fn model_matches_motion_kernel() {
         2 * (entries - zero_distance),
         "write-backs must be exactly two per dispatched kernel entry"
     );
+}
+
+/// Pinned shape of the motion phase on `trace_play1_v3.jsonl`. The closure
+/// census (911 = 773 + 138) is the same census `tools/motion_verify.js` reports
+/// (P5b6 §2); the model reproduces it here from the event stream alone, which
+/// cross-checks the *shape* of the pairing, not its independence — see "what this
+/// does not prove" on the test below.
+///
+/// Kernel entries before the anchor frame: three early returns on f=3225 and
+/// nothing else, which is what lets the motion table start with nothing in
+/// flight (asserted below, right where the table is built).
+const EARLY_RETURNS_BEFORE_ANCHOR: usize = 3;
+const STEPS_CLOSED: usize = 911;
+const STEPS_CLOSED_IN_ONE_FRAME: usize = 773;
+const STEPS_CUT_BY_A_FRAME_BOUNDARY: usize = 138;
+
+/// R-MOVE-1's **tick wiring**: the model's motion phase runs free over the whole
+/// steady-state tape, fed only the tape's *kernel-entry* events, and is diffed
+/// against two things it is never given — the tape's *write-back* deltas and the
+/// tape's integer position fields.
+///
+/// What the model owns here (and what the existing
+/// [`model_matches_motion_kernel`] deliberately does not exercise): per-slot
+/// 24-bit position accumulators, the in-flight-step discipline, and the frame
+/// bookkeeping. Input is `(slot, theta, dist)` from a `K` event; output is what
+/// the model says the machine writes, checked against the `T` events of the same
+/// tape. The two are different sampled fields, and the positions are a third.
+///
+/// Gate 1 (zero mismatch, event level): every `T` write-back on the tape must be
+/// answerable by the step the model has open **for that slot** — no orphan, no
+/// axis handed over twice, one X and one Y per dispatched step — and the
+/// component and the arm the model names must equal the observation. Note the
+/// parameters come from the `K` event here, not from the `T` event: a slot or
+/// parameter crossing between the two fields would show up as a refusal or a
+/// mismatch.
+///
+/// Gate 2 (zero mismatch, state level): anchored **once** at the last
+/// pre-steady-state frame, the model's accumulators are then moved only by its
+/// own write-backs, and their integer projection must equal the v1 fields
+/// (`y16`) for every occupied slot in every later frame whose boundary did not
+/// cut a step. 8181 sampled slot-frames over 2773 frames — a wrong coefficient,
+/// sign, shift, fold rule, accumulation order or projection end drifts
+/// immediately and never comes back.
+///
+/// Why a frame whose boundary cuts a step is skipped (and only those): the golden
+/// buckets a `T` event at the frame its `rts` ran in, while the frame-end sample
+/// shows the write-back as soon as the `sta` ran (v3 limitation 1). The tape's
+/// one Y-channel case is f3269/slot2 — the `X−` lands in f3269's sample while
+/// its `Y−` is bucketed in f3270 — and a step in flight is exactly the condition
+/// the model itself can see, so the exclusion is derived from the model's state,
+/// not from the diff. It costs 138 of 8319 slot-frames, and `cut == cross` below
+/// pins that it is used once per crossing step and never more.
+///
+/// The X channel is **registered, not gated**: `$00A4,x` — the LSB of the 24-bit
+/// X accumulator — is shared with the proven walk-animation tail, so the golden's
+/// `x16` drifts away from any kernel-only model (v3 limitation 2, P5b6 §4). The
+/// pinned numbers below are that contamination measured on this tape; they are
+/// pinned so nobody can quietly promote frame-end X differencing to a criterion,
+/// and so a re-recorded golden that changes shape fails here.
+///
+/// What this does **not** prove:
+/// * **dispatch timing** — the model is told which slot moves on which frame by
+///   feeding it the tape's own kernel entries. That the tape's schedule is what
+///   the original scheduler produces is R-MOVE-2 and is not established here (or
+///   anywhere else yet; its observables are not in the contract).
+/// * **parameter lifetime** — who loads/clears `dist`, and whether `ang`/`dist`
+///   at frame end are the values the kernel used: R-MOVE-2, not asserted.
+/// * **the K↔T pairing itself** — which write-back belongs to which kernel entry
+///   is owned by `tools/motion_verify.js` (P5b6). The `param` counter below
+///   re-derives the pairing's *shape* (a `T` agrees with the step the model holds
+///   open for that slot); it is a cross-check on one tape, not a second witness.
+/// * **two-cartridge / two-player independence** — nothing here samples a second
+///   pad or a second slot set, so nothing here says anything about it.
+/// * **walking as a game behaviour** — no rule here decides that "the player
+///   walked"; the tape's `mode`/`st` fields are not asserted against anything.
+#[test]
+fn model_runs_the_motion_phase() {
+    let trace = read_motion_trace(default_trace_v3_path());
+    assert!(
+        trace.rows.len() > ANCHOR + 1000,
+        "v3 golden too short for a motion diff"
+    );
+    assert_eq!(trace.rows.len(), trace.events.len());
+
+    // The motion table starts empty, which is only legitimate because no kernel
+    // entry before the anchor has work to do (d == 0 returns before any write).
+    let mut early_before_anchor = 0usize;
+    for (i, events) in trace.events.iter().enumerate().take(ANCHOR + 1) {
+        for event in events {
+            if let MotionEvent::Kernel { dist, slot, .. } = *event {
+                assert_eq!(
+                    dist, 0,
+                    "f{i} dispatches slot {slot} before the anchor: the empty start is no longer safe"
+                );
+                early_before_anchor += 1;
+            }
+        }
+    }
+    assert_eq!(early_before_anchor, EARLY_RETURNS_BEFORE_ANCHOR);
+
+    let mut game = Game::default();
+    game.adopt(trace.rows[ANCHOR]);
+    game.adopt_motion(&trace, ANCHOR);
+    for slot in 0..EntityTable::COUNT {
+        assert!(
+            !game.motion.in_flight(slot),
+            "slot {slot} starts with no step in flight"
+        );
+    }
+
+    let mut driven = 0usize;
+    let mut observed_write_backs = 0usize;
+    let mut refused: Vec<String> = Vec::new();
+    let mut param_unmatched: Vec<String> = Vec::new();
+    let mut arm_mismatches: Vec<String> = Vec::new();
+    let mut delta_mismatches: Vec<String> = Vec::new();
+    let mut spans: Vec<u64> = Vec::new();
+    let mut closed = 0usize;
+    let mut same_frame = 0usize;
+    let mut crossed = 0usize;
+    let mut positions_compared = 0usize;
+    let mut boundaries_cut = 0usize;
+    let mut unoccupied_skips = 0usize;
+    let mut y_mismatches: Vec<String> = Vec::new();
+    let mut x_mismatches = 0usize;
+    let mut x_first: [Option<(u64, i32)>; EntityTable::COUNT] = [None; EntityTable::COUNT];
+
+    for i in ANCHOR + 1..trace.rows.len() {
+        let row = &trace.rows[i];
+        // The tape's kernel entries become domain events, in stream order.
+        for event in &trace.events[i] {
+            if let MotionEvent::Kernel { slot, theta, dist } = *event {
+                game.request_move(Move {
+                    slot: slot as usize,
+                    theta,
+                    dist,
+                });
+            }
+        }
+        game.tick(Pad(row.pad.expect("v3 rows carry the tape bits").inp));
+        assert_eq!(game.frame, row.frame, "the tick must name the frame it ran");
+        driven += 1;
+
+        // The tape's write-backs are the observations the model must answer for,
+        // in execution-stream order (v3 limitation 6: never bucket by frame).
+        for event in &trace.events[i] {
+            let MotionEvent::Transform {
+                slot,
+                axis,
+                sign,
+                theta,
+                dist,
+                delta,
+            } = *event
+            else {
+                continue;
+            };
+            observed_write_backs += 1;
+            let Some(wb) = game.write_back(slot as usize, axis.into()) else {
+                refused.push(format!(
+                    "f{} slot{slot} wrote {axis:?} {theta:02x}/{dist} but the model had no step owing it",
+                    row.frame
+                ));
+                continue;
+            };
+            if wb.step.theta != theta || wb.step.dist != dist {
+                param_unmatched.push(format!(
+                    "f{} slot{slot} {axis:?}: observation says {theta:02x}/{dist}, the in-flight step says {:02x}/{}",
+                    row.frame, wb.step.theta, wb.step.dist
+                ));
+            }
+            if wb.arm != sign {
+                arm_mismatches.push(format!(
+                    "f{} slot{slot} {axis:?} {:02x}/{dist}: model arm {:+}, tape arm {:+}",
+                    row.frame, wb.step.theta, wb.arm, sign
+                ));
+            }
+            if wb.delta != delta {
+                delta_mismatches.push(format!(
+                    "f{} slot{slot} {axis:?} {:02x}/{dist}: model {}, tape {delta}",
+                    row.frame, wb.step.theta, wb.delta
+                ));
+            }
+            if wb.closes_step {
+                closed += 1;
+                spans.push(wb.spanned_frames);
+                match wb.spanned_frames {
+                    1 => same_frame += 1,
+                    _ => crossed += 1,
+                }
+            }
+        }
+
+        // Free-running state: the accumulators moved only through the model's own
+        // write-backs since the single anchor, so their integer projection is a
+        // claim about a frame the model was never given.
+        for slot in 0..EntityTable::COUNT {
+            if game.motion.in_flight(slot) {
+                boundaries_cut += 1;
+                continue;
+            }
+            let tracked = row.entities.slots[slot];
+            if !tracked.occupied {
+                unoccupied_skips += 1;
+                continue;
+            }
+            let got = game.motion.position(slot).traced();
+            positions_compared += 1;
+            if got.y != tracked.pos.y {
+                y_mismatches.push(format!(
+                    "f{} slot{slot}: model y16 {:04x}, tape {:04x} (off {})",
+                    row.frame,
+                    got.y,
+                    tracked.pos.y,
+                    got.y as i32 - tracked.pos.y as i32
+                ));
+            }
+            if got.x != tracked.pos.x && x_first[slot].is_none() {
+                x_first[slot] = Some((row.frame, got.x as i32 - tracked.pos.x as i32));
+            }
+            if got.x != tracked.pos.x {
+                x_mismatches += 1;
+            }
+        }
+    }
+
+    // ---- gate 1: the event channel, zero mismatch -------------------------
+    assert!(
+        refused.is_empty(),
+        "the model owed write-backs it never scheduled ({} of {}); first: {}",
+        refused.len(),
+        observed_write_backs,
+        refused[0]
+    );
+    assert!(
+        param_unmatched.is_empty(),
+        "a write-back disagreed with the step in flight for its slot ({}); first: {}",
+        param_unmatched.len(),
+        param_unmatched[0]
+    );
+    assert!(
+        arm_mismatches.is_empty(),
+        "the quadrant arm the model predicts disagreed with the tape ({}); first: {}",
+        arm_mismatches.len(),
+        arm_mismatches[0]
+    );
+    assert!(
+        delta_mismatches.is_empty(),
+        "R-MOVE-1's tick wiring diverged from the tape ({} of {} write-backs); first: {}",
+        delta_mismatches.len(),
+        observed_write_backs,
+        delta_mismatches[0]
+    );
+    assert_eq!(
+        spans.iter().copied().max(),
+        Some(2),
+        "no step on this tape may span more than two frames (v3 limitation 1)"
+    );
+
+    // ---- gate 2: the free-running position channel, zero mismatch ---------
+    assert!(
+        positions_compared > 8000,
+        "expected a >8000 slot-frame position sample, got {positions_compared}"
+    );
+    assert!(
+        driven > 2700,
+        "expected the whole steady-state window to be driven, got {driven} frames"
+    );
+    assert!(
+        y_mismatches.is_empty(),
+        "the model's free-running y16 left the golden in {} of {} slot-frames; first: {}",
+        y_mismatches.len(),
+        positions_compared,
+        y_mismatches[0]
+    );
+
+    // ---- witness censuses: pinned so a reshaped golden fails here ---------
+    let counts = game.motion.counts();
+    assert_eq!(
+        (counts.moves, counts.zero_distance, counts.steps, counts.write_backs),
+        (
+            (KERNEL_ENTRIES - EARLY_RETURNS_BEFORE_ANCHOR) as u32,
+            (KERNEL_ENTRIES_ZERO_DISTANCE - EARLY_RETURNS_BEFORE_ANCHOR) as u32,
+            (KERNEL_ENTRIES - KERNEL_ENTRIES_ZERO_DISTANCE) as u32,
+            WRITE_BACKS as u32
+        ),
+        "the motion phase consumed a different shape of work than P5b6 recorded          (whole-tape kernel entries minus the {EARLY_RETURNS_BEFORE_ANCHOR} early returns          that sit before the anchor frame)"
+    );
+    assert_eq!(counts.refused_write_backs, 0, "the model never refused");
+    assert_eq!(
+        counts.stale_steps_closed, 0,
+        "no slot ever got a second dispatch while a step was still open"
+    );
+    assert_eq!(
+        (closed, same_frame, crossed),
+        (
+            STEPS_CLOSED,
+            STEPS_CLOSED_IN_ONE_FRAME,
+            STEPS_CUT_BY_A_FRAME_BOUNDARY
+        ),
+        "step-closure census moved (see P5b6 §2)"
+    );
+    assert_eq!(
+        observed_write_backs,
+        closed * 2,
+        "every closed step answered for exactly one X and one Y"
+    );
+    assert_eq!(
+        boundaries_cut, crossed,
+        "the state-derived exclusion must fire exactly once per crossing step"
+    );
+    assert_eq!(
+        positions_compared + boundaries_cut + unoccupied_skips,
+        driven * EntityTable::COUNT,
+        "the position sample must account for every driven slot-frame"
+    );
+    assert_eq!(
+        unoccupied_skips, 11092,
+        "only slots 0, 2 and 3 are occupied anywhere in the steady window; if that          changed the sample below is a different sample"
+    );
+
+    // ---- registration, NOT a gate: the X projection is contaminated -------
+    // `$00A4,x` is the walk animation's accumulator tail as well as the kernel's
+    // X LSB, so the golden's x16 leaves any kernel-only model behind and stays
+    // away. First divergence per slot, and the total, measured on this tape.
+    let first: Vec<(usize, u64, i32)> = (0..EntityTable::COUNT)
+        .filter_map(|s| x_first[s].map(|(f, d)| (s, f, d)))
+        .collect();
+    assert_eq!(
+        first,
+        vec![(0, 3433, 1), (2, 3453, 8), (3, 3277, 8)],
+        "the documented X contamination changed shape (v3 limitation 2 / P5b6 §4)"
+    );
+    assert_eq!(
+        x_mismatches, 6848,
+        "X slot-frames the kernel-only model no longer explains: the frame-end X \
+         projection is not a usable criterion, and this count is its witness"
+    );
+}
+
+/// The other half of the tick wiring: nothing may move unless a caller ordered
+/// it to. Dispatch stays unmodelled (R-MOVE-2/R-MOVE-3 have no golden), so an
+/// idle `Game` has to be *strictly* idle — this is what stops the motion phase
+/// from quietly growing a schedule of its own once it exists inside `tick`.
+#[test]
+fn an_idle_game_invents_no_motion() {
+    let trace = read_motion_trace(default_trace_v3_path());
+    let mut game = Game::default();
+    game.adopt(trace.rows[ANCHOR]);
+    game.adopt_motion(&trace, ANCHOR);
+    let before: Vec<_> = (0..EntityTable::COUNT)
+        .map(|s| game.motion.position(s).traced())
+        .collect();
+    for row in &trace.rows[ANCHOR + 1..ANCHOR + 301] {
+        game.tick(Pad(row.pad.expect("v3 rows carry the tape bits").inp));
+    }
+    let counts = game.motion.counts();
+    assert_eq!(
+        (
+            counts.moves,
+            counts.steps,
+            counts.write_backs,
+            counts.refused_write_backs
+        ),
+        (0, 0, 0, 0),
+        "a tick with no ordered move opened, answered or refused something"
+    );
+    for (slot, was) in before.iter().enumerate() {
+        assert!(
+            !game.motion.in_flight(slot),
+            "slot {slot} holds a step nobody ordered"
+        );
+        assert_eq!(
+            game.motion.position(slot).traced(),
+            *was,
+            "slot {slot} moved without being told to"
+        );
+    }
+    assert_eq!(game.frame, trace.rows[ANCHOR].frame + 300);
 }
 
 // TODO(batch: player): re-anchor Game on boot frames, then let rules drive the

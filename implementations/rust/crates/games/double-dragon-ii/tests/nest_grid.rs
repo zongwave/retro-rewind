@@ -1040,9 +1040,21 @@ fn the_batch_still_refuses_every_unproven_claim() {
         !tick.contains("nest::"),
         "Game::tick must not reach into this channel yet"
     );
+    // This batch originally pinned "the landed motion rule stays unwired". A
+    // later batch wired R-MOVE-1 into the tick pipeline as the *callee* of a
+    // caller-supplied `Move`, so that claim is historical — and keeping the
+    // literal green while the fact behind it flips is precisely what this guard
+    // exists to catch. What still has to hold, and what is pinned now: the model
+    // never *initiates* a move. No schedule, no invented dispatch — R-MOVE-2 and
+    // R-MOVE-3 have no golden, and the dispatch observables (`$43,x`, `$003C,x`)
+    // live in no trace contract at all (specs/gamediff v3 limitation 5).
     assert!(
-        tick.contains("deliberately NOT called here"),
-        "game.rs lost the note explaining why the landed motion rule stays unwired"
+        tick.contains("deliberately NOT called here on the model's own initiative"),
+        "game.rs lost the note that the model never initiates a motion-kernel call"
+    );
+    assert!(
+        !tick.contains("displacement("),
+        "game.rs now derives a displacement on its own: the tick pipeline may run a          kernel it was handed, but deriving one would invent dispatch"
     );
     let g = grid();
     let refused = g

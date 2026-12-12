@@ -7,6 +7,8 @@
 //! ```text
 //! Game::tick()
 //!     ├── input      (pad bits, tape-compatible; R-PAD-1 landed)
+//!     ├── motion     (24-bit positions; R-MOVE-1 landed as a stateful step
+//!     │               driven by caller-supplied moves — dispatch not modelled)
 //!     ├── player     (slot 0: world position, state class)
 //!     ├── entities   (slots 1..6: occupancy, positions, state classes)
 //!     ├── scripts    (stage spawn/prop tables — TBD per evidence)
@@ -58,6 +60,15 @@
 //! (motion kernel displacement, [`motion`]; its constants — table, coefficients,
 //! quadrant arms and the 24-bit write-back arithmetic — are machine-checked over
 //! all 65,536 input pairs by [`kernel_grid`]).
+//!
+//! R-MOVE-1 reaches [`Game::tick`] as the **motion phase** ([`motion::MotionTable`]):
+//! the model owns each slot's 24-bit position accumulator and hands over one
+//! axis-write-back at a time, so "the thing moved" is model state rather than a
+//! caller's arithmetic. It still owns *no* dispatch decision — moves arrive as
+//! [`motion::Move`] events through [`Game::request_move`], because when a slot is
+//! dispatched and who loads its distance is R-MOVE-2 and has no golden (see the
+//! v3 contract's limitation 5 and [`Game::tick`]'s TODO list). Wiring the rule
+//! without that boundary would have meant inventing a scheduler.
 //!
 //! A seventh channel covers the *enable gate* and stays machine-level like the
 //! three, fourth, fifth and sixth ones: `dd2-hitgate-grid/v1`
@@ -201,7 +212,10 @@ pub use hitgate_grid::{
     Layer as HitgateLayer, Live as HitgateLive, Replay as HitgateReplay,
 };
 pub use kernel_grid::{Arm, GridRow, Head, KernelGrid};
-pub use motion::{displacement, Coord24, MotionDelta, SINE_TABLE};
+pub use motion::{
+    arm_sign, displacement, Axis, Coord24, MotionCounts, MotionDelta, MotionTable, Move,
+    Position24, Step, WriteBack, SINE_TABLE,
+};
 pub use postgate::{
     annihilated, arm_of, face_allowed, plant as plant_postgate, presence as presence_law,
     presence_code, side_gate_allows, stage as stage_law, stage_code, Ctx as PostgateCtx,

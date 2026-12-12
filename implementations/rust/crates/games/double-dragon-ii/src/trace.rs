@@ -145,6 +145,18 @@ impl MotionEvent {
     }
 }
 
+impl From<Axis> for crate::motion::Axis {
+    /// The golden's axis field feeds the domain's motion phase; kept as an
+    /// explicit conversion so a consumer has to say it means the traced axis and
+    /// not some positional convention.
+    fn from(axis: Axis) -> crate::motion::Axis {
+        match axis {
+            Axis::X => crate::motion::Axis::X,
+            Axis::Y => crate::motion::Axis::Y,
+        }
+    }
+}
+
 /// A v3 golden: the ordinary rows plus the per-frame kernel event stream.
 #[derive(Debug, Default)]
 pub struct MotionTrace {
