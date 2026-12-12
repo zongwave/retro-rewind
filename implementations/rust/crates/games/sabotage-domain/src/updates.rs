@@ -13,7 +13,7 @@ use crate::rules::{
     FLIER_BMP_WINDOW, FLIER_SUB_IMAGE, FLIER_THRESHOLDS, PARA_THRESHOLDS,
 };
 use crate::score::{Bcd16, Fixed8x8};
-use crate::spawn::{add_shrapnel, ShrapnelSpawn};
+use crate::spawn::{add_shrapnel, ShrapnelSpawn, COUNT_TAB};
 use crate::state::{
     SaboteurWalk, BOMB_SLOTS, FLIER_SLOTS, GROUND_COLUMNS, PARA_SLOTS, SHELL_SLOTS, SHRAPNEL_SLOTS,
 };
@@ -528,13 +528,25 @@ pub fn update_paras(paras: &mut [Para; PARA_SLOTS], world: &mut ParaWorld) {
     }
 }
 
-/// `$5BB8` with the fixed +2 delta the para landings use: XOR the delta's
-/// low byte into the RNG low byte, then the BCD add (wrapping, like the
-/// machine's decimal ADC).
+/// `$5BB8`: `IncreaseScore` — XOR the delta's low byte into the RNG low
+/// byte, then add the delta to the packed-BCD pair.
+///
+/// The XOR at `$5BBE` (`eor $42E4` / `sta $42E4`) runs **ahead** of the
+/// decimal add, on the delta's low byte only (the high byte stored at
+/// `$5BE5` never reaches the RNG), so the score add is a second RNG writer
+/// beside `AddShrapnel`. Where a hit tail runs it relative to its burst is
+/// observable: the para leg scores *before* the burst (`$551E`/`$5522`
+/// precede the `$553B` `JSR`), the flier leg *after* it (`$562F` follows the
+/// `$5628` `JSR`). The `$5C12` calls draw the score digits into HIRES and
+/// touch no RNG byte.
+fn increase_score(rng: &mut u16, score: &mut Bcd16, delta: u8) {
+    *rng = (*rng & 0xff00) | u16::from(*rng as u8 ^ delta);
+    *score = add_score(*score, Bcd16::new(delta, 0));
+}
+
+/// `$5BB8` with the fixed +2 delta the para landings use.
 fn increase_para_score(world: &mut ParaWorld) {
-    let rng = *world.rng;
-    *world.rng = (rng & 0xff00) | u16::from(rng as u8 ^ 2);
-    *world.score = add_score(*world.score, Bcd16::new(2, 0));
+    increase_score(world.rng, world.score, 2);
 }
 
 /// `$4D36` explode_para: a shrapnel burst of type `kind` at the para's own
@@ -2000,7 +2012,8 @@ pub struct ShrapnelCollisionWorld<'a> {
 /// Out of the domain, as in [`update_shells_with_collisions`]: the pass-1
 /// XOR erase (`$52F2`), the `$5370` XOR draw, and the hit tails' burst /
 /// score / RNG writes (`AddShrapnel`, `IncreaseScore`) — the routine-level
-/// parity tests pin those as machine witnesses. The shrapnel family plays
+/// parity tests pin those as machine witnesses, and
+/// [`update_shrapnel_with_tails`] is the variant that models the latter two. The shrapnel family plays
 /// **no sound event** on a hit (unlike the shell family's `$6CD5`/`$6CD6`
 /// writes) — the sound pair stays untouched.
 pub fn update_shrapnel_with_collisions(
@@ -2008,9 +2021,135 @@ pub fn update_shrapnel_with_collisions(
     rng: &mut u16,
     exploding_gun_counter: u8,
     world: &mut ShrapnelCollisionWorld<'_>,
-    probe: impl Fn(&[u8; 10], u8, u8) -> bool,
+    mut probe: impl FnMut(&[u8; 10], u8, u8) -> bool,
 ) {
-    for (index, slot) in slots.iter_mut().enumerate() {
+    shrapnel_frame(slots, rng, exploding_gun_counter, world, None, &mut probe);
+}
+
+/// Out-of-target state the two `$52EE` hit tails write, threaded through one
+/// frame: the packed-BCD score pair `$42EB/$42EC` and the AddShrapnel
+/// slot-scan cursor `$52E5`.
+///
+/// Pass one to [`update_shrapnel_with_tails`], which runs the same frame as
+/// [`update_shrapnel_with_collisions`] *plus* the tails' own writes and
+/// counts what they did into [`ShrapnelTails::report`].
+pub struct ShrapnelTails<'a> {
+    /// `$42EB/$42EC`: the score pair `IncreaseScore` (`$5BB8`) adds to.
+    pub score: &'a mut Bcd16,
+    /// `$52E5`: the AddShrapnel scan cursor — the previous call's last probed
+    /// slot, which the tails carry into the next burst (and which
+    /// out-of-`$52EE` spawn callers also move, so it arrives from the caller).
+    pub shrapnel_cursor: &'a mut u8,
+    /// What the tails did. The frame accumulates into it and never clears it.
+    pub report: ShrapnelTailReport,
+}
+
+/// What the hit tails of one `$52EE` frame wrote, counted as they ran.
+///
+/// The three position classes are relative to the **hitting slot**: `$52EE`
+/// walks its slots ascending, so a fragment placed in a higher slot is
+/// erased, drawn, mirrored and moved by that slot's own pass *in this same
+/// frame*, one placed in the hitting slot itself lands between that slot's
+/// `$5460` gate and its `$5373` mirror, and one placed in a lower slot waits
+/// for the next frame.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ShrapnelTailReport {
+    /// Hit tails that ran — one `AddShrapnel` call each.
+    pub hit_tails: u16,
+    /// RNG advances AddShrapnel burned — one `$5164` step per *scheduled*
+    /// fragment, and the schedule `(rng_lo & $03) + COUNT_TAB[kind] +
+    /// (rng_hi & $01)` is fixed by the call's entry RNG: the fragment loop
+    /// always runs it to zero, so an iteration whose 15-probe scan gives up
+    /// still burns its step. P65b measured the sweep total (**129**)
+    /// backwards from the frame's RNG excess; the tail model predicts it
+    /// forward, and the excess alone could not see how many of those scans
+    /// placed nothing — the report says (129 scheduled, 117 placed).
+    pub frag_attempts: u16,
+    /// Slots AddShrapnel claimed across all of those calls.
+    pub frags: u16,
+    /// ... of which landed in a slot the frame loop had not reached yet.
+    pub frags_ahead: u16,
+    /// ... of which landed in the hitting slot itself.
+    pub frags_self: u16,
+    /// ... of which landed in a slot the loop had already passed.
+    pub frags_behind: u16,
+    /// ... of which landed on a record that was still live (`status != 0`).
+    pub frags_overwritten: u16,
+}
+
+/// The seven per-slot fields `AddShrapnel` (`$510E`) is the only writer of —
+/// the `old_*` mirrors stay out, so a re-allocated slot is detectable from
+/// these alone.
+fn shrapnel_spawn_fields_match(a: &Shrapnel, b: &Shrapnel) -> bool {
+    a.x_pixel_x8 == b.x_pixel_x8
+        && a.x_column == b.x_column
+        && a.x_velocity == b.x_velocity
+        && a.y == b.y
+        && a.y_velocity == b.y_velocity
+        && a.status == b.status
+        && a.color == b.color
+}
+
+impl<'a> ShrapnelTails<'a> {
+    /// `$5527`-`$553B` / `$5612`-`$5628`: one hit tail's burst, run at the
+    /// machine's moment — after the target write, between the hitting slot's
+    /// collision leg and its `$5373` mirror.
+    fn burst(
+        &mut self,
+        slots: &mut [Shrapnel; SHRAPNEL_SLOTS],
+        rng: &mut u16,
+        hitting: usize,
+        spawn: &ShrapnelSpawn,
+    ) {
+        let before = *slots;
+        // The schedule is read from the entry RNG, before the call burns it.
+        let rng_entry = *rng;
+        self.report.frag_attempts +=
+            (rng_entry & 3) + u16::from(COUNT_TAB[spawn.kind as usize]) + ((rng_entry >> 8) & 1);
+        let result = add_shrapnel(slots, *rng, *self.shrapnel_cursor, spawn);
+        *rng = result.rng;
+        *self.shrapnel_cursor = result.last_slot;
+        self.report.hit_tails += 1;
+        for (slot, (was, now)) in before.iter().zip(slots.iter()).enumerate() {
+            if shrapnel_spawn_fields_match(was, now) {
+                continue;
+            }
+            self.report.frags += 1;
+            if was.status != 0 {
+                self.report.frags_overwritten += 1;
+            }
+            match slot.cmp(&hitting) {
+                std::cmp::Ordering::Less => self.report.frags_behind += 1,
+                std::cmp::Ordering::Equal => self.report.frags_self += 1,
+                std::cmp::Ordering::Greater => self.report.frags_ahead += 1,
+            }
+        }
+    }
+}
+
+/// `$52EE`-`$5401`: the fourteen-slot frame — per-slot RNG step, collision
+/// leg and motion — shared by [`update_shrapnel_with_collisions`] and
+/// [`update_shrapnel_with_tails`].
+///
+/// The collision leg reads the **live** record: a burst that landed in a slot
+/// the loop has not reached yet is gated, tested, mirrored and moved by that
+/// slot's own pass, exactly as the machine does, because the frame walks
+/// `slots` in place.
+fn shrapnel_frame(
+    slots: &mut [Shrapnel; SHRAPNEL_SLOTS],
+    rng: &mut u16,
+    exploding_gun_counter: u8,
+    world: &mut ShrapnelCollisionWorld<'_>,
+    mut tails: Option<&mut ShrapnelTails<'_>>,
+    probe: &mut dyn FnMut(&[u8; 10], u8, u8) -> bool,
+) {
+    let ShrapnelCollisionWorld {
+        paras,
+        fliers,
+        frag_bitmaps,
+        flier_bitmaps,
+    } = world;
+    for index in 0..SHRAPNEL_SLOTS {
         // Slot 0 enters the carry chain with C=1 (pass 1's exit compare);
         // every other slot with C=0.
         let step = if index == 0 {
@@ -2023,32 +2162,155 @@ pub fn update_shrapnel_with_collisions(
         // `$534A`-`$5360`: the collision leg runs at the pre-motion
         // position, before the `$5373` old_* mirror. The `$5354` compare
         // skips the parity rules for small fragments.
-        if slot.status >= 3 && probe(&world.frag_bitmaps[index], slot.y, slot.x_column) {
-            if let Some(hit) = shrapnel_hits_para(slot, world.paras, &world.frag_bitmaps[index]) {
+        if slots[index].status >= 3
+            && probe(&frag_bitmaps[index], slots[index].y, slots[index].x_column)
+        {
+            if let Some(hit) = shrapnel_hits_para(&slots[index], paras, &frag_bitmaps[index]) {
                 match hit {
                     // `$5504-$5511`: a chute-row hit strips the chute —
-                    // status $FF, the para survives as free fall.
-                    ShrapnelParaHit::ChutePop { slot: para_slot } => {
-                        world.paras[para_slot as usize].status = 0xff;
+                    // status $FF, the para survives as free fall. The write
+                    // is unconditional, so a para already in free fall is
+                    // written with the byte it already holds.
+                    ShrapnelParaHit::ChutePop { slot } => {
+                        paras[slot as usize].status = 0xff;
+                        if let Some(tails) = tails.as_mut() {
+                            // `$5527-$553B`: burst type 1 at the para's drawn
+                            // position (old_y / x), col_lo 0, x bias 0,
+                            // y bias 1 — and no score.
+                            let para = paras[slot as usize];
+                            tails.burst(
+                                slots,
+                                rng,
+                                index,
+                                &ShrapnelSpawn {
+                                    kind: 1,
+                                    row: para.old_y,
+                                    col_hi: para.x,
+                                    y_velocity_bias_raw: 1,
+                                    ..ShrapnelSpawn::default()
+                                },
+                            );
+                        }
                     }
-                    // `$5514-$5527`: a body-row hit kills the record.
-                    ShrapnelParaHit::BodyShot { slot: para_slot } => {
-                        world.paras[para_slot as usize].status = 0;
+                    // `$5514-$5527`: a body-row hit kills the record — and
+                    // scores whether or not the byte was still there to
+                    // clear (`$5517 beq` skips only the write).
+                    ShrapnelParaHit::BodyShot { slot } => {
+                        if paras[slot as usize].status != 0 {
+                            paras[slot as usize].status = 0;
+                        }
+                        if let Some(tails) = tails.as_mut() {
+                            increase_score(rng, tails.score, 2);
+                            let para = paras[slot as usize];
+                            tails.burst(
+                                slots,
+                                rng,
+                                index,
+                                &ShrapnelSpawn {
+                                    kind: 0,
+                                    row: para.old_y,
+                                    col_hi: para.x,
+                                    y_velocity_bias_raw: 1,
+                                    ..ShrapnelSpawn::default()
+                                },
+                            );
+                        }
                     }
                 }
-            } else if let Some(flier_slot) = shrapnel_hits_flier(
-                slot,
-                world.fliers,
-                &world.frag_bitmaps[index],
-                world.flier_bitmaps,
-            ) {
+            } else if let Some(flier_slot) =
+                shrapnel_hits_flier(&slots[index], fliers, &frag_bitmaps[index], flier_bitmaps)
+            {
                 // `$560B-$560F`: the flier retires; old_status stays.
-                world.fliers[flier_slot as usize].status = 0;
+                let flier = fliers[flier_slot as usize];
+                fliers[flier_slot as usize].status = 0;
+                if let Some(tails) = tails.as_mut() {
+                    // `$5612-$5628`: burst type 2 at the flier's drawn
+                    // position, carrying the flier's own x_velocity as the
+                    // x bias and 0 as the y bias; `$562B-$562F` then scores 5
+                    // — the opposite order to the para leg, and observable
+                    // through the RNG.
+                    tails.burst(
+                        slots,
+                        rng,
+                        index,
+                        &ShrapnelSpawn {
+                            kind: 2,
+                            row: flier.old_y,
+                            col_hi: flier.old_x_column,
+                            col_lo: flier.old_x_pixel,
+                            x_velocity_bias_raw: flier.x_velocity,
+                            ..ShrapnelSpawn::default()
+                        },
+                    );
+                    increase_score(rng, tails.score, 5);
+                }
             }
         }
 
-        shrapnel_motion_slot(slot, rng, exploding_gun_counter);
+        shrapnel_motion_slot(&mut slots[index], rng, exploding_gun_counter);
     }
+}
+
+/// `$52EE`-`$5401`: the full frame, **including** the two hit tails' own state
+/// writes — the burst `AddShrapnel` (`$510E`) allocates and the score
+/// `IncreaseScore` (`$5BB8`) adds.
+///
+/// This is [`update_shrapnel_with_collisions`] with the out-of-target
+/// writers brought back in, which is what makes a burst frame predictable
+/// instead of tolerable:
+///
+/// - **The burst burns RNG before it picks a slot.** `$5164`/`$5167`/`$516F`
+///   advance `$42E4:$42E5` by `$CF7B` once per fragment with the live carry,
+///   ahead of the `$5186` scan, so even a fragment whose scan gives up moves
+///   the RNG. Everything downstream in the same frame — above all the
+///   `$53BE` one-in-32 self-check — then reads the advanced state, which is
+///   why the motion slice cannot run on the frame's own 14 steps alone;
+/// - **The burst lands in slots the frame has not visited yet.** The scan
+///   starts at `$52E5 + 1`, not at the hitting slot, so fragments usually
+///   spread into higher slots, and those slots' passes erase, draw, mirror,
+///   gate, test and move the new body in this same frame (or leave it for the
+///   next one when the scan wrapped past the loop head);
+/// - **`IncreaseScore` is a second RNG writer**, and the para leg runs it
+///   before its burst while the flier leg runs it after (see
+///   `$5BB8`), so the order is part of the contract;
+/// - **A hit tail fires on a target that is already marked.** The chute leg
+///   writes `$FF` unconditionally, so hitting a para that is already in free
+///   fall rewrites the byte it replaced — a hit that leaves no trace on the
+///   para board while still bursting; the body leg skips its write on `$00`
+///   and still scores.
+///
+/// # Contracts
+///
+/// Same as [`update_shrapnel_with_collisions`], with two additions. Because a
+/// burst can rewrite a slot *before* that slot's own pass, the machine's
+/// `$5402` reload of the `$76` fragment window happens on the new body, so
+/// `world.frag_bitmaps` must be resolved per slot **at that slot's gate**, not
+/// from the entry board; a caller that can observe the routine (the
+/// screen-fed differential harness) supplies what `GetShrapnelBitmap` really
+/// loaded. `tails.shrapnel_cursor` must carry the `$52E5` value the routine
+/// found on entry, which out-of-`$52EE` spawn callers may have moved since the
+/// previous frame.
+///
+/// Still out of the domain: the pass-1 XOR erase, the `$5362` draws and the
+/// hit tails' `$5C12` score-digit redraws — all rendering, and all reasons the
+/// probe stays a caller-resolved closure. The tick keeps
+/// [`update_shrapnel`]'s motion-only slice (P46 contract).
+pub fn update_shrapnel_with_tails(
+    slots: &mut [Shrapnel; SHRAPNEL_SLOTS],
+    rng: &mut u16,
+    exploding_gun_counter: u8,
+    world: &mut ShrapnelCollisionWorld<'_>,
+    tails: &mut ShrapnelTails<'_>,
+    mut probe: impl FnMut(&[u8; 10], u8, u8) -> bool,
+) {
+    shrapnel_frame(
+        slots,
+        rng,
+        exploding_gun_counter,
+        world,
+        Some(tails),
+        &mut probe,
+    );
 }
 
 /// `$6277`: the flier row table indexed by the wave counter — every entry

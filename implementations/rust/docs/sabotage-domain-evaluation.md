@@ -787,6 +787,29 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
    钉死：`domain_screenfeed_tests` ×3。门禁：semantic --lib 238（235+3）/ domain lib
    270 / 集成 3 / fmt 净 / clippy domain 0、semantic 22 全基线 / rustdoc domain 20、
    semantic 0 / check_generated OK。
+   **P67 `$52EE` 命中尾出域写者域化**（P65b 候选①）：`AddShrapnel $510E` 与
+   `IncreaseScore $5BB8` 接进帧模型（`ShrapnelTails` + `update_shrapnel_with_tails`
+   = 碰撞腿共享体 `shrapnel_frame` 加 tails 参数），burst 从「容差」变「预测」。三尾
+   次序全钉：chute `status←$FF` 无条件 + burst kind1（`old_y/x/col_lo=0/y_bias=1`）+
+   不加分；body 写 0 有条件（`$5517 beq` 只跳写）但 `+2` 无条件、**先加分再 burst**；
+   flier `status←0`、**先 burst 再 `+5`**、kind2 带自身 `x_velocity`（相反次序经 RNG
+   可观测）。分数三路钉＝模型自己加出的 `Bcd16` == `add_score(entry, 排定分)` == 机器
+   两字节；`$52E5` 光标 entry 捕获、exit 硬断言（`$52EE` 内只被 AddShrapnel 写）。
+   probe 配对升级：大槽集合从**门日志自己的 status≥3** 取（过格前落地让入场空槽变规则
+   槽），几何断言钉「域测几何==机器测几何」，弹片窗口按**门时** `$76` 喂。★新事实：
+   burst 数量是**排定值** `(rng_lo&$03)+$52D0[type]+(rng_hi&$01)`（外层恒跑满圈，放弃
+   扫描 `JMP $525A` 照样烧 RNG）——P65b 反推的 129 是排定步数，真实落子 **117**、放弃
+   扫描 **12**，excess 天然分不开这两个数，域内报告分开了（`frag_attempts`/`frags`）。
+   容差机器整体退役：excess 反推、(L)(O)(F)(P)(Q) 五类、256×2 运动回放证人、分数 XOR
+   窗、`burst_mediated` 臂。读数：阳性对照 `attempts=4 frags=4 gate_rewritten=4
+   exit_cursor=0x04`；987654 双线 4005 调用全等零尾；8 种子 `hit_tails=18
+   attempts=129 frags=117 ahead=38 self=1 behind=78 gate_rewritten==ahead==38
+   machine=chute8+body7+flier1 predicted=16 silent=2`，每一次调用全板+RNG+分数+光标
+   逐字节相等；P65a 对账 17=15+2 原样。钉死：`domain_screenfeed_tests` ×3（重写）。
+   契约不变——不接线（屏仍由调用方喂，tick 维持 motion-only）。门禁：semantic --lib
+   238 / domain lib 270 / 集成 3 / fmt 净 / clippy domain 0、semantic 22 全基线 /
+   rustdoc domain 20、semantic 0 / check_generated OK。
+
 5. **前端接入**：原生/WASM 渲染端口；兼容后端继续作为回归 oracle。
 
 每阶段独立提交、独立门禁；任何阶段都不得修改 `sabotage-semantic` 的行为。
@@ -1057,6 +1080,27 @@ semantic 0 / check_generated OK——见第 5 节）。P66 候选（深化方向
 次序）——把 burst 从容差变成预测，可消掉 (L)(O)(P)(Q) 四类与 excess 反推；② 屏馈送
 扩到炮弹链 `$5EAC`（探针在 MoveLoop 内每步读屏 ⇒ 需例程内钩子）；③ 域内 HIRES 像素
 模型（终局自足，重工程）；④ 多列挖掘扩展（P59 候选②，仍开放）。
+
+—P67 落地：候选①AddShrapnel+IncreaseScore 域化——`$52EE` 命中尾的两个出域写者
+接进帧模型（`update_shrapnel_with_tails`），屏馈送锁步从此**每一次调用**都是全板 +
+RNG + packed-BCD 分数 + `$52E5` 光标的逐字节相等（8 种子 32,043 调用零容差），P65b
+的判据全部保留且改硬（公式证人 448,602 次原样、槽序配对从入场板升级为门日志自身、
+BCD 分数升级为模型自加三路钉），被删的只有「算不出所以量出来容忍」的部分：excess
+反推循环、(L)(O)(F)(P)(Q) 五类裁决、`motion_step_reproduces` 256×2 回放证人、
+`score_xor_bound` 窗与 `burst_mediated` 臂、`BURST_RNG_STEP` 常量。★本批最值钱一条
+＝129 的**语义拆层**：burst 数量是排定值（外层循环恒跑满 `(rng_lo&$03)+$52D0[type]+
+(rng_hi&$01)` 圈，放弃扫描照样烧 RNG），P65b 从 excess 反推出的 129 是排定步数而非
+落子数——模型正向算出 129、落子 117、放弃 12，每帧 RNG 逐字节相等就是「放弃迭代照烧」
+的逐次证人。`gate_rewritten == frags_ahead` 从 P65b 的扫描级计数升级为每调用对账
+（frags_self 落门后、frags_behind 落身后，口径由等式自身钉住）；同帧 burst 身体引发
+的退役现由活记录碰撞腿原地预测，`burst_mediated=0` 从容差臂升级为结构性事实。钉死：
+`domain_screenfeed_tests` ×3；门禁 semantic --lib 238 / domain 270 / 集成 3 / fmt 净 /
+clippy domain 0、semantic 22 全基线 / rustdoc domain 20、semantic 0 / check_generated
+OK——见第 5 节）。P68 候选（深化方向）：① 屏馈送扩到炮弹链 `$5EAC`（探针在 MoveLoop
+内每步读屏 ⇒ 需例程内钩子；命中尾域化 P67 姿势已备好，取证备忘录另批）；② `$510E`
+其余调用方接法（炸弹 `AddBombShrapnel` type-3、炮击 type-3/4——spawn 纯函数已在域内，
+差在各链命中尾次序接线）；③ 域内 HIRES 像素模型（终局自足，重工程）；④ 多列挖掘
+扩展（P59 候选②，仍开放）。
 
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。
