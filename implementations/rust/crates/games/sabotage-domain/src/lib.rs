@@ -18,6 +18,7 @@ pub mod input;
 pub mod restart;
 pub mod rules;
 pub mod score;
+pub mod sound;
 pub mod spawn;
 pub mod state;
 pub mod updates;
@@ -37,6 +38,10 @@ pub use rules::{
     FLIER_SUB_IMAGE,
 };
 pub use score::{Bcd16, Fixed8x8};
+pub use sound::{
+    advance_sound, sound_tone, SoundGate, SoundTick, SOUND_BOMBER_ROAR, SOUND_IDLE,
+    SOUND_STEP_TABLE,
+};
 pub use spawn::{
     add_shrapnel, ShrapnelSpawn, ShrapnelSpawnResult, COLOR_SETS, COUNT_TAB, FRAG_TYPE_TABLE,
     VEL_MASK, XPOS_HALF, XPOS_MASK, YPOS_HALF, YPOS_MASK,

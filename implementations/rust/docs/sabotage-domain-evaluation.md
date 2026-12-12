@@ -829,7 +829,10 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
    槽位数（两次 burst 可砸同槽，机器 pool diff 看不见这种塌缩，故另存
    `frags_slot_bits` 并按去重口径核板）。探针格见证规则：`$5ECA` 擦除格（循环前）
    必须与探针格不相交，探针格只允许等于本弹 `$5F9B` 出射画格（循环后）——否则快照
-   是该例程自己的输出而非其输入。声音对是炮弹族独有（弹片命中尾从不写它）。
+   是该例程自己的输出而非其输入。声音对：弹片命中尾 `$5491`/`$5552` 从不写它；★P69 勘正——本段原文的
+   「炮弹族独有」过头，全 ROM 写者普查共七处（三尾 `$6070`/`$6914`/`$6B22`、`fire_shell` `$5E74` 条件写
+   `1/0`、伞兵砸地 `$4B50` 写 `7/0`、伞兵安全降落 `$4B6D` 写 `0/0`、播放器 `$6C5C` 自身），故它是全局状态，
+   播放器每帧 `inc $6CD6` ⇒ 域无此字节＝每帧一个字节的缺口（P69 处理）。
    **P68a `$5EAC` 屏门自然可达性取证**（同批，`domain_shell_screenfeed_tests`）：
    8 种子 ×2 档 ×2000 帧合计 `probe_calls=662891 gate_lits=2353 para_ran=2353
    para_hits=258 bomb_ran=2095 bomb_hits=0 flier_ran=2095 flier_hits=118
@@ -1160,6 +1163,52 @@ flier 118、**bomb 0 且 `bomb_live_probes=0`** ⇒ bomb 尾在自然对局里�
 骨架均已在域内，差在逐链核 ROM 接参）；② 域内 HIRES 像素模型（终局自足，重工程）；
 ③ 多列挖掘扩展（P59 候选②，仍开放）；④ 同帧 `$52EE`-after-`$5EAC` 调度——炮弹尾产的
 碎片当帧是否被弹片链看见（`ShellTailReport` doc 挂的 open item）。
+—P69 落地（P69a 声音切片）：`$6CD5:$6CD6` 这对**全局**声音状态从「域无此字节」变成域内
+一个纯转移 `advance_sound(&mut [effect, step], SoundGate{mute, idle_arm}) -> SoundTick`
+（新 `sabotage-domain/src/sound.rs`：`SOUND_STEP_TABLE` 10×16 音圈表 `$6CD8-$6D77` 逐字节核 ROM、
+`SOUND_IDLE=$FF`、`SOUND_BOMBER_ROAR=9`、`SoundTick{Frozen{tone},Stepped{effect,step,tone},
+Rearmed{step,tone}}` 带 `tone()`/`spkr_reads()`/`frozen()`、`sound_tone`、`advance_sound`），
+播放器 `$6C5C-$6CCF` 的三种出态（冻结/步进/重武装）逐条对 ROM。★本批最值钱一条＝**`$C030`
+证人公式的周期数是 9 而不是 10**：`$6CB8 A2 09 ldx #$09` 配 `$6CCB CA dex` / `$6CCC D0 EC
+bne $6CBA` 是先体后测，X 走 `9..=1` 共九个周期（X=0 那次体不执行）⇒ `reads = 9·(voice≠0)`；
+首版按「十个周期」建模，自然带 1000 帧里 670 次步进调用**每一次**都差一个点击
+（`spkr_mismatch == stepped`）——是判据把模型的越界算出来，而不是把读数放宽。旁证＝同例程内层
+延迟环 `$6CC1 ldy $76` + `DEY`/`BPL $6CC3` 也是先体后测（跑 `$76+1` 圈），这条链上的循环一律
+post-test。★四条口径勘正（都是先写进文档、再被 ROM 或机器抓回来的）：① 「两道门 `$6CD7`/`$42D5`
+恒 0 ⇒ mute 分支与重武装分支是死码」**不成立**——两者各有一个递增写者：`$6A12 EE D7 6C
+inc $6CD7`（`$69D6` 炸弹扫描：`$69D6 A2 00`/`$69D8 stx` 先清零、每枚活弹加一次，唯一读者 `$6C6A`）
+与 `$62B7 EE D5 42 inc $42D5`（`$628A`/`$628F stx` 清零，`$62AC lda $4349,X`/`$62AE cmp #$06`/
+`$62B0 bcs` ⇒ 只有 status≥6 的飞机计数）；`$42D5` 还有第二个读者 `$5954 0D D5 42 ora $42D5`
+（`$594E-$595A` 的 alive OR 扫描 `$436D,X|$436E,X|$42D5|$6429`；旧取证备忘录写的 `$5B2F` 是错的
+PC——`$5B25` 是 `rts`）⇒ 两条分支不是死码，测试因此要求分支计数 >0（0 判红不判 OBS），poke
+夹具只留作分支行为对照。② 「A 被保存但从不拉回、出口 A=`$00`」**不成立**：`$6CD3 28 plp` 在
+6502 上是从**栈**拉状态（本仓库 `crates/machine/mos6502-core/src/cpu.rs:760 Mne::Plp` 就是一次
+`pull`），于是入口四条压（`$6C5C php`/`$6C5D pha`/`$6C5E txa`+`$6C5F pha`/`$6C60 tya`+`$6C61 pha`）
+对出口四条拉（`$6CCE pla`+`tay`/`$6CD0 pla`+`tax`/`$6CD2 pla`/`$6CD3 plp`）收支平衡，且第三个
+`pla` 把 **A 也还原** ⇒ 正确断言比原来更强：A/X/Y/P 四个寄存器全回入口值、`SP` 只被 `RTS` 吃掉
+返回地址（封闭事务，这才是「可以把这条转移接进帧模型」的许可证）。③ 「`inc $6CD6` 每帧必烧」
+**不成立**：空闲（`$6CD5 ≥ $80`）且 `$42D5 == 0` 时 `$6C86 beq $6CB8` 直接跳进发声段，整个步进段
+被跳过、对字节一帧都不动 ⇒ 域缺的是「每帧一次的播放器分支」（`jsr $6C5C` 在 `$4138` 主循环与
+`$4280` 键循环每帧必发），不是「每帧一个字节」。④ 「`$6C5C` 语义层没有实现」**不成立**：
+`semantic_routines.rs` 早有 `0x6c5c => make_sounds` 且 `routine_equiv_tests` 已用六个定向 case
+（含 `spkr`/`spkr_toggles` 逐次相等）钉过 shell≡参考机 ⇒ 该例程**不能**当独立 oracle，本批
+受控扫的口径是「语义 shell 的态维度补全」，不是「与机器重新对拍」。★两条自然带的分工也写进
+判据：纯 fuzz 带 8 种子 ×1000 帧进不了 bomber 相位（`$42DA` 只在 `$42EF` 数到 6 的过关块
+`$4113-$411D` 被写，加长/换种子都打不开 ⇒ 门全程 `mute=0/idle_arm=0`，只核 `mismatch=0`）；
+第二条带只在帧边界 poke 那个**相位字节** `$42DA=1`（对与两个门字节一个字都不 poke），于是
+`$6CD7`/`$42D5` 由真写者 `$6A12`/`$62B7` 自己填到 2/3，八种合计 `calls=8000 muted=2043
+mute_frozen=2035 bomber_open=5418 rearmed=43 mismatch=0 spkr_mismatch=0 voice_mismatch=0`；
+`muted > mute_frozen`（2043 vs 2035）正是「门开着但响的是效果 6」那 8 次的账。表外效果
+（`$0A..=$7F`，`ASL A` 无范围检查）只钉指针算术不钉指针背后的字节：实测 effect=`$0A` 走
+`$6D8C=$FF,$FF → $0001`、effect=`$7F` 走 `$6E76=$20,$42 → $4222`，两处都在擦除码或表尾之外，
+是重建工件而非机器事实（可达集只有 `1/3/4/6/7/8/9` 与空闲 `$FF`）。
+钉死 `domain_sound_tests` ×6（音圈表+指针表逐字节 / 280 格受控扫 frozen 140·stepped 126·
+rearmed 14 每格六项断言 / 两道门的阳性对照 / 表外效果走表 / 纯带 / 相位带）+ `sound` 单测 ×10；
+门禁 semantic --lib **259**（253+6）/ domain lib **280**（270+10）/ fmt 净 / clippy 本批两文件 0 /
+rustdoc 本批文件 0（20 条全在既有 clock/updates/state/input）/ check_generated OK。
+★未证：域仍**不接线**——`clock::tick` 维持 motion-only，声音对由调用方借入门字节，降落尾
+`$4B50`(`7/0`)/`$4B6D`(`0/0`) 与开火尾 `$5E74`（条件写 `1/0`）的武装次序属 P69b；「自然对局能否
+走到 bomber 相位」本批只给出机器事实（写者存在 + 相位门在 `$42EF==6`），没给出任何种子的自然到达证据。
 
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。
