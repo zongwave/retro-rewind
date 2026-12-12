@@ -1,0 +1,38 @@
+base             BASE      预期=B|A|S|E  理由=基线：四格全对角、C2/C3/C3e/C5/C6 全绿
+                 实测 FAIL=[] rc=0
+dropguardfall    CAUGHT    预期=CAUGHT|C3@ph$087de  理由=删掉 pose7scale_a 头守护的一次 fall 执行 ⇒ 那次 STA 成了「没有守卫直落的执行」，C3 的 FP 必须变红
+                 实测 FAIL=["C3@ph$087de"] rc=1
+flipguardside    CAUGHT    预期=CAUGHT|C3@ph$08681  理由=把 anim6 头守护一次 fall 写成 taken，STA 事件留着 ⇒ 出现 taken 却执行，FP 必须变红
+                 实测 FAIL=["C3@ph$08681"] rc=1
+dropsta          CAUGHT    预期=CAUGHT|C3@ph$08681  理由=删掉 anim6 站点一次 STA，守卫那次仍是 fall ⇒ FN 必须变红（C6 计数也会露）
+                 实测 FAIL=["C3@ph$08681", "C6"] rc=1
+movesta          CAUGHT    预期=CAUGHT|C3@ph$08681  理由=把一次 STA 挪进头守护走 taken 的调用窗口 ⇒ 跳腿却执行，FP 必须变红
+                 实测 FAIL=["C3@ph$08681", "C6"] rc=1
+unpairsta        CAUGHT    预期=CAUGHT|C2  理由=把一条 STA 的配对标记摘掉 ⇒ 归属判据必须变红
+                 实测 FAIL=["C2"] rc=1
+dropw            CAUGHT    预期=CAUGHT|C6  理由=删掉名册内站的一条总线写 ⇒ W 与 S 的逐站计数恒等必须破
+                 实测 FAIL=["C6"] rc=1
+unresw           CAUGHT    预期=CAUGHT|C0-Wunres  理由=让一条总线写反解不出写指令 ⇒ 采集自检必须变红（不能拿未知当无害）
+                 实测 FAIL=["C0-Wunres", "C6"] rc=1
+c5counter        CAUGHT    预期=CAUGHT|C5  理由=把一次派发的 $03c1,x 现场改 1 ⇒ Δ$03c1 与「后一次 bit7==0」的恒等必须破
+                 实测 FAIL=["C5"] rc=1
+routesel         CAUGHT    预期=CAUGHT|C3e  理由=把一次派发的 $43,x 低 7 位改成别的合法值 ⇒ 向量表入口与执行例程的吻合必须破
+                 实测 FAIL=["C3e"] rc=1
+orphanslot       CAUGHT    预期=CAUGHT|C3d@ph$087de  理由=把一条 STA 记到没有任何派发的槽 6 ⇒ 它落不进任何调用窗口，C3d 必须变红
+                 实测 FAIL=["C3@ph$087de", "C3d@ph$087de", "C6"] rc=1
+sabpost          CAUGHT    预期=CAUGHT|C6  理由=把一条 STA 的 post 写回 pre ⇒ 同槽同值配对必须失配
+                 实测 FAIL=["C6"] rc=1
+sideother        CAUGHT    预期=CAUGHT|C0-Bside  理由=把一条分支落点写成第三种 ⇒ 采集自检必须变红
+                 实测 FAIL=["C0-Bside"] rc=1
+noguardall       CAUGHT    预期=CAUGHT|C1b@ph$08681  理由=删掉 anim6 全部头守护事件但留着 STA ⇒ 「站点有执行而守卫零样本」必须判红，不能只降 OBS
+                 实测 FAIL=["C3@ph$08681", "C1b@ph$08681"] rc=1
+flipbit7all      CAUGHT    预期=CAUGHT|C5  理由=把槽 0 全部派发的 bit7 取反 ⇒ C5 的 Δ$03c1,x 恒等必须破。首版预期写成 VACUOUS（以为 bit7 只有描述性证人），实测 FAIL=["C5"]＝预期错了：ph$080b4 的 inc $03c1,x 坐在 bmi ph$80b7 之前，这条计数恒等本身就是 bit7 的第二个机器证人，不只是 C4 的表格。
+                 实测 FAIL=["C5"] rc=1
+dropP            VACUOUS   预期=VACUOUS  理由=删掉全部绕过腿/汇合点事件：P 层已按静态可达性降格为观察量（落点是两腿汇合点，不构成跳过证据）⇒ 无牙，登记
+                 实测 FAIL=[] rc=0
+onlyF            VACUOUS   预期=VACUOUS  理由=只留帧事件：各判据对空集都是真 ⇒ 空带全绿＝采集侧零事件自检的职责，不在分析层
+                 实测 FAIL=[] rc=0
+throw_missing    THROW     rc=1 stderr=node:fs:440
+throw_corrupt    THROW     rc=1 stderr=<anonymous_script>:1
+电池合计：{"BASE": 1, "CAUGHT": 14, "VACUOUS": 2, "THROW": 2}
+分类口径：CAUGHT=指定判据变红／BASE=基线全绿／VACUOUS=构造性空变异（判据无牙，登记）／THROW=启动即抛／BAD=预期与实测不符

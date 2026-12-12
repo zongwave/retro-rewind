@@ -1,0 +1,3840 @@
+{
+ "cfgNodes": 20713,
+ "sites4a": [
+  {
+   "ph": 119197,
+   "routine": "enemy_spawn_sweep_d140",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 119106,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 119111,
+       "mn": "bpl",
+       "target": 119116,
+       "kind": "head-guard"
+      },
+      {
+       "ph": 119119,
+       "mn": "beq",
+       "target": 119247,
+       "kind": "dominating-no-skip"
+      },
+      {
+       "ph": 119124,
+       "mn": "bne",
+       "target": 119131,
+       "kind": "interior-skip"
+      },
+      {
+       "ph": 119139,
+       "mn": "bcc",
+       "target": 119247,
+       "kind": "dominating-no-skip"
+      },
+      {
+       "ph": 119144,
+       "mn": "bcs",
+       "target": 119247,
+       "kind": "dominating-no-skip"
+      },
+      {
+       "ph": 119159,
+       "mn": "bmi",
+       "target": 119247,
+       "kind": "dominating-no-skip"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 44617,
+   "routine": "sprite_attr_dispatch_patch",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 44577,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 44604,
+       "mn": "bmi",
+       "target": 44645,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 44639,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 44551,
+       "mn": "beq",
+       "target": 44576,
+       "kind": "dominating-no-skip"
+      },
+      {
+       "ph": 44604,
+       "mn": "bmi",
+       "target": 44645,
+       "kind": "interior-skip"
+      },
+      {
+       "ph": 44641,
+       "mn": "beq",
+       "target": 44645,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 40383,
+   "routine": "clear_visible_bits",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 40379,
+     "reachable": true,
+     "degraded": null,
+     "guards": []
+    }
+   ]
+  },
+  {
+   "ph": 67003,
+   "routine": "slot_flag_reset_85ab",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 66987,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 66991,
+       "mn": "bne",
+       "target": 67026,
+       "kind": "head-guard"
+      },
+      {
+       "ph": 66997,
+       "mn": "beq",
+       "target": 67026,
+       "kind": "dominating-no-skip"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 33245,
+   "routine": "slot_decay_tail_81ca",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 33226,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 33235,
+       "mn": "bmi",
+       "target": 33259,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 33239,
+     "reachable": true,
+     "degraded": null,
+     "guards": []
+    },
+    {
+     "entry": 33247,
+     "reachable": false,
+     "degraded": null,
+     "guards": []
+    }
+   ]
+  },
+  {
+   "ph": 33277,
+   "routine": "slot_restart_tail_81f2",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 33266,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 33268,
+       "mn": "bmi",
+       "target": 33305,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 33291,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 33297,
+       "mn": "bcs",
+       "target": 33305,
+       "kind": "head-guard"
+      },
+      {
+       "ph": 33311,
+       "mn": "bcc",
+       "target": 33337,
+       "kind": "interior-skip"
+      },
+      {
+       "ph": 40509,
+       "mn": "bne",
+       "target": 40512,
+       "kind": "dominating-no-skip"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 33631,
+   "routine": "slot_init_tail_a_8343",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 33603,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 33605,
+       "mn": "bmi",
+       "target": 33638,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 33737,
+   "routine": "slot_init_tail_b_83ad",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 33709,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 33711,
+       "mn": "bmi",
+       "target": 33758,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 33729,
+     "reachable": true,
+     "degraded": null,
+     "guards": []
+    }
+   ]
+  },
+  {
+   "ph": 78688,
+   "routine": "slot_classify_b2dd",
+   "text": "sta $004a,Y",
+   "base": 74,
+   "idx": "Y",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 78557,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 78560,
+       "mn": "bmi",
+       "target": 78578,
+       "kind": "head-guard"
+      },
+      {
+       "ph": 78566,
+       "mn": "bne",
+       "target": 78579,
+       "kind": "interior-skip"
+      },
+      {
+       "ph": 78602,
+       "mn": "bpl",
+       "target": 78613,
+       "kind": "interior-skip"
+      },
+      {
+       "ph": 78617,
+       "mn": "beq",
+       "target": 78646,
+       "kind": "interior-skip"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 79860,
+   "routine": "engage_state_net_b716",
+   "text": "sta $4c,X",
+   "base": 76,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 79638,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 79640,
+       "mn": "bmi",
+       "target": 79652,
+       "kind": "head-guard"
+      },
+      {
+       "ph": 79646,
+       "mn": "beq",
+       "target": 79655,
+       "kind": "interior-skip"
+      },
+      {
+       "ph": 79658,
+       "mn": "beq",
+       "target": 79675,
+       "kind": "interior-skip"
+      },
+      {
+       "ph": 79679,
+       "mn": "bne",
+       "target": 79685,
+       "kind": "interior-skip"
+      },
+      {
+       "ph": 79715,
+       "mn": "bne",
+       "target": 79722,
+       "kind": "interior-skip"
+      },
+      {
+       "ph": 79727,
+       "mn": "bcc",
+       "target": 79652,
+       "kind": "dominating-no-skip"
+      },
+      {
+       "ph": 79733,
+       "mn": "beq",
+       "target": 79749,
+       "kind": "interior-skip"
+      },
+      {
+       "ph": 79754,
+       "mn": "bcs",
+       "target": 79763,
+       "kind": "interior-skip"
+      },
+      {
+       "ph": 79773,
+       "mn": "bpl",
+       "target": 79784,
+       "kind": "interior-skip"
+      },
+      {
+       "ph": 79791,
+       "mn": "bne",
+       "target": 79807,
+       "kind": "interior-skip"
+      },
+      {
+       "ph": 79811,
+       "mn": "beq",
+       "target": 79820,
+       "kind": "interior-skip"
+      },
+      {
+       "ph": 79825,
+       "mn": "bne",
+       "target": 79916,
+       "kind": "dominating-no-skip"
+      },
+      {
+       "ph": 79830,
+       "mn": "bmi",
+       "target": 79856,
+       "kind": "interior-skip"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 80029,
+   "routine": "timer_pair_gate_b83c",
+   "text": "sta $4c,X",
+   "base": 76,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 79932,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 79936,
+       "mn": "beq",
+       "target": 79941,
+       "kind": "head-guard"
+      },
+      {
+       "ph": 79944,
+       "mn": "beq",
+       "target": 79952,
+       "kind": "interior-skip"
+      },
+      {
+       "ph": 80008,
+       "mn": "bmi",
+       "target": 80020,
+       "kind": "interior-skip"
+      },
+      {
+       "ph": 80023,
+       "mn": "bmi",
+       "target": 80033,
+       "kind": "dominating-no-skip"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 103181,
+   "routine": "slot_stream_spawn_92f7",
+   "text": "sta $4c,X",
+   "base": 76,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 103159,
+     "reachable": true,
+     "degraded": null,
+     "guards": []
+    }
+   ]
+  },
+  {
+   "ph": 103258,
+   "routine": "slot_stream_spawn_92f7",
+   "text": "sta $004a,Y",
+   "base": 74,
+   "idx": "Y",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 103159,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 103208,
+       "mn": "bcc",
+       "target": 103275,
+       "kind": "head-guard"
+      },
+      {
+       "ph": 103212,
+       "mn": "beq",
+       "target": 103274,
+       "kind": "dominating-no-skip"
+      },
+      {
+       "ph": 103222,
+       "mn": "bcs",
+       "target": 103232,
+       "kind": "interior-skip"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 103934,
+   "routine": "player_spawn_init_95ad",
+   "text": "sta $4a",
+   "base": 74,
+   "idx": "",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 103853,
+     "reachable": true,
+     "degraded": null,
+     "guards": []
+    }
+   ]
+  },
+  {
+   "ph": 103936,
+   "routine": "player_spawn_init_95ad",
+   "text": "sta $4b",
+   "base": 75,
+   "idx": "",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 103853,
+     "reachable": true,
+     "degraded": null,
+     "guards": []
+    }
+   ]
+  },
+  {
+   "ph": 34181,
+   "routine": "slot_offset_level_8542",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 34114,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 34116,
+       "mn": "bmi",
+       "target": 34126,
+       "kind": "head-guard"
+      },
+      {
+       "ph": 34169,
+       "mn": "beq",
+       "target": 34187,
+       "kind": "dominating-no-skip"
+      },
+      {
+       "ph": 34175,
+       "mn": "bcc",
+       "target": 34187,
+       "kind": "dominating-no-skip"
+      }
+     ]
+    },
+    {
+     "entry": 34144,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 34144,
+       "mn": "bpl",
+       "target": 34155,
+       "kind": "interior-skip"
+      },
+      {
+       "ph": 34169,
+       "mn": "beq",
+       "target": 34187,
+       "kind": "head-guard"
+      },
+      {
+       "ph": 34175,
+       "mn": "bcc",
+       "target": 34187,
+       "kind": "dominating-no-skip"
+      }
+     ]
+    },
+    {
+     "entry": 34116,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 34116,
+       "mn": "bmi",
+       "target": 34126,
+       "kind": "interior-skip"
+      },
+      {
+       "ph": 34169,
+       "mn": "beq",
+       "target": 34187,
+       "kind": "dominating-no-skip"
+      },
+      {
+       "ph": 34175,
+       "mn": "bcc",
+       "target": 34187,
+       "kind": "dominating-no-skip"
+      }
+     ]
+    },
+    {
+     "entry": 34183,
+     "reachable": false,
+     "degraded": null,
+     "guards": []
+    },
+    {
+     "entry": 34148,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 34169,
+       "mn": "beq",
+       "target": 34187,
+       "kind": "head-guard"
+      },
+      {
+       "ph": 34175,
+       "mn": "bcc",
+       "target": 34187,
+       "kind": "dominating-no-skip"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 33799,
+   "routine": "anim_init_83eb",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 33771,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 33773,
+       "mn": "bmi",
+       "target": 33806,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 33844,
+   "routine": "anim_init2_8418",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 33816,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 33818,
+       "mn": "bmi",
+       "target": 33851,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 33826,
+     "reachable": true,
+     "degraded": null,
+     "guards": []
+    }
+   ]
+  },
+  {
+   "ph": 33880,
+   "routine": "anim_hop_8445",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 33861,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 33863,
+       "mn": "bmi",
+       "target": 33919,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 33903,
+     "reachable": true,
+     "degraded": null,
+     "guards": []
+    }
+   ]
+  },
+  {
+   "ph": 33952,
+   "routine": "anim_tag_848d",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 33933,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 33935,
+       "mn": "bmi",
+       "target": 33991,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 34051,
+     "reachable": false,
+     "degraded": null,
+     "guards": []
+    },
+    {
+     "entry": 33975,
+     "reachable": true,
+     "degraded": null,
+     "guards": []
+    }
+   ]
+  },
+  {
+   "ph": 34032,
+   "routine": "anim_tag_848d",
+   "text": "sta $004a,Y",
+   "base": 74,
+   "idx": "Y",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 33933,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 33935,
+       "mn": "bmi",
+       "target": 33991,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 34051,
+     "reachable": false,
+     "degraded": null,
+     "guards": []
+    },
+    {
+     "entry": 33975,
+     "reachable": true,
+     "degraded": null,
+     "guards": []
+    }
+   ]
+  },
+  {
+   "ph": 33676,
+   "routine": "anim_init3_8370",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 33648,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 33650,
+       "mn": "bmi",
+       "target": 33687,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 34219,
+   "routine": "anim_relay2_85a0",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 34208,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 34210,
+       "mn": "bmi",
+       "target": 34226,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 34219,
+     "reachable": true,
+     "degraded": null,
+     "guards": []
+    }
+   ]
+  },
+  {
+   "ph": 34282,
+   "routine": "anim_opp_gate_85c2",
+   "text": "sta $004a,Y",
+   "base": 74,
+   "idx": "Y",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 34242,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 34244,
+       "mn": "bmi",
+       "target": 34257,
+       "kind": "head-guard"
+      },
+      {
+       "ph": 34259,
+       "mn": "bne",
+       "target": 34296,
+       "kind": "dominating-no-skip"
+      },
+      {
+       "ph": 34268,
+       "mn": "bpl",
+       "target": 34292,
+       "kind": "dominating-no-skip"
+      },
+      {
+       "ph": 34275,
+       "mn": "bne",
+       "target": 34292,
+       "kind": "dominating-no-skip"
+      }
+     ]
+    },
+    {
+     "entry": 34280,
+     "reachable": true,
+     "degraded": null,
+     "guards": []
+    },
+    {
+     "entry": 34259,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 34259,
+       "mn": "bne",
+       "target": 34296,
+       "kind": "dominating-no-skip"
+      },
+      {
+       "ph": 34268,
+       "mn": "bpl",
+       "target": 34292,
+       "kind": "head-guard"
+      },
+      {
+       "ph": 34275,
+       "mn": "bne",
+       "target": 34292,
+       "kind": "dominating-no-skip"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 34322,
+   "routine": "anim_relay5_85f9",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 34297,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 34299,
+       "mn": "bmi",
+       "target": 34309,
+       "kind": "head-guard"
+      },
+      {
+       "ph": 34316,
+       "mn": "bne",
+       "target": 34324,
+       "kind": "interior-skip"
+      }
+     ]
+    },
+    {
+     "entry": 34314,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 34316,
+       "mn": "bne",
+       "target": 34324,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 34320,
+     "reachable": true,
+     "degraded": null,
+     "guards": []
+    }
+   ]
+  },
+  {
+   "ph": 34375,
+   "routine": "anim_opp_mark_861f",
+   "text": "sta $004a,Y",
+   "base": 74,
+   "idx": "Y",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 34335,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 34337,
+       "mn": "bmi",
+       "target": 34399,
+       "kind": "head-guard"
+      },
+      {
+       "ph": 34364,
+       "mn": "bne",
+       "target": 34399,
+       "kind": "interior-skip"
+      },
+      {
+       "ph": 34368,
+       "mn": "bcc",
+       "target": 34399,
+       "kind": "interior-skip"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 102356,
+   "routine": "cmd_flag_reset_8fcc",
+   "text": "sta $4c",
+   "base": 76,
+   "idx": "",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 102348,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 102352,
+       "mn": "bne",
+       "target": 102366,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 102358,
+   "routine": "cmd_flag_reset_8fcc",
+   "text": "sta $4d",
+   "base": 77,
+   "idx": "",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 102348,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 102352,
+       "mn": "bne",
+       "target": 102366,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 102626,
+   "routine": "cmd_arena_init_90d1",
+   "text": "sta $4a",
+   "base": 74,
+   "idx": "",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 102609,
+     "reachable": true,
+     "degraded": null,
+     "guards": []
+    }
+   ]
+  },
+  {
+   "ph": 102632,
+   "routine": "cmd_arena_init_90d1",
+   "text": "sta $4b",
+   "base": 75,
+   "idx": "",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 102609,
+     "reachable": true,
+     "degraded": null,
+     "guards": []
+    }
+   ]
+  },
+  {
+   "ph": 102943,
+   "routine": "cmd_boss_init_91f2",
+   "text": "sta $4e",
+   "base": 78,
+   "idx": "",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 102898,
+     "reachable": true,
+     "degraded": null,
+     "guards": []
+    }
+   ]
+  },
+  {
+   "ph": 102945,
+   "routine": "cmd_boss_init_91f2",
+   "text": "sta $4f",
+   "base": 79,
+   "idx": "",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 102898,
+     "reachable": true,
+     "degraded": null,
+     "guards": []
+    }
+   ]
+  },
+  {
+   "ph": 102947,
+   "routine": "cmd_boss_init_91f2",
+   "text": "sta $50",
+   "base": 80,
+   "idx": "",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 102898,
+     "reachable": true,
+     "degraded": null,
+     "guards": []
+    }
+   ]
+  },
+  {
+   "ph": 103058,
+   "routine": "cmd_slot_init_927a",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 103034,
+     "reachable": true,
+     "degraded": null,
+     "guards": []
+    }
+   ]
+  },
+  {
+   "ph": 101264,
+   "routine": "pad_hint_gate_8b56",
+   "text": "sta $4a",
+   "base": 74,
+   "idx": "",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 101206,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 101210,
+       "mn": "bmi",
+       "target": 101214,
+       "kind": "head-guard"
+      },
+      {
+       "ph": 101216,
+       "mn": "bne",
+       "target": 101307,
+       "kind": "dominating-no-skip"
+      },
+      {
+       "ph": 101220,
+       "mn": "bne",
+       "target": 101307,
+       "kind": "dominating-no-skip"
+      },
+      {
+       "ph": 101225,
+       "mn": "bmi",
+       "target": 101307,
+       "kind": "dominating-no-skip"
+      },
+      {
+       "ph": 101231,
+       "mn": "bne",
+       "target": 101260,
+       "kind": "interior-skip"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 101270,
+   "routine": "pad_hint_gate_8b56",
+   "text": "sta $4b",
+   "base": 75,
+   "idx": "",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 101206,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 101210,
+       "mn": "bmi",
+       "target": 101214,
+       "kind": "head-guard"
+      },
+      {
+       "ph": 101216,
+       "mn": "bne",
+       "target": 101307,
+       "kind": "dominating-no-skip"
+      },
+      {
+       "ph": 101220,
+       "mn": "bne",
+       "target": 101307,
+       "kind": "dominating-no-skip"
+      },
+      {
+       "ph": 101225,
+       "mn": "bmi",
+       "target": 101307,
+       "kind": "dominating-no-skip"
+      },
+      {
+       "ph": 101231,
+       "mn": "bne",
+       "target": 101260,
+       "kind": "interior-skip"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 101770,
+   "routine": "grab_seq_8d3d",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 101693,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 101695,
+       "mn": "bne",
+       "target": 101730,
+       "kind": "head-guard"
+      },
+      {
+       "ph": 101732,
+       "mn": "bne",
+       "target": 101747,
+       "kind": "interior-skip"
+      },
+      {
+       "ph": 101749,
+       "mn": "bne",
+       "target": 101808,
+       "kind": "dominating-no-skip"
+      },
+      {
+       "ph": 101754,
+       "mn": "bne",
+       "target": 101807,
+       "kind": "dominating-no-skip"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 36449,
+   "routine": "knockback_state19_8e4c",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 36428,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 36430,
+       "mn": "bmi",
+       "target": 36451,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 36520,
+   "routine": "state18_drain_8e90",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 36496,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 36498,
+       "mn": "bmi",
+       "target": 36537,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 36971,
+   "routine": "pairrespawn_9004",
+   "text": "sta $004a,Y",
+   "base": 74,
+   "idx": "Y",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 36868,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 36870,
+       "mn": "bmi",
+       "target": 36906,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 36942,
+     "reachable": true,
+     "degraded": null,
+     "guards": []
+    },
+    {
+     "entry": 36870,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 36870,
+       "mn": "bmi",
+       "target": 36906,
+       "kind": "interior-skip"
+      }
+     ]
+    },
+    {
+     "entry": 36922,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 36934,
+       "mn": "bpl",
+       "target": 37021,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 34433,
+   "routine": "anim6_timer_866b",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 34411,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 34413,
+       "mn": "bmi",
+       "target": 34435,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 34427,
+     "reachable": true,
+     "degraded": null,
+     "guards": []
+    },
+    {
+     "entry": 34420,
+     "reachable": true,
+     "degraded": null,
+     "guards": []
+    }
+   ]
+  },
+  {
+   "ph": 34467,
+   "routine": "anim5_latch_8693",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 34451,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 34453,
+       "mn": "bmi",
+       "target": 34469,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 34463,
+     "reachable": true,
+     "degraded": null,
+     "guards": []
+    }
+   ]
+  },
+  {
+   "ph": 34690,
+   "routine": "state26_gate_876b",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 34667,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 34669,
+       "mn": "bmi",
+       "target": 34709,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 34697,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 34703,
+       "mn": "bcs",
+       "target": 34709,
+       "kind": "head-guard"
+      },
+      {
+       "ph": 34712,
+       "mn": "bne",
+       "target": 34733,
+       "kind": "interior-skip"
+      },
+      {
+       "ph": 40509,
+       "mn": "bne",
+       "target": 40512,
+       "kind": "dominating-no-skip"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 34745,
+   "routine": "state26_gate_876b",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 34667,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 34669,
+       "mn": "bmi",
+       "target": 34709,
+       "kind": "head-guard"
+      },
+      {
+       "ph": 34712,
+       "mn": "bne",
+       "target": 34733,
+       "kind": "interior-skip"
+      },
+      {
+       "ph": 34735,
+       "mn": "bne",
+       "target": 34747,
+       "kind": "interior-skip"
+      }
+     ]
+    },
+    {
+     "entry": 34697,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 34703,
+       "mn": "bcs",
+       "target": 34709,
+       "kind": "head-guard"
+      },
+      {
+       "ph": 34712,
+       "mn": "bne",
+       "target": 34733,
+       "kind": "interior-skip"
+      },
+      {
+       "ph": 34735,
+       "mn": "bne",
+       "target": 34747,
+       "kind": "interior-skip"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 34782,
+   "routine": "pose7scale_a_87bf",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 34751,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 34753,
+       "mn": "bmi",
+       "target": 34801,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 34809,
+     "reachable": true,
+     "degraded": null,
+     "guards": []
+    },
+    {
+     "entry": 34801,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 34803,
+       "mn": "bne",
+       "target": 34809,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 34812,
+     "reachable": true,
+     "degraded": null,
+     "guards": []
+    }
+   ]
+  },
+  {
+   "ph": 34850,
+   "routine": "pose7scale_b_8803",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 34819,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 34821,
+       "mn": "bmi",
+       "target": 34869,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 34843,
+     "reachable": true,
+     "degraded": null,
+     "guards": []
+    }
+   ]
+  },
+  {
+   "ph": 34903,
+   "routine": "pose7scale_c_8838",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 34872,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 34874,
+       "mn": "bmi",
+       "target": 34922,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 34956,
+   "routine": "pose7scale_d_886d",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 34925,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 34927,
+       "mn": "bmi",
+       "target": 34970,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 35003,
+   "routine": "pose7_bfstate_889d",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 34973,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 34975,
+       "mn": "bmi",
+       "target": 35029,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 34975,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 34975,
+       "mn": "bmi",
+       "target": 35029,
+       "kind": "interior-skip"
+      }
+     ]
+    },
+    {
+     "entry": 35044,
+     "reachable": true,
+     "degraded": null,
+     "guards": []
+    },
+    {
+     "entry": 35037,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 35039,
+       "mn": "beq",
+       "target": 35043,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 35010,
+     "reachable": true,
+     "degraded": null,
+     "guards": []
+    }
+   ]
+  },
+  {
+   "ph": 35102,
+   "routine": "pose7_refresh2_88ff",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 35071,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 35073,
+       "mn": "bmi",
+       "target": 35119,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 35153,
+   "routine": "pose7_timer_8932",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 35122,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 35124,
+       "mn": "bmi",
+       "target": 35162,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 35160,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 35164,
+       "mn": "bne",
+       "target": 35170,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 35211,
+   "routine": "pose7_timer_b_896c",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 35180,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 35182,
+       "mn": "bmi",
+       "target": 35220,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 35220,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 35222,
+       "mn": "bne",
+       "target": 35228,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 35216,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 35222,
+       "mn": "bne",
+       "target": 35228,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 35213,
+     "reachable": true,
+     "degraded": null,
+     "guards": []
+    }
+   ]
+  },
+  {
+   "ph": 35269,
+   "routine": "pose7_timer_c_89a6",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 35238,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 35240,
+       "mn": "bmi",
+       "target": 35278,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 35251,
+     "reachable": true,
+     "degraded": null,
+     "guards": []
+    },
+    {
+     "entry": 35269,
+     "reachable": true,
+     "degraded": null,
+     "guards": []
+    }
+   ]
+  },
+  {
+   "ph": 35322,
+   "routine": "pose7_clear_89e0",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 35296,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 35298,
+       "mn": "bmi",
+       "target": 35324,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 35345,
+   "routine": "state8_watch39_8a06",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 35334,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 35336,
+       "mn": "bmi",
+       "target": 35347,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 41562,
+   "routine": "partner_load_a22b",
+   "text": "sta $004a,Y",
+   "base": 74,
+   "idx": "Y",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 41515,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 41518,
+       "mn": "bpl",
+       "target": 41609,
+       "kind": "head-guard"
+      },
+      {
+       "ph": 41530,
+       "mn": "beq",
+       "target": 41609,
+       "kind": "dominating-no-skip"
+      },
+      {
+       "ph": 41547,
+       "mn": "beq",
+       "target": 41552,
+       "kind": "interior-skip"
+      }
+     ]
+    },
+    {
+     "entry": 41592,
+     "reachable": false,
+     "degraded": null,
+     "guards": []
+    }
+   ]
+  },
+  {
+   "ph": 35658,
+   "routine": "slot_anim_watch_8b31",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 35633,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 35635,
+       "mn": "bmi",
+       "target": 35665,
+       "kind": "head-guard"
+      },
+      {
+       "ph": 35642,
+       "mn": "bcc",
+       "target": 35648,
+       "kind": "interior-skip"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 35732,
+   "routine": "slot_snd_statec_8b89",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 35721,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 35723,
+       "mn": "bmi",
+       "target": 35734,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 35891,
+   "routine": "slot_snd_statee_8bfe",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 35838,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 35840,
+       "mn": "bmi",
+       "target": 35856,
+       "kind": "head-guard"
+      },
+      {
+       "ph": 35867,
+       "mn": "bne",
+       "target": 35881,
+       "kind": "interior-skip"
+      },
+      {
+       "ph": 35887,
+       "mn": "bne",
+       "target": 35893,
+       "kind": "dominating-no-skip"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 35929,
+   "routine": "slot_stateb_clear_8c49",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 35913,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 35915,
+       "mn": "bmi",
+       "target": 35935,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 35821,
+   "routine": "slot_state49_8bdf",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 35807,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 35809,
+       "mn": "bmi",
+       "target": 35827,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 37068,
+   "routine": "state4c_crawl_90c1",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 37057,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 37059,
+       "mn": "bmi",
+       "target": 37070,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 37138,
+   "routine": "state4c_crawl_90c1",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 37057,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 37059,
+       "mn": "bmi",
+       "target": 37070,
+       "kind": "head-guard"
+      },
+      {
+       "ph": 37132,
+       "mn": "bne",
+       "target": 37140,
+       "kind": "dominating-no-skip"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 37337,
+   "routine": "state23_callpair_91c4",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 37316,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 37318,
+       "mn": "bmi",
+       "target": 37344,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 37389,
+   "routine": "state24_tailjmp_91fa",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 37370,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 37372,
+       "mn": "bmi",
+       "target": 37391,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 37610,
+   "routine": "partner_reset_92c4",
+   "text": "sta $004a,Y",
+   "base": 74,
+   "idx": "Y",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 37572,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 37574,
+       "mn": "bmi",
+       "target": 37579,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 37589,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 37591,
+       "mn": "bne",
+       "target": 37650,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 37623,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 37632,
+       "mn": "bpl",
+       "target": 37638,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 37719,
+   "routine": "state28_partnerlock_9321",
+   "text": "sta $004a,Y",
+   "base": 74,
+   "idx": "Y",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 37665,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 37667,
+       "mn": "bmi",
+       "target": 37747,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 37853,
+   "routine": "state4f_timer_9385",
+   "text": "sta $004a,Y",
+   "base": 74,
+   "idx": "Y",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 37765,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 37767,
+       "mn": "bmi",
+       "target": 37814,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 37888,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 40509,
+       "mn": "bne",
+       "target": 40512,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 38024,
+   "routine": "state50_handoff_9423",
+   "text": "sta $004a,Y",
+   "base": 74,
+   "idx": "Y",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 37923,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 37925,
+       "mn": "bmi",
+       "target": 37950,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 38031,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 40509,
+       "mn": "bne",
+       "target": 40512,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 38123,
+   "routine": "state51_handoff_94a7",
+   "text": "sta $004a,Y",
+   "base": 74,
+   "idx": "Y",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 38055,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 38057,
+       "mn": "bmi",
+       "target": 38082,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 38258,
+   "routine": "state52_release_9518",
+   "text": "sta $004a,Y",
+   "base": 74,
+   "idx": "Y",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 38168,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 38170,
+       "mn": "bmi",
+       "target": 38204,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 38234,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 38239,
+       "mn": "bcc",
+       "target": 38299,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 38337,
+   "routine": "state53_flag_setter_95a1",
+   "text": "sta $004a,Y",
+   "base": 74,
+   "idx": "Y",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 38305,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 38307,
+       "mn": "bmi",
+       "target": 38350,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 38389,
+   "routine": "state53_flag_setter_95a1",
+   "text": "sta $004a,Y",
+   "base": 74,
+   "idx": "Y",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 38305,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 38307,
+       "mn": "bmi",
+       "target": 38350,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 38466,
+   "routine": "state54_reset_9617",
+   "text": "sta $004a,Y",
+   "base": 74,
+   "idx": "Y",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 38423,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 38425,
+       "mn": "bmi",
+       "target": 38477,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 38488,
+     "reachable": false,
+     "degraded": null,
+     "guards": []
+    }
+   ]
+  },
+  {
+   "ph": 38471,
+   "routine": "state54_reset_9617",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 38423,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 38425,
+       "mn": "bmi",
+       "target": 38477,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 38488,
+     "reachable": false,
+     "degraded": null,
+     "guards": []
+    }
+   ]
+  },
+  {
+   "ph": 38536,
+   "routine": "state55_release_9659",
+   "text": "sta $004a,Y",
+   "base": 74,
+   "idx": "Y",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 38489,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 38491,
+       "mn": "bmi",
+       "target": 38496,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 38664,
+   "routine": "screen_edge_clamp_96df",
+   "text": "sta $4e",
+   "base": 78,
+   "idx": "",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 38623,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 38625,
+       "mn": "bmi",
+       "target": 38680,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 38768,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 38772,
+       "mn": "bcc",
+       "target": 38790,
+       "kind": "head-guard"
+      },
+      {
+       "ph": 40509,
+       "mn": "bne",
+       "target": 40512,
+       "kind": "dominating-no-skip"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 38678,
+   "routine": "screen_edge_clamp_96df",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 38623,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 38625,
+       "mn": "bmi",
+       "target": 38680,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 38768,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 38772,
+       "mn": "bcc",
+       "target": 38790,
+       "kind": "head-guard"
+      },
+      {
+       "ph": 40509,
+       "mn": "bne",
+       "target": 40512,
+       "kind": "dominating-no-skip"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 38883,
+   "routine": "state58_arm_97cb",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 38859,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 38861,
+       "mn": "bmi",
+       "target": 38893,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 38891,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 40476,
+       "mn": "bpl",
+       "target": 40484,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 39083,
+   "routine": "state5d_arm_9896",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 39062,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 39064,
+       "mn": "bmi",
+       "target": 39090,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 39190,
+   "routine": "state5f_partner_98f3",
+   "text": "sta $004a,Y",
+   "base": 74,
+   "idx": "Y",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 39155,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 39157,
+       "mn": "bmi",
+       "target": 39162,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 39230,
+   "routine": "state60_65_countdown_9933",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 39219,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 39221,
+       "mn": "bmi",
+       "target": 39240,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 39372,
+   "routine": "state67_relay_99c3",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 39363,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 39365,
+       "mn": "bmi",
+       "target": 39374,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 39445,
+   "routine": "state69_arm_9a02",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 39426,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 39428,
+       "mn": "bmi",
+       "target": 39452,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 39509,
+   "routine": "state70_snd_9a31",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 39473,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 39475,
+       "mn": "bmi",
+       "target": 39511,
+       "kind": "head-guard"
+      }
+     ]
+    },
+    {
+     "entry": 39511,
+     "reachable": true,
+     "degraded": null,
+     "guards": []
+    }
+   ]
+  },
+  {
+   "ph": 39565,
+   "routine": "state71_snd_9a7d",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 39549,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 39551,
+       "mn": "bmi",
+       "target": 39511,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 39632,
+   "routine": "state72_table_9a9e",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 39582,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 39584,
+       "mn": "bmi",
+       "target": 39634,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 39685,
+   "routine": "state73_snd_9aed",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 39661,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 39663,
+       "mn": "bmi",
+       "target": 39695,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 39719,
+   "routine": "state74_snd_9b12",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 39698,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 39700,
+       "mn": "bmi",
+       "target": 39724,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 39803,
+   "routine": "state76_relay_9b6b",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 39787,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 39789,
+       "mn": "bmi",
+       "target": 39808,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 39931,
+   "routine": "state78_arm_9bf2",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 39922,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 39924,
+       "mn": "bmi",
+       "target": 39954,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 39952,
+   "routine": "state78_arm_9bf2",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 39922,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 39924,
+       "mn": "bmi",
+       "target": 39954,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 40106,
+   "routine": "state7a_relay_9c7f",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 40063,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 40065,
+       "mn": "bmi",
+       "target": 40108,
+       "kind": "head-guard"
+      },
+      {
+       "ph": 40090,
+       "mn": "bcc",
+       "target": 40108,
+       "kind": "interior-skip"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 40197,
+   "routine": "state7b_relay_9cec",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 40172,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 40174,
+       "mn": "bmi",
+       "target": 40184,
+       "kind": "head-guard"
+      },
+      {
+       "ph": 40193,
+       "mn": "bne",
+       "target": 40199,
+       "kind": "dominating-no-skip"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 40224,
+   "routine": "state7c_countdown_9d0d",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 40205,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 40207,
+       "mn": "bmi",
+       "target": 40226,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 40253,
+   "routine": "state7d_init_9d2b",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 40235,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 40237,
+       "mn": "bmi",
+       "target": 40258,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 40281,
+   "routine": "state7e_pursuit_9d46",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 40262,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 40264,
+       "mn": "bmi",
+       "target": 40283,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 40364,
+   "routine": "state78_79_init_9d9c",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 40348,
+     "reachable": true,
+     "degraded": null,
+     "guards": [
+      {
+       "ph": 40350,
+       "mn": "bmi",
+       "target": 40366,
+       "kind": "head-guard"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ph": 40377,
+   "routine": "state7a_7e_clear_9db5",
+   "text": "sta $4a,X",
+   "base": 74,
+   "idx": "X",
+   "off_cfg": false,
+   "entries": [
+    {
+     "entry": 40373,
+     "reachable": true,
+     "degraded": null,
+     "guards": []
+    }
+   ]
+  }
+ ],
+ "writers43": [
+  {
+   "ph": 119201,
+   "routine": "enemy_spawn_sweep_d140",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 44643,
+   "routine": "sprite_attr_dispatch_patch",
+   "text": "inc $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 65940,
+   "routine": "slot_script_tick_80c7",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 65946,
+   "routine": "slot_script_tick_80c7",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 66808,
+   "routine": "scene_slot_init_84ca",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 68379,
+   "routine": "obj_anim_table_scan_8aac",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 66890,
+   "routine": "slot_state_fix_8544",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 98430,
+   "routine": "slot_state_remap_8061",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 40883,
+   "routine": "stream_strip_high_9fb1",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 41002,
+   "routine": "slot_reset_deactivate_a026",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 33239,
+   "routine": "slot_decay_tail_81ca",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 99406,
+   "routine": "slot_type_check_8435",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 99503,
+   "routine": "slot_selector_a_845c",
+   "text": "sty $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 99814,
+   "routine": "slot_engage_85aa",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 66084,
+   "routine": "script_cmd_8203",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 66202,
+   "routine": "script_state_gate_8279",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 66208,
+   "routine": "script_state_gate_8279",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 66404,
+   "routine": "script_state_switch_8318",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 66430,
+   "routine": "script_state_switch_8318",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 66436,
+   "routine": "script_state_switch_8318",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 66442,
+   "routine": "script_state_switch_8318",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 66476,
+   "routine": "script_clear_ctr_gated_839f",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 66566,
+   "routine": "script_relocate_83b0",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 66759,
+   "routine": "cam_pair_dist_846f",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 98669,
+   "routine": "slot_pre_state1_8164",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 98685,
+   "routine": "slot_pre_state0_8176",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 98703,
+   "routine": "state4_bit5_gate_8187",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 98730,
+   "routine": "state35_classifier_8199",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 98740,
+   "routine": "state35_classifier_8199",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 98762,
+   "routine": "state_write_table_81ca",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 98938,
+   "routine": "window_state35_8253",
+   "text": "sty $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 98986,
+   "routine": "window_state3b_8286",
+   "text": "sty $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 99057,
+   "routine": "state4f5x_classifier_82cb",
+   "text": "sty $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 78680,
+   "routine": "slot_classify_b2dd",
+   "text": "sta $0043,Y",
+   "idx": "Y"
+  },
+  {
+   "ph": 103263,
+   "routine": "slot_stream_spawn_92f7",
+   "text": "sta $0043,Y",
+   "idx": "Y"
+  },
+  {
+   "ph": 103874,
+   "routine": "player_spawn_init_95ad",
+   "text": "sta $43",
+   "idx": ""
+  },
+  {
+   "ph": 104213,
+   "routine": "grab_pair_service_9683",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 104231,
+   "routine": "grab_pair_service_9683",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 104381,
+   "routine": "grab_attempt_9770",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 104423,
+   "routine": "grab_attempt_9770",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 44772,
+   "routine": "state_neg_or_guard_aeda",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 44811,
+   "routine": "state_zero_window_aeeb",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 44836,
+   "routine": "state_zero_window_aeeb",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 44853,
+   "routine": "state_pos_neg_branch_af2b",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 44892,
+   "routine": "state_pos_neg_branch_af2b",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 44944,
+   "routine": "cond_state_pick_af63",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 44974,
+   "routine": "facing_xor_state_af97",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 44987,
+   "routine": "state_byte_immediate_afb5",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 45304,
+   "routine": "state_if_negative_b0ee",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 34185,
+   "routine": "slot_offset_level_8542",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 34053,
+   "routine": "anim_tag_848d",
+   "text": "sta $0043,Y",
+   "idx": "Y"
+  },
+  {
+   "ph": 34287,
+   "routine": "anim_opp_gate_85c2",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 34294,
+   "routine": "anim_opp_gate_85c2",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 34380,
+   "routine": "anim_opp_mark_861f",
+   "text": "sta $0043,Y",
+   "idx": "Y"
+  },
+  {
+   "ph": 34405,
+   "routine": "anim_opp_mark_861f",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 49098,
+   "routine": "viewport_window_test_bf5b",
+   "text": "sta $0043,Y",
+   "idx": "Y"
+  },
+  {
+   "ph": 67900,
+   "routine": "slot_target_arrive_88f3",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 67949,
+   "routine": "slot_target_arrive_88f3",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 113801,
+   "routine": "scene_gate_bc14",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 113662,
+   "routine": "scene_mode5_service_bbf2",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 113554,
+   "routine": "pace_sched_tail_bb4f",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 114140,
+   "routine": "scene_mode9_service_bd9a",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 102656,
+   "routine": "cmd_arena_init_90d1",
+   "text": "sta $43",
+   "idx": ""
+  },
+  {
+   "ph": 103050,
+   "routine": "cmd_slot_init_927a",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 101240,
+   "routine": "pad_hint_gate_8b56",
+   "text": "sta $43",
+   "idx": ""
+  },
+  {
+   "ph": 101766,
+   "routine": "grab_seq_8d3d",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 36249,
+   "routine": "state15_init_8d91",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 36360,
+   "routine": "state19_stream_8dee",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 36548,
+   "routine": "state18_drain_8e90",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 36163,
+   "routine": "init18_snd_timer_8d24",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 34513,
+   "routine": "anim7_timer_86b2",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 34548,
+   "routine": "anim8_timer_86d7",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 34583,
+   "routine": "anim7_relay18_86fa",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 34618,
+   "routine": "anim8_relay18_871d",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 34661,
+   "routine": "anim9_hold_8740",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 36772,
+   "routine": "state1e_pairlink_8f72",
+   "text": "sta $0043,Y",
+   "idx": "Y"
+  },
+  {
+   "ph": 36835,
+   "routine": "state41_arm24_8fd6",
+   "text": "sta $0043,Y",
+   "idx": "Y"
+  },
+  {
+   "ph": 36840,
+   "routine": "state41_arm24_8fd6",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 36865,
+   "routine": "state10_watch24_8feb",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 36887,
+   "routine": "pairrespawn_9004",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 36959,
+   "routine": "pairrespawn_9004",
+   "text": "sta $0043,Y",
+   "idx": "Y"
+  },
+  {
+   "ph": 37019,
+   "routine": "pairrespawn_9004",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 34445,
+   "routine": "anim6_timer_866b",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 34457,
+   "routine": "anim5_latch_8693",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 34722,
+   "routine": "state26_gate_876b",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 34727,
+   "routine": "state26_gate_876b",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 34739,
+   "routine": "state26_gate_876b",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 41594,
+   "routine": "partner_load_a22b",
+   "text": "sta $0043,Y",
+   "idx": "Y"
+  },
+  {
+   "ph": 41606,
+   "routine": "partner_load_a22b",
+   "text": "sta $0043,Y",
+   "idx": "Y"
+  },
+  {
+   "ph": 35418,
+   "routine": "slot_reset_motion_8a51",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 35813,
+   "routine": "slot_state49_8bdf",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 37620,
+   "routine": "partner_reset_92c4",
+   "text": "sta $0043,Y",
+   "idx": "Y"
+  },
+  {
+   "ph": 37708,
+   "routine": "state28_partnerlock_9321",
+   "text": "sta $0043,Y",
+   "idx": "Y"
+  },
+  {
+   "ph": 37753,
+   "routine": "state28_partnerlock_9321",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 37833,
+   "routine": "state4f_timer_9385",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 37837,
+   "routine": "state4f_timer_9385",
+   "text": "sta $0043,Y",
+   "idx": "Y"
+  },
+  {
+   "ph": 37913,
+   "routine": "state4f_timer_9385",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 38016,
+   "routine": "state50_handoff_9423",
+   "text": "sta $0043,Y",
+   "idx": "Y"
+  },
+  {
+   "ph": 38115,
+   "routine": "state51_handoff_94a7",
+   "text": "sta $0043,Y",
+   "idx": "Y"
+  },
+  {
+   "ph": 38263,
+   "routine": "state52_release_9518",
+   "text": "sta $0043,Y",
+   "idx": "Y"
+  },
+  {
+   "ph": 38297,
+   "routine": "state52_release_9518",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 38342,
+   "routine": "state53_flag_setter_95a1",
+   "text": "sta $0043,Y",
+   "idx": "Y"
+  },
+  {
+   "ph": 38381,
+   "routine": "state53_flag_setter_95a1",
+   "text": "sta $0043,Y",
+   "idx": "Y"
+  },
+  {
+   "ph": 38461,
+   "routine": "state54_reset_9617",
+   "text": "sta $0043,Y",
+   "idx": "Y"
+  },
+  {
+   "ph": 38483,
+   "routine": "state54_reset_9617",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 38546,
+   "routine": "state55_release_9659",
+   "text": "sta $0043,Y",
+   "idx": "Y"
+  },
+  {
+   "ph": 38744,
+   "routine": "screen_edge_clamp_96df",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 38835,
+   "routine": "partner_gate_table_978a",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 39026,
+   "routine": "state5b_countdown_985d",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 39195,
+   "routine": "state5f_partner_98f3",
+   "text": "sta $0043,Y",
+   "idx": "Y"
+  },
+  {
+   "ph": 39255,
+   "routine": "state60_65_countdown_9933",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 39391,
+   "routine": "state67_relay_99c3",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 39494,
+   "routine": "state70_snd_9a31",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 39597,
+   "routine": "state72_table_9a9e",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 39739,
+   "routine": "state75_relay_9b2f",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 39841,
+   "routine": "state77_init_9b9b",
+   "text": "sta $43,X",
+   "idx": "X"
+  },
+  {
+   "ph": 40232,
+   "routine": "state7c_countdown_9d0d",
+   "text": "sta $43,X",
+   "idx": "X"
+  }
+ ]
+}

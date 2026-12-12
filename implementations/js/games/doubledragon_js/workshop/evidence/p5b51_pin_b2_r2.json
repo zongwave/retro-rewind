@@ -1,0 +1,150 @@
+{
+ "S0": 0,
+ "band": 2,
+ "brBankBad": 0,
+ "brSide": {
+  "fall": 0,
+  "other": 0,
+  "taken": 0
+ },
+ "brSite": {
+  "ph$83af bmi ph$83de": {
+   "fall": 1,
+   "taken": 19
+  },
+  "ph$83d2 bcs ph$83de": {
+   "fall": 1,
+   "taken": 0
+  },
+  "ph$83d7 bne ph$83de": {
+   "fall": 1,
+   "taken": 0
+  },
+  "ph$866d bmi ph$8683": {
+   "fall": 13,
+   "taken": 84
+  },
+  "ph$8689 bcc ph$868f": {
+   "fall": 12,
+   "taken": 85
+  },
+  "ph$876d bmi ph$8795": {
+   "fall": 10,
+   "taken": 180
+  },
+  "ph$878f bcs ph$8795": {
+   "fall": 10,
+   "taken": 0
+  },
+  "ph$8798 bne ph$87ad": {
+   "fall": 0,
+   "taken": 190
+  },
+  "ph$87af bne ph$87bb": {
+   "fall": 8,
+   "taken": 182
+  },
+  "ph$87c1 bmi ph$87f1": {
+   "fall": 1,
+   "taken": 9
+  },
+  "ph$87f3 bne ph$87f9": {
+   "fall": 10,
+   "taken": 147
+  },
+  "ph$8805 bmi ph$8835": {
+   "fall": 8,
+   "taken": 120
+  },
+  "ph$8e4e bmi ph$8e63": {
+   "fall": 4,
+   "taken": 60
+  },
+  "ph$97cd bmi ph$97ed": {
+   "fall": 9,
+   "taken": 207
+  },
+  "ph$97f4 bpl ph$97fa": {
+   "fall": 171,
+   "taken": 45
+  },
+  "ph$9a33 bmi ph$9a57": {
+   "fall": 3,
+   "taken": 18
+  },
+  "ph$9a44 beq ph$9a49": {
+   "fall": 0,
+   "taken": 3
+  },
+  "ph$9a7f bmi ph$9a57": {
+   "fall": 3,
+   "taken": 18
+  },
+  "ph$9aa0 bmi ph$9ad2": {
+   "fall": 3,
+   "taken": 21
+  },
+  "ph$9aab beq ph$9ab0": {
+   "fall": 0,
+   "taken": 3
+  },
+  "ph$9ab3 bpl ph$9ac1": {
+   "fall": 0,
+   "taken": 3
+  }
+ },
+ "brUnclass": 0,
+ "counts": {
+  "B": 1662,
+  "D": 6296,
+  "E": 791,
+  "F": 12000,
+  "P": 1152,
+  "S": 63,
+  "W": 1354
+ },
+ "eEntered": {
+  "fromEntry": 791,
+  "intoMid": 0
+ },
+ "frames": 12000,
+ "iv": {
+  "backstop": 0,
+  "force": 0,
+  "hit": 0,
+  "i7": null,
+  "max": 0,
+  "on": false,
+  "orig": 0,
+  "slot": 0
+ },
+ "ivHit": 0,
+ "missHook": 0,
+ "siteChg": {
+  "ph$083c9": 1,
+  "ph$08681": 5,
+  "ph$08782": 10,
+  "ph$087b9": 8,
+  "ph$087de": 1,
+  "ph$08822": 8,
+  "ph$08e61": 4,
+  "ph$097e3": 9,
+  "ph$09ad0": 3
+ },
+ "siteS": {
+  "ph$083c9": 1,
+  "ph$08681": 13,
+  "ph$08782": 10,
+  "ph$087b9": 8,
+  "ph$087de": 1,
+  "ph$08822": 8,
+  "ph$08e61": 4,
+  "ph$097e3": 9,
+  "ph$09a55": 3,
+  "ph$09a8d": 3,
+  "ph$09ad0": 3
+ },
+ "snapDiff": 0,
+ "tape": "tape_advance_p1",
+ "unresW": 0
+}

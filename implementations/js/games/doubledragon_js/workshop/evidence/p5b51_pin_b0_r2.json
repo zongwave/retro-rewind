@@ -1,0 +1,112 @@
+{
+ "S0": 3227,
+ "band": 0,
+ "brBankBad": 0,
+ "brSide": {
+  "fall": 0,
+  "other": 0,
+  "taken": 0
+ },
+ "brSite": {
+  "ph$83af bmi ph$83de": {
+   "fall": 1,
+   "taken": 19
+  },
+  "ph$83d2 bcs ph$83de": {
+   "fall": 1,
+   "taken": 0
+  },
+  "ph$83d7 bne ph$83de": {
+   "fall": 1,
+   "taken": 0
+  },
+  "ph$866d bmi ph$8683": {
+   "fall": 12,
+   "taken": 81
+  },
+  "ph$8689 bcc ph$868f": {
+   "fall": 11,
+   "taken": 82
+  },
+  "ph$876d bmi ph$8795": {
+   "fall": 7,
+   "taken": 133
+  },
+  "ph$878f bcs ph$8795": {
+   "fall": 7,
+   "taken": 0
+  },
+  "ph$8798 bne ph$87ad": {
+   "fall": 0,
+   "taken": 140
+  },
+  "ph$87af bne ph$87bb": {
+   "fall": 7,
+   "taken": 133
+  },
+  "ph$87c1 bmi ph$87f1": {
+   "fall": 4,
+   "taken": 38
+  },
+  "ph$87f3 bne ph$87f9": {
+   "fall": 7,
+   "taken": 83
+  },
+  "ph$8805 bmi ph$8835": {
+   "fall": 3,
+   "taken": 45
+  },
+  "ph$8e4e bmi ph$8e63": {
+   "fall": 4,
+   "taken": 60
+  }
+ },
+ "brUnclass": 0,
+ "counts": {
+  "B": 879,
+  "D": 2361,
+  "E": 407,
+  "F": 2773,
+  "P": 595,
+  "S": 38,
+  "W": 209
+ },
+ "eEntered": {
+  "fromEntry": 407,
+  "intoMid": 0
+ },
+ "frames": 6000,
+ "iv": {
+  "backstop": 0,
+  "force": 0,
+  "hit": 0,
+  "i7": null,
+  "max": 0,
+  "on": false,
+  "orig": 0,
+  "slot": 0
+ },
+ "ivHit": 0,
+ "missHook": 0,
+ "siteChg": {
+  "ph$083c9": 1,
+  "ph$08681": 5,
+  "ph$08782": 7,
+  "ph$087b9": 7,
+  "ph$087de": 4,
+  "ph$08822": 3,
+  "ph$08e61": 4
+ },
+ "siteS": {
+  "ph$083c9": 1,
+  "ph$08681": 12,
+  "ph$08782": 7,
+  "ph$087b9": 7,
+  "ph$087de": 4,
+  "ph$08822": 3,
+  "ph$08e61": 4
+ },
+ "snapDiff": 0,
+ "tape": "tape_play1",
+ "unresW": 0
+}

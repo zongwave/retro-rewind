@@ -1,0 +1,499 @@
+{
+ "sites4a": [
+  {
+   "ph": 119197,
+   "routine": "enemy_spawn_sweep_d140",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 44617,
+   "routine": "sprite_attr_dispatch_patch",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 40383,
+   "routine": "clear_visible_bits",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 67003,
+   "routine": "slot_flag_reset_85ab",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 33245,
+   "routine": "slot_decay_tail_81ca",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 33277,
+   "routine": "slot_restart_tail_81f2",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 33631,
+   "routine": "slot_init_tail_a_8343",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 33737,
+   "routine": "slot_init_tail_b_83ad",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 78688,
+   "routine": "slot_classify_b2dd",
+   "text": "sta $004a,Y"
+  },
+  {
+   "ph": 79860,
+   "routine": "engage_state_net_b716",
+   "text": "sta $4c,X"
+  },
+  {
+   "ph": 80029,
+   "routine": "timer_pair_gate_b83c",
+   "text": "sta $4c,X"
+  },
+  {
+   "ph": 103181,
+   "routine": "slot_stream_spawn_92f7",
+   "text": "sta $4c,X"
+  },
+  {
+   "ph": 103258,
+   "routine": "slot_stream_spawn_92f7",
+   "text": "sta $004a,Y"
+  },
+  {
+   "ph": 103934,
+   "routine": "player_spawn_init_95ad",
+   "text": "sta $4a"
+  },
+  {
+   "ph": 103936,
+   "routine": "player_spawn_init_95ad",
+   "text": "sta $4b"
+  },
+  {
+   "ph": 34181,
+   "routine": "slot_offset_level_8542",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 33799,
+   "routine": "anim_init_83eb",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 33844,
+   "routine": "anim_init2_8418",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 33880,
+   "routine": "anim_hop_8445",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 33952,
+   "routine": "anim_tag_848d",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 34032,
+   "routine": "anim_tag_848d",
+   "text": "sta $004a,Y"
+  },
+  {
+   "ph": 33676,
+   "routine": "anim_init3_8370",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 34219,
+   "routine": "anim_relay2_85a0",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 34282,
+   "routine": "anim_opp_gate_85c2",
+   "text": "sta $004a,Y"
+  },
+  {
+   "ph": 34322,
+   "routine": "anim_relay5_85f9",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 34375,
+   "routine": "anim_opp_mark_861f",
+   "text": "sta $004a,Y"
+  },
+  {
+   "ph": 102356,
+   "routine": "cmd_flag_reset_8fcc",
+   "text": "sta $4c"
+  },
+  {
+   "ph": 102358,
+   "routine": "cmd_flag_reset_8fcc",
+   "text": "sta $4d"
+  },
+  {
+   "ph": 102626,
+   "routine": "cmd_arena_init_90d1",
+   "text": "sta $4a"
+  },
+  {
+   "ph": 102632,
+   "routine": "cmd_arena_init_90d1",
+   "text": "sta $4b"
+  },
+  {
+   "ph": 102943,
+   "routine": "cmd_boss_init_91f2",
+   "text": "sta $4e"
+  },
+  {
+   "ph": 102945,
+   "routine": "cmd_boss_init_91f2",
+   "text": "sta $4f"
+  },
+  {
+   "ph": 102947,
+   "routine": "cmd_boss_init_91f2",
+   "text": "sta $50"
+  },
+  {
+   "ph": 103058,
+   "routine": "cmd_slot_init_927a",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 101264,
+   "routine": "pad_hint_gate_8b56",
+   "text": "sta $4a"
+  },
+  {
+   "ph": 101270,
+   "routine": "pad_hint_gate_8b56",
+   "text": "sta $4b"
+  },
+  {
+   "ph": 101770,
+   "routine": "grab_seq_8d3d",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 36449,
+   "routine": "knockback_state19_8e4c",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 36520,
+   "routine": "state18_drain_8e90",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 36971,
+   "routine": "pairrespawn_9004",
+   "text": "sta $004a,Y"
+  },
+  {
+   "ph": 34433,
+   "routine": "anim6_timer_866b",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 34467,
+   "routine": "anim5_latch_8693",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 34690,
+   "routine": "state26_gate_876b",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 34745,
+   "routine": "state26_gate_876b",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 34782,
+   "routine": "pose7scale_a_87bf",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 34850,
+   "routine": "pose7scale_b_8803",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 34903,
+   "routine": "pose7scale_c_8838",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 34956,
+   "routine": "pose7scale_d_886d",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 35003,
+   "routine": "pose7_bfstate_889d",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 35102,
+   "routine": "pose7_refresh2_88ff",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 35153,
+   "routine": "pose7_timer_8932",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 35211,
+   "routine": "pose7_timer_b_896c",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 35269,
+   "routine": "pose7_timer_c_89a6",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 35322,
+   "routine": "pose7_clear_89e0",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 35345,
+   "routine": "state8_watch39_8a06",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 41562,
+   "routine": "partner_load_a22b",
+   "text": "sta $004a,Y"
+  },
+  {
+   "ph": 35658,
+   "routine": "slot_anim_watch_8b31",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 35732,
+   "routine": "slot_snd_statec_8b89",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 35891,
+   "routine": "slot_snd_statee_8bfe",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 35929,
+   "routine": "slot_stateb_clear_8c49",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 35821,
+   "routine": "slot_state49_8bdf",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 37068,
+   "routine": "state4c_crawl_90c1",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 37138,
+   "routine": "state4c_crawl_90c1",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 37337,
+   "routine": "state23_callpair_91c4",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 37389,
+   "routine": "state24_tailjmp_91fa",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 37610,
+   "routine": "partner_reset_92c4",
+   "text": "sta $004a,Y"
+  },
+  {
+   "ph": 37719,
+   "routine": "state28_partnerlock_9321",
+   "text": "sta $004a,Y"
+  },
+  {
+   "ph": 37853,
+   "routine": "state4f_timer_9385",
+   "text": "sta $004a,Y"
+  },
+  {
+   "ph": 38024,
+   "routine": "state50_handoff_9423",
+   "text": "sta $004a,Y"
+  },
+  {
+   "ph": 38123,
+   "routine": "state51_handoff_94a7",
+   "text": "sta $004a,Y"
+  },
+  {
+   "ph": 38258,
+   "routine": "state52_release_9518",
+   "text": "sta $004a,Y"
+  },
+  {
+   "ph": 38337,
+   "routine": "state53_flag_setter_95a1",
+   "text": "sta $004a,Y"
+  },
+  {
+   "ph": 38389,
+   "routine": "state53_flag_setter_95a1",
+   "text": "sta $004a,Y"
+  },
+  {
+   "ph": 38466,
+   "routine": "state54_reset_9617",
+   "text": "sta $004a,Y"
+  },
+  {
+   "ph": 38471,
+   "routine": "state54_reset_9617",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 38536,
+   "routine": "state55_release_9659",
+   "text": "sta $004a,Y"
+  },
+  {
+   "ph": 38664,
+   "routine": "screen_edge_clamp_96df",
+   "text": "sta $4e"
+  },
+  {
+   "ph": 38678,
+   "routine": "screen_edge_clamp_96df",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 38883,
+   "routine": "state58_arm_97cb",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 39083,
+   "routine": "state5d_arm_9896",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 39190,
+   "routine": "state5f_partner_98f3",
+   "text": "sta $004a,Y"
+  },
+  {
+   "ph": 39230,
+   "routine": "state60_65_countdown_9933",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 39372,
+   "routine": "state67_relay_99c3",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 39445,
+   "routine": "state69_arm_9a02",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 39509,
+   "routine": "state70_snd_9a31",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 39565,
+   "routine": "state71_snd_9a7d",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 39632,
+   "routine": "state72_table_9a9e",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 39685,
+   "routine": "state73_snd_9aed",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 39719,
+   "routine": "state74_snd_9b12",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 39803,
+   "routine": "state76_relay_9b6b",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 39931,
+   "routine": "state78_arm_9bf2",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 39952,
+   "routine": "state78_arm_9bf2",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 40106,
+   "routine": "state7a_relay_9c7f",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 40197,
+   "routine": "state7b_relay_9cec",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 40224,
+   "routine": "state7c_countdown_9d0d",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 40253,
+   "routine": "state7d_init_9d2b",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 40281,
+   "routine": "state7e_pursuit_9d46",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 40364,
+   "routine": "state78_79_init_9d9c",
+   "text": "sta $4a,X"
+  },
+  {
+   "ph": 40377,
+   "routine": "state7a_7e_clear_9db5",
+   "text": "sta $4a,X"
+  }
+ ]
+}

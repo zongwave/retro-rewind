@@ -1,0 +1,102 @@
+{
+ "S0": 0,
+ "band": 3,
+ "brBankBad": 0,
+ "brSide": {
+  "fall": 0,
+  "other": 0,
+  "taken": 0
+ },
+ "brSite": {
+  "ph$866d bmi ph$8683": {
+   "fall": 37,
+   "taken": 254
+  },
+  "ph$8689 bcc ph$868f": {
+   "fall": 36,
+   "taken": 255
+  },
+  "ph$876d bmi ph$8795": {
+   "fall": 29,
+   "taken": 461
+  },
+  "ph$878f bcs ph$8795": {
+   "fall": 21,
+   "taken": 8
+  },
+  "ph$8798 bne ph$87ad": {
+   "fall": 6,
+   "taken": 484
+  },
+  "ph$879e bne ph$87a5": {
+   "fall": 0,
+   "taken": 6
+  },
+  "ph$87af bne ph$87bb": {
+   "fall": 23,
+   "taken": 461
+  },
+  "ph$87c1 bmi ph$87f1": {
+   "fall": 11,
+   "taken": 112
+  },
+  "ph$87f3 bne ph$87f9": {
+   "fall": 27,
+   "taken": 371
+  },
+  "ph$8805 bmi ph$8835": {
+   "fall": 12,
+   "taken": 179
+  },
+  "ph$8e4e bmi ph$8e63": {
+   "fall": 15,
+   "taken": 218
+  }
+ },
+ "brUnclass": 0,
+ "counts": {
+  "B": 3026,
+  "D": 11641,
+  "E": 1328,
+  "F": 12000,
+  "P": 2087,
+  "S": 127,
+  "W": 1083
+ },
+ "eEntered": {
+  "fromEntry": 1328,
+  "intoMid": 0
+ },
+ "frames": 12000,
+ "iv": {
+  "backstop": 0,
+  "force": 0,
+  "hit": 0,
+  "i7": null,
+  "max": 0,
+  "on": false,
+  "orig": 0,
+  "slot": 0
+ },
+ "ivHit": 0,
+ "missHook": 0,
+ "siteChg": {
+  "ph$08681": 14,
+  "ph$08782": 29,
+  "ph$087b9": 23,
+  "ph$087de": 9,
+  "ph$08822": 12,
+  "ph$08e61": 15
+ },
+ "siteS": {
+  "ph$08681": 37,
+  "ph$08782": 29,
+  "ph$087b9": 23,
+  "ph$087de": 11,
+  "ph$08822": 12,
+  "ph$08e61": 15
+ },
+ "snapDiff": 0,
+ "tape": "tape_bot9",
+ "unresW": 0
+}
