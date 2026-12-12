@@ -655,6 +655,58 @@ mod tests {
         assert_eq!(m.counts().refused_write_backs, 1);
     }
 
+    /// The ownership rule "one in-flight step hands a given axis over at most
+    /// once" needs a witness of its own, and the test above is not it: its third
+    /// `write_back` call happens *after* the step closed, so it runs the "no
+    /// in-flight step" branch, not `Step::is_written`. Deleting that check left
+    /// the whole suite green (P5c15 review, mutation M9) — the rule existed in
+    /// code with no witness at all. Here the step stays open (the other axis is
+    /// still owed), so the only thing that can refuse the duplicate hand-over is
+    /// the per-axis rule itself.
+    #[test]
+    fn a_second_hand_over_of_one_axis_is_refused_while_the_step_is_still_open() {
+        for (first, second) in [(Axis::X, Axis::Y), (Axis::Y, Axis::X)] {
+            let mut m = MotionTable::default();
+            m.queue(Move {
+                slot: 2,
+                theta: 0xb0,
+                dist: 5,
+            });
+            assert_eq!(m.run_pending(100), 1);
+            let got = m.write_back(2, first).expect("the first axis is owed once");
+            assert!(!got.closes_step, "the step must still be open here");
+            assert!(m.in_flight(2), "and it is still in flight");
+            let after_first = m.position(2);
+
+            assert_eq!(
+                m.write_back(2, first),
+                None,
+                "a second hand-over of {first:?} while the step is open must be refused"
+            );
+            let c = m.counts();
+            assert_eq!(
+                (c.write_backs, c.refused_write_backs),
+                (1, 1),
+                "the refusal is counted and nothing was handed over"
+            );
+            assert_eq!(m.position(2), after_first, "a refusal moves nothing");
+            let open = m.open_step(2).expect("a refusal must not close the step");
+            assert!(
+                open.is_written(first) && !open.is_written(second),
+                "the refusal is per-axis: {first:?} was written, {second:?} still owed"
+            );
+
+            // …and the other axis really is still owed, so the refusal was about
+            // the axis and not about the slot having been retired.
+            let rest = m
+                .write_back(2, second)
+                .expect("the second axis is still owed");
+            assert!(rest.closes_step, "the step closes with the second axis");
+            assert_eq!(m.counts().write_backs, 2, "one write-back per axis");
+            assert_eq!(m.counts().refused_write_backs, 1, "one refusal, ever");
+        }
+    }
+
     #[test]
     fn a_step_cut_by_a_frame_boundary_owes_the_rest_next_frame() {
         let mut m = MotionTable::default();

@@ -8,6 +8,8 @@ use double_dragon_ii::trace::{
     default_trace_v2_path, default_trace_v3_path, read_motion_trace, read_trace, Axis, MotionEvent,
 };
 
+use std::collections::BTreeSet;
+
 /// Anchor frame: last pre-steady-state frame of trace_play1_v2 (stage-entry
 /// transition ends at f=3226; the golden shows zero latch error from 3227 on,
 /// pipeline frames being odd — see specs/gamediff R-PAD-1 readings).
@@ -541,6 +543,109 @@ fn an_idle_game_invents_no_motion() {
         );
     }
     assert_eq!(game.frame, trace.rows[ANCHOR].frame + 300);
+}
+
+/// How much of the rule's *input space* the played tape actually exercises
+/// (P5c15 review), pinned rather than merely written down.
+///
+/// Why it is a test and not a sentence: the contract document quotes these
+/// numbers, and a document quoting a count the golden no longer produces is the
+/// stale-green-string failure this project keeps getting caught by. If a
+/// re-recorded tape widens or narrows the input set, this fails and names the
+/// document that has to change in the same commit.
+///
+/// What the numbers mean, so nobody reads event counts as coverage:
+/// * **1822 write-backs is an observation density, not a domain.** The tape hands
+///   R-MOVE-1 21 distinct `(θ, d)` pairs — 0.032% of the 65,536-pair input space.
+/// * The angles are all multiples of `$10`, so only **5 of the 65 quarter-sine
+///   table entries** are ever indexed (`φ ∈ {0,16,32,48,64}`, i.e. the pairs
+///   `(0,64) (16,48) (32,32) (48,16)`). A wrong byte between those indices cannot
+///   be seen on this tape at all — neither gate can see it — while
+///   `dd2-kernel-grid/v1` machine-executes all 65,536 pairs and sees every one.
+/// * Distances stop at 5, and only slots 0, 2, 3 are ever dispatched.
+///
+/// That is why the numeric law's coverage witness is the grid channel and this
+/// tape is the *integration* witness (real call sequence, real state evolution).
+const TAPE_KERNEL_INPUT_PAIRS: usize = 21;
+const TAPE_KERNEL_THETAS: usize = 9;
+const TAPE_KERNEL_DISTS: usize = 6;
+const TAPE_WRITEBACK_INPUT_PAIRS: usize = 18;
+const TAPE_TABLE_INDICES_PROBED: usize = 5;
+
+#[test]
+fn tape_input_coverage_is_pinned() {
+    let trace = read_motion_trace(default_trace_v3_path());
+    let mut kernel_pairs: BTreeSet<(u8, u8)> = BTreeSet::new();
+    let mut write_back_pairs: BTreeSet<(u8, u8)> = BTreeSet::new();
+    let mut table_indices: BTreeSet<u8> = BTreeSet::new();
+    let mut slots: BTreeSet<u8> = BTreeSet::new();
+    for events in trace.events.iter() {
+        for event in events {
+            match *event {
+                MotionEvent::Kernel { slot, theta, dist } => {
+                    kernel_pairs.insert((theta, dist));
+                    slots.insert(slot);
+                    // Only a dispatch with work to do reaches the table: `d == 0`
+                    // returns at `$9E3F`, before `$9E48` reads anything (R-MOVE-1).
+                    if dist != 0 {
+                        let phi = theta & 0x3f;
+                        table_indices.insert(phi);
+                        table_indices.insert(0x40 - phi);
+                    }
+                }
+                MotionEvent::Transform {
+                    slot, theta, dist, ..
+                } => {
+                    write_back_pairs.insert((theta, dist));
+                    slots.insert(slot);
+                }
+            }
+        }
+    }
+    let thetas: BTreeSet<u8> = kernel_pairs.iter().map(|(t, _)| *t).collect();
+    let dists: BTreeSet<u8> = kernel_pairs.iter().map(|(_, d)| *d).collect();
+    assert_eq!(
+        (
+            kernel_pairs.len(),
+            thetas.len(),
+            dists.len(),
+            write_back_pairs.len()
+        ),
+        (
+            TAPE_KERNEL_INPUT_PAIRS,
+            TAPE_KERNEL_THETAS,
+            TAPE_KERNEL_DISTS,
+            TAPE_WRITEBACK_INPUT_PAIRS
+        ),
+        "the played tape's input coverage moved: {} kernel (θ,d) inputs over {} angles and {} \
+         distances, {} distinct write-back inputs. The 覆盖面读数 in specs/gamediff \
+         (R-MOVE-1 的 tick 接线) quotes exactly these and must be re-measured in the same commit.",
+        kernel_pairs.len(),
+        thetas.len(),
+        dists.len(),
+        write_back_pairs.len()
+    );
+    assert_eq!(
+        table_indices.len(),
+        TAPE_TABLE_INDICES_PROBED,
+        "the tape started probing a different slice of the 65-byte quarter-sine table: {table_indices:?}"
+    );
+    assert!(
+        thetas.iter().all(|t| t % 0x10 == 0),
+        "the tape's angles were all multiples of $10; {:?} breaks the table-probe reading above",
+        thetas
+    );
+    assert_eq!(
+        dists.iter().max(),
+        Some(&5),
+        "the largest distance the tape ever dispatches changed; the coverage note says 0..=5"
+    );
+    assert_eq!(
+        slots,
+        [0u8, 2, 3].into_iter().collect::<BTreeSet<u8>>(),
+        "only slots 0, 2 and 3 are dispatched anywhere on this tape — a fourth slot would make \
+         the single-slot-pairing caveats in specs/gamediff a different claim"
+    );
 }
 
 // TODO(batch: player): re-anchor Game on boot frames, then let rules drive the

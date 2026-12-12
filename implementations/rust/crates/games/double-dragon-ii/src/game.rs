@@ -1,5 +1,6 @@
-//! The tick pipeline. Phases are ordered to match the verified JS frame
-//! order; each phase names the JS idiom evidence its future rule must match.
+//! The tick pipeline. Phases are kept *separate* so each rule can name the JS
+//! idiom evidence its own anchor has to match; the order they run in is a
+//! convention, not a verified property — see [`Game::tick`].
 //! Rules are landed one-per-batch behind golden traces — see specs/gamediff.
 
 use crate::domain::{EntityTable, Pad, PadLatch, SceneMode};
@@ -24,10 +25,22 @@ impl Game {
     /// anchored cadence phase; play steady state in scope); motion = R-MOVE-1
     /// (`MotionTable::run_pending`, the step queue handed over by the caller).
     ///
-    /// Phase order: input, then motion — the pad pipeline is what produces the
-    /// bits a move is eventually explained by, and the motion phase is where a
-    /// step's write-backs belong. The frame counter names the frame being
-    /// executed, so a step opened here is stamped with it.
+    /// **Phase order is a convention, not a verified property** (say it plainly
+    /// because the code invites the opposite reading). The order here is input →
+    /// frame counter → motion, chosen because the pad pipeline produces the bits
+    /// a move is later explained by and because the frame counter has to name the
+    /// frame a step is stamped with before the motion phase stamps it.
+    ///
+    /// Nothing in this crate can falsify a reordering, and that was measured, not
+    /// assumed: running motion before input leaves the entire suite green (P5c15
+    /// review, mutation M12), because the two phases share no state on the played
+    /// tape — the pad latch writes only `edges`/`history`, the motion table reads
+    /// only the moves a caller queued. So this line is **not** evidence that the
+    /// original orders its phases this way, and no rule may cite it as such. When
+    /// a future rule genuinely couples the phases (a move conditioned on a pad
+    /// edge, or a write-back that feeds input state), that rule lands the order as
+    /// an observable property with its own golden; until then the order is free to
+    /// change and nothing breaks, which is exactly what "unverified" means here.
     ///
     /// Why *this* rule could be wired and the others still cannot: R-MOVE-1 says
     /// what one step contributes given `(slot, theta, dist)`, and every part of
