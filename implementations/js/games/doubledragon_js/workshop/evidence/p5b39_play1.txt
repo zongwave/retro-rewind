@@ -1,0 +1,58 @@
+== P5b38 装载事件两级值链（tape=tape_play1 帧窗 3227..5999）==
+[总线] $0316 写入=869 本数组=869 同址异变量=0 站表未覆盖=0
+[登记] 全机 def 自检缺口归类（只登记，不作判据；区域分类照抄 selector_life）=[["lda a @空/开放总线",70960],["lda a @PPU/APU 寄存器",26914]]
+       例 ph$1ff9c lda $2002 预测0 实际6 现场{a:6,x:2,y:0,sp:253,c:0} bytes=ad 02 20
+       例 ph$1ff9c lda $2002 预测0 实际6 现场{a:6,x:2,y:0,sp:253,c:0} bytes=ad 02 20
+       例 ph$1ff9c lda $2002 预测0 实际6 现场{a:6,x:2,y:0,sp:253,c:0} bytes=ad 02 20
+       例 ph$1ff9c lda $2002 预测0 实际6 现场{a:6,x:2,y:0,sp:253,c:0} bytes=ad 02 20
+       例 ph$1ff9c lda $2002 预测0 实际6 现场{a:6,x:2,y:0,sp:253,c:0} bytes=ad 02 20
+       例 ph$1ff9c lda $2002 预测0 实际6 现场{a:6,x:2,y:0,sp:253,c:0} bytes=ad 02 20
+[登记] 带内对 $8000-$9FFF 的总线写=127367（其中 MMC3 命令/数据口 $8000/$8001/$A000/$A001=127367）＝正常机器行为，不作判据；写手 top8=ph$1ff38@far_rts_bridge×29668  ph$1ff42@far_rts_bridge×29668  ph$1ff4a@far_rts_bridge×29668  ph$1ff51@far_rts_bridge×29668  ph$1ec61@irq_brk_handler×2774  ph$1ec1e@nmi_handler×2773  ph$1ff18@mmc3_r6_latch2_gated_fefd×787  ph$1ff1e@mmc3_r6_latch2_gated_fefd×787
+[登记] 全带（帧 0..5999，不限窗）$0316 写入=879 本数组=872 同址异变量=7 本数组写站=18 个站址
+[登记] def 索引覆盖（P5b39 头注 ★）=开 命中 mn=="tax" 条目=85 实际改成 X 的=85　⇒ 未动 selector_static.js（已发表工具 selector_life 共用，勘正另开一批）
+[登记] 寄存器写侧合计 A=0 X=0 Y=0；合成补记（synth=开）=40554 明细=[["X|tsx@far_rts_bridge",36559],["Y|tay@ppu_stream_update",1455],["Y|dey@delay_calibrated",1418],["A|lda@mmc3_r6_latch2_gated_fefd",794],["A|and@obj_anim_table_scan_8aac",174],["A|lda@obj_anim_table_scan_8aac",154]]；未补记=0 改值原因未知=0 配对断裂=0
+[登记] 被写入时刻现场否证的归属=0（值侧=0 槽号侧=0 两级 UNATTRIBUTED 合计=0）前 4 例=
+[一级] 装载站取数形态分布={"TABLE_Y":69,"FROM_Y":10,"CONST":69,"SELF_OP":721}
+[一级] 逐站=ph$081ce SELF_OP×721  ph$08204 TABLE_Y×69  ph$0826e FROM_Y×10  ph$083b9 CONST×1  ph$083db CONST×1  ph$08674 CONST×12  ph$086bb CONST×3  ph$086e0 CONST×3  ph$08703 CONST×3  ph$08726 CONST×3  ph$08749 CONST×6  ph$08774 CONST×7  ph$087ce CONST×4  ph$08812 CONST×3  ph$08c94 CONST×13  ph$08d9d CONST×5  ph$08e5a CONST×4  ph$09250 CONST×1
+[二级] 值侧索引寄存器的给出者：
+    FROM_Y ← Y给=ph$08263 ldy #$5@slot_timer_preset_825c ×10
+    TABLE_Y ← Y给=ph$081ff ldy $bf,X@slot_restart_tail_81f2 ×69
+[二级] 槽号 X 的给出者：
+    CONST ← X给=ph$08d91 ldx $19@state15_init_8d91 ×5
+    CONST ← X给=ph$1ff52 tax $cd68@far_rts_bridge ×14
+    CONST ← X给=入口带入@anim6_timer_866b ×12
+    CONST ← X给=入口带入@anim7_relay18_86fa ×3
+    CONST ← X给=入口带入@anim7_timer_86b2 ×3
+    CONST ← X给=入口带入@anim8_relay18_871d ×3
+    CONST ← X给=入口带入@anim8_timer_86d7 ×3
+    CONST ← X给=入口带入@anim9_hold_8740 ×6
+    CONST ← X给=入口带入@knockback_state19_8e4c ×4
+    CONST ← X给=入口带入@pose7scale_a_87bf ×4
+    CONST ← X给=入口带入@pose7scale_b_8803 ×3
+    CONST ← X给=入口带入@slot_init_tail_b_83ad ×1
+    CONST ← X给=入口带入@state06_watch_9247 ×1
+    CONST ← X给=入口带入@state26_gate_876b ×7
+    FROM_Y ← X给=入口带入@slot_timer_preset_825c ×10
+    SELF_OP ← X给=ph$1ec24 tax $4068@nmi_handler ×1
+    SELF_OP ← X给=入口带入@slot_decay_tail_81ca ×720
+    TABLE_Y ← X给=ph$1ec24 tax $4068@nmi_handler ×4
+    TABLE_Y ← X给=入口带入@slot_restart_tail_81f2 ×65
+[二级] 值侧给出方式合计={"def":79} 槽号给出方式合计={"entry":845,"def":24}
+[常量站带内样本] ph$08d9d=#$0×5  ph$08c94=#$0×13  ph$083b9=#$4×1  ph$083db=#$0×1  ph$09250=#$0×1  ph$08674=#$0×12  ph$086e0=#$0×3  ph$08726=#$0×3  ph$08749=#$0×6  ph$08703=#$0×3  ph$087ce=#$2×4  ph$08774=#$0×7  ph$086bb=#$0×3  ph$08e5a=#$3×4  ph$08812=#$3×3
+[其它] 逐站形态计数（去重前）=ph$08d9d=#$0×5  ph$08c94=#$0×13  ph$083b9=#$4×1  ph$083db=#$0×1  ph$09250=#$0×1  ph$08674=#$0×12  ph$086e0=#$0×3  ph$08726=#$0×3  ph$08749=#$0×6  ph$08703=#$0×3  ph$087ce=#$2×4  ph$08774=#$0×7  ph$086bb=#$0×3  ph$08e5a=#$3×4  ph$08812=#$3×3
+[内核] K 入口=1620（其中 d=0 709）；装载事件按形态消费侧咬合见 C5
+PASS C1 被本件用作依据的 def 必须预测==实际且全部可算 :: 用作依据=103 预测=实际=103 预测≠实际=0 不可算=0　※全机 def 自检只登记不判定（头注 C1）：执行=25807548 预测=实际=25709674 预测≠实际=97874 不可算=0
+PASS C2 值侧索引寄存器全部有归属，且归属未被写入时刻现场否证 :: 装载事件=869 带值侧索引的=79 值侧无归属=0 值侧被否证=0（入口带入这条本身可证伪：它的断言是「入口→写入之间没有任何给该寄存器赋值的指令执行过」）
+PASS C8 槽号 X 归属不得被写入时刻现场否证（P5b39 口径＝0 例），且栈上现场恢复归属钉住（19 例，逐站与逐给出者两条指纹一致） :: 槽号否证=0 值侧否证=0　交叉见证实际比对=948(钉 948)　现场恢复归属=19(钉 19) 逐站=ph$081ce×1 ph$08204×4 ph$083db×1 ph$08c94×13(钉 ph$081ce×1 ph$08204×4 ph$083db×1 ph$08c94×13) 逐给出者=ph$1ec24 tax $4068@nmi_handler×5 ph$1ff52 tax $cd68@far_rts_bridge×14(钉 ph$1ec24 tax $4068@nmi_handler×5 ph$1ff52 tax $cd68@far_rts_bridge×14)　※机理已换：旧 19 例是**索引里根本没有 tax→X**（`tax` 被记成 A 的 def）导致归属退化成NMI 体内更早的 dex/inx；现在 X 链看得到那条 `tax`，19 例全部归到中断出口 ph$1ec24（5 例）与长调用桥 ph$1ff52（14 例）的现场恢复上，否证 0 例。例数或任一指纹一变就红：def 索引口径变了、或换了带，都要在同一笔提交里改本条与 evidence（覆盖被关掉时本条必红＝变异 MG 的靶子）
+PASS C10 def 层对 A/X/Y 无静默盲区（未补记=0、改值原因未知=0、合成补记预测==实际） :: 合成补记=40554 其中预测≠实际=0　索引缺位(未补记)=0{}　改值原因未知=0{}　配对断裂(只登记)=0 前 8 类=[]
+PASS C11 合成补记的缺口清单钉住（助记符@例程×例数逐条一致） :: 本跑=40554 条（钉 40554）明细=A|and@obj_anim_table_scan_8aac×174 A|lda@mmc3_r6_latch2_gated_fefd×794 A|lda@obj_anim_table_scan_8aac×154 X|tsx@far_rts_bridge×36559 Y|dey@delay_calibrated×1418 Y|tay@ppu_stream_update×1455（钉 A|and@obj_anim_table_scan_8aac×174 A|lda@mmc3_r6_latch2_gated_fefd×794 A|lda@obj_anim_table_scan_8aac×154 X|tsx@far_rts_bridge×36559 Y|dey@delay_calibrated×1418 Y|tay@ppu_stream_update×1455）　※这些是静态 def 索引真实漏记的指令：助记符没登记（tsx 不在 DEFR.X）、或 span 起点对齐错位（walk 从 ph$1ff00 起步把 `lda #$8d` 那里偏掉一字节）；清单一变就红，且必须与 evidence 同笔改
+PASS C3 复算值==写入值 :: 可判定=869 不可判定=0 反例=0
+PASS C4a 表体区间在带内不可被改写（总线写 0 笔） :: 表体区间 $8240..$833f 带内总线写=0（区间放宽到整页：只会误报不会漏报）
+PASS C4b 表读样本逐例交叉见证 0 失配（PRG 镜像字节 vs 机器当下 physOf/readByte） :: 表读样本=69 不符=0
+PASS C5 装载→同槽下一条内核入口的 d 咬合 :: 咬合=1620 不符=0（K 之前该槽从无装载记录＝带内起点播种，单独计=0）
+PASS C5b 与 v3 golden 的 K 多重集双向缺失 0 :: golden 侧命中=1620 本件多出=0 golden 未被应答=0 本件 K=1620（按执行流序，不按帧桶）
+PASS C6 影子重放逐帧零分叉 :: 比较槽帧=19411 分叉=0
+PASS C9 全带（不限窗 0..5999）$0316 写入口径与 P5b8 已发表对账 :: 全带写入=879(已发表 879) 本数组=872(推得 872) 同址异变量=7(已发表 ph$1fd7b page4_fill_shift 7 笔) 本数组写站数=18(已发表 19 站＝18+那条间接写)
+PASS C7 逐站计数与 P5b28 §5 已发表数对拍 :: 对拍站数=7 不符=0
+PASS C12 槽号侧旁证：每一次 X 索引装载写入，X 都等于机器当下 `$19`（钉 869/869） :: 相等=869/869 不等的站=(无)　※这条只证「写入用的槽号＝扫描派发器当下那个槽变量 `$19`」，**不证**槽号是谁给 X 的、也不证 `$19` 自己从哪来（`$19` 的写手名册未取全，登记为开放项）；把它当『槽号来源已证』就是越界（变异 MI＝把比较对象换成 Y，本条立刻红，证明它在真比）
+断言 14/14 PASS
