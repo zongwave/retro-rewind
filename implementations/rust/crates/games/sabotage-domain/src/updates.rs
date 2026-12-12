@@ -420,7 +420,10 @@ pub struct ParaWorld<'a> {
 /// The screen-gated shrapnel-para test (`$5491`)
 /// shares the `$FF` chute-loss signature and stays unwired for the same
 /// missing-screen reason; its window arithmetic is the routine-level
-/// reference [`shrapnel_hits_para`](crate::rules::shrapnel_hits_para).
+/// reference [`shrapnel_hits_para`](crate::rules::shrapnel_hits_para). Its
+/// flier sibling (`$5552`, run only on a para miss behind the same probe
+/// chain) stays unwired for the same reason; its window arithmetic is
+/// [`shrapnel_hits_flier`](crate::rules::shrapnel_hits_flier).
 ///
 /// Note: the JS idiom comment "five para records" is stale — the loop bound
 /// `$28` with stride 5 walks eight records, matching `PARA_SLOTS`.
@@ -1652,7 +1655,8 @@ fn sign_fill_shift3(value: u8) -> u8 {
 ///    fragment record, so the motion result is independent of them and they
 ///    stay out of the domain model (the collision rules land in `rules.rs`,
 ///    the way the shell parity tests did; `$5491` is
-///    [`shrapnel_hits_para`](crate::rules::shrapnel_hits_para)).
+///    [`shrapnel_hits_para`](crate::rules::shrapnel_hits_para), and `$5552`
+///    is [`shrapnel_hits_flier`](crate::rules::shrapnel_hits_flier)).
 /// 3. **Inactive skip** (`$5393`): `status == 0` skips the motion; the mirrors
 ///    stay synced.
 /// 4. **x integration** (`$5395-$53B0`): `sum = x_pixel_x8 + x_velocity`; a

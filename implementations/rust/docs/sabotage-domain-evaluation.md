@@ -577,6 +577,35 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
    对齐参考实现（bitmap 作 `$76` 参数 = 机器入口契约）。门禁：semantic --lib
    207（205+2）/ domain lib 246（243+3）/ 集成 3 / fmt 净 / clippy domain 0、
    semantic 22 全在未触碰文件 / rustdoc 无新警告 / check_generated OK。
+
+   **P61 TestShrpHitFlier `$5552` 弹片-飞艇命中规则落地**（P61 候选①）：
+   路线裁决——P60 登记的疑点「flier 位图 CHR 派生」静态取证即否：`$5552`
+   全程只读记录与常量表，flier 位图指针 = `flier_addrs`（`$641F`，按
+   old_status 直接索引：2=heli_right/4=heli_left/6=bomber_right/8=bomber_left）
+   + `flier_bmp_off`（`$6418`，按 old_x_pixel 0-6 索引，步长 40），四张位图集
+   （`$642A`/`$6542`/`$665A`/`$6772`，每集 280 字节 = 7 图 × 4 字节 × 10 行）
+   全在常量区——**bitmap AND 完全记录决定**（CHR/屏只进绘制路径）；唯一屏
+   依赖仍是门 `$5460` + `$5354` status≥3 + 调用方次序（para 命中跳过 flier
+   测试）。沿 P60 受控入口态直跑，385 跑对拍扫描。机制事实：① 槽门
+   old_status≠0 ∧ status≠0；② xdiff ∈ [−1,3]、dy ∈ [0,9]∪[$FC,$FF]——单窗口
+   （无 chute/freefall 双支）；③ dy<0 → xrow=−dy、yrow=0，否则 xrow=0、
+   yrow=dy；④ **×10 步长 bug**——flier 偏移初值 = 10*yrow + xdiff（反汇编自注
+   「bug? should be 4?」），每步 +4，yrow≥4 越出 40 字节子图（最大索引 94，
+   xlo=6 时越出集尾）——窗口契约 `FLIER_BMP_WINDOW=95` 覆盖；⑤ 双测试列——
+   第一测试（frag 列 0）在初始偏移为负时整体跳过、第二测试（frag 列 1）在
+   初始偏移 ==3（右缘）时跳过，两分支只依赖循环不变偏移不依赖 Y 寄存器；
+   ⑥ 命中 = 飞艇退役（status←0）+ score+5 + type-2 burst（flier x_velocity、
+   yvel=0），**弹片不退役**，扫描止于首中飞艇；命中尾 re-arm + `$5402` 重载 +
+   CLC/RTS，无命中 C=1；⑦ `$5360` 分支冗余（两分支都落绘制）。链钉死：
+   `flier_rule_matches_test_shrp_hit_flier` 385 跑（12 dy × 4 old_status × 7
+   图案 + xdiff 门/xlo 子图/槽门/扫描序 + 强制命中族 9——P13 式 `$FF` sprite
+   强制钉死第一/第二测试列、右缘跳过、负偏移、越界 93/94、早停 40/44）规则 ==
+   机器零分歧；`flier_bitmap_tables_are_constant` 钉常量表 + 四集地址 + sprite
+   头字节；rules.rs 单元测试 ×3。契约——`rules::shrapnel_hits_flier` 不接线
+   （P46/P60 先例），窗口作调用方解析参数（harness 从机器常量表解析 = 机器
+   入口契约）。门禁：semantic --lib 209（207+2）/ domain lib 249（246+3）/
+   集成 3 / fmt 净 / clippy domain 0、semantic 22 全在未触碰文件 / rustdoc 无新
+   警告 / check_generated OK。
 5. **前端接入**：原生/WASM 渲染端口；兼容后端继续作为回归 oracle。
 
 每阶段独立提交、独立门禁；任何阶段都不得修改 `sabotage-semantic` 的行为。
@@ -716,6 +745,22 @@ AND 胜）、para 行 <4 chute pop（$FF/type1/无分）≥4 body shot（0/+2/ty
 CHR 派生——勘察是否记录决定）；② 多列挖掘扩展——带回弹的 MoveDown/模式 2
 组合（P59 候选②）；③ 屏门位图建模（P57/P58 residual + `$5460` 弹片门自然
 可达性，重工程——落地可接线整个 probe-hit 腿）。
+—P61 落地：候选①——「CHR 派生」疑点静态取证即否：`$5552` 全程只读记录 +
+常量表（flier_addrs `$641F` × flier_bmp_off `$6418`，四集 280 字节全常量 →
+bitmap AND 完全记录决定），唯一屏依赖 = 门 `$5460` + status≥3 + 调用方次序
+（para 命中跳过 flier）→ 受控入口态 385 跑对拍扫描（12 dy × 4 old_status ×
+7 图案 + 门/子图/扫描序 + 强制命中族 9）规则 == 机器零分歧；机制：单窗口
+dy ∈ [0,9]∪[$FC,$FF]、xdiff ∈ [−1,3]、**×10 步长 bug**（偏移初值 10*yrow+
+xdiff、每步 +4，yrow≥4 越出 40 字节子图至索引 94——`FLIER_BMP_WINDOW=95`
+契约覆盖）、双测试列（负偏移跳第一测试、偏移 ==3 右缘跳第二测试，均循环
+不变分支）、命中 = 飞艇退役 +5 分 + type-2 burst 弹片不退役、扫描止于首中；
+`rules::shrapnel_hits_flier` 不接线（P46/P60 先例：门屏决定、域无屏，窗口作
+调用方解析参数）——见第 5 节）。P62 候选（深化方向）：① 多列挖掘扩展——
+带回弹的 MoveDown/模式 2 组合（P59 候选②）；② 屏门位图建模（P57/P58
+residual + `$5460` 弹片门自然可达性，重工程——落地可接线整个 probe-hit 腿
+含 `$5491`/`$5552`）；③ 命中规则族延伸到炮侧——TestFlierShot `$688A`
+炮弹-飞艇命中规则（家族最后一条无规则碰撞 routine，P13 例程对拍已有，同
+`$5FCF`/`$6018` 先例）。
 
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。

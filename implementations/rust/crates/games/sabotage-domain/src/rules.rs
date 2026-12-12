@@ -9,9 +9,9 @@
 //! runs the cited routines from controlled entry states and compares their
 //! observable results with these functions.
 
-use crate::entities::{Bomb, Para, Shrapnel};
+use crate::entities::{Bomb, Flier, Para, Shrapnel};
 use crate::score::Bcd16;
-use crate::state::{DomainSnapshot, PARA_SLOTS};
+use crate::state::{DomainSnapshot, FLIER_SLOTS, PARA_SLOTS};
 
 /// `$440D`: paratrooper drop probability per difficulty (`/256`).
 pub const PARA_THRESHOLDS: [u8; 6] = [0x50, 0x78, 0xa0, 0xc8, 0xe6, 0xfe];
@@ -321,6 +321,121 @@ pub fn shrapnel_hits_para(
     None
 }
 
+/// Bytes of flier sprite the `$5552` sweep can touch.
+///
+/// The sub-image proper is 40 bytes (4 bytes × 10 rows), but the sweep's
+/// flier byte offset starts at `10 * yrow + xdiff` and steps by 4 — the
+/// routine multiplies the row by 10 where the 4-byte sprite row would need
+/// 4, the disassembly's own "bug? should be 4?" — so `yrow = 9` with
+/// `xdiff = 3` reads up to byte 94, past the sub-image into the following
+/// ones. The window covers every byte the routine can read.
+pub const FLIER_BMP_WINDOW: usize = 95;
+
+/// `$5552`: does the current shrapnel fragment clash with a live flier?
+///
+/// The routine is [`shrapnel_hits_para`]'s sibling: the update loop runs it
+/// only behind the `$5460` screen-probe clash, the `status >= 3`
+/// large-fragment gate (`$5354`), and a para miss (the para hit's
+/// carry-clear exit skips this test). The fragment record is never written
+/// on a clash either — the fragment survives its hit — and the caller draws
+/// it on both outcomes (the `$5360` branch is vestigial, "for no reason").
+///
+/// Window arithmetic (all 8-bit wrapping):
+/// - slot gates: `old_status != 0` and `status != 0` (the routine reads
+///   `old_status` first, then `status`);
+/// - `xdiff = shrapnel.x_column - flier.old_x_column` must be in `[-1, 3]`
+///   (unsigned `< 4`, or `$FF` for -1);
+/// - `dy = shrapnel.y - flier.old_y` windows `[0, 9] ∪ [$FC, $FF]` — one
+///   window, unlike the para's chute/free-fall pair;
+/// - the clash setup mirrors the para's below case: `dy < 0` (only
+///   `[$FC, $FF]`) puts the fragment start row at `-dy` against flier row
+///   0; otherwise the fragment starts at row 0 against flier row `dy`.
+///
+/// The sweep differs from the para's clean diagonal: the flier byte offset
+/// starts at `10 * yrow + xdiff` — the ×10-stride quirk above — and steps
+/// by 4, so `yrow >= 4` reads past the 40-byte sub-image (hence
+/// [`FLIER_BMP_WINDOW`]). Two tests run per step: the first pairs fragment
+/// column 0 with offset `+4k`, the second column 1 with `+4k+1`; the first
+/// is skipped entirely when the initial offset is negative, the second when
+/// it is 3 ("right edge") — both branch on the loop-invariant offset, not
+/// on the live Y register. The first non-zero AND wins, and the scan stops
+/// at the first clashing flier.
+///
+/// The flier bitmap is record-determined: `flier_addrs` (`$641F`, indexed
+/// by `old_status` — 2 heli right, 4 heli left, 6 bomber right, 8 bomber
+/// left) plus `flier_bmp_off` (`$6418`, indexed by `old_x_pixel` 0..=6 —
+/// the seven sub-images at stride 40). Each slot's window is resolved by
+/// the caller and passed in; the routine reads it through. On a clash the
+/// machine retires the flier (`status <- 0`), scores +5, and spawns a
+/// type-2 burst at the flier's drawn position (`old_y`/`old_x`, the
+/// flier's `x_velocity`, zero vertical velocity); the return is the
+/// clashing flier record (0..4).
+///
+/// Wiring status: the same P46/P60 contract decision — not wired into the
+/// tick. The screen probe and the `status >= 3` gate have no domain
+/// contract, so the probe-hit leg stays a registered frame-level divergence;
+/// the rule is the oracle-aligned reference of the routine's window
+/// arithmetic, pinned at the routine level (`$5552`).
+pub fn shrapnel_hits_flier(
+    shrapnel: &Shrapnel,
+    fliers: &[Flier; FLIER_SLOTS],
+    frag_bitmap: &[u8; 10],
+    flier_bitmaps: &[[u8; FLIER_BMP_WINDOW]; FLIER_SLOTS],
+) -> Option<u8> {
+    for (slot, flier) in fliers.iter().enumerate() {
+        if flier.old_status == 0 || flier.status == 0 {
+            continue;
+        }
+        let xdiff = shrapnel.x_column.wrapping_sub(flier.old_x_column);
+        if xdiff >= 4 && xdiff != 0xff {
+            continue;
+        }
+        let dy = shrapnel.y.wrapping_sub(flier.old_y);
+        let (xrow, yrow) = if dy >= 0xfc {
+            (dy.wrapping_neg(), 0)
+        } else if dy >= 10 {
+            continue;
+        } else {
+            (0, dy)
+        };
+        // `10 * yrow + xdiff` — the machine's row stride, signed: -1 only
+        // for yrow 0 with xdiff -1.
+        let offset = i16::from(yrow) * 10 + i16::from(xdiff as i8);
+        let window = &flier_bitmaps[slot];
+        // Fragment byte under test: even at the first test, odd at the
+        // second (the fragment row is two bytes wide).
+        let mut frag_byte = xrow as usize * 2;
+        let mut step = 0i16;
+        loop {
+            // First test — skipped when the initial offset is negative.
+            if offset >= 0 {
+                let index = (offset + 4 * step) as usize;
+                if frag_bitmap[frag_byte] & 0x7f & window[index] != 0 {
+                    return Some(slot as u8);
+                }
+            }
+            frag_byte += 1;
+            // Second test — skipped at the "right edge" (offset 3).
+            if offset != 3 {
+                let index = (offset + 4 * step + 1) as usize;
+                if frag_bitmap[frag_byte] & 0x7f & window[index] != 0 {
+                    return Some(slot as u8);
+                }
+            }
+            frag_byte += 1;
+            // Row advance: flier offset +4, fragment byte +2; the sweep
+            // ends when the flier offset walks past 40 or the fragment
+            // past its 10 bytes.
+            let next_offset = offset + 4 * (step + 1);
+            if next_offset >= 40 || frag_byte >= 10 {
+                break;
+            }
+            step += 1;
+        }
+    }
+    None
+}
+
 /// NMOS 6502 decimal `ADC`, matching `mos6502-core` bit for bit (including
 /// invalid BCD nibbles, which stay observable in corrupt snapshots).
 fn adc_decimal(a: u8, b: u8, carry: bool) -> (u8, bool) {
@@ -392,6 +507,24 @@ mod tests {
         let mut paras = [Para::default(); PARA_SLOTS];
         paras[0] = para;
         paras
+    }
+
+    fn flier(old_status: u8, old_y: u8, old_x_column: u8, old_x_pixel: u8, status: u8) -> Flier {
+        Flier {
+            old_status,
+            old_y,
+            old_x_column,
+            old_x_pixel,
+            status,
+            x_velocity: 1,
+            ..Flier::default()
+        }
+    }
+
+    fn flier_slots(flier: Flier) -> [Flier; FLIER_SLOTS] {
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        fliers[0] = flier;
+        fliers
     }
 
     #[test]
@@ -680,6 +813,187 @@ mod tests {
         assert_eq!(
             shrapnel_hits_para(&shrp, &paras, &bitmap),
             Some(ShrapnelParaHit::ChutePop { slot: 1 })
+        );
+    }
+
+    #[test]
+    fn flier_sweep_follows_the_machine_window() {
+        // Flier at column 2, old row 50; fragment column 2, row 50 →
+        // xdiff = 0, dy = 0: offset 0, fragment row 0 against window bytes
+        // 0 and 1.
+        let fliers = flier_slots(flier(2, 50, 2, 0, 1));
+        let shrp = shrapnel(2, 50);
+        let window = [0u8; FLIER_BMP_WINDOW];
+        // A zero window never clashes.
+        assert_eq!(
+            shrapnel_hits_flier(&shrp, &fliers, &[0; 10], &[window; FLIER_SLOTS]),
+            None
+        );
+        // First test: fragment column 0 against window byte 0.
+        let mut bitmap = [0; 10];
+        bitmap[0] = 0x04;
+        let mut win_first = window;
+        win_first[0] = 0x04;
+        assert_eq!(
+            shrapnel_hits_flier(&shrp, &fliers, &bitmap, &[win_first; FLIER_SLOTS]),
+            Some(0)
+        );
+        // Second test: fragment column 1 against window byte 1; with the
+        // first test column clean, only the second test can clash.
+        bitmap[0] = 0;
+        bitmap[1] = 0x04;
+        let mut win_second = window;
+        win_second[1] = 0x04;
+        assert_eq!(
+            shrapnel_hits_flier(&shrp, &fliers, &bitmap, &[win_second; FLIER_SLOTS]),
+            Some(0)
+        );
+        assert_eq!(
+            shrapnel_hits_flier(&shrp, &fliers, &bitmap, &[win_first; FLIER_SLOTS]),
+            None
+        );
+        // The ×10 stride: dy = 1 starts at window byte 10 and steps by 4 —
+        // bytes 10/11, 14/15, 18/19, …; byte 12 is never read, and a model
+        // stepping by 2 would clash there instead of missing.
+        let below = shrapnel(2, 51);
+        let mut bitmap = [0; 10];
+        bitmap[2] = 0x7f;
+        let mut win_stride = window;
+        win_stride[12] = 0x7f;
+        assert_eq!(
+            shrapnel_hits_flier(&below, &fliers, &bitmap, &[win_stride; FLIER_SLOTS]),
+            None
+        );
+        // Window byte 14 is the second step's first test (fragment row 1,
+        // column 0) — the clash the stride produces.
+        win_stride[12] = 0;
+        win_stride[14] = 0x7f;
+        assert_eq!(
+            shrapnel_hits_flier(&below, &fliers, &bitmap, &[win_stride; FLIER_SLOTS]),
+            Some(0)
+        );
+        // Offset 3 ("right edge"): the second test is skipped every step —
+        // forcing window byte 4 (the second test column) must miss, while
+        // byte 3 (the first test) hits.
+        let shifted = shrapnel(5, 50);
+        let mut win_edge = window;
+        win_edge[4] = 0x7f;
+        bitmap = [0; 10];
+        bitmap[1] = 0x7f;
+        assert_eq!(
+            shrapnel_hits_flier(&shifted, &fliers, &bitmap, &[win_edge; FLIER_SLOTS]),
+            None
+        );
+        win_edge[3] = 0x7f;
+        bitmap[0] = 0x7f;
+        assert_eq!(
+            shrapnel_hits_flier(&shifted, &fliers, &bitmap, &[win_edge; FLIER_SLOTS]),
+            Some(0)
+        );
+        // Flier below (dy = $FF): fragment row 1 meets flier row 0. With
+        // xdiff = -1 the initial offset is -1: the first test is skipped
+        // and the second walks window bytes 0, 4, 8, … against fragment
+        // bytes 3, 5, 7, …
+        let mut win_below = window;
+        win_below[0] = 0x7f;
+        let mut bitmap = [0; 10];
+        bitmap[3] = 0x7f;
+        assert_eq!(
+            shrapnel_hits_flier(
+                &shrapnel(1, 49),
+                &fliers,
+                &bitmap,
+                &[win_below; FLIER_SLOTS]
+            ),
+            Some(0)
+        );
+        assert_eq!(
+            shrapnel_hits_flier(
+                &shrapnel(2, 49),
+                &fliers,
+                &bitmap,
+                &[win_below; FLIER_SLOTS]
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn flier_window_gate_is_minus_one_to_three() {
+        let fliers = flier_slots(flier(2, 50, 2, 0, 1));
+        // A full window plus both fragment columns: every accepted xdiff
+        // reaches the sweep and clashes; only the gate rejects.
+        let win = [0x7f; FLIER_BMP_WINDOW];
+        let mut bitmap = [0; 10];
+        bitmap[0] = 0x7f;
+        bitmap[1] = 0x7f;
+        assert_eq!(
+            shrapnel_hits_flier(&shrapnel(2, 50), &fliers, &bitmap, &[win; FLIER_SLOTS]),
+            Some(0)
+        );
+        assert_eq!(
+            shrapnel_hits_flier(&shrapnel(1, 50), &fliers, &bitmap, &[win; FLIER_SLOTS]),
+            Some(0)
+        );
+        assert_eq!(
+            shrapnel_hits_flier(&shrapnel(3, 50), &fliers, &bitmap, &[win; FLIER_SLOTS]),
+            Some(0)
+        );
+        assert_eq!(
+            shrapnel_hits_flier(&shrapnel(4, 50), &fliers, &bitmap, &[win; FLIER_SLOTS]),
+            Some(0)
+        );
+        assert_eq!(
+            shrapnel_hits_flier(&shrapnel(5, 50), &fliers, &bitmap, &[win; FLIER_SLOTS]),
+            Some(0)
+        );
+        assert_eq!(
+            shrapnel_hits_flier(&shrapnel(6, 50), &fliers, &bitmap, &[win; FLIER_SLOTS]),
+            None
+        );
+        assert_eq!(
+            shrapnel_hits_flier(&shrapnel(0x22, 50), &fliers, &bitmap, &[win; FLIER_SLOTS]),
+            None
+        );
+    }
+
+    #[test]
+    fn flier_slot_gates_and_scan_order() {
+        let win = [0x7f; FLIER_BMP_WINDOW];
+        let mut bitmap = [0; 10];
+        bitmap[0] = 0x7f;
+        // old_status 0 or status 0 skips the slot even with a full window.
+        assert_eq!(
+            shrapnel_hits_flier(
+                &shrapnel(2, 50),
+                &flier_slots(flier(0, 50, 2, 0, 1)),
+                &bitmap,
+                &[win; FLIER_SLOTS]
+            ),
+            None
+        );
+        assert_eq!(
+            shrapnel_hits_flier(
+                &shrapnel(2, 50),
+                &flier_slots(flier(2, 50, 2, 0, 0)),
+                &bitmap,
+                &[win; FLIER_SLOTS]
+            ),
+            None
+        );
+        // First clashing flier wins; an earlier out-of-window flier lets
+        // the scan reach the later slot.
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        fliers[0] = flier(2, 50, 4, 0, 1);
+        fliers[1] = flier(2, 50, 2, 0, 1);
+        assert_eq!(
+            shrapnel_hits_flier(&shrapnel(2, 50), &fliers, &bitmap, &[win; FLIER_SLOTS]),
+            Some(1)
+        );
+        fliers[0] = flier(2, 50, 2, 0, 1);
+        assert_eq!(
+            shrapnel_hits_flier(&shrapnel(2, 50), &fliers, &bitmap, &[win; FLIER_SLOTS]),
+            Some(0)
         );
     }
 

@@ -32,7 +32,8 @@ pub use restart::{late_entry_step, restart_step, LateEntryInput, RestartInput, R
 pub use rules::{
     add_score, adjust_gun_angle, bomb_drop_gate_open, flier_create_gate_open, gun_turn_step,
     para_drop_gate_open, para_pair_collision, promote_high_score, shell_hits_bomb, shell_hits_para,
-    shrapnel_hits_para, subtract_score_clamped, x_pixel_mask, x_pixel_to_column, ShrapnelParaHit,
+    shrapnel_hits_flier, shrapnel_hits_para, subtract_score_clamped, x_pixel_mask,
+    x_pixel_to_column, ShrapnelParaHit, FLIER_BMP_WINDOW,
 };
 pub use score::{Bcd16, Fixed8x8};
 pub use spawn::{
