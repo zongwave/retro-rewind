@@ -1,0 +1,214 @@
+{
+ "tape_play1|400": {
+  "bus": 345,
+  "cls": {
+   "ph$1e810": 115,
+   "ph$1e85f": 230
+  },
+  "exec": {
+   "ph$1e810": 115,
+   "ph$1e85f": 115
+  },
+  "hit": {
+   "ph$1e810": 115,
+   "ph$1e85f": 115
+  },
+  "fam": "{\"collect_sort_entities\":345}",
+  "rec8": {
+   "n": 0,
+   "occ": 0,
+   "callerOut": 0
+  },
+  "win": {
+   "arms": 0,
+   "reads": 0,
+   "valOk": 0,
+   "valBad": 0,
+   "inter": 0
+  }
+ },
+ "tape_long|6000": {
+  "bus": 19701,
+  "cls": {
+   "ph$1e810": 2223,
+   "ph$1e85f": 16034,
+   "ph$1c374": 768,
+   "ph$0b4bf": 604,
+   "ph$0b43a": 29,
+   "ph$0ae0b": 14,
+   "ph$0adee": 29
+  },
+  "exec": {
+   "ph$1e810": 2223,
+   "ph$1e85f": 8017,
+   "ph$1c374": 768,
+   "ph$0b4bf": 3223,
+   "ph$0b43a": 533,
+   "ph$0ae0b": 14,
+   "ph$0adee": 29
+  },
+  "hit": {
+   "ph$1e810": 2223,
+   "ph$1e85f": 8017,
+   "ph$1c374": 768,
+   "ph$0b4bf": 604,
+   "ph$0b43a": 29,
+   "ph$0ae0b": 14,
+   "ph$0adee": 29
+  },
+  "fam": "{\"attr_shadow_merge_c326\":768,\"collect_sort_entities\":18257,\"dual_slot_emit_stage\":43,\"record8_load_recenter(名册外)\":633}",
+  "rec8": {
+   "n": 3223,
+   "occ": 2,
+   "callerOut": 0
+  },
+  "win": {
+   "arms": 43,
+   "reads": 43,
+   "valOk": 43,
+   "valBad": 0,
+   "inter": 0
+  }
+ },
+ "tape_long|60000": {
+  "bus": 154701,
+  "cls": {
+   "ph$1e810": 29223,
+   "ph$1e85f": 124034,
+   "ph$1c374": 768,
+   "ph$0b4bf": 604,
+   "ph$0b43a": 29,
+   "ph$0ae0b": 14,
+   "ph$0adee": 29
+  },
+  "exec": {
+   "ph$1e810": 29223,
+   "ph$1e85f": 62017,
+   "ph$1c374": 768,
+   "ph$0b4bf": 9297,
+   "ph$0b43a": 2083,
+   "ph$0ae0b": 14,
+   "ph$0adee": 29
+  },
+  "hit": {
+   "ph$1e810": 29223,
+   "ph$1e85f": 62017,
+   "ph$1c374": 768,
+   "ph$0b4bf": 604,
+   "ph$0b43a": 29,
+   "ph$0ae0b": 14,
+   "ph$0adee": 29
+  },
+  "fam": "{\"attr_shadow_merge_c326\":768,\"collect_sort_entities\":153257,\"dual_slot_emit_stage\":43,\"record8_load_recenter(名册外)\":633}",
+  "rec8": {
+   "n": 9297,
+   "occ": 2,
+   "callerOut": 0
+  },
+  "win": {
+   "arms": 43,
+   "reads": 43,
+   "valOk": 43,
+   "valBad": 0,
+   "inter": 0
+  }
+ },
+ "tape_advance_p1|12000": {
+  "bus": 33960,
+  "cls": {
+   "ph$1e810": 3686,
+   "ph$1e85f": 26026,
+   "ph$1c374": 2304,
+   "ph$0b4a0": 587,
+   "ph$0b4bf": 1304,
+   "ph$0b43a": 24,
+   "ph$0ae0b": 3,
+   "ph$0adee": 17,
+   "ph$1d203": 3,
+   "ph$1d3ed": 6
+  },
+  "exec": {
+   "ph$1e810": 3686,
+   "ph$1e85f": 13013,
+   "ph$1c374": 2304,
+   "ph$0b4a0": 2273,
+   "ph$0b4bf": 4788,
+   "ph$0b43a": 169,
+   "ph$0ae0b": 3,
+   "ph$0adee": 17,
+   "ph$1d203": 51,
+   "ph$1d3ed": 6
+  },
+  "hit": {
+   "ph$1e810": 3686,
+   "ph$1e85f": 13013,
+   "ph$1c374": 2304,
+   "ph$0b4a0": 587,
+   "ph$0b4bf": 1304,
+   "ph$0b43a": 24,
+   "ph$0ae0b": 3,
+   "ph$0adee": 17,
+   "ph$1d203": 3,
+   "ph$1d3ed": 6
+  },
+  "fam": "{\"attr_shadow_merge_c326\":2304,\"collect_sort_entities\":29712,\"dual_slot_emit_stage\":20,\"record8_load_recenter(名册外)\":1915,\"spawn_origin_prep_d1ff(名册外)\":3,\"spawn_record_clip_d2a7\":6}",
+  "rec8": {
+   "n": 4788,
+   "occ": 2,
+   "callerOut": 0
+  },
+  "win": {
+   "arms": 20,
+   "reads": 20,
+   "valOk": 20,
+   "valBad": 0,
+   "inter": 0
+  }
+ },
+ "tape_bot9|12000": {
+  "bus": 34282,
+  "cls": {
+   "ph$1e810": 4850,
+   "ph$1e85f": 23424,
+   "ph$1c374": 1536,
+   "ph$0b4bf": 2527,
+   "ph$0b4a0": 1752,
+   "ph$0b43a": 79,
+   "ph$0adee": 68,
+   "ph$0ae0b": 46
+  },
+  "exec": {
+   "ph$1e810": 4850,
+   "ph$1e85f": 11712,
+   "ph$1c374": 1536,
+   "ph$0b4bf": 11025,
+   "ph$0b4a0": 7399,
+   "ph$0b43a": 955,
+   "ph$0adee": 68,
+   "ph$0ae0b": 46
+  },
+  "hit": {
+   "ph$1e810": 4850,
+   "ph$1e85f": 11712,
+   "ph$1c374": 1536,
+   "ph$0b4bf": 2527,
+   "ph$0b4a0": 1752,
+   "ph$0b43a": 79,
+   "ph$0adee": 68,
+   "ph$0ae0b": 46
+  },
+  "fam": "{\"attr_shadow_merge_c326\":1536,\"collect_sort_entities\":28274,\"dual_slot_emit_stage\":114,\"record8_load_recenter(名册外)\":4358}",
+  "rec8": {
+   "n": 11025,
+   "occ": 2,
+   "callerOut": 0
+  },
+  "win": {
+   "arms": 114,
+   "reads": 114,
+   "valOk": 114,
+   "valBad": 0,
+   "inter": 0
+  }
+ }
+}

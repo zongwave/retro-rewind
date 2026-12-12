@@ -1,0 +1,314 @@
+{
+ "bands": {
+  "tape_advance_p1|12000": {
+   "alias": [
+    {
+     "ev": 24,
+     "host": "record8_load_recenter",
+     "md": "X",
+     "mn": "sta",
+     "ph": 46138,
+     "txt": "sta $8,X"
+    },
+    {
+     "ev": 587,
+     "host": "record8_load_recenter",
+     "md": "X",
+     "mn": "sta",
+     "ph": 46240,
+     "txt": "sta $8,X"
+    },
+    {
+     "ev": 1304,
+     "host": "record8_load_recenter",
+     "md": "X",
+     "mn": "sta",
+     "ph": 46271,
+     "txt": "sta $8,X"
+    },
+    {
+     "ev": 3,
+     "host": "spawn_origin_prep_d1ff",
+     "md": "X",
+     "mn": "sta",
+     "ph": 119299,
+     "txt": "sta $4,X"
+    }
+   ],
+   "band": "adv",
+   "key": "tape_advance_p1|12000",
+   "roster": [
+    {
+     "host": "dual_slot_emit_stage",
+     "ph": 44526,
+     "txt": "sta $e"
+    },
+    {
+     "host": "dual_slot_emit_stage",
+     "ph": 44555,
+     "txt": "sta $e"
+    },
+    {
+     "host": "mode3_sched_bf00",
+     "ph": 48965,
+     "txt": "sta $e"
+    },
+    {
+     "host": "attr_shadow_merge_c326",
+     "ph": 115572,
+     "txt": "sta $e"
+    },
+    {
+     "host": "spawn_record_clip_d2a7",
+     "ph": 119789,
+     "txt": "sta $e"
+    },
+    {
+     "host": "collect_sort_entities",
+     "ph": 124944,
+     "txt": "sta $e"
+    },
+    {
+     "host": "collect_sort_entities",
+     "ph": 125023,
+     "txt": "inc $e"
+    }
+   ],
+   "total": 33960
+  },
+  "tape_bot9|12000": {
+   "alias": [
+    {
+     "ev": 79,
+     "host": "record8_load_recenter",
+     "md": "X",
+     "mn": "sta",
+     "ph": 46138,
+     "txt": "sta $8,X"
+    },
+    {
+     "ev": 1752,
+     "host": "record8_load_recenter",
+     "md": "X",
+     "mn": "sta",
+     "ph": 46240,
+     "txt": "sta $8,X"
+    },
+    {
+     "ev": 2527,
+     "host": "record8_load_recenter",
+     "md": "X",
+     "mn": "sta",
+     "ph": 46271,
+     "txt": "sta $8,X"
+    }
+   ],
+   "band": "bot",
+   "key": "tape_bot9|12000",
+   "roster": [
+    {
+     "host": "dual_slot_emit_stage",
+     "ph": 44526,
+     "txt": "sta $e"
+    },
+    {
+     "host": "dual_slot_emit_stage",
+     "ph": 44555,
+     "txt": "sta $e"
+    },
+    {
+     "host": "mode3_sched_bf00",
+     "ph": 48965,
+     "txt": "sta $e"
+    },
+    {
+     "host": "attr_shadow_merge_c326",
+     "ph": 115572,
+     "txt": "sta $e"
+    },
+    {
+     "host": "spawn_record_clip_d2a7",
+     "ph": 119789,
+     "txt": "sta $e"
+    },
+    {
+     "host": "collect_sort_entities",
+     "ph": 124944,
+     "txt": "sta $e"
+    },
+    {
+     "host": "collect_sort_entities",
+     "ph": 125023,
+     "txt": "inc $e"
+    }
+   ],
+   "total": 34282
+  },
+  "tape_long|6000": {
+   "alias": [
+    {
+     "ev": 29,
+     "host": "record8_load_recenter",
+     "md": "X",
+     "mn": "sta",
+     "ph": 46138,
+     "txt": "sta $8,X"
+    },
+    {
+     "ev": 604,
+     "host": "record8_load_recenter",
+     "md": "X",
+     "mn": "sta",
+     "ph": 46271,
+     "txt": "sta $8,X"
+    }
+   ],
+   "band": "main",
+   "key": "tape_long|6000",
+   "roster": [
+    {
+     "host": "dual_slot_emit_stage",
+     "ph": 44526,
+     "txt": "sta $e"
+    },
+    {
+     "host": "dual_slot_emit_stage",
+     "ph": 44555,
+     "txt": "sta $e"
+    },
+    {
+     "host": "mode3_sched_bf00",
+     "ph": 48965,
+     "txt": "sta $e"
+    },
+    {
+     "host": "attr_shadow_merge_c326",
+     "ph": 115572,
+     "txt": "sta $e"
+    },
+    {
+     "host": "spawn_record_clip_d2a7",
+     "ph": 119789,
+     "txt": "sta $e"
+    },
+    {
+     "host": "collect_sort_entities",
+     "ph": 124944,
+     "txt": "sta $e"
+    },
+    {
+     "host": "collect_sort_entities",
+     "ph": 125023,
+     "txt": "inc $e"
+    }
+   ],
+   "total": 19701
+  },
+  "tape_long|60000": {
+   "alias": [
+    {
+     "ev": 29,
+     "host": "record8_load_recenter",
+     "md": "X",
+     "mn": "sta",
+     "ph": 46138,
+     "txt": "sta $8,X"
+    },
+    {
+     "ev": 604,
+     "host": "record8_load_recenter",
+     "md": "X",
+     "mn": "sta",
+     "ph": 46271,
+     "txt": "sta $8,X"
+    }
+   ],
+   "band": "full",
+   "key": "tape_long|60000",
+   "roster": [
+    {
+     "host": "dual_slot_emit_stage",
+     "ph": 44526,
+     "txt": "sta $e"
+    },
+    {
+     "host": "dual_slot_emit_stage",
+     "ph": 44555,
+     "txt": "sta $e"
+    },
+    {
+     "host": "mode3_sched_bf00",
+     "ph": 48965,
+     "txt": "sta $e"
+    },
+    {
+     "host": "attr_shadow_merge_c326",
+     "ph": 115572,
+     "txt": "sta $e"
+    },
+    {
+     "host": "spawn_record_clip_d2a7",
+     "ph": 119789,
+     "txt": "sta $e"
+    },
+    {
+     "host": "collect_sort_entities",
+     "ph": 124944,
+     "txt": "sta $e"
+    },
+    {
+     "host": "collect_sort_entities",
+     "ph": 125023,
+     "txt": "inc $e"
+    }
+   ],
+   "total": 154701
+  },
+  "tape_play1|400": {
+   "alias": [],
+   "band": "smoke",
+   "key": "tape_play1|400",
+   "roster": [
+    {
+     "host": "dual_slot_emit_stage",
+     "ph": 44526,
+     "txt": "sta $e"
+    },
+    {
+     "host": "dual_slot_emit_stage",
+     "ph": 44555,
+     "txt": "sta $e"
+    },
+    {
+     "host": "mode3_sched_bf00",
+     "ph": 48965,
+     "txt": "sta $e"
+    },
+    {
+     "host": "attr_shadow_merge_c326",
+     "ph": 115572,
+     "txt": "sta $e"
+    },
+    {
+     "host": "spawn_record_clip_d2a7",
+     "ph": 119789,
+     "txt": "sta $e"
+    },
+    {
+     "host": "collect_sort_entities",
+     "ph": 124944,
+     "txt": "sta $e"
+    },
+    {
+     "host": "collect_sort_entities",
+     "ph": 125023,
+     "txt": "inc $e"
+    }
+   ],
+   "total": 345
+  }
+ },
+ "note": "P5b48 \u51bb\u7ed3\u5feb\u7167\uff1d\u5404\u5e26 $000E \u603b\u7ebf\u5199\u624b\u9010 PC \u5f52\u5c5e\u8bfb\u6570\uff1bverify \u76f8\u7528\u5b83\u5f53\u540d\u518c\u5916\u5199\u624b\u6e05\u5355\uff0c\u5feb\u7167\u5916\u65b0\u5199\u624b\u5fc5\u987b\u4e3a\u96f6",
+ "phase": "discover",
+ "tool": "tools/w0e_ledger_forensics.js"
+}

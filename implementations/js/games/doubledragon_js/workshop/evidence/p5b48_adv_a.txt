@@ -1,0 +1,25 @@
+== P5b48 $000E 写手账 [adv] tape_advance_p1|12000 phase=verify
+  总线事件总账=33960；逐 PC 事件={"ph$0adee":17,"ph$0ae0b":3,"ph$0b43a":24,"ph$0b4a0":587,"ph$0b4bf":1304,"ph$1c374":2304,"ph$1d203":3,"ph$1d3ed":6,"ph$1e810":3686,"ph$1e85f":26026}
+  分类账={"ph$0adee sta $e [名册]":17,"ph$0ae0b sta $e [名册]":3,"ph$0b43a sta $8,X [名册外]":24,"ph$0b4a0 sta $8,X [名册外]":587,"ph$0b4bf sta $8,X [名册外]":1304,"ph$1c374 sta $e [名册]":2304,"ph$1d203 sta $4,X [名册外]":3,"ph$1d3ed sta $e [名册]":6,"ph$1e810 sta $e [名册]":3686,"ph$1e85f inc $e [名册]":26026}
+  名册（census 已证对齐）=ph$0adee sta $e@dual_slot_emit_stage　ph$0ae0b sta $e@dual_slot_emit_stage　ph$0bf45 sta $e@mode3_sched_bf00　ph$1c374 sta $e@attr_shadow_merge_c326　ph$1d3ed sta $e@spawn_record_clip_d2a7　ph$1e810 sta $e@collect_sort_entities　ph$1e85f inc $e@collect_sort_entities
+  名册外写手读数={"ph$0b43a sta $8,X@record8_load_recenter":24,"ph$0b4a0 sta $8,X@record8_load_recenter":587,"ph$0b4bf sta $8,X@record8_load_recenter":1304,"ph$1d203 sta $4,X@spawn_origin_prep_d1ff":3}
+  record8 $1c 值域=[0,6] caller={"ad3a":3484,"ad68":1304}｜窗口 装载=20 使用=20 值违例=0
+   · ph$1e810 sta $e @collect_sort_entities[名册] exec=3686 预测命中=3686 因子=1 总线=3686 首帧=20 X 分布={"0":632,"2":1195,"3":791,"4":140,"5":679,"6":249}
+   · ph$1e85f inc $e @collect_sort_entities[名册] exec=13013 预测命中=13013 因子=2 总线=26026 首帧=20 X 分布={"0":10983,"1":323,"2":119,"3":909,"4":679} 值迁移={"0x00":3686,"0x01":3437,"0x02":3308,"0x03":1865,"0x04":717}→{"0x01":3686,"0x02":3437,"0x03":3308,"0x04":1865,"0x05":717}
+   · ph$1c374 sta $e @attr_shadow_merge_c326[名册] exec=2304 预测命中=2304 因子=1 总线=2304 首帧=3209 X 分布=distinct=256 top[44:14 45:14 46:14] 合计=2304
+   · ph$0b4a0 sta $8,X @record8_load_recenter[名册外] exec=2273 预测命中=587 因子=1 总线=587 首帧=3229 X 分布={"0":1686,"6":587}
+   · ph$0b4bf sta $8,X @record8_load_recenter[名册外] exec=4788 预测命中=1304 因子=1 总线=1304 首帧=3229 X 分布={"0":3484,"6":1304}
+   · ph$0b43a sta $8,X @record8_load_recenter[名册外] exec=169 预测命中=24 因子=1 总线=24 首帧=3249 X 分布={"0":145,"6":24}
+   · ph$0ae0b sta $e @dual_slot_emit_stage[名册] exec=3 预测命中=3 因子=1 总线=3 首帧=3559 X 分布={"0":1,"3":2}
+   · ph$0adee sta $e @dual_slot_emit_stage[名册] exec=17 预测命中=17 因子=1 总线=17 首帧=3599 X 分布={"2":10,"3":7}
+   · ph$1d203 sta $4,X @spawn_origin_prep_d1ff[名册外] exec=51 预测命中=3 因子=1 总线=3 首帧=7467 X 分布=distinct=17 top[0:3 1:3 2:3] 合计=51
+   · ph$1d3ed sta $e @spawn_record_clip_d2a7[名册] exec=6 预测命中=6 因子=1 总线=6 首帧=7467 X 分布={"0":6}
+  [PASS] C1 名册与字节自检 — 名册站=7（ph$0adee sta $e／ph$0ae0b sta $e／ph$0bf45 sta $e／ph$1c374 sta $e／ph$1d3ed sta $e／ph$1e810 sta $e／ph$1e85f inc $e） 快照名册外站=4
+  [PASS] C2 预测⇄总线两通道恒等 — 有样本站=10 失配=0（RMW 因子 2／存储 1；X≠命中值的不写 $0E 故不计）
+  [PASS] C3 $000E 全写手账闭合 — 总线事件=33960 分类合计=33960 未反解=0 快照外新写手事件=0
+  [PASS] C4 逐 PC 家族账（宿主有名） — 写手族={"attr_shadow_merge_c326":2304,"collect_sort_entities":29712,"dual_slot_emit_stage":20,"record8_load_recenter(名册外)":1915,"spawn_origin_prep_d1ff(名册外)":3,"spawn_record_clip_d2a7":6}
+  [PASS] C5 record8 的 $1c 值域、caller 交叉与归属 — 入口=4788 $1c 带内值域=[0,6]（读数导出，不写死） 三站 X 越界=0 caller={"ad3a":3484,"ad68":1304} 落 object_scan_driver span 外=0 caller×$1c={"ad3a":"{\"0\":3484}","ad68":"{\"6\":1304}"} 多值 caller=0（span=ph$0ad20..ph$0ad93）
+  [PASS] C6 装载→使用窗口完整 — 装载=20（{"ph$0adee":17,"ph$0ae0b":3}） 使用=20 值恒等=20 违例=0 窗口内跨家族写=0（{}） 装载嵌套=0 直线段指令数={"ph$0adee":{"指令":11,"JSR":1},"ph$0ae0b":{"指令":11,"JSR":1}} 直线段违例=0 NMI 上界≈12000 帧 ⇒ 带内 0 反证≠结构性不可能
+  [PASS] C7 与 P5b47 已发表档逐族对拍 — 钩外 P5b47=7934 本批=7934｜逐族 P5b47={"$000e 名册外写手@ph$0b43a sta $8,X":24,"$000e 名册外写手@ph$0b4a0 sta $8,X":587,"$000e 名册外写手@ph$0b4bf sta $8,X":1304,"$000e 名册外写手@ph$1d203 sta $4,X":3,"$000e 旧已证对齐名册":6016} 本批={"$000e 名册外写手@ph$0b43a sta $8,X":24,"$000e 名册外写手@ph$0b4a0 sta $8,X":587,"$000e 名册外写手@ph$0b4bf sta $8,X":1304,"$000e 名册外写手@ph$1d203 sta $4,X":3,"$000e 旧已证对齐名册":6016}｜名册站执行数一致=true（比对站=ph$1e85f）
+  [PASS] C8 钉值对拍 — 差异=0
+  总计 PASS=8 FAIL=0 OBS=0

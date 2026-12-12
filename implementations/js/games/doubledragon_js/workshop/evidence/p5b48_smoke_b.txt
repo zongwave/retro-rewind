@@ -1,0 +1,17 @@
+== P5b48 $000E 写手账 [smoke] tape_play1|400 phase=verify
+  总线事件总账=345；逐 PC 事件={"ph$1e810":115,"ph$1e85f":230}
+  分类账={"ph$1e810 sta $e [名册]":115,"ph$1e85f inc $e [名册]":230}
+  名册（census 已证对齐）=ph$0adee sta $e@dual_slot_emit_stage　ph$0ae0b sta $e@dual_slot_emit_stage　ph$0bf45 sta $e@mode3_sched_bf00　ph$1c374 sta $e@attr_shadow_merge_c326　ph$1d3ed sta $e@spawn_record_clip_d2a7　ph$1e810 sta $e@collect_sort_entities　ph$1e85f inc $e@collect_sort_entities
+  名册外写手读数={}
+  record8 $1c 值域=[] caller={}｜窗口 装载=0 使用=0 值违例=0
+   · ph$1e810 sta $e @collect_sort_entities[名册] exec=115 预测命中=115 因子=1 总线=115 首帧=20 X 分布={"6":115}
+   · ph$1e85f inc $e @collect_sort_entities[名册] exec=115 预测命中=115 因子=2 总线=230 首帧=20 X 分布={"0":115} 值迁移={"0x00":115}→{"0x01":115}
+  [PASS] C1 名册与字节自检 — 名册站=7（ph$0adee sta $e／ph$0ae0b sta $e／ph$0bf45 sta $e／ph$1c374 sta $e／ph$1d3ed sta $e／ph$1e810 sta $e／ph$1e85f inc $e） 快照名册外站=0
+  [PASS] C2 预测⇄总线两通道恒等 — 有样本站=2 失配=0（RMW 因子 2／存储 1；X≠命中值的不写 $0E 故不计）
+  [PASS] C3 $000E 全写手账闭合 — 总线事件=345 分类合计=345 未反解=0 快照外新写手事件=0
+  [PASS] C4 逐 PC 家族账（宿主有名） — 写手族={"collect_sort_entities":345}
+  [OBS] C5 record8 的 $1c 值域、caller 交叉与归属 — 入口=0 $1c 带内值域=[]（读数导出，不写死） 三站 X 越界=0 caller={} 落 object_scan_driver span 外=0 caller×$1c={} 多值 caller=0（span=ph$0ad20..ph$0ad93）
+  [OBS] C6 装载→使用窗口完整 — 装载=0（{}） 使用=0 值恒等=0 违例=0 窗口内跨家族写=0（{}） 装载嵌套=0 直线段指令数={"ph$0adee":{"指令":11,"JSR":1},"ph$0ae0b":{"指令":11,"JSR":1}} 直线段违例=0 NMI 上界≈400 帧 ⇒ 带内 0 反证≠结构性不可能
+  [PASS] C7 与 P5b47 已发表档逐族对拍 — 钩外 P5b47=115 本批=115｜逐族 P5b47={"$000e 旧已证对齐名册":115} 本批={"$000e 旧已证对齐名册":115}｜名册站执行数一致=true（比对站=ph$1e85f）
+  [PASS] C8 钉值对拍 — 差异=0
+  总计 PASS=6 FAIL=0 OBS=2
