@@ -49,6 +49,8 @@ mod domain_rules_tests;
 #[cfg(test)]
 mod domain_saboteur_tests;
 #[cfg(test)]
+mod domain_screenfeed_tests;
+#[cfg(test)]
 mod domain_shell_chain_tests;
 #[cfg(test)]
 mod domain_shell_tests;

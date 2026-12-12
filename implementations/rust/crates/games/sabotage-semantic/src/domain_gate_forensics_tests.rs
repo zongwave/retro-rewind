@@ -157,7 +157,7 @@ use std::collections::HashMap;
 const FRAMES: u64 = 2_000;
 
 #[derive(Default, Clone)]
-struct TapeEvent {
+pub(crate) struct TapeEvent {
     key: Option<u8>,
     key_up: bool,
     paddle0: Option<f64>,
@@ -175,7 +175,7 @@ impl Lcg {
     }
 }
 
-fn make_tape(frames: u64, seed: u32) -> HashMap<u64, TapeEvent> {
+pub(crate) fn make_tape(frames: u64, seed: u32) -> HashMap<u64, TapeEvent> {
     let mut rnd = Lcg(seed);
     let mut by_frame: HashMap<u64, TapeEvent> = HashMap::new();
     for f in 0..frames {
@@ -210,7 +210,7 @@ fn make_tape(frames: u64, seed: u32) -> HashMap<u64, TapeEvent> {
     by_frame
 }
 
-fn apply(m: &mut SemanticMachine, ev: &TapeEvent) {
+pub(crate) fn apply(m: &mut SemanticMachine, ev: &TapeEvent) {
     if let Some(k) = ev.key {
         m.key_down(k);
     }

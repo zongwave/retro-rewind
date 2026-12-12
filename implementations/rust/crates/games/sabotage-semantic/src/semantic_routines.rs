@@ -4407,6 +4407,10 @@ fn add_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
 /// para, flier), copies the new state into the old mirrors, then integrates x
 /// with the `$38` wrap and the sign-preserving `yvel >> 3` gravity shift.
 fn update_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    // P65b screen-feed hooks (test-only): the entry half of one full
+    // `$52EE` call. Off by default; see `domain_screenfeed_tests`.
+    #[cfg(test)]
+    crate::domain_screenfeed_tests::routine_entry(bus);
     ldx_imm(c, bus, 0x00);
     stx_zp(c, bus, 0x85);
     loop {
@@ -4468,11 +4472,15 @@ fn update_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
         // valid when `capture_post` runs; the carry is the gate result.
         #[cfg(test)]
         let gate_pre = crate::domain_gate_forensics_tests::capture_pre(c, bus);
+        #[cfg(test)]
+        let feed_pre = crate::domain_screenfeed_tests::gate_pre(c, bus);
         if !jsr_to(c, bus, 0x60, 0x54, 0x534D) {
             return;
         }
         #[cfg(test)]
         crate::domain_gate_forensics_tests::capture_post(c, bus, gate_pre);
+        #[cfg(test)]
+        crate::domain_screenfeed_tests::gate_post(c, bus, feed_pre);
         let no_coll = c.c;
         if !branch_rel(c, bus, 0xB0, 0x13, no_coll, 0xA6) {
             ldx_zp(c, bus, 0x85);
@@ -4621,6 +4629,9 @@ fn update_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
         }
         jmp_abs(c, bus, 0x531D);
     }
+    // P65b screen-feed hooks (test-only): the exit half of the call.
+    #[cfg(test)]
+    crate::domain_screenfeed_tests::routine_exit(bus);
     do_rts(c, bus, 0x60, 0xA5);
 }
 
