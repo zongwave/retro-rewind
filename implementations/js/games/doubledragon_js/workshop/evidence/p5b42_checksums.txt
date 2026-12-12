@@ -1,0 +1,54 @@
+# P5b42 入库件 sha256／字节数／行数（本批全部读数可由 tools/idxwriter_chain.js ＋下面三条采集命令重跑）
+# 主窗＝node tools/idxwriter_chain.js --tape tape_play1 --frames 6000 --json <主窗 jsonl>
+# 全带＝node tools/idxwriter_chain.js --tape tape_play1 --frames 60000 --json <全带 jsonl>
+# 冒烟＝node tools/idxwriter_chain.js --tape tape_play1 --frames 400（不产 jsonl）
+# 档位口径：full=60000 帧／main=6000 帧／smoke=其余；C5 与 C5c 只在 full／main 两档钉住，smoke 打 OBS。
+# 判据一律按**全跑事件**（不是播放窗），与 P5b41 同口径。
+# 主窗两跑 stdout 与 jsonl 均逐字节相同；全带亦两跑相同（sha 见下）；变异电池 15 条见 p5b42_mut.txt。
+77cf37b2a34049eacf85f51c0b1d19f30fcad6fec2755bbffdf2cc092bcf45bb     26076  tools/idxwriter_chain.js（行 335）　工具（本批新建，不动任何已发表工具）
+a8c5dc19c5ba75dde9bc0f0863a7b63b75f5554a653475c02bb76e2871f567a9      3752  evidence/p5b42_play1.txt（行 28）　主窗读数（9/9 PASS）
+fe6b9190c05c642d320470fa4fb9fc6e5c106345661d3a265fc250b935d3a13e      3999  evidence/p5b42_fullwin.txt（行 30）　全带读数（9/9 PASS）
+b17f226ed0072e291c9e1e064035781d0c693cd778e55b1af6fb6605f8e7be99      2944  evidence/p5b42_smoke.txt（行 22）　冒烟读数（5/7 PASS，两条 FAIL 全是「样本=0 ⇒ 空判据」）
+7f1d2c8332233db0a3498f93a36104de485eef55c39900f3944290957e80ed33      3455  evidence/p5b42_mut.txt（行 35）　变异电池 15 条（漏抓 0）
+599ba886b64fb60a4d2e46c81a56a2e30264c7794112c2ada30a79af60bea119     17528  evidence/p5b42_idxwriter_chain.md（行 242）　证据文
+
+# ★sha256 归属说明：工具在跑出第一版主窗／全带输出之后，又做过四类默认路径改动——
+#   ① 填充站轮签名换成镜像循环结构并新增 C8（首版用「指令紧邻」当同轮判据，循环内恒不成立）；
+#   ② 新增 C5c（未到达站清单钉住）；③ 填入 PIN.main／PIN.full 与 PINNA 两档钉值，并加 11 个
+#      --mv-* 变异开关（只给电池用，默认路径零改动）；
+#   ④ 最后一次改动＝把装载时刻 G 事件也写进 --json 事件流（首版只写 W，链3 的证人只能在 stdout
+#      里看到，不符合本线「事件本体可独立复核」的口径）。这次**只动 jsonl、不动 stdout**：
+#      主窗 stdout 改前改后同为 a8c5dc19…、全带同为 fe6b9190…（逐字节相同）⇒ 只看 stdout 红集合的
+#      变异电池结论原样成立；电池仍用最终工具 sha 整跑复跑一遍，结果逐条相同（15／9／5／1／漏抓 0）。
+#   上面这份 sha 就是最终工具与最终读数的对应关系；电池前后各核一次工具 sha 未变。
+#   最终工具 sha256=77cf37b2a34049eacf85f51c0b1d19f30fcad6fec2755bbffdf2cc092bcf45bb
+
+b5118d51490bb62377a128b2a94b777ebf8674d51e576bc1c7a163989f049948      1696  /tmp/p5b42_main1.jsonl（行 8）　主窗 jsonl（不入库，只记 sha；行 8＝W6＋G2）
+1258085ad5f58772f7d4afdfe1e8de0c669e698094a5acfecadc5a10bac0e36a      2736  /tmp/p5b42_full1.jsonl（行 13）　全带 jsonl（不入库，只记 sha；行 13＝W9＋G4）
+#   第二跑逐字节相同：主窗 b5118d51490bb62377a128b2a94b777ebf8674d51e576bc1c7a163989f049948／全带 1258085ad5f58772f7d4afdfe1e8de0c669e698094a5acfecadc5a10bac0e36a
+
+# 事件本体条数与 stdout 的独立一致性（现算，不是抄 stdout）：
+#   主窗 jsonl＝6 条 W ＋ 2 条 G ＝ 8 行；stdout「窗口写入＝6」＝W 条数、「装载时刻读＝2」＝G 条数。
+#   全带 jsonl＝9 条 W ＋ 4 条 G ＝ 13 行；stdout「窗口写入＝9」「装载时刻读＝4」同理。
+#   现算命令：grep -o '"t":"[A-Z]"' <jsonl> | sort | uniq -c
+#   （另一条更笨但同样能核的命令：python3 -c "import json,sys,collections;print(collections.Counter
+#     json.loads(l)['t'] for l in open(sys.argv[1]))" <jsonl>　——注意别用 awk 按引号切列，会把键名当值）
+
+# 一次性脚本（不入库，只登记用途与出处，避免「数字无法复算」）：
+#   §1 的 8 站静态形状现算、§2.1 的 page4_fill_shift 反汇编片段＝两份一次性 node 脚本，
+#   只读 tools/selector_static.js 的 SS.dec／SS.routineAt／SS.P，不改任何文件；
+#   电池脚本 /tmp/p5b42_batt.py（15 条全走开关、8 并发、不改文件 ⇒ 无 patch 锚点与 sha 还原问题）。
+#   本批刻意不把一次性脚本入库，因为它们不含判据，入库会被误读成量具；需要重跑时照本文口径重写。
+
+# 三处已发表数对账（本批现算，非自证）：
+#   ① P5b41：装载时刻读事件 2（全带）／1（主窗）、值域 [0] —— 与 P5b41「装载五站走完 2 例、
+#      $0422/$0423 本带恒 0/0」逐项相等（C6 判等）。
+#   ② idiom 现注 page4_fill_shift：段数=256−X′、每段恒 256 字节整页、$04=0、$05 逐段 −1 ——
+#      本批实测该 STA 全站执行 1536==6×256、起始页 $07、段数 6、落点依次 $0423→$0422，逐条吻合。
+#   ③ P5b40 通道口径：own/alias/poke/unres 四分类定义沿用（own＝写指令自身基址等于落点），
+#      本批因间址形态新增 indirect 单列（归 alias 大类），填充站在通道上＝indirect、归类上＝fill。
+
+# 通道四件（tools/arithgrid.js／tapes/dd2_arith_grid_v1.jsonl／tapes/dd2_arith_grid_v1.gate.txt／
+# evidence/p5c15_gate.txt，本批逐件 sha256 与 p5c15_checksums.txt 现核 SAME）
+# 与 p5c15_checksums.txt 的 100 条哈希本批一字未动；golden／idiom／契约／Rust 领域 crate 零改动；
+# 不命名 R-MOVE-2、候选派发模型措辞不动、不连 Game::tick()；sabotage 零改动零 stage。
