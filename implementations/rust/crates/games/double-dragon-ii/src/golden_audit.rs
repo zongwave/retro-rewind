@@ -32,7 +32,7 @@
 //! Tests never write it: a re-recorded golden must be re-pinned by a deliberate
 //! command and named in the commit message.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 
@@ -1009,4 +1009,410 @@ pub fn audit_live() -> Vec<String> {
             .collect(),
         Err(e) => vec![e],
     }
+}
+
+// ---------------------------------------------------------------------------
+// The compile-time reader census
+// ---------------------------------------------------------------------------
+//
+// Everything above takes [`CHANNELS`] as *given*, and that is exactly the seam
+// P5c16 registered as open: nothing forced a **new** golden reader to appear in
+// it. A batch could add a 25th path helper aimed at a directory the scan never
+// walks, or at an extension the scan never looks for, and every test in this
+// crate would stay green — [`probe_world`] only sees the audited directories,
+// and no test ever compared the inventory against the sources.
+//
+// The census closes that seam by deriving the reader set from the sources
+// instead of from somebody remembering it. The test crate embeds every module
+// `lib.rs` declares through `include_str!` and hands [`census`] the snapshot;
+// [`census`] then
+//
+//   * compares the snapshot against [`declared_modules`] — a module is compiled
+//     only if `lib.rs` names it, so that list is a compile-time fact, and a
+//     snapshot that silently falls behind it is a finding rather than a gap —
+//     and
+//   * extracts every zero-argument `pub fn …() -> PathBuf` from each embedded
+//     module with [`path_helpers`], requiring the reader half of the result to
+//     equal `CHANNELS`.
+//
+// A golden reader is therefore *found*, not remembered: adding one to an
+// existing module, adding a module, or naming a helper outside the
+// `default_*_path` convention each fail the census before they can fail to be
+// audited. The naming convention is deliberately **not** the criterion — the
+// structural one (zero arguments, returns `PathBuf`) is — otherwise renaming a
+// helper would be enough to dodge the audit.
+//
+// The comparison fails **closed** in both directions: a helper the scanner
+// cannot see leaves its `CHANNELS` entry looking phantom, and a helper the
+// inventory does not carry shows up unregistered. A weakness in [`path_helpers`]
+// or in [`strip_comments_and_literals`] therefore surfaces as a red test, never
+// as a silent hole. The scanner is not taken on trust either: it has its own
+// test over a probe source with two real signatures and eight rejects — five
+// hidden in comments and literals, three with the wrong shape
+// (`the_helper_scanner_reads_signatures_not_prose`). That probe is not
+// decoration: no file in this crate currently hides a **complete, well-formed**
+// signature in a comment, so comment stripping has no witness in the live
+// census (measured in P5c17 mutation M6 — disabling it reddens that probe test
+// and nothing else). The probe is therefore the only witness that leg has.
+//
+// Verification plumbing still, **not** a rule: no `R-*` name, no phase in
+// [`Game::tick`](crate::Game::tick), no new sampling and no golden touched.
+
+/// The module that performs this audit. It owns path helpers that are *not*
+/// golden readers, so it is censused against [`AUDITOR_PATH_HELPERS`] instead
+/// of against `CHANNELS`.
+pub const AUDITOR_MODULE: &str = "golden_audit";
+
+/// Zero-argument `pub fn …() -> PathBuf` helpers the auditor module may host
+/// without being golden readers. Growing this list is a deliberate edit: any
+/// other new path helper in this crate is a reader and belongs in `CHANNELS`.
+pub const AUDITOR_PATH_HELPERS: &[&str] = &[
+    "crate_dir",
+    "default_manifest_path",
+    "repo_root",
+    "tapes_dir",
+];
+
+/// One `(module, source text)` pair of the compile-time snapshot the test crate
+/// builds with `include_str!`.
+pub type SourceFile = (&'static str, &'static str);
+
+/// One way the reader set derived from the sources can disagree with the
+/// inventory. Each class has its own test, none stands in for another.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CensusFinding {
+    /// `lib.rs` declares a module the snapshot does not carry, so no reader it
+    /// hosts can be seen. The usual cause is a new module added without
+    /// extending the snapshot.
+    ModuleNotInSnapshot {
+        /// Module named in `lib.rs`.
+        module: String,
+    },
+    /// The snapshot carries a module `lib.rs` does not declare: it is never
+    /// compiled, so counting its helpers would audit code that does not exist.
+    SnapshotModuleNotDeclared {
+        /// Module named in the snapshot only.
+        module: String,
+    },
+    /// A path helper in a reader module that `CHANNELS` does not register: a
+    /// golden reader nobody audits.
+    UnregisteredReader {
+        /// `<module>::<fn>`.
+        helper: String,
+    },
+    /// A `CHANNELS` entry with no matching helper in the sources: the inventory
+    /// is auditing a reader that has been removed or renamed.
+    PhantomChannel {
+        /// `<module>::<fn>` as registered.
+        helper: String,
+    },
+    /// A path helper inside the auditor module that the allow-list does not
+    /// carry: either a reader in the wrong module, or a new audit helper whose
+    /// allow-list entry was never written.
+    UnlistedAuditorHelper {
+        /// Function name inside [`AUDITOR_MODULE`].
+        helper: String,
+    },
+    /// An [`AUDITOR_PATH_HELPERS`] entry that no longer names a helper.
+    StaleAuditorHelper {
+        /// Function name no longer present.
+        helper: String,
+    },
+}
+
+impl CensusFinding {
+    /// One-line description for failure messages.
+    pub fn describe(&self) -> String {
+        match self {
+            CensusFinding::ModuleNotInSnapshot { module } => format!(
+                "module `{module}` is declared in lib.rs but missing from the source snapshot: \
+                 the census cannot see any golden reader it hosts"
+            ),
+            CensusFinding::SnapshotModuleNotDeclared { module } => format!(
+                "the source snapshot carries `{module}`, which lib.rs does not declare: it is \
+                 not compiled, so its helpers are not readers"
+            ),
+            CensusFinding::UnregisteredReader { helper } => format!(
+                "`{helper}` returns a PathBuf and is not registered in golden_audit::CHANNELS: \
+                 a golden reader that no audit covers"
+            ),
+            CensusFinding::PhantomChannel { helper } => format!(
+                "CHANNELS registers `{helper}` but no zero-argument PathBuf helper of that name \
+                 exists in the sources any more"
+            ),
+            CensusFinding::UnlistedAuditorHelper { helper } => format!(
+                "`{AUDITOR_MODULE}::{helper}` returns a PathBuf and is not in \
+                 AUDITOR_PATH_HELPERS: a reader in the auditor module, or an allow-list entry \
+                 that was never written"
+            ),
+            CensusFinding::StaleAuditorHelper { helper } => format!(
+                "AUDITOR_PATH_HELPERS lists `{helper}`, which {AUDITOR_MODULE} no longer defines"
+            ),
+        }
+    }
+}
+
+fn is_ident_byte(b: u8) -> bool {
+    b == b'_' || b.is_ascii_alphanumeric()
+}
+
+fn skip_ws(b: &[u8], mut i: usize) -> usize {
+    while i < b.len() && b[i].is_ascii_whitespace() {
+        i += 1;
+    }
+    i
+}
+
+fn ident_end(b: &[u8], mut i: usize) -> usize {
+    while i < b.len() && is_ident_byte(b[i]) {
+        i += 1;
+    }
+    i
+}
+
+/// Length of the `#` run in a raw-string opener at `i` (where `b[i] == b'r'`),
+/// or `None` if this `r` does not start one.
+fn raw_string_hashes(b: &[u8], i: usize) -> Option<usize> {
+    let mut j = i + 1;
+    let mut hashes = 0usize;
+    while b.get(j) == Some(&b'#') {
+        hashes += 1;
+        j += 1;
+    }
+    if b.get(j) == Some(&b'"') {
+        Some(hashes)
+    } else {
+        None
+    }
+}
+
+/// Skip a string body starting at `i`, returning the index just past its
+/// closing delimiter. `raw` selects the `r#"…"#` form, which has no escapes.
+/// An unterminated literal runs to the end of the input, which drops the rest
+/// of the file from the census — a false *negative*, and therefore a red
+/// `PhantomChannel` for whatever `CHANNELS` still registers. Fail-closed.
+fn skip_quoted(b: &[u8], mut i: usize, raw: bool, hashes: usize) -> usize {
+    while i < b.len() {
+        if !raw && b[i] == b'\\' {
+            i += 2;
+            continue;
+        }
+        if b[i] == b'"' {
+            let mut k = i + 1;
+            let mut seen = 0usize;
+            while seen < hashes && b.get(k) == Some(&b'#') {
+                k += 1;
+                seen += 1;
+            }
+            if !raw || seen == hashes {
+                return k;
+            }
+        }
+        i += 1;
+    }
+    i
+}
+
+/// Blank out comments and string literals so prose that *describes* a
+/// signature is not mistaken for one. Block comments nest, as they do in Rust.
+/// Character literals are left alone on purpose: a mis-paired `'` could only
+/// hide a helper, which shows up as `PhantomChannel`, never as a silent pass.
+pub fn strip_comments_and_literals(src: &str) -> String {
+    let b = src.as_bytes();
+    let mut out: Vec<u8> = Vec::with_capacity(b.len());
+    let mut i = 0usize;
+    while i < b.len() {
+        let c = b[i];
+        let prev_ident = i > 0 && is_ident_byte(b[i - 1]);
+        if c == b'/' && b.get(i + 1) == Some(&b'/') {
+            while i < b.len() && b[i] != b'\n' {
+                i += 1;
+            }
+        } else if c == b'/' && b.get(i + 1) == Some(&b'*') {
+            let mut depth = 1usize;
+            i += 2;
+            while i < b.len() && depth > 0 {
+                if b[i] == b'/' && b.get(i + 1) == Some(&b'*') {
+                    depth += 1;
+                    i += 2;
+                } else if b[i] == b'*' && b.get(i + 1) == Some(&b'/') {
+                    depth -= 1;
+                    i += 2;
+                } else {
+                    i += 1;
+                }
+            }
+            out.push(b' ');
+        } else if c == b'"' {
+            i = skip_quoted(b, i + 1, false, 0);
+            out.push(b' ');
+        } else if c == b'b' && !prev_ident && b.get(i + 1) == Some(&b'"') {
+            i = skip_quoted(b, i + 2, false, 0);
+            out.push(b' ');
+        } else if let Some(hashes) = raw_string_hashes(b, i).filter(|_| !prev_ident) {
+            let open = i + 1 + hashes;
+            i = skip_quoted(b, open + 1, true, hashes);
+            out.push(b' ');
+        } else {
+            out.push(c);
+            i += 1;
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// Module names declared by a `lib.rs`-shaped file: every `mod <name>;`,
+/// `pub` or not. A block body (`mod tests { … }`) is not a declaration.
+pub fn declared_modules(lib_src: &str) -> Vec<String> {
+    let code = strip_comments_and_literals(lib_src);
+    let b = code.as_bytes();
+    let mut out = Vec::new();
+    let mut i = 0usize;
+    while i + 3 <= b.len() {
+        let starts = &b[i..i + 3] == b"mod"
+            && (i == 0 || !is_ident_byte(b[i - 1]))
+            && b.get(i + 3).is_some_and(|c| c.is_ascii_whitespace());
+        if starts {
+            let start = skip_ws(b, i + 3);
+            let end = ident_end(b, start);
+            let after = skip_ws(b, end);
+            if end > start && b.get(after) == Some(&b';') {
+                out.push(String::from_utf8_lossy(&b[start..end]).into_owned());
+                i = after + 1;
+                continue;
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
+/// Does the signature continue `() -> PathBuf` (bare or `std::path::PathBuf`)?
+/// `i` must sit on the helper's `(`. Anything with parameters is not a reader
+/// helper, and `Option<PathBuf>` / `Vec<PathBuf>` are not path helpers either.
+fn returns_path_buf(b: &[u8], paren: usize) -> bool {
+    if b.get(paren) != Some(&b'(') {
+        return false;
+    }
+    let close = skip_ws(b, paren + 1);
+    if b.get(close) != Some(&b')') {
+        return false;
+    }
+    let arrow = skip_ws(b, close + 1);
+    if !b[arrow..].starts_with(b"->") {
+        return false;
+    }
+    let mut i = skip_ws(b, arrow + 2);
+    loop {
+        let start = i;
+        i = ident_end(b, i);
+        if i == start {
+            return false;
+        }
+        let next = skip_ws(b, i);
+        if b[next..].starts_with(b"::") {
+            i = skip_ws(b, next + 2);
+            continue;
+        }
+        return &b[start..i] == b"PathBuf" && b.get(i) != Some(&b'<');
+    }
+}
+
+/// Every zero-argument `pub fn <name>() -> PathBuf` in one module's source, in
+/// file order. This is the census's one structural criterion for "this function
+/// hands out the path of a data file": the `default_*_path` naming convention is
+/// not required, because a convention can be renamed away and a type cannot.
+pub fn path_helpers(src: &str) -> Vec<String> {
+    let code = strip_comments_and_literals(src);
+    let b = code.as_bytes();
+    let mut out = Vec::new();
+    let mut i = 0usize;
+    while i + 6 <= b.len() {
+        let starts = &b[i..i + 6] == b"pub fn"
+            && (i == 0 || !is_ident_byte(b[i - 1]))
+            && b.get(i + 6).is_some_and(|c| c.is_ascii_whitespace());
+        if starts {
+            let start = skip_ws(b, i + 6);
+            let end = ident_end(b, start);
+            if end > start {
+                if returns_path_buf(b, skip_ws(b, end)) {
+                    out.push(String::from_utf8_lossy(&b[start..end]).into_owned());
+                }
+                i = end;
+                continue;
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
+/// Derive the reader set from the sources and compare it with the inventory.
+/// An empty result is the only acceptable answer for a real snapshot; each
+/// finding class has its own test in `tests/golden_audit.rs`.
+pub fn census(snapshot: &[SourceFile], lib_src: &str, channels: &[Channel]) -> Vec<CensusFinding> {
+    let mut findings = Vec::new();
+
+    let names = declared_modules(lib_src);
+    let declared: BTreeSet<&str> = names.iter().map(String::as_str).collect();
+    let snapped: BTreeSet<&str> = snapshot.iter().map(|(module, _)| *module).collect();
+    for module in declared.difference(&snapped) {
+        findings.push(CensusFinding::ModuleNotInSnapshot {
+            module: (*module).to_string(),
+        });
+    }
+    for module in snapped.difference(&declared) {
+        findings.push(CensusFinding::SnapshotModuleNotDeclared {
+            module: (*module).to_string(),
+        });
+    }
+
+    let mut readers: BTreeSet<String> = BTreeSet::new();
+    let mut auditor: BTreeSet<String> = BTreeSet::new();
+    for (module, src) in snapshot {
+        // Only a module `lib.rs` declares is compiled, so only one is a reader;
+        // a snapshot entry lib.rs dropped is already reported above, and
+        // counting its helpers as readers would be a false claim.
+        if !declared.contains(module) {
+            continue;
+        }
+        for helper in path_helpers(src) {
+            if *module == AUDITOR_MODULE {
+                auditor.insert(helper);
+            } else {
+                readers.insert(format!("{module}::{helper}"));
+            }
+        }
+    }
+
+    let registered: BTreeSet<&str> = channels.iter().map(|c| c.helper).collect();
+    for helper in &readers {
+        if !registered.contains(helper.as_str()) {
+            findings.push(CensusFinding::UnregisteredReader {
+                helper: helper.clone(),
+            });
+        }
+    }
+    for helper in &registered {
+        if !readers.contains(*helper) {
+            findings.push(CensusFinding::PhantomChannel {
+                helper: (*helper).to_string(),
+            });
+        }
+    }
+    for helper in &auditor {
+        if !AUDITOR_PATH_HELPERS.contains(&helper.as_str()) {
+            findings.push(CensusFinding::UnlistedAuditorHelper {
+                helper: helper.clone(),
+            });
+        }
+    }
+    for helper in AUDITOR_PATH_HELPERS {
+        if !auditor.contains(*helper) {
+            findings.push(CensusFinding::StaleAuditorHelper {
+                helper: (*helper).to_string(),
+            });
+        }
+    }
+    findings
 }

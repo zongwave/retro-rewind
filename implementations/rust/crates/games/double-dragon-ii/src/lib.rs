@@ -175,6 +175,18 @@
 //! whether the recording is faithful — that claim stays with the JS producer's
 //! evidence documents.
 //!
+//! The inventory itself used to be a handwritten list, which P5c16 registered as
+//! its own open gap: a 25th path helper aimed outside the audited directory
+//! would have joined no list and tripped no test. [`golden_audit::census`]
+//! removes that seam — the test crate embeds every module `lib.rs` declares with
+//! `include_str!`, so the set of zero-argument `pub fn …() -> PathBuf` helpers is
+//! read out of the sources at compile time and must equal [`CHANNELS`](golden_audit::CHANNELS),
+//! and the snapshot must in turn equal `lib.rs`'s own module list (a module is
+//! compiled only if `lib.rs` names it, so that side cannot drift silently). A new
+//! reader is now *found* rather than remembered, in either direction: an
+//! unregistered helper and a channel whose helper has vanished are both findings.
+//! Same boundary as the pins — plumbing, no `R-*` name, no phase, no sampling.
+//!
 //! Uncertainty policy: addresses/semantics are only asserted where the JS
 //! idiom layer or the battle-tested bot reader provides evidence; anything
 //! else stays `TODO(evidence)` — never guessed into existence.
@@ -215,11 +227,13 @@ pub use gate::{
 pub use gate_grid::{GateGrid, GateLive};
 pub use golden_audit::{
     active_overrides, audit as audit_golden, audit_live as audit_golden_live, audited_dirs,
-    consumed_relative_paths, default_manifest_path, hash_file, helper_for, probe_world,
-    repo_relative, resolve as resolve_golden_helper, sha256_hex, tapes_dir, Channel, Entry,
-    Finding as GoldenFinding, Kind as GoldenKind, Manifest as GoldenManifest, World as GoldenWorld,
-    AUDITED_EXTENSIONS, CHANNELS as GOLDEN_CHANNELS, HEADER as GOLDEN_MANIFEST_HEADER,
-    OVERRIDE_ENV_VARS as GOLDEN_OVERRIDE_ENV_VARS,
+    census as census_golden_readers, consumed_relative_paths, declared_modules,
+    default_manifest_path, hash_file, helper_for, path_helpers, probe_world, repo_relative,
+    resolve as resolve_golden_helper, sha256_hex, strip_comments_and_literals, tapes_dir,
+    CensusFinding, Channel, Entry, Finding as GoldenFinding, Kind as GoldenKind,
+    Manifest as GoldenManifest, SourceFile, World as GoldenWorld, AUDITED_EXTENSIONS,
+    AUDITOR_MODULE, AUDITOR_PATH_HELPERS, CHANNELS as GOLDEN_CHANNELS,
+    HEADER as GOLDEN_MANIFEST_HEADER, OVERRIDE_ENV_VARS as GOLDEN_OVERRIDE_ENV_VARS,
 };
 // `gate` already owns the short names `Gate` and `Exit` at crate root, so the
 // seventh channel's types travel under prefixed aliases rather than shadowing
