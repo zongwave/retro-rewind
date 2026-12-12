@@ -1,0 +1,253 @@
+== P5b46 写形态表回改的影响面量化 ==
+[S1] 当前文件 F 表逐条审计（opcode 语义取自本仓库 core/cpu/mos6502.js 的 SPEC，不手写清单）
+   当前表条目 39 条（基线表 29 条）；解码器认定的写形态 opcode（WRC 词族且非累加器形）39 条
+   分类（对象＝当前表 39 条）：吻合 39／非写指令条目 0／标签错 0／缺失 0
+   基线表来自 evidence/p5b46_decayreach_static_F_pre.js（29 条）　当前文件表 39 条
+[S2] 建议表（＝解码器推导的 39 项）与 P5b45 独立写的 WF 表（39 项）对比
+   只在解码器侧=　只在 WF 侧=　mn/md 不符=
+[S3] 逐地址影响面（口径＝站点数：全量／已证且对齐／再按 WRC 筛）
+   旧列＝基线表的站点集合；新列＝解码器推导表（＝建议表）的站点集合；当前表是否已换成建议表由 [S6]/C1 单独判
+   $0043  旧 133/117/117  →  新 136/117/117  （新增 3／移除 0；其中已证对齐 ＋0／－0　只动未归属桶＝不影响任何已发表名册）  来路：decayreach_static [W2]/[W2c]/[W5]（census(A3) 三处）
+        ＋ ph$26585|0x46|LSR zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$27ac0|0x26|ROL zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$27bac|0x26|ROL zp|未归属|inP=0|al=0  (不可反解/未对齐)
+   $0055  旧 97/71/71  →  新 106/71/71  （新增 9／移除 0；其中已证对齐 ＋0／－0　只动未归属桶＝不影响任何已发表名册）  来路：decayreach_static [W3]（census(A55)）
+        ＋ ph$00e66|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$03097|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$07e46|0x66|ROR zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$07e4e|0x66|ROR zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$07e56|0x66|ROR zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$07e5e|0x66|ROR zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$33251|0x26|ROL zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$3ebbe|0x66|ROR zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$3ebc3|0x66|ROR zp|未归属|inP=0|al=0  (不可反解/未对齐)
+   $004A  旧 143/87/87  →  新 151/87/87  （新增 8／移除 0；其中已证对齐 ＋0／－0　只动未归属桶＝不影响任何已发表名册）  来路：decayreach_static [W3]（census(A4A)）
+        ＋ ph$04642|0x86|STX zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$17d50|0x46|LSR zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$25630|0x26|ROL zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$305c2|0x84|STY zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$3ed15|0x46|LSR zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$3f092|0x46|LSR zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$3f0af|0x46|LSR zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$3f10e|0x46|LSR zp|未归属|inP=0|al=0  (不可反解/未对齐)
+   $00BF  旧 33/13/13  →  新 33/13/13  （新增 0／移除 0；其中已证对齐 ＋0／－0　只动未归属桶＝不影响任何已发表名册）  来路：decayreach_static [W3] ＋ bfreach_static:98（census(ABF)）
+   $00C7  旧 80/73/73  →  新 135/73/73  （新增 55／移除 0；其中已证对齐 ＋0／－0　只动未归属桶＝不影响任何已发表名册）  来路：decayreach_static [W3]（census(AC7)）
+        ＋ ph$00e64|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$01310|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$01621|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$01ae1|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$01b73|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$01f3e|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$020fe|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$0213d|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$0219b|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$021da|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$02257|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$022b6|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$0237a|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$026d2|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$0270c|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$02768|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$02eb8|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$03095|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$034f7|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$03a80|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$066fa|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$071bc|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$071c4|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$0fbb8|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$20f8e|0xee|INC abs|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$20f9e|0xee|INC abs|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$21f8e|0xee|INC abs|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$21f9e|0xee|INC abs|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$22713|0x86|STX zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$22f8e|0xee|INC abs|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$22f9e|0xee|INC abs|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$23f8e|0xee|INC abs|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$23f9e|0xee|INC abs|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$24f8e|0xee|INC abs|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$24f9e|0xee|INC abs|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$25f8e|0xee|INC abs|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$25f9e|0xee|INC abs|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$26f8e|0xee|INC abs|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$26f9e|0xee|INC abs|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$27f8e|0xee|INC abs|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$27f9e|0xee|INC abs|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$28f8e|0xee|INC abs|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$28f9e|0xee|INC abs|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$2af8e|0xee|INC abs|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$2af9e|0xee|INC abs|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$2d8f1|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$2e951|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$3a3ce|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$3d6bd|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$3e0e9|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$3eb6c|0x46|LSR zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$3ee9c|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$3eea1|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$3efac|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$3efb1|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+   $0029  旧 284/190/190  →  新 313/199/199  （新增 29／移除 0；其中已证对齐 ＋9／－0　★影响已发表名册）  来路：streamptr_static:115（$29 指针低位）
+        ＋ ph$0165e|0x26|ROL zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$01854|0x26|ROL zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$01dec|0x26|ROL zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$023b8|0x26|ROL zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$023f8|0x26|ROL zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$02498|0x26|ROL zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$024d8|0x26|ROL zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$02518|0x26|ROL zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$02558|0x26|ROL zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$02598|0x26|ROL zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$025d8|0x26|ROL zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$02618|0x26|ROL zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$04423|0x84|STY zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$1463d|0x26|ROL zp|slot_stream_interp|inP=1|al=0  (不可反解/未对齐)
+        ＋ ph$1a760|0x46|LSR zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$1b44d|0x86|STX zp|scene_mode3_service_b37f|inP=1|al=1  stx $29
+        ＋ ph$1b669|0x86|STX zp|scene_mode6_service_b5b9|inP=1|al=1  stx $29
+        ＋ ph$1b845|0xe6|INC zp|scene_mode7_service_b7ff|inP=1|al=1  inc $29
+        ＋ ph$1b847|0xe6|INC zp|scene_mode7_service_b7ff|inP=1|al=1  inc $29
+        ＋ ph$1b853|0xc6|DEC zp|scene_mode7_service_b7ff|inP=1|al=1  dec $29
+        ＋ ph$1b855|0xc6|DEC zp|scene_mode7_service_b7ff|inP=1|al=1  dec $29
+        ＋ ph$1b986|0x46|LSR zp|scene_alarm_arms_bars_b915|inP=1|al=1  lsr $29
+        ＋ ph$1b9eb|0x86|STX zp|scene_svc_countdown_b99d|inP=1|al=1  stx $29
+        ＋ ph$1d811|0xe6|INC zp|ram_clear_0300_dead_d803|inP=1|al=1  inc $29
+        ＋ ph$1d8b4|0x66|ROR zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$1dca9|0x66|ROR zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$3d4a5|0x46|LSR zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$3d6c6|0x46|LSR zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$3e0be|0x46|LSR zp|未归属|inP=0|al=0  (不可反解/未对齐)
+   $002A  旧 191/172/172  →  新 212/184/184  （新增 21／移除 0；其中已证对齐 ＋12／－0　★影响已发表名册）  来路：streamptr_static:115（$2A 指针高位）
+        ＋ ph$04600|0x86|STX zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$04609|0x86|STX zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$04625|0x86|STX zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$09e91|0x26|ROL zp|fixed_point_mul_dispatch|inP=1|al=1  rol $2a
+        ＋ ph$0a2e5|0xc6|DEC zp|dist_sweep_body_a2af|inP=1|al=1  dec $2a
+        ＋ ph$0ace3|0x26|ROL zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$1b463|0x86|STX zp|scene_mode3_service_b37f|inP=1|al=1  stx $2a
+        ＋ ph$1b66b|0x84|STY zp|scene_mode6_service_b5b9|inP=1|al=1  sty $2a
+        ＋ ph$1b86b|0x86|STX zp|scene_mode7_service_b7ff|inP=1|al=1  stx $2a
+        ＋ ph$1c9a5|0x26|ROL zp|record_ptr_c997|inP=1|al=1  rol $2a
+        ＋ ph$1cdf5|0x86|STX zp|cmd_script_dispatch_cdc6|inP=1|al=1  stx $2a
+        ＋ ph$1d815|0xe6|INC zp|ram_clear_0300_dead_d803|inP=1|al=1  inc $2a
+        ＋ ph$1d8b2|0x46|LSR zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$1dca7|0x46|LSR zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$1df15|0x26|ROL zp|camera_scroll_metrics|inP=1|al=1  rol $2a
+        ＋ ph$1df1e|0x66|ROR zp|camera_scroll_metrics|inP=1|al=1  ror $2a
+        ＋ ph$1df8f|0x26|ROL zp|camera_scroll_metrics|inP=1|al=1  rol $2a
+        ＋ ph$1df98|0x66|ROR zp|camera_scroll_metrics|inP=1|al=1  ror $2a
+        ＋ ph$30ca2|0x26|ROL zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$394a2|0x26|ROL zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$3ebf5|0x46|LSR zp|未归属|inP=0|al=0  (不可反解/未对齐)
+   $000E  旧 92/6/6  →  新 103/7/7  （新增 14／移除 3；其中已证对齐 ＋1／－0　★影响已发表名册）  来路：streamptr_static:219
+        ＋ ph$04141|0x86|STX zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$1e85f|0xe6|INC zp|collect_sort_entities|inP=1|al=1  inc $e
+        ＋ ph$2521e|0x66|ROR zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$28614|0x46|LSR zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$2aba9|0x84|STY zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$2c439|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$33cee|0x8c|STY abs|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$344c5|0xe6|INC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$34696|0xc6|DEC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$34dc7|0x84|STY zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$352e8|0x26|ROL zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$36632|0xe6|INC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$37922|0xe6|INC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$3b84d|0x26|ROL zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        － ph$2c15e|0x1c|INC absX|未归属|inP=0|al=0  (不可反解/未对齐)
+        － ph$33026|0x1c|INC absX|未归属|inP=0|al=0  (不可反解/未对齐)
+        － ph$3bd93|0x1c|INC absX|未归属|inP=0|al=0  (不可反解/未对齐)
+   $0034  旧 31/18/18  →  新 33/18/18  （新增 2／移除 0；其中已证对齐 ＋0／－0　只动未归属桶＝不影响任何已发表名册）  来路：station_guard GATEBITS ＋ idx434_forensics EXTRA
+        ＋ ph$0fc8c|0x46|LSR zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$3fb7a|0x46|LSR zp|未归属|inP=0|al=0  (不可反解/未对齐)
+   $0035  旧 23/20/20  →  新 25/20/20  （新增 2／移除 0；其中已证对齐 ＋0／－0　只动未归属桶＝不影响任何已发表名册）  来路：station_guard GATEBITS ＋ idx434_forensics EXTRA
+        ＋ ph$0462f|0x86|STX zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$0bc0f|0x26|ROL zp|未归属|inP=0|al=0  (不可反解/未对齐)
+   $003C  旧 65/26/26  →  新 68/26/26  （新增 8／移除 5；其中已证对齐 ＋0／－0　只动未归属桶＝不影响任何已发表名册）  来路：station_guard GATEBITS ＋ idx434_forensics EXTRA
+        ＋ ph$05aed|0xce|DEC abs|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$0777e|0x26|ROL zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$266fd|0x66|ROR zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$2c9cd|0x8e|STX abs|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$309e4|0xe6|INC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$332cd|0x26|ROL zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$36456|0x26|ROL zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$36936|0x66|ROR zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        － ph$219a6|0x1c|INC absX|未归属|inP=0|al=0  (不可反解/未对齐)
+        － ph$2c6fe|0x1c|INC absX|未归属|inP=0|al=0  (不可反解/未对齐)
+        － ph$30c0d|0x1c|INC absX|未归属|inP=0|al=0  (不可反解/未对齐)
+        － ph$32e09|0x1c|INC absX|未归属|inP=0|al=0  (不可反解/未对齐)
+        － ph$3940d|0x1c|INC absX|未归属|inP=0|al=0  (不可反解/未对齐)
+   $003D  旧 2/1/1  →  新 7/2/2  （新增 5／移除 0；其中已证对齐 ＋1／－0　★影响已发表名册）  来路：station_guard GATEBITS ＋ idx434_forensics EXTRA
+        ＋ ph$040b1|0x86|STX zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$040b9|0x86|STX zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$19612|0x84|STY zp|player_spawn_init_95ad|inP=1|al=1  sty $3d
+        ＋ ph$33a4f|0x66|ROR zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$38016|0x2e|ROL abs|未归属|inP=0|al=0  (不可反解/未对齐)
+   $00F1  旧 20/12/12  →  新 27/15/15  （新增 7／移除 0；其中已证对齐 ＋3／－0　★影响已发表名册）  来路：station_guard GATEBITS（等待环放行条件）
+        ＋ ph$1eb5e|0xe6|INC zp|alt_frame_handler|inP=1|al=1  inc $f1
+        ＋ ph$1eb92|0xe6|INC zp|frame_handler_f0|inP=1|al=1  inc $f1
+        ＋ ph$1ebf7|0xe6|INC zp|nmi_handler|inP=1|al=1  inc $f1
+        ＋ ph$1f174|0x86|STX zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$2f8b9|0xe6|INC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$31699|0xe6|INC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+        ＋ ph$3bea2|0xe6|INC zp|未归属|inP=0|al=0  (不可反解/未对齐)
+   $0422  旧 5/5/5  →  新 6/6/6  （新增 1／移除 0；其中已证对齐 ＋1／－0　★影响已发表名册）  来路：station_guard GATEBITS（记录游标低位）
+        ＋ ph$194e7|0xee|INC abs|stage_advance_94a7|inP=1|al=1  inc $0422
+   $0423  旧 3/3/3  →  新 19/19/19  （新增 16／移除 0；其中已证对齐 ＋16／－0　★影响已发表名册）  来路：station_guard GATEBITS（记录游标高位）
+        ＋ ph$188c2|0xee|INC abs|skip_tramp_88c2|inP=1|al=1  inc $0423
+        ＋ ph$188e9|0xee|INC abs|rec_eq4_88c9|inP=1|al=1  inc $0423
+        ＋ ph$1893c|0xee|INC abs|script_flag_dispatch_88f0|inP=1|al=1  inc $0423
+        ＋ ph$189f0|0xee|INC abs|attract_flag_89e9|inP=1|al=1  inc $0423
+        ＋ ph$18b40|0xee|INC abs|stage_slot_svc_8b25|inP=1|al=1  inc $0423
+        ＋ ph$18bb5|0xee|INC abs|pad_hint_gate_8b56|inP=1|al=1  inc $0423
+        ＋ ph$18bc1|0xee|INC abs|far_skip_8bbc|inP=1|al=1  inc $0423
+        ＋ ph$18bdf|0xee|INC abs|timer_tick1_8bc8|inP=1|al=1  inc $0423
+        ＋ ph$18c03|0xee|INC abs|timer_tick4_8be6|inP=1|al=1  inc $0423
+        ＋ ph$18c39|0xee|INC abs|swing_svc_8c0a|inP=1|al=1  inc $0423
+        ＋ ph$18cdd|0xee|INC abs|boss_meter_8c5b|inP=1|al=1  inc $0423
+        ＋ ph$18e7f|0xee|INC abs|hold_timer_8e60|inP=1|al=1  inc $0423
+        ＋ ph$192c8|0xee|INC abs|cmd_next_92c6|inP=1|al=1  inc $0423
+        ＋ ph$196bc|0xee|INC abs|grab_pair_service_9683|inP=1|al=1  inc $0423
+        ＋ ph$1973d|0xee|INC abs|grab_pair_service_9683|inP=1|al=1  inc $0423
+        ＋ ph$19909|0xee|INC abs|pad_select_service_98e4|inP=1|al=1  inc $0423
+   $0432  旧 7/7/7  →  新 8/8/8  （新增 1／移除 0；其中已证对齐 ＋1／－0　★影响已发表名册）  来路：station_guard GATEBITS ＋ idx434_forensics KEYS
+        ＋ ph$1ee59|0x8c|STY abs|attract_screen_init_ee28|inP=1|al=1  sty $0432
+   $0433  旧 1/1/1  →  新 2/2/2  （新增 1／移除 0；其中已证对齐 ＋1／－0　★影响已发表名册）  来路：station_guard GATEBITS ＋ idx434_forensics KEYS
+        ＋ ph$1ee6e|0x8c|STY abs|attract_screen_init_ee28|inP=1|al=1  sty $0433
+   $0434  旧 1/1/1  →  新 3/3/3  （新增 2／移除 0；其中已证对齐 ＋2／－0　★影响已发表名册）  来路：station_guard GATEBITS ＋ idx434_forensics KEYS
+        ＋ ph$1f4e6|0xee|INC abs|scroll_dir_service_f49f|inP=1|al=1  inc $0434
+        ＋ ph$1f4f9|0xce|DEC abs|scroll_dir_service_f49f|inP=1|al=1  dec $0434
+   $0435  旧 3/3/3  →  新 6/6/6  （新增 3／移除 0；其中已证对齐 ＋3／－0　★影响已发表名册）  来路：idx434_forensics KEYS
+        ＋ ph$1f4ba|0xee|INC abs|scroll_dir_service_f49f|inP=1|al=1  inc $0435
+        ＋ ph$1f4d1|0xce|DEC abs|scroll_dir_service_f49f|inP=1|al=1  dec $0435
+        ＋ ph$1f50a|0xee|INC abs|scroll_dir_service_f49f|inP=1|al=1  inc $0435
+   $063F  旧 14/14/14  →  新 15/15/15  （新增 1／移除 0；其中已证对齐 ＋1／－0　★影响已发表名册）  来路：station_guard GATEBITS ＋ idx434_forensics EXTRA
+        ＋ ph$1f5be|0x8e|STX abs|pump_park3_f5bc|inP=1|al=1  stx $063f
+[S4] 旧表里那条 0x1c（解码器＝nop $xxxx,X，非写指令）在审计地址集上产生的站点（这一项读的是错标签的后果规模，与当前表是否已删它无关）
+   审计地址集命中 8 条：{"$003C":["ph$219a6 log$99A6","ph$2c6fe log$86FE","ph$30c0d log$8C0D","ph$32e09 log$AE09","ph$3940d log$940D"],"$000E":["ph$2c15e log$815E","ph$33026 log$B026","ph$3bd93 log$BD93"]}
+   全 ROM `0x1c` 出现 1664 次，其中操作数落在零页（<0x100，zp 形态也能匹配到）的 190 次
+[S5] 交叉验证（对照数取自已交付 evidence/p5b45_main_a.txt 的 [S1]/[S5] 行）
+   $0432  P5b45 名册=8 站　新表已证对齐=8 站  ✓ 且逐站（物理址＋mn＋md）全等
+   $0433  P5b45 名册=2 站　新表已证对齐=2 站  ✓ 且逐站（物理址＋mn＋md）全等
+   $0434  P5b45 名册=3 站　新表已证对齐=3 站  ✓ 且逐站（物理址＋mn＋md）全等
+   $0435  P5b45 名册=6 站　新表已证对齐=6 站  ✓ 且逐站（物理址＋mn＋md）全等
+   $0034  完整形态 P5b45=18 新表已证对齐=18  ✓　census P5b45=18 旧表已证对齐=18  ✓
+   $0035  完整形态 P5b45=20 新表已证对齐=20  ✓　census P5b45=20 旧表已证对齐=20  ✓
+   $003C  完整形态 P5b45=26 新表已证对齐=26  ✓　census P5b45=26 旧表已证对齐=26  ✓
+   $003D  完整形态 P5b45=2 新表已证对齐=2  ✓　census P5b45=1 旧表已证对齐=1  ✓
+   $063F  完整形态 P5b45=15 新表已证对齐=15  ✓　census P5b45=14 旧表已证对齐=14  ✓
+[S6] 等式核对（本地复刻的站点集合 ≡ 已发表 decayreach_static.census() 的真实输出；只比站点身份字段）
+   当前表复刻 vs 真实 census() 不符的地址=[]　（这一侧是复刻保真证人＝C4，必须为零）
+   基线表复刻 vs 真实 census() 不符的地址数=19["$0043","$0055","$004A","$00C7","$0029","$002A","$000E","$0034","$0035","$003C","$003D","$00F1","$0422","$0423","$0432","$0433","$0434","$0435","$063F"]　（已回改时这里不为零是预期：只说明基线表确实与当前表不同，不是判据）
+   ⇒ 当前 decayreach_static.js 的字节＝已回改（当前 F 的键集与 mn/md 声明 ≡ 解码器推导表）
+[快照] 已写 evidence/p5b46_census_snapshot.json
+[S7] 受影响面总结：已发表名册会变的地址＝$0029 $002A $000E $003D $00F1 $0422 $0423 $0432 $0433 $0434 $0435 $063F；其余地址只动「未归属／未对齐」那一桶
+[S8] 假形态专项：非写指令条目（无）在 20 个审计地址上产生的站点=0
+[PASS] C1 声明的表状态与实测一致（fixed ⇔ 标签错=0 且 非写条目=0 且 缺失=0；unfixed ⇔ 至少一项非零；两种情形都要求四分类无遗漏）　声明＝fixed　实测 吻合=39 非写条目=0 标签错=0 缺失=0／当前表 39 条；四分类合计=39
+[PASS] C2 建议表与 P5b45 独立写的 WF 表集合相同（两侧都不是手抄：一侧由解码器推导，一侧来自已交付工具字节）　只在解码器侧=0 只在 WF 侧=0 mn/md 不符=0
+[PASS] C3 当前表复现 P5b45 已交付读数（四个索引字节＝逐站集合全等；六个门控字节＝已证对齐口径的计数相等；census 侧对基线表）　共 14 项全等
+[PASS] C4 复刻保真：当前表的本地复刻 ≡ 已发表 decayreach_static.census() 真实输出（逐地址零失配）　不符地址=[]（当前表 39 条；状态＝已回改（当前 F 的键集与 mn/md 声明 ≡ 解码器推导表））
+[PASS] C5 差集逐条都有 opcode 与解码文本（未归属／未对齐者显式标注，不拿空串冒充）　缺文本=0
+[PASS] C6 受影响面清单非空且逐地址已注来路（每个地址都写着它属于哪个已发表调用点）　地址 20 个，其中名册变化 12 个
+[PASS] C7 假形态站点为零（被解码器判为非写指令的条目，在审计地址集上不产生任何站点）　假站点=0／非写条目 无
+[总计] 7/7 PASS（另有 0 条 OBS）

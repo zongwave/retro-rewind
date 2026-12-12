@@ -1,0 +1,87 @@
+# P5b46 三个 census() 静态消费者：回改前 vs 回改后 stdout 差异逐行清单
+# 方法＝回改前用当时的 decayreach_static.js 跑一遍存档（*_before），回改后用同一份消费者工具字节跑两遍（*_a/*_b）；
+# 消费者工具本身一字未改，变的只有 decayreach_static.js 的 F 表。三个工具各自跑两遍，两遍 stdout 逐字节相同（cmp）。
+# 判定口径＝差异行必须逐行可解释：只允许 census 派生的计数行与站点行；bfreach_static 一份必须完全不变。
+
+=== decayreach_static：两跑逐字节相同=True；与回改前差异行=9 ===
+# 判读：$0043 名册不变（全量 133→136，三条新站全部落在未归属/未对齐桶）
+80,81c80,81
+<     总形态命中=133  落在已证 spans 且指令边界对齐=117  未归属/未对齐=16
+<     形态分布=[["ASL zp",12],["INC zpX",1],["STA (zp,X)",3],["STA absY",21],["STA zp",4],["STA zpX",88],["STY zpX",4]]
+---
+>     总形态命中=136  落在已证 spans 且指令边界对齐=117  未归属/未对齐=19
+>     形态分布=[["ASL zp",12],["INC zpX",1],["LSR zp",1],["ROL zp",2],["STA (zp,X)",3],["STA absY",21],["STA zp",4],["STA zpX",88],["STY zpX",4]]
+262c262
+<     [W2c] 形态命中但**未落在已证 spans／未对齐**的 16 条（字节巧合或归属缺口，不参与到达能力）：
+---
+>     [W2c] 形态命中但**未落在已证 spans／未对齐**的 19 条（字节巧合或归属缺口，不参与到达能力）：
+275a276,278
+>       ph$26585 log$A585  LSR zp  归属=无 对齐=false
+>       ph$27ac0 log$BAC0  ROL zp  归属=无 对齐=false
+>       ph$27bac log$BBAC  ROL zp  归属=无 对齐=false
+
+=== streamptr_static：两跑逐字节相同=True；与回改前差异行=32 ===
+# 判读：$29 已证对齐 190→199、$2A 172→184、$0E 6→7；逐站行都带例程归属与指令文本
+6c6
+< ### $29 指针低位（基址 0x29）：形态命中 284｜已证 spans 且指令边界对齐 190｜其中**间接写出站**（STA (zp),Y / (zp,X)＝经指针写内存，不是写指针）2｜**真写指针**（自有基址存储/RMW）188｜落在流程序家族内的 8
+---
+> ### $29 指针低位（基址 0x29）：形态命中 313｜已证 spans 且指令边界对齐 199｜其中**间接写出站**（STA (zp),Y / (zp,X)＝经指针写内存，不是写指针）2｜**真写指针**（自有基址存储/RMW）197｜落在流程序家族内的 8
+138a139
+>     │ ph$1b44d  stx $29              scene_mode3_service_b37f                 自有基址
+139a141
+>     │ ph$1b669  stx $29              scene_mode6_service_b5b9                 自有基址
+140a143,147
+>     │ ph$1b845  inc $29              scene_mode7_service_b7ff                 自有基址
+>     │ ph$1b847  inc $29              scene_mode7_service_b7ff                 自有基址
+>     │ ph$1b853  dec $29              scene_mode7_service_b7ff                 自有基址
+>     │ ph$1b855  dec $29              scene_mode7_service_b7ff                 自有基址
+>     │ ph$1b986  lsr $29              scene_alarm_arms_bars_b915               自有基址
+141a149
+>     │ ph$1b9eb  stx $29              scene_svc_countdown_b99d                 自有基址
+168a177
+>     │ ph$1d811  inc $29              ram_clear_0300_dead_d803                 自有基址
+199c208
+<     └ 盲区声明：形态普查按**写指令自身基址**筛 ⇒ 看不见 ①变基址别名（如 sta $20,X 且 X=9）②栈回传（pla 后由别处 sta $29）之外的间接改写 ③未归属 spans 的 94 条形态命中。
+---
+>     └ 盲区声明：形态普查按**写指令自身基址**筛 ⇒ 看不见 ①变基址别名（如 sta $20,X 且 X=9）②栈回传（pla 后由别处 sta $29）之外的间接改写 ③未归属 spans 的 114 条形态命中。
+201c210
+< ### $2A 指针高位（基址 0x2a）：形态命中 191｜已证 spans 且指令边界对齐 172｜其中**间接写出站**（STA (zp),Y / (zp,X)＝经指针写内存，不是写指针）0｜**真写指针**（自有基址存储/RMW）172｜落在流程序家族内的 8
+---
+> ### $2A 指针高位（基址 0x2a）：形态命中 212｜已证 spans 且指令边界对齐 184｜其中**间接写出站**（STA (zp),Y / (zp,X)＝经指针写内存，不是写指针）0｜**真写指针**（自有基址存储/RMW）184｜落在流程序家族内的 8
+222a232
+>     │ ph$09e91  rol $2a              fixed_point_mul_dispatch                 自有基址
+228a239
+>     │ ph$0a2e5  dec $2a              dist_sweep_body_a2af                     自有基址
+317a329
+>     │ ph$1b463  stx $2a              scene_mode3_service_b37f                 自有基址
+318a331
+>     │ ph$1b66b  sty $2a              scene_mode6_service_b5b9                 自有基址
+319a333
+>     │ ph$1b86b  stx $2a              scene_mode7_service_b7ff                 自有基址
+336a351
+>     │ ph$1c9a5  rol $2a              record_ptr_c997                          自有基址
+339a355
+>     │ ph$1cdf5  stx $2a              cmd_script_dispatch_cdc6                 自有基址
+347a364
+>     │ ph$1d815  inc $2a              ram_clear_0300_dead_d803                 自有基址
+357a375,376
+>     │ ph$1df15  rol $2a              camera_scroll_metrics                    自有基址
+>     │ ph$1df1e  ror $2a              camera_scroll_metrics                    自有基址
+359a379,380
+>     │ ph$1df8f  rol $2a              camera_scroll_metrics                    自有基址
+>     │ ph$1df98  ror $2a              camera_scroll_metrics                    自有基址
+377c398
+<     └ 盲区声明：形态普查按**写指令自身基址**筛 ⇒ 看不见 ①变基址别名（如 sta $20,X 且 X=9）②栈回传（pla 后由别处 sta $29）之外的间接改写 ③未归属 spans 的 19 条形态命中。
+---
+>     └ 盲区声明：形态普查按**写指令自身基址**筛 ⇒ 看不见 ①变基址别名（如 sta $20,X 且 X=9）②栈回传（pla 后由别处 sta $29）之外的间接改写 ③未归属 spans 的 28 条形态命中。
+518c539
+<     形态命中 92｜已证且对齐的自有写站 6（上界式：能不能装出某个值还要看各自的值来源）
+---
+>     形态命中 103｜已证且对齐的自有写站 7（上界式：能不能装出某个值还要看各自的值来源）
+524a546
+>       ph$1e85f  inc $e             collect_sort_entities
+
+=== bfreach_static：两跑逐字节相同=True；与回改前差异行=0 ===
+# 判读：★完全不变：$BF 的形态命中在全量口径上也不变 ⇒ 「补表没有动 $BF 那套判定」的正面证人
+（无差异）
+

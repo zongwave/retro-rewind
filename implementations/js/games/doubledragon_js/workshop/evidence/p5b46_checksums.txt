@@ -1,0 +1,55 @@
+# P5b46 sha256 清单
+# 重新计算: sha256sum <path>
+
+# 量具交付跑口径：censusdiff 回改后档 ×2 跑 ＋ 回改前自证档 ×2 跑（回改前的字节取自 /tmp 里 HEAD 393d7a8 的工作区副本，与冻结件 p5b46_decayreach_static_F_pre.js 同一张表）
+
+# 动态消费者交付跑口径：station_guard 10 档 × 两跑 ＋ idx434_forensics 5 档 × 两跑，全部用最终工具字节（PIN 已重录）
+
+# 冻结件整文件（回改前的 decayreach_static.js 全文）sha256＝7be183da9b0fa74a9b5d247840e18202b36a967962e5ec45a7ca966ae4d57704
+#   冻结件本身只搬 const F 块，块 sha 见下列行；两者关系＝同一张表的整文件与片段
+
+29b69349e4b092fcf06489ce9fb7622a7802bb021c59bc80e25b68ae7ee40d59  tools/decayreach_static.js  bytes=34581  入库
+c091025bacb05b83965c8b45dc664fe628d51261bd812d25c94bc564d8b72e67  tools/censusdiff_static.js  bytes=25498  入库
+05d130948c3b1ef3012d82aef7a2a1e52ba668604112baf231d3c7b68a10cfb8  tools/station_guard.js  bytes=45774  入库
+f220de65466500699bacae1986cc6fb61b3679d4741854dc7f54ccc965e3cadf  tools/idx434_forensics.js  bytes=47909  入库
+94b38c6498a007951656df99ac08d8ba8518e89f4cc2bce1e8cbbd77b0c2d8d4  evidence/p5b46_writeform_fix.md  bytes=16853  入库
+a92dafd2cc73e6c5297689efdd21591745a322fdbf8abe2821e6f79137297462  evidence/p5b46_decayreach_static_F_pre.js  bytes=1282  冻结件＝commit 393d7a8 的 const F 块逐字节拷贝
+a90301c05fd64d90ad1e2d5536e46734c09d1983c91ae2b59fad129ff605f143  evidence/p5b46_census_snapshot.json  bytes=152358  入库
+09cb2da7d1f83c31632e98091979259d9a88a9e4b20cfc2b4d07922ffbf047fd  evidence/p5b46_battery.py  bytes=5824  入库
+ec18cf93121171b7b9181ad855b705bce11c1d5d03bd8942d49fed4a0fd42763  evidence/p5b46_battery_out.txt  bytes=1064  入库
+e5d5a84649ef5ba23e38f40038a1236406035913a5be14c214b6cc0c19ffd6f8  evidence/p5b46_censusdiff_a.txt  bytes=24284  入库
+e5d5a84649ef5ba23e38f40038a1236406035913a5be14c214b6cc0c19ffd6f8  evidence/p5b46_censusdiff_b.txt  bytes=24284  入库
+5a4c295c21979aae7acd478414b40c1c89d3a79d6b5358c3d3b46cc81caecc34  evidence/p5b46_prefix_a.txt  bytes=25485  入库
+5a4c295c21979aae7acd478414b40c1c89d3a79d6b5358c3d3b46cc81caecc34  evidence/p5b46_prefix_b.txt  bytes=25485  入库
+8df188e64550d0049429657a48e184a19b6782a815649f9a27da6441e9288159  evidence/p5b46_consumer_diffs.txt  bytes=6655  入库
+f0688b817e249624ad369880bf0f6f26c41e59a2e38eb855edd916b92a5c8fab  evidence/p5b46_pin_diff.txt  bytes=69894  入库
+258e7b62e15126861d1867614d08feb5e7b87cb404c7f81ed051220a161257a4  evidence/p5b46_station_guard_smoke_a.txt  bytes=11013  入库
+258e7b62e15126861d1867614d08feb5e7b87cb404c7f81ed051220a161257a4  evidence/p5b46_station_guard_smoke_b.txt  bytes=11013  入库
+e1ba0d84e08e1917c9c50a5e535acf0418d58fe44a71c9f6faf19a3228e427f0  evidence/p5b46_station_guard_main_a.txt  bytes=13282  入库
+e1ba0d84e08e1917c9c50a5e535acf0418d58fe44a71c9f6faf19a3228e427f0  evidence/p5b46_station_guard_main_b.txt  bytes=13282  入库
+6db0d87be2a6662b1d5ef18ea9cd783627cb0e331b09c8e3cc7f0231b7acf19a  evidence/p5b46_station_guard_full_a.txt  bytes=13675  入库
+6db0d87be2a6662b1d5ef18ea9cd783627cb0e331b09c8e3cc7f0231b7acf19a  evidence/p5b46_station_guard_full_b.txt  bytes=13675  入库
+e7c01d92a3e18492cb9529424a525e773b513e803a2d75029d3d32427d14d1de  evidence/p5b46_idx_smoke_a.txt  bytes=8839  入库
+e7c01d92a3e18492cb9529424a525e773b513e803a2d75029d3d32427d14d1de  evidence/p5b46_idx_smoke_b.txt  bytes=8839  入库
+62a26b993548cea1fbe36b69d18aadfc3047f6b2a999cb280290448e6d714547  evidence/p5b46_idx_main_a.txt  bytes=9499  入库
+62a26b993548cea1fbe36b69d18aadfc3047f6b2a999cb280290448e6d714547  evidence/p5b46_idx_main_b.txt  bytes=9499  入库
+3bacdc8d69863e7bc0eea6a5ebca2294a4e09cc9e0775170be16cffd26c266be  evidence/p5b46_idx_full_a.txt  bytes=9502  入库
+3bacdc8d69863e7bc0eea6a5ebca2294a4e09cc9e0775170be16cffd26c266be  evidence/p5b46_idx_full_b.txt  bytes=9502  入库
+7ccafa90ee76d4bee2f9b51a7311a01af6a2ca8b73818707761a5a6a9e54c230  evidence/p5b46_idx_adv_a.txt  bytes=9636  入库
+7ccafa90ee76d4bee2f9b51a7311a01af6a2ca8b73818707761a5a6a9e54c230  evidence/p5b46_idx_adv_b.txt  bytes=9636  入库
+3d163863248aa09a09c0d1b1480ba5c4e0f31711f4c2610c0784b3a81ae09a8e  evidence/p5b46_idx_bot_a.txt  bytes=9230  入库
+3d163863248aa09a09c0d1b1480ba5c4e0f31711f4c2610c0784b3a81ae09a8e  evidence/p5b46_idx_bot_b.txt  bytes=9230  入库
+f1a1aa6d7313b0ebfc6b6800a7b40df7587acaa3e7ed5638e1de6124d74dfbf2  evidence/p5b46_poke_a_s1entry.txt  bytes=13089  入库
+f1a1aa6d7313b0ebfc6b6800a7b40df7587acaa3e7ed5638e1de6124d74dfbf2  evidence/p5b46_poke_b_s1entry.txt  bytes=13089  入库
+bb24c4bf72929d6254df971d31ac9b8c70ebf9caf447408cc0c64031f8db5f73  evidence/p5b46_poke_a_s1station.txt  bytes=13456  入库
+bb24c4bf72929d6254df971d31ac9b8c70ebf9caf447408cc0c64031f8db5f73  evidence/p5b46_poke_b_s1station.txt  bytes=13456  入库
+0036576b81e77d4bfc287fba27b799d9dd3a3b66a68e039510cc77e0d318a465  evidence/p5b46_poke_a_s1station0.txt  bytes=14225  入库
+0036576b81e77d4bfc287fba27b799d9dd3a3b66a68e039510cc77e0d318a465  evidence/p5b46_poke_b_s1station0.txt  bytes=14225  入库
+6343a3d902a8aca520c65583ca00ac9d44be7f7631c71e137b421bfcf3f2fe3e  evidence/p5b46_poke_a_s2.txt  bytes=13241  入库
+6343a3d902a8aca520c65583ca00ac9d44be7f7631c71e137b421bfcf3f2fe3e  evidence/p5b46_poke_b_s2.txt  bytes=13241  入库
+4026cb9ae99258efb7fde0faac9c61d28da755767dfde7e6878b4023798f4a38  evidence/p5b46_poke_a_s3hi.txt  bytes=13025  入库
+4026cb9ae99258efb7fde0faac9c61d28da755767dfde7e6878b4023798f4a38  evidence/p5b46_poke_b_s3hi.txt  bytes=13025  入库
+60ee1e0c133d32a6ffa3cccbb00e53c5789a2b39071904bf80e4234f30330ad7  evidence/p5b46_poke_a_s3lo.txt  bytes=12931  入库
+60ee1e0c133d32a6ffa3cccbb00e53c5789a2b39071904bf80e4234f30330ad7  evidence/p5b46_poke_b_s3lo.txt  bytes=12931  入库
+8433fe40f1a16b872a76aee135e9c18717381c05387521ea2a660a5faed7f38c  evidence/p5b46_poke_a_s3eq.txt  bytes=12911  入库
+8433fe40f1a16b872a76aee135e9c18717381c05387521ea2a660a5faed7f38c  evidence/p5b46_poke_b_s3eq.txt  bytes=12911  入库

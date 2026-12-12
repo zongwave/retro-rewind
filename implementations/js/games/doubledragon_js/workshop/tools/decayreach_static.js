@@ -83,13 +83,33 @@ function decayUnconditional(r,sitePh){ const ce=codeEndOf(r); const g=cfgOf(r,ce
       :("删除折半站后仍能走到这些出口 ⇒ 折半有条件 "+exits.join(","))}; }
 
 /* ── [W2]/[W3] 写站形态普查（含 zp,X 与 RMW 与间接）───────────────────────────── */
+/* 写形态表（★P5b46 回改；审计过程与影响面清单＝`tools/censusdiff_static.js` ＋ `evidence/p5b46_writeform_fix.md`）
+ * 口径：**每一条都必须能在本仓库自己的 6502 反汇编表 `core/cpu/mos6502.js` 的 SPEC 里对上**。
+ *   反查方式＝对 opcode `0x00..0xff` 逐个解码，取助记符 ∈ {STA,STX,STY,INC,DEC,ASL,LSR,ROL,ROR}
+ *   且寻址模式**不是**累加器/隐含的那些 ⇒ 恰好 39 条，本表与之逐 opcode 相等（censusdiff 的 C1/C2 就是这条等式）。
+ * 删 4 条（都说明"当初为什么没酿成错结论"与"为什么仍必须删"）：
+ *   `0x0a`（SPEC=`asl A`）／`0x1a`、`0x3a`（SPEC=`nop`，1 字节）——三种都不写内存，census 里
+ *     `b===null → continue` 让它们**永远不出站**＝死条目，留着只会让人以为这些形态被覆盖过；
+ *   ★`0x1c`（SPEC=`nop $xxxx,X`，3 字节）旧表记作 `INC absX`＝**会出站**的假形态。回改前实测它在
+ *     审计的 20 个地址上真产生 8 条站点（`$003c` 5 条＋`$000e` 3 条），全部落在「未落在已证 spans／
+ *     未对齐」那一桶 ⇒ 没有一条已发表结论建在它上面，但那几个"形态命中"计数被它抬高了。
+ * 补 14 条：`0x8c`/`0x84` STY abs/zp、`0x8e`/`0x86` STX abs/zp、`0xee`/`0xe6` INC abs/zp、
+ *   `0xce`/`0xc6` DEC abs/zp、`0x4e`/`0x46` LSR abs/zp、`0x2e`/`0x26` ROL abs/zp、`0x6e`/`0x66` ROR abs/zp。
+ * 补完的后果（逐地址见 censusdiff 的 [S3]/[S7]）：**已证且对齐**的名册在 12 个字节上变宽——
+ *   `$29 +9`／`$2A +12`／`$0E +1`／`$3D +1`／`$F1 +3`／`$0422 +1`／`$0423 +16`／`$0432 +1`／`$0433 +1`／
+ *   `$0434 +2`／`$0435 +3`／`$063F +1`；另外 8 个地址（`$43/$55/$4a/$bf/$c7/$34/$35/$3c`）名册不变，
+ *   只有"形态命中"这个全量数变（`$bf` 连全量数也不变）。
+ * ★纪律：名册变宽**不等于**这些站真执行过——"谁有资格写"是静态问题，"谁真写了"只有动态层能答。 */
 const F={0x8d:["STA","abs"],0x85:["STA","zp"],0x9d:["STA","absX"],0x95:["STA","zpX"],
-  0x99:["STA","absY"],0x9c:["STY","absX"],0x94:["STY","zpX"],0x9e:["STX","absX"],0x96:["STX","zpY"],
-  0x1e:["ASL","absX"],0x5e:["LSR","absX"],0x3e:["ROL","absX"],0x7e:["ROR","absX"],
-  0xfe:["INC","absX"],0xde:["DEC","absX"],0x16:["ASL","zpX"],0x56:["LSR","zpX"],
-  0x36:["ROL","zpX"],0x76:["ROR","zpX"],0xf6:["INC","zpX"],0xd6:["DEC","zpX"],
-  0x81:["STA","(zp,X)"],0x91:["STA","(zp),Y"],0x06:["ASL","zp"],0x0a:["ASL","acc"],
-  0x1a:["INC","acc"],0x3a:["DEC","acc"],0x0e:["ASL","abs"],0x1c:["INC","absX"]};
+  0x99:["STA","absY"],0x81:["STA","(zp,X)"],0x91:["STA","(zp),Y"],
+  0x9e:["STX","absX"],0x96:["STX","zpY"],0x8e:["STX","abs"],0x86:["STX","zp"],
+  0x9c:["STY","absX"],0x94:["STY","zpX"],0x8c:["STY","abs"],0x84:["STY","zp"],
+  0x06:["ASL","zp"],0x16:["ASL","zpX"],0x0e:["ASL","abs"],0x1e:["ASL","absX"],
+  0x46:["LSR","zp"],0x56:["LSR","zpX"],0x4e:["LSR","abs"],0x5e:["LSR","absX"],
+  0x26:["ROL","zp"],0x36:["ROL","zpX"],0x2e:["ROL","abs"],0x3e:["ROL","absX"],
+  0x66:["ROR","zp"],0x76:["ROR","zpX"],0x6e:["ROR","abs"],0x7e:["ROR","absX"],
+  0xe6:["INC","zp"],0xf6:["INC","zpX"],0xee:["INC","abs"],0xfe:["INC","absX"],
+  0xc6:["DEC","zp"],0xd6:["DEC","zpX"],0xce:["DEC","abs"],0xde:["DEC","absX"]};
 const alignedOf=(r)=>{ const s=new Set(); for(const [lo,hi] of r.spans){ let p=lo;
   while(p<hi){ const d=SS.dec(p); if(!(d.len>0)) break; s.add(p); p+=d.len; } } return s; };
 function census(base){ const out=[];

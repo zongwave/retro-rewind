@@ -1,0 +1,81 @@
+== P5b45 表索引 $0434/$0435 的写入谱系（tape=tape_long 帧 0..59999）==
+[S1 完整形态名册]（逐站＝物理址＋opcode＋寻址形态＋例程归属；未归属/未对齐者另计，不混入名册）
+   $0432 名册 8 站（未归属/未对齐 0）  ph$08a94 STA absY @slot_service_main_8a5d ; ph$08a97 DEC absX @slot_service_main_8a5d ; ph$08a9e STA absX @slot_service_main_8a5d ; ph$08b6d DEC absX @slot_anim_watch_8b31 ; ph$08b74 STA absX @slot_anim_watch_8b31 ; ph$18427 DEC absX @countdown_tick_8422 ; ph$18de7 STA absX @port_bump_8dd3 ; ph$1ee59 STY abs @attract_screen_init_ee28
+   $0433 名册 2 站（未归属/未对齐 0）  ph$1ee3f STA abs @attract_screen_init_ee28 ; ph$1ee6e STY abs @attract_screen_init_ee28
+   $0434 名册 3 站（未归属/未对齐 0）  ph$1ed60 STA abs @main_init_ed0d ; ph$1f4e6 INC abs @scroll_dir_service_f49f ; ph$1f4f9 DEC abs @scroll_dir_service_f49f
+   $0435 名册 6 站（未归属/未对齐 0）  ph$1ed47 STA abs @main_init_ed0d ; ph$1ed68 STA abs @main_init_ed0d ; ph$1f4ba INC abs @scroll_dir_service_f49f ; ph$1f4d1 DEC abs @scroll_dir_service_f49f ; ph$1f50a INC abs @scroll_dir_service_f49f ; ph$1f516 STA abs @scroll_dir_service_f49f
+[S2 与已发表 census 的差集] census 计数={"$0432":8,"$0433":2,"$0434":3,"$0435":6}　差集={"$0432":[],"$0433":[],"$0434":[],"$0435":[]}
+[S5 口径缺陷的影响范围（P5b43 钉过的门控字节，同口径比较）]
+   $0034 完整形态=18 census=18 差集=0
+   $0035 完整形态=20 census=20 差集=0
+   $003c 完整形态=26 census=26 差集=0
+   $003d 完整形态=2 census=2 差集=0
+   $063f 完整形态=15 census=15 差集=0
+[S3 $f47d 定界] 基址 phys$1f47d　可信长度=3 项（下一条已证例程入口=ph$1f480 @recordbuf_drain_f480）　钳位值域上界=2（要求长度至少覆盖 0..2）
+   逐槽=X=0→0x00  X=1→0x80  X=2→0xc0　★不含 bit4 的槽数=3/3
+   越界后果（只登记，不当值域）：越过可信长度读到的是下一条例程的代码字节，含 bit4 的=5 项  [X=6→0xb1 ] [ X=9→0x3f ] [ X=10→0x9d ] [ X=11→0xbd ] [ X=14→0x10]
+[S4 钳位声明核对] cpx #2/bcs＋beq＋回绕 cmp #3 逐条核对　自检异常=0
+   $0434 inc@ph$1f4e6 dec@ph$1f4f9 门=ph$1f4dd/ph$1f4df（放行=fall） dec 前置门=ph$1f4f2（放行=fall）
+   $0435 inc@ph$1f4ba dec@ph$1f4d1 门=ph$1f4b1/ph$1f4b3（放行=fall） dec 前置门=ph$1f4ca（放行=fall） 回绕=ph$1f510/ph$1f512→ph$1f516
+      第三条装载站=ph$1f50a（放行门=ph$1f503 beq）　★站前无前置钳位（声明已核对：放行点到站之间的指令＝lda jsr ）
+[S6 常量装载站的取值来源]（名册内的直接装载站逐站声明＋逐条反汇编核对；inc/dec 站的取值见 [S4] 前置门）　异常=0
+   $0434 ←ph$1ed60　取值来源=ph$1ed5a lda #$0（中间指令：sta $34 / sta $35，均为不改累加器的存储）
+   $0435 ←ph$1ed47　取值来源=ph$1ed45 lda #$1（紧邻）
+   $0435 ←ph$1ed68　取值来源=ph$1ed66 lda #$1（紧邻）
+   $0435 ←ph$1f516　取值来源=ph$1f514 lda #$0（紧邻）
+[D1 逐笔写入史] 逻辑笔数={"$0432":2,"$0433":3,"$0434":3,"$0435":3} 反解不出={"$0432":0,"$0433":0,"$0434":0,"$0435":0}　名册外（直接形态）写手={}
+[D1 RMW 口径] 总线原始笔数={"$0432":2,"$0433":3,"$0434":4,"$0435":3}　合并掉的读-改-写笔数=1　（逻辑笔数＝总线笔数−合并笔数；★这条读数是「合并不是悄悄发生」的证人，光写在注释里不算）
+[D1 间址别名写手] {"$0435 | ph$1fd7b sta ($4),Y @page4_fill_shift[间接]":1,"$0434 | ph$1fd7b sta ($4),Y @page4_fill_shift[间接]":1,"$0433 | ph$1fd7b sta ($4),Y @page4_fill_shift[间接]":1,"$0432 | ph$1fd7b sta ($4),Y @page4_fill_shift[间接]":1}　未声明的间址写手={}　间址写入值分布={"$0435 写 0x00":1,"$0434 写 0x00":1,"$0433 写 0x00":1,"$0432 写 0x00":1}　许可表=["ph$1fd7b sta ($4),Y @page4_fill_shift[间接]"]
+[D4 钳位家族入口] ph$1f49f scroll_dir_service_f49f 执行=106 次（0 次＝本带只见到初始化与整页清零，钳位装载路径没有动态证人）
+   $0432 | ph$1ee59 sty $0432 @attract_screen_init_ee28 ×1
+   $0432 | ph$1fd7b sta ($4),Y @page4_fill_shift[间接] ×1
+   $0433 | ph$1ee3f sta $0433 @attract_screen_init_ee28 ×1
+   $0433 | ph$1ee6e sty $0433 @attract_screen_init_ee28 ×1
+   $0433 | ph$1fd7b sta ($4),Y @page4_fill_shift[间接] ×1
+   $0434 | ph$1ed60 sta $0434 @main_init_ed0d ×1
+   $0434 | ph$1f4e6 inc $0434 @scroll_dir_service_f49f ×1
+   $0434 | ph$1fd7b sta ($4),Y @page4_fill_shift[间接] ×1
+   $0435 | ph$1ed47 sta $0435 @main_init_ed0d ×1
+   $0435 | ph$1ed68 sta $0435 @main_init_ed0d ×1
+   $0435 | ph$1fd7b sta ($4),Y @page4_fill_shift[间接] ×1
+   f4 $0435 ←ph$1fd7b sta ($4),Y[间接] 0xff→0x00
+   f4 $0434 ←ph$1fd7b sta ($4),Y[间接] 0xff→0x00
+   f4 $0433 ←ph$1fd7b sta ($4),Y[间接] 0xff→0x00
+   f4 $0432 ←ph$1fd7b sta ($4),Y[间接] 0xff→0x00
+   f4 $0435 ←ph$1ed47 sta $0435 0x00→0x01
+   f4 $0434 ←ph$1ed60 sta $0434 0x00→0x00
+   f4 $0435 ←ph$1ed68 sta $0435 0x01→0x01
+   f1478 $0434 ←ph$1f4e6 inc $0434 0x00→0x01（RMW 2 笔总线写合并成 1 笔逻辑写入）
+   f1769 $0433 ←ph$1ee3f sta $0433 0x00→0x00
+   f1769 $0432 ←ph$1ee59 sty $0432 0x00→0x04
+   f1769 $0433 ←ph$1ee6e sty $0433 0x00→0x04
+[D2 值域] 带内 $0434/$0435 写后值越界（>2）笔数=0　运行末读数 $0434=0x01 $0435=0x01
+   ★口径预告（静态已见、本带未必走到）：ph$1f50a `inc $0435` 站前无钳位，其后紧跟 cmp #$3/bcc→sta #$00 回绕 ⇒ 走到该支路时先写出 3 再写回 0，本条严格判据会因那个中间值变红。本带 ph$1f512 执行=0 次＝没有反例，不代表不存在（见证据文"动态口径"一节；不写节号，节号会随文档改版漂移）
+[D3 读表时刻证人] ph$1f43d 执行=106 次　ph$1f444 ora 执行=106 次　ph$1f447 sta 执行=106 次　失配=0　配对异常=0　ph$1f444 执行前后 X 变化次数=0/106（为 0 ⇒「决策之后再取一次 X」恒等于决策当下＝构造性空变异，故本工具删掉了那个开关）
+   f1434 X=0 $0434=0x00 表字节=0x00　A=0x00　$34 0x00→0x00（bit4=0）
+   f1435 X=0 $0434=0x00 表字节=0x00　A=0x00　$34 0x00→0x00（bit4=0）
+   f1436 X=0 $0434=0x00 表字节=0x00　A=0x00　$34 0x00→0x00（bit4=0）
+   f1437 X=0 $0434=0x00 表字节=0x00　A=0x00　$34 0x00→0x00（bit4=0）
+   汇总：X>2 的读数=0　表字节含 bit4 的读数=0／106
+[D4 钳位支走向]
+   ph$1f49f lda $35          x=106 taken=0 fall=0 OTHER=0
+   ph$1f4a3 beq ph$1f51e     x=106 taken=0 fall=106 OTHER=0
+   ph$1f4b3 bcs ph$1f4c0     x=0 taken=0 fall=0 OTHER=0
+   ph$1f4df bcs ph$1f4ec     x=1 taken=0 fall=1 OTHER=0
+   ph$1f4ca beq ph$1f4d7     x=0 taken=0 fall=0 OTHER=0
+   ph$1f4f2 beq ph$1f51e     x=1 taken=1 fall=0 OTHER=0
+   ph$1f503 beq ph$1f51e     x=104 taken=104 fall=0 OTHER=0
+   ph$1f512 bcc ph$1f519     x=0 taken=0 fall=0 OTHER=0
+[D4 inc/dec 站点写入笔数（来自动态写手归属）] {"$0434 inc@ph$1f4e6":1,"$0434 dec@ph$1f4f9":0,"$0435 inc@ph$1f4ba":0,"$0435 dec@ph$1f4d1":0,"$0435 inc2@ph$1f50a":0}
+── PIN（键=tape_long|60000）──
+{"roster":{"$0432":["ph$08a94 STA absY","ph$08a97 DEC absX","ph$08a9e STA absX","ph$08b6d DEC absX","ph$08b74 STA absX","ph$18427 DEC absX","ph$18de7 STA absX","ph$1ee59 STY abs"],"$0433":["ph$1ee3f STA abs","ph$1ee6e STY abs"],"$0434":["ph$1ed60 STA abs","ph$1f4e6 INC abs","ph$1f4f9 DEC abs"],"$0435":["ph$1ed47 STA abs","ph$1ed68 STA abs","ph$1f4ba INC abs","ph$1f4d1 DEC abs","ph$1f50a INC abs","ph$1f516 STA abs"]},"censusCnt":{"$0432":8,"$0433":2,"$0434":3,"$0435":6},"diff":{"$0432":[],"$0433":[],"$0434":[],"$0435":[]},"writes":{"$0432":2,"$0433":3,"$0434":3,"$0435":3},"unres":{"$0432":0,"$0433":0,"$0434":0,"$0435":0},"out":{},"vBad":{},"ind":{"$0435 | ph$1fd7b sta ($4),Y @page4_fill_shift[间接]":1,"$0434 | ph$1fd7b sta ($4),Y @page4_fill_shift[间接]":1,"$0433 | ph$1fd7b sta ($4),Y @page4_fill_shift[间接]":1,"$0432 | ph$1fd7b sta ($4),Y @page4_fill_shift[间接]":1},"indBad":{},"indVal":{"$0435 写 0x00":1,"$0434 写 0x00":1,"$0433 写 0x00":1,"$0432 写 0x00":1},"ediff":{"$0034":{"full":18,"census":18,"diff":[]},"$0035":{"full":20,"census":20,"diff":[]},"$003c":{"full":26,"census":26,"diff":[]},"$003d":{"full":2,"census":2,"diff":[]},"$063f":{"full":15,"census":15,"diff":[]}},"dir":{"ph$1f49f":[0,0],"ph$1f4a3":[0,106],"ph$1f4b3":[0,0],"ph$1f4df":[0,1],"ph$1f4ca":[0,0],"ph$1f4f2":[1,0],"ph$1f503":[104,0],"ph$1f512":[0,0]},"mom":[106,0],"rmw":{"raw":{"$0432":2,"$0433":3,"$0434":4,"$0435":3},"extra":1},"tbl":["0x00","0x80","0xc0"],"end":{"a434":"0x01","a435":"0x01"}}
+[PASS] C1 静态自检：名册词表＋opcode 登记＋差集对齐＋钳位声明核对　异常=0
+[PASS] C2 差集为空（本批四个地址 census 没漏）
+[PASS] C3 写手全归属（名册口径=完整形态）　反解不出=0 名册外={} 未声明间址=0
+[PASS] C4 值域恒等 ≤2　越界笔数=0
+[PASS] C5 读表时刻证人　样本=106 失配=0
+[PASS] C6 包含关系 站点笔数≤各自门 fall　成立
+[PASS] C7 钉值对拍（键=tape_long|60000）
+[PASS] C8 定界×值域（合法索引值域内表项无 bit4）　可信长度=3 参与判定项=3 含 bit4=0
+[PASS] C9 装载站取值来源逐条核对　声明站=4 异常=0
+[总计] 9/9 PASS（另有 0 条 OBS＝无可核样本或被本档开关摘掉，不参与 PASS/FAIL）

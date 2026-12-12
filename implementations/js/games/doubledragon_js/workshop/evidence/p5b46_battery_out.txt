@@ -1,0 +1,22 @@
+== P5b46 变异电池（量具＝censusdiff_static）==
+[BA01] CAUGHT　被抓
+      期望红=C1,C4,C7　实跑红=C1,C4,C7
+[BA02] CAUGHT　被抓
+      期望红=C1,C4　实跑红=C1,C4
+[BA03] CAUGHT　被抓
+      期望红=C3　实跑红=C3
+[BA04] CAUGHT　被抓
+      期望红=C3　实跑红=C3
+[BA05] CAUGHT　被抓
+      期望红=C1　实跑红=C1
+[BA06] REGISTER　只登记
+      rc=1　红=C3　[总计] 5/6 PASS（另有 1 条 OBS）
+[BA07] THROW　抛错
+      rc=1　if(EXPECT!=="fixed"&&EXPECT!=="unfixed") throw new Error("--expect 只能是 fixed／unfixed，收到 "+EXPECT);
+[BA08] THROW　抛错
+      rc=1　  if(!SUGGEST[op]) throw new Error("--mv-dropop "+dropOp+"：建议表里没有这个 opcode，改不动");
+[BA09] THROW　抛错
+      rc=1　  if(!FLIVE[op]) throw new Error("--mv-mislabel "+MISLABEL+"：当前表里没有这个 opcode，改不动");
+[BA10] REGISTER　只登记
+      rc=0　红=（无）　[总计] 6/6 PASS（另有 1 条 OBS）
+[总计] CAUGHT 被抓 5/5　THROW 3/3　REGISTER 只登记 2　不符合预期 0
