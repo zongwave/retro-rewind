@@ -6406,3 +6406,34 @@ P5b38 留的「槽号侧未闭合，修法两选一」**两选一都不必做**�
 Rust 领域 crate 不动（基线 195 条全绿）；sabotage 由另一位 agent 开发＝零改动零 stage
 （永不 stage `evidence/__pycache__/`、`evidence/p5b37_smoke_v2_tool.txt`）；
 push 只走上面的 worktree cherry-pick 配方，提交一律 `DD2` 前缀。
+
+---
+
+## 站点发布状态（12-12 补记，非取证批；防下一会话重做）
+
+· **Swashbuckler 试玩已上线，三处入口全通**：个人站 `zongwave.github.io`（ZH `index.html`
+  ＋ EN `en/index.html` 各一张卡片，均链到
+  `https://zongwave.github.io/retro-rewind/implementations/js/games/swashbuckler_js/`）、
+  以及本仓根 `index.html` 驿站卡片（「进入游戏 →」＋「项目说明 →」，已从「规划中」占位改可玩）。
+  版面导语已改成 JS 复刻 + Rust 重制两条路线并写（ZH「经典游戏 · JS 复刻 / Rust 重制」／
+  EN "JS Remakes & Rust Remakes"）。提交＝个人站 `04615b8`（卡片＋导语）、`26612bc`
+  （导语口径收窄）；本仓 `b3d5523`（驿站首页，内容已在远端 main，`index.html` sha 与
+  `origin/main` 逐字节相同）。
+· **`26612bc` 收窄了什么**：段落导语原把「与原 ROM 逐帧对拍」写成整版共性，而第三张卡片
+  Swashbuckler 恰恰无 boot 无合法目录、没有可运行 golden ⇒ 改为两种验证模式并列（有完整原盘
+  的逐帧对拍／镜像残破的走语义重建逐项留证据），并把 EN 那句 "remakes **each** game's rules"
+  的 each 去掉（Rust/WASM 目前只有 Sabotage 一家）。纯文本改动，标签配平前后同为
+  未闭合 0／错配 6（错配是既有自闭合 `<meta>` 噪声）。
+· **线上复验口径**（比 Pages API 硬，`/pages/builds/latest` 对 workflow 模式返回 404）：
+  ① 线上页面 grep 到新文案；② 线上 `js/game.js` sha256 前缀 `6e3a7b54` == `origin/main` blob；
+  ③ 页面三个 js 资源全 200；④ 用补全 DOM 桩跑 origin/main 那版页面：装载无异常、600+ rAF 帧
+  零回调异常、status 元素出 `SCORE/LIVES/BEST/frame` 文本。**没验的**＝真浏览器渲染与手感
+  （本线只做到无异常级冒烟），真凭据仍是 swashbuckler 线自己的 frames_dyn 与 playwright 件。
+· ★**他线一条待修**（不属本线，勿顺手改）：`swashbuckler_js/workshop/tools/_pagesim.js` 的 DOM 桩
+  已落后线上页面——缺 `document.createElement`／`AudioContext`／多 id 的 `getElementById`，
+  在 `origin/main` 版本上必然报假的 "inline script load error: document.createElement is not a
+  function"；且 `ROOT` 仍是 Windows 硬路径 `C:/Zong/Code/...`，Linux 侧跑不了。谁碰 swashbuckler
+  谁补桩，别把这条假错当成页面真坏。
+· 另记：本仓 `HEAD` 的 `swashbuckler_js/**` 比 `origin/main` **旧**（README/_bot.js/P8_DYNAMIC/
+  index.html/game.js 五件，对端另 agent 有更新）——这是 cherry-pick 工作流的正常形状，
+  不要拿本地旧版去 checkout/还原对端文件。
