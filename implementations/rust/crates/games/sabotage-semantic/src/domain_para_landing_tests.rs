@@ -31,6 +31,11 @@ const CUR_SCORE_HI: u16 = 0x42ec;
 const RNG_LO: u16 = 0x42e4;
 const RNG_HI: u16 = 0x42e5;
 const SHRP_CURSOR: u16 = 0x52e5;
+const SOUND_NUM: u16 = 0x6cd5;
+const SOUND_CTR: u16 = 0x6cd6;
+/// A pair value no writer in the game produces: a landing overwrites it with
+/// its own leg byte, a frame without one does not.
+const SOUND_SEED: [u8; 2] = [0x5a, 0x5a];
 
 const SHR_XPIX8: u16 = 0x5850;
 const SHR_XCOL: u16 = 0x585e;
@@ -70,6 +75,10 @@ struct LandingWorld {
     score: Bcd16,
     rng: u16,
     cursor: u8,
+    /// `$6CD5`/`$6CD6` — the sound pair the two landing legs write. It starts
+    /// at [`SOUND_SEED`], so after a landing it names the leg (`0` safe,
+    /// `7` free fall) and after a non-landing it is still the seed.
+    sound: [u8; 2],
 }
 
 impl LandingWorld {
@@ -80,6 +89,7 @@ impl LandingWorld {
             score: Bcd16::new(0x34, 0x12),
             rng: 0x1234,
             cursor: 0,
+            sound: SOUND_SEED,
         }
     }
 
@@ -90,10 +100,13 @@ impl LandingWorld {
             score: &mut self.score,
             rng: &mut self.rng,
             shrapnel_cursor: &mut self.cursor,
+            sound: &mut self.sound,
         }
     }
 
     fn seed_machine(&self, m: &mut SemanticMachine) {
+        m.poke(SOUND_NUM, SOUND_SEED[0]);
+        m.poke(SOUND_CTR, SOUND_SEED[1]);
         for (column, &height) in self.ground.iter().enumerate() {
             m.poke(GROUND_BASE + column as u16, height);
         }
@@ -131,6 +144,13 @@ impl LandingWorld {
             "{name}: score"
         );
         assert_eq!(m.peek(SHRP_CURSOR), self.cursor, "{name}: cursor");
+        // The pair is the leg's signature: the safe leg stores `0`, the
+        // free-fall leg stores `7`, both with the step byte at `0`.
+        assert_eq!(
+            [m.peek(SOUND_NUM), m.peek(SOUND_CTR)],
+            self.sound,
+            "{name}: sound pair"
+        );
         for (column, &height) in self.ground.iter().enumerate() {
             assert_eq!(
                 m.peek(GROUND_BASE + column as u16),

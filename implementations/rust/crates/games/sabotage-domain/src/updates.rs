@@ -328,9 +328,9 @@ pub const PARA_STOP_ROW: [u8; 16] = [
 ///
 /// These are the shared resources a landing consumes: the ground table
 /// (SafeLanding raises it, collateral lowers it), the shrapnel pool with its
-/// RNG and cursor state (`explode_para` → [`add_shrapnel`]), and the BCD
-/// score (`increase_score`). The sound events (`$6CD5`/`$6CD6`) and the draw
-/// latch (`$79`) stay outside the domain contract, like the rotor counters.
+/// RNG and cursor state (`explode_para` → [`add_shrapnel`]), the BCD score
+/// (`increase_score`) and the sound pair `$6CD5`/`$6CD6`. Only the draw latch
+/// (`$79`) stays outside the domain contract, like the rotor counters.
 pub struct ParaWorld<'a> {
     /// `$43E5`: ground height per column; contract 0..=15.
     pub ground: &'a mut [u8; GROUND_COLUMNS],
@@ -343,6 +343,21 @@ pub struct ParaWorld<'a> {
     pub rng: &'a mut u16,
     /// `$52E5`: shrapnel slot-scan cursor, carried across calls.
     pub shrapnel_cursor: &'a mut u8,
+    /// `[$6CD5, $6CD6]` — the sound pair, borrowed the way the shell tails
+    /// borrow theirs (`ShellTails::sound`). Both landing legs write it and
+    /// they write **different** effect bytes, so the effect byte alone names
+    /// the leg: free fall stores `7` (`$4B50`/`$4B57`), the open-chute safe
+    /// landing stores `0` (`$4B6D`/`$4B70`), each with the step byte rewound
+    /// to `0`. A record that never reaches its stop row (`$4B10` `BCS`)
+    /// leaves the pair alone — the quiet-frame witness.
+    ///
+    /// Both stores are plain `STA` pairs: they burn no RNG and touch no
+    /// score, so the only writer they can be seen racing is another landing.
+    /// The legs run in slot order, so when two records land in one frame the
+    /// later slot's effect byte is what survives the routine; and the pair
+    /// then carries into the frame's later readers — `fire_shell` tests it at
+    /// `$5E69` and declines to arm over a `7` a paratrooper just wrote.
+    pub sound: &'a mut [u8; 2],
 }
 
 /// `$4ABE-$4BC2`: advance the eight para records by one frame (motion +
@@ -366,17 +381,22 @@ pub struct ParaWorld<'a> {
 ///    `old_status`; the stop row itself only goes into the zero-page draw
 ///    latch `$7D` (rendering domain), so the record's `y` keeps its
 ///    post-motion value and the next frame reads the record as inactive.
-///    The landing then branches on the latched pre-motion status (`$79`):
-///    - chute (`>= 0`): SafeLanding — raise `ground[column]` by one. No
-///      shrapnel, no score.
+///    The landing then branches on the latched pre-motion status (`$79`),
+///    and the two legs are told apart by what they store into `world.sound`:
+///    - chute (`>= 0`): SafeLanding — `[$6CD5, $6CD6] <- [0, 0]` at
+///      `$4B6D`/`$4B70`, **before** `inc $43E5,X` raises `ground[column]`
+///      (`$4B73`). No shrapnel, no score.
 ///    - free fall (`< 0`): when `ground[column]` is nonzero and the column
 ///      is not 16 or 21, the collateral branch runs first: lower the ground,
 ///      `increase_score(2, 0)`, then one `explode_para` burst. The
 ///      NoCollateral branch always runs afterwards (collateral falls
-///      through): one more `explode_para` burst, then `increase_score(2, 0)`.
+///      through): it stores `[$6CD5, $6CD6] <- [7, 0]` at `$4B50`/`$4B57`,
+///      then runs one more `explode_para` burst, then `increase_score(2, 0)`.
 ///      A free-falling para therefore spawns two bursts and adds 4 points on
 ///      a damaged column, one burst and 2 points on an undamaged column or
-///      on either protected column.
+///      on either protected column — and the damaged column's full order is
+///      `dec ground` / `+2` / burst / **sound 7** / burst / `+2`, the sound
+///      pair sitting between the two bursts.
 /// 7. the draw leg's `check_fall_hit` scan (`$4CE6`) then runs — for every
 ///    record that was active at the loop head, including one that landed
 ///    this frame (its draw runs at the stop row) — before the next record's
@@ -480,7 +500,12 @@ pub fn update_paras(paras: &mut [Para; PARA_SLOTS], world: &mut ParaWorld) {
                 para.status = 0;
                 para.old_status = 0;
                 if (pre_status as i8) >= 0 {
-                    // $4B6B SafeLanding: the ground column rises by one.
+                    // $4B6B-$4B78 SafeLanding: silence the pair first
+                    // ($4B6D/$4B70 store 0/0) and only then raise the ground
+                    // column ($4B73). Effect 0 is this leg's signature — the
+                    // free-fall leg below stores 7 — so a frame in which both
+                    // legs ran reports the later slot's leg through the pair.
+                    *world.sound = [0, 0];
                     world.ground[column] = ground_height.wrapping_add(1);
                 } else {
                     if ground_height != 0 && para.x != 16 && para.x != 21 {
@@ -491,6 +516,12 @@ pub fn update_paras(paras: &mut [Para; PARA_SLOTS], world: &mut ParaWorld) {
                         increase_para_score(world);
                         spawn_para_shrapnel(world, para, 0);
                     }
+                    // $4B4E-$4B57: effect 7, at the machine's moment — after
+                    // the collateral burst ($4B4B), before its own burst
+                    // ($4B5A). The store burns no RNG, so the place between
+                    // the two bursts is machine order rather than an
+                    // RNG-visible difference; what a board can see is the 7.
+                    *world.sound = [7, 0];
                     // $4B4E NoCollateral (also the collateral fall-through):
                     // one more burst, then the second score add.
                     spawn_para_shrapnel(world, para, 0);
@@ -978,7 +1009,9 @@ pub struct ShellTailReport {
 ///
 /// - the sound pair `$6CD5`/`$6CD6` **is** in the shell tails and **is not**
 ///   in the shrapnel tails — the shrapnel hit legs never write it, every shell
-///   hit tail does;
+///   hit tail does. The pair is global machine state, not shell property: the
+///   para landing legs (`ParaWorld::sound`, `7/0` and `0/0`) and the fire tail
+///   (`FireWorld::sound`, `1/0` conditionally) write the same two bytes;
 /// - the tail order differs per family, and the two families disagree for the
 ///   *same* family: the shrapnel para tail writes status and score **before**
 ///   its burst (`$550C`/`$5522` precede `$553B`), the shell para tail runs
@@ -1320,6 +1353,13 @@ pub struct FireWorld<'a> {
     pub rng: &'a mut u16,
     /// `$42EB`/`$42EC` — the BCD score.
     pub score: &'a mut Bcd16,
+    /// `[$6CD5, $6CD6]` — the sound pair, **read** at `$5E69` before it may
+    /// be armed: the tail stores `1/0` only over an idle pair (`BMI` at
+    /// `$5E6C`, i.e. any value `>= $80` — the same class `$6C7E` treats as
+    /// idle) or over effect `1` already sounding (`$5E6E` `CMP #$01`). Every
+    /// other sounding effect survives the shot: firing may not interrupt it.
+    /// Borrowed the way `ParaWorld::sound` borrows the same pair.
+    pub sound: &'a mut [u8; 2],
 }
 
 /// `$5DEA-$5E82`: allocate a shell at the muzzle — the routine the
@@ -1344,8 +1384,14 @@ pub struct FireWorld<'a> {
 ///   screen hi, low `^=` screen lo (the second low mix rides the first
 ///   mix's result). The screen pointer and the muzzle-flash XOR draw stay
 ///   out of the domain; the mixes are the observable remainder.
-/// - `$5E69-$5E78`: the sound tail (`$6CD5`/`$6CD6`) — no domain byte, it
-///   stays out.
+/// - `$5E69-$5E78`: the sound tail — `world.sound <- [1, 0]`, but only when
+///   `$6CD5` is negative (the idle class) or already `1`; any other sounding
+///   effect is left as it stands, because a shot must not interrupt an
+///   effect mid-flight. The read is the routine's own entry into the pair,
+///   so a frame whose earlier writers (a para landing at `$4B50`, a shell
+///   tail at `$6070`) left something sounding really does swallow the shot's
+///   sound. Both early returns above sit ahead of it, so a request that
+///   launched nothing arms nothing.
 /// - `$5E7B-$5E7F`: `JSR $5BE6` reduce_score with `A = 1`, `X = 0` — the
 ///   score loses one BCD unit, clamped at zero
 ///   ([`subtract_score_clamped`](crate::rules::subtract_score_clamped));
@@ -1394,6 +1440,14 @@ pub fn fire_shell_step(world: &mut FireWorld<'_>) -> bool {
     *world.rng ^= x_hi as u16;
     *world.rng ^= (SHELL_MUZZLE_SCREEN_HI_TABLE[y_hi as usize] as u16) << 8;
     *world.rng ^= SHELL_MUZZLE_SCREEN_LO_TABLE[y_hi as usize] as u16;
+    // `$5E69-$5E78`: the fire tail. `LDA $6CD5` / `BMI $5E72` / `CMP #$01` /
+    // `BNE $5E7B`: idle (any value >= $80) or effect 1 already running
+    // re-arms at step 0; anything else sounding keeps the pair. Sits after
+    // the three RNG mixes and ahead of reduce_score, and neither store burns
+    // the RNG, so the pair is the only thing this can be seen moving.
+    if world.sound[0] & 0x80 != 0 || world.sound[0] == 1 {
+        *world.sound = [1, 0];
+    }
     // `$5E7B-$5E7F`: reduce_score(1, 0) — clamped at zero.
     *world.score = subtract_score_clamped(*world.score, Bcd16::new(1, 0));
     true
@@ -3801,6 +3855,9 @@ mod tests {
         score: Bcd16,
         rng: u16,
         cursor: u8,
+        /// `$6CD5`/`$6CD6`, seeded with a value neither leg writes so a
+        /// store is visible as a store rather than as a coincidence.
+        sound: [u8; 2],
     }
 
     impl ParaLandingWorld {
@@ -3811,6 +3868,7 @@ mod tests {
                 score: Bcd16::new(0x34, 0x12),
                 rng: 0x1234,
                 cursor: 0,
+                sound: [0x5a, 0x5a],
             }
         }
 
@@ -3821,6 +3879,7 @@ mod tests {
                 score: &mut self.score,
                 rng: &mut self.rng,
                 shrapnel_cursor: &mut self.cursor,
+                sound: &mut self.sound,
             }
         }
     }
@@ -3901,6 +3960,80 @@ mod tests {
             assert_eq!(world.ground[column as usize], 2);
             assert_eq!(world.score.value(), 1236);
         }
+    }
+
+    /// The two landing legs write **different** effect bytes into `$6CD5`, so
+    /// the pair names the leg on its own — the strongest thing the wiring
+    /// buys, because before this the legs differed only by `ground +/- 1` and
+    /// a burst count that the pair cannot see.
+    #[test]
+    fn each_landing_leg_has_its_own_sound_effect() {
+        // Safe leg ($4B6D/$4B70): an open chute stores 0/0.
+        let mut paras = [Para::default(); PARA_SLOTS];
+        paras[0] = para(1, 5, 180);
+        let mut safe = ParaLandingWorld::new();
+        update_paras(&mut paras, &mut safe.para_world());
+        assert_eq!(safe.sound, [0, 0], "$4B6D stores A=0 into $6CD5");
+        assert_eq!(
+            safe.ground[5], 1,
+            "and the safe leg still raises the ground"
+        );
+
+        // Free-fall leg ($4B50/$4B57): 7/0, damaged column or not, and the
+        // exempt columns 16/21 arm it as well ($4B27/$4B2B only skip the
+        // collateral burst, they do not skip the merge block).
+        for (slot, column) in [(1usize, 7u8), (2, 16), (3, 21)] {
+            let mut paras = [Para::default(); PARA_SLOTS];
+            paras[slot] = para(0xff, column, 178);
+            let mut world = ParaLandingWorld::new();
+            update_paras(&mut paras, &mut world.para_world());
+            assert_eq!(
+                world.sound,
+                [7, 0],
+                "free fall in column {column} arms effect 7"
+            );
+        }
+    }
+
+    /// A record that never reaches its stop row leaves the pair alone: the
+    /// `$4B10` `BCS` leaves the routine through the draw leg, which writes
+    /// nothing to `$6CD5`/`$6CD6`. Without this the pair could be credited to
+    /// a frame in which no para landed at all.
+    #[test]
+    fn a_quiet_para_frame_writes_no_sound() {
+        let mut paras = [Para::default(); PARA_SLOTS];
+        paras[0] = para(0xff, 9, 50);
+        let mut world = ParaLandingWorld::new();
+        let (rng, score) = (world.rng, world.score);
+        update_paras(&mut paras, &mut world.para_world());
+        assert_eq!(world.sound, [0x5a, 0x5a], "no landing, no store");
+        assert_eq!(world.ground[9], 0);
+        assert_eq!(
+            (world.rng, world.score),
+            (rng, score),
+            "and nothing else moved"
+        );
+    }
+
+    /// Both legs in one frame: the legs run in slot order, so the later slot
+    /// wins the pair. This is what makes the ordering visible from the pair
+    /// alone, and it is why `advance_sound`'s step byte cannot be assumed to
+    /// survive a para frame.
+    #[test]
+    fn the_later_slot_landing_wins_the_sound_pair() {
+        let mut paras = [Para::default(); PARA_SLOTS];
+        paras[0] = para(0xff, 6, 178); // slot 0: free fall -> 7/0
+        paras[1] = para(1, 7, 180); // slot 1: chute -> 0/0, later
+        let mut world = ParaLandingWorld::new();
+        update_paras(&mut paras, &mut world.para_world());
+        assert_eq!(world.sound, [0, 0], "slot 1's safe leg landed last");
+
+        let mut paras = [Para::default(); PARA_SLOTS];
+        paras[0] = para(1, 6, 180); // slot 0: chute first ...
+        paras[1] = para(0xff, 7, 178); // ... slot 1: free fall overwrites it
+        let mut world = ParaLandingWorld::new();
+        update_paras(&mut paras, &mut world.para_world());
+        assert_eq!(world.sound, [7, 0], "slot 1's free-fall leg landed last");
     }
 }
 
@@ -4155,12 +4288,13 @@ mod fire_shell_tests {
 
     /// Runs `fire_shell_step` once over the given state and returns whether
     /// a shell was allocated.
-    fn fire(
+    fn fire_with_sound(
         shells: &mut [Shell; SHELL_SLOTS],
         gun_angle: u8,
         exploding_gun_counter: u8,
         rng: &mut u16,
         score: &mut Bcd16,
+        sound: &mut [u8; 2],
     ) -> bool {
         let mut world = FireWorld {
             shells,
@@ -4168,8 +4302,90 @@ mod fire_shell_tests {
             exploding_gun_counter,
             rng,
             score,
+            sound,
         };
         fire_shell_step(&mut world)
+    }
+
+    /// The other tests do not care about the tail, so they fire over an idle
+    /// pair — the branch that always arms.
+    fn fire(
+        shells: &mut [Shell; SHELL_SLOTS],
+        gun_angle: u8,
+        exploding_gun_counter: u8,
+        rng: &mut u16,
+        score: &mut Bcd16,
+    ) -> bool {
+        let mut sound = [0xff, 0x00];
+        fire_with_sound(
+            shells,
+            gun_angle,
+            exploding_gun_counter,
+            rng,
+            score,
+            &mut sound,
+        )
+    }
+
+    /// `$5E69-$5E78`: the tail reads `$6CD5` first and only re-arms over the
+    /// idle class (`BMI`, i.e. `>= $80`) or over effect `1` already sounding.
+    /// Every other effect survives a shot — firing may not interrupt it.
+    #[test]
+    fn the_fire_tail_arms_only_idle_or_effect_one() {
+        for (entry, armed) in [
+            ([0xff, 0x0c], true),  // parked idle
+            ([0x80, 0x00], true),  // the whole >= $80 class reads as negative
+            ([0x01, 0x07], true),  // effect 1 restarts at step 0
+            ([0x00, 0x07], false), // silence is not idle: nothing to re-arm
+            ([0x07, 0x02], false), // a para's free-fall crash keeps its sound
+            ([0x06, 0x0f], false), // a bomb detonation mid-row keeps its sound
+            ([0x08, 0x01], false), // a downed flier keeps its sound
+        ] {
+            let mut shells = [Shell::default(); SHELL_SLOTS];
+            let mut rng = 0x4a4a;
+            let mut score = Bcd16::new(0x34, 0x12);
+            let mut sound = entry;
+            let fired = fire_with_sound(&mut shells, 0x20, 0, &mut rng, &mut score, &mut sound);
+            assert!(fired, "the shot itself must still launch");
+            assert_eq!(
+                sound,
+                if armed { [1, 0] } else { entry },
+                "entry {entry:02x?}: arm branch"
+            );
+        }
+    }
+
+    /// Both early returns sit ahead of the tail (`$5DEA` timer gate, `$5DFD`
+    /// no free slot), so a request that launched nothing arms nothing.
+    #[test]
+    fn a_refused_shot_arms_no_sound() {
+        let mut shells = [Shell::default(); SHELL_SLOTS];
+        let mut rng = 0;
+        let mut score = Bcd16::new(0x34, 0x12);
+        let mut sound = [0xff, 0x00];
+        assert!(!fire_with_sound(
+            &mut shells,
+            0x20,
+            0x64,
+            &mut rng,
+            &mut score,
+            &mut sound
+        ));
+        assert_eq!(sound, [0xff, 0x00], "exploding gun: the pair is untouched");
+
+        for shell in shells.iter_mut() {
+            shell.active = 1;
+        }
+        assert!(!fire_with_sound(
+            &mut shells,
+            0x20,
+            0,
+            &mut rng,
+            &mut score,
+            &mut sound
+        ));
+        assert_eq!(sound, [0xff, 0x00], "no free slot: the pair is untouched");
+        assert_eq!(score, Bcd16::new(0x34, 0x12), "... and so is the score");
     }
 
     #[test]

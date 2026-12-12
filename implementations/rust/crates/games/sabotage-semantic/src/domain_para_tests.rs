@@ -100,7 +100,16 @@ struct MotionWorld {
     score: Bcd16,
     rng: u16,
     cursor: u8,
+    /// `$6CD5`/`$6CD6`. Seeded with a value no writer in the game produces
+    /// (`SOUND_SEED`) so the post-run comparison reports a *store* rather
+    /// than agreeing by accident: motion-only cases must leave it alone.
+    sound: [u8; 2],
 }
+
+/// A pair value no writer in the game can produce.
+const SOUND_SEED: [u8; 2] = [0x5a, 0x5a];
+const SOUND_NUM: u16 = 0x6cd5;
+const SOUND_CTR: u16 = 0x6cd6;
 
 impl MotionWorld {
     fn new() -> Self {
@@ -110,6 +119,7 @@ impl MotionWorld {
             score: Bcd16::new(0x34, 0x12),
             rng: 0x1234,
             cursor: 0,
+            sound: SOUND_SEED,
         }
     }
 
@@ -120,10 +130,13 @@ impl MotionWorld {
             score: &mut self.score,
             rng: &mut self.rng,
             shrapnel_cursor: &mut self.cursor,
+            sound: &mut self.sound,
         }
     }
 
     fn seed_machine(&self, m: &mut SemanticMachine) {
+        m.poke(SOUND_NUM, SOUND_SEED[0]);
+        m.poke(SOUND_CTR, SOUND_SEED[1]);
         for addr in 0x43e5..0x43e5 + GROUND_COLUMNS as u16 {
             m.poke(addr, self.ground[addr as usize - 0x43e5]);
         }
@@ -158,6 +171,11 @@ fn diff_case(name: &str, slots: &[Para; PARA_SLOTS]) {
 
     assert_eq!(read_paras(&m), expected, "{name}: para records");
     world.assert_untouched(&m, name);
+    assert_eq!(
+        [m.peek(SOUND_NUM), m.peek(SOUND_CTR)],
+        world.sound,
+        "{name}: sound pair — a motion-only frame must leave it at the seed"
+    );
 }
 
 #[test]

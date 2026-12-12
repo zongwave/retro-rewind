@@ -103,6 +103,43 @@ impl FireSeed {
         }
     }
 
+    /// Whether either of the frame's two fire calls reached the sound tail.
+    /// The tail arms `1/0` over an idle pair, so this is what the domain's
+    /// own pair has to show after the frame.
+    pub fn armed(&self) -> bool {
+        let mut sel = 1;
+        let mut counter = self.button_fire_counter;
+        let mut shells = self.shells;
+        let mut rng = self.rng;
+        let mut score = self.score;
+        let mut sound = [0xff, 0x00];
+        for _ in 0..2 {
+            if check_button_step(
+                &mut ButtonWorld {
+                    paddle_sel_flag: &mut sel,
+                    button_fire_counter: &mut counter,
+                },
+                0,
+                self.paddle_buttons,
+            ) {
+                fire_shell_step(&mut FireWorld {
+                    shells: &mut shells,
+                    gun_angle: self.gun_angle,
+                    exploding_gun_counter: self.gun_timer,
+                    rng: &mut rng,
+                    score: &mut score,
+                    sound: &mut sound,
+                });
+            }
+            update_shrapnel(
+                &mut [Shrapnel::default(); SHRAPNEL_SLOTS],
+                &mut rng,
+                self.gun_timer,
+            );
+        }
+        sound == [1, 0]
+    }
+
     fn with_shells(mut self, shells: [Shell; SHELL_SLOTS]) -> Self {
         self.shells = shells;
         self
@@ -122,6 +159,10 @@ fn diff_case(name: &str, seed: &FireSeed) -> ([Shell; SHELL_SLOTS], u8, Bcd16, u
     let mut score = seed.score;
     let mut sel = 1;
     let mut counter = seed.button_fire_counter;
+    // `$6CD5`/`$6CD6`, borrowed by the fire tails. The machine's own player
+    // advances the pair twice a frame, which is `domain_sound_wiring_tests`'
+    // business; here the pair only has to show whether a tail armed it.
+    let mut sound = [0xff, 0x00];
 
     // #1 — the `$427D` call inside `do_updates`.
     if check_button_step(
@@ -138,6 +179,7 @@ fn diff_case(name: &str, seed: &FireSeed) -> ([Shell; SHELL_SLOTS], u8, Bcd16, u
             exploding_gun_counter: seed.gun_timer,
             rng: &mut rng,
             score: &mut score,
+            sound: &mut sound,
         });
     }
     // `$52EE` — the fourteen-step RNG chain; the fragments stay empty.
@@ -161,8 +203,14 @@ fn diff_case(name: &str, seed: &FireSeed) -> ([Shell; SHELL_SLOTS], u8, Bcd16, u
             exploding_gun_counter: seed.gun_timer,
             rng: &mut rng,
             score: &mut score,
+            sound: &mut sound,
         });
     }
+    assert_eq!(
+        sound,
+        if seed.armed() { [1, 0] } else { [0xff, 0x00] },
+        "{name}: a shot arms 1/0 over an idle pair, a frame without one does not"
+    );
 
     let mut m = SemanticMachine::new();
     seed_machine(&mut m, seed);

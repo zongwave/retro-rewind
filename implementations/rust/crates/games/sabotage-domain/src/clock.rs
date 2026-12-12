@@ -245,6 +245,12 @@ pub fn update_game(snapshot: &mut DomainSnapshot, input: GunInput) {
     );
     // `$4132` runs before the shells and bombs, exactly like the machine's
     // `$412F` group; the paratroopers see the previous frame's ground.
+    //
+    // The sound pair `$6CD5`/`$6CD6` is not exported yet; P70 will move
+    // `$6CD5`/`$6CD6` into the snapshot. The landing legs write through a
+    // local so their stores happen at the machine's moment without the tick
+    // claiming to own the pair.
+    let mut sound_pair: [u8; 2] = [0xff, 0x00];
     update_paras(
         &mut snapshot.paras,
         &mut ParaWorld {
@@ -253,6 +259,7 @@ pub fn update_game(snapshot: &mut DomainSnapshot, input: GunInput) {
             score: &mut snapshot.score,
             rng: &mut snapshot.rng_state,
             shrapnel_cursor: &mut snapshot.shrapnel_cursor,
+            sound: &mut sound_pair,
         },
     );
     // `$4135`: check_button #1 — the `$4263` group's call, right after
@@ -458,12 +465,18 @@ pub fn update_game(snapshot: &mut DomainSnapshot, input: GunInput) {
 /// machine's callers ignore it too): the check_button reload happens
 /// whatever it decides, and the keyboard branch has nothing after it.
 fn fire_shell_now(snapshot: &mut DomainSnapshot) {
+    // Not exported yet; P70 will move `$6CD5`/`$6CD6` into the snapshot. The
+    // tick has no pair to hand the tail's read-and-maybe-arm, so it lends an
+    // idle one: the arm branch always fires here, and no exported byte
+    // depends on that.
+    let mut sound_pair: [u8; 2] = [0xff, 0x00];
     fire_shell_step(&mut FireWorld {
         shells: &mut snapshot.shells,
         gun_angle: snapshot.current_gun_angle,
         exploding_gun_counter: snapshot.exploding_gun_counter,
         rng: &mut snapshot.rng_state,
         score: &mut snapshot.score,
+        sound: &mut sound_pair,
     });
 }
 
