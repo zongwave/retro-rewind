@@ -1,0 +1,26 @@
+base        BASE     预期=BASE  理由=基线：全部可证伪判据必须全绿
+            实测 FAIL=[] rc=0
+dropY       CAUGHT   预期=CAUGHT|C1  理由=删掉名册站的部分位侧执行 ⇒ 总线仍有该站写、Y 层少执行 ⇒ 逐站恒等必须破（不能只降 OBS）
+            实测 FAIL=["C1(ph$0a02a:253→262", "ph$09fb3:100→102", "ph$081d7:170→175", "ph$1816d:86→88", "ph$184af:86→88)"] rc=1
+dropBOut    CAUGHT   预期=CAUGHT|C2  理由=删掉名册外别名写手的总线写 ⇒ 派发读数对不上最近写手 ⇒ 写手完备性证人必须破
+            实测 FAIL=["C2(6)"] rc=1
+bitflip     CAUGHT   预期=CAUGHT|C2  理由=把部分总线写的 bit7 翻掉 ⇒ 派发读数恒等必须破
+            实测 FAIL=["C2(8)"] rc=1
+dbitflip    CAUGHT   预期=CAUGHT|C5  理由=把部分派发时刻的 bit7 翻掉 ⇒ Δ$03c1,x 恒等必须破（装载侧 C3 是否同时破随命中位置而定，不写死）
+            实测 FAIL=["C3(6)", "C5(455)"] rc=1
+keepknown   CAUGHT   预期=CAUGHT|C3  理由=把 ph$087b9 这条已证例外当普通站 ⇒ C3 必须红 7 笔（证明那条豁免有内容）
+            实测 FAIL=["C3(14)"] rc=1
+chgother    CAUGHT   预期=CAUGHT|C0  理由=把部分 Y 事件的 chg 改成非法值 ⇒ 采集自检必须红，不能让非法形态混进分类
+            实测 FAIL=["C0(0/0/83/0)"] rc=1
+dropop      CAUGHT   预期=CAUGHT|C8  理由=摘掉位算子查找 ⇒ pure 站全部报「找不到位算子」，证明 C8 那条腿真的有牙
+            实测 FAIL=["C8(3)"] rc=1
+dropS       VACUOUS  预期=VACUOUS  理由=摘掉装载层：C3 只降 OBS 不判红（没有装载样本不是矛盾），空层归采集侧零事件自检管 ⇒ 登记为无牙
+            实测 FAIL=[] rc=0
+dropall     VACUOUS  预期=VACUOUS  理由=各判据对空集都是真 ⇒ 空带全绿＝采集侧自检的职责，不在分析层
+            实测 FAIL=[] rc=0
+nowrap      VACUOUS  预期=VACUOUS  理由=同一条回绕腿在这条带上是构造性空变异：该带没有 255→0 样本（带 0/1 实测无回绕）⇒ 登记，牙在带 2/3
+            实测 FAIL=[] rc=0
+badfile     THROW    预期=THROW  理由=拿不存在的 jsonl 必须启动即抛，不能静默出一堆 PASS
+            实测 FAIL=[] rc=1
+电池合计：{"BASE": 1, "CAUGHT": 7, "VACUOUS": 3, "THROW": 1, "BAD": 0}
+分类口径：CAUGHT=指定判据变红／BASE=基线全绿／VACUOUS=构造性空变异（判据无牙，登记）／THROW=启动即抛／BAD=预期与实测不符

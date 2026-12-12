@@ -1,0 +1,25 @@
+[band3] 事件 D=11641 Y=2128 B=2606 S=127 F=12000
+  C0 采集自检 Y.physOk 失配=0 B.未反解=0 chg 取值非法=0 D/S 槽号越界=0 Y 层写目标在 $43..$49 之外=0
+  C1 名册站有执行数=33 逐站因子集合=[1,2] 非 1/2 的站=0 总线有写但 Y 层零执行的站=0
+  C2 派发读数核对=11641 违例(写手全集)=0 违例(只认名册内写手)=0
+      C2b 派发读数的最近写手归属：名册内=11223 名册外=418 窗口内无写手=0 名册外 top=[["ph$1322d sta $45,X",108],["ph$13139 sta $45,X",81],["ph$12a00 sta $45,X",59],["ph$1315e sta $45,X",47],["ph$13217 sta $45,X",34]]
+  C3 装载事件(有宿主派发)=127 宿主 bit7≠0 违例=0（P5b51 §0.3 已证例外 ph$087b9 守卫在汇合点后测 dec $55,X，单列=23）无宿主派发=0
+  C5 Δ$03c1,x 恒等(按模 256) 相符=11638 不符=0
+  C6 观察 名册外总线写=431 改到 bit7 的=422 落在被派发槽上的=425（被派发槽=[0,2,3]）槽分布={"slot0":2,"slot1":3,"slot2":246,"slot3":177,"slot4":1,"slot5":1,"slot6":1}
+      名册外写形态={"sta $0,X":7,"sta $3c,X":2,"sta $45":1,"sta $44":1,"sta $45,X":420}
+      名册外改 bit7 的站 top=[["ph$1322d sta $45,X flip_toggle_b21a",108],["ph$13139 sta $45,X behav_typestream_load_b126",81],["ph$12a00 sta $45,X behave_main_a994",59],["ph$1315e sta $45,X behave8_flip_rearm_b13c",47],["ph$13217 sta $45,X flip_reset_gate_b203",34],["ph$1300e sta $45,X behave5_stage_dispatch_afef",31]]
+  C8 位侧形态 pure置位(0→1)=1237 pure清除(1→0)=0 swap(索引替换)=890 same(同值重写)=1
+      C8a pure 置位但站内找不到位算子的站=0
+      C8b pure 清除明细（观察量，不判红）=0
+      pure 站明细=["ph$0a02a sta $43,X slot_reset_deactivate_a026 pure=770","ph$081d7 sta $43,X slot_decay_tail_81ca pure=405","ph$08d99 sta $43,X state15_init_8d91 pure=62"]
+      只清 bit7 而保留低 7 位的清除（数据巧合也算）=0 0 ⇒ 本带内 bit7 的清除全部是「换一个不带 bit7 的路由索引」的伴随效果
+  C4 观察 位侧事件 set=1237 clr=819 same=72｜clr 总数=819 其后同槽先见装载=23 先见置位无装载=796 到带尾无同类事件=0
+      置位站 top=[["ph$0a02a sta $43,X slot_reset_deactivate_a026",770],["ph$081d7 sta $43,X slot_decay_tail_81ca",405],["ph$08d99 sta $43,X state15_init_8d91",62]]
+      清除站 全表=[["ph$1816d sta $43,X slot_pre_state1_8164",182],["ph$09fb3 sta $43,X stream_strip_high_9fb1",166],["ph$184af sty $43,X slot_selector_a_845c",103],["ph$0af90 sta $43,X cond_state_pick_af63",73],["ph$08765 sta $43,X anim9_hold_8740",38],["ph$0868d sta $43,X anim6_timer_866b",36],["ph$1038a sta $43,X script_state_switch_8318",29],["ph$086f4 sta $43,X anim8_timer_86d7",26],["ph$0af24 sta $43,X state_zero_window_aeeb",24],["ph$087b3 sta $43,X state26_gate_876b",23],["ph$08717 sta $43,X anim7_relay18_86fa",23],["ph$0873a sta $43,X anim8_relay18_871d",21],["ph$086d1 sta $43,X anim7_timer_86b2",18],["ph$10364 sta $43,X script_state_switch_8318",14],["ph$0afbb sta $43,X state_byte_immediate_afb5",13],["ph$1817d sta $43,X slot_pre_state0_8176",6],["ph$087a7 sta $43,X state26_gate_876b",6],["ph$0afae sta $43,X facing_xor_state_af97",3],["ph$0934c sta $0043,Y state28_partnerlock_9321",3],["ph$09379 sta $43,X state28_partnerlock_9321",3],["ph$182f1 sty $43,X state4f5x_classifier_82cb",3],["ph$185e6 sta $43,X slot_engage_85aa",2],["ph$08589 sta $43,X slot_offset_level_8542",1],["ph$0af35 sta $43,X state_pos_neg_branch_af2b",1],["ph$182aa sty $43,X window_state3b_8286",1],["ph$1029a sta $43,X script_state_gate_8279",1]]
+  C7 ph$08681 clear anim6_timer_866b n=37 bit7@装载 0/1=0/37 $0316 装载前={"0x0":37} 装载后={"0x0":37}
+  C7 ph$08782 clear state26_gate_876b n=29 bit7@装载 0/1=0/29 $0316 装载前={"0x0":29} 装载后={"0x0":29}
+  C7 ph$087b9 clear state26_gate_876b n=23 bit7@装载 0/1=23/0 $0316 装载前={"0x0":23} 装载后={"0x0":23}
+  C7 ph$087de set pose7scale_a_87bf n=11 bit7@装载 0/1=0/11 $0316 装载前={"0x2":11} 装载后={"0x2":11}
+  C7 ph$08822 set pose7scale_b_8803 n=12 bit7@装载 0/1=0/12 $0316 装载前={"0x3":12} 装载后={"0x3":12}
+  C7 ph$08e61 set knockback_state19_8e4c n=15 bit7@装载 0/1=0/15 $0316 装载前={"0x3":15} 装载后={"0x3":15}
+  结论行：FAIL=[]
