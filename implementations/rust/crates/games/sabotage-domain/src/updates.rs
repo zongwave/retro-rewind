@@ -419,7 +419,8 @@ pub struct ParaWorld<'a> {
 /// above the window — so the gate stays exercised only by the direct poke.
 /// The screen-gated shrapnel-para test (`$5491`)
 /// shares the `$FF` chute-loss signature and stays unwired for the same
-/// missing-screen reason.
+/// missing-screen reason; its window arithmetic is the routine-level
+/// reference [`shrapnel_hits_para`](crate::rules::shrapnel_hits_para).
 ///
 /// Note: the JS idiom comment "five para records" is stale — the loop bound
 /// `$28` with stride 5 walks eight records, matching `PARA_SLOTS`.
@@ -1650,7 +1651,8 @@ fn sign_fill_shift3(value: u8) -> u8 {
 ///    HIRES and sprite masks (rendering-domain artifacts) and never write the
 ///    fragment record, so the motion result is independent of them and they
 ///    stay out of the domain model (the collision rules land in `rules.rs`,
-///    the way the shell parity tests did).
+///    the way the shell parity tests did; `$5491` is
+///    [`shrapnel_hits_para`](crate::rules::shrapnel_hits_para)).
 /// 3. **Inactive skip** (`$5393`): `status == 0` skips the motion; the mirrors
 ///    stay synced.
 /// 4. **x integration** (`$5395-$53B0`): `sum = x_pixel_x8 + x_velocity`; a

@@ -541,6 +541,42 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
    仅 burst seed 依赖（记录排除 shrapnel 池）；boot 地形 g16=3/g17=4（列
    10..24 = 0,0,0,0,0,0,3,4,4,4,4,3,0,0，seed 无关）是 P54 扫描能过 16 直到
    抬到 4 的背景，quiet boot 自然检测恒暗，poke 图案才点火（见第 5 节）。
+   **P60 TestShrpHitPara `$5491` 弹片-伞兵命中规则落地**（P60 候选①）：
+   路线裁决——原计划帧级 poke 探针，静态反汇编先行解决了判别问题：`$5491`
+   全程只读记录与常量表（`$60AE` para_img 10 行 = 域内 PARA_BODY_MASK；`$76`
+   弹片段图由 GetShrapnelBitmap `$5402` 从 `$5658` 指针表 × `$5651` 偏移表
+   （offset = 10k+9）预载，color 只影响绘制掩码、不进命中），**bitmap AND
+   完全记录决定**；唯一屏依赖是门 `$5460`（TestShrapnelColl，bitmap&$7F AND
+   HIRES，决定「跑不跑 `$5491`」而非结果）+ `$5354` status≥3 门。帧级探针
+   开不了门（依赖屏内容），受控入口态直跑（P13 先例）成为唯一干净路径 →
+   352 跑对拍扫描取代帧级探针，证据更强（精确观测：para status / score /
+   `$52E3` 哨兵 / 弹片存活）。机制事实：① 窗口——槽门 status≠0 ∧
+   old_status≠0；dx = para.x − shrp.xhi ∈ {0,1}（u8 回绕，−1 绕 `$FF` 被
+   排除）；dy = shrp.y − para.old_y，chute 支（old_status bit7=0）
+   dy ∈ [0,9]∪[$FC,$FF]、freefall 支（bit7=1）仅 [0,9]（负 dy 绕 ≥$FB 败
+   无符号比较）；② 对角扫描——段行 xrow+k 列 dx ↔ para_img 行 yrow+k（dy<0
+   仅 chute 窗 [$FC,$FF] → xrow=−dy、yrow=0；否则 xrow=0、yrow=dy），首个
+   非零 AND 胜，每 para 行至多访问一次（机器的近似碰撞——每行一字节、x 窗
+   只比 shrp_xhi，非精确 2D）；③ 命中分类 = para 行：<4 → chute pop
+   （status←$FF、type-1 burst、无分），≥4 → body shot（status←0、score+2
+   （IncreaseScore `$5BB8`：RNG 低字节 ^2 + BCD 加 + 屏重绘）、type-0
+   burst）；两腿都在绘制位置（old_y/x、yvel=$01 偏置、xvel=0、col_lo=0）
+   爆炸，**弹片记录从不被写（命中不退役）**，扫描止于首个命中槽（对照
+   check_fall_hit 全标记候选）；④ 命中尾 `$553E-$5551`：re-arm $83/$86 +
+   `$5402` 重载 `$76` + CLC/RTS（C=0 = 命中 → 调用方 `$535B` 跳过 flier
+   测试）；无命中 RTS C=1 → flier 测试 `$5552` 照跑；⑤ AddShrapnel（`$510E`）
+   参数约定：pop 序 yvel/xvel/row/col_lo/col_hi/type，`$52E3` = shrp_save_x
+   哨兵（对拍命中证人）。链钉死：`shrapnel_para_rule_matches_test_shrp_hit_para`
+   352 跑（12 dy × 4 old_status × 7 bitmap 图案 + dx 门 8 + 槽门 4 + 扫描序 2
+   + color 变体 2）规则 == 机器零分歧，逐跑断言命中槽 status（$FF/0）/ 非
+   命中槽保持 / score（body=2、chute=0）/ `$52E3` 证人 / 弹片四字段存活；
+   `shrapnel_bitmap_load_is_record_determined` `$5402` × 49 跑钉记录→位图
+   推导（偏移表 + 指针表 + 逆序拷贝方向）；rules.rs 单元测试 ×3。契约——
+   `rules::shrapnel_hits_para` 不接线（P46 先例）：结果记录决定、门屏决定，
+   域无屏，probe-hit 腿维持登记帧级分歧；规则为 `$5491` 窗口算术 oracle
+   对齐参考实现（bitmap 作 `$76` 参数 = 机器入口契约）。门禁：semantic --lib
+   207（205+2）/ domain lib 246（243+3）/ 集成 3 / fmt 净 / clippy domain 0、
+   semantic 22 全在未触碰文件 / rustdoc 无新警告 / check_generated OK。
 5. **前端接入**：原生/WASM 渲染端口；兼容后端继续作为回归 oracle。
 
 每阶段独立提交、独立门禁；任何阶段都不得修改 `sabotage-semantic` 的行为。
@@ -667,6 +703,19 @@ chute 腿 `$FF`+type1 / body 腿 status←0+score2+type0、命中不退役，窗
 rules.rs、屏探留域外）；② 多列挖掘扩展——带回弹的 MoveDown/模式 2 组合
 （diff≥2 周期，若 bounce 钉得干净）；③ 屏门位图建模（P57/P58 residual，
 重工程）。
+—P60 落地：候选①——`$5491` 静态取证先行（全程只读记录 + 常量表：para_img
+`$60AE` = PARA_BODY_MASK、`$76` 位图由 `$5402` 从 `$5658`/`$5651` 表预载、
+color 不进命中 → bitmap AND 完全记录决定；唯一屏依赖 = 门 `$5460` + status≥3
+门），帧级探针开不了门 → 受控入口态 352 跑对拍扫描（12 dy × 4 old_status ×
+7 位图 + dx/槽门/扫描序/color 变体）规则 == 机器零分歧 + `$5402` 记录→位图
+推导 49 跑钉死；机制：对角扫描（段行 xrow+k ↔ para_img 行 yrow+k 首个非零
+AND 胜）、para 行 <4 chute pop（$FF/type1/无分）≥4 body shot（0/+2/type0）、
+命中不退役、扫描止于首槽（对照 check_fall_hit 全标记）；`rules::shrapnel_hits_para`
+不接线（P46 先例：门屏决定、域无屏）——见第 5 节）。P61 候选（深化方向）：
+① TestShrpHitFlier `$5552` flier 命中规则（`$5491` 同类兄弟，flier 位图
+CHR 派生——勘察是否记录决定）；② 多列挖掘扩展——带回弹的 MoveDown/模式 2
+组合（P59 候选②）；③ 屏门位图建模（P57/P58 residual + `$5460` 弹片门自然
+可达性，重工程——落地可接线整个 probe-hit 腿）。
 
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。

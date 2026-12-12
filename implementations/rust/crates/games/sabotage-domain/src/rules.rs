@@ -9,9 +9,9 @@
 //! runs the cited routines from controlled entry states and compares their
 //! observable results with these functions.
 
-use crate::entities::{Bomb, Para};
+use crate::entities::{Bomb, Para, Shrapnel};
 use crate::score::Bcd16;
-use crate::state::DomainSnapshot;
+use crate::state::{DomainSnapshot, PARA_SLOTS};
 
 /// `$440D`: paratrooper drop probability per difficulty (`/256`).
 pub const PARA_THRESHOLDS: [u8; 6] = [0x50, 0x78, 0xa0, 0xc8, 0xe6, 0xfe];
@@ -222,6 +222,105 @@ pub fn shell_hits_bomb(shell_x_pixel: u16, shell_y: u8, bomb: &Bomb) -> bool {
     row[index as usize % 8] & x_pixel_mask(shell_x_pixel) != 0
 }
 
+/// Outcome of the `$5491` shrapnel-versus-paratrooper test.
+///
+/// The payload is the paratrooper record (0..8) that clashed; the routine
+/// stops at the first clash, so at most one slot is ever marked. The
+/// variant follows the clashing `para_img` row: a chute row (`< 4`) pops
+/// the chute, a body row (`>= 4`) kills the paratrooper.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ShrapnelParaHit {
+    /// Clash with a chute row: `status <- $FF` (free fall), a type-1
+    /// explosion burst, no score.
+    ChutePop { slot: u8 },
+    /// Clash with a body row: `status <- 0`, `increase_score(2)`, a
+    /// type-0 explosion burst.
+    BodyShot { slot: u8 },
+}
+
+/// `$5491`: does the current shrapnel fragment clash with a live
+/// paratrooper?
+///
+/// The routine tests the fragment at `$85` — its `y` and `x_column` feed
+/// the window arithmetic — against the eight para records in slot order.
+/// `frag_bitmap` is the ten-byte `$76` window the update loop preloaded
+/// with `GetShrapnelBitmap` (`$5402`): the fragment's image set selected
+/// by `status` through `$5658` and the pixel-offset sub-image selected by
+/// `x_pixel_x8 >> 3` through `$5651`. The bitmap is thus record-
+/// determined (the color only shifts the draw mask, never the hit), and
+/// the only screen dependency of the whole path is the `$5460` gate.
+///
+/// Window arithmetic (all 8-bit wrapping):
+/// - slot gates: `status != 0` and `old_status != 0`;
+/// - `dx = para.x - shrapnel.x_column` must be 0 or 1;
+/// - `dy = shrapnel.y - para.old_y`: a chute para (`old_status` bit 7
+///   clear) windows `[0, 9] ∪ [$FC, $FF]`, a free-falling para (`old_status`
+///   bit 7 set) only `[0, 9]` (negative `dy` wraps to `>= $FB` and fails
+///   the unsigned compare);
+/// - the clash sweep is diagonal: fragment row `xrow + k`, column `dx`
+///   against `para_img` row `yrow + k` (`k = 0, 1, …` while both rows are
+///   in range), first non-zero AND wins. `dy < 0` happens only in the
+///   chute window `[$FC, $FF]` and resolves to `xrow = -dy`, `yrow = 0`
+///   (the para below the fragment); otherwise `xrow = 0`, `yrow = dy`.
+///
+/// On a clash the routine writes the para (`$FF` on a chute row — no
+/// score; `0` on a body row — `increase_score(2)`) and spawns the
+/// explosion burst at the para's drawn position (`old_y`/`x`, a `$01`
+/// y-velocity bias, type 1/0); the fragment record is never written —
+/// the shrapnel survives its hit. The scan stops at the first clashing
+/// slot, unlike the para-pair scan, which marks every candidate.
+///
+/// Wiring status: the same P46 contract decision as `shell_hits_para` —
+/// not wired into the tick. The update loop runs this routine only behind
+/// the `$5460` screen probe (fragment pixels against the rendered HIRES)
+/// plus the `status >= 3` large-fragment gate (`$5354`); the probe has no
+/// domain contract, so the probe-hit leg stays a registered frame-level
+/// divergence. The rule is the oracle-aligned reference of the routine's
+/// window arithmetic, pinned at the routine level (`$5491`).
+pub fn shrapnel_hits_para(
+    shrapnel: &Shrapnel,
+    paras: &[Para; PARA_SLOTS],
+    frag_bitmap: &[u8; 10],
+) -> Option<ShrapnelParaHit> {
+    for (slot, para) in paras.iter().enumerate() {
+        if para.status == 0 || para.old_status == 0 {
+            continue;
+        }
+        let dx = para.x.wrapping_sub(shrapnel.x_column);
+        if dx >= 2 {
+            continue;
+        }
+        let dy = shrapnel.y.wrapping_sub(para.old_y);
+        let (xrow, yrow) = if para.old_status & 0x80 != 0 {
+            if dy >= 10 {
+                continue;
+            }
+            (0, dy)
+        } else if dy >= 0xfc {
+            (dy.wrapping_neg(), 0)
+        } else if dy >= 10 {
+            continue;
+        } else {
+            (0, dy)
+        };
+        let mut frag_row = xrow;
+        let mut para_row = yrow;
+        while frag_row < 5 && para_row < 10 {
+            let index = frag_row as usize * 2 + dx as usize;
+            if frag_bitmap[index] & PARA_BODY_MASK[para_row as usize] != 0 {
+                return Some(if para_row < 4 {
+                    ShrapnelParaHit::ChutePop { slot: slot as u8 }
+                } else {
+                    ShrapnelParaHit::BodyShot { slot: slot as u8 }
+                });
+            }
+            frag_row += 1;
+            para_row += 1;
+        }
+    }
+    None
+}
+
 /// NMOS 6502 decimal `ADC`, matching `mos6502-core` bit for bit (including
 /// invalid BCD nibbles, which stay observable in corrupt snapshots).
 fn adc_decimal(a: u8, b: u8, carry: bool) -> (u8, bool) {
@@ -278,6 +377,21 @@ mod tests {
             status,
             ..Bomb::default()
         }
+    }
+
+    fn shrapnel(x_column: u8, y: u8) -> Shrapnel {
+        Shrapnel {
+            x_column,
+            y,
+            status: 3,
+            ..Shrapnel::default()
+        }
+    }
+
+    fn para_slot(para: Para) -> [Para; PARA_SLOTS] {
+        let mut paras = [Para::default(); PARA_SLOTS];
+        paras[0] = para;
+        paras
     }
 
     #[test]
@@ -438,6 +552,135 @@ mod tests {
         assert!(!shell_hits_bomb(17, 50, &b));
         assert!(!shell_hits_bomb(21, 50, &b));
         assert!(!shell_hits_bomb(10, 50, &bomb(0, 0, 2, 50, 0)));
+    }
+
+    #[test]
+    fn shrapnel_para_sweep_is_diagonal_and_column_selected() {
+        // Chute para at column 2, old row 50; fragment column 2, row 50
+        // → dx = 0, dy = 0: fragment row k meets para_img row k.
+        let paras = para_slot(para(1, 1, 2, 50, 50));
+        let shrp = shrapnel(2, 50);
+        // A zero bitmap never clashes.
+        assert_eq!(shrapnel_hits_para(&shrp, &paras, &[0; 10]), None);
+        // Row 0, column 0, bit 2 matches para_img row 0 ($1c): chute pop.
+        let mut bitmap = [0; 10];
+        bitmap[0] = 0x04;
+        assert_eq!(
+            shrapnel_hits_para(&shrp, &paras, &bitmap),
+            Some(ShrapnelParaHit::ChutePop { slot: 0 })
+        );
+        // dx = 1 selects the odd bitmap byte (fragment row 0, column 1);
+        // with dx = 0 the even byte must stay clean for a miss.
+        bitmap[0] = 0;
+        bitmap[1] = 0x04;
+        let shifted = para_slot(para(1, 1, 3, 50, 50));
+        assert_eq!(
+            shrapnel_hits_para(&shrp, &shifted, &bitmap),
+            Some(ShrapnelParaHit::ChutePop { slot: 0 })
+        );
+        assert_eq!(shrapnel_hits_para(&shrp, &paras, &bitmap), None);
+        // Fragment row 4 (para_img row 4 = $2a) is a body shot.
+        bitmap[8] = 0x2a;
+        assert_eq!(
+            shrapnel_hits_para(&shrp, &paras, &bitmap),
+            Some(ShrapnelParaHit::BodyShot { slot: 0 })
+        );
+        // First clashing row wins: rows 2 and 4 → the chute row 2 pops.
+        bitmap[8] = 0;
+        bitmap[4] = 0x2a;
+        bitmap[0] = 0x04;
+        assert_eq!(
+            shrapnel_hits_para(&shrp, &paras, &bitmap),
+            Some(ShrapnelParaHit::ChutePop { slot: 0 })
+        );
+    }
+
+    #[test]
+    fn shrapnel_para_windows_match_the_machine_branches() {
+        let paras = para_slot(para(1, 1, 2, 50, 50));
+        let shrp = shrapnel(2, 50);
+        // dx gate: 0 and 1 pass, 2 and the wrap of -1 skip.
+        let mut dx_bitmap = [0; 10];
+        dx_bitmap[1] = 0x1c;
+        assert!(shrapnel_hits_para(&shrp, &para_slot(para(1, 1, 3, 50, 50)), &dx_bitmap).is_some());
+        assert_eq!(
+            shrapnel_hits_para(&shrp, &para_slot(para(1, 1, 2, 50, 50)), &dx_bitmap),
+            None
+        );
+        assert_eq!(
+            shrapnel_hits_para(&shrp, &para_slot(para(1, 1, 4, 50, 50)), &dx_bitmap),
+            None
+        );
+        assert_eq!(
+            shrapnel_hits_para(&shrp, &para_slot(para(1, 1, 1, 50, 50)), &dx_bitmap),
+            None
+        );
+        // Chute window [0, 9] ∪ [$FC, $FF]: dy = 9 checks para row 9
+        // ($22) only; dy = 10 and dy = $FB skip.
+        let below = shrapnel(2, 59);
+        let mut bitmap = [0; 10];
+        bitmap[0] = 0x1c;
+        assert_eq!(shrapnel_hits_para(&below, &paras, &bitmap), None);
+        bitmap[0] = 0x22;
+        assert_eq!(
+            shrapnel_hits_para(&below, &paras, &bitmap),
+            Some(ShrapnelParaHit::BodyShot { slot: 0 })
+        );
+        assert_eq!(shrapnel_hits_para(&shrapnel(2, 60), &paras, &bitmap), None);
+        // Para below the fragment (dy = $FF): fragment row 1 meets para
+        // row 0; dy = $FB (-5) is outside the chute window.
+        let mut bitmap2 = [0; 10];
+        bitmap2[2] = 0x1c;
+        assert_eq!(
+            shrapnel_hits_para(&shrapnel(2, 49), &paras, &bitmap2),
+            Some(ShrapnelParaHit::ChutePop { slot: 0 })
+        );
+        assert_eq!(shrapnel_hits_para(&shrapnel(2, 45), &paras, &bitmap2), None);
+        // Free fall (old_status bit 7): only the [0, 9] window; negative
+        // dy skips. A clash still classifies by the para row.
+        let free = para_slot(para(0xff, 0xff, 2, 50, 50));
+        assert_eq!(shrapnel_hits_para(&shrapnel(2, 49), &free, &bitmap2), None);
+        bitmap2[0] = 0x1c;
+        assert_eq!(
+            shrapnel_hits_para(&shrapnel(2, 50), &free, &bitmap2),
+            Some(ShrapnelParaHit::ChutePop { slot: 0 })
+        );
+        bitmap2[0] = 0x22;
+        assert_eq!(
+            shrapnel_hits_para(&shrapnel(2, 59), &free, &bitmap2),
+            Some(ShrapnelParaHit::BodyShot { slot: 0 })
+        );
+        // Slot gates: status 0 or old_status 0 skip the slot.
+        let mut bitmap = [0; 10];
+        bitmap[0] = 0x1c;
+        assert_eq!(
+            shrapnel_hits_para(&shrp, &para_slot(para(0, 1, 2, 50, 50)), &bitmap),
+            None
+        );
+        assert_eq!(
+            shrapnel_hits_para(&shrp, &para_slot(para(1, 0, 2, 50, 50)), &bitmap),
+            None
+        );
+    }
+
+    #[test]
+    fn shrapnel_para_scan_stops_at_the_first_clashing_slot() {
+        let mut paras = [Para::default(); PARA_SLOTS];
+        paras[0] = para(1, 1, 2, 50, 50);
+        paras[1] = para(1, 1, 2, 50, 50);
+        let shrp = shrapnel(2, 50);
+        let mut bitmap = [0; 10];
+        bitmap[0] = 0x1c;
+        assert_eq!(
+            shrapnel_hits_para(&shrp, &paras, &bitmap),
+            Some(ShrapnelParaHit::ChutePop { slot: 0 })
+        );
+        // Slot 0 out of the x window → the scan reaches slot 1.
+        paras[0] = para(1, 1, 4, 50, 50);
+        assert_eq!(
+            shrapnel_hits_para(&shrp, &paras, &bitmap),
+            Some(ShrapnelParaHit::ChutePop { slot: 1 })
+        );
     }
 
     #[test]

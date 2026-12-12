@@ -1,5 +1,16 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-12 P60 sabotage-domain D4 第四十三片：TestShrpHitPara `$5491` 弹片-伞兵命中规则——352 跑受控入口态对拍零分歧 + 49 跑位图记录决定钉死；对角扫描/chute·freefall 双支窗口/首中槽停/命中不退役全钉；不接线（P46 契约：唯一屏依赖 = 门 `$5460`，结果全记录决定）（Rust 领域线）
+
+- **动机（计划内）**：P60 候选①。P57 勘察已登记、未接线：chute 腿 `$FF`+type1 / body 腿 status←0+score2+type0、命中不退役；窗口进 rules.rs、屏探留域外。
+- **路线裁决（静态取证先行，对拍即探针）**：原计划帧级 poke 探针，静态反汇编先行解决判别问题——`$5491` 全程只读记录与常量表（`$60AE` para_img 10 行 = 域内 PARA_BODY_MASK；`$76` 弹片段图由 GetShrapnelBitmap `$5402` 从 `$5658` 指针表 × `$5651` 偏移表（offset=10k+9）预载，color 只影响绘制掩码不进命中），**bitmap AND 完全记录决定**；唯一屏依赖 = 门 `$5460`（TestShrapnelColl，bitmap&$7F AND HIRES，决定「跑不跑 `$5491`」而非结果）+ `$5354` status≥3 门。帧级探针开不了门（依赖屏内容），受控入口态直跑（P13 先例）成为唯一干净路径 → 352 跑对拍扫描取代帧级探针，证据更强（精确观测：para status / score / `$52E3` 哨兵 / 弹片存活）。
+- **机制事实（新）**：① 窗口——槽门 status≠0 ∧ old_status≠0；dx = para.x − shrp.xhi ∈ {0,1}（u8 回绕，−1 绕 `$FF` 被排除）；dy = shrp.y − para.old_y，chute 支（old_status bit7=0）dy ∈ [0,9]∪[$FC,$FF]、freefall 支（bit7=1）仅 [0,9]（负 dy 绕 ≥$FB 败无符号比较）；② 对角扫描——段行 xrow+k 列 dx ↔ para_img 行 yrow+k（dy<0 仅 chute 窗 [$FC,$FF] → xrow=−dy、yrow=0；否则 xrow=0、yrow=dy），首个非零 AND 胜、每 para 行至多访问一次（机器的近似碰撞——每行一字节、x 窗只比 shrp_xhi，非精确 2D）；③ 命中分类 = para 行：<4 → chute pop（status←$FF、type-1 burst、无分），≥4 → body shot（status←0、score+2（IncreaseScore `$5BB8`：RNG 低字节 ^2 + BCD 加 + 屏重绘）、type-0 burst）；两腿都在绘制位置（old_y/x、yvel=$01 偏置、xvel=0、col_lo=0）爆炸，**弹片记录从不被写（命中不退役）**，扫描止于首个命中槽（对照 check_fall_hit 全标记候选）；④ 命中尾 `$553E-$5551`：re-arm $83/$86 + `$5402` 重载 `$76` + CLC/RTS（C=0 = 命中 → 调用方 `$535B` 跳过 flier 测试）；无命中 RTS C=1 → flier 测试 `$5552` 照跑；⑤ AddShrapnel（`$510E`）参数约定：pop 序 yvel/xvel/row/col_lo/col_hi/type，`$52E3` = shrp_save_x 哨兵（对拍命中证人）。
+- **链钉死**：`shrapnel_para_rule_matches_test_shrp_hit_para`——352 跑（12 dy × 4 old_status × 7 bitmap 图案 + dx 门 8 + 槽门 4 + 扫描序 2 + color 变体 2）规则 == 机器零分歧，逐跑断言命中槽 status（$FF/0）/ 非命中槽保持 / score（body=2、chute=0）/ `$52E3` 证人 / 弹片四字段存活；`shrapnel_bitmap_load_is_record_determined`——`$5402` × 49 跑钉记录→位图推导（偏移表 + 指针表 + 逆序拷贝方向）；rules.rs 单元测试 ×3（对角/列选/双支窗口/首行胜/扫描停）。
+- **契约（P46 先例）**：`rules::shrapnel_hits_para` 不接线——结果记录决定、门屏决定，域无屏，probe-hit 腿维持登记帧级分歧；规则为 `$5491` 窗口算术 oracle 对齐参考实现（bitmap 作 `$76` 参数 = 机器入口契约）。updates.rs 两处契约文档已引用规则。
+- **门禁（工作区）**：semantic --lib **207**（205+2）/ domain lib **246**（243+3）/ 集成 3（golden/smoke/tape_digest）/ fmt --check 净 / clippy domain 0 警告、semantic 22 全在未触碰文件 / rustdoc 无新警告（新增 intra-doc 链接解析正常）/ check_generated OK。
+- **交付**：`sabotage-p59-domain.patch`（20883B，基线 origin/main `1be7b23`）+ `sabotage-p60-domain.patch`（37751B，基线 = `1be7b23`+P59、纯 P60 增量六文件 626+/6−）均在工作区根；临时仓库依序 am 复建，六文件与工作区逐字节一致。截至 2026-12-12 00:20 UTC 远端仍在 `1be7b23`（ls-remote 实测）；`.git` 只读不能 push——用户依序 `git am` 两 patch 后 push。
+- **P61 候选**：① TestShrpHitFlier `$5552` flier 命中规则（`$5491` 同类兄弟——flier 位图 CHR 派生，勘察是否记录决定）；② 多列挖掘扩展——带回弹的 MoveDown/模式 2 组合（P59 候选②）；③ 屏门位图建模（P57/P58 residual + `$5460` 弹片门自然可达性，重工程——落地可接线整个 probe-hit 腿）。
+
 ## 2026-12-11 P59 sabotage-domain D4 第四十二片：y-move 模式 1/3 帧级推进 + neighbour-raise 扫描回弹多列挖掘——候选①，三地形直 poke × 八 seed × 20 帧零分歧，模式 1 恒行 / 模式 3 悬崖表往返 / 回弹双挖链全钉帧级；候选② side-2 镜像探针裁决放弃（Rust 领域线）
 
 - **动机（计划内）**：P58 候选①②。②先经探针裁决（本段复跑核数后删探针），①为本片主体——y-move 模式 1/3 仅 routine 级钉死（P22 族锁存夹具：`mode_three_latches_for_a_one_high_cliff` / `mode_one_latches_when_the_dug_column_would_vanish`），帧级推进无覆盖；多列挖掘图案 P53 已证非自然可达，需直 poke。
