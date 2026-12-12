@@ -606,6 +606,29 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
    入口契约）。门禁：semantic --lib 209（207+2）/ domain lib 249（246+3）/
    集成 3 / fmt 净 / clippy domain 0、semantic 22 全在未触碰文件 / rustdoc 无新
    警告 / check_generated OK。
+
+   **P62 TestFlierShot `$688A` 炮弹-飞艇命中规则落地**（P62 候选③）：
+   路线裁决——`$688A` 全程只读记录 + 常量表（与 `$5552` 同 `flier_addrs` ×
+   `flier_bmp_off`，四集 280 字节全常量）→ bitmap AND 完全记录决定；唯一屏依赖
+   = `$5EAC` 探针 `$5F70` + 调用方次序（para/bomb 命中跳过 flier）。入口契约异于
+   shell 家族：调用方经 `xc_to_pixel`/`xc_to_byte` 预转换走寄存器——规则取
+   `shell_x_pixel` 公式算 column/mask，对拍寄存器从机器表设定 + 全量常量测试钉
+   公式==表（两表各 280 字节）。机制事实：① 槽门 old_status≠0 ∧ status≠0；② xdiff
+   严格 [0,3]（**无 −1 特例**）、dy 严格 [0,9]（**无负窗口**）；③ offset = dy×4 +
+   xdiff——**×4 步长正确**，恒 [0,39] 在 40 字节子图内（`FLIER_SUB_IMAGE=40`、
+   **无越界**——overshoot 陷阱钉死）；④ **单 AND**（无对角扫描、无第二测试列）；
+   ⑤ 命中 = 飞艇退役 +5 分 + type-2 burst **取飞艇自身 x/y_velocity**（`$52EB`/
+   `$52EC` = vel×8，异于 `$5552` 的 yvel=0）+ **声音事件 8（`$6CD5`/`$6CD6`）新
+   证人**；shell 由调用方 `@DisableShell` 退役——例程不写 shell 记录；⑥ carry 归一
+   → **C=0 ⟺ 命中**；`$52E3` = 命中槽步长偏移（slot×10）第二证人。链钉死：
+   `flier_shot_rule_matches_test_flier_shot` 418 跑（384 窗口扫 + 14 子图 + 2
+   overshoot 角 + 14 mask + 4 多槽）规则 == 机器零分歧，逐跑断言 carry/状态/
+   `$52E3`/分数/声音/burst 模板七字段，意图断言防真空扫；
+   `shell_x_tables_match_the_formulas` 256×2 钉 xc 表全量域；rules.rs 单元测试
+   ×3。契约——`rules::shell_hits_flier` 不接线（P46/P60/P61 先例），窗口作调用方
+   解析参数（harness 从机器常量表解析 = 机器入口契约）。门禁：semantic --lib
+   211（209+2）/ domain lib 252（249+3）/ 集成 3 / fmt 净 / clippy domain 0、
+   semantic 22 全在未触碰文件 / rustdoc 无新警告 / check_generated OK。
 5. **前端接入**：原生/WASM 渲染端口；兼容后端继续作为回归 oracle。
 
 每阶段独立提交、独立门禁；任何阶段都不得修改 `sabotage-semantic` 的行为。
@@ -761,6 +784,21 @@ residual + `$5460` 弹片门自然可达性，重工程——落地可接线整�
 含 `$5491`/`$5552`）；③ 命中规则族延伸到炮侧——TestFlierShot `$688A`
 炮弹-飞艇命中规则（家族最后一条无规则碰撞 routine，P13 例程对拍已有，同
 `$5FCF`/`$6018` 先例）。
+
+—P62 落地：候选③——`$688A` 静态取证先行（全程只读记录 + 常量表，与 `$5552` 同
+flier_addrs × flier_bmp_off → bitmap AND 完全记录决定；唯一屏依赖 = 探针 `$5F70` +
+调用方次序）→ 受控入口态 418 跑对拍扫描（384 窗口 + 14 子图 + 2 overshoot + 14
+mask + 4 多槽）规则 == 机器零分歧；机制：xdiff 严格 [0,3] 无 −1 特例、dy 严格
+[0,9] 无负窗口、**×4 步长正确**（恒 40 字节子图内，`FLIER_SUB_IMAGE=40` 无越界）、
+**单 AND** 无对角无第二列、命中 = 飞艇退役 +5 分 + type-2 burst 取飞艇自身
+y_velocity + **声音事件 8 新证人**、C=0 ⟺ 命中、`$52E3` = 命中槽步长偏移；入口
+寄存器契约经 xc 表全量域公式==表（256×2）钉死；`rules::shell_hits_flier` 不接线
+（P46/P60/P61 先例：门屏决定、域无屏）——见第 5 节）。P63 候选（深化方向）：
+① 多列挖掘扩展——带回弹的 MoveDown/模式 2 组合（P59 候选②）；② 屏门位图建模
+（P57/P58 residual + `$5460` 弹片门自然可达性，重工程——落地可接线整个 probe-hit
+腿含 `$5491`/`$5552`/`$688A`）；③ shell 探针命中链帧级场景——P13 式 HIRES 直 poke
+构造探针命中，`$5EAC` 全链次序（`$6018`/`$5FCF`/`$688A` → `@DisableShell`）帧级
+对拍。
 
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。

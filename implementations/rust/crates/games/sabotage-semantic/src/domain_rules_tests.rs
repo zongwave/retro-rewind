@@ -292,6 +292,218 @@ fn flier_rec(old_status: u8, old_y: u8, old_x_column: u8, old_x_pixel: u8, statu
     }
 }
 
+/// Flier record with explicit velocities for the `$688A` burst witnesses —
+/// the hit tail takes the flier's own `x_velocity`/`y_velocity` into the
+/// type-2 burst (the `$5552` tail zeroes the vertical velocity instead).
+fn shell_flier(
+    old_status: u8,
+    old_y: u8,
+    old_x_column: u8,
+    old_x_pixel: u8,
+    status: u8,
+    x_velocity: u8,
+    y_velocity: u8,
+) -> Flier {
+    Flier {
+        old_status,
+        old_y,
+        old_x_column,
+        old_x_pixel,
+        status,
+        x_velocity,
+        y_velocity,
+        ..Flier::default()
+    }
+}
+
+/// The observable outcome of one `$688A` run plus the resolved sprite
+/// windows.
+struct ShellFlierOutcome {
+    /// Carry at the sentinel return: clear means the routine hit a flier
+    /// (the `$5F91` BCC retires the shell on a hit).
+    hit: bool,
+    /// `$52E3` (`shrp_save_x`): `AddShrapnel` saves X there on entry — the
+    /// clashing slot's stride offset (slot × 10) on a hit, the entry
+    /// sentinel when no burst ran.
+    save_x: u8,
+    statuses: [u8; FLIER_SLOTS],
+    score: u16,
+    /// `$6CD5`/`$6CD6`: the sound-event pair the hit tail writes (8 / 0),
+    /// the witness the `$5552` tail lacks; the entry sentinels on a miss.
+    sound_num: u8,
+    sound_ctr: u8,
+    /// The `AddShrapnel` burst template `$52E2`..`$52EC`: type, type × 16,
+    /// col_lo, col_hi, row, xvel × 8, yvel × 8.
+    burst_type: u8,
+    burst_type_x16: u8,
+    burst_col_lo: u8,
+    burst_col_hi: u8,
+    burst_row: u8,
+    burst_xvel_x8: u8,
+    burst_yvel_x8: u8,
+    bitmaps: [[u8; rules::FLIER_SUB_IMAGE]; FLIER_SLOTS],
+}
+
+/// Entry state for `$688A`: the flier records, the shrapnel parallel table
+/// emptied (so the hit path's `AddShrapnel` burst allocates fresh slots),
+/// the `AddShrapnel`/sound sentinels, and the score/RNG baselines.
+/// `sprite_pokes` forces bytes of the resolved flier sprite through
+/// window-relative offsets (the P13 clash trick), applied to every active
+/// slot's window. The sprite windows are resolved from the machine's own
+/// constant tables — `flier_addrs` (`$641F`, indexed by `old_status`) plus
+/// `flier_bmp_off` (`$6418`, indexed by `old_x_pixel`) — exactly as the
+/// routine does, before the run. The entry registers mirror the `$5EAC`
+/// caller (`$5F84`-`$5F8E`): A from `xc_to_pixel`, X from `xc_to_byte`,
+/// Y the shell row.
+fn run_flier_shot(
+    shell_x_pixel: u16,
+    shell_y: u8,
+    fliers: &[Flier; FLIER_SLOTS],
+    sprite_pokes: &[(usize, u8)],
+) -> ShellFlierOutcome {
+    let mut m = SemanticMachine::new();
+    for slot in 0..FLIER_SLOTS as u16 {
+        for field in 0..10u16 {
+            m.poke(0x4345 + slot * 10 + field, 0);
+        }
+    }
+    for (slot, flier) in fliers.iter().enumerate() {
+        let base = 0x4345 + slot as u16 * 10;
+        m.poke(base, flier.old_status);
+        m.poke(base + 1, flier.old_y);
+        m.poke(base + 2, flier.old_x_column);
+        m.poke(base + 3, flier.old_x_pixel);
+        m.poke(base + 4, flier.status);
+        m.poke(base + 5, flier.y);
+        m.poke(base + 6, flier.x_column);
+        m.poke(base + 7, flier.x_pixel);
+        m.poke(base + 8, flier.x_velocity);
+        m.poke(base + 9, flier.y_velocity);
+    }
+    for slot in 0..14u16 {
+        m.poke(0x5896 + slot, 0);
+    }
+    m.poke(0x52e5, 0);
+    m.poke(0x52e3, 0xaa);
+    m.poke(0x6cd5, 0xaa);
+    m.poke(0x6cd6, 0xbb);
+    m.poke(0x42e4, 0);
+    m.poke(0x42e5, 0);
+    m.poke(0x42eb, 0);
+    m.poke(0x42ec, 0);
+    let mut bitmaps = [[0u8; rules::FLIER_SUB_IMAGE]; FLIER_SLOTS];
+    for (slot, flier) in fliers.iter().enumerate() {
+        if flier.old_status == 0 || flier.status == 0 {
+            continue;
+        }
+        let ptr = u16::from(m.peek(0x641f + u16::from(flier.old_status)))
+            | (u16::from(m.peek(0x6420 + u16::from(flier.old_status))) << 8);
+        let base = ptr.wrapping_add(u16::from(m.peek(0x6418 + u16::from(flier.old_x_pixel))));
+        for (offset, value) in sprite_pokes {
+            m.poke(base.wrapping_add(*offset as u16), *value);
+        }
+        for (i, byte) in bitmaps[slot].iter_mut().enumerate() {
+            *byte = m.peek(base.wrapping_add(i as u16));
+        }
+    }
+    m.cpu.a = m.peek(0x4ff6 + shell_x_pixel);
+    m.cpu.x = m.peek(0x4ede + shell_x_pixel);
+    m.cpu.y = shell_y;
+    run_routine(&mut m, 0x688a);
+    let mut statuses = [0u8; FLIER_SLOTS];
+    for (slot, status) in statuses.iter_mut().enumerate() {
+        *status = m.peek(0x4349 + slot as u16 * 10);
+    }
+    ShellFlierOutcome {
+        hit: !m.cpu.c,
+        save_x: m.peek(0x52e3),
+        statuses,
+        score: u16::from(m.peek(0x42ec)) << 8 | u16::from(m.peek(0x42eb)),
+        sound_num: m.peek(0x6cd5),
+        sound_ctr: m.peek(0x6cd6),
+        burst_type: m.peek(0x52e2),
+        burst_type_x16: m.peek(0x52e7),
+        burst_col_lo: m.peek(0x52e8),
+        burst_col_hi: m.peek(0x52e9),
+        burst_row: m.peek(0x52ea),
+        burst_xvel_x8: m.peek(0x52eb),
+        burst_yvel_x8: m.peek(0x52ec),
+        bitmaps,
+    }
+}
+
+/// Compares one `$688A` outcome with the rule: the carry return (clear on
+/// a hit), the clashing flier's status (0, retired) with every other flier
+/// untouched, `AddShrapnel` ran exactly on a hit — the `$52E3` sentinel
+/// moves to the clashing slot's stride offset — the score moved by +5 only
+/// on a hit, the sound-event pair written only on a hit, and the burst
+/// template: type 2 at the flier's drawn position with the flier's own
+/// velocities (the `$5552` tail zeroes the vertical velocity instead).
+fn assert_flier_shot_outcome(
+    expected: Option<u8>,
+    outcome: &ShellFlierOutcome,
+    before: &[Flier; FLIER_SLOTS],
+    ctx: &str,
+) {
+    assert_eq!(outcome.hit, expected.is_some(), "{ctx}: carry return");
+    for slot in 0..FLIER_SLOTS {
+        let want = match expected {
+            Some(hit) if hit == slot as u8 => 0,
+            _ => before[slot].status,
+        };
+        assert_eq!(
+            outcome.statuses[slot], want,
+            "{ctx}: flier slot {slot} status"
+        );
+    }
+    match expected {
+        None => {
+            assert_eq!(
+                outcome.save_x, 0xaa,
+                "{ctx}: AddShrapnel ran on a rule miss"
+            );
+            assert_eq!(outcome.score, 0, "{ctx}: score moved on a rule miss");
+            assert_eq!(outcome.sound_num, 0xaa, "{ctx}: sound event on a rule miss");
+            assert_eq!(
+                outcome.sound_ctr, 0xbb,
+                "{ctx}: sound counter on a rule miss"
+            );
+        }
+        Some(hit) => {
+            assert_eq!(
+                outcome.save_x,
+                hit.wrapping_mul(10),
+                "{ctx}: AddShrapnel saved slot offset"
+            );
+            assert_eq!(outcome.score, 5, "{ctx}: hit score");
+            assert_eq!(outcome.sound_num, 8, "{ctx}: sound event number");
+            assert_eq!(outcome.sound_ctr, 0, "{ctx}: sound event counter");
+            let flier = &before[hit as usize];
+            assert_eq!(outcome.burst_type, 2, "{ctx}: burst type");
+            assert_eq!(outcome.burst_type_x16, 32, "{ctx}: burst type x16");
+            assert_eq!(
+                outcome.burst_col_lo, flier.old_x_pixel,
+                "{ctx}: burst col_lo"
+            );
+            assert_eq!(
+                outcome.burst_col_hi, flier.old_x_column,
+                "{ctx}: burst col_hi"
+            );
+            assert_eq!(outcome.burst_row, flier.old_y, "{ctx}: burst row");
+            assert_eq!(
+                outcome.burst_xvel_x8,
+                flier.x_velocity.wrapping_mul(8),
+                "{ctx}: burst xvel x8"
+            );
+            assert_eq!(
+                outcome.burst_yvel_x8,
+                flier.y_velocity.wrapping_mul(8),
+                "{ctx}: burst yvel x8"
+            );
+        }
+    }
+}
+
 #[test]
 fn score_add_matches_increase_score() {
     let values = [0u16, 1, 9, 10, 56, 99, 100, 999, 1234, 5678, 9999];
@@ -1031,6 +1243,217 @@ fn flier_rule_matches_test_shrp_hit_flier() {
         &fliers,
         "forced: early termination first step hits",
     );
+}
+
+#[test]
+fn flier_shot_rule_matches_test_flier_shot() {
+    // The flier candidate sits at column 2, old row 50; the shell enters at
+    // pixel 7 (column 2, mask $01). Every run compares the rule with the
+    // machine, and the stimulus pins the intent: the target-byte zero and
+    // the mask miss must miss, the target-offset hit must hit, and the
+    // neighbour probe (target+1 forced, target zeroed) must miss — a
+    // diagonal-reading model would hit there instead. Gate-rejecting
+    // combinations never read the window at all.
+    let old_y = 50u8;
+    let shell_x = 7u16;
+    let mut runs = 0u32;
+    for dy in [0u8, 1, 9, 10, 0x80, 0xff] {
+        for xdiff in [0u8, 3, 4, 0xff] {
+            let in_window = dy < 10 && xdiff < 4;
+            let shell_y = old_y.wrapping_add(dy);
+            let target = (usize::from(dy) * 4 + usize::from(xdiff)) % rules::FLIER_SUB_IMAGE;
+            for old_status in [2u8, 4, 6, 8] {
+                for pattern in ["zero", "hit", "neighbour", "mask-miss"] {
+                    let fliers = [
+                        shell_flier(old_status, old_y, 2u8.wrapping_sub(xdiff), 0, 1, 3, 5),
+                        Flier::default(),
+                        Flier::default(),
+                        Flier::default(),
+                    ];
+                    let pokes: Vec<(usize, u8)> = if !in_window {
+                        Vec::new()
+                    } else {
+                        let mut pokes = vec![(
+                            target,
+                            match pattern {
+                                "hit" => 0xff,
+                                "mask-miss" => 0x02,
+                                _ => 0x00,
+                            },
+                        )];
+                        if pattern == "neighbour" {
+                            pokes.push(((target + 1) % rules::FLIER_SUB_IMAGE, 0xff));
+                        }
+                        pokes
+                    };
+                    let outcome = run_flier_shot(shell_x, shell_y, &fliers, &pokes);
+                    let expected =
+                        rules::shell_hits_flier(shell_x, shell_y, &fliers, &outcome.bitmaps);
+                    let want = match (in_window, pattern) {
+                        (true, "hit") => Some(0u8),
+                        _ => None,
+                    };
+                    let ctx = format!(
+                        "dy={dy:#04x} xdiff={xdiff:#04x} old_status={old_status:#04x} pattern={pattern}"
+                    );
+                    assert_eq!(expected, want, "{ctx}: rule vs stimulus intent");
+                    assert_flier_shot_outcome(expected, &outcome, &fliers, &ctx);
+                    runs += 1;
+                }
+            }
+        }
+    }
+
+    // Sub-image selection: every old_x_pixel offset into the set (the
+    // 40-byte stride of `flier_bmp_off`), hit and zero at the target.
+    for old_x_pixel in 0..=6u8 {
+        for (pattern, value) in [("hit", 0xffu8), ("zero", 0x00)] {
+            let fliers = [
+                shell_flier(2, old_y, 2, old_x_pixel, 1, 3, 5),
+                Flier::default(),
+                Flier::default(),
+                Flier::default(),
+            ];
+            let outcome = run_flier_shot(shell_x, old_y, &fliers, &[(0, value)]);
+            let expected = rules::shell_hits_flier(shell_x, old_y, &fliers, &outcome.bitmaps);
+            let want = if pattern == "hit" { Some(0u8) } else { None };
+            let ctx = format!("old_x_pixel={old_x_pixel} pattern={pattern}");
+            assert_eq!(expected, want, "{ctx}: rule vs stimulus intent");
+            assert_flier_shot_outcome(expected, &outcome, &fliers, &ctx);
+            runs += 1;
+        }
+    }
+
+    // Overshoot trap: the corner dy=9, xdiff=3 reads offset 39 — the last
+    // byte of the sub-image (shell pixel 28, column 5, against column 2).
+    // Forcing it hits; zeroing it while forcing the byte past the
+    // sub-image (offset 40 — the next set's head for old_x_pixel 6) must
+    // miss: the shell test never over-reads, unlike the $5552 sweep.
+    let corner = [
+        shell_flier(2, old_y, 2, 6, 1, 3, 5),
+        Flier::default(),
+        Flier::default(),
+        Flier::default(),
+    ];
+    let corner_x = 28u16;
+    let outcome = run_flier_shot(corner_x, old_y + 9, &corner, &[(39, 0xff)]);
+    let expected = rules::shell_hits_flier(corner_x, old_y + 9, &corner, &outcome.bitmaps);
+    assert_eq!(expected, Some(0), "forced: corner offset 39 hits");
+    assert_flier_shot_outcome(expected, &outcome, &corner, "forced: corner offset 39 hits");
+    runs += 1;
+    let outcome = run_flier_shot(corner_x, old_y + 9, &corner, &[(39, 0x00), (40, 0xff)]);
+    let expected = rules::shell_hits_flier(corner_x, old_y + 9, &corner, &outcome.bitmaps);
+    assert_eq!(expected, None, "forced: no over-read past the sub-image");
+    assert_flier_shot_outcome(
+        expected,
+        &outcome,
+        &corner,
+        "forced: no over-read past the sub-image",
+    );
+    runs += 1;
+
+    // Mask sweep: every pixel phase of the shell column (mask $01..$40),
+    // hit with the shell's own bit, miss with its complement.
+    for phase in 0..7u16 {
+        let x = 7 + phase;
+        for (pattern, value) in [("hit", 1u8 << phase), ("mask-miss", 0x7f ^ (1u8 << phase))] {
+            let fliers = [
+                shell_flier(2, old_y, 2, 0, 1, 3, 5),
+                Flier::default(),
+                Flier::default(),
+                Flier::default(),
+            ];
+            let outcome = run_flier_shot(x, old_y, &fliers, &[(0, value)]);
+            let expected = rules::shell_hits_flier(x, old_y, &fliers, &outcome.bitmaps);
+            let want = if pattern == "hit" { Some(0u8) } else { None };
+            let ctx = format!("phase={phase} pattern={pattern}");
+            assert_eq!(expected, want, "{ctx}: rule vs stimulus intent");
+            assert_flier_shot_outcome(expected, &outcome, &fliers, &ctx);
+            runs += 1;
+        }
+    }
+
+    // Multi-slot families: first hit wins (both slots clash, the later one
+    // keeps its status); the scan continues past a real-byte miss (heli
+    // right's first byte is $00, heli left's is $7f — no pokes); the slot
+    // gates skip an inactive slot even when the later one hits.
+    let clash = [
+        shell_flier(2, old_y, 2, 0, 1, 3, 5),
+        shell_flier(2, old_y, 2, 0, 1, 3, 5),
+        Flier::default(),
+        Flier::default(),
+    ];
+    let outcome = run_flier_shot(shell_x, old_y, &clash, &[(0, 0xff)]);
+    let expected = rules::shell_hits_flier(shell_x, old_y, &clash, &outcome.bitmaps);
+    assert_eq!(expected, Some(0), "forced: first hit wins");
+    assert_flier_shot_outcome(expected, &outcome, &clash, "forced: first hit wins");
+    runs += 1;
+
+    let real_bytes = [
+        shell_flier(2, old_y, 2, 0, 1, 3, 5),
+        shell_flier(4, old_y, 2, 0, 1, 3, 5),
+        Flier::default(),
+        Flier::default(),
+    ];
+    let outcome = run_flier_shot(shell_x, old_y, &real_bytes, &[]);
+    let expected = rules::shell_hits_flier(shell_x, old_y, &real_bytes, &outcome.bitmaps);
+    assert_eq!(
+        expected,
+        Some(1),
+        "forced: real-byte miss continues to slot 1"
+    );
+    assert_flier_shot_outcome(
+        expected,
+        &outcome,
+        &real_bytes,
+        "forced: real-byte miss continues",
+    );
+    runs += 1;
+
+    for gated in [
+        shell_flier(0, old_y, 2, 0, 1, 3, 5),
+        shell_flier(2, old_y, 2, 0, 0, 3, 5),
+    ] {
+        let fliers = [
+            gated,
+            shell_flier(4, old_y, 2, 0, 1, 3, 5),
+            Flier::default(),
+            Flier::default(),
+        ];
+        let outcome = run_flier_shot(shell_x, old_y, &fliers, &[]);
+        let expected = rules::shell_hits_flier(shell_x, old_y, &fliers, &outcome.bitmaps);
+        assert_eq!(
+            expected,
+            Some(1),
+            "forced: slot gate skips the inactive slot"
+        );
+        assert_flier_shot_outcome(expected, &outcome, &fliers, "forced: slot gate skips");
+        runs += 1;
+    }
+
+    assert_eq!(runs, 418, "run count");
+}
+
+#[test]
+fn shell_x_tables_match_the_formulas() {
+    // The `$5EAC` caller converts the shell's pixel x through `xc_to_byte`
+    // (`$4EDE`, column = x/7+1) and `xc_to_pixel` (`$4FF6`, mask =
+    // 1 << (x % 7)) before entering `$688A`; the rule computes both by
+    // formula. This pins the two agree over the whole `xposn_hi` domain
+    // the entry sees.
+    let m = SemanticMachine::new();
+    for x in 0..256u16 {
+        assert_eq!(
+            m.peek(0x4ede + x),
+            rules::x_pixel_to_column(x),
+            "xc_to_byte[{x}]"
+        );
+        assert_eq!(
+            m.peek(0x4ff6 + x),
+            rules::x_pixel_mask(x),
+            "xc_to_pixel[{x}]"
+        );
+    }
 }
 
 #[test]

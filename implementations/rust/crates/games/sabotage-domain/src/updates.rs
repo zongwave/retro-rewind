@@ -674,7 +674,7 @@ pub const SHELL_MUZZLE_SCREEN_LO_TABLE: [u8; 165] = [
 ///    the shell on a hit. The probe reads HIRES, which has no domain
 ///    contract; the fixtures keep the screen empty, so the probe always
 ///    misses and this slice stays pure motion — collision retirement lives
-///    in `shell_hits_para` / `shell_hits_bomb`.
+///    in `shell_hits_para` / `shell_hits_bomb` / `shell_hits_flier`.
 /// 6. budget exhausted (`$5F97-$5FB8`): XOR-draw the final pixel (rendering)
 ///    and write the post-motion `x`/`y` back into the record;
 /// 7. retired (`$5FBB-$5FBF`): `status <- 0` only — the write-back at

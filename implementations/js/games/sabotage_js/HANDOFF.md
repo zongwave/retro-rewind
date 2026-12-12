@@ -1,5 +1,16 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-12 P62 sabotage-domain D4 第四十五片：TestFlierShot `$688A` 炮弹-飞艇命中规则——418 跑受控入口态对拍零分歧 + 入口寄存器契约经 xc 表全量公式==表钉死；×4 步长/无负窗口/无 −1 特例/单 AND/无越界全钉；飞艇退役 +5 分 + type-2 burst（取飞艇自身 y_velocity）+ 声音事件 8 证人；不接线（P46/P60/P61 契约：唯一屏依赖 = 探针 `$5F70`，结果全记录决定）（Rust 领域线）
+
+- **动机（计划内）**：P62 候选③。P61 登记：命中规则族延伸到炮侧——TestFlierShot `$688A`，家族最后一条无规则碰撞 routine（P13 例程对拍已有例，同 `$5FCF`/`$6018` 先例）。
+- **路线裁决（静态取证先行）**：`$688A` 全程只读记录与常量表（与 `$5552` 同 `flier_addrs` `$641F` × `flier_bmp_off` `$6418`，四集 280 字节全常量）→ bitmap AND 完全记录决定；唯一屏依赖 = `$5EAC` 探针 `$5F70` + 调用方次序（para `$6018`/bomb `$5FCF` 命中 bcc 跳过 flier 测试）。**入口契约异于 shell 家族**：调用方 `$5F84-$5F8E` 经 `xc_to_pixel`/`xc_to_byte` 预转换后走 A/X 寄存器 + Y=行——规则取 `shell_x_pixel` 公式算 column/mask；对拍寄存器从机器表设定 + `shell_x_tables_match_the_formulas` 256×2 peek 钉全量公式==表（两表各 280 字节：`$4EDE`+280=`$4FF6`、`$4FF6`+280=`$510E` 恰相邻接）。
+- **机制事实（新）**：① 槽门 old_status≠0 ∧ status≠0（同 `$5552`）；② xdiff = shell 列 − old_x_hi 严格 [0,3]（**无 `$FF`/−1 特例**，异于 `$5552`）、dy 严格 [0,9]（**无负窗口**，异于 `$5552` 的 [$FC,$FF] 支）；③ offset = dy×4 + xdiff——**×4 步长正确**（`$5552` 的 ×10 bug 不在），offset 恒 [0,39] 在 40 字节子图内——新契约 `FLIER_SUB_IMAGE=40`、**无越界读**（overshoot 陷阱钉死：offset 39 强制命中、offset 40 强制失配）；④ **单 AND**（无对角扫描、无第二测试列）——mask 失配（0x02∧0x01=0）钉死；⑤ 命中 = 飞艇退役 + 5 分 + type-2 burst——**取飞艇自身 x_velocity/y_velocity 进 burst 模板**（`$52EB`/`$52EC` = vel×8，异于 `$5552` 推 yvel=0；模板 `$52E2`..`$52EC` 七字段全钉）+ **sound_event_num←8/`$6CD5`、sound_event_ctr←0/`$6CD6`**（`$5552` 无的新可观测证人；命中路径上唯一写者——开枪链 `$5E74` 不在本 routine 内）；shell 由调用方 `@DisableShell` 退役——测试例程不写 shell 记录；⑥ carry 契约：@Next 各路径经 `clc/adc#10/cmp#40` 归一 → **C=0 ⟺ 命中**（哨兵循环恰在 RTS 退出——核心 RTS+1 特性——carry 可直接断言）；`$52E3` = shrp_save_x = AddShrapnel 入口 X = **命中槽步长偏移（slot×10）**，独立于哨兵的第二命中槽证人。
+- **链钉死**：`flier_shot_rule_matches_test_flier_shot` 418 跑（6 dy × 4 xdiff × 4 old_status × 4 pattern = 384 窗口扫 + 7 old_x_pixel × 2 子图 + 2 overshoot 角 + 7 phase × 2 mask + 4 多槽族）规则 == 机器零分歧，逐跑断言 carry 返回 / 命中槽 status←0 / 非命中槽保持 / `$52E3` 槽偏移证人 / score=5 / sound 8-0 / burst 模板七字段；**意图断言**（刺激→期望类）防真空扫（neighbour 图案置零目标 + 强制 target+1，对角模型会在那里命中）；多槽族用真 sprite 字节（heli_right[0]=`$00` 失配 / heli_left[0]=`$7f` 命中）钉扫描延续与首中停；rules.rs 单元测试 ×3（窗口门/×4 步长+AND/扫描序）。
+- **契约（P46/P60/P61 先例）**：`rules::shell_hits_flier` 不接线——窗口由调用方解析传参（对拍 harness 从机器常量表解析 = 机器入口契约），probe-hit 腿维持登记帧级分歧；updates.rs:677 契约文档加 flier。
+- **门禁（工作区）**：semantic --lib **211**（209+2）/ domain lib **252**（249+3）/ 集成 3（golden/smoke/tape_digest）/ fmt --check 净 / clippy domain 0 警告、semantic 22 全在未触碰文件 / rustdoc 20 全基线既有（rules.rs 0）/ check_generated OK。
+- **交付**：`sabotage-p62-domain.patch` 在工作区根，于 `eb841653`+P59+P60+P61 之上依序 am 验证。远端复核仍 `eb841653`（ls-remote）；`.git` 只读不能 push——用户依序 am 四 patch 后 push。
+- **P63 候选**：① 多列挖掘扩展——带回弹的 MoveDown/模式 2 组合（P59 候选②）；② 屏门位图建模（P57/P58 residual + `$5460` 弹片门自然可达性，重工程——落地可接线整个 probe-hit 腿含 `$5491`/`$5552`/`$688A`）；③ shell 探针命中链帧级场景——P13 式 HIRES 直 poke（`$2005`）构造探针命中条件，`$5EAC` 全链（屏探 → `$6018`/`$5FCF`/`$688A` 次序 → `@DisableShell`）帧级对拍，把 shell 侧三规则接成一条链证人。
+
 ## 2026-12-12 P61 sabotage-domain D4 第四十四片：TestShrpHitFlier `$5552` 弹片-飞艇命中规则——385 跑受控入口态对拍零分歧 + 常量表位图记录决定钉死；×10 步长 bug/双测试列/右缘跳过/早停/越界区全钉；飞艇退役 +5 分 + type-2 burst、弹片不退役；不接线（P46/P60 契约：唯一屏依赖 = 门 `$5460`，结果全记录决定）（Rust 领域线）
 
 - **动机（计划内）**：P61 候选①。P60 登记：`$5491` 同类兄弟——flier 命中规则；JS 注释「CHR-derived bitmap」存疑，勘察是否记录决定。

@@ -436,6 +436,89 @@ pub fn shrapnel_hits_flier(
     None
 }
 
+/// Bytes of the flier sub-image the `$688A` shell test can touch.
+///
+/// The sub-image is 4 bytes × 10 rows, and the shell test's offset
+/// `dy * 4 + xdiff` (`dy` in `0..=9`, `xdiff` in `0..=3`) always lands
+/// inside the selected sub-image — unlike the `$5552` fragment sweep, the
+/// shell test never reads past the 40 bytes.
+pub const FLIER_SUB_IMAGE: usize = 40;
+
+/// `$688A`: does the shell's pixel hit a live flier?
+///
+/// The routine is the shell-side sibling of [`shrapnel_hits_flier`]: the
+/// `$5EAC` shell update runs it behind the `$5F70` screen-probe clash and
+/// after the para (`$6018`) and bomb (`$5FCF`) tests have each missed —
+/// each of their carry-clear hits skips this test. Unlike the fragment
+/// sweep it is a single AND per slot — no diagonal walk, no second test
+/// column — and the scan stops at the first flier it hits.
+///
+/// Window arithmetic (all 8-bit wrapping):
+/// - slot gates: `old_status != 0` and `status != 0` (the routine reads
+///   `old_status` first, then `status`);
+/// - `xdiff = shell column - flier.old_x_column` must be in `[0, 3]` —
+///   strictly, the `$FF` (-1) acceptance the `$5552` window has is absent;
+/// - `dy = shell row - flier.old_y` must be in `[0, 9]` — no window below
+///   the flier's top row either, so a shell above the flier never clashes;
+/// - the clash byte is `dy * 4 + xdiff` — the ×4 stride is the correct one
+///   the `$5552` sweep gets wrong, so the offset always stays inside the
+///   40-byte sub-image (hence [`FLIER_SUB_IMAGE`]).
+///
+/// The entry contract differs from the shell family's other rules: the
+/// caller (`$5F84`-`$5F8E`) pre-converts the shell pixel through
+/// `xc_to_pixel` (`$4FF6`, the mask) and `xc_to_byte` (`$4EDE`, the
+/// column) and passes both in registers, with the row in Y. This rule
+/// takes the pixel and computes both — the two agree over the whole
+/// `xposn_hi` domain (pinned by the semantic-side constant test).
+///
+/// The flier bitmap is record-determined exactly as in `$5552`:
+/// `flier_addrs` (`$641F`, indexed by `old_status` — 2 heli right, 4 heli
+/// left, 6 bomber right, 8 bomber left) plus `flier_bmp_off` (`$6418`,
+/// indexed by `old_x_pixel` 0..=6 — the seven sub-images at stride 40),
+/// the low-byte add carrying into the high byte. Each slot's window is
+/// resolved by the caller and passed in; the routine reads it through. On
+/// a clash the machine retires the flier (`status <- 0`), scores +5, plays
+/// sound event 8 (`$6CD5`/`$6CD6` — the witness the `$5552` tail lacks),
+/// and spawns a type-2 burst at the flier's drawn position (`old_y`/`old_x`,
+/// the flier's `x_velocity` and `y_velocity` — the `$5552` burst zeroes the
+/// vertical velocity instead); the return is the clashing flier record
+/// (0..4). The caller retires the shell on the carry-clear return
+/// (`$5F91` BCC → `@DisableShell`) — the routine never writes the shell
+/// record.
+///
+/// Wiring status: the same P46/P60/P61 contract decision — not wired into
+/// the tick. The screen probe has no domain contract, so the probe-hit leg
+/// stays a registered frame-level divergence; the rule is the
+/// oracle-aligned reference of the routine's window arithmetic, pinned at
+/// the routine level (`$688A`).
+pub fn shell_hits_flier(
+    shell_x_pixel: u16,
+    shell_y: u8,
+    fliers: &[Flier; FLIER_SLOTS],
+    flier_bitmaps: &[[u8; FLIER_SUB_IMAGE]; FLIER_SLOTS],
+) -> Option<u8> {
+    let mask = x_pixel_mask(shell_x_pixel);
+    let column = x_pixel_to_column(shell_x_pixel);
+    for (slot, flier) in fliers.iter().enumerate() {
+        if flier.old_status == 0 || flier.status == 0 {
+            continue;
+        }
+        let xdiff = column.wrapping_sub(flier.old_x_column);
+        if xdiff >= 4 {
+            continue;
+        }
+        let dy = shell_y.wrapping_sub(flier.old_y);
+        if dy >= 10 {
+            continue;
+        }
+        let offset = dy as usize * 4 + xdiff as usize;
+        if flier_bitmaps[slot][offset] & mask != 0 {
+            return Some(slot as u8);
+        }
+    }
+    None
+}
+
 /// NMOS 6502 decimal `ADC`, matching `mos6502-core` bit for bit (including
 /// invalid BCD nibbles, which stay observable in corrupt snapshots).
 fn adc_decimal(a: u8, b: u8, carry: bool) -> (u8, bool) {
@@ -995,6 +1078,91 @@ mod tests {
             shrapnel_hits_flier(&shrapnel(2, 50), &fliers, &bitmap, &[win; FLIER_SLOTS]),
             Some(0)
         );
+    }
+
+    #[test]
+    fn flier_shot_windows_are_zero_based() {
+        // Flier at column 2, old row 50; shell pixel 7 → column 2, mask $01.
+        let fliers = flier_slots(flier(2, 50, 2, 0, 1));
+        let windows = [[0xffu8; FLIER_SUB_IMAGE]; FLIER_SLOTS];
+        // xdiff 0..=3 all pass the x gate; 4 and the $FF wrap fail — no
+        // -1 special case, unlike the $5552 window.
+        assert_eq!(shell_hits_flier(7, 50, &fliers, &windows), Some(0));
+        assert_eq!(shell_hits_flier(14, 50, &fliers, &windows), Some(0));
+        assert_eq!(shell_hits_flier(21, 50, &fliers, &windows), Some(0));
+        assert_eq!(shell_hits_flier(28, 50, &fliers, &windows), Some(0));
+        assert_eq!(shell_hits_flier(35, 50, &fliers, &windows), None);
+        assert_eq!(shell_hits_flier(1, 50, &fliers, &windows), None);
+        // dy 0..=9 pass; 10 and the negative wraps fail — no window below
+        // the flier's top row, unlike the $5552 [$FC, $FF] branch.
+        for dy in 0..=9u8 {
+            assert_eq!(
+                shell_hits_flier(7, 50 + dy, &fliers, &windows),
+                Some(0),
+                "dy={dy}"
+            );
+        }
+        assert_eq!(shell_hits_flier(7, 60, &fliers, &windows), None);
+        assert_eq!(shell_hits_flier(7, 49, &fliers, &windows), None);
+        assert_eq!(shell_hits_flier(7, 46, &fliers, &windows), None);
+    }
+
+    #[test]
+    fn flier_shot_offset_uses_the_stride_four() {
+        // dy = 1, xdiff = 0 → offset 4 — not 10, the stride bug $5552 has.
+        let fliers = flier_slots(flier(2, 50, 2, 0, 1));
+        let mut win = [0u8; FLIER_SUB_IMAGE];
+        win[4] = 0x01;
+        assert_eq!(
+            shell_hits_flier(7, 51, &fliers, &[win; FLIER_SLOTS]),
+            Some(0)
+        );
+        win[4] = 0;
+        win[10] = 0x01;
+        assert_eq!(shell_hits_flier(7, 51, &fliers, &[win; FLIER_SLOTS]), None);
+        // The AND is a single bitwise test: the shell's mask bit ($01 at
+        // pixel 7) against the clash byte — a byte missing the bit misses
+        // even when non-zero.
+        win[10] = 0;
+        win[4] = 0x02;
+        assert_eq!(shell_hits_flier(7, 51, &fliers, &[win; FLIER_SLOTS]), None);
+        // Pixel 8 (column 2, mask $02) clashes with the same byte.
+        assert_eq!(
+            shell_hits_flier(8, 51, &fliers, &[win; FLIER_SLOTS]),
+            Some(0)
+        );
+        // xdiff enters the offset: dy = 0, xdiff = 1 (pixel 14 → column 3)
+        // reads offset 1, not 4.
+        win[4] = 0;
+        win[1] = 0x01;
+        assert_eq!(
+            shell_hits_flier(14, 50, &fliers, &[win; FLIER_SLOTS]),
+            Some(0)
+        );
+        win[1] = 0;
+        win[4] = 0x01;
+        assert_eq!(shell_hits_flier(14, 50, &fliers, &[win; FLIER_SLOTS]), None);
+    }
+
+    #[test]
+    fn flier_shot_scan_stops_at_first_hit() {
+        // Slot gates: an inactive slot never clashes, even with a full
+        // window (old_status read first, then status — the same pair as
+        // $5552).
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        fliers[0] = flier(0, 50, 2, 0, 1);
+        fliers[1] = flier(2, 50, 2, 0, 0);
+        let windows = [[0xffu8; FLIER_SUB_IMAGE]; FLIER_SLOTS];
+        assert_eq!(shell_hits_flier(7, 50, &fliers, &windows), None);
+        // First hit wins when both slots clash.
+        fliers[0] = flier(2, 50, 2, 0, 1);
+        fliers[1] = flier(4, 50, 2, 0, 1);
+        assert_eq!(shell_hits_flier(7, 50, &fliers, &windows), Some(0));
+        // The scan continues past a non-clashing slot: slot 0's window is
+        // clean, slot 1's clash byte hits the mask.
+        let mut windows = [[0u8; FLIER_SUB_IMAGE]; FLIER_SLOTS];
+        windows[1][0] = 0x01;
+        assert_eq!(shell_hits_flier(7, 50, &fliers, &windows), Some(1));
     }
 
     #[test]
