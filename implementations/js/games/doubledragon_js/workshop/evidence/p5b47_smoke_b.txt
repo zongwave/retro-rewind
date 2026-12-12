@@ -1,0 +1,59 @@
+# stexec42 带=tape_play1 帧=400
+[S1] 站点归属表（exec／首帧／窗口内总线写／值形态）
+  ph$1e85f 0xe6 inc $000E collect_sort_entities | exec=115 first=f20 wIn=230(x2) trans={"0x00->0x01":115}
+      samples=[{"f":20,"pre":"0x00","post":"0x01"},{"f":21,"pre":"0x00","post":"0x01"},{"f":21,"pre":"0x00","post":"0x01"}]
+  ph$1b44d 0x86 stx $0029 scene_mode3_service_b37f | exec=0 first=- wIn=0(x1)
+  ph$1b669 0x86 stx $0029 scene_mode6_service_b5b9 | exec=0 first=- wIn=0(x1)
+  ph$1b845 0xe6 inc $0029 scene_mode7_service_b7ff | exec=0 first=- wIn=0(x2)
+  ph$1b847 0xe6 inc $0029 scene_mode7_service_b7ff | exec=0 first=- wIn=0(x2)
+  ph$1b853 0xc6 dec $0029 scene_mode7_service_b7ff | exec=0 first=- wIn=0(x2)
+  ph$1b855 0xc6 dec $0029 scene_mode7_service_b7ff | exec=0 first=- wIn=0(x2)
+  ph$1b986 0x46 lsr $0029 scene_alarm_arms_bars_b915 | exec=0 first=- wIn=0(x2)
+  ph$1b9eb 0x86 stx $0029 scene_svc_countdown_b99d | exec=0 first=- wIn=0(x1)
+  ph$1d811 0xe6 inc $0029 ram_clear_0300_dead_d803 | exec=0 first=- wIn=0(x2)
+  ph$09e91 0x26 rol $002A fixed_point_mul_dispatch | exec=0 first=- wIn=0(x2)
+  ph$0a2e5 0xc6 dec $002A dist_sweep_body_a2af | exec=0 first=- wIn=0(x2)
+  ph$1b463 0x86 stx $002A scene_mode3_service_b37f | exec=0 first=- wIn=0(x1)
+  ph$1b66b 0x84 sty $002A scene_mode6_service_b5b9 | exec=0 first=- wIn=0(x1)
+  ph$1b86b 0x86 stx $002A scene_mode7_service_b7ff | exec=0 first=- wIn=0(x1)
+  ph$1c9a5 0x26 rol $002A record_ptr_c997 | exec=1 first=f7 wIn=2(x2) trans={"0x00->0x00":1}
+      samples=[{"f":7,"pre":"0x00","post":"0x00"}]
+  ph$1cdf5 0x86 stx $002A cmd_script_dispatch_cdc6 | exec=0 first=- wIn=0(x1)
+  ph$1d815 0xe6 inc $002A ram_clear_0300_dead_d803 | exec=0 first=- wIn=0(x2)
+  ph$1df15 0x26 rol $002A camera_scroll_metrics | exec=0 first=- wIn=0(x2)
+  ph$1df1e 0x66 ror $002A camera_scroll_metrics | exec=0 first=- wIn=0(x2)
+  ph$1df8f 0x26 rol $002A camera_scroll_metrics | exec=0 first=- wIn=0(x2)
+  ph$1df98 0x66 ror $002A camera_scroll_metrics | exec=0 first=- wIn=0(x2)
+  ph$1eb5e 0xe6 inc $00F1 alt_frame_handler | exec=378 first=f22 wIn=756(x2) trans={"0x00->0x01":378}
+      samples=[{"f":22,"pre":"0x00","post":"0x01"},{"f":23,"pre":"0x00","post":"0x01"},{"f":24,"pre":"0x00","post":"0x01"}]
+  ph$1eb92 0xe6 inc $00F1 frame_handler_f0 | exec=0 first=- wIn=0(x2)
+  ph$1ebf7 0xe6 inc $00F1 nmi_handler | exec=0 first=- wIn=0(x2)
+  ph$194e7 0xee inc $0422 stage_advance_94a7 | exec=0 first=- wIn=0(x2)
+  ph$188c2 0xee inc $0423 skip_tramp_88c2 | exec=0 first=- wIn=0(x2)
+  ph$188e9 0xee inc $0423 rec_eq4_88c9 | exec=0 first=- wIn=0(x2)
+  ph$1893c 0xee inc $0423 script_flag_dispatch_88f0 | exec=0 first=- wIn=0(x2)
+  ph$189f0 0xee inc $0423 attract_flag_89e9 | exec=0 first=- wIn=0(x2)
+  ph$18b40 0xee inc $0423 stage_slot_svc_8b25 | exec=0 first=- wIn=0(x2)
+  ph$18bb5 0xee inc $0423 pad_hint_gate_8b56 | exec=0 first=- wIn=0(x2)
+  ph$18bc1 0xee inc $0423 far_skip_8bbc | exec=0 first=- wIn=0(x2)
+  ph$18bdf 0xee inc $0423 timer_tick1_8bc8 | exec=0 first=- wIn=0(x2)
+  ph$18c03 0xee inc $0423 timer_tick4_8be6 | exec=0 first=- wIn=0(x2)
+  ph$18c39 0xee inc $0423 swing_svc_8c0a | exec=0 first=- wIn=0(x2)
+  ph$18cdd 0xee inc $0423 boss_meter_8c5b | exec=0 first=- wIn=0(x2)
+  ph$18e7f 0xee inc $0423 hold_timer_8e60 | exec=0 first=- wIn=0(x2)
+  ph$192c8 0xee inc $0423 cmd_next_92c6 | exec=0 first=- wIn=0(x2)
+  ph$196bc 0xee inc $0423 grab_pair_service_9683 | exec=0 first=- wIn=0(x2)
+  ph$1973d 0xee inc $0423 grab_pair_service_9683 | exec=0 first=- wIn=0(x2)
+  ph$19909 0xee inc $0423 pad_select_service_98e4 | exec=0 first=- wIn=0(x2)
+[S2] 钩外写分类：{"$000e 旧已证对齐名册":115,"$0029 旧已证对齐名册":501,"$002a 旧已证对齐名册":499,"$00f1 旧已证对齐名册":380,"$0422 名册外写手@ph$1fd7b sta ($4),Y":1,"$0422 旧已证对齐名册":1,"$0423 名册外写手@ph$1fd7b sta ($4),Y":1}
+[S3] 内核：入口=0 d≠0=0（早返=0） rol$2a=0 窗口分布={} 窗外孤rol=0
+[S4] 判据：
+  [PASS] C1 名册与字节自检 — 站=42/42；六地址声明 $000E+1 $0029+9 $002A+12 $00F1+3 $0422+1 $0423+16
+  [PASS] C2 执行⇄总线恒等（钩窗口内） — 总执行=494 有样本站=3/42 失配站=0（因子：写形态 1／RMW 2＝inc 双笔写 P5b45 口径）
+  [PASS] C3 数值不变式 — 违例站=0（INC/DEC/STA/STX/STY/LSR/ROL/ROR 逐形态；LSR 含 C≡pre&1，ROL/ROR 用执行前进位）
+  [OBS] C4 内核 rol:激活 逐窗口恒等 — 入口=0 d≠0激活=0（早返=0） rol$2a=0 窗口分布={} 窗外孤rol=0（常数由读数导出，不手写）（★空判据＝本带无内核激活）
+  [PASS] C5 钩外写残留全归属 — 钩外写合计=1498 分类账={"$000e 旧已证对齐名册":115,"$0029 旧已证对齐名册":501,"$002a 旧已证对齐名册":499,"$00f1 旧已证对齐名册":380,"$0422 名册外写手@ph$1fd7b sta ($4),Y":1,"$0422 旧已证对齐名册":1,"$0423 名册外写手@ph$1fd7b sta ($4),Y":1} 未反解样本=0
+  [PASS] C6 旧已证对齐名册规模 — $000E 旧=6 $0029 旧=190 $002A 旧=172 $00F1 旧=12 $0422 旧=5 $0423 旧=3
+  [PASS] C7 钉值对拍 — 带=tape_play1|400 失配段=0
+[S5] 总计 PASS=6 FAIL=0 OBS=1（OBS 不参与退出码）
+PIN[tape_play1|400]={"exec":{"ph$1e85f":115,"ph$1b44d":0,"ph$1b669":0,"ph$1b845":0,"ph$1b847":0,"ph$1b853":0,"ph$1b855":0,"ph$1b986":0,"ph$1b9eb":0,"ph$1d811":0,"ph$09e91":0,"ph$0a2e5":0,"ph$1b463":0,"ph$1b66b":0,"ph$1b86b":0,"ph$1c9a5":1,"ph$1cdf5":0,"ph$1d815":0,"ph$1df15":0,"ph$1df1e":0,"ph$1df8f":0,"ph$1df98":0,"ph$1eb5e":378,"ph$1eb92":0,"ph$1ebf7":0,"ph$194e7":0,"ph$188c2":0,"ph$188e9":0,"ph$1893c":0,"ph$189f0":0,"ph$18b40":0,"ph$18bb5":0,"ph$18bc1":0,"ph$18bdf":0,"ph$18c03":0,"ph$18c39":0,"ph$18cdd":0,"ph$18e7f":0,"ph$192c8":0,"ph$196bc":0,"ph$1973d":0,"ph$19909":0},"wIn":{"ph$1e85f":230,"ph$1b44d":0,"ph$1b669":0,"ph$1b845":0,"ph$1b847":0,"ph$1b853":0,"ph$1b855":0,"ph$1b986":0,"ph$1b9eb":0,"ph$1d811":0,"ph$09e91":0,"ph$0a2e5":0,"ph$1b463":0,"ph$1b66b":0,"ph$1b86b":0,"ph$1c9a5":2,"ph$1cdf5":0,"ph$1d815":0,"ph$1df15":0,"ph$1df1e":0,"ph$1df8f":0,"ph$1df98":0,"ph$1eb5e":756,"ph$1eb92":0,"ph$1ebf7":0,"ph$194e7":0,"ph$188c2":0,"ph$188e9":0,"ph$1893c":0,"ph$189f0":0,"ph$18b40":0,"ph$18bb5":0,"ph$18bc1":0,"ph$18bdf":0,"ph$18c03":0,"ph$18c39":0,"ph$18cdd":0,"ph$18e7f":0,"ph$192c8":0,"ph$196bc":0,"ph$1973d":0,"ph$19909":0},"first":{"ph$1e85f":20,"ph$1b44d":null,"ph$1b669":null,"ph$1b845":null,"ph$1b847":null,"ph$1b853":null,"ph$1b855":null,"ph$1b986":null,"ph$1b9eb":null,"ph$1d811":null,"ph$09e91":null,"ph$0a2e5":null,"ph$1b463":null,"ph$1b66b":null,"ph$1b86b":null,"ph$1c9a5":7,"ph$1cdf5":null,"ph$1d815":null,"ph$1df15":null,"ph$1df1e":null,"ph$1df8f":null,"ph$1df98":null,"ph$1eb5e":22,"ph$1eb92":null,"ph$1ebf7":null,"ph$194e7":null,"ph$188c2":null,"ph$188e9":null,"ph$1893c":null,"ph$189f0":null,"ph$18b40":null,"ph$18bb5":null,"ph$18bc1":null,"ph$18bdf":null,"ph$18c03":null,"ph$18c39":null,"ph$18cdd":null,"ph$18e7f":null,"ph$192c8":null,"ph$196bc":null,"ph$1973d":null,"ph$19909":null},"k":{"ent":0,"dnz":0,"rol":0,"winHist":{},"orphan":0},"elseByAddr":{"$0423":1,"$0422":2,"$0029":501,"$002a":499,"$000e":115,"$00f1":380}}

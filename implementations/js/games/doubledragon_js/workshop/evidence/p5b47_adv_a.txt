@@ -1,0 +1,67 @@
+# stexec42 带=tape_advance_p1 帧=12000
+[S1] 站点归属表（exec／首帧／窗口内总线写／值形态）
+  ph$1e85f 0xe6 inc $000E collect_sort_entities | exec=13013 first=f20 wIn=26026(x2) trans={"0x00->0x01":3686,"0x01->0x02":3437,"0x02->0x03":3308,"0x03->0x04":1865,"0x04->0x05":717}
+      samples=[{"f":20,"pre":"0x00","post":"0x01"},{"f":21,"pre":"0x00","post":"0x01"},{"f":21,"pre":"0x00","post":"0x01"}]
+  ph$1b44d 0x86 stx $0029 scene_mode3_service_b37f | exec=0 first=- wIn=0(x1)
+  ph$1b669 0x86 stx $0029 scene_mode6_service_b5b9 | exec=0 first=- wIn=0(x1)
+  ph$1b845 0xe6 inc $0029 scene_mode7_service_b7ff | exec=0 first=- wIn=0(x2)
+  ph$1b847 0xe6 inc $0029 scene_mode7_service_b7ff | exec=0 first=- wIn=0(x2)
+  ph$1b853 0xc6 dec $0029 scene_mode7_service_b7ff | exec=0 first=- wIn=0(x2)
+  ph$1b855 0xc6 dec $0029 scene_mode7_service_b7ff | exec=0 first=- wIn=0(x2)
+  ph$1b986 0x46 lsr $0029 scene_alarm_arms_bars_b915 | exec=0 first=- wIn=0(x2)
+  ph$1b9eb 0x86 stx $0029 scene_svc_countdown_b99d | exec=0 first=- wIn=0(x1)
+  ph$1d811 0xe6 inc $0029 ram_clear_0300_dead_d803 | exec=0 first=- wIn=0(x2)
+  ph$09e91 0x26 rol $002A fixed_point_mul_dispatch | exec=13072 first=f3227 wIn=26144(x2) trans={"0x00->0x00":9500,"0x00->0x01":1634,"0x01->0x02":1335,"0x01->0x03":181,"0x02->0x04":141,"0x02->0x05":281}
+      samples=[{"f":3227,"pre":"0x00","post":"0x00"},{"f":3227,"pre":"0x00","post":"0x00"},{"f":3227,"pre":"0x00","post":"0x00"}]
+  ph$0a2e5 0xc6 dec $002A dist_sweep_body_a2af | exec=0 first=- wIn=0(x2)
+  ph$1b463 0x86 stx $002A scene_mode3_service_b37f | exec=0 first=- wIn=0(x1)
+  ph$1b66b 0x84 sty $002A scene_mode6_service_b5b9 | exec=0 first=- wIn=0(x1)
+  ph$1b86b 0x86 stx $002A scene_mode7_service_b7ff | exec=0 first=- wIn=0(x1)
+  ph$1c9a5 0x26 rol $002A record_ptr_c997 | exec=106 first=f7 wIn=212(x2) trans={"0x00->0x00":106}
+      samples=[{"f":7,"pre":"0x00","post":"0x00"},{"f":2710,"pre":"0x00","post":"0x00"},{"f":3209,"pre":"0x00","post":"0x00"}]
+  ph$1cdf5 0x86 stx $002A cmd_script_dispatch_cdc6 | exec=0 first=- wIn=0(x1)
+  ph$1d815 0xe6 inc $002A ram_clear_0300_dead_d803 | exec=0 first=- wIn=0(x2)
+  ph$1df15 0x26 rol $002A camera_scroll_metrics | exec=30636 first=f3224 wIn=61272(x2) trans={"0x00->0x01":3015,"0x01->0x03":3404,"0x03->0x07":3404,"0x07->0x0e":3404,"0x0e->0x1c":389,"0x0e->0x1d":3015,"0x1c->0x39":389,"0x1d->0x3b":3015,"0x39->0x73":389,"0x3b->0x77":3015,"0x73->0xe7":389,"0x77->0xef":3015,"0xdf->0xbe":389,"0xe7->0xcf":389,"0xef->0xde":3015}
+      samples=[{"f":3224,"pre":"0x00","post":"0x01"},{"f":3224,"pre":"0x01","post":"0x03"},{"f":3224,"pre":"0x03","post":"0x07"}]
+  ph$1df1e 0x66 ror $002A camera_scroll_metrics | exec=3404 first=f3224 wIn=6808(x2) trans={"0xbe->0xdf":389,"0xde->0xef":3015}
+      samples=[{"f":3224,"pre":"0xde","post":"0xef"},{"f":3225,"pre":"0xde","post":"0xef"},{"f":3225,"pre":"0xde","post":"0xef"}]
+  ph$1df8f 0x26 rol $002A camera_scroll_metrics | exec=0 first=- wIn=0(x2)
+  ph$1df98 0x66 ror $002A camera_scroll_metrics | exec=0 first=- wIn=0(x2)
+  ph$1eb5e 0xe6 inc $00F1 alt_frame_handler | exec=2943 first=f22 wIn=5886(x2) trans={"0x00->0x01":1891,"0x01->0x02":527,"0x02->0x03":525}
+      samples=[{"f":22,"pre":"0x00","post":"0x01"},{"f":23,"pre":"0x00","post":"0x01"},{"f":24,"pre":"0x00","post":"0x01"}]
+  ph$1eb92 0xe6 inc $00F1 frame_handler_f0 | exec=1575 first=f1435 wIn=3150(x2) trans={"0x00->0x01":1575}
+      samples=[{"f":1435,"pre":"0x00","post":"0x01"},{"f":1436,"pre":"0x00","post":"0x01"},{"f":1437,"pre":"0x00","post":"0x01"}]
+  ph$1ebf7 0xe6 inc $00F1 nmi_handler | exec=7193 first=f3225 wIn=14386(x2) trans={"0x00->0x01":3597,"0x01->0x02":3594,"0x02->0x03":2}
+      samples=[{"f":3225,"pre":"0x00","post":"0x01"},{"f":3226,"pre":"0x00","post":"0x01"},{"f":3227,"pre":"0x01","post":"0x02"}]
+  ph$194e7 0xee inc $0422 stage_advance_94a7 | exec=2 first=f4418 wIn=4(x2) trans={"0x00->0x01":1,"0x01->0x02":1}
+      samples=[{"f":4418,"pre":"0x00","post":"0x01"},{"f":5618,"pre":"0x01","post":"0x02"}]
+  ph$188c2 0xee inc $0423 skip_tramp_88c2 | exec=2 first=f6417 wIn=4(x2) trans={"0x00->0x01":1,"0x01->0x02":1}
+      samples=[{"f":6417,"pre":"0x00","post":"0x01"},{"f":6419,"pre":"0x01","post":"0x02"}]
+  ph$188e9 0xee inc $0423 rec_eq4_88c9 | exec=0 first=- wIn=0(x2)
+  ph$1893c 0xee inc $0423 script_flag_dispatch_88f0 | exec=0 first=- wIn=0(x2)
+  ph$189f0 0xee inc $0423 attract_flag_89e9 | exec=0 first=- wIn=0(x2)
+  ph$18b40 0xee inc $0423 stage_slot_svc_8b25 | exec=1 first=f7487 wIn=2(x2) trans={"0x02->0x03":1}
+      samples=[{"f":7487,"pre":"0x02","post":"0x03"}]
+  ph$18bb5 0xee inc $0423 pad_hint_gate_8b56 | exec=0 first=- wIn=0(x2)
+  ph$18bc1 0xee inc $0423 far_skip_8bbc | exec=0 first=- wIn=0(x2)
+  ph$18bdf 0xee inc $0423 timer_tick1_8bc8 | exec=0 first=- wIn=0(x2)
+  ph$18c03 0xee inc $0423 timer_tick4_8be6 | exec=0 first=- wIn=0(x2)
+  ph$18c39 0xee inc $0423 swing_svc_8c0a | exec=0 first=- wIn=0(x2)
+  ph$18cdd 0xee inc $0423 boss_meter_8c5b | exec=0 first=- wIn=0(x2)
+  ph$18e7f 0xee inc $0423 hold_timer_8e60 | exec=0 first=- wIn=0(x2)
+  ph$192c8 0xee inc $0423 cmd_next_92c6 | exec=0 first=- wIn=0(x2)
+  ph$196bc 0xee inc $0423 grab_pair_service_9683 | exec=0 first=- wIn=0(x2)
+  ph$1973d 0xee inc $0423 grab_pair_service_9683 | exec=0 first=- wIn=0(x2)
+  ph$19909 0xee inc $0423 pad_select_service_98e4 | exec=0 first=- wIn=0(x2)
+[S2] 钩外写分类：{"$000e 名册外写手@ph$0b43a sta $8,X":24,"$000e 名册外写手@ph$0b4a0 sta $8,X":587,"$000e 名册外写手@ph$0b4bf sta $8,X":1304,"$000e 名册外写手@ph$1d203 sta $4,X":3,"$000e 旧已证对齐名册":6016,"$0029 旧已证对齐名册":223281,"$002a 旧已证对齐名册":136672,"$00f1 旧已证对齐名册":7070,"$0422 名册外写手@ph$1fd7b sta ($4),Y":1,"$0422 旧已证对齐名册":3,"$0423 名册外写手@ph$1fd7b sta ($4),Y":1,"$0423 旧已证对齐名册":6}
+[S3] 内核：入口=3800 d≠0=1634（早返=2166） rol$2a=13072 窗口分布={"8":1634} 窗外孤rol=0
+[S4] 判据：
+  [PASS] C1 名册与字节自检 — 站=42/42；六地址声明 $000E+1 $0029+9 $002A+12 $00F1+3 $0422+1 $0423+16
+  [PASS] C2 执行⇄总线恒等（钩窗口内） — 总执行=71947 有样本站=11/42 失配站=0（因子：写形态 1／RMW 2＝inc 双笔写 P5b45 口径）
+  [PASS] C3 数值不变式 — 违例站=0（INC/DEC/STA/STX/STY/LSR/ROL/ROR 逐形态；LSR 含 C≡pre&1，ROL/ROR 用执行前进位）
+  [PASS] C4 内核 rol:激活 逐窗口恒等 — 入口=3800 d≠0激活=1634（早返=2166） rol$2a=13072 窗口分布={"8":1634} 窗外孤rol=0（常数由读数导出，不手写）
+  [PASS] C5 钩外写残留全归属 — 钩外写合计=374968 分类账={"$000e 名册外写手@ph$0b43a sta $8,X":24,"$000e 名册外写手@ph$0b4a0 sta $8,X":587,"$000e 名册外写手@ph$0b4bf sta $8,X":1304,"$000e 名册外写手@ph$1d203 sta $4,X":3,"$000e 旧已证对齐名册":6016,"$0029 旧已证对齐名册":223281,"$002a 旧已证对齐名册":136672,"$00f1 旧已证对齐名册":7070,"$0422 名册外写手@ph$1fd7b sta ($4),Y":1,"$0422 旧已证对齐名册":3,"$0423 名册外写手@ph$1fd7b sta ($4),Y":1,"$0423 旧已证对齐名册":6} 未反解样本=0
+  [PASS] C6 旧已证对齐名册规模 — $000E 旧=6 $0029 旧=190 $002A 旧=172 $00F1 旧=12 $0422 旧=5 $0423 旧=3
+  [PASS] C7 钉值对拍 — 带=tape_advance_p1|12000 失配段=0
+[S5] 总计 PASS=7 FAIL=0 OBS=0（OBS 不参与退出码）
+PIN[tape_advance_p1|12000]={"exec":{"ph$1e85f":13013,"ph$1b44d":0,"ph$1b669":0,"ph$1b845":0,"ph$1b847":0,"ph$1b853":0,"ph$1b855":0,"ph$1b986":0,"ph$1b9eb":0,"ph$1d811":0,"ph$09e91":13072,"ph$0a2e5":0,"ph$1b463":0,"ph$1b66b":0,"ph$1b86b":0,"ph$1c9a5":106,"ph$1cdf5":0,"ph$1d815":0,"ph$1df15":30636,"ph$1df1e":3404,"ph$1df8f":0,"ph$1df98":0,"ph$1eb5e":2943,"ph$1eb92":1575,"ph$1ebf7":7193,"ph$194e7":2,"ph$188c2":2,"ph$188e9":0,"ph$1893c":0,"ph$189f0":0,"ph$18b40":1,"ph$18bb5":0,"ph$18bc1":0,"ph$18bdf":0,"ph$18c03":0,"ph$18c39":0,"ph$18cdd":0,"ph$18e7f":0,"ph$192c8":0,"ph$196bc":0,"ph$1973d":0,"ph$19909":0},"wIn":{"ph$1e85f":26026,"ph$1b44d":0,"ph$1b669":0,"ph$1b845":0,"ph$1b847":0,"ph$1b853":0,"ph$1b855":0,"ph$1b986":0,"ph$1b9eb":0,"ph$1d811":0,"ph$09e91":26144,"ph$0a2e5":0,"ph$1b463":0,"ph$1b66b":0,"ph$1b86b":0,"ph$1c9a5":212,"ph$1cdf5":0,"ph$1d815":0,"ph$1df15":61272,"ph$1df1e":6808,"ph$1df8f":0,"ph$1df98":0,"ph$1eb5e":5886,"ph$1eb92":3150,"ph$1ebf7":14386,"ph$194e7":4,"ph$188c2":4,"ph$188e9":0,"ph$1893c":0,"ph$189f0":0,"ph$18b40":2,"ph$18bb5":0,"ph$18bc1":0,"ph$18bdf":0,"ph$18c03":0,"ph$18c39":0,"ph$18cdd":0,"ph$18e7f":0,"ph$192c8":0,"ph$196bc":0,"ph$1973d":0,"ph$19909":0},"first":{"ph$1e85f":20,"ph$1b44d":null,"ph$1b669":null,"ph$1b845":null,"ph$1b847":null,"ph$1b853":null,"ph$1b855":null,"ph$1b986":null,"ph$1b9eb":null,"ph$1d811":null,"ph$09e91":3227,"ph$0a2e5":null,"ph$1b463":null,"ph$1b66b":null,"ph$1b86b":null,"ph$1c9a5":7,"ph$1cdf5":null,"ph$1d815":null,"ph$1df15":3224,"ph$1df1e":3224,"ph$1df8f":null,"ph$1df98":null,"ph$1eb5e":22,"ph$1eb92":1435,"ph$1ebf7":3225,"ph$194e7":4418,"ph$188c2":6417,"ph$188e9":null,"ph$1893c":null,"ph$189f0":null,"ph$18b40":7487,"ph$18bb5":null,"ph$18bc1":null,"ph$18bdf":null,"ph$18c03":null,"ph$18c39":null,"ph$18cdd":null,"ph$18e7f":null,"ph$192c8":null,"ph$196bc":null,"ph$1973d":null,"ph$19909":null},"k":{"ent":3800,"dnz":1634,"rol":13072,"winHist":{"8":1634},"orphan":0},"elseByAddr":{"$0423":7,"$0422":4,"$0029":223281,"$002a":136672,"$000e":7934,"$00f1":7070}}
