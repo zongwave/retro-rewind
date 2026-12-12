@@ -96,6 +96,7 @@
 
 use crate::input::{check_button_step, turret_input_step, ButtonWorld, GunInput, TurretInputWorld};
 use crate::rules::{gun_turn_step, promote_high_score};
+use crate::sound::{advance_sound, SoundGate};
 use crate::state::{DomainSnapshot, BOMB_SLOTS};
 use crate::updates::{
     bomb_detonation_step, check_sabotage, fire_shell_step, frame_head_step, gun_timer_step,
@@ -246,11 +247,10 @@ pub fn update_game(snapshot: &mut DomainSnapshot, input: GunInput) {
     // `$4132` runs before the shells and bombs, exactly like the machine's
     // `$412F` group; the paratroopers see the previous frame's ground.
     //
-    // The sound pair `$6CD5`/`$6CD6` is not exported yet; P70 will move
-    // `$6CD5`/`$6CD6` into the snapshot. The landing legs write through a
-    // local so their stores happen at the machine's moment without the tick
-    // claiming to own the pair.
-    let mut sound_pair: [u8; 2] = [0xff, 0x00];
+    // The sound pair is domain state (`DomainSnapshot::sound_pair`), so the
+    // landing legs write straight into it at the machine's moment — `$4B50`/
+    // `$4B57` (`7/0` free fall) or `$4B6D`/`$4B70` (`0/0` safe landing), both
+    // ahead of call A below.
     update_paras(
         &mut snapshot.paras,
         &mut ParaWorld {
@@ -259,7 +259,7 @@ pub fn update_game(snapshot: &mut DomainSnapshot, input: GunInput) {
             score: &mut snapshot.score,
             rng: &mut snapshot.rng_state,
             shrapnel_cursor: &mut snapshot.shrapnel_cursor,
-            sound: &mut sound_pair,
+            sound: &mut snapshot.sound_pair,
         },
     );
     // `$4135`: check_button #1 — the `$4263` group's call, right after
@@ -277,6 +277,17 @@ pub fn update_game(snapshot: &mut DomainSnapshot, input: GunInput) {
     if fire {
         fire_shell_now(snapshot);
     }
+    // `$4138`: `make_sounds` **call A**. Its gates are the *previous* frame's:
+    // `$6CD7` was last written by the last frame's `$69D6` (below, at `$413E`)
+    // and `$42D5` by the last frame's `$628A` (further below, inside
+    // `do_updates`) — the same bytes the machine's `$6C6A`/`$6C83` reads see at
+    // this moment. That one-frame lag is machine behaviour, not a modelling
+    // choice, and it is why the tick cannot run a single player call per frame.
+    let gate_a = SoundGate {
+        mute: snapshot.active_bomb_count,
+        idle_arm: snapshot.active_bomber_count,
+    };
+    advance_sound(&mut snapshot.sound_pair, gate_a);
     update_shells(
         &mut snapshot.shells,
         snapshot.is_steerable,
@@ -358,6 +369,16 @@ pub fn update_game(snapshot: &mut DomainSnapshot, input: GunInput) {
     if fire {
         fire_shell_now(snapshot);
     }
+    // `$4280`: `make_sounds` **call B**, hidden inside `do_updates` and visible
+    // in the machine only as a second `$6C5C` entry (the semantic machine runs
+    // it inside one outer step, so a PC probe counts one call per frame and
+    // reads two). Its gates are this frame's: `$6CD7` above came from this
+    // frame's `$69D6` and `$42D5` from this frame's `$628A`.
+    let gate_b = SoundGate {
+        mute: snapshot.active_bomb_count,
+        idle_arm: snapshot.active_bomber_count,
+    };
+    advance_sound(&mut snapshot.sound_pair, gate_b);
     // `$52EE` runs last in the machine's frame (inside `do_updates`, after
     // the `$412F` group), so it sees the fragments `update_paras` spawned
     // this frame — and the RNG they left behind — exactly like the machine.
@@ -468,18 +489,18 @@ pub fn update_game(snapshot: &mut DomainSnapshot, input: GunInput) {
 /// machine's callers ignore it too): the check_button reload happens
 /// whatever it decides, and the keyboard branch has nothing after it.
 fn fire_shell_now(snapshot: &mut DomainSnapshot) {
-    // Not exported yet; P70 will move `$6CD5`/`$6CD6` into the snapshot. The
-    // tick has no pair to hand the tail's read-and-maybe-arm, so it lends an
-    // idle one: the arm branch always fires here, and no exported byte
-    // depends on that.
-    let mut sound_pair: [u8; 2] = [0xff, 0x00];
+    // The tail reads the frame's real pair: `$5E69 lda $6CD5` / `$5E6C bmi` /
+    // `$5E6E cmp #$01` arms `1/0` only while the pair is idle or already
+    // sounding effect 1, so a shot fired over a landing's `7/0` leaves the pair
+    // alone (P69b-1 documented this; the tick could not honour it while it
+    // lent a local idle pair).
     fire_shell_step(&mut FireWorld {
         shells: &mut snapshot.shells,
         gun_angle: snapshot.current_gun_angle,
         exploding_gun_counter: snapshot.exploding_gun_counter,
         rng: &mut snapshot.rng_state,
         score: &mut snapshot.score,
-        sound: &mut sound_pair,
+        sound: &mut snapshot.sound_pair,
     });
 }
 
@@ -1202,5 +1223,123 @@ mod tests {
         // All three calls are inert (`$42DF` clear): no DEC, no fire.
         assert_eq!(snapshot.button_fire_counter, 5);
         assert_eq!(snapshot.paddle_sel_flag, 0);
+    }
+
+    /// The machine calls the player `$6C5C` **twice** per frame — `$4138` in
+    /// the `$4263` group and `$4280` inside `do_updates` (invisible to a PC
+    /// probe: the semantic machine runs it inside one outer step) — and the two
+    /// calls read **different** gate bytes, because `$69D6`/`$628A` republish
+    /// `$6CD7`/`$42D5` between them. An idle pair plus a stale-but-open bomber
+    /// gate takes exactly those two calls to reach `[9, 2]`: call A re-arms the
+    /// bomber roar at step 0 and leaves step 1, call B — whose gate the recount
+    /// has already closed — steps it to 2. A single call per frame would end at
+    /// `[9, 1]`, and a single call reading *this* frame's gate would leave the
+    /// pair idle at `[0xff, 0]`, so one assert catches both failure modes.
+    #[test]
+    fn tick_runs_the_player_twice_with_the_gates_of_the_two_call_sites() {
+        let mut snapshot = DomainSnapshot {
+            // Stale on purpose: call A reads it, the `$628A` recount closes it.
+            active_bomber_count: 1,
+            ..DomainSnapshot::default()
+        };
+        assert_eq!(snapshot.sound_pair, [0xff, 0x00], "the idle pair");
+        tick(&mut snapshot, GunInput::default());
+        assert_eq!(
+            snapshot.active_bomber_count, 0,
+            "fixture must recount the gate closed"
+        );
+        assert_eq!(
+            snapshot.sound_pair,
+            [9, 2],
+            "one re-arm plus one plain step: two player calls, two gate readings"
+        );
+    }
+
+    /// Two open calls advance `$6CD6` twice, so a sixteen-step row lasts eight
+    /// frames rather than the sixteen a one-call-per-frame model would give.
+    #[test]
+    fn two_open_calls_advance_the_pair_by_two_steps() {
+        let mut snapshot = DomainSnapshot {
+            sound_pair: [5, 3],
+            ..DomainSnapshot::default()
+        };
+        tick(&mut snapshot, GunInput::default());
+        assert_eq!(snapshot.sound_pair, [5, 5], "both calls stepped");
+    }
+
+    /// The mute gate closes both calls, so a live bomb parks the pair for the
+    /// whole frame — the byte holds still while the bomb is on its way down.
+    #[test]
+    fn a_live_bomb_freezes_the_pair_through_both_calls() {
+        let mut snapshot = DomainSnapshot {
+            // The previous frame published one live record, as this one does.
+            active_bomb_count: 1,
+            ..DomainSnapshot::default()
+        };
+        snapshot.sound_pair = [5, 3];
+        snapshot.bombs[0] = Bomb {
+            status: 1,
+            x_lo: 6,
+            x_hi: 10,
+            // Well above the `$AC` detonation floor, so the record stays live.
+            y: 40,
+            ..Bomb::default()
+        };
+        tick(&mut snapshot, GunInput::default());
+        assert_eq!(snapshot.active_bomb_count, 1, "fixture must keep it live");
+        assert_eq!(snapshot.sound_pair, [5, 3], "the mute gate ran both calls");
+    }
+
+    /// `$5E69-$5E72`: the fire tail arms `1/0` only while the pair is idle or
+    /// already sounding effect 1. The tick used to lend `fire_shell_step` a
+    /// fresh idle pair, which made the decline unreachable; now the tail reads
+    /// the frame's real pair, so a shot fired over a landing's `7/0` allocates
+    /// the shell, spends the three RNG mixes and the score, and leaves the pair
+    /// to the two player calls alone.
+    #[test]
+    fn the_fire_tail_declines_while_another_effect_is_sounding() {
+        let fire = GunInput {
+            keyboard: 0,
+            paddle_count: 0,
+            paddle_buttons: [true, false],
+        };
+        let mut snapshot = DomainSnapshot {
+            paddle_sel_flag: 1,
+            // The paddle reading a count of 0 returns, so the sel flag survives
+            // to the `$423F` call.
+            paddle_prev: [0x34, 0],
+            paddle_num: 0,
+            button_fire_counter: 0,
+            // fire_shell_step's contract: the gun must be inside its travel.
+            current_gun_angle: 28,
+            ..DomainSnapshot::default()
+        };
+        snapshot.sound_pair = [7, 3];
+        tick(&mut snapshot, fire);
+        assert_eq!(
+            snapshot.button_fire_counter, 0x0a,
+            "the press reloaded $0C at $423F #1 and the two later calls burned it to $0A; \
+             had the press been missed the counter would still read 0"
+        );
+        assert_eq!(
+            snapshot.sound_pair,
+            [7, 5],
+            "no arm to 1/0 — only the two calls moved the step"
+        );
+
+        // Control: the same press on an idle pair arms ahead of call A, which
+        // the two calls then step to 1/2.
+        let mut idle = DomainSnapshot {
+            paddle_sel_flag: 1,
+            paddle_prev: [0x34, 0],
+            paddle_num: 0,
+            button_fire_counter: 0,
+            // fire_shell_step's contract: the gun must be inside its travel.
+            current_gun_angle: 28,
+            ..DomainSnapshot::default()
+        };
+        idle.sound_pair = [0xff, 0x00];
+        tick(&mut idle, fire);
+        assert_eq!(idle.sound_pair, [1, 2], "the arm branch is still live");
     }
 }

@@ -34,6 +34,10 @@ const HELICOPTER_COUNT: usize = 0x6429;
 /// `$6CD7`: the sound mute gate — the live bomb count `$69D6` republishes
 /// every frame. Nonzero mutes every effect but effect `6` in the player `$6C5C`.
 const ACTIVE_BOMB_COUNT: usize = 0x6cd7;
+/// `$6CD5:$6CD6`: the sound pair — effect/voice byte and step byte. See
+/// [`sabotage_domain::advance_sound`] for the player's three exits.
+const SOUND_EFFECT: usize = 0x6cd5;
+const SOUND_STEP: usize = 0x6cd6;
 const DIFFICULTY: usize = 0x42e0;
 const DESIRED_GUN_ANGLE: usize = 0x42e1;
 /// `$42DC`/`$42DD`: the last paddle reading per paddle, indexed by
@@ -104,6 +108,7 @@ pub fn snapshot(bus: &Apple2Bus) -> DomainSnapshot {
 
         active_bomber_count: ram[ACTIVE_BOMBER_COUNT],
         active_bomb_count: ram[ACTIVE_BOMB_COUNT],
+        sound_pair: [ram[SOUND_EFFECT], ram[SOUND_STEP]],
         drop_event_counter: ram[DROP_EVENT_COUNTER],
         flier_create_counter: ram[FLIER_CREATE_COUNTER],
         button_fire_counter: ram[BUTTON_FIRE_COUNTER],

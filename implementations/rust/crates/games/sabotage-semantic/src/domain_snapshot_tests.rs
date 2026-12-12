@@ -40,6 +40,8 @@ fn snapshot_maps_documented_ram_layout() {
     m.poke(0x5b2d, 0x0f);
     m.poke(0x6429, 0x02);
     m.poke(0x6cd7, 0x03);
+    m.poke(0x6cd5, 0x07);
+    m.poke(0x6cd6, 0x05);
     m.poke(0x42e2, 0x34);
     m.poke(0x42e3, 0x12);
     m.poke(0x42e4, 0xcd);
@@ -145,6 +147,7 @@ fn snapshot_maps_documented_ram_layout() {
     assert_eq!(s.saboteur.extra_drop, 0x0f);
     assert_eq!(s.helicopter_count, 2);
     assert_eq!(s.active_bomb_count, 3);
+    assert_eq!(s.sound_pair, [0x07, 0x05]);
     assert_eq!(s.heli_mode_counter, 0x1234);
     assert_eq!(s.rng_state, 0xabcd);
     assert_eq!(s.para_drop_threshold, 0x21);

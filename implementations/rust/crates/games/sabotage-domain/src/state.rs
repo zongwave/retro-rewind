@@ -96,6 +96,14 @@ pub struct DomainSnapshot {
     /// the motion and detonation legs, so a bomb retiring this frame still
     /// counts — the same window as [`BombFrame`](crate::updates::BombFrame).
     pub active_bomb_count: u8,
+    /// `$6CD5:$6CD6`: the sound pair — `[effect, step]`. `$6CD5` is the voice
+    /// the player `$6C5C` is sounding (`$80..=$FF` means idle, the `$6C7E BPL`
+    /// test treats the whole negative class that way) and `$6CD6` the position
+    /// inside its sixteen-step row. Four writers arm it (the two para landing
+    /// legs, the shell hit tails, the conditional fire tail) and one advances
+    /// it, `make_sounds`, which the tick runs at **both** of the machine's call
+    /// sites — see [`crate::clock`].
+    pub sound_pair: [u8; 2],
     pub drop_event_counter: u8,
     pub flier_create_counter: u8,
     pub button_fire_counter: u8,
@@ -153,6 +161,9 @@ impl Default for DomainSnapshot {
             is_steerable: 0,
             active_bomber_count: 0,
             active_bomb_count: 0,
+            // RAM reads `$FF/$00` at boot, at the title and through the first
+            // frames of a game — the domain's own idle convention.
+            sound_pair: [0xff, 0x00],
             drop_event_counter: 0,
             flier_create_counter: 0,
             button_fire_counter: 0,

@@ -1,4 +1,18 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
+
+## 2026-12-12 P70b sabotage-domain D4 第五十四片：声音对 `$6CD5:$6CD6` 进快照契约——`DomainSnapshot::sound_pair` + `clock::tick` 在 `$4138`/`$4280` **两个时刻各调一次** `advance_sound`（P70 段留的两件事一次做完）
+
+- **动机（计划内）**：P70a 把静音门 `$6CD7` 落进契约后，播放器 `$6C5C` 的两个门都在域里了，但**被它门控的那对字节 `$6CD5:$6CD6` 还不是域状态**——`clock::tick` 借一个就地 `[0xff,0x00]` 走过场，于是 tick 内开火尾恒走武装分支（P69b-1 登记的缺口），每帧两次的节律也根本无处落地。本片把对变成状态、把两次调用变成模型。
+- **写集（6 个代码文件）**：`sabotage-domain/src/{state.rs,clock.rs,restart.rs}` + `sabotage-semantic/src/{domain_export.rs,domain_snapshot_tests.rs,domain_tick_frame_tests.rs}`；文档 `sabotage-domain/README.md` + `rust/docs/sabotage-domain-evaluation.md`。**开工姿势同 P70a**：私有副本 `/tmp/p70probe`（`rsync --exclude target --exclude domain_sound_wiring_tests.rs`，把 James 在飞的 mod 行换成 `p70_probe_tests`）＋ `CARGO_TARGET_DIR=/tmp/p70-target` ⇒ 全程不碰共享 checkout、不撞 sub-agent 写集；回拷前逐文件比 `工作区 == origin/main`（**9/9 PRISTINE** 才拷），回拷后 `cmp` 逐文件确认。
+- **★机器事实两条（下次别再查）**：① **`$6C5C` 每帧两次**——`$4138`（`$4263` 组内）与 `$4280`（**坐在 `do_updates` 惯用法体内**）⇒ 语义机一个外层 step 就跑完第二次，PC 钩子只数到 1 次；任何「按 PC 命中次数定每帧节律」的判据先问该 callee 是否已注册惯用法。② **两次调用的门不同帧**——`$69D6`（算 `$6CD7`）与 `$628A`（算 `$42D5`）都夹在两点之间 ⇒ call A 读**上一帧**普查、call B 读本帧（66/2002 帧两门值不同）。这是机器行为，不是建模选择。
+- **API**：无新签名——复用 P69b-1 的 `advance_sound(&mut [u8;2], SoundGate)`；新增的只有 `DomainSnapshot::sound_pair: [u8;2]`（Default `[0xff,0x00]`，实测 fresh/title/f0/f40 RAM 全是这个值）与 `domain_export` 的 `SOUND_EFFECT=0x6cd5`/`SOUND_STEP=0x6cd6`。
+- **判据三条**：① domain 单测 +4：「idle pair ＋ 一帧前仍开的飞机门（`active_bomber_count=1`，本帧 recount 归零）」跑一帧必到 `[9,2]`——**一条 assert 抓两种错**（每帧单调用的模型到 `[9,1]`；单调用且读本帧门的模型停 `[0xff,0]`）／两门全开一步 +2 ⇒ 16 步一行只活 **8** 帧／活弹在飞两 call 全冻 `[5,3]` 原样／开火尾在 `7/3` 上**拒**武装 ⇒ `[7,5]`（配 `button_fire_counter=0x0a` 证人，防夹具静默不开火变无牙），同一条 press 换 idle pair 仍 `[1,2]`；② `domain_snapshot_tests` 投影 `poke $6cd5/$6cd6`；③ 帧 harness `diff_fields` 纳入 `sound_pair`。
+- **★量具陷阱（值得单记）**：`[u8;2]` 字段**不能走 `cmp_scalar!`**——`{:?}` 里的 `[` 会被分类器 `split_once('[')` 当成槽位标记，字段名变成 `sound_pair: domain=`，永远落「未知字段」⇒ 一上就是假红。自己格式化成 `07/05`。⇒ 顺手记：既有 `paddle_prev: [u8;2]` 也踩同一坑（它没注册 ⇒ 真差了就红，暂无样本，未动）。
+- **★牙的实测（不是"跑了就绿"）**：摘掉 **call A** ⇒ **15 条**帧测试红，quiet 带第 1 帧就 `domain=09/02 machine=09/03` ⇒ 自然磁带本身就在证「每帧两次」，不靠我的合成夹具；把注册项改成 `false` ⇒ 2 条红、读数 `f197 domain=ff/00 machine=08/01` ⇒ 注册家族没空转。
+- **注册家族＝`probe_hit || target_retired || bomb_retired`＝剩余缺口的登记表**：`$5EAC` 命中尾（effect `3/4/6/8`）坐在 `$81` 屏门后，屏门无域契约 ⇒ 机器在这些帧武装一个域里仍 idle 的 voice；**没有事件的帧一律不许差**。缺口的正解是屏门契约（新片），不是放宽这一条。
+- **门禁（我复跑，非采信任何自报）**：domain lib **290**（286+4）／semantic --lib **260**（条数不涨＝新断言长在既有 test 内）／集成 `golden`·`smoke`·`tape_digest` 各 1／`rustfmt --check` 六文件净（改了 3 处格式）／`clippy --all-targets` 限定改动文件 **0**（修掉一条 `field_reassign_with_default`）／`cargo doc -p sabotage-domain` **20**＝基线不动／`check_generated.sh` 两 OK（**只能在共享工作区跑**：私有副本里 `emit_semantic_rust.js` 的相对路径找 `../../../js/...` 会炸，非信号）。
+- **P69b-2 仍＝打回未入库**：James 的 `domain_sound_wiring_tests.rs` + `lib.rs:72` 那行 mod 在工作区**复跑仍 3 红**，本批**不含**这两个文件（推送走私有克隆 `origin/main` 基线，`lib.rs` 用上游版＝天然不带那行 mod）。（3 红的签名是上一会话我在工作区独立复跑读到的，本批未复跑）他若修好，我独立复跑（期望 domain 290／semantic **263**）后单独切一笔 `Sabotage: P69b-2`。
+- **下一步候选**：① 屏门 `$81` 契约（一开就消掉 `sound_pair` 的注册家族，并让 `$5EAC` 命中尾进域）；② P69b-2 回收；③ 帧 harness 里 `paddle_prev` 的同格式陷阱。
 ## 2026-12-12 P70a sabotage-domain D4 第五十三片：静音门 `$6CD7` 进快照契约——`DomainSnapshot::active_bomb_count` + `clock::tick` 每帧**写回**（P69 那句「drop it」作废），门会开也会关才算证到「每帧重算」
 
 - **动机（计划内）**：P69a 勘正查出 `$6CD7` 的真身＝本帧活弹计数（`$69D6/$69D8` 入口清零 + `$6A12` 每枚活弹 `inc`，退役尾 `$6A61-$6A7C` 晚于计数），播放器 `$6C5C` 每帧在 `$6C6A` 读它、非 0 就压掉除效果 6 外的一切音——它是**契约字节**不是记账，而域早就算出了这个数（`BombFrame::active_count`）却把它丢了。本片只做这一件事。

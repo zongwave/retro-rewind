@@ -332,6 +332,7 @@ mod restart_tests {
             is_steerable: 1,
             active_bomber_count: 2,
             active_bomb_count: 3,
+            sound_pair: [0x07, 0x05],
             drop_event_counter: 0x14,
             flier_create_counter: 7,
             button_fire_counter: 0x0c,
@@ -473,6 +474,7 @@ mod restart_tests {
         assert_eq!(snapshot.bomb_drop_counter, before.bomb_drop_counter);
         assert_eq!(snapshot.active_bomber_count, before.active_bomber_count);
         assert_eq!(snapshot.active_bomb_count, before.active_bomb_count);
+        assert_eq!(snapshot.sound_pair, before.sound_pair);
         assert_eq!(snapshot.helicopter_count, before.helicopter_count);
         assert_eq!(snapshot.rng_state, before.rng_state);
         assert_eq!(snapshot.para_drop_threshold, before.para_drop_threshold);

@@ -202,12 +202,26 @@ re-arms to `1/0` only when the pair is idle or already sounding effect 1
 (`$5E69-$5E78`) — one byte separates the two para legs, which the ground delta
 alone could not.
 
-One tracked gap stays open, documented at the call sites: the tick lends a
-local `[0xff, 0x00]` rather than a pair it owns, so a fire made inside the tick
-always sees an idle pair. Making `$6CD5`/`$6CD6` domain state and driving
-`advance_sound` at the machine's **two** per-frame calls (`$4138`, then `$4280`
-inside `do_updates` — their gates differ by one frame's census, measured on 66
-of 2002 bomber-phase frames) is the next slice.
+The pair is domain state since P70b: `DomainSnapshot::sound_pair` carries
+`$6CD5:$6CD6`, the export reads both bytes, and `clock::tick` runs
+`advance_sound` at the machine's **two** per-frame calls — `$4138` in the
+`$4263` group, then `$4280` inside `do_updates` (a PC probe of the semantic
+machine counts one entry per frame because the second call runs inside a single
+outer step, so the twice-per-frame cadence cannot be recovered from a probe and
+has to be modeled). The two calls read **different** gates: `$69D6` and `$628A`
+republish `$6CD7`/`$42D5` between them, so call A sees the previous frame's
+census and call B this frame's (the two readings differ on 66 of 2002
+bomber-phase frames). The tick also hands its own pair to the fire tail, so the
+`$5E69-$5E72` decline branch is reachable from a tick-internal shot — the gap
+that used to be documented here (the tick lending a local `[0xff, 0x00]`, which
+made every tick-internal fire arm the pair) is closed.
+
+The gap that stays open, documented at the classifier: the pair's remaining
+writers are the `$5EAC` shell-hit tails (effects `3`/`4`/`6`/`8`), which sit
+behind the `$81` screen gate that has no domain contract yet. The frame harness
+registers `sound_pair` as a divergence family whose same-frame witness is the
+retirement those tails sound, so the machine may arm a voice the domain leaves
+idle only on those frames — a quiet frame still has to match byte for byte.
 
 ## Snapshot shape
 
@@ -221,10 +235,11 @@ of 2002 bomber-phase frames) is the next slice.
 - spawn state: the `$52E5` shrapnel slot-scan cursor carried across spawns;
 - mute gate: the `$6CD7` active-bomb census `$69D6` republishes every frame and
   the sound player `$6C5C` mutes on (`active_bomb_count`; distinct from
-  `active_bomber_count`, the `$42D5` count of `status >= 6` fliers).
-
-Not in the snapshot yet (tracked, see the gap above): the sound pair
-`$6CD5`/`$6CD6`.
+  `active_bomber_count`, the `$42D5` count of `status >= 6` fliers);
+- sound: `$6CD5` effect (`$80..=$FF` all mean idle, because the `$6C7E BPL`
+  test treats the whole negative class that way) and `$6CD6` step inside the
+  sixteen-byte voice row (`sound_pair`, advanced twice a frame by `$6C5C` at
+  `$4138` and `$4280`).
 
 Raw bytes are preserved so snapshots compare exactly and remain useful for
 diagnostics. The domain model does not store CPU registers, bus cycles, soft

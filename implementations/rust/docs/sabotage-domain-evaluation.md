@@ -1259,6 +1259,29 @@ domain lib **285**、semantic --lib **259**、集成三条绿。★**仍未接�
 **286**（285+1）/ semantic --lib **260**（259+1）/ 集成 3（golden·smoke·tape_digest 各 1）/ fmt 净 /
 clippy 本批 7 文件 0 / rustdoc domain 20（基线不动）/ `check_generated.sh` 两 OK。
 
+**—P70b 落地（`$6CD5:$6CD6` 进快照契约＝声音对进域，P70 段留的两件事一次做完）**：
+`DomainSnapshot::sound_pair: [u8;2]`（`[effect, step]`；`$80..=$FF` 全算 idle，因 `$6C7E bpl` 测的就是整段负数类）
+＋ `domain_export` 读 `$6cd5/$6cd6` ＋ `clock::tick` 在机器的**两个**调用点各跑一次 `advance_sound`——
+**call A `$4138`**（`$4263` 组内，check_button#1/开火尾之后、`update_shells` 之前）与 **call B `$4280`**
+（`do_updates` 体内，check_button#2/开火尾之后、`$52EE` 之前）。★PC 钩子**看不见**第二次：
+`$4280` 坐在 `do_updates` 惯用法内、语义机一个外层 step 就跑完 ⇒ 任何「按 PC 命中次数定每帧节律」的建模都会少一次，
+只能照调用点写。★两次调用读的**门不是同一帧的**：`$69D6`/`$628A` 在两点之间重发 `$6CD7`/`$42D5`
+⇒ call A 看上一帧普查、call B 看本帧（实测 2002 帧轰炸相位带 66 帧两门值不同）＝机器行为，不是建模选择。
+`fire_shell_now` 不再借出就地 idle pair ⇒ `$5E69-$5E78` 的「非 idle 即拒武装」从 tick 内开火也能走到（P69b-1 登记的缺口关闭）。
+判据三条：① domain 单测 +4——「idle pair ＋ 一帧前仍开的飞机门」跑一帧必到 `[9,2]`（一次重武装＋一次纯步进；
+每帧单调用的模型只会到 `[9,1]`，单调用且读本帧门的模型停在 `[0xff,0]` ⇒ 一条 assert 同时抓两种错）／
+两门全开一步 +2（⇒ 16 步一行只持续 **8** 帧而非 16）／活弹在飞两 call 全冻 ⇒ `[5,3]` 原样／
+开火尾在 `7/3` 上拒武装 ⇒ `[7,5]`，同一条 press 换到 idle pair 上仍走到 `[1,2]`（武装腿没被写死）；
+② `domain_snapshot_tests` 投影 `poke $6cd5=$07/$6cd6=$05`；③ `domain_tick_frame_tests::diff_fields` 纳入
+`sound_pair`（★**不走 `cmp_scalar!`**：`[u8;2]` 的 `{:?}` 带 `[`，会被分类器的 `split_once('[')` 读成槽位标记 ⇒ 永远落进
+「未知字段」；自己格式化成 `07/05`）。★牙实测两条：摘掉 **call A** ⇒ **15 条**帧测试红，quiet 带第 1 帧即
+`domain=09/02 machine=09/03`（⇒ 自然磁带自己就证「每帧两次」，不必信我的合成夹具）；把注册项改 `false` ⇒ 2 条红，
+读数 `f197 domain=ff/00 machine=08/01`。注册家族＝`probe_hit || target_retired || bomb_retired`，
+理由＝**剩余缺口**：`$5EAC` 命中尾（effect `3/4/6/8`）坐在 `$81` 屏门后、屏门无域契约 ⇒ 机器在这些帧武装一个域里仍 idle
+的 voice；**没有事件的帧不许差**（摘注册项即红 ⇒ 这条注册不是空转）。
+门禁：domain lib **290**（286+4）／semantic --lib **260**（条数不涨＝新断言长在既有 test 内）／集成 3
+（golden·smoke·tape_digest 各 1）／fmt 净／clippy 本批 6 文件 0／rustdoc domain **20**（基线不动）／`check_generated.sh` 两 OK。
+
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。
 

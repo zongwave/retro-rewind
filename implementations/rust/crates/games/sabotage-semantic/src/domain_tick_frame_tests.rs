@@ -135,6 +135,17 @@ fn diff_fields(domain: &DomainSnapshot, machine: &DomainSnapshot) -> Vec<String>
     cmp_scalar!(is_steerable);
     cmp_scalar!(active_bomber_count);
     cmp_scalar!(active_bomb_count);
+    // Not `cmp_scalar!`: the Debug of a `[u8; 2]` carries `[`, which the
+    // classifier's `split_once('[')` would read as a slot marker.
+    if domain.sound_pair != machine.sound_pair {
+        diffs.push(format!(
+            "sound_pair: domain={:02x}/{:02x} machine={:02x}/{:02x}",
+            domain.sound_pair[0],
+            domain.sound_pair[1],
+            machine.sound_pair[0],
+            machine.sound_pair[1]
+        ));
+    }
     cmp_scalar!(drop_event_counter);
     cmp_scalar!(flier_create_counter);
     cmp_scalar!(button_fire_counter);
@@ -498,6 +509,12 @@ fn classify_frame(frame: u32, diffs: &[String], ev: &ProbeEvidence) {
             ("score", None) => ev.score_up,
             ("helicopter_count", None) => ev.heli_down,
             ("rng_state", None) => ev.rng_moved,
+            // The sound pair arms at the `$5EAC` hit tails (3/4/6/8) and the
+            // detonation tail, all behind the `$81` screen gate the domain
+            // does not model: the pair may only diverge on a frame whose
+            // tail ran, i.e. one with the retirement the tail sounds. Any
+            // other frame is red — a quiet frame cannot diverge here.
+            ("sound_pair", None) => probe_hit || target_retired || bomb_retired,
             ("shrapnel_cursor", None) => ev.cursor_moved,
             ("exploding_gun_counter", None) => ev.gun_timer_armed,
             ("current_gun_angle", None) => ev.gun_exploded,
