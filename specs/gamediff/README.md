@@ -1572,6 +1572,13 @@ motion 相位（消费队列、按队列顺序开步）。**派发决策仍属�
 在真正解耦的那天变成障碍而不是证人。**缺证人就补证人（M9）；没有可观测后果的性质只登记边界（M12）**，
 两件事不许混。
 
+**④ 数据依赖进 CI**：`.github/workflows/rust.yml` 的 `paths`（push 与 pull_request 两处）补上
+`implementations/js/games/doubledragon_js/workshop/tapes/**` —— Rust 侧 12 条通道的 golden 全在那里，
+而过滤器此前只监听 `implementations/rust/**` ⇒ 重录/篡改 golden 不触发 Rust 作业，正是 P9 那类
+CI 覆盖问题的镜像。**只加触发条件，不动任何作业步骤**；文档目录 `specs/**` 不列为触发器（改一句
+措辞不该要求跑一次 Rust 作业），tape 的**哈希钉**仍留作后续项（现由"套件内部逐条钉住的证人计数"
+兜住形状变化，尚缺一条对外审计链）。
+
 现全量：`cargo test -p double-dragon-ii --offline` 15 个 `test result` 全绿、共 **195** 条通过
 （lib 13、`model_vs_trace` 5＋1 ignored，其余与接线批次一数不差）；
 `cargo clippy -p double-dragon-ii --offline --all-targets` 零警告；`cargo fmt --all -- --check` 干净。
