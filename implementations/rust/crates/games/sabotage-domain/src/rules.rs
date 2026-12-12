@@ -170,8 +170,12 @@ pub fn para_pair_collision(drawn: &Para, drawn_offset: u8, other: &Para, other_o
 /// Wiring status (P46 contract decision): deliberately not wired into the
 /// tick. The machine's hit test reads the rendered HIRES/sprite buffer (the
 /// `$5EAC` screen probe), which has no domain contract, so `update_shells`
-/// stays pure motion and the probe-hit leg stays a registered frame-level
-/// divergence with its same-frame witnesses. These rules remain the
+/// stays pure motion and the tick leaves the probe-hit leg unwired — a
+/// registered frame-level divergence with its same-frame witnesses. The
+/// frame-level composition
+/// [`update_shells_with_collisions`](crate::updates::update_shells_with_collisions)
+/// wires the three ordered tests behind a caller-resolved probe (P63).
+/// These rules remain the
 /// reference implementation of the machine's window arithmetic — oracle-
 /// aligned at the routine level (`$6018`) — and wiring a geometric
 /// approximation into the tick would substitute a different rule from the
@@ -202,7 +206,9 @@ pub fn shell_hits_para(shell_x_pixel: u16, shell_y: u8, para: &Para) -> bool {
 /// Wiring status: the same contract decision as `shell_hits_para` — not
 /// wired into the tick (the screen probe is out of domain), oracle-aligned
 /// at the routine level (`$5FCF`), with the probe-hit leg kept as a
-/// registered frame-level divergence.
+/// registered frame-level divergence; the frame-level composition
+/// [`update_shells_with_collisions`](crate::updates::update_shells_with_collisions)
+/// wires the ordered tests behind a caller-resolved probe (P63).
 pub fn shell_hits_bomb(shell_x_pixel: u16, shell_y: u8, bomb: &Bomb) -> bool {
     if bomb.old_status | bomb.status == 0 {
         return false;
@@ -490,7 +496,9 @@ pub const FLIER_SUB_IMAGE: usize = 40;
 /// the tick. The screen probe has no domain contract, so the probe-hit leg
 /// stays a registered frame-level divergence; the rule is the
 /// oracle-aligned reference of the routine's window arithmetic, pinned at
-/// the routine level (`$688A`).
+/// the routine level (`$688A`). The frame-level composition
+/// [`update_shells_with_collisions`](crate::updates::update_shells_with_collisions)
+/// wires the three ordered tests behind a caller-resolved probe (P63).
 pub fn shell_hits_flier(
     shell_x_pixel: u16,
     shell_y: u8,

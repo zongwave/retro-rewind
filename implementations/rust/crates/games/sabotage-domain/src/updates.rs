@@ -8,8 +8,8 @@
 
 use crate::entities::{Bomb, Flier, Para, Shell, Shrapnel};
 use crate::rules::{
-    add_score, para_pair_collision, subtract_score_clamped, table_at, FLIER_THRESHOLDS,
-    PARA_THRESHOLDS,
+    add_score, para_pair_collision, shell_hits_bomb, shell_hits_flier, shell_hits_para,
+    subtract_score_clamped, table_at, FLIER_SUB_IMAGE, FLIER_THRESHOLDS, PARA_THRESHOLDS,
 };
 use crate::score::{Bcd16, Fixed8x8};
 use crate::spawn::{add_shrapnel, ShrapnelSpawn};
@@ -651,6 +651,22 @@ pub const SHELL_MUZZLE_SCREEN_LO_TABLE: [u8; 165] = [
     0x50, 0x50, 0x50, 0x50, 0x50,
 ];
 
+/// `$5EE4-$5F1A` + `$5F32-$5F3B`: the velocity/budget latch both shell
+/// slices share — the steered table read at `gun_angle * 4` with the
+/// 8-step budget, or the record's stored vector with 12 steps.
+fn shell_motion_latch(shell: &Shell, steerable: u8, gun_angle: u8) -> (Fixed8x8, Fixed8x8, u8) {
+    if steerable != 0 {
+        let index = gun_angle as usize * 4;
+        (
+            Fixed8x8::new(SHELL_DELTA_TABLE[index + 3], SHELL_DELTA_TABLE[index + 2]),
+            Fixed8x8::new(SHELL_DELTA_TABLE[index + 1], SHELL_DELTA_TABLE[index]),
+            8,
+        )
+    } else {
+        (shell.dx, shell.dy, 12)
+    }
+}
+
 /// `$5EAC-$5FCE`: advance the eight shell records by one frame (motion slice).
 ///
 /// Per slot, in the original order:
@@ -674,7 +690,9 @@ pub const SHELL_MUZZLE_SCREEN_LO_TABLE: [u8; 165] = [
 ///    the shell on a hit. The probe reads HIRES, which has no domain
 ///    contract; the fixtures keep the screen empty, so the probe always
 ///    misses and this slice stays pure motion — collision retirement lives
-///    in `shell_hits_para` / `shell_hits_bomb` / `shell_hits_flier`.
+///    in [`update_shells_with_collisions`], the frame-level composition of
+///    `shell_hits_para` / `shell_hits_bomb` / `shell_hits_flier` behind the
+///    caller-resolved probe.
 /// 6. budget exhausted (`$5F97-$5FB8`): XOR-draw the final pixel (rendering)
 ///    and write the post-motion `x`/`y` back into the record;
 /// 7. retired (`$5FBB-$5FBF`): `status <- 0` only — the write-back at
@@ -710,16 +728,7 @@ pub fn update_shells(shells: &mut [Shell; SHELL_SLOTS], steerable: u8, gun_angle
         if !shell.is_active() {
             continue;
         }
-        let (dx, dy, steps) = if steerable != 0 {
-            let index = gun_angle as usize * 4;
-            (
-                Fixed8x8::new(SHELL_DELTA_TABLE[index + 3], SHELL_DELTA_TABLE[index + 2]),
-                Fixed8x8::new(SHELL_DELTA_TABLE[index + 1], SHELL_DELTA_TABLE[index]),
-                8,
-            )
-        } else {
-            (shell.dx, shell.dy, 12)
-        };
+        let (dx, dy, steps) = shell_motion_latch(shell, steerable, gun_angle);
         // The machine integrates through the zero-page latches ($7D-$80);
         // the record only sees the write-back at $5FA2 when the shell
         // survives the budget.
@@ -737,6 +746,177 @@ pub fn update_shells(shells: &mut [Shell; SHELL_SLOTS], steerable: u8, gun_angle
                 retired = true;
                 break;
             }
+        }
+        if retired {
+            shell.active = 0;
+        } else {
+            shell.x = Fixed8x8::from_raw(x);
+            shell.y = Fixed8x8::from_raw(y);
+        }
+    }
+}
+
+/// The state the `$5EAC` collision leg touches beyond the shell records.
+///
+/// The three record families are the parity tests' *targets*: a hit writes
+/// the clashing record's `status` field (the score/sound/burst/RNG tails
+/// stay out of the domain — see [`update_shells_with_collisions`]). The
+/// flier sprite windows are caller-resolved parameters: resolve each slot
+/// through `flier_addrs` (`$641F`) × `flier_bmp_off` (`$6418`) exactly as
+/// `$68C2-$68D8` does, before the run — the same window contract as
+/// [shell_hits_flier].
+pub struct ShellCollisionWorld<'a> {
+    /// The `$436D` records (stride `$05`, eight slots).
+    pub paras: &'a mut [Para; PARA_SLOTS],
+    /// The `$6B49` parallel arrays (two slots).
+    pub bombs: &'a mut [Bomb; BOMB_SLOTS],
+    /// The `$4345` records (stride `$0A`, four slots).
+    pub fliers: &'a mut [Flier; FLIER_SLOTS],
+    /// The resolved `$688A` sprite windows, one per flier slot.
+    pub flier_bitmaps: &'a [[u8; FLIER_SUB_IMAGE]; FLIER_SLOTS],
+}
+
+/// `$5EAC-$5FCE`: advance the eight shell records by one frame including
+/// the screen-probe collision leg — the full-frame composition of the
+/// motion slice and the three shell-side parity rules.
+///
+/// The motion is identical to [`update_shells`] (velocity/budget latch,
+/// wrapping integration, the two retirement boundaries). What the
+/// zero-screen motion fixture cannot reach is added here: per step, after
+/// the two boundary checks, the routine probes the HIRES bit at the
+/// shell's new position (`$5F5D-$5F72`: the `hires_addr[y_hi]` line, byte
+/// `xc_to_byte[x_hi]`, AND `xc_to_pixel[x_hi]`). A nonzero probe runs the
+/// three parity tests in the caller's order —
+/// [shell_hits_para] over the eight slots, then [shell_hits_bomb] over
+/// the two, then [shell_hits_flier] over
+/// the four; the first hit retires the shell (`$5FBB`: `active <- 0`, the
+/// `$5FA2` write-back is skipped — the record keeps its pre-motion
+/// position) and the `bcc @DisableShell` skips the remaining tests.
+///
+/// A hit writes the target record exactly as the test routine does:
+///
+/// - para (`$608C-$60A0`): the row offset `shell_y - old_y` decides — a
+///   chute-row hit (`< 4`) strips the chute (`status <- $FF`, the para
+///   survives as free fall), a body-row hit kills the record
+///   (`status <- 0`). The `old_*` mirrors and the position stay;
+/// - bomb (`$600E-$6010`): `status <- 0` — `old_status` stays (the
+///   `$5FD1` gate ORs both fields, so the slot stays testable until the
+///   next frame's motion re-latches the mirror);
+/// - flier (`$68E4-$68E6`): `status <- 0` — `old_status` stays.
+///
+/// A probe hit with no target in any window is harmless (`$5F93`
+/// `@NoColl`: the budget decrements and the loop continues), and the
+/// boundary checks run before the probe at every step, so a shell that
+/// crosses `x_hi == 0` or `y_hi >= $BE` retires by boundary without
+/// touching any target — even on a lit pixel.
+///
+/// # Contracts
+///
+/// `steerable` and `gun_angle` carry the same contract as
+/// [`update_shells`] (the same asserts, same panic messages). `probe` is
+/// the routine's only screen dependency, resolved by the caller: it
+/// reports whether the HIRES bit at the shell's post-motion screen
+/// position (`x_hi`, `y_hi`) is lit — the `$5F70` AND result nonzero.
+/// The caller resolves it from the live screen exactly as the routine
+/// does; the tick has no screen model and stays on the motion-only
+/// [`update_shells`], so the probe-hit leg remains a registered
+/// frame-level divergence — the same posture as
+/// [`bomb_detonation_step`]'s `video_contact` input.
+///
+/// Out of the domain, as in [`update_shells`]: the per-slot XOR erase
+/// (`$5ECA`), the final XOR draw (`$5F9B`), and the hit tails'
+/// score/sound/burst/RNG/shrapnel writes (`IncreaseScore`, `AddShrapnel`,
+/// `$6CD5`/`$6CD6`) — the routine-level parity tests pin those as
+/// machine witnesses.
+pub fn update_shells_with_collisions(
+    shells: &mut [Shell; SHELL_SLOTS],
+    steerable: u8,
+    gun_angle: u8,
+    world: &mut ShellCollisionWorld<'_>,
+    probe: impl Fn(u8, u8) -> bool,
+) {
+    assert!(
+        steerable <= 1,
+        "is_steerable flag {steerable} outside the 0..=1 contract"
+    );
+    if steerable != 0 {
+        assert!(
+            (0..=52).contains(&gun_angle),
+            "gun angle {gun_angle} outside the 0..=52 contract"
+        );
+    }
+    for shell in shells.iter_mut() {
+        if !shell.is_active() {
+            continue;
+        }
+        let (dx, dy, steps) = shell_motion_latch(shell, steerable, gun_angle);
+        // The machine integrates through the zero-page latches ($7D-$80);
+        // the record only sees the write-back at $5FA2 when the shell
+        // survives the budget.
+        let mut x = shell.x.raw();
+        let mut y = shell.y.raw();
+        let mut retired = false;
+        for _ in 0..steps {
+            x = x.wrapping_add(dx.raw());
+            let x_hi = (x >> 8) as u8;
+            if x_hi == 0 {
+                // `$5F4A` BEQ: the position wrapped below one pixel.
+                retired = true;
+                break;
+            }
+            y = y.wrapping_sub(dy.raw());
+            let y_hi = (y >> 8) as u8;
+            if y_hi >= 0xbe {
+                // `$5F59` CMP + BCS: the shell left the top of the field.
+                retired = true;
+                break;
+            }
+            if !probe(x_hi, y_hi) {
+                // `$5F72` BEQ @NoColl: the pixel is dark, the parity leg
+                // never runs.
+                continue;
+            }
+            // `$5F7A`-`$5F91`: the caller's ordered parity tests. The
+            // first hit retires the shell ($5FBB) and the bcc skips the
+            // remaining routines.
+            let mut hit = false;
+            for para in world.paras.iter_mut() {
+                if shell_hits_para(x_hi as u16, y_hi, para) {
+                    // `$608C-$60A0`: the row offset decides the write —
+                    // a chute-row hit strips the chute ($FF, free fall),
+                    // a body-row hit kills the record.
+                    let row_diff = y_hi.wrapping_sub(para.old_y);
+                    para.status = if row_diff < 4 { 0xff } else { 0 };
+                    hit = true;
+                    break;
+                }
+            }
+            if !hit {
+                for bomb in world.bombs.iter_mut() {
+                    if shell_hits_bomb(x_hi as u16, y_hi, bomb) {
+                        // `$600E-$6010`: status clears, old_status stays
+                        // (the $5FD1 gate ORs both fields).
+                        bomb.status = 0;
+                        hit = true;
+                        break;
+                    }
+                }
+            }
+            if !hit {
+                if let Some(slot) =
+                    shell_hits_flier(x_hi as u16, y_hi, world.fliers, world.flier_bitmaps)
+                {
+                    // `$68E4-$68E6`: status clears, old_status stays.
+                    world.fliers[slot as usize].status = 0;
+                    hit = true;
+                }
+            }
+            if hit {
+                retired = true;
+                break;
+            }
+            // A probe hit with no clash falls through to `$5F93` @NoColl:
+            // the budget decrements and the loop continues.
         }
         if retired {
             shell.active = 0;
@@ -3772,6 +3952,387 @@ mod shell_tests {
         let mut shells = [Shell::default(); SHELL_SLOTS];
         shells[0] = shell(1, (0x10, 0x00), (0x30, 0x00), (0x00, 0x00), (0x00, 0x00));
         update_shells(&mut shells, 2, 28);
+    }
+}
+
+#[cfg(test)]
+mod shell_collision_tests {
+    use super::*;
+
+    fn shell(active: u8, x: (u8, u8), y: (u8, u8), dx: (u8, u8), dy: (u8, u8)) -> Shell {
+        Shell {
+            active,
+            x: Fixed8x8::new(x.0, x.1),
+            y: Fixed8x8::new(y.0, y.1),
+            dx: Fixed8x8::new(dx.0, dx.1),
+            dy: Fixed8x8::new(dy.0, dy.1),
+        }
+    }
+
+    fn para(old_status: u8, x: u8, old_y: u8) -> Para {
+        Para {
+            status: old_status,
+            old_status,
+            x,
+            y: old_y,
+            old_y,
+        }
+    }
+
+    fn bomb(old_status: u8, old_x_lo: u8, old_x_hi: u8, old_y: u8) -> Bomb {
+        Bomb {
+            old_status,
+            old_x_lo,
+            old_x_hi,
+            old_y,
+            status: old_status,
+            x_lo: old_x_lo,
+            x_hi: old_x_hi,
+            y: old_y,
+            ..Bomb::default()
+        }
+    }
+
+    fn flier(old_status: u8, old_y: u8, old_x_column: u8, status: u8) -> Flier {
+        Flier {
+            old_status,
+            old_y,
+            old_x_column,
+            old_x_pixel: old_x_column % 7,
+            status,
+            ..Flier::default()
+        }
+    }
+
+    /// The rising shell every case starts from: slot 0 at (0x10, 0x30)
+    /// with the stored vector dx=0 / dy=$0100 (one row per step) — step k
+    /// ends at x_hi 16, y_hi 0x30 - k. The screen column is 3 and the
+    /// pixel mask bit 4 (`xc_to_byte[16]` = 3, `xc_to_pixel[16]` = 4).
+    fn rising_shell() -> Shell {
+        shell(1, (0x10, 0x00), (0x30, 0x00), (0x00, 0x00), (0x01, 0x00))
+    }
+
+    /// Slot 0 carries the shell, the other seven stay empty.
+    fn slot0(sh: Shell) -> [Shell; SHELL_SLOTS] {
+        let mut shells = [Shell::default(); SHELL_SLOTS];
+        shells[0] = sh;
+        shells
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn run_case(
+        shells: &mut [Shell; SHELL_SLOTS],
+        steerable: u8,
+        gun_angle: u8,
+        paras: &mut [Para; PARA_SLOTS],
+        bombs: &mut [Bomb; BOMB_SLOTS],
+        fliers: &mut [Flier; FLIER_SLOTS],
+        bitmaps: &[[u8; FLIER_SUB_IMAGE]; FLIER_SLOTS],
+        probe: impl Fn(u8, u8) -> bool,
+    ) {
+        update_shells_with_collisions(
+            shells,
+            steerable,
+            gun_angle,
+            &mut ShellCollisionWorld {
+                paras,
+                bombs,
+                fliers,
+                flier_bitmaps: bitmaps,
+            },
+            probe,
+        );
+    }
+
+    /// The para/bomb/flier trio that all clash at step 4 (y $2c): the para
+    /// at column 3, old_y $2a (dy 2 — chute row), the bomb at column 3,
+    /// old_y $2b (dy 1 — sprite row 2 clashes with mask bit 4), the flier
+    /// at column 3 (xdiff 0), old_y $2a (dy 2 — window offset 8). The
+    /// columns are HIRES byte columns (`xc_to_byte[16]` = 3), the unit the
+    /// `$68A6` subtraction works in.
+    fn trio_at_step_four() -> ([Para; PARA_SLOTS], [Bomb; BOMB_SLOTS], [Flier; FLIER_SLOTS]) {
+        let mut paras = [Para::default(); PARA_SLOTS];
+        paras[0] = para(1, 3, 0x2a);
+        let mut bombs = [Bomb::default(); BOMB_SLOTS];
+        bombs[0] = bomb(1, 0, 3, 0x2b);
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        fliers[0] = flier(4, 0x2a, 3, 4);
+        (paras, bombs, fliers)
+    }
+
+    fn hot_bitmaps() -> [[u8; FLIER_SUB_IMAGE]; FLIER_SLOTS] {
+        [[4u8; FLIER_SUB_IMAGE]; FLIER_SLOTS]
+    }
+
+    fn dark_bitmaps() -> [[u8; FLIER_SUB_IMAGE]; FLIER_SLOTS] {
+        [[0u8; FLIER_SUB_IMAGE]; FLIER_SLOTS]
+    }
+
+    #[test]
+    fn a_dark_probe_reduces_to_the_motion_slice() {
+        // The anti-drift invariant: with the probe never lit, the full
+        // composition must equal the motion slice even with every target
+        // armed inside a window.
+        let mut shells = [Shell::default(); SHELL_SLOTS];
+        shells[0] = rising_shell();
+        shells[3] = shell(1, (0x20, 0x00), (0x40, 0x00), (0x00, 0x01), (0x00, 0x00));
+        let mut motion = shells;
+        update_shells(&mut motion, 0, 0);
+        let (mut paras, mut bombs, mut fliers) = trio_at_step_four();
+        let mut collision = shells;
+        run_case(
+            &mut collision,
+            0,
+            0,
+            &mut paras,
+            &mut bombs,
+            &mut fliers,
+            &hot_bitmaps(),
+            |_, _| false,
+        );
+        assert_eq!(collision, motion);
+        assert_eq!(paras[0].status, 1);
+        assert_eq!(bombs[0].status, 1);
+        assert_eq!(fliers[0].status, 4);
+    }
+
+    #[test]
+    fn a_lit_probe_without_a_target_passes_through() {
+        // The probe runs and misses at step 4: the budget continues and
+        // the record takes the final position.
+        let mut shells = slot0(rising_shell());
+        let mut paras = [Para::default(); PARA_SLOTS];
+        let mut bombs = [Bomb::default(); BOMB_SLOTS];
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        run_case(
+            &mut shells,
+            0,
+            0,
+            &mut paras,
+            &mut bombs,
+            &mut fliers,
+            &dark_bitmaps(),
+            |x, y| x == 16 && y == 0x2c,
+        );
+        assert_eq!(shells[0].active, 1);
+        assert_eq!(shells[0].x, Fixed8x8::new(0x10, 0x00));
+        assert_eq!(shells[0].y, Fixed8x8::new(0x24, 0x00));
+    }
+
+    #[test]
+    fn a_lit_probe_with_all_three_targets_retires_the_para_first() {
+        // `$5F7A`-`$5F91` order: the para clashes first (chute row, dy 2),
+        // the shell retires at the pre-motion position and the bomb/flier
+        // tests never run.
+        let mut shells = slot0(rising_shell());
+        let (mut paras, mut bombs, mut fliers) = trio_at_step_four();
+        run_case(
+            &mut shells,
+            0,
+            0,
+            &mut paras,
+            &mut bombs,
+            &mut fliers,
+            &hot_bitmaps(),
+            |x, y| x == 16 && y == 0x2c,
+        );
+        assert_eq!(shells[0].active, 0);
+        assert_eq!(shells[0].x, Fixed8x8::new(0x10, 0x00));
+        assert_eq!(shells[0].y, Fixed8x8::new(0x30, 0x00));
+        assert_eq!(paras[0].status, 0xff);
+        assert_eq!(paras[0].old_status, 1);
+        assert_eq!(bombs[0].status, 1);
+        assert_eq!(fliers[0].status, 4);
+    }
+
+    #[test]
+    fn a_para_column_gate_miss_falls_through_to_the_bomb() {
+        // The para sits in column 5, the shell flies column 3: the `$6026`
+        // column gate misses, the bomb clashes, the flier stays behind.
+        let mut shells = slot0(rising_shell());
+        let (mut paras, mut bombs, mut fliers) = trio_at_step_four();
+        paras[0].x = 5;
+        run_case(
+            &mut shells,
+            0,
+            0,
+            &mut paras,
+            &mut bombs,
+            &mut fliers,
+            &hot_bitmaps(),
+            |x, y| x == 16 && y == 0x2c,
+        );
+        assert_eq!(shells[0].active, 0);
+        assert_eq!(shells[0].x, Fixed8x8::new(0x10, 0x00));
+        assert_eq!(paras[0].status, 1);
+        assert_eq!(bombs[0].status, 0);
+        assert_eq!(fliers[0].status, 4);
+    }
+
+    #[test]
+    fn a_bomb_gate_miss_falls_through_to_the_first_flier_slot() {
+        // Both gated families stay untouched; the flier scan stops at its
+        // first hit slot — slot 1 keeps its status.
+        let mut shells = slot0(rising_shell());
+        let mut paras = [Para::default(); PARA_SLOTS];
+        let mut bombs = [Bomb::default(); BOMB_SLOTS];
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        fliers[0] = flier(4, 0x2a, 3, 4);
+        fliers[1] = flier(4, 0x2a, 3, 4);
+        run_case(
+            &mut shells,
+            0,
+            0,
+            &mut paras,
+            &mut bombs,
+            &mut fliers,
+            &hot_bitmaps(),
+            |x, y| x == 16 && y == 0x2c,
+        );
+        assert_eq!(shells[0].active, 0);
+        assert_eq!(fliers[0].status, 0);
+        assert_eq!(fliers[1].status, 4);
+    }
+
+    #[test]
+    fn the_chute_row_strips_the_chute_and_the_body_row_kills() {
+        // Chute row (dy 2): `$6094` writes $FF — free fall, no chute.
+        let mut shells = slot0(rising_shell());
+        let mut paras = [Para::default(); PARA_SLOTS];
+        paras[0] = para(1, 3, 0x2a);
+        let mut bombs = [Bomb::default(); BOMB_SLOTS];
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        run_case(
+            &mut shells,
+            0,
+            0,
+            &mut paras,
+            &mut bombs,
+            &mut fliers,
+            &dark_bitmaps(),
+            |x, y| x == 16 && y == 0x2c,
+        );
+        assert_eq!(shells[0].active, 0);
+        assert_eq!(paras[0].status, 0xff);
+
+        // Body row (dy 5, $3e & bit 4): `$609b` kills the record.
+        let mut shells = slot0(rising_shell());
+        let mut paras = [Para::default(); PARA_SLOTS];
+        paras[0] = para(1, 3, 0x27);
+        run_case(
+            &mut shells,
+            0,
+            0,
+            &mut paras,
+            &mut bombs,
+            &mut fliers,
+            &dark_bitmaps(),
+            |x, y| x == 16 && y == 0x2c,
+        );
+        assert_eq!(shells[0].active, 0);
+        assert_eq!(paras[0].status, 0);
+    }
+
+    #[test]
+    fn a_free_falling_para_is_not_hit_on_the_chute_rows() {
+        // old_status $FF (free fall): the routine requires dy >= 4, so a
+        // shell two rows below the para's top passes the gate and the
+        // shell flies on.
+        let mut shells = slot0(rising_shell());
+        let mut paras = [Para::default(); PARA_SLOTS];
+        paras[0] = para(0xff, 3, 0x2a);
+        let mut bombs = [Bomb::default(); BOMB_SLOTS];
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        run_case(
+            &mut shells,
+            0,
+            0,
+            &mut paras,
+            &mut bombs,
+            &mut fliers,
+            &dark_bitmaps(),
+            |x, y| x == 16 && y == 0x2c,
+        );
+        assert_eq!(shells[0].active, 1);
+        assert_eq!(shells[0].y, Fixed8x8::new(0x24, 0x00));
+        assert_eq!(paras[0].status, 0xff);
+    }
+
+    #[test]
+    fn the_eight_step_budget_never_reaches_a_late_probe() {
+        // Steered angle 28 flies straight up at $0100/step: eight steps end
+        // at y $28, one row short of the lit pixel at $27 (step 9's row).
+        // The para behind it stays untouched and the shell writes back.
+        let mut shells = slot0(shell(
+            1,
+            (0x10, 0x00),
+            (0x30, 0x00),
+            (0x00, 0x00),
+            (0x00, 0x00),
+        ));
+        let mut paras = [Para::default(); PARA_SLOTS];
+        paras[0] = para(1, 3, 0x25);
+        let mut bombs = [Bomb::default(); BOMB_SLOTS];
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        run_case(
+            &mut shells,
+            1,
+            28,
+            &mut paras,
+            &mut bombs,
+            &mut fliers,
+            &dark_bitmaps(),
+            |x, y| x == 16 && y == 0x27,
+        );
+        assert_eq!(shells[0].active, 1);
+        assert_eq!(shells[0].y, Fixed8x8::new(0x28, 0x00));
+        assert_eq!(paras[0].status, 1);
+
+        // The stored budget (12 steps) reaches row $27: the para (dy 2)
+        // strips and the shell retires at step 9.
+        let mut shells = slot0(rising_shell());
+        let mut paras = [Para::default(); PARA_SLOTS];
+        paras[0] = para(1, 3, 0x25);
+        run_case(
+            &mut shells,
+            0,
+            0,
+            &mut paras,
+            &mut bombs,
+            &mut fliers,
+            &dark_bitmaps(),
+            |x, y| x == 16 && y == 0x27,
+        );
+        assert_eq!(shells[0].active, 0);
+        assert_eq!(shells[0].x, Fixed8x8::new(0x10, 0x00));
+        assert_eq!(shells[0].y, Fixed8x8::new(0x30, 0x00));
+        assert_eq!(paras[0].status, 0xff);
+    }
+
+    #[test]
+    fn the_window_is_re_evaluated_at_every_lit_step() {
+        // Lit at steps 4 and 8: at step 4 the para's dy is 12 (outside the
+        // window), at step 8 it is 8 — a body row ($14 & bit 4) — and the
+        // shell retires there.
+        let mut shells = slot0(rising_shell());
+        let mut paras = [Para::default(); PARA_SLOTS];
+        paras[0] = para(1, 3, 0x20);
+        let mut bombs = [Bomb::default(); BOMB_SLOTS];
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        run_case(
+            &mut shells,
+            0,
+            0,
+            &mut paras,
+            &mut bombs,
+            &mut fliers,
+            &dark_bitmaps(),
+            |x, y| x == 16 && (y == 0x2c || y == 0x28),
+        );
+        assert_eq!(shells[0].active, 0);
+        assert_eq!(shells[0].x, Fixed8x8::new(0x10, 0x00));
+        assert_eq!(shells[0].y, Fixed8x8::new(0x30, 0x00));
+        assert_eq!(paras[0].status, 0);
     }
 }
 

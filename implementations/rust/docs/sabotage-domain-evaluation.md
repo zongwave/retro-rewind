@@ -629,6 +629,39 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
    解析参数（harness 从机器常量表解析 = 机器入口契约）。门禁：semantic --lib
    211（209+2）/ domain lib 252（249+3）/ 集成 3 / fmt 净 / clippy domain 0、
    semantic 22 全在未触碰文件 / rustdoc 无新警告 / check_generated OK。
+
+   **P63 `$5EAC` 探针命中链帧级场景落地**（P63 候选③）：路线裁决——motion 切片
+   已建模且 tick 已接线（`update_shells` motion-only），三规则已逐条对拍
+   （P60/P61/P62）→ 唯一未建模的是探针（屏依赖）→ probe 作**调用方解析闭包**
+   （video_contact 登记分歧姿势），HIRES 直 poke 经机器自身 `hires_addr`/
+   `xc_to_byte`/`xc_to_pixel` 表点亮单像素（P13 clash trick），全链 `$5EAC` 八槽
+   跑到哨兵，域侧同记录 + 探针闭包预测整帧，四板逐字段对拍。机制事实：① 链结构
+   （`$5EAC-$5FCE`）：inactive 槽烧延迟环 `$5EB5-$5EC7`；active 槽 @EraseShell
+   `$5ECA` XOR 擦 old 像素 → latch（is_steerable `$60AD`：0=存向量 12 步 /
+   1=`$60B8` 炮角表 8 步）→ @MoveLoop `$5F3D`（x/y 积分 + 双边界退役 + 屏探
+   `$5F5D-$5F72`）→ 命中腿有序 TestParaShot `$5F7A`/TestBombShot `$5F7F`/
+   TestFlierShot `$5F8E`（各 bcc 跳过）→ @NoColl `$5F93` dec move_count → 预算尽
+   `$5F9B` XOR 画终像素、`$5FA2` 写回 → @DisableShell `$5FBB` 清 active（**不写回
+   = 保留运动前位置**）；② 命中尾三元组：para chute（row_diff<4）status←$FF +
+   sound 3/0 + 无分，para body status←0 + sound 4/0 + 分+2；bomb status←0
+   （**old_status 保留**）+ BombShotFx `$6B1D` type-3 + sound 6/0 + 分+25；flier
+   status←0（old_status 保留）+ type-2 取飞艇自身速度 + sound 8/0 + 分+5；③
+   单位制：para `x`、bomb `old_x_hi`、flier `old_x_column` 都是 HIRES 字节列
+   （xc_to_byte=x/7+1），shell_x_pixel=x_hi 规则内部转列/掩码；dy=$0100/步 =
+   y_hi 每步减 1（行）；④ **erase/draw 是 XOR 翻转**——暗字节 XOR mask = 变亮
+   （屏证人按 before^mask 断言）；⑤ 探针语义：probe 仅在两边界检查通过后调用，
+   probe 命中但三规则全 miss → @NoColl 继续，边界退役先于探针。链钉死：domain
+   `shell_collision_tests` ×9（motion 切片还原/无目标穿过/三目标 para 先/para
+   列门落 bomb/bomb 窗门落首 flier 槽/chute·body 双支/free-fall 不中 chute 行/
+   8 步预算/每亮步重评估）+ semantic `domain_shell_chain_tests` ×10 场景帧级
+   对拍（暗探全穿/三目标 para 先/para 列门落 bomb/bomb 窗门落 flier/无目标穿过/
+   chute·body 双支/8 步预算/屏证人三字节全钉/flier 首中停/常量表钉死）——域侧
+   `update_shells_with_collisions` == 机器 `$5EAC` 整帧零分歧；屏证人：每 active
+   槽 XOR 擦 start 像素、仅存活槽画 end 像素、退役槽假设终位保持暗。契约——
+   不接线（tick 维持 motion-only `update_shells`），probe/flier 窗口作调用方解析
+   参数（harness 从机器常量表解析 = 机器入口契约）。门禁：semantic --lib 221
+   （211+10）/ domain lib 261（252+9）/ 集成 3 / fmt 净 / clippy domain 0、
+   semantic 22 全基线 / rustdoc 20 全基线 / check_generated OK。
 5. **前端接入**：原生/WASM 渲染端口；兼容后端继续作为回归 oracle。
 
 每阶段独立提交、独立门禁；任何阶段都不得修改 `sabotage-semantic` 的行为。
@@ -799,6 +832,26 @@ y_velocity + **声音事件 8 新证人**、C=0 ⟺ 命中、`$52E3` = 命中槽
 腿含 `$5491`/`$5552`/`$688A`）；③ shell 探针命中链帧级场景——P13 式 HIRES 直 poke
 构造探针命中，`$5EAC` 全链次序（`$6018`/`$5FCF`/`$688A` → `@DisableShell`）帧级
 对拍。
+
+—P63 落地：候选③——`$5EAC` 全链帧级场景：motion 切片 + 三规则已建模，唯一未建模
+= 探针（屏依赖）→ probe 作调用方解析闭包（video_contact 姿势），HIRES 直 poke 经
+机器自身 `hires_addr`/`xc_to_byte`/`xc_to_pixel` 表点亮单像素（P13 clash trick），
+全链八槽跑到哨兵，域侧 `update_shells_with_collisions` 同记录 + 探针闭包预测整帧，
+四板逐字段对拍；机制：inactive 槽烧延迟环 `$5EB5-$5EC7`、active 槽 @EraseShell
+`$5ECA` XOR 擦 → latch（`$60AD`：0=存向量 12 步 / 1=`$60B8` 表 8 步）→ @MoveLoop
+`$5F3D` 积分+双边界+屏探 `$5F5D-$5F72` → 命中腿有序 `$5F7A`/`$5F7F`/`$5F8E`（各
+bcc 跳过）→ 预算尽 `$5F9B` XOR 画终像素、`$5FA2` 写回 → @DisableShell `$5FBB` 清
+active（不写回=保留运动前位置）；命中尾三元组（para chute $FF/sound3/无分、body
+0/sound4/+2；bomb 0（old_status 保留）/BombShotFx type-3/sound6/+25；flier 0
+（old_status 保留）/type-2 取自身速度/sound8/+5）；单位制 HIRES 字节列；**erase/
+draw 是 XOR 翻转**（暗字节 XOR mask=变亮）；probe 仅边界检查后调用、全 miss 继续、
+边界退役先于探针。链钉死：domain ×9 + semantic ×10 场景帧级零分歧 + 屏证人三字节
+全钉（每 active 槽擦 start、仅存活槽画 end、退役槽假设终位保持暗）。契约——不接线
+（tick 维持 motion-only），probe/flier 窗口作调用方解析参数——见第 5 节）。P64
+候选（深化方向）：① 屏门位图建模（P57/P58 residual + `$5460` 弹片门自然可达性，
+重工程——落地可接线整个 probe-hit 腿）；② 多列挖掘扩展——带回弹 MoveDown/模式 2
+组合（P59 候选②，仍开放）；③ 弹片门 `$5460` 帧级链场景（P63 范式搬到
+`$5491`/`$5552` 弹片家族）。
 
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。
