@@ -53,7 +53,7 @@
 <div class="wrap">
   <header>
     <h1>游戏<span>驿站</span></h1>
-    <p>纯 JS 精细复刻 · 运行时零 ROM</p>
+    <p>纯 JS 精细复刻 + Rust 重制 · 运行时零 ROM</p>
   </header>
   <div class="grid">
     <a class="card" href="./implementations/js/games/doubledragon_js/">
@@ -84,7 +84,7 @@
       <div class="desc">Apple II (1981) 俯视导弹防御。3,163 条 6502 指令编译成 JS，运行时零 ROM；与 apple2js 跑原镜像逐帧对拍 2 万帧 0 mismatch。</div>
       <div class="go">进入游戏 →</div>
     </a>
-    <div class="card" style="opacity:.72;cursor:default;">
+    <div class="card">
       <div class="icon" style="background:linear-gradient(135deg,#14532d,#0f172a);border:1px solid #22c55e;">
         <svg width="52" height="52" viewBox="0 0 100 100">
           <rect width="100" height="100" rx="12" fill="#0f172a" stroke="#22c55e" stroke-width="3"/>
@@ -93,9 +93,9 @@
           <path d="M24 64 l12 12" stroke="#fbbf24" stroke-width="6" stroke-linecap="round"/>
         </svg>
       </div>
-      <h2>Swashbuckler · 规划中 🚧</h2>
-      <div class="desc">Apple II 剑斗游戏的语义重建（gameplay reconstruction）：基于残存明文数据（Applesoft 引导链 + 说明书 + HGR 图形扇）重建玩法。</div>
-      <div class="go"><a href="./implementations/js/games/swashbuckler_js/README.md">立项报告 →</a></div>
+      <h2>Swashbuckler · 语义重建</h2>
+      <div class="desc">Apple II 剑斗（19xx）。唯一已知镜像半破——无 boot、无合法目录 ⇒ 没有可运行的 golden 可对拍，改走语义重建：玩法铁证、真标题页与 36 组真精灵都取自残存明文扇区，含 WebAudio 扬声器音效。</div>
+      <div class="go"><a href="./implementations/js/games/swashbuckler_js/">进入游戏 →</a>　·　<a href="./implementations/js/games/swashbuckler_js/README.md">项目说明 →</a></div>
     </div>
   </div>
   <p style="text-align:center;color:#64748b;font-size:13px;margin:20px 0 0;">
