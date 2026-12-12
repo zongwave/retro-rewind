@@ -4462,9 +4462,17 @@ fn update_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
         ldy_abs_x(c, bus, 0x585E);
         lda_abs_x(c, bus, 0x587A);
         tax(c, bus, 0x20);
+        // P65a forensic hooks (test-only): log every `$5460` gate call of
+        // natural play and the para/flier rule outcomes. The gate only
+        // reads, so the bitmap `$76-$7F` and the screen block are still
+        // valid when `capture_post` runs; the carry is the gate result.
+        #[cfg(test)]
+        let gate_pre = crate::domain_gate_forensics_tests::capture_pre(c, bus);
         if !jsr_to(c, bus, 0x60, 0x54, 0x534D) {
             return;
         }
+        #[cfg(test)]
+        crate::domain_gate_forensics_tests::capture_post(c, bus, gate_pre);
         let no_coll = c.c;
         if !branch_rel(c, bus, 0xB0, 0x13, no_coll, 0xA6) {
             ldx_zp(c, bus, 0x85);
@@ -4475,11 +4483,15 @@ fn update_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
                 if !jsr_to(c, bus, 0x91, 0x54, 0x535B) {
                     return;
                 }
+                #[cfg(test)]
+                crate::domain_gate_forensics_tests::note_para(c);
                 let p_miss = !c.c;
                 if !branch_rel(c, bus, 0x90, 0x05, p_miss, 0x20) {
                     if !jsr_to(c, bus, 0x52, 0x55, 0x5360) {
                         return;
                     }
+                    #[cfg(test)]
+                    crate::domain_gate_forensics_tests::note_flier(c);
                     let f_miss = !c.c;
                     let _ = branch_rel(c, bus, 0x90, 0x00, f_miss, 0xA6);
                 }
