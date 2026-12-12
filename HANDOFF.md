@@ -6628,3 +6628,28 @@ P5b38 证到「主装载 `ph$08204` 的距离＝`$8240[$BF,x]`」，本批答「
 5. 其余旧开放项照旧：`$19` 写手名册、tape 哈希钉、`$E0 bit4` 手柄来源（与"bit4 控制快慢道翻转"
    两条结论不得合并）、`selector_static.js` 的 `tax`/`tsx` 勘正未回改共享模块。
 · 纪律不变：R-MOVE-2 仍不命名、`Game::tick()` 不连、Rust 领域 crate 零改动、sabotage 零改动零 stage。
+
+### 站点发布状态（12-12 再补记：上一段「没验的＝真浏览器渲染」已补做）
+
+· **结论一句**：线上试玩在真 Chromium 里能装载、能推进、能玩——不是只有 DOM 桩级冒烟了。
+· 跑法（仓库外，不入库）：`~/.cache/ms-playwright/chromium-1243/.../chrome` 作 executablePath ＋
+  `/tmp/swdrive` 里 `npm i playwright-core@1.53`，直接驱动线上 URL。
+· 读数（两轮独立跑一致）：装载后 `#status` 由 `frame=22`→`77`（`state=boot`，rAF 在推进）；
+  点 `#btnAuto` 后 `state=playing`、`SCORE 1`→`3`、`frame=219`→`274`；canvas 840×576
+  非黑像素 **19.22%**；boot 截图与 playing 截图不同像素。画面可见真精灵（持剑武士）、地面、灌木、
+  `SCORE/LIVES/HIGH` 字体与 `AUTO ON` 态。
+· ★**方法学一条（比读数更值得留）**：`chrome-headless-shell --screenshot` **不泵 rAF 也不能送键**——
+  用它连拍 3 s／12 s／25 s 三张逐字节相同、`frame` 恒为 1。这组"三张相同"是**方法失效的证人**，
+  不是"页面静止"的证人；要验动画/交互必须走 CDP（playwright-core 即可），别拿 `--screenshot` 的
+  静态图当渲染证据。
+· 全量请求只有一条 4xx：`https://zongwave.github.io/favicon.ico`（个人站根目录无 favicon，
+  与 swashbuckler 无关；且三轮里只有一轮出现两次、另两轮为 0——浏览器对 favicon 的请求本身不稳定）。
+  补 favicon 属可选优化，未经用户点头不动。
+· **仍然没验**（不得由上面这条推广）：真键盘输入的手感（只测了 AUTO 反射 bot）、WebAudio 音效在
+  真实设备上的表现、逐帧正确性（本作无可运行 golden，见个人站 `26612bc` 的口径说明）、
+  触屏控件（未模拟 `pointer:coarse`）。
+· 顺手复核两件：① 卡片／驿站／导语线上与本地逐字节一致（个人站 `26612bc` 本地==远端；
+  驿站线上==`origin/main:index.html`）；② `.../retro-rewind/swashbuckler_js/` 短链 404 **是设计如此**——
+  `.github/workflows/pages.yml` 只为 `doubledragon_js`／`sabotage_js` 生成旧短链兜底跳转，
+  Swashbuckler 的规范 URL 就是 `/retro-rewind/implementations/js/games/swashbuckler_js/`，
+  不要为此"修链接"。
