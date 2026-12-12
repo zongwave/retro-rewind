@@ -1,0 +1,490 @@
+{
+ "note": "P5b49 发现相快照：逐带登记「名册外写手」（含事件时回填的目标地址）。校验相要求快照外新写手=0。",
+ "bands": {
+  "tape_play1|6000|w3227": {
+   "key": "tape_play1|6000|w3227",
+   "band": "xcheck",
+   "roster": [
+    {
+     "addr": "$4a5",
+     "n": 9,
+     "stations": [
+      "ph$18ca3 sta $04a5@boss_meter_8c5b",
+      "ph$191be sta $04a5@cmd_score_service_91bc",
+      "ph$191d2 sta $04a5@cmd_msg_init_91d0",
+      "ph$192c2 sta $04a5@cmd_flaga5_40_92c0",
+      "ph$1edef inc $04a5@frame_tick_gate_ede9",
+      "ph$1f0d7 sta $04a5@screen_init_b_f093",
+      "ph$1f0f7 dec $04a5@screen_init_b_f093",
+      "ph$1f349 inc $04a5@attract_stream_init_f2e9",
+      "ph$1f434 inc $04a5@scene_init_seq_f3df"
+     ]
+    },
+    {
+     "addr": "$e0",
+     "n": 4,
+     "stations": [
+      "ph$1fd9a sta $e0,X@oam_shadow_merge",
+      "ph$1fde8 sta $e0,X@pad_snapshot_dead_fdd4",
+      "ph$1fe00 rol $e0@read_pad_bits",
+      "ph$1fe16 sta $e0@pad_merge_fe12"
+     ]
+    },
+    {
+     "addr": "$35",
+     "n": 20,
+     "stations": [
+      "ph$18ebd sta $35@mode4_gate_8e86",
+      "ph$18ecb sta $35@mode4_gate_8e86",
+      "ph$18f02 sta $35@stage_gate_service_8ed3",
+      "ph$18f10 sta $35@stage_gate_service_8ed3",
+      "ph$1916c sta $35@cmd_flag35_set_9168",
+      "ph$194e1 sta $35@stage_advance_94a7",
+      "ph$194fb sta $35@stage_advance_94a7",
+      "ph$1ed5e sta $35@main_init_ed0d",
+      "ph$1ed83 sta $35@main_init_ed0d",
+      "ph$1ee66 sta $35@attract_screen_init_ee28",
+      "ph$1eef8 sta $35@pad_up_flip_eee4",
+      "ph$1f10a sta $35@screen_init_b_f093",
+      "ph$1f2e2 sta $35@screen_init_c_dead_f29d",
+      "ph$1f2fc sta $35@attract_stream_init_f2e9",
+      "ph$1f364 sta $35@attract_stream_init_f2e9",
+      "ph$1f37e sta $35@mode_flag_service_f367",
+      "ph$1f390 sta $35@mode_flag_service_f367",
+      "ph$1f3e3 sta $35@scene_init_seq_f3df",
+      "ph$1f47a sta $35@scene_init_seq_f3df",
+      "ph$1faae sta $35@attract_text_driver_faaa"
+     ]
+    },
+    {
+     "addr": "$63f",
+     "n": 15,
+     "stations": [
+      "ph$08a71 sta $063f@slot_service_main_8a5d",
+      "ph$18d5a sta $063f@grab_seq_8d3d",
+      "ph$18e1e sta $063f@boss_advance_8e11",
+      "ph$18e55 sta $063f@boss_advance_8e11",
+      "ph$18e73 sta $063f@hold_timer_8e60",
+      "ph$192b7 sta $063f@cmd_hud_set_92b5",
+      "ph$194a3 sta $063f@stage_flag_guard_948f",
+      "ph$19547 sta $063f@stage_init_chain_94fe",
+      "ph$1cdb4 sta $063f@cmd_script_exec_cd20",
+      "ph$1d70e sta $063f@sprite_stream_service_d6d0",
+      "ph$1d73d sta $063f@sprite_stream_service_d6d0",
+      "ph$1eec6 sta $063f@attract_screen_init_ee28",
+      "ph$1f00e sta $063f@attract_park_loop_ef1f",
+      "ph$1f5be stx $063f@pump_park3_f5bc",
+      "ph$1fb7f sta $063f@attract_text_driver_faaa"
+     ]
+    }
+   ],
+   "alias": [],
+   "total": 27746,
+   "sched": {
+    "head": 1388,
+    "chain": 789,
+    "br_fast": 1388,
+    "tickinc": 1387,
+    "entry": 906,
+    "scan": 907,
+    "tb": 903,
+    "mism": 3224
+   },
+   "pad": {
+    "calls": 1387,
+    "elig": 1387,
+    "nested": 1,
+    "iterHist": "{\"8\":1387}",
+    "r4bit1": "{\"0\":11096}",
+    "mergeFour4": "{\"0\":1387}"
+   }
+  },
+  "tape_long|6000": {
+   "key": "tape_long|6000",
+   "band": "main",
+   "roster": [
+    {
+     "addr": "$4a5",
+     "n": 9,
+     "stations": [
+      "ph$18ca3 sta $04a5@boss_meter_8c5b",
+      "ph$191be sta $04a5@cmd_score_service_91bc",
+      "ph$191d2 sta $04a5@cmd_msg_init_91d0",
+      "ph$192c2 sta $04a5@cmd_flaga5_40_92c0",
+      "ph$1edef inc $04a5@frame_tick_gate_ede9",
+      "ph$1f0d7 sta $04a5@screen_init_b_f093",
+      "ph$1f0f7 dec $04a5@screen_init_b_f093",
+      "ph$1f349 inc $04a5@attract_stream_init_f2e9",
+      "ph$1f434 inc $04a5@scene_init_seq_f3df"
+     ]
+    },
+    {
+     "addr": "$e0",
+     "n": 4,
+     "stations": [
+      "ph$1fd9a sta $e0,X@oam_shadow_merge",
+      "ph$1fde8 sta $e0,X@pad_snapshot_dead_fdd4",
+      "ph$1fe00 rol $e0@read_pad_bits",
+      "ph$1fe16 sta $e0@pad_merge_fe12"
+     ]
+    },
+    {
+     "addr": "$35",
+     "n": 20,
+     "stations": [
+      "ph$18ebd sta $35@mode4_gate_8e86",
+      "ph$18ecb sta $35@mode4_gate_8e86",
+      "ph$18f02 sta $35@stage_gate_service_8ed3",
+      "ph$18f10 sta $35@stage_gate_service_8ed3",
+      "ph$1916c sta $35@cmd_flag35_set_9168",
+      "ph$194e1 sta $35@stage_advance_94a7",
+      "ph$194fb sta $35@stage_advance_94a7",
+      "ph$1ed5e sta $35@main_init_ed0d",
+      "ph$1ed83 sta $35@main_init_ed0d",
+      "ph$1ee66 sta $35@attract_screen_init_ee28",
+      "ph$1eef8 sta $35@pad_up_flip_eee4",
+      "ph$1f10a sta $35@screen_init_b_f093",
+      "ph$1f2e2 sta $35@screen_init_c_dead_f29d",
+      "ph$1f2fc sta $35@attract_stream_init_f2e9",
+      "ph$1f364 sta $35@attract_stream_init_f2e9",
+      "ph$1f37e sta $35@mode_flag_service_f367",
+      "ph$1f390 sta $35@mode_flag_service_f367",
+      "ph$1f3e3 sta $35@scene_init_seq_f3df",
+      "ph$1f47a sta $35@scene_init_seq_f3df",
+      "ph$1faae sta $35@attract_text_driver_faaa"
+     ]
+    },
+    {
+     "addr": "$63f",
+     "n": 15,
+     "stations": [
+      "ph$08a71 sta $063f@slot_service_main_8a5d",
+      "ph$18d5a sta $063f@grab_seq_8d3d",
+      "ph$18e1e sta $063f@boss_advance_8e11",
+      "ph$18e55 sta $063f@boss_advance_8e11",
+      "ph$18e73 sta $063f@hold_timer_8e60",
+      "ph$192b7 sta $063f@cmd_hud_set_92b5",
+      "ph$194a3 sta $063f@stage_flag_guard_948f",
+      "ph$19547 sta $063f@stage_init_chain_94fe",
+      "ph$1cdb4 sta $063f@cmd_script_exec_cd20",
+      "ph$1d70e sta $063f@sprite_stream_service_d6d0",
+      "ph$1d73d sta $063f@sprite_stream_service_d6d0",
+      "ph$1eec6 sta $063f@attract_screen_init_ee28",
+      "ph$1f00e sta $063f@attract_park_loop_ef1f",
+      "ph$1f5be stx $063f@pump_park3_f5bc",
+      "ph$1fb7f sta $063f@attract_text_driver_faaa"
+     ]
+    }
+   ],
+   "alias": [
+    {
+     "ph": 120827,
+     "txt": "sta $0,X",
+     "mn": "sta",
+     "host": "zp_clear_dd_dead_d7f7",
+     "addr": 53,
+     "addrs": "{\"$0035\":1}",
+     "ev": 1,
+     "vals": "{\"0x00\":1}"
+    },
+    {
+     "ph": 128633,
+     "txt": "sta $00dc,X",
+     "mn": "sta",
+     "host": "zp_dc_clear_f675",
+     "addr": 224,
+     "addrs": "{\"$00e0\":1}",
+     "ev": 1,
+     "vals": "{\"0x00\":1}"
+    },
+    {
+     "ph": 130427,
+     "txt": "sta ($4),Y",
+     "mn": "sta",
+     "host": "page4_fill_shift",
+     "addr": 1599,
+     "addrs": "{\"$04a5\":1,\"$063f\":1}",
+     "ev": 2,
+     "vals": "{\"0x00\":2}"
+    }
+   ],
+   "total": 70715,
+   "sched": {
+    "head": 2108,
+    "chain": 1078,
+    "br_fast": 2108,
+    "tickinc": 2107,
+    "entry": 1193,
+    "scan": 1195,
+    "tb": 1196,
+    "mism": 5674
+   },
+   "pad": {
+    "calls": 3678,
+    "elig": 3678,
+    "nested": 1,
+    "iterHist": "{\"8\":3678}",
+    "r4bit1": "{\"0\":29424}",
+    "mergeFour4": "{\"0\":3678}"
+   }
+  },
+  "tape_advance_p1|12000": {
+   "key": "tape_advance_p1|12000",
+   "band": "adv",
+   "roster": [
+    {
+     "addr": "$4a5",
+     "n": 9,
+     "stations": [
+      "ph$18ca3 sta $04a5@boss_meter_8c5b",
+      "ph$191be sta $04a5@cmd_score_service_91bc",
+      "ph$191d2 sta $04a5@cmd_msg_init_91d0",
+      "ph$192c2 sta $04a5@cmd_flaga5_40_92c0",
+      "ph$1edef inc $04a5@frame_tick_gate_ede9",
+      "ph$1f0d7 sta $04a5@screen_init_b_f093",
+      "ph$1f0f7 dec $04a5@screen_init_b_f093",
+      "ph$1f349 inc $04a5@attract_stream_init_f2e9",
+      "ph$1f434 inc $04a5@scene_init_seq_f3df"
+     ]
+    },
+    {
+     "addr": "$e0",
+     "n": 4,
+     "stations": [
+      "ph$1fd9a sta $e0,X@oam_shadow_merge",
+      "ph$1fde8 sta $e0,X@pad_snapshot_dead_fdd4",
+      "ph$1fe00 rol $e0@read_pad_bits",
+      "ph$1fe16 sta $e0@pad_merge_fe12"
+     ]
+    },
+    {
+     "addr": "$35",
+     "n": 20,
+     "stations": [
+      "ph$18ebd sta $35@mode4_gate_8e86",
+      "ph$18ecb sta $35@mode4_gate_8e86",
+      "ph$18f02 sta $35@stage_gate_service_8ed3",
+      "ph$18f10 sta $35@stage_gate_service_8ed3",
+      "ph$1916c sta $35@cmd_flag35_set_9168",
+      "ph$194e1 sta $35@stage_advance_94a7",
+      "ph$194fb sta $35@stage_advance_94a7",
+      "ph$1ed5e sta $35@main_init_ed0d",
+      "ph$1ed83 sta $35@main_init_ed0d",
+      "ph$1ee66 sta $35@attract_screen_init_ee28",
+      "ph$1eef8 sta $35@pad_up_flip_eee4",
+      "ph$1f10a sta $35@screen_init_b_f093",
+      "ph$1f2e2 sta $35@screen_init_c_dead_f29d",
+      "ph$1f2fc sta $35@attract_stream_init_f2e9",
+      "ph$1f364 sta $35@attract_stream_init_f2e9",
+      "ph$1f37e sta $35@mode_flag_service_f367",
+      "ph$1f390 sta $35@mode_flag_service_f367",
+      "ph$1f3e3 sta $35@scene_init_seq_f3df",
+      "ph$1f47a sta $35@scene_init_seq_f3df",
+      "ph$1faae sta $35@attract_text_driver_faaa"
+     ]
+    },
+    {
+     "addr": "$63f",
+     "n": 15,
+     "stations": [
+      "ph$08a71 sta $063f@slot_service_main_8a5d",
+      "ph$18d5a sta $063f@grab_seq_8d3d",
+      "ph$18e1e sta $063f@boss_advance_8e11",
+      "ph$18e55 sta $063f@boss_advance_8e11",
+      "ph$18e73 sta $063f@hold_timer_8e60",
+      "ph$192b7 sta $063f@cmd_hud_set_92b5",
+      "ph$194a3 sta $063f@stage_flag_guard_948f",
+      "ph$19547 sta $063f@stage_init_chain_94fe",
+      "ph$1cdb4 sta $063f@cmd_script_exec_cd20",
+      "ph$1d70e sta $063f@sprite_stream_service_d6d0",
+      "ph$1d73d sta $063f@sprite_stream_service_d6d0",
+      "ph$1eec6 sta $063f@attract_screen_init_ee28",
+      "ph$1f00e sta $063f@attract_park_loop_ef1f",
+      "ph$1f5be stx $063f@pump_park3_f5bc",
+      "ph$1fb7f sta $063f@attract_text_driver_faaa"
+     ]
+    }
+   ],
+   "alias": [
+    {
+     "ph": 120827,
+     "txt": "sta $0,X",
+     "mn": "sta",
+     "host": "zp_clear_dd_dead_d7f7",
+     "addr": 53,
+     "addrs": "{\"$0035\":1}",
+     "ev": 1,
+     "vals": "{\"0x00\":1}"
+    },
+    {
+     "ph": 128633,
+     "txt": "sta $00dc,X",
+     "mn": "sta",
+     "host": "zp_dc_clear_f675",
+     "addr": 224,
+     "addrs": "{\"$00e0\":1}",
+     "ev": 1,
+     "vals": "{\"0x00\":1}"
+    },
+    {
+     "ph": 130427,
+     "txt": "sta ($4),Y",
+     "mn": "sta",
+     "host": "page4_fill_shift",
+     "addr": 1599,
+     "addrs": "{\"$04a5\":1,\"$063f\":1}",
+     "ev": 2,
+     "vals": "{\"0x00\":2}"
+    }
+   ],
+   "total": 156358,
+   "sched": {
+    "head": 3593,
+    "chain": 1797,
+    "br_fast": 3593,
+    "tickinc": 3592,
+    "entry": 1910,
+    "scan": 1909,
+    "tb": 1911,
+    "mism": 8757
+   },
+   "pad": {
+    "calls": 8113,
+    "elig": 8113,
+    "nested": 1,
+    "iterHist": "{\"8\":8113}",
+    "r4bit1": "{\"0\":64904}",
+    "mergeFour4": "{\"0\":8113}"
+   }
+  },
+  "tape_bot9|12000": {
+   "key": "tape_bot9|12000",
+   "band": "bot",
+   "roster": [
+    {
+     "addr": "$4a5",
+     "n": 9,
+     "stations": [
+      "ph$18ca3 sta $04a5@boss_meter_8c5b",
+      "ph$191be sta $04a5@cmd_score_service_91bc",
+      "ph$191d2 sta $04a5@cmd_msg_init_91d0",
+      "ph$192c2 sta $04a5@cmd_flaga5_40_92c0",
+      "ph$1edef inc $04a5@frame_tick_gate_ede9",
+      "ph$1f0d7 sta $04a5@screen_init_b_f093",
+      "ph$1f0f7 dec $04a5@screen_init_b_f093",
+      "ph$1f349 inc $04a5@attract_stream_init_f2e9",
+      "ph$1f434 inc $04a5@scene_init_seq_f3df"
+     ]
+    },
+    {
+     "addr": "$e0",
+     "n": 4,
+     "stations": [
+      "ph$1fd9a sta $e0,X@oam_shadow_merge",
+      "ph$1fde8 sta $e0,X@pad_snapshot_dead_fdd4",
+      "ph$1fe00 rol $e0@read_pad_bits",
+      "ph$1fe16 sta $e0@pad_merge_fe12"
+     ]
+    },
+    {
+     "addr": "$35",
+     "n": 20,
+     "stations": [
+      "ph$18ebd sta $35@mode4_gate_8e86",
+      "ph$18ecb sta $35@mode4_gate_8e86",
+      "ph$18f02 sta $35@stage_gate_service_8ed3",
+      "ph$18f10 sta $35@stage_gate_service_8ed3",
+      "ph$1916c sta $35@cmd_flag35_set_9168",
+      "ph$194e1 sta $35@stage_advance_94a7",
+      "ph$194fb sta $35@stage_advance_94a7",
+      "ph$1ed5e sta $35@main_init_ed0d",
+      "ph$1ed83 sta $35@main_init_ed0d",
+      "ph$1ee66 sta $35@attract_screen_init_ee28",
+      "ph$1eef8 sta $35@pad_up_flip_eee4",
+      "ph$1f10a sta $35@screen_init_b_f093",
+      "ph$1f2e2 sta $35@screen_init_c_dead_f29d",
+      "ph$1f2fc sta $35@attract_stream_init_f2e9",
+      "ph$1f364 sta $35@attract_stream_init_f2e9",
+      "ph$1f37e sta $35@mode_flag_service_f367",
+      "ph$1f390 sta $35@mode_flag_service_f367",
+      "ph$1f3e3 sta $35@scene_init_seq_f3df",
+      "ph$1f47a sta $35@scene_init_seq_f3df",
+      "ph$1faae sta $35@attract_text_driver_faaa"
+     ]
+    },
+    {
+     "addr": "$63f",
+     "n": 15,
+     "stations": [
+      "ph$08a71 sta $063f@slot_service_main_8a5d",
+      "ph$18d5a sta $063f@grab_seq_8d3d",
+      "ph$18e1e sta $063f@boss_advance_8e11",
+      "ph$18e55 sta $063f@boss_advance_8e11",
+      "ph$18e73 sta $063f@hold_timer_8e60",
+      "ph$192b7 sta $063f@cmd_hud_set_92b5",
+      "ph$194a3 sta $063f@stage_flag_guard_948f",
+      "ph$19547 sta $063f@stage_init_chain_94fe",
+      "ph$1cdb4 sta $063f@cmd_script_exec_cd20",
+      "ph$1d70e sta $063f@sprite_stream_service_d6d0",
+      "ph$1d73d sta $063f@sprite_stream_service_d6d0",
+      "ph$1eec6 sta $063f@attract_screen_init_ee28",
+      "ph$1f00e sta $063f@attract_park_loop_ef1f",
+      "ph$1f5be stx $063f@pump_park3_f5bc",
+      "ph$1fb7f sta $063f@attract_text_driver_faaa"
+     ]
+    }
+   ],
+   "alias": [
+    {
+     "ph": 120827,
+     "txt": "sta $0,X",
+     "mn": "sta",
+     "host": "zp_clear_dd_dead_d7f7",
+     "addr": 53,
+     "addrs": "{\"$0035\":1}",
+     "ev": 1,
+     "vals": "{\"0x00\":1}"
+    },
+    {
+     "ph": 128633,
+     "txt": "sta $00dc,X",
+     "mn": "sta",
+     "host": "zp_dc_clear_f675",
+     "addr": 224,
+     "addrs": "{\"$00e0\":1}",
+     "ev": 1,
+     "vals": "{\"0x00\":1}"
+    },
+    {
+     "ph": 130427,
+     "txt": "sta ($4),Y",
+     "mn": "sta",
+     "host": "page4_fill_shift",
+     "addr": 1599,
+     "addrs": "{\"$04a5\":1,\"$063f\":1}",
+     "ev": 2,
+     "vals": "{\"0x00\":2}"
+    }
+   ],
+   "total": 138642,
+   "sched": {
+    "head": 4735,
+    "chain": 4740,
+    "br_fast": 4735,
+    "tickinc": 4734,
+    "entry": 4852,
+    "scan": 4853,
+    "tb": 4856,
+    "mism": 19392
+   },
+   "pad": {
+    "calls": 7078,
+    "elig": 7078,
+    "nested": 1,
+    "iterHist": "{\"8\":7078}",
+    "r4bit1": "{\"0\":56624}",
+    "mergeFour4": "{\"0\":7078}"
+   }
+  }
+ }
+}

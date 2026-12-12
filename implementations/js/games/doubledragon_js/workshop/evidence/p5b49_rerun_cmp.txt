@@ -1,0 +1,32 @@
+# P5b49 工具字节定稿后重跑四带×两跑（final tool bytes）与已存档的逐字节比对
+# 命令：node tools/tickwriters_ledger.js --band N  （phase 默认 verify，钉值表在场）
+# UTC 2026-12-12 20:14:16
+# 先补上存档约定里的尾行 rc=0（首版交付用 nohup 包装写入），再 cmp
+SAME  xcheck/a  2916bb8294b0d8d5013a76f10ec1a015
+SAME  xcheck/b  2916bb8294b0d8d5013a76f10ec1a015
+SAME  main/a  eecc77427ae111496980162128c3be77
+SAME  main/b  eecc77427ae111496980162128c3be77
+SAME  adv/a  ec5641d35046627ade42e299991f8636
+SAME  adv/b  ec5641d35046627ade42e299991f8636
+SAME  bot/a  199c2c693a9ee247acf9de3457112df8
+SAME  bot/b  199c2c693a9ee247acf9de3457112df8
+# 两跑互等：
+PAIR-SAME xcheck
+PAIR-SAME main
+PAIR-SAME adv
+PAIR-SAME bot
+# C8 钉值（四带各跑内嵌，摘自已存档）:
+  [PASS] C8 钉值对拍 — 差异=0
+  [PASS] C8 钉值对拍 — 差异=0
+  [PASS] C8 钉值对拍 — 差异=0
+  [PASS] C8 钉值对拍 — 差异=0
+# 八次重跑的退出码（原 p5b49_rerun_deliver.log；*.log 被 .gitignore 屏蔽，故并入本档）
+xcheck a rc=0
+main a rc=0
+adv a rc=0
+bot a rc=0
+xcheck b rc=0
+main b rc=0
+adv b rc=0
+bot b rc=0
+DONE
