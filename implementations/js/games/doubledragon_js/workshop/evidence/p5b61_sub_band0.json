@@ -1,0 +1,82 @@
+{
+ "S0": 3227,
+ "armLabel": [
+  {
+   "idx": "$11",
+   "jsr": "log$845f",
+   "target": "log$84c6"
+  },
+  {
+   "idx": "$31",
+   "jsr": "log$8466",
+   "target": "log$8587"
+  },
+  {
+   "idx": "$11",
+   "jsr": "log$847f",
+   "target": "log$84c6"
+  },
+  {
+   "idx": "$2f",
+   "jsr": "log$8486",
+   "target": "log$853c"
+  },
+  {
+   "idx": "$30",
+   "jsr": "log$848d",
+   "target": "log$8564"
+  }
+ ],
+ "band": 0,
+ "byArm": {
+  "log$8461": 5,
+  "log$8468": 5,
+  "log$8481": 6,
+  "log$8488": 6,
+  "log$848f": 6
+ },
+ "byRoot": {
+  "log$84c6": 11,
+  "log$853c": 6,
+  "log$8564": 6,
+  "log$8587": 5
+ },
+ "envFacts": {
+  "foreignAt": {},
+  "foreignIp": {},
+  "mmcAt": {}
+ },
+ "frames": 6000,
+ "stat": {
+  "byArm": {
+   "log$8461": 5,
+   "log$8468": 5,
+   "log$8481": 6,
+   "log$8488": 6,
+   "log$848f": 6
+  },
+  "byRoot": {
+   "log$84c6": 11,
+   "log$853c": 6,
+   "log$8564": 6,
+   "log$8587": 5
+  },
+  "c0": 28,
+  "c1": 0,
+  "calls": 28,
+  "depth": 0,
+  "foreignW": 0,
+  "hooks": {
+   "roots": 4,
+   "rtss": 18,
+   "watch": 106
+  },
+  "mmcW": 0,
+  "nestedRoot": 0,
+  "noRet": 0,
+  "orphanRts": 0,
+  "peakDepth": 1,
+  "xOut": 0
+ },
+ "tape": "tape_play1"
+}

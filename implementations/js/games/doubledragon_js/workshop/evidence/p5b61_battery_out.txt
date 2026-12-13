@@ -1,0 +1,28 @@
+P5b61 变异电池（判据有没有牙）
+  [BASE   ] band0 基线 FAIL 空                                          got=[] want=[]
+  [BASE   ] band0 两次 pinout 逐字节相同                                    got=[true] want=[true]
+  [BASE   ] band1 基线 FAIL 空（降级只算环境事实）                                got=[] want=[]
+  [BASE   ] band2 基线 FAIL 空（降级只算环境事实）                                got=[] want=[]
+  [BASE   ] band3 基线 FAIL 空（降级只算环境事实）                                got=[] want=[]
+  [CAUGHT ] c1_carry_flip（采纳那次出口进位 1→0）                              got=["C1"] want=["C1"]  | f=4270 root=log$853c
+  [CAUGHT ] c2_rts_swap（mid 的收口写成 lo 的收口）                            got=["C2", "C6"] want=["C2", "C6"]
+  [CAUGHT ] c4_leaf_drop（删一条 log$863a）                               got=["C4"] want=["C4"]
+  [CAUGHT ] c5_write_drop（删最后一条写）                                    got=["C5"] want=["C5"]
+  [CAUGHT ] c6_loop_p19（自然收口出口 $19 7→6）                              got=["C6"] want=["C6"]
+  [CAUGHT ] c6_adopt_p19（采纳腿出口 $19 3→2）                              got=["C6"] want=["C6"]
+  [CAUGHT ] c7_class_swap（sec/clc 分类整体翻转）                            got=["C7"] want=["C7"]
+  [CAUGHT ] drop_all_demoted（全部调用降级＝零证人）                             got=["进入对拍的调用为零"] want=["进入对拍的调用为零"]
+  [VACUOUS] postSide.$1c 被改（出口旁证除 $19 外无人读取）                         got=[] want=[]  | 出口旁证 postSide 里除 $19 以外没有任何判据读＝登记项，别把它写成已验证
+  [VACUOUS] preSide.$1a 被改（入口旁证无人读取）                                 got=[] want=[]  | 同上
+  [THROW  ] spec_bad_gate（静态 bad 非空＝分析层拒答）                           got="抛错" want="启动即抛"
+  [THROW  ] loopexit_missing（缺根循环出口结构＝C6 没证人，拒答）                     got="抛错" want="启动即抛"
+  [THROW  ] probe 坏带号                                                got="抛错" want="启动即抛"  | /home/ft/wzong/workspace/retro-rewind/implementations/js/games/doubledragon_js/workshop/tools/armcond_sub_probe.js:22
+co
+  [THROW  ] pred 缺输入文件                                               got="抛错" want="启动即抛"  | node:fs:440
+    return binding.readFileUtf8(path, stringToFlags(options.flag));
+                   ^
+
+Error: ENOENT: no 
+  [CAUGHT ] snap_truncate（快照被截短＝不能静默参与对拍）                            got=[true] want=[true]  | 实际集合=["记录字段缺"]
+  [CAUGHT ] snap_truncate 抓它的就是宽度闸门（记录字段缺）                           got=["记录字段缺"] want=["记录字段缺"]
+合计 BASE=5 CAUGHT=10 VACUOUS=2 THROW=4 BAD=0
