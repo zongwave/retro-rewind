@@ -1,0 +1,53 @@
+[band1] 帧=6000 rw=1042 rd=4099 写手站=40 na=0
+[C34 区间恒等] 有先行 rw 的 rd 4099 笔，失配 0
+[C35 前缀唯一性] 前缀 rd 0 笔，值集合>1 的槽 0  明细 s0:0笔[] s1:0笔[] s2:0笔[] s3:0笔[] s4:0笔[] s5:0笔[] s6:0笔[]
+[C36 站类纯度] 站点 40 个，与钉档不符 0
+[C37 值来源预测] 命中 621，未命中 0，不可预测 421
+[写而不派] 241 笔  ph$081d7×103 ph$0a02a×58 ph$1816d×44 ph$0ae63×12 ph$0af90×9 ph$1d7fb×4 ph$192fd×4 ph$0af24×3 ph$1ef62×2 ph$08d99×1 ph$09fb3×1
+[C39 idx37] 派发 0 笔；后续第一笔同槽 rw：（无）
+[C38 含尾索引写手集合] 索引 0,1,2,26,27,31,33,56；与钉档不符 0
+[选择事件] 低 7 位改变 535 笔（占 rw 51%），其余 507 笔只动 bit7 或等值回写
+[含尾索引的选择事件] idx0←ph$09fb3×101 ph$1322d×26 ph$0868d×17 ph$086d1×10 ph$086f4×8 ph$1d7fb×7 ph$08765×5 ph$192fd×3 ph$08589×2 ; idx1←ph$1816d×88 ph$12a00×26 ph$1300e×7 ph$13217×2 ph$1315e×1 ; idx2←ph$13795×2 ph$1378e×2 ; idx26←ph$0af24×9 ph$0af35×1 ; idx27←ph$0afbb×5 ; idx31←ph$0afae×2 ; idx33←ph$0afbb×1 ; idx56←ph$13139×6
+[逐站账] 站 次数 类分布 值来源候选 预测 ok/bad/nopred 例程
+  ph$0a02a n= 262 set262  SELF_OP  262/0/0  slot_reset_deactivate_a026
+  ph$081d7 n= 175 set175  SELF_OP  175/0/0  slot_decay_tail_81ca
+  ph$09fb3 n= 102 clr102  CALLER_A  0/0/102  stream_strip_high_9fb1
+  ph$1816d n=  88 clr88  CONST  88/0/0  slot_pre_state1_8164
+  ph$184af n=  88 clr44/swap44  CONST  0/0/88  slot_selector_a_845c
+  ph$08d99 n=  43 set43  SELF_OP  43/0/0  state15_init_8d91
+  ph$13139 n=  31 clr31  IND_Y  0/0/31  behav_typestream_load_b126
+  ph$12a00 n=  26 clr26  CONST(多臂5值)  0/0/26  behave_main_a994
+  ph$1322d n=  26 clr26  CONST  26/0/0  flip_toggle_b21a
+  ph$0ae63 n=  24 swap12/same12  TABLE_Y  0/0/24  sprite_attr_dispatch_patch
+  ph$0af90 n=  21 clr21  IND_Y  0/0/21  cond_state_pick_af63
+  ph$1038a n=  18 clr18  CONST(多臂6值)  0/0/18  script_state_switch_8318
+  ph$0868d n=  17 clr17  CONST(多臂2值)  0/0/17  anim6_timer_866b
+  ph$087b3 n=  14 clr14  CONST(多臂8值)  0/0/14  state26_gate_876b
+  ph$0af24 n=  13 clr13  IND_Y  0/0/13  state_zero_window_aeeb
+  ph$1300e n=  11 clr11  CONST  11/0/0  behave5_stage_dispatch_afef
+  ph$086d1 n=  10 clr10  CONST(多臂2值)  0/0/10  anim7_timer_86b2
+  ph$086f4 n=   8 clr8  CONST(多臂2值)  0/0/8  anim8_timer_86d7
+  ph$1d7fb n=   7 clr7  CONST  7/0/0  zp_clear_dd_dead_d7f7
+  ph$0afbb n=   6 clr6  IND_Y  0/0/6  state_byte_immediate_afb5
+  ph$08765 n=   5 clr5  CONST(多臂4值)  0/0/5  anim9_hold_8740
+  ph$10364 n=   5 clr5  CONST  5/0/0  script_state_switch_8318
+  ph$192fd n=   4 clr2/swap1/same1  CONST(多臂2值)  0/0/4  slot_stream_spawn_92f7
+  ph$19371 n=   4 same4  IND_Y  0/0/4  slot_stream_spawn_92f7
+  ph$087a7 n=   4 clr4  CONST(多臂7值)  0/0/4  state26_gate_876b
+  ph$0873a n=   4 clr4  CONST(多臂3值)  0/0/4  anim8_relay18_871d
+  ph$08717 n=   3 clr3  CONST(多臂3值)  0/0/3  anim7_relay18_86fa
+  ph$1315e n=   3 clr3  CONST(多臂2值)  0/0/3  behave8_flip_rearm_b13c
+  ph$1ef62 n=   2 same2  CONST(多臂7值)  0/0/2  attract_park_loop_ef1f
+  ph$13795 n=   2 clr2  VAR  0/0/2  engage_state_net_b716
+  ph$1378e n=   2 clr2  VAR  0/0/2  engage_state_net_b716
+  ph$13780 n=   2 clr2  VAR  0/0/2  engage_state_net_b716
+  ph$08589 n=   2 clr2  CONST(多臂3值)  0/0/2  slot_offset_level_8542
+  ph$182aa n=   2 clr2  VAR  0/0/2  window_state3b_8286
+  ph$13217 n=   2 clr2  CONST  2/0/0  flip_reset_gate_b203
+  ph$0afae n=   2 clr2  IND_Y  0/0/2  facing_xor_state_af97
+  ph$1ef6d n=   1 swap1  CONST(多臂8值)  0/0/1  attract_park_loop_ef1f
+  ph$195c2 n=   1 same1  CONST  1/0/0  player_spawn_init_95ad
+  ph$195c4 n=   1 same1  CONST  1/0/0  player_spawn_init_95ad
+  ph$0af35 n=   1 clr1  IND_Y  0/0/1  state_pos_neg_branch_af2b
+[OBS] [W] 非交付带：四分类无已发表对照数，本次读数为新增 | C35 样本 0（每槽首笔事件都是 rw）⇒ 本批无前缀证人 | C39 idx37 本带 0 笔 ⇒ 只作 OBS
+FAIL=[]

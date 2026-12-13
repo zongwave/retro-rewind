@@ -1,0 +1,26 @@
+base         BASE     预期=BASE  理由=基线：C34/C35/C36/C37/C38/C39/C40 必须全绿
+            实测 FAIL=[] rc=0
+pinBand0     BASE     预期=BASE  理由=带 0 钉档复算必须全绿（钉档路径可用）
+            实测 FAIL=[] rc=0
+rdchg        CAUGHT   预期=CAUGHT:["C34(3)"]  理由=把 3 笔有先行 rw 的派发读数改 0x40 ⇒ 「区间内读数必须逐字节等于前一笔 rw 的 post」必须红；只有 C34
+            实测 FAIL=["C34(3)"] rc=1
+bitflip      CAUGHT   预期=CAUGHT:["C36(1)"]  理由=把 ph$09fb3（值来源不可预测的站）一笔写的 pre bit7 翻掉 ⇒ 该站类集合必须红；只有 C36
+            实测 FAIL=["C36(1)"] rc=1
+selfop       CAUGHT   预期=CAUGHT:["C37(3)", "C40钉值(3)"]  理由=把 3 笔 SELF_OP 站的 pre 低 7 位翻 1 ⇒ 逐笔预测必须红；连带 C40 的 choose／chooseN／tailChoose（数据形状决定，见工具头注）
+            实测 FAIL=["C37(3)", "C40钉值(3)"] rc=1
+tailchg      CAUGHT   预期=CAUGHT:["C38(1)", "C40钉值(3)"]  理由=把 3 笔写而不派且原本不含尾的写入落到低 7 位=0（idx0 含尾）⇒ 含尾索引写手集合必须红；连带 C40
+            实测 FAIL=["C38(1)", "C40钉值(3)"] rc=1
+dropRw       CAUGHT   预期=CAUGHT:["C40钉值(7)"]  理由=删 3 笔写而不派且不含尾的写入 ⇒ 总量钉值必须红；C34（后面没有读数）／C36（同类还有样本）／C38（不含尾）都不该动
+            实测 FAIL=["C40钉值(7)"] rc=1
+idx37        CAUGHT   预期=CAUGHT:["C34(2)", "C39(2)"]  理由=把 2 笔派发读数改成 37 ⇒ C39 的后续归属键必须出现新项；读数被改必然连带 C34
+            实测 FAIL=["C34(2)", "C39(2)"] rc=1
+prefixchg    THROW    预期=THROW  理由=C35 的样本＝首笔 rw 之前的 rd，交付带该样本＝0 ⇒ 构造性空变异必须被取样守卫抛掉，不许静默判绿
+            实测 FAIL=[] rc=1
+pinWrongBand THROW    预期=THROW  理由=拿带 1 钉档（from=0）跑带 0（from=3227）必须启动即抛，不许静默比两个带的账
+            实测 FAIL=[] rc=1
+v5tape       THROW    预期=THROW  理由=拿 v5 golden 当输入必须启动即抛：整份没有 @n 序号线＝契约不符
+            实测 FAIL=[] rc=1
+badfile      THROW    预期=THROW  理由=拿不存在的 jsonl 必须启动即抛，不能静默出一堆 PASS
+            实测 FAIL=[] rc=1
+电池合计：{"BASE": 2, "CAUGHT": 6, "VACUOUS": 0, "THROW": 4, "BAD": 0}
+分类口径：CAUGHT=实测 FAIL 与预期逐条相同／BASE=基线全绿／VACUOUS=构造性空变异（判据无牙，登记）／THROW=启动即抛／BAD=预期与实测不符

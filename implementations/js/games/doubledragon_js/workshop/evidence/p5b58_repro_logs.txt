@@ -1,0 +1,68 @@
+# P5b58 复现日志：bash evidence/p5b58_runs.sh 的完整 stdout＋stderr（2026-12-13 跑，脚本已加 set -euo pipefail）
+# 命令清单见 evidence/p5b58_runs.sh；本文件只做留痕，逐字节相同才算复现成功
+
+@  8563 f7467 改写  ph$1d1a1 d8>25
+@  8564 f7467 派发  idx37[slot_reset_motion_8a51@$8a51/含尾:none] 原字节=25
+@  8565 f7467 改写  ph$08a5a 25>00
+@  8568 f7469 派发  idx0[slot_decay_tail_81ca@$81ca/含尾:kernel] 原字节=00
+@  8570 f7469 改写  ph$081d7 00>80
+@  8571 f7469 内核  thd=4000
+合计 派发=2 改写=3 内核=1 写回=0
+@ 11805 f8857 改写  ph$1d1a1 d8>25
+@ 11806 f8857 派发  idx37[slot_reset_motion_8a51@$8a51/含尾:none] 原字节=25
+@ 11807 f8857 改写  ph$08a5a 25>00
+@ 11817 f8859 派发  idx0[slot_decay_tail_81ca@$81ca/含尾:kernel] 原字节=00
+@ 11819 f8859 改写  ph$081d7 00>80
+@ 11820 f8859 内核  thd=4000
+合计 派发=2 改写=3 内核=1 写回=0
+@ 12718 f9027 改写  ph$1d1a1 d8>25
+@ 12719 f9027 派发  idx37[slot_reset_motion_8a51@$8a51/含尾:none] 原字节=25
+@ 12720 f9027 改写  ph$08a5a 25>00
+@ 12730 f9029 派发  idx0[slot_decay_tail_81ca@$81ca/含尾:kernel] 原字节=00
+@ 12732 f9029 改写  ph$081d7 00>80
+@ 12733 f9029 内核  thd=4000
+合计 派发=2 改写=3 内核=1 写回=0
+@  7846 f4096 改写  ph$0934c 98>7f
+@  7847 f4096 派发  idx127[clear_visible_bits@$9dbb/含尾:none] 原字节=7f
+@  7856 f4098 派发  idx127[clear_visible_bits@$9dbb/含尾:none] 原字节=7f
+合计 派发=2 改写=1 内核=0 写回=0
+@ 23030 f7938 改写  ph$0934c 98>7f
+@ 23031 f7938 派发  idx127[clear_visible_bits@$9dbb/含尾:none] 原字节=7f
+@ 23037 f7940 派发  idx127[clear_visible_bits@$9dbb/含尾:none] 原字节=7f
+合计 派发=2 改写=1 内核=0 写回=0
+@ 24451 f8254 改写  ph$0934c 98>7f
+@ 24456 f8254 派发  idx127[clear_visible_bits@$9dbb/含尾:none] 原字节=7f
+@ 24462 f8256 派发  idx127[clear_visible_bits@$9dbb/含尾:none] 原字节=7f
+合计 派发=2 改写=1 内核=0 写回=0
+@  8622 f7497 改写  ph$1935f 7f>7f
+@  8640 f7497 派发  idx127[clear_visible_bits@$9dbb/含尾:none] 原字节=7f
+@  8652 f7500 派发  idx127[clear_visible_bits@$9dbb/含尾:none] 原字节=7f
+合计 派发=2 改写=1 内核=0 写回=0
+@  8624 f7497 改写  ph$1935f 00>7f
+@  8641 f7497 派发  idx127[clear_visible_bits@$9dbb/含尾:none] 原字节=7f
+@  8653 f7500 派发  idx127[clear_visible_bits@$9dbb/含尾:none] 原字节=7f
+合计 派发=2 改写=1 内核=0 写回=0
+@ 12045 f8901 改写  ph$1935f e5>7f
+@ 12058 f8901 派发  idx127[clear_visible_bits@$9dbb/含尾:none] 原字节=7f
+@ 12066 f8904 派发  idx127[clear_visible_bits@$9dbb/含尾:none] 原字节=7f
+合计 派发=2 改写=1 内核=0 写回=0
+base         BASE     预期=BASE  理由=基线：C28/C29/C31/C32 必须全绿
+            实测 FAIL=[] rc=0
+pinBand0     BASE     预期=BASE  理由=带 0 索引账钉档复算必须全绿（钉档路径可用）
+            实测 FAIL=[] rc=0
+dropK        CAUGHT   预期=CAUGHT:C29  理由=删 6 笔「已被含尾派发拥有」的内核 ⇒ 含尾派发必须拥有内核这条必须红
+            实测 FAIL=["C29(6)"] rc=1
+orphanK      CAUGHT   预期=CAUGHT:C31  理由=把 6 笔内核改挂到本帧与邻帧都没有派发的槽 ⇒ 内核必须有先行同槽派发这条必须红
+            实测 FAIL=["C29(6)", "C31(6)"] rc=1
+idxswap      CAUGHT   预期=CAUGHT:C28  理由=把 6 笔「已拥有内核」的派发索引换成静态无尾索引 ⇒ 无尾索引不得拥有内核这条必须红
+            实测 FAIL=["C28(6)"] rc=1
+pinWrongBand THROW    预期=THROW  理由=拿带 1 的索引账（from=0）跑带 0（from=3227）必须启动即抛，不许静默比较两个带的账
+            实测 FAIL=[] rc=1
+v5tape       THROW    预期=THROW  理由=拿 v5 golden 当输入必须启动即抛：整份没有 @n 序号线＝契约不符
+            实测 FAIL=[] rc=1
+badfile      THROW    预期=THROW  理由=拿不存在的 jsonl 必须启动即抛，不能静默出一堆 PASS
+            实测 FAIL=[] rc=1
+电池合计：{"BASE": 2, "CAUGHT": 3, "VACUOUS": 0, "THROW": 3, "BAD": 0}
+分类口径：CAUGHT=指定判据变红／BASE=基线全绿／VACUOUS=构造性空变异（判据无牙，登记）／THROW=启动即抛／BAD=预期与实测不符
+
+退出码 0（set -e 生效下任何 cmp 不过都会非零退出）
