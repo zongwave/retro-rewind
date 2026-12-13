@@ -6848,3 +6848,21 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 ⑩ 并行线：sabotage（apple-87）本批是基线也是邻居——其 P70b `a2fa486` 由它自己按规程推送，规程文件已升 v4（`/home/ft/wzong/howto_git_push_apple.md`，新增「私有 clone 路线」一节并把 commit/push 步骤原文转达给它）；领域线 Bacon 的 P5c18b 已由它自己提交推送（`666230f`），P5c19（装载条件独立成规则，拟名 R-PARAM-1）待它回报。DD2 本地下一步候选：别名 `sta $45,X` 族宿主归属、P5b51 §8 的 TAIL-AMBIG 35 站、anim6 的 7 次 pre==post、`$03c1,x` 读侧语义。
 
 ⑪ 纪律照旧：R-MOVE-2 不命名、候选派发模型仍称「候选」、`Game::tick()` 不连、golden／idiom／契约／通道／trace 采集器一字未动；sabotage 零改动零 stage；`implementations/rust/**` 属领域线，本批零 rust 文件入库。本段纯追加、零删除。
+
+## 第三十三段（本批＝P5b53 dd2-trace/v4 两条新通道；远端 `6943a10`，基线 origin/main `a7b884f`＝上一段 HANDOFF；本地 main 未推进＝走临时 worktree 私有 index 提交；8 个路径全在 `doubledragon_js/workshop/**`，逐文件 blob 比对 8/8 SAME）
+
+- 批次性质＝**通道批**：零规则落地。不命名 R-MOVE-2、候选派发模型措辞不动、不接 `Game::tick()`、`implementations/rust/**` 零改动、v1/v2/v3 golden 逐字节不动。
+- 交付＝`tapes/trace_play1_v4.jsonl`（6000 帧，采集日志 rd=2479／we=879／na=0）＋`tools/domain_trace.js` 的 `--contract v4`＋只读 golden 的分析层 `tools/trace4_check.js`＋变异电池 `evidence/p5b53_battery.py`＋证据文 `evidence/p5b53_trace_v4_channels.md`。
+- 三键：`rt`＝帧末 `$43..$49` 整字节；`rd`＝派发站 `ph$080c7`（`jmp ($29)` 的 handler 分派入口，槽号＝`$19`）决策现场 `R<槽>:<ii>`；`we`＝`$0316..$031C` 总线写事件 `W<槽>:<ph$写手>:<pre>><post>`（写手由有效地址反解）。动机＝A-6：帧末通道数不出装载次数，窗口内 869 次写只压成 166 次帧末可见改变（C4），所以装载生命周期在 v3 上原理上不可对拍。
+- 两个跨仪器钉值（v4 是第三次独立读数）：C1 写手名册对 P5b8 已发表名册 879 笔/19 站/名册外 0/逐站失配 0/槽分布失配 0；C2 派发读数对 P5b52 已发表读数 rd=2361、槽0 bit7 86/701、槽2 73/714 全中。
+- 新判据 C7 链式恒等＝「写事件流没漏笔」的独立证人（漏中间一笔时逐站计数与帧末闭合可仍自洽，只有链会断）；其专用牙 `--mv-prechg` 实测 `FAIL=["C7(chain=0/init=4)"]` 独红。
+- `rt` 与 `rd` 不可互换：同帧同槽「派发末次读数 vs 帧末 rt」不等 329/2478（C5）。**决策现场的证据只能用 `rd`。**
+- 电池 11 条＝BASE 1／CAUGHT 8／VACUOUS 1／THROW 1／BAD 0。VACUOUS＝登记的真无牙：v4 未含 `$43,x` 写事件流 ⇒ `rt` 没有独立证人（改坏 rt 全绿）。
+- 老口径不动的证人＝当前 `domain_trace.js` 重跑 v1/v2/v3 与已发表 golden 逐字节 `cmp` 全 SAME（v3 首轮报 DIFF 的原因是脚本路径末尾多打一个 `]`，非采集变化）。
+- 量具勘正七条（证据文 §1/§5）：`resolveAt` 条件写反致 879 笔全 `na`；`eaOf` 缺 `md==="J"` 则 f4 开机填充那笔反解不出；钉表键是 `ph$1fd7b`（五位）而非 `ph$01fd7b`；帧末改变 166（含 f3227 边界帧 3 笔，全来自 `ph$08204`）与 163（不含）两种口径都合法、引用须写明边界归谁；电池 `--mv-dropR` 首版在窗口外消耗完配额＝对 C2 无牙；C0 的 `na` 计数读原始行＝变异不可见；`used` 缺 `prechg` 键使注入从未发生（`undefined < n` 恒假）＝**变异静默不生效只能靠预期写死后实测暴露**。
+- 本批不证明：`rt` 无证人；不证任何玩法语义（名册恒等只证「这些 PC 写过这些地址这些值」，不证装载/清零/透传）；不证 `$43,x` 的写手与时机；`na=0` 不覆盖数据相关变址的别名写形态；范围限 play1 单盘 f>=3227。
+- 开放项：`$43,x` 写事件流是否入 v5（给 `rt` 配证人）；帧末 dist 值域里 `255` 的来源（写事件 post 值域只有 [0..5]）；`$03c1,x` 语义；别名 `sta $45,X` 族宿主归属；P5b51 §8 的 TAIL-AMBIG 35 站。
+- 并行线：apple 的 sabotage 入库规程升到 v4 并已把要点送进其 tmux `apple-87` 活动轮次（排队投递，未打断）；领域线 Bacon（`01a267cd…`）已收到 A-5/A-6 交付口径（决策现场用 `rd` 不用 `rt`；装载事件用 `we` 写手 PC 与 C6 的 post 谱；166/163 口径差异）。
+- 下一批候选（P5b54）：`$43,x` 写事件流入通道、`d=5` 来源、别名 `sta $45,X` 族宿主、TAIL-AMBIG 35 站。
+
+纪律不变：R-MOVE-2 不命名、`Game::tick()` 不连、sabotage 零改动零 stage、`implementations/rust/**` 属领域线。**先证明规则，再让 Rust 拥有规则。**
