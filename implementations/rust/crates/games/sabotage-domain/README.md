@@ -386,6 +386,58 @@ Still out: who owns the `$42F5` window's 5-byte stride (the shell records are 9
 bytes wide), the shrapnel body the tail pushes (P70b's), page freshness within a
 frame, and the `$81` screen gate as a domain contract.
 
+### P74b: where `$81` comes from — the per-slot ritual, `$69E3-$6A11`
+
+P74a pinned what one drawer call does; `bomb_detonation_step` had been taking
+`video_contact: [bool; BOMB_SLOTS]` since P70b with a doc note that nothing in
+the domain can compute it. `domain_bomb_screen_tests` (11 cases) runs the caller
+— the per-slot pass ritual inside `$69D6` — and lands the missing computation as
+`Screen::bomb_pass` plus `bomb_sprite_passes`, so the divergence
+moves from "no domain contract exists for this input" to "the tick carries no
+page".
+
+- **the flag is per slot**: `$69DF lda #$00` / `$69E1 sta $81` sits inside the
+  `$6A7E`/`$6A83` slot loop, and the machine is read at `$6A12` — the first
+  instruction after the draw, before `$6A15 dec $7F` and long before
+  `$6A65 ldy $81`, which the routine only reaches once `y` passes `$9B`. Two
+  slots share one page and do not share one flag.
+- **the erase pass cannot raise it**: a record with `old_status != 0` merges its
+  **`old_*` triple** with the `$7F` latch clear (`$69DB`), so that pass reports
+  contact and `$81` still stays down — the same leg, the same eight bytes, a
+  different answer to the same question.
+- **the armed pass draws the pre-motion triple**: `$6A03`/`$6A08`/`$6A0B` read
+  `bomb_y`/`bomb_x_hi`/`bomb_x_lo` before `$6A17-$6A5E` integrates them, so the
+  contact that can detonate a bomb is always the contact one frame behind the
+  record. A byte on the sprite's top row (exclusive to the pre-motion draw) and a
+  byte four rows lower (exclusive to where motion will draw) separate the two
+  readings on the machine: only the first raises the flag and detonates.
+- **slots are coupled through the page**: `$6A7E`/`$6A83` run slot 0 first, so a
+  slot raises the flag on pixels its neighbour merged moments earlier — with a
+  dark page and both slots pending at one triple the machine reads
+  `[false, true]`, and `[false, false]` once the neighbour is idle.
+- **a pass leaves no ghost**: erasing the frame's old sprite and drawing the new
+  one leaves the old rows dark again, over the whole 8 KiB page against the
+  domain.
+- **the frame recipe is the machine's order**, and the doc says so: passes (read
+  pre-motion) → `update_bombs` → `bomb_detonation_step` (reads post-motion `y`).
+  Calling the passes after the motion would draw and test the wrong row.
+- **contract**: `bomb_pass` panics when the sprite's last row leaves the
+  192-entry line table and, through `xor_draw`, when a byte leaves the page; the
+  frame index panics past 6 because `$6BC7` ends exactly where `$6BCE` begins — a
+  frame of 7 would read sprite bytes as a cursor. The machine guards neither;
+  `$6A90` indexes the row table straight from `$77`, which is how P74a's deep-row
+  draws were possible.
+- **fixture trap (paid in a debugging pass)**: the nine bomb fields at
+  `$6B49` are two bytes wide, so zeroing them with a per-field stride-4 loop
+  writes `$6B5B`/`$6B5C` and silently blanks the first two `bomb_dx` entries —
+  the bomb then falls straight down and the domain disagrees about its frame
+  index. The block is `$6B49..=$6B5A`, and `boot()` says so.
+
+Still out: page freshness within a frame (what P71's frame-level feed is for),
+the leg's `$42F5` kill scan (P74a's, and every case here runs with that window
+asserted empty), the shrapnel a detonation spawns (P70b's), and the tick owning a
+page — `clock::tick` still supplies `[false; BOMB_SLOTS]`.
+
 ## Snapshot shape
 
 - scores: raw BCD pairs plus decoded decimal values;

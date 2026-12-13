@@ -10,7 +10,7 @@ use crate::entities::{Bomb, Flier, Para, Shell, Shrapnel};
 use crate::rules::{
     add_score, para_pair_collision, shell_hits_bomb, shell_hits_flier, shell_hits_para,
     shrapnel_hits_flier, shrapnel_hits_para, subtract_score_clamped, table_at, ShrapnelParaHit,
-    FLIER_BMP_WINDOW, FLIER_SUB_IMAGE, FLIER_THRESHOLDS, PARA_THRESHOLDS,
+    BOMB_IMAGES, FLIER_BMP_WINDOW, FLIER_SUB_IMAGE, FLIER_THRESHOLDS, PARA_THRESHOLDS,
 };
 use crate::score::{Bcd16, Fixed8x8};
 use crate::screen::Screen;
@@ -262,10 +262,13 @@ pub struct BombDetonationWorld<'a> {
 /// and the flag arrives as a per-slot input: the rendering-owning caller
 /// reports whether the bomb's active sprite draw touched a lit pixel at the
 /// bomb's pre-motion position this frame (the erase draw runs with the flag
-/// latch `$7F` clear and never sets `$81`; only the active draw does). The
-/// tick has no screen model and supplies `[false; BOMB_SLOTS]` — a
-/// registered divergence: contact-band detonations do not fire inside the
-/// tick; the positional leg fires either way.
+/// latch `$7F` clear and never sets `$81`; only the active draw does).
+/// P74b gives that input a source inside the domain: [`bomb_sprite_passes`]
+/// computes it from the page the caller owns, so a page-owning caller no longer
+/// has to invent it. The tick still has no screen model and supplies
+/// `[false; BOMB_SLOTS]`, so the registered divergence narrows rather than
+/// closes — it now lives inside the tick (contact-band detonations do not fire
+/// there; the positional leg fires either way) instead of at this boundary.
 ///
 /// A detonating record (`$6A6D-$6A7C`):
 ///
@@ -315,6 +318,90 @@ pub fn bomb_detonation_step(
         // `$6A77-$6A79`: arm the gun-destroy timer.
         *world.exploding_gun_counter = 0xff;
     }
+}
+
+/// The sprite the machine merges for a bomb's frame index: `$6A8B lda
+/// `$6BC7,X` turns the index into a row offset and `$6AA3 lda $6BCE,X` reads
+/// eight bytes from there, which the domain already keeps as
+/// [`BOMB_IMAGES`](crate::rules::BOMB_IMAGES) — this function adds no second
+/// copy of the table.
+///
+/// # Panics
+///
+/// Panics on a frame index past 6. The machine would read past the 7-entry
+/// cursor table into the sprite data itself, but no in-contract record can
+/// produce one: [`update_bombs`] wraps the frame mod 7 with a single `sbc
+/// #$07`/`adc #$07` and every `BOMB_DX` entry is `<= 3`, so a frame that starts
+/// in `0..=6` stays there.
+fn bomb_image(frame: u8) -> &'static [u8; 8] {
+    assert!(
+        usize::from(frame) < BOMB_IMAGES.len(),
+        "bomb frame {frame} is outside the 7-frame cursor table at $6BC7"
+    );
+    &BOMB_IMAGES[usize::from(frame)]
+}
+
+/// `$69E3-$6A11`: the two sprite passes the bomb frame routine runs per slot, as
+/// a page mutation plus the `$81` flag the draw pass leaves behind.
+///
+/// Per slot, in the machine's order:
+///
+/// 1. `$69DF lda #$00` / `$69E1 sta $81` — the flag is **per slot**, not per
+///    frame, even though the two slots share one page;
+/// 2. `$69E3 lda $6B49,X` / `bne` — a record with `old_status != 0` erases
+///    itself at the **`old_*` triple** (`$69E8`/`$69ED`/`$69F0` load row, column
+///    and frame, `$69F4` calls the leg; the latch `$7F` is clear for this pass, so
+///    it can report contact but never raises the flag);
+/// 3. `$69F9`/`$69FC` mirror `status` into `old_status` — [`update_bombs`]
+///    performs the same mirror as its first step, so this pass leaves the records
+///    untouched;
+/// 4. `$69FF beq $6A7E` — an inactive record is not drawn at all;
+/// 5. `$6A01 inc $7F` arms the latch and the leg runs on the **pending triple**
+///    (`$6A03`/`$6A08`/`$6A0B`, read *before* `$6A17-$6A5E` integrates the
+///    motion): the bomb on screen is always one frame behind the record, and the
+///    contact that can detonate it is the contact at that older position. This
+///    pass's answer becomes the slot's flag.
+///
+/// Slot order matters and is the machine's: `$6A7E inx` / `$6A83 jmp $69DD` runs
+/// slot 0 first, and slot 0's bytes are already in the page when slot 1's sprite
+/// is merged, so a slot can raise the flag on pixels its neighbour drew.
+///
+/// # The frame recipe
+///
+/// ```text
+/// let flags = bomb_sprite_passes(&mut page, &bombs);   // $69E3-$6A11
+/// update_bombs(&mut bombs);                            // $6A17-$6A5E
+/// bomb_detonation_step(&mut bombs, &mut world, flags); // $6A61-$6A7C
+/// ```
+///
+/// The order is the machine's, not a style choice: the passes read the pre-motion
+/// triple while the detonation check reads the post-motion `y`, so calling this
+/// after [`update_bombs`] would draw and test the wrong row.
+///
+/// This is the input [`bomb_detonation_step`] has always asked for by name. What
+/// it still does not model is the leg's shell-collision scan (`$6AE2` onwards,
+/// the `$42F5` window that can retire a bomb mid-draw), which touches neither
+/// the page nor `$81`.
+///
+/// # Panics
+///
+/// Panics when a triple falls outside [`Screen::bomb_pass`]'s contract (a row
+/// whose sprite leaves the line table, or a frame index past 6). Records the game
+/// can reach stay inside it: a live bomb detonates at `y >= $AC` long before its
+/// sprite can leave the table.
+pub fn bomb_sprite_passes(page: &mut Screen, bombs: &[Bomb; BOMB_SLOTS]) -> [bool; BOMB_SLOTS] {
+    let mut flags = [false; BOMB_SLOTS];
+    for (slot, bomb) in bombs.iter().enumerate() {
+        // `$69E3`/`$69F4`: erase where the record was drawn last frame.
+        if bomb.old_status != 0 {
+            page.bomb_pass(bomb.old_y, bomb.old_x_hi, bomb_image(bomb.old_x_lo));
+        }
+        // `$69FF`/`$6A0F`: draw where the record stands now, armed.
+        if bomb.status != 0 {
+            flags[slot] = page.bomb_pass(bomb.y, bomb.x_hi, bomb_image(bomb.x_lo));
+        }
+    }
+    flags
 }
 
 /// `$4D4A`: the landing row for each ground height 0..=15 — ground 0 stops

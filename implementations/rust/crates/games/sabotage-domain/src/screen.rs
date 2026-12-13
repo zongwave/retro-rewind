@@ -28,7 +28,7 @@
 //! ([`crate::rules::x_pixel_to_column`] / [`crate::rules::x_pixel_mask`], pinned
 //! against RAM in `sabotage-semantic`'s `domain_rules_tests`); what was missing
 //! is the **row** table, which is not a formula the game can be trusted to mean:
-//! [`HIRES_ROW_HI`]/[`HIRES_ROW_LO`] are the 160-byte pair at `$4D5E`/`$4E1E`,
+//! [`HIRES_ROW_HI`]/[`HIRES_ROW_LO`] are the 192-byte pair at `$4D5E`/`$4E1E`,
 //! pinned byte for byte against machine RAM in `domain_screen_pin_tests`.
 //!
 //! # The merge is an XOR, so the page is a parity surface
@@ -318,6 +318,56 @@ impl Screen {
             // $6AA7 cmp <sprite> / $6AAA beq: equal means the page was dark.
             contact |= merged != bit;
             self.page[offset] = merged;
+        }
+        contact
+    }
+
+    /// `$6A87-$6AC7`: one bomb sprite pass — the drawer the bomb routine calls
+    /// twice per slot, to erase (`$69F4`) and to draw (`$6A0F`).
+    ///
+    /// The leg merges a **2 columns x 4 rows** sprite: `$6A89 sta $79` with
+    /// `#$04` rows, the line address re-read from the same `$4D5E`/`$4E1E` pair
+    /// the probe uses (`$6A92`/`$6A97`) and `$77` stepped once per row
+    /// (`$6A9C inc $77`), so the four rows are **consecutive**; the two sprite
+    /// bytes of each row land at `line + Y` and `line + Y + 1`
+    /// (`$6AA3`/`$6AA5`, then `$6AAF iny` and `$6AB3`/`$6AB5`).
+    ///
+    /// The return value is the leg's contact question — `$6AA7 cmp $6BCE,X` on
+    /// the **stored** byte, whole and unmasked — folded over all eight bytes.
+    /// Whether that becomes `$81` is the caller's decision, because the leg gates
+    /// it on the `$7F` latch (`$6AD4 lda $7F / beq $6B1C`) and the erase pass runs
+    /// with the latch clear: [`crate::updates::bomb_sprite_passes`] is the caller
+    /// that knows which of the two passes counts, so this function deliberately
+    /// takes no `arm` parameter rather than guessing one.
+    ///
+    /// Contact does **not** end the pass. `$6AC9`/`$6ACF` are entered by `jsr`,
+    /// and their shared tail ends in `rts` at `$6B1C`, which pops the `jsr`'s own
+    /// frame — so the leg resumes at `$6AAF`/`$6ABF` and merges the rest of the
+    /// sprite (and the shell-kill path reaches the same `rts` through `$6B0C jmp
+    /// $6B18`). That is why this is [`Screen::xor_draw`] per row rather than an
+    /// early exit on the first unequal byte.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the sprite's last row leaves the line table
+    /// (`row + 3 >= HIRES_ROWS`), and — through [`Screen::xor_draw`] — when a
+    /// merged byte falls outside the page. The machine guards neither: `$6A90`
+    /// indexes the row tables with `$77` as a byte register, which is exactly how
+    /// P74a's row-160/163/187 draws were able to write real page bytes; the
+    /// domain stops at the table instead of reading past it. A left column of 40
+    /// is **not** a panic: the right byte then lands at `line + 41`, inside the
+    /// page but past the 40 visible columns, so it merges like any other byte.
+    pub fn bomb_pass(&mut self, row: u8, col: u8, sprite: &[u8; 8]) -> bool {
+        assert!(
+            usize::from(row) + 3 < HIRES_ROWS,
+            "a sprite whose top row is {row} runs off the {HIRES_ROWS}-row line table"
+        );
+        let mut contact = false;
+        // The frame is four rows of two bytes, in row-major order: `$6ABF dey`
+        // / `$6AC0 inx` / `$6AC1 inx` step the sprite two bytes per row.
+        for (row_off, pair) in sprite.as_chunks::<2>().0.iter().enumerate() {
+            let line = hires_line(row + u8::try_from(row_off).expect("four rows per frame"));
+            contact |= self.xor_draw(line + u16::from(col), pair);
         }
         contact
     }
