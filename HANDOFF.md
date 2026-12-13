@@ -6983,3 +6983,29 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 ⑧ 交领域线口径＝`ph$1037e` 是由 `$43` 自身低 7 位决定的三循环路由（106→107→101→106），领域上是「状态自己在几个动画／运动 handler 之间前进一格」而不是外部派发；任何「谁写了索引」的表述必须带寄存器（sty 站由 `ldy #imm` 决定，不由 A 决定）；候选集包含观测值只是覆盖性检查，不要把 `alts` 当状态机取值域，也不要从「候选有哪些」跳到「玩家意图」。已投 sub-agent（Bacon）。
 
 ⑨ 并行线与操作侧留痕＝sabotage 入库规程升到 v8：`/home/ft/wzong/sab_commit.sh` 的作者可用 `SAB_COMMIT_NAME`／`SAB_COMMIT_EMAIL` 覆盖（缺省 wuyi），清单 `/home/ft/wzong/sab_list_hint.txt`（与 `/tmp` 同名副本同步）按 `git status` 重导成 45 项、新增 `domain_screen_pin_tests.rs`（首版 44 项是 `sed 's/^.[ ?]*//'` 的字符类里没有 `M`，`M ` 前缀没剥掉，整批会报 `MISSING`）；tmux `apple-87` 队列里那条写着 44 项的旧消息用 `shift+←`（它界面自标的 edit last queued message）拉回输入框再 `Ctrl+U` 清空，补投更正（没按 `Esc`，它当前回合没被中断）。它名下 45 个文件仍未提交，远端 sabotage 最新仍是 `a2fa486`；本批 22 个路径全部逐 blob 验 SAME，`implementations/rust/**` 与 sabotage 零 stage。本段纯追加 20/0（`git diff --numstat` 实测）。纪律不变：R-MOVE-2/3 不命名、`Game::tick()` 不连、sabotage 零改动零 stage、`implementations/rust/**` 属领域线。
+
+## 第四十段（本批＝P5b60 臂条件账＝`sty $43,X` 四站这一次为什么写这个值；远端 `ca2fea1`，基线 origin/main `98fd407`＝sabotage P72b；23 个路径全在 `doubledragon_js/workshop/**`（全新增，零已发表文件改动），逐文件 blob 比对 23/23 SAME）
+
+① 选题＝答 P5b59 挂的账「`ph$184af`／`ph$182f1` 的臂前是 `bcs`／`bpl`，进位与正负来源没查」。这一层不是"谁写了索引"（P5b58 已答），也不是"这一次取哪条臂的候选"（P5b59 已答），而是**什么条件把执行送到这条臂上、那个条件由谁决定**。零规则落地：不命名 R-MOVE-2／R-MOVE-3、不接 `Game::tick()`、Rust 领域 crate 与 golden／采集器／已发表判据工具／idiom 文档一字未动。
+
+② 量具四层，★旗标配方求值只有一份实现 `tools/armcond_recipe.js`（静态层与分析层 require 同一份＝不许各写一份；任何读数缺失一律 `bad=true`，宁可报"没证人"不许蒙一个走向）：`armcond_sty_static.js`（静态层，不跑机器：守护分支／臂分支／旗标来源三分／`ldy` 割集）→ `armcond_sty_life.js`（动态层，跑机器采 E/B/O/L/S/W/R 七层现场，挂点全部由静态产物 `evidence/p5b60_static.json` 推导＋逐条字节自检）→ `armcond_sty_pred.js`（分析层 C0..C5）＋ `evidence/p5b60_witness_static.py`（已发表静态件三条证人）。
+
+③ 静态读数（与带无关）＝已证例程 919、CFG 节点 20713、`$43,x` 写手 117 站里 `sty $43,X` 恰好 4 站；分支合计 31＝守护 9＋臂 22，可复算 26／UNSUPPORTED 5，静态定死 恒taken 1；★旗标来源三分 **inline 26／jsr 5／entry 0**；四站 `ldy` 割集＝是 4/4（删掉这些 `ldy #imm` 装载点，入口到不了那条 STY）。
+
+④ 结论一 **值是从立即数表里挑一条，不是算出来的**＝四带 239 笔 sty 逐笔写入值＝本次调用内最后一条 `ldy #imm` 的立即数（C1 mismatch／outOfSet 四带全 0）；带内只用候选值域的一小撮——`184af` 静态 9 值带内只见 2d／2f／33，`182aa` 只见 3b，`182f1` 只见 50／51，`1827a` 四带 0 笔（值域宽窄≠频度，与 P5b59「名册宽窄≠游标推进频度」同形）。
+
+⑤ 结论二 **五条 `bcs` 臂把判定权交给子程序**＝来源是 `jsr $84c6`(×2)／`$8587`／`$853c`／`$8564`；静态层按 fail-closed 判 UNSUPPORTED（链顶先撞上 `jsr`）不硬凑配方，动态层挂在那条 jsr 的**返回址**取回传旗标，C4 四带样本 28／219／28／304，进位矛盾 0、走向矛盾 0、无返回址读数 0 ⇒「分支现场进位＝那次 jsr 带回的进位，且 jsr 与分支之间没有别的旗标改写者」；★这四条子程序内部算什么本批一个字不解释。
+
+⑥ 结论三 内联臂的位从哪个字节读＝`lda $0446,X`→N（四站共用这张槽位状态字节）、`cmp $827d,X`／`$8280,X`／`$82c5,X`→C|Z、`and #$c0`／`#$c`／`#$8`→Z|N、`asl a`→C 且吃的是**入口 A**（调用方交给例程的现场，不是站内读数）；`ldy #$4f` 使 `bne ph$182de` 静态定死恒 taken，但**四带零样本＝这条定死至今没有动态证人**（登记 OBS，不写成成立）。
+
+⑦ 结论四 **「有资格写」≠「带内写了」**＝`ph$1827a` 静态在册、四带 0 笔，且带 0／带 2 它的宿主例程 `window_state35_8253` 各被调用 19 次，19 次全被守护分支挡在那条 STY 之前。
+
+⑧ 交付跑＝四带动态层各两跑逐字节相同（且与上一轮同名文件逐字节相同）＋分析层各两跑 stdout 与 pinout 逐字节相同＋四带 FAIL 全空（C0 other=0／未反解 W=0；C2 矛盾 0；C3 一致 151／374／155／553 缺读数 0 同调用内算子多笔 0；C4 矛盾 0；C5 逐站 S=W 且值多重集相同）；电池＝**BASE2／CAUGHT6／VACUOUS1／THROW3／BAD0**；复现 `bash evidence/p5b60_runs.sh`（静态层可重复生成＋三条已发表件证人＋老契约证人 `trace6_order` 与 `p5b59_runs.sh` 全过）。
+
+⑨ ★量具自纠六条（证据文 §8）＝(a) 电池首版**两条构造性空变异跑成 BAD**：obs 靶子取 `sorted(keys)[0]` 恰好是配方入口伪键 `entry_a`（没有 mem、也不被 `a_load` 读＝"注入域必须等于判据读取域"同错再现），recipe 靶子改 `and #$c0→#$ff` 而那条分支只判 C（`and` 只动 N/Z）⇒ 新靶子规则跑前写死"必须纸面上可证明被判据读到的那一位一定翻"；(b) 头注勘正——原写"把 `armcond_static.js` 的 `--json` 产物与 `p5b51_sites.json` 逐字节比对当证人"实跑不成立（那份归档只有 `sites4a` 一个键），换成三条能成立的投影证人（cfgNodes 20713 相等／`writers43` 里 sty 四站逐站相同／`sites4a` 99 条三元组同序相同）；(c) 静态层首版 CFG **一条跨例程边都没建**（本核 `dec()` 只在相对分支上填 `target`，jsr/jmp 走 `o.abs` ⇒ `nodes.has(undefined)` 全 false，CFG 碎成直线整批走空）；(d) 挂点安装顺序＝执行顺序，`[E]` 必须最后装（首版 `[O]` 跑时 CS 未建立 ⇒ 假丢弃 65／176／67／275 笔）；(e) 解码器 `text` 把 `ph$1845c`／`ph$18299` 打成 `asl #$90`——6502 没这条指令，真语义 `ASL A`（`md="c"`、`len=1`），判据取 `mn+md+len` 不受影响，但照 text 读代码的人会读出一条不存在的指令；(f) 零样本三层一律降 OBS 不升格。
+
+⑩ 本批不证明＝不证因果（自然运行下的现场复算，**无定点干预**）；不证那四条子程序算什么；不证静态名册穷尽（CFG 过近似只保证"报出的条件成立"）；不证带内未出现的臂永不被走到；不给玩法语义（`$0446,X`／`$827d,X`／`$82c5,X` 含义一个不解释）。开放项＝bcs 臂子程序谓词、`ph$1827a` 守护在什么场景带才放行、`ph$182de` 定死条的动态证人、各带 10~15 条零样本臂分支、★定点干预（翻 `$0446,X` 的 bit7／翻一次 jsr 的进位，看臂与最终索引是否按预测改变）。
+
+⑪ 交领域线口径＝索引值＝**候选表＋选择条件**，不要写成算术派生值；不要引用静态值域当带内取值域；那五条 `bcs` 臂在谓词取证完成前**不得写成条件表达式**（写"由未取证的子程序谓词决定"合法，猜条件是违规）；"例程被调用"≠"写了索引"。已投领域线 sub-agent。
+
+⑫ 并行线与操作留痕＝sabotage 远端 `98fd407`（P72b；tmux apple-87 那条卡在输入框/队列的旧消息已用 shift+← 撤回并补投 v9 更正，其 8/8 文件逐字节 SAME，无需再处理）、领域线最新 `b91b7e2`（P5c19b）；本地 main 仍停在 `98de300`（不要推、不要 reset，共享区禁 reset）；共享区 `git status` 本轮实测 309 条里 **297 条是假在飞**（逐 blob 比对与 origin/main 相同），真在飞只有 sabotage 线名下两件（`sabotage-semantic/src/lib.rs` 与未跟踪的 `domain_sound_wiring_tests.rs`，apple 名下）＋两个 `p5b52_ivdiff_*.txt`（P5b52 遗留、已发表证据文没引用它们 ⇒ 本批不补档，谁先引用谁补）；共享区 `HANDOFF.md` 本段已同步成"远端版＋本段"（改前实测本地独有行 0 条，安全）。纪律不变：R-MOVE-2/3 不命名、`Game::tick()` 不连、sabotage 零改动零 stage、`implementations/rust/**` 属领域线零 stage。
