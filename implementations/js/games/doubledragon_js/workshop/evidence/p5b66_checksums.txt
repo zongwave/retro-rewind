@@ -1,0 +1,18 @@
+# P5b66 归档件校验（事件级 jsonl 不入库；pin 读数由 sha256 钉住）
+# 生成：bash evidence/p5b66_runs.sh <runDir> && python3 evidence/p5b66_battery.py <runDir> && python3 evidence/p5b66_fill.py <runDir> evidence/p5b66_battery_out.txt
+# run 目录＝/tmp/p66i1557（四带两跑逐字节相同，见 p5b66_runs.sh 的 SAME 行）
+dfc73960274f3f68fbb19261f889c18bea211e6bbac03da46e9616dbf53d5a07  p5b66_pin_band0.json
+05205d04b6a0e522665fd38c7f9100d40aba26ff679d846a05a68eec48c655b5  p5b66_pin_band1.json
+8ccd08f4ecf25af06fb648d3fce3521d65d13e6f7e2f1c9855aa4f7e9400e74e  p5b66_pin_band2.json
+08b272876202c8e051f1d8d6e3089f452c892bc987da32b0907ac4f139f2652f  p5b66_pin_band3.json
+53c8a2a2abc9ac878e9ff15562f445122474f02a0edf5180c6e54216b4415db7  p5b66_gate_full.txt
+599f008dfd98b377a8b289b39a7fa085889ac7b062d09c704849d909a55b1051  p5b66_battery_out.txt
+f30338ad66efb6f22b7b1be416447f3c5ff16849c6fc061de759e1d13dcdc24f  p5b66_tag43_writers.md
+be6a7d0a1e7ab21d4021c9bc87bc11916c5dfdad1819f482293696037ae55c4e  p5b66_witness.py
+40209b453056ee72affa791bf9a9d7e844c3fa0c0175c894304f511e2e0865f9  p5b66_battery.py
+519483bd33f3c99d34fda8417f4a658a51656d752d0502f8757f0bcec23a7deb  p5b66_tables.py
+049d97ea763f8d3bfc0d40181c9a5fc7ff25cc890d67d416a1e010c1bb052f8d  p5b66_fill.py
+a50ce789a48a5180aa78d0ff81e15c725cea3685478b3db589cc2592585ab1f1  p5b66_runs.sh
+42e89ece568b6a15e969c85a3963488de0086d9b0bafd876eedbd08fc4dde84d  ../tools/tag43_static.js
+a7904912dcdefc35843abe8e18ea6e550a4222f69ef0f57acecee6026805c069  ../tools/tag43_census.js
+9bdd7210eb2b84f0e43275758126bf04e592515a1db159f8f244b5f33e5d2ce1  ../tools/animtag0316_static.js

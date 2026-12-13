@@ -1,0 +1,32 @@
+M00 BASE 基线全绿 rc=0 OK
+M24 VACUOUS 索引公式去掉 &0x7f 掩码：四带 24397 笔决策读逐一验证 (raw7<<1)&$ff 与 ((raw7&$7f)<<1)&$ff 全等 ⇒ 掩码是冗余写法，删除它不构成变异（机械证人：全等）
+M01 route 值改 1 位（回放恒等应红）                       期望=B★     实得=A,B★     CAUGHT
+M02 route 的 slot≠x（扫描号与变址号必须一致）                期望=B★     实得=A,B★     CAUGHT
+M03 首读事件序 s 改成比后续更小（流序判据应红）                    期望=A      实得=A,B★     CAUGHT
+M04 派发读侧塞一笔 tag$0C（双通道判据应红）                    期望=C      实得=A,B★,C   CAUGHT
+M05 anim_tag 入口执行数改成 3（休眠判据应红）                 期望=D      实得=D        CAUGHT
+M06 观测站指令窗换成解不出的字节（独立解码应红）                     期望=E★     实得=E★       CAUGHT
+M07 写事件 PC 与指令长度矛盾（E★长度检查应红）                   期望=E★     实得=E★       CAUGHT
+M08 观测站挪到已证段外（UNPROVEN 应红）                     期望=F★     实得=F★       CAUGHT
+M09 带 0 开机快照改 1 位（四带一致性应红）                     期望=G      实得=G        CAUGHT
+M10 c7 低7==#$21 计数虚增 1（H 应红）                   期望=H      实得=H        CAUGHT
+M11 tagHist pin 与事件流不一致（A 应红）                  期望=A      实得=A        CAUGHT
+M12 routeBit7 pin 与事件流不一致（A 应红）                期望=A      实得=A        CAUGHT
+M13 静态层 instr 少 1（与 P5b64 对账应红）                期望=I      实得=I        CAUGHT
+M14 名册摘掉一站（名册内部一致性应红）                          期望=I      实得=I        CAUGHT
+M15 距离站的槽选择子改成与角度站同源（J 应红）                     期望=J      实得=J        CAUGHT
+M16 已链接站间隔改成 40＞预算（J 应红）                       期望=J      实得=J        CAUGHT
+M17 名册外非变址站（基址不在族区间；F2 应红）                     期望=F2★    实得=E★,F★,F2★ CAUGHT
+M18 派发落点改一个高位（K★表复算应红）                         期望=K★     实得=K★       CAUGHT
+M19 工具自报的表复算向量换成 $00$00（K★两路对照应红）              期望=K★     实得=K★       CAUGHT
+M20 决策读 raw7 改 1 位（决策读回放应红）                    期望=B★     实得=A,A2,B★,K★ CAUGHT
+M21 决策读只改 bit7（掩码后索引不变⇒B★ 红而 K★ 不该红）           期望=B★     实得=A,B★     CAUGHT
+M22 gap 字段与 s7−s 脱钩（A 的 gap 口径应红）              期望=A      实得=无料      VACUOUS（带 0 首读与决策读之间没有任何写手插入（gap 恒为 0）⇒ 无料可改，M22 不作证人）
+M23 dispatchByTag 计数虚增 1（A2 pin↔流应红）           期望=A2     实得=A2,L★    CAUGHT
+M25 把一个 handler 换成 M 外 ⇒ 带 0 与 P5b9 的 1620/741 对账应红 期望=L★     实得=L★       CAUGHT
+M26 写手起始 PC 全部退回未回解（A1 归属口径应红）                 期望=A1     实得=E★,A1    CAUGHT
+M27 一个 $43 头槽改成内槽（跨批名册等值应红）                    期望=N★     实得=N★       CAUGHT
+T 工具侧 --budget 1   期望=红 实得=红 CAUGHT
+T 工具侧 --budget 40  期望=绿 实得=绿 CAUGHT
+总计 BASE=1 CAUGHT=27 RED=0 REGISTER=0 VACUOUS=2 BAD=0
+BATRC=0
