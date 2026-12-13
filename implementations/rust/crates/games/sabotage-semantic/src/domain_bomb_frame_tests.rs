@@ -976,3 +976,108 @@ fn a_fall_through_the_tick_leaves_the_page_exactly_as_it_found_it() {
         "a retired bomb left its sprite on the page"
     );
 }
+
+/// P74f: a **detonation** retires a record the way a kill does — the sprite it merged
+/// this frame is owed to the next frame's erase pass, and the debt is paid once.
+///
+/// No scan window and no score here, so this separates the lifecycle from the kill
+/// path: owing an erase is what leaving the stage costs, however you leave it. Three
+/// frames of one page object per side, with the fragment block, `$42E8`, the RNG and
+/// the whole 8 KiB page compared every frame and nothing excused.
+///
+/// The fixture pre-lights both footprints with the sprite's own bytes, because that is
+/// the cheapest way to give the draw pass a contact (the detonation needs one, per
+/// [`the_contact_band_needs_a_page_to_detonate`]) — and pre-lighting means each merge
+/// **cancels** what was there. So the page this fall leaves is dark, and frame 2's
+/// erase pass, being XOR, writes the owed sprite back. Both sides agree byte for byte
+/// either way; what is asserted is which addresses move in which frame.
+#[test]
+fn a_detonated_bomb_owes_next_frames_erase_and_pays_it_once() {
+    // Standing one row above the drawn row, whose pixels the draw pass will hit.
+    const STANDING: Triple = Triple::new(0x9b, 20, 0);
+    const DETONATING: Triple = Triple::new(0x9c, 20, 0);
+    let standing_bytes = sprite_bytes(STANDING.row, STANDING.col, STANDING.frame);
+    let drawn_bytes = sprite_bytes(DETONATING.row, DETONATING.col, DETONATING.frame);
+    let mut lit = standing_bytes.clone();
+    lit.extend(drawn_bytes.clone());
+    let mut m = Case::new([Slot::established(STANDING, DETONATING), Slot::IDLE])
+        .lit(lit)
+        .boot();
+    let mut domain = DomainSide::from_machine(&m);
+    let page_of =
+        |m: &SemanticMachine| -> Vec<u8> { (0x2000..0x4000u16).map(|addr| m.peek(addr)).collect() };
+    let moved = |before: &[u8], m: &SemanticMachine| -> Vec<u16> {
+        (0x2000..0x4000u16)
+            .filter(|addr| m.peek(*addr) != before[usize::from(*addr - 0x2000)])
+            .collect()
+    };
+    let addresses = |bytes: &[(u16, u8)]| -> Vec<u16> {
+        let mut addrs: Vec<u16> = bytes.iter().map(|(addr, _)| *addr).collect();
+        addrs.sort_unstable();
+        addrs
+    };
+    // Frame 1 — erase what stood, merge over the lit pixels (the contact), move,
+    // detonate.
+    let first = domain.frame();
+    machine_frame(&mut m);
+    domain.assert_matches(&m, "frame 1 (the detonation)");
+    assert_eq!(
+        first.active_count, 1,
+        "the frame counts the bomb it started with"
+    );
+    assert_eq!(m.peek(STATUS), 0, "a bomb drawn over lit pixels detonates");
+    assert_ne!(
+        m.peek(GUN_TIMER),
+        0,
+        "and the tail armed the gun-destroy timer"
+    );
+    // No address set for this frame: the two footprints overlap by three rows, so at
+    // an address the erase pass clears and the draw pass re-lights to the same byte
+    // the frame is a net zero. Which bytes those are is byte-by-byte arithmetic the
+    // whole-page compare above already checks; the sets worth naming are the two
+    // frames below, where the page work is one sprite and then nothing.
+    // The motion step mirrored the drawn position, so this read is the address the
+    // next frame's erase pass will walk.
+    let owed = sprite_bytes(m.peek(OLD_ROW), m.peek(OLD_COL), m.peek(OLD_FRAME));
+    assert_eq!(
+        owed, drawn_bytes,
+        "the debt is the sprite this frame merged"
+    );
+    let before = page_of(&m);
+
+    // Frame 2 — the debt comes due, and it is the frame's only page work.
+    let second = domain.frame();
+    machine_frame(&mut m);
+    domain.assert_matches(&m, "frame 2 (the owed erase)");
+    assert_eq!(
+        second.active_count, 0,
+        "a retired record is not counted twice"
+    );
+    assert_eq!(
+        moved(&before, &m),
+        addresses(&owed),
+        "frame 2 moved exactly the owed sprite"
+    );
+
+    // Frame 3 — settled: a record still sitting in RAM owes nothing further.
+    let before = page_of(&m);
+    domain.frame();
+    machine_frame(&mut m);
+    domain.assert_matches(&m, "frame 3 (the debt is settled)");
+    assert!(
+        moved(&before, &m).is_empty(),
+        "the erase pass paid the same debt a second time"
+    );
+    // Frame 4 — and it stays settled. What the bytes actually *hold* is not asserted:
+    // the two footprints overlap by three rows, so a byte can be merged twice, erased
+    // twice and land anywhere; the whole-page compare pins that on both sides, and
+    // what this test is about is which frame moves which address.
+    let before = page_of(&m);
+    domain.frame();
+    machine_frame(&mut m);
+    domain.assert_matches(&m, "frame 4 (still settled)");
+    assert!(
+        moved(&before, &m).is_empty(),
+        "a record four frames dead still touches the page"
+    );
+}

@@ -1421,6 +1421,16 @@ harness 的豁免口子随之降级：击杀类用例的 `lockstep` 从 `assert_
 门禁：**domain lib 313（307+6）**／semantic lib **328（327+1）**／集成 `golden`·`smoke`·`tape_digest` 各 1／fmt 净／clippy `-p sabotage-domain --all-targets` **0**／
 `cargo doc -p sabotage-domain` **20**＝基线／`check_generated.sh` 两 OK。
 本批**不**证明：`reduce_score`（`$5BE6`，两次调用）与 `init_game`（`$5CEC` 开局画分数）那两条路的页面后果——那些帧还不带页面，所以数字只在被炸弹击杀挪动过的地方是活的（开局/扣分组仍属未建模画手）；
+
+**—P74f 落地（退休那一步的页面跨帧账：击杀与引爆都欠下一帧一次擦除，只欠一次）**：
+P74c 的四帧对拍里"待擦除的那一格"是人手工摆的 `retiring` 槽，擦除是**输入**；本批把退休改成**帧内事件**（击杀／引爆），欠账与还账都在帧模型里跑，两边各连跑 3–4 帧再逐字节比——这是页面新鲜度在"实体死亡"这一格上的证据。
+两条新用例（都在语义侧，域侧零改动）：`domain_bomb_scan_tests::a_killed_bomb_owes_next_frames_erase_and_pays_it_once` 与
+`domain_bomb_frame_tests::a_detonated_bomb_owes_next_frames_erase_and_pays_it_once`（后者走无扫描窗口的 `frame()`，所以不含击杀也不动分数）。
+★两边共用的判据形状是三段：**整页零豁免**每一帧 + 下一帧页面动过的地址集合**恰好等于**上一帧画下去的那 8 字节精灵足迹 + 再下一帧**一动不动**。
+足迹的地址不是手写的，是从机器读的 `$6B4F/$6B4D/$6B4B`——运动步在积分**之前**把"本帧画在哪"抄进这三个字段，所以"擦的是上一帧画的那张"由**同一步内的先后顺序**决定，而不是由字段名决定；引爆那条还要先给绘制遍一次接触（点亮足迹，见 `the_contact_band_needs_a_page_to_detonate`），
+代价是这些格子的合并变成抵消，于是本批只钉"哪一帧动了哪些地址"，字节值交给整页对拍钉。
+门禁：**semantic lib 330（328+2）**／domain lib 313（本批零改动）／集成三件各 1／fmt 净／clippy `-p sabotage-domain --all-targets` **0** 且 `-p sabotage-semantic` 指到本批两文件的告警 **0**。
+本批**不**证明：清账的站点（擦除遍不写 `$6B49`；候选是 `$69F9/$69FC` 那次 `status → old_status` 镜像，帧 2 它读到 0，但本批只在页面上钉"只欠一次"）；引爆足迹重叠后的**字节值**；破片自身的擦除/绘制跨帧；`reduce_score`/`init_game` 的页面后果；伞兵/飞机/炮弹画手的跨帧新鲜度。
 `$41E8` 尾在帧内的位置；破片画遍 `$52EE`/`$5420` 本身在别的帧画什么（P74e-0 只证它不在那一帧）；`redraw_gun` 与炮弹/伞兵/飞机画手；`$42F5` 窗口字节归属；页面新鲜度（P71）。
 
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，

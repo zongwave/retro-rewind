@@ -1,5 +1,17 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-13 P74f sabotage-domain D4 第六十四片：**退休那一步的页面跨帧账**——被击杀与被引爆的弹都欠下一帧一次擦除，只欠一次（机器整帧⇄域整帧，零豁免，3–4 帧连拍）
+
+- **动机（用户在评估里点名的那格）**：P74c 的四帧对拍里"要擦除的那一格"是人手工摆出来的 `retiring` 槽——擦除是**输入**。本批把退休变成**帧内发生的事件**（击杀／引爆），让"欠账"和"还账"都在帧模型里跑，两边各自连跑几帧再逐字节比。这就是页面新鲜度在"实体死亡"这一格上的证据。
+- ★**新用例一 `domain_bomb_scan_tests::a_killed_bomb_owes_next_frames_erase_and_pays_it_once`（击杀路径，三帧）**：帧 1 沿用 P74e 的击杀夹具（整页零豁免）并记下两条事实——机器镜像 `$6B49` 留的仍是**门读到的** 1，记录本身仍活着；随后从机器读 `$6B4F/$6B4D/$6B4B`（运动步在积分**之前**把"本帧画在哪"抄进这三个字段 ⇒ 这个读数就是下一帧擦除遍要走的地址），断言它等于本帧画下去的那个三元组。帧 2 整页零豁免＋★**这一帧页面动过的地址集合恰好等于那 8 个字节的精灵足迹**（不多不少 ⇒ "欠的那次擦除"是这一帧唯一的页面工作）；帧 3 整页零豁免＋**页面一动不动**（只欠一次，不是每帧都还）。
+- ★**新用例二 `domain_bomb_frame_tests::a_detonated_bomb_owes_next_frames_erase_and_pays_it_once`（引爆路径，四帧，走 `frame()` 无扫描窗口）**：夹具把相邻两行的足迹按精灵字节点亮——点亮是给绘制遍一次**接触**（引爆需要它，见同文件 `the_contact_band_needs_a_page_to_detonate`），代价是每次合并在这些格子上都是**抵消**，所以页面上留下的字节值是 XOR 算术的结果，本批**不**断言值、只断言"哪一帧动了哪些地址"。读数：帧 1 引爆（`$6B51` 归 0、`$42E8` 举起、`$6CD7` 仍算它一次）；帧 2 动 8 个字节＝欠的那次擦除；帧 3、帧 4 **全静**。两条退休路径同一条规矩。
+- **为什么这不是重述 P74c**：P74c 证的是"落下的四帧里页面一直是那张精灵"，槽的生死不变；本批证的是**跨退休边界**——记录还躺在 RAM 里、`status` 已是 0，除了那一帧的欠账以外它不再碰页面，而且域不重新喂页面也能跟上（同一 page 对象连跑 3–4 帧）。
+- **顺手钉住的读法**：擦除遍的地址来源是 `old_*` 三元组，而 `old_*` 由**运动步在积分前**写入 ⇒ "擦的是上一帧画的那张"这件事在帧模型里是**同一步的先后顺序**决定的，不是一个字段名。`domain_bomb_scan_tests` 新增本地 `OLD_FRAME/OLD_COL/OLD_ROW` 三个常量并借 `sprite_bytes` 把足迹算给断言用。
+- **本批不证明**：谁清的账——擦除遍自己不写 `$6B49`，候选是 `$69F9/$69FC` 那次 `status → old_status` 镜像（帧 2 它读到 0 ⇒ 于是只欠一次），但本批只在页面上钉"只欠一次"，**没有**钉清账站点；引爆足迹重叠造成的**字节值**（理由见上）；破片自己的擦除/绘制跨帧（`$52EE` 那条腿根本不在本帧入口里，P74e-0 已量过）；`reduce_score`（开火扣 1 分）与 `init_game`（开局画分数）的页面后果；伞兵/飞机/炮弹画手的跨帧新鲜度。
+- **门禁**：**semantic lib 330（328+2）**／domain lib **313**（本批零改动）／集成 `golden`·`smoke`·`tape_digest` 各 1／`cargo fmt -p sabotage-domain -p sabotage-semantic -- --check` 净／clippy `-p sabotage-domain --all-targets` **0**，且 `-p sabotage-semantic --all-targets` 输出里指到本批两个文件的行数 **0**（其余告警属 `crates/machine/**` 与 Linnaeus 在飞的 `domain_frame_head_tests.rs`）。
+- **写集**：`sabotage-semantic/src/domain_bomb_frame_tests.rs`（+1 例）、`sabotage-semantic/src/domain_bomb_scan_tests.rs`（+1 例、+3 常量、+1 import）、评估文档 P74f 段、本段。**没碰** `doubledragon_js/**`、`double-dragon-ii/**`、仓库根 `HANDOFF.md`、`crates/machine/**`。
+- **下一步（顺序不变）**：(a) 带页面的分数路径接到别的加分腿（伞兵 `+2`、飞机/破片尾 `+5`）与 `reduce_score`/`init_game`；(b) `$41E8` 尾进帧模型；(c) 页面新鲜度推到别的实体（伞兵/飞机/炮弹各一条跨帧对拍）；(d) `redraw_gun` 等其余画手。
+
 ## 2026-12-13 P74e-1 sabotage-domain D4 第六十三片：**分数数字画手进域**——`do_draw_score`（`$5C12-$5C9B`）＝`Screen::score_pass`，击杀用例的页面**零豁免**逐字节对拍
 
 - **动机（上一段指的那格）**：P74e-0 把击杀那 13 个页面字节的画手从破片遍改成了分数数字重绘，但只是嘴上说；本批把它变成域里的代码，让"整页逐字节相同"在击杀用例上**真的成立**，不再靠豁免。

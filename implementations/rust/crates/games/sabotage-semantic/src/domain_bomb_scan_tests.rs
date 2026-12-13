@@ -29,8 +29,8 @@
 //! raise `$81` nor scan), and every other screen writer the machine has.
 
 use crate::domain_bomb_frame_tests::{
-    assert_window_matches, machine_frame, scan_window_from_machine, Case, DomainSide, Seed, Slot,
-    Triple, BOMB_COUNT, GUN_TIMER, SCAN_STRIDE, SCAN_TWIN, SHELL_WINDOW, STATUS,
+    assert_window_matches, machine_frame, scan_window_from_machine, sprite_bytes, Case, DomainSide,
+    Seed, Slot, Triple, BOMB_COUNT, GUN_TIMER, SCAN_STRIDE, SCAN_TWIN, SHELL_WINDOW, STATUS,
 };
 use crate::SemanticMachine;
 use sabotage_domain::rules::BOMB_IMAGES;
@@ -56,6 +56,13 @@ const SCORE_LO: u16 = 0x42eb;
 const SCORE_HI: u16 = 0x42ec;
 const SOUND_NUM: u16 = 0x6cd5;
 const SOUND_CTR: u16 = 0x6cd6;
+/// `$6B4B`/`$6B4D`/`$6B4F + slot`: the old-frame/old-column/old-row triple the
+/// erase pass walks. Read **after** a frame, it is the triple that frame's draw
+/// pass merged (the motion step mirrors the drawn position into these fields), so
+/// it is also the address the next frame's erase pass will use.
+const OLD_FRAME: u16 = 0x6b4b;
+const OLD_COL: u16 = 0x6b4d;
+const OLD_ROW: u16 = 0x6b4f;
 /// `$6B49 + slot`: the status mirror `$69FF` takes **before** the draw pass, which
 /// is why a bomb killed mid-draw still owes next frame's erase.
 const MIRROR: u16 = 0x6b49;
@@ -637,4 +644,85 @@ fn a_kill_writes_the_page_too_and_the_scoreboard_drew_it() {
         out.fragments > 0,
         "a kill that allocates nothing has no score to pay with: {out:?}"
     );
+}
+
+/// P74f: the kill's page debt crosses the frame boundary.
+///
+/// The draw pass merges the whole eight-byte sprite before the scan retires the
+/// bomb, and `$6B49` keeps the status the gate read rather than the status the kill
+/// wrote — so the sprite is owed to the **next** frame's erase pass. Frame three is
+/// the other half of the claim: the debt is paid once, not every frame a dead
+/// record sits in RAM, or the sprite would be XORed back onto the page.
+///
+/// Nothing is excused on any of the three frames, so this is also the page-freshness
+/// witness for the kill: the page the domain carries through a retirement is the
+/// page the machine has, byte for byte, three frames running.
+#[test]
+fn a_killed_bomb_owes_next_frames_erase_and_pays_it_once() {
+    let byte = sprite_byte(SPRITE, ROW_OFF, 0);
+    let pixel = overlapping_pixel(COL, byte).expect("the fixture needs a pixel bit");
+    let lit = page_byte(ROW, COL, ROW_OFF, 0);
+    let case = Case::new([Slot::fresh(Triple::new(ROW, COL, SPRITE)), Slot::IDLE])
+        .lit(vec![(lit, 0x01)])
+        .scan(&[Seed::armed(0, scanned_row(ROW, ROW_OFF), pixel)]);
+    let mut m = case.boot();
+    let mut domain = DomainSide::from_machine(&m);
+    let mut window = scan_window_from_machine(&m);
+
+    // Frame 1 — the kill. The page carries the merged sprite and the two scoreboard
+    // digits the `+$19` redrew; both are the domain's own writes.
+    let first = domain.frame_with_scan(&mut window);
+    machine_frame(&mut m);
+    domain.assert_matches(&m, "frame 1 (the kill)");
+    assert_eq!(first.killed().len(), 1, "the fixture has to kill");
+    assert_ne!(
+        m.peek(MIRROR),
+        0,
+        "the erase debt exists: $6B49 kept the gate's read"
+    );
+    assert_ne!(
+        m.peek(RECORD_STATUS),
+        0,
+        "and the kill only zeroed the record's twin: the record stays live"
+    );
+    assert_eq!(m.peek(STATUS), 0, "the bomb itself is retired at once");
+    let owed: Vec<(u16, u8)> = sprite_bytes(m.peek(OLD_ROW), m.peek(OLD_COL), m.peek(OLD_FRAME));
+    assert_eq!(owed.len(), 8, "the erase footprint is a whole sprite");
+    let after_kill: Vec<u8> = (0x2000..0x4000u16).map(|addr| m.peek(addr)).collect();
+
+    // Frame 2 — the debt. Nothing new is seeded and the bomb is retired, so the
+    // erase pass is the only page work the frame has.
+    let second = domain.frame_with_scan(&mut window);
+    machine_frame(&mut m);
+    domain.assert_matches(&m, "frame 2 (the owed erase)");
+    assert!(
+        second.killed().is_empty(),
+        "a retired record cannot be killed a second time"
+    );
+    let mut changed: Vec<u16> = (0x2000..0x4000u16)
+        .filter(|addr| m.peek(*addr) != after_kill[usize::from(*addr - 0x2000)])
+        .collect();
+    let mut owed_addresses: Vec<u16> = owed.iter().map(|(addr, _)| *addr).collect();
+    changed.sort_unstable();
+    owed_addresses.sort_unstable();
+    assert_eq!(
+        changed, owed_addresses,
+        "frame 2 moved exactly the sprite the kill owed, and nothing else"
+    );
+
+    // Frame 3 — paid once. A second erase would put the sprite back.
+    let third = domain.frame_with_scan(&mut window);
+    machine_frame(&mut m);
+    domain.assert_matches(&m, "frame 3 (the debt is settled)");
+    assert!(
+        third.killed().is_empty(),
+        "still live as a record, still retired as a bomb"
+    );
+    for (addr, _) in owed {
+        assert_eq!(
+            m.peek(addr),
+            if addr == lit { 0x01 } else { 0 },
+            "${addr:04X} came back: the erase pass paid the debt twice"
+        );
+    }
 }
