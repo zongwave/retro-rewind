@@ -1052,7 +1052,8 @@ fn the_identity_table_classes_fire_on_their_own_edits() {
 // ---------------------------------------------------------------------------
 
 /// The delay, pinned, plus what the pin is not: no upper bound. 225 loads land within
-/// three buckets, one at 402, and one is never read at all — that last one is named
+/// three buckets, one at 402, and one has no later dispatch read of its slot in the
+/// channel at all — that last one is named
 /// rather than absorbed, because "the record ended" is an outcome, not a violation.
 #[test]
 fn the_load_latency_is_pinned_and_the_tail_is_not_edited_away() {
@@ -1081,7 +1082,7 @@ fn the_load_latency_is_pinned_and_the_tail_is_not_edited_away() {
             post: 0x00,
             ordinal: 7300,
         },
-        "the last load of the record: its slot never dispatched again"
+        "the last load of the record: the channel records no later dispatch read of its slot"
     );
     assert_eq!(
         m.identity_loads,

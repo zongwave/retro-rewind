@@ -4527,9 +4527,15 @@ pub fn index_census_findings(
 //    [`INDEX_LOAD_LATENCY_WINDOW`] vs [`INDEX_LOAD_LATENCY_FORENSIC`] differ by
 //    exactly one sample between bucket 1 and bucket 2, localised to the `$02→$01`
 //    edge (candidates f3506 slot 3 and f3602 slot 2, both `ph$13217`, whose next
-//    same-slot dispatch sits in a bucket with no dispatch of that slot at all).
+//    same-slot dispatch read is recorded in a bucket that holds none for that slot).
 //    Registered as an open item in the contract, not smoothed over: the closure is a
 //    decision-time frame attribution from the forensic side, not a wider bucket.
+// 3. **silence in a channel is not absence of the event.** Every number here counts
+//    *recorded* tokens. P5b68 §1c found a mechanical way for a real event to be absent
+//    from a channel — an idiom entry hook that does not arm under the compiled
+//    interpreter, 76 of 1,385 roster stations — which is why a dead load below is a
+//    load whose slot has **no later dispatch read recorded in this channel**, never
+//    proof the slot stopped dispatching. The wording of every item below follows that.
 
 /// One site's share of the identity changes of the window.
 ///
@@ -4732,7 +4738,8 @@ pub struct LoadPair {
     /// Position on the shared `@n` line.
     pub ordinal: u64,
     /// That dispatch's bucket and the handler it read (low seven bits), `None` when
-    /// the slot never dispatched again.
+    /// the channel records no later dispatch read of that slot — silence of the
+    /// channel, not proof the slot stopped dispatching (calibre rule 3 above).
     pub read: Option<(u64, u8)>,
     /// Frame buckets between the load and the dispatch that read it, `None` when
     /// that dispatch sits in an earlier bucket (see
@@ -4745,7 +4752,8 @@ pub struct LoadPair {
 /// What one slot's next dispatch did with a load.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum LoadOutcome {
-    /// That slot never dispatched again in the band: a dead load.
+    /// No later dispatch read of that slot is recorded in the channel for the rest of
+    /// the band: a dead load. Channel silence, not absence of dispatching.
     NeverRead,
     /// The read shows this load's identity.
     Observed,
@@ -4833,7 +4841,7 @@ pub fn load_pairs(rows: &[crate::trace::IndexRow], from: u64) -> Vec<LoadPair> {
 }
 
 /// What one band's loads do: how many there are, how long a slot waited before
-/// reading one, and how many were never read.
+/// one was read, and how many no later dispatch read in the channel shows.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct IndexLoadMeasures {
     /// Every window write, identity-carrying or not.
@@ -4864,7 +4872,7 @@ pub struct IndexLoadMeasures {
     pub backwards_pairs: usize,
 }
 
-/// One load no dispatch of its slot ever read.
+/// One load that no later dispatch read of its slot in the channel shows.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct DeadLoad {
     /// Bucket of the load.

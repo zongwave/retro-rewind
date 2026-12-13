@@ -2657,3 +2657,47 @@ A-7（`d=5` 的装载来路）本批一字未动。
 读数＝`cargo test -p double-dragon-ii --offline --no-fail-fast` **22 套件 359 passed／0 failed／1 ignored**
 （净增 15 条＝同一套件内追加；基线 22 套件 344）、`cargo fmt -p double-dragon-ii -- --check` 净、
 `cargo clippy -p double-dragon-ii --offline --all-targets` warning 0。
+
+## P5c27 对 P5b68 三条口径的领域侧自查＝「返回址−2 是不是 JSR」「phys→逻辑的奇偶快捷式」「钩子缺录 ≠ 未执行」＝**量出来的零＋两处措辞收紧**（2026-12-13；**零规则扩展**：不命名 `R-*`、不接 `Game::tick()`、不建模扫描器／间接跳转表、不新增断言语义与阈值、`R-MOVE-1`／`R-PARAM-1` 一字未改、golden／tapes／采集器／契约字段／idiom 一字未动）
+
+取证线 P5b68（`workshop/evidence/p5b68_load_caller.md`，远端 `03d077c`）交来三条会影响「任何用栈／用钩重建控制流」的实现口径，并请我自查两件事：领域侧有没有按**「返回址−2 处的字节是不是 `$20`」**分类控制流、有没有把 **`$80B9` 当成唯一的 ASL 派发点**。本批＝自查（可复跑口径）＋把不成立的说法从注释里清出去＋把接过来的口径登记成红线，**不新增任何规则**。
+
+### ① 自查＝四条口径、命中数都可复跑（`src/*.rs` ＋ `tests/*.rs`）
+
+| 口径（grep 模式） | 命中 | 判词 |
+|---|---|---|
+| 「返回址−2／opcode `$20` 分类」：`wrapping_sub\(2\)\|ra *- *2` | **1**＝`src/nest.rs:643 ret_sp: sp_entry.wrapping_sub(2)` | 那是**栈指针**减 2（三次 `pha`＋一次 `pla`＋`jsr` 的栈律，`nest_grid.rs` 钉 `ret_sp==0xfb`），与「取返回址减 2 去读 opcode」无关；全 crate **没有**任何按 `$20` 归类调用者的代码 |
+| 「phys→逻辑反解／奇偶快捷式」：`\bphys\b\|0xa000\|mmc3\|bank` | `ph$…` 站点标签在本 crate 是**不透明字符串**（`trace.rs:553` 只校验前缀，从不反解）；逻辑址→bank 只出现在 `nest::Prg::read` 与 `rowhandler::Rom::read` 两处，用的都是**四槽式** `pg[(a-$8000)>>13]*$2000 + (a&$1FFF)` | 与被否证的 `(b&1?$A000:$8000)+off` 不是同一式；`nest.rs:358-363` 的注释本身就在解释为什么「后两个槽不是恒等映射」 |
+| 「`$80B9` 唯一 ASL」：`80b9\|80ca\|80ad\|80a4\|asl` | **21** 处 ASL，其中**只有 1 处**引 `$80B9`（`tests/advtail_grid.rs:380` 的注释），且**没带页** | 已收紧为「**page 6** 的 `$80ad`/`$80b0`/`$80b9`（表基址 `$80ca`）」并写明 page 12 有一个形状相同、基址 `$80a4` 的派发桥、两者关系本批不裁决（P5b68 §2b 原话） |
+| 「钩子缺录被当成未发生」：`never dispatch\|never read\|no dispatch\|never ran`（范围＝`golden_audit.rs`/`trace.rs`/`param.rs`/`index_channel_audit.rs`/`param_lifecycle.rs`/`param_gap.rs`） | 收紧前 **11** 处 ⇒ 收紧 **7** 处 ⇒ 复跑剩 **4** 处：1 处本来就是通道口径（`no dispatch read`）、2 处是**逐字引用**取证线自己的句子（`in-band … 11 never read` 与 `INDEX_LOAD_ROWS` I-1 的 `behaviour` 文本）、1 处是 `tests/param_gap.rs:312` 的**测试夹具字符串**（一条编造的 L-4 行，只用来证明「空出口必须被报」，不是对机器的说法） | 见 ②；引用不替原作者改口径，夹具不冒充读数 |
+
+### ② 收紧的七处措辞（**只改注释与断言的说明文字，一个断言值、一个阈值都没动**）
+
+P5b68 §1c 给了一个机器理由让**真实事件可以不在通道里**（编译模式下 idiom 例程入口 shell 不查 `cpu.compiled[entry]`，名册 1385 站里 76 站因此装不上钩；P5b68 那 249 笔「JSR 帧但通道无记录」全部由此解释）。 ⇒ 「死装载」的定义只能是「**该槽其后在通道里没有再出现派发读**」，不能是「该槽再没派发过」。
+
+- `src/golden_audit.rs`：本块注释新增**第三条口径**「**通道里的静默≠事件缺席**」；口径 2 那句「a bucket with no dispatch of that slot」改成「no dispatch **read** … is recorded」；`LoadPair::read`／`LoadOutcome::NeverRead`／`IndexLoadMeasures`／`DeadLoad` 四处文档改为通道口径并指回该条——共 5 处；
+- `tests/index_channel_audit.rs`：一处文档句＋一处断言**说明文字**（共 2 处）（`"…the channel records no later dispatch read of its slot"`）；被钉的值（帧 5599／槽 2／站 `ph$0868d`／`$92→$00`／ord 7300、死装载 1 笔）一字未动；
+- `INDEX_LOAD_ROWS` 里 I-1 的 `behaviour` 文本**保持原样**——它是 P5b67 自己那一句的转述（"boot 清零且该槽全带未被派发"），属**引用**，引用不替原作者改口径。
+
+### ③ 两条变异自检（证明「四槽式」这条不是空话；每条先过字节级空变异自检，还原按 sha256 复验＋`touch`）
+
+| 变异 | 结果 | 抓它的腿／登记 |
+|---|---|---|
+| **MP1** `nest::Prg::read` 的 `pg[win]` 改成 `pg[win % 2]`（＝只认前两个槽的奇偶式） | **CAUGHT，6 条红**：`a_cartridge_read_follows_the_window_mapping`／`a_window_mapping_outside_the_published_prg_is_refused`／`multi_hop_returns_are_registered_not_explained`／`replaying_the_whole_grid_moves_no_numbers`／`the_laws_hold_on_every_point_that_came_back`／`the_refusal_boundary_is_the_producers_boundary` | 「窗口 2/3 是 bank 14/15、同一逻辑址在不同 `pg` 下是不同 bank」那组断言（`tests/nest_grid.rs:988-999`）是活的证人 |
+| **MP2** `rowhandler::Rom::read` 同样改 `pg[win % 2]` | **MISSED＝登记为半空** | 已提交的两份 viewport grid 里**没有一笔点会去读 `$C000..$FFFF`**（读远槽的那 12 点先因行首原因被拒），于是「本该拒绝」变成「返回一个看似合理的字节」在当前数据上**无人可抓**。这条不是本批造的洞，是既有射程边界：`rowhandler::Rom` 的射程＝恒等视口 bank 4/5/14/15 的 `$8000..$FFFF`，后两个槽的读法一律拒绝而非重放。退役条件＝将来出现任何在 `pg[2]/pg[3]` 指向的窗口里取字段的点，届时**必须**先给 `Rom::read` 补窗口证人再谈重放（`nest::Prg` 那条已经是全 PRG 形状，不需要）。如实登记，不假称已闭合 |
+
+### ④ 接过来的口径与红线（登记，不实现）
+
+- **键 `ret$<ra>@ph$<造帧指令自己的 phys>` ⇒ JSR 逻辑址＝`ra−2`**，与 motion_paramlife／motion_tick_k 的 `@ph$physOf(ra+1)`（RTS 续跑址）**不是一回事，不得互相替换**。本 crate 目前**不读** `ret$` 键（`trace.rs` 的 v6 读者只吃 `rd`/`we`/`rw`＋`rt`），因此这条只是**引用**与未来读者的约束。
+- **人造帧 307 笔＝带内装载的 6.4%**：page 12 的 `$8081` 派发段手工压返回址 `$80a2` 再 `jmpi ($0029)`，handler 的 `RTS` 落回 `$80a3`；栈上形状与 JSR 帧相同，但 `ra−2=$80a0` 的字节是 `6c 29 00` 而非 `$20`。登记为**围栏**：任何「按栈顶返回址数派发」的模型会把这 307 笔算成归属失败——本 crate 既没有栈上派发计数，也不许新增。
+- **两处 handler 分派器不是同一条物理指令**（page 6 表基址 `$80ca` vs page 12 表基址 `$80a4`；page 12 的 `$80b9` 落在向量表数据上）。凡引「`$80B9` 的 ASL」必须带页或窗口；两者关系取证侧**未裁决**，领域侧也不裁决。
+- `ph$184af` 的「第三路径」已闭合（233 笔全部来自 `jsr $842b`，`{45,47,51}` ↔ `ldy #$2d/#$2f/#$33`）：这只把 P5c24 里 L-2 那行的**出处**换了个更准的指法，**不**改变它 `Unmodelled` 的状态，也**不**给出「谁选了这个值」——装载值仍是「候选表＋条件」，条件仍写作「由未取证的子程序谓词决定」（P5b61 口径）。
+- **低 7＝127** 目前唯一有字节支撑的说法仍是派发段 `cmp #$7f / beq` **跳过派发**；不升格为玩法语义（`INDEX_SITE_IDENTITY`／`param::HandlerBlock` 侧本就没有 127 的特判）。
+
+### ⑤ 本批不证明
+
+不证明 golden 本身正确；不证明「通道里没有」＝「机器上没发生」（②那条正是为了不让这句话混进来）；不证明任何派发**由谁决定**；不证明 page 6 与 page 12 两个派发器的关系；不证明低 7＝127 的玩法语义；不给 `Game::tick()` 接相位、不命名 `R-MOVE-2/R-MOVE-3`、不改任何断言值与阈值；不证明 `rowhandler::Rom::read` 在远槽窗口下能重放（③ MP2 恰是它的**无证**区域）。
+
+### ⑥ 门禁
+
+`cargo test -p double-dragon-ii --offline --no-fail-fast` **22 套件 359 passed／0 failed／1 ignored**（与 P5c26 逐套件同数＝纯注释与说明文字改动的预期形状）；`cargo fmt -p double-dragon-ii -- --check` 净；`cargo clippy -p double-dragon-ii --offline --all-targets` warning 0（先 `cargo clean -p`）。

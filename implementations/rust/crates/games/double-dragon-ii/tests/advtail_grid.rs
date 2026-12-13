@@ -377,8 +377,11 @@ fn head_bit7_only_survives_as_the_carry() {
 /// The re-dispatch index is `(head << 1) & $FF` into the 18-entry little-endian
 /// table at `$AE79`. Recomputed straight from `raw`, without going through the
 /// model at all — which is the point: this is the check that would have caught a
-/// `<< 2` in the index arithmetic (the correction recorded for the `$80B9`
-/// animation table in the same series).
+/// `<< 2` in the index arithmetic, the scaling correction the forensic line recorded
+/// for the **page-6** dispatch family (`$80ad`/`$80b0`/`$80b9`, table base `$80ca`;
+/// P5b9, restated with pages by P5b68 §2b — page 12 has a same-shaped dispatching
+/// bridge at base `$80a4` whose relation to page 6 is deliberately not decided, so a
+/// citation without a page is not a citation).
 #[test]
 fn index_is_two_times_the_head_and_the_table_is_little_endian() {
     let g = grid();
