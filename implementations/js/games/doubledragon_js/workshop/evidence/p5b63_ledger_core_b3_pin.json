@@ -1,0 +1,139 @@
+{
+ "band": 3,
+ "tape": "tape_bot9",
+ "from": 0,
+ "frames": 12000,
+ "window": "published",
+ "range": [
+  1094,
+  1100
+ ],
+ "writes": 53,
+ "byStation": {
+  "ph$1fd7b:sta ($4),Y@page4_fill_shift": 7,
+  "ph$195ca:sta $044a@player_spawn_init_95ad": 1,
+  "ph$195cd:sta $044b@player_spawn_init_95ad": 1,
+  "ph$195d0:sta $0446@player_spawn_init_95ad": 1,
+  "ph$195d3:sta $0447@player_spawn_init_95ad": 1,
+  "ph$18f29:sta $0446@script_cmd_dispatch_8f18": 5,
+  "ph$18f2c:sta $0447@script_cmd_dispatch_8f18": 5,
+  "ph$18f2f:sta $044a@script_cmd_dispatch_8f18": 5,
+  "ph$18f32:sta $044b@script_cmd_dispatch_8f18": 5,
+  "ph$19307:sta $044c,X@slot_stream_spawn_92f7": 4,
+  "ph$1930a:sta $0448,X@slot_stream_spawn_92f7": 6,
+  "ph$185ea:sta $044a,X@slot_engage_85aa": 3,
+  "ph$0933e:sta $044a,X@state28_partnerlock_9321": 3,
+  "ph$09347:sta $0446,X@state28_partnerlock_9321": 3,
+  "ph$09454:sta $044a,X@state50_handoff_9423": 2,
+  "ph$094da:sta $044a,X@state51_handoff_94a7": 1
+ },
+ "bySlot": {
+  "0": 10,
+  "1": 7,
+  "2": 5,
+  "3": 3,
+  "4": 16,
+  "5": 7,
+  "6": 5
+ },
+ "byCls": {
+  "ALIAS": 7,
+  "EXACT": 24,
+  "INDEX_SLOT": 22
+ },
+ "bit7trans": {
+  "1->0": 10,
+  "0->0": 40,
+  "0->1": 3
+ },
+ "b7set": 3,
+ "b7clr": 10,
+ "reads": 304,
+ "readsBit7": 0,
+ "readsByRoot": {
+  "log$84c6": 123,
+  "log$8587": 62,
+  "log$853c": 61,
+  "log$8564": 58
+ },
+ "readsBySlot": {
+  "0": 304
+ },
+ "readsOutOfRange": 0,
+ "readsSlotOut": 0,
+ "profile": "core",
+ "slotMax": 6,
+ "bit7windows": 3,
+ "windowsWithReads": 0,
+ "windowsWithBit7Reads": 0,
+ "windowsWithLmReads": 0,
+ "windowList": [
+  {
+   "addr": 1098,
+   "slot": 4,
+   "setF": 4096,
+   "clrF": 4126,
+   "dur": 30,
+   "setV": 130,
+   "setIp": "ph$0933e",
+   "setRoutine": "state28_partnerlock_9321",
+   "clrIp": "ph$09454",
+   "clrRoutine": "state50_handoff_9423",
+   "entries": 0,
+   "entriesBit7": 0,
+   "entriesLm": 0
+  },
+  {
+   "addr": 1098,
+   "slot": 4,
+   "setF": 7938,
+   "clrF": 7958,
+   "dur": 20,
+   "setV": 130,
+   "setIp": "ph$0933e",
+   "setRoutine": "state28_partnerlock_9321",
+   "clrIp": "ph$094da",
+   "clrRoutine": "state51_handoff_94a7",
+   "entries": 0,
+   "entriesBit7": 0,
+   "entriesLm": 0
+  },
+  {
+   "addr": 1098,
+   "slot": 4,
+   "setF": 8254,
+   "clrF": 8284,
+   "dur": 30,
+   "setV": 131,
+   "setIp": "ph$0933e",
+   "setRoutine": "state28_partnerlock_9321",
+   "clrIp": "ph$09454",
+   "clrRoutine": "state50_handoff_9423",
+   "entries": 0,
+   "entriesBit7": 0,
+   "entriesLm": 0
+  }
+ ],
+ "openAtEnd": 0,
+ "resetFillLines": [
+  "48:this.mem.fill(0xff,0,0x2000);"
+ ],
+ "pokeInRange": 0,
+ "bootSnap": {
+  "446": 255,
+  "447": 255,
+  "448": 255,
+  "449": 255,
+  "44a": 255,
+  "44b": 255,
+  "44c": 255
+ },
+ "rosterStations": 178,
+ "valueHist": {
+  "0": 41,
+  "2": 5,
+  "3": 4,
+  "82": 2,
+  "83": 1
+ }
+}

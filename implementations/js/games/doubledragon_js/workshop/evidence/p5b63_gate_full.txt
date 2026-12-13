@@ -1,0 +1,60 @@
+== 静态名册（对齐行走＋bank 归属；tools/w446_static.js）==
+{"spans":932,"instrs":20761,"stations":178,"byCls":{"WIDE_X":121,"INDEX_SLOT":42,"EXACT":8,"ALIAS":7},"walkBad":0,"unalignedByteHits":364,"unalignedOutsideRoutines":44,"resolveWriteFailOnAbsForms":50}
+stations=178 json=/tmp/p63_run/w446_static_core.json
+{"spans":932,"instrs":20761,"stations":178,"byCls":{"WIDE_X":121,"INDEX_SLOT":42,"EXACT":8,"ALIAS":7},"walkBad":0,"unalignedByteHits":364,"unalignedOutsideRoutines":44,"resolveWriteFailOnAbsForms":50}
+stations=178 json=/tmp/p63_run/w446_static_adj.json
+{"spans":932,"instrs":20761,"stations":195,"byCls":{"WIDE_X":121,"INDEX_SLOT":53,"EXACT":14,"ALIAS":7},"walkBad":0,"unalignedByteHits":381,"unalignedOutsideRoutines":44,"resolveWriteFailOnAbsForms":67}
+stations=195 json=/tmp/p63_run/w446_static_edge.json
+== 写侧台账＋读侧对照：core 档（四带发布窗）==
+LEDGER band=0 profile=core tape=tape_play1 window=published writes=0 b7set=0 b7clr=0 reads=28 readsBit7=0 win=0 winWithReads=0 winWithBit7Reads=0 openAtEnd=0
+LEDGER band=0 profile=core tape=tape_play1 window=published writes=0 b7set=0 b7clr=0 reads=28 readsBit7=0 win=0 winWithReads=0 winWithBit7Reads=0 openAtEnd=0
+LEDGER band=1 profile=core tape=tape_long window=published writes=28 b7set=0 b7clr=7 reads=219 readsBit7=0 win=0 winWithReads=0 winWithBit7Reads=0 openAtEnd=0
+LEDGER band=1 profile=core tape=tape_long window=published writes=28 b7set=0 b7clr=7 reads=219 readsBit7=0 win=0 winWithReads=0 winWithBit7Reads=0 openAtEnd=0
+LEDGER band=2 profile=core tape=tape_advance_p1 window=published writes=90 b7set=7 b7clr=14 reads=28 readsBit7=0 win=7 winWithReads=0 winWithBit7Reads=0 openAtEnd=0
+LEDGER band=2 profile=core tape=tape_advance_p1 window=published writes=90 b7set=7 b7clr=14 reads=28 readsBit7=0 win=7 winWithReads=0 winWithBit7Reads=0 openAtEnd=0
+LEDGER band=3 profile=core tape=tape_bot9 window=published writes=53 b7set=3 b7clr=10 reads=304 readsBit7=0 win=3 winWithReads=0 winWithBit7Reads=0 openAtEnd=0
+LEDGER band=3 profile=core tape=tape_bot9 window=published writes=53 b7set=3 b7clr=10 reads=304 readsBit7=0 win=3 winWithReads=0 winWithBit7Reads=0 openAtEnd=0
+== core 档 带 0 放宽窗（机器仍从 f=0 冷启动，观测窗从 f=0 起）==
+LEDGER band=0 profile=core tape=tape_play1 window=wide writes=18 b7set=0 b7clr=7 reads=28 readsBit7=0 win=0 winWithReads=0 winWithBit7Reads=0 openAtEnd=0
+LEDGER band=0 profile=core tape=tape_play1 window=wide writes=18 b7set=0 b7clr=7 reads=28 readsBit7=0 win=0 winWithReads=0 winWithBit7Reads=0 openAtEnd=0
+== adj 档（0x446..0x44f 邻域加宽）与 edge 档（0x446..0x458）==
+LEDGER band=0 profile=adj tape=tape_play1 window=wide writes=22 b7set=0 b7clr=10 reads=28 readsBit7=0 win=0 winWithReads=0 winWithBit7Reads=0 openAtEnd=0
+LEDGER band=2 profile=adj tape=tape_advance_p1 window=published writes=100 b7set=8 b7clr=18 reads=28 readsBit7=0 win=8 winWithReads=0 winWithBit7Reads=0 openAtEnd=0
+LEDGER band=3 profile=adj tape=tape_bot9 window=published writes=58 b7set=3 b7clr=13 reads=304 readsBit7=0 win=3 winWithReads=0 winWithBit7Reads=0 openAtEnd=0
+LEDGER band=0 profile=edge tape=tape_play1 window=wide writes=6335 b7set=1 b7clr=20 reads=28 readsBit7=0 win=1 winWithReads=0 winWithBit7Reads=0 openAtEnd=0
+== 证人（A 档名↔区间／B 读侧等值已发表件／C 归属现算／D 清账恒等＋窗口清单／E 窗口-读侧重叠＋lo/mid／F 区间单调／G 置位的区间归属／H 复位口径／I 两窗对照／J 边界外非空／K 读侧槽轴覆盖）==
+led_core0      core      win=published 写    0(现算0) 置位0 清零0 残留清零0 窗口0  窗口内读0(lo/mid 0) 读28  读bit7=0 归属漏0
+led_core1      core      win=published 写   28(现算28) 置位0 清零7 残留清零7 窗口0  窗口内读0(lo/mid 0) 读219 读bit7=0 归属漏0
+led_core2      core      win=published 写   90(现算90) 置位7 清零14 残留清零7 窗口7  窗口内读0(lo/mid 0) 读28  读bit7=0 归属漏0
+led_core3      core      win=published 写   53(现算53) 置位3 清零10 残留清零7 窗口3  窗口内读0(lo/mid 0) 读304 读bit7=0 归属漏0
+led_core0wide  core      win=wide      写   18(现算18) 置位0 清零7 残留清零7 窗口0  窗口内读0(lo/mid 0) 读28  读bit7=0 归属漏0
+led_adj0wide   adj       win=wide      写   22(现算22) 置位0 清零10 残留清零10 窗口0  窗口内读0(lo/mid 0) 读28  读bit7=0 归属漏0
+led_adj2       adj       win=published 写  100(现算100) 置位8 清零18 残留清零10 窗口8  窗口内读0(lo/mid 0) 读28  读bit7=0 归属漏0
+led_adj3       adj       win=published 写   58(现算58) 置位3 清零13 残留清零10 窗口3  窗口内读0(lo/mid 0) 读304 读bit7=0 归属漏0
+led_edge0wide  edge      win=wide      写 6335(现算6335) 置位1 清零20 残留清零19 窗口1  窗口内读0(lo/mid 0) 读28  读bit7=0 归属漏0
+F led_adj0wide (=22) 按 addr<=$44c 筛 == led_core0wide(=18)：逐字节相同
+F led_edge0wide(=6335) 按 addr<=$44f 筛 == led_adj0wide (=22)：逐字节相同
+G 带2 置位：core=7／adj=8（多出 1 次落在 $044d 起＝第 8 槽起，守卫 lda $0446,X 在 X∈[0,6] 读不到：$44d@f7497:ph$19365）⇒ core 的零读数不是被区间切出来的
+G 带3 置位：core=3／adj=3（多出 0 次落在 $044d 起＝第 8 槽起，守卫 lda $0446,X 在 X∈[0,6] 读不到：无）⇒ core 的零读数不是被区间切出来的
+H 复位口径：memory.js 第 48 行 fill(0xff)；九个跑的 boot 快照全 0xFF ⇒ bit7 的初值不是原程序写手
+I 带0 两窗：放宽窗写 18 笔（f<3227 共 18 笔）／发布窗 0 笔 ⇒ 发布窗内写入 0
+J 带0 放宽窗：adj($0446..$044f) 写 22 笔，edge($0446..$0458) 写 6335 笔 ⇒ 区间外非空，本批名册只覆盖 core
+K 带0 读侧槽轴=[0]（lo/mid 入口 17 次，其余两根 11 次）
+K 带1 读侧槽轴=[0]（lo/mid 入口 133 次，其余两根 86 次）
+K 带2 读侧槽轴=[0]（lo/mid 入口 17 次，其余两根 11 次）
+K 带3 读侧槽轴=[0]（lo/mid 入口 184 次，其余两根 120 次）
+K 四条带的四根入口 X 恒为 0 ⇒ 本批『守卫读到 bit7 全 0』只覆盖槽 0（$0446）；带 2/3 的置位发生在槽 2/3/6，本批没有该槽的守卫读时刻（读站级取证＝下一批）
+证人 FAIL=[]
+== 变异电池 ==
+BASE_core_b0           BASE     发布窗写 0／读 28／读 bit7 0／窗口 0（与已发表 calls=28 同轴） 
+BASE_witness_control   BASE     同目录软链＋原名册：证人全绿 ⇒ 下面两条变红是变异造成的，不是环境或路径造成的 
+RED_drop_alias         RED      名册删掉 ph$1fd7b ⇒ 证人 C 现算归属漏必须变红（写手归属由事件流现算，不靠名册自证） 
+RED_drop_abs           RED      名册删掉 ph$195d0 ⇒ 证人 C 现算归属漏必须变红（写手归属由事件流现算，不靠名册自证） 
+THROW_bad_text         THROW    名册文本与 ROM 不合 ⇒ 启动即抛（名册与 ROM 版本脱节不能悄悄跑） 
+THROW_prof_mismatch    THROW    core 名册配 adj 区间 ⇒ 抛（不同档不许混用同一份名册） 
+CAUGHT_window3200      CAUGHT   观测窗从 f=3227 挪到 f=3200：写 0→11（现算子集 11）⇒ 0 不是量具看不见 
+CAUGHT_window0         CAUGHT   观测窗从 f=3227 挪到 f=0：写 0→18（现算子集 18）⇒ 0 不是量具看不见【首版用 f=4500＝往后挪，在空写窗上写数只可能不减不增⇒构造性空变异，换成往前挪才有牙】 
+CAUGHT_cut_044a        CAUGHT   区间上沿从 $044c 切到 $044a：带 2 置位 7→4（$044c 上有置位站，切掉就必须少） 
+VACUOUS_lo_0447        VACUOUS  空写窗内抬下沿：写/读/读 bit7 全不变 ⇒ 本批的 0 读数不是靠区间凑出来的 
+电池合计 BASE=2 THROW=2 RED=2 CAUGHT=3 VACUOUS=1 BAD=0
+== 全绿 ==

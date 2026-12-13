@@ -1,0 +1,202 @@
+{
+ "band": 2,
+ "tape": "tape_advance_p1",
+ "from": 0,
+ "frames": 12000,
+ "window": "published",
+ "range": [
+  1094,
+  1100
+ ],
+ "writes": 90,
+ "byStation": {
+  "ph$1fd7b:sta ($4),Y@page4_fill_shift": 7,
+  "ph$195ca:sta $044a@player_spawn_init_95ad": 4,
+  "ph$195cd:sta $044b@player_spawn_init_95ad": 4,
+  "ph$195d0:sta $0446@player_spawn_init_95ad": 4,
+  "ph$195d3:sta $0447@player_spawn_init_95ad": 4,
+  "ph$18f29:sta $0446@script_cmd_dispatch_8f18": 7,
+  "ph$18f2c:sta $0447@script_cmd_dispatch_8f18": 7,
+  "ph$18f2f:sta $044a@script_cmd_dispatch_8f18": 7,
+  "ph$18f32:sta $044b@script_cmd_dispatch_8f18": 7,
+  "ph$19307:sta $044c,X@slot_stream_spawn_92f7": 6,
+  "ph$1930a:sta $0448,X@slot_stream_spawn_92f7": 11,
+  "ph$1932e:sta $0448,X@slot_stream_spawn_92f7": 4,
+  "ph$1934e:sta $0448,X@slot_stream_spawn_92f7": 4,
+  "ph$19365:sta $044c,X@slot_stream_spawn_92f7": 3,
+  "ph$1d1b1:sta $044a,X@enemy_spawn_sweep_d140": 3,
+  "ph$1d1b4:sta $0446,X@enemy_spawn_sweep_d140": 3,
+  "ph$0a241:sta $044a,X@partner_load_a22b": 2,
+  "ph$0a252:sta $0446,X@partner_load_a22b": 3
+ },
+ "bySlot": {
+  "0": 15,
+  "1": 12,
+  "2": 15,
+  "3": 9,
+  "4": 15,
+  "5": 12,
+  "6": 12
+ },
+ "byCls": {
+  "ALIAS": 7,
+  "EXACT": 44,
+  "INDEX_SLOT": 39
+ },
+ "bit7trans": {
+  "1->0": 14,
+  "0->0": 69,
+  "0->1": 7
+ },
+ "b7set": 7,
+ "b7clr": 14,
+ "reads": 28,
+ "readsBit7": 0,
+ "readsByRoot": {
+  "log$84c6": 11,
+  "log$8587": 5,
+  "log$853c": 6,
+  "log$8564": 6
+ },
+ "readsBySlot": {
+  "0": 28
+ },
+ "readsOutOfRange": 0,
+ "readsSlotOut": 0,
+ "profile": "core",
+ "slotMax": 6,
+ "bit7windows": 7,
+ "windowsWithReads": 0,
+ "windowsWithBit7Reads": 0,
+ "windowsWithLmReads": 0,
+ "windowList": [
+  {
+   "addr": 1100,
+   "slot": 6,
+   "setF": 4809,
+   "clrF": 6435,
+   "dur": 1626,
+   "setV": 132,
+   "setIp": "ph$19365",
+   "setRoutine": "slot_stream_spawn_92f7",
+   "clrIp": "ph$19307",
+   "clrRoutine": "slot_stream_spawn_92f7",
+   "entries": 0,
+   "entriesBit7": 0,
+   "entriesLm": 0
+  },
+  {
+   "addr": 1096,
+   "slot": 2,
+   "setF": 4809,
+   "clrF": 6435,
+   "dur": 1626,
+   "setV": 133,
+   "setIp": "ph$1934e",
+   "setRoutine": "slot_stream_spawn_92f7",
+   "clrIp": "ph$1930a",
+   "clrRoutine": "slot_stream_spawn_92f7",
+   "entries": 0,
+   "entriesBit7": 0,
+   "entriesLm": 0
+  },
+  {
+   "addr": 1100,
+   "slot": 6,
+   "setF": 7497,
+   "clrF": 8362,
+   "dur": 865,
+   "setV": 132,
+   "setIp": "ph$19365",
+   "setRoutine": "slot_stream_spawn_92f7",
+   "clrIp": "ph$0a241",
+   "clrRoutine": "partner_load_a22b",
+   "entries": 0,
+   "entriesBit7": 0,
+   "entriesLm": 0
+  },
+  {
+   "addr": 1096,
+   "slot": 2,
+   "setF": 7497,
+   "clrF": 8362,
+   "dur": 865,
+   "setV": 132,
+   "setIp": "ph$1934e",
+   "setRoutine": "slot_stream_spawn_92f7",
+   "clrIp": "ph$0a252",
+   "clrRoutine": "partner_load_a22b",
+   "entries": 0,
+   "entriesBit7": 0,
+   "entriesLm": 0
+  },
+  {
+   "addr": 1097,
+   "slot": 3,
+   "setF": 7497,
+   "clrF": 8916,
+   "dur": 1419,
+   "setV": 132,
+   "setIp": "ph$1934e",
+   "setRoutine": "slot_stream_spawn_92f7",
+   "clrIp": "ph$0a252",
+   "clrRoutine": "partner_load_a22b",
+   "entries": 0,
+   "entriesBit7": 0,
+   "entriesLm": 0
+  },
+  {
+   "addr": 1100,
+   "slot": 6,
+   "setF": 8901,
+   "clrF": 10457,
+   "dur": 1556,
+   "setV": 132,
+   "setIp": "ph$19365",
+   "setRoutine": "slot_stream_spawn_92f7",
+   "clrIp": "ph$0a241",
+   "clrRoutine": "partner_load_a22b",
+   "entries": 0,
+   "entriesBit7": 0,
+   "entriesLm": 0
+  },
+  {
+   "addr": 1096,
+   "slot": 2,
+   "setF": 8901,
+   "clrF": 10457,
+   "dur": 1556,
+   "setV": 132,
+   "setIp": "ph$1934e",
+   "setRoutine": "slot_stream_spawn_92f7",
+   "clrIp": "ph$0a252",
+   "clrRoutine": "partner_load_a22b",
+   "entries": 0,
+   "entriesBit7": 0,
+   "entriesLm": 0
+  }
+ ],
+ "openAtEnd": 0,
+ "resetFillLines": [
+  "48:this.mem.fill(0xff,0,0x2000);"
+ ],
+ "pokeInRange": 0,
+ "bootSnap": {
+  "446": 255,
+  "447": 255,
+  "448": 255,
+  "449": 255,
+  "44a": 255,
+  "44b": 255,
+  "44c": 255
+ },
+ "rosterStations": 178,
+ "valueHist": {
+  "0": 77,
+  "4": 2,
+  "17": 3,
+  "84": 6,
+  "85": 1,
+  "1a": 1
+ }
+}

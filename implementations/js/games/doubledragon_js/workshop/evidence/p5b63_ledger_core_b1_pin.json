@@ -1,0 +1,83 @@
+{
+ "band": 1,
+ "tape": "tape_long",
+ "from": 0,
+ "frames": 6000,
+ "window": "published",
+ "range": [
+  1094,
+  1100
+ ],
+ "writes": 28,
+ "byStation": {
+  "ph$1fd7b:sta ($4),Y@page4_fill_shift": 7,
+  "ph$195ca:sta $044a@player_spawn_init_95ad": 1,
+  "ph$195cd:sta $044b@player_spawn_init_95ad": 1,
+  "ph$195d0:sta $0446@player_spawn_init_95ad": 1,
+  "ph$195d3:sta $0447@player_spawn_init_95ad": 1,
+  "ph$18f29:sta $0446@script_cmd_dispatch_8f18": 3,
+  "ph$18f2c:sta $0447@script_cmd_dispatch_8f18": 3,
+  "ph$18f2f:sta $044a@script_cmd_dispatch_8f18": 3,
+  "ph$18f32:sta $044b@script_cmd_dispatch_8f18": 3,
+  "ph$19307:sta $044c,X@slot_stream_spawn_92f7": 1,
+  "ph$1930a:sta $0448,X@slot_stream_spawn_92f7": 4
+ },
+ "bySlot": {
+  "0": 5,
+  "1": 5,
+  "2": 2,
+  "3": 4,
+  "4": 5,
+  "5": 5,
+  "6": 2
+ },
+ "byCls": {
+  "ALIAS": 7,
+  "EXACT": 16,
+  "INDEX_SLOT": 5
+ },
+ "bit7trans": {
+  "1->0": 7,
+  "0->0": 21
+ },
+ "b7set": 0,
+ "b7clr": 7,
+ "reads": 219,
+ "readsBit7": 0,
+ "readsByRoot": {
+  "log$84c6": 88,
+  "log$853c": 45,
+  "log$8564": 43,
+  "log$8587": 43
+ },
+ "readsBySlot": {
+  "0": 219
+ },
+ "readsOutOfRange": 0,
+ "readsSlotOut": 0,
+ "profile": "core",
+ "slotMax": 6,
+ "bit7windows": 0,
+ "windowsWithReads": 0,
+ "windowsWithBit7Reads": 0,
+ "windowsWithLmReads": 0,
+ "windowList": [],
+ "openAtEnd": 0,
+ "resetFillLines": [
+  "48:this.mem.fill(0xff,0,0x2000);"
+ ],
+ "pokeInRange": 0,
+ "bootSnap": {
+  "446": 255,
+  "447": 255,
+  "448": 255,
+  "449": 255,
+  "44a": 255,
+  "44b": 255,
+  "44c": 255
+ },
+ "rosterStations": 178,
+ "valueHist": {
+  "0": 28
+ }
+}

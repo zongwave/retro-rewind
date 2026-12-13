@@ -1,0 +1,54 @@
+{
+ "band": 0,
+ "tape": "tape_play1",
+ "from": 3227,
+ "frames": 6000,
+ "window": "published",
+ "range": [
+  1094,
+  1100
+ ],
+ "writes": 0,
+ "byStation": {},
+ "bySlot": {},
+ "byCls": {},
+ "bit7trans": {},
+ "b7set": 0,
+ "b7clr": 0,
+ "reads": 28,
+ "readsBit7": 0,
+ "readsByRoot": {
+  "log$84c6": 11,
+  "log$8587": 5,
+  "log$853c": 6,
+  "log$8564": 6
+ },
+ "readsBySlot": {
+  "0": 28
+ },
+ "readsOutOfRange": 0,
+ "readsSlotOut": 0,
+ "profile": "core",
+ "slotMax": 6,
+ "bit7windows": 0,
+ "windowsWithReads": 0,
+ "windowsWithBit7Reads": 0,
+ "windowsWithLmReads": 0,
+ "windowList": [],
+ "openAtEnd": 0,
+ "resetFillLines": [
+  "48:this.mem.fill(0xff,0,0x2000);"
+ ],
+ "pokeInRange": 0,
+ "bootSnap": {
+  "446": 255,
+  "447": 255,
+  "448": 255,
+  "449": 255,
+  "44a": 255,
+  "44b": 255,
+  "44c": 255
+ },
+ "rosterStations": 178,
+ "valueHist": {}
+}
