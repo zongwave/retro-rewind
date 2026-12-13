@@ -120,8 +120,10 @@ fn live_fragments(m: &SemanticMachine) -> usize {
 /// One run with the case's seeded window, one run of the same case with the window
 /// dark, both frames whole: wherever the two pages disagree, a record in the window
 /// is what caused it. That set is the point of this function — the page writer it
-/// describes is named in [`a_kill_writes_the_page_too_and_the_machine_owns_where`],
-/// and it is not the kill tail.
+/// describes is named in [`a_kill_writes_the_page_too_and_the_machine_owns_where`]:
+/// the **scoreboard redraw** the kill's `+$19` pays for (`increase_score $5BB8` →
+/// `do_draw_score $5C12`), which is neither the kill tail nor the shrapnel pass.
+/// P74d-2 named the shrapnel pass here and P74e measured it away; see that case.
 #[must_use]
 fn record_page_debris(case: &Case) -> Vec<u16> {
     let mut armed = case.boot();
@@ -506,15 +508,32 @@ fn an_empty_window_makes_this_the_plain_frame_entry() {
 #[test]
 fn a_kill_writes_the_page_too_and_the_machine_owns_where() {
     // Where the page bytes a kill "extra" leaves come from, and how big that extra
-    // is on this fixture. `add_shrapnel` (`$510E-$526C`) stores into the shrapnel
-    // tables and the zero page only — no store in it reaches `$2000..$4000` — so the
-    // fragments a kill allocates cannot reach HIRES from the kill tail. They arrive
-    // later in the same frame: the fused `$69D6` arm also runs the shrapnel pass
-    // (`$52EE`), whose second pass walks every live fragment through
-    // `$5420 draw_shrap_frag`, XORing ten colour-masked bitmap bytes into the page.
-    // The domain's frame reproduces the allocation byte for byte and does not model
-    // that drawing pass yet, so this case is where the gap is registered — with the
-    // machine's own arithmetic, not with a list of addresses.
+    // is on this fixture.
+    //
+    // ★P74e CORRECTION: P74d-2 wrote this off to the shrapnel draw pass (`$52EE`
+    // walking live fragments through `$5420 draw_shrap_frag`). Measured, that is
+    // false. Instrumenting the fused arm on this exact frame gives call counts
+    // `add_shrapnel / $52EE / $5420 = 1 / 0 / 0` — the arm never enters the shrapnel
+    // pass — and the page still holds exactly the one lit fixture pixel at the
+    // moment `add_shrapnel` returns, so nothing had been drawn when the fragments
+    // were allocated. (That is also why this fixture's shrapnel RAM and RNG match a
+    // domain frame that runs no shrapnel pass at all.)
+    //
+    // The real writer is the **scoreboard**. Probing the store primitives for
+    // `(pc, addr, value)` puts all 13 bytes under pcs `$5C5D/$5C60/$5C69/$5C72/
+    // $5C7B/$5C84/$5C8D` (+ `$5C5D`), which are the seven `eor`/`sta` pairs of
+    // `do_draw_score` (`$5C12-$5C9B`) writing `$3350,Y / $3750,Y / $3B50,Y / $3F50,Y
+    // / $23D0,Y / $27D0,Y / $2BD0,Y`. The kill pays `+$19` through
+    // `increase_score` (`$5BB8`), which calls `do_draw_score` twice — once at
+    // `$5BC4` to take the old digits off the page, once at `$5BDC` to put the new
+    // ones on — and on this fixture the add changes `$42EB` from `$42` to `$61`, so
+    // exactly two of the four digit columns move: `Y = $13` (tens) and `Y = $14`
+    // (units), which is the pair of clusters observed (`$3350 + $13 = $3363`,
+    // `$23D0 + $13 = $23E3`).
+    //
+    // The domain reproduces the allocation byte for byte and does not model that
+    // drawer yet, so this case is where the gap is registered — with the machine's
+    // own arithmetic, not with a list of addresses.
     let pixel = overlapping_pixel(COL, sprite_byte(SPRITE, ROW_OFF, 0)).expect("fixture");
     let case = Case::new([Slot::fresh(Triple::new(ROW, COL, SPRITE)), Slot::IDLE])
         .lit(vec![(page_byte(ROW, COL, ROW_OFF, 0), 0x01)])
