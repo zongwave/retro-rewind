@@ -220,7 +220,7 @@ pub struct Channel {
 
 /// Every golden reader this crate has. Enumerated from the readers, not from a
 /// directory listing: `dd2_nest_grid_v1` and `dd2_rowhandler_live_v1` share a
-/// file across two channels, so 24 helpers cover 23 distinct files.
+/// file across two channels, so 25 helpers cover 24 distinct files.
 pub const CHANNELS: &[Channel] = &[
     Channel {
         helper: "trace::default_trace_path",
@@ -236,6 +236,11 @@ pub const CHANNELS: &[Channel] = &[
         helper: "trace::default_trace_v3_path",
         file: "trace_play1_v3.jsonl",
         reader: "tests/trace_golden.rs, tests/model_vs_trace.rs",
+    },
+    Channel {
+        helper: "trace::default_trace_v6_path",
+        file: "trace_play1_v6.jsonl",
+        reader: "tests/param_identity.rs",
     },
     Channel {
         helper: "kernel_grid::default_kernel_grid_path",
@@ -351,6 +356,7 @@ pub const OVERRIDE_ENV_VARS: &[&str] = &[
     "DD2_TRACE",
     "DD2_TRACE_V2",
     "DD2_TRACE_V3",
+    "DD2_TRACE_V6",
     "DD2_KERNEL_GRID",
     "DD2_PREDICATE_GRID",
     "DD2_PREDICATE_LIVE",
@@ -389,6 +395,7 @@ pub fn resolve(helper: &str) -> Option<PathBuf> {
         "trace::default_trace_path" => trace::default_trace_path(),
         "trace::default_trace_v2_path" => trace::default_trace_v2_path(),
         "trace::default_trace_v3_path" => trace::default_trace_v3_path(),
+        "trace::default_trace_v6_path" => trace::default_trace_v6_path(),
         "kernel_grid::default_kernel_grid_path" => kernel_grid::default_kernel_grid_path(),
         "predicate_grid::default_predicate_grid_path" => {
             predicate_grid::default_predicate_grid_path()
@@ -2622,6 +2629,13 @@ pub fn reconcile_axis_reads(
 /// to the routing index itself, so A-5 has an observation upstream too. Same
 /// answer — the rows still say `None`, and v5 is likewise registered
 /// identity-only until a reader exists.
+///
+/// P5c20 opened v6 (`trace_play1_v6.jsonl`: the v5 record verbatim plus each
+/// event's `@n` ordinal), so that file has a reader and a pin now — and the rows
+/// still say `None`. The reader types the `K` payloads and takes the four keys'
+/// ordinals; it reads no value out of `rt`/`rd`/`we`/`rw`. A row is retired by
+/// reading the *payload* the row asks for, not by opening a file the payload
+/// happens to sit in.
 pub const PARAM_REQUIREMENTS: &[AxisRequirement] = &[
     AxisRequirement {
         id: "A-5",

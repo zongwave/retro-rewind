@@ -307,3 +307,122 @@ pub fn default_trace_v2_path() -> std::path::PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../../js/games/doubledragon_js/workshop/tapes/trace_play1_v2.jsonl")
 }
+
+// ---------------------------------------------------------------------------
+// dd2-trace/v6: the event-ordinal line
+// ---------------------------------------------------------------------------
+//
+// v6 carries the v5 record verbatim and appends a global monotonic ordinal
+// (`@n`, one counter shared by `mev`/`rd`/`we`/`rw`) to every event token. The
+// ordinal is what makes an *execution-flow* order readable out of the file: a
+// frame bucket is not an execution unit (a frame boundary can sit inside one
+// logical tick, so one tick's events can be split over two buckets), and pairing
+// by bucket invents missing counterparts. Ordinal rules and their own witness
+// belong to the forensic line
+// (`workshop/evidence/p5b55_event_ordinals.md`); this reader only lifts the
+// bytes into typed form.
+
+/// One kernel event on a v6 event line: the payload the v3 `mev` stream already
+/// carried, plus the ordinal that puts it on the execution-flow line.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct FlowKernel {
+    /// Frame bucket the event was recorded in — **not** an execution instant.
+    pub frame: u64,
+    /// The event's `@n`: one counter shared by all four event keys.
+    pub ordinal: u64,
+    /// Slot the kernel ran for.
+    pub slot: u8,
+    /// The θ the event itself carries.
+    pub theta: u8,
+    /// The d the event itself carries.
+    pub dist: u8,
+}
+
+/// A `dd2-trace/v6` golden: kernel events with ordinals, plus the ordinal line
+/// they hang on.
+#[derive(Debug)]
+pub struct FlowTrace {
+    /// `K` events, ascending [`FlowKernel::ordinal`].
+    pub kernels: Vec<FlowKernel>,
+    /// Every ordinal the file carries, from all four event keys, ascending. A
+    /// duplicate or a gap here means the order a consumer relies on is not a
+    /// total order over the hooked events.
+    pub ordinals: Vec<u64>,
+}
+
+/// The four keys whose event tokens carry an ordinal.
+const FLOW_EVENT_KEYS: [&str; 4] = ["mev", "rd", "we", "rw"];
+
+/// Split `payload@n`. A token without the suffix is a v5 token, i.e. somebody
+/// pointed a v6 reader at the wrong tier — reported, not skipped.
+fn split_ordinal(token: &str) -> Result<(&str, u64), String> {
+    let Some(at) = token.rfind('@') else {
+        return Err(format!("v6 event token {token:?} carries no @n ordinal"));
+    };
+    let (payload, ordinal) = (&token[..at], &token[at + 1..]);
+    if payload.is_empty() {
+        return Err(format!("v6 event token {token:?} carries no payload"));
+    }
+    let ordinal = ordinal
+        .parse::<u64>()
+        .map_err(|_| format!("v6 event token {token:?} has a non-numeric ordinal"))?;
+    Ok((payload, ordinal))
+}
+
+/// Read a `dd2-trace/v6` golden.
+///
+/// Only the `K` payloads are typed. `rd`/`we`/`rw` are read for their ordinal
+/// and for nothing else: their payloads are the routing-index and load-write
+/// channels that [`crate::golden_audit::PARAM_REQUIREMENTS`] still records as
+/// unsatisfied *for readers in this crate*, and taking a value out of them here
+/// would retire a requirement row as a side effect of reading a file.
+pub fn read_flow_trace<P: AsRef<Path>>(path: P) -> FlowTrace {
+    let path = path.as_ref();
+    let text = std::fs::read_to_string(path).expect("v6 flow golden present");
+    let mut kernels: Vec<FlowKernel> = Vec::new();
+    let mut ordinals: Vec<u64> = Vec::new();
+    for line in text.lines().filter(|l| !l.is_empty()) {
+        let v: serde_json::Value = serde_json::from_str(line).expect("valid json line");
+        let frame = v["f"].as_u64().expect("v6 row carries f");
+        for key in FLOW_EVENT_KEYS {
+            let stream = v
+                .get(key)
+                .and_then(|s| s.as_str())
+                .unwrap_or_else(|| panic!("{}: v6 row carries no {key} stream", path.display()));
+            for token in stream.split(';').filter(|t| !t.is_empty()) {
+                let (payload, ordinal) =
+                    split_ordinal(token).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+                ordinals.push(ordinal);
+                if key != "mev" || !payload.starts_with('K') {
+                    continue;
+                }
+                // A `T` token shares the stream and is not a kernel call, so the
+                // parse result is matched rather than assumed.
+                let event = MotionEvent::parse(payload)
+                    .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+                let MotionEvent::Kernel { slot, theta, dist } = event else {
+                    continue;
+                };
+                kernels.push(FlowKernel {
+                    frame,
+                    ordinal,
+                    slot,
+                    theta,
+                    dist,
+                });
+            }
+        }
+    }
+    kernels.sort_by_key(|k| k.ordinal);
+    ordinals.sort_unstable();
+    FlowTrace { kernels, ordinals }
+}
+
+/// Locate the v6 golden (env override `DD2_TRACE_V6`, else repo-relative).
+pub fn default_trace_v6_path() -> std::path::PathBuf {
+    if let Ok(p) = std::env::var("DD2_TRACE_V6") {
+        return p.into();
+    }
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../../js/games/doubledragon_js/workshop/tapes/trace_play1_v6.jsonl")
+}
