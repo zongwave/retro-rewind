@@ -1,0 +1,25 @@
+M00 BASE 基线全绿 rc=0 OK
+M01 追加一条发布窗外的写事件（A 笔数账＋全带口径的 C★ 边数／G 计数同红） [CAUGHT] 红在指定判据 ['A', 'C★', 'G']
+M02 改一笔 jsr 装载的栈上 ra+1（页内偏移恒等解不开 ⇒ 只有 B★ 该红） [CAUGHT] 红在指定判据 ['B★']
+M02b 把一笔有通道记录的 jsr 装载的 rosN 抹成 0（D★ 账本应红） [CAUGHT] 红在指定判据 ['D★']
+M03 把一笔真 jsr 帧改判成 bridge（实字节是 JSR 应红＋人造帧没有第 1 层应红） [CAUGHT] 红在指定判据 ['B★', 'E★']
+M04 把一笔真 jsr 帧改判成 noFrame（B★ 单点应红，D★／F／G 不该连带） [CAUGHT] 红在指定判据 ['B★']
+M05 删一笔带内有效装载（A 笔数／C★ 口径与直方图／F 影子栈／G 调用者 Σ 同红） [CAUGHT] 红在指定判据 ['A', 'C★', 'F', 'G']
+M06 某笔装载 post 翻掉 bit7（低 7 直方图不动 ⇒ 只有 G 值直方图该红） [CAUGHT] 红在指定判据 ['G']
+M07 某笔装载 post 翻掉低 7 一位（C★ 写后低 7 直方图与 G 值直方图同红） [CAUGHT] 红在指定判据 ['C★', 'G']
+M08 callerRows 某条 win+1（Σ(callerRows.win)＝有效装载 的恒等应红） [CAUGHT] 红在指定判据 ['G']
+M09 siteRows 某站 win+1（登记边界：站级三列由 C★ 拿 P5b67 已发表值传递约束，本层不独立复算） [REGISTER] 变异后 rc=0 判据=[]（登记边界，不计 CAUGHT）
+M10 chan.noneHookable 0→1（D★ 独立通道漏记应红） [CAUGHT] 红在指定判据 ['D★']
+M10b 把一笔 shell 档无记录改成 rosHook=1（D★ 三条理由的逐带账应红） [CAUGHT] 红在指定判据 ['D★']
+M11 抹掉一笔人造帧的第 1 层（E★ 应红） [CAUGHT] 红在指定判据 ['E★']
+M12 改人造帧第 1 层的键（与事件键前缀不一致应红） [CAUGHT] 红在指定判据 ['E★']
+M13 人造帧第 1 层 cur 指向桥指令自身（第 1 层实字节不是 JSR 应红） [CAUGHT] 红在指定判据 ['E★']
+M14 某笔装载影子栈档位 eq→ne（F 三档计数应红；影子栈本身只登记不当证人） [CAUGHT] 红在指定判据 ['F']
+M15 pin routes.n+1（A 派发事件数账应红；C★ 用的是笔数与直方图，不跟着红） [CAUGHT] 红在指定判据 ['A']
+M16 改一条派发事件的 raw7 低 7（C★ 派发直方图与 I ambient route 字段同红） [CAUGHT] 红在指定判据 ['C★', 'I']
+M17 删掉某笔装载登记的最近派发（A 笔数／C★ 派发账／I ambient route 同红） [CAUGHT] 红在指定判据 ['A', 'C★', 'I']
+M18 改某笔装载登记的 ambient handler 名（I 逐字段对账应红） [CAUGHT] 红在指定判据 ['I']
+M19 pin 站点键改成名册外地址（H 越名册应红＋G 站点×调用者键集合应红） [CAUGHT] 红在指定判据 ['G', 'H']
+M20 空变异（必须判成 VACUOUS：比较解析后的内容，不比字节） [OK] 变异没有改变任何输入（构造性空变异）
+统计：BASE=1 CAUGHT=20 RED=0 REGISTER=1 VACUOUS=1 BAD=0
+EXIT=0
