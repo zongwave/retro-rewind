@@ -566,6 +566,13 @@ calls the routine as the game does, subtrahend in A/X and a return stub on the s
 compares the whole 8 KiB over two hundred score/subtrahend pairs — from a dark page and
 from a live one seeded by the machine's own `$5C12`, so the erase is doing real work.
 
+What it bought is visible in the harness: `domain_bomb_scan_tests` no longer excuses
+**any** page byte — every kill case compares the whole 8 KiB — and the thirteen bytes
+are *predicted*, from the glyph table and the suppression rule alone, before the machine
+is asked: the tens column `4`->`6` differs in all seven rows and the units column
+`2`->`1` differs in six (byte 4 is `$08` in both glyphs), so 13 is arithmetic rather than
+a constant somebody copied.
+
 P75b brings in the last writer that frame owns. `muzzle_flash_pass` is `$5E5B-$5E67`:
 `$5E45`/`$5E50` have already resolved the screen pointer from the muzzle's y-hi through
 `$4D5E`/`$4E1E` — the same pair `hires_line` is built from — and `$5E5B LDA $42F6,X` /
@@ -588,12 +595,26 @@ muzzle pixel. Domain-side, `a_page_changes_no_fire_state_at_all` pins that attac
 page changes nothing but the page: records, RNG word, score pair and sound pair are
 byte-identical to the pageless run at five angles, and the footprint is that one pixel.
 
-What it bought is visible in the harness: `domain_bomb_scan_tests` no longer excuses
-**any** page byte — every kill case compares the whole 8 KiB — and the thirteen bytes
-are *predicted*, from the glyph table and the suppression rule alone, before the machine
-is asked: the tens column `4`->`6` differs in all seven rows and the units column
-`2`->`1` differs in six (byte 4 is `$08` in both glyphs), so 13 is arithmetic rather than
-a constant somebody copied.
+P76a runs that comparison across frames. `sabotage-semantic`'s `run_fire_frames` seeds
+the machine once and then runs twelve frames with nothing reset in between — the shell
+board, the RNG word, the score pair, the `$42D8` debounce counter and the page are all
+carried by the frames themselves — and re-runs the whole-page zero-exemption diff after
+every one of them. Two facts a single frame cannot show fall out, and both are now
+pinned:
+
+- **an idle frame writes nothing.** On a frame whose debounce swallows the shot, the
+  changed-address set is empty. Nothing on the page "ages" and no pass repaints it.
+- **the muzzle flash has no eraser.** The pixel the first shot lights stays lit through
+  the five frames that follow it — no routine anywhere takes it back off — until the
+  next shot from the same angle XORs that same byte and cancels it. A page held across
+  frames therefore has to carry its flashes: there is no "clear the effects" step, and a
+  drawing model that rebuilt the page each frame would lose them.
+
+The per-frame footprints are predicted rather than remembered: a firing frame changes
+exactly the glyph rows on which the units digit's two glyphs differ (counted out of
+`SCORE_GLYPHS` — `4`->`3` differs in all seven rows, `3`->`2` in four) plus the muzzle
+pixel, and `$42D8` read back after each frame matches the counter the domain carried
+(`0B 09 07 05 03 01 0C …`), so *which* frame fires is arithmetic, not observation.
 
 Still out: `init_game` (`$5CEC`, the opening digits) and the para/flier/shrapnel tails
 still have no page in their frames, so a page the domain advances carries score digits only

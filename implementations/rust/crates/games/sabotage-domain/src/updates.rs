@@ -1121,6 +1121,14 @@ fn increase_para_score(world: &mut ParaWorld) {
 /// the draw. Nothing here consumes it; a caller that wants the contact question
 /// (a shell lighting a bunker pixel, say) asks the same primitive.
 ///
+/// **The flash has no eraser.** No routine in the machine takes that pixel back off,
+/// so it stays on the page through every frame that follows until the next shot from
+/// the same angle XORs the same byte and cancels it. A caller that keeps a page
+/// across frames therefore has to keep the flashes too — there is no "clear the
+/// effects" pass to call. Measured over a twelve-frame run in
+/// `sabotage-semantic`'s `domain_fire_tests::the_muzzle_pixel_survives_every_frame_until_the_next_shot_cancels_it`,
+/// which also pins that a frame which fires nothing writes no page byte at all.
+///
 /// # Panics
 ///
 /// Panics through [`Screen::pixel_addr`] / [`Screen::xor_draw`] on an x outside the

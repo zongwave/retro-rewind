@@ -1,5 +1,19 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-13 P76a sabotage-domain D4 第六十八片：**开火帧跨帧跑起来——12 帧每帧整页零豁免 ＋ 两条"单帧看不见"的事实**（`run_fire_frames` ＋ `domain_fire_tests` 3 例，零域代码改动）
+
+- **动机（P75b 末尾的 (a)）**：P75b 的整页零豁免只有**一帧**。页面之所以是"世界状态"而不是"参数"，要看它**跨帧被带着走**时两边是否还对得上。本批把同一条判据跑成 12 帧的**序列**，每帧之间不重置任何状态（shell 板、RNG、分数、消抖计数器、页面全部自己往下传）。
+- **零生产代码改动**：本批只是把已有的域入口按帧串起来（新增测试侧 `FireRun`＝把一帧的 `check_button→fire→update_shrapnel→check_button→fire` 按机器顺序重播，状态显式 carry），所以风险全在证据侧，不碰任何已入库读数。
+- ★**事实一（页面记账跨帧成立）**：`a_twelve_frame_fire_run_leaves_no_page_change_the_domain_cannot_account_for`——12 帧、每帧整页 8 KiB 零豁免逐字节相同；且**每帧改动的地址集合是预测出来的**：开火帧＝"个位列两个字形**逐行不同的那几行**"（直接读 `SCORE_GLYPHS` 现算：`4→3` 差 7 行、`3→2` 差 4 行）＋枪口那一个像素；不开火的帧**一个字节都不动**。第 2-6 帧与第 8-12 帧改动集合恒为空。
+- ★**事实二（★枪口闪没有橡皮擦）**：`the_muzzle_pixel_survives_every_frame_until_the_next_shot_cancels_it`——第 1 帧点亮掩码位后，第 2/3/4/5/6 帧它**一直亮着**（机器里没有任何例程去擦它），直到第 7 帧**同一枪角的下一发**再 XOR 一次才灭掉，之后 8-12 帧保持灭。**页面上那个亮像素不是"现在有什么东西在那儿"，是"没人擦的历史"**——这直接决定了域里不能存在"清效果"这一步，任何把页面当每帧重建的画法都会把它画丢。已把这条写进 `muzzle_flash_pass` 的文档（含测试全名）。
+- ★**事实三（节奏是域预测出来的）**：`the_debounce_cadence_the_domain_predicts_is_the_cadence_the_machine_keeps`——`$42D8` 逐帧读数 `0B 09 07 05 03 01 0C 0A 08 06 04 02`（每帧两拍递减、开火那帧重装 `$0C`）与域侧 carry 的计数器逐帧相等，开火帧号＝域自己数出来的 `[1, 7]`（按住不放＝每 6 帧一发）。所以"哪一帧开火、哪一帧该动页面"是**预测**，不是事后对上。
+- **顺手把 P75b 的模块头改了**：写清楚 `run_fire_frames` 与单帧 `assert_fire_frame_page` 的分工（前者跨帧、后者单帧带足迹分解），并把"每帧之间不重播种"这件事说明白——只有 `seed_machine` 那一次播种，其余全靠机器自己往下带。
+- **门禁**：**semantic lib 346（343+3）**／domain lib **319**（本批零改动）／集成 `golden`·`smoke`·`tape_digest` 各 1／fmt `--check` 净／clippy `-p sabotage-domain --all-targets` **0** 且 `-p sabotage-semantic --all-targets` 指到本批文件 **0**／`cargo doc -p sabotage-domain --no-deps` **20**＝基线／`bash tools/check_generated.sh` 两 OK。
+- **本批不证明**：★12 帧仍是**这一张种子**（`$4263=0` 关 `update_shells`、`$42E8=0`、`redraw_gun` 空转、`$42D7` 只在播种时置 2 之后自行递增），跨帧没跑出别的画手，**不等于**别的帧形态也没有——第 13 帧以后是否出现未建模画手没测；两发之后 `3→1` 那一列的字形差值没再单独预测（只钉了前两发）；`clock::tick` 整帧仍不带页面；消抖计数器在**三个** `check_button` 调用（真帧里 `$4135` 那次也在）下的节奏属 `domain_button_tests` 的范围，本批这帧只有两次调用；P71 的"页面新鲜度"其它画手（伞兵/飞机/破片/炮）照旧未做。
+- **写集**：`sabotage-semantic/src/domain_fire_tests.rs`（新增 `FireRun`／`run_fire_frames`／字形差值预测 3 个 helper ＋ 3 例 ＋ 模块头）＋ `sabotage-domain/src/updates.rs`（只改 `muzzle_flash_pass` 的文档，把"没有橡皮擦"写进入口契约）＋ `sabotage-domain/README.md` ＋ 评估文档 P76a 段 ＋ 本段。**没碰** `doubledragon_js/**`、`double-dragon-ii/**`、仓库根 `HANDOFF.md`、`crates/machine/**`。
+- **下一步**：(a) 把跨帧零豁免推到**第二发之后继续跑**（帧数拉长，看谁先来：新画手还是新的页面事实）；(b) `init_game $5CEC` 开局分数；(c) `redraw_gun $4624`；(d) 伞兵/飞机/炮弹腿带页面（它们才是"每帧都画"的画手，跨帧判据对它们最有用）。
+
+
 ## 2026-12-13 P75b sabotage-domain D4 第六十七片：**枪口闪进域 ⇒ 开火帧第一次整页零豁免对拍**（`muzzle_flash_pass` ＋ `domain_fire_tests` 3 例，含 49 个枪角扫描）
 
 - **动机（P75a 末尾点名的那一条）**：开火帧的整页对拍只剩 `$5E5B-$5E67` 一个未建模画手挡着。本批把它建进域，于是**第一次**有了一条"从 `MAIN` 起跑整帧、整页 8 KiB 零豁免"的机器证人。

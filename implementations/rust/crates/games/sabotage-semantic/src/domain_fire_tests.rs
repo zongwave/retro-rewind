@@ -38,13 +38,21 @@
 //! `screen: Some(..)`), and
 //! [`a_fire_frame_draws_the_muzzle_and_the_scoreboard_and_nothing_else`]
 //! compares the whole 8 KiB page for exactly that reason.
+//!
+//! P76a runs the same comparison **across frames**: [`run_fire_frames`] carries the
+//! shell board, the RNG word, the score pair, the debounce counter and the page from
+//! one frame into the next and re-runs the whole-page zero-exemption diff after every
+//! frame, which is what turns up the two facts a single frame cannot show — an idle
+//! frame writes no page byte at all, and the muzzle pixel is never erased except by
+//! the next shot from the same angle.
 
 use crate::{SemanticMachine, MAIN};
 use sabotage_domain::{
     check_button_step, fire_shell_step, update_shrapnel, Bcd16, ButtonWorld, FireWorld, Fixed8x8,
-    Screen, Shell, Shrapnel, HIRES_PAGE_BASE, HIRES_PAGE_SIZE, SCORE_GLYPH_ROWS,
-    SHELL_MUZZLE_ANGLE_TABLE, SHELL_MUZZLE_SCREEN_HI_TABLE, SHELL_MUZZLE_SCREEN_LO_TABLE,
-    SHELL_MUZZLE_X_TABLE, SHELL_MUZZLE_Y_TABLE, SHELL_SLOTS, SHRAPNEL_SLOTS,
+    Screen, Shell, Shrapnel, HIRES_PAGE_BASE, HIRES_PAGE_SIZE, SCORE_FIRST_COLUMN, SCORE_FIRST_ROW,
+    SCORE_GLYPHS, SCORE_GLYPH_ROWS, SHELL_MUZZLE_ANGLE_TABLE, SHELL_MUZZLE_SCREEN_HI_TABLE,
+    SHELL_MUZZLE_SCREEN_LO_TABLE, SHELL_MUZZLE_X_TABLE, SHELL_MUZZLE_Y_TABLE, SHELL_SLOTS,
+    SHRAPNEL_SLOTS,
 };
 
 const SHELL_BASE: u16 = 0x42f5;
@@ -651,4 +659,330 @@ fn the_muzzle_screen_pointer_is_the_hires_row_table() {
             "row {row}: the fire leg's pointer is not the row table"
         );
     }
+}
+
+/// The domain's state as it carries across a run of fire frames — the bytes the
+/// frame itself hands to the next one.
+///
+/// [`domain_fire_frame`] exists for the single-frame cases, where every byte starts
+/// from a [`FireSeed`]; this is the same frame replay with the carry made explicit,
+/// because P76a's questions (does an idle frame write anything? does the muzzle
+/// pixel ever get erased? when does the debounce let the next shot through?) can
+/// only be asked across frames.
+#[derive(Clone, Copy, Debug)]
+struct FireRun {
+    /// `$42F5` — the shell board, which only ever gains records.
+    shells: [Shell; SHELL_SLOTS],
+    /// `$42D8` — the debounce counter.
+    counter: u8,
+    /// `$42DF` — the paddle sel flag that gates the debounce.
+    sel: u8,
+    /// `$42E4/$42E5`.
+    rng: u16,
+    /// `$42EB/$42EC`.
+    score: Bcd16,
+}
+
+impl FireRun {
+    fn new(seed: &FireSeed) -> Self {
+        Self {
+            shells: seed.shells,
+            counter: seed.button_fire_counter,
+            sel: 1,
+            rng: seed.rng,
+            score: seed.score,
+        }
+    }
+
+    /// One frame, in the machine's order — the `$427D` call inside `do_updates`,
+    /// `update_shrapnel` (`$52EE`), then the `$415C` call — returning how many
+    /// shells the frame allocated.
+    fn frame(&mut self, seed: &FireSeed, page: &mut Option<Screen>) -> u8 {
+        // `$6CD5`/`$6CD6`: same stand-in as domain_fire_frame's — the frame's own
+        // sound player advances the pair, which is
+        // [`crate::domain_sound_wiring_tests`]' business. Nothing in this replay
+        // reads it, so the run's page and records do not depend on it.
+        let mut sound = [0xff, 0x00];
+        let mut shots = 0;
+        for call in 0..2 {
+            let pressed = check_button_step(
+                &mut ButtonWorld {
+                    paddle_sel_flag: &mut self.sel,
+                    button_fire_counter: &mut self.counter,
+                },
+                0,
+                seed.paddle_buttons,
+            );
+            if pressed
+                && fire_shell_step(&mut FireWorld {
+                    shells: &mut self.shells,
+                    gun_angle: seed.gun_angle,
+                    exploding_gun_counter: seed.gun_timer,
+                    rng: &mut self.rng,
+                    score: &mut self.score,
+                    screen: page.as_mut(),
+                    sound: &mut sound,
+                })
+            {
+                shots += 1;
+            }
+            // `$52EE` sits between the two calls; the frame moves on after the
+            // second one without calling it again.
+            if call == 0 {
+                update_shrapnel(
+                    &mut [Shrapnel::default(); SHRAPNEL_SLOTS],
+                    &mut self.rng,
+                    seed.gun_timer,
+                );
+            }
+        }
+        shots
+    }
+}
+
+/// One frame of a run, as the two sides leave it.
+#[derive(Clone, Debug)]
+struct FireRunFrame {
+    /// Which frame this is, 1-based.
+    index: usize,
+    /// Shells the frame allocated, as the **domain** counted them.
+    shots: u8,
+    /// `$42D8` at frame end, read back out of the machine.
+    machine_counter: u8,
+    /// The page bytes this frame changed, as addresses.
+    changed: Vec<u16>,
+    /// The muzzle byte at frame end.
+    flash_byte: u8,
+}
+
+/// Run `frames` fire frames on both sides — the machine from `MAIN`, the domain from
+/// [`FireRun`] — and after **every** frame compare the whole 8 KiB page with no
+/// exempt addresses. Panics on the first frame where the two pages differ, so a
+/// green run means: for every one of these frames, the domain accounted for every
+/// page byte the machine touched, and for every byte it did not touch.
+fn run_fire_frames(seed: &FireSeed, frames: usize) -> (Vec<FireRunFrame>, Screen) {
+    let mut run = FireRun::new(seed);
+    let mut page = Some(Screen::new());
+    let (flash_x, flash_y) = muzzle_of(seed.gun_angle);
+    let flash_addr = Screen::pixel_addr(flash_y, flash_x);
+
+    let mut m = SemanticMachine::new();
+    seed_machine(&mut m, seed);
+    m.button_down(0, seed.paddle_buttons[0]);
+    m.button_down(1, seed.paddle_buttons[1]);
+    m.set_paddle(0, 0.0);
+    m.set_paddle(1, 0.0);
+    for addr in 0x2000..0x4000u16 {
+        m.poke(addr, 0);
+    }
+    m.cpu.pc = MAIN;
+    m.cpu.sp = 0xfd;
+    m.cpu.crashed = false;
+    m.cpu.reset_pending = false;
+    m.cpu.pending_nmi = false;
+    m.cpu.pending_irq = false;
+
+    let mut previous: Vec<u8> = (0x2000..0x4000u16).map(|addr| m.peek(addr)).collect();
+    let mut log = Vec::new();
+    for index in 1..=frames {
+        let shots = run.frame(seed, &mut page);
+        let end = m.run_frame(4_000_000);
+        assert_eq!(
+            end, MAIN,
+            "frame {index}: the frame did not return to the boundary (pc=${end:04X})"
+        );
+        let now: Vec<u8> = (0x2000..0x4000u16).map(|addr| m.peek(addr)).collect();
+        let changed: Vec<u16> = (0x2000..0x4000u16)
+            .filter(|addr| {
+                let offset = usize::from(addr - HIRES_PAGE_BASE);
+                now[offset] != previous[offset]
+            })
+            .collect();
+        let mismatched: Vec<String> = (0x2000..0x4000u16)
+            .filter(|addr| {
+                let offset = usize::from(addr - HIRES_PAGE_BASE);
+                now[offset] != page.as_ref().expect("the run owns a page").byte_at(*addr)
+            })
+            .take(8)
+            .map(|addr| {
+                let offset = usize::from(addr - HIRES_PAGE_BASE);
+                format!(
+                    "${addr:04X}: machine ${:02X}, domain ${:02X}",
+                    now[offset],
+                    page.as_ref().expect("the run owns a page").byte_at(addr)
+                )
+            })
+            .collect();
+        assert!(
+            mismatched.is_empty(),
+            "frame {index}: whole-page diff, no exemptions — {}",
+            mismatched.join("; ")
+        );
+        previous = now;
+        log.push(FireRunFrame {
+            index,
+            shots,
+            machine_counter: m.peek(BUTTON_FIRE_COUNTER),
+            changed,
+            flash_byte: m.peek(flash_addr),
+        });
+    }
+    (log, page.take().expect("the run hands its page back"))
+}
+
+/// The rows on which one digit's glyph differs from another's — the prediction the
+/// per-frame footprints are checked against. `SCORE_GLYPHS` keeps the machine's
+/// stride (`X = digit * 8`, seven bytes read), so this is read off the table rather
+/// than remembered from a failing run.
+fn differing_glyph_rows(from: u8, to: u8) -> Vec<usize> {
+    (0..SCORE_GLYPH_ROWS)
+        .filter(|row| {
+            SCORE_GLYPHS[usize::from(from) * 8 + row] != SCORE_GLYPHS[usize::from(to) * 8 + row]
+        })
+        .collect()
+}
+
+/// The page addresses of the units column on those rows.
+fn units_column_rows(rows: &[usize]) -> Vec<u16> {
+    rows.iter()
+        .map(|row| {
+            sabotage_domain::hires_line(
+                SCORE_FIRST_ROW + u8::try_from(*row).expect("a glyph row fits a byte"),
+            ) + u16::from(SCORE_FIRST_COLUMN)
+                + 3
+        })
+        .collect()
+}
+
+/// P76a: the fire leg across frames, with the page carried from one frame to the
+/// next. After **every** frame the machine's 8 KiB and the domain's page agree byte
+/// for byte with no exempt addresses — the per-frame version of P75b's single-frame
+/// claim, over a run in which the shell board, the RNG word, the score pair, the
+/// debounce counter and the page all carry forward.
+///
+/// The footprint of each frame is predicted, not remembered: a firing frame changes
+/// exactly the glyph rows on which the units digit differs (read off
+/// [`SCORE_GLYPHS`]) plus the muzzle pixel, and a frame that fires nothing changes
+/// **no byte at all**.
+#[test]
+fn a_twelve_frame_fire_run_leaves_no_page_change_the_domain_cannot_account_for() {
+    let seed = FireSeed::new(0, 0x20, 0);
+    let (log, _) = run_fire_frames(&seed, 12);
+    let (flash_x, flash_y) = muzzle_of(seed.gun_angle);
+    let flash = Screen::pixel_addr(flash_y, flash_x);
+
+    // Frame 1: `$3412` -> `$3312` moves the units column 4 -> 3, and every one of
+    // that glyph's seven rows differs.
+    let first = &log[0];
+    assert_eq!(first.shots, 1, "a held button with a clear counter fires");
+    let mut predicted = units_column_rows(&differing_glyph_rows(4, 3));
+    predicted.push(flash);
+    predicted.sort();
+    assert_eq!(
+        first.changed, predicted,
+        "frame 1: the changed digits' rows plus the muzzle pixel, and nothing else"
+    );
+
+    // The middle of the run: nothing fires, so nothing is drawn. This is the frame
+    // model's "no drawer ran" case measured as a page, not assumed.
+    for frame in &log[1..6] {
+        assert_eq!(frame.shots, 0, "frame {}: still debouncing", frame.index);
+        assert!(
+            frame.changed.is_empty(),
+            "frame {}: an idle frame wrote {n} page bytes: {frames:04X?}",
+            frame.index,
+            n = frame.changed.len(),
+            frames = frame.changed
+        );
+    }
+
+    // The shot that follows: `$3312` -> `$3311` moves the same column 3 -> 2, whose
+    // glyph differs in four rows, plus the muzzle pixel going back **off**.
+    let second = &log[6];
+    assert_eq!(second.shots, 1, "frame 7: the debounce has burnt down");
+    let mut predicted = units_column_rows(&differing_glyph_rows(3, 2));
+    predicted.push(flash);
+    predicted.sort();
+    assert_eq!(
+        second.changed, predicted,
+        "frame 7: the changed rows plus the muzzle pixel toggling off"
+    );
+    for frame in &log[7..] {
+        assert!(
+            frame.changed.is_empty(),
+            "frame {}: an idle frame wrote {n} page bytes",
+            frame.index,
+            n = frame.changed.len()
+        );
+    }
+}
+
+/// P76a's headline: **the muzzle flash has no eraser.** The fire leg XORs one pixel
+/// and no routine anywhere takes it back off — so the pixel sits on the page through
+/// every frame that follows, idle or not, until the **next shot from the same angle**
+/// XORs the same pixel and cancels it. That is the page as a parity surface, read off
+/// a frame sequence rather than a drawer test: the lit footprint at frame 6 is not
+/// "what is on screen", it is the history of shots nobody erased.
+#[test]
+fn the_muzzle_pixel_survives_every_frame_until_the_next_shot_cancels_it() {
+    let seed = FireSeed::new(0, 0x20, 0);
+    let (log, page) = run_fire_frames(&seed, 12);
+    let (flash_x, flash_y) = muzzle_of(seed.gun_angle);
+    let flash = Screen::pixel_addr(flash_y, flash_x);
+    let mask = sabotage_domain::x_pixel_mask(flash_x);
+
+    assert_eq!(log[0].flash_byte, mask, "the shot lights its own bit");
+    for frame in &log[1..6] {
+        assert_eq!(
+            frame.flash_byte, mask,
+            "frame {}: nothing between shots erases the muzzle pixel",
+            frame.index
+        );
+    }
+    assert_eq!(
+        log[6].flash_byte, 0,
+        "the second shot at the same angle is the only thing that takes it off"
+    );
+    for frame in &log[7..] {
+        assert_eq!(frame.flash_byte, 0, "frame {} stays dark", frame.index);
+    }
+    assert_eq!(
+        page.byte_at(flash),
+        0,
+        "and the domain page carries the same history"
+    );
+    // The page still holds the scoreboard the last shot drew, so the dark muzzle byte
+    // is a cancellation, not some later wipe of the whole page.
+    assert!(
+        (0..HIRES_PAGE_SIZE).any(|offset| page.page()[offset] != 0),
+        "the page is not blank at the end of the run"
+    );
+}
+
+/// The cadence itself is domain-side: `check_button_step` decrements `$42D8` once per
+/// call and the frame calls it twice, so a fresh `$0C` reload takes frames of
+/// *decrements* before the next shot. Read back out of the machine after every frame,
+/// the counter and the shot frames agree — which is what makes the two firing frames
+/// above a predicted cadence rather than an observed coincidence.
+#[test]
+fn the_debounce_cadence_the_domain_predicts_is_the_cadence_the_machine_keeps() {
+    let seed = FireSeed::new(0, 0x20, 0);
+    let (log, _) = run_fire_frames(&seed, 12);
+    // The counter the domain carried and the byte in `$42D8` after each frame.
+    let counters: Vec<u8> = log.iter().map(|frame| frame.machine_counter).collect();
+    assert_eq!(
+        counters,
+        vec![0x0b, 0x09, 0x07, 0x05, 0x03, 0x01, 0x0c, 0x0a, 0x08, 0x06, 0x04, 0x02],
+        "two decrements a frame, reload on the frame that fires"
+    );
+    let shot_frames: Vec<usize> = log
+        .iter()
+        .filter(|frame| frame.shots > 0)
+        .map(|frame| frame.index)
+        .collect();
+    assert_eq!(
+        shot_frames,
+        vec![1, 7],
+        "one shot every six frames on a held button"
+    );
 }
