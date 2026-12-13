@@ -1,0 +1,26 @@
+P5b55 可重复性日志（采集 6000 帧；node=/home/ft/.nvm/versions/node/v22.23.2/bin/node）
+
+[A] 加通道批的常规证人＝老契约重跑逐字节相同（首轮 /tmp/p55_status.txt，工具字节＝交付字节）
+    v5 rc=0  v4 rc=0  v3 rc=0  v2 rc=0  v1 rc=0
+    v5 repro SAME   ← 与已发表 tapes/trace_play1_v5.jsonl 逐字节 cmp
+    v4 repro SAME
+    v3 repro SAME
+    v2 repro SAME
+    v1 repro SAME
+    同轮 v6 首版 rc=1（两次都 rc=1）＝采集自检写错，见证据文 §7 勘正 1；修好后见 [B]
+
+[B] v6 交付跑（/tmp/p55_status2.txt）
+    v6  rc=0 00:43:24
+    v6r2 rc=0 00:44:10
+    v6 r1==r2 SAME            ← 两跑逐字节相同
+    剥掉序号线后 v6 与 v5 的五个事件键逐格相同：差异格=0
+                                ← 键＝rt/rd/we/rw/mev；只剥行尾 @n，其余字段与 v5 归档逐格比
+
+[C] 采集侧序号线自检读数（domain_trace.js 的 v6 日志行）
+    v6 序号线：事件=7303 最大序号=7303 全局唯一=是 键内递增=是 空洞=0
+    7303 = mev 3445（K 1623 + T 1822） + rd 2479 + we 879 + rw 500
+
+[D] 判据层与分析件（复现命令见 evidence/p5b55_runs.sh）
+    node tools/trace6_order.js tapes/trace_play1_v6.jsonl --label band0 → evidence/p5b55_analysis_band0.txt（FAIL=[]）
+    python3 evidence/p5b55_battery.py tapes/trace_play1_v6.jsonl        → evidence/p5b55_battery_out.txt（BAD=0）
+    node evidence/p5b55_probe.js tapes/trace_play1_v6.jsonl            → evidence/p5b55_ordinal_probes.txt

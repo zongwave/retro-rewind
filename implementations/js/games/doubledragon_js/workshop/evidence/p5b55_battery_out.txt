@@ -1,0 +1,22 @@
+base       BASE     预期=BASE  理由=基线：全部可证伪判据必须全绿
+            实测 FAIL=[] rc=0
+dropord    CAUGHT   预期=CAUGHT:C20  理由=抹掉 5 条事件的序号线 ⇒ 采集自检（缺线／空洞／计数钉值）必须红，序号线不是可选装饰
+            实测 FAIL=["C20(缺序号线 5；序号空洞 5；we=874≠已发表 879)"] rc=1
+dupord     CAUGHT   预期=CAUGHT:C20  理由=把 6 条序号改成与前一条同值 ⇒ 重复序号与键内单调必须红
+            实测 FAIL=["C20(键内非递增 6；重复序号 6；序号空洞 6)"] rc=1
+dropW      CAUGHT   预期=CAUGHT:C20  理由=删 4 笔 we ⇒ 计数对已发表读数（we=879）必须红，漏事件瞒不过钉值
+            实测 FAIL=["C20(we=875≠已发表 879)"] rc=1
+rdlate     CAUGHT   预期=CAUGHT:C21  理由=把 8 条派发读数挪到帧尾（序号互换，仍唯一无空洞）⇒ 派发永远早于本帧最后一次改写这条不变量必须红（C23/C25 同红不写死）
+            实测 FAIL=["C21(before:316≠320；after:4≠0)", "C23(after:1593≠1601；before:8≠0)", "C25(4)"] rc=1
+kearly     CAUGHT   预期=CAUGHT:C23  理由=把 8 条内核调用与同槽最早那条派发互换 ⇒ 内核永远晚于派发必须红
+            实测 FAIL=["C21(before:314≠320；mid:10≠9；after:5≠0)", "C23(after:1593≠1601；before:8≠0)", "C25(6)", "C26(1)", "C26钉值(ph$1816d:1≠0；mid:10≠9)"] rc=1
+rdval      CAUGHT   预期=CAUGHT:C25  理由=★独立牙：只改 8 条「本帧同槽有改写」的派发读数（次序与笔数一字不动）⇒ 只有 C25（读数＝先行改写的 post）会红
+            实测 FAIL=["C25(8)"] rc=1
+setval     CAUGHT   预期=CAUGHT:C26  理由=★独立牙：只把 4 笔「派发之后紧跟的置 bit7 改写」的 post 去掉 bit7 ⇒ 只有 C26 会红
+            实测 FAIL=["C26(4)"] rc=1
+v5tape     THROW    预期=THROW  理由=拿 v5 golden 当输入必须启动即抛：整份没有 @n 序号线＝契约不符，不许静默跑成一堆 0 读数
+            实测 FAIL=[] rc=1
+badfile    THROW    预期=THROW  理由=拿不存在的 jsonl 必须启动即抛，不能静默出一堆 PASS
+            实测 FAIL=[] rc=1
+电池合计：{"BASE": 1, "CAUGHT": 7, "VACUOUS": 0, "THROW": 2, "BAD": 0}
+分类口径：CAUGHT=指定判据变红／BASE=基线全绿／VACUOUS=构造性空变异（判据无牙，登记）／THROW=启动即抛／BAD=预期与实测不符

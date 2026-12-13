@@ -37,10 +37,15 @@ const hex=(a,n)=>{let s="";for(let i=0;i<n;i++)s+=m[a+i].toString(16).padStart(2
 // --contract v1(默认，输出与历史 golden 逐字节同) | v2(=v1+运动三件套+手柄) |
 //   v3(=v2+运动内核入参与 24 位坐标第 3 字节：R-MOVE-1 观测前置，P5b6) |
 //   v4(=v3+路由索引字节 $43,x 的帧末值与决策时刻读数＋$0316,x 写事件流：装载生命周期的观测前置，P5b53) |
-//   v5(=v4+路由索引字节 $43,x 自身的写事件流：给帧末 rt 配独立证人，P5b54)。
+//   v5(=v4+路由索引字节 $43,x 自身的写事件流：给帧末 rt 配独立证人，P5b54) |
+//   v6(=v5 的事件全部带全局单调序号线 @n：帧内先后从推断变直证，P5b55)。
 const CONTRACT=arg("--contract","v1");
-if(!["v1","v2","v3","v4","v5"].includes(CONTRACT)) throw new Error("--contract v1|v2|v3|v4|v5");
-const V2=CONTRACT!=="v1", V3=CONTRACT!=="v1"&&CONTRACT!=="v2", V4=CONTRACT==="v4"||CONTRACT==="v5", V5=CONTRACT==="v5";
+if(!["v1","v2","v3","v4","v5","v6"].includes(CONTRACT)) throw new Error("--contract v1|v2|v3|v4|v5|v6");
+const V2=CONTRACT!=="v1", V3=CONTRACT!=="v1"&&CONTRACT!=="v2";
+const V4=CONTRACT==="v4"||CONTRACT==="v5"||CONTRACT==="v6", V5=CONTRACT==="v5"||CONTRACT==="v6", V6=CONTRACT==="v6";
+// v6：每条事件在**入桶那一刻**领一个全局单调序号（@n）。钩子按真实发生顺序触发，
+// 所以入桶序＝时间序；mev/rd/we/rw 共用一条序号线，跨帧也单调。老契约不带此后缀。
+let EVN=0; const ORD=()=>V6?("@"+(++EVN)):"";
 // v3 追加：运动内核($9E38)的**调用粒度事件流**。动机（P5b6 状态级复算实测两类系统性噪声）：
 //   ①vblank 恰落在四臂体两次 JSR 之间时，同一次积分的两轴位移被切进相邻两个帧末；
 //   ②$77/$80/$89/$92 另有非内核写手（出生/击退类）。仅按帧末差分复算无法与规则本体分离。
@@ -65,7 +70,7 @@ if(V3){
   const y24=k=>m[0x9B+k]*65536+m[0x92+k]*256+m[0x89+k];
   // 失败要响：往已序列化（行已生成）的帧补事件 = 静默丢失，绝不允许（P5b6 教训）。
   const push=(f,str)=>{ if(f<=serialized) throw new Error("v3 事件落到已序列化帧 f"+f+"(已出到 f"+serialized+")");
-    const a=evByFrame.get(f); if(a)a.push(str); else evByFrame.set(f,[str]); };
+    const t=str+ORD(); const a=evByFrame.get(f); if(a)a.push(t); else evByFrame.set(f,[t]); };
   const wordAt=(k)=>(m[0x100|((cpu.sp+2+k)&0xFF)]<<8)|m[0x100|((cpu.sp+1+k)&0xFF)];
   // 四臂→变换件之间可能正好落一次 NMI（把 PCH/PCL/A/Y 压在返回址上面），故只查栈顶一词会漏；
   // 内核内 JSR 深度=1，扫栈顶 8 词足够判定「由四臂调用」且不与 NMI 竞争（f3269 型教训）。
@@ -114,7 +119,7 @@ if(V4){
   const cpu4=ours.cpu, bus4=ours.bus, mm=ours.bus.mem;
   const H5=(n)=>"ph$"+n.toString(16).padStart(5,"0");
   const push4=(mp,f,str)=>{ if(f<=serialized) throw new Error("v4 事件落到已序列化帧 f"+f+"(已出到 f"+serialized+")");
-    const a=mp.get(f); if(a)a.push(str); else mp.set(f,[str]); };
+    const t=str+ORD(); const a=mp.get(f); if(a)a.push(t); else mp.set(f,[t]); };
   const hook4=(ph,fn)=>{ const o=cpu4.compiled[ph];
     if(!o) throw new Error("v4 需要已证站点 ph$"+ph.toString(16)+"（idiom 未注册？）");
     const w=(c)=>{ fn(c,o); }; w.__p5b53=1; cpu4.compiled[ph]=w; };
@@ -197,6 +202,21 @@ if(V3){ // 失败要响：有 d>0 的内核调用却零 T 事件 ⇒ 观测口�
   if(nK>0&&nT===0) throw new Error("v3 观测失效：d>0 的 K 事件 "+nK+" 条但零 T 事件");
   if(reentry) console.error("warn: 同轴向重入 "+reentry+" 次（pend 被覆盖，配对数不可信）");
   console.log("v3 事件：K(d>0)="+nK+" T="+nT+" 重入="+reentry);
+}
+if(V6){ // 失败要响：事件缺序号线＝本批的观测目的落空，绝不产出"看着正常"的无序号 golden
+  // 口径：行内事件按**键分组**串接（mev|rd|we|rw），所以文件序只在同一键内等于时间序；
+  // 跨键的时间先后必须比序号，不能比位置。因此自检＝全局唯一＋无空洞＋每个键内严格递增。
+  let tok=0, noOrd=0, dup=0, notInc=0, hi=0; const seen=new Set(), lastOf={};
+  for(const rj of rows){ const r=JSON.parse(rj); for(const k of ["mev","rd","we","rw"])
+    for(const t of String(r[k]||"").split(";").filter(x=>x)){
+      const m=/@([0-9]+)$/.exec(t); if(!m){ noOrd++; continue; } const n=+m[1]; tok++;
+      if(seen.has(n)) dup++; seen.add(n);
+      if(lastOf[k]!==undefined && n<=lastOf[k]) notInc++;
+      lastOf[k]=n; if(n>hi) hi=n; } }
+  const hole = hi - tok;
+  if(noOrd||dup||notInc||hole||tok===0)
+    throw new Error("v6 观测失效：缺序号="+noOrd+" 重复="+dup+" 键内非递增="+notInc+" 空洞="+hole+" 事件="+tok);
+  console.log("v6 序号线：事件="+tok+" 最大序号="+hi+" 全局唯一=是 键内递增=是 空洞=0");
 }
 if(V5){ // 失败要响：$43,x 写事件流一条都没采到＝钩子没挂上，rt 依旧无证人，绝不产出"看着正常"的空 golden
   const nI=rows.reduce((n,r)=>n+(JSON.parse(r).rw.split(";").filter(x=>x.startsWith("I")).length),0);
