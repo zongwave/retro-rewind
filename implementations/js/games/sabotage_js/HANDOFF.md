@@ -12,7 +12,7 @@
 - **测试形态**：3 条断言测试（`page_carrying_frame_closes_the_bomb_contact_family`／`the_reshoot_page_oracle_blames_only_the_explode_overlay`／`the_explode_edge_erase_matches_the_machine_byte_for_byte_under_a_dirty_page`）＋1 条 `#[ignore]` 直方图量具（`print_page_drift_histograms`，留给下一个画手建模时对 band）。
 - 门禁：**domain lib 327**（不变）／**semantic lib 364 pass＋1 ignored**（361＋3）／集成 `golden`/`smoke`/`tape_digest` 各 1／fmt `--check` 净／clippy 我名下 **0**／`cargo doc -p sabotage-domain --no-deps` warnings **20**＝基线／`check_generated.sh` 两 OK。
 - 本批**不**证明：★**页面长程字节一致未达成**——纯域演化 120 帧里 foreign 仍 ~7000-10000 字节·帧，主因是破片/flier/旋翼/地面四个画手在域外；★单帧回种 oracle ≠ 纯域长程一致；★debt 行的 band 断言是"归属"不是"正确"——debt 字节的具体内容对不对，要等破片画手建模后才能整页对拍；★`draw_gun_base` 只在文档里指名，未建模。
-- **下一批候选**：(1) 爆炸破片画手（`$52EE` 的画腿，rows 96-168＋本批残差之源，与弹壳同构）；(2) flier 精灵画手（`$672B` 一带，foreign 最大块 49-56，`flier_windows` 已备好窗口）；(3) `draw_gun_base $6C31`（169-174 带，表已反解）。
+- **下一批候选**：(1) 爆炸破片画手（`$52EE` 的画腿，rows 96-168＋本批残差之源，与弹壳同构。P77e 收工时已勘出骨架：调用站 `$4283 jsr $52EE`；循环体 14 槽（`$85` 游标到 `cpx #$0E`），每槽两腿 `jsr $5402`＋`jsr $5420`，字段＝`$58B2>>3`/`$58DC`（族 1）与 `$5850>>3`/`$5896`（族 2）＋`$58C0/$58EA/$58CE`；RNG 花在两族之间 `adc #$CB`/`adc #$39`）；(2) flier 精灵画手（`$672B` 一带，foreign 最大块 49-56，`flier_windows` 已备好窗口）；(3) `draw_gun_base $6C31`（169-174 带，表已反解）。
 
 ## 2026-12-13 P77c sabotage-domain D4 第七十二片：**枪座重画进域并进帧**——`redraw_gun $4624-$469C` 的单存储语义（`Screen::gun_swing_pass`＋`$4157`/`$6C0B` 两个站点，域 +2／语义 +5，机器侧 56 个角度双向整页零豁免）
 

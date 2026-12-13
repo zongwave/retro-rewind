@@ -341,3 +341,69 @@ fn print_page_drift_histograms() {
         println!("seed {seed} foreign rows: {foreign_hist:?}");
     }
 }
+
+#[test]
+#[ignore = "P77f forensics: dump shrapnel draw tables from machine RAM"]
+fn dump_shrapnel_tables() {
+    let m = boot_quiet_game(0);
+    print!("$5646 masks:");
+    for a in 0x5646..0x5651 {
+        print!(" {:02X}", m.peek(a));
+    }
+    println!();
+    print!("$5651 sprite-offset(status>>3):");
+    for a in 0x5651..0x5658 {
+        print!(" {:02X}", m.peek(a));
+    }
+    println!();
+    println!("$5658 sprite-ptr(status):");
+    let mut seen: std::collections::BTreeMap<u16, u8> = std::collections::BTreeMap::new();
+    for status in 0u16..0x20u16 {
+        let lo = u16::from(m.peek(0x5658 + 2 * status));
+        let hi = u16::from(m.peek(0x5659 + 2 * status));
+        let ptr = (hi << 8) | lo;
+        println!("  status {status:02X} -> ${ptr:04X}");
+        seen.entry(ptr).or_insert(status as u8);
+    }
+    for (ptr, first) in &seen {
+        let off = m.peek(0x5651 + u16::from(*first >> 3));
+        let base = ptr + u16::from(off);
+        let bytes: Vec<String> = (0..10).map(|i| format!("{:02X}", m.peek(base + i))).collect();
+        println!("  block ${ptr:04X} kind {first:X} off {off:02X} bytes: {}", bytes.join(" "));
+    }
+    println!("sprite region $5666..{:04X}:", 0x5666 + 70 * 7);
+    for block in 0..7u16 {
+        print!("  s{block}:");
+        for i in 0..70u16 {
+            if i % 10 == 0 {
+                print!(" |");
+            }
+            print!(" {:02X}", m.peek(0x5666 + block * 70 + i));
+        }
+        println!();
+    }
+    print!("$5646 lo-mask full:");
+    for a in 0x5646..0x5658 {
+        print!(" {:02X}", m.peek(a));
+    }
+    println!();
+    println!("$4D5E/$4E1E entries (index -> word):");
+    let mut hits = std::collections::BTreeMap::new();
+    for idx in 0u16..0xC8u16 {
+        let lo = u16::from(m.peek(0x4d5e + idx));
+        let hi = u16::from(m.peek(0x4e1e + idx));
+        let word = (hi << 8) | lo;
+        if idx % 8 == 0 {
+            print!("  [{idx:03X}]:");
+        }
+        print!(" ${word:04X}");
+        if idx % 8 == 7 {
+            println!();
+        }
+        if let Some(row) = (0u8..192).find(|&r| hires_line(r) == word) {
+            hits.insert(idx, row);
+        }
+    }
+    println!();
+    println!("index -> hires_line row: {hits:?}");
+}
