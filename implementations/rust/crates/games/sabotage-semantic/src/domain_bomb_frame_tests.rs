@@ -25,7 +25,18 @@
 //! does nothing through the page-less `tick`
 //! (`the_contact_band_needs_a_page_to_detonate_…`).
 //!
-//! What stays out, as before: the leg's shell-collision scan (`$6AE2` onwards,
+//! # This module is also the harness
+//!
+//! P74d-2 (`domain_bomb_scan_tests`) drives the same frame with a live `$42F5`
+//! window, so the fixture below — [`Slot`], [`Triple`], [`Case`], [`DomainSide`],
+//! [`machine_frame`], [`sprite_bytes`] — is `pub(crate)`. Two things came with
+//! that: [`Case::scan`] can seed a window the cases here insist is empty (none of
+//! them does), and [`DomainSide`] mirrors and compares two more pieces of RAM the
+//! kill tail writes — the score `$42EB`/`$42EC` and the sound pair
+//! `$6CD5`/`$6CD6`. Both comparisons pass unchanged for every case here, which is
+//! itself a small witness: a kill is the only way this frame reaches those bytes.
+//!
+//! What stays out here, as before: the leg's shell-collision scan (`$6AE2` onwards,
 //! the `$42F5` window) — every case here asserts that window empty; and every
 //! other screen writer the machine has (gun, shells, shrapnel, paras, fliers,
 //! score), so a page advanced by the domain carries bombs only. The domain-side
@@ -34,9 +45,10 @@
 use crate::SemanticMachine;
 use sabotage_domain::rules::BOMB_IMAGES;
 use sabotage_domain::{
-    bomb_frame_with_screen, hires_line, tick, tick_with_screen, Bomb, BombDetonationWorld,
-    BombScreenFrame, DomainSnapshot, GunInput, Screen, Shrapnel, BOMB_SLOTS, HIRES_PAGE_SIZE,
-    SHRAPNEL_SLOTS,
+    bomb_frame_with_screen, bomb_frame_with_screen_and_scan, hires_line, tick, tick_with_screen,
+    Bcd16, Bomb, BombDetonationWorld, BombFrameWorld, BombScanFrame, BombScanWindow,
+    BombScreenFrame, DomainSnapshot, GunInput, ScanRecord, Screen, Shrapnel, BOMB_SCAN_SLOTS,
+    BOMB_SLOTS, HIRES_PAGE_SIZE, SHRAPNEL_SLOTS,
 };
 
 /// The whole `$69D6-$6A86` routine as the backend exports it: one step, one
@@ -51,25 +63,37 @@ const PULLED_RETURN: u16 = RETURN_STUB - 1;
 /// `$6B49 + slot`: the nine parallel two-byte-per-slot fields. Stepping by 4
 /// across nine fields would write `$6B5B`/`$6B5C` — the first two `BOMB_DX`
 /// entries — and silently change how far a bomb falls.
-const OLD_STATUS: u16 = 0x6b49;
+pub(crate) const OLD_STATUS: u16 = 0x6b49;
 const OLD_FRAME: u16 = 0x6b4b;
 const OLD_COL: u16 = 0x6b4d;
 const OLD_ROW: u16 = 0x6b4f;
-const STATUS: u16 = 0x6b51;
-const FRAME: u16 = 0x6b53;
-const COL: u16 = 0x6b55;
-const ROW: u16 = 0x6b57;
+pub(crate) const STATUS: u16 = 0x6b51;
+pub(crate) const FRAME: u16 = 0x6b53;
+pub(crate) const COL: u16 = 0x6b55;
+pub(crate) const ROW: u16 = 0x6b57;
 const VEL: u16 = 0x6b59;
 /// `$81` (video contact), `$7F` (draw-pass latch), `$6CD7` (live count),
 /// `$42E8` (gun-destroy timer).
-const VIDEO_CONTACT: u16 = 0x0081;
+pub(crate) const VIDEO_CONTACT: u16 = 0x0081;
 const DRAW_ARM: u16 = 0x007f;
-const BOMB_COUNT: u16 = 0x6cd7;
-const GUN_TIMER: u16 = 0x42e8;
+pub(crate) const BOMB_COUNT: u16 = 0x6cd7;
+pub(crate) const GUN_TIMER: u16 = 0x42e8;
 /// The shell window the merge leg scans for a kill: empty in every case, so no
 /// case can retire a bomb through the collision scan by accident.
-const SHELL_WINDOW: u16 = 0x42f5;
+pub(crate) const SHELL_WINDOW: u16 = 0x42f5;
 const SHELL_WINDOW_LEN: u16 = 0x28;
+/// The window's shape, so a seeded record can be written and read back at the
+/// same offsets the leg uses: status/pixel/row at 0/1/3 of a five-byte record
+/// (offset 2 is read by nobody on this leg), and the byte a kill zeroes
+/// [`SCAN_TWIN`], forty bytes further on.
+pub(crate) const SCAN_STRIDE: u16 = 5;
+pub(crate) const SCAN_TWIN: u16 = SHELL_WINDOW + SHELL_WINDOW_LEN;
+/// `$42EB`/`$42EC`: the packed-BCD score a kill adds `+$19` to. `$6CD5`/`$6CD6`:
+/// the sound pair a kill parks at `6`/`0`.
+const SCORE_LO: u16 = 0x42eb;
+const SCORE_HI: u16 = 0x42ec;
+const SOUND_NUM: u16 = 0x6cd5;
+const SOUND_CTR: u16 = 0x6cd6;
 /// The world a detonation spends: the `$5850` shrapnel block (twelve
 /// parallel fields, fourteen slots, twelve bytes apart), the RNG and the scan
 /// cursor it carries, and the gun timer it arms.
@@ -97,7 +121,7 @@ const PREV_SLOT: u16 = 0x52e5;
 /// keeps the same three numbers as `y`, `x_hi` and `x_lo` — the same positional
 /// reading the P74a/P74b modules use, so both sides can be seeded from one case.
 #[derive(Clone, Copy, Debug)]
-struct Slot {
+pub(crate) struct Slot {
     old_status: u8,
     old: Triple,
     status: u8,
@@ -107,14 +131,14 @@ struct Slot {
 
 /// `(row, column, sprite frame)` — the triple the merge leg draws a sprite from.
 #[derive(Clone, Copy, Debug)]
-struct Triple {
+pub(crate) struct Triple {
     row: u8,
     col: u8,
     frame: u8,
 }
 
 impl Triple {
-    const fn new(row: u8, col: u8, frame: u8) -> Self {
+    pub(crate) const fn new(row: u8, col: u8, frame: u8) -> Self {
         Triple { row, col, frame }
     }
 }
@@ -122,7 +146,7 @@ impl Triple {
 impl Slot {
     /// Nothing drawn last frame, nothing to move: the loop reads the status,
     /// clears `$81` and moves on (`$69E3 beq`, `$69FF beq $6A7E`).
-    const IDLE: Slot = Slot {
+    pub(crate) const IDLE: Slot = Slot {
         old_status: 0,
         old: Triple::new(0, 0, 0),
         status: 0,
@@ -131,7 +155,7 @@ impl Slot {
     };
 
     /// Just dropped: nothing to erase, one sprite to draw.
-    const fn fresh(pending: Triple) -> Slot {
+    pub(crate) const fn fresh(pending: Triple) -> Slot {
         Slot {
             old_status: 0,
             old: Triple::new(0, 0, 0),
@@ -141,8 +165,21 @@ impl Slot {
         }
     }
 
+    /// Just dropped and falling **left**: `$6B51` carries its sign bit, which is
+    /// what `$6A20`'s re-read branches on. The fixture for the kill that reverses
+    /// a bomb's last frame — see `domain_bomb_scan_tests`.
+    pub(crate) const fn falling_left(pending: Triple) -> Slot {
+        Slot {
+            old_status: 0,
+            old: Triple::new(0, 0, 0),
+            status: 0x81,
+            pending,
+            vel: 1,
+        }
+    }
+
     /// Already falling: drawn at `old` last frame, standing at `pending` now.
-    const fn established(old: Triple, pending: Triple) -> Slot {
+    pub(crate) const fn established(old: Triple, pending: Triple) -> Slot {
         Slot {
             old_status: 1,
             old,
@@ -154,7 +191,7 @@ impl Slot {
 
     /// Retired last frame: the erase pass still owes a sprite, the draw pass has
     /// nothing to do.
-    const fn retiring(old: Triple) -> Slot {
+    pub(crate) const fn retiring(old: Triple) -> Slot {
         Slot {
             old_status: 1,
             old,
@@ -179,32 +216,116 @@ impl Slot {
 
 /// A frame's starting point: two records, a page, and the world a detonation
 /// would spend.
-struct Case {
+///
+/// `Clone` so a case can be booted more than once: the kill-scan module runs the
+/// same case twice on the machine — once with its window seeded, once dark — and
+/// measures the page delta between the two instead of being told which bytes a
+/// kill touches.
+#[derive(Clone)]
+pub(crate) struct Case {
     slots: [Slot; BOMB_SLOTS],
     /// `(address, value)` page bytes to light before the frame.
     lit: Vec<(u16, u8)>,
+    /// Records to leave live in the `$42F5` scan window. Empty in every case
+    /// above: none of them wants a kill.
+    scan: Vec<Seed>,
     rng: u16,
     cursor: u8,
     gun_timer: u8,
+    score: Bcd16,
+    sound: [u8; 2],
 }
 
-impl Case {
-    fn new(slots: [Slot; BOMB_SLOTS]) -> Self {
-        Case {
-            slots,
-            lit: Vec::new(),
-            rng: 0x1234,
-            cursor: 0,
-            gun_timer: 0,
+/// One record to seed [`Case::scan`] with. A seed is written into RAM once, by
+/// [`Case::boot`], and the domain's window is then mirrored back out of that same
+/// RAM by [`scan_window_from_machine`], so a case cannot hand the two sides
+/// different records by accident: the row the leg's row gate compares
+/// against (`$42F8` against the **already stepped** `$77`, so
+/// [`SpriteContact::row_after`](sabotage_domain::SpriteContact::row_after) is
+/// what a kill needs), the pixel whose `$4EDE` column and `$4FF6` mask have to
+/// cover the contacted byte, and the `$431D` twin a kill zeroes.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Seed {
+    pub(crate) slot: u16,
+    pub(crate) row: u8,
+    pub(crate) pixel: u8,
+    pub(crate) twin: u8,
+}
+
+impl Seed {
+    /// A live record whose twin still needs zeroing, so a kill is observable.
+    pub(crate) const fn armed(slot: u16, row: u8, pixel: u8) -> Self {
+        Seed {
+            slot,
+            row,
+            pixel,
+            twin: 0xff,
         }
     }
 
-    fn lit(mut self, bytes: Vec<(u16, u8)>) -> Self {
+    /// The same record with its twin already zero: the leg kills on it again
+    /// (nothing re-reads `$431D`), which is how the "a hit does not retire the
+    /// record" claim gets a second bite.
+    pub(crate) const fn spent(slot: u16, row: u8, pixel: u8) -> Self {
+        Seed {
+            twin: 0,
+            ..Self::armed(slot, row, pixel)
+        }
+    }
+
+    /// Where this record's four modelled bytes live, and its twin.
+    const fn field(self, offset: u16) -> u16 {
+        SHELL_WINDOW + self.slot * SCAN_STRIDE + offset
+    }
+
+    const fn twin_addr(self) -> u16 {
+        SCAN_TWIN + self.slot * SCAN_STRIDE
+    }
+}
+
+impl Case {
+    pub(crate) fn new(slots: [Slot; BOMB_SLOTS]) -> Self {
+        Case {
+            slots,
+            lit: Vec::new(),
+            scan: Vec::new(),
+            rng: 0x1234,
+            cursor: 0,
+            gun_timer: 0,
+            score: Bcd16::new(0x42, 0x09),
+            sound: [0xaa, 0xbb],
+        }
+    }
+
+    pub(crate) fn lit(mut self, bytes: Vec<(u16, u8)>) -> Self {
         self.lit = bytes;
         self
     }
 
-    fn boot(self) -> SemanticMachine {
+    /// Leave records live in the scan window. Every slot not named here stays
+    /// dark, and [`Case::boot`] asserts exactly that, so no case can be killed by
+    /// a record it did not seed.
+    pub(crate) fn scan(mut self, seeds: &[Seed]) -> Self {
+        self.scan = seeds.to_vec();
+        self
+    }
+
+    /// The same case with its scan window left dark: nothing else moves.
+    ///
+    /// This is the control a kill's page effects are measured against. It is not a
+    /// second fixture — [`Case::boot`] asserts the whole window is dark unless a
+    /// seed wrote it, so a booted case and its control differ in exactly the bytes
+    /// [`Seed`] writes and in nothing else.
+    #[must_use]
+    pub(crate) fn boot_control(&self) -> SemanticMachine {
+        Case {
+            scan: Vec::new(),
+            ..self.clone()
+        }
+        .boot()
+    }
+
+    pub(crate) fn boot(&self) -> SemanticMachine {
         let mut m = SemanticMachine::new();
         for addr in 0x2000..0x4000u16 {
             m.poke(addr, 0);
@@ -215,11 +336,38 @@ impl Case {
         for addr in SHR_XPIX8..SHR_XPIX8 + SHR_FOOTPRINT {
             m.poke(addr, 0);
         }
-        for offset in 0..SHELL_WINDOW_LEN {
+        let mut seeded = [false; BOMB_SCAN_SLOTS];
+        for seed in &self.scan {
+            assert!(
+                usize::from(seed.slot) < BOMB_SCAN_SLOTS,
+                "scan slot {} is outside the eight the leg walks",
+                seed.slot
+            );
+            seeded[usize::from(seed.slot)] = true;
+            m.poke(seed.field(0), 0xff);
+            m.poke(seed.field(1), seed.pixel);
+            m.poke(seed.field(3), seed.row);
+            m.poke(seed.twin_addr(), seed.twin);
+        }
+        for (slot, live) in seeded.iter().enumerate() {
+            if *live {
+                continue;
+            }
+            let slot = slot as u16;
+            for offset in 0..SCAN_STRIDE {
+                let addr = SHELL_WINDOW + slot * SCAN_STRIDE + offset;
+                assert_eq!(
+                    m.peek(addr),
+                    0,
+                    "shell window byte ${addr:04X}: the kill scan is not part of this \
+                     frame's contract, and no record was seeded here"
+                );
+            }
             assert_eq!(
-                m.peek(SHELL_WINDOW + offset),
+                m.peek(SCAN_TWIN + slot * SCAN_STRIDE),
                 0,
-                "shell window byte {offset}: the kill scan is not part of this frame's contract"
+                "the twin byte of scan slot {slot} must start dark: a zero there would \
+                 hide a kill"
             );
         }
         for (addr, value) in &self.lit {
@@ -229,6 +377,10 @@ impl Case {
         m.poke(RNG_HI, (self.rng >> 8) as u8);
         m.poke(PREV_SLOT, self.cursor);
         m.poke(GUN_TIMER, self.gun_timer);
+        m.poke(SCORE_LO, self.score.lo);
+        m.poke(SCORE_HI, self.score.hi);
+        m.poke(SOUND_NUM, self.sound[0]);
+        m.poke(SOUND_CTR, self.sound[1]);
         // Sentinels: the routine owns all three and must rewrite each of them.
         m.poke(BOMB_COUNT, 0x5a);
         m.poke(DRAW_ARM, 0x5a);
@@ -242,7 +394,7 @@ impl Case {
 
 /// The eight page bytes the sprite of `frame` covers at `(row, column)`: four
 /// rows of two bytes each.
-fn sprite_bytes(row: u8, col: u8, frame: u8) -> Vec<(u16, u8)> {
+pub(crate) fn sprite_bytes(row: u8, col: u8, frame: u8) -> Vec<(u16, u8)> {
     let image = &BOMB_IMAGES[usize::from(frame)];
     (0..8)
         .map(|index| {
@@ -254,6 +406,40 @@ fn sprite_bytes(row: u8, col: u8, frame: u8) -> Vec<(u16, u8)> {
             )
         })
         .collect()
+}
+
+/// The domain's mirror of the machine's `$42F5` window. The **ownership** of these
+/// bytes stays unattributed (see [`ScanRecord`]): this reads the bytes the leg
+/// reads, it does not claim to know whose records they are.
+pub(crate) fn scan_window_from_machine(m: &SemanticMachine) -> BombScanWindow {
+    BombScanWindow {
+        slots: std::array::from_fn(|slot| {
+            let i = slot as u16;
+            let field = |offset: u16| m.peek(SHELL_WINDOW + i * SCAN_STRIDE + offset);
+            ScanRecord {
+                status: field(0),
+                pixel: field(1),
+                row: field(3),
+                twin: m.peek(SCAN_TWIN + i * SCAN_STRIDE),
+            }
+        }),
+    }
+}
+
+/// The window as the leg left it, byte for byte. Only two bytes can move: the
+/// twin a kill zeroes, and nothing else — notably **not** the record's status,
+/// which is why a later byte can match the same record again.
+pub(crate) fn assert_window_matches(window: &BombScanWindow, m: &SemanticMachine, context: &str) {
+    for (slot, record) in window.slots.iter().enumerate() {
+        let i = slot as u16;
+        let theirs = ScanRecord {
+            status: m.peek(SHELL_WINDOW + i * SCAN_STRIDE),
+            pixel: m.peek(SHELL_WINDOW + i * SCAN_STRIDE + 1),
+            row: m.peek(SHELL_WINDOW + i * SCAN_STRIDE + 3),
+            twin: m.peek(SCAN_TWIN + i * SCAN_STRIDE),
+        };
+        assert_eq!(record, &theirs, "{context}: scan slot {slot} record");
+    }
 }
 
 /// The machine's shrapnel block as domain records.
@@ -278,7 +464,7 @@ fn machine_shrapnel(m: &SemanticMachine) -> [Shrapnel; SHRAPNEL_SLOTS] {
 }
 
 /// Run the machine's frame routine once and check it came back the way it should.
-fn machine_frame(m: &mut SemanticMachine) {
+pub(crate) fn machine_frame(m: &mut SemanticMachine) {
     m.cpu.pc = FRAME_ENTRY;
     m.cpu.sp = 0xfd;
     m.poke(0x01fe, PULLED_RETURN as u8);
@@ -297,17 +483,19 @@ fn machine_frame(m: &mut SemanticMachine) {
 }
 
 /// The domain's side of a frame, mirrored out of the machine's RAM.
-struct DomainSide {
+pub(crate) struct DomainSide {
     page: Screen,
     bombs: [Bomb; BOMB_SLOTS],
     shrapnel: [Shrapnel; SHRAPNEL_SLOTS],
     rng: u16,
     cursor: u8,
     gun_timer: u8,
+    score: Bcd16,
+    sound: [u8; 2],
 }
 
 impl DomainSide {
-    fn from_machine(m: &SemanticMachine) -> Self {
+    pub(crate) fn from_machine(m: &SemanticMachine) -> Self {
         DomainSide {
             page: Screen::from_page(
                 &(0x2000..0x4000u16)
@@ -333,11 +521,15 @@ impl DomainSide {
             rng: ((m.peek(RNG_HI) as u16) << 8) | u16::from(m.peek(RNG_LO)),
             cursor: m.peek(PREV_SLOT),
             gun_timer: m.peek(GUN_TIMER),
+            score: Bcd16::new(m.peek(SCORE_LO), m.peek(SCORE_HI)),
+            sound: [m.peek(SOUND_NUM), m.peek(SOUND_CTR)],
         }
     }
 
-    /// One domain frame — [`bomb_frame_with_screen`] over borrowed state.
-    fn frame(&mut self) -> BombScreenFrame {
+    /// The kill-carrying frame: [`bomb_frame_with_screen_and_scan`] over the same
+    /// borrowed state, plus the window the caller owns (mirrored out of `$42F5`
+    /// with [`scan_window_from_machine`]).
+    pub(crate) fn frame_with_scan(&mut self, window: &mut BombScanWindow) -> BombScanFrame {
         let Self {
             page,
             bombs,
@@ -345,6 +537,36 @@ impl DomainSide {
             rng,
             cursor,
             gun_timer,
+            score,
+            sound,
+        } = self;
+        bomb_frame_with_screen_and_scan(
+            page,
+            bombs,
+            window,
+            &mut BombFrameWorld {
+                shrapnel,
+                rng,
+                shrapnel_cursor: cursor,
+                exploding_gun_counter: gun_timer,
+                score,
+                sound,
+            },
+        )
+    }
+
+    /// One domain frame — [`bomb_frame_with_screen`] over borrowed state.
+    pub(crate) fn frame(&mut self) -> BombScreenFrame {
+        let Self {
+            page,
+            bombs,
+            shrapnel,
+            rng,
+            cursor,
+            gun_timer,
+            // No kill, so nothing reaches the score or the sound pair: that is the
+            // plain entry's whole difference from the scanning one.
+            ..
         } = self;
         bomb_frame_with_screen(
             page,
@@ -359,15 +581,32 @@ impl DomainSide {
     }
 
     /// Every byte the machine's frame can leave behind, compared.
-    fn assert_matches(&self, m: &SemanticMachine, context: &str) {
+    pub(crate) fn assert_matches(&self, m: &SemanticMachine, context: &str) {
+        self.assert_matches_beyond(m, &[], context);
+    }
+
+    /// The same comparison with `writer_debris` excused from the **page** only.
+    ///
+    /// The addresses are not a hand-written list: the caller measures them on the
+    /// machine as the page bytes a writer outside this frame model owns. Nothing
+    /// else is excused — the two bomb records, the shrapnel block, the RNG, the
+    /// scan cursor, `$42E8`, the score and the sound pair are still compared in
+    /// full, and an empty `writer_debris` makes this [`Self::assert_matches`].
+    pub(crate) fn assert_matches_beyond(
+        &self,
+        m: &SemanticMachine,
+        writer_debris: &[u16],
+        context: &str,
+    ) {
         let machine_page: Vec<u8> = (0x2000..0x4000u16).map(|addr| m.peek(addr)).collect();
         assert_eq!(machine_page.len(), HIRES_PAGE_SIZE);
         for (index, (theirs, mine)) in machine_page.iter().zip(self.page.page()).enumerate() {
-            assert_eq!(
-                mine,
-                theirs,
-                "{context}: page offset ${index:04X} (address ${:04X})",
-                index + 0x2000
+            let addr = u16::try_from(index + 0x2000).expect("the page lives below $4000");
+            if mine == theirs || writer_debris.contains(&addr) {
+                continue;
+            }
+            panic!(
+                "{context}: page offset ${index:04X} (address ${addr:04X}): the domain left                  ${mine:02X}, the machine has ${theirs:02X}, and ${addr:04X} is not in the                  delta the machine attributes to that writer"
             );
         }
         for (slot, bomb) in self.bombs.iter().enumerate() {
@@ -406,18 +645,50 @@ impl DomainSide {
             "{context}: the gun-destroy timer"
         );
         assert_eq!(
+            (self.score.lo, self.score.hi),
+            (m.peek(SCORE_LO), m.peek(SCORE_HI)),
+            "{context}: the score the kill tail adds +$19 to"
+        );
+        assert_eq!(
+            self.sound,
+            [m.peek(SOUND_NUM), m.peek(SOUND_CTR)],
+            "{context}: the sound pair the kill tail parks"
+        );
+        assert_eq!(
             self.shrapnel.as_slice(),
             machine_shrapnel(m).as_slice(),
             "{context}: the shrapnel block"
         );
     }
 
+    /// Two domain sides that must agree — the witness that handing the frame a
+    /// window it never hits changes nothing.
+    pub(crate) fn assert_domain_sides_match(a: &DomainSide, b: &DomainSide, context: &str) {
+        assert_eq!(
+            a.page.page(),
+            b.page.page(),
+            "{context}: the two domain frames left different pages"
+        );
+        assert_eq!(a.bombs, b.bombs, "{context}: the bomb records");
+        assert_eq!(a.shrapnel, b.shrapnel, "{context}: the shrapnel block");
+        assert_eq!(a.rng, b.rng, "{context}: the RNG");
+        assert_eq!(a.cursor, b.cursor, "{context}: the shrapnel scan cursor");
+        assert_eq!(a.gun_timer, b.gun_timer, "{context}: $42E8");
+        assert_eq!(a.score, b.score, "{context}: the score");
+        assert_eq!(a.sound, b.sound, "{context}: the sound pair");
+    }
+
     /// `$6CD7` and `$7F` as the frame left them, both of which the domain
     /// reproduces without a page: the count is the tick's `active_bomb_count`,
     /// and the latch must be back to rest.
-    fn assert_count_and_latch(&self, m: &SemanticMachine, frame: BombScreenFrame, context: &str) {
+    pub(crate) fn assert_count_and_latch(
+        &self,
+        m: &SemanticMachine,
+        active_count: u8,
+        context: &str,
+    ) {
         assert_eq!(
-            u16::from(frame.active_count),
+            u16::from(active_count),
             u16::from(m.peek(BOMB_COUNT)),
             "{context}: $6CD7"
         );
@@ -469,7 +740,7 @@ fn one_machine_frame_is_the_domains_page_carrying_bomb_frame() {
         let frame = domain.frame();
         machine_frame(&mut m);
         domain.assert_matches(&m, context);
-        domain.assert_count_and_latch(&m, frame, context);
+        domain.assert_count_and_latch(&m, frame.active_count, context);
         // `$81` at frame end is the last slot's own answer: the loop clears the
         // byte at the top of every iteration (`$69DF`/`$69E1`), so the only flag
         // that can survive the frame is the one the final slot's draw raised. That
