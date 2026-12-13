@@ -1,0 +1,210 @@
+== 静态层：读形态名册（对齐行走＋bank 归属；tools/r446_static.js）==
+{"spans":932,"instrs":20761,"stations":668,"byCls":{"WIDE_X":159,"INDEX_SLOT":54,"ALIAS":455},"walkBad":0,"rmwStations":19,"guardLikeSites":8}
+guardSites=34383/anim_opp_mark_861f 98911/window_state35_8253 98950/window_state3b_8286 99439/slot_selector_a_845c 99478/slot_selector_a_845c 99526/slot_classify_lo_84c6 99644/slot_classify_mid_853c 99765/slot_engage_85aa
+{"spans":932,"instrs":20761,"stations":668,"byCls":{"WIDE_X":159,"INDEX_SLOT":54,"ALIAS":455},"walkBad":0,"rmwStations":19,"guardLikeSites":8}
+guardSites=34383/anim_opp_mark_861f 98911/window_state35_8253 98950/window_state3b_8286 99439/slot_selector_a_845c 99478/slot_selector_a_845c 99526/slot_classify_lo_84c6 99644/slot_classify_mid_853c 99765/slot_engage_85aa
+== 读站级捕获：core 档（四带发布窗；区间由名册 range 决定）==
+READS band=0 profile=core tape=tape_play1 window=published stations=668 execStations=200 exec=437308 hitStations=14 hits=3324 hitsBit7=0 guardExec=204 guardHits=204 guardBit7=0 win=0 winWithReads=0 winWithBit7Reads=0
+READS band=0 profile=core tape=tape_play1 window=published stations=668 execStations=200 exec=437308 hitStations=14 hits=3324 hitsBit7=0 guardExec=204 guardHits=204 guardBit7=0 win=0 winWithReads=0 winWithBit7Reads=0
+READS band=1 profile=core tape=tape_long window=published stations=668 execStations=280 exec=795568 hitStations=15 hits=5509 hitsBit7=0 guardExec=352 guardHits=352 guardBit7=0 win=0 winWithReads=0 winWithBit7Reads=0
+READS band=1 profile=core tape=tape_long window=published stations=668 execStations=280 exec=795568 hitStations=15 hits=5509 hitsBit7=0 guardExec=352 guardHits=352 guardBit7=0 win=0 winWithReads=0 winWithBit7Reads=0
+READS band=2 profile=core tape=tape_advance_p1 window=published stations=668 execStations=377 exec=1041595 hitStations=17 hits=5635 hitsBit7=1812 guardExec=207 guardHits=207 guardBit7=0 win=7 winWithReads=7 winWithBit7Reads=7
+READS band=2 profile=core tape=tape_advance_p1 window=published stations=668 execStations=377 exec=1041595 hitStations=17 hits=5635 hitsBit7=1812 guardExec=207 guardHits=207 guardBit7=0 win=7 winWithReads=7 winWithBit7Reads=7
+READS band=3 profile=core tape=tape_bot9 window=published stations=668 execStations=313 exec=1735998 hitStations=22 hits=11554 hitsBit7=49 guardExec=2167 guardHits=2167 guardBit7=0 win=3 winWithReads=3 winWithBit7Reads=3
+READS band=3 profile=core tape=tape_bot9 window=published stations=668 execStations=313 exec=1735998 hitStations=22 hits=11554 hitsBit7=49 guardExec=2167 guardHits=2167 guardBit7=0 win=3 winWithReads=3 winWithBit7Reads=3
+== adj 档（0x446..0x44f 邻域加宽）：带 2/带 3（含 P5b63 记在 evidence/p5b64_runs.sh44d 第 8 槽的置位窗口）==
+READS band=2 profile=adj tape=tape_advance_p1 window=published stations=668 execStations=377 exec=1041595 hitStations=17 hits=8254 hitsBit7=2820 guardExec=207 guardHits=207 guardBit7=0 win=8 winWithReads=8 winWithBit7Reads=8
+READS band=3 profile=adj tape=tape_bot9 window=published stations=668 execStations=313 exec=1735998 hitStations=22 hits=15929 hitsBit7=49 guardExec=2167 guardHits=2167 guardBit7=0 win=3 winWithReads=3 winWithBit7Reads=3
+== 证人（A 档名↔区间↔名册／B 跨仪器等值 P5b63 readsByRoot／C 事件流现算／D 守卫站账／E 窗口重叠现算＋窗口字段等值／F 位侧总账＋槽轴覆盖反证／G 越界读手／H 复位口径）==
+== A1/A2/A3 名册现算（core／adj）==
+  ok  A1.adj adj 名册分类计数现算 {'WIDE_X': 159, 'INDEX_SLOT': 54, 'ALIAS': 455} == 自报 {'WIDE_X': 159, 'INDEX_SLOT': 54, 'ALIAS': 455}
+  ok  A2.adj adj 静态走段异常 0（932 段对齐行走无中断）
+  ok  A3.adj adj 守卫形态站数现算 8 == 名册 8
+  ok  A1.core core 名册分类计数现算 {'WIDE_X': 159, 'INDEX_SLOT': 54, 'ALIAS': 455} == 自报 {'WIDE_X': 159, 'INDEX_SLOT': 54, 'ALIAS': 455}
+  ok  A2.core core 静态走段异常 0（932 段对齐行走无中断）
+  ok  A3.core core 守卫形态站数现算 8 == 名册 8
+== core 档 带 0（tape_play1 window=published 区间 0x446..0x44c）==
+  ok  A4.core0 pin 档名 core／区间 [1094, 1100] == 名册 [0x446,0x44c]（档名由区间导出，不收手写档名）
+  ok  A5.core0 pin 记录的名册规模/分类 == 名册现算（站 668）
+  ok  A6.core0 读侧区间/档名 == 写侧窗口钉档区间/档名（两条链同区间才可对拍）
+  ok  B.core0.log$84c6 守卫读站 log$84c6 exec=11 hits=11 ＝＝ P5b63 根入口 readsByRoot=11（两套挂法互证）
+  ok  B2.core0.log$84c6 该站 exec==hits（守卫站 X 越出扫描域 0 笔）
+  ok  B.core0.log$853c 守卫读站 log$853c exec=6 hits=6 ＝＝ P5b63 根入口 readsByRoot=6（两套挂法互证）
+  ok  B2.core0.log$853c 该站 exec==hits（守卫站 X 越出扫描域 0 笔）
+  ok  C1.core0 事件流 3324 行 == pin.hits 3324
+  ok  C2.core0 分类分布现算 {'INDEX_SLOT': 3324}
+  ok  C3.core0 槽分布现算 {"0": 204, "2": 175, "3": 179, "4": 722, "6": 2044}
+  ok  C4.core0 X 分布现算 {"0": 1835, "1": 179, "2": 1310}
+  ok  C5.core0 位侧现算 hitsBit7=0
+  ok  C6.core0 站分布现算 == pin.hitByStation（14 站）
+  ok  C7.core0 读事件归属现算：名册外 ip 无
+  ok  C8.core0 读事件字段自洽（bit7==v>>7／ea==下沿+slot／slot 在域内）违例 0
+  ok  C9.core0 命中站数现算 14
+  ok  D.core0 八条守卫站逐站现算（hits／X 直方图／ea 出界笔数与 exec 恒等）
+  ok  D2.core0 pin 守卫清单条数 8 == 名册守卫站数 8
+  ok  E1.core0 窗口数 0 == 写侧置位窗口数
+  ok  E2.core0 窗口字段（地址/槽/起止/时长/置位与清零站点）与 P5b63 写侧逐字段等值
+  ok  E3.core0 每窗读手数/位侧/站点分布现算复算（窗 0 个）
+  ok  E4.core0 窗口汇总与逐窗现算一致（anyReads=0 bit7Reads=0）
+  ok  F.core0 置位槽 []／本带读手覆盖槽 [0, 2, 3, 4, 6]／读到 bit7=1 共 0 笔（守卫站 0 笔）
+  ok  G.core0 X>槽域命中 0 == WIDE_X 分类 0（越界读手不静默丢）
+  ok  H.core0 bootSnap 全 0xFF 且与 P5b63 同一读数（模拟器复位口径，两仪器一致）
+== core 档 带 1（tape_long window=published 区间 0x446..0x44c）==
+  ok  A4.core1 pin 档名 core／区间 [1094, 1100] == 名册 [0x446,0x44c]（档名由区间导出，不收手写档名）
+  ok  A5.core1 pin 记录的名册规模/分类 == 名册现算（站 668）
+  ok  A6.core1 读侧区间/档名 == 写侧窗口钉档区间/档名（两条链同区间才可对拍）
+  ok  B.core1.log$84c6 守卫读站 log$84c6 exec=88 hits=88 ＝＝ P5b63 根入口 readsByRoot=88（两套挂法互证）
+  ok  B2.core1.log$84c6 该站 exec==hits（守卫站 X 越出扫描域 0 笔）
+  ok  B.core1.log$853c 守卫读站 log$853c exec=45 hits=45 ＝＝ P5b63 根入口 readsByRoot=45（两套挂法互证）
+  ok  B2.core1.log$853c 该站 exec==hits（守卫站 X 越出扫描域 0 笔）
+  ok  C1.core1 事件流 5509 行 == pin.hits 5509
+  ok  C2.core1 分类分布现算 {'INDEX_SLOT': 5509}
+  ok  C3.core1 槽分布现算 {"0": 282, "1": 70, "2": 226, "3": 144, "4": 1374, "5": 1459, "6": 1954}
+  ok  C4.core1 X 分布现算 {"0": 2612, "1": 1673, "2": 1224}
+  ok  C5.core1 位侧现算 hitsBit7=0
+  ok  C6.core1 站分布现算 == pin.hitByStation（15 站）
+  ok  C7.core1 读事件归属现算：名册外 ip 无
+  ok  C8.core1 读事件字段自洽（bit7==v>>7／ea==下沿+slot／slot 在域内）违例 0
+  ok  C9.core1 命中站数现算 15
+  ok  D.core1 八条守卫站逐站现算（hits／X 直方图／ea 出界笔数与 exec 恒等）
+  ok  D2.core1 pin 守卫清单条数 8 == 名册守卫站数 8
+  ok  E1.core1 窗口数 0 == 写侧置位窗口数
+  ok  E2.core1 窗口字段（地址/槽/起止/时长/置位与清零站点）与 P5b63 写侧逐字段等值
+  ok  E3.core1 每窗读手数/位侧/站点分布现算复算（窗 0 个）
+  ok  E4.core1 窗口汇总与逐窗现算一致（anyReads=0 bit7Reads=0）
+  ok  F.core1 置位槽 []／本带读手覆盖槽 [0, 1, 2, 3, 4, 5, 6]／读到 bit7=1 共 0 笔（守卫站 0 笔）
+  ok  G.core1 X>槽域命中 0 == WIDE_X 分类 0（越界读手不静默丢）
+  ok  H.core1 bootSnap 全 0xFF 且与 P5b63 同一读数（模拟器复位口径，两仪器一致）
+== core 档 带 2（tape_advance_p1 window=published 区间 0x446..0x44c）==
+  ok  A4.core2 pin 档名 core／区间 [1094, 1100] == 名册 [0x446,0x44c]（档名由区间导出，不收手写档名）
+  ok  A5.core2 pin 记录的名册规模/分类 == 名册现算（站 668）
+  ok  A6.core2 读侧区间/档名 == 写侧窗口钉档区间/档名（两条链同区间才可对拍）
+  ok  B.core2.log$84c6 守卫读站 log$84c6 exec=11 hits=11 ＝＝ P5b63 根入口 readsByRoot=11（两套挂法互证）
+  ok  B2.core2.log$84c6 该站 exec==hits（守卫站 X 越出扫描域 0 笔）
+  ok  B.core2.log$853c 守卫读站 log$853c exec=6 hits=6 ＝＝ P5b63 根入口 readsByRoot=6（两套挂法互证）
+  ok  B2.core2.log$853c 该站 exec==hits（守卫站 X 越出扫描域 0 笔）
+  ok  C1.core2 事件流 5635 行 == pin.hits 5635
+  ok  C2.core2 分类分布现算 {'INDEX_SLOT': 5635}
+  ok  C3.core2 槽分布现算 {"0": 207, "2": 275, "3": 213, "4": 1675, "6": 3265}
+  ok  C4.core2 X 分布现算 {"0": 3590, "1": 213, "2": 1832}
+  ok  C5.core2 位侧现算 hitsBit7=1812
+  ok  C6.core2 站分布现算 == pin.hitByStation（17 站）
+  ok  C7.core2 读事件归属现算：名册外 ip 无
+  ok  C8.core2 读事件字段自洽（bit7==v>>7／ea==下沿+slot／slot 在域内）违例 0
+  ok  C9.core2 命中站数现算 17
+  ok  D.core2 八条守卫站逐站现算（hits／X 直方图／ea 出界笔数与 exec 恒等）
+  ok  D2.core2 pin 守卫清单条数 8 == 名册守卫站数 8
+  ok  E1.core2 窗口数 7 == 写侧置位窗口数
+  ok  E2.core2 窗口字段（地址/槽/起止/时长/置位与清零站点）与 P5b63 写侧逐字段等值
+  ok  E3.core2 每窗读手数/位侧/站点分布现算复算（窗 7 个）
+  ok  E4.core2 窗口汇总与逐窗现算一致（anyReads=7 bit7Reads=7）
+  ok  F.core2 置位槽 [2, 3, 6]／本带读手覆盖槽 [0, 2, 3, 4, 6]／读到 bit7=1 共 1812 笔（守卫站 0 笔）
+  ok  F2.core2 core 档：置位槽全部被读手覆盖 ⇒ 位侧读数不是槽轴覆盖缺口（P5b63 根入口口径给不出这句）
+  ok  G.core2 X>槽域命中 0 == WIDE_X 分类 0（越界读手不静默丢）
+  ok  H.core2 bootSnap 全 0xFF 且与 P5b63 同一读数（模拟器复位口径，两仪器一致）
+== core 档 带 3（tape_bot9 window=published 区间 0x446..0x44c）==
+  ok  A4.core3 pin 档名 core／区间 [1094, 1100] == 名册 [0x446,0x44c]（档名由区间导出，不收手写档名）
+  ok  A5.core3 pin 记录的名册规模/分类 == 名册现算（站 668）
+  ok  A6.core3 读侧区间/档名 == 写侧窗口钉档区间/档名（两条链同区间才可对拍）
+  ok  B.core3.log$84c6 守卫读站 log$84c6 exec=123 hits=123 ＝＝ P5b63 根入口 readsByRoot=123（两套挂法互证）
+  ok  B2.core3.log$84c6 该站 exec==hits（守卫站 X 越出扫描域 0 笔）
+  ok  B.core3.log$853c 守卫读站 log$853c exec=61 hits=61 ＝＝ P5b63 根入口 readsByRoot=61（两套挂法互证）
+  ok  B2.core3.log$853c 该站 exec==hits（守卫站 X 越出扫描域 0 笔）
+  ok  C1.core3 事件流 11554 行 == pin.hits 11554
+  ok  C2.core3 分类分布现算 {'INDEX_SLOT': 11554}
+  ok  C3.core3 槽分布现算 {"0": 2167, "2": 668, "3": 544, "4": 3624, "6": 4551}
+  ok  C4.core3 X 分布现算 {"0": 9667, "1": 544, "2": 1343}
+  ok  C5.core3 位侧现算 hitsBit7=49
+  ok  C6.core3 站分布现算 == pin.hitByStation（22 站）
+  ok  C7.core3 读事件归属现算：名册外 ip 无
+  ok  C8.core3 读事件字段自洽（bit7==v>>7／ea==下沿+slot／slot 在域内）违例 0
+  ok  C9.core3 命中站数现算 22
+  ok  D.core3 八条守卫站逐站现算（hits／X 直方图／ea 出界笔数与 exec 恒等）
+  ok  D2.core3 pin 守卫清单条数 8 == 名册守卫站数 8
+  ok  E1.core3 窗口数 3 == 写侧置位窗口数
+  ok  E2.core3 窗口字段（地址/槽/起止/时长/置位与清零站点）与 P5b63 写侧逐字段等值
+  ok  E3.core3 每窗读手数/位侧/站点分布现算复算（窗 3 个）
+  ok  E4.core3 窗口汇总与逐窗现算一致（anyReads=3 bit7Reads=3）
+  ok  F.core3 置位槽 [4]／本带读手覆盖槽 [0, 2, 3, 4, 6]／读到 bit7=1 共 49 笔（守卫站 0 笔）
+  ok  F2.core3 core 档：置位槽全部被读手覆盖 ⇒ 位侧读数不是槽轴覆盖缺口（P5b63 根入口口径给不出这句）
+  ok  G.core3 X>槽域命中 0 == WIDE_X 分类 0（越界读手不静默丢）
+  ok  H.core3 bootSnap 全 0xFF 且与 P5b63 同一读数（模拟器复位口径，两仪器一致）
+== adj 档 带 2（tape_advance_p1 window=published 区间 0x446..0x44f）==
+  ok  A4.adj2 pin 档名 adj／区间 [1094, 1103] == 名册 [0x446,0x44f]（档名由区间导出，不收手写档名）
+  ok  A5.adj2 pin 记录的名册规模/分类 == 名册现算（站 668）
+  ok  A6.adj2 读侧区间/档名 == 写侧窗口钉档区间/档名（两条链同区间才可对拍）
+  ok  B.adj2.log$84c6 守卫读站 log$84c6 exec=11 hits=11 ＝＝ P5b63 根入口 readsByRoot=11（两套挂法互证）
+  ok  B2.adj2.log$84c6 该站 exec==hits（守卫站 X 越出扫描域 0 笔）
+  ok  B.adj2.log$853c 守卫读站 log$853c exec=6 hits=6 ＝＝ P5b63 根入口 readsByRoot=6（两套挂法互证）
+  ok  B2.adj2.log$853c 该站 exec==hits（守卫站 X 越出扫描域 0 笔）
+  ok  C1.adj2 事件流 8254 行 == pin.hits 8254
+  ok  C2.adj2 分类分布现算 {'INDEX_SLOT': 8254}
+  ok  C3.adj2 槽分布现算 {"0": 207, "2": 275, "3": 213, "4": 1675, "6": 3265, "7": 2619}
+  ok  C4.adj2 X 分布现算 {"0": 3590, "1": 1458, "2": 1832, "3": 1374}
+  ok  C5.adj2 位侧现算 hitsBit7=2820
+  ok  C6.adj2 站分布现算 == pin.hitByStation（17 站）
+  ok  C7.adj2 读事件归属现算：名册外 ip 无
+  ok  C8.adj2 读事件字段自洽（bit7==v>>7／ea==下沿+slot／slot 在域内）违例 0
+  ok  C9.adj2 命中站数现算 17
+  ok  D.adj2 八条守卫站逐站现算（hits／X 直方图／ea 出界笔数与 exec 恒等）
+  ok  D2.adj2 pin 守卫清单条数 8 == 名册守卫站数 8
+  ok  E1.adj2 窗口数 8 == 写侧置位窗口数
+  ok  E2.adj2 窗口字段（地址/槽/起止/时长/置位与清零站点）与 P5b63 写侧逐字段等值
+  ok  E3.adj2 每窗读手数/位侧/站点分布现算复算（窗 8 个）
+  ok  E4.adj2 窗口汇总与逐窗现算一致（anyReads=8 bit7Reads=8）
+  ok  F.adj2 置位槽 [2, 3, 6, 7]／本带读手覆盖槽 [0, 2, 3, 4, 6, 7]／读到 bit7=1 共 2820 笔（守卫站 0 笔）
+  ok  F2.adj2 adj 档只登记不硬断言：置位槽 [2, 3, 6, 7]／读手覆盖槽 [0, 2, 3, 4, 6, 7]／未覆盖 []（第 8 槽 $044d 本不在守卫扫描域 X∈[0,6] 内，没有读手是合法读数不是漏证）
+  ok  F3.adj2 位侧样本清单现算（前 40 笔）
+  ok  G.adj2 X>槽域命中 0 == WIDE_X 分类 0（越界读手不静默丢）
+  ok  H.adj2 bootSnap 全 0xFF 且与 P5b63 同一读数（模拟器复位口径，两仪器一致）
+== adj 档 带 3（tape_bot9 window=published 区间 0x446..0x44f）==
+  ok  A4.adj3 pin 档名 adj／区间 [1094, 1103] == 名册 [0x446,0x44f]（档名由区间导出，不收手写档名）
+  ok  A5.adj3 pin 记录的名册规模/分类 == 名册现算（站 668）
+  ok  A6.adj3 读侧区间/档名 == 写侧窗口钉档区间/档名（两条链同区间才可对拍）
+  ok  B.adj3.log$84c6 守卫读站 log$84c6 exec=123 hits=123 ＝＝ P5b63 根入口 readsByRoot=123（两套挂法互证）
+  ok  B2.adj3.log$84c6 该站 exec==hits（守卫站 X 越出扫描域 0 笔）
+  ok  B.adj3.log$853c 守卫读站 log$853c exec=61 hits=61 ＝＝ P5b63 根入口 readsByRoot=61（两套挂法互证）
+  ok  B2.adj3.log$853c 该站 exec==hits（守卫站 X 越出扫描域 0 笔）
+  ok  C1.adj3 事件流 15929 行 == pin.hits 15929
+  ok  C2.adj3 分类分布现算 {'INDEX_SLOT': 15929}
+  ok  C3.adj3 槽分布现算 {"0": 2167, "2": 668, "3": 544, "4": 3624, "6": 4551, "7": 4375}
+  ok  C4.adj3 X 分布现算 {"0": 9667, "1": 2908, "2": 1343, "3": 2011}
+  ok  C5.adj3 位侧现算 hitsBit7=49
+  ok  C6.adj3 站分布现算 == pin.hitByStation（22 站）
+  ok  C7.adj3 读事件归属现算：名册外 ip 无
+  ok  C8.adj3 读事件字段自洽（bit7==v>>7／ea==下沿+slot／slot 在域内）违例 0
+  ok  C9.adj3 命中站数现算 22
+  ok  D.adj3 八条守卫站逐站现算（hits／X 直方图／ea 出界笔数与 exec 恒等）
+  ok  D2.adj3 pin 守卫清单条数 8 == 名册守卫站数 8
+  ok  E1.adj3 窗口数 3 == 写侧置位窗口数
+  ok  E2.adj3 窗口字段（地址/槽/起止/时长/置位与清零站点）与 P5b63 写侧逐字段等值
+  ok  E3.adj3 每窗读手数/位侧/站点分布现算复算（窗 3 个）
+  ok  E4.adj3 窗口汇总与逐窗现算一致（anyReads=3 bit7Reads=3）
+  ok  F.adj3 置位槽 [4]／本带读手覆盖槽 [0, 2, 3, 4, 6, 7]／读到 bit7=1 共 49 笔（守卫站 0 笔）
+  ok  F2.adj3 adj 档只登记不硬断言：置位槽 [4]／读手覆盖槽 [0, 2, 3, 4, 6, 7]／未覆盖 []（第 8 槽 $044d 本不在守卫扫描域 X∈[0,6] 内，没有读手是合法读数不是漏证）
+  ok  F3.adj3 位侧样本清单现算（前 40 笔）
+  ok  G.adj3 X>槽域命中 0 == WIDE_X 分类 0（越界读手不静默丢）
+  ok  H.adj3 bootSnap 全 0xFF 且与 P5b63 同一读数（模拟器复位口径，两仪器一致）
+== 汇总（hits／读到 bit7=1／守卫站读到 bit7=1／窗口 anyReads／bit7Reads）==
+  core0  hits=3324   bit7=0     guardBit7=0    win=0 anyReads=0 bit7Reads=0
+  core1  hits=5509   bit7=0     guardBit7=0    win=0 anyReads=0 bit7Reads=0
+  core2  hits=5635   bit7=1812  guardBit7=0    win=7 anyReads=7 bit7Reads=7
+  core3  hits=11554  bit7=49    guardBit7=0    win=3 anyReads=3 bit7Reads=3
+  adj2   hits=8254   bit7=2820  guardBit7=0    win=8 anyReads=8 bit7Reads=8
+  adj3   hits=15929  bit7=49    guardBit7=0    win=3 anyReads=3 bit7Reads=3
+== 结论 ==
+全部证人 PASS（FAIL=[]）
+== 变异电池 ==
+BASE_core_b2             BASE     带 2 七个置位窗口全部有读手（anyReads=7/bit7Reads=7）＋位侧 1812 笔现算相符＋守卫站位侧 0 笔 
+BASE_witness_control     BASE     同目录软链＋原钉档：证人全绿 ⇒ 下面几条变红是变异造成的，不是环境或路径造成的 
+THROW_bad_text           THROW    名册文本与 ROM 不合 ⇒ 启动即抛（名册与 ROM 版本脱节不能悄悄跑） 
+THROW_slotmax            THROW    名册槽域改成 7（守卫扫描域是 X∈[0,6]）⇒ 抛（槽域与名册必须同源） 
+THROW_bad_md             THROW    名册把一条 (zp),Y 站记成 zp 站 ⇒ 抛（ea 求值器按名册 md 分派，模式记错＝地址算错） 
+THROW_wpin_band          THROW    带 0 的读侧配带 1 的写侧窗口钉档 ⇒ 抛（两条链的带/档名/窗必须同源） 
+RED_drop_lo_guard        RED      名册删掉 lo 守卫读站 ph$184c6 ⇒ 证人 C7 现算归属必须漏（读事件归属由名册现算，不靠工具自证） 
+RED_pin_window_bump      RED      钉档里给第 1 个窗口凭空加一次读 ⇒ 证人 E3 现算必须抓（窗内读手数由事件流重算，不抄钉档） 
+CAUGHT_window_from0      CAUGHT   观测窗从 f=3227 挪到 f=0：读 3324→3338（放宽窗去掉 f<3227 后与发布窗事件流逐条相同）⇒ 0 读数不是量具看不见 
+CAUGHT_cut_044a          CAUGHT   区间上沿从 $044c 切到 $044a：带 2 读 5635→2370、窗 7→4（现算子集 2370/4）⇒ 捕获区间真的跟着名册 range 走 
+VACUOUS_drop_never_exec  VACUOUS  删掉带 0 从未执行的 ALIAS 站 ph$08b78：读/槽/位侧/执行站数全不变 ⇒ 登记为构造性空变异（本批读数不依赖这条站，不是它被抓到了） 
+电池合计 BASE=2 THROW=4 RED=2 CAUGHT=2 VACUOUS=1 BAD=0
+== 全绿 ==
