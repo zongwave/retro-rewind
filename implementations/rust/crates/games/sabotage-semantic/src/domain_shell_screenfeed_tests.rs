@@ -130,34 +130,66 @@ thread_local! {
     /// [`enable`], this adds bus reads and must never enter the
     /// routine-equivalence stream diff or any byte-exact witness.
     static DOMAIN_CHECK: Cell<bool> = const { Cell::new(false) };
-    /// Probe calls whose row sits inside the 160-entry line table, i.e. the
-    /// calls [`check_domain_address_law`] actually asserted on.
+    /// Probe calls whose row sits inside the [`sabotage_domain::HIRES_ROWS`]-entry
+    /// line table, i.e. the calls [`check_domain_address_law`] actually asserted
+    /// on. Since P73a that is **every** natural call.
     static DOMAIN_CHECKED: Cell<u64> = const { Cell::new(0) };
-    /// What the calls at/above row 160 did — see [`OffTableRows`].
+    /// What the calls on the deep rows 160..191 did — see [`DeepRows`]. Tallied
+    /// alongside the check, never instead of it.
+    static DEEP_ROWS: RefCell<DeepRows> = RefCell::new(DeepRows::default());
+    /// What a call past the table did — see [`OffTableRows`]. Zero in natural
+    /// play; pinned at zero by P73a.
     static OFF_TABLE: RefCell<OffTableRows> = RefCell::new(OffTableRows::default());
 }
 
-/// The 160-row overrun, as observed rather than as designed.
+/// The first deep row. Rows at/above this sit inside the line table but below the
+/// 192-line field the visible screen uses, so P72b mistook them for an overrun.
+pub const DEEP_ROW_FLOOR: u8 = 160;
+
+/// The 160-row **deep-row** traffic, as observed rather than as designed.
 ///
-/// `$5F5E`/`$5F63` index `$4D5E + row` and `$4E1E + row` with a byte register,
-/// and the only bound is the `$5FBB` retirement at `y_hi >= $BE`. Past row 159
-/// both indexes leave the tables and read whatever follows them in RAM
-/// (`$4DFE..` and `$4EBA..`), so the "line address" becomes **another table's
-/// bytes reinterpreted as an address**. [`sabotage_domain::Screen`] refuses to
-/// model that — those bytes belong to whoever owns that RAM, not to the page —
-/// so the sweep counts these calls instead of checking them, and pins what they
-/// read so the next batch can attribute it.
+/// P72b published this as "the 160-row overrun": it took the line table for
+/// 160 entries, so calls at rows 160-163 looked like `$4D5E + row` and
+/// `$4E1E + row` had left both tables and were reinterpreting whatever bytes
+/// follow them. **P73a refutes that.** `$4D5E..$4E1D` is immediately followed by
+/// `$4E1E..$4EDD`, which is immediately followed by the column table at `$4EDE`:
+/// both row tables hold 192 entries, and rows 160-163 are ordinary rows of them
+/// (`$2250`/`$2650`/`$2A50`/`$2E50` are exactly `hires_line(160..164)`).
+///
+/// The numbers therefore stand unchanged; only their meaning moved. These calls
+/// are still worth tallying separately from the checked total: a shell flying
+/// that low retires on a page byte 160+ rows down, which is gameplay-visible and
+/// worth pinning.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DeepRows {
+    /// Calls at rows `[DEEP_ROW_FLOOR, HIRES_ROWS)`.
+    pub calls: u64,
+    /// Of those, calls whose raw byte was non-zero (the AND's input was bright).
+    pub byte_nonzero: u64,
+    /// Of those, calls where `AND ($76),Y` opened the gate. Deep traffic really
+    /// does open the gate, so this is not a hypothetical.
+    pub gate_lit: u64,
+    /// `row -> (the single base that row used, calls)`. One base per row is
+    /// itself a witness: the deep rows are a table lookup, not noise.
+    pub by_row: BTreeMap<u8, (u16, u64)>,
+}
+
+/// Calls whose row sits past the line table entirely.
+///
+/// [`sabotage_domain::Screen`] refuses to model such a row — past `$4EDD` the two
+/// indexes would read the column table and whatever follows it as an address — so
+/// the check tallies these instead of asserting on them. The routine cannot reach
+/// one: it retires the shell at `y_hi >= $BE` (190) first, two rows inside the
+/// table. Natural play is pinned at zero calls.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct OffTableRows {
     /// Calls at rows at/above `sabotage_domain::HIRES_ROWS`.
     pub calls: u64,
     /// Of those, calls whose raw byte was non-zero (the AND's input was bright).
     pub byte_nonzero: u64,
-    /// Of those, calls where `AND ($76),Y` opened the gate. Off-table traffic
-    /// really does open the gate, so this is not a hypothetical.
+    /// Of those, calls where `AND ($76),Y` opened the gate.
     pub gate_lit: u64,
-    /// `row -> (the single base that row used, calls)`. One base per row is
-    /// itself a witness: the overrun is a table lookup, not noise.
+    /// `row -> (the single base that row used, calls)`.
     pub by_row: BTreeMap<u8, (u16, u64)>,
 }
 
@@ -169,11 +201,13 @@ pub fn enable_domain_check() {
 }
 
 /// The cross-check tally since [`clear`]: the calls the domain-side assertions
-/// covered, and what the calls it could not cover (rows past the table) did.
-pub fn domain_check_counts() -> (u64, OffTableRows) {
+/// covered, what the deep rows (160..191) did, and how many calls sat past the
+/// table altogether.
+pub fn domain_check_counts() -> (u64, DeepRows, u64) {
     (
         DOMAIN_CHECKED.with(|c| c.get()),
-        OFF_TABLE.with(|o| o.borrow().clone()),
+        DEEP_ROWS.with(|o| o.borrow().clone()),
+        OFF_TABLE.with(|o| o.borrow().calls),
     )
 }
 
@@ -187,6 +221,7 @@ pub fn clear() {
     FRAME.with(|f| f.set(0));
     DOMAIN_CHECKED.with(|c| c.set(0));
     OFF_TABLE.with(|o| *o.borrow_mut() = OffTableRows::default());
+    DEEP_ROWS.with(|o| *o.borrow_mut() = DeepRows::default());
 }
 
 /// P72b: the domain's own address law for this probe, checked against the byte
@@ -199,10 +234,12 @@ pub fn clear() {
 ///   bit is the bit the `AND ($76),Y` just used.
 ///
 /// Together they mean a caller handing the domain a `sabotage_domain::Screen` owes
-/// it no pre-resolved answer: for a row the line table actually covers, the
-/// routine's only screen dependency is the page. Rows past the table are
-/// tallied into [`OffTableRows`] instead of asserted, because there the machine
-/// is not reading a line of the page at all.
+/// it no pre-resolved answer: for a row the line table covers, the routine's only
+/// screen dependency is the page. Since P73a the table covers every row the
+/// routine can reach, so the check is total. Two side tallies ride along:
+/// [`DeepRows`] for the deep rows (160..191, checked *and* tallied), and
+/// [`OffTableRows`] for rows past the table, which the check cannot answer and
+/// which natural play does not produce.
 fn check_domain_address_law<B: Bus>(
     row: u8,
     x: u8,
@@ -233,13 +270,28 @@ fn check_domain_address_law<B: Bus>(
         base + u16::from(col),
         "P72b: the domain's address law disagrees with ($77:$76),Y at row {row} x {x}"
     );
+    let byte = bus.read(addr);
     assert_eq!(
-        bus.read(addr) & sabotage_domain::rules::x_pixel_mask(u16::from(x)),
+        byte & sabotage_domain::rules::x_pixel_mask(u16::from(x)),
         and_result,
         "P72b: the domain's page byte + nose mask disagree with A after $5F70 \
          (row {row} x {x} addr {addr:#06x})"
     );
     DOMAIN_CHECKED.with(|c| c.set(c.get() + 1));
+    if row >= DEEP_ROW_FLOOR {
+        DEEP_ROWS.with(|d| {
+            let mut d = d.borrow_mut();
+            d.calls += 1;
+            d.byte_nonzero += u64::from(byte != 0);
+            d.gate_lit += u64::from(and_result != 0);
+            let entry = d.by_row.entry(row).or_insert((base, 0));
+            assert_eq!(
+                entry.0, base,
+                "deep row {row} used two different line bases"
+            );
+            entry.1 += 1;
+        });
+    }
 }
 
 /// Stamp the frame index for subsequent probe events.
@@ -665,13 +717,12 @@ fn the_shell_probe_gate_across_an_eight_seed_sweep() {
     );
 }
 
-/// P72b: the domain's own screen model, cross-checked against the live machine
-/// on **every** `$5F70` call of the P68a sweep — the same sixteen 2000-frame
-/// natural-play runs, the same 662,891 probe calls that verdict pins.
+/// P72b/P73a: the domain's own screen model, cross-checked against the live
+/// machine on **every** `$5F70` call of the P68a sweep — the same sixteen
+/// 2000-frame natural-play runs, the same 662,891 probe calls that verdict pins.
 ///
-/// For each call at a row the line table covers (647,597 of them),
-/// [`check_domain_address_law`] asserts two things the domain now answers by
-/// itself from a `sabotage_domain::Screen`:
+/// For every call, [`check_domain_address_law`] asserts two things the domain
+/// answers by itself from a `sabotage_domain::Screen`:
 ///
 /// 1. `hires_line($7F) + x_pixel_to_column(x) == ($77:$76) + Y` — the row table
 ///    copied out of RAM plus the column formula the domain models reach the
@@ -685,91 +736,110 @@ fn the_shell_probe_gate_across_an_eight_seed_sweep() {
 /// which is what `sabotage_domain::update_shells_with_screen` exists to make
 /// callers actually do.
 ///
-/// The remaining 15,294 calls are the **160-row overrun** and are the finding of
-/// this batch, not a gap in the check: natural play probes rows 160-163, where
-/// `$4D5E + row` / `$4E1E + row` have left both tables and the machine builds its
-/// "line address" out of whatever bytes follow them. The pinned shape below —
-/// four rows, one fixed in-page base each, 43 of them opening the gate — is what
-/// the next batch has to attribute before the page entry can carry the tick.
+/// P73a: P72b stopped at 647,597 and called the remaining 15,294 calls a
+/// **160-row overrun** — natural play probing past the end of a 160-entry table.
+/// That is refuted here: the table has 192 entries, the law holds on those calls
+/// too, and the checked count is the whole 662,891 with nothing left over. The
+/// shape P72b pinned survives as a **deep-row** reading (four rows, one fixed
+/// in-page base each, 43 gate openings), and gains one more witness: each of
+/// those bases *is* [`sabotage_domain::hires_line`] for its row, which is the
+/// byte-level proof that they are table rows rather than stray RAM.
 #[test]
 fn the_domain_address_law_holds_for_every_probe_of_the_sweep() {
     enable_domain_check();
     let mut calls = 0u64;
     let mut checked = 0u64;
-    let mut off = OffTableRows::default();
+    let mut off_table = 0u64;
+    let mut deep = DeepRows::default();
     for seed in 0..8u32 {
         for force_drops in [false, true] {
             let stats = run_forensics(seed, force_drops);
-            let (run_checked, run_off) = domain_check_counts();
+            let (run_checked, run_deep, run_off_table) = domain_check_counts();
             println!(
-                "[p72b] seed={seed} mode={} probe_calls={} domain_checked={} off_table={} off_lit={}",
+                "[p73a] seed={seed} mode={} probe_calls={} domain_checked={} deep_rows={} deep_lit={} off_table={}",
                 if force_drops { "forcedrops" } else { "baseline" },
                 stats.probe_calls,
                 run_checked,
-                run_off.calls,
-                run_off.gate_lit,
+                run_deep.calls,
+                run_deep.gate_lit,
+                run_off_table,
             );
             calls += stats.probe_calls;
             checked += run_checked;
-            off.calls += run_off.calls;
-            off.byte_nonzero += run_off.byte_nonzero;
-            off.gate_lit += run_off.gate_lit;
-            for (row, (base, n)) in &run_off.by_row {
-                let entry = off.by_row.entry(*row).or_insert((*base, 0));
+            off_table += run_off_table;
+            deep.calls += run_deep.calls;
+            deep.byte_nonzero += run_deep.byte_nonzero;
+            deep.gate_lit += run_deep.gate_lit;
+            for (row, (base, n)) in &run_deep.by_row {
+                let entry = deep.by_row.entry(*row).or_insert((*base, 0));
                 assert_eq!(
                     &entry.0, base,
-                    "row {row} disagrees on its overrun base across runs"
+                    "row {row} disagrees on its deep base across runs"
                 );
                 entry.1 += n;
             }
         }
     }
-    let rows: Vec<u8> = off.by_row.keys().copied().collect();
-    let bases: Vec<String> = off
+    let rows: Vec<u8> = deep.by_row.keys().copied().collect();
+    let bases: Vec<String> = deep
         .by_row
         .values()
         .map(|(b, _)| format!("{b:#06x}"))
         .collect();
     println!(
-        "[p72b/8-seeds] probe_calls={calls} domain_checked={checked} off_table={} off_byte_nonzero={} off_gate_lit={} rows={rows:?} bases={bases:?}",
-        off.calls, off.byte_nonzero, off.gate_lit
+        "[p73a/8-seeds] probe_calls={calls} domain_checked={checked} deep_rows={} deep_byte_nonzero={} deep_gate_lit={} rows={rows:?} bases={bases:?} off_table={off_table}",
+        deep.calls, deep.byte_nonzero, deep.gate_lit
     );
-    // Pinned: the sweep is the same traffic P68a pinned, and the split between
-    // "the domain law covers it" and "the machine left its own table" is fixed.
+    // Pinned: the sweep is the same traffic P68a pinned, and after P73a the
+    // domain's address law covers all of it.
     assert_eq!(
         calls, 662_891,
         "same probe traffic as the P68a verdict sweep"
     );
-    assert_eq!(checked, 647_597, "probes the domain address law covers");
     assert_eq!(
-        checked + off.calls,
-        calls,
-        "every probe call is either checked or tallied as overrun"
+        checked, 662_891,
+        "P73a: a 192-entry line table covers every natural probe call; P72b's 647,597 \
+         was a shortfall invented by a 160-entry assumption"
     );
-    // The overrun has a shape, not a distribution: four rows, each with one
-    // stable base, and every one of those bases is a line **inside** the page.
+    assert_eq!(
+        checked + off_table,
+        calls,
+        "every probe call is either covered by the line table or past it"
+    );
+    assert_eq!(
+        off_table, 0,
+        "natural play never indexes past the table, because $5FBB retires the shell at \
+         y_hi >= $BE (190) and the table runs to row 191"
+    );
+    // The deep rows keep the shape P72b pinned — four rows, each with one stable
+    // base, every base a line inside the page — under a corrected name.
     assert_eq!(
         rows,
         vec![160u8, 161, 162, 163],
-        "which rows past the table natural play actually probes"
+        "which deep rows natural play actually probes"
     );
     assert_eq!(
         bases,
         vec!["0x2250", "0x2650", "0x2a50", "0x2e50"],
-        "the base each overrun row builds, in row order"
+        "the base each deep row builds, in row order"
     );
-    for (row, (base, _)) in &off.by_row {
+    for (row, (base, _)) in &deep.by_row {
         assert!(
             (0x2000..0x4000).contains(base),
             "row {row} built a base outside the page: {base:#06x}"
         );
+        assert_eq!(
+            *base,
+            sabotage_domain::hires_line(*row),
+            "row {row}'s deep base is its own line-table entry, not stray RAM"
+        );
     }
-    assert_eq!(off.calls, 15_294, "overrun probe calls");
-    assert_eq!(off.byte_nonzero, 986, "overrun probes over a bright byte");
+    assert_eq!(deep.calls, 15_294, "probe calls on the deep rows");
+    assert_eq!(deep.byte_nonzero, 986, "deep probes over a bright byte");
     assert_eq!(
-        off.gate_lit, 43,
-        "overrun probes that opened the gate — shell retirements caused by a byte \\
-         the page's address law never produced"
+        deep.gate_lit, 43,
+        "deep probes that opened the gate — shell retirements caused by a real page line \
+         160+ rows down, which is why the visible field alone is not a sufficient feed"
     );
 }
 

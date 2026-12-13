@@ -56,10 +56,36 @@
 //!   [`Screen::strip_hits`] takes the mask as a parameter so the caller states
 //!   which machine test it is reproducing instead of getting a third, blended one.
 //!
+//! # The table is 192 rows, and P72a's "160" was wrong
+//!
+//! P72a sized the row tables at 160 because 160 rows are what a 40-byte column
+//! window needs to cover a hi-res page, and recorded that "the table is a table,
+//! not a formula". P73 read the bytes further along and both halves of that were
+//! wrong in useful ways: `$4D5E` runs to `$4E1D` — 192 entries, ending exactly
+//! where `$4E1E` starts — and `$4E1E` runs to `$4EDD`, ending exactly where the
+//! `$4EDE` column table starts. Two adjacent structures, both 192 deep, with no
+//! sentinel to argue about. And the 192 entries *are* a closed form, just not the
+//! one the Apple // manuals print:
+//!
+//! ```text
+//! line(row) = $2000 + (row & 7) * $400 + ((row >> 3) & 7) * $80 + (row >> 6) * $28
+//! ```
+//!
+//! which is the textbook generator with the weights of the two upper fields
+//! **swapped** (`$28` and `$80`; the textbook also puts `$1000` on `row >> 6`,
+//! which a 192-row table never needs). The textbook law agrees with the machine
+//! on 8 of 192 rows — rows 0..7 — and disagrees everywhere else, so the table
+//! stays a copy of RAM rather than a derivation. What changed is *why*: not
+//! "no formula exists", but "the formula that exists is not the famous one".
+//!
+//! The last two entries matter for a contract, not for history: the routine
+//! retires a shell at `y_hi >= $BE` (190) **before** probing, so rows 190 and 191
+//! exist in the table and are never probed. Every row the routine can reach is a
+//! table row, which is what lets [`crate::updates::update_shells_with_screen`] be
+//! total over its in-contract input instead of guessing past the end.
+//!
 //! Out of the domain: which bytes the drawers actually wrote (that is what the
-//! erase/draw legs do, and they are still out); whether `$7F` was armed; and the
-//! 160-row table's history — nothing here claims the table is the Apple //
-//! generator's formula, only that it is what the machine indexes.
+//! erase/draw legs do, and they are still out) and whether `$7F` was armed.
 
 use crate::rules::{x_pixel_mask, x_pixel_to_column};
 
@@ -68,15 +94,25 @@ use crate::rules::{x_pixel_mask, x_pixel_to_column};
 pub const HIRES_PAGE_BASE: u16 = 0x2000;
 /// The page is the 8 KiB window `$2000..=$3FFF`.
 pub const HIRES_PAGE_SIZE: usize = 0x2000;
-/// The row table's length: the machine indexes it with a record's integer y and
-/// never guards the index, so `160..=$255` would read past the table — the
+/// The row tables' length: **192**, pinned structurally rather than inferred —
+/// `$4D5E + 192 == $4E1E` (the low table begins there) and
+/// `$4E1E + 192 == $4EDE` (the `$4EDE` column table begins there).
+///
+/// The machine indexes with a record's integer y and guards only at
+/// `y_hi >= $BE` (190, [`crate::updates`]' shell retirement), so the reachable
+/// rows are `0..190` and the last two entries are dead weight. A row at or past
+/// 192 would index into the column table, which no in-contract record does — the
 /// domain asserts instead of reproducing that.
-pub const HIRES_ROWS: usize = 160;
+pub const HIRES_ROWS: usize = 192;
+
 /// The page's right edge in the machine's x unit (`$4EDE`/`$4FF6` are 280
 /// entries, and `x_pixel_to_column(279) == 40` is the last column).
 pub const SCREEN_X_PIXELS: u16 = 280;
 
-/// `$4D5E`: the high bytes of the 160 line addresses.
+/// `$4D5E`: the high bytes of the 192 line addresses. The pattern has period 64
+/// (`$20,$24,..,$3c` twice, then `$21,..` twice, ...) because the field the high byte
+/// carries is `((row >> 3) & 7) * $80 + (row >> 6) * $28`, whose high byte repeats
+/// every 64 rows.
 #[rustfmt::skip]
 pub static HIRES_ROW_HI: [u8; HIRES_ROWS] = [
     // +0
@@ -99,14 +135,19 @@ pub static HIRES_ROW_HI: [u8; HIRES_ROWS] = [
     0x20, 0x24, 0x28, 0x2c, 0x30, 0x34, 0x38, 0x3c, 0x20, 0x24, 0x28, 0x2c, 0x30, 0x34, 0x38, 0x3c,
     // +144
     0x21, 0x25, 0x29, 0x2d, 0x31, 0x35, 0x39, 0x3d, 0x21, 0x25, 0x29, 0x2d, 0x31, 0x35, 0x39, 0x3d,
+    // +160
+    0x22, 0x26, 0x2a, 0x2e, 0x32, 0x36, 0x3a, 0x3e, 0x22, 0x26, 0x2a, 0x2e, 0x32, 0x36, 0x3a, 0x3e,
+    // +176
+    0x23, 0x27, 0x2b, 0x2f, 0x33, 0x37, 0x3b, 0x3f, 0x23, 0x27, 0x2b, 0x2f, 0x33, 0x37, 0x3b, 0x3f,
 ];
 
-/// `$4E1E`: the low bytes of the same 160 line addresses.
+/// `$4E1E`: the low bytes of the same 192 line addresses.
 ///
-/// The pair is a *table*, not a formula: `hires_line(64) == $2028`, which is not
-/// what "row 64 of an Apple // hi-res page" looks like from the usual generator.
-/// That is why the tables are copied rather than derived — and why
-/// `domain_screen_pin_tests` diffs all 320 bytes against machine RAM.
+/// Six values, sixteen rows each: `$00`/`$80`, then `$28`/`$a8`, then `$50`/`$d0`.
+/// That ordering is where the permuted weights show — row 64 continues the first
+/// bank at `$2028` (`hires_line(64)`), where the textbook generator would have
+/// started a new bank at `$3000`. The tables stay copied rather than derived, and
+/// `domain_screen_pin_tests` diffs all 384 bytes against machine RAM.
 #[rustfmt::skip]
 pub static HIRES_ROW_LO: [u8; HIRES_ROWS] = [
     // +0
@@ -129,15 +170,26 @@ pub static HIRES_ROW_LO: [u8; HIRES_ROWS] = [
     0x50, 0x50, 0x50, 0x50, 0x50, 0x50, 0x50, 0x50, 0xd0, 0xd0, 0xd0, 0xd0, 0xd0, 0xd0, 0xd0, 0xd0,
     // +144
     0x50, 0x50, 0x50, 0x50, 0x50, 0x50, 0x50, 0x50, 0xd0, 0xd0, 0xd0, 0xd0, 0xd0, 0xd0, 0xd0, 0xd0,
+    // +160
+    0x50, 0x50, 0x50, 0x50, 0x50, 0x50, 0x50, 0x50, 0xd0, 0xd0, 0xd0, 0xd0, 0xd0, 0xd0, 0xd0, 0xd0,
+    // +176
+    0x50, 0x50, 0x50, 0x50, 0x50, 0x50, 0x50, 0x50, 0xd0, 0xd0, 0xd0, 0xd0, 0xd0, 0xd0, 0xd0, 0xd0,
 ];
 
 /// `$5F5E`+`$5F63`: the line address for a record's integer y — what the machine
 /// loads into `$77:$76`.
 ///
+/// P72b's sweep saw 15,294 of 662,891 natural probe calls at rows 160-163 and
+/// called them an overrun of a 160-entry table; they were never an overrun, they
+/// are rows 160-163 of a 192-entry table (bases `$2250`, `$2650`, `$2A50`,
+/// `$2E50` — real page lines, and 43 of those probes open the gate). Every row
+/// the routine can reach is a table row now.
+///
 /// # Panics
 ///
-/// Panics when `row >= HIRES_ROWS`. The machine would index past `$4D5E + 160`
-/// into `$4E1E` and get a different line, which no in-contract record does.
+/// Panics when `row >= HIRES_ROWS` (192). Such a row would use the low table's own
+/// entries as a high byte and read a line nothing intends; the routine cannot
+/// produce one, because it retires the shell at `y_hi >= $BE` (190) first.
 pub fn hires_line(row: u8) -> u16 {
     assert!(
         (row as usize) < HIRES_ROWS,
@@ -280,12 +332,14 @@ impl Screen {
 mod tests {
     use super::*;
 
+    /// The table's shape, read off itself rather than asserted from a formula:
+    /// 192 distinct in-page lines, 40-byte windows that never overlap, and a
+    /// countable hole — 512 page bytes no row can ever address.
     #[test]
     fn the_line_table_covers_the_page_without_repeating_a_line() {
         assert_eq!(hires_line(0), HIRES_PAGE_BASE);
-        let mut seen: Vec<u16> = (0..=255u8)
-            .filter(|r| (*r as usize) < HIRES_ROWS)
-            .map(hires_line)
+        let mut seen: Vec<u16> = (0..HIRES_ROWS as u16)
+            .map(|r| hires_line(r as u8))
             .collect();
         assert_eq!(seen.len(), HIRES_ROWS);
         for &line in &seen {
@@ -298,16 +352,85 @@ mod tests {
         let distinct = seen.windows(2).filter(|w| w[0] == w[1]).count();
         assert_eq!(distinct, 0, "two rows share a line address");
         // The eight-line bank stride the table opens with: rows 0..8 step $400.
-        for row in 1..8u8 {
-            assert_eq!(hires_line(row) - hires_line(row - 1), 0x400);
+        for row in 1..8u16 {
+            assert_eq!(hires_line(row as u8) - hires_line((row - 1) as u8), 0x400);
         }
-        // ... and the ninth row does *not*, which is the whole reason this is a
-        // table: $2080 is inside the first bank, not a new one.
+        // ... and the ninth row does *not*, which is why this is a table at all:
+        // $2080 is inside the first bank, not a new one.
         assert_eq!(hires_line(8), 0x2080);
+
+        // Rows 160..191 are ordinary rows, not an overrun: distinct in-page lines
+        // with no partner among rows 0..159. P72b's sweep reads 2.3% of natural
+        // probe traffic off these rows.
+        for row in 160..192u16 {
+            let line = hires_line(row as u8);
+            assert!(
+                (HIRES_PAGE_BASE..0x4000).contains(&line),
+                "row {row} off the page"
+            );
+            assert!(
+                !(0..160u16).any(|r| hires_line(r as u8) == line),
+                "row {row} aliases an earlier line"
+            );
+        }
+
+        // What the rows actually cover: the 40 bytes the machine's `$4EDE` column
+        // table hands them, which are `line+1..=line+40` — the column table starts
+        // at 1, so a row never touches its own base byte.
+        let mut addressed = vec![false; HIRES_PAGE_SIZE];
+        for row in 0..HIRES_ROWS as u16 {
+            let line = hires_line(row as u8);
+            for k in 1..=40u16 {
+                let at = (line + k - HIRES_PAGE_BASE) as usize;
+                assert!(!addressed[at], "row {row} byte {k} addressed twice");
+                addressed[at] = true;
+            }
+        }
+        assert_eq!(
+            addressed.iter().filter(|&&a| a).count(),
+            HIRES_ROWS * 40,
+            "192 rows x 40 columns, disjoint"
+        );
+        assert_eq!(
+            HIRES_PAGE_SIZE - HIRES_ROWS * 40,
+            512,
+            "page bytes no row can address"
+        );
+    }
+
+    /// The 192 entries are a closed form — just not the one the manuals print. The
+    /// textbook generator puts `$28` on `(row >> 3) & 7` and `$1000` on `row >> 6`;
+    /// the machine puts `$80` on the first and `$28` on the second. The two laws
+    /// agree on exactly rows 0..7, where both upper fields are zero, so the
+    /// negative half of this test is the reason the tables stay a copy of RAM:
+    /// "simplify" back to the famous formula and 184 rows move.
+    #[test]
+    fn the_table_is_the_textbook_law_with_two_field_weights_permuted() {
+        let game = |row: u16| -> u16 {
+            0x2000 + (row & 7) * 0x400 + ((row >> 3) & 7) * 0x80 + (row >> 6) * 0x28
+        };
+        let textbook = |row: u16| -> u16 {
+            0x2000 + (row & 7) * 0x400 + ((row >> 3) & 7) * 0x28 + (row >> 6) * 0x1000
+        };
+        for row in 0..HIRES_ROWS as u16 {
+            assert_eq!(
+                hires_line(row as u8),
+                game(row),
+                "row {row} vs the permuted law"
+            );
+        }
+        let agree: Vec<u16> = (0..HIRES_ROWS as u16)
+            .filter(|&r| textbook(r) == hires_line(r as u8))
+            .collect();
+        assert_eq!(
+            agree,
+            (0..8u16).collect::<Vec<u16>>(),
+            "rows the textbook law gets right"
+        );
     }
 
     #[test]
-    #[should_panic(expected = "outside the 0..160 line table")]
+    #[should_panic(expected = "outside the 0..192 line table")]
     fn a_row_past_the_table_is_a_contract_violation_not_a_line() {
         let _ = hires_line(HIRES_ROWS as u8);
     }
@@ -324,9 +447,9 @@ mod tests {
         assert_eq!(x_pixel_mask(6), 0x40);
         assert_eq!(x_pixel_mask(7), 0x01);
         // The last column still lands inside the page.
-        let last = Screen::pixel_addr(159, 279);
-        assert!(last > hires_line(159));
-        assert!(last - hires_line(159) <= 40);
+        let last = Screen::pixel_addr(191, 279);
+        assert!(last > hires_line(191));
+        assert!(last - hires_line(191) <= 40);
     }
 
     #[test]

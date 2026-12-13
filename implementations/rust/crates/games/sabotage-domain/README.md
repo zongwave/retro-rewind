@@ -234,10 +234,18 @@ caller-resolved closure. What changes is that the thing a caller resolves now
 has a domain-side shape, which is the "pixel model inside the domain" option of
 the evaluation doc, taken one step at a time.
 
-- **geometry is a table, not a formula**: `$4D5E`/`$4E1E` give 160 line
-  addresses; rows 0..64 match the standard Apple // generator and rows 64..160
-  do not (`hires_line(64) == $2028` = row 0's 40-byte padding gap), so the pair
-  is copied, and 160 rows x 40 bytes pack the 8 KiB window without touching.
+- **geometry is a table that happens to have a closed form** (**P73a corrects
+  P72a's "160"**): `$4D5E`/`$4E1E` give **192** line addresses — pinned
+  structurally, since `$4D5E + 192 == $4E1E` and `$4E1E + 192 == $4EDE`, where
+  the column table starts. The table is
+  `$2000 + (row & 7) * $400 + ((row >> 3) & 7) * $80 + (row >> 6) * $28`: the
+  famous Apple // generator with its two upper field weights **permuted**
+  (`$80`/`$28` where the manuals print `$28`/`$1000`), so it agrees with the
+  textbook law on exactly rows 0..7 and with the unweighted generator on rows
+  0..63 only; from row 64 every line lands in that layout's padding gap
+  (`hires_line(64) == $2028` = row 0's 40-byte gap). The pair stays copied from
+  RAM, and 192 rows x 40 bytes pack the 8 KiB window without touching, leaving
+  512 bytes no row can reach.
   The x law *is* a formula (`x_pixel_to_column`/`x_pixel_mask`, 7 pixels to the
   byte, bit 7 never a pixel) and is reused rather than duplicated.
   `Screen::pixel_addr`/`probe_pixel` are `$5F5D-$5F72`'s address arithmetic and
@@ -284,16 +292,49 @@ sixteen 2000-frame natural-play runs of `domain_shell_screenfeed_tests`,
 - `hires_line($7F) + x_pixel_to_column(x) == ($77:$76) + Y`, and
 - `page[that byte] & x_pixel_mask(x) == A`.
 
-The other **15,294** are worth more than the check. `$5F5E`/`$5F63` index their
-tables with a byte register, and the only bound anywhere on the path is the
-`$5FBB` retirement at `y >= $BE`: rows **160-163** read the bytes that *follow*
-`$4D5E`/`$4E1E` in RAM and reinterpret them as a line address — `$2250`, `$2650`,
-`$2A50`, `$2E50`, one fixed base per row, all four inside the page. **43** of
-those probes open the gate, so natural shells really are retired by a byte the
-page's address law never produced. Those bytes belong to whichever table owns
-`$4DFE`/`$4EBA`, not to the page, so `update_shells_with_screen` panics past row
-159 instead of guessing: the overrun is attributed before the page entry can
-carry the tick.
+The other **15,294** are worth more than the check. P72b read them as an
+overrun of a 160-entry table: rows **160-163**, "reading the bytes that *follow*
+`$4D5E`/`$4E1E` in RAM and reinterpreting them as a line address" — `$2250`,
+`$2650`, `$2A50`, `$2E50`, one fixed base per row, all four inside the page, with
+**43** of those probes opening the gate. **P73a refutes the reading and keeps the
+numbers**: see the next section. What survives is the gameplay half — natural
+shells are retired by a page line 160+ rows down, so a feed that only covers the
+visible field is not sufficient.
+
+### P73a: the row table has 192 entries, and there was never an overrun
+
+P72a took the row pair for 160 entries and P72b built a finding on top of it.
+Both were wrong, and the tables themselves say so:
+
+- `$4D5E..$4E1D` is **exactly** followed by `$4E1E..$4EDD`, which is **exactly**
+  followed by the `$4EDE` column table. Neither row table can be 160 long without
+  leaving a 32-byte hole and cutting the low table short.
+- Recomputing every entry closes the loop: `line(row) = $2000 + (row & 7) * $400
+  + ((row >> 3) & 7) * $80 + (row >> 6) * $28` reproduces **192/192** entries.
+  That is the textbook generator with the `$28` and `$1000` weights swapped, so
+  the famous formula gets 8 of 192 rows right and the unweighted one gets 64.
+- Therefore the 15,294 calls P72b tallied away are ordinary table rows, and their
+  four bases are literally `hires_line(160..164)` — now asserted, not just
+  observed. Every row the routine can reach is in the table, because `$5FBB`
+  retires the shell at `y_hi >= $BE` (190), two rows inside it.
+
+Consequences for the domain, in order of value:
+
+- the address-law check is **total**: 662,891 of 662,891 natural probe calls
+  satisfy both laws, and the past-the-table tally pins at zero, so
+  `update_shells_with_screen` answers every in-contract probe. Carrying the tick
+  through the page entry no longer waits on an attribution task; what it still
+  waits on is page freshness inside a frame (the draw/erase legs) and the `$7F`
+  arm question.
+- the deep rows 160..191 stay a separate reading (`DeepRows` in
+  `domain_shell_screenfeed_tests`): 15,294 calls, 986 over a bright byte, 43 gate
+  openings, one stable base per row. Same numbers, different meaning — traffic on
+  real lines, not stray RAM.
+- rows 190/191 are dead weight the machine can reach only as bytes, never as a
+  probe: the guard fires first. The domain keeps them because RAM has them.
+
+Still out, unchanged: which bytes the drawers write, page freshness within a
+frame, whether `$7F` was armed, and the `$81` screen gate.
 
 ## Snapshot shape
 

@@ -9,7 +9,7 @@
 //!
 //! Four witnesses, cheapest first:
 //!
-//! 1. **the tables are RAM** — all 320 bytes of the row pair `$4D5E`/`$4E1E`,
+//! 1. **the tables are RAM** — all 384 bytes of the row pair `$4D5E`/`$4E1E`,
 //!    and both x tables (`$4EDE` column, `$4FF6` mask) across the full 280-entry
 //!    range, which is wider than the record's own byte range;
 //! 2. **the machine's probe reads these tables and nothing else** — each of its
@@ -30,10 +30,16 @@
 //!    drawer's `cmp` apart from a `$7F`-masked gate.
 //!
 //! The negative controls are what make the pins mean something: the row table is
-//! **not** the standard Apple // hi-res generator (rows 64..160 land in that
-//! layout's padding gaps) and the x law is **not** 8 pixels to the byte. Both
-//! naive formulas are asserted wrong against machine bytes, so a future
-//! "simplification" back to either one cannot pass.
+//! **not** the standard Apple // hi-res generator — the machine's table carries
+//! the generator's two upper fields with their weights permuted (`$80` on
+//! `(row >> 3) & 7`, `$28` on `row >> 6`), so rows 0..63 agree and every row from
+//! 64 on lands in that layout's padding gaps — and the x law is **not** 8 pixels
+//! to the byte. Both naive formulas are asserted wrong against machine bytes, so
+//! a future "simplification" back to either one cannot pass.
+//!
+//! P73a correction: P72a wrote "160 rows"/"all 320 bytes" and "rows 64..160".
+//! Both tables run to `$4EDE`, so they are 192 entries and 384 bytes, and the
+//! disagreement span is rows 64..192 (128 rows). The 160 was wrong, not stale.
 //!
 //! What stays out, unchanged from P72a: nothing is wired. The tick still runs
 //! motion-only shells; the drawers and the `$7F` latch stay outside the domain.
@@ -103,10 +109,13 @@ fn the_x_laws_are_machine_ram_over_the_whole_pixel_range() {
 
 #[test]
 fn the_row_table_is_not_the_naive_hires_generator() {
-    // Rows 0..64 are the generator's; the rest are not — the game packs its
-    // extra rows into the 40-byte padding of that layout (line[64] = $2028 =
-    // line[0] + 40). A domain that *derived* the table instead of copying it
-    // would address the right page and the wrong rows.
+    // The naive generator here is the *unweighted* one: `$2000 + (row % 8) * $400
+    // + (row / 8) * $80`, i.e. the famous law with the third field's $1000 weight
+    // dropped, so it walks off into the next bank from row 64 on. Rows 0..64 are
+    // the generator's; the rest are not — the game packs its extra rows into the
+    // 40-byte padding of that layout (line[64] = $2028 = line[0] + 40). A domain
+    // that *derived* the table instead of copying it would address the right page
+    // and the wrong rows.
     for row in 0..64u8 {
         assert_eq!(hires_line(row), naive_line(row), "row {row} agrees");
     }
@@ -114,8 +123,8 @@ fn the_row_table_is_not_the_naive_hires_generator() {
         .filter(|&row| hires_line(row as u8) != naive_line(row as u8))
         .count();
     assert_eq!(
-        disagreements, 96,
-        "rows 64..160 all disagree with the generator"
+        disagreements, 128,
+        "rows 64..192 all disagree with the generator"
     );
     assert_eq!(
         hires_line(64),
@@ -137,11 +146,12 @@ fn the_row_table_is_not_the_naive_hires_generator() {
 }
 
 #[test]
-fn the_160_rows_pack_into_the_page_without_touching() {
-    // 160 rows of 40 bytes must fit the 8 KiB window and must not touch, or a
+fn the_192_rows_pack_into_the_page_without_touching() {
+    // 192 rows of 40 bytes must fit the 8 KiB window and must not touch, or a
     // probe could read a sprite the domain put on another row. The addressable
     // columns of a row are 1..=40 (`xc_to_byte` runs 1..=40), so the bytes are
-    // `line+1..=line+40`.
+    // `line+1..=line+40`. The count is a reading, not an assumption: 192*40 leaves
+    // exactly 512 page bytes that no row can reach.
     let mut spans: Vec<(u16, u16, usize)> = (0..HIRES_ROWS)
         .map(|row| {
             let line = hires_line(row as u8);
@@ -168,6 +178,22 @@ fn the_160_rows_pack_into_the_page_without_touching() {
             pair[1].2
         );
     }
+    let mut addressed = vec![false; HIRES_PAGE_SIZE];
+    for &(lo, _, _) in &spans {
+        for at in lo..=lo + 39 {
+            addressed[usize::from(at - HIRES_PAGE_BASE)] = true;
+        }
+    }
+    assert_eq!(
+        addressed.iter().filter(|&&a| a).count(),
+        HIRES_ROWS * 40,
+        "192 x 40 addressed bytes"
+    );
+    assert_eq!(
+        HIRES_PAGE_SIZE - HIRES_ROWS * 40,
+        512,
+        "page bytes no row reaches"
+    );
 }
 
 #[test]
@@ -316,8 +342,9 @@ fn the_machines_probe_reads_what_the_domain_page_holds() {
     // Light one pixel through the domain's own merge at the domain's own
     // address, give the machine that single byte, and let the machine's
     // `and ($76),Y` answer. Rows 64/128 are in the sweep because those are the
-    // rows a derived line table would get wrong.
-    let rows = [0u8, 1, 7, 8, 63, 64, 65, 127, 128, 159];
+    // rows a derived line table would get wrong; 160/163/189/191 because P72a's
+    // "160 rows" claimed those rows did not exist, and they answer like any other.
+    let rows = [0u8, 1, 7, 8, 63, 64, 65, 127, 128, 159, 160, 163, 189, 191];
     // The probe's x travels in a byte register, so the sweep stays <= 255.
     let xs: Vec<u16> = (0..=255u16).step_by(3).collect();
     for &row in &rows {

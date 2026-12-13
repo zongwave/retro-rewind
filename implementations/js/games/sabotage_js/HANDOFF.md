@@ -1,6 +1,6 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
-## 2026-12-13 P72b sabotage-domain D4 第五十六片：页面**当成输入**接进炮弹探针（`Screen::as_probe` + `update_shells_with_screen`）——顺手量出 160 行表的越界
+## 2026-12-13 P72b sabotage-domain D4 第五十六片：页面**当成输入**接进炮弹探针（`Screen::as_probe` + `update_shells_with_screen`）——顺手量出 160 行表的越界【★"越界"读法已被 **P73a** 否证：那是 192 项表的普通行；数值全留，语义改判】
 
 - **动机（计划内）**：P72a 只落 surface，探针仍是 caller 递一个已解算 bool。本片把"调用方只交页面"变成真入口，并把"域自己算地址律"钉到机器上。
 - **写集（5 个代码文件）**：`sabotage-domain/src/{screen.rs,updates.rs,lib.rs}` ＋ `sabotage-semantic/src/{domain_shell_screenfeed_tests.rs,domain_shell_chain_tests.rs}`；文档 README HIRES 节新增小节 + 评估文档 P72b 段。**`sabotage-semantic/src/lib.rs` 不在写集**（工作区那份含 James 在飞的 mod 行，快照一律用上游版）。
@@ -9,9 +9,21 @@
 - **★证到②（夹具级接线）**：`domain_shell_chain_tests::diff_chain` 每个用例现在**跑两条入口**（闭包入口＋页面入口）并要求同一批记录出来 ⇒ 该文件十条全部把页面入口钉在真 `$5EAC` 跑法之下（十条全绿＝夹具里没有 row≥160 的探针）。
 - **★★本批最值钱的读数＝160 行表越界（15,294/662,891＝2.3%，不是我构造的，是自然磁带走出来的）**：`$5F5E/$5F63` 用**字节**寄存器索引 `$4D5E+row`/`$4E1E+row`，全路只有 `$5FBB` 的 `y>=$BE`（190）一道界 ⇒ 自然玩法真探到行 **160-163**；那里两索引已**走出两张表**，把 `$4DFE..`/`$4EBA..` 的 RAM 字节**当行地址用**：**每行一个固定底** `0x2250/0x2650/0x2a50/0x2e50`（四个都在页面 `$2000-$3FFF` 内），986 次读到亮字节、**43 次把门开开**＝自然炮弹被"页面地址律根本产生不出的字节"击落。⇒ 玩法可见，不是纯取证。
 - **裁决（不再重议）**：域**不**建模那 32 字节（`$4DFE`/`$4EBA` 归别的表）⇒ `update_shells_with_screen` 对 `row>=160` **panic 而不猜**；**tick 暂不许换成页面入口**。P73 先归因越界块（谁的表、`$2250..` 那四条线画的是什么），再谈 tick。
+  【**P73a 推翻本条的前提**：不存在"越界块"要归因——那 15,294 次是 192 项表里的**普通行**（`base == hires_line(row)`），panic 只对 `row>=192`（机器先退休，自然玩法到不了）⇒ **归因这一前置条件消失**，tick 换页面入口只剩"一帧内页面新鲜度"与 `$7F`/`$81` 两件事欠着。】
 - **门禁（私有副本 `/tmp/p72b` 复跑，`rsync --exclude target` ＋ `CARGO_TARGET_DIR=/tmp/p72b-target`，`semantic/src/lib.rs` 剔除 James 那两行）**：domain lib **299**（297+2）／semantic --lib **271**（270+1）／`rustfmt --check` 五文件净／`cargo doc -p sabotage-domain` **20**＝基线不动（新文档链接没涨告警）。集成三件与 clippy 见提交说明。
 - **提交纪律（本轮被催多次，记死）**：**攒不得**——本批从写完测试到入库一个回合内做完；远端 tip 起于 `67ac75f`（P72a），本地 43/45 sabotage 路径与工作区逐字节 SAME、**无积压**（唯二 DIFF 是 James 的 `domain_sound_wiring_tests.rs`＋`lib.rs` 那行 mod，永不快照）。
 - **在飞**：Linnaeus＝P71 帧级喂入读数（**页面一帧内的新鲜度**交给他量：画/擦腿会在步进之间改页面，入口快照会过期）；James＝P69b-2 仍未回收。
+
+## 2026-12-13 P73a sabotage-domain 勘正批：行表 **192 项**——P72a 的"160"与 P72b 的"越界"**双双作废**（读数一条没动）
+
+- **触发**：P72b 入库后回头核表长，发现 `$4D5E..$4E1D` 正好接 `$4E1E`、`$4E1E..$4EDD` 正好接 `$4EDE`（列表起点）⇒ 两张行表**各 192 项**，取 160 会留 32 字节空洞并把低表截断。**160 是错的，不是过时。**
+- **★★表就是闭式，但不是有名的那个**：`line(row) = $2000 + (row&7)*$400 + ((row>>3)&7)*$80 + (row>>6)*$28`，**192/192 逐行复算全中**。它是教科书生成式把 `$28` 与 `$1000` 两个字段权重**对调**的结果 ⇒ 教科书律只对 **0..7** 那 8 行（domain 新增单测把"教科书只对 8/192"钉成负对照）；本仓库 `naive_line`（去掉第三项权重）只对 **0..63**，分歧从 96 条变 **128 条**（行 64..191）。表**照抄 RAM** 不派生（384 字节逐字节对 RAM，原"320 字节"口径作废）。
+- **★可达行全在表内**：守卫 `$5FBB` 在 `y_hi >= $BE`(190) 先退休 ⇒ 行 **190/191 是死项**（RAM 有、机器探不到），`update_shells_with_screen` 对在契约内输入**全覆盖**，`hires_line` 的 panic 分支自然玩法走不到。
+- **判据翻转（semantic）**：地址律检查 **647,597 → 662,891/662,891**，新增断言"表外调用＝**0**"；P72b 那组读数 **15,294／986 亮字节／43 次开门／rows{160,161,162,163}／bases{`$2250`,`$2650`,`$2A50`,`$2e50`} 一字未改**，但 `OffTableRows` 改名 **`DeepRows`（深行）**、与检查**并行计**而非替代，并加一条更硬的证人 `base == sabotage_domain::hires_line(row)`。⇒ 深行是**真页面行**，43 次开门依然是玩法可见的（只看可见场区的喂入不够）。
+- **domain 侧**：`HIRES_ROWS 160→192`、`HIRES_ROW_HI/LO` 各扩到 192 项（逐字节抄自 RAM，脚本生成）、模块文档新增"The table is 192 rows, and P72a's 160 was wrong"；测试 `the_line_table_covers_the_page_without_repeating_a_line` 扩到 192 行（含 160..191 不与 0..159 混叠、`line+1..=line+40` 互斥覆盖 `192*40`、**512 页面字节任何行都够不到**）＋新增 192 行闭式对表；`domain_screen_pin_tests` 的暗页扫到 192 行、探针行集加 160/163/189/191。
+- **写集（4 个代码文件＋3 个文档）**：`sabotage-domain/src/{screen.rs,updates.rs}` ＋ `sabotage-semantic/src/{domain_screen_pin_tests.rs,domain_shell_screenfeed_tests.rs}`；README HIRES 节新增 P73a 小节＋两处就地勘正、评估文档 P72a/P72b 段加【勘正】并新增 P73a 段、本文件 P72b 裁决加勘正。**只动自家路径**，`double-dragon-ii/**`／`doubledragon_js/**`／根 `HANDOFF.md` 一字未碰。
+- **门禁（私有副本 `/tmp/p73` 复跑，同样剔 James 那两行）**：domain lib **300**（299+1）／semantic --lib **271**（不动，本批改的是判据不是用例）／集成 `golden`/`smoke`/`tape_digest` 各 1 全过／`rustfmt --check` 四文件净／clippy 本批文件 0 新告警。**不证明**：谁画了行 160 以下的字节、深行 43 次开门的具体玩法后果、一帧内页面新鲜度、`$7F` 武装与 `$81` 屏门契约。
+- **下一步**：P73b＝tick 换页面入口的可行性（新鲜度读数在 Linnaeus 手里）；`$81` 屏门契约（P70b 声音注册家族的降格条件）；James 的 P69b-2 回收。
 
 ## 2026-12-13 P72a sabotage-domain D4 第五十五片：域侧 HIRES 页面 `screen.rs`——**只落 surface，不接线**（"域内像素模型"这条终局备选的第一步）
 

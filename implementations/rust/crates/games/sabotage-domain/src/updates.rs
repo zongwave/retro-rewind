@@ -895,7 +895,8 @@ pub fn update_shells_with_collisions(
 /// caller no longer states *which byte* the probe reads. Pinned in
 /// `sabotage-semantic` two ways — `domain_shell_screenfeed_tests` checks the
 /// address law and the masked byte against the live bus on **every** `$5F70`
-/// call of the eight-seed natural-play sweep, and `domain_shell_chain_tests`
+/// call of the eight-seed natural-play sweep (all 662,891 of them since P73a,
+/// none tallied away), and `domain_shell_chain_tests`
 /// runs its chain fixtures through this entry and through the closure entry and
 /// requires the same records out.
 ///
@@ -910,9 +911,16 @@ pub fn update_shells_with_collisions(
 /// # Panics
 ///
 /// Panics when a step probes a row at or above [`HIRES_ROWS`](crate::HIRES_ROWS):
-/// the machine's `$4D5E/$4E1E` pair has 160 entries, so past row 159 it indexes
-/// into the low table and reads a line nothing intends. The domain refuses to
-/// guess which line that was meant to be.
+/// past the table the machine's `$4D5E/$4E1E` pair indexes into the `$4EDE`
+/// column table and reads a line nothing intends, and the domain refuses to guess
+/// which line that was meant to be.
+///
+/// P73a made that unreachable for in-contract input: the pair has **192** entries,
+/// not the 160 P72a published, and the routine retires the shell at `y_hi >= $BE`
+/// (190) first. So every row natural play can probe is a table row — all 662,891
+/// calls of the eight-seed sweep are covered by the address-law check with
+/// nothing left over (`domain_shell_screenfeed_tests`), which is what makes the
+/// page entry a candidate to carry the tick instead of the closure entry.
 pub fn update_shells_with_screen(
     shells: &mut [Shell; SHELL_SLOTS],
     steerable: u8,
