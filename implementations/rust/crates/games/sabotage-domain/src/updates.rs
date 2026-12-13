@@ -9,11 +9,12 @@
 use crate::entities::{Bomb, Flier, Para, Shell, Shrapnel};
 use crate::rules::{
     add_score, para_pair_collision, shell_hits_bomb, shell_hits_flier, shell_hits_para,
-    shrapnel_hits_flier, shrapnel_hits_para, subtract_score_clamped, table_at, ShrapnelParaHit,
-    BOMB_IMAGES, FLIER_BMP_WINDOW, FLIER_SUB_IMAGE, FLIER_THRESHOLDS, PARA_THRESHOLDS,
+    shrapnel_hits_flier, shrapnel_hits_para, subtract_score_clamped, table_at, x_pixel_mask,
+    x_pixel_to_column, ShrapnelParaHit, BOMB_IMAGES, FLIER_BMP_WINDOW, FLIER_SUB_IMAGE,
+    FLIER_THRESHOLDS, PARA_THRESHOLDS,
 };
 use crate::score::{Bcd16, Fixed8x8};
-use crate::screen::Screen;
+use crate::screen::{Screen, SpriteContact};
 use crate::spawn::{add_shrapnel, ShrapnelSpawn, COUNT_TAB};
 use crate::state::{
     SaboteurWalk, BOMB_SLOTS, FLIER_SLOTS, GROUND_COLUMNS, PARA_SLOTS, SHELL_SLOTS, SHRAPNEL_SLOTS,
@@ -177,42 +178,64 @@ pub struct BombFrame {
 pub fn update_bombs(bombs: &mut [Bomb; BOMB_SLOTS]) -> BombFrame {
     let mut frame = BombFrame::default();
     for bomb in bombs.iter_mut() {
-        bomb.old_status = bomb.status;
-        if bomb.status == 0 {
-            continue;
+        let gate = bomb.status;
+        if integrate_bomb(bomb, gate) {
+            frame.active_count = frame.active_count.wrapping_add(1);
         }
-        frame.active_count = frame.active_count.wrapping_add(1);
-
-        bomb.old_x_hi = bomb.x_hi;
-        bomb.old_x_lo = bomb.x_lo;
-
-        let index = bomb.velocity_index as usize;
-        debug_assert!(index < BOMB_VELOCITY_STEPS, "velocity_index out of table");
-        let (x_lo, x_hi) = if bomb.is_left() {
-            let difference = bomb.x_lo.wrapping_sub(BOMB_DX[index]);
-            if difference > bomb.x_lo {
-                // The SBC borrowed: wrap into the previous tile.
-                (difference.wrapping_add(7), bomb.x_hi.wrapping_sub(1))
-            } else {
-                (difference, bomb.x_hi)
-            }
-        } else {
-            let sum = bomb.x_lo.wrapping_add(BOMB_DX[index]);
-            if sum >= 7 {
-                // The CMP #$07 saw an overflow of the current tile.
-                (sum.wrapping_sub(7), bomb.x_hi.wrapping_add(1))
-            } else {
-                (sum, bomb.x_hi)
-            }
-        };
-        bomb.x_lo = x_lo;
-        bomb.x_hi = x_hi;
-
-        bomb.velocity_index = bomb.velocity_index.wrapping_add(1);
-        bomb.old_y = bomb.y;
-        bomb.y = bomb.y.wrapping_add(BOMB_DY[index]);
     }
     frame
+}
+
+/// One slot of [`update_bombs`], gated by the status the routine read **before**
+/// its draw pass.
+///
+/// `gate` is a parameter because the machine reads the bomb's status twice per
+/// slot and the two reads can disagree: `$69FF lda $6B51` / `beq $6A7E` decides
+/// whether the slot draws, counts in `$6CD7`, mirrors and integrates at all,
+/// while `$6A20 lda $6B51` / `bmi` is re-read after the draw and supplies only
+/// the direction. A draw pass that killed a record retires the bomb between the
+/// two reads (`$6B05 sta $6B51,X`), so the slot still counts, still mirrors
+/// `old_status` with the pre-kill value, still integrates — and integrates to
+/// the **right**, because the re-read status is `$00` and bit 7 is clear. Every
+/// caller except [`bomb_frame_with_screen_and_scan`] passes the record's own
+/// status, which makes the two reads agree exactly as they did before.
+///
+/// Returns whether the slot was counted in `$6CD7`.
+fn integrate_bomb(bomb: &mut Bomb, gate: u8) -> bool {
+    bomb.old_status = gate;
+    if gate == 0 {
+        return false;
+    }
+
+    bomb.old_x_hi = bomb.x_hi;
+    bomb.old_x_lo = bomb.x_lo;
+
+    let index = bomb.velocity_index as usize;
+    debug_assert!(index < BOMB_VELOCITY_STEPS, "velocity_index out of table");
+    let (x_lo, x_hi) = if bomb.is_left() {
+        let difference = bomb.x_lo.wrapping_sub(BOMB_DX[index]);
+        if difference > bomb.x_lo {
+            // The SBC borrowed: wrap into the previous tile.
+            (difference.wrapping_add(7), bomb.x_hi.wrapping_sub(1))
+        } else {
+            (difference, bomb.x_hi)
+        }
+    } else {
+        let sum = bomb.x_lo.wrapping_add(BOMB_DX[index]);
+        if sum >= 7 {
+            // The CMP #$07 saw an overflow of the current tile.
+            (sum.wrapping_sub(7), bomb.x_hi.wrapping_add(1))
+        } else {
+            (sum, bomb.x_hi)
+        }
+    };
+    bomb.x_lo = x_lo;
+    bomb.x_hi = x_hi;
+
+    bomb.velocity_index = bomb.velocity_index.wrapping_add(1);
+    bomb.old_y = bomb.y;
+    bomb.y = bomb.y.wrapping_add(BOMB_DY[index]);
+    true
 }
 
 /// `$AC` (172) — the gun floor: a bomb whose post-motion `y` reaches this
@@ -283,44 +306,63 @@ pub struct BombDetonationWorld<'a> {
 /// 3. `$42E8` (the gun-destroy timer) loads `$FF` — the gun-timer tail
 ///    later in the same frame reads the `$FF` edge and runs `explode_gun`.
 ///
-/// Out of the domain: the shell-hit path that `draw_bomb`'s collision scan
-/// runs before the motion (the `$6B1D` `bomb_shot_fx` tail — shrapnel,
-/// sound events and the score add) and the contact detection behind the
-/// `video_contact` input.
+/// A record killed by the draw pass (`$6B05 sta $6B51,X`) reaches this tail
+/// through the same gate as one that survived: the gate is the status read
+/// **before** the draw, so a mid-draw kill detonates on the same floors, with
+/// the contact flag the kill itself raised. See
+/// [`bomb_frame_with_screen_and_scan`].
+///
+/// Out of this function: the kill path's own tail (the `$6B1D` `bomb_shot_fx`
+/// — shrapnel, the `6/0` pair and the `+$19`), which only
+/// [`bomb_frame_with_screen_and_scan`] runs, and the contact detection behind
+/// the `video_contact` input.
 pub fn bomb_detonation_step(
     bombs: &mut [Bomb; BOMB_SLOTS],
     world: &mut BombDetonationWorld<'_>,
     video_contact: [bool; BOMB_SLOTS],
 ) {
     for (slot, bomb) in bombs.iter_mut().enumerate() {
-        // `$69FF` keeps an inactive record out of the tail, and the
-        // `$6A61 CMP #$9B` + BCC never reads the flag below the floor.
-        if bomb.status == 0 || bomb.y < BOMB_CONTACT_FLOOR {
-            continue;
-        }
-        // `$6A65-$6A6B`: the flag leg (`LDY $81` / BNE) and the positional
-        // leg (`CMP #$AC` / BCC).
-        if !video_contact[slot] && bomb.y < BOMB_GUN_FLOOR {
-            continue;
-        }
-        // `$6A6D-$6A6F`: retire the record; the mirrors keep the motion
-        // values.
-        bomb.status = 0;
-        // `$6B2F add_bomb_shrapnel`: type 3 at (x_hi, x_lo + 3, y) with
-        // zero velocity biases.
-        let spawn = ShrapnelSpawn {
-            kind: 3,
-            row: bomb.y,
-            col_lo: bomb.x_lo.wrapping_add(3),
-            col_hi: bomb.x_hi,
-            ..ShrapnelSpawn::default()
-        };
-        let result = add_shrapnel(world.shrapnel, *world.rng, *world.shrapnel_cursor, &spawn);
-        *world.rng = result.rng;
-        *world.shrapnel_cursor = result.last_slot;
-        // `$6A77-$6A79`: arm the gun-destroy timer.
-        *world.exploding_gun_counter = 0xff;
+        let gate = bomb.status;
+        detonate_bomb_slot(bomb, world, video_contact[slot], gate);
     }
+}
+
+/// One slot of [`bomb_detonation_step`], gated by the status the routine read
+/// before its draw pass (see [`integrate_bomb`] for why that is a second
+/// reading of the byte).
+fn detonate_bomb_slot(
+    bomb: &mut Bomb,
+    world: &mut BombDetonationWorld<'_>,
+    video_contact: bool,
+    gate: u8,
+) {
+    // `$69FF` keeps an inactive record out of the tail, and the
+    // `$6A61 CMP #$9B` + BCC never reads the flag below the floor.
+    if gate == 0 || bomb.y < BOMB_CONTACT_FLOOR {
+        return;
+    }
+    // `$6A65-$6A6B`: the flag leg (`LDY $81` / BNE) and the positional
+    // leg (`CMP #$AC` / BCC).
+    if !video_contact && bomb.y < BOMB_GUN_FLOOR {
+        return;
+    }
+    // `$6A6D-$6A6F`: retire the record; the mirrors keep the motion
+    // values.
+    bomb.status = 0;
+    // `$6B2F add_bomb_shrapnel`: type 3 at (x_hi, x_lo + 3, y) with
+    // zero velocity biases.
+    let spawn = ShrapnelSpawn {
+        kind: 3,
+        row: bomb.y,
+        col_lo: bomb.x_lo.wrapping_add(3),
+        col_hi: bomb.x_hi,
+        ..ShrapnelSpawn::default()
+    };
+    let result = add_shrapnel(world.shrapnel, *world.rng, *world.shrapnel_cursor, &spawn);
+    *world.rng = result.rng;
+    *world.shrapnel_cursor = result.last_slot;
+    // `$6A77-$6A79`: arm the gun-destroy timer.
+    *world.exploding_gun_counter = 0xff;
 }
 
 /// The sprite the machine merges for a bomb's frame index: `$6A8B lda
@@ -383,9 +425,10 @@ fn bomb_image(frame: u8) -> &'static [u8; 8] {
 ///
 /// This is the input [`bomb_detonation_step`] has always asked for by name, and
 /// [`bomb_frame_with_screen`] is the frame-sized call that runs it together with
-/// the motion and the tail. What it still does not model is the leg's
-/// shell-collision scan (`$6AE2` onwards, the `$42F5` window that can retire a
-/// bomb mid-draw), which touches neither the page nor `$81`.
+/// the motion and the tail. What it does not model is the leg's kill scan
+/// (`$6AE2` onwards, the `$42F5` window that can retire a bomb mid-draw): this
+/// entry takes no window and so can never retire one, which is exactly the
+/// empty-window behaviour [`bomb_frame_with_screen_and_scan`] reduces to.
 ///
 /// # Panics
 ///
@@ -498,6 +541,257 @@ pub fn bomb_frame_with_screen(
         active_count: frame.active_count,
         video_contact,
     }
+}
+
+/// The window the bomb leg scans to retire a bomb: `$42F5 + 5*i`, eight slots —
+/// `$6B11 adc #$05` steps five bytes, `$6B14 cpx #$28` stops after the eighth.
+pub const BOMB_SCAN_SLOTS: usize = 8;
+
+/// One record of that window, as the leg reads it.
+///
+/// # Attribution stays open, and that is why this type exists
+///
+/// The byte at the window's base is also the byte the domain's shell records
+/// start at — but a shell is nine bytes wide ([`crate::entities::Shell`],
+/// documented as `$42F5 + 9*i`), while this leg walks the same base at stride
+/// five, so from slot 1 on the two tables cannot both describe the bytes at
+/// `$42F6`/`$42F8`. P74a pinned the scan's **shape** against the machine and
+/// named no owner; this type keeps that promise instead of inventing one. It is
+/// the leg's argument, not a second copy of the shell records: a caller that
+/// knows whose bytes they are feeds them in, and a caller that does not runs the
+/// frame with an empty window — which is exactly what
+/// [`bomb_frame_with_screen`] does, and why it keeps returning no kills.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ScanRecord {
+    /// `$42F5 + 5*i`: zero skips the slot before any other byte is read
+    /// (`$6AE2 ldy $42F5,X` / `$6AE5 beq $6B0F`).
+    pub status: u8,
+    /// `$42F6 + 5*i`: the record's pixel, resolved by the same two tables the
+    /// shell probe uses — `$6AEE lda $4EDE,Y` / `$6AF3 cmp $7B` for the column,
+    /// `$6AF8 lda $4FF6,Y` / `$6AFB and $7C` for the bit.
+    pub pixel: u8,
+    /// `$42F8 + 5*i`: the record's row, compared against the leg's **already
+    /// stepped** `$77` (`$6AEA cpy $77`), so it has to equal the row below the
+    /// byte that contacted — what [`SpriteContact::row_after`] carries.
+    pub row: u8,
+    /// `$431D + 5*i`: the byte a kill zeroes (`$6B01 sta $431D,X`) and that
+    /// nothing else in this frame reads. `$431D` is `$42F5 + $28`, so the twin
+    /// window has the same eight-slot, five-byte shape forty bytes on; its owner
+    /// is as unattributed as the scan window's.
+    pub twin: u8,
+}
+
+/// The window the draw pass scans, in the order the leg walks it (slot 0 first).
+///
+/// [`Default::default`] is the empty window: every slot skips, the leg raises
+/// `$81` and retires nothing.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BombScanWindow {
+    /// The eight records.
+    pub slots: [ScanRecord; BOMB_SCAN_SLOTS],
+}
+
+/// `$6AE2-$6B0F`: one contacted byte's walk over the window.
+///
+/// Four gates, in the machine's order, and each is its own reason a contact is
+/// not a kill: the record's status, then its row against `$77`, then its column
+/// against the contacted page byte, then its pixel mask against the **sprite**
+/// byte. The last gate is why a right-column contact carrying only the colour
+/// bit (`$80`) raises `$81` and never kills: `$4FF6` only ever holds bits `0..=6`.
+///
+/// A hit zeroes the record's twin byte and reports the slot. It deliberately
+/// does **not** retire the record — the machine zeroes `$431D,X`, not
+/// `$42F5,X` — so a later byte of the same sprite can match the same record
+/// again, and the caller sees both.
+fn scan_for_kill(window: &mut BombScanWindow, contact: &SpriteContact) -> Option<usize> {
+    for (slot, record) in window.slots.iter_mut().enumerate() {
+        if record.status == 0 {
+            continue;
+        }
+        if record.row != contact.row_after {
+            continue;
+        }
+        if x_pixel_to_column(u16::from(record.pixel)) != contact.column {
+            continue;
+        }
+        if x_pixel_mask(u16::from(record.pixel)) & contact.sprite_byte == 0 {
+            continue;
+        }
+        record.twin = 0;
+        return Some(slot);
+    }
+    None
+}
+
+/// The resources a bomb frame touches once the kill path is wired in: everything
+/// [`BombDetonationWorld`] carries, plus the two the `$6B1D` tail adds.
+pub struct BombFrameWorld<'a> {
+    /// The `$5850` records (twelve parallel fields, fourteen slots).
+    pub shrapnel: &'a mut [Shrapnel; SHRAPNEL_SLOTS],
+    /// `$42E4`/`$42E5` (hi:lo): the RNG the burst and the score add both spend.
+    pub rng: &'a mut u16,
+    /// `$52E5`: shrapnel slot-scan cursor, carried across calls.
+    pub shrapnel_cursor: &'a mut u8,
+    /// `$42E8` — the gun-destroy timer the detonation tail arms with `$FF`.
+    pub exploding_gun_counter: &'a mut u8,
+    /// `$42EB`/`$42EC`: a kill pays `+$19` (`$6B25 lda #$19` then `$5BB8`),
+    /// which is a packed-BCD add and a second RNG writer.
+    pub score: &'a mut Bcd16,
+    /// `[$6CD5, $6CD6]`: a kill parks the bomb effect at its first step
+    /// (`$6B22`/`$6B29` write `6`/`0`).
+    pub sound: &'a mut [u8; 2],
+}
+
+/// One bomb the draw pass retired, with the record it retired on.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BombKill {
+    /// Which bomb slot the leg was drawing (`$76` at `$6B03 ldx $76`).
+    pub bomb_slot: usize,
+    /// Which record of [`BombScanWindow`] matched (`$6B11`'s `X / 5`).
+    pub scan_slot: usize,
+}
+
+/// A frame cannot kill more times than it merges bytes: two slots, eight bytes
+/// each. Only the armed pass scans, and only a contact can kill.
+pub const BOMB_KILLS_PER_FRAME: usize = 2 * crate::screen::BOMB_SPRITE_BYTES;
+
+/// What a scan-carrying bomb frame leaves behind.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BombScanFrame {
+    /// `$6CD7`. Note that a bomb killed by this frame **is** counted: the gate
+    /// at `$69FF` passed before the draw, and `inc $6CD7` at `$6A12` never
+    /// re-reads the status. See `integrate_bomb`.
+    pub active_count: u8,
+    /// `$81` per slot. A kill always raises it, because `$6AD8 sta $81` runs
+    /// before the scan, not after it.
+    pub video_contact: [bool; BOMB_SLOTS],
+    /// The kills, in the order the leg made them; only the first
+    /// [`Self::kill_count`] entries are real.
+    pub kills: [BombKill; BOMB_KILLS_PER_FRAME],
+    /// How many kills this frame made.
+    pub kill_count: usize,
+}
+
+impl BombScanFrame {
+    /// The kills, in machine order.
+    pub fn killed(&self) -> &[BombKill] {
+        &self.kills[..self.kill_count]
+    }
+}
+
+/// `$6B09 jsr $6B1D` with its `$6B20` tail: the bomb's own death tail, reached
+/// from the draw leg rather than from the `$5EAC` probe.
+///
+/// The three writes and their order are the probe's bomb branch's
+/// ([`ShellTailKind::Bomb`]): the type-3 burst first — at the record's **live**,
+/// pre-motion triple, since the motion has not run yet this frame — then the
+/// `6/0` sound pair, then the packed-BCD `+$19`.
+fn bomb_shot_tail(bomb: &Bomb, world: &mut BombFrameWorld<'_>) {
+    let spawn = ShrapnelSpawn {
+        kind: ShellTailKind::Bomb.frag_kind(),
+        row: bomb.y,
+        col_lo: bomb.x_lo.wrapping_add(3),
+        col_hi: bomb.x_hi,
+        ..ShrapnelSpawn::default()
+    };
+    let result = add_shrapnel(world.shrapnel, *world.rng, *world.shrapnel_cursor, &spawn);
+    *world.rng = result.rng;
+    *world.shrapnel_cursor = result.last_slot;
+    *world.sound = ShellTailKind::Bomb.sound();
+    increase_score(world.rng, world.score, ShellTailKind::Bomb.score_delta());
+}
+
+/// `$69D6-$6A86` with the leg's kill scan wired in — the frame
+/// [`bomb_frame_with_screen`] runs, plus the record window each armed byte
+/// scans, and everything a kill costs.
+///
+/// A kill lands in the middle of the draw, and the routine does not restart its
+/// slot after one, so four things follow that no per-pass module could see:
+///
+/// 1. the bomb still counts in `$6CD7` (`inc $6CD7` at `$6A12` follows the
+///    `jsr`, and the gate passed before the kill);
+/// 2. `old_status` keeps the **pre-kill** status, because `$69FF`'s
+///    `lda $6B51`/`sta $6B49` copies it before the draw — so next frame's erase
+///    pass still owes this bomb a sprite, and erases it at the position this
+///    frame's motion is about to leave it at;
+/// 3. the motion still runs, and takes its direction from the **re-read** status
+///    at `$6A20`, which a kill has just zeroed: a left-falling bomb killed
+///    mid-draw spends its last frame moving **right** (see `integrate_bomb`);
+/// 4. the detonation check still runs on the killed record, and a kill always
+///    raises `$81` — so a bomb killed at or below `$9B` detonates again in the
+///    same frame: a second type-3 burst (the detonation tail pays no score and
+///    writes no sound) and `$42E8` set to `$FF`.
+///
+/// Unlike [`bomb_frame_with_screen`], this entry runs the machine's per-slot
+/// interleaving directly — a slot's passes, motion and detonation before the
+/// next slot's — because a kill puts a burst into the middle of the passes, and
+/// then the shared RNG, score, sound pair and scan cursor are no longer written
+/// in a phase order the phase split could reorder for free. Slot 0's detonation
+/// burst really does spend the RNG before slot 1's kill burst, and only this
+/// order says so. With nothing live in the window the two entries agree byte for
+/// byte, which `sabotage-semantic`'s `domain_bomb_scan_tests` pins.
+///
+/// What stays out: who owns the window's bytes (see [`ScanRecord`]); whether
+/// anything outside this routine reads or writes them; the erase pass's
+/// contacts, which reach the leg but leave at its `$6B1C` `rts` without raising
+/// `$81` or scanning, since `$7F` is clear; and the frame's other screen
+/// writers, so the page this advances carries bombs only.
+pub fn bomb_frame_with_screen_and_scan(
+    page: &mut Screen,
+    bombs: &mut [Bomb; BOMB_SLOTS],
+    window: &mut BombScanWindow,
+    world: &mut BombFrameWorld<'_>,
+) -> BombScanFrame {
+    let mut frame = BombScanFrame::default();
+    for slot in 0..BOMB_SLOTS {
+        let bomb = &mut bombs[slot];
+        // `$69E3-$69F7`: the erase pass runs with `$7F` clear, so its contacts
+        // are page business only — no flag, no scan.
+        if bomb.old_status != 0 {
+            page.bomb_pass(bomb.old_y, bomb.old_x_hi, bomb_image(bomb.old_x_lo));
+        }
+        // `$69FF`: the gate, read once, and kept: the kill below rewrites the
+        // record's status and this frame still owes the slot its count, mirrors
+        // and check.
+        let gate = bomb.status;
+        let mut contact = false;
+        if gate != 0 {
+            // `$6A01 inc $7F` arms this pass; the leg's answer is per byte.
+            let contacts = page.bomb_pass_contacts(bomb.y, bomb.x_hi, bomb_image(bomb.x_lo));
+            for hit in contacts.iter() {
+                contact = true;
+                let Some(scan_slot) = scan_for_kill(window, hit) else {
+                    continue;
+                };
+                // `$6B03 ldx $76` / `$6B06 sta $6B51,X`.
+                bomb.status = 0;
+                debug_assert!(
+                    frame.kill_count < BOMB_KILLS_PER_FRAME,
+                    "more kills than bytes"
+                );
+                frame.kills[frame.kill_count] = BombKill {
+                    bomb_slot: slot,
+                    scan_slot,
+                };
+                frame.kill_count += 1;
+                bomb_shot_tail(bomb, world);
+            }
+        }
+        frame.video_contact[slot] = contact;
+
+        if integrate_bomb(&mut bombs[slot], gate) {
+            frame.active_count = frame.active_count.wrapping_add(1);
+        }
+
+        let mut detonation = BombDetonationWorld {
+            shrapnel: &mut *world.shrapnel,
+            rng: &mut *world.rng,
+            shrapnel_cursor: &mut *world.shrapnel_cursor,
+            exploding_gun_counter: &mut *world.exploding_gun_counter,
+        };
+        detonate_bomb_slot(&mut bombs[slot], &mut detonation, contact, gate);
+    }
+    frame
 }
 
 /// `$4D4A`: the landing row for each ground height 0..=15 — ground 0 stops
@@ -7437,5 +7731,352 @@ mod bomb_drop_tests {
                 assert_eq!(counter, 4, "other column {other_x}");
             }
         }
+    }
+}
+
+/// P74d: the draw leg's kill scan, wired into the bomb frame.
+///
+/// The machine-side witnesses for the same entry live in `sabotage-semantic`'s
+/// `domain_bomb_scan_tests`; these are the unit-level shape: which byte of the
+/// sprite a record has to line up with, what a kill costs, and what a frame with
+/// an empty window is required *not* to change.
+#[cfg(test)]
+mod bomb_scan_frame_tests {
+    use super::*;
+    use crate::screen::hires_line;
+
+    /// A falling record: nothing drawn last frame, the sprite `frame` at
+    /// `(row, column)`, and the first velocity step.
+    fn falling(status: u8, row: u8, column: u8, frame: u8) -> Bomb {
+        Bomb {
+            old_status: 0,
+            old_x_lo: 0,
+            old_x_hi: 0,
+            old_y: 0,
+            status,
+            x_lo: frame,
+            x_hi: column,
+            y: row,
+            velocity_index: 0,
+        }
+    }
+
+    /// The record's pixel field for `column`, at the lowest bit below the colour
+    /// bit that `sprite_byte` carries — the only bits `$4FF6` can ever hold.
+    fn pixel_for(column: u8, sprite_byte: u8) -> u8 {
+        let bit = (0..7u16)
+            .find(|bit| sprite_byte & (1 << bit) != 0)
+            .expect("a pixel bit below the colour bit");
+        let pixel = (u16::from(column) - 1) * 7 + bit;
+        assert_eq!(x_pixel_to_column(pixel), column, "$4EDE resolves it back");
+        assert_ne!(
+            x_pixel_mask(pixel) & sprite_byte,
+            0,
+            "$4FF6 has to overlap the sprite byte"
+        );
+        u8::try_from(pixel).expect("the pixel field is a byte")
+    }
+
+    /// One frame's state, with everything the kill tail can reach present and
+    /// zeroed, so any movement is a reading.
+    struct Fixture {
+        page: Screen,
+        bombs: [Bomb; BOMB_SLOTS],
+        window: BombScanWindow,
+        shrapnel: [Shrapnel; SHRAPNEL_SLOTS],
+        rng: u16,
+        cursor: u8,
+        gun_timer: u8,
+        score: Bcd16,
+        sound: [u8; 2],
+    }
+
+    impl Fixture {
+        fn new(bombs: [Bomb; BOMB_SLOTS]) -> Self {
+            Fixture {
+                page: Screen::new(),
+                bombs,
+                window: BombScanWindow::default(),
+                shrapnel: [Shrapnel::default(); SHRAPNEL_SLOTS],
+                rng: 0x1234,
+                cursor: 0,
+                gun_timer: 0,
+                score: Bcd16::ZERO,
+                // A value no tail writes, so a quiet frame stays visibly quiet.
+                sound: [0xee, 0xee],
+            }
+        }
+
+        /// Light one page byte. Any non-zero byte is a contact for the leg,
+        /// because the compare is against the merged result.
+        fn light(&mut self, addr: u16, value: u8) {
+            self.page.xor_draw(addr, &[value]);
+        }
+
+        /// Arm one record of the scan window: live, at `row`, pixel `pixel`, with
+        /// its twin byte armed so a kill is observable.
+        fn arm_record(&mut self, slot: usize, row: u8, pixel: u8) {
+            self.window.slots[slot] = ScanRecord {
+                status: 0xff,
+                pixel,
+                row,
+                twin: 0xff,
+            };
+        }
+
+        /// [`bomb_frame_with_screen_and_scan`] over the borrowed fixture.
+        fn scan_frame(&mut self) -> BombScanFrame {
+            let Self {
+                page,
+                bombs,
+                window,
+                shrapnel,
+                rng,
+                cursor,
+                gun_timer,
+                score,
+                sound,
+            } = self;
+            bomb_frame_with_screen_and_scan(
+                page,
+                bombs,
+                window,
+                &mut BombFrameWorld {
+                    shrapnel,
+                    rng,
+                    shrapnel_cursor: cursor,
+                    exploding_gun_counter: gun_timer,
+                    score,
+                    sound,
+                },
+            )
+        }
+
+        /// [`bomb_frame_with_screen`] over the same state, for the equivalence
+        /// case. The score and sound pair are outside that entry's world, so they
+        /// keep their sentinels either way.
+        fn page_only_frame(&mut self) -> BombScreenFrame {
+            let Self {
+                page,
+                bombs,
+                shrapnel,
+                rng,
+                cursor,
+                gun_timer,
+                ..
+            } = self;
+            bomb_frame_with_screen(
+                page,
+                bombs,
+                &mut BombDetonationWorld {
+                    shrapnel,
+                    rng,
+                    shrapnel_cursor: cursor,
+                    exploding_gun_counter: gun_timer,
+                },
+            )
+        }
+
+        /// A second fixture over the same starting state, for running both frame
+        /// entries on one input.
+        fn fork(&self) -> Fixture {
+            Fixture {
+                page: Screen::from_page(self.page.page()).expect("a page-sized buffer"),
+                bombs: self.bombs,
+                window: self.window,
+                shrapnel: self.shrapnel,
+                rng: self.rng,
+                cursor: self.cursor,
+                gun_timer: self.gun_timer,
+                score: self.score,
+                sound: self.sound,
+            }
+        }
+
+        /// How many pool slots hold something.
+        fn frags(&self) -> usize {
+            self.shrapnel.iter().filter(|s| s.status != 0).count()
+        }
+    }
+
+    /// The sprite frame the cases draw: its left bytes carry pixel bits and its
+    /// right bytes are `$80`, colour only.
+    const FRAME: u8 = 0;
+    /// Row 0's left sprite byte of [`FRAME`].
+    const LEFT_BYTE: u8 = 0xb8;
+
+    #[test]
+    fn a_kill_retires_the_bomb_and_pays_the_tail_once() {
+        let mut f = Fixture::new([falling(1, 40, 10, FRAME), Bomb::default()]);
+        // Row 0's left byte lands on a lit page byte: one contact, and the leg's
+        // `$77` has already stepped, so the record it can kill sits on row 41.
+        f.light(hires_line(40) + 10, 0x01);
+        f.arm_record(3, 41, pixel_for(10, LEFT_BYTE));
+        let frame = f.scan_frame();
+
+        assert_eq!(
+            frame.killed(),
+            &[BombKill {
+                bomb_slot: 0,
+                scan_slot: 3
+            }],
+            "one contact, one matching record"
+        );
+        assert!(frame.video_contact[0], "$6AD8 raises $81 before scanning");
+        assert_eq!(f.bombs[0].status, 0, "$6B06 retires the bomb mid-draw");
+        assert_eq!(f.window.slots[3].twin, 0, "$6B01 zeroes the twin byte");
+        assert_eq!(
+            f.window.slots[3].status, 0xff,
+            "and not the record's own status: a later byte can kill on it again"
+        );
+        assert_eq!(f.sound, [6, 0], "$6B22/$6B29, from the leg");
+        assert_eq!(f.score, Bcd16::new(0x19, 0x00), "$6B25's +$19, packed BCD");
+        assert_eq!(
+            frame.active_count, 1,
+            "$6A12 counts a bomb the draw just killed"
+        );
+        assert_eq!(f.gun_timer, 0, "the kill tail does not arm the gun timer");
+        assert!(f.frags() > 0, "$6B2F's type-3 burst");
+        assert_eq!(f.bombs[0].y, 41, "the motion still ran after the kill");
+    }
+
+    #[test]
+    fn a_killed_bomb_counts_keeps_its_erase_and_falls_the_other_way() {
+        // A left-falling record. A kill zeroes the status the motion re-reads at
+        // $6A20, whose bit 7 is the direction, so this bomb's last frame moves
+        // right — and it is still counted, still mirrored, and still checked
+        // against the detonation floors.
+        let mut f = Fixture::new([falling(0x81, 0x9a, 10, FRAME), Bomb::default()]);
+        f.light(hires_line(0x9a) + 10, 0x01);
+        f.arm_record(0, 0x9b, pixel_for(10, LEFT_BYTE));
+        let frame = f.scan_frame();
+
+        assert_eq!(frame.kill_count, 1);
+        assert_eq!(frame.active_count, 1, "$6A12 never re-reads the status");
+        assert_eq!(
+            f.bombs[0].old_status, 0x81,
+            "$69FF copies the status into the mirror before the draw, so next frame's \
+             erase pass still owes this bomb a sprite"
+        );
+        assert_eq!(f.bombs[0].status, 0);
+        assert_eq!(
+            (f.bombs[0].x_lo, f.bombs[0].x_hi),
+            (3, 10),
+            "x_lo 0 + BOMB_DX[0] 3 = 3 stays in the tile: the killed bomb moved **right**. \
+             Falling left it would have borrowed to (4, 9)."
+        );
+        assert_eq!(f.bombs[0].y, 0x9b);
+        assert_eq!(
+            f.gun_timer, 0xff,
+            "the detonation check runs on the killed record too, and a kill always \
+             raises $81"
+        );
+        assert_eq!(
+            f.sound,
+            [6, 0],
+            "the detonation tail writes no sound of its own"
+        );
+        assert_eq!(f.score, Bcd16::new(0x19, 0x00), "nor any score");
+    }
+
+    #[test]
+    fn the_record_has_to_sit_on_the_row_below_the_byte_that_contacted() {
+        let seed = |row: u8| {
+            let mut f = Fixture::new([falling(1, 40, 10, FRAME), Bomb::default()]);
+            f.light(hires_line(40) + 10, 0x01);
+            f.arm_record(0, row, pixel_for(10, LEFT_BYTE));
+            f
+        };
+
+        let mut on_row = seed(40);
+        let frame = on_row.scan_frame();
+        assert_eq!(frame.kill_count, 0, "$6AEA compares the stepped $77");
+        assert_eq!(on_row.bombs[0].status, 1, "a miss retires nothing");
+        assert_eq!(on_row.window.slots[0].twin, 0xff, "and zeroes nothing");
+        assert!(frame.video_contact[0], "the contact still raises $81");
+        assert_eq!(on_row.sound, [0xee, 0xee], "and pays nothing");
+
+        let mut below = seed(41);
+        assert_eq!(below.scan_frame().kill_count, 1);
+        assert_eq!(below.bombs[0].status, 0);
+    }
+
+    #[test]
+    fn a_column_only_the_colour_bit_reaches_contacts_without_killing() {
+        // $4FF6 only ever holds bits 0..=6, and this sprite's right column is $80
+        // for every row: the right byte can light the flag and nothing else.
+        let mut f = Fixture::new([falling(1, 40, 10, FRAME), Bomb::default()]);
+        f.light(hires_line(40) + 11, 0x01);
+        for slot in 0..BOMB_SCAN_SLOTS {
+            f.arm_record(slot, 41, pixel_for(11, 0x7f));
+        }
+        let frame = f.scan_frame();
+
+        assert_eq!(
+            frame.kill_count, 0,
+            "$6AFB and $7C leaves $80 & any mask empty"
+        );
+        assert!(
+            frame.video_contact[0],
+            "$6AA7 compares the whole byte, bit 7 included"
+        );
+        assert_eq!(f.bombs[0].status, 1);
+        assert!(
+            f.window.slots.iter().all(|r| r.twin == 0xff),
+            "no record was touched"
+        );
+    }
+
+    #[test]
+    fn an_empty_window_makes_the_scan_entry_the_page_only_entry() {
+        // Two records, so both passes run: slot 0 erases what last frame drew and
+        // draws again, slot 1 only erases.
+        let mut f = Fixture::new([
+            Bomb {
+                old_status: 1,
+                old_x_lo: 2,
+                old_x_hi: 12,
+                old_y: 60,
+                status: 1,
+                x_lo: 2,
+                x_hi: 12,
+                y: 60,
+                velocity_index: 0,
+            },
+            Bomb {
+                old_status: 1,
+                old_x_lo: 1,
+                old_x_hi: 20,
+                old_y: 70,
+                status: 0,
+                x_lo: 0,
+                x_hi: 0,
+                y: 0,
+                velocity_index: 0,
+            },
+        ]);
+        f.light(hires_line(60) + 12, 0x01);
+        let mut page_only = f.fork();
+        let expected = page_only.page_only_frame();
+        let mut scanned = f.fork();
+        let mine = scanned.scan_frame();
+
+        assert_eq!(mine.kill_count, 0, "nothing live in the window to kill");
+        assert_eq!(mine.active_count, expected.active_count);
+        assert_eq!(mine.video_contact, expected.video_contact);
+        assert_eq!(scanned.bombs, page_only.bombs, "both records");
+        assert_eq!(
+            scanned.page.page(),
+            page_only.page.page(),
+            "the whole page: the interleaved order writes the same bytes"
+        );
+        assert_eq!(scanned.shrapnel, page_only.shrapnel);
+        assert_eq!(scanned.rng, page_only.rng, "the same draws in both orders");
+        assert_eq!(scanned.cursor, page_only.cursor);
+        assert_eq!(scanned.gun_timer, page_only.gun_timer);
+        assert!(
+            expected.video_contact[0],
+            "the lit byte has to be a contact, or this compared two no-op frames"
+        );
     }
 }

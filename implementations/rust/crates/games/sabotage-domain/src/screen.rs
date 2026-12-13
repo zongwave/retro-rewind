@@ -211,6 +211,68 @@ impl Default for Screen {
     }
 }
 
+/// The bomb sprite's byte count: `$6A89 sta $79` with `#$04` rows of two bytes.
+/// The cap on a pass's contact log, and the width of [`crate::rules::BOMB_IMAGES`]
+/// entries.
+pub const BOMB_SPRITE_BYTES: usize = 8;
+
+/// One sprite byte the bomb leg merged onto an already-lit page byte: the
+/// `$6AA7`/`$6AB3` `cmp` that did **not** set Z.
+///
+/// Field for field, these are the three values the leg hands its scan: `$7C`
+/// (`sprite_byte`), `$7B` (`column`) and `$77` (`row_after`). A kill needs all
+/// three plus a matching record, so this is the page side of the argument and
+/// [`crate::updates::BombScanWindow`] is the record side.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SpriteContact {
+    /// `$77` at the moment of contact — **the row below the one just merged**,
+    /// because `$6A9C inc $77` steps the row before the store and `$6AEA
+    /// cpy $77` compares the stepped value.
+    pub row_after: u8,
+    /// `Y` at the moment of contact: the page byte offset the store landed on,
+    /// `col` for the left byte and `col + 1` for the right one. `$6AEE
+    /// lda $4EDE,Y`/`$6AF3 cmp $7B` match a record's column against it.
+    pub column: u8,
+    /// The **sprite** byte, not the merged page byte: `$6AC9`/`$6ACF` load it
+    /// into `$7C` and `$6AFB and $7C` tests a record's pixel mask against it.
+    /// A colour-only byte (`$80`) is a contact but can never pass that test,
+    /// which is why the right column can raise `$81` without killing anything.
+    pub sprite_byte: u8,
+}
+
+/// The contacts of one [`Screen::bomb_pass_contacts`] call, in machine order.
+///
+/// A sprite is eight bytes, so the whole log fits without an allocator and
+/// stays `Copy`, like the rest of the domain's state.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SpriteContacts {
+    items: [SpriteContact; BOMB_SPRITE_BYTES],
+    len: usize,
+}
+
+impl SpriteContacts {
+    /// The contacts, in the order the leg raises them.
+    pub fn iter(&self) -> std::slice::Iter<'_, SpriteContact> {
+        self.items[..self.len].iter()
+    }
+
+    /// Whether the pass merged onto dark page only — the answer
+    /// [`Screen::bomb_pass`] returns as `false`.
+    pub fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
+    /// How many of the sprite's eight bytes contacted.
+    pub fn len(&self) -> usize {
+        self.len
+    }
+
+    fn push(&mut self, contact: SpriteContact) {
+        self.items[self.len] = contact;
+        self.len += 1;
+    }
+}
+
 impl Screen {
     /// An all-dark page, which is what the game's own init leaves (`data.rs`
     /// omits the hi-res page precisely because init clears it).
@@ -358,18 +420,52 @@ impl Screen {
     /// is **not** a panic: the right byte then lands at `line + 41`, inside the
     /// page but past the 40 visible columns, so it merges like any other byte.
     pub fn bomb_pass(&mut self, row: u8, col: u8, sprite: &[u8; 8]) -> bool {
+        !self.bomb_pass_contacts(row, col, sprite).is_empty()
+    }
+
+    /// The same pass, but keeping **which** byte contacted instead of only
+    /// whether one did.
+    ///
+    /// That distinction is what the kill scan needs: `$6AC9`/`$6ACF` hand the
+    /// contacted sprite byte to `$6AD2 sta $7C`, `sty $7B` keeps the page byte
+    /// offset, and `$6AD4` only then looks at the `$7F` latch — so the leg's
+    /// scan argument is per byte, while `$81` is a fold over the whole pass.
+    /// [`Screen::bomb_pass`] is that fold; this is the source it folds.
+    ///
+    /// The log is in machine order (row 0 left, row 0 right, row 1 left, …) and
+    /// carries the values the scan compares against: `$77` **after** `$6A9C`'s
+    /// `inc` and `Y` after `$6AAF`'s `iny`, i.e. the row below the one just
+    /// merged and the column the byte actually landed in.
+    ///
+    /// # Panics
+    ///
+    /// Exactly as [`Screen::bomb_pass`], which is a wrapper over this function.
+    pub fn bomb_pass_contacts(&mut self, row: u8, col: u8, sprite: &[u8; 8]) -> SpriteContacts {
         assert!(
             usize::from(row) + 3 < HIRES_ROWS,
             "a sprite whose top row is {row} runs off the {HIRES_ROWS}-row line table"
         );
-        let mut contact = false;
+        let mut log = SpriteContacts::default();
         // The frame is four rows of two bytes, in row-major order: `$6ABF dey`
         // / `$6AC0 inx` / `$6AC1 inx` step the sprite two bytes per row.
         for (row_off, pair) in sprite.as_chunks::<2>().0.iter().enumerate() {
-            let line = hires_line(row + u8::try_from(row_off).expect("four rows per frame"));
-            contact |= self.xor_draw(line + u16::from(col), pair);
+            let offset = u8::try_from(row_off).expect("four rows per frame");
+            let line = hires_line(row + offset);
+            // $6A9C inc $77 runs before the merge, so the leg's own row reading
+            // is one past the row being written, and $6AEA cpy $77 confirms it.
+            let row_after = row.wrapping_add(offset).wrapping_add(1);
+            for (side, &byte) in pair.iter().enumerate() {
+                let side = u8::try_from(side).expect("two bytes per row");
+                if self.xor_draw(line + u16::from(col) + u16::from(side), &[byte]) {
+                    log.push(SpriteContact {
+                        row_after,
+                        column: col.wrapping_add(side),
+                        sprite_byte: byte,
+                    });
+                }
+            }
         }
-        contact
+        log
     }
 
     /// Wipe the page (the game's own init, and the fixture reset).

@@ -482,6 +482,44 @@ move; the `$42F5` kill scan inside the leg (window asserted empty in every case)
 and page freshness between the two passes within one frame, which stays P71's
 measurement.
 
+### P74d: the kill scan joins the frame — `$6AC9-$6B1C` inside `$69D6`
+
+P74a pinned the leg's scan as a machine fact; P74d makes it a domain entry.
+`bomb_frame_with_screen_and_scan(page, bombs, window, world)` runs the routine the
+way the machine interleaves it — a slot's passes, motion and detonation before the
+next slot's — and for every byte the armed pass merges, it walks the eight-slot,
+five-byte window at `$42F5` (`ScanRecord`/`BombScanWindow`) and pays the bomb's own
+`$6B1D` tail when a record matches: type-3 burst, `6/0`, `+$19`. `Screen` grew the
+per-byte half of its own answer: `bomb_pass_contacts` returns a `SpriteContact` per
+contacting byte (`$7C`, `$7B`, and `$77` **after** `$6A9C`'s `inc`), and
+`bomb_pass` is the fold over it.
+
+Four things a mid-draw kill does to the rest of the frame, none of which a per-pass
+module could see:
+
+- the bomb is **still counted** in `$6CD7` — `inc $6CD7` at `$6A12` follows the
+  `jsr` and the gate at `$69FF` passed before the kill;
+- `old_status` keeps the **pre-kill** status (`$69FF` copies it before the draw), so
+  the next frame's erase pass still owes the retired bomb a sprite;
+- the motion still runs, and takes its direction from the **re-read** status at
+  `$6A20`, which the kill has just zeroed: a left-falling bomb killed mid-draw
+  spends its last frame moving **right** (`integrate_bomb`'s `gate` parameter is
+  what lets the domain say this without disturbing every other caller);
+- the detonation check runs on the killed record too, and a kill always raises
+  `$81` — so a bomb killed at or below `$9B` detonates again in the same frame: a
+  second type-3 burst (the detonation tail pays no score and writes no sound) and
+  `$42E8 <- $FF`.
+
+The window's **owner stays unattributed**, and `ScanRecord`'s doc says why: the leg
+walks `$42F5` at stride five while the shell records at the same base are nine bytes
+wide, so from slot 1 on the two tables cannot both describe `$42F6`/`$42F8`. The type
+is the leg's argument, not a second copy of the shell records.
+
+`bomb_frame_with_screen` takes no window and can therefore never retire a bomb;
+`bomb_scan_frame_tests` pins that with an empty window the two entries agree on the
+page, both records, the burst state and the count, so wiring the scan in is an
+addition and not a re-reading of P74c.
+
 ## Snapshot shape
 
 - scores: raw BCD pairs plus decoded decimal values;

@@ -44,8 +44,8 @@ pub use rules::{
 };
 pub use score::{Bcd16, Fixed8x8};
 pub use screen::{
-    hires_line, Screen, HIRES_PAGE_BASE, HIRES_PAGE_SIZE, HIRES_ROWS, HIRES_ROW_HI, HIRES_ROW_LO,
-    SCREEN_X_PIXELS,
+    hires_line, Screen, SpriteContact, SpriteContacts, BOMB_SPRITE_BYTES, HIRES_PAGE_BASE,
+    HIRES_PAGE_SIZE, HIRES_ROWS, HIRES_ROW_HI, HIRES_ROW_LO, SCREEN_X_PIXELS,
 };
 pub use sound::{
     advance_sound, sound_tone, SoundGate, SoundTick, SOUND_BOMBER_ROAR, SOUND_IDLE,
@@ -60,18 +60,19 @@ pub use state::{
     GROUND_COLUMNS, GROUND_STEP, PARA_SLOTS, SHELL_SLOTS, SHRAPNEL_SLOTS,
 };
 pub use updates::{
-    bomb_detonation_step, bomb_frame_with_screen, bomb_sprite_passes, check_sabotage,
-    fire_shell_step, frame_head_step,
-    gun_timer_step, update_bomb_drop, update_bombs, update_flier_create, update_fliers,
-    update_para_drop, update_paras, update_shells, update_shells_with_collisions,
-    update_shells_with_screen, update_shells_with_tails, update_shrapnel,
-    update_shrapnel_with_collisions, update_shrapnel_with_tails, BombDetonationWorld, BombFrame,
-    BombScreenFrame,
-    FireWorld, FlierFrame, FrameHeadWorld, GunTimerOutcome, GunTimerWorld, ParaDropWorld,
-    ParaWorld, ShellCollisionWorld, ShellTailEvent, ShellTailKind, ShellTailReport, ShellTails,
-    ShrapnelCollisionWorld, ShrapnelTailReport, ShrapnelTails, BOMB_CONTACT_FLOOR, BOMB_DX,
-    BOMB_DY, BOMB_GUN_FLOOR, BOMB_VELOCITY_STEPS, FLIER_ROWS, FLIER_TYPE_TABLE, LANE_WINDOW_HI,
-    LANE_WINDOW_LO, PARA_FALL_DIST, PARA_STOP_ROW, PARA_YMOVE_0, PARA_YMOVE_1, PARA_YMOVE_2,
-    PARA_YMOVE_3, SHELL_DELTA_TABLE, SHELL_MUZZLE_ANGLE_TABLE, SHELL_MUZZLE_SCREEN_HI_TABLE,
-    SHELL_MUZZLE_SCREEN_LO_TABLE, SHELL_MUZZLE_X_TABLE, SHELL_MUZZLE_Y_TABLE, SHRAPNEL_RNG_STEP,
+    bomb_detonation_step, bomb_frame_with_screen, bomb_frame_with_screen_and_scan,
+    bomb_sprite_passes, check_sabotage, fire_shell_step, frame_head_step, gun_timer_step,
+    update_bomb_drop, update_bombs, update_flier_create, update_fliers, update_para_drop,
+    update_paras, update_shells, update_shells_with_collisions, update_shells_with_screen,
+    update_shells_with_tails, update_shrapnel, update_shrapnel_with_collisions,
+    update_shrapnel_with_tails, BombDetonationWorld, BombFrame, BombFrameWorld, BombKill,
+    BombScanFrame, BombScanWindow, BombScreenFrame, FireWorld, FlierFrame, FrameHeadWorld,
+    GunTimerOutcome, GunTimerWorld, ParaDropWorld, ParaWorld, ScanRecord, ShellCollisionWorld,
+    ShellTailEvent, ShellTailKind, ShellTailReport, ShellTails, ShrapnelCollisionWorld,
+    ShrapnelTailReport, ShrapnelTails, BOMB_CONTACT_FLOOR, BOMB_DX, BOMB_DY, BOMB_GUN_FLOOR,
+    BOMB_KILLS_PER_FRAME, BOMB_SCAN_SLOTS, BOMB_VELOCITY_STEPS, FLIER_ROWS, FLIER_TYPE_TABLE,
+    LANE_WINDOW_HI, LANE_WINDOW_LO, PARA_FALL_DIST, PARA_STOP_ROW, PARA_YMOVE_0, PARA_YMOVE_1,
+    PARA_YMOVE_2, PARA_YMOVE_3, SHELL_DELTA_TABLE, SHELL_MUZZLE_ANGLE_TABLE,
+    SHELL_MUZZLE_SCREEN_HI_TABLE, SHELL_MUZZLE_SCREEN_LO_TABLE, SHELL_MUZZLE_X_TABLE,
+    SHELL_MUZZLE_Y_TABLE, SHRAPNEL_RNG_STEP,
 };
