@@ -2498,3 +2498,162 @@ A-7（`d=5` 的装载来路）本批一字未动。
 读数＝`cargo test -p double-dragon-ii --offline --no-fail-fast` **22 套件 344 passed／0 failed／1 ignored**
 （净增 17 条＝新套件 `index_channel_audit`；基线 21 套件 327）、`fmt --check` 净、
 `clippy --all-targets` warning 0。
+
+## P5c26 路由索引的**身份归属**与**装载→生效延迟**＝把 P5b67 交来的两条口径变成每次都会跑的证人（2026-12-13；**零规则扩展**：不命名 `R-*`、不给 `Game::tick()` 接相位、不建模扫描器／间接跳转表；`R-MOVE-1`／`R-PARAM-1` 的断言与阈值一字未改；golden／tapes／采集器／契约字段／idiom 一字未动）
+
+取证线 P5b67（`workshop/evidence/p5b67_load_source.md` ＋ `p5b67_pin_band0.json`）交来两条对领域侧有牙的读数，
+并请我自查一句话：「你那侧如果按『装载即改路由』实现过 handler 选择，建议自查是否把 bit7 站也计成了路由变更」
+（它的头条＝占带内写事件 47.3% 的自身改写族 `lda $43,X → ora #$80 / and #$7f → sta $43,X` 对低 7 变化贡献
+**0 笔**）。本批＝自查（量出来的零）＋把这两条读数钉成 Rust 侧独立复算的断言；**不新增 `R-*`、不接
+`Game::tick()`、不给模型加任何时机假设**。落点＝`src/golden_audit.rs` 追加一层 ＋ `tests/index_channel_audit.rs`
+追加 15 条（同一套件，不新建文件）。
+
+### ① 自查＝**量出来的零**（口径与命中数都可复跑）
+
+问＝领域侧有没有任何地方把「写 `$43,x`」当成「换 handler」。口径与命中（`src/*.rs` 28 个文件）：
+
+| 口径 | 命中 | 判词 |
+|---|---|---|
+| `grep -rnw` 五件原始类型名（`DispatchRead`/`IndexWrite`/`IndexRow`/`IndexChannel`/`read_index_channel`） | **只命中 `src/trace.rs`＋`src/golden_audit.rs`**（其余 26 个模块 0） | 原始字节到不了任何领域模块：解码器与审计器之外无人持有它 |
+| 延迟类词（`latency`/`lateness`/`takes_effect`/`age_frames`/`ttl`/`lead_frames`/`pending_load`/`load_effect`）在 `golden_audit` 之外 | **0** | 模型里没有任何「装载何时生效」的落点 |
+| 站标签被当行为消费（`"ph$…` 字面量，`golden_audit` 之外） | **1**＝`trace.rs:553` 解码器校验自己 token 前缀 | 语法校验，不是行为 |
+| 名字像「写⇒换 handler」的项（`route_change`/`handler_change`/`changed_handler`/`residency_of`/`from_byte`） | **7**，全部属 `state_pred::SlotFields::from_bytes`（六字节**上下文数组**的字段解码，P5c23 已裁过的那个 field-2 模型，与本通道无关） | 逐条判否，不是合槽 |
+| `param::HandlerBlock` 的表示 | `enum`（五个具名块），驻留键＝枚举值本身，不是 `u8`／不是 `Option<bool>` | 结构上无法把一笔 bit7 写读成换人：它连原始字节都不收 |
+
+⇒ 结论＝**没有可改的合槽，也没有可拆的「装载即改路由」**。这条零与 P5c23 那条互补：P5c23 说「准入位与
+身份/索引在模型里不合槽，因为准入位根本没有代表」，本批从另一侧说「原始路由字节根本没有领域消费者，
+所以『bit7 站被计成路由变更』不是被避免了，而是没有地方能发生」。它**不是**「已经建对了两位分离」——
+是「还没建」，退役条件见 ⑥。
+
+### ② 逐站身份归属钉（窗口口径）＝写笔数 ≠ 身份变更数
+
+`golden_audit::INDEX_SITE_IDENTITY`＝带 0 窗口（`f≥3227`）35 站逐站「低 7 位真变化」笔数，与 P5c25 的
+`INDEX_SITE_CENSUS`（写笔数）并列。测试要求两表**站点集合相等**，且逐站失配各自成一类（少报／多报／站点消失
+三类，双向）。读数：
+
+- 窗内写 **476** 笔／身份变更 **227** 笔／身份中性 **249** 笔；
+- 三站（`ph$0a02a` 153 笔、`ph$081d7` 75 笔、`ph$08d99` 5 笔）合计 **233 笔＝窗口写量的 48.9%**，身份变更 **0 笔**；
+  这三站恰好＝pin `siteRows[].low7stable: true` 的集合（`ph$0ae63` 标 `false`，本表 12 笔／6 次变更＝
+  `inc $43,X` 一次执行两笔总线写、首笔等值回写，回写不是装载）；
+- `INDEX_SITE_IDENTITY` 列合计 227 ＝ pin `edges.events` 227（**窗**口径）；带内低 7 真变化 2,379 是**带**口径。
+- ★**两口径纪律**：pin 的 `siteRows[].edges` 列是**带**数（等值于 `n` 列），不是窗数——`ph$09fb3` 22/21、
+  `ph$12a00` 16/14、`ph$1816d` 13/12 三站窗内更少。引用时必须写「带」还是「窗」，否则看起来像失配。
+- ★**档位存在≠带内存在**（P5b67 T1 的原话，登记在这里以免被当常量）：装载形态表里「寄存器搬运／栈取／算术合成」
+  三档四带**一笔都没出现**；本表因此只钉「谁换了人」，不钉「有几种换人方式」。
+
+### ③ 装载→生效延迟＝分布＋死装载，**显式未建模**
+
+`index_load_measures` 按 `@n` 轴（**不按帧桶**）给每笔身份装载配「同槽下一条派发读」：
+
+- 窗内 **227** 笔装载＝**226** 笔配上＋**1** 笔死装载（`f5599 slot2 ph$0868d $92→$00`，该槽其后再没派发＝
+  记录尾部截断，与 pin `edges.deadLatency=1` 同笔同值）；
+- 直方图 `{0:11, 1:149, 2:61, 3:4, 402:1}`；三桶内 **225** 笔，长尾 **1** 笔（402 桶）。带内是 32 笔长尾＋
+  11 笔死装载（P5b67 §⑤(3)），本 crate 只有带 0 的 golden ⇒ 引用带内数字时是**引用**；
+- 模型侧**不建**这条：`INDEX_LOAD_ROWS` 的 I-1 明确 `Unmodelled`，出口写死＝「为什么一笔装载能等 402 桶、
+  那 11 笔为何从未被读到」需要 P5b9 的路由预测器，不是再多几笔计数。任何「装载当帧或次帧生效」的假设
+  在 ① 的口径里没有落点，且 `RAW_INDEX_CONSUMER_MODULES` 那条结构证人会拦住偷偷落地的版本。
+
+★**与取证 pin 的一笔桶位差＝开放项，不放宽口径**：本 crate 复算 `{1:149, 2:61}`，pin
+`{1:150, 2:60}`——总数（226）、死装载（1）、长尾（402:1）、三桶内合计（225）、0 桶（11）**全同**，只有
+1 笔在 1↔2 之间相差一帧。已定位到 `$02→$01` 这一条边（该边 10 笔里 1 笔），候选＝`f3506 slot3` 与
+`f3602 slot2`（都是 `ph$13217` 装载，其槽下一条派发读落在一个**该槽整桶无派发**的帧里）。机制假设（**只是假设，
+未证**）：P5b67 的 route 帧取在扫描首站 `ph$080b0`，golden 的 `rd` 只在决策站 `ph$080c7` 落桶，而 P5b50 §1
+已证帧边界可以坐在一次逻辑 tick 中间 ⇒ 只有本 crate 的数字会被推大一帧（方向也吻合：本批偏差不可能偏小）。
+闭合＝取证侧给出**决策时刻的帧归属**（或每事件的帧归属标签）；在那之前测试里钉的是
+`latency_distance(measured, cited) == 2`，将来若变成 0 会**红**——那条红就是这条开放项的退役信号，
+**修法永远是补归属，不是加宽桶**。
+
+### ④ 新立的律（跨桶版）：装载装的身份＝该槽下次派发读到的身份，除非有可见的改写顶掉它
+
+| 结局 | 窗内笔数 | pin 对应键 |
+|---|---|---|
+| 下次派发读到的就是这笔装的 `post` 低 7 | **220** | `effectOk 220` |
+| 读到别的，但装载与派发之间有同槽写事件逐笔给出证人 | **6** | `effectOver 6` |
+| 读到别的且中间无可见改写＝**违例** | **0** | `effectBad 0` |
+
+它**不是** P5c25 那条「派发读＝派发时刻值」的重述：后者在**同桶内**比读与写，本条跨桶配对（P5b55 §4 的
+22 例「派发在上一桶」正是桶内配分会造出假缺失的形状）。夹具里那条「一个桶装、下一个桶读出一个谁都没装的
+身份」专门用来证明这条腿看得到而桶内两条律看不到（`a_load_effect_with_no_author_fires_only_the_new_class`）。
+
+### ⑤ 结构证人＝原始路由字节没有领域消费者（双向，防恒真）
+
+`RAW_INDEX_TYPES`（五件）× `RAW_INDEX_CONSUMER_MODULES`（只 `trace`＋`golden_audit`）：
+名单外的模块点名任一类型＝红；名单内的模块**不再**点名任何类型＝也红（名单不许悄悄变成一纸主张）。
+名单本体由测试逐字钉住（`&["golden_audit","trace"]`），加宽＝一次故意的动作，得进提交说明。
+本测试用的源码快照是手写清单，故另立 `the_snapshot_covers_every_compiled_module` 把它钉回 `lib.rs` 的模块
+集合（P5c16 的教训：手写清单必须由编译期事实兜住）。**射程**＝已编译的 crate；测试文件不在快照里，
+本条不管测试怎么写。
+
+### ⑥ 需求行与退役条件
+
+- 新增 `INDEX_LOAD_ROWS` I-1/I-2/I-3（装载延迟／跨桶身份律／两角色分站），三条全 `Unmodelled`，出口分别是
+  「P5b9 路由预测器」与需求行 **A-5**；`lifecycle_findings` 复核其形式，测试另钉「任何一行被标成
+  `Modelled` 即红」。
+- `PARAM_REQUIREMENTS` 的 A-5/A-6/A-7 继续 `satisfied_by: None`——本批读到的仍是**派发时刻**与**帧末**的字节，
+  不是装载块守卫自己读到的那个。
+- 退役条件（三条，任一成立都要回来改这块）：**(a)** 拿到守卫时刻的 `int` 级读数（A-5）⇒ 领域侧才谈得上把
+  「整字节＋解码位」建成字段，届时 ① 的结构性零同时失效，必须重跑；**(b)** 取证侧给出决策时刻帧归属 ⇒
+  ③ 的 `latency_distance` 应归 0；**(c)** 有人把路由索引接进 `Game::tick()` 或 `param` 的驻留键 ⇒
+  `RAW_INDEX_CONSUMER_MODULES` 必须先被故意加宽，且 P5c23 的两位分离条件（bit7 与低 7 各占字段）一起生效。
+
+### ⑦ 新测试 15 条（`tests/index_channel_audit.rs`，同套件 17→32）：证什么／没证什么
+
+| 测试 | 证 | **不**证 |
+|---|---|---|
+| `the_identity_attribution_reproduces_from_the_golden` | 35 站逐站身份变更数与 golden 复算逐站相等、列合计 227＝实测、且表不等于写笔数表 | 不证「换人」=玩法上的状态转换 |
+| `the_neutral_sites_write_a_lot_and_change_identity_never` | 三站写 233 笔（占近半）而身份变更 0；32 站有变更（非空表） | 不证这三站为什么写、bit7 是什么意思 |
+| `the_identity_and_write_tables_cover_the_same_sites` | 两张钉表与实测三者站点集合相等 | 不证站点归属正确（归属是取证侧 P5b51/P5b66 的事） |
+| `the_identity_table_classes_fire_on_their_own_edits` | 三类失配（改数双向／新站／站点消失）各自单独可触发 | 不证现实里会出现这三类 |
+| `the_neutral_site_counter_is_live_on_a_planted_write` | 计数器是活的：造一笔「中性站改低 7」必被记 1（否则「实测 0」与「从没数」长得一样） | 不证真实带里会出现这种写 |
+| `the_load_latency_is_pinned_and_the_tail_is_not_edited_away` | 直方图逐桶钉＋225 桶内＋402 桶唯一＋死装载逐笔点名（帧/槽/站/值/序号）＋与引用值的一致处与差一处 | **不**证延迟有界；不证 402 那笔为什么慢 |
+| `the_load_effect_law_holds_and_each_outcome_is_counted` | 220/6/0 三值分开钉、违例 0、且四结局求和＝装载数 | 不证装载「应该」被读到 |
+| `the_clean_fixture_is_silent_for_identity_and_loads` | 干净夹具对新层 0 finding，且夹具计数被钉死（静默不是空集买的） | — |
+| `a_load_effect_with_no_author_fires_only_the_new_class` | 跨桶失配只红新类、桶内两条律此时静默 | 不证真实带里有这种失配（带内是 0） |
+| `a_dead_load_and_a_backwards_pair_fire_their_own_counters` | 「从未被读到」与「读在更早桶」两条分支各有证人（后者若没有计数，桶 0 会被 `saturating_sub` 悄悄抬高） | 不证带内存在帧序倒置（实测 0） |
+| `the_live_load_legs_are_load_bearing` | 把一笔**真实**装载的 post 挪开 ⇒ 恰 1 条违例且桶内律全静默；给真实死装载补一笔读 ⇒ 死计数 1→0、补一笔矛盾读 ⇒ 恰 1 条违例 | 不证被挪开那笔装载的现实含义 |
+| `only_the_decoder_and_the_auditor_name_the_raw_index_bytes` | 五类型只被两模块点名；名单逐字钉 | 不证测试文件的写法（不在快照内） |
+| `the_raw_index_consumer_scan_fires_in_both_directions` | 扫描双向活：局外模块点名→红；名单内模块不点名→红；未声明模块不算 | 不证未声明模块不会被编译进来（那是 `lib.rs` 的事） |
+| `the_snapshot_covers_every_compiled_module` | 手写快照＝`lib.rs` 声明的模块集合 | 不证快照内容与被编译源码同源（`include_str!` 保证同一文件） |
+| `the_load_register_is_wellformed_and_stays_open` | I-1..I-3 形式合法（引用存在的符号／出口可查）、三行仍全开、A-5..A-7 仍 `None` | 不证出口将来一定能拿到 |
+
+### ⑧ 变异电池（13 条，每条先过「字节真的变了」的空变异自检；还原按 sha256 复验**并 `touch` 成当前时刻**）
+
+| 变异 | 结果 | 抓它的腿 |
+|---|---|---|
+| MB0 恒等（不改） | **BASE 0 红** | 永久空变异自检 |
+| MB1 `carries_identity` 改成整字节比较＝**把 bit7 翻转计成换 handler**（P5b67 的头条坑） | **CAUGHT** | 见下表逐条 |
+| MB2 一站身份变更数写错（28→27） | **CAUGHT** | 归属钉 |
+| MB3 删一行身份归属（`ph$181ca`） | **CAUGHT** | 归属钉＋两表集合相等 |
+| MB4 中性站计数器不再自增（只留 0 断言） | **CAUGHT** | 只有 `the_neutral_site_counter_is_live_on_a_planted_write` 抓得到 |
+| MB5 配对取**最后**一条派发读而非第一条 | **CAUGHT** | 延迟直方图＋效果三值 |
+| MB6 配对改成**桶内**（P5b55 的假缺失形状） | **CAUGHT** | 死装载数暴涨＋直方图 |
+| MB7 去掉「被顶掉」分支 | **CAUGHT** | 6→0 与违例 0→6 |
+| MB8 把死装载计成违例 | **CAUGHT** | 死装载 pin＋违例 pin＋活体腿 |
+| MB9 去掉「读在更早桶」计数 | **CAUGHT** | **删了它就只红它**（`a_dead_load_and_a_backwards_pair_fire_their_own_counters`） |
+| MB10 `latency_distance` 恒返 0 | **CAUGHT** | **删了它就只红它**（退役证人那条断言） |
+| MB11 把 `param` 塞进消费者名单 | **CAUGHT** | 消费者钉＋扫描器反向腿 |
+| MB12 去掉「未声明模块跳过」守卫 | **CAUGHT** | **删了它就只红它**（`the_raw_index_consumer_scan_fires_in_both_directions` 的 phantom 腿） |
+| MB13 把 I-2 标成 `Modelled` 并指向不存在的符号 | **CAUGHT** | 登记表腿＋`lifecycle_findings` |
+
+逐条红名与条数见交付日志；MB1/MB5/MB6/MB8 这类「改口径」的变异会同时动好几处（它们本来改的是同一件事的
+多个投影），MB9/MB10/MB12 是三条「删了它就只红它」的接线证人。**本批无半空登记**：MB4 一开始确实是半空
+（只有 0 断言时抓不到），补了 ⑦ 里那条活体计数腿才闭上——登记在此是因为它正是 P5b40/P5b41/P5b67 §6
+那一族「静默跳过与全通过长得一模一样」。
+
+### ⑨ 三层证人分工（沿用 P5c25 ⑧，本批加第四层）
+
+1. **JS 侧**＝配对与次序**存在**；2. **`param_identity`**＝给定 θ/d 的**数值律**；
+3. **`index_channel_audit` P5c25 层**＝**时刻归属**（帧末 ≠ 派发时刻）；
+4. **本批层**＝**身份归属**（谁改的低 7 位）与**效果延迟的分布**。第四层不复核 1、不替代 2、不重述 3。
+
+### ⑩ 本批不证明
+
+不证 golden 本身正确（同一份文件内部各键之间的自洽关系，一段自洽的假记录同样全过）；不证任何一笔写入
+**为什么**发生、更不证它来自玩家意图（站名只当账目标签）；不证低 7 变更＝玩法上的状态转换；不证装载
+延迟的**因果或上界**（分布是共现，P5b67 §⑧ 原话）；不证带 1/2/3（`tapes/` 只有带 0 有 golden，带内数字
+是引用）；不证 A-5/A-6/A-7 任一已闭合；不证 `$43,x` bit7 的玩法语义，且不与 `$0446..$044c` 准入位、
+`$35` bit7、`$E0` bit4 中任何一条互相替换；不给 `Game::tick()` 接相位、不命名 `R-MOVE-2/R-MOVE-3`。
+
+读数＝`cargo test -p double-dragon-ii --offline --no-fail-fast` **22 套件 359 passed／0 failed／1 ignored**
+（净增 15 条＝同一套件内追加；基线 22 套件 344）、`cargo fmt -p double-dragon-ii -- --check` 净、
+`cargo clippy -p double-dragon-ii --offline --all-targets` warning 0。

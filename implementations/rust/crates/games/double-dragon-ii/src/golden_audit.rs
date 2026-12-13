@@ -4486,3 +4486,757 @@ pub fn index_census_findings(
     }
     findings
 }
+
+// ---------------------------------------------------------------------------
+// P5c26 — who changes the routing identity, and when a change takes effect.
+// ---------------------------------------------------------------------------
+//
+// The forensic line's P5b67 published two readings about the write stream this
+// crate already reads for P5c25, and both of them bite the domain side:
+//
+// * **the write count is not an identity count.** On band 0's whole tape 2,301 of
+//   4,867 writes (47.3%) belong to the `lda $43,X → ora #$80 / and #$7f → sta $43,X`
+//   family, which the line proved over all 256 inputs to preserve the low seven
+//   bits: it contributes **zero** of the 2,379 identity changes. So the question
+//   this block answers is whether anything here counts a bit-7 action as a handler
+//   change — and the answer is a measured zero, in both senses: the numbers
+//   ([`INDEX_SITE_IDENTITY`]) and the structure
+//   ([`raw_index_consumer_findings`], the raw byte reaches no domain module). That
+//   is P5c23's "no shared slot" audit seen from the other side: there is not even a
+//   slot.
+// * **a load is not an effect, and an effect is not bounded.** Of the 227
+//   identity-carrying loads in this window, 225 are read back by that slot's next
+//   dispatch within three frames, one after 402, and one never at all (a load at the
+//   end of the record). In-band the line counts 32 loads beyond three frames and 11
+//   never read. Nothing here may therefore assume "a load takes effect this frame or
+//   the next" — and, per [`RAW_INDEX_CONSUMER_MODULES`], nothing can: the timing
+//   lives only in the audit layer. The readings are registered as open rows in
+//   [`INDEX_LOAD_ROWS`] rather than quietly implemented.
+//
+// Two calibre rules govern every number below, because both caused a real
+// disagreement during this batch:
+//
+// 1. **window vs band.** The crate measures the window (f≥3227); P5b67 publishes
+//    both a band total and a window column, and its `siteRows[].edges` column is the
+//    **band** count. Three sites (ph$09fb3 22/21, ph$12a00 16/14, ph$1816d 13/12)
+//    read differently under the two cuts. Quote the cut with the number.
+// 2. **which station gives a dispatch its frame.** P5b67 takes a route's frame at
+//    the scan's first station, the golden's `rd` token is emitted at the decision
+//   station, and P5b50 proved a frame boundary can sit inside one logical tick — so
+//    only this crate's latency can come out one frame longer.
+//    [`INDEX_LOAD_LATENCY_WINDOW`] vs [`INDEX_LOAD_LATENCY_FORENSIC`] differ by
+//    exactly one sample between bucket 1 and bucket 2, localised to the `$02→$01`
+//    edge (candidates f3506 slot 3 and f3602 slot 2, both `ph$13217`, whose next
+//    same-slot dispatch sits in a bucket with no dispatch of that slot at all).
+//    Registered as an open item in the contract, not smoothed over: the closure is a
+//    decision-time frame attribution from the forensic side, not a wider bucket.
+
+/// One site's share of the identity changes of the window.
+///
+/// "Identity change" is a definition, not a claim about the game: the write's low
+/// seven bits differ before and after. Low seven bits are what the dispatch uses to
+/// pick a handler (P5b57/P5b66: the table offset is `2×($43,x&$7f)`), so this is the
+/// finest statement the channel supports about "the handler changed" — and it
+/// deliberately says nothing about bit 7, which the same line showed is a different
+/// role of the same byte (P5b65 §⑦, P5c23).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct IndexSiteIdentity {
+    /// The site label, a citation only — see [`IndexSiteCount::site`].
+    pub site: &'static str,
+    /// Writes at that site inside the window whose low seven bits differ before and
+    /// after. Zero for a site that only ever moves bit 7.
+    pub identity_changes: usize,
+}
+
+/// Band 0's window, site by site: which writes actually install a handler, against
+/// the write counts in [`INDEX_SITE_CENSUS`].
+///
+/// The two tables must cover the same sites — [`index_identity_census_findings`]
+/// plus the set-equality test keep them from drifting apart. The column sums to 227,
+/// which is the forensic line's `p5b67_pin_band0.json → edges.events` under a window
+/// cut, and its `low7stable: true` set is exactly the three zero rows below.
+pub const INDEX_SITE_IDENTITY: &[IndexSiteIdentity] = &[
+    IndexSiteIdentity {
+        site: "ph$0a02a",
+        identity_changes: 0,
+    },
+    IndexSiteIdentity {
+        site: "ph$081d7",
+        identity_changes: 0,
+    },
+    IndexSiteIdentity {
+        site: "ph$1322d",
+        identity_changes: 28,
+    },
+    IndexSiteIdentity {
+        site: "ph$09fb3",
+        identity_changes: 21,
+    },
+    IndexSiteIdentity {
+        site: "ph$13139",
+        identity_changes: 18,
+    },
+    IndexSiteIdentity {
+        site: "ph$13217",
+        identity_changes: 17,
+    },
+    IndexSiteIdentity {
+        site: "ph$12a00",
+        identity_changes: 14,
+    },
+    IndexSiteIdentity {
+        site: "ph$0ae63",
+        identity_changes: 6,
+    },
+    IndexSiteIdentity {
+        site: "ph$1300e",
+        identity_changes: 5,
+    },
+    IndexSiteIdentity {
+        site: "ph$1816d",
+        identity_changes: 12,
+    },
+    IndexSiteIdentity {
+        site: "ph$0868d",
+        identity_changes: 11,
+    },
+    IndexSiteIdentity {
+        site: "ph$184af",
+        identity_changes: 11,
+    },
+    IndexSiteIdentity {
+        site: "ph$0af90",
+        identity_changes: 9,
+    },
+    IndexSiteIdentity {
+        site: "ph$087b3",
+        identity_changes: 7,
+    },
+    IndexSiteIdentity {
+        site: "ph$0af24",
+        identity_changes: 7,
+    },
+    IndexSiteIdentity {
+        site: "ph$1038a",
+        identity_changes: 7,
+    },
+    IndexSiteIdentity {
+        site: "ph$13795",
+        identity_changes: 7,
+    },
+    IndexSiteIdentity {
+        site: "ph$08765",
+        identity_changes: 6,
+    },
+    IndexSiteIdentity {
+        site: "ph$08d99",
+        identity_changes: 0,
+    },
+    IndexSiteIdentity {
+        site: "ph$10364",
+        identity_changes: 5,
+    },
+    IndexSiteIdentity {
+        site: "ph$08589",
+        identity_changes: 4,
+    },
+    IndexSiteIdentity {
+        site: "ph$12a4e",
+        identity_changes: 1,
+    },
+    IndexSiteIdentity {
+        site: "ph$13859",
+        identity_changes: 4,
+    },
+    IndexSiteIdentity {
+        site: "ph$086d1",
+        identity_changes: 3,
+    },
+    IndexSiteIdentity {
+        site: "ph$086f4",
+        identity_changes: 3,
+    },
+    IndexSiteIdentity {
+        site: "ph$08717",
+        identity_changes: 3,
+    },
+    IndexSiteIdentity {
+        site: "ph$0873a",
+        identity_changes: 3,
+    },
+    IndexSiteIdentity {
+        site: "ph$0afbb",
+        identity_changes: 3,
+    },
+    IndexSiteIdentity {
+        site: "ph$130b2",
+        identity_changes: 3,
+    },
+    IndexSiteIdentity {
+        site: "ph$1315e",
+        identity_changes: 3,
+    },
+    IndexSiteIdentity {
+        site: "ph$1378e",
+        identity_changes: 2,
+    },
+    IndexSiteIdentity {
+        site: "ph$12f4e",
+        identity_changes: 1,
+    },
+    IndexSiteIdentity {
+        site: "ph$13780",
+        identity_changes: 1,
+    },
+    IndexSiteIdentity {
+        site: "ph$138a3",
+        identity_changes: 1,
+    },
+    IndexSiteIdentity {
+        site: "ph$181ca",
+        identity_changes: 1,
+    },
+];
+
+/// The sites that write this byte and never change its low seven bits.
+///
+/// Two of them are the set sites the forensic line singles out (P5b58 §③: they set
+/// bit 7 and never change handler), the third shows up only under the window cut.
+/// Nothing here concludes *why* they write or what bit 7 means: P5c23 registered two
+/// different bit-7 families in this game and refused to merge them, and this list
+/// concerns one byte of one of them.
+pub const IDENTITY_NEUTRAL_INDEX_SITES: &[&str] = &["ph$081d7", "ph$08d99", "ph$0a02a"];
+
+/// Does a write install a different handler? See
+/// [`IndexSiteIdentity::identity_changes`].
+///
+/// This also separates an RMW read-back from a load without consulting the site's
+/// form: `inc $43,X` leaves two bus writes per execution and the first is equal, so
+/// it is not identity-carrying (the site's 12 writes / 6 changes are exactly that
+/// pairing).
+pub fn carries_identity(write: &crate::trace::IndexWrite) -> bool {
+    (write.prior & 0x7f) != (write.post & 0x7f)
+}
+
+/// One identity-carrying load and what became of it.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct LoadPair {
+    /// Bucket of the load.
+    pub frame: u64,
+    /// Slot whose index was written.
+    pub slot: u8,
+    /// Site label of the load.
+    pub site: String,
+    /// Byte written.
+    pub post: u8,
+    /// Position on the shared `@n` line.
+    pub ordinal: u64,
+    /// That dispatch's bucket and the handler it read (low seven bits), `None` when
+    /// the slot never dispatched again.
+    pub read: Option<(u64, u8)>,
+    /// Frame buckets between the load and the dispatch that read it, `None` when
+    /// that dispatch sits in an earlier bucket (see
+    /// [`IndexLoadMeasures::backwards_pairs`]).
+    pub latency: Option<u64>,
+    /// How the read relates to this load.
+    pub outcome: LoadOutcome,
+}
+
+/// What one slot's next dispatch did with a load.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum LoadOutcome {
+    /// That slot never dispatched again in the band: a dead load.
+    NeverRead,
+    /// The read shows this load's identity.
+    Observed,
+    /// The read shows something else, and a same-slot write in between produced it:
+    /// the load was superseded, not ignored.
+    Superseded,
+    /// The read shows an identity neither this load nor any write the channel shows
+    /// in between produced.
+    Unexplained,
+}
+
+/// Pair every identity-carrying load of a band with that slot's next dispatch read,
+/// on the `@n` line.
+///
+/// Pairing is deliberately **not** bucket-local: 22 kernel calls per band sit in a
+/// bucket holding no dispatch read for their slot because a frame boundary cut the
+/// tick (P5b55 §4, P5b50 §4), so a bucket-local search would invent misses. One
+/// shared pairing serves both [`index_load_measures`] and [`index_load_findings`], so
+/// the count and the law cannot drift apart.
+pub fn load_pairs(rows: &[crate::trace::IndexRow], from: u64) -> Vec<LoadPair> {
+    let buckets = band_buckets(rows, from);
+    let mut reads_by_slot: std::collections::BTreeMap<u8, Vec<(u64, &crate::trace::DispatchRead)>> =
+        std::collections::BTreeMap::new();
+    let mut writes_by_slot: std::collections::BTreeMap<u8, Vec<(u64, &crate::trace::IndexWrite)>> =
+        std::collections::BTreeMap::new();
+    for row in &buckets {
+        for read in &row.reads {
+            reads_by_slot
+                .entry(read.slot)
+                .or_default()
+                .push((row.frame, read));
+        }
+        for write in &row.writes {
+            writes_by_slot
+                .entry(write.slot)
+                .or_default()
+                .push((row.frame, write));
+        }
+    }
+    let empty: Vec<(u64, &crate::trace::DispatchRead)> = Vec::new();
+    let mut out = Vec::new();
+    for (slot, writes) in &writes_by_slot {
+        let reads = reads_by_slot.get(slot).unwrap_or(&empty);
+        for (frame, write) in writes {
+            if !carries_identity(write) {
+                continue;
+            }
+            let next = reads.iter().find(|(_, read)| read.ordinal > write.ordinal);
+            let Some((read_frame, next)) = next else {
+                out.push(LoadPair {
+                    frame: *frame,
+                    slot: *slot,
+                    site: write.site.clone(),
+                    post: write.post,
+                    ordinal: write.ordinal,
+                    read: None,
+                    latency: None,
+                    outcome: LoadOutcome::NeverRead,
+                });
+                continue;
+            };
+            let between = writes
+                .iter()
+                .any(|(_, other)| other.ordinal > write.ordinal && other.ordinal < next.ordinal);
+            let outcome = if (next.byte & 0x7f) == (write.post & 0x7f) {
+                LoadOutcome::Observed
+            } else if between {
+                LoadOutcome::Superseded
+            } else {
+                LoadOutcome::Unexplained
+            };
+            out.push(LoadPair {
+                frame: *frame,
+                slot: *slot,
+                site: write.site.clone(),
+                post: write.post,
+                ordinal: write.ordinal,
+                read: Some((*read_frame, next.byte & 0x7f)),
+                latency: (*read_frame >= *frame).then(|| *read_frame - *frame),
+                outcome,
+            });
+        }
+    }
+    out
+}
+
+/// What one band's loads do: how many there are, how long a slot waited before
+/// reading one, and how many were never read.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct IndexLoadMeasures {
+    /// Every window write, identity-carrying or not.
+    pub writes: usize,
+    /// Writes whose low seven bits changed.
+    pub identity_loads: usize,
+    /// [`Self::writes`] minus [`Self::identity_loads`].
+    pub neutral_writes: usize,
+    /// Writes at the sites of [`IDENTITY_NEUTRAL_INDEX_SITES`].
+    pub neutral_site_writes: usize,
+    /// Identity changes at those sites: pinned at zero, and the point of the block.
+    pub identity_at_neutral_sites: usize,
+    /// Loads whose slot has no later dispatch read at all.
+    pub dead_loads: Vec<DeadLoad>,
+    /// Loads with a later dispatch read of that slot, keyed by frame buckets
+    /// between load and read.
+    pub latency: std::collections::BTreeMap<u64, usize>,
+    /// Paired loads the next read shows as installed.
+    pub effects_observed: usize,
+    /// Paired loads the next read does not show, with a visible superseding write.
+    pub effects_superseded: usize,
+    /// Paired loads the next read does not show with any visible cause. Pinned at
+    /// zero; see [`IdentityFinding::LoadEffectUnexplained`].
+    pub effects_unexplained: usize,
+    /// Paired loads whose read sits in an **earlier** bucket than the load: the
+    /// ordinal line and the bucket order disagree, which would silently inflate
+    /// bucket 0 of [`Self::latency`]. Pinned at zero.
+    pub backwards_pairs: usize,
+}
+
+/// One load no dispatch of its slot ever read.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct DeadLoad {
+    /// Bucket of the load.
+    pub frame: u64,
+    /// Slot whose index was written.
+    pub slot: u8,
+    /// Site label of the write.
+    pub site: String,
+    /// Byte written.
+    pub post: u8,
+    /// Position on the shared `@n` line.
+    pub ordinal: u64,
+}
+
+/// Measure loads and their effect delay over one band.
+pub fn index_load_measures(rows: &[crate::trace::IndexRow], from: u64) -> IndexLoadMeasures {
+    let mut out = IndexLoadMeasures::default();
+    for row in band_buckets(rows, from) {
+        out.writes += row.writes.len();
+        for write in &row.writes {
+            if IDENTITY_NEUTRAL_INDEX_SITES
+                .iter()
+                .any(|site| *site == write.site)
+            {
+                out.neutral_site_writes += 1;
+                if carries_identity(write) {
+                    out.identity_at_neutral_sites += 1;
+                }
+            }
+        }
+    }
+    for pair in load_pairs(rows, from) {
+        match pair.outcome {
+            LoadOutcome::NeverRead => out.dead_loads.push(DeadLoad {
+                frame: pair.frame,
+                slot: pair.slot,
+                site: pair.site,
+                post: pair.post,
+                ordinal: pair.ordinal,
+            }),
+            LoadOutcome::Observed => out.effects_observed += 1,
+            LoadOutcome::Superseded => out.effects_superseded += 1,
+            LoadOutcome::Unexplained => out.effects_unexplained += 1,
+        }
+        match pair.latency {
+            Some(bucket) => *out.latency.entry(bucket).or_default() += 1,
+            None if !matches!(pair.outcome, LoadOutcome::NeverRead) => {
+                out.backwards_pairs += 1;
+            }
+            None => {}
+        }
+    }
+    out.identity_loads = out.effects_observed
+        + out.effects_superseded
+        + out.effects_unexplained
+        + out.dead_loads.len();
+    out.neutral_writes = out.writes - out.identity_loads;
+    out
+}
+
+/// The window's load→effect delay as this crate measures it, with the decision
+/// station's frame attribution.
+pub const INDEX_LOAD_LATENCY_WINDOW: &[(u64, usize)] =
+    &[(0, 11), (1, 149), (2, 61), (3, 4), (402, 1)];
+
+/// The same window as P5b67 publishes it (`p5b67_pin_band0.json → latency`).
+///
+/// **A citation, not a measurement** — this crate does not read that JSON. It sits
+/// here so the disagreement between the two instruments is a checked fact rather
+/// than a footnote: same 227 loads, same dead load, same 225 loads landing within
+/// three buckets, same 402-bucket outlier, exactly one sample one bucket apart
+/// ([`latency_distance`]).
+pub const INDEX_LOAD_LATENCY_FORENSIC: &[(u64, usize)] =
+    &[(0, 11), (1, 150), (2, 60), (3, 4), (402, 1)];
+
+/// Sum of absolute per-bucket differences between a measured histogram and a cited
+/// one: 0 means the two instruments agree sample for sample, 2 means exactly one
+/// sample moved between buckets.
+pub fn latency_distance(
+    measured: &std::collections::BTreeMap<u64, usize>,
+    cited: &[(u64, usize)],
+) -> usize {
+    let mut keys: std::collections::BTreeSet<u64> = measured.keys().copied().collect();
+    keys.extend(cited.iter().map(|(bucket, _)| *bucket));
+    keys.iter()
+        .map(|bucket| {
+            let a = measured.get(bucket).copied().unwrap_or_default();
+            let b = cited
+                .iter()
+                .find(|(other, _)| other == bucket)
+                .map(|(_, count)| *count)
+                .unwrap_or_default();
+            a.abs_diff(b)
+        })
+        .sum()
+}
+
+/// Sum of a cited histogram.
+pub fn latency_total(cited: &[(u64, usize)]) -> usize {
+    cited.iter().map(|(_, count)| count).sum()
+}
+
+/// Buckets up to and including `limit` in a measured histogram.
+pub fn latency_within(measured: &std::collections::BTreeMap<u64, usize>, limit: u64) -> usize {
+    measured
+        .iter()
+        .filter(|(bucket, _)| **bucket <= limit)
+        .map(|(_, count)| count)
+        .sum()
+}
+
+/// One way the identity attribution or the load/effect law stops holding.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum IdentityFinding {
+    /// A site's identity-change count differs from the published one. A site gaining
+    /// "changes" it cannot produce — a bit-7 set site counted as a handler change —
+    /// lands here, which is the whole reason this table exists.
+    IdentityChangesDiffer {
+        /// The site.
+        site: &'static str,
+        /// Count the table pins.
+        published: usize,
+        /// Count measured in the band.
+        measured: usize,
+    },
+    /// The band shows identity changes at a site the identity table does not carry.
+    IdentitySiteAbsentFromTable {
+        /// The site label found in the golden.
+        site: String,
+        /// Changes measured there.
+        measured: usize,
+    },
+    /// A site the identity table carries shows no identity change any more.
+    IdentityTableSiteAbsentFromBand {
+        /// The site.
+        site: &'static str,
+        /// Changes the table pins.
+        published: usize,
+    },
+    /// A load installed an identity, the slot dispatched again, and no write in
+    /// between produced what that dispatch read. P5b67 counts this case zero times
+    /// per band (`effectBad`); P5b56's zero-violation law is the read-side form and
+    /// [`index_channel_findings`] checks it bucket-locally, while this is the
+    /// cross-bucket form — the read that consumes a load routinely sits in the next
+    /// bucket, because a frame boundary can cut a logical tick.
+    LoadEffectUnexplained {
+        /// Bucket of the load.
+        load_frame: u64,
+        /// Site of the load.
+        load_site: String,
+        /// Slot whose index was written.
+        slot: u8,
+        /// Handler the load installed (low seven bits).
+        loaded: u8,
+        /// Bucket of the dispatch read.
+        read_frame: u64,
+        /// Handler that read showed (low seven bits).
+        read: u8,
+    },
+}
+
+/// Check one band's identity attribution against [`INDEX_SITE_IDENTITY`].
+///
+/// Kept apart from the law below for the same reason as P5c25's split: a planted
+/// mutation should fire one class, not a table disagreement and a law at once. A
+/// zero row cannot go missing from the band — a site whose writes vanish is already
+/// reported by [`index_census_findings`] — so the third class fires only for rows
+/// that pin a positive count.
+pub fn index_identity_census_findings(
+    rows: &[crate::trace::IndexRow],
+    from: u64,
+    table: &[IndexSiteIdentity],
+) -> Vec<IdentityFinding> {
+    let mut measured: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+    for row in band_buckets(rows, from) {
+        for write in &row.writes {
+            if carries_identity(write) {
+                *measured.entry(write.site.clone()).or_default() += 1;
+            }
+        }
+    }
+    let mut findings = Vec::new();
+    for (site, count) in &measured {
+        match table.iter().find(|entry| entry.site == site) {
+            None => findings.push(IdentityFinding::IdentitySiteAbsentFromTable {
+                site: site.clone(),
+                measured: *count,
+            }),
+            Some(published) if published.identity_changes != *count => {
+                findings.push(IdentityFinding::IdentityChangesDiffer {
+                    site: published.site,
+                    published: published.identity_changes,
+                    measured: *count,
+                })
+            }
+            Some(_) => {}
+        }
+    }
+    for published in table {
+        if published.identity_changes > 0 && !measured.contains_key(published.site) {
+            findings.push(IdentityFinding::IdentityTableSiteAbsentFromBand {
+                site: published.site,
+                published: published.identity_changes,
+            });
+        }
+    }
+    findings
+}
+
+/// Check the load→effect law over one band.
+///
+/// Empty means every load was read as installed, superseded by a write the channel
+/// shows, or is in [`IndexLoadMeasures::dead_loads`] — the last being a counted
+/// outcome of a tape ending, not a violation. Nothing here claims a load *must* be
+/// read: that is exactly the assumption P5b67's long tail forbids.
+pub fn index_load_findings(rows: &[crate::trace::IndexRow], from: u64) -> Vec<IdentityFinding> {
+    load_pairs(rows, from)
+        .into_iter()
+        .filter(|pair| pair.outcome == LoadOutcome::Unexplained)
+        .map(|pair| IdentityFinding::LoadEffectUnexplained {
+            load_frame: pair.frame,
+            load_site: pair.site,
+            slot: pair.slot,
+            loaded: pair.post & 0x7f,
+            read_frame: pair.read.map(|(frame, _)| frame).unwrap_or(pair.frame),
+            read: pair.read.map(|(_, byte)| byte).unwrap_or_default(),
+        })
+        .collect()
+}
+
+/// The names that make up the raw routing-index channel: the payload types of
+/// `rt`/`rd`/`rw` and the reader that produces them.
+pub const RAW_INDEX_TYPES: &[&str] = &[
+    "DispatchRead",
+    "IndexChannel",
+    "IndexRow",
+    "IndexWrite",
+    "read_index_channel",
+];
+
+/// The only modules allowed to name [`RAW_INDEX_TYPES`].
+///
+/// `trace` decodes the tokens and `golden_audit` measures them; nothing else in the
+/// crate holds one. That absence is the load-bearing half of this batch's answer to
+/// P5b67: a module that cannot see a bit-7 write cannot mistake it for a handler
+/// change, so "bit 7 and the low seven bits share one slot" is not merely absent
+/// from the design (P5c23) — it has nowhere to appear. A future batch that wants the
+/// routing index as domain state must widen this list deliberately, and P5c23's
+/// retirement conditions (A-5: the guard's own byte, bit 7 and index as separate
+/// fields) say what it would have to bring with it.
+pub const RAW_INDEX_CONSUMER_MODULES: &[&str] = &["golden_audit", "trace"];
+
+/// One way the structural absence above stopped being true.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum RawIndexFinding {
+    /// A module outside the consumer list names a raw index type: the channel is
+    /// reaching somewhere that could act on it.
+    NamedOutsideConsumers {
+        /// The module.
+        module: String,
+        /// The name it names.
+        name: &'static str,
+    },
+    /// A listed consumer no longer names any of the types: the list has become a
+    /// claim rather than a measurement.
+    ConsumerNamesNoRawIndex {
+        /// The module.
+        module: String,
+    },
+}
+
+/// Measure which modules name the raw index channel. Both directions are reported: a
+/// new consumer, and a listed consumer that stopped naming the types.
+///
+/// Comments and literals are stripped, so the register is free to discuss the
+/// channel in prose. Tests are not in the snapshot and are not covered: what this
+/// guards is the compiled crate.
+pub fn raw_index_consumer_findings(
+    snapshot: &[SourceFile],
+    lib_src: &str,
+    types: &[&'static str],
+    consumers: &[&str],
+) -> Vec<RawIndexFinding> {
+    let declared = declared_modules(lib_src);
+    let mut findings = Vec::new();
+    for (module, src) in snapshot {
+        if !declared.iter().any(|name| name == module) {
+            continue;
+        }
+        let names_any = types.iter().any(|name| identifier_present(src, name));
+        if consumers.contains(module) {
+            if !names_any {
+                findings.push(RawIndexFinding::ConsumerNamesNoRawIndex {
+                    module: (*module).to_string(),
+                });
+            }
+            continue;
+        }
+        for name in types {
+            if identifier_present(src, name) {
+                findings.push(RawIndexFinding::NamedOutsideConsumers {
+                    module: (*module).to_string(),
+                    name,
+                });
+            }
+        }
+    }
+    findings
+}
+
+/// The routing index's own open rows, in the shape [`PARAM_LIFECYCLE_ROWS`] uses and
+/// checked by the same [`lifecycle_findings`].
+///
+/// The distance parameter and the routing index are different objects, so they get
+/// different registers; what the two share is the discipline that an in-band reading
+/// becomes a row rather than a modelling assumption. Every row here is open on
+/// purpose: P5b67 states its edge graph and its delays as co-occurrence and names no
+/// cause, so a rule written from them would be invented.
+pub const INDEX_LOAD_ROWS: &[LifecycleRow] = &[
+    LifecycleRow {
+        id: "I-1",
+        behaviour: "a load and the dispatch that reads it are usually close but not bounded: 225 \
+                    of 227 identity loads in the window are read within three buckets, one after \
+                    402, one never; in-band the line counts 32 loads beyond three frames and 11 \
+                    never read (2 tail truncations, 9 booted clears on slots that never \
+                    dispatched)",
+        band: "window f3227..6000 of band 0 (tape_play1); the band-wide 32/11 are P5b67's own cut \
+               over the same tape, bands 1/2/3 have no golden in `tapes/`",
+        citation: "P5b67 §⑤(3) + §3 (latency histogram, dead loads), P5b67_pin_band0.json \
+                   (latency, edges.deadLatency)",
+        status: RowStatus::Unmodelled {
+            why_not:
+                "a delay distribution is a co-occurrence reading with no stated cause, and no \
+                      domain structure holds a load's timing to attach one to \
+                      (RAW_INDEX_CONSUMER_MODULES)",
+            closes: ClosingRef::Reading(
+                "why a load can wait 402 buckets, and what separates the 11 loads that were never \
+                 read from those that were: P5b9's routing predictor, not more counts",
+            ),
+        },
+    },
+    LifecycleRow {
+        id: "I-2",
+        behaviour: "the identity a load installs is what that slot's next dispatch reads unless a \
+                    later same-slot write produced something else: 220 read as installed, 6 \
+                    superseded by a visible write, 0 unexplained",
+        band: "window f3227..6000 of band 0; the band-wide form of the same statement is P5b56's \
+               four-band zero-violation reading on the dispatch value",
+        citation: "P5b67 §3 (effectOk 220 / effectOver 6 / effectBad 0), P5b56 §② (C25), P5b58 §① \
+                   (C34: every dispatch read is explained by that slot's previous write)",
+        status: RowStatus::Unmodelled {
+            why_not: "the law is about a read of the raw byte, and the raw byte reaches no domain \
+                      module; keeping it a measurement is what stops it being restated as a \
+                      dispatch rule, which is unnamed R-MOVE-2 territory",
+            closes: ClosingRef::Requirement("A-5"),
+        },
+    },
+    LifecycleRow {
+        id: "I-3",
+        behaviour: "bit 7 and the low seven bits have separate authors: 233 of 476 window writes \
+                    sit at three sites that change the low seven bits zero times, and the \
+                    whole-tape form of this is 2,301 self-rewrite writes contributing 0 of 2,379 \
+                    identity changes",
+        band: "window f3227..6000 of band 0 for 233/476/0; the 2,301/2,379 pair is the same tape \
+               without the window cut, and its 256-input proof is static",
+        citation: "P5b67 §④(a) + §5 D★ (all 2,301 recomputed), P5b58 §③ (the two set sites), \
+                   P5b67_pin_band0.json (siteRows[].low7stable)",
+        status: RowStatus::Unmodelled {
+            why_not: "not a behaviour to implement but a separation to keep: nothing in the crate \
+                      holds this byte (P5c23 audit, RAW_INDEX_CONSUMER_MODULES), so the witness is \
+                      the pinned per-site attribution plus that structural absence",
+            closes: ClosingRef::Requirement("A-5"),
+        },
+    },
+];

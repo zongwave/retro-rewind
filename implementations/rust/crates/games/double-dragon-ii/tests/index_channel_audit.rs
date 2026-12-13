@@ -63,7 +63,7 @@ fn window() -> &'static IndexMeasures {
     M.get_or_init(|| index_channel_measures(&live().rows, BAND_FROM))
 }
 
-fn kept(findings: &[IndexFinding], pick: fn(&IndexFinding) -> bool) -> Vec<String> {
+fn kept<T: std::fmt::Debug>(findings: &[T], pick: fn(&T) -> bool) -> Vec<String> {
     findings
         .iter()
         .filter(|f| pick(f))
@@ -776,4 +776,698 @@ fn live_split_pair(rows: &[IndexRow]) -> (usize, u8) {
         }
     }
     panic!("no split bucket in the window: the eight-case shape has vanished");
+}
+
+// ===========================================================================
+// P5c26 — identity attribution and the load→effect delay.
+//
+// Two additions, one per P5c26 reading, and neither is a restatement of the layers
+// above:
+//
+// * **who changes the routing identity, site by site.** The write count is dominated
+//   by bit-7 actions that preserve the handler (P5b67: 2,301 of 4,867 in-band writes
+//   contribute 0 of the 2,379 identity changes). [`INDEX_SITE_IDENTITY`] pins the
+//   split per site, so counting a set-site write as a handler change reddens a number
+//   rather than passing quietly. The structural half is
+//   [`raw_index_consumer_findings`]: outside `trace` and `golden_audit` nothing in the
+//   crate even names the byte, so there is no slot in which the two roles could be
+//   merged (P5c23, from the other side).
+// * **when a load takes effect.** 225 of 227 window loads are read within three frame
+//   buckets, one after 402, one never — so "loads take effect immediately" is not a
+//   law this crate may hold, and the register rows I-1..I-3 keep it open instead of
+//   implicit. The law that *does* hold is cross-bucket: the identity a load installs is
+//   what that slot's next dispatch reads, unless a write the channel shows replaced it.
+//
+// Still not proven here: that the golden is faithful; that any write was a player's
+// doing; that a load *should* be read; anything about bands 1/2/3; and any timing rule
+// at all — the histogram is a distribution of co-occurrence, exactly as P5b67 says.
+// ===========================================================================
+
+use double_dragon_ii::golden_audit::{
+    declared_modules, index_identity_census_findings, index_load_findings, index_load_measures,
+    latency_distance, latency_total, latency_within, lifecycle_findings, load_pairs,
+    raw_index_consumer_findings, DeadLoad, IdentityFinding, IndexLoadMeasures, IndexSiteIdentity,
+    LoadOutcome, RawIndexFinding, RowStatus, IDENTITY_NEUTRAL_INDEX_SITES,
+    INDEX_LOAD_LATENCY_FORENSIC, INDEX_LOAD_LATENCY_WINDOW, INDEX_LOAD_ROWS, INDEX_SITE_IDENTITY,
+    RAW_INDEX_CONSUMER_MODULES, RAW_INDEX_TYPES,
+};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// The compiled crate's sources, re-embedded for this suite. A list of paths is
+/// exactly the kind of inventory P5c16 stopped trusting, so
+/// [`the_snapshot_covers_every_compiled_module`] below pins it against `lib.rs`.
+const SNAPSHOT: &[(&str, &str)] = &[
+    ("advtail", include_str!("../src/advtail.rs")),
+    ("advtail_grid", include_str!("../src/advtail_grid.rs")),
+    ("domain", include_str!("../src/domain.rs")),
+    ("game", include_str!("../src/game.rs")),
+    ("gate", include_str!("../src/gate.rs")),
+    ("gate_grid", include_str!("../src/gate_grid.rs")),
+    ("golden_audit", include_str!("../src/golden_audit.rs")),
+    ("hitgate", include_str!("../src/hitgate.rs")),
+    ("hitgate_grid", include_str!("../src/hitgate_grid.rs")),
+    ("kernel_grid", include_str!("../src/kernel_grid.rs")),
+    ("motion", include_str!("../src/motion.rs")),
+    ("nest", include_str!("../src/nest.rs")),
+    ("nest_grid", include_str!("../src/nest_grid.rs")),
+    ("param", include_str!("../src/param.rs")),
+    ("postgate", include_str!("../src/postgate.rs")),
+    ("postgate_grid", include_str!("../src/postgate_grid.rs")),
+    ("predicate_grid", include_str!("../src/predicate_grid.rs")),
+    ("record", include_str!("../src/record.rs")),
+    ("record_grid", include_str!("../src/record_grid.rs")),
+    ("ring16", include_str!("../src/ring16.rs")),
+    ("rowhandler", include_str!("../src/rowhandler.rs")),
+    ("rowhandler_grid", include_str!("../src/rowhandler_grid.rs")),
+    ("rowinterp", include_str!("../src/rowinterp.rs")),
+    ("rowinterp_grid", include_str!("../src/rowinterp_grid.rs")),
+    ("state_pred", include_str!("../src/state_pred.rs")),
+    ("state_pred_grid", include_str!("../src/state_pred_grid.rs")),
+    ("trace", include_str!("../src/trace.rs")),
+];
+
+/// The crate root: it decides which module is compiled at all.
+const LIB_SOURCE: &str = include_str!("../src/lib.rs");
+
+/// The window's load measures, computed once.
+fn loads() -> &'static IndexLoadMeasures {
+    static L: OnceLock<IndexLoadMeasures> = OnceLock::new();
+    L.get_or_init(|| index_load_measures(&live().rows, BAND_FROM))
+}
+
+fn is_identity_count(f: &IdentityFinding) -> bool {
+    matches!(f, IdentityFinding::IdentityChangesDiffer { .. })
+}
+
+fn is_identity_new_site(f: &IdentityFinding) -> bool {
+    matches!(f, IdentityFinding::IdentitySiteAbsentFromTable { .. })
+}
+
+fn is_identity_gone(f: &IdentityFinding) -> bool {
+    matches!(f, IdentityFinding::IdentityTableSiteAbsentFromBand { .. })
+}
+
+fn is_unexplained(f: &IdentityFinding) -> bool {
+    matches!(f, IdentityFinding::LoadEffectUnexplained { .. })
+}
+
+/// The window's identity table, per site.
+fn fixture_identity() -> Vec<IndexSiteIdentity> {
+    vec![
+        IndexSiteIdentity {
+            site: "ph$0af90",
+            identity_changes: 2,
+        },
+        IndexSiteIdentity {
+            site: "ph$0a02a",
+            identity_changes: 0,
+        },
+        IndexSiteIdentity {
+            site: "ph$1300e",
+            identity_changes: 0,
+        },
+    ]
+}
+
+// ---------------------------------------------------------------------------
+// 6. identity attribution: the write count is not an identity count
+// ---------------------------------------------------------------------------
+
+/// The per-site identity attribution reproduces from the golden, and the table is
+/// neither empty nor a copy of the write count: 227 of 476 window writes change the
+/// handler, and the split is per site, not per write.
+#[test]
+fn the_identity_attribution_reproduces_from_the_golden() {
+    let findings = index_identity_census_findings(&live().rows, BAND_FROM, INDEX_SITE_IDENTITY);
+    assert_eq!(findings, Vec::new(), "site by site, not in aggregate");
+    let published: usize = INDEX_SITE_IDENTITY
+        .iter()
+        .map(|row| row.identity_changes)
+        .sum();
+    assert_eq!(published, 227, "the column's own sum");
+    assert_eq!(
+        published,
+        loads().identity_loads,
+        "the table's sum must be what the band measures"
+    );
+    assert_eq!(INDEX_SITE_IDENTITY.len(), INDEX_SITE_CENSUS.len());
+    assert_eq!(loads().writes, 476);
+    assert!(
+        loads().identity_loads >= 200,
+        "only {} identity loads: the floor is gone",
+        loads().identity_loads
+    );
+    // Anti-copy: if the table were the write count again, the sites below would each
+    // disagree by more than a hundred.
+    assert_ne!(
+        INDEX_SITE_IDENTITY
+            .iter()
+            .map(|row| row.identity_changes)
+            .collect::<Vec<_>>(),
+        INDEX_SITE_CENSUS
+            .iter()
+            .map(|row| row.writes)
+            .collect::<Vec<_>>()
+    );
+}
+
+/// The three neutral sites write **a lot** and change the handler **never**: 233 of
+/// the window's 476 writes, 0 of its 227 identity changes. Both halves are needed —
+/// a table of zeros over three sites nobody visits would say nothing, and so would a
+/// count of writes with no identity column next to it.
+#[test]
+fn the_neutral_sites_write_a_lot_and_change_identity_never() {
+    let m = loads();
+    assert_eq!(m.identity_at_neutral_sites, 0);
+    assert_eq!(m.neutral_site_writes, 233, "48.9% of the window's writes");
+    assert!(
+        m.neutral_site_writes * 4 > m.writes,
+        "the point of the class is that these sites are common: {} of {}",
+        m.neutral_site_writes,
+        m.writes
+    );
+    for site in IDENTITY_NEUTRAL_INDEX_SITES {
+        let pinned = INDEX_SITE_IDENTITY
+            .iter()
+            .find(|row| row.site == *site)
+            .unwrap_or_else(|| panic!("{site} is in the identity table"));
+        assert_eq!(pinned.identity_changes, 0, "{site} pins zero changes");
+        assert!(
+            INDEX_SITE_CENSUS
+                .iter()
+                .any(|row| row.site == *site && row.writes > 1),
+            "{site} must be a site the band actually visits"
+        );
+    }
+    // And the flip side, floored: the sites that do change identity are not empty.
+    let changing = INDEX_SITE_IDENTITY
+        .iter()
+        .filter(|row| row.identity_changes > 0)
+        .count();
+    assert_eq!(changing, 32, "35 sites, three of them neutral");
+}
+
+/// The two tables must describe the same sites, or "the identity attribution agrees"
+/// would be a statement about two different sets of sites.
+#[test]
+fn the_identity_and_write_tables_cover_the_same_sites() {
+    let identity: BTreeSet<&str> = INDEX_SITE_IDENTITY.iter().map(|row| row.site).collect();
+    let writes: BTreeSet<&str> = INDEX_SITE_CENSUS.iter().map(|row| row.site).collect();
+    assert_eq!(identity, writes);
+    let counts = index_site_counts(&live().rows, BAND_FROM);
+    let measured: BTreeSet<&str> = counts.keys().map(String::as_str).collect();
+    assert_eq!(identity, measured, "and both match the band");
+}
+
+/// The identity table's three classes, one edit each, kept apart.
+#[test]
+fn the_identity_table_classes_fire_on_their_own_edits() {
+    let table = fixture_identity();
+    // Count moved, in both directions: an under-reporting table must not be the only
+    // thing the class can catch.
+    for (published, measured) in [(3usize, 2usize), (1usize, 2usize)] {
+        let mut spoiled = table.clone();
+        spoiled[0].identity_changes = published;
+        assert_eq!(
+            kept(
+                &index_identity_census_findings(&fixture(), 10, &spoiled),
+                is_identity_count
+            ),
+            vec![format!(
+                "{:?}",
+                IdentityFinding::IdentityChangesDiffer {
+                    site: "ph$0af90",
+                    published,
+                    measured,
+                }
+            )],
+            "published {published} against a band that shows {measured}"
+        );
+    }
+    // Identity changes at a site the table does not carry.
+    let mut renamed = fixture();
+    renamed[3].writes[0].site = "ph$fff0".to_string();
+    assert_eq!(
+        kept(
+            &index_identity_census_findings(&renamed, 10, &table),
+            is_identity_new_site
+        ),
+        vec![format!(
+            "{:?}",
+            IdentityFinding::IdentitySiteAbsentFromTable {
+                site: "ph$fff0".to_string(),
+                measured: 1,
+            }
+        )]
+    );
+    // A row that names changes the band no longer shows.
+    let mut extra = table.clone();
+    extra.push(IndexSiteIdentity {
+        site: "ph$1234",
+        identity_changes: 3,
+    });
+    assert_eq!(
+        kept(
+            &index_identity_census_findings(&fixture(), 10, &extra),
+            is_identity_gone
+        ),
+        vec![format!(
+            "{:?}",
+            IdentityFinding::IdentityTableSiteAbsentFromBand {
+                site: "ph$1234",
+                published: 3,
+            }
+        )],
+        "and the other two classes stay quiet"
+    );
+    assert!(kept(
+        &index_identity_census_findings(&fixture(), 10, &extra),
+        |f| !is_identity_gone(f)
+    )
+    .is_empty());
+}
+
+// ---------------------------------------------------------------------------
+// 7. the load→effect delay, and the law that survives it
+// ---------------------------------------------------------------------------
+
+/// The delay, pinned, plus what the pin is not: no upper bound. 225 loads land within
+/// three buckets, one at 402, and one is never read at all — that last one is named
+/// rather than absorbed, because "the record ended" is an outcome, not a violation.
+#[test]
+fn the_load_latency_is_pinned_and_the_tail_is_not_edited_away() {
+    let m = loads();
+    let pinned: BTreeMap<u64, usize> = INDEX_LOAD_LATENCY_WINDOW.iter().copied().collect();
+    assert_eq!(m.latency, pinned, "bucket by bucket");
+    assert_eq!(
+        m.backwards_pairs, 0,
+        "the ordinal line and the buckets agree"
+    );
+    assert_eq!(latency_within(&m.latency, 3), 225);
+    assert_eq!(
+        m.latency.get(&0),
+        Some(&11),
+        "same-bucket reads are the majority of the short cases"
+    );
+    assert_eq!(m.latency.get(&402), Some(&1), "one long tail, not ten");
+    assert_eq!(m.latency.values().sum::<usize>(), 226);
+    assert_eq!(m.dead_loads.len(), 1);
+    assert_eq!(
+        m.dead_loads[0],
+        DeadLoad {
+            frame: 5599,
+            slot: 2,
+            site: "ph$0868d".to_string(),
+            post: 0x00,
+            ordinal: 7300,
+        },
+        "the last load of the record: its slot never dispatched again"
+    );
+    assert_eq!(
+        m.identity_loads,
+        m.latency.values().sum::<usize>() + m.dead_loads.len()
+    );
+
+    // The second instrument, quoted: same events, same dead load, same short total,
+    // same outlier — and exactly one sample one bucket apart, because P5b67 takes a
+    // route's frame at the scan's first station while this crate only has the decision
+    // station, and P5b50 proved a frame boundary can sit inside one logical tick.
+    let cited_total = latency_total(INDEX_LOAD_LATENCY_FORENSIC);
+    assert_eq!(
+        cited_total, 226,
+        "the cited histogram covers the same loads"
+    );
+    assert_eq!(
+        latency_within(&m.latency, 3),
+        INDEX_LOAD_LATENCY_FORENSIC
+            .iter()
+            .filter(|(bucket, _)| *bucket <= 3)
+            .map(|(_, count)| count)
+            .sum::<usize>(),
+        "both instruments agree that 225 loads land within three buckets"
+    );
+    assert_eq!(
+        latency_distance(&m.latency, INDEX_LOAD_LATENCY_FORENSIC),
+        2,
+        "the open item is one sample between bucket 1 and bucket 2 (the `$02→$01` edge, \
+         candidates f3506 slot 3 and f3602 slot 2, both ph$13217). Zero here means the \
+         forensic line published a decision-time frame attribution and the calibre gap \
+         closed — that red is this test's retirement signal, and the fix is the \
+         attribution, never a wider bucket."
+    );
+}
+
+/// What does hold across the delay: the identity a load installs is what that slot's
+/// next dispatch reads, or a visible write replaced it. Zero unexplained, with the
+/// three outcomes counted separately so silence cannot come from an empty set.
+#[test]
+fn the_load_effect_law_holds_and_each_outcome_is_counted() {
+    let m = loads();
+    assert_eq!(m.effects_observed, 220);
+    assert_eq!(m.effects_superseded, 6);
+    assert_eq!(m.effects_unexplained, 0);
+    assert_eq!(
+        index_load_findings(&live().rows, BAND_FROM),
+        Vec::new(),
+        "and the law itself reports nothing"
+    );
+    assert!(
+        m.effects_observed >= 200,
+        "the law was checked against {} loads",
+        m.effects_observed
+    );
+    assert_eq!(
+        m.identity_loads,
+        m.effects_observed + m.effects_superseded + m.effects_unexplained + m.dead_loads.len()
+    );
+}
+
+/// A coherent fixture is silent for the two new layers too, with the counts pinned so
+/// the silence cannot be bought by an empty band.
+#[test]
+fn the_clean_fixture_is_silent_for_identity_and_loads() {
+    let rows = fixture();
+    let m = index_load_measures(&rows, 10);
+    assert_eq!(m.writes, 4);
+    assert_eq!(m.identity_loads, 2);
+    assert_eq!(m.neutral_writes, 2);
+    assert_eq!(m.neutral_site_writes, 1, "ph$0a02a's bit-7 write is here");
+    assert_eq!(m.identity_at_neutral_sites, 0);
+    assert_eq!(m.latency.values().copied().sum::<usize>(), 2);
+    assert_eq!(m.effects_observed, 2);
+    assert_eq!(m.effects_superseded, 0);
+    assert_eq!(m.effects_unexplained, 0);
+    assert_eq!(m.dead_loads, Vec::new());
+    assert_eq!(m.backwards_pairs, 0);
+    assert_eq!(index_load_findings(&rows, 10), Vec::new());
+    assert_eq!(
+        index_identity_census_findings(&rows, 10, &fixture_identity()),
+        Vec::new()
+    );
+}
+
+/// The neutral-site counter is a measurement, not a zero written twice: plant a write
+/// at one of the three sites that *does* move the low seven bits and the counter
+/// answers. Without this case, the live band's `identity_at_neutral_sites == 0` could
+/// equally mean "never counted" — the failure mode P5b67 registered as its own headline
+/// and P5b67 §6 registered as a zero-witness in its own tool.
+#[test]
+fn the_neutral_site_counter_is_live_on_a_planted_write() {
+    let rows = vec![row(
+        40,
+        &[(1, 0x13)],
+        Vec::new(),
+        vec![write(1, "ph$0a02a", 0x12, 0x13, 900)],
+    )];
+    let m = index_load_measures(&rows, 10);
+    assert_eq!(m.neutral_site_writes, 1);
+    assert_eq!(m.identity_at_neutral_sites, 1, "the increment is wired");
+    assert_eq!(m.identity_loads, 1);
+    // And the table class catches the same event from the other side: a site the band
+    // shows changing identity where the table pins zero.
+    let planted_table = vec![IndexSiteIdentity {
+        site: "ph$0a02a",
+        identity_changes: 0,
+    }];
+    assert_eq!(
+        index_identity_census_findings(&rows, 10, &planted_table),
+        vec![IdentityFinding::IdentityChangesDiffer {
+            site: "ph$0a02a",
+            published: 0,
+            measured: 1,
+        }]
+    );
+}
+
+/// A load installed in one bucket and read in the next, with an identity neither the
+/// load nor any write produced: the cross-bucket law fires where the bucket-local
+/// laws above are silent, which is what makes it a separate witness rather than a
+/// restatement.
+#[test]
+fn a_load_effect_with_no_author_fires_only_the_new_class() {
+    let rows = vec![
+        row(
+            20,
+            &[(4, 0x1b)],
+            Vec::new(),
+            vec![write(4, "ph$0af90", 0x12, 0x1b, 800)],
+        ),
+        row(21, &[(4, 0x1c)], vec![read(4, 0x1c, 801)], Vec::new()),
+    ];
+    assert_eq!(
+        index_load_findings(&rows, 10),
+        vec![IdentityFinding::LoadEffectUnexplained {
+            load_frame: 20,
+            load_site: "ph$0af90".to_string(),
+            slot: 4,
+            loaded: 0x1b,
+            read_frame: 21,
+            read: 0x1c,
+        }]
+    );
+    assert_eq!(
+        index_channel_findings(&rows, 10),
+        Vec::new(),
+        "the bucket-local laws cannot see this: the load and the read are in \
+         different buckets, each internally coherent"
+    );
+    let m = index_load_measures(&rows, 10);
+    assert_eq!(m.effects_unexplained, 1);
+    assert_eq!(m.latency.get(&1), Some(&1));
+}
+
+/// The two branches a live band cannot show right now — a load whose slot never
+/// dispatched again, and a pair whose read sits in an *earlier* bucket — so neither
+/// silence is structural. The second one matters on its own: without the counter,
+/// `saturating_sub` would move that sample into bucket 0 of the pinned histogram.
+#[test]
+fn a_dead_load_and_a_backwards_pair_fire_their_own_counters() {
+    let never_read = vec![row(
+        20,
+        &[(4, 0x1b)],
+        Vec::new(),
+        vec![write(4, "ph$0af90", 0x12, 0x1b, 800)],
+    )];
+    let m = index_load_measures(&never_read, 10);
+    assert_eq!(m.dead_loads.len(), 1);
+    assert_eq!(m.latency.values().sum::<usize>(), 0);
+    assert_eq!(m.effects_unexplained, 0, "a tape ending is not a violation");
+    assert_eq!(index_load_findings(&never_read, 10), Vec::new());
+
+    let backwards = vec![
+        row(
+            30,
+            &[(5, 0x22)],
+            Vec::new(),
+            vec![write(5, "ph$0af90", 0x12, 0x22, 900)],
+        ),
+        row(29, &[(5, 0x22)], vec![read(5, 0x22, 901)], Vec::new()),
+    ];
+    let m = index_load_measures(&backwards, 10);
+    assert_eq!(
+        m.backwards_pairs, 1,
+        "the read's bucket precedes the load's"
+    );
+    assert_eq!(
+        m.effects_observed, 1,
+        "the pairing still holds, only its frame is nonsense"
+    );
+}
+
+/// The load legs on real bytes: retarget one installed load so its slot's next read
+/// shows something no write produced — that fires the new class and nothing else. And
+/// remove one load's later reads: it becomes dead, and no violation appears, because
+/// the never-read branch is wired to a counted outcome, not to a law.
+#[test]
+fn the_live_load_legs_are_load_bearing() {
+    // A load the pairing chose — an identity the band really installed and really
+    // read — not a write picked by eye.
+    let rows = live().rows.clone();
+    let pairs = load_pairs(&rows, BAND_FROM);
+    let target = pairs
+        .iter()
+        .find(|pair| pair.outcome == LoadOutcome::Observed && pair.slot == 3)
+        .expect("the window installs identities on slot 3");
+    let mut mutated = rows.clone();
+    let mut touched = 0;
+    for bucket in mutated.iter_mut() {
+        for write in bucket.writes.iter_mut() {
+            if write.ordinal == target.ordinal {
+                write.post ^= 0x01;
+                touched += 1;
+            }
+        }
+    }
+    assert_eq!(touched, 1, "ordinals are unique on the @n line");
+    let findings = index_load_findings(&mutated, BAND_FROM);
+    assert_eq!(
+        kept(&findings, is_unexplained).len(),
+        1,
+        "one installed identity moved: exactly one load stops explaining its read"
+    );
+    assert_eq!(
+        index_channel_findings(&mutated, BAND_FROM),
+        Vec::new(),
+        "and the mutation is invisible to the bucket-local laws: the load's own bucket \
+         holds no same-slot read after it"
+    );
+
+    // The never-read branch, on the band's own dead load: give that slot a dispatch
+    // after the load and the counter answers — the load is no longer dead, and what
+    // the new read shows decides whether the law is content. Read as installed: no
+    // finding; read as somebody else: the one finding, on a real load.
+    let dead = loads().dead_loads[0].clone();
+    let mut revived = rows.clone();
+    revived.push(row(
+        5600,
+        &[(dead.slot as usize, dead.post)],
+        vec![read(dead.slot, dead.post, 10_000_000)],
+        Vec::new(),
+    ));
+    let m = index_load_measures(&revived, BAND_FROM);
+    assert_eq!(
+        m.dead_loads,
+        Vec::new(),
+        "a later read ends the dead streak"
+    );
+    assert_eq!(m.effects_observed, loads().effects_observed + 1);
+    assert_eq!(m.effects_unexplained, 0);
+    assert_eq!(index_load_findings(&revived, BAND_FROM), Vec::new());
+
+    let mut contradicted = rows.clone();
+    contradicted.push(row(
+        5600,
+        &[(dead.slot as usize, 0x7f)],
+        vec![read(dead.slot, 0x7f, 10_000_000)],
+        Vec::new(),
+    ));
+    assert_eq!(
+        index_load_findings(&contradicted, BAND_FROM),
+        vec![IdentityFinding::LoadEffectUnexplained {
+            load_frame: dead.frame,
+            load_site: dead.site.clone(),
+            slot: dead.slot,
+            loaded: dead.post & 0x7f,
+            read_frame: 5600,
+            read: 0x7f,
+        }],
+        "the band's own dead load, given a contradicting read"
+    );
+    assert_eq!(
+        index_load_measures(&contradicted, BAND_FROM).dead_loads,
+        Vec::new()
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 8. the structural half: who is allowed to hold the raw byte at all
+// ---------------------------------------------------------------------------
+
+/// Only `trace` (decoder) and `golden_audit` (auditor) name the raw routing-index
+/// types. Everything else in the crate — `param`'s residency, `motion`'s arithmetic,
+/// `game`'s phases — does not, and that is the load-bearing answer to P5b67's warning:
+/// a module that cannot see a bit-7 write cannot count it as a handler change.
+#[test]
+fn only_the_decoder_and_the_auditor_name_the_raw_index_bytes() {
+    let findings = raw_index_consumer_findings(
+        SNAPSHOT,
+        LIB_SOURCE,
+        RAW_INDEX_TYPES,
+        RAW_INDEX_CONSUMER_MODULES,
+    );
+    assert_eq!(findings, Vec::new(), "no other module names the channel");
+    assert_eq!(
+        RAW_INDEX_CONSUMER_MODULES,
+        &["golden_audit", "trace"],
+        "widening this list is a deliberate act and belongs in a commit message"
+    );
+    assert!(RAW_INDEX_TYPES.contains(&"IndexWrite"));
+}
+
+/// The scan is not a tautology: a module that starts naming the byte is reported, and
+/// a listed consumer that stopped naming it is reported too.
+#[test]
+fn the_raw_index_consumer_scan_fires_in_both_directions() {
+    let planted = [("param", "pub fn hold(w: IndexWrite) -> u8 { w.slot }\n")];
+    assert_eq!(
+        raw_index_consumer_findings(
+            &planted,
+            LIB_SOURCE,
+            RAW_INDEX_TYPES,
+            RAW_INDEX_CONSUMER_MODULES
+        ),
+        vec![RawIndexFinding::NamedOutsideConsumers {
+            module: "param".to_string(),
+            name: "IndexWrite",
+        }]
+    );
+    let silent = [("trace", "pub fn nothing() {}\n")];
+    assert_eq!(
+        raw_index_consumer_findings(
+            &silent,
+            LIB_SOURCE,
+            RAW_INDEX_TYPES,
+            RAW_INDEX_CONSUMER_MODULES
+        ),
+        vec![RawIndexFinding::ConsumerNamesNoRawIndex {
+            module: "trace".to_string(),
+        }]
+    );
+    // A module lib.rs does not declare is not compiled, so naming the types there is
+    // not a claim about this crate.
+    let phantom = [("not_a_module", "pub fn w(x: IndexWrite) {}\n")];
+    assert_eq!(
+        raw_index_consumer_findings(
+            &phantom,
+            LIB_SOURCE,
+            RAW_INDEX_TYPES,
+            RAW_INDEX_CONSUMER_MODULES
+        ),
+        Vec::new()
+    );
+}
+
+/// This suite's snapshot is a handwritten list, which is the shape P5c16 rejected;
+/// pinned against `lib.rs`, a module added to the crate without joining the list
+/// reddens this test instead of escaping the scan.
+#[test]
+fn the_snapshot_covers_every_compiled_module() {
+    let snapped: BTreeSet<&str> = SNAPSHOT.iter().map(|(module, _)| *module).collect();
+    let declared: BTreeSet<String> = declared_modules(LIB_SOURCE).into_iter().collect();
+    let declared_names: BTreeSet<&str> = declared.iter().map(String::as_str).collect();
+    assert_eq!(
+        snapped,
+        declared_names,
+        "snapshot {} modules, lib.rs declares {}",
+        snapped.len(),
+        declared_names.len()
+    );
+    assert!(snapped.len() >= 26);
+}
+
+// ---------------------------------------------------------------------------
+// 9. the register: the delay stays open rather than becoming an assumption
+// ---------------------------------------------------------------------------
+
+/// The routing index's open rows are well-formed, every one of them still open, and
+/// opening these channels still retires no requirement row.
+#[test]
+fn the_load_register_is_wellformed_and_stays_open() {
+    assert_eq!(
+        lifecycle_findings(INDEX_LOAD_ROWS, SNAPSHOT, LIB_SOURCE),
+        Vec::new(),
+        "rows point at things that exist and name a checkable exit"
+    );
+    assert_eq!(INDEX_LOAD_ROWS.len(), 3);
+    for row in INDEX_LOAD_ROWS {
+        assert!(
+            matches!(row.status, RowStatus::Unmodelled { .. }),
+            "{} crossed the modelling line; the evidence for that belongs in the commit \
+             message, not in a silent edit",
+            row.id
+        );
+    }
+    assert!(PARAM_REQUIREMENTS
+        .iter()
+        .all(|row| row.satisfied_by.is_none()));
 }
