@@ -1459,7 +1459,8 @@ pub struct ShellCollisionWorld<'a> {
 /// the `$6CD5`/`$6CD6` pair and the RNG/cursor they move) stay out of this
 /// entry point — pass [`ShellTails`] to [`update_shells_with_tails`] for the
 /// frame that models them. The per-slot XOR erase (`$5ECA`) and the final XOR
-/// draw (`$5F9B`) stay out of both: rendering, with no domain byte.
+/// draw (`$5F9B`) stay out of both — a [`FrameFeed::Resolver`] feed paints
+/// nothing. [`update_shells_with_page`] is the entry that runs them.
 pub fn update_shells_with_collisions(
     shells: &mut [Shell; SHELL_SLOTS],
     steerable: u8,
@@ -1468,7 +1469,14 @@ pub fn update_shells_with_collisions(
     probe: impl Fn(u8, u8) -> bool,
 ) {
     let mut probe = probe;
-    shell_frame(shells, steerable, gun_angle, world, None, &mut probe);
+    shell_frame(
+        shells,
+        steerable,
+        gun_angle,
+        world,
+        None,
+        FrameFeed::Resolver(&mut probe),
+    );
 }
 
 /// [`update_shells_with_collisions`] with the screen carried as **domain
@@ -1492,7 +1500,11 @@ pub fn update_shells_with_collisions(
 /// not drawing during the routine; a real frame's per-step erase (`$5ECA`) and
 /// draw (`$5F9B`) legs mutate the page between steps, so an entry-time snapshot
 /// goes stale inside the frame. How stale is measured by the frame-level feed
-/// tests, not assumed here — see the evaluation doc's P72b entry.
+/// tests, not assumed here — see the evaluation doc's P72b entry. This variant
+/// cannot do better: it takes the page immutably, so it *has* no pixels to
+/// repaint. [`update_shells_with_page`] is the variant without the caveat — the
+/// page there is the page at the probe by construction, because the two passes
+/// write the same bytes the probe reads.
 ///
 /// # Panics
 ///
@@ -1515,6 +1527,55 @@ pub fn update_shells_with_screen(
     screen: &Screen,
 ) {
     update_shells_with_collisions(shells, steerable, gun_angle, world, screen.as_probe());
+}
+
+/// [`update_shells_with_collisions`] with the HIRES page as **domain state the
+/// routine itself paints** — P77, the first drawer that runs on every frame a
+/// shell is in flight.
+///
+/// Same motion, same probe gate, same ordered parity legs, plus the two legs
+/// every other entry left out: [`shell_pixel_pass`] at the record's entry pixel
+/// before the step loop (`$5ECA`) and at the exit pixel after the budget runs out
+/// (`$5F9B`). Because the page is the one thing both the passes and the probe
+/// touch, the freshness question P71 had to measure from outside has no place to
+/// live here: the probe at step *k* reads the page the entry erase and the
+/// earlier slots' exit draws already changed, exactly as `and ($76),Y` does.
+///
+/// # What this buys, and what it does not
+///
+/// Pinned in `sabotage-semantic`'s `domain_shell_page_tests` against the machine
+/// at `$5EAC`: every page byte a frame toggles, on a page the domain started from
+/// the machine's own bytes.
+///
+/// Out, unchanged from [`update_shells_with_collisions`]: the hit tails
+/// ([`ShellTails`] still pairs with the resolver feed, not with a page), the
+/// `$5C12` score digits and every other drawer. A frame whose page is fully
+/// accounted for by this entry is a frame with shells and nothing else drawing.
+///
+/// # Panics
+///
+/// As [`update_shells_with_screen`] on a row past the line table, and as
+/// [`update_shells`] on `steerable`/`gun_angle` outside their contracts. The
+/// entry erase runs on the record's stored position *before* the boundary checks,
+/// so a record with `y_hi >= $BE` panics here the same way it would make the
+/// machine XOR a byte off the end of the row table's intended range; no natural
+/// launch leaves such a record (`fire_shell` stores the muzzle, and the previous
+/// frame's retirement clears the slot).
+pub fn update_shells_with_page(
+    shells: &mut [Shell; SHELL_SLOTS],
+    steerable: u8,
+    gun_angle: u8,
+    world: &mut ShellCollisionWorld<'_>,
+    page: &mut Screen,
+) {
+    shell_frame(
+        shells,
+        steerable,
+        gun_angle,
+        world,
+        None,
+        FrameFeed::Page(page),
+    );
 }
 
 /// Which family a shell hit tail served, in the machine's test order
@@ -1739,6 +1800,79 @@ impl<'a> ShellTails<'a> {
     }
 }
 
+/// `$5ECA-$5ED0` and `$5F9B-$5FA0`: the shell leg's **one-pixel** HIRES pass.
+///
+/// Both legs are the same three instructions, differing only in where the index
+/// comes from. `@EraseShell` takes the x-hi from the record (`$5EB6 LDX $42F6,Y`)
+/// and the row from `shell_y_hi` (`$5EB9-$5EC4` resolves `hires_addr[y_hi]` into
+/// `$77:$76`); the budget-exhausted draw takes the x-hi from `$7D` and the row
+/// from the latch, which is why it lands on the *final* pixel. Both then run
+/// `LDY $4EDE,X` / `LDA $4FF6,X` / `EOR ($76),Y` / `STA ($76),Y` — one byte, one
+/// bit, the same address law as [`Screen::pixel_addr`] and the same merge as
+/// [`Screen::xor_draw`] with a one-byte sprite that [`muzzle_flash_pass`] uses.
+///
+/// Two consequences of the merge being an XOR, both measured rather than assumed:
+///
+/// - **an "erase" on a dark page lights a pixel.** The machine's own P64 fixtures
+///   note it (fixture witness ④), and it is why the entry pass is not optional
+///   bookkeeping: skip it and the page differs from the machine's by exactly the
+///   entry pixels of the live slots.
+/// - **a shell that does not move a whole pixel draws back over its own erase.**
+///   When the per-step delta's integer bytes are zero on both axes the last
+///   probe, the erase and the draw are all the same cell, and the page ends the
+///   frame as it started — the frame is *silent* on the page without the page
+///   being untouched by the routine.
+///
+/// # Panics
+///
+/// Through [`Screen::pixel_addr`] / [`Screen::xor_draw`] on an x outside the x
+/// tables or a row outside the line table. The exit draw is safe by construction
+/// (the step loop retires at `x_hi == 0` and `y_hi >= $BE` first); the entry erase
+/// runs on whatever the record holds, and [`update_shells_with_page`] documents
+/// what that means for an out-of-contract record.
+pub fn shell_pixel_pass(page: &mut Screen, x_hi: u8, y_hi: u8) -> bool {
+    let x = u16::from(x_hi);
+    page.xor_draw(Screen::pixel_addr(y_hi, x), &[x_pixel_mask(x)])
+}
+
+/// Where one `$5EAC` frame gets its probe answers — and whether it paints.
+///
+/// The two variants are the two postures this routine has had since P68:
+///
+/// - [`FrameFeed::Resolver`] states the answer from outside. The page, if the
+///   caller has one, is not in the domain's hands, so the two [`shell_pixel_pass`]
+///   legs do not run and the caller's answers are its own. Feeding an entry-time
+///   page snapshot through this variant is precisely the stale feed P71 measured
+///   (`stale_gate_flipped`), which is why that feed stays on this variant.
+/// - [`FrameFeed::Page`] puts the page in the routine. The probe reads it through
+///   [`Screen::probe_pixel`] and the passes write it through
+///   [`shell_pixel_pass`], so the byte step *k* consumes already carries the
+///   current slot's entry erase and the earlier slots' exit draws. There is no
+///   second copy to go stale.
+pub enum FrameFeed<'a> {
+    /// Caller-resolved probe answers; no page, so no pixel passes.
+    Resolver(&'a mut dyn FnMut(u8, u8) -> bool),
+    /// The live page: probes read it, `$5ECA`/`$5F9B` write it.
+    Page(&'a mut Screen),
+}
+
+impl FrameFeed<'_> {
+    /// `$5F70 and ($76),Y`, on whatever this feed answers from.
+    fn lit(&mut self, x_hi: u8, y_hi: u8) -> bool {
+        match self {
+            Self::Resolver(resolve) => resolve(x_hi, y_hi),
+            Self::Page(page) => page.probe_pixel(y_hi, u16::from(x_hi)),
+        }
+    }
+
+    /// The one-byte XOR at `(x_hi, y_hi)`; a no-op while the page is outside.
+    fn paint(&mut self, x_hi: u8, y_hi: u8) {
+        if let Self::Page(page) = self {
+            shell_pixel_pass(page, x_hi, y_hi);
+        }
+    }
+}
+
 /// `$5EAC-$5FCE`: the eight-slot shell frame — motion, the two boundary
 /// retirements, the probe gate, the ordered parity legs and (optionally) the
 /// hit tails — shared by [`update_shells_with_collisions`] and
@@ -1757,7 +1891,7 @@ fn shell_frame(
     gun_angle: u8,
     world: &mut ShellCollisionWorld<'_>,
     mut tails: Option<&mut ShellTails<'_>>,
-    probe: &mut dyn FnMut(u8, u8) -> bool,
+    mut feed: FrameFeed<'_>,
 ) {
     assert!(
         steerable <= 1,
@@ -1774,6 +1908,12 @@ fn shell_frame(
             continue;
         }
         let (dx, dy, steps) = shell_motion_latch(shell, steerable, gun_angle);
+        // `$5ECA-$5ED0` `@EraseShell`, **before** the step loop: the pixel at the
+        // record's pre-motion position goes through [`shell_pixel_pass`]. It runs for
+        // every active slot, so a shell that retires on its very first step has
+        // already toggled that byte — and the retirement never takes it back, because
+        // `$5FBB` writes only the record.
+        feed.paint(shell.x.hi, shell.y.hi);
         // The machine integrates through the zero-page latches ($7D-$80);
         // the record only sees the write-back at $5FA2 when the shell
         // survives the budget.
@@ -1795,7 +1935,7 @@ fn shell_frame(
                 retired = true;
                 break;
             }
-            if !probe(x_hi, y_hi) {
+            if !feed.lit(x_hi, y_hi) {
                 // `$5F72` BEQ @NoColl: the pixel is dark, the parity leg
                 // never runs.
                 continue;
@@ -1916,6 +2056,11 @@ fn shell_frame(
         if retired {
             shell.active = 0;
         } else {
+            // `$5F9B-$5FA0`: the budget ran out, so the exit pixel goes through
+            // the same one-byte XOR pass, at the position the `$5FA2` write-back is
+            // about to store. A retired shell never gets here (`$5FBB` writes only
+            // the record), and the draw uses the *final* latches, not the entry ones.
+            feed.paint((x >> 8) as u8, (y >> 8) as u8);
             shell.x = Fixed8x8::from_raw(x);
             shell.y = Fixed8x8::from_raw(y);
         }
@@ -1968,7 +2113,14 @@ pub fn update_shells_with_tails(
     tails: &mut ShellTails<'_>,
     mut probe: impl FnMut(u8, u8) -> bool,
 ) {
-    shell_frame(shells, steerable, gun_angle, world, Some(tails), &mut probe);
+    shell_frame(
+        shells,
+        steerable,
+        gun_angle,
+        world,
+        Some(tails),
+        FrameFeed::Resolver(&mut probe),
+    );
 }
 /// The state `fire_shell` touches: the shell records, the launch angle and
 /// the gun-destroy gate (read), the RNG and the score (written).
@@ -6272,6 +6424,206 @@ mod shell_collision_tests {
         assert_eq!(shells[0].x, Fixed8x8::new(0x10, 0x00));
         assert_eq!(shells[0].y, Fixed8x8::new(0x30, 0x00));
         assert_eq!(paras[0].status, 0);
+    }
+
+    /// The page bytes a frame changed, as offsets into the page.
+    fn paint_offsets(page: &Screen, base: &Screen) -> Vec<usize> {
+        let mut out: Vec<usize> = page
+            .page()
+            .iter()
+            .zip(base.page())
+            .enumerate()
+            .filter(|(_, (a, b))| a != b)
+            .map(|(offset, _)| offset)
+            .collect();
+        out.sort_unstable();
+        out
+    }
+
+    fn page_offsets(addr: u16) -> usize {
+        usize::from(addr.wrapping_sub(crate::screen::HIRES_PAGE_BASE))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn run_page_case(
+        shells: &mut [Shell; SHELL_SLOTS],
+        steerable: u8,
+        gun_angle: u8,
+        paras: &mut [Para; PARA_SLOTS],
+        bombs: &mut [Bomb; BOMB_SLOTS],
+        fliers: &mut [Flier; FLIER_SLOTS],
+        bitmaps: &[[u8; FLIER_SUB_IMAGE]; FLIER_SLOTS],
+        page: &mut Screen,
+    ) {
+        update_shells_with_page(
+            shells,
+            steerable,
+            gun_angle,
+            &mut ShellCollisionWorld {
+                paras,
+                bombs,
+                fliers,
+                flier_bitmaps: bitmaps,
+            },
+            page,
+        );
+    }
+
+    /// `$5ECA`/`$5F9B` on their own: one byte, one bit — `LDY $4EDE,X` /
+    /// `LDA $4FF6,X` / `EOR ($76),Y` / `STA ($76),Y`, the same merge as the
+    /// muzzle flash because it is the same four instructions.
+    #[test]
+    fn the_shell_pixel_pass_toggles_exactly_one_pixel() {
+        let mut page = Screen::new();
+        // One pixel per HIRES byte, so Screen::xor_draw's whole-byte contact
+        // answer means the pixel this pass is drawing and nothing else.
+        for (x_hi, y_hi) in [(0x10u8, 0x30u8), (0x10, 0x31), (0x06, 0x2f), (0x40, 0x04)] {
+            let base = Screen::from_page(page.page()).expect("a page copies into a page");
+            let was_lit = shell_pixel_pass(&mut page, x_hi, y_hi);
+            let addr = Screen::pixel_addr(y_hi, u16::from(x_hi));
+            assert!(
+                !was_lit,
+                "(${y_hi:02X},{x_hi:02X}): the pass reported a lit page"
+            );
+            assert_eq!(
+                paint_offsets(&page, &base),
+                vec![page_offsets(addr)],
+                "(${y_hi:02X},{x_hi:02X}): the pass reached past its own byte"
+            );
+            assert_eq!(
+                page.byte_at(addr),
+                x_pixel_mask(u16::from(x_hi)),
+                "(${y_hi:02X},{x_hi:02X}): not the bit the x table gives that pixel"
+            );
+        }
+    }
+
+    /// The erase is an XOR, so on a dark page it **lights** the entry pixel — and
+    /// a shell retired on its first step never gets the `$5F9B` draw that would
+    /// have paired with it. `$5FBB` writes the record only, so the pixel stays.
+    #[test]
+    fn a_retired_shell_still_leaves_its_entry_pixel_toggled() {
+        // The boundary is checked after the step, so a stored dy of zero is what
+        // holds the record at $BE long enough to retire there.
+        let mut shells = slot0(shell(1, (0x10, 0x00), (0xbe, 0x00), (0, 0), (0, 0)));
+        let mut paras = [Para::default(); PARA_SLOTS];
+        let mut bombs = [Bomb::default(); BOMB_SLOTS];
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        let bitmaps = dark_bitmaps();
+        let mut page = Screen::new();
+        run_page_case(
+            &mut shells,
+            0,
+            4,
+            &mut paras,
+            &mut bombs,
+            &mut fliers,
+            &bitmaps,
+            &mut page,
+        );
+        assert_eq!(shells[0].active, 0, "y_hi $BE retires on the first step");
+        assert_eq!(
+            paint_offsets(&page, &Screen::new()),
+            vec![page_offsets(Screen::pixel_addr(0xbe, 0x10))],
+            "the entry pass ran; the exit pass is past the break"
+        );
+    }
+
+    /// A survivor's frame is **two** XORs and nothing else. The probe only reads,
+    /// so with an empty board the whole page consequence of `$5EAC` is the entry
+    /// pixel and the exit pixel — and the exit pixel is the latch position the
+    /// `$5FA2` write-back stores, not the last cell the loop probed.
+    #[test]
+    fn a_surviving_shell_frame_paints_its_entry_and_exit_pixels_only() {
+        let mut shells = slot0(rising_shell());
+        let mut paras = [Para::default(); PARA_SLOTS];
+        let mut bombs = [Bomb::default(); BOMB_SLOTS];
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        let bitmaps = dark_bitmaps();
+        let mut page = Screen::new();
+        run_page_case(
+            &mut shells,
+            0,
+            4,
+            &mut paras,
+            &mut bombs,
+            &mut fliers,
+            &bitmaps,
+            &mut page,
+        );
+        assert_eq!(shells[0].y, Fixed8x8::new(0x24, 0x00), "twelve rows up");
+        assert_eq!(
+            paint_offsets(&page, &Screen::new()),
+            {
+                let mut want = vec![
+                    page_offsets(Screen::pixel_addr(0x30, 0x10)),
+                    page_offsets(Screen::pixel_addr(0x24, 0x10)),
+                ];
+                want.sort_unstable();
+                want
+            },
+            "one entry pixel, one exit pixel, nothing else"
+        );
+    }
+
+    /// P77's reason for existing. A shell whose vector moves it no whole pixel
+    /// never leaves its own byte: `$5ECA` toggles the very cell every step then
+    /// probes, so on a dark page the **erase is what opens the gate**. Feed the
+    /// same frame an entry-time page from outside and the gate never opens — the
+    /// two feeds disagree about whether the para keeps its chute, which is the
+    /// staleness P71 measured, now with a witness inside the domain.
+    #[test]
+    fn the_probe_reads_the_pixel_the_entry_erase_just_painted() {
+        let mut shells = slot0(shell(1, (0x10, 0x00), (0x2c, 0x00), (0, 0), (0, 0)));
+        let mut paras = [para(1, 3, 0x2a); PARA_SLOTS];
+        let mut bombs = [Bomb::default(); BOMB_SLOTS];
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        let bitmaps = dark_bitmaps();
+        let mut page = Screen::new();
+        run_page_case(
+            &mut shells,
+            0,
+            4,
+            &mut paras,
+            &mut bombs,
+            &mut fliers,
+            &bitmaps,
+            &mut page,
+        );
+        assert_eq!(
+            shells[0].active, 0,
+            "the gate opened on the shell's own erase"
+        );
+        assert_eq!(paras[0].status, 0xff, "dy 2 is a chute row");
+        assert_eq!(
+            paint_offsets(&page, &Screen::new()),
+            vec![page_offsets(Screen::pixel_addr(0x2c, 0x10))],
+            "the page ends holding the pixel the erase made, because the gate it \
+             opened retired the shell before any draw could pair with it"
+        );
+
+        // The same frame, fed the page as it was when the routine began.
+        let mut shells = slot0(shell(1, (0x10, 0x00), (0x2c, 0x00), (0, 0), (0, 0)));
+        let mut paras = [para(1, 3, 0x2a); PARA_SLOTS];
+        let mut bombs = [Bomb::default(); BOMB_SLOTS];
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        update_shells_with_screen(
+            &mut shells,
+            0,
+            4,
+            &mut ShellCollisionWorld {
+                paras: &mut paras,
+                bombs: &mut bombs,
+                fliers: &mut fliers,
+                flier_bitmaps: &bitmaps,
+            },
+            &Screen::new(),
+        );
+        assert_eq!(
+            shells[0].active, 1,
+            "a snapshot cannot see the routine's own paint"
+        );
+        assert_eq!(paras[0].status, 1, "and the para keeps its chute");
     }
 }
 

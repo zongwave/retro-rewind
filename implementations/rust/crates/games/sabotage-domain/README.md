@@ -628,13 +628,56 @@ run: every byte any frame touched is inside the fire leg's own reach — one of 
 scoreboard's four columns, or the muzzle pixel — which is the kind of check that survives
 a glyph-table change without going falsely green.
 
+P77a takes in the two passes the shell leg itself runs on **every frame a shell is in
+flight**. `shell_pixel_pass` is `$5ECA-$5ED0` (`@EraseShell`) and `$5F9B-$5FA0` at the same
+time: `LDY $4EDE,X` / `LDA $4FF6,X` / `EOR ($76),Y` / `STA ($76),Y` — one byte, one bit,
+the same address law as `pixel_addr` and the same merge as `xor_draw` with a one-byte
+sprite. The two legs differ only in where the index comes from: the erase reads the
+record (`$5EB6 LDX $42F6,Y`), the draw reads `$7D` and the latch, which is why it lands on
+the *final* pixel. `update_shells_with_page` runs the frame with the page inside the
+routine — erase before the step loop, probe gate through `probe_pixel`, draw when the
+budget runs out without retiring — and the frame takes a two-variant `FrameFeed`:
+`Resolver` states answers from outside and paints nothing (the posture every earlier
+entry keeps), `Page` carries the page. That is the point of the batch: P71 had to measure
+how stale an entry-time page snapshot goes *inside* the routine, and on the `Page` feed
+there is no second copy left to go stale, because the byte step *k* consumes already
+carries this slot's entry erase and the earlier slots' exit draws.
+
+Two consequences of the merge being an XOR, both measured rather than assumed:
+
+- **an "erase" on a dark page lights a pixel**, and retirement never takes it back —
+  `$5FBB` writes only the record, and the draw sits after the `break`. A shell that
+  leaves through the top ends the frame with a lit pixel where it used to be, and the
+  test suite calls that out as the expected page, not an exception.
+- **a shell that moves less than a pixel draws back over its own erase.** When the per-step
+  delta's integer bytes are zero on both axes, the last probe, the erase and the draw are
+  the same cell: the frame is *silent* on the page without the routine having left the page
+  alone. The dark-page and lit-page fixtures are both required to tell those apart.
+
+The costliest finding was about the harness, not the rule. Seeding that zeroes
+`$5000-$6000` as the shrapnel pool also zeroes `$4FF6`, the x-to-pixel-mask table: the
+machine then carries mask `$00`, neither pass draws, and **both directions of the
+comparison go green** while the records keep moving (`col[16]=03`, `mask[16]=00`, an empty
+page-diff set). The clear now starts at the pool's real head (`$5850`, 14 records x 12
+bytes) and the seed asserts `xc_to_pixel[16] != 0` before a case is allowed to run.
+
+`domain_shell_page_tests` (5 cases) checks the whole 8 KiB with **no exempt addresses**
+against the machine at `$5EAC`, from a dark page and a lit one, including the retired-at-
+the-top case and a steered run whose empty slots must not move a byte; `domain_shell_tests`
+gains 4 unit cases, one of which is the freshness witness — because the erase cell *is* the
+probe cell, on a dark page it is the shell's own erase that opens the gate, so the same
+record fed to `update_shells_with_page` strips a para's chute and retires the shell while
+the same record fed to `update_shells_with_screen` with an entry-time snapshot does nothing
+at all.
+
 Still out: `init_game` (`$5CEC`, the opening digits) and the para/flier/shrapnel tails
 still have no page in their frames, so a page the domain advances carries score digits only
 where a bomb kill or a shot moved them; and `redraw_gun` and the shell, shrapnel, para and
 flier drawers remain outside the domain. The muzzle flash is no longer on that list — but
 the zero-exemption frame above is one seeded frame in which the fire leg is the page's only
-writer, not a statement about every frame, and page freshness across frames (P71) is still
-unmeasured.
+writer, not a statement about every frame, P77a put the shell leg's own two passes
+in the routine, but the shell frame is still outside the tick (`$4263`), so a page the domain
+advances from frame to frame is still a page the fire leg drew.
 
 ## Snapshot shape
 

@@ -1,5 +1,20 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-13 P77a sabotage-domain D4 第七十片：**炮弹腿的两遍页面画法进域**——`$5ECA` 入口擦 / `$5F9B` 出口画（`shell_pixel_pass`＋`update_shells_with_page`，域 +4／语义 +5，机器侧 5 例整页零豁免）
+
+- **动机（用户点名的方向＋P76b 的 (a)）**：要把"画、擦、探测、击杀"按真实帧内序接进帧模型，先得有**每帧都画**的画手在域里。炸弹的擦/画两遍 P74b 已经建过，炮弹腿一直留在门外（P63 起 `probe` 是 caller 给的闭包，P72b 只把**地址律**搬进 `Screen::probe_pixel`，页面仍是只读）。本批把这两遍建进域：`shell_frame` 现在按程序序在步进循环**之前**擦记录原位、预算耗尽**之后**画终点位，探针读的就是这遍刚写过的字节。
+- **机器读法**：两条腿是同四条指令，只差索引来源。`@EraseShell $5EB6-$5ED0`：`LDX $42F6,Y` 取记录 x_hi、`$5EB9-$5EC4` 用 `shell_y_hi` 查 `$4D5E/$4E1E` 组 `$77:$76`，再 `LDY $4EDE,X / LDA $4FF6,X / EOR ($76),Y / STA ($76),Y`；预算尽的 `@ExitDraw $5F9B-$5FA0` 用 `$7D`/`$7F` **闩锁**值 ⇒ 画在**终点**（不是最后探测的那格）。所以整个地址律＝`Screen::pixel_addr`、合并＝一格 `Screen::xor_draw`，与 P75b 的 `muzzle_flash_pass` 同一个原语。
+- ★**机器新事实①（暗页上"擦"＝点亮，而退役不收回）**：`$5FBB @DisableShell` 只写记录，`$5F9B` 在 `break` 之后 ⇒ 第一步步就退役的弹在原地**留一个亮点**。证人 `a_shell_retired_at_the_top_leaves_the_erased_pixel`（整页对拍＋改动集合恰为那一字节）。
+- ★**机器新事实②（不动整像素的弹，这一帧页面"静音"但不是没被动过）**：每步位移整数字节为 0 时擦与画落在**同一格**，页面回到起手值。`a_standing_shell_on_its_own_pixel_matches_the_machine` 特意从"那一格是亮的"起手，让两边各自 XOR 两次——"抵消"与"没画"在页面上长得一样，起手值就是分辨两者的读数。
+- ★**机器新事实③（★擦除格＝探针格 ⇒ 是自己擦出来的亮打开了 gate）**：同一个 `$42F5` 记录跑两个入口——带页面的 `update_shells_with_page` 里，擦点亮原位后第 1 步探针就读到亮、伞兵被剥掉降落伞（`status←$FF`）并退役；喂**入口快照**的 `update_shells_with_screen` 里 gate 一次没开、伞兵与炮弹都原样。P71 从外面量的 staleness（`stale_gate_flipped`）从此在**域内**有了可复算的证人，而 `FrameFeed::Resolver` 的文档写明它正是那种过期喂法。
+- ★**量具自纠（本批最贵的一条）**：首版播种把 `$5000-$6000` 当"破片池"整片清零，正好盖掉 `$4FF6` 起的 `xc_to_pixel` 表 ⇒ 机器拿掩码 `$00` 去做 XOR，**两遍都不画**，整页对拍会同时朝两个方向假绿（读数：`col[16]=03 mask[16]=00`、页面改动集合为空、而记录确实在动）。破片池头是 `$5850`（14×12），现在播种后断言 `xc_to_pixel[16] != 0`，让"表还在"成为前置条件而不是运气。
+- **顺手同步两处旧口径**：`update_shells_with_collisions` 文档里"两遍都不在域内"改成"Resolver 喂法不画；带页面的入口画"；`update_shells_with_screen` 的 #Page freshness 段落补一句"这一版做不到不过期，因为它拿的是只读页面"，并指向没有这条限制的入口。
+- **门禁**：domain lib **323（319+4）**／semantic lib **352（347+5）**／集成 `golden`·`smoke`·`tape_digest` 各 1／fmt `--check` 净／clippy `-p sabotage-domain --all-targets` **0** 且 `-p sabotage-semantic --all-targets` 指到本批文件 **0**／`cargo doc -p sabotage-domain --no-deps` **20**＝基线／`bash tools/check_generated.sh` 两 OK。
+- **本批不证明**：★五条机器侧用例全是**直接调用 `$5EAC`**（哨兵 `$02FF`／RTL 落 `$0300`）⇒ 帧里没有别的过程，**没证明**这遍与开火画、记分板画在同一帧内的先后；页面只有这一个画手是**构造**出来的（板子清空正是为了让 gate 不能退役、把尾挡在像素判据之外）；`update_shells_with_tails` 仍只配 Resolver，"尾＋页面同时活"的入口还没有；`clock::tick` 整帧仍不带页面；伞兵/飞机/破片/`redraw_gun`/`init_game` 五个画手照旧域外；`$42F5` 记录里窗口字节的归属没碰。
+- **写集**：`sabotage-domain/src/updates.rs`（`shell_pixel_pass`＋`FrameFeed{Resolver,Page}`＋`update_shells_with_page`；`shell_frame` 探针改走 feed、入口擦/出口画按程序序落位；两段文档口径同步；+4 域内单测）＋ `sabotage-domain/src/lib.rs`（3 个导出）＋ `sabotage-semantic/src/domain_shell_page_tests.rs`（新，5 例：暗页上升／亮格上升／本格亮着站着／顶部退役＋一颗旅行中的弹／舵控 8 步＋空槽不碰任何字节）＋ `sabotage-semantic/src/lib.rs`（一行 mod）＋ README HIRES 节 ＋ 评估文档 P77a 段 ＋ 本段。**没碰** `doubledragon_js/**`、`double-dragon-ii/**`、仓库根 `HANDOFF.md`、`crates/machine/**`。
+- **下一步**：(a) **P77b＝放开 `$4263`**，让 `update_shells` 真进帧：真帧序是 `$4135` 先 `check_button`/开火（画枪口与记分板）、`$413B` 就 `update_shells` 把**这一帧刚生成的那颗弹**擦一遍画一遍，`$427D`/`$415C` 再两拍 `check_button`——这是第一个每帧都画的画手在帧模型里跑，判据仍是每帧整页 8 KiB 零豁免；(b) 尾＋页面同活的入口；(c) `init_game $5CEC`／`redraw_gun $4624`。
+
+
 ## 2026-12-13 P76b sabotage-domain D4 第六十九片：**把跨帧判据推到 90 帧，量出它的边界在哪**——八发之后棋盘满、页面从此**整帧静音**（`domain_fire_tests` +1 例，纯测试侧）
 
 - **动机（P76a 留下的"不证明"第一条）**：P76a 只跑到 12 帧，我在文档里写明"第 13 帧以后会不会冒出未建模画手**没测**"。本批就是去量这条边界：同一张种子一路跑到 **90 帧**，每帧结束都问一次整页 8 KiB 零豁免。
