@@ -1444,6 +1444,17 @@ P74e 的画手是在**一个击杀帧**里被验的——一个分数、一次 `
 门禁：**semantic lib 334（330+4）**／domain lib 313（本批零改动）／集成三件各 1／fmt 净／clippy `-p sabotage-domain --all-targets` **0** 且 `-p sabotage-semantic --all-targets` 指到本批文件 **0**（顺带清掉本模块 6 处 `useless_conversion`）／`cargo doc -p sabotage-domain --no-deps` **20**＝基线／`check_generated.sh` 两 OK。
 本批**不**证明：★只钉了画手本身——`reduce_score`（`$5BE6`，每开一火扣 1，两次调它）与 `init_game`（`$5CEC` 开局画分数）仍无带页面的路径；融合臂等价不在此重复；`SCORE_GLYPHS` 在域里是开机快照、机器那张表在 **RAM**（逐字节相同由 P74e 的 `domain_screen_pin_tests` 钉）；伞兵/飞机/炮弹/`redraw_gun` 画手、`$41E8` 尾、`$42F5` 归属、页面新鲜度（P71）照旧在域外。
 
+**—P75a 落地（扣分腿带上页面：`reduce_score` `$5BE6-$5C11` ＝ `reduce_score_with_screen`，`FireWorld::screen` 让开火自己画/擦）**：
+P74g 钉的是画手，剩下的问题是"谁调用它并把页面带进来"。本批接上机器的第二条腿——每一发炮弹扣一分的那个 `JSR $5E7B`。
+★它不是 `increase_score` 去掉符号：`$5C04 BCS` 借位时 `$5C06-$5C0D` 先把 `$42EB/$42EC` 写成 `$00/$00`，`$5C0E` 才画 ⇒ **钳位在第二遍画之前**，页面上留下的是零分记分板而不是负的中间值；这正是照反汇编抄域实现最容易写反的次序，所以本批把"借位"当成独立的页面判据来量。
+域入口 `reduce_score_with_screen(page, score, delta)`＝画旧 → `subtract_score_clamped` → 画新，**不接 RNG**（`$5BE6` 体内没有任何 RNG 写，与 `increase_score` 的 `$5BBE` 成对）。
+接线用 `FireWorld::screen: Option<&mut Screen>`：`Some` 走该入口，`None` 走原来那条 `subtract_score_clamped`，两边共用同一份算术（域单测把 4×3 对分数/减数逐个钉成相等）；`clock::tick` 的 `fire_shell_now` 传 `None`，整帧读数一字未动。
+★语义侧 6 例（`domain_score_reduce_tests`）按游戏的方式调它（A＝减数低字节、X＝高字节，返回桩摆好）：两条各 100 对的扫描（100 个分数各减 1／一个分数减 100 个减数）整页 8 KiB 零豁免逐字节比且**分数对一起比**；
+两种起点——**暗页**（两遍画都留在页面上，对算术最严）与**活页**（先用机器自己的 `$5C12` 把旧数字画上去再减 ⇒ `$5BEC` 真的是擦；种子取自机器而非域，避免自证）；
+借位用例的亮点集合**恰好**是 `SCORE_ROW_BASES + $14` 七个地址；减数为 0 时暗页仍是暗的（例程总是画两遍）；接线证人——给 `fire_shell_step` 一面页并先播旧数字，一火后页面恰等于新数字的渲染、连开两火仍是第二帧的数字；两道早退（`$42E8` 门／满膛）都在 `$5E7B` 之前 ⇒ 不画也不扣。
+门禁：**domain lib 316（313+3）**／**semantic lib 340（334+6）**／集成三件各 1／fmt 净／clippy `-p sabotage-domain --all-targets` **0** 且 `-p sabotage-semantic --all-targets` 指到本批文件 **0**／`cargo doc -p sabotage-domain --no-deps` **20**＝基线／`check_generated.sh` 两 OK。
+本批**不**证明：`init_game`（`$5CEC`）开局画分数的页面后果；伞兵/飞机/炮弹/破片加分腿仍走无页 `increase_score`；`clock::tick` 整帧仍不带页面；★开火帧的**整页**对拍仍做不到——`$5E5B-$5E67` 枪口闪是未建模画手，故机器侧证据用直接调用而非整帧；`redraw_gun` 与其余画手；`$41E8` 尾；页面新鲜度（P71）。
+
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。
 

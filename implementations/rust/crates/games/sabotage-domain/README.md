@@ -554,6 +554,18 @@ The wiring is in one place: `bomb_shot_tail` takes the page and pays its `+$19` 
 order. The page-less `increase_score` is untouched, so the para and flier tails keep
 their existing behaviour until their frames carry a page.
 
+P75a added the other caller the machine reaches on every shot. `reduce_score_with_screen`
+is `reduce_score` (`$5BE6-$5C11`): `$5BEC` draws the old digits, `SED` and two `SBC`
+subtract, `$5C04 BCS` either keeps the result or — on a borrow — `$5C06-$5C0D` stores
+`$00/$00`, and `$5C0E` draws **whatever the pair holds now**. The clamp is therefore a page
+event: a score below the subtrahend draws a zero scoreboard, not the negative intermediate.
+`FireWorld::screen` carries it — `fire_shell_step`'s `$5E7B` pays through that entry when
+the caller owns a page, and with `screen: None` (the `clock::tick` fire leg, which owns
+none) does the same state work with no page work. `domain_score_reduce_tests` (6 cases)
+calls the routine as the game does, subtrahend in A/X and a return stub on the stack, and
+compares the whole 8 KiB over two hundred score/subtrahend pairs — from a dark page and
+from a live one seeded by the machine's own `$5C12`, so the erase is doing real work.
+
 What it bought is visible in the harness: `domain_bomb_scan_tests` no longer excuses
 **any** page byte — every kill case compares the whole 8 KiB — and the thirteen bytes
 are *predicted*, from the glyph table and the suppression rule alone, before the machine
@@ -561,10 +573,10 @@ is asked: the tens column `4`->`6` differs in all seven rows and the units colum
 `2`->`1` differs in six (byte 4 is `$08` in both glyphs), so 13 is arithmetic rather than
 a constant somebody copied.
 
-Still out: the other score callers (`reduce_score`, `init_game`, the para/flier/shrapnel
-tails) have no page in their frames yet, so a page the domain advances carries score
-digits only where a bomb kill moved them; and `redraw_gun` and the shell, shrapnel, para
-and flier drawers remain outside the domain.
+Still out: `init_game` (`$5CEC`, the opening digits) and the para/flier/shrapnel tails
+still have no page in their frames, so a page the domain advances carries score digits only
+where a bomb kill or a shot moved them; and `redraw_gun` and the shell, shrapnel, para and
+flier drawers remain outside the domain.
 
 ## Snapshot shape
 

@@ -573,6 +573,9 @@ fn fire_shell_now(snapshot: &mut DomainSnapshot) {
         exploding_gun_counter: snapshot.exploding_gun_counter,
         rng: &mut snapshot.rng_state,
         score: &mut snapshot.score,
+        // The tick owns no HIRES page, so the scoreboard redraws that `$5E7B`'s
+        // `JSR $5BE6` performs stay outside this frame (see `FireWorld::screen`).
+        screen: None,
         sound: &mut snapshot.sound_pair,
     });
 }

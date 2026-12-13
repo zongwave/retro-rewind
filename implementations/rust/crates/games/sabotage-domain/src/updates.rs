@@ -1098,6 +1098,35 @@ fn increase_para_score(world: &mut ParaWorld) {
     increase_score(world.rng, world.score, 2);
 }
 
+/// `$5BE6-$5C11`: `ReduceScore` with the page in the caller's hands — the BCD
+/// subtraction with the borrow clamp, and the routine's two `JSR $5C12` calls
+/// around it.
+///
+/// The machine's order: `$5BE6`/`$5BE9` park the subtrahend (A into `$5BE4`, X
+/// into `$5BE5`), `$5BEC` draws the **old** value off the page, `SED` + two `SBC`
+/// (`$5BF0-$5C00`) do the decimal subtraction, `CLD`, then `$5C04 BCS` either
+/// keeps the result or — on a borrow — `$5C06-$5C0D` stores `$00/$00`, and
+/// `$5C0E` draws **whatever the pair holds now**. So the clamp is visible on the
+/// page: a score below the subtrahend draws a zero scoreboard, not the negative
+/// intermediate. That is why this entry redraws from `*score` *after* the clamp
+/// rather than from a separate "result" value.
+///
+/// [`subtract_score_clamped`] is the same arithmetic the no-page callers use, so
+/// a caller owning no page and a caller owning one cannot disagree: the pair, the
+/// RNG and every other byte match, and the page differs by exactly the digits of
+/// the two drawn values.
+///
+/// # Panics
+///
+/// Panics through [`Screen::score_pass`] on a non-decimal nibble, on either side
+/// of the subtraction — including the intermediate one, which is what the machine
+/// would happily have drawn.
+pub fn reduce_score_with_screen(page: &mut Screen, score: &mut Bcd16, delta: Bcd16) {
+    page.score_pass(*score);
+    *score = subtract_score_clamped(*score, delta);
+    page.score_pass(*score);
+}
+
 /// `$4D36` explode_para: a shrapnel burst of type `kind` at the para's own
 /// position with zero velocity biases. The landing path passes 0
 /// (`$4B49`/`$4B55`); the `check_fall_hit` mark passes 1 (`$4D22`).
@@ -1917,6 +1946,12 @@ pub struct FireWorld<'a> {
     pub rng: &'a mut u16,
     /// `$42EB`/`$42EC` — the BCD score.
     pub score: &'a mut Bcd16,
+    /// The HIRES page, when the caller owns one: `$5E7B`'s `JSR $5BE6` draws the
+    /// scoreboard on both sides of its subtraction, so a caller that holds the
+    /// page gets those two passes and a caller that does not (`None`) gets the
+    /// identical score, RNG, records and cycles with no page work. See
+    /// [`reduce_score_with_screen`].
+    pub screen: Option<&'a mut Screen>,
     /// `[$6CD5, $6CD6]` — the sound pair, **read** at `$5E69` before it may
     /// be armed: the tail stores `1/0` only over an idle pair (`BMI` at
     /// `$5E6C`, i.e. any value `>= $80` — the same class `$6C7E` treats as
@@ -1958,8 +1993,9 @@ pub struct FireWorld<'a> {
 ///   launched nothing arms nothing.
 /// - `$5E7B-$5E7F`: `JSR $5BE6` reduce_score with `A = 1`, `X = 0` — the
 ///   score loses one BCD unit, clamped at zero
-///   ([`subtract_score_clamped`](crate::rules::subtract_score_clamped));
-///   the scoreboard redraw stays out.
+///   ([`subtract_score_clamped`](crate::rules::subtract_score_clamped)), drawn on
+///   both sides of the subtraction through [`reduce_score_with_screen`] when
+///   `world.screen` is `Some`; a frame that owns no page leaves the redraw out.
 ///
 /// Returns whether a shell was allocated.
 ///
@@ -2012,8 +2048,15 @@ pub fn fire_shell_step(world: &mut FireWorld<'_>) -> bool {
     if world.sound[0] & 0x80 != 0 || world.sound[0] == 1 {
         *world.sound = [1, 0];
     }
-    // `$5E7B-$5E7F`: reduce_score(1, 0) — clamped at zero.
-    *world.score = subtract_score_clamped(*world.score, Bcd16::new(1, 0));
+    // `$5E7B-$5E7F`: reduce_score(1, 0) — clamped at zero, with `$5BEC`/`$5C0E`
+    // drawing the scoreboard on both sides of the subtraction when the caller
+    // owns the page. Destructured so the page and the score pair can be borrowed
+    // at once; the arithmetic is the same either way.
+    let FireWorld { screen, score, .. } = world;
+    match screen {
+        Some(page) => reduce_score_with_screen(page, score, Bcd16::new(1, 0)),
+        None => **score = subtract_score_clamped(**score, Bcd16::new(1, 0)),
+    }
     true
 }
 
@@ -4866,6 +4909,7 @@ mod fire_shell_tests {
             exploding_gun_counter,
             rng,
             score,
+            screen: None,
             sound,
         };
         fire_shell_step(&mut world)
@@ -4916,6 +4960,75 @@ mod fire_shell_tests {
                 if armed { [1, 0] } else { entry },
                 "entry {entry:02x?}: arm branch"
             );
+        }
+    }
+
+    /// `$5BEC`/`$5C0E`: the reduce draws on **both** sides of the subtraction, so a
+    /// page that held the old digits ends holding the new ones — not their XOR, and
+    /// not the old ones still lit.
+    #[test]
+    fn a_reduction_swaps_the_scoreboard_digits_for_the_new_ones() {
+        let score = Bcd16::new(0x34, 0x12);
+        let mut page = Screen::new();
+        page.score_pass(score);
+        let mut pair = score;
+        reduce_score_with_screen(&mut page, &mut pair, Bcd16::new(1, 0));
+        assert_eq!(pair, Bcd16::new(0x33, 0x12), "a shot costs one BCD unit");
+        let mut expected = Screen::new();
+        expected.score_pass(pair);
+        assert_eq!(
+            page.page(),
+            expected.page(),
+            "the page ends as the new digits, with the old ones erased"
+        );
+    }
+
+    /// `$5C04 BCS` / `$5C06-$5C0D`: the clamp lands **before** the second draw, so a
+    /// borrowed reduce draws a zero scoreboard rather than the negative intermediate.
+    #[test]
+    fn a_borrowed_reduction_draws_the_clamped_zero() {
+        let score = Bcd16::new(0x34, 0x12);
+        let mut page = Screen::new();
+        page.score_pass(score);
+        let mut pair = score;
+        reduce_score_with_screen(&mut page, &mut pair, Bcd16::new(0x99, 0x99));
+        assert_eq!(pair, Bcd16::ZERO, "the pair clamps");
+        let mut expected = Screen::new();
+        expected.score_pass(Bcd16::ZERO);
+        assert_eq!(
+            page.page(),
+            expected.page(),
+            "a clamped score draws its zero, units column only"
+        );
+    }
+
+    /// The page is the only thing this entry adds: the pair it leaves is exactly
+    /// what the pageless callers compute, so `fire_shell_step` with `screen: None`
+    /// and with `screen: Some(..)` cannot drift apart.
+    #[test]
+    fn the_paged_and_pageless_reductions_agree_on_the_pair() {
+        let scores = [
+            Bcd16::ZERO,
+            Bcd16::new(1, 0),
+            Bcd16::new(0x34, 0x12),
+            Bcd16::new(0x99, 0x99),
+        ];
+        let deltas = [Bcd16::ZERO, Bcd16::new(1, 0), Bcd16::new(0x99, 0x99)];
+        for score in scores {
+            for delta in deltas {
+                let mut page = Screen::new();
+                let mut paged = score;
+                reduce_score_with_screen(&mut page, &mut paged, delta);
+                assert_eq!(
+                    paged,
+                    subtract_score_clamped(score, delta),
+                    "${:02X}${:02X} minus ${:02X}${:02X}",
+                    score.hi,
+                    score.lo,
+                    delta.hi,
+                    delta.lo
+                );
+            }
         }
     }
 

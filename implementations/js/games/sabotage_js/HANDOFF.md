@@ -1,5 +1,20 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-13 P75a sabotage-domain D4 第六十六片：**扣分腿带上页面**——`reduce_score`（`$5BE6-$5C11`）进域，借位钳位是**页面事件**，开火那一腿自己画/擦（`domain_score_reduce_tests` 6 例 ＋ 域单测 3 例）
+
+- **动机（P74g 末尾点名的两条之一）**：画手钉死之后剩"谁调用它并把页面带进来"——`reduce_score`（每一火 `-1`，`$5E7B JSR`）与 `init_game`（开局画分数）。本批做前一条：它已经有整帧对拍的邻居（`domain_fire_tests` 逐帧比 `$42EB/$42EC`），差的只是页面。
+- ★**它不是 `increase_score` 去掉符号**：`$5C04 BCS` 那一支——借位时 `$5C06-$5C0D` 先把 `$42EB/$42EC` 写成 `$00/$00`，`$5C0E` 才画 ⇒ **钳位在第二遍画之前**，页面上留下的是"零分记分板"，不是那个负的中间值。这条次序恰好是从反汇编抄域单测最容易写反的地方，所以本批把"借位"当成一条独立的页面判据来量。
+- **域入口 `reduce_score_with_screen(page, score, delta)`**（`pub`，`lib.rs` 导出）＝画旧 → `subtract_score_clamped` → 画新。**扣分不碰 RNG**（`$5BE6` 体内没有任何 RNG 写，与 `increase_score` 的 `$5BBE` 正好成对），域里也不接 `rng` 参数——少一个参数就少一处能写错的地方。
+- **接线**：`FireWorld` 新增 `screen: Option<&mut Screen>`；`fire_shell_step` 的 `$5E7B` 在 `Some` 时走该入口、`None` 时走原来那条 `subtract_score_clamped`，两边**共用同一份算术**（域单测 `the_paged_and_pageless_reductions_agree_on_the_pair` 把 4×3 对分数/减数逐个钉成相等）。`clock::tick` 的 `fire_shell_now` 传 `None`——tick 仍不持有 HIRES，这条改动对整帧读数零影响（domain lib 313→316，旧例一条没动）。
+- **机器侧的调用方式**：A＝减数低字节、X＝高字节（`$5BE6`/`$5BE9` 先存 `$5BE4/$5BE5`），`sp=$FD` ＋ `$01FE/$01FF` 返回桩，`pc=$5BE6`；融合臂⇄指令流的等价由 `routine_equiv_tests`（`entry: 0x5BE6`）钉，本模块不重复。
+- ★**六例读数**：① 两条各 **100 对**的扫描——100 个分数各减 `1`、一个分数减 100 个减数（绝大多数走借位支），**整页 8 KiB 零豁免**逐字节比，**分数对本身**一起比（只钳对不画对的实现会红）；② 两种起点——**暗页**（两遍画都留在页面上，对算术最严）与**活页**（先用机器自己的 `$5C12` 把旧数字画上去再减 ⇒ `$5BEC` 真的是擦；**种子来自机器不来自域**，避免自证）；③ `a_borrow_draws_a_zero_scoreboard_not_the_intermediate`：四对借位用例的页面亮点**恰好**＝`SCORE_ROW_BASES + $14` 七个地址（零分只一个位）；④ `a_zero_subtrahend_still_draws_twice_so_the_page_nets_out`：减数为 0 时暗页仍是暗的，证据形状是"例程总是画两遍"＋XOR 自反；⑤ ★接线证人 `the_fire_leg_pays_its_scoreboard_through_a_page_it_is_given`：给 `fire_shell_step` 一面页、先播旧数字，一火之后页面**恰好等于**新数字的渲染，连开两火仍是第二帧的数字（不是两帧的 XOR）；⑥ `a_shot_that_launches_nothing_draws_nothing`：两道早退（`$42E8` 门、满膛）都在 `$5E7B` **之前** ⇒ 不画也不扣，所以规矩是"每一发弹扣 1"而不是"每一帧扣 1"。
+- **域单测 3 例**：`a_reduction_swaps_the_scoreboard_digits_for_the_new_ones`／`a_borrowed_reduction_draws_the_clamped_zero`／`the_paged_and_pageless_reductions_agree_on_the_pair`。
+- **门禁**：**domain lib 316（313+3）**／**semantic lib 340（334+6）**／集成 `golden`·`smoke`·`tape_digest` 各 1／`cargo fmt -p sabotage-domain -p sabotage-semantic -- --check` 净／clippy `-p sabotage-domain --all-targets` **0** 且 `-p sabotage-semantic --all-targets` 指到本批文件 **0**／`cargo doc -p sabotage-domain --no-deps` **20**＝基线／`bash tools/check_generated.sh` 两 OK。
+- **本批不证明**：`init_game`（`$5CEC`）开局那一次画的页面后果；伞兵/飞机/炮弹/破片加分腿照旧走无页 `increase_score`，它们的帧还不带页面；`clock::tick` 整帧仍不带页面（fire leg 传 `None`）；★**开火帧的整页对拍仍做不到**——`$5E5B-$5E67` 枪口闪是未建模画手，所以机器侧证据用**直接调用**而非整帧；`redraw_gun` 与其余画手；`$41E8` 尾；P71 页面新鲜度。
+- **写集**：`sabotage-domain/src/{updates.rs(入口+接线+3 例+文档)、lib.rs(导出)、clock.rs(传 None)、README.md}` ＋ `sabotage-semantic/src/{domain_score_reduce_tests.rs(新建 6 例)、domain_fire_tests.rs(3 处构造补 `screen: None`)、lib.rs(mod 一行)}` ＋ 评估文档 P75a 段 ＋ 本段。**没碰** `doubledragon_js/**`、`double-dragon-ii/**`、仓库根 `HANDOFF.md`、`crates/machine/**`。
+- **下一步**：(a) 开火帧的**整页**对拍（先建枪口闪 `$5E5B-$5E67`，它是这条腿上唯一还挡着的画手）；(b) `init_game` 开局分数；(c) 伞兵/飞机/炮弹腿带页面并把 P74f 的三段判据照抄过去做跨帧新鲜度；(d) `redraw_gun $4624`。
+
+
 ## 2026-12-13 P74g sabotage-domain D4 第六十五片：**分数画手脱离帧模型单独调用**——100 个分数逐个整页零豁免 ＋ 前导零阶梯 ＋ "再画一次就是擦"被量出来（`domain_score_draw_tests` 4 例）
 
 - **动机（P74e-1 留下的那一半）**：P74e 把 `Screen::score_pass` 放进击杀**那一帧**里对拍，样本是"一个分数、一次 `+$19`、动了哪 13 个字节"——画手的规矩是从一次击杀里**推**出来的。本批把帧整个丢掉：暗页、 poke 分数、在 `jsr` 该留返回地址的地方摆一个桩，直接 `pc=$5C12`，然后**扫一片输入空间**，让画手自己的契约（nibble 顺序、前导零规则、七行、步长 8 的字形表）被**直接**钉住。

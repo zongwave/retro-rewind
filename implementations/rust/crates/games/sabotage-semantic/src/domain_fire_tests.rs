@@ -128,6 +128,7 @@ impl FireSeed {
                     exploding_gun_counter: self.gun_timer,
                     rng: &mut rng,
                     score: &mut score,
+                    screen: None,
                     sound: &mut sound,
                 });
             }
@@ -179,6 +180,7 @@ fn diff_case(name: &str, seed: &FireSeed) -> ([Shell; SHELL_SLOTS], u8, Bcd16, u
             exploding_gun_counter: seed.gun_timer,
             rng: &mut rng,
             score: &mut score,
+            screen: None,
             sound: &mut sound,
         });
     }
@@ -203,6 +205,7 @@ fn diff_case(name: &str, seed: &FireSeed) -> ([Shell; SHELL_SLOTS], u8, Bcd16, u
             exploding_gun_counter: seed.gun_timer,
             rng: &mut rng,
             score: &mut score,
+            screen: None,
             sound: &mut sound,
         });
     }
