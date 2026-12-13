@@ -6914,3 +6914,27 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 
 ### 第三十六段补记（操作自纠，零规则内容）
 - 本批 HANDOFF 提交有一次规程违规要留痕：我在共享工作区 `/home/ft/wzong/workspace/retro-rewind` 里直接 `git add HANDOFF.md && git commit`（想一次做完），push 被 non-fast-forward 拒（本地 main 落后 origin/main），随后按规程在 `/tmp/dd2-wt` 重做并提交 ⇒ 远端 HANDOFF 仍是单一 3ab1455、内容与共享区文件逐字节 SAME；代价是共享区本地 main 多了一笔重复提交 `98de300`（仅含 HANDOFF.md，父 602efc7）。共享 index 事后 staged=0，无人的未提交工作受影响。**本地 main 仍然不是要推的东西，`98de300` 不要试图推、也不要 reset 掉它**（共享目录禁 reset）；接手者看到 `git worktree list` 显示 main 在 98de300 属正常，判断远端事实一律用 `git fetch && git log -1 origin/main`。规程重申：commit 只在临时 worktree 里做，共享区只放文件。
+
+## 第三十七段（本批＝P5b57 路由索引账＝派发读数→handler 本体→内核入口的四带双向对账；远端 `7d64a0f`，基线 origin/main `b91b7e2`＝领域线 P5c19b；25 个路径全在 `doubledragon_js/workshop/**`（24 新增＋1 处跨度串勘正），逐文件 blob 比对 25/25 SAME）
+
+① 动机＝P5b9..P5b12 把「哪些帧执行运动内核」收敛成「哪个状态向量把槽路由到含运动尾的 handler」，但那条链停在 handler 粒度：一个索引字节到底对应哪个 handler 本体没说清，也没有一条「派发 ⇔ 内核」的双向账。本批把派发读数直接换成索引语义逐带对账，回答「运动事件由谁发起」在机器层能交付的形式。新量具＝`tools/trace7_index_ledger.js`（只读 golden、不经机器运行时；判据 C28..C33；四带各跑首观测档与钉档两档）。零规则落地：不命名 R-MOVE-2／R-MOVE-3，不接 `Game::tick()`，Rust 领域 crate 零改动，golden／采集器／已发表判据工具零改动。
+
+② 四带双向归属零违例＝静态无尾索引的派发从不拥有内核（C28）＋静态含尾索引的派发必定拥有内核（C29）＋每笔内核都能找到先行同槽派发（C31）；`tailN−K=0`（tailN=K＝1623／2042／3800／7692），无尾派发 856／2057／2496／3949 全部拥有内核 0 次；bit7=0 的含尾派发 169／289／259／832 笔同样每笔拥有内核（路由与 bit7 无关，P5b29／P5b51 以派发计数口径再现）。rd／K／T 三列与 P5b56 已发表读数逐带相同＝两条独立判据链咬合。
+
+③ 静态基线（ROM 性质）＝跳板 `ph$080b9` 单条 `ASL A` ⇒ 表偏移 `2×(v&$7F)`、bit7 不进定标；表 `ph$80CA` 128 项×2B、跨度 `$80CA..$81C9`；含尾 49 项／无尾 79 项／向量未归属 0（含尾判据沿用 P5b19 三类边）。四带激活的是 49 的子集＝7／8／12／9 项 ⇒ P5b19「变的是激活了哪个子集」第一次有数字。
+
+④ 三处对接闭合＝带 0 `idx0` 派发 724 次 ↔ P5b8／P5b12 的折半例程执行 724 次是同一批事件两种数法（折半就是 `idx0` handler 入口段本体，不是上游专门调用的服务）；P5b9 的 M 集合恒等换成可直接计算的静态含尾索引集；已发表 `K=1620` 与 `K=1623` 的差钉到 f=3225 三例（s0@144／s2@148／s3@152，thd 全 0000）⇒ 1620 是 f>=3227 窗口口径，P5b12「声称 1626 vs 入口 1623」的 onEnd 双声称结论本批不碰。
+
+⑤ ★P5b56 那 12 例反例全部闭环（探针 `evidence/p5b57_probe_chain.js`，逐例 `p5b57_chain_cases.txt`）＝带 2 三例夹中间：`ph$1d1a1`（`enemy_spawn_sweep_d140`）写 `$43=0x25` → 同帧派发 idx37（其入口正是 `$8A51 slot_reset_motion_8a51`，也就是下一笔 `ph$08a5a:25>00` 的宿主）→ 下一 tick 以 idx0（`slot_decay_tail_81ca`）被派发、`ph$081d7` 置 bit7、内核 `thd=4000`（d=0）进入后早返 0 写回：写手选中复位 handler／复位 handler 自己把索引落 0／折半尾在 d=0 上跑，三件事一条链串起，也是那 664 次 `0→0` 折半的一种成因。带 2／带 3 另六例＝写手写 `$43=$7f` → 派发 idx127（`clear_visible_bits`，无尾），此后每个逻辑 tick 再以 idx127 派发一次，六例全 0 内核 0 写回 ⇒ 两类形态都不需要「坐标边界钳位」或「派发被抑制」的说法。
+
+⑥ 勘正已发表措辞一处（只改跨度串）＝`p5b9_motion_dispatch_routing.md:31` 的向量表跨度 `$80CA..$81A9` → `$80CA..$81C9`（`$81A9` 跨 320 B＝160 项，与同句「128 项 × 2B」自相矛盾；128/128 逐项归属与 `handlerEntry(idx)=P[$80CA+2·idx]` 读法不受影响）。
+
+⑦ 量具勘正四条（证据文 §6）＝★归属方向决定反例是否存在：首版正向归属（拿派发找它之后第一笔内核）在带 0 造出 6 例「无尾却挂内核」假反例，逐条全是邻帧腿，改成以内核为主语反查后全消失 ⇒ 任何「A 应当解释 B」的对账以被解释方为主语找唯一归属；★变异注入跑在归属计算之后而判据读归属结果 ⇒ `orphanK` 成 `FAIL=[]` 的构造性空变异＝「注入域必须等于判据读取域」同错第四例，新形态＝注入样本对了但判据拿的是变异前的中间结果，已改为变异后统一重算归属；C32 钉值打印串首版 `(钉 [object Object])`（运算符优先级错）；本批复现脚本首版引用不存在的 `/tmp/p56_band${t}.jsonl`（P5b56 已发表名＝`/tmp/p56_b${t}_r1.jsonl`），已统一（脚本名串勘正，归档读数不动）。
+
+⑧ 电池＝BASE2／CAUGHT3／VACUOUS0／THROW3／BAD0，三条牙各自独立（`dropK6` 只红 C29／`idxswap6` 只红 C28／`orphanK6` 红 C31 连带 C29），THROW＝带 1 钉档跑带 0／v5 golden／文件不存在；复现 `bash evidence/p5b57_runs.sh`（四带两档 8 份 cmp 全 SAME＋电池输出与归档逐字节相同＋老契约证人 `tools/trace6_order.js` 与 `p5b55_analysis_band0.txt` 逐字节相同）。
+
+⑨ 本批不证明＝不证因果（自然运行对账，无新增定点干预）；含尾 49 项依赖 P5b19 静态遍历，四带 C28 零违例只说明当前观测带没撞到未覆盖的进入方式，不说明遍历穷尽；「拥有内核」是内核入口口径（含 d=0 早返 709/1620）不等于产生写回；邻帧腿仍是帧归桶口径产物；不给任何索引玩法语义；四带是四张特定录像带。开放项＝静态含尾未激活索引的场景带归属（C33 观察量）、`enemy_spawn_sweep_d140` 在什么条件下写 `$43=37`、`state28_partnerlock_9321` 在什么条件下写 `$7f`、idx37 派发后索引是否恒落 0（现仅三例）、C24a 夹中间跨带 6／119／19／134 例逐条归属、TAIL-AMBIG 35 站、帧末 `dist=255`、`$03c1,x`。
+
+⑩ 交领域线口径＝可用形式一句话：**扫描环按 `$43,x` 低 7 位选 handler，该 handler 本体含运动尾 ⇔ 恰好产生一次内核入口**（四带 tailN=K 且双向零违例）。要保留的是 handler→是否运动 的静态映射（49 项），不要把本带激活子集当常量；含尾派发≠位移发生（d=0 早返）；idx127（`$7f`）不是被抑制的运动。已投给 sub-agent（Bacon）。纪律照旧：不命名 R-MOVE-2／R-MOVE-3、不接 `Game::tick()`。
+
+⑪ 操作侧两条留痕。其一：并行线状态＝领域线 `b91b7e2`（P5c19b，把 v6 序号线登记进 golden 审计）、sabotage `a2fa486`（P70b）；sabotage 入库规程 v7＋可直接跑的脚本 `/home/ft/wzong/sab_commit.sh`＋说明 `/home/ft/wzong/sabotage_commit_notes.md`＋它的在飞清单草稿 `/tmp/sab_list_hint.txt`（44 项）已投进 tmux `apple-87` 输入队列（它 12-13 仍有 16 M＋27 未跟踪未提交）。其二：★共享工作区 `git status` 的 `M`／`??` 标记里有一大批是本地 main 落后造成的假在飞（本地 main 停在 `98de300`，落后 origin/main 十余笔）⇒ 判断某个文件是不是真在飞，一律用 `git rev-parse origin/main:<f>` 与 `git hash-object <f>` 比 blob，别拿 `git status` 当事实；本批实测 `tools/domain_trace.js`、`tools/trace6_order.js`、`tapes/trace_play1_v6.jsonl`、`evidence/p5b55_analysis_band0.txt` 与 origin/main 全部 SAME。本段纯追加、零删除。纪律不变：R-MOVE-2／R-MOVE-3 不命名、`Game::tick()` 不连、sabotage 零改动零 stage、`implementations/rust/**` 属领域线。
