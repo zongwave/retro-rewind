@@ -7231,3 +7231,21 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 ⑨ 并行线与远端事实核对＝基线 origin/main=6949f56（领域线 P5c24 已入库，其第四十八段已在远端，本批对 HANDOFF.md 的改动纯追加 0 删除）；本批清单不含 `implementations/rust/**`，领域线在飞件零触碰；sabotage 最新 725195b（P74e-1），本批对 `implementations/js/games/sabotage_js/**` 与 `specs/gamediff/**` 零改动零 stage。远端事实只认 `git fetch && git ls-remote`，本地 main 陈旧不用作依据（`git status` 相对陈旧 HEAD 会把已入库件显示成未跟踪）。另登记两件在飞但不入库的杂项，免得下次逐文件普查误判：`evidence/p5b52_ivdiff_all.txt`／`p5b52_ivdiff_e5.txt` 是 P5b52 的临时输出、无任何文档引用；`core/cpu/mos6502.js` 与 `game/gen` 在本地是实体文件/目录而远端是符号链接（typechange，不属任何批次，不要 stage）。
 
 本段纯追加、零删除。纪律不变：R-MOVE-2／R-MOVE-3 不命名、`Game::tick()` 不连、sabotage 零改动零 stage、`implementations/rust/**` 属领域线。
+
+## 第五十段（本批＝领域线 P5c25 帧末 `rt` ≠ 派发时刻读数＝把一条口径的**射程**量进 CI；代码件＝`src/trace.rs` 追加 v6 三键读者＋`src/golden_audit.rs` 追加对账层＋新建 `tests/index_channel_audit.rs`（17 条）＋`golden-manifest.sha256.txt` 的 v6 `#claim` 改写＋`specs/gamediff/README.md` 纯追加 147/0，基线 origin/main `9d445d9`；零规则扩展＝不命名 R-*、不接 `Game::tick()`、不建模扫描器/跳转表、R-MOVE-1/R-PARAM-1 断言一字未改、golden/tapes/采集器/契约字段/idiom 一字未动）：
+
+① **本批只回答一个问题**＝取证线 P5b66 交付说明第三条「路由标签在例程内部无第三方改写窗口 ⇒ 帧末 `$43` 值＝决策时刻值，可作为领域侧 `rt` 读数的等价性依据」的**射程**。前半句是闭合读数（`p5b66_pin_band0.json → routeSample{routes:2361,gapHist:{0:2361}}`），但它比的是**同一条例程内部**首读 `ph$080b0` 与决策读 `ph$080b7` 那 7 字节；后半句把射程推到"帧末"。带 0 复算＝**推断跨了射程**，数据本身自洽：窗 `f≥3227`（事件只记到 f5599）桶 2773、派发读 `rd` 2361，帧末 `rt` 与派发读**不等 324 笔（13.7%）**，其中**低 7 位也不等 94 笔（4.0%）＝帧末记的是另一个 handler** ⇒ **`rt` 是帧末投影，不许当 `R-PARAM-1` 的驻留键**。
+
+② **三键之间的其它读数**（同一份 v6，本 crate 复算）＝形态分解 bit7 0→1 后置于派发 227／1→0 于帧末消失 92（内低 7 不变 3 笔 `81→01`，逐笔都是整字节存储 `ph$12a4e`/`ph$1300e` ＝与 P5b52 §0.2「清除＝换一个不带 bit7 的索引字节、带内无位算子」同形，**不据此新增位算子或玩法语义**）／两侧 bit7 都 0 只换人 5；桶内次序四类 无对照 2037／读在前 316／夹中间 **8**（与 P5b55 带内 8 笔同数）／读在后 **0**；两个独立分区互相咬合（"桶内无改写"⇔"帧末等于读值"、"帧末不等"⇔"有同桶对照"）；**324/324 帧末之差都有作者**（同槽其后末笔 post 恰为帧末字节，无作者 0、作者不符 0）；「派发读＝派发时刻那笔值」违例 **0**＝P5b56 四带 3354 样本零违例在本 crate 内的第三把尺。整带口径另有一组数（`rd` 2479／不等 329（低 7 96）／次序 2150·320·9·0／`rw` 500 笔 42 站），**窗与带两个口径不许混引**。
+
+③ **C21 结清**（P5c24 登记为等件的第三条小事）＝站表已在远端，复审计＝带 0 窗内 35 个 `rw` 写站点**全部可归属，未解释 0 站 0 笔**：`sta $43,X` 19 站 338＋`inc $43,X` 1 站 12（一次执行两笔总线写、首笔等值回写）＋`sty $43,X` 1 站 11 在 `writers43` 头槽名册内；`sta $45,X` 别名 14 站 115 不在其中＝逐站复算 P5b54 已发表 14 站 115 笔。代价写在契约里＝这张表钉成代码常量 `INDEX_SITE_CENSUS`，取证侧重算名册或重录 golden ⇒ 本测试红并要求提交说明点名。
+
+④ **两条"不动代码"的核对**＝(a) P5b66 第四条 `anim_tag_848d` 勘正**不改动 `PARAM_LIFECYCLE_ROWS` 任何一行**（`grep -rn "anim_tag|848d|044a" **/*.rs` 全 crate 命中 1 处＝`hitgate.rs:86` 的 `AB_PARTNER`，P5c23 已裁决），它只改变 L-3/L-4 仍 `Unmodelled` 的**理由**＝那条静态候选连 handler 执行都没有；(b) `manifest` 里 v6 那句 claim 原文"only the K payloads and the ordinals are read here"自本批起不再成立 ⇒ **改写 claim**（sha/字节数一字未动，不跑 `--write`）＝P5c16「受影响那句 claim 必须重写」的兑现；留一句过时 claim 比留短句更坏。
+
+⑤ **A-5/A-6 继续 `satisfied_by: None`，理由换掉**＝从"本 crate 没有读者"改成"读到的也不是装载块守卫那个时刻的字节"（帧末投影≠守卫读数）；退役条件不变＝拿到守卫自己读到的字节（事件级）。`PARAM_REQUIREMENTS` 全行 `None` 由测试钉住，MB10（拿 `rt` 把 A-5 标成已满足）2 红。
+
+⑥ **变异电池 13 条＝1 恒等自检＋12 真变异，12/12 CAUGHT**（每条先验 sha≠基线才承认结论，跑完 sha 复验还原）：MB1 1 红／MB2 3／MB3 3／MB4 9／MB5 4／MB6 6／MB7 2／MB8 1／MB9 2／MB10 2／MB11 2／MB12 2；MB9/MB11/MB12＝"删了它就只红它"的接线证人形状。**电池自抓一处覆盖面不足**＝首版（17:09）MB8「站表只报少不报多」**0 红＝构造性空**，根因是夹具的"笔数变了"只造一个方向；补法＝把夹具补成**双向**（一个只报少的对账器挡不住被 inflate 的名册），复跑 1 红。**电池自伤一处（假红）**＝还原函数把 mtime 写回 2023-11-14 ⇒ cargo 按 mtime 指纹判变异体仍新鲜，紧接着的整包测试**用 2 条红报了 pristine 源里不存在的缺陷**；`touch` 回当前时刻后同命令 22 套件全绿 ⇒ 规程补一条＝**变异还原必须 `touch` 或 `cargo clean -p` 后再跑；sha 复验只证明字节回来了，不证明跑的是那份字节**（与 P5c18/P5c24 那条"不吃 `cp -a` 的 mtime 假绿"同坑反面）。永久空变异自检＝`the_clean_fixture_is_silent`＋MB0，每次跑。
+
+⑦ **本批不证明**＝不证 golden 本身正确（这些是同一份文件内部三键之间的**关系**，自洽的假记录同样全过）；不证任何一次改写为什么发生（站名只当账目标签，不当因果不当意图）；不证带 1/2/3（`tapes/` 只有带 0 有 v6 golden，四带读数一律是引用）⇒ **带 0 结论不得外推**；不证 A-5/A-6/A-7 任一已闭合；不证 `bit7` 玩法语义，且不与 `$0446..$044c` 准入位／`$35` bit7／`$E0` bit4 任何一条互相替换；不证派发时机。三层证人分工写死＝JS 侧证配对与次序存在、`param_identity` 证给定参数的数值律、本批证**时刻归属**，互不冒充。
+
+⑧ 读数＝`cargo test -p double-dragon-ii --offline --no-fail-fast` **22 套件 344 passed／0 failed／1 ignored**（净增 17 条＝新套件；基线 21 套件 327）、`fmt --check` 净、`clippy --all-targets`（`cargo clean -p` 后）warning 0；`cargo build --examples` 净。并行线＝取证线最新 `ca11213`/`889c1e5`（P5b66）、sabotage 最新 `9d445d9`（P74g）＝本批基线。纪律不变：R-MOVE-2/R-MOVE-3 不命名、`Game::tick()` 不接相位、sabotage 零改动零 stage、`implementations/js/**` 只读、共享 index 零写入。本段纯追加、零删除。
