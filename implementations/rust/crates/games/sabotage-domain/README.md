@@ -333,8 +333,58 @@ Consequences for the domain, in order of value:
 - rows 190/191 are dead weight the machine can reach only as bytes, never as a
   probe: the guard fires first. The domain keeps them because RAM has them.
 
-Still out, unchanged: which bytes the drawers write, page freshness within a
-frame, whether `$7F` was armed, and the `$81` screen gate.
+Still out, unchanged: page freshness within a frame and the `$81` screen gate.
+**P74a answers the first two questions on its own list** — which bytes the
+bomb's drawer writes, and what arms the flag — below.
+
+### P74a: who writes the page — the bomb's merge leg, `$6A87-$6B1C`
+
+P72a/P72b put the page in the domain and proved the **read** side; P73a made the
+other half unavoidable by showing the deep rows are real lines somebody must be
+allowed to write. `domain_screen_drawleg_tests` (19 cases) walks the bomb's
+two-pass drawer instruction by instruction and pins what it does to a `Screen`.
+
+- **shape**: `$6A89 sta $79` with `#$04` and `$6A9C inc $77` make one call a
+  **2 columns x 4 rows** sprite on 4 *consecutive* rows, addressed through the
+  same `$4D5E/$4E1E` pair the probe reads — so the drawer reaches every row the
+  probe does, and none of the guard does: `$6A90` indexes the table straight from
+  `$77`, with no `y_hi >= $BE` equivalent. Rows 160/163/187 are asserted writable
+  (`hires_line(160) == $2250`, P73a's first deep base).
+- **the merge is the domain's `xor_draw`, byte for byte**: over the whole 8 KiB
+  page the machine and `Screen::xor_draw` agree after one call, and on a dark
+  page neither reports contact.
+- **contact = the stored byte differing from the sprite byte, unmasked**:
+  `page[addr] != 0`, colour bit included. `$80` alone contacts while a `$7F`-gate
+  (`strip_hits`) calls the same byte dark — the two tests stay separate.
+- **`$7C` is the contacting *sprite* byte** (`$6AC9` loads `$6BCF`'s neighbour,
+  `$6ACF` the other, sharing `$6AD2`), which is what the third kill gate consumes.
+- **`$7F` is a pass flag, not a row**: the caller zeroes it for the erase pass
+  (`$69DB`) and `inc`s it before the draw pass (`$6A01`), so `$81` is raised by
+  the draw pass only. The same zero page the shell routine at `$5F2B` uses as a
+  row — pinned by running both passes.
+- **the kill scan has three gates, not two**: over a **5-byte stride, 8-slot**
+  window at `$42F5`, a record dies only if `$42F8 == $77` — **and `$77` was
+  already incremented, so the row compared is the row after the one merged**
+  (read off the machine at `cpy $77`, and behaviourally: of six candidate rows
+  exactly one kills) — and `$4EDE[$42F6] == $7B` — and **`$4FF6[$42F6] & $7C !=
+  0`** (`$6AF8/$6AFB`), a gate P74a found here: the sprite byte must carry one of
+  the column's seven pixel bits. Since the right-hand sprite byte is `$80` and
+  `$4FF6` never sets bit 7, a right-column contact raises `$81` but can never
+  kill anything — asserted across all seven pixel positions.
+- **the kill runs the bomb's own tail from inside the leg**: `$431D,X` and
+  `$6B51,$76` go to zero and `$6B1D` writes the `6/0` sound pair and pays `+$19`,
+  so that pair has a caller outside `$5EAC`; then `$6B18/$6B1C` return **into the
+  loop**, and the sprite finishes drawing.
+- **how it is run** (and the trap): the semantic backend owns `$6A87` as the
+  fused routine `semantic_routines::draw_bomb`, so one `step()` is the whole leg
+  and its `rts` pops the caller's frame — watching for `$6AC8`/`$6B1C` from
+  `$6A87` sees neither. Whole-call cases push a return stub where
+  `mos6502-core::Cpu::pull` (increment-before-read) will find it (`$01FE`/`$01FF`
+  with `sp = $FD`); instruction-level cases enter at the loop head `$6A90`.
+
+Still out: who owns the `$42F5` window's 5-byte stride (the shell records are 9
+bytes wide), the shrapnel body the tail pushes (P70b's), page freshness within a
+frame, and the `$81` screen gate as a domain contract.
 
 ## Snapshot shape
 
