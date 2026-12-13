@@ -622,6 +622,65 @@ impl Screen {
         log
     }
 
+    /// `$5420-$545F`: one shrapnel fragment leg — the drawer's merge, used by
+    /// both of `UpdateShrapnel`'s passes (`$5310` erases through the `old_*`
+    /// mirrors, `$5370` draws the live record) with **no difference in kind**:
+    /// an erase is the same XOR of the same masked bitmap, which is exactly as
+    /// parity-bound as [`Self::score_pass`].
+    ///
+    /// The frame is five rows of two bytes, row-major like [`Self::bomb_pass`]
+    /// but with the masks in front of the merge: `$5426 adc $8f` folds the
+    /// left column's parity into the color-set index, the left byte merges
+    /// `bits[row * 2] & SHRAPNEL_COLOR_MASKS[(column & 1) + set]` and the
+    /// right byte `bits[row * 2 + 1] & ...[+1]` — the `$5646/$5647` pair.
+    /// Unmasked bitmap bytes never reach the page, and unlike the bomb leg the
+    /// merge stores with **no contact question at all** (`$544d eor` /
+    /// `$544f sta`, no compare on any path).
+    ///
+    /// The return value is attribution, not a machine flag: whether the leg
+    /// changed any page byte, which for an XOR merge is exactly "some masked
+    /// byte was non-zero". P77e's mid-frame probe needs that per-slot answer;
+    /// a leg over set 0 (all zeros) or a fully masked-away image returns
+    /// `false` and leaves the page alone.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the frame's last row leaves the line table
+    /// (`row + 4 >= HIRES_ROWS`) or when `color_set` puts the mask index
+    /// past [`crate::rules::SHRAPNEL_COLOR_MASKS`]. The machine guards
+    /// neither — `$5439`/`$543e` index the row tables with the `$84` byte
+    /// register — but the `$53E0`/`$53F0` retirement and the spawner's
+    /// `COLOR_SETS` keep real records inside both. A left column of 39 is
+    /// **not** a panic: the right byte lands at `line + 40`, inside the page
+    /// like any other byte (same law as [`Self::bomb_pass`]).
+    pub fn shrapnel_pass(&mut self, row: u8, col: u8, bits: &[u8; 10], color_set: u8) -> bool {
+        assert!(
+            usize::from(row) + 4 < HIRES_ROWS,
+            "a frame whose top row is {row} runs off the {HIRES_ROWS}-row line table"
+        );
+        let base = usize::from(col & 1) + usize::from(color_set);
+        assert!(
+            base + 1 < crate::rules::SHRAPNEL_COLOR_MASKS.len(),
+            "color set {color_set} on column {col} indexes past the $5646 mask table"
+        );
+        let masks = [
+            crate::rules::SHRAPNEL_COLOR_MASKS[base],
+            crate::rules::SHRAPNEL_COLOR_MASKS[base + 1],
+        ];
+        let mut touched = false;
+        for (row_off, pair) in bits.as_chunks::<2>().0.iter().enumerate() {
+            let offset = u8::try_from(row_off).expect("five rows per frame");
+            let line = hires_line(row + offset);
+            for (side, &byte) in pair.iter().enumerate() {
+                let side = u8::try_from(side).expect("two bytes per row");
+                let masked = byte & masks[usize::from(side)];
+                touched |= masked != 0;
+                self.xor_draw(line + u16::from(col) + u16::from(side), &[masked]);
+            }
+        }
+        touched
+    }
+
     /// `$5C12-$5C9B`: one scoreboard pass — four BCD digits XORed into rows
     /// 180-186, high nibble first, leading zeros suppressed.
     ///

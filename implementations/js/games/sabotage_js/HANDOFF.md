@@ -1,5 +1,17 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-13 P77f sabotage-domain D4 第七十四片：**破片画手进域**——`$5402` 位图拷贝／`$5420` 掩码 XOR 合并两腿＋`$52EE` 擦除遍/绘制腿接进页面，14 槽整帧 8 KiB 与机器逐字节对拍（语义 +3；本段同时收编 P77e 收工后的 clippy 清理）
+
+- **上一批远端**：P77f 取证工具 ＝ `be26d65`（三张破片表 `$5646/$5651/$5658` 与索引反解入库；本批是它的域侧落地）。入库路线不变（私有 clone `/tmp/apple-clone`，不在共享 checkout 里 add/commit）。
+- **域内新入口**：`rules.rs` 的 `SHRAPNEL_COLOR_MASKS/$5646`（11 项，列奇偶并入索引）、`SHRAPNEL_IMAGE_OFFSETS/$5651`（=10·fine+9，倒序拷贝反成零页正序）、`SHRAPNEL_SET_BASES/$5658`（=`$5666+70k`）、`SHRAPNEL_SPRITE_REGION`（49 图×10B 冻结）、`shrapnel_bitmap(set,fine)`；`screen.rs` 的 `Screen::shrapnel_pass(row,col,bits,set)->bool`（5 行×2 列掩码 XOR，无接触问题，touched＝"有非零掩码字节"）；`updates.rs` 的 `shrapnel_erase_pass`（old_* 镜像 14 槽）与 `shrapnel_draw_leg`（活记录帧初位置，$5362/$5364/$536c 在 $5395 物理之前读）。
+- ★**头号证据**：`update_shrapnel_frame_page_matches_erase_plus_draw`——暗页＋6 非空槽 fixture，fused `$52EE` 一步跑完，**整页 8 KiB == 域 erase 遍＋每 slot draw 腿**逐字节；`sprite_assets_match_the_machine` 钉 49 组 (set,fine) 位图与三张表；`draw_shrap_frag_leg_matches_the_machine` 在图案页上扫 set×parity×行×色 ×288 组合对 fused `$5420`。
+- ★**机器新事实（掩码吃图）**：set 1 图 `$80/$88` 在**偶列** colour 4（掩码 `$55/$2A`）下被整幅 mask 掉——erase/draw 两腿全 no-op。擦除遍 14 槽里 4 个非空镜像只有 3 个真的落笔（slot 1 全掩掉），断言按逐槽钉死。P77e 的 mid-frame 残差归因（`post == mid ^ old ^ erase`）从此有了可复算的 erase 侧。
+- **两条工程教训（本批红灯的真根因，都修了）**：(1) `$5850..$58F7` 记录区是 **stride 1 的按字段连续表**（同 P70b 的 `SHR_*` 常量），不是 stride `$0E` 的结构数组——新测试最初按 14 跨步写，槽间互踩、读回全零，白查一轮"bus 窗口"假说（`Apple2Bus` 本就 $0000-$BFFF 平铺，peek/poke 与 CPU read 同一 `ram`）；(2) `mod domain_shrapnel_tests;` 漏 `#[cfg(test)]` 使 41 条 unused 警告在 lib 目标长挂——补 cfg 即清。`domain_frame_head_tests`/`domain_turret_input_tests` 的 `derivable_impls`/`field_reassign_with_default` 一并清零（机器断言不变，9/10 例复跑绿）。
+- 门禁：**domain lib 327**／**semantic lib 367 pass＋2 ignored**（364＋3）／集成 golden·smoke·tape_digest 各 1／fmt 净／clippy `--all-targets` 我名下 **0**。
+- 本批**不**证明：两腿**未接进帧**——draw 腿在机器里位于碰撞尾巴之后、镜像同步之前，burst 写进后续槽位当帧即绘；`update_shrapnel_with_tails` 尚无页面参数，`tick_with_screen` 的破片帧仍 pageless。碰撞 probe 读活页面、`$5460` 门的自然玩法覆盖率也未接。
+- **下一批 P77g**：把两腿按机器序接进 `update_shrapnel_with_tails`（尾巴后、mirror 前）＋接入 `PageFrame`/`tick_with_screen`，P77e 的 foreign 直方图（rows 96-168 带）应显著塌缩；随后 flier 精灵画手（49-56 带，`flier_windows` 已备）。
+- **写集**：`sabotage-domain/src/{rules,screen,updates,lib}.rs`＋`sabotage-semantic/src/domain_shrapnel_draw_tests.rs`（新）＋`lib.rs`（mod＋cfg(test) 修复）＋`domain_{frame_head,turret_input}_tests.rs`（clippy 清理）＋本段。**没碰** doubledragon/double-dragon-ii/根 HANDOFF/crates/machine。
+
 ## 2026-12-13 P77e sabotage-domain D4 第七十三片：**页面进帧闭合 $81 炸弹族**——同一 8 种子从 pageless `tick` 换到 `tick_with_screen`＋`PageFrame`，状态族零分叉；页面漂移按"域是否写过该字节"构造性归因；explode 边缘擦除在脏页上与机器逐字节同表（语义 +3＋1 ignore，机器侧 mid-frame 探针 8 种子 × 48 字节全等）
 
 - **上一批远端**：P77d ＝ `294b3b5`（本批开工时它仍是 origin/main tip；5 文件 5/5 字节 SAME）。入库路线不变（私有 clone `/tmp/apple-clone`，不在共享 checkout 里 add/commit）。

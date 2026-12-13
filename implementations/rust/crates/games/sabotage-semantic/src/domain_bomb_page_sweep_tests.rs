@@ -368,8 +368,13 @@ fn dump_shrapnel_tables() {
     for (ptr, first) in &seen {
         let off = m.peek(0x5651 + u16::from(*first >> 3));
         let base = ptr + u16::from(off);
-        let bytes: Vec<String> = (0..10).map(|i| format!("{:02X}", m.peek(base + i))).collect();
-        println!("  block ${ptr:04X} kind {first:X} off {off:02X} bytes: {}", bytes.join(" "));
+        let bytes: Vec<String> = (0..10)
+            .map(|i| format!("{:02X}", m.peek(base + i)))
+            .collect();
+        println!(
+            "  block ${ptr:04X} kind {first:X} off {off:02X} bytes: {}",
+            bytes.join(" ")
+        );
     }
     println!("sprite region $5666..{:04X}:", 0x5666 + 70 * 7);
     for block in 0..7u16 {

@@ -46,7 +46,7 @@ const FLIER_BASE: u16 = 0x4345;
 const FLIER_FOOTPRINT: u16 = 4 * 10;
 
 /// The bytes the input section owns.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
 struct InputBoard {
     desired_gun_angle: u8,
     paddle_prev: [u8; 2],
@@ -54,33 +54,13 @@ struct InputBoard {
     paddle_sel_flag: u8,
 }
 
-impl Default for InputBoard {
-    fn default() -> Self {
-        Self {
-            desired_gun_angle: 0,
-            paddle_prev: [0, 0],
-            paddle_num: 0,
-            paddle_sel_flag: 0,
-        }
-    }
-}
-
 /// The machine-side stimulus: an ASCII key strobed for the frame (the
 /// machine reads it from `$C000` with bit 7 set) and the paddle counter
 /// count (`0` released, `$FF` wound up — see the module doc).
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 struct InputStimulus {
     key: Option<u8>,
     paddle_count: u8,
-}
-
-impl Default for InputStimulus {
-    fn default() -> Self {
-        Self {
-            key: None,
-            paddle_count: 0,
-        }
-    }
 }
 
 impl InputStimulus {
@@ -210,8 +190,10 @@ fn the_zero_count_paddle_big_move_latches_and_drives_the_gun() {
     // Count 0 → reading $34; diff $34 - 0 = $34 → big move. This is also
     // the fixture's proof that the machine's count really is 0 (a different
     // count would read a different angle and diverge).
-    let mut board = InputBoard::default();
-    board.desired_gun_angle = 0x20;
+    let board = InputBoard {
+        desired_gun_angle: 0x20,
+        ..Default::default()
+    };
     let (expected, fire) = diff_case("zero-count big move", &board, &InputStimulus::default());
     assert!(!fire);
     assert_eq!(expected.desired_gun_angle, 0x34);
@@ -222,9 +204,11 @@ fn the_zero_count_paddle_big_move_latches_and_drives_the_gun() {
 
 #[test]
 fn an_unmoved_paddle_with_the_sel_clear_flips_the_paddle_number() {
-    let mut board = InputBoard::default();
-    board.desired_gun_angle = 0x20;
-    board.paddle_prev = [0x34, 0x34];
+    let board = InputBoard {
+        desired_gun_angle: 0x20,
+        paddle_prev: [0x34, 0x34],
+        ..Default::default()
+    };
     let (expected, fire) = diff_case("unmoved, sel clear", &board, &InputStimulus::default());
     assert!(!fire);
     assert_eq!(expected.paddle_num, 1);
@@ -235,10 +219,12 @@ fn an_unmoved_paddle_with_the_sel_clear_flips_the_paddle_number() {
 
 #[test]
 fn an_unmoved_paddle_with_the_sel_set_holds_the_paddle_number() {
-    let mut board = InputBoard::default();
-    board.desired_gun_angle = 0x20;
-    board.paddle_prev = [0x34, 0x34];
-    board.paddle_sel_flag = 1;
+    let board = InputBoard {
+        desired_gun_angle: 0x20,
+        paddle_prev: [0x34, 0x34],
+        paddle_sel_flag: 1,
+        ..Default::default()
+    };
     let (expected, fire) = diff_case("unmoved, sel set", &board, &InputStimulus::default());
     assert!(!fire);
     assert_eq!(expected, board);
@@ -248,8 +234,10 @@ fn an_unmoved_paddle_with_the_sel_set_holds_the_paddle_number() {
 fn the_backwards_one_step_counts_as_small() {
     // prev $35 vs reading $34: diff $FF — the backwards one-step the
     // machine's CMP #$FF/BCS sends to the SmallMove path.
-    let mut board = InputBoard::default();
-    board.paddle_prev = [0x35, 0x35];
+    let board = InputBoard {
+        paddle_prev: [0x35, 0x35],
+        ..Default::default()
+    };
     let (expected, fire) = diff_case("backwards one-step", &board, &InputStimulus::default());
     assert!(!fire);
     assert_eq!(expected.paddle_num, 1);
@@ -260,10 +248,12 @@ fn the_backwards_one_step_counts_as_small() {
 fn the_left_key_raises_the_desired_angle() {
     // 'D' → $C4 strobed. The sel flag stays set so the paddle half only
     // contributes the neutral small move.
-    let mut board = InputBoard::default();
-    board.desired_gun_angle = 0x20;
-    board.paddle_prev = [0x34, 0x34];
-    board.paddle_sel_flag = 1;
+    let board = InputBoard {
+        desired_gun_angle: 0x20,
+        paddle_prev: [0x34, 0x34],
+        paddle_sel_flag: 1,
+        ..Default::default()
+    };
     let (expected, fire) = diff_case("left key", &board, &InputStimulus::key(b'D'));
     assert!(!fire);
     assert_eq!(expected.desired_gun_angle, 0x26);
@@ -272,10 +262,12 @@ fn the_left_key_raises_the_desired_angle() {
 
 #[test]
 fn the_left_key_clamps_at_the_max_angle() {
-    let mut board = InputBoard::default();
-    board.desired_gun_angle = 0x30;
-    board.paddle_prev = [0x34, 0x34];
-    board.paddle_sel_flag = 1;
+    let board = InputBoard {
+        desired_gun_angle: 0x30,
+        paddle_prev: [0x34, 0x34],
+        paddle_sel_flag: 1,
+        ..Default::default()
+    };
     let (expected, fire) = diff_case("left key clamp", &board, &InputStimulus::key(b'D'));
     assert!(!fire);
     assert_eq!(expected.desired_gun_angle, 0x34);
@@ -284,10 +276,12 @@ fn the_left_key_clamps_at_the_max_angle() {
 #[test]
 fn the_right_key_lowers_to_the_floor() {
     // 'F' → $C6 strobed; $09 - 6 = $03 < 4 → the floor.
-    let mut board = InputBoard::default();
-    board.desired_gun_angle = 0x09;
-    board.paddle_prev = [0x34, 0x34];
-    board.paddle_sel_flag = 1;
+    let board = InputBoard {
+        desired_gun_angle: 0x09,
+        paddle_prev: [0x34, 0x34],
+        paddle_sel_flag: 1,
+        ..Default::default()
+    };
     let (expected, fire) = diff_case("right key floor", &board, &InputStimulus::key(b'F'));
     assert!(!fire);
     assert_eq!(expected.desired_gun_angle, 0x04);
@@ -297,8 +291,10 @@ fn the_right_key_lowers_to_the_floor() {
 fn the_keyboard_move_is_overwritten_by_a_big_paddle_move() {
     // The keyboard runs first ($20 + 6 = $26), then the paddle big move
     // drives the desired angle to the reading — the machine's order.
-    let mut board = InputBoard::default();
-    board.desired_gun_angle = 0x20;
+    let board = InputBoard {
+        desired_gun_angle: 0x20,
+        ..Default::default()
+    };
     let (expected, fire) = diff_case("keyboard then paddle", &board, &InputStimulus::key(b'D'));
     assert!(!fire);
     assert_eq!(expected.desired_gun_angle, 0x34);
@@ -311,10 +307,12 @@ fn the_full_count_paddle_jumps_to_the_other_extreme() {
     // Count $FF → reading $04; diff $04 - $34 = $D0 — still a big move:
     // the machine only treats 0, 1 and $FF as small. This is also the
     // fixture's proof that the wound-up paddle really counts to the wrap.
-    let mut board = InputBoard::default();
-    board.desired_gun_angle = 0x20;
-    board.paddle_prev = [0x34, 0x34];
-    board.paddle_sel_flag = 1;
+    let board = InputBoard {
+        desired_gun_angle: 0x20,
+        paddle_prev: [0x34, 0x34],
+        paddle_sel_flag: 1,
+        ..Default::default()
+    };
     let (expected, fire) = diff_case("full count", &board, &InputStimulus::full_count());
     assert!(!fire);
     assert_eq!(expected.desired_gun_angle, 0x04);
@@ -327,10 +325,12 @@ fn the_fire_key_requests_a_shell_without_touching_the_aim_bytes() {
     // mid-count gun timer ($42E8 = 5) gates to a bare RTS, so the frame
     // stays side-effect-free and the diff reads clean. The domain side
     // reports the request (the tick drops it until fire_shell lands).
-    let mut board = InputBoard::default();
-    board.desired_gun_angle = 0x20;
-    board.paddle_prev = [0x34, 0x34];
-    board.paddle_sel_flag = 1;
+    let board = InputBoard {
+        desired_gun_angle: 0x20,
+        paddle_prev: [0x34, 0x34],
+        paddle_sel_flag: 1,
+        ..Default::default()
+    };
     let (expected, fire) = diff_case("fire key", &board, &InputStimulus::key(b'A'));
     assert!(fire);
     assert_eq!(expected, board);

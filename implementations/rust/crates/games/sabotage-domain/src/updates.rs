@@ -9,9 +9,9 @@
 use crate::entities::{Bomb, Flier, Para, Shell, Shrapnel};
 use crate::rules::{
     add_score, para_pair_collision, shell_hits_bomb, shell_hits_flier, shell_hits_para,
-    shrapnel_hits_flier, shrapnel_hits_para, subtract_score_clamped, table_at, x_pixel_mask,
-    x_pixel_to_column, ShrapnelParaHit, BOMB_IMAGES, FLIER_BMP_WINDOW, FLIER_SUB_IMAGE,
-    FLIER_THRESHOLDS, PARA_THRESHOLDS,
+    shrapnel_bitmap, shrapnel_hits_flier, shrapnel_hits_para, subtract_score_clamped, table_at,
+    x_pixel_mask, x_pixel_to_column, ShrapnelParaHit, BOMB_IMAGES, FLIER_BMP_WINDOW,
+    FLIER_SUB_IMAGE, FLIER_THRESHOLDS, PARA_THRESHOLDS,
 };
 use crate::score::{Bcd16, Fixed8x8};
 use crate::screen::{Screen, SpriteContact};
@@ -3172,6 +3172,50 @@ fn sign_fill_shift3(value: u8) -> u8 {
 ///    ExplodeGun (`$5993`) and, in a later slice, the bomb tail.
 ///
 /// A retired fragment (`Disable`, `$53F4`) only clears `status` — position,
+/// `$52F2-$5319`: the whole-field erase pass — every frame starts by taking
+/// all fourteen slots off the page through their `old_*` mirrors, before any
+/// motion, collision or draw. The pass is deliberately unconditional ("We do
+/// this even when the fragment is blank, to maintain constant frame rate"):
+/// slot 0's image is blank, so its leg merges ten zero bytes and touches
+/// nothing, but a DEAD record whose `old_status` still holds a bitmap is
+/// erased here — that mirror is the only place a retired fragment's last
+/// pixels can come from.
+///
+/// Each leg's mask uses the **mirror's** parity and color (`old_x_column & 1`,
+/// `old_color`), not the live record's: `$5304`/`$5307`/`$530c` read only the
+/// `$58B2/$58C0/$58CE/$58DC/$58EA` block.
+///
+/// Returns the per-slot [`crate::screen::Screen::shrapnel_pass`] attribution.
+pub fn shrapnel_erase_pass(
+    page: &mut Screen,
+    slots: &[Shrapnel; SHRAPNEL_SLOTS],
+) -> [bool; SHRAPNEL_SLOTS] {
+    std::array::from_fn(|index| {
+        let slot = &slots[index];
+        let bits = shrapnel_bitmap(slot.old_status, slot.old_x_pixel_x8 >> 3);
+        page.shrapnel_pass(slot.old_y, slot.old_x_column, &bits, slot.old_color)
+    })
+}
+
+/// `$5362-$5370`: one slot's draw leg, at the **live** record's pre-motion
+/// position.
+///
+/// Position is the frame-start `y`/`x_column` — `$5364`/`$536c` read them
+/// before the `$5395` physics — and every path through the collision leg
+/// arrives here (`$5360 bcc`, `$534d bcs` and the para/flier tails all land on
+/// `$5362`), so a fragment that hit a para this frame is still drawn. This is
+/// the leg P77e's mid-frame probe found stacking under the gun's own redraw;
+/// the full per-frame interleaving (this leg between the tails and the
+/// mirror sync, inside [`update_shrapnel_with_tails`]) is P77g's wiring —
+/// today the domain exposes the leg, the machine-parity proof, and nothing
+/// in between.
+///
+/// [`crate::screen::Screen::shrapnel_pass`]: the touched attribution.
+pub fn shrapnel_draw_leg(page: &mut Screen, slot: &Shrapnel) -> bool {
+    let bits = shrapnel_bitmap(slot.status, slot.x_pixel_x8 >> 3);
+    page.shrapnel_pass(slot.y, slot.x_column, &bits, slot.color)
+}
+
 /// velocities, color and mirrors keep their values.
 pub fn update_shrapnel(
     slots: &mut [Shrapnel; SHRAPNEL_SLOTS],

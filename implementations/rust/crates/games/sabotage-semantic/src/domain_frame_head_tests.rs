@@ -39,7 +39,7 @@ const FLIER_FOOTPRINT: u16 = 4 * 10;
 
 /// The diffed board: the nine bytes the frame head owns, with the two mode
 /// counters packed the way the snapshot export reads them.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
 struct FrameHeadBoard {
     delay_counter: u8,
     bomber_mode: u8,
@@ -49,21 +49,6 @@ struct FrameHeadBoard {
     para_drop_threshold: u8,
     flier_create_threshold: u8,
     wave_counter: u8,
-}
-
-impl Default for FrameHeadBoard {
-    fn default() -> Self {
-        Self {
-            delay_counter: 0,
-            bomber_mode: 0,
-            bomb_drop_counter: 0,
-            difficulty: 0,
-            heli_mode_counter: 0,
-            para_drop_threshold: 0,
-            flier_create_threshold: 0,
-            wave_counter: 0,
-        }
-    }
 }
 
 /// Seeds the machine from `board`, runs one whole frame, then applies the
@@ -158,78 +143,96 @@ fn seed_machine(m: &mut SemanticMachine, board: &FrameHeadBoard) {
 
 #[test]
 fn the_delay_gate_decrements_and_skips_the_rest_of_the_head() {
-    let mut board = FrameHeadBoard::default();
-    board.delay_counter = 5;
+    let board = FrameHeadBoard {
+        delay_counter: 5,
+        ..Default::default()
+    };
     diff_case("delay gate", &board);
 }
 
 #[test]
 fn a_bomber_wave_with_budget_skips_everything() {
-    let mut board = FrameHeadBoard::default();
-    board.bomber_mode = 1;
-    board.bomb_drop_counter = 4;
-    board.difficulty = 2;
+    let board = FrameHeadBoard {
+        bomber_mode: 1,
+        bomb_drop_counter: 4,
+        difficulty: 2,
+        ..Default::default()
+    };
     diff_case("bomber budget", &board);
 }
 
 #[test]
 fn the_bomber_reset_at_maximum_difficulty_stops_at_the_reset() {
-    let mut board = FrameHeadBoard::default();
-    board.bomber_mode = 1;
-    board.difficulty = 5;
-    board.wave_counter = 3;
-    board.para_drop_threshold = 0x11;
-    board.flier_create_threshold = 0x22;
+    let board = FrameHeadBoard {
+        bomber_mode: 1,
+        difficulty: 5,
+        wave_counter: 3,
+        para_drop_threshold: 0x11,
+        flier_create_threshold: 0x22,
+        ..Default::default()
+    };
     diff_case("reset at difficulty 5", &board);
 }
 
 #[test]
 fn the_bomber_reset_increments_difficulty_and_loads_the_thresholds() {
-    let mut board = FrameHeadBoard::default();
-    board.bomber_mode = 1;
-    board.difficulty = 2;
-    board.wave_counter = 3;
+    let board = FrameHeadBoard {
+        bomber_mode: 1,
+        difficulty: 2,
+        wave_counter: 3,
+        ..Default::default()
+    };
     diff_case("reset loads thresholds", &board);
 }
 
 #[test]
 fn the_mode_counter_wrap_below_three_stops_at_the_sub_count() {
-    let mut board = FrameHeadBoard::default();
-    board.heli_mode_counter = 0x00ff;
-    board.wave_counter = 1;
+    let board = FrameHeadBoard {
+        heli_mode_counter: 0x00ff,
+        wave_counter: 1,
+        ..Default::default()
+    };
     diff_case("sub-count below three", &board);
 }
 
 #[test]
 fn the_mode_counter_wrap_at_three_loads_delay_and_advances_the_wave() {
-    let mut board = FrameHeadBoard::default();
-    board.heli_mode_counter = 0x02ff;
-    board.wave_counter = 1;
+    let board = FrameHeadBoard {
+        heli_mode_counter: 0x02ff,
+        wave_counter: 1,
+        ..Default::default()
+    };
     diff_case("wrap at three", &board);
 }
 
 #[test]
 fn the_high_mode_byte_wraps_independently() {
-    let mut board = FrameHeadBoard::default();
-    board.heli_mode_counter = 0xffff;
+    let board = FrameHeadBoard {
+        heli_mode_counter: 0xffff,
+        ..Default::default()
+    };
     diff_case("high byte wrap", &board);
 }
 
 #[test]
 fn the_wave_flip_rearms_the_bomber_wave_without_touching_difficulty() {
-    let mut board = FrameHeadBoard::default();
-    board.heli_mode_counter = 0x02ff;
-    board.wave_counter = 5;
-    board.difficulty = 3;
+    let board = FrameHeadBoard {
+        heli_mode_counter: 0x02ff,
+        wave_counter: 5,
+        difficulty: 3,
+        ..Default::default()
+    };
     diff_case("wave flip", &board);
 }
 
 #[test]
 fn a_reset_and_a_mode_wrap_can_land_in_the_same_frame() {
-    let mut board = FrameHeadBoard::default();
-    board.bomber_mode = 1;
-    board.difficulty = 0;
-    board.heli_mode_counter = 0x02ff;
-    board.wave_counter = 5;
+    let board = FrameHeadBoard {
+        bomber_mode: 1,
+        difficulty: 0,
+        heli_mode_counter: 0x02ff,
+        wave_counter: 5,
+        ..Default::default()
+    };
     diff_case("reset + wrap", &board);
 }
