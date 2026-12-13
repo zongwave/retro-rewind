@@ -986,3 +986,91 @@ fn the_debounce_cadence_the_domain_predicts_is_the_cadence_the_machine_keeps() {
         "one shot every six frames on a held button"
     );
 }
+
+/// Every page byte `changed` claims, classified: is it inside the scoreboard's four
+/// columns (rows 180-186, columns `$11`-`$14` of those lines) or is it the muzzle
+/// pixel? Anything else is a byte the fire leg has no business touching.
+fn outside_the_fire_legs_reach(changed: &[u16], flash: u16) -> Vec<u16> {
+    let scoreboard = |addr: u16| {
+        (0..SCORE_GLYPH_ROWS).any(|row| {
+            let line = sabotage_domain::hires_line(
+                SCORE_FIRST_ROW + u8::try_from(row).expect("glyph row"),
+            );
+            (SCORE_FIRST_COLUMN..SCORE_FIRST_COLUMN + 4)
+                .any(|column| line + u16::from(column) == addr)
+        })
+    };
+    changed
+        .iter()
+        .filter(|addr| !scoreboard(**addr) && **addr != flash)
+        .copied()
+        .collect()
+}
+
+/// P76b: run the same page-carried fire seed for **ninety** frames and keep asking
+/// the whole-page zero-exemption question, which is how far the P76a claim actually
+/// reaches — and what ends it.
+///
+/// Nothing off the fire leg ever answers: across all ninety frames no page byte moves
+/// that the domain did not draw. What changes is the *rhythm*. Eight frames allocate a
+/// shell (`$42F5` has eight records and this seed never moves them, because `$4263`
+/// keeps `update_shells` out of the frame), and from the frame the eighth record is
+/// taken the run goes **page-silent**: `fire_shell` reaches its "no free record" exit
+/// ahead of the muzzle draw and ahead of `JSR $5BE6`, so a full board means no flash,
+/// no score redraw, and — measured here — no page byte at all, for the remaining
+/// forty-four frames.
+#[test]
+fn a_ninety_frame_fire_run_holds_until_the_board_fills_and_then_goes_silent() {
+    let seed = FireSeed::new(0, 0x20, 0);
+    let (log, page) = run_fire_frames(&seed, 90);
+    let (flash_x, flash_y) = muzzle_of(seed.gun_angle);
+    let flash = Screen::pixel_addr(flash_y, flash_x);
+
+    assert_eq!(log.len(), 90, "the run really is ninety frames");
+    let firing: Vec<usize> = log
+        .iter()
+        .filter(|frame| frame.shots > 0)
+        .map(|frame| frame.index)
+        .collect();
+    assert_eq!(
+        firing,
+        vec![1, 7, 14, 20, 27, 33, 40, 46],
+        "eight shells, on the debounce's own cadence — the gaps are six or seven frames because the reload happens on the frame's second call"
+    );
+
+    // Every byte any of those frames moved is inside the fire leg's own reach.
+    for frame in &log {
+        assert!(
+            outside_the_fire_legs_reach(&frame.changed, flash).is_empty(),
+            "frame {} touched a byte outside the scoreboard columns and the muzzle pixel: {:04X?}",
+            frame.index,
+            outside_the_fire_legs_reach(&frame.changed, flash)
+        );
+    }
+
+    // The plateau: the board holds eight records, so every later request exits early.
+    let after = &log[46..];
+    assert_eq!(after.len(), 44, "frames 47-90");
+    assert!(
+        after.iter().all(|frame| frame.shots == 0),
+        "no record frees itself in a seed that never runs update_shells"
+    );
+    assert!(
+        after.iter().all(|frame| frame.changed.is_empty()),
+        "a full board draws nothing: the first silent frame is {}",
+        after
+            .iter()
+            .find(|frame| !frame.changed.is_empty())
+            .map_or(0, |frame| frame.index)
+    );
+    // Eight shots, one BCD unit each, and an even number of flashes.
+    assert_eq!(
+        page.byte_at(flash),
+        0,
+        "eight flashes at one angle cancel to dark, not to a wiped page"
+    );
+    assert!(
+        (0..HIRES_PAGE_SIZE).any(|offset| page.page()[offset] != 0),
+        "the scoreboard the eighth shot drew is still on the page"
+    );
+}

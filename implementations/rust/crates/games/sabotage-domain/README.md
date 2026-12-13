@@ -616,6 +616,18 @@ exactly the glyph rows on which the units digit's two glyphs differ (counted out
 pixel, and `$42D8` read back after each frame matches the counter the domain carried
 (`0B 09 07 05 03 01 0C …`), so *which* frame fires is arithmetic, not observation.
 
+P76b pushed the same run to **ninety** frames to find where the claim stops, and what
+stops is the drawing, not the agreement: the page stays accounted for, byte for byte, on
+every one of the ninety. The eight shell records never free themselves (this seed keeps
+`update_shells` out of the frame), so from the frame the eighth record is taken every
+later request exits at "no free record" — ahead of the muzzle draw and ahead of
+`JSR $5BE6` — and forty-four frames change **no byte at all**. The flash byte ends dark
+because eight XORs at one angle cancel, not because anything wiped it, and the scoreboard
+the eighth shot drew is still on the page. A second, blunter invariant covers the whole
+run: every byte any frame touched is inside the fire leg's own reach — one of the
+scoreboard's four columns, or the muzzle pixel — which is the kind of check that survives
+a glyph-table change without going falsely green.
+
 Still out: `init_game` (`$5CEC`, the opening digits) and the para/flier/shrapnel tails
 still have no page in their frames, so a page the domain advances carries score digits only
 where a bomb kill or a shot moved them; and `redraw_gun` and the shell, shrapnel, para and
