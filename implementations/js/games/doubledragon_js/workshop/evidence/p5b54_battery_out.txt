@@ -1,0 +1,27 @@
+# P5b54 变异电池（evidence/p5b54_battery.py，输入 tapes/trace_play1_v5.jsonl，--from 3227）
+# run 2026-12-13T00:30:59Z
+base       BASE     预期=BASE  理由=基线：全部可证伪判据必须全绿
+            实测 FAIL=[] rc=0
+dropI      CAUGHT   预期=CAUGHT:C9  理由=丢掉窗口内前 6 笔 $43,x 写事件 ⇒ 帧末 rt 改变必须有写事件这条腿要红（链式恒等同红，不写死）
+            实测 FAIL=["C9(miss=6/val=0)", "C10(chain=3/init=0)", "C11(470/357/113/diff=4)", "C12(229/229/6/6/diff=4)", "C14(sites=21/diff=1)"] rc=1
+flipI      CAUGHT   预期=CAUGHT:C9  理由=把 4 笔写事件的 post 翻 1 位 ⇒ 末笔 post＝帧末 rt 的闭合要红
+            实测 FAIL=["C9(miss=0/val=4)", "C10(chain=4/init=0)"] rc=1
+rtchg      CAUGHT   预期=CAUGHT:C9  理由=只改帧末 rt（写事件不动）⇒ 说明 rt 现在有独立证人，改坏它一定被抓
+            实测 FAIL=["C9(miss=2/val=1)"] rc=1
+stale      CAUGHT   预期=CAUGHT:C9  理由=★P5b53 里这条是 VACUOUS（rt 无证人）；本批把帧末 rt 改成上一行值必须被抓＝本批的落地证人
+            实测 FAIL=["C9(miss=8/val=0)"] rc=1
+prechgI    CAUGHT   预期=CAUGHT:C10  理由=只改 4 笔的 pre（笔数与 post 都不动）⇒ 只有链式恒等这条腿会红，证明 C10 独立于 C11/C12
+            实测 FAIL=["C10(chain=0/init=4)"] rc=1
+naI        CAUGHT   预期=CAUGHT:C0  理由=把 3 笔写手改成 na ⇒ 采集自检必须红，反解失败不许混进归属
+            实测 FAIL=["C0(0/0/3)"] rc=1
+siteSwap   CAUGHT   预期=CAUGHT:C11  理由=把 5 笔名册外站冒充成名册内置位站 ⇒ 名册内外归属与站点全表恒等必须红
+            实测 FAIL=["C11(476/366/110/diff=5)", "C12(233/231/6/6/diff=1)", "C14(sites=21/diff=1)"] rc=1
+dropall    CAUGHT   预期=CAUGHT:C11  理由=通道全清空 ⇒ 对钉档的总笔数恒等必须红（空集不算通过）
+            实测 FAIL=["C9(miss=466/val=0)", "C11(0/0/0/diff=17)", "C12(0/0/0/0/diff=6)", "C14(sites=21/diff=21)"] rc=1
+pinOther   THROW    预期=THROW  理由=拿别带的钉档必须启动即抛：口径自检（band/tape/frames/S0）不许静默比较
+            实测 FAIL=[] rc=1
+badfile    THROW    预期=THROW  理由=拿不存在的 jsonl 必须启动即抛，不能静默出一堆 PASS
+            实测 FAIL=[] rc=1
+电池合计：{"BASE": 1, "CAUGHT": 8, "VACUOUS": 0, "THROW": 2, "BAD": 0}
+分类口径：CAUGHT=指定判据变红／BASE=基线全绿／VACUOUS=构造性空变异（判据无牙，登记）／THROW=启动即抛／BAD=预期与实测不符
+rc=0

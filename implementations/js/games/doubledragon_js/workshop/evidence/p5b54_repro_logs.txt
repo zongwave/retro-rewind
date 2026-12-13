@@ -1,0 +1,29 @@
+# P5b54 采集可重复性与契约不变记录（同一台机器／tapes/tape_play1.json／--frames 6000）
+# run 2026-12-13T00:31:04Z
+
+## 首轮（加 v5 钩子后）
+v5 rc=0 00:19:50
+v4 rc=0 00:20:36
+v5_r2 rc=0 00:21:23
+v3 rc=0 00:22:09
+v5 r1==r2 SAME
+v4 repro DIFF (published v4)
+v3 repro SAME (published v3)
+DONE
+
+## 契约标志位写反修复后重跑（v1/v2/v3/v4 与已发表 golden 逐字节相同；v5 修复前后逐字节相同）
+v5 rc=0 00:24:31
+v4 rc=0 00:25:18
+v2 rc=0 00:26:03
+v1 rc=0 00:26:49
+v4 repro SAME (published v4)
+v5 修复前后逐字节 SAME
+v2 repro SAME (published v2)
+v1 repro SAME (published v1)
+DONE
+
+## 交付那次 v5 采集日志
+v3 事件：K(d>0)=911 T=1822 重入=0
+v5 通道：rw(I反解)=500 rw(na反解失败)=0
+v4 通道：rd=2479 we(W反解)=879 we(na反解失败)=0 站点计数 rd/we=2479/879
+trace frames: 6000 -> /tmp/p54_v5.jsonl
