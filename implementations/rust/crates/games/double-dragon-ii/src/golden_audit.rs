@@ -2979,3 +2979,916 @@ pub fn param_findings(evidence: &ParamEvidence<'_>) -> Vec<ParamFinding> {
     findings.extend(check_invisible_rewrites(evidence));
     findings
 }
+
+// --- P5c24: the distance parameter's lifecycle register ---------------------
+//
+// R-PARAM-1 (`crate::param`) models **one** mechanism of the distance parameter
+// (the evidence calls it `$0316,x`, the domain calls it `d`): a handler
+// initialisation block loads it once per routing-index residency. The forensic
+// line has since measured the rest of that parameter's life — who else writes it,
+// with what, how many of those writes change nothing, and which tape each reading
+// was taken on — and none of the rest is implemented here, on purpose.
+//
+// What this register guards against is not a missing feature. It is an **implicit
+// claim**: a reader of `crate::param` who takes "the load is a transition side
+// effect" for "the load is the only thing that ever happens to the parameter", or a
+// later batch that reaches for a decay step because this module looked like the
+// place for one. Either turns an unmodelled behaviour into a default, and a default
+// carries no evidence. So every in-band behaviour the forensic line has pinned gets
+// a row here — with the tape and frame window it was read on and the criterion that
+// produced it — and each row says which side of the line it is on, and what would
+// move it.
+//
+// The rows are data and [`lifecycle_findings`] keeps them honest mechanically: a
+// row claiming to be modelled must name a symbol that is still in the compile-time
+// snapshot, and a row that is not modelled must name what would close it — either a
+// requirement row that already exists in [`AXIS_REQUIREMENTS`] /
+// [`PARAM_REQUIREMENTS`], or a read no requirement row carries yet. A row whose
+// exit nobody can check is prose wearing a struct.
+//
+// Two further witnesses keep the *sources* from quietly closing a row:
+// [`param_api_findings`] pins the method surface of the types that own the
+// parameter, and [`decay_vocabulary_findings`] denies the crate a method named
+// after the decay/clear machinery it has no evidence for. Both are regression
+// witnesses over pinned names — they catch the obvious edit, and they do not prove
+// that no unmotivated model of the parameter exists under some other name. The row
+// that would be closed under another name has to be edited here to say so, and
+// editing this table is a deliberate act with a red test behind it.
+//
+// Out of scope, stated so it stays out: the angle parameter (`$030F,x`, a separate
+// array with its own writer census in P5b28) and anything about **when** a handler
+// runs. That is dispatch; it stays unnamed.
+
+/// What would let an unmodelled row become a rule.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ClosingRef {
+    /// A requirement row this crate already hands to the forensic line
+    /// ([`AXIS_REQUIREMENTS`] or [`PARAM_REQUIREMENTS`]). The row is retired by
+    /// adding a reader, not by editing this register.
+    Requirement(&'static str),
+    /// A read no requirement row carries yet. The string says what it is, because
+    /// "it needs more evidence" is not an exit.
+    Reading(&'static str),
+}
+
+/// Which side of the modelling line a row sits on.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum RowStatus {
+    /// Implemented here. `by` names the item as `module::Path::item`, and
+    /// [`lifecycle_findings`] requires the named item to still be in the snapshot:
+    /// deleting the implementation reddens the row instead of orphaning it.
+    Modelled {
+        /// The item that carries the behaviour, e.g. `param::SlotArm::enter`.
+        by: &'static str,
+    },
+    /// Not implemented, and not because nobody got round to it.
+    Unmodelled {
+        /// Why no rule can be written from the evidence as it stands.
+        why_not: &'static str,
+        /// The read that would change that.
+        closes: ClosingRef,
+    },
+}
+
+/// One in-band behaviour of the distance parameter that the forensic line pinned.
+#[derive(Clone, Copy, Debug)]
+pub struct LifecycleRow {
+    /// Register id (`L-*`). These are **not** `R-*` rule names: a row is a reading.
+    pub id: &'static str,
+    /// The behaviour, with its numbers.
+    pub behaviour: &'static str,
+    /// Tape and frame window the reading was taken on. Every number in
+    /// [`Self::behaviour`] is a reading of *that* band, not a property of the game.
+    pub band: &'static str,
+    /// Evidence document and criterion id, e.g. `P5b53 §3 C1`.
+    pub citation: &'static str,
+    /// Modelled here or not.
+    pub status: RowStatus,
+}
+
+/// The pinned lifecycle of the distance parameter, as read on the observed bands.
+///
+/// The order is the parameter's own: loads, the guard that makes a load once-only,
+/// the writes that are not loads, the clears, the two halving machines, the
+/// hold-quantity statement that R-PARAM-1 is entitled to make, and the RAM fill
+/// that is not a rule.
+pub const PARAM_LIFECYCLE_ROWS: &[LifecycleRow] = &[
+    LifecycleRow {
+        id: "L-1",
+        behaviour: "five handler initialisation blocks load the parameter once, each with its \
+                    own constant: 2, 3 (slide), 3 (knockback), 4 (entry), 1",
+        band: "values read on band 0 (tape_play1, f3227..6000); the per-call guard identity that \
+               makes them once-only was read on all four bands",
+        citation: "P5b51 §9 (constants), P5b51 §3 C3 (guard per call, four bands), P5b53 §3 C1 \
+                   (writer roster: 879 writes / 19 sites / 0 off-roster)",
+        status: RowStatus::Modelled {
+            by: "param::HandlerBlock::load_d",
+        },
+    },
+    LifecycleRow {
+        id: "L-2",
+        behaviour: "re-arming is not a separate happening: no writer was seen clearing the \
+                    initialised bit while keeping the routing index, so a new residency means a \
+                    new index byte",
+        band: "pure clears: bands 0/1/3 = 0 events, band 2 = 1 data coincidence with no bit \
+               operator; bands 1/2/3 have no golden in `tapes/`",
+        citation: "P5b52 §0.2",
+        status: RowStatus::Modelled {
+            by: "param::SlotArm::enter",
+        },
+    },
+    LifecycleRow {
+        id: "L-3",
+        behaviour: "the main player-side load site is a table read, not a constant: the handler \
+                    indexes a ROM table by an animation-frame byte and stores the result — 69 \
+                    writes in the window, values 2 and 4",
+        band: "band 0 (f3227..6000)",
+        citation: "P5b8 §2 (69 writes, value transitions), P5b13 §2 [A] + §4 rule 2 \
+                   (TABLE_Y 69/69 predicted per case), P5b38 §5 C7 (per-site 69)",
+        status: RowStatus::Unmodelled {
+            why_not: "the value comes from a table indexed by a byte no contract field carries, \
+                      and one constant per block cannot carry a table without inventing the \
+                      index; a sixth `HandlerBlock` variant holding a table would be an \
+                      invented writer",
+            closes: ClosingRef::Requirement("A-5"),
+        },
+    },
+    LifecycleRow {
+        id: "L-4",
+        behaviour: "a timer-preset handler re-loads the parameter **inside** a residency: it \
+                    writes 5 ten times (2→5 ×10) and the main load site writes those back (5→2 \
+                    ×10); the same site has a second arm that loads 8, and that arm was never \
+                    taken on the band it was measured on",
+        band: "band 0 (tape_play1, f3227..6000); the frame-end side of the same ten loads is \
+               recomputed from the v3 golden in `tests/param_gap.rs`",
+        citation: "P5b8 §2 (02→05 ×10), P5b13 §4 h2 row (5→5 ×103, 2→5 ×10) and §2 (the `tya` \
+                   feeder, `LDY #$05` or `LDY #$08` when the frame byte is $0F)",
+        status: RowStatus::Unmodelled {
+            why_not: "a second write inside one residency is not expressible in a type whose \
+                      point is one load per residency, and this block's guard classification was \
+                      never established; modelling it as a repeated load on the sampled state \
+                      key is refuted by the golden (P5c19's counterexamples in \
+                      `tests/param_lifecycle.rs`)",
+            closes: ClosingRef::Requirement("A-5"),
+        },
+    },
+    LifecycleRow {
+        id: "L-5",
+        behaviour: "each of the 55 non-zero segments ends on one write to zero: 28 by the halving \
+                    tail, 27 by the other clearing sites (state26_gate ×7, slot_stream_arm ×6, \
+                    state15_init ×5, anim6_timer ×4, anim7/8 ×3, state06_watch ×1, \
+                    slot_init_tail_b ×1)",
+        band: "band 0, full tape (f0..6000)",
+        citation: "P5b8 §3 [B] (segment census and clearing-site distribution)",
+        status: RowStatus::Unmodelled {
+            why_not: "the observation exists (`we` on the v4 tier), the condition does not: which \
+                      entry closes the parameter is a state-transition question, and R-MOVE-3 is \
+                      not named. A clear method on `param` would be an invented writer",
+            closes: ClosingRef::Requirement("A-6"),
+        },
+    },
+    LifecycleRow {
+        id: "L-6",
+        behaviour: "one handler's tail halves the parameter on every dispatch: 724 executions and \
+                    664 of them changing nothing over the full tape; the 60 that do change it are \
+                    exactly 32 2→1 and 28 1→0",
+        band: "band 0: window f3227..6000 gives 721/661/60, the full tape gives 724/664/60, and \
+               the 3-write difference falls before f3227",
+        citation: "P5b8 §2 (full tape), P5b13 §4 h0 row (window 661/32/28), P5b38 §5 C7 (721 \
+                   per-site), P5b53 §3 C7 (chain identity over 879 writes: no missing write)",
+        status: RowStatus::Unmodelled {
+            why_not: "the arithmetic is a shift read out of ROM bytes — the forensic line's \
+                      instrument, not a sampled observation — and the inputs the band exercises \
+                      are only {0,1,2}, which cannot even separate a shift from a decrement \
+                      (`tests/param_gap.rs` measures that domain); what is missing to model the \
+                      behaviour at all is *when* the tail runs, which is dispatch-side",
+            closes: ClosingRef::Reading(
+                "the dispatch condition of that tail; no requirement row carries it yet",
+            ),
+        },
+    },
+    LifecycleRow {
+        id: "L-7",
+        behaviour: "a second halving machine exists, in a different instruction form (a \
+                    read-modify-write shift on the parameter): 217 executions on that tape, only 4 \
+                    halving a live value; on the tape this crate's golden comes from its handler is \
+                    never entered at all (0 entries)",
+        band: "the advL3 tape (f18000..20000) — **not** one of the four bands above, and no golden \
+               for it reaches this crate; band 0 sees 0 entries",
+        citation: "P5b25 §0 and §4 (cs6065's tail, 217/4 and play1 入口=0) and P5b21 §9 (two \
+                   halving machines in this game)",
+        status: RowStatus::Unmodelled {
+            why_not: "with no golden on that tape nothing here can be compared to it, and a \
+                      single 'the tail halves d' rule would generalise one tape's instrument \
+                      into a game rule",
+            closes: ClosingRef::Reading(
+                "a golden for a tape that executes the second machine",
+            ),
+        },
+    },
+    LifecycleRow {
+        id: "L-8",
+        behaviour: "of the 18 writer sites seen in the window, 17 write only on the branch where \
+                    the initialised bit is clear; the halving tail is the exception, writing on \
+                    both branches (75 load-side, 646 keep-side)",
+        band: "band 0 (f3227..6000)",
+        citation: "P5b13 §4 [C2] (17/18 sites, 0 gate violations), P5b25 §2① (four `both` sites; \
+                   predicting by branch alone loses 646 writes on this band)",
+        status: RowStatus::Unmodelled {
+            why_not: "the branch split is inside the guard, which this crate does not model; a \
+                      domain rule that read 'initialised ⇒ no writes' would be off by 646 on \
+                      this band alone, which is the concrete shape of the implicit claim this \
+                      register exists to prevent",
+            closes: ClosingRef::Requirement("A-5"),
+        },
+    },
+    LifecycleRow {
+        id: "L-9",
+        behaviour: "the parameter is a hold quantity, not a per-frame recurrence: 55 non-zero \
+                    segments over the full tape, 24 of them constant throughout, every other \
+                    change attributable to a named writer",
+        band: "band 0, full tape (f0..6000)",
+        citation: "P5b8 §3 (segment lifecycle; the same batch's §4 shows d ≠ 0 does not imply \
+                   motion, so the hold is not a promise of movement either)",
+        status: RowStatus::Modelled {
+            by: "param::ParamArm",
+        },
+    },
+    LifecycleRow {
+        id: "L-10",
+        behaviour: "at frame 4 a bank-7 fill writes 0 into all seven slots (ff→00) before any \
+                    handler runs",
+        band: "band 0 at f4 — outside the domain window (f < 3227)",
+        citation: "P5b8 §2 (the fill, excluded from the domain rules by that batch's own reading)",
+        status: RowStatus::Unmodelled {
+            why_not: "RAM initialisation, not game behaviour. Registered anyway so that a \
+                      sampled 0 in an early frame is not read as a clear event, and so nobody \
+                      seeds the model from a filled array",
+            closes: ClosingRef::Reading("nothing: this row stays unmodelled by ruling, and a \
+                                         batch that wants to change that says so here first"),
+        },
+    },
+];
+
+/// One way the register can rot.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LifecycleFinding {
+    /// Two rows share an id, so "row L-x is closed" stops meaning anything.
+    DuplicateRowId {
+        /// The id used twice.
+        id: &'static str,
+    },
+    /// A row quotes numbers without saying which tape and window they came from.
+    RowWithoutBand {
+        /// The row.
+        id: &'static str,
+    },
+    /// A row with no evidence document behind it.
+    RowWithoutCitation {
+        /// The row.
+        id: &'static str,
+    },
+    /// The row claims a behaviour is implemented, and the named item is gone.
+    ModelledSymbolAbsent {
+        /// The row.
+        id: &'static str,
+        /// The path the row named.
+        symbol: &'static str,
+    },
+    /// The row's exit points at a requirement id that does not exist.
+    UnknownRequirement {
+        /// The row.
+        id: &'static str,
+        /// The id it pointed at.
+        requirement: &'static str,
+    },
+    /// The row is unmodelled and its exit is empty.
+    UnmodelledWithoutClosingRead {
+        /// The row.
+        id: &'static str,
+    },
+}
+
+/// Is `needle` present as an identifier in one module's code?
+fn identifier_present(src: &str, needle: &str) -> bool {
+    identifier_count(src, needle) > 0
+}
+
+/// Count identifier occurrences of `needle` in one module's code.
+pub fn identifier_count(src: &str, needle: &str) -> usize {
+    let code = strip_comments_and_literals(src);
+    let bytes = code.as_bytes();
+    let want = needle.as_bytes();
+    if want.is_empty() {
+        return 0;
+    }
+    let mut hits = 0usize;
+    let mut i = 0usize;
+    while i + want.len() <= bytes.len() {
+        if &bytes[i..i + want.len()] == want
+            && (i == 0 || !is_ident_byte(bytes[i - 1]))
+            && !bytes.get(i + want.len()).is_some_and(|c| is_ident_byte(*c))
+        {
+            hits += 1;
+            i += want.len();
+            continue;
+        }
+        i += 1;
+    }
+    hits
+}
+
+/// Compare the register with the sources and the requirement tables. An empty
+/// result is the only acceptable answer for the live register.
+///
+/// What it proves is narrow and worth stating: the rows still point at things that
+/// exist, and every open row still names an exit that can be checked. It says
+/// nothing about whether a `Modelled` row is modelled *correctly* — that is the
+/// grid and golden tests' job — and nothing about the machine.
+pub fn lifecycle_findings(
+    rows: &[LifecycleRow],
+    snapshot: &[SourceFile],
+    lib_src: &str,
+) -> Vec<LifecycleFinding> {
+    let mut findings = Vec::new();
+    let declared = declared_modules(lib_src);
+    let mut open_requirements: Vec<&'static str> = AXIS_REQUIREMENTS
+        .iter()
+        .chain(PARAM_REQUIREMENTS.iter())
+        .map(|row| row.id)
+        .collect();
+    open_requirements.sort_unstable();
+    open_requirements.dedup();
+
+    let mut seen: Vec<&'static str> = Vec::new();
+    for row in rows {
+        if seen.contains(&row.id) {
+            findings.push(LifecycleFinding::DuplicateRowId { id: row.id });
+        }
+        seen.push(row.id);
+        if row.band.trim().is_empty() {
+            findings.push(LifecycleFinding::RowWithoutBand { id: row.id });
+        }
+        if row.citation.trim().is_empty() {
+            findings.push(LifecycleFinding::RowWithoutCitation { id: row.id });
+        }
+        match row.status {
+            RowStatus::Modelled { by } => {
+                let module = by.split("::").next().unwrap_or(by);
+                let item = by.rsplit("::").next().unwrap_or(by);
+                let present = snapshot
+                    .iter()
+                    .find(|(name, _)| *name == module)
+                    .filter(|(name, _)| declared.iter().any(|declared| declared == name))
+                    .is_some_and(|(_, src)| identifier_present(src, item));
+                if !present {
+                    findings.push(LifecycleFinding::ModelledSymbolAbsent {
+                        id: row.id,
+                        symbol: by,
+                    });
+                }
+            }
+            RowStatus::Unmodelled { why_not: _, closes } => match closes {
+                ClosingRef::Requirement(id) => {
+                    if id.trim().is_empty() {
+                        findings
+                            .push(LifecycleFinding::UnmodelledWithoutClosingRead { id: row.id });
+                    } else if !open_requirements.contains(&id) {
+                        findings.push(LifecycleFinding::UnknownRequirement {
+                            id: row.id,
+                            requirement: id,
+                        });
+                    }
+                }
+                ClosingRef::Reading(read) => {
+                    if read.trim().len() < 20 {
+                        findings
+                            .push(LifecycleFinding::UnmodelledWithoutClosingRead { id: row.id });
+                    }
+                }
+            },
+        }
+    }
+    findings
+}
+
+/// One method declared directly inside an `impl` block.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DeclaredMethod {
+    /// The method's name.
+    pub name: String,
+    /// Whether its first receiver is `&mut self`.
+    pub takes_mut_self: bool,
+}
+
+/// Every `fn` declared directly inside the `impl` blocks of `type_name`.
+///
+/// Comments and literals are stripped first, so a mention in prose is not a
+/// method. Nested `fn` items sit at depth ≥ 2 and are not collected, and an `impl`
+/// for a different type is not read at all.
+pub fn impl_method_names(src: &str, type_name: &str) -> Vec<DeclaredMethod> {
+    let code = strip_comments_and_literals(src);
+    let bytes = code.as_bytes();
+    let mut out = Vec::new();
+    let mut at = 0usize;
+    while let Some(pos) = find_word(&code, at, "impl") {
+        at = pos + 4;
+        let Some(open) = impl_body_brace(bytes, pos + 4, type_name) else {
+            continue;
+        };
+        let mut depth = 0usize;
+        let mut i = open;
+        while i < bytes.len() {
+            match bytes[i] {
+                b'{' => depth += 1,
+                b'}' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        break;
+                    }
+                }
+                _ => {
+                    if depth == 1 {
+                        if let Some(end) = find_word_at(bytes, i, "fn") {
+                            let start = skip_ws(bytes, end);
+                            let ident = ident_end(bytes, start);
+                            if ident > start {
+                                let name =
+                                    String::from_utf8_lossy(&bytes[start..ident]).into_owned();
+                                let paren = skip_ws(bytes, ident);
+                                let params_end = bytes[paren..]
+                                    .iter()
+                                    .position(|c| *c == b')')
+                                    .map_or(bytes.len(), |p| paren + p);
+                                out.push(DeclaredMethod {
+                                    takes_mut_self: find_word(&code[i..params_end], 0, "mut")
+                                        .is_some(),
+                                    name,
+                                });
+                            }
+                            i = ident;
+                            continue;
+                        }
+                    }
+                }
+            }
+            i += 1;
+        }
+        at = open + 1;
+    }
+    out
+}
+
+/// `i` sits on `impl`; return the byte index of the block's `{}` opening brace when
+/// the block belongs to `type_name`.
+fn impl_body_brace(bytes: &[u8], mut i: usize, type_name: &str) -> Option<usize> {
+    i = skip_generics(bytes, i)?;
+    loop {
+        i = skip_ws(bytes, i);
+        let start = i;
+        i = ident_end(bytes, i);
+        if i == start {
+            return None;
+        }
+        let name = &bytes[start..i];
+        let after = skip_ws(bytes, i);
+        if bytes.get(after) == Some(&b':') && bytes.get(after + 1) == Some(&b':') {
+            i = after + 2;
+            continue;
+        }
+        if name == b"for" {
+            i = after + 3;
+            continue;
+        }
+        let after_type = skip_generics(bytes, after)?;
+        let brace = skip_ws(bytes, after_type);
+        if name == type_name.as_bytes() && bytes.get(brace) == Some(&b'{') {
+            return Some(brace);
+        }
+        return None;
+    }
+}
+
+/// Skip an optional `<…>` group; `None` when the angle brackets do not balance.
+fn skip_generics(bytes: &[u8], i: usize) -> Option<usize> {
+    let mut i = skip_ws(bytes, i);
+    if bytes.get(i) != Some(&b'<') {
+        return Some(i);
+    }
+    let mut depth = 0usize;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'<' => depth += 1,
+            b'>' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(i + 1);
+                }
+            }
+            b'{' | b';' => return None,
+            _ => {}
+        }
+        i += 1;
+    }
+    None
+}
+
+/// Position of `word` at or after `from`, matched on identifier boundaries.
+fn find_word(haystack: &str, from: usize, word: &str) -> Option<usize> {
+    let bytes = haystack.as_bytes();
+    let want = word.as_bytes();
+    let mut i = from;
+    while i + want.len() <= bytes.len() {
+        if find_word_at(bytes, i, word).is_some() {
+            return Some(i);
+        }
+        i += 1;
+    }
+    None
+}
+
+/// If `word` starts at `at` on identifier boundaries, return where it ends.
+fn find_word_at(bytes: &[u8], at: usize, word: &str) -> Option<usize> {
+    let want = word.as_bytes();
+    if at + want.len() > bytes.len() || &bytes[at..at + want.len()] != want {
+        return None;
+    }
+    if at > 0 && is_ident_byte(bytes[at - 1]) {
+        return None;
+    }
+    let end = at + want.len();
+    if bytes.get(end).is_some_and(|c| is_ident_byte(*c)) {
+        return None;
+    }
+    Some(end)
+}
+
+/// The types that own the parameter, and the methods each may expose. Growing a
+/// list is a deliberate edit; a new method on one of these types with no entry
+/// here is a finding.
+pub const PARAM_API: &[(&str, &[&str])] = &[
+    ("SlotArm", &["armed", "empty", "enter", "same_residency"]),
+    ("ParamArm", &["armed", "enter", "new"]),
+    ("ParamLoad", &[]),
+];
+
+/// The module that owns them.
+pub const PARAM_MODULE: &str = "param";
+
+/// One way the parameter's own types can outgrow the evidence.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ApiFinding {
+    /// A method the pinned surface does not carry.
+    MethodOutsideThePinnedSurface {
+        /// The type.
+        type_name: &'static str,
+        /// The method.
+        method: String,
+    },
+    /// A pinned method is gone, which means the surface — and this list — moved
+    /// without anyone saying so.
+    PinnedMethodMissing {
+        /// The type.
+        type_name: &'static str,
+        /// The method.
+        method: &'static str,
+    },
+}
+
+/// Compare the parameter types' method surface with [`PARAM_API`].
+///
+/// This is the leg that answers "can a later batch add a decay or clear step to the
+/// type that holds the parameter without editing a pin?": no. It is about the
+/// pinned types only — see [`decay_vocabulary_findings`] for the one step wider.
+pub fn param_api_findings(snapshot: &[SourceFile]) -> Vec<ApiFinding> {
+    let mut findings = Vec::new();
+    let Some((_, src)) = snapshot.iter().find(|(module, _)| *module == PARAM_MODULE) else {
+        return vec![ApiFinding::PinnedMethodMissing {
+            type_name: PARAM_MODULE,
+            method: "<module>",
+        }];
+    };
+    for (type_name, pinned) in PARAM_API {
+        let declared = impl_method_names(src, type_name);
+        let names: Vec<&str> = declared.iter().map(|m| m.name.as_str()).collect();
+        for method in pinned.iter() {
+            if !names.contains(method) {
+                findings.push(ApiFinding::PinnedMethodMissing { type_name, method });
+            }
+        }
+        for method in &declared {
+            if !pinned.contains(&method.name.as_str()) {
+                findings.push(ApiFinding::MethodOutsideThePinnedSurface {
+                    type_name,
+                    method: method.name.clone(),
+                });
+            }
+        }
+    }
+    findings
+}
+
+/// Method names that would mean a decay/clear mechanism. The crate has no evidence
+/// for such a mechanism (rows L-5/L-6/L-7), so it must not have a method for one.
+pub const DECAY_VOCABULARY: &[&str] = &[
+    "decay",
+    "halve",
+    "halving",
+    "attenuate",
+    "dampen",
+    "fade",
+    "shrink",
+    "decrement_d",
+    "clear_dist",
+    "clear_distance",
+];
+
+/// One use of the decay vocabulary in code.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DecayFinding {
+    /// A module names something after a mechanism the register says is unmodelled.
+    DecayVocabularyInCode {
+        /// Which module.
+        module: String,
+        /// Which word.
+        word: &'static str,
+        /// The identifier that carries it, so a report says what to go and look at.
+        identifier: String,
+    },
+}
+
+/// Identifiers in the audit module that are allowed to carry a decay word: the
+/// census's own vocabulary list, finding type, variant and entry point. Pinned
+/// item by item rather than by module, so the module that hosts the census stays
+/// scanned — a `fn halve_distance` added here still fires.
+pub const DECAY_CENSUS_OWN_ITEMS: &[&str] = &[
+    "DECAY_CENSUS_OWN_ITEMS",
+    "DECAY_VOCABULARY",
+    "DecayFinding",
+    "DecayVocabularyInCode",
+    "decay_vocabulary_findings",
+];
+
+/// Split one identifier into the words it is built from, lower-cased: `snake_case`
+/// segments and `camelCase` / `CamelCase` humps.
+///
+/// The decay census needs this because an exact-identifier match is evadable by
+/// naming: `dampen` is caught, `dampen_slot` is not, and the second spelling is the
+/// one a batch adding a decay step would most likely pick. Every word boundary a
+/// Rust identifier can carry is a place the exact match would miss, so the words
+/// themselves are compared.
+fn identifier_words(ident: &str) -> Vec<String> {
+    let mut words = Vec::new();
+    for chunk in ident.split('_') {
+        if chunk.is_empty() {
+            continue;
+        }
+        let bytes = chunk.as_bytes();
+        let mut start = 0usize;
+        for i in 1..bytes.len() {
+            let boundary = (bytes[i].is_ascii_uppercase() && !bytes[i - 1].is_ascii_uppercase())
+                || (!bytes[i].is_ascii_alphanumeric() && bytes[i - 1].is_ascii_alphanumeric());
+            if boundary {
+                words.push(chunk[start..i].to_ascii_lowercase());
+                start = i;
+            }
+        }
+        words.push(chunk[start..].to_ascii_lowercase());
+    }
+    words.retain(|w| !w.is_empty() && w != "ident");
+    words
+}
+
+/// The identifiers in one module's **code** whose component words include `word`.
+///
+/// Comments and string literals are stripped first, so the register is free to
+/// discuss halving in prose. Matches whole identifiers too (`halve`), and matches
+/// across a boundary the exact-identifier scan would miss (`halve_d`,
+/// `dampen_slot`, `clearDistance`).
+///
+/// Two spellings are compared, because the vocabulary holds both single words and
+/// underscored phrases: a word of the identifier equal to the whole entry
+/// (`halve_d` → word `halve`), or the two equal once separators are dropped
+/// (`clearDist` matches the entry `clear_dist`, `clearDistance` matches
+/// `clear_distance`).
+pub fn vocabulary_identifier_hits(src: &str, word: &str) -> Vec<String> {
+    let code = strip_comments_and_literals(src);
+    let lower = word.to_ascii_lowercase();
+    let joined: String = lower.chars().filter(|c| *c != '_').collect();
+    let mut hits: Vec<String> = Vec::new();
+    let bytes = code.as_bytes();
+    let mut i = 0usize;
+    while i < bytes.len() {
+        let c = bytes[i];
+        if !(c == b'_' || c.is_ascii_alphabetic()) {
+            i += 1;
+            continue;
+        }
+        let start = i;
+        while i < bytes.len() && is_ident_byte(bytes[i]) {
+            i += 1;
+        }
+        let ident = &code[start..i];
+        if DECAY_CENSUS_OWN_ITEMS.contains(&ident) {
+            continue;
+        }
+        let ident_joined: String = ident
+            .chars()
+            .filter(|c| *c != '_')
+            .collect::<String>()
+            .to_ascii_lowercase();
+        let names_it = identifier_words(ident).contains(&lower)
+            || (!ident_joined.is_empty() && ident_joined == joined);
+        if names_it && !hits.iter().any(|h| h == ident) {
+            hits.push(ident.to_string());
+        }
+    }
+    hits.sort();
+    hits
+}
+
+/// Deny the crate's **code** a method, field or constant named after the decay or
+/// clear machinery rows L-5/L-6/L-7 leave open.
+///
+/// Comments and literals are stripped, so the register may discuss halving in
+/// prose while no code may name a function after it. The match is per **word**
+/// inside an identifier, not per whole identifier: `halve` and `halve_d` and
+/// `dampen_slot` all fire, because an exact-identifier census is evadable by
+/// adding a suffix, which is what a batch adding such a step would do.
+/// [`DECAY_CENSUS_OWN_ITEMS`] lists the census's own vocabulary items, which are
+/// allowed to carry the word.
+///
+/// This leg catches the obvious edit one step outside [`param_api_findings`]; it is
+/// a name census, so a batch that invents a mechanism and calls it something else
+/// is caught by the register row it has to edit, not by this scan.
+pub fn decay_vocabulary_findings(snapshot: &[SourceFile], lib_src: &str) -> Vec<DecayFinding> {
+    let declared = declared_modules(lib_src);
+    let mut findings = Vec::new();
+    for (module, src) in snapshot {
+        if !declared.iter().any(|name| name == module) {
+            continue;
+        }
+        for word in DECAY_VOCABULARY {
+            for identifier in vocabulary_identifier_hits(src, word) {
+                findings.push(DecayFinding::DecayVocabularyInCode {
+                    module: (*module).to_string(),
+                    word,
+                    identifier,
+                });
+            }
+        }
+    }
+    findings
+}
+
+/// The clock vocabulary R-PARAM-1 must stay free of: the rule is stated on
+/// transitions precisely because no per-frame law was ever read.
+pub const CLOCK_VOCABULARY: &[&str] = &["frame", "tick", "beat", "vblank", "cycle", "lap", "clock"];
+
+/// One clock word found in the parameter module's code.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ClockFinding {
+    /// `param` grew a clock.
+    ClockWordInParameterModule {
+        /// The word.
+        word: &'static str,
+        /// How many times.
+        times: usize,
+    },
+}
+
+/// Does `param` still hold no clock?
+///
+/// This is the executable form of the module's own claim ("the rule is stated on
+/// transitions, so the module holds no clock"). It proves that the module does not
+/// name a frame/tick/beat anywhere in its code; it does not prove the rule is
+/// right, and it says nothing about other modules — `Game::tick` has a clock
+/// because it is the video-frame boundary, and that is a different question.
+pub fn param_clock_findings(snapshot: &[SourceFile]) -> Vec<ClockFinding> {
+    let mut findings = Vec::new();
+    let Some((_, src)) = snapshot.iter().find(|(module, _)| *module == PARAM_MODULE) else {
+        return findings;
+    };
+    for word in CLOCK_VOCABULARY {
+        let times = identifier_count(src, word);
+        if times > 0 {
+            findings.push(ClockFinding::ClockWordInParameterModule { word, times });
+        }
+    }
+    findings
+}
+
+/// One frame-end transition of the parameter that a write-layer reading already
+/// explains, plus how many frames of the golden's window it is seen in.
+///
+/// The frame-end channel of `$0316,x` samples a *value*, so it sees value changes
+/// and never writes: of the halving tail's 721 executions in the window it shows
+/// the 60 that changed something and hides the 661 that did not (row L-6, and the
+/// 12-writes/5-changes gap in [`PARAM_LOAD_SITES_BAND0`]). The four rows below are
+/// the transitions whose writer the forensic line names, so a Rust reader that
+/// re-measures them is comparing two instruments over the same band — and, just as
+/// importantly, is shown the gap between them.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct FrameEndTransition {
+    /// Value held on the previous frame.
+    pub from: u8,
+    /// Value held on this frame.
+    pub to: u8,
+    /// Frame-end transitions of this shape in the window, all slots together.
+    pub frames: usize,
+    /// Which row's write-layer reading this is the frame-end shadow of.
+    pub shadow_of: &'static str,
+}
+
+/// The named transitions, pinned from P5b8 §2 and P5b13 §4 on band 0.
+pub const PARAM_FRAME_END_TRANSITIONS: &[FrameEndTransition] = &[
+    FrameEndTransition {
+        from: 2,
+        to: 1,
+        frames: 32,
+        shadow_of: "L-6 — the halving tail's 2→1 writes (P5b13 §4 h0: 2→1 ×32 in the window)",
+    },
+    FrameEndTransition {
+        from: 1,
+        to: 0,
+        frames: 28,
+        shadow_of: "L-6 — the halving tail's 1→0 writes (P5b13 §4 h0: 1→0 ×28 in the window)",
+    },
+    FrameEndTransition {
+        from: 2,
+        to: 5,
+        frames: 10,
+        shadow_of: "L-4 — the timer preset's 2→5 writes (P5b8 §2 02→05 ×10, P5b13 §4 h2)",
+    },
+    FrameEndTransition {
+        from: 5,
+        to: 2,
+        frames: 10,
+        shadow_of: "L-4 — the main load site writing the preset back (P5b8 §2 05→02 ×10)",
+    },
+];
+
+/// One way the frame-end view of the parameter stops matching the pinned readings.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FrameEndFinding {
+    /// A pinned shape occurs, but a different number of times.
+    PinnedTransitionCountDiffers {
+        /// Previous value.
+        from: u8,
+        /// New value.
+        to: u8,
+        /// Pinned count.
+        expected: usize,
+        /// Measured count.
+        found: usize,
+    },
+    /// A pinned shape does not occur at all.
+    PinnedTransitionAbsent {
+        /// Previous value.
+        from: u8,
+        /// New value.
+        to: u8,
+        /// Pinned count, which the golden cannot supply.
+        expected: usize,
+    },
+}
+
+/// Compare measured frame-end transitions with a pinned table.
+///
+/// The comparison is one-way on purpose: the golden holds other transitions too
+/// (`0→2`, `2→0`, …), and a transition missing from the *pin table* is not a
+/// finding. What is checked is that every named writer's frame-end shadow is still
+/// there with the same count — which is what breaks if a golden is re-recorded, a
+/// window changes, or a later batch quietly redefines which band is being read.
+/// It proves the two instruments still agree on these four shapes. It does **not**
+/// prove a transition was written by the handler named in [`FrameEndTransition::shadow_of`]:
+/// shape does not identify an author — `4→2` is also a halving shape and is a
+/// *load* (P5b13 §4 h26), which is why it is not pinned here.
+pub fn frame_end_transition_findings(
+    measured: &[(u8, u8, usize)],
+    pinned: &[FrameEndTransition],
+) -> Vec<FrameEndFinding> {
+    let mut findings = Vec::new();
+    for want in pinned {
+        match measured
+            .iter()
+            .find(|(from, to, _)| *from == want.from && *to == want.to)
+        {
+            None => findings.push(FrameEndFinding::PinnedTransitionAbsent {
+                from: want.from,
+                to: want.to,
+                expected: want.frames,
+            }),
+            Some((_, _, found)) if *found != want.frames => {
+                findings.push(FrameEndFinding::PinnedTransitionCountDiffers {
+                    from: want.from,
+                    to: want.to,
+                    expected: want.frames,
+                    found: *found,
+                })
+            }
+            Some(_) => {}
+        }
+    }
+    findings
+}

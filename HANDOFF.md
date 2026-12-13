@@ -7187,3 +7187,25 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 ⑩ 读数＝`cargo test -p double-dragon-ii --offline --no-fail-fast` 20 套件 **309 passed／0 failed／1 ignored**（零代码改动 ⇒ 每条 `test result:` 与 P5c20 入库时一字不动）、`cargo fmt -p double-dragon-ii -- --check` 净、`cargo clippy -p double-dragon-ii --offline --all-targets` warning 计数 0；`implementations/js/**` 全程只读，golden／tapes／采集器／契约字段／通道一字未动，sabotage 零改动零 stage，共享 index 零写入（提交走临时 worktree）。
 
 ⑪ 本批不证明＝不证被引用的位侧读数本身正确（一律引已入库取证读数）；不证两族 bit7 的玩法语义；不证 `$003C,x`／`$044a` 各自被丢掉的那个角色永远不需要建模；不新增 `R-*`、不给 `Game::tick()` 接相位。并行线＝取证线 P5b66 在跑（身份字节低 7 → `$43` 路由索引 → 是否走到 `$9E38` 的带内闭合）、sabotage 线最新 `4fe8a2b`。本段纯追加、零删除。纪律不变：R-MOVE-2／R-MOVE-3 不命名、`Game::tick()` 不连、sabotage 零改动零 stage。
+
+## 第四十八段（本批＝领域线 P5c24 `$0316,x` 生命周期＝显式未建模声明；落地方式 (A)＝缺口登记表＋"缺口不许被隐式实现"回归证人；代码件＝`src/golden_audit.rs` 追加＋新建 `tests/param_gap.rs`＋`src/param.rs`/`src/lib.rs` 注释＋`specs/gamediff/README.md` 纯追加 37/0，基线 origin/main `a09b6ab`）：
+
+① 问什么问题＝主 agent 指派：把 C28/C29（勘正：该两号实为 P5b57「无尾不得拥有内核／含尾必须拥有内核」，与参数生命周期无关，本批改用实际判据号）等已钉的带内行为逐条列成清单、逐条给 Rust 现状、未建模**不许隐式补 0**。(B)（真把装载/清零律做成规则）被否＝装载条件属未取证派发模型、清零条件属未命名的 R-MOVE-3、折半律连右移还是自减都不能由带内判定（该带只练到输入 2，分家点在 3；测试把这个分家点**算出来**不写死），做 (B) 必须发明前提。
+
+② 登记表＝`golden_audit.rs::PARAM_LIFECYCLE_ROWS` 十行 L-1..L-10（行号不是 `R-*`，一行＝一条读数，带号＋判据号随行走）。**已建模 3 行**＝L-1 五块装载 2/3/3/4/1（`param::HandlerBlock::load_d`）、L-2 无独立清标志（`param::SlotArm::enter`）、L-9 d 是保持量（`param::ParamArm`）；**未建模 7 行**＝L-3 主装载是查表 69 笔→A-5、L-4 预置块同驻留内重写 2→5×10/5→2×10 且另一臂装载 8 无样→A-5、L-5 55 段收尾 28 折半＋27 他站→A-6、L-6 折半尾 724 执行/664 不变/60 改变（窗内 721/661/60，差的 3 笔在 f<3227）→缺**派发条件**（无需求行承载）、L-7 第二台折半机 advL3 217/4 且 play1 入口 0→缺该带 golden、L-8 18 站里 17 站只走装载支路（75/646）→A-5、L-10 开机 f4 ff→00＝**按裁决**不建模（RAM 初始化不是玩法）。
+
+③ "不许隐式补 0"做成三条可执行证人（`tests/param_gap.rs` 18 条，本批全部新增）＝(a) 全 crate 代码里不许出现以 L-5/6/7 机制命名的标识符（剥注释与字面量，登记表散文照旧自由）；(b) `SlotArm`/`ParamArm`/`ParamLoad` 方法面恰好等于 `PARAM_API`；(c) 从 v3 golden 现算帧末迁移多重集对拍 `PARAM_FRAME_END_TRANSITIONS` 四条（2→1×32、1→0×28、2→5×10、5→2×10），顺带把"帧末只看得见 60 笔改变、看不见 661 笔静默执行"这个仪器差摆出来。另钉＝七槽值分布、迁移多重集（总 163）、清零按槽 19/19/16 且槽 1/4/5/6 恒 0、进 5 的 10 笔全为 2→5 且全在槽 2/3、离开 5 的 10 笔全为 5→2。
+
+④ ★**电池抓出的真洞（已修）**：腿 (a) 首版按整标识符相等匹配 ⇒ `dampen` 红而 `dampen_slot` 绿，而带后缀恰是加机制时的自然写法；变异 M4 首版 **0 红**暴露此事。修法＝按**词**匹配（snake 段＋camel 峰＋去分隔符整词），豁免表 `DECAY_CENSUS_OWN_ITEMS` **逐项点名普查自身那五件**（不按模块豁免 ⇒ 宿模块照旧被扫），并新增一条把 6 种拼法全钉红、散文/字面量钉静默、豁免表**逐字钉**（扩充它＝悄悄删腿）。修后 M4/M11/M12 全红。
+
+⑤ ★两条如实登记的空/半空＝(i) 我第一版 M8（把散文里 `halves`→`attenuates`）**构造性空**：该腿读 `"halving"`/`"clearing"`，分别还有 12／3 处，单点替换动不到它——0 红是**变异选错**不是判据失效（P5b40/P5b41 同族教训）；已把该腿改成可执行的"同一文件原文有词、剥完注释字面量后代码无词"对照，改打真靶后 2 红。(ii) 该语料级性质删光散文才红、改一行不红＝登记半空，不伪装单点敏感。
+
+⑥ 变异电池 12 条全过空变异自检（先验 sha 真的变了才信其结论；还原按 `sha256` 复验＋`touch`，不吃 `cp -a` 的 mtime 假绿）＝M1 2 红／M2 2 红／M3 3 红／M4 2 红（修后）／M5 2 红／M6 **1 红**／M7 2 红／M8 2 红（修后）／M9 **1 红**／M10 **1 红**／M11 3 红／M12 2 红。M6/M9/M10 三条＝"删了它就只红它"的接线证人形状。首跑曾中途被杀留下脏 `src/param.rs`，已按 sha 逐字还原，并给 harness 加了"复跑只准校验、不准重新快照脏树"的门。
+
+⑦ 适用范围与开放项＝十行全部是**带 0＝`tape_play1`** 的读数，`tapes/` 里只有带 0 的 golden 进本 crate（带 1/2/3 无），L-7 另属 advL3 只登记不比较；带 2 与带 0 在 f<4000 同源按半独立带看。第三件小事（C21 拿 P5b66 新站表复审计）**阻塞**＝`git ls-tree -r origin/main | grep -ci p5b66` 在远端 `725195b` 上仍为 0，不另起站表以免与主 agent 名册分叉，站表落地后只需重跑。
+
+⑧ 修好的失败（本批自己引入又修掉，登记以免被当成既有状态）＝`the_frame_end_pin_has_teeth` 我曾加过一条"两条 pin 不得 shadow 同一行"的去重断言，把真数据判红：一台折半机本就留两种帧末形状（2→1、1→0）、一个预置本就一收一发（2→5、5→2）。改成"每条 pin 的 shadow 必须是登记里真实存在**且仍 Unmodelled** 的行，且被 shadow 集合恰好＝{L-4,L-6} 每个至少一条"——比去重更严，因为 pin 悄悄改指到一行**已建模**的行也会红（M9 就是打这条）。
+
+⑨ ★引用勘正（认账）＝我在第四十七段把一句出处写成 `evidence/p5b57_m4_consumers.md:128`，**该文件不存在**，正确出处＝`implementations/js/games/doubledragon_js/workshop/evidence/p5b65_consumers.md:64`（§5.1 末行）；结论未受影响、来路串写错，教训＝引用前核文件名。另主 agent 那句"6 条形式到不了 $0316"的反驳口径已知悉，等 P5b66 证据文再引。
+
+⑩ 读数与边界＝`cargo test -p double-dragon-ii --offline --no-fail-fast` **21 套件 327 passed／0 failed／1 ignored**（净增 18 条＝`param_gap` 套件；基线 20 套件 309）、`cargo fmt -p double-dragon-ii -- --check` 净、`cargo clippy -p double-dragon-ii --offline --all-targets` 从 0 起编译后 warning **0**（中途我引入过 1 条 `manual_contains`，已修）。零规则越界＝不命名 `R-MOVE-2/3`、`Game::tick()` 不接相位、不建模扫描器/间接跳转表、`R-MOVE-1`/`R-PARAM-1` 断言一字未改、不读 `we`/`rt`/`rw`（A-5/A-6/A-7 仍 `satisfied_by: None`）、golden/tapes/manifest/采集器一字未动、`implementations/js/**` 只读、sabotage 零改动零 stage、共享 index 零写入。并行线＝取证线最新 `db62878`（P5b62 段 43）与后续 sabotage 段；本段纯追加、零删除。

@@ -28,6 +28,23 @@
 //!   frame, no beat, no tick. Nothing in here is wired to [`crate::Game::tick`]:
 //!   who dispatches a handler, and when, is R-MOVE-2 and stays unnamed.
 //!
+//! What this module **does not** cover, so that the shape above is not read as the
+//! parameter's whole life: the load is one of at least ten mechanisms the forensic
+//! line has pinned for this parameter. A table-driven main load site (value from a
+//! ROM table, not a constant), a timer preset that re-loads *inside* one residency
+//! (the value the five blocks never load), 27 writes that clear it, and two separate
+//! halving machines are all readings on the observed bands with no rule here — they
+//! are registered, row by row with tape and criterion, as the open rows of
+//! [`crate::golden_audit::PARAM_LIFECYCLE_ROWS`].
+//!
+//! The absence is therefore a **declared gap, not a default**. Two things make that
+//! executable rather than a promise: the module's method surface is pinned
+//! ([`crate::golden_audit::PARAM_API`], witnessed in `tests/param_gap.rs`), so
+//! adding a clear/decay step here is an edit to a pin and not a silent one; and
+//! `tests/param_gap.rs` re-measures the unmodelled events in the very window the
+//! golden is read from (54 frame-end changes to zero, 60 value-changing halvings),
+//! so nobody can claim the open rows describe an empty set.
+//!
 //! What this module is *not*: it is not a reimplementation of the guard. The
 //! machine checks `$43,x` bit 7 and reaches the block through a dispatch table;
 //! modelling the scanner or the jump table would be simulating the 6502, which the

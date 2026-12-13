@@ -187,6 +187,16 @@
 //! unregistered helper and a channel whose helper has vanished are both findings.
 //! Same boundary as the pins — plumbing, no `R-*` name, no phase, no sampling.
 //!
+//! The distance parameter's life is wider than the one rule this crate models, and
+//! P5c24 wrote that down instead of letting it stay implicit:
+//! [`golden_audit::PARAM_LIFECYCLE_ROWS`](golden_audit::PARAM_LIFECYCLE_ROWS)
+//! registers every in-band behaviour the forensic line pinned for that parameter —
+//! the table-driven load, the re-load inside one residency, the clears, the two
+//! halving machines — each with the tape and frame window it was read on, and each
+//! marked modelled or open. [`golden_audit::param_api_findings`] and
+//! [`golden_audit::decay_vocabulary_findings`] keep the sources from closing a row
+//! behind the table's back. Still plumbing: no `R-*` name, no phase, no sampling.
+//!
 //! Uncertainty policy: addresses/semantics are only asserted where the JS
 //! idiom layer or the battle-tested bot reader provides evidence; anything
 //! else stays `TODO(evidence)` — never guessed into existence.
