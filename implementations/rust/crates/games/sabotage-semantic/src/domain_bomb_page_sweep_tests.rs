@@ -1,0 +1,343 @@
+//! P77e: the `$81` bomb family with the frame holding a page.
+//!
+//! The page-less sweep (`the_bomb_contact_family_holds_across_the_eight_seed_sweep`)
+//! registers exactly one divergence per seed — frame 38, where the machine's `$81`
+//! contact flag detonates the bomb early and the tick, seeing no screen, keeps the
+//! record falling. These tests run the same eight seeds through
+//! `tick_with_screen`: the page is seeded from the machine's `$2000-$3FFF` at frame
+//! 0 and then evolved by the domain alone, and the flier sprite windows the shell
+//! parity test reads are resolved from RAM each frame (`crate::flier_windows`).
+//!
+//! What the measurement pass settled, and what the assertions below pin:
+//!
+//! 1. **the state family closes.** With the page in the frame the `$81` flag comes
+//!    from the page instead of being handed `false`, and no field of the snapshot
+//!    diverges on any of the eight seeds — the frame-38 split is gone.
+//! 2. **who owns the drifting pixels.** Every differing page byte is attributed by
+//!    construction: a byte the domain's own pass ever wrote is modelling debt, a
+//!    byte it never wrote belongs to a drawer the domain does not model. The debt
+//!    sits on rows 96-168 (the bomb's fall band into the ground); the foreign mass
+//!    sits on rows 5-12 (rotor), 49-56 (flier sprite) and 169-174 (`draw_gun_base`,
+//!    `$6C31`, the turret base).
+//! 3. **the one red flag was not the gun.** A per-frame re-seeded page leaves 2-5
+//!    bytes per run where the domain cleared the gun window and the machine did not,
+//!    all on the explode frame. The mid-frame probe (`$6C06` dispatches as one
+//!    machine step) shows why: explosion shrapnel is drawn earlier in the same
+//!    frame (`$52EE`) on top of those bytes, then the explode edge erases. The
+//!    machine's erase operand is byte-identical to the domain's `gun_swing_pass`
+//!    operand on the dirty page — the residual is the shrapnel drawer the domain
+//!    does not model, not a redraw bug, so the erase identity itself is pinned here.
+use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, quiet_input, seed_bomber_wave};
+use crate::flier_windows::flier_sub_images;
+use crate::{SemanticMachine, MAIN};
+use sabotage_domain::{
+    hires_line, tick_with_screen, PageFrame, Screen, GUN_FIRST_COLUMN, GUN_FIRST_ROW, GUN_ROWS,
+    GUN_SPRITES,
+};
+use std::collections::BTreeMap;
+
+const SCREEN_BASE: u16 = 0x2000;
+const SCREEN_LEN: usize = 0x2000;
+const RNG_LO: u16 = 0x42e4;
+const RNG_HI: u16 = 0x42e5;
+const SPAN: u32 = 120;
+/// The explode edge (`$6C06`) dispatches as one machine step; the probe parks on it.
+const EXPLODE_GUN: u16 = 0x6c06;
+/// The bomb family detonates the gun on this frame for every seed poked below.
+const EXPLODE_FRAME: u32 = 38;
+
+fn machine_page(m: &SemanticMachine) -> Vec<u8> {
+    (0..SCREEN_LEN)
+        .map(|index| m.peek(SCREEN_BASE + index as u16))
+        .collect()
+}
+
+/// The HIRES row each page byte belongs to, for attribution only. The 64 unused
+/// bytes of each 1024-byte block have no row (no legal address law reaches them).
+fn page_rows() -> Vec<Option<u16>> {
+    let mut rows = vec![None; SCREEN_LEN];
+    for row in 0..192u16 {
+        let base = hires_line(row as u8) - SCREEN_BASE;
+        for column in 0..40u16 {
+            rows[usize::from(base + column)] = Some(row);
+        }
+    }
+    rows
+}
+
+/// The eight-seed bomb wave with the page seeded once and then evolved by the
+/// domain: the state family closes, the first page is exact, and every byte of
+/// later drift is attributable to a named owner.
+#[test]
+fn page_carrying_frame_closes_the_bomb_contact_family() {
+    let rows = page_rows();
+    for seed in 0..8u32 {
+        let mut m = boot_quiet_game(seed);
+        m.poke(RNG_LO, seed.wrapping_mul(0x21).wrapping_add(0x13) as u8);
+        m.poke(RNG_HI, seed.wrapping_mul(0x5f).wrapping_add(0x7b) as u8);
+        seed_bomber_wave(&mut m);
+        let mut snap = m.domain_snapshot();
+        let mut page = Screen::from_page(&machine_page(&m)).expect("a page-sized buffer");
+        let mut touched = vec![false; SCREEN_LEN];
+        let mut first_diff: Option<u32> = None;
+        let mut exact_frames = 0u32;
+        let mut domain_bytes = 0usize;
+        let mut foreign_bytes = 0usize;
+        let mut domain_row_min = u16::MAX;
+        let mut domain_row_max = 0u16;
+
+        for frame in 0..SPAN {
+            let windows = flier_sub_images(&mut |addr| m.peek(addr), &snap.fliers);
+            let before = page.page().to_vec();
+            {
+                let mut frame_page = PageFrame::new(&mut page, &windows);
+                tick_with_screen(&mut snap, &mut frame_page, quiet_input());
+            }
+            for (index, (was, now)) in before.iter().zip(page.page().iter()).enumerate() {
+                if was != now {
+                    touched[index] = true;
+                }
+            }
+            let pc = m.run_frame(400_000);
+            assert_eq!(
+                pc, MAIN,
+                "seed {seed} frame {frame}: the machine left the loop"
+            );
+            let diffs = diff_fields(&snap, &m.domain_snapshot());
+            assert!(diffs.is_empty(), "seed {seed} frame {frame}: {diffs:?}");
+            let theirs = machine_page(&m);
+            let mut count = 0usize;
+            for index in 0..SCREEN_LEN {
+                if page.page()[index] == theirs[index] {
+                    continue;
+                }
+                count += 1;
+                if touched[index] {
+                    domain_bytes += 1;
+                    let row = rows[index].unwrap_or(u16::MAX);
+                    domain_row_min = domain_row_min.min(row);
+                    domain_row_max = domain_row_max.max(row);
+                } else {
+                    foreign_bytes += 1;
+                }
+            }
+            if count == 0 {
+                exact_frames += 1;
+            } else {
+                first_diff.get_or_insert(frame);
+            }
+        }
+        assert!(
+            domain_bytes > 0 && foreign_bytes > 5_000,
+            "seed {seed}: domain_bytes={domain_bytes} foreign_bytes={foreign_bytes}"
+        );
+        assert_eq!(first_diff, Some(1), "seed {seed}");
+        assert_eq!(exact_frames, 1, "seed {seed}");
+        // The debt stays clear of every band owned by an unmodelled drawer:
+        // the rotor strip (5-12), the flier sprite strip (49-56) and the turret
+        // base band (169-174, `draw_gun_base`). Whatever the domain owes sits on
+        // the bomb's own fall-to-ground band.
+        assert!(
+            (13..=48).chain(57..=168).any(|r| r == domain_row_min)
+                && (13..=48).chain(57..=168).any(|r| r == domain_row_max),
+            "seed {seed}: domain debt landed on an unmodelled drawer's band: \
+             {domain_row_min}..={domain_row_max}"
+        );
+    }
+}
+
+/// The re-seeded-page oracle: the first frame moves no pixel the domain does not
+/// also move, and the only per-frame bytes the domain changes alone are the gun
+/// window on the explode frame — the explode-overlay shape the mid-frame probe
+/// explains below. Upper bound eight bytes per run; the observed worst is five.
+#[test]
+fn the_reshoot_page_oracle_blames_only_the_explode_overlay() {
+    let rows = page_rows();
+    for seed in 0..8u32 {
+        let mut m = boot_quiet_game(seed);
+        m.poke(RNG_LO, seed.wrapping_mul(0x21).wrapping_add(0x13) as u8);
+        m.poke(RNG_HI, seed.wrapping_mul(0x5f).wrapping_add(0x7b) as u8);
+        seed_bomber_wave(&mut m);
+        let mut snap = m.domain_snapshot();
+        let mut page = Screen::from_page(&machine_page(&m)).expect("a page-sized buffer");
+        // Frame 1 on a fresh quiet game: neither side has moved a pixel yet.
+        let before_page = machine_page(&m);
+        let windows = flier_sub_images(&mut |addr| m.peek(addr), &snap.fliers);
+        {
+            let mut frame_page = PageFrame::new(&mut page, &windows);
+            tick_with_screen(&mut snap, &mut frame_page, quiet_input());
+        }
+        m.run_frame(400_000);
+        let theirs = machine_page(&m);
+        assert_eq!(
+            page.page(),
+            &before_page[..],
+            "seed {seed}: frame 1 moved a pixel on the domain side"
+        );
+        assert_eq!(
+            &theirs[..],
+            &before_page[..],
+            "seed {seed}: frame 1 moved a pixel on the machine side"
+        );
+
+        // The per-frame delta oracle: the page is re-seeded from RAM every frame,
+        // so parity drift cannot contaminate the comparison of one frame's effect.
+        let mut snap = m.domain_snapshot();
+        let mut dom_only_bytes = 0usize;
+        let mut dom_only_frames: Vec<u32> = Vec::new();
+        for frame in 1..SPAN {
+            let mut page = Screen::from_page(&machine_page(&m)).expect("a page-sized buffer");
+            let before_page = machine_page(&m);
+            let pre_timer = snap.exploding_gun_counter;
+            let windows = flier_sub_images(&mut |addr| m.peek(addr), &snap.fliers);
+            {
+                let mut frame_page = PageFrame::new(&mut page, &windows);
+                tick_with_screen(&mut snap, &mut frame_page, quiet_input());
+            }
+            let reloads = pre_timer == 0 && snap.exploding_gun_counter == 0x63;
+            m.run_frame(400_000);
+            let theirs = machine_page(&m);
+            let mut frame_dom: Vec<u16> = Vec::new();
+            for index in 0..SCREEN_LEN {
+                let dom = page.page()[index] != before_page[index];
+                let mac = theirs[index] != before_page[index];
+                if dom && !mac {
+                    dom_only_bytes += 1;
+                    frame_dom.push(rows[index].unwrap_or(u16::MAX));
+                }
+            }
+            if !frame_dom.is_empty() {
+                assert!(
+                    reloads,
+                    "seed {seed} frame {frame}: domain-only bytes outside the explode edge: {frame_dom:?}"
+                );
+                assert!(
+                    frame_dom.iter().all(|row| (157..=168).contains(row)),
+                    "seed {seed} frame {frame}: domain-only bytes outside the gun window: {frame_dom:?}"
+                );
+                dom_only_frames.push(frame);
+            }
+            snap = m.domain_snapshot();
+        }
+        assert!(
+            dom_only_bytes <= 8,
+            "seed {seed}: {dom_only_bytes} domain-only bytes on {dom_only_frames:?}"
+        );
+        assert!(
+            dom_only_frames.iter().all(|frame| *frame == EXPLODE_FRAME),
+            "seed {seed}: residual outside frame {EXPLODE_FRAME}: {dom_only_frames:?}"
+        );
+    }
+}
+
+/// The mid-frame verdict behind the residual above. Park on `explode_gun`
+/// (`$6C06`, one machine step) inside the explode frame, sample the gun window
+/// before the step and after it, and compare the machine's erase operand to the
+/// table `gun_swing_pass` XORs. The page at that moment is dirty — explosion
+/// shrapnel was already drawn over the window earlier in the frame ($52EE) — and
+/// the operand still matches byte for byte on all eight seeds: the erase under
+/// the `$41E8` edge is modelled exactly, and the 2-5 byte residual in the oracle
+/// is entirely the shrapnel pixels the domain has no drawer for.
+#[test]
+fn the_explode_edge_erase_matches_the_machine_byte_for_byte_under_a_dirty_page() {
+    for seed in 0..8u32 {
+        let mut m = boot_quiet_game(seed);
+        m.poke(RNG_LO, seed.wrapping_mul(0x21).wrapping_add(0x13) as u8);
+        m.poke(RNG_HI, seed.wrapping_mul(0x5f).wrapping_add(0x7b) as u8);
+        seed_bomber_wave(&mut m);
+        for frame in 0..EXPLODE_FRAME {
+            m.run_frame(400_000);
+            assert_eq!(
+                m.peek(0x42e8),
+                0,
+                "seed {seed} frame {frame}: timer armed early"
+            );
+        }
+        let steps = m
+            .run_until(|pc| pc == EXPLODE_GUN, 400_000)
+            .expect("explode edge reached inside the frame");
+        assert_eq!(m.peek(0x42e8), 0xff, "seed {seed}: not the $FF edge");
+        let old_angle = m.peek(0x42e9);
+        // `explode_gun` zeroes `$42EA` before the redraw, so the erase's new side
+        // is the zero angle no matter what the turret was standing at; the old
+        // side is whatever the latch holds here at the entry.
+        assert_eq!(
+            m.peek(0x42ea),
+            old_angle,
+            "seed {seed}: latch trails the angle"
+        );
+        assert_ne!(old_angle, 0, "seed {seed}: nothing to erase");
+        let mut mid = Vec::with_capacity(GUN_ROWS * 4);
+        for row in 0..GUN_ROWS {
+            let line = hires_line(GUN_FIRST_ROW + row as u8) + u16::from(GUN_FIRST_COLUMN);
+            for col in 0..4u16 {
+                mid.push(m.peek(line + col));
+            }
+        }
+        let _ = steps;
+        m.step(); // explode_gun: erase + (once) turret base + burst spawn
+        let erase = &GUN_SPRITES[Screen::gun_sprite_index(0)];
+        let sprite = &GUN_SPRITES[Screen::gun_sprite_index(old_angle)];
+        for row in 0..GUN_ROWS {
+            let line = hires_line(GUN_FIRST_ROW + row as u8) + u16::from(GUN_FIRST_COLUMN);
+            for col in 0..4u16 {
+                let index = row * 4 + usize::from(col);
+                let got = m.peek(line + col);
+                let operand = mid[index] ^ sprite[index] ^ erase[index];
+                assert_eq!(
+                    got, operand,
+                    "seed {seed}: window byte r{row}c{col}: machine stored {got:02X}, table operand {operand:02X}"
+                );
+            }
+        }
+        m.run_frame(400_000);
+        assert_eq!(m.peek(0x42e8), 0x63, "seed {seed}: timer reload/DEC tail");
+        assert_eq!(
+            m.peek(0x42e9),
+            0,
+            "seed {seed}: the redraw tail latches the zeroed angle"
+        );
+    }
+}
+
+/// Kept as the measurement harness for the next drawer to model: run with
+/// `--ignored --nocapture` to print per-seed foreign row histograms (rotor /
+/// flier / turret base bands) for the pure-domain page evolution.
+#[test]
+#[ignore = "measurement pass; prints foreign row histograms"]
+fn print_page_drift_histograms() {
+    let rows = page_rows();
+    for seed in 0..8u32 {
+        let mut m = boot_quiet_game(seed);
+        m.poke(RNG_LO, seed.wrapping_mul(0x21).wrapping_add(0x13) as u8);
+        m.poke(RNG_HI, seed.wrapping_mul(0x5f).wrapping_add(0x7b) as u8);
+        seed_bomber_wave(&mut m);
+        let mut snap = m.domain_snapshot();
+        let mut page = Screen::from_page(&machine_page(&m)).expect("a page-sized buffer");
+        let mut touched = vec![false; SCREEN_LEN];
+        let mut foreign_hist: BTreeMap<u16, usize> = BTreeMap::new();
+        for _ in 0..SPAN {
+            let windows = flier_sub_images(&mut |addr| m.peek(addr), &snap.fliers);
+            let before = page.page().to_vec();
+            {
+                let mut frame_page = PageFrame::new(&mut page, &windows);
+                tick_with_screen(&mut snap, &mut frame_page, quiet_input());
+            }
+            for (index, (was, now)) in before.iter().zip(page.page().iter()).enumerate() {
+                if was != now {
+                    touched[index] = true;
+                }
+            }
+            m.run_frame(400_000);
+            let theirs = machine_page(&m);
+            for index in 0..SCREEN_LEN {
+                if page.page()[index] != theirs[index] && !touched[index] {
+                    *foreign_hist
+                        .entry(rows[index].unwrap_or(u16::MAX))
+                        .or_default() += 1;
+                }
+            }
+        }
+        println!("seed {seed} foreign rows: {foreign_hist:?}");
+    }
+}

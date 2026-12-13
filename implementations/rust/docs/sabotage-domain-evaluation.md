@@ -1515,6 +1515,14 @@ P77b 之后"整页由域解释"最大的缺口是那张**会自己动**的图：
 门禁：**domain lib 327（325+2）**／**semantic lib 359（354+5）**／集成 `golden`/`smoke`/`tape_digest` 各 1／fmt `--check` 净／clippy `-p sabotage-domain -p sabotage-semantic --all-targets` 我名下 **0**（22＋19 条命中本批未触碰的 `domain_turret_input_tests`／`domain_frame_head_tests`）／`cargo doc -p sabotage-domain --no-deps` warnings **20**＝基线／`bash tools/check_generated.sh` 两 OK。
 本批**不**证明：★`draw_gun_base`（`$6C31`）在域外 ⇒ 纯擦之后那个底座没人补画，"页面枪座像素完整"只在上一帧也亮着枪的种子里成立；★**无自然玩法跨帧证据**——`domain_tick_frame_tests` 的 8 种子仍走 pageless `tick`，那族 registered divergence 未被这条入口闭合；本批整页零豁免的形状是**逐角度单帧**（56×2 双向＋预亮页面＋explode 单帧），不是帧序；★paddle 默认态自转这件事只在单帧钉住，多帧里它与 `$42DF` latch 的交互未量；`init_game`（`$5CEC`）与伞兵/飞机/破片精灵照旧域外。
 
+**—P77e 落地（页面进帧闭合 $81 炸弹族：8 种子 × 120 帧状态族零分叉＋页面漂移构造性归因＋explode 边缘脏页擦除逐字节同表）**：
+P74a 给了页面第一个可机器验证的写入者之后，本批回答用户提的转折点——页面是否已开始承担**状态**职责。同一 8 种子从 pageless `tick` 换到 `tick_with_screen`＋`PageFrame`（页面 frame 0 从 RAM 种子一次、之后纯域演化，flier 窗口经 P77d 的 `flier_windows` 每帧从 RAM 解析）。
+★**头号证据：状态族闭合**——P49 每种子 frame 38 的那条 registered divergence 在这条入口下**消失**：8 种子 × 120 帧每个帧边界 `diff_fields` 全空。弹在亮地形上触发 `$81` 提前引爆后，`$42E8=$FF` 边沿/枪角 latch/破片/RNG 级联两侧逐字段同步，无一条字段漂移。Screen 自此不只是碰撞探针的数据来源，而是爆炸**为何发生**的因果链一环。
+★**漂移归因是构造性的**：差异字节按"域的帧是否写过它"（touched）分为 domain debt（223-877 字节·帧，全部落在 13..48∪57..168 的弹-地带的断言内）与 foreign（6921-9963 字节·帧）；foreign 的三大块（旋翼 5-12、flier 49-56、底座 169-174）各对应一个已指名的域外画手，其中 **169-174 带已反解到 `draw_gun_base $6C31`**＝6 行（表 `$4D5E/$4E1E` 索引 `$AE..$A9`）× 3 列（18/19/20）XOR `[AA,D5,80]`，explode 帧经 `$6C5B` once-flag 放行。首帧整页精确（`first_page_diff==1`、`exact_frames==1`）。
+★**唯一红灯判因为"非枪座 bug"**：逐帧回种 oracle 的 `domain_only` 残差 2-5 字节/run，全在 frame 38 枪座窗口。`explode_gun $6C06` 是一步 dispatch ⇒ `run_until` 停在入口做 pre/mid/post/final 四点窗口采样：mid 已见爆炸破片在**同帧更早**（`$52EE`）画进窗口，explode 的擦叠其上 ⇒ 机器净值不变而域无破片画手。断言版钉**等式**：`post == mid ^ GUN_SPRITES[idx(old)] ^ GUN_SPRITES[idx(0)]`，8 种子 × 48 字节全等 ⇒ `$6C0B` 站点在**脏页**上逐字节正确，残差全额归因未建模破片画手。
+门禁：**domain lib 327**（不变）／**semantic lib 364 pass＋1 ignored**／`golden`/`smoke`/`tape_digest` 各 1／fmt 净／clippy 我名下 **0**／doc warnings **20**＝基线／`check_generated.sh` 两 OK。
+本批**不**证明：**页面长程字节一致未达成**（foreign 主因＝破片/flier/旋翼/地面四画手在域外）；单帧回种 oracle≠纯域长程一致；debt 的 band 断言只回答"字节归谁"，不回答"域写的值对不对"——后者要等破片画手建模后才整页可对拍；`draw_gun_base` 只指名、未建模。
+
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。
 

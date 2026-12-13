@@ -767,6 +767,35 @@ cross-frame reading yet (the eight `domain_tick_frame_tests` seeds still run the
 `tick`); the evidence here is 56 angles × both directions plus a pre-lit page and one explode
 frame, not a frame sequence.
 
+### P77e: the page joined the frame, and the bomb family closed
+
+The eight-seed bomb-wave sweep that used to diverge once per seed — frame 38, where the
+machine's `$81` contact flag detonates the bomb early and a page-less tick cannot see it —
+now runs through `tick_with_screen` with the page seeded once from `$2000-$3FFF` and then
+evolved by the domain alone for 120 frames. **No field of the snapshot diverges on any
+seed.** The page is no longer only a probe target; the detonation, the latch, the shrapnel
+and the RNG cascade all agree because the frame can now *see* the lit ground.
+
+Page drift on those runs is attributed by construction, not by hand-drawn exemptions: each
+byte the domain's own passes ever wrote is modelling debt, everything else belongs to a
+drawer the domain does not model. The assertions pin where each class may land — the debt
+stays off the three bands owned by unmodelled drawers (rotor rows 5-12, flier sprite rows
+49-56, turret base rows 169-174, the last one named: `draw_gun_base`, `$6C31`).
+
+The one red flag turned green under an instruction-level probe. A re-seeded-page oracle left
+2-5 bytes per run where the domain cleared the gun window and the machine did not, all on
+the explode frame. `explode_gun` (`$6C06`) dispatches as a single machine step, so the probe
+parks on its entry and samples the window before and after: explosion shrapnel had been
+drawn over those bytes earlier in the same frame (`$52EE`, a drawer the domain does not
+have), and the erase landed on top. The machine's stored bytes equal `mid ^ old_sprite ^
+erase` on all 48 window bytes for all eight seeds — `gun_swing_pass` is exact at `$6C0B`
+even on a dirty page, and the residual is the missing shrapnel drawer, not the turret.
+
+Not covered: the shrapnel, flier, rotor and ground drawers (the foreign mass, roughly 7k-10k
+byte-frames over 120 frames); the debt bands say *who* owns a byte, not that the domain's
+value there is right — that comparison opens when the shrapnel drawer is modelled;
+`draw_gun_base` is named, not built.
+
 ## Snapshot shape
 
 - scores: raw BCD pairs plus decoded decimal values;

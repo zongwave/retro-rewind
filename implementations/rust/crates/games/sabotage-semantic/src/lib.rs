@@ -24,6 +24,8 @@ mod domain_bomb_drop_tests;
 #[cfg(test)]
 mod domain_bomb_frame_tests;
 #[cfg(test)]
+mod domain_bomb_page_sweep_tests;
+#[cfg(test)]
 mod domain_bomb_scan_tests;
 #[cfg(test)]
 mod domain_bomb_screen_tests;

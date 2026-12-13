@@ -1,5 +1,19 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-13 P77e sabotage-domain D4 第七十三片：**页面进帧闭合 $81 炸弹族**——同一 8 种子从 pageless `tick` 换到 `tick_with_screen`＋`PageFrame`，状态族零分叉；页面漂移按"域是否写过该字节"构造性归因；explode 边缘擦除在脏页上与机器逐字节同表（语义 +3＋1 ignore，机器侧 mid-frame 探针 8 种子 × 48 字节全等）
+
+- **上一批远端**：P77d ＝ `294b3b5`（本批开工时它仍是 origin/main tip；5 文件 5/5 字节 SAME）。入库路线不变（私有 clone `/tmp/apple-clone`，不在共享 checkout 里 add/commit）。
+- **动机（用户转折点的直接落点）**：P49 的 `$81` 炸弹族 8 种子扫描里，每个种子都在 frame 38 记一次分叉——机器 `$81` 接触让弹提前引爆，pageless tick 看不见亮像素、只能让记录继续掉。P74a 之后页面已有真实写入者，本批把**同一 8 种子**改走"帧持有页面"入口，检验 P72-P74 攒下的页面是否已经开始承担**状态**职责。
+- **入口**：新模块 `sabotage-semantic/src/domain_bomb_page_sweep_tests.rs`。页面在 frame 0 从机器 `$2000-$3FFF` 种子一次，之后**纯域演化**（120 帧不回种），flier 精灵窗口每帧由 `crate::flier_windows` 从 RAM 解析进 `PageFrame`；`domain_tick_frame_tests` 的 `boot_quiet_game`/`quiet_input`/`seed_bomber_wave` 放宽为 `pub(crate)` 复用。
+- ★**头号证据：状态族闭合**。8 个种子 × 120 帧，每个帧边界 `diff_fields` 全空——弹在 `$9B..$AB` 亮地形上触发 `$81`、提前引爆，随后 `$42E8=$FF` 边沿/枪角 latch/破片/RNG 级联两侧逐字段同步，**没有一条字段漂移**。页面从"碰撞探针的数据来源"变成了碰撞**为什么**发生的因果链上的一环。
+- **页面漂移的归因口径（构造性，不是手画豁免窗口）**：逐帧整页 8 KiB 比对，差异字节按"域的帧是否写过该字节"（touched，逐帧记录域的写）分成 domain debt 与 foreign。断言口径：debt 只准落在行的 13..48 ∪ 57..168（弹的下落-落地带），**不准落进三个未建模画手的领地**——旋翼带 5-12、flier 精灵带 49-56、枪座底座带 169-174。实测 debt 223-877 字节·帧、foreign 6921-9963 字节·帧；首帧整页精确（`first_page_diff==1`、`exact_frames==1`）。
+- ★**底座带 169-174 的画手已指名**：listing 里 `draw_gun_base $6C31`＝6 行（`$4D5E/$4E1E` 表索引 `$AE..$A9`）× 3 列（18/19/20）XOR `[AA,D5,80]`，由 explode 边缘的 `$6C5B` once-flag 闸门放行——explode 帧的 foreign 增量与此吻合。它本身仍在域外，是下一批候选。
+- ★**delta-oracle 残差判因（本批的红灯转绿灯）**：逐帧从 RAM 回种页面的 oracle 下，`domain_only` 残差每 run 仅 2-5 字节，全部落在 frame 38、枪座窗口（`GUN_FIRST_ROW+1..+7`）。判因用 **mid-frame 探针**：`explode_gun $6C06` 在语义机里是一步 dispatch，`run_until(pc==$6C06)` 停车后对窗口取 pre/mid/post/final 四点——mid 已显示爆炸破片在**同帧更早**（`$52EE`）画进窗口像素，explode 的擦再叠其上 ⇒ 机器净值不变而域（无破片画手）留在 0。断言版把**等式本身**钉住：`post == mid ^ GUN_SPRITES[idx(old)] ^ GUN_SPRITES[idx(0)]` 在 8 种子 × 48 字节全等 ⇒ `$6C0B` 站点的 `gun_swing_pass` 在**脏页**上逐字节正确，残差归因于未建模的破片画手，枪座模型无罪。
+- **测试形态**：3 条断言测试（`page_carrying_frame_closes_the_bomb_contact_family`／`the_reshoot_page_oracle_blames_only_the_explode_overlay`／`the_explode_edge_erase_matches_the_machine_byte_for_byte_under_a_dirty_page`）＋1 条 `#[ignore]` 直方图量具（`print_page_drift_histograms`，留给下一个画手建模时对 band）。
+- 门禁：**domain lib 327**（不变）／**semantic lib 364 pass＋1 ignored**（361＋3）／集成 `golden`/`smoke`/`tape_digest` 各 1／fmt `--check` 净／clippy 我名下 **0**／`cargo doc -p sabotage-domain --no-deps` warnings **20**＝基线／`check_generated.sh` 两 OK。
+- 本批**不**证明：★**页面长程字节一致未达成**——纯域演化 120 帧里 foreign 仍 ~7000-10000 字节·帧，主因是破片/flier/旋翼/地面四个画手在域外；★单帧回种 oracle ≠ 纯域长程一致；★debt 行的 band 断言是"归属"不是"正确"——debt 字节的具体内容对不对，要等破片画手建模后才能整页对拍；★`draw_gun_base` 只在文档里指名，未建模。
+- **下一批候选**：(1) 爆炸破片画手（`$52EE` 的画腿，rows 96-168＋本批残差之源，与弹壳同构）；(2) flier 精灵画手（`$672B` 一带，foreign 最大块 49-56，`flier_windows` 已备好窗口）；(3) `draw_gun_base $6C31`（169-174 带，表已反解）。
+
 ## 2026-12-13 P77c sabotage-domain D4 第七十二片：**枪座重画进域并进帧**——`redraw_gun $4624-$469C` 的单存储语义（`Screen::gun_swing_pass`＋`$4157`/`$6C0B` 两个站点，域 +2／语义 +5，机器侧 56 个角度双向整页零豁免）
 
 - **上一批远端**：P77b ＝ `3ab48c8`（本批开工时它仍是 origin/main tip；10 文件 10/10 字节 SAME）。入库路线不变（私有 clone `/tmp/apple-clone`，不在共享 checkout 里 add/commit）。

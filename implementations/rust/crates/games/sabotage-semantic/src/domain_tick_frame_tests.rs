@@ -84,7 +84,7 @@ use sabotage_domain::{
 /// Boot to the title, start a game with `Y`, and settle the input hardware
 /// into the quiet stimulus: both paddles released (count 0 on both sides),
 /// no buttons, no keys held.
-fn boot_quiet_game(seed: u32) -> SemanticMachine {
+pub(crate) fn boot_quiet_game(seed: u32) -> SemanticMachine {
     let mut m = SemanticMachine::new();
     assert_eq!(m.boot_to_title(Some(seed)), KEYLOOP);
     m.key_down(b'Y');
@@ -99,7 +99,7 @@ fn boot_quiet_game(seed: u32) -> SemanticMachine {
 
 /// The quiet stimulus both sides see: no key strobe, released paddles
 /// (count 0), no fire buttons.
-fn quiet_input() -> GunInput {
+pub(crate) fn quiet_input() -> GunInput {
     GunInput {
         keyboard: 0,
         paddle_count: 0,
@@ -639,7 +639,7 @@ const GROUND_BASE: u16 = 0x43e5;
 /// flier's row stays off `FLIER_ROWS[0]` so the top-row lane check does not
 /// run; the bomb commits into slot 1 (the gate probes slot 1 first) and
 /// falls onto the lit terrain block below.
-fn seed_bomber_wave(m: &mut SemanticMachine) {
+pub(crate) fn seed_bomber_wave(m: &mut SemanticMachine) {
     m.poke(DELAY_COUNTER, 0);
     m.poke(BOMBER_MODE, 0x64);
     m.poke(BOMB_DROP_COUNTER, 4);
