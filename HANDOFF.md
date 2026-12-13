@@ -6938,3 +6938,28 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 ⑩ 交领域线口径＝可用形式一句话：**扫描环按 `$43,x` 低 7 位选 handler，该 handler 本体含运动尾 ⇔ 恰好产生一次内核入口**（四带 tailN=K 且双向零违例）。要保留的是 handler→是否运动 的静态映射（49 项），不要把本带激活子集当常量；含尾派发≠位移发生（d=0 早返）；idx127（`$7f`）不是被抑制的运动。已投给 sub-agent（Bacon）。纪律照旧：不命名 R-MOVE-2／R-MOVE-3、不接 `Game::tick()`。
 
 ⑪ 操作侧两条留痕。其一：并行线状态＝领域线 `b91b7e2`（P5c19b，把 v6 序号线登记进 golden 审计）、sabotage `a2fa486`（P70b）；sabotage 入库规程 v7＋可直接跑的脚本 `/home/ft/wzong/sab_commit.sh`＋说明 `/home/ft/wzong/sabotage_commit_notes.md`＋它的在飞清单草稿 `/tmp/sab_list_hint.txt`（44 项）已投进 tmux `apple-87` 输入队列（它 12-13 仍有 16 M＋27 未跟踪未提交）。其二：★共享工作区 `git status` 的 `M`／`??` 标记里有一大批是本地 main 落后造成的假在飞（本地 main 停在 `98de300`，落后 origin/main 十余笔）⇒ 判断某个文件是不是真在飞，一律用 `git rev-parse origin/main:<f>` 与 `git hash-object <f>` 比 blob，别拿 `git status` 当事实；本批实测 `tools/domain_trace.js`、`tools/trace6_order.js`、`tapes/trace_play1_v6.jsonl`、`evidence/p5b55_analysis_band0.txt` 与 origin/main 全部 SAME。本段纯追加、零删除。纪律不变：R-MOVE-2／R-MOVE-3 不命名、`Game::tick()` 不连、sabotage 零改动零 stage、`implementations/rust/**` 属领域线。
+
+## 第三十八段（本批＝P5b58 索引选择账＝$43,x 由谁写／写成哪一类／值从哪来／写完有没有被读到；远端 `edf9fb3`，基线 origin/main `a683d70`＝上一段 HANDOFF；21 个路径全在 `doubledragon_js/workshop/**`（全新增，零已发表文件改动），逐文件 blob 比对 21/21 SAME）
+
+① 动机＝P5b57 对的是派发侧（索引 → handler → 内核入口），本批对写入侧（写手 → 索引），直接回答「运动事件由谁发起、运动参数从哪里来」里「谁把 handler 换进来」这一格。新量具 `tools/idxselect_ledger.js`＝只读 v6 golden 的 `rw`＋`rd` 两条通道与 ROM 静态候选，不跑机器；判据 C34 区间恒等／C35 前缀唯一性／C36 站类纯度／C37 值来源预测／C38 含尾索引写手集合／C39 idx37 后续归属／C40 总量钉值；四带各跑首观测档与钉档两档，两档逐字节相同。
+
+② 读数全部可被写入解释＝C34 失配 0（有先行 rw 的 rd 2479／4099／6296／11641 笔）；可静态预测那部分逐笔全中＝C37 未命中 0（命中 321／621／465／1622，不可预测 179／421／278／984；只认 CONST 单臂与 SELF_OP(ORA/AND/EOR)，候选不算证据）。C35 前缀样本四带全 0（每槽第一笔事件都是写入）⇒ 登记无证人，不判绿。
+
+③ ★写入侧含尾索引集合与 P5b57 派发侧激活的含尾索引集合逐带完全相同（差集两侧都空）＝带 0 `{0,1,2,8,26,27,56}`／带 1 `{0,1,2,26,27,31,33,56}`／带 2 `{0,1,2,8,26,27,28,56,101,106,107,108}`／带 3 `{0,1,2,26,27,30,31,33,56}`。派发侧 ⊆ 写手侧由 C34 保证，本批新增的是反向包含（写过的含尾索引都派发到过）。
+
+④ 两个置位站与选择事件分开了＝`ph$0a02a`(slot_reset_deactivate_a026) 与 `ph$081d7`(slot_decay_tail_81ca) 在四带的 choose（低 7 位改变）里 0 次出现，只把 bit7 置 1，从不换 handler；真正换 handler 的写入占 rw 的 48%／51%／48%／48%（240／535／355／1262 笔）；写而不派 57／241／96／437 笔主要落在这两个置位站 ⇒ bit7 侧写入本来就不参与路由。C38 的 `tailIdx` 按 post 低 7 位记账，会把 `ph$0a02a` 记到它写过的每个含尾索引名下，看「谁把这个索引换进来」必须用 `[含尾索引的选择事件]`（只统计低 7 位改变的写入）。
+
+⑤ 各带多出的含尾索引都有真正的选择者＝带 1 idx31←`ph$0afae` idx33←`ph$0afbb`；带 2 idx28←`ph$0afbb`、idx101/106/107←`ph$1037e`、idx108←`ph$0a286`；带 3 idx30←`ph$09480`、idx31←`ph$0afae`＋`ph$094e3`、idx33←`ph$0afbb`。带 3 主力换人站＝`ph$1816d`×182 `ph$09fb3`×166 `ph$184af`×123 `ph$1322d`×108 ⇒ 激活集合随场景带变（P5b57 结论换写入侧口径复现）。
+
+⑥ 对接＝C39 带 2 的 3 笔 idx37 派发，其后第一笔同槽写入 3/3 是 `ph$08a5a→00[slot_reset_motion_8a51]`（P5b57 的「复位 handler 自己把索引落 0」从三例扩到出现过的三例全中），带 0/1/3 为 0 笔⇒OBS；输入保真证人 `[W]` 跑在任何变异之前＝交付带 0 的 rw 500（P5b54）／rd 2479（P5b56/P5b57）／窗口 f>=3227 四分类 set233/clr231/same6/swap6 n=476（P5b54）逐数相同才继续；整份四分类 set237/clr242/same13/swap8 n=500 是本批新增读数。
+
+⑦ 量具勘正七条（证据文 §8），其中两条是「注入域必须等于判据读取域」的新形态＝(a) 变异写 `a[i].e={...e,...}` 只改 wrapper 副本，紧随的 `rebuild()` 从 `rw`/`rd` 重建 wrapper ⇒ 变异整体丢弃、rdchg 表现为 `FAIL=[]`（假牙，第五例）；(b) `feederOf` 是 const 且定义在变异之后 ⇒ 取样 ReferenceError；(c) `SS.motionTailOf(i)` 恒返回对象（无尾 `kind==="none"`），当布尔用永真 ⇒ 首版 C38／tailChoose 实为「全部索引的写手映射」并把 selfop／dropRw 取样域误判为空，含尾＝`kind∈{kernel,tail9}`，修正后才与 ③ 对上；(d) 判据的报错路径也要证人——C37 未命中样本记在 `o.pred.badEx` 而建表用的是 `o.badEx`，四带全命中 ⇒ 该路径从没跑过，直到 selfop 才炸成 TypeError；(e) 电池首版没带 `--pin` ⇒ C36/C38/C40 三条牙 VACUOUS（第六例：判据读钉档，电池档位没给钉档）；(f) 合并表排序缺 tie-break ⇒ Python set 哈希随机化让同一份钉档两次生成行序互换；(g) `p5b58_runs.sh` 缺 `set -e` ⇒ 一次复现失败被后续步骤的成功掩盖（复现脚本自己也要有牙）。
+
+⑧ 电池＝BASE2／CAUGHT6／VACUOUS0／THROW4／BAD0，预期跑前写死且比对用**精确集合相等**（共红在跑之前写死，不许事后追认）＝rdchg→`C34(3)`／bitflip→`C36(1)`／selfop→`C37(3)+C40(3)`／tailchg→`C38(1)+C40(3)`／dropRw→`C40(7)`／idx37→`C34(2)+C39(2)`／prefixchg→抛（C35 样本 0＝构造性空变异被取样守卫拒注入）。selfop／tailchg 连带 C40 的 choose／chooseN／tailChoose 是数据形状决定的（可预测站写的低 7 位全是含尾索引，且没有「可预测＋写而不派」样本），不隐瞒也不声称独立。复现 `bash evidence/p5b58_runs.sh`（四带两档 8 份 cmp＋钉档可重复生成＋合并表＋电池归档 cmp＋老契约证人 `tools/trace6_order.js` 与 `bash evidence/p5b57_runs.sh` 全过，留痕 `p5b58_repro_logs.txt`）。
+
+⑨ 本批不证明＝不证因果（无新增定点干预，改 `$43,x` 会怎样仍只有 P5b10 的 E-B）；C35 无证人、C39 只有三例；C37 只覆盖可预测子集（多臂 CONST 与 TABLE_Y/IND_Y/VAR/CALLER_A 全记不可预测，不表示无规律）；C38/C39 依赖静态归属与含尾遍历，零违例不等于穷尽；「写而不派」是通道口径，不解释程序为什么这样写；不给索引玩法语义。开放项＝多臂站臂选择判定（`ph$184af`/`ph$0a02a`/`ph$12a00`/`ph$1038a`/`ph$087b3`/`ph$0868d`）、`enemy_spawn_sweep_d140` 写 37 与 `state15_init_8d91` 写 `0xb3`、`state28_partnerlock_9321` 写 `$7f` 的条件、静态含尾但四带未激活索引的场景带归属、P5b51 §8 TAIL-AMBIG 35 站、`dist=255`、`$03c1,x`、C24a 夹中间 6／119／19／134 例归属。
+
+⑩ 交领域线口径＝每个含尾 handler 索引都由具体某一站写入，且四带里每一次派发读数都能被同槽前一笔写入逐字节解释（失配 0）；两个置位站从不参与选 handler；换 handler 的写入约占全部写入的一半。三条不要＝不要写「写入即生效」（写而不派 57／241／96／437 笔）；不要把某带的含尾索引集合当常量（7／8／12／9 随带变）；不要从「索引由谁写」直接跳到「玩家意图」，臂选择判定仍是开放项。已把本批口径发给领域线 sub-agent。
+
+本段纯追加 22/0。纪律不变：R-MOVE-2/3 不命名、`Game::tick()` 不连、sabotage 零改动零 stage、`implementations/rust/**` 属领域线。
+
