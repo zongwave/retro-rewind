@@ -49,7 +49,7 @@
 use crate::SemanticMachine;
 use sabotage_domain::{
     hires_line, rules, Screen, HIRES_PAGE_BASE, HIRES_PAGE_SIZE, HIRES_ROWS, HIRES_ROW_HI,
-    HIRES_ROW_LO,
+    HIRES_ROW_LO, SCORE_GLYPHS, SCORE_GLYPH_ROWS, SCORE_ROW_BASES,
 };
 
 const ROW_HI: u16 = 0x4d5e;
@@ -477,4 +477,65 @@ fn the_machines_merge_is_the_domains_xor_draw_bit_for_bit_including_bit_seven() 
     m.poke(addr, 0x80);
     let (_, contact) = machine_merge(&mut m, addr, 4, 0x80);
     assert!(contact, "the machine's cmp does not mask bit 7");
+}
+
+/// P74e: the scoreboard's glyph bytes are machine ROM/RAM at `$5C9D`, and the seven
+/// bases `do_draw_score` hard-codes are rows 180-186 of the row tables pinned above.
+///
+/// `domain_bomb_scan_tests` proves the *behaviour* end to end (a kill's `+$19`
+/// redraws two digit columns and the whole 8 KiB page agrees byte for byte); this is
+/// the cheap byte-level pin underneath it, so a table edit cannot ride in on a
+/// behaviour test that happens not to look at those rows.
+///
+/// The stride is the machine's: `X = digit * 8` with only seven bytes read, so the
+/// domain table is 79 entries (`$5C9D..$5CEB`) and the eighth byte of each entry is
+/// compared too — for digits 0-8 it is the padding `$7F`, and for digit 9 the byte at
+/// `$5CEC` is `LDX #$48`, the first opcode of `init_game`, which is why the table ends
+/// where it does.
+#[test]
+fn the_score_digits_are_machine_ram_and_their_rows_are_table_rows() {
+    const GLYPHS: u16 = 0x5c9d;
+    let m = SemanticMachine::new();
+    for (offset, &byte) in SCORE_GLYPHS.iter().enumerate() {
+        let at = GLYPHS + u16::try_from(offset).expect("79 bytes");
+        assert_eq!(byte, m.peek(at), "glyph byte at ${at:04X}");
+    }
+    // The stride claim, on the machine's own bytes: eight apart, and the eighth is
+    // never read by the drawer.
+    assert_eq!(m.peek(GLYPHS + 7), 0x7f, "digit 0's unused eighth byte");
+    assert_eq!(m.peek(GLYPHS + 72), 0x1c, "digit 9's first glyph row");
+    assert_eq!(
+        m.peek(GLYPHS + 78),
+        0x1c,
+        "digit 9's last glyph row at $5CEB"
+    );
+    // The table ends there because the next byte is code: $5CEC opens `init_game`
+    // (`LDX #$48`) and is an erased range in this crate's RAM image, which is the
+    // only reason its byte cannot be compared above.
+    assert!(
+        crate::data::CODE_RANGES
+            .iter()
+            .any(|(from, _to)| *from == GLYPHS + 79),
+        "$5CEC should be the start of an erased code range"
+    );
+
+    // And the seven absolute bases the routine encodes are the row table's rows
+    // 180-186, read out of the same RAM this module pinned byte for byte.
+    for (offset, &base) in SCORE_ROW_BASES.iter().enumerate() {
+        let row = u16::try_from(180 + offset).expect("a row fits");
+        let machine = u16::from(m.peek(ROW_HI + row)) << 8 | u16::from(m.peek(ROW_LO + row));
+        assert_eq!(
+            base,
+            machine,
+            "score row {offset} is not row {}",
+            180 + offset
+        );
+        assert_eq!(base, hires_line((180 + offset) as u8));
+    }
+    // Scoreboard rows are real page rows, and they are the *deep* ones — the range
+    // P73a had to argue for.
+    assert_eq!(SCORE_GLYPH_ROWS, SCORE_ROW_BASES.len());
+    for &base in &SCORE_ROW_BASES {
+        assert!((HIRES_PAGE_BASE..HIRES_PAGE_BASE + HIRES_PAGE_SIZE as u16).contains(&base));
+    }
 }

@@ -35,7 +35,8 @@ use crate::domain_bomb_frame_tests::{
 use crate::SemanticMachine;
 use sabotage_domain::rules::BOMB_IMAGES;
 use sabotage_domain::{
-    hires_line, x_pixel_mask, x_pixel_to_column, BombKill, BombScanFrame, BombScanWindow, BOMB_DX,
+    hires_line, x_pixel_mask, x_pixel_to_column, Bcd16, BombKill, BombScanFrame, BombScanWindow,
+    BOMB_DX, SCORE_DIGITS, SCORE_FIRST_COLUMN, SCORE_FIRST_ROW, SCORE_GLYPHS, SCORE_GLYPH_ROWS,
     SHRAPNEL_SLOTS,
 };
 
@@ -120,10 +121,13 @@ fn live_fragments(m: &SemanticMachine) -> usize {
 /// One run with the case's seeded window, one run of the same case with the window
 /// dark, both frames whole: wherever the two pages disagree, a record in the window
 /// is what caused it. That set is the point of this function — the page writer it
-/// describes is named in [`a_kill_writes_the_page_too_and_the_machine_owns_where`]:
-/// the **scoreboard redraw** the kill's `+$19` pays for (`increase_score $5BB8` →
-/// `do_draw_score $5C12`), which is neither the kill tail nor the shrapnel pass.
-/// P74d-2 named the shrapnel pass here and P74e measured it away; see that case.
+/// describes is named in [`a_kill_writes_the_page_too_and_the_scoreboard_drew_it`]: the
+/// **scoreboard redraw** the kill's `+$19` pays for (`increase_score $5BB8` →
+/// `do_draw_score $5C12`), which is neither the kill tail nor the shrapnel pass —
+/// P74d-2 named the shrapnel pass and P74e measured it away. That case is also where
+/// the set earns its keep now: the domain reproduces these addresses through its own
+/// [`Screen::score_pass`](sabotage_domain::Screen::score_pass)
+/// and the page is compared with nothing excused.
 #[must_use]
 fn record_page_debris(case: &Case) -> Vec<u16> {
     let mut armed = case.boot();
@@ -138,9 +142,13 @@ fn record_page_debris(case: &Case) -> Vec<u16> {
 /// Run one machine frame and one domain frame from the same RAM, with the case's
 /// records seeded, and compare everything that frame can leave behind.
 ///
-/// The page compare is the only scoped one: [`record_page_debris`] decides which
-/// addresses the domain is not yet claimed to own, and the rest of the page is byte
-/// for byte. Every other quantity is compared in full.
+/// **No page byte is excused.** P74d-2 scoped out the page bytes the seeded record
+/// caused (via [`record_page_debris`]) because the domain had no model of the writer
+/// behind them; P74e named that writer — the scoreboard redraw the kill's `+$19`
+/// pays for, `increase_score`/`$5BB8` → `do_draw_score`/`$5C12` — and
+/// [`Screen::score_pass`](sabotage_domain::Screen::score_pass) reproduces it, so
+/// every case here now runs on the unscoped, whole-page compare. The debris count is
+/// still measured and still reported, because it is what a regression shows up as.
 #[must_use]
 fn lockstep(case: &Case, context: &str) -> (SemanticMachine, BombScanOutcome) {
     let debris = record_page_debris(case);
@@ -149,7 +157,7 @@ fn lockstep(case: &Case, context: &str) -> (SemanticMachine, BombScanOutcome) {
     let mut window = scan_window_from_machine(&m);
     let frame = domain.frame_with_scan(&mut window);
     machine_frame(&mut m);
-    domain.assert_matches_beyond(&m, &debris, context);
+    domain.assert_matches(&m, context);
     domain.assert_count_and_latch(&m, frame.active_count, context);
     assert_window_matches(&window, &m, context);
     let outcome = BombScanOutcome {
@@ -506,34 +514,34 @@ fn an_empty_window_makes_this_the_plain_frame_entry() {
 }
 
 #[test]
-fn a_kill_writes_the_page_too_and_the_machine_owns_where() {
-    // Where the page bytes a kill "extra" leaves come from, and how big that extra
-    // is on this fixture.
+fn a_kill_writes_the_page_too_and_the_scoreboard_drew_it() {
+    // Which page bytes a kill is "extra" responsible for, how big that extra is,
+    // and — since P74e — the fact that the domain now draws them itself.
     //
-    // ★P74e CORRECTION: P74d-2 wrote this off to the shrapnel draw pass (`$52EE`
-    // walking live fragments through `$5420 draw_shrap_frag`). Measured, that is
-    // false. Instrumenting the fused arm on this exact frame gives call counts
-    // `add_shrapnel / $52EE / $5420 = 1 / 0 / 0` — the arm never enters the shrapnel
-    // pass — and the page still holds exactly the one lit fixture pixel at the
-    // moment `add_shrapnel` returns, so nothing had been drawn when the fragments
+    // ★P74e CORRECTION of P74d-2: that batch wrote these bytes off to the shrapnel
+    // draw pass (`$52EE` walking live fragments through `$5420 draw_shrap_frag`).
+    // Measured, that is false. Instrumenting the fused arm on this exact frame gives
+    // call counts `add_shrapnel / $52EE / $5420 = 1 / 0 / 0` — the arm never enters
+    // the shrapnel pass — and the page still holds exactly the one lit fixture pixel
+    // when `add_shrapnel` returns, so nothing had been drawn yet when the fragments
     // were allocated. (That is also why this fixture's shrapnel RAM and RNG match a
     // domain frame that runs no shrapnel pass at all.)
     //
-    // The real writer is the **scoreboard**. Probing the store primitives for
+    // The writer is the **scoreboard**. Probing the store primitives for
     // `(pc, addr, value)` puts all 13 bytes under pcs `$5C5D/$5C60/$5C69/$5C72/
-    // $5C7B/$5C84/$5C8D` (+ `$5C5D`), which are the seven `eor`/`sta` pairs of
-    // `do_draw_score` (`$5C12-$5C9B`) writing `$3350,Y / $3750,Y / $3B50,Y / $3F50,Y
-    // / $23D0,Y / $27D0,Y / $2BD0,Y`. The kill pays `+$19` through
-    // `increase_score` (`$5BB8`), which calls `do_draw_score` twice — once at
-    // `$5BC4` to take the old digits off the page, once at `$5BDC` to put the new
-    // ones on — and on this fixture the add changes `$42EB` from `$42` to `$61`, so
-    // exactly two of the four digit columns move: `Y = $13` (tens) and `Y = $14`
-    // (units), which is the pair of clusters observed (`$3350 + $13 = $3363`,
-    // `$23D0 + $13 = $23E3`).
+    // $5C7B/$5C84/$5C8D`, which are the seven `eor`/`sta` pairs of `do_draw_score`
+    // (`$5C12-$5C9B`) writing `$3350,Y / $3750,Y / $3B50,Y / $3F50,Y / $23D0,Y /
+    // $27D0,Y / $2BD0,Y`. The kill pays `+$19` through `increase_score` (`$5BB8`),
+    // which calls `do_draw_score` twice — `$5BC4` takes the old digits off, `$5BDC`
+    // puts the new ones on — and the add moves `$42EB` from `$42` to `$61` while
+    // `$42EC` stays `$09`, so exactly two of the four digit columns move: `Y = $13`
+    // (tens, `4`→`6`) and `Y = $14` (units, `2`→`1`).
     //
-    // The domain reproduces the allocation byte for byte and does not model that
-    // drawer yet, so this case is where the gap is registered — with the machine's
-    // own arithmetic, not with a list of addresses.
+    // The domain now runs the same two passes (`increase_score_with_screen` →
+    // [`Screen::score_pass`](sabotage_domain::Screen::score_pass)`), so nothing here
+    // is scoped out any more: `lockstep` compares the whole 8 KiB page. And the
+    // delta is not merely excused, it is **predicted** — from the glyph table and the
+    // row bases alone, below.
     let pixel = overlapping_pixel(COL, sprite_byte(SPRITE, ROW_OFF, 0)).expect("fixture");
     let case = Case::new([Slot::fresh(Triple::new(ROW, COL, SPRITE)), Slot::IDLE])
         .lit(vec![(page_byte(ROW, COL, ROW_OFF, 0), 0x01)])
@@ -548,17 +556,63 @@ fn a_kill_writes_the_page_too_and_the_machine_owns_where() {
     machine_frame(&mut dark);
     plain.assert_matches(&dark, "the dark-window control frame");
 
+    // The machine's own answer to "which bytes did the record cause", measured by
+    // running the same case with the window dark.
     let debris = record_page_debris(&case);
-    assert!(
-        !debris.is_empty(),
-        "the record's frame moved no page byte, so scoping it out of `lockstep` would \
-         be excusing nothing and the pass it stands for would have no witness"
-    );
     assert_eq!(
         debris.len(),
         13,
         "one armed record on this fixture: {debris:?}"
     );
+
+    // What the kill did to the score, read off the machine rather than assumed.
+    let mut armed = case.boot();
+    let before = Bcd16::new(armed.peek(SCORE_LO), armed.peek(SCORE_HI));
+    machine_frame(&mut armed);
+    let after = Bcd16::new(armed.peek(SCORE_LO), armed.peek(SCORE_HI));
+    assert_eq!(
+        (before.lo, before.hi, after.lo, after.hi),
+        (0x42, 0x09, 0x61, 0x09),
+        "the fixture's kill stopped paying +$19"
+    );
+
+    // The prediction: a column moves only if its digit changes, and a row inside a
+    // moved column changes only if the two digits' glyph bytes differ. Written from
+    // SCORE_GLYPHS/SCORE_ROW_BASES and $5C49's suppression rule, **not** by calling
+    // the domain's drawer, so this is arithmetic the machine can contradict.
+    let digits = |value: Bcd16| [value.hi >> 4, value.hi & 0xf, value.lo >> 4, value.lo & 0xf];
+    let suppression_stops_at = |value: Bcd16| {
+        digits(value)
+            .iter()
+            .position(|&digit| digit != 0)
+            .unwrap_or(SCORE_DIGITS - 1)
+    };
+    let mut predicted: Vec<u16> = Vec::new();
+    let (old_digits, new_digits) = (digits(before), digits(after));
+    let first_drawn = suppression_stops_at(before).min(suppression_stops_at(after));
+    for column in first_drawn..SCORE_DIGITS {
+        if old_digits[column] == new_digits[column] {
+            continue;
+        }
+        for row in 0..SCORE_GLYPH_ROWS {
+            let glyph = |digit: u8| SCORE_GLYPHS[usize::from(digit) * 8 + row];
+            if glyph(old_digits[column]) != glyph(new_digits[column]) {
+                predicted.push(
+                    hires_line(SCORE_FIRST_ROW + row as u8)
+                        + u16::from(SCORE_FIRST_COLUMN + column as u8),
+                );
+            }
+        }
+    }
+    // `debris` comes back in address order; the prediction is column-major.
+    predicted.sort_unstable();
+    assert_eq!(
+        debris, predicted,
+        "the bytes the machine attributes to the record are not the score digits the \
+         +${:02X} moves (columns {}..{}, digits {:?} -> {:?})",
+        0x19, first_drawn, SCORE_DIGITS, old_digits, new_digits
+    );
+
     // None of it is the bomb's own drawing. All eight bytes the sprite merges are
     // reproduced exactly by the domain, so every one of these addresses is something
     // the record caused rather than something the draw leg got wrong.
@@ -572,11 +626,15 @@ fn a_kill_writes_the_page_too_and_the_machine_owns_where() {
             );
         }
     }
-    let (_m, out) = lockstep(&case, "a kill, with the machine's own debris scoped out");
+    // And the whole-page lockstep — no exemptions — is what turns the prediction
+    // above from arithmetic into a reproduction: the domain's page holds the machine's
+    // byte at all 13 addresses and at the other 8179.
+    let (_m, out) = lockstep(&case, "a kill, page compared in full");
     assert_eq!(out.frame.kill_count, 1, "the fixture lost its kill");
-    assert_eq!(out.debris, debris.len(), "the scoped count drifted");
+    assert_eq!(out.debris, debris.len(), "the measured delta drifted");
+    assert_eq!(out.score, (after.lo, after.hi), "and the score disagrees");
     assert!(
         out.fragments > 0,
-        "a kill that allocates nothing has no debris to explain: {out:?}"
+        "a kill that allocates nothing has no score to pay with: {out:?}"
     );
 }

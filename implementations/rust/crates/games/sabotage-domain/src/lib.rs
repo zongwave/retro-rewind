@@ -45,7 +45,8 @@ pub use rules::{
 pub use score::{Bcd16, Fixed8x8};
 pub use screen::{
     hires_line, Screen, SpriteContact, SpriteContacts, BOMB_SPRITE_BYTES, HIRES_PAGE_BASE,
-    HIRES_PAGE_SIZE, HIRES_ROWS, HIRES_ROW_HI, HIRES_ROW_LO, SCREEN_X_PIXELS,
+    HIRES_PAGE_SIZE, HIRES_ROWS, HIRES_ROW_HI, HIRES_ROW_LO, SCORE_DIGITS, SCORE_FIRST_COLUMN,
+    SCORE_FIRST_ROW, SCORE_GLYPHS, SCORE_GLYPH_ROWS, SCORE_ROW_BASES, SCREEN_X_PIXELS,
 };
 pub use sound::{
     advance_sound, sound_tone, SoundGate, SoundTick, SOUND_BOMBER_ROAR, SOUND_IDLE,

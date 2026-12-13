@@ -88,6 +88,7 @@
 //! erase/draw legs do, and they are still out) and whether `$7F` was armed.
 
 use crate::rules::{x_pixel_mask, x_pixel_to_column};
+use crate::score::Bcd16;
 
 /// `$2000` — the page's first byte. The machine reads it through the zero-page
 /// pointer pair `($76),Y` / `($7D),Y`, never through an absolute address.
@@ -210,6 +211,62 @@ impl Default for Screen {
         Self::new()
     }
 }
+
+/// `$5C9D`: the scoreboard's digit bitmaps, **stride 8, seven bytes used**.
+///
+/// `do_draw_score` computes `X = digit * 8` (`$5C43-$5C46` three `ASL A` after the
+/// nibble is shifted out) and then reads `$5C9D,X .. $5CA3,X` — seven bytes per
+/// digit — so the eighth byte of each entry is never read. It is `$7F` for digits
+/// 0-8, and for digit 9 it is `$5CEC`, `init_game`'s first opcode (`A2`, `LDX
+/// #$48`): a stride the drawer rounds up, not ten eight-byte records. This table is
+/// therefore 79 bytes (`$5C9D..$5CEB`) and indexed `digit * 8 + row`, which is the
+/// machine's own arithmetic rather than a tidier `digit * 7` one.
+///
+/// `sabotage-semantic`'s `domain_screen_pin_tests` pins every byte against the
+/// machine's RAM at `$5C9D`.
+#[rustfmt::skip]
+pub static SCORE_GLYPHS: [u8; 79] = [
+    // 0            1            2            3
+    0x1c, 0x22, 0x22, 0x22, 0x22, 0x22, 0x1c, 0x7f,
+    0x08, 0x0c, 0x08, 0x08, 0x08, 0x08, 0x1c, 0x7f,
+    0x1c, 0x22, 0x20, 0x10, 0x08, 0x04, 0x3e, 0x7f,
+    0x1c, 0x22, 0x20, 0x1c, 0x20, 0x22, 0x1c, 0x7f,
+    // 4            5            6            7
+    0x10, 0x18, 0x14, 0x12, 0x3e, 0x10, 0x10, 0x7f,
+    0x3e, 0x02, 0x02, 0x1e, 0x20, 0x20, 0x1e, 0x7f,
+    0x1c, 0x22, 0x02, 0x1e, 0x22, 0x22, 0x1c, 0x7f,
+    0x3e, 0x20, 0x10, 0x08, 0x04, 0x04, 0x04, 0x7f,
+    // 8            9 (no eighth byte: $5CEC is code)
+    0x1c, 0x22, 0x22, 0x1c, 0x22, 0x22, 0x1c, 0x7f,
+    0x1c, 0x22, 0x22, 0x3c, 0x20, 0x22, 0x1c,
+];
+
+/// The digits a scoreboard pass draws: four, taken **high nibble first** out of the
+/// `$5BE1:$5BE0` pair, which is why the most significant digit is the leftmost
+/// column. `do_draw_score` loops `Y = $11..=$14` (`$5C97 CPY #$15 / BCC`).
+pub const SCORE_DIGITS: usize = 4;
+
+/// The page column of the leftmost score digit: the loop's `Y` starts at `#$11`
+/// (`$5C1E`) and each digit takes one byte per row.
+pub const SCORE_FIRST_COLUMN: u8 = 0x11;
+
+/// The first of the seven rows the score occupies, and their count. The routine
+/// hard-codes the seven absolute bases `$3350`, `$3750`, `$3B50`, `$3F50`, `$23D0`,
+/// `$27D0`, `$2BD0`, and those are **exactly** [`hires_line`] of rows
+/// 180-186 — verified, not assumed, in `screen::tests` against this crate's own
+/// pinned row tables and in `domain_screen_pin_tests` against machine RAM. The
+/// scoreboard is the bottom of the page and it straddles an eight-row bank boundary
+/// (which is why the bases jump from `$3F50` back down to `$23D0`), so this is a
+/// row range rather than an arithmetic run of addresses.
+pub const SCORE_FIRST_ROW: u8 = 180;
+/// Seven glyph rows per digit (`$5C57..$5C93` is seven `lda`/`eor`/`sta` triples).
+pub const SCORE_GLYPH_ROWS: usize = 7;
+
+/// The seven bases `do_draw_score` writes, as the machine spells them. Kept as a
+/// constant so the row-range reading above has something to be checked against;
+/// [`Screen::score_pass`] itself goes through [`hires_line`].
+pub const SCORE_ROW_BASES: [u16; SCORE_GLYPH_ROWS] =
+    [0x3350, 0x3750, 0x3b50, 0x3f50, 0x23d0, 0x27d0, 0x2bd0];
 
 /// The bomb sprite's byte count: `$6A89 sta $79` with `#$04` rows of two bytes.
 /// The cap on a pass's contact log, and the width of [`crate::rules::BOMB_IMAGES`]
@@ -468,6 +525,70 @@ impl Screen {
         log
     }
 
+    /// `$5C12-$5C9B`: one scoreboard pass — four BCD digits XORed into rows
+    /// 180-186, high nibble first, leading zeros suppressed.
+    ///
+    /// `increase_score` (`$5BB8`) and `reduce_score` (`$5BE6`) each call this
+    /// **twice per change** — once on the old value to take it off the page, once
+    /// on the new one to put it up — and it keeps no state between calls (`$5BE2`
+    /// is zeroed at entry), so an "erase" is nothing but a second XOR of the same
+    /// digits. That makes the pass exactly as parity-bound as [`Screen::xor_draw`]:
+    /// run it on a page that does not currently hold the digits and it **lights**
+    /// them, which is what the machine does too when the scoreboard has not been
+    /// drawn yet — see `screen::tests::score_pass_erases_only_what_is_there` and the
+    /// same trap recorded for the bomb passes in `domain_bomb_frame_tests`.
+    ///
+    /// # Panics
+    ///
+    /// Panics on a non-decimal nibble. `Bcd16` keeps invalid bytes on purpose (a
+    /// corrupt snapshot stays observable), but here the machine would compute
+    /// `X = nibble * 8` past the 79-byte [`SCORE_GLYPHS`] and XOR `init_game`'s
+    /// opcodes into the scoreboard; the domain refuses rather than reproduces that.
+    pub fn score_pass(&mut self, score: Bcd16) {
+        // The machine shifts the `$5BE1:$5BE0` pair left through the carry, so the
+        // first nibble out is `$42EC`'s high one: most significant digit, leftmost
+        // column (`$5C27-$5C42`, then `$5C43-$5C45` for the ×8).
+        let digits = [
+            score.hi >> 4,
+            score.hi & 0x0f,
+            score.lo >> 4,
+            score.lo & 0x0f,
+        ];
+        let mut significant = false; // $5BE2
+        for (index, &digit) in digits.iter().enumerate() {
+            let is_units = index + 1 == SCORE_DIGITS;
+            // $5C47 BNE / $5C49 CPY #$14 / $5C4D LDA $5BE2: a leading zero is
+            // skipped, but the units column is drawn whatever it holds, so a score
+            // of all zeros still shows one digit.
+            if digit == 0 && !significant && !is_units {
+                continue;
+            }
+            // $5C52 lda #$01 / sta $5BE2 — reached on a non-zero digit (and
+            // re-reached, harmlessly, once it is already set).
+            significant |= digit != 0;
+            assert!(
+                digit <= 9,
+                "score nibble {digit:02X} is not decimal: the machine would read \
+                 ${:04X}, past the {}-byte glyph table at $5C9D",
+                0x5c9d + u16::from(digit) * 8,
+                SCORE_GLYPHS.len(),
+            );
+            let column = u16::from(SCORE_FIRST_COLUMN + index as u8);
+            for row in 0..SCORE_GLYPH_ROWS {
+                // The seven bases are rows 180..186 of the same pinned line table
+                // the probes and the bomb passes use — see SCORE_ROW_BASES.
+                let line = hires_line(SCORE_FIRST_ROW + row as u8);
+                debug_assert_eq!(line, SCORE_ROW_BASES[row]);
+                let glyph = SCORE_GLYPHS[usize::from(digit) * 8 + row];
+                // The drawer's store is a plain eor/sta pair with no `cmp` after it:
+                // the scoreboard raises no `$81`, so this call's answer is dropped
+                // on purpose rather than folded into a contact the machine never
+                // makes.
+                let _ = self.xor_draw(line + column, &[glyph]);
+            }
+        }
+    }
+
     /// Wipe the page (the game's own init, and the fixture reset).
     pub fn clear(&mut self) {
         self.page = [0; HIRES_PAGE_SIZE];
@@ -702,5 +823,161 @@ mod tests {
             x
         );
         assert!(!probe(0, 0), "and a dark pixel stays dark either way");
+    }
+
+    /// The scoreboard's seven glyph rows are **rows 180-186 of the same pinned line
+    /// table** everything else on the page uses. The routine hard-codes seven
+    /// absolute addresses; this checks the reading that lets the domain reuse
+    /// [`hires_line`] instead of carrying a second geometry.
+    #[test]
+    fn the_scoreboard_rows_are_row_table_rows_180_to_186() {
+        for (offset, &base) in SCORE_ROW_BASES.iter().enumerate() {
+            let row = SCORE_FIRST_ROW + offset as u8;
+            assert_eq!(
+                hires_line(row),
+                base,
+                "score row {offset} is not line row {row}"
+            );
+        }
+        // They straddle an eight-row bank boundary, which is the only reason the
+        // addresses are not an arithmetic run: row 183 is `$3F50`, row 184 is
+        // `$23D0`.
+        assert!(SCORE_ROW_BASES[3] > SCORE_ROW_BASES[2]);
+        assert!(SCORE_ROW_BASES[4] < SCORE_ROW_BASES[3]);
+        // And the table is the machine's stride, not a packed one.
+        assert_eq!(SCORE_GLYPHS.len(), 9 * 8 + SCORE_GLYPH_ROWS);
+        assert!(hires_line(SCORE_FIRST_ROW + 6) > HIRES_PAGE_BASE);
+    }
+
+    /// Leading-zero suppression, and the one digit that is never suppressed.
+    #[test]
+    fn score_pass_draws_the_units_column_even_when_the_score_is_zero() {
+        let mut screen = Screen::new();
+        screen.score_pass(Bcd16::ZERO);
+        let lit: Vec<u16> = (0x2000..0x4000u16)
+            .filter(|a| screen.byte_at(*a) != 0)
+            .collect();
+        // One digit, seven bytes, in the units column (`$11 + 3`).
+        assert_eq!(lit.len(), SCORE_GLYPH_ROWS, "zero shows one digit");
+        let units = u16::from(SCORE_FIRST_COLUMN) + 3;
+        for (offset, &base) in SCORE_ROW_BASES.iter().enumerate() {
+            let addr = base + units;
+            assert!(lit.contains(&addr), "units row {offset} missing");
+            assert_eq!(
+                screen.byte_at(addr),
+                SCORE_GLYPHS[offset],
+                "units row {offset} should hold digit 0"
+            );
+        }
+        assert!(
+            !lit.contains(&(SCORE_ROW_BASES[0] + u16::from(SCORE_FIRST_COLUMN))),
+            "the thousands column should have stayed dark"
+        );
+    }
+
+    /// A leading zero in the middle of a score is a digit like any other: the
+    /// suppression stops at the first non-zero, not at every zero.
+    #[test]
+    fn score_pass_suppresses_only_the_leading_zeroes() {
+        let mut screen = Screen::new();
+        // 0900: thousands suppressed, the two zeros after the 9 drawn.
+        screen.score_pass(Bcd16::new(0x00, 0x09));
+        for column in 0..4u16 {
+            let drawn = (0..SCORE_GLYPH_ROWS).any(|row| {
+                screen.byte_at(SCORE_ROW_BASES[row] + u16::from(SCORE_FIRST_COLUMN) + column) != 0
+            });
+            assert_eq!(
+                drawn,
+                column > 0,
+                "column {column} disagrees about suppression"
+            );
+        }
+    }
+
+    /// The pass is its own erase: run it twice on the same value and the page is
+    /// what it was. This is why `$5BC4`'s "draw the old value" and `$5BDC`'s "draw
+    /// the new one" are the same instruction sequence.
+    #[test]
+    fn score_pass_is_its_own_inverse() {
+        let mut screen = Screen::new();
+        let before = *screen.page();
+        let score = Bcd16::new(0x42, 0x09);
+        screen.score_pass(score);
+        assert_ne!(screen.page(), &before[..], "the first pass drew nothing");
+        screen.score_pass(score);
+        assert_eq!(
+            screen.page(),
+            &before[..],
+            "the second pass left pixels behind"
+        );
+    }
+
+    /// ★What one score change does to a dark page, predicted from the glyph table
+    /// alone: `$42 09` → `$61 09` (a kill's `+$19`) moves two digit columns, and the
+    /// bytes it leaves are exactly the rows where the two digits' glyphs differ.
+    ///
+    /// This is the arithmetic behind the 13 page bytes `sabotage-semantic`'s
+    /// `domain_bomb_scan_tests` measures on the machine: 7 rows in the tens column
+    /// (`4` vs `6` differ everywhere) plus 6 in the units column (`2` and `1` share
+    /// byte 4, `$08`) = **13**, not a number the domain was told.
+    #[test]
+    fn a_score_change_leaves_the_rows_where_the_two_digits_differ() {
+        let old = Bcd16::new(0x42, 0x09);
+        let new = Bcd16::new(0x61, 0x09);
+        let mut screen = Screen::new();
+        screen.score_pass(old);
+        screen.score_pass(new);
+        let changed: Vec<u16> = (0x2000..0x4000u16)
+            .filter(|a| screen.byte_at(*a) != 0)
+            .collect();
+
+        let digits = |value: Bcd16| [value.hi >> 4, value.hi & 0xf, value.lo >> 4, value.lo & 0xf];
+        let (old_digits, new_digits) = (digits(old), digits(new));
+        let mut predicted: Vec<u16> = Vec::new();
+        for index in 0..SCORE_DIGITS {
+            if old_digits[index] == new_digits[index] {
+                continue;
+            }
+            let column = u16::from(SCORE_FIRST_COLUMN) + index as u16;
+            for row in 0..SCORE_GLYPH_ROWS {
+                let before = SCORE_GLYPHS[usize::from(old_digits[index]) * 8 + row];
+                let after = SCORE_GLYPHS[usize::from(new_digits[index]) * 8 + row];
+                if before != after {
+                    predicted.push(SCORE_ROW_BASES[row] + column);
+                }
+            }
+        }
+        // In page order, because that is how the page was scanned above; the
+        // prediction is built column by column.
+        predicted.sort_unstable();
+        assert_eq!(
+            changed, predicted,
+            "the page bytes a score change leaves are not the rows where the glyphs differ"
+        );
+        assert_eq!(
+            changed.len(),
+            13,
+            "and the count the machine measures is 13"
+        );
+        // Both changed columns are represented, and nothing else is lit.
+        let columns: Vec<usize> = (0..SCORE_DIGITS)
+            .filter(|&index| {
+                (0..SCORE_GLYPH_ROWS).any(|row| {
+                    screen.byte_at(
+                        SCORE_ROW_BASES[row] + u16::from(SCORE_FIRST_COLUMN) + index as u16,
+                    ) != 0
+                })
+            })
+            .collect();
+        assert_eq!(columns, vec![2, 3], "tens and units only");
+    }
+
+    /// The refusal, pinned as a behaviour: an invalid nibble would send the
+    /// machine's `X = digit * 8` past the glyph table into `init_game`'s opcodes.
+    #[test]
+    #[should_panic(expected = "not decimal")]
+    fn score_pass_refuses_a_non_decimal_nibble() {
+        let mut screen = Screen::new();
+        screen.score_pass(Bcd16::new(0x0a, 0x00));
     }
 }

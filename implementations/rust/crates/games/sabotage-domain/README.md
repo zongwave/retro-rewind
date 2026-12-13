@@ -520,6 +520,52 @@ is the leg's argument, not a second copy of the shell records.
 page, both records, the burst state and the count, so wiring the scan in is an
 addition and not a re-reading of P74c.
 
+### P74e: the scoreboard is a domain drawer — `do_draw_score`, `$5C12-$5C9B`
+
+P74d-2 measured that a kill leaves thirteen page bytes the domain did not write, and
+named the wrong drawer (the shrapnel pass). P74e measured again — the fused arm calls
+`add_shrapnel` once and never enters `$52EE`/`$5420` at all — and the writer is
+`do_draw_score`: `increase_score` (`$5BB8`) calls it at `$5BC4` to take the old digits
+off the page and again at `$5BDC` to put the new ones on, so **every score change is a
+page change**, whether it comes from the bomb tail, a para landing, `reduce_score`
+(`$5BE6`) or `init_game` (`$5CEC`).
+
+`Screen::score_pass(score)` is that routine. Four BCD digits taken **high nibble
+first** out of the `$5BE1:$5BE0` pair, one column each at `Y = $11..=$14`; seven glyph
+rows; a leading zero skipped unless nothing has been drawn yet, and the units column
+drawn whatever it holds, so a score of zero still shows a `0`. The merge is the same
+XOR as everything else on the page, so an "erase" is not a second operation — it is the
+same pass run on the old value, and on a page that does not currently hold the digits it
+*lights* them.
+
+The geometry came out of the row table instead of a second copy of it. The routine
+hard-codes seven absolute bases — `$3350`, `$3750`, `$3B50`, `$3F50`, `$23D0`, `$27D0`,
+`$2BD0` — and those are exactly `hires_line` of rows **180-186**, each hit unique in the
+192-entry table, so the scoreboard is a row range inside the geometry the probes and the
+bomb passes already use (`SCORE_FIRST_ROW`/`SCORE_ROW_BASES`, pinned both ways in
+`sabotage-semantic`'s `domain_screen_pin_tests`). The glyph table keeps the machine's
+stride rather than a packed one: `X = digit * 8` with seven bytes read, so `SCORE_GLYPHS`
+is **79** bytes, `$5C9D..$5CEB`, and the eighth byte after digit 9 is `LDX #$48`, the
+first opcode of `init_game`. A non-decimal nibble panics instead of reproducing the
+machine's read past that end.
+
+The wiring is in one place: `bomb_shot_tail` takes the page and pays its `+$19` through
+`increase_score_with_screen` — RNG XOR, draw the old, decimal add, draw the new, in that
+order. The page-less `increase_score` is untouched, so the para and flier tails keep
+their existing behaviour until their frames carry a page.
+
+What it bought is visible in the harness: `domain_bomb_scan_tests` no longer excuses
+**any** page byte — every kill case compares the whole 8 KiB — and the thirteen bytes
+are *predicted*, from the glyph table and the suppression rule alone, before the machine
+is asked: the tens column `4`->`6` differs in all seven rows and the units column
+`2`->`1` differs in six (byte 4 is `$08` in both glyphs), so 13 is arithmetic rather than
+a constant somebody copied.
+
+Still out: the other score callers (`reduce_score`, `init_game`, the para/flier/shrapnel
+tails) have no page in their frames yet, so a page the domain advances carries score
+digits only where a bomb kill moved them; and `redraw_gun` and the shell, shrapnel, para
+and flier drawers remain outside the domain.
+
 ## Snapshot shape
 
 - scores: raw BCD pairs plus decoded decimal values;

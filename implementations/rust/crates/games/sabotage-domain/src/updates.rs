@@ -686,7 +686,13 @@ impl BombScanFrame {
 /// ([`ShellTailKind::Bomb`]): the type-3 burst first — at the record's **live**,
 /// pre-motion triple, since the motion has not run yet this frame — then the
 /// `6/0` sound pair, then the packed-BCD `+$19`.
-fn bomb_shot_tail(bomb: &Bomb, world: &mut BombFrameWorld<'_>) {
+///
+/// The `+$19` goes through [`increase_score_with_screen`], so a kill is also a
+/// screen writer: it takes the old score digits off rows 180-186 and puts the new
+/// ones on. That is the writer P74e found behind a kill's "extra" page bytes, and it
+/// belongs to the tail rather than to the draw leg because `$6B25`'s `lda #$19` and
+/// its `jsr $5BB8` sit here, between the burst and the `rts`.
+fn bomb_shot_tail(page: &mut Screen, bomb: &Bomb, world: &mut BombFrameWorld<'_>) {
     let spawn = ShrapnelSpawn {
         kind: ShellTailKind::Bomb.frag_kind(),
         row: bomb.y,
@@ -698,7 +704,12 @@ fn bomb_shot_tail(bomb: &Bomb, world: &mut BombFrameWorld<'_>) {
     *world.rng = result.rng;
     *world.shrapnel_cursor = result.last_slot;
     *world.sound = ShellTailKind::Bomb.sound();
-    increase_score(world.rng, world.score, ShellTailKind::Bomb.score_delta());
+    increase_score_with_screen(
+        page,
+        world.rng,
+        world.score,
+        ShellTailKind::Bomb.score_delta(),
+    );
 }
 
 /// `$69D6-$6A86` with the leg's kill scan wired in — the frame
@@ -774,7 +785,7 @@ pub fn bomb_frame_with_screen_and_scan(
                     scan_slot,
                 };
                 frame.kill_count += 1;
-                bomb_shot_tail(bomb, world);
+                bomb_shot_tail(page, bomb, world);
             }
         }
         frame.video_contact[slot] = contact;
@@ -1050,8 +1061,36 @@ pub fn update_paras(paras: &mut [Para; PARA_SLOTS], world: &mut ParaWorld) {
 /// `$5628` `JSR`). The `$5C12` calls draw the score digits into HIRES and
 /// touch no RNG byte.
 fn increase_score(rng: &mut u16, score: &mut Bcd16, delta: u8) {
+    score_xor_rng(rng, delta);
+    score_add_bcd(score, delta);
+}
+
+/// `$5BBE`/`$5BC1`: the score delta's low byte XOR-ed into the RNG low byte.
+fn score_xor_rng(rng: &mut u16, delta: u8) {
     *rng = (*rng & 0xff00) | u16::from(*rng as u8 ^ delta);
+}
+
+/// `$5BC7-$5BDB`: `SED` / `CLC` / two `ADC` — the packed-BCD add itself.
+fn score_add_bcd(score: &mut Bcd16, delta: u8) {
     *score = add_score(*score, Bcd16::new(delta, 0));
+}
+
+/// `$5BB8` with the page in the caller's hands: the same XOR and the same decimal
+/// add, with the routine's two `JSR $5C12` calls around the add.
+///
+/// The order is the routine's and it is not interchangeable: the RNG XOR runs
+/// first (`$5BBE`), then `$5BC4` draws the **old** value — an XOR, so on a page
+/// that holds the digits that is the erase — then the decimal add, then `$5BDC`
+/// draws the new one. Both draws touch only HIRES, which is why a caller that owns
+/// no page can use [`increase_score`] and get an identical RNG, score and cycle
+/// count: only the page differs, and it differs by exactly the digits of the two
+/// values (see `sabotage-semantic`'s `domain_bomb_scan_tests`, where the 13 bytes a
+/// kill leaves on the page are these two passes and nothing else).
+fn increase_score_with_screen(page: &mut Screen, rng: &mut u16, score: &mut Bcd16, delta: u8) {
+    score_xor_rng(rng, delta);
+    page.score_pass(*score);
+    score_add_bcd(score, delta);
+    page.score_pass(*score);
 }
 
 /// `$5BB8` with the fixed +2 delta the para landings use.

@@ -38,8 +38,10 @@
 //!
 //! What stays out here, as before: the leg's shell-collision scan (`$6AE2` onwards,
 //! the `$42F5` window) — every case here asserts that window empty; and every
-//! other screen writer the machine has (gun, shells, shrapnel, paras, fliers,
-//! score), so a page advanced by the domain carries bombs only. The domain-side
+//! other screen writer the machine has (gun, shells, shrapnel, paras, fliers), so a
+//! page advanced by these cases carries bombs only — and the score digits, which
+//! P74e put in the domain (`Screen::score_pass`) and which the kill tail of
+//! `domain_bomb_scan_tests` now draws on both sides. The domain-side
 //! `clock` tests cover the same ground from the tick's side.
 
 use crate::SemanticMachine;
@@ -587,11 +589,18 @@ impl DomainSide {
 
     /// The same comparison with `writer_debris` excused from the **page** only.
     ///
-    /// The addresses are not a hand-written list: the caller measures them on the
-    /// machine as the page bytes a writer outside this frame model owns. Nothing
-    /// else is excused — the two bomb records, the shrapnel block, the RNG, the
-    /// scan cursor, `$42E8`, the score and the sound pair are still compared in
-    /// full, and an empty `writer_debris` makes this [`Self::assert_matches`].
+    /// The hatch for a writer the domain does not own yet, and — since P74e — the
+    /// only way to hold it open is to name the addresses, which the caller must
+    /// measure on the machine rather than list by hand (P74d-2 used it for the 13
+    /// bytes a kill leaves; P74e identified that writer as the scoreboard and
+    /// [`Self::assert_matches`] took its place in every kill case). Nothing else is
+    /// ever excused: the two bomb records, the shrapnel block, the RNG, the scan
+    /// cursor, `$42E8`, the score and the sound pair are compared in full, and an
+    /// empty `writer_debris` makes this [`Self::assert_matches`].
+    ///
+    /// If a future case reaches for this, the first question is whether the writer is
+    /// really unmodelled: P74d-2 reached for it on a guess about the shrapnel pass and
+    /// the guess was wrong.
     pub(crate) fn assert_matches_beyond(
         &self,
         m: &SemanticMachine,

@@ -1,5 +1,19 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-13 P74e-1 sabotage-domain D4 第六十三片：**分数数字画手进域**——`do_draw_score`（`$5C12-$5C9B`）＝`Screen::score_pass`，击杀用例的页面**零豁免**逐字节对拍
+
+- **动机（上一段指的那格）**：P74e-0 把击杀那 13 个页面字节的画手从破片遍改成了分数数字重绘，但只是嘴上说；本批把它变成域里的代码，让"整页逐字节相同"在击杀用例上**真的成立**，不再靠豁免。
+- **域侧新入口 `Screen::score_pass(Bcd16)`＝`$5C12-$5C9B` 逐条照抄**：入口 `Y=#$11`、`$5BE2=0`；四次循环，每次 4×(`ROL $5BE0`;`ROL $5BE1`;`ROL A`) 从 16 位对里**高位 nibble 先出** ⇒ `ASL`×3 ⇒ `X=digit*8`；`X==0` 且 `Y!=$14` 且 `$5BE2==0` ⇒ 前导零只 `INY` 不画（所以分数为 0 时个位仍画一个 `0`）；画＝七行 `glyph[k] XOR page[base_k+Y]`。**无跨调用状态**⇒"擦"就是拿旧值再跑一遍同一入口（XOR 自反），域里不写"第二次操作"。
+- ★**七个绝对 base ＝行表的第 180-186 行**（`$3350/$3750/$3B50/$3F50/$23D0/$27D0/$2BD0` 在 192 行表里各自唯一命中）⇒ 不新增第二份几何，直接 `hires_line(180+k)`；`SCORE_ROW_BASES` 保留机器字面量做双向钉（域单测 `the_scoreboard_rows_are_row_table_rows_180_to_186` ＋ 机器侧 `the_score_digits_are_machine_ram_and_their_rows_are_table_rows`）。跨 8 行一组的边界，所以 base 从 `$3F50` 跳回 `$23D0`，这条也钉了。
+- **字形表按机器的步长存**：`X=digit*8` 但只读七字节 ⇒ `SCORE_GLYPHS` 是 **79** 字节（`$5C9D..$5CEB`），不是 `10×7` 的紧凑表；数字 9 后面那格是 `LDX #$48`＝`init_game` 第一条 opcode（`$5CEC` 在本 crate 的 RAM 图里属擦除代码段，所以那一格不比字节，改成断言"它是擦除段的起点"）。非十进制 nibble **panic**（机器会拿 `X=15*8` 读到代码里去），panic 本身有用例。
+- **接线只有一处**：`bomb_shot_tail` 收 `&mut Screen`，`+$19` 走新私有 `increase_score_with_screen`＝**RNG XOR → 画旧 → SED 加 → 画新**（机器 `$5BBE/$5BC4/$5BC7-$5BDB/$5BDC` 的原序）；`increase_score` 拆成 `score_xor_rng`＋`score_add_bcd` 两块共用，**没有第二份 BCD 配方**。无页调用方（伞兵落地 +2、飞机/破片尾）行为不变——那些帧还不带页面。
+- ★**13 这个数现在是算出来的，不是抄来的**：域单测 `a_score_change_leaves_the_rows_where_the_two_digits_differ` 与机器用例 `a_kill_writes_the_page_too_and_the_scoreboard_drew_it`（改名自 `…_the_machine_owns_where`）各自从**字形表＋抑制规则**推一遍：十位列 `4`→`6` 七行全不同＝7 字节，个位列 `2`→`1` 第六行两字形都是 `$08` 相同＝6 字节 ⇒ **7+6=13**；机器侧那份还把预测地址集合与 `record_page_debris` 量出来的集合**逐元素相等**比（不是只比个数）。
+- **harness 的豁免口子降级**：`lockstep` 从 `assert_matches_beyond(&m, &debris)` 换成 `assert_matches` ⇒ **十个击杀类用例整页 8 KiB 零豁免**逐字节相同；`record_page_debris`/`Case::boot_control` 留着，但从"让路"变成"正面证人"（量出来的集合＝域自己复现的集合）。`DomainSide::assert_matches_beyond` 的文档改成"只给还没建模的画手用，用之前先问是不是真没建模——P74d-2 就是在这一步猜错了"。
+- **写集**：`sabotage-domain/src/{screen.rs(表+入口+6 例),updates.rs(接线),lib.rs(6 行导出)}` ＋ `sabotage-semantic/src/{domain_bomb_scan_tests.rs(★用例重写+lockstep 零豁免),domain_bomb_frame_tests.rs(harness 文档降级),domain_screen_pin_tests.rs(+1 例)}` ＋ README HIRES 节 P74e 小节 ＋ 评估文档 P74e 段 ＋ 本段。**没碰** `doubledragon_js/**`、`double-dragon-ii/**`、仓库根 `HANDOFF.md`、`crates/machine/**`。
+- **门禁**：**domain lib 313（307+6）**／**semantic lib 328（327+1）**／集成 `golden`·`smoke`·`tape_digest` 各 1／`cargo fmt -p sabotage-domain -p sabotage-semantic -- --check` 净／clippy `-p sabotage-domain --all-targets` **0**／`cargo doc -p sabotage-domain --no-deps` **20**＝基线／`bash tools/check_generated.sh` 两 OK。
+- **本批不证明**：`reduce_score`（`$5BE6`，两次调它）与 `init_game`（`$5CEC` 开局画分数）那两条路的页面后果——它们的帧还不带页面，所以"域推进的页面"里数字只在被炸弹击杀挪动过的地方是活的（开局/扣分组用例仍属未建模画手）；`$41E8` 尾在帧内的位置（P74c 勘正留下的那格）；破片画遍 `$52EE`/`$5420` 本身（P74e-0 只证了它**不在本帧**，没证它在别的帧画什么）；`redraw_gun` 与炮弹/伞兵/飞机画手；`$42F5` 窗口字节归属；页面新鲜度（P71）。
+- **下一步（按性价比）**：(a) 把带页面的分数路径接到**别的加分腿**（伞兵落地 `+2`、飞机/破片尾 `+5`）和 `reduce_score`/`init_game`，让数字在任何加分后都是活的；(b) `$41E8` 尾进帧模型；(c) 页面新鲜度读数（P71／Linnaeus）；(d) 剩下的画手按"谁写哪几行"排队（`redraw_gun` 最近，因为它和分数一样在页面底部）。
+
 ## 2026-12-13 P74e-0 sabotage-domain D4 第六十二片：**勘正 P74d-2 的画手因果**——那 13 个字节是**分数数字重绘**写的，不是破片遍（纯勘正，零规则落地）
 
 - **为什么值得单独一笔**：P74d-2 把"击杀同帧多出的 13 个页面字节"记给了破片画遍（`$52EE` 第二遍逐槽走 `$5420 draw_shrap_frag`）。那是**读代码读出来的推测**，没量过；P74e 量了，结论反了。写错的代价已经付过一次：它把 P74e 的下一步指向"破片画遍进 `Screen`"，而真正欠的那格是**分数数字画手**。
