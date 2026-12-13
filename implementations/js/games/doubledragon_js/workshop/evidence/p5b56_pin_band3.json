@@ -1,0 +1,34 @@
+{
+ "label": "b3",
+ "from": 0,
+ "counts": {
+  "rd": 11641,
+  "we": 2679,
+  "rw": 2606,
+  "kd": 5946,
+  "t": 11892
+ },
+ "c21": {
+  "none": 9866,
+  "before": 1698,
+  "mid": 74,
+  "after": 3
+ },
+ "c23": {
+  "after": 7646,
+  "neighbor": 46,
+  "before": 0,
+  "mid": 0,
+  "none": 0
+ },
+ "c26": {
+  "mid": 74,
+  "site": {
+   "ph$0a02a": 70,
+   "ph$081d7": 4
+  },
+  "bit01": 74,
+  "bitOther": 0,
+  "outOfSet": 0
+ }
+}

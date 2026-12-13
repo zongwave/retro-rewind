@@ -24,6 +24,9 @@ CASES = [
     ("setval",   None, ["--mv-setval", "4"],       "CAUGHT", ["C26"], "★独立牙：只把 4 笔「派发之后紧跟的置 bit7 改写」的 post 去掉 bit7 ⇒ 只有 C26 会红"),
     ("v5tape",   "tapes/trace_play1_v5.jsonl",     [],                             "THROW",  [],      "拿 v5 golden 当输入必须启动即抛：整份没有 @n 序号线＝契约不符，不许静默跑成一堆 0 读数"),
     ("badfile",  "__not_exist__.jsonl",            [],                             "THROW",  [],      "拿不存在的 jsonl 必须启动即抛，不能静默出一堆 PASS"),
+    # ── 以下为 P5b56 追加的两条（只增行；前面 10 条用例与实测输出与 P5b55 归档逐字节相同）──
+    ("pinBand0", None, ["--pin", "evidence/p5b56_pin_band0.json"], "BASE",  [], "用带 0 的分布钉档（含位侧字段）跑带 0 ⇒ 仍全绿＝分带钉档路径可用"),
+    ("pinWrongBand", None, ["--pin", "evidence/p5b56_pin_band1.json"], "THROW", [], "拿带 1 的钉档跑带 0（from 不符）必须启动即抛，不许静默比较两个带的分布"),
 ]
 tally = {"BASE": 0, "CAUGHT": 0, "VACUOUS": 0, "THROW": 0, "BAD": 0}
 for name, inp, extra, want, want_red, why in CASES:

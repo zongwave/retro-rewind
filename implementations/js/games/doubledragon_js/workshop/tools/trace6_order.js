@@ -21,18 +21,35 @@
  *   --mv-dropW n   删掉窗口内前 n 条 we
  *   --mv-rdval n   窗口内把 n 条「本帧同槽有改写」的 rd 值改动（＝派发读数不再等于先行改写的 post）
  *   --mv-setval n  窗口内把 n 笔「派发之后的置 bit7 改写」的 post 去掉 bit7
- * 用法: node tools/trace6_order.js tapes/trace_play1_v6.jsonl [--label 名] */
+ * 档位：缺省＝band0 已发表分布（输出与 P5b55 归档逐字节相同）；--pin 档读别带的分布；
+ *       --observe 档＝首观测（分布只记录不比较，配 --pinout 落盘），不变量在任何档位都判：
+ *       序号线自检、C23 早于/夹中间/无对照=0、C25 违例=0。
+ *       C26 位侧「下一笔必是 0→1 置位」也不是跨带不变量（带 2 有 3 例下一笔是 ph$08a5a 的 25>00）：
+ *       钉档里有 bitOther 字段 ⇒ 位侧按钉值比；缺省档（P5b55 已发表钉值无该字段）保留旧行为＝位侧不符判红。
+ *       （C21 的「晚于全部」与 C26 的站点归属是分带观测，不是跨带不变量：带 2/3 各有 3 例派发晚于本帧全部改写。）
+ * 用法: node tools/trace6_order.js <v6 golden> [--label 名] [--from 帧] [--pin 档.json]
+ *       [--observe [--pinout 档.json]] */
 const fs=require("fs");
 const argv=process.argv.slice(2), arg=(n,d)=>{const i=argv.indexOf(n);return i>=0?argv[i+1]:d;};
 const NUM=(v)=>{const t=String(v).trim();return t.toLowerCase().startsWith("0x")?parseInt(t,16):parseInt(t,10);};
-const VALOPT=new Set(["--label","--mv-dropord","--mv-dupord","--mv-rdlate","--mv-kearly","--mv-dropW","--mv-rdval","--mv-setval"]);
+const VALOPT=new Set(["--label","--mv-dropord","--mv-dupord","--mv-rdlate","--mv-kearly","--mv-dropW","--mv-rdval","--mv-setval","--from","--pin","--pinout"]);
 let file=null; for(let i=0;i<argv.length;i++){ if(argv[i].startsWith("--")){ if(VALOPT.has(argv[i]))i++; continue; } file=argv[i]; break; }
 if(!file||!fs.existsSync(file)) throw new Error("用法: trace6_order.js <v6 golden jsonl> [--label 名]");
 const LABEL=arg("--label",file);
 const mv={dropord:NUM(arg("--mv-dropord","0")),dupord:NUM(arg("--mv-dupord","0")),
   rdlate:NUM(arg("--mv-rdlate","0")),kearly:NUM(arg("--mv-kearly","0")),dropW:NUM(arg("--mv-dropW","0")),
   rdval:NUM(arg("--mv-rdval","0")),setval:NUM(arg("--mv-setval","0"))};
-const FROM=3227;                                   // band0 窗口（口径同 P5b52/P5b53/P5b54）
+const FROM=NUM(arg("--from","3227"));               // 窗口起点（默认 band0＝play1 f>=3227，口径同 P5b52..P5b55）
+/* 钉值档位：缺省＝band0 已发表观测分布；--pin 档＝读别的带的分布；--observe 档＝首观测，
+ * 只记录分布不做分布比较（不变量照判），配 --pinout 把本档观测落成 json 供后续批次钉住。 */
+const FIRST=argv.includes("--observe");
+const PININ=arg("--pin",null), PINOUT=arg("--pinout",null);
+const PIN=PININ?JSON.parse(fs.readFileSync(PININ,"utf8"))
+  :{label:"band0",from:3227,counts:{rd:2479,we:879,rw:500,kd:911,t:1822},
+    c21:{none:2150,before:320,mid:9,after:0},c23:{after:1601,neighbor:22,before:0,mid:0,none:0},
+    c26:{mid:9,site:{"ph$0a02a":9}}};
+if(PININ&&!FIRST&&PIN.from!==FROM) throw new Error(`钉档口径不符：--pin 记的 from=${PIN.from}，本次 --from=${FROM}`);
+let CNT=null, T21=null, T23=null, T26=null;          // 供 --pinout 落盘
 const out=(s)=>console.log(s); const FAIL=[], OBS=[];
 const KEYF=["mev","rd","we","rw"];
 let rows=fs.readFileSync(file,"utf8").trim().split("\n").map(l=>JSON.parse(l));
@@ -115,12 +132,12 @@ const rd=raw.rd;
   const hole=hi-seen.size;
   const kd=raw.K.filter(e=>!/00$/.test(e.thd.slice(2))).length;
   const cnt={rd:rd.length,we:we.length,rw:raw.rw.length,kd,t:raw.T.length};
-  const PIN={rd:2479,we:879,rw:500,kd:911,t:1822}; const bad=[];
+  const PINC=PIN.counts; const bad=[]; CNT=cnt;
   if(noOrd) bad.push(`缺序号线 ${noOrd}`); if(shapeBad.length) bad.push(`形态异常 ${shapeBad.length}（首例 ${shapeBad[0]}）`);
   if(notInc) bad.push(`键内非递增 ${notInc}`); if(dup) bad.push(`重复序号 ${dup}`); if(hole) bad.push(`序号空洞 ${hole}`);
-  for(const k of Object.keys(PIN)) if(cnt[k]!==PIN[k]) bad.push(`${k}=${cnt[k]}≠已发表 ${PIN[k]}`);
+  if(!FIRST) for(const k of Object.keys(PINC)) if(cnt[k]!==PINC[k]) bad.push(`${k}=${cnt[k]}≠已发表 ${PINC[k]}`);
   out(`[${LABEL}] C20 序号线自检 缺序号=${noOrd} 形态异常=${shapeBad.length} 键内非递增=${notInc} 重复=${dup} 空洞=${hole} `+
-      `计数 rd=${cnt.rd}(钉 ${PIN.rd}) we=${cnt.we}(钉 ${PIN.we}) rw=${cnt.rw}(钉 ${PIN.rw}) K(d>0)=${cnt.kd}(钉 ${PIN.kd}) T=${cnt.t}(钉 ${PIN.t}) 变异消耗=${JSON.stringify(used)}`);
+      `计数 ${[["rd","rd"],["we","we"],["rw","rw"],["kd","K(d>0)"],["t","T"]].map(([k,n])=>FIRST?`${n}=${cnt[k]}`:`${n}=${cnt[k]}(钉 ${PINC[k]})`).join(" ")} 变异消耗=${JSON.stringify(used)}`);
   if(bad.length) FAIL.push(`C20(${bad.join("；")})`); }
 
 function classify(main, others){ if(!others.length) return "none";
@@ -133,11 +150,12 @@ const get=(kind,k)=>bucket.get(kind+"|"+k)||[];
 function tally(mains,kind){ const t={none:0,before:0,mid:0,after:0};
   for(const m of mains){ const o=kind==="rd"?get("rd",m.f+"|"+m.slot):get(kind,m.f+"|"+m.slot); t[classify(m,o)]++; } return t; }
 const j=(t)=>`无对照=${t.none} 早于全部=${t.before} 夹中间=${t.mid} 晚于全部=${t.after}`;
-const PIN21={none:2150,before:320,mid:9,after:0};       // 首轮观测分布；after=0 是不变量（本帧最后一次改写永远晚于本帧派发读数）
-const PIN23={after:1601,neighbor:22,before:0,mid:0,none:0}; // 首轮观测分布；before/mid/none=0 是不变量（内核调用永远晚于同槽派发）
-{ const t=tally(rd,"rw"), d=Object.keys(PIN21).filter(k=>t[k]!==PIN21[k]).map(k=>`${k}:${t[k]}≠${PIN21[k]}`);
-  out(`  C21 派发 rd vs 索引改写 rw（逐条 rd，共 ${rd.length}） ${j(t)}（钉 ${JSON.stringify(PIN21)}）失配=${d.length}${d.length?" 明细="+JSON.stringify(d):""}`);
-  if(d.length) FAIL.push(`C21(${d.join("；")})`); }
+const PIN21=PIN.c21;                                  // 观测分布（分带钉值）；after 带 0/1＝0、带 2/3＝3 ⇒ 分带观测，不是跨带不变量
+const PIN23=PIN.c23;                                  // 观测分布；before/mid/none=0 是不变量（内核调用永远晚于同槽派发）
+{ const t=tally(rd,"rw"); T21=t;
+  const d=FIRST?[]:Object.keys(PIN21).filter(k=>t[k]!==PIN21[k]).map(k=>`${k}:${t[k]}≠${PIN21[k]}`);
+  out(`  C21 派发 rd vs 索引改写 rw（逐条 rd，共 ${rd.length}） ${j(t)}（${FIRST?"首观测":"钉 "+JSON.stringify(PIN21)}）失配=${d.length}${d.length?" 明细="+JSON.stringify(d):""}`);
+  if(d.length) FAIL.push(`C21(${d.join("；")})`); }   // after 由分带钉值记账：带 0/1 为 0，带 2/3 各 3 例＝观测事实，不是跨带不变量
 { const t=tally(rd,"we"); out(`  C22 派发 rd vs 距离装载 we（逐条 rd） ${j(t)} ［分布观察］`); OBS.push(`C22:${JSON.stringify(t)}`); }
 /* C23 逐条 K：同帧同槽有 rd → 分类；同帧无 rd → 查上一帧同槽（长链跨帧界时 RTS 帧归桶把派发留在 f-1、内核落在 f） */
 { const t={after:0,neighbor:0,before:0,mid:0,none:0}; const nbBad=[];
@@ -146,11 +164,14 @@ const PIN23={after:1601,neighbor:22,before:0,mid:0,none:0}; // 首轮观测分�
     const nb=get("rd",(e.f-1)+"|"+e.slot);
     if(nb.length && Math.max(...nb.map(x=>x.ord))<e.ord) t.neighbor++;
     else { t.none++; nbBad.push(nb.length?`f${e.f}s${e.slot} 邻帧 rd 不早于 K`:`f${e.f}s${e.slot} 无邻帧同槽 rd`); } }
-  const d=Object.keys(PIN23).filter(k=>t[k]!==PIN23[k]).map(k=>`${k}:${t[k]}≠${PIN23[k]}`);
+  T23=t;
+  const d=FIRST?[]:Object.keys(PIN23).filter(k=>t[k]!==PIN23[k]).map(k=>`${k}:${t[k]}≠${PIN23[k]}`);
   out(`  C23 内核调用 K vs 派发 rd（逐条 K，共 ${raw.K.length}） 晚于本帧同槽全部派发=${t.after} 邻帧对照=${t.neighbor} `+
-      `早于全部=${t.before} 夹中间=${t.mid} 无对照=${t.none}（钉 ${JSON.stringify(PIN23)}）失配=${d.length}${d.length?" 明细="+JSON.stringify(d):""}`);
+      `早于全部=${t.before} 夹中间=${t.mid} 无对照=${t.none}（${FIRST?"首观测":"钉 "+JSON.stringify(PIN23)}）失配=${d.length}${d.length?" 明细="+JSON.stringify(d):""}`);
   if(d.length) FAIL.push(`C23(${d.join("；")})`);
-  if(nbBad.length) FAIL.push(`C23邻帧腿(${nbBad.slice(0,4).join("，")})`); }
+  if(nbBad.length) FAIL.push(`C23邻帧腿(${nbBad.slice(0,4).join("，")})`);
+  // 首观测档没有分布钉值可比，不变量单独立判；缺省／钉值档的 before/mid/none 已由分布钉值钉住，不重复立判
+  if(FIRST&&(t.before||t.mid)) FAIL.push(`C23不变量(内核早于或夹在本帧同槽派发之间 before=${t.before} mid=${t.mid}，应 0/0)`); }
 /* C25 派发读数的值口径：rd 的值 == 最近先于它的同帧同槽 rw.post；无先行者时 == 本帧同槽首笔 rw.pre */
 { let chk=0; const bad=[];
   for(const e of rd){ const o=(bucket.get("rw|"+e.f+"|"+e.slot)||[]).slice().sort((a,b)=>a.ord-b.ord);
@@ -162,24 +183,36 @@ const PIN23={after:1601,neighbor:22,before:0,mid:0,none:0}; // 首轮观测分�
   if(bad.length) FAIL.push(`C25(${bad.length})`); }
 /* C26 夹中间的 rd（前后都有改写）：紧随其后的那笔改写是否正是置 bit7 的那一站（P5b52 已发表三 pure 置位站） */
 { const SETS=new Set(["ph$0a02a","ph$081d7","ph$08d99"]); const bit=(h)=>(parseInt(h,16)>>7)&1;
-  let mid=0; const bySite={}; const bad=[];
+  let mid=0; const bySite={}; const bad=[]; let b01=0, bOther=0; const offSite=[];
   for(const e of rd){ const all=(bucket.get("rw|"+e.f+"|"+e.slot)||[]).slice().sort((a,b)=>a.ord-b.ord);
     const nx=all.filter(x=>x.ord>e.ord)[0], pv=all.filter(x=>x.ord<e.ord).pop();
     if(!nx||!pv) continue; mid++; bySite[nx.site]=(bySite[nx.site]||0)+1;
-    if(!SETS.has(nx.site)) bad.push(`f${e.f}s${e.slot} 派发后首笔改写 ${nx.site} 不在置位站集合`);
-    else if(!(bit(pv.post)===0&&bit(nx.post)===1)) bad.push(`f${e.f}s${e.slot} ${nx.site} ${pv.post}>${nx.post} 不是 0→1 置位`); }
-  const PIN26={mid:9,site:{"ph$0a02a":9}};
-  const d=Object.keys(PIN26.site).filter(k=>(bySite[k]||0)!==PIN26.site[k])
+    if(bit(pv.post)===0&&bit(nx.post)===1) b01++; else { bOther++; bad.push(`f${e.f}s${e.slot} ${nx.site} ${pv.post}>${nx.post} 不是 0→1 置位`); }
+    if(!SETS.has(nx.site)) offSite.push(`f${e.f}s${e.slot} ${nx.site}:${pv.post}>${nx.post}`); }
+  const PIN26=PIN.c26; T26={mid,site:bySite,bit01:b01,bitOther:bOther,outOfSet:offSite.length};
+  const d=FIRST?[]:Object.keys(PIN26.site).filter(k=>(bySite[k]||0)!==PIN26.site[k])
     .concat(Object.keys(bySite).filter(k=>!(k in PIN26.site)).map(k=>`${k}:${bySite[k]}≠0`))
-    .concat(mid!==PIN26.mid?[`mid:${mid}≠${PIN26.mid}`]:[]);
-  out(`  C26 夹中间的派发：紧随其后的改写站点 夹中间=${mid} 站点分布=${JSON.stringify(bySite)}（钉 ${JSON.stringify(PIN26)}）非置位站或位侧不符=${bad.length}${bad.length?" 明细="+JSON.stringify(bad.slice(0,4)):""}`);
-  if(bad.length) FAIL.push(`C26(${bad.length})`);
+    .concat(mid!==PIN26.mid?[`mid:${mid}≠${PIN26.mid}`]:[])
+    .concat(PIN26.bitOther!==undefined&&bOther!==PIN26.bitOther?[`bitOther:${bOther}≠${PIN26.bitOther}`]:[]);
+  // 缺省／钉值档的标签串与判据号保持 P5b55 已发表形态（该档下 bad 只可能是位侧不符，站点越出另立 C26站点），
+  // 这样已归档的 band0 stdout 与 battery_out 仍逐字节可复算；首观测档打准确标签。
+  out(`  C26 夹中间的派发：紧随其后的改写站点 夹中间=${mid} 站点分布=${JSON.stringify(bySite)}（${FIRST?"首观测":"钉 "+JSON.stringify(PIN26)}）${FIRST?"位侧不符":"非置位站或位侧不符"}=${bad.length}${bad.length?" 明细="+JSON.stringify(bad.slice(0,4)):""}`);
+  // 位侧「0→1 置位」不是跨带不变量：带 2 有 3 例夹中间派发的下一笔是 ph$08a5a 的 25>00（整字节换人），
+  // 所以钉档带 bitOther 字段时位侧走钉值比较（C26钉值），不再当不变量；缺省档（P5b55 已发表钉值里
+  // 没有 bitOther）保留旧行为＝位侧不符判红，带 0 该值为 0，setval 那条牙不受影响。
+  if(bad.length&&!FIRST&&PIN26.bitOther===undefined) FAIL.push(`C26(${bad.length})`);
+  // 首观测档：站点越出 P5b52 三站集合＝记录成观察（带 2 见到 ph$08a5a），缺省／钉值档仍按站点钉值判红
+  // 站点越出：首观测档记成观察量；缺省／钉值档由上面的站点钉值差异（C26钉值）负责，不重复立判
+  if(FIRST){ OBS.push(`C26位侧:${JSON.stringify({bit01:b01,bitOther:bOther})}`);
+    if(offSite.length) OBS.push(`C26越出三站集合:${JSON.stringify(offSite.slice(0,6))}`); }
   if(d.length) FAIL.push(`C26钉值(${d.join("；")})`); }
 { const t1=tally(raw.K,"rw"), t2=tally(raw.K,"we");
   out(`  C24a 内核调用 K vs 索引改写 rw（共 ${raw.K.length}） ${j(t1)}`);
   out(`  C24b 内核调用 K vs 距离装载 we（共 ${raw.K.length}） ${j(t2)}`);
   OBS.push(`C24a:${JSON.stringify(t1)}`); OBS.push(`C24b:${JSON.stringify(t2)}`); }
 
+if(PINOUT) fs.writeFileSync(PINOUT, JSON.stringify(
+  {label:LABEL, from:FROM, counts:CNT, c21:T21, c23:T23, c26:T26}, null, 1)+"\n");
 out(`  结论行：FAIL=${JSON.stringify(FAIL)}`);
 if(!FAIL.length) out(`      观察量=${JSON.stringify(OBS)}`);
 process.exit(FAIL.length?1:0);

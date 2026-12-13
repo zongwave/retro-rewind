@@ -1,0 +1,36 @@
+P5b56 可重复性日志（node=/home/ft/.nvm/versions/node/v22.23.2/bin/node；复现命令 evidence/p5b56_runs.sh）
+
+[A] 四带 v6 采集（每带两跑）
+    b1（tape_long 6000 帧）        r1 rc=0 r2 rc=0  r1==r2 SAME
+    b2（tape_advance_p1 12000 帧） r1 rc=0 r2 rc=0  r1==r2 SAME
+    b3（tape_bot9 12000 帧）       r1 rc=0 r2 rc=0  r1==r2 SAME
+    带 0 沿用已入库 tapes/trace_play1_v6.jsonl（P5b55 两跑逐字节相同）
+    事件级 jsonl 沿用 P5b51/P5b52 口径不入库，靠分布钉档 json＋下面 sha256 钉住：
+a084ca43ba0f6b4dbe60c3ebb4e54c1114c120845b53d64d980e2c83756a131c  带 b1 事件级 v6（不入库）
+6d2bea030d286430eb891909f5121b217da6223be3777da383ec11fcff6f9173  带 b2 事件级 v6（不入库）
+3df11c48dea36f736fbe3bb795fa0e4fba6ac4fd5512638a51eb4705b7ea285e  带 b3 事件级 v6（不入库）
+
+[B] 已发表归档仍可复算（工具加了档位与新判据之后）
+    带 0 缺省档 stdout 与 evidence/p5b55_analysis_band0.txt 逐字节 cmp SAME
+    电池前 10 条用例（20 行）与 evidence/p5b55_battery_out.txt 逐字节 cmp SAME
+    ⇒ 新增只有：12 条用例里的后 2 条（钉档可用／带档不符即抛）
+
+[C] 四带判据读数（详见 evidence/p5b56_band*_analysis.txt 与证据文 §2 表）
+    C20 序号线自检四带全 0（缺序号／形态／键内非递增／重复／空洞）
+    C25 违例四带全 0（有对照 329／745／505／1775）
+    C23 早于／夹中间／无对照四带全 0；邻帧对照 22／8／35／46
+    C21 晚于全部＝带 0 0、带 1 0、带 2 3、带 3 3   ← 跨带被否证的「不变量」之一
+    C26 位侧不符＝带 0 0、带 1 0、带 2 3、带 3 0   ← 跨带被否证的「不变量」之二
+
+[D] 钉档重跑（首观测档之后用 --pin 复算，验证钉值可复现）
+    带 0 --pin evidence/p5b56_pin_band0.json        rc=0 输出＝evidence/p5b56_band0_pinmode.txt（失配 0）
+    带 1 --pin evidence/p5b56_pin_band1.json        rc=0 输出＝evidence/p5b56_band1_pinmode.txt（FAIL=[]）
+    带 2 --pin evidence/p5b56_pin_band2.json        rc=0 输出＝evidence/p5b56_band2_pinmode.txt（FAIL=[]）
+    带 3 --pin evidence/p5b56_pin_band3.json        rc=0 输出＝evidence/p5b56_band3_pinmode.txt（FAIL=[]）
+    工具修正记录：首版在钉档仍把「C26 位侧不符＝0」当跨档不变量判，带 2 的 3 例 ph$08a5a:25>00
+    被报成 FAIL=["C26(3)"]（真实机器行为被判成判据违例）。现钉档按钉值里的 bitOther 比较，
+    缺省档（P5b55 已发表钉值无 bitOther 字段）保留旧行为。修正后证人：
+    带 0 缺省档 stdout 与 evidence/p5b55_analysis_band0.txt 逐字节 SAME；
+    带 0 --pin 档输出与 evidence/p5b56_band0_pinmode.txt 逐字节 SAME；
+    电池 12 条输出与 evidence/p5b56_battery_out.txt 逐字节 SAME（setval 仍只红 C26）；
+    带 1/2/3 首观测档输出与 evidence/p5b56_band*_analysis.txt 逐字节 SAME。
