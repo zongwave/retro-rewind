@@ -204,6 +204,7 @@ pub mod kernel_grid;
 pub mod motion;
 pub mod nest;
 pub mod nest_grid;
+pub mod param;
 pub mod postgate;
 pub mod postgate_grid;
 pub mod predicate_grid;
@@ -251,6 +252,7 @@ pub use motion::{
     arm_sign, displacement, Axis, Coord24, MotionCounts, MotionDelta, MotionTable, Move,
     Position24, Step, WriteBack, SINE_TABLE,
 };
+pub use param::{HandlerBlock, ParamArm, ParamLoad};
 pub use postgate::{
     annihilated, arm_of, face_allowed, plant as plant_postgate, presence as presence_law,
     presence_code, side_gate_allows, stage as stage_law, stage_code, Ctx as PostgateCtx,

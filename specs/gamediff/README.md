@@ -2050,3 +2050,112 @@ P5b10 §2.2 `{1:111, 2:562, 3:111, 402:2}`（本节的钉子）对 P5b49 净 ent
 `cargo test -p double-dragon-ii --offline --no-fail-fast` **17** 个 `test result` 全绿：**260 passed / 0 failed / 1 ignored**（`tick_axis_audit` **31**；其余 **229** 条与 P5c18 逐字相同，R-PAD-1／R-MOVE-1 的既有断言与阈值一字未改，ignored 仍是既有那条 `model_matches_trace_player_idle`）。
 `cargo clippy -p double-dragon-ii --offline --all-targets` **0 警告**（`cargo clean -p` 后强制全量重扫；`-v` 里 18 次 `clippy-driver` 调用＝lib 的两种 crate 形态＋**15 个集成测试 target**＋`regen_golden_manifest` bin，新文件 `tick_axis_audit` 确实在扫描范围内）。`cargo fmt -p double-dragon-ii -- --check` 干净。
 本段**纯追加**，未删改任何既有行；sabotage 零改动、零 stage，无任何 git 写操作。
+
+---
+
+### P5c19（领域线）：R-PARAM-1 ＝「进入状态时装载一次」落地 ＋ 一条**否证层**（零派发假设）
+
+**编号与边界**：本条命名 **R-PARAM-1**，**不占 R-MOVE 编号**（R-MOVE-2／R-MOVE-3 依旧未命名）；`Game::tick()` 一字未动、不接任何新相位、不建模 tick；候选派发模型措辞不动；数值内核 R-MOVE-1 一字未改。本批**只加不改**：R-PAD-1／R-MOVE-1 的既有实现与既有断言一字未动。
+
+#### 依据（全部是引用，本 crate 不复算机器层）
+
+| 出处 | 交过来的读数 |
+| --- | --- |
+| P5b51 §9 | 运动距离参数 `d`（`$0316,x`）**不是每帧算出来的**，是「状态首次进入时由该状态的 handler 一次性装载」，五站读数：`pose7scale_a` 2／`pose7scale_b` 3（滑行）／`knockback` 3／`slot_init_tail_b` 4／`state72_table` 1；「只装一次」的机器实现＝装载块头守护 `lda $43,X / bmi`（bit7=0 落块内装载并置 bit7，bit7=1 跳过），四带逐调用四格全在对角（FP=FN=0），干预 E1/E1b/E2 正反都验 |
+| P5b52 §0.2 | **bit7 不是独立标志位**，它是路由索引字节的第 8 位：pure 清除带 0/1/3＝0、带 2 仅 1 笔数据巧合（无位算子）⇒ 每一次清除都是「换一个新的不带 bit7 的索引字节」的**伴随效果** |
+
+⇒ 领域侧三条措辞（协调者裁决，逐字执行）：
+① **驻留 ≡ 该槽的路由索引（低 7 位）不变**，enter 换 handler ⇒ 重新装填；
+② 领域里**不建 clear／清标志事件**——`SlotArm`/`ParamArm` **没有** `clear()`/`reset()`：清一个「P5b52 找了没找到的写手」等于发明规则；
+③ 装载写在**状态转换**上，模块**无时钟**（无帧、无节拍、无 tick 计数）。
+
+#### 落地形状
+
+- `src/param.rs`（新）：`HandlerBlock`（五块）＋`load_d()`＝2/3/3/4/1＋`LOAD_VALUES=[1,2,3,4]`（五站、四个不同值，3 被装两次）；`ParamLoad{slot,block,d}`；`SlotArm(Option<HandlerBlock>)`——`enter()` 是**消费式**：同驻留返回 `None`、换块返回 `Some(d)`，这就是「同一次驻留至多一次」的机器形状，与 P5b51「bit7 置位后跳过」同构；`ParamArm`＝七槽各持一臂。
+- **领域层零 6502 概念**：不写 `lda`/`bmi`、不写扫描器、不写跳转表；地址只出现在注释的证据引用里。`HandlerBlock` 是「路由索引低 7 位在我们能命名的范围内的**替身**」——数值索引至今不在契约字段（＝A-5），所以 grid 量化在块上而不是字节上。
+
+#### ★常量表与值域是两件事（不许互相冒充）
+
+| 命题 | 内容 | 谁在钉 |
+| --- | --- | --- |
+| 装载值 | `{2,3,3,4,1}`＝**五站带内装载读数**，来自写手，**不是闭集、不是值域约束** | `each_block_loads_the_constant_p5b51_read` |
+| 帧末值域 | v3 带 0 窗帧末 `dist` 采样值＝`{0,1,2,3,4,5}`；`0`＝被消费/清零，`5`＝**没有任何已证装载站**（＝开放项 A-7） | `the_load_constants_are_not_a_bound_on_the_sampled_range` |
+
+后者真包含前者，这条**包含关系本身**被钉住（若哪天采样集不再含某个常量，那条测试立刻红＝区分变空会自曝）。
+
+#### ★本批最有价值的一条：v3 golden **承载不了**「一次驻留至多一次装载」
+
+领域键是路由索引，而 `$43,x` 不在任何契约字段（A-5）。能读到的最近字节只有 v1 `st`（`$6C,x`），它是**另一种状态概念**。把规则 naive 地公式化在 `st` 上，golden 自己就把它否掉：
+
+- 反例**由测试现场从 v3 算出**（不抄任何人的数）：带 0 共 **306** 条驻留，其中 **7** 条含 ≥2 次 `d` 改变，逐条钉死（槽、状态字节、帧区间、改变数）——
+  `(0,0x00,3227..3333,5) (0,0x00,3374..3433,2) (0,0x01,3434..3495,4) (0,0x8a,3510..3603,4) (0,0x86,3814..3823,2) (2,0x00,3227..5599,66) (3,0x00,3227..5599,59)`；
+- **每一条都含一次「变到 0」**＝P5b8/P5b28 量过的参数消费，正是 naive 公式误当成「重复装载」的机理；其中 **2** 条是整带都待在同一个状态字节里（槽 2 的 66 次、槽 3 的 59 次改变）＝最强形式；
+- ★这条**否证的是「golden 可观测公式化」，不是机器规则**——机器规则的依据是 P5b51 的干预证据（E1/E1b/E2），本批一字不动；
+- ★**帧末 `dist` 改变有两个合法计数**：`163`（不含 f3227 边界帧那 3 笔）／`166`（含，全来自 `ph$08204`）。本 crate 全部用 **163**；引用别人的 166 之前先把窗口边界归谁写清。
+
+#### 装载站点表：引用＋算术，不读文件
+
+`PARAM_LOAD_SITES_BAND0`（P5b51 带 0 的七站逐站 `writes`/`value_changes`）：Σwrites **38**、Σchanges **31**、逐站 `changes ≤ writes`、严格大于的站**恰一条** `ph$08681`＝**12 笔写只改 5 次值** ⇒ **7 笔任何帧末读者都看不见**（这就是 A-6 为什么必须是**事件**而不是帧末布尔）。
+
+★**38/38 陷阱**：七站写次数合计 **38**，而槽 0 的帧末改变数**也是 38**——`the_thirty_eight_coincidence_is_not_a_match` 钉住「这是算术巧合」：两者总量不同（**163** ≠ 38），所以**不许把它当交叉对拍**，那样只会给自己记一次自证分。
+★另：这张七站名册（handler 装载块）与 P5b53 v4 的 **19 站总线写手名册**是**两张不同的名册**，本批不做任何交叉。
+
+#### 新测试（**28** 条：`tests/param_grid.rs` 8 ＋ `tests/param_lifecycle.rs` 20）
+
+`param_grid`（纯模型，**只证模型不自相矛盾**；每条的「没证」＝同一个：不证机器真这么做）：
+`each_block_loads_the_constant_p5b51_read` 五块常数与四个不同值｜`a_block_loads_once_and_staying_in_it_loads_nothing` 首入授一次、随后 19 次全拒｜`the_residency_key_is_the_routing_index_itself` 5×5 全矩阵 **20 授予／5 拒绝**，且与 `same_residency` 逐格一致｜`every_entry_sequence_grants_once_per_index_change` 深度 ≤4 的**全部 780 条**序列：授予数＝1＋索引改变数（这条是会抓「新增 re-arm 路径」的腿）｜`the_arm_is_never_reset_to_unarmed` 任何序列后臂都**不回 None**（没有清除事件）｜`staying_in_one_block_for_a_whole_band_loads_once` 2373 次进入＝1 次装载｜`seven_slots_never_share_an_arm` 42 个槽对 × 5 块交错互不干扰｜`a_fresh_table_arms_nothing` **永久空变异自检**：空表不授予、装载值全 >0、同状态下「同块被拒／异块被授予」两条同现⇒ Some/None 之分不是恒真式。
+
+`param_lifecycle`（真数据＝v3 带 0；合成件由 `synth()`/`synth_with()` 现造，与真数据刻意隔离）：
+`the_band_holds_the_sampled_frames_the_readings_were_quoted_for` 2373 帧连续 f3227..5599（防止证人悄悄换分母）｜`every_load_value_really_arrives_as_a_change_on_the_band` 四个装载值各 ≥7 次落地＋无 >5 的值（**没证**常数穷尽）｜`the_load_constants_are_not_a_bound_on_the_sampled_range` 上表那条包含关系｜`four_slots_never_touch_the_parameter_on_this_band` 逐槽 `[38,0,66,59,0,0,0]`、静默槽 `{1,4,5,6}`、总量 163｜`the_sampled_state_key_cannot_carry_the_once_per_residency_rule` ★上面那一整节｜`a_frame_end_reader_cannot_count_loads` 引用表自洽＋**恰一条**隐形重写站、隐形笔数＝7（**没证**表本身正确——它是引用）｜`the_thirty_eight_coincidence_is_not_a_match` 上面的陷阱｜`the_live_parameter_evidence_is_silent_in_the_audit` 真数据过聚合器**零发现**｜`the_param_audit_reports_a_planted_residency_problem` 真数据喂一份坏驻留⇒指定类出现（共享证人）｜`the_clean_synthetic_parameter_evidence_is_silent` 合成件干净时沉默＋它与真数据**不同**（防止合成件被悄悄替换成真数据）｜七条类隔离：`an_unrefuted_residency_claim_fires_the_vacuity_class`（**否证没发生就叫**）、`a_repeat_without_a_clear_step_fires_the_mechanism_class`、`an_unobserved_load_value_fires_the_witness_class`、`collapsing_the_value_range_fires_the_separation_class`、`a_slot_that_stopped_being_silent_fires_the_attribution_class`、`an_impossible_site_row_fires_the_arithmetic_class`、`a_table_without_invisible_rewrites_fires_the_observability_class`——各自只喂一个坏因子（**没证**真数据，是刻意隔离）｜`the_param_audit_reports_every_planted_problem_at_once` 六坏同喂⇒六条发现同现且**不多**｜`the_parameter_load_requirements_are_still_unsampled` A-5/A-6/A-7 三行仍在、`satisfied_by` 仍空、且没有通道偷偷声称满足（**没证**需求不重要，见下面 v4 一节）｜`a_contract_field_cannot_claim_a_load_requirement_alone` 光在通道字段上挂个 id 不算对账。
+
+#### 本批在途时 P5b53 交付了 v4（A-5/A-6 的观测前置）——**登记身份，不认语义**
+
+- `tapes/trace_play1_v4.jsonl`（6000 帧，同 v3 帧归桶口径）落进被审计目录，**审计的 `every_audited_file_on_disk_is_registered` 当场把它抓红**——这条腿第一次真发挥作用，不是装饰。
+- 处置＝走**既有再生成路径**把它登记成 **unconsumed**（`cargo run --offline -p double-dragon-ii --example regen_golden_manifest -- --write` ＋**手写** `#note`，生成器对新路径只出 `TODO-NOTE` 占位且审计拒绝占位＝"测试不会悄悄更新自己"这条约定按设计生效）。备注句明写：字段树＝v3 逐字 ＋ `rt`/`rd`/`we` 三键，读数规则归 `workshop/evidence/p5b53_trace_v4_channels.md`，**本 crate 无读者**。
+- ⇒ **A-5/A-6 的对账行仍写 `satisfied_by: None`**：那张表描述的是**本 crate 的读者开了哪些文件**，不是「取证侧有没有做」。退役一行需要后续批次真的加 v4 读者＋`CHANNELS` 条目＋manifest 钉，改这张表本身不算。
+- ★**登记身份 ≠ 认可语义**；若取证线重录 v4，本 crate 的登记与备注必须重生成并在提交说明里点名。
+- 已收到、**留给下一批**的口径（本批刻意不动手）：决策现场用 `rd` 不用 `rt`（同帧同槽两者不等 **329/2478**，且 `rt` 本批无独立证人）；装载事件用 `we`（19 站名册、879 笔）；C7 链式恒等可借作配对完整性自检。装载生命周期**现在才第一次**具备在 golden 上正向对拍的前置——**"v3 承载不了"这条结论不被 v4 推翻**，它说的是 v3。
+
+#### ★适用范围：不得外推
+
+- v3／v4 golden 都只有 **`tape_play1` 一条盘、f3227..5599 一个窗**（P5b51 的**带 0**）。P5b51/P5b52 的**带 1/2/3 是别的盘，`tapes/` 下没有对应 golden** ⇒ 本文件里**每一个数**都是带 0 读数，**任何人不得把它当成四带结论**。
+- 不证：装载的**时机**与**派发路由**（R-MOVE-2 未命名）、`d=5` 的来源（A-7）、`st` 与路由索引的关系、引用表的正确性、`rt` 的可用性。
+- 哈希钉只证**数据身份一致**，不证数据本身正确（清单头部那段照旧适用）。
+
+#### 变异电池（**M0 空变异自检 ＋ 12 条**，跑在本批最终字节上）
+
+M0＝同一套量具在干净树上跑，**0 红**（否则下面每一格都不可信）。
+空变异自检（先确认被改的量真处在会被读的位置）：`load_d(Pose7ScaleB)==3≠2`；驻留守卫确实在 `enter` 前部；`same_residency` 比的是索引不是值；`ParamArm::enter` 确实用 `slots[slot]`；`param_findings` 里确有 **7** 处 `findings.extend(...)`；`ph$08681` 的 12≠5；`dist` 通道的 `satisfies` 确为 `None`；`SILENT_SLOTS` 恰为 `[1,4,5,6]`；反例筛选阈值确为 `>1`；A-5 行确在表内。
+
+| # | 变异 | 红 | 抓它的腿 |
+| --- | --- | --- | --- |
+| M1 | 装载常数 `Pose7ScaleB` 3→2 | 2 | 常数钉 ＋ 空表自检（异块授予值变了） |
+| M2 | 删掉「同驻留不再装载」守卫 | **6** | 至多一次本体 ＋ 780 序列量化 ＋ 整带一条 ＋ 5×5 矩阵 ＋ 槽独立 ＋ 空表自检 |
+| M3 | 驻留键换成装载**值** | 4 | 5×5 矩阵（2↔3 撞值）＋ 780 序列 ＋ 不回 None ＋ 空表自检 |
+| M4 | 忽略槽号（七槽共用一臂） | **1** | 只有 `seven_slots_never_share_an_arm` |
+| M5 | 摘掉 `check_clear_step_present` 接线 | 3 | 机理类合成证人 ＋ 两条聚合证人 |
+| M6 | 摘掉 `check_load_values_observed` 接线 | 2 | 见证类合成证人 ＋ 全量聚合证人 |
+| M7 | 隐形重写证人抹平（12 笔→5 笔） | 5 | 帧末计数不可行 ＋ 算术类 ＋ 38/38 陷阱 ＋ 真数据沉默 ＋ 种植证人 |
+| M8 | 让 `dist` 通道冒充满足 A-5 | 2 | 需求仍空白 ＋ tick 轴那条共享哨兵 |
+| M9 | 静默槽名单改成会动的槽 | 3 | 逐槽读数 ＋ 真数据沉默 ＋ 种植证人 |
+| M10 | 反例阈值放宽成 `>=1` | 3 | 否证层自身 ＋ 真数据沉默 ＋ 种植证人 |
+| M11 | **摘掉 `check_residency_refuted` 接线** | **1** | 只有 `an_unrefuted_residency_claim_fires_the_vacuity_class`——**"删了它就只红它"的接线证人**（P5c18b 的 MB20 同形） |
+| M12 | 删掉 A-5 需求行 | 2 | 需求名册 ＋ 「通道字段不能单独声称」 |
+
+12/12 被抓、**M0 全绿**、无编译失败误报、无 `BAD-PATTERN`。跑完 `sha256sum -c` 四份文件**逐字回原**（param `91a30a5e…`／golden_audit `5aeb1e9f…`／param_lifecycle `f4657995…`／param_grid `baa7caed…`）。
+**量具两条自纠（写下来免得有人再踩）**：① 首版把 cargo 尾部的 `error: test failed` 当编译失败，虚报 `COMPILE-FAILURE` ⇒ 判据收窄到 `^error[E`/`could not compile`；② 首版 12 条各多红 **2** 条 `golden_audit`——那**不是变异抓的**，是 v4 落进审计目录而清单未登记（本批开头那件事）；登记之后重跑，才有上表这些精确数字。**教训：电池跑之前必须先把基线跑成 0 红，否则每一条红数都在替环境背书。**
+
+#### 读数
+
+`cargo test -p double-dragon-ii --offline --no-fail-fast` **19** 个 `test result` 全绿：**288 passed / 0 failed / 1 ignored**（本批新增 **28**＝param_grid 8 ＋ param_lifecycle 20；其余 **260** 条与 P5c18b 逐字相同，R-PAD-1／R-MOVE-1 的既有断言与阈值一字未改；ignored 仍是既有那条 `model_matches_trace_player_idle`）。
+`cargo clippy -p double-dragon-ii --offline --all-targets` **0 警告**（`cargo clean -p` 后强制全量重扫；`-v` 命中 **17** 个集成测试 target，`param_grid`／`param_lifecycle` 确在扫描范围内）。`cargo fmt -p double-dragon-ii -- --check` 干净。
+`golden-manifest.sha256.txt` 经既有再生成路径更新为 **23 pinned ＋ 3 registered-unconsumed**，`--check` 通过。
+本段**纯追加**，未删改任何既有行；sabotage 零改动、零 stage，无任何 git 写操作（不 add／不 commit／不 stash／不 checkout）。
+
+#### 补：本段正文写完后 P5b54 又交付了 v5 —— 同一处置，同一立场
+
+- 入库期间远端又多出一份被审计数据：`tapes/trace_play1_v5.jsonl`（v4 的字段树逐字 ＋ 一个 `rw` 键＝**路由索引字节自身的改写**）。审计的 `every_audited_file_on_disk_is_registered` **再次**当场抓红——同一批里连抓两份新数据，说明这条腿不是摆设。
+- 处置与 v4 完全相同：既有再生成路径登记成 **unconsumed** ＋ 手写 `#note`（字段树＝v4 逐字加 `rw`；读数规则归 `workshop/evidence/p5b54_route_index_writes.md`；**本 crate 无读者**）。清单最终 **23 pinned ＋ 4 registered-unconsumed**。
+- 所以 A-5 现在**取证侧已有观测**（`rw` 的 pre/post 低 7 位＝换 handler 事件，bit7＝已初始化位）、A-6 有 `we`；但**本 crate 的对账行照旧 `satisfied_by: None`**，因为那张表说的是"本 crate 的读者开了什么"，本批一个 v4/v5 读者都没加。
+- ★留给下一批的正向对拍口径（本批刻意不动手，逐条来自取证线交付说明）：决策现场用 `rd` 不用 `rt`；**换 handler 用 `rw`、装载用 `we`**；同帧次序＝**先派发后改写**（329 个同帧双事件样本里"派发读数等于本帧末笔 post"出现 **0** 次）⇒ 若将来把两者摆进同一次调用必须按这个先后；`inc $43,X` 的 `ph$0ae63` 一次执行产生**两笔**总线写（首笔等值回写），配对时要按两笔算。
+- 立场重申：这些是**观测**，不是玩法语义；装载至多一次这条规则**本批仍未在 golden 上正向对拍**，R-PARAM-1 现在的地位是「模型不自相矛盾 ＋ golden 可观测公式化已被否证 ＋ 引用读数自洽」。R-MOVE-2 不命名、`Game::tick()` 不连，照旧。

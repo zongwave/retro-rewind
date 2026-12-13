@@ -2572,3 +2572,396 @@ pub fn reconcile_axis_reads(
     }
     findings
 }
+
+// --- R-PARAM-1: one-shot parameter load (P5c19) -----------------------------
+//
+// P5b51 §9 read five handler initialisation blocks that load the motion-distance
+// parameter once, and P5b52 §0.2 closed the lifecycle half: the bit that keeps a
+// block from running again is the eighth bit of the slot's routing index byte, and
+// **no writer was ever seen clearing that bit while keeping the index** (pure
+// clears: bands 0/1/3 zero, band 2 one data coincidence). So a load is a
+// transition side effect keyed on the routing index, not a frame behaviour, and
+// `crate::param` models it that way.
+//
+// What the golden can and cannot see about that rule is the interesting part, and
+// it is not what one would guess:
+//
+// * the frame-end `dist` channel (`$0316,x`) shows **value changes**, never writes.
+//   P5b51's own pin table proves the gap: on band 0 site `ph$08681` executed 12
+//   writes and changed the value 5 times. Seven writes are invisible to any
+//   frame-end reader, so no frame-end channel can count loads;
+// * the residency key itself is **unsampled** — `$43,x` is in no contract field
+//   (requirement A-5). The closest readable byte is the v1 `st` field (`$6C,x`), a
+//   different state notion. Formulating R-PARAM-1 on it is refuted by the golden:
+//   `tests/param_lifecycle.rs` computes the counterexamples from the file rather
+//   than quoting anyone, and each of them contains a change **to zero**, i.e. the
+//   parameter being consumed/cleared mid-residency (P5b8/P5b28's lifecycle), which
+//   is the mechanism the naive formulation mistook for a repeated load.
+//
+// So this block is mostly a **disconfirmation** witness. It keeps the separation
+// between "what five writers load" and "what the parameter is seen holding"
+// executable, and it turns red if a later batch tries to treat the sampled state
+// byte as if it supported the rule.
+
+/// Requirements P5c19 hands back to the forensic line (planned P5b53: a v4
+/// contract that only **adds** fields; v1/v2/v3 keys stay untouched).
+///
+/// Same mechanical retirement as [`AXIS_REQUIREMENTS`]: a contract field must
+/// claim the id *and* this row must name the key, or the reconciliation is red.
+///
+/// Status at landing time: P5b53 shipped that contract while this batch was in
+/// flight — `tapes/trace_play1_v4.jsonl`, v3's field tree plus `rt` (frame-end
+/// `$43,x` byte), `rd` (routing index as read at the dispatch site) and `we`
+/// (bus writes to `$0316,x` as events). Its reading rules belong to
+/// `workshop/evidence/p5b53_trace_v4_channels.md`. A-5/A-6 stay `None` here on
+/// purpose: these rows describe **what readers in this crate open**, and none of
+/// them opens v4 yet. Retiring a row means adding a v4 reader, a `CHANNELS`
+/// entry and a manifest pin in a later batch, not editing this table.
+///
+/// P5b54 landed right after that: `trace_play1_v5.jsonl` adds `rw`, the writes
+/// to the routing index itself, so A-5 has an observation upstream too. Same
+/// answer — the rows still say `None`, and v5 is likewise registered
+/// identity-only until a reader exists.
+pub const PARAM_REQUIREMENTS: &[AxisRequirement] = &[
+    AxisRequirement {
+        id: "A-5",
+        read: "slot routing index, one byte per frame, low seven bits and bit 7 readable",
+        satisfied_by: None,
+    },
+    AxisRequirement {
+        id: "A-6",
+        read: "parameter load writes as events (writer and written value), not a per-frame \
+               boolean: a block can run more than once inside one frame",
+        satisfied_by: None,
+    },
+    AxisRequirement {
+        id: "A-7",
+        read: "the writer behind the sampled parameter value that none of the five evidenced \
+               blocks loads",
+        satisfied_by: None,
+    },
+];
+
+/// One load site's cited in-band write count and value-change count.
+///
+/// Cited from `workshop/evidence/p5b51_pin_b0_r1.json` (`siteS` / `siteChg`). The
+/// crate does not read that file: it lives outside the audited golden dirs, and
+/// consuming it would need a reader, a channel registration and the forensic line's
+/// claim. Citing the pair and pinning the **relationship** between the two numbers
+/// is what belongs here.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ParamSiteWrites {
+    /// The site, as the forensic line names it. A machine address: a citation, not
+    /// a domain concept.
+    pub site: &'static str,
+    /// Times the site wrote the parameter in-band.
+    pub writes: usize,
+    /// Times one of those writes actually changed the value.
+    pub value_changes: usize,
+}
+
+/// P5b51 band 0 (`tape_play1`, window f3227..5599 — the same tape and window as the
+/// v3 golden). Bands 1/2/3 of that batch are other tapes with **no golden in
+/// `tapes/`**, so nothing here can be cross-checked against them, and no band-0
+/// conclusion may be quoted as if it covered them.
+pub const PARAM_LOAD_SITES_BAND0: &[ParamSiteWrites] = &[
+    ParamSiteWrites {
+        site: "ph$083c9",
+        writes: 1,
+        value_changes: 1,
+    },
+    ParamSiteWrites {
+        site: "ph$08681",
+        writes: 12,
+        value_changes: 5,
+    },
+    ParamSiteWrites {
+        site: "ph$08782",
+        writes: 7,
+        value_changes: 7,
+    },
+    ParamSiteWrites {
+        site: "ph$087b9",
+        writes: 7,
+        value_changes: 7,
+    },
+    ParamSiteWrites {
+        site: "ph$087de",
+        writes: 4,
+        value_changes: 4,
+    },
+    ParamSiteWrites {
+        site: "ph$08822",
+        writes: 3,
+        value_changes: 3,
+    },
+    ParamSiteWrites {
+        site: "ph$08e61",
+        writes: 4,
+        value_changes: 4,
+    },
+];
+
+/// One residency of the sampled state key, with the parameter changes inside it.
+///
+/// `state_key` is the v1 `st` byte (`$6C,x`) — a **proxy** for the residency key,
+/// used precisely because the routing index is unsampled (A-5). It is not the
+/// machine's key, and a run holding several changes says "the sampled key cannot
+/// carry this rule", not "the machine loaded twice".
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct ResidencyRun {
+    /// Slot the run belongs to.
+    pub slot: usize,
+    /// The sampled state byte held for the whole run.
+    pub state_key: u8,
+    /// First frame of the run.
+    pub from: u64,
+    /// Last frame of the run.
+    pub to: u64,
+    /// Parameter changes inside the run: `(frame, old, new)`.
+    pub changes: Vec<(u64, u8, u8)>,
+}
+
+impl ResidencyRun {
+    /// Does this run contain a change **to zero**, i.e. the parameter being
+    /// consumed/cleared rather than loaded?
+    pub fn holds_clear_to_zero(&self) -> bool {
+        self.changes.iter().any(|&(_, _, new)| new == 0)
+    }
+}
+
+/// Everything a golden reader measured about the load parameter, in the shape the
+/// checks need. Assembled by the caller: this crate keeps the golden IO in
+/// [`crate::trace`].
+pub struct ParamEvidence<'a> {
+    /// Frame-end values of the parameter seen anywhere in the band, `(value, frames)`.
+    pub sampled_values: &'a [(u8, usize)],
+    /// Values that appear as the **target** of a frame-to-frame change.
+    pub new_values: &'a [(u8, usize)],
+    /// Frame-to-frame change count per traced slot, index = slot.
+    pub per_slot_changes: &'a [usize],
+    /// Slots whose change count is pinned to zero on this band.
+    pub silent_slots: &'a [usize],
+    /// Residencies holding more than one change (the refutation's payload).
+    pub counterexamples: &'a [ResidencyRun],
+    /// Cited per-site write/value-change counts.
+    pub sites: &'a [ParamSiteWrites],
+    /// The five blocks' load constants, deduplicated and ascending.
+    pub load_values: &'a [u8],
+}
+
+/// A way the parameter evidence can fail to support the load rule.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum ParamFinding {
+    /// No residency holds more than one change, so the refutation of the naive
+    /// formulation has nothing to point at. The witness would be vacuous.
+    ResidencyOnceClaimNotRefuted,
+    /// A repeated change with no clear-to-zero anywhere in the run: the
+    /// consumed-not-loaded explanation does not cover it, so it may be a real
+    /// repeated load and the sampled key would be telling the truth after all.
+    ResidencyRepeatWithoutClear {
+        /// Slot of the offending run.
+        slot: usize,
+        /// Its sampled state key.
+        state_key: u8,
+        /// Its first frame.
+        from: u64,
+        /// How many changes it holds.
+        repeats: usize,
+    },
+    /// A block's load constant is never seen as the target of a change on this
+    /// band, so the band cannot witness that block.
+    LoadValueNeverObserved {
+        /// The unread value.
+        d: u8,
+    },
+    /// The load constants do not sit **strictly inside** the sampled value range.
+    /// Either a constant is unseen (the band cannot witness a block), or nothing
+    /// lies outside them — in which case "the constants are a reading of five
+    /// writers, not a bound on the sampled range" would be an empty distinction.
+    LoadConstantsDoNotNarrowAnything {
+        /// Constants never sampled in the band.
+        missing: Vec<u8>,
+        /// Sampled values outside the constant set.
+        outside: Vec<u8>,
+    },
+    /// A slot pinned silent on this band now shows changes.
+    SilentSlotChanged {
+        /// The slot.
+        slot: usize,
+        /// How many changes were measured.
+        changes: usize,
+    },
+    /// A cited site changed its value more often than it wrote: the pin table was
+    /// transcribed wrongly, or the two numbers are not what they are called.
+    SiteValueChangesExceedWrites {
+        /// The site.
+        site: &'static str,
+        /// Cited writes.
+        writes: usize,
+        /// Cited value changes.
+        value_changes: usize,
+    },
+    /// Every cited site wrote exactly as often as it changed the value, so the
+    /// claim "a frame-end channel cannot count writes" has lost its example.
+    SiteInvisibleRewritesAbsent,
+}
+
+impl ParamFinding {
+    /// One-line description for failure messages.
+    pub fn describe(&self) -> String {
+        match self {
+            ParamFinding::ResidencyOnceClaimNotRefuted => {
+                "every sampled residency holds at most one parameter change: the naive \
+                 formulation is not refuted on this band, so the witness has nothing to say"
+                    .to_string()
+            }
+            ParamFinding::ResidencyRepeatWithoutClear {
+                slot,
+                state_key,
+                from,
+                repeats,
+            } => format!(
+                "slot {slot} state {state_key:#04x} from frame {from} holds {repeats} parameter \
+                 changes with no clear to zero: not explained by consumption, so the sampled key \
+                 may be a real residency key"
+            ),
+            ParamFinding::LoadValueNeverObserved { d } => {
+                format!("a block loads {d} but no frame-to-frame change lands on {d} in this band")
+            }
+            ParamFinding::LoadConstantsDoNotNarrowAnything { missing, outside } => format!(
+                "load constants and sampled range are not in the documented relation (unseen \
+                 constants {missing:?}, sampled values outside them {outside:?}): the separation \
+                 between writer readings and the value range would be empty"
+            ),
+            ParamFinding::SilentSlotChanged { slot, changes } => format!(
+                "slot {slot} was pinned silent on this band but shows {changes} parameter changes"
+            ),
+            ParamFinding::SiteValueChangesExceedWrites {
+                site,
+                writes,
+                value_changes,
+            } => format!(
+                "cited site {site} claims {value_changes} value changes from {writes} writes: a \
+                 write cannot change the value more than once"
+            ),
+            ParamFinding::SiteInvisibleRewritesAbsent => {
+                "no cited site writes more often than it changes the value, so nothing here shows \
+                 that a frame-end channel cannot count loads"
+                    .to_string()
+            }
+        }
+    }
+}
+
+/// `count` of `value` in a `(value, count)` table.
+pub fn value_count(table: &[(u8, usize)], value: u8) -> usize {
+    table
+        .iter()
+        .find(|(seen, _)| *seen == value)
+        .map_or(0, |(_, count)| *count)
+}
+
+/// One check per [`ParamFinding`] variant, so deleting one call in
+/// [`param_findings`] silences exactly one class.
+fn check_residency_refuted(evidence: &ParamEvidence<'_>) -> Option<ParamFinding> {
+    evidence
+        .counterexamples
+        .is_empty()
+        .then_some(ParamFinding::ResidencyOnceClaimNotRefuted)
+}
+
+fn check_clear_step_present(evidence: &ParamEvidence<'_>) -> Vec<ParamFinding> {
+    evidence
+        .counterexamples
+        .iter()
+        .filter(|run| !run.holds_clear_to_zero())
+        .map(|run| ParamFinding::ResidencyRepeatWithoutClear {
+            slot: run.slot,
+            state_key: run.state_key,
+            from: run.from,
+            repeats: run.changes.len(),
+        })
+        .collect()
+}
+
+fn check_load_values_observed(evidence: &ParamEvidence<'_>) -> Vec<ParamFinding> {
+    evidence
+        .load_values
+        .iter()
+        .filter(|d| value_count(evidence.new_values, **d) == 0)
+        .map(|d| ParamFinding::LoadValueNeverObserved { d: *d })
+        .collect()
+}
+
+fn check_constants_narrow_nothing(evidence: &ParamEvidence<'_>) -> Option<ParamFinding> {
+    let sampled: Vec<u8> = evidence
+        .sampled_values
+        .iter()
+        .map(|(value, _)| *value)
+        .filter(|value| !evidence.load_values.contains(value))
+        .collect();
+    let missing: Vec<u8> = evidence
+        .load_values
+        .iter()
+        .copied()
+        .filter(|d| value_count(evidence.sampled_values, *d) == 0)
+        .collect();
+    (sampled.is_empty() || !missing.is_empty()).then_some(
+        ParamFinding::LoadConstantsDoNotNarrowAnything {
+            missing,
+            outside: sampled,
+        },
+    )
+}
+
+fn check_silent_slots(evidence: &ParamEvidence<'_>) -> Vec<ParamFinding> {
+    evidence
+        .silent_slots
+        .iter()
+        .filter_map(|slot| {
+            let changes = *evidence.per_slot_changes.get(*slot)?;
+            (changes != 0).then_some(ParamFinding::SilentSlotChanged {
+                slot: *slot,
+                changes,
+            })
+        })
+        .collect()
+}
+
+fn check_site_arithmetic(evidence: &ParamEvidence<'_>) -> Vec<ParamFinding> {
+    evidence
+        .sites
+        .iter()
+        .filter(|row| row.value_changes > row.writes)
+        .map(|row| ParamFinding::SiteValueChangesExceedWrites {
+            site: row.site,
+            writes: row.writes,
+            value_changes: row.value_changes,
+        })
+        .collect()
+}
+
+fn check_invisible_rewrites(evidence: &ParamEvidence<'_>) -> Option<ParamFinding> {
+    let any_invisible = evidence
+        .sites
+        .iter()
+        .any(|row| row.value_changes < row.writes);
+    (!any_invisible).then_some(ParamFinding::SiteInvisibleRewritesAbsent)
+}
+
+/// Every parameter check at once. Silence here is what "the parameter evidence
+/// still supports R-PARAM-1 in the documented shape" means; each class is also
+/// reachable alone, and [`crate::param`] is deliberately not consulted — a model
+/// cannot cross-check itself.
+pub fn param_findings(evidence: &ParamEvidence<'_>) -> Vec<ParamFinding> {
+    let mut findings = Vec::new();
+    findings.extend(check_residency_refuted(evidence));
+    findings.extend(check_clear_step_present(evidence));
+    findings.extend(check_load_values_observed(evidence));
+    findings.extend(check_constants_narrow_nothing(evidence));
+    findings.extend(check_silent_slots(evidence));
+    findings.extend(check_site_arithmetic(evidence));
+    findings.extend(check_invisible_rewrites(evidence));
+    findings
+}

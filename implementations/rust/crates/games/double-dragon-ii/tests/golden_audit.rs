@@ -654,6 +654,7 @@ const SOURCE_SNAPSHOT: &[(&str, &str)] = &[
     ("motion", include_str!("../src/motion.rs")),
     ("nest", include_str!("../src/nest.rs")),
     ("nest_grid", include_str!("../src/nest_grid.rs")),
+    ("param", include_str!("../src/param.rs")),
     ("postgate", include_str!("../src/postgate.rs")),
     ("postgate_grid", include_str!("../src/postgate_grid.rs")),
     ("predicate_grid", include_str!("../src/predicate_grid.rs")),

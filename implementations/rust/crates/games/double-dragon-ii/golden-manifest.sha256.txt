@@ -74,3 +74,7 @@ unconsumed - - implementations/js/games/doubledragon_js/workshop/tapes/dd2_arith
 #note: P5c15 attribute-vector arithmetic family (dd2-arith-grid/v1, k1..k4): registered so it cannot enter a Rust differential unreviewed; this crate has no reader for it yet.
 unconsumed - - implementations/js/games/doubledragon_js/workshop/tapes/dd2_source_domain_v1.jsonl
 #note: Physical PRG image channel (dd2-source-domain/v1): produced for the JS line and read by no reader in this crate — registered so it cannot enter a Rust differential unreviewed.
+unconsumed - - implementations/js/games/doubledragon_js/workshop/tapes/trace_play1_v4.jsonl
+#note: v4 frame-trace golden (dd2-trace/v4) recorded by the JS forensic line: v3's field tree verbatim plus three new keys (rt, rd, we) whose reading rules belong to workshop/evidence/p5b53_trace_v4_channels.md, not to this crate — no reader here opens it yet, so it is registered for identity only and cannot join a Rust differential unreviewed.
+unconsumed - - implementations/js/games/doubledragon_js/workshop/tapes/trace_play1_v5.jsonl
+#note: v5 frame-trace golden (dd2-trace/v5) recorded by the JS forensic line: v4's field tree verbatim plus one new key (rw, the routing-index writes themselves) whose reading rules belong to workshop/evidence/p5b54_route_index_writes.md, not to this crate — no reader here opens it yet, so it is registered for identity only and cannot join a Rust differential unreviewed.
