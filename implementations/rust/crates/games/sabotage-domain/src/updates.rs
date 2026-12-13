@@ -2342,6 +2342,13 @@ pub struct GunTimerWorld<'a> {
     /// `$42E8` — the gun-destroy timer: read every frame, reloaded `$64` on
     /// the explode edge, DEC'd otherwise.
     pub exploding_gun_counter: &'a mut u8,
+    /// The HIRES page, when the caller owns one (P77c). The explode edge's
+    /// `JSR $4624` is the one gun redraw the frame runs while the `$4157` gate is
+    /// closed, and it is a *pure erase*: the new angle is zero and angle zero's
+    /// sprite window is `gun_erase`, so the page loses the old barrel and gains
+    /// nothing. A caller holding no page gets the same records, RNG, cursor and
+    /// timer with no page work.
+    pub screen: Option<&'a mut Screen>,
     /// `$42EA` — the current gun angle; `explode_gun` stores zero into it.
     /// The zero breaks the `4..=52` contract the other writers keep — that
     /// is the machine's behavior: `fire_shell_step`'s entry gate
@@ -2403,9 +2410,15 @@ pub fn gun_timer_step(world: &mut GunTimerWorld<'_>) -> GunTimerOutcome {
     if *world.exploding_gun_counter == 0xff {
         // `$6C06-$6C08`: the gun angle goes to zero.
         *world.current_gun_angle = 0;
-        // `$6C0B`: the explode edge's redraw_gun tail — `LDA $42EA;
-        // STA $42E9` — latches the old angle onto the zeroed value (the
-        // `BEQ` skip when it was already zero leaves zero in place).
+        // `$6C0B`: the explode edge's redraw_gun. With a page the routine
+        // erases the barrel the gun was standing in (`gun_swing_pass`
+        // old→zero, and zero's window is `gun_erase`, so nothing is drawn
+        // back); its tail `LDA $42EA; STA $42E9` then latches the old angle
+        // onto the zeroed value (the `BEQ` skip when it was already zero
+        // leaves zero in place, and stores nothing on the page either).
+        if let Some(page) = world.screen.as_deref_mut() {
+            page.gun_swing_pass(*world.old_gun_angle, 0);
+        }
         *world.old_gun_angle = 0;
         // `$6C1B-$6C30`: the burst — the six bytes explode_gun pushes.
         let spawn = ShrapnelSpawn {
@@ -5684,6 +5697,7 @@ mod gun_timer_tests {
             exploding_gun_counter: counter,
             current_gun_angle: angle,
             old_gun_angle: old,
+            screen: None,
             shrapnel,
             shrapnel_cursor: cursor,
             rng,

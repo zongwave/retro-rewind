@@ -1504,6 +1504,17 @@ P77a 把两遍画法建进例程，却把例程留在帧门外（`$4263` 关着�
 门禁：**domain lib 325（323+2）**／**semantic lib 354（352+2）**／集成 `golden`/`smoke`/`tape_digest` 各 1／fmt `--check` 净／clippy `-p sabotage-domain --all-targets` **0** 且 `-p sabotage-semantic --all-targets` 只命中本批未触碰的两个既存文件／`cargo doc -p sabotage-domain --no-deps` warnings **20**＝基线／`bash tools/check_generated.sh` 两 OK。
 本批**不**证明：★三张种子仍把伞兵/飞机/炸弹/破片清空、`$42D6`/`$42D7` parked 在 `0xc8`、`$42E8=0`、三个枪角字节相同使 `redraw_gun` 空转 ⇒“整页由开火＋弹壳两条腿解释”只在这三张种子里成立，真帧里的伞兵/飞机/破片/枪座画手何时进场仍未量；★flier 窗口取的是 `no_fliers`（前提＝记录为空），所以真帧里 `$68C2` 的 flier parity **一个字节都没有真正读过**；`tick_with_screen`/`update_game_with_screen` 第三参由 `&mut Screen` 改成 `&mut PageFrame` 是调用点破坏性变更（仓内 3 处已跟改）；`domain_tick_frame_tests` 的 8 种子自然玩法仍走 pageless `tick`，那族 registered divergence **没有**被这条入口闭合；`init_game`（`$5CEC`）、`redraw_gun`（`$4624`）与伞兵/飞机/破片画手照旧在域外。
 
+**—P77c 落地（枪座重画进域并进帧：`redraw_gun $4624-$469C` ⇒ `Screen::gun_swing_pass`＋`$4157`/`$6C0B` 两站点）**：
+P77b 之后"整页由域解释"最大的缺口是那张**会自己动**的图：`$41A1` 一认定 paddle 动过，`$41CA` 就转枪，下一帧 `$4157` 必画。本批把这张图建成域内页面入口（`gun_sprite_index`＝`GUN_ROW_OFF[angle]/2`；`gun_swing_pass`＝12 行 × 4 列把 `old^new` 的 band 走一次 `xor_draw`，窗口＝行 `$9D..$A8` × 列 `$11..$14`，与记分板同列），并把 `$469D`／`$46D5`／20 张 48 字节窗**逐字节从机器读回**（可重生成，非抄写）。
+★**一趟存储同时是擦和画**：`lda (old),y / eor (new),y / eor (page),y / sta (page),y` ⇒ 页面永远只承载两个姿态的**差**，不存在"枪已擦掉"这个可被帧内任何东西观察的中间态。口径要说准：**融合臂 vs 先擦后画两遍在页面末态上不可分辨**（XOR 交换律，等价性已单独断言）；被逐字节否证的是**把"擦"建模成"把窗口清成 0"**——预亮页面下的 `cleared` 反例与机器不符。
+★**angle 0 自己没有图**：`gun_addrs` 第 20 项＝`gun_erase`（`$46FD`，48 个 `$00`）⇒ 进 0 纯擦、出 0 纯画，垂直姿态归 `draw_gun_base`（`$6C31`，域外）。56 个角度双向窗口对机器整页断言。
+★**`beq` 少写的字段是 latch**：`old==new` 时不写页面也**不写 `$42E9`**——这条在页面末态上完全不可见，只有 latch 字节能当证人。
+★**表的规律不是法则**：`GUN_ROW_OFF[51..=55]=$22,$22,$22,$24,$24` ⇒ 末段只有 2 个角度换窗，`(angle/3)*2` 从 54 起错且对 angle 0 沉默（已作断言）；相邻角度常同窗 ⇒ 整趟写 48 字节的零差。
+★**接帧第一次跑就否证了一条既有判据的前提**：`a_fall_through_the_tick_leaves_the_page_exactly_as_it_found_it` 从第 2 帧起页面多 48 字节（56 vs 8）——`DomainSnapshot::default()` 的 `paddle_prev=[0,0]` 让 `$41A1` 把**第一次**读数（`paddle_count=0`→`$34`）判成真移动 ⇒ 枪自己转起来画自己。修法是显式中性 paddle，并把口径写进测试：**"页面上只亮着 X"从 P77c 起必须写明 paddle 前提**。
+★**两个站点＋闸门语义**：`$4157` 只在 `$42E8==0` 时放行（先 `gun_swing_pass` 再写 latch），explode 边缘 `$6C0B` 在角度归零后跑一次纯擦；timer 非零的那 `$64` 帧里机器 `BNE` 把整段跳过 ⇒ 既不 XOR 也不写 latch，被击毁的枪座因此在页面上保持擦除状态直到 timer 走完（`GunTimerWorld` 新增 `screen: Option<&mut Screen>`）。
+门禁：**domain lib 327（325+2）**／**semantic lib 359（354+5）**／集成 `golden`/`smoke`/`tape_digest` 各 1／fmt `--check` 净／clippy `-p sabotage-domain -p sabotage-semantic --all-targets` 我名下 **0**（22＋19 条命中本批未触碰的 `domain_turret_input_tests`／`domain_frame_head_tests`）／`cargo doc -p sabotage-domain --no-deps` warnings **20**＝基线／`bash tools/check_generated.sh` 两 OK。
+本批**不**证明：★`draw_gun_base`（`$6C31`）在域外 ⇒ 纯擦之后那个底座没人补画，"页面枪座像素完整"只在上一帧也亮着枪的种子里成立；★**无自然玩法跨帧证据**——`domain_tick_frame_tests` 的 8 种子仍走 pageless `tick`，那族 registered divergence 未被这条入口闭合；本批整页零豁免的形状是**逐角度单帧**（56×2 双向＋预亮页面＋explode 单帧），不是帧序；★paddle 默认态自转这件事只在单帧钉住，多帧里它与 `$42DF` latch 的交互未量；`init_game`（`$5CEC`）与伞兵/飞机/破片精灵照旧域外。
+
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。
 

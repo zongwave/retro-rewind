@@ -1,5 +1,22 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-13 P77c sabotage-domain D4 第七十二片：**枪座重画进域并进帧**——`redraw_gun $4624-$469C` 的单存储语义（`Screen::gun_swing_pass`＋`$4157`/`$6C0B` 两个站点，域 +2／语义 +5，机器侧 56 个角度双向整页零豁免）
+
+- **上一批远端**：P77b ＝ `3ab48c8`（本批开工时它仍是 origin/main tip；10 文件 10/10 字节 SAME）。入库路线不变（私有 clone `/tmp/apple-clone`，不在共享 checkout 里 add/commit）。
+- **动机（P77b 候选 (b) 的第一件）**：枪座是自然玩法里**最先挡路**的画手——`$41A1` 一认定 paddle 动过，`$41CA` 就转枪，下一帧 `$4157` 必画。P77a/P77b 把开火与弹壳两条腿接进帧之后，"整页由域解释"最大的缺口就是这张会自己动的图。
+- **域内新入口**：`Screen::gun_sprite_index(angle)`（`GUN_ROW_OFF[angle] / 2`）＋ `Screen::gun_swing_pass(old, new) -> bool`（相等直接 `false` 且零写；否则 12 行 × 4 列把 `old ^ new` 的 band 走一次 `xor_draw`，窗口＝行 `$9D..$A8` × 列 `$11..$14`，与记分板同列 ⇒ 数字和枪动同一批字节）。数据面 `GUN_ROW_OFF[56]`／`GUN_SPRITES[20][48]`／地址律 `$472D + $30 * i` **全部从机器 RAM 逐字节读回**（`sabotage-semantic/src/data.rs` 的 `DATA` 三元组解析生成，整块可重生成），表地址 `GUN_ROW_OFF_TABLE=$469D`、`GUN_ADDRS_TABLE=$46D5`、擦除图 `GUN_ERASE_IMAGE=$46FD`。
+- ★**机器新事实①（一趟存储同时是擦和画）**：`lda (old),y / eor (new),y / eor (page),y / sta (page),y` ⇒ 页面永远只承载**两个姿态的差**，页面上不存在"枪已被擦掉"这个可被探测的中间态。要说清被否证的到底是什么：**"融合臂 vs 先擦后画两遍"在页面末态上不可分辨**（XOR 交换律 ⇒ `^old^new` 与两遍等价，已用等价断言钉住），真正被否证的是**把"擦"当成"把窗口清成 0"**的图像模型——`cleared` 反例在预先有底亮的页面上与机器逐字节不符。
+- ★**机器新事实②（angle 0 自己没有图）**：`gun_addrs` 的第 20 项不是图，是 `gun_erase`＝48 个 `$00` ⇒ **进 0 就是纯擦、出 0 就是纯画**，垂直姿态的像素归 `draw_gun_base`（`$6C31`，仍在域外）画。窗口在两个方向上都逐角度对机器断言（56 × 2）。
+- ★**机器新事实③（`beq` 少写的字段是 latch）**：`old == new` 时 routine 直接返回——页面不写，**`$42E9` 也不写**。这一条在页面末态上完全看不见，只有 latch 字节能当证人（`an_unchanged_angle_neither_draws_nor_latches`）。
+- ★**表的规律不是法则**：`GUN_ROW_OFF[51..=55] = $22,$22,$22,$24,$24` ⇒ 最后一段只有 2 个角度换窗；`(angle/3)*2` 这类闭合式从 54 起就错、且对 angle 0 沉默（已作断言）。相邻角度常常同窗 ⇒ 整趟写 48 字节的"零差"，一个像素都不动（`a_swing_inside_one_window_changes_no_pixel`）。
+- **接入帧的两个站点**：`clock::frame_body` 在 `$4157` 闸门内（`$42E8 == 0` 才放行）先跑 `gun_swing_pass(old, current)` 再写 latch；`gun_timer_step` 的 explode 边缘（`$6C0B`）在角度归零之后跑一次**纯擦**。timer 非零的那 `$64` 帧窗口里机器 `BNE` 把整段跳过 ⇒ **既不 XOR 也不写 latch**，所以被击毁的枪座在页面上保持擦掉状态直到 timer 走完（`GunTimerWorld` 因此新增 `screen: Option<&mut Screen>`）。
+- ★**接帧第一次跑就撞出一条既有判据的前提（真发现，非豁免）**：`domain_bomb_frame_tests::a_fall_through_the_tick_leaves_the_page_exactly_as_it_found_it` 从第 2 帧起页面多 48 字节（`56 vs 8`）。原因不在枪：`DomainSnapshot::default()` 的 `paddle_prev = [0,0]` 使 `$41A1` 把**第一次**读数（`paddle_count=0` → `$34`）判成真移动 ⇒ desired 被推到 `$34`、`$41CA` 让枪从 0 转起、于是枪座自己画自己。修法是把 paddle 显式中性化（`paddle_prev=[0x34,0x34]` ＋ sel flag，同 `tick_aims_the_gun_with_the_left_key` 的写法）并把前提写进注释；口径记下来：**"页面上只亮着 X"这类断言从 P77c 起必须写明 paddle 前提**（`clock` 的 `swinging_gun_snapshot` 同步中性化）。
+- **门禁**：domain lib **327（325+2）**／semantic lib **359（354+5）**／集成 `golden`·`smoke`·`tape_digest` 各 1／fmt `--check` 净／clippy `-p sabotage-domain -p sabotage-semantic --all-targets` 我名下 **0**（22＋19 条命中本批未触碰的两个既存文件 `domain_turret_input_tests`／`domain_frame_head_tests`；新增文件自己那条 `needless_range_loop` 已修）／`cargo doc -p sabotage-domain --no-deps` warnings **20**＝基线／`bash tools/check_generated.sh` 两 OK。
+- **本批不证明**：★`draw_gun_base`（`$6C31`）仍在域外 ⇒ 纯擦之后那个"底座"没人补画，页面上的枪座只在"上一帧也亮着枪"的种子里完整；★**没有**跨帧自然玩法证据——`domain_tick_frame_tests` 的 8 种子仍走 pageless `tick`，那族 registered divergence 未被这条入口闭合，本批的整页零豁免是**逐角度单帧**（56×2 双向＋预亮页面＋explode 单帧）；★paddle 默认态会让枪座在页面上自己转起来这件事只在单帧钉住，多帧序列里它与 `$42DF` latch 的交互未量；`init_game`（`$5CEC`）、伞兵/飞机/破片精灵照旧域外。
+- **写集**：`sabotage-domain/src/screen.rs`（`GUN_*` 常量与两张表＋`gun_sprite_index`/`gun_swing_pass`＋文档）＋ `lib.rs`（导出）＋ `clock.rs`（`$4157` 站点接页面＋`swinging_gun_snapshot` 中性 paddle＋2 个帧内单测）＋ `updates.rs`（`GunTimerWorld::screen`＋explode 边缘纯擦＋文档口径）＋ `sabotage-semantic/src/domain_gun_swing_tests.rs`（新，5 例）＋ `lib.rs`（一行 mod）＋ `domain_gun_timer_tests.rs`（构造点跟改）＋ `domain_bomb_frame_tests.rs`（中性 paddle 前提）＋ README HIRES 节 ＋ 评估文档 P77c 段 ＋ 本段。**没碰** `doubledragon_js/**`、`double-dragon-ii/**`、仓库根 `HANDOFF.md`、`crates/machine/**`。
+- **下一步**：(a) **P77d＝把 `PageFrame` 的 flier 精灵窗口从 RAM 解析出来**（`flier_addrs $641F` ＋ `flier_bmp_off $6418[old_x_pixel]`；这段解析现在在 `domain_screenfeed_tests`/`domain_shell_tails_tests`/`domain_shell_chain_tests` 里重复三遍，先抽共享 helper），再把 8 种子自然玩法换成 `tick_with_screen`，量化 divergence 是否闭合——这是"页面成为持续演化的真实状态"的关键一步；(b) `draw_gun_base $6C31`（枪座擦完之后归谁画）与 `init_game $5CEC`；(c) 把 explode 边缘的纯擦搬到自然玩法跨帧对拍。
+
+
 ## 2026-12-13 P77b sabotage-domain D4 第七十一片：**弹壳腿进真帧**——`$4263=1` 的帧里 `update_shells` 带着页面与命中尾巴一起跑（`PageFrame`＋`update_shells_with_page_and_tails`，域 +2／语义 +2，机器侧 3 枪角 × 40 帧整页零豁免）
 
 - **上一批远端**：P77a ＝ `ba55367`（origin/main 当时的 tip；7 文件 7/7 字节 SAME）。本批按同一路线入库（私有 clone `/tmp/apple-clone`，不在共享 checkout 里 add/commit）。

@@ -185,6 +185,7 @@ fn diff_case(name: &str, seed: &GunTimerSeed) -> GunTimerBoard {
         exploding_gun_counter: &mut gun_timer,
         current_gun_angle: &mut gun_angle,
         old_gun_angle: &mut old_gun_angle,
+        screen: None,
         shrapnel: &mut shrapnel,
         shrapnel_cursor: &mut cursor,
         rng: &mut rng,

@@ -712,14 +712,60 @@ its page exactly where frame 0 left it for 24 frames while the machine repaints 
 
 Still out: `init_game` (`$5CEC`, the opening digits) and the para/flier/shrapnel tails
 still have no page in their frames, so a page the domain advances carries score digits only
-where a bomb kill or a shot moved them; and `redraw_gun` and the shell, shrapnel, para and
-flier drawers remain outside the domain. The muzzle flash is no longer on that list — but
+where a bomb kill or a shot moved them; and the shrapnel, para and flier drawers remain
+outside the domain (the shell drawer joined the frame in P77b and the gun drawer in P77c). The muzzle flash is no longer on that list — but
 the zero-exemption frame above is one seeded frame in which the fire leg is the page's only
 writer, not a statement about every frame. P77a put the shell leg's own two passes in
 the routine and P77b put that routine in the tick, so a page the domain advances from
 frame to frame is now one the fire leg *and* the shell leg painted together; the writers
 still missing are the ones named above, and the frame-level agreement P77b measures
 belongs to three seeded gun angles rather than to natural play.
+
+### P77c: the turret is data, and one store is both the erase and the draw
+
+`redraw_gun` (`$4624-$469C`) is now `Screen::gun_swing_pass(old_angle, new_angle)`, and it is
+the drawer that made a natural-play page impossible to model: the moment `$41A1` believes the
+paddle moved, `$41CA` turns the turret and the next `$4157` draws it.
+
+What the machine says, pinned against the machine:
+
+- **one store per byte does both halves.** `lda (old),y / eor (new),y / eor (page),y /
+  sta (page),y` — the page only ever holds the *difference* between two poses, so there is no
+  "gun erased" state for anything in the frame to observe. Be precise about what is refuted: a
+  fused arm and an erase-then-draw pair are **indistinguishable in the page's final state**
+  (XOR is commutative, and that equivalence is asserted too). What is refuted, byte for byte on
+  a pre-lit page, is modeling the erase as *clearing the window*.
+- **angle 0 has no picture.** `gun_addrs`' twentieth entry is `gun_erase` (`$46FD`,
+  forty-eight `$00`), so swinging *into* 0 is a pure erase and swinging *out* of 0 a pure draw;
+  the vertical pose belongs to `draw_gun_base` (`$6C31`), still outside.
+- **`old == new` skips the latch too.** The routine's `beq` returns before the `STA $42E9`, a
+  fact the page cannot witness at all — only the latch byte shows it.
+- **the table is data, not a law.** `GUN_ROW_OFF[51..=55] = $22,$22,$22,$24,$24`: the last
+  stretch changes window after two angles, so `(angle / 3) * 2` breaks from 54 on and says
+  nothing about angle 0. Consecutive angles usually share a window, and such a swing writes
+  forty-eight bytes of nothing.
+
+The tables (`$469D` angle → byte offset, `$46D5` offset → window address, the twenty 48-byte
+windows at `$472D + $30 * i`) were read back out of the machine rather than transcribed. The
+window is rows `$9D..$A8` × columns `$11..$14` — the same columns the score digits start at, so
+the scoreboard and the turret move the same bytes.
+
+Two frame sites call it: `$4157` inside its own gate (`$42E8 == 0`) before the latch write, and
+`gun_timer_step`'s explode edge (`$6C0B`), which is a pure erase because the angle has just been
+zeroed. Through the rest of the `$64`-frame timer the machine's `BNE` skips the routine entirely
+— no XOR *and* no latch — which is what keeps a destroyed turret off the page.
+
+Wiring it in immediately cost an existing test its unstated premise: a page test claiming
+"nothing but the bomb is lit" was 48 bytes over from frame 2, because a `DomainSnapshot::default()`
+paddle makes `$41A1` read the *first* reading (`$34` at `paddle_count == 0`) as a real move, and
+the turret turns and paints itself. The seed is now explicit, and the rule it taught is in the
+tests: since P77c, a claim of the form "only X is lit on the page" has to state its paddle
+precondition.
+
+Not covered: `draw_gun_base`, so nobody redraws the base a pure erase uncovers; no natural-play
+cross-frame reading yet (the eight `domain_tick_frame_tests` seeds still run the page-less
+`tick`); the evidence here is 56 angles × both directions plus a pre-lit page and one explode
+frame, not a frame sequence.
 
 ## Snapshot shape
 

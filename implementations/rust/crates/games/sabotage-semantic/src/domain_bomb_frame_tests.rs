@@ -928,7 +928,19 @@ fn a_fall_through_the_tick_leaves_the_page_exactly_as_it_found_it() {
     // The page-carrying tick end to end: nothing but the bomb changes the page,
     // each frame shows the sprite at the row the record stands at, and after the
     // detonation the owed erase takes it away again — no ghost, no smear.
-    let mut snapshot = DomainSnapshot::default();
+    //
+    // The paddle seed is part of that claim, not decoration: with the all-zero
+    // default the `$41A1` move detection treats the very first reading (`$34` for a
+    // `paddle_count` of `0`) as a real move, so the turret turns from angle `0` and
+    // the `redraw_gun` (`$4624`) the frame now runs paints the barrel's 48 bytes
+    // beside the bomb (56 lit bytes from frame 2 on, which is what this assertion
+    // caught when P77c wired the pass in). Reading its own previous value and the
+    // sel flag set is the same neutral paddle state the `clock` gun tests seed.
+    let mut snapshot = DomainSnapshot {
+        paddle_prev: [0x34, 0x34],
+        paddle_sel_flag: 1,
+        ..DomainSnapshot::default()
+    };
     snapshot.bombs[0] = Bomb {
         status: 1,
         x_hi: 20,

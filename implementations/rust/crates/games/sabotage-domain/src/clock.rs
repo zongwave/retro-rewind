@@ -575,16 +575,22 @@ fn frame_body(
         snapshot.exploding_gun_counter,
     );
 
-    // `$4157-$415C`: the redraw latch — while the gun-destroy timer is
-    // zero the machine calls `redraw_gun` (`$4624`), whose tail is
-    // `LDA $42EA; STA $42E9`: the old angle latches the current angle as
-    // it stands. The screen XOR the redraw performs is out of the domain;
-    // the latch is pure RAM and the tick mirrors it. At the frame
-    // boundary the old angle therefore trails the current one by exactly
-    // the `$41CA` rotation step below (which runs after this point);
-    // while the timer is nonzero the machine's `BNE` skips the redraw and
-    // the latch keeps its value.
+    // `$4157-$415C`: the gun redraw — while the gun-destroy timer is zero the
+    // machine calls `redraw_gun` (`$4624`), whose tail is `LDA $42EA; STA $42E9`:
+    // the old angle latches the current angle as it stands. With a page in the
+    // frame (P77c) the redraw's other half runs too — [`Screen::gun_swing_pass`]
+    // is the routine's single `eor/sta` per byte, so the twelve rows under the
+    // scoreboard follow the turret instead of keeping whatever the first frame
+    // painted. At the frame boundary the old angle therefore trails the current
+    // one by exactly the `$41CA` rotation step below (which runs after this
+    // point); while the timer is nonzero the machine's `BNE` skips the redraw
+    // entirely — no XOR *and* no latch — which is what keeps a destroyed gun
+    // erased on the page for the whole `$64`-frame timer.
     if snapshot.exploding_gun_counter == 0 {
+        if let Some(pf) = page_frame.as_mut() {
+            pf.page
+                .gun_swing_pass(snapshot.old_gun_angle, snapshot.current_gun_angle);
+        }
         snapshot.old_gun_angle = snapshot.current_gun_angle;
     }
 
@@ -659,6 +665,7 @@ fn frame_body(
         exploding_gun_counter: &mut snapshot.exploding_gun_counter,
         current_gun_angle: &mut snapshot.current_gun_angle,
         old_gun_angle: &mut snapshot.old_gun_angle,
+        screen: page_frame.as_mut().map(|pf| &mut *pf.page),
         shrapnel: &mut snapshot.shrapnel,
         shrapnel_cursor: &mut snapshot.shrapnel_cursor,
         rng: &mut snapshot.rng_state,
@@ -1183,6 +1190,144 @@ mod tests {
             page.page().iter().any(|byte| *byte != 0),
             "the page entry did not draw the bomb"
         );
+    }
+
+    /// The frame the gun swing lives in: a dark page, an empty field and a turret
+    /// that has turned. Nothing else in such a frame writes the page — the same
+    /// snapshot with the turret standing paints **zero** bytes — so whatever lights
+    /// up here is the redraw and nothing else.
+    ///
+    /// The paddle state is seeded neutral (`$42DC/$42DD` already hold the reading
+    /// the default `paddle_count` of `0` normalizes to, and the sel flag is set)
+    /// for the same reason `tick_aims_the_gun_with_the_left_key` seeds it: with the
+    /// all-zero default the `$41A1` move detection sees the very first reading as
+    /// a real move, drives the desired angle to `$34` and the `$41CA` step turns
+    /// the turret +4 — which would make these frames test the paddle path instead
+    /// of the redraw.
+    fn swinging_gun_snapshot(old: u8, current: u8) -> DomainSnapshot {
+        DomainSnapshot {
+            desired_gun_angle: current,
+            current_gun_angle: current,
+            old_gun_angle: old,
+            paddle_prev: [0x34, 0x34],
+            paddle_sel_flag: 1,
+            ..DomainSnapshot::default()
+        }
+    }
+
+    /// The gun's twelve rows × four columns, as page offsets.
+    fn gun_window() -> Vec<usize> {
+        let mut window = Vec::new();
+        for row in 0..crate::GUN_ROWS {
+            let line = crate::hires_line(crate::GUN_FIRST_ROW + row as u8);
+            for column in 0..4u16 {
+                window.push(
+                    usize::from(line + u16::from(crate::GUN_FIRST_COLUMN) + column)
+                        - usize::from(crate::HIRES_PAGE_BASE),
+                );
+            }
+        }
+        window
+    }
+
+    #[test]
+    fn a_turned_turret_paints_the_gun_and_a_standing_one_paints_nothing() {
+        let mut snap = swinging_gun_snapshot(0x04, 0x20);
+        let mut page = Screen::new();
+        tick_with_screen(
+            &mut snap,
+            &mut PageFrame::no_fliers(&mut page),
+            GunInput::default(),
+        );
+
+        // The reference is the routine, called once with the pair the frame must
+        // have handed it: the old latch against the angle the `$41CA` step left.
+        let mut expected = Screen::new();
+        assert!(expected.gun_swing_pass(0x04, 0x20));
+        assert_eq!(
+            page.page(),
+            expected.page(),
+            "the frame's redraw is not the routine's single store"
+        );
+
+        let window = gun_window();
+        let outside = (0..crate::HIRES_PAGE_SIZE)
+            .filter(|index| !window.contains(index))
+            .filter(|index| page.page()[*index] != 0)
+            .count();
+        assert_eq!(
+            outside, 0,
+            "a frame whose only writer is the gun lit bytes outside its window"
+        );
+        assert!(
+            window.iter().any(|index| page.page()[*index] != 0),
+            "the swing painted nothing inside its own window"
+        );
+        assert_eq!(
+            snap.old_gun_angle, 0x20,
+            "the redraw's tail latched the angle it drew"
+        );
+
+        // The control is the machine's own `beq`: the same frame with a turret that
+        // has not turned leaves the page exactly as dark as it found it.
+        let mut standing = swinging_gun_snapshot(0x20, 0x20);
+        let mut dark = Screen::new();
+        tick_with_screen(
+            &mut standing,
+            &mut PageFrame::no_fliers(&mut dark),
+            GunInput::default(),
+        );
+        assert!(
+            dark.page().iter().all(|&byte| byte == 0),
+            "a standing turret still found something to draw"
+        );
+    }
+
+    #[test]
+    fn a_destroyed_gun_is_erased_by_the_explode_edge_and_then_left_alone() {
+        // The explode edge is the one redraw the frame runs while the `$4157` gate
+        // is closed. Angle zero's window is `gun_erase`, so on a dark page the
+        // erase *lights* the barrel's bytes — the parity surface again, and the
+        // reason the erase cannot be modeled as a clear.
+        let mut snap = swinging_gun_snapshot(0x2c, 0x2c);
+        snap.exploding_gun_counter = 0xff;
+        let mut page = Screen::new();
+        tick_with_screen(
+            &mut snap,
+            &mut PageFrame::no_fliers(&mut page),
+            GunInput::default(),
+        );
+        let mut expected = Screen::new();
+        assert!(expected.gun_swing_pass(0x2c, 0));
+        assert_eq!(
+            page.page(),
+            expected.page(),
+            "the explode edge did not run the routine over the angle it was standing at"
+        );
+        assert_eq!(snap.current_gun_angle, 0, "explode_gun zeroes the angle");
+        assert_eq!(snap.old_gun_angle, 0, "and its redraw latches zero");
+
+        // The frames that follow hold the timer, and the machine's `BNE` at `$4157`
+        // skips the redraw outright: no XOR and **no latch write**, so the gun the
+        // input step is turning stays unpainted until the timer runs out.
+        let mut after = swinging_gun_snapshot(0, 0x10);
+        after.exploding_gun_counter = 0x30;
+        after.desired_gun_angle = 0x10;
+        let mut held = Screen::new();
+        tick_with_screen(
+            &mut after,
+            &mut PageFrame::no_fliers(&mut held),
+            GunInput::default(),
+        );
+        assert!(
+            held.page().iter().all(|&byte| byte == 0),
+            "a frame inside the gun-destroy timer repainted the barrel"
+        );
+        assert_eq!(
+            after.old_gun_angle, 0,
+            "the skipped redraw leaves the latch alone"
+        );
+        assert_eq!(after.current_gun_angle, 0x10, "the turret still turns");
     }
 
     #[test]
