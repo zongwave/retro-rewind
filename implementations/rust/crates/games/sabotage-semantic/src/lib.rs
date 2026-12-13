@@ -20,6 +20,7 @@ mod semantic_routines;
 
 #[cfg(test)]
 mod domain_bomb_drop_tests;
+
 #[cfg(test)]
 mod domain_bomb_frame_tests;
 #[cfg(test)]
@@ -97,6 +98,8 @@ mod domain_tick_frame_tests;
 #[cfg(test)]
 mod domain_turret_input_tests;
 
+#[cfg(test)]
+mod flier_windows;
 #[cfg(test)]
 mod routine_equiv_tests;
 

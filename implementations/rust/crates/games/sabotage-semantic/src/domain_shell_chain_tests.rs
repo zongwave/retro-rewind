@@ -52,8 +52,6 @@ const HIRES_ROW_HI: u16 = 0x4d5e;
 const HIRES_ROW_LO: u16 = 0x4e1e;
 const XC_TO_BYTE: u16 = 0x4ede;
 const XC_TO_PIXEL: u16 = 0x4ff6;
-const FLIER_ADDRS: u16 = 0x641f;
-const FLIER_BMP_OFF: u16 = 0x6418;
 const SCREEN_BASE: u16 = 0x2000;
 const SCREEN_LEN: u16 = 0x2000;
 
@@ -358,26 +356,22 @@ fn diff_chain(name: &str, scenario: &ChainScenario) -> ChainOutcome {
     // Flier sprite-window pokes: resolve each active slot's window from
     // the machine's flier_addrs × flier_bmp_off tables exactly as
     // `$68C2-$68D8` does, poke, then read the windows back for the
-    // domain's caller-resolved bitmap input.
+    // domain's caller-resolved bitmap input. The law itself lives in
+    // `crate::flier_windows`.
     let mut flier_windows = [[0u8; FLIER_SUB_IMAGE]; FLIER_SLOTS];
     for (slot, flier) in scenario.fliers.iter().enumerate() {
-        if flier.old_status == 0 || flier.status == 0 {
+        let Some(ptr) =
+            crate::flier_windows::flier_sprite_ptr(&mut |addr: u16| m.peek(addr), flier)
+        else {
             continue;
-        }
-        let status = u16::from(flier.old_status);
-        let ptr = (u16::from(m.peek(FLIER_ADDRS + status))
-            | (u16::from(m.peek(FLIER_ADDRS + 1 + status)) << 8))
-            .wrapping_add(u16::from(
-                m.peek(FLIER_BMP_OFF + u16::from(flier.old_x_pixel)),
-            ));
+        };
         for &(poke_slot, offset, value) in scenario.flier_pokes {
             if poke_slot == slot {
                 m.poke(ptr.wrapping_add(offset), value);
             }
         }
-        for (i, byte) in flier_windows[slot].iter_mut().enumerate() {
-            *byte = m.peek(ptr.wrapping_add(i as u16));
-        }
+        flier_windows[slot] =
+            crate::flier_windows::flier_sprite_window(&mut |addr: u16| m.peek(addr), ptr);
     }
 
     let screen_before: Vec<u8> = (SCREEN_BASE..SCREEN_BASE + SCREEN_LEN)

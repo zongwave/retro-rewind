@@ -103,8 +103,6 @@ const PARA_BASE: u16 = 0x436d;
 const FLIER_BASE: u16 = 0x4345;
 const SHRAP_ADDRS: u16 = 0x5658;
 const SHRAP_OFFSETS: u16 = 0x5651;
-const FLIER_ADDRS: u16 = 0x641f;
-const FLIER_BMP_OFF: u16 = 0x6418;
 const HIRES_ROW_HI: u16 = 0x4d5e;
 const HIRES_ROW_LO: u16 = 0x4e1e;
 
@@ -206,20 +204,10 @@ pub fn routine_entry<B: Bus>(bus: &mut B) {
     let frag_bitmaps: [[u8; 10]; SHRAPNEL_SLOTS] = std::array::from_fn(|slot| {
         resolve_frag_bitmap(bus, slots[slot].status, slots[slot].x_pixel_x8)
     });
-    let mut flier_windows = [[0u8; FLIER_BMP_WINDOW]; FLIER_SLOTS];
-    for (slot, rec) in fliers.iter().enumerate() {
-        if rec.status == 0 || rec.old_status == 0 {
-            continue;
-        }
-        let ptr = (u16::from(bus.read(FLIER_ADDRS + u16::from(rec.old_status)))
-            | (u16::from(bus.read(FLIER_ADDRS + 1 + u16::from(rec.old_status))) << 8))
-            .wrapping_add(u16::from(
-                bus.read(FLIER_BMP_OFF + u16::from(rec.old_x_pixel)),
-            ));
-        for (i, byte) in flier_windows[slot].iter_mut().enumerate() {
-            *byte = bus.read(ptr.wrapping_add(i as u16));
-        }
-    }
+    // The shrapnel leg's 95-byte windows, resolved through the shared law
+    // (`$641F[old_status] + $6418[old_x_pixel]`) — see `crate::flier_windows`.
+    let flier_windows =
+        crate::flier_windows::flier_bmp_windows(&mut |addr: u16| bus.read(addr), &fliers);
     let entry = EntryHalf {
         slots,
         rng: rd(bus, RNG_HI, RNG_LO),

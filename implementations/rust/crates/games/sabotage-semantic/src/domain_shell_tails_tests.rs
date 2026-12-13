@@ -68,8 +68,6 @@ const HIRES_ROW_HI: u16 = 0x4d5e;
 const HIRES_ROW_LO: u16 = 0x4e1e;
 const XC_TO_BYTE: u16 = 0x4ede;
 const XC_TO_PIXEL: u16 = 0x4ff6;
-const FLIER_ADDRS: u16 = 0x641f;
-const FLIER_BMP_OFF: u16 = 0x6418;
 const SCREEN_BASE: u16 = 0x2000;
 const SCREEN_LEN: u16 = 0x2000;
 
@@ -482,25 +480,22 @@ fn diff_tails(name: &str, scenario: &TailsScenario) -> TailsOutcome {
         m.poke(addr, m.peek(addr) | mask);
     }
 
+    // Resolve each live slot's window through the shared law, poke, read back —
+    // see `crate::flier_windows` for the address law itself.
     let mut flier_windows = [[0u8; FLIER_SUB_IMAGE]; FLIER_SLOTS];
     for (slot, record) in scenario.fliers.iter().enumerate() {
-        if record.old_status == 0 || record.status == 0 {
+        let Some(ptr) =
+            crate::flier_windows::flier_sprite_ptr(&mut |addr: u16| m.peek(addr), record)
+        else {
             continue;
-        }
-        let status = u16::from(record.old_status);
-        let ptr = (u16::from(m.peek(FLIER_ADDRS + status))
-            | (u16::from(m.peek(FLIER_ADDRS + 1 + status)) << 8))
-            .wrapping_add(u16::from(
-                m.peek(FLIER_BMP_OFF + u16::from(record.old_x_pixel)),
-            ));
+        };
         for &(poke_slot, offset, value) in scenario.flier_pokes {
             if poke_slot == slot {
                 m.poke(ptr.wrapping_add(offset), value);
             }
         }
-        for (index, byte) in flier_windows[slot].iter_mut().enumerate() {
-            *byte = m.peek(ptr.wrapping_add(index as u16));
-        }
+        flier_windows[slot] =
+            crate::flier_windows::flier_sprite_window(&mut |addr: u16| m.peek(addr), ptr);
     }
 
     let screen_before: Vec<u8> = (SCREEN_BASE..SCREEN_BASE + SCREEN_LEN)
