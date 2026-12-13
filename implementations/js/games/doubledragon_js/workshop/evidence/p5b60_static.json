@@ -1,0 +1,1619 @@
+{
+ "cfgNodes": 20713,
+ "jsrSrc": [
+  "[臂] bcs@ph$18464 ← jsr@ph$1845f",
+  "[臂] bcs@ph$1846b ← jsr@ph$18466",
+  "[臂] bcs@ph$18484 ← jsr@ph$1847f",
+  "[臂] bcs@ph$1848b ← jsr@ph$18486",
+  "[臂] bcs@ph$18492 ← jsr@ph$1848d"
+ ],
+ "obsKeys": [
+  "entry_a",
+  "ph$18256",
+  "ph$1825f",
+  "ph$18264",
+  "ph$18267",
+  "ph$1826a",
+  "ph$18271",
+  "ph$18286",
+  "ph$1828b",
+  "ph$18292",
+  "ph$1829c",
+  "ph$1829e",
+  "ph$182a1",
+  "ph$182cb",
+  "ph$182d3",
+  "ph$182e0",
+  "ph$182e9",
+  "ph$1846f",
+  "ph$18476",
+  "ph$18496",
+  "ph$184a0",
+  "ph$184a7"
+ ],
+ "sites": [
+  {
+   "entries": [
+    {
+     "arms": [
+      {
+       "arms": [
+        99426
+       ],
+       "flag": "C",
+       "guardsSty": false,
+       "mn": "bcs",
+       "ph": 99428,
+       "recipe": {
+        "entryFrom": null,
+        "input": null,
+        "keys": [],
+        "ok": false,
+        "ops": [],
+        "why": [
+         "不透明指令 ph$1845f:jsr"
+        ]
+       },
+       "srcKind": "jsr",
+       "srcPh": 99423,
+       "straight": [
+        99426,
+        99433,
+        99437,
+        99458,
+        99465,
+        99472,
+        99476,
+        99483,
+        99493,
+        99499
+       ],
+       "target": 99503
+      },
+      {
+       "arms": [
+        99426,
+        99433
+       ],
+       "flag": "C",
+       "guardsSty": false,
+       "mn": "bcs",
+       "ph": 99435,
+       "recipe": {
+        "entryFrom": null,
+        "input": null,
+        "keys": [],
+        "ok": false,
+        "ops": [],
+        "why": [
+         "不透明指令 ph$18466:jsr"
+        ]
+       },
+       "srcKind": "jsr",
+       "srcPh": 99430,
+       "straight": [
+        99426,
+        99433,
+        99437,
+        99458,
+        99465,
+        99472,
+        99476,
+        99483,
+        99493,
+        99499
+       ],
+       "target": 99503
+      },
+      {
+       "arms": [
+        99426,
+        99433,
+        99437
+       ],
+       "flag": "N",
+       "guardsSty": false,
+       "mn": "bpl",
+       "ph": 99442,
+       "recipe": {
+        "entryFrom": null,
+        "fold": null,
+        "input": null,
+        "keys": [
+         "ph$1846f"
+        ],
+        "ok": true,
+        "ops": [
+         {
+          "entry": false,
+          "op": "a_load",
+          "ph": 99439,
+          "reg": null,
+          "v": null
+         }
+        ],
+        "why": []
+       },
+       "srcKind": "inline",
+       "srcPh": 99439,
+       "straight": [
+        99426,
+        99433,
+        99437,
+        99458,
+        99465,
+        99472,
+        99476,
+        99483,
+        99493,
+        99499
+       ],
+       "target": 99503
+      },
+      {
+       "arms": [
+        99426,
+        99433,
+        99437
+       ],
+       "flag": "Z",
+       "guardsSty": false,
+       "mn": "bne",
+       "ph": 99448,
+       "recipe": {
+        "entryFrom": null,
+        "fold": null,
+        "input": null,
+        "keys": [
+         "ph$1846f",
+         "ph$18476"
+        ],
+        "ok": true,
+        "ops": [
+         {
+          "entry": false,
+          "op": "a_load",
+          "ph": 99439,
+          "reg": null,
+          "v": null
+         },
+         {
+          "entry": false,
+          "op": "a_and",
+          "ph": 99444,
+          "reg": null,
+          "v": 15
+         },
+         {
+          "entry": false,
+          "op": "cmp_imm",
+          "ph": 99446,
+          "reg": null,
+          "v": 4
+         }
+        ],
+        "why": []
+       },
+       "srcKind": "inline",
+       "srcPh": 99446,
+       "straight": [
+        99426,
+        99433,
+        99437,
+        99458,
+        99465,
+        99472,
+        99476,
+        99483,
+        99493,
+        99499
+       ],
+       "target": 99503
+      },
+      {
+       "arms": [
+        99458
+       ],
+       "flag": "C",
+       "guardsSty": false,
+       "mn": "bcs",
+       "ph": 99460,
+       "recipe": {
+        "entryFrom": null,
+        "input": null,
+        "keys": [],
+        "ok": false,
+        "ops": [],
+        "why": [
+         "不透明指令 ph$1847f:jsr"
+        ]
+       },
+       "srcKind": "jsr",
+       "srcPh": 99455,
+       "straight": [
+        99426,
+        99433,
+        99437,
+        99458,
+        99465,
+        99472,
+        99476,
+        99483,
+        99493,
+        99499
+       ],
+       "target": 99503
+      },
+      {
+       "arms": [
+        99458,
+        99465
+       ],
+       "flag": "C",
+       "guardsSty": false,
+       "mn": "bcs",
+       "ph": 99467,
+       "recipe": {
+        "entryFrom": null,
+        "input": null,
+        "keys": [],
+        "ok": false,
+        "ops": [],
+        "why": [
+         "不透明指令 ph$18486:jsr"
+        ]
+       },
+       "srcKind": "jsr",
+       "srcPh": 99462,
+       "straight": [
+        99426,
+        99433,
+        99437,
+        99458,
+        99465,
+        99472,
+        99476,
+        99483,
+        99493,
+        99499
+       ],
+       "target": 99503
+      },
+      {
+       "arms": [
+        99458,
+        99465,
+        99472
+       ],
+       "flag": "C",
+       "guardsSty": false,
+       "mn": "bcs",
+       "ph": 99474,
+       "recipe": {
+        "entryFrom": null,
+        "input": null,
+        "keys": [],
+        "ok": false,
+        "ops": [],
+        "why": [
+         "不透明指令 ph$1848d:jsr"
+        ]
+       },
+       "srcKind": "jsr",
+       "srcPh": 99469,
+       "straight": [
+        99426,
+        99433,
+        99437,
+        99458,
+        99465,
+        99472,
+        99476,
+        99483,
+        99493,
+        99499
+       ],
+       "target": 99503
+      },
+      {
+       "arms": [
+        99458,
+        99465,
+        99472,
+        99476
+       ],
+       "flag": "N",
+       "guardsSty": false,
+       "mn": "bpl",
+       "ph": 99481,
+       "recipe": {
+        "entryFrom": null,
+        "fold": null,
+        "input": null,
+        "keys": [
+         "ph$18496"
+        ],
+        "ok": true,
+        "ops": [
+         {
+          "entry": false,
+          "op": "a_load",
+          "ph": 99478,
+          "reg": null,
+          "v": null
+         }
+        ],
+        "why": []
+       },
+       "srcKind": "inline",
+       "srcPh": 99478,
+       "straight": [
+        99426,
+        99433,
+        99437,
+        99458,
+        99465,
+        99472,
+        99476,
+        99483,
+        99493,
+        99499
+       ],
+       "target": 99503
+      },
+      {
+       "arms": [
+        99458,
+        99465,
+        99472,
+        99476,
+        99483
+       ],
+       "flag": "N",
+       "guardsSty": false,
+       "mn": "bpl",
+       "ph": 99491,
+       "recipe": {
+        "entryFrom": null,
+        "fold": null,
+        "input": null,
+        "keys": [
+         "ph$184a0"
+        ],
+        "ok": true,
+        "ops": [
+         {
+          "entry": false,
+          "op": "a_load",
+          "ph": 99488,
+          "reg": null,
+          "v": null
+         }
+        ],
+        "why": []
+       },
+       "srcKind": "inline",
+       "srcPh": 99488,
+       "straight": [],
+       "target": 99501
+      },
+      {
+       "arms": [
+        99458,
+        99465,
+        99472,
+        99476,
+        99483,
+        99493
+       ],
+       "flag": "Z",
+       "guardsSty": false,
+       "mn": "bne",
+       "ph": 99497,
+       "recipe": {
+        "entryFrom": null,
+        "fold": null,
+        "input": null,
+        "keys": [
+         "ph$184a7"
+        ],
+        "ok": true,
+        "ops": [
+         {
+          "entry": false,
+          "op": "cmp_imm",
+          "ph": 99495,
+          "reg": "x",
+          "v": 2
+         }
+        ],
+        "why": []
+       },
+       "srcKind": "inline",
+       "srcPh": 99495,
+       "straight": [],
+       "target": 99501
+      }
+     ],
+     "cut": true,
+     "entry": 99420,
+     "guards": [
+      {
+       "flag": "C",
+       "kind": "interior-skip",
+       "mn": "bcc",
+       "ph": 99421,
+       "recipe": {
+        "entryFrom": 99420,
+        "fold": null,
+        "input": "entry_a",
+        "keys": [
+         "entry_a"
+        ],
+        "ok": true,
+        "ops": [
+         {
+          "entry": true,
+          "op": "a_load",
+          "ph": null,
+          "reg": null,
+          "v": null
+         },
+         {
+          "entry": false,
+          "op": "a_asl",
+          "ph": 99420,
+          "reg": null,
+          "v": null
+         }
+        ],
+        "why": []
+       },
+       "src": {
+        "kind": "inline",
+        "mn": "asl",
+        "ph": 99420
+       },
+       "target": 99455
+      }
+     ],
+     "ldys": [
+      {
+       "clobber": [
+        "ph$18469:ldy",
+        "ph$1846d:ldy"
+       ],
+       "imm": 17,
+       "md": "i",
+       "ph": 99426
+      },
+      {
+       "clobber": [
+        "ph$1846d:ldy"
+       ],
+       "imm": 49,
+       "md": "i",
+       "ph": 99433
+      },
+      {
+       "clobber": [],
+       "imm": 51,
+       "md": "i",
+       "ph": 99437
+      },
+      {
+       "clobber": [
+        "ph$18489:ldy",
+        "ph$18490:ldy",
+        "ph$18494:ldy",
+        "ph$1849b:ldy",
+        "ph$184a5:ldy",
+        "ph$184ab:ldy"
+       ],
+       "imm": 17,
+       "md": "i",
+       "ph": 99458
+      },
+      {
+       "clobber": [
+        "ph$18490:ldy",
+        "ph$18494:ldy",
+        "ph$1849b:ldy",
+        "ph$184a5:ldy",
+        "ph$184ab:ldy"
+       ],
+       "imm": 47,
+       "md": "i",
+       "ph": 99465
+      },
+      {
+       "clobber": [
+        "ph$18494:ldy",
+        "ph$1849b:ldy",
+        "ph$184a5:ldy",
+        "ph$184ab:ldy"
+       ],
+       "imm": 48,
+       "md": "i",
+       "ph": 99472
+      },
+      {
+       "clobber": [
+        "ph$1849b:ldy",
+        "ph$184a5:ldy",
+        "ph$184ab:ldy"
+       ],
+       "imm": 45,
+       "md": "i",
+       "ph": 99476
+      },
+      {
+       "clobber": [
+        "ph$184a5:ldy",
+        "ph$184ab:ldy"
+       ],
+       "imm": 66,
+       "md": "i",
+       "ph": 99483
+      },
+      {
+       "clobber": [
+        "ph$184ab:ldy"
+       ],
+       "imm": 67,
+       "md": "i",
+       "ph": 99493
+      },
+      {
+       "clobber": [],
+       "imm": 69,
+       "md": "i",
+       "ph": 99499
+      }
+     ],
+     "leak": null,
+     "reachable": true
+    }
+   ],
+   "ph": 99503,
+   "routine": "slot_selector_a_845c",
+   "text": "sty $43,X"
+  },
+  {
+   "entries": [
+    {
+     "arms": [
+      {
+       "arms": [
+        98909
+       ],
+       "flag": "N",
+       "guardsSty": true,
+       "mn": "bmi",
+       "ph": 98914,
+       "recipe": {
+        "entryFrom": null,
+        "fold": null,
+        "input": null,
+        "keys": [
+         "ph$1825f"
+        ],
+        "ok": true,
+        "ops": [
+         {
+          "entry": false,
+          "op": "a_load",
+          "ph": 98911,
+          "reg": null,
+          "v": null
+         }
+        ],
+        "why": []
+       },
+       "srcKind": "inline",
+       "srcPh": 98911,
+       "straight": [],
+       "target": 98936
+      },
+      {
+       "arms": [
+        98909
+       ],
+       "flag": "Z",
+       "guardsSty": false,
+       "mn": "beq",
+       "ph": 98925,
+       "recipe": {
+        "entryFrom": null,
+        "fold": null,
+        "input": null,
+        "keys": [
+         "ph$18264",
+         "ph$18267",
+         "ph$1826a"
+        ],
+        "ok": true,
+        "ops": [
+         {
+          "entry": false,
+          "op": "a_load",
+          "ph": 98916,
+          "reg": null,
+          "v": null
+         },
+         {
+          "entry": false,
+          "op": "ld_mem",
+          "ph": 98919,
+          "reg": "x",
+          "v": null
+         },
+         {
+          "entry": false,
+          "op": "cmp_mem",
+          "ph": 98922,
+          "reg": null,
+          "v": null
+         }
+        ],
+        "why": []
+       },
+       "srcKind": "inline",
+       "srcPh": 98922,
+       "straight": [],
+       "target": 98934
+      },
+      {
+       "arms": [
+        98909
+       ],
+       "flag": "C",
+       "guardsSty": false,
+       "mn": "bcs",
+       "ph": 98927,
+       "recipe": {
+        "entryFrom": null,
+        "fold": null,
+        "input": null,
+        "keys": [
+         "ph$18264",
+         "ph$18267",
+         "ph$1826a"
+        ],
+        "ok": true,
+        "ops": [
+         {
+          "entry": false,
+          "op": "a_load",
+          "ph": 98916,
+          "reg": null,
+          "v": null
+         },
+         {
+          "entry": false,
+          "op": "ld_mem",
+          "ph": 98919,
+          "reg": "x",
+          "v": null
+         },
+         {
+          "entry": false,
+          "op": "cmp_mem",
+          "ph": 98922,
+          "reg": null,
+          "v": null
+         }
+        ],
+        "why": []
+       },
+       "srcKind": "inline",
+       "srcPh": 98922,
+       "straight": [],
+       "target": 98936
+      },
+      {
+       "arms": [
+        98909
+       ],
+       "flag": "C",
+       "guardsSty": false,
+       "mn": "bcc",
+       "ph": 98932,
+       "recipe": {
+        "entryFrom": null,
+        "fold": null,
+        "input": null,
+        "keys": [
+         "ph$18264",
+         "ph$18267",
+         "ph$1826a",
+         "ph$18271"
+        ],
+        "ok": true,
+        "ops": [
+         {
+          "entry": false,
+          "op": "a_load",
+          "ph": 98916,
+          "reg": null,
+          "v": null
+         },
+         {
+          "entry": false,
+          "op": "ld_mem",
+          "ph": 98919,
+          "reg": "x",
+          "v": null
+         },
+         {
+          "entry": false,
+          "op": "cmp_mem",
+          "ph": 98922,
+          "reg": null,
+          "v": null
+         },
+         {
+          "entry": false,
+          "op": "cmp_mem",
+          "ph": 98929,
+          "reg": null,
+          "v": null
+         }
+        ],
+        "why": []
+       },
+       "srcKind": "inline",
+       "srcPh": 98929,
+       "straight": [],
+       "target": 98936
+      }
+     ],
+     "cut": true,
+     "entry": 98899,
+     "guards": [
+      {
+       "flag": "Z",
+       "kind": "dominating-no-skip",
+       "mn": "beq",
+       "ph": 98907,
+       "recipe": {
+        "entryFrom": null,
+        "fold": null,
+        "input": null,
+        "keys": [
+         "ph$18256"
+        ],
+        "ok": true,
+        "ops": [
+         {
+          "entry": false,
+          "op": "a_load",
+          "ph": 98902,
+          "reg": null,
+          "v": null
+         },
+         {
+          "entry": false,
+          "op": "a_and",
+          "ph": 98905,
+          "reg": null,
+          "v": 192
+         }
+        ],
+        "why": []
+       },
+       "src": {
+        "kind": "inline",
+        "mn": "and",
+        "ph": 98905
+       },
+       "target": 98940
+      },
+      {
+       "flag": "N",
+       "kind": "interior-skip",
+       "mn": "bmi",
+       "ph": 98914,
+       "recipe": {
+        "entryFrom": null,
+        "fold": null,
+        "input": null,
+        "keys": [
+         "ph$1825f"
+        ],
+        "ok": true,
+        "ops": [
+         {
+          "entry": false,
+          "op": "a_load",
+          "ph": 98911,
+          "reg": null,
+          "v": null
+         }
+        ],
+        "why": []
+       },
+       "src": {
+        "kind": "inline",
+        "mn": "lda",
+        "ph": 98911
+       },
+       "target": 98936
+      }
+     ],
+     "ldys": [
+      {
+       "clobber": [
+        "ph$18276:ldy"
+       ],
+       "imm": 53,
+       "md": "i",
+       "ph": 98909
+      },
+      {
+       "clobber": [],
+       "imm": 57,
+       "md": "i",
+       "ph": 98934
+      }
+     ],
+     "leak": null,
+     "reachable": true
+    }
+   ],
+   "ph": 98938,
+   "routine": "window_state35_8253",
+   "text": "sty $43,X"
+  },
+  {
+   "entries": [
+    {
+     "arms": [
+      {
+       "arms": [
+        98966
+       ],
+       "flag": "C",
+       "guardsSty": true,
+       "mn": "bcc",
+       "ph": 98970,
+       "recipe": {
+        "entryFrom": null,
+        "fold": null,
+        "input": null,
+        "keys": [
+         "ph$1828b",
+         "ph$18292"
+        ],
+        "ok": true,
+        "ops": [
+         {
+          "entry": false,
+          "op": "a_load",
+          "ph": 98955,
+          "reg": null,
+          "v": null
+         },
+         {
+          "entry": false,
+          "op": "a_and",
+          "ph": 98958,
+          "reg": null,
+          "v": 192
+         },
+         {
+          "entry": false,
+          "op": "cmp_imm",
+          "ph": 98962,
+          "reg": null,
+          "v": 192
+         },
+         {
+          "entry": false,
+          "op": "ld_imm",
+          "ph": 98966,
+          "reg": "y",
+          "v": 59
+         },
+         {
+          "entry": false,
+          "op": "a_asl",
+          "ph": 98968,
+          "reg": null,
+          "v": null
+         },
+         {
+          "entry": false,
+          "op": "a_asl",
+          "ph": 98969,
+          "reg": null,
+          "v": null
+         }
+        ],
+        "why": []
+       },
+       "srcKind": "inline",
+       "srcPh": 98969,
+       "straight": [
+        98966
+       ],
+       "target": 98988
+      },
+      {
+       "arms": [
+        98966
+       ],
+       "flag": "Z",
+       "guardsSty": true,
+       "mn": "beq",
+       "ph": 98980,
+       "recipe": {
+        "entryFrom": null,
+        "fold": null,
+        "input": null,
+        "keys": [
+         "ph$1829c",
+         "ph$1829e",
+         "ph$182a1"
+        ],
+        "ok": true,
+        "ops": [
+         {
+          "entry": false,
+          "op": "a_load",
+          "ph": 98972,
+          "reg": null,
+          "v": null
+         },
+         {
+          "entry": false,
+          "op": "ld_mem",
+          "ph": 98974,
+          "reg": "x",
+          "v": null
+         },
+         {
+          "entry": false,
+          "op": "cmp_mem",
+          "ph": 98977,
+          "reg": null,
+          "v": null
+         }
+        ],
+        "why": []
+       },
+       "srcKind": "inline",
+       "srcPh": 98977,
+       "straight": [],
+       "target": 98984
+      },
+      {
+       "arms": [
+        98966
+       ],
+       "flag": "C",
+       "guardsSty": false,
+       "mn": "bcs",
+       "ph": 98982,
+       "recipe": {
+        "entryFrom": null,
+        "fold": null,
+        "input": null,
+        "keys": [
+         "ph$1829c",
+         "ph$1829e",
+         "ph$182a1"
+        ],
+        "ok": true,
+        "ops": [
+         {
+          "entry": false,
+          "op": "a_load",
+          "ph": 98972,
+          "reg": null,
+          "v": null
+         },
+         {
+          "entry": false,
+          "op": "ld_mem",
+          "ph": 98974,
+          "reg": "x",
+          "v": null
+         },
+         {
+          "entry": false,
+          "op": "cmp_mem",
+          "ph": 98977,
+          "reg": null,
+          "v": null
+         }
+        ],
+        "why": []
+       },
+       "srcKind": "inline",
+       "srcPh": 98977,
+       "straight": [
+        98966
+       ],
+       "target": 98988
+      }
+     ],
+     "cut": true,
+     "entry": 98950,
+     "guards": [
+      {
+       "flag": "N",
+       "kind": "dominating-no-skip",
+       "mn": "bmi",
+       "ph": 98953,
+       "recipe": {
+        "entryFrom": null,
+        "fold": null,
+        "input": null,
+        "keys": [
+         "ph$18286"
+        ],
+        "ok": true,
+        "ops": [
+         {
+          "entry": false,
+          "op": "a_load",
+          "ph": 98950,
+          "reg": null,
+          "v": null
+         }
+        ],
+        "why": []
+       },
+       "src": {
+        "kind": "inline",
+        "mn": "lda",
+        "ph": 98950
+       },
+       "target": 99012
+      },
+      {
+       "flag": "Z",
+       "kind": "dominating-no-skip",
+       "mn": "beq",
+       "ph": 98960,
+       "recipe": {
+        "entryFrom": null,
+        "fold": null,
+        "input": null,
+        "keys": [
+         "ph$1828b"
+        ],
+        "ok": true,
+        "ops": [
+         {
+          "entry": false,
+          "op": "a_load",
+          "ph": 98955,
+          "reg": null,
+          "v": null
+         },
+         {
+          "entry": false,
+          "op": "a_and",
+          "ph": 98958,
+          "reg": null,
+          "v": 192
+         }
+        ],
+        "why": []
+       },
+       "src": {
+        "kind": "inline",
+        "mn": "and",
+        "ph": 98958
+       },
+       "target": 99012
+      },
+      {
+       "flag": "Z",
+       "kind": "dominating-no-skip",
+       "mn": "beq",
+       "ph": 98964,
+       "recipe": {
+        "entryFrom": null,
+        "fold": null,
+        "input": null,
+        "keys": [
+         "ph$1828b",
+         "ph$18292"
+        ],
+        "ok": true,
+        "ops": [
+         {
+          "entry": false,
+          "op": "a_load",
+          "ph": 98955,
+          "reg": null,
+          "v": null
+         },
+         {
+          "entry": false,
+          "op": "a_and",
+          "ph": 98958,
+          "reg": null,
+          "v": 192
+         },
+         {
+          "entry": false,
+          "op": "cmp_imm",
+          "ph": 98962,
+          "reg": null,
+          "v": 192
+         }
+        ],
+        "why": []
+       },
+       "src": {
+        "kind": "inline",
+        "mn": "cmp",
+        "ph": 98962
+       },
+       "target": 98989
+      },
+      {
+       "flag": "C",
+       "kind": "dominating-no-skip",
+       "mn": "bcc",
+       "ph": 98970,
+       "recipe": {
+        "entryFrom": null,
+        "fold": null,
+        "input": null,
+        "keys": [
+         "ph$1828b",
+         "ph$18292"
+        ],
+        "ok": true,
+        "ops": [
+         {
+          "entry": false,
+          "op": "a_load",
+          "ph": 98955,
+          "reg": null,
+          "v": null
+         },
+         {
+          "entry": false,
+          "op": "a_and",
+          "ph": 98958,
+          "reg": null,
+          "v": 192
+         },
+         {
+          "entry": false,
+          "op": "cmp_imm",
+          "ph": 98962,
+          "reg": null,
+          "v": 192
+         },
+         {
+          "entry": false,
+          "op": "ld_imm",
+          "ph": 98966,
+          "reg": "y",
+          "v": 59
+         },
+         {
+          "entry": false,
+          "op": "a_asl",
+          "ph": 98968,
+          "reg": null,
+          "v": null
+         },
+         {
+          "entry": false,
+          "op": "a_asl",
+          "ph": 98969,
+          "reg": null,
+          "v": null
+         }
+        ],
+        "why": []
+       },
+       "src": {
+        "kind": "inline",
+        "mn": "asl",
+        "ph": 98969
+       },
+       "target": 98988
+      },
+      {
+       "flag": "Z",
+       "kind": "interior-skip",
+       "mn": "beq",
+       "ph": 98980,
+       "recipe": {
+        "entryFrom": null,
+        "fold": null,
+        "input": null,
+        "keys": [
+         "ph$1829c",
+         "ph$1829e",
+         "ph$182a1"
+        ],
+        "ok": true,
+        "ops": [
+         {
+          "entry": false,
+          "op": "a_load",
+          "ph": 98972,
+          "reg": null,
+          "v": null
+         },
+         {
+          "entry": false,
+          "op": "ld_mem",
+          "ph": 98974,
+          "reg": "x",
+          "v": null
+         },
+         {
+          "entry": false,
+          "op": "cmp_mem",
+          "ph": 98977,
+          "reg": null,
+          "v": null
+         }
+        ],
+        "why": []
+       },
+       "src": {
+        "kind": "inline",
+        "mn": "cmp",
+        "ph": 98977
+       },
+       "target": 98984
+      }
+     ],
+     "ldys": [
+      {
+       "clobber": [],
+       "imm": 59,
+       "md": "i",
+       "ph": 98966
+      }
+     ],
+     "leak": null,
+     "reachable": true
+    }
+   ],
+   "ph": 98986,
+   "routine": "window_state3b_8286",
+   "text": "sty $43,X"
+  },
+  {
+   "entries": [
+    {
+     "arms": [
+      {
+       "arms": [
+        99025
+       ],
+       "flag": "Z",
+       "guardsSty": false,
+       "mn": "beq",
+       "ph": 99032,
+       "recipe": {
+        "entryFrom": null,
+        "fold": null,
+        "input": null,
+        "keys": [
+         "ph$182d3"
+        ],
+        "ok": true,
+        "ops": [
+         {
+          "entry": false,
+          "op": "a_load",
+          "ph": 99027,
+          "reg": null,
+          "v": null
+         },
+         {
+          "entry": false,
+          "op": "a_and",
+          "ph": 99030,
+          "reg": null,
+          "v": 192
+         }
+        ],
+        "why": []
+       },
+       "srcKind": "inline",
+       "srcPh": 99030,
+       "straight": [
+        99025,
+        99036,
+        99047,
+        99055
+       ],
+       "target": 99059
+      },
+      {
+       "arms": [
+        99025
+       ],
+       "flag": "N",
+       "guardsSty": false,
+       "mn": "bmi",
+       "ph": 99034,
+       "recipe": {
+        "entryFrom": null,
+        "fold": null,
+        "input": null,
+        "keys": [
+         "ph$182d3"
+        ],
+        "ok": true,
+        "ops": [
+         {
+          "entry": false,
+          "op": "a_load",
+          "ph": 99027,
+          "reg": null,
+          "v": null
+         },
+         {
+          "entry": false,
+          "op": "a_and",
+          "ph": 99030,
+          "reg": null,
+          "v": 192
+         }
+        ],
+        "why": []
+       },
+       "srcKind": "inline",
+       "srcPh": 99030,
+       "straight": [
+        99025,
+        99036,
+        99047,
+        99055
+       ],
+       "target": 99057
+      },
+      {
+       "arms": [
+        99025,
+        99036
+       ],
+       "flag": "Z",
+       "guardsSty": false,
+       "mn": "bne",
+       "ph": 99038,
+       "recipe": {
+        "entryFrom": null,
+        "fold": {
+         "taken": true
+        },
+        "input": null,
+        "keys": [],
+        "ok": true,
+        "ops": [
+         {
+          "entry": false,
+          "op": "ld_imm",
+          "ph": 99036,
+          "reg": "y",
+          "v": 79
+         }
+        ],
+        "why": []
+       },
+       "srcKind": "inline",
+       "srcPh": 99036,
+       "straight": [
+        99025,
+        99036,
+        99047,
+        99055
+       ],
+       "target": 99057
+      },
+      {
+       "arms": [
+        99025,
+        99036
+       ],
+       "flag": "Z",
+       "guardsSty": false,
+       "mn": "beq",
+       "ph": 99045,
+       "recipe": {
+        "entryFrom": null,
+        "fold": null,
+        "input": null,
+        "keys": [
+         "ph$182e0"
+        ],
+        "ok": true,
+        "ops": [
+         {
+          "entry": false,
+          "op": "a_load",
+          "ph": 99040,
+          "reg": null,
+          "v": null
+         },
+         {
+          "entry": false,
+          "op": "a_and",
+          "ph": 99043,
+          "reg": null,
+          "v": 192
+         }
+        ],
+        "why": []
+       },
+       "srcKind": "inline",
+       "srcPh": 99043,
+       "straight": [
+        99025,
+        99036,
+        99047,
+        99055
+       ],
+       "target": 99059
+      },
+      {
+       "arms": [
+        99025,
+        99036,
+        99047
+       ],
+       "flag": "Z",
+       "guardsSty": false,
+       "mn": "bne",
+       "ph": 99053,
+       "recipe": {
+        "entryFrom": null,
+        "fold": null,
+        "input": null,
+        "keys": [
+         "ph$182e9"
+        ],
+        "ok": true,
+        "ops": [
+         {
+          "entry": false,
+          "op": "a_load",
+          "ph": 99049,
+          "reg": null,
+          "v": null
+         },
+         {
+          "entry": false,
+          "op": "a_and",
+          "ph": 99051,
+          "reg": null,
+          "v": 8
+         }
+        ],
+        "why": []
+       },
+       "srcKind": "inline",
+       "srcPh": 99051,
+       "straight": [
+        99025,
+        99036,
+        99047,
+        99055
+       ],
+       "target": 99057
+      }
+     ],
+     "cut": true,
+     "entry": 99019,
+     "guards": [
+      {
+       "flag": "Z",
+       "kind": "interior-skip",
+       "mn": "bne",
+       "ph": 99023,
+       "recipe": {
+        "entryFrom": null,
+        "fold": null,
+        "input": null,
+        "keys": [
+         "ph$182cb"
+        ],
+        "ok": true,
+        "ops": [
+         {
+          "entry": false,
+          "op": "a_load",
+          "ph": 99019,
+          "reg": null,
+          "v": null
+         },
+         {
+          "entry": false,
+          "op": "a_and",
+          "ph": 99021,
+          "reg": null,
+          "v": 12
+         }
+        ],
+        "why": []
+       },
+       "src": {
+        "kind": "inline",
+        "mn": "and",
+        "ph": 99021
+       },
+       "target": 99040
+      }
+     ],
+     "ldys": [
+      {
+       "clobber": [
+        "ph$182dc:ldy",
+        "ph$182e7:ldy",
+        "ph$182ef:ldy"
+       ],
+       "imm": 80,
+       "md": "i",
+       "ph": 99025
+      },
+      {
+       "clobber": [
+        "ph$182e7:ldy",
+        "ph$182ef:ldy"
+       ],
+       "imm": 79,
+       "md": "i",
+       "ph": 99036
+      },
+      {
+       "clobber": [
+        "ph$182ef:ldy"
+       ],
+       "imm": 81,
+       "md": "i",
+       "ph": 99047
+      },
+      {
+       "clobber": [],
+       "imm": 82,
+       "md": "i",
+       "ph": 99055
+      }
+     ],
+     "leak": null,
+     "reachable": true
+    }
+   ],
+   "ph": 99057,
+   "routine": "state4f5x_classifier_82cb",
+   "text": "sty $43,X"
+  }
+ ],
+ "summary": {
+  "arms": 22,
+  "cut": 4,
+  "entries": 4,
+  "foldFall": 0,
+  "foldTaken": 1,
+  "guards": 9,
+  "recompute": 26,
+  "srcEntry": 0,
+  "srcInline": 26,
+  "srcJsr": 5,
+  "unsupport": 5
+ },
+ "unsupport": [
+  "[臂] bcs@ph$18464  不透明指令 ph$1845f:jsr",
+  "[臂] bcs@ph$1846b  不透明指令 ph$18466:jsr",
+  "[臂] bcs@ph$18484  不透明指令 ph$1847f:jsr",
+  "[臂] bcs@ph$1848b  不透明指令 ph$18486:jsr",
+  "[臂] bcs@ph$18492  不透明指令 ph$1848d:jsr"
+ ],
+ "writers43": 117
+}

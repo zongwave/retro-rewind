@@ -1,0 +1,196 @@
+{
+ "c1": {
+  "bySite": {
+   "ph$184af": {
+    "match": 11,
+    "mismatch": 0,
+    "n": 11,
+    "noLdy": 0,
+    "outOfSet": 0,
+    "vals": {
+     "0x2d": 6,
+     "0x33": 5
+    }
+   }
+  }
+ },
+ "c3": {
+  "byBr": {
+   "ph$1825b": {
+    "ambig": 0,
+    "bad": 0,
+    "fold": 0,
+    "foldMis": 0,
+    "n": 19,
+    "ok": 19,
+    "unsup": 0,
+    "why": {}
+   },
+   "ph$18289": {
+    "ambig": 0,
+    "bad": 0,
+    "fold": 0,
+    "foldMis": 0,
+    "n": 56,
+    "ok": 56,
+    "unsup": 0,
+    "why": {}
+   },
+   "ph$18290": {
+    "ambig": 0,
+    "bad": 0,
+    "fold": 0,
+    "foldMis": 0,
+    "n": 56,
+    "ok": 56,
+    "unsup": 0,
+    "why": {}
+   },
+   "ph$18294": {
+    "ambig": 0,
+    "bad": 0,
+    "fold": 0,
+    "foldMis": 0,
+    "n": 1,
+    "ok": 1,
+    "unsup": 0,
+    "why": {}
+   },
+   "ph$1829a": {
+    "ambig": 0,
+    "bad": 0,
+    "fold": 0,
+    "foldMis": 0,
+    "n": 1,
+    "ok": 1,
+    "unsup": 0,
+    "why": {}
+   },
+   "ph$1845d": {
+    "ambig": 0,
+    "bad": 0,
+    "fold": 0,
+    "foldMis": 0,
+    "n": 11,
+    "ok": 11,
+    "unsup": 0,
+    "why": {}
+   },
+   "ph$18464": {
+    "ambig": 0,
+    "bad": 0,
+    "fold": 0,
+    "foldMis": 0,
+    "n": 5,
+    "ok": 0,
+    "unsup": 5,
+    "why": {}
+   },
+   "ph$1846b": {
+    "ambig": 0,
+    "bad": 0,
+    "fold": 0,
+    "foldMis": 0,
+    "n": 5,
+    "ok": 0,
+    "unsup": 5,
+    "why": {}
+   },
+   "ph$18472": {
+    "ambig": 0,
+    "bad": 0,
+    "fold": 0,
+    "foldMis": 0,
+    "n": 5,
+    "ok": 5,
+    "unsup": 0,
+    "why": {}
+   },
+   "ph$18484": {
+    "ambig": 0,
+    "bad": 0,
+    "fold": 0,
+    "foldMis": 0,
+    "n": 6,
+    "ok": 0,
+    "unsup": 6,
+    "why": {}
+   },
+   "ph$1848b": {
+    "ambig": 0,
+    "bad": 0,
+    "fold": 0,
+    "foldMis": 0,
+    "n": 6,
+    "ok": 0,
+    "unsup": 6,
+    "why": {}
+   },
+   "ph$18492": {
+    "ambig": 0,
+    "bad": 0,
+    "fold": 0,
+    "foldMis": 0,
+    "n": 6,
+    "ok": 0,
+    "unsup": 6,
+    "why": {}
+   },
+   "ph$18499": {
+    "ambig": 0,
+    "bad": 0,
+    "fold": 0,
+    "foldMis": 0,
+    "n": 6,
+    "ok": 6,
+    "unsup": 0,
+    "why": {}
+   }
+  }
+ },
+ "events": {
+  "B": 183,
+  "E": 86,
+  "F": 12000,
+  "L": 40,
+  "S": 11,
+  "W": 743
+ },
+ "fail": [],
+ "label": "band2",
+ "obs": [
+  "C3:本带零样本的可复算分支 15/23 ph$18262 ph$1826d ph$1826f ph$18274 ph$182a4 ph$182a6 ph$182cf ph$182d8 ph$182da ph$182de ph$182e5 ph$182ed ph$18478 ph$184a3 ph$184a9"
+ ],
+ "recomp": [
+  "ph$1825b",
+  "ph$18262",
+  "ph$1826d",
+  "ph$1826f",
+  "ph$18274",
+  "ph$18289",
+  "ph$18290",
+  "ph$18294",
+  "ph$1829a",
+  "ph$182a4",
+  "ph$182a6",
+  "ph$182cf",
+  "ph$182d8",
+  "ph$182da",
+  "ph$182de",
+  "ph$182e5",
+  "ph$182ed",
+  "ph$1845d",
+  "ph$18472",
+  "ph$18478",
+  "ph$18499",
+  "ph$184a3",
+  "ph$184a9"
+ ],
+ "unsup": [
+  "ph$18464",
+  "ph$1846b",
+  "ph$18484",
+  "ph$1848b",
+  "ph$18492"
+ ]
+}

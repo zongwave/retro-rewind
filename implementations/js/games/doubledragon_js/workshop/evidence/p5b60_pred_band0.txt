@@ -1,0 +1,9 @@
+C0 采集自检 PASS 事件 {"E":84,"B":179,"L":40,"S":11,"W":476} 帧窗 2773 other=0 未反解W=0
+C1 值归属 PASS sty=11 逐站={"ph$184af":{"n":11,"match":11,"noLdy":0,"mismatch":0,"outOfSet":0,"vals":{"0x33":5,"0x2d":6}}} 无ldy现场=0 其中无入口=0
+C2 flags→走向 PASS 分支=179 矛盾=0
+C3 配方复算 PASS 名册 可复算 23/不支持 5 本次 一致=151 不一致或缺读数=0 同调用多笔=0 定死条=0 定死矛盾=0 不支持臂样本=28
+C3 逐分支={"ph$1845d":{"n":11,"ok":11,"bad":0,"ambig":0,"unsup":0,"fold":0,"foldMis":0,"why":{}},"ph$18464":{"n":5,"ok":0,"bad":0,"ambig":0,"unsup":5,"fold":0,"foldMis":0,"why":{}},"ph$1846b":{"n":5,"ok":0,"bad":0,"ambig":0,"unsup":5,"fold":0,"foldMis":0,"why":{}},"ph$18472":{"n":5,"ok":5,"bad":0,"ambig":0,"unsup":0,"fold":0,"foldMis":0,"why":{}},"ph$18484":{"n":6,"ok":0,"bad":0,"ambig":0,"unsup":6,"fold":0,"foldMis":0,"why":{}},"ph$1848b":{"n":6,"ok":0,"bad":0,"ambig":0,"unsup":6,"fold":0,"foldMis":0,"why":{}},"ph$18492":{"n":6,"ok":0,"bad":0,"ambig":0,"unsup":6,"fold":0,"foldMis":0,"why":{}},"ph$18499":{"n":6,"ok":6,"bad":0,"ambig":0,"unsup":0,"fold":0,"foldMis":0,"why":{}},"ph$1825b":{"n":19,"ok":19,"bad":0,"ambig":0,"unsup":0,"fold":0,"foldMis":0,"why":{}},"ph$18289":{"n":54,"ok":54,"bad":0,"ambig":0,"unsup":0,"fold":0,"foldMis":0,"why":{}},"ph$18290":{"n":54,"ok":54,"bad":0,"ambig":0,"unsup":0,"fold":0,"foldMis":0,"why":{}},"ph$18294":{"n":1,"ok":1,"bad":0,"ambig":0,"unsup":0,"fold":0,"foldMis":0,"why":{}},"ph$1829a":{"n":1,"ok":1,"bad":0,"ambig":0,"unsup":0,"fold":0,"foldMis":0,"why":{}}}
+C4 jsr臂 PASS jsr来源臂=5 本带样本=28 进位矛盾=0 走向矛盾=0 无返回址读数=0
+C5 S↔W 恒等 PASS 逐站 S={"ph$184af":11} W={"ph$184af":11}
+INFO 
+label=band0 FAIL=[] OBS=["C3:本带零样本的可复算分支 15/23 ph$18262 ph$1826d ph$1826f ph$18274 ph$182a4 ph$182a6 ph$182cf ph$182d8 ph$182da ph$182de ph$182e5 ph$182ed ph$18478 ph$184a3 ph$184a9"]

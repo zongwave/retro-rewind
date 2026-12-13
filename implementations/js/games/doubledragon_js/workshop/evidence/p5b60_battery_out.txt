@@ -1,0 +1,14 @@
+靶子 T_nload=ph$18499 mn=bpl 带1样本=43 实测N=0 变异B 立即数=#$80
+BASE      band1 基线全绿                                   实际=[] 期望=[] 
+BASE      band1 复算两次 pinout 逐字节相同                      实际=[true] 期望=[true] 
+CAUGHT    c1_ldy_imm @ph$184af                         实际=["C1"] 期望=["C1"] 
+CAUGHT    c2_taken_flip @ph$1845d                      实际=["C2", "C3"] 期望=["C2", "C3"] 
+CAUGHT    c3_obs_bit7 @ph$18499                        实际=["C3"] 期望=["C3"] 
+CAUGHT    c5_post_flip @ph$184af                       实际=["C1", "C5"] 期望=["C1", "C5"] 
+CAUGHT    c4_carry_flip @ph$18484                      实际=["C2", "C4"] 期望=["C2", "C4"] 
+CAUGHT    r_recipe_aimm(ph$18499 a_load→a_imm #$80) @静态名册 实际=["C3"] 期望=["C3"] 
+VACUOUS   v_ef(改 eF/nObs 这类无人读取的字段)                    实际=[] 期望=[] 
+THROW     t_life_snap(站点例程名对不上)                        实际=[true] 期望=[true] 
+THROW     t_pred_missing_life                          实际=[true] 期望=[true] 
+THROW     t_life_band9                                 实际=[true] 期望=[true] 
+电池结果 BASE2 CAUGHT6 VACUOUS1 THROW3 BAD0
