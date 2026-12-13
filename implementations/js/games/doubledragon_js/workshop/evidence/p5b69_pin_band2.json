@@ -1,0 +1,585 @@
+{
+ "band": 2,
+ "batch": "p5b69",
+ "frames": 12000,
+ "from": 0,
+ "meta": {
+  "anom": {},
+  "intr": {
+   "intrInsideWin": 377,
+   "irqEnter": 19027,
+   "nmiEnter": 0
+  },
+  "windows": {
+   "c12": 1555,
+   "c6": 6296,
+   "distinctIdx12": 16,
+   "distinctIdx6": 31,
+   "nmiInside": 377,
+   "spanMax12": 1,
+   "spanMax6": 1,
+   "total": 7851,
+   "unclosedAtEnd": 0,
+   "unclosedList": [],
+   "win": 7851,
+   "winC12": 1555,
+   "winC6": 6296
+  },
+  "writes": {
+   "all": 4615,
+   "byFam": {
+    "ang": {
+     "byChain": {
+      "C12": 192,
+      "C6": 94
+     },
+     "byClsChain": {
+      "C12_ambNe": 192,
+      "C6_ambEq": 88,
+      "C6_windowSlotNe": 6,
+      "none_D_noWindow": 828
+     },
+     "byDepth": {
+      "0": 286
+     },
+     "n": 1114,
+     "win": 1114,
+     "winLd": 1114
+    },
+    "dist": {
+     "byChain": {
+      "C6": 2749
+     },
+     "byClsChain": {
+      "C6_ambEq": 2749,
+      "none_D_noWindow": 9
+     },
+     "byDepth": {
+      "0": 2749
+     },
+     "n": 2758,
+     "win": 2758,
+     "winLd": 2023
+    },
+    "i43": {
+     "byChain": {
+      "C12": 25,
+      "C6": 429
+     },
+     "byClsChain": {
+      "C12_ambNe": 25,
+      "C6_ambEq": 423,
+      "C6_windowSlotNe": 6,
+      "none_D_noWindow": 289
+     },
+     "byDepth": {
+      "0": 454
+     },
+     "n": 743,
+     "win": 743,
+     "winLd": 738
+    }
+   },
+   "inWindow": 2754,
+   "win": 4615,
+   "winLd": 3875
+  }
+ },
+ "pin": {
+  "abs": [
+   2,
+   13356,
+   6317,
+   21,
+   6296,
+   6296,
+   1610,
+   55,
+   0,
+   1555,
+   7851,
+   4615,
+   3875,
+   2754
+  ],
+  "ambf": [
+   2,
+   [
+    [
+     "amb6",
+     [
+      [
+       0,
+       4561
+      ],
+      [
+       1,
+       21
+      ]
+     ]
+    ],
+    [
+     "amb12",
+     [
+      [
+       0,
+       1279
+      ]
+     ]
+    ]
+   ]
+  ],
+  "label": [
+   2,
+   [
+    [
+     "C12",
+     0,
+     "slot_pre_state1_8164",
+     33124,
+     "head",
+     789
+    ],
+    [
+     "C12",
+     1,
+     "slot_pre_state0_8176",
+     33142,
+     "head",
+     122
+    ],
+    [
+     "C12",
+     8,
+     "window_state35_8253",
+     33363,
+     "head",
+     19
+    ],
+    [
+     "C12",
+     18,
+     "typepos_jsr_stub_8283",
+     33411,
+     "head",
+     56
+    ],
+    [
+     "C12",
+     20,
+     "rts_lander_82f4",
+     33524,
+     "head",
+     5
+    ],
+    [
+     "C12",
+     21,
+     "rts_lander_82f4",
+     33524,
+     "head",
+     5
+    ],
+    [
+     "C12",
+     22,
+     "rts_lander_82f4",
+     33524,
+     "head",
+     10
+    ],
+    [
+     "C12",
+     23,
+     "rts_lander_82f4",
+     33524,
+     "head",
+     15
+    ],
+    [
+     "C12",
+     24,
+     "rts_lander_82f4",
+     33524,
+     "head",
+     45
+    ],
+    [
+     "C12",
+     25,
+     "rts_lander_82f4",
+     33524,
+     "head",
+     181
+    ],
+    [
+     "C12",
+     26,
+     "rts_lander_82f4",
+     33524,
+     "head",
+     9
+    ],
+    [
+     "C12",
+     27,
+     "rts_lander_82f4",
+     33524,
+     "head",
+     120
+    ],
+    [
+     "C12",
+     28,
+     "rts_lander_82f4",
+     33524,
+     "head",
+     18
+    ],
+    [
+     "C12",
+     45,
+     "timer80_state_gate_8207",
+     33287,
+     "head",
+     37
+    ],
+    [
+     "C12",
+     51,
+     "timer40_state_gate_822d",
+     33325,
+     "head",
+     36
+    ],
+    [
+     "C12",
+     88,
+     "target_gate_stub_8172",
+     33141,
+     "inner_rts",
+     88
+    ],
+    [
+     "C6",
+     0,
+     "slot_decay_tail_81ca",
+     33226,
+     "head",
+     1818
+    ],
+    [
+     "C6",
+     1,
+     "slot_restart_tail_81f2",
+     33266,
+     "head",
+     1025
+    ],
+    [
+     "C6",
+     2,
+     "slot_timer_preset_825c",
+     33372,
+     "head",
+     281
+    ],
+    [
+     "C6",
+     8,
+     "slot_init_tail_b_83ad",
+     33709,
+     "head",
+     20
+    ],
+    [
+     "C6",
+     13,
+     "slot_offset_level_8542",
+     34114,
+     "head",
+     251
+    ],
+    [
+     "C6",
+     18,
+     "anim6_timer_866b",
+     34411,
+     "head",
+     97
+    ],
+    [
+     "C6",
+     20,
+     "anim7_timer_86b2",
+     34482,
+     "head",
+     12
+    ],
+    [
+     "C6",
+     21,
+     "anim8_timer_86d7",
+     34519,
+     "head",
+     12
+    ],
+    [
+     "C6",
+     22,
+     "anim7_relay18_86fa",
+     34554,
+     "head",
+     18
+    ],
+    [
+     "C6",
+     23,
+     "anim8_relay18_871d",
+     34589,
+     "head",
+     18
+    ],
+    [
+     "C6",
+     24,
+     "anim9_hold_8740",
+     34624,
+     "head",
+     68
+    ],
+    [
+     "C6",
+     25,
+     "state26_gate_876b",
+     34667,
+     "head",
+     190
+    ],
+    [
+     "C6",
+     26,
+     "pose7scale_a_87bf",
+     34751,
+     "head",
+     10
+    ],
+    [
+     "C6",
+     27,
+     "pose7scale_b_8803",
+     34819,
+     "head",
+     128
+    ],
+    [
+     "C6",
+     28,
+     "pose7scale_c_8838",
+     34872,
+     "head",
+     19
+    ],
+    [
+     "C6",
+     37,
+     "slot_reset_motion_8a51",
+     35409,
+     "head",
+     3
+    ],
+    [
+     "C6",
+     38,
+     "slot_service_main_8a5d",
+     35421,
+     "head",
+     205
+    ],
+    [
+     "C6",
+     45,
+     "slot_stream_arm_8c86",
+     35974,
+     "head",
+     70
+    ],
+    [
+     "C6",
+     51,
+     "state15_init_8d91",
+     36241,
+     "head",
+     58
+    ],
+    [
+     "C6",
+     56,
+     "knockback_state19_8e4c",
+     36428,
+     "head",
+     64
+    ],
+    [
+     "C6",
+     61,
+     "stream_pair_select_8f05",
+     36613,
+     "head",
+     35
+    ],
+    [
+     "C6",
+     67,
+     "state1f_relay_90aa",
+     37034,
+     "head",
+     113
+    ],
+    [
+     "C6",
+     75,
+     "state06_watch_9247",
+     37447,
+     "head",
+     12
+    ],
+    [
+     "C6",
+     88,
+     "state58_arm_97cb",
+     38859,
+     "head",
+     216
+    ],
+    [
+     "C6",
+     89,
+     "state59_relay_97fb",
+     38907,
+     "head",
+     115
+    ],
+    [
+     "C6",
+     91,
+     "state5b_countdown_985d",
+     39005,
+     "head",
+     5
+    ],
+    [
+     "C6",
+     101,
+     "state60_65_countdown_9933",
+     39219,
+     "head",
+     369
+    ],
+    [
+     "C6",
+     106,
+     "state70_snd_9a31",
+     39473,
+     "head",
+     21
+    ],
+    [
+     "C6",
+     107,
+     "state71_snd_9a7d",
+     39549,
+     "head",
+     21
+    ],
+    [
+     "C6",
+     108,
+     "state72_table_9a9e",
+     39582,
+     "head",
+     24
+    ],
+    [
+     "C6",
+     127,
+     "clear_visible_bits",
+     40379,
+     "head_nosuffix",
+     998
+    ]
+   ]
+  ],
+  "vec": [
+   2,
+   6296,
+   6280,
+   16,
+   [
+    [
+     "2:",
+     3809
+    ],
+    [
+     "4:01",
+     2471
+    ]
+   ],
+   1555,
+   1555,
+   0,
+   [
+    [
+     "2:",
+     1431
+    ],
+    [
+     "4:01",
+     124
+    ]
+   ],
+   [
+    [
+     "$81f6→$8119",
+     927,
+     "ph$081f6",
+     "dummyBr"
+    ]
+   ],
+   [
+    [
+     "$81c3→$8101",
+     58,
+     "ph$181c3",
+     "dummyY"
+    ],
+    [
+     "$81c3→$8105",
+     80,
+     "ph$181c3",
+     "dummyY"
+    ],
+    [
+     "$81c3→$8106",
+     2,
+     "ph$181c3",
+     "dummyY"
+    ],
+    [
+     "$81e5→$8105",
+     18,
+     "ph$181e5",
+     "dummyY"
+    ],
+    [
+     "$81e5→$8106",
+     1,
+     "ph$181e5",
+     "dummyY"
+    ]
+   ]
+  ]
+ },
+ "tape": "tape_advance_p1",
+ "tool": "tools/handler_window.js"
+}
