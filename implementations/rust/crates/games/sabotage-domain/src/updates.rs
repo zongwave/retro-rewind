@@ -1098,6 +1098,39 @@ fn increase_para_score(world: &mut ParaWorld) {
     increase_score(world.rng, world.score, 2);
 }
 
+/// `$5E5B-$5E67`: the muzzle flash — **one** pixel of HIRES, XORed at the line the
+/// muzzle y selects, in the column and at the bit the muzzle x selects.
+///
+/// The machine arrives here with the pointer already resolved: `$5E45`/`$5E50` read
+/// `hires_addr_hi`/`hires_addr_lo` at the muzzle's y-hi into `$77:$76` (and the
+/// three RNG mixes ride on those very reads, which is why the mixes and this draw
+/// belong to the same leg). Then `$5E5B LDA $42F6,X` reloads the x-hi, `$5E5E TAX`
+/// makes it the index, `$5E5F LDY $4EDE,X` gives the byte offset, `$5E62 LDA $4FF6,X`
+/// the bit mask, and `$5E65`/`$5E67` are a plain read-modify-write XOR of that one
+/// byte. Nothing downstream reads the result — the flags this leaves are dead by
+/// `$5E69` — so the draw has no page-visible consequence beyond the pixel itself.
+///
+/// The address comes from [`Screen::pixel_addr`], i.e. the same row table the bomb
+/// and scoreboard passes already use, so there is no second copy of the geometry;
+/// `sabotage-semantic`'s `domain_screen_pin_tests` pins the machine's
+/// `$4D5E`/`$4E1E` pair against [`hires_line`](crate::hires_line) for every row, which
+/// is what makes
+/// that reuse a measured fact rather than a guess.
+///
+/// Returns what [`Screen::xor_draw`] reports — whether the pixel was lit **before**
+/// the draw. Nothing here consumes it; a caller that wants the contact question
+/// (a shell lighting a bunker pixel, say) asks the same primitive.
+///
+/// # Panics
+///
+/// Panics through [`Screen::pixel_addr`] / [`Screen::xor_draw`] on an x outside the
+/// x tables or a row outside the line table. The muzzle tables the game indexes with
+/// a `4..=52` gun angle stay inside both.
+pub fn muzzle_flash_pass(page: &mut Screen, muzzle_x_hi: u8, muzzle_y_hi: u8) -> bool {
+    let x = u16::from(muzzle_x_hi);
+    page.xor_draw(Screen::pixel_addr(muzzle_y_hi, x), &[x_pixel_mask(x)])
+}
+
 /// `$5BE6-$5C11`: `ReduceScore` with the page in the caller's hands — the BCD
 /// subtraction with the borrow clamp, and the routine's two `JSR $5C12` calls
 /// around it.
@@ -1946,11 +1979,13 @@ pub struct FireWorld<'a> {
     pub rng: &'a mut u16,
     /// `$42EB`/`$42EC` — the BCD score.
     pub score: &'a mut Bcd16,
-    /// The HIRES page, when the caller owns one: `$5E7B`'s `JSR $5BE6` draws the
-    /// scoreboard on both sides of its subtraction, so a caller that holds the
-    /// page gets those two passes and a caller that does not (`None`) gets the
-    /// identical score, RNG, records and cycles with no page work. See
-    /// [`reduce_score_with_screen`].
+    /// The HIRES page, when the caller owns one. Two of this routine's legs draw
+    /// on it: `$5E5B-$5E67` XORs the one-pixel muzzle flash ([`muzzle_flash_pass`])
+    /// once the screen pointer has been resolved, and `$5E7B`'s `JSR $5BE6` draws
+    /// the scoreboard on both sides of its subtraction
+    /// ([`reduce_score_with_screen`]). A caller that holds no page gets the
+    /// identical records, RNG, score pair and sound pair with no page work, which
+    /// `a_page_changes_no_fire_state_at_all` pins across the angle range.
     pub screen: Option<&'a mut Screen>,
     /// `[$6CD5, $6CD6]` — the sound pair, **read** at `$5E69` before it may
     /// be armed: the tail stores `1/0` only over an idle pair (`BMI` at
@@ -1979,10 +2014,11 @@ pub struct FireWorld<'a> {
 /// - `$5E2B-$5E41`: the muzzle position — [`SHELL_MUZZLE_ANGLE_TABLE`] at
 ///   the angle picks the `$5E83`/`$5E84` entry for the x-hi/y-hi bytes.
 /// - `$5E38`/`$5E4A`/`$5E55`: the three RNG mixes the machine performs on
-///   the way to the screen pointer — low `^=` muzzle x-hi, high `^=`
-///   screen hi, low `^=` screen lo (the second low mix rides the first
-///   mix's result). The screen pointer and the muzzle-flash XOR draw stay
-///   out of the domain; the mixes are the observable remainder.
+///   the way to the screen pointer — low `^=` muzzle x-hi, high `^=` screen hi,
+///   low `^=` screen lo (the second low mix rides the first mix's result). The
+///   pointer those reads build is the muzzle line, so a caller that owns a page
+///   also gets the draw at `$5E5B-$5E67` (see [`muzzle_flash_pass`]); the mixes
+///   are what a pageless caller can still observe.
 /// - `$5E69-$5E78`: the sound tail — `world.sound <- [1, 0]`, but only when
 ///   `$6CD5` is negative (the idle class) or already `1`; any other sounding
 ///   effect is left as it stands, because a shot must not interrupt an
@@ -2040,6 +2076,13 @@ pub fn fire_shell_step(world: &mut FireWorld<'_>) -> bool {
     *world.rng ^= x_hi as u16;
     *world.rng ^= (SHELL_MUZZLE_SCREEN_HI_TABLE[y_hi as usize] as u16) << 8;
     *world.rng ^= SHELL_MUZZLE_SCREEN_LO_TABLE[y_hi as usize] as u16;
+    // `$5E5B-$5E67`: the muzzle flash. `$5E45`/`$5E50` above already resolved the
+    // screen pointer to the muzzle's line, so a caller that owns the page gets the
+    // one-pixel XOR the machine writes next; a pageless caller does not, and loses
+    // nothing else.
+    if let Some(page) = world.screen.as_deref_mut() {
+        muzzle_flash_pass(page, x_hi, y_hi);
+    }
     // `$5E69-$5E78`: the fire tail. `LDA $6CD5` / `BMI $5E72` / `CMP #$01` /
     // `BNE $5E7B`: idle (any value >= $80) or effect 1 already running
     // re-arms at step 0; anything else sounding keeps the pair. Sits after
@@ -4889,7 +4932,6 @@ mod bomb_detonation_tests {
 }
 
 #[cfg(test)]
-#[cfg(test)]
 mod fire_shell_tests {
     use super::*;
 
@@ -5227,6 +5269,184 @@ mod fire_shell_tests {
         let mut rng = 0;
         let mut score = Bcd16::ZERO;
         fire(&mut shells, 53, 0, &mut rng, &mut score);
+    }
+
+    /// Runs `fire_shell_step` once over a page the caller owns. Everything else
+    /// is the shape the pageless `fire` helper uses.
+    fn fire_paged(
+        shells: &mut [Shell; SHELL_SLOTS],
+        gun_angle: u8,
+        rng: &mut u16,
+        score: &mut Bcd16,
+        page: &mut Screen,
+    ) -> bool {
+        let mut sound = [0xff, 0x00];
+        fire_paged_with_sound(shells, gun_angle, rng, score, page, &mut sound)
+    }
+
+    fn fire_paged_with_sound(
+        shells: &mut [Shell; SHELL_SLOTS],
+        gun_angle: u8,
+        rng: &mut u16,
+        score: &mut Bcd16,
+        page: &mut Screen,
+        sound: &mut [u8; 2],
+    ) -> bool {
+        let mut world = FireWorld {
+            shells,
+            gun_angle,
+            exploding_gun_counter: 0,
+            rng,
+            score,
+            screen: Some(page),
+            sound,
+        };
+        fire_shell_step(&mut world)
+    }
+
+    /// The scoreboard alone, drawn through the same entry the shot's own
+    /// `JSR $5BE6` uses — both the page a shot starts from (the old value, which
+    /// `$5BEC` erases) and the baseline the muzzle pixel has to sit on top of
+    /// (the new value, which `$5C0E` draws).
+    fn digits_only(score: Bcd16) -> Screen {
+        let mut page = Screen::new();
+        page.score_pass(score);
+        page
+    }
+
+    /// The page bytes a run left different from `base`, as page offsets.
+    fn page_delta(page: &Screen, base: &Screen) -> Vec<usize> {
+        page.page()
+            .iter()
+            .zip(base.page())
+            .enumerate()
+            .filter(|(_, (a, b))| a != b)
+            .map(|(offset, _)| offset)
+            .collect()
+    }
+
+    /// `$5E5B-$5E67`: the muzzle flash is **one** byte and **one** bit — `LDY
+    /// $4EDE,X` / `LDA $4FF6,X` / `EOR ($76),Y` / `STA ($76),Y`. Everything the
+    /// shot touched on the page besides that byte has to be the scoreboard the
+    /// same routine drew at `$5BEC`/`$5C0E`, so the delta over a digits-only page
+    /// is exactly one offset, and the value there is the digit byte with the
+    /// muzzle's own bit flipped.
+    #[test]
+    fn the_muzzle_flash_lights_exactly_one_pixel() {
+        let angle = 0x20u8;
+        let muzzle = usize::from(SHELL_MUZZLE_ANGLE_TABLE[usize::from(angle)]);
+        let x_hi = u16::from(SHELL_MUZZLE_X_TABLE[muzzle]);
+        let y_hi = SHELL_MUZZLE_Y_TABLE[muzzle];
+        let mut shells = [Shell::default(); SHELL_SLOTS];
+        let mut rng = 0xabcd;
+        let mut score = Bcd16::new(0x34, 0x12);
+        // The machine's starting point: the scoreboard the old value left on the
+        // page, so `$5BEC`'s first pass is a real erase and not a second draw.
+        let mut page = digits_only(score);
+        assert!(fire_paged(
+            &mut shells,
+            angle,
+            &mut rng,
+            &mut score,
+            &mut page
+        ));
+        let addr = Screen::pixel_addr(y_hi, x_hi);
+        let mask = x_pixel_mask(x_hi);
+        let base = digits_only(score);
+        assert_eq!(
+            page_delta(&page, &base),
+            vec![usize::from(
+                addr.wrapping_sub(crate::screen::HIRES_PAGE_BASE)
+            )],
+            "angle {angle:#04x}: the muzzle line/column is the only page byte the flash can reach"
+        );
+        assert_eq!(
+            page.byte_at(addr),
+            base.byte_at(addr) ^ mask,
+            "the flash XORs the muzzle bit into whatever the scoreboard drew there"
+        );
+        assert!(
+            page.probe_pixel(y_hi, x_hi),
+            "and the pixel reads lit afterwards"
+        );
+    }
+
+    /// The flash shares the drawer's merge, so it is a parity draw: the same
+    /// muzzle twice returns the page to what it was, and the contact answer the
+    /// primitive returns flips in step (`false` on a dark page, `true` the second
+    /// time because the page was lit under the pixel before the draw).
+    #[test]
+    fn the_muzzle_flash_is_a_parity_draw() {
+        let angle = 0x20u8;
+        let muzzle = usize::from(SHELL_MUZZLE_ANGLE_TABLE[usize::from(angle)]);
+        let x_hi = SHELL_MUZZLE_X_TABLE[muzzle];
+        let y_hi = SHELL_MUZZLE_Y_TABLE[muzzle];
+        let mut page = Screen::new();
+        assert!(
+            !muzzle_flash_pass(&mut page, x_hi, y_hi),
+            "a dark muzzle pixel reports no contact before the draw"
+        );
+        assert!(
+            muzzle_flash_pass(&mut page, x_hi, y_hi),
+            "the same muzzle a second time is drawing onto a lit pixel"
+        );
+        assert_eq!(
+            page.page(),
+            Screen::new().page(),
+            "XORed twice, the page is exactly what it was"
+        );
+    }
+
+    /// The page is the only thing `screen` adds: over the whole contract angle
+    /// range, the records, the RNG word, the score pair and the sound pair a
+    /// paged run leaves are byte-identical to a pageless one, and the page itself
+    /// carries the digits plus exactly the muzzle byte. That is what lets the
+    /// frame model hand a page to `fire_shell_step` without any state consequence.
+    #[test]
+    fn a_page_changes_no_fire_state_at_all() {
+        for angle in [4u8, 10, 0x20, 0x2c, 52] {
+            let muzzle = usize::from(SHELL_MUZZLE_ANGLE_TABLE[usize::from(angle)]);
+            let x_hi = u16::from(SHELL_MUZZLE_X_TABLE[muzzle]);
+            let y_hi = SHELL_MUZZLE_Y_TABLE[muzzle];
+            let mut bare_shells = [Shell::default(); SHELL_SLOTS];
+            let mut bare_rng = 0x9a7c;
+            let mut bare_score = Bcd16::new(0x34, 0x12);
+            let mut bare_sound = [0xff, 0x00];
+            let bare = fire_with_sound(
+                &mut bare_shells,
+                angle,
+                0,
+                &mut bare_rng,
+                &mut bare_score,
+                &mut bare_sound,
+            );
+            let mut paged_shells = [Shell::default(); SHELL_SLOTS];
+            let mut paged_rng = 0x9a7c;
+            let mut paged_score = Bcd16::new(0x34, 0x12);
+            let mut paged_sound = [0xff, 0x00];
+            let mut page = digits_only(paged_score);
+            let paged = fire_paged_with_sound(
+                &mut paged_shells,
+                angle,
+                &mut paged_rng,
+                &mut paged_score,
+                &mut page,
+                &mut paged_sound,
+            );
+            assert_eq!(bare, paged, "angle {angle:#04x}: fired flag");
+            assert_eq!(bare_shells, paged_shells, "angle {angle:#04x}: records");
+            assert_eq!(bare_rng, paged_rng, "angle {angle:#04x}: RNG word");
+            assert_eq!(bare_score, paged_score, "angle {angle:#04x}: score pair");
+            assert_eq!(bare_sound, paged_sound, "angle {angle:#04x}: sound pair");
+            let base = digits_only(paged_score);
+            assert_eq!(
+                page_delta(&page, &base),
+                vec![usize::from(
+                    Screen::pixel_addr(y_hi, x_hi).wrapping_sub(crate::screen::HIRES_PAGE_BASE)
+                )],
+                "angle {angle:#04x}: page footprint"
+            );
+        }
     }
 }
 

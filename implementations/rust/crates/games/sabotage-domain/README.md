@@ -566,6 +566,28 @@ calls the routine as the game does, subtrahend in A/X and a return stub on the s
 compares the whole 8 KiB over two hundred score/subtrahend pairs — from a dark page and
 from a live one seeded by the machine's own `$5C12`, so the erase is doing real work.
 
+P75b brings in the last writer that frame owns. `muzzle_flash_pass` is `$5E5B-$5E67`:
+`$5E45`/`$5E50` have already resolved the screen pointer from the muzzle's y-hi through
+`$4D5E`/`$4E1E` — the same pair `hires_line` is built from — and `$5E5B LDA $42F6,X` /
+`$5E5F LDY $4EDE,X` / `$5E62 LDA $4FF6,X` / `$5E65 EOR ($76),Y` / `$5E67 STA ($76),Y`
+XOR **one pixel**. The entry is `page.xor_draw(Screen::pixel_addr(y, x),
+&[x_pixel_mask(x)])`: the row table, the column law and the mask law are the ones the
+bomb and scoreboard passes already use, so there is no second copy of the geometry to
+drift. `fire_shell_step` calls it after the three RNG mixes and before the sound tail,
+when the caller owns a page.
+
+What that buys is the first whole-frame, whole-page witness for a frame that fires:
+`domain_fire_tests` runs the machine from `MAIN` over a dark page and compares all
+8 KiB with a domain page that ran the same frame with `screen` attached — **no exempt
+addresses** — and then sweeps that judgement over all 49 contract gun angles, each of
+which is a different line, column, bit and RNG trail. The same sweep reads the parity
+scoreboard: the pair goes `$3412` -> `$3312`, so `$5BEC` erases the digits the frame
+drew moments earlier, the three unchanged columns cancel, and exactly
+`SCORE_GLYPH_ROWS + 1` page bytes stay lit — the changed column's glyph rows plus the
+muzzle pixel. Domain-side, `a_page_changes_no_fire_state_at_all` pins that attaching a
+page changes nothing but the page: records, RNG word, score pair and sound pair are
+byte-identical to the pageless run at five angles, and the footprint is that one pixel.
+
 What it bought is visible in the harness: `domain_bomb_scan_tests` no longer excuses
 **any** page byte — every kill case compares the whole 8 KiB — and the thirteen bytes
 are *predicted*, from the glyph table and the suppression rule alone, before the machine
@@ -576,7 +598,10 @@ a constant somebody copied.
 Still out: `init_game` (`$5CEC`, the opening digits) and the para/flier/shrapnel tails
 still have no page in their frames, so a page the domain advances carries score digits only
 where a bomb kill or a shot moved them; and `redraw_gun` and the shell, shrapnel, para and
-flier drawers remain outside the domain.
+flier drawers remain outside the domain. The muzzle flash is no longer on that list — but
+the zero-exemption frame above is one seeded frame in which the fire leg is the page's only
+writer, not a statement about every frame, and page freshness across frames (P71) is still
+unmeasured.
 
 ## Snapshot shape
 

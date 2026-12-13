@@ -28,18 +28,23 @@
 //!
 //! Between the two `check_button` calls the machine runs `update_shrapnel`
 //! (`$52EE`), which spends the fourteen-step RNG chain even on an empty
-//! board — the domain side replays it with empty fragment records. The
-//! muzzle-flash XOR (`$5E5B-$5E67`, a screen write), the scoreboard
-//! redraws (`do_draw_score`, `$5BE0-$5BE2` plus HIRES) and the sound tail
-//! (`$6CD5/$6CD6`) stay out of the domain; the three RNG mixes and the BCD
-//! subtraction are the observable remainder.
+//! board — the domain side replays it with empty fragment records. The sound
+//! tail (`$6CD5/$6CD6`) stays out of this module's comparison — the frame's
+//! own sound player advances that pair, which is
+//! [`crate::domain_sound_wiring_tests`]' business; here it only has to show
+//! whether a tail armed it. What P75b brings **in** is the drawing: the
+//! muzzle-flash XOR (`$5E5B-$5E67`) and the scoreboard passes the fire leg's
+//! `JSR $5BE6` owns are now domain work ([`fire_shell_step`] with
+//! `screen: Some(..)`), and
+//! [`a_fire_frame_draws_the_muzzle_and_the_scoreboard_and_nothing_else`]
+//! compares the whole 8 KiB page for exactly that reason.
 
 use crate::{SemanticMachine, MAIN};
 use sabotage_domain::{
     check_button_step, fire_shell_step, update_shrapnel, Bcd16, ButtonWorld, FireWorld, Fixed8x8,
-    Shell, Shrapnel, SHELL_MUZZLE_ANGLE_TABLE, SHELL_MUZZLE_SCREEN_HI_TABLE,
-    SHELL_MUZZLE_SCREEN_LO_TABLE, SHELL_MUZZLE_X_TABLE, SHELL_MUZZLE_Y_TABLE, SHELL_SLOTS,
-    SHRAPNEL_SLOTS,
+    Screen, Shell, Shrapnel, HIRES_PAGE_BASE, HIRES_PAGE_SIZE, SCORE_GLYPH_ROWS,
+    SHELL_MUZZLE_ANGLE_TABLE, SHELL_MUZZLE_SCREEN_HI_TABLE, SHELL_MUZZLE_SCREEN_LO_TABLE,
+    SHELL_MUZZLE_X_TABLE, SHELL_MUZZLE_Y_TABLE, SHELL_SLOTS, SHRAPNEL_SLOTS,
 };
 
 const SHELL_BASE: u16 = 0x42f5;
@@ -152,9 +157,20 @@ impl FireSeed {
     }
 }
 
-/// Apply the steps the frame runs, in machine order, and run the machine
-/// frame; diff the full board and return the domain-side result.
-fn diff_case(name: &str, seed: &FireSeed) -> ([Shell; SHELL_SLOTS], u8, Bcd16, u16) {
+/// Apply the steps the frame runs, in machine order, to the domain's own state.
+///
+/// The page is a parameter because it is the seam P75b opens: with `Some(page)`
+/// the fire legs draw where the machine draws — the one-pixel muzzle flash at
+/// `$5E5B-$5E67` and the scoreboard pair at `$5BEC`/`$5C0E` — and with `None`
+/// exactly the same records, RNG word, score pair and sound pair come out with no
+/// page work, which `sabotage_domain`'s `a_page_changes_no_fire_state_at_all` pins
+/// across the angle range. [`diff_case`] uses `None` because those cases diff RAM;
+/// the page case uses `Some` and diffs the page.
+fn domain_fire_frame(
+    name: &str,
+    seed: &FireSeed,
+    page: &mut Option<Screen>,
+) -> ([Shell; SHELL_SLOTS], u8, Bcd16, u16) {
     let mut expected_shells = seed.shells;
     let mut rng = seed.rng;
     let mut score = seed.score;
@@ -180,7 +196,7 @@ fn diff_case(name: &str, seed: &FireSeed) -> ([Shell; SHELL_SLOTS], u8, Bcd16, u
             exploding_gun_counter: seed.gun_timer,
             rng: &mut rng,
             score: &mut score,
-            screen: None,
+            screen: page.as_mut(),
             sound: &mut sound,
         });
     }
@@ -205,7 +221,7 @@ fn diff_case(name: &str, seed: &FireSeed) -> ([Shell; SHELL_SLOTS], u8, Bcd16, u
             exploding_gun_counter: seed.gun_timer,
             rng: &mut rng,
             score: &mut score,
-            screen: None,
+            screen: page.as_mut(),
             sound: &mut sound,
         });
     }
@@ -214,6 +230,13 @@ fn diff_case(name: &str, seed: &FireSeed) -> ([Shell; SHELL_SLOTS], u8, Bcd16, u
         if seed.armed() { [1, 0] } else { [0xff, 0x00] },
         "{name}: a shot arms 1/0 over an idle pair, a frame without one does not"
     );
+    (expected_shells, counter, score, rng)
+}
+
+/// Run [`domain_fire_frame`] pageless, run the machine frame, and diff the bytes
+/// the routine and its callers own in RAM.
+fn diff_case(name: &str, seed: &FireSeed) -> ([Shell; SHELL_SLOTS], u8, Bcd16, u16) {
+    let (expected_shells, counter, score, rng) = domain_fire_frame(name, seed, &mut None::<Screen>);
 
     let mut m = SemanticMachine::new();
     seed_machine(&mut m, seed);
@@ -454,4 +477,178 @@ fn the_high_angle_boundary_allocates_at_its_muzzle() {
     assert_eq!(counter, 0x0b);
     assert_eq!(score, Bcd16::new(0x33, 0x12));
     assert_eq!(rng, 0xc308);
+}
+
+/// Run one machine frame from `seed` over a **dark** page, and compare the whole
+/// 8 KiB against a domain page that ran the same frame with `screen: Some(..)`.
+/// Returns the domain page and the shared lit footprint.
+///
+/// Both sides start dark, so the domain cannot pass by inheriting a page the
+/// machine drew: any byte the machine lights that the domain does not draw shows
+/// up as a mismatch, and any byte the domain draws that the machine does not shows
+/// up the same way. Nothing is excused.
+fn assert_fire_frame_page(seed: &FireSeed) -> (Screen, Vec<u16>) {
+    let mut page = Some(Screen::new());
+    let (shells, _, _, _) = domain_fire_frame("fired frame", seed, &mut page);
+    let page = page.take().expect("the frame hands its page back");
+    assert!(
+        shells.iter().any(|shell| shell.active != 0),
+        "angle {:02X}: this seed is one that fires",
+        seed.gun_angle
+    );
+
+    let mut m = SemanticMachine::new();
+    seed_machine(&mut m, seed);
+    m.button_down(0, seed.paddle_buttons[0]);
+    m.button_down(1, seed.paddle_buttons[1]);
+    m.set_paddle(0, 0.0);
+    m.set_paddle(1, 0.0);
+    for addr in 0x2000..0x4000u16 {
+        m.poke(addr, 0);
+    }
+    m.cpu.pc = MAIN;
+    m.cpu.sp = 0xfd;
+    m.cpu.crashed = false;
+    m.cpu.reset_pending = false;
+    m.cpu.pending_nmi = false;
+    m.cpu.pending_irq = false;
+    let end = m.run_frame(4_000_000);
+    assert_eq!(
+        end, MAIN,
+        "angle {:02X}: the frame did not return to the boundary (pc=${end:04X})",
+        seed.gun_angle
+    );
+
+    let mismatched: Vec<String> = (0x2000..0x4000u16)
+        .filter(|addr| m.peek(*addr) != page.byte_at(*addr))
+        .take(8)
+        .map(|addr| {
+            format!(
+                "${addr:04X}: machine ${:02X}, domain ${:02X}",
+                m.peek(addr),
+                page.byte_at(addr)
+            )
+        })
+        .collect();
+    assert!(
+        mismatched.is_empty(),
+        "angle {:02X}: whole-page diff, no exemptions — {}",
+        seed.gun_angle,
+        mismatched.join("; ")
+    );
+    let lit = (0x2000..0x4000u16)
+        .filter(|addr| m.peek(*addr) != 0)
+        .collect();
+    assert_eq!(
+        lit,
+        (0..HIRES_PAGE_SIZE)
+            .filter(|offset| page.page()[*offset] != 0)
+            .map(|offset| HIRES_PAGE_BASE + offset as u16)
+            .collect::<Vec<u16>>(),
+        "angle {:02X}: the lit footprint is the same set",
+        seed.gun_angle
+    );
+    (page, lit)
+}
+
+/// The muzzle entry the gun's current angle aims at.
+fn muzzle_of(angle: u8) -> (u16, u8) {
+    let index = usize::from(SHELL_MUZZLE_ANGLE_TABLE[usize::from(angle)]);
+    (
+        u16::from(SHELL_MUZZLE_X_TABLE[index]),
+        SHELL_MUZZLE_Y_TABLE[index],
+    )
+}
+
+/// P75b: the fire frame read as a **drawing** frame. This seed lets exactly one
+/// routine touch the page — `fire_shell`, whose muzzle flash (`$5E5B-$5E67`) and
+/// whose `JSR $5BE6` scoreboard passes are now domain work — so a dark machine page
+/// and a dark domain page have to agree over the full 8 KiB with **no exempt
+/// addresses**. That is the difference from the RAM cases above: those ask whether
+/// the records match; this asks whether a frame leaves any page change the domain
+/// cannot account for.
+#[test]
+fn a_fire_frame_draws_the_muzzle_and_the_scoreboard_and_nothing_else() {
+    let seed = FireSeed::new(0, 0x20, 0);
+    let (page, lit) = assert_fire_frame_page(&seed);
+
+    // Non-vacuity, part one: the flash is really on the page, at the address the
+    // domain's own geometry names for the muzzle (`$7d`, `$9c` at angle `$20`).
+    let (muzzle_x, muzzle_y) = muzzle_of(seed.gun_angle);
+    let addr = Screen::pixel_addr(muzzle_y, muzzle_x);
+    assert!(
+        page.byte_at(addr) != 0,
+        "the muzzle pixel ${addr:04X} is lit: the flash was drawn"
+    );
+
+    // Non-vacuity, part two — and a fact about the scoreboard worth writing down.
+    // The pair goes `$3412` to `$3312`, so `$5BEC` erases the digits the frame's own
+    // first pass put down and `$5C0E` draws the new ones: the three columns that did
+    // not change cancel exactly, and what stays lit is the **changed** column's glyph
+    // rows plus the one muzzle pixel. The page is a parity surface, and the frame
+    // proves it end to end rather than in a drawer test.
+    assert_eq!(lit.len(), SCORE_GLYPH_ROWS + 1, "lit footprint: {lit:04X?}");
+    let on_scoreboard = |addr: u16| {
+        (180..189u8).any(|row| {
+            let base = sabotage_domain::hires_line(row);
+            base <= addr && addr < base + 40
+        })
+    };
+    assert_eq!(
+        lit.iter().filter(|addr| on_scoreboard(**addr)).count(),
+        SCORE_GLYPH_ROWS,
+        "the changed column's glyph rows"
+    );
+    assert!(
+        !on_scoreboard(addr),
+        "the muzzle line ${addr:04X} sits outside the scoreboard rows, so the two footprints are separate witnesses"
+    );
+}
+
+/// The same comparison over the routine's whole contract input: every gun angle
+/// the game can aim (the `4..=52` window `$5DEA` admits) is a different muzzle
+/// entry, a different line, column and bit, and a different RNG trail. All 49
+/// frames come out with the same zero-exemption page agreement, so the muzzle leg
+/// is not tuned to the one angle the other cases use.
+#[test]
+fn every_aimed_gun_angle_fire_frame_draws_only_the_muzzle_and_the_digits() {
+    for angle in 4u8..=52 {
+        let seed = FireSeed::new(0, angle, 0);
+        let (page, lit) = assert_fire_frame_page(&seed);
+        let (muzzle_x, muzzle_y) = muzzle_of(angle);
+        let addr = Screen::pixel_addr(muzzle_y, muzzle_x);
+        assert_ne!(page.byte_at(addr), 0, "angle {angle:#04x}: the flash");
+        assert_eq!(
+            lit.len(),
+            SCORE_GLYPH_ROWS + 1,
+            "angle {angle:#04x}: lit footprint {lit:04X?}"
+        );
+    }
+}
+
+/// `$5E45`/`$5E50` build the muzzle's page pointer from `$4D5E`/`$4E1E` — the same
+/// pair [`hires_line`](sabotage_domain::hires_line) is built from, both pinned
+/// against RAM in this module and in [`crate::domain_screen_pin_tests`]. Stated
+/// here anyway because [`sabotage_domain::muzzle_flash_pass`] reuses
+/// [`Screen::pixel_addr`] instead of carrying a second copy of the geometry: if the
+/// fire leg's pair ever stops being the row table, the leg that depends on it fails
+/// first.
+#[test]
+fn the_muzzle_screen_pointer_is_the_hires_row_table() {
+    assert_eq!(
+        SHELL_MUZZLE_SCREEN_HI_TABLE.len(),
+        SHELL_MUZZLE_SCREEN_LO_TABLE.len()
+    );
+    for (row, (&hi, &lo)) in SHELL_MUZZLE_SCREEN_HI_TABLE
+        .iter()
+        .zip(&SHELL_MUZZLE_SCREEN_LO_TABLE)
+        .enumerate()
+    {
+        let row = u8::try_from(row).expect("the muzzle table stays inside a byte row");
+        assert_eq!(
+            u16::from(hi) << 8 | u16::from(lo),
+            sabotage_domain::hires_line(row),
+            "row {row}: the fire leg's pointer is not the row table"
+        );
+    }
 }

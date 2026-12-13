@@ -1,5 +1,22 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-13 P75b sabotage-domain D4 第六十七片：**枪口闪进域 ⇒ 开火帧第一次整页零豁免对拍**（`muzzle_flash_pass` ＋ `domain_fire_tests` 3 例，含 49 个枪角扫描）
+
+- **动机（P75a 末尾点名的那一条）**：开火帧的整页对拍只剩 `$5E5B-$5E67` 一个未建模画手挡着。本批把它建进域，于是**第一次**有了一条"从 `MAIN` 起跑整帧、整页 8 KiB 零豁免"的机器证人。
+- **机器读法**：`$5E2B` 用 angle 查 `$469D` 得 muzzle index → `$5E83/$5E84` 给 x_hi/y_hi；`$5E45/$5E50` 用 y_hi 查 `$4D5E/$4E1E` 组出页指针 `$77:$76`（**三次 RNG 混恰好骑在这两次读上**，所以混和画本就属于同一条腿）；`$5E5B LDA $42F6,X / $5E5E TAX / $5E5F LDY $4EDE,X / $5E62 LDA $4FF6,X / $5E65 EOR ($76),Y / $5E67 STA ($76),Y` ⇒ **单字节 XOR 一个像素**，之后没人再读它（留下的标志到 `$5E69` 已死）。
+- **域入口 `muzzle_flash_pass(page, x_hi, y_hi)`**＝`page.xor_draw(Screen::pixel_addr(y, x), &[x_pixel_mask(x)])`：**复用**记分板遍/炸弹遍那套几何，不抄第二份行表；`fire_shell_step` 在三次 RNG 混之后、声音尾之前调它（仅当 `screen` 是 `Some`）。
+- ★**证了什么（语义侧）**：`a_fire_frame_draws_the_muzzle_and_the_scoreboard_and_nothing_else`＝两侧都从**暗页**出发、整帧跑完、**整页 8 KiB 零豁免**逐字节相同；`every_aimed_gun_angle_fire_frame_draws_only_the_muzzle_and_the_digits`＝同一判据扫遍 `4..=52` **全部 49 个合法枪角**（每角行/列/位不同、RNG 链不同）全绿 ⇒ 不是为某一个角调出来的。为让页面能进这条 replay，把 `diff_case` 里的域侧重播抽成 `domain_fire_frame(name, seed, page)`，旧 8 例照旧走 `&mut None`。
+- ★**顺带量到记分板是 parity 面**：这一帧分数 `$3412 → $3312`，`$5BEC` 擦掉本帧第一遍画的数字、`$5C0E` 再画 ⇒ **没变的那三列正好抵消**，页上剩的亮点恰好＝变了那一列的 7 行字形 ＋ 枪口 1 个像素＝**8 字节**（写死等号断言，不是"≥ 若干"）。
+- ★**页面不改状态**：域单测 `a_page_changes_no_fire_state_at_all` 在 5 个枪角上逐字节比 `Some`/`None` 两路的 records／RNG／分数／声音**全等**，页面足迹恰为那一个像素；`the_muzzle_flash_lights_exactly_one_pixel`（差集恰为单地址、值＝记分板字节 `^` 掩码）；`the_muzzle_flash_is_a_parity_draw`（同位再画回到暗页，`xor_draw` 的接触答案随之翻转）。
+- `the_muzzle_screen_pointer_is_the_hires_row_table`：把"开火腿那对指针就是行表"钉在它**被依赖的地方**（165 条逐行等于 `hires_line`）——`muzzle_flash_pass` 复用几何这件事的前提。
+- **P75a 的接线证人被本批改了预期，这正是改动的意义**：`the_fire_leg_pays_its_scoreboard_through_a_page_it_is_given` 从前断言"一火之后页面恰等于新数字"，现在＝新数字 **＋枪口像素**，而且预期是**从枪口表＋行表＋掩码律自己算出来的**（不调 `muzzle_flash_pass`，免得自己证自己）；连开两火时同一枪口的第二闪把第一闪擦掉 ⇒ 页上又只剩数字。
+- **顺手**：`fire_shell_step` 文档里"屏幕指针与枪口闪留在域外"改写为现状；`FireWorld::screen` 字段文档列出这条腿现在画两样东西；`fire_shell_tests` 上重复的 `#[cfg(test)]` 去掉。
+- **门禁**：**domain lib 319（316+3）**／**semantic lib 343（340+3）**／集成 `golden`·`smoke`·`tape_digest` 各 1／fmt `--check` 净／clippy `-p sabotage-domain --all-targets` **0** 且 `-p sabotage-semantic --all-targets` 指到本批文件 **0**（顺带清掉本模块 3 处 `useless_conversion`）／`cargo doc -p sabotage-domain --no-deps` **20**＝基线／`bash tools/check_generated.sh` 两 OK。
+- **本批不证明**：★"开火腿是这帧唯一画手"是**这张种子**的性质（`$4263=0` 关掉 `update_shells`、`$42E8=0`、`redraw_gun` 走 `BEQ` 空转），不是整局每一帧的性质；伞兵／飞机／破片／`redraw_gun`／`init_game` 画手仍在域外；`clock::tick` 整帧仍不带页面（fire leg 传 `None`）；页面跨帧新鲜度（P71）没做；枪口像素与记分板字形**重叠**的情形在这张种子里不存在（行 `$9C`＝156 对 180-186），因此没测过。
+- **写集**：`sabotage-domain/src/{updates.rs（入口＋接线＋3 例＋两处文档）、lib.rs(导出)}` ＋ `sabotage-semantic/src/{domain_fire_tests.rs（抽出 `domain_fire_frame`、＋3 例、模块头改写）、domain_score_reduce_tests.rs（1 例预期升级）}` ＋ `sabotage-domain/README.md` ＋ 评估文档 P75b 段 ＋ 本段。**没碰** `doubledragon_js/**`、`double-dragon-ii/**`、仓库根 `HANDOFF.md`、`crates/machine/**`。
+- **下一步**：(a) 开火帧的**跨帧**新鲜度（连续两帧：本帧动过的地址集合恰等上一帧足迹，再下一帧一动不动——照 P74f 三段判据）；(b) `init_game $5CEC` 开局分数；(c) `redraw_gun $4624`；(d) 伞兵/飞机/炮弹腿带页面。
+
+
 ## 2026-12-13 P75a sabotage-domain D4 第六十六片：**扣分腿带上页面**——`reduce_score`（`$5BE6-$5C11`）进域，借位钳位是**页面事件**，开火那一腿自己画/擦（`domain_score_reduce_tests` 6 例 ＋ 域单测 3 例）
 
 - **动机（P74g 末尾点名的两条之一）**：画手钉死之后剩"谁调用它并把页面带进来"——`reduce_score`（每一火 `-1`，`$5E7B JSR`）与 `init_game`（开局画分数）。本批做前一条：它已经有整帧对拍的邻居（`domain_fire_tests` 逐帧比 `$42EB/$42EC`），差的只是页面。

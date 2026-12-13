@@ -1455,6 +1455,18 @@ P74g 钉的是画手，剩下的问题是"谁调用它并把页面带进来"。�
 门禁：**domain lib 316（313+3）**／**semantic lib 340（334+6）**／集成三件各 1／fmt 净／clippy `-p sabotage-domain --all-targets` **0** 且 `-p sabotage-semantic --all-targets` 指到本批文件 **0**／`cargo doc -p sabotage-domain --no-deps` **20**＝基线／`check_generated.sh` 两 OK。
 本批**不**证明：`init_game`（`$5CEC`）开局画分数的页面后果；伞兵/飞机/炮弹/破片加分腿仍走无页 `increase_score`；`clock::tick` 整帧仍不带页面；★开火帧的**整页**对拍仍做不到——`$5E5B-$5E67` 枪口闪是未建模画手，故机器侧证据用直接调用而非整帧；`redraw_gun` 与其余画手；`$41E8` 尾；页面新鲜度（P71）。
 
+**—P75b 落地（枪口闪进域：`$5E5B-$5E67` ＝ `muzzle_flash_pass`，开火帧第一次**整页零豁免**对拍，并扫遍 49 个合法枪角）**：
+P75a 留的话是"开火帧的整页对拍仍做不到——`$5E5B-$5E67` 枪口闪是未建模画手"。本批补上这一个画手，于是那条判据第一次成立。
+机器侧：`$5E45/$5E50` 用 muzzle 的 y_hi 查 `$4D5E/$4E1E` 组出页指针（三次 RNG 混正是骑在这两次读上，所以混与画同属一条腿），`$5E5B LDA $42F6,X`/`$5E5E TAX`/`$5E5F LDY $4EDE,X`/`$5E62 LDA $4FF6,X`/`$5E65 EOR ($76),Y`/`$5E67 STA ($76),Y` ⇒ **单字节 XOR 一个像素**，之后无人再读。
+域入口 `muzzle_flash_pass(page, x_hi, y_hi)` ＝ `page.xor_draw(Screen::pixel_addr(y, x), &[x_pixel_mask(x)])`：**复用**记分板遍与炸弹遍的几何，域里没有第二份行表；`fire_shell_step` 在三次混之后、声音尾之前调用它（`screen` 为 `Some` 时）。
+★语义侧 `domain_fire_frame(name, seed, page)`（从 `diff_case` 抽出，旧 8 例仍走 `None`）之后：`a_fire_frame_draws_the_muzzle_and_the_scoreboard_and_nothing_else` 两侧都从**暗页**起跑整帧、**整页 8 KiB 零豁免**逐字节相同；
+`every_aimed_gun_angle_fire_frame_draws_only_the_muzzle_and_the_digits` 把同一条判据扫遍 `4..=52` **49 个枪角**（行／列／位与 RNG 链逐角不同）全绿——不是为单个角调出来的。
+★顺带被量出来的是记分板的 parity 性质：本帧 `$3412 → $3312`，`$5BEC` 擦掉本帧第一遍画的数字、`$5C0E` 画新的 ⇒ 未变的那三列**正好抵消**，页上亮点恰好＝变化那一列的 7 行字形 ＋ 枪口 1 像素＝**8 字节**（等号断言）。
+域单测三例把"页面只是页面"钉死：`a_page_changes_no_fire_state_at_all`（5 个枪角上 `Some`/`None` 两路的 records／RNG／分数／声音逐字节全等，页面足迹恰为那一个像素）、`the_muzzle_flash_lights_exactly_one_pixel`（差集恰为单地址、值＝记分板字节 `^` 掩码）、`the_muzzle_flash_is_a_parity_draw`（同位再画回到暗页，接触答案翻转）；另有 `the_muzzle_screen_pointer_is_the_hires_row_table` 把"开火腿的指针＝行表"钉在被依赖处。
+P75a 的接线证人 `the_fire_leg_pays_its_scoreboard_through_a_page_it_is_given` **预期被升级**：一火后页面＝新数字 **＋枪口像素**，预期由枪口表＋行表＋掩码律算出（不调 `muzzle_flash_pass`，避免自证），两火之后同位第二闪把第一闪擦掉。
+门禁：**domain lib 319（316+3）**／**semantic lib 343（340+3）**／集成三件各 1／fmt 净／clippy `-p sabotage-domain --all-targets` **0** 且 `-p sabotage-semantic --all-targets` 指到本批文件 **0**／`cargo doc -p sabotage-domain --no-deps` **20**＝基线／`check_generated.sh` 两 OK。
+本批**不**证明：★"开火腿是这一帧唯一的画手"只属于这张种子（`$4263=0` 关 `update_shells`、`$42E8=0`、`redraw_gun` 空转），不是整局每帧的性质；伞兵／飞机／破片／`redraw_gun`／`init_game` 画手仍在域外；`clock::tick` 整帧仍不带页面；页面跨帧新鲜度（P71）未做；枪口像素与字形**重叠**的分支（行 `$9C` 对 180-186）在本种子里不存在，故未测。
+
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。
 

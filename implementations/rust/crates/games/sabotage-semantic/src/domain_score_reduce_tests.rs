@@ -22,8 +22,9 @@
 
 use crate::SemanticMachine;
 use sabotage_domain::{
-    fire_shell_step, reduce_score_with_screen, Bcd16, FireWorld, Screen, Shell, SCORE_FIRST_COLUMN,
-    SCORE_ROW_BASES, SHELL_SLOTS,
+    fire_shell_step, reduce_score_with_screen, x_pixel_mask, Bcd16, FireWorld, Screen, Shell,
+    SCORE_FIRST_COLUMN, SCORE_ROW_BASES, SHELL_MUZZLE_ANGLE_TABLE, SHELL_MUZZLE_X_TABLE,
+    SHELL_MUZZLE_Y_TABLE, SHELL_SLOTS,
 };
 
 /// The routine's entry. A `step()` runs it whole (see the module header).
@@ -279,9 +280,15 @@ fn the_fire_leg_pays_its_scoreboard_through_a_page_it_is_given() {
     // The wiring, not just the arithmetic: `fire_shell_step` with `screen:
     // Some(..)` runs `$5E7B`'s `JSR $5BE6`, whose two draws have to land on the
     // caller's page. Seed the page with the **old** digits, so the erase is doing
-    // real work, and check what a shot leaves: the new digits and nothing else.
-    // Then fire again — two shots in a row is the chain the scoreboard actually
-    // lives through.
+    // real work, and check what a shot leaves.
+    //
+    // P75b changed the expected answer here, and the change is the point: the same
+    // routine also XORs its one-pixel muzzle flash at `$5E5B-$5E67`, so a shot's
+    // page is the new digits **plus** that pixel. The flash is predicted from the
+    // muzzle tables, the row table and the mask law — not by calling
+    // `muzzle_flash_pass`, which would make the test predict itself.
+    // Then fire again: two shots in a row is the chain the scoreboard actually
+    // lives through, and at an unchanged angle the second flash erases the first.
     let mut screen = Screen::new();
     let mut score = Bcd16::new(0x34, 0x12);
     let mut rng = 0xabcdu16;
@@ -313,12 +320,17 @@ fn the_fire_leg_pays_its_scoreboard_through_a_page_it_is_given() {
 
     fire(&mut screen, &mut score);
     assert_eq!(score, Bcd16::new(0x33, 0x12), "a shot costs one BCD unit");
+    let entry = usize::from(SHELL_MUZZLE_ANGLE_TABLE[0x20]);
+    let flash_x = u16::from(SHELL_MUZZLE_X_TABLE[entry]);
+    let flash_y = SHELL_MUZZLE_Y_TABLE[entry];
+    let flash_addr = Screen::pixel_addr(flash_y, flash_x);
     let mut expected = Screen::new();
     expected.score_pass(score);
+    expected.xor_draw(flash_addr, &[x_pixel_mask(flash_x)]);
     assert_eq!(
         screen.page(),
         expected.page(),
-        "one shot leaves exactly the new digits on the page"
+        "one shot leaves the new digits and the muzzle pixel, and nothing else"
     );
 
     fire(&mut screen, &mut score);
@@ -332,7 +344,7 @@ fn the_fire_leg_pays_its_scoreboard_through_a_page_it_is_given() {
     assert_eq!(
         screen.page(),
         expected.page(),
-        "two shots in a row leave the second frame's digits, not their XOR"
+        "two shots in a row leave the second frame's digits, not their XOR, and the second flash at the same muzzle erases the first"
     );
 }
 
