@@ -1,5 +1,21 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-13 P74g sabotage-domain D4 第六十五片：**分数画手脱离帧模型单独调用**——100 个分数逐个整页零豁免 ＋ 前导零阶梯 ＋ "再画一次就是擦"被量出来（`domain_score_draw_tests` 4 例）
+
+- **动机（P74e-1 留下的那一半）**：P74e 把 `Screen::score_pass` 放进击杀**那一帧**里对拍，样本是"一个分数、一次 `+$19`、动了哪 13 个字节"——画手的规矩是从一次击杀里**推**出来的。本批把帧整个丢掉：暗页、 poke 分数、在 `jsr` 该留返回地址的地方摆一个桩，直接 `pc=$5C12`，然后**扫一片输入空间**，让画手自己的契约（nibble 顺序、前导零规则、七行、步长 8 的字形表）被**直接**钉住。
+- **调用方式（照游戏那样摆栈，不是造一个测试专用入口）**：`enter()` 置 `$42EB/$42EC`、清 `crashed/reset_pending/pending_nmi/pending_irq`、`sp=$FD`、`$01FE/$01FF = $0300-1`（`Cpu::pull` 先 `sp+1` 再读 ⇒ 桩地址写 `RETURN_STUB-1`）、`pc=$5C12`；**一个 `step()` 跑完整条例程**，回到 `$0300` 桩即停。为什么一个 `step()` 等于一整条 routine：`$5C12` 是后端 `semantic_routines.rs` 的 **routine 级融合臂**之一，而该臂与 `generated.rs` 指令流的等价由 `routine_equiv_tests`（`entry: 0x5C12`，用例 `zero`/`one`/`ninety-nine`/`max-bcd`/`all-ones`/`random0..2`）钉住 ⇒ **等价性钉在那儿，本模块钉的是"域 ⇄ 那条例程"在输入空间上的一致**，不重复钉等价。
+- ★**用例一 `a_sweep_of_scores_draws_the_same_page_as_the_domain`**：`VALUES` 十个值（`$00/$01/$09/$10/$19/$20/$42/$61/$90/$99`＝抑制边界＋单低 nibble＋单高 nibble＋击杀能产生的位＋BCD 极值）做 **10×10＝100** 个分数，逐个**整页 8 KiB 零豁免**逐字节对拍（比较范围写死 `0x2000..0x4000`，失败时打印前 8 处 `机器 $xx / 域 $xx`）；`cases` 由循环计数并断言 `==100`（"是乘积不是硬列 100 条"）；末了断言页面**非全暗**，防止"两边都空所以相同"这种假绿。
+- ★**用例二 `the_leading_zero_rule_ladders_one_column_at_a_time`**：前导零抑制一次只加一列——`($00,$00)`→**7** 字节、`($01,$00)`→**7**、`($10,$00)`→**14**、`($00,$01)`→**21**、`($00,$10)`→**28**（每档再各自整页零豁免比一遍）。零分是唯一的例外：**个位仍画**（`$5C49 CPY #$14` 放行），所以 `$00$00` 那档的亮点集合**恰好等于** `SCORE_ROW_BASES + ($11+3)` 七个地址，且逐行等于 `SCORE_GLYPHS[row]`。
+- ★**用例三 `drawing_the_same_score_twice_leaves_a_dark_page`**：P74e 那句"擦掉旧数字＝拿同一入口再跑一遍"此前是**推导**，这里**量**出来——`draw_again` **不清页面**，同分第二次调用后整页非零字节数**恰好为 0**（域侧同样再跑一次 `score_pass` 后 `page()` 全零），三个分数各自成立（`$42$09`、`$99$99`、零分）。理由就是机器侧 `$5BE2` 每次入口清零 ⇒ **无跨调用状态** ＋ XOR 合并自反，所以域里不需要"第二种擦除操作"。
+- **用例四 `a_non_decimal_nibble_draws_whatever_ram_holds_at_the_stride`**：`$42EB=$A5` ⇒ 十位取到 **index 15**，`X=15*8` 越过字形表尾（先断言 `GLYPH_TABLE+15*8+6 >= $5CEC`，即这条读**确实**跑出表外才让用例有意义），机器把 RAM 里的字节**照画**（七行逐行等于 `$5CF5..` 的读数），个位仍是真数字照常画 ⇒ 全页亮点 **14** 字节。机器在这段**没有契约**；域里 `score_pass` 的选择是 **panic**（域单测钉住），本用例钉的是"这个 panic 有机器侧依据，不是拍脑袋"。
+- ★**口径钉住（下批别再推反）**：`Bcd16::new(lo, hi)` 里 **`lo = $42EB` ＝ 右边两位**、`hi = $42EC` ＝ 左边两位 ⇒ 列映射是 `$11 ← hi>>4`、`$12 ← hi&$0F`、`$13 ← lo>>4`、`$14 ← lo&$0F`（`SCORE_FIRST_COLUMN + 2/3` 在本模块里就是十位/个位）。
+- **顺手**：本模块清掉 6 处 `clippy::useless_conversion`（`usize::from(SCORE_GLYPH_ROWS)`——`SCORE_GLYPH_ROWS` 本来就是 `usize`），`clippy -p sabotage-semantic --all-targets` 指到本文件的行数 **0**。
+- **本批不证明**：★只钉了**画手本身**——`increase_score`（`$5BB8`）之外的调用者仍然没有带页面的路径：`reduce_score`（`$5BE6`，每开一火扣 1，体内两次调它）与 `init_game`（`$5CEC`，开局把分数画上去）的页面后果照旧未建模；融合臂⇄指令流的等价（`routine_equiv_tests` 的事）不在本模块重复；域里的 `SCORE_GLYPHS` 是**开机快照**，机器那张表是 **RAM**（游戏把代码抄过去当表用），两者逐字节相同由 P74e 的 `domain_screen_pin_tests` 钉，本模块不重新钉 ROM/RAM；伞兵/飞机/炮弹/`redraw_gun` 画手、`$41E8` 尾在帧内的位置、别的帧里 `lit()` 的构成，一概没碰。
+- **门禁**：**semantic lib 334（330+4）**／domain lib **313**（本批零改动）／集成 `golden`·`smoke`·`tape_digest` 各 1／`cargo fmt -p sabotage-domain -p sabotage-semantic -- --check` 净／clippy `-p sabotage-domain --all-targets` **0** 且 `-p sabotage-semantic --all-targets` 指到本批文件的行数 **0**（其余告警属 `crates/machine/**` 与 Linnaeus 在飞的 `domain_frame_head_tests.rs`）／`cargo doc -p sabotage-domain --no-deps` **20**＝基线／`bash tools/check_generated.sh` 两 OK。
+- **写集**：`sabotage-semantic/src/domain_score_draw_tests.rs`（新建 262 行、4 例）＋ `sabotage-semantic/src/lib.rs`（`#[cfg(test)] mod` 一行）＋ 评估文档 P74g 段 ＋ 本段。**没碰** `doubledragon_js/**`、`double-dragon-ii/**`、仓库根 `HANDOFF.md`、`crates/machine/**`。
+- **下一步（顺序不变）**：(a) 把带页面的分数路径接到别的加分腿（伞兵 `+2`、飞机/破片尾 `+5`）与 `reduce_score`/`init_game`——画手已钉，剩"谁调用它并把页面带进来"；(b) 页面新鲜度推到伞兵/飞机/炮弹（跨帧对拍，P74f 的三段判据形状可照抄）；(c) `$41E8` 尾进帧模型；(d) `redraw_gun`（`$4624`，也是融合臂）等其余画手。
+
+
 ## 2026-12-13 P74f sabotage-domain D4 第六十四片：**退休那一步的页面跨帧账**——被击杀与被引爆的弹都欠下一帧一次擦除，只欠一次（机器整帧⇄域整帧，零豁免，3–4 帧连拍）
 
 - **动机（用户在评估里点名的那格）**：P74c 的四帧对拍里"要擦除的那一格"是人手工摆出来的 `retiring` 槽——擦除是**输入**。本批把退休变成**帧内发生的事件**（击杀／引爆），让"欠账"和"还账"都在帧模型里跑，两边各自连跑几帧再逐字节比。这就是页面新鲜度在"实体死亡"这一格上的证据。

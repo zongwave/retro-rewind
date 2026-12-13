@@ -55,6 +55,8 @@ mod domain_rules_tests;
 #[cfg(test)]
 mod domain_saboteur_tests;
 #[cfg(test)]
+mod domain_score_draw_tests;
+#[cfg(test)]
 mod domain_screen_drawleg_tests;
 #[cfg(test)]
 mod domain_screen_pin_tests;
