@@ -6963,3 +6963,23 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 
 本段纯追加 25/0（首版自述写成 22/0，`git diff --numstat` 实测 25/0；自述行数也要有证人）。纪律不变：R-MOVE-2/3 不命名、`Game::tick()` 不连、sabotage 零改动零 stage、`implementations/rust/**` 属领域线。
 
+
+## 第三十九段（本批＝P5b59 臂归属账＝多臂写手站这一次写的是哪条臂；远端 `b1ee9fd`，基线 origin/main `bf8f782`＝上一段 HANDOFF 勘正；22 个路径全在 `doubledragon_js/workshop/**`（全新增，零已发表文件改动），逐文件 blob 比对 22/22 SAME）
+
+① 动机＝P5b58 答了「`$43,x` 由哪一站写」，但同一个站为什么会写出不同的值、这一次走的是哪条臂没有交代。新量具＝`tools/armselect_ledger.js`（只读 v6 golden 的 `rw` 通道＋ROM 静态候选，不跑机器；判据 C41..C47；四带各跑首观测档与钉档两档，两档逐字节相同）。零规则落地：不命名 R-MOVE-2／R-MOVE-3，不接 `Game::tick()`，Rust 领域 crate 零改动，golden／采集器／已发表判据工具与 idiom 文档零改动。
+
+② ★寄存器勘正＝`SS.allSites` 219 站助记符分布 `sta=214／sty=4／inc=1`。四个 `sty $43,X`（`ph$184af` slot_selector_a_845c／`ph$1827a` window_state35_8253／`ph$182aa` window_state3b_8286／`ph$182f1` state4f5x_classifier_82cb）的值来自 **Y**（每条臂一条 `ldy #imm`），P5b58 的值来源候选列对它们取了 A ⇒ 那四站的 kind／alts 不可用。按 Y 重算并逐带核对观测 post：184af 候选 9 值 ⇒ 2d/2f/33；182aa 候选 [3b] ⇒ 3b×3；182f1 候选 [4f,50,51,52] ⇒ 50/51；1827a 候选 [35,39] ⇒ 四带 0 笔（缺样本不等于它不是 sty）。★P5b58 已发表读数不受影响的理由＝那四站在 P5b58 的分类里全是 `nopred`（182aa 记成 VAR），从未产生过一次逐笔预测。证人＝C44 逐带 1／2／1／3 站＋电池 `regfix184af`（假装它是 sta ⇒ A 侧候选变空 ⇒ C44 与钉档差 1 且 C41 一侧冒出 11 笔「CONST 但候选为空」OBS）。
+
+③ ★C42 比较链臂规则命中 9/9（只有带 2 有样本，带 0/1/3 各 0 笔登记 OBS 不判绿）＝规则从 `ph$10368..ph$1037e` 的字节读出（`v=pre&$7f`；`v===$6a→$6b`、`v===$6b→$65`、否则→`$6a`），工具启动时先逐条自检这段字节（助记符＋寻址方式＋立即数＋四条分支目标＋读写之间无 `sta`），不符直接抛。带 2 的九笔＝f8376/8390/8804 槽 4、f8930/8944/8958 槽 5、f10501/10515/10529 槽 4，`pre` 只有 `ec/ea/eb`，写 `6a/6b/65` ⇒ 按 P5b57 的跳板定标（`2×(v&$7f)`）换成索引就是 106→107→101→106 的三循环：这一站自己把索引在三个含尾 handler 之间搬，不是外部为槽选 handler。
+
+④ C41 臂覆盖四带全 0（CONST 类站的观测 post 全落在按正确寄存器算出的候选集内）；C43 臂激活集合与 C47 十项总量在钉档复算档下失配 0。C46 函数性观察＝「同 pre 不同 post」的组四带 9／11／9／12，全部落在值来自内存或多臂 `ldy` 的站（0ae63／13139／0af90／0af24／13859／0afbb／184af／182f1）＝预期不是反证；`ph$1037e` 的三臂被 `pre` 完全分开；`0a02a`／`09fb3` 是 SELF_OP（`post=f(pre)`）不是多臂。
+
+⑤ 量具自纠七条（证据文 §7 加两条操作侧）＝`node --check` 首版不过（Python 补丁的转义把 JS 字符串写成 `||"\"`）；`ruleChk()` 拿 `d.imm` 比零页变址指令（该字段是 `zp`，`imm` 不存在）⇒ 启动即抛「期望 #43 实得 #00」；同段自检里寻址方式只解构不参与判断＝一条没有证人的期望；分支目标首版漏两条 `bne ph$1037e`，补齐四条；头注把钉值判据写成 C46（C46 是计数打印行，钉值比对是 C47）且漏写「rule 档必须在带 2 上跑」；★四带首观测档归档混进复现包装脚本 `echo rc=$? >>` 追加的最后一行，被 `runs.sh` 的 `cmp` 抓住；修的时候对 band1/2/3 重复跑了一次 `sed -i '$ d'`，把真尾行 `FAIL=[]` 也删掉了，同一条 `cmp` 第二次抓住 ⇒ 归档改由工具直接重导，不再手工删行。
+
+⑥ 变异电池＝BASE2／CAUGHT4／VACUOUS0／THROW5／BAD0（`evidence/p5b59_battery_out.txt`），预期跑前写死＋精确集合相等＋所有变异档一律带 `--pin`（P5b58 第六例教训在本批的第一件事）＝`postout3`→`C41(3)+C43(2)+C47钉值(3)`／`rule1band2`→`C42(1)+C47钉值(2)`／`rule1band0`→THROW（该带该站 0 笔⇒取样守卫抛）／`regfix184af`→`C44(1)+C47钉值(2)`／`regfixAlreadyA`→THROW（守卫自己也要有证人，否则「regfix 能红 C44」可能靠改错站凑出来）／`dropEv3`→只 `C47钉值(3)`（删事件这类变异只有计数钉值是牙：`actArm`／`multiArm` 是集合口径不是计数口径）／THROW 另有跨带钉档、v5 golden、缺文件。复现 `bash evidence/p5b59_runs.sh`（首行 `set -euo pipefail`；四带两档 8 份 cmp＋钉档可重复生成＋探针＋合并表两次生成 cmp＋电池 cmp＋关键读数显式打印＋老契约证人 `trace6_order` 与 `p5b58_runs.sh` 全过），留痕 `evidence/p5b59_repro_logs.txt`。
+
+⑦ 本批不证明＝不证因果（无定点干预；C42 只说给定 `pre` 时 `post` 必然如此，不说程序为什么走到这条臂）；`ph$184af`／`ph$182f1` 的臂选择条件未取证（臂前是 `bcs`／`bpl` 一类分支，进位与正负从哪来没查；C45 的「同 `st` 不同 post」既不支持也不否定 `st` 决定臂）；C42 只有带 2 的 9 笔、`pre` 只有三种取值、else 支只在 `v=$6c` 上被观测；臂候选是线性反汇编并集不分控制流，C41 零违例是覆盖性检查，不等于候选集就是该站取值域；不给任何索引玩法语义。开放项＝两条臂条件、`ph$1827a` 落在哪些场景带、`enemy_spawn_sweep_d140` 写 37 与 `state15_init_8d91` 写 `0xb3`、`state28_partnerlock_9321` 写 `$7f`、静态含尾未激活索引的场景带、TAIL-AMBIG 35 站、帧末 `dist=255`、`$03c1,x`、C24a 夹中间 6／119／19／134 例。
+
+⑧ 交领域线口径＝`ph$1037e` 是由 `$43` 自身低 7 位决定的三循环路由（106→107→101→106），领域上是「状态自己在几个动画／运动 handler 之间前进一格」而不是外部派发；任何「谁写了索引」的表述必须带寄存器（sty 站由 `ldy #imm` 决定，不由 A 决定）；候选集包含观测值只是覆盖性检查，不要把 `alts` 当状态机取值域，也不要从「候选有哪些」跳到「玩家意图」。已投 sub-agent（Bacon）。
+
+⑨ 并行线与操作侧留痕＝sabotage 入库规程升到 v8：`/home/ft/wzong/sab_commit.sh` 的作者可用 `SAB_COMMIT_NAME`／`SAB_COMMIT_EMAIL` 覆盖（缺省 wuyi），清单 `/home/ft/wzong/sab_list_hint.txt`（与 `/tmp` 同名副本同步）按 `git status` 重导成 45 项、新增 `domain_screen_pin_tests.rs`（首版 44 项是 `sed 's/^.[ ?]*//'` 的字符类里没有 `M`，`M ` 前缀没剥掉，整批会报 `MISSING`）；tmux `apple-87` 队列里那条写着 44 项的旧消息用 `shift+←`（它界面自标的 edit last queued message）拉回输入框再 `Ctrl+U` 清空，补投更正（没按 `Esc`，它当前回合没被中断）。它名下 45 个文件仍未提交，远端 sabotage 最新仍是 `a2fa486`；本批 22 个路径全部逐 blob 验 SAME，`implementations/rust/**` 与 sabotage 零 stage。本段纯追加 20/0（`git diff --numstat` 实测）。纪律不变：R-MOVE-2/3 不命名、`Game::tick()` 不连、sabotage 零改动零 stage、`implementations/rust/**` 属领域线。
