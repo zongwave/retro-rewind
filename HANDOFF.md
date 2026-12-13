@@ -6866,3 +6866,20 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 - 下一批候选（P5b54）：`$43,x` 写事件流入通道、`d=5` 来源、别名 `sta $45,X` 族宿主、TAIL-AMBIG 35 站。
 
 纪律不变：R-MOVE-2 不命名、`Game::tick()` 不连、sabotage 零改动零 stage、`implementations/rust/**` 属领域线。**先证明规则，再让 Rust 拥有规则。**
+
+## 第三十四段（本批＝P5b54 `$43,x` 自身的写事件流＝给帧末 `rt` 配独立证人；远端 `9136a1d`，基线 origin/main `4e4a01a`＝上一段 HANDOFF；8 个路径全在 `doubledragon_js/workshop/**`，逐文件 blob 比对 8/8 SAME）
+
+- 批次性质＝**通道批**：零规则落地。不命名 R-MOVE-2、不接 `Game::tick()`、`implementations/rust/**` 零改动、v1/v2/v3/v4 golden 逐字节不动。
+- 交付＝`tapes/trace_play1_v5.jsonl`（6000 帧，`rw`＝500 笔／na=0／窗口 476 笔）＋`tools/domain_trace.js` 的 `--contract v5`（`rw` 键 `I<槽>:<ph$写手>:<pre>><post>`，覆盖 `$0043..$0049`，写手反解与 `$0316` 的 `we` 共用同一套有效地址判据）＋`tools/trace5_check.js`＋`evidence/p5b54_battery.py`＋证据文 `evidence/p5b54_route_index_writes.md`。
+- **本批的落地证人＝`stale` 从 VACUOUS 变 CAUGHT**：P5b53 登记的真无牙（改坏 `rt` 全绿）本批被 C9 抓住；电池 11 条＝BASE 1／CAUGHT 8／VACUOUS 0／THROW 2／BAD 0。
+- 跨仪器闭合（钉档 `evidence/p5b52_pin_b0_r1.json` 运行时读入，`band/tape/frames/S0` 与 `--from` 不符直接抛，电池 `pinOther` 验守卫）：窗口总线写 476＝名册内 361＋名册外 115、未反解 0、名册外 14 站全表逐项相符、名册内 21 站逐站 `B＝Y×因子`（因子∈{1,2}，只有 `inc $43,X` 的 `ph$0ae63` 取 2＝6 笔等值回写）、位侧 set 233／clr 231／swap 6／same 6 对 Y 层的三条派生恒等全中（clr 231＝Y.clr 116＋名册外 115；swap＋same 12＝Y.same 6＋RMW 追加 6）。
+- 别名写手 `sta $45,X` 族在 band0 从 top-6 扩成**完整 14 站 115 笔名册**（宿主名逐项给出，见证据文 §4）；不给这些站玩法语义。
+- 新观察＝**帧内次序**：同帧既派发又改写的 329 个样本，派发读数落在本帧该槽写序列的界上 329/329，读数＝本帧末笔 post 命中 0 次 ⇒ 同帧内 `$43,x` 改写永远在派发之后。边界＝这是写序列对读数的解释力，不是事件序号直证（`rw` 不带编号）。
+- 老契约不动的证人**救回一次真实回归**：首版标志位写成 `V4=CONTRACT!=="v4"&&…`，`--contract v4` 退化成 v3 输出，`v4 repro` 当场 DIFF；改回 `V4=CONTRACT==="v4"||CONTRACT==="v5"` 后 v1/v2/v3/v4 与已发表 golden 逐字节全 SAME，且 v5 修复前后逐字节相同。规矩固化＝凡是加通道的批，「老契约重跑逐字节相同」必须是常规判据。
+- 量具勘正四条（证据文 §7）：标志位写反；`--mv-siteSwap` 首版无牙（配额在窗口外耗尽＝与 P5b53 的 `dropR` 同类错，按配额注入的变异开关必须限定在判据读取的样本域）；P5b52 钉档 `bOutBy` 键的写形态串含空格，按空格三段切造出 28 项假不符（改锚定正则）；朴素比较器「派发末次读数 vs 本帧末笔 post」把 329 个样本全报成不等、看着像大发现，实为比较器配错（同槽多写的帧读数落在中间界），改成写序列边界比较后界外 0，真信号是「末笔 post 命中 0 次」＝不等率高不等于有信息，先检查比较器配的是什么。
+- 本批不证明：不证 `$43,x` 写入值的玩法语义（只钉谁写、写前写后、帧末值能否被写序列解释）；不证帧内真实先后；钉档只在 band0，f<3227 的 24 笔只做值域观察；不命名 R-MOVE-2。
+- 开放项：帧末 dist 值域里 `255` 的来源、`$03c1,x` 语义、TAIL-AMBIG 35 站、带 1/2/3 的 v5 复检、给 `rw`/`rd` 加同帧事件序号以直证帧内次序。
+- 交领域线口径：索引换人用 `rw`（pre/post＝handler 从谁换成谁），装载照旧用 `we`，两条合起来覆盖「索引换人＋距离装载」；`rt` 只用于帧末闭合，不作决策现场；领域模型若把换 handler 与本帧派发放进同一个 tick，须按「改写在派发之后」摆。
+- 并行线：sabotage 入库规程 v4 要点已送进 tmux `apple-87`；领域线已收到 P5b53 的 `rt/rd/we` 口径，本批 `rw` 与帧内次序另发。
+
+纪律不变：R-MOVE-2 不命名、`Game::tick()` 不连、sabotage 零改动零 stage、`implementations/rust/**` 属领域线。**先证明规则，再让 Rust 拥有规则。**
