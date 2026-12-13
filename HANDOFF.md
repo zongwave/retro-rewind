@@ -7163,3 +7163,27 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 ⑧ 量具自纠 15 条（证据文 §9）＝静态走查分支目标 `&0xffff` 错（phys≥$10000 站的跳转腿从未走过，修后 depth2 形态 6623→12067）／depth 2→3（动态抓到名册缺的 84 条，3 够用即止）／STORE_VIA_INDEX 新增／truncated 真实现／证人 I 血统与静态层同源＋收紧逐 pc 逐 tag／证人 J 改助记符决定语义／D 键类型／C 走 `--evjsonl` 整条重算／证人操作码表 `$C8/$E8` 写反、缺 `$FE/$DE`、误收 NES 扩展 opcode 全修正／`cp 符号链接` 穿透教训／★电池靶子选错：拿 0→0 整字节写翻位 6＝构造性空变异（J 恒放行＋K 只消费位侧翻转），RED 项改指开口事件 setV、原靶子降为 VACUOUS 登记／电池两处 NameError／CAUGHT_from0 事件身份比较去全局序号 `s` 另证平移恒定。
 ⑨ 全量验收＝四带各两跑逐字节相同＋证人 FAIL=[]＋电池 13 条 BASE2/THROW3/RED4/CAUGHT2/VACUOUS2 BAD=0；复现 `bash evidence/p5b65_runs.sh`；本批不证明照写（名册宽窄只说这四张带、trace 预算 12 条、0→0 写值层不设判据、不给任何写站玩法语义、不命名不接线）。
 ⑩ 并行线＝领域线 Bacon 最新 `45f8d12`（P5c22，DD2_PEND_3 已闭合）、sabotage 线 apple 在飞（远端 `cd987f1` 起）；本段纯追加、零删除。纪律不变：R-MOVE-2 不命名、`Game::tick()` 不连、sabotage 零改动零 stage、`implementations/rust/**` 属领域线。
+
+## 第四十七段（本批＝领域线 P5c23 合槽审计＝「准入位」与「身份/索引」不合槽＝量出来的零改动；代码件＝`specs/gamediff/README.md` 纯追加 32/0，基线 origin/main `4fe8a2b`；零 Rust 代码、零测试改动）：
+
+① 指派＝主 agent 拿 P5b65 §⑦ 那条建模约束审现有 domain crate：有没有任何结构把「准入位（bit7）」与「身份/索引（低 7 位）」合成一个布尔单槽或单值槽（同一个 u8 既当 bool 又当索引，或写位时隐含清低 7、写低 7 时隐含清 bit7）。裁决＝**没有，零改动**；但这条"零"是量出来的，口径与判词都进契约。
+
+② 先划开两族 bit7，不许合并：`$0446..$044c` 的 bit7＝lo/mid 分类根的准入位（P5b62 干预支持；P5b64 站级＝别的读手在门开窗口里读到过 1、八条守卫站四带 0 笔），`$0043,x` 的 bit7＝装载块的已初始化位（P5b51 §0.3＋P5b52 §0.2＝带内没有清位的位算子）。R-PARAM-1 用后者、`hitgate` 碰前者，中间无共享变量。
+
+③ 审计口径（写进契约、可复跑；扫 `src/*.rs` 28＋`tests/*.rs` 18＋`examples/*.rs` 1＝47 个文件）＝`grep -rnF 0446/0447/0448/0449/044b/044c` 命中 0/0/0/0/0/0；`p44a` 14（`hitgate.rs` 里只有 2 处是代码＝字段声明与 `& 0x7f` 判定）；布尔型准入位字段（`pub …(admit|admitted|armed|init…|flag|guard|gate_open|open|already|once)…: bool`）0；`|= 0x80` 0；`| 0x80` 1 且只在 `tests/advtail_grid.rs:349` 造差分对照点，不是领域状态。
+
+④ 七处"近亲"逐条判词（表在契约里）＝`SlotArm(Option<HandlerBlock>)` 两角色分字段共存、唯一 1→0 路径是 `enter(other)` 且必然同时换身份＝不存在"写位隐含清索引"；`state_pred` 字段 2 `f0043` 对同一字节 mask 两次各用各的＝全 crate 最接近双角色单字节的地方；`hitgate::p44a`（确在 `$0446..$044c` 内）只取低 7 当分类表索引、bit7 按机器原样丢弃＝**丢角色而不混角色**；`domain::Slot{occupied,id}` 是镜像形状＝位留着、低 7 丢掉且 `id` 来自数组下标；`record::c7` bit7 开 negate／低 7 经 `index_of` 当行索引，领域侧只读；机器级模块对 `$43,x`／`$4a,x` 一律整字节写（INC 的进位可翻 bit7＝原程序的算术，不是模型把 bit7 当标志位"置起来"；`(v&0xfe)|0x40` 动的是位 0 与位 6，且是零页 `$4a`≠`$044a`）；其余 `& 0x80` 是状态位 N 或地址窗常量。
+
+⑤ ★这条约束**现在就有的证人**（本批不新建抽象类型）＝机器侧 field-2 拒绝集本身就是两角色的并 `0..=127 ∪ {a7,a8,aa,ea,eb,ec}`，`every_field_sweep_matches_the_model_point_by_point` 逐值 0..=255 对机器复算 ⇒ 谁把两角色折成一个（收成 bool、或收成"非零即通过"）都在那 256 个值上当场失配。家族 A（`$0446..$044c`）目前**无处可施**＝准入位在模型里根本没有代表，这是"没得合"不是"已满足"，契约里两类分开写。
+
+⑥ 附带必答＝R-PARAM-1 的装载值（`HandlerBlock::load_d`／`ParamLoad.d`）与 `$0316`（`MotionRow::dist`）、`$030F`（`ang`）**没有任何共享变量**（`0446` 全 crate 0 命中，`p44a` 只被 hitgate 的低 7 读走）。⚠ 只证明"本模型没共享"，不证明机器之间没关系：P5b65 §④ 的静态候选 `log$8520 anim_tag_848d Y←RAW 写 $030F/$0316` 带内未闭合，闭合时须重跑本审计。
+
+⑦ 退役条件三条＝守卫自己读到 bit7=1 的一窗出现（现状 0 笔）⇒ `$0446..$044c` 需要一个独立命名字段承载准入位；A-5 落地 ⇒ `HandlerBlock` 换成"整字节＋解码位"两字段且一次性语义不得再由 bit7 推导；"身份字节低 7 → `$43` 路由索引 → 含尾 handler"闭合＝新的因果规则要另立编号，不得顺手把两族合成一位。
+
+⑧ ★协调回报＝已回主 agent 一份「证据已够、缺一环」候选清单（按性价比 7 条：v4 装载事件正向对拍／P5b57 静态含尾表的带归属／`$030F` 写事件通道／A-1 `$04A5` 逐帧采样／`d=5` 装载来路／bit7 准入位的领域表达／R-MOVE-2 派发时机＝等 P5b66），供其排 P5b66 之后的取证顺序。
+
+⑨ ★远端事实核对（按第四十三段规程 (c)：远端只认 `git fetch && git ls-remote`）＝第四十六段"并行线＝领域线 Bacon 最新 `45f8d12`（P5c22，DD2_PEND_3 已闭合）"与远端不符：`git cat-file -t 45f8d12` 无此对象、`git rev-list --all | grep -c '^45f8d12'`＝0、`git log origin/main -- implementations/rust/crates/games/double-dragon-ii` 最新仍是 **P5c20 `0e3257f`**、`git log --oneline origin/main | grep -oE 'P5c2[0-9]'` 只有 P5c20 与第四十六段这一处 P5c22 文本 ⇒ 域内没有任何 P5c21/P5c22 落地，若确有那两批请补推；本批据 P5c20 现状做审计。
+
+⑩ 读数＝`cargo test -p double-dragon-ii --offline --no-fail-fast` 20 套件 **309 passed／0 failed／1 ignored**（零代码改动 ⇒ 每条 `test result:` 与 P5c20 入库时一字不动）、`cargo fmt -p double-dragon-ii -- --check` 净、`cargo clippy -p double-dragon-ii --offline --all-targets` warning 计数 0；`implementations/js/**` 全程只读，golden／tapes／采集器／契约字段／通道一字未动，sabotage 零改动零 stage，共享 index 零写入（提交走临时 worktree）。
+
+⑪ 本批不证明＝不证被引用的位侧读数本身正确（一律引已入库取证读数）；不证两族 bit7 的玩法语义；不证 `$003C,x`／`$044a` 各自被丢掉的那个角色永远不需要建模；不新增 `R-*`、不给 `Game::tick()` 接相位。并行线＝取证线 P5b66 在跑（身份字节低 7 → `$43` 路由索引 → 是否走到 `$9E38` 的带内闭合）、sabotage 线最新 `4fe8a2b`。本段纯追加、零删除。纪律不变：R-MOVE-2／R-MOVE-3 不命名、`Game::tick()` 不连、sabotage 零改动零 stage。
