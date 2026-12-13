@@ -110,7 +110,7 @@ fn quiet_input() -> GunInput {
 /// Field-by-field comparison of two snapshots. Every entry names the field
 /// (with the slot/column index for arrays) and carries both sides' values,
 /// so a failure message is the whole diff.
-fn diff_fields(domain: &DomainSnapshot, machine: &DomainSnapshot) -> Vec<String> {
+pub(crate) fn diff_fields(domain: &DomainSnapshot, machine: &DomainSnapshot) -> Vec<String> {
     let mut diffs = Vec::new();
     macro_rules! cmp_scalar {
         ($name:ident) => {

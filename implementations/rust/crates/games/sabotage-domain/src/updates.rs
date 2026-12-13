@@ -1547,10 +1547,11 @@ pub fn update_shells_with_screen(
 /// at `$5EAC`: every page byte a frame toggles, on a page the domain started from
 /// the machine's own bytes.
 ///
-/// Out, unchanged from [`update_shells_with_collisions`]: the hit tails
-/// ([`ShellTails`] still pairs with the resolver feed, not with a page), the
-/// `$5C12` score digits and every other drawer. A frame whose page is fully
-/// accounted for by this entry is a frame with shells and nothing else drawing.
+/// Out, unchanged from [`update_shells_with_collisions`]: the hit tails — pair
+/// them with the page through [`update_shells_with_page_and_tails`], which is
+/// what the frame model runs — and every other drawer. A frame whose page is
+/// fully accounted for by this entry is a frame with shells and nothing else
+/// drawing.
 ///
 /// # Panics
 ///
@@ -1574,6 +1575,45 @@ pub fn update_shells_with_page(
         gun_angle,
         world,
         None,
+        FrameFeed::Page(page),
+    );
+}
+
+/// [`update_shells_with_page`] and [`update_shells_with_tails`] together — the
+/// entry the **frame model** runs once it owns the page (P77b).
+///
+/// This is the machine's `$5EAC` whole: motion, the two boundary retirements,
+/// the per-step HIRES probe, the ordered parity tests, the hit tails'
+/// out-of-record writes *and* the two one-pixel passes. `shell_frame` already
+/// took the tails and the feed as independent parameters, so nothing about the
+/// routine asks for one at the expense of the other; the two earlier entries
+/// each left one half out only because their callers had nothing to hand over.
+///
+/// Pairing them matters for the state, not just the picture: a probe hit that
+/// runs no tail retires the shell but leaves the para wearing its chute and the
+/// bomb alive, so a page-carrying frame without tails would retire shells the
+/// machine's records still show flying (and vice versa the score/sound/RNG/cursor
+/// trail the tails drag). `clock::frame_body` runs this entry whenever it owns a
+/// page, and the frame diff in `sabotage-semantic`'s `domain_shell_frame_tests`
+/// is what pins that the pairing is the machine's.
+///
+/// # Panics
+///
+/// The union of [`update_shells_with_page`] and [`update_shells_with_tails`].
+pub fn update_shells_with_page_and_tails(
+    shells: &mut [Shell; SHELL_SLOTS],
+    steerable: u8,
+    gun_angle: u8,
+    world: &mut ShellCollisionWorld<'_>,
+    tails: &mut ShellTails<'_>,
+    page: &mut Screen,
+) {
+    shell_frame(
+        shells,
+        steerable,
+        gun_angle,
+        world,
+        Some(tails),
         FrameFeed::Page(page),
     );
 }
@@ -1789,14 +1829,29 @@ impl<'a> ShellTails<'a> {
         });
         self.report.event_count += 1;
     }
+}
 
-    /// `$60A2`/`$6B2C`/`$691E`: the tail's `IncreaseScore`, in its own slot of
-    /// the tail's order (the chute strip has no delta and never reaches here).
-    fn score(&mut self, kind: ShellTailKind) {
-        let delta = kind.score_delta();
-        if delta != 0 {
-            increase_score(self.rng, self.score, delta);
-        }
+/// `$60A2`/`$6B2C`/`$691E`: the tail's `IncreaseScore`, run at its own slot of
+/// the tail's order (the chute strip has no delta and never reaches here).
+///
+/// P77b: with the page in the frame ([`FrameFeed::Page`]) the routine's two
+/// `JSR $5C12` calls run as well — draw the **old** value (the erase on a page
+/// that holds the digits), add, draw the new one — through
+/// [`increase_score_with_screen`]. The frame owns the page and the tails own the
+/// arithmetic, so the page handle meets the score/RNG handles at exactly this
+/// point, which is also the machine's (`$5BC4` sits between the sound write and
+/// the `ADC`s, `$5BDC` after them). A [`FrameFeed::Resolver`] feed keeps the
+/// page-less [`increase_score`]: same RNG trail, same BCD result, no digits to
+/// repaint — the two differ in the page and in nothing else, which
+/// `domain_shell_tails_tests` already pins for the arithmetic.
+fn tail_score(feed: &mut FrameFeed<'_>, tails: &mut ShellTails<'_>, kind: ShellTailKind) {
+    let delta = kind.score_delta();
+    if delta == 0 {
+        return;
+    }
+    match feed {
+        FrameFeed::Page(page) => increase_score_with_screen(page, tails.rng, tails.score, delta),
+        FrameFeed::Resolver(_) => increase_score(tails.rng, tails.score, delta),
     }
 }
 
@@ -1980,7 +2035,7 @@ fn shell_frame(
                 world.paras[slot].status = if chute { 0xff } else { 0 };
                 if let Some(t) = tails.as_mut() {
                     // $60A6: score last, and only for a body row.
-                    t.score(kind);
+                    tail_score(&mut feed, t, kind);
                     t.note(shell_slot, kind, slot);
                 }
                 hit = true;
@@ -2013,7 +2068,7 @@ fn shell_frame(
                         // IncreaseScore(#$19) inside the same routine — a
                         // BCD add, so nineteen points.
                         t.sound.copy_from_slice(&ShellTailKind::Bomb.sound());
-                        t.score(ShellTailKind::Bomb);
+                        tail_score(&mut feed, t, ShellTailKind::Bomb);
                         t.note(shell_slot, ShellTailKind::Bomb, slot);
                     }
                     hit = true;
@@ -2040,7 +2095,7 @@ fn shell_frame(
                         });
                         // $6914/$691B, then $691E IncreaseScore(+5).
                         t.sound.copy_from_slice(&ShellTailKind::Flier.sound());
-                        t.score(ShellTailKind::Flier);
+                        tail_score(&mut feed, t, ShellTailKind::Flier);
                         t.note(shell_slot, ShellTailKind::Flier, slot as usize);
                     }
                     hit = true;
@@ -2099,12 +2154,14 @@ fn shell_frame(
 /// .flier_bitmaps` must be resolved through `flier_addrs` × `flier_bmp_off`
 /// before the run, exactly as `$68C2-$68D8` does.
 ///
-/// Out of the domain still: the XOR erase/draw of the shell pixel, the
-/// `$5C12` score-digit redraws that `IncreaseScore` performs into the seven
+/// Out of the domain of *this* entry: the two XOR pixel passes — feed a page
+/// too and [`update_shells_with_page_and_tails`] runs them in the same call —
+/// the `$5C12` score-digit redraws that `IncreaseScore` performs into the seven
 /// text pages (screen-feed domain — see `domain_screenfeed_tests.rs`), and
 /// the `$5DEA` launch routine's own three-way RNG mix and `-1` score (a
-/// different routine, called by the fire branch, not by `$5EAC`). The tick
-/// keeps [`update_shells`]' motion-only slice (P46 contract).
+/// different routine, called by the fire branch, not by `$5EAC`). The page-less
+/// tick keeps [`update_shells`]' motion-only slice; with a page it runs
+/// [`update_shells_with_page_and_tails`] (P77b).
 pub fn update_shells_with_tails(
     shells: &mut [Shell; SHELL_SLOTS],
     steerable: u8,
@@ -6624,6 +6681,214 @@ mod shell_collision_tests {
             "a snapshot cannot see the routine's own paint"
         );
         assert_eq!(paras[0].status, 1, "and the para keeps its chute");
+    }
+
+    /// The shared fixture's shape, named because the tuple itself is a mouthful.
+    type PairedKillSetup = (
+        [Shell; SHELL_SLOTS],
+        [Para; PARA_SLOTS],
+        [Bomb; BOMB_SLOTS],
+        [Flier; FLIER_SLOTS],
+        [[u8; FLIER_SUB_IMAGE]; FLIER_SLOTS],
+        Screen,
+    );
+
+    /// The fixture the two pairing tests share: a shell rising one row per step
+    /// from `(0x10, 0x30)`, a para whose **body** row 8 sits under the pixel step
+    /// 8 probes, and a page whose only lit pixel is that probed one. The run adds
+    /// the shell's own entry-erase pixel at `(0x10, 0x30)`, which no later step
+    /// revisits — the shell only moves up — so which cell opens the gate is never
+    /// in doubt.
+    fn paired_kill_setup() -> PairedKillSetup {
+        let shells = slot0(rising_shell());
+        let mut paras = [Para::default(); PARA_SLOTS];
+        paras[0] = para(1, 3, 0x20);
+        let bombs = [Bomb::default(); BOMB_SLOTS];
+        let fliers = [Flier::default(); FLIER_SLOTS];
+        let bitmaps = dark_bitmaps();
+        let mut page = Screen::new();
+        shell_pixel_pass(&mut page, 0x10, 0x28);
+        (shells, paras, bombs, fliers, bitmaps, page)
+    }
+
+    /// P77b's first half: a page alone is not the machine's frame. The same
+    /// fixture through [`update_shells_with_page`] — the P77a entry, tails left
+    /// out — retires the shell and leaves the para alive, the score untouched,
+    /// the sound pair idle and the pool empty: a frame that sees the contact,
+    /// acts on it in the shell record only, and forgets the rest. Pairing the
+    /// tails with the page, which is what `clock::frame_body` now runs, closes
+    /// every one of those in the same call.
+    #[test]
+    fn the_frame_with_a_page_and_tails_runs_the_kill_the_page_only_entry_leaves_out() {
+        let (mut shells, mut paras, mut bombs, mut fliers, bitmaps, mut page) = paired_kill_setup();
+        let mut pool = [Shrapnel::default(); SHRAPNEL_SLOTS];
+        let mut rng = 0xabcd_u16;
+        let mut score = Bcd16::new(0x34, 0x12);
+        let mut sound = [0xff_u8, 0x00];
+        let mut cursor = 0_u8;
+        run_page_case(
+            &mut shells,
+            0,
+            4,
+            &mut paras,
+            &mut bombs,
+            &mut fliers,
+            &bitmaps,
+            &mut page,
+        );
+        assert_eq!(shells[0].active, 0, "the probe retired the shell");
+        assert_eq!(
+            paras[0].status, 0,
+            "the parity leg writes the target record itself, tails or not"
+        );
+        // What it leaves out is the tail's out-of-record work, checked against
+        // the paired run below: no burst in the pool, no sound pair, no score,
+        // and — the part the page shows — no digit redraw.
+        assert_eq!(sound, [0xff, 0x00], "no tail wrote the pair");
+        assert_eq!(score, Bcd16::new(0x34, 0x12), "no tail scored");
+        assert!(pool.iter().all(|f| f.status == 0), "no burst");
+
+        let (mut shells, mut paras, mut bombs, mut fliers, bitmaps, mut page) = paired_kill_setup();
+        let mut tails = ShellTails {
+            shrapnel: &mut pool,
+            rng: &mut rng,
+            score: &mut score,
+            sound: &mut sound,
+            shrapnel_cursor: &mut cursor,
+            report: ShellTailReport::default(),
+        };
+        update_shells_with_page_and_tails(
+            &mut shells,
+            0,
+            4,
+            &mut ShellCollisionWorld {
+                paras: &mut paras,
+                bombs: &mut bombs,
+                fliers: &mut fliers,
+                flier_bitmaps: &bitmaps,
+            },
+            &mut tails,
+            &mut page,
+        );
+        let events = tails.report.event_count;
+        assert_eq!(shells[0].active, 0);
+        assert_eq!(paras[0].status, 0, "the body row killed the para");
+        assert_eq!(sound, [4, 0], "the body tail's pair");
+        assert_eq!(score, Bcd16::new(0x36, 0x12), "the pair gained two");
+        assert_ne!(rng, 0xabcd, "IncreaseScore XORed the delta into rng_lo");
+        assert!(
+            pool.iter().any(|f| f.status != 0),
+            "the tail's burst reached the pool"
+        );
+        assert_eq!(events, 1);
+    }
+
+    /// P77b's second half, and the part no earlier entry could show:
+    /// `IncreaseScore` is not pure arithmetic. `$5BC4` draws the **old** value and
+    /// `$5BDC` the new one, so a scoring tail whose frame holds the page redraws
+    /// the scoreboard digits at the tail's own moment. The resolver-feed run of the
+    /// same fixture reproduces the state byte for byte — records, para, pool, RNG,
+    /// score, sound, cursor — and leaves the page carrying no digits at all.
+    #[test]
+    fn a_scoring_tail_redraws_the_digits_only_when_the_frame_holds_the_page() {
+        let (mut shells, mut paras, mut bombs, mut fliers, bitmaps, mut page) = paired_kill_setup();
+        let base = Screen::from_page(page.page()).expect("a page copy");
+        let mut pool = [Shrapnel::default(); SHRAPNEL_SLOTS];
+        let mut rng = 0xabcd_u16;
+        let mut score = Bcd16::new(0x34, 0x12);
+        let mut sound = [0xff_u8, 0x00];
+        let mut cursor = 0_u8;
+        let mut tails = ShellTails {
+            shrapnel: &mut pool,
+            rng: &mut rng,
+            score: &mut score,
+            sound: &mut sound,
+            shrapnel_cursor: &mut cursor,
+            report: ShellTailReport::default(),
+        };
+        update_shells_with_page_and_tails(
+            &mut shells,
+            0,
+            4,
+            &mut ShellCollisionWorld {
+                paras: &mut paras,
+                bombs: &mut bombs,
+                fliers: &mut fliers,
+                flier_bitmaps: &bitmaps,
+            },
+            &mut tails,
+            &mut page,
+        );
+        let scored = score;
+        assert_ne!(scored, Bcd16::new(0x34, 0x12), "the tail scored");
+
+        // The two `JSR $5C12` calls are XORs, so their net on the page is the set
+        // of bytes where the two renderings differ — counted out of the glyph
+        // table here rather than remembered from a run.
+        let mut drawn_old = Screen::new();
+        drawn_old.score_pass(Bcd16::new(0x34, 0x12));
+        let mut drawn_new = Screen::new();
+        drawn_new.score_pass(scored);
+        let digit_bytes: Vec<usize> = (0..drawn_old.page().len())
+            .filter(|i| drawn_old.page()[*i] != drawn_new.page()[*i])
+            .collect();
+        assert!(
+            digit_bytes.len() > 1,
+            "digits 2 and 4 cannot be the same glyph"
+        );
+
+        let mut expect = vec![page_offsets(Screen::pixel_addr(0x30, 0x10))];
+        expect.extend(digit_bytes);
+        expect.sort_unstable();
+        expect.dedup();
+        assert_eq!(
+            paint_offsets(&page, &base),
+            expect,
+            "the page gains the shell's own erase and the redrawn digits, nothing else"
+        );
+
+        // The same frame through the resolver feed: same contact (the erase pixel
+        // at (0x10, 0x30) is above the fixture pixel and never probed, so one
+        // lit cell is the whole gate for both feeds), same state, no digits.
+        let (mut shells, mut paras, mut bombs, mut fliers, bitmaps, page) = paired_kill_setup();
+        let mut pool2 = [Shrapnel::default(); SHRAPNEL_SLOTS];
+        let mut rng2 = 0xabcd_u16;
+        let mut score2 = Bcd16::new(0x34, 0x12);
+        let mut sound2 = [0xff_u8, 0x00];
+        let mut cursor2 = 0_u8;
+        let mut tails2 = ShellTails {
+            shrapnel: &mut pool2,
+            rng: &mut rng2,
+            score: &mut score2,
+            sound: &mut sound2,
+            shrapnel_cursor: &mut cursor2,
+            report: ShellTailReport::default(),
+        };
+        update_shells_with_tails(
+            &mut shells,
+            0,
+            4,
+            &mut ShellCollisionWorld {
+                paras: &mut paras,
+                bombs: &mut bombs,
+                fliers: &mut fliers,
+                flier_bitmaps: &bitmaps,
+            },
+            &mut tails2,
+            |x_hi, y_hi| x_hi == 0x10 && y_hi == 0x28,
+        );
+        assert_eq!(paras[0].status, 0, "the resolver run killed too");
+        assert_eq!(score2, scored, "same arithmetic");
+        assert_eq!(rng2, rng);
+        assert_eq!(sound2, sound);
+        assert_eq!(cursor2, cursor);
+        assert_eq!(pool2, pool);
+        assert_eq!(
+            paint_offsets(&page, &base),
+            Vec::<usize>::new(),
+            "a frame that holds no page paints no digits — the state matches and \
+             the picture does not"
+        );
     }
 }
 

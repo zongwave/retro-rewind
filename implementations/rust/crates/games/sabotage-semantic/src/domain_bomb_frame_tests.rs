@@ -49,8 +49,8 @@ use sabotage_domain::rules::BOMB_IMAGES;
 use sabotage_domain::{
     bomb_frame_with_screen, bomb_frame_with_screen_and_scan, hires_line, tick, tick_with_screen,
     Bcd16, Bomb, BombDetonationWorld, BombFrameWorld, BombScanFrame, BombScanWindow,
-    BombScreenFrame, DomainSnapshot, GunInput, ScanRecord, Screen, Shrapnel, BOMB_SCAN_SLOTS,
-    BOMB_SLOTS, HIRES_PAGE_SIZE, SHRAPNEL_SLOTS,
+    BombScreenFrame, DomainSnapshot, GunInput, PageFrame, ScanRecord, Screen, Shrapnel,
+    BOMB_SCAN_SLOTS, BOMB_SLOTS, HIRES_PAGE_SIZE, SHRAPNEL_SLOTS,
 };
 
 /// The whole `$69D6-$6A86` routine as the backend exports it: one step, one
@@ -822,7 +822,11 @@ fn the_contact_band_needs_a_page_to_detonate() {
         // A shell pixel in the middle of where the bomb is about to be drawn.
         page_xor(&mut page, addr);
     }
-    tick_with_screen(&mut snapshot, &mut page, GunInput::default());
+    tick_with_screen(
+        &mut snapshot,
+        &mut PageFrame::no_fliers(&mut page),
+        GunInput::default(),
+    );
     assert_eq!(
         snapshot.bombs[0].status, 0,
         "a bomb drawn over lit pixels did not detonate"
@@ -937,7 +941,11 @@ fn a_fall_through_the_tick_leaves_the_page_exactly_as_it_found_it() {
     while snapshot.bombs[0].status != 0 {
         frames += 1;
         assert!(frames < 80, "the bomb never reached the gun floor");
-        tick_with_screen(&mut snapshot, &mut page, GunInput::default());
+        tick_with_screen(
+            &mut snapshot,
+            &mut PageFrame::no_fliers(&mut page),
+            GunInput::default(),
+        );
         // The sprite the draw pass just merged sits at the pre-motion triple,
         // which is the record's own `old_*` mirror once the motion step has run
         // (`update_bombs` mirrors `x_hi`, `x_lo` and `y` before integrating).
@@ -970,7 +978,11 @@ fn a_fall_through_the_tick_leaves_the_page_exactly_as_it_found_it() {
         }
     }
     // The detonation frame retired the record; one more frame runs its erase.
-    tick_with_screen(&mut snapshot, &mut page, GunInput::default());
+    tick_with_screen(
+        &mut snapshot,
+        &mut PageFrame::no_fliers(&mut page),
+        GunInput::default(),
+    );
     assert!(
         page.page().iter().all(|byte| *byte == 0),
         "a retired bomb left its sprite on the page"

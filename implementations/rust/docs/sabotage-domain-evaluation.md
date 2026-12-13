@@ -1494,6 +1494,16 @@ P68 起 `update_shells*` 一族就一直把这两遍写在门外（文档原话�
 门禁：**domain lib 323（319+4）**／**semantic lib 352（347+5）**／集成 `golden`/`smoke`/`tape_digest` 各 1／fmt `--check` 净／clippy `-p sabotage-domain --all-targets` **0** 且 `-p sabotage-semantic --all-targets` 指到本批文件 **0**／`cargo doc -p sabotage-domain --no-deps` warnings **20**＝基线／`bash tools/check_generated.sh` 两 OK。
 本批**不**证明：★`update_shells` 仍在真帧门外（`$4263` 关着）⇒"整页由这条入口解释"只在**只放弹壳**的种子里成立，真实帧序里它和开火/炸弹/破片画手同框（＝P77b 要放开的闸门）；命中尾巴（`ShellTails`）仍只配 `Resolver` 不配页面，所以"带页面的弹壳帧"目前**不含击杀**；`$5F9B` 只在预算耗尽且未退役那一支画，边界退役（`x_hi==0`／`y_hi>=$BE`）不画第二遍——已钉，但只覆盖 fixture 触到的路径；`redraw_gun`、`init_game`、伞兵/飞机/破片画手照旧在域外；`clock::tick` 整帧仍不带页面。
 
+**—P77b 落地（弹壳腿进真帧：`$4263=1` ⇒ 帧模型第一次同时持有页面与命中尾巴）**：
+P77a 把两遍画法建进例程，却把例程留在帧门外（`$4263` 关着）。本批放开这道闸门：`clock::frame_body` 只要持有页面，弹壳腿就跑 `update_shells_with_page_and_tails`＝`$5EAC` 的整体——运动、两处边界退役、逐步 `$5F70` 探针、有序 parity 测试、尾巴的记录外写入、`$5ECA`/`$5F9B` 两遍一格画，全部落在帧持有的那份字节上。`shell_frame` 从来就把 tails 与 feed 当两个独立参数，此前两个入口各缺一半只是因为调用方手里没有另一半。
+★**`IncreaseScore` 不是纯算术**：`$5BC4` 在 `ADC` 之前画**旧值**、`$5BDC` 之后画**新值** ⇒ 记分 tail 在持页帧里按 tail 自己的时刻重画 scoreboard 数字（`tail_score` 按 feed 分流：`Page` 走 `increase_score_with_screen`，`Resolver` 走 `increase_score`）。同一条 fixture 两条喂法的**状态逐字节相同**（记录/破片池/RNG/分数/音效/游标），页面差别的只有数字。
+★**parity 腿自己写目标记录的 `status`（有无尾巴都写），`ShellTails` 只管记录之外**（burst/sound/score/RNG/游标）⇒ “带页面不带尾巴”的帧＝把伞兵打死却不计分、不响、不炸，那是任何真帧都不会到达的状态；域内单测把两侧一起钉住，这也是帧模型必须成对传入的理由。
+★**flier 精灵窗口是 RAM 解析的结果**（`flier_addrs $641F` ＋ `flier_bmp_off $6418[old_x_pixel]`，40 字节 ×4 槽），域不能从记录重建 ⇒ 变成 `PageFrame` 的显式输入，并且**故意不提供零值默认**：P77a 那条“静默零输入让对拍双向同时变绿”的教训直接落进 API——空场必须用 `PageFrame::no_fliers` 明说，前提写在名字里。
+★**真帧读数（3 枪角 `$20`/`$0C`/`$34` × 40 帧）**：39/40 帧有弹在飞、**40/40 帧页面被改**、5–6 次退役；逐帧整页 8 KiB **零豁免**相同，且整份 `DomainSnapshot` 逐字段 `diff_fields` 为空。这是第一次有**每帧都画**的高频画手在帧模型里跑，且判据不是单帧而是 40 帧连续。
+★**对偶读数把旧缺口从“文档声明”变成“被计数的差距”**：同一种子跑不带页面的 `tick` 24 帧，域侧页面恒等第 0 帧，而机器 **24/24 帧都在画**（16 字节被动过）。
+门禁：**domain lib 325（323+2）**／**semantic lib 354（352+2）**／集成 `golden`/`smoke`/`tape_digest` 各 1／fmt `--check` 净／clippy `-p sabotage-domain --all-targets` **0** 且 `-p sabotage-semantic --all-targets` 只命中本批未触碰的两个既存文件／`cargo doc -p sabotage-domain --no-deps` warnings **20**＝基线／`bash tools/check_generated.sh` 两 OK。
+本批**不**证明：★三张种子仍把伞兵/飞机/炸弹/破片清空、`$42D6`/`$42D7` parked 在 `0xc8`、`$42E8=0`、三个枪角字节相同使 `redraw_gun` 空转 ⇒“整页由开火＋弹壳两条腿解释”只在这三张种子里成立，真帧里的伞兵/飞机/破片/枪座画手何时进场仍未量；★flier 窗口取的是 `no_fliers`（前提＝记录为空），所以真帧里 `$68C2` 的 flier parity **一个字节都没有真正读过**；`tick_with_screen`/`update_game_with_screen` 第三参由 `&mut Screen` 改成 `&mut PageFrame` 是调用点破坏性变更（仓内 3 处已跟改）；`domain_tick_frame_tests` 的 8 种子自然玩法仍走 pageless `tick`，那族 registered divergence **没有**被这条入口闭合；`init_game`（`$5CEC`）、`redraw_gun`（`$4624`）与伞兵/飞机/破片画手照旧在域外。
+
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。
 

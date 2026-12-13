@@ -28,7 +28,7 @@ pub mod spawn;
 pub mod state;
 pub mod updates;
 
-pub use clock::{tick, tick_with_screen, update_game, update_game_with_screen};
+pub use clock::{tick, tick_with_screen, update_game, update_game_with_screen, PageFrame};
 pub use entities::{Bomb, Flier, Para, Shell, Shrapnel};
 pub use input::{
     check_button_step, read_paddle_value, turret_input_step, ButtonWorld, GunInput,

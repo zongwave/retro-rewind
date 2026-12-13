@@ -93,21 +93,25 @@
 //! mirror test covers the RAM projection, but no test yet runs the tick
 //! against a live frame.
 //!
-//! `$5EAC` shell update joined the tick as a motion-only slice: the screen
-//! probe that retires shells on para/bomb/flier hits reads HIRES and stays
-//! out of the domain model (the collision rules live in `rules.rs`).
+//! `$5EAC` shell update joined the tick as a motion-only slice, and P77b put it
+//! on the page: `tick_with_screen` runs the routine whole — the `$5ECA` entry
+//! erase, the per-step `$5F70` probe, the para/bomb/flier parity tests
+//! (the collision rules live in `rules.rs`), the hit tails with their `$5C12`
+//! score-digit passes, and the `$5F9B` exit draw — while the page-less `tick`
+//! keeps the motion-only slice and registers the difference.
 
 use crate::input::{check_button_step, turret_input_step, ButtonWorld, GunInput, TurretInputWorld};
-use crate::rules::{gun_turn_step, promote_high_score};
+use crate::rules::{gun_turn_step, promote_high_score, FLIER_SUB_IMAGE};
 use crate::screen::Screen;
 use crate::sound::{advance_sound, SoundGate};
-use crate::state::{DomainSnapshot, BOMB_SLOTS};
+use crate::state::{DomainSnapshot, BOMB_SLOTS, FLIER_SLOTS};
 use crate::updates::{
     bomb_detonation_step, bomb_frame_with_screen, check_sabotage, fire_shell_step, frame_head_step,
     gun_timer_step, update_bomb_drop, update_bombs, update_flier_create, update_fliers,
-    update_para_drop, update_paras, update_shells, update_shrapnel, BombDetonationWorld,
-    BombScreenFrame, FireWorld, FrameHeadWorld, GunTimerOutcome, GunTimerWorld, ParaDropWorld,
-    ParaWorld,
+    update_para_drop, update_paras, update_shells, update_shells_with_page_and_tails,
+    update_shrapnel, BombDetonationWorld, BombScreenFrame, FireWorld, FrameHeadWorld,
+    GunTimerOutcome, GunTimerWorld, ParaDropWorld, ParaWorld, ShellCollisionWorld, ShellTailReport,
+    ShellTails,
 };
 
 /// Advance the domain model by one fixed-step frame.
@@ -129,8 +133,9 @@ use crate::updates::{
 ///
 /// `$5EAC` advances the shells with the snapshot's `is_steerable` and
 /// `current_gun_angle`; the machine's per-step screen probe (the para/bomb/
-/// flier parity tests) reads HIRES and is not modelled, so domain shells
-/// only retire at the `x_hi == 0` / `y_hi >= $BE` boundaries.
+/// flier parity tests) reads HIRES and is not modelled *here*, so the page-less
+/// tick's shells only retire at the `x_hi == 0` / `y_hi >= $BE` boundaries —
+/// [`tick_with_screen`] runs that leg whole (P77b).
 ///
 /// `$58F8` runs before the flier recount, mirroring the machine's main loop
 /// (`$412F` before `do_updates`): the saboteur sees the previous frame's
@@ -204,6 +209,65 @@ use crate::updates::{
 /// cannot leave the frame, so the restart arrives as warm init's first
 /// deterministic action — the high-score copy — plus the sticky
 /// `restart_pending` flag.
+/// The HIRES page a page-carrying frame owns, plus the page-side state the
+/// frame cannot compute for itself (P77b).
+///
+/// The frame writes the page (bomb sprites, the shell's two one-pixel passes,
+/// the score digits) and reads it (the bomb's `$81` contact flags, the shell's
+/// per-step `$5F70` probe), so the caller hands it over rather than answering
+/// for it — that is what makes the probe *fresh* inside the frame (see
+/// [`update_shells_with_page_and_tails`]).
+///
+/// `flier_bitmaps` is the one input the page itself does not contain. The
+/// shell's flier parity test (`$68C2-$68D8`) reads the **sprite bytes** of each
+/// flier slot, addressed by `flier_addrs` (`$641F`) plus `flier_bmp_off`
+/// (`$6418`) indexed by the slot's `old_x_pixel`: RAM the domain does not model
+/// and cannot rebuild from the records. The caller resolves the four windows
+/// exactly as `$68C2-$68D8` does, before the frame.
+///
+/// # Why there is no zero-filled default
+///
+/// A dark window answers "no hit" for a flier the machine kills, and the miss
+/// is invisible in the page — the P77a lesson is that a silently zeroed input
+/// turns both directions of a differential green at once. A caller whose sky is
+/// provably empty states that with [`PageFrame::no_fliers`], which is the same
+/// zero table with the precondition in its name.
+pub struct PageFrame<'a> {
+    /// The persisted `$2000-$3FFF` page.
+    pub page: &'a mut Screen,
+    /// The four resolved `$68C2` flier sprite windows.
+    pub flier_bitmaps: &'a [[u8; FLIER_SUB_IMAGE]; FLIER_SLOTS],
+}
+
+/// The window table [`PageFrame::no_fliers`] stands on: no slot has a live
+/// record, so no window is ever read.
+static NO_FLIER_BITMAPS: [[u8; FLIER_SUB_IMAGE]; FLIER_SLOTS] = [[0; FLIER_SUB_IMAGE]; FLIER_SLOTS];
+
+impl<'a> PageFrame<'a> {
+    /// The frame inputs for a caller that resolved the sprite windows from RAM.
+    pub fn new(
+        page: &'a mut Screen,
+        flier_bitmaps: &'a [[u8; FLIER_SUB_IMAGE]; FLIER_SLOTS],
+    ) -> Self {
+        Self {
+            page,
+            flier_bitmaps,
+        }
+    }
+
+    /// The frame inputs when the caller knows the sky holds no flier (an empty
+    /// `FLIER_SLOTS` record set, or a frame in which no flier can be probed).
+    /// Calling this with a live flier is a modelling bug, not a shortcut: the
+    /// shell's flier parity test would read a dark window and let a flier the
+    /// machine shoots down keep flying.
+    pub fn no_fliers(page: &'a mut Screen) -> Self {
+        Self {
+            page,
+            flier_bitmaps: &NO_FLIER_BITMAPS,
+        }
+    }
+}
+
 pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) {
     frame_head(snapshot);
     frame_body(snapshot, None, input);
@@ -228,14 +292,16 @@ pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) {
 /// `$9B`-`$AB` contact band detonates here and not in the page-less [`tick`] —
 /// the divergence the latter registers on its own entry.
 ///
-/// The page is the bomb's own slice of the screen only: every other writer the
-/// machine has — the gun redraw, the shell and shrapnel draws, the para and
-/// flier sprites, the score digits — is still out of the domain, so a caller
-/// that treats the page as the whole picture gets a page where only the bombs
-/// move. See the `screen` module docs for the split.
-pub fn tick_with_screen(snapshot: &mut DomainSnapshot, page: &mut Screen, input: GunInput) {
+/// Since P77b the page is not the bomb's slice alone: the shell leg of the same
+/// frame runs as [`update_shells_with_page_and_tails`], so `$5ECA`/`$5F9B` paint
+/// through it, `$5F70` reads it, and a scoring hit tail redraws the score digits
+/// through it. The writers still outside are the gun redraw, the shrapnel, para
+/// and flier sprites and `init_game`'s opening digits, so a caller that treats
+/// the page as the whole picture gets a page with bombs, shells and the
+/// scoreboard moving and nothing else. See the `screen` module docs for the split.
+pub fn tick_with_screen(snapshot: &mut DomainSnapshot, frame: &mut PageFrame<'_>, input: GunInput) {
     frame_head(snapshot);
-    frame_body(snapshot, Some(page), input);
+    frame_body(snapshot, Some(frame), input);
 }
 
 /// `$40B4`: the frame head, shared by [`tick`] and [`tick_with_screen`].
@@ -275,16 +341,26 @@ pub fn update_game(snapshot: &mut DomainSnapshot, input: GunInput) {
 /// restart frame described above enters here too — the page is not part of the
 /// head, so a caller running `late_entry_step` plus a body does not need a
 /// separate entry.
-pub fn update_game_with_screen(snapshot: &mut DomainSnapshot, page: &mut Screen, input: GunInput) {
-    frame_body(snapshot, Some(page), input);
+pub fn update_game_with_screen(
+    snapshot: &mut DomainSnapshot,
+    frame: &mut PageFrame<'_>,
+    input: GunInput,
+) {
+    frame_body(snapshot, Some(frame), input);
 }
 
-/// The body proper. `page` is `Some` for a caller that owns the HiRES page and
+/// The body proper. `page_frame` is `Some` for a caller that owns the HiRES page and
 /// `None` for the page-less entries, which is the whole difference between them:
-/// the bomb slice either computes its `$81` contact flags from the page or
-/// reports no contact, and no other routine in the body reads or writes a page
-/// inside the domain yet.
-fn frame_body(snapshot: &mut DomainSnapshot, page: Option<&mut Screen>, input: GunInput) {
+/// the bomb slice computes its `$81` contact flags from the page or reports no
+/// contact, and the shell leg runs `$5ECA`/`$5F9B`/`$5F70` plus the hit tails on
+/// the page or runs the motion-only [`update_shells`] slice with no probe at all
+/// (P77b put that leg on the page; the `$52EE` shrapnel leg, the gun redraw and
+/// the sprite drawers still read `None` and stay where they were).
+fn frame_body(
+    snapshot: &mut DomainSnapshot,
+    mut page_frame: Option<&mut PageFrame<'_>>,
+    input: GunInput,
+) {
     // `$58F8` runs first in the machine's main-loop group (`$412F`, before
     // `update_paras` and the `do_updates` flier recount), so it sees the
     // ground, para records and the two flier counters exactly as the previous
@@ -330,7 +406,7 @@ fn frame_body(snapshot: &mut DomainSnapshot, page: Option<&mut Screen>, input: G
         input.paddle_buttons,
     );
     if fire {
-        fire_shell_now(snapshot);
+        fire_shell_now(snapshot, page_frame.as_mut().map(|pf| &mut *pf.page));
     }
     // `$4138`: `make_sounds` **call A**. Its gates are the *previous* frame's:
     // `$6CD7` was last written by the last frame's `$69D6` (below, at `$413E`)
@@ -343,11 +419,49 @@ fn frame_body(snapshot: &mut DomainSnapshot, page: Option<&mut Screen>, input: G
         idle_arm: snapshot.active_bomber_count,
     };
     advance_sound(&mut snapshot.sound_pair, gate_a);
-    update_shells(
-        &mut snapshot.shells,
-        snapshot.is_steerable,
-        snapshot.current_gun_angle,
-    );
+    // `$413B`: the shell frame. Without a page the tick keeps its motion-only
+    // slice — no probe, no pixel passes — which is the divergence `tick`
+    // registers on its own entry. With one it runs the routine's whole `$5EAC`
+    // body: the entry erase (`$5ECA`), the per-step `$5F70` probe on the page
+    // the erase has already modified, the ordered para/bomb/flier parity tests,
+    // the hit tails (bursts, sound pair, score with its two `$5C12` digit
+    // passes, RNG, cursor) and the exit draw (`$5F9B`) on the byte the record
+    // is about to store. This is the leg's first drawer-and-collision role: on a
+    // dark page the erase *lights* the entry pixel, and a shell retired by a hit
+    // leaves it lit, because `$5FBB` writes the record only.
+    match page_frame.as_mut() {
+        Some(pf) => {
+            let flier_bitmaps = pf.flier_bitmaps;
+            let page = &mut *pf.page;
+            let mut world = ShellCollisionWorld {
+                paras: &mut snapshot.paras,
+                bombs: &mut snapshot.bombs,
+                fliers: &mut snapshot.fliers,
+                flier_bitmaps,
+            };
+            let mut tails = ShellTails {
+                shrapnel: &mut snapshot.shrapnel,
+                rng: &mut snapshot.rng_state,
+                score: &mut snapshot.score,
+                sound: &mut snapshot.sound_pair,
+                shrapnel_cursor: &mut snapshot.shrapnel_cursor,
+                report: ShellTailReport::default(),
+            };
+            update_shells_with_page_and_tails(
+                &mut snapshot.shells,
+                snapshot.is_steerable,
+                snapshot.current_gun_angle,
+                &mut world,
+                &mut tails,
+                page,
+            );
+        }
+        None => update_shells(
+            &mut snapshot.shells,
+            snapshot.is_steerable,
+            snapshot.current_gun_angle,
+        ),
+    }
     // `$69D6` republishes the sound mute gate `$6CD7` from scratch every frame
     // (live records at frame start, so one retiring this frame still counts).
     // It is an exported byte — the player `$6C5C` gates on it — so the tick
@@ -360,9 +474,9 @@ fn frame_body(snapshot: &mut DomainSnapshot, page: Option<&mut Screen>, input: G
     // tail's `$81` input is the draw pass's own answer, computed in the same
     // call; without one the frame reports no contact and registers that on
     // its own entry (see [`tick`] versus [`tick_with_screen`]).
-    let bomb_frame = match page {
-        Some(page) => bomb_frame_with_screen(
-            page,
+    let bomb_frame = match page_frame.as_mut() {
+        Some(pf) => bomb_frame_with_screen(
+            pf.page,
             &mut snapshot.bombs,
             &mut BombDetonationWorld {
                 shrapnel: &mut snapshot.shrapnel,
@@ -440,7 +554,7 @@ fn frame_body(snapshot: &mut DomainSnapshot, page: Option<&mut Screen>, input: G
         input.paddle_buttons,
     );
     if fire {
-        fire_shell_now(snapshot);
+        fire_shell_now(snapshot, page_frame.as_mut().map(|pf| &mut *pf.page));
     }
     // `$4280`: `make_sounds` **call B**, hidden inside `do_updates` and visible
     // in the machine only as a second `$6C5C` entry (the semantic machine runs
@@ -485,7 +599,7 @@ fn frame_body(snapshot: &mut DomainSnapshot, page: Option<&mut Screen>, input: G
         input.paddle_buttons,
     );
     if fire {
-        fire_shell_now(snapshot);
+        fire_shell_now(snapshot, page_frame.as_mut().map(|pf| &mut *pf.page));
     }
     // `$415F`: the flier-create gate — outside the `$4263` group, so it
     // runs every frame. DEC `$42D7`; at zero the machine reloads `$0A` and
@@ -522,7 +636,7 @@ fn frame_body(snapshot: &mut DomainSnapshot, page: Option<&mut Screen>, input: G
     );
     if fire_requested {
         // `$419E`: the JSR the fire key performs.
-        fire_shell_now(snapshot);
+        fire_shell_now(snapshot, page_frame.as_mut().map(|pf| &mut *pf.page));
     }
 
     // `$41CA`: the turret rotation step — move the current gun angle at most
@@ -561,7 +675,7 @@ fn frame_body(snapshot: &mut DomainSnapshot, page: Option<&mut Screen>, input: G
 /// at the current gun angle. The allocation result is internal (the
 /// machine's callers ignore it too): the check_button reload happens
 /// whatever it decides, and the keyboard branch has nothing after it.
-fn fire_shell_now(snapshot: &mut DomainSnapshot) {
+fn fire_shell_now(snapshot: &mut DomainSnapshot, screen: Option<&mut Screen>) {
     // The tail reads the frame's real pair: `$5E69 lda $6CD5` / `$5E6C bmi` /
     // `$5E6E cmp #$01` arms `1/0` only while the pair is idle or already
     // sounding effect 1, so a shot fired over a landing's `7/0` leaves the pair
@@ -573,9 +687,10 @@ fn fire_shell_now(snapshot: &mut DomainSnapshot) {
         exploding_gun_counter: snapshot.exploding_gun_counter,
         rng: &mut snapshot.rng_state,
         score: &mut snapshot.score,
-        // The tick owns no HIRES page, so the scoreboard redraws that `$5E7B`'s
-        // `JSR $5BE6` performs stay outside this frame (see `FireWorld::screen`).
-        screen: None,
+        // P77b: a page-carrying frame hands its page to the fire leg, so the
+        // muzzle flash and `$5E7B`'s `JSR $5BE6` scoreboard redraws run in the
+        // frame; the page-less tick still passes `None` (see `FireWorld::screen`).
+        screen,
         sound: &mut snapshot.sound_pair,
     });
 }
@@ -1058,7 +1173,11 @@ mod tests {
         let mut carried = make();
         let mut page = Screen::new();
         tick(&mut pageless, GunInput::default());
-        tick_with_screen(&mut carried, &mut page, GunInput::default());
+        tick_with_screen(
+            &mut carried,
+            &mut PageFrame::no_fliers(&mut page),
+            GunInput::default(),
+        );
         assert_eq!(pageless, carried, "the page changed a non-screen field");
         assert!(
             page.page().iter().any(|byte| *byte != 0),
@@ -1080,7 +1199,11 @@ mod tests {
         };
         let head_before = snapshot.heli_mode_counter;
         let mut page = Screen::new();
-        update_game_with_screen(&mut snapshot, &mut page, GunInput::default());
+        update_game_with_screen(
+            &mut snapshot,
+            &mut PageFrame::no_fliers(&mut page),
+            GunInput::default(),
+        );
         assert_eq!(
             snapshot.heli_mode_counter, head_before,
             "the body ran the frame head"

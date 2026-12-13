@@ -670,14 +670,56 @@ record fed to `update_shells_with_page` strips a para's chute and retires the sh
 the same record fed to `update_shells_with_screen` with an entry-time snapshot does nothing
 at all.
 
+P77b puts that leg **inside the frame**. `$4263` — the gate every earlier frame harness
+poked to zero to keep `update_shells` out — is one, and a page-carrying tick now runs the
+shell slice as `update_shells_with_page_and_tails`, which is `$5EAC` whole: motion, both
+boundary retirements, the per-step `$5F70` probe, the ordered parity tests, the tails'
+out-of-record writes, and the two one-pixel passes, in one call on the page the frame
+owns. `shell_frame` always took the tails and the feed as independent parameters; the two
+earlier entries each left one half out only because their callers had nothing to hand over.
+
+The frame takes a `PageFrame`, not a bare `&mut Screen`, because one of its inputs is not
+in the page: the shell's flier parity test (`$68C2-$68D8`) reads each flier slot's **sprite
+bytes**, addressed by `flier_addrs` (`$641F`) plus `flier_bmp_off` (`$6418`) indexed by that
+slot's `old_x_pixel` — RAM the domain neither models nor can rebuild from the records. There
+is deliberately no zero-filled default. A dark window answers "no hit" for a flier the
+machine shoots down, and the miss is invisible in the page; P77a measured what a silently
+zeroed input does to a differential, so a caller whose sky is provably empty states that
+with `PageFrame::no_fliers`, which carries the precondition in its name.
+
+Pairing the tails with the page is about the state, not the picture, and two facts came out
+of running them together:
+
+- **the parity leg writes the target record's `status` itself, tails or not.** `ShellTails`
+  owns only what lives outside the records — burst, sound pair, score, RNG, the shrapnel
+  cursor. So a frame that carries the page but not the tails *kills* the para and leaves the
+  kill unscored, silent and unburst: a state no machine frame reaches, now pinned on both
+  sides in the domain's own unit tests.
+- **`IncreaseScore` is not pure arithmetic once the frame owns the page.** `$5BC4` draws the
+  **old** digits before the `ADC`s and `$5BDC` the new one after them, so a scoring tail
+  repaints the scoreboard at its own moment in the frame. The same fixture through a
+  `Resolver` feed reproduces the state byte for byte — records, pool, RNG, score, sound,
+  cursor — and leaves the page carrying no digits at all.
+
+What the pairing buys is measured on real `$412F`-group frames at three gun angles (`$20`,
+`$0C`, `$34`) over 40 frames each: 39 of 40 frames hold a shell in flight, **40 of 40 change
+the page**, five or six records retire on the way out of the field, and the domain's page
+matches the machine's across all 8 KiB with no exempt address — with the whole
+`DomainSnapshot` diffed field by field at every frame boundary. The dual run states the
+pre-P77b gap as a number instead of a caveat: the page-less `tick` on the same seed leaves
+its page exactly where frame 0 left it for 24 frames while the machine repaints on **24 of
+24** of them, 16 bytes moved.
+
 Still out: `init_game` (`$5CEC`, the opening digits) and the para/flier/shrapnel tails
 still have no page in their frames, so a page the domain advances carries score digits only
 where a bomb kill or a shot moved them; and `redraw_gun` and the shell, shrapnel, para and
 flier drawers remain outside the domain. The muzzle flash is no longer on that list — but
 the zero-exemption frame above is one seeded frame in which the fire leg is the page's only
-writer, not a statement about every frame, P77a put the shell leg's own two passes
-in the routine, but the shell frame is still outside the tick (`$4263`), so a page the domain
-advances from frame to frame is still a page the fire leg drew.
+writer, not a statement about every frame. P77a put the shell leg's own two passes in
+the routine and P77b put that routine in the tick, so a page the domain advances from
+frame to frame is now one the fire leg *and* the shell leg painted together; the writers
+still missing are the ones named above, and the frame-level agreement P77b measures
+belongs to three seeded gun angles rather than to natural play.
 
 ## Snapshot shape
 
