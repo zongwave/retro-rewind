@@ -1,0 +1,53 @@
+{
+ "case": "no_target_hi",
+ "expect": {
+  "hard": 0,
+  "iv": {
+   "flip": null,
+   "frame": "any",
+   "hit": 0,
+   "mode": "set",
+   "root": "log$8587",
+   "slot": "any"
+  },
+  "wholeStreamIdentical": true
+ },
+ "fail": [],
+ "measure": {
+  "divergence": {
+   "diffRecords": 0,
+   "frontierF": null,
+   "frontierIdx": -1,
+   "frontierType": null,
+   "lastDiffF": null
+  },
+  "firstDiffs": [],
+  "ivStat": {
+   "br": {
+    "log$8464F": "43",
+    "log$846bF": "43",
+    "log$8484F": "45",
+    "log$848bF": "43",
+    "log$848bT": "2",
+    "log$8492F": "43"
+   },
+   "c1": 2,
+   "calls": 219,
+   "ivHit": 0,
+   "sty": {
+    "v$2d": "43",
+    "v$2f": "2",
+    "v$33": "43"
+   },
+   "tailRestore": 0
+  },
+  "keptElsewhere": [],
+  "noTarget": "静态无靶（该根不读 $446,X）",
+  "prefixChecked": 526,
+  "streamLens": {
+   "base": 526,
+   "iv": 526
+  }
+ },
+ "notice": []
+}

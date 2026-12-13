@@ -1,0 +1,544 @@
+{
+ "adopts": [
+  {
+   "arm": "log$8488",
+   "f": 4270,
+   "idx": "$2f",
+   "own": 4,
+   "p19": 3,
+   "root": "log$853c",
+   "rts": "log$8559",
+   "slot": 0
+  },
+  {
+   "arm": "log$8488",
+   "f": 5254,
+   "idx": "$2f",
+   "own": 3,
+   "p19": 2,
+   "root": "log$853c",
+   "rts": "log$8559",
+   "slot": 0
+  },
+  {
+   "arm": "log$8468",
+   "f": 5722,
+   "idx": "$31",
+   "own": 4,
+   "p19": 3,
+   "root": "log$8587",
+   "rts": "log$859f",
+   "slot": 0
+  }
+ ],
+ "armIdxSeen": {
+  "log$8466→slot_classify_hi_8587/$31": 1,
+  "log$8486→slot_classify_mid_853c/$2f": 2
+ },
+ "badReasons": {},
+ "band": 1,
+ "byArm": {
+  "log$845f→slot_classify_lo_84c6": {
+   "adoptIdx": "$11",
+   "c1": 0,
+   "calls": 45
+  },
+  "log$8466→slot_classify_hi_8587": {
+   "adoptIdx": "$31",
+   "c1": 1,
+   "calls": 45
+  },
+  "log$847f→slot_classify_lo_84c6": {
+   "adoptIdx": "$11",
+   "c1": 0,
+   "calls": 43
+  },
+  "log$8486→slot_classify_mid_853c": {
+   "adoptIdx": "$2f",
+   "c1": 2,
+   "calls": 44
+  },
+  "log$848d→slot_classify_any_8564": {
+   "adoptIdx": "$30",
+   "c1": 0,
+   "calls": 42
+  }
+ },
+ "byRoot": {
+  "log$84c6": {
+   "arms": {
+    "log$8461": 45,
+    "log$8481": 43
+   },
+   "c1": 0,
+   "calls": 88,
+   "ok": 88,
+   "rts": {
+    "log$851b": 88
+   }
+  },
+  "log$853c": {
+   "arms": {
+    "log$8488": 44
+   },
+   "c1": 2,
+   "calls": 44,
+   "ok": 44,
+   "rts": {
+    "log$8559": 2,
+    "log$8563": 42
+   }
+  },
+  "log$8564": {
+   "arms": {
+    "log$848f": 42
+   },
+   "c1": 0,
+   "calls": 42,
+   "ok": 42,
+   "rts": {
+    "log$8586": 42
+   }
+  },
+  "log$8587": {
+   "arms": {
+    "log$8468": 45
+   },
+   "c1": 1,
+   "calls": 45,
+   "ok": 45,
+   "rts": {
+    "log$859f": 1,
+    "log$85a9": 44
+   }
+  }
+ },
+ "c6cls": {
+  "log$84c6/loop": 88,
+  "log$853c/adopt": 2,
+  "log$853c/guard": 1,
+  "log$853c/loop": 41,
+  "log$8564/loop": 42,
+  "log$8587/adopt": 1,
+  "log$8587/loop": 44
+ },
+ "c7cls": {
+  "pass": 394,
+  "passthrough": 30,
+  "reject": 996
+ },
+ "calls": 220,
+ "cmp": {
+  "C1": 0,
+  "C2": 0,
+  "C3": 0,
+  "C4": 0,
+  "C5": 0,
+  "C6": 0,
+  "C7": 0
+ },
+ "consumeBad": [],
+ "consumePass": [
+  {
+   "jsr": "log$865f",
+   "note": "jsr 之后直落 rts＝进位原样透传（quad_params_load 尾的 pair_dist_gate 是这一型）",
+   "target": "log$865f"
+  }
+ ],
+ "coverage": {
+  "leafSigRoots": 18,
+  "rtsRoster": 18,
+  "rtsSeen": 16
+ },
+ "drop": {
+  "foreign": 1,
+  "mmc": 0,
+  "modelBad": 0,
+  "nested": 0,
+  "noField": 0,
+  "xOut": 0
+ },
+ "dropFrames": {
+  "foreign": [
+   5701
+  ],
+  "mmc": []
+ },
+ "envFacts": {
+  "foreignAt": {
+   "$19": 7,
+   "$1a": 7,
+   "$1b": 4,
+   "$1c": 3
+  },
+  "foreignIp": {
+   "ph$1c680": 1,
+   "ph$1c6be": 2,
+   "ph$1c6c3": 2,
+   "ph$1c6cb": 2,
+   "ph$1c6d2": 2,
+   "ph$1c6d7": 1,
+   "ph$1c6da": 1,
+   "ph$1c6dd": 1,
+   "ph$1c6e0": 1,
+   "ph$1d0b1": 1,
+   "ph$1d0b5": 1,
+   "ph$1d0ca": 2,
+   "ph$1d0d0": 2,
+   "ph$1d135": 1,
+   "ph$1d138": 1
+  },
+  "mmcAt": {
+   "$8000": 3,
+   "$8001": 2,
+   "$C000": 1,
+   "$C001": 1,
+   "$E001": 1
+  }
+ },
+ "funnel": {
+  "log$84c6": {
+   "distGate": {
+    "calls": 0,
+    "pass": 0,
+    "passRts": [
+     "log$86c7"
+    ],
+    "rejectRts": [
+     "log$86de"
+    ]
+   },
+   "idGate12": {
+    "calls": 0,
+    "pass": 0,
+    "passRts": [
+     "log$8645"
+    ],
+    "rejectRts": [
+     "log$8647"
+    ]
+   },
+   "idGate1618": {
+    "calls": 0,
+    "pass": 0,
+    "passRts": [
+     "log$8638"
+    ],
+    "rejectRts": [
+     "log$863a"
+    ]
+   },
+   "ownerGate": {
+    "calls": 264,
+    "pass": 0,
+    "passRts": [
+     "log$8607"
+    ],
+    "rejectRts": [
+     "log$8609"
+    ]
+   },
+   "quadLoad": {
+    "calls": 0,
+    "pass": 0,
+    "passRts": [],
+    "passthroughRts": [
+     "log$8662"
+    ],
+    "rejectRts": []
+   }
+  },
+  "log$853c": {
+   "distGate": {
+    "calls": 5,
+    "pass": 2,
+    "passRts": [
+     "log$86c7"
+    ],
+    "rejectRts": [
+     "log$86de"
+    ]
+   },
+   "idGate12": {
+    "calls": 0,
+    "pass": 0,
+    "passRts": [
+     "log$8645"
+    ],
+    "rejectRts": [
+     "log$8647"
+    ]
+   },
+   "idGate1618": {
+    "calls": 124,
+    "pass": 5,
+    "passRts": [
+     "log$8638"
+    ],
+    "rejectRts": [
+     "log$863a"
+    ]
+   },
+   "ownerGate": {
+    "calls": 171,
+    "pass": 124,
+    "passRts": [
+     "log$8607"
+    ],
+    "rejectRts": [
+     "log$8609"
+    ]
+   },
+   "quadLoad": {
+    "calls": 5,
+    "pass": 0,
+    "passRts": [],
+    "passthroughRts": [
+     "log$8662"
+    ],
+    "rejectRts": []
+   }
+  },
+  "log$8564": {
+   "distGate": {
+    "calls": 6,
+    "pass": 0,
+    "passRts": [
+     "log$86c7"
+    ],
+    "rejectRts": [
+     "log$86de"
+    ]
+   },
+   "idGate12": {
+    "calls": 122,
+    "pass": 6,
+    "passRts": [
+     "log$8645"
+    ],
+    "rejectRts": [
+     "log$8647"
+    ]
+   },
+   "idGate1618": {
+    "calls": 0,
+    "pass": 0,
+    "passRts": [
+     "log$8638"
+    ],
+    "rejectRts": [
+     "log$863a"
+    ]
+   },
+   "ownerGate": {
+    "calls": 168,
+    "pass": 122,
+    "passRts": [
+     "log$8607"
+    ],
+    "rejectRts": [
+     "log$8609"
+    ]
+   },
+   "quadLoad": {
+    "calls": 6,
+    "pass": 0,
+    "passRts": [],
+    "passthroughRts": [
+     "log$8662"
+    ],
+    "rejectRts": []
+   }
+  },
+  "log$8587": {
+   "distGate": {
+    "calls": 4,
+    "pass": 1,
+    "passRts": [
+     "log$86c7"
+    ],
+    "rejectRts": [
+     "log$86de"
+    ]
+   },
+   "idGate12": {
+    "calls": 0,
+    "pass": 0,
+    "passRts": [
+     "log$8645"
+    ],
+    "rejectRts": [
+     "log$8647"
+    ]
+   },
+   "idGate1618": {
+    "calls": 127,
+    "pass": 4,
+    "passRts": [
+     "log$8638"
+    ],
+    "rejectRts": [
+     "log$863a"
+    ]
+   },
+   "ownerGate": {
+    "calls": 180,
+    "pass": 127,
+    "passRts": [
+     "log$8607"
+    ],
+    "rejectRts": [
+     "log$8609"
+    ]
+   },
+   "quadLoad": {
+    "calls": 4,
+    "pass": 0,
+    "passRts": [],
+    "passthroughRts": [
+     "log$8662"
+    ],
+    "rejectRts": []
+   }
+  }
+ },
+ "leafSig": {
+  "log$84c6/log$8609>log$8609>log$8609>log$851b": 88,
+  "log$853c/log$8563": 1,
+  "log$853c/log$8609>log$8607>log$8638>log$8726>log$86de>log$8662>log$8607>log$863a>log$8607>log$863a>log$8563": 2,
+  "log$853c/log$8609>log$8607>log$863a>log$8607>log$8638>log$8726>log$86c7>log$8662>log$8559": 1,
+  "log$853c/log$8609>log$8607>log$863a>log$8607>log$863a>log$8607>log$8638>log$8726>log$86c7>log$8662>log$8559": 1,
+  "log$853c/log$8609>log$8607>log$863a>log$8607>log$863a>log$8607>log$863a>log$8563": 35,
+  "log$853c/log$8609>log$8607>log$863a>log$8609>log$8607>log$8638>log$8726>log$86de>log$8662>log$8563": 1,
+  "log$853c/log$8609>log$8607>log$863a>log$8609>log$8607>log$863a>log$8563": 3,
+  "log$8564/log$8609>log$8607>log$8645>log$8726>log$86de>log$8662>log$8607>log$8647>log$8607>log$8647>log$8586": 4,
+  "log$8564/log$8609>log$8607>log$8647>log$8607>log$8645>log$8726>log$86de>log$8662>log$8607>log$8647>log$8586": 2,
+  "log$8564/log$8609>log$8607>log$8647>log$8607>log$8647>log$8607>log$8647>log$8586": 32,
+  "log$8564/log$8609>log$8607>log$8647>log$8609>log$8607>log$8647>log$8586": 4,
+  "log$8587/log$8609>log$8607>log$8638>log$8726>log$86de>log$8662>log$8607>log$863a>log$8607>log$863a>log$85a9": 2,
+  "log$8587/log$8609>log$8607>log$863a>log$8607>log$863a>log$8607>log$8638>log$8726>log$86de>log$8662>log$85a9": 1,
+  "log$8587/log$8609>log$8607>log$863a>log$8607>log$863a>log$8607>log$863a>log$85a9": 35,
+  "log$8587/log$8609>log$8607>log$863a>log$8609>log$8607>log$8638>log$8726>log$86c7>log$8662>log$859f": 1,
+  "log$8587/log$8609>log$8607>log$863a>log$8609>log$8607>log$863a>log$85a9": 5,
+  "log$8587/log$8609>log$8607>log$863a>log$8609>log$8609>log$85a9": 1
+ },
+ "mismatch": [],
+ "noFieldWhy": null,
+ "ok": 219,
+ "rows": 219,
+ "rtsSeen": {
+  "log$851b": 88,
+  "log$8559": 2,
+  "log$8563": 42,
+  "log$8586": 42,
+  "log$859f": 1,
+  "log$85a9": 44,
+  "log$8607": 373,
+  "log$8609": 410,
+  "log$8638": 9,
+  "log$863a": 242,
+  "log$8645": 6,
+  "log$8647": 116,
+  "log$8662": 15,
+  "log$86c7": 3,
+  "log$86de": 12,
+  "log$8726": 15
+ },
+ "rtsZero": [
+  "log$8511",
+  "log$857c"
+ ],
+ "shortCircuit": 1,
+ "stage": {
+  "log$84c6|distGate": {
+   "adopt": 0,
+   "reach": 0
+  },
+  "log$84c6|idGate12": {
+   "adopt": 0,
+   "reach": 0
+  },
+  "log$84c6|idGate1618": {
+   "adopt": 0,
+   "reach": 0
+  },
+  "log$84c6|ownerGate": {
+   "adopt": 0,
+   "reach": 88
+  },
+  "log$84c6|ownerGate_deep": 88,
+  "log$84c6|quadLoad": {
+   "adopt": 0,
+   "reach": 0
+  },
+  "log$853c|distGate": {
+   "adopt": 0,
+   "reach": 5
+  },
+  "log$853c|distGate_deep": 5,
+  "log$853c|idGate12": {
+   "adopt": 0,
+   "reach": 0
+  },
+  "log$853c|idGate1618": {
+   "adopt": 0,
+   "reach": 43
+  },
+  "log$853c|idGate1618_deep": 38,
+  "log$853c|ownerGate": {
+   "adopt": 0,
+   "reach": 43
+  },
+  "log$853c|quadLoad": {
+   "adopt": 0,
+   "reach": 5
+  },
+  "log$853c|未进入任何叶子_deep": 1,
+  "log$8564|distGate": {
+   "adopt": 0,
+   "reach": 6
+  },
+  "log$8564|distGate_deep": 6,
+  "log$8564|idGate12": {
+   "adopt": 0,
+   "reach": 42
+  },
+  "log$8564|idGate12_deep": 36,
+  "log$8564|idGate1618": {
+   "adopt": 0,
+   "reach": 0
+  },
+  "log$8564|ownerGate": {
+   "adopt": 0,
+   "reach": 42
+  },
+  "log$8564|quadLoad": {
+   "adopt": 0,
+   "reach": 6
+  },
+  "log$8587|distGate": {
+   "adopt": 0,
+   "reach": 4
+  },
+  "log$8587|distGate_deep": 4,
+  "log$8587|idGate12": {
+   "adopt": 0,
+   "reach": 0
+  },
+  "log$8587|idGate1618": {
+   "adopt": 0,
+   "reach": 45
+  },
+  "log$8587|idGate1618_deep": 41,
+  "log$8587|ownerGate": {
+   "adopt": 0,
+   "reach": 45
+  },
+  "log$8587|quadLoad": {
+   "adopt": 0,
+   "reach": 4
+  }
+ },
+ "stepsMax": 148,
+ "tape": "tape_long"
+}

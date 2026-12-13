@@ -1,0 +1,116 @@
+{
+ "S0": 0,
+ "armLabel": [
+  {
+   "idx": "$11",
+   "jsr": "log$845f",
+   "target": "log$84c6"
+  },
+  {
+   "idx": "$31",
+   "jsr": "log$8466",
+   "target": "log$8587"
+  },
+  {
+   "idx": "$11",
+   "jsr": "log$847f",
+   "target": "log$84c6"
+  },
+  {
+   "idx": "$2f",
+   "jsr": "log$8486",
+   "target": "log$853c"
+  },
+  {
+   "idx": "$30",
+   "jsr": "log$848d",
+   "target": "log$8564"
+  }
+ ],
+ "band": 1,
+ "byArm": {
+  "log$8461": 43,
+  "log$8468": 43,
+  "log$8481": 45,
+  "log$8488": 45,
+  "log$848f": 45
+ },
+ "byRoot": {
+  "log$84c6": 88,
+  "log$853c": 45,
+  "log$8564": 45,
+  "log$8587": 43
+ },
+ "envFacts": {
+  "foreignAt": {},
+  "foreignIp": {},
+  "mmcAt": {}
+ },
+ "frames": 6000,
+ "iv": {
+  "bit": 7,
+  "frame": "4270",
+  "hit": 1,
+  "list": [
+   {
+    "ea": "$446",
+    "f": 4270,
+    "ip": "log$853c",
+    "new": 128,
+    "old": 0,
+    "root": "log$853c",
+    "slot": 0
+   }
+  ],
+  "max": 1,
+  "mode": "set",
+  "root": "log$853c",
+  "slot": "0",
+  "tailRestore": 0
+ },
+ "stat": {
+  "br": {
+   "log$8464F": 43,
+   "log$846bF": 43,
+   "log$8484F": 45,
+   "log$848bF": 45,
+   "log$8492F": 45
+  },
+  "byArm": {
+   "log$8461": 43,
+   "log$8468": 43,
+   "log$8481": 45,
+   "log$8488": 45,
+   "log$848f": 45
+  },
+  "byRoot": {
+   "log$84c6": 88,
+   "log$853c": 45,
+   "log$8564": 45,
+   "log$8587": 43
+  },
+  "c0": 221,
+  "c1": 0,
+  "calls": 221,
+  "depth": 0,
+  "foreignW": 0,
+  "hooks": {
+   "br": 5,
+   "roots": 4,
+   "rtss": 18,
+   "sty": 1,
+   "watch": 106
+  },
+  "mmcW": 0,
+  "nestedRoot": 0,
+  "noRet": 0,
+  "orphanRts": 0,
+  "peakDepth": 1,
+  "sty": {
+   "v$2d": 45,
+   "v$33": 43
+  },
+  "xOut": 0
+ },
+ "tape": "tape_long"
+}

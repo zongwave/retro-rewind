@@ -1,0 +1,136 @@
+{
+ "S0": 0,
+ "armLabel": [
+  {
+   "idx": "$11",
+   "jsr": "log$845f",
+   "target": "log$84c6"
+  },
+  {
+   "idx": "$31",
+   "jsr": "log$8466",
+   "target": "log$8587"
+  },
+  {
+   "idx": "$11",
+   "jsr": "log$847f",
+   "target": "log$84c6"
+  },
+  {
+   "idx": "$2f",
+   "jsr": "log$8486",
+   "target": "log$853c"
+  },
+  {
+   "idx": "$30",
+   "jsr": "log$848d",
+   "target": "log$8564"
+  }
+ ],
+ "band": 3,
+ "byArm": {
+  "log$8461": 62,
+  "log$8468": 62,
+  "log$8481": 61,
+  "log$8488": 61,
+  "log$848f": 58
+ },
+ "byRoot": {
+  "log$84c6": 123,
+  "log$853c": 61,
+  "log$8564": 58,
+  "log$8587": 62
+ },
+ "envFacts": {
+  "foreignAt": {
+   "$19": 23,
+   "$1a": 22,
+   "$1b": 15,
+   "$1c": 12
+  },
+  "foreignIp": {
+   "ph$1c680": 3,
+   "ph$1c6be": 9,
+   "ph$1c6c3": 9,
+   "ph$1c6cb": 9,
+   "ph$1c6d2": 9,
+   "ph$1c6d7": 3,
+   "ph$1c6da": 3,
+   "ph$1c6dd": 3,
+   "ph$1c6e0": 3,
+   "ph$1d0b1": 3,
+   "ph$1d0b5": 3,
+   "ph$1d0ca": 5,
+   "ph$1d0d0": 4,
+   "ph$1d135": 3,
+   "ph$1d138": 3
+  },
+  "mmcAt": {
+   "$8000": 16,
+   "$8001": 12,
+   "$C000": 3,
+   "$C001": 3,
+   "$E000": 2,
+   "$E001": 4
+  }
+ },
+ "frames": 12000,
+ "iv": {
+  "bit": 7,
+  "frame": "any",
+  "hit": 0,
+  "list": [],
+  "max": 1,
+  "mode": null,
+  "root": "any",
+  "slot": "any",
+  "tailRestore": 0
+ },
+ "stat": {
+  "br": {
+   "log$8464F": 62,
+   "log$846bF": 62,
+   "log$8484F": 61,
+   "log$848bF": 58,
+   "log$848bT": 3,
+   "log$8492F": 58
+  },
+  "byArm": {
+   "log$8461": 62,
+   "log$8468": 62,
+   "log$8481": 61,
+   "log$8488": 61,
+   "log$848f": 58
+  },
+  "byRoot": {
+   "log$84c6": 123,
+   "log$853c": 61,
+   "log$8564": 58,
+   "log$8587": 62
+  },
+  "c0": 301,
+  "c1": 3,
+  "calls": 304,
+  "depth": 0,
+  "foreignW": 72,
+  "hooks": {
+   "br": 5,
+   "roots": 4,
+   "rtss": 18,
+   "sty": 1,
+   "watch": 106
+  },
+  "mmcW": 40,
+  "nestedRoot": 0,
+  "noRet": 0,
+  "orphanRts": 0,
+  "peakDepth": 1,
+  "sty": {
+   "v$2d": 58,
+   "v$2f": 3,
+   "v$33": 62
+  },
+  "xOut": 0
+ },
+ "tape": "tape_bot9"
+}

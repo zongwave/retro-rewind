@@ -1,0 +1,147 @@
+{
+ "S0": 0,
+ "armLabel": [
+  {
+   "idx": "$11",
+   "jsr": "log$845f",
+   "target": "log$84c6"
+  },
+  {
+   "idx": "$31",
+   "jsr": "log$8466",
+   "target": "log$8587"
+  },
+  {
+   "idx": "$11",
+   "jsr": "log$847f",
+   "target": "log$84c6"
+  },
+  {
+   "idx": "$2f",
+   "jsr": "log$8486",
+   "target": "log$853c"
+  },
+  {
+   "idx": "$30",
+   "jsr": "log$848d",
+   "target": "log$8564"
+  }
+ ],
+ "band": 1,
+ "byArm": {
+  "log$8461": 45,
+  "log$8468": 45,
+  "log$8481": 44,
+  "log$8488": 44,
+  "log$848f": 42
+ },
+ "byRoot": {
+  "log$84c6": 89,
+  "log$853c": 44,
+  "log$8564": 42,
+  "log$8587": 45
+ },
+ "envFacts": {
+  "foreignAt": {
+   "$19": 7,
+   "$1a": 7,
+   "$1b": 4,
+   "$1c": 3
+  },
+  "foreignIp": {
+   "ph$1c680": 1,
+   "ph$1c6be": 2,
+   "ph$1c6c3": 2,
+   "ph$1c6cb": 2,
+   "ph$1c6d2": 2,
+   "ph$1c6d7": 1,
+   "ph$1c6da": 1,
+   "ph$1c6dd": 1,
+   "ph$1c6e0": 1,
+   "ph$1d0b1": 1,
+   "ph$1d0b5": 1,
+   "ph$1d0ca": 2,
+   "ph$1d0d0": 2,
+   "ph$1d135": 1,
+   "ph$1d138": 1
+  },
+  "mmcAt": {
+   "$8000": 3,
+   "$8001": 2,
+   "$C000": 1,
+   "$C001": 1,
+   "$E001": 1
+  }
+ },
+ "frames": 6000,
+ "iv": {
+  "bit": 7,
+  "frame": "4798",
+  "hit": 1,
+  "list": [
+   {
+    "ea": "$446",
+    "f": 4798,
+    "ip": "log$853c",
+    "new": 128,
+    "old": 0,
+    "root": "log$853c",
+    "slot": 0
+   }
+  ],
+  "max": 1,
+  "mode": "set",
+  "root": "log$853c",
+  "slot": "0",
+  "tailRestore": 0
+ },
+ "stat": {
+  "br": {
+   "log$8464F": 45,
+   "log$846bF": 44,
+   "log$846bT": 1,
+   "log$8484F": 44,
+   "log$848bF": 42,
+   "log$848bT": 2,
+   "log$8492F": 42
+  },
+  "byArm": {
+   "log$8461": 45,
+   "log$8468": 45,
+   "log$8481": 44,
+   "log$8488": 44,
+   "log$848f": 42
+  },
+  "byRoot": {
+   "log$84c6": 89,
+   "log$853c": 44,
+   "log$8564": 42,
+   "log$8587": 45
+  },
+  "c0": 217,
+  "c1": 3,
+  "calls": 220,
+  "depth": 0,
+  "foreignW": 21,
+  "hooks": {
+   "br": 5,
+   "roots": 4,
+   "rtss": 18,
+   "sty": 1,
+   "watch": 106
+  },
+  "mmcW": 8,
+  "nestedRoot": 0,
+  "noRet": 0,
+  "orphanRts": 0,
+  "peakDepth": 1,
+  "sty": {
+   "v$2d": 42,
+   "v$2f": 2,
+   "v$31": 1,
+   "v$33": 44
+  },
+  "xOut": 0
+ },
+ "tape": "tape_long"
+}

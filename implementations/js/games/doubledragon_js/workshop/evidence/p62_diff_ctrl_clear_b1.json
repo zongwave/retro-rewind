@@ -1,0 +1,58 @@
+{
+ "case": "ctrl_clear_b1",
+ "expect": {
+  "hard": 0,
+  "iv": {
+   "flip": false,
+   "frame": 4270,
+   "hit": 1,
+   "mode": "clear",
+   "root": "log$853c",
+   "slot": 0
+  },
+  "wholeStreamIdentical": true
+ },
+ "fail": [],
+ "measure": {
+  "divergence": {
+   "diffRecords": 0,
+   "frontierF": null,
+   "frontierIdx": -1,
+   "frontierType": null,
+   "lastDiffF": null
+  },
+  "firstDiffs": [],
+  "ivStat": {
+   "br": {
+    "log$8464F": "43",
+    "log$846bF": "43",
+    "log$8484F": "45",
+    "log$848bF": "43",
+    "log$848bT": "2",
+    "log$8492F": "43"
+   },
+   "c1": 2,
+   "calls": 219,
+   "ivHit": 1,
+   "sty": {
+    "v$2d": "43",
+    "v$2f": "2",
+    "v$33": "43"
+   },
+   "tailRestore": 0
+  },
+  "keptElsewhere": [],
+  "prefixChecked": 278,
+  "streamLens": {
+   "base": 526,
+   "iv": 526
+  },
+  "v3": {
+   "f": 4298,
+   "guardBitAtNextEntry": 0,
+   "slot": 0,
+   "want": 0
+  }
+ },
+ "notice": []
+}

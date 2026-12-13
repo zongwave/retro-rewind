@@ -1,0 +1,474 @@
+{
+ "adopts": [],
+ "armIdxSeen": {},
+ "badReasons": {},
+ "band": 1,
+ "byArm": {
+  "log$845f→slot_classify_lo_84c6": {
+   "adoptIdx": "$11",
+   "c1": 0,
+   "calls": 43
+  },
+  "log$8466→slot_classify_hi_8587": {
+   "adoptIdx": "$31",
+   "c1": 0,
+   "calls": 43
+  },
+  "log$847f→slot_classify_lo_84c6": {
+   "adoptIdx": "$11",
+   "c1": 0,
+   "calls": 45
+  },
+  "log$8486→slot_classify_mid_853c": {
+   "adoptIdx": "$2f",
+   "c1": 0,
+   "calls": 45
+  },
+  "log$848d→slot_classify_any_8564": {
+   "adoptIdx": "$30",
+   "c1": 0,
+   "calls": 45
+  }
+ },
+ "byRoot": {
+  "log$84c6": {
+   "arms": {
+    "log$8461": 43,
+    "log$8481": 45
+   },
+   "c1": 0,
+   "calls": 88,
+   "ok": 88,
+   "rts": {
+    "log$851b": 88
+   }
+  },
+  "log$853c": {
+   "arms": {
+    "log$8488": 45
+   },
+   "c1": 0,
+   "calls": 45,
+   "ok": 45,
+   "rts": {
+    "log$8563": 45
+   }
+  },
+  "log$8564": {
+   "arms": {
+    "log$848f": 45
+   },
+   "c1": 0,
+   "calls": 45,
+   "ok": 45,
+   "rts": {
+    "log$8586": 45
+   }
+  },
+  "log$8587": {
+   "arms": {
+    "log$8468": 43
+   },
+   "c1": 0,
+   "calls": 43,
+   "ok": 43,
+   "rts": {
+    "log$85a9": 43
+   }
+  }
+ },
+ "c6cls": {
+  "log$84c6/loop": 88,
+  "log$853c/guard": 1,
+  "log$853c/loop": 44,
+  "log$8564/loop": 45,
+  "log$8587/loop": 43
+ },
+ "c7cls": {
+  "pass": 387,
+  "passthrough": 26,
+  "reject": 1013
+ },
+ "calls": 221,
+ "cmp": {
+  "C1": 0,
+  "C2": 0,
+  "C3": 0,
+  "C4": 0,
+  "C5": 0,
+  "C6": 0,
+  "C7": 0
+ },
+ "consumeBad": [],
+ "consumePass": [
+  {
+   "jsr": "log$865f",
+   "note": "jsr 之后直落 rts＝进位原样透传（quad_params_load 尾的 pair_dist_gate 是这一型）",
+   "target": "log$865f"
+  }
+ ],
+ "coverage": {
+  "leafSigRoots": 15,
+  "rtsRoster": 18,
+  "rtsSeen": 13
+ },
+ "drop": {
+  "foreign": 0,
+  "mmc": 0,
+  "modelBad": 0,
+  "nested": 0,
+  "noField": 0,
+  "xOut": 0
+ },
+ "dropFrames": {
+  "foreign": [],
+  "mmc": []
+ },
+ "envFacts": {
+  "foreignAt": {},
+  "foreignIp": {},
+  "mmcAt": {}
+ },
+ "funnel": {
+  "log$84c6": {
+   "distGate": {
+    "calls": 0,
+    "pass": 0,
+    "passRts": [
+     "log$86c7"
+    ],
+    "rejectRts": [
+     "log$86de"
+    ]
+   },
+   "idGate12": {
+    "calls": 0,
+    "pass": 0,
+    "passRts": [
+     "log$8645"
+    ],
+    "rejectRts": [
+     "log$8647"
+    ]
+   },
+   "idGate1618": {
+    "calls": 0,
+    "pass": 0,
+    "passRts": [
+     "log$8638"
+    ],
+    "rejectRts": [
+     "log$863a"
+    ]
+   },
+   "ownerGate": {
+    "calls": 264,
+    "pass": 0,
+    "passRts": [
+     "log$8607"
+    ],
+    "rejectRts": [
+     "log$8609"
+    ]
+   },
+   "quadLoad": {
+    "calls": 0,
+    "pass": 0,
+    "passRts": [],
+    "passthroughRts": [
+     "log$8662"
+    ],
+    "rejectRts": []
+   }
+  },
+  "log$853c": {
+   "distGate": {
+    "calls": 3,
+    "pass": 0,
+    "passRts": [
+     "log$86c7"
+    ],
+    "rejectRts": [
+     "log$86de"
+    ]
+   },
+   "idGate12": {
+    "calls": 0,
+    "pass": 0,
+    "passRts": [
+     "log$8645"
+    ],
+    "rejectRts": [
+     "log$8647"
+    ]
+   },
+   "idGate1618": {
+    "calls": 125,
+    "pass": 3,
+    "passRts": [
+     "log$8638"
+    ],
+    "rejectRts": [
+     "log$863a"
+    ]
+   },
+   "ownerGate": {
+    "calls": 176,
+    "pass": 125,
+    "passRts": [
+     "log$8607"
+    ],
+    "rejectRts": [
+     "log$8609"
+    ]
+   },
+   "quadLoad": {
+    "calls": 3,
+    "pass": 0,
+    "passRts": [],
+    "passthroughRts": [
+     "log$8662"
+    ],
+    "rejectRts": []
+   }
+  },
+  "log$8564": {
+   "distGate": {
+    "calls": 7,
+    "pass": 0,
+    "passRts": [
+     "log$86c7"
+    ],
+    "rejectRts": [
+     "log$86de"
+    ]
+   },
+   "idGate12": {
+    "calls": 128,
+    "pass": 7,
+    "passRts": [
+     "log$8645"
+    ],
+    "rejectRts": [
+     "log$8647"
+    ]
+   },
+   "idGate1618": {
+    "calls": 0,
+    "pass": 0,
+    "passRts": [
+     "log$8638"
+    ],
+    "rejectRts": [
+     "log$863a"
+    ]
+   },
+   "ownerGate": {
+    "calls": 180,
+    "pass": 128,
+    "passRts": [
+     "log$8607"
+    ],
+    "rejectRts": [
+     "log$8609"
+    ]
+   },
+   "quadLoad": {
+    "calls": 7,
+    "pass": 0,
+    "passRts": [],
+    "passthroughRts": [
+     "log$8662"
+    ],
+    "rejectRts": []
+   }
+  },
+  "log$8587": {
+   "distGate": {
+    "calls": 3,
+    "pass": 0,
+    "passRts": [
+     "log$86c7"
+    ],
+    "rejectRts": [
+     "log$86de"
+    ]
+   },
+   "idGate12": {
+    "calls": 0,
+    "pass": 0,
+    "passRts": [
+     "log$8645"
+    ],
+    "rejectRts": [
+     "log$8647"
+    ]
+   },
+   "idGate1618": {
+    "calls": 121,
+    "pass": 3,
+    "passRts": [
+     "log$8638"
+    ],
+    "rejectRts": [
+     "log$863a"
+    ]
+   },
+   "ownerGate": {
+    "calls": 172,
+    "pass": 121,
+    "passRts": [
+     "log$8607"
+    ],
+    "rejectRts": [
+     "log$8609"
+    ]
+   },
+   "quadLoad": {
+    "calls": 3,
+    "pass": 0,
+    "passRts": [],
+    "passthroughRts": [
+     "log$8662"
+    ],
+    "rejectRts": []
+   }
+  }
+ },
+ "leafSig": {
+  "log$84c6/log$8609>log$8609>log$8609>log$851b": 88,
+  "log$853c/log$8563": 1,
+  "log$853c/log$8609>log$8607>log$8638>log$8726>log$86de>log$8662>log$8607>log$863a>log$8607>log$863a>log$8563": 3,
+  "log$853c/log$8609>log$8607>log$863a>log$8607>log$863a>log$8607>log$863a>log$8563": 34,
+  "log$853c/log$8609>log$8607>log$863a>log$8609>log$8607>log$863a>log$8563": 7,
+  "log$8564/log$8609>log$8607>log$8645>log$8726>log$86de>log$8662>log$8607>log$8647>log$8607>log$8647>log$8586": 3,
+  "log$8564/log$8609>log$8607>log$8647>log$8607>log$8645>log$8726>log$86de>log$8662>log$8607>log$8647>log$8586": 3,
+  "log$8564/log$8609>log$8607>log$8647>log$8607>log$8647>log$8607>log$8647>log$8586": 32,
+  "log$8564/log$8609>log$8607>log$8647>log$8609>log$8607>log$8645>log$8726>log$86de>log$8662>log$8586": 1,
+  "log$8564/log$8609>log$8607>log$8647>log$8609>log$8607>log$8647>log$8586": 6,
+  "log$8587/log$8609>log$8607>log$8638>log$8726>log$86de>log$8662>log$8607>log$863a>log$8607>log$863a>log$85a9": 1,
+  "log$8587/log$8609>log$8607>log$8638>log$8726>log$86de>log$8662>log$8609>log$8607>log$863a>log$85a9": 1,
+  "log$8587/log$8609>log$8607>log$863a>log$8607>log$863a>log$8607>log$8638>log$8726>log$86de>log$8662>log$85a9": 1,
+  "log$8587/log$8609>log$8607>log$863a>log$8607>log$863a>log$8607>log$863a>log$85a9": 33,
+  "log$8587/log$8609>log$8607>log$863a>log$8609>log$8607>log$863a>log$85a9": 7
+ },
+ "mismatch": [],
+ "noFieldWhy": null,
+ "ok": 221,
+ "rows": 221,
+ "rtsSeen": {
+  "log$851b": 88,
+  "log$8563": 45,
+  "log$8586": 45,
+  "log$85a9": 43,
+  "log$8607": 374,
+  "log$8609": 418,
+  "log$8638": 6,
+  "log$863a": 240,
+  "log$8645": 7,
+  "log$8647": 121,
+  "log$8662": 13,
+  "log$86de": 13,
+  "log$8726": 13
+ },
+ "rtsZero": [
+  "log$8511",
+  "log$8559",
+  "log$857c",
+  "log$859f",
+  "log$86c7"
+ ],
+ "shortCircuit": 1,
+ "stage": {
+  "log$84c6|distGate": {
+   "adopt": 0,
+   "reach": 0
+  },
+  "log$84c6|idGate12": {
+   "adopt": 0,
+   "reach": 0
+  },
+  "log$84c6|idGate1618": {
+   "adopt": 0,
+   "reach": 0
+  },
+  "log$84c6|ownerGate": {
+   "adopt": 0,
+   "reach": 88
+  },
+  "log$84c6|ownerGate_deep": 88,
+  "log$84c6|quadLoad": {
+   "adopt": 0,
+   "reach": 0
+  },
+  "log$853c|distGate": {
+   "adopt": 0,
+   "reach": 3
+  },
+  "log$853c|distGate_deep": 3,
+  "log$853c|idGate12": {
+   "adopt": 0,
+   "reach": 0
+  },
+  "log$853c|idGate1618": {
+   "adopt": 0,
+   "reach": 44
+  },
+  "log$853c|idGate1618_deep": 41,
+  "log$853c|ownerGate": {
+   "adopt": 0,
+   "reach": 44
+  },
+  "log$853c|quadLoad": {
+   "adopt": 0,
+   "reach": 3
+  },
+  "log$853c|未进入任何叶子_deep": 1,
+  "log$8564|distGate": {
+   "adopt": 0,
+   "reach": 7
+  },
+  "log$8564|distGate_deep": 7,
+  "log$8564|idGate12": {
+   "adopt": 0,
+   "reach": 45
+  },
+  "log$8564|idGate12_deep": 38,
+  "log$8564|idGate1618": {
+   "adopt": 0,
+   "reach": 0
+  },
+  "log$8564|ownerGate": {
+   "adopt": 0,
+   "reach": 45
+  },
+  "log$8564|quadLoad": {
+   "adopt": 0,
+   "reach": 7
+  },
+  "log$8587|distGate": {
+   "adopt": 0,
+   "reach": 3
+  },
+  "log$8587|distGate_deep": 3,
+  "log$8587|idGate12": {
+   "adopt": 0,
+   "reach": 0
+  },
+  "log$8587|idGate1618": {
+   "adopt": 0,
+   "reach": 43
+  },
+  "log$8587|idGate1618_deep": 40,
+  "log$8587|ownerGate": {
+   "adopt": 0,
+   "reach": 43
+  },
+  "log$8587|quadLoad": {
+   "adopt": 0,
+   "reach": 3
+  }
+ },
+ "stepsMax": 146,
+ "tape": "tape_long"
+}
