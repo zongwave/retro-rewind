@@ -223,6 +223,45 @@ registers `sound_pair` as a divergence family whose same-frame witness is the
 retirement those tails sound, so the machine may arm a voice the domain leaves
 idle only on those frames — a quiet frame still has to match byte for byte.
 
+## The hi-res page (P72a: the surface, not the wiring)
+
+`screen.rs` puts the machine's HIRES page inside the domain: a `[u8; 0x2000]`
+page at `$2000`, the row table the machine indexes, the XOR merge, and the two
+contact tests the machine distinguishes. **Nothing in `clock::tick` uses it
+yet** — the tick still runs motion-only shells and still hands
+`update_shells_with_collisions` `[false; BOMB_SLOTS]` — so a probe remains a
+caller-resolved closure. What changes is that the thing a caller resolves now
+has a domain-side shape, which is the "pixel model inside the domain" option of
+the evaluation doc, taken one step at a time.
+
+- **geometry is a table, not a formula**: `$4D5E`/`$4E1E` give 160 line
+  addresses; rows 0..64 match the standard Apple // generator and rows 64..160
+  do not (`hires_line(64) == $2028` = row 0's 40-byte padding gap), so the pair
+  is copied, and 160 rows x 40 bytes pack the 8 KiB window without touching.
+  The x law *is* a formula (`x_pixel_to_column`/`x_pixel_mask`, 7 pixels to the
+  byte, bit 7 never a pixel) and is reused rather than duplicated.
+  `Screen::pixel_addr`/`probe_pixel` are `$5F5D-$5F72`'s address arithmetic and
+  its `and ($76),Y`.
+- **the page is a parity surface**: every drawer EORs into it, so a byte is the
+  parity of its draw history, not the image of what stands there
+  (`Screen::xor_draw`, its own inverse).
+- **two contact tests, deliberately not one**: the draw-time test that raises
+  `$81` (`$6AA7 cmp $6BCE,X`) compares the **stored** byte with the sprite byte
+  on the **full byte**, so bit 7 counts as lit, and the `$7F` latch decides
+  whether it raises the flag (the erase pass never does — the latch belongs to
+  the routine, so `xor_draw` leaves it to the caller); the `$5460` gate is
+  `any(bitmap[k] & $7F & page[k])`, which masks bit 7 away. `strip_hits` takes
+  the mask as a parameter so a caller states which test it reproduces.
+
+`sabotage-semantic/src/domain_screen_pin_tests.rs` pins all of it against the
+machine: 320 table bytes plus both x tables across the full 280-entry range,
+five rewrite witnesses (the probe follows `$4D5E,X`, `$4E1E,X`, `$4EDE,X`,
+`$4FF6,X` and `$7D`, and nothing else), the probe run instruction by
+instruction against a page lit through the domain's own merge, one byte of the
+drawer's merge over every colour-bit combination, and both naive formulas
+asserted wrong. What is still out: which bytes the drawers actually write, and
+whether `$7F` was armed.
+
 ## Snapshot shape
 
 - scores: raw BCD pairs plus decoded decimal values;

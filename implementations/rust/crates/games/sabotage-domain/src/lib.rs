@@ -10,7 +10,9 @@
 //! para-motion and saboteur subsystems migrated, and the `add_shrapnel`
 //! spawn allocator that the landing and detonation slices call. Further
 //! subsystems join the tick incrementally, with `sabotage-semantic` kept as
-//! the behavioural oracle.
+//! the behavioural oracle. P72 adds [`screen`] — the HIRES page geometry, the XOR
+//! merge and the two contact tests the machine distinguishes — as a surface the
+//! tick does not use yet.
 
 pub mod clock;
 pub mod entities;
@@ -18,6 +20,7 @@ pub mod input;
 pub mod restart;
 pub mod rules;
 pub mod score;
+pub mod screen;
 pub mod sound;
 pub mod spawn;
 pub mod state;
@@ -38,6 +41,10 @@ pub use rules::{
     FLIER_SUB_IMAGE,
 };
 pub use score::{Bcd16, Fixed8x8};
+pub use screen::{
+    hires_line, Screen, HIRES_PAGE_BASE, HIRES_PAGE_SIZE, HIRES_ROWS, HIRES_ROW_HI, HIRES_ROW_LO,
+    SCREEN_X_PIXELS,
+};
 pub use sound::{
     advance_sound, sound_tone, SoundGate, SoundTick, SOUND_BOMBER_ROAR, SOUND_IDLE,
     SOUND_STEP_TABLE,

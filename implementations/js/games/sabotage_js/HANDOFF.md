@@ -1,5 +1,18 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-13 P72a sabotage-domain D4 第五十五片：域侧 HIRES 页面 `screen.rs`——**只落 surface，不接线**（"域内像素模型"这条终局备选的第一步）
+
+- **动机（计划内）**：域到现在为止对"屏幕"的唯一态度是 **caller 递一个已解算的 bool**（`update_shells_with_collisions` 的探针闭包、`[false; BOMB_SLOTS]`）。评估文档把"域内像素模型"一直当终局备选留着，但一步没走。本片把**页面本身**变成域状态：一行地址律、一次 XOR 合并、两种接触测试——**tick 一字未接**，接线是 P72b。
+- **写集（2 个代码文件 + 1 个新证人文件）**：新增 `sabotage-domain/src/screen.rs`（`Screen`/`hires_line`/`HIRES_ROW_HI@4D5E`/`HIRES_ROW_LO@4E1E`）＋ `sabotage-domain/src/lib.rs` 导出 ＋ 新增 `sabotage-semantic/src/domain_screen_pin_tests.rs`（+10 条）；文档 README 新增一节 + 评估文档 P72a 段。
+- **★机器事实三条（下次别再查）**：① **行表是表不是公式**——`$4D5E/$4E1E` 各 **160** 字节（JS 侧 `layout.json` 的 192 项说法不准），行 0..64 与标准 Apple // 生成式一致、**行 64..160 全不一致**（`hires_line(64)=$2028`＝行 0 的 40 字节填充缝，`+64` 行恒 `+$28`、`+128` 恒 `+$50`），160 行 × 40 字节正好塞满 8 KiB 且**互不重叠**；② x 侧**是**公式（7 像素/字节、位 7 永不是像素、列 1..40）⇒ `screen.rs` 复用 `rules::x_pixel_to_column/x_pixel_mask` 不复制表；③ **两种接触测试不许合并**——`$81` 举旗腿 `$6AA7 cmp $6BCE,X` 拿**存回值**比精灵字节、**不掩 `$7F`**（`80` over `80`＝接触），举不举再由 `$6AD4 lda $7F / beq $6B1C` 决定（擦除遍永举不了）；`$5460` 门是 `any(bitmap & $7F & page)`＝**掩掉位 7** ⇒ `xor_draw` 只答"精灵底下本来亮不亮"、把 `$7F` 留给调用方，`strip_hits(addr,bits,and_mask)` 把掩码做成参数。
+- **★语义后端读不到 opcode**：`data::CODE_RANGES` 覆盖的代码段被填 `$FF`（编译期擦除），`m.peek($5f5e)` 回来是 `ff ff` ⇒ **"指令确实索引这张表"不能靠钉操作码字节证**。正解＝**改写输入看机器跟不跟**：把 `$4D5E,row`/`$4E1E,row`/`$4EDE,x`/`$4FF6,x`/`$7D` 逐个改掉，看机器的 `$77:$76`/`Y`/`A`/分支跟着动且只动该动的那行。
+- **证人层四条（10 个 test）**：320 字节行表逐字节对 RAM ＋ 两张 x 表**扫满 280 项**（`domain_rules_tests` 只扫 0..256，会漏每行最后 24 个像素）＋ 改写五输入 ＋ **用域自己的 `xor_draw` 在域自己算出的地址点亮一个像素、只把那一个字节交给机器、跑真的 `$5F5D-$5F72`** 比 `$77:$76`/`Y`/`A`/分支（10 行 × 86 个 x ＋ 暗页跑满 160 行）＋ `$6AA0-$6AAA` 单字节合并跑遍 `精灵×页面 ∈ {01,80,81,3c}×{00,01,80,81}` ＋ **两条负对照**（naive 8 像素/字节、naive 192 行生成式被断言"在机器自己的字节上就是错的"）。
+- **★量具陷阱两条**：① 行的可用字节是 `line+1..=line+40`（`xc_to_byte` 从 **1** 起），拿 `line..line+40` 判重叠会假红（行 0 与行 64 恰差 40，首尾相接不是重叠）；② 机器的 x 走**字节**寄存器 ⇒ 动态对拍只能扫到 x≤255，256..279 那 24 个像素只能在"表 vs 公式"那条里证。
+- **门禁**：domain lib **297**（290+7）／semantic --lib **270**（260+10，私有副本剔除 James 在飞的 `domain_sound_wiring_tests`）／`rustfmt --check` 四文件净。
+- **未接线＝未证明**：谁画了哪些字节（画/擦两条腿仍在域外）、`$7F` 有没有武装、`$81` 屏门契约——**P70b 声音注册家族的降格条件就是这条屏门契约**。P72b＝把 `Screen` 接进探针（域自足解碰撞）。
+- **在飞两单**：Linnaeus＝P71 `$5EAC` 炮弹命中尾**帧级预测**（三文件交付，已批"私有副本剔除在飞模块取基线"）；James＝P69b-2 仍打回未入库（他的 `domain_sound_wiring_tests.rs` + `lib.rs` 那行 mod **永远不要快照**）。
+
+
 ## 2026-12-12 P70b sabotage-domain D4 第五十四片：声音对 `$6CD5:$6CD6` 进快照契约——`DomainSnapshot::sound_pair` + `clock::tick` 在 `$4138`/`$4280` **两个时刻各调一次** `advance_sound`（P70 段留的两件事一次做完）
 
 - **动机（计划内）**：P70a 把静音门 `$6CD7` 落进契约后，播放器 `$6C5C` 的两个门都在域里了，但**被它门控的那对字节 `$6CD5:$6CD6` 还不是域状态**——`clock::tick` 借一个就地 `[0xff,0x00]` 走过场，于是 tick 内开火尾恒走武装分支（P69b-1 登记的缺口），每帧两次的节律也根本无处落地。本片把对变成状态、把两次调用变成模型。
@@ -12,6 +25,7 @@
 - **注册家族＝`probe_hit || target_retired || bomb_retired`＝剩余缺口的登记表**：`$5EAC` 命中尾（effect `3/4/6/8`）坐在 `$81` 屏门后，屏门无域契约 ⇒ 机器在这些帧武装一个域里仍 idle 的 voice；**没有事件的帧一律不许差**。缺口的正解是屏门契约（新片），不是放宽这一条。
 - **门禁（我复跑，非采信任何自报）**：domain lib **290**（286+4）／semantic --lib **260**（条数不涨＝新断言长在既有 test 内）／集成 `golden`·`smoke`·`tape_digest` 各 1／`rustfmt --check` 六文件净（改了 3 处格式）／`clippy --all-targets` 限定改动文件 **0**（修掉一条 `field_reassign_with_default`）／`cargo doc -p sabotage-domain` **20**＝基线不动／`check_generated.sh` 两 OK（**只能在共享工作区跑**：私有副本里 `emit_semantic_rust.js` 的相对路径找 `../../../js/...` 会炸，非信号）。
 - **P69b-2 仍＝打回未入库**：James 的 `domain_sound_wiring_tests.rs` + `lib.rs:72` 那行 mod 在工作区**复跑仍 3 红**，本批**不含**这两个文件（推送走私有克隆 `origin/main` 基线，`lib.rs` 用上游版＝天然不带那行 mod）。（3 红的签名是上一会话我在工作区独立复跑读到的，本批未复跑）他若修好，我独立复跑（期望 domain 290／semantic **263**）后单独切一笔 `Sabotage: P69b-2`。
+- **★清账（dd2 线代问的处置，已执行）**：仓库根目录 9 个未跟踪 `sabotage-p59..p67-domain.patch`＝早期「先落 patch 再等人推」时期的传输件，**裁定不入库**（不属于任何目录规范，且内容已被提交历史取代）：实测它们触碰的 **13 个路径全部在 `origin/main` 里**，其中 **12/13 与工作区逐字节相同**（唯一 `MOVED` 是 `sabotage-semantic/src/lib.rs`＝James 在飞的 mod 行，与这批无关）；逐批「新增行今日仍在树里」比例 P59 98.3%／P60 95.9%／P61 96.7%／P62 96.3%／P63 93.4%／P64 93.8%／P65 95.0%／P67 97.5%，P66 58.8% 的差额**全部**是 `domain_screenfeed_tests.rs` 的文件头与注释被后续片重写（同文件在 `origin/main` 且与工作区 SAME）⇒ 无内容丢失。去处：整批移到 **`/tmp/apple-patch-archive/`**（本会话保留、不 `rm`），共享工作区根目录已清零。**以后不再往根目录落 `.patch`**：交付即走私有 clone 提交推送。
 - **下一步候选**：① 屏门 `$81` 契约（一开就消掉 `sound_pair` 的注册家族，并让 `$5EAC` 命中尾进域）；② P69b-2 回收；③ 帧 harness 里 `paddle_prev` 的同格式陷阱。
 ## 2026-12-12 P70a sabotage-domain D4 第五十三片：静音门 `$6CD7` 进快照契约——`DomainSnapshot::active_bomb_count` + `clock::tick` 每帧**写回**（P69 那句「drop it」作废），门会开也会关才算证到「每帧重算」
 
