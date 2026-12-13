@@ -1,0 +1,24 @@
+base           BASE     预期=BASE  理由=基线：C41/C42/C43/C44/C47 必须全绿（带 0，C42 样本 0 记 OBS）
+               实测 FAIL=[] rc=0
+pinBand0       BASE     预期=BASE  理由=带 0 钉档复算必须全绿＝钉档路径可用
+               实测 FAIL=[] rc=0
+postout3       CAUGHT   预期=CAUGHT:["C41(3)", "C43(2)", "C47钉值(3)"]  理由=把 3 笔 CONST 臂站（取样顺序取到 ph$1ef62 两笔＋ph$192fd 一笔）的 post 改成不在臂候选集的值 ⇒ C41 按笔红 3；C43 按站红 2（1ef62 两笔全改 ⇒ 它的 distinct-post 整组换掉；192fd 只改一笔 ⇒ 多出一个 post）；C47 三个钉字段动（armTot 的已激活 24→25、multiArm 多出 192fd、stAmbig 多出 192fd）
+               实测 FAIL=["C41(3)", "C43(2)", "C47钉值(3)"] rc=1
+rule1band2     CAUGHT   预期=CAUGHT:["C42(1)", "C47钉值(2)"]  理由=把带 2 的 ph$1037e 第一笔 post 按 armRule 翻 1 ⇒ C42 命中 9→8 未命中 1；C47 两个钉字段动（rHit 9/9→8/9、fn 的「同 (站,pre) 不同 post」组 9→10）；1037e 的 distinct-post 仍是三值 ⇒ C43 不该动
+               实测 FAIL=["C42(1)", "C47钉值(2)"] rc=1
+rule1band0     THROW    预期=THROW  理由=带 0 没有 ph$1037e 的写入 ⇒ 取样守卫必须抛「取样域不够」，不许静默判绿
+               实测 FAIL=[] rc=1
+regfix184af    CAUGHT   预期=CAUGHT:["C44(1)", "C47钉值(2)"]  理由=假装 ph$184af 是 sta（按 A 取臂）⇒ 它的 A 臂候选变空 ⇒ regDiff 里这一项消失 ⇒ C44 与钉档差 1；C47 两个钉字段动（noAlt 0→11、armTot 的静态臂合计 76→67）；这一档就是本批寄存器勘正的证人：不修寄存器，C41 会把一个正常站读成 11 笔「候选为空」
+               实测 FAIL=["C44(1)", "C47钉值(2)"] rc=1
+dropEv3        CAUGHT   预期=CAUGHT:["C47钉值(3)"]  理由=删 3 笔写入 ⇒ 只有总量钉值该红（rwN 500→497、stations 三个站少 1、kindCnt 的 CONST/SELF_OP 少 1）；C41/C43/C44 都不动：删掉的三笔没带走任何候选外的值，也没让任何站的 distinct-post 集合变小（actArm／multiArm 是集合口径不是计数口径，被删的站各自还剩 6～153 笔同值写入）⇒ 删事件这类变异只有 C47 的计数钉值是牙
+               实测 FAIL=["C47钉值(3)"] rc=1
+regfixAlreadyA THROW    预期=THROW  理由=对本来就是 A 源的站做 regfix 必须抛＝守卫自己也要有证人，否则「regfix 能红 C44」可能是靠改错站凑出来的
+               实测 FAIL=[] rc=1
+pinWrongBand   THROW    预期=THROW  理由=拿带 1 钉档（from=0）跑带 0（from=3227）必须启动即抛，不许静默比两个带的账
+               实测 FAIL=[] rc=1
+v5tape         THROW    预期=THROW  理由=拿 v5 golden 当输入必须启动即抛：整份没有 @n 序号线＝契约不符
+               实测 FAIL=[] rc=1
+badfile        THROW    预期=THROW  理由=拿不存在的 jsonl 必须启动即抛，不能静默出一堆 PASS
+               实测 FAIL=[] rc=1
+电池合计：{"BASE": 2, "CAUGHT": 4, "VACUOUS": 0, "THROW": 5, "BAD": 0}
+分类口径：CAUGHT=实测 FAIL 与预期逐条相同／BASE=基线全绿／VACUOUS=构造性空变异（判据无牙，登记）／THROW=启动即抛／BAD=预期与实测不符

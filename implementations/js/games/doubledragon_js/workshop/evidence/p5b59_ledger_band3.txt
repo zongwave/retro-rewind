@@ -1,0 +1,74 @@
+[band3] 帧=12000 rw=2606 写手站=52 未归属站点=0
+[C41 臂覆盖] CONST 类写入的观测值不在臂候选集 0 笔；CONST 但候选为空 0 笔
+[C42 比较链臂规则 ph$1037e] 样本 0，命中 0，未命中 0
+[C43 臂激活] CONST 站 32 个，静态臂合计 107，已激活 35；与钉档不符 0
+[C44 寄存器勘正] A 分类≠正确寄存器分类的站 3；与钉档不符 0
+    ph$184af sty A:CONST[] Y:CONST[11,2d,2f,30,31,33,42,43,45]  n=123 slot_selector_a_845c
+    ph$182f1 sty A:CONST[] Y:CONST[4f,50,51,52]  n=3 state4f5x_classifier_82cb
+    ph$182aa sty A:VAR[] Y:CONST[3b]  n=1 window_state3b_8286
+[C45 多臂观察] 多臂站 9 个：ph$0a02a×26 ph$0ae63×4 ph$184af×3 ph$13139×3 ph$09fb3×2 ph$0af90×2 ph$0af24×2 ph$0afbb×2 ph$182f1×2
+    ph$0a02a(slot_reset_deactivate_a026) 臂 26 个／st 组 7 个／同 st 多臂组 7  例 st[00]→81/82/8d/92/94/95/96/97/98/99/9a/9e/9f/a1/a6/ad/af/b8/bb/bd/ce/d0/d1/d7/d9 ; st[86]→81/94/95/96/97/98/9a/9b/ad ; st[8a]→81/92/99/9a/ad/af
+    ph$09fb3(stream_strip_high_9fb1) 臂 2 个／st 组 6 个／同 st 多臂组 1  例 st[00]→00/7f
+    ph$184af(slot_selector_a_845c) 臂 3 个／st 组 6 个／同 st 多臂组 5  例 st[85]→2d/33 ; st[8a]→2d/2f/33 ; st[86]→2d/33
+    ph$13139(behav_typestream_load_b126) 臂 3 个／st 组 1 个／同 st 多臂组 1  例 st[00]→2d/38/3d
+    ph$0af90(cond_state_pick_af63) 臂 2 个／st 组 3 个／同 st 多臂组 2  例 st[86]→14/16 ; st[00]→14/16
+    ph$0ae63(sprite_attr_dispatch_patch) 臂 4 个／st 组 2 个／同 st 多臂组 2  例 st[00]→14/15/16/17 ; st[86]→14/15/16/17
+    ph$0af24(state_zero_window_aeeb) 臂 2 个／st 组 3 个／同 st 多臂组 2  例 st[00]→16/1a ; st[86]→16/1a
+    ph$0afbb(state_byte_immediate_afb5) 臂 2 个／st 组 3 个／同 st 多臂组 0
+    ph$182f1(state4f5x_classifier_82cb) 臂 2 个／st 组 2 个／同 st 多臂组 1  例 st[00]→50/51
+[C46 计数] kind 分布 SELF_OP=1237 CONST=884 IND_Y=198 CALLER_A=166 无站点=104 VAR=16 TABLE_Y=1；(站,pre) 组 109，同 (站,pre) 不同 post 的组 12
+[逐站账] 站 n 助记符 值来源(正确寄存器) 臂候选 观测post 
+  ph$0a02a n= 770 sta SELF_OP 臂 post 81×366 ad×110 98×44 92×37 99×29 95×26 96×23 97×21 94×18 82×16 b8×15 bd×14 9b×12 9a×11 a6×6 9f×4 af×3 ce×3 d7×3 d0×2 9e×2 d9×1 8d×1 bb×1 a1×1 d1×1  slot_reset_deactivate_a026
+  ph$081d7 n= 405 sta SELF_OP 臂 post 80×405  slot_decay_tail_81ca
+  ph$1816d n= 182 sta CONST 臂[01] post 01×182  slot_pre_state1_8164
+  ph$09fb3 n= 166 sta CALLER_A 臂 post 00×165 7f×1  stream_strip_high_9fb1
+  ph$184af n= 123 sty CONST(多臂9) 臂[11,2d,2f,30,31,33,42,43,45] post 33×62 2d×58 2f×3  slot_selector_a_845c
+  ph$1322d n= 108 sta CONST 臂[00] post 00×108  flip_toggle_b21a
+  ph$0ae63 n=  94 inc - 臂 post 14×26 15×26 16×21 17×21  sprite_attr_dispatch_patch
+  ph$13139 n=  81 sta IND_Y 臂 post 2d×52 38×15 3d×14  behav_typestream_load_b126
+  ph$0af90 n=  73 sta IND_Y 臂 post 14×44 16×29  cond_state_pick_af63
+  ph$08d99 n=  62 sta SELF_OP 臂 post b3×62  state15_init_8d91
+  ph$12a00 n=  59 sta CONST(多臂5) 臂[00,01,40,80,c0] post 01×59  behave_main_a994
+  ph$1315e n=  47 sta CONST(多臂2) 臂[01,44] post 01×47  behave8_flip_rearm_b13c
+  ph$08765 n=  38 sta CONST(多臂4) 臂[00,09,0a,12] post 00×38  anim9_hold_8740
+  ph$0868d n=  36 sta CONST(多臂2) 臂[00,06] post 00×36  anim6_timer_866b
+  ph$13217 n=  34 sta CONST 臂[01] post 01×34  flip_reset_gate_b203
+  ph$1300e n=  31 sta CONST 臂[01] post 01×31  behave5_stage_dispatch_afef
+  ph$130b2 n=  30 sta CONST(多臂3) 臂[01,40,c0] post 01×30  sub_geom_band_b075
+  ph$1038a n=  29 sta CONST(多臂6) 臂[12,19,27,65,6a,6b] post 19×29  script_state_switch_8318
+  ph$086f4 n=  26 sta CONST(多臂2) 臂[00,08] post 00×26  anim8_timer_86d7
+  ph$0af24 n=  24 sta IND_Y 臂 post 16×15 1a×9  state_zero_window_aeeb
+  ph$087b3 n=  23 sta CONST(多臂8) 臂[00,0a,12,14,20,26,28,46] post 12×23  state26_gate_876b
+  ph$08717 n=  23 sta CONST(多臂3) 臂[00,07,18] post 18×23  anim7_relay18_86fa
+  ph$0873a n=  21 sta CONST(多臂3) 臂[00,08,18] post 18×21  anim8_relay18_871d
+  ph$086d1 n=  18 sta CONST(多臂2) 臂[00,07] post 00×18  anim7_timer_86b2
+  ph$10364 n=  14 sta CONST 臂[12] post 12×14  script_state_switch_8318
+  ph$0afbb n=  13 sta IND_Y 臂 post 1b×12 21×1  state_byte_immediate_afb5
+  ph$13795 n=   8 sta VAR 臂 post 02×8  engage_state_net_b716
+  ph$1d7fb n=   7 未归属 - 臂 post 00×7  zp_clear_dd_dead_d7f7
+  ph$1378e n=   7 sta VAR 臂 post 02×7  engage_state_net_b716
+  ph$192fd n=   6 sta CONST(多臂2) 臂[00,81] post 00×6  slot_stream_spawn_92f7
+  ph$1817d n=   6 sta CONST 臂[00] post 00×6  slot_pre_state0_8176
+  ph$087a7 n=   6 sta CONST(多臂7) 臂[00,0a,14,20,26,28,46] post 26×6  state26_gate_876b
+  ph$19371 n=   3 sta IND_Y 臂 post 00×3  slot_stream_spawn_92f7
+  ph$12a4e n=   3 sta CONST(多臂3) 臂[00,01,80] post 01×3  timer_stage0_aa39
+  ph$0afae n=   3 sta IND_Y 臂 post 1f×3  facing_xor_state_af97
+  ph$185e6 n=   3 sta CONST(多臂3) 臂[02,03,4e] post 4e×3  slot_engage_85aa
+  ph$0934c n=   3 sta CONST(多臂2) 臂[00,7f] post 7f×3  state28_partnerlock_9321
+  ph$09379 n=   3 sta CONST(多臂6) 臂[00,02,04,23,57,7f] post 57×3  state28_partnerlock_9321
+  ph$182f1 n=   3 sty CONST(多臂4) 臂[4f,50,51,52] post 50×2 51×1  state4f5x_classifier_82cb
+  ph$1ef62 n=   2 sta CONST(多臂7) 臂[00,0b,0e,2b,5c,5e,80] post 00×2  attract_park_loop_ef1f
+  ph$09480 n=   2 sta CONST(多臂4) 臂[05,0c,1e,28] post 1e×2  state50_handoff_9423
+  ph$1ef6d n=   1 未归属 - 臂 post 59×1  attract_park_loop_ef1f
+  ph$195c2 n=   1 未归属 - 臂 post 00×1  player_spawn_init_95ad
+  ph$195c4 n=   1 未归属 - 臂 post 00×1  player_spawn_init_95ad
+  ph$13859 n=   1 sta TABLE_Y 臂 post 02×1  timer_pair_gate_b83c
+  ph$138a3 n=   1 sta CONST(多臂5) 臂[00,01,40,80,c0] post 01×1  timer_pair_gate_b83c
+  ph$13780 n=   1 sta VAR 臂 post 0d×1  engage_state_net_b716
+  ph$08589 n=   1 sta CONST(多臂3) 臂[00,03,37] post 00×1  slot_offset_level_8542
+  ph$0af35 n=   1 sta IND_Y 臂 post 1a×1  state_pos_neg_branch_af2b
+  ph$182aa n=   1 sty CONST 臂[3b] post 3b×1  window_state3b_8286
+  ph$094e3 n=   1 sta CONST(多臂4) 臂[03,0e,1f,29] post 1f×1  state51_handoff_94a7
+  ph$1029a n=   1 sta CONST 臂[1a] post 1a×1  script_state_gate_8279
+[OBS] [W] 非交付带：四分类无已发表对照数，本次读数为新增 | C42 ph$1037e 本带 0 笔 ⇒ 只作 OBS（规则在带 2 有 9 笔证人）
+FAIL=[]

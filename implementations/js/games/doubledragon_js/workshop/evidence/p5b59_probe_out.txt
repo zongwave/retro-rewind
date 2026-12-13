@@ -1,0 +1,66 @@
+① 站点助记符普查（SS.allSites）
+   站点总数 219；助记符分布 {"sta":214,"inc":1,"sty":4}
+   地址基数分布 0x43=117 0x45=46 0x6c=32 0x3c=24
+   非 sta：ph$0ae63 inc $43,X  sprite_attr_dispatch_patch
+   非 sta：ph$184af sty $43,X  slot_selector_a_845c
+   非 sta：ph$1827a sty $43,X  window_state35_8253
+   非 sta：ph$182aa sty $43,X  window_state3b_8286
+   非 sta：ph$182f1 sty $43,X  state4f5x_classifier_82cb
+
+② sty 站按 Y 重算的臂候选 vs 各带观测 post（Y-alts 来自写指令之前的 ldy #imm 并集）
+   ph$184af slot_selector_a_845c
+      Y-alts [11,2d,2f,30,31,33,42,43,45]  kind=CONST
+      A-alts []  kind=CONST   ← P5b58 用的是这一列，对 sty 站不可用
+      带0 观测 post 2d×6 33×5
+      带1 观测 post 2d×43 33×43 2f×2
+      带2 观测 post 2d×6 33×5
+      带3 观测 post 33×62 2d×58 2f×3
+   ph$1827a window_state35_8253
+      Y-alts [35,39]  kind=CONST
+      A-alts []  kind=CONST   ← P5b58 用的是这一列，对 sty 站不可用
+      带0 观测 post （本带 0 笔）
+      带1 观测 post （本带 0 笔）
+      带2 观测 post （本带 0 笔）
+      带3 观测 post （本带 0 笔）
+   ph$182aa window_state3b_8286
+      Y-alts [3b]  kind=CONST
+      A-alts []  kind=VAR   ← P5b58 用的是这一列，对 sty 站不可用
+      带0 观测 post （本带 0 笔）
+      带1 观测 post 3b×2
+      带2 观测 post （本带 0 笔）
+      带3 观测 post 3b×1
+   ph$182f1 state4f5x_classifier_82cb
+      Y-alts [4f,50,51,52]  kind=CONST
+      A-alts []  kind=CONST   ← P5b58 用的是这一列，对 sty 站不可用
+      带0 观测 post （本带 0 笔）
+      带1 观测 post （本带 0 笔）
+      带2 观测 post （本带 0 笔）
+      带3 观测 post 50×2 51×1
+
+③ ph$10368..ph$1037e 字节反汇编（C42 规则的字节证人）
+   ph$10368  b5 43  lda $43,X
+   ph$1036a  29 7f  and #$7f
+   ph$1036c  c9 6a  cmp #$6a
+   ph$1036e  f0 08  beq ph$10378
+   ph$10370  c9 6b  cmp #$6b
+   ph$10372  d0 08  bne ph$1037c
+   ph$10374  a9 65  lda #$65
+   ph$10376  d0 06  bne ph$1037e
+   ph$10378  a9 6b  lda #$6b
+   ph$1037a  d0 02  bne ph$1037e
+   ph$1037c  a9 6a  lda #$6a
+   ph$1037e  95 43  sta $43,X
+   规则读法：v=pre&$7f；v===$6a→$6b；v===$6b→$65；否则→$6a
+   tapes/trace_play1_v6.jsonl 的 ph$1037e 写入 0 笔
+   /tmp/p56_b1_r1.jsonl 的 ph$1037e 写入 0 笔
+   /tmp/p56_b2_r1.jsonl 的 ph$1037e 写入 9 笔
+      f8376 s4 ord11418  pre ec → post 6a   规则→ 6a HIT
+      f8390 s4 ord11490  pre ea → post 6b   规则→ 6b HIT
+      f8804 s4 ord11562  pre eb → post 65   规则→ 65 HIT
+      f8930 s5 ord12217  pre ec → post 6a   规则→ 6a HIT
+      f8944 s5 ord12314  pre ea → post 6b   规则→ 6b HIT
+      f8958 s5 ord12395  pre eb → post 65   规则→ 65 HIT
+      f10501 s4 ord14861  pre ec → post 6a   规则→ 6a HIT
+      f10515 s4 ord14901  pre ea → post 6b   规则→ 6b HIT
+      f10529 s4 ord14938  pre eb → post 65   规则→ 65 HIT
+   /tmp/p56_b3_r1.jsonl 的 ph$1037e 写入 0 笔
