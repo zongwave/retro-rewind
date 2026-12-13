@@ -1,0 +1,18 @@
+base         BASE     预期=BASE  理由=基线：C28/C29/C31/C32 必须全绿
+            实测 FAIL=[] rc=0
+pinBand0     BASE     预期=BASE  理由=带 0 索引账钉档复算必须全绿（钉档路径可用）
+            实测 FAIL=[] rc=0
+dropK        CAUGHT   预期=CAUGHT:C29  理由=删 6 笔「已被含尾派发拥有」的内核 ⇒ 含尾派发必须拥有内核这条必须红
+            实测 FAIL=["C29(6)"] rc=1
+orphanK      CAUGHT   预期=CAUGHT:C31  理由=把 6 笔内核改挂到本帧与邻帧都没有派发的槽 ⇒ 内核必须有先行同槽派发这条必须红
+            实测 FAIL=["C29(6)", "C31(6)"] rc=1
+idxswap      CAUGHT   预期=CAUGHT:C28  理由=把 6 笔「已拥有内核」的派发索引换成静态无尾索引 ⇒ 无尾索引不得拥有内核这条必须红
+            实测 FAIL=["C28(6)"] rc=1
+pinWrongBand THROW    预期=THROW  理由=拿带 1 的索引账（from=0）跑带 0（from=3227）必须启动即抛，不许静默比较两个带的账
+            实测 FAIL=[] rc=1
+v5tape       THROW    预期=THROW  理由=拿 v5 golden 当输入必须启动即抛：整份没有 @n 序号线＝契约不符
+            实测 FAIL=[] rc=1
+badfile      THROW    预期=THROW  理由=拿不存在的 jsonl 必须启动即抛，不能静默出一堆 PASS
+            实测 FAIL=[] rc=1
+电池合计：{"BASE": 2, "CAUGHT": 3, "VACUOUS": 0, "THROW": 3, "BAD": 0}
+分类口径：CAUGHT=指定判据变红／BASE=基线全绿／VACUOUS=构造性空变异（判据无牙，登记）／THROW=启动即抛／BAD=预期与实测不符

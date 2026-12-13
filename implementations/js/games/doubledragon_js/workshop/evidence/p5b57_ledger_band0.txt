@@ -1,0 +1,28 @@
+  C28 无尾索引的派发（共 856） 拥有内核=0
+  C29 含尾索引的派发（共 1623） 没有内核=0
+  C31 内核反查（共 1623） 无先行同槽派发=0
+  C32 索引账 rd=2479 k=1623 t=1822 tailN=1623 bit7=2242 idxn=20 notailN=856 索引数=20 钉值失配=0
+  C33 静态含尾 49 项；本带激活 7 项；激活但静态无尾的索引=[13,18,20,21,22,23,24,25,45,51,61,75,89]［观察］
+    idx   0 $81ca kernel 派发=724 bit7=646 拥有内核=724（同帧 718／邻帧 6）  slot_decay_tail_81ca
+    idx   1 $81f2 kernel 派发=612 bit7=543 拥有内核=612（同帧 599／邻帧 13）  slot_restart_tail_81f2
+    idx   2 $825c kernel 派发=113 bit7=103 拥有内核=113（同帧 112／邻帧 1）  slot_timer_preset_825c
+    idx   8 $83ad kernel 派发=20 bit7=19 拥有内核=20（同帧 20／邻帧 0）  slot_init_tail_b_83ad
+    idx  13 $8542 none   派发=130 bit7=126 拥有内核=0（同帧 0／邻帧 0）  slot_offset_level_8542
+    idx  18 $866b none   派发=93 bit7=81 拥有内核=0（同帧 0／邻帧 0）  anim6_timer_866b
+    idx  20 $86b2 none   派发=18 bit7=15 拥有内核=0（同帧 0／邻帧 0）  anim7_timer_86b2
+    idx  21 $86d7 none   派发=18 bit7=15 拥有内核=0（同帧 0／邻帧 0）  anim8_timer_86d7
+    idx  22 $86fa none   派发=18 bit7=15 拥有内核=0（同帧 0／邻帧 0）  anim7_relay18_86fa
+    idx  23 $871d none   派发=18 bit7=15 拥有内核=0（同帧 0／邻帧 0）  anim8_relay18_871d
+    idx  24 $8740 none   派发=68 bit7=62 拥有内核=0（同帧 0／邻帧 0）  anim9_hold_8740
+    idx  25 $876b none   派发=140 bit7=133 拥有内核=0（同帧 0／邻帧 0）  state26_gate_876b
+    idx  26 $87bf kernel 派发=42 bit7=38 拥有内核=42（同帧 42／邻帧 0）  pose7scale_a_87bf
+    idx  27 $8803 kernel 派发=48 bit7=45 拥有内核=48（同帧 48／邻帧 0）  pose7scale_b_8803
+    idx  45 $8c86 none   派发=118 bit7=105 拥有内核=0（同帧 0／邻帧 0）  slot_stream_arm_8c86
+    idx  51 $8d91 none   派发=40 bit7=35 拥有内核=0（同帧 0／邻帧 0）  state15_init_8d91
+    idx  56 $8e4c tail9  派发=64 bit7=60 拥有内核=64（同帧 62／邻帧 2）  knockback_state19_8e4c
+    idx  61 $8f05 none   派发=68 bit7=61 拥有内核=0（同帧 0／邻帧 0）  stream_pair_select_8f05
+    idx  75 $9247 none   派发=12 bit7=11 拥有内核=0（同帧 0／邻帧 0）  state06_watch_9247
+    idx  89 $97fb none   派发=115 bit7=114 拥有内核=0（同帧 0／邻帧 0）  state59_relay_97fb
+  静态基线 向量表 ph$80ca..ph$81c9（128 项 ×2B） 含尾索引=49
+  结论行：FAIL=[]
+      变异消耗={"dropK":0,"orphanK":0,"idxswap":0}

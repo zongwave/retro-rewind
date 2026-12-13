@@ -1,0 +1,66 @@
+# P5b57 链探针输出（P5b56 六例反例的逐例上下游；evidence/p5b57_probe_chain.js，只读 golden）
+
+===== 带2 f7466-7470 槽0
+@  8563 f7467 改写  ph$1d1a1 d8>25
+@  8564 f7467 派发  idx37[slot_reset_motion_8a51@$8a51/含尾:none] 原字节=25
+@  8565 f7467 改写  ph$08a5a 25>00
+@  8568 f7469 派发  idx0[slot_decay_tail_81ca@$81ca/含尾:kernel] 原字节=00
+@  8570 f7469 改写  ph$081d7 00>80
+@  8571 f7469 内核  thd=4000
+合计 派发=2 改写=3 内核=1 写回=0
+
+===== 带2 f8856-8860 槽0
+@ 11805 f8857 改写  ph$1d1a1 d8>25
+@ 11806 f8857 派发  idx37[slot_reset_motion_8a51@$8a51/含尾:none] 原字节=25
+@ 11807 f8857 改写  ph$08a5a 25>00
+@ 11817 f8859 派发  idx0[slot_decay_tail_81ca@$81ca/含尾:kernel] 原字节=00
+@ 11819 f8859 改写  ph$081d7 00>80
+@ 11820 f8859 内核  thd=4000
+合计 派发=2 改写=3 内核=1 写回=0
+
+===== 带2 f9026-9030 槽0
+@ 12718 f9027 改写  ph$1d1a1 d8>25
+@ 12719 f9027 派发  idx37[slot_reset_motion_8a51@$8a51/含尾:none] 原字节=25
+@ 12720 f9027 改写  ph$08a5a 25>00
+@ 12730 f9029 派发  idx0[slot_decay_tail_81ca@$81ca/含尾:kernel] 原字节=00
+@ 12732 f9029 改写  ph$081d7 00>80
+@ 12733 f9029 内核  thd=4000
+合计 派发=2 改写=3 内核=1 写回=0
+
+===== 带3 f4095-4099 槽2
+@  7846 f4096 改写  ph$0934c 98>7f
+@  7847 f4096 派发  idx127[clear_visible_bits@$9dbb/含尾:none] 原字节=7f
+@  7856 f4098 派发  idx127[clear_visible_bits@$9dbb/含尾:none] 原字节=7f
+合计 派发=2 改写=1 内核=0 写回=0
+
+===== 带3 f7937-7941 槽2
+@ 23030 f7938 改写  ph$0934c 98>7f
+@ 23031 f7938 派发  idx127[clear_visible_bits@$9dbb/含尾:none] 原字节=7f
+@ 23037 f7940 派发  idx127[clear_visible_bits@$9dbb/含尾:none] 原字节=7f
+合计 派发=2 改写=1 内核=0 写回=0
+
+===== 带3 f8253-8257 槽3
+@ 24451 f8254 改写  ph$0934c 98>7f
+@ 24456 f8254 派发  idx127[clear_visible_bits@$9dbb/含尾:none] 原字节=7f
+@ 24462 f8256 派发  idx127[clear_visible_bits@$9dbb/含尾:none] 原字节=7f
+合计 派发=2 改写=1 内核=0 写回=0
+
+# 补充：带 2 的三例「派发晚于本帧同槽全部改写」（P5b56 §3.1）
+
+===== 带2 f7496-7500 槽4
+@  8622 f7497 改写  ph$1935f 7f>7f
+@  8640 f7497 派发  idx127[clear_visible_bits@$9dbb/含尾:none] 原字节=7f
+@  8652 f7500 派发  idx127[clear_visible_bits@$9dbb/含尾:none] 原字节=7f
+合计 派发=2 改写=1 内核=0 写回=0
+
+===== 带2 f7496-7500 槽5
+@  8624 f7497 改写  ph$1935f 00>7f
+@  8641 f7497 派发  idx127[clear_visible_bits@$9dbb/含尾:none] 原字节=7f
+@  8653 f7500 派发  idx127[clear_visible_bits@$9dbb/含尾:none] 原字节=7f
+合计 派发=2 改写=1 内核=0 写回=0
+
+===== 带2 f8900-8904 槽4
+@ 12045 f8901 改写  ph$1935f e5>7f
+@ 12058 f8901 派发  idx127[clear_visible_bits@$9dbb/含尾:none] 原字节=7f
+@ 12066 f8904 派发  idx127[clear_visible_bits@$9dbb/含尾:none] 原字节=7f
+合计 派发=2 改写=1 内核=0 写回=0

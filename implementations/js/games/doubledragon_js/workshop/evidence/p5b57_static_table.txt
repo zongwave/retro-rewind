@@ -1,0 +1,18 @@
+TABLE=0x80ca  idx127 slot=0x81c8  表跨度=0x80ca..0x81c9
+idx 0 (0x0) -> 81ca  尾=kernel  
+idx 1 (0x1) -> 81f2  尾=kernel  
+idx 39 (0x27) -> 8b31  尾=none  
+idx 40 (0x28) -> 8b89  尾=none  
+idx 63 (0x3f) -> 8f72  尾=none  
+idx 64 (0x40) -> 8fd6  尾=none  
+idx 96 (0x60) -> 9933  尾=kernel  
+idx 101 (0x65) -> 9933  尾=kernel  
+idx 120 (0x78) -> 9d46  尾=tail9  
+idx 125 (0x7d) -> 9d9c  尾=kernel  
+idx 126 (0x7e) -> 9db5  尾=none  
+idx 127 (0x7f) -> 9dbb  尾=none  
+表尾 16B (0x81ba..0x81c9): 46 9d 9b 9d 9b 9d 9b 9d 9b 9d 9c 9d b5 9d bb 9d 
+0x81ca..0x81e1        : bd 16 03 4a 9d 16 03 b5 43 30 16 09 80 95 43 b5 4a 29 3c 95 4a b5 c7 29 
+handlerEntry(127)=0x9dbb
+routineAt(logical 0x9dbb) = clear_visible_bits entry=ph$9dbb domain=entities
+routineAt(p2log 0x9dbb) = clear_visible_bits entry=ph$9dbb domain=entities

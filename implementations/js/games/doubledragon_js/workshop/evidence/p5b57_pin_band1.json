@@ -1,0 +1,245 @@
+{
+ "label": "band1",
+ "from": 0,
+ "counts": {
+  "rd": 4099,
+  "k": 2042,
+  "t": 1924,
+  "tailN": 2042,
+  "bit7": 3619,
+  "idxn": 23,
+  "notailN": 2057
+ },
+ "ledger": {
+  "0": {
+   "name": "slot_decay_tail_81ca",
+   "entry": "$81ca",
+   "tail": "kernel",
+   "n": 1107,
+   "bit7": 932,
+   "own": 1107,
+   "same": 1104,
+   "neighbor": 3
+  },
+  "1": {
+   "name": "slot_restart_tail_81f2",
+   "entry": "$81f2",
+   "tail": "kernel",
+   "n": 394,
+   "bit7": 308,
+   "own": 394,
+   "same": 392,
+   "neighbor": 2
+  },
+  "2": {
+   "name": "slot_timer_preset_825c",
+   "entry": "$825c",
+   "tail": "kernel",
+   "n": 194,
+   "bit7": 190,
+   "own": 194,
+   "same": 194,
+   "neighbor": 0
+  },
+  "13": {
+   "name": "slot_offset_level_8542",
+   "entry": "$8542",
+   "tail": "none",
+   "n": 166,
+   "bit7": 164,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  },
+  "18": {
+   "name": "anim6_timer_866b",
+   "entry": "$866b",
+   "tail": "none",
+   "n": 140,
+   "bit7": 121,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  },
+  "20": {
+   "name": "anim7_timer_86b2",
+   "entry": "$86b2",
+   "tail": "none",
+   "n": 60,
+   "bit7": 50,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  },
+  "21": {
+   "name": "anim8_timer_86d7",
+   "entry": "$86d7",
+   "tail": "none",
+   "n": 48,
+   "bit7": 40,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  },
+  "22": {
+   "name": "anim7_relay18_86fa",
+   "entry": "$86fa",
+   "tail": "none",
+   "n": 18,
+   "bit7": 15,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  },
+  "23": {
+   "name": "anim8_relay18_871d",
+   "entry": "$871d",
+   "tail": "none",
+   "n": 24,
+   "bit7": 20,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  },
+  "24": {
+   "name": "anim9_hold_8740",
+   "entry": "$8740",
+   "tail": "none",
+   "n": 78,
+   "bit7": 71,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  },
+  "25": {
+   "name": "state26_gate_876b",
+   "entry": "$876b",
+   "tail": "none",
+   "n": 284,
+   "bit7": 266,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  },
+  "26": {
+   "name": "pose7scale_a_87bf",
+   "entry": "$87bf",
+   "tail": "kernel",
+   "n": 107,
+   "bit7": 97,
+   "own": 107,
+   "same": 106,
+   "neighbor": 1
+  },
+  "27": {
+   "name": "pose7scale_b_8803",
+   "entry": "$8803",
+   "tail": "kernel",
+   "n": 80,
+   "bit7": 75,
+   "own": 80,
+   "same": 79,
+   "neighbor": 1
+  },
+  "31": {
+   "name": "pose7_refresh2_88ff",
+   "entry": "$88ff",
+   "tail": "kernel",
+   "n": 50,
+   "bit7": 48,
+   "own": 50,
+   "same": 50,
+   "neighbor": 0
+  },
+  "33": {
+   "name": "pose7_timer_b_896c",
+   "entry": "$896c",
+   "tail": "kernel",
+   "n": 24,
+   "bit7": 23,
+   "own": 24,
+   "same": 24,
+   "neighbor": 0
+  },
+  "38": {
+   "name": "slot_service_main_8a5d",
+   "entry": "$8a5d",
+   "tail": "none",
+   "n": 164,
+   "bit7": 160,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  },
+  "45": {
+   "name": "slot_stream_arm_8c86",
+   "entry": "$8c86",
+   "tail": "none",
+   "n": 414,
+   "bit7": 359,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  },
+  "47": {
+   "name": "state12_relay_8d0e",
+   "entry": "$8d0e",
+   "tail": "none",
+   "n": 26,
+   "bit7": 24,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  },
+  "51": {
+   "name": "state15_init_8d91",
+   "entry": "$8d91",
+   "tail": "none",
+   "n": 367,
+   "bit7": 324,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  },
+  "56": {
+   "name": "knockback_state19_8e4c",
+   "entry": "$8e4c",
+   "tail": "tail9",
+   "n": 86,
+   "bit7": 80,
+   "own": 86,
+   "same": 85,
+   "neighbor": 1
+  },
+  "59": {
+   "name": "jmp_state12_8ed5",
+   "entry": "$8ed5",
+   "tail": "none",
+   "n": 26,
+   "bit7": 24,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  },
+  "61": {
+   "name": "stream_pair_select_8f05",
+   "entry": "$8f05",
+   "tail": "none",
+   "n": 127,
+   "bit7": 114,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  },
+  "89": {
+   "name": "state59_relay_97fb",
+   "entry": "$97fb",
+   "tail": "none",
+   "n": 115,
+   "bit7": 114,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  }
+ }
+}

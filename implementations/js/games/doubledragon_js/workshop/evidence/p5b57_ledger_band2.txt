@@ -1,0 +1,39 @@
+  C28 无尾索引的派发（共 2496） 拥有内核=0
+  C29 含尾索引的派发（共 3800） 没有内核=0
+  C31 内核反查（共 3800） 无先行同槽派发=0
+  C32 索引账 rd=6296 k=3800 t=3268 tailN=3800 bit7=4944 idxn=31 notailN=2496 索引数=31 钉值失配=0
+  C33 静态含尾 49 项；本带激活 12 项；激活但静态无尾的索引=[13,18,20,21,22,23,24,25,37,38,45,51,61,67,75,88,89,91,127]［观察］
+    idx   0 $81ca kernel 派发=1818 bit7=1704 拥有内核=1818（同帧 1812／邻帧 6）  slot_decay_tail_81ca
+    idx   1 $81f2 kernel 派发=1025 bit7=927 拥有内核=1025（同帧 1011／邻帧 14）  slot_restart_tail_81f2
+    idx   2 $825c kernel 派发=281 bit7=261 拥有内核=281（同帧 272／邻帧 9）  slot_timer_preset_825c
+    idx   8 $83ad kernel 派发=20 bit7=19 拥有内核=20（同帧 20／邻帧 0）  slot_init_tail_b_83ad
+    idx  13 $8542 none   派发=251 bit7=244 拥有内核=0（同帧 0／邻帧 0）  slot_offset_level_8542
+    idx  18 $866b none   派发=97 bit7=84 拥有内核=0（同帧 0／邻帧 0）  anim6_timer_866b
+    idx  20 $86b2 none   派发=12 bit7=10 拥有内核=0（同帧 0／邻帧 0）  anim7_timer_86b2
+    idx  21 $86d7 none   派发=12 bit7=10 拥有内核=0（同帧 0／邻帧 0）  anim8_timer_86d7
+    idx  22 $86fa none   派发=18 bit7=15 拥有内核=0（同帧 0／邻帧 0）  anim7_relay18_86fa
+    idx  23 $871d none   派发=18 bit7=15 拥有内核=0（同帧 0／邻帧 0）  anim8_relay18_871d
+    idx  24 $8740 none   派发=68 bit7=62 拥有内核=0（同帧 0／邻帧 0）  anim9_hold_8740
+    idx  25 $876b none   派发=190 bit7=180 拥有内核=0（同帧 0／邻帧 0）  state26_gate_876b
+    idx  26 $87bf kernel 派发=10 bit7=9 拥有内核=10（同帧 10／邻帧 0）  pose7scale_a_87bf
+    idx  27 $8803 kernel 派发=128 bit7=120 拥有内核=128（同帧 127／邻帧 1）  pose7scale_b_8803
+    idx  28 $8838 kernel 派发=19 bit7=18 拥有内核=19（同帧 19／邻帧 0）  pose7scale_c_8838
+    idx  37 $8a51 none   派发=3 bit7=0 拥有内核=0（同帧 0／邻帧 0）  slot_reset_motion_8a51
+    idx  38 $8a5d none   派发=205 bit7=200 拥有内核=0（同帧 0／邻帧 0）  slot_service_main_8a5d
+    idx  45 $8c86 none   派发=70 bit7=61 拥有内核=0（同帧 0／邻帧 0）  slot_stream_arm_8c86
+    idx  51 $8d91 none   派发=58 bit7=51 拥有内核=0（同帧 0／邻帧 0）  state15_init_8d91
+    idx  56 $8e4c tail9  派发=64 bit7=60 拥有内核=64（同帧 62／邻帧 2）  knockback_state19_8e4c
+    idx  61 $8f05 none   派发=35 bit7=31 拥有内核=0（同帧 0／邻帧 0）  stream_pair_select_8f05
+    idx  67 $90aa none   派发=113 bit7=104 拥有内核=0（同帧 0／邻帧 0）  state1f_relay_90aa
+    idx  75 $9247 none   派发=12 bit7=11 拥有内核=0（同帧 0／邻帧 0）  state06_watch_9247
+    idx  88 $97cb none   派发=216 bit7=207 拥有内核=0（同帧 0／邻帧 0）  state58_arm_97cb
+    idx  89 $97fb none   派发=115 bit7=114 拥有内核=0（同帧 0／邻帧 0）  state59_relay_97fb
+    idx  91 $985d none   派发=5 bit7=4 拥有内核=0（同帧 0／邻帧 0）  state5b_countdown_985d
+    idx 101 $9933 kernel 派发=369 bit7=366 拥有内核=369（同帧 367／邻帧 2）  state60_65_countdown_9933
+    idx 106 $9a31 tail9  派发=21 bit7=18 拥有内核=21（同帧 21／邻帧 0）  state70_snd_9a31
+    idx 107 $9a7d tail9  派发=21 bit7=18 拥有内核=21（同帧 21／邻帧 0）  state71_snd_9a7d
+    idx 108 $9a9e tail9  派发=24 bit7=21 拥有内核=24（同帧 23／邻帧 1）  state72_table_9a9e
+    idx 127 $9dbb none   派发=998 bit7=0 拥有内核=0（同帧 0／邻帧 0）  clear_visible_bits
+  静态基线 向量表 ph$80ca..ph$81c9（128 项 ×2B） 含尾索引=49
+  结论行：FAIL=[]
+      变异消耗={"dropK":0,"orphanK":0,"idxswap":0}

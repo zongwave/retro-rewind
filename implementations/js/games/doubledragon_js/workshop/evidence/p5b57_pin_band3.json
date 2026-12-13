@@ -1,0 +1,305 @@
+{
+ "label": "band3",
+ "from": 0,
+ "counts": {
+  "rd": 11641,
+  "k": 7692,
+  "t": 11892,
+  "tailN": 7692,
+  "bit7": 10364,
+  "idxn": 29,
+  "notailN": 3949
+ },
+ "ledger": {
+  "0": {
+   "name": "slot_decay_tail_81ca",
+   "entry": "$81ca",
+   "tail": "kernel",
+   "n": 1868,
+   "bit7": 1463,
+   "own": 1868,
+   "same": 1865,
+   "neighbor": 3
+  },
+  "1": {
+   "name": "slot_restart_tail_81f2",
+   "entry": "$81f2",
+   "tail": "kernel",
+   "n": 4920,
+   "bit7": 4554,
+   "own": 4920,
+   "same": 4893,
+   "neighbor": 27
+  },
+  "2": {
+   "name": "slot_timer_preset_825c",
+   "entry": "$825c",
+   "tail": "kernel",
+   "n": 213,
+   "bit7": 197,
+   "own": 213,
+   "same": 203,
+   "neighbor": 10
+  },
+  "13": {
+   "name": "slot_offset_level_8542",
+   "entry": "$8542",
+   "tail": "none",
+   "n": 10,
+   "bit7": 9,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  },
+  "18": {
+   "name": "anim6_timer_866b",
+   "entry": "$866b",
+   "tail": "none",
+   "n": 291,
+   "bit7": 254,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  },
+  "20": {
+   "name": "anim7_timer_86b2",
+   "entry": "$86b2",
+   "tail": "none",
+   "n": 108,
+   "bit7": 90,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  },
+  "21": {
+   "name": "anim8_timer_86d7",
+   "entry": "$86d7",
+   "tail": "none",
+   "n": 156,
+   "bit7": 130,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  },
+  "22": {
+   "name": "anim7_relay18_86fa",
+   "entry": "$86fa",
+   "tail": "none",
+   "n": 138,
+   "bit7": 115,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  },
+  "23": {
+   "name": "anim8_relay18_871d",
+   "entry": "$871d",
+   "tail": "none",
+   "n": 126,
+   "bit7": 105,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  },
+  "24": {
+   "name": "anim9_hold_8740",
+   "entry": "$8740",
+   "tail": "none",
+   "n": 503,
+   "bit7": 459,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  },
+  "25": {
+   "name": "state26_gate_876b",
+   "entry": "$876b",
+   "tail": "none",
+   "n": 490,
+   "bit7": 461,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  },
+  "26": {
+   "name": "pose7scale_a_87bf",
+   "entry": "$87bf",
+   "tail": "kernel",
+   "n": 123,
+   "bit7": 112,
+   "own": 123,
+   "same": 123,
+   "neighbor": 0
+  },
+  "27": {
+   "name": "pose7scale_b_8803",
+   "entry": "$8803",
+   "tail": "kernel",
+   "n": 191,
+   "bit7": 179,
+   "own": 191,
+   "same": 191,
+   "neighbor": 0
+  },
+  "30": {
+   "name": "pose7_bfstate_889d",
+   "entry": "$889d",
+   "tail": "kernel",
+   "n": 36,
+   "bit7": 34,
+   "own": 36,
+   "same": 36,
+   "neighbor": 0
+  },
+  "31": {
+   "name": "pose7_refresh2_88ff",
+   "entry": "$88ff",
+   "tail": "kernel",
+   "n": 84,
+   "bit7": 80,
+   "own": 84,
+   "same": 83,
+   "neighbor": 1
+  },
+  "33": {
+   "name": "pose7_timer_b_896c",
+   "entry": "$896c",
+   "tail": "kernel",
+   "n": 24,
+   "bit7": 23,
+   "own": 24,
+   "same": 24,
+   "neighbor": 0
+  },
+  "38": {
+   "name": "slot_service_main_8a5d",
+   "entry": "$8a5d",
+   "tail": "none",
+   "n": 246,
+   "bit7": 240,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  },
+  "45": {
+   "name": "slot_stream_arm_8c86",
+   "entry": "$8c86",
+   "tail": "none",
+   "n": 948,
+   "bit7": 838,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  },
+  "47": {
+   "name": "state12_relay_8d0e",
+   "entry": "$8d0e",
+   "tail": "none",
+   "n": 39,
+   "bit7": 36,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  },
+  "51": {
+   "name": "state15_init_8d91",
+   "entry": "$8d91",
+   "tail": "none",
+   "n": 536,
+   "bit7": 474,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  },
+  "56": {
+   "name": "knockback_state19_8e4c",
+   "entry": "$8e4c",
+   "tail": "tail9",
+   "n": 233,
+   "bit7": 218,
+   "own": 233,
+   "same": 228,
+   "neighbor": 5
+  },
+  "59": {
+   "name": "jmp_state12_8ed5",
+   "entry": "$8ed5",
+   "tail": "none",
+   "n": 13,
+   "bit7": 12,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  },
+  "61": {
+   "name": "stream_pair_select_8f05",
+   "entry": "$8f05",
+   "tail": "none",
+   "n": 134,
+   "bit7": 120,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  },
+  "78": {
+   "name": "state28_partnerlock_9321",
+   "entry": "$9321",
+   "tail": "none",
+   "n": 12,
+   "bit7": 9,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  },
+  "80": {
+   "name": "state50_handoff_9423",
+   "entry": "$9423",
+   "tail": "none",
+   "n": 24,
+   "bit7": 22,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  },
+  "81": {
+   "name": "state51_handoff_94a7",
+   "entry": "$94a7",
+   "tail": "none",
+   "n": 11,
+   "bit7": 10,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  },
+  "87": {
+   "name": "partner_gate_table_978a",
+   "entry": "$978a",
+   "tail": "none",
+   "n": 9,
+   "bit7": 6,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  },
+  "89": {
+   "name": "state59_relay_97fb",
+   "entry": "$97fb",
+   "tail": "none",
+   "n": 115,
+   "bit7": 114,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  },
+  "127": {
+   "name": "clear_visible_bits",
+   "entry": "$9dbb",
+   "tail": "none",
+   "n": 40,
+   "bit7": 0,
+   "own": 0,
+   "same": 0,
+   "neighbor": 0
+  }
+ }
+}

@@ -1,0 +1,37 @@
+P5b57 可重复性日志（node=/home/ft/.nvm/versions/node/v22.23.2/bin/node；复现命令 evidence/p5b57_runs.sh）
+
+[A] 交付工具字节的四带两档复算（tools/trace7_index_ledger.js 定稿字节）
+    带 0 首观测档（--from 3227 --observe --verbose） rc=0 与 evidence/p5b57_ledger_band0.txt 逐字节 SAME
+    带 1/2/3 首观测档（--from 0 --observe --verbose） rc=0 与 evidence/p5b57_ledger_band{1,2,3}.txt 逐字节 SAME
+    带 0/1/2/3 钉档（--pin evidence/p5b57_pin_band{t}.json） rc=0 与 evidence/p5b57_ledger_pinmode_band{t}.txt 逐字节 SAME
+    四带 --pinout 重跑落盘与入库钉档逐字段相同（本批修完变异次序后重生成，内容一字未变）
+
+[B] 电池 evidence/p5b57_battery.py＝BASE2/CAUGHT3/VACUOUS0/THROW3/BAD0（输出 evidence/p5b57_battery_out.txt）
+    三条牙各自独立：dropK 只红 C29；idxswap 只红 C28；orphanK 红 C31（连带 C29，写死只认 C31）
+    THROW 三条＝带 1 钉档跑带 0（from 不符）／v5 golden（整份无 @n）／文件不存在
+
+[C] 老契约不受影响
+    本批只新增文件，未改任何采集器与已发表判据工具：git status 里 tools/domain_trace.js、
+    tools/trace6_order.js、tapes/*.jsonl、idiom/** 全部零改动。
+    证人：node tools/trace6_order.js tapes/trace_play1_v6.jsonl --label band0
+          与 evidence/p5b55_analysis_band0.txt 逐字节 SAME（runs.sh 末行）
+
+[D] 与 P5b56 已发表读数逐带相同（同一批 golden，两条独立判据链）
+    rd  2479 / 4099 / 6296 / 11641   ← P5b56 pin 的 counts.rd
+    K   1623 / 2042 / 3800 / 7692    ← P5b56 pin 的（K 列）
+    T   1822 / 1924 / 3268 / 11892   ← P5b56 pin 的 counts.t
+    本批 C32 的 tailN 与 K 逐带相等（1623/2042/3800/7692，tailN−K=0）
+
+[E] 窗口对照：解释已发表的 1620 与 1623 之差
+    整份 golden：rd=2479 K=1623；限定 f>=3227：rd=2361 K=1620
+    f<3227 的事件＝rd 118 笔、K 3 笔，且这 3 笔全在 f=3225（s0@144／s2@148／s3@152，thd 都是 0000）
+    ⇒ P5b9「M 内路由 1620／K 1620」与 P5b12「route 2361／K 1620」是窗口口径，
+      P5b12 三口径对拍里的「真入口 1623」是整份口径，两者差的正是 f=3225 那 3 例。
+      本批不动 P5b12 的另一条结论（声称 1626 vs 入口 1623 的 onEnd 双声称问题），那是另一个口径对。
+
+[F] 反例上下游链探针（evidence/p5b57_chain_cases.txt，12 个样本，只读 golden 不跑机器）
+    带 2 三例夹中间＝同一条链：ph$1d1a1 写 $43=0x25 → 派发 idx37（入口 $8A51 slot_reset_motion_8a51）
+      → 宿主自己 ph$08a5a 写 25>00 → 下一 tick 派发 idx0（折半尾）→ 内核 thd=4000（d=0）早返，0 写回
+    带 2 三例「晚于全部」＋带 3 三例＝同一条链：ph$1935f／ph$0934c 写 $43=$7f → 派发 idx127（clear_visible_bits）
+      → 每过一个逻辑 tick 再以 idx127 派发一次，0 内核 0 写回
+    静态侧证人：idx37 入口与 ph$08a5a 宿主同名同址（$8A51），是归属对得上而非命名巧合
