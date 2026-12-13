@@ -1,0 +1,27 @@
+# P5b53 变异电池（p5b53_battery.py，输入 tapes/trace_play1_v4.jsonl，--from 3227）
+# run 2026-12-13T00:13:18Z
+base       BASE     预期=BASE  理由=基线：全部可证伪判据必须全绿
+            实测 FAIL=[] rc=0
+dropR      CAUGHT   预期=CAUGHT:C2  理由=丢掉前 5 条派发事件 ⇒ 窗口内 rd 总数／槽位侧 bit7 分布与 P5b52 已发表钉值必须对不上
+            实测 FAIL=["C2(2356/85/700/72/713)"] rc=1
+dropW      CAUGHT   预期=CAUGHT:C1  理由=丢掉前 4 笔写事件 ⇒ 逐站名册恒等必须破（写手名册是 P5b8 已发表的）
+            实测 FAIL=["C1(tot=875/sites=19/out=0/diff=1/slot=4)", "C3(miss=4/val=0)", "C7(chain=0/init=1)"] rc=1
+flipW      CAUGHT   预期=CAUGHT:C3  理由=把 6 笔写事件的 post 高位置 1 ⇒ 帧末值与本帧末笔写事件必须对不上
+            实测 FAIL=["C3(miss=0/val=6)", "C7(chain=2/init=0)"] rc=1
+dropC      CAUGHT   预期=CAUGHT:C1  理由=抹掉前 40 行的写事件 ⇒ 名册恒等破（那 40 行含 f4 开机填充 7 槽）
+            实测 FAIL=["C1(tot=872/sites=18/out=0/diff=1/slot=7)", "C3(miss=7/val=0)", "C7(chain=0/init=3)"] rc=1
+na         CAUGHT   预期=CAUGHT:C0  理由=把 3 笔写手改成 na ⇒ 采集自检必须红，不能让反解失败混进归属
+            实测 FAIL=["C0(0/0/3)", "C1(tot=876/sites=19/out=0/diff=1/slot=3)"] rc=1
+prechg     CAUGHT   预期=CAUGHT:C7  理由=只改 4 笔事件的 pre（笔数与 post 都不动）⇒ 只有链式恒等这条腿会红，证明 C7 真有牙且独立于 C1
+            实测 FAIL=["C7(chain=0/init=4)"] rc=1
+stale      VACUOUS  预期=VACUOUS  理由=把前 30 行的帧末 rt 改成上一行值：v4 没给 $43,x 写事件流⇒rt 没有独立证人，本批登记为无牙（证据文 §6）
+            实测 FAIL=[] rc=0
+distflip   CAUGHT   预期=CAUGHT:C3  理由=把第 1..6 行槽 0 的帧末 dist 翻 1 位 ⇒ 帧末⇄写事件闭合必须红（反向腿）
+            实测 FAIL=["C3(miss=2/val=1)"] rc=1
+dropall    CAUGHT   预期=CAUGHT:C1  理由=三条通道全清空 ⇒ 名册恒等必须红（空集不能被当成通过；采集侧零事件另有 C0 兜）
+            实测 FAIL=["C1(tot=0/sites=0/out=0/diff=19/slot=7)", "C2(0/0/0/0/0)", "C3(miss=173/val=0)"] rc=1
+badfile    THROW    预期=THROW  理由=拿不存在的 jsonl 必须启动即抛，不能静默出一堆 PASS
+            实测 FAIL=[] rc=1
+电池合计：{"BASE": 1, "CAUGHT": 8, "VACUOUS": 1, "THROW": 1, "BAD": 0}
+分类口径：CAUGHT=指定判据变红／BASE=基线全绿／VACUOUS=构造性空变异（判据无牙，登记）／THROW=启动即抛／BAD=预期与实测不符
+rc=0

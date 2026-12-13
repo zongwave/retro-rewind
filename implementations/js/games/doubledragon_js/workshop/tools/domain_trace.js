@@ -35,10 +35,11 @@ const hex=(a,n)=>{let s="";for(let i=0;i<n;i++)s+=m[a+i].toString(16).padStart(2
 // 与手柄寄存器（idiom input 域：read_pad_bits 滚入 $E0/$E1 与 $04/$05，
 // pad_merge_fe12 做 $E0|=$04，$FD93 环做 $E0&=~$E2 / $E2=旧 $E0）。
 // --contract v1(默认，输出与历史 golden 逐字节同) | v2(=v1+运动三件套+手柄) |
-//   v3(=v2+运动内核入参与 24 位坐标第 3 字节：R-MOVE-1 观测前置，P5b6)。
+//   v3(=v2+运动内核入参与 24 位坐标第 3 字节：R-MOVE-1 观测前置，P5b6) |
+//   v4(=v3+路由索引字节 $43,x 的帧末值与决策时刻读数＋$0316,x 写事件流：装载生命周期的观测前置，P5b53)。
 const CONTRACT=arg("--contract","v1");
-if(!["v1","v2","v3"].includes(CONTRACT)) throw new Error("--contract v1|v2|v3");
-const V2=CONTRACT!=="v1", V3=CONTRACT==="v3";
+if(!["v1","v2","v3","v4"].includes(CONTRACT)) throw new Error("--contract v1|v2|v3|v4");
+const V2=CONTRACT!=="v1", V3=CONTRACT!=="v1"&&CONTRACT!=="v2", V4=CONTRACT==="v4";
 // v3 追加：运动内核($9E38)的**调用粒度事件流**。动机（P5b6 状态级复算实测两类系统性噪声）：
 //   ①vblank 恰落在四臂体两次 JSR 之间时，同一次积分的两轴位移被切进相邻两个帧末；
 //   ②$77/$80/$89/$92 另有非内核写手（出生/击退类）。仅按帧末差分复算无法与规则本体分离。
@@ -89,6 +90,56 @@ if(V3){
           +`:${axis[0]==="X"?dx:dy}`); });                 // 归桶=RTS 帧（与帧末采样同口径）
   }
 }
+/* ── v4 追加（P5b53）：路由索引字节的决策现场 ＋ $0316,x 写事件流 ─────────────
+ * 动机（领域线对账表 A-5／A-6，见 evidence/p5b53_trace_v4_channels.md）：
+ *   v1..v3 里没有 $43,x（＝已初始化位 bit7 <<7 | handler 路由索引），也没有 $0316,x 的
+ *   **写事件**，只有帧末投影。P5b52 的读数证明帧末 dist 改变 ≠ 装载：带 0 窗内
+ *   帧末 dist 改变 163 次，而装载块 STA 次数与其不相等（`ph$08681` STA 12 次／值只改 5 次），
+ *   所以「装载至多一次」这类转换规则在 v3 上原理上不可对拍。
+ * 通道（全部纯观测，不消耗周期；v1/v2/v3 的字段与逐字节输出不动）：
+ *   [rt] 帧末 $43..$49 整字节（七槽）——与 [rd] 的决策时刻读数分开口径，不可互换。
+ *   [rd] 派发站 ph$080c7 的决策现场：`R<槽>:<ii>`，ii＝该槽 $43,x 整字节（bit7 与低 7 位同源一字节）。
+ *        站点选择理由（P5b9/P5b12/P5b52 已证）：$80AD 是扫描环跳板，$080C7 是 `jmp ($29)` 的
+ *        handler 分派入口，槽号＝$19；此处读数就是守卫要读的现场。
+ *   [we] $0316..$031C 的总线写事件：`W<槽>:<ph$写手>:<pre>><post>`。写手由**有效地址**反解
+ *        （同 P5b52 的 B 层口径：从 cpu.pc 往前 1..4 字节找写指令，形态 md 决定 ea 算法）。
+ *        反解不出的记 `W<槽>:na:<pre>><post>` 并计数，交付判据要求 0。
+ * 归桶：与 v3 同口径——事件按**发生时所在帧**归桶，落进已序列化行直接抛（不允许静默漏事件）。*/
+const rdByFrame=new Map(), weByFrame=new Map();
+let v4unres=0, v4rdN=0, v4weN=0;
+if(V4){
+  const SS=require("./selector_static.js");
+  const cpu4=ours.cpu, bus4=ours.bus, mm=ours.bus.mem;
+  const H5=(n)=>"ph$"+n.toString(16).padStart(5,"0");
+  const push4=(mp,f,str)=>{ if(f<=serialized) throw new Error("v4 事件落到已序列化帧 f"+f+"(已出到 f"+serialized+")");
+    const a=mp.get(f); if(a)a.push(str); else mp.set(f,[str]); };
+  const hook4=(ph,fn)=>{ const o=cpu4.compiled[ph];
+    if(!o) throw new Error("v4 需要已证站点 ph$"+ph.toString(16)+"（idiom 未注册？）");
+    const w=(c)=>{ fn(c,o); }; w.__p5b53=1; cpu4.compiled[ph]=w; };
+  hook4(0x080c7,(c,orig)=>{ const slot=mm[0x19];
+    if(slot>=0&&slot<7){ v4rdN++; push4(rdByFrame,frame,`R${slot}:${mm[0x43+slot].toString(16).padStart(2,"0")}`); }
+    orig(c); });
+  const WR=new Set(["sta","stx","sty","inc","dec"]);
+  /* 有效地址按写指令自己的寻址形态算（口径同 P5b52 的 B 层）。
+   * md==="J"＝($4),Y 间址间接：ea 要读零页指针＋Y；本通道唯一用到它的是 f4 开机填充
+   * （ph$1fd7b 对 7 槽写 ff→00，P5b8 名册在册），那段循环里指针不动，读当时内存即可。*/
+  const eaOf=(d,x,y)=>{ if(d.md==="z")return d.zp; if(d.md==="X")return (d.zp+x)&0xff;
+    if(d.md==="Y")return (d.zp+y)&0xff; if(d.md==="a")return d.abs;
+    if(d.md==="A")return (d.abs+x)&0xffff; if(d.md==="B")return (d.abs+y)&0xffff;
+    if(d.md==="J")return ((mm[d.zp]|(mm[(d.zp+1)&0xff]<<8))+y)&0xffff; return null; };
+  const resolveAt=(ph,addr,x,y)=>{ for(let l=1;l<=4;l++){ const ip=ph-l; if(ip<0)continue;
+      const d=SS.dec(ip); if(!d||d.len!==l||!WR.has(d.mn))continue;
+      const ea=eaOf(d,x,y); if(ea===null||ea===undefined)continue;
+      if(ea!==addr)continue;                       // 有效地址必须正好等于被写的地址才算这一条写指令
+      return {ip,txt:d.text}; } return null; };
+  const ow4=bus4.write.bind(bus4);
+  bus4.write=function(addr,value){
+    if(addr>=0x0316&&addr<=0x031C){
+      const ph=cpu4.physOf(cpu4.pc); const r=resolveAt(ph,addr,cpu4.x,cpu4.y);
+      if(!r){ v4unres++; push4(weByFrame,frame,`W${addr-0x0316}:na:${mm[addr].toString(16).padStart(2,"0")}>${value.toString(16).padStart(2,"0")}`); }
+      else { v4weN++; push4(weByFrame,frame,`W${addr-0x0316}:${H5(r.ip)}:${mm[addr].toString(16).padStart(2,"0")}>${value.toString(16).padStart(2,"0")}`); } }
+    return ow4(addr,value); };
+}
 const rows=[];
 for(let f=0;f<N;f++){
   frame=f;                                    // v3 事件归桶用
@@ -122,6 +173,11 @@ for(let f=0;f<N;f++){
     row.ang=hex(0x030F,7);     // 极坐标角 θ：φ=θ&$3F 查 $9EEF 表，bit6 决定两系数对调，(θ>>4)&$0E 选四臂
     row.dist=hex(0x0316,7);    // 极坐标距离 d：==0 ⇒ $9E38 立即 RTS（P5b5 动态 59/59 零派发）
     row.mev=(evByFrame.get(f)||[]).join(";");   // 本帧内核事件流（无事件=空串）
+    if(V4){
+      row.rt=hex(0x43,7);      // 帧末路由索引字节（七槽整字节；决策时刻读数在 rd，两者口径不同）
+      row.rd=(rdByFrame.get(f)||[]).join(";");
+      row.we=(weByFrame.get(f)||[]).join(";");
+    }
     serialized=f;
   }
   rows.push(JSON.stringify(row));
@@ -133,6 +189,14 @@ if(V3){ // 失败要响：有 d>0 的内核调用却零 T 事件 ⇒ 观测口�
   if(nK>0&&nT===0) throw new Error("v3 观测失效：d>0 的 K 事件 "+nK+" 条但零 T 事件");
   if(reentry) console.error("warn: 同轴向重入 "+reentry+" 次（pend 被覆盖，配对数不可信）");
   console.log("v3 事件：K(d>0)="+nK+" T="+nT+" 重入="+reentry);
+}
+if(V4){ // 失败要响：v4 的两条新通道若一条都没采到样本，就是钩子没挂上，绝不产出"看着正常"的空 golden
+  const nR=rows.reduce((n,r)=>n+(JSON.parse(r).rd.split(";").filter(x=>x.startsWith("R")).length),0);
+  const nW=rows.reduce((n,r)=>n+(JSON.parse(r).we.split(";").filter(x=>x.startsWith("W")).length),0);
+  if(nR===0) throw new Error("v4 观测失效：rd 派发事件为 0（派发站钩未生效？）");
+  if(nW===0) throw new Error("v4 观测失效：we 写事件为 0（总线写钩未生效？）");
+  console.log("v4 通道：rd="+nR+" we(W反解)="+nW+" we(na反解失败)="+v4unres+" 站点计数 rd/we="+v4rdN+"/"+v4weN);
+  if(v4unres) console.error("warn: $0316 写手反解失败 "+v4unres+" 笔（判据要求 0）");
 }
 fs.writeFileSync(outPath,rows.join("\n")+"\n");
 console.log("trace frames:",rows.length,"->",outPath);
