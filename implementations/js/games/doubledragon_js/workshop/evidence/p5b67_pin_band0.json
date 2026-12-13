@@ -1,0 +1,5790 @@
+{
+ "band": 0,
+ "tape": "tape_play1",
+ "from": 3227,
+ "frames": 6000,
+ "window": "published",
+ "seqMax": 2861,
+ "seqWrites": 500,
+ "seqRoutes": 2361,
+ "backMax": 16,
+ "startAttrib": {
+  "insn": 20713,
+  "unres": 0,
+  "ambig": 0
+ },
+ "writes": {
+  "all": 500,
+  "win": 476,
+  "sites": 42,
+  "winLd": 470,
+  "winSites": 35
+ },
+ "routes": 2361,
+ "slotNeX": 0,
+ "pendMissing": 0,
+ "pendUnclosed": 0,
+ "vecMismatch": 0,
+ "chain": {
+  "ok": 437,
+  "bad": 0,
+  "badIn": 0,
+  "badOut": 0,
+  "raceIn": 0,
+  "skip": 0,
+  "hookFail": 0,
+  "race": 9,
+  "noVal": 0,
+  "famRead": 32865,
+  "famReadUn": 476,
+  "preArmedSites": 40,
+  "candHooked": 317
+ },
+ "edges": {
+  "events": 227,
+  "types": 41,
+  "deadLatency": 1,
+  "effectOk": 220,
+  "effectOver": 6,
+  "effectBad": 0
+ },
+ "rmwRead": 6,
+ "predSkip": 6,
+ "latency": {
+  "0": 11,
+  "1": 150,
+  "2": 60,
+  "3": 4,
+  "402": 1
+ },
+ "kindAgg": {
+  "自身改写": 233,
+  "变量搬运": 10,
+  "多路": 15,
+  "不明": 26,
+  "立即数": 143,
+  "表查": 37,
+  "RMW 自身": 6
+ },
+ "kindAggRaw": {
+  "自身改写": 233,
+  "变量搬运": 10,
+  "多路": 15,
+  "不明": 26,
+  "立即数": 143,
+  "表查": 37,
+  "RMW 自身": 12
+ },
+ "kindAggEdge": {
+  "变量搬运": 10,
+  "多路": 15,
+  "不明": 26,
+  "立即数": 133,
+  "表查": 37,
+  "RMW 自身": 6
+ },
+ "valAgg": {
+  "$81": {
+   "n": 69,
+   "sites": {
+    "ph$0a02a": 69
+   },
+   "kinds": {
+    "自身改写": 69
+   }
+  },
+  "$02": {
+   "n": 10,
+   "sites": {
+    "ph$13795": 7,
+    "ph$1378e": 2,
+    "ph$13859": 1
+   },
+   "kinds": {
+    "变量搬运": 9,
+    "不明": 1
+   }
+  },
+  "$82": {
+   "n": 10,
+   "sites": {
+    "ph$0a02a": 10
+   },
+   "kinds": {
+    "自身改写": 10
+   }
+  },
+  "$33": {
+   "n": 5,
+   "sites": {
+    "ph$184af": 5
+   },
+   "kinds": {
+    "多路": 5
+   }
+  },
+  "$b3": {
+   "n": 5,
+   "sites": {
+    "ph$08d99": 5
+   },
+   "kinds": {
+    "自身改写": 5
+   }
+  },
+  "$00": {
+   "n": 76,
+   "sites": {
+    "ph$09fb3": 21,
+    "ph$1322d": 28,
+    "ph$08589": 4,
+    "ph$0868d": 11,
+    "ph$086f4": 3,
+    "ph$08765": 6,
+    "ph$086d1": 3
+   },
+   "kinds": {
+    "不明": 21,
+    "立即数": 55
+   }
+  },
+  "$80": {
+   "n": 75,
+   "sites": {
+    "ph$081d7": 75
+   },
+   "kinds": {
+    "自身改写": 75
+   }
+  },
+  "$01": {
+   "n": 66,
+   "sites": {
+    "ph$1816d": 12,
+    "ph$12a00": 14,
+    "ph$12a4e": 4,
+    "ph$13217": 17,
+    "ph$1315e": 3,
+    "ph$1300e": 12,
+    "ph$138a3": 1,
+    "ph$130b2": 3
+   },
+   "kinds": {
+    "立即数": 63,
+    "多路": 3
+   }
+  },
+  "$2d": {
+   "n": 13,
+   "sites": {
+    "ph$184af": 6,
+    "ph$13139": 7
+   },
+   "kinds": {
+    "多路": 6,
+    "表查": 7
+   }
+  },
+  "$ad": {
+   "n": 13,
+   "sites": {
+    "ph$0a02a": 13
+   },
+   "kinds": {
+    "自身改写": 13
+   }
+  },
+  "$0d": {
+   "n": 4,
+   "sites": {
+    "ph$13780": 1,
+    "ph$13859": 3
+   },
+   "kinds": {
+    "变量搬运": 1,
+    "不明": 3
+   }
+  },
+  "$8d": {
+   "n": 4,
+   "sites": {
+    "ph$0a02a": 4
+   },
+   "kinds": {
+    "自身改写": 4
+   }
+  },
+  "$08": {
+   "n": 1,
+   "sites": {
+    "ph$181ca": 1
+   },
+   "kinds": {
+    "不明": 1
+   }
+  },
+  "$88": {
+   "n": 1,
+   "sites": {
+    "ph$0a02a": 1
+   },
+   "kinds": {
+    "自身改写": 1
+   }
+  },
+  "$4b": {
+   "n": 1,
+   "sites": {
+    "ph$12f4e": 1
+   },
+   "kinds": {
+    "多路": 1
+   }
+  },
+  "$cb": {
+   "n": 1,
+   "sites": {
+    "ph$0a02a": 1
+   },
+   "kinds": {
+    "自身改写": 1
+   }
+  },
+  "$12": {
+   "n": 12,
+   "sites": {
+    "ph$10364": 5,
+    "ph$087b3": 7
+   },
+   "kinds": {
+    "立即数": 12
+   }
+  },
+  "$92": {
+   "n": 12,
+   "sites": {
+    "ph$0a02a": 12
+   },
+   "kinds": {
+    "自身改写": 12
+   }
+  },
+  "$14": {
+   "n": 6,
+   "sites": {
+    "ph$0af90": 6
+   },
+   "kinds": {
+    "表查": 6
+   }
+  },
+  "$15": {
+   "n": 3,
+   "sites": {
+    "ph$0ae63": 3
+   },
+   "kinds": {
+    "RMW 自身": 3
+   }
+  },
+  "$95": {
+   "n": 3,
+   "sites": {
+    "ph$0a02a": 3
+   },
+   "kinds": {
+    "自身改写": 3
+   }
+  },
+  "$3d": {
+   "n": 7,
+   "sites": {
+    "ph$13139": 7
+   },
+   "kinds": {
+    "表查": 7
+   }
+  },
+  "$bd": {
+   "n": 7,
+   "sites": {
+    "ph$0a02a": 7
+   },
+   "kinds": {
+    "自身改写": 7
+   }
+  },
+  "$16": {
+   "n": 6,
+   "sites": {
+    "ph$0af24": 3,
+    "ph$0af90": 3
+   },
+   "kinds": {
+    "表查": 6
+   }
+  },
+  "$17": {
+   "n": 3,
+   "sites": {
+    "ph$0ae63": 3
+   },
+   "kinds": {
+    "RMW 自身": 3
+   }
+  },
+  "$97": {
+   "n": 3,
+   "sites": {
+    "ph$0a02a": 3
+   },
+   "kinds": {
+    "自身改写": 3
+   }
+  },
+  "$18": {
+   "n": 6,
+   "sites": {
+    "ph$0873a": 3,
+    "ph$08717": 3
+   },
+   "kinds": {
+    "立即数": 6
+   }
+  },
+  "$98": {
+   "n": 6,
+   "sites": {
+    "ph$0a02a": 6
+   },
+   "kinds": {
+    "自身改写": 6
+   }
+  },
+  "$96": {
+   "n": 3,
+   "sites": {
+    "ph$0a02a": 3
+   },
+   "kinds": {
+    "自身改写": 3
+   }
+  },
+  "$1a": {
+   "n": 4,
+   "sites": {
+    "ph$0af24": 4
+   },
+   "kinds": {
+    "表查": 4
+   }
+  },
+  "$9a": {
+   "n": 4,
+   "sites": {
+    "ph$0a02a": 4
+   },
+   "kinds": {
+    "自身改写": 4
+   }
+  },
+  "$19": {
+   "n": 7,
+   "sites": {
+    "ph$1038a": 7
+   },
+   "kinds": {
+    "立即数": 7
+   }
+  },
+  "$99": {
+   "n": 7,
+   "sites": {
+    "ph$0a02a": 7
+   },
+   "kinds": {
+    "自身改写": 7
+   }
+  },
+  "$94": {
+   "n": 3,
+   "sites": {
+    "ph$0a02a": 3
+   },
+   "kinds": {
+    "自身改写": 3
+   }
+  },
+  "$38": {
+   "n": 4,
+   "sites": {
+    "ph$13139": 4
+   },
+   "kinds": {
+    "表查": 4
+   }
+  },
+  "$b8": {
+   "n": 4,
+   "sites": {
+    "ph$0a02a": 4
+   },
+   "kinds": {
+    "自身改写": 4
+   }
+  },
+  "$1b": {
+   "n": 3,
+   "sites": {
+    "ph$0afbb": 3
+   },
+   "kinds": {
+    "表查": 3
+   }
+  },
+  "$9b": {
+   "n": 3,
+   "sites": {
+    "ph$0a02a": 3
+   },
+   "kinds": {
+    "自身改写": 3
+   }
+  }
+ },
+ "valAggEdge": {
+  "$02": {
+   "n": 10,
+   "sites": {
+    "ph$13795": 7,
+    "ph$1378e": 2,
+    "ph$13859": 1
+   },
+   "kinds": {
+    "变量搬运": 9,
+    "不明": 1
+   }
+  },
+  "$33": {
+   "n": 5,
+   "sites": {
+    "ph$184af": 5
+   },
+   "kinds": {
+    "多路": 5
+   }
+  },
+  "$00": {
+   "n": 76,
+   "sites": {
+    "ph$09fb3": 21,
+    "ph$1322d": 28,
+    "ph$08589": 4,
+    "ph$0868d": 11,
+    "ph$086f4": 3,
+    "ph$08765": 6,
+    "ph$086d1": 3
+   },
+   "kinds": {
+    "不明": 21,
+    "立即数": 55
+   }
+  },
+  "$01": {
+   "n": 56,
+   "sites": {
+    "ph$1816d": 12,
+    "ph$12a00": 14,
+    "ph$12a4e": 1,
+    "ph$13217": 17,
+    "ph$1315e": 3,
+    "ph$138a3": 1,
+    "ph$1300e": 5,
+    "ph$130b2": 3
+   },
+   "kinds": {
+    "立即数": 53,
+    "多路": 3
+   }
+  },
+  "$2d": {
+   "n": 13,
+   "sites": {
+    "ph$184af": 6,
+    "ph$13139": 7
+   },
+   "kinds": {
+    "多路": 6,
+    "表查": 7
+   }
+  },
+  "$0d": {
+   "n": 4,
+   "sites": {
+    "ph$13780": 1,
+    "ph$13859": 3
+   },
+   "kinds": {
+    "变量搬运": 1,
+    "不明": 3
+   }
+  },
+  "$08": {
+   "n": 1,
+   "sites": {
+    "ph$181ca": 1
+   },
+   "kinds": {
+    "不明": 1
+   }
+  },
+  "$4b": {
+   "n": 1,
+   "sites": {
+    "ph$12f4e": 1
+   },
+   "kinds": {
+    "多路": 1
+   }
+  },
+  "$12": {
+   "n": 12,
+   "sites": {
+    "ph$10364": 5,
+    "ph$087b3": 7
+   },
+   "kinds": {
+    "立即数": 12
+   }
+  },
+  "$14": {
+   "n": 6,
+   "sites": {
+    "ph$0af90": 6
+   },
+   "kinds": {
+    "表查": 6
+   }
+  },
+  "$15": {
+   "n": 3,
+   "sites": {
+    "ph$0ae63": 3
+   },
+   "kinds": {
+    "RMW 自身": 3
+   }
+  },
+  "$3d": {
+   "n": 7,
+   "sites": {
+    "ph$13139": 7
+   },
+   "kinds": {
+    "表查": 7
+   }
+  },
+  "$16": {
+   "n": 6,
+   "sites": {
+    "ph$0af24": 3,
+    "ph$0af90": 3
+   },
+   "kinds": {
+    "表查": 6
+   }
+  },
+  "$17": {
+   "n": 3,
+   "sites": {
+    "ph$0ae63": 3
+   },
+   "kinds": {
+    "RMW 自身": 3
+   }
+  },
+  "$18": {
+   "n": 6,
+   "sites": {
+    "ph$0873a": 3,
+    "ph$08717": 3
+   },
+   "kinds": {
+    "立即数": 6
+   }
+  },
+  "$1a": {
+   "n": 4,
+   "sites": {
+    "ph$0af24": 4
+   },
+   "kinds": {
+    "表查": 4
+   }
+  },
+  "$19": {
+   "n": 7,
+   "sites": {
+    "ph$1038a": 7
+   },
+   "kinds": {
+    "立即数": 7
+   }
+  },
+  "$38": {
+   "n": 4,
+   "sites": {
+    "ph$13139": 4
+   },
+   "kinds": {
+    "表查": 4
+   }
+  },
+  "$1b": {
+   "n": 3,
+   "sites": {
+    "ph$0afbb": 3
+   },
+   "kinds": {
+    "表查": 3
+   }
+  }
+ },
+ "edgeAgg": {
+  "$01→$02": {
+   "n": 10,
+   "slots": {
+    "2": 6,
+    "3": 4
+   },
+   "kinds": {
+    "变量搬运": 9,
+    "不明": 1
+   },
+   "st6c": {
+    "$00": 10
+   },
+   "lat": {
+    "1": 7,
+    "2": 3
+   },
+   "targets": {
+    "slot_timer_preset_825c": 10
+   }
+  },
+  "$01→$33": {
+   "n": 5,
+   "slots": {
+    "0": 5
+   },
+   "kinds": {
+    "多路": 5
+   },
+   "st6c": {
+    "$00": 3,
+    "$01": 1,
+    "$8a": 1
+   },
+   "lat": {
+    "1": 4,
+    "2": 1
+   },
+   "targets": {
+    "state15_init_8d91": 5
+   }
+  },
+  "$33→$00": {
+   "n": 4,
+   "slots": {
+    "0": 4
+   },
+   "kinds": {
+    "不明": 4
+   },
+   "st6c": {
+    "$00": 2,
+    "$01": 1,
+    "$8a": 1
+   },
+   "lat": {
+    "1": 3,
+    "2": 1
+   },
+   "targets": {
+    "slot_decay_tail_81ca": 4
+   }
+  },
+  "$00→$01": {
+   "n": 45,
+   "slots": {
+    "0": 12,
+    "2": 15,
+    "3": 18
+   },
+   "kinds": {
+    "立即数": 42,
+    "多路": 3
+   },
+   "st6c": {
+    "$00": 38,
+    "$85": 1,
+    "$01": 2,
+    "$8a": 3,
+    "$86": 1
+   },
+   "lat": {
+    "1": 43,
+    "2": 2
+   },
+   "targets": {
+    "slot_restart_tail_81f2": 45
+   }
+  },
+  "$01→$2d": {
+   "n": 6,
+   "slots": {
+    "0": 6
+   },
+   "kinds": {
+    "多路": 6
+   },
+   "st6c": {
+    "$00": 3,
+    "$8a": 2,
+    "$86": 1
+   },
+   "lat": {
+    "1": 6
+   },
+   "targets": {
+    "slot_stream_arm_8c86": 6
+   }
+  },
+  "$02→$01": {
+   "n": 10,
+   "slots": {
+    "2": 6,
+    "3": 4
+   },
+   "kinds": {
+    "立即数": 10
+   },
+   "st6c": {
+    "$00": 10
+   },
+   "lat": {
+    "1": 8,
+    "2": 2
+   },
+   "targets": {
+    "slot_restart_tail_81f2": 10
+   }
+  },
+  "$01→$0d": {
+   "n": 4,
+   "slots": {
+    "2": 1,
+    "3": 3
+   },
+   "kinds": {
+    "变量搬运": 1,
+    "不明": 3
+   },
+   "st6c": {
+    "$00": 4
+   },
+   "lat": {
+    "1": 4
+   },
+   "targets": {
+    "slot_offset_level_8542": 4
+   }
+  },
+  "$2d→$00": {
+   "n": 11,
+   "slots": {
+    "0": 5,
+    "2": 2,
+    "3": 4
+   },
+   "kinds": {
+    "不明": 11
+   },
+   "st6c": {
+    "$00": 8,
+    "$01": 1,
+    "$8a": 2
+   },
+   "lat": {
+    "1": 1,
+    "2": 7,
+    "3": 3
+   },
+   "targets": {
+    "slot_decay_tail_81ca": 11
+   }
+  },
+  "$33→$08": {
+   "n": 1,
+   "slots": {
+    "0": 1
+   },
+   "kinds": {
+    "不明": 1
+   },
+   "st6c": {
+    "$00": 1
+   },
+   "lat": {
+    "1": 1
+   },
+   "targets": {
+    "slot_init_tail_b_83ad": 1
+   }
+  },
+  "$01→$4b": {
+   "n": 1,
+   "slots": {
+    "2": 1
+   },
+   "kinds": {
+    "多路": 1
+   },
+   "st6c": {
+    "$00": 1
+   },
+   "lat": {
+    "1": 1
+   },
+   "targets": {
+    "state06_watch_9247": 1
+   }
+  },
+  "$08→$12": {
+   "n": 1,
+   "slots": {
+    "0": 1
+   },
+   "kinds": {
+    "立即数": 1
+   },
+   "st6c": {
+    "$83": 1
+   },
+   "lat": {
+    "2": 1
+   },
+   "targets": {
+    "anim6_timer_866b": 1
+   }
+  },
+  "$4b→$01": {
+   "n": 1,
+   "slots": {
+    "2": 1
+   },
+   "kinds": {
+    "立即数": 1
+   },
+   "st6c": {
+    "$00": 1
+   },
+   "lat": {
+    "1": 1
+   },
+   "targets": {
+    "slot_restart_tail_81f2": 1
+   }
+  },
+  "$01→$00": {
+   "n": 28,
+   "slots": {
+    "2": 14,
+    "3": 14
+   },
+   "kinds": {
+    "立即数": 28
+   },
+   "st6c": {
+    "$00": 28
+   },
+   "lat": {
+    "1": 27,
+    "2": 1
+   },
+   "targets": {
+    "slot_decay_tail_81ca": 28
+   }
+  },
+  "$0d→$00": {
+   "n": 4,
+   "slots": {
+    "2": 1,
+    "3": 3
+   },
+   "kinds": {
+    "立即数": 4
+   },
+   "st6c": {
+    "$00": 4
+   },
+   "lat": {
+    "1": 3,
+    "2": 1
+   },
+   "targets": {
+    "slot_decay_tail_81ca": 4
+   }
+  },
+  "$12→$00": {
+   "n": 10,
+   "slots": {
+    "0": 7,
+    "2": 3
+   },
+   "kinds": {
+    "立即数": 10
+   },
+   "st6c": {
+    "$85": 3,
+    "$00": 7
+   },
+   "lat": {
+    "2": 10
+   },
+   "targets": {
+    "slot_decay_tail_81ca": 10
+   }
+  },
+  "$01→$14": {
+   "n": 1,
+   "slots": {
+    "3": 1
+   },
+   "kinds": {
+    "表查": 1
+   },
+   "st6c": {
+    "$00": 1
+   },
+   "lat": {
+    "0": 1
+   },
+   "targets": {
+    "anim8_timer_86d7": 1
+   }
+  },
+  "$14→$15": {
+   "n": 3,
+   "slots": {
+    "0": 2,
+    "3": 1
+   },
+   "kinds": {
+    "RMW 自身": 3
+   },
+   "st6c": {
+    "$00": 2,
+    "$86": 1
+   },
+   "lat": {
+    "0": 2,
+    "1": 1
+   },
+   "targets": {
+    "anim8_timer_86d7": 3
+   }
+  },
+  "$15→$00": {
+   "n": 3,
+   "slots": {
+    "0": 2,
+    "3": 1
+   },
+   "kinds": {
+    "立即数": 3
+   },
+   "st6c": {
+    "$00": 2,
+    "$85": 1
+   },
+   "lat": {
+    "2": 2,
+    "3": 1
+   },
+   "targets": {
+    "slot_decay_tail_81ca": 3
+   }
+  },
+  "$00→$3d": {
+   "n": 6,
+   "slots": {
+    "2": 3,
+    "3": 3
+   },
+   "kinds": {
+    "表查": 6
+   },
+   "st6c": {
+    "$00": 6
+   },
+   "lat": {
+    "1": 5,
+    "2": 1
+   },
+   "targets": {
+    "stream_pair_select_8f05": 6
+   }
+  },
+  "$01→$16": {
+   "n": 1,
+   "slots": {
+    "0": 1
+   },
+   "kinds": {
+    "表查": 1
+   },
+   "st6c": {
+    "$8a": 1
+   },
+   "lat": {
+    "1": 1
+   },
+   "targets": {
+    "anim8_relay18_871d": 1
+   }
+  },
+  "$16→$17": {
+   "n": 3,
+   "slots": {
+    "0": 3
+   },
+   "kinds": {
+    "RMW 自身": 3
+   },
+   "st6c": {
+    "$8a": 1,
+    "$85": 1,
+    "$00": 1
+   },
+   "lat": {
+    "0": 1,
+    "1": 2
+   },
+   "targets": {
+    "anim8_relay18_871d": 3
+   }
+  },
+  "$3d→$00": {
+   "n": 6,
+   "slots": {
+    "2": 3,
+    "3": 3
+   },
+   "kinds": {
+    "不明": 6
+   },
+   "st6c": {
+    "$00": 6
+   },
+   "lat": {
+    "2": 6
+   },
+   "targets": {
+    "slot_decay_tail_81ca": 6
+   }
+  },
+  "$17→$18": {
+   "n": 3,
+   "slots": {
+    "0": 3
+   },
+   "kinds": {
+    "立即数": 3
+   },
+   "st6c": {
+    "$85": 2,
+    "$00": 1
+   },
+   "lat": {
+    "2": 3
+   },
+   "targets": {
+    "anim9_hold_8740": 3
+   }
+  },
+  "$18→$00": {
+   "n": 6,
+   "slots": {
+    "0": 5,
+    "3": 1
+   },
+   "kinds": {
+    "立即数": 6
+   },
+   "st6c": {
+    "$85": 3,
+    "$00": 2,
+    "$86": 1
+   },
+   "lat": {
+    "1": 1,
+    "2": 5
+   },
+   "targets": {
+    "slot_decay_tail_81ca": 6
+   }
+  },
+  "$01→$3d": {
+   "n": 1,
+   "slots": {
+    "3": 1
+   },
+   "kinds": {
+    "表查": 1
+   },
+   "st6c": {
+    "$00": 1
+   },
+   "lat": {
+    "1": 1
+   },
+   "targets": {
+    "stream_pair_select_8f05": 1
+   }
+  },
+  "$3d→$16": {
+   "n": 1,
+   "slots": {
+    "3": 1
+   },
+   "kinds": {
+    "表查": 1
+   },
+   "st6c": {
+    "$00": 1
+   },
+   "lat": {
+    "0": 1
+   },
+   "targets": {
+    "anim7_relay18_86fa": 1
+   }
+  },
+  "$16→$18": {
+   "n": 3,
+   "slots": {
+    "0": 2,
+    "3": 1
+   },
+   "kinds": {
+    "立即数": 3
+   },
+   "st6c": {
+    "$00": 1,
+    "$86": 2
+   },
+   "lat": {
+    "1": 1,
+    "2": 2
+   },
+   "targets": {
+    "anim9_hold_8740": 3
+   }
+  },
+  "$01→$1a": {
+   "n": 1,
+   "slots": {
+    "0": 1
+   },
+   "kinds": {
+    "表查": 1
+   },
+   "st6c": {
+    "$86": 1
+   },
+   "lat": {
+    "1": 1
+   },
+   "targets": {
+    "pose7scale_a_87bf": 1
+   }
+  },
+  "$1a→$19": {
+   "n": 4,
+   "slots": {
+    "0": 4
+   },
+   "kinds": {
+    "立即数": 4
+   },
+   "st6c": {
+    "$00": 1,
+    "$85": 1,
+    "$8a": 2
+   },
+   "lat": {
+    "1": 4
+   },
+   "targets": {
+    "state26_gate_876b": 4
+   }
+  },
+  "$19→$12": {
+   "n": 7,
+   "slots": {
+    "0": 7
+   },
+   "kinds": {
+    "立即数": 7
+   },
+   "st6c": {
+    "$85": 6,
+    "$00": 1
+   },
+   "lat": {
+    "2": 6,
+    "402": 1
+   },
+   "targets": {
+    "anim6_timer_866b": 7
+   }
+  },
+  "$00→$2d": {
+   "n": 7,
+   "slots": {
+    "2": 3,
+    "3": 4
+   },
+   "kinds": {
+    "表查": 7
+   },
+   "st6c": {
+    "$00": 7
+   },
+   "lat": {
+    "1": 6,
+    "2": 1
+   },
+   "targets": {
+    "slot_stream_arm_8c86": 7
+   }
+  },
+  "$2d→$14": {
+   "n": 2,
+   "slots": {
+    "0": 1,
+    "2": 1
+   },
+   "kinds": {
+    "表查": 2
+   },
+   "st6c": {
+    "$86": 1,
+    "$00": 1
+   },
+   "lat": {
+    "0": 2
+   },
+   "targets": {
+    "anim8_timer_86d7": 1,
+    "anim7_timer_86b2": 1
+   }
+  },
+  "$14→$00": {
+   "n": 3,
+   "slots": {
+    "0": 2,
+    "2": 1
+   },
+   "kinds": {
+    "立即数": 3
+   },
+   "st6c": {
+    "$00": 2,
+    "$86": 1
+   },
+   "lat": {
+    "2": 3
+   },
+   "targets": {
+    "slot_decay_tail_81ca": 3
+   }
+  },
+  "$00→$14": {
+   "n": 3,
+   "slots": {
+    "0": 3
+   },
+   "kinds": {
+    "表查": 3
+   },
+   "st6c": {
+    "$86": 1,
+    "$00": 1,
+    "$85": 1
+   },
+   "lat": {
+    "0": 2,
+    "1": 1
+   },
+   "targets": {
+    "anim7_timer_86b2": 2,
+    "anim8_timer_86d7": 1
+   }
+  },
+  "$00→$16": {
+   "n": 4,
+   "slots": {
+    "0": 4
+   },
+   "kinds": {
+    "表查": 4
+   },
+   "st6c": {
+    "$86": 2,
+    "$85": 1,
+    "$00": 1
+   },
+   "lat": {
+    "0": 1,
+    "1": 3
+   },
+   "targets": {
+    "anim7_relay18_86fa": 2,
+    "anim8_relay18_871d": 2
+   }
+  },
+  "$00→$38": {
+   "n": 3,
+   "slots": {
+    "2": 3
+   },
+   "kinds": {
+    "表查": 3
+   },
+   "st6c": {
+    "$00": 3
+   },
+   "lat": {
+    "1": 2,
+    "2": 1
+   },
+   "targets": {
+    "knockback_state19_8e4c": 3
+   }
+  },
+  "$00→$1b": {
+   "n": 3,
+   "slots": {
+    "0": 3
+   },
+   "kinds": {
+    "表查": 3
+   },
+   "st6c": {
+    "$86": 3
+   },
+   "lat": {
+    "1": 3
+   },
+   "targets": {
+    "pose7scale_b_8803": 3
+   }
+  },
+  "$38→$12": {
+   "n": 4,
+   "slots": {
+    "2": 4
+   },
+   "kinds": {
+    "立即数": 4
+   },
+   "st6c": {
+    "$00": 4
+   },
+   "lat": {
+    "1": 3,
+    "2": 1
+   },
+   "targets": {
+    "anim6_timer_866b": 4
+   }
+  },
+  "$1b→$19": {
+   "n": 3,
+   "slots": {
+    "0": 3
+   },
+   "kinds": {
+    "立即数": 3
+   },
+   "st6c": {
+    "$85": 1,
+    "$00": 1,
+    "$8a": 1
+   },
+   "lat": {
+    "1": 3
+   },
+   "targets": {
+    "state26_gate_876b": 3
+   }
+  },
+  "$00→$1a": {
+   "n": 3,
+   "slots": {
+    "0": 3
+   },
+   "kinds": {
+    "表查": 3
+   },
+   "st6c": {
+    "$86": 1,
+    "$00": 2
+   },
+   "lat": {
+    "0": 1,
+    "1": 2
+   },
+   "targets": {
+    "pose7scale_a_87bf": 3
+   }
+  },
+  "$01→$38": {
+   "n": 1,
+   "slots": {
+    "2": 1
+   },
+   "kinds": {
+    "表查": 1
+   },
+   "st6c": {
+    "$00": 1
+   },
+   "lat": {
+    "1": 1
+   },
+   "targets": {
+    "knockback_state19_8e4c": 1
+   }
+  }
+ },
+ "immBad": [],
+ "predBad": [],
+ "siteRows": [
+  {
+   "site": "ph$0a02a",
+   "ph": "ph$0a02c",
+   "routine": "slot_reset_deactivate_a026",
+   "text": "sta $43,X",
+   "mn": "sta",
+   "n": 154,
+   "win": 153,
+   "bytes": [
+    149,
+    67,
+    169,
+    0
+   ],
+   "rootBytes": [
+    181,
+    67,
+    9,
+    128
+   ],
+   "kind": "自身改写",
+   "src": "ora #$80→lda $43,X",
+   "steps": 2,
+   "stop": "chain",
+   "vals": {
+    "129": 69,
+    "130": 10,
+    "136": 1,
+    "141": 4,
+    "146": 12,
+    "148": 3,
+    "149": 3,
+    "150": 3,
+    "151": 3,
+    "152": 6,
+    "153": 7,
+    "154": 4,
+    "155": 3,
+    "173": 13,
+    "184": 4,
+    "189": 7,
+    "203": 1,
+    "217": 1
+   },
+   "edges": {},
+   "dead": 0,
+   "winLd": 153,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 0,
+   "effectBad": 0,
+   "chainOk": 154,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$0a028",
+     154
+    ],
+    [
+     "ph$0a026",
+     154
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": "v|80",
+   "low7stable": true,
+   "root": "ph$0a026",
+   "rootText": "lda $43,X",
+   "chain": [
+    {
+     "pc": "ph$0a026",
+     "label": "lda $43,X",
+     "kind": "表查",
+     "inSkip": false,
+     "skipBy": null
+    },
+    {
+     "pc": "ph$0a028",
+     "label": "ora #$80",
+     "kind": "算术合成",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$0a028",
+     "label": "ora #$80",
+     "kind": "算术合成",
+     "inSkip": false,
+     "skipBy": null
+    },
+    {
+     "pc": "ph$0a026",
+     "label": "lda $43,X",
+     "kind": "表查",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "deadEarlier": 0
+  },
+  {
+   "site": "ph$081d7",
+   "ph": "ph$081d9",
+   "routine": "slot_decay_tail_81ca",
+   "text": "sta $43,X",
+   "mn": "sta",
+   "n": 78,
+   "win": 75,
+   "bytes": [
+    149,
+    67,
+    181,
+    74
+   ],
+   "rootBytes": [
+    181,
+    67,
+    48,
+    22
+   ],
+   "kind": "自身改写",
+   "src": "ora #$80→lda $43,X",
+   "steps": 4,
+   "stop": "chain",
+   "vals": {
+    "128": 78
+   },
+   "edges": {},
+   "dead": 0,
+   "winLd": 75,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 0,
+   "effectBad": 0,
+   "chainOk": 78,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$081d5",
+     78
+    ],
+    [
+     "ph$081d1",
+     724
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": "v|80",
+   "low7stable": true,
+   "root": "ph$081d1",
+   "rootText": "lda $43,X",
+   "chain": [
+    {
+     "pc": "ph$081d1",
+     "label": "lda $43,X",
+     "kind": "表查",
+     "inSkip": false,
+     "skipBy": null
+    },
+    {
+     "pc": "ph$081d5",
+     "label": "ora #$80",
+     "kind": "算术合成",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$081d3",
+      "dir": "fwd",
+      "lo": "ph$81d3",
+      "hi": "ph$81eb"
+     }
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$081d5",
+     "label": "ora #$80",
+     "kind": "算术合成",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$081d3",
+      "dir": "fwd",
+      "lo": "ph$81d3",
+      "hi": "ph$81eb"
+     }
+    },
+    {
+     "pc": "ph$081d1",
+     "label": "lda $43,X",
+     "kind": "表查",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "deadEarlier": 0
+  },
+  {
+   "site": "ph$1322d",
+   "ph": "ph$1322f",
+   "routine": "flip_toggle_b21a",
+   "text": "sta $45,X",
+   "mn": "sta",
+   "n": 28,
+   "win": 28,
+   "bytes": [
+    149,
+    69,
+    96,
+    169
+   ],
+   "rootBytes": [
+    169,
+    0,
+    149,
+    69
+   ],
+   "kind": "立即数",
+   "src": "lda/ldx/ldy #$0",
+   "steps": 6,
+   "stop": "chain",
+   "vals": {
+    "0": 28
+   },
+   "edges": {
+    "$01→$00|bit71→0": 28
+   },
+   "dead": 0,
+   "winLd": 28,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 28,
+   "effectBad": 0,
+   "chainOk": 28,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$1322b",
+     28
+    ],
+    [
+     "ph$13225",
+     312
+    ],
+    [
+     "ph$13223",
+     312
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$1322b",
+   "rootText": "lda #$0",
+   "chain": [
+    {
+     "pc": "ph$1322b",
+     "label": "lda/ldx/ldy #$0",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$13229",
+      "dir": "fwd",
+      "lo": "ph$13229",
+      "hi": "ph$1322f"
+     }
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$1322b",
+     "label": "lda/ldx/ldy #$0",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$13229",
+      "dir": "fwd",
+      "lo": "ph$13229",
+      "hi": "ph$1322f"
+     }
+    },
+    {
+     "pc": "ph$13225",
+     "label": "and #$7f",
+     "kind": "算术合成",
+     "inSkip": false,
+     "skipBy": null
+    },
+    {
+     "pc": "ph$13223",
+     "label": "lda $45,X",
+     "kind": "表查",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "deadEarlier": 1
+  },
+  {
+   "site": "ph$09fb3",
+   "ph": "ph$09fb5",
+   "routine": "stream_strip_high_9fb1",
+   "text": "sta $43,X",
+   "mn": "sta",
+   "n": 22,
+   "win": 21,
+   "bytes": [
+    149,
+    67,
+    96,
+    149
+   ],
+   "rootBytes": null,
+   "kind": "不明",
+   "src": null,
+   "steps": 1,
+   "stop": "spanhead",
+   "vals": {
+    "0": 21,
+    "127": 1
+   },
+   "edges": {
+    "$59→$7f|bit71→0": 1,
+    "$33→$00|bit71→0": 4,
+    "$2d→$00|bit71→0": 11,
+    "$3d→$00|bit71→0": 6
+   },
+   "dead": 0,
+   "winLd": 21,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 21,
+   "effectBad": 0,
+   "chainOk": 0,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$09fb1",
+     22
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": null,
+   "rootText": null,
+   "chain": null,
+   "cands": [
+    {
+     "pc": "ph$09fb1",
+     "label": "and #$7f",
+     "kind": "算术合成",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "deadEarlier": null
+  },
+  {
+   "site": "ph$13139",
+   "ph": "ph$1313b",
+   "routine": "behav_typestream_load_b126",
+   "text": "sta $45,X",
+   "mn": "sta",
+   "n": 18,
+   "win": 18,
+   "bytes": [
+    149,
+    69,
+    96,
+    181
+   ],
+   "rootBytes": [
+    177,
+    41,
+    149,
+    69
+   ],
+   "kind": "表查",
+   "src": "lda ($29),Y",
+   "steps": 2,
+   "stop": "chain",
+   "vals": {
+    "45": 7,
+    "56": 4,
+    "61": 7
+   },
+   "edges": {
+    "$00→$3d|bit71→0": 6,
+    "$01→$3d|bit71→0": 1,
+    "$00→$2d|bit71→0": 7,
+    "$00→$38|bit71→0": 3,
+    "$01→$38|bit71→0": 1
+   },
+   "dead": 0,
+   "winLd": 18,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 18,
+   "effectBad": 0,
+   "chainOk": 18,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$13137",
+     18
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$13137",
+   "rootText": "lda ($29),Y",
+   "chain": [
+    {
+     "pc": "ph$13137",
+     "label": "lda ($29),Y",
+     "kind": "表查",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$13137",
+     "label": "lda ($29),Y",
+     "kind": "表查",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "deadEarlier": 0
+  },
+  {
+   "site": "ph$13217",
+   "ph": "ph$13219",
+   "routine": "flip_reset_gate_b203",
+   "text": "sta $45,X",
+   "mn": "sta",
+   "n": 17,
+   "win": 17,
+   "bytes": [
+    149,
+    69,
+    96,
+    189
+   ],
+   "rootBytes": [
+    169,
+    1,
+    149,
+    69
+   ],
+   "kind": "立即数",
+   "src": "lda/ldx/ldy #$1",
+   "steps": 8,
+   "stop": "chain",
+   "vals": {
+    "1": 17
+   },
+   "edges": {
+    "$00→$01|bit71→0": 11,
+    "$02→$01|bit71→0": 6
+   },
+   "dead": 0,
+   "winLd": 17,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 17,
+   "effectBad": 0,
+   "chainOk": 17,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$13215",
+     17
+    ],
+    [
+     "ph$1320f",
+     143
+    ],
+    [
+     "ph$1320d",
+     143
+    ],
+    [
+     "ph$13209",
+     162
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$13215",
+   "rootText": "lda #$1",
+   "chain": [
+    {
+     "pc": "ph$13215",
+     "label": "lda/ldx/ldy #$1",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$13213",
+      "dir": "fwd",
+      "lo": "ph$13213",
+      "hi": "ph$13219"
+     }
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$13215",
+     "label": "lda/ldx/ldy #$1",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$13213",
+      "dir": "fwd",
+      "lo": "ph$13213",
+      "hi": "ph$13219"
+     }
+    },
+    {
+     "pc": "ph$1320f",
+     "label": "and #$7f",
+     "kind": "算术合成",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$1320b",
+      "dir": "fwd",
+      "lo": "ph$1320b",
+      "hi": "ph$13219"
+     }
+    },
+    {
+     "pc": "ph$1320d",
+     "label": "lda $45,X",
+     "kind": "表查",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$1320b",
+      "dir": "fwd",
+      "lo": "ph$1320b",
+      "hi": "ph$13219"
+     }
+    },
+    {
+     "pc": "ph$13209",
+     "label": "and #$c0",
+     "kind": "算术合成",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "deadEarlier": 1
+  },
+  {
+   "site": "ph$12a00",
+   "ph": "ph$12a02",
+   "routine": "behave_main_a994",
+   "text": "sta $45,X",
+   "mn": "sta",
+   "n": 16,
+   "win": 14,
+   "bytes": [
+    149,
+    69,
+    208,
+    3
+   ],
+   "rootBytes": [
+    169,
+    1,
+    149,
+    69
+   ],
+   "kind": "立即数",
+   "src": "lda/ldx/ldy #$1",
+   "steps": 6,
+   "stop": "chain",
+   "vals": {
+    "1": 16
+   },
+   "edges": {
+    "$00→$01|bit71→0": 12,
+    "$02→$01|bit71→0": 3,
+    "$4b→$01|bit71→0": 1
+   },
+   "dead": 0,
+   "winLd": 14,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 14,
+   "effectBad": 0,
+   "chainOk": 16,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$129fe",
+     16
+    ],
+    [
+     "ph$129f8",
+     143
+    ],
+    [
+     "ph$129f6",
+     143
+    ],
+    [
+     "ph$129f4",
+     0
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$129fe",
+   "rootText": "lda #$1",
+   "chain": [
+    {
+     "pc": "ph$129fe",
+     "label": "lda/ldx/ldy #$1",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$129fc",
+      "dir": "fwd",
+      "lo": "ph$129fc",
+      "hi": "ph$12a07"
+     }
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$129fe",
+     "label": "lda/ldx/ldy #$1",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$129fc",
+      "dir": "fwd",
+      "lo": "ph$129fc",
+      "hi": "ph$12a07"
+     }
+    },
+    {
+     "pc": "ph$129f8",
+     "label": "and #$7f",
+     "kind": "算术合成",
+     "inSkip": false,
+     "skipBy": null
+    },
+    {
+     "pc": "ph$129f6",
+     "label": "lda $45,X",
+     "kind": "表查",
+     "inSkip": false,
+     "skipBy": null
+    },
+    {
+     "pc": "ph$129f4",
+     "label": "ora ($3),Y",
+     "kind": "算术合成",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "deadEarlier": 1
+  },
+  {
+   "site": "ph$1816d",
+   "ph": "ph$1816f",
+   "routine": "slot_pre_state1_8164",
+   "text": "sta $43,X",
+   "mn": "sta",
+   "n": 13,
+   "win": 12,
+   "bytes": [
+    149,
+    67,
+    32,
+    183
+   ],
+   "rootBytes": [
+    169,
+    1,
+    149,
+    67
+   ],
+   "kind": "立即数",
+   "src": "lda/ldx/ldy #$1",
+   "steps": 3,
+   "stop": "chain",
+   "vals": {
+    "1": 13
+   },
+   "edges": {
+    "$00→$01|bit71→0": 13
+   },
+   "dead": 0,
+   "winLd": 12,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 12,
+   "effectBad": 0,
+   "chainOk": 13,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$1816b",
+     13
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$1816b",
+   "rootText": "lda #$1",
+   "chain": [
+    {
+     "pc": "ph$1816b",
+     "label": "lda/ldx/ldy #$1",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$18169",
+      "dir": "fwd",
+      "lo": "ph$18169",
+      "hi": "ph$18172"
+     }
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$1816b",
+     "label": "lda/ldx/ldy #$1",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$18169",
+      "dir": "fwd",
+      "lo": "ph$18169",
+      "hi": "ph$18172"
+     }
+    }
+   ],
+   "deadEarlier": 0
+  },
+  {
+   "site": "ph$0ae63",
+   "ph": "ph$0ae65",
+   "routine": "sprite_attr_dispatch_patch",
+   "text": "inc $43,X",
+   "mn": "inc",
+   "n": 12,
+   "win": 12,
+   "bytes": [
+    246,
+    67,
+    96,
+    160
+   ],
+   "rootBytes": [
+    246,
+    67,
+    96,
+    160
+   ],
+   "kind": "RMW 自身",
+   "src": "inc",
+   "steps": 0,
+   "stop": "rmw",
+   "vals": {
+    "20": 3,
+    "21": 3,
+    "22": 3,
+    "23": 3
+   },
+   "edges": {
+    "$14→$15|bit70→0": 3,
+    "$16→$17|bit70→0": 3
+   },
+   "dead": 0,
+   "winLd": 6,
+   "rmwRead": 6,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 6,
+   "effectBad": 0,
+   "chainOk": 0,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 6,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": "pre+1",
+   "low7stable": false,
+   "root": "ph$0ae63",
+   "rootText": "inc",
+   "chain": [
+    {
+     "pc": "ph$0ae63",
+     "label": "inc",
+     "kind": "RMW",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "cands": []
+  },
+  {
+   "site": "ph$1300e",
+   "ph": "ph$13010",
+   "routine": "behave5_stage_dispatch_afef",
+   "text": "sta $45,X",
+   "mn": "sta",
+   "n": 12,
+   "win": 12,
+   "bytes": [
+    149,
+    69,
+    96,
+    32
+   ],
+   "rootBytes": [
+    169,
+    1,
+    149,
+    69
+   ],
+   "kind": "立即数",
+   "src": "lda/ldx/ldy #$1",
+   "steps": 2,
+   "stop": "chain",
+   "vals": {
+    "1": 12
+   },
+   "edges": {
+    "$00→$01|bit71→0": 5
+   },
+   "dead": 0,
+   "winLd": 12,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 5,
+   "effectBad": 0,
+   "chainOk": 12,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$1300c",
+     12
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$1300c",
+   "rootText": "lda #$1",
+   "chain": [
+    {
+     "pc": "ph$1300c",
+     "label": "lda/ldx/ldy #$1",
+     "kind": "立即数",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$1300c",
+     "label": "lda/ldx/ldy #$1",
+     "kind": "立即数",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "deadEarlier": 0
+  },
+  {
+   "site": "ph$184af",
+   "ph": "ph$184b1",
+   "routine": "slot_selector_a_845c",
+   "text": "sty $43,X",
+   "mn": "sty",
+   "n": 11,
+   "win": 11,
+   "bytes": [
+    148,
+    67,
+    169,
+    5
+   ],
+   "rootBytes": null,
+   "kind": "多路",
+   "src": "立即数|lda/ldx/ldy #$45 / 立即数|lda/ldx/ldy #$43",
+   "steps": 7,
+   "stop": "multi",
+   "vals": {
+    "45": 6,
+    "51": 5
+   },
+   "edges": {
+    "$01→$33|bit71→0": 5,
+    "$01→$2d|bit71→0": 6
+   },
+   "dead": 0,
+   "winLd": 11,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 11,
+   "effectBad": 0,
+   "chainOk": 0,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$184ab",
+     0
+    ],
+    [
+     "ph$184a5",
+     0
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": [
+    "$33",
+    "$2d"
+   ],
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$184ab",
+   "cands": [
+    {
+     "pc": "ph$184ab",
+     "label": "lda/ldx/ldy #$45",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$184a9",
+      "dir": "fwd",
+      "lo": "ph$184a9",
+      "hi": "ph$184ad"
+     }
+    },
+    {
+     "pc": "ph$184a5",
+     "label": "lda/ldx/ldy #$43",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$184a3",
+      "dir": "fwd",
+      "lo": "ph$184a3",
+      "hi": "ph$184ad"
+     }
+    }
+   ],
+   "deadEarlier": null
+  },
+  {
+   "site": "ph$0868d",
+   "ph": "ph$0868f",
+   "routine": "anim6_timer_866b",
+   "text": "sta $43,X",
+   "mn": "sta",
+   "n": 11,
+   "win": 11,
+   "bytes": [
+    149,
+    67,
+    32,
+    229
+   ],
+   "rootBytes": [
+    169,
+    0,
+    149,
+    67
+   ],
+   "kind": "立即数",
+   "src": "lda/ldx/ldy #$0",
+   "steps": 12,
+   "stop": "chain",
+   "vals": {
+    "0": 11
+   },
+   "edges": {
+    "$12→$00|bit71→0": 11
+   },
+   "dead": 1,
+   "winLd": 11,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 10,
+   "effectBad": 0,
+   "chainOk": 11,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$0868b",
+     11
+    ],
+    [
+     "ph$08685",
+     93
+    ],
+    [
+     "ph$0867f",
+     12
+    ],
+    [
+     "ph$0867d",
+     12
+    ],
+    [
+     "ph$08679",
+     12
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$0868b",
+   "rootText": "lda #$0",
+   "chain": [
+    {
+     "pc": "ph$0868b",
+     "label": "lda/ldx/ldy #$0",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$08689",
+      "dir": "fwd",
+      "lo": "ph$8689",
+      "hi": "ph$868f"
+     }
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$0868b",
+     "label": "lda/ldx/ldy #$0",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$08689",
+      "dir": "fwd",
+      "lo": "ph$8689",
+      "hi": "ph$868f"
+     }
+    },
+    {
+     "pc": "ph$08685",
+     "label": "lda $55,X",
+     "kind": "表查",
+     "inSkip": false,
+     "skipBy": null
+    },
+    {
+     "pc": "ph$0867f",
+     "label": "and #$3f",
+     "kind": "算术合成",
+     "inSkip": false,
+     "skipBy": null
+    },
+    {
+     "pc": "ph$0867d",
+     "label": "lda $4a,X",
+     "kind": "表查",
+     "inSkip": false,
+     "skipBy": null
+    },
+    {
+     "pc": "ph$08679",
+     "label": "lda/ldx/ldy #$6",
+     "kind": "立即数",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "deadEarlier": 3
+  },
+  {
+   "site": "ph$0af90",
+   "ph": "ph$0af92",
+   "routine": "cond_state_pick_af63",
+   "text": "sta $43,X",
+   "mn": "sta",
+   "n": 9,
+   "win": 9,
+   "bytes": [
+    149,
+    67,
+    169,
+    8
+   ],
+   "rootBytes": [
+    177,
+    41,
+    149,
+    67
+   ],
+   "kind": "表查",
+   "src": "lda ($29),Y",
+   "steps": 7,
+   "stop": "chain",
+   "vals": {
+    "20": 6,
+    "22": 3
+   },
+   "edges": {
+    "$01→$14|bit71→0": 1,
+    "$2d→$14|bit71→0": 2,
+    "$00→$14|bit71→0": 3,
+    "$00→$16|bit71→0": 3
+   },
+   "dead": 0,
+   "winLd": 9,
+   "rmwRead": 0,
+   "effectOver": 5,
+   "effectBadEx": [],
+   "effectOk": 4,
+   "effectBad": 0,
+   "chainOk": 9,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$0af8e",
+     9
+    ],
+    [
+     "ph$0af84",
+     9
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$0af8e",
+   "rootText": "lda ($29),Y",
+   "chain": [
+    {
+     "pc": "ph$0af8e",
+     "label": "lda ($29),Y",
+     "kind": "表查",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$0af8e",
+     "label": "lda ($29),Y",
+     "kind": "表查",
+     "inSkip": false,
+     "skipBy": null
+    },
+    {
+     "pc": "ph$0af84",
+     "label": "eor $2c",
+     "kind": "算术合成",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "deadEarlier": 0
+  },
+  {
+   "site": "ph$1d7fb",
+   "ph": "ph$1d7fd",
+   "routine": "zp_clear_dd_dead_d7f7",
+   "text": "sta $0,X",
+   "mn": "sta",
+   "n": 7,
+   "win": 0,
+   "bytes": [
+    149,
+    0,
+    232,
+    224
+   ],
+   "rootBytes": [
+    169,
+    0,
+    149,
+    0
+   ],
+   "kind": "立即数",
+   "src": "lda/ldx/ldy #$0",
+   "steps": 2,
+   "stop": "chain",
+   "vals": {
+    "0": 7
+   },
+   "edges": {
+    "$7f→$00|bit71→0": 7
+   },
+   "dead": 0,
+   "winLd": 0,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 0,
+   "effectBad": 0,
+   "chainOk": 0,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 7,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$1d7f9",
+     0
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": false,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$1d7f9",
+   "rootText": "lda #$0",
+   "chain": [
+    {
+     "pc": "ph$1d7f9",
+     "label": "lda/ldx/ldy #$0",
+     "kind": "立即数",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$1d7f9",
+     "label": "lda/ldx/ldy #$0",
+     "kind": "立即数",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "deadEarlier": 0
+  },
+  {
+   "site": "ph$13795",
+   "ph": "ph$13797",
+   "routine": "engage_state_net_b716",
+   "text": "sta $45,X",
+   "mn": "sta",
+   "n": 7,
+   "win": 7,
+   "bytes": [
+    149,
+    69,
+    32,
+    53
+   ],
+   "rootBytes": [
+    165,
+    25,
+    149,
+    69
+   ],
+   "kind": "变量搬运",
+   "src": "lda $19",
+   "steps": 2,
+   "stop": "chain",
+   "vals": {
+    "2": 7
+   },
+   "edges": {
+    "$01→$02|bit71→0": 7
+   },
+   "dead": 0,
+   "winLd": 7,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 7,
+   "effectBad": 0,
+   "chainOk": 7,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$13793",
+     7
+    ],
+    [
+     "ph$13791",
+     0
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$13793",
+   "rootText": "lda $19",
+   "chain": [
+    {
+     "pc": "ph$13793",
+     "label": "lda $19",
+     "kind": "变量搬运",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$13793",
+     "label": "lda $19",
+     "kind": "变量搬运",
+     "inSkip": false,
+     "skipBy": null
+    },
+    {
+     "pc": "ph$13791",
+     "label": "lda ($b7),Y",
+     "kind": "表查",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "deadEarlier": 1
+  },
+  {
+   "site": "ph$0af24",
+   "ph": "ph$0af26",
+   "routine": "state_zero_window_aeeb",
+   "text": "sta $43,X",
+   "mn": "sta",
+   "n": 7,
+   "win": 7,
+   "bytes": [
+    149,
+    67,
+    169,
+    6
+   ],
+   "rootBytes": [
+    177,
+    41,
+    149,
+    67
+   ],
+   "kind": "表查",
+   "src": "lda ($29),Y",
+   "steps": 2,
+   "stop": "chain",
+   "vals": {
+    "22": 3,
+    "26": 4
+   },
+   "edges": {
+    "$01→$16|bit71→0": 1,
+    "$3d→$16|bit71→0": 1,
+    "$01→$1a|bit71→0": 1,
+    "$00→$16|bit71→0": 1,
+    "$00→$1a|bit71→0": 3
+   },
+   "dead": 0,
+   "winLd": 7,
+   "rmwRead": 0,
+   "effectOver": 1,
+   "effectBadEx": [],
+   "effectOk": 6,
+   "effectBad": 0,
+   "chainOk": 7,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$0af22",
+     7
+    ],
+    [
+     "ph$0af20",
+     0
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$0af22",
+   "rootText": "lda ($29),Y",
+   "chain": [
+    {
+     "pc": "ph$0af22",
+     "label": "lda ($29),Y",
+     "kind": "表查",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$0af22",
+     "label": "lda ($29),Y",
+     "kind": "表查",
+     "inSkip": false,
+     "skipBy": null
+    },
+    {
+     "pc": "ph$0af20",
+     "label": "ora ($c8,X)",
+     "kind": "算术合成",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "deadEarlier": 0
+  },
+  {
+   "site": "ph$1038a",
+   "ph": "ph$1038c",
+   "routine": "script_state_switch_8318",
+   "text": "sta $43,X",
+   "mn": "sta",
+   "n": 7,
+   "win": 7,
+   "bytes": [
+    149,
+    67,
+    165,
+    41
+   ],
+   "rootBytes": [
+    169,
+    25,
+    149,
+    67
+   ],
+   "kind": "立即数",
+   "src": "lda/ldx/ldy #$19",
+   "steps": 17,
+   "stop": "chain",
+   "vals": {
+    "25": 7
+   },
+   "edges": {
+    "$1a→$19|bit71→0": 4,
+    "$1b→$19|bit71→0": 3
+   },
+   "dead": 0,
+   "winLd": 7,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 7,
+   "effectBad": 0,
+   "chainOk": 7,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$10388",
+     7
+    ],
+    [
+     "ph$10382",
+     0
+    ],
+    [
+     "ph$1037c",
+     0
+    ],
+    [
+     "ph$10378",
+     0
+    ],
+    [
+     "ph$10374",
+     0
+    ],
+    [
+     "ph$1036a",
+     0
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$10388",
+   "rootText": "lda #$19",
+   "chain": [
+    {
+     "pc": "ph$10388",
+     "label": "lda/ldx/ldy #$19",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$10386",
+      "dir": "fwd",
+      "lo": "ph$10386",
+      "hi": "ph$1038c"
+     }
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$10388",
+     "label": "lda/ldx/ldy #$19",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$10386",
+      "dir": "fwd",
+      "lo": "ph$10386",
+      "hi": "ph$1038c"
+     }
+    },
+    {
+     "pc": "ph$10382",
+     "label": "lda/ldx/ldy #$27",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$10380",
+      "dir": "fwd",
+      "lo": "ph$10380",
+      "hi": "ph$1038c"
+     }
+    },
+    {
+     "pc": "ph$1037c",
+     "label": "lda/ldx/ldy #$6a",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$1037a",
+      "dir": "fwd",
+      "lo": "ph$1037a",
+      "hi": "ph$1037e"
+     }
+    },
+    {
+     "pc": "ph$10378",
+     "label": "lda/ldx/ldy #$6b",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$10376",
+      "dir": "fwd",
+      "lo": "ph$10376",
+      "hi": "ph$1037e"
+     }
+    },
+    {
+     "pc": "ph$10374",
+     "label": "lda/ldx/ldy #$65",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$10372",
+      "dir": "fwd",
+      "lo": "ph$10372",
+      "hi": "ph$1037c"
+     }
+    },
+    {
+     "pc": "ph$1036a",
+     "label": "and #$7f",
+     "kind": "算术合成",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "deadEarlier": 4
+  },
+  {
+   "site": "ph$087b3",
+   "ph": "ph$087b5",
+   "routine": "state26_gate_876b",
+   "text": "sta $43,X",
+   "mn": "sta",
+   "n": 7,
+   "win": 7,
+   "bytes": [
+    149,
+    67,
+    181,
+    74
+   ],
+   "rootBytes": [
+    169,
+    18,
+    149,
+    67
+   ],
+   "kind": "立即数",
+   "src": "lda/ldx/ldy #$12",
+   "steps": 4,
+   "stop": "chain",
+   "vals": {
+    "18": 7
+   },
+   "edges": {
+    "$19→$12|bit71→0": 7
+   },
+   "dead": 0,
+   "winLd": 7,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 7,
+   "effectBad": 0,
+   "chainOk": 7,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$087b1",
+     7
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$087b1",
+   "rootText": "lda #$12",
+   "chain": [
+    {
+     "pc": "ph$087b1",
+     "label": "lda/ldx/ldy #$12",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$087af",
+      "dir": "fwd",
+      "lo": "ph$87af",
+      "hi": "ph$87bb"
+     }
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$087b1",
+     "label": "lda/ldx/ldy #$12",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$087af",
+      "dir": "fwd",
+      "lo": "ph$87af",
+      "hi": "ph$87bb"
+     }
+    }
+   ],
+   "deadEarlier": 0
+  },
+  {
+   "site": "ph$08765",
+   "ph": "ph$08767",
+   "routine": "anim9_hold_8740",
+   "text": "sta $43,X",
+   "mn": "sta",
+   "n": 6,
+   "win": 6,
+   "bytes": [
+    149,
+    67,
+    32,
+    229
+   ],
+   "rootBytes": [
+    169,
+    0,
+    149,
+    67
+   ],
+   "kind": "立即数",
+   "src": "lda/ldx/ldy #$0",
+   "steps": 10,
+   "stop": "chain",
+   "vals": {
+    "0": 6
+   },
+   "edges": {
+    "$18→$00|bit71→0": 6
+   },
+   "dead": 0,
+   "winLd": 6,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 6,
+   "effectBad": 0,
+   "chainOk": 6,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$08763",
+     6
+    ],
+    [
+     "ph$0875b",
+     5
+    ],
+    [
+     "ph$08753",
+     6
+    ],
+    [
+     "ph$08751",
+     0
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$08763",
+   "rootText": "lda #$0",
+   "chain": [
+    {
+     "pc": "ph$08763",
+     "label": "lda/ldx/ldy #$0",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$08761",
+      "dir": "fwd",
+      "lo": "ph$8761",
+      "hi": "ph$8767"
+     }
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$08763",
+     "label": "lda/ldx/ldy #$0",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$08761",
+      "dir": "fwd",
+      "lo": "ph$8761",
+      "hi": "ph$8767"
+     }
+    },
+    {
+     "pc": "ph$0875b",
+     "label": "lda/ldx/ldy #$a",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$08759",
+      "dir": "fwd",
+      "lo": "ph$8759",
+      "hi": "ph$875f"
+     }
+    },
+    {
+     "pc": "ph$08753",
+     "label": "lda/ldx/ldy #$12",
+     "kind": "立即数",
+     "inSkip": false,
+     "skipBy": null
+    },
+    {
+     "pc": "ph$08751",
+     "label": "and #$a3",
+     "kind": "算术合成",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "deadEarlier": 2
+  },
+  {
+   "site": "ph$08d99",
+   "ph": "ph$08d9b",
+   "routine": "state15_init_8d91",
+   "text": "sta $43,X",
+   "mn": "sta",
+   "n": 5,
+   "win": 5,
+   "bytes": [
+    149,
+    67,
+    169,
+    0
+   ],
+   "rootBytes": [
+    181,
+    67,
+    48,
+    30
+   ],
+   "kind": "自身改写",
+   "src": "ora #$80→lda $43,X",
+   "steps": 4,
+   "stop": "chain",
+   "vals": {
+    "179": 5
+   },
+   "edges": {},
+   "dead": 0,
+   "winLd": 5,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 0,
+   "effectBad": 0,
+   "chainOk": 5,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$08d97",
+     5
+    ],
+    [
+     "ph$08d93",
+     40
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": "v|80",
+   "low7stable": true,
+   "root": "ph$08d93",
+   "rootText": "lda $43,X",
+   "chain": [
+    {
+     "pc": "ph$08d93",
+     "label": "lda $43,X",
+     "kind": "表查",
+     "inSkip": false,
+     "skipBy": null
+    },
+    {
+     "pc": "ph$08d97",
+     "label": "ora #$80",
+     "kind": "算术合成",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$08d95",
+      "dir": "fwd",
+      "lo": "ph$8d95",
+      "hi": "ph$8db5"
+     }
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$08d97",
+     "label": "ora #$80",
+     "kind": "算术合成",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$08d95",
+      "dir": "fwd",
+      "lo": "ph$8d95",
+      "hi": "ph$8db5"
+     }
+    },
+    {
+     "pc": "ph$08d93",
+     "label": "lda $43,X",
+     "kind": "表查",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "deadEarlier": 0
+  },
+  {
+   "site": "ph$10364",
+   "ph": "ph$10366",
+   "routine": "script_state_switch_8318",
+   "text": "sta $43,X",
+   "mn": "sta",
+   "n": 5,
+   "win": 5,
+   "bytes": [
+    149,
+    67,
+    208,
+    36
+   ],
+   "rootBytes": [
+    169,
+    18,
+    149,
+    67
+   ],
+   "kind": "立即数",
+   "src": "lda/ldx/ldy #$12",
+   "steps": 11,
+   "stop": "chain",
+   "vals": {
+    "18": 5
+   },
+   "edges": {
+    "$08→$12|bit71→0": 1,
+    "$38→$12|bit71→0": 4
+   },
+   "dead": 0,
+   "winLd": 5,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 5,
+   "effectBad": 0,
+   "chainOk": 5,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$10362",
+     5
+    ],
+    [
+     "ph$1035e",
+     12
+    ],
+    [
+     "ph$1035c",
+     12
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$10362",
+   "rootText": "lda #$12",
+   "chain": [
+    {
+     "pc": "ph$10362",
+     "label": "lda/ldx/ldy #$12",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$10360",
+      "dir": "fwd",
+      "lo": "ph$10360",
+      "hi": "ph$10388"
+     }
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$10362",
+     "label": "lda/ldx/ldy #$12",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$10360",
+      "dir": "fwd",
+      "lo": "ph$10360",
+      "hi": "ph$10388"
+     }
+    },
+    {
+     "pc": "ph$1035e",
+     "label": "and #$40",
+     "kind": "算术合成",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$1035a",
+      "dir": "fwd",
+      "lo": "ph$1035a",
+      "hi": "ph$10382"
+     }
+    },
+    {
+     "pc": "ph$1035c",
+     "label": "lda $4a,X",
+     "kind": "表查",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$1035a",
+      "dir": "fwd",
+      "lo": "ph$1035a",
+      "hi": "ph$10382"
+     }
+    }
+   ],
+   "deadEarlier": 1
+  },
+  {
+   "site": "ph$08589",
+   "ph": "ph$0858b",
+   "routine": "slot_offset_level_8542",
+   "text": "sta $43,X",
+   "mn": "sta",
+   "n": 4,
+   "win": 4,
+   "bytes": [
+    149,
+    67,
+    96,
+    32
+   ],
+   "rootBytes": [
+    169,
+    0,
+    149,
+    67
+   ],
+   "kind": "立即数",
+   "src": "lda/ldx/ldy #$0",
+   "steps": 11,
+   "stop": "chain",
+   "vals": {
+    "0": 4
+   },
+   "edges": {
+    "$0d→$00|bit71→0": 4
+   },
+   "dead": 0,
+   "winLd": 4,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 4,
+   "effectBad": 0,
+   "chainOk": 4,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$08587",
+     4
+    ],
+    [
+     "ph$08583",
+     4
+    ],
+    [
+     "ph$08581",
+     4
+    ],
+    [
+     "ph$0857b",
+     21
+    ],
+    [
+     "ph$08577",
+     130
+    ],
+    [
+     "ph$08575",
+     130
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$08587",
+   "rootText": "lda #$0",
+   "chain": [
+    {
+     "pc": "ph$08587",
+     "label": "lda/ldx/ldy #$0",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$0857f",
+      "dir": "fwd",
+      "lo": "ph$857f",
+      "hi": "ph$858b"
+     }
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$08587",
+     "label": "lda/ldx/ldy #$0",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$0857f",
+      "dir": "fwd",
+      "lo": "ph$857f",
+      "hi": "ph$858b"
+     }
+    },
+    {
+     "pc": "ph$08583",
+     "label": "and #$fe",
+     "kind": "算术合成",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$0857f",
+      "dir": "fwd",
+      "lo": "ph$857f",
+      "hi": "ph$858b"
+     }
+    },
+    {
+     "pc": "ph$08581",
+     "label": "lda $4a,X",
+     "kind": "表查",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$0857f",
+      "dir": "fwd",
+      "lo": "ph$857f",
+      "hi": "ph$858b"
+     }
+    },
+    {
+     "pc": "ph$0857b",
+     "label": "lda $5c,X",
+     "kind": "表查",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$08579",
+      "dir": "fwd",
+      "lo": "ph$8579",
+      "hi": "ph$858b"
+     }
+    },
+    {
+     "pc": "ph$08577",
+     "label": "and #$1",
+     "kind": "算术合成",
+     "inSkip": false,
+     "skipBy": null
+    },
+    {
+     "pc": "ph$08575",
+     "label": "lda $4a,X",
+     "kind": "表查",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "deadEarlier": 3
+  },
+  {
+   "site": "ph$12a4e",
+   "ph": "ph$12a50",
+   "routine": "timer_stage0_aa39",
+   "text": "sta $45,X",
+   "mn": "sta",
+   "n": 4,
+   "win": 4,
+   "bytes": [
+    149,
+    69,
+    254,
+    102
+   ],
+   "rootBytes": [
+    169,
+    1,
+    149,
+    69
+   ],
+   "kind": "立即数",
+   "src": "lda/ldx/ldy #$1",
+   "steps": 2,
+   "stop": "chain",
+   "vals": {
+    "1": 4
+   },
+   "edges": {
+    "$00→$01|bit71→0": 1
+   },
+   "dead": 0,
+   "winLd": 4,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 1,
+   "effectBad": 0,
+   "chainOk": 4,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$12a4c",
+     4
+    ],
+    [
+     "ph$12a4a",
+     0
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$12a4c",
+   "rootText": "lda #$1",
+   "chain": [
+    {
+     "pc": "ph$12a4c",
+     "label": "lda/ldx/ldy #$1",
+     "kind": "立即数",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$12a4c",
+     "label": "lda/ldx/ldy #$1",
+     "kind": "立即数",
+     "inSkip": false,
+     "skipBy": null
+    },
+    {
+     "pc": "ph$12a4a",
+     "label": "ora ($3),Y",
+     "kind": "算术合成",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "deadEarlier": 0
+  },
+  {
+   "site": "ph$13859",
+   "ph": "ph$1385b",
+   "routine": "timer_pair_gate_b83c",
+   "text": "sta $45,X",
+   "mn": "sta",
+   "n": 4,
+   "win": 4,
+   "bytes": [
+    149,
+    69,
+    189,
+    108
+   ],
+   "rootBytes": null,
+   "kind": "不明",
+   "src": null,
+   "steps": 1,
+   "stop": "border",
+   "vals": {
+    "2": 1,
+    "13": 3
+   },
+   "edges": {
+    "$01→$0d|bit71→0": 3,
+    "$01→$02|bit71→0": 1
+   },
+   "dead": 0,
+   "winLd": 4,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 4,
+   "effectBad": 0,
+   "chainOk": 0,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": null,
+   "rootText": null,
+   "chain": null,
+   "cands": [],
+   "deadEarlier": null
+  },
+  {
+   "site": "ph$086f4",
+   "ph": "ph$086f6",
+   "routine": "anim8_timer_86d7",
+   "text": "sta $43,X",
+   "mn": "sta",
+   "n": 3,
+   "win": 3,
+   "bytes": [
+    149,
+    67,
+    32,
+    229
+   ],
+   "rootBytes": [
+    169,
+    0,
+    149,
+    67
+   ],
+   "kind": "立即数",
+   "src": "lda/ldx/ldy #$0",
+   "steps": 6,
+   "stop": "chain",
+   "vals": {
+    "0": 3
+   },
+   "edges": {
+    "$15→$00|bit71→0": 3
+   },
+   "dead": 0,
+   "winLd": 3,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 3,
+   "effectBad": 0,
+   "chainOk": 3,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$086f2",
+     3
+    ],
+    [
+     "ph$086ec",
+     18
+    ],
+    [
+     "ph$086e8",
+     0
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$086f2",
+   "rootText": "lda #$0",
+   "chain": [
+    {
+     "pc": "ph$086f2",
+     "label": "lda/ldx/ldy #$0",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$086f0",
+      "dir": "fwd",
+      "lo": "ph$86f0",
+      "hi": "ph$86f6"
+     }
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$086f2",
+     "label": "lda/ldx/ldy #$0",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$086f0",
+      "dir": "fwd",
+      "lo": "ph$86f0",
+      "hi": "ph$86f6"
+     }
+    },
+    {
+     "pc": "ph$086ec",
+     "label": "lda $55,X",
+     "kind": "表查",
+     "inSkip": false,
+     "skipBy": null
+    },
+    {
+     "pc": "ph$086e8",
+     "label": "and #$a3",
+     "kind": "算术合成",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "deadEarlier": 1
+  },
+  {
+   "site": "ph$0873a",
+   "ph": "ph$0873c",
+   "routine": "anim8_relay18_871d",
+   "text": "sta $43,X",
+   "mn": "sta",
+   "n": 3,
+   "win": 3,
+   "bytes": [
+    149,
+    67,
+    32,
+    229
+   ],
+   "rootBytes": [
+    169,
+    24,
+    149,
+    67
+   ],
+   "kind": "立即数",
+   "src": "lda/ldx/ldy #$18",
+   "steps": 6,
+   "stop": "chain",
+   "vals": {
+    "24": 3
+   },
+   "edges": {
+    "$17→$18|bit71→0": 3
+   },
+   "dead": 0,
+   "winLd": 3,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 3,
+   "effectBad": 0,
+   "chainOk": 3,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$08738",
+     3
+    ],
+    [
+     "ph$08732",
+     18
+    ],
+    [
+     "ph$0872e",
+     0
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$08738",
+   "rootText": "lda #$18",
+   "chain": [
+    {
+     "pc": "ph$08738",
+     "label": "lda/ldx/ldy #$18",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$08736",
+      "dir": "fwd",
+      "lo": "ph$8736",
+      "hi": "ph$873c"
+     }
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$08738",
+     "label": "lda/ldx/ldy #$18",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$08736",
+      "dir": "fwd",
+      "lo": "ph$8736",
+      "hi": "ph$873c"
+     }
+    },
+    {
+     "pc": "ph$08732",
+     "label": "lda $55,X",
+     "kind": "表查",
+     "inSkip": false,
+     "skipBy": null
+    },
+    {
+     "pc": "ph$0872e",
+     "label": "and #$a3",
+     "kind": "算术合成",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "deadEarlier": 1
+  },
+  {
+   "site": "ph$1315e",
+   "ph": "ph$13160",
+   "routine": "behave8_flip_rearm_b13c",
+   "text": "sta $45,X",
+   "mn": "sta",
+   "n": 3,
+   "win": 3,
+   "bytes": [
+    149,
+    69,
+    96,
+    189
+   ],
+   "rootBytes": null,
+   "kind": "多路",
+   "src": "立即数|lda/ldx/ldy #$1 / 立即数|lda/ldx/ldy #$44 / 表查|lda $c1,X",
+   "steps": 7,
+   "stop": "multi",
+   "vals": {
+    "1": 3
+   },
+   "edges": {
+    "$00→$01|bit71→0": 3
+   },
+   "dead": 0,
+   "winLd": 3,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 3,
+   "effectBad": 0,
+   "chainOk": 0,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$1315c",
+     3
+    ],
+    [
+     "ph$13158",
+     0
+    ],
+    [
+     "ph$13152",
+     3
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": [
+    "$01"
+   ],
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$1315c",
+   "cands": [
+    {
+     "pc": "ph$1315c",
+     "label": "lda/ldx/ldy #$1",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$1315a",
+      "dir": "fwd",
+      "lo": "ph$1315a",
+      "hi": "ph$1315e"
+     }
+    },
+    {
+     "pc": "ph$13158",
+     "label": "lda/ldx/ldy #$44",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$13156",
+      "dir": "fwd",
+      "lo": "ph$13156",
+      "hi": "ph$1315c"
+     }
+    },
+    {
+     "pc": "ph$13152",
+     "label": "lda $c1,X",
+     "kind": "表查",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "deadEarlier": null
+  },
+  {
+   "site": "ph$08717",
+   "ph": "ph$08719",
+   "routine": "anim7_relay18_86fa",
+   "text": "sta $43,X",
+   "mn": "sta",
+   "n": 3,
+   "win": 3,
+   "bytes": [
+    149,
+    67,
+    32,
+    229
+   ],
+   "rootBytes": [
+    169,
+    24,
+    149,
+    67
+   ],
+   "kind": "立即数",
+   "src": "lda/ldx/ldy #$18",
+   "steps": 6,
+   "stop": "chain",
+   "vals": {
+    "24": 3
+   },
+   "edges": {
+    "$16→$18|bit71→0": 3
+   },
+   "dead": 0,
+   "winLd": 3,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 3,
+   "effectBad": 0,
+   "chainOk": 3,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$08715",
+     3
+    ],
+    [
+     "ph$0870f",
+     18
+    ],
+    [
+     "ph$0870b",
+     0
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$08715",
+   "rootText": "lda #$18",
+   "chain": [
+    {
+     "pc": "ph$08715",
+     "label": "lda/ldx/ldy #$18",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$08713",
+      "dir": "fwd",
+      "lo": "ph$8713",
+      "hi": "ph$8719"
+     }
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$08715",
+     "label": "lda/ldx/ldy #$18",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$08713",
+      "dir": "fwd",
+      "lo": "ph$8713",
+      "hi": "ph$8719"
+     }
+    },
+    {
+     "pc": "ph$0870f",
+     "label": "lda $55,X",
+     "kind": "表查",
+     "inSkip": false,
+     "skipBy": null
+    },
+    {
+     "pc": "ph$0870b",
+     "label": "and #$a3",
+     "kind": "算术合成",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "deadEarlier": 1
+  },
+  {
+   "site": "ph$086d1",
+   "ph": "ph$086d3",
+   "routine": "anim7_timer_86b2",
+   "text": "sta $43,X",
+   "mn": "sta",
+   "n": 3,
+   "win": 3,
+   "bytes": [
+    149,
+    67,
+    32,
+    229
+   ],
+   "rootBytes": [
+    169,
+    0,
+    149,
+    67
+   ],
+   "kind": "立即数",
+   "src": "lda/ldx/ldy #$0",
+   "steps": 6,
+   "stop": "chain",
+   "vals": {
+    "0": 3
+   },
+   "edges": {
+    "$14→$00|bit71→0": 3
+   },
+   "dead": 0,
+   "winLd": 3,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 3,
+   "effectBad": 0,
+   "chainOk": 3,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$086cf",
+     3
+    ],
+    [
+     "ph$086c9",
+     18
+    ],
+    [
+     "ph$086c5",
+     0
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$086cf",
+   "rootText": "lda #$0",
+   "chain": [
+    {
+     "pc": "ph$086cf",
+     "label": "lda/ldx/ldy #$0",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$086cd",
+      "dir": "fwd",
+      "lo": "ph$86cd",
+      "hi": "ph$86d3"
+     }
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$086cf",
+     "label": "lda/ldx/ldy #$0",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$086cd",
+      "dir": "fwd",
+      "lo": "ph$86cd",
+      "hi": "ph$86d3"
+     }
+    },
+    {
+     "pc": "ph$086c9",
+     "label": "lda $55,X",
+     "kind": "表查",
+     "inSkip": false,
+     "skipBy": null
+    },
+    {
+     "pc": "ph$086c5",
+     "label": "and #$a3",
+     "kind": "算术合成",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "deadEarlier": 1
+  },
+  {
+   "site": "ph$0afbb",
+   "ph": "ph$0afbd",
+   "routine": "state_byte_immediate_afb5",
+   "text": "sta $43,X",
+   "mn": "sta",
+   "n": 3,
+   "win": 3,
+   "bytes": [
+    149,
+    67,
+    169,
+    2
+   ],
+   "rootBytes": [
+    177,
+    41,
+    166,
+    17
+   ],
+   "kind": "表查",
+   "src": "lda ($29),Y",
+   "steps": 3,
+   "stop": "chain",
+   "vals": {
+    "27": 3
+   },
+   "edges": {
+    "$00→$1b|bit71→0": 3
+   },
+   "dead": 0,
+   "winLd": 3,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 3,
+   "effectBad": 0,
+   "chainOk": 3,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$0afb7",
+     3
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$0afb7",
+   "rootText": "lda ($29),Y",
+   "chain": [
+    {
+     "pc": "ph$0afb7",
+     "label": "lda ($29),Y",
+     "kind": "表查",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$0afb7",
+     "label": "lda ($29),Y",
+     "kind": "表查",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "deadEarlier": 0
+  },
+  {
+   "site": "ph$130b2",
+   "ph": "ph$130b4",
+   "routine": "sub_geom_band_b075",
+   "text": "sta $45,X",
+   "mn": "sta",
+   "n": 3,
+   "win": 3,
+   "bytes": [
+    149,
+    69,
+    96,
+    181
+   ],
+   "rootBytes": [
+    169,
+    1,
+    149,
+    69
+   ],
+   "kind": "立即数",
+   "src": "lda/ldx/ldy #$1",
+   "steps": 6,
+   "stop": "chain",
+   "vals": {
+    "1": 3
+   },
+   "edges": {
+    "$00→$01|bit71→0": 3
+   },
+   "dead": 0,
+   "winLd": 3,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 3,
+   "effectBad": 0,
+   "chainOk": 3,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$130b0",
+     3
+    ],
+    [
+     "ph$130aa",
+     85
+    ],
+    [
+     "ph$130a8",
+     85
+    ],
+    [
+     "ph$130a6",
+     0
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$130b0",
+   "rootText": "lda #$1",
+   "chain": [
+    {
+     "pc": "ph$130b0",
+     "label": "lda/ldx/ldy #$1",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$130ae",
+      "dir": "fwd",
+      "lo": "ph$130ae",
+      "hi": "ph$130b4"
+     }
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$130b0",
+     "label": "lda/ldx/ldy #$1",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$130ae",
+      "dir": "fwd",
+      "lo": "ph$130ae",
+      "hi": "ph$130b4"
+     }
+    },
+    {
+     "pc": "ph$130aa",
+     "label": "and #$7f",
+     "kind": "算术合成",
+     "inSkip": false,
+     "skipBy": null
+    },
+    {
+     "pc": "ph$130a8",
+     "label": "lda $45,X",
+     "kind": "表查",
+     "inSkip": false,
+     "skipBy": null
+    },
+    {
+     "pc": "ph$130a6",
+     "label": "ora ($3),Y",
+     "kind": "算术合成",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "deadEarlier": 1
+  },
+  {
+   "site": "ph$1ef62",
+   "ph": "ph$1ef64",
+   "routine": "attract_park_loop_ef1f",
+   "text": "sta $3c,X",
+   "mn": "sta",
+   "n": 2,
+   "win": 0,
+   "bytes": [
+    149,
+    60,
+    202,
+    16
+   ],
+   "rootBytes": [
+    169,
+    0,
+    149,
+    60
+   ],
+   "kind": "立即数",
+   "src": "lda/ldx/ldy #$0",
+   "steps": 3,
+   "stop": "chain",
+   "vals": {
+    "0": 2
+   },
+   "edges": {},
+   "dead": 0,
+   "winLd": 0,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 0,
+   "effectBad": 0,
+   "chainOk": 0,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 2,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$1ef60",
+     0
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": false,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$1ef60",
+   "rootText": "lda #$0",
+   "chain": [
+    {
+     "pc": "ph$1ef60",
+     "label": "lda/ldx/ldy #$0",
+     "kind": "立即数",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$1ef60",
+     "label": "lda/ldx/ldy #$0",
+     "kind": "立即数",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "deadEarlier": 0
+  },
+  {
+   "site": "ph$192fd",
+   "ph": "ph$192ff",
+   "routine": "slot_stream_spawn_92f7",
+   "text": "sta $45,X",
+   "mn": "sta",
+   "n": 2,
+   "win": 0,
+   "bytes": [
+    149,
+    69,
+    169,
+    0
+   ],
+   "rootBytes": [
+    169,
+    0,
+    149,
+    69
+   ],
+   "kind": "立即数",
+   "src": "lda/ldx/ldy #$0",
+   "steps": 3,
+   "stop": "chain",
+   "vals": {
+    "0": 2
+   },
+   "edges": {
+    "$7f→$00|bit70→0": 1
+   },
+   "dead": 0,
+   "winLd": 0,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 0,
+   "effectBad": 0,
+   "chainOk": 2,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$192fb",
+     2
+    ],
+    [
+     "ph$192f7",
+     2
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$192fb",
+   "rootText": "lda #$0",
+   "chain": [
+    {
+     "pc": "ph$192fb",
+     "label": "lda/ldx/ldy #$0",
+     "kind": "立即数",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$192fb",
+     "label": "lda/ldx/ldy #$0",
+     "kind": "立即数",
+     "inSkip": false,
+     "skipBy": null
+    },
+    {
+     "pc": "ph$192f7",
+     "label": "lda/ldx/ldy #$81",
+     "kind": "立即数",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "deadEarlier": 1
+  },
+  {
+   "site": "ph$19371",
+   "ph": "ph$19373",
+   "routine": "slot_stream_spawn_92f7",
+   "text": "sta $45,X",
+   "mn": "sta",
+   "n": 2,
+   "win": 0,
+   "bytes": [
+    149,
+    69,
+    201,
+    7
+   ],
+   "rootBytes": [
+    177,
+    43,
+    149,
+    69
+   ],
+   "kind": "表查",
+   "src": "lda ($2b),Y",
+   "steps": 6,
+   "stop": "chain",
+   "vals": {
+    "0": 2
+   },
+   "edges": {},
+   "dead": 0,
+   "winLd": 0,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 0,
+   "effectBad": 0,
+   "chainOk": 2,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$1936f",
+     2
+    ],
+    [
+     "ph$19369",
+     0
+    ],
+    [
+     "ph$19368",
+     0
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$1936f",
+   "rootText": "lda ($2b),Y",
+   "chain": [
+    {
+     "pc": "ph$1936f",
+     "label": "lda ($2b),Y",
+     "kind": "表查",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$1936d",
+      "dir": "fwd",
+      "lo": "ph$1936d",
+      "hi": "ph$1937d"
+     }
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$1936f",
+     "label": "lda ($2b),Y",
+     "kind": "表查",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$1936d",
+      "dir": "fwd",
+      "lo": "ph$1936d",
+      "hi": "ph$1937d"
+     }
+    },
+    {
+     "pc": "ph$19369",
+     "label": "Y→A(tay)",
+     "kind": "寄存器搬运",
+     "inSkip": false,
+     "skipBy": null
+    },
+    {
+     "pc": "ph$19368",
+     "label": "pla",
+     "kind": "栈取",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "deadEarlier": 0
+  },
+  {
+   "site": "ph$1378e",
+   "ph": "ph$13790",
+   "routine": "engage_state_net_b716",
+   "text": "sta $45,X",
+   "mn": "sta",
+   "n": 2,
+   "win": 2,
+   "bytes": [
+    149,
+    69,
+    76,
+    177
+   ],
+   "rootBytes": [
+    165,
+    25,
+    149,
+    69
+   ],
+   "kind": "变量搬运",
+   "src": "lda $19",
+   "steps": 4,
+   "stop": "chain",
+   "vals": {
+    "2": 2
+   },
+   "edges": {
+    "$01→$02|bit71→0": 2
+   },
+   "dead": 0,
+   "winLd": 2,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 2,
+   "effectBad": 0,
+   "chainOk": 2,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$1378c",
+     2
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$1378c",
+   "rootText": "lda $19",
+   "chain": [
+    {
+     "pc": "ph$1378c",
+     "label": "lda $19",
+     "kind": "变量搬运",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$1378a",
+      "dir": "fwd",
+      "lo": "ph$1378a",
+      "hi": "ph$13793"
+     }
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$1378c",
+     "label": "lda $19",
+     "kind": "变量搬运",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$1378a",
+      "dir": "fwd",
+      "lo": "ph$1378a",
+      "hi": "ph$13793"
+     }
+    }
+   ],
+   "deadEarlier": 0
+  },
+  {
+   "site": "ph$1ef6d",
+   "ph": "ph$1ef6f",
+   "routine": "attract_park_loop_ef1f",
+   "text": "sta $45",
+   "mn": "sta",
+   "n": 1,
+   "win": 0,
+   "bytes": [
+    133,
+    69,
+    169,
+    0
+   ],
+   "rootBytes": [
+    169,
+    89,
+    133,
+    69
+   ],
+   "kind": "立即数",
+   "src": "lda/ldx/ldy #$59",
+   "steps": 5,
+   "stop": "chain",
+   "vals": {
+    "89": 1
+   },
+   "edges": {
+    "$00→$59|bit70→0": 1
+   },
+   "dead": 0,
+   "winLd": 0,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 0,
+   "effectBad": 0,
+   "chainOk": 1,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$1ef6b",
+     1
+    ],
+    [
+     "ph$1ef67",
+     1
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$1ef6b",
+   "rootText": "lda #$59",
+   "chain": [
+    {
+     "pc": "ph$1ef6b",
+     "label": "lda/ldx/ldy #$59",
+     "kind": "立即数",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$1ef6b",
+     "label": "lda/ldx/ldy #$59",
+     "kind": "立即数",
+     "inSkip": false,
+     "skipBy": null
+    },
+    {
+     "pc": "ph$1ef67",
+     "label": "lda/ldx/ldy #$80",
+     "kind": "立即数",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "deadEarlier": 1
+  },
+  {
+   "site": "ph$195c2",
+   "ph": "ph$195c4",
+   "routine": "player_spawn_init_95ad",
+   "text": "sta $43",
+   "mn": "sta",
+   "n": 1,
+   "win": 0,
+   "bytes": [
+    133,
+    67,
+    133,
+    68
+   ],
+   "rootBytes": [
+    169,
+    0,
+    133,
+    191
+   ],
+   "kind": "立即数",
+   "src": "lda/ldx/ldy #$0",
+   "steps": 8,
+   "stop": "chain",
+   "vals": {
+    "0": 1
+   },
+   "edges": {},
+   "dead": 0,
+   "winLd": 0,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 0,
+   "effectBad": 0,
+   "chainOk": 1,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$195be",
+     1
+    ],
+    [
+     "ph$195ba",
+     1
+    ],
+    [
+     "ph$195b8",
+     1
+    ],
+    [
+     "ph$195b4",
+     1
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$195be",
+   "rootText": "lda #$0",
+   "chain": [
+    {
+     "pc": "ph$195be",
+     "label": "lda/ldx/ldy #$0",
+     "kind": "立即数",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$195be",
+     "label": "lda/ldx/ldy #$0",
+     "kind": "立即数",
+     "inSkip": false,
+     "skipBy": null
+    },
+    {
+     "pc": "ph$195ba",
+     "label": "and #$f7",
+     "kind": "算术合成",
+     "inSkip": false,
+     "skipBy": null
+    },
+    {
+     "pc": "ph$195b8",
+     "label": "lda $34",
+     "kind": "变量搬运",
+     "inSkip": false,
+     "skipBy": null
+    },
+    {
+     "pc": "ph$195b4",
+     "label": "lda ($29),Y",
+     "kind": "表查",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "deadEarlier": 2
+  },
+  {
+   "site": "ph$195c4",
+   "ph": "ph$195c6",
+   "routine": "player_spawn_init_95ad",
+   "text": "sta $44",
+   "mn": "sta",
+   "n": 1,
+   "win": 0,
+   "bytes": [
+    133,
+    68,
+    133,
+    54
+   ],
+   "rootBytes": [
+    169,
+    0,
+    133,
+    191
+   ],
+   "kind": "立即数",
+   "src": "lda/ldx/ldy #$0",
+   "steps": 9,
+   "stop": "chain",
+   "vals": {
+    "0": 1
+   },
+   "edges": {},
+   "dead": 0,
+   "winLd": 0,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 0,
+   "effectBad": 0,
+   "chainOk": 1,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$195be",
+     1
+    ],
+    [
+     "ph$195ba",
+     1
+    ],
+    [
+     "ph$195b8",
+     1
+    ],
+    [
+     "ph$195b4",
+     1
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$195be",
+   "rootText": "lda #$0",
+   "chain": [
+    {
+     "pc": "ph$195be",
+     "label": "lda/ldx/ldy #$0",
+     "kind": "立即数",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$195be",
+     "label": "lda/ldx/ldy #$0",
+     "kind": "立即数",
+     "inSkip": false,
+     "skipBy": null
+    },
+    {
+     "pc": "ph$195ba",
+     "label": "and #$f7",
+     "kind": "算术合成",
+     "inSkip": false,
+     "skipBy": null
+    },
+    {
+     "pc": "ph$195b8",
+     "label": "lda $34",
+     "kind": "变量搬运",
+     "inSkip": false,
+     "skipBy": null
+    },
+    {
+     "pc": "ph$195b4",
+     "label": "lda ($29),Y",
+     "kind": "表查",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "deadEarlier": 2
+  },
+  {
+   "site": "ph$13780",
+   "ph": "ph$13782",
+   "routine": "engage_state_net_b716",
+   "text": "sta $45,X",
+   "mn": "sta",
+   "n": 1,
+   "win": 1,
+   "bytes": [
+    149,
+    69,
+    76,
+    177
+   ],
+   "rootBytes": [
+    165,
+    25,
+    149,
+    69
+   ],
+   "kind": "变量搬运",
+   "src": "lda $19",
+   "steps": 4,
+   "stop": "chain",
+   "vals": {
+    "13": 1
+   },
+   "edges": {
+    "$01→$0d|bit71→0": 1
+   },
+   "dead": 0,
+   "winLd": 1,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 1,
+   "effectBad": 0,
+   "chainOk": 1,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$1377e",
+     1
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$1377e",
+   "rootText": "lda $19",
+   "chain": [
+    {
+     "pc": "ph$1377e",
+     "label": "lda $19",
+     "kind": "变量搬运",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$1377e",
+     "label": "lda $19",
+     "kind": "变量搬运",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "deadEarlier": 0
+  },
+  {
+   "site": "ph$181ca",
+   "ph": "ph$181cc",
+   "routine": "state_write_table_81ca",
+   "text": "sta $43,X",
+   "mn": "sta",
+   "n": 1,
+   "win": 1,
+   "bytes": [
+    149,
+    67,
+    188,
+    44
+   ],
+   "rootBytes": null,
+   "kind": "不明",
+   "src": null,
+   "steps": 0,
+   "stop": "spanhead",
+   "vals": {
+    "8": 1
+   },
+   "edges": {
+    "$33→$08|bit71→0": 1
+   },
+   "dead": 0,
+   "winLd": 1,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 1,
+   "effectBad": 0,
+   "chainOk": 0,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": null,
+   "rootText": null,
+   "chain": null,
+   "cands": [],
+   "deadEarlier": null
+  },
+  {
+   "site": "ph$12f4e",
+   "ph": "ph$12f50",
+   "routine": "behave3_partner_hold_af3a",
+   "text": "sta $45,X",
+   "mn": "sta",
+   "n": 1,
+   "win": 1,
+   "bytes": [
+    149,
+    69,
+    96,
+    188
+   ],
+   "rootBytes": null,
+   "kind": "多路",
+   "src": "立即数|lda/ldx/ldy #$4b / 立即数|lda/ldx/ldy #$44 / 表查|lda $c1,X / 算术合成|ora #$80",
+   "steps": 10,
+   "stop": "multi",
+   "vals": {
+    "75": 1
+   },
+   "edges": {
+    "$01→$4b|bit71→0": 1
+   },
+   "dead": 0,
+   "winLd": 1,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 1,
+   "effectBad": 0,
+   "chainOk": 0,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$12f4c",
+     1
+    ],
+    [
+     "ph$12f48",
+     0
+    ],
+    [
+     "ph$12f42",
+     1
+    ],
+    [
+     "ph$12f3e",
+     1
+    ],
+    [
+     "ph$12f3a",
+     12
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": [
+    "$4b"
+   ],
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$12f4c",
+   "cands": [
+    {
+     "pc": "ph$12f4c",
+     "label": "lda/ldx/ldy #$4b",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$12f4a",
+      "dir": "fwd",
+      "lo": "ph$12f4a",
+      "hi": "ph$12f4e"
+     }
+    },
+    {
+     "pc": "ph$12f48",
+     "label": "lda/ldx/ldy #$44",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$12f46",
+      "dir": "fwd",
+      "lo": "ph$12f46",
+      "hi": "ph$12f4c"
+     }
+    },
+    {
+     "pc": "ph$12f42",
+     "label": "lda $c1,X",
+     "kind": "表查",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$12f3c",
+      "dir": "fwd",
+      "lo": "ph$12f3c",
+      "hi": "ph$12f51"
+     }
+    },
+    {
+     "pc": "ph$12f3e",
+     "label": "ora #$80",
+     "kind": "算术合成",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$12f3c",
+      "dir": "fwd",
+      "lo": "ph$12f3c",
+      "hi": "ph$12f51"
+     }
+    },
+    {
+     "pc": "ph$12f3a",
+     "label": "lda $6c,X",
+     "kind": "表查",
+     "inSkip": false,
+     "skipBy": null
+    }
+   ],
+   "deadEarlier": null
+  },
+  {
+   "site": "ph$138a3",
+   "ph": "ph$138a5",
+   "routine": "timer_pair_gate_b83c",
+   "text": "sta $45,X",
+   "mn": "sta",
+   "n": 1,
+   "win": 1,
+   "bytes": [
+    149,
+    69,
+    169,
+    0
+   ],
+   "rootBytes": [
+    169,
+    1,
+    149,
+    69
+   ],
+   "kind": "立即数",
+   "src": "lda/ldx/ldy #$1",
+   "steps": 7,
+   "stop": "chain",
+   "vals": {
+    "1": 1
+   },
+   "edges": {
+    "$02→$01|bit71→0": 1
+   },
+   "dead": 0,
+   "winLd": 1,
+   "rmwRead": 0,
+   "effectOver": 0,
+   "effectBadEx": [],
+   "effectOk": 1,
+   "effectBad": 0,
+   "chainOk": 1,
+   "chainBad": 0,
+   "chainSkip": 0,
+   "chainRace": 0,
+   "chainBadIn": 0,
+   "chainBadOut": 0,
+   "chainNoVal": 0,
+   "candRuns": [
+    [
+     "ph$138a1",
+     1
+    ],
+    [
+     "ph$1389b",
+     3
+    ],
+    [
+     "ph$13899",
+     3
+    ]
+   ],
+   "chainBadEx": [],
+   "chainRaceEx": [],
+   "predBad": {},
+   "predSkip": 0,
+   "preArmed": true,
+   "multiVals": null,
+   "predText": null,
+   "low7stable": null,
+   "root": "ph$138a1",
+   "rootText": "lda #$1",
+   "chain": [
+    {
+     "pc": "ph$138a1",
+     "label": "lda/ldx/ldy #$1",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$1389f",
+      "dir": "fwd",
+      "lo": "ph$1389f",
+      "hi": "ph$138a5"
+     }
+    }
+   ],
+   "cands": [
+    {
+     "pc": "ph$138a1",
+     "label": "lda/ldx/ldy #$1",
+     "kind": "立即数",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$1389f",
+      "dir": "fwd",
+      "lo": "ph$1389f",
+      "hi": "ph$138a5"
+     }
+    },
+    {
+     "pc": "ph$1389b",
+     "label": "ora #$1",
+     "kind": "算术合成",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$13897",
+      "dir": "fwd",
+      "lo": "ph$13897",
+      "hi": "ph$138a1"
+     }
+    },
+    {
+     "pc": "ph$13899",
+     "label": "lda $4c,X",
+     "kind": "表查",
+     "inSkip": true,
+     "skipBy": {
+      "pc": "ph$13897",
+      "dir": "fwd",
+      "lo": "ph$13897",
+      "hi": "ph$138a1"
+     }
+    }
+   ],
+   "deadEarlier": 1
+  }
+ ]
+}
