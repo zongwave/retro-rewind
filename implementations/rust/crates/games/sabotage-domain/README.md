@@ -262,6 +262,39 @@ drawer's merge over every colour-bit combination, and both naive formulas
 asserted wrong. What is still out: which bytes the drawers actually write, and
 whether `$7F` was armed.
 
+### P72b: the page as an input, and where the row table stops
+
+`Screen::as_probe` hands the page to the shell routine in the order the routine
+uses it — `probe(x_hi, y_hi)`, **x first**, because `$5F68 ldx $7D` resolves the
+column and the nose bit from x — and `updates::update_shells_with_screen` is the
+entry point that takes the page instead of a resolved answer. The two argument
+orders exist in one place on purpose (`Screen::probe_pixel` is row-first because
+the *address* is built from the row), and a domain test pins a single lit pixel to
+proving the pair is not symmetric.
+
+The wiring is proved under the machine, not beside it:
+`sabotage-semantic`'s `domain_shell_chain_tests::diff_chain` now runs every chain
+case through both entries and requires the same records out of both, so each case
+in that file pins `update_shells_with_screen` against the real `$5EAC` run.
+
+How far the address law reaches is measured rather than assumed. Across the
+sixteen 2000-frame natural-play runs of `domain_shell_screenfeed_tests`,
+**647,597 of 662,891 `$5F70` probes** satisfy both
+
+- `hires_line($7F) + x_pixel_to_column(x) == ($77:$76) + Y`, and
+- `page[that byte] & x_pixel_mask(x) == A`.
+
+The other **15,294** are worth more than the check. `$5F5E`/`$5F63` index their
+tables with a byte register, and the only bound anywhere on the path is the
+`$5FBB` retirement at `y >= $BE`: rows **160-163** read the bytes that *follow*
+`$4D5E`/`$4E1E` in RAM and reinterpret them as a line address — `$2250`, `$2650`,
+`$2A50`, `$2E50`, one fixed base per row, all four inside the page. **43** of
+those probes open the gate, so natural shells really are retired by a byte the
+page's address law never produced. Those bytes belong to whichever table owns
+`$4DFE`/`$4EBA`, not to the page, so `update_shells_with_screen` panics past row
+159 instead of guessing: the overrun is attributed before the page entry can
+carry the tick.
+
 ## Snapshot shape
 
 - scores: raw BCD pairs plus decoded decimal values;
@@ -282,4 +315,5 @@ whether `$7F` was armed.
 
 Raw bytes are preserved so snapshots compare exactly and remain useful for
 diagnostics. The domain model does not store CPU registers, bus cycles, soft
-switches, or HIRES memory.
+switches, or HIRES memory — no snapshot field carries a `Screen` yet, so the
+page remains an input a caller supplies rather than state the tick advances.

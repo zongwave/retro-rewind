@@ -13,6 +13,7 @@ use crate::rules::{
     FLIER_BMP_WINDOW, FLIER_SUB_IMAGE, FLIER_THRESHOLDS, PARA_THRESHOLDS,
 };
 use crate::score::{Bcd16, Fixed8x8};
+use crate::screen::Screen;
 use crate::spawn::{add_shrapnel, ShrapnelSpawn, COUNT_TAB};
 use crate::state::{
     SaboteurWalk, BOMB_SLOTS, FLIER_SLOTS, GROUND_COLUMNS, PARA_SLOTS, SHELL_SLOTS, SHRAPNEL_SLOTS,
@@ -882,6 +883,44 @@ pub fn update_shells_with_collisions(
 ) {
     let mut probe = probe;
     shell_frame(shells, steerable, gun_angle, world, None, &mut probe);
+}
+
+/// [`update_shells_with_collisions`] with the screen carried as **domain
+/// state** instead of a caller-resolved answer: the caller hands over the page
+/// ([`Screen`]) and the routine reads it through the machine's own address law
+/// (`$4D5E/$4E1E` line table + `$4EDE` column + `$4FF6` nose bit, all inside
+/// [`Screen::probe_pixel`]).
+///
+/// This is the self-sufficient-direction step P71/P72 kept deferring: the
+/// caller no longer states *which byte* the probe reads. Pinned in
+/// `sabotage-semantic` two ways — `domain_shell_screenfeed_tests` checks the
+/// address law and the masked byte against the live bus on **every** `$5F70`
+/// call of the eight-seed natural-play sweep, and `domain_shell_chain_tests`
+/// runs its chain fixtures through this entry and through the closure entry and
+/// requires the same records out.
+///
+/// # Page freshness
+///
+/// The page must be the page **at the probe**. The fixtures keep it honest by
+/// not drawing during the routine; a real frame's per-step erase (`$5ECA`) and
+/// draw (`$5F9B`) legs mutate the page between steps, so an entry-time snapshot
+/// goes stale inside the frame. How stale is measured by the frame-level feed
+/// tests, not assumed here — see the evaluation doc's P72b entry.
+///
+/// # Panics
+///
+/// Panics when a step probes a row at or above [`HIRES_ROWS`](crate::HIRES_ROWS):
+/// the machine's `$4D5E/$4E1E` pair has 160 entries, so past row 159 it indexes
+/// into the low table and reads a line nothing intends. The domain refuses to
+/// guess which line that was meant to be.
+pub fn update_shells_with_screen(
+    shells: &mut [Shell; SHELL_SLOTS],
+    steerable: u8,
+    gun_angle: u8,
+    world: &mut ShellCollisionWorld<'_>,
+    screen: &Screen,
+) {
+    update_shells_with_collisions(shells, steerable, gun_angle, world, screen.as_probe());
 }
 
 /// Which family a shell hit tail served, in the machine's test order
@@ -5111,6 +5150,73 @@ mod shell_collision_tests {
         assert_eq!(paras[0].old_status, 1);
         assert_eq!(bombs[0].status, 1);
         assert_eq!(fliers[0].status, 4);
+    }
+
+    /// P72b: the same fixture through the **page** entry. The closure form asks
+    /// the caller "is this pixel lit?"; [`update_shells_with_screen`] asks only
+    /// "which page?" — so this test's whole job is that the page answers the
+    /// first question the way the machine does, including which argument is x.
+    /// The witness is equality with the closure form on the same records, which
+    /// the chain tests then pin against the real 6502 run.
+    #[test]
+    fn the_page_entry_reproduces_the_resolved_probe() {
+        // Light pixel (row $2c, x 16) the only way the domain knows: the
+        // drawer's XOR merge at the address the domain computes itself.
+        let mut screen = Screen::new();
+        let addr = Screen::pixel_addr(0x2c, 16);
+        let mask = crate::rules::x_pixel_mask(16);
+        assert!(
+            !screen.xor_draw(addr, &[mask]),
+            "a dark page under a sprite is not contact"
+        );
+        assert!(screen.probe_pixel(0x2c, 16), "the merge lit the pixel");
+
+        // Page entry.
+        let mut shells = slot0(rising_shell());
+        let (mut paras, mut bombs, mut fliers) = trio_at_step_four();
+        let bitmaps = hot_bitmaps();
+        update_shells_with_screen(
+            &mut shells,
+            0,
+            0,
+            &mut ShellCollisionWorld {
+                paras: &mut paras,
+                bombs: &mut bombs,
+                fliers: &mut fliers,
+                flier_bitmaps: &bitmaps,
+            },
+            &screen,
+        );
+        assert_eq!(shells[0].active, 0, "the page alone opened the gate");
+        assert_eq!(
+            shells[0].y,
+            Fixed8x8::new(0x30, 0x00),
+            "retired where it was"
+        );
+        assert_eq!(paras[0].status, 0xff, "chute stripped, para survives");
+        assert_eq!(bombs[0].status, 1, "the bomb leg never ran");
+        assert_eq!(fliers[0].status, 4, "the flier leg never ran");
+
+        // Closure entry on identical records: same answer out.
+        let mut expected_shells = slot0(rising_shell());
+        let (mut exp_paras, mut exp_bombs, mut exp_fliers) = trio_at_step_four();
+        run_case(
+            &mut expected_shells,
+            0,
+            0,
+            &mut exp_paras,
+            &mut exp_bombs,
+            &mut exp_fliers,
+            &bitmaps,
+            |x, y| x == 16 && y == 0x2c,
+        );
+        assert_eq!(
+            shells, expected_shells,
+            "page entry == resolved probe entry"
+        );
+        assert_eq!(paras, exp_paras, "para records agree");
+        assert_eq!(bombs, exp_bombs, "bomb records agree");
+        assert_eq!(fliers, exp_fliers, "flier records agree");
     }
 
     #[test]

@@ -28,8 +28,8 @@
 
 use crate::SemanticMachine;
 use sabotage_domain::{
-    rules, update_shells_with_collisions, Bomb, Fixed8x8, Flier, Para, Shell, ShellCollisionWorld,
-    FLIER_SLOTS, FLIER_SUB_IMAGE, PARA_SLOTS, SHELL_SLOTS,
+    rules, update_shells_with_collisions, update_shells_with_screen, Bomb, Fixed8x8, Flier, Para,
+    Shell, ShellCollisionWorld, FLIER_SLOTS, FLIER_SUB_IMAGE, PARA_SLOTS, SHELL_SLOTS,
 };
 
 const SENTINEL: u16 = 0x02ff;
@@ -411,6 +411,35 @@ fn diff_chain(name: &str, scenario: &ChainScenario) -> ChainOutcome {
             (screen_before[(base - SCREEN_BASE) as usize] & xc_pixel[x as usize]) != 0
         },
     );
+
+    // P72b: the same frame through the **page** entry. The closure above is
+    // handed a pre-resolved answer; `update_shells_with_screen` is handed only
+    // the page and has to work out the byte, the mask and the lit answer itself.
+    // Requiring the same records out of both is what makes the page entry a
+    // wiring proof and not just another caller: this function is the fixture
+    // every case in this file runs through, so each of them now pins the page
+    // entry against the real 6502 run above.
+    let screen =
+        sabotage_domain::Screen::from_page(&screen_before).expect("the machine's page is a page");
+    let mut page_shells = scenario.shells;
+    let (mut page_paras, mut page_bombs, mut page_fliers) =
+        (scenario.paras, scenario.bombs, scenario.fliers);
+    update_shells_with_screen(
+        &mut page_shells,
+        scenario.steerable,
+        scenario.gun_angle,
+        &mut ShellCollisionWorld {
+            paras: &mut page_paras,
+            bombs: &mut page_bombs,
+            fliers: &mut page_fliers,
+            flier_bitmaps: &flier_windows,
+        },
+        &screen,
+    );
+    assert_eq!(page_shells, expected, "{name}: page entry shell records");
+    assert_eq!(page_paras, exp_paras, "{name}: page entry para records");
+    assert_eq!(page_bombs, exp_bombs, "{name}: page entry bomb records");
+    assert_eq!(page_fliers, exp_fliers, "{name}: page entry flier records");
 
     let outcome = ChainOutcome {
         shells: read_shells(&m),

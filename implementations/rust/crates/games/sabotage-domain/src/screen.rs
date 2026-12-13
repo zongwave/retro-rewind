@@ -217,6 +217,22 @@ impl Screen {
         self.byte_at(Self::pixel_addr(row, x_pixel)) & x_pixel_mask(x_pixel) != 0
     }
 
+    /// The page in the shape the shell entries ask for: a closure taking
+    /// `(x_hi, y_hi)` — **x first**, because that is the order
+    /// `crate::updates::shell_frame` (private) feeds it (`$5F68 ldx $7D` loads the
+    /// probe x, and `$4EDE,x`/`$4FF6,x` resolve the column and mask from it),
+    /// whereas [`Screen::probe_pixel`] is `(row, x)` because the machine builds
+    /// the *address* from the row first. The adapter is the only place the two
+    /// orders meet, which is the point: a caller that hands over a page cannot
+    /// get the arguments backwards.
+    ///
+    /// `x_hi` is a byte register on the machine, so this path only ever sees
+    /// 0..=255; the x tables run to 280 pixels, and 256..279 are reachable
+    /// through [`Screen::probe_pixel`] alone.
+    pub fn as_probe(&self) -> impl Fn(u8, u8) -> bool + '_ {
+        move |x_hi, y_hi| self.probe_pixel(y_hi, u16::from(x_hi))
+    }
+
     /// The `$5460`-style gate over a sprite strip: `any(bits[k] & and_mask &
     /// page[addr + k])`. `and_mask` is a parameter on purpose — the gate legs the
     /// machine runs pass `$7F`, and any other constant is a different test.
@@ -389,5 +405,33 @@ mod tests {
         let adopted = Screen::from_page(screen.page()).expect("a page adopts itself");
         assert_eq!(adopted, screen);
         assert!(adopted.probe_pixel(0, 0));
+    }
+
+    /// [`Screen::as_probe`] is the one place the two argument orders meet:
+    /// [`Screen::probe_pixel`] is `(row, x)` because the address is built from
+    /// the row, while the shell entries hand their closure `(x_hi, y_hi)` because
+    /// `$5F68 ldx $7D` resolves the column and mask from x. A single lit pixel
+    /// pins the adapter to one order — and proves the pair is not symmetric, so
+    /// a flipped call could not pass by accident.
+    #[test]
+    fn the_probe_adapter_takes_x_first_like_the_routine_does() {
+        let mut screen = Screen::new();
+        let (row, x) = (0x2cu8, 16u8);
+        screen.xor_draw(
+            Screen::pixel_addr(row, u16::from(x)),
+            &[x_pixel_mask(u16::from(x))],
+        );
+        let probe = screen.as_probe();
+        assert!(
+            probe(x, row),
+            "the routine's (x, row) order finds the pixel"
+        );
+        assert!(
+            !probe(row, x),
+            "the flipped order must not find it — x {} and row {} are different pixels",
+            row,
+            x
+        );
+        assert!(!probe(0, 0), "and a dark pixel stays dark either way");
     }
 }

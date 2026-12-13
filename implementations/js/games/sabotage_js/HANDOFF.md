@@ -1,5 +1,18 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-13 P72b sabotage-domain D4 第五十六片：页面**当成输入**接进炮弹探针（`Screen::as_probe` + `update_shells_with_screen`）——顺手量出 160 行表的越界
+
+- **动机（计划内）**：P72a 只落 surface，探针仍是 caller 递一个已解算 bool。本片把"调用方只交页面"变成真入口，并把"域自己算地址律"钉到机器上。
+- **写集（5 个代码文件）**：`sabotage-domain/src/{screen.rs,updates.rs,lib.rs}` ＋ `sabotage-semantic/src/{domain_shell_screenfeed_tests.rs,domain_shell_chain_tests.rs}`；文档 README HIRES 节新增小节 + 评估文档 P72b 段。**`sabotage-semantic/src/lib.rs` 不在写集**（工作区那份含 James 在飞的 mod 行，快照一律用上游版）。
+- **API 两条**：`Screen::as_probe()` 返回 `Fn(u8,u8)->bool`，参数序 **`(x_hi, y_hi)`＝x 在前**（`$5F68 ldx $7D` 先用 x 解列与鼻位），而 `probe_pixel` 是 `(row, x)`（地址由行先决）——两条顺序只在这一个适配器里相遇；`updates::update_shells_with_screen(shells, steerable, gun_angle, world, &Screen)`＝调用方只交页面。domain 单测钉住"单点亮像素"时 `probe(x,row)` 真、`probe(row,x)` 假 ⇒ 写反必红（那两点不同列不同行，非对称）。
+- **★证到①（最重要）**：地址律**逐次对机器**。在 P68a 那套十六带×2000 帧自然磁带的**每一次** `$5F70` 调用上断 `hires_line($7F)+x_pixel_to_column(x) == ($77:$76)+Y` 且 `page[那字节] & x_pixel_mask(x) == A` ⇒ **647,597 次全过**。钩子读总线（`$76/$77/$4EDE,x/$4FF6,x`），域从自己的表重算 ⇒ 不是同义反复。开关是**独立** thread_local（`enable_domain_check`，缺省关），不进 `routine_equiv` 那条流 diff。
+- **★证到②（夹具级接线）**：`domain_shell_chain_tests::diff_chain` 每个用例现在**跑两条入口**（闭包入口＋页面入口）并要求同一批记录出来 ⇒ 该文件十条全部把页面入口钉在真 `$5EAC` 跑法之下（十条全绿＝夹具里没有 row≥160 的探针）。
+- **★★本批最值钱的读数＝160 行表越界（15,294/662,891＝2.3%，不是我构造的，是自然磁带走出来的）**：`$5F5E/$5F63` 用**字节**寄存器索引 `$4D5E+row`/`$4E1E+row`，全路只有 `$5FBB` 的 `y>=$BE`（190）一道界 ⇒ 自然玩法真探到行 **160-163**；那里两索引已**走出两张表**，把 `$4DFE..`/`$4EBA..` 的 RAM 字节**当行地址用**：**每行一个固定底** `0x2250/0x2650/0x2a50/0x2e50`（四个都在页面 `$2000-$3FFF` 内），986 次读到亮字节、**43 次把门开开**＝自然炮弹被"页面地址律根本产生不出的字节"击落。⇒ 玩法可见，不是纯取证。
+- **裁决（不再重议）**：域**不**建模那 32 字节（`$4DFE`/`$4EBA` 归别的表）⇒ `update_shells_with_screen` 对 `row>=160` **panic 而不猜**；**tick 暂不许换成页面入口**。P73 先归因越界块（谁的表、`$2250..` 那四条线画的是什么），再谈 tick。
+- **门禁（私有副本 `/tmp/p72b` 复跑，`rsync --exclude target` ＋ `CARGO_TARGET_DIR=/tmp/p72b-target`，`semantic/src/lib.rs` 剔除 James 那两行）**：domain lib **299**（297+2）／semantic --lib **271**（270+1）／`rustfmt --check` 五文件净／`cargo doc -p sabotage-domain` **20**＝基线不动（新文档链接没涨告警）。集成三件与 clippy 见提交说明。
+- **提交纪律（本轮被催多次，记死）**：**攒不得**——本批从写完测试到入库一个回合内做完；远端 tip 起于 `67ac75f`（P72a），本地 43/45 sabotage 路径与工作区逐字节 SAME、**无积压**（唯二 DIFF 是 James 的 `domain_sound_wiring_tests.rs`＋`lib.rs` 那行 mod，永不快照）。
+- **在飞**：Linnaeus＝P71 帧级喂入读数（**页面一帧内的新鲜度**交给他量：画/擦腿会在步进之间改页面，入口快照会过期）；James＝P69b-2 仍未回收。
+
 ## 2026-12-13 P72a sabotage-domain D4 第五十五片：域侧 HIRES 页面 `screen.rs`——**只落 surface，不接线**（"域内像素模型"这条终局备选的第一步）
 
 - **动机（计划内）**：域到现在为止对"屏幕"的唯一态度是 **caller 递一个已解算的 bool**（`update_shells_with_collisions` 的探针闭包、`[false; BOMB_SLOTS]`）。评估文档把"域内像素模型"一直当终局备选留着，但一步没走。本片把**页面本身**变成域状态：一行地址律、一次 XOR 合并、两种接触测试——**tick 一字未接**，接线是 P72b。
