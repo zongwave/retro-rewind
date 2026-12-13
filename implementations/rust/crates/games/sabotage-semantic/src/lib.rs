@@ -21,6 +21,10 @@ mod semantic_routines;
 #[cfg(test)]
 mod domain_bomb_drop_tests;
 #[cfg(test)]
+mod domain_bomb_frame_tests;
+#[cfg(test)]
+mod domain_bomb_screen_tests;
+#[cfg(test)]
 mod domain_bomb_tests;
 #[cfg(test)]
 mod domain_button_tests;
@@ -51,13 +55,11 @@ mod domain_saboteur_tests;
 #[cfg(test)]
 mod domain_screen_drawleg_tests;
 #[cfg(test)]
-mod domain_bomb_frame_tests;
-#[cfg(test)]
-mod domain_bomb_screen_tests;
-#[cfg(test)]
 mod domain_screen_pin_tests;
 #[cfg(test)]
 mod domain_screenfeed_tests;
+#[cfg(test)]
+mod domain_shell_chain_feed_tests;
 #[cfg(test)]
 mod domain_shell_chain_tests;
 #[cfg(test)]

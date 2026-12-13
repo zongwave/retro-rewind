@@ -3853,6 +3853,10 @@ fn erase_draw_flier<B: Bus>(c: &mut Cpu, bus: &mut B) {
 /// collision scan, which walks five shell records and, on a pixel hit, clears
 /// the bomb and tail-calls `bomb_shot_fx` at `$6B1D`.
 fn draw_bomb<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    // P71b freshness hook (test-only): one entry of the per-slot
+    // sprite pass ($69F4 erase / $6A0F draw; $7F is the pass flag).
+    #[cfg(test)]
+    crate::domain_shell_chain_feed_tests::merge_enter(bus);
     lda_imm(c, bus, 0x04);
     sta_zp(c, bus, 0x79);
     lda_abs_x(c, bus, 0x6BC7);
@@ -3867,6 +3871,10 @@ fn draw_bomb<B: Bus>(c: &mut Cpu, bus: &mut B) {
         ldx_zp(c, bus, 0x78);
         lda_abs_x(c, bus, 0x6BCE);
         eor_ind_y(c, bus, 0x7D);
+        // P71b freshness hook (test-only): the XOR store this merge
+        // pass is about to land, read before it lands.
+        #[cfg(test)]
+        crate::domain_shell_chain_feed_tests::merge_write(c, bus);
         sta_ind_y(c, bus, 0x7D);
         cmp_abs_x(c, bus, 0x6BCE);
         let zero = c.z;
@@ -3880,6 +3888,10 @@ fn draw_bomb<B: Bus>(c: &mut Cpu, bus: &mut B) {
         iny(c, bus, 0xBD);
         lda_abs_x(c, bus, 0x6BCF);
         eor_ind_y(c, bus, 0x7D);
+        // P71b freshness hook (test-only): the XOR store this merge
+        // pass is about to land, read before it lands.
+        #[cfg(test)]
+        crate::domain_shell_chain_feed_tests::merge_write(c, bus);
         sta_ind_y(c, bus, 0x7D);
         cmp_abs_x(c, bus, 0x6BCF);
         let zero = c.z;
@@ -6552,6 +6564,10 @@ fn pha<B: Bus>(c: &mut Cpu, bus: &mut B, dummy: u8) {
 /// para/bomb/flier collision tests. Inactive slots burn the original delay
 /// loops so cycle counts stay identical.
 fn update_shells<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    // P71 chain-feed hooks (test-only): the entry half of one full
+    // `$5EAC` call. Off by default; see `domain_shell_chain_feed_tests`.
+    #[cfg(test)]
+    crate::domain_shell_chain_feed_tests::routine_entry(bus);
     ldy_imm(c, bus, 0x00);
     loop {
         sty_zp(c, bus, 0x78);
@@ -6655,6 +6671,10 @@ fn update_shells<B: Bus>(c: &mut Cpu, bus: &mut B) {
                 // Off by default; see `domain_shell_screenfeed_tests`.
                 #[cfg(test)]
                 crate::domain_shell_screenfeed_tests::probe_gate(c, bus);
+                // P71: capture the byte this probe consumed, for the tail
+                // frame the tests feed.
+                #[cfg(test)]
+                crate::domain_shell_chain_feed_tests::probe_post(c, bus);
                 if !branch_rel(c, bus, 0xF0, 0x23, no_hit, 0x86) {
                     stx_zp(c, bus, 0x85);
                     sty_zp(c, bus, 0x86);
@@ -6664,6 +6684,8 @@ fn update_shells<B: Bus>(c: &mut Cpu, bus: &mut B) {
                     }
                     #[cfg(test)]
                     crate::domain_shell_screenfeed_tests::note_para(c);
+                    #[cfg(test)]
+                    crate::domain_shell_chain_feed_tests::note_para(c);
                     let para_miss = !c.c;
                     if branch_rel(c, bus, 0x90, 0x3C, para_miss, 0x20) {
                         disable = true;
@@ -6674,6 +6696,8 @@ fn update_shells<B: Bus>(c: &mut Cpu, bus: &mut B) {
                     }
                     #[cfg(test)]
                     crate::domain_shell_screenfeed_tests::note_bomb(c);
+                    #[cfg(test)]
+                    crate::domain_shell_chain_feed_tests::note_bomb(c);
                     let bomb_miss = !c.c;
                     if branch_rel(c, bus, 0x90, 0x37, bomb_miss, 0xA4) {
                         disable = true;
@@ -6688,6 +6712,8 @@ fn update_shells<B: Bus>(c: &mut Cpu, bus: &mut B) {
                     }
                     #[cfg(test)]
                     crate::domain_shell_screenfeed_tests::note_flier(c);
+                    #[cfg(test)]
+                    crate::domain_shell_chain_feed_tests::note_flier(c);
                     let flier_miss = !c.c;
                     if branch_rel(c, bus, 0x90, 0x28, flier_miss, 0xA6) {
                         disable = true;
@@ -6759,6 +6785,9 @@ fn update_shells<B: Bus>(c: &mut Cpu, bus: &mut B) {
         }
         jmp_abs(c, bus, 0x5EAE);
     }
+    // P71 chain-feed hooks (test-only): the exit half of the call.
+    #[cfg(test)]
+    crate::domain_shell_chain_feed_tests::routine_exit(bus);
     do_rts(c, bus, 0x60, 0xA2);
 }
 
