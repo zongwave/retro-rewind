@@ -264,11 +264,14 @@ pub struct BombDetonationWorld<'a> {
 /// bomb's pre-motion position this frame (the erase draw runs with the flag
 /// latch `$7F` clear and never sets `$81`; only the active draw does).
 /// P74b gives that input a source inside the domain: [`bomb_sprite_passes`]
-/// computes it from the page the caller owns, so a page-owning caller no longer
-/// has to invent it. The tick still has no screen model and supplies
-/// `[false; BOMB_SLOTS]`, so the registered divergence narrows rather than
-/// closes — it now lives inside the tick (contact-band detonations do not fire
-/// there; the positional leg fires either way) instead of at this boundary.
+/// computes it from the page the caller owns. P74c closes the loop:
+/// [`bomb_frame_with_screen`] runs the passes, this tail and the motion the way
+/// the machine orders them, and [`tick_with_screen`](crate::clock::tick_with_screen)
+/// carries a page through the frame, so a caller that owns the HiRES page has no
+/// divergence left to register — the flag is computed, not supplied. The
+/// page-less [`tick`](crate::clock::tick) keeps supplying `[false; BOMB_SLOTS]`
+/// and keeps that divergence on its own entry: a caller with no page has no way
+/// to know what the bomb drew against.
 ///
 /// A detonating record (`$6A6D-$6A7C`):
 ///
@@ -378,10 +381,11 @@ fn bomb_image(frame: u8) -> &'static [u8; 8] {
 /// triple while the detonation check reads the post-motion `y`, so calling this
 /// after [`update_bombs`] would draw and test the wrong row.
 ///
-/// This is the input [`bomb_detonation_step`] has always asked for by name. What
-/// it still does not model is the leg's shell-collision scan (`$6AE2` onwards,
-/// the `$42F5` window that can retire a bomb mid-draw), which touches neither
-/// the page nor `$81`.
+/// This is the input [`bomb_detonation_step`] has always asked for by name, and
+/// [`bomb_frame_with_screen`] is the frame-sized call that runs it together with
+/// the motion and the tail. What it still does not model is the leg's
+/// shell-collision scan (`$6AE2` onwards, the `$42F5` window that can retire a
+/// bomb mid-draw), which touches neither the page nor `$81`.
 ///
 /// # Panics
 ///
@@ -402,6 +406,98 @@ pub fn bomb_sprite_passes(page: &mut Screen, bombs: &[Bomb; BOMB_SLOTS]) -> [boo
         }
     }
     flags
+}
+
+/// What one page-carrying bomb frame leaves behind: the exported live count and
+/// the contact answer the draw pass computed for each slot.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BombScreenFrame {
+    /// `$6CD7`: records live at frame start, exactly as [`update_bombs`] counts
+    /// them — a record retiring in this same frame is still counted, because
+    /// the machine's `inc $6CD7` sits at `$6A12`, right after the draw and long
+    /// before the detonation check.
+    pub active_count: u8,
+    /// `$81` per slot: the merge leg's answer at `$6A12` for that slot's
+    /// **pending** (pre-motion) triple, i.e. the input
+    /// [`bomb_detonation_step`] used to demand from its caller. A slot with
+    /// `status == 0` is never drawn (`$69FF beq $6A7E`) and stays `false`.
+    pub video_contact: [bool; BOMB_SLOTS],
+}
+
+/// `$69D6-$6A86` in full — the two sprite passes, the motion and the detonation
+/// tail — as one call over a page the caller owns.
+///
+/// This is the routine the machine runs once per frame between the shrapnel walk
+/// and the drop gate, and it is the shape the domain needed to answer a question
+/// [`bomb_sprite_passes`] could only pose: whose page, and when. The caller hands
+/// in the page it owns (the machine's `$2000..=$3FFF`, or a front end's frame
+/// buffer), and this function advances the page and the records together, so
+/// `video_contact` stops being an input the caller has to invent. With a page in
+/// hand there is nothing left to supply by hand:
+///
+/// ```text
+/// let frame = bomb_frame_with_screen(&mut page, &mut bombs, &mut world);
+/// ```
+///
+/// # Why the domain splits what the machine interleaves
+///
+/// The machine runs all three phases **inside one slot loop** (`$69DD`…`$6A83`):
+/// slot 0's erase, draw, motion and detonation, then slot 1's. The domain runs
+/// each phase over both slots instead — [`bomb_sprite_passes`] for both, then
+/// [`update_bombs`] for both, then [`bomb_detonation_step`] for both — because
+/// each phase is already a tested unit and the three units are what the
+/// `clock` tick can schedule against the other subsystems. The split is only
+/// sound because of three facts, each of which `sabotage-semantic`'s
+/// `domain_bomb_frame_tests` pins against the machine frame by frame:
+///
+/// 1. **a slot's motion reads and writes only its own record** (`$6A17-$6A5E`
+///    addresses every byte as `abs,X` with `X` the slot), so hoisting slot 1's
+///    passes above slot 0's motion cannot change what slot 1's passes read;
+/// 2. **the page is only ever touched by the passes**, and the passes still run
+///    in slot order within their phase: slot 1's erase still lands on bytes
+///    slot 0 just drew, which is the neighbour effect P74b pinned. A slot's
+///    detonation — which the machine runs before the next slot's passes —
+///    touches the records, the shrapnel pool, the RNG, the scan cursor and
+///    `$42E8`, never the page;
+/// 3. **the shared-state order stays slot-major**: the machine's slot-0 burst
+///    spends the RNG and the cursor before slot 1's check runs, and so does the
+///    domain's pass; `$42E8` is a plain store, so the last detonating slot wins
+///    in both.
+///
+/// The one per-slot resource the split has to carry explicitly is `$81`: the
+/// machine clears it at the top of each iteration (`$69DF`/`$69E1`), so slot 0's
+/// answer must survive slot 1's clear. That is what
+/// [`bomb_sprite_passes`]'s returned array is for, and why the flags are per
+/// slot rather than one flag per frame.
+///
+/// # What this still does not model
+///
+/// The leg's shell-collision scan (`$6AE2` onwards, the `$42F5` window whose hit
+/// retires a bomb mid-draw through the `$6B1D` `bomb_shot_fx` tail) is P74a's
+/// evidence and stays out of this call: it reads the shell window and would
+/// retire a record inside the draw, which is a separate slice. Every witness
+/// therefore runs with the shell window empty, asserted rather than assumed.
+///
+/// # Panics
+///
+/// Panics as [`bomb_sprite_passes`] and [`update_bombs`] do — a triple outside
+/// [`Screen::bomb_pass`]'s contract, or a `velocity_index` at or past
+/// [`BOMB_VELOCITY_STEPS`].
+pub fn bomb_frame_with_screen(
+    page: &mut Screen,
+    bombs: &mut [Bomb; BOMB_SLOTS],
+    world: &mut BombDetonationWorld<'_>,
+) -> BombScreenFrame {
+    // `$69E3-$6A11`, on the pre-motion triples.
+    let video_contact = bomb_sprite_passes(page, bombs);
+    // `$6A17-$6A5E`.
+    let frame = update_bombs(bombs);
+    // `$6A61-$6A7C`, with the flags this frame's draw produced.
+    bomb_detonation_step(bombs, world, video_contact);
+    BombScreenFrame {
+        active_count: frame.active_count,
+        video_contact,
+    }
 }
 
 /// `$4D4A`: the landing row for each ground height 0..=15 — ground 0 stops

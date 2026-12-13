@@ -438,6 +438,50 @@ the leg's `$42F5` kill scan (P74a's, and every case here runs with that window
 asserted empty), the shrapnel a detonation spawns (P70b's), and the tick owning a
 page — `clock::tick` still supplies `[false; BOMB_SLOTS]`.
 
+### P74c: the page joins the frame — `$69D6-$6A86` as one call
+
+The recipe P74b wrote in a doc comment is now a function, and the frame carries a
+page to run it on: `bomb_frame_with_screen` (passes → motion → detonation, over a
+`Screen` the caller owns) and the `clock` entries `tick_with_screen` /
+`update_game_with_screen`. `domain_bomb_frame_tests` (5 cases) runs the machine's
+whole routine — one `step` at `$69D6`, whose arm issues its own `jsr $6A87` calls,
+so both sprite passes are inside it — and compares every byte the frame can leave
+behind: the full 8 KiB page, the nine fields of both records, `$6CD7`, `$42E8`, the
+shrapnel block, the RNG and the scan cursor.
+
+- **the three-phase split is the machine's frame**: the machine interleaves the
+  phases per slot (`$69DD`…`$6A83` runs slot 0's erase, draw, motion and
+  detonation before slot 1's erase), the domain runs each phase over both slots.
+  Page-bytes agree across six frame shapes, including two live neighbours whose
+  sprites share columns and a retiring record whose owed erase lands on bytes the
+  other slot drew moments earlier. The soundness argument is in the function doc:
+  motion is slot-local, the page is only ever touched by the passes (which still
+  run in slot order), and the shared burst state stays slot-major.
+- **`$81` at frame end is the last slot's flag** — the loop's per-slot clear means
+  the surviving byte is exactly `video_contact[BOMB_SLOTS - 1]`. In the case where
+  slot 0 contacts and slot 1 is idle, the machine reads 0 at frame end while the
+  detonation still fires: the flag the tail consumed came from the array, not from
+  the byte, which is the domain's per-slot reading seen from the other side.
+- **four frames in a row keep both pages identical** while the bomb falls, which is
+  what a single-frame test cannot show: the erase pass must see what the previous
+  frame's draw pass left.
+- **the page is state, not an argument**: run the same frame on a fresh page and
+  the erase pass *writes* last frame's sprite onto dark pixels, and the draw pass
+  then reports a contact on the overlap that the machine never saw. That is why the
+  entries take `&mut Screen` the caller keeps.
+- **the computed flag is consumed inside the same frame**: in the `$9B`-`$AB`
+  contact band a lit pixel under the sprite retires the bomb, and the frame's own
+  gun-timer tail reads the `$FF` edge it armed — angle to zero, burst, `$64`
+  reload, DEC — so the tick ends with `$63`. The page-less `tick`, on the identical
+  snapshot, does none of that: it falls past the band with a dark timer. That pair
+  is the divergence, now living on the page-less entry only.
+
+Still out: every other screen writer (gun redraw, shells, shrapnel, paras, fliers,
+score digits), so a page the domain advances is a page on which only the bombs
+move; the `$42F5` kill scan inside the leg (window asserted empty in every case);
+and page freshness between the two passes within one frame, which stays P71's
+measurement.
+
 ## Snapshot shape
 
 - scores: raw BCD pairs plus decoded decimal values;
@@ -458,5 +502,8 @@ page — `clock::tick` still supplies `[false; BOMB_SLOTS]`.
 
 Raw bytes are preserved so snapshots compare exactly and remain useful for
 diagnostics. The domain model does not store CPU registers, bus cycles, soft
-switches, or HIRES memory — no snapshot field carries a `Screen` yet, so the
-page remains an input a caller supplies rather than state the tick advances.
+switches, or HIRES memory. No snapshot field carries a `Screen` — the page is
+caller-owned — but since P74c it is no longer merely an input: `tick_with_screen`
+and `update_game_with_screen` advance the page the caller hands them, so a page
+that persists across frames is state the frame evolves, while the page-less `tick`
+remains the entry that sees no screen at all.

@@ -51,6 +51,8 @@ mod domain_saboteur_tests;
 #[cfg(test)]
 mod domain_screen_drawleg_tests;
 #[cfg(test)]
+mod domain_bomb_frame_tests;
+#[cfg(test)]
 mod domain_bomb_screen_tests;
 #[cfg(test)]
 mod domain_screen_pin_tests;

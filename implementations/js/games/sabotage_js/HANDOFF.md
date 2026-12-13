@@ -1,5 +1,16 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-13 P74c sabotage-domain D4 第五十九片：**页面进帧模型**——`$69D6-$6A86` 整条炸弹帧一次调用（`domain_bomb_frame_tests` 5 例＋domain 侧 2 例）
+
+- **动机（把 P74b 那句配方变成能跑的东西）**：P74b 的帧配方只活在文档里，`clock::tick` 仍然不带页面、仍然交 `[false; BOMB_SLOTS]`。本批落三个入口：`bomb_frame_with_screen`（两遍精灵→运动→引爆尾，跑在 caller 交来的 `Screen` 上，返回 `$6CD7` 与每槽 `$81`）、`tick_with_screen`、`update_game_with_screen`。**那条注册五年的分歧第一次有第二条路可走**：引爆尾要的接触旗由帧内的画遍算出来；无页 `tick` 保持原样，分歧从"在域里"缩成"在那一条入口上"。
+- **写集（5 个代码文件＋3 处文档）**：`sabotage-domain/src/{updates.rs,clock.rs,lib.rs}` ＋ `sabotage-semantic/src/{domain_bomb_frame_tests.rs(新),lib.rs}`（lib.rs 仍**只加我那两行** `mod`；Linnaeus 在飞的 `domain_shell_chain_feed_tests` 两行与 `semantic_routines.rs` 的 P71 钩子**一律不快照**，剔掉由他自己恢复）＋ README HIRES 节 P74c 小节 ＋ 评估文档 P74c 段 ＋ 本段。
+- **证到五条**：① ★**三段拆分＝机器的那一帧**——机器按槽交错（`$69DD…$6A83` 把槽 0 的擦/画/运动/引爆跑完才轮到槽 1 的擦），域按段横扫两槽；**六种帧形状整页 8 KiB 逐字节相同**，含两活槽共用列、以及已退休记录欠的那次擦除落在邻槽刚画的字节上。可行性的三条理由进函数文档且各有证人：运动只碰自己那条记录（全 `abs,X`）、页面只被两遍改且两遍仍按槽序、破片/RNG/游标/`$42E8` 仍槽优先。② **帧末 `$81`＝末槽的答案**（循环每次迭代开头清旗）：槽 0 接触而槽 1 空转那一例，机器帧末读 0 而引爆照发 ⇒ 引爆尾吃的是数组不是那个字节。③ **连跑四帧两页仍逐字节相同**（擦除遍必须看得见上一帧画遍留下的东西，单次调用测不到）。④ ★**页面是状态不是参数**：同一帧换一张全新暗页跑，擦除遍会把上一帧的精灵**写到**暗像素上，画遍随即在重叠处报一次机器从没见过的接触 ⇒ 入口收长期持有的 `&mut Screen`。⑤ ★**算出来的旗在同一帧内被吃掉**：接触带（`$9B`-`$AB`）里精灵底下有亮像素 ⇒ 记录退休＋它推的 `$FF` 被**同帧** gun-timer 尾巴读走（炮角归零、破片、`$64` 重装、DEC）⇒ 帧末 `$63`；同一份快照在无页 `tick` 下一件都不发生。
+- **方法账（本批自己踩的，值得记）**：**(a)** 后端把 `$69D6` 实现成**整条例程的融合臂**（它自己发 `jsr $6A87`）⇒ **一次 `step()`＝一整帧**，页面＋记录＋`$6CD7`＋`$42E8`＋破片块＋RNG＋游标全可逐字节对拍，不必再逐指令走；`sp=$FD` 压返回桩照旧（`Cpu::pull` 先 sp+1 再读）。**(b)** ★往既有测试模块插用例时，锚点若选在 `fn 名字` 那一行会**把上一个用例的 `#[test]` 抢走**：新用例跑了、老用例静默不跑、`domain lib` 读数还是 300 而不是 302——现在既数 `#[test]`（clock.rs 36 个）又核总数（302＝300+2）。
+- **门禁（私有副本 `/tmp/apple-clone`，基准＝origin/main `705a758`，不含 Linnaeus 的在飞件）**：**domain lib 302（300+2）**／**semantic lib 309（304+5）**／集成 `golden`·`smoke`·`tape_digest` 各 1／fmt 净／clippy 全 crate **31**＝基线、指向本批文件 **0**／`cargo doc -p sabotage-domain` **20**＝基线（首稿多出的 redundant-link 已改）／`check_generated.sh` 两 OK。共享区另跑一遍：semantic lib **316**＝309+Linnaeus 的 7 例（他那批本地全绿）。
+- **本批不证明**：别的画页面的人（`redraw_gun`、炮弹/破片画、伞兵/飞机精灵、分数数字）都还在域外 ⇒ 域推进的页面是"只有炸弹在动"的页面；腿里的 `$42F5` 击杀扫描（用例仍逐个先断言那窗口为空）；一帧两遍之间的**页面新鲜度**（仍在 P71／Linnaeus 名下）；`Screen` 进 `DomainSnapshot`（页面归 caller，快照仍零 HIRES 字段）。
+- **在飞**：Linnaeus＝P71 帧级喂入（`domain_shell_chain_feed_tests.rs` 7 例＋`semantic_routines.rs` 5 处钩子＋lib.rs 他两行，均未入库；本地复跑语义 lib 316 全绿，基线已从我上批的 304 变成本批的 309，他入库时按 309+7 核）；James＝`$40DD` 同帧开火发生率仍开着。
+- **下一步**：P74d 两条候选——(a) 把 `$42F5` 击杀扫描接进这条帧（那需要炮弹记录进 `BombDetonationWorld`，是"碰撞检测进帧模型"的正主）；(b) 页面新鲜度读数（P71 落定后接）。用户点名的两步里，**页面生命周期接帧模型**已经落地，**新鲜度**还欠着。
+
 ## 2026-12-13 P74b sabotage-domain D4 第五十八片：**`$81` 到底从哪儿来**——炸弹每槽两遍精灵 `$69E3-$6A11` 进域（`domain_bomb_screen_tests` 11 例）
 
 - **动机（还一笔五年的账）**：P70b 起 `bomb_detonation_step` 就收一个 `video_contact: [false; BOMB_SLOTS]`，文档直写"接触判据不在域契约里、tick 交全 false"。P74a 把**腿**画清楚了，本批画**调用腿的人**：`$69D6` 内部每槽跑的两遍精灵。落两个域入口——`Screen::bomb_pass`（＝`$6A87-$6AC7`：2 列 × 4 行合并＋接触回答）与 `bomb_sprite_passes`（＝`$69E3-$6A11`：每槽先按 old 三元组擦、再按 pending 三元组装好画，返回每槽的 `$81`）。**缺口形状变了**：从"域里没有任何契约能算这个输入"缩成"tick 不带页面"——`clock::tick` 仍交 `[false; BOMB_SLOTS]`，仍是注册分歧。

@@ -11,8 +11,10 @@
 //! spawn allocator that the landing and detonation slices call. Further
 //! subsystems join the tick incrementally, with `sabotage-semantic` kept as
 //! the behavioural oracle. P72 adds [`screen`] — the HIRES page geometry, the XOR
-//! merge and the two contact tests the machine distinguishes — as a surface the
-//! tick does not use yet.
+//! merge and the two contact tests the machine distinguishes; P74c gives the
+//! frame a page to carry — [`tick_with_screen`] runs the bomb's erase pass, draw
+//! pass and detonation over it, so the `$81` contact flag the detonation tail
+//! reads is computed inside the frame instead of supplied by the caller.
 
 pub mod clock;
 pub mod entities;
@@ -26,7 +28,7 @@ pub mod spawn;
 pub mod state;
 pub mod updates;
 
-pub use clock::{tick, update_game};
+pub use clock::{tick, tick_with_screen, update_game, update_game_with_screen};
 pub use entities::{Bomb, Flier, Para, Shell, Shrapnel};
 pub use input::{
     check_button_step, read_paddle_value, turret_input_step, ButtonWorld, GunInput,
@@ -58,11 +60,13 @@ pub use state::{
     GROUND_COLUMNS, GROUND_STEP, PARA_SLOTS, SHELL_SLOTS, SHRAPNEL_SLOTS,
 };
 pub use updates::{
-    bomb_detonation_step, bomb_sprite_passes, check_sabotage, fire_shell_step, frame_head_step,
+    bomb_detonation_step, bomb_frame_with_screen, bomb_sprite_passes, check_sabotage,
+    fire_shell_step, frame_head_step,
     gun_timer_step, update_bomb_drop, update_bombs, update_flier_create, update_fliers,
     update_para_drop, update_paras, update_shells, update_shells_with_collisions,
     update_shells_with_screen, update_shells_with_tails, update_shrapnel,
     update_shrapnel_with_collisions, update_shrapnel_with_tails, BombDetonationWorld, BombFrame,
+    BombScreenFrame,
     FireWorld, FlierFrame, FrameHeadWorld, GunTimerOutcome, GunTimerWorld, ParaDropWorld,
     ParaWorld, ShellCollisionWorld, ShellTailEvent, ShellTailKind, ShellTailReport, ShellTails,
     ShrapnelCollisionWorld, ShrapnelTailReport, ShrapnelTails, BOMB_CONTACT_FLOOR, BOMB_DX,

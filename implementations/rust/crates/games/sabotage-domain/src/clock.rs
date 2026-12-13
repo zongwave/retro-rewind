@@ -11,7 +11,10 @@
 //! - `$628A` flier update: motion, retirement, bomber/helicopter counting.
 //! - `$69D6` bomb update: motion slice + detonation tail (the check takes
 //!   the `$81` video-contact flag as a per-slot input; the tick supplies
-//!   `false` — a registered divergence).
+//!   `false` — a registered divergence). P74c adds
+//!   [`tick_with_screen`] — the same frame carrying a [`Screen`] the caller
+//!   owns, which turns that input into the draw pass's own answer and makes the
+//!   page part of the state the frame advances.
 //! - `$4ABE` paratrooper update: motion + landing (SafeLanding / collateral,
 //!   with `explode_para` → `add_shrapnel` `$510E` for the shrapnel bursts).
 //! - `$58F8` saboteur walk: detection, arming and the column-cycle state
@@ -96,13 +99,15 @@
 
 use crate::input::{check_button_step, turret_input_step, ButtonWorld, GunInput, TurretInputWorld};
 use crate::rules::{gun_turn_step, promote_high_score};
+use crate::screen::Screen;
 use crate::sound::{advance_sound, SoundGate};
 use crate::state::{DomainSnapshot, BOMB_SLOTS};
 use crate::updates::{
-    bomb_detonation_step, check_sabotage, fire_shell_step, frame_head_step, gun_timer_step,
-    update_bomb_drop, update_bombs, update_flier_create, update_fliers, update_para_drop,
-    update_paras, update_shells, update_shrapnel, BombDetonationWorld, FireWorld, FrameHeadWorld,
-    GunTimerOutcome, GunTimerWorld, ParaDropWorld, ParaWorld,
+    bomb_detonation_step, bomb_frame_with_screen, check_sabotage, fire_shell_step, frame_head_step,
+    gun_timer_step, update_bomb_drop, update_bombs, update_flier_create, update_fliers,
+    update_para_drop, update_paras, update_shells, update_shrapnel, BombDetonationWorld,
+    BombScreenFrame, FireWorld, FrameHeadWorld, GunTimerOutcome, GunTimerWorld, ParaDropWorld,
+    ParaWorld,
 };
 
 /// Advance the domain model by one fixed-step frame.
@@ -200,6 +205,41 @@ use crate::updates::{
 /// deterministic action — the high-score copy — plus the sticky
 /// `restart_pending` flag.
 pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) {
+    frame_head(snapshot);
+    frame_body(snapshot, None, input);
+}
+
+/// [`tick`], with the HiRES page the bomb sprite passes mutate.
+///
+/// One entry is the page-less frame, the other is the same frame plus a page the
+/// caller owns; nothing else differs, and the two run the same code. The page is
+/// a **persisted** part of the game state, not scratch: the bomb's erase pass
+/// XOR-s the sprite it drew last frame, so a page that does not carry that sprite
+/// forward makes the erase pass *light* pixels instead of removing them, and the
+/// draw pass then reports a contact the machine never saw. `sabotage-semantic`'s
+/// `domain_bomb_frame_tests` pins that trap, and with it the reason the page
+/// cannot be a temporary.
+///
+/// Inside the frame, the bomb slice runs as
+/// [`bomb_frame_with_screen`]: erase,
+/// draw, motion, detonation, and the `$81` contact flag that
+/// [`bomb_detonation_step`] asks for is computed from this page rather than
+/// supplied as `[false; BOMB_SLOTS]`. A bomb that touches lit pixels in the
+/// `$9B`-`$AB` contact band detonates here and not in the page-less [`tick`] —
+/// the divergence the latter registers on its own entry.
+///
+/// The page is the bomb's own slice of the screen only: every other writer the
+/// machine has — the gun redraw, the shell and shrapnel draws, the para and
+/// flier sprites, the score digits — is still out of the domain, so a caller
+/// that treats the page as the whole picture gets a page where only the bombs
+/// move. See the `screen` module docs for the split.
+pub fn tick_with_screen(snapshot: &mut DomainSnapshot, page: &mut Screen, input: GunInput) {
+    frame_head(snapshot);
+    frame_body(snapshot, Some(page), input);
+}
+
+/// `$40B4`: the frame head, shared by [`tick`] and [`tick_with_screen`].
+fn frame_head(snapshot: &mut DomainSnapshot) {
     // `$40B4`: the frame-head state machine opens every machine frame —
     // the delay/bomber dispatch, the bomber reset + difficulty increment
     // (`$40DD`), the mode counters (`$40F0`) and the wave flip (`$4113`)
@@ -216,8 +256,6 @@ pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) {
         flier_create_threshold: &mut snapshot.flier_create_threshold,
         wave_counter: &mut snapshot.wave_counter,
     });
-
-    update_game(snapshot, input);
 }
 
 /// `$412A`-$4204: the frame body — every machine routine between the frame
@@ -230,6 +268,23 @@ pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) {
 /// the machine (the head-vs-body split is the single `heli_mode_counter`
 /// increment the two paths differ by).
 pub fn update_game(snapshot: &mut DomainSnapshot, input: GunInput) {
+    frame_body(snapshot, None, input);
+}
+
+/// [`update_game`] with the HiRES page: the frame body, page-carrying. The
+/// restart frame described above enters here too — the page is not part of the
+/// head, so a caller running `late_entry_step` plus a body does not need a
+/// separate entry.
+pub fn update_game_with_screen(snapshot: &mut DomainSnapshot, page: &mut Screen, input: GunInput) {
+    frame_body(snapshot, Some(page), input);
+}
+
+/// The body proper. `page` is `Some` for a caller that owns the HiRES page and
+/// `None` for the page-less entries, which is the whole difference between them:
+/// the bomb slice either computes its `$81` contact flags from the page or
+/// reports no contact, and no other routine in the body reads or writes a page
+/// inside the domain yet.
+fn frame_body(snapshot: &mut DomainSnapshot, page: Option<&mut Screen>, input: GunInput) {
     // `$58F8` runs first in the machine's main-loop group (`$412F`, before
     // `update_paras` and the `do_updates` flier recount), so it sees the
     // ground, para records and the two flier counters exactly as the previous
@@ -297,26 +352,44 @@ pub fn update_game(snapshot: &mut DomainSnapshot, input: GunInput) {
     // (live records at frame start, so one retiring this frame still counts).
     // It is an exported byte — the player `$6C5C` gates on it — so the tick
     // writes it back instead of dropping it.
-    snapshot.active_bomb_count = update_bombs(&mut snapshot.bombs).active_count;
     // `$6A61-$6A7C`: the bomb detonation tail — a record whose post-motion y
     // reached the gun floor (`$AC`) retires, spawns its type-3 shrapnel
     // burst and arms the gun-destroy timer (`$42E8` ← `$FF`), which the
     // frame's gun-timer tail consumes as its explode edge (the machine's
-    // `$52EE`/`$41E8` run after `$69D6` in the same frame). The `$81`
-    // video-contact flag is read by the rendering-owning caller (the screen
-    // model is out of the domain); the tick has no screen and supplies
-    // `false` — a registered divergence, see
-    // [`bomb_detonation_step`](crate::updates::bomb_detonation_step).
-    bomb_detonation_step(
-        &mut snapshot.bombs,
-        &mut BombDetonationWorld {
-            shrapnel: &mut snapshot.shrapnel,
-            rng: &mut snapshot.rng_state,
-            shrapnel_cursor: &mut snapshot.shrapnel_cursor,
-            exploding_gun_counter: &mut snapshot.exploding_gun_counter,
-        },
-        [false; BOMB_SLOTS],
-    );
+    // `$52EE`/`$41E8` run after `$69D6` in the same frame). With a page the
+    // tail's `$81` input is the draw pass's own answer, computed in the same
+    // call; without one the frame reports no contact and registers that on
+    // its own entry (see [`tick`] versus [`tick_with_screen`]).
+    let bomb_frame = match page {
+        Some(page) => bomb_frame_with_screen(
+            page,
+            &mut snapshot.bombs,
+            &mut BombDetonationWorld {
+                shrapnel: &mut snapshot.shrapnel,
+                rng: &mut snapshot.rng_state,
+                shrapnel_cursor: &mut snapshot.shrapnel_cursor,
+                exploding_gun_counter: &mut snapshot.exploding_gun_counter,
+            },
+        ),
+        None => {
+            let frame = update_bombs(&mut snapshot.bombs);
+            bomb_detonation_step(
+                &mut snapshot.bombs,
+                &mut BombDetonationWorld {
+                    shrapnel: &mut snapshot.shrapnel,
+                    rng: &mut snapshot.rng_state,
+                    shrapnel_cursor: &mut snapshot.shrapnel_cursor,
+                    exploding_gun_counter: &mut snapshot.exploding_gun_counter,
+                },
+                [false; BOMB_SLOTS],
+            );
+            BombScreenFrame {
+                active_count: frame.active_count,
+                video_contact: [false; BOMB_SLOTS],
+            }
+        }
+    };
+    snapshot.active_bomb_count = bomb_frame.active_count;
     // `$4141`: the drop-event gate. DEC `$42D6`; at zero the machine reloads
     // `$15` and calls the drop routines — the paratrooper half (`$441C`)
     // first, then the bomb half (`$6928`), exactly like the `$414B`/`$414E`
@@ -957,6 +1030,59 @@ mod tests {
         assert_eq!(snapshot.fliers[0].x_pixel, 0);
         assert_eq!(snapshot.fliers[0].y, 2);
         assert_eq!(snapshot.fliers[FLIER_SLOTS - 1], Flier::default());
+    }
+
+    #[test]
+    fn tick_with_screen_matches_the_page_less_tick_while_nothing_is_lit() {
+        // The page entry is the same frame: with a dark page and one falling
+        // bomb, every snapshot field the page-less tick writes comes out equal,
+        // and the only difference is that the page now carries the sprite.
+        let make = || {
+            let mut bombs = [Bomb::default(); BOMB_SLOTS];
+            bombs[0] = Bomb {
+                status: 1,
+                x_lo: 3,
+                x_hi: 10,
+                y: 100,
+                ..Bomb::default()
+            };
+            DomainSnapshot {
+                bombs,
+                ..DomainSnapshot::default()
+            }
+        };
+        let mut pageless = make();
+        let mut carried = make();
+        let mut page = Screen::new();
+        tick(&mut pageless, GunInput::default());
+        tick_with_screen(&mut carried, &mut page, GunInput::default());
+        assert_eq!(pageless, carried, "the page changed a non-screen field");
+        assert!(
+            page.page().iter().any(|byte| *byte != 0),
+            "the page entry did not draw the bomb"
+        );
+    }
+
+    #[test]
+    fn update_game_with_screen_draws_without_running_the_frame_head() {
+        // The body-only entry is what the restart frame uses: the page moves and
+        // the mode counters do not, exactly as `tick` versus `update_game` differ.
+        let mut snapshot = DomainSnapshot::default();
+        snapshot.bombs[0] = Bomb {
+            status: 1,
+            x_lo: 3,
+            x_hi: 10,
+            y: 100,
+            ..Bomb::default()
+        };
+        let head_before = snapshot.heli_mode_counter;
+        let mut page = Screen::new();
+        update_game_with_screen(&mut snapshot, &mut page, GunInput::default());
+        assert_eq!(
+            snapshot.heli_mode_counter, head_before,
+            "the body ran the frame head"
+        );
+        assert!(page.page().iter().any(|byte| *byte != 0));
     }
 
     #[test]
