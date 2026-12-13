@@ -240,7 +240,7 @@ pub const CHANNELS: &[Channel] = &[
     Channel {
         helper: "trace::default_trace_v6_path",
         file: "trace_play1_v6.jsonl",
-        reader: "tests/param_identity.rs",
+        reader: "tests/param_identity.rs, tests/index_channel_audit.rs",
     },
     Channel {
         helper: "kernel_grid::default_kernel_grid_path",
@@ -2632,9 +2632,16 @@ pub fn reconcile_axis_reads(
 ///
 /// P5c20 opened v6 (`trace_play1_v6.jsonl`: the v5 record verbatim plus each
 /// event's `@n` ordinal), so that file has a reader and a pin now — and the rows
-/// still say `None`. The reader types the `K` payloads and takes the four keys'
-/// ordinals; it reads no value out of `rt`/`rd`/`we`/`rw`. A row is retired by
-/// reading the *payload* the row asks for, not by opening a file the payload
+/// still say `None`. P5c25 added a second view of the same file that **does** type
+/// `rt`/`rd`/`rw` ([`crate::trace::read_index_channel`]), and they still say
+/// `None`, now for a measured reason instead of an absent reader: what that view
+/// establishes is that the frame-end byte is **not** the value the dispatch site
+/// read — 324 of the window's 2,361 reads differ, 94 of them in the low seven
+/// bits, i.e. naming a different handler (the P5c25 block below pins the counts).
+/// What A-5 asked for is a residency key a rule can be reconciled against, and
+/// the golden offers a frame-end projection plus a dispatch-instant read of the
+/// route; neither is the byte the load block's guard branched on. A row is retired
+/// by reading the payload the row asks for, not by opening a file the payload
 /// happens to sit in.
 pub const PARAM_REQUIREMENTS: &[AxisRequirement] = &[
     AxisRequirement {
@@ -3888,6 +3895,593 @@ pub fn frame_end_transition_findings(
                 })
             }
             Some(_) => {}
+        }
+    }
+    findings
+}
+
+// --- P5c25: the routing-index channels, measured rather than assumed ---------
+//
+// The forensic line's P5b66 delivery offered the frame-end routing-index byte
+// (`rt`) as a stand-in for the value the dispatch site saw, on the strength of a
+// real measurement: over its four bands, 24,397 dispatch records show `gap == 0`
+// between the routine's *first* read of the byte and the read that decides the
+// route, and `raw == raw7` always. That measurement is sound; what it cannot
+// carry is its scope. Its two points are the two loads **inside one routine**,
+// seven bytes apart — not the frame boundary. Between the deciding read and the
+// end of the frame the program keeps writing the byte, and the golden this crate
+// already reads shows how often:
+//
+// * 2,361 dispatch reads from f3227 to the end of the tape — the same cut the
+//   `rd`/`rw` channels were recorded for, and numerically identical to the
+//   f3227..5599 window other batches quote, because the four event keys carry
+//   nothing after f5599;
+// * 324 of them differ from the frame-end byte of the same slot, and 94 of those
+//   differ in the **low seven bits** — the frame ends naming a different handler
+//   than the one that was dispatched;
+// * of the 324, 227 are "bit 7 set after the read" (the load block's own
+//   initialised bit), 92 are "bit 7 gone at the frame end", 5 are an identity
+//   change with the bit low on both sides. Three of the 92 keep the low seven
+//   bits (`81 → 01`), and each of those three is one store of a fresh byte, which
+//   is the shape P5b52 §0.2 concluded for **every** observed clearing of that bit
+//   — no bit operator, only a store that does not carry it;
+// * the gap is not a broken recording. All 324 have a later write of the same
+//   slot in the same bucket whose post byte *is* the frame-end byte; and on the
+//   324 reads that have any same-bucket counterpart, the read equals the byte at
+//   its own instant — the post of the last earlier write, or the pre of the
+//   bucket's first write when none precedes it — with **zero** violations. P5b56
+//   states that law from 3,354 samples across four bands; this is a second
+//   instrument for it running inside this crate, on the window this crate owns.
+//
+// Conclusion the audit enforces: `rt` is a frame-end projection, not a
+// decision-time residency key. That is also why requirements A-5/A-6 stay `None`
+// in [`PARAM_REQUIREMENTS`] even though both keys now exist in the file: the
+// residency key R-PARAM-1 would need is the byte as the *load block's guard* saw
+// it, and the gap measured here is exactly the distance between that and anything
+// a frame bucket can hand over.
+
+/// One station of the published routing-index write census.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct IndexSiteCount {
+    /// The site as the forensic line labels it. A machine address, and a citation
+    /// only: nothing in the domain layer reads it.
+    pub site: &'static str,
+    /// The write form the static layer recovered for that site, e.g. `sta $43,X`.
+    /// Carried because the split between the head-slot forms and the `sta $45,X`
+    /// alias family is the whole content of the attribution below.
+    pub form: &'static str,
+    /// Writes observed at that site inside the window.
+    pub writes: usize,
+}
+
+/// Band 0's routing-index write census as published by the forensic line
+/// (`workshop/evidence/p5b66_pin_band0.json → siteRows`), restricted to the
+/// published window (from f3227) and to the byte range the channel observes:
+/// `rw` covers
+/// `$0043..$0049` (P5b54), so the published table's 17 further in-band rows of
+/// the `$c7` mirror family are **not** here and their absence from a
+/// recomputation is not a finding.
+///
+/// The crate does not read that JSON — it lives outside the audited golden
+/// directories, and consuming it would need a reader, a channel registration and
+/// the producer's claim. What belongs here is the citation plus a recomputation
+/// of the numbers against the golden, so a re-recorded tape or a re-derived
+/// census shows up as a red test rather than as a plausible-looking table.
+pub const INDEX_SITE_CENSUS: &[IndexSiteCount] = &[
+    IndexSiteCount {
+        site: "ph$0a02a",
+        form: "sta $43,X",
+        writes: 153,
+    },
+    IndexSiteCount {
+        site: "ph$081d7",
+        form: "sta $43,X",
+        writes: 75,
+    },
+    IndexSiteCount {
+        site: "ph$1322d",
+        form: "sta $45,X",
+        writes: 28,
+    },
+    IndexSiteCount {
+        site: "ph$09fb3",
+        form: "sta $43,X",
+        writes: 21,
+    },
+    IndexSiteCount {
+        site: "ph$13139",
+        form: "sta $45,X",
+        writes: 18,
+    },
+    IndexSiteCount {
+        site: "ph$13217",
+        form: "sta $45,X",
+        writes: 17,
+    },
+    IndexSiteCount {
+        site: "ph$12a00",
+        form: "sta $45,X",
+        writes: 14,
+    },
+    IndexSiteCount {
+        site: "ph$0ae63",
+        form: "inc $43,X",
+        writes: 12,
+    },
+    IndexSiteCount {
+        site: "ph$1300e",
+        form: "sta $45,X",
+        writes: 12,
+    },
+    IndexSiteCount {
+        site: "ph$1816d",
+        form: "sta $43,X",
+        writes: 12,
+    },
+    IndexSiteCount {
+        site: "ph$0868d",
+        form: "sta $43,X",
+        writes: 11,
+    },
+    IndexSiteCount {
+        site: "ph$184af",
+        form: "sty $43,X",
+        writes: 11,
+    },
+    IndexSiteCount {
+        site: "ph$0af90",
+        form: "sta $43,X",
+        writes: 9,
+    },
+    IndexSiteCount {
+        site: "ph$087b3",
+        form: "sta $43,X",
+        writes: 7,
+    },
+    IndexSiteCount {
+        site: "ph$0af24",
+        form: "sta $43,X",
+        writes: 7,
+    },
+    IndexSiteCount {
+        site: "ph$1038a",
+        form: "sta $43,X",
+        writes: 7,
+    },
+    IndexSiteCount {
+        site: "ph$13795",
+        form: "sta $45,X",
+        writes: 7,
+    },
+    IndexSiteCount {
+        site: "ph$08765",
+        form: "sta $43,X",
+        writes: 6,
+    },
+    IndexSiteCount {
+        site: "ph$08d99",
+        form: "sta $43,X",
+        writes: 5,
+    },
+    IndexSiteCount {
+        site: "ph$10364",
+        form: "sta $43,X",
+        writes: 5,
+    },
+    IndexSiteCount {
+        site: "ph$08589",
+        form: "sta $43,X",
+        writes: 4,
+    },
+    IndexSiteCount {
+        site: "ph$12a4e",
+        form: "sta $45,X",
+        writes: 4,
+    },
+    IndexSiteCount {
+        site: "ph$13859",
+        form: "sta $45,X",
+        writes: 4,
+    },
+    IndexSiteCount {
+        site: "ph$086d1",
+        form: "sta $43,X",
+        writes: 3,
+    },
+    IndexSiteCount {
+        site: "ph$086f4",
+        form: "sta $43,X",
+        writes: 3,
+    },
+    IndexSiteCount {
+        site: "ph$08717",
+        form: "sta $43,X",
+        writes: 3,
+    },
+    IndexSiteCount {
+        site: "ph$0873a",
+        form: "sta $43,X",
+        writes: 3,
+    },
+    IndexSiteCount {
+        site: "ph$0afbb",
+        form: "sta $43,X",
+        writes: 3,
+    },
+    IndexSiteCount {
+        site: "ph$130b2",
+        form: "sta $45,X",
+        writes: 3,
+    },
+    IndexSiteCount {
+        site: "ph$1315e",
+        form: "sta $45,X",
+        writes: 3,
+    },
+    IndexSiteCount {
+        site: "ph$1378e",
+        form: "sta $45,X",
+        writes: 2,
+    },
+    IndexSiteCount {
+        site: "ph$12f4e",
+        form: "sta $45,X",
+        writes: 1,
+    },
+    IndexSiteCount {
+        site: "ph$13780",
+        form: "sta $45,X",
+        writes: 1,
+    },
+    IndexSiteCount {
+        site: "ph$138a3",
+        form: "sta $45,X",
+        writes: 1,
+    },
+    IndexSiteCount {
+        site: "ph$181ca",
+        form: "sta $43,X",
+        writes: 1,
+    },
+];
+
+/// How one bucket's index writes sit around one dispatch read.
+///
+/// Bucket-local on purpose: the ordinal line is the real order, and a bucket
+/// boundary can fall inside a logical tick, so `ReadFirst` here means "no write
+/// of this bucket precedes the read", not "the frame wrote nothing before it".
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum IndexOrder {
+    /// The bucket carries no write for that slot at all.
+    NoCounterpart,
+    /// Every write of that slot in the bucket follows the read.
+    ReadFirst,
+    /// The bucket carries writes on both sides of the read.
+    Split,
+    /// Every write of that slot in the bucket precedes the read.
+    ReadLast,
+}
+
+/// Classify one read against its same-slot bucket writes.
+pub fn index_order(
+    read: &crate::trace::DispatchRead,
+    writes: &[crate::trace::IndexWrite],
+) -> IndexOrder {
+    let same: Vec<&crate::trace::IndexWrite> =
+        writes.iter().filter(|w| w.slot == read.slot).collect();
+    if same.is_empty() {
+        return IndexOrder::NoCounterpart;
+    }
+    let before = same.iter().filter(|w| w.ordinal < read.ordinal).count();
+    let after = same.len() - before;
+    match (before, after) {
+        (_, 0) => IndexOrder::ReadLast,
+        (0, _) => IndexOrder::ReadFirst,
+        _ => IndexOrder::Split,
+    }
+}
+
+/// What the routing-index channels of one band measure.
+///
+/// Every field is a count over dispatch reads (or over writes, for the last two),
+/// and the test pins each one. A count changing means either the golden changed
+/// or this crate's window changed; both are events a human signs off.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct IndexMeasures {
+    /// Frame buckets inside the window that the file carries.
+    pub buckets: usize,
+    /// Dispatch reads inside the window.
+    pub reads: usize,
+    /// Reads whose slot's frame-end byte equals the byte read.
+    pub frame_end_equal: usize,
+    /// Reads whose slot's frame-end byte differs from the byte read.
+    pub frame_end_mismatch: usize,
+    /// Of the mismatches, those whose low seven bits also differ.
+    pub frame_end_mismatch_low7: usize,
+    /// Mismatches where the read had bit 7 low and the frame end has it set.
+    pub edge_set_after_read: usize,
+    /// Mismatches where the read had bit 7 set and the frame end does not.
+    pub edge_gone_after_read: usize,
+    /// Mismatches with bit 7 low on both sides — an identity change only.
+    pub identity_change_only: usize,
+    /// Reads with at least one same-slot write in the same bucket.
+    pub comparable_reads: usize,
+    /// Of those, reads that do **not** equal the byte at their own instant.
+    pub stale_reads: usize,
+    /// Reads with no same-slot write in the bucket.
+    pub order_none: usize,
+    /// Reads before every same-slot write of the bucket.
+    pub order_read_first: usize,
+    /// Reads with same-slot writes on both sides in the bucket.
+    pub order_split: usize,
+    /// Reads after every same-slot write of the bucket.
+    pub order_read_last: usize,
+    /// Index writes inside the window.
+    pub writes: usize,
+    /// Distinct sites those writes come from.
+    pub write_sites: usize,
+}
+
+/// The buckets of a band: every frame from `from` on.
+fn band_buckets(rows: &[crate::trace::IndexRow], from: u64) -> Vec<&crate::trace::IndexRow> {
+    rows.iter().filter(|row| row.frame >= from).collect()
+}
+
+/// Measure the routing-index channels over one band.
+pub fn index_channel_measures(rows: &[crate::trace::IndexRow], from: u64) -> IndexMeasures {
+    let mut out = IndexMeasures::default();
+    let mut sites = std::collections::BTreeSet::new();
+    for row in band_buckets(rows, from) {
+        out.buckets += 1;
+        out.writes += row.writes.len();
+        sites.extend(row.writes.iter().map(|w| w.site.clone()));
+        for read in &row.reads {
+            out.reads += 1;
+            let end = row.frame_end[usize::from(read.slot)];
+            if end == read.byte {
+                out.frame_end_equal += 1;
+            } else {
+                out.frame_end_mismatch += 1;
+                if (end & 0x7f) != (read.byte & 0x7f) {
+                    out.frame_end_mismatch_low7 += 1;
+                }
+                match (read.byte & 0x80 != 0, end & 0x80 != 0) {
+                    (false, true) => out.edge_set_after_read += 1,
+                    (true, false) => out.edge_gone_after_read += 1,
+                    (false, false) => out.identity_change_only += 1,
+                    (true, true) => {}
+                }
+            }
+            match index_order(read, &row.writes) {
+                IndexOrder::NoCounterpart => out.order_none += 1,
+                IndexOrder::ReadFirst => out.order_read_first += 1,
+                IndexOrder::Split => out.order_split += 1,
+                IndexOrder::ReadLast => out.order_read_last += 1,
+            }
+            let same: Vec<&crate::trace::IndexWrite> =
+                row.writes.iter().filter(|w| w.slot == read.slot).collect();
+            if !same.is_empty() {
+                out.comparable_reads += 1;
+                if value_at_read_instant(read, &same) != Some(read.byte) {
+                    out.stale_reads += 1;
+                }
+            }
+        }
+    }
+    out.write_sites = sites.len();
+    out
+}
+
+/// The byte the read should see if it reads the index as late as its own ordinal:
+/// the post of the last write before it, else the pre of the bucket's first write.
+/// `None` means the bucket has no write for that slot, so nothing is claimed.
+fn value_at_read_instant(
+    read: &crate::trace::DispatchRead,
+    same: &[&crate::trace::IndexWrite],
+) -> Option<u8> {
+    if same.is_empty() {
+        return None;
+    }
+    let mut sorted = same.to_vec();
+    sorted.sort_by_key(|w| w.ordinal);
+    let prior = sorted.iter().rev().find(|w| w.ordinal < read.ordinal);
+    Some(match prior {
+        Some(write) => write.post,
+        None => sorted.first()?.prior,
+    })
+}
+
+/// Writes per site, measured over one band.
+pub fn index_site_counts(
+    rows: &[crate::trace::IndexRow],
+    from: u64,
+) -> std::collections::BTreeMap<String, usize> {
+    let mut out: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+    for row in band_buckets(rows, from) {
+        for write in &row.writes {
+            *out.entry(write.site.clone()).or_default() += 1;
+        }
+    }
+    out
+}
+
+/// One way the routing-index channels stop supporting what the table above says.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum IndexFinding {
+    /// A frame-end byte differs from the byte that slot's dispatch read, and no
+    /// later write of that slot in the bucket produced it: the gap would have no
+    /// author, which is the difference between "the frame keeps changing" and
+    /// "the recording is incoherent".
+    FrameEndMismatchWithoutAuthor {
+        /// Frame bucket.
+        frame: u64,
+        /// Slot.
+        slot: u8,
+        /// Byte as read.
+        read: u8,
+        /// Byte at the frame end.
+        frame_end: u8,
+    },
+    /// A later write exists, but its post is not the frame-end byte: something
+    /// else moved the byte afterwards and this channel did not see it.
+    FrameEndAuthorDisagrees {
+        /// Frame bucket.
+        frame: u64,
+        /// Slot.
+        slot: u8,
+        /// Byte at the frame end.
+        frame_end: u8,
+        /// Post byte of the bucket's last write for that slot.
+        last_post: u8,
+    },
+    /// A dispatch read disagrees with the value its own instant should hold.
+    /// P5b56's four-band zero-violation reading says this cannot happen.
+    DispatchReadStale {
+        /// Frame bucket.
+        frame: u64,
+        /// Slot.
+        slot: u8,
+        /// Byte as read.
+        read: u8,
+        /// Byte the write channel says was in force.
+        expected: u8,
+    },
+    /// A bucket with writes on both sides of the read where no later write sets
+    /// bit 7: the split shape P5b55 corrected to (write identity → dispatch reads
+    /// it → set the bit) would no longer be the shape.
+    SplitWithoutLateEdge {
+        /// Frame bucket.
+        frame: u64,
+        /// Slot.
+        slot: u8,
+    },
+    /// The band writes an index at a site the published census does not carry.
+    SiteAbsentFromCensus {
+        /// The site label found in the golden.
+        site: String,
+        /// Writes measured there.
+        writes: usize,
+    },
+    /// A site the census carries is absent from the band, so the attribution
+    /// below no longer covers what was measured.
+    CensusSiteAbsentFromBand {
+        /// The site label from the census.
+        site: &'static str,
+        /// Writes the census publishes.
+        writes: usize,
+    },
+    /// A site appears on both sides with different counts.
+    SiteWriteCountDiffers {
+        /// The site.
+        site: &'static str,
+        /// Count the census publishes.
+        published: usize,
+        /// Count measured in the band.
+        measured: usize,
+    },
+}
+
+/// Check one band against the two laws the forensic line closed: the read holds
+/// the byte in force at its own instant, and every frame-end difference has an
+/// author in the write channel.
+///
+/// The census is checked by [`index_census_findings`], kept apart so a planted
+/// mutation fires exactly one class instead of lighting up both halves at once.
+///
+/// Empty means the laws hold — and nothing more. An empty list is also what a
+/// band with no reads produces, so the tests that call this floor the sample
+/// counts themselves before trusting the silence.
+pub fn index_channel_findings(rows: &[crate::trace::IndexRow], from: u64) -> Vec<IndexFinding> {
+    let mut findings = Vec::new();
+    for row in band_buckets(rows, from) {
+        for read in &row.reads {
+            let end = row.frame_end[usize::from(read.slot)];
+            let same: Vec<&crate::trace::IndexWrite> =
+                row.writes.iter().filter(|w| w.slot == read.slot).collect();
+            if end != read.byte {
+                let later: Vec<&&crate::trace::IndexWrite> =
+                    same.iter().filter(|w| w.ordinal > read.ordinal).collect();
+                match later.last() {
+                    None => findings.push(IndexFinding::FrameEndMismatchWithoutAuthor {
+                        frame: row.frame,
+                        slot: read.slot,
+                        read: read.byte,
+                        frame_end: end,
+                    }),
+                    Some(last) if last.post != end => {
+                        findings.push(IndexFinding::FrameEndAuthorDisagrees {
+                            frame: row.frame,
+                            slot: read.slot,
+                            frame_end: end,
+                            last_post: last.post,
+                        })
+                    }
+                    Some(_) => {}
+                }
+            }
+            if let Some(expected) = value_at_read_instant(read, &same) {
+                if expected != read.byte {
+                    findings.push(IndexFinding::DispatchReadStale {
+                        frame: row.frame,
+                        slot: read.slot,
+                        read: read.byte,
+                        expected,
+                    });
+                }
+            }
+            if index_order(read, &row.writes) == IndexOrder::Split {
+                let sets_edge = same
+                    .iter()
+                    .any(|w| w.ordinal > read.ordinal && w.prior & 0x80 == 0 && w.post & 0x80 != 0);
+                if !sets_edge {
+                    findings.push(IndexFinding::SplitWithoutLateEdge {
+                        frame: row.frame,
+                        slot: read.slot,
+                    });
+                }
+            }
+        }
+    }
+    findings
+}
+
+/// Check one band's routing-index write census against a published table.
+///
+/// Three classes, no more and no less: a site the table does not carry (new
+/// sampling joining the attribution unnoticed), a site whose count moved (a
+/// re-recorded tape or a re-derived census), and a site the table names that the
+/// band no longer shows (the attribution no longer covers what was measured).
+/// Agreement here means the two instruments count the same 476 writes; it says
+/// nothing about which handler each write installed.
+pub fn index_census_findings(
+    rows: &[crate::trace::IndexRow],
+    from: u64,
+    census: &[IndexSiteCount],
+) -> Vec<IndexFinding> {
+    let measured = index_site_counts(rows, from);
+    let mut findings = Vec::new();
+    for (site, count) in &measured {
+        match census.iter().find(|row| row.site == site) {
+            None => findings.push(IndexFinding::SiteAbsentFromCensus {
+                site: site.clone(),
+                writes: *count,
+            }),
+            Some(published) if published.writes != *count => {
+                findings.push(IndexFinding::SiteWriteCountDiffers {
+                    site: published.site,
+                    published: published.writes,
+                    measured: *count,
+                })
+            }
+            Some(_) => {}
+        }
+    }
+    for published in census {
+        if !measured.contains_key(published.site) {
+            findings.push(IndexFinding::CensusSiteAbsentFromBand {
+                site: published.site,
+                writes: published.writes,
+            });
         }
     }
     findings

@@ -426,3 +426,211 @@ pub fn default_trace_v6_path() -> std::path::PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../../js/games/doubledragon_js/workshop/tapes/trace_play1_v6.jsonl")
 }
+
+// ---------------------------------------------------------------------------
+// dd2-trace/v6, second view: the routing-index keys typed (`rt` / `rd` / `rw`)
+// ---------------------------------------------------------------------------
+//
+// [`read_flow_trace`] deliberately lifts only the `K` payloads and the ordinals.
+// This reader is the second view over the same file, opened for one purpose: to
+// measure the *gap* between the three routing-index keys, which the audit layer
+// needs before anybody treats one of them as a stand-in for another.
+//
+// The three keys answer three different questions:
+//
+// * `rt` — the routing-index byte per slot as the frame **ends**: a snapshot,
+//   taken after the frame's writes are over;
+// * `rd` — the byte as read at the dispatch site, an event on the `@n` line;
+// * `rw` — a write to the index byte itself, an event carrying the value before,
+//   the value after, and the site label the forensic line published.
+//
+// Opening these payloads retires nothing: requirements A-5/A-6 ask for a
+// residency key and for load events that a rule can be diffed against, and
+// copying bytes into a struct decides none of that (see
+// [`crate::golden_audit::PARAM_REQUIREMENTS`], which still says `None`). What
+// the gap measurement does prove is negative and useful: `rt` is not `rd`.
+
+/// One dispatch-site read of a slot's routing index: `rd` token `R<slot>:<hex>`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct DispatchRead {
+    /// Slot the read belongs to (`0..COUNT`).
+    pub slot: u8,
+    /// The byte as the dispatch site saw it, bit 7 included.
+    pub byte: u8,
+    /// Position on the shared `@n` line.
+    pub ordinal: u64,
+}
+
+/// One write to a slot's routing-index byte: `rw` token
+/// `I<slot>:ph$<site>:<pre>><post>`.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct IndexWrite {
+    /// Slot whose index byte was written.
+    pub slot: u8,
+    /// The forensic line's site label, e.g. `ph$0a02a`. It stays a string and is
+    /// never decoded here: a machine address in this crate is a citation used to
+    /// key a published count, not a domain input.
+    pub site: String,
+    /// Byte before the write.
+    pub prior: u8,
+    /// Byte after the write.
+    pub post: u8,
+    /// Position on the shared `@n` line.
+    pub ordinal: u64,
+}
+
+/// One frame bucket of the routing-index channels.
+///
+/// A bucket is not an execution unit (see [`FlowKernel::frame`]): a write that
+/// belongs to the same logical tick can sit in the neighbouring bucket, so any
+/// ordering a consumer takes from this struct is *within the bucket*, and the
+/// audit layer says so wherever it relies on it.
+#[derive(Clone, Debug)]
+pub struct IndexRow {
+    /// Frame bucket.
+    pub frame: u64,
+    /// `rt`: the byte per slot as the frame ended.
+    pub frame_end: [u8; crate::EntityTable::COUNT],
+    /// The bucket's `rd` reads, ascending by ordinal.
+    pub reads: Vec<DispatchRead>,
+    /// The bucket's `rw` writes, ascending by ordinal.
+    pub writes: Vec<IndexWrite>,
+}
+
+/// The routing-index channels of one golden.
+#[derive(Clone, Debug, Default)]
+pub struct IndexChannel {
+    /// Every frame bucket that carries a record, in file order.
+    pub rows: Vec<IndexRow>,
+}
+
+/// Slots are named by a single decimal digit in every one of these tokens.
+fn event_slot(head: &str, token: &str) -> Result<u8, String> {
+    let slot = head[1..]
+        .parse::<u8>()
+        .map_err(|_| format!("event token {token:?} names no slot"))?;
+    if slot >= crate::EntityTable::COUNT as u8 {
+        return Err(format!("event token {token:?} names slot {slot}"));
+    }
+    Ok(slot)
+}
+
+/// Two hex digits into a byte.
+fn hex_byte(text: &str, token: &str) -> Result<u8, String> {
+    u8::from_str_radix(text, 16).map_err(|_| format!("event token {token:?} carries no hex byte"))
+}
+
+/// Parse one `rd` token after the `@n` has been split off.
+fn parse_dispatch_read(payload: &str, ordinal: u64) -> Result<DispatchRead, String> {
+    let bad = || format!("unparsable rd token {payload:?}");
+    let mut fields = payload.split(':');
+    let head = fields.next().ok_or_else(bad)?;
+    if !head.starts_with('R') {
+        return Err(bad());
+    }
+    let slot = event_slot(head, payload)?;
+    let byte = hex_byte(fields.next().ok_or_else(bad)?, payload)?;
+    if fields.next().is_some() {
+        return Err(bad());
+    }
+    Ok(DispatchRead {
+        slot,
+        byte,
+        ordinal,
+    })
+}
+
+/// Parse one `rw` token after the `@n` has been split off.
+fn parse_index_write(payload: &str, ordinal: u64) -> Result<IndexWrite, String> {
+    let bad = || format!("unparsable rw token {payload:?}");
+    let mut fields = payload.split(':');
+    let head = fields.next().ok_or_else(bad)?;
+    if !head.starts_with('I') {
+        return Err(bad());
+    }
+    let slot = event_slot(head, payload)?;
+    let site = fields.next().ok_or_else(bad)?;
+    if !site.starts_with("ph$") {
+        return Err(bad());
+    }
+    let edges = fields.next().ok_or_else(bad)?;
+    if fields.next().is_some() {
+        return Err(bad());
+    }
+    let (prior, post) = edges.split_once('>').ok_or_else(bad)?;
+    Ok(IndexWrite {
+        slot,
+        site: site.to_string(),
+        prior: hex_byte(prior, payload)?,
+        post: hex_byte(post, payload)?,
+        ordinal,
+    })
+}
+
+/// Read the routing-index channels of a v6 golden.
+///
+/// A malformed token is a corrupt golden and panics, the same way
+/// [`read_flow_trace`] treats one: skipping evidence quietly is the worse failure.
+pub fn read_index_channel<P: AsRef<Path>>(path: P) -> IndexChannel {
+    let path = path.as_ref();
+    let text = std::fs::read_to_string(path).expect("v6 flow golden present");
+    let mut rows = Vec::new();
+    for line in text.lines().filter(|l| !l.is_empty()) {
+        let v: serde_json::Value = serde_json::from_str(line).expect("valid json line");
+        let frame = v["f"].as_u64().expect("v6 row carries f");
+        let raw_rt = v
+            .get("rt")
+            .and_then(|s| s.as_str())
+            .unwrap_or_else(|| panic!("{}: v6 row carries no rt", path.display()));
+        if raw_rt.len() != crate::EntityTable::COUNT * 2 {
+            panic!(
+                "{}: frame {frame} rt is {} hex digits, not {}",
+                path.display(),
+                raw_rt.len(),
+                crate::EntityTable::COUNT * 2
+            );
+        }
+        let mut frame_end = [0u8; crate::EntityTable::COUNT];
+        for (slot, byte) in frame_end.iter_mut().enumerate() {
+            *byte = hex_byte(&raw_rt[slot * 2..slot * 2 + 2], raw_rt)
+                .unwrap_or_else(|e| panic!("{}: frame {frame}: {e}", path.display()));
+        }
+        let mut reads = Vec::new();
+        for token in v["rd"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{}: v6 row carries no rd", path.display()))
+            .split(';')
+            .filter(|t| !t.is_empty())
+        {
+            let (payload, ordinal) =
+                split_ordinal(token).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            reads.push(
+                parse_dispatch_read(payload, ordinal)
+                    .unwrap_or_else(|e| panic!("{}: frame {frame}: {e}", path.display())),
+            );
+        }
+        let mut writes = Vec::new();
+        for token in v["rw"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{}: v6 row carries no rw", path.display()))
+            .split(';')
+            .filter(|t| !t.is_empty())
+        {
+            let (payload, ordinal) =
+                split_ordinal(token).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            writes.push(
+                parse_index_write(payload, ordinal)
+                    .unwrap_or_else(|e| panic!("{}: frame {frame}: {e}", path.display())),
+            );
+        }
+        reads.sort_by_key(|r| r.ordinal);
+        writes.sort_by_key(|w| w.ordinal);
+        rows.push(IndexRow {
+            frame,
+            frame_end,
+            reads,
+            writes,
+        });
+    }
+    IndexChannel { rows }
+}
