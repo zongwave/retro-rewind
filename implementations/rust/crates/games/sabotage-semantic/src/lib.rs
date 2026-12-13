@@ -71,6 +71,8 @@ mod domain_snapshot_tests;
 #[cfg(test)]
 mod domain_sound_tests;
 #[cfg(test)]
+mod domain_sound_wiring_tests;
+#[cfg(test)]
 mod domain_tick_frame_tests;
 #[cfg(test)]
 mod domain_turret_input_tests;
