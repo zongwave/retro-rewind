@@ -6911,3 +6911,6 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 - 电池追加两条（`pinBand0` BASE／`pinWrongBand` THROW）⇒ 12 条 BASE2/CAUGHT7/VACUOUS0/THROW3/BAD0，前 10 条输出与 P5b55 归档逐字节相同。复现＝`bash evidence/p5b56_runs.sh`（含 `cmp` 归档对照），日志 `evidence/p5b56_repro_logs.txt` [A]-[D]。
 - 本批不证明＝四带仍是四张特定录像带的观测窗口；钉档只在生成带内有效（`from` 守卫不管同带换帧窗）；不给索引 127、`slot_reset_motion_8a51` 的 `25>00` 复位、`enemy_spawn_sweep_d140` 写 `#$25` 任何玩法语义；不证帧桶原子性（邻帧 111 例仍不解释 NMI 抢占）。开放项＝`$7f` 作路由索引的语义、`slot_reset_motion_8a51` 复位归属哪条状态转换、C24a 内核夹在两笔索引改写之间跨带 6/119/19/134 例逐条归属、TAIL-AMBIG 35 站、帧末 `dist=255`、`$03c1,x`。
 - 并行线＝领域线最新仍 `a514bbb`（P5c19 R-PARAM-1），sabotage 最新仍 `a2fa486`（P70b）；sabotage 入库规程 v5＋可直接照抄的命令块已重新送达 tmux `apple-87`（此前 v5 卡在它输入框未提交，本会话补提交并追加命令块），共享工作区 index 实测 staged=0 未受污染。本段纯追加、零删除。纪律不变：R-MOVE-2 不命名、`Game::tick()` 不连、sabotage 零改动零 stage、`implementations/rust/**` 属领域线。
+
+### 第三十六段补记（操作自纠，零规则内容）
+- 本批 HANDOFF 提交有一次规程违规要留痕：我在共享工作区 `/home/ft/wzong/workspace/retro-rewind` 里直接 `git add HANDOFF.md && git commit`（想一次做完），push 被 non-fast-forward 拒（本地 main 落后 origin/main），随后按规程在 `/tmp/dd2-wt` 重做并提交 ⇒ 远端 HANDOFF 仍是单一 3ab1455、内容与共享区文件逐字节 SAME；代价是共享区本地 main 多了一笔重复提交 `98de300`（仅含 HANDOFF.md，父 602efc7）。共享 index 事后 staged=0，无人的未提交工作受影响。**本地 main 仍然不是要推的东西，`98de300` 不要试图推、也不要 reset 掉它**（共享目录禁 reset）；接手者看到 `git worktree list` 显示 main 在 98de300 属正常，判断远端事实一律用 `git fetch && git log -1 origin/main`。规程重申：commit 只在临时 worktree 里做，共享区只放文件。
