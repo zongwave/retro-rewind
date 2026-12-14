@@ -223,6 +223,30 @@ registers `sound_pair` as a divergence family whose same-frame witness is the
 retirement those tails sound, so the machine may arm a voice the domain leaves
 idle only on those frames — a quiet frame still has to match byte for byte.
 
+## Naming
+
+Five words in this crate's comments are controlled vocabulary. The one rule for
+admitting a term is that a machine must be able to decide it true or false at a
+named address.
+
+| Term | Means | Decided by | Explicitly not |
+|---|---|---|---|
+| leg | one side of a **named conditional branch** | the branch address plus the byte/flag it tests | a loose synonym for "a stretch of code" |
+| segment | one entity's update+draw substep inside the frame body (shell / para / flier / shrapnel / turret) | the JSR site in the frame body | one side of a branch |
+| pass | one full sweep over the slot pool (erase pass `$4B7A`, draw pass `$4B97`) | entry to return | a single stroke inside one slot |
+| stroke | one byte-level read-modify-write on the page (`LDA (ptr),Y` → EOR/OR → `STA`) | the `STA` back into the page | a pass, or a sprite |
+| trace | the **time series** of a reading (residue-cell trace `1C→0E→07→03→01→00`) | per-frame sampling | code structure |
+
+`leg` is borrowed from control flow: one branch (e.g. `$4C48 BEQ $4C8E`) splits
+the para drawer into the side that runs `check_fall_hit` and the side that does
+not, so "which leg did this frame take" is a fact the machine answers. Hence the
+house rule: *a leg is only named together with its branch address*. Frame-body
+entities are **segments**, not legs. A trace is what a run produces; a leg is
+what the ROM contains — that distinction is load-bearing, because the recurring
+residue class here is "the motion trace matched and the draw leg never ran".
+Identifiers keep their existing `*_leg` spellings (renaming 598 comment/site
+tokens adds no machine fact); the table above is the normative reading.
+
 ## The hi-res page (P72a: the surface, not the wiring)
 
 `screen.rs` puts the machine's HIRES page inside the domain: a `[u8; 0x2000]`
