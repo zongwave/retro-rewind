@@ -5599,8 +5599,23 @@ pub enum ChainCriterion {
 /// [`crate::param`] bit 7 is the guard of a handler's own initialisation block
 /// (P5b51); in [`crate::state_pred`] it is one station of an unrelated six-byte
 /// filter (P5b37). P5b75's §边界 is explicit that the bit's meaning, and who writes
-/// it, is not evidenced, and its causal level stops at L1/L2: static mechanism
-/// plus agreement over every observed event, with no pinned intervention.
+/// it, is not evidenced.
+///
+/// The causal level moved after this enum was first written and the two levels sit
+/// in different places now, which is the distinction the [`Bit7Gate::Gates`] row
+/// has to keep. P5b75 is L2 (static mechanism plus agreement over every observed
+/// event). P5b76 flipped the bit at the decision station and the routing followed
+/// in both directions, which is L3 — **for the reach it pinned**: band 0, the
+/// page-12 chain, slot 0, four pinned points, one bit at a time, restored before
+/// the handler ran. Nothing in this crate reproduces that: the poke lands on
+/// `ph$18084`, a station no channel this crate reads is hooked at, so the routing
+/// half of every leg is cited, and [`BIT7_INTERVENTION_LEGS`] carries only the
+/// input side, which the `rw` channel does let this crate check.
+///
+/// What the gate gates is **scan routing**, not motion: the kernel's entry is
+/// decided by whether the handler's body carries a motion tail (P5b57), and P5b76
+/// §9 refuses the two being read as one condition. No leg below may be quoted as
+/// "bit 7 decides whether the slot moves".
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Bit7Gate {
     /// Bit 7 qualifies this chain's scan reads for routing.
@@ -5612,7 +5627,11 @@ pub enum Bit7Gate {
         /// Exceptions among them. Non-zero would make the gate a tendency, which
         /// the register may not quietly downgrade to.
         violations: usize,
-        /// How the claim was earned, spelled out rather than implied.
+        /// How the claim was earned, spelled out rather than implied: which
+        /// population is at which level, and the reach the intervention level is
+        /// earned inside. A blank here is a finding — a level nobody has to fill
+        /// in is a level that quietly goes stale, which is what P5c31 saw happen
+        /// to prose wording the day P5b76 landed.
         level: &'static str,
     },
     /// Bit 7 does not qualify this chain's reads: the bit-low population routes
@@ -5722,11 +5741,16 @@ pub const DISPATCH_CHAINS: &[DispatchChain] = &[
                         routine returns without consulting the vector table",
             samples: 9_289,
             violations: 0,
-            level: "L1/L2 — static mechanism plus every observed event, no pinned intervention \
-                    (P5b75 §边界), so this is not a causal claim",
+            level: "L2 for the population (P5b75 §1, 9,289 events, zero exceptions); L3 for \
+                    the reach P5b76 §8 pinned — band 0, this chain, slot 0, four points, one \
+                    bit, restored before the handler. The intervention is cited, not measured \
+                    here: no channel this crate has is hooked at the poked station. Not a \
+                    statement about motion: routing a scan and entering the motion kernel are \
+                    different conditions (P5b57, P5b76 §9)",
         },
         cites: "P5b69 §2.2 + §4.1 + §6 rule 18, p5b69_pin_band0.json meta.windows; bit-7 role and \
-                the 9,289-event prediction from P5b75 §1, cited and not measured here",
+                the 9,289-event prediction from P5b75 §1; the intervention legs from P5b76 \
+                §4/§8, cited and not measured here",
     },
 ];
 
@@ -5741,6 +5765,13 @@ pub const BLIND_SPOT_RATE_TENTHS: u32 = 239;
 /// (`index_channel_measures(rows, 0)`) rather than the published window: the cited
 /// band-0 count is a whole-tape reading, and comparing a window cut with it would
 /// register a difference that is only the cut.
+///
+/// A Gates row must carry all three of mechanism, sample count, and level: the
+/// level leg exists because a claim whose grade is free text is the field that
+/// goes stale without anyone editing a number. P5b76 turned the previous wording
+/// into a falsehood the day it landed: the row said it had no intervention behind
+/// it while four pinned points were already in the forensic pins, and no counter
+/// moved. Dropping the level requirement reddens battery cell C10 (P5c31).
 pub fn bit7_gate_findings(
     chains: &[DispatchChain],
     measured_whole_tape: &IndexMeasures,
@@ -5757,9 +5788,9 @@ pub fn bit7_gate_findings(
                 mechanism,
                 samples,
                 violations,
-                level: _,
+                level,
             } => {
-                if mechanism.trim().is_empty() || *samples == 0 {
+                if mechanism.trim().is_empty() || *samples == 0 || level.trim().is_empty() {
                     findings.push(ScopeFinding::Bit7GateUnsourced { chain: chain.key });
                 }
                 if *violations != 0 {
@@ -5795,6 +5826,266 @@ pub fn bit7_gate_findings(
                     findings.push(ScopeFinding::Bit7GateUnsourced { chain: chain.key });
                 }
             }
+        }
+    }
+    findings
+}
+
+/// One pinned intervention leg of the page-12 bit-7 gate (P5b76 §4).
+///
+/// Read the reach first: P5b76 §8 stops this at **band 0, this chain, slot 0, four
+/// pinned points, one bit at a time, restored before the handler ran**. A leg is
+/// not a law about the game and none of them was run on bands 1/2/3.
+///
+/// What splits into "cited" and "measured here" is the useful part of the shape.
+/// The routing half — `windows_before` into `windows_after` — is cited: the poke
+/// lands on `ph$18084`, a station no channel this crate reads is hooked at, and
+/// rebuilding the bracket stack to check it would model the scanner, which the
+/// standing ruling refuses. The **input** half is measured here: [`replayed_pre_byte`]
+/// walks the `rw` channel and returns the byte the slot held going into the leg's
+/// frame, and on all four legs it equals the cited `prior`. So the pair
+/// "same low seven bits, both bit-7 values, routing the other way" is anchored on
+/// a byte this crate re-derives, and a leg that quietly changed the handler rather
+/// than the flag — the mistake P5b74 §3 makes easy — reddens
+/// ([`InterventionFinding::LegFlipsMoreThanBit7`], [`InterventionFinding::LegPairMissing`]).
+///
+/// P5b76 §9 also refuses the stronger reading: what the bit gates is **scan
+/// routing**, while entering the motion kernel is decided by whether the handler
+/// body carries a motion tail (P5b57). Six secondary differences on `V_ang` are
+/// angle-writer effects with `d == 0` — no coordinate moved. No leg here may be
+/// quoted as "bit 7 decides whether the slot moves".
+#[derive(Clone, Copy, Debug)]
+pub struct InterventionLeg {
+    /// Leg label as the forensic line names it (`U_land`, `V_land`, ...).
+    pub id: &'static str,
+    /// Frame bucket the poke landed in.
+    pub frame: u64,
+    /// Slot whose index byte was poked. Every leg is slot 0; the reach says so.
+    pub slot: usize,
+    /// Byte at the station before the write, as cited. [`replayed_pre_byte`] checks
+    /// it against the `rw` channel.
+    pub prior: u8,
+    /// Byte written.
+    pub written: u8,
+    /// Handler windows the leg opened before the write.
+    pub windows_before: usize,
+    /// ... and after it.
+    pub windows_after: usize,
+    /// Handler both legs of a pair reach, as the forensic line labels it.
+    pub handler: &'static str,
+    /// Whether this is the control leg: same value in and out, whole stream
+    /// byte-identical to the baseline.
+    pub inert: bool,
+    /// Document and section the leg is read from.
+    pub cites: &'static str,
+}
+
+/// The five legs P5b76 ran on band 0. Four are interventions, one is the control.
+pub const INTERVENTION_LEGS: &[InterventionLeg] = &[
+    InterventionLeg {
+        id: "U_land",
+        frame: 3_760,
+        slot: 0,
+        prior: 0x99,
+        written: 0x19,
+        windows_before: 1,
+        windows_after: 0,
+        handler: "rts_lander_82f4",
+        inert: false,
+        cites: "P5b76 §4 (U_land, 窗口 1→0)",
+    },
+    InterventionLeg {
+        id: "V_land",
+        frame: 3_758,
+        slot: 0,
+        prior: 0x19,
+        written: 0x99,
+        windows_before: 0,
+        windows_after: 1,
+        handler: "rts_lander_82f4",
+        inert: false,
+        cites: "P5b76 §4 (V_land, 窗口 0→1; 同低 7 位同 handler 相邻两帧)",
+    },
+    InterventionLeg {
+        id: "U_ang",
+        frame: 3_360,
+        slot: 0,
+        prior: 0x92,
+        written: 0x12,
+        windows_before: 1,
+        windows_after: 0,
+        handler: "typepos_jsr_stub_8283",
+        inert: false,
+        cites: "P5b76 §4 (U_ang, 窗口 1→0)",
+    },
+    InterventionLeg {
+        id: "V_ang",
+        frame: 3_797,
+        slot: 0,
+        prior: 0x12,
+        written: 0x92,
+        windows_before: 0,
+        windows_after: 1,
+        handler: "typepos_jsr_stub_8283",
+        inert: false,
+        cites: "P5b76 §4/§6 (V_ang, 窗口 0→1; 六笔次生差异全 d=0)",
+    },
+    InterventionLeg {
+        id: "N_inert",
+        frame: 3_758,
+        slot: 0,
+        prior: 0x19,
+        written: 0x19,
+        windows_before: 0,
+        windows_after: 0,
+        handler: "rts_lander_82f4",
+        inert: true,
+        cites: "P5b76 §4 (N_inert: 写同值 ⇒ 全流逐字节相同，jsonl sha256 与基线同一个哈希)",
+    },
+];
+
+/// The byte the slot held going into `frame`, replayed from the `rw` channel: the
+/// `post` of the last write to that slot whose bucket is at or before `frame`, or
+/// `None` when the channel records no earlier write for it.
+///
+/// This is a bucket cut, not an ordinal cut, and that is a stated limit rather
+/// than a hidden one: a poke landing between two writes inside one bucket would
+/// be replayed as the later byte. On the four legs above it does not bite — two
+/// legs have no write in their own bucket at all, and the two that do have the
+/// replayed byte equal the cited `prior` exactly.
+pub fn replayed_pre_byte(rows: &[crate::trace::IndexRow], slot: usize, frame: u64) -> Option<u8> {
+    let slot = slot as u8;
+    let mut last: Option<u8> = None;
+    for row in rows.iter().take_while(|row| row.frame <= frame) {
+        for write in &row.writes {
+            if write.slot == slot {
+                last = Some(write.post);
+            }
+        }
+    }
+    last
+}
+
+/// One way the intervention register can be wrong.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum InterventionFinding {
+    /// The cited byte at the station is not what the write channel says the slot
+    /// held going into that frame. Either the leg moved, or the tape moved.
+    LegPreNotOnTheTape {
+        /// Leg id.
+        leg: &'static str,
+        /// Byte the leg cites.
+        cited: u8,
+        /// Byte the `rw` channel replays, or `None` when it records no earlier
+        /// write for that slot — which is the leg's own claim about prehistory, and
+        /// the golden does not carry the prehistory to check it.
+        replayed: Option<u8>,
+    },
+    /// A leg that changed something other than bit 7 is not an intervention on the
+    /// flag: it swapped the handler, which is the other field of the same byte and
+    /// a different claim entirely (P5b74 §3).
+    LegFlipsMoreThanBit7 {
+        /// Leg id.
+        leg: &'static str,
+        /// The exclusive-or of the two bytes.
+        xor: u8,
+    },
+    /// A leg whose routing moved the other way than the flag predicts.
+    RoutingAgainstTheFlag {
+        /// Leg id.
+        leg: &'static str,
+        /// Bit 7 of the byte written.
+        bit_set: bool,
+        /// Windows before and after.
+        before: usize,
+        /// Windows after.
+        after: usize,
+    },
+    /// A low seven bits with only one direction of the flag registered: the shape
+    /// P5b76 earned is "same low seven bits, both flag values, routing the other
+    /// way", and one direction alone is the observation it replaced (P5b75), not
+    /// the intervention.
+    LegPairMissing {
+        /// The low seven bits with only one leg.
+        low7: u8,
+        /// Which direction is registered.
+        present: &'static str,
+    },
+    /// A control leg that is not inert, which would remove the only reading showing
+    /// the intervention machinery has no side effect of its own.
+    ControlLegNotInert {
+        /// Leg id.
+        leg: &'static str,
+    },
+}
+
+/// Check the intervention register: its input side against the `rw` channel, and
+/// its shape against itself.
+pub fn intervention_findings(
+    rows: &[crate::trace::IndexRow],
+    legs: &[InterventionLeg],
+) -> Vec<InterventionFinding> {
+    let mut findings = Vec::new();
+    let mut cleared: Vec<u8> = Vec::new();
+    let mut set: Vec<u8> = Vec::new();
+    for leg in legs {
+        // The control leg is checked differently on purpose: writing the same value
+        // must move nothing, so its xor is zero and its window delta is zero. The
+        // byte replay still applies to it — the control cites a real byte too.
+        let replayed = replayed_pre_byte(rows, leg.slot, leg.frame);
+        if replayed != Some(leg.prior) {
+            findings.push(InterventionFinding::LegPreNotOnTheTape {
+                leg: leg.id,
+                cited: leg.prior,
+                replayed,
+            });
+        }
+        if leg.inert {
+            if leg.prior != leg.written || leg.windows_before != leg.windows_after {
+                findings.push(InterventionFinding::ControlLegNotInert { leg: leg.id });
+            }
+            continue;
+        }
+        let xor = leg.prior ^ leg.written;
+        if xor != 0x80 {
+            findings.push(InterventionFinding::LegFlipsMoreThanBit7 { leg: leg.id, xor });
+        }
+        // The routing is the cited half, and it is still checkable for coherence:
+        // the flag written decides the direction, and the window count moves by
+        // exactly one, because a poke acts on one scan pass and is restored before
+        // the handler runs (P5b76 §2). Signed on purpose: the two directions differ
+        // only in sign, and unsigned subtraction would panic on the to-1 legs.
+        let bit_set = leg.written & 0x80 != 0;
+        let delta = leg.windows_after as isize - leg.windows_before as isize;
+        if delta != if bit_set { 1 } else { -1 } {
+            findings.push(InterventionFinding::RoutingAgainstTheFlag {
+                leg: leg.id,
+                bit_set,
+                before: leg.windows_before,
+                after: leg.windows_after,
+            });
+        }
+        let low7 = leg.prior & 0x7f;
+        if bit_set {
+            set.push(low7);
+        } else {
+            cleared.push(low7);
+        }
+    }
+    for low7 in &cleared {
+        if !set.contains(low7) {
+            findings.push(InterventionFinding::LegPairMissing {
+                low7: *low7,
+                present: "cleared",
+            });
+        }
+    }
+    for low7 in &set {
+        if !cleared.contains(low7) {
+            findings.push(InterventionFinding::LegPairMissing {
+                low7: *low7,
+                present: "set",
+            });
         }
     }
     findings
@@ -7548,6 +7839,37 @@ pub const DIST_READ_ROWS: &[LifecycleRow] = &[
                 "a golden whose `mev` range starts before f3225 (band 0's own prehistory would \
                  already make the out-of-model class non-empty), or a golden for band 1/2/3 in \
                  `tapes/`; either turns the cited half of this row into a measurement",
+            ),
+        },
+    },
+    LifecycleRow {
+        id: "D-8",
+        behaviour: "the one pinned causal chain this crate has been handed runs **through the \
+                    angle and not through this parameter**: flipping bit 7 of the routing byte at \
+                    the page-12 decision station (four points, slot 0, band 0) moves whether that \
+                    scan opens a handler window, which moves whether the handler body's angle \
+                    write executes, which moves the angle the next kernel entry reads. All six \
+                    secondary differences P5b76 §6 attributes to `V_ang` carry d = 0, so no \
+                    coordinate moved: the flag reached the angle's load time and stopped there",
+        band: "band 0 (`tape_play1`) only, slot 0 only, four pinned points: P5b76 §8 states the \
+               reach and it is not wider. The input side of those four points is recomputed here \
+               from the `rw` channel (`replayed_pre_byte`, five legs for five); the routing side \
+               is cited, because no channel in `tapes/` is hooked at the poked station",
+        citation: "P5b76 §4 (the legs), §6 (the six secondary differences, all d = 0), §8 (the \
+                   reach, and that the level is L3 only inside it), §9 (routing a scan and \
+                   entering the motion kernel are different conditions, with P5b57 for the tail \
+                   that decides the kernel's entry)",
+        status: RowStatus::Unmodelled {
+            why_not: "the half of the chain that makes it causal sits on a station no channel \
+                      this crate reads is hooked at, and rebuilding the bracket stack to reach it \
+                      would model the scanner; landing the chain as a rule would also imply a \
+                      dispatch timing, which `Game::tick()` still does not carry. What is \
+                      registered is the reach and the negation: the flag reached the angle, not \
+                      the distance, and `distance_cell_findings` sees no intervention effect",
+            closes: ClosingRef::Reading(
+                "a hook at the page-12 decision station, or P5b76's own next batch on who writes \
+                 the flag; until then `tests/intervention_audit.rs` witnesses the input side and \
+                 the shape, and keeps the routing side marked as cited",
             ),
         },
     },

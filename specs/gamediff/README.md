@@ -2957,3 +2957,92 @@ sabotage 零改动。
 `byte & 0x7f` 换成整字节）专打 `every_low_seven_value_here_appears_under_both_bit7_values`；
 **M10** 是永久空变异自检（只改一处 `cites` 措辞，必须静默）。
 一条如实登记的半空：`a_slot_inside_the_table_reads_from_a_written_copy` 是控制腿，按设计不该被任何变异打红。
+
+---
+
+## P5c31（领域线）干预级读数的射程：本 crate 只把「输入侧」变成证人，路由侧仍是引用（2026-12-14）
+
+来路＝取证线 P5b76（带 0 · C12 链 · 槽 0 · 四个定点的单变量翻 `$43,x` bit7 ⇒ 该趟扫描是否进
+handler 窗口按预测双向翻转）。本批零规则：不命名 `R-MOVE-2/R-MOVE-3`、`Game::tick()` 不接相位、
+不建模扫描器或间接跳转表、`R-MOVE-1`/`R-PARAM-1` 断言一字未改。
+
+**先记一条自我修正**：P5c30 入库的四处措辞（`golden_audit` 的 enum 文档与 `Gates.level` 字段、
+`param.rs` 模块文档、上一段 README ⑤）写的是「停在 L1/L2、无定点干预」。P5b76 落了定点干预，
+那四处当天就成了假话。本批改掉，并把「等级会随取证线推进而过期」这件事做成结构：等级不再是散文，
+`Gates.level` 里现在同时写 **L2 的母群**（9289 笔违例 0）与 **L3 的射程**（带 0／本链／槽 0／四个定点／
+一次一位／handler 之前还原），并注明路由那一半是引用。
+
+### ① 一条干预腿被劈成两半，只有输入侧在本 crate 可测
+
+`INTERVENTION_LEGS` 五条腿（`U_land`/`V_land`/`U_ang`/`V_ang` ＋空腿 `N_inert`）。判据
+`intervention_findings(rows, legs)`：
+
+| 半边 | 本 crate 的角色 | 依据 |
+|---|---|---|
+| **输入侧**（腿在站点上的那个字节） | **复算**：`replayed_pre_byte` 走 `rw` 写流回放「该帧之前该槽最后一笔写的 post」 | 五条腿 5/5 命中引用值；`U_land` 的 0x99 是**两帧前**那笔写的 post |
+| **路由侧**（窗口 1→0 / 0→1） | **引用**，只查自洽（方向与所翻的位同向、变化量为 1） | poke 打在 `ph$18084`，`tapes/` 里没有任何通道钩在那一站（`rd` 是 page-6 那一站）；补括号栈＝建模扫描器，既有裁决禁止 |
+
+四条形状腿：同低 7 位（25 / 18）两种 bit7、同一 handler、路由相反——正是主 agent 授权的**那一条**形状。
+空腿 `N_inert`（写同值⇒全流逐字节相同、jsonl sha256 与基线同一个哈希）单独走一条判据：
+它一动就不是空腿，而是第六条未标注的干预。
+
+### ② 形状断言的牙（`tests/intervention_audit.rs`，11 条）
+
+- **改低 7 位冒充翻位** ⇒ `LegFlipsMoreThanBit7`（xor≠0x80）。这是两字节合一字节的经典失误，
+  四带路由账（P5b74 §3）正把它摆在手边。两向都测（to0 腿与 to1 腿各一条）。
+- **腿的帧号挪一帧** ⇒ `LegPreNotOnTheTape`，并报出通道实际回放的字节 ⇒ 帧号是证据的一部分。
+- **只留一个方向** ⇒ `LegPairMissing`：单腿是 P5b75 已有的观察，不是干预。
+- **回放不出字节 ⇒ 报 `None`，不补 0**（boot 写落在 f4，取首笔之前那一帧为界）。
+- **路由读反／变化量为 2** ⇒ `RoutingAgainstTheFlag`（一次 poke 只作用一趟扫描）。
+- **本 crate 看不见被 poke 的那条链**这条前提自己站在测试里：`DISPATCH_CHAINS` 里 C12 的
+  `observed_by` 必须是 `None`；一旦将来有了通道，那条测试就会红，逼人来重议而不是把引用悄悄升成实测。
+- **等级字段自己也有牙**：`Gates` 行的 `level` 若是空白，即 `Bit7GateUnsourced`。
+  与「无机制」「无样本」共用同一条判据。
+  这不是格式洁癖：P5b76 落地那天，等级还写在一句散文里，散文当天就过期，
+  而任何数字都没动，没有一条测试变红。
+  测试夹具 attribution_audit.rs 里的 level 现在写 fixture: no grade claimed here，
+  不再复述等级——同一条主张不该留第二份会各自过期的副本。
+
+### ③ 登记进账本的那条因果链（`DIST_READ_ROWS` 新增 **D-8**，`status: Unmodelled`）
+
+bit7 → `ph$18086 bpl` 方向 → 该趟有无 handler 窗口 → handler 体那一笔 ang 写是否执行 → 内核下一次
+入口读到的 θ。`V_ang` 的六笔次生差异**全部 d=0**⇒ 零坐标位移，位只到达角度的装载时刻。
+登记为 Unmodelled 的理由写在行里：因果那一半挂在没有钩子的站点上，且把它落成规则会隐含一个派发
+时机，而 `Game::tick()` 仍不携带。
+
+### ④ 证什么／没证什么
+
+- **证**（本 crate 现算）：五条腿引用的字节都在 `rw` 写流上；腿的形状是「同低 7 位＋两种 bit7＋同一
+  handler＋路由相反」；空腿确实空。
+- **没证**：路由那一半（引用）；bit7 的语义与由谁写入（P5b76 §9 明确未证）；带 0 之外三条带、
+  槽 0 之外的任何槽；`$03c1,x` 的读者；`cmp #$7f / beq` 那条早退支路（四带 0 笔）；
+  **任何「bit7 决定运动」**——本批判扫描路由，内核入口由 handler 是否含运动尾决定（P5b57）。
+- **不得互替**：本段 bit7（路由资格）≠ `$0446..$044c` 的准入位（P5b63/64）≠ `$35` bit7 ≠ `$E0` bit4；
+  同一字节的三种读法（装载块守护位 P5b51／状态谓词站点 P5b37／本段路由资格 P5b75-76）互不派生。
+
+### ⑤ 门禁
+
+`cargo test -p double-dragon-ii --offline --no-fail-fast` **25 套件 429 passed／0 failed／1 ignored**
+（基线 P5c30＝418，**＋11**＝新套件 `intervention_audit`，其余 24 套件逐套件条数不变＝零规则扩展的
+形状检查）；`cargo fmt -p double-dragon-ii -- --check` 净；`cargo clippy --all-targets` warning **0**。
+（等级那条腿是加进 `attribution_audit` 已有测试的一条 case，函数条数没变，
+所以 24 个既有套件的逐套件条数与 P5c30 完全相同；改完夹具后 fmt/clippy 重跑过。）
+golden／tapes／manifest／idiom／契约／采集器一字未动，sabotage 零改动零 stage。
+
+### ⑥ 变异电池（10 格）：BASE=1 CAUGHT=8 VACUOUS=2 MISSED=0 BAD=0
+
+每格都是「先碰源码再跑空自检（硬断言 Compiling double-dragon-ii）→ 变异 → 全套 →
+按 sha256 还原」。
+
+八格抓到的各有名字：删配对循环、放过任意 xor、删字节回放（2 红）、删路由自洽、
+空腿不特殊（8 红）、把回放帧界 `<=` 改 `<`（8 红）、把 `V_ang` 帧号跨过改值写挪两帧（8 红）、
+删等级判据 ⇒ `a_gate_reading_without_its_conditions_reddens_by_itself`。
+
+两格声明为构造性空（格子名里写着 VACUOUS，不是漏网）：
+
+- **C01**：改写一句 cites 的措辞，判据不动，即「散文没有证人」的标定格。
+- **C08**：把 `U_land` 的帧号 3760 改成 3762，也全绿。
+  槽 0 的 `rw` 通道：f3759 写进 0x99，同槽下一笔写在 f3797。
+  三帧回放出同一个字节 ⇒ **同值区间内的帧漂移对字节回放不可见**。这不是判据坏了，
+  是它的射程边界，所以与 C09 成对登记：把 `V_ang` 的帧号挪到跨过 f3797 那笔改值写
+  ⇒ 8 红。取证线在 P5b76 §4 的 M16 上是同一条形状。

@@ -57,9 +57,12 @@
 //! unsafe, both of them later than this module was first written: the same low
 //! seven bits reach different entries on the two scan chains (P5b74 §3, and its
 //! `(chain, low-seven-bits)` key is what a future A-5 must be keyed on), and on the
-//! page-12 chain routing additionally requires bit 7 to be set (P5b75 §1, at L1/L2
-//! and without intervention). So the grid tests quantify over blocks, never over
-//! byte values, and no number in this module may be read as a routing index.
+//! page-12 chain routing additionally requires bit 7 to be set — a claim P5b75
+//! measured over every observed event and P5b76 then flipped by intervention,
+//! though only within a reach of four pinned points on one band and one slot, and
+//! only for scan routing rather than for entering the motion kernel. So the grid
+//! tests quantify over blocks, never over byte values, and no number in this
+//! module may be read as a routing index.
 
 use crate::domain::EntityTable;
 

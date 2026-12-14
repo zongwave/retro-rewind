@@ -258,7 +258,10 @@ fn gating() -> Bit7Gate {
         mechanism: "lda $43,X then bpl past the table lookup",
         samples: 9_289,
         violations: 0,
-        level: "L1/L2, no intervention",
+        // A fixture label, deliberately not a grade: the register row owns the
+        // level string and carries its reach with it. A fixture that recites a
+        // grade is a second copy of a claim that can go stale on its own (P5c31).
+        level: "fixture: no grade claimed here",
     }
 }
 
@@ -998,9 +1001,10 @@ fn a_unified_bit7_role_reddens_the_role_leg() {
 }
 
 /// The gate row is a citation with conditions attached, and each condition has a
-/// leg: a mechanism-less gate, a gate with no samples behind it, a gate with
-/// exceptions in its own samples, and — the retirement trigger — a gate on a chain
-/// this crate can see, at which point citing it is no longer honest.
+/// leg: a mechanism-less gate, a gate with no samples behind it, a gate whose grade
+/// is blank, a gate with exceptions in its own samples, and — the retirement
+/// trigger — a gate on a chain this crate can see, at which point citing it is no
+/// longer honest.
 #[test]
 fn a_gate_reading_without_its_conditions_reddens_by_itself() {
     let clean = bit7_gate_findings(DISPATCH_CHAINS, rd_band());
@@ -1012,7 +1016,7 @@ fn a_gate_reading_without_its_conditions_reddens_by_itself() {
             mechanism: "  ",
             samples: 9_289,
             violations: 0,
-            level: "L1/L2",
+            level: "fixture: no grade claimed here",
         },
     );
     let findings = bit7_gate_findings(&rows, rd_band());
@@ -1028,7 +1032,7 @@ fn a_gate_reading_without_its_conditions_reddens_by_itself() {
             mechanism: "lda $43,X then bpl",
             samples: 0,
             violations: 0,
-            level: "L1/L2",
+            level: "fixture: no grade claimed here",
         },
     );
     assert_eq!(
@@ -1043,9 +1047,10 @@ fn a_gate_reading_without_its_conditions_reddens_by_itself() {
             mechanism: "lda $43,X then bpl",
             samples: 9_289,
             violations: 3,
-            level: "L1/L2",
+            level: "fixture: no grade claimed here",
         },
     );
+
     assert_eq!(
         bit7_gate_findings(&rows, rd_band()),
         vec![ScopeFinding::Bit7GateNotExceptionless {
@@ -1053,6 +1058,24 @@ fn a_gate_reading_without_its_conditions_reddens_by_itself() {
             violations: 3
         }],
         "exceptions inside the gate's own samples make it a tendency, and the row may not hide that"
+    );
+
+    // The grade leg (P5c31): a gate row whose level is blank has lost the field
+    // that goes stale silently. P5b76 proved the failure mode by landing on the
+    // same day as the prose it invalidated.
+    let rows = mutate_bit7(
+        "C12",
+        Bit7Gate::Gates {
+            mechanism: "lda $43,X then bpl",
+            samples: 9_289,
+            violations: 0,
+            level: "   ",
+        },
+    );
+    assert_eq!(
+        bit7_gate_findings(&rows, rd_band()),
+        vec![ScopeFinding::Bit7GateUnsourced { chain: "C12" }],
+        "a gate whose level is blank is a grade nobody has to maintain"
     );
 
     // The retirement leg: give the gating chain an observer and the cited-only
