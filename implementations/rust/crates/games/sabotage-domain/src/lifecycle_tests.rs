@@ -1,0 +1,586 @@
+//! P87a: the domain plays a whole game with **no board in the room**.
+//!
+//! `sabotage-domain` has zero dependencies (its `Cargo.toml` `[dependencies]`
+//! is empty), so nothing here can reach an emulator — but until P87a that fact
+//! was only structural: every witness of what a [`Game`] does compared itself to
+//! `sabotage-semantic`'s board, so the board was still load-bearing for knowing
+//! whether the domain *plays* at all. This module asks the other question, the
+//! one the end state of this crate is about: given nothing but a high score, a
+//! scripted player, and its own rules, does one [`Game`] value live, score, die,
+//! print, restart, and go on living — and does it do the same thing twice?
+//!
+//! Two witnesses:
+//!
+//! * [`six_board_free_lives_print_the_score_they_died_with`] rides 6,000 frames
+//!   (six deaths, six restarts) and pins what the run contains: the frame each
+//!   life ended on and the score it died with, the page each death printed, that
+//!   every printed cell is Apple II text (bit 7 set), that the high score never
+//!   falls, that every entity class the rules own gets on the board, that the
+//!   sound pair moves, and that a parked key loop writes nothing.
+//! * [`a_board_free_ride_replays_itself_state_after_state`] runs the same script
+//!   twice and re-seats a mid-run session with [`Game::into_parts`]/[`Game::new`].
+//!   It grades the **state**, not a picture of it: every field of the re-seated
+//!   snapshot byte for byte, then a fingerprint of the snapshot at every one of the
+//!   thousand frames after the fork. That difference matters — this witness used to
+//!   compare page digests only and passed while `Game::new` quietly zeroed the wave
+//!   counter, which needs ~768 frames to reach the page at all (measured by
+//!   mutation, P87a). It also measures the one thing the boundary really drops: the
+//!   40-column printout is not in [`crate::DomainSnapshot`], so a session adopted
+//!   mid-game shows nothing until the death reprint rebuilds it, which takes 46
+//!   frames from this fork. Both halves are pinned, so a change in either direction
+//!   is a fact and not a surprise.
+//!
+//! What this module does **not** prove: that any of it matches the Apple II.
+//! That is what the `sabotage-semantic` rides are for, and they pin the same
+//! rules frame by frame against the board. A board-free run can only be checked
+//! against a replay of itself and against the invariants it cannot violate; the
+//! long-run verdict against the machine is still open.
+
+use crate::game::{Game, OpeningInput};
+use crate::input::GunInput;
+use crate::restart::{LateEntryInput, RestartInput, RestartOutcome};
+use crate::score::Bcd16;
+use crate::state::DomainSnapshot;
+use crate::text::TextPage;
+
+/// The `$C000` byte the steer key answers with at `$4044` (`Y` strobes as `$D9`).
+const STEER_KEY: u8 = 0xd9;
+/// What a front end with **parked** paddles hands `late_entry_step`: `$34` is
+/// `read_paddle_value(0)`, and `$FF` is what the key loop leaves in X.
+const PARKED_LATE: LateEntryInput = LateEntryInput { x: 0xff, a: 0x34 };
+/// The saved game the machine restores from battery-backed RAM before the
+/// attract loop, which is the one thing a cold open inherits rather than computes.
+const SAVED_HIGH: Bcd16 = Bcd16::new(0x34, 0x12);
+/// Frames of the long ride: enough for six lives, short enough to stay a unit test.
+const RIDE_FRAMES: u32 = 6_000;
+/// How long the scripted player leaves the key loop spinning before answering.
+const PARKED_PER_DEATH: u32 = 3;
+
+/// The scripted player: two frames of left, two of right, one fire, three of
+/// nothing — the same eight-frame cycle `sabotage-semantic`'s device rides use,
+/// so the two stimulus classes are comparable.
+fn scripted_key(frame: u32) -> Option<u8> {
+    match frame % 8 {
+        0 | 1 => Some(0x44),
+        2 | 3 => Some(0x46),
+        4 => Some(0x20),
+        _ => None,
+    }
+}
+
+/// The opening frame of a cold game, produced by the domain alone.
+fn cold_open() -> Game {
+    Game::opening(
+        SAVED_HIGH,
+        OpeningInput {
+            restart: RestartInput {
+                keyboard: STEER_KEY,
+                paddle_counts: [0, 0],
+            },
+            late: PARKED_LATE,
+            frame: GunInput::default(),
+        },
+    )
+}
+
+/// One life's end, as the run itself reports it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Death {
+    /// The frame whose tick raised the restart latch.
+    frame: u32,
+    /// The score the life died with, as the printout shows it.
+    score: u16,
+    /// The high score in force at that print.
+    high: u16,
+    /// The HIRES page the life ended on — the residue the next life opens with.
+    page: u32,
+}
+
+/// Everything a board-free ride leaves behind for a pin table to hold.
+struct Ride {
+    deaths: Vec<Death>,
+    /// The HIRES digest after every frame, including the parked ones.
+    digests: Vec<u32>,
+    /// The full frame-boundary state after every frame (see [`frame_fingerprint`]).
+    states: Vec<u64>,
+    /// The snapshot alone after every frame (see [`snapshot_fingerprint`]) - the
+    /// part a save game built on [`Game::into_parts`] actually carries.
+    snapshots: Vec<u64>,
+    /// Frame boundaries where the printout the session shows is **not** what the
+    /// live score pair would print: the page is stale memory, as on the machine.
+    stale_prints: u32,
+    write_frames: u32,
+    parked_frames: u32,
+    distinct_sounds: usize,
+    lit_flier_frames: u32,
+    max_live: [usize; 5],
+    final_high: u16,
+    mode_counter: u16,
+}
+
+/// One number carrying the **whole** frame-boundary state: every snapshot field,
+/// the text page if one is mounted, and the HIRES page.
+///
+/// The replay witness used to compare page digests alone, and that turned out to be
+/// blind. A session re-seated with one snapshot field corrupted can go on printing
+/// the same page for a long time, because most state reaches the page only
+/// indirectly - `heli_mode_counter` has to run ~768 frames before it moves a wave -
+/// so a page-only witness passes while the save game is already wrong. Reading the
+/// state instead makes the witness grade the thing the claim is actually about.
+/// The page digest is the single lossy part, folded in for size; nothing else here
+/// is a projection.
+fn frame_fingerprint(game: &Game) -> u64 {
+    let mut hash = snapshot_fingerprint(game.snapshot());
+    if let Some(text) = game.text() {
+        hash = fold(hash, &text.displayed());
+    }
+    fold(hash, &game.page().page_digest().to_le_bytes())
+}
+
+/// The same reading without the printout or the page: what a save game made of
+/// [`DomainSnapshot`] plus a [`crate::Screen`] is able to carry.
+fn snapshot_fingerprint(snapshot: &DomainSnapshot) -> u64 {
+    fold(0xcbf2_9ce4_8422_2325, format!("{snapshot:?}").as_bytes())
+}
+
+/// FNV-1a, 64-bit.
+fn fold(mut hash: u64, bytes: &[u8]) -> u64 {
+    for byte in bytes {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0100_0000_01b3);
+    }
+    hash
+}
+
+/// Ride `frames` frames of the scripted player, starting at frame number
+/// `frame0` (only the script cares). The session answers its own key loops:
+/// a parked pass reports [`RestartOutcome::StillWaiting`] and must change
+/// nothing, then the steer key restarts the world in place.
+fn ride(game: &mut Game, frames: u32, frame0: u32) -> Ride {
+    let mut latched = STEER_KEY;
+    let mut deaths = Vec::new();
+    let mut digests = Vec::with_capacity(frames as usize);
+    let mut states = Vec::with_capacity(frames as usize);
+    let mut snapshots = Vec::with_capacity(frames as usize);
+    let mut stale_prints = 0u32;
+    let mut write_frames = 0u32;
+    let mut parked_frames = 0u32;
+    let mut sounds = std::collections::BTreeSet::new();
+    let mut lit_flier_frames = 0u32;
+    let mut max_live = [0usize; 5];
+    let mut high_water = game.snapshot().high_score.value();
+    let mut parked = 0u32;
+
+    for index in 0..frames {
+        let frame = frame0 + index;
+        let snapshot = game.snapshot();
+        sounds.insert(snapshot.sound_pair);
+        snapshots.push(snapshot_fingerprint(snapshot));
+        if let Some(printed) = game.text() {
+            let mut fresh = TextPage::new();
+            fresh.print_title(snapshot.score, snapshot.high_score);
+            stale_prints += u32::from(printed.displayed() != fresh.displayed());
+        }
+        let live = [
+            snapshot.shells.iter().filter(|s| s.active != 0).count(),
+            snapshot.fliers.iter().filter(|f| f.status != 0).count(),
+            snapshot.paras.iter().filter(|p| p.status != 0).count(),
+            snapshot.bombs.iter().filter(|b| b.status != 0).count(),
+            snapshot.shrapnel.iter().filter(|s| s.status != 0).count(),
+        ];
+        for (slot, count) in max_live.iter_mut().zip(live) {
+            *slot = (*slot).max(count);
+        }
+        lit_flier_frames += u32::from(
+            snapshot
+                .fliers
+                .iter()
+                .any(|flier| flier.status != 0 && flier.old_status != 0),
+        );
+        assert!(
+            snapshot.high_score.value() >= high_water,
+            "frame {frame}: the high score fell from {high_water} to {}",
+            snapshot.high_score.value()
+        );
+        high_water = snapshot.high_score.value();
+
+        let before_page = game.page().page_digest();
+        let before_text = game.text().map(|text| text.displayed());
+
+        if snapshot.restart_pending {
+            if parked < PARKED_PER_DEATH {
+                parked += 1;
+                parked_frames += 1;
+                assert_eq!(
+                    game.restart_frame(
+                        RestartInput {
+                            keyboard: 0,
+                            paddle_counts: [0, 0],
+                        },
+                        PARKED_LATE,
+                        GunInput::default(),
+                    ),
+                    RestartOutcome::StillWaiting,
+                    "frame {frame}: the key loop ran a frame body it does not have"
+                );
+                assert_eq!(
+                    game.page().page_digest(),
+                    before_page,
+                    "frame {frame}: a parked key-loop pass drew or erased"
+                );
+                assert_eq!(
+                    game.text().map(|text| text.displayed()),
+                    before_text,
+                    "frame {frame}: a parked key-loop pass printed"
+                );
+                digests.push(game.page().page_digest());
+                states.push(frame_fingerprint(game));
+                continue;
+            }
+            // The life is over and the death frame has already printed (P86a):
+            // the printout must be the live pair, and printable text.
+            let printed = game
+                .text()
+                .unwrap_or_else(|| panic!("frame {frame}: the death frame printed nothing"))
+                .displayed();
+            let score = game.snapshot().score;
+            let high = game.snapshot().high_score;
+            let mut expected = TextPage::new();
+            expected.print_title(score, high);
+            assert_eq!(
+                printed,
+                expected.displayed(),
+                "frame {frame}: the printout is not the live score pair"
+            );
+            assert!(
+                printed.iter().all(|cell| cell & 0x80 != 0),
+                "frame {frame}: a printed cell lost bit 7, which Apple II text needs to be lit"
+            );
+            deaths.push(Death {
+                frame,
+                score: score.value(),
+                high: high.value(),
+                page: before_page,
+            });
+            parked = 0;
+            assert_eq!(
+                game.restart_frame(
+                    RestartInput {
+                        keyboard: STEER_KEY,
+                        paddle_counts: [0, 0],
+                    },
+                    PARKED_LATE,
+                    GunInput::default(),
+                ),
+                RestartOutcome::Restarted,
+                "frame {frame}: the steer key was refused after a death"
+            );
+            latched = STEER_KEY;
+            digests.push(game.page().page_digest());
+            states.push(frame_fingerprint(game));
+            continue;
+        }
+
+        if let Some(key) = scripted_key(frame) {
+            latched = 0x80 | key;
+        }
+        game.tick(GunInput {
+            keyboard: latched,
+            paddle_count: 0,
+            paddle_buttons: [false, false],
+        });
+        // The frame body clears the strobe bit while the latch keeps the key,
+        // which is what the bus does to `$C000` when the frame reads `$C010`.
+        latched &= 0x7f;
+        let after = game.page().page_digest();
+        write_frames += u32::from(after != before_page);
+        digests.push(after);
+        states.push(frame_fingerprint(game));
+    }
+
+    Ride {
+        deaths,
+        digests,
+        states,
+        snapshots,
+        stale_prints,
+        write_frames,
+        parked_frames,
+        distinct_sounds: sounds.len(),
+        lit_flier_frames,
+        max_live,
+        final_high: game.snapshot().high_score.value(),
+        mode_counter: game.snapshot().heli_mode_counter,
+    }
+}
+
+/// The ride, measured (not estimated): every number below is a reading of this
+/// deterministic run, and a silent move in any of them means a rule, an order, or
+/// a gate changed. The machine-side witnesses in `sabotage-semantic` are what tie
+/// these readings to the Apple II; what they do **not** cover is a run this long,
+/// so a divergence that only shows up over six lives would be caught here first
+/// and could then be re-checked against the board.
+const PIN_DEATH_FRAMES: [u32; 6] = [1050, 2109, 2670, 3479, 4572, 5301];
+/// The score each of those six lives died with. Two of them are not zero: the
+/// scripted player's fire key did kill something, so the printouts below are not
+/// all the same page and the reprint is not being graded against a constant.
+const PIN_DEATH_SCORES: [u16; 6] = [0, 1, 0, 2, 0, 0];
+/// The HIRES page each life ended on — the residue the next life opens with.
+const PIN_DEATH_PAGES: [u32; 6] = [
+    3_190_923_718,
+    3_872_224_628,
+    3_269_983_829,
+    16_369_224,
+    2_395_151_367,
+    2_502_420_013,
+];
+/// The page the run leaves behind after 6,000 frames.
+const PIN_FINAL_PAGE: u32 = 1_894_730_493;
+/// Frames that changed the page, frames spent parked in a key loop, distinct
+/// sound pairs seen, frames with a flier drawn on two consecutive frames, and
+/// the most shells / fliers / paras / bombs / shrapnel ever live at once.
+const PIN_WRITE_FRAMES: u32 = 5_571;
+const PIN_LIT_FLIER_FRAMES: u32 = 4_088;
+const PIN_DISTINCT_SOUNDS: usize = 24;
+/// Shells / fliers / paras / **bombs** / shrapnel, most live at once.
+///
+/// The zero in the fourth slot is a reading, not a hole in the model: a bomb can
+/// only drop during the **bomber phase** (`$6928`, [`crate::rules::bomb_drop_gate_open`]),
+/// and that phase opens at the wave flip — six waves, one per ~768 frames of
+/// `heli_mode_counter` (`$42E3:$42E2`), so ~4,608 frames *without dying*, while
+/// `init_game` zeroes the counter on every restart. This script's lives end at
+/// ~1,050 frames, so the phase is unreachable from here — which is exactly why
+/// the board-side rides seed a bomber wave (`seed_bomber_wave`) instead of waiting
+/// for one. Open question this pins down rather than hides: **what does a natural
+/// game have to look like before it ever drops a bomb**, given that the gun died
+/// six times in this run with no bomb on the board.
+const PIN_MAX_LIVE: [usize; 5] = [3, 4, 7, 0, 14];
+/// The difficulty-progression counter, still counting after six lives.
+const PIN_MODE_COUNTER: u16 = 699;
+/// The whole frame-boundary state at the end of the ride, and how many of the
+/// 6,000 boundaries were distinct. The count is the witness's own non-vacuity:
+/// a reading that changed only on the 6 restarts would pin nothing.
+const PIN_FINAL_STATE: u64 = 4_011_990_053_542_839_233;
+const PIN_DISTINCT_STATES: usize = 5_982;
+/// Frame boundaries where the printout the session holds is not what the live
+/// score pair prints — i.e. the 40-column page is **stale memory**, exactly as the
+/// machine's `$0400-$07FF` is stale during play (no store into it while a game
+/// runs, per `domain_text_author_tests`). Over a third of the ride is spent
+/// showing a score that is no longer the live one, so the printout is state, and
+/// it is state that [`crate::DomainSnapshot`] does not carry.
+const PIN_STALE_PRINT_FRAMES: u32 = 2_178;
+
+#[test]
+fn six_board_free_lives_print_the_score_they_died_with() {
+    let mut game = cold_open();
+    let run = ride(&mut game, RIDE_FRAMES, 0);
+
+    let frames: Vec<u32> = run.deaths.iter().map(|death| death.frame).collect();
+    let scores: Vec<u16> = run.deaths.iter().map(|death| death.score).collect();
+    let pages: Vec<u32> = run.deaths.iter().map(|death| death.page).collect();
+    assert_eq!(frames, PIN_DEATH_FRAMES, "which lives end, and when");
+    assert_eq!(scores, PIN_DEATH_SCORES, "what each life dies owning");
+    assert_eq!(pages, PIN_DEATH_PAGES, "the page each life ends on");
+    assert_eq!(
+        *run.digests.last().expect("the ride ran"),
+        PIN_FINAL_PAGE,
+        "the page the ride ends on"
+    );
+    assert_eq!(
+        (run.write_frames, run.distinct_sounds, run.mode_counter),
+        (PIN_WRITE_FRAMES, PIN_DISTINCT_SOUNDS, PIN_MODE_COUNTER),
+        "the ride painted nothing, played nothing, or progressed nothing"
+    );
+    assert_eq!(
+        run.parked_frames,
+        u32::from(PARKED_PER_DEATH as u8) * PIN_DEATH_FRAMES.len() as u32,
+        "every death should have been parked on, and nothing else parked"
+    );
+    assert_eq!(
+        run.max_live, PIN_MAX_LIVE,
+        "the entity classes the run reached"
+    );
+    assert!(
+        run.lit_flier_frames >= PIN_LIT_FLIER_FRAMES,
+        "the fliers were drawn on {} frames, not a live game's {}",
+        run.lit_flier_frames,
+        PIN_LIT_FLIER_FRAMES
+    );
+
+    let mut distinct = run.states.clone();
+    distinct.sort_unstable();
+    distinct.dedup();
+    assert_eq!(
+        run.states[run.states.len() - 1],
+        PIN_FINAL_STATE,
+        "the state the ride ends in is not the pinned one"
+    );
+    assert_eq!(
+        distinct.len(),
+        PIN_DISTINCT_STATES,
+        "the state reading this ride pinned is not as discriminating as it was"
+    );
+    assert_eq!(
+        run.stale_prints, PIN_STALE_PRINT_FRAMES,
+        "the printout a session carries is stale on a third of its frames; if that changed, \
+         something now refreshes it - and the save-game hole below may have closed"
+    ); // The non-vacuous parts, spelled out so the pin table cannot hide them.
+    assert!(
+        scores.iter().any(|score| *score != 0),
+        "a ride in which nothing ever dies scoring cannot test what gets printed"
+    );
+    assert!(
+        scores.windows(2).any(|pair| pair[0] != pair[1]),
+        "the six deaths should not all print the same page"
+    );
+    assert_eq!(
+        run.deaths
+            .iter()
+            .map(|death| death.high)
+            .collect::<Vec<_>>(),
+        vec![SAVED_HIGH.value(); PIN_DEATH_FRAMES.len()],
+        "no life beat the restored high score, so the printed high is the saved one"
+    );
+    assert_eq!(
+        run.final_high,
+        SAVED_HIGH.value(),
+        "six lives scoring a handful of points never beat the saved high score: the frame by \
+         frame monotonicity says it never fell, and this says there was never anything to promote"
+    );
+    // Two different scores really do print two different pages — otherwise the
+    // "the printout is the live pair" assertion above would be vacuous.
+    let mut zero = TextPage::new();
+    zero.print_title(Bcd16::ZERO, SAVED_HIGH);
+    let mut one = TextPage::new();
+    one.print_title(Bcd16::from_value(1), SAVED_HIGH);
+    assert_ne!(
+        zero.displayed(),
+        one.displayed(),
+        "the score digits are not on the page the death prints"
+    );
+}
+
+/// The replay half of the same claim, and the one a front end actually needs: the
+/// state at a frame boundary is a save game. Two cold opens of the same script are
+/// identical frame by frame, and a session re-seated mid-run with
+/// [`Game::into_parts`]/[`Game::new`] keeps playing the same game across the death
+/// boundary that falls inside the tail — in state, not just in what the page looks
+/// like. The one exception is measured rather than glossed: the printout is not in
+/// the snapshot, so the re-seated session is blind for the frames up to the death
+/// reprint.
+#[test]
+fn a_board_free_ride_replays_itself_state_after_state() {
+    const REPLAY_FRAMES: u32 = 2_000;
+    /// Deliberately before the first death (the latch rises at frame 1046), so the
+    /// tail crosses it.
+    const FORK_AT: u32 = 1_000;
+    /// How many boundaries the dropped printout stays visible for: from the fork to
+    /// the tick that rebuilds it, which is the death frame's reprint, not the frame
+    /// where the scripted player answers the key loop (that is three frames later,
+    /// because [`ride`] parks on the latch three times before answering).
+    const PIN_PRINT_LOSS_FRAMES: usize = 46;
+    const PIN_PRINT_LOSS_LAST: u32 = 1_045;
+
+    let mut whole = cold_open();
+    let first = ride(&mut whole, REPLAY_FRAMES, 0);
+    assert!(
+        !first.deaths.is_empty(),
+        "the replay would be vacuous without a death inside it"
+    );
+
+    let mut repeat = cold_open();
+    let second = ride(&mut repeat, REPLAY_FRAMES, 0);
+    assert_eq!(
+        first.digests, second.digests,
+        "the same script and start state did not produce the same page"
+    );
+    assert_eq!(
+        first.deaths, second.deaths,
+        "the same script and start state did not end the same lives"
+    );
+    assert_eq!(
+        first.states, second.states,
+        "the same script left a different state, even where the page looked the same"
+    );
+
+    // --- hand a running session through the save-game boundary and back ---
+    let mut head = cold_open();
+    let before = ride(&mut head, FORK_AT, 0);
+    assert_eq!(
+        before.digests,
+        first.digests[..FORK_AT as usize],
+        "the head of the split run left the whole run"
+    );
+    assert_eq!(
+        frame_fingerprint(&head),
+        first.states[FORK_AT as usize - 1],
+        "the fork instant is not a frame boundary the unbroken run also stood at"
+    );
+    let carried_text = head.text().cloned();
+    let (snapshot, page) = head.into_parts();
+    // What the boundary promises to carry, compared byte for byte instead of
+    // through a digest: a field lost on the round trip is silent otherwise.
+    let (carried_snapshot, carried_page) = (snapshot.clone(), page.clone());
+    let mut tail = Game::new(snapshot, page);
+    assert_eq!(
+        tail.snapshot(),
+        &carried_snapshot,
+        "[`Game::into_parts`] and [`Game::new`] did not hand back the same world"
+    );
+    assert_eq!(
+        tail.page().page(),
+        carried_page.page(),
+        "the save game lost a HIRES byte on the round trip"
+    );
+    let reseeded_text = tail.text().cloned();
+
+    let after = ride(&mut tail, REPLAY_FRAMES - FORK_AT, FORK_AT);
+    assert_eq!(
+        after.digests,
+        first.digests[FORK_AT as usize..],
+        "a session re-seated at frame {FORK_AT} did not replay the rest of the ride"
+    );
+    // The teeth the page-only witness lacked. A page digest cannot see a snapshot
+    // field that needs hundreds of frames to reach the page, so the old witness
+    // compared what the run *looks like*; this compares what it *is*, which is the
+    // difference between a replay witness and a tautology.
+    assert_eq!(
+        after.snapshots,
+        first.snapshots[FORK_AT as usize..],
+        "a session re-seated at frame {FORK_AT} drifted in state the page cannot show"
+    );
+    // The boundary loses exactly one thing, and the loss is measured rather than
+    // argued away: the 40-column printout is not in the snapshot, so a session
+    // re-seated from a snapshot starts pageless - which is what [`Game::new`] says
+    // it does. The unbroken session keeps showing the last thing it printed; the
+    // re-seated one shows nothing until the death boundary rebuilds the printout
+    // from the live pair, after which the two are indistinguishable again.
+    assert!(
+        carried_text.is_some(),
+        "the unbroken session should have carried a printout into the fork"
+    );
+    assert!(
+        reseeded_text.is_none(),
+        "adopting a mid-game snapshot was expected to start pageless"
+    );
+    let lost: Vec<u32> = (0..after.states.len())
+        .filter(|i| after.states[*i] != first.states[FORK_AT as usize + *i])
+        .map(|i| FORK_AT + u32::try_from(i).expect("frame count fits a u32"))
+        .collect();
+    assert_eq!(
+        lost.len(),
+        PIN_PRINT_LOSS_FRAMES,
+        "the printout a save game drops is now visible for {} frames instead of {PIN_PRINT_LOSS_FRAMES}",
+        lost.len()
+    );
+    assert_eq!(
+        (lost.first().copied(), lost.last().copied()),
+        (Some(FORK_AT), Some(PIN_PRINT_LOSS_LAST)),
+        "the printout loss should start at the fork itself and end at the death reprint"
+    );
+    assert_eq!(
+        after.deaths.len(),
+        first.deaths.iter().filter(|d| d.frame >= FORK_AT).count(),
+        "the split ride ended a different number of lives after the fork"
+    );
+}
