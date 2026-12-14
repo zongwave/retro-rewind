@@ -1,5 +1,19 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-14 P77k sabotage-domain D4 第七十九片（**域内零改动**，纯语义侧）：**重启后"第一帧起"整页锁步 240 帧**——状态账本全程为空，第一处页面漂移被逐字节归因到 `$4BCB` 的无伞伞兵身（语义 +1 用例＋1 ignored 探针）
+
+- **上一批远端**：P77j ＝ `7c686d5`（`init_game` 页面尾巴进域，整页由域自造）。入库路线不变（私有 clone `/tmp/apple-clone`；共享 checkout 的 `.git` 对本会话只读 ⇒ 验字节在 clone 里比 `origin/main:路径` 与共享区文件的 `git hash-object`）。
+- **动机（P77j 候选 (c)）**：P77i/P77j 之后所有持页对账都从 `Screen::from_page(机器页面)` 起手，等于每帧把机器的答案抄回域——那只能证明"例程算法对"，不能证明"页面作为状态对"。本批把句柄换掉：`post_restart_sweep` 让域从 `restart_step_with_page` 自造的页面出发，**永不回读 `$2000-$3FFF`**，两侧各自演化、逐帧比整页 8 KiB，并把**页面漂移**与**状态字段分歧**记成两本账。
+- ★**头号证据（两本账分开）**：帧 **0-50 整页零漂移**、240 帧里**状态分歧恒空**；第一处漂移＝帧 **51**、**6 字节 / 6 连续行 / 单页列**，之后每帧整块下滑 3 行，帧 57 起变 10 字节。`the_post_restart_page_holds_until_a_paratrooper_draws_itself` 钉这三件事，`observe_the_post_restart_page_drift`（ignored）留作复测打印。
+- ★**归因方式＝同帧机器 RAM 当证人**，不是形状联想：漂移帧把 `(行,列,机器字节,域字节)` 全列出，并把 `$436D` 八槽里 status/old_status 非零的记录原样钉住（`[0x84,0x85,7,17,14]`＝status/old_status/列/`y`/`old_y`）。六格＝**行 `old_y+4 … old_y+9`、列 7**，逐格 `机器 = 域 ^ mask`，mask `$08/$3E/$5D/$1C/$14/$22` ＝ `$4BDB`/`$4C41`/`$4C8E` ⇒ 写入者只能是 `update_paras` 里的 `$4BCB draw_para_no_chute`。下一刀有地址、有几何、有 mask 表。
+- ★**机器新事实（伞兵精灵＝一列 10 字节，两腿各跑两遍）**：`update_paras` 每条记录**先擦旧位置再画新位置**（`$4B7A` 用 `old_status`/`old_ypos`、`$7E←1`；`$4B97` 用 `status`/`ypos`、`$7E←0`），腿由 **status 的 bit7** 选：有伞 `$4BE0` 十字节 `$1C/$3E/$7F/$41/$2A/$3E`＋`$5D/$1C/$14/$22`；无伞 `$4BCB` 只写后 6 字节（开头四个 `INX` 把行基推到 `y+4`）。行号沿 `$4D5E`/`$4E1E` 逐行 `INX`＋1、列恒为记录 `x` ⇒ 未建模伞兵必然长成"单列 6/10 行"。画遍走 `$4C8E`，每格写前若目标字节非零先 `jsr $4CE6 check_fall_hit`（伞碰伞→对方 status 置 `$FF`＋`explode_para`），**擦遍不走这段** ⇒ 同一张 mask、两种副作用。另一条读数：status 每帧 `DEC`（`$4AF9`）从 `$82` 走到 `$7F` 时 **bit7 自己掉**，无伞身又变回有伞身（＝帧 57 起 foreign 6→10 的那一刻）；玩法语义不属本批。
+- ★**夹具口径（两处"合法种子"是必需的，不是修饰）**：`seed_machine` 播的垃圾会**活过 restart**——para 区 `$436D`（init 不清 para）会造出"列 195 的伞兵"、破片 live x-pixel 数组 `$5850`（`$5D1F-$5D48` 只清 11/12 个数组）会造出 sub-column 7，两者都是机器帧不可能出现的状态、域正确拒绝 ⇒ sweep 里把 para 区播 0、`$5850..+14` 播 3（理由写在注释里）。机器侧还要**真按键**：`restart_step_with_page` 只推进域，机器仍停在 `$4044`，故 frame 0 前 `m.key_down(0xd9)`、`run_frame` 后才 `key_up`。
+- 门禁：**domain lib 340**／**semantic lib 385 pass＋3 ignored（384+1；ignored 三条＝`domain_bomb_page_sweep_tests` 2＋本批探针 1）**／`golden`·`smoke`·`tape_digest` 各 1／fmt `--check` 净（顺带把 `domain_gun_timer_tests.rs` 一处 `assert_eq!` 补回 rustfmt 规范形：`fn_call_width` 60 超限，`origin/main` 那一行是 fmt-dirty）／clippy 两 crate 我名下 0。
+- 本批**不**证明：★残差**没有归零**——本批只点名不负责消掉（P77i 的"接入即塌缩"是下一批的验收口径）；★`$4BE0` 有伞腿、`$4C8E` 的 `check_fall_hit` 副作用、`$7E` 开关只被观测，域内仍无伞兵画手；★"帧 51/槽 0/列 7"是这张夹具（垃圾页＋`0xd9`＋`quiet_input`）的读数，不是玩法结论；★文本页仍域外；★`domain_tick_frame_tests` 的 8 种子自然玩法照旧走 pageless `tick`。
+- **下一批候选（P77l）**：(a) **`$4BCB`/`$4BE0` 两腿进域并接进 `update_paras` 的擦/画两点**，验收＝本批这条 sweep 的残差从"帧 51 起 189 帧"塌缩（首选，头号证据口径）；(b) sidecar 的 `domain_page_long_sweep_tests`（P77j-a，同一条残差在八种子 50-197 帧、以及地面带 175+ 的第二族残差）已绿，单独一笔入库；(c) 8 种子族整体搬到 `tick_with_screen`；(d) 页外 RAM 真写。
+- **写集**：`sabotage-semantic/src/domain_restart_tests.rs`（`DriftFrame` 证人＋`post_restart_sweep` 改双账＋1 钉值用例＋1 ignored 探针）＋ `domain_gun_timer_tests.rs`（仅 fmt）＋评估文档 P77k 段＋本段。**没碰** `doubledragon_js/**`、`double-dragon-ii/**`、仓库根 `HANDOFF.md`、`crates/machine/**`；域 crate 与 README 一字未动（本批无域内 API）。
+
+
 ## 2026-12-14 P77j sabotage-domain D4 第七十八片：**新游戏页面的四个写入者一起进域**——`init_game` 的页面尾巴 `$5D8B-$5DE6` 变成 `Screen::init_page_pass`＋`restart_step_with_page`，头号证据＝**整页 8 KiB 由域自造并与机器逐字节相同**（域 +4／语义 +2）
 
 - **上一批远端**：P77i ＝ `c008969`（flier 两腿接帧，foreign 归零）。入库路线不变（私有 clone `/tmp/apple-clone`；共享 checkout 的 `.git` 对本会话只读，连 `git fetch` 都写不进 FETCH_HEAD ⇒ 验字节一律在 clone 里比 `origin/main:路径` 与共享区文件的 `git hash-object`）。

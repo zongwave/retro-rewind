@@ -426,7 +426,10 @@ fn a_spent_pedestal_flag_holds_through_the_explode_edge() {
         board.gun_base_drawn,
         "the gated edge cleared or re-ran the pedestal flag"
     );
-    assert_eq!(board.gun_timer, 0x63, "the gate does not touch the timer reload");
+    assert_eq!(
+        board.gun_timer, 0x63,
+        "the gate does not touch the timer reload"
+    );
     assert_eq!(board.gun_angle, 0);
     assert_eq!(board.old_gun_angle, 0);
     assert!(board.shrapnel.iter().any(|fragment| fragment.is_active()));

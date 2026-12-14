@@ -18,10 +18,13 @@
 //! restart write or a surviving seed byte. The still-wait cases (no key,
 //! stray key) run one key-loop pass and diff the untouched board.
 
-use crate::{SemanticMachine, KEYLOOP};
+use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
+use crate::flier_windows::{flier_bmp_windows, flier_leg_art};
+use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
-    restart_step, restart_step_with_page, RestartInput, RestartOutcome, Screen, HIRES_PAGE_BASE,
-    HIRES_PAGE_SIZE,
+    hires_line, late_entry_step, restart_step, restart_step_with_page, tick_with_screen,
+    update_game_with_screen, LateEntryInput, PageFrame, RestartInput, RestartOutcome, Screen,
+    HIRES_PAGE_BASE, HIRES_PAGE_SIZE, HIRES_ROWS,
 };
 
 const LATE_ENTRY: u16 = 0x40dd;
@@ -411,4 +414,256 @@ fn the_fresh_page_is_still_the_pages_at_late_entry() {
         at_late_entry.as_slice(),
         "the reload tail ($405F-$40B1) was assumed to write no page byte"
     );
+}
+/// Every usable page byte as (row, column, offset): `hires_line` is the only law
+/// that reaches the page, so walking rows and columns covers the 7,680 bytes any
+/// writer can touch and leaves the 512 holes of each bank alone.
+fn page_cells() -> Vec<(u16, u16, usize)> {
+    let mut cells = Vec::new();
+    for row in 0..HIRES_ROWS as u16 {
+        let base = hires_line(row as u8) - HIRES_PAGE_BASE;
+        for column in 0..40u16 {
+            cells.push((row, column, usize::from(base) + usize::from(column)));
+        }
+    }
+    cells
+}
+
+/// One frame in which the two pages disagree.
+///
+/// `cells` lists every page byte the sides disagree on, in row-major order,
+/// with both readings; `paras` is the machine's live paratrooper census at that
+/// exact moment (`status`, `old_status`, `x_column`, `y`, `old_y`), dead slots
+/// dropped. The witness is deliberately the *machine's own* RAM: attribution
+/// then means "the drifted bytes are what some record in the machine would
+/// write", not "the author believes a sprite is there".
+#[derive(Debug, Clone)]
+struct DriftFrame {
+    frame: u32,
+    cells: Vec<(u16, u16, u8, u8)>,
+    paras: Vec<[u8; 5]>,
+}
+
+/// The restart transition on a garbage page, then `span` frames of lockstep in
+/// which the **domain's page is never re-seeded from RAM**: each side evolves
+/// its own page and the two are compared whole, every frame. Returns every
+/// drifted frame with its witness, plus the frames whose *state* fields
+/// disagreed — the two lists are separate on purpose, because "the page drifted
+/// while the state did not" is the reading this sweep exists to produce.
+fn post_restart_sweep(span: u32) -> (Vec<DriftFrame>, Vec<(u32, Vec<String>)>) {
+    let mut m = SemanticMachine::new();
+    assert_eq!(
+        m.boot_to_title(None),
+        KEYLOOP,
+        "cold boot missed the key loop"
+    );
+    seed_machine(&mut m);
+    // The paratrooper region needs its own, *legal* seed here: `init_game` does
+    // not reset the paras, so the garbage `seed_machine` leaves behind survives
+    // the restart as a para at column 195 — a state no machine frame can hold,
+    // and the domain rightly refuses it. A fresh game's paras come from the
+    // previous game's reset, so zero is the honest seed for a sweep.
+    for offset in 0..PARA_REGION {
+        m.poke(PARA_BASE + offset, 0);
+    }
+    // Same reason for the shrapnel's live x-pixel array: `$5D1F-$5D48` resets
+    // eleven of the twelve arrays and leaves `$5850` alone, so the 0x3c garbage
+    // seed would survive into the sweep and hand the fragment drawer sub-column
+    // position 7 — a value the machine's own `$539F`/`$53AB` wrap makes
+    // unreachable. Seed it the way the wrap leaves it.
+    for offset in 0..14 {
+        m.poke(SHR_BASE + offset, 3);
+    }
+    for offset in 0..HIRES_PAGE_SIZE as u16 {
+        m.poke(HIRES_PAGE_BASE + offset, 0xa5);
+    }
+    m.button_down(0, false);
+    m.button_down(1, false);
+    m.set_paddle(0, 0.0);
+    m.set_paddle(1, 0.0);
+
+    let mut snap = m.domain_snapshot();
+    snap.restart_pending = true;
+    let mut page = Screen::from_page(&[0xa5; HIRES_PAGE_SIZE]).expect("a full page");
+    assert_eq!(
+        restart_step_with_page(
+            &mut snap,
+            RestartInput {
+                keyboard: 0xd9,
+                paddle_counts: [0, 0],
+            },
+            &mut page,
+        ),
+        RestartOutcome::Restarted,
+        "the steer key did not restart"
+    );
+
+    let cells = page_cells();
+    let mut drift: Vec<DriftFrame> = Vec::new();
+    let mut state_diffs: Vec<(u32, Vec<String>)> = Vec::new();
+
+    // The machine has not seen the key yet — it is still parked in the key loop,
+    // and `run_frame` on frame 0 runs the whole transition (key loop pass,
+    // `init_game`, reload tail, late-entry header, frame body) back to `MAIN`.
+    m.key_down(0xd9);
+    // The restart frame enters the body without the frame head, page-carrying.
+    late_entry_step(&mut snap, LateEntryInput { x: 0xff, a: 0x34 });
+    for frame in 0..span {
+        let windows = flier_bmp_windows(&mut |addr| m.peek(addr), &snap.fliers);
+        let legs = flier_leg_art(&mut |addr| m.peek(addr), &snap.fliers);
+        {
+            let mut page_frame = PageFrame::new(&mut page, &windows, &legs);
+            if frame == 0 {
+                update_game_with_screen(&mut snap, &mut page_frame, quiet_input());
+            } else {
+                tick_with_screen(&mut snap, &mut page_frame, quiet_input());
+            }
+        }
+        let pc = m.run_frame(400_000);
+        m.key_up();
+        assert_eq!(
+            pc, MAIN,
+            "frame {frame}: the machine left the loop at ${pc:04X}"
+        );
+        let machine = m.domain_snapshot();
+        let field_diff = diff_fields(&snap, &machine);
+        if !field_diff.is_empty() {
+            state_diffs.push((frame, field_diff));
+        }
+        let mut disagree: Vec<(u16, u16, u8, u8)> = Vec::new();
+        for &(row, column, offset) in &cells {
+            let machine_byte = m.peek(HIRES_PAGE_BASE + offset as u16);
+            if machine_byte != page.page()[offset] {
+                disagree.push((row, column, machine_byte, page.page()[offset]));
+            }
+        }
+        if !disagree.is_empty() {
+            let paras = (0..8u16)
+                .map(|slot| {
+                    let base = PARA_BASE + slot * 5;
+                    [
+                        m.peek(base),
+                        m.peek(base + 1),
+                        m.peek(base + 2),
+                        m.peek(base + 3),
+                        m.peek(base + 4),
+                    ]
+                })
+                .filter(|record| record[0] != 0 || record[1] != 0)
+                .collect();
+            drift.push(DriftFrame {
+                frame,
+                cells: disagree,
+                paras,
+            });
+        }
+    }
+    (drift, state_diffs)
+}
+
+/// The six bytes the no-chute para leg `$4BCB` paints: `$08` at the row its
+/// four opening `INX` land on (the head, `$4BDB`), `$3E` one row lower
+/// (`$4C41`), then `$4C8E` — the draw leg's collision-checked tail — with
+/// `$5D`/`$1C`/`$14`/`$22`. All six sit in **one page column** on six
+/// consecutive rows, which is why an un-modelled para shows up as exactly this
+/// shape in a page diff.
+const PARA_BODY_MASKS: [u8; 6] = [0x08, 0x3e, 0x5d, 0x1c, 0x14, 0x22];
+
+/// Discovery probe for the post-restart sweep. Left ignored on purpose: it
+/// prints the first drift frames with their witness, and the pinned test below
+/// carries the reading.
+#[test]
+#[ignore = "P77k discovery: prints where the post-restart page first drifts"]
+fn observe_the_post_restart_page_drift() {
+    let (drift, state_diffs) = post_restart_sweep(240);
+    println!("drift frames: {}", drift.len());
+    for probe in drift.iter().take(8) {
+        let rows: Vec<u16> = probe.cells.iter().map(|cell| cell.0).collect();
+        let columns: Vec<u16> = probe.cells.iter().map(|cell| cell.1).collect();
+        println!(
+            "  frame {}: {} bytes, rows {:?}, columns {:?}, paras {:?}",
+            probe.frame,
+            probe.cells.len(),
+            rows,
+            columns,
+            probe.paras
+        );
+        for (row, column, machine_byte, domain_byte) in probe.cells.iter().take(6) {
+            println!(
+                "    row {row} column {column}: machine {machine_byte:02X} domain {domain_byte:02X} xor {:02X}",
+                machine_byte ^ domain_byte
+            );
+        }
+    }
+    println!("state-diff frames: {state_diffs:?}");
+}
+
+/// P77k headline: the page the restart **built** (P77j) stays the machine's page
+/// byte for byte for fifty-one frames of live play, and the first byte that
+/// moves is not a state bug — the state fields never disagree in the whole
+/// sweep. It is a writer the domain does not have yet, and the witness pins
+/// which one: the six bytes sit in one page column on six consecutive rows
+/// starting four rows below the row the live free-falling paratrooper entered
+/// the frame on, each exactly the machine's byte against a byte the domain left
+/// untouched, with the `$4BCB` mask table (`$08/$3E/$5D/$1C/$14/$22`) as the
+/// xor. So the drawer to build next is `draw_para_no_chute` and nothing else,
+/// and its geometry — one column, six rows, entry row plus four — is not a
+/// guess.
+#[test]
+fn the_post_restart_page_holds_until_a_paratrooper_draws_itself() {
+    let (drift, state_diffs) = post_restart_sweep(240);
+    assert!(
+        state_diffs.is_empty(),
+        "the domain state drifted at frames {:?}: {:?}",
+        state_diffs.iter().map(|entry| entry.0).collect::<Vec<_>>(),
+        state_diffs.first()
+    );
+    let probe = drift
+        .first()
+        .expect("no page drift in 240 frames would mean the para drawers are already modelled");
+    assert_eq!(
+        probe.frame,
+        51,
+        "first drift frame moved; earlier frames: {:?}",
+        drift.iter().map(|entry| entry.frame).collect::<Vec<_>>()
+    );
+    assert_eq!(
+        probe.cells.len(),
+        PARA_BODY_MASKS.len(),
+        "the first drift is {:?} — expected the six-byte para body",
+        probe.cells
+    );
+    let no_chute: Vec<[u8; 5]> = probe
+        .paras
+        .iter()
+        .filter(|record| record[0] & 0x80 != 0)
+        .cloned()
+        .collect();
+    assert_eq!(
+        no_chute,
+        // status / old_status / x_column / y / old_y, read out of the machine at
+        // that exact frame: one free-falling para (`$84` has bit 7 set, so the
+        // leg that runs is `$4BCB`, not `$4BE0`), column 7, and it entered the
+        // frame at row 14 — `old_y` is what `para_old_ypos` holds afterwards,
+        // because `$4ADB` restacks the ypos it just advanced into `y`.
+        [[0x84, 0x85, 7, 17, 14]],
+        "the attribution needs exactly one free-falling para in the machine at the first drift"
+    );
+    let [status, old_status, column, _y, entry_row] = no_chute[0];
+    for (index, &(row, page_column, machine_byte, domain_byte)) in probe.cells.iter().enumerate() {
+        assert_eq!(
+            (row, page_column),
+            (
+                u16::from(entry_row) + 4 + u16::try_from(index).expect("six rows fit a u16"),
+                u16::from(column)
+            ),
+            "drift cell {index} is off the para's body column: status {status:02X} old {old_status:02X}"
+        );
+        assert_eq!(
+            machine_byte,
+            domain_byte ^ PARA_BODY_MASKS[index],
+            "row {row} does not carry the $4BCB mask for offset {}",
+            index + 4
+        );
+    }
 }
