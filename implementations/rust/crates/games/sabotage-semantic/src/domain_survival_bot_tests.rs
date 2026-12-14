@@ -1328,3 +1328,85 @@ fn the_power_on_word_sweep_reports_its_own_lengths() {
         println!("word {seed:#06x}: exit frame {frames} at {pc:#06x}, bytes touched {touched}");
     }
 }
+
+/// Registered residue, found by [`the_power_on_word_sweep_finds_the_next_break`].
+///
+/// Word `$A5A5` rides **3,478 frames** of whole-game agreement and then breaks the
+/// **field** axis at frame 3479, on the same frame as the RNG: `rng_state`
+/// `domain=9606 / machine=43437`, and shrapnel slots 3, 4, 6 and 12 disagree in
+/// `x_pixel_x8`/`x_velocity`/`y`/`y_velocity`/`color`, with slot 12 also disagreeing
+/// in its four `old_*` mirrors (`domain 0/9/63/1`, `machine 7/38/37/0`).
+///
+/// That shape is a spawn, not an integration: the `old_*` mirrors are what a spawn
+/// copies in, so the two sides did not agree about which slot a burst went into,
+/// and `color` plus the RNG step count are the two readings a different number of
+/// `JSR $5BB8`/RNG steps would leave behind. Slots 3/4/6 keep identical `old_*` and
+/// differ only downstream of that, which is why the page axis never got to speak:
+/// the field assert runs first.
+///
+/// The test does not assert anything of its own - it rides the word and lets the
+/// in-ride panic carry the attribution. Registered rather than fixed, so the sweep
+/// can keep sweeping: see the P94b handling of `$291B` for the same bookkeeping
+/// (that one was root-caused and then folded back into the gate as a fourth case).
+#[test]
+#[ignore = "registered residue: word $A5A5 breaks the field axis at frame 3479"]
+fn the_word_a5a5_breaks_the_ride_at_frame_3479() {
+    let (frames, pc, touched) = board_ride_from_seed(0xa5a5, 6_200);
+    // Reached only if the residue is fixed underneath this test; the numbers are
+    // printed so the fixer can fold the word into the gate with a measured exit.
+    println!("word $A5a5 rode to {frames} at {pc:#06x}, {touched} page bytes touched");
+}
+
+/// The residue hunt: the same whole-game ride over a wider spread of power-on
+/// words, reported instead of asserted.
+///
+/// The gate ([`the_board_ride_holds_for_four_foreign_power_on_seeds`]) is a
+/// witness: the first word that breaks must stop the run. That is the wrong
+/// shape for a **hunt**, where one bad word would hide every word behind it, so
+/// each word is ridden inside [`std::panic::catch_unwind`] and its first
+/// failure message is printed. `word … rode to` is agreement all the way to that
+/// word's own game over; `word … BREAK` is the next thing to look at, and its
+/// text already carries the attribution (`page_break_report` names the column,
+/// the rows and the four-byte window; `diff_fields` names the fields).
+///
+/// The default panic hook is silenced for the duration: forty rides' worth of
+/// backtrace noise would bury the one line per word that matters. Run it alone
+/// with `-- --ignored --nocapture`, since the hook is process-wide.
+#[test]
+#[ignore = "residue hunt: prints one line per power-on word; run with --ignored --nocapture"]
+fn the_power_on_word_sweep_finds_the_next_break() {
+    /// Spread on purpose: bit-walks, nibble patterns and the odd words that the
+    /// four gate cases do not cover. `$0001/$1234/$291b/$8ace` belong to the gate.
+    const WORDS: [u16; 24] = [
+        0x0002, 0x00ff, 0x0100, 0x0777, 0x1111, 0x1357, 0x2468, 0x3333, 0x4242, 0x5555, 0x5a5a,
+        0x6ace, 0x7777, 0x7fff, 0x8000, 0x9abc, 0xa5a5, 0xbeef, 0xc0de, 0xd00d, 0xe4e4, 0xf0f0,
+        0xface, 0xfffe,
+    ];
+    let noisy = std::panic::take_hook();
+    std::panic::set_hook(Box::new(|_| {}));
+    let mut broke = Vec::new();
+    for seed in WORDS {
+        let outcome = std::panic::catch_unwind(|| board_ride_from_seed(seed, 6_200));
+        match outcome {
+            Ok((frames, pc, touched)) => println!(
+                "word {seed:#06x}: rode to {frames} at {pc:#06x}, {touched} page bytes touched"
+            ),
+            Err(payload) => {
+                let text = payload
+                    .downcast_ref::<String>()
+                    .cloned()
+                    .or_else(|| payload.downcast_ref::<&str>().map(|s| (*s).to_string()))
+                    .unwrap_or_else(|| "<no panic payload>".to_string());
+                let head: String = text.lines().take(4).collect::<Vec<_>>().join(" | ");
+                println!("word {seed:#06x}: BREAK — {head}");
+                broke.push(seed);
+            }
+        }
+    }
+    std::panic::set_hook(noisy);
+    println!(
+        "sweep: {} of {} words broke: {broke:?}",
+        broke.len(),
+        WORDS.len()
+    );
+}

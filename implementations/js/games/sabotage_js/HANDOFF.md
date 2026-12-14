@@ -1,4 +1,37 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
+## P95c（本批）：24 个 power-on 字的宽口径 hunt——23 个整局到底，`$A5A5` 在第 3479 帧破**字段轴**（投放分歧）
+
+**新量具。** `domain_survival_bot_tests.rs::the_power_on_word_sweep_finds_the_next_break`
+（`#[ignore]`，ledger 不是 gate）：同一个整局 ride 换 24 个字跑，每字包在
+`std::panic::catch_unwind` 里，所以一个破字不会遮住后面的字；默认 panic hook 在 sweep 期间静音
+（hook 是进程级的，这条必须单独跑），每字输出一行。字表是刻意散布的（位走/半字节图案/gate 四字之外）。
+
+**实测（163.4 s）：23/24 跑到自己游戏结束** `0x4044`，终局帧散布 **2088..5533**，
+整局触碰页面字节 **16.0 万..44.8 万**。四轴（双读者／设备锁存器／960 格文本轴／导出字段＋整页）
+一路没减——这四轴本来就是逐帧的，所以这 23 个字各是一局**逐帧整页**对到底的整局。
+
+**破的那个字：`$A5A5` 第 3479 帧，破在字段轴。** `rng_state` domain=9606 / machine=43437；
+弹片 slot 3/4/6/12 在 `x_pixel_x8`/`x_velocity`/`y`/`y_velocity`/`color` 上不一致，
+且 **slot 12 的四个 `old_*` 镜像也不一致**（domain `0/9/63/1`，machine `7/38/37/0`）。
+
+**为什么这个形状=投放分歧，不是积分分歧。** `old_*` 镜像是**投放**时才拷进去的东西：3/4/6 的
+`old_*` 两边相同、只在下游错开，slot 12 连 `old_*` 都不同 ⇒ 两边对"这串破片落进哪个槽"就没达成一致；
+`color` 与 RNG 步数正是"多跑/少跑一次 `JSR $5BB8`/RNG 步进"会留下的两条读数。页面轴没轮到说话，
+因为字段断言在前。登记为 `the_word_a5a5_breaks_the_ride_at_frame_3479`（`#[ignore]`、不自我断言，
+按 P94b 对 `$291B` 的同一套记账）。
+
+**一条已核过的巧合。** `$0002` 与 gate 里的 `$291B` 终局帧都是 **5068**，看着像种子被少喂了一步。
+不是：两局的页面活动量不同（`$0002` 触碰 436,677 字节，`$291B` 是 394,350），终局帧相同只是长度撞了。
+这条巧合之所以能一眼排除，靠的就是 ride 里那三条**互不相同**的度量（终局帧／触碰字节／`0x4044`）。
+
+**门禁。** fmt/clippy 干净（clippy 对 `crates/games/sabotage` 命中 0）；`sabotage-domain` 375 通过；
+`sabotage-semantic` 484 通过 / **17** ignored（本批 +2 条 ignore：sweep 与登记残差）。
+
+**没证什么。** ① 24 个字仍不是随机抽样，更没有"任意字整局不破"的全称结论——`$A5A5` 就是反例；
+② sweep 只在**这一个 bot 策略**下跑，换走位/扳机带很可能换一批破字；
+③ `$A5A5` 的归因只到"投放分歧"这一层形状，还没落到具体站点与判据字节；
+④ 23 个字各只跑到自己那局的游戏结束，没有跨局（restart 之后）续跑。
+
 ## P95b（本批）：SafeLanding 落地那一帧最后画的是**无伞身体**——`$4B76` 锁存器的整页证人
 
 **证人。** `domain_para_landing_tests.rs::a_safe_landing_erases_its_chute_and_paints_the_landed_body`：
