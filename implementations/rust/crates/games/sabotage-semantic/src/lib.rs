@@ -36,6 +36,8 @@ mod domain_button_tests;
 #[cfg(test)]
 mod domain_collateral_spray_tests;
 #[cfg(test)]
+mod domain_device_ride_tests;
+#[cfg(test)]
 mod domain_fire_tests;
 #[cfg(test)]
 mod domain_flier_art_copy_tests;
@@ -297,6 +299,40 @@ impl SemanticMachine {
     }
     pub fn set_fire(&mut self, pressed: bool) {
         self.bus.button_down(0, pressed);
+    }
+
+    /// The raw device readings of the coming frame, read out of the device
+    /// rather than written down as a constant.
+    ///
+    /// `keyboard` is the byte `LDA $C000` will see, read from the same latch the
+    /// bus answers `$C000` from: a front end that presses a key between two
+    /// frames and a game that clears the latch with `$C010` inside a frame both
+    /// show up in this byte, so a caller driving both sides hands each of them
+    /// the same reading without knowing which of the two consumed it. Reading it
+    /// is free of side effects and costs no cycles, which is what makes it safe
+    /// to call between frames.
+    ///
+    /// `paddle_buttons` is the `$C061`/`$C062` state for the same reason.
+    ///
+    /// `paddle_count` is the one reading that is genuinely a *timing* reading —
+    /// on real hardware `$C064` holds bit 7 high for a time set by the paddle's
+    /// potentiometer, and the value the game's busy-wait leaves in `Y` is a
+    /// cycle count, not a register. The bus models exactly that (`$C064` is high
+    /// while `accesses - trigger < paddle * PADDLE_SCALE`), so a parked paddle at
+    /// `0.0` exits the loop on its first read and the count is `0` — derived, not
+    /// assumed. A paddle away from rest needs the front end's timing model, so
+    /// this asserts instead of inventing a number.
+    pub fn device_readings(&self) -> sabotage_domain::GunInput {
+        debug_assert!(
+            self.bus.paddle[0] == 0.0 && self.bus.paddle[1] == 0.0,
+            "device_readings only derives the count for parked paddles; a moved paddle \
+             needs the front end's timing model"
+        );
+        sabotage_domain::GunInput {
+            keyboard: self.bus.key,
+            paddle_count: 0,
+            paddle_buttons: [self.bus.button[0], self.bus.button[1]],
+        }
     }
 
     // ---- memory / video --------------------------------------------------

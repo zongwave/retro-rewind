@@ -1,5 +1,18 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-14 P77y（**输入换成"设备读数"＋弹壳池宽度取证**）：键驱动的局骑到自己的终局；★"机器只用 5 个弹壳槽"是帧边界采样的假象，池确实是 8 条记录
+
+- **新入口 `SemanticMachine::device_readings()`**（`sabotage-semantic/src/lib.rs`）：域的 `GunInput` 不再是测试手写的常数，而是**从总线读出来的**——`keyboard` = `$C000` 的锁存字节（读它无副作用、不耗 cycle ⇒ 帧间调用安全），`paddle_buttons` = `$C061/$C062`，`paddle_count` = **0 是导出值**（`$C064` 是时序读数，paddle 停在 `0.0` 时忙等第一次读就退出），paddle 离开静止位就 `debug_assert` 拒绝而不是编数。⇒ P77w/x 的"设备读数仍 handed-in"这笔账，键盘与按钮两条轴本批清掉。
+- **新文件 `sabotage-semantic/src/domain_device_ride_tests.rs`（3 条证人）**：
+  - **`a_device_driven_ride_holds_the_page_to_the_end_of_the_life`**：8 帧周期脚本（两帧左、两帧右、一帧空格、三帧空）只经设备口驱动；seed 0 与 seed 2 **都在第 137 帧自然离场**（`pc=$4044`），每个帧边界整页 8 KiB 逐字节同＋全字段 diff 空，离场帧 diff **恰好只有 `restart_pending`**（域已举起粘性标志、机器还停在键循环没进 `warm_init`，这条一帧的滞后被写成精确断言而不是豁免）。反空泛普查两 seed 全同：strobe 帧 **87**／开火 strobe **17**／分配 **2**／同时最多 **2** 发／`current_gun_angle` 出现 `{0,4,6,8,10,12}`／炸炮 **1** 次；页面扰动字节 seed 0 = **5,276**、seed 2 = **7,846**（钉死数值，不是下界）。
+  - **`one_key_press_strobes_exactly_one_frame`**：`$C010` 清 bit7 但保留低 7 位 ASCII ⇒ 按住不放的四帧读数＝`[$c4,$44,$44,$44]`，desired 角只被抬 **一次**（+6）；松手再按才再 strobe；`key_up()` 不改锁存字节——**bit7 从来就是"这次按下"，不是"正按着"**。
+  - ★**`the_shell_pool_is_eight_wide_and_a_full_pool_burns_nothing`**：`$5DEF-$5DFD` 从 X=0 起 `ADC #$09`/`CPX #$48` ⇒ X∈{0,9,…,63}＝**八条记录**（`SHELL_SLOTS=8` 得到机器侧正面证据）。逐帧开火 ⇒ 步循环依次给出槽 **0,1,…,7**，第 9～12 次 `took=None`；score 先钉成 **9,999**（免得 0 的 clamp 把"没扣分"变成空话）⇒ 被拒的四次 **RNG 前后相同、分数前后相同**，被纳的八次 **RNG 被三次混合推动、分数各 −1**。
+- ★★**本批最大的一块取证是"5 个槽"这条假线索的注销**：P77y 探针在开局窗口量到机器 shell 状态字节稳定为 `[1,1,1,1,1,0,0,0]`、且仍在收到开火 strobe，一度判为"机器只用 5 槽、域声明 8 槽"的不一致。真相＝**帧边界采样看不见同一帧内的"先死后生"**：`update_shells` 在帧体内先退掉一发，`$5DEA` 随后就把那条记录当空槽取走，边界上永远只剩 5 个 1。量法改成**把步循环停在 `$5DEA` 入口、比对例程前后的八个状态字节**，池宽与拒绝行为才第一次可观测。⇒ 方法论写进口径：**要看某条腿自己的决定，采样点必须在腿内，不能在帧边界**；"5"只是"弹壳寿命 × 开火频率"的平衡值。
+- **没证**：paddle 轴的 `paddle_count`（非 parked 需前端时序模型，`device_readings` 直接断言拒绝）；`$C010` 由帧体哪条腿读的没量（本批只要求"每帧恰好一次 `$5DEA` 到访"）；被拒开火是否武装声音对（`$5E69` 尾在 `$5DFF` 之后 ⇒ 静态推论"不武装"，**未测**）；paddle 开火按钮那条腿仍属 `domain_button_tests`；本批无重启边界（属 `domain_game_restart_tests`）。
+- **门禁**：fmt `--check` 净／clippy 两 crate 我名下 0／**domain 350**／**semantic 431 pass＋13 ignored**（P77y 新增 3 条）／`golden`·`smoke`·`tape_digest` 各 1。远端 SHA 见 tmux。
+- **勘正口径**：用户提示的"screen.rs 顶部仍写 160-byte pair"经核**不存在**——第 31 行已是 `192-byte pair at $4D5E/$4E1E`；文件内余下的 160 全是历史叙述（P72a 的误判、P72b 把深行当越界），不属陈旧断言。
+- **下一刀候选**：① 反用注入实验，把 P77x 的 17,383 vs 17,264 页面残差归到具体存活项；② pageless 场景族逐条接页（`$5491` shrapnel-para、para 家族、`check_fall_hit` 标记链），**指标＝页面残差下降**；③ 把本批的"腿内采样"量具用于擦腿/画腿，检查是否存在"轨迹对上了、画腿没跑"的静默跳腿。
+
 ## 2026-12-14 P77x（**长程推到任意一局＋携带者勘正**）：五局四重启全骑到自然终局；重启留下的不是模式计数器，是 RNG 锁存
 
 - **证人换血**：`the_domain_game_rides_three_restarts_and_four_lives` → **`the_domain_game_rides_four_restarts_and_five_rides`**；seed 0 = **137/850/850/1335/843**、seed 2 = **213/1359/1003/1496/1016**，**每一局都骑到自己的终局**（`pc=$4044`，没有 +300 尾巴），两种子约 **9,100 个帧边界**整页 8 KiB 逐字节同、diff 空（离场帧仅 `restart_pending`）；页面写 seed 0 = 6,868/43,683/30,171/42,112/27,004，seed 2 = 10,603/57,142/49,726/50,793/36,290。**锁存八次全同**（46 步／X=`$FF`／A=`$34`）。
