@@ -1810,6 +1810,9 @@ P81a 给了文本页对象和四个打印例程，但域里没有一个调用者
 **—P83a 落地（文本页作者普查闭合：store 级量具＋一个净零隐藏写手当场入网）**：
 `domain_text_author_tests` 用 `CensusBus` 包住 `Apple2Bus` 记录每一条 store，无辜性（fused/defused 两档逐帧 pc/sp/cycles/RAM 与孪生普通机全等）与活性对照（同 run HIRES store>0）都过。boot 作者＝`$6D9C`（标题脚本填充遍，960=24×40，值仅 `$A0`）＋`$719E`（`output_char`，690 笔 41 值），off-screen 64 字节零 store；10 条 live ride **play 期零 store**；唯一作者事件是 game-over 帧经 `$400E` WARM_INIT 的热重启重印——1650 笔、帧内 1096 字节挪动、页面净零，hash 类证人（P82a 的 446 边界）对它全盲。**勘正 P82a 事实⑥**："终止之后不重印"不成立，终止恰伴随同页重印；"不重印"只在一命之内与 `Y` 重启成立。静态名册（listing 复算）：直接寻址入窗 store 0 条，`(zp),Y` 共 60 站（$76×41，其中 39 站是 HIRES 画手共用指针）。域后果：`Game::text()` 的零逐帧维护拿到 store 级依据；game-over→重印的生命周期转移尚未进域（下一刀候选）。门禁：domain 363／semantic 456（+3）。
 
+**—P84a 落地（game-over 边界 `$400E` 进域：`Game::warm_init`，并勘正 P83a 的一处推断）**：
+反汇编 `$400E-$4044` 三段即契约——BCD 比较＋够格才把分数拷进高分（`$400E-$4029`）、`JSR $6D8C` 重印 attract 文本页（`$402C`）、keyloop（`$4044`）。**不清分数、不清实体槽、HIRES 页面一字节不动**（defused 从首站 `$400E` 步进到 keyloop，页面 hash 未动——上一帧残影站过 keyloop，故 `Game::warm_init` 不得碰 `Screen`）。域侧新增 `Game::warm_init()`：幂等 promote 高分＋`print_title(活分数, 新高分)`；`restart_pending` 保持置位（清除者是 `Y` 重启的 reload 尾 `$405F-$40B1`，不在本边界）；中局收编的 `Game::new` 会话经此边界第一次拿到文本页。机器证人 6 条（`domain_game_over_tests` 3＋域单测 3）：0500 分死亡→分数原样存活、高分不动、页面＝`print_title(0500,1234)` **≠boot 页**；9999 分死亡→拷贝先于打印、页上高分位读 9999、域的 `promote_high_score` 与机器 CMP 链一致。**勘正 P83a**："重印结果＝boot 页"成立只因本批 rides 全为 0 分死亡；机器从不"先清分数"。门禁：domain 366（+3）／semantic 459（+3）。
+
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。
 

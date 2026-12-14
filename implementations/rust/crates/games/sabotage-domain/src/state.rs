@@ -68,7 +68,10 @@ pub struct DomainSnapshot {
     /// raises this flag instead — after copying the score into the high
     /// score, warm init's first deterministic action. Domain-only: the
     /// flag has no RAM byte. It is sticky until the caller performs the
-    /// restart transition (the warm-init board reset — a pending slice).
+    /// restart transition (the reload tail `$405F-$40B1` the steer key runs).
+    /// 【P84a】measured: the `$400E` boundary this flag straddles clears no
+    /// score, no slot and no page byte — its whole in-domain effect is
+    /// [`crate::Game::warm_init`]'s reprint; the board reset is the restart's.
     pub restart_pending: bool,
 
     pub difficulty: u8,

@@ -81,7 +81,7 @@ fn booted(high_score: u32, defused: bool) -> SemanticMachine {
 }
 
 /// The 960 cells the display reads, in display order, as the machine holds them.
-fn displayed_of(m: &SemanticMachine) -> [u8; DISPLAYED_CELLS] {
+pub(crate) fn displayed_of(m: &SemanticMachine) -> [u8; DISPLAYED_CELLS] {
     let mut out = [0u8; DISPLAYED_CELLS];
     for row in 0..TEXT_ROWS {
         let base = text_line_addr(row);

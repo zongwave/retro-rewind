@@ -45,10 +45,13 @@
 //! * **Death.** The hidden writer the hash witnesses could not see: on the
 //!   game-over frame the machine warm-reboots through `$400E` (WARM_INIT) and
 //!   the two boot printers run again — same sites, same 960+690 stores, 1096
-//!   bytes moving mid-frame — and reproduce the page byte for byte, because
-//!   WARM_INIT clears the score digits before it prints. Every frame-boundary
-//!   hash witness stayed silent through it; only a store census sees this
-//!   frame at all.
+//!   bytes moving mid-frame — and, in these rides (all of which died on a
+//!   score of `0`), reproduce the page byte for byte. 【P84a】the identity is
+//!   the *score*, not a reset: warm init clears nothing — it compares the
+//!   score into the high score and prints the **live** score, so a death at
+//!   `0500` reprints a page the boot never showed
+//!   (`domain_game_over_tests`). Every frame-boundary hash witness stayed
+//!   silent through it; only a store census sees this frame at all.
 //! * **Restart.** `Y` at the key loop starts life two without printing: the
 //!   counter stands still from the reboot onward.
 //!
@@ -435,9 +438,10 @@ fn the_title_screen_is_written_by_the_print_routines_and_nobody_else() {
 /// hash witness (P82a, `domain_title_screen_tests`) stayed silent through it.
 ///
 /// What this does **not** prove: that a reboot always lands on an identical
-/// page — it does in these rides because WARM_INIT clears the score digits
-/// before printing; a reboot printing different digits would move bytes (the
-/// author set would still be the same two sites, which is what is pinned).
+/// page — 【P84a】settled: it does not. These rides die at score `0` and warm
+/// init prints the live score, so a scored death reprints a different page;
+/// the author set is the invariant (re-measured by `domain_game_over_tests`
+/// at `0500` and `9999`).
 /// Fused legs attribute stores to the fused arm entry (`$400E`), not
 /// opcode-exactly — the defused leg carries the exact attribution. And no
 /// future code path is excluded, only everything these rides reach.

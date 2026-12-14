@@ -23,6 +23,8 @@ mod domain_bomb_drop_tests;
 #[cfg(test)]
 mod domain_bomb_freshness_tests;
 #[cfg(test)]
+mod domain_game_over_tests;
+#[cfg(test)]
 mod domain_shrapnel_gate_freshness_tests;
 #[cfg(test)]
 mod domain_text_author_tests;

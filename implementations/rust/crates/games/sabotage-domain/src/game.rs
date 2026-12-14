@@ -40,6 +40,7 @@ use crate::input::GunInput;
 use crate::restart::{
     late_entry_step, restart_step_with_page, LateEntryInput, RestartInput, RestartOutcome,
 };
+use crate::rules::promote_high_score;
 use crate::score::Bcd16;
 use crate::screen::{BombDrawLog, Screen};
 use crate::state::DomainSnapshot;
@@ -66,6 +67,10 @@ pub struct Game {
     /// printed at boot, including the score digits as they read *then*, which no
     /// mid-game snapshot can reconstruct. That staleness is a machine fact, pinned
     /// by `sabotage-semantic`'s `domain_title_screen_tests`.
+    ///
+    /// 【P84a】printing has a **second arrival**: [`Game::warm_init`] reprints
+    /// this page at game-over from the score as it stands — and a session
+    /// adopted by [`Game::new`], which starts `None`, gets its first page here.
     text: Option<TextPage>,
 }
 
@@ -145,10 +150,42 @@ impl Game {
     /// census of `sabotage-semantic`'s `domain_text_author_tests` finds no
     /// store into `$0400-$07FF` while a game plays; the only text traffic in a
     /// life cycle is the game-over frame's warm reboot, which re-stores the
-    /// byte-identical page. A game-over transition, when the domain grows one,
-    /// must reprint — not author — this page.
+    /// byte-identical page — and only byte-identical when the score it prints
+    /// is the score boot printed with (【P84a】the reboot prints the **live**
+    /// score; `domain_game_over_tests` rides a death at 0500 and at 9999).
+    /// The transition has been grown: [`Game::warm_init`].
     pub fn text(&self) -> Option<&TextPage> {
         self.text.as_ref()
+    }
+
+    /// The machine's **warm-init boundary** (`$400E`): everything it does
+    /// between the frame that raises [`DomainSnapshot::restart_pending`] and
+    /// the key loop at `$4044`.
+    ///
+    /// The disassembly is short enough to quote as the contract. `$400E-$4029`
+    /// compares score against high score as a BCD pair and copies on
+    /// score >= high; `$402C` is `JSR $6D8C` — a **reprint** of the attract
+    /// page through [`TextPage::print_title`]; `$4044` then spins on the key
+    /// input. That is all. In particular this boundary does **not** clear the
+    /// score — the digits read the *live* score, so the reprint is a printout
+    /// of the score the finished run died with; it does not clear any entity
+    /// slot; and it writes nothing to the HIRES page, so the last frame's
+    /// residue stands through the key loop. All three are measured by
+    /// `sabotage-semantic`'s `domain_game_over_tests`.
+    ///
+    /// The high-score copy already ran in the tick that raised the flag, so
+    /// running [`promote_high_score`] again here is idempotent — and what
+    /// makes a session adopted mid-game by [`Game::new`] able to cross this
+    /// boundary at all: the reprint is how such a session first gets a text
+    /// page. The flag stays set: the machine still wants a key here, and the
+    /// writer that clears it is the restart path inside [`Game::restart_frame`]
+    /// (`$405F-$40B1`) — the board reset lives there, not at `$400E`.
+    pub fn warm_init(&mut self) {
+        self.snapshot.high_score =
+            promote_high_score(self.snapshot.score, self.snapshot.high_score);
+        let mut text = TextPage::new();
+        text.print_title(self.snapshot.score, self.snapshot.high_score);
+        self.text = Some(text);
     }
 
     /// The first frame boundary of a fresh game, produced without a board.
@@ -286,5 +323,83 @@ impl Game {
     #[must_use]
     pub fn into_parts(self) -> (DomainSnapshot, Screen) {
         (self.snapshot, self.page)
+    }
+}
+
+#[cfg(test)]
+mod warm_init_tests {
+    use super::*;
+
+    /// The machine's contract, mirrored: live score printed, loser promotes
+    /// nothing, the HIRES residue stands, the flag waits for a key.
+    #[test]
+    fn warm_init_reprints_from_the_live_score_and_keeps_the_page() {
+        let snapshot = DomainSnapshot {
+            score: Bcd16::new(0x00, 0x05),
+            high_score: Bcd16::new(0x34, 0x12),
+            restart_pending: true,
+            ..DomainSnapshot::default()
+        };
+        let mut game = Game::new(snapshot, Screen::default());
+        assert!(game.text().is_none(), "a mid-game adoption starts pageless");
+        game.warm_init();
+        let mut expected = TextPage::new();
+        expected.print_title(Bcd16::new(0x00, 0x05), Bcd16::new(0x34, 0x12));
+        assert_eq!(
+            game.text(),
+            Some(&expected),
+            "the page is a print_title of the live pair"
+        );
+        assert_eq!(
+            game.snapshot().high_score,
+            Bcd16::new(0x34, 0x12),
+            "0500 loses to 1234"
+        );
+        assert!(
+            game.snapshot().restart_pending,
+            "the key loop still wants a steer key; only the restart clears the flag"
+        );
+        assert_eq!(
+            game.page().page(),
+            &[0u8; crate::screen::HIRES_PAGE_SIZE],
+            "nothing was drawn"
+        );
+    }
+
+    #[test]
+    fn a_winning_score_is_promoted_before_the_reprint() {
+        let snapshot = DomainSnapshot {
+            score: Bcd16::new(0x99, 0x99),
+            high_score: Bcd16::new(0x34, 0x12),
+            ..DomainSnapshot::default()
+        };
+        let mut game = Game::new(snapshot, Screen::default());
+        game.warm_init();
+        assert_eq!(game.snapshot().high_score, Bcd16::new(0x99, 0x99));
+        let mut expected = TextPage::new();
+        expected.print_title(Bcd16::new(0x99, 0x99), Bcd16::new(0x99, 0x99));
+        assert_eq!(
+            game.text(),
+            Some(&expected),
+            "the printed high-score digits are the promoted ones — the copy precedes the print"
+        );
+    }
+
+    #[test]
+    fn warm_init_survives_a_lit_page_and_leaves_it_lit() {
+        let mut page = Screen::default();
+        page.gun_base_pass(); // any real pass: a page with lit bytes
+        let before = page.page_digest();
+        let mut game = Game::new(DomainSnapshot::default(), page);
+        game.warm_init();
+        assert_eq!(
+            game.page().page_digest(),
+            before,
+            "the warm-init boundary draws and erases nothing"
+        );
+        assert!(
+            game.text().is_some(),
+            "even a spent session leaves the key loop showing a title"
+        );
     }
 }
