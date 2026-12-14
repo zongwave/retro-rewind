@@ -1646,6 +1646,14 @@ sidecar 取证 `domain_collateral_spray_tests.rs` 入库（机器侧 only，`$4A
 ★**对域的含义**：spray 的剩余缺口是"该列的堆积高度非零"这一条件从未被自然激励满足，不是"带闩落地的状态造不出来"。域里若要建模这条腿，需要的是**落地列高度**这一判据（`$4B25`），而 `$FF` 闩与 `$550C`  chute 命中已经是可激励的真实状态。
 本批**不**证明：spray 腿未进域帧（域侧连平列拒绝也没有）；arming 归因只到 step 入口，`$4D1F` 与 `$550C` 分不开；扫枪档是构造输入而非录像带。
 
+**—P77q 落地（flier 精灵指针律＋可达域：画手去模拟器依赖需要先买下什么）**：
+新增 `domain_flier_law_tests.rs`（机器侧 only，4 条 pin 测试＋1 条 ignored 探针）。★**指针律**在三处独立同写法（`update_fliers $629A/$62BB`＋`$62C8/$62DB`、shrapnel twin `$55B4..$55CF`、`test_flier_shot $68C2..$68D8`）：`lo=flier_addrs[$641F+status]; hi=flier_addrs[$6420+status]`（**重叠对，Y=status 不是 2×status**）；`lo+=flier_bmp_off[$6418+slot]; hi+=carry`（CLC/ADC/BCC/INC）。⇒ 此前怀疑的"奇数 status 读出移位垃圾"是 **ROM 自己的行为**，不是 helper bug。
+★**表字节（活板读出并钉）**：`$6418=[00,28,50,78,A0,C8,F0]`；`$641F..$6428=[2A,64,2A,64,42,65,5A,66,72,67]`；`$6429` 是直升机计数器且**表尾与它重叠** ⇒ status 9 的高字节就是该计数器（poke 见证人钉）。基址：status 0 与 2 共享 `$642A`（表首四字节重复），4→`$6542`，6→`$665A`，8→`$6772`，奇数 1/3/5/7→`$2A64/$4264/$5A65/$7266`（非美术）。
+★**可达域**：8 条深骑（`boot_quiet_game`＋`run_frame`，逐帧读 `domain_snapshot().fliers[..4]` 的 `(status,x_pixel)` 与 `(old_status,old_x_pixel)`）产出**恰好 21 对＝{0,2,4}×0..=6**，每个种子都一样 ⇒ 去模拟器依赖只需买下两块美术的宽度：窗口并集 `$642A..$6691`＝**615 字节**，全部落在美术区，不需要任何 code-range 字节（已钉为断言）。两种宽度并存：40B（`FLIER_SUB_IMAGE`）总在块内、slot 6 正好填满 `$118=280`；95B（`FLIER_BMP_WINDOW`）在 slot≥5 溢出进下一块——可达域内仍在美术区。
+★**勘正一条工程卫生**：`lib.rs` 里 `mod domain_ground_band_tests;` 此前漏了 `#[cfg(test)]`，非 test 编译（clippy 缺省档）报 E0432 两条；本批补门。
+本批**不**证明：美术字节尚未入库（去模拟器依赖第一刀＝ROM 表两份副本＋美术 615B＋域自持解析器搬进 `sabotage-domain`）；域侧仍不解析指针（`PageFrame` 的 flier 输入仍由调用方给）；status 6/8 与奇数 status 在可达域外但 ROM 可达，未测。
+门禁：**domain 350**／**semantic 419 pass＋13 ignored**／`golden`·`smoke`·`tape_digest` 各 1／fmt `--check` 净／clippy 两 crate 我名下 0 warning。
+
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。
 

@@ -1,5 +1,16 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-14 P77q（**机器侧取证，零规则改动**）：flier 精灵指针律＋可达域——深骑只产出 21 对 `(status,slot)`＝{0,2,4}×0..6，窗口并集 615 B 且全在美术区
+
+- **新增** `sabotage-semantic/src/domain_flier_law_tests.rs`（4 pin＋1 ignored 探针）；`flier_windows.rs` 的 `FLIER_ADDRS`/`FLIER_BMP_OFF` 改 `pub(crate)`。
+- **指针律**三处同写法（`update_fliers $629A/$62BB`＋`$62C8/$62DB`、shrapnel twin `$55B4..$55CF`、`test_flier_shot $68C2..$68D8`）：`lo=flier_addrs[$641F+status]; hi=flier_addrs[$6420+status]`（重叠对，Y=status）；`lo+=flier_bmp_off[$6418+slot]; hi+=carry`。★勘正：奇数 status 读出移位垃圾是 **ROM 行为**，不是 helper bug。
+- **表字节（活板钉死）**：`$6418=[00,28,50,78,A0,C8,F0]`；`$641F..$6428=[2A,64,2A,64,42,65,5A,66,72,67]`；`$6429`＝直升机计数器，表尾与之重叠 ⇒ status 9 高字节即该计数器（poke 见证人）。基址 0/2→`$642A`（共享）、4→`$6542`、6→`$665A`、8→`$6772`、奇数→非美术。
+- **可达域**：8 深骑逐帧读 `fliers[..4]` 新旧 `(status,x_pixel)` ⇒ **恰好 21 对＝{0,2,4}×0..=6**，种子无关；窗口并集 `$642A..$6691`＝**615 B**，全在美术区（95 B 窗口在 slot≥5 溢进下一块，仍在美术区）。
+- **顺手修**：`lib.rs` 的 `mod domain_ground_band_tests;` 漏 `#[cfg(test)]`，非 test 编译 E0432×2；本批补门。
+- **没证**：美术字节未入库；域侧仍不解析（`PageFrame` flier 输入仍来自调用方）；status 6/8、奇数 status 域外未测。
+- **下一刀**：去模拟器依赖第一刀＝ROM 表两份副本＋美术 615 B＋域自持解析器进 `sabotage-domain`，先例＝`screen.rs` 的 `WALK_ART`/`SCORE_GLYPHS`。
+- 门禁：**domain 350**／**semantic 419 pass＋13 ignored**／golden·smoke·tape_digest 各 1／fmt 净／clippy 名下 0。
+
 ## 2026-12-14 P77p（**语义侧取证收口，零规则改动**）：collateral spray 的激励问题结案——spray 腿（`$4B2F`）在最宽的自然激励下依旧 0 次，但**"为什么不到"从"闩不存在"勘正为"`$4B25` 平列拒绝"**
 
 - **来源**：sidecar Darwin（sub-agent）交付 `sabotage-semantic/src/domain_collateral_spray_tests.rs`（1024 行，机器侧 only，复用 `domain_ground_band_tests` 的 `ride`/`page_of`）。★**该稿从未跑过门禁**：`QUIET_DEEP` 是一整块 0 占位，5 条断言红。本批＝评审＋实跑＋按机器读数勘正，不是原样入库。

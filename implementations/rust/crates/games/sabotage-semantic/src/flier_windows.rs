@@ -29,9 +29,9 @@
 use sabotage_domain::{Flier, FlierLegArt, FLIER_BMP_WINDOW, FLIER_SLOTS, FLIER_SUB_IMAGE};
 
 /// `$641F` — the flier sprite address table, two bytes per `old_status`.
-const FLIER_ADDRS: u16 = 0x641f;
+pub(crate) const FLIER_ADDRS: u16 = 0x641f;
 /// `$6418` — the per-`old_x_pixel` sub-image offset added to that address.
-const FLIER_BMP_OFF: u16 = 0x6418;
+pub(crate) const FLIER_BMP_OFF: u16 = 0x6418;
 
 /// The RAM address slot `record`'s sprite art starts at, or `None` when the slot
 /// holds no art the machine would read (`status`/`old_status` zero).

@@ -42,6 +42,8 @@ mod domain_flier_create_tests;
 #[cfg(test)]
 mod domain_flier_draw_tests;
 #[cfg(test)]
+mod domain_flier_law_tests;
+#[cfg(test)]
 mod domain_flier_tests;
 #[cfg(test)]
 mod domain_frame_head_tests;
