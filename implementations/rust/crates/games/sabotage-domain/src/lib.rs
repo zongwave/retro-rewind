@@ -36,7 +36,10 @@ pub use input::{
     check_button_step, read_paddle_value, turret_input_step, ButtonWorld, GunInput,
     TurretInputWorld,
 };
-pub use restart::{late_entry_step, restart_step, LateEntryInput, RestartInput, RestartOutcome};
+pub use restart::{
+    late_entry_step, restart_step, restart_step_with_page, LateEntryInput, RestartInput,
+    RestartOutcome,
+};
 pub use rules::{
     add_score, adjust_gun_angle, bomb_drop_gate_open, flier_create_gate_open, gun_turn_step,
     para_drop_gate_open, para_pair_collision, promote_high_score, shell_hits_bomb,
@@ -51,9 +54,10 @@ pub use screen::{
     GUN_ANGLES, GUN_BASE_FIRST_COLUMN, GUN_BASE_FIRST_ROW, GUN_BASE_MASKS, GUN_BASE_ROWS,
     GUN_ERASE_IMAGE, GUN_FIRST_COLUMN, GUN_FIRST_ROW, GUN_IMAGE_BASE, GUN_ROWS, GUN_ROW_OFF,
     GUN_ROW_OFF_TABLE, GUN_SPRITES, GUN_SPRITE_BYTES, GUN_SPRITE_COUNT, GUN_SPRITE_STRIDE,
-    HIRES_PAGE_BASE, HIRES_PAGE_SIZE, HIRES_ROWS, HIRES_ROW_HI, HIRES_ROW_LO, SCORE_DIGITS,
-    SCORE_FIRST_COLUMN, SCORE_FIRST_ROW, SCORE_GLYPHS, SCORE_GLYPH_ROWS, SCORE_ROW_BASES,
-    SCREEN_X_PIXELS,
+    HIRES_PAGE_BASE, HIRES_PAGE_SIZE, HIRES_ROWS, HIRES_ROW_HI, HIRES_ROW_LO, INIT_BOX_BYTES,
+    INIT_BOX_FIRST_ROW, INIT_BOX_LAST_ROW, INIT_GROUND_COLOR_EVEN, INIT_GROUND_COLOR_ODD,
+    INIT_GROUND_LAST_COLUMN, INIT_GROUND_ROWS, SCORE_DIGITS, SCORE_FIRST_COLUMN, SCORE_FIRST_ROW,
+    SCORE_GLYPHS, SCORE_GLYPH_ROWS, SCORE_ROW_BASES, SCREEN_X_PIXELS,
 };
 pub use sound::{
     advance_sound, sound_tone, SoundGate, SoundTick, SOUND_BOMBER_ROAR, SOUND_IDLE,

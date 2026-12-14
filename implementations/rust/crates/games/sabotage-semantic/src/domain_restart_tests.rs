@@ -19,7 +19,10 @@
 //! stray key) run one key-loop pass and diff the untouched board.
 
 use crate::{SemanticMachine, KEYLOOP};
-use sabotage_domain::{restart_step, RestartInput, RestartOutcome};
+use sabotage_domain::{
+    restart_step, restart_step_with_page, RestartInput, RestartOutcome, Screen, HIRES_PAGE_BASE,
+    HIRES_PAGE_SIZE,
+};
 
 const LATE_ENTRY: u16 = 0x40dd;
 
@@ -287,4 +290,125 @@ fn a_stray_key_latches_steering_off_and_waits() {
 #[test]
 fn a_keyless_call_writes_nothing() {
     diff_restart("no key", 0x41);
+}
+/// The page the restart leaves behind, **whole**: the machine's own
+/// `$2000-$3FFF` against a page the domain built out of the listing alone.
+///
+/// This is the point P77h could only assert from a reading. Its pedestal quirk
+/// ("a fresh game shows the pedestal while `$6C5B` is still zero") was a fact
+/// about `$5DDB` that `restart_step` could not produce, because the transition
+/// owned records and zero page but no page. With `restart_step_with_page` the
+/// domain writes the clear, the two ground rows, the fifteen turret rows, the
+/// ungated pedestal and the score glyph itself, so the whole fresh playfield is
+/// now a prediction.
+///
+/// The seed gives the comparison its teeth in both directions: the page starts
+/// as solid `$a5`, so a domain that only paints the lit bands fails on 8,012
+/// dark bytes, and a machine that drew anything the listing does not account for
+/// fails on the lit ones. The lit-byte census (180) is checked on the machine's
+/// side, not just in the model.
+#[test]
+fn a_restarted_games_whole_page_comes_from_the_domain() {
+    let mut m = SemanticMachine::new();
+    let parked = m.boot_to_title(None);
+    assert_eq!(
+        parked, KEYLOOP,
+        "cold boot did not park at the key loop (pc=${parked:04X})"
+    );
+    seed_machine(&mut m);
+    for offset in 0..HIRES_PAGE_SIZE as u16 {
+        m.poke(HIRES_PAGE_BASE + offset, 0xa5);
+    }
+    m.button_down(0, false);
+    m.button_down(1, false);
+    m.set_paddle(0, 0.0);
+    m.set_paddle(1, 0.0);
+
+    let mut snapshot = m.domain_snapshot();
+    snapshot.restart_pending = true;
+    let mut page = Screen::from_page(&[0xa5; HIRES_PAGE_SIZE]).expect("a full page");
+    let outcome = restart_step_with_page(
+        &mut snapshot,
+        RestartInput {
+            keyboard: 0xce,
+            paddle_counts: [0, 0],
+        },
+        &mut page,
+    );
+    assert_eq!(outcome, RestartOutcome::Restarted);
+
+    m.key_down(0xce);
+    m.run_until(|pc| pc == LATE_ENTRY, 4_000_000)
+        .unwrap_or_else(|n| panic!("the transition did not reach late_entry in {n} steps"));
+
+    let machine: Vec<u8> = (0..HIRES_PAGE_SIZE as u16)
+        .map(|offset| m.peek(HIRES_PAGE_BASE + offset))
+        .collect();
+    let domain: &[u8] = page.page();
+    let first_diff = machine
+        .iter()
+        .zip(domain.iter())
+        .position(|(seen, predicted)| seen != predicted);
+    if let Some(offset) = first_diff {
+        let seen = machine[offset];
+        let predicted = domain[offset];
+        let address = HIRES_PAGE_BASE + offset as u16;
+        panic!(
+            "the fresh page differs at offset ${offset:04X} (address ${address:04X}):              machine {seen:02X}, domain {predicted:02X}"
+        );
+    }
+
+    // Not vacuously dark on either side, and the same lit census on both.
+    let machine_lit = machine.iter().filter(|&&byte| byte != 0).count();
+    assert_eq!(
+        machine_lit,
+        domain.iter().filter(|&&byte| byte != 0).count(),
+        "the two pages light a different number of bytes"
+    );
+    assert_eq!(
+        machine_lit, 180,
+        "a fresh page is 72 ground + 90 turret + 18 pedestal bytes"
+    );
+}
+
+/// The same page, one frame later: the machine has not had a chance to draw
+/// anything else yet, so the page the domain built survives into the first
+/// frame's entry. This is what makes the result about a **state** rather than
+/// about a routine — the fresh page is where every later frame diff starts.
+#[test]
+fn the_fresh_page_is_still_the_pages_at_late_entry() {
+    let mut m = SemanticMachine::new();
+    assert_eq!(m.boot_to_title(None), KEYLOOP);
+    seed_machine(&mut m);
+    for offset in 0..HIRES_PAGE_SIZE as u16 {
+        m.poke(HIRES_PAGE_BASE + offset, 0x5a);
+    }
+    m.button_down(0, false);
+    m.button_down(1, false);
+    m.set_paddle(0, 0.0);
+    m.set_paddle(1, 0.0);
+    m.key_down(0xce);
+    m.run_until(|pc| pc == LATE_ENTRY, 4_000_000)
+        .unwrap_or_else(|n| panic!("the transition did not reach late_entry in {n} steps"));
+    let at_late_entry: Vec<u8> = (0..HIRES_PAGE_SIZE as u16)
+        .map(|offset| m.peek(HIRES_PAGE_BASE + offset))
+        .collect();
+
+    let mut snapshot = m.domain_snapshot();
+    snapshot.restart_pending = true;
+    let mut page = Screen::from_page(&[0x5a; HIRES_PAGE_SIZE]).expect("a full page");
+    let outcome = restart_step_with_page(
+        &mut snapshot,
+        RestartInput {
+            keyboard: 0xce,
+            paddle_counts: [0, 0],
+        },
+        &mut page,
+    );
+    assert_eq!(outcome, RestartOutcome::Restarted);
+    assert_eq!(
+        page.page(),
+        at_late_entry.as_slice(),
+        "the reload tail ($405F-$40B1) was assumed to write no page byte"
+    );
 }

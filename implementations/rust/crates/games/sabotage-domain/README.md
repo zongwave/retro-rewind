@@ -889,6 +889,46 @@ per slot) rather than reusing `flier_bitmaps`: the parity tables are one window 
 questions disagree exactly on a retiring record — where a combined gate would paint nothing over
 pixels the machine is clearing, and the ghost would then poison every later probe.
 
+## The fresh game's page has an author (P77j)
+
+`init_game` does not only clear records: `$5D8B-$5DE6` writes the whole playfield, and until now
+the domain could describe that page but not produce it — P77h had to report "a fresh game shows the
+pedestal while `$6C5B` is still zero" as a reading of `$5DDB`. `restart_step_with_page` runs the
+same transition and, at the point where the machine's DrawScore tail reads the score, calls
+`Screen::init_page_pass(score)`: clear `$2000-$3FFF` (`$5D8B`), the two ground rows (`$5D95`), the
+fifteen turret rows (`$5DB6`), the **ungated** `gun_base_pass` (`$5DDB`), then the score glyphs
+(`$5DE6`). The quirk is now something the domain emits.
+
+Pinned against the machine on the whole 8 KiB, with the page seeded with garbage first:
+
+- **the whole fresh page matches byte for byte** after one restart (`$CE` at the key loop, run to
+  `$40DD`), and the lit census agrees from both sides: **180** bytes = 72 ground + 90 turret + 18
+  pedestal. A domain that only painted the lit bands fails on the other 8,012 dark bytes; a machine
+  that drew anything the listing does not account for fails on the lit ones.
+- **two ground rows, not a ground.** `$5DB1-$5DB4` runs X=`$BF` then `$BE` and falls out: rows
+  190-191 only, columns 1..=36, `$2A` on even columns and `$55` on odd. Those two colours are read
+  as `lda $5649`/`lda $564A` but are `.byte` data inside the code with no writer anywhere in ROM,
+  so they cannot drift the way a RAM palette would. The inner walk tests zero *after* its second
+  `dey`, so **column 0 stays dark** — the same off-by-one shape as the `$43E5` ground array's
+  surviving pre-byte.
+- **fifteen turret rows, six plain stores each** (`$7E`, four `$7F`, `$3F`, at columns 16..=21).
+  Plain `sta`, not XOR: unlike every sprite pass in this file, this one is **not** its own inverse,
+  which is why `Screen` keeps a separate store primitive from `xor_draw`.
+- **the score digit is XORed over the turret, not over dark.** The turret covers rows 175-189 and
+  columns 16-21; the scoreboard covers rows 180-186 and columns 17-20; init draws the score *last*,
+  so a fresh page's lone `0` reads `glyph ^ $7F`. The two readings are pinned as a difference — a
+  `score_pass` rehearsed on an empty page, which is what every other score test here does, predicts
+  different bytes.
+- **the reload tail writes no page byte** (`$405F-$40B1` is soft switches, counters and paddle
+  calibration), which is what lets the entire tail live inside one domain function: the machine's
+  page captured at `$40DD` still equals the page `restart_step_with_page` built from a different
+  garbage seed.
+
+Not shown by this: the first frame after a restart is still the pageless one in the `tick` family,
+and fresh-page equality is one transition on one key rather than a long run. `print_title`, which
+warm_init calls before the key loop, stays out of the domain — it writes `$400-$7FF` and never the
+HIRES page, which is why the whole-page diff is unaffected by ignoring it.
+
 ## Snapshot shape
 
 - scores: raw BCD pairs plus decoded decimal values;

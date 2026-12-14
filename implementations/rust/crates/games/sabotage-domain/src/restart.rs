@@ -70,6 +70,7 @@
 use crate::entities::{Flier, Shell};
 use crate::input::read_paddle_value;
 use crate::score::Bcd16;
+use crate::screen::Screen;
 use crate::state::{DomainSnapshot, FLIER_SLOTS, SHELL_SLOTS};
 
 /// The paratrooper drop thresholds (`$440D`, 6 entries for difficulty
@@ -105,7 +106,37 @@ pub enum RestartOutcome {
 /// `$4044-$40B1`: one key-loop pass, then — on `$CE`/`$D9` — the
 /// `init_game` board reset and the reload tail. Consumes the sticky
 /// `restart_pending` flag the tick raises on the gun timer's restart.
+/// `$4044-$40B1` with the page in hand: the same transition, and the page
+/// writes that belong to it (`$5D8B-$5DE6`).
+///
+/// This is the only author a fresh game's page has. Before it, the domain could
+/// say the pedestal is lit on a new game (P77h read that off the listing) but
+/// could not produce it; with it, the clear, the ground strip, the turret block,
+/// the ungated pedestal and the score glyphs all come out of the domain, in the
+/// machine's order, so the fresh page is a prediction rather than an assumption.
+///
+/// The two branches that do not reach `init_game` (no key, or a key that is not
+/// a steer key) leave the page exactly as they found it, which is the machine's
+/// behaviour too: the key loop spins without writing.
+pub fn restart_step_with_page(
+    snapshot: &mut DomainSnapshot,
+    input: RestartInput,
+    page: &mut Screen,
+) -> RestartOutcome {
+    restart_inner(snapshot, input, Some(page))
+}
+
+/// The records-and-zero-page half of the transition, for callers that hold no
+/// page. See [`restart_step_with_page`] for the page-owning form.
 pub fn restart_step(snapshot: &mut DomainSnapshot, input: RestartInput) -> RestartOutcome {
+    restart_inner(snapshot, input, None)
+}
+
+fn restart_inner(
+    snapshot: &mut DomainSnapshot,
+    input: RestartInput,
+    page: Option<&mut Screen>,
+) -> RestartOutcome {
     // `$4044-$4047`: bit 7 clear — the wait loop spins without writing.
     if input.keyboard & 0x80 == 0 {
         return RestartOutcome::StillWaiting;
@@ -182,9 +213,16 @@ pub fn restart_step(snapshot: &mut DomainSnapshot, input: RestartInput) -> Resta
     snapshot.ground[19] = 4;
     snapshot.ground[20] = 4;
     snapshot.ground[21] = 3;
-    // `$5DDE`: the score clears; the HIRES page clear (`$2000-$3FFF`), the
-    // ground/box repaint, the gun-base XOR and the DrawScore tail stay out.
+    // `$5DDE`: the score clears, and `$5DE6` tails into DrawScore. The page
+    // tail runs here because that is where its reader is: the four writes before
+    // `$5DE6` never look at the score, and the DrawScore glyph does, so running
+    // [`Screen::init_page_pass`] against the cleared value reproduces the
+    // machine's order exactly. `$405F-$40B1` (the reload tail) writes no page
+    // byte at all, which is what lets the whole tail sit inside this function.
     snapshot.score = Bcd16::ZERO;
+    if let Some(page) = page {
+        page.init_page_pass(snapshot.score);
+    }
 
     // The reload tail (`$405F-$40B1`), in-domain surface. The video-mode
     // soft switches and the two `delay_41k` calls stay out.
@@ -277,10 +315,17 @@ pub fn late_entry_step(snapshot: &mut DomainSnapshot, input: LateEntryInput) {
 
 #[cfg(test)]
 mod restart_tests {
-    use super::{late_entry_step, restart_step, LateEntryInput, RestartInput, RestartOutcome};
+    use super::{
+        late_entry_step, restart_step, restart_step_with_page, LateEntryInput, RestartInput,
+        RestartOutcome,
+    };
     use crate::entities::{Bomb, Flier, Para, Shell, Shrapnel};
     use crate::input::read_paddle_value;
     use crate::score::Bcd16;
+    use crate::screen::{
+        hires_line, Screen, GUN_BASE_FIRST_COLUMN, GUN_BASE_FIRST_ROW, GUN_BASE_MASKS,
+        GUN_BASE_ROWS, HIRES_PAGE_SIZE,
+    };
     use crate::state::{
         DomainSnapshot, SaboteurWalk, BOMB_SLOTS, FLIER_SLOTS, GROUND_COLUMNS, PARA_SLOTS,
         SHELL_SLOTS, SHRAPNEL_SLOTS,
@@ -600,5 +645,60 @@ mod restart_tests {
         assert_eq!(snapshot.wave_counter, 1);
         assert_eq!(snapshot.bomber_mode, 100);
         assert_eq!(snapshot.bomb_drop_counter, 4);
+    }
+    /// A key that never reaches `init_game` must not touch the page either: the
+    /// key loop spins without writing.
+    #[test]
+    fn a_stray_key_leaves_the_page_exactly_as_it_found_it() {
+        let mut snapshot = seeded();
+        snapshot.restart_pending = true;
+        let mut page = Screen::from_page(&[0xa5; HIRES_PAGE_SIZE]).expect("a full page");
+        let before = *page.page();
+        for key in [0x00u8, 0x41, 0xc1] {
+            let outcome = restart_step_with_page(&mut snapshot, input(key), &mut page);
+            assert_eq!(outcome, RestartOutcome::StillWaiting, "key {key:02X}");
+        }
+        assert_eq!(page.page(), &before, "a still-wait pass drew on the page");
+    }
+
+    /// The quirk P77h could only read off the listing, now produced: after a
+    /// restart the pedestal is **lit** on the page while `gun_base_drawn` is
+    /// still zero, because `$5DDB` draws ungated and `$5D5A` clears the flag on
+    /// the same pass. That pairing is what makes the first explosion of every
+    /// game erase the pedestal instead of drawing it.
+    #[test]
+    fn a_restart_paints_the_pedestal_while_the_once_flag_is_still_zero() {
+        let mut snapshot = seeded();
+        snapshot.restart_pending = true;
+        let mut page = Screen::from_page(&[0xa5; HIRES_PAGE_SIZE]).expect("a full page");
+        let outcome = restart_step_with_page(&mut snapshot, input(0xce), &mut page);
+        assert_eq!(outcome, RestartOutcome::Restarted);
+        assert!(
+            !snapshot.gun_base_drawn,
+            "$5D5A clears the flag on the same pass that paints"
+        );
+        for row in 0..GUN_BASE_ROWS {
+            for (column, &mask) in GUN_BASE_MASKS.iter().enumerate() {
+                assert_eq!(
+                    page.byte_at(
+                        hires_line(GUN_BASE_FIRST_ROW + row as u8)
+                            + u16::from(GUN_BASE_FIRST_COLUMN + column as u8)
+                    ),
+                    mask,
+                    "pedestal row {}, column {}",
+                    row,
+                    column
+                );
+            }
+        }
+        // And the pageless entry still agrees on the records, since both forms
+        // share one body: a fresh snapshot from each must be identical.
+        let mut pageless = seeded();
+        pageless.restart_pending = true;
+        assert_eq!(
+            restart_step(&mut pageless, input(0xce)),
+            RestartOutcome::Restarted
+        );
+        assert_eq!(pageless, snapshot, "the page handle changed the records");
     }
 }

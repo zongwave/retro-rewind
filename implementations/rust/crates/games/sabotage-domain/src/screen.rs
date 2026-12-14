@@ -435,6 +435,43 @@ pub const GUN_BASE_FIRST_COLUMN: u8 = 0x12;
 /// `$6C46 lda #$D5`, `$6C4D lda #$80`. They are **immediates in the code**, not
 /// RAM bytes, so unlike [`SCORE_GLYPHS`] they cannot drift at runtime.
 pub const GUN_BASE_MASKS: [u8; 3] = [0xaa, 0xd5, 0x80];
+/// `init_game`'s fresh-page ground strip (`$5D95-$5DB4`): the two bottom rows
+/// only, and only columns 1..=[`INIT_GROUND_LAST_COLUMN`].
+///
+/// The loop runs X=`$BF` down to `$BE` (`$5DB1 DEX` / `$5DB2 CPX #$BE` / `$5DB4
+/// BEQ`), X again the **direct** row index into the [`line_address_raw`] pair —
+/// the third routine in a row that treats a loop bound as a row number (the
+/// shrapnel drawer, `draw_gun_base`, and this). So a fresh game's ground is two
+/// rows thick, and **column 0 stays dark**: the inner walk is `LDY #$24` down
+/// through a `DEY`/`BNE` that tests zero *after* the second store, so it stops
+/// at Y=1 and never writes column 0.
+pub const INIT_GROUND_ROWS: [u8; 2] = [0xbf, 0xbe];
+pub const INIT_GROUND_LAST_COLUMN: u8 = 0x24;
+/// `$5DA3 LDA $5649` / `$5DA9 LDA $564A` — the even-column and odd-column colour
+/// bytes. These two are **not** immediates and not really variables either: they
+/// sit in the code as the bytes `$2A`/`$55` and nothing in the program ever
+/// writes them, so they are constants that happen to be read through an address.
+pub const INIT_GROUND_COLOR_EVEN: u8 = 0x2a;
+pub const INIT_GROUND_COLOR_ODD: u8 = 0x55;
+
+/// `init_game`'s turret block (`$5DB6-$5DD9`): the fifteen rows above
+/// [`GUN_BASE_FIRST_ROW`]'s pedestal, six plain stores each.
+///
+/// X walks `$BD` down while `CPX #$AF`/`BCS` holds, so the rows are
+/// [`INIT_BOX_LAST_ROW`]`= $BD` down to [`INIT_BOX_FIRST_ROW`]`= $AF`, X once
+/// more the row index itself. The stores are plain `sta`, not XOR: this paints
+/// over whatever the clear left rather than merging with it, which is why the
+/// pass is **not** its own inverse (unlike [`Screen::gun_base_pass`]).
+pub const INIT_BOX_FIRST_ROW: u8 = 0xaf;
+pub const INIT_BOX_LAST_ROW: u8 = 0xbd;
+/// The six bytes in store order at columns `$10`..`$15`: `$7E` at column 16,
+/// four `$7F` across 17..=20, `$3F` at 21 (`$5DC4`/`$5DC9`/`$5DD2`).
+///
+/// Columns 17..=20 are exactly the scoreboard's four columns
+/// ([`SCORE_FIRST_COLUMN`] and its three neighbours) and rows 180..=186 are its
+/// glyph rows, so **init's score digit XORs against `$7F`, not against dark**.
+/// A `score_pass` rehearsed on an empty page predicts different bytes.
+pub const INIT_BOX_BYTES: [u8; 6] = [0x7e, 0x7f, 0x7f, 0x7f, 0x7f, 0x3f];
 
 /// `$6368`'s flier sprite is **10 rows of 4 page columns** = 40 bytes, which is
 /// [`FLIER_SUB_IMAGE`] read row-major. The row count is not a constant the
@@ -1017,6 +1054,85 @@ impl Screen {
             }
         }
         written
+    }
+
+    /// `init_game`'s ground strip (`$5D95-$5DB4`): plain stores over rows
+    /// [`INIT_GROUND_ROWS`], columns `1..=`[`INIT_GROUND_LAST_COLUMN`], colour
+    /// alternating on column parity (the inner loop's first store is the one at
+    /// the **higher** column, so an even column gets [`INIT_GROUND_COLOR_EVEN`]).
+    ///
+    /// Returns the store count, which the machine always spends in full:
+    /// 2 rows x 36 columns = 72.
+    pub fn init_ground_pass(&mut self) -> usize {
+        let mut written = 0;
+        for &row in &INIT_GROUND_ROWS {
+            let line = hires_line(row);
+            for column in 1..=INIT_GROUND_LAST_COLUMN {
+                let byte = if column % 2 == 0 {
+                    INIT_GROUND_COLOR_EVEN
+                } else {
+                    INIT_GROUND_COLOR_ODD
+                };
+                self.store_byte(line + u16::from(column), byte);
+                written += 1;
+            }
+        }
+        written
+    }
+
+    /// `init_game`'s turret block (`$5DB6-$5DD9`): the fifteen rows between the
+    /// pedestal and the ground strip, [`INIT_BOX_BYTES`] stored plain at columns
+    /// `$10..$15`.
+    ///
+    /// Returns the store count, always 15 rows x 6 bytes = 90.
+    pub fn init_box_pass(&mut self) -> usize {
+        let mut written = 0;
+        for row in INIT_BOX_FIRST_ROW..=INIT_BOX_LAST_ROW {
+            let line = hires_line(row);
+            for (offset, &byte) in INIT_BOX_BYTES.iter().enumerate() {
+                self.store_byte(line + 0x10 + offset as u16, byte);
+                written += 1;
+            }
+        }
+        written
+    }
+
+    /// The whole `init_game` page tail (`$5D8B-$5DE6`) in the machine's order:
+    /// clear 8 KiB, the two ground rows, the fifteen turret rows, the **ungated**
+    /// [`Screen::gun_base_pass`], then the DrawScore tail.
+    ///
+    /// With this the domain owns the entire fresh-game page: nothing lights a
+    /// byte on a new game that this pass does not account for, and P77h's
+    /// "the pedestal is lit but the flag is zero" quirk stops being a reading of
+    /// the listing and becomes something the domain produced. The order is the
+    /// rule, not a detail: the clear comes first (so the two store passes below
+    /// it are the only thing that survives), and the score comes last, which is
+    /// what puts the digit's XOR on top of [`INIT_BOX_BYTES`]'s `$7F` instead of
+    /// on top of a dark page.
+    pub fn init_page_pass(&mut self, score: Bcd16) -> usize {
+        self.clear();
+        let mut written = HIRES_PAGE_SIZE;
+        written += self.init_ground_pass();
+        written += self.init_box_pass();
+        written += self.gun_base_pass();
+        self.score_pass(score);
+        written
+    }
+
+    /// One plain `sta` into the page. The init passes use this because the
+    /// machine's stores there are `sta`, not the `eor`/`sta` pair
+    /// [`Screen::xor_draw`] models; keeping the two primitives apart is what
+    /// stops a "repaint" pass from being mistaken for a self-inverse sprite.
+    ///
+    /// # Panics
+    ///
+    /// On an address outside the page, like every other writer here.
+    fn store_byte(&mut self, addr: u16, byte: u8) {
+        assert!(
+            is_hires_address(addr),
+            "plain store at ${addr:04X} is outside the HIRES page"
+        );
+        self.page[usize::from(addr - HIRES_PAGE_BASE)] = byte;
     }
 
     /// `$6368-$6417`: the flier's two sprite legs, in the machine's order —
@@ -1696,5 +1812,112 @@ mod tests {
         let mut screen = Screen::from_page(&[0xa5; HIRES_PAGE_SIZE]).expect("a full page");
         assert_eq!(screen.flier_swing_pass(None, None), 0);
         assert!(screen.page().iter().all(|&byte| byte == 0xa5));
+    }
+    /// The fresh-game page, end to end: `init_page_pass` alone accounts for
+    /// **every lit byte** a new game shows, and the store total is the machine's
+    /// own (`8192` clear + `72` ground + `90` turret + `18` pedestal).
+    #[test]
+    fn init_page_pass_authors_every_lit_byte_of_a_fresh_game() {
+        let mut screen = Screen::from_page(&[0xa5; HIRES_PAGE_SIZE]).expect("a full page");
+        assert_eq!(screen.init_page_pass(Bcd16::ZERO), 8192 + 72 + 90 + 18);
+
+        // A garbage page comes out the other side with exactly the fresh game's
+        // 180 lit bytes and nothing else: 72 ground + 90 turret + 18 pedestal.
+        // The seven score glyph bytes land inside the turret block, so they add
+        // no cells (and none of them XOR to zero, so none leave it).
+        let lit: Vec<(u16, u8)> = screen
+            .page()
+            .iter()
+            .enumerate()
+            .filter_map(|(offset, &byte)| {
+                (byte != 0).then_some((offset as u16 + HIRES_PAGE_BASE, byte))
+            })
+            .collect();
+        assert_eq!(
+            lit.len(),
+            180,
+            "a fresh page lights 180 bytes, not {0}",
+            lit.len()
+        );
+
+        // The ground strip: two rows, columns 1..=36, colour by column parity,
+        // and column 0 left dark by the loop's own off-by-one.
+        for &row in &INIT_GROUND_ROWS {
+            assert_eq!(screen.byte_at(hires_line(row)), 0, "row {row} column 0");
+            assert_eq!(
+                screen.byte_at(hires_line(row) + u16::from(INIT_GROUND_LAST_COLUMN)),
+                INIT_GROUND_COLOR_EVEN
+            );
+            assert_eq!(
+                screen.byte_at(hires_line(row) + u16::from(INIT_GROUND_LAST_COLUMN - 1)),
+                INIT_GROUND_COLOR_ODD
+            );
+            for column in 37..40u16 {
+                assert_eq!(
+                    screen.byte_at(hires_line(row) + column),
+                    0,
+                    "row {row} column {column}"
+                );
+            }
+        }
+
+        // The turret block's six-byte row, on a row the scoreboard never reaches.
+        for &row in &[INIT_BOX_FIRST_ROW, INIT_BOX_LAST_ROW] {
+            for (offset, &byte) in INIT_BOX_BYTES.iter().enumerate() {
+                assert_eq!(
+                    screen.byte_at(hires_line(row) + 0x10 + offset as u16),
+                    byte,
+                    "turret row {row} column {}",
+                    0x10 + offset
+                );
+            }
+        }
+
+        // The pedestal, XORed over dark, so the bytes are the masks themselves.
+        for row in 0..GUN_BASE_ROWS {
+            for (column, &mask) in GUN_BASE_MASKS.iter().enumerate() {
+                assert_eq!(
+                    screen.byte_at(
+                        hires_line(GUN_BASE_FIRST_ROW + row as u8)
+                            + u16::from(GUN_BASE_FIRST_COLUMN + column as u8)
+                    ),
+                    mask
+                );
+            }
+        }
+    }
+
+    /// The overlap this whole ordering exists to get right: `init_game` clears
+    /// the page, paints the turret block, and only *then* draws the score, so
+    /// the lone `0` of a fresh scoreboard XORs against the turret's `$7F`, not
+    /// against dark. Rehearsing `score_pass` on an empty page — which is what
+    /// every other score test in this file does — predicts different bytes.
+    #[test]
+    fn the_fresh_score_digit_is_xored_over_the_turret_not_over_dark() {
+        let digit = SCORE_FIRST_COLUMN + (SCORE_DIGITS - 1) as u8;
+        let fresh = {
+            let mut screen = Screen::from_page(&[0; HIRES_PAGE_SIZE]).expect("a dark page");
+            screen.init_page_pass(Bcd16::ZERO);
+            screen
+        };
+        let alone = {
+            let mut screen = Screen::from_page(&[0; HIRES_PAGE_SIZE]).expect("a dark page");
+            screen.score_pass(Bcd16::ZERO);
+            screen
+        };
+        for (row, &glyph) in SCORE_GLYPHS[..SCORE_GLYPH_ROWS].iter().enumerate() {
+            assert_eq!(
+                fresh.byte_at(hires_line(SCORE_FIRST_ROW + row as u8) + u16::from(digit)),
+                glyph ^ 0x7f,
+                "score row {} on a fresh page",
+                SCORE_FIRST_ROW + row as u8
+            );
+            assert_eq!(
+                alone.byte_at(hires_line(SCORE_FIRST_ROW + row as u8) + u16::from(digit)),
+                glyph,
+                "the same glyph on a dark page"
+            );
+        }
+        assert_ne!(fresh.page(), alone.page(), "the two orderings must differ");
     }
 }
