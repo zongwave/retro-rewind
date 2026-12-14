@@ -1,0 +1,845 @@
+//! P92a: a closed-loop survival bot, aimed from state both sides can read.
+//!
+//! Every ride in this crate so far feeds the player an **open-loop** script —
+//! the eight-frame `scripted_key` cycle, which dies at frame 1,046 with 0
+//! points and never reaches the bomber phase (the `$4113` flip lands around
+//! frame 4,608, and with a death every ~1,050 frames no bomb is ever dropped).
+//! The long-run gate needs a life that *lasts*, so this module replaces the
+//! script with a policy that reads the world each frame and answers with keys.
+//!
+//! Two properties make the policy usable as evidence rather than as a cheat:
+//!
+//! * **Two readers, one view.** The policy is a pure function of [`BotView`],
+//!   a nine-number slice of [`DomainSnapshot`]. The domain reader copies it
+//!   from [`Game::snapshot`] (state the domain integrated itself); the machine
+//!   reader copies it from [`SemanticMachine::domain_snapshot`] (the same
+//!   fields decoded from 6502 RAM by the export path). The board rides assert
+//!   the two views are equal **before every tick** — the policy cannot read a
+//!   field the two sides disagree on, because it would have to name it first.
+//! * **The latch model is measured, not assumed.** The policy names one key
+//!   per frame; [`Latch`] turns that into the same strobe model the board-free
+//!   rides use (strobe byte on the issue frame, bare code after). The board
+//!   ride compares `device_readings()` against that latch every frame, so if
+//!   the machine's `$C000` family disagrees with the model the ride stops
+//!   there rather than drifting.
+//!
+//! The policy is a **fan sweep with a standing volley** (unit witnesses
+//! below), and its shape is measured, not styled. Three facts drove it, each
+//! pinned by a witness in this file:
+//!
+//! * `is_steerable == 1` during play, so `update_shells` re-latches **every
+//!   live shell to the live gun angle each frame** (`$5EE4-$5F1A`): the volley
+//!   is one swarm riding the barrel, not eight independent shots;
+//! * the angle sets a **sweep**, not a ray (`the_flight_at_the_two_angle_extremes`,
+//!   asserted): angle 28 climbs vertically at 8 rows/frame with `x` constant,
+//!   angle 4 climbs 1.25 rows/frame while drifting 8 px/frame right, 52 mirrors
+//!   it left. One angle number therefore buys a *band* of ground, not a line;
+//! * that is why the policy is threat-blind on purpose. A single-target
+//!   intercept tracker (angle from an inverted flight law, code since removed)
+//!   died at 1,118 frames with score 0, while an open triangle sweep of the
+//!   whole fan with a fire cadence rode **5,302 frames** — see
+//!   `the_policy_variant_sweep`, the tuning ledger. The game rewards *area
+//!   coverage by a moving wall of shells*, so [`decide`] sweeps the fan and
+//!   fires on cadence, and is closed-loop only where the machine forces it:
+//!   no key at all during the explode countdown.
+//!
+//! The frame counter that drives the sweep lives in [`Latch`] (shared by both
+//! readers), so the policy stays a pure function of (view, latch) and the two
+//! readers still have to agree before every tick.
+//!
+//! What this module does **not** prove. Not that the policy is *good* — only
+//! that it is deterministic, state-driven, and long-lived enough to reach the
+//! bomber phase (`the_bot_rides_the_domain_into_the_bomber_phase` pins death at
+//! frame 5,302 with `bomber_mode` reaching `$64`). Not that the same ride holds
+//! on the board: the board reader, the per-tick [`BotView`] equality, and
+//! `device_readings()` against this latch are the next batch, so the two-reader
+//! machinery asserted here is the *promise* that ride will be able to make, not
+//! its result. And nothing about behaviour past the first death — the ride
+//! stops at the restart latch and says so.
+
+use crate::domain_opening_tests::domain_opening;
+use sabotage_domain::{Bcd16, DomainSnapshot, GunInput};
+
+/// The gun's screen position: the walker boundary sits at ground columns 16/21
+/// and the muzzle tables centre on `x = 140`, `y = 166`. The vertical trail
+/// leaves the barrel at (127, 148) — 13 px left and 18 rows below this anchor —
+/// which is what `the_flight_at_the_two_angle_extremes` pins.
+const GUN_X: i32 = 140;
+const GUN_Y: i32 = 166;
+/// `SHELL_DELTA_TABLE` mid: angle 28 climbs vertically at 8 rows/frame, and the
+/// steer keys walk the angle away from it (`KEY_RAISE` toward the left flank,
+/// `KEY_LOWER` toward the right; see `the_flight_at_the_two_angle_extremes`).
+const UP_ANGLE: i32 = 28;
+/// The steer keys with the strobe bit cleared. `0xD` (0x44) ADDs to the angle
+/// and `0xF` (0x46) SUBtracts; in the shell tables a **larger** angle shoots to
+/// the **left** (angle 28 vertical, 52 is `dx = -252`), so the raise key points
+/// the gun leftward and the lower key rightward. Named by what they do to the
+/// angle, not by the key cap.
+const KEY_RAISE: u8 = 0x44;
+const KEY_LOWER: u8 = 0x46;
+/// Trigger cooldown in frames. With the decrement-then-test in [`decide`] this
+/// makes the volley strobe **every second frame** (fire, steer, fire, steer,
+/// …), which the variant sweep measured as the survivor: sparser and denser
+/// trigger rates both died earlier (`the_policy_variant_sweep`).
+const FIRE_COOLDOWN: u32 = 2;
+/// Quarter-period of the triangle sweep, in frames. The ledger measured
+/// p = 16/20/24/28/32/40 at 4,774/**5,302**/4,509/4,021/3,151/3,348 frames — 20
+/// is the best of the six, and all six outlived every aiming variant and the
+/// triggerless control (`the_policy_variant_sweep` holds the table).
+const SWEEP_QUARTER: u32 = 20;
+/// Pixels per HIRES byte column: `$4EDE` puts byte column `c` at pixel
+/// `7·(c−1)`. It is what bounds the reach of one angle — the vertical volley
+/// keeps `x / 7` constant, so a single angle covers one byte column and the fan
+/// has to be swept to cover the sky.
+const PARA_BYTE_PX: i32 = 7;
+
+/// The one view the survival policy is allowed to read. Every field is a
+/// machine-verifiable reading — the same numbers `domain_export` copies out of
+/// 6502 RAM and the domain integrates on its own — so the two readers can be
+/// required to agree before the policy may act.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct BotView {
+    /// Live paras as `(x, y)`.
+    paras: Vec<(u8, u8)>,
+    /// Live shells as `(x, y, dy)` in 8.8 pixels, `dy` as a signed 16-bit raw.
+    shells: Vec<(u8, u8, i16)>,
+    /// `$42E1` — where the keys want the gun.
+    desired_gun_angle: u8,
+    /// The gun's live angle.
+    current_gun_angle: u8,
+    /// `$42E8` — nonzero means the explode countdown owns the frame.
+    exploding_gun_counter: u8,
+}
+
+impl BotView {
+    /// The domain reader: everything the policy reads, out of the snapshot the
+    /// domain integrated itself.
+    fn from_snapshot(snapshot: &DomainSnapshot) -> Self {
+        Self {
+            paras: snapshot
+                .paras
+                .iter()
+                .filter(|para| para.is_active())
+                .map(|para| (para.x, para.y))
+                .collect(),
+            shells: snapshot
+                .shells
+                .iter()
+                .filter(|shell| shell.is_active())
+                .map(|shell| {
+                    let raw = ((u16::from(shell.dy.hi) << 8) | u16::from(shell.dy.lo)) as i16;
+                    (shell.x.hi, shell.y.hi, raw)
+                })
+                .collect(),
+            desired_gun_angle: snapshot.desired_gun_angle,
+            current_gun_angle: snapshot.current_gun_angle,
+            exploding_gun_counter: snapshot.exploding_gun_counter,
+        }
+    }
+}
+
+/// The bot's own memory between frames: what it last issued and the trigger
+/// cooldown. Not world state — the policy is deterministic given (view, history).
+#[derive(Clone, Copy, Default, Debug)]
+struct BotHistory {
+    fire_cooldown: u32,
+}
+
+/// The keyboard latch model shared with the board-free rides: one key issued
+/// per frame, strobed on the issue frame, bare on every frame after until the
+/// next issue. `view` is read **before** `advance` so a decision can never see
+/// a latch state it did not itself set.
+#[derive(Debug)]
+struct Latch {
+    command: u8,
+    strobe_pending: bool,
+    /// Frames issued so far — the sweep clock. Part of the latch (not of the
+    /// world) precisely so both readers carry it identically.
+    frame: u32,
+}
+
+impl Latch {
+    fn new(initial: u8) -> Self {
+        Self {
+            command: initial,
+            strobe_pending: false,
+            frame: 0,
+        }
+    }
+
+    fn issue(&mut self, key: u8) {
+        self.command = key;
+        self.strobe_pending = true;
+    }
+
+    fn input(&self) -> GunInput {
+        let keyboard = if self.strobe_pending {
+            0x80 | self.command
+        } else {
+            self.command
+        };
+        GunInput {
+            keyboard,
+            paddle_count: 0,
+            paddle_buttons: [false, false],
+        }
+    }
+
+    fn advance(&mut self) {
+        self.strobe_pending = false;
+        self.frame += 1;
+    }
+}
+
+/// One frame of the policy: pull the trigger on cadence, steer the triangle
+/// sweep on the frames in between, and keep both hands off any frame the
+/// explode countdown owns.
+///
+/// `frame` is the **latch** frame counter, not the world frame: both readers
+/// advance their own latch identically, so the sweep phase is part of the bot's
+/// state and the two-reader equality the rides assert still covers it. The
+/// countdown branch decrements the cooldown before returning, so the volley
+/// resumes on the first frame the gun can be aimed again.
+fn decide(view: &BotView, history: &mut BotHistory, frame: u32) -> Option<u8> {
+    history.fire_cooldown = history.fire_cooldown.saturating_sub(1);
+    if view.exploding_gun_counter != 0 {
+        return None;
+    }
+    if history.fire_cooldown == 0 {
+        history.fire_cooldown = FIRE_COOLDOWN;
+        return Some(0x20);
+    }
+    Some(match (frame / SWEEP_QUARTER) % 4 {
+        0 | 1 => KEY_LOWER,
+        _ => KEY_RAISE,
+    })
+}
+
+/// The board-free survival ride: the domain alone, policy in the loop, until
+/// the restart latch or the cap. Returns `(death_frame_or_cap, kills, view
+/// mismatches)` — mismatches are always zero here because both readers would
+/// be the same reader; the board ride is what makes the two-reader claim bite.
+struct BotRide {
+    death_frame: u32,
+    survived: bool,
+    /// Paras whose record cleared while one of our shells was in the air. An
+    /// **upper bound** on kills: a safe landing clears the same byte, so only
+    /// the score leg separates a kill from a para that simply reached the
+    /// ground — see `score_peak` for the honest side of that.
+    paras_vanished: u32,
+    shells_fired: u32,
+    max_bomber_mode: u8,
+    bombs_seen: bool,
+    /// The high-water mark of `$42EB/$42EC` during the ride. The score is a
+    /// **budget** in this game: `fire_shell_step` charges one point per shot
+    /// (`$5E7B` `reduce_score(1,0)`, clamped at zero) while a body tail pays
+    /// two, so a standing volley holds the pair at its clamp and a death-frame
+    /// reading of 0 is arithmetic, not a missing kill.
+    score_peak: u16,
+}
+
+fn bot_ride(frames: u32, cap_alive: u32) -> BotRide {
+    let mut game = domain_opening(Bcd16::new(0x34, 0x12));
+    let mut latch = Latch::new(0x59);
+    let mut history = BotHistory::default();
+    let mut paras_vanished = 0u32;
+    let mut shells_fired = 0u32;
+    let mut max_bomber_mode = 0u8;
+    let mut bombs_seen = false;
+    let mut score_peak = 0u16;
+    for frame in 0..frames {
+        let view = BotView::from_snapshot(game.snapshot());
+        max_bomber_mode = max_bomber_mode.max(game.snapshot().bomber_mode);
+        bombs_seen |= game.snapshot().bombs.iter().any(|bomb| bomb.status != 0);
+        score_peak = score_peak.max(game.snapshot().score.value());
+        let live_paras = view.paras.len();
+        let live_shells = view.shells.len();
+        let key = decide(&view, &mut history, latch.frame);
+        if let Some(key) = key {
+            latch.issue(key);
+        }
+        let input = latch.input();
+        latch.advance();
+        game.tick(input);
+        let after = BotView::from_snapshot(game.snapshot());
+        // A strobe on a fire frame with the pool not full is one shot the bot
+        // pulled; a para that vanished **while a shell of ours was in the air**
+        // counts as a kill (upper bound — shared kills credit our shell).
+        if key == Some(0x20) && view.exploding_gun_counter == 0 && live_shells < 8 {
+            shells_fired += 1;
+        }
+        let vanished = live_paras.saturating_sub(after.paras.len());
+        if after.shells.len() < live_shells + usize::from(key == Some(0x20)) {
+            // a shell retired this frame (hit or expiry) — credit the vanished
+            // paras to the shot only in that case
+            paras_vanished += u32::try_from(vanished).unwrap_or(u32::MAX);
+        }
+        if game.snapshot().restart_pending {
+            let end = game.snapshot();
+            eprintln!(
+                "death@{frame} score={} side={} walk_x={} ground15/16/21/22={:?} is_steerable={} shots_live={} paras={:?}",
+                end.score.value(),
+                end.sabotage_side,
+                end.saboteur.walk_x_hi,
+                [end.ground[15], end.ground[16], end.ground[21], end.ground[22]],
+                end.is_steerable,
+                end.shells.iter().filter(|s| s.is_active()).count(),
+                end.paras.iter().filter(|p| p.is_active()).map(|p| (p.x, p.y)).collect::<Vec<_>>(),
+            );
+            return BotRide {
+                death_frame: frame,
+                survived: frame >= cap_alive,
+                paras_vanished,
+                shells_fired,
+                max_bomber_mode,
+                bombs_seen,
+                score_peak,
+            };
+        }
+    }
+    BotRide {
+        death_frame: frames,
+        survived: frames >= cap_alive,
+        paras_vanished,
+        shells_fired,
+        max_bomber_mode,
+        bombs_seen,
+        score_peak,
+    }
+}
+
+/// The cadence witness for the shipped policy, and the reason the policy is
+/// threat-blind: it answers the same keys whether the sky holds two paras or
+/// none. That is a measured claim, not an oversight — the single-target
+/// tracker this replaced died at 1,118 frames with score 0 (`the_policy_variant_sweep`
+/// is the ledger), so if someone re-introduces target steering this witness has
+/// to be re-measured, not just edited.
+#[test]
+fn the_trigger_owns_the_cadence_and_the_barrel_sweeps_on_the_latch_clock() {
+    let busy = BotView {
+        paras: vec![(12, 120), (30, 90)],
+        shells: Vec::new(),
+        desired_gun_angle: UP_ANGLE as u8,
+        current_gun_angle: UP_ANGLE as u8,
+        exploding_gun_counter: 0,
+    };
+    let mut quiet = busy.clone();
+    quiet.paras.clear();
+    let mut h_busy = BotHistory::default();
+    let mut h_quiet = BotHistory::default();
+    let mut keys = Vec::new();
+    for frame in 0..SWEEP_QUARTER * 8 {
+        let key = decide(&busy, &mut h_busy, frame);
+        assert_eq!(
+            key,
+            decide(&quiet, &mut h_quiet, frame),
+            "frame {frame}: the answer must not depend on which paras are alive"
+        );
+        keys.push(key);
+    }
+    assert_eq!(keys[0], Some(0x20), "the trigger owns the first frame");
+    let fires = keys.iter().filter(|key| **key == Some(0x20)).count();
+    assert_eq!(
+        fires,
+        keys.len() / 2,
+        "the volley strobes every second frame, got {fires} of {}",
+        keys.len()
+    );
+    // The frames in between are the triangle sweep: two quarters one way, two
+    // the other, so the barrel spends equal time in each half of the fan.
+    let lowers = keys.iter().filter(|key| **key == Some(KEY_LOWER)).count();
+    let raises = keys.iter().filter(|key| **key == Some(KEY_RAISE)).count();
+    assert_eq!(lowers, raises, "the sweep is symmetric over its period");
+    assert_eq!(keys[1], Some(KEY_LOWER), "the sweep starts on the clock");
+    let flip = usize::try_from(SWEEP_QUARTER * 2 + 1).unwrap();
+    assert_eq!(
+        keys[flip],
+        Some(KEY_RAISE),
+        "the sweep turns after two quarters (frame {flip})"
+    );
+}
+
+/// The explode countdown owns the frame: no key at all, not even the trigger.
+/// The cooldown is still consumed, so the volley resumes as soon as the gun is
+/// steerable again rather than stalling behind the countdown.
+#[test]
+fn the_bot_keeps_its_hands_off_the_frame_the_explode_countdown_owns() {
+    let exploding = BotView {
+        paras: vec![(12, 120)],
+        shells: Vec::new(),
+        desired_gun_angle: UP_ANGLE as u8,
+        current_gun_angle: UP_ANGLE as u8,
+        exploding_gun_counter: 0x64,
+    };
+    let mut history = BotHistory::default();
+    for frame in 0..4u32 {
+        assert_eq!(
+            decide(&exploding, &mut history, frame),
+            None,
+            "frame {frame}: the countdown owns the gun, so the bot issues nothing"
+        );
+    }
+    // Standing volley: an empty sky still gets a shot. (The old tracker aimed
+    // at nothing and held fire; the sweep does not know about nothing.)
+    let quiet = BotView {
+        paras: Vec::new(),
+        shells: Vec::new(),
+        desired_gun_angle: UP_ANGLE as u8,
+        current_gun_angle: UP_ANGLE as u8,
+        exploding_gun_counter: 0,
+    };
+    let mut fresh = BotHistory::default();
+    assert_eq!(decide(&quiet, &mut fresh, 4), Some(0x20));
+}
+
+#[test]
+fn the_latch_strobes_once_per_issued_key() {
+    let mut latch = Latch::new(0x59);
+    latch.issue(0x44);
+    assert_eq!(latch.input().keyboard, 0xC4, "the issue frame strobes");
+    latch.advance();
+    assert_eq!(
+        latch.input().keyboard,
+        0x44,
+        "the next frame is the bare code"
+    );
+    latch.issue(0x20);
+    assert_eq!(latch.input().keyboard, 0xA0, "re-issuing re-strobes");
+}
+
+/// The domain-only survival ride, and the reason the policy exists: the
+/// open-loop script dies at frame 1,046 with score 0, so it never once reaches
+/// the bomber phase — the `$4113` wave flip writes `bomber_mode = $64`, and a
+/// ride that dies before it cannot witness a bomb being dropped at all.
+///
+/// Measured on this seed: death at **5,302** frames (the same number the ledger's
+/// `decide()` row produces, so the ride and the ledger agree), 1,005 shells
+/// pulled, 43 para records cleared while one of ours was in the air, and a score
+/// high-water mark of **18** — the volley's own shot cost keeps the pair near its
+/// clamp. `bomber_mode` reaches `$64` and a bomb is live: this is the first ride
+/// in the crate that gets to see the bomber phase at all.
+///
+/// What this does **not** witness: that the same ride holds on the board. That
+/// claim needs the machine reader, and it is the next batch (`BotView` equality
+/// before every tick, `device_readings()` against this same latch).
+#[test]
+fn the_bot_rides_the_domain_into_the_bomber_phase() {
+    // cap_alive = 4,609: one frame past the `$4113` flip this seed reaches.
+    let ride = bot_ride(6_000, 4_609);
+    eprintln!(
+        "bot ride: death_or_cap={} score_peak={} vanished={} fired={} bomber_mode={:#04x} bombs={}",
+        ride.death_frame,
+        ride.score_peak,
+        ride.paras_vanished,
+        ride.shells_fired,
+        ride.max_bomber_mode,
+        ride.bombs_seen
+    );
+    assert!(
+        ride.survived,
+        "the scripted player dies at 1,046; the sweep died at {}",
+        ride.death_frame
+    );
+    assert_eq!(
+        ride.death_frame, 5_302,
+        "regression pin: the ride and the ledger's decide() row must die on the same frame"
+    );
+    assert_eq!(
+        ride.max_bomber_mode, 0x64,
+        "the ride must cross the `$4113` wave flip, which writes bomber_mode = $64"
+    );
+    assert!(ride.bombs_seen, "past the flip the bomber must drop");
+    assert!(
+        ride.paras_vanished > 0 && ride.shells_fired > 0,
+        "a survival ride that never cleared a para proves only patience: vanished={} fired={}",
+        ride.paras_vanished,
+        ride.shells_fired
+    );
+    // The score is reported, not asserted: `fire_shell_step` charges a point per
+    // shot (`$5E7B`, clamped at zero) and the volley fires on every second
+    // frame, so a spray ride sits at the clamp: 1,005 shots leave the score at
+    // its floor no matter how many paras clear. That economy is measured, not
+    // assumed — `the_vertical_stream_kills_a_para_parked_in_it` pins the +2/−1
+    // arithmetic of one hit frame.
+    eprintln!("score peak held during the ride: {}", ride.score_peak);
+}
+
+/// The tuning ledger: one row per policy shape, printed as (variant, death
+/// frame). `#[ignore]`d because it is a measurement, not a gate — retune the
+/// policy and re-run this to see the table move. Every row runs the same
+/// domain seed, so the rows are comparable to each other and to the ride
+/// witness below.
+///
+/// Rows measured for P92a on this seed (death frame, domain-only, cap 6,000):
+///
+/// | row | shape | death |
+/// |---|---|---|
+/// | 0 | spray only, no steering | 1,318 |
+/// | 1 | spray + fixed p=24 sweep | 4,509 |
+/// | 2 | the shipped `decide()` | **5,302** |
+/// | 3…8 | sweep quarter-period 16/20/24/28/32/40 | 4,774 / **5,302** / 4,509 / 4,021 / 3,151 / 3,348 |
+/// | 9 | sweep the fan, **never pull the trigger** | 719 |
+///
+/// Row 9 is the control that makes the volley the load-bearing part: sweeping
+/// the barrel with no shells dies at 719, *below* the scripted open-loop
+/// player's 1,046 — steering alone buys nothing, the moving wall of shells does.
+/// A single-target intercept tracker, the shape this file started with, died at
+/// **1,118 with score 0**; its steering code was removed with this decision, so
+/// that row is historical and no longer reproducible.
+#[test]
+#[ignore = "tuning sweep; run with --ignored --nocapture while retuning the policy"]
+fn the_policy_variant_sweep() {
+    for variant in 0..10u8 {
+        let death = bot_ride_variant(6_000, variant);
+        eprintln!("variant {variant}: death={death}");
+    }
+}
+
+fn bot_ride_variant(frames: u32, variant: u8) -> u32 {
+    let mut game = domain_opening(Bcd16::new(0x34, 0x12));
+    let mut latch = Latch::new(0x59);
+    let mut history = BotHistory::default();
+    for frame in 0..frames {
+        let view = BotView::from_snapshot(game.snapshot());
+        let key = match variant {
+            0 => {
+                // pure spray: fire cadence only, no steering
+                if history.fire_cooldown == 0 {
+                    history.fire_cooldown = FIRE_COOLDOWN;
+                    Some(0x20)
+                } else {
+                    history.fire_cooldown = history.fire_cooldown.saturating_sub(1);
+                    None
+                }
+            }
+            1 => {
+                // spray + slow periodic sweep of the whole fan (fixed period, not
+                // the shipped constant) — the shape the policy grew out of
+                history.fire_cooldown = history.fire_cooldown.saturating_sub(1);
+                if history.fire_cooldown == 0 {
+                    history.fire_cooldown = FIRE_COOLDOWN;
+                    Some(0x20)
+                } else {
+                    Some(match (frame / 24) % 4 {
+                        0 => KEY_LOWER,
+                        1 => KEY_LOWER,
+                        2 => KEY_RAISE,
+                        _ => KEY_RAISE,
+                    })
+                }
+            }
+            2 => {
+                // the shipped policy, so this ledger and the ride witness agree
+                decide(&view, &mut history, latch.frame)
+            }
+            3..=8 => {
+                // sweep pattern family: quarter-period p, fire on cadence, steer
+                // the rest; the row picks p = 16/20/24/28/32/40
+                let p = [16, 20, 24, 28, 32, 40][usize::from(variant - 3)];
+                history.fire_cooldown = history.fire_cooldown.saturating_sub(1);
+                if history.fire_cooldown == 0 {
+                    history.fire_cooldown = FIRE_COOLDOWN;
+                    Some(0x20)
+                } else {
+                    Some(match (frame / p) % 4 {
+                        0 => KEY_LOWER,
+                        1 => KEY_LOWER,
+                        2 => KEY_RAISE,
+                        _ => KEY_RAISE,
+                    })
+                }
+            }
+            _ => {
+                // control: sweep the barrel forever without ever pulling the
+                // trigger. If this survives, the steering alone is doing the
+                // work and the volley is decoration; it does not.
+                history.fire_cooldown = history.fire_cooldown.saturating_sub(1);
+                Some(match (frame / SWEEP_QUARTER) % 4 {
+                    0 | 1 => KEY_LOWER,
+                    _ => KEY_RAISE,
+                })
+            }
+        };
+        if let Some(key) = key {
+            latch.issue(key);
+        }
+        let input = latch.input();
+        latch.advance();
+        game.tick(input);
+        if game.snapshot().restart_pending {
+            return frame;
+        }
+    }
+    frames
+}
+
+/// Three witnesses about what a shell's hit oracle **is**, and what the fan
+/// actually buys. They began as print-only probes; each is now asserted,
+/// because a probe that cannot fail proves nothing (the rule this project kept
+/// tripping over).
+#[cfg(test)]
+mod flight_probe_tests {
+    use super::{GUN_X, GUN_Y, PARA_BYTE_PX, UP_ANGLE};
+    use crate::domain_opening_tests::domain_opening;
+    use sabotage_domain::{Bcd16, Game, GunInput, Screen};
+
+    /// A **bare** lit pixel is not a target. Planting a lit byte directly in the
+    /// vertical flight line, with no sprite behind it, does not retire the
+    /// shell: it flies straight through, byte still lit, and lives on. So the
+    /// shell's hit oracle is the object lists (`TestParaShot` at `$5F7A`,
+    /// `TestBombShot` at `$5F7F`), not the page pixels — which is why "the page
+    /// is drawn right" and "the shot hits" stay two separate gates in this
+    /// rebuild, and why the page-collision work cannot be closed by drawing.
+    #[test]
+    fn a_bare_lit_pixel_on_the_flight_line_does_not_retire_the_shell() {
+        let game = domain_opening(Bcd16::ZERO);
+        let (mut snapshot, page) = game.into_parts();
+        snapshot.desired_gun_angle = UP_ANGLE as u8;
+        snapshot.current_gun_angle = UP_ANGLE as u8;
+        let mut game = Game::new(snapshot, page);
+        let fire = GunInput {
+            keyboard: 0xA0,
+            paddle_count: 0,
+            paddle_buttons: [false, false],
+        };
+        game.tick(fire);
+        let shell = *game
+            .snapshot()
+            .shells
+            .iter()
+            .find(|s| s.is_active())
+            .expect("the fire strobe must wake a shell");
+        eprintln!(
+            "shell wakes at x={} y={} dy.hi={} dx.hi={}",
+            shell.x.hi, shell.y.hi, shell.dy.hi, shell.dx.hi
+        );
+        // Light the byte the shell is about to fly into (straight up, 3 px ahead).
+        let target_y = shell.y.hi - 3;
+        let mut bytes = *game.page().page();
+        let addr = Screen::pixel_addr(target_y, u16::from(shell.x.hi));
+        let index = usize::from(addr - 0x2000);
+        bytes[index] ^= 0xFF;
+        assert_eq!(bytes[index] & 0x02, 0x02, "the planted byte is lit");
+        let page = Screen::from_page(&bytes).unwrap();
+        let (snapshot, _old) = game.into_parts();
+        let mut game = Game::new(snapshot, page);
+        for frame in 0..6u32 {
+            game.tick(GunInput::default());
+            let live = game
+                .snapshot()
+                .shells
+                .iter()
+                .filter(|s| s.is_active())
+                .count();
+            let lit = game.page().page()[index];
+            let shell = game
+                .snapshot()
+                .shells
+                .iter()
+                .find(|s| s.is_active())
+                .copied()
+                .unwrap_or_else(|| {
+                    panic!(
+                        "frame {frame}: the shell retired on a bare lit byte {lit:#04x} — \
+                         the hit oracle is not the object lists after all"
+                    )
+                });
+            assert_eq!(
+                lit & 0x02,
+                0x02,
+                "frame {frame}: the lit byte must survive the shell passing over it"
+            );
+            assert_eq!(live, 1, "frame {frame}: exactly our shell, undisturbed");
+            assert_eq!(shell.x.hi, 127, "the vertical line does not move");
+        }
+    }
+
+    /// Park the same para in front of the stream: it clears, the score moves, and
+    /// a control run with the trigger never pulled shows it was the shell and not
+    /// the ground. Both pokes are the same record in the same byte column, 19
+    /// (`$4EDE` puts column 19 at pixels 126..132, exactly the vertical flight
+    /// line), and the window is 14 frames.
+    ///
+    /// | poke | with the stream | control (no fire strobe) |
+    /// |---|---|---|
+    /// | `status = $01` (chute, 1 row/frame) | cleared frame **3**, row 128, score **1** | still falling at frame 14, row 138, score 0 |
+    /// | `status = $FF` (free fall, 3 rows/frame) | cleared frame **3**, row 136, score **1** | lands frame **12**, row 163, score **4** |
+    ///
+    /// The score is the sharper half of the witness. The hit frame moves `$42EB`
+    /// 0 → **1**, not +2, because both legs run on it: the body tail `ParaBody`
+    /// pays **+2** (`$606E` → `$60A6`) and `fire_shell_step` charges the shot
+    /// **−1** (`$5E7B` `reduce_score(1,0)`, clamped at zero). The control's 4 is
+    /// the *other* leg talking — a free-fall landing pays +2 twice (collateral at
+    /// `$4B3D`, then the fall-through at `$4B4E`), a safe landing under an open
+    /// chute pays nothing. So kill and landing are different frames, different
+    /// rows and different deltas: the ride's "records cleared" counter cannot be
+    /// read as a kill count without the score beside it.
+    fn stream_run(fire: bool, status: u8) -> (Option<u32>, u16, u8) {
+        let game = domain_opening(Bcd16::ZERO);
+        let (mut snapshot, page) = game.into_parts();
+        snapshot.desired_gun_angle = UP_ANGLE as u8;
+        snapshot.current_gun_angle = UP_ANGLE as u8;
+        snapshot.paras[3].status = status;
+        snapshot.paras[3].old_status = status;
+        snapshot.paras[3].x = 19;
+        snapshot.paras[3].y = 124;
+        snapshot.paras[3].old_y = 120;
+        let mut game = Game::new(snapshot, page);
+        for frame in 0..14u32 {
+            let keyboard = if fire && frame % 3 == 0 {
+                0xA0
+            } else {
+                UP_ANGLE as u8
+            };
+            game.tick(GunInput {
+                keyboard,
+                paddle_count: 0,
+                paddle_buttons: [false, false],
+            });
+            let snap = game.snapshot();
+            if snap.paras[3].status == 0 {
+                return (Some(frame), snap.score.value(), snap.paras[3].y);
+            }
+        }
+        (
+            None,
+            game.snapshot().score.value(),
+            game.snapshot().paras[3].y,
+        )
+    }
+
+    #[test]
+    fn the_vertical_stream_kills_a_para_parked_in_it() {
+        // Under an open chute: the ground is nowhere near, so only a shell can
+        // clear the record inside the window.
+        let (shot, shot_score, shot_row) = stream_run(true, 0x01);
+        let (control, control_score, control_row) = stream_run(false, 0x01);
+        assert_eq!(
+            control, None,
+            "no shells and the record still lives at frame 14 (row {control_row}) — \
+             otherwise the control proves nothing"
+        );
+        assert_eq!(
+            control_score, 0,
+            "a safe landing under a chute pays nothing"
+        );
+        assert_eq!(
+            shot,
+            Some(3),
+            "the stream reaches the chute's row on the third shot frame \
+             (row {shot_row}, score {shot_score})"
+        );
+        assert_eq!(
+            shot_score, 1,
+            "the hit frame runs both legs: +2 for the body tail, −1 for the shot ($5E7B)"
+        );
+
+        // In free fall the landing is inside the window, and it is a *different*
+        // event: five frames later, thirty-five rows lower, and a different delta.
+        let (fall_shot, fall_score, fall_row) = stream_run(true, 0xff);
+        let (fall_control, fall_score_ctl, fall_ctl_row) = stream_run(false, 0xff);
+        assert_eq!(
+            fall_shot,
+            Some(3),
+            "free fall too dies in the stream (row {fall_row})"
+        );
+        assert_eq!(fall_score, 1, "same two legs, same net +1");
+        assert_eq!(
+            fall_control,
+            Some(12),
+            "unsprayed it lands on frame 12 (row {fall_ctl_row}), not frame 3"
+        );
+        assert_eq!(
+            fall_score_ctl, 4,
+            "a free-fall landing pays +2 twice (collateral then fall-through)"
+        );
+        eprintln!(
+            "stream: chute killed f{shot:?} score {shot_score} | free-fall killed f{fall_shot:?} score {fall_score} \
+             | landings: chute survived to f14, free fall f{fall_control:?} score {fall_score_ctl}"
+        );
+    }
+
+    /// The flight law as a witness rather than a printout, because the whole
+    /// policy shape rests on it. Measured trails over 12 ticks (`y` is the HIRES
+    /// row, so smaller is higher):
+    ///
+    /// * angle 28 climbs **straight up** — `x` constant at 127, `y` −8 rows per
+    ///   frame, −88 over the trail;
+    /// * angle 4 flies **right** at 8 px/frame (87 px over 11 steps) while
+    ///   climbing only 15 rows;
+    /// * angle 52 **mirrors** it left: equal |Δx|, equal Δy, and every pair of
+    ///   samples is symmetric about x = 125.
+    ///
+    /// So the angle number buys a *band* of the sky, not a line: one angle is
+    /// one byte column wide at most (`x / 7` is constant down the vertical
+    /// line), which is what makes a fan sweep worth more than an aim.
+    #[test]
+    fn the_flight_at_the_two_angle_extremes() {
+        let mut trails = Vec::new();
+        for angle in [4u8, UP_ANGLE as u8, 52] {
+            let game = domain_opening(Bcd16::ZERO);
+            let (mut snapshot, page) = game.into_parts();
+            snapshot.desired_gun_angle = angle;
+            snapshot.current_gun_angle = angle;
+            let mut game = Game::new(snapshot, page);
+            let fire = GunInput {
+                keyboard: 0xA0,
+                paddle_count: 0,
+                paddle_buttons: [false, false],
+            };
+            game.tick(fire);
+            let mut trail = Vec::new();
+            for _ in 0..12 {
+                game.tick(GunInput {
+                    keyboard: angle,
+                    paddle_count: 0,
+                    paddle_buttons: [false, false],
+                });
+                let shell = game
+                    .snapshot()
+                    .shells
+                    .iter()
+                    .find(|s| s.is_active())
+                    .copied()
+                    .unwrap_or_else(|| panic!("angle {angle}: the shell died mid-trail"));
+                trail.push((i32::from(shell.x.hi), i32::from(shell.y.hi)));
+            }
+            assert_eq!(trail.len(), 12, "angle {angle}: full trail");
+            eprintln!("angle {angle}: trail(x,y) {trail:?}");
+            trails.push(trail);
+        }
+        let (right, vertical, left) = (&trails[0], &trails[1], &trails[2]);
+        // Vertical: one byte column, straight up, 8 rows per frame.
+        let columns: Vec<i32> = vertical.iter().map(|(x, _)| x / PARA_BYTE_PX).collect();
+        assert!(
+            columns.windows(2).all(|pair| pair[0] == pair[1]),
+            "the vertical volley never leaves its byte column: {columns:?}"
+        );
+        assert_eq!(vertical[0], (GUN_X - 13, GUN_Y - 18), "the muzzle wake");
+        let climb: Vec<i32> = vertical.windows(2).map(|p| p[1].1 - p[0].1).collect();
+        assert!(
+            climb.iter().all(|d| *d == -8),
+            "angle 28 climbs exactly 8 rows/frame: {climb:?}"
+        );
+        // The flanks: mirrored, mostly sideways.
+        let run = |trail: &[(i32, i32)]| (trail[11].0 - trail[0].0, trail[11].1 - trail[0].1);
+        let (dx_r, dy_r) = run(right);
+        let (dx_l, dy_l) = run(left);
+        assert_eq!(dx_r, 87, "angle 4 runs right");
+        assert_eq!(dx_l, -87, "angle 52 mirrors it left");
+        assert_eq!(dy_r, dy_l, "and climbs the same amount");
+        assert_eq!(dy_r, -15, "the flank flight is mostly sideways: 15 rows");
+        for step in 0..12 {
+            // The Δx table is integer, so the two flanks round opposite ways on
+            // some rows: the mirror holds to within one pixel, not exactly.
+            assert!(
+                (right[step].0 + left[step].0 - 250).abs() <= 1,
+                "step {step}: the flanks mirror about x = 125 to within a pixel, \
+                 got {} + {} = {}",
+                right[step].0,
+                left[step].0,
+                right[step].0 + left[step].0
+            );
+        }
+    }
+}

@@ -127,6 +127,8 @@ mod domain_shrapnel_chain_tests;
 mod domain_shrapnel_draw_tests;
 #[cfg(test)]
 mod domain_shrapnel_page_frame_tests;
+#[cfg(test)]
+mod domain_survival_bot_tests;
 
 #[cfg(test)]
 mod domain_shrapnel_tests;

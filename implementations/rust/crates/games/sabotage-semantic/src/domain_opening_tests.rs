@@ -70,7 +70,7 @@ const LATE_AT_OPENING: LateEntryInput = LateEntryInput { x: 0xff, a: 0x34 };
 
 /// The one boundary a booted machine offers before a game exists: `boot_to_title`
 /// parks the CPU in the key loop with the paddles parked and no buttons held.
-fn booted_machine(high_score: u32) -> SemanticMachine {
+pub(crate) fn booted_machine(high_score: u32) -> SemanticMachine {
     let mut m = SemanticMachine::new();
     assert_eq!(
         m.boot_to_title(Some(high_score)),
@@ -85,7 +85,7 @@ fn booted_machine(high_score: u32) -> SemanticMachine {
 }
 
 /// The domain's own opening frame, for the same steer key and parked paddles.
-fn domain_opening(high_score: Bcd16) -> Game {
+pub(crate) fn domain_opening(high_score: Bcd16) -> Game {
     Game::opening(
         high_score,
         OpeningInput {
