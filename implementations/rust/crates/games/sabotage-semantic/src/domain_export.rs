@@ -88,6 +88,9 @@ const SHRP_OLD_COLOR: usize = 0x58ea;
 /// `$52E5`: shrapnel slot-scan cursor (the next `add_shrapnel` start).
 const SHRP_CURSOR: usize = 0x52e5;
 
+/// `$6C5B`: `explode_gun`'s gun-pedestal once flag (a spare byte living in code space).
+const GUN_BASE_ONCE_FLAG: usize = 0x6c5b;
+
 pub fn snapshot(bus: &Apple2Bus) -> DomainSnapshot {
     let ram: &[u8] = &bus.ram[..];
     DomainSnapshot {
@@ -139,6 +142,7 @@ pub fn snapshot(bus: &Apple2Bus) -> DomainSnapshot {
         bombs: std::array::from_fn(|slot| bomb(ram, slot)),
         shrapnel: std::array::from_fn(|slot| shrapnel(ram, slot)),
         shrapnel_cursor: ram[SHRP_CURSOR],
+        gun_base_drawn: ram[GUN_BASE_ONCE_FLAG] != 0,
     }
 }
 

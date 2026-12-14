@@ -38,8 +38,11 @@
 //! `KBDSTRB` — so the board diff still lands; the key loop itself and the
 //! `init_game` board reset stay out (a pending slice).
 //!
-//! The `redraw_gun` screen draw, the `draw_gun_base` XOR and the `$6C5B`
-//! once flag stay out of the domain; the `$42E9` old-angle latch is pure
+//! The `redraw_gun`/`draw_gun_base` **page** XORs stay out of this harness
+//! only because it runs `screen: None`; the `$6C5B` once flag no longer does —
+//! it is RAM (`$6C5B` is a spare byte between the `rts` at `$6C5A` and the
+//! `php` at `$6C5C`) and rides the board, so the explode edge's 0→1 store is a
+//! predicted transition rather than a side effect. The `$42E9` old-angle latch is pure
 //! RAM and now rides the board: the `$4159` call is the `BEQ` no-op that
 //! keeps the seeded value, and the explode edge's redraw_gun tail
 //! (`LDA $42EA; STA $42E9`) latches the zeroed angle. The six spawn bytes,
@@ -92,6 +95,8 @@ const SHR_OLD_Y: u16 = 0x58ce;
 const SHR_OLD_STATUS: u16 = 0x58dc;
 const SHR_OLD_COLOR: u16 = 0x58ea;
 const SHR_CURSOR: u16 = 0x52e5;
+/// `$6C5B`: `explode_gun`'s gun-pedestal once flag.
+const GUN_BASE_ONCE: u16 = 0x6c5b;
 
 /// The full-frame seed: the gun timer, the gun angle, the shrapnel board,
 /// the scan cursor, the RNG word and the score pair.
@@ -104,6 +109,10 @@ struct GunTimerSeed {
     rng: u16,
     score: Bcd16,
     high_score: Bcd16,
+    /// RAM `$6C5B` at seed time: whether an explosion has already drawn the
+    /// gun pedestal since init. Seeded on **both** sides, so the explode
+    /// edge's store is a prediction rather than an unobserved side effect.
+    gun_base_drawn: bool,
 }
 
 impl GunTimerSeed {
@@ -116,12 +125,18 @@ impl GunTimerSeed {
             rng: 0xabcd,
             score: Bcd16::new(0x34, 0x12),
             high_score: Bcd16::new(0x00, 0x00),
+            gun_base_drawn: false,
         }
     }
 
     fn with_shrapnel(mut self, shrapnel: [Shrapnel; SHRAPNEL_SLOTS], cursor: u8) -> Self {
         self.shrapnel = shrapnel;
         self.cursor = cursor;
+        self
+    }
+
+    fn with_gun_base_drawn(mut self, gun_base_drawn: bool) -> Self {
+        self.gun_base_drawn = gun_base_drawn;
         self
     }
 
@@ -141,6 +156,7 @@ struct GunTimerBoard {
     cursor: u8,
     rng: u16,
     high_score: Bcd16,
+    gun_base_drawn: bool,
 }
 
 /// Apply the steps the frame runs, in machine order, and run the machine
@@ -181,6 +197,7 @@ fn diff_case(name: &str, seed: &GunTimerSeed) -> GunTimerBoard {
     );
     // `$41E8` — the tail under test; the restart case mirrors the tick's
     // warm-init prologue (the high-score copy).
+    let mut gun_base_drawn = seed.gun_base_drawn;
     let outcome = gun_timer_step(&mut GunTimerWorld {
         exploding_gun_counter: &mut gun_timer,
         current_gun_angle: &mut gun_angle,
@@ -189,6 +206,7 @@ fn diff_case(name: &str, seed: &GunTimerSeed) -> GunTimerBoard {
         shrapnel: &mut shrapnel,
         shrapnel_cursor: &mut cursor,
         rng: &mut rng,
+        gun_base_drawn: &mut gun_base_drawn,
     });
     let mut high_score = seed.high_score;
     if outcome == GunTimerOutcome::Restart {
@@ -227,6 +245,7 @@ fn diff_case(name: &str, seed: &GunTimerSeed) -> GunTimerBoard {
         cursor: m.peek(SHR_CURSOR),
         rng: m.peek(RNG_LO) as u16 | (m.peek(RNG_HI) as u16) << 8,
         high_score: Bcd16::new(m.peek(HIGH_LO), m.peek(HIGH_HI)),
+        gun_base_drawn: m.peek(GUN_BASE_ONCE) != 0,
     };
     assert_eq!(
         board,
@@ -238,6 +257,7 @@ fn diff_case(name: &str, seed: &GunTimerSeed) -> GunTimerBoard {
             cursor,
             rng,
             high_score,
+            gun_base_drawn,
         },
         "{name}: the board drifted from the domain tail"
     );
@@ -273,6 +293,7 @@ fn seed_machine(m: &mut SemanticMachine, seed: &GunTimerSeed) {
     m.poke(GUN_ANGLE, seed.gun_angle);
     m.poke(OLD_GUN_ANGLE, seed.gun_angle);
     m.poke(GUN_TIMER, seed.gun_timer);
+    m.poke(GUN_BASE_ONCE, u8::from(seed.gun_base_drawn));
     // The input bytes: the previous readings equal the released reading
     // and the sel flag is clear — both check_button calls are inert and
     // the input section runs its small case.
@@ -385,6 +406,30 @@ fn the_ff_edge_explodes_the_gun() {
     assert!(board.shrapnel.iter().any(|fragment| fragment.is_active()));
     assert_ne!(board.rng, 0xd4e8);
     assert_eq!(board.high_score, seed.high_score);
+    // `$6C0E-$6C18`: nothing has drawn the pedestal since init, so this edge runs
+    // `draw_gun_base` and then stores one into `$6C5B`. The board field is read
+    // back out of machine RAM, so this line is the store's own witness rather
+    // than the domain's say-so.
+    assert!(board.gun_base_drawn, "$6C18 did not store one into $6C5B");
+}
+
+#[test]
+fn a_spent_pedestal_flag_holds_through_the_explode_edge() {
+    // The other side of the `$6C0E` branch: with `$6C5B` already one, `explode_gun`
+    // takes `BNE $6C1B` and skips both `draw_gun_base` and its own `$6C18` store.
+    // The flag therefore stays one, and — the part the machine checks rather than
+    // the domain — no other byte of the board moves differently from the ungated
+    // frame above. The gate reaches the page and the flag, nothing else.
+    let seed = GunTimerSeed::new(0xff).with_gun_base_drawn(true);
+    let board = diff_case("timer ff, pedestal spent", &seed);
+    assert!(
+        board.gun_base_drawn,
+        "the gated edge cleared or re-ran the pedestal flag"
+    );
+    assert_eq!(board.gun_timer, 0x63, "the gate does not touch the timer reload");
+    assert_eq!(board.gun_angle, 0);
+    assert_eq!(board.old_gun_angle, 0);
+    assert!(board.shrapnel.iter().any(|fragment| fragment.is_active()));
 }
 
 #[test]

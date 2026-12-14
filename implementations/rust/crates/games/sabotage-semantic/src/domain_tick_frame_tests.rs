@@ -132,6 +132,10 @@ pub(crate) fn diff_fields(domain: &DomainSnapshot, machine: &DomainSnapshot) -> 
     cmp_scalar!(current_gun_angle);
     cmp_scalar!(old_gun_angle);
     cmp_scalar!(exploding_gun_counter);
+    // RAM `$6C5B`: the pedestal once flag. Rides the diff because the domain
+    // now stores it where the machine does, so the 8-seed family checks the
+    // explode edge's bookkeeping, not just the records.
+    cmp_scalar!(gun_base_drawn);
     cmp_scalar!(is_steerable);
     cmp_scalar!(active_bomber_count);
     cmp_scalar!(active_bomb_count);
@@ -442,7 +446,7 @@ fn shrapnel_flier_witness(ev: &ProbeEvidence) -> bool {
 /// explosion spawns it), the score and the helicopter word hang off the
 /// retirement they price, the RNG/cursor trail hangs off the burst spawn
 /// (the draw spends it), and the gun-side cascade hangs off the contact
-/// detonation: the latched angle hangs off the timer arming, and the arming
+/// detonation: the latched angle and the pedestal once-flag hang off the timer arming, and the arming
 /// hangs off the bomb retirement (the positional leg and the saboteur's
 /// breach arm both sides); the flier-spawn cascade hangs off the same
 /// bomb retirement — the machine-side detonation spends the frame's RNG
@@ -517,6 +521,12 @@ fn classify_frame(frame: u32, diffs: &[String], ev: &ProbeEvidence) {
             ("sound_pair", None) => probe_hit || target_retired || bomb_retired,
             ("shrapnel_cursor", None) => ev.cursor_moved,
             ("exploding_gun_counter", None) => ev.gun_timer_armed,
+            // The pedestal once-flag `$6C5B` rides the same cascade: the
+            // machine's explode edge (`$6C0E` finds the flag clear, `$6C18`
+            // stores one) ran while the domain's gun-destroy timer is still
+            // behind, so the only legal frame for this divergence is one
+            // where the machine holds a timer the domain does not.
+            ("gun_base_drawn", None) => ev.gun_timer_armed,
             ("current_gun_angle", None) => ev.gun_exploded,
             ("old_gun_angle", None) => ev.gun_exploded,
             _ => false,

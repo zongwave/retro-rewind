@@ -50,7 +50,8 @@ use sabotage_domain::{
     bomb_frame_with_screen, bomb_frame_with_screen_and_scan, hires_line, tick, tick_with_screen,
     Bcd16, Bomb, BombDetonationWorld, BombFrameWorld, BombScanFrame, BombScanWindow,
     BombScreenFrame, DomainSnapshot, GunInput, PageFrame, ScanRecord, Screen, Shrapnel,
-    BOMB_SCAN_SLOTS, BOMB_SLOTS, HIRES_PAGE_BASE, HIRES_PAGE_SIZE, SHRAPNEL_SLOTS,
+    BOMB_SCAN_SLOTS, BOMB_SLOTS, GUN_BASE_FIRST_COLUMN, GUN_BASE_FIRST_ROW, GUN_BASE_MASKS,
+    GUN_BASE_ROWS, HIRES_PAGE_BASE, HIRES_PAGE_SIZE, SHRAPNEL_SLOTS,
 };
 
 /// The whole `$69D6-$6A86` routine as the backend exports it: one step, one
@@ -1061,9 +1062,23 @@ fn a_fall_through_the_tick_leaves_the_page_exactly_as_it_found_it() {
         .enumerate()
         .filter_map(|(index, byte)| (*byte != 0).then_some((index, *byte)))
         .collect();
-    assert!(
-        residue.is_empty(),
-        "a retired bomb or fragment left its sprite on the page: {residue:?}"
+    // P77h changes what "dark" means at the end of this fixture. The explode edge
+    // paints the turret pedestal (`$6C0E` finds `$6C5B` clear on a fresh board, so
+    // `draw_gun_base $6C31` runs), and nothing in this scenario ever draws it a
+    // second time — so the pedestal is expected to **stand**: its 18 bytes, the
+    // masks in store order, on rows 169-174 columns 18-20 and nowhere else. Every
+    // other byte still has to have been erased by the record that drew it.
+    let mut pedestal: Vec<(usize, u8)> = Vec::new();
+    for row in 0..GUN_BASE_ROWS {
+        for (column, &mask) in GUN_BASE_MASKS.iter().enumerate() {
+            let addr = hires_line(GUN_BASE_FIRST_ROW + row as u8)
+                + u16::from(GUN_BASE_FIRST_COLUMN + column as u8);
+            pedestal.push((usize::from(addr) - usize::from(HIRES_PAGE_BASE), mask));
+        }
+    }
+    assert_eq!(
+        residue, pedestal,
+        "a retired bomb or fragment left its sprite on the page (the pedestal is the          only residue this fixture may end with)"
     );
 }
 

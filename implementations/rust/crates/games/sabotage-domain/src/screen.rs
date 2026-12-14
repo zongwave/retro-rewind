@@ -416,6 +416,26 @@ pub const GUN_FIRST_ROW: u8 = 0x9d;
 pub const GUN_ROWS: usize = 12;
 pub const GUN_FIRST_COLUMN: u8 = 0x11;
 
+/// `draw_gun_base` (`$6C31-$6C5A`): the pedestal under the barrel. Unlike the
+/// barrel it has **no sprite table** — the routine XORs three immediates.
+///
+/// It walks `LDX #$AE` (`$6C33`) down while `cpx #$A9`/`bcs $6C35` (`$6C56/$6C58`)
+/// holds, and uses X **directly as the row index** into the very same
+/// [`line_address_raw`] table pair the rest of the game reads (`$4D5E` lo /
+/// `$4E1E` hi). So the loop bounds `$A9`/`$AE` *are* hires rows 169 and 174:
+/// the pedestal occupies the six rows directly under [`GUN_FIRST_ROW`]'s
+/// twelve-row window, which is why barrel and pedestal tile instead of
+/// overlapping.
+pub const GUN_BASE_FIRST_ROW: u8 = 0xa9;
+pub const GUN_BASE_ROWS: usize = 6;
+/// `$6C33 ldy #$12` — and the routine walks Y up to `$14` only through
+/// `iny`/`iny`/`dey`/`dey`, so its three columns are `$12..=$14`.
+pub const GUN_BASE_FIRST_COLUMN: u8 = 0x12;
+/// The three XOR constants in column order: `$6C3F lda #$AA`,
+/// `$6C46 lda #$D5`, `$6C4D lda #$80`. They are **immediates in the code**, not
+/// RAM bytes, so unlike [`SCORE_GLYPHS`] they cannot drift at runtime.
+pub const GUN_BASE_MASKS: [u8; 3] = [0xaa, 0xd5, 0x80];
+
 /// The two table addresses the pin test re-reads from the machine.
 pub const GUN_ROW_OFF_TABLE: u16 = 0x469d;
 pub const GUN_ADDRS_TABLE: u16 = 0x46d5;
@@ -928,6 +948,38 @@ impl Screen {
         true
     }
 
+    /// `draw_gun_base` (`$6C31-$6C5A`): XOR the six-row, three-column pedestal
+    /// window with [`GUN_BASE_MASKS`].
+    ///
+    /// Returns how many bytes the machine stored. That is always
+    /// [`GUN_BASE_ROWS`] × 3 = 18: the routine is unconditional **inside
+    /// itself**, and the gate lives in its caller — see
+    /// [`crate::gun_timer_step`], which runs it on the explode edge only while
+    /// the `$6C5B` once flag is still zero.
+    ///
+    /// The pass is **its own inverse**, and the machine relies on that in a way
+    /// that is easy to miss: the init/restart path draws the pedestal
+    /// **ungated** at `$5DDB` while it clears the once flag at `$5D5A`. So a
+    /// fresh game shows the pedestal with the flag still zero, and the first
+    /// gun explosion draws it a *second* time — which, being XOR, erases it.
+    /// A domain that models only "draw the pedestal" rather than "toggle it"
+    /// gets the second half of every game wrong.
+    pub fn gun_base_pass(&mut self) -> usize {
+        let mut written = 0;
+        for row in 0..GUN_BASE_ROWS {
+            for (column, &mask) in GUN_BASE_MASKS.iter().enumerate() {
+                // One byte per store: the routine reloads `lda #imm` between
+                // the three stores, so there is no contiguous run to merge
+                // (unlike a barrel row).
+                let addr = hires_line(GUN_BASE_FIRST_ROW + row as u8)
+                    + u16::from(GUN_BASE_FIRST_COLUMN + column as u8);
+                let _ = self.xor_draw(addr, &[mask]);
+                written += 1;
+            }
+        }
+        written
+    }
+
     /// Wipe the page (the game's own init, and the fixture reset).
     pub fn clear(&mut self) {
         self.page = [0; HIRES_PAGE_SIZE];
@@ -1318,5 +1370,74 @@ mod tests {
     fn score_pass_refuses_a_non_decimal_nibble() {
         let mut screen = Screen::new();
         screen.score_pass(Bcd16::new(0x0a, 0x00));
+    }
+
+    /// `draw_gun_base $6C31` in full: the footprint, the exact bytes, and the
+    /// self-inverse property the machine leans on.
+    ///
+    /// The window is transcription from the listing, so read the asserts as pins
+    /// rather than derivations. `LDX #$AE` / `CPX #$A9` / `BCS` walks X straight
+    /// into the `$4D5E`/`$4E1E` line-address tables, so **X is the row number**
+    /// and the loop bounds are the rows: `$A9..=$AE`. `LDY #$12` with the routine's
+    /// `INY`/`INY`/`DEY`/`DEY` walk gives columns `$12,$13,$14`, and the three
+    /// `LDA #imm` operands are the masks in store order.
+    #[test]
+    fn gun_base_pass_paints_the_pedestal_and_is_its_own_inverse() {
+        // A structural cross-check between two independently read constants: the
+        // pedestal starts exactly where the barrel's twelve rows end, i.e. it is
+        // the six rows directly beneath the turret.
+        assert_eq!(
+            usize::from(GUN_FIRST_ROW) + GUN_ROWS,
+            usize::from(GUN_BASE_FIRST_ROW)
+        );
+        let mut screen = Screen::new();
+        assert_eq!(
+            screen.gun_base_pass(),
+            GUN_BASE_ROWS * GUN_BASE_MASKS.len(),
+            "the routine stores one byte per column, unconditionally"
+        );
+        let mut window: Vec<u16> = Vec::new();
+        for row in 0..GUN_BASE_ROWS {
+            for (column, &mask) in GUN_BASE_MASKS.iter().enumerate() {
+                let addr = hires_line(GUN_BASE_FIRST_ROW + row as u8)
+                    + u16::from(GUN_BASE_FIRST_COLUMN + column as u8);
+                assert_eq!(
+                    screen.byte_at(addr),
+                    mask,
+                    "row {row}, column {}: the mask order is $AA,$D5,$80",
+                    GUN_BASE_FIRST_COLUMN + column as u8
+                );
+                window.push(addr);
+            }
+        }
+        assert_eq!(window.len(), 18);
+        let lit: Vec<u16> = (HIRES_PAGE_BASE..HIRES_PAGE_BASE + HIRES_PAGE_SIZE as u16)
+            .filter(|&addr| screen.byte_at(addr) != 0)
+            .collect();
+        assert_eq!(lit, window, "the pass spilled outside the pedestal");
+
+        screen.gun_base_pass();
+        assert!(
+            screen.page().iter().all(|&byte| byte == 0),
+            "the second pass left pixels: the pedestal XOR is not self-inverse"
+        );
+    }
+
+    /// The quirk in one page: a fresh game shows the pedestal with the once flag
+    /// still zero (the init/restart pass draws ungated at `$5DDB` while `$5D5A`
+    /// clears the flag), so the first explosion draws it **again** and erases it.
+    /// Modelling the routine as "draw the base" instead of "toggle the base" gets
+    /// every game after the first explosion wrong.
+    #[test]
+    fn drawing_the_pedestal_twice_over_an_init_draw_erases_it() {
+        let mut screen = Screen::new();
+        screen.gun_base_pass(); // what $5DDB paints for a fresh game
+        let painted = screen.page().to_vec();
+        assert!(painted.iter().any(|&byte| byte != 0));
+        screen.gun_base_pass(); // the first explode edge, flag still zero
+        assert!(
+            screen.page().iter().all(|&byte| byte == 0),
+            "the pedestal survived its second draw"
+        );
     }
 }

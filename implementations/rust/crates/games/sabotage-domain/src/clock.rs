@@ -721,6 +721,7 @@ fn frame_body(
         shrapnel: &mut snapshot.shrapnel,
         shrapnel_cursor: &mut snapshot.shrapnel_cursor,
         rng: &mut snapshot.rng_state,
+        gun_base_drawn: &mut snapshot.gun_base_drawn,
     }) {
         GunTimerOutcome::Continued => {}
         GunTimerOutcome::Restart => {
@@ -1351,6 +1352,10 @@ mod tests {
         );
         let mut expected = Screen::new();
         assert!(expected.gun_swing_pass(0x2c, 0));
+        // The same explode edge paints the pedestal too. `$6C0E` finds `$6C5B`
+        // still zero on a fresh game, so `draw_gun_base` runs right after the
+        // barrel redraw and before the burst spawn.
+        expected.gun_base_pass();
         assert_eq!(
             page.page(),
             expected.page(),
@@ -1358,6 +1363,7 @@ mod tests {
         );
         assert_eq!(snap.current_gun_angle, 0, "explode_gun zeroes the angle");
         assert_eq!(snap.old_gun_angle, 0, "and its redraw latches zero");
+        assert!(snap.gun_base_drawn, "$6C18 stores one into $6C5B");
 
         // The frames that follow hold the timer, and the machine's `BNE` at `$4157`
         // skips the redraw outright: no XOR and **no latch write**, so the gun the
@@ -1380,6 +1386,106 @@ mod tests {
             "the skipped redraw leaves the latch alone"
         );
         assert_eq!(after.current_gun_angle, 0x10, "the turret still turns");
+    }
+
+    #[test]
+    fn the_second_explosion_leaves_the_pedestal_alone() {
+        // `$6C0E lda $6C5B` / `bne $6C1B`: once the flag is set, the pedestal XOR
+        // does not run again. Modelled as "draw on every destroyed-gun edge" it
+        // would run a **second** XOR and erase what the first one painted, so
+        // this case is the difference between a gate and a habit.
+        let mut second = swinging_gun_snapshot(0x2c, 0x2c);
+        second.exploding_gun_counter = 0xff;
+        second.gun_base_drawn = true;
+        let mut page = Screen::new();
+        tick_with_screen(
+            &mut second,
+            &mut PageFrame::no_fliers(&mut page),
+            GunInput::default(),
+        );
+        let mut expected = Screen::new();
+        assert!(expected.gun_swing_pass(0x2c, 0));
+        assert_eq!(
+            page.page(),
+            expected.page(),
+            "an explosion after the first one repainted the pedestal"
+        );
+    }
+
+    /// The pedestal's six rows × three columns, as page addresses.
+    fn pedestal_window() -> Vec<u16> {
+        let mut window = Vec::new();
+        for row in 0..crate::GUN_BASE_ROWS {
+            let line = crate::hires_line(crate::GUN_BASE_FIRST_ROW + row as u8);
+            for column in 0..3u16 {
+                window.push(line + u16::from(crate::GUN_BASE_FIRST_COLUMN) + column);
+            }
+        }
+        window
+    }
+
+    #[test]
+    fn a_restart_arms_the_pedestal_and_the_next_explosion_draws_it_a_second_time() {
+        // The machine quirk worth pinning: restart clears `$6C5B` at `$5D5A` yet
+        // still paints the pedestal ungated at `$5DDB`, so a fresh game shows the
+        // pedestal with the flag zero and the **first** destroyed-gun edge draws
+        // it a second time. Being a pure XOR, that second draw erases it; the
+        // self-inverse half is pinned in `screen.rs`, this case pins that the
+        // domain frame really re-runs the pass once the flag is re-armed.
+        let mut snap = swinging_gun_snapshot(0x2c, 0x2c);
+        snap.exploding_gun_counter = 0xff;
+        let mut page = Screen::new();
+        tick_with_screen(
+            &mut snap,
+            &mut PageFrame::no_fliers(&mut page),
+            GunInput::default(),
+        );
+        assert!(snap.gun_base_drawn, "the first explosion spent the flag");
+        let window = pedestal_window();
+        assert!(
+            window.iter().all(|&addr| page.byte_at(addr) != 0),
+            "the first explosion did not paint the pedestal"
+        );
+
+        // Re-arm the flag as `$5D5A` does, then run the same frame twice from the
+        // same state — once armed, once still spent — and ask only where the two
+        // pages disagree. The burst this edge throws lands in these same rows, so
+        // a diff against the previous frame would prove nothing; the armed/spent
+        // pair cancels every other leg of the frame out.
+        snap.exploding_gun_counter = 0xff;
+        let mut armed = snap.clone();
+        armed.gun_base_drawn = false;
+        let mut spent = snap.clone();
+        spent.gun_base_drawn = true;
+        let mut page_armed = page.clone();
+        tick_with_screen(
+            &mut armed,
+            &mut PageFrame::no_fliers(&mut page_armed),
+            GunInput::default(),
+        );
+        let mut page_spent = page.clone();
+        tick_with_screen(
+            &mut spent,
+            &mut PageFrame::no_fliers(&mut page_spent),
+            GunInput::default(),
+        );
+
+        let want: Vec<usize> = window
+            .iter()
+            .map(|&addr| usize::from(addr) - usize::from(crate::HIRES_PAGE_BASE))
+            .collect();
+        let differs: Vec<usize> = (0..crate::HIRES_PAGE_SIZE)
+            .filter(|&i| page_armed.page()[i] != page_spent.page()[i])
+            .collect();
+        assert_eq!(
+            differs, want,
+            "re-arming $6C5B did not re-run exactly the pedestal pass"
+        );
+        assert!(armed.gun_base_drawn, "the second draw re-spends the flag");
+        assert!(
+            spent.gun_base_drawn,
+            "the gated edge must not touch the flag"
+        );
     }
 
     #[test]

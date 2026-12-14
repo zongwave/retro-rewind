@@ -1523,6 +1523,15 @@ P74a 给了页面第一个可机器验证的写入者之后，本批回答用户
 门禁：**domain lib 327**（不变）／**semantic lib 364 pass＋1 ignored**／`golden`/`smoke`/`tape_digest` 各 1／fmt 净／clippy 我名下 **0**／doc warnings **20**＝基线／`check_generated.sh` 两 OK。
 本批**不**证明：**页面长程字节一致未达成**（foreign 主因＝破片/flier/旋翼/地面四画手在域外）；单帧回种 oracle≠纯域长程一致；debt 的 band 断言只回答"字节归谁"，不回答"域写的值对不对"——后者要等破片画手建模后才整页可对拍；`draw_gun_base` 只指名、未建模。
 
+**—P77h 落地（枪座底座画手进域：`draw_gun_base $6C31` ⇒ `Screen::gun_base_pass`＋`$6C5B` once-flag 成机器可对比字段；头号证据＝debt 账本清空）**：
+P77g 把 debt 收成"行 169–174 × 列 18 的 6 格"这一个形状并指名了画手，本批把它接进 explode 边缘，于是页面账本第一次**清零**：8 种子 × 120 帧里域写过的每个页面字节都与机器逐字节相同（`domain_bytes == 0`），foreign 44,070 → **41,445**（−2,625＝该 6 行带的全额），判据也从"落在某带内"升级为 `debt_cells.is_empty()` ＋逐种子精确残差表。
+★**门在调用者、体内无条件**：`$6C0E lda $6C5B / bne $6C1B` 是唯一闸门，`draw_gun_base` 内部 6×3 的 XOR 一路走完 ⇒ 域的入口返回"写了 18 字节"是常量，真正的规则在 flag 上；flag 是 RAM，所以**没有页面的调用者也必须翻它**（pageless 的 `tick` 因此一样欠 `$6C5B`）。
+★**quirk（本批最有价值的一条）**：restart 直线 pass 在 `$5D5A` 清 flag，却在 `$5DDB` **无门控**画底座 ⇒ 新游戏"已亮但 flag=0"，第一次爆炸因此是**第二次 XOR**，自逆把底座擦掉。"总是画底座"与"按 flag 画"在这一帧之后永久分叉。域侧 `restart.rs` 兑现清 flag，`clock.rs` 用 **armed/spent 双跑**证"再放行就真的再画一遍"（两页差异恰好＝那 18 个偏移，把同帧破片等其它腿对消）。
+★**一条自逆性带来的判据改写**：`a_fall_through_the_tick_leaves_the_page_exactly_as_it_found_it` 原要求"家族散场后页面全黑"，但底座画了就没有第二次画来擦它 ⇒ 该场景的正确末态是**底座立着**：残差必须恰好是那 18 字节（掩码 `$AA/$D5/$80` 按存储序）且别处不许有一个字节。原口径不是被放宽，而是它的前提（"域不画底座"）已不再成立。
+★**表外取证**：`$6C5B` 位于 `$6C5A rts` 与 `$6C5C php` 之间，是代码段里的空隙字节——反汇编视其为空洞，能当 flag 只因游戏跑在 RAM。窗口/掩码全部从 listing 转录为**钉值**（`LDX #$AE`…`CPX #$A9` 使 X 直接成为行号 169–174；`LDY #$12` 与 `INY/INY/DEY/DEY` 给出列 18/19/20），并钉住结构关系 `GUN_FIRST_ROW + GUN_ROWS == GUN_BASE_FIRST_ROW`（底座紧贴枪管十二行之下）。
+门禁：**domain lib 331（327+4）**／**semantic lib 373 pass＋2 ignored**／`golden`/`smoke`/`tape_digest` 各 1／fmt 净／clippy 两 crate 我名下 **0**／doc warnings **20**＝基线。
+本批**不**证明：★`$5DDB` 的**初画**仍未建模（`restart_step` 无页面柄）⇒"新游戏页面已亮底座"在域内仍无作者，quirk 前半是 listing 阅读而非域产出；★8 种子族其余成员仍 pageless；★页外 RAM 真写、旋翼/flier/伞兵身体/破坏者/地面/文本页照旧域外；★整页证据为 120 帧，非长程。剩余 foreign 的 **69.5%** 是 flier 精灵（行 49–56，逐种子恒 3,601 字节＝与种子无关的确定性画手），30.5% 是旋翼（5–12）。
+
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。
 

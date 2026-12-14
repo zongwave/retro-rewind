@@ -17,8 +17,9 @@
 //!    construction: a byte the domain's own pass ever wrote is modelling debt, a
 //!    byte it never wrote belongs to a drawer the domain does not model. The debt
 //!    sits on rows 96-168 (the bomb's fall band into the ground); the foreign mass
-//!    sits on rows 5-12 (rotor), 49-56 (flier sprite) and 169-174 (`draw_gun_base`,
-//!    `$6C31`, the turret base).
+//!    sat on rows 5-12 (rotor), 49-56 (flier sprite) and 169-174 (`draw_gun_base`,
+//!    `$6C31`, the turret base). P77h moved the turret base inside, so 169-174 is
+//!    no longer in that list and the debt side of the split is empty.
 //! 3. **the one red flag was not the gun.** A per-frame re-seeded page leaves 2-5
 //!    bytes per run where the domain cleared the gun window and the machine did not,
 //!    all on the explode frame. The mid-frame probe (`$6C06` dispatches as one
@@ -65,6 +66,12 @@ fn page_rows() -> Vec<Option<u16>> {
     rows
 }
 
+/// The P77h foreign ledger, per seed: differing page bytes over `SPAN` frames at
+/// addresses the domain's own painters never wrote. Total 41,445 (P77g: 44,070).
+/// This is a residual, not a floor — every drawer that enters the domain should
+/// shrink it, and the batch that shrinks it is expected to re-pin this table.
+const P77H_FOREIGN_BYTES: [usize; 8] = [4_563, 6_050, 5_179, 4_765, 4_563, 5_429, 6_543, 4_353];
+
 /// The eight-seed bomb wave with the page seeded once and then evolved by the
 /// domain: the state family closes, the first page is exact, and every byte of
 /// later drift is attributable to a named owner.
@@ -85,6 +92,7 @@ fn page_carrying_frame_closes_the_bomb_contact_family() {
         let mut foreign_bytes = 0usize;
         let mut debt_cells: std::collections::BTreeSet<(u16, usize)> =
             std::collections::BTreeSet::new();
+        let mut write_events = 0usize;
 
         for frame in 0..SPAN {
             let windows = flier_bmp_windows(&mut |addr| m.peek(addr), &snap.fliers);
@@ -96,6 +104,7 @@ fn page_carrying_frame_closes_the_bomb_contact_family() {
             for (index, (was, now)) in before.iter().zip(page.page().iter()).enumerate() {
                 if was != now {
                     touched[index] = true;
+                    write_events += 1;
                 }
             }
             let pc = m.run_frame(400_000);
@@ -125,34 +134,38 @@ fn page_carrying_frame_closes_the_bomb_contact_family() {
                 first_diff.get_or_insert(frame);
             }
         }
-        // P77g's claim, one notch stronger than P77e's band exclusion. P77e could
-        // only say "whatever the domain owes sits on the bomb's own fall band, and
-        // never on a band an unmodelled drawer owns", because the fragment family
-        // painted nothing and its pixels counted as foreign. With the `$52EE` erase
-        // and draw legs in the frame the residual has a **shape**: every page byte
-        // the domain wrote and the machine still disagrees with lies in the
-        // six-row window of the one named drawer left outside the domain —
-        // `draw_gun_base $6C31`, the turret base on rows 169-174, columns 18-20.
-        // Nothing is owed on the rotor strip (5-12), the flier sprite strip
-        // (49-56), the scoreboard or the ground.
-        let outside_base: Vec<(u16, usize)> = debt_cells
-            .iter()
-            .filter(|(row, col)| !(169..=174).contains(row) || !(18..=20).contains(col))
-            .copied()
-            .collect();
-        assert!(
-            outside_base.is_empty(),
-            "seed {seed}: domain debt outside the `draw_gun_base` window: {outside_base:?}"
+        // P77h's claim, one notch stronger than P77g's shape argument: the debt
+        // ledger is now **empty**. P77g could only show the debt had a shape — six
+        // cells on rows 169-174, columns 18-20, the footprint of the one named
+        // drawer still outside the domain (`draw_gun_base $6C31`). That drawer is
+        // inside the frame now, and nothing is left to attribute: across 120 frames
+        // on all eight seeds there is not one page byte the domain wrote that the
+        // machine does not also have. Whatever still disagrees is a byte the domain
+        // never writes, so it belongs to a drawer the domain does not model at all
+        // (rotor 5-12, flier sprite 49-56, saboteur, ground, text page).
+        assert_eq!(
+            domain_bytes, 0,
+            "seed {seed}: the domain wrote {domain_bytes} byte-reads the machine rejects: {debt_cells:?}"
         );
-        // The same collapse as a number. P77e measured 6,921-9,963 foreign bytes
-        // per seed across these 120 frames; the fragment painter now explains a
-        // slice of them, so the ceiling is the P77e floor. `foreign_bytes > 0`
-        // stays: the family is open (rotor, flier sprite, saboteur, base, ground
-        // and the text page are all still outside), and a future painter that
-        // regresses back above the old floor trips this line.
         assert!(
-            domain_bytes > 0 && foreign_bytes > 0 && foreign_bytes < 6_921,
-            "seed {seed}: domain_bytes={domain_bytes} foreign_bytes={foreign_bytes}"
+            debt_cells.is_empty(),
+            "seed {seed}: the debt ledger is not empty: {debt_cells:?}"
+        );
+        // Anti-vacuity for the line above, so "no debt" cannot mean "no painting":
+        // the domain laid down at least this many byte-writes over the same 120
+        // frames (measured minimum on these seeds: 2,098), and every one matched.
+        assert!(
+            write_events >= 2_000,
+            "seed {seed}: only {write_events} domain writes — a painter went missing"
+        );
+        // The residual, pinned per seed instead of bounded. P77g measured
+        // 4,824 / 6,146 / 5,617 / 5,268 / 4,843 / 6,095 / 6,642 / 4,635 foreign
+        // bytes; the pedestal pass took 2,625 off the total (44,070 -> 41,445).
+        // A painter that lands differently moves these numbers and has to answer
+        // for the move here.
+        assert_eq!(
+            foreign_bytes, P77H_FOREIGN_BYTES[seed as usize],
+            "seed {seed}: the foreign residual moved off the P77h ledger"
         );
         assert_eq!(first_diff, Some(1), "seed {seed}");
         assert_eq!(exact_frames, 1, "seed {seed}");

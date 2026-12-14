@@ -796,6 +796,50 @@ byte-frames over 120 frames); the debt bands say *who* owns a byte, not that the
 value there is right — that comparison opens when the shrapnel drawer is modelled;
 `draw_gun_base` is named, not built.
 
+### P77h: the pedestal, and the flag that hides in a gap between two instructions
+
+`draw_gun_base` (`$6C31-$6C5A`) is now `Screen::gun_base_pass()`, and with it the debt ledger
+that P77g could only describe as a *shape* — six cells, rows 169-174, column 18 — goes empty.
+On the eight page-carrying seeds over 120 frames there is now **no byte the domain wrote that
+the machine does not also have**; the foreign residual fell from 44,070 to 41,445 byte-reads,
+which is exactly that six-row band, and the sweep asserts the per-seed residual exactly rather
+than bounding it.
+
+What the machine says, pinned against the machine:
+
+- **no sprite table at all, and X is the row number.** `LDX #$AE` / `LDY #$12`, then the loop
+  indexes `$4D5E`/`$4E1E` with X directly and exits below `$A9` — the loop bounds *are* rows
+  169-174; `INY`/`INY`/`DEY`/`DEY` walks columns `$12-$14`; the three `LDA #imm` operands are
+  the masks in store order (`$AA`, `$D5`, `$80`). Eighteen bytes, one pass, **self-inverse**.
+  The window abuts the turret: `GUN_FIRST_ROW + GUN_ROWS == GUN_BASE_FIRST_ROW`.
+- **the gate is in the caller, not the routine.** `$6C0E lda $6C5B` / `bne $6C1B` is the whole
+  policy; inside, the 6x3 XOR runs unconditionally, which is why the pass returns a constant
+  18. The flag is a RAM byte, so even a caller with no page owes it — a page-less `tick` still
+  flips it.
+- **the flag lives in a code gap.** `$6C5B` sits between `$6C5A rts` and `$6C5C php`, so a
+  disassembler reads it as filler; it works as a flag only because the game runs in RAM. Three
+  references exist: `$6C0E`/`$6C18` on the explode edge and `$5D5A` on the init/restart path
+  (the same `LDA #$00` that clears `$42E8`).
+- **and that is where the quirk is.** The restart pass clears the flag at `$5D5A` yet paints the
+  pedestal **ungated** further down the same straight line at `$5DDB`. A fresh game therefore
+  shows a lit pedestal with the flag still zero, so the *first* gun explosion draws it a second
+  time — and being a pure XOR, that second draw erases it. A domain that models "draw the base"
+  instead of "toggle the base" is wrong from the first explosion of every game onward.
+
+Two existing tests lost an unstated premise and were rewritten honestly rather than loosened.
+"Dark page once the bomb family is gone" cannot hold when the domain legitimately paints a
+pedestal nobody erases: the residue is now asserted to be *exactly* those eighteen bytes, masks
+in store order, and nothing elsewhere. And "after a restart the next explosion re-draws the
+pedestal" cannot be shown by diffing one frame against the last, because the burst thrown on
+that same frame lands in the same rows — so the case runs the frame twice from one state, armed
+and spent, and asserts that the two pages differ on exactly the eighteen pedestal offsets.
+
+Not covered: `$5DDB`'s own paint is still outside the domain (`restart_step` owns records and
+zero page, not a screen), so the pedestal a fresh game shows has no author inside the model —
+only its flag-clearing does; the eight `domain_tick_frame_tests` seeds still run page-less; and
+of the remaining residual 69.5% is the flier sprite (rows 49-56, exactly 3,601 bytes on every
+seed, i.e. a drawer whose output does not depend on the seed at all) and 30.5% the rotor.
+
 ## Snapshot shape
 
 - scores: raw BCD pairs plus decoded decimal values;

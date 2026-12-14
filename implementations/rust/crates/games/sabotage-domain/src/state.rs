@@ -145,6 +145,20 @@ pub struct DomainSnapshot {
     /// `$52E5`: the shrapnel slot-scan cursor — the slot the last
     /// `add_shrapnel` call stopped probing on, and the next call's start.
     pub shrapnel_cursor: u8,
+    /// RAM `$6C5B`: `explode_gun`'s **once flag** for the gun pedestal.
+    ///
+    /// Exactly three instructions touch this byte in the whole game:
+    /// `init`/restart stores zero at `$5D5A`, `explode_gun` reads it at `$6C0E`
+    /// and stores one at `$6C18` after calling `draw_gun_base` (`$6C31`).
+    /// The byte itself sits in **code space** — between the `rts` at `$6C5A`
+    /// and the `php` at `$6C5C` — so a disassembly shows it as an unused gap;
+    /// it works only because the game runs from RAM.
+    ///
+    /// The pairing with `$5DDB` is the part worth stating: restart clears this
+    /// flag *and* draws the pedestal ungated in the same straight-line pass, so
+    /// a fresh game carries a lit pedestal with the flag still zero, and the
+    /// first explosion's draw is a second XOR — it erases the pedestal again.
+    pub gun_base_drawn: bool,
 }
 
 impl Default for DomainSnapshot {
@@ -188,6 +202,7 @@ impl Default for DomainSnapshot {
             bombs: [Bomb::default(); BOMB_SLOTS],
             shrapnel: [Shrapnel::default(); SHRAPNEL_SLOTS],
             shrapnel_cursor: 0,
+            gun_base_drawn: false,
         }
     }
 }

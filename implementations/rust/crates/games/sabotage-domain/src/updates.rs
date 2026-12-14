@@ -2359,8 +2359,9 @@ pub struct GunTimerWorld<'a> {
     /// `$42E9` — the old gun angle. The explode edge's `redraw_gun` call
     /// (`$6C0B`) ends with `LDA $42EA; STA $42E9`: with the angle just
     /// zeroed, the latch always lands on zero (when it was already zero
-    /// the redraw's `BEQ` skips the latch and the value stays zero). The
-    /// screen XOR the redraw performs stays out of the domain.
+    /// the redraw's `BEQ` skips the latch and the value stays zero). With a
+    /// page in hand the redraw's screen XOR runs too — a pure erase, since
+    /// angle zero's window is `gun_erase`.
     pub old_gun_angle: &'a mut u8,
     /// The `$5850` records (twelve parallel fields, fourteen slots).
     pub shrapnel: &'a mut [Shrapnel; SHRAPNEL_SLOTS],
@@ -2368,6 +2369,10 @@ pub struct GunTimerWorld<'a> {
     pub shrapnel_cursor: &'a mut u8,
     /// `$42E4`/`$42E5` — the RNG word, low byte `$42E4` in the low half.
     pub rng: &'a mut u16,
+    /// RAM `$6C5B` — `explode_gun`'s once flag for the gun pedestal. Owned by
+    /// the caller (it is game state, surviving across frames) and read/written
+    /// exactly where the machine does: tested at `$6C0E`, stored at `$6C18`.
+    pub gun_base_drawn: &'a mut bool,
 }
 
 /// `$41E8-$4204`: the gun-timer tail — the last bytes of the machine frame.
@@ -2398,8 +2403,18 @@ pub struct GunTimerWorld<'a> {
 ///   The spawn map: kind=`$04`, row=`$A4`, col_lo=`$02`, col_hi=`$12`,
 ///   x/y velocity bias raw = `$00`/`$FC`.
 ///
-/// Out of the domain: the `redraw_gun` JSR at `$6C0B` screen XOR, the
-/// `$6C5B` once flag and the `draw_gun_base` (`$6C31`) screen XOR it gates.
+/// - `$6C0E-$6C18`: the `$6C5B` once flag gates `draw_gun_base` (`$6C31`),
+///   the pedestal's 6-row × 3-column XOR with `[AA,D5,80]`. First explode
+///   since init: the flag is zero, so the pedestal XOR runs (when the caller
+///   owns a page) and the flag becomes one. Every later explode skips it.
+///   Because restart both clears the flag (`$5D5A`) and draws the pedestal
+///   ungated (`$5DDB`), that *first* explode is a second XOR over the
+///   pedestal init already painted — it removes it. See
+///   [`Screen::gun_base_pass`](crate::Screen::gun_base_pass).
+///
+/// Out of the domain here: the six `PHA` spawn parameters' effect on the
+/// machine's stack, and the `$5DDB` call's own pedestal paint, which belongs
+/// to the init path ([`crate::restart_step`]) rather than to this tail.
 pub fn gun_timer_step(world: &mut GunTimerWorld<'_>) -> GunTimerOutcome {
     // `$41E8-$41ED`: a zero timer returns without writing anything — the
     // DEC itself is skipped.
@@ -2420,6 +2435,17 @@ pub fn gun_timer_step(world: &mut GunTimerWorld<'_>) -> GunTimerOutcome {
             page.gun_swing_pass(*world.old_gun_angle, 0);
         }
         *world.old_gun_angle = 0;
+        // `$6C0E-$6C18`: the pedestal, once. The gate is *only* this flag —
+        // inside `draw_gun_base` the 6×3 XOR is unconditional — and the flag is
+        // a RAM byte, so it flips whether or not the caller owns a page. A
+        // pageless caller therefore still owes `$6C5B`, and must not model the
+        // draw as "whenever there is a page".
+        if !*world.gun_base_drawn {
+            if let Some(page) = world.screen.as_deref_mut() {
+                page.gun_base_pass();
+            }
+            *world.gun_base_drawn = true;
+        }
         // `$6C1B-$6C30`: the burst — the six bytes explode_gun pushes.
         let spawn = ShrapnelSpawn {
             kind: 0x04,
@@ -5906,7 +5932,38 @@ mod fire_shell_tests {
 mod gun_timer_tests {
     use super::*;
 
-    /// Runs `gun_timer_step` once over the given state.
+    /// Runs `gun_timer_step` once over the given state, holding the page.
+    ///
+    /// One argument per [`GunTimerWorld`] field, which is why the count is high:
+    /// folding them into a fixture struct would hide exactly the field the cases
+    /// below are about (`gun_base_drawn`).
+    #[allow(clippy::too_many_arguments)]
+    fn step_flag(
+        gun_base_drawn: &mut bool,
+        counter: &mut u8,
+        angle: &mut u8,
+        old: &mut u8,
+        shrapnel: &mut [Shrapnel; SHRAPNEL_SLOTS],
+        cursor: &mut u8,
+        rng: &mut u16,
+        screen: Option<&mut Screen>,
+    ) -> GunTimerOutcome {
+        gun_timer_step(&mut GunTimerWorld {
+            exploding_gun_counter: counter,
+            current_gun_angle: angle,
+            old_gun_angle: old,
+            screen,
+            shrapnel,
+            shrapnel_cursor: cursor,
+            rng,
+            gun_base_drawn,
+        })
+    }
+
+    /// The pageless shape these cases ask about. `$6C5B` is RAM the tail writes
+    /// even with no page, so the flag lives in a byte the caller throws away —
+    /// not in a claim that the store did not happen. Cases that care about the
+    /// pedestal or about two explosions in one run go through [`step_flag`].
     fn step(
         counter: &mut u8,
         angle: &mut u8,
@@ -5915,15 +5972,17 @@ mod gun_timer_tests {
         cursor: &mut u8,
         rng: &mut u16,
     ) -> GunTimerOutcome {
-        gun_timer_step(&mut GunTimerWorld {
-            exploding_gun_counter: counter,
-            current_gun_angle: angle,
-            old_gun_angle: old,
-            screen: None,
+        let mut gun_base_drawn = false;
+        step_flag(
+            &mut gun_base_drawn,
+            counter,
+            angle,
+            old,
             shrapnel,
-            shrapnel_cursor: cursor,
+            cursor,
             rng,
-        })
+            None,
+        )
     }
 
     #[test]

@@ -159,11 +159,16 @@ pub fn restart_step(snapshot: &mut DomainSnapshot, input: RestartInput) -> Resta
     }
     // `$5D4A-$5D5A`: the gun timer, the sabotage side and the
     // walk-in-progress flag. The gun angle also lands here (`$34`) but the
-    // tail overwrites it to 4, so the domain keeps the net value; the
-    // `$6C5B` once flag clears here too and has no snapshot field.
+    // tail overwrites it to 4, so the domain keeps the net value.
     snapshot.exploding_gun_counter = 0;
     snapshot.sabotage_side = 0;
     snapshot.saboteur.walk_in_progress = 0;
+    // `$5D4F LDA #$00` … `$5D5A STA $6C5B`: the same `LDA #$00` also clears
+    // `explode_gun`'s pedestal once flag, so a restarted game may paint the
+    // pedestal again on its first explosion. What stays out of the domain is
+    // the *ungated* pedestal draw further down this same pass at `$5DDB` —
+    // `restart_step` owns records and zero page, not a page.
+    snapshot.gun_base_drawn = false;
     // `$5D61-$5D80`: the ground columns 1..=36 clear (the store loop writes
     // X=`$24..$01` before its BNE stops, so column 0 and columns 37..=39
     // survive), then the turret-base bump. The `$43BD` pre-ground array
@@ -324,6 +329,10 @@ mod restart_tests {
             score: Bcd16::new(0x34, 0x12),
             high_score: Bcd16::new(0x56, 0x78),
             restart_pending: true,
+            // Set on purpose: `$5D5A` clears this byte on the restart path, so
+            // a seeded snapshot has to start lit for the clear to be a claim
+            // rather than a no-op.
+            gun_base_drawn: true,
             difficulty: 3,
             desired_gun_angle: 0x28,
             current_gun_angle: 0x20,
@@ -450,6 +459,14 @@ mod restart_tests {
         expected_ground[39] = before.ground[39];
         assert_eq!(snapshot.ground, expected_ground);
         // Counters and angles.
+        assert!(
+            before.gun_base_drawn,
+            "the fixture must start with the pedestal flag spent"
+        );
+        assert!(
+            !snapshot.gun_base_drawn,
+            "$5D5A stores the pass's own LDA #$00 into $6C5B, re-arming the pedestal"
+        );
         assert_eq!(snapshot.score, Bcd16::ZERO);
         assert_eq!(snapshot.current_gun_angle, 4);
         assert_eq!(snapshot.desired_gun_angle, 4);
