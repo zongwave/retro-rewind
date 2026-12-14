@@ -7608,3 +7608,42 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 ⑬ **本批不证明**＝bit7 的写手与置位/清零条件、装载站触发条件、`$03c1,x` 的动态消费、beq 支路、带 0 之外三条带的干预行为、bit5（本带仍无正反样本）、任何 handler 的玩法语义、任何「未路由＝某玩法状态」的解释。**开放项照旧**：`$03c1,x` 读者、`$E0 bit4` 的手柄来源（与「bit4 控制快慢道翻转」不得合并）、`$7f` 索引语义、`slot_reset_motion_8a51` 复位归属、TAIL-AMBIG 35 站、dist=255、scene_init_seq_f3df idiom 方向勘正、mode4_gate_8e86 宿主、`$19` 写手名册、页填充扫描页范围由谁决定、golden 读者集合变编译期事实。
 
 ⑭ **并行线**＝领域线子代理 Bacon（`implementations/rust/**` 唯一写者）与 sabotage 线（tmux `apple-*`，本批对 sabotage 区零写入零 stage）。已通知领域线：**可交**＝`bit7 → ph$18086 bpl 方向 → 该趟有无 handler 窗口 → handler 体是否执行（含那笔 ang 装载）→ 内核下一次入口读到的 θ` 这条链（正反双向干预＋空腿哈希级控制），以及「θ 的装载与路由同源、与 d 无关」；**不可交**＝bit7 写手与装载站触发条件、`$03c1,x` 读者、beq 支路、四带之外覆盖、任何玩法状态解释；据此**不得**扩 `Game::tick()`。纪律不变：R-MOVE-2/R-MOVE-3 不命名、`Game::tick()` 不连、恒等式不当新事实、判据先自证有牙、四带是四张特定录像带（带 2 的 `f<4000` 段与带 0 同源＝半独立权重）、先证明规则再让 Rust 拥有规则。本段**纯追加**（追加前 `diff <(git show origin/main:HANDOFF.md) HANDOFF.md` 的删除行数＝0）。
+
+## 第六十五段（本批＝领域线 P5c31 把取证线 P5b76 的**干预级读数劈成两半**＝输入侧在 Rust 侧复算、路由侧仍为引用＋★等级从散文改成字段判据；代码件＝`src/golden_audit.rs`（`INTERVENTION_LEGS` 五条腿＋`replayed_pre_byte`＋`InterventionFinding` 五类与 `intervention_findings`＋`Bit7Gate::Gates.level` 空白即无来源＋`DIST_READ_ROWS` D-8，+330/−8）＋`src/param.rs`（模块文档勘正，+6/−3，`load_d`/`SlotArm`/grid 断言一字未动）＋`tests/attribution_audit.rs`（+30/−7，套件条数 28 不变）＋新建 `tests/intervention_audit.rs`（401 行、11 条）＋`specs/gamediff/README.md` 纯追加 89/0（2959→3048 行，追加前验过远端 blob 是本地严格前缀），远端代码件 `9792c22`（基线 `34f8f39`，逐文件 blob SAME，ls-remote 复述同值）；零规则＝不命名 `R-MOVE-2/R-MOVE-3`、不接 `Game::tick()`、不建模扫描器／间接跳转表／括号栈、`R-MOVE-1`／`R-PARAM-1` 一字未改、golden／tapes／manifest／idiom／契约字段／采集器一字未动、sabotage 零改动零 stage）：
+- **① 触发点＝自家文档当天变成假话**：P5c30 入库的四处措辞写着「C12 那条停在 L1/L2、无定点干预」，
+  取证线 P5b76 当天就落了定点干预。本批把四处改掉，并把「等级会随取证线推进而过期」做成结构：
+  `Gates.level` 里同时写 **L2 母群**（9289 笔违例 0）与 **L3 射程**（带 0／本链／槽 0／四个定点／
+  一次一位／handler 之前还原），并注明路由那一半是引用、且这条门是**扫描路由**不是运动条件。
+- **② 一条腿被劈成两半**（这是本批的实质）：`INTERVENTION_LEGS` 五条腿（`U_land`/`V_land`/`U_ang`/
+  `V_ang` ＋空腿 `N_inert`）。**输入侧复算**＝`replayed_pre_byte` 沿 `rw` 写流回放「该帧之前该槽
+  末笔写的 post」，五腿 5/5 命中引用值（`U_land` 的 0x99 是两帧前那笔写的 post）；回放不出字节报
+  `None` 不补 0。**路由侧只引用**：poke 打在 `ph$18084`，`tapes/` 里没有通道钩在那一站
+  （`rd` 是 page-6 的 `ph$080c7`），补括号栈＝建模扫描器＝既有裁决禁止；本侧只查自洽
+  （方向与所翻的位同向、变化量为 1）。
+- **③ 主 agent 只授权一条形状**（同一低 7 位、bit7 不同 ⇒ 路由不同），本批把它做成**有牙**的证人而不是
+  一句引用：改低 7 位冒充翻位 ⇒ `LegFlipsMoreThanBit7`（xor≠0x80，to0／to1 两向各一条）；只留一个方向
+  ⇒ `LegPairMissing`；帧号挪动 ⇒ `LegPreNotOnTheTape`（帧号是证据的一部分）；路由读反或 delta=2 ⇒
+  `RoutingAgainstTheFlag`；空腿一动 ⇒ `ControlLegNotInert`（它就成了第六条未标注的干预）。
+- **④ 两条“防小偷”腿**：其一，测试钉住 `DISPATCH_CHAINS` 里 C12 的 `observed_by` 必须是 `None`——
+  将来若真有了那条通道，这条测试就红，逼人来重议，而不是把引用悄悄升成实测；其二，`Gates` 行的
+  `level` 若空白即 `Bit7GateUnsourced`（与「无机制」「无样本」同一条判据），测试夹具里的 level 改成
+  不复述等级（`fixture: no grade claimed here`），免得同一条主张留第二份会各自过期的副本。
+- **⑤ 唯一的因果链登记成 D-8，status 是 `Unmodelled` 不是规则**：bit7 → `ph$18086 bpl` → 该趟有无
+  handler 窗口 → handler 体那一笔 ang 写是否执行 → 内核下次入口读到的 θ；`V_ang` 六笔次生差异
+  **全 d=0** ⇒ 位只到达角度的装载时刻，没碰位移。落成规则会隐含一个派发时机，而 `Game::tick()` 仍不携带。
+- **⑥ 门禁与电池**：`cargo test` **25 套件 429 passed／0 failed／1 ignored**（基线 P5c30＝418，
+  ＋11＝新套件；既有 24 套件逐套件条数不变），`fmt --check` 净、`clippy --all-targets` warning 0。
+  变异电池 10 格＝**BASE=1 CAUGHT=8 VACUOUS=2 MISSED=0 BAD=0**，每格先过空自检（硬断言
+  `Compiling double-dragon-ii`）、还原按 sha256 复验——同一失效模式见第四十三段（判定所用产物必须是
+  本次真产出的）。
+  两格**声明为构造性空**（名字里写着 VACUOUS，不是漏网）：C01 改一句 `cites` 措辞＝「散文没有证人」的
+  标定格；C08 把 `U_land` 帧号 3760→3762 仍全绿＝**同值区间内的帧漂移对字节回放不可见**（槽 0 的
+  `rw` 里 f3759 写 0x99、下一笔同槽写在 f3797）。与取证线 P5b76 §4 的 M16 同形；成对的 C09 把
+  `V_ang` 帧号挪到跨过那笔改值写 ⇒ 8 红＝这条判据是活的、只是有射程。
+- **⑦ 没证什么**：路由那一半（引用）；bit7 由谁写入及语义；带 0 之外三条带；槽 0 之外的槽；`$03c1,x`
+  的读者；`cmp #$7f / beq` 支路（四带 0 笔）；任何「bit7 决定运动」。四组 bit7（本段路由资格／
+  `$0446..$044c` 准入位／`$35` bit7／`$E0` bit4）继续互不派生。
+- **⑧ 一件文档事请取证线处理**：远端 `HANDOFF.md` 里现在有**两个「第六十四段」**——本线 P5c30 在
+  7558 行、取证线 P5b76 在 7582 行。本段按落地次序编为第六十五段，不去改他人段落；请取证线把自己
+  那一段改成第六十四段之后的编号（或加子号），并把「一批一段、作者＝第一个为该批立档者」这条约定
+  一并写清。今后判定仍以远端 blob 为准，不以共享工作区或临时 worktree 的 HEAD 为准。
