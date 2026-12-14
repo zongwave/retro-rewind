@@ -1113,7 +1113,7 @@ fn update_paras_inner(
                         let dug = ground_height.wrapping_sub(1);
                         world.ground[column] = dug;
                         collateral = Some(para_collateral_spray_row(dug));
-                        increase_para_score(world);
+                        increase_para_score_with_page(&mut page, world);
                         spawn_para_shrapnel(world, para, 0);
                     }
                     // $4B4E-$4B57: effect 7, at the machine's moment — after
@@ -1125,7 +1125,7 @@ fn update_paras_inner(
                     // $4B4E NoCollateral (also the collateral fall-through):
                     // one more burst, then the second score add.
                     spawn_para_shrapnel(world, para, 0);
-                    increase_para_score(world);
+                    increase_para_score_with_page(&mut page, world);
                     // $4B66-$4B68: the free-fall landing stores `$00` into the draw
                     // latch, so the draw leg takes the `$4BB1` delay branch — no
                     // sprite, and therefore no check_fall_hit scan either. The
@@ -1246,6 +1246,23 @@ fn increase_score_with_screen(page: &mut Screen, rng: &mut u16, score: &mut Bcd1
 /// `$5BB8` with the fixed +2 delta the para landings use.
 fn increase_para_score(world: &mut ParaWorld) {
     increase_score(world.rng, world.score, 2);
+}
+
+/// The para landing legs' `$5BB8` calls (`$4B44` collateral, `$4B61` landing),
+/// with the page in the frame when the frame has one.
+///
+/// The two `JSR $5C12` calls at `$5BC4`/`$5BDC` are **inside** `IncreaseScore`,
+/// not in the callers: every call site redraws the scoreboard, the para landings
+/// included. A page-blind `+2` therefore prints nothing, which is a page-only
+/// divergence — the score, the RNG XOR and the cycle count all stay right, so no
+/// field diff can see it. `sabotage-semantic`'s board ride caught it on the
+/// first free-fall landing (units column, glyph rows 182-186: the board showed
+/// the new digit while the domain still showed the old one).
+fn increase_para_score_with_page(page: &mut Option<&mut Screen>, world: &mut ParaWorld) {
+    match page {
+        Some(page) => increase_score_with_screen(page, world.rng, world.score, 2),
+        None => increase_para_score(world),
+    }
 }
 
 /// `$5E5B-$5E67`: the muzzle flash — **one** pixel of HIRES, XORed at the line the

@@ -57,7 +57,11 @@
 //! its result. And nothing about behaviour past the first death — the ride
 //! stops at the restart latch and says so.
 
-use crate::domain_opening_tests::domain_opening;
+use crate::domain_ground_band_tests::page_of;
+use crate::domain_opening_tests::{booted_machine, domain_opening};
+use crate::domain_tick_frame_tests::diff_fields;
+use crate::domain_title_screen_tests::TextAxis;
+use crate::MAIN;
 use sabotage_domain::{Bcd16, DomainSnapshot, GunInput};
 
 /// The gun's screen position: the walker boundary sits at ground columns 16/21
@@ -571,6 +575,299 @@ fn bot_ride_variant(frames: u32, variant: u8) -> u32 {
         }
     }
     frames
+}
+
+/// Where a page byte sits on the board — `(row, byte column)` read back through
+/// this crate's own pinned row table. Only the page-break report calls it, so the
+/// scan over all 192 rows is fine; what it buys is the **shape** of a divergence
+/// (one sprite? one column? a bank boundary?) instead of raw addresses.
+fn page_cell(addr: usize) -> (u16, u16) {
+    let offset = u16::try_from(addr - 0x2000).unwrap_or(u16::MAX);
+    for (row, hi) in sabotage_domain::HIRES_ROW_HI.iter().enumerate() {
+        let line = (u16::from(*hi) << 8) | u16::from(sabotage_domain::HIRES_ROW_LO[row]);
+        let base = line - sabotage_domain::HIRES_PAGE_BASE;
+        if offset >= base && offset < base + 40 {
+            return (u16::try_from(row).unwrap_or(u16::MAX), offset - base);
+        }
+    }
+    (u16::MAX, u16::MAX)
+}
+
+/// The report a page break keeps: where each differing byte sits on the board,
+/// what the four most recent frame boundaries held at the first three of them on
+/// **both** sides (so a missing erase reads differently from a missing draw), and
+/// the entity readings that could own the stroke. Bounded on purpose — an 8 KiB
+/// page dump once burned a whole terminal, and a report nobody can read is not
+/// evidence.
+fn page_break_report(
+    domain_page: &[u8],
+    diff: &[(usize, u8, u8)],
+    recent: &std::collections::VecDeque<(Vec<u8>, Vec<u8>)>,
+    snapshot: &DomainSnapshot,
+) -> String {
+    let cells: Vec<String> = diff
+        .iter()
+        .take(64)
+        .map(|(addr, domain_byte, machine_byte)| {
+            let (row, column) = page_cell(*addr);
+            format!("r{row}c{column}:{domain_byte:02X}/{machine_byte:02X}")
+        })
+        .collect();
+    let tails: Vec<String> = diff
+        .iter()
+        .take(3)
+        .map(|(addr, _, _)| {
+            let offset = addr - 0x2000;
+            let domain: Vec<u8> = recent.iter().map(|(page, _)| page[offset]).collect();
+            let machine: Vec<u8> = recent.iter().map(|(_, page)| page[offset]).collect();
+            format!("${addr:04X} d{domain:02X?} m{machine:02X?}")
+        })
+        .collect();
+    let (_, latest_machine) = recent
+        .back()
+        .expect("the caller pushes this frame before asking for a report");
+    let windows: Vec<String> = diff
+        .iter()
+        .take(2)
+        .map(|(addr, domain_byte, machine_byte)| {
+            let offset = addr - 0x2000;
+            let low = offset.saturating_sub(4);
+            let high = (offset + 5).min(domain_page.len());
+            format!(
+                "${addr:04X} d{domain_byte:02X}/m{machine_byte:02X} wD{:02X?} wM{:02X?}",
+                &domain_page[low..high],
+                &latest_machine[low..high]
+            )
+        })
+        .collect();
+    let paras: Vec<(u8, u8, i8)> = snapshot
+        .paras
+        .iter()
+        .filter(|para| para.is_active())
+        .map(|para| (para.x, para.y, para.status as i8))
+        .collect();
+    let shells: Vec<(u8, u8, i8)> = snapshot
+        .shells
+        .iter()
+        .filter(|shell| shell.is_active())
+        .map(|shell| (shell.x.hi, shell.y.hi, shell.dy.hi as i8))
+        .collect();
+    let fliers: Vec<(u8, u8, u8)> = snapshot
+        .fliers
+        .iter()
+        .filter(|flier| flier.is_active())
+        .map(|flier| (flier.x_column, flier.y, flier.status))
+        .collect();
+    let bombs: Vec<(u16, u8, i8)> = snapshot
+        .bombs
+        .iter()
+        .filter(|bomb| bomb.is_active())
+        .map(|bomb| {
+            (
+                (u16::from(bomb.x_hi) << 8) | u16::from(bomb.x_lo),
+                bomb.y,
+                bomb.status as i8,
+            )
+        })
+        .collect();
+    let shards: Vec<(u8, u8, i8)> = snapshot
+        .shrapnel
+        .iter()
+        .filter(|shard| shard.is_active())
+        .map(|shard| (shard.x_column, shard.y, shard.status as i8))
+        .collect();
+    format!(
+        "cells {cells:?}; windows {windows:?}; tails {tails:?}; score {:04X} sound {:?} \
+         bomber {:02X} gun {}->{} paras {paras:?} shells {shells:?} fliers {fliers:?} \
+         bombs {bombs:?} shards {shards:?}",
+        u16::from_be_bytes([snapshot.score.hi, snapshot.score.lo]),
+        snapshot.sound_pair,
+        snapshot.bomber_mode,
+        snapshot.current_gun_angle,
+        snapshot.desired_gun_angle,
+    )
+}
+
+/// The same policy on the board, from the same high score. Every frame the ride
+/// survives is a frame on which four axes agree:
+///
+/// * **Two readers, one view.** `BotView` is built twice per frame — once from
+///   `Game::snapshot()` (state the domain integrated itself) and once from
+///   `SemanticMachine::domain_snapshot()` (the same fields decoded out of 6502 RAM
+///   by the export path) — and the two are compared **before** [`decide`] runs.
+///   The policy cannot lean on a field the sides disagree about: the nine names in
+///   `BotView` are all nine names it has, and all nine are compared.
+/// * **The board hands over the byte the latch predicts.** `device_readings()` is
+///   checked against `Latch::input` every frame, so the strobe model is measured
+///   and not assumed: the issued byte sits on the port with bit 7 set, `$C010`
+///   clears it on the read, and it stays bare until the next issue.
+/// * **The page and every exported field agree**, frame after frame, plus the
+///   960-cell text axis ([`TextAxis`]).
+///
+/// The ride stops at [`RIDE_HOLDS_TO`] because that is where the board first does
+/// something the domain cannot: the machine retires the helicopter in slot 0 and
+/// bursts fragments over it (score `8` against the domain's `3`,
+/// `shrapnel_cursor` `7` against `12`), while the domain still flies it. The
+/// collision that did it is the shrapnel→para test `$5491` and its flier sibling
+/// `$5552`, both unwired in the frame — their window arithmetic exists
+/// ([`sabotage_domain::shrapnel_hits_para`], [`sabotage_domain::shrapnel_hits_flier`])
+/// but no shrapnel pass asks a flier record, so the domain has no path from a live
+/// fragment to a helicopter. The 52-byte page break on the same frame is that one
+/// event seen from the page: the board erases the helicopter's three rightmost byte
+/// columns and draws its fresh burst, and the domain instead redraws the ground
+/// fragments it should have retired.
+///
+/// Every pin below is evidence about **one open gate**, not a pass to keep: wire
+/// `$5491`/`$5552` and this test fails by holding longer, which is the only
+/// correct way for these numbers to move. The domain-only ride
+/// ([`the_bot_rides_the_domain_into_the_bomber_phase`]) still runs to its own death
+/// frame, because nothing there needs the page.
+#[test]
+fn the_board_ride_holds_until_the_unwired_shrapnel_test() {
+    const SAVED_HIGH: u32 = 3_412;
+    /// The first frame where the board and the domain part company, measured, not
+    /// assumed: the loop asserts both axes clean strictly below it.
+    const RIDE_HOLDS_TO: u32 = 2_130;
+    /// How many page bytes that one frame differs by.
+    const PAGE_BREAK_BYTES: usize = 52;
+    /// The exported fields the break touches, in `diff_fields` order. Fixed as a
+    /// string because the **shape** is the claim: a score the domain never awarded,
+    /// the RNG and cursor its burst consumed, one flier record, and the fragment
+    /// pool the burst was written into. Nothing about the gun, the ground, the
+    /// bombs, the sound pair or the text axis is in this list.
+    const FIRST_BREAK_FIELDS: &str = "score,rng_state,shrapnel_cursor,fliers[0],shrapnel[1],\
+shrapnel[2],shrapnel[3],shrapnel[5],shrapnel[6],shrapnel[7],shrapnel[8],shrapnel[9],\
+shrapnel[10],shrapnel[11],shrapnel[12],shrapnel[13]";
+    let mut m = booted_machine(SAVED_HIGH);
+    let attract = m.domain_snapshot();
+    let mut text = TextAxis::new();
+    // `$D9` = 'Y' with the strobe bit: the key that opens the game.
+    m.key_down(0xd9);
+    assert_eq!(
+        m.run_frame(400_000),
+        MAIN,
+        "the steer key should open a game"
+    );
+    m.key_up();
+    let mut game = domain_opening(attract.high_score);
+    text.boundary(&game, &m, "the opening frame");
+    let mut latch = Latch::new(0x59);
+    let mut history = BotHistory::default();
+    let mut previous_page = page_of(&m);
+    let mut recent: std::collections::VecDeque<(Vec<u8>, Vec<u8>)> =
+        std::collections::VecDeque::new();
+    let mut touched = 0usize;
+    // What the break frame leaves behind, for the pins after the loop.
+    let mut break_report = String::new();
+    let mut field_names = String::new();
+    let mut page_diff_bytes = 0usize;
+    let mut machine_at_break = attract.clone();
+    for frame in 0..=RIDE_HOLDS_TO {
+        let domain_view = BotView::from_snapshot(game.snapshot());
+        let machine_view = BotView::from_snapshot(&m.domain_snapshot());
+        assert_eq!(
+            domain_view, machine_view,
+            "frame {frame}: the two readers disagree about what the policy is allowed to see"
+        );
+        let key = decide(&domain_view, &mut history, latch.frame);
+        if let Some(key) = key {
+            m.key_down(key);
+            latch.issue(key);
+        }
+        let reading = m.device_readings();
+        let input = latch.input();
+        assert_eq!(
+            reading, input,
+            "frame {frame}: the device ports did not hand over the byte the latch predicts"
+        );
+        game.tick(input);
+        latch.advance();
+        let pc = m.run_frame(400_000);
+        m.key_up();
+        assert_eq!(
+            pc, MAIN,
+            "frame {frame}: the board left MAIN at {pc:#06x} before the pinned break"
+        );
+        let page = page_of(&m);
+        touched += page
+            .iter()
+            .enumerate()
+            .filter(|(index, byte)| **byte != previous_page[*index])
+            .count();
+        text.boundary(&game, &m, &format!("frame {frame}"));
+        let domain_page = game.page().page();
+        recent.push_back((domain_page.to_vec(), page.clone()));
+        while recent.len() > 4 {
+            recent.pop_front();
+        }
+        let diff: Vec<(usize, u8, u8)> = domain_page
+            .iter()
+            .enumerate()
+            .filter(|(index, byte)| **byte != page[*index])
+            .map(|(index, byte)| (0x2000 + index, *byte, page[index]))
+            .collect();
+        previous_page = page;
+        let diffs = diff_fields(game.snapshot(), &m.domain_snapshot());
+        if frame < RIDE_HOLDS_TO {
+            assert!(
+                diffs.is_empty(),
+                "frame {frame}: the fields broke {} frames early: {diffs:?}",
+                RIDE_HOLDS_TO - frame
+            );
+            assert!(
+                diff.is_empty(),
+                "frame {frame}: the page broke {} frames early by {} bytes: {}",
+                RIDE_HOLDS_TO - frame,
+                diff.len(),
+                page_break_report(domain_page, &diff, &recent, game.snapshot()),
+            );
+            continue;
+        }
+        field_names = diffs
+            .iter()
+            .map(|entry| entry.split(':').next().unwrap_or(entry).to_string())
+            .collect::<Vec<String>>()
+            .join(",");
+        page_diff_bytes = diff.len();
+        machine_at_break = m.domain_snapshot();
+        break_report = page_break_report(domain_page, &diff, &recent, game.snapshot());
+    }
+    let domain = game.snapshot();
+    let machine = &machine_at_break;
+    eprintln!(
+        "board ride: {RIDE_HOLDS_TO} boundaries clean, page_bytes_touched={touched}; \
+         break at frame {}: {page_diff_bytes} page bytes; fields {field_names}",
+        RIDE_HOLDS_TO,
+    );
+    assert_eq!(
+        page_diff_bytes, PAGE_BREAK_BYTES,
+        "the break frame's page width moved; report: {break_report}"
+    );
+    assert_eq!(
+        field_names, FIRST_BREAK_FIELDS,
+        "the break frame's field shape moved; report: {break_report}"
+    );
+    // The event itself, read off both sides: the board killed the helicopter.
+    assert_eq!(
+        machine.fliers[0].status, 0,
+        "the board did not retire slot 0, so the break is no longer the unwired \
+         shrapnel test; report: {break_report}"
+    );
+    assert_eq!(domain.fliers[0].status, 4, "the domain still flies slot 0");
+    assert_eq!(
+        u16::from_be_bytes([machine.score.hi, machine.score.lo]),
+        8,
+        "the board's score at the break: {break_report}"
+    );
+    assert_eq!(
+        u16::from_be_bytes([domain.score.hi, domain.score.lo]),
+        3,
+        "the domain's score at the break — the kill bounty it never awarded"
+    );
+    assert!(
+        touched > 30_000,
+        "a ride that never moved the page proves nothing: {touched}"
+    );
 }
 
 /// Three witnesses about what a shell's hit oracle **is**, and what the fan
