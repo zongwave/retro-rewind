@@ -1,4 +1,9 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
+## 2026-12-14 P89a（**无板 ride 的前 1,046 帧在板上逐步复现：设备读数=无板闩锁，页面/文本/字段三轴到死亡帧、穿 8 帧停车、跨过 $40DD 闩锁**）：★新证人 `the_board_free_script_rides_the_board_to_its_first_death`（`domain_opening_tests`）——域从 `domain_opening` 自己起步，每帧先断言 `m.device_readings()` 逐字段等于 `board_free_latch(frame)` 预测的 `GunInput`，再 `game.tick`；每个边界比 8,192 字节 HIRES 全页 + `TextAxis` 的 960 格 40 列文本页 + `diff_fields` 全字段（共 1,107 个边界）；
+★结果全绿＝板在无板脚本第 1,046 帧离开 MAIN（= P87a 钉的死帧 1,050 − 起骑前预跑 3 − 起骑边界自身 1），死时分数 0、页累计变化字节 68,430；随后 8 帧停车里 `restart_frame` 恒 `StillWaiting` 且死亡帧残页逐边界纹丝不动；`$40DD` 闩锁 (46, $FF, $34) 与 ride 硬编码相等；`restart_frame` 进 `Restarted` 后 life two 再同步 60 帧；
+★牙齿（P87b 规矩）＝给 `warm_init` 重印参数植入 99/99 后本证人当场红在 `frame 1046: the printout left the machine's 40-column page`（差异恰为分数行 4 字符），同时 5 条既有域内证人一起红；
+★没证＝这一命死时分为 0，死亡重印与开局印张逐字节相同，本 ride 分不出"重印新鲜"与"页面陈旧"（区分见证人仍在 `domain_game_over_tests` 的 0500 分死亡 ride）；6,000 帧全程轨迹与 bomber 阶段仍未板验（需约 4,608 连续帧不被打死）；`DomainSnapshot` 仍不带文本页，P87a 的 46 帧无页洞在存档侧未修；闩锁相等只覆盖本 ride 的脚本键。
+
 ## 2026-12-14 P88a（**文本轴进最长的那几条板侧 ride：每个帧边界都量，两条臂各自带植入检验**）：★此前只有 P85a 一条 ride 在死亡帧与 keyloop 上比过 40 列页面，restart 线（~2,500 边界/seed×2 seed，另加三条 injected ride）与 device ride 对文本轴**一个字节都没比过**；★新量具 `TextAxis`（`domain_title_screen_tests`）只有两臂——域**有**印张 ⇒ 与板的 960 显示单元逐格相等；域**没有**印张 ⇒ 板的页面必须与**上一个边界**相同（逐边界 delta，不是与 ride 起点比）；★第二臂就是 P87a 那个洞的板侧护栏：域不带文本页只在"板自己不动"时才是忠实的；★结果全绿＝板上 play 期文本页**逐帧不动**（P83a 的 store 普查在页面层面再证一遍）＋死亡帧域自己跑的 `$400E` 重印与板**逐格**相同（P86a 那条边沿在 2,500 边界规模上成立）；★规矩（P87b 刚立）落地＝两条臂各配一条 `#[should_panic]` 入门检验，另在 `warm_init` 植入 `print_title(high, high)` 后四条 restart ride 当场红在 `... frame 213 (the death frame): the printout left the machine's 40-column page`
 
 - **为什么是这一刀**：P87a 在**无板**侧量出"文本页是状态而 `DomainSnapshot` 不带它"，可那句话要成立需要一个板侧前提——play 期板子自己不往 `$0400-$07FF` 写。此前这个前提只在 hash 级证过（P83a 普查）且逐帧文本页对账只有 P85a 一条短 ride。本批把它变成"每条长 ride 的每个帧边界都要求"。

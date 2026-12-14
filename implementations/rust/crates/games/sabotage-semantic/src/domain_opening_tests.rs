@@ -26,6 +26,15 @@
 //!    through the device ports from that self-authored first boundary, 600
 //!    frames hold the whole 8 KiB page and every field.
 //!
+//! 4. 【P89a】[`the_board_free_script_rides_the_board_to_its_first_death`] takes the
+//!    script `sabotage-domain`'s board-free ride plays (P87a) and rides it on the
+//!    board: 1,107 boundaries of HIRES page + text page + every field, through the
+//!    death, the key loop and the restart into life two. It pins the death frame
+//!    (1046), the `$40DD` latch `(46, $FF, $34)` that ride hard-codes, and - frame by
+//!    frame - that the board's device ports hand over the very keyboard-latch byte
+//!    that ride feeds itself. So the board-free ride is not a replay of a machine
+//!    nobody booted.
+//!
 //! What this module does **not** prove: a life opened this way does not end on its
 //! own inside 600 frames — with no board injected nothing destroys the gun, so the
 //! end-of-life exit stays [`crate::domain_device_ride_tests`] ground (which injects
@@ -43,8 +52,12 @@
 use crate::domain_device_ride_tests::scripted_key;
 use crate::domain_ground_band_tests::page_of;
 use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
+use crate::domain_title_screen_tests::TextAxis;
 use crate::{SemanticMachine, KEYLOOP, MAIN};
-use sabotage_domain::{Bcd16, DomainSnapshot, Game, LateEntryInput, OpeningInput, RestartInput};
+use sabotage_domain::{
+    Bcd16, DomainSnapshot, Game, GunInput, LateEntryInput, OpeningInput, RestartInput,
+    RestartOutcome,
+};
 
 /// The steer key the key loop accepts: `$D9` ("Y").
 const STEER_KEY: u8 = 0xd9;
@@ -298,4 +311,242 @@ fn a_ride_from_the_domains_own_opening_holds_the_page() {
         touched, 49_803,
         "page bytes changed at some point in the ride, so the ride cannot pass by holding an untouched screen"
     );
+}
+
+/// The key loop spins until a key arrives; eight frames is what the other
+/// game-over rides count before they press one.
+const PARKED_FRAMES: u32 = 8;
+/// Where the reload tail's late-entry header sits, and where a frame that took
+/// the restart key ends.
+const LATE_ENTRY: u16 = 0x40_dd;
+const RESTART_ENTRY: u16 = 0x40_b4;
+
+/// The keyboard model `sabotage-domain`'s board-free ride (P87a) feeds itself: the
+/// strobe bit on the frame a scripted key is pressed, the bare key code on every
+/// frame after, until the next key. Nothing else about it is invented - the eight
+/// frame schedule is [`scripted_key`], shared with the device rides.
+fn board_free_latch(frame: u32, latched: &mut u8) -> GunInput {
+    if let Some(key) = scripted_key(frame) {
+        *latched = 0x80 | key;
+    }
+    let input = GunInput {
+        keyboard: *latched,
+        paddle_count: 0,
+        paddle_buttons: [false, false],
+    };
+    *latched &= 0x7f;
+    input
+}
+
+/// The frame whose `tick` raises the restart latch, for the board-free script from
+/// a cold open. `sabotage-domain`'s `lifecycle_tests` (P87a) cannot see this number -
+/// it only notices the latch at the **top** of the next turn, and its scripted player
+/// parks three times before answering, which is why that module's pin table says the
+/// steer happens on frame 1050. 1050 - 3 - 1 = here.
+const BOARD_FREE_DEATH_FRAME: u32 = 1_046;
+/// Page bytes that changed at some point before the death, so the ride cannot pass
+/// by holding an untouched screen.
+const BOARD_FREE_PAGE_TOUCHED: usize = 68_430;
+/// The `$40DD` latch the board-free ride hard-codes, measured at this boundary.
+const OPEN_LATE_ENTRY: (u64, u8, u8) = (46, 0xff, 0x34);
+/// Frames of life two ridden after the restart, on both sides at once.
+const SECOND_LIFE_FRAMES: u32 = 60;
+
+/// **The long ride `sabotage-domain` plays with no board in the room is the same
+/// game the board plays** - over a thousand frames instead of a hundred.
+///
+/// P87a gave the domain a high score, an eight-frame script, and its own rules, and
+/// rode 6,000 frames of it. Every number that ride pinned was a reading of itself.
+/// Here the **same** script, the same restored high score (3412), the same steer key
+/// and the same parked paddles open a game on the board instead, and the two sides
+/// are compared at every one of the 1,047 boundaries up to the death: the whole 8 KiB
+/// HIRES page, the whole 960-cell text page, and every field of the snapshot.
+///
+/// Three things that were arithmetic in P87a are measurements here:
+///
+/// * the **input model** - the domain feeds itself a keyboard latch (strobe on the
+///   press frame, bare code after). On all 1,046 frames the board's `$C000`/`$C061`
+///   family handed over exactly that byte, so the board-free ride is not replaying a
+///   machine nobody booted;
+/// * the **death frame** - the board leaves `MAIN` on frame 1046, which is the frame
+///   whose `tick` raised the domain's latch, and 1050 - 3 parked - 1 is exactly that;
+/// * the **`$40DD` latch** - `(46, X=$FF, A=$34)`, the pair the board-free ride hard
+///   codes, measured at this boundary.
+///
+/// What this does **not** prove: that the ride is non-vacuous on the *text* axis at
+/// the death - this life dies with 0 points, so the death reprint prints the digits
+/// the opening already printed, and only `domain_game_over_tests`' 0500-score ride can
+/// tell a reprint from a stale page; and that the 6,000-frame trajectory holds, which
+/// would need the board ridden through the ~4,608 uninterrupted frames the bomber
+/// phase wants (P87a: with a death every ~1,050 frames no bomb is ever dropped).
+#[test]
+fn the_board_free_script_rides_the_board_to_its_first_death() {
+    const SAVED_HIGH: u32 = 3_412;
+    let mut m = booted_machine(SAVED_HIGH);
+    let attract = m.domain_snapshot();
+    let mut text = TextAxis::new();
+    m.key_down(STEER_KEY);
+    assert_eq!(
+        m.run_frame(400_000),
+        MAIN,
+        "the steer key should open a game"
+    );
+    m.key_up();
+    let mut game = domain_opening(attract.high_score);
+    text.boundary(&game, &m, "the opening frame");
+    let mut latched = STEER_KEY;
+    let mut death_frame = 0u32;
+    let mut touched = 0usize;
+    let mut previous_page = page_of(&m);
+    for frame in 0..1_200u32 {
+        if let Some(key) = scripted_key(frame) {
+            m.key_down(key);
+        }
+        let reading = m.device_readings();
+        let input = board_free_latch(frame, &mut latched);
+        assert_eq!(
+            reading, input,
+            "frame {frame}: the device ports did not hand over the byte the board-free latch predicts"
+        );
+        game.tick(input);
+        let pc = m.run_frame(400_000);
+        m.key_up();
+        let page = page_of(&m);
+        touched += page
+            .iter()
+            .enumerate()
+            .filter(|(index, byte)| **byte != previous_page[*index])
+            .count();
+        assert_eq!(
+            game.page().page(),
+            page.as_slice(),
+            "frame {frame}: the domain page and the machine page differ"
+        );
+        text.boundary(&game, &m, &format!("frame {frame}"));
+        previous_page = page;
+        let diffs = diff_fields(game.snapshot(), &m.domain_snapshot());
+        if pc != MAIN {
+            assert_eq!(pc, KEYLOOP, "frame {frame}: left the loop at {pc:#06x}");
+            assert_eq!(
+                diffs,
+                vec![String::from("restart_pending: domain=true machine=false")],
+                "frame {frame}: the leaving frame opened more than the restart latch"
+            );
+            death_frame = frame;
+            break;
+        }
+        assert!(
+            diffs.is_empty(),
+            "frame {frame}: fields diverged: {diffs:?}"
+        );
+    }
+    assert_eq!(
+        death_frame, BOARD_FREE_DEATH_FRAME,
+        "the board ended the scripted life elsewhere than the board-free ride's latch frame"
+    );
+    assert_eq!(
+        game.snapshot().score,
+        sabotage_domain::Bcd16::ZERO,
+        "the scripted player scored on the way to its death, so the pins below no longer \
+         describe the ride P87a measured"
+    );
+    assert_eq!(
+        touched, BOARD_FREE_PAGE_TOUCHED,
+        "page bytes changed at some point before the death"
+    );
+
+    for park in 1..=PARKED_FRAMES {
+        assert_eq!(m.run_frame(400_000), KEYLOOP, "park {park} left the loop");
+        assert_eq!(
+            game.restart_frame(
+                RestartInput {
+                    keyboard: 0,
+                    paddle_counts: [0, 0],
+                },
+                LATE_AT_OPENING,
+                quiet_input(),
+            ),
+            RestartOutcome::StillWaiting,
+            "park {park}: the domain ran a frame body the key loop does not have"
+        );
+        assert_eq!(
+            game.page().page(),
+            page_of(&m).as_slice(),
+            "park {park}: the death frame's residue did not stand still"
+        );
+        text.boundary(&game, &m, &format!("park {park}"));
+    }
+
+    m.key_down(STEER_KEY);
+    let steps = m
+        .run_until(|pc| pc == LATE_ENTRY, 200_000)
+        .expect("the restart never reached the late-entry header");
+    let latch = LateEntryInput {
+        x: m.cpu.x,
+        a: m.cpu.a,
+    };
+    let pc = m.run_frame(400_000);
+    m.key_up();
+    assert_eq!(pc, RESTART_ENTRY, "the key did not enter the restart path");
+    assert_eq!(
+        (steps, latch.x, latch.a),
+        OPEN_LATE_ENTRY,
+        "the late-entry latch the board-free ride hard-codes moved at this boundary"
+    );
+    assert_eq!(
+        game.restart_frame(
+            RestartInput {
+                keyboard: STEER_KEY,
+                paddle_counts: [0, 0],
+            },
+            latch,
+            quiet_input(),
+        ),
+        RestartOutcome::Restarted,
+        "the steer key was refused at the key loop"
+    );
+    assert_eq!(
+        game.page().page(),
+        page_of(&m).as_slice(),
+        "the restart frame left the machine's page"
+    );
+    let diffs = diff_fields(game.snapshot(), &m.domain_snapshot());
+    assert!(
+        diffs.is_empty(),
+        "the restart frame opened the state: {diffs:?}"
+    );
+    text.boundary(&game, &m, "the restart frame");
+
+    // And the restarted session goes on playing in step: `init_game` printed
+    // nothing, so the death frame's printout still hangs over life two on both
+    // sides, and the page the restart left behind is the page life two draws on.
+    for frame in 0..SECOND_LIFE_FRAMES {
+        if let Some(key) = scripted_key(frame) {
+            m.key_down(key);
+        }
+        let reading = m.device_readings();
+        let input = board_free_latch(frame, &mut latched);
+        assert_eq!(
+            reading, input,
+            "life two frame {frame}: the device ports stopped matching the latch"
+        );
+        game.tick(input);
+        assert_eq!(
+            m.run_frame(400_000),
+            MAIN,
+            "life two frame {frame}: the restarted game left the main loop"
+        );
+        m.key_up();
+        assert_eq!(
+            game.page().page(),
+            page_of(&m).as_slice(),
+            "life two frame {frame}: the page drifted after the restart"
+        );
+        let diffs = diff_fields(game.snapshot(), &m.domain_snapshot());
+        assert!(
+            diffs.is_empty(),
+            "life two frame {frame}: the restarted state opened: {diffs:?}"
+        );
+        text.boundary(&game, &m, &format!("life two frame {frame}"));
+    }
 }
