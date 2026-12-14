@@ -5,7 +5,9 @@ use double_dragon_ii::domain::{EntityTable, Pad};
 use double_dragon_ii::game::Game;
 use double_dragon_ii::motion::{displacement, Move};
 use double_dragon_ii::trace::{
-    default_trace_v2_path, default_trace_v3_path, read_motion_trace, read_trace, Axis, MotionEvent,
+    default_trace_v2_path, default_trace_v3_path, default_trace_v6_path, read_flow_trace,
+    read_index_channel, read_load_writes, read_motion_trace, read_trace, Axis, LoadWrite,
+    MotionEvent,
 };
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -874,6 +876,25 @@ fn model_projects_handler_writes_onto_the_motion_layer() {
 /// *counts*, so the module header's "these fields hold what the modelled handlers
 /// contributed, not what the machine holds" cannot quietly become a lie in either
 /// direction (a golden that stopped having other writers would move the count too).
+///
+/// **Caliber, stated because the pinned triple is not self-explaining** (forensic
+/// line P5b83 §5.1, recomputed there and deliberately not re-derived here): the
+/// tape's angle stores are *bus* writes, so a store that puts back the value the
+/// byte already held is one of them. The k12/k13 rows name 309 stations, each of
+/// which stores its own cell exactly once, and 144 of those stores are equal
+/// rewrites — the same 144 the live head books as `sameEscape`. Counting an equal
+/// store as "no write" would move the triple pinned below from (649, 358, 17) to
+/// (571, 419, 34), so this is a bus-write count and is not comparable with a
+/// changed-value count.
+///
+/// The same ledger says what the 358 mostly are **not**: the last store before a
+/// judged value comes from five routines, 282 of the 358 (78.8%) from one table
+/// load (`typepos_table_81b7`, station `ph$181bd`) against 55/17/3/1 from four
+/// others — load-side residue, not motion. That roster answers "which instruction
+/// stored", never "why this value", which is why no station name crosses into the
+/// model (`mlayer`'s header keeps the same boundary). Two of its own legs measured
+/// toothless — folding an equal store, and whether the window's lower bound is open
+/// or closed — so neither is usable as evidence from this side either.
 #[test]
 fn the_model_is_not_the_only_writer_of_the_angle() {
     // (matches, mismatches, entries with no prior modelled write) per tape, in
@@ -1253,5 +1274,563 @@ fn an_idle_attribute_phase_writes_nothing() {
         game.mlayer.counts(),
         counts_before,
         "an idle attribute phase tallied work it was never handed"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Rule R-DIST-1 — the distance parameter's carrier (specs/gamediff P5c34)
+// ---------------------------------------------------------------------------
+//
+// Events are delivered along the golden's `@n` line, one event per phase, because
+// the ordering *is* the claim: a kernel read answers with the byte held at its own
+// instant. Frame buckets are not usable here — a chain that crosses a VBlank is
+// split into two buckets, which is the false-missing trap the forensic line
+// registered for its own pairing (P5b55 §4), and `index_channel_audit` measures
+// the same gap from the other side.
+
+use double_dragon_ii::distcell::{DistEvent, Read};
+use double_dragon_ii::trace::IndexWrite;
+
+/// Kernel events on the golden's whole tape (band 0 = `tape_play1`).
+const DIST_KERNELS: usize = 1623;
+/// Parameter writes on the `we` channel.
+const DIST_WRITES: usize = 879;
+/// Routing-index writes on the `rw` channel, used only to draw residency bounds.
+const DIST_INDEX_WRITES: usize = 500;
+/// Writes whose value differed from the byte held.
+const DIST_WRITES_CHANGING: usize = 175;
+/// Writes that rewrote the byte with the value it already held.
+const DIST_WRITES_EQUAL: usize = 704;
+/// Kernel calls that had a previous call for the same slot — i.e. the calls a
+/// consume-on-read model could be caught by at all. (Numerically this equals the
+/// cited-window count 1620, but it is a different fact: here it counts repeat
+/// entries over the whole tape, there it counts calls inside f3227..=5599.)
+const DIST_REPEAT_ENTRIES: usize = 1620;
+/// Of those repeat entries, how many saw the same byte as that slot's previous
+/// entry. The gap to 1620 is not a spent byte: it is 712 entries where a write
+/// genuinely moved the byte in between (704 of the tape's 879 writes rewrite the
+/// value it already held, so most writes do not change what the next call reads).
+const DIST_REPEATS_SAME_VALUE: usize = 1458;
+/// Of those repeat entries, how many had **no write at all** for their slot in
+/// between — the strictest form of "reading is not spending".
+const DIST_REPEATS_NO_WRITE_BETWEEN: usize = 808;
+/// Residency segments closed inside the tape, and how many of them were written
+/// more than once, and by how many writes beyond the first.
+const DIST_SEGMENTS: usize = 233;
+const DIST_SEGMENTS_MULTI: usize = 68;
+const DIST_WRITES_PAST_FIRST: usize = 640;
+/// Empty phases run by the idle leg.
+const DIST_IDLE_PHASES: usize = 200;
+
+/// One entry on the merged `@n` line, with whatever the golden expects of it.
+enum DistStep {
+    /// A parameter byte became this value.
+    Write { slot: usize, value: u8 },
+    /// The kernel ran, and the golden says it was handed `dist`.
+    Kernel { slot: usize, dist: u8 },
+}
+
+/// The `we` / `mev` pair merged onto the shared ordinal line.
+fn distance_steps() -> Vec<(u64, DistStep)> {
+    let path = default_trace_v6_path();
+    let mut steps: Vec<(u64, DistStep)> = Vec::new();
+    for write in read_load_writes(&path) {
+        steps.push((
+            write.ordinal,
+            DistStep::Write {
+                slot: usize::from(write.slot),
+                value: write.post,
+            },
+        ));
+    }
+    for kernel in read_flow_trace(&path).kernels {
+        steps.push((
+            kernel.ordinal,
+            DistStep::Kernel {
+                slot: usize::from(kernel.slot),
+                dist: kernel.dist,
+            },
+        ));
+    }
+    steps.sort_by_key(|(ordinal, _)| *ordinal);
+    steps
+}
+
+/// `we` events straight off the golden, for the legs that need `prior` too.
+fn distance_writes() -> Vec<LoadWrite> {
+    read_load_writes(default_trace_v6_path())
+}
+
+/// D1: every kernel call is answered with the byte the model's cell holds at that
+/// instant, and the golden's own `d` says the same — 1623 of 1623, with no call
+/// answered from an empty cell.
+#[test]
+fn every_kernel_read_is_answered_by_the_modelled_cell() {
+    let steps = distance_steps();
+    assert_eq!(
+        steps
+            .iter()
+            .filter(|(_, step)| matches!(step, DistStep::Kernel { .. }))
+            .count(),
+        DIST_KERNELS,
+        "kernel events on the tape"
+    );
+    let mut game = Game::default();
+    let mut mismatches: Vec<String> = Vec::new();
+    for (ordinal, step) in &steps {
+        match step {
+            DistStep::Write { slot, value } => game.queue_distance(DistEvent::Write {
+                slot: *slot,
+                value: *value,
+            }),
+            DistStep::Kernel { slot, dist } => {
+                game.queue_distance(DistEvent::KernelRead { slot: *slot });
+                game.tick(Pad(0));
+                let answers = game.distcell.last_reads();
+                assert_eq!(answers.len(), 1, "one read queued, one read answered");
+                let got = answers[0].value;
+                if got != Some(*dist) {
+                    mismatches.push(format!(
+                        "@{ordinal} slot {slot} model {:?} golden {dist:#04x}",
+                        got
+                    ));
+                }
+                continue;
+            }
+        }
+        game.tick(Pad(0));
+    }
+    assert!(
+        mismatches.is_empty(),
+        "{:?}",
+        &mismatches[..mismatches.len().min(4)]
+    );
+    let counts = game.distcell.counts();
+    assert_eq!(counts.reads as usize, DIST_KERNELS);
+    assert_eq!(
+        counts.reads_without_cell as usize, 0,
+        "every call had a byte to read"
+    );
+    assert_eq!(
+        counts.writes as usize, DIST_WRITES,
+        "every hooked write applied"
+    );
+    assert_eq!(
+        counts.writes_off_domain as usize, 0,
+        "this tape writes no slot past 6"
+    );
+    assert_eq!(counts.reads_off_domain as usize, 0, "and reads none past 6");
+}
+
+/// D2: reading is not spending. Every kernel call is answered twice inside one
+/// phase — the second answer is what the cell holds *after* a read — and the two
+/// agree, as does a direct read of the cell. The tape is then measured three ways
+/// so the claim is not inflated: 1620 of the 1623 calls repeat a slot, 1458 of
+/// those read the same byte as that slot's previous call, and for 808 of them no
+/// write touched the byte in between at all. The other 650 unchanged readings had
+/// writes that rewrote the byte with the value it already held — which is exactly
+/// the `704 equal rewrites of 879` shape D5 pins. A model that cleared or spent
+/// the byte on read would contradict the second answer of all 1623 calls.
+#[test]
+fn a_kernel_read_leaves_the_byte_where_it_found_it() {
+    let steps = distance_steps();
+    let mut game = Game::default();
+    let mut previous_value: BTreeMap<usize, Option<u8>> = BTreeMap::new();
+    let mut dirty: BTreeSet<usize> = BTreeSet::new();
+    let mut repeats = 0usize;
+    let mut same_value = 0usize;
+    let mut no_write_between = 0usize;
+    let mut moved: Vec<String> = Vec::new();
+    for (ordinal, step) in &steps {
+        match step {
+            DistStep::Write { slot, value } => {
+                dirty.insert(*slot);
+                game.queue_distance(DistEvent::Write {
+                    slot: *slot,
+                    value: *value,
+                });
+            }
+            DistStep::Kernel { slot, dist } => {
+                let untouched = !dirty.contains(slot);
+                game.queue_distance(DistEvent::KernelRead { slot: *slot });
+                game.queue_distance(DistEvent::KernelRead { slot: *slot });
+                game.tick(Pad(0));
+                let answers = game.distcell.last_reads();
+                assert_eq!(answers.len(), 2, "both reads answered");
+                if answers[0].value != answers[1].value || answers[1].value != game.distance(*slot)
+                {
+                    moved.push(format!(
+                        "@{ordinal} slot {slot} first {:?} second {:?} cell {:?} golden {dist:#04x}",
+                        answers[0].value,
+                        answers[1].value,
+                        game.distance(*slot)
+                    ));
+                }
+                if let Some(previous) = previous_value.insert(*slot, answers[0].value) {
+                    repeats += 1;
+                    if previous == answers[0].value {
+                        same_value += 1;
+                    }
+                    if untouched {
+                        no_write_between += 1;
+                    }
+                }
+                dirty.remove(slot);
+                continue;
+            }
+        }
+        game.tick(Pad(0));
+    }
+    assert!(
+        moved.is_empty(),
+        "a read changed the byte: {:?}",
+        &moved[..moved.len().min(4)]
+    );
+    assert_eq!(repeats, DIST_REPEAT_ENTRIES, "repeat entries");
+    assert_eq!(
+        same_value, DIST_REPEATS_SAME_VALUE,
+        "repeat entries that read the same byte as the previous one"
+    );
+    assert_eq!(
+        no_write_between, DIST_REPEATS_NO_WRITE_BETWEEN,
+        "repeat entries with no write of their slot in between"
+    );
+    assert!(
+        no_write_between < same_value,
+        "the untouched leg and the unchanged-value leg must not be the same          measurement wearing two names"
+    );
+}
+
+/// D3: no clock. After the whole tape has been delivered, 200 empty phases change
+/// no byte and no counter — the phase may not grow a schedule of its own, which is
+/// the exact shape P5b72 §3 forbids (the halving station is a *write*, and 664 of
+/// its 724 writes on this tape rewrite 0 with 0).
+#[test]
+fn an_idle_distance_phase_changes_no_byte_and_no_counter() {
+    let steps = distance_steps();
+    let mut game = Game::default();
+    for (_, step) in &steps {
+        match step {
+            DistStep::Write { slot, value } => game.queue_distance(DistEvent::Write {
+                slot: *slot,
+                value: *value,
+            }),
+            DistStep::Kernel { slot, .. } => {
+                game.queue_distance(DistEvent::KernelRead { slot: *slot })
+            }
+        }
+        game.tick(Pad(0));
+    }
+    let before_cells: Vec<Option<u8>> = (0..EntityTable::COUNT).map(|s| game.distance(s)).collect();
+    let before_counts = game.distcell.counts();
+    for _ in 0..DIST_IDLE_PHASES {
+        game.tick(Pad(0));
+    }
+    let after_cells: Vec<Option<u8>> = (0..EntityTable::COUNT).map(|s| game.distance(s)).collect();
+    assert_eq!(before_cells, after_cells, "an empty phase moved a byte");
+    assert_eq!(
+        game.distcell.counts(),
+        before_counts,
+        "an empty phase moved a counter"
+    );
+    assert_eq!(
+        game.distcell.last_reads().len(),
+        0,
+        "an empty phase answered nothing"
+    );
+    assert!(
+        before_cells.iter().all(Option::is_some),
+        "the tape should have reached every slot, so the idle leg is not vacuous"
+    );
+}
+
+/// D5: 879 writes, 175 of them changing the byte and 704 rewriting the value it
+/// already held. An equal rewrite is an event: the model counts it rather than
+/// treating it as nothing having happened. The seven cells also start empty, not
+/// zero — the first seven writes on the tape (all `ph$1fd7b` at f4, `ff>00`) are
+/// what turns "nobody has written this slot" into a byte.
+#[test]
+fn equal_rewrites_are_events_and_an_unwritten_slot_is_not_zero() {
+    let fresh = Game::default();
+    assert!(
+        (0..EntityTable::COUNT).all(|slot| fresh.distance(slot).is_none()),
+        "an unmodelled gap may not be implemented as a default zero"
+    );
+    let writes = distance_writes();
+    assert_eq!(writes.len(), DIST_WRITES);
+    let boot: Vec<&LoadWrite> = writes.iter().take(EntityTable::COUNT).collect();
+    assert!(
+        boot.iter()
+            .all(|w| w.frame == 4 && w.prior == 0xff && w.post == 0),
+        "the tape should open with the boot fill of all seven bytes"
+    );
+    let first_kernel = read_flow_trace(default_trace_v6_path())
+        .kernels
+        .first()
+        .expect("kernel events")
+        .ordinal;
+    assert!(
+        boot.iter().all(|w| w.ordinal < first_kernel),
+        "the boot writes precede every kernel call, which is why no read is empty"
+    );
+
+    let mut changing = 0usize;
+    let mut equal = 0usize;
+    let mut held: BTreeMap<usize, u8> = BTreeMap::new();
+    for write in &writes {
+        // The channel's own chain: each write's `prior` is the previous post for
+        // that slot. A break would mean the stream lost an event, and every
+        // value-changing count below would then be somebody else's number.
+        if let Some(previous) = held.insert(usize::from(write.slot), write.post) {
+            assert_eq!(
+                previous, write.prior,
+                "chain break at @{} slot {}",
+                write.ordinal, write.slot
+            );
+        }
+        if Some(write.prior) == Some(write.post) {
+            equal += 1;
+        } else {
+            changing += 1;
+        }
+    }
+    assert_eq!(changing + equal, DIST_WRITES);
+
+    let steps = distance_steps();
+    let mut game = Game::default();
+    for (_, step) in &steps {
+        match step {
+            DistStep::Write { slot, value } => game.queue_distance(DistEvent::Write {
+                slot: *slot,
+                value: *value,
+            }),
+            DistStep::Kernel { slot, .. } => {
+                game.queue_distance(DistEvent::KernelRead { slot: *slot })
+            }
+        }
+        game.tick(Pad(0));
+    }
+    let counts = game.distcell.counts();
+    assert_eq!(counts.writes as usize, DIST_WRITES);
+    assert_eq!(
+        counts.writes_value_changing as usize, DIST_WRITES_CHANGING,
+        "the model's own value-change count vs the channel's {changing}"
+    );
+    assert_eq!(
+        counts.writes_equal as usize, DIST_WRITES_EQUAL,
+        "equal rewrites counted, not dropped (channel says {equal})"
+    );
+    assert_eq!(changing, DIST_WRITES_CHANGING, "channel vs model");
+    assert_eq!(equal, DIST_WRITES_EQUAL, "channel vs model");
+}
+
+/// D4: a residency does not cap the number of writes. Segmenting the tape by
+/// "the routing index byte for this slot changed its low seven bits" gives 233
+/// closed segments; 68 of them were written more than once, and 640 writes land
+/// after the first one inside the same residency. All 640 apply: `R-PARAM-1`'s
+/// "load at most once per residency" gates a load *block*, not the byte, so the
+/// distance phase must not inherit a per-residency gate from it.
+#[test]
+fn a_residency_does_not_gate_the_distance_byte() {
+    let path = default_trace_v6_path();
+    let index_writes: Vec<IndexWrite> = read_index_channel(&path)
+        .rows
+        .into_iter()
+        .flat_map(|row| row.writes)
+        .collect();
+    assert_eq!(index_writes.len(), DIST_INDEX_WRITES);
+    let writes = distance_writes();
+    assert_eq!(writes.len(), DIST_WRITES);
+
+    let mut closed = 0usize;
+    let mut multi = 0usize;
+    let mut past_first = 0usize;
+    for slot in 0..EntityTable::COUNT {
+        let mut slot_writes: Vec<&IndexWrite> = index_writes
+            .iter()
+            .filter(|write| usize::from(write.slot) == slot)
+            .collect();
+        slot_writes.sort_by_key(|write| write.ordinal);
+        let mut opened: Option<u64> = None;
+        for write in slot_writes {
+            if (write.post & 0x7f) == (write.prior & 0x7f) {
+                // A bit7-only write is not a handler change (P5b67 §1: the
+                // self-rewrite family moves the flag and never the index).
+                continue;
+            }
+            if let Some(start) = opened {
+                let inside = writes
+                    .iter()
+                    .filter(|w| {
+                        usize::from(w.slot) == slot
+                            && w.ordinal >= start
+                            && w.ordinal < write.ordinal
+                    })
+                    .count();
+                closed += 1;
+                if inside >= 2 {
+                    multi += 1;
+                    past_first += inside - 1;
+                }
+            }
+            opened = Some(write.ordinal);
+        }
+    }
+    assert_eq!(closed, DIST_SEGMENTS, "residencies closed inside the tape");
+    assert_eq!(
+        multi, DIST_SEGMENTS_MULTI,
+        "residencies written more than once"
+    );
+    assert_eq!(
+        past_first, DIST_WRITES_PAST_FIRST,
+        "writes landing after the first one of a residency"
+    );
+
+    // And the model applies every one of them: no residency-shaped silence.
+    let steps = distance_steps();
+    let mut game = Game::default();
+    for (_, step) in &steps {
+        match step {
+            DistStep::Write { slot, value } => game.queue_distance(DistEvent::Write {
+                slot: *slot,
+                value: *value,
+            }),
+            DistStep::Kernel { slot, .. } => {
+                game.queue_distance(DistEvent::KernelRead { slot: *slot })
+            }
+        }
+        game.tick(Pad(0));
+    }
+    let counts = game.distcell.counts();
+    assert_eq!(
+        counts.writes as usize, DIST_WRITES,
+        "no write was gated away"
+    );
+    assert_eq!(counts.writes_value_changing as usize, DIST_WRITES_CHANGING);
+    assert_eq!(counts.writes_equal as usize, DIST_WRITES_EQUAL);
+}
+
+/// D6: slots the rule has no cell for are booked, not folded. The kernel's index
+/// domain is wider than the seven bytes (P5b72 counts slots 7/12/56 entering the
+/// kernel), so a write or a read for one of them must be counted as out of range
+/// and must never be taken modulo seven, and it must never create an eighth cell.
+#[test]
+fn an_out_of_range_slot_is_booked_never_folded() {
+    let mut game = Game::default();
+    game.queue_distance(DistEvent::Write { slot: 0, value: 4 });
+    game.queue_distance(DistEvent::Write {
+        slot: 7,
+        value: 192,
+    });
+    game.queue_distance(DistEvent::Write { slot: 12, value: 3 });
+    game.queue_distance(DistEvent::KernelRead { slot: 0 });
+    game.queue_distance(DistEvent::KernelRead { slot: 7 });
+    game.queue_distance(DistEvent::KernelRead { slot: 12 });
+    game.tick(Pad(0));
+
+    assert_eq!(game.distance(0), Some(4), "the in-domain byte applied");
+    assert_eq!(game.distance(7), None, "no eighth cell was created");
+    assert_eq!(game.distance(12), None, "and no thirteenth either");
+    let answers = game.distcell.last_reads();
+    assert_eq!(
+        answers.len(),
+        1,
+        "only the in-domain read is an answer; the other two are booked"
+    );
+    assert_eq!(
+        answers[0],
+        Read {
+            slot: 0,
+            value: Some(4)
+        }
+    );
+    let counts = game.distcell.counts();
+    assert_eq!(counts.writes as usize, 1);
+    assert_eq!(
+        counts.writes_off_domain as usize, 2,
+        "both out-of-range writes booked"
+    );
+    assert_eq!(counts.reads as usize, 1);
+    assert_eq!(
+        counts.reads_off_domain as usize, 2,
+        "and both out-of-range reads"
+    );
+    assert_eq!(
+        counts.events, 6,
+        "every event is accounted for exactly once, in or out of range"
+    );
+
+    // The tape itself stays in range: the leg above is a fixture, and the real
+    // golden must be shown not to exercise the fixture by accident.
+    let steps = distance_steps();
+    let mut live = Game::default();
+    for (_, step) in &steps {
+        match step {
+            DistStep::Write { slot, value } => live.queue_distance(DistEvent::Write {
+                slot: *slot,
+                value: *value,
+            }),
+            DistStep::Kernel { slot, .. } => {
+                live.queue_distance(DistEvent::KernelRead { slot: *slot })
+            }
+        }
+        live.tick(Pad(0));
+    }
+    let counts = live.distcell.counts();
+    assert_eq!(counts.writes_off_domain as usize, 0);
+    assert_eq!(counts.reads_off_domain as usize, 0);
+}
+
+/// D7: the phase is actually wired into `Game::tick()`. A queued event that no
+/// phase runs would leave the cell empty forever, so the same event must be
+/// unanswered before the tick and answered after it. Delete the distance phase
+/// from `Game::tick()` and this test goes red; every other leg would stay green,
+/// because they all call `tick()` around their own events.
+#[test]
+fn the_distance_phase_runs_inside_the_game_tick() {
+    let mut game = Game::default();
+    game.queue_distance(DistEvent::Write { slot: 3, value: 9 });
+    game.queue_distance(DistEvent::KernelRead { slot: 4 });
+    assert_eq!(
+        game.distance(3),
+        None,
+        "queueing alone may not apply an event"
+    );
+    assert!(
+        game.distcell.last_reads().is_empty(),
+        "queueing alone may not answer a read"
+    );
+
+    game.tick(Pad(0));
+
+    assert_eq!(game.distance(3), Some(9), "the tick ran the phase");
+    assert_eq!(
+        game.distcell.last_reads(),
+        &[Read {
+            slot: 4,
+            value: None
+        }],
+        "and an unwritten slot is answered as no byte, not as zero"
+    );
+    let counts = game.distcell.counts();
+    assert_eq!(counts.events, 2);
+    assert_eq!(counts.reads_without_cell as usize, 1);
+    // The queue is drained: a second tick with nothing queued does nothing.
+    let snapshot = counts;
+    game.tick(Pad(0));
+    assert_eq!(
+        game.distcell.counts(),
+        snapshot,
+        "no re-running of applied events"
+    );
+    // And the answer register belongs to the *phase*, not to the event stream: a
+    // second phase with nothing queued clears it instead of leaving yesterday's
+    // answers readable. Running the phase twice per tick would therefore erase the
+    // first run's answers, which is why "call it twice" is a mutation cell and not
+    // a harmless refactor.
+    game.distcell.run_pending();
+    assert!(
+        game.distcell.last_reads().is_empty(),
+        "answers are the last phase's, not a history"
     );
 }

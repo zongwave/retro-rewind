@@ -65,6 +65,9 @@
 //! all 65,536 input pairs by [`kernel_grid`]), and **R-FACE-1** (what one
 //! attribute-vector handler execution contributes to the motion layer's routing
 //! byte and polar angle, [`mlayer`]).
+//! The distance parameter now has its own rule too — **R-DIST-1**, the carrier of
+//! the byte, not its schedule: one cell per slot that only a handed-over write
+//! event changes and that a kernel call reads without consuming ([`distcell`]).
 //!
 //! R-MOVE-1 reaches [`Game::tick`] as the **motion phase** ([`motion::MotionTable`]):
 //! the model owns each slot's 24-bit position accumulator and hands over one
@@ -74,6 +77,15 @@
 //! dispatched and who loads its distance is R-MOVE-2 and has no golden (see the
 //! v3 contract's limitation 5 and [`Game::tick`]'s TODO list). Wiring the rule
 //! without that boundary would have meant inventing a scheduler.
+//!
+//! R-DIST-1 reaches [`Game::tick`] as the **distance phase** ([`distcell::DistanceCells`]):
+//! the model owns the parameter byte, so "the parameter is still 4 and the kernel has
+//! now read it sixteen times" is model state rather than a caller's note. The
+//! parameter's *timing* stays the caller's — which frame, which station, which value —
+//! so writes arrive as [`distcell::DistEvent`] events and kernel reads as
+//! [`distcell::DistEvent::KernelRead`]. The phase deliberately does not feed
+//! [`Game::request_move`]: with no on-disk write channel for the angle, feeding only
+//! `d` would make `(theta, d)` look paired, which P5b73 §1 measured and refuted.
 //!
 //! A seventh channel covers the *enable gate* and stays machine-level like the
 //! three, fourth, fifth and sixth ones: `dd2-hitgate-grid/v1`
@@ -225,6 +237,7 @@
 
 pub mod advtail;
 pub mod advtail_grid;
+pub mod distcell;
 pub mod domain;
 pub mod game;
 pub mod gate;

@@ -3,6 +3,7 @@
 //! convention, not a verified property — see [`Game::tick`].
 //! Rules are landed one-per-batch behind golden traces — see specs/gamediff.
 
+use crate::distcell::{DistEvent, DistanceCells};
 use crate::domain::{EntityTable, Pad, PadLatch, SceneMode};
 use crate::mlayer::{AttrEvent, MotionLayer};
 use crate::motion::{Axis, MotionTable, Move, WriteBack};
@@ -22,6 +23,10 @@ pub struct Game {
     /// Attribute-phase state: rule R-FACE-1 as two seven-slot fields (see
     /// [`MotionLayer`]) — the motion layer's routing byte and polar angle.
     pub mlayer: MotionLayer,
+    /// Distance-phase state: rule R-DIST-1 as seven parameter bytes (see
+    /// [`DistanceCells`]) — the carrier of the motion distance parameter, with no
+    /// clock and no station attached to it.
+    pub distcell: DistanceCells,
 }
 
 impl Game {
@@ -30,6 +35,8 @@ impl Game {
     /// (`MotionTable::run_pending`, the step queue handed over by the caller);
     /// attribute = R-FACE-1 (`MotionLayer::run_pending`, the handler executions
     /// handed over by the caller, projected onto the two motion-layer fields).
+    /// distance = R-DIST-1 (`DistanceCells::run_pending`, the parameter writes and
+    /// kernel reads the caller handed over, in delivery order).
     ///
     /// **Phase order is a convention, not a verified property** (say it plainly
     /// because the code invites the opposite reading). The order here is input →
@@ -82,6 +89,12 @@ impl Game {
         // attribute phase — R-FACE-1: project every handler execution the caller
         // handed over onto the routing byte / polar angle the model owns.
         self.mlayer.run_pending();
+        // distance phase — R-DIST-1: apply every parameter write the caller handed
+        // over and answer every kernel read queued behind it. The order of the three
+        // phases is the same unverified convention as above; within this phase the
+        // order of the events is not a convention — a read queued after a write must
+        // see it, which is what the golden's `@n` line fixes.
+        self.distcell.run_pending();
     }
 
     /// Hand a domain event to the attribute phase: *this handler execution ran,
@@ -108,6 +121,28 @@ impl Game {
     /// evidence, not ask this crate to guess.
     pub fn request_move(&mut self, m: Move) {
         self.motion.queue(m);
+    }
+
+    /// Hand a domain event to the distance phase: *the parameter byte for this slot
+    /// became this value*, or *the kernel read this slot*. Consumed by the next
+    /// [`Game::tick`], in queue order.
+    ///
+    /// Same boundary as [`Game::request_move`], and again the *timing* is why: which
+    /// frame writes the byte, from which station, with which value is R-MOVE-2's open
+    /// seat (specs/gamediff `PARAM_LIFECYCLE_ROWS` / `DIST_READ_ROWS` keep those rows
+    /// open), so they stay the caller's. What the model answers is only "what byte does
+    /// this slot hold at the instant the kernel looked", and reading it consumes
+    /// nothing.
+    pub fn queue_distance(&mut self, event: DistEvent) {
+        self.distcell.queue(event);
+    }
+
+    /// The parameter byte the model holds for a slot, after the last distance phase.
+    /// `None` means the caller has not handed over a write for that slot yet — not
+    /// that the byte is zero.
+    #[must_use]
+    pub fn distance(&self, slot: usize) -> Option<u8> {
+        self.distcell.value(slot)
     }
 
     /// Hand over one axis of a slot's in-flight step, advancing the model's own

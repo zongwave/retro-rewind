@@ -8106,6 +8106,12 @@ pub fn writes_inside_kernel_span(writes: &[LoadWrite]) -> Vec<&LoadWrite> {
 /// Domain modules that must not hold a per-slot distance cell.
 pub const DISTANCE_CELL_MODULES: [&str; 2] = ["motion", "param"];
 
+/// The one module whose job it is to *hold* the distance byte (R-DIST-1).
+/// Checked by [`distance_home_findings`], which pairs with
+/// [`DISTANCE_CELL_MODULES`]: that list says where the cell must not be, this one
+/// says where it must be.
+pub const DISTANCE_CELL_HOME: &str = "distcell";
+
 /// How the "no parameter cell" shape can be broken.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DistanceCellFinding {
@@ -8206,6 +8212,129 @@ pub fn distance_cell_findings(snapshot: &[SourceFile]) -> Vec<DistanceCellFindin
     findings
 }
 
+/// The modules allowed to hold a slot-indexed byte table *named after the
+/// distance parameter* (P5c34 ⑧, the shape half of `R-DIST-1`).
+///
+/// Exactly two, for two different reasons. `distcell` is the model's **carrier**:
+/// one byte per slot that only a handed-over write event changes. `trace` parses
+/// the tape's own per-slot byte, which is a *reading* of the machine's cell and
+/// not a second carrier — `R-MOVE-1` still takes its `d` from there as an input
+/// value, which is what [`DISTANCE_CELL_MODULES`] protects. Anything else in the
+/// crate that grows such a table is a finding, including in a module written
+/// tomorrow: the closed world is the module list the caller hands in, and the
+/// `tests/golden_audit.rs` census test is what forces a new module into it.
+///
+/// Like every name census this has a named limit: it keys on a binding that
+/// *names* the parameter. A second table called something else would slip past
+/// this scan — for `motion` and `param` the module-keyed [`distance_cell_findings`]
+/// is name-agnostic, and everywhere else the backstop is the register row a batch
+/// has to edit, not this scan.
+pub const DISTANCE_TABLE_HOME_MODULES: [&str; 2] = ["distcell", "trace"];
+
+/// Declaration spellings of a byte table indexed by slot: plain and
+/// `Option`-wrapped, with and without the crate-qualified constant. Whitespace is
+/// removed before matching, so any spacing of the declaration still hits.
+const SLOT_BYTE_TABLE_NEEDLES: [&str; 6] = [
+    "[u8;crate::EntityTable::COUNT]",
+    "[u8;EntityTable::COUNT]",
+    "[Option<u8>;crate::EntityTable::COUNT]",
+    "[Option<u8>;EntityTable::COUNT]",
+    "[Option<u8>;crate::SLOT_COUNT]",
+    "[Option<u8>;SLOT_COUNT]",
+];
+
+/// How the "one carrier, one home" shape can be broken.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DistanceHomeFinding {
+    /// A module outside the two homes declares a slot-indexed byte table whose
+    /// binding names the parameter.
+    SecondHome {
+        /// The module that grew it.
+        module: String,
+        /// The binding the declaration names, best effort.
+        binding: String,
+    },
+    /// The carrier is compiled but no longer holds the table, so the rule has
+    /// become prose about a variable nobody declares.
+    CarrierWithoutTable {
+        /// The carrier module.
+        module: String,
+    },
+    /// The carrier module was not in the snapshot, so a silence would have been
+    /// vacuous.
+    CarrierNotInSnapshot,
+}
+
+/// Check that the model's distance byte lives in exactly one named place.
+///
+/// Pairs with [`distance_cell_findings`], which keeps the *other* two modules —
+/// the motion kernel and the residency rule — free of any such table so that
+/// `R-MOVE-1` still treats `d` as an input value and `R-PARAM-1` still has no
+/// clock. Together they are the shape half of `R-DIST-1`; the behavioural half is
+/// the differential legs in `tests/model_vs_trace.rs`, which is where a decay
+/// would actually be caught.
+#[must_use]
+pub fn distance_home_findings(snapshot: &[SourceFile]) -> Vec<DistanceHomeFinding> {
+    let mut findings = Vec::new();
+    let mut carrier_seen = false;
+    let mut carrier_tables = 0usize;
+    for (module, src) in snapshot {
+        let stripped = strip_comments_and_literals(src);
+        let code: String = stripped.chars().filter(|c| !c.is_whitespace()).collect();
+        let mut tables = 0usize;
+        for needle in SLOT_BYTE_TABLE_NEEDLES {
+            for (pos, _) in code.match_indices(needle) {
+                let binding = code[..pos]
+                    .rsplit([';', '{', '}'])
+                    .next()
+                    .unwrap_or_default()
+                    .to_string();
+                // Whitespace is already gone, so a struct field's binding text
+                // reads `pubdistance:`: drop the colon a struct field leaves
+                // behind, keep the trailing identifier, and drop a `pub` prefix
+                // before the per-word comparison.
+                let tail: String = binding
+                    .trim_end_matches(':')
+                    .chars()
+                    .rev()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                    .collect::<String>()
+                    .chars()
+                    .rev()
+                    .collect();
+                let name = tail.strip_prefix("pub").unwrap_or(&tail);
+                let names_parameter = name.split('_').any(|segment| {
+                    DISTANCE_WORDS
+                        .iter()
+                        .any(|word| segment.eq_ignore_ascii_case(word))
+                });
+                if !names_parameter {
+                    continue;
+                }
+                tables += 1;
+                if !DISTANCE_TABLE_HOME_MODULES.contains(module) {
+                    findings.push(DistanceHomeFinding::SecondHome {
+                        module: (*module).to_string(),
+                        binding,
+                    });
+                }
+            }
+        }
+        if *module == DISTANCE_CELL_HOME {
+            carrier_seen = true;
+            carrier_tables = tables;
+        }
+    }
+    if !carrier_seen {
+        findings.push(DistanceHomeFinding::CarrierNotInSnapshot);
+    } else if carrier_tables == 0 {
+        findings.push(DistanceHomeFinding::CarrierWithoutTable {
+            module: DISTANCE_CELL_HOME.to_string(),
+        });
+    }
+    findings
+}
+
 /// The parameter readings P5c29 registers, in the shape
 /// [`PARAM_LIFECYCLE_ROWS`] uses and [`lifecycle_findings`] checks.
 pub const DIST_READ_ROWS: &[LifecycleRow] = &[
@@ -8235,15 +8364,8 @@ pub const DIST_READ_ROWS: &[LifecycleRow] = &[
         citation: "P5b71 §2 (reads, does not consume), P5b53 §3 C7 (the chain identity that \
                    makes the roster's completeness somebody's reading and not this crate's), \
                    ROM_CLAIMS for the span",
-        status: RowStatus::Unmodelled {
-            why_not: "a negative about a station list is not a behaviour: the model has no cell \
-                      to leave alone, so there is nothing here for the reading to attach to \
-                      (`distance_cell_findings` is the structural half, `kernel_distance_reads` \
-                      the measured half, and neither is a rule)",
-            closes: ClosingRef::Reading(
-                "a write event whose station falls inside the kernel span, which would make the \
-                 negative positive and would also mean the published roster is not closed",
-            ),
+        status: RowStatus::Modelled {
+            by: "distcell::DistanceCells",
         },
     },
     LifecycleRow {
@@ -8259,7 +8381,8 @@ pub const DIST_READ_ROWS: &[LifecycleRow] = &[
         status: RowStatus::Unmodelled {
             why_not: "the pairing this would need is a station-to-handler map, and the \
                       station-side half of it is dispatch territory (unnamed R-MOVE-2); the \
-                      reuse ratio itself has no modelled counterpart, since no cell exists",
+                      reuse ratio has no modelled counterpart either: R-DIST-1 (P5c34) owns the \
+                      byte but says nothing about which station fed it",
             closes: ClosingRef::Requirement("A-6"),
         },
     },

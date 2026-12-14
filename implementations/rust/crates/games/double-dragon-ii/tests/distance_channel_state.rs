@@ -46,10 +46,11 @@
 //!   instead of indexing a seven-entry table with them.
 
 use double_dragon_ii::golden_audit::{
-    distance_cell_findings, distance_read_findings, kernel_bucket_census, kernel_distance_reads,
-    lifecycle_findings, station_label, write_claim_findings, writes_inside_kernel_span, ClaimBasis,
-    DistanceCellFinding, DistanceReadFinding, KernelBucketCensus, KernelReadGap, LifecycleFinding,
-    LifecycleRow, RowStatus, SourceFile, DIST_READ_ROWS, WINDOW_FAMILIES, WRITE_CLAIMS,
+    distance_cell_findings, distance_home_findings, distance_read_findings, kernel_bucket_census,
+    kernel_distance_reads, lifecycle_findings, station_label, write_claim_findings,
+    writes_inside_kernel_span, ClaimBasis, DistanceCellFinding, DistanceHomeFinding,
+    DistanceReadFinding, KernelBucketCensus, KernelReadGap, LifecycleFinding, LifecycleRow,
+    RowStatus, SourceFile, DIST_READ_ROWS, WINDOW_FAMILIES, WRITE_CLAIMS,
 };
 use double_dragon_ii::trace::{
     default_trace_v6_path, read_flow_trace, read_load_writes, FlowKernel, LoadWrite,
@@ -104,13 +105,25 @@ const MULTI_SLOT_BUCKETS: usize = 581;
 const TABLE_LOAD_WRITES: usize = 69;
 const TABLE_LOAD_READS: usize = 612;
 
-/// Rows this register declares as modelled, pinned by id.
-const MODELLED_ROWS: [&str; 1] = ["D-1"];
+/// Rows this register declares as modelled, pinned by id: the last-write reading
+/// belongs to the numeric law (`motion`), and the read-does-not-consume reading
+/// belongs to the carrier R-DIST-1 landed (`distcell`).
+const MODELLED_ROWS: [&str; 2] = ["D-1", "D-2"];
 
 /// The motion and parameter sources, the two modules forbidden a distance cell.
 const DOMAIN_SNAPSHOT: &[SourceFile] = &[
     ("motion", include_str!("../src/motion.rs")),
     ("param", include_str!("../src/param.rs")),
+];
+
+/// The sources a `Modelled` register row may point at. Deliberately wider than
+/// [`DOMAIN_SNAPSHOT`]: `R-DIST-1` put the carrier somewhere on purpose, so the
+/// register may attribute a row to it, while the shape leg above still forbids
+/// that same table inside the motion kernel and the residency rule.
+const REGISTER_SNAPSHOT: &[SourceFile] = &[
+    ("motion", include_str!("../src/motion.rs")),
+    ("param", include_str!("../src/param.rs")),
+    ("distcell", include_str!("../src/distcell.rs")),
 ];
 
 /// The crate root, because it decides which module is compiled at all.
@@ -679,7 +692,7 @@ fn a_distance_that_moved_over_a_gap_is_reported() {
 // ---------------------------------------------------------------------------
 
 fn lifecycle(rows: &[LifecycleRow]) -> Vec<LifecycleFinding> {
-    lifecycle_findings(rows, DOMAIN_SNAPSHOT, LIB_SOURCE)
+    lifecycle_findings(rows, REGISTER_SNAPSHOT, LIB_SOURCE)
 }
 
 /// Silence here is what "these readings are still attributed to something that
@@ -693,7 +706,11 @@ fn the_read_register_is_silent_and_wide_enough() {
         .filter(|row| matches!(row.status, RowStatus::Modelled { .. }))
         .map(|row| row.id)
         .collect();
-    assert_eq!(modelled, MODELLED_ROWS.to_vec(), "one row is modelled");
+    assert_eq!(
+        modelled,
+        MODELLED_ROWS.to_vec(),
+        "modelled rows, pinned by id"
+    );
 }
 
 /// A `Modelled` row whose item has been deleted reddens, so a landed shape cannot
@@ -744,5 +761,79 @@ fn the_new_claims_carry_no_rule() {
             .iter()
             .any(|c| c.id == "W-12" && c.cites.contains("refutes")),
         "the refuted claim must say it was refuted"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// R-DIST-1's shape half: the carrier has exactly one home
+// ---------------------------------------------------------------------------
+
+/// The two shape legs meet here: [`distance_cell_findings`] keeps the table out of
+/// the motion kernel and the residency rule, and this one keeps it in exactly one
+/// named module. A rule whose state has moved somewhere unnamed is a rule about a
+/// variable nobody declared.
+#[test]
+fn the_carrier_lives_in_exactly_one_named_module() {
+    assert_eq!(distance_home_findings(REGISTER_SNAPSHOT), Vec::new());
+}
+
+/// Renaming the field away from the parameter's vocabulary reddens the register
+/// row that points at the carrier: the rule is claimed by a *named* table, and a
+/// carrier with no table is not a carrier.
+#[test]
+fn a_carrier_without_its_table_fires() {
+    let renamed = (
+        "distcell",
+        "pub struct DistanceCells {\n    held: [Option<u8>; EntityTable::COUNT],\n}\n",
+    );
+    assert_eq!(
+        distance_home_findings(&[renamed]),
+        vec![DistanceHomeFinding::CarrierWithoutTable {
+            module: "distcell".to_string(),
+        }]
+    );
+
+    let absent = [("motion", include_str!("../src/motion.rs"))];
+    assert_eq!(
+        distance_home_findings(&absent),
+        vec![DistanceHomeFinding::CarrierNotInSnapshot],
+        "an empty scan of the carrier is not a clean one"
+    );
+}
+
+/// A second slot-indexed byte table naming the parameter, in a module the rule
+/// does not own, is reported even when the carrier itself is intact — the failure
+/// mode this guards is a copy drifting, not a copy missing.
+#[test]
+fn a_second_home_fires() {
+    let copy = (
+        "game",
+        "pub struct Game {\n    distance: [Option<u8>; crate::EntityTable::COUNT],\n}\n",
+    );
+    let carrier = ("distcell", include_str!("../src/distcell.rs"));
+    assert_eq!(
+        distance_home_findings(&[carrier, copy]),
+        vec![DistanceHomeFinding::SecondHome {
+            module: "game".to_string(),
+            binding: "distance:".to_string(),
+        }]
+    );
+}
+
+/// **Permanent vacuity self-check.** Documentation spelling the forbidden shape is
+/// not a table: this leg must stay silent on prose, or it would fire on the very
+/// comment that explains the rule.
+#[test]
+fn prose_about_the_carrier_keeps_the_home_leg_silent() {
+    let prose = (
+        "audit",
+        "// the carrier would be `distance: [Option<u8>; EntityTable::COUNT]`\n\
+         pub struct AuditNote;\n",
+    );
+    assert_eq!(
+        distance_home_findings(&[prose]),
+        vec![DistanceHomeFinding::CarrierNotInSnapshot],
+        "the prose alone must not read as a home, and the missing carrier must \
+         still be reported"
     );
 }
