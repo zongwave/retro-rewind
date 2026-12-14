@@ -75,10 +75,10 @@ pub use state::{
 };
 pub use updates::{
     bomb_detonation_step, bomb_frame_with_screen, bomb_frame_with_screen_and_scan,
-    bomb_sprite_passes, check_sabotage, fire_shell_step, frame_head_step, gun_timer_step,
-    muzzle_flash_pass, reduce_score_with_screen, shell_pixel_pass, shrapnel_draw_leg,
-    shrapnel_erase_pass, update_bomb_drop, update_bombs, update_flier_create, update_fliers,
-    update_para_drop, update_paras, update_paras_with_page, update_shells,
+    bomb_sprite_passes, check_sabotage, check_sabotage_with_screen, fire_shell_step,
+    frame_head_step, gun_timer_step, muzzle_flash_pass, reduce_score_with_screen, shell_pixel_pass,
+    shrapnel_draw_leg, shrapnel_erase_pass, update_bomb_drop, update_bombs, update_flier_create,
+    update_fliers, update_para_drop, update_paras, update_paras_with_page, update_shells,
     update_shells_with_collisions, update_shells_with_page, update_shells_with_screen,
     update_shells_with_tails, update_shrapnel, update_shrapnel_with_collisions,
     update_shrapnel_with_page_and_tails, update_shrapnel_with_tails, BombDetonationWorld,

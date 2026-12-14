@@ -106,13 +106,13 @@ use crate::screen::{FlierPose, Screen};
 use crate::sound::{advance_sound, SoundGate};
 use crate::state::{DomainSnapshot, BOMB_SLOTS, FLIER_SLOTS};
 use crate::updates::{
-    bomb_detonation_step, bomb_frame_with_screen, check_sabotage, fire_shell_step, frame_head_step,
-    gun_timer_step, update_bomb_drop, update_bombs, update_flier_create, update_fliers,
-    update_para_drop, update_paras, update_paras_with_page, update_shells,
-    update_shells_with_page_and_tails, update_shrapnel, update_shrapnel_with_page_and_tails,
-    BombDetonationWorld, BombScreenFrame, FireWorld, FrameHeadWorld, GunTimerOutcome,
-    GunTimerWorld, ParaDropWorld, ParaWorld, ShellCollisionWorld, ShellTailReport, ShellTails,
-    ShrapnelPageWorld, ShrapnelTailReport, ShrapnelTails,
+    bomb_detonation_step, bomb_frame_with_screen, check_sabotage, check_sabotage_with_screen,
+    fire_shell_step, frame_head_step, gun_timer_step, update_bomb_drop, update_bombs,
+    update_flier_create, update_fliers, update_para_drop, update_paras, update_paras_with_page,
+    update_shells, update_shells_with_page_and_tails, update_shrapnel,
+    update_shrapnel_with_page_and_tails, BombDetonationWorld, BombScreenFrame, FireWorld,
+    FrameHeadWorld, GunTimerOutcome, GunTimerWorld, ParaDropWorld, ParaWorld, ShellCollisionWorld,
+    ShellTailReport, ShellTails, ShrapnelPageWorld, ShrapnelTailReport, ShrapnelTails,
 };
 
 /// Advance the domain model by one fixed-step frame.
@@ -363,10 +363,20 @@ pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) {
 /// Since P77b the page is not the bomb's slice alone: the shell leg of the same
 /// frame runs as [`update_shells_with_page_and_tails`], so `$5ECA`/`$5F9B` paint
 /// through it, `$5F70` reads it, and a scoring hit tail redraws the score digits
-/// through it. The writers still outside are the gun redraw, the shrapnel, para
-/// and flier sprites and `init_game`'s opening digits, so a caller that treats
-/// the page as the whole picture gets a page with bombs, shells and the
-/// scoreboard moving and nothing else. See the `screen` module docs for the split.
+/// through it. Since P77l/P77i/P77c/P77h/P77n the same frame also paints the
+/// para and flier sprites, the gun swing and its base, and the walking saboteur
+/// ([`check_sabotage_with_screen`]), so a page held across a
+/// [`tick_with_screen`] is now the whole playfield: the two deep-phase lives in
+/// `domain_page_long_sweep_tests` stay byte-identical to the machine for every
+/// frame of them.
+///
+/// What still keeps its own copy of the truth is therefore not a missing drawer
+/// inside the frame: the opening picture is painted once by
+/// `restart_step_with_page` rather than by the frame, and collateral spray still
+/// has no witness. Rather than keep a hand-maintained list here, read the
+/// `page_frame` matches inside [`frame_body`] — every arm that hands the page to
+/// a routine is inside for that frame. See the `screen` module docs for the
+/// split.
 pub fn tick_with_screen(snapshot: &mut DomainSnapshot, frame: &mut PageFrame<'_>, input: GunInput) {
     frame_head(snapshot);
     frame_body(snapshot, Some(frame), input);
@@ -434,15 +444,33 @@ fn frame_body(
     // ground, para records and the two flier counters exactly as the previous
     // frame left them. The tick keeps that order: the saboteur reads the
     // snapshot's counters, and the recount below refreshes them afterwards.
-    check_sabotage(
-        &mut snapshot.sabotage_side,
-        &mut snapshot.saboteur,
-        &mut snapshot.ground,
-        &snapshot.paras,
-        snapshot.active_bomber_count,
-        snapshot.helicopter_count,
-        &mut snapshot.exploding_gun_counter,
-    );
+    //
+    // Since P77n this first routine is also a **drawer**: `check_sabotage`
+    // carries the walker's `draw_walking_para` pair (`$59F9` erase, `$5A67`
+    // draw), which is the ground band's writer, so it comes first with the page
+    // as with everything else — the band it paints is the same page the para and
+    // shrapnel sprites below it merge into a few microseconds later.
+    match page_frame.as_mut() {
+        Some(pf) => check_sabotage_with_screen(
+            &mut snapshot.sabotage_side,
+            &mut snapshot.saboteur,
+            &mut snapshot.ground,
+            &snapshot.paras,
+            snapshot.active_bomber_count,
+            snapshot.helicopter_count,
+            &mut snapshot.exploding_gun_counter,
+            pf.page,
+        ),
+        None => check_sabotage(
+            &mut snapshot.sabotage_side,
+            &mut snapshot.saboteur,
+            &mut snapshot.ground,
+            &snapshot.paras,
+            snapshot.active_bomber_count,
+            snapshot.helicopter_count,
+            &mut snapshot.exploding_gun_counter,
+        ),
+    }
     // `$4132` runs before the shells and bombs, exactly like the machine's
     // `$412F` group; the paratroopers see the previous frame's ground.
     //

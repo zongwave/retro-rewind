@@ -3023,6 +3023,61 @@ pub fn check_sabotage(
     helicopter_count: u8,
     exploding_gun_counter: &mut u8,
 ) {
+    check_sabotage_inner(
+        side,
+        walk,
+        ground,
+        paras,
+        active_bomber_count,
+        helicopter_count,
+        exploding_gun_counter,
+        None,
+    );
+}
+
+/// [`check_sabotage`] with the HiRES page: the same state machine, and the two
+/// `draw_walking_para` passes it makes on that page.
+///
+/// Nothing about the walk's *state* changes — the page is a write-only
+/// consequence of it. What changes is what the caller can compare against the
+/// machine: with a page the walker becomes a **drawer** like the bomb, shell,
+/// shrapnel, para and flier families, and the ground band stops being a page the
+/// domain leaves untouched. `sabotage-semantic`'s `domain_walk_frame_tests` pins
+/// the whole 8 KiB against the machine frame by frame.
+#[allow(clippy::too_many_arguments)]
+pub fn check_sabotage_with_screen(
+    side: &mut u8,
+    walk: &mut SaboteurWalk,
+    ground: &mut [u8; GROUND_COLUMNS],
+    paras: &[Para; PARA_SLOTS],
+    active_bomber_count: u8,
+    helicopter_count: u8,
+    exploding_gun_counter: &mut u8,
+    page: &mut Screen,
+) {
+    check_sabotage_inner(
+        side,
+        walk,
+        ground,
+        paras,
+        active_bomber_count,
+        helicopter_count,
+        exploding_gun_counter,
+        Some(page),
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn check_sabotage_inner(
+    side: &mut u8,
+    walk: &mut SaboteurWalk,
+    ground: &mut [u8; GROUND_COLUMNS],
+    paras: &[Para; PARA_SLOTS],
+    active_bomber_count: u8,
+    helicopter_count: u8,
+    exploding_gun_counter: &mut u8,
+    page: Option<&mut Screen>,
+) {
     if *exploding_gun_counter != 0 {
         return;
     }
@@ -3040,11 +3095,43 @@ pub fn check_sabotage(
     }
     // SaboAnim ($5972): mid-walk frames only step; the cycle restarts when
     // both the horizontal countdown and the extra drop reach zero.
-    if walk.extra_drop | walk.horizontal_mvmt != 0 {
-        saboteur_update_anim(*side, walk);
+    let mid_walk = walk.extra_drop | walk.horizontal_mvmt != 0;
+    if !mid_walk && !sabo_cycle_reseat(*side, walk, ground, exploding_gun_counter) {
+        // ExplodeGun ($5993/$5998): `RTS` straight out of the routine — the
+        // frame draws **nothing**, because both JSRs sit below it.
         return;
     }
-    sabo_cycle_start(*side, walk, ground, exploding_gun_counter);
+    // UpdateAnim ($59F9): the erase pass, at the coordinates held at this
+    // moment — which on a cycle-restart frame are the ones PrepAnim/SimpleMove
+    // just wrote, not the ones the frame arrived with.
+    let mut page = page;
+    walker_draw_pass(&mut page, walk);
+    saboteur_update_anim(*side, walk);
+    // CheckSabotage_DoDraw ($5A67): the draw pass at the new coordinates.
+    walker_draw_pass(&mut page, walk);
+}
+
+/// One `JSR $5A6B` at the walker's current coordinates: `$5B2B` is the top row,
+/// `$5B29` the left page column, and `$5B2A` the animation index into
+/// [`crate::screen::WALK_ART`].
+///
+/// `$5B2A` is a page column's **seventh** as well as the art index: the step's
+/// own wrap law keeps it in `0..=6` and advances `$5B29` once per full cycle, so
+/// the index cannot leave the table while the state machine is obeyed. A value
+/// outside it means that law broke somewhere upstream, and the machine's answer
+/// (draw the frame drawn last time, from the routine's own scratch copy at
+/// `$5B58`) is not something the domain reproduces silently.
+fn walker_draw_pass(page: &mut Option<&mut Screen>, walk: &SaboteurWalk) {
+    let Some(screen) = page.as_deref_mut() else {
+        return;
+    };
+    let art = crate::screen::walk_art(walk.walk_x_lo).unwrap_or_else(|| {
+        panic!(
+            "walk animation index {:02X} left the seven-frame table",
+            walk.walk_x_lo
+        )
+    });
+    screen.walking_para_pass(walk.walk_y, walk.walk_x_hi, art);
 }
 
 /// `$58FE-$5971`: the detection + arming half. Returns true when the walk
@@ -3102,14 +3189,20 @@ fn sabo_detect(
 }
 
 /// `$597A-$59F6`: the cycle-start half — scan towards the gun, raise the
-/// neighbour column, dig the scanned column, re-seed the walk, then step it
-/// (the machine falls through SimpleMove into UpdateAnim in the same frame).
-fn sabo_cycle_start(
+/// neighbour column, dig the scanned column, and re-seed the walk (including
+/// `walk_y` from the dug column's stop row at SimpleMove).
+///
+/// Returns whether the routine survives to `UpdateAnim`: `false` is the
+/// `ExplodeGun` exit, which sets the gun timer and returns **before** either
+/// `draw_walking_para` JSR, so a caller holding a page must not draw on it.
+/// The caller does the step (`saboteur_update_anim`) after its own erase pass,
+/// because the machine falls through SimpleMove into UpdateAnim in one flow.
+fn sabo_cycle_reseat(
     side: u8,
     walk: &mut SaboteurWalk,
     ground: &mut [u8; GROUND_COLUMNS],
     exploding_gun_counter: &mut u8,
-) {
+) -> bool {
     let (column, diff) = if side == 1 {
         sabo_scan_left(ground)
     } else {
@@ -3119,7 +3212,7 @@ fn sabo_cycle_start(
     if (side == 1 && column == 16) || (side == 2 && column == 21) {
         // ExplodeGun ($5993): the walker reached the gun boundary.
         *exploding_gun_counter = 0xff;
-        return;
+        return false;
     }
     // NeedMove ($5999/$59B1): raise the neighbour column towards the gun.
     // The scan's A holds the pre-INC difference, so `diff` above already
@@ -3154,8 +3247,9 @@ fn sabo_cycle_start(
         "dug ground height {dug} outside the 0..=15 contract"
     );
     walk.walk_y = PARA_STOP_ROW[dug as usize].wrapping_add(4);
-    // UpdateAnim falls through from SimpleMove in the same frame.
-    saboteur_update_anim(side, walk);
+    // UpdateAnim ($59F9) falls through from SimpleMove in the same frame: the
+    // caller draws, steps and draws again.
+    true
 }
 
 /// `$5981-$5991` (left) and `$599F-$59B1` (right): scan the columns towards

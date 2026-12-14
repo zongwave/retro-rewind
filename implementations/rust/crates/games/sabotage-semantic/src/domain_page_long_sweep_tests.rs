@@ -33,21 +33,21 @@
 //! 3. **a restart resumes the same silence.** The page-owning restart
 //!    (`restart_step_with_page`, P77j-c) repaints the init screen, and the second
 //!    life now holds its page for the whole 500-frame span instead of 114 frames.
-//! 4. **what is left is one ground-band writer, and it is not a domain write.**
-//!    Two seeds are ridden to game over (822 and 864 frames) with the saboteur
-//!    walking. The page then differs on 35 and 36 bytes, all of them in rows
-//!    169-189, and the sky band is clean. Those bytes split 23/12 and 24/12 between
-//!    the two ledgers, and the split is a **bookkeeping artefact, not a verdict**:
-//!    the run-cumulative `touched` set books a byte as debt the moment the domain
-//!    ever wrote it, and the para legs land in the ground band like the machine's
-//!    do. The ledger that does carry a verdict is the same-frame one: of 35,584
-//!    (seed 7) and 31,283 (seed 0) bytes the domain wrote over those lives, the
-//!    machine contradicted **zero** by the end of the frame they were written in —
-//!    pinned by [`the_deep_phase_residual_is_a_ground_band_writer_not_a_domain_write`]
-//!    and visible byte by byte in [`observe_cell_history`], where a cell the domain
-//!    last painted at frame 372 then walks `1C 0E 07 03 01 00` under the machine's
-//!    pen alone. So the residual is a shifting ground-band animation the domain does
-//!    not model, and no page write of the domain's has ever been overruled.
+//! 4. **the last ground-band writer is closed, and it was a domain write all
+//!    along.** Two seeds ridden to game over (822 and 864 frames) with the saboteur
+//!    walking used to differ on 35 and 36 bytes, all of them in rows 169-189, split
+//!    23/12 and 24/12 between the two ledgers. That residual was the walking
+//!    trooper: `$5A6B draw_walking_para`, reached only through `check_sabotage`, is
+//!    now modelled ([`sabotage_domain::Screen::walking_para_pass`], called twice per
+//!    walked frame by [`sabotage_domain::check_sabotage_with_screen`]), and with it
+//!    the deep-phase page is byte-identical to the machine **on every frame of both
+//!    lives** — pinned by [`the_deep_phase_page_closes_when_the_walker_draws`], which
+//!    tracks the worst frame of the life rather than one chosen frame. The
+//!    same-frame ledger is pinned in the same test and still reads zero overruled,
+//!    now across 36,132 and 32,551 writes (up from P77l's 35,584 and 31,283 because
+//!    the walker draws). What P77l read as a cell the machine walked alone (`1C 0E
+//!    07 03 01 00` in [`observe_cell_history`]) is the trooper's art table marching
+//!    across one byte.
 //!
 //! What this file does **not** prove, stated where it matters:
 //!
@@ -62,11 +62,14 @@
 //!   unprotected. It is coded from the listing (`$4B2F-$4B3D`), including the
 //!   `$4D4A,Y` byte-index wrap at height 1, and it stays unproven until a stimulus
 //!   reaches that branch.
-//! * Attribution of the ground-band writer is open. This file pins that the domain
-//!   is contradicted nowhere, and that the mass sits in rows 169-189 while the
-//!   saboteur walks; it does not name the routine. `draw_walking_para` `$5A6B` is
-//!   the candidate [`crate::domain_bomb_page_sweep_tests`] lists, and naming it
-//!   needs its own byte-level witness.
+//! * The deep phase is now closed **on page bytes**, which is not the same claim as
+//!   "the page is fully modelled". The writer that residual pointed at is modelled,
+//!   but these two stimuli contain no live flier under the shell's probes, never
+//!   land a free-falling para on a dug-and-damaged column (the collateral bullet
+//!   above), and never play a second game. Every axis in this file now sits at zero,
+//!   so as of P77n no frame of any stimulus measured here leaves a page byte the
+//!   domain cannot account for — which is a statement about these stimuli, not a
+//!   proof that the page has no other writer.
 //! * Debt and foreign are attributed against a **run-cumulative** touched set,
 //!   matching P77i. The restart test resets that set at the restart boundary so the
 //!   second life is charged on its own ledger.
@@ -496,36 +499,38 @@ fn a_restarted_game_resumes_zero_drift_then_repeats_the_para_residual() {
 
 /// Axis four: the phases a 600-frame span cannot reach. Two seeds are ridden to
 /// the end of the game, long enough for the ground to be dug and the saboteur to
-/// walk (`$5B27` set), and the page is compared on a pinned late frame. The mass
-/// has moved down into rows 169-189 — the turret pedestal, the box sides, the
-/// ground the saboteur walks on — and for the first time part of it books as
-/// **debt** rather than foreign. That flip is a property of the ledger, not of the
-/// model: `touched` is run-cumulative, so any byte the para legs paint while the
-/// machine is also painting the ground band under them reads as debt from then on.
+/// walk (`$5B27` set) — and on that phase the page now **closes**: 822 and 864
+/// frames, 8 KiB each, byte-identical to the machine.
 ///
-/// The ledger that does test the model is the same-frame one, counted here over
-/// the whole life: every byte the domain writes is compared with the machine's
-/// page at the **end of the frame that wrote it**. Not one of 35,584 writes
-/// (seed 7) or 31,283 (seed 0) is contradicted. The domain is never overruled; the
-/// late difference is a writer the domain does not have, still moving after the
-/// domain stopped touching those bytes — [`observe_cell_history`] shows one such
-/// cell, painted once at frame 372 and then walked `1C 0E 07 03 01 00` by the
-/// machine alone from frame 681.
+/// What this used to pin, and what closed it. Up to P77m the same harness left 35
+/// bytes (seed 7, late frame 770) and 36 (seed 0, frame 862) differing, all of
+/// them in rows 169-189, booked 23/12 and 24/12 between debt and foreign — a split
+/// that belonged to the run-cumulative `touched` ledger rather than to the model,
+/// because the para legs paint in the ground band too. [`crate::domain_ground_band_tests`]
+/// named the writer (`$5A6B draw_walking_para`, reachable only through
+/// `check_sabotage`'s two JSRs) and [`crate::domain_walk_draw_tests`] proved that a
+/// domain copy of its two passes reproduces a pinned frame's entire page; calling
+/// those passes from the state machine (`check_sabotage_with_screen`, wired in
+/// the frame body's `check_sabotage` call site]) took the deep-phase residual from 35/36 bytes to
+/// **zero on every frame of both lives**. So the writer is no longer a gap in the
+/// model, and rows 169-189 hold no unmodelled pen.
 ///
-/// What stays open is **who** that writer is. It sits where
-/// [`crate::domain_bomb_page_sweep_tests`] puts the unmodelled ground drawers and
-/// it animates a bit at a time, which is what `draw_walking_para` `$5A6B` does;
-/// naming it needs its own byte-level witness, so this test deliberately does not.
+/// The collapse is pinned twice over, and the second pin is what keeps the first
+/// from being vacuous. The whole-life residual is tracked frame by frame below, not
+/// just on the late frame; and the same-frame ledger still has to come out even —
+/// every byte the domain writes is compared against the machine's page at the end
+/// of the frame that wrote it. 36,132 writes (seed 7) and 32,551 (seed 0), **up**
+/// from P77l's 35,584 and 31,283 exactly because the walker now draws, and the
+/// machine contradicts none of them.
 #[test]
-fn the_deep_phase_residual_is_a_ground_band_writer_not_a_domain_write() {
+fn the_deep_phase_page_closes_when_the_walker_draws() {
     let rows = page_rows();
-    // (seed, late frame compared, its debt/foreign split, the frame the machine
-    // leaves the loop, the domain's write count over that life). Measured on this
-    // harness; both seeds walk before they exit.
-    for (seed, late_frame, late_debt, late_foreign, exit_frame, writes_pinned) in [
-        (7u32, 770u32, 23usize, 12usize, 822u32, 35_584usize),
-        (0, 862, 24, 12, 864, 31_283),
-    ] {
+    // (seed, late frame compared, the frame the machine leaves the loop, the
+    // domain's write count over that life). Measured on this harness; both seeds
+    // walk before they exit.
+    for (seed, late_frame, exit_frame, writes_pinned) in
+        [(7u32, 770u32, 822u32, 36_132usize), (0, 862, 864, 32_551)]
+    {
         let mut m = boot_quiet_game(seed);
         seed_rng(&mut m, seed);
         let mut snap = m.domain_snapshot();
@@ -535,6 +540,9 @@ fn the_deep_phase_residual_is_a_ground_band_writer_not_a_domain_write() {
         let mut overruled = 0usize;
         let mut saw_the_saboteur_walk = false;
         let mut exit: Option<(u32, u16)> = None;
+        // The worst frame of the whole life, so "it closed" is not a statement
+        // about one conveniently chosen frame.
+        let mut worst: (u32, usize, usize) = (0, 0, 0);
         let mut late: Option<FrameTally> = None;
         for frame in 0..1200u32 {
             let before = page.page().to_vec();
@@ -557,6 +565,9 @@ fn the_deep_phase_residual_is_a_ground_band_writer_not_a_domain_write() {
                 .filter(|(index, now)| machine[*index] != *now)
                 .count();
             let tally = tally_page(&page, &machine, &touched, &rows);
+            if tally.total() > worst.1 + worst.2 {
+                worst = (frame, tally.debt, tally.foreign);
+            }
             if m.peek(SABOTEUR_WALK_FLAG) != 0 {
                 saw_the_saboteur_walk = true;
             }
@@ -590,21 +601,21 @@ fn the_deep_phase_residual_is_a_ground_band_writer_not_a_domain_write() {
             "seed {seed}: {overruled} of {writes} domain writes were contradicted by the machine \
              inside their own frame — a modelled drawer was overruled, not just outrun"
         );
+        assert_eq!(
+            worst,
+            (0, 0, 0),
+            "seed {seed}: frame {} left {}/{} bytes of page residual — the ground band has a pen \
+             the domain does not have again",
+            worst.0,
+            worst.1,
+            worst.2
+        );
         let tally = late.expect("the pinned late frame was never reached");
         assert_eq!(
             (tally.debt, tally.foreign),
-            (late_debt, late_foreign),
-            "seed {seed} frame {late_frame}: the late residual changed shape: rows={:?}",
+            (0, 0),
+            "seed {seed} frame {late_frame}: the late residual came back: rows={:?}",
             tally.rows
-        );
-        let bands: Vec<u16> = tally.rows.keys().copied().collect();
-        assert!(
-            bands.iter().all(|row| (169..=189).contains(row)),
-            "seed {seed} frame {late_frame}: the late residual left the ground band: {bands:?}"
-        );
-        assert!(
-            !bands.iter().any(|row| (18..=23).contains(row)),
-            "seed {seed} frame {late_frame}: the para band is still bleeding here, rows={bands:?}"
         );
     }
 }
