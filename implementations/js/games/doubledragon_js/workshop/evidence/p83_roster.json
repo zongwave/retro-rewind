@@ -1,0 +1,470 @@
+{
+ "ph$081ce": {
+  "ph": 33230,
+  "log": "81ce",
+  "name": "slot_decay_tail_81ca",
+  "entry": "ph$81ca",
+  "entryLog": "81ca",
+  "domain": "entities",
+  "doc": "$0316,x 逻辑右移 1(STA ph$81ce，无条件写回)；$43,x 已负→BMI 直落 $81EB 尾（不清 $4A、不钳 $C7）；否则 $43,x|=#$80、$4A,x&=$3c、$C7,x 低 7 位 ≥3 时钳 #$02；尾 JSR 已证 $9E38 + JSR 已证 $9DE5 + RTS。入口(P5b5 动态勘，替换旧「JSR 恰 4 站」记载)：那 4 站 phys$18229/$1824F/$182C1/$18458 在 bank6 窗内解析到 dock phys$181ca(state_write_table_81ca)，与本例程无调用关系；本例程静态 JSR/JMP/分支入口均 0，动态入口=bank2 槽状态派发尾跳(写事读 ph$81d1=STA ph$81ce 之 PC+1，b2，X=槽号，栈顶 ret$8067=ph$08065 JSR $80AD 动画派发链)。b210 勘：旧注『已证 $81C7 落穿』系跨 bank 同 log 地址幻影（真身属 bank5 调度器）；负路跳过 $4A/$C7 两段旧注未记。频率口径(P5b5，tape_play1 f3100-3400+3900-4400)：非逐帧——slot0 口径 800 帧内本尾仅写 18 次且 pre 恒 0(未真正折半过非零 d)；行走段 f3227 装载 d=4 后至 f3243 清零前本尾零次执行 ⇒ 禁止把本尾引作「行走→滑行=距离逐帧衰减」机制(该说 P5b5 作废：滑行=ph$8812 一次性 LDA #$03 装载后保持匀速)。"
+ },
+ "ph$08204": {
+  "ph": 33284,
+  "log": "8204",
+  "name": "slot_restart_tail_81f2",
+  "entry": "ph$81f2",
+  "entryLog": "81f2",
+  "domain": "entities",
+  "doc": "$4A,x &= #$3E；$0316,x=$8240[$BF,x]；$55,x=4；$5C,x=$8254[$C7,x]；INC $55,x ≥5 →清零并消费 $8258 序列写 $C7,x，$5C,x 超 3 才回卷（b201 阈值紧化）。无静态 JSR/JMP 调用点（b201 全-PRG 字节扫 0 命中，旧注「$88D0 JSR」证伪——b196 型第二现；$81F1 为 RTS，「后落穿」亦不成立），入口=已证 $80AD 动画器配对向量表 phys$80CA vec1 + bank1 向量表 phys$41EB 区字节对 f2 81 实证动态。尾 RTS $823F 出 span 透明；表 $8240-$825B 出 span（前驱实证 $8241/$8244 表址被执行，勿划数据）。"
+ },
+ "ph$0837c": {
+  "ph": 33660,
+  "log": "837c",
+  "name": "anim_init3_8370",
+  "entry": "ph$8370",
+  "entryLog": "8370",
+  "domain": "entities",
+  "doc": "守卫→JSR 已证 $A026/$A056；$0316,x=2；$0325,x=3；$c7,x=5；$4a,x|=#$80；LDA #$1D JSR 已证 far_jump_bank5_c006；$55,x=#$0A；落穿已证 $8397 例程(中段透明)。入口=$80CA[+$0E] 向量。"
+ },
+ "ph$0839d": {
+  "ph": 33693,
+  "log": "839d",
+  "name": "slot_timer_clear_8397",
+  "entry": "ph$8397",
+  "entryLog": "8397",
+  "domain": "entities",
+  "doc": "DEC $55,x 归零→$0316,x=0；JSR 已证 $9DE5/$A060/$9E38/$9DFD；RTS@$83AC(span 内)。——勘：旧注『RTS 出 span 落穿 $83AD』机理误——RTS 即返回无落穿路径(紧邻 RTS 阻断)，$83AD 自有入口=TBL-$80CA idx8(见 slot_init_tail_b_83ad)，旧注『前驱实证 932 次』存为派发器续流观测。注意与 bank5 已证 stream_fetch_bcc_gate_839d($1439D) 仅逻辑址同名非孪生($143AD 字节字确异码)。体逐字节合。b241 勘。"
+ },
+ "ph$08628": {
+  "ph": 34344,
+  "log": "8628",
+  "name": "anim_opp_mark_861f",
+  "entry": "ph$861f",
+  "entryLog": "861f",
+  "domain": "entities",
+  "doc": "守卫→JSR 已证 $A026；$0316,x=0；$55,x=8；$c7,x=6；Y=$044a,x 负支：对侧 $004a,y&#$A0==0 且 Y>=4 → $004a,y|=#$20、$0043,y=#$7F、$0446,x|=#$80、$044a,x|=#$80；DEC $55,x 归零 → $43,x=0；JSR 已证 $9DE5；RTS。入口=$80CA[+$22] 向量。"
+ },
+ "ph$08674": {
+  "ph": 34420,
+  "log": "8674",
+  "name": "anim6_timer_866b",
+  "entry": "ph$866b",
+  "entryLog": "866b",
+  "domain": "statesvc",
+  "doc": "TBL-$80CA idx18 handler(anim 姿态 $06 计时卸任)：$43,x BMI@$866D 直落共同尾；非负支 JSR 已证 $A026+清 $0316,x/$55,x=#$00+$c7,x=#$06+$4a,x&=$3F；共同尾 INC $55,x 达 ≥$08 则 $43,x=#$00 卸任、JSR 已证 $9DE5、RTS。体逐字节合；入口=已证 $80AD 实测直入＋TBL idx18 表对 6b 86@phys$80EE 字确。b74 anim7/8/9 同族。b228 全符。"
+ },
+ "ph$086bb": {
+  "ph": 34491,
+  "log": "86bb",
+  "name": "anim7_timer_86b2",
+  "entry": "ph$86b2",
+  "entryLog": "86b2",
+  "domain": "statesvc",
+  "doc": "TBL-$80CA idx20 handler(表对 b2 86@phys$80F2 字确；anim 姿态 $07 计时卸任)：$43,x 非负支 JSR 已证 $A026+清 $0316,x+$55,x=0+$c7,x=#$07+JSR 已证 $A329(对象门——本批闭环其 b71 宿主注记)；共同尾 inc $55,x 满 #$06 则 $43,x=0、JSR 已证 $9DE5、RTS。入口=已证派发器 $80AD 实测直入 60×/long。体合。b234 全符。"
+ },
+ "ph$086e0": {
+  "ph": 34528,
+  "log": "86e0",
+  "name": "anim8_timer_86d7",
+  "entry": "ph$86d7",
+  "entryLog": "86d7",
+  "domain": "statesvc",
+  "doc": "TBL-$80CA idx21 handler(表对 d7 86@phys$80F4 字确)：同族姿态 #$08 版(不重置 $55,x——与 b233 anim7_relay18 对照差异为真)；$43,x 非负支 JSR 已证 $A026+清 $0316,x+$c7,x=#$08+JSR 已证 $A329；inc $55,x 满 $06 卸任。入口=$80AD 实测 48×/long+TBL idx21。体合。b234 全符。"
+ },
+ "ph$08703": {
+  "ph": 34563,
+  "log": "8703",
+  "name": "anim7_relay18_86fa",
+  "entry": "ph$86fa",
+  "entryLog": "86fa",
+  "domain": "statesvc",
+  "doc": "TBL-$80CA idx22 handler（表对 fa 86@phys$80F6 字确）：姿态 #$07 到点换态版——守卫 BMI 跳尾；JSR 已证 $A026+$0316,x=0+$c7,x=#$07+JSR 已证 $A329；尾 INC $55,x 满 #$06 → $43,x=#$18（换态续接 state $18 族，非 anim7_timer 的清零）+JSR 已证 $9DE5；勘：『余同 anim7_timer』失准——本员不清零 $55,x（接力和计数，relay 语义所在），anim7_timer 装载腿有 $55,x=0。入口=$80AD 实测 17+1×/long+TBL idx22。b233 勘。"
+ },
+ "ph$08726": {
+  "ph": 34598,
+  "log": "8726",
+  "name": "anim8_relay18_871d",
+  "entry": "ph$871d",
+  "entryLog": "871d",
+  "domain": "statesvc",
+  "doc": "TBL-$80CA idx23 handler（表对 1d 87@phys$80F8 字确）：86fa 同构姿态 #$08 版——守卫 BMI 跳尾、JSR 已证 $A026+$0316,x=0+$c7,x=#$08+JSR 已证 $A329、尾 INC $55,x 满 #$06→$43,x=#$18 换态+JSR 已证 $9DE5；不清零 $55,x（同 86fa relay 语义）。入口=$80AD 实测 24×/long+TBL idx23。体逐字节合。b233 全符。"
+ },
+ "ph$08749": {
+  "ph": 34633,
+  "log": "8749",
+  "name": "anim9_hold_8740",
+  "entry": "ph$8740",
+  "entryLog": "8740",
+  "domain": "statesvc",
+  "doc": "TBL-$80CA idx24（表对 40 87@phys$80FA 字确）handler(anim 姿态 $09 保持倒计时)：$43,x BMI 直落共同尾；非负支 JSR 已证 $A026+清 $0316,x+$c7,x=#$09+JSR 已证 obj_gate_cond_a329；$55,x=#$12 后 X<$02 改写 #$0A（先写后覆非二选一）；共同尾 dec $55,x 归零→$43,x=0、JSR 已证 $9DE5、RTS。体逐字节合。——勘：『$A329 四静态站点』数误，xrefs 恰 5 站（$86C4/$86E7/$870A/$872D/$8750）全落已证 span，销账结论不变。入口=已证 $80AD 实测 77+1×/long。b229 勘。"
+ },
+ "ph$08774": {
+  "ph": 34676,
+  "log": "8774",
+  "name": "state26_gate_876b",
+  "entry": "ph$876b",
+  "entryLog": "876b",
+  "domain": "statesvc",
+  "doc": "TBL-$80CA idx25 handler（姿态 $0A 装载＋$041E,x 门控）：$43,x 非负支 JSR 已证 $A026＋清 $0316,x/$03E7,x＋$c7,x=#$0A＋$4a,x&=$7F＋LDA #$46 JSR $C006(→已证 $FC20)＋$55,x=#$20（X<2 改 #$14，BCS@$878F X≥2 跳）；$041E,x==0 支：$bf,x==$07→$43,x=#$28 RTS，否则 $43,x=#$26＋JSR 已证 $9DE5；否则倒计时 dec $55,x 归零→$43,x=#$12＋$4a,x&=$3F＋JSR 已证 $9DE5；RTS。入口=已证 $80AD 实测直入 284×/long＋105×/fuzz_long＋TBL idx25 表对。b225 全符（全字节复确）。"
+ },
+ "ph$087ce": {
+  "ph": 34766,
+  "log": "87ce",
+  "name": "pose7scale_a_87bf",
+  "entry": "ph$87bf",
+  "entryLog": "87bf",
+  "domain": "statesvc",
+  "doc": "TBL-$80CA idx26 handler(姿态 $07 装载变体 A)：$43,x 非负支 JSR 已证 $A026+JSR 已证 partner_load_a22b+JSR 已证 $A056($0391 快照)+$0316,x=#$02+$c7,x=#$07+$0325,x=#$03+$4a,x|=$C0+LDA #$04 JSR 已证 $9DC6($AD:$B6,x 16 位自加倍)+$55,x=4+JSR 已证 $A03E($63,x 朝向同步)+$032D,x=#$C0；BMI@$87C1 直落共同尾 dec $55,x 归零→$c7,x=#$0B、JSR 已证 $9DE5/$9E38/$9DFD、RTS。体逐字节合；入口=已证 $80AD 实测直入＋TBL idx26 表对 bf 87@phys$80FE 字确（b228 复算 idx→偏移公式：$80CA+2·idx）；$8803/$8838 变体尾借尾 JMP $87F1 两点字确 @phys$8835/$886A；全库无 JSR/JMP 静态站（xrefs 空）。b228 全符。"
+ },
+ "ph$08812": {
+  "ph": 34834,
+  "log": "8812",
+  "name": "pose7scale_b_8803",
+  "entry": "ph$8803",
+  "entryLog": "8803",
+  "domain": "statesvc",
+  "doc": "TBL-$80CA idx27 handler（表对 03 88@phys$8100 字确）：pose7scale_a 变体 B——共架三连 JSR 已证 $A026/partner_load_a22b/$A056＋$c7,x=#$07＋$4a,x|=$C0 同 A；差异：$0316,x=#$03（A=#$02）、$0325,x=#$05（A=#$03）、double_pos16_x($9DC6) 参 #$06（A=#$04）、$032D,x=#$C0 置于 slot_dir_from_shadow_a03e($A03E) 之前（A 序反之）、$55,x=#$04 写于 $A03E 之后——勘：A 系 $A03E 前，换位未记；勘：守卫 $43,x BMI@$8805→$8835 直落共享尾腿漏记；尾 JMP pose7scale_a_87bf 共享尾 $87F1。入口=已证 $80AD 实测直入 80×/long+77+3×/fuzz_long+TBL idx27 表对。b232 勘。"
+ },
+ "ph$08c94": {
+  "ph": 35988,
+  "log": "8c94",
+  "name": "slot_stream_arm_8c86",
+  "entry": "ph$8c86",
+  "entryLog": "8c86",
+  "domain": "statesvc",
+  "doc": "槽流装填：guard→JSR 已证 $A026；$C006(=jmp 表→已证 $FC20) #$4C；$0316,X=0；$29:$2A←$8CE3/$8CE7（REC-8CD7 内双记录指针，按 $03C1,X bit1 选）；$2B:$2C←$8CD7；X≥2 且 $0034 非负→记录基 += TBL-$8CEB[$0422]；尾 JSR 已证 $9F98/$9DE5 RTS。入口=TBL-$80CA idx45+已证 $80AD 派发实测 1932×。"
+ },
+ "ph$08d52": {
+  "ph": 36178,
+  "log": "8d52",
+  "name": "state13_flip_8d49",
+  "entry": "ph$8d49",
+  "entryLog": "8d49",
+  "domain": "statesvc",
+  "doc": "TBL-$80CA idx49 handler(当年编译覆盖缺口崩点 $8D49 正主)：$43,x 非负支 JSR 已证 $A026+清 $0316,x+$bf,x==$0C 则 $63,x^=$80；共同尾 LDA #$13 JSR 已证 $A370(state $13 流程序=REC-8D77 岛)；$5c,x==$04∧$55,x==0 再翻 $63,x；RTS。入口=TBL idx49 表对 raw。"
+ },
+ "ph$08d9d": {
+  "ph": 36253,
+  "log": "8d9d",
+  "name": "state15_init_8d91",
+  "entry": "ph$8d91",
+  "entryLog": "8d91",
+  "domain": "statesvc",
+  "doc": "槽状态 $15 初始化：X=$19；$43,x BMI→直落尾（置位/清零段仅非负侧）：$43,x|=#$80、$0316,x/$5C,x/$55,x=#0、LDA #$4D JSR $C006(→已证 $FC20)；$bf,x==$0C→$63,x^=#$80（翻转朝向/贴图位）；尾 A=#$15 JSR 已证 state_transition_a370——勘：旧注『未证 $A370』过时，应具名。入口=TBL idx51 表对（91 8d，b226 字节确）＋已证 $80AD 实测 1758/565×。b226 勘。"
+ },
+ "ph$09093": {
+  "ph": 37011,
+  "log": "9093",
+  "name": "pairrespawn_9004",
+  "entry": "ph$9004",
+  "entryLog": "9004",
+  "domain": "statesvc",
+  "doc": "TBL-$80CA idx66 handler(联携倒计时+表驱动换装)：$43,x 负→$902a 共同尾；非负前置门—— ($044a,x&$7F)→Y 且 $00bf,Y==$17 则 $43,x=#$5C RTS；否则 JSR 已证 $A026+$c7,x=#$10+$55,x=6 +LDA #$1F JSR $C006(→已证 $FC20)；共同尾 dec $55,x≠0→$909d(体 JSR 已证 $9DE5/RTS，BNE 非 JMP)； 到点 $55,x=4、inc $5c,x≥$02 则 $43,x=0 卸任(落穿 $909d 尾)，否则 $0446,x=0、$c7,x=#$11； $044a,x 非负→$909d；负支 &=#$7F 回写 $044a,x 压栈→Y、JSR 已证 $A34C、$00bf,Y→Y2 经 $1a 中转+PLA/TAY 复原→LDA TBL-$908F,Y2→$0043,Y(伙伴换装态)、$044a,Y=x、$004a,Y&=$DF、$29:$2A=#$1810 ($0063,x 负→lo=#$F0；$00bf,Y≠$17→hi=#$20)、JSR 已证 $9FD9、$030f,Y+=$80、jmp $909d。 TBL-$908F 表基与尾代码 [908f,90a1) 字节重叠=原作者 trick(b70 VEC-8F2B 先例)，索引值域 $12-$1C 实读 [90a1,90ac)，窗注记划账。入口=TBL idx66 表对 raw(@phys$814E 字确)。 $90B1(lda #$1F/jsr $A370/rts)与岛 REC-90B7(prog$90b7/rec$90be，TBL-$A390 state $1F)在窗外，b76。 带观测 5 带 span 和 7448(l12x 4588/b169_bot 2218 在列)，routine_equiv stage2 覆盖； 体逐字节合(含 &=#$7F 回写/$1a 中转/PLA/TAY 复原)。b262 全符。"
+ },
+ "ph$09336": {
+  "ph": 37686,
+  "log": "9336",
+  "name": "state28_partnerlock_9321",
+  "entry": "ph$9321",
+  "entryLog": "9321",
+  "domain": "statesvc",
+  "doc": "TBL-$80CA idx78 handler(连体锁定+$7f 冻结，表对 21 93@phys$8166 字确补记)：$43,x 负支直落倒计时；Y=$044a,x&$7F，伙伴 $0043,Y 非负→RTS 早退；guard→JSR 已证 $A026+$0316,x=0+$044a,x|=$80；$0446,x=伙伴 $00bf,Y；伙伴 $0043,Y=$00c7,Y=#$7F、$004a,Y|=$02；$c7,x=#$23、$55,x=#$04、伙伴 $03e7,Y=$03c8,Y=0；A=TBL-9383[X](2 项自读表[9383,9385)=00 06，沿 VEC-8F2B 先例) TAX；A=#$02 JSR 已证 $A338；DEC $55,x 归零→$43,x=#$57+$c7,x=#$24；尾 JSR 已证 $9DE5；RTS。入口=$80AD 实测 直入 4×(fuzz_long 20000f)。体逐字节合。b238 全符。"
+ },
+ "ph$09491": {
+  "ph": 38033,
+  "log": "9491",
+  "name": "state50_handoff_9423",
+  "entry": "ph$9423",
+  "entryLog": "9423",
+  "domain": "statesvc",
+  "doc": "TBL-$80CA idx80(k88=state $50) handler(连体交接 $1E)：guard $43,x 负→跳 $943e；过路 JSR 已证 $A026、Y=$044a,x&$7F 配 A=#$0c JSR 已证 $9FC9、Y=TBL-$9383,x（换目标槽但 X 不换）配 A=#$05 JSR 已证 $A338；$943e A=#$28 JSR 已证 $A370（门前后共过一路）；门 $5c,x==3∧$55,x==3（任一失败直落 $949c）→ $044a,x 就地 &=$7f 清符号→TAY、JSR 已证 $A34C（记录复制对）、六对坐标交接：$77/$80/$92/$9b,x→$0077/$0080/$0092/$009b,Y 与 $ad,x+#$28→$00ad,Y、$b6,x+进位→$00b6,Y（CLC/ADC 一对=16 位加 #$0028）；再 $0043,Y=#$1e、$004a,Y&=$dd、朝向 $030f,Y：zp $63,x 负→#$40、非负→#$c0；$949c JSR 已证 $9DE5；RTS。岛 [94a0,94a7)=REC-94A0（TBL-A390 state $28 prog$94a0/rec$94a4）。入口=TBL 表对 raw。b209 勘：旧注『读 $03e7,Y』『JSR $9FD9』系幻影（span 内无此二者）；漏记六对坐标复制、$044a,x 就地清符号，且 $A370 实在三路门之前。"
+ },
+ "ph$09499": {
+  "ph": 38041,
+  "log": "9499",
+  "name": "state50_handoff_9423",
+  "entry": "ph$9423",
+  "entryLog": "9423",
+  "domain": "statesvc",
+  "doc": "TBL-$80CA idx80(k88=state $50) handler(连体交接 $1E)：guard $43,x 负→跳 $943e；过路 JSR 已证 $A026、Y=$044a,x&$7F 配 A=#$0c JSR 已证 $9FC9、Y=TBL-$9383,x（换目标槽但 X 不换）配 A=#$05 JSR 已证 $A338；$943e A=#$28 JSR 已证 $A370（门前后共过一路）；门 $5c,x==3∧$55,x==3（任一失败直落 $949c）→ $044a,x 就地 &=$7f 清符号→TAY、JSR 已证 $A34C（记录复制对）、六对坐标交接：$77/$80/$92/$9b,x→$0077/$0080/$0092/$009b,Y 与 $ad,x+#$28→$00ad,Y、$b6,x+进位→$00b6,Y（CLC/ADC 一对=16 位加 #$0028）；再 $0043,Y=#$1e、$004a,Y&=$dd、朝向 $030f,Y：zp $63,x 负→#$40、非负→#$c0；$949c JSR 已证 $9DE5；RTS。岛 [94a0,94a7)=REC-94A0（TBL-A390 state $28 prog$94a0/rec$94a4）。入口=TBL 表对 raw。b209 勘：旧注『读 $03e7,Y』『JSR $9FD9』系幻影（span 内无此二者）；漏记六对坐标复制、$044a,x 就地清符号，且 $A370 实在三路门之前。"
+ },
+ "ph$0950c": {
+  "ph": 38156,
+  "log": "950c",
+  "name": "state51_handoff_94a7",
+  "entry": "ph$94a7",
+  "entryLog": "94a7",
+  "domain": "statesvc",
+  "doc": "TBL-$80CA idx81(k89=state $51) handler(交接 $1F+$29:$2A 装载)：guard $43,x 负→跳 $94c2；过路 JSR 已证 $A026、Y=$044a,x&$7F 配 A=#$0e JSR 已证 $9FC9、X=TBL-$9383,x（TAX 换槽：其后 $c7/$55/$63 门与写回全用换后 X）配 A=#$03 JSR 已证 $A338；$94c2 A=#$29 JSR 已证 $A370（先于门）；门 $c7,x&$7F==$2c∧$55,x==4（任一失败直落 $950f）→ $044a,x 就地 &=$7f 清符号→TAY、JSR 已证 $A34C（记录复制对）、伙伴 $0043,Y=#$1f、$004a,Y&=$fd、JSR 已证 $C006（A=#$1a）、挂流 $29=#$20 且 $2a=#$10（=$1020；zp $63,x 负→$29=#$e0 即 $10e0）、JSR 已证 $9FD9、$030f,Y+=$80；$950f JSR 已证 $9DE5；RTS。岛 [9513,9518)=REC-9513（state $29 prog$9513/rec$9516）。入口=TBL 表对 raw。b209 勘：旧注漏 $A34C 与 $044a,x 清符号、$A370 次序误置于门后；本员 $63,x 系 zp 变址（零页镜像同址），与同族 $9518 的绝对 $0063,x 异。"
+ },
+ "ph$09920": {
+  "ph": 39200,
+  "log": "9920",
+  "name": "state5f_partner_98f3",
+  "entry": "ph$98f3",
+  "entryLog": "98f3",
+  "domain": "statesvc",
+  "doc": "TBL-$80CA idx95(k103=state $5f，F3 98@$818A 字确) handler($3d 中继+伙伴释放)：guard BMI→JSR 已证 $A026；A=#$3d JSR 已证 $A370；$43,x==$1b(BNE 跳尾)→$044a,x&=$7F→TAY、JSR 已证 $A34C、伙伴 $004a,Y&=$DF、$0043,Y=0。勘(双处)：$030f,x=#$40(旧注#$80 误)；且 $0063,x 负→BMI 跳尾保持 #$40、非负→#$C0(旧注『负→#$c0』极性恰反)。RTS。岛 [992e,9933)=REC-992E。入口=TBL 表对 raw。体逐字节合。b250 勘。"
+ },
+ "ph$0a01c": {
+  "ph": 40988,
+  "log": "a01c",
+  "name": "slot_record_copy_9ff5",
+  "entry": "ph$9ff5",
+  "entryLog": "9ff5",
+  "domain": "entities",
+  "doc": "$0092/$009B,y ← $92/$9B,x；$00AD:$00B6,y ← $AD:$B6,x + $2A；$030F,y ← ($63,x<0 ? #$40 : #$C0)；$0359,y ← $0359,x；RTS。"
+ },
+ "ph$0a275": {
+  "ph": 41589,
+  "log": "a275",
+  "name": "partner_load_a22b",
+  "entry": "ph$a22b",
+  "entryLog": "a22b",
+  "domain": "statesvc",
+  "doc": "伙伴换装装载器(TBL-$A28A 宿主)：$044a,x bit7 清→RTS；&$7F→Y 取伙伴 $00bf,Y 为 索引读 TBL-$A28A,Y，==0→RTS；$044a,x 就地清符号→Y(伙伴槽)；$43,x&$7F≠$58 则 JSR 已证 $A34C(记录复制对)；$0446,x=0；$004a,Y&=$DF；挂流 $29:#$10+$2a:#$10（=$1010；绝对 $0063,x 负→$29=#$F0 即 $10F0）；JSR 已证 $9FD9；$030f,Y+=$80；伙伴 $0043,Y=#$1A，其 $00bf,Y≥$12 则改 #$6C；落穿已证 rts_tail_a289。入口=全 PRG 字节扫 20 2b a2 恰 13 站：$87C6/$880A/$883F/$8874/$88A4/$8906/$8939/$8973/$89AD/$89E7/$96E6/$97D2/$A334（b209 勘：旧注只列 5 站）——$8939 落在已证 pose7_timer_8932 span 内、$A334 落在已证 obj_gate_cond_a329 span 内。双带实测 28+10× 全走 $a22e bpl 早退支（负支深冷）；其余 站点静态存在，逐站带内观测未登记=Uncertainty。"
+ },
+ "ph$0b0b6": {
+  "ph": 45238,
+  "log": "b0b6",
+  "name": "facing_store_pos_b0ab",
+  "entry": "ph$b0ab",
+  "entryLog": "b0ab",
+  "domain": "entities",
+  "doc": "$030f,$11 = $40（$0f 非负）或 $C0（负）；adv=1→尾 JMP 已证 stream_advance_tail_b139。入口=表直入(predprobe b0b3 段 43 次)。体合。b234 全符。"
+ },
+ "ph$102bb": {
+  "ph": 66235,
+  "log": "82bb",
+  "name": "script_state_gate_8279",
+  "entry": "ph$10279",
+  "entryLog": "8279",
+  "domain": "entities",
+  "doc": "状态门链（入口=$82DF BCC(90 98→$8279 字确)+跳表冷槽）：$3C,x&3==0→读 $0361,x：BPL 跳过；&7F==1 亦跳(BEQ)；否则 $0316,x=0 后 BEQ 恒取→尾——勘：旧注『==0→#$6C』错位，#6C 写在 ==2 腿；且『$0361 负&==1→$0316=0』方向反，实 &7F≠1 才写；==2→$43,x=#$6C 后落穿 xor 尾；其余支：$BF,x==$F→仅 xor $030F,x 不写态、$0361,x&7F==1→直尾、$4A,x&$40≠0→$43,x=#$1A 再 xor——勘：旧注『命中→#$6C/#$1A』搅混 xor 位；xor 尾 $030F,x^=$80 属 #6C/#1A/$BF==$F 三腿，尾 JSR $8601 RTS。b235 勘。"
+ },
+ "ph$129b9": {
+  "ph": 76217,
+  "log": "a9b9",
+  "name": "behave_main_a994",
+  "entry": "ph$12994",
+  "entryLog": "a994",
+  "domain": "entities",
+  "doc": "主行为向量0(fz20k 查表入 1016)：$4C,x 负→RTS；JSR 已证 engage_state_net_b716 BCS→尾 $AA07（b201 转正）；$4C,x 奇→尾；$045A,x<4 且 $0458,x<4→JSR 已证 $B223 后入尾；$0458,x≥4→$046C,x 负?#$C0:#$40 写 $0311,x；$045A,x≥4 径：$0373,x 负→回 $0458,x 判定，否则 $0458,x≥$30→($046C,x&$7F|$02) 查 $AA14 字节表(出 span)写 $0311,x，余 $046C,x bit0?#$80:#$00；随后 $45,x&$7F==1→直奔尾，否则 $45,x=1 入尾；尾 $046C,x 负→JSR 已证 $B241 否则 JSR 已证 $B235，RTS。界内跳入 $AA04/$AA07/$AA0A/$AA10（fz 实证 $B82D BCS 侧 287/$B235 回 539/$B241 回 477）。"
+ },
+ "ph$129c0": {
+  "ph": 76224,
+  "log": "a9c0",
+  "name": "behave_main_a994",
+  "entry": "ph$12994",
+  "entryLog": "a994",
+  "domain": "entities",
+  "doc": "主行为向量0(fz20k 查表入 1016)：$4C,x 负→RTS；JSR 已证 engage_state_net_b716 BCS→尾 $AA07（b201 转正）；$4C,x 奇→尾；$045A,x<4 且 $0458,x<4→JSR 已证 $B223 后入尾；$0458,x≥4→$046C,x 负?#$C0:#$40 写 $0311,x；$045A,x≥4 径：$0373,x 负→回 $0458,x 判定，否则 $0458,x≥$30→($046C,x&$7F|$02) 查 $AA14 字节表(出 span)写 $0311,x，余 $046C,x bit0?#$80:#$00；随后 $45,x&$7F==1→直奔尾，否则 $45,x=1 入尾；尾 $046C,x 负→JSR 已证 $B241 否则 JSR 已证 $B235，RTS。界内跳入 $AA04/$AA07/$AA0A/$AA10（fz 实证 $B82D BCS 侧 287/$B235 回 539/$B241 回 477）。"
+ },
+ "ph$129de": {
+  "ph": 76254,
+  "log": "a9de",
+  "name": "behave_main_a994",
+  "entry": "ph$12994",
+  "entryLog": "a994",
+  "domain": "entities",
+  "doc": "主行为向量0(fz20k 查表入 1016)：$4C,x 负→RTS；JSR 已证 engage_state_net_b716 BCS→尾 $AA07（b201 转正）；$4C,x 奇→尾；$045A,x<4 且 $0458,x<4→JSR 已证 $B223 后入尾；$0458,x≥4→$046C,x 负?#$C0:#$40 写 $0311,x；$045A,x≥4 径：$0373,x 负→回 $0458,x 判定，否则 $0458,x≥$30→($046C,x&$7F|$02) 查 $AA14 字节表(出 span)写 $0311,x，余 $046C,x bit0?#$80:#$00；随后 $45,x&$7F==1→直奔尾，否则 $45,x=1 入尾；尾 $046C,x 负→JSR 已证 $B241 否则 JSR 已证 $B235，RTS。界内跳入 $AA04/$AA07/$AA0A/$AA10（fz 实证 $B82D BCS 侧 287/$B235 回 539/$B241 回 477）。"
+ },
+ "ph$129ec": {
+  "ph": 76268,
+  "log": "a9ec",
+  "name": "behave_main_a994",
+  "entry": "ph$12994",
+  "entryLog": "a994",
+  "domain": "entities",
+  "doc": "主行为向量0(fz20k 查表入 1016)：$4C,x 负→RTS；JSR 已证 engage_state_net_b716 BCS→尾 $AA07（b201 转正）；$4C,x 奇→尾；$045A,x<4 且 $0458,x<4→JSR 已证 $B223 后入尾；$0458,x≥4→$046C,x 负?#$C0:#$40 写 $0311,x；$045A,x≥4 径：$0373,x 负→回 $0458,x 判定，否则 $0458,x≥$30→($046C,x&$7F|$02) 查 $AA14 字节表(出 span)写 $0311,x，余 $046C,x bit0?#$80:#$00；随后 $45,x&$7F==1→直奔尾，否则 $45,x=1 入尾；尾 $046C,x 负→JSR 已证 $B241 否则 JSR 已证 $B235，RTS。界内跳入 $AA04/$AA07/$AA0A/$AA10（fz 实证 $B82D BCS 侧 287/$B235 回 539/$B241 回 477）。"
+ },
+ "ph$129f3": {
+  "ph": 76275,
+  "log": "a9f3",
+  "name": "behave_main_a994",
+  "entry": "ph$12994",
+  "entryLog": "a994",
+  "domain": "entities",
+  "doc": "主行为向量0(fz20k 查表入 1016)：$4C,x 负→RTS；JSR 已证 engage_state_net_b716 BCS→尾 $AA07（b201 转正）；$4C,x 奇→尾；$045A,x<4 且 $0458,x<4→JSR 已证 $B223 后入尾；$0458,x≥4→$046C,x 负?#$C0:#$40 写 $0311,x；$045A,x≥4 径：$0373,x 负→回 $0458,x 判定，否则 $0458,x≥$30→($046C,x&$7F|$02) 查 $AA14 字节表(出 span)写 $0311,x，余 $046C,x bit0?#$80:#$00；随后 $45,x&$7F==1→直奔尾，否则 $45,x=1 入尾；尾 $046C,x 负→JSR 已证 $B241 否则 JSR 已证 $B235，RTS。界内跳入 $AA04/$AA07/$AA0A/$AA10（fz 实证 $B82D BCS 侧 287/$B235 回 539/$B241 回 477）。"
+ },
+ "ph$12a42": {
+  "ph": 76354,
+  "log": "aa42",
+  "name": "timer_stage0_aa39",
+  "entry": "ph$12a39",
+  "entryLog": "aa39",
+  "domain": "entities",
+  "doc": "计时阶段0：$046C,x bit0→$0311,x=#$00 否则 #$80；——勘：漏记 LDA#$00 后 BEQ@$AA45 恒取 quirk(b240 stage3_alt BNE 恒取同款第二例)；$45,x=1；INC $0466,x 落穿阶段1入口 $AA53(timer_stage1_aa53，中间无 RTS 落穿属实)。阶段表冷槽(fz20k 零入)。体逐字节合。b242 勘。"
+ },
+ "ph$12a49": {
+  "ph": 76361,
+  "log": "aa49",
+  "name": "timer_stage0_aa39",
+  "entry": "ph$12a39",
+  "entryLog": "aa39",
+  "domain": "entities",
+  "doc": "计时阶段0：$046C,x bit0→$0311,x=#$00 否则 #$80；——勘：漏记 LDA#$00 后 BEQ@$AA45 恒取 quirk(b240 stage3_alt BNE 恒取同款第二例)；$45,x=1；INC $0466,x 落穿阶段1入口 $AA53(timer_stage1_aa53，中间无 RTS 落穿属实)。阶段表冷槽(fz20k 零入)。体逐字节合。b242 勘。"
+ },
+ "ph$12aec": {
+  "ph": 76524,
+  "log": "aaec",
+  "name": "stage3_alt_aadc",
+  "entry": "ph$12adc",
+  "entryLog": "aadc",
+  "domain": "entities",
+  "doc": "计时阶段3 异径：$0458,x<$20→出 span 分支 $AB15(=$12B15，落 timer_stage4_aafa 尾 RTS，下一批 span 透明)；否则 $046C,x bit0→$0311,x=#$80 否则 #$00；INC $0466,x；RTS。入口=$AAC2 BPL 界内跳入(18 0b 字确)——勘：LDA#$80 后 BNE@$AAEF 恒取(必跳 $AF6 越过 #$00 腿)，旧注漏记 quirk。体逐字节合。b239 勘。"
+ },
+ "ph$12e29": {
+  "ph": 77353,
+  "log": "ae29",
+  "name": "pair_state3_adcd",
+  "entry": "ph$12dcd",
+  "entryLog": "adcd",
+  "domain": "entities",
+  "doc": "子表 vec4 状态机(表项 cd ad@phys$12b54 字确；带观测 10113=l12x 4098/b169_bot 3343 在列)： 阶段0→$046C,x 负→JSR 已证 flip_setter_net_b23c($B23C，旧注未证已刷)否则 JSR 同员头入 $B230， INC；阶段1：$0373,x 负→(&#$7F==2→定态支；$0363,x 负→写向支，非负→RTS=出 span $AE77 deactivate 尾共站，归属实化)；定态支：$C1,x==8?$8:$7→$45,x、$0472,x=#3(下帧按派发落 deactivate)、RTS；写向支：$046C,x bit0?#$80:#$00→$0311,x、INC(落穿阶段2)；$0373,x 非负→ $0363,x 非负 RTS 否则 $0458,x<$12→写向支；阶段2(勘：旧注『阶段3』段号误——派发 cmp#$2 beq 段；Y=$0456,x)：伙伴同位($0359,Y==$035B,x ∧ $0369,Y 非负)→跳入出 span $AE73 共站写 $6C,x=0 (归属实化)；$0373,x 负 ∧ &#$7F==2→$45,x=7、INC、$0422==$0B ∧ $035B,x==1→$0311,x=#$C0； 余 RTS；其他阶段→JMP 已证 pair_deactivate_ae6f。体逐字节合(除勘点)。b262 勘。"
+ },
+ "ph$1309e": {
+  "ph": 77982,
+  "log": "b09e",
+  "name": "sub_geom_band_b075",
+  "entry": "ph$13075",
+  "entryLog": "b075",
+  "domain": "entities",
+  "doc": "子表槽4 几何带判定（全冷；入口证据=$B033 子表槽 4 词向量 75 b0 字节对确，b217 五向量表复核）：$045E,x==0→BEQ $B03D；$045A,x≥6→BCS $B03D；$0458,x 三档：≥$30→BCS $B08E、<$28→BCC $B095（双腿 $046C,x 符号镜像互补 BPL/BMI 对→$0311,x=#$40/#$C0 字节确）、[$28,$30)→BCS 跳入共享尾 $B071 JSR 已证 $B223 后 RTS；尾强制 $45,x&$7F==1（BEQ 已 1 跳 $B0B4 RTS，否则写 #1）。b222 全符。"
+ },
+ "ph$130a5": {
+  "ph": 77989,
+  "log": "b0a5",
+  "name": "sub_geom_band_b075",
+  "entry": "ph$13075",
+  "entryLog": "b075",
+  "domain": "entities",
+  "doc": "子表槽4 几何带判定（全冷；入口证据=$B033 子表槽 4 词向量 75 b0 字节对确，b217 五向量表复核）：$045E,x==0→BEQ $B03D；$045A,x≥6→BCS $B03D；$0458,x 三档：≥$30→BCS $B08E、<$28→BCC $B095（双腿 $046C,x 符号镜像互补 BPL/BMI 对→$0311,x=#$40/#$C0 字节确）、[$28,$30)→BCS 跳入共享尾 $B071 JSR 已证 $B223 后 RTS；尾强制 $45,x&$7F==1（BEQ 已 1 跳 $B0B4 RTS，否则写 #1）。b222 全符。"
+ },
+ "ph$131c8": {
+  "ph": 78280,
+  "log": "b1c8",
+  "name": "behave10_pos_compare_b18d",
+  "entry": "ph$1318d",
+  "entryLog": "b18d",
+  "domain": "entities",
+  "doc": "主表 vec10 位置比较(fz 33/lg 46)：首入仅置锁存位；$B195 $0373,x 负→$047A,x=#$FF、$6C,x=0、JMP 已证 flip_reset_gate_b203 中段 $B206(冷径 5 条，带内恒非负)；JSR 已证 engage_state_net_b716(带内经 $B82E 返 C=0⇒BCS $B1E7 恒不取)；$4C,x&1→RTS(带内 0)；$0458,x<$047C,x→BCC 出 span 跳入已证 flip_svc_b1f2 中段 $B1F8(带内 33/46 恒取)⇒其后 $B1BA-$B1F1 23 条两带零执行($045A,x 分档+$046C,x 符号/位0→$0311,x=#$C0/#$40/#$80/#$00，尾 $046C,x 负→JSR 已证 $B241，JMP 已证 $B206)。$B1CB/$B1D2/$B1E0 BNE 恒取。"
+ },
+ "ph$131cf": {
+  "ph": 78287,
+  "log": "b1cf",
+  "name": "behave10_pos_compare_b18d",
+  "entry": "ph$1318d",
+  "entryLog": "b18d",
+  "domain": "entities",
+  "doc": "主表 vec10 位置比较(fz 33/lg 46)：首入仅置锁存位；$B195 $0373,x 负→$047A,x=#$FF、$6C,x=0、JMP 已证 flip_reset_gate_b203 中段 $B206(冷径 5 条，带内恒非负)；JSR 已证 engage_state_net_b716(带内经 $B82E 返 C=0⇒BCS $B1E7 恒不取)；$4C,x&1→RTS(带内 0)；$0458,x<$047C,x→BCC 出 span 跳入已证 flip_svc_b1f2 中段 $B1F8(带内 33/46 恒取)⇒其后 $B1BA-$B1F1 23 条两带零执行($045A,x 分档+$046C,x 符号/位0→$0311,x=#$C0/#$40/#$80/#$00，尾 $046C,x 负→JSR 已证 $B241，JMP 已证 $B206)。$B1CB/$B1D2/$B1E0 BNE 恒取。"
+ },
+ "ph$131dd": {
+  "ph": 78301,
+  "log": "b1dd",
+  "name": "behave10_pos_compare_b18d",
+  "entry": "ph$1318d",
+  "entryLog": "b18d",
+  "domain": "entities",
+  "doc": "主表 vec10 位置比较(fz 33/lg 46)：首入仅置锁存位；$B195 $0373,x 负→$047A,x=#$FF、$6C,x=0、JMP 已证 flip_reset_gate_b203 中段 $B206(冷径 5 条，带内恒非负)；JSR 已证 engage_state_net_b716(带内经 $B82E 返 C=0⇒BCS $B1E7 恒不取)；$4C,x&1→RTS(带内 0)；$0458,x<$047C,x→BCC 出 span 跳入已证 flip_svc_b1f2 中段 $B1F8(带内 33/46 恒取)⇒其后 $B1BA-$B1F1 23 条两带零执行($045A,x 分档+$046C,x 符号/位0→$0311,x=#$C0/#$40/#$80/#$00，尾 $046C,x 负→JSR 已证 $B241，JMP 已证 $B206)。$B1CB/$B1D2/$B1E0 BNE 恒取。"
+ },
+ "ph$131e4": {
+  "ph": 78308,
+  "log": "b1e4",
+  "name": "behave10_pos_compare_b18d",
+  "entry": "ph$1318d",
+  "entryLog": "b18d",
+  "domain": "entities",
+  "doc": "主表 vec10 位置比较(fz 33/lg 46)：首入仅置锁存位；$B195 $0373,x 负→$047A,x=#$FF、$6C,x=0、JMP 已证 flip_reset_gate_b203 中段 $B206(冷径 5 条，带内恒非负)；JSR 已证 engage_state_net_b716(带内经 $B82E 返 C=0⇒BCS $B1E7 恒不取)；$4C,x&1→RTS(带内 0)；$0458,x<$047C,x→BCC 出 span 跳入已证 flip_svc_b1f2 中段 $B1F8(带内 33/46 恒取)⇒其后 $B1BA-$B1F1 23 条两带零执行($045A,x 分档+$046C,x 符号/位0→$0311,x=#$C0/#$40/#$80/#$00，尾 $046C,x 负→JSR 已证 $B241，JMP 已证 $B206)。$B1CB/$B1D2/$B1E0 BNE 恒取。"
+ },
+ "ph$1321f": {
+  "ph": 78367,
+  "log": "b21f",
+  "name": "flip_toggle_b21a",
+  "entry": "ph$1321a",
+  "entryLog": "b21a",
+  "domain": "entities",
+  "doc": "$B21A 翻 $0311,x bit7（EOR #$80 字节确）；$B223 $45,x 低 7 位非 0 则清 0；两独立小体，JSR 外站 $B21A=4/$B223=7（$B223 含已证 behave5_stage_dispatch_afef 正文 $B011——与 b217 互证）。b218 全符。"
+ },
+ "ph$13232": {
+  "ph": 78386,
+  "log": "b232",
+  "name": "flip_setter_net_b23c",
+  "entry": "ph$1323c",
+  "entryLog": "b23c",
+  "domain": "entities",
+  "doc": "$0311,x=#$40/#$C0 与 $65,x bit7 置/清四组合 setter 网：$B230=#$40+清 bit7（尾落穿 $B235）、$B23C=#$C0+置 bit7（尾落穿 $B241）、$B248=#$40+置 bit7、$B254=#$C0+清 bit7，全字节确。b217 勘：旧注入口名单漏 $B235——六员 JSR 站 8/6/8/6/4/2（$B230/$B235/$B23C/$B241/$B248/$B254，其中 $B235/$B241 双站含已证 behave5_stage_dispatch_afef 正文 $B01D/$B019）。b217 勘。"
+ },
+ "ph$1323e": {
+  "ph": 78398,
+  "log": "b23e",
+  "name": "flip_setter_net_b23c",
+  "entry": "ph$1323c",
+  "entryLog": "b23c",
+  "domain": "entities",
+  "doc": "$0311,x=#$40/#$C0 与 $65,x bit7 置/清四组合 setter 网：$B230=#$40+清 bit7（尾落穿 $B235）、$B23C=#$C0+置 bit7（尾落穿 $B241）、$B248=#$40+置 bit7、$B254=#$C0+清 bit7，全字节确。b217 勘：旧注入口名单漏 $B235——六员 JSR 站 8/6/8/6/4/2（$B230/$B235/$B23C/$B241/$B248/$B254，其中 $B235/$B241 双站含已证 behave5_stage_dispatch_afef 正文 $B01D/$B019）。b217 勘。"
+ },
+ "ph$1324a": {
+  "ph": 78410,
+  "log": "b24a",
+  "name": "flip_setter_net_b23c",
+  "entry": "ph$1323c",
+  "entryLog": "b23c",
+  "domain": "entities",
+  "doc": "$0311,x=#$40/#$C0 与 $65,x bit7 置/清四组合 setter 网：$B230=#$40+清 bit7（尾落穿 $B235）、$B23C=#$C0+置 bit7（尾落穿 $B241）、$B248=#$40+置 bit7、$B254=#$C0+清 bit7，全字节确。b217 勘：旧注入口名单漏 $B235——六员 JSR 站 8/6/8/6/4/2（$B230/$B235/$B23C/$B241/$B248/$B254，其中 $B235/$B241 双站含已证 behave5_stage_dispatch_afef 正文 $B01D/$B019）。b217 勘。"
+ },
+ "ph$13256": {
+  "ph": 78422,
+  "log": "b256",
+  "name": "flip_setter_net_b23c",
+  "entry": "ph$1323c",
+  "entryLog": "b23c",
+  "domain": "entities",
+  "doc": "$0311,x=#$40/#$C0 与 $65,x bit7 置/清四组合 setter 网：$B230=#$40+清 bit7（尾落穿 $B235）、$B23C=#$C0+置 bit7（尾落穿 $B241）、$B248=#$40+置 bit7、$B254=#$C0+清 bit7，全字节确。b217 勘：旧注入口名单漏 $B235——六员 JSR 站 8/6/8/6/4/2（$B230/$B235/$B23C/$B241/$B248/$B254，其中 $B235/$B241 双站含已证 behave5_stage_dispatch_afef 正文 $B01D/$B019）。b217 勘。"
+ },
+ "ph$137ac": {
+  "ph": 79788,
+  "log": "b7ac",
+  "name": "engage_state_net_b716",
+  "entry": "ph$13716",
+  "entryLog": "b716",
+  "domain": "entities",
+  "doc": "交战状态网(入口=已证 behave_main_a994 首指令 JSR $A999 带块 fz 338/lg 1016 + 已证 behave10 内 JSR $B1A6 33/24 + 56 批缝区已闭合调用者 engage_gate_probe_a85f JSR $A85F / pair_measure_behav_a886 $A8A3 + bank7 far 落点 $B716/$B730/$B751 各 1×)——52 批 behave10 doc '未证门网 $B716⇒带内经 $B82F 返 C=0' 由此闭合(界内 CLC 尾 lg 748)：$4C,x 负 ∨ $C1,x∉{2,$0F}→CLC；$0460,x≠0：bit0 置→CLC，负→JMP $B7F8，正→$B7D3($0373,x 负→$B7F0（复位 CLC 路，b201 目标勘）；阈 $19=#$2C/$6C,x&$7F==$0A→$047C,x；$0458,x≥$19→SEC；否则 $4C,x|=1→$B825)；$0460,x==0：$C1,x==$0F ∨ ($0448,x 负∧==$84)→$19=#2（同汇 $B741，b201 勘）否则 $0448,x 负且≠$84 或非负→$19=表 $B830[$04A5&7]（无独立 CLC 支，b201 证伪旧注）；$1a=#$30($6C,x&$7F==$0A→$047C,x)；$0458,x<$1a→CLC；$19≠2：$045A,x≥4→CLC 否则 $45,x=$19→$B7B1；$19==2：$045A,x 两支均写 $45,x=$19，<4→$B7B1、≥4→JSR 已证 $B235→中段 $B79A($046C,x 负→(|&$7F|$02) PHA JSR 已证 $B241 PLA)→$0311,x=表 $B838[该值]；$B7B1 共用尾：$046C,x 负→JSR 已证 $B23C JMP $B7BF，非负→JSR 已证 $B230 落穿 $B7BF（b201 方向勘）；$B7BF：$45,x==2→$0460,x=#$80 否则 #$40→SEC-RTS；$B7F8：$0373,x 负→$B825（复位 CLC）否则 $19=#$20（同样 $6C,x&7F==$0A→$047C,x）；$0311,x bit4 置∧$045A,x<4→$B825；$0458,x≥$19→SEC-RTS 否则→$B825($0460,x=0 CLC)（b201 证伪旧注「$4C,x|=1」——属 $B7F0 段且恒 BNE 跳）"
+ },
+ "ph$13862": {
+  "ph": 79970,
+  "log": "b862",
+  "name": "timer_pair_gate_b83c",
+  "entry": "ph$1383c",
+  "entryLog": "b83c",
+  "domain": "entities",
+  "doc": "配对定时器门(入口=已证 timer_stage2_aa83 首指令 JSR $B83C——phys$12A83=20 3c b8 字确+xrefs 恰 1 站，lg 148/fz 0)：$C1,x≠2→JMP $B8B3(CLC-RTS)；$0460,x==0→装载段：$45,x=表 $B830[$04A5&7](前 8 项 0d×4/02×4，30 50 d0 b0 出 &7 窗)、$0311,x=($046C,x 负?#$C0:#$40)、$0460,x=($45,x==2?#$80:#$40)、$0468,x=0→SEC；$0460,x≠0：bit0 置→CLC 否则 $B885：$0373,x 负→$B894，否则 $0468,x++<$16→SEC(≥$16 落穿 $B894)；$B894 收尾：$0460,x 负→$45,x=#1——勘：非负腿漏记：$B899 $4c,x|=#$01 后 BNE→$B8A5(ORA#1 保证非零，恒取 quirk)；共享收尾 $0466,x/$0460,x/$6C,x=0→BEQ 恒取→CLC。b234 勘。"
+ },
+ "ph$13869": {
+  "ph": 79977,
+  "log": "b869",
+  "name": "timer_pair_gate_b83c",
+  "entry": "ph$1383c",
+  "entryLog": "b83c",
+  "domain": "entities",
+  "doc": "配对定时器门(入口=已证 timer_stage2_aa83 首指令 JSR $B83C——phys$12A83=20 3c b8 字确+xrefs 恰 1 站，lg 148/fz 0)：$C1,x≠2→JMP $B8B3(CLC-RTS)；$0460,x==0→装载段：$45,x=表 $B830[$04A5&7](前 8 项 0d×4/02×4，30 50 d0 b0 出 &7 窗)、$0311,x=($046C,x 负?#$C0:#$40)、$0460,x=($45,x==2?#$80:#$40)、$0468,x=0→SEC；$0460,x≠0：bit0 置→CLC 否则 $B885：$0373,x 负→$B894，否则 $0468,x++<$16→SEC(≥$16 落穿 $B894)；$B894 收尾：$0460,x 负→$45,x=#1——勘：非负腿漏记：$B899 $4c,x|=#$01 后 BNE→$B8A5(ORA#1 保证非零，恒取 quirk)；共享收尾 $0466,x/$0460,x/$6C,x=0→BEQ 恒取→CLC。b234 勘。"
+ },
+ "ph$181bd": {
+  "ph": 98749,
+  "log": "81bd",
+  "name": "typepos_table_81b7",
+  "entry": "ph$181b7",
+  "entryLog": "81b7",
+  "domain": "entities",
+  "doc": "型→位置/元件装载：Y=$042C,x；$030F,x←表 $81EC,y(出span)；表 $81FE,y(出span)==$FF 跳过，否则→$63,x。调用者 JSR $816f/$8180/$8283。"
+ },
+ "ph$1fd7b": {
+  "ph": 130427,
+  "log": "bd7b",
+  "name": "page4_fill_shift",
+  "entry": "ph$1fd6e",
+  "entryLog": "bd6e",
+  "domain": "ppu",
+  "doc": "A 值降序整页填充：X←X−Y（CLC/SBC）；$05←Y（起始页号，兼 ($04) 间址指针高位——指针=$05:$04）；$04=0；每段 LDY#0 起 STA ($04),Y/DEY/BNE 写满 256 字节整页，段末 DEC $05（向低页回卷）/INX/BNE——段数=256−X′（X 回绕止，$05 只随减从不判），出口 $05=页号−段数——勘：旧注『共 X 字节』『$05 计数（页每 256 字节）』皆失准：X 先经 −Y 折算系段数补数，每段恒 256 字节整页。入口=JSR 恰 1 站 $ED42∈已证 main_init_ed0d（b229 补记）。b229 勘。"
+ }
+}

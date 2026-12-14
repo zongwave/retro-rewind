@@ -1,0 +1,21 @@
+== P5b83 变异电池  格数=18
+  [PASS] base                 BASE      绿/两跑逐字节同
+  [PASS] dropw                CAUGHT    红 2 条
+  [PASS] droprow              CAUGHT    红 5 条
+  [PASS] swapframe            CAUGHT    红 3 条
+  [PASS] angpoison            CAUGHT    红 9 条
+  [PASS] cvpoison             CAUGHT    红 3 条
+  [PASS] samevalapply         CAUGHT    红 3 条
+  [PASS] nastric              CAUGHT    红 1 条
+  [PASS] hix                  CAUGHT    红 157 条
+  [PASS] cvpoison-nocvleg     REGISTER  腿摘后绿（对照腿在时红 3 条）
+  [PASS] angpoison-nocvleg    REGISTER  腿摘后仍红（对照腿在时红 9 条）
+  [PASS] farw                 VACUOUS   绿且读数本体与缺省档逐字节同
+  [PASS] anchorX              VACUOUS   绿且读数本体与缺省档逐字节同
+  [PASS] winopen              NOGRIP    绿但统计数会变（是）
+  [PASS] dupsame              NOGRIP    绿但统计数会变（是）
+  [PASS] live-missing         THROW     启动即抛
+  [PASS] roster-corrupt       THROW     启动即抛
+  [PASS] roster-noarg         THROW     throw
+分类计数={"BASE": 1, "CAUGHT": 8, "NOGRIP": 2, "REGISTER": 2, "VACUOUS": 2, "live-missing": 1, "roster-corrupt": 1, "roster-noarg": 1}
+BAD/MISSED 总数=0

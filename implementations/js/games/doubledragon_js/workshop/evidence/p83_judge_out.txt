@@ -1,0 +1,71 @@
+== P5b83 $030F 写手归属判据  P83_MUT=无（三带事件流见 P83_SRC）
+-- tape_advL4  live=109 我的int0=109（全X=109 中断站=0）k直方={0: 72, 5: 2, 6: 3, 12: 27, 13: 4, 15: 1}
+   tape_advL4 L3 三计数=(54, 49, 6)  他 PER_TAPE=(54, 49, 6)  同（有 prior 行=103）
+-- tape_play_l12  live=281 我的int0=281（全X=283 中断站=2）k直方={0: 186, 6: 9, 12: 66, 13: 18, 15: 2}
+   tape_play_l12 L3 三计数=(176, 99, 6)  他 PER_TAPE=(176, 99, 6)  同（有 prior 行=275）
+-- tape_2p  live=634 我的int0=634（全X=634 中断站=0）k直方={0: 388, 6: 52, 12: 192, 13: 2}
+   tape_2p L3 三计数=(419, 210, 5)  他 PER_TAPE=(419, 210, 5)  同（有 prior 行=629）
+-- 判据行 k 分布={0: 646, 5: 2, 6: 64, 12: 285, 13: 24, 15: 3}（k14/k16 三带 0 样本 ⇒ $12 侧支路不启用有证人）
+-- k12/k13 行数={'k12': 285, 'k13': 24}  参数入账={'入模型笔数': 309, '站内同值写(post==pre)': 144}
+-- 总三计数=(649, 358, 17)（入库 (649, 358, 17)）
+-- 值链闭合面={'有 prior 行': 1007, 'match 行': 649, 'match 行 窗口无中间写': 537, 'mismatch 行': 358, '最后一笔 post==现场值': 470}
+-- 窗口总量：有写的窗口（match+mismatch）共 14747 笔写、多笔窗口 442；其中 match 行窗口有写 7500 笔（match 行 649，其中窗口干净 537）
+-- mismatch 归属：358 行区间内写=7247 笔（多笔窗口 330）站外/站内={'站外': 7243, '站内k12': 4}  na=0  空区间=0
+   写手站直方（ip 助记符 -> 笔数）
+     ph$181bd sta $030f,X             5143
+     ph$129c0 sta $0311,X             404
+     ph$13256 sta $0311,X             315
+     ph$129f3 sta $0311,X             293
+     ph$129b9 sta $0311,X             229
+     ph$1324a sta $0311,X             199
+     ph$129ec sta $0311,X             144
+     ph$13232 sta $0311,X             79
+     ph$131c8 sta $0311,X             74
+     ph$130a5 sta $0311,X             72
+     ph$1309e sta $0311,X             62
+     ph$1323e sta $0311,X             52
+     ph$131dd sta $0311,X             46
+     ph$129de sta $0311,X             40
+     ph$0a01c sta $030f,Y             30
+     ph$137ac sta $0311,X             24
+     ph$131cf sta $0311,X             8
+     ph$13862 sta $0311,X             6
+     ph$09491 sta $030f,Y             6
+     ph$12a42 sta $0311,X             5
+     ph$0b0b6 sta $030f,X             4
+     ph$1321f sta $0311,X             3
+     ph$12a49 sta $0311,X             3
+     ph$12aec sta $0311,X             2
+     ph$09920 sta $030f,X             2
+     ph$09499 sta $030f,Y             1
+     ph$102bb sta $030f,X             1
+   决定现场值的最后一笔写手直方
+     ph$181bd sta $030f,X             282
+     ph$13232 sta $0311,X             38
+     ph$129c0 sta $0311,X             9
+     ph$13256 sta $0311,X             7
+     ph$1323e sta $0311,X             6
+     ph$129b9 sta $0311,X             6
+     ph$1324a sta $0311,X             4
+     ph$1309e sta $0311,X             3
+     ph$129f3 sta $0311,X             2
+     ph$0b0b6 sta $030f,X             1
+   写手例程直方（名字取自交付层 idiom 名册）
+     typepos_table_81b7               5143
+     behave_main_a994                 1110
+     flip_setter_net_b23c             645
+     sub_geom_band_b075               134
+     behave10_pos_compare_b18d        128
+     slot_record_copy_9ff5            30
+     engage_state_net_b716            24
+     timer_stage0_aa39                8
+     state50_handoff_9423             7
+     timer_pair_gate_b83c             6
+     facing_store_pos_b0ab            4
+     flip_toggle_b21a                 3
+     stage3_alt_aadc                  2
+     state5f_partner_98f3             2
+     script_state_gate_8279           1
+
+JSON {"apply_stat": {"入模型笔数": 309, "站内同值写(post==pre)": 144}, "chain": {"match 行": 649, "match 行 窗口无中间写": 537, "mismatch 行": 358, "最后一笔 post==现场值": 470, "有 prior 行": 1007}, "k12_13": {"k12": 285, "k13": 24}, "k_hist": {"0": 646, "5": 2, "6": 64, "12": 285, "13": 24, "15": 3}, "last_writers": [["ph$181bd sta $030f,X", 282], ["ph$13232 sta $0311,X", 38], ["ph$129c0 sta $0311,X", 9], ["ph$13256 sta $0311,X", 7], ["ph$1323e sta $0311,X", 6], ["ph$129b9 sta $0311,X", 6], ["ph$1324a sta $0311,X", 4], ["ph$1309e sta $0311,X", 3], ["ph$129f3 sta $0311,X", 2], ["ph$0b0b6 sta $030f,X", 1]], "mut": [], "n_mismatch": 358, "n_mismatch_multi_window": 330, "n_mismatch_writes": 7247, "n_multi_window_all": 442, "n_window_writes_all": 14747, "na": 0, "per_tape": {"tape_2p": [419, 210, 5], "tape_advL4": [54, 49, 6], "tape_play_l12": [176, 99, 6]}, "routines": [["typepos_table_81b7", 5143], ["behave_main_a994", 1110], ["flip_setter_net_b23c", 645], ["sub_geom_band_b075", 134], ["behave10_pos_compare_b18d", 128], ["slot_record_copy_9ff5", 30], ["engage_state_net_b716", 24], ["timer_stage0_aa39", 8], ["state50_handoff_9423", 7], ["timer_pair_gate_b83c", 6], ["facing_store_pos_b0ab", 4], ["flip_toggle_b21a", 3], ["stage3_alt_aadc", 2], ["state5f_partner_98f3", 2], ["script_state_gate_8279", 1]], "schema": "dd2-p83-attribution/v1", "total": [649, 358, 17], "writers": [["ph$181bd sta $030f,X", 5143], ["ph$129c0 sta $0311,X", 404], ["ph$13256 sta $0311,X", 315], ["ph$129f3 sta $0311,X", 293], ["ph$129b9 sta $0311,X", 229], ["ph$1324a sta $0311,X", 199], ["ph$129ec sta $0311,X", 144], ["ph$13232 sta $0311,X", 79], ["ph$131c8 sta $0311,X", 74], ["ph$130a5 sta $0311,X", 72], ["ph$1309e sta $0311,X", 62], ["ph$1323e sta $0311,X", 52], ["ph$131dd sta $0311,X", 46], ["ph$129de sta $0311,X", 40], ["ph$0a01c sta $030f,Y", 30], ["ph$137ac sta $0311,X", 24], ["ph$131cf sta $0311,X", 8], ["ph$13862 sta $0311,X", 6], ["ph$09491 sta $030f,Y", 6], ["ph$12a42 sta $0311,X", 5], ["ph$0b0b6 sta $030f,X", 4], ["ph$1321f sta $0311,X", 3], ["ph$12a49 sta $0311,X", 3], ["ph$12aec sta $0311,X", 2], ["ph$09920 sta $030f,X", 2], ["ph$09499 sta $030f,Y", 1], ["ph$102bb sta $030f,X", 1]]}
+FAILtags=[]

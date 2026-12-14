@@ -1,0 +1,18 @@
+# P5b83 checksums（入库件 sha256 ＋ input: 行钉外部输入 sha256；由 evidence/p5b83_runs.sh ①⑧ 步消费）
+1b2f6c645f115eced20febcfd6fc39b7efc2566f3126ab6474f86b393f465ba8 tools/p83_anglewrites.js
+b0afe68cd790014810c50c82de1503c978d34ef3df4bd9e786ad78c48cb75a01 tools/p83_roster.js
+86084fea3e8e1370254a7510a94910c6024ec21278ebc915c38895780306b313 evidence/p83_attribute.py
+b17e9a58c319fc14cacbf2cbb18d74a5d8acd59e35515dd7e2d1c693846c3b8e evidence/p83_battery.py
+89bec24a5102036745cc9f31d402740aace9e817bc787272949f81e7059d18e6 evidence/p83_roster.json
+68050c919e0dcb4a626d75f58863c9740fab96877b56e36bd83e2879c404a463 evidence/p83_judge_out.txt
+514f31f022555c346a8a10da855cb05fae1eb1ccc78672c7efc1b8c382e12fb5 evidence/p83_battery_out.txt
+0ea5c0cde3b8294bdcc1dbc741f01fcb876a220f3f15514f1aa70b315f9d4cd4 evidence/p5b83_angle_writers.md
+6d31842195bda6975b07d7f47b7a9bb22c54ce1992e1807a75c2c037d844c5fa evidence/p5b83_runs.sh
+input: e990005377d02f5c827f6e8f78613617a469c422555c1b61a4aa5e407b898f87  aw_tape_advL4.jsonl（tools/p83_anglewrites.js --tape tape_advL4 --frames 11200 现产的事件流；两跑逐字节同，故本行＝确定性钉值）
+input: 0f925431ec1d2db071e999f6b7f07bfec0170b8449b2d037f5bee17d7d9c8d96  aw_tape_play_l12.jsonl（tools/p83_anglewrites.js --tape tape_play_l12 --frames 13200 现产的事件流；两跑逐字节同，故本行＝确定性钉值）
+input: f72ac5f994a58ad50a46541ffbadc193365d6bf503d20a1a93aa4930f8f3f892  aw_tape_2p.jsonl（tools/p83_anglewrites.js --tape tape_2p --frames 11000 现产的事件流；两跑逐字节同，故本行＝确定性钉值）
+input: 2a97b1c7dca60b3271c15920993cc31434fc38ae066fe829d40a0b9d88b55dd6  tapes/dd2_rowhandler_live_v1.jsonl（领域线 P5c13 live golden，本批只读；变了必须单独说）
+input: 42c633e4d96260e2d47afd8ae9ce59dace4359aada270dd27b5a22a2bd6e3831  tapes/tape_advL4.json（回放带本体）
+input: 691ef77ce56645fe7b559ea00f361f9c6fa3ba504ea0aeb476b9af8a10f2919a  tapes/tape_play_l12.json（回放带本体）
+input: 4f5aaf2580131a5b3a8b64c41f7a2d995385e7b4af2930b3c26b20deb36e602b  tapes/tape_2p.json（回放带本体）
+input: b6e2af3b5bd6dba9101d5285b4f2579a1e52f50ad49039113f41756e12bbf674  ../../../../rust/crates/games/double-dragon-ii/tests/model_vs_trace.rs（领域线 L3 常数 PER_TAPE/TOTAL 的出处，⑥步现读；属他人写入范围，本批零改动）
