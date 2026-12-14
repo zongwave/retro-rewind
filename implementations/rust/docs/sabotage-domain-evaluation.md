@@ -1826,6 +1826,12 @@ P77t 骑到死亡帧就 `break`；`domain_game_restart_tests` 骑满两命但没
 本批**不**证明：`warm_init` 仍由调用方显式触发（`Game::tick` 不在 flag 置起后自动驱动该边界，取消它是 P86a）；机器在死亡帧**内部**完成重印，域把它放在帧边界之后，**帧内顺序不声称**；第二次死亡与多命串联；`$CE`/`$D9` 之外的按键（归 restart 线）。
 门禁：fmt `--check` 净／clippy 我名下 0／**domain 366**（±0）／**semantic 460 pass＋13 ignored**（+1，本条 0.4 s）／`golden`·`smoke`·`tape_digest` 各 1。
 
+**—P86a 落地（死亡边界进帧内：`Game::tick` 在死掉的那一帧自己跑 `$400E`，调用方不再持有它）**：
+`tick` 记 `restart_pending` 的旧值，帧体之后**只在 rising edge** 调 `warm_init`——机器的死亡帧不是停在帧体尾，而是 `DEC` 归零落到 `$400E` 才进 `$4044`，所以停在帧体尾的域比板**慢一帧**，且忘记补调的调用方会静默留着旧文本页。选边沿不选电平，因为 `restart_pending` 在整个 keyloop 保持置位而机器不重印（`$6D8C` 唯一调用点 `$402C` 不在帧体里）；`init_game` 清旗 ⇒ 第二次死亡再印一次、拷贝仍先于打印。`debug_assert!(!restart_pending)` 把"keyloop 没有帧体"写成 API 约束（旗已置位只能 `restart_frame`）。
+**证人怎么改的**：机器侧 P85a 那条 ride **删掉**显式 `game.warm_init()`，改为死亡帧直接取 `game.text()` 与 `displayed_of(&m)` 逐格相等且 `≠`boot 页，并在死亡帧之前每帧断言 `text().is_none()`；460 条 semantic 全绿 ⇒ 重印确实发生在死亡帧内部。域侧新增三条（`tick_warm_init_tests`）：`$42DE==1` 一帧即死→印 `print_title(0500,1234)`；`$42DE==0x20` 不死→仍 `None`；`restart_frame` 清旗后印张不动、第二次死亡印 `print_title(1234,1234)`（边沿触发，非一次性闩锁）。变异检验：边沿驱动置 `false` ⇒ ride 与 2/3 域证人当场红。
+本批**不**证明：重印相对死亡帧**页面**写入的先后（两条页轴，帧边界对账看不见帧内顺序）；多命串联的机器侧逐帧差分（第二命只骑 200 帧）；电平触发在机器上被否证（keyloop 期间分数不变，两种触发在可观测面上等价——选边沿的根据是"机器在 keyloop 不印"这条 store 级事实）。
+门禁：fmt `--check` 净／clippy 我名下 0／**domain 369**（+3）／**semantic 460 pass＋13 ignored**（±0）／`golden`·`smoke`·`tape_digest` 各 1。
+
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。
 

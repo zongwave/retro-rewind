@@ -71,6 +71,9 @@ pub struct Game {
     /// 【P84a】printing has a **second arrival**: [`Game::warm_init`] reprints
     /// this page at game-over from the score as it stands — and a session
     /// adopted by [`Game::new`], which starts `None`, gets its first page here.
+    /// 【P86a】that arrival is no longer a caller's job: the death frame's own
+    /// [`Game::tick`] runs it, so `None` now means "no life has ended yet in this
+    /// session", and the page you get is the score the last life died with.
     text: Option<TextPage>,
 }
 
@@ -142,9 +145,13 @@ impl Game {
     ///
     /// See the field docs: authored at the attract boundary ([`Game::attract`],
     /// [`Game::opening`]), `None` for a session [`Game::new`] adopted from a
-    /// mid-game snapshot. Nothing in a frame writes it — the machine's page is the
-    /// boot-time title screen for the whole life, which is why carrying it costs no
-    /// per-frame work.
+    /// mid-game snapshot. **One** frame writes it: the frame that dies, whose
+    /// [`Game::tick`] runs the warm-init boundary itself (【P86a】). Every other
+    /// frame of a life leaves the page alone — on the machine it still holds the
+    /// title screen as printed at boot, score digits and all, which is why
+    /// carrying it costs no per-frame work (`domain_text_author_tests` censuses
+    /// those stores at the bus: zero across a whole life, `domain_game_over_tests`
+    /// rides the one frame that is not zero).
     ///
     /// 【P83a】that "nothing writes it" now has a store-level warrant: the bus
     /// census of `sabotage-semantic`'s `domain_text_author_tests` finds no
@@ -180,6 +187,12 @@ impl Game {
     /// page. The flag stays set: the machine still wants a key here, and the
     /// writer that clears it is the restart path inside [`Game::restart_frame`]
     /// (`$405F-$40B1`) — the board reset lives there, not at `$400E`.
+    ///
+    /// 【P86a】a caller no longer has to know this boundary exists: [`Game::tick`]
+    /// runs it on the frame whose gun-timer `DEC` ends the life, which is where
+    /// the machine runs it. Calling it by hand stays legal and idempotent, for
+    /// forensics that stop a board at `$400E` — which is what the machine
+    /// witnesses in `sabotage-semantic`'s `domain_game_over_tests` do.
     pub fn warm_init(&mut self) {
         self.snapshot.high_score =
             promote_high_score(self.snapshot.score, self.snapshot.high_score);
@@ -227,11 +240,37 @@ impl Game {
     /// from its own tables and art (records in, bytes out - see
     /// [`crate::flier_art`]), assembles the [`PageFrame`], and runs
     /// [`tick_with_screen`]. No caller, and no board, is in this path.
+    ///
+    /// 【P86a】the frame that **dies** runs the warm-init boundary
+    /// ([`Game::warm_init`]) before it returns, because the machine's does: the
+    /// gun-timer tail's `DEC` reaching zero leaves the frame body and falls into
+    /// `$400E`, and only then into the key loop at `$4044` — so at that frame
+    /// boundary the high score has already been copied and the text page already
+    /// reprinted. A [`Game`] that stopped at the frame body would be a frame
+    /// behind the board, and every caller would have to know to close the gap.
+    /// The trigger is the **rising edge** of
+    /// [`DomainSnapshot::restart_pending`], so one death means exactly one
+    /// reprint: the key loop that follows prints nothing (P82a — `$6D8C` has one
+    /// caller and it is not in a frame), and a second life's death prints again
+    /// from its own score.
+    ///
+    /// A frame body runs only where the board runs one. A session whose latch is
+    /// already raised is parked at `$4044`, where the machine has **no frame
+    /// body**: the next call there is [`Game::restart_frame`], and the
+    /// `debug_assert` says so instead of drawing a frame the board never drew.
     pub fn tick(&mut self, input: GunInput) {
+        debug_assert!(
+            !self.snapshot.restart_pending,
+            "the key loop has no frame body: answer a parked session with Game::restart_frame"
+        );
+        let was_pending = self.snapshot.restart_pending;
         let bitmaps = flier_bitmaps(&self.snapshot.fliers);
         let legs = flier_leg_arts(&self.snapshot.fliers);
         let mut frame = PageFrame::new(&mut self.page, &bitmaps, &legs);
         tick_with_screen(&mut self.snapshot, &mut frame, input);
+        if !was_pending && self.snapshot.restart_pending {
+            self.warm_init();
+        }
     }
 
     /// The restart frame: the key-loop pass, the late-entry latch, and the
@@ -400,6 +439,112 @@ mod warm_init_tests {
         assert!(
             game.text().is_some(),
             "even a spent session leaves the key loop showing a title"
+        );
+    }
+}
+
+#[cfg(test)]
+mod tick_warm_init_tests {
+    use super::*;
+
+    /// A snapshot whose **very next frame** ends the life: `$42DE == 1` is the
+    /// value whose `DEC` reaches zero, the edge the machine leaves the frame on
+    /// (`$41E8-$4204`). `paddle_prev` is the resting paddle reading so the
+    /// input step does not move the turret out from under the test.
+    fn dying_snapshot(score: Bcd16, high: Bcd16) -> DomainSnapshot {
+        DomainSnapshot {
+            score,
+            high_score: high,
+            exploding_gun_counter: 1,
+            current_gun_angle: 0x20,
+            desired_gun_angle: 0x20,
+            paddle_prev: [0x34, 0x34],
+            ..DomainSnapshot::default()
+        }
+    }
+
+    /// The whole point of P86a: nobody told the session it was game over.
+    #[test]
+    fn the_frame_that_dies_prints_the_score_it_died_with() {
+        let mut game = Game::new(
+            dying_snapshot(Bcd16::new(0x00, 0x05), Bcd16::new(0x34, 0x12)),
+            Screen::default(),
+        );
+        assert!(game.text().is_none(), "a live session has no printout");
+        game.tick(GunInput::default());
+        assert!(
+            game.snapshot().restart_pending,
+            "this setup was supposed to end the life"
+        );
+        let mut expected = TextPage::new();
+        expected.print_title(Bcd16::new(0x00, 0x05), Bcd16::new(0x34, 0x12));
+        assert_eq!(
+            game.text(),
+            Some(&expected),
+            "the death frame ran the warm-init boundary itself, from the live score"
+        );
+    }
+
+    /// The other half of the edge: a frame that does not die must not print,
+    /// or the page would flicker on a page the machine leaves untouched.
+    #[test]
+    fn a_frame_that_does_not_die_prints_nothing() {
+        let mut snapshot = dying_snapshot(Bcd16::new(0x00, 0x05), Bcd16::new(0x34, 0x12));
+        snapshot.exploding_gun_counter = 0x20; // 0x20 DEC's to 0x1F: the frame stands
+        let mut game = Game::new(snapshot, Screen::default());
+        game.tick(GunInput::default());
+        assert!(
+            !game.snapshot().restart_pending,
+            "this setup was supposed to keep the life"
+        );
+        assert!(
+            game.text().is_none(),
+            "a frame that did not die printed a page the machine never printed"
+        );
+    }
+
+    /// The reprint is **edge-triggered**, not a one-shot latch: `init_game`
+    /// clears `restart_pending` with everything else it clears, so the next
+    /// life's death prints again — from its own score, after its own copy.
+    #[test]
+    fn a_second_death_prints_again_from_the_new_live_score() {
+        let mut game = Game::new(
+            dying_snapshot(Bcd16::new(0x00, 0x05), Bcd16::new(0x34, 0x12)),
+            Screen::default(),
+        );
+        game.tick(GunInput::default());
+        let mut after_the_first_death = TextPage::new();
+        after_the_first_death.print_title(Bcd16::new(0x00, 0x05), Bcd16::new(0x34, 0x12));
+
+        // The steer key: the only writer of the latch, and it prints nothing.
+        assert_eq!(
+            game.restart_frame(
+                RestartInput {
+                    keyboard: 0xd9, // the `Y` strobe
+                    paddle_counts: [0, 0],
+                },
+                LateEntryInput { x: 0xff, a: 0x34 },
+                GunInput::default(),
+            ),
+            RestartOutcome::Restarted
+        );
+        assert!(!game.snapshot().restart_pending, "init_game owns the latch");
+        assert_eq!(
+            game.text(),
+            Some(&after_the_first_death),
+            "the key loop and the restart frame print nothing: the old printout stands"
+        );
+
+        // Life two, dying with a score that now beats the high score.
+        game.snapshot.score = Bcd16::new(0x12, 0x34);
+        game.snapshot.exploding_gun_counter = 1;
+        game.tick(GunInput::default());
+        let mut expected = TextPage::new();
+        expected.print_title(Bcd16::new(0x12, 0x34), Bcd16::new(0x12, 0x34));
+        assert_eq!(
+            game.text(),
+            Some(&expected),
+            "1234 ties and beats 1234: the copy precedes the second print too"
         );
     }
 }

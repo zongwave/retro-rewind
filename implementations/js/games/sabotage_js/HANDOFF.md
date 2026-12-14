@@ -1,5 +1,16 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-14 P86a（**死亡边界不再由调用方持有：`Game::tick` 在死掉的那一帧自己跑 `$400E`**）：★边沿触发＝`restart_pending` 的 rising edge（一次死亡恰好一次重印；keyloop 期间不重印；`init_game` 清旗后第二命再死再印）；★机器证人的改法是**少写一行**——P85a 那条 ride 删掉 `game.warm_init()` 后 460 条 semantic 仍全绿 ⇒ 重印确实发生在死亡帧内部；★`debug_assert` 钉住"keyloop 没有帧体"；★变异检验＝边沿驱动改 `false` → ride 与 2/3 域证人当场红
+
+- **为什么是这一刀**：用户五关口第 4 条（完整 `Game::tick()` 差分／域自主完成一帧）。P85a 之后 `warm_init` 仍是调用方在帧边界外补的一刀，而机器在死亡帧**内部**就跑了 `$400E-$4043`（gun-timer 尾的 `DEC` 归零落到 `$400E`，才进 `$4044` keyloop）——所以任何忘记补调的调用方都会**静默**留着一页旧文本页。"调用方记得补"正是"测试代码分别调用几个已验证函数"的形状，不是域自主运行。
+- **① 域改动（`game.rs::tick`）**：记 `was_pending` → `tick_with_screen` → `if !was_pending && restart_pending { self.warm_init(); }`。**边沿而非电平**：`restart_pending` 在整个 keyloop 保持置位而机器不重印（P82a：`$6D8C` 全反汇编唯一调用点 `$402C` 不在帧体里），电平触发会在停车的 8 帧里反复重印；`init_game` 清旗 ⇒ 第二次死亡再印一次，且高分拷贝仍先于打印。另加 `debug_assert!(!restart_pending)`：旗已置位时会话停在 `$4044`，那里机器**没有帧体**，下一 call 必须是 `Game::restart_frame`——宁可当场喊，也不画一帧机器没画过的画面（全仓 460 条 semantic 证人无一踩线）。
+- **② 机器侧证人的改动是删一行**：`a_rebooted_ride_prints_its_own_score_and_carries_both_pages_into_the_second_life` 去掉显式 `game.warm_init()`，死亡帧之后直接 `game.text()` 与 `displayed_of(&m)` 逐格相等且 `≠` boot 页；并在死亡帧**之前**每帧新增 `text().is_none()`（没死的那一帧不许印）。全绿即：帧边界上两页＋全字段仍与板逐字节相同，而域里再没有一处需要外部提示才知道 game over。
+- **③ 三条域证人（`game::tick_warm_init_tests`）**：`exploding_gun_counter = 1`（`$42DE` 的 `DEC` 归零值）⇒ 一个 `tick` 就死 ⇒ 页面 == `print_title(0500,1234)`；counter `0x20` 不死 ⇒ `text()` 仍 `None`；`restart_frame`（`$D9`）清旗后页面**保持第一次的印张**（keyloop 与 restart 帧不印）⇒ 再置 `score=1234 / counter=1` ⇒ 第二次死亡印 `print_title(1234,1234)`（边沿触发，不是一次性闩锁）。
+- **④ 变异检验**：`if false && !was_pending && ...` → `a_rebooted_ride…` 红在 `game.text()` 的 `expect`（`domain_game_over_tests.rs:271`）、`the_frame_that_dies_prints_the_score_it_died_with` 与 `a_second_death_prints_again_from_the_new_live_score` 红；恢复后全绿。
+- **没证**：重印相对死亡帧**页面**写入的先后（两条页轴，逐帧 byte-equal 只在帧边界说话）；`warm_init` 手调仍合法且幂等（取证停在 `$400E` 时用，`domain_game_over_tests` 另两条机器证人就这么用）；第二命只骑 200 帧，不到第二次死亡——多命串联的**机器侧**逐帧对账仍未做；电平/边沿在"keyloop 期间分数不变"下机器不可区分，选边沿是**模型选择**（依据＝机器在 keyloop 不印）。
+- **门禁**：fmt `--check` 净／clippy 两 crate 我名下 0 警告／**domain 369**（+3）／**semantic 460 pass＋13 ignored**（±0，本批对 semantic 只删了一行调用＋两条断言）／`golden`·`smoke`·`tape_digest` 各 1。
+- **下一刀候选**：① 多命串联（第二次死亡）机器侧整帧差分＋文本页；② 带开火输入的 ride（shells 画手进整帧差分）；③ `$81`/`$7F` 碰撞读时刻与声音门控。
+
 ## 2026-12-14 P85a（**生命周期第一次被一条 ride 走完：文本页进整帧差分，残影与临终印页原样进第二命**）：★同一个 `Game` 依次 `tick×138 → warm_init → keyloop×8 → restart_frame → tick×200`，**每个**帧边界要求 HIRES 整页 byte-equal ＋ 文本页 960 显示单元 byte-equal ＋ `diff_fields` 全空，全 ride 唯一例外是死亡帧那一条 `restart_pending`；★三件此前是推断的事现在是钉住的机器事实（印的是本命临终分数 `0500` 且 `≠`boot 页／死亡帧 HIRES 残影站过 keyloop 并原样是第二命的第一页／`init_game` 不重印⇒第二命头顶仍挂上一命的分数）；`$40DD` 闩锁在**第九条**边界复现 `(46, X=$FF, A=$34)`
 
 - **为什么是这一刀**：用户口径"每新增一条实体规则必须进域帧循环并参与整帧差分"此前只在**一命之内**执行过。P77t 的 `game_ride` 在死亡帧 `break`；`domain_game_restart_tests` 骑满两命但没有文本页可对；P83a 的"play 期零 store"与 P84a 的重印契约都是在**停着的板**上证的。缺的不是又一条画手规则，而是**生命周期跨界**——HANDOFF P85a 候选①里"死亡骑乘的页面残影必须原样进第二命初值"那半句在本批落地。

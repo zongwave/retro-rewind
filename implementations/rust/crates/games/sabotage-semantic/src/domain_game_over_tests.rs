@@ -180,7 +180,7 @@ const STEER_KEY: u8 = 0xd9;
 /// death frame's reprint prints — both from a stopped board. This witness is the
 /// grown transition: the same `Game` value rides through
 ///
-/// `tick × n → warm_init → key loop × 8 → restart_frame → tick × n`,
+/// `tick × n → key loop × 8 → restart_frame → tick × n`,
 ///
 /// and at **every** frame boundary both pages must be byte-equal to the board's
 /// and every field must agree, with exactly one exception on exactly one frame
@@ -197,11 +197,15 @@ const STEER_KEY: u8 = 0xd9;
 /// * the printout **hangs over the second life**: `init_game` does not reprint,
 ///   so the score board of a live game shows the score the last run died with.
 ///
-/// What this does **not** prove: that `warm_init` is called automatically by
-/// [`Game::tick`] (it is not — the caller still owns the boundary, and P86a's
-/// job is to remove that); what the key loop does with any key other than
-/// `$CE`/`$D9` (`domain_game_restart_tests`); and any second death — the second
-/// life is ridden 200 frames, not to a boundary.
+/// 【P86a】the ride calls **no** [`Game::warm_init`]: the reprint is asserted to
+/// be there on the death frame's own `tick`, because on the board `$400E` runs
+/// *inside* that frame, and asserted absent on every frame before it. What this
+/// still does **not** prove: the order of the reprint against the death frame's
+/// **page** writes (two different axes; the byte-equality only speaks at frame
+/// boundaries); what the key loop does with any key other than `$CE`/`$D9`
+/// (`domain_game_restart_tests`); and any second death — the second life is
+/// ridden 200 frames, not to a boundary (the edge-triggered reprint across a
+/// restart is owned by `sabotage-domain`'s `tick_warm_init_tests`).
 #[test]
 fn a_rebooted_ride_prints_its_own_score_and_carries_both_pages_into_the_second_life() {
     let score = Bcd16::new(0x00, 0x05); // 0500 < 1234: the copy must not fire
@@ -253,14 +257,18 @@ fn a_rebooted_ride_prints_its_own_score_and_carries_both_pages_into_the_second_l
             diffs.is_empty(),
             "life one frame {death_frame}: the state disagreed: {diffs:?}"
         );
+        assert!(
+            game.text().is_none(),
+            "life one frame {death_frame}: a frame that did not die printed a page"
+        );
         assert!(death_frame < 600, "the bomber wave never ended the life");
     }
 
-    // The reboot's printout, authored by the domain on the machine's own frame.
-    game.warm_init();
+    // The printout is here without anyone asking: the machine ran $400E inside
+    // the death frame, and so did the domain's tick for that frame.
     let printed = game
         .text()
-        .expect("warm init leaves a printout")
+        .expect("the death frame ran the warm-init boundary itself")
         .displayed();
     assert_eq!(
         printed,
