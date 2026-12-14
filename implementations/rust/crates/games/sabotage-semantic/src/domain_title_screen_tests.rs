@@ -42,6 +42,12 @@
 //!   change; a writer that stored back identical bytes would not show, and the
 //!   census of every store into `$0400-$07FF` across a whole tape has not been run
 //!   the way P80a did the HIRES gate census.
+//! - 【P83a】closed by `domain_text_author_tests` — and it found the writer this
+//!   bullet feared. Play really does store nothing, but the game-over frame
+//!   warm-reboots through `$400E` and re-runs the two boot printers: 1650
+//!   stores, 1096 bytes moved mid-frame, an identical page at the boundary.
+//!   The hash witness below stayed silent through a real writer; it stands as
+//!   a statement about the page's **bytes**, no longer about its stores.
 //! - `$6D8C` is only modelled as far as its own script reaches: what the machine
 //!   does with the answer to `DO YOU WANT  STEERABLE SHELLS (Y/N)?` — the key loop's
 //!   own reading of `$C000`, and the `$6D8C`-adjacent code the disassembly puts
@@ -266,6 +272,11 @@ fn the_real_instruction_stream_draws_the_same_screen() {
 /// Pin 3: one author, one pass. The text page is printed at boot and then never
 /// touched — through a life, the bomb contact that ends it, the key loop, a restart
 /// and 300 further frames.
+///
+/// 【P83a】"never touched" is true of the page's **bytes**; the death frame is a
+/// warm reboot whose printers re-store those same bytes (net zero) — the
+/// store-level form of this witness is
+/// `domain_text_author_tests::play_writes_nothing_and_only_the_death_reboot_prints`.
 #[test]
 fn nothing_prints_over_the_title_screen() {
     let mut m = boot_quiet_game(1_234);

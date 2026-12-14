@@ -40,6 +40,15 @@
 //! fused layer on and off. The reason it needed its own witness is the one named
 //! here — `print_title` calls these routines *internally* (Rust calls inside one
 //! dispatch arm), so a dispatch-level witness never sees those visits.
+//!
+//! 【P83a】the **author census is closed**: `domain_text_author_tests` wraps the
+//! machine's own bus and records every store. Boot has exactly two authors —
+//! the title script's fill pass at `$6D9C` and `output_char` at `$719E` — and
+//! play has none: no store lands in `$0400-$07FF` while a game is running. The
+//! writer a *net* witness could not see turned out to be real: the game-over
+//! frame warm-reboots through `$400E` and reprints the same page byte for byte
+//! (1650 stores, 1096 of them moving a byte mid-frame, net zero at the
+//! boundary).
 
 use crate::SemanticMachine;
 use sabotage_domain::{text_line_addr, TextPage, TEXT_PAGE_BASE, TEXT_PAGE_SIZE, TEXT_ROWS};

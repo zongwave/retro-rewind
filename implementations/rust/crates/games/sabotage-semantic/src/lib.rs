@@ -25,6 +25,8 @@ mod domain_bomb_freshness_tests;
 #[cfg(test)]
 mod domain_shrapnel_gate_freshness_tests;
 #[cfg(test)]
+mod domain_text_author_tests;
+#[cfg(test)]
 mod domain_text_page_tests;
 #[cfg(test)]
 mod domain_title_screen_tests;

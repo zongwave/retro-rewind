@@ -1,5 +1,18 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-14 P83a（**文本页作者普查闭合：store 级量具进屋，当场抓到一个 hash 证人完全看不见的净零写手——游戏结束帧机器走 WARM_INIT 热重启，把标题页原样重印一遍**）：★boot 作者恰为打印族 `$6D9C`（填充遍 960=24×40，值仅 `$A0`）+`$719E`（`output_char` 690 笔 41 值），off-screen 64 字节零 store；★10 条 live ride **play 期零 store**；★死亡帧 1650 笔、帧内 1096 字节挪动、帧边界页面逐字节相同 ⇒ P82a"作者全集未普查"闭合，并**勘正 P82a 事实⑥**：终止**伴随**重印，"不重印"只在一命之内与 `Y` 重启成立
+
+- **为什么是这一刀**：P82a 清单最后一条开放项——hash 量的是净变化，写回相同字节的写手看不见。本批把 P79a/P80a 的逐 store 口径搬到 `$0400-$07FF`。
+- **量具**（`sabotage-semantic::domain_text_author_tests`，新模块 3 证人）：`CensusBus` 包在 `Apple2Bus` 外面记录**每一条 store**（总线是 6502 store 的唯一通路），记 pc/addr/值/moved；`Census::step` 照抄 `SemanticMachine::step` 的分派并在每步前送 `cpu.pc` ⇒ 归因不需要地址表。**无辜性**＝同剧本 watch 侧 vs 普通侧逐帧 pc/sp/cycles/RAM 全等（fused/defused 两档）；**活性对照**＝同一 run 同时记 HIRES 窗口的 store 数——文本窗口的 0 只有在一页之外 loudly 非零时才有意义。
+- **★机器事实一（boot，defused opcode 级）**：文本页作者恰两个——`$6D9C`（`$6D8C` 脚本的填充遍 `LDA #$A0`/`STA ($76),Y`：960 笔＝24×40 全部可见格，值只有 `$A0`）与 `$719E`（`output_char`：690 笔、690 个不同地址、41 个值）；合计 1650 笔、1508 笔挪动字节；**off-screen 64 字节零 store**。
+- **★★机器事实二（play）**：四条种子 × {quiet, bomber wave} 的 fused ride 逐帧与孪生普通机对账 + 一条 defused 窄档 ⇒ **play 期间没有任何 store 落进窗口**。`Game::text()` 的零逐帧维护从此是 store 级结论，不只是净变化结论。
+- **★★机器事实三（本批抓到的隐藏写手）**：bomber wave 命终帧（frame 137）机器走 `$400E`（WARM_INIT）**热重启**，boot 的两个打印作者再跑一遍——defused 归因仍是 `$6D9C`/`$719E`、仍是 1650 笔、**帧内 1096 个字节挪动**、帧边界页面逐字节相同（WARM_INIT 先把分数清零再印 ⇒ 重印结果＝boot 页）。`nothing_prints_over_the_title_screen` 的 446 个边界上 hash 从未动过——**只有 store census 看得见这一帧**。**【P82a 勘正】事实⑥"终止之后不重印"**：终止（game over）恰恰伴随一次 warm-init 重印；"不重印"对一命之内和 `Y` 重启成立（Leg C：重印之后计数器站住，穿过 keyloop 停车 8 帧＋`Y` 重启＋第二命 300 帧）。
+- **★机器事实四（静态名册，listing 可复算）**：直接寻址落进 `$0400-$07FF` 的 store **0 条**，abs,x/abs,y 基址可进窗 **0 条**；可能写文本页的只剩 `(zp),Y` 共 **60 站**（$00×1、$74×5、**$76×41**、$7A×1、$7D×2、$80×2、$82×4、$8D×4），`$76` 的 41 站里 39 站是共用 `$76/$77` 指针的 HIRES 画手（页面基址 $2000-$3FFF），另 2 站即打印族。静态名册 × 动态 census ⇒ "play 期没有 store 指向文本页"是名册级结论。
+- **三条证人**：`the_census_watch_does_not_change_the_game`（量具无辜）；`the_title_screen_is_written_by_the_print_routines_and_nobody_else`（boot 作者集合＝{$6D9C,$719E}、1650/1508、960=24×40、off-screen 0）；`play_writes_nothing_and_only_the_death_reboot_prints`（Leg A 宽档零 store＋重印净零；Leg B defused 钉重印作者 opcode 级＋1096 帧内挪动；Leg C 重启零印）。
+- **没证**：不是所有 warm 重启都印出同一页（本批 rides 里 WARM_INIT 先清分数才印 ⇒ 逐字节相等；印数不同会动字节，但**作者集合**不变，钉的是作者集合）；ride 未到达的路径不排除；census 只覆盖 store，不覆盖软开关/IO 副作用；**域侧尚无 game-over→重印转移**——attract 边界现在有第二个到达点，进域是 P84 候选；`$7A/$7B` 仍是机器侧游标。
+- **下一刀候选**：① game-over→WARM_INIT 重印进域生命周期；② P80a 的 2,260 条错答接成整帧差分残差账；③ `Game::tick()` 自主整帧＋长程逐帧对账（终态）。
+- **门禁**：fmt `--check` 净／clippy 两 crate 我名下 0／domain 363／**semantic 456 pass＋13 ignored**（+3，本模块 5.3 s）／`golden`·`smoke`·`tape_digest` 各 1。远端 SHA 见 tmux。
+
 ## 2026-12-14 P82a（**attract 画面进了域：`$6D8C print_title` 的脚本作为数据入库，域第一次自己画出完整一屏**）：★`TITLE_OPS`＝一次填充遍＋27 个调用（24 条 ROM 内联字符串已入库），`TextPage::print_title` 用 P81a 的原语重放，`Game::attract` 自己产出文本页；★三条证人＝4 个高分在 `$4044` 边界 **960 个显示单元逐格相等**（含 `$78/$7E`）／**关掉融合层由真指令流跑 `$6D8C` 仍相等**／boot→一命→终止→KEYLOOP→重启→再 300 帧**文本页一字节未动**
 
 - **为什么是这一刀**：P81a 造好文本页对象与四个打印例程后，域里仍**没有一个调用者**——`domain_opening_tests` 与 `domain_text_page_tests` 的"本批不证明"里各挂着一条"文本页仍域外/attract 画面未建模"。用户口径也要求新增规则**进域的状态**而不是只停在例程层。

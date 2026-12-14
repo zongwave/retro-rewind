@@ -1807,6 +1807,9 @@ P81a 给了文本页对象和四个打印例程，但域里没有一个调用者
 本批**不**证明：文本页**作者全集仍未普查**（"净变化为 0"看不见写回相同字节的写手，未做 P79a/P80a 式逐 store 普查）；那 64 个 off-screen 字节不进域；`(Y/N)?` 之后机器怎么读答案（键循环对 `$C000` 的读法、`$6D8C` 尾段）未取证；行 ≥ 24 仍拒答；`$7A/$7B` 仍是机器侧游标。
 门禁：fmt `--check` 净／clippy 两 crate 我名下 0 警告／**domain 363**（+3）／**semantic 453 pass＋13 ignored**（+3）／`golden`·`smoke`·`tape_digest` 各 1。
 
+**—P83a 落地（文本页作者普查闭合：store 级量具＋一个净零隐藏写手当场入网）**：
+`domain_text_author_tests` 用 `CensusBus` 包住 `Apple2Bus` 记录每一条 store，无辜性（fused/defused 两档逐帧 pc/sp/cycles/RAM 与孪生普通机全等）与活性对照（同 run HIRES store>0）都过。boot 作者＝`$6D9C`（标题脚本填充遍，960=24×40，值仅 `$A0`）＋`$719E`（`output_char`，690 笔 41 值），off-screen 64 字节零 store；10 条 live ride **play 期零 store**；唯一作者事件是 game-over 帧经 `$400E` WARM_INIT 的热重启重印——1650 笔、帧内 1096 字节挪动、页面净零，hash 类证人（P82a 的 446 边界）对它全盲。**勘正 P82a 事实⑥**："终止之后不重印"不成立，终止恰伴随同页重印；"不重印"只在一命之内与 `Y` 重启成立。静态名册（listing 复算）：直接寻址入窗 store 0 条，`(zp),Y` 共 60 站（$76×41，其中 39 站是 HIRES 画手共用指针）。域后果：`Game::text()` 的零逐帧维护拿到 store 级依据；game-over→重印的生命周期转移尚未进域（下一刀候选）。门禁：domain 363／semantic 456（+3）。
+
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。
 

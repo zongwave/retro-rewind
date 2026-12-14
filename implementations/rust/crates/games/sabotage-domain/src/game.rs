@@ -140,6 +140,13 @@ impl Game {
     /// mid-game snapshot. Nothing in a frame writes it — the machine's page is the
     /// boot-time title screen for the whole life, which is why carrying it costs no
     /// per-frame work.
+    ///
+    /// 【P83a】that "nothing writes it" now has a store-level warrant: the bus
+    /// census of `sabotage-semantic`'s `domain_text_author_tests` finds no
+    /// store into `$0400-$07FF` while a game plays; the only text traffic in a
+    /// life cycle is the game-over frame's warm reboot, which re-stores the
+    /// byte-identical page. A game-over transition, when the domain grows one,
+    /// must reprint — not author — this page.
     pub fn text(&self) -> Option<&TextPage> {
         self.text.as_ref()
     }
