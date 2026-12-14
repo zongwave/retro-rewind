@@ -41,7 +41,7 @@ use crate::restart::{
     late_entry_step, restart_step_with_page, LateEntryInput, RestartInput, RestartOutcome,
 };
 use crate::score::Bcd16;
-use crate::screen::Screen;
+use crate::screen::{BombDrawLog, Screen};
 use crate::state::DomainSnapshot;
 
 /// One game session: the world a frame acts on, **owned**.
@@ -218,6 +218,26 @@ impl Game {
     #[must_use]
     pub fn page(&self) -> &Screen {
         &self.page
+    }
+
+    /// Ask the page to record the bomb drawer's merge passes
+    /// ([`Screen::bomb_draw_log`]) for the frames that follow. Recording writes
+    /// no page byte and no state field, so a session stays byte-identical with
+    /// the machine whether or not this was called.
+    pub fn arm_bomb_draw_log(&mut self) {
+        self.page.arm_bomb_draw_log();
+    }
+
+    /// Start a fresh recording window, so [`Game::bomb_draw_log`] reads one
+    /// frame's passes rather than the ride's.
+    pub fn clear_bomb_draw_log(&mut self) {
+        self.page.clear_bomb_draw_log();
+    }
+
+    /// What the current window recorded. See [`BombDrawLog`].
+    #[must_use]
+    pub fn bomb_draw_log(&self) -> BombDrawLog {
+        self.page.bomb_draw_log()
     }
 
     /// Take the world back. A witness that only reads between frames should use

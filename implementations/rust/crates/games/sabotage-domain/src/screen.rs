@@ -251,9 +251,101 @@ pub fn hires_line(row: u8) -> u16 {
 
 /// `$2000..=$3FFF` as domain state: one page, the machine's address law, the
 /// XOR merge, and the two contact tests the machine distinguishes.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub struct Screen {
     page: [u8; HIRES_PAGE_SIZE],
+    /// Observability, not page state: the merge passes this frame asked for.
+    /// Inert until [`Screen::arm_bomb_draw_log`]; excluded from equality below,
+    /// because two pages with the same bytes are the same page whoever drew them.
+    draw_log: BombDrawLog,
+}
+
+/// Two pages are equal when their bytes are. The draw log is deliberately left
+/// out of that question — see [`Screen::draw_log`].
+impl PartialEq for Screen {
+    fn eq(&self, other: &Self) -> bool {
+        self.page == other.page
+    }
+}
+
+impl Eq for Screen {}
+
+/// One arrival at the bomb drawer's merge body `$6A87`, as this frame issued it.
+///
+/// `$69D6` wraps every live record with two `jsr $6A87` calls — `$69E3`/`$69F4`
+/// erases where the record was drawn last frame with `$7F` clear, `$69FF`/`$6A0F`
+/// draws where it stands with `$7F` set — and both calls run the **same** body, so
+/// the page alone cannot tell the pair apart: an erase that re-lights the same
+/// bytes the draw would leave looks identical in the bytes, and a pass that never
+/// ran shows up only one frame late. This record is what makes the two passes and
+/// their order observable while the frame runs;
+/// `sabotage-semantic`'s `domain_leg_arrival_tests` compares it against the
+/// machine's own arrivals at `$6A87`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BombDrawArrival {
+    /// `false` = the erase pass (`$7F` clear at `$69DB`), `true` = the armed draw
+    /// pass (`$6A01 inc $7F`).
+    pub arm: bool,
+    /// `$77` at entry: the sprite's top row.
+    pub row: u8,
+    /// `Y` at entry: the sprite's left column, a page byte offset.
+    pub col: u8,
+    /// The eight bytes the pass merges, by value: [`crate::updates`] picks them
+    /// with the record's frame index, the machine picks them with `X` out of the
+    /// `$6BC7` table, so comparing bytes is the comparison that means something.
+    pub sprite: [u8; 8],
+}
+
+impl BombDrawArrival {
+    const EMPTY: Self = Self {
+        arm: false,
+        row: 0,
+        col: 0,
+        sprite: [0; 8],
+    };
+}
+
+/// Two passes for each of the game's two bomb records: the most one frame can
+/// issue, so this window holds a whole frame without an allocator and
+/// [`BombDrawLog::overflow`] is an invariant rather than a growth path.
+pub const BOMB_DRAW_LOG_CAPACITY: usize = 2 * crate::BOMB_SLOTS;
+
+/// A fixed window over one frame's [`BombDrawArrival`]s, in issue order.
+#[derive(Clone, Copy, Debug)]
+pub struct BombDrawLog {
+    entries: [BombDrawArrival; BOMB_DRAW_LOG_CAPACITY],
+    len: usize,
+    armed: bool,
+    overflow: usize,
+}
+
+impl BombDrawLog {
+    const EMPTY: Self = Self {
+        entries: [BombDrawArrival::EMPTY; BOMB_DRAW_LOG_CAPACITY],
+        len: 0,
+        armed: false,
+        overflow: 0,
+    };
+
+    /// The frame's passes in the order they were issued.
+    #[must_use]
+    pub fn arrivals(&self) -> &[BombDrawArrival] {
+        &self.entries[..self.len]
+    }
+
+    /// Whether anything was recorded this window: a disarmed log always reads
+    /// empty, so a witness that forgot to arm itself sees silence, not noise.
+    #[must_use]
+    pub fn is_armed(&self) -> bool {
+        self.armed
+    }
+
+    /// Arrivals beyond [`BOMB_DRAW_LOG_CAPACITY`] — a frame that drew more times
+    /// than `$69D6` has records to draw. Zero is the only sane reading.
+    #[must_use]
+    pub fn overflow(&self) -> usize {
+        self.overflow
+    }
 }
 
 impl Default for Screen {
@@ -730,6 +822,7 @@ impl Screen {
     pub const fn new() -> Self {
         Screen {
             page: [0; HIRES_PAGE_SIZE],
+            draw_log: BombDrawLog::EMPTY,
         }
     }
 
@@ -741,7 +834,52 @@ impl Screen {
         }
         let mut page = [0u8; HIRES_PAGE_SIZE];
         page.copy_from_slice(bytes);
-        Some(Screen { page })
+        Some(Screen {
+            page,
+            draw_log: BombDrawLog::EMPTY,
+        })
+    }
+
+    /// Start recording the bomb drawer's merge passes. The recorder changes no
+    /// byte and no state — it only copies what [`Screen::bomb_pass`] was asked —
+    /// but it is opt-in so that ordinary callers pay nothing for it.
+    pub fn arm_bomb_draw_log(&mut self) {
+        self.draw_log.armed = true;
+    }
+
+    /// Drop this window's arrivals (the recorder stays armed). Call it once per
+    /// frame to make [`Screen::bomb_draw_log`] a per-frame statement.
+    pub fn clear_bomb_draw_log(&mut self) {
+        self.draw_log.len = 0;
+        self.draw_log.overflow = 0;
+    }
+
+    /// What the current window recorded. See [`BombDrawLog`].
+    #[must_use]
+    pub fn bomb_draw_log(&self) -> BombDrawLog {
+        self.draw_log
+    }
+
+    /// The recorder's one write, from the caller that knows which pass this is.
+    /// [`crate::updates::bomb_sprite_passes`] is that caller: it owns the
+    /// `old_status`/`status` gates that decide whether `$69F4`/`$6A0F` runs at
+    /// all, and it holds the sprite bytes, so nothing outside it can answer the
+    /// question without re-deriving the gates somewhere else.
+    pub(crate) fn record_bomb_draw(&mut self, arm: bool, row: u8, col: u8, sprite: &[u8; 8]) {
+        if !self.draw_log.armed {
+            return;
+        }
+        if self.draw_log.len == BOMB_DRAW_LOG_CAPACITY {
+            self.draw_log.overflow += 1;
+            return;
+        }
+        self.draw_log.entries[self.draw_log.len] = BombDrawArrival {
+            arm,
+            row,
+            col,
+            sprite: *sprite,
+        };
+        self.draw_log.len += 1;
     }
 
     /// The page as bytes, for a renderer or a diff.

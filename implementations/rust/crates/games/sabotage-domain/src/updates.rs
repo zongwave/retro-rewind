@@ -441,11 +441,15 @@ pub fn bomb_sprite_passes(page: &mut Screen, bombs: &[Bomb; BOMB_SLOTS]) -> [boo
     for (slot, bomb) in bombs.iter().enumerate() {
         // `$69E3`/`$69F4`: erase where the record was drawn last frame.
         if bomb.old_status != 0 {
-            page.bomb_pass(bomb.old_y, bomb.old_x_hi, bomb_image(bomb.old_x_lo));
+            let image = bomb_image(bomb.old_x_lo);
+            page.record_bomb_draw(false, bomb.old_y, bomb.old_x_hi, image);
+            page.bomb_pass(bomb.old_y, bomb.old_x_hi, image);
         }
         // `$69FF`/`$6A0F`: draw where the record stands now, armed.
         if bomb.status != 0 {
-            flags[slot] = page.bomb_pass(bomb.y, bomb.x_hi, bomb_image(bomb.x_lo));
+            let image = bomb_image(bomb.x_lo);
+            page.record_bomb_draw(true, bomb.y, bomb.x_hi, image);
+            flags[slot] = page.bomb_pass(bomb.y, bomb.x_hi, image);
         }
     }
     flags
@@ -9610,5 +9614,92 @@ mod bomb_scan_frame_tests {
             expected.video_contact[0],
             "the lit byte has to be a contact, or this compared two no-op frames"
         );
+    }
+}
+/// The recorder [`Screen::arm_bomb_draw_log`] switches on beside
+/// [`bomb_sprite_passes`]: what it must witness, and what it must never touch.
+#[cfg(test)]
+mod bomb_draw_log_tests {
+    use super::*;
+
+    /// A record that moved since the frame head: old triple and live triple
+    /// differ in all three places (and use different animation frames, since the
+    /// record's low x is also the index into the 7-frame cursor table), so the
+    /// erase and the draw cannot be confused with each other.
+    fn moved(old_y: u8, old_col: u8, y: u8, col: u8) -> Bomb {
+        Bomb {
+            old_status: 1,
+            old_x_lo: 5,
+            old_x_hi: old_col,
+            old_y,
+            status: 2,
+            x_lo: 2,
+            x_hi: col,
+            y,
+            velocity_index: 0,
+        }
+    }
+
+    /// The recorder is a witness, not a writer: the page it leaves is
+    /// byte-identical armed or unarmed, every answer it returns is the same, and
+    /// what it records is the order the machine issues — per record the
+    /// `$69E3`/`$69F4` erase of where the record *was*, then the `$69FF`/`$6A0F`
+    /// draw of where it *is*, slot 0 before slot 1.
+    #[test]
+    fn the_bomb_recorder_sees_the_issue_order_and_writes_no_byte() {
+        let mut bombs = [Bomb::default(); BOMB_SLOTS];
+        bombs[0] = moved(50, 20, 56, 22);
+        bombs[1] = Bomb {
+            status: 3,
+            x_lo: 3,
+            x_hi: 24,
+            y: 60,
+            ..Bomb::default()
+        };
+
+        let mut plain = Screen::new();
+        let plain_flags = bomb_sprite_passes(&mut plain, &bombs);
+        let mut armed = Screen::new();
+        armed.arm_bomb_draw_log();
+        let armed_flags = bomb_sprite_passes(&mut armed, &bombs);
+
+        assert_eq!(plain_flags, armed_flags, "the recorder changes no answer");
+        assert_eq!(armed.page(), plain.page(), "the recorder writes no byte");
+        assert!(
+            plain.bomb_draw_log().arrivals().is_empty(),
+            "an unarmed screen records nothing at all"
+        );
+
+        let log = armed.bomb_draw_log();
+        assert_eq!(
+            log.overflow(),
+            0,
+            "both slots' full pair of passes must fit the fixed window"
+        );
+        let seen: Vec<(bool, u8, u8)> = log
+            .arrivals()
+            .iter()
+            .map(|a| (a.arm, a.row, a.col))
+            .collect();
+        assert_eq!(
+            seen,
+            vec![(false, 50, 20), (true, 56, 22), (true, 60, 24)],
+            "erase-then-draw per record, slot order, and a record with no old_status \
+             draws without erasing"
+        );
+        assert_eq!(
+            log.arrivals()[0].sprite,
+            *bomb_image(bombs[0].old_x_lo),
+            "the erase arrival carries the sprite the erase merged, which comes from \
+             the old x, not the live one"
+        );
+        assert_eq!(
+            log.arrivals()[1].sprite,
+            *bomb_image(bombs[0].x_lo),
+            "the draw arrival carries the live sprite"
+        );
+        // The window is a per-frame statement, not a growing one.
+        armed.clear_bomb_draw_log();
+        assert!(armed.bomb_draw_log().arrivals().is_empty());
     }
 }

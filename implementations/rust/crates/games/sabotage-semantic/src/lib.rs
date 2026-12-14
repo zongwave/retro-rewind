@@ -64,6 +64,8 @@ mod domain_gun_swing_tests;
 #[cfg(test)]
 mod domain_gun_timer_tests;
 #[cfg(test)]
+mod domain_leg_arrival_tests;
+#[cfg(test)]
 mod domain_opening_tests;
 #[cfg(test)]
 mod domain_page_long_sweep_tests;
@@ -157,6 +159,13 @@ pub struct SemanticMachine {
     pub bus: Apple2Bus,
     fb: Vec<u8>,
     code_mask: Box<[u8; 0xc000]>,
+    /// Observation switch: when set, [`SemanticMachine::step`] skips the fused
+    /// routine layer and runs every routine out of RAM through the generated
+    /// stream and the interpreter. Same RAM, same page, same instructions — the
+    /// layer is a speed-up, not a semantics — but the program counter now visits
+    /// every address the fused arm used to swallow, which is what a leg-arrival
+    /// census needs. Off by default; a witness that turns it on must say why.
+    defused: bool,
 }
 
 impl Default for SemanticMachine {
@@ -195,6 +204,7 @@ impl SemanticMachine {
             bus,
             fb: vec![0u8; apple2_machine::video::W * apple2_machine::video::H * 4],
             code_mask,
+            defused: false,
         }
     }
 
@@ -203,12 +213,18 @@ impl SemanticMachine {
     /// machine's `step()`).
     #[inline]
     pub fn step(&mut self) {
-        if semantic_routines::dispatch(&mut self.cpu, &mut self.bus) {
+        if !self.defused && semantic_routines::dispatch(&mut self.cpu, &mut self.bus) {
             return;
         }
         if !generated::dispatch(&mut self.cpu, &mut self.bus) {
             self.cpu.step(&mut self.bus);
         }
+    }
+
+    /// Run the machine with (`true`) or without (`false`) the fused routine
+    /// layer, and report the previous setting. See the `defused` field.
+    pub fn defuse_routines(&mut self, on: bool) -> bool {
+        std::mem::replace(&mut self.defused, on)
     }
 
     /// Step until `pred(pc)` is true; returns the instruction count.
