@@ -1,0 +1,26 @@
+BASE     judge  base                 绿
+CAUGHT   judge  droprow              ['[tape_advL4] L0 数据行数==meta.counts.rows==counts.D（1934/1935/1935）']
+CAUGHT   judge  countspoison         ['[tape_advL4] L0 数据行数==meta.counts.rows==counts.D（1935/1934/1935）']
+CAUGHT   judge  icback               ['[tape_advL4] L0 ic 非减（26916934..114556528）']
+CAUGHT   judge  thetapoison          ['[tape_advL4] L1 theta == 判据自带 ROM 表[$81EC].y == romTheta（不符 1／1935 笔）']
+CAUGHT   judge  ypoison              ['[tape_advL4] L1 theta == 判据自带 ROM 表[$81EC].y == romTheta（不符 1／1935 笔）']
+CAUGHT   judge  tblpoison            ['[tape_advL4] L1 通道件自带表==判据常量（跨侧证人）']
+CAUGHT   judge  lwvpoison            ['[tape_advL4] L2 lwV==y（读到的就是该格最近一笔写）']
+CAUGHT   judge  oseypoison           ['[tape_advL4] L2 每笔 oseq==rseq（同槽在途读＝全局最后一笔读）']
+CAUGHT   judge  duprseq              ['[tape_advL4] L2 rseq 全局唯一（重复 1）']
+CAUGHT   judge  cellpoison           ['[tape_advL4] L3 cell==$030F+slot（不符 1）']
+CAUGHT   judge  slotpoison           ['[tape_advL4] L3 slot∈0..6（越界 1）']
+CAUGHT   judge  srcshaoff            ['[tape_advL4] L5 源流 sha 在 p5b84_checksums.txt 的 input: 行里（000000000000…）']
+REGISTER judge  thetapoison-notheta  摘一条腿后另一条独立腿仍红：['[tape_advL4] L4 θ 取值集合==[0, 32, 64, 96, 128, 160, 192, 224]（实 [0, 32, 64, 96, 128, 160, 161, 192, 224]）']
+REGISTER judge  srcshaoff-nosrc      摘腿后确实转绿（这条腿不是摆设）
+REGISTER judge  thetapoison-nopin    摘一条腿后另一条独立腿仍红：['[tape_advL4] L1 theta == 判据自带 ROM 表[$81EC].y == romTheta（不符 1／1935 笔）']
+REGISTER judge  oseypoison-nopin     摘一条腿后另一条独立腿仍红：['[tape_advL4] L2 每笔 oseq==rseq（同槽在途读＝全局最后一笔读）']
+CAUGHT   tool   tool-theta           ['[闸门] V1 无配对=0 V2 表不符=1 V4 格/序=0/0 V5 读不新鲜=0 oseq!=rseq=0']
+CAUGHT   tool   tool-rseq            ['[闸门] V1 无配对=1 V2 表不符=0 V4 格/序=0/0 V5 读不新鲜=0 oseq!=rseq=0']
+CAUGHT   tool   tool-gap             ['[闸门] V1 无配对=0 V2 表不符=0 V4 格/序=0/0 V5 读不新鲜=1 oseq!=rseq=0']
+CAUGHT   tool   tool-cell            ['[闸门] V1 无配对=0 V2 表不符=0 V4 格/序=1/0 V5 读不新鲜=0 oseq!=rseq=0']
+CAUGHT   tool   tool-metatbl         ['if(!eq16(meta.tbl81ec,T81EC)) throw new Error("V3 不符：源流 tbl81ec 与 ROM 现取不同");']
+VACUOUS  tool   tool-unrel-I         数据行逐字节同＋meta 除源流 sha 外同＝通道件只看 [R]/[D] 两型行，这一型按构造看不见
+VACUOUS  tool   tool-unrel-W         数据行逐字节同＋meta 除源流 sha 外同＝通道件只看 [R]/[D] 两型行，这一型按构造看不见
+[电池] BASE=1 CAUGHT=17 REGISTER=4 VACUOUS=2
+[结论] BAD/MISSED=0

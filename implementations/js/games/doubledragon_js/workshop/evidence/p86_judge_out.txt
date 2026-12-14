@@ -1,0 +1,68 @@
+── 汇总 ──
+  tape_advL4 {"f": 2530, "l": 11186, "rows": 1935, "slots": [0], "theta": [0, 32, 64, 96, 128, 160, 192, 224], "y": [1, 2, 3, 4, 5, 6, 7, 8], "z": [0, 205]}
+  tape_play_l12 {"f": 2530, "l": 13175, "rows": 1454, "slots": [0], "theta": [0, 32, 64, 96, 128, 160, 192, 224], "y": [1, 2, 3, 4, 5, 6, 7, 8], "z": [0, 81]}
+  tape_2p {"f": 3312, "l": 10998, "rows": 1030, "slots": [0, 1], "theta": [0, 64, 192], "y": [0, 3, 7], "z": [656, 0]}
+PASS [tape_advL4] L0 meta 首行且 schema=dd2-load-channel/v1
+PASS [tape_advL4] L0 meta.tape==tape_advL4
+PASS [tape_advL4] L0 meta.frames==11200
+PASS [tape_advL4] L0 数据行数==meta.counts.rows==counts.D（1935/1935/1935）
+PASS [tape_advL4] L0 s 严格递增
+PASS [tape_advL4] L0 ic 非减（26916934..114556528）
+PASS [tape_advL4] L1 theta == 判据自带 ROM 表[$81EC].y == romTheta（不符 0／1935 笔）
+PASS [tape_advL4] L1 y∈0..15（越界 0）
+PASS [tape_advL4] L1 通道件自带表==判据常量（跨侧证人）
+PASS [tape_advL4] L2 rseq 全局唯一（重复 0）
+PASS [tape_advL4] L2 每笔 oseq==rseq（同槽在途读＝全局最后一笔读）
+PASS [tape_advL4] L2 lwV==y（读到的就是该格最近一笔写）
+PASS [tape_advL4] L2 y 写手站带内唯一==ph$186e9（实为 {'ph$186e9': 1935}）
+PASS [tape_advL4] L3 cell==$030F+slot（不符 0）
+PASS [tape_advL4] L3 slot∈0..6（越界 0）
+PASS [tape_advL4] L4 笔数==P5b84 的 [D] 钉值 1935（实 1935）
+PASS [tape_advL4] L4 槽覆盖==[0]（实 [0]）
+PASS [tape_advL4] L4 θ=0 两档==(0, 205)（实 (0,205)）
+PASS [tape_advL4] L4 y 取值域==[1, 2, 3, 4, 5, 6, 7, 8]（实 [1, 2, 3, 4, 5, 6, 7, 8]）
+PASS [tape_advL4] L4 θ 取值集合==[0, 32, 64, 96, 128, 160, 192, 224]（实 [0, 32, 64, 96, 128, 160, 192, 224]）
+PASS [tape_advL4] L5 源流 sha 在 p5b84_checksums.txt 的 input: 行里（63a578323e0c…）
+PASS [tape_play_l12] L0 meta 首行且 schema=dd2-load-channel/v1
+PASS [tape_play_l12] L0 meta.tape==tape_play_l12
+PASS [tape_play_l12] L0 meta.frames==13200
+PASS [tape_play_l12] L0 数据行数==meta.counts.rows==counts.D（1454/1454/1454）
+PASS [tape_play_l12] L0 s 严格递增
+PASS [tape_play_l12] L0 ic 非减（26916934..132973811）
+PASS [tape_play_l12] L1 theta == 判据自带 ROM 表[$81EC].y == romTheta（不符 0／1454 笔）
+PASS [tape_play_l12] L1 y∈0..15（越界 0）
+PASS [tape_play_l12] L1 通道件自带表==判据常量（跨侧证人）
+PASS [tape_play_l12] L2 rseq 全局唯一（重复 0）
+PASS [tape_play_l12] L2 每笔 oseq==rseq（同槽在途读＝全局最后一笔读）
+PASS [tape_play_l12] L2 lwV==y（读到的就是该格最近一笔写）
+PASS [tape_play_l12] L2 y 写手站带内唯一==ph$186e9（实为 {'ph$186e9': 1454}）
+PASS [tape_play_l12] L3 cell==$030F+slot（不符 0）
+PASS [tape_play_l12] L3 slot∈0..6（越界 0）
+PASS [tape_play_l12] L4 笔数==P5b84 的 [D] 钉值 1454（实 1454）
+PASS [tape_play_l12] L4 槽覆盖==[0]（实 [0]）
+PASS [tape_play_l12] L4 θ=0 两档==(0, 81)（实 (0,81)）
+PASS [tape_play_l12] L4 y 取值域==[1, 2, 3, 4, 5, 6, 7, 8]（实 [1, 2, 3, 4, 5, 6, 7, 8]）
+PASS [tape_play_l12] L4 θ 取值集合==[0, 32, 64, 96, 128, 160, 192, 224]（实 [0, 32, 64, 96, 128, 160, 192, 224]）
+PASS [tape_play_l12] L5 源流 sha 在 p5b84_checksums.txt 的 input: 行里（6ef9402a2393…）
+PASS [tape_2p] L0 meta 首行且 schema=dd2-load-channel/v1
+PASS [tape_2p] L0 meta.tape==tape_2p
+PASS [tape_2p] L0 meta.frames==11000
+PASS [tape_2p] L0 数据行数==meta.counts.rows==counts.D（1030/1030/1030）
+PASS [tape_2p] L0 s 严格递增
+PASS [tape_2p] L0 ic 非减（34165698..105550464）
+PASS [tape_2p] L1 theta == 判据自带 ROM 表[$81EC].y == romTheta（不符 0／1030 笔）
+PASS [tape_2p] L1 y∈0..15（越界 0）
+PASS [tape_2p] L1 通道件自带表==判据常量（跨侧证人）
+PASS [tape_2p] L2 rseq 全局唯一（重复 0）
+PASS [tape_2p] L2 每笔 oseq==rseq（同槽在途读＝全局最后一笔读）
+PASS [tape_2p] L2 lwV==y（读到的就是该格最近一笔写）
+PASS [tape_2p] L2 y 写手站带内唯一==ph$186e9（实为 {'ph$186e9': 1030}）
+PASS [tape_2p] L3 cell==$030F+slot（不符 0）
+PASS [tape_2p] L3 slot∈0..6（越界 0）
+PASS [tape_2p] L4 笔数==P5b84 的 [D] 钉值 1030（实 1030）
+PASS [tape_2p] L4 槽覆盖==[0, 1]（实 [0, 1]）
+PASS [tape_2p] L4 θ=0 两档==(656, 0)（实 (656,0)）
+PASS [tape_2p] L4 y 取值域==[0, 3, 7]（实 [0, 3, 7]）
+PASS [tape_2p] L4 θ 取值集合==[0, 64, 192]（实 [0, 64, 192]）
+PASS [tape_2p] L5 源流 sha 在 p5b84_checksums.txt 的 input: 行里（61a2ada78389…）
+[结论] FAIL=0
