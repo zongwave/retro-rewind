@@ -1,0 +1,136 @@
+[带 tape_advL4] W=6441 own=2828 R=1935 C=1935 D=1935 G=1947 N=2050 K=2828 S=1670 站=9 发起=ph$18081 跨工具=p83 ph$181bd=1935 ≡ 本批 [D]=1935
+   站 ph$1820c    dec $0430,X        alias       312 笔 → timer80_state_gate_8207
+   站 ph$18232    dec $0430,X        alias       390 笔 → timer40_state_gate_822d
+   站 ph$18427    dec $0432,X        alias         2 笔 → countdown_tick_8422
+   站 ph$184b3    sta $0430,X        alias        73 笔 → slot_selector_a_845c
+   站 ph$186e9    sta $042c,X        own        2828 笔 → slot_script_index_86df
+   站 ph$186f9    sta $042e,X        alias      1577 笔 → slot_script_index_86df
+   站 ph$18701    sta $042e,X        alias      1251 笔 → slot_flag_c0_86fd
+   站 ph$1ee59    sty $0432          scalar        1 笔 → attract_screen_init_ee28
+   站 ph$1fd7b    sta ($4),Y         indirect      7 笔 → page4_fill_shift
+[带 tape_play_l12] W=8227 own=3530 R=1454 C=1454 D=1454 G=1536 N=1731 K=3530 S=1330 站=9 发起=ph$18081 跨工具=p83 ph$181bd=1454 ≡ 本批 [D]=1454
+   站 ph$08a97    dec $0432,X        alias         4 笔 → slot_service_main_8a5d
+   站 ph$1820c    dec $0430,X        alias       542 笔 → timer80_state_gate_8207
+   站 ph$18232    dec $0430,X        alias       492 笔 → timer40_state_gate_822d
+   站 ph$184b3    sta $0430,X        alias       121 笔 → slot_selector_a_845c
+   站 ph$186e9    sta $042c,X        own        3530 笔 → slot_script_index_86df
+   站 ph$186f9    sta $042e,X        alias      2151 笔 → slot_script_index_86df
+   站 ph$18701    sta $042e,X        alias      1379 笔 → slot_flag_c0_86fd
+   站 ph$1ee59    sty $0432          scalar        1 笔 → attract_screen_init_ee28
+   站 ph$1fd7b    sta ($4),Y         indirect      7 笔 → page4_fill_shift
+[带 tape_2p] W=15900 own=7930 R=1030 C=1030 D=1030 G=2561 N=2590 K=7930 S=374 站=9 发起=ph$18081 跨工具=p83 ph$181bd=1030 ≡ 本批 [D]=1030
+   站 ph$08a97    dec $0432,X        alias         2 笔 → slot_service_main_8a5d
+   站 ph$1820c    dec $0430,X        alias         4 笔 → timer80_state_gate_8207
+   站 ph$18232    dec $0430,X        alias        22 笔 → timer40_state_gate_822d
+   站 ph$184b3    sta $0430,X        alias         4 笔 → slot_selector_a_845c
+   站 ph$186e9    sta $042c,X        own        7930 笔 → slot_script_index_86df
+   站 ph$186f9    sta $042e,X        alias      6270 笔 → slot_script_index_86df
+   站 ph$18701    sta $042e,X        alias      1660 笔 → slot_flag_c0_86fd
+   站 ph$1ee59    sty $0432          scalar        1 笔 → attract_screen_init_ee28
+   站 ph$1fd7b    sta ($4),Y         indirect      7 笔 → page4_fill_shift
+[合计] C=4419 D=4419 G=6044 K=14288 N=6371 R=4419 S=3374 W=30568 own=14288
+[θ 链路] $E2,x&$0F →tbl$8705→ $042C,x →tbl$81EC→ $030F,x（角度单元）；门＝$042C,x 是否非零
+PASS 名册未归属=0（名册 11 站）
+PASS [tape_advL4] L0 meta 首行＋schema
+PASS [tape_advL4] L0 tape/frames 对（tape_advL4/11200）
+PASS [tape_advL4] L0 三张表字节入档
+PASS [tape_advL4] L0 流序号连续（事件 39343 条，洞 0）
+PASS [tape_advL4] L1 反解未决=0（[W] 6441 笔）
+PASS [tape_advL4] L1 名册未覆盖写手=0（站 9 个）
+PASS [tape_advL4] L1 事件名==名册名（不符 0）
+PASS [tape_advL4] L1 形态重算==事件 chan（不符 0）
+PASS [tape_advL4] L1 own 笔 addr−$042C==slot（不符 0）
+PASS [tape_advL4] L2 值源独立复算 不符=0（可算 6441/6441 笔）
+PASS [tape_advL4] L2 每笔非 poke 写都有来源模型（缺口 0）
+PASS [tape_advL4] L2 两套来源模型（JS SRC 表／判据复算）预测相符（不符 0/6441）
+PASS [tape_advL4] L3 门读时刻咬合 gap==0 且 y==最近写入（违例 0/0）
+PASS [tape_advL4] L3 门后路径无歧义（歧义 0）
+PASS [tape_advL4] L3 门语义违例=0（[G] 1947 次；taken/fall {'ph$18169=fall': 103, 'ph$18179=taken': 1818, 'ph$18179=fall': 12, 'ph$18169=taken': 14}）
+PASS [tape_advL4] L3 恒等 G@18179.taken==C@ph$18180（1818 vs 1818）
+PASS [tape_advL4] L3 恒等 G@18169.fall==C@ph$1816f（103 vs 103）
+PASS [tape_advL4] L3 恒等 G@18179.fall==N@f179（12 vs 12）
+PASS [tape_advL4] L3 每个门读都有唯一门后路径（无路径/歧义/异路 0）
+[OBS] [tape_advL4] L3 门后到站总数 N={'f169': 103, 't169': 117, 't179': 1818, 'f179': 12}（t169 也是 ph$1816f 那条 JSR 的落点，到站数不是路径数，不作恒等）
+PASS [tape_advL4] L3 每笔 [R] 都有前置 [C]（孤儿读 0）
+PASS [tape_advL4] L3 门控站（ph$1816f／ph$18180）带内零笔 y==0（违例 0/1921）
+[OBS] [tape_advL4] L3 无门站 ph$18283 的 y==0 直写 {} 笔（该站不经 $042C,x 门；门只管两站，不管三站）
+PASS [tape_advL4] L4 读时刻 y==现场==最近写入 且 gap==0（违例 0/1935）
+PASS [tape_advL4] L4 独立复算 romv==tbl81EC[y]（不符 0）
+PASS [tape_advL4] L4 落地腿配对且落格值==查表值（坏 0/1935；跨帧配对 2）
+PASS [tape_advL4] L4 配对身份 [D].rseq==[R].s（不符 0/1935）
+PASS [tape_advL4] L4 跨帧配对必有帧边界切段证人 [B]（缺证人 0/2）
+[OBS] [tape_advL4] L4 跨帧配对 2 例，其中中断入口早于落地的 1 例（[B] 2 条／[I] 16665 条）
+PASS [tape_advL4] L4 计数恒等 R==E==D（1935/1935/1935）
+PASS [tape_advL4] L4 ΣC==R（1935 vs 1935）
+PASS [tape_advL4] L5 装载站发起方在名册内（越名册 0）
+PASS [tape_advL4] L5 [K] 笔数==own 写笔数（2828 vs 2828）
+PASS [tape_advL4] X 跨工具证人 p83 ph$181bd=1935 ≡ 本批 [D]=1935
+PASS [tape_play_l12] L0 meta 首行＋schema
+PASS [tape_play_l12] L0 tape/frames 对（tape_play_l12/13200）
+PASS [tape_play_l12] L0 三张表字节入档
+PASS [tape_play_l12] L0 流序号连续（事件 42289 条，洞 0）
+PASS [tape_play_l12] L1 反解未决=0（[W] 8227 笔）
+PASS [tape_play_l12] L1 名册未覆盖写手=0（站 9 个）
+PASS [tape_play_l12] L1 事件名==名册名（不符 0）
+PASS [tape_play_l12] L1 形态重算==事件 chan（不符 0）
+PASS [tape_play_l12] L1 own 笔 addr−$042C==slot（不符 0）
+PASS [tape_play_l12] L2 值源独立复算 不符=0（可算 8227/8227 笔）
+PASS [tape_play_l12] L2 每笔非 poke 写都有来源模型（缺口 0）
+PASS [tape_play_l12] L2 两套来源模型（JS SRC 表／判据复算）预测相符（不符 0/8227）
+PASS [tape_play_l12] L3 门读时刻咬合 gap==0 且 y==最近写入（违例 0/0）
+PASS [tape_play_l12] L3 门后路径无歧义（歧义 0）
+PASS [tape_play_l12] L3 门语义违例=0（[G] 1536 次；taken/fall {'ph$18169=fall': 195, 'ph$18179=taken': 1209, 'ph$18179=fall': 45, 'ph$18169=taken': 87}）
+PASS [tape_play_l12] L3 恒等 G@18179.taken==C@ph$18180（1209 vs 1209）
+PASS [tape_play_l12] L3 恒等 G@18169.fall==C@ph$1816f（195 vs 195）
+PASS [tape_play_l12] L3 恒等 G@18179.fall==N@f179（45 vs 45）
+PASS [tape_play_l12] L3 每个门读都有唯一门后路径（无路径/歧义/异路 0）
+[OBS] [tape_play_l12] L3 门后到站总数 N={'f169': 195, 't169': 282, 't179': 1209, 'f179': 45}（t169 也是 ph$1816f 那条 JSR 的落点，到站数不是路径数，不作恒等）
+PASS [tape_play_l12] L3 每笔 [R] 都有前置 [C]（孤儿读 0）
+PASS [tape_play_l12] L3 门控站（ph$1816f／ph$18180）带内零笔 y==0（违例 0/1404）
+[OBS] [tape_play_l12] L3 无门站 ph$18283 的 y==0 直写 {} 笔（该站不经 $042C,x 门；门只管两站，不管三站）
+PASS [tape_play_l12] L4 读时刻 y==现场==最近写入 且 gap==0（违例 0/1454）
+PASS [tape_play_l12] L4 独立复算 romv==tbl81EC[y]（不符 0）
+PASS [tape_play_l12] L4 落地腿配对且落格值==查表值（坏 0/1454；跨帧配对 0）
+PASS [tape_play_l12] L4 配对身份 [D].rseq==[R].s（不符 0/1454）
+PASS [tape_play_l12] L4 跨帧配对必有帧边界切段证人 [B]（缺证人 0/0）
+[OBS] [tape_play_l12] L4 跨帧配对 0 例，其中中断入口早于落地的 0 例（[B] 0 条／[I] 20119 条）
+PASS [tape_play_l12] L4 计数恒等 R==E==D（1454/1454/1454）
+PASS [tape_play_l12] L4 ΣC==R（1454 vs 1454）
+PASS [tape_play_l12] L5 装载站发起方在名册内（越名册 0）
+PASS [tape_play_l12] L5 [K] 笔数==own 写笔数（3530 vs 3530）
+PASS [tape_play_l12] X 跨工具证人 p83 ph$181bd=1454 ≡ 本批 [D]=1454
+PASS [tape_2p] L0 meta 首行＋schema
+PASS [tape_2p] L0 tape/frames 对（tape_2p/11000）
+PASS [tape_2p] L0 三张表字节入档
+PASS [tape_2p] L0 流序号连续（事件 52338 条，洞 0）
+PASS [tape_2p] L1 反解未决=0（[W] 15900 笔）
+PASS [tape_2p] L1 名册未覆盖写手=0（站 9 个）
+PASS [tape_2p] L1 事件名==名册名（不符 0）
+PASS [tape_2p] L1 形态重算==事件 chan（不符 0）
+PASS [tape_2p] L1 own 笔 addr−$042C==slot（不符 0）
+PASS [tape_2p] L2 值源独立复算 不符=0（可算 15900/15900 笔）
+PASS [tape_2p] L2 每笔非 poke 写都有来源模型（缺口 0）
+PASS [tape_2p] L2 两套来源模型（JS SRC 表／判据复算）预测相符（不符 0/15900）
+PASS [tape_2p] L3 门读时刻咬合 gap==0 且 y==最近写入（违例 0/0）
+PASS [tape_2p] L3 门后路径无歧义（歧义 0）
+PASS [tape_2p] L3 门语义违例=0（[G] 2561 次；taken/fall {'ph$18169=taken': 2234, 'ph$18169=fall': 29, 'ph$18179=taken': 289, 'ph$18179=fall': 9}）
+PASS [tape_2p] L3 恒等 G@18179.taken==C@ph$18180（289 vs 289）
+PASS [tape_2p] L3 恒等 G@18169.fall==C@ph$1816f（29 vs 29）
+PASS [tape_2p] L3 恒等 G@18179.fall==N@f179（9 vs 9）
+PASS [tape_2p] L3 每个门读都有唯一门后路径（无路径/歧义/异路 0）
+[OBS] [tape_2p] L3 门后到站总数 N={'t169': 2263, 'f169': 29, 't179': 289, 'f179': 9}（t169 也是 ph$1816f 那条 JSR 的落点，到站数不是路径数，不作恒等）
+PASS [tape_2p] L3 每笔 [R] 都有前置 [C]（孤儿读 0）
+PASS [tape_2p] L3 门控站（ph$1816f／ph$18180）带内零笔 y==0（违例 0/318）
+[OBS] [tape_2p] L3 无门站 ph$18283 的 y==0 直写 {'ph$18283': 656} 笔（该站不经 $042C,x 门；门只管两站，不管三站）
+PASS [tape_2p] L4 读时刻 y==现场==最近写入 且 gap==0（违例 0/1030）
+PASS [tape_2p] L4 独立复算 romv==tbl81EC[y]（不符 0）
+PASS [tape_2p] L4 落地腿配对且落格值==查表值（坏 0/1030；跨帧配对 0）
+PASS [tape_2p] L4 配对身份 [D].rseq==[R].s（不符 0/1030）
+PASS [tape_2p] L4 跨帧配对必有帧边界切段证人 [B]（缺证人 0/0）
+[OBS] [tape_2p] L4 跨帧配对 0 例，其中中断入口早于落地的 0 例（[B] 0 条／[I] 18863 条）
+PASS [tape_2p] L4 计数恒等 R==E==D（1030/1030/1030）
+PASS [tape_2p] L4 ΣC==R（1030 vs 1030）
+PASS [tape_2p] L5 装载站发起方在名册内（越名册 0）
+PASS [tape_2p] L5 [K] 笔数==own 写笔数（7930 vs 7930）
+PASS [tape_2p] X 跨工具证人 p83 ph$181bd=1030 ≡ 本批 [D]=1030
+[结论] FAIL=0

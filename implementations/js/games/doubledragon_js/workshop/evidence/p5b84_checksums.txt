@@ -1,0 +1,19 @@
+# P5b84 checksums（入库件 sha256 ＋ input: 行钉外部输入 sha256；由 evidence/p5b84_runs.sh ①⑧ 步消费）
+c4e473030db4841311ae21be8776d986d1eac3ece64f66a501afe5d985fa24e6  tools/p84_ylet_writes.js
+27c7f406602edf3682d2ad19ed48340bdc6a4ba8e782264e501fbc3b9c1b7562  tools/p84_roster.js
+d257504ec2452d4e3a768499308b4bf49c8b06efb3201bcf4ca9c56afdf596a6  evidence/p84_attribute.py
+ef1894b8bdeb5cd8dc2328fd48749883418abf135e942effef381f6fe6f290e8  evidence/p84_battery.py
+dcde5be8eced9234353d0454f5cfc48342aedd23a3eba94d686658c1580c05b9  evidence/p84_roster.json
+acdd7f564d01d89d556aecf3a72e8d75be5e480cfb1cfb0d9c4948b34956607f  evidence/p84_judge_out.txt
+3a9e61e149a982e52cb4c14970b6b371cb80594c77d129f4323b242461078e60  evidence/p84_battery_out.txt
+35445ebc67b9f2ab39f5ba9073c9f910a7c63ea489155d5f851657d9e265fca9  evidence/p5b84_load_leg.md
+d93abd77b856f18d56d68d4d96dd4680ac4907d5c4ee41007bea242fc147fa11  evidence/p5b84_runs.sh
+input: 63a578323e0cacae808f282c481ac365d296c00c793ee3023c5374b79a0964b4  ylet_tape_advL4.jsonl（tools/p84_ylet_writes.js --tape tape_advL4 --frames 11200 现产；两跑逐字节同，故本行＝确定性钉值，不入库）
+input: 6ef9402a2393192c4f739d1fd59a664fdd9a6ac632f02103107135674e5625e1  ylet_tape_play_l12.jsonl（同上，--frames 13200）
+input: 61a2ada783893384650ac9b1fe43287423ac184ff5e52bbd4e1207cefb3ac557  ylet_tape_2p.jsonl（同上，--frames 11000）
+input: e990005377d02f5c827f6e8f78613617a469c422555c1b61a4aa5e407b898f87  aw_tape_advL4.jsonl（跨工具证人档＝P5b83 采集器 tools/p83_anglewrites.js 本批现产；sha 与 evidence/p5b83_checksums.txt 的钉值逐字节相同＝那套量具未漂移）
+input: 0f925431ec1d2db071e999f6b7f07bfec0170b8449b2d037f5bee17d7d9c8d96  aw_tape_play_l12.jsonl（同上，与 p5b83 钉值相同）
+input: f72ac5f994a58ad50a46541ffbadc193365d6bf503d20a1a93aa4930f8f3f892  aw_tape_2p.jsonl（同上，与 p5b83 钉值相同）
+input: 42c633e4d96260e2d47afd8ae9ce59dace4359aada270dd27b5a22a2bd6e3831  tapes/tape_advL4.json（回放带本体；①步校验）
+input: 691ef77ce56645fe7b559ea00f361f9c6fa3ba504ea0aeb476b9af8a10f2919a  tapes/tape_play_l12.json（回放带本体；①步校验）
+input: 4f5aaf2580131a5b3a8b64c41f7a2d995385e7b4af2930b3c26b20deb36e602b  tapes/tape_2p.json（回放带本体；①步校验）

@@ -1,0 +1,234 @@
+{
+ "schema": "dd2-ylet-roster/v1",
+ "stations": [
+  {
+   "ip": "ph$08a97",
+   "role": "writer",
+   "txt": "dec $0432,X",
+   "base": "0x432",
+   "idx": "X",
+   "fam": "otherIdxX",
+   "routine": "slot_service_main_8a5d",
+   "spans": [
+    [
+     35421,
+     35633
+    ]
+   ],
+   "writes": 6,
+   "tapes": {
+    "ylet_tape_play_l12.jsonl": 4,
+    "ylet_tape_2p.jsonl": 2
+   }
+  },
+  {
+   "ip": "ph$18081",
+   "role": "caller",
+   "txt": "jsr",
+   "base": "",
+   "idx": "",
+   "fam": null,
+   "routine": "far_vector_trampoline_8081",
+   "spans": [
+    [
+     98433,
+     98468
+    ]
+   ],
+   "writes": 14288,
+   "tapes": {}
+  },
+  {
+   "ip": "ph$1820c",
+   "role": "writer",
+   "txt": "dec $0430,X",
+   "base": "0x430",
+   "idx": "X",
+   "fam": "otherIdxX",
+   "routine": "timer80_state_gate_8207",
+   "spans": [
+    [
+     98823,
+     98861
+    ]
+   ],
+   "writes": 858,
+   "tapes": {
+    "ylet_tape_advL4.jsonl": 312,
+    "ylet_tape_play_l12.jsonl": 542,
+    "ylet_tape_2p.jsonl": 4
+   }
+  },
+  {
+   "ip": "ph$18232",
+   "role": "writer",
+   "txt": "dec $0430,X",
+   "base": "0x430",
+   "idx": "X",
+   "fam": "otherIdxX",
+   "routine": "timer40_state_gate_822d",
+   "spans": [
+    [
+     98861,
+     98899
+    ]
+   ],
+   "writes": 904,
+   "tapes": {
+    "ylet_tape_advL4.jsonl": 390,
+    "ylet_tape_play_l12.jsonl": 492,
+    "ylet_tape_2p.jsonl": 22
+   }
+  },
+  {
+   "ip": "ph$18427",
+   "role": "writer",
+   "txt": "dec $0432,X",
+   "base": "0x432",
+   "idx": "X",
+   "fam": "otherIdxX",
+   "routine": "countdown_tick_8422",
+   "spans": [
+    [
+     99362,
+     99371
+    ]
+   ],
+   "writes": 2,
+   "tapes": {
+    "ylet_tape_advL4.jsonl": 2
+   }
+  },
+  {
+   "ip": "ph$184b3",
+   "role": "writer",
+   "txt": "sta $0430,X",
+   "base": "0x430",
+   "idx": "X",
+   "fam": "otherIdxX",
+   "routine": "slot_selector_a_845c",
+   "spans": [
+    [
+     99420,
+     99511
+    ]
+   ],
+   "writes": 198,
+   "tapes": {
+    "ylet_tape_advL4.jsonl": 73,
+    "ylet_tape_play_l12.jsonl": 121,
+    "ylet_tape_2p.jsonl": 4
+   }
+  },
+  {
+   "ip": "ph$186e9",
+   "role": "writer",
+   "txt": "sta $042c,X",
+   "base": "0x42c",
+   "idx": "X",
+   "fam": "y42cX",
+   "routine": "slot_script_index_86df",
+   "spans": [
+    [
+     100063,
+     100093
+    ]
+   ],
+   "writes": 14288,
+   "tapes": {
+    "ylet_tape_advL4.jsonl": 2828,
+    "ylet_tape_play_l12.jsonl": 3530,
+    "ylet_tape_2p.jsonl": 7930
+   }
+  },
+  {
+   "ip": "ph$186f9",
+   "role": "writer",
+   "txt": "sta $042e,X",
+   "base": "0x42e",
+   "idx": "X",
+   "fam": "otherIdxX",
+   "routine": "slot_script_index_86df",
+   "spans": [
+    [
+     100063,
+     100093
+    ]
+   ],
+   "writes": 9998,
+   "tapes": {
+    "ylet_tape_advL4.jsonl": 1577,
+    "ylet_tape_play_l12.jsonl": 2151,
+    "ylet_tape_2p.jsonl": 6270
+   }
+  },
+  {
+   "ip": "ph$18701",
+   "role": "writer",
+   "txt": "sta $042e,X",
+   "base": "0x42e",
+   "idx": "X",
+   "fam": "otherIdxX",
+   "routine": "slot_flag_c0_86fd",
+   "spans": [
+    [
+     100093,
+     100117
+    ]
+   ],
+   "writes": 4290,
+   "tapes": {
+    "ylet_tape_advL4.jsonl": 1251,
+    "ylet_tape_play_l12.jsonl": 1379,
+    "ylet_tape_2p.jsonl": 1660
+   }
+  },
+  {
+   "ip": "ph$1ee59",
+   "role": "writer",
+   "txt": "sty $0432",
+   "base": "0x432",
+   "idx": "",
+   "fam": "scalar",
+   "routine": "attract_screen_init_ee28",
+   "spans": [
+    [
+     126504,
+     126666
+    ]
+   ],
+   "writes": 3,
+   "tapes": {
+    "ylet_tape_advL4.jsonl": 1,
+    "ylet_tape_play_l12.jsonl": 1,
+    "ylet_tape_2p.jsonl": 1
+   }
+  },
+  {
+   "ip": "ph$1fd7b",
+   "role": "writer",
+   "txt": "sta ($4),Y",
+   "base": "0x4",
+   "idx": "IND",
+   "fam": "other",
+   "routine": "page4_fill_shift",
+   "spans": [
+    [
+     130414,
+     130438
+    ]
+   ],
+   "writes": 21,
+   "tapes": {
+    "ylet_tape_advL4.jsonl": 7,
+    "ylet_tape_play_l12.jsonl": 7,
+    "ylet_tape_2p.jsonl": 7
+   }
+  }
+ ],
+ "counts": {
+  "stations": 11,
+  "owned": 11,
+  "unowned": 0
+ }
+}

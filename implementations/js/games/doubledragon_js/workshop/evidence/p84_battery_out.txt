@@ -1,0 +1,40 @@
+== P5b84 变异电池  格数=37（tool 侧短带 tape_advL4 前 6000 帧）
+  [PASS] base               BASE      judge 绿/两跑逐字节同
+  [PASS] droprow            CAUGHT    judge 红 6 条，首条含「序号连续」
+  [PASS] dropw              CAUGHT    judge 红 3 条，首条含「own 写笔数」
+  [PASS] dropD              CAUGHT    judge 红 6 条，首条含「计数恒等」
+  [PASS] dropG              CAUGHT    judge 红 3 条，首条含「L3」
+  [PASS] dropN              CAUGHT    judge 红 9 条，首条含「唯一门后路径」
+  [PASS] dropB              CAUGHT    judge 红 1 条，首条含「帧边界切段证人」
+  [PASS] tblpoison          CAUGHT    judge 红 4 条，首条含「L2 值源独立复算」
+  [PASS] tbl81ecpoison      CAUGHT    judge 红 6 条，首条含「L4」
+  [PASS] chanfix            CAUGHT    judge 红 3 条，首条含「形态重算」
+  [PASS] p83drop            CAUGHT    judge 红 3 条，首条含「跨工具」
+  [PASS] cyzero             CAUGHT    judge 红 9 条，首条含「门控站」
+  [PASS] dropS              NOGRIP    judge 绿但读数会变（是）
+  [PASS] tblpoison-nol2     REGISTER  judge 腿摘后仍红 2 条，红因含「两套来源模型」＝两条腿冗余（对照腿在时红 4 条）
+  [PASS] tblpoison-nopred   REGISTER  judge 腿摘后仍红 2 条，红因含「L2 值源独立复算」＝两条腿冗余（对照腿在时红 4 条）
+  [PASS] chanfix-nochan     REGISTER  judge 腿摘后绿（对照腿在时红 0 条）
+  [PASS] p83drop-nox        REGISTER  judge 腿摘后绿（对照腿在时红 0 条）
+  [PASS] dropB-nob          REGISTER  judge 腿摘后绿（对照腿在时红 0 条）
+  [PASS] cyzero-nogate      REGISTER  judge 腿摘后仍红 6 条，红因含「读时刻」＝两条腿冗余（对照腿在时红 9 条）
+  [PASS] roster-corrupt     THROW     judge 启动即抛
+  [PASS] src-missing        THROW     judge 启动即抛
+  [PASS] scan1              CAUGHT    tool  红 4 条，首条含「反解未决」
+  [PASS] readgap            CAUGHT    tool  红 1 条，首条含「gap==0」
+  [PASS] yoff               CAUGHT    tool  红 1 条，首条含「两套来源模型」
+  [PASS] swapoff            CAUGHT    tool  红 1 条，首条含「两套来源模型」
+  [PASS] rmwoff             CAUGHT    tool  红 1 条，首条含「两套来源模型」
+  [PASS] rseqoff            CAUGHT    tool  红 1 条，首条含「配对身份」
+  [PASS] dropb              CAUGHT    tool  红 1 条，首条含「帧边界切段证人」
+  [PASS] calleroff-pinned   CAUGHT    tool  红 1 条，首条含「越名册」
+  [PASS] yoff-nopredcmp     REGISTER  tool  腿摘后绿（对照腿在时红 1 条）
+  [PASS] dropb-nob          REGISTER  tool  腿摘后绿（对照腿在时红 1 条）
+  [PASS] nounk              VACUOUS   tool  绿且与短带干净档逐字节同
+  [PASS] gateflip           VACUOUS   tool  绿且与短带干净档逐字节同
+  [PASS] pathflip           VACUOUS   tool  绿且与短带干净档逐字节同
+  [PASS] dropstation        VACUOUS   tool  绿且与短带干净档逐字节同
+  [PASS] calleroff          NOGRIP    tool  绿但读数会变（是）
+  [PASS] src-selftest       THROW     tool  采集器启动即抛
+分类计数={"BASE": 1, "CAUGHT": 19, "NOGRIP": 2, "PASS": 37, "REGISTER": 8, "THROW": 3, "VACUOUS": 4}
+BAD/MISSED 总数=0
