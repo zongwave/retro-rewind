@@ -1,16 +1,17 @@
-//! P77u/P77v: one `Game` rides a life, a restart, and the life after it - and
-//! since P77v, a second restart and a third life.
+//! P77u/P77v/P77w: one `Game` session rides several lives and the restarts
+//! between them.
 //!
 //! [`crate::domain_game_tick_tests`] proved `Game::tick` equals the machine
 //! frame; [`crate::domain_page_long_sweep_tests`] proved a restarted life keeps
 //! its page, but on one seed and on the debt/foreign ledger. This file is the
-//! marker for the other half of P77u: **every frame shape the machine has** —
+//! marker for the rest of that shape: **every frame shape the machine has** —
 //! ordinary frames, the parked key loop, the restart frame, and the frames after
-//! it — is now produced by `Game`, on two seeds, with no board read anywhere
-//! inside a frame (the board only runs and is only `peek`ed at the boundaries,
-//! for the witness).
+//! it — comes from `Game`, and since P77w from **one** `Game`: the session is
+//! built once from the booted state, and a restart resets it *in place* rather
+//! than the harness opening a new one. The board only runs and is only `peek`ed
+//! at the boundaries, for the witness — no board read happens inside a frame.
 //!
-//! Two things beyond byte equality are being asked here:
+//! Things beyond byte equality that are being asked here:
 //!
 //! 1. **the restart frame is not an ordinary frame.** `Game::restart_frame`
 //!    enters the frame body *without* the frame head, because on the machine the
@@ -18,32 +19,33 @@
 //!    `$412A`. That difference is one `heli_mode_counter` step, so a wrong entry
 //!    here opens the state diff on that very frame rather than drifting slowly.
 //! 2. **the opening page the restart paints is a working picture, not a lucky
-//!    blank.** The life after it paints thousands of page bytes (asserted), and
-//!    the counter is what keeps the zero-drift verdict from being vacuous.
-//!
-//! Since P77v the file rides **two** restarts, because the second one was the
-//! open question: [`the_domain_game_rides_two_restarts_and_three_lives`] measures
-//! the `$40DD` latch *mid-restart-frame* (the harness stops the machine there and
-//! reads X and A) on both restarts of both seeds, and all four measurements are
-//! the same 46 instructions and the same `X=$FF`/`A=$34` - so the values
-//! `Game::restart_frame` is fed are read off the machine each time, and the second
-//! restart is not an assumption. That test also makes the restart frame do a job
-//! the first restart never does: `init_game`'s clear has to wipe a page the domain
-//! has been painting for 850/1359 frames (43,683 and 57,142 write events) and land
-//! byte-exact on the machine's fresh screen.
+//!    blank.** Every life after a restart paints thousands of page bytes
+//!    (asserted), and the counter keeps zero drift from being vacuous. The
+//!    *later* restarts are the interesting ones: `init_game`'s clear has to wipe
+//!    a page the domain has been painting for hundreds of frames (43,683 and
+//!    57,142 write events on the second restart) and land byte-exact on the
+//!    machine's fresh screen.
+//! 3. **the latch the restart consumes is measured, not assumed.** The harness
+//!    stops the machine mid-restart-frame at `$40DD` and reads X and A there;
+//!    every restart of both seeds measures the same 46 instructions and the same
+//!    `X=$FF`/`A=$34`, and those measured values are what the domain is fed.
+//! 4. **a restart is not a clean slate, and the model knows.** Life two and life
+//!    three are the same length on seed 0 (both 850) and different on seed 2
+//!    (1359 then 1003) — the `$40F0` mode-counter increment that
+//!    `late_entry_step` carries is visible in the machine's own life lengths, and
+//!    the domain follows both the repeat and the divergence.
 //!
 //! What this file does **not** prove:
 //!
-//! * **A third restart.** Four latch measurements say the restart path is
-//!   phase-independent for the two seeds and two lives measured here; nobody has
-//!   ridden a third game over, and "the same 46 steps again" is not proven for a
+//! * **A fourth restart.** Six latch measurements say the restart path is
+//!   life-independent for the two seeds and three lives measured here; nobody has
+//!   ridden a fourth game over, and "the same 46 steps again" is not proven for a
 //!   key pressed while the paddles are held or at another point of the loop.
-//! * The device readings the restart consumes (the strobe byte, the paddle counter
-//!   counts) are handed in as measured constants. A caller pressing a different key
-//!   or holding a paddle hands in different values; nothing here proves the domain
-//!   derives them from the hardware latch.
-//! * Life three is ridden 300 frames, not to its own end, so the third life shows
-//!   a closed opening stretch rather than a whole game.
+//! * The device readings the restart consumes (the strobe byte, the paddle
+//!   counter counts) are handed in as measured constants. A caller pressing a
+//!   different key or holding a paddle hands in different values; nothing here
+//!   proves the domain derives them from the hardware latch.
+//! * Life four is ridden 300 frames, not to its own end.
 //! * Two seeds, both with the seeded bomber wave: the phase table in
 //!   `domain_page_long_sweep_tests` is what says which phases a stimulus reaches,
 //!   and this file inherits that limit.
@@ -51,14 +53,14 @@
 use crate::domain_ground_band_tests::page_of;
 use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, quiet_input, seed_bomber_wave};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
-use sabotage_domain::{DomainSnapshot, Game, LateEntryInput, RestartInput, RestartOutcome, Screen};
+use sabotage_domain::{Game, LateEntryInput, RestartInput, RestartOutcome, Screen};
 
 const SEEDS: [u32; 2] = [0, 2];
 /// The frame each seed's machine stops returning `MAIN` under the bomber-wave
 /// stimulus, same table as `domain_page_long_sweep_tests`.
 const BOUNDARY: [u32; 8] = [137, 213, 213, 137, 137, 137, 137, 137];
-/// How long life one may ride before the test calls it a hang, and how long
-/// life two must last.
+/// How long life one may ride before the test calls it a hang, and how long the
+/// last life is ridden for.
 const LIFE_ONE_FRAMES: u32 = 600;
 const PARKED_FRAMES: u32 = 8;
 const LIFE_TWO_FRAMES: u32 = 300;
@@ -75,27 +77,29 @@ const STEER_KEY: u8 = 0xd9;
 const LATE_ENTRY_X: u8 = 0xff;
 const LATE_ENTRY_A: u8 = 0x34;
 
-/// One Game-driven run through the restart. Returns
+/// One Game-driven run through one restart. Returns
 /// `(life_one_boundary, life_two_page_writes, life_two_frames)`.
 fn restart_ride(seed: u32) -> (u32, usize, u32) {
     let mut m = boot_quiet_game(seed);
     m.poke(RNG_LO, seed.wrapping_mul(0x21).wrapping_add(0x13) as u8);
     m.poke(RNG_HI, seed.wrapping_mul(0x5f).wrapping_add(0x7b) as u8);
     seed_bomber_wave(&mut m);
-    let mut snap = m.domain_snapshot();
-    let mut page = Screen::from_page(&page_of(&m)).expect("a page-sized buffer");
+    let mut game = Game::new(
+        m.domain_snapshot(),
+        Screen::from_page(&page_of(&m)).expect("a page-sized buffer"),
+    );
 
     // Life one: the ordinary frame shape, up to the key loop.
     let mut boundary = None;
     for frame in 0..LIFE_ONE_FRAMES {
-        Game::new(&mut snap, &mut page).tick(quiet_input());
+        game.tick(quiet_input());
         let pc = m.run_frame(400_000);
         assert_eq!(
-            page.page(),
+            game.page().page(),
             page_of(&m).as_slice(),
             "seed {seed} life one frame {frame}: the Game-driven page left the machine's"
         );
-        let diffs = diff_fields(&snap, &m.domain_snapshot());
+        let diffs = diff_fields(game.snapshot(), &m.domain_snapshot());
         if pc != MAIN {
             assert_eq!(pc, KEYLOOP, "seed {seed}: left the loop at {pc:#06x}");
             assert_eq!(
@@ -118,18 +122,18 @@ fn restart_ride(seed: u32) -> (u32, usize, u32) {
         "seed {seed}: the game ended on a different frame"
     );
 
-    // The key loop: the machine parks, and so does the domain — a pass with no
+    // The key loop: the machine parks, and so does the session — a pass with no
     // steer key runs no frame body, which is what keeps these frames still.
     for park in 1..=PARKED_FRAMES {
         assert_eq!(m.run_frame(400_000), KEYLOOP, "seed {seed}: park {park}");
         assert_eq!(
-            page.page(),
+            game.page().page(),
             page_of(&m).as_slice(),
             "seed {seed}: the parked page drifted before the restart (park {park})"
         );
     }
 
-    // The restart frame, as one domain call.
+    // The restart frame, as one domain call on the same session.
     m.key_down(b'Y');
     let pc = m.run_frame(400_000);
     m.key_up();
@@ -137,7 +141,7 @@ fn restart_ride(seed: u32) -> (u32, usize, u32) {
         pc, RESTART_ENTRY,
         "seed {seed}: the key did not enter the restart path"
     );
-    let outcome = Game::new(&mut snap, &mut page).restart_frame(
+    let outcome = game.restart_frame(
         RestartInput {
             keyboard: STEER_KEY,
             paddle_counts: [0, 0],
@@ -150,45 +154,25 @@ fn restart_ride(seed: u32) -> (u32, usize, u32) {
     );
     assert_eq!(outcome, RestartOutcome::Restarted);
     assert_eq!(
-        page.page(),
+        game.page().page(),
         page_of(&m).as_slice(),
         "seed {seed}: the restart frame left the machine's page"
     );
-    let diffs = diff_fields(&snap, &m.domain_snapshot());
+    let diffs = diff_fields(game.snapshot(), &m.domain_snapshot());
     assert!(
         diffs.is_empty(),
         "seed {seed}: the restart frame opened the state: {diffs:?}"
     );
 
-    // Life two, on the ordinary entry again, with a fresh page the domain drew.
-    let mut writes = 0usize;
-    let mut frames = 0u32;
-    for extra in 1..=LIFE_TWO_FRAMES {
-        let before = page.page().to_vec();
-        Game::new(&mut snap, &mut page).tick(quiet_input());
-        writes += before
-            .iter()
-            .zip(page.page().iter())
-            .filter(|(was, now)| *was != *now)
-            .count();
-        let pc = m.run_frame(400_000);
-        assert_eq!(
-            pc, MAIN,
-            "seed {seed} life two frame {extra}: left the loop"
-        );
-        assert_eq!(
-            page.page(),
-            page_of(&m).as_slice(),
-            "seed {seed} life two frame {extra}: the page drifted"
-        );
-        let diffs = diff_fields(&snap, &m.domain_snapshot());
-        assert!(
-            diffs.is_empty(),
-            "seed {seed} life two frame {extra}: the state disagreed: {diffs:?}"
-        );
-        frames = extra;
-    }
-    (boundary, writes, frames)
+    // Life two, on the ordinary entry again, on the same session, with a fresh
+    // page the restart drew.
+    let writes = ride_frames(
+        &mut m,
+        &mut game,
+        LIFE_TWO_FRAMES,
+        &format!("seed {seed} life two"),
+    );
+    (boundary, writes, LIFE_TWO_FRAMES)
 }
 
 /// Two runs, each: life one → parked key loop → one restart → 300 frames, with
@@ -211,51 +195,47 @@ fn one_domain_game_rides_a_life_a_restart_and_the_life_after() {
     }
 }
 
-/// Where each seed's life ends under the bomber-wave stimulus: `(seed, life one,
-/// life two)`, measured on this harness. The third number is the one worth
-/// pinning: after a restart the seeded wave is gone, so life two runs to its own
-/// **natural** end (850 and 1359 frames) rather than the seeded 137/213.
-const TWO_LIVES: [(u32, u32, u32); 2] = [(0, 137, 850), (2, 213, 1359)];
+/// Where each seed's life ends under the bomber-wave stimulus:
+/// `(seed, life one, life two, life three)`, measured on this harness (life one
+/// seeded, the rest natural). Two things worth pinning in the numbers: life two
+/// is much longer than the seeded life one (the wave is gone after `init_game`),
+/// and life three repeats life two exactly on seed 0 (850/850) but not on seed 2
+/// (1359/1003) — the `$40F0` mode counter survives the restart.
+const FOUR_LIVES: [(u32, u32, u32, u32); 2] = [(0, 137, 850, 850), (2, 213, 1359, 1003)];
 /// How far a life may run before the harness calls it a hang, and how long the
 /// last life is ridden for.
-const LIFE_TWO_LIMIT: u32 = 4_000;
-const THIRD_LIFE_FRAMES: u32 = 300;
-/// `$40DD`: the late-entry header, where the latch below is measured.
+const LIFE_LIMIT: u32 = 4_000;
+const LAST_LIFE_FRAMES: u32 = 300;
+/// `$40DD`: the late-entry header, where the latch is measured.
 const LATE_ENTRY: u16 = 0x40DD;
-/// The `$40DD` latch **measured on both restarts of both seeds**: from the strobed
-/// key loop the machine takes exactly this many instructions to reach the
-/// late-entry header and arrives with the same registers every time. That is the
-/// evidence that a second restart needs no new values, which is why
-/// `Game::restart_frame` can be called again with the same input shape.
+/// The `$40DD` latch as **measured on six restarts** (two seeds x three
+/// restarts): from the strobed key loop the machine takes exactly this many
+/// instructions to reach the late-entry header and arrives with the same
+/// registers every time. That is why a second or third restart needs no new
+/// values, and why the harness can hand the measured ones straight to
+/// `Game::restart_frame`.
 const LATE_ENTRY_STEPS: u64 = 46;
 
 /// Ride one life: the domain ticks, the machine runs a frame, and the two must
 /// still agree on the whole page and on every field. Ends when the machine
 /// leaves `MAIN`, which must be frame `pin`. Returns the domain's page writes.
-fn ride_life(
-    m: &mut SemanticMachine,
-    snap: &mut DomainSnapshot,
-    page: &mut Screen,
-    pin: u32,
-    limit: u32,
-    tag: &str,
-) -> usize {
+fn ride_life(m: &mut SemanticMachine, game: &mut Game, pin: u32, limit: u32, tag: &str) -> usize {
     let mut writes = 0usize;
     for frame in 0..limit {
-        let before = page.page().to_vec();
-        Game::new(snap, page).tick(quiet_input());
+        let before = game.page().page().to_vec();
+        game.tick(quiet_input());
         writes += before
             .iter()
-            .zip(page.page().iter())
+            .zip(game.page().page().iter())
             .filter(|(was, now)| *was != *now)
             .count();
         let pc = m.run_frame(400_000);
         assert_eq!(
-            page.page(),
+            game.page().page(),
             page_of(m).as_slice(),
             "{tag} frame {frame}: the Game-driven page left the machine's"
         );
-        let diffs = diff_fields(snap, &m.domain_snapshot());
+        let diffs = diff_fields(game.snapshot(), &m.domain_snapshot());
         if pc != MAIN {
             assert_eq!(pc, KEYLOOP, "{tag}: left the loop at {pc:#06x}");
             assert_eq!(
@@ -268,10 +248,7 @@ fn ride_life(
         }
         assert!(
             diffs.is_empty(),
-            "{tag} frame {frame}: the state family opened: {diffs:?}",
-            tag = tag,
-            frame = frame,
-            diffs = diffs
+            "{tag} frame {frame}: the state family opened: {diffs:?}"
         );
     }
     panic!("{tag}: the life never ended within {limit} frames");
@@ -279,55 +256,41 @@ fn ride_life(
 
 /// Ride a life that is not expected to end: the same per-frame contract, with
 /// `MAIN` required on every frame. Returns the domain's page writes.
-fn ride_frames(
-    m: &mut SemanticMachine,
-    snap: &mut DomainSnapshot,
-    page: &mut Screen,
-    frames: u32,
-    tag: &str,
-) -> usize {
+fn ride_frames(m: &mut SemanticMachine, game: &mut Game, frames: u32, tag: &str) -> usize {
     let mut writes = 0usize;
     for frame in 1..=frames {
-        let before = page.page().to_vec();
-        Game::new(snap, page).tick(quiet_input());
+        let before = game.page().page().to_vec();
+        game.tick(quiet_input());
         writes += before
             .iter()
-            .zip(page.page().iter())
+            .zip(game.page().page().iter())
             .filter(|(was, now)| *was != *now)
             .count();
         let pc = m.run_frame(400_000);
         assert_eq!(pc, MAIN, "{tag} frame {frame}: the machine left the loop");
         assert_eq!(
-            page.page(),
+            game.page().page(),
             page_of(m).as_slice(),
             "{tag} frame {frame}: the page drifted"
         );
-        let diffs = diff_fields(snap, &m.domain_snapshot());
+        let diffs = diff_fields(game.snapshot(), &m.domain_snapshot());
         assert!(
             diffs.is_empty(),
-            "{tag} frame {frame}: the state disagreed: {diffs:?}",
-            tag = tag,
-            frame = frame,
-            diffs = diffs
+            "{tag} frame {frame}: the state disagreed: {diffs:?}"
         );
     }
     writes
 }
 
 /// Park at the key loop, press `Y`, **measure** the `$40DD` latch mid-restart-frame,
-/// let the machine finish that frame, and answer with the domain's own
+/// let the machine finish that frame, and answer with the same session's
 /// `Game::restart_frame` fed by the values just measured (the strobe byte is the
 /// one the key produces, `$D9`). Returns `(steps, x, a)` for the pinning test.
-fn park_and_restart(
-    m: &mut SemanticMachine,
-    snap: &mut DomainSnapshot,
-    page: &mut Screen,
-    tag: &str,
-) -> (u64, u8, u8) {
+fn park_and_restart(m: &mut SemanticMachine, game: &mut Game, tag: &str) -> (u64, u8, u8) {
     for park in 1..=PARKED_FRAMES {
         assert_eq!(m.run_frame(400_000), KEYLOOP, "{tag}: park {park}");
         assert_eq!(
-            page.page(),
+            game.page().page(),
             page_of(m).as_slice(),
             "{tag}: the parked page drifted before the restart (park {park})"
         );
@@ -343,7 +306,7 @@ fn park_and_restart(
         pc, RESTART_ENTRY,
         "{tag}: the key did not enter the restart path"
     );
-    let outcome = Game::new(snap, page).restart_frame(
+    let outcome = game.restart_frame(
         RestartInput {
             keyboard: STEER_KEY,
             paddle_counts: [0, 0],
@@ -356,87 +319,86 @@ fn park_and_restart(
     );
     assert_eq!(outcome, RestartOutcome::Restarted, "{tag}");
     assert_eq!(
-        page.page(),
+        game.page().page(),
         page_of(m).as_slice(),
         "{tag}: the restart frame left the machine's page"
     );
-    let diffs = diff_fields(snap, &m.domain_snapshot());
+    let diffs = diff_fields(game.snapshot(), &m.domain_snapshot());
     assert!(
         diffs.is_empty(),
-        "{tag}: the restart frame opened the state: {diffs:?}",
-        tag = tag,
-        diffs = diffs
+        "{tag}: the restart frame opened the state: {diffs:?}"
     );
     latch
 }
 
-/// Three lives and two restarts on the domain's own two frame entries: the
-/// seeded life, a **natural-length** life after the first restart, and a 300-frame
-/// third life after the second. The whole 8 KiB page is byte-equal at every one of
-/// the ~3,200 boundaries per seed, and the `$40DD` latch is pinned as measured, so
-/// the second restart is not an assumption.
+/// Four lives and three restarts on **one** `Game`, on the domain's two frame
+/// entries: the seeded life, two natural-length lives, and a 300-frame last one.
+/// Every one of the ~2,100/2,900 boundaries per seed keeps the whole 8 KiB page
+/// byte-equal, and the `$40DD` latch is pinned as measured six times over.
 ///
-/// What the two restarts buy beyond a longer run: the first one is fed a page the
-/// domain repaints, the second is fed a page the domain has already been erasing
-/// and redrawing for 850/1359 frames — `init_game`'s clear must undo all of it and
-/// land byte-exact on the machine's fresh screen. That is a different claim from
-/// "the restart frame paints the init picture once".
+/// The session claim is the new part since P77w: nothing here rebuilds the
+/// `Game` after boot. It is constructed once from the booted state and survives
+/// three `init_game` resets in place, which is what "the domain runs a game"
+/// looks like while the forensics still get their between-frame reads.
 #[test]
-fn the_domain_game_rides_two_restarts_and_three_lives() {
-    for (seed, pin_one, pin_two) in TWO_LIVES {
+fn the_domain_game_rides_three_restarts_and_four_lives() {
+    for (seed, pin_one, pin_two, pin_three) in FOUR_LIVES {
         let mut m = boot_quiet_game(seed);
         m.poke(RNG_LO, seed.wrapping_mul(0x21).wrapping_add(0x13) as u8);
         m.poke(RNG_HI, seed.wrapping_mul(0x5f).wrapping_add(0x7b) as u8);
         seed_bomber_wave(&mut m);
-        let mut snap = m.domain_snapshot();
-        let mut page = Screen::from_page(&page_of(&m)).expect("a page-sized buffer");
+        let mut game = Game::new(
+            m.domain_snapshot(),
+            Screen::from_page(&page_of(&m)).expect("a page-sized buffer"),
+        );
 
         let one = ride_life(
             &mut m,
-            &mut snap,
-            &mut page,
+            &mut game,
             pin_one,
             LIFE_ONE_FRAMES,
             &format!("seed {seed} life one"),
         );
-        let first = park_and_restart(
-            &mut m,
-            &mut snap,
-            &mut page,
-            &format!("seed {seed} restart one"),
-        );
+        let first = park_and_restart(&mut m, &mut game, &format!("seed {seed} restart one"));
         let two = ride_life(
             &mut m,
-            &mut snap,
-            &mut page,
+            &mut game,
             pin_two,
-            LIFE_TWO_LIMIT,
+            LIFE_LIMIT,
             &format!("seed {seed} life two"),
         );
-        let second = park_and_restart(
+        let second = park_and_restart(&mut m, &mut game, &format!("seed {seed} restart two"));
+        let three = ride_life(
             &mut m,
-            &mut snap,
-            &mut page,
-            &format!("seed {seed} restart two"),
-        );
-        let three = ride_frames(
-            &mut m,
-            &mut snap,
-            &mut page,
-            THIRD_LIFE_FRAMES,
+            &mut game,
+            pin_three,
+            LIFE_LIMIT,
             &format!("seed {seed} life three"),
         );
+        let third = park_and_restart(&mut m, &mut game, &format!("seed {seed} restart three"));
+        let four = ride_frames(
+            &mut m,
+            &mut game,
+            LAST_LIFE_FRAMES,
+            &format!("seed {seed} life four"),
+        );
 
-        assert_eq!(
-            first,
-            (LATE_ENTRY_STEPS, LATE_ENTRY_X, LATE_ENTRY_A),
-            "seed {seed}: the first restart's $40DD latch is no longer the measured one"
-        );
-        assert_eq!(
-            second, first,
-            "seed {seed}: the second restart did not leave the same latch as the first"
-        );
-        for (tag, writes) in [("life two", two), ("life three", three)] {
+        for (tag, latch) in [
+            ("restart one", first),
+            ("restart two", second),
+            ("restart three", third),
+        ] {
+            assert_eq!(
+                latch,
+                (LATE_ENTRY_STEPS, LATE_ENTRY_X, LATE_ENTRY_A),
+                "seed {seed}: {tag} did not leave the measured $40DD latch"
+            );
+        }
+        for (tag, writes) in [
+            ("life two", two),
+            ("life three", three),
+            ("life four", four),
+        ] {
             assert!(
                 writes >= 2_000,
                 "seed {seed}: {tag} painted only {writes} page bytes — the zero-drift verdict \
@@ -444,7 +406,7 @@ fn the_domain_game_rides_two_restarts_and_three_lives() {
             );
         }
         println!(
-            "seed {seed}: lives {pin_one}/{pin_two}/+{THIRD_LIFE_FRAMES}, writes {one}/{two}/{three}, latch {first:?} == {second:?}"
+            "seed {seed}: lives {pin_one}/{pin_two}/{pin_three}/+{LAST_LIFE_FRAMES}, writes {one}/{two}/{three}/{four}, latch {first:?}=={second:?}=={third:?}"
         );
     }
 }

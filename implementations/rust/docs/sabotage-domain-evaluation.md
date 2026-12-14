@@ -1694,6 +1694,15 @@ P77u 把重启吞并进 `Game` 后留了一口没证的账——**第二次按�
 本批**不**证明：**第三次重启**（四组锁存只覆盖两粒种子两局，按键时按住 paddle 或在键循环另一点按下是否仍旧 46 步未量）；第三命只骑 300 帧、未跑到自己的终局；两个设备读数仍是 handed-in 常量；pageless 场景族未接页；`Game` 仍借用而非持有状态。
 门禁：**domain 350**／**semantic 427 pass＋13 ignored**／`golden`·`smoke`·`tape_digest` 各 1／fmt `--check` 净／clippy 两 crate 我名下 0。
 
+**—P77w 落地（状态收编：`Game` 成为**持有**一局的世界，四局三重启跑在同一个 `Game` 上）**：
+`Game` 从 `Game<'a>{&'a mut DomainSnapshot, &'a mut Screen}` 改为 `Game{DomainSnapshot, Screen}`——**构造一次，骑到底**：开机边界取快照＋页面，此后每帧 `tick`、每次重启 `restart_frame` 都**就地重置**自己的世界，帧与帧之间不再交还给调用方；取证窗口是 `snapshot()`/`page()`（借用读）与 `into_parts()`（真要拿走世界时才用）。改动面：`game.rs` 重写＋5 个测试文件调用点（`ground_band::ride` 现在返回 `(SemanticMachine, Game)`；`page_long_sweep` 的 `domain_frame(&m, &mut snap, &mut page)` 变 `domain_frame(&mut game)`；`game_tick`/`game_restart` 的每帧临时 `Game::new(..)` 全部消失）。
+★**为什么这不是改名而是搬东西**：此前的形状是"harness 持有世界、每帧借给域拼一次"——域是函数库；现在的形状是"域持有一局，harness 只在边界读"——域是游戏。离"自主运行"剩下的两块在模块文档里写明：① **设备态**（选通字节、paddle 计数、`$40DD` 寄存器）由调用方量取后传入（性质同 `GunInput`）；② **开场态**仍来自已开机的机器——域建模的是游戏，不是 boot 代码。
+★**四局三重启证人**（取代 P77v 的三局证人 `the_domain_game_rides_two_restarts_and_three_lives`，改名 `the_domain_game_rides_three_restarts_and_four_lives`）：seed 0/2 各「播种命 137/213 → 重启 → 自然命 850/1359 → 重启 → 命 850/1003 → 重启 → 末命 300 帧」，两种子合计约 **5,000 个帧边界**整页 8 KiB 逐字节相同、状态 diff 空（离场帧仅 `restart_pending` 一条）；页面写事件 seed 0 = 6,868/43,683/30,171/9,703，seed 2 = 10,603/57,142/49,726/9,339。
+★**六次锁存全同（机器事实）**：两次种子 × 三次重启共 **6 次**在重启帧中途停在 `$40DD` 读数，全部 **46 条指令 / X=`$FF` / A=`$34`**；测试不再硬编码，而是每次现场量取后喂给 `restart_frame`，再把六次钉成同一组常量。
+★**新机器事实（重启不是干净板）**：seed 0 的第二命与第三命**等长**（850/850），seed 2 却**不等**（1359→1003）——`late_entry_step` 里 `$40F0` 递增的 `heli_mode_counter` 跨重启存活，直接改变机器自己的寿命；域跟着这两条曲线逐帧对齐，说明这条携带是真的被建模而不是被抹平。
+本批**不**证明：**第四次重启**（六次锁存只覆盖两种子三局；按住 paddle／键循环另一点按下未量）；末命只骑 300 帧未到终局；设备读数仍 handed-in；开场态仍取自已开机的机器（域不含 boot）；pageless 场景族未接页。
+门禁：**domain 350**／**semantic 427 pass＋13 ignored**／`golden`·`smoke`·`tape_digest` 各 1／fmt `--check` 净／clippy 两 crate 我名下 0。
+
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。
 

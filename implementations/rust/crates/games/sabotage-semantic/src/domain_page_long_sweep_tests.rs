@@ -78,9 +78,7 @@
 //!   second life is charged on its own ledger.
 use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, quiet_input, seed_bomber_wave};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
-use sabotage_domain::{
-    hires_line, DomainSnapshot, LateEntryInput, RestartInput, RestartOutcome, Screen,
-};
+use sabotage_domain::{hires_line, Game, LateEntryInput, RestartInput, RestartOutcome, Screen};
 use std::collections::BTreeMap;
 
 const SCREEN_BASE: u16 = 0x2000;
@@ -134,13 +132,14 @@ fn seed_rng(m: &mut SemanticMachine, seed: u32) {
 
 /// One domain frame with the page in it, the same three arguments P77i settled:
 /// the flier's two art windows resolved from RAM the way `$6292` latches them.
-fn domain_frame(_m: &SemanticMachine, snap: &mut DomainSnapshot, page: &mut Screen) {
-    // P77t: the whole assembly - resolve flier windows from the domain's ROM
-    // copy, wrap the page, run the frame - is the domain's own `Game::tick`.
-    // The harness holds the state between frames (the witnesses read it), the
-    // board holds nothing: no `peek` on this path. Supply equality against
-    // the board is pinned by `the_records_only_supply_matches_the_board_frame_after_frame`.
-    sabotage_domain::Game::new(snap, page).tick(quiet_input());
+fn domain_frame(game: &mut Game) {
+    // P77t/P77w: the whole assembly - resolve flier windows from the domain's ROM
+    // copy, wrap the page, run the frame - is the domain's own `Game::tick`, and
+    // since P77w the session owns the state it acts on: the harness opens one
+    // `Game` per run and never hands the world back between frames. The board
+    // holds nothing: no `peek` on this path. Supply equality against the board is
+    // pinned by `the_records_only_supply_matches_the_board_frame_after_frame`.
+    game.tick(quiet_input());
 }
 
 /// One frame's page verdict, split by owner: **debt** is a byte the domain ever
@@ -195,8 +194,10 @@ fn the_bomb_wave_page_sweep_holds_until_the_machine_leaves_the_loop() {
         let mut m = boot_quiet_game(seed);
         seed_rng(&mut m, seed);
         seed_bomber_wave(&mut m);
-        let mut snap = m.domain_snapshot();
-        let mut page = Screen::from_page(&machine_page(&m)).expect("a page-sized buffer");
+        let mut game = Game::new(
+            m.domain_snapshot(),
+            Screen::from_page(&machine_page(&m)).expect("a page-sized buffer"),
+        );
         let mut touched = vec![false; SCREEN_LEN];
         let mut write_events = 0usize;
         let mut exact_frames = 0u32;
@@ -206,9 +207,9 @@ fn the_bomb_wave_page_sweep_holds_until_the_machine_leaves_the_loop() {
         let mut boundary: Option<u32> = None;
 
         for frame in 0..LONG_SPAN {
-            let before = page.page().to_vec();
-            domain_frame(&m, &mut snap, &mut page);
-            for (index, (was, now)) in before.iter().zip(page.page().iter()).enumerate() {
+            let before = game.page().page().to_vec();
+            domain_frame(&mut game);
+            for (index, (was, now)) in before.iter().zip(game.page().page().iter()).enumerate() {
                 if was != now {
                     touched[index] = true;
                     write_events += 1;
@@ -216,7 +217,7 @@ fn the_bomb_wave_page_sweep_holds_until_the_machine_leaves_the_loop() {
             }
             let pc = m.run_frame(400_000);
             frames_run = frame + 1;
-            let diffs = diff_fields(&snap, &m.domain_snapshot());
+            let diffs = diff_fields(game.snapshot(), &m.domain_snapshot());
             let leaving = pc != MAIN;
             if leaving {
                 assert_eq!(
@@ -235,7 +236,7 @@ fn the_bomb_wave_page_sweep_holds_until_the_machine_leaves_the_loop() {
                     "seed {seed} frame {frame}: the state family opened: {diffs:?}"
                 );
             }
-            let tally = tally_page(&page, &machine_page(&m), &touched, &rows);
+            let tally = tally_page(game.page(), &machine_page(&m), &touched, &rows);
             debt_total += tally.debt;
             foreign_total += tally.foreign;
             assert_eq!(
@@ -287,7 +288,7 @@ fn the_bomb_wave_page_sweep_holds_until_the_machine_leaves_the_loop() {
                 pc, KEYLOOP,
                 "seed {seed} parked frame {park}: the key loop is not stable"
             );
-            let tally = tally_page(&page, &machine_page(&m), &touched, &rows);
+            let tally = tally_page(game.page(), &machine_page(&m), &touched, &rows);
             if tally.total() == 0 {
                 parked_exact += 1;
             }
@@ -312,17 +313,19 @@ fn the_quiet_sweep_never_breaks_once_the_para_legs_run() {
     for seed in 0..8u32 {
         let mut m = boot_quiet_game(seed);
         seed_rng(&mut m, seed);
-        let mut snap = m.domain_snapshot();
-        let mut page = Screen::from_page(&machine_page(&m)).expect("a page-sized buffer");
+        let mut game = Game::new(
+            m.domain_snapshot(),
+            Screen::from_page(&machine_page(&m)).expect("a page-sized buffer"),
+        );
         let mut touched = vec![false; SCREEN_LEN];
         let mut write_events = 0usize;
         let mut frames_run = 0u32;
         let mut exit: Option<(u32, u16)> = None;
 
         for frame in 0..LONG_SPAN {
-            let before = page.page().to_vec();
-            domain_frame(&m, &mut snap, &mut page);
-            for (index, (was, now)) in before.iter().zip(page.page().iter()).enumerate() {
+            let before = game.page().page().to_vec();
+            domain_frame(&mut game);
+            for (index, (was, now)) in before.iter().zip(game.page().page().iter()).enumerate() {
                 if was != now {
                     touched[index] = true;
                     write_events += 1;
@@ -330,7 +333,7 @@ fn the_quiet_sweep_never_breaks_once_the_para_legs_run() {
             }
             let pc = m.run_frame(400_000);
             frames_run = frame + 1;
-            let tally = tally_page(&page, &machine_page(&m), &touched, &rows);
+            let tally = tally_page(game.page(), &machine_page(&m), &touched, &rows);
             assert_eq!(
                 tally.total(),
                 0,
@@ -340,7 +343,7 @@ fn the_quiet_sweep_never_breaks_once_the_para_legs_run() {
                 tally.rows,
                 tally.cells
             );
-            let diffs = diff_fields(&snap, &m.domain_snapshot());
+            let diffs = diff_fields(game.snapshot(), &m.domain_snapshot());
             if pc == MAIN {
                 assert!(
                     diffs.is_empty(),
@@ -379,22 +382,24 @@ fn a_restarted_game_resumes_zero_drift_then_repeats_the_para_residual() {
     let mut m = boot_quiet_game(SEED);
     seed_rng(&mut m, SEED);
     seed_bomber_wave(&mut m);
-    let mut snap = m.domain_snapshot();
-    let mut page = Screen::from_page(&machine_page(&m)).expect("a page-sized buffer");
+    let mut game = Game::new(
+        m.domain_snapshot(),
+        Screen::from_page(&machine_page(&m)).expect("a page-sized buffer"),
+    );
     let mut touched = vec![false; SCREEN_LEN];
 
     // Life one, driven exactly like the first test, up to the key loop.
     let mut boundary = None;
     for frame in 0..LONG_SPAN {
-        let before = page.page().to_vec();
-        domain_frame(&m, &mut snap, &mut page);
-        for (index, (was, now)) in before.iter().zip(page.page().iter()).enumerate() {
+        let before = game.page().page().to_vec();
+        domain_frame(&mut game);
+        for (index, (was, now)) in before.iter().zip(game.page().page().iter()).enumerate() {
             if was != now {
                 touched[index] = true;
             }
         }
         let pc = m.run_frame(400_000);
-        let tally = tally_page(&page, &machine_page(&m), &touched, &rows);
+        let tally = tally_page(game.page(), &machine_page(&m), &touched, &rows);
         assert_eq!(
             tally.total(),
             0,
@@ -416,7 +421,7 @@ fn a_restarted_game_resumes_zero_drift_then_repeats_the_para_residual() {
         assert_eq!(m.run_frame(400_000), KEYLOOP);
     }
     assert_eq!(
-        tally_page(&page, &machine_page(&m), &touched, &rows).total(),
+        tally_page(game.page(), &machine_page(&m), &touched, &rows).total(),
         0,
         "the parked page drifted before the restart"
     );
@@ -432,7 +437,7 @@ fn a_restarted_game_resumes_zero_drift_then_repeats_the_para_residual() {
     let pc = m.run_frame(400_000);
     m.key_up();
     assert_eq!(pc, RESTART_ENTRY, "the key did not enter the restart path");
-    let outcome = sabotage_domain::Game::new(&mut snap, &mut page).restart_frame(
+    let outcome = game.restart_frame(
         RestartInput {
             keyboard: 0xd9,
             paddle_counts: [0, 0],
@@ -441,7 +446,7 @@ fn a_restarted_game_resumes_zero_drift_then_repeats_the_para_residual() {
         quiet_input(),
     );
     assert_eq!(outcome, RestartOutcome::Restarted);
-    let restart_tally = tally_page(&page, &machine_page(&m), &touched, &rows);
+    let restart_tally = tally_page(game.page(), &machine_page(&m), &touched, &rows);
     assert_eq!(
         restart_tally.total(),
         0,
@@ -450,7 +455,7 @@ fn a_restarted_game_resumes_zero_drift_then_repeats_the_para_residual() {
         restart_tally.foreign,
         restart_tally.rows
     );
-    let diffs = diff_fields(&snap, &m.domain_snapshot());
+    let diffs = diff_fields(game.snapshot(), &m.domain_snapshot());
     assert!(
         diffs.is_empty(),
         "the restart frame opened the state: {diffs:?}"
@@ -460,9 +465,9 @@ fn a_restarted_game_resumes_zero_drift_then_repeats_the_para_residual() {
     let mut writes = 0usize;
     let mut frames_run = 0u32;
     for extra in 1..=500u32 {
-        let before = page.page().to_vec();
-        domain_frame(&m, &mut snap, &mut page);
-        for (index, (was, now)) in before.iter().zip(page.page().iter()).enumerate() {
+        let before = game.page().page().to_vec();
+        domain_frame(&mut game);
+        for (index, (was, now)) in before.iter().zip(game.page().page().iter()).enumerate() {
             if was != now {
                 touched[index] = true;
                 writes += 1;
@@ -474,12 +479,12 @@ fn a_restarted_game_resumes_zero_drift_then_repeats_the_para_residual() {
             "restarted life frame {extra}: the machine left the loop"
         );
         frames_run = extra;
-        let diffs = diff_fields(&snap, &m.domain_snapshot());
+        let diffs = diff_fields(game.snapshot(), &m.domain_snapshot());
         assert!(
             diffs.is_empty(),
             "restarted life frame {extra}: the state disagreed: {diffs:?}"
         );
-        let tally = tally_page(&page, &machine_page(&m), &touched, &rows);
+        let tally = tally_page(game.page(), &machine_page(&m), &touched, &rows);
         assert_eq!(
             tally.total(),
             0,
@@ -532,8 +537,10 @@ fn the_deep_phase_page_closes_when_the_walker_draws() {
     {
         let mut m = boot_quiet_game(seed);
         seed_rng(&mut m, seed);
-        let mut snap = m.domain_snapshot();
-        let mut page = Screen::from_page(&machine_page(&m)).expect("a page-sized buffer");
+        let mut game = Game::new(
+            m.domain_snapshot(),
+            Screen::from_page(&machine_page(&m)).expect("a page-sized buffer"),
+        );
         let mut touched = vec![false; SCREEN_LEN];
         let mut writes = 0usize;
         let mut overruled = 0usize;
@@ -544,11 +551,11 @@ fn the_deep_phase_page_closes_when_the_walker_draws() {
         let mut worst: (u32, usize, usize) = (0, 0, 0);
         let mut late: Option<FrameTally> = None;
         for frame in 0..1200u32 {
-            let before = page.page().to_vec();
-            domain_frame(&m, &mut snap, &mut page);
+            let before = game.page().page().to_vec();
+            domain_frame(&mut game);
             let written: Vec<(usize, u8)> = before
                 .iter()
-                .zip(page.page().iter())
+                .zip(game.page().page().iter())
                 .enumerate()
                 .filter(|(_, (was, now))| was != now)
                 .map(|(index, (_, now))| (index, *now))
@@ -563,7 +570,7 @@ fn the_deep_phase_page_closes_when_the_walker_draws() {
                 .iter()
                 .filter(|(index, now)| machine[*index] != *now)
                 .count();
-            let tally = tally_page(&page, &machine, &touched, &rows);
+            let tally = tally_page(game.page(), &machine, &touched, &rows);
             if tally.total() > worst.1 + worst.2 {
                 worst = (frame, tally.debt, tally.foreign);
             }
@@ -632,22 +639,24 @@ fn observe_the_deep_phase_late_residual() {
     for (seed, late_frame) in [(7u32, 770u32), (0, 862)] {
         let mut m = boot_quiet_game(seed);
         seed_rng(&mut m, seed);
-        let mut snap = m.domain_snapshot();
-        let mut page = Screen::from_page(&machine_page(&m)).expect("a page-sized buffer");
+        let mut game = Game::new(
+            m.domain_snapshot(),
+            Screen::from_page(&machine_page(&m)).expect("a page-sized buffer"),
+        );
         let mut touched = vec![false; SCREEN_LEN];
         let mut last_write: Vec<Option<u32>> = vec![None; SCREEN_LEN];
         let mut debt_total = 0usize;
         for frame in 0..1200u32 {
-            let before = page.page().to_vec();
-            domain_frame(&m, &mut snap, &mut page);
-            for (index, (was, now)) in before.iter().zip(page.page().iter()).enumerate() {
+            let before = game.page().page().to_vec();
+            domain_frame(&mut game);
+            for (index, (was, now)) in before.iter().zip(game.page().page().iter()).enumerate() {
                 if was != now {
                     touched[index] = true;
                     last_write[index] = Some(frame);
                 }
             }
             let pc = m.run_frame(400_000);
-            let tally = tally_page(&page, &machine_page(&m), &touched, &rows);
+            let tally = tally_page(game.page(), &machine_page(&m), &touched, &rows);
             debt_total += tally.debt;
             if frame == late_frame {
                 println!(
@@ -655,7 +664,8 @@ fn observe_the_deep_phase_late_residual() {
                     tally.debt, tally.foreign
                 );
                 let machine = machine_page(&m);
-                for (index, (&ours, &theirs)) in page.page().iter().zip(machine.iter()).enumerate()
+                for (index, (&ours, &theirs)) in
+                    game.page().page().iter().zip(machine.iter()).enumerate()
                 {
                     if ours == theirs {
                         continue;
@@ -698,14 +708,16 @@ fn observe_one_frame_para_writes() {
     ] {
         let mut m = boot_quiet_game(seed);
         seed_rng(&mut m, seed);
-        let mut snap = m.domain_snapshot();
-        let mut page = Screen::from_page(&machine_page(&m)).expect("a page-sized buffer");
+        let mut game = Game::new(
+            m.domain_snapshot(),
+            Screen::from_page(&machine_page(&m)).expect("a page-sized buffer"),
+        );
         for frame in 0..=target {
-            let before = page.page().to_vec();
-            domain_frame(&m, &mut snap, &mut page);
+            let before = game.page().page().to_vec();
+            domain_frame(&mut game);
             let written: Vec<usize> = before
                 .iter()
-                .zip(page.page().iter())
+                .zip(game.page().page().iter())
                 .enumerate()
                 .filter(|(_, (was, now))| was != now)
                 .map(|(index, _)| index)
@@ -723,7 +735,7 @@ fn observe_one_frame_para_writes() {
                     println!(
                         "  wrote row {row:3} col {column:2}: before {:02X} after {:02X} machine {:02X}",
                         before[*index],
-                        page.page()[*index],
+                        game.page().page()[*index],
                         machine[*index]
                     );
                 }
@@ -737,12 +749,12 @@ fn observe_one_frame_para_writes() {
                         m.peek(base + 3),
                         m.peek(base + 4),
                         m.peek(0x43e5 + u16::from(m.peek(base + 2))),
-                        snap.paras[usize::from(slot)].status,
-                        snap.paras[usize::from(slot)].old_status,
-                        snap.paras[usize::from(slot)].x,
-                        snap.paras[usize::from(slot)].y,
-                        snap.paras[usize::from(slot)].old_y,
-                        snap.ground[usize::from(snap.paras[usize::from(slot)].x)],
+                        game.snapshot().paras[usize::from(slot)].status,
+                        game.snapshot().paras[usize::from(slot)].old_status,
+                        game.snapshot().paras[usize::from(slot)].x,
+                        game.snapshot().paras[usize::from(slot)].y,
+                        game.snapshot().paras[usize::from(slot)].old_y,
+                        game.snapshot().ground[usize::from(game.snapshot().paras[usize::from(slot)].x)],
                     );
                 }
             }
@@ -767,16 +779,18 @@ fn observe_cell_history() {
         let index = line_start[usize::from(row)] + column;
         let mut m = boot_quiet_game(seed);
         seed_rng(&mut m, seed);
-        let mut snap = m.domain_snapshot();
-        let mut page = Screen::from_page(&machine_page(&m)).expect("a page-sized buffer");
-        let mut ours = page.page()[index];
+        let mut game = Game::new(
+            m.domain_snapshot(),
+            Screen::from_page(&machine_page(&m)).expect("a page-sized buffer"),
+        );
+        let mut ours = game.page().page()[index];
         let mut theirs = machine_page(&m)[index];
         println!(
             "=== seed {seed} row {row} col {column}: start domain {ours:02X} machine {theirs:02X}"
         );
         for frame in 0..1200u32 {
-            domain_frame(&m, &mut snap, &mut page);
-            let next_ours = page.page()[index];
+            domain_frame(&mut game);
+            let next_ours = game.page().page()[index];
             let pc = m.run_frame(400_000);
             let next_theirs = machine_page(&m)[index];
             if next_ours != ours || next_theirs != theirs {
@@ -819,17 +833,19 @@ fn observe_same_frame_overrule() {
     for seed in [7u32, 0] {
         let mut m = boot_quiet_game(seed);
         seed_rng(&mut m, seed);
-        let mut snap = m.domain_snapshot();
-        let mut page = Screen::from_page(&machine_page(&m)).expect("a page-sized buffer");
+        let mut game = Game::new(
+            m.domain_snapshot(),
+            Screen::from_page(&machine_page(&m)).expect("a page-sized buffer"),
+        );
         let mut overruled = 0usize;
         let mut writes = 0usize;
         let mut frames_bad: Vec<u32> = Vec::new();
         for frame in 0..1200u32 {
-            let before = page.page().to_vec();
-            domain_frame(&m, &mut snap, &mut page);
+            let before = game.page().page().to_vec();
+            domain_frame(&mut game);
             let written: Vec<(usize, u8)> = before
                 .iter()
-                .zip(page.page().iter())
+                .zip(game.page().page().iter())
                 .enumerate()
                 .filter(|(_, (was, now))| was != now)
                 .map(|(index, (_, now))| (index, *now))

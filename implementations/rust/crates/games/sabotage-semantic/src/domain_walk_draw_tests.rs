@@ -81,7 +81,7 @@ fn the_domain_walk_art_is_the_roms_table() {
 fn the_domain_draws_the_walker_where_the_machine_drew_it() {
     for w in all_witnesses() {
         let tag = format!("seed {} frame {}", w.seed, w.frame);
-        let (mut m, _snap, _page) = ride(w.seed, w.frame);
+        let (mut m, _game) = ride(w.seed, w.frame);
         let start = page_of(&m);
         let mut screen = Screen::from_page(&start).expect("a page-sized buffer");
 
@@ -129,7 +129,7 @@ fn the_domain_draws_the_walker_where_the_machine_drew_it() {
 fn a_straight_frame_erases_at_the_coordinates_it_already_holds() {
     for w in all_witnesses().into_iter().filter(|w| w.mover != 0) {
         let tag = format!("seed {} frame {}", w.seed, w.frame);
-        let (m, _snap, _page) = ride(w.seed, w.frame);
+        let (m, _game) = ride(w.seed, w.frame);
         assert_eq!(
             w.erase, w.entry,
             "{tag}: mover {} should have taken the straight path",
@@ -154,7 +154,7 @@ fn a_straight_frame_erases_at_the_coordinates_it_already_holds() {
 fn dropping_a_pass_or_misplacing_the_draw_leaves_a_page_the_machine_never_had() {
     for w in all_witnesses() {
         let tag = format!("seed {} frame {}", w.seed, w.frame);
-        let (mut m, _snap, _page) = ride(w.seed, w.frame);
+        let (mut m, _game) = ride(w.seed, w.frame);
         let start = page_of(&m);
         let mut only_erase = Screen::from_page(&start).expect("a page-sized buffer");
         let art_erase = walk_art(w.erase.2).expect("a pinned animation index");

@@ -1,5 +1,17 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-14 P77w（**状态收编**）：`Game` 从借用改成持有——构造一次骑到底，四局三重启跑在同一个 `Game` 上
+
+- **形状变化**：`Game<'a>{&'a mut …}` → `Game{DomainSnapshot, Screen}`；`new(snapshot, page)` 收所有权，`tick`/`restart_frame` 就地改自己的世界，`snapshot()`/`page()` 是取证的借用窗口，`into_parts()` 才结束会话。帧与帧之间不再把世界交回调用方。
+- **改动面**：`game.rs` 重写；`ground_band::ride()` 返回 `(SemanticMachine, Game)`（连带 collateral/walk_draw 的 4 处解构）；`page_long_sweep` 的 `domain_frame(&m, &mut snap, &mut page)` → `domain_frame(&mut game)`（9 处调用＋8 处 state 构造）；`game_tick`/`game_restart` 每帧临时 `Game::new` 全删。
+- ★**四局三重启证人**（取代 P77v 证人，改名 `the_domain_game_rides_three_restarts_and_four_lives`）：seed 0/2 各 137/850/850/+300 与 213/1359/1003/+300，两种子约 **5,000 边界**整页逐字节同＋diff 空；写事件 6868/43683/30171/9703 与 10603/57142/49726/9339。
+- ★**六次锁存全同**：2 种子×3 重启在 `$40DD` 中途读数 ⇒ 恒 **46 指令 / X=`$FF` / A=`$34`**；测试改为现场量取喂 `restart_frame` 并钉死这组值。
+- ★**新机器事实**：seed 0 第二命＝第三命＝850，seed 2 却是 1359→1003 —— `$40F0` 的 `heli_mode_counter` **跨重启存活**并改变机器寿命；域逐帧跟着这两条曲线。
+- **离"自主运行"剩下的两块**（已写进 `game.rs` 模块文档）：设备态由调用方量取传入；**开场态仍取自已开机的机器**（域建模游戏，不建模 boot）。
+- **没证**：第四次重启；末命只 300 帧未到终局；pageless 场景族未接页；`init_game` 之外的其它页面作者来源。
+- **下一刀候选**：第三命/末命骑到自然终局并再叠重启（把"多局长程"变成"任意局"）；或把 pageless 场景族逐条接页（`$5491` shrapnel-para、freefall collateral、`check_fall_hit` 标记链）。
+- 门禁：**domain 350**／**semantic 427 pass＋13 ignored**／golden·smoke·tape_digest 各 1／fmt 净／clippy 名下 0。
+
 ## 2026-12-14 P77v（**二次重启取证＋三局长程**）：`$40DD` 锁存改成现场量取；第二次重启的 `init_game` 要清掉四万～五万七千次写事件的页
 
 - **取证手法**（零新工具）：`SemanticMachine::cpu` 是 pub、`run_until(pred, max)` 停在指令前 ⇒ 可在**重启帧中途**停在 `$40DD` 读 X/A，再 `run_frame` 跑完该帧（边界仍 `$40b4`，与不中断路径同一点）。

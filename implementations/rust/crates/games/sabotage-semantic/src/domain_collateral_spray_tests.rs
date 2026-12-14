@@ -874,7 +874,7 @@ fn quiet_deep_census() -> Census {
 fn a_machine_only_ride_follows_the_rig() {
     for seed in [0u32, 7] {
         let frames = 240u32;
-        let (rig, _snap, _page) = ride(seed, frames);
+        let (rig, _game) = ride(seed, frames);
         let mut plain = boot_quiet_game(seed);
         seed_rng(&mut plain, seed);
         for _ in 0..frames {

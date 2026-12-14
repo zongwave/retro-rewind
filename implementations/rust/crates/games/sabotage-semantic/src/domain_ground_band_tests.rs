@@ -34,7 +34,7 @@
 
 use crate::domain_tick_frame_tests::{boot_quiet_game, quiet_input};
 use crate::{SemanticMachine, MAIN};
-use sabotage_domain::{DomainSnapshot, Screen};
+use sabotage_domain::{Game, Screen};
 use std::collections::BTreeMap;
 
 /// HIRES page window.
@@ -172,30 +172,32 @@ fn seed_rng(m: &mut SemanticMachine, seed: u32) {
     m.poke(RNG_HI, seed.wrapping_mul(0x5f).wrapping_add(0x7b) as u8);
 }
 
-fn domain_frame(_m: &SemanticMachine, snap: &mut DomainSnapshot, page: &mut Screen) {
-    // P77t: the whole assembly - resolve flier windows from the domain's ROM
-    // copy, wrap the page, run the frame - is the domain's own `Game::tick`.
-    // The harness holds the state between frames (the witnesses read it), the
-    // board holds nothing: no `peek` on this path. Supply equality against
-    // the board is pinned by `the_records_only_supply_matches_the_board_frame_after_frame`.
-    sabotage_domain::Game::new(snap, page).tick(quiet_input());
+fn domain_frame(game: &mut Game) {
+    // P77t/P77w: the whole assembly - resolve flier windows from the domain's ROM
+    // copy, wrap the page, run the frame - is the domain's own `Game::tick`, and
+    // since P77w the session owns the state it acts on. The board holds nothing:
+    // no `peek` on this path. Supply equality against the board is pinned by
+    // `the_records_only_supply_matches_the_board_frame_after_frame`.
+    game.tick(quiet_input());
 }
 
 /// Boot, seed and ride `frames` machine frames with the domain page alongside,
 /// exactly as the page-long sweep does. Deterministic: the same call returns the
 /// same machine, which is what lets a replay run on a second copy.
-pub(crate) fn ride(seed: u32, frames: u32) -> (SemanticMachine, DomainSnapshot, Screen) {
+pub(crate) fn ride(seed: u32, frames: u32) -> (SemanticMachine, Game) {
     let mut m = boot_quiet_game(seed);
     seed_rng(&mut m, seed);
-    let mut snap = m.domain_snapshot();
-    let mut page = Screen::from_page(&page_of(&m)).expect("a page-sized buffer");
+    let mut game = Game::new(
+        m.domain_snapshot(),
+        Screen::from_page(&page_of(&m)).expect("a page-sized buffer"),
+    );
     for _ in 0..frames {
-        domain_frame(&m, &mut snap, &mut page);
+        domain_frame(&mut game);
         if m.run_frame(400_000) != MAIN {
             break;
         }
     }
-    (m, snap, page)
+    (m, game)
 }
 
 /// One machine frame, step by step: `(steps taken, page writes per step)`, with
@@ -404,7 +406,7 @@ fn reseat_witnesses() -> Vec<Witness> {
 fn the_ground_band_writer_is_the_walking_trooper_drawer() {
     for w in witnesses() {
         let tag = format!("seed {} frame {}", w.seed, w.frame);
-        let (mut m, _snap, _page) = ride(w.seed, w.frame);
+        let (mut m, _game) = ride(w.seed, w.frame);
         assert_eq!(m.peek(WALK_FLAG), 1, "{tag}: not walking");
         assert_eq!(
             m.peek(PARA_HORIZ_MVMT) | m.peek(PARA_EXTRA_DROP),
@@ -460,7 +462,7 @@ fn the_ground_band_writer_is_the_walking_trooper_drawer() {
         }
 
         // Sufficiency: nothing but two `$5A6B` calls.
-        let (mut r, _snap, _page) = ride(w.seed, w.frame);
+        let (mut r, _game) = ride(w.seed, w.frame);
         assert_eq!(
             replay_two_passes(&mut r, *step_at, w.erase, w.draw),
             w.diff,
@@ -485,7 +487,7 @@ fn the_ground_band_writer_is_the_walking_trooper_drawer() {
 fn the_reseat_frames_remove_the_erase_band_before_drawing() {
     for w in reseat_witnesses() {
         let tag = format!("seed {} frame {}", w.seed, w.frame);
-        let (mut m, _snap, _page) = ride(w.seed, w.frame);
+        let (mut m, _game) = ride(w.seed, w.frame);
         assert_eq!(w.mover, 0, "{tag}: this witness is the reseat branch");
         assert_ne!(w.erase, w.entry, "{tag}: the reseat moved the walker");
 
@@ -517,7 +519,7 @@ fn the_reseat_frames_remove_the_erase_band_before_drawing() {
             "{tag}: the erase pass is not a unique placement of the trooper table"
         );
 
-        let (mut r, _snap, _page) = ride(w.seed, w.frame);
+        let (mut r, _game) = ride(w.seed, w.frame);
         assert_eq!(
             replay_two_passes(&mut r, *step_at, w.erase, w.draw),
             w.diff,
@@ -546,10 +548,10 @@ fn the_flagged_cell_holds_one_byte_of_the_trooper_table() {
         (700, 0x38),
         (701, 0x1c),
     ];
-    let (mut m, mut snap, mut page) = ride(7, 680);
+    let (mut m, mut game) = ride(7, 680);
     let mut sampled = 0usize;
     for frame in 680..702u32 {
-        domain_frame(&m, &mut snap, &mut page);
+        domain_frame(&mut game);
         assert_eq!(
             m.run_frame(400_000),
             MAIN,
@@ -585,7 +587,7 @@ fn the_flagged_cell_holds_one_byte_of_the_trooper_table() {
 /// why the `$4BCB` six-byte fingerprint alone cannot name a writer.
 #[test]
 fn the_trooper_mask_is_a_two_column_rom_table_not_the_para_body_mask() {
-    let (m, _snap, _page) = ride(7, 1);
+    let (m, _game) = ride(7, 1);
     let frames = trooper_frames();
     for index in 0..7u8 {
         let slot = PARA_ADDRS + u16::from(index) * 2;
@@ -657,10 +659,10 @@ fn the_trooper_mask_is_a_two_column_rom_table_not_the_para_body_mask() {
 #[test]
 #[ignore = "P77m-a readout: ground-band writer census"]
 fn observe_ground_band_writer_census() {
-    let (mut m, mut snap, mut page) = ride(7, 600);
+    let (mut m, mut game) = ride(7, 600);
     let mut census: BTreeMap<u16, usize> = BTreeMap::new();
     for frame in 600..730u32 {
-        domain_frame(&m, &mut snap, &mut page);
+        domain_frame(&mut game);
         let (steps, writes) = run_frame_steps(&mut m, 400_000);
         for (_step_at, entered_at, cells) in &writes {
             let cells: Vec<(u16, usize)> = cells
@@ -694,11 +696,11 @@ fn observe_ground_band_writer_census() {
 #[ignore = "P77m-a readout: cell history of the residual cells"]
 fn observe_machine_only_cell_changes() {
     for (seed, row, column) in [(7u32, 187u16, 24usize), (0, 184, 22), (7, 184, 26)] {
-        let (mut m, mut snap, mut page) = ride(seed, 0);
+        let (mut m, mut game) = ride(seed, 0);
         let mut previous = m.peek(line(&m, row as u8) + column as u16);
         println!("=== seed {seed} r{row}c{column}: starts {previous:02X}");
         for frame in 0..1200u32 {
-            domain_frame(&m, &mut snap, &mut page);
+            domain_frame(&mut game);
             if m.run_frame(400_000) != MAIN {
                 println!("  left the frame loop at f{frame}");
                 break;

@@ -30,36 +30,35 @@ fn game_ride(seed: u32, wave: bool) -> (usize, u32, u32) {
     if wave {
         seed_bomber_wave(&mut m);
     }
-    let mut snap = m.domain_snapshot();
-    let mut page = sabotage_domain::Screen::from_page(&page_of(&m)).expect("a page-sized buffer");
+    let mut game = Game::new(
+        m.domain_snapshot(),
+        sabotage_domain::Screen::from_page(&page_of(&m)).expect("a page-sized buffer"),
+    );
     let mut write_events = 0usize;
     let mut lit_frames = 0u32;
     let mut frames_run = 0u32;
     for frame in 0..DEEP_FRAMES {
-        {
-            let mut game = Game::new(&mut snap, &mut page);
-            let before = game.page().page().to_vec();
-            game.tick(quiet_input());
-            write_events += before
+        let before = game.page().page().to_vec();
+        game.tick(quiet_input());
+        write_events += before
+            .iter()
+            .zip(game.page().page().iter())
+            .filter(|(was, now)| *was != *now)
+            .count();
+        lit_frames += u32::from(
+            game.snapshot()
+                .fliers
                 .iter()
-                .zip(game.page().page().iter())
-                .filter(|(was, now)| *was != *now)
-                .count();
-            lit_frames += u32::from(
-                game.snapshot()
-                    .fliers
-                    .iter()
-                    .any(|flier| flier.status != 0 && flier.old_status != 0),
-            );
-        }
+                .any(|flier| flier.status != 0 && flier.old_status != 0),
+        );
         let pc = m.run_frame(400_000);
         frames_run = frame + 1;
         assert_eq!(
-            page.page(),
+            game.page().page(),
             page_of(&m).as_slice(),
             "seed {seed} wave={wave} frame {frame}: the Game-driven page left the machine's"
         );
-        let diffs = diff_fields(&snap, &m.domain_snapshot());
+        let diffs = diff_fields(game.snapshot(), &m.domain_snapshot());
         if pc != MAIN {
             assert_eq!(
                 diffs,
