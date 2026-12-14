@@ -1,5 +1,17 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-14 P77o（**语义侧新用例，零规则改动**）：把 P41 与 P42/P49 两条**注册分歧家族**用带页的帧重骑——`[38]` 与"两帧分叉"双双归零，证人换成双侧计数
+
+- **远端**：上一批 P77n 见下一段（`54acd92` 代码／`5befdb3` 文档）。本批＝`domain_tick_frame_tests.rs` 新增两条用例＋三处【P77o】勘正。
+- ★**读数一（炸弹接触八种子 × 120 帧）**：`the_bomb_contact_family_closes_when_the_page_is_in_the_frame` → **分叉帧集合 `[]`**（pageless 那条钉 `[38]`）＋**每帧整页 8 KiB 逐字节相同**；非空证人按种子钉表 `CONTACT_RETIREMENTS = CONTACT_GUN_EXPLOSIONS = [1,2,2,1,1,1,1,1]`，且**域侧起爆计数逐种子等于机器侧**（域自己起爆，不是 resync 教的）。
+- ★**读数二（瞄准开火 seed 2 × 900 帧）**：`the_aimed_fire_family_closes_when_the_page_is_in_the_frame` → **分叉帧数 0**（P41 钉 2）＋整页零漂移；证人＝开火 27 发／碎片点亮 3 帧／**记分上升 2 次**（只有击杀买得到；开火只扣分）。
+- ★**量具勘正（务必沿用）**：`ProbeEvidence` 的 `bomb_retired`/`shell_retired`/`flier_retired`/`score_up`/`gun_exploded` 是**单侧**定义（域还持有、机器掉了）⇒ 家族闭合时它们**必然**为 0，**不能当非空证人**（否则会把"已修好"读成"场景空转"）。要证非空必须**从帧初状态自己数两侧**；本批已把这条写进字段文档与用例注释。另一条同族教训：`prev active && !now active` 数**弹壳/飞艇**会把常规运动退休一起算进来（我第一版因此数到 27 发退休），只有"分数上升"这类**只有击杀买得到**的读数才是击杀证人。
+- **口径不动**：pageless `tick` 仍是公开入口，P41/P42/P49 原钉值与判据一字未改，只加【P77o】勘正（家族成因＝缺页面，不是缺规则）。
+- 门禁：**domain 350**／**semantic 405 pass＋9 ignored**（本批 +2）／golden·smoke·tape 各 1／fmt 净／clippy 我名下 0。
+- 本批**不**证明：★仍走 pageless 的其余场景族（P43 重启边界、P44/P45 帧头、para 家族、freefall collateral、`check_fall_hit` 标记链、saboteur 链）**未逐条重骑，闭合与否未知**；★`$5491`/`$5552` 两个读页面的判定仍未接线；★文本页在窗外。
+- 下一批候选：①把上面那族逐条搬进 `tick_with_screen`（**主线**）；②`$5491` shrapnel-para 接线；③Darwin 正在查 collateral spray 的自然激励（sidecar，零 git 写）。
+
+
 ## 2026-12-14 P77n 落地（**域内有改动**：行走破坏者画手 `$5A6B draw_walking_para` 进域并接进帧）：**深阶段两条生命的整页残差 35/36 字节 → 0**，seed7 822 帧／seed0 864 帧**每帧整页 8 KiB 与机器逐字节相同**
 
 - **远端**：P77n-a `9cca634`（地面带取证文件措辞勘正）／P77n-b `02347c9`（术语收口，回答"为什么叫腿不叫迹"）／P77n-c `15b6911`（`Screen::walking_para_pass`＋`WALK_ART`＋`walk_art()`，域 7 测＋语义 4 测）／**P77n-d `54acd92`**（画遍接进 `check_sabotage` 与 `frame_body`，深阶段残差归零）。入库路线不变（私有 clone `/tmp/apple-clone`；共享 checkout 的 `.git` 对本会话只读）。

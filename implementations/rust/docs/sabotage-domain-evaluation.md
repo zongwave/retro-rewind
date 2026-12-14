@@ -1622,6 +1622,16 @@ P77j-a 与 P77l 两次写下"地面带残差的候选是 `$5A6B draw_walking_par
 ★**头号证据＝残差塌缩**：`the_deep_phase_page_closes_when_the_walker_draws`（原名 `...is_a_ground_band_writer_not_a_domain_write`）——seed 7 整条生命 **822 帧**、seed 0 **864 帧**，**每一帧整页 8 KiB 与机器逐字节相同**；新增 `worst:(frame,debt,foreign)` 跟踪整条生命**最差帧**并断言 `== (0,0,0)`，late tally `(0,0)`，同帧否决仍为 0。同帧写笔数钉值改 36,132／32,551（P77l 是 35,584／31,283），**变大正因为画手开始画了**。这是"缺画手的广度"第二次被真的消掉而不是解释掉。
 ★**API 形状**：`check_sabotage_with_screen`（8 args）是带页入口，pageless `check_sabotage` 退成薄封装，`frame_body` 按有无页分派；顺带把 `clock.rs` 顶部那份手写"页外画手"清单删掉——枪座/flier/破片/伞兵/底座早在 P77c/P77i/P77h/P77l 就已进帧，手写清单已经漂了，改成指向 `frame_body` 里真正交出页面的 match 分支。
 门禁：**domain 350**／**semantic 403 pass＋9 ignored**／`golden`·`smoke`·`tape_digest` 各 1／fmt `--check` 净／clippy 两 crate 0 warning。
+
+**—P77o 落地（把两条"注册分歧家族"用带页的帧重骑一遍：P42/P49 的 `[38]` 与 P41 的"两帧分叉"都归零，且证人换成**双侧**计数）**：
+P42（炸弹接触）与 P41（瞄准开火）从 P42/P49 起就被登记为**可解释的分歧**：域给 `bomb_detonation_step` 交 `[false; BOMB_SLOTS]`、给弹壳的 `$5F70` 探针交一个调用方解出的闭包，于是机器起爆/ retire 而域不动，级联再把 `$42E8` 闩、枪座归零、碎片、RNG/cursor、乃至 flier-create 的生成判定一路带偏（`flier_spawn_cascade`）。这批不改一条规则，只把同两条场景换进 [`tick_with_screen`] 重骑，让"缺页面"这个解释接受裁决。
+★**读数一（炸弹接触八种子 × 120 帧）**：`the_bomb_contact_family_closes_when_the_page_is_in_the_frame`——**分叉帧集合 `[]`**（pageless 那条钉 `[38]`），**每帧整页 8 KiB 与机器逐字节相同**（`worst_page_diff == 0`）。非空证人按种子钉表：机器侧起爆与枪座归零各 `[1,2,2,1,1,1,1,1]`，且**域侧起爆计数逐种子与机器侧相等** ⇒ 是域**自己**完成了接触起爆，不是被 resync 教出来的。
+★**读数二（瞄准开火 seed 2 × 900 帧）**：`the_aimed_fire_family_closes_when_the_page_is_in_the_frame`——**分叉帧数 0**（P41 钉 2），整页零漂移；证人＝开火 27 发、碎片点亮的帧 3 帧、**记分上升 2 次**（"分数往上走"只有击杀买得到，开火本身只扣分）。
+★**量具勘正（本批最该记住的一条）**：`ProbeEvidence` 里 `bomb_retired`/`shell_retired`/`flier_retired`/`score_up`/`gun_exploded` 全是**单侧定义**（"域还持有而机器掉了"）。家族闭合时它们**必然**变 0——**不能拿它们当非空证人**，否则一条已经修好的规则会被读成"场景空转"。本批改从**帧初状态**自己数两侧（机器侧与域侧分别数），并把这条写进字段文档。
+★**口径不动的部分**：pageless `tick` 仍是公开入口，P41/P42/P49 的钉值与判据**一字不改**（它们钉的是 pageless 行为，那条入口仍然存在并被别的用例覆盖）；本批只在旧条目上加【P77o】勘正，指明那条家族是缺页面而非缺规则。
+门禁：**domain 350**／**semantic 405 pass＋9 ignored**／`golden`·`smoke`·`tape_digest` 各 1／fmt `--check` 净／clippy 两 crate 我名下 0 warning。
+本批**不**证明：★其余仍走 pageless 的场景族（P43 重启边界、P44/P45 帧头路径、para 家族、freefall collateral、`check_fall_hit` 标记链、saboteur 链）没有逐条重骑，**闭合与否未知**；★`$5491` shrapnel-para 与 `$5552` flier 那两个读页面的判定仍未接线；★文本页照旧在窗外；★"分叉为 0"是这两条场景的读数，不是"帧模型已无未建模副作用"。
+
 本批**不**证明：★开场那张图仍由 `restart_step_with_page` 画**一次**，不在帧里；★collateral spray 仍无证；★8 种子 `domain_tick_frame_tests` 族仍跑 pageless `tick`，未搬到 `tick_with_screen`；★`walk_y` 的 `dug` 侧公式、`$6C06`/`$427A` 两个写手不给新结论；★文本页（`$0400-$07FF`）照旧在比较窗之外。
 
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，

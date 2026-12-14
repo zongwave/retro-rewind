@@ -45,6 +45,14 @@
 //! `$FF` edge, the latched gun angle, the shrapnel bursts and the RNG/cursor
 //! trail — and every field must carry its same-frame witness.
 //!
+//! P77o closed that family and closed it as a **missing page**, not as a missing
+//! rule: [`tick_with_screen`] over the same scenario and the same eight seeds
+//! diverges on **no frame at all**, and the page the domain holds stays
+//! byte-identical to `$2000-$3FFF` on every frame — see
+//! [`the_bomb_contact_family_closes_when_the_page_is_in_the_frame`]. The P42/P49
+//! pins below are kept as written: they pin the page-less `tick`, which remains a
+//! real entry a caller can choose.
+//!
 //! The P43 scenario rides the P42 span across its game-over boundary: the
 //! armed timer hits zero at frame 137, the machine leaves the frame for
 //! warm init and parks in the key loop, and the boundary frame's single
@@ -74,11 +82,13 @@
 //! The flip frame is divergence-free, and the stall that follows holds
 //! the armed wave shut: every gate reads the stall, no flier flies, so no
 //! bomb drops and the budget stays untouched.
+use crate::flier_windows::{flier_bmp_windows, flier_leg_art};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
-    late_entry_step, restart_step, tick, update_flier_create, update_game, Bcd16, DomainSnapshot,
-    Flier, GunInput, LateEntryInput, RestartInput, RestartOutcome, SaboteurWalk, BOMB_SLOTS,
-    FLIER_SLOTS, PARA_SLOTS, SHELL_SLOTS, SHRAPNEL_RNG_STEP, SHRAPNEL_SLOTS,
+    late_entry_step, restart_step, tick, tick_with_screen, update_flier_create, update_game, Bcd16,
+    DomainSnapshot, Flier, GunInput, LateEntryInput, PageFrame, RestartInput, RestartOutcome,
+    SaboteurWalk, Screen, BOMB_SLOTS, FLIER_SLOTS, PARA_SLOTS, SHELL_SLOTS, SHRAPNEL_RNG_STEP,
+    SHRAPNEL_SLOTS,
 };
 
 /// Boot to the title, start a game with `Y`, and settle the input hardware
@@ -301,7 +311,9 @@ struct ProbeEvidence {
     /// The same for bomb records — the `$81` contact family. The `$81`
     /// flag itself is a rendering-owned byte and never enters the snapshot,
     /// so the witness is the weak one: the bomb was active before the tick
-    /// and the machine dropped it this frame. The family is unlit in the
+    /// and the machine dropped it this frame. It is one-sided on purpose
+    /// (`domain` still holds it), so P77o's page-bearing ride goes dark on it by
+    /// construction and counts both sides' retirements itself. The family is unlit in the
     /// P41 fire scenario (no bomb drops in that span) and lit by the P42
     /// bomb scenario below.
     bomb_retired: Vec<usize>,
@@ -552,6 +564,12 @@ fn classify_frame(frame: u32, diffs: &[String], ev: &ProbeEvidence) {
 /// quiet frames carry the strict-equality weight the P40 scenario has). The
 /// `$81` bomb family and the bomb_shot_fx score variant stay registered but
 /// unlit: no bomb drops in this span.
+///
+/// 【P77o】这两帧分叉同样是**缺页面**而不是缺规则：`$5F70` 问的是页面，pageless
+/// `tick` 无页可问。[`the_aimed_fire_family_closes_when_the_page_is_in_the_frame`]
+/// 用同一份激励（同 seed 2、同四次 `$C4` 瞄准、同每 31 帧 `$DA` 开火）骑 900 帧，
+/// **分叉帧数 0、整页每帧逐字节相同**，而两发的记分（kill 才买得到的分数上升）照旧发生。
+/// 本条钉 pageless `tick`，原钉值不动。
 #[test]
 fn tick_matches_the_machine_under_aimed_fire_with_registered_divergences() {
     let mut m = boot_quiet_game(2);
@@ -1735,6 +1753,11 @@ fn the_registered_divergence_framework_holds_across_the_eight_seed_sweep() {
 /// correct (P47). `classify_frame` closes the frame's witnesses for all
 /// eight seeds, and the resync at 38 isolates the cascade: no other frame
 /// diverges, and the span ends in lockstep.
+///
+/// 【P77o】同一条场景把页面放进帧之后，这里的 `[38]` 变成空集、整页零漂移，
+/// `flier_spawn_cascade` 也不再点亮（起爆两边同框，RNG 不再分叉）——见
+/// [`the_bomb_contact_family_closes_when_the_page_is_in_the_frame`]。本条钉的是
+/// pageless `tick`，它仍是公开入口。
 ///
 /// The span stops at frame 120, before the earliest game-over boundary.
 /// The boundary itself is the P43 family and stays out of this slice — and
@@ -3439,4 +3462,283 @@ fn published_bomb_gate_locksteps_with_ram_under_the_bomber_phase() {
              witnessed closing"
         );
     }
+}
+
+/// The P41 stimulus's machine-side census over its 900 frames, counted with the
+/// page inside the frame: the shells the cadence fired, the frames on which a
+/// fragment slot came alive, and the frames the score went **up** — the only
+/// thing a kill buys, and the witness that the two flier kills still happen even
+/// though they no longer diverge. The one-sided `ProbeEvidence` counters P41
+/// leaned on stay empty by construction here, which is the closure, not a gap.
+/// The burst census counts **frames** on which a fragment slot came alive, so it
+/// runs one ahead of the kill count: two kills plus one non-kill burst.
+const AIM_FIRE_SHOTS: u32 = 27;
+const AIM_FIRE_SCORE_EVENTS: u32 = 2;
+const AIM_FIRE_BURST_FRAMES: usize = 3;
+
+/// Per-seed contact detonations inside the P77o span: the machine retires the
+/// bomb it touched, and with the page in the frame the domain retires exactly the
+/// same ones. Pinned so a scenario that quietly stops producing a contact fails
+/// instead of passing vacuously.
+const CONTACT_RETIREMENTS: [u32; 8] = [1, 2, 2, 1, 1, 1, 1, 1];
+/// Per-seed gun explosions in the same span (the `$42E8` `$FF` edge consumed by
+/// the gun-timer tail), counted machine-side.
+const CONTACT_GUN_EXPLOSIONS: [u32; 8] = [1, 2, 2, 1, 1, 1, 1, 1];
+
+/// The HIRES page as the machine holds it, for the P77o page-bearing ride.
+fn page_bytes(m: &SemanticMachine) -> Vec<u8> {
+    (0..0x2000u16).map(|index| m.peek(0x2000 + index)).collect()
+}
+
+/// P77o: the P42 bomb-contact scenario rides again, this time with the page
+/// **inside** the frame, and the registered `$81` family is asked to close.
+///
+/// The P42 span and the eight-seed sweep above both pinned `diverged == [38]`
+/// and justified it with the `$81` witness chain: the page-less tick hands
+/// `bomb_detonation_step` a `false` for every slot, so the domain keeps a
+/// falling bomb alive while the machine's contact detonation retires it, arms
+/// the `$42E8` edge, explodes the gun and spends the frame's RNG draw — and the
+/// whole gun-side cascade then leaks into the flier-create gate as the
+/// `flier_spawn_cascade` fork. That family was never a rule to implement; it
+/// was the missing page, and since P77i/P77l/P77n the tick no longer has to
+/// guess: [`tick_with_screen`] reads the page the frame itself painted.
+///
+/// The claim, per seed: **no diverging frame at all**, and the page the domain
+/// holds stays byte-identical to the machine's `$2000-$3FFF` on every one of the
+/// 120 frames. The scenario stays lit from the domain's own side — the domain
+/// retires the contact bomb itself and its gun angle latches to zero — so the
+/// zero is not the sweep having gone quiet.
+#[test]
+fn the_bomb_contact_family_closes_when_the_page_is_in_the_frame() {
+    const RNG_LO: u16 = 0x42e4;
+    const RNG_HI: u16 = 0x42e5;
+
+    for seed in 0..8u32 {
+        let mut m = boot_quiet_game(seed);
+        m.poke(RNG_LO, seed.wrapping_mul(0x21).wrapping_add(0x13) as u8);
+        m.poke(RNG_HI, seed.wrapping_mul(0x5f).wrapping_add(0x7b) as u8);
+        seed_bomber_wave(&mut m);
+        let mut snap = m.domain_snapshot();
+        let mut page = Screen::from_page(&page_bytes(&m)).expect("a page-sized buffer");
+        let input = quiet_input();
+        let mut diverged: Vec<u32> = Vec::new();
+        let mut worst_page_diff = 0usize;
+        let mut machine_bomb_retirements = 0u32;
+        let mut domain_bomb_retirements = 0u32;
+        let mut gun_explosions = 0u32;
+        for frame in 0..120u32 {
+            let prev_shells_active: Vec<bool> = snap.shells.iter().map(|s| s.is_active()).collect();
+            let prev_bombs_active: Vec<bool> = snap.bombs.iter().map(|b| b.is_active()).collect();
+            let prev_gun_angle = snap.current_gun_angle;
+            let windows = flier_bmp_windows(&mut |addr| m.peek(addr), &snap.fliers);
+            let legs = flier_leg_art(&mut |addr| m.peek(addr), &snap.fliers);
+            {
+                let mut frame_page = PageFrame::new(&mut page, &windows, &legs);
+                tick_with_screen(&mut snap, &mut frame_page, input);
+            }
+            let pc = m.run_frame(400_000);
+            assert_eq!(
+                pc, MAIN,
+                "seed {seed} frame {frame}: the machine left the loop at pc=${pc:04X}"
+            );
+            let machine = m.domain_snapshot();
+            let machine_page = page_bytes(&m);
+            worst_page_diff = worst_page_diff.max(
+                page.page()
+                    .iter()
+                    .zip(machine_page.iter())
+                    .filter(|(&ours, &theirs)| ours != theirs)
+                    .count(),
+            );
+            let ev = collect_evidence(&prev_shells_active, &prev_bombs_active, &snap, &machine);
+            // `ProbeEvidence::bomb_retired` is deliberately one-sided (the domain
+            // still holds it, the machine dropped it), so it goes dark exactly when
+            // the family closes; the non-vacuity witness has to count both sides'
+            // retirements from the frame-start states.
+            machine_bomb_retirements += prev_bombs_active
+                .iter()
+                .zip(machine.bombs.iter())
+                .filter(|(&was, now)| was && !now.is_active())
+                .count() as u32;
+            domain_bomb_retirements += prev_bombs_active
+                .iter()
+                .zip(snap.bombs.iter())
+                .filter(|(&was, now)| was && !now.is_active())
+                .count() as u32;
+            if machine.current_gun_angle == 0 && prev_gun_angle != 0 {
+                gun_explosions += 1;
+            }
+            let diffs = diff_fields(&snap, &machine);
+            if !diffs.is_empty() {
+                diverged.push(frame);
+                classify_frame(frame, &diffs, &ev);
+                snap = machine;
+                page = Screen::from_page(&machine_page).expect("a page-sized buffer");
+            }
+        }
+        assert_eq!(
+            diverged,
+            Vec::<u32>::new(),
+            "seed {seed}: the page-bearing tick still diverges (the page-less ride pinned [38])"
+        );
+        assert_eq!(
+            worst_page_diff, 0,
+            "seed {seed}: a frame left the domain's page away from the machine's"
+        );
+        assert_eq!(
+            machine_bomb_retirements,
+            CONTACT_RETIREMENTS[usize::try_from(seed).unwrap()],
+            "seed {seed}: the contact detonations moved, so the span may have gone vacuous"
+        );
+        assert_eq!(
+            domain_bomb_retirements, machine_bomb_retirements,
+            "seed {seed}: the machine retired bombs the domain never retired itself"
+        );
+        assert_eq!(
+            gun_explosions,
+            CONTACT_GUN_EXPLOSIONS[usize::try_from(seed).unwrap()],
+            "seed {seed}: the gun-stop cascade moved"
+        );
+        assert_eq!(
+            snap,
+            m.domain_snapshot(),
+            "seed {seed}: the span did not end in lockstep"
+        );
+    }
+}
+
+/// P77o: the P41 aimed-fire scenario ridden the same way, page in the frame.
+///
+/// P41 pinned two diverging frames out of 900 and explained both as the
+/// machine's `$5EAC` screen probe retiring a shell against a flier the domain
+/// could not see, with the `$688A` flier test pricing the kill (`increase_score`,
+/// the helicopter word) and the burst spending the frame's RNG and cursor. That
+/// witness chain names a page: `$5F70` asks the page, and the page-less tick has
+/// no page to ask. This span runs the identical stimulus — the same seed 2 boot,
+/// the same four `$C4` aim strobes and the same every-31-frames `$DA` fire
+/// cadence — with [`tick_with_screen`] holding the page the frame itself paints.
+///
+/// The claim: the two divergences are gone (zero diverging frames in 900), the
+/// page never leaves the machine's, and the shells still retire and the fliers
+/// still die — pinned per side so the closure cannot be a scenario that stopped
+/// firing.
+#[test]
+fn the_aimed_fire_family_closes_when_the_page_is_in_the_frame() {
+    let mut m = boot_quiet_game(2);
+    let mut snap = m.domain_snapshot();
+    let mut page = Screen::from_page(&page_bytes(&m)).expect("a page-sized buffer");
+    let presses = 4u32;
+    let mut diverged_frames = 0u32;
+    let mut worst_page_diff = 0usize;
+    let mut shots = 0u32;
+    let mut burst_frames = 0usize;
+    let mut score_events = 0u32;
+    let mut prev_machine_score = snap.score;
+    for frame in 0..900u32 {
+        let aim_frame = frame < presses * 2 && frame % 2 == 0;
+        let fire_frame = frame >= 24 && (frame - 24) % 31 == 0;
+        let keyboard = if aim_frame {
+            0xC4
+        } else if fire_frame {
+            0xDA
+        } else {
+            0
+        };
+        if keyboard != 0 {
+            m.key_down(keyboard);
+        }
+        let prev_shells_active: Vec<bool> = snap.shells.iter().map(|s| s.is_active()).collect();
+        let prev_bombs_active: Vec<bool> = snap.bombs.iter().map(|b| b.is_active()).collect();
+        let prev_shrapnel_active: Vec<bool> = snap
+            .shrapnel
+            .iter()
+            .map(|slot| slot.is_active() || slot.old_status != 0)
+            .collect();
+        let windows = flier_bmp_windows(&mut |addr| m.peek(addr), &snap.fliers);
+        let legs = flier_leg_art(&mut |addr| m.peek(addr), &snap.fliers);
+        {
+            let mut frame_page = PageFrame::new(&mut page, &windows, &legs);
+            tick_with_screen(
+                &mut snap,
+                &mut frame_page,
+                GunInput {
+                    keyboard,
+                    paddle_count: 0,
+                    paddle_buttons: [false, false],
+                },
+            );
+        }
+        let pc = m.run_frame(400_000);
+        assert_eq!(
+            pc, MAIN,
+            "frame {frame}: the machine left the loop at pc=${pc:04X}"
+        );
+        let machine = m.domain_snapshot();
+        let machine_page = page_bytes(&m);
+        worst_page_diff = worst_page_diff.max(
+            page.page()
+                .iter()
+                .zip(machine_page.iter())
+                .filter(|(&ours, &theirs)| ours != theirs)
+                .count(),
+        );
+        let ev = collect_evidence(&prev_shells_active, &prev_bombs_active, &snap, &machine);
+        // Every `ProbeEvidence` counter this span would need is one-sided (domain
+        // holds it, machine dropped it), so all of them go dark exactly when the
+        // family closes. The scenario's census is machine-side only, from the
+        // frame-start states: a retirement on its own is not a kill (motion retires
+        // fliers and off-screen shells all the time), so the census prices what only
+        // a kill buys — the score going **up** — and what only a burst does.
+        if (machine.score.hi, machine.score.lo) > (prev_machine_score.hi, prev_machine_score.lo) {
+            score_events += 1;
+        }
+        prev_machine_score = machine.score;
+        shots += prev_shells_active
+            .iter()
+            .zip(machine.shells.iter())
+            .filter(|(&was, now)| !was && now.is_active())
+            .count() as u32;
+        burst_frames += usize::from(
+            (0..SHRAPNEL_SLOTS)
+                .filter(|&i| {
+                    !prev_shrapnel_active[i]
+                        && (machine.shrapnel[i].is_active() || machine.shrapnel[i].old_status != 0)
+                })
+                .count()
+                > 0,
+        );
+        let diffs = diff_fields(&snap, &machine);
+        if !diffs.is_empty() {
+            diverged_frames += 1;
+            classify_frame(frame, &diffs, &ev);
+            snap = machine;
+            page = Screen::from_page(&machine_page).expect("a page-sized buffer");
+        }
+    }
+    assert_eq!(
+        diverged_frames, 0,
+        "the page-bearing tick still diverges (P41 pinned 2 diverging frames in 900)"
+    );
+    assert_eq!(
+        worst_page_diff, 0,
+        "a frame left the domain's page away from the machine's over the fire span"
+    );
+    // The scenario stayed lit: shells flew, fragments flew, and the score went up
+    // exactly on the kills (P41's two flier kills). With zero diverging frames the
+    // domain did every one of those itself — the equality above is asserted on the
+    // whole snapshot at every frame, so it cannot be inheriting the machine's work.
+    assert_eq!(shots, AIM_FIRE_SHOTS, "no shells flew");
+    assert_eq!(
+        score_events, AIM_FIRE_SCORE_EVENTS,
+        "the kills stopped pricing the score, so the span went vacuous"
+    );
+    assert_eq!(
+        burst_frames, AIM_FIRE_BURST_FRAMES,
+        "no burst was witnessed"
+    );
+    assert_eq!(
+        snap,
+        m.domain_snapshot(),
+        "the span did not end in lockstep"
+    );
 }
