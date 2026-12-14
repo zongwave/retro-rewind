@@ -364,6 +364,15 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
   ~1kHz 方波短哔（1 BELL=100ms），首次手势（keydown/mousedown/pointerdown）初始化（自动播放策略）。
 - 门：新增 `_tests/_tone.js`（$1340 被刺路径断言 onTone=[5,2]）；smoke 基线 b9780fa8 不变 + flowsim 全绿。
 - 提交：fd28411（game.js+index.html+_tone.js）；文档本批补 §7.21 / sub-README 基线勘正。
+### 15j. P19 命中/倒地呈现（2026-12-14）✅
+- 用户反馈：刺剑 → 敌人中剑 → 倒地衔接不清，玩时分不清有没有刺中，倒地时机莫名。
+- 根因：原机 `$1827` 一 tick 可多次 `r0A8F` 出帧，击杀序列 DEAD1/停顿/DEAD2/派敌逐帧可见；
+  网页每 tick 只 render 一次，整段压成最后一帧。旧渲染另有剑尖提示线与 P10 pose 位图重复（两把剑）。
+- 修复（纯视觉层，零模拟改动）：`makeFx()` + `ageFx()`；命中火花 3 tick、玩家刺姿保持 2 tick、
+  人形击杀 DEAD1→DEAD2 倒地残影 8 tick；低位生物只火花；新键/被刺取消刺姿；`$180D` 清空。
+  删除旧剑尖提示线整块。
+- 门：新增 `_tests/_fx.js` 8 组断言；`_smoke.js` 基线 b9780fa8 不变；flowsim/tone/bot/browsim 全绿。
+- 提交：本批 `Swashbuckler: P19 ...`（game.js + _tests/_fx.js + 文档）。
 ### 15i. P18 bot 自杀 bug 修复 + AUTO 模式（2026-12-11）
 - 血案：旧 botKey 贴右墙等 `$1A22` 蛇在 x=$21 出生贴脸 5 当帧被刺（`$1537`），以及刺距内人形不优先导致 `$1281` d<4 起手无解；逼近白走撞墙摇摆。
 - 修复（`js/game.js` botKey，引擎不动/时序不变）：低位生物先防后杀（A/D 拉开 + M 击杀）、刺距人形必突刺（L 对拼顶开）、逼近限 $ED=0x19 不贴墙、无敌人待机；`index.html` 加 AUTO 按钮。
