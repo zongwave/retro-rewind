@@ -3474,11 +3474,15 @@ pub fn shrapnel_erase_pass(
 /// before the `$5395` physics — and every path through the collision leg
 /// arrives here (`$5360 bcc`, `$534d bcs` and the para/flier tails all land on
 /// `$5362`), so a fragment that hit a para this frame is still drawn. This is
-/// the leg P77e's mid-frame probe found stacking under the gun's own redraw;
-/// the full per-frame interleaving (this leg between the tails and the
-/// mirror sync, inside [`update_shrapnel_with_tails`]) is P77g's wiring —
-/// today the domain exposes the leg, the machine-parity proof, and nothing
-/// in between.
+/// the leg P77e's mid-frame probe found stacking under the gun's own redraw.
+/// 【P79a 勘正】本段原写"P77g 之后域只暴露这条腿与机器对拍，中间什么都没有"——
+/// 那在 P77g 之前是对的，此后一直是错的：带页面的帧走
+/// [`update_shrapnel_with_page_and_tails`]，而 `clock::update_game_with_screen`
+/// 每帧就是调它（`clock.rs` 的 `$52EE` 段），次序＝`$52F2` 擦遍 → 逐槽
+/// `$5402` 重载 → `$5460` 门（读的就是前面各槽已经画上去的那一页）→ para/flier
+/// 命中腿与它们的尾（burst、带 `$5C12` 数字遍的加分）→ 本画腿 → 物理。
+/// 也就是说这条腿**已经在领域帧循环里**，并且参与整帧差分；不在帧循环里的只是
+/// 无页面的 `update_shrapnel` 运动切片（那是登记过的分歧，不是缺陷）。
 ///
 /// [`crate::screen::Screen::shrapnel_pass`]: the touched attribution.
 pub fn shrapnel_draw_leg(page: &mut Screen, slot: &Shrapnel) -> bool {
@@ -9701,5 +9705,54 @@ mod bomb_draw_log_tests {
         // The window is a per-frame statement, not a growing one.
         armed.clear_bomb_draw_log();
         assert!(armed.bomb_draw_log().arrivals().is_empty());
+    }
+
+    /// The digest each arrival carries is the page **as it stood before that
+    /// pass merged**, not the frame's page and not the page the pass leaves: the
+    /// first arrival of a frame on a dark page carries the dark page's digest,
+    /// and every later arrival carries one that only the earlier passes could
+    /// have produced. That is what lets `sabotage-semantic` compare the domain's
+    /// page moment against the machine's capture at `jsr $6A87`.
+    #[test]
+    fn each_arrival_carries_the_page_its_own_pass_read() {
+        let dark = Screen::new().page_digest();
+        let mut bombs = [Bomb::default(); BOMB_SLOTS];
+        bombs[0] = moved(50, 20, 56, 22);
+        bombs[1] = Bomb {
+            status: 3,
+            x_lo: 3,
+            x_hi: 24,
+            y: 60,
+            ..Bomb::default()
+        };
+        let mut armed = Screen::new();
+        armed.arm_bomb_draw_log();
+        bomb_sprite_passes(&mut armed, &bombs);
+        let log = armed.bomb_draw_log();
+        assert_eq!(
+            log.arrivals().len(),
+            3,
+            "the census above pinned this shape"
+        );
+        let seen: Vec<u32> = log.arrivals().iter().map(|a| a.page_digest).collect();
+        assert_eq!(
+            seen[0], dark,
+            "the first pass of a frame read an untouched page"
+        );
+        assert_ne!(
+            seen[1], dark,
+            "the erase pass merged something, so the next pass \
+             must not claim the untouched page"
+        );
+        assert_ne!(
+            seen[1], seen[2],
+            "slot 0's draw pass moved the page again, and slot 1's \
+             pass read that"
+        );
+        assert_ne!(
+            seen[2],
+            armed.page_digest(),
+            "the digest is taken before the merge, so it cannot be the page this pass leaves"
+        );
     }
 }

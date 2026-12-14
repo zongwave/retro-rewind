@@ -31,8 +31,13 @@
 //!   a recorder beside that call, opt-in, writing no byte and no state field.
 //!
 //! With both sides visible the claim is exact and per frame: the sequence of
-//! arrivals — pass (`$7F`), top row (`$77`), left column (`Y`), and the eight
-//! sprite bytes — is **the same sequence**, in order, on both sides.
+//! arrivals — pass (`$7F`), top row (`$77`), left column (`Y`), the eight sprite
+//! bytes, and a digest of the **whole page as it stood at that entry** — is
+//! **the same sequence**, in order, on both sides. The digest is what stops the
+//! comparison from being a statement about the sprite alone: it says the domain
+//! and the machine ran the pass on the same page, not merely with the same
+//! sprite, which is the freshness question
+//! [`crate::domain_bomb_freshness_tests`] takes up on its own.
 //!
 //! What this does **not** prove: the census covers the *bomb* drawer
 //! (`$6A87`) only; the shrapnel, para, flier and gun drawers have their own
@@ -45,12 +50,12 @@
 use crate::domain_ground_band_tests::page_of;
 use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, quiet_input, seed_bomber_wave};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
-use sabotage_domain::{BombDrawArrival, Game, Screen};
+use sabotage_domain::{page_digest_of, BombDrawArrival, Game, Screen};
 use std::collections::BTreeSet;
 
 /// `$6A87`: the merge body `$69D6` calls twice per live bomb record — `$69F4`
 /// with `$7F` clear to erase, `$6A0F` with `$7F` set to draw.
-const MERGE_ENTRY: u16 = 0x6a87;
+pub(crate) const MERGE_ENTRY: u16 = 0x6a87;
 /// `$6BC7`: the cursor table the record's frame index indexes, whose entry the
 /// leg walks as its sprite pointer.
 const CURSOR_TABLE: u16 = 0x6bc7;
@@ -59,13 +64,13 @@ const CURSOR_TABLE: u16 = 0x6bc7;
 /// entry** (see [`arrival_at`]).
 const SPRITE_BYTES: u16 = 0x6bce;
 /// `$7F`: the pass indicator the caller keeps.
-const ARM_FLAG: u16 = 0x7f;
+pub(crate) const ARM_FLAG: u16 = 0x7f;
 /// `$77`: the sprite's top row at entry.
-const TOP_ROW: u16 = 0x77;
+pub(crate) const TOP_ROW: u16 = 0x77;
 /// The frame cap, same as every other ride in this crate.
-const FRAME_CAP: u64 = 400_000;
+pub(crate) const FRAME_CAP: u64 = 400_000;
 /// The frame seed 0's quiet ride ends on, from `domain_game_restart_tests`.
-const SEED_ZERO_END: u32 = 137;
+pub(crate) const SEED_ZERO_END: u32 = 137;
 /// Measured on this harness: seed 0's ride issues 138 frame heads, 39 of which
 /// reach the drawer, and the other 99 find every bomb record dead at the head.
 /// Pinned as numbers so a witness that silently stops seeing the drawer — or
@@ -81,20 +86,24 @@ const DISTINCT_POSES: usize = 76;
 
 /// One arrival at the merge body, read at the entry — the state the leg is handed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Arrival {
+pub(crate) struct Arrival {
     /// `$7F`: `false` = the erase pass, `true` = the armed draw pass.
-    arm: bool,
+    pub(crate) arm: bool,
     /// `$77` at entry.
-    row: u8,
+    pub(crate) row: u8,
     /// `Y` at entry.
-    col: u8,
+    pub(crate) col: u8,
     /// `X` at entry: the index into [`CURSOR_TABLE`] the leg took its sprite
     /// pointer from. Kept for diagnosis — the domain has no counterpart for the
     /// number itself, only for the bytes it selects, which is what gets compared.
-    seed: u8,
+    pub(crate) seed: u8,
     /// The eight bytes the leg merges: [`SPRITE_BYTES`] + 8 · `seed`, measured to
     /// be the window the pass reads (`$6BCE,X`/`$6BCF,X` stepping with the row).
-    sprite: [u8; 8],
+    pub(crate) sprite: [u8; 8],
+    /// [`page_digest_of`] over the machine's 8 KiB **at the entry**, before the
+    /// leg merged anything — the freshness half of the comparison, which
+    /// `domain_bomb_freshness_tests` develops into its own witness.
+    pub(crate) page_digest: u32,
 }
 
 impl Arrival {
@@ -105,11 +114,12 @@ impl Arrival {
             row: self.row,
             col: self.col,
             sprite: self.sprite,
+            page_digest: self.page_digest,
         }
     }
 }
 
-fn arrival_at(m: &SemanticMachine) -> Arrival {
+pub(crate) fn arrival_at(m: &SemanticMachine) -> Arrival {
     let seed = m.cpu.x;
     // The leg's sprite pointer comes from `$6A8B lda $6BC7,X`, so the cursor table
     // is where the eight bytes come from. Measured on every arrival of the ride:
@@ -134,6 +144,7 @@ fn arrival_at(m: &SemanticMachine) -> Arrival {
         col: m.cpu.y,
         seed,
         sprite,
+        page_digest: page_digest_of(&page_of(m)),
     }
 }
 
@@ -161,7 +172,7 @@ fn run_frame_counting(m: &mut SemanticMachine, out: &mut Vec<Arrival>) -> u16 {
 /// Boot a defused machine plus a domain session at the same boundary, the drawer
 /// recorder armed. The machine's fused layer is off from here to the end of the
 /// ride — see [`the_ram_copy_of_the_bomb_routine_is_the_fused_one`].
-fn defused_pair(seed: u32) -> (SemanticMachine, Game) {
+pub(crate) fn defused_pair(seed: u32) -> (SemanticMachine, Game) {
     let mut m = boot_quiet_game(seed);
     m.poke(
         0x42E4,

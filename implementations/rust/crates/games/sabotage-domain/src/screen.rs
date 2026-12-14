@@ -260,6 +260,28 @@ pub struct Screen {
     draw_log: BombDrawLog,
 }
 
+/// A cheap, stable digest of a page: 32-bit FNV-1a over the bytes.
+///
+/// This exists for one question — **what page did a leg see at the moment it
+/// ran?** — and answers it in fixed space, so the recorder can carry a whole
+/// page's identity per arrival without holding a copy of it. It is not a
+/// checksum for transport: two different pages colliding on 32 bits is unlikely
+/// and harmless here, because the digest only ever *points at* a page someone
+/// can still go and read byte by byte. A witness that finds two digests
+/// disagreeing is supposed to fail and then diff the pages, not shrug.
+///
+/// [`Screen::page_digest`] is this over the screen's own page, so the domain's
+/// reading and a test's reading of the machine's RAM are the same function.
+#[must_use]
+pub fn page_digest_of(bytes: &[u8]) -> u32 {
+    let mut hash = 0x811c_9dc5_u32;
+    for &byte in bytes {
+        hash ^= u32::from(byte);
+        hash = hash.wrapping_mul(0x0100_0193);
+    }
+    hash
+}
+
 /// Two pages are equal when their bytes are. The draw log is deliberately left
 /// out of that question — see [`Screen::draw_log`].
 impl PartialEq for Screen {
@@ -294,6 +316,21 @@ pub struct BombDrawArrival {
     /// with the record's frame index, the machine picks them with `X` out of the
     /// `$6BC7` table, so comparing bytes is the comparison that means something.
     pub sprite: [u8; 8],
+    /// **The freshness fact**: [`page_digest_of`] over the whole page as it stood
+    /// the moment before this pass merged — not at the frame boundary, and not
+    /// after this pass.
+    ///
+    /// `$69D6` runs both of a record's passes inside one frame, and slot 0's
+    /// passes rewrite the page before slot 1's run, so "which page did this pass
+    /// read" is a separate fact from "what did the frame leave". A caller fed the
+    /// frame-boundary page instead merges the same bytes to the same addresses
+    /// and can still answer its collision question on a page the machine never
+    /// showed it — [`crate::updates::bomb_sprite_passes`] takes the page by
+    /// `&mut` and reads it, so the only way to tell the two feeds apart is to
+    /// write down what was there. `sabotage-semantic`'s
+    /// `domain_bomb_freshness_tests` compares this against a digest of the
+    /// machine's RAM at `jsr $6A87`. Recorded only while armed.
+    pub page_digest: u32,
 }
 
 impl BombDrawArrival {
@@ -302,6 +339,7 @@ impl BombDrawArrival {
         row: 0,
         col: 0,
         sprite: [0; 8],
+        page_digest: 0,
     };
 }
 
@@ -878,6 +916,7 @@ impl Screen {
             row,
             col,
             sprite: *sprite,
+            page_digest: self.page_digest(),
         };
         self.draw_log.len += 1;
     }
@@ -885,6 +924,11 @@ impl Screen {
     /// The page as bytes, for a renderer or a diff.
     pub fn page(&self) -> &[u8; HIRES_PAGE_SIZE] {
         &self.page
+    }
+
+    /// This page's [`page_digest_of`], right now.
+    pub fn page_digest(&self) -> u32 {
+        page_digest_of(&self.page)
     }
 
     /// `($76),Y` / `($7D),Y`: one page byte.

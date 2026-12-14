@@ -20,6 +20,8 @@ mod semantic_routines;
 
 #[cfg(test)]
 mod domain_bomb_drop_tests;
+#[cfg(test)]
+mod domain_bomb_freshness_tests;
 
 #[cfg(test)]
 mod domain_bomb_frame_tests;
