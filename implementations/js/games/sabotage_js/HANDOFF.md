@@ -1,5 +1,14 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-14 P77r（**域内 ROM 副本，画手数据去模拟器依赖第一刀**）：flier 美术 615 B＋两张指针表进 `sabotage-domain`，三方（活板／域 static／boot-seed 重建）逐字节闭合
+
+- **新增** `sabotage-domain/src/flier_art.rs`：`FLIER_BMP_OFF_TABLE`(`$6418..` 7B)＋`FLIER_ADDRS_TABLE`(`$641F..` 10B)＋`FLIER_ART`(`$642A..$6691` **615B**)＋自持 `flier_sprite_ptr`（重叠对＋slot 偏移＋进位）/`flier_sprite_window`（块外 `None`）；lib.rs 注册＋re-export。status 9 明确域外（高字节＝`$6429` 直升机计数器）。
+- **新增** `sabotage-semantic/src/domain_flier_art_copy_tests.rs`（4 证人）：①三方逐字节相等＋"缺字节⇒0"稀疏规则被机器背书（缺省数钉 231/615）；②8 种子×300 帧表 `$6418..$6428` 逐帧不动（运行时改写风险闭合）；③`{0,2,4,6,8}×0..=6` 35 pose 指针等价＋块内窗口字节等价＋可达域两宽度全 `Some`；④status 9/slot 7 拒绝。
+- **勘正本批自错**：status 6 覆盖口首版数错——`$6691-$665A=55` B，只有 `(6,0)` 的 40B 在块内；断言按真实地图钉死。
+- **没证**：帧接线未动（flier 输入仍由 semantic 从板解析，域解析器只被证人消费）；status 6/8、奇数、其它宽度域外；`$6429` 写越界只按帧边界观测。
+- **下一刀候选**：把 `PageFrame` 的 flier 输入改由域解析器供给（先让二者在深骑整帧上双轨同页，再切源），或 `$6429` 直升机计数器取证。
+- 门禁：**domain 350**／**semantic 423 pass＋13 ignored**／golden·smoke·tape_digest 各 1／fmt 净／clippy 名下 0。
+
 ## 2026-12-14 P77q（**机器侧取证，零规则改动**）：flier 精灵指针律＋可达域——深骑只产出 21 对 `(status,slot)`＝{0,2,4}×0..6，窗口并集 615 B 且全在美术区
 
 - **新增** `sabotage-semantic/src/domain_flier_law_tests.rs`（4 pin＋1 ignored 探针）；`flier_windows.rs` 的 `FLIER_ADDRS`/`FLIER_BMP_OFF` 改 `pub(crate)`。

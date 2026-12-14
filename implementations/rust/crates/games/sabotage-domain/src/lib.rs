@@ -18,6 +18,7 @@
 
 pub mod clock;
 pub mod entities;
+pub mod flier_art;
 pub mod input;
 pub mod restart;
 pub mod rules;
@@ -32,6 +33,10 @@ pub use clock::{
     tick, tick_with_screen, update_game, update_game_with_screen, FlierLegArt, PageFrame,
 };
 pub use entities::{Bomb, Flier, Para, Shell, Shrapnel};
+pub use flier_art::{
+    flier_sprite_ptr, flier_sprite_window, FLIER_ADDRS_TABLE, FLIER_ART, FLIER_ART_BASE,
+    FLIER_ART_BYTES, FLIER_BMP_OFF_TABLE,
+};
 pub use input::{
     check_button_step, read_paddle_value, turret_input_step, ButtonWorld, GunInput,
     TurretInputWorld,

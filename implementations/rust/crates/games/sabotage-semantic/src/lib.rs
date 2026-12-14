@@ -38,6 +38,8 @@ mod domain_collateral_spray_tests;
 #[cfg(test)]
 mod domain_fire_tests;
 #[cfg(test)]
+mod domain_flier_art_copy_tests;
+#[cfg(test)]
 mod domain_flier_create_tests;
 #[cfg(test)]
 mod domain_flier_draw_tests;
