@@ -77,8 +77,8 @@ use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, quiet_input, 
 use crate::flier_windows::{flier_bmp_windows, flier_leg_art};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
-    hires_line, late_entry_step, restart_step_with_page, tick_with_screen, update_game_with_screen,
-    DomainSnapshot, LateEntryInput, PageFrame, RestartInput, RestartOutcome, Screen,
+    hires_line, late_entry_step, restart_step_with_page, update_game_with_screen, DomainSnapshot,
+    LateEntryInput, PageFrame, RestartInput, RestartOutcome, Screen,
 };
 use std::collections::BTreeMap;
 
@@ -134,14 +134,12 @@ fn seed_rng(m: &mut SemanticMachine, seed: u32) {
 /// One domain frame with the page in it, the same three arguments P77i settled:
 /// the flier's two art windows resolved from RAM the way `$6292` latches them.
 fn domain_frame(_m: &SemanticMachine, snap: &mut DomainSnapshot, page: &mut Screen) {
-    // P77s source switch: the flier windows come out of the domain's own ROM
-    // copy now (flier_art.rs), records in, bytes out - no `peek` on this path.
-    // Frame-after-frame equality against the board supply is pinned by
-    // `domain_flier_art_copy_tests::the_records_only_supply_matches_the_board_frame_after_frame`.
-    let windows = sabotage_domain::flier_bitmaps(&snap.fliers);
-    let legs = sabotage_domain::flier_leg_arts(&snap.fliers);
-    let mut frame_page = PageFrame::new(page, &windows, &legs);
-    tick_with_screen(snap, &mut frame_page, quiet_input());
+    // P77t: the whole assembly - resolve flier windows from the domain's ROM
+    // copy, wrap the page, run the frame - is the domain's own `Game::tick`.
+    // The harness holds the state between frames (the witnesses read it), the
+    // board holds nothing: no `peek` on this path. Supply equality against
+    // the board is pinned by `the_records_only_supply_matches_the_board_frame_after_frame`.
+    sabotage_domain::Game::new(snap, page).tick(quiet_input());
 }
 
 /// One frame's page verdict, split by owner: **debt** is a byte the domain ever

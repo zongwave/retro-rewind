@@ -1670,6 +1670,14 @@ sidecar 取证 `domain_collateral_spray_tests.rs` 入库（机器侧 only，`$4A
 本批**不**证明：其余 pageless 场景族（P43 重启边界、P44/P45 帧头、para 家族、freefall collateral、`check_fall_hit` 标记链、saboteur 链）的供给仍未搬；真 ROM 在 `$688A` 的代码字节未验证；奇数 status 域外；`PageFrame` 仍由测试驱动拼装（域自主整帧在下一层）。
 门禁：**domain 350**／**semantic 424 pass＋13 ignored**／`golden`·`smoke`·`tape_digest` 各 1／fmt `--check` 净／clippy 两 crate 我名下 0。
 
+**—P77t 落地（帧拼装进域：`Game::tick()` 成为域自持帧入口）**：
+新域模块 `sabotage-domain/src/game.rs`：`Game<'a>` 借用 `(DomainSnapshot, Screen)`，`tick(input)` 内部完成 flier 窗/双腿解析（P77r/s 的 ROM 副本）＋`PageFrame` 拼装＋`tick_with_screen`——**帧入口路径上没有调用方、没有板**。P77s 把字节搬进了域，这批把"怎么拼"也搬了进去：此前每个调用方各自手工拼窗＋腿＋页，harness 版还踩着活板。
+★**切源＋电池**：`ground_band::ride()` 与 `page_long_sweep::domain_frame()` 改经 `Game::new(..).tick(..)`；两套页面电池（深相位逐帧整页逐字节相同、bomb-wave/restart 大头）全绿跑在域自持拼装上。
+★**标记证人** `the_domain_game_frame_equals_the_machine_frame_after_frame`：16 条 Game 驱动骑乘（8 种子×{静默,轰炸机波}），每个帧边界整页 8 KiB 与机器逐字节相同、快照 diff 空（离场帧仅 `restart_pending` 一条已知边界）；防空洞计数（页面写事件/亮 flier 帧/帧数下限）全部断言。**板在此路径只剩取证职责（`run_frame`＋`peek`），不再供一个字节**——"模拟器只存在于测试与取证"从口号变成帧入口的实测形状。
+★**边界照写**：重启边界（`restart_step_with_page`）与 late-entry poke 仍在调用方——机器上它们跑在帧体外，域入口暂不吞并；`Game` 借用而非持有状态（取证需在帧间对照快照），离"Game 持有一局"还差状态收编与重启吞并两步。
+本批**不**证明：pageless 场景族（P43/P44/P45、para 家族、freefall collateral、`check_fall_hit` 标记链、saboteur 链）未接页；重启/晚进路径未经 `Game`。
+门禁：**domain 350**／**semantic 425 pass＋13 ignored**／`golden`·`smoke`·`tape_digest` 各 1／fmt `--check` 净／clippy 两 crate 我名下 0。
+
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。
 

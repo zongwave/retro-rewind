@@ -1,5 +1,14 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-14 P77t（**帧拼装进域**）：`Game::tick()` 成为域自持帧入口，页面电池跑在该入口上，板只剩取证职责
+
+- **新增** `sabotage-domain/src/game.rs`：`Game<'a>` 借用 `(DomainSnapshot, Screen)`；`tick(input)` 内部＝flier 窗/双腿解析（域 ROM 副本）＋`PageFrame` 拼装＋`tick_with_screen`。帧入口路径零调用方、零板。lib.rs 注册＋re-export `Game`。
+- **切源**：`ground_band::ride()` 与 `page_long_sweep::domain_frame()` 改经 `Game::new(..).tick(..)`；两套页面电池（深相位整页逐字节、bomb-wave/restart 大头）全绿。
+- **标记证人** `domain_game_tick_tests::the_domain_game_frame_equals_the_machine_frame_after_frame`：16 骑乘（8 种子×{静默,轰炸机波}），每帧边界整页 8 KiB 与机器逐字节相同、快照 diff 空（离场帧仅 restart_pending 一条）；防空洞计数全断言。
+- **没证**：重启边界与 late-entry poke 仍在调用方（机器上跑在帧体外）；pageless 场景族未接页；`Game` 借用非持有状态。
+- **下一刀候选**：状态收编（Game 持有 snapshot+screen）＋重启吞并，或 pageless 场景族逐条接页。
+- 门禁：**domain 350**／**semantic 425 pass＋13 ignored**／golden·smoke·tape_digest 各 1／fmt 净／clippy 名下 0。
+
 ## 2026-12-14 P77s（**flier 画手供给切源**）：`PageFrame` 的 flier 窗/双腿改由域自持供给，页面电池全绿跑在板外供给上；切源把携带块从 615 B 逼到 1120 B
 
 - **切源点**：`domain_ground_band_tests::ride()` 与 `domain_page_long_sweep_tests::domain_frame()` 用 `sabotage_domain::flier_bitmaps`/`flier_leg_arts`（record 进、字节出、零 `peek`）；深相位逐帧整页逐字节相同照旧成立。
