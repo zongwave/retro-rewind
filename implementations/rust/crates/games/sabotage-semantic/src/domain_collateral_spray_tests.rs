@@ -1,0 +1,1303 @@
+//! P77o sidecar: has the collateral spray at `$4B2F` ever been stimulated
+//! naturally?
+//!
+//! P77l showed that deleting the collateral spray leaves the two deep rides
+//! byte-identical, i.e. no fixture ever ran that leg (腿). This module answers
+//! the two questions that follow, on the machine side only:
+//!
+//! 1. does any reachable state arrive at `$4B2F`, and if not which guard turns
+//!    it away;
+//! 2. where does the ladder stop — the overshoot, the free-fall latch, the
+//!    nonzero ground column, or the two fortress exemptions.
+//!
+//! # The granularity this rig can claim
+//!
+//! `$4ABE update_paras` is hand-written in `semantic_routines.rs`, so one whole
+//! pass (遍) over the eight para slots — landing branch and the nested `$4BCB`
+//! and `$4BE0` draws included — runs inside **one** `step()`. The program
+//! counter is never observed between `$4ABE` and `$4BC2`, so the finest
+//! attribution unit for the spray is "the step entered at `$4ABE`".
+//! [`the_pass_is_one_step_so_the_spray_pc_is_never_observed`] pins that limit,
+//! and everything else attributes a leg by its **side effects** at that
+//! boundary: the ground column, the sound pair, the score, the para records and
+//! the page.
+//!
+//! # The three legs and what each leaves at the boundary
+//!
+//! | leg | ground column | `$6CD5/$6CD6` | score | bursts |
+//! |-----|---------------|----------------|-------|--------|
+//! | `$4B6B` SafeLanding | `+1` (`$4B73`) | `0/0` (`$4B6D`,`$4B70`) | `+0` | none |
+//! | `$4B4E` NoCollateral | unchanged | `7/0` (`$4B50`,`$4B57`) | `+2` | one |
+//! | `$4B2F` Collateral | `-1` (`$4B2F`) | `7/0` (falls through) | `+4` | two |
+//!
+//! The spray leg runs `JSR $5BB8` twice (`$4B44`, `$4B61`) and `JSR $4D36` twice
+//! (`$4B4B`, `$4B5A`) because `$4B47` falls through into `$4B4E`: a spray is
+//! witnessed three ways at once — a column one unit lower, a score four higher,
+//! a sound pair armed with 7.
+//!
+//! # The rung a fired ride adds
+//!
+//! Firing arms the latch the quiet rides never saw: [`Census::armed_steps`] shows
+//! a step writing `$FF` into a record, [`Census::free_fall_frames`] shows such a
+//! record crossing a frame, and [`Census::free_fall_landings`] shows it reaching
+//! its stop row - once in sixteen fixed-aim rides, fourteen times across the
+//! sweep rides. The latch is therefore not what the game withholds. The spray is
+//! refused one rung later: every one of those landings found a zero-height
+//! column, `$4B25` turned it away, and `fall_on_pile` stays 0. See
+//! [`a_fired_ride_arms_the_latch_once_and_still_never_sprays`] and
+//! [`a_sweeping_gun_reaches_the_free_fall_rung_but_still_not_the_spray`].
+//!
+//! # What this module does **not** do
+//!
+//! No ride pokes the board to serve the branch: the fixtures are the
+//! `boot_quiet_game` rides the rest of the line uses, plus fire-button tapes —
+//! a fixed aim and a paddle that sweeps every angle.
+//! The two `forced` tests are **positive controls for the instrument** — they
+//! wind the state up by hand so the witnesses have to fire — and say nothing
+//! about whether the game ever gets there by itself.
+
+use crate::domain_ground_band_tests::{page_of, ride};
+use crate::domain_tick_frame_tests::boot_quiet_game;
+use crate::{SemanticMachine, KEYLOOP, MAIN};
+use std::collections::BTreeSet;
+
+/// `$4ABE update_paras`: one pass (遍) over the eight para slots, and the only
+/// step boundary at which the landing branch can be attributed.
+const UPDATE_PARAS: u16 = 0x4abe;
+/// The pass's own address range: no pc inside it is ever seen at a step
+/// boundary, because the whole pass is one step.
+const PASS_FIRST: u16 = 0x4abe;
+const PASS_LAST: u16 = 0x4bc2;
+/// `$4B2F DEC $43E5,X` — the spray leg's own write, the pc in question.
+const COLLATERAL_DEC: u16 = 0x4b2f;
+/// `$4B25 BEQ $4B4E` — refuses a spray on a flat column.
+const GUARD_FLAT: u16 = 0x4b25;
+/// `$427A do_updates`: the frame's update fan-out. A fired ride's latch writes
+/// become visible at this step boundary, because the fan-out reaches
+/// `test_shrp_hit_para $550C` and the boundary cannot show anything finer.
+const DO_UPDATES: u16 = 0x427a;
+/// `$4B27 CPX #$10` / `$4B2B CPX #$15` — refuse a spray on a fortress edge.
+const GUARD_EDGE_LEFT: u16 = 0x4b27;
+const GUARD_EDGE_RIGHT: u16 = 0x4b2b;
+
+/// `para_status`/`para_old_status`/`x`/`y`/`old_y`, eight slots at stride `$05`.
+const PARA_BASE: u16 = 0x436d;
+const PARA_STRIDE: usize = 5;
+const PARA_SLOTS: usize = 8;
+const F_STATUS: usize = 0;
+const F_OLD_STATUS: usize = 1;
+const F_X: usize = 2;
+const F_Y: usize = 3;
+const F_OLD_Y: usize = 4;
+/// `$4AE6` reads a slot as inactive only when `$436D+X` **and** `$436E+X` are
+/// both zero, and the landing branch (`$4B16`, `$4B19`) is the only writer of
+/// that pair inside a pass.
+const PARA_BYTES: usize = PARA_SLOTS * PARA_STRIDE;
+
+/// `ground_height_0 $43E5`, scanned 40 columns wide.
+const GROUND_BASE: u16 = 0x43e5;
+const GROUND_SCAN: usize = 40;
+/// The fortress block: `init_game` writes `$43F5`=3, `$43F6..$43F9`=4 and
+/// `$43FA`=3 (`$5D6A..$5D80`) **after** its zeroing loop `$5D5F..$5D68`, so
+/// ground columns 16..=21 — the same address family as `$43E5+16..$43E5+21` —
+/// start at 3/4/4/4/4/3.
+const FORTRESS_FIRST: usize = 16;
+const FORTRESS_LAST: usize = 21;
+const EXEMPT_LEFT: u8 = 0x10;
+const EXEMPT_RIGHT: u8 = 0x15;
+
+/// `$4D4A para_stop_row`: 12 landing rows (`$B4..$7D`, five rows per height
+/// unit), then `$4D56` holds an unrelated bit-mask table.
+const STOP_ROW_TABLE: u16 = 0x4d4a;
+const STOP_ROW_LANDING: usize = 12;
+const STOP_ROW_SCAN: usize = 40;
+const LANDING_ROWS: [u8; STOP_ROW_LANDING] = [
+    0xb4, 0xaf, 0xaa, 0xa5, 0xa0, 0x9b, 0x96, 0x91, 0x8c, 0x87, 0x82, 0x7d,
+];
+/// `$460C para_fall_dist`: the byte `drop_para` hands a fresh record
+/// (`$4587`/`$458A`), indexed by a difficulty byte.
+const FALL_DIST_TABLE: u16 = 0x460c;
+const FALL_DIST_ENTRIES: usize = 8;
+const FALL_DIST_BYTES: [u8; FALL_DIST_ENTRIES] = [0x85, 0x89, 0x8e, 0x93, 0x97, 0x9c, 0xa1, 0xa5];
+
+const SOUND_NUM: u16 = 0x6cd5;
+const SOUND_CTR: u16 = 0x6cd6;
+const RNG_LO: u16 = 0x42e4;
+const RNG_HI: u16 = 0x42e5;
+/// The permanent free-fall latch. `check_fall_hit` stores it into **another**
+/// slot at `$4D1F`; `test_shrp_hit_para $550C` stores it into the slot whose
+/// chute was hit. `$4AF5`/`$4AF7` refuse to decrement `$FF`, so such a record
+/// drops `$03` rows per frame for the rest of its life — the only way a record
+/// can still be falling free when it reaches its stop row.
+const FREE_FALL: u8 = 0xff;
+/// Rows a plain `$460C` latch stays negative for: `$A5 - $7F` frames.
+const LONGEST_FREE_FALL_FRAMES: u16 = 0xa5 - 0x7f;
+/// Rows one free-fall frame adds (`$4AFC..$4AFF`).
+const FREE_FALL_RATE: u16 = 3;
+
+/// HIRES page window, as in the page sweeps.
+const PAGE: usize = 0x2000;
+/// `$4D5E`/`$4E1E`, the ROM's own row table.
+const ROW_HI_TABLE: u16 = 0x4d5e;
+const ROW_LO_TABLE: u16 = 0x4e1e;
+/// The six bytes `$4BCB` paints down one page column, top row first: `$4BCB`
+/// skips four rows (`INX` x 4), XORs `$08`, then falls into `$4C32`, whose
+/// stores are `$3E`, `$5D`, `$1C`, `$14`, `$22`. Both arms of the `$7E` test at
+/// `$4C48` paint these same six rows — `$7E` decides only whether
+/// `check_fall_hit` runs, never the art.
+const BODY_MASK: [u8; 6] = [0x08, 0x3e, 0x5d, 0x1c, 0x14, 0x22];
+/// Rows `$4BCB` reaches from a row latch: its four leading `INX`.
+const BODY_HEAD_ROWS: u8 = 4;
+
+/// The fixtures the deep sweeps ride.
+const SEEDS: [u32; 8] = [0, 1, 2, 3, 4, 5, 6, 7];
+/// Frames per seed for the pinned census: 900 clears both deep lives (seed 7
+/// runs 822 frames, seed 0 runs 864) and rides on past them.
+const DEEP_FRAMES: u32 = 900;
+/// Frames for the fire tapes; a fired ride dies sooner, so the count is the cap.
+const FIRE_FRAMES: u32 = 900;
+
+/// The two ROM tables this module reads, taken from a live board.
+#[derive(Clone, Debug)]
+struct Tables {
+    /// `$4D4A + i`, [`STOP_ROW_SCAN`] bytes; the first [`STOP_ROW_LANDING`] are
+    /// landing rows.
+    stop_row: Vec<u8>,
+    /// `$460C + i`, [`FALL_DIST_ENTRIES`] bytes.
+    fall_dist: Vec<u8>,
+}
+
+fn read_tables(m: &SemanticMachine) -> Tables {
+    Tables {
+        stop_row: (0..STOP_ROW_SCAN as u16)
+            .map(|i| m.peek(STOP_ROW_TABLE + i))
+            .collect(),
+        fall_dist: (0..FALL_DIST_ENTRIES as u16)
+            .map(|i| m.peek(FALL_DIST_TABLE + i))
+            .collect(),
+    }
+}
+
+/// The row base the ROM itself uses.
+fn line(m: &SemanticMachine, row: u8) -> u16 {
+    let hi = u16::from(m.peek(ROW_HI_TABLE + u16::from(row)));
+    let lo = u16::from(m.peek(ROW_LO_TABLE + u16::from(row)));
+    (hi << 8) | lo
+}
+
+/// Everything a pass can read and the landing branch can write, captured at one
+/// step boundary.
+#[derive(Clone, Debug)]
+struct Edge {
+    /// Flattened para records: `slot * 5 + field`.
+    records: Vec<u8>,
+    ground: Vec<u8>,
+    sound: [u8; 2],
+    /// `current_score()`, BCD decoded.
+    score: u32,
+    rng: [u8; 2],
+}
+
+fn read_edge(m: &SemanticMachine) -> Edge {
+    Edge {
+        records: (0..PARA_BYTES as u16)
+            .map(|i| m.peek(PARA_BASE + i))
+            .collect(),
+        ground: (0..GROUND_SCAN as u16)
+            .map(|i| m.peek(GROUND_BASE + i))
+            .collect(),
+        sound: [m.peek(SOUND_NUM), m.peek(SOUND_CTR)],
+        score: m.current_score(),
+        rng: [m.peek(RNG_LO), m.peek(RNG_HI)],
+    }
+}
+
+impl Edge {
+    fn field(&self, slot: usize, field: usize) -> u8 {
+        self.records[slot * PARA_STRIDE + field]
+    }
+    fn height(&self, column: u8) -> u8 {
+        self.ground[usize::from(column) % GROUND_SCAN]
+    }
+    /// Slots carrying a live record.
+    fn alive(&self) -> Vec<usize> {
+        (0..PARA_SLOTS)
+            .filter(|s| self.field(*s, F_STATUS) != 0 || self.field(*s, F_OLD_STATUS) != 0)
+            .collect()
+    }
+    /// Slots whose status byte is the permanent free-fall latch.
+    fn free_falling(&self) -> Vec<usize> {
+        (0..PARA_SLOTS)
+            .filter(|s| self.field(*s, F_STATUS) == FREE_FALL)
+            .collect()
+    }
+}
+
+/// Which leg a landing took, named with the address of the branch that ran.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Leg {
+    /// `$4B6B`: the chute was open, the column gains one unit of height.
+    SafeLanding,
+    /// `$4B4E`: free fall, but a spray guard refused it.
+    NoCollateral,
+    /// `$4B2F`: free fall onto a pile, outside the fortress edges.
+    Collateral,
+}
+
+impl Leg {
+    fn name(self) -> &'static str {
+        match self {
+            Leg::SafeLanding => "$4B6B SafeLanding",
+            Leg::NoCollateral => "$4B4E NoCollateral",
+            Leg::Collateral => "$4B2F Collateral",
+        }
+    }
+    /// What the leg's `JSR $5BB8` calls add to the score.
+    fn score(self) -> u32 {
+        match self {
+            Leg::SafeLanding => 0,
+            Leg::NoCollateral => 2,
+            Leg::Collateral => 4,
+        }
+    }
+}
+
+/// One landing, read off the two edges of a pass.
+#[derive(Clone, Debug)]
+struct Landing {
+    slot: usize,
+    column: u8,
+    /// The latched pre-motion status `$79` (`$4ADE`), which decides the leg.
+    entry_status: u8,
+    y_before: u8,
+    y_after: u8,
+    height_before: u8,
+    height_after: u8,
+    /// `$4D4A[height_before]`, while the height is inside the landing rows.
+    stop_row: Option<u8>,
+    leg: Leg,
+    /// For a refused free-fall landing: the guard that refused it.
+    refused_at: Option<u16>,
+}
+
+/// What one pass (遍) did, as read from its two edges.
+#[derive(Clone, Debug, Default)]
+struct Pass {
+    landings: Vec<Landing>,
+    /// Records that went to `$FF` during the pass, as `(column, y on entry)`:
+    /// inside `$4ABE` the only writer of that byte is `check_fall_hit $4D1F`,
+    /// and `$4D1F` stores it into a **different** slot than the one that was
+    /// drawn, which is why the instrument reports the column, not the slot.
+    armed: Vec<(u8, u8)>,
+    visits: usize,
+    /// Alive slots whose latched status had bit7 set.
+    free_fall_visits: usize,
+    /// Of those, the ones still **above** their column's stop row after the
+    /// motion, and the ones whose column was too high to answer.
+    free_fall_above_stop: usize,
+    free_fall_off_table: usize,
+    /// Rows still to fall for the closest such slot.
+    closest_margin: Option<u16>,
+    score_delta: u32,
+    sound_after: [u8; 2],
+    ground_deltas: Vec<(u8, i16)>,
+    /// The RNG word on either side of the pass: every burst spends it.
+    rng_before: [u8; 2],
+    rng_after: [u8; 2],
+}
+
+/// Attribute one pass from its two edges.
+///
+/// The status/height readings are the pass's own inputs only for the **first**
+/// slot of the loop: a slot later in the pass sees whatever an earlier slot's
+/// leg wrote (`$4B73`/`$4B2F`), and the pass-entry edge cannot show that. The
+/// leg attribution below is checked against the machine's own score, sound and
+/// ground deltas on every pass, which is what keeps the shortcut honest.
+fn classify(pre: &Edge, post: &Edge, tables: &Tables) -> Pass {
+    let mut pass = Pass {
+        score_delta: post.score.wrapping_sub(pre.score),
+        sound_after: post.sound,
+        rng_before: pre.rng,
+        rng_after: post.rng,
+        ground_deltas: (0..GROUND_SCAN)
+            .filter_map(|c| {
+                let delta = i16::from(post.ground[c]) - i16::from(pre.ground[c]);
+                (delta != 0).then(|| (u8::try_from(c).expect("column fits a byte"), delta))
+            })
+            .collect(),
+        ..Pass::default()
+    };
+    for slot in 0..PARA_SLOTS {
+        let entry = pre.field(slot, F_STATUS);
+        if entry == 0 {
+            continue;
+        }
+        pass.visits += 1;
+        let free_fall = entry & 0x80 != 0;
+        if free_fall {
+            pass.free_fall_visits += 1;
+        }
+        let column = pre.field(slot, F_X);
+        if entry != FREE_FALL && post.field(slot, F_STATUS) == FREE_FALL {
+            pass.armed.push((column, pre.field(slot, F_Y)));
+        }
+        // $4B16/$4B19 clear both status bytes; nothing else in the pass does.
+        let landed = post.field(slot, F_STATUS) == 0 && post.field(slot, F_OLD_STATUS) == 0;
+        let height_before = pre.height(column);
+        let stop_row = (usize::from(height_before) < STOP_ROW_LANDING)
+            .then(|| tables.stop_row[usize::from(height_before)]);
+        if !landed {
+            if free_fall {
+                match stop_row {
+                    None => pass.free_fall_off_table += 1,
+                    Some(row) => {
+                        if u16::from(row) >= u16::from(post.field(slot, F_Y)) {
+                            pass.free_fall_above_stop += 1;
+                            let margin = u16::from(row) - u16::from(post.field(slot, F_Y));
+                            pass.closest_margin =
+                                Some(pass.closest_margin.map_or(margin, |m| m.min(margin)));
+                        }
+                    }
+                }
+            }
+            continue;
+        }
+        let (leg, refused_at) = if !free_fall {
+            (Leg::SafeLanding, None)
+        } else if height_before == 0 {
+            (Leg::NoCollateral, Some(GUARD_FLAT))
+        } else if column == EXEMPT_LEFT {
+            (Leg::NoCollateral, Some(GUARD_EDGE_LEFT))
+        } else if column == EXEMPT_RIGHT {
+            (Leg::NoCollateral, Some(GUARD_EDGE_RIGHT))
+        } else {
+            (Leg::Collateral, None)
+        };
+        pass.landings.push(Landing {
+            slot,
+            column,
+            entry_status: entry,
+            y_before: pre.field(slot, F_Y),
+            y_after: post.field(slot, F_Y),
+            height_before,
+            height_after: post.height(column),
+            stop_row,
+            leg,
+            refused_at,
+        });
+    }
+    pass
+}
+
+/// The stimulus a ride applies to the machine.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Tape {
+    /// Nothing at all — the fixture every other module rides.
+    Quiet,
+    /// Paddle 0 parked at `aim`, paddle button 0 held `on` frames out of every
+    /// `period`. Firing is the game's own verb; no board byte is touched.
+    Fire { aim: f64, on: u32, period: u32 },
+    /// The same fire duty while paddle 0 sweeps a full period every `sweep`
+    /// frames, i.e. the gun covers every angle instead of one.
+    Sweep { on: u32, period: u32, sweep: f64 },
+}
+
+/// The census ladder. Every rung is a guard on the road to `$4B2F` and implies
+/// the rung before it.
+#[derive(Clone, Debug, Default)]
+struct Census {
+    /// Frames run (a ride stops early when the game reaches `KEYLOOP`).
+    frames: u32,
+    /// Rides folded into this census.
+    rides: u32,
+    /// pc the ride ended at. Only meaningful on a single ride; [`Census::merge`]
+    /// does not carry it across seeds.
+    end_pc: u16,
+    /// `$4ABE` steps seen.
+    passes: u32,
+    /// Slots alive at pass entry.
+    visits: u32,
+    /// Alive slots with the free-fall latch set (bit7 of `$79`).
+    free_fall_visits: u32,
+    /// Free-fall slots still above their column's stop row after the motion.
+    free_fall_above_stop: u32,
+    /// Free-fall slots whose column height sat past the landing table.
+    free_fall_off_table: u32,
+    /// Rows the closest non-landing free-fall visit still had to fall before its
+    /// column's stop row. `None` until a visit can answer.
+    ff_closest_rows: Option<u16>,
+    /// Landings: both status bytes cleared by `$4B16`/`$4B19`.
+    landings: u32,
+    /// Landings whose latched status had bit7 set.
+    free_fall_landings: u32,
+    safe: u32,
+    no_collateral: u32,
+    /// Free-fall landings that found a nonzero column, fortress edges included.
+    fall_on_pile: u32,
+    /// ... and stood off columns 16/21: the spray leg ran.
+    collateral: u32,
+    /// `$FF` written into a record during a pass (`check_fall_hit $4D1F`).
+    armed: u32,
+    /// One line per in-pass `$FF` write, for the print probes.
+    arm_notes: Vec<String>,
+    /// Frame boundaries carrying a live `$FF` record.
+    free_fall_frames: u32,
+    /// Frame boundaries at which a shell record was still alive: the non-empty
+    /// witness that a fire or sweep tape actually launched something.
+    shells_alive_frames: u32,
+    /// Narrowest and widest gun angle the tape reached, so a sweep tape can
+    /// show that the aim was not the reason a spray is missing.
+    gun_angle_min: Option<u8>,
+    gun_angle_max: Option<u8>,
+    /// Passes whose score delta matched the legs' own arithmetic.
+    score_matches: u32,
+    score_mismatches: u32,
+    max_height: u8,
+    /// Step-boundary pcs seen inside `$4ABE..$4BC2`.
+    pass_pcs: BTreeSet<u16>,
+    /// Entry pc of every step that wrote the permanent latch into a para record.
+    /// Empty on a quiet ride; a fired ride fills it with `$427A do_updates`, and a
+    /// sweeping gun adds `$5EAC`, the shell-hit tails that carry the same chute
+    /// hit test. This is how the module names who arms a record.
+    armed_steps: BTreeSet<u16>,
+    /// Free-fall landings, one line each, for the print probes.
+    notes: Vec<String>,
+    /// Every pass that landed something, with its witnesses side by side.
+    witnesses: Vec<String>,
+}
+
+impl Census {
+    fn merge(&mut self, other: &Census) {
+        self.frames += other.frames;
+        self.rides += 1;
+        self.passes += other.passes;
+        self.visits += other.visits;
+        self.free_fall_visits += other.free_fall_visits;
+        self.free_fall_above_stop += other.free_fall_above_stop;
+        self.free_fall_off_table += other.free_fall_off_table;
+        self.ff_closest_rows = match (self.ff_closest_rows, other.ff_closest_rows) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b),
+        };
+        self.landings += other.landings;
+        self.free_fall_landings += other.free_fall_landings;
+        self.safe += other.safe;
+        self.no_collateral += other.no_collateral;
+        self.fall_on_pile += other.fall_on_pile;
+        self.collateral += other.collateral;
+        self.armed += other.armed;
+        for line in &other.arm_notes {
+            if self.arm_notes.len() < 40 {
+                self.arm_notes.push(line.clone());
+            }
+        }
+        self.free_fall_frames += other.free_fall_frames;
+        self.shells_alive_frames += other.shells_alive_frames;
+        self.gun_angle_min = match (self.gun_angle_min, other.gun_angle_min) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b),
+        };
+        self.gun_angle_max = match (self.gun_angle_max, other.gun_angle_max) {
+            (Some(a), Some(b)) => Some(a.max(b)),
+            (a, b) => a.or(b),
+        };
+        self.score_matches += other.score_matches;
+        self.score_mismatches += other.score_mismatches;
+        self.max_height = self.max_height.max(other.max_height);
+        self.pass_pcs.extend(other.pass_pcs.iter().copied());
+        self.armed_steps.extend(other.armed_steps.iter().copied());
+        for line in &other.witnesses {
+            if self.witnesses.len() < 40 {
+                self.witnesses.push(line.clone());
+            }
+        }
+    }
+
+    fn summary(&self) -> String {
+        format!(
+            "rides {} frames {} end {:04X} passes {} visits {} ff_visits {} ff_above_stop {} ff_off_table {} closest_margin {} landings {} ff_landings {} [safe {} no_collateral {} spray {}] fall_on_pile {} armed_ff {} ff_frames {} shells_alive {} gun_angle {:02X}..{:02X} score_witness {}/{} max_height {} pass_pcs {:04X?} armed_pcs {:04X?}",
+            self.rides,
+            self.frames,
+            self.end_pc,
+            self.passes,
+            self.visits,
+            self.free_fall_visits,
+            self.free_fall_above_stop,
+            self.free_fall_off_table,
+            self.ff_closest_rows.map_or_else(|| "-".to_string(), |m| m.to_string()),
+            self.landings,
+            self.free_fall_landings,
+            self.safe,
+            self.no_collateral,
+            self.collateral,
+            self.fall_on_pile,
+            self.armed,
+            self.free_fall_frames,
+            self.shells_alive_frames,
+            self.gun_angle_min.unwrap_or(0),
+            self.gun_angle_max.unwrap_or(0),
+            self.score_matches,
+            self.score_matches + self.score_mismatches,
+            self.max_height,
+            self.pass_pcs,
+            self.armed_steps,
+        )
+    }
+}
+
+/// Seed the RNG the way the rig's `ride` does, so a machine-only ride follows
+/// the same trajectory; [`a_machine_only_ride_follows_the_rig`] is the witness
+/// that this copy has not drifted.
+fn seed_rng(m: &mut SemanticMachine, seed: u32) {
+    m.poke(RNG_LO, (seed.wrapping_mul(0x21).wrapping_add(0x13)) as u8);
+    m.poke(RNG_HI, (seed.wrapping_mul(0x5f).wrapping_add(0x7b)) as u8);
+}
+
+/// Ride `frames` machine frames, running [`classify`] over every `$4ABE` pass.
+///
+/// The domain is deliberately absent: it is a read-only projection, and
+/// [`a_machine_only_ride_follows_the_rig`] shows the two agree byte for byte,
+/// which is what licenses running the census without it.
+fn ride_census(seed: u32, frames: u32, tape: Tape) -> Census {
+    let mut m = boot_quiet_game(seed);
+    seed_rng(&mut m, seed);
+    let tables = read_tables(&m);
+    let mut census = Census::default();
+    for frame in 0..frames {
+        match tape {
+            Tape::Quiet => {}
+            Tape::Fire { aim, on, period } => {
+                m.set_paddle(0, aim);
+                m.button_down(0, frame % period < on);
+            }
+            Tape::Sweep { on, period, sweep } => {
+                let phase = std::f64::consts::TAU * f64::from(frame) / sweep;
+                m.set_paddle(0, 0.5 + 0.45 * phase.sin());
+                m.button_down(0, frame % period < on);
+            }
+        }
+        run_frame_census(&mut m, &tables, &mut census, frame);
+        census.frames += 1;
+        let edge = read_edge(&m);
+        census.free_fall_frames += u32::from(!edge.free_falling().is_empty());
+        census.max_height = census
+            .max_height
+            .max(edge.ground.iter().copied().max().unwrap_or(0));
+        let snap = m.domain_snapshot();
+        census.shells_alive_frames += u32::from(snap.shells.iter().any(|s| s.is_active()));
+        let angle = snap.current_gun_angle;
+        census.gun_angle_min = Some(census.gun_angle_min.map_or(angle, |a| a.min(angle)));
+        census.gun_angle_max = Some(census.gun_angle_max.map_or(angle, |a| a.max(angle)));
+        if census.end_pc != MAIN {
+            break;
+        }
+    }
+    census
+}
+
+/// The eight para status bytes: all this tracking needs to see a latch appear.
+fn read_status(m: &SemanticMachine) -> [u8; PARA_SLOTS] {
+    let mut out = [0u8; PARA_SLOTS];
+    for (slot, value) in out.iter_mut().enumerate() {
+        *value = m.peek(PARA_BASE + (slot * PARA_STRIDE) as u16);
+    }
+    out
+}
+
+/// One machine frame, stepped by hand so every pass can be attributed.
+fn run_frame_census(m: &mut SemanticMachine, tables: &Tables, census: &mut Census, frame: u32) {
+    let mut steps = 0u64;
+    loop {
+        let entered_at = m.cpu.pc;
+        if (PASS_FIRST..=PASS_LAST).contains(&entered_at) {
+            census.pass_pcs.insert(entered_at);
+        }
+        let status_before = read_status(m);
+        if entered_at == UPDATE_PARAS {
+            let pre = read_edge(m);
+            m.step();
+            let post = read_edge(m);
+            record_pass(census, &classify(&pre, &post, tables), frame);
+        } else {
+            m.step();
+        }
+        let status_after = read_status(m);
+        for slot in 0..PARA_SLOTS {
+            if status_after[slot] == FREE_FALL && status_before[slot] != FREE_FALL {
+                census.armed_steps.insert(entered_at);
+            }
+        }
+        steps += 1;
+        census.end_pc = m.cpu.pc;
+        if m.cpu.pc == MAIN || m.cpu.pc == KEYLOOP || steps >= 400_000 {
+            return;
+        }
+    }
+}
+
+fn record_pass(census: &mut Census, pass: &Pass, frame: u32) {
+    census.passes += 1;
+    if !pass.landings.is_empty() {
+        let legs = pass
+            .landings
+            .iter()
+            .map(|l| format!("{}@{}", l.leg.name(), l.column))
+            .collect::<Vec<_>>()
+            .join(",");
+        census.witnesses.push(format!(
+            "f{frame} legs {legs} score +{} sound {:02X}/{:02X} ground {:?} rng {:02X}{:02X}->{:02X}{:02X}",
+            pass.score_delta,
+            pass.sound_after[0],
+            pass.sound_after[1],
+            pass.ground_deltas,
+            pass.rng_before[0],
+            pass.rng_before[1],
+            pass.rng_after[0],
+            pass.rng_after[1],
+        ));
+    }
+    census.visits += pass.visits as u32;
+    census.free_fall_visits += pass.free_fall_visits as u32;
+    census.free_fall_above_stop += pass.free_fall_above_stop as u32;
+    census.free_fall_off_table += pass.free_fall_off_table as u32;
+    census.ff_closest_rows = match (census.ff_closest_rows, pass.closest_margin) {
+        (Some(a), Some(b)) => Some(a.min(b)),
+        (a, b) => a.or(b),
+    };
+    census.armed += pass.armed.len() as u32;
+    for (column, y) in &pass.armed {
+        if census.arm_notes.len() < 40 {
+            census.arm_notes.push(format!(
+                "f{frame} $FF armed in-pass at col {column} y {y} (check_fall_hit $4D1F)"
+            ));
+        }
+    }
+    let predicted: u32 = pass.landings.iter().map(|l| l.leg.score()).sum();
+    if predicted == pass.score_delta {
+        census.score_matches += 1;
+    } else {
+        census.score_mismatches += 1;
+    }
+    for landing in &pass.landings {
+        census.landings += 1;
+        if landing.entry_status & 0x80 != 0 {
+            census.free_fall_landings += 1;
+        }
+        match landing.leg {
+            Leg::SafeLanding => census.safe += 1,
+            Leg::NoCollateral => {
+                census.no_collateral += 1;
+                if landing.height_before != 0 {
+                    census.fall_on_pile += 1;
+                }
+            }
+            Leg::Collateral => {
+                census.collateral += 1;
+                census.fall_on_pile += 1;
+            }
+        }
+        if landing.entry_status & 0x80 != 0 && census.notes.len() < 60 {
+            census.notes.push(format!(
+                "f{frame} slot {} col {} status {:02X} y {}->{} stop {:?} height {}->{} leg {} refused {}",
+                landing.slot,
+                landing.column,
+                landing.entry_status,
+                landing.y_before,
+                landing.y_after,
+                landing.stop_row,
+                landing.height_before,
+                landing.height_after,
+                landing.leg.name(),
+                landing
+                    .refused_at
+                    .map_or_else(|| "-".to_string(), |pc| format!("{pc:04X}")),
+            ));
+        }
+    }
+}
+
+/// Rows the `$4BCB` body occupies for a spray at `height_before`: `$4B32`/`$4B33`
+/// index the table with the **pre-decrement** height minus one — `DEC $43E5,X`
+/// is a memory read-modify-write and leaves `A` holding what `$4B22` loaded —
+/// and `$4BCB`'s four `INX` shift the paint down.
+fn spray_rows(tables: &Tables, height_before: u8) -> Option<(u8, u8)> {
+    let index = height_before.checked_sub(1)?;
+    let row = tables.stop_row.get(usize::from(index)).copied()?;
+    Some((row + BODY_HEAD_ROWS, row + BODY_HEAD_ROWS + 5))
+}
+
+/// Rows the record's own new-position paint occupies: `$4B9D LDX $7D`, and
+/// `$7D` was clamped to the stop row at `$4B12`.
+fn body_rows(latch: u8) -> (u8, u8) {
+    (latch + BODY_HEAD_ROWS, latch + BODY_HEAD_ROWS + 5)
+}
+
+/// The page's XOR mask for one byte column over rows `lo..=hi`, against the page
+/// as it was before the pass.
+fn column_mask(m: &SemanticMachine, before: &[u8], lo: u8, hi: u8, column: u8) -> Vec<(u8, u8)> {
+    let ram = m.ram();
+    (lo..=hi)
+        .map(|row| {
+            let addr = usize::from(line(m, row)) + usize::from(column);
+            (row, before[addr - PAGE] ^ ram[addr])
+        })
+        .collect()
+}
+
+/// Park the board on a frame whose eight para records are all empty, so a forced
+/// pass has exactly one writer.
+fn empty_board_frame(seed: u32, limit: u32) -> SemanticMachine {
+    let mut m = boot_quiet_game(seed);
+    seed_rng(&mut m, seed);
+    for _ in 0..limit {
+        if read_edge(&m).alive().is_empty() {
+            return m;
+        }
+        assert_eq!(m.run_frame(400_000), MAIN, "the ride left the main loop");
+    }
+    panic!("no empty para board inside {limit} frames of seed {seed}");
+}
+
+/// Wind the board up so one pass must take the leg a record at `column`/`height`
+/// takes with `status`, then run exactly that pass. Returns the page as it was on
+/// entry and the pass report.
+fn force_one_pass(m: &mut SemanticMachine, column: u8, height: u8, status: u8) -> (Vec<u8>, Pass) {
+    let tables = read_tables(m);
+    for index in 0..PARA_BYTES as u16 {
+        m.poke(PARA_BASE + index, 0);
+    }
+    let stop_row = tables.stop_row[usize::from(height)];
+    m.poke(GROUND_BASE + u16::from(column), height);
+    m.poke(PARA_BASE + F_STATUS as u16, status);
+    m.poke(PARA_BASE + F_X as u16, column);
+    m.poke(PARA_BASE + F_Y as u16, stop_row - 2);
+    m.poke(PARA_BASE + F_OLD_Y as u16, stop_row - 2);
+    let pre = read_edge(m);
+    let before = page_of(m);
+    run_the_pass(m);
+    let post = read_edge(m);
+    (before, classify(&pre, &post, &tables))
+}
+
+/// Enter `$4ABE` the way a `JSR` would. One `step()` is the whole pass, which is
+/// the granularity claim of this module.
+fn run_the_pass(m: &mut SemanticMachine) {
+    m.cpu.sp = 0xfd;
+    m.poke(0x01fe, 0xfe);
+    m.poke(0x01ff, 0x02);
+    m.cpu.pc = UPDATE_PARAS;
+    m.step();
+    assert_eq!(
+        m.cpu.pc, 0x02ff,
+        "the pass did not return where it was sent"
+    );
+}
+
+/// The pinned shape of a census: every rung at once, so a change anywhere in the
+/// ladder shows up as a named diff instead of a magic number.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+struct Counts {
+    frames: u32,
+    passes: u32,
+    visits: u32,
+    ff_visits: u32,
+    ff_above_stop: u32,
+    ff_off_table: u32,
+    landings: u32,
+    ff_landings: u32,
+    safe: u32,
+    no_collateral: u32,
+    fall_on_pile: u32,
+    collateral: u32,
+    armed: u32,
+    ff_frames: u32,
+    score_mismatches: u32,
+    max_height: u8,
+}
+
+fn counts(c: &Census) -> Counts {
+    Counts {
+        frames: c.frames,
+        passes: c.passes,
+        visits: c.visits,
+        ff_visits: c.free_fall_visits,
+        ff_above_stop: c.free_fall_above_stop,
+        ff_off_table: c.free_fall_off_table,
+        landings: c.landings,
+        ff_landings: c.free_fall_landings,
+        safe: c.safe,
+        no_collateral: c.no_collateral,
+        fall_on_pile: c.fall_on_pile,
+        collateral: c.collateral,
+        armed: c.armed,
+        ff_frames: c.free_fall_frames,
+        score_mismatches: c.score_mismatches,
+        max_height: c.max_height,
+    }
+}
+
+/// The quiet ladder, measured on [`SEEDS`] x [`DEEP_FRAMES`] with [`Tape::Quiet`].
+/// Alive up to the landing rung (41 landings and 276 free-fall visits over eight
+/// deep rides) and dead from the free-fall landing onward.
+const QUIET_DEEP: Counts = Counts {
+    frames: 6226,
+    passes: 6226,
+    visits: 6504,
+    ff_visits: 276,
+    ff_above_stop: 276,
+    ff_off_table: 0,
+    landings: 41,
+    ff_landings: 0,
+    safe: 41,
+    no_collateral: 0,
+    fall_on_pile: 0,
+    collateral: 0,
+    armed: 0,
+    ff_frames: 0,
+    score_mismatches: 0,
+    max_height: 4,
+};
+
+fn quiet_deep_census() -> Census {
+    let mut all = Census::default();
+    for seed in SEEDS {
+        all.merge(&ride_census(seed, DEEP_FRAMES, Tape::Quiet));
+    }
+    all
+}
+
+/// The rig the line rides does not need the domain to be the same machine: with
+/// the same seeding, a machine-only ride ends on the same 8 KiB page and the same
+/// whole RAM image. This is what lets the census run without the domain tick
+/// in the loop.
+#[test]
+fn a_machine_only_ride_follows_the_rig() {
+    for seed in [0u32, 7] {
+        let frames = 240u32;
+        let (rig, _snap, _page) = ride(seed, frames);
+        let mut plain = boot_quiet_game(seed);
+        seed_rng(&mut plain, seed);
+        for _ in 0..frames {
+            assert_eq!(plain.run_frame(400_000), MAIN, "seed {seed} left the loop");
+        }
+        assert_eq!(
+            page_of(&plain),
+            page_of(&rig),
+            "seed {seed}: the page drifted once the domain left the loop"
+        );
+        assert_eq!(
+            plain.ram(),
+            rig.ram(),
+            "seed {seed}: RAM drifted once the domain left the loop"
+        );
+    }
+}
+
+/// `$4ABE..$4BC2` is one step, so the spray's own pc is outside what any step
+/// boundary can show: over both deep fixtures the only pc of that range ever
+/// seen at a step boundary is the pass entry itself.
+#[test]
+fn the_pass_is_one_step_so_the_spray_pc_is_never_observed() {
+    let mut all = Census::default();
+    for seed in [0u32, 7] {
+        all.merge(&ride_census(seed, DEEP_FRAMES, Tape::Quiet));
+    }
+    let seen: Vec<u16> = all.pass_pcs.iter().copied().collect();
+    assert_eq!(
+        seen,
+        vec![UPDATE_PARAS],
+        "a pc inside the pass was observed, so the pass is not atomic"
+    );
+    assert!(!seen.contains(&COLLATERAL_DEC), "$4B2F was observed");
+    assert!(all.passes > 1_500, "only {} passes ran", all.passes);
+    assert_eq!(
+        all.passes, all.frames,
+        "the pass does not run exactly once per frame"
+    );
+}
+
+/// The headliner: eight deep rides, no spray. Every rung is pinned, so the rungs
+/// that *do* move are named even though the last one never moves.
+#[test]
+fn the_quiet_deep_rides_never_take_the_spray_leg() {
+    let all = quiet_deep_census();
+    println!("quiet deep census: {}", all.summary());
+    for note in &all.notes {
+        println!("  free-fall landing: {note}");
+    }
+    assert_eq!(
+        counts(&all),
+        QUIET_DEEP,
+        "the quiet ladder moved: {}",
+        all.summary()
+    );
+    assert_eq!(all.collateral, 0, "the spray leg ran");
+    assert_eq!(
+        all.score_mismatches, 0,
+        "a pass's score disagreed with its legs"
+    );
+}
+
+/// Where the ladder stops on a quiet ride: the free-fall latch is live in every
+/// ride, but no record is still free-falling when it reaches its column's stop
+/// row, so `$4B20 BPL` is never even asked with bit7 set. A fired ride gets one
+/// record past that rung - see
+/// [`a_fired_ride_arms_the_latch_once_and_still_never_sprays`].
+#[test]
+fn the_free_fall_latch_is_live_but_never_lands() {
+    let all = quiet_deep_census();
+    assert!(
+        all.free_fall_visits > 0,
+        "no free-fall visit at all: the rig would prove nothing"
+    );
+    assert_eq!(
+        all.free_fall_above_stop + all.free_fall_off_table,
+        all.free_fall_visits - all.free_fall_landings,
+        "a free-falling record reached its stop row without being counted as a landing"
+    );
+    assert_eq!(all.free_fall_landings, 0, "a record landed under bit7");
+    assert_eq!(all.safe, all.landings, "not every landing took $4B6B");
+}
+
+/// Who writes the permanent latch, and what it buys.
+///
+/// `$FF` - which `$4AF7` refuses to decrement - comes from `check_fall_hit
+/// `$4D1F` or `test_shrp_hit_para `$550C` only. Inside the pass the first of
+/// those never fires (`armed` stays 0), yet a fired ride does arm records: every
+/// arming step enters at `$427A` `do_updates`, the frame fan-out that reaches the
+/// shrapnel-chute hit test. So the latch is **not** what the game withholds.
+///
+/// What it buys is one landing under bit7 in sixteen rides - and that landing
+/// found a zero-height column, so `$4B25` refused the spray. Numbers pinned as
+/// measured on [`SEEDS`] x quiet [`DEEP_FRAMES`] plus [`FIRE_FRAMES`] at aim 0.5,
+/// three frames of every four on the button.
+#[test]
+fn a_fired_ride_arms_the_latch_once_and_still_never_sprays() {
+    let mut all = Census::default();
+    for seed in SEEDS {
+        all.merge(&ride_census(seed, DEEP_FRAMES, Tape::Quiet));
+        all.merge(&ride_census(
+            seed,
+            FIRE_FRAMES,
+            Tape::Fire {
+                aim: 0.5,
+                on: 3,
+                period: 4,
+            },
+        ));
+    }
+    println!("quiet+fire census: {}", all.summary());
+    assert_eq!(
+        all.armed, 0,
+        "check_fall_hit armed a record inside the pass"
+    );
+    let armed_pcs: Vec<u16> = all.armed_steps.iter().copied().collect();
+    assert_eq!(
+        armed_pcs,
+        vec![DO_UPDATES],
+        "the latch came from a step other than the do_updates fan-out"
+    );
+    assert_eq!(all.free_fall_frames, 11, "the latch rung moved");
+    assert_eq!(all.free_fall_landings, 1, "the landing rung moved");
+    assert_eq!(
+        all.no_collateral, all.free_fall_landings,
+        "the latched landing did not take the $4B4E refusal"
+    );
+    assert_eq!(all.fall_on_pile, 0, "a latched landing found a pile");
+    assert_eq!(all.collateral, 0, "the spray leg ran");
+}
+
+/// The tables the spray leg reads, taken off a live board rather than a listing:
+/// the landing rows and where they stop being landing rows, the fall-distance
+/// bytes every fresh record gets, how long that latch can possibly stay set, and
+/// the fortress columns that start nonzero.
+#[test]
+fn the_tables_that_gate_the_spray_read_as_listed() {
+    let m = boot_quiet_game(0);
+    let tables = read_tables(&m);
+    assert_eq!(&tables.stop_row[..STOP_ROW_LANDING], &LANDING_ROWS);
+    assert_eq!(
+        &tables.stop_row[STOP_ROW_LANDING..STOP_ROW_LANDING + 8],
+        &[0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80],
+        "$4D56 is a bit-mask table, not more landing rows"
+    );
+    assert_eq!(tables.fall_dist, FALL_DIST_BYTES);
+    assert!(
+        tables.fall_dist.iter().all(|b| b & 0x80 != 0),
+        "a fresh record would start with its chute already open"
+    );
+    // The longest latch the table can hand out decrements every frame and buys
+    // three rows each: a budget of 114 rows against a landing range that spans 55.
+    // A latched record can fall clean through the landing rows, so the spray is
+    // not structurally impossible - only never met on the board.
+    let longest_rows = LONGEST_FREE_FALL_FRAMES * FREE_FALL_RATE;
+    let landing_span = u16::from(LANDING_ROWS[0]) - u16::from(LANDING_ROWS[STOP_ROW_LANDING - 1]);
+    assert_eq!(longest_rows, 114, "the free-fall row budget moved");
+    assert_eq!(landing_span, 55, "the landing rows span moved");
+    assert!(
+        longest_rows > landing_span,
+        "a latched record could not outfall the landing rows"
+    );
+    let edge = read_edge(&m);
+    assert_eq!(
+        &edge.ground[FORTRESS_FIRST..=FORTRESS_LAST],
+        &[3, 4, 4, 4, 4, 3],
+        "the fortress columns are not what $5D6A..$5D80 writes"
+    );
+    assert!(edge.ground[..FORTRESS_FIRST].iter().all(|h| *h == 0));
+    assert!(edge.ground[FORTRESS_LAST + 1..].iter().all(|h| *h == 0));
+    // One table step is five rows, so the spray body is always painted five rows
+    // below the top the falling record itself stopped at.
+    for height in 1..STOP_ROW_LANDING {
+        let rows = spray_rows(&tables, height as u8).expect("a landing height");
+        let own = body_rows(tables.stop_row[height]);
+        assert_eq!(
+            rows.0,
+            own.0 + 5,
+            "height {height} does not sit one step lower"
+        );
+    }
+}
+
+/// **Positive control for the instrument, forced.** Nothing here is an incentive
+/// claim: the board is wound up so one pass must take the spray leg, and the
+/// point is that the three witnesses fire together and that the extra body lands
+/// where the ROM's own arithmetic puts it. `$4B2F` is a memory read-modify-write
+/// (`DE E5 43`), so `A` still holds what `$4B22` loaded when `$4B32 TAY` runs:
+/// the table index is the **pre-decrement** height minus one, which is the height
+/// the column was dug down to.
+#[test]
+fn a_forced_spray_is_witnessed_three_ways() {
+    for height in 1u8..4 {
+        let mut m = empty_board_frame(0, 400);
+        let column = 5;
+        let score_before = m.current_score();
+        let (before, pass) = force_one_pass(&mut m, column, height, 0x85);
+        let only = pass.landings.first().expect("one landing");
+        assert_eq!(pass.landings.len(), 1, "height {height}: extra landing");
+        assert_eq!(only.leg, Leg::Collateral, "height {height}: wrong leg");
+        assert_eq!(
+            m.peek(GROUND_BASE + u16::from(column)),
+            height - 1,
+            "height {height}: the column was not dug"
+        );
+        assert_eq!(
+            m.current_score() - score_before,
+            Leg::Collateral.score(),
+            "height {height}: two JSR $5BB8 calls did not add four"
+        );
+        assert_eq!(
+            read_edge(&m).sound,
+            [7, 0],
+            "height {height}: the fall sound was not armed"
+        );
+
+        let tables = read_tables(&m);
+        // Measured: the spray body is the only ink this step boundary leaves in
+        // the column. The falling record paints its own body from its row latch
+        // in the draw pass, so the pass that retires it paints nothing of its own.
+        let spray = spray_rows(&tables, height).expect("a landing height");
+        let mut want = [0u8; 192];
+        for (row, byte) in (spray.0..).zip(&BODY_MASK) {
+            want[usize::from(row)] ^= *byte;
+        }
+        let got = column_mask(&m, &before, 152, 191, column);
+        let expected: Vec<(u8, u8)> = (152u8..192)
+            .map(|row| (row, want[usize::from(row)]))
+            .collect();
+        assert_eq!(got, expected, "height {height}: the column's paint");
+        let highest = got
+            .iter()
+            .filter(|(_, mask)| *mask != 0)
+            .map(|(row, _)| *row)
+            .max()
+            .expect("some ink");
+        assert_eq!(
+            highest, spray.1,
+            "height {height}: the spray body is not six rows from the dug height"
+        );
+    }
+}
+
+/// The other arm of the control, same winding, one byte of ground: at height
+/// zero `$4B25 BEQ $4B4E` refuses the spray, and then there is no body and no
+/// dig. Without this the ink assertions above could be satisfied by a pass that
+/// always paints once.
+#[test]
+fn a_forced_flat_column_refuses_the_spray() {
+    let mut m = empty_board_frame(0, 400);
+    let column = 5;
+    let score_before = m.current_score();
+    let (before, pass) = force_one_pass(&mut m, column, 0, 0x85);
+    let only = pass.landings.first().expect("one landing");
+    assert_eq!(only.leg, Leg::NoCollateral);
+    assert_eq!(only.refused_at, Some(GUARD_FLAT));
+    assert_eq!(
+        m.peek(GROUND_BASE + u16::from(column)),
+        0,
+        "a flat column was dug anyway"
+    );
+    assert_eq!(
+        m.current_score() - score_before,
+        Leg::NoCollateral.score(),
+        "one burst should add two"
+    );
+    assert_eq!(read_edge(&m).sound, [7, 0]);
+    // Measured: a refusal leaves the column of the page exactly as it was, which
+    // makes the ink in the control above a discriminator - one body for a spray,
+    // none for a refusal, at the same winding.
+    let got = column_mask(&m, &before, 152, 191, column);
+    let expected: Vec<(u8, u8)> = (152u8..192).map(|row| (row, 0u8)).collect();
+    assert_eq!(got, expected, "a refused spray still left ink");
+}
+
+/// Print probe: the whole ladder, seed by seed, plus every free-fall landing the
+/// census saw (normally none).
+#[test]
+#[ignore = "print probe: the collateral ladder, seed by seed"]
+fn observe_collateral_ladder() {
+    for seed in SEEDS {
+        let census = ride_census(seed, DEEP_FRAMES, Tape::Quiet);
+        println!("seed {seed}: {}", census.summary());
+        for line in &census.witnesses {
+            println!("  seed {seed} {line}");
+        }
+        for note in &census.notes {
+            println!("  seed {seed} {note}");
+        }
+    }
+}
+
+/// Print probe: the same ladder under fire tapes, at several aims and duty
+/// cycles, to see whether shooting ever arms the `$FF` latch that the spray leg
+/// needs.
+#[test]
+#[ignore = "print probe: the collateral ladder under fire tapes"]
+fn observe_fire_tape_ladder() {
+    let tapes = [
+        Tape::Fire {
+            aim: 0.5,
+            on: 3,
+            period: 4,
+        },
+        Tape::Fire {
+            aim: 0.5,
+            on: 1,
+            period: 8,
+        },
+        Tape::Fire {
+            aim: 0.1,
+            on: 6,
+            period: 6,
+        },
+        Tape::Fire {
+            aim: 0.9,
+            on: 6,
+            period: 6,
+        },
+    ];
+    for tape in tapes {
+        let mut all = Census::default();
+        for seed in SEEDS {
+            all.merge(&ride_census(seed, FIRE_FRAMES, tape));
+        }
+        println!("{tape:?}: {}", all.summary());
+        for note in &all.notes {
+            println!("  {tape:?} {note}");
+        }
+    }
+}
+
+/// Print probe: the same ladder under a sweep tape, which walks the turret across
+/// every angle while firing at the usual duty cycle. Read the gun_angle field to pick
+/// the sweep period the real test should ride.
+#[test]
+#[ignore = "print probe: the collateral ladder under a sweeping gun"]
+fn observe_sweep_tape_ladder() {
+    for sweep in [48.0f64, 96.0, 240.0] {
+        let mut all = Census::default();
+        for seed in SEEDS {
+            all.merge(&ride_census(
+                seed,
+                FIRE_FRAMES,
+                Tape::Sweep {
+                    on: 3,
+                    period: 4,
+                    sweep,
+                },
+            ));
+        }
+        println!("sweep {sweep:6.0}: {}", all.summary());
+        for note in &all.notes {
+            println!("  sweep {sweep:6.0} {note}");
+        }
+    }
+}
+
+/// Frames for one full paddle period on the sweep tapes. Both rungs are ridden
+/// so the result does not hang on one gun speed.
+const SWEEP_FRAMES: [f64; 2] = [48.0, 96.0];
+
+/// The widest stimulus this rig applies: fire at the usual duty cycle while the
+/// paddle covers every angle.
+fn sweep_census() -> Census {
+    let mut all = Census::default();
+    for sweep in SWEEP_FRAMES {
+        for seed in SEEDS {
+            all.merge(&ride_census(
+                seed,
+                FIRE_FRAMES,
+                Tape::Sweep {
+                    on: 3,
+                    period: 4,
+                    sweep,
+                },
+            ));
+        }
+    }
+    all
+}
+
+/// The sweep rung, in two halves.
+///
+/// Non-empty first: the tape fired (a shell record is alive on nearly every
+/// frame), the turret really covered its range, steps armed records with the
+/// permanent latch, 472 frame boundaries carried a live latch, and 14 records
+/// landed with bit7 still set - fourteen times what the fixed-aim rides managed.
+///
+/// Then the half the module is about: every free-fall landing still found a
+/// zero-height column, so `$4B25` refused the spray. The leg at `$4B2F` stays
+/// unwitnessed under the widest stimulus available here, and the rung that turns
+/// it away is the flat column, not the latch.
+#[test]
+fn a_sweeping_gun_reaches_the_free_fall_rung_but_still_not_the_spray() {
+    let all = sweep_census();
+    println!("sweep census: {}", all.summary());
+    assert!(
+        all.shells_alive_frames > 6000,
+        "the sweep tape barely fired: shells alive on {} frames",
+        all.shells_alive_frames
+    );
+    let span = all
+        .gun_angle_max
+        .unwrap_or(0)
+        .saturating_sub(all.gun_angle_min.unwrap_or(0));
+    assert!(
+        span >= 0x28,
+        "the gun covered {span:#04X} angle units ({}..{}): not a sweep",
+        all.gun_angle_min.unwrap_or(0),
+        all.gun_angle_max.unwrap_or(0)
+    );
+    assert!(
+        !all.armed_steps.is_empty(),
+        "no step armed a record: the ladder never left the latch rung"
+    );
+    assert_eq!(all.free_fall_frames, 472, "the latch rung moved");
+    assert_eq!(all.free_fall_landings, 14, "the landing rung moved");
+    assert_eq!(all.fall_on_pile, 0, "a latched landing found a pile");
+    assert_eq!(
+        all.no_collateral, all.free_fall_landings,
+        "a latched landing did not take the $4B4E refusal"
+    );
+    assert_eq!(all.collateral, 0, "the spray leg ran");
+}

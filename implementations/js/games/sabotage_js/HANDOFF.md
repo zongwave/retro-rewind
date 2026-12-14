@@ -1,5 +1,19 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-14 P77p（**语义侧取证收口，零规则改动**）：collateral spray 的激励问题结案——spray 腿（`$4B2F`）在最宽的自然激励下依旧 0 次，但**"为什么不到"从"闩不存在"勘正为"`$4B25` 平列拒绝"**
+
+- **来源**：sidecar Darwin（sub-agent）交付 `sabotage-semantic/src/domain_collateral_spray_tests.rs`（1024 行，机器侧 only，复用 `domain_ground_band_tests` 的 `ride`/`page_of`）。★**该稿从未跑过门禁**：`QUIET_DEEP` 是一整块 0 占位，5 条断言红。本批＝评审＋实跑＋按机器读数勘正，不是原样入库。
+- **本批新增的量具**（都为"非空证人"服务）：`Census::shells_alive_frames`（弹壳仍活的帧边界数＝枪真开过火）、`gun_angle_min/max`（炮角覆盖宽度＝扫枪真扫过）、`armed_steps`（把 `$FF` 写进记录的那些 **step 入口 pc**）＋逐 step 的 `read_status` 跟踪。`Tape::Sweep`（原来只有 match 分支、无人构造的 dead variant）现在有测试骑它。
+- **三档激励的实测读数**（八种子；`$4ABE` 整趟 pass ＝一个 step，故归因只能到 step 入口）：
+  - quiet × 900 帧：41 次落地全走 `$4B6B`；`ff_visits` 276、`ff_above_stop` 276、`ff_landings` **0**、`ff_frames` 0。
+  - 击发档（aim 0.5，四帧里三帧按住）：**闩被写了**——11 个帧边界带活 `$FF`、**1 次带闩落地**，落点是零高度列 ⇒ `$4B25 BEQ $4B4E` 拒；arming step 入口只有 `$427A do_updates`。
+  - 扫枪档（整周期 48 与 96 帧各八种子）：**472 个帧边界**带闩、**14 次带闩落地**、`no_collateral == ff_landings`、`fall_on_pile` 0、**spray 0**；arming step 多出 `$5EAC`（shell-hit tails，`test_shrp_hit_para $550C` 就在其中）。
+- ★**结论方向变了**：spray 无证不变，但**阻塞的腿不是闩**。`$460C` 最长闩的落体预算是 **114 行**，落地行段只跨 **55 行**（原稿断言两者相等，错），闩足以穿过整段落地行；自然激励真能造出带闩落地的记录，只是它们**每次都落在零高度列**。剩下的缺口是"弹坑/堆积高度恰好落在该列"，不是"状态不存在"。
+- **勘正清单（全部按机器改，不改机器）**：① `QUIET_DEEP` 填实测量；② `no_ride_ever_arms_the_permanent_free_fall_latch` → `a_fired_ride_arms_the_latch_once_and_still_never_sprays`（钉 11/1/{427A}，`armed==0` 只保留"pass 内部 `check_fall_hit` 没写"这条）；③ 表用例：预算 114／跨度 55／114>55 三条分开钉；④⑤ 两条 forced 控制的页面预期改成实测——**一次 pass 边界只在列里留下 spray 那一具身体**（平列拒绝＝零墨），落点行＝`spray_rows`，原稿多算了一具"自己的"身体（画身体是画遍按行闩干的，不是落地分支）。副产品：页面墨现在是 spray／拒绝的**判别量**（1 具 vs 0 具）。
+- 门禁：fmt 净／clippy 我名下 0／`domain 350` + `semantic 415 passed·12 ignored`／golden·smoke·tape_digest 各 1。
+- 本批**不**证明：★`$4B2F` 在任何激励下会发生——只证 quiet／固定瞄准／扫枪三档不发生，扫枪是我造的输入不是录像带；★arming 的归因只到 step 入口（`do_updates` 是整帧扇出，`$4D1F` 与 `$550C` 分不开）；★spray 腿仍未进域帧，域侧连"平列拒绝"这条都还没有；★`$5491` shrapnel-para 照旧未接线。
+
+
 ## 2026-12-14 P77o-b（语义侧新用例，零规则改动）：`$619A` flier-create 门的 RNG 词——机器 trace 到的那个词，现在**就是**域读到的词；P49 的 fork 表塌成一致
 
 - **远端**：P77o ＝ `f38fa29`（两条注册分歧家族带页重骑归零）。本批＝`domain_tick_frame_tests.rs` 新增 `the_flier_create_gate_reads_the_same_word_when_the_page_is_in_the_frame` ＋ P49 条目上一处【P77o-b】勘正。

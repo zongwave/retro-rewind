@@ -1639,7 +1639,12 @@ P42（炸弹接触）与 P41（瞄准开火）从 P42/P49 起就被登记为**�
 
 本批**不**证明：★其余仍走 pageless 的场景族（P43 重启边界、P44/P45 帧头路径、para 家族、freefall collateral、`check_fall_hit` 标记链、saboteur 链）没有逐条重骑，**闭合与否未知**；★`$5491` shrapnel-para 与 `$5552` flier 那两个读页面的判定仍未接线；★文本页照旧在窗外；★"分叉为 0"是这两条场景的读数，不是"帧模型已无未建模副作用"。
 
-本批**不**证明：★开场那张图仍由 `restart_step_with_page` 画**一次**，不在帧里；★collateral spray 仍无证；★8 种子 `domain_tick_frame_tests` 族仍跑 pageless `tick`，未搬到 `tick_with_screen`；★`walk_y` 的 `dug` 侧公式、`$6C06`/`$427A` 两个写手不给新结论；★文本页（`$0400-$07FF`）照旧在比较窗之外。
+本批**不**证明：★开场那张图仍由 `restart_step_with_page` 画**一次**，不在帧里；★collateral spray 仍无证【P77p：spray 依旧无证，但阻塞腿已勘正为 `$4B25` 平列拒绝，不是闩不存在——见文末 P77p 段】；★8 种子 `domain_tick_frame_tests` 族仍跑 pageless `tick`，未搬到 `tick_with_screen`；★`walk_y` 的 `dug` 侧公式、`$6C06`/`$427A` 两个写手不给新结论；★文本页（`$0400-$07FF`）照旧在比较窗之外。
+
+**—P77p 落地（collateral spray 的激励问题结案：`$4B2F` 仍无证，但阻塞的腿是 `$4B25` 平列拒绝，不是 `$FF` 闩不存在）**：
+sidecar 取证 `domain_collateral_spray_tests.rs` 入库（机器侧 only，`$4ABE` 整趟 pass＝一个 step 的粒度限制由 `the_pass_is_one_step_so_the_spray_pc_is_never_observed` 钉住）。三档激励、八种子：quiet 深骑 41 次落地全走 `$4B6B` 且 `ff_landings` 0；**击发档写出过闩**（11 个帧边界带 `$FF`、1 次带闩落地、arming step 入口 `$427A do_updates`）；扫枪档 472 帧边界带闩、14 次带闩落地、`fall_on_pile` 0、spray 0（arming step 另见 `$5EAC`）。表侧配套勘正：最长闩的落体预算 114 行 > 落地行段跨度 55 行，闩足以穿过整段落地行。
+★**对域的含义**：spray 的剩余缺口是"该列的堆积高度非零"这一条件从未被自然激励满足，不是"带闩落地的状态造不出来"。域里若要建模这条腿，需要的是**落地列高度**这一判据（`$4B25`），而 `$FF` 闩与 `$550C`  chute 命中已经是可激励的真实状态。
+本批**不**证明：spray 腿未进域帧（域侧连平列拒绝也没有）；arming 归因只到 step 入口，`$4D1F` 与 `$550C` 分不开；扫枪档是构造输入而非录像带。
 
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。

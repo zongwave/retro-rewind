@@ -34,6 +34,8 @@ mod domain_bomb_tests;
 #[cfg(test)]
 mod domain_button_tests;
 #[cfg(test)]
+mod domain_collateral_spray_tests;
+#[cfg(test)]
 mod domain_fire_tests;
 #[cfg(test)]
 mod domain_flier_create_tests;
