@@ -58,7 +58,9 @@
 //! stops at the restart latch and says so.
 
 use crate::domain_ground_band_tests::page_of;
-use crate::domain_opening_tests::{booted_machine, domain_opening};
+use crate::domain_opening_tests::{
+    booted_machine, booted_machine_seeded, domain_opening, domain_opening_seeded,
+};
 use crate::domain_tick_frame_tests::diff_fields;
 use crate::domain_title_screen_tests::TextAxis;
 use crate::MAIN;
@@ -1149,4 +1151,186 @@ mod flight_probe_tests {
             );
         }
     }
+}
+
+/// The high score the whole-game ride pins with, reused here so that the **only**
+/// input a P94b case varies is the power-on RNG word.
+const RIDE_HIGH_SCORE: u32 = 3_412;
+
+/// Where a ride ends when the player loses: the game-over path out of MAIN, the
+/// same exit [`the_board_ride_holds_through_the_whole_game`] pins for the boot word.
+const RIDE_GAME_OVER_PC: u16 = 0x4044;
+
+/// One board ride from a chosen power-on RNG word, run until the board leaves
+/// MAIN, with **every** boundary the boot-word ride checks.
+///
+/// This is the boot-word ride's contract applied to a different start: the two
+/// readers agree before the policy acts, the device ports hand over the byte the
+/// latch predicts, the 960-cell text axis agrees, every exported field agrees,
+/// and the page agrees byte for byte — on every frame up to the exit. A break
+/// fails inside this function with [`page_break_report`]'s attribution, so no
+/// caller can quietly sample a shorter prefix than it claimed.
+///
+/// The word is poked at the key loop, which is where the machine has it: the
+/// opening frame only steps it (`+ $291B`, `the_opening_frame_steps_the_rng_word_by_a_fixed_amount`),
+/// so the word is the one start value a real power-on varies and the game has to
+/// survive. Returns `(frames run, the pc the exit landed on, page bytes touched)`.
+fn board_ride_from_seed(seed: u16, cap: u32) -> (u32, u16, usize) {
+    let mut m = booted_machine_seeded(RIDE_HIGH_SCORE, seed);
+    let attract = m.domain_snapshot();
+    let mut text = TextAxis::new();
+    m.key_down(0xd9);
+    assert_eq!(
+        m.run_frame(400_000),
+        MAIN,
+        "seed {seed:#06x}: the steer key should open a game"
+    );
+    m.key_up();
+    let mut game = domain_opening_seeded(attract.high_score, seed);
+    assert_eq!(
+        game.snapshot().rng_state,
+        m.domain_snapshot().rng_state,
+        "seed {seed:#06x}: the opening frame stepped the word differently on the two sides"
+    );
+    text.boundary(&game, &m, &format!("seed {seed:#06x}: the opening frame"));
+    let mut latch = Latch::new(0x59);
+    let mut history = BotHistory::default();
+    let mut previous_page = page_of(&m);
+    let mut recent: std::collections::VecDeque<(Vec<u8>, Vec<u8>)> =
+        std::collections::VecDeque::new();
+    let mut touched = 0usize;
+    for frame in 0..cap {
+        let domain_view = BotView::from_snapshot(game.snapshot());
+        let machine_view = BotView::from_snapshot(&m.domain_snapshot());
+        assert_eq!(
+            domain_view, machine_view,
+            "seed {seed:#06x} frame {frame}: the two readers disagree about what the policy is allowed to see"
+        );
+        let key = decide(&domain_view, &mut history, latch.frame);
+        if let Some(key) = key {
+            m.key_down(key);
+            latch.issue(key);
+        }
+        let reading = m.device_readings();
+        let input = latch.input();
+        assert_eq!(
+            reading, input,
+            "seed {seed:#06x} frame {frame}: the device ports did not hand over the byte the latch predicts"
+        );
+        game.tick(input);
+        latch.advance();
+        let pc = m.run_frame(400_000);
+        m.key_up();
+        if pc != MAIN {
+            return (frame, pc, touched);
+        }
+        let page = page_of(&m);
+        touched += page
+            .iter()
+            .enumerate()
+            .filter(|(index, byte)| **byte != previous_page[*index])
+            .count();
+        text.boundary(&game, &m, &format!("seed {seed:#06x} frame {frame}"));
+        let domain_page = game.page().page();
+        recent.push_back((domain_page.to_vec(), page.clone()));
+        while recent.len() > 4 {
+            recent.pop_front();
+        }
+        let diff: Vec<(usize, u8, u8)> = domain_page
+            .iter()
+            .enumerate()
+            .filter(|(index, byte)| **byte != page[*index])
+            .map(|(index, byte)| (0x2000 + index, *byte, page[index]))
+            .collect();
+        previous_page = page;
+        let diffs = diff_fields(game.snapshot(), &m.domain_snapshot());
+        assert!(
+            diffs.is_empty(),
+            "seed {seed:#06x} frame {frame}: the fields broke {cap} frames short: {diffs:?}",
+        );
+        assert!(
+            diff.is_empty(),
+            "seed {seed:#06x} frame {frame}: the page broke {cap} frames short by {} bytes: {}",
+            diff.len(),
+            page_break_report(domain_page, &diff, &recent, game.snapshot()),
+        );
+    }
+    panic!("seed {seed:#06x}: the board never left MAIN within {cap} frames");
+}
+
+/// Three foreign power-on words, each ridden to **its own** game over.
+///
+/// What this buys over the boot-word ride is not more frames: it is evidence that
+/// the whole-game agreement comes from the model rather than from one lucky
+/// trajectory. Each case re-runs the boot-word ride's four axes from a different
+/// `$42E4/$42E5`, and the games are visibly different games — the exits land 2,426
+/// / 3,772 / 5,446 frames after the opening, against the boot word's 5,128
+/// ([`the_board_ride_holds_through_the_whole_game`]), which is also what keeps
+/// this test honest: if the word did not reach the draws, all four numbers would
+/// be the same number and the last assertion below would fail.
+///
+/// The word itself is not re-pinned here —
+/// `the_opening_frame_steps_the_rng_word_by_a_fixed_amount` owns that, together
+/// with the fact that the opening **boundary** is word-independent (identical
+/// fields, page and text cells for every word). What is pinned here is the whole
+/// game that follows.
+#[test]
+fn the_board_ride_holds_for_three_foreign_power_on_seeds() {
+    /// `(word, the frame the board leaves MAIN)`, both measured.
+    const CASES: [(u16, u32); 3] = [(0x0001, 5_446), (0x1234, 3_772), (0x8ACE, 2_426)];
+    /// The boot word's own length, owned by the ride above; used only to state
+    /// that these seeds are not that run repeated.
+    const BOOT_WORD_GAME_OVER: u32 = 5_128;
+    let mut exits = Vec::new();
+    for (seed, measured_exit) in CASES {
+        let (frames, pc, touched) = board_ride_from_seed(seed, 6_200);
+        assert_eq!(
+            pc, RIDE_GAME_OVER_PC,
+            "seed {seed:#06x}: the ride ended somewhere other than the game-over path"
+        );
+        assert_eq!(
+            frames, measured_exit,
+            "seed {seed:#06x}: this seed's game length moved"
+        );
+        assert!(
+            touched > 100_000,
+            "seed {seed:#06x}: a ride that never moved the page proves nothing: {touched}"
+        );
+        exits.push(frames);
+    }
+    assert!(
+        exits.windows(2).all(|pair| pair[0] != pair[1]) && !exits.contains(&BOOT_WORD_GAME_OVER),
+        "the RNG word did not reach the game: every seed rode the same length {exits:?}"
+    );
+}
+
+/// The wide end of the same sweep, kept out of the gate because it is a ledger,
+/// not a witness: it prints each word's exit frame and byte count instead of
+/// pinning them. Run with `-- --nocapture`.
+#[test]
+#[ignore = "ledger sweep: prints per-word exits; run with -- --nocapture"]
+fn the_power_on_word_sweep_reports_its_own_lengths() {
+    for seed in [0x0000u16, 0x00FF, 0x1234, 0x5A5A, 0x8ACE, 0xFFFF] {
+        let (frames, pc, touched) = board_ride_from_seed(seed, 8_000);
+        println!("word {seed:#06x}: exit frame {frames} at {pc:#06x}, bytes touched {touched}");
+    }
+}
+
+/// P94c's open residue, registered rather than hidden: the power-on word `$291B`
+/// rides clean for 4,371 frames and then the page breaks by **11 bytes, all of
+/// them in column 34, rows 179 through 189** — a burst in flight (`shards` at
+/// columns 33-35, rows 171-182) whose machine-side tail keeps a fourth byte the
+/// domain leaves at zero (`$27F2 d[3E,3E,3E,00] m[3E,3E,3E,3E]`,
+/// `$2BF2 d[5D,5D,5D,00] m[5D,5D,5D,5D]`), on top of five earlier rows whose
+/// bytes differ in value rather than presence.
+///
+/// This test is **expected to fail** until that residue closes: it asserts nothing
+/// of its own, it just runs the ride so the panic carries the attribution
+/// (`page_break_report`) instead of a bare byte count. The three seeds above are
+/// what this batch claims; this word is what the next batch has to explain.
+#[test]
+#[ignore = "P94c open residue: seed $291B breaks the page at frame 4371 (11 bytes, column 34, rows 179-189)"]
+fn the_word_291b_breaks_the_ride_at_frame_4371() {
+    let (frames, pc, touched) = board_ride_from_seed(0x291b, 6_200);
+    println!("unexpectedly clean: exit frame {frames} at {pc:#06x}, bytes touched {touched}");
 }

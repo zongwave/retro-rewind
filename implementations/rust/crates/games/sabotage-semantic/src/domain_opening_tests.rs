@@ -99,6 +99,61 @@ pub(crate) fn domain_opening(high_score: Bcd16) -> Game {
     )
 }
 
+/// `$42E4`/`$42E5`: the game's RNG word, and the step the frame body adds to it.
+///
+/// The word is **never initialized** by the opening path — the frame that leaves
+/// the key loop only steps it, so the value at the opening boundary is whatever
+/// the machine arrived with. P94b measures the step directly
+/// (`the_opening_frame_steps_the_rng_word_by_a_fixed_amount`): five arbitrary
+/// power-on values each come back `seed + $291B` (mod 2^16), which is what makes
+/// an arbitrary word a *legal* game start rather than a corrupted one — and what
+/// makes it a seed the whole game can be replayed from. The value the emulator's
+/// boot leaves there is `$0000`, which is what [`Game::attract`] carries, so the
+/// unseeded ride is this law's zeroth case.
+pub(crate) const RNG_WORD: u16 = 0x42e4;
+/// The step: `+ $291B` per frame body, `mod 2^16`, independent of the seed.
+pub(crate) const RNG_STEP: u16 = 0x291b;
+
+/// The booted key loop with the RNG word parked at `rng_seed` instead of the
+/// value the boot leaves there.
+pub(crate) fn booted_machine_seeded(high_score: u32, rng_seed: u16) -> SemanticMachine {
+    let mut m = booted_machine(high_score);
+    m.poke(RNG_WORD, (rng_seed & 0xff) as u8);
+    m.poke(RNG_WORD + 1, (rng_seed >> 8) as u8);
+    assert_eq!(
+        m.domain_snapshot().rng_state,
+        rng_seed,
+        "the poke did not reach the exported RNG word"
+    );
+    m
+}
+
+/// The domain's opening frame from the same seed [`booted_machine_seeded`] parks.
+///
+/// Not a second implementation: this is [`Game::opening`] with the seed applied
+/// where the machine applies it — to the state the opening frame *consumes*, not
+/// to the state it produced. Seeding after the fact (overwriting the produced
+/// word) breaks both sides at once, which is how this file learned that the
+/// frame body's draws read the word before it steps.
+pub(crate) fn domain_opening_seeded(high_score: Bcd16, rng_seed: u16) -> Game {
+    let (mut snapshot, page) = Game::attract(high_score).into_parts();
+    snapshot.rng_state = rng_seed;
+    let mut game = Game::new(snapshot, page);
+    assert_eq!(
+        game.restart_frame(
+            RestartInput {
+                keyboard: STEER_KEY,
+                paddle_counts: [0, 0],
+            },
+            LATE_AT_OPENING,
+            quiet_input(),
+        ),
+        RestartOutcome::Restarted,
+        "a seeded opening still needs the steer key the loop accepts"
+    );
+    game
+}
+
 /// Pin 1: an empty domain *is* the boundary the booted machine sits at.
 #[test]
 fn the_domain_attracts_where_the_booted_machine_sits() {
@@ -553,5 +608,54 @@ fn the_board_free_script_rides_the_board_to_its_first_death() {
             "life two frame {frame}: the restarted state opened: {diffs:?}"
         );
         text.boundary(&game, &m, &format!("life two frame {frame}"));
+    }
+}
+/// word is never initialized. Poked with the steer key held: the frame that
+/// leaves the key loop adds `$291B` to the word, and that step does not depend on
+/// the seed. Measured over five words, including both ends of the byte range and
+/// the value boot leaves behind.
+///
+/// The second claim is the one that makes this a **seed** rather than noise: at
+/// this boundary nothing else moves. The state diff, the whole HIRES page, and
+/// all 960 text cells are identical for every seed, so the seed buys an
+/// identical opening frame and a different game from the next frame on — which
+/// is what makes a whole-game replay over seeds a test of the domain's own
+/// integration and not of the opening path replayed five times.
+#[test]
+fn the_opening_frame_steps_the_rng_word_by_a_fixed_amount() {
+    for seed in [RNG_STEP, 0x0001u16, 0xFFFF, 0x7FFF, 0x8ACE] {
+        let mut m = booted_machine_seeded(3_412, seed);
+        let attract = m.domain_snapshot();
+        m.key_down(STEER_KEY);
+        assert_eq!(
+            m.run_frame(400_000),
+            MAIN,
+            "seed {seed:#06x}: the steer key should open a game"
+        );
+        m.key_up();
+        let machine = m.domain_snapshot();
+        assert_eq!(
+            machine.rng_state,
+            seed.wrapping_add(RNG_STEP),
+            "seed {seed:#06x}: the opening frame did not add $291B to the word"
+        );
+
+        let game = domain_opening_seeded(attract.high_score, seed);
+        assert_eq!(
+            game.snapshot().rng_state,
+            machine.rng_state,
+            "seed {seed:#06x}: the domain's opening frame stepped its own word elsewhere"
+        );
+        let diffs = diff_fields(game.snapshot(), &machine);
+        assert!(
+            diffs.is_empty(),
+            "seed {seed:#06x}: the opening boundary is not seed-independent: {diffs:?}",
+        );
+        assert_eq!(
+            game.page().page(),
+            page_of(&m).as_slice(),
+            "seed {seed:#06x}: the opening frame drew a different page per seed",
+        );
+        TextAxis::new().boundary(&game, &m, &format!("seed {seed:#06x} opening"));
     }
 }
