@@ -4,6 +4,7 @@
 //! Rules are landed one-per-batch behind golden traces — see specs/gamediff.
 
 use crate::domain::{EntityTable, Pad, PadLatch, SceneMode};
+use crate::mlayer::{AttrEvent, MotionLayer};
 use crate::motion::{Axis, MotionTable, Move, WriteBack};
 
 #[derive(Debug, Default)]
@@ -18,12 +19,17 @@ pub struct Game {
     pub pad_latch: PadLatch,
     /// Motion-phase state: rule R-MOVE-1 as a stateful step (see `MotionTable`).
     pub motion: MotionTable,
+    /// Attribute-phase state: rule R-FACE-1 as two seven-slot fields (see
+    /// [`MotionLayer`]) — the motion layer's routing byte and polar angle.
+    pub mlayer: MotionLayer,
 }
 
 impl Game {
     /// Advance one frame. Landed rules: input = R-PAD-1 (`PadLatch::tick`,
     /// anchored cadence phase; play steady state in scope); motion = R-MOVE-1
-    /// (`MotionTable::run_pending`, the step queue handed over by the caller).
+    /// (`MotionTable::run_pending`, the step queue handed over by the caller);
+    /// attribute = R-FACE-1 (`MotionLayer::run_pending`, the handler executions
+    /// handed over by the caller, projected onto the two motion-layer fields).
     ///
     /// **Phase order is a convention, not a verified property** (say it plainly
     /// because the code invites the opposite reading). The order here is input →
@@ -73,6 +79,24 @@ impl Game {
         self.frame += 1;
         // motion phase — R-MOVE-1: open a step for every move the caller queued.
         self.motion.run_pending(self.frame);
+        // attribute phase — R-FACE-1: project every handler execution the caller
+        // handed over onto the routing byte / polar angle the model owns.
+        self.mlayer.run_pending();
+    }
+
+    /// Hand a domain event to the attribute phase: *this handler execution ran,
+    /// on this memory window*. Consumed by the next [`Game::tick`].
+    ///
+    /// Same boundary as [`Game::request_move`], and for the same reason: which
+    /// table member a slot is routed onto, and when, is dispatch — unlanded, with
+    /// no golden — so it stays the caller's. What the model answers is only "what
+    /// this execution contributes to `$0043+s` and `$030F+s`, and what it wrote
+    /// elsewhere". An [`AttrEvent::Unmodeled`] entry is refused rather than
+    /// guessed at, and the angle is deliberately **not** fed to
+    /// [`Game::request_move`]: doing that would have the model deciding when
+    /// something moves.
+    pub fn request_attr_run(&mut self, event: AttrEvent) {
+        self.mlayer.queue(event);
     }
 
     /// Hand a domain event to the motion phase: *this slot is ordered to move by

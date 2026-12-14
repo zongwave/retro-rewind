@@ -420,3 +420,278 @@ fn rust_replays_every_distinct_live_call() {
         "no real call passes a slot number the seven slots cannot supply"
     );
 }
+
+// ===========================================================================
+// P5c33 — P5b81's high-slot arm readings, as a citation register
+//
+// Nothing below replays a byte: `tapes/` carries no forced-arm golden, so these
+// tests check a register of citations against its own shape. See
+// [`double_dragon_ii::golden_audit::HighSlotProbe`] for what the three readings
+// are and what they are not allowed to become.
+// ===========================================================================
+
+use double_dragon_ii::golden_audit::{
+    highslot_probe_findings, highslot_probe_golden_name, HighSlotFinding, HighSlotProbe,
+    HIGHSLOT_BANNED_WORDS, HIGHSLOT_PROBES,
+};
+
+/// One row with one field replaced, so a check can be shown to have teeth without
+/// editing the shipped register.
+fn probe_with(mut row: HighSlotProbe, f: impl FnOnce(&mut HighSlotProbe)) -> HighSlotProbe {
+    f(&mut row);
+    row
+}
+
+/// Swap one row of the shipped register for a modified copy of itself.
+fn probes_with(target: usize, row: HighSlotProbe) -> Vec<HighSlotProbe> {
+    HIGHSLOT_PROBES
+        .iter()
+        .map(|r| if r.band == target { row } else { *r })
+        .collect()
+}
+
+/// The shipped register is internally consistent and carries the three negatives it
+/// exists to carry: nothing natural reaches the high arm, the `bit 0` station never
+/// runs, the match leg is never reached.
+#[test]
+fn the_probe_register_is_consistent_and_keeps_its_three_negatives() {
+    assert_eq!(
+        highslot_probe_findings(HIGHSLOT_PROBES),
+        Vec::new(),
+        "every row accounts for its own passages"
+    );
+    assert_eq!(HIGHSLOT_PROBES.len(), 4, "P5b81 forced four bands");
+    for row in HIGHSLOT_PROBES {
+        assert_eq!(row.bit0_station_hits, 0, "band {}", row.band);
+        assert_eq!(row.match_leg_hits, 0, "band {}", row.band);
+        assert_eq!(row.natural_high_brackets, 0, "band {}", row.band);
+        assert!(row.forced > 0, "band {}", row.band);
+        if row.all_via_first_leg {
+            assert_eq!(
+                row.goes_deeper, 0,
+                "band {} claims one leg took everything yet went deeper",
+                row.band
+            );
+            assert_eq!(row.bit1_station_hits, 0, "band {}", row.band);
+        }
+    }
+    // 10,085 is P5b81 §4's own total: the register sums to it, so a row cannot be
+    // quietly rewritten to a narrower run.
+    assert_eq!(
+        HIGHSLOT_PROBES.iter().map(|r| r.forced).sum::<usize>(),
+        10_085
+    );
+}
+
+/// Reading 1 is the licence for not modelling the high arm: no baseline call ever
+/// supplied `$1a >= 4`. A row that reports one is not a typo to be averaged away —
+/// it says the arm has natural samples, so exactly this leg reddens.
+#[test]
+fn a_natural_high_sample_reddens_the_licence_leg_alone() {
+    let got = highslot_probe_findings(&probes_with(
+        0,
+        probe_with(HIGHSLOT_PROBES[0], |r| r.natural_high_brackets = 1),
+    ));
+    assert_eq!(
+        got,
+        vec![HighSlotFinding::NaturalHighSampleSeen {
+            band: 0,
+            brackets: 1
+        }]
+    );
+}
+
+/// Reading 3: the `bit 0` station is a zero over 10,085 forced passages and the
+/// baseline alike. A single hit on the register kills that reading, and nothing else.
+#[test]
+fn bit_zero_never_ran_and_a_hit_reddens_that_leg_alone() {
+    for row in HIGHSLOT_PROBES {
+        assert_eq!(row.bit0_station_hits, 0, "band {}", row.band);
+    }
+    let got = highslot_probe_findings(&probes_with(
+        3,
+        probe_with(HIGHSLOT_PROBES[3], |r| r.bit0_station_hits = 1),
+    ));
+    assert_eq!(
+        got,
+        vec![HighSlotFinding::Bit0StationExecuted { band: 3, hits: 1 }]
+    );
+    let got = highslot_probe_findings(&probes_with(
+        2,
+        probe_with(HIGHSLOT_PROBES[2], |r| r.match_leg_hits = 4),
+    ));
+    assert_eq!(
+        got,
+        vec![HighSlotFinding::MatchLegReached { band: 2, hits: 4 }],
+        "the match leg is a reading of its own, not a bit 0 count"
+    );
+}
+
+/// The claim is cross-band ("on all four bands the arm's first gate bounced
+/// everything"), so deleting a row must not be able to narrow it silently.
+#[test]
+fn dropping_a_probe_band_reddens_the_coverage_leg_alone() {
+    let kept: Vec<HighSlotProbe> = HIGHSLOT_PROBES
+        .iter()
+        .filter(|r| r.band != 2)
+        .copied()
+        .collect();
+    assert_eq!(
+        highslot_probe_findings(&kept),
+        vec![HighSlotFinding::ProbeBandMissing { band: 2 }]
+    );
+}
+
+/// The poke never let the field itself pick the high arm: every histogram sums back
+/// to the forced passages, and no value reaches the `#$4` branch constant. Both halves
+/// need teeth, because the sum alone would let a `$04` value in through a matching
+/// subtraction.
+#[test]
+fn the_probe_field_never_itself_selects_the_high_arm() {
+    for row in HIGHSLOT_PROBES {
+        let sum: usize = row.field_histogram.iter().map(|(_, n)| n).sum();
+        assert_eq!(sum, row.forced, "band {}", row.band);
+        assert!(
+            row.field_histogram.iter().all(|(v, _)| *v < 4),
+            "band {}",
+            row.band
+        );
+    }
+    // Same total, one value past the branch: only the high-value half fires.
+    let got = highslot_probe_findings(&probes_with(
+        1,
+        probe_with(HIGHSLOT_PROBES[1], |r| {
+            r.field_histogram = &[(2, 1534), (4, 1)]
+        }),
+    ));
+    assert_eq!(
+        got,
+        vec![HighSlotFinding::ProbeFieldHistogramGone {
+            band: 1,
+            sum: 1535,
+            forced: 1535,
+            high_value: Some(4),
+        }]
+    );
+    // Same values, one passage lost: only the sum half fires.
+    let got = highslot_probe_findings(&probes_with(
+        1,
+        probe_with(HIGHSLOT_PROBES[1], |r| {
+            r.field_histogram = &[(2, 892), (3, 642)]
+        }),
+    ));
+    assert_eq!(
+        got,
+        vec![HighSlotFinding::ProbeFieldHistogramGone {
+            band: 1,
+            sum: 1534,
+            forced: 1535,
+            high_value: None,
+        }]
+    );
+}
+
+/// Passages have to go somewhere, and a station inside the deeper arm needs a passage
+/// to be standing in. Both are accounting legs, and each has its own class so a fix
+/// to one cannot mask the other.
+#[test]
+fn the_accounting_and_deeper_station_legs_fire_apart() {
+    let got = highslot_probe_findings(&probes_with(
+        3,
+        probe_with(HIGHSLOT_PROBES[3], |r| r.exits_sec = 5_697),
+    ));
+    assert_eq!(
+        got,
+        vec![HighSlotFinding::ProbeAccountingGone {
+            band: 3,
+            sec: 5_697,
+            deeper: 0,
+            forced: 5_698
+        }]
+    );
+    let got = highslot_probe_findings(&probes_with(
+        0,
+        probe_with(HIGHSLOT_PROBES[0], |r| r.bit1_station_hits = 3),
+    ));
+    assert_eq!(
+        got,
+        vec![HighSlotFinding::DeeperStationWithoutPassage { band: 0, hits: 3 }],
+        "band 0 never entered the deeper arm, so it can hold no station hit"
+    );
+}
+
+/// The words the register may not carry, checked over every string it holds. This is
+/// the executable form of P5b81 §8: the arm's match semantics, whose side a slot is,
+/// and the entry-count side effect of the poke are not readings.
+#[test]
+fn no_probe_row_carries_a_banned_word() {
+    for row in HIGHSLOT_PROBES {
+        for text in [row.tape, row.cites] {
+            let low = text.to_ascii_lowercase();
+            for word in HIGHSLOT_BANNED_WORDS {
+                assert!(
+                    !low.contains(&word.to_ascii_lowercase()),
+                    "band {} carries {word:?} in {text:?}: P5b81 lists it as unread",
+                    row.band,
+                );
+            }
+        }
+    }
+    // The check itself has teeth: a row rewritten into a semantics sentence trips it.
+    let bad = probe_with(HIGHSLOT_PROBES[0], |r| {
+        r.cites = "P5b81 §4; the arm means the enemy side is locked"
+    });
+    let hits: Vec<&str> = HIGHSLOT_BANNED_WORDS
+        .iter()
+        .filter(|w| bad.cites.to_ascii_lowercase().contains(&w.to_lowercase()))
+        .copied()
+        .collect();
+    assert_eq!(
+        hits,
+        vec!["means", "enemy"],
+        "the banned list matched: {hits:?}"
+    );
+}
+
+/// A row with no document behind it is a number with no author.
+#[test]
+fn a_probe_without_a_document_reddens() {
+    let got = highslot_probe_findings(&probes_with(
+        1,
+        probe_with(HIGHSLOT_PROBES[1], |r| r.cites = "   "),
+    ));
+    assert_eq!(got, vec![HighSlotFinding::ProbeWithoutCitation { band: 1 }]);
+}
+
+/// The retirement watch: it must fire on the forced-arm goldens that do not exist yet
+/// and must not fire on the gate goldens that do.
+#[test]
+fn the_retirement_watch_hits_forced_arms_and_misses_the_shipped_goldens() {
+    for landed in [
+        "hitgate_hislot_band2_v1.jsonl",
+        "hitgate_forced_arm_v1.jsonl",
+    ] {
+        assert!(highslot_probe_golden_name(landed), "watch misses {landed}");
+    }
+    for shipped in [
+        "dd2_hitgate_grid_v1.jsonl",
+        "dd2_hitgate_live_v1.jsonl",
+        "trace_play1_v6.jsonl",
+        "dd2_rowhandler_live_v1.jsonl",
+    ] {
+        assert!(
+            !highslot_probe_golden_name(shipped),
+            "watch fires on {shipped}, which records the gate as the program ran it"
+        );
+    }
+    let names: Vec<String> = std::fs::read_dir(default_hitgate_grid_path().parent().unwrap())
+        .expect("tapes dir readable")
+        .filter_map(|entry| entry.ok())
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|name| highslot_probe_golden_name(name))
+        .collect();
+    assert!(
+        names.is_empty(),
+        "a forced-arm golden has landed ({names:?}): these rows stop being citations"
+    );
+}

@@ -8403,3 +8403,302 @@ pub const DIST_READ_ROWS: &[LifecycleRow] = &[
         },
     },
 ];
+
+// ===========================================================================
+// P5c33 — the high-slot arm of `hit_target_gate_b14b`, as P5b81 handed it over
+// ===========================================================================
+
+/// One band's forced-passage reading of the gate's high-slot arm (P5b81).
+///
+/// P5b81 poked one carry flag at `ph$0b155` (`cpx #$4 / bcc $0b1c4`, the routine's
+/// **only** outer dispatch) so a call that would have taken the low-slot arm fell
+/// through into the high-slot arm instead, and then counted where each forced
+/// passage ended. Three readings survive that experiment, and all three are
+/// *negatives about a branch*, which is why they are a register and not a rule:
+///
+/// 1. the outer dispatch has exactly two arms (`$1a < 4` low, `$1a >= 4` high) and
+///    the natural field never supplies `$1a >= 4` — W0 counts **zero** baseline
+///    brackets with a high `$1a` on all four bands, so everything the batch
+///    observed inside the high arm was manufactured by the poke. A model that
+///    treats the high arm as a path a real call takes has no sample behind it;
+/// 2. on bands 0 and 3 every forced passage left through the arm's **first** gate
+///    `ph$0b16c` (`($044a,X & $7f) == $19`) with the SEC exit and carry set: that
+///    gate is an early-exit gate, and P5b81 §8 refuses the reading "it compares
+///    enemy coordinates";
+/// 3. the `bit 0` station `ph$0b1ab` was hit 0 times on every band, in the baseline
+///    and across all 10,085 forced passages, so `bit 0` has no in-band witness as a
+///    state an entity normally carries.
+///
+/// What the rows deliberately do **not** carry: the high arm's match semantics, the
+/// meaning of any bit of `$0004`, what the constructed downstream would do, and the
+/// window-level entry-count growth (baseline 532/604/1304/2527 against forced
+/// 1136/1535/1716/5698). The last is a counting side effect of making every call
+/// pass the outer branch twice, with no per-frame attribution, and P5b81 §8 lists it
+/// among the things that may not be read. It stays out of the rows so it cannot be
+/// quoted from them, and [`HIGHSLOT_BANNED_WORDS`] is the executable form of that.
+///
+/// All four bands are citations: the traces P5b81 ran live in the forensic line's
+/// own run directory and no such golden exists under `tapes/` — not even for band 0,
+/// whose baseline *is* on disk but whose forced arm is not. [`highslot_probe_golden_name`]
+/// is the retirement watch: the day a forced-arm golden lands, these rows move to a
+/// register whose bytes get replayed.
+#[derive(Clone, Copy, Debug)]
+pub struct HighSlotProbe {
+    /// Band number as the forensic line numbers them: 0 `tape_play1` from f3227,
+    /// 1 `tape_long`, 2 `tape_advance_p1`, 3 `tape_bot9`.
+    pub band: usize,
+    /// The tape the arm was forced on.
+    pub tape: &'static str,
+    /// Forced passages in that band's run.
+    pub forced: usize,
+    /// ... of which left through `ph$0b149` (SEC, carry set) without going deeper.
+    pub exits_sec: usize,
+    /// ... and which fell through into the set-bit arm (band 2 is the only one).
+    pub goes_deeper: usize,
+    /// Hits on the `bit 1` station `ph$0b1b9`, which sits inside that arm.
+    pub bit1_station_hits: usize,
+    /// Hits on the `bit 0` station `ph$0b1ab`: zero on every band, baseline included.
+    pub bit0_station_hits: usize,
+    /// Hits on the high-arm match leg `ph$0b19d`: zero on every band, and P5b81
+    /// counts "reached this far" separately, also zero.
+    pub match_leg_hits: usize,
+    /// Baseline brackets whose `$1a` is already `>= 4` (W0): zero on every band.
+    pub natural_high_brackets: usize,
+    /// The `$1a` values actually seen at the poke site, as a histogram. Summing it
+    /// back to [`HighSlotProbe::forced`] is a check, not a coincidence: it is what
+    /// says the field never itself selected the high arm.
+    pub field_histogram: &'static [(u8, usize)],
+    /// Whether one early-exit leg accounted for every forced passage on that band.
+    /// Bands 0 and 3 (all through `ph$0b16c`); band 1 splits 643/892 across two legs
+    /// and band 2 does not publish a split, so neither claims this.
+    pub all_via_first_leg: bool,
+    /// Document and section the row is copied from.
+    pub cites: &'static str,
+}
+
+/// The four bands P5b81 forced, as it published them (§4's table).
+pub const HIGHSLOT_PROBES: &[HighSlotProbe] = &[
+    HighSlotProbe {
+        band: 0,
+        tape: "tape_play1 (f >= 3227)",
+        forced: 1_136,
+        exits_sec: 1_136,
+        goes_deeper: 0,
+        bit1_station_hits: 0,
+        bit0_station_hits: 0,
+        match_leg_hits: 0,
+        natural_high_brackets: 0,
+        field_histogram: &[(2, 535), (3, 601)],
+        all_via_first_leg: true,
+        cites: "P5b81 §4 (row 0: 1136 forced, all E149/C=1, leg1 only) and §5 W0",
+    },
+    HighSlotProbe {
+        band: 1,
+        tape: "tape_long",
+        forced: 1_535,
+        exits_sec: 1_535,
+        goes_deeper: 0,
+        bit1_station_hits: 0,
+        bit0_station_hits: 0,
+        match_leg_hits: 0,
+        natural_high_brackets: 0,
+        field_histogram: &[(2, 892), (3, 643)],
+        all_via_first_leg: false,
+        cites: "P5b81 §4 (row 1: leg1 643 / leg3 892, both early exits; the match with \
+                the ($19,$1a) histogram is registered as a count, not a cause)",
+    },
+    HighSlotProbe {
+        band: 2,
+        tape: "tape_advance_p1",
+        forced: 1_716,
+        exits_sec: 1_444,
+        goes_deeper: 272,
+        bit1_station_hits: 7,
+        bit0_station_hits: 0,
+        match_leg_hits: 0,
+        natural_high_brackets: 0,
+        field_histogram: &[(2, 961), (3, 755)],
+        all_via_first_leg: false,
+        cites: "P5b81 §4 (row 2: 1444 early exits, 272 into the set-bit arm, 7 hits on \
+                ph$0b1b9, bit0 still 0; the arm's further behaviour is cited as unread)",
+    },
+    HighSlotProbe {
+        band: 3,
+        tape: "tape_bot9",
+        forced: 5_698,
+        exits_sec: 5_698,
+        goes_deeper: 0,
+        bit1_station_hits: 0,
+        bit0_station_hits: 0,
+        match_leg_hits: 0,
+        natural_high_brackets: 0,
+        field_histogram: &[(2, 2907), (3, 2791)],
+        all_via_first_leg: true,
+        cites: "P5b81 §4 (row 3: 5698 forced, all through leg1 with the SEC exit)",
+    },
+];
+
+/// The words a probe row may not carry, because each one would turn a registered
+/// negative into a claim P5b81 refused to make: `means` / `so that` / `because` name
+/// a semantics for the arm or for a bit of `$0004`; `player` / `enemy` name which
+/// side a slot is, which P5b35 §6 already refuses; and the two window-level entry
+/// counts (532 and 2527) are the counting side effect of forcing every call through
+/// the outer branch, which the batch lists among what may not be read.
+pub const HIGHSLOT_BANNED_WORDS: &[&str] = &[
+    "means", "so that", "because", "player", "enemy", "532", "2527",
+];
+
+/// One way the high-slot probe register can be wrong.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum HighSlotFinding {
+    /// A band P5b81 forced has no row. The claim "on all four bands the arm's first
+    /// gate bounced everything" is a cross-band claim: dropping a row leaves it
+    /// standing on the bands that remain.
+    ProbeBandMissing {
+        /// Band with no row.
+        band: usize,
+    },
+    /// A row's exits do not account for its forced passages.
+    ProbeAccountingGone {
+        /// Band.
+        band: usize,
+        /// SEC exits.
+        sec: usize,
+        /// ... and passages that went deeper.
+        deeper: usize,
+        /// Forced passages they should add up to.
+        forced: usize,
+    },
+    /// The `$1a` histogram does not sum back to the forced passages: either the
+    /// field values are not the ones at the poke site, or a value `>= 4` was added,
+    /// which would mean the call reached the high arm on its own and the single
+    /// -variable characterisation of the poke is gone.
+    ProbeFieldHistogramGone {
+        /// Band.
+        band: usize,
+        /// Histogram sum.
+        sum: usize,
+        /// Forced passages.
+        forced: usize,
+        /// A value at or past the branch constant, if any.
+        high_value: Option<u8>,
+    },
+    /// A baseline bracket with an already-high `$1a` is on the register. That is not
+    /// a wrong number, it is a different world: the high arm would then have natural
+    /// samples and reading 1 of this register stops being a licence.
+    NaturalHighSampleSeen {
+        /// Band.
+        band: usize,
+        /// How many.
+        brackets: usize,
+    },
+    /// The `bit 0` station is reported as having executed. Reading 3 is what keeps
+    /// `bit 0` out of the domain model, and it is a zero-over-10085-passage reading.
+    Bit0StationExecuted {
+        /// Band.
+        band: usize,
+        /// Hits.
+        hits: usize,
+    },
+    /// The high arm's match leg is reported as having executed, which is the reading
+    /// P5b81 §1 says it did not reach.
+    MatchLegReached {
+        /// Band.
+        band: usize,
+        /// Hits.
+        hits: usize,
+    },
+    /// A station inside the deeper arm is counted without the deeper arm being
+    /// entered: a hit with no road to it.
+    DeeperStationWithoutPassage {
+        /// Band.
+        band: usize,
+        /// Station hits.
+        hits: usize,
+    },
+    /// A row is quoted without a document behind it.
+    ProbeWithoutCitation {
+        /// Band.
+        band: usize,
+    },
+}
+
+/// Check the high-slot probe register against its own shape. No argument is a tape:
+/// there is no forced-arm golden to read, which is the whole reason this register is
+/// citations.
+pub fn highslot_probe_findings(probes: &[HighSlotProbe]) -> Vec<HighSlotFinding> {
+    let mut findings = Vec::new();
+    let mut seen: Vec<usize> = Vec::new();
+    for row in probes {
+        if !seen.contains(&row.band) {
+            seen.push(row.band);
+        }
+        if row.exits_sec + row.goes_deeper != row.forced {
+            findings.push(HighSlotFinding::ProbeAccountingGone {
+                band: row.band,
+                sec: row.exits_sec,
+                deeper: row.goes_deeper,
+                forced: row.forced,
+            });
+        }
+        let sum: usize = row.field_histogram.iter().map(|(_, n)| n).sum();
+        let high_value = row
+            .field_histogram
+            .iter()
+            .map(|(value, _)| *value)
+            .find(|value| *value >= 4);
+        if sum != row.forced || high_value.is_some() {
+            findings.push(HighSlotFinding::ProbeFieldHistogramGone {
+                band: row.band,
+                sum,
+                forced: row.forced,
+                high_value,
+            });
+        }
+        if row.natural_high_brackets != 0 {
+            findings.push(HighSlotFinding::NaturalHighSampleSeen {
+                band: row.band,
+                brackets: row.natural_high_brackets,
+            });
+        }
+        if row.bit0_station_hits != 0 {
+            findings.push(HighSlotFinding::Bit0StationExecuted {
+                band: row.band,
+                hits: row.bit0_station_hits,
+            });
+        }
+        if row.match_leg_hits != 0 {
+            findings.push(HighSlotFinding::MatchLegReached {
+                band: row.band,
+                hits: row.match_leg_hits,
+            });
+        }
+        if row.bit1_station_hits > row.goes_deeper {
+            findings.push(HighSlotFinding::DeeperStationWithoutPassage {
+                band: row.band,
+                hits: row.bit1_station_hits,
+            });
+        }
+        if row.cites.trim().is_empty() {
+            findings.push(HighSlotFinding::ProbeWithoutCitation { band: row.band });
+        }
+    }
+    for band in 0..WINDOW_BANDS {
+        if !seen.contains(&band) {
+            findings.push(HighSlotFinding::ProbeBandMissing { band });
+        }
+    }
+    findings
+}
+
+/// Does a file name in `tapes/` mean a forced-arm golden has landed?
+///
+/// The shipped gate goldens (`dd2_hitgate_grid_v1.jsonl`, `dd2_hitgate_live_v1.jsonl`)
+/// record the gate as calls *the program itself* made, which is a different object
+/// from P5b81's forced passages; the pattern must hit the latter and not the former.
+/// A hit is not an error in the register, it is the retirement trigger: those rows
+/// stop being citations and belong where their bytes are replayed.
+pub fn highslot_probe_golden_name(name: &str) -> bool {
+    let low = name.to_ascii_lowercase();
+    low.ends_with(".jsonl") && (low.contains("hislot") || low.contains("forced"))
+}

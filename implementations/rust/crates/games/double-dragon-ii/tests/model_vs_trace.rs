@@ -8,7 +8,7 @@ use double_dragon_ii::trace::{
     default_trace_v2_path, default_trace_v3_path, read_motion_trace, read_trace, Axis, MotionEvent,
 };
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Anchor frame: last pre-steady-state frame of trace_play1_v2 (stage-entry
 /// transition ends at f=3226; the golden shows zero latch error from 3227 on,
@@ -654,3 +654,604 @@ fn tape_input_coverage_is_pinned() {
 #[test]
 #[ignore = "player rules land in later batches (ADR-005 P5)"]
 fn model_matches_trace_player_idle() {}
+
+// ---------------------------------------------------------------------------
+// R-FACE-1 — the attribute phase. Evidence: `dd2-rowhandler-live/v1` (the
+// handler entries the three battle tapes judge) and `dd2-rowhandler-grid/v1`
+// (planted contexts, for the two members and both domain boundaries the live
+// channel does not exercise). Events are delivered through
+// `Game::request_attr_run` -> `Game::tick`; nothing here calls the rule directly.
+// Every comparison reads the golden's **machine** word (`mcode`), never the
+// producer's model word.
+// ---------------------------------------------------------------------------
+
+use double_dragon_ii::mlayer::{AttrEvent, Effect, Field, OffField};
+use double_dragon_ii::rowhandler::{plant, plant_eff, CV_SLOTS};
+use double_dragon_ii::rowhandler_grid::{
+    decode_inp, default_grid_path, default_live_path, read_grid, read_live, stores_of,
+};
+use double_dragon_ii::Applied;
+
+/// Judged handler entries in the live golden (`head.sum.judged`).
+const HANDLER_ENTRIES: usize = 1024;
+/// Live legs: the machine's stores, split by the field they landed in. Every one
+/// of them is inside the seven-slot domain, which is *why* the off-field legs
+/// below run on the grid — live has no `k14` and no wrapping index at all.
+const LIVE_STORES_ROUTE: usize = 69;
+const LIVE_STORES_ANGLE: usize = 309;
+/// `k0` terminators among those entries (L2's denominator).
+const LIVE_K0_ENTRIES: usize = 646;
+/// Which modelled members the live channel really judges, from `head.sum.perK`.
+const LIVE_PER_K: [(u8, usize); 6] = [(0, 646), (5, 2), (6, 64), (12, 285), (13, 24), (15, 3)];
+
+/// The machine's store word as `(address, value)` pairs, in machine order.
+fn machine_stores(word: &str) -> Vec<(u16, u8)> {
+    stores_of(word).iter().map(|s| (s.ea, s.dv)).collect()
+}
+
+/// The model's answer for the events one phase consumed, same shape. Rebuilt
+/// from `address()`/`value()` on purpose: the comparison then also checks that
+/// the classification did not lose an address or invent one.
+fn model_stores(applied: &[Applied]) -> Vec<(u16, u8)> {
+    applied
+        .iter()
+        .flat_map(|a| a.effects.iter().map(|e| (e.address(), e.value())))
+        .collect()
+}
+
+/// L1/L2: every judged handler entry, projected through `Game::tick`, answers
+/// for the reference machine's store list **element by element** — same length,
+/// same order, same addresses, same bytes. `k0` answers for nothing at all.
+#[test]
+fn model_projects_handler_writes_onto_the_motion_layer() {
+    let live = read_live(default_live_path());
+    assert_eq!(
+        live.rows.len(),
+        HANDLER_ENTRIES,
+        "the live channel judged a different number of handler entries"
+    );
+
+    let mut mismatches: Vec<String> = Vec::new();
+    let mut per_k: BTreeMap<u8, usize> = BTreeMap::new();
+    let mut k0_entries = 0usize;
+    let mut k0_with_stores = 0usize;
+    let mut entries_with_stores = 0usize;
+
+    for tape in &live.src_tapes {
+        let mut game = Game::default();
+        let mut prev_frame = 0u64;
+        for row in live.rows.iter().filter(|r| &r.tape == tape) {
+            let what = format!("{} #{}", row.tape, row.seq);
+            // The channel is a stream: frames never run backwards inside a tape,
+            // so the stream order below is the machine's execution order (no
+            // frame bucketing anywhere in this diff).
+            assert!(
+                u64::try_from(row.frame).expect("frame") >= prev_frame,
+                "{what}: live rows out of stream order"
+            );
+            prev_frame = u64::try_from(row.frame).expect("frame");
+
+            let ctx = decode_inp(&row.inp, &what);
+            assert_eq!(
+                ctx.m, row.m,
+                "{what}: the row's member and its packed k disagree"
+            );
+            game.request_attr_run(AttrEvent::Run {
+                entry: row.m,
+                // Live calibre: the collector planted `$43,x` at its wrapped
+                // address. The grid legs plant with `plant` instead, and the two
+                // must not be interchanged (rowhandler::plant_eff's own note).
+                window: plant_eff(&ctx),
+                // The row's own stream bytes: on this channel `($29)` never sat in
+                // RAM, so the machine read them out of the cartridge viewport.
+                stream: ctx.stream,
+            });
+            // The phase runs on the frame the entry was observed on. `frame` is
+            // assigned rather than counted because judged entries are sparse: the
+            // frames between them have no handler event, and inventing a tick for
+            // each would be inventing a schedule.
+            game.frame = u64::try_from(row.frame).expect("frame") - 1;
+            game.tick(Pad::default());
+            assert_eq!(
+                u64::try_from(row.frame).expect("frame"),
+                game.frame,
+                "{what}: the phase ran on the wrong frame"
+            );
+
+            let got = model_stores(game.mlayer.last_effects());
+            let want = machine_stores(&row.mcode);
+            if got != want {
+                mismatches.push(format!("{what}: model {got:?} machine {want:?}"));
+            }
+            *per_k.entry(row.m.k()).or_insert(0) += 1;
+            if !got.is_empty() {
+                entries_with_stores += 1;
+            }
+            if row.m.k() == 0 {
+                k0_entries += 1;
+                if !got.is_empty() {
+                    k0_with_stores += 1;
+                }
+            }
+        }
+    }
+
+    assert!(
+        mismatches.is_empty(),
+        "R-FACE-1 diverged from the machine on {} of {} handler entries; first: {}",
+        mismatches.len(),
+        HANDLER_ENTRIES,
+        mismatches[0]
+    );
+    assert_eq!(
+        per_k
+            .iter()
+            .map(|(k, n)| (*k, *n))
+            .collect::<Vec<(u8, usize)>>(),
+        LIVE_PER_K.to_vec(),
+        "the live channel started judging a different set of members: the grid-only legs below \
+         (k14/k16, both domain boundaries) are a coverage claim about exactly this set"
+    );
+    assert_eq!(
+        (k0_entries, k0_with_stores),
+        (LIVE_K0_ENTRIES, 0),
+        "L2: the terminator consumed {k0_entries} entries and wrote {} of them",
+        k0_with_stores
+    );
+    assert_eq!(
+        entries_with_stores,
+        HANDLER_ENTRIES - LIVE_K0_ENTRIES,
+        "every non-terminator entry writes exactly what its law says"
+    );
+
+    // Aggregate over all three tapes, from the phase's own tally.
+    let mut tally = double_dragon_ii::FaceCounts::default();
+    for tape in &live.src_tapes {
+        let mut game = Game::default();
+        for row in live.rows.iter().filter(|r| &r.tape == tape) {
+            let ctx = decode_inp(&row.inp, &format!("{} #{}", row.tape, row.seq));
+            game.request_attr_run(AttrEvent::Run {
+                entry: row.m,
+                window: plant_eff(&ctx),
+                stream: ctx.stream,
+            });
+            game.tick(Pad::default());
+        }
+        let c = game.mlayer.counts();
+        tally.events += c.events;
+        tally.events_k0 += c.events_k0;
+        tally.applied += c.applied;
+        tally.applied_route += c.applied_route;
+        tally.applied_angle += c.applied_angle;
+        tally.off_scratch2b += c.off_scratch2b;
+        tally.off_scalar_neighbour += c.off_scalar_neighbour;
+        tally.off_distance_parameter += c.off_distance_parameter;
+        tally.off_index_past_domain += c.off_index_past_domain;
+        tally.off_outside += c.off_outside;
+    }
+    assert_eq!(
+        (
+            tally.events,
+            tally.applied,
+            tally.applied_route,
+            tally.applied_angle
+        ),
+        (
+            HANDLER_ENTRIES as u32,
+            (LIVE_STORES_ROUTE + LIVE_STORES_ANGLE) as u32,
+            LIVE_STORES_ROUTE as u32,
+            LIVE_STORES_ANGLE as u32
+        ),
+        "the live split between the two fields moved"
+    );
+    assert_eq!(
+        (
+            tally.off_scratch2b,
+            tally.off_scalar_neighbour,
+            tally.off_distance_parameter,
+            tally.off_index_past_domain,
+            tally.off_outside
+        ),
+        (0, 0, 0, 0, 0),
+        "the live channel has no off-field write at all (no k14, no wrapping index): if that \
+         changed, L6's 'grid-only' scope statement in specs/gamediff is wrong and must be rewritten"
+    );
+
+    // L2 also gets stated by the phase's own tally, so the terminator counter is
+    // consumed by its leg instead of just existing: deleting the increment in
+    // `MotionLayer::run_pending` reddens this leg and nothing else.
+    assert_eq!(
+        tally.events_k0, LIVE_K0_ENTRIES as u32,
+        "the terminator tally moved away from the entries this leg counted by hand"
+    );
+}
+
+/// L3: **the model is not the only writer of either field**, measured rather than
+/// asserted away. For each judged entry, the model's own angle for the slot this
+/// execution indexes is compared with the value that entry's window really had at
+/// that cell. A mismatch means some writer this model does not model touched the
+/// cell in between — which is expected, and the whole point: the leg pins the
+/// *counts*, so the module header's "these fields hold what the modelled handlers
+/// contributed, not what the machine holds" cannot quietly become a lie in either
+/// direction (a golden that stopped having other writers would move the count too).
+#[test]
+fn the_model_is_not_the_only_writer_of_the_angle() {
+    // (matches, mismatches, entries with no prior modelled write) per tape, in
+    // `srcTapes` order, measured on this golden.
+    const PER_TAPE: [(&str, usize, usize, usize); 3] = [
+        ("tape_advL4", 54, 49, 6),
+        ("tape_play_l12", 176, 99, 6),
+        ("tape_2p", 419, 210, 5),
+    ];
+    const TOTAL: (usize, usize, usize) = (649, 358, 17);
+
+    let live = read_live(default_live_path());
+    // The cell the law reads/writes for the `$11` side of the angle array.
+    let angle_cell = CV_SLOTS
+        .iter()
+        .position(|(_, base, src)| *base == double_dragon_ii::MLAYER_ANGLE_BASE && *src == 11)
+        .expect("the angle array must be one of the planted cell slots");
+
+    let mut totals = (0usize, 0usize, 0usize);
+    let mut per_tape: Vec<(&str, usize, usize, usize)> = Vec::new();
+    let mut outside_domain = 0usize;
+
+    for tape in &live.src_tapes {
+        let mut game = Game::default();
+        let mut t = (0usize, 0usize, 0usize);
+        for row in live.rows.iter().filter(|r| &r.tape == tape) {
+            let what = format!("{} #{}", row.tape, row.seq);
+            let ctx = decode_inp(&row.inp, &what);
+            let slot = usize::from(ctx.x11);
+            if let Some(mine) = game.mlayer.angle(slot) {
+                if mine == ctx.cv[angle_cell] {
+                    t.0 += 1;
+                } else {
+                    t.1 += 1;
+                }
+            } else {
+                t.2 += 1;
+            }
+            if slot >= double_dragon_ii::MLAYER_SLOT_COUNT {
+                outside_domain += 1;
+            }
+            game.request_attr_run(AttrEvent::Run {
+                entry: row.m,
+                window: plant_eff(&ctx),
+                stream: ctx.stream,
+            });
+            game.tick(Pad::default());
+            assert_eq!(
+                game.mlayer.last_effects().len(),
+                1,
+                "{what}: one event, one answer"
+            );
+        }
+        totals = (totals.0 + t.0, totals.1 + t.1, totals.2 + t.2);
+        per_tape.push((tape.as_str(), t.0, t.1, t.2));
+    }
+
+    assert_eq!(
+        outside_domain, 0,
+        "every judged entry indexed the angle inside the seven-slot domain; the domain-boundary \
+         legs run on the grid because live never leaves it"
+    );
+    assert_eq!(
+        per_tape,
+        PER_TAPE.to_vec(),
+        "the gap between modelled writes and real writes moved"
+    );
+    assert_eq!(
+        totals,
+        TOTAL,
+        "L3 is a counter, not a gate on zero: {} of {} entries had an unmodelled writer in between",
+        totals.1,
+        live.rows.len()
+    );
+}
+
+/// What one machine store word contributes, counted with **this test's own**
+/// address ranges. The ranges are written out a second time on purpose: if the
+/// legs asked `mlayer` to classify its own projection, a fold bug would agree with
+/// itself and the domain boundary would have no witness.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+struct FaceCensus {
+    route: usize,
+    angle: usize,
+    scratch_2b: usize,
+    neighbour: usize,
+    distance: usize,
+    past_domain: usize,
+    outside: usize,
+}
+
+/// L4/L6: on the planted channel, where the record-stream pointer sits inside the
+/// window so both statements of the law are defined, the projection explains
+/// **every** store of all 14,380 points, keeps the two fields at seven slots, and
+/// accounts the writes that belong to neither field instead of dropping them.
+#[test]
+fn the_projection_explains_every_store_without_widening_the_domain() {
+    /// The seven-slot ends both arrays reach: `$0043..$0049` and `$030F..$0315`.
+    const ROUTE_LO: u16 = 0x0043;
+    const ANGLE_LO: u16 = 0x030f;
+    const SLOT_END: u16 = 7;
+    /// The zero-page control bytes the planted window keeps.
+    const NEIGHBOURS: [u16; 7] = [0x000f, 0x0010, 0x0011, 0x0012, 0x0029, 0x002a, 0x002c];
+    /// The distance parameter's own seven cells.
+    const DIST_LO: u16 = 0x0316;
+    /// The angle array as far as an 8-bit index can reach it.
+    const ANGLE_BAND_TOP: u16 = 0x030f + 0x00ff;
+
+    fn census_of(word: &str) -> FaceCensus {
+        let mut c = FaceCensus::default();
+        for (ea, _) in machine_stores(word) {
+            if (ROUTE_LO..ROUTE_LO + SLOT_END).contains(&ea) {
+                c.route += 1;
+            } else if (ANGLE_LO..ANGLE_LO + SLOT_END).contains(&ea) {
+                c.angle += 1;
+            } else if ea == 0x002b {
+                c.scratch_2b += 1;
+            } else if NEIGHBOURS.contains(&ea) {
+                c.neighbour += 1;
+            } else if (DIST_LO..DIST_LO + SLOT_END).contains(&ea) {
+                c.distance += 1;
+            } else if ea > ANGLE_LO + SLOT_END && ea <= ANGLE_BAND_TOP {
+                c.past_domain += 1;
+            } else {
+                c.outside += 1;
+            }
+        }
+        c
+    }
+
+    // Measured on this golden: the machine's own 13,704 stores, by field.
+    const MACHINE: FaceCensus = FaceCensus {
+        route: 3289,
+        angle: 6434,
+        scratch_2b: 2258,
+        neighbour: 41,
+        distance: 28,
+        past_domain: 990,
+        outside: 664,
+    };
+    const GRID_POINTS: usize = 14_380;
+
+    let grid = read_grid(default_grid_path());
+    let mut game = Game::default();
+    let mut points = 0usize;
+    let mut mismatches: Vec<String> = Vec::new();
+    let mut law_drift: Vec<String> = Vec::new();
+    let mut seen = FaceCensus::default();
+    let mut machine = FaceCensus::default();
+    let mut widest_slot = 0usize;
+
+    for layer in &grid.layers {
+        for i in 0..layer.inp.len() {
+            let what = format!("{} #{i}", layer.id);
+            let ctx = decode_inp(&layer.inp[i], &what);
+            let window = plant(&ctx);
+            // The three bytes this execution read at ($29),0..2. On this channel the
+            // pointer is always inside the window, so they come out of the window
+            // itself — which is also what the machine reads, planted or pattern-filled.
+            let base = usize::from(u16::from(ctx.p29) | (u16::from(ctx.p2a) << 8));
+            let stream = [window.ram[base], window.ram[base + 1], window.ram[base + 2]];
+            points += 1;
+
+            // Anti-drift between the two statements of the law. Not new evidence —
+            // both are pinned against the machine below — but they must not diverge.
+            let by_pointer = double_dragon_ii::rowhandler::store_law(layer.m, &window)
+                .into_iter()
+                .map(|s| (s.ea, s.dv))
+                .collect::<Vec<(u16, u8)>>();
+            let by_event = double_dragon_ii::mlayer::write_face(layer.m, &window, &stream);
+            if by_pointer != by_event {
+                law_drift.push(format!(
+                    "{what}: store_law {by_pointer:?} write_face {by_event:?}"
+                ));
+            }
+
+            game.request_attr_run(AttrEvent::Run {
+                entry: layer.m,
+                window,
+                stream,
+            });
+            game.tick(Pad::default());
+            let applied = game.mlayer.last_effects();
+            let got = model_stores(applied);
+            let want = machine_stores(&layer.mcodes[i]);
+            if got != want {
+                mismatches.push(format!("{what}: model {got:?} machine {want:?}"));
+            }
+            let c = census_of(&layer.mcodes[i]);
+            machine.route += c.route;
+            machine.angle += c.angle;
+            machine.scratch_2b += c.scratch_2b;
+            machine.neighbour += c.neighbour;
+            machine.distance += c.distance;
+            machine.past_domain += c.past_domain;
+            machine.outside += c.outside;
+            for a in applied {
+                for e in &a.effects {
+                    // The model's own categories, against the ranges above.
+                    match e {
+                        Effect::Field(w) => {
+                            widest_slot = widest_slot.max(w.slot);
+                            match w.field {
+                                Field::Route => seen.route += 1,
+                                Field::Angle => seen.angle += 1,
+                            }
+                        }
+                        Effect::Off(OffField::Scratch2B(_)) => seen.scratch_2b += 1,
+                        Effect::Off(OffField::ScalarNeighbour { .. }) => seen.neighbour += 1,
+                        Effect::Off(OffField::DistanceParameter { .. }) => seen.distance += 1,
+                        Effect::Off(OffField::IndexPastDomain { .. }) => seen.past_domain += 1,
+                        Effect::Off(OffField::Outside { .. }) => seen.outside += 1,
+                    }
+                }
+            }
+        }
+    }
+
+    let c = game.mlayer.counts();
+    assert_eq!(points, GRID_POINTS, "the planted channel changed shape");
+    assert_eq!(
+        points,
+        usize::try_from(game.frame).expect("one tick per point"),
+        "every point went through Game::tick, not around it"
+    );
+    assert!(
+        mismatches.is_empty(),
+        "the projection failed to explain {} of {} machine store lists; first: {}",
+        mismatches.len(),
+        points,
+        mismatches[0]
+    );
+    assert!(
+        law_drift.is_empty(),
+        "the domain statement of the write face drifted from rowhandler::store_law: {}",
+        law_drift[0]
+    );
+
+    // Both fields stayed at seven slots — the model never grew an eighth.
+    assert_eq!(
+        (double_dragon_ii::MLAYER_SLOT_COUNT, EntityTable::COUNT),
+        (7, 7)
+    );
+    assert_eq!(widest_slot, 6, "the widest slot the projection ever used");
+
+    // The model's own tally must agree with the machine's, category by category —
+    // including the three categories it deliberately does not store.
+    assert_eq!(
+        seen, MACHINE,
+        "the field side of the split moved: model {seen:?} machine {MACHINE:?}"
+    );
+    assert_eq!(machine, MACHINE, "the machine's own store census moved");
+    assert_eq!(
+        (
+            c.applied_route as usize,
+            c.applied_angle as usize,
+            c.off_scratch2b as usize,
+            c.off_scalar_neighbour as usize,
+            c.off_index_past_domain as usize,
+            c.off_outside as usize
+        ),
+        (
+            MACHINE.route,
+            MACHINE.angle,
+            MACHINE.scratch_2b,
+            MACHINE.neighbour,
+            MACHINE.past_domain,
+            MACHINE.outside
+        ),
+        "L6: writes that are not one of the two fields must be accounted, not dropped"
+    );
+    assert_eq!(
+        c.stores as usize,
+        MACHINE.route
+            + MACHINE.angle
+            + MACHINE.scratch_2b
+            + MACHINE.neighbour
+            + MACHINE.distance
+            + MACHINE.past_domain
+            + MACHINE.outside,
+        "every store the law produced is either applied or accounted, and nothing is both"
+    );
+}
+
+/// L5: the members this batch has no witness for are **refused**, not folded onto
+/// the terminator. The refused indices come out of the golden's own table
+/// partition (`head.families.arith` / `.nest` / `.foreign`), so this is not a list
+/// this test invented. There is no golden for these indices — the leg pins this
+/// crate's own folding discipline, and nothing more.
+#[test]
+fn a_member_without_a_witness_is_refused_and_contributes_nothing() {
+    let grid = read_grid(default_grid_path());
+    let unmodeled: Vec<u8> = grid
+        .families
+        .arith
+        .iter()
+        .chain(grid.families.nest.iter())
+        .chain(grid.families.foreign.iter())
+        .copied()
+        .collect();
+    let modeled: Vec<u8> = grid.units.iter().map(|u| u.m.k()).collect();
+    assert!(
+        unmodeled.iter().all(|k| !modeled.contains(k)),
+        "the golden's refused families overlap the members this rule models: {unmodeled:?} vs {modeled:?}"
+    );
+    assert!(
+        !unmodeled.is_empty(),
+        "the table partition stopped naming the families this batch stays out of"
+    );
+
+    let mut game = Game::default();
+    for k in &unmodeled {
+        game.request_attr_run(AttrEvent::Unmodeled { k: *k });
+    }
+    game.tick(Pad::default());
+
+    let c = game.mlayer.counts();
+    assert_eq!(
+        (c.events, c.refused_entry, c.stores, c.applied),
+        (unmodeled.len() as u32, unmodeled.len() as u32, 0, 0),
+        "a refused entry must be counted once and contribute no store"
+    );
+    assert!(
+        game.mlayer.last_effects().is_empty(),
+        "a refused entry must not even produce an answer to read"
+    );
+    for slot in 0..EntityTable::COUNT {
+        assert_eq!(game.mlayer.route(slot), None, "slot {slot} routing byte");
+        assert_eq!(game.mlayer.angle(slot), None, "slot {slot} angle");
+    }
+}
+
+/// L7: the phase has no schedule of its own. Between two handler entries the real
+/// tapes leave frames empty; a phase with nothing handed to it has to leave both
+/// fields exactly where they were, or the wiring would have smuggled a dispatcher
+/// in behind the rule.
+#[test]
+fn an_idle_attribute_phase_writes_nothing() {
+    let live = read_live(default_live_path());
+    let tape = &live.src_tapes[2];
+    let rows: Vec<_> = live.rows.iter().filter(|r| &r.tape == tape).collect();
+    assert!(
+        rows.len() > 100,
+        "expected a busy tape, {tape} has {}",
+        rows.len()
+    );
+
+    let mut game = Game::default();
+    for row in rows.iter().take(40) {
+        let ctx = decode_inp(&row.inp, &format!("{} #{}", row.tape, row.seq));
+        game.request_attr_run(AttrEvent::Run {
+            entry: row.m,
+            window: plant_eff(&ctx),
+            stream: ctx.stream,
+        });
+        game.tick(Pad::default());
+    }
+    let before: Vec<(Option<u8>, Option<u8>)> = (0..EntityTable::COUNT)
+        .map(|s| (game.mlayer.route(s), game.mlayer.angle(s)))
+        .collect();
+    let counts_before = game.mlayer.counts();
+    assert!(
+        before
+            .iter()
+            .any(|cell| cell.0.is_some() || cell.1.is_some()),
+        "40 handler entries wrote nothing at all: the phase is not running"
+    );
+
+    for _ in 0..300 {
+        game.tick(Pad::default());
+    }
+    let after: Vec<(Option<u8>, Option<u8>)> = (0..EntityTable::COUNT)
+        .map(|s| (game.mlayer.route(s), game.mlayer.angle(s)))
+        .collect();
+    assert_eq!(before, after, "an idle attribute phase moved a field");
+    assert_eq!(
+        game.mlayer.counts(),
+        counts_before,
+        "an idle attribute phase tallied work it was never handed"
+    );
+}

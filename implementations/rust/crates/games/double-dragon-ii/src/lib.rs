@@ -9,6 +9,9 @@
 //!     ├── input      (pad bits, tape-compatible; R-PAD-1 landed)
 //!     ├── motion     (24-bit positions; R-MOVE-1 landed as a stateful step
 //!     │               driven by caller-supplied moves — dispatch not modelled)
+//!     ├── attribute  (write face onto $0043 routing / $030F angle; R-FACE-1
+//!     │               landed as a stateful field pair driven by caller-supplied
+//!     │               handler executions — which handler, and when, not modelled)
 //!     ├── player     (slot 0: world position, state class)
 //!     ├── entities   (slots 1..6: occupancy, positions, state classes)
 //!     ├── scripts    (stage spawn/prop tables — TBD per evidence)
@@ -56,10 +59,12 @@
 //! group number is all stay open), so it gets no `R-*` name and no path into
 //! `Game::tick()` either.
 //!
-//! Landed rules: **R-PAD-1** (input edge latch, [`PadLatch`]) and **R-MOVE-1**
+//! Landed rules: **R-PAD-1** (input edge latch, [`PadLatch`]), **R-MOVE-1**
 //! (motion kernel displacement, [`motion`]; its constants — table, coefficients,
 //! quadrant arms and the 24-bit write-back arithmetic — are machine-checked over
-//! all 65,536 input pairs by [`kernel_grid`]).
+//! all 65,536 input pairs by [`kernel_grid`]), and **R-FACE-1** (what one
+//! attribute-vector handler execution contributes to the motion layer's routing
+//! byte and polar angle, [`mlayer`]).
 //!
 //! R-MOVE-1 reaches [`Game::tick`] as the **motion phase** ([`motion::MotionTable`]):
 //! the model owns each slot's 24-bit position accumulator and hands over one
@@ -163,6 +168,23 @@
 //! `R-*` name and no path into [`Game::tick`], and a clean replay here is again
 //! **not** evidence that this crate can reproduce walking or sliding.
 //!
+//! The **twelfth** step is the first one taken *out* of that machine-level list:
+//! [`mlayer`] lands **R-FACE-1**, which says what one execution of those eleven
+//! channel's members contributes to the two motion-layer fields — `$0043+s` and
+//! `$030F+s` — and what it merely writes elsewhere (`$2B`, the zero-page bytes a
+//! `$43,x` wrap lands on, an angle index past slot 6). It is the same evidence,
+//! re-read for a different question: the eleventh channel proves the machine
+//! semantics of one execution, this module proves the **domain projection** of it
+//! (which store is a field, on which slot, what is only accounted), and the
+//! differential in `tests/model_vs_trace.rs` compares against the golden's
+//! *machine* store word on the 1,024 handler entries of the three battle tapes.
+//! The boundary is the same one R-MOVE-1 sits behind: which member runs, for
+//! which slot, on which frame stays with the caller
+//! ([`Game::request_attr_run`]), the angle is **not** wired into
+//! [`Game::request_move`], and the phase invents no schedule. What is *not*
+//! thereby claimed: that the model owns those two bytes (one leg measures the
+//! writes it does not see), and anything about walking or sliding.
+//!
 //! Verification plumbing, **not** a rule channel: [`golden_audit`] pins the
 //! *identity* of every golden this crate reads — the path helpers in the
 //! modules above are the inventory, `golden-manifest.sha256.txt` records
@@ -211,6 +233,7 @@ pub mod golden_audit;
 pub mod hitgate;
 pub mod hitgate_grid;
 pub mod kernel_grid;
+pub mod mlayer;
 pub mod motion;
 pub mod nest;
 pub mod nest_grid;
@@ -258,6 +281,13 @@ pub use hitgate_grid::{
     Layer as HitgateLayer, Live as HitgateLive, Replay as HitgateReplay,
 };
 pub use kernel_grid::{Arm, GridRow, Head, KernelGrid};
+pub use mlayer::{
+    Applied, AttrEvent, Effect, FaceCounts, Field as MotionField, FieldWrite as MotionFieldWrite,
+    MotionLayer, OffField, ANGLE_BAND_TOP as MLAYER_ANGLE_BAND_TOP,
+    ANGLE_BASE as MLAYER_ANGLE_BASE, DISTANCE_BASE as MLAYER_DISTANCE_BASE,
+    ROUTE_BASE as MLAYER_ROUTE_BASE, SCALAR_NEIGHBOURS as MLAYER_SCALAR_NEIGHBOURS,
+    SCRATCH_2B as MLAYER_SCRATCH_2B, SLOT_COUNT as MLAYER_SLOT_COUNT,
+};
 pub use motion::{
     arm_sign, displacement, Axis, Coord24, MotionCounts, MotionDelta, MotionTable, Move,
     Position24, Step, WriteBack, SINE_TABLE,

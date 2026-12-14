@@ -3155,3 +3155,159 @@ P5b77 两处都有独立读数（带 1/3 是正例、带 2 是反例），所以
 - 带 1/2/3 ＝ **引用级**：`INTERVENTION_CONTRASTS` 只登记取证线读数与出处，不回放任何字节；
 - 两者之上 ＝ **判据级**：`intervention_contrast_findings` 是纯形状检查，吃这张表本身，不吃 tape。
 ⇒ 一层不得冒充另一层：引用级不许被写成「已在 Rust 侧核过」，判据级静默也不等于取证线复算过。
+## P5c33（领域线）落第一条**运动层写入面**规则 `R-FACE-1`：两个域字段的写入面进 `Game::tick()`，成员与时刻仍是调用方投的事件（2026-12-14；不命名 `R-MOVE-2/R-MOVE-3`、不为规则发明 schedule、`R-MOVE-1`／`R-PARAM-1` 断言一字未改、`implementations/js/**` 只读）
+
+### ① 选型：为什么是这条，被挡住的三条各挡在哪一条硬条件
+
+四条硬条件＝(a) 规则与调用者无关（"是否发生"由外部投递，模型只回答"发生了它贡献什么"）／(b) 在盘 golden 可回放／(c) 不建模扫描器·间接跳转表·括号栈、不为规则发明 schedule／(d) 写代码前先把规则陈述与**一条可证伪变异**落纸。
+
+- **淘汰：三个筛选族**（`hit_target_gate_b14b`／`obj_state_gate_b210`／六字段 state predicate）。挡在 (c)＋P5b34 裁决：它们的运行时刻就是配对扫描环，而"准不准比"是机器级筛选语义、明令不得改写成游戏规则；接进 `tick()` 等于把筛选读成玩法步骤。
+- **淘汰：把 `R-PARAM-1` 的装载守卫接进 `tick()`**。挡在 (d) 的"先证明有牙"：在盘金标里"内核吃到的 `d` ≠ 该槽最近一笔 `dist` 写的 post"违例为 0（P5c29 的五层证人），"同一次驻留内第二次装载"在 caller-delivered 模型里也不产生任何可观测后果 ⇒ 守卫接进去**没有任何变异能打红它**（模型收不到第二次派发，因为派发不是它的状态）。负面结论与落地同级，登记于此。
+- **淘汰：记录装载器 `record8_load_recenter`**。挡在 (b) 的强度：只有 grid＋静态名册，`dd2_record_domain_v1.jsonl` 是名册普查（`tab/grp/row/over`）而不是事件流 ⇒ 挂不到实战带上。
+- **选中：属性向量处理器族对运动层的写入面**（`dd2-rowhandler-live/v1`＝1024 笔判定行、三张实战带 `tape_advL4`/`tape_play_l12`/`tape_2p`；`dd2-rowhandler-grid/v1` 补 k14/k16 的无 live 档）。理由＝这条律的落点恰好是本模型已有概念的两个字段：**路由字节 `$0043+s`** 与**极角 `$030F+s`**（后者就是 `R-MOVE-1` 的输入 θ），而"谁选成员、何时选"完全在调用方手里 ⇒ (a)(b)(c) 同时满足，(d) 有六条可证伪腿（见 ⑤）。
+
+
+### ② 规则陈述 `R-FACE-1`（属性向量处理器对运动层的**写入面**）
+
+一次属性向量处理器的执行，对领域只贡献两件事：**路由字节 `$0043+s`** 与**极角 `$030F+s`**（`s`＝槽号，本模型 `s < 7`）。
+「哪一个成员、哪一帧、被谁选中」全部在调用方手里：模型只回答「这一次执行往这两个字段里贡献了什么」。
+
+| # | 结论 | 射程（带／层／笔数） |
+|---|---|---|
+| 1 | `k12` 写极角 `$030F + $11`＝`$0F` 符号的 `$40`/`$C0`；`k13` 是它的**镜像**（符号判反） | 三张实战带共 309 笔角写，逐笔逐值相等 |
+| 2 | `k16` 把极角 `$030F + $12` 加 `$80`（8 位回绕，不改任何高位） | 只在 grid 层有证人，live 0 笔 |
+| 3 | `k14` 一次执行写**两处**：`$2B` 暂存 **和** `$030F + $11`，同一个 16 位无借位旗的值 | 只在 grid 层有证人，live 0 笔 |
+| 4 | `k5`/`k6` 写路由字节 `$0043 + $11`（流字节）；`k15` 对 `$0043 + $12` 读-改-写，**仅当该字节已为负**才写 | 三张实战带共 69 笔路由写，逐笔逐值相等 |
+| 5 | `k0`（`$AE9D rts`，流的唯一收束）对两个字段**一笔都不写** | live 646 笔判定行 |
+| 6 | 目标槽由成员自己的下标格选：`$11` 侧或 `$12` 侧，**不许统一成一条** | live `x11 ∈ {0,1,2,3}`／`x12 ∈ {0,2,3,4,5,6}`，全在七槽内 |
+| 7 | 域外写入必须**记账**（`$2B` 暂存／变址回绕落到的标量格／其余地址），既不许静默丢弃也不许折进 0..6 | grid 三类 2258＋41＋664＝2963 笔 |
+| 8 | 七槽域之外的角下标（`$0316..$040E`）是**真地址、但不是本模型的槽**：登记为「域外」，不新建第 8 槽 | grid 1018 笔 |
+
+### ③ 这条规则吃了哪些在盘字段（契约 `dd2-rowhandler-live/v1` ＋ `dd2-rowhandler-grid/v1`）
+
+- **live**（`tapes/dd2_rowhandler_live_v1.jsonl`，1024 笔判定行，三张实战带 `tape_advL4`／`tape_play_l12`／`tape_2p`）：
+  行筛选 `t == "site"` 且 `int == 0`（带中断的站不判）；`k`＝表下标；`inp`＝该次执行的装载窗口（34 字段全解：`$11`/`$12`/`$0F`/流三字节/十个下标格/窗口映射）；
+  **判据一律读 `mcode`**（参考机自己的存储词），用 `stores_of` 解成 `(ea, dv)` 序列与模型的贡献序列**逐元素**对拍；`obs.*` 只当旁证计数。
+  **不吃** `atTape`（第十条通道的归属，本批零引用）；`code`（生产者的模型词）只当旁证，绝不当判据。
+- **grid**（`tapes/dd2_rowhandler_grid_v1.jsonl`，14,380 个点／13,704 笔参考机存储）：补 `k14`/`k16` 的无 live 档，并给 ⑦⑧ 两条域边界提供非零样本。
+- 本批**不需要 ROM 视口**：写入面的值是「装载窗口的纯函数」（`store_law`），所以属性相位不接 `Rom`，也不新增 harness-only 后门。
+- 三张带**没有** v6 的 `rw`/`we` 事件序号通道，本批不与 v6 任何通道对拍；也不引用取证线关于 `$0316` 装载时机的读数。
+
+### ④ 明确不覆盖（写代码前先划，落地后不许往回收）
+
+1. **谁选成员、何时选**：表下标 `Y` 的来源、扫描环、`jmp ($29)` 一类间接派发一律不建模（取证线 P5b74/75 的派发侧结论属引用级）。
+2. **`$0043` 的玩法含义**：它是动画 handler 的路由索引（P5b66 钉死），**不是**运动标志位；本模型只保存它的字节值，不解释它选中了什么。
+3. **`$030F` 的方向语义**：`$40`/`$C0`/`+$80` 三个值在带内被内核原样读走（R-MOVE-1 的输入 θ），但「值 → 方向」的玩法映射未取证。
+4. **模型不是这两个字段的唯一写手**：差分里有一条计数腿（⑤ 的 L3）实测 649 中／358 不中／17 无先验 ⇒ 两笔被建模的写之间确有别的写手，本模型**不解释差额**，只把它钉成数。
+5. **不接 `Game::request_move`**：`angle` 字段不许喂给 R-MOVE-1。喂了就等于模型自己决定什么时候运动，那是 R-MOVE-2 的空位。
+6. `k14`/`k16` 在实战带上 0 笔（`{0:646, 5:2, 6:64, 12:285, 13:24, 15:3}`，14/16 缺席）＝**覆盖缺口，不是否证**。
+7. **相位次序不可观测**：新相位摆在 `tick()` 末尾只是约定，与 `Game::tick` 文档里 M12 那条同性质；登记为未证性质，不许当机器事实引用；挪位实测的读数见本批 ⑥ 段。
+8. 不建模扫描环／间接跳转表／括号栈，不为这条规则发明任何 schedule；`R-MOVE-1`／`R-PARAM-1` 的断言一字不改。
+
+### ⑤ 七条差分腿，与**写代码之前**声明的可证伪变异
+
+腿全部在 `tests/model_vs_trace.rs`（model_vs_trace 级），事件一律经 `Game::request_attr_run` → `Game::tick` 投递，不在测试里直接跑规则。
+
+| 腿 | 内容 | 通道 |
+|---|---|---|
+| L1 | 1024 笔判定行：模型的贡献序列 == 参考机 `mcode` 的 `(ea, dv)` 序列，**逐元素**（不投影、不折叠、不比集合比顺序） | live |
+| L2 | `k0` 的 646 笔收束：两字段一笔不动 | live |
+| L3 | 逐槽状态演化差额：模型自己的 `angle[s]` vs 下一笔执行装载窗口里同一格的真实值 ⇒ 计数 649／358／17，**这条腿只许计数，不许当「0 例外」** | live |
+| L4 | 七槽域：1018 笔越域角下标全部记为域外、`Field` 侧槽号恒 `< 7`、路由／角各槽出现次数钉死 | grid |
+| L5 | 成员域外（`k1..k4`／嵌套派发／外调一族）：模型**拒绝**而不是折到 `k0`，贡献为空且只涨拒绝计数 | 构造（无 golden，只证本模型的折叠纪律） |
+| L6 | 非投影写必须记账：`$2B` 2258 笔／标量回绕 41 笔／其余 664 笔；live 侧这条**没有证人**（0 笔，因为 0 笔 `k14`） | grid |
+| L7 | 空转：不投事件的 `tick` 一笔不写＝本相位不许长出 schedule | live 输入 |
+
+**声明的靶子**（先落纸，后写代码）：把 `k13` 当 `k12`（去掉符号反向）⇒ **L1 必须红**。
+其余四条一并声明：两条下标侧统一成 `$11` ⇒ L1 红（live 的 `k15` 走 `$12`）；`k0` 也算一次写 ⇒ L2 红；
+非投影写静默丢弃 ⇒ L6 红；越域下标 `s % 7` 折进域内 ⇒ L4 红；无事件的 `tick` 也写字段 ⇒ L7 红。
+L3 不在靶表里，因为它按构造不要求为零：它的牙是「计数动了就红」，不是「不中＝否证」。
+
+### ⑥ 门禁数字、逐套件增量，与一条"挪位实测"读数
+
+**基线口径**：本批开工时远端 `origin/main`＝`eb43fa7`（P5c32），全套 **442 passed／0 failed／1 ignored**，24 个测试目标。本批跑满（`cargo test -p double-dragon-ii --offline --no-fail-fast`）＝**456 passed／0 failed／1 ignored**，目标数不变（24 个测试目标＋1 个文档测试目标）＝**零新增测试目标、零删除**。
+
+| 套件 | 开工 | 本批 | 差 |
+|---|---|---|---|
+| `tests/model_vs_trace.rs` | 5（＋1 ignored） | **10**（＋1 ignored） | **+5**＝L1/L2、L3、L4/L6、L5、L7 |
+| `tests/hitgate_grid.rs` | 10 | **19** | **+9**＝P5b81 引用寄存器（见 ⑧） |
+| 其余 22 个套件 | 427 | 427 | 0（本批一字未动） |
+
+`cargo fmt --check` 净；`cargo clippy -p double-dragon-ii --all-targets` warning **0**。
+
+**量具自纠两条**（第一版真红，登记在此）：
+
+1. `src/mlayer.rs` 是新模块，"每个 `src` 模块必须在盘点清单里"这条完整性检查在**三处**各有一份清单：`tests/golden_audit.rs`（阈值 26→27）、`tests/index_channel_audit.rs`、`tests/param_gap.rs`。第一版只补了第一处 ⇒ 两条红。教训与取证线 P5b62 的"钉档↔命令行耦合"同族：**完整性检查有多份副本时，新增单元必须同时喂给每一份**，否则"绿"只覆盖其中一份清单。
+2. `tests/golden_audit.rs` 的模块快照阈值 26→27 是清单长度，不是内容哈希——它只保证"模块被登记"，不保证内容不变；内容对拍仍归 golden 通道。
+
+**★相位挪位实测（本批唯一一条"实验失败"的读数，按未证性质登记）**：把 `Game::tick()` 末尾的 `self.mlayer.run_pending()` 临时移到 `pad_latch.tick` 之前（＝把 attribute 相位摆到输入锁存之前），跑满全套＝**447 passed／0 failed**，与本批当时那条基线一字不差。⇒ **相位次序在本批全部证人下不可观测**，所以 ④-7 的登记保持原样：`input→frame→motion→attribute` 只是写下来的约定，与 M12 那条同性质（本文 1544 行②段／1565 行 M12 行），**不许**当机器事实引用，也不许为它造一条只为变红的次序断言。已还原并 `cmp` 确认（日志 `/tmp/p5c33/test_swap.txt`）。
+
+**顺带补的一条死字段**：`FaceCounts.events_k0`（收束成员计数）第一版**没有任何测试读它**（`grep -w events_k0 tests/*.rs` 命中 0）——按"没人消费就不算落地"的纪律，本批把它接进 L1/L2 腿的聚合断言（`tally.events_k0 == 646`）。于是 ⑦ 的 C08 删掉 `run_pending` 里那行增量，**只红这一条腿**＝本批的接线证人。
+
+### ⑦ 变异电池（19 格）：BASE=1 CAUGHT=17 VACUOUS=2 MISSED=0 BAD=0，FINAL 456 passed／0 failed
+
+格由 `mkcells.py` 从 **fmt 之后**的文件切锚点（锚点出现次数必须恰为 1，否则拒绝建格）。harness 三条纪律承接 P5c29..P5c32 与取证线 P5b62：还原用 `copyfile`＋`os.utime`（**禁 `copy2`**——它把 base 副本的旧 mtime 带回来，cargo 按 mtime 判新鲜，判决就可能读自上一格编出来的库）；每格开头一次**空自检**（先摸源 mtime，再硬断 `Compiling double-dragon-ii` 出现在输出里）＝"静默"必须是"这串字节静默"；变异体编译失败登记成 BAD，不许读成"没红"。
+
+**harness 自纠一条（本批真踩）**：首版把"编译失败"判据写成 `^error(:|[)` ⇒ **每一格都误报 COMPILE-ERROR**，因为测试失败时 cargo 自己会打 `error: test failed, to rerun pass ...`。误判方向是"把真红读成异常"，现只认 `could not compile` 与 `error[Exxxx]` 两种形状。另：电池中途被中断过一次，恢复时靠 `sha256` 复核发现 `mlayer.rs` 还留着变异体并还原——**还原必须校验字节，不能只 `copy`**。
+| 格 | 变异 | 红数 | 变红的腿 |
+|---|---|---|---|
+| C01 | declared primary target: treat k13 as k12 (drop the mirrored sign leg) | 3 | L1/L2、L3、L4/L6 |
+| C02 | unify both index sides onto $11 (k15 loses its own $12 cell) | 2 | L1/L2、L4/L6 |
+| C03 | count the terminator as a write (k0 starts storing) | 3 | L1/L2、L3、L4/L6 |
+| C04 | stop tallying the $2B scratch (a non-projected write goes unaccounted) | 1 | L4/L6 |
+| C05 | fold out-of-domain angle indices back into the seven slots | 1 | L4/L6 |
+| C06 | give the phase a schedule: an idle phase tallies a store | 1 | L7 |
+| C07 | the model stops tracking its own angle on the sign-neutral value (L3 counts move) | 1 | L3 |
+| C08 | wiring witness: delete the terminator tally line (must redden L1/L2 alone) | 1 | L1/L2 |
+| C09 | trunk witness: the attribute phase never runs from Game::tick | 5 | L5、L7、L1/L2、L3、L4/L6 |
+| C10 | a natural high bracket enters the shipped register (reading 1 stops being a licence) | 7 | 自然高段腿、出处腿、bit0/匹配腿、跨带覆盖腿、账平/deeper 腿、直方图腿、寄存器自洽 |
+| C11 | the checker loses its bit-0 guard | 1 | bit0/匹配腿 |
+| C12 | the checker loses the histogram guard (the field could pick the arm itself) | 1 | 直方图腿 |
+| C13 | the checker loses the cross-band coverage loop (a narrower register would pass) | 1 | 跨带覆盖腿 |
+| C14 | the checker loses the deeper-station guard (a hit with no road to it) | 1 | 账平/deeper 腿 |
+| C15 | the checker loses the citation guard (a number with no author) | 1 | 出处腿 |
+| C16 | the redline list loses 'enemy' (a side-name would pass as a reading) | 1 | 红线词表腿 |
+| C17 | narrow the retirement watch so a landed forced-arm golden goes unnoticed | 1 | 退休监视腿 |
+| C18 | VACUOUS-BY-CONSTRUCTION restate a probe row's cites prose (citations carry no witness) | 0 | -；空变异（声明静默） |
+| C19 | VACUOUS-BY-CONSTRUCTION swap the two entries of band 0's histogram (sums and bounds only) | 0 | -；空变异（声明静默） |
+
+**四条读数**：
+
+1. **⑤ 声明的六条靶全部有格且全部真红**（C01..C06）。主靶 C01（把 `k13` 当 `k12`）红**三条**腿——如实登记成多红：符号写反同时挪动 L3 的差额计数与 grid 侧的角分类，不是"只红 L1"。⑤ 里预告的"L1 必须红"成立，其余两条是附带红。
+2. **接线证人 C08**＝删掉 `MotionLayer::run_pending` 里 `events_k0` 那行增量，**只红 L1/L2 一条腿**＝那行确实被消费。**反向主干证人 C09**＝删掉 `Game::tick()` 里那一行 `self.mlayer.run_pending()` ⇒ **五条腿全红**＝七条腿确实都挂在 `tick` 上，不是测试自己直接调规则。这两条一起才算"落地"，单独任何一条都不算。
+3. 单红格共 11 格（C04/C05/C06/C07/C11/C12/C13/C14/C15/C16/C17）＝每条判据各有独立的一颗牙。**C10 是反面形状**：把"自然高段"塞进**出货寄存器**会红 7 条——每条合成档判据都以出货档为底，出货档错则全体错。这不是隔离性失败，而是"合成档不能替出货档作证"的直接演示。
+4. 两格**声明性空变异**（C18 改 `cites` 散文／C19 换 band 0 直方图两项顺序）**必须静默**，理由登记在此：引用寄存器只声明"求和回到 forced"与"值不过 `>=4` 上界"，**没有**声明散文含义、也没有声明直方图顺序；这两格若能变红，说明判据越过了自己声明的射程。
+
+跑法：`bash -c 'cd implementations/rust && python3 <本批工作目录>/battery.py'`（工作目录里须有 `base/` 三份原件与 `cells.json`；`cells.json` 由 `mkcells.py` 现切）。
+
+### ⑧ P5b81 的三条读数登记成**引用寄存器**（`HIGHSLOT_PROBES`），与实测寄存器分家
+
+取证线 P5b81 交来的三条是**引用级**读数，不是可回放的 golden：四带（`tape_play1` f≥3227／`tape_long`／`tape_advance_p1`／`tape_bot9`）的强制趟跑在取证线自己的运行目录里，`workshop/tapes/**` 下**没有任何 forced-arm golden**——连带 0 也没有（它的基线在盘，强制臂不在）。按 P5c32 已定的分家口径，这类读数进**引用寄存器**，不进 `INTERVENTION_LEGS`／`INTERVENTION_CONTRASTS`（那两张的字段是"本 crate 能复算的实测"）。
+
+每条读数都在 Rust 侧**重述一遍并配形状判据**，四带合计 forced＝**10,085**（与 P5b81 §4 的总数相等，写成断言，行值改窄就红）：
+
+| # | 读数（带号＋出处 §） | Rust 侧的用法 | 不许写成 |
+|---|---|---|---|
+| 1 | 最外层分派只有 `$1a<4 → 低槽段 / $1a>=4 → 高槽段`；四带强制趟的 `$1a` 只有 2/3，且基线天然 `$1a>=4` 括号四带＝0（§4＋§5 W0） | `natural_high_brackets == 0` ⇒ 这条是**不建模高槽段的许可证**；出现自然样本＝换世界，只红这一条腿 | 高槽段是常态路径／它的可达性是性质 |
+| 2 | 高段第一道门 `($044a,X ∧ $7f) == $19` 把带 0／带 3 全部强制趟挡回早退 SEC（C=1），带 1 拆两条腿 643/892，带 2 有 272 笔走进置位段（`ph$0b1b9` 命中 7） | `exits_sec + goes_deeper == forced`＋`bit1_station_hits <= goes_deeper`（"有命中却无路可达"单独一类 finding） | **"比较敌人坐标"**——它是早退闸门 |
+| 3 | 置 `bit 0` 的站 `ph$0b1ab` 在四带基线与全部 10,085 笔强制趟里**从未执行**（匹配腿 `ph$0b19d` 同样 0，连"走到这一判"都 0） | `bit0_station_hits == 0`／`match_leg_hits == 0` 两条零读数各自成腿 | 把 `$0004` bit0 当实体常态属性 |
+
+**四类不可交＝可执行的字符串检查**（`HIGHSLOT_BANNED_WORDS`）：高槽匹配语义、任何一位 `$0004` 的含义、构造态下游行为、入口数 532→1136 一类的窗口级计数机理。寄存器字段里**根本不存**这些量（尤其 532/2527 两个窗口级计数不写进任何行），红线判据再把 `means`／`so that`／`because`／`player`／`enemy`／`532`／`2527` 做成逐行扫描——`tests/hitgate_grid.rs::no_probe_row_carries_a_banned_word` 同时钉"牙齿"：一行被改写成语义句时必须命中 `["means","enemy"]` 两项，缺一即红。
+
+**形状判据七类**（`highslot_probe_findings`，无参数是 tape）：带缺行／账不平（`sec+deeper!=forced`）／直方图不回到 forced 或出现 `>=4` 的值（⇒"字段自己选中了高段"，单变量口径就没了）／出现自然高段／bit0 站被执行／匹配腿被走到／深处站有命中却没过 deeper／无出处。跨带主张（"四带都被第一道门挡回"）由带覆盖循环守：删一行不能悄悄把主张改窄。
+
+**退休监视**：`highslot_probe_golden_name` 命中 `hislot`／`forced` 而不命中出货的 `dd2_hitgate_grid_v1.jsonl`／`dd2_hitgate_live_v1.jsonl`（后者记的是**程序自己调用**的门，不是强制趟）。它不是错误判据，是**退休触发器**：forced-arm golden 一旦进盘，这些行就不再是引用，必须搬到"字节被回放"的寄存器里。按 P5c24 已定口径写成**两个读者集合互为证人**——`tapes/` 里新增任何 `.jsonl` 同时被两侧的读者集合揪出，这不是某一侧的单向能力。
+
+**本批因此没有落地的东西**：高槽段没有任何 Rust 结构、`Game::tick()` 没有新相位、`$0004` 任何一位没进域。寄存器只做一件事：把"不建模它"从口头理由变成有出处的读数。
+
+### ⑨ 早前审查遗留三项的收尾确认（零代码改动，只核在档位置）
+
+| 遗留项 | 现状 | 在档位置（本文行号，本批未变） |
+|---|---|---|
+| M9 从变异幸存者变成被抓 | 已确认。`src/motion.rs:667` 的 `a_second_hand_over_of_one_axis_is_refused_while_the_step_is_still_open` 在位，且**只有它**红（步保持在途＋同轴第二次被拒＋`refused` 计数＋位置不动＋跨轴仍 owed，X 先／Y 先各跑一遍） | 1563 行（表格 M9 行，原话"被抓——复核前它是幸存者"） |
+| 相位次序不是已证性质 | 已确认降格为实现约定，且本批的相位挪位实测（⑥）给出**同族第二条读数**：新相位挪位同样全绿 | 1544 行（②段）／1565 行（M12 行"仍然全绿＝按设计接受"） |
+| `21/65536` 覆盖事实与 M12 降格进契约 | 已确认成文，且不再靠抄：`tests/model_vs_trace.rs::tape_input_coverage_is_pinned` 逐条钉住 | 1532–1533 行（覆盖面表）＋1539–1540 行（"数值律的覆盖面证人是 grid 通道，本带是集成证人"，并注明这组数字由 `tape_input_coverage_is_pinned` 钉住） |
+
+顺带核 CI：`.github/workflows/rust.yml` 的 `paths` 在 `push`（12 行）与 `pull_request`（21 行）**两处**都已含 `implementations/js/games/doubledragon_js/workshop/tapes/**`。
+
+**三层不得互冒充**沿用 P5c20 已定口径，本批不扩：JS 侧证「配对关系存在」，Rust 侧证「给定参数时的数值律」，参数身份复算层证「θ/d 确实是派发时刻现场读到的那两个字节」。本批新增的 `R-FACE-1` 属**第四件**——领域投影（哪一笔 store 属于哪个字段、落在哪个槽、什么只是记账），它既不是数值律、也不是配对关系，三者的证人各查各的，任何一层不得替另一层宣布结论。

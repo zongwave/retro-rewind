@@ -998,6 +998,7 @@ const SNAPSHOT: &[(&str, &str)] = &[
     ("hitgate", include_str!("../src/hitgate.rs")),
     ("hitgate_grid", include_str!("../src/hitgate_grid.rs")),
     ("kernel_grid", include_str!("../src/kernel_grid.rs")),
+    ("mlayer", include_str!("../src/mlayer.rs")),
     ("motion", include_str!("../src/motion.rs")),
     ("nest", include_str!("../src/nest.rs")),
     ("nest_grid", include_str!("../src/nest_grid.rs")),
