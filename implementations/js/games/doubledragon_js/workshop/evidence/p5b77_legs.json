@@ -1,0 +1,18 @@
+{
+ "_口径": "P5b77 选站名册：全部取自 P5b70 已钉事件流（/tmp/p70_run/b{1,2,3}.jsonl，sha 钉在 evidence/p5b75_checksums.txt 的 input: 行），不凭空挑帧。每带一组＝to1 缺口站／to0 路由站（同低 7 位同槽，帧距最小）／写入同值空腿（与 to1 腿同帧同槽）。选站硬条件：该 (帧,槽) 在该带只有 1 笔 C12 扫描读（否则 poke 命中有歧义）；该低 7 位的路由键在基线里窗口体签名种类＝1（否则 F.inner 没有先验预测可用）。",
+ "1": [
+  {"name":"V25","f":2270,"slot":1,"mode":"to1","note":"基线 raw=0x19(bit7=0)＝缺口；翻成 0x99"},
+  {"name":"U25","f":2272,"slot":1,"mode":"to0","note":"基线 raw=0x99(bit7=1)→rts_lander_82f4；翻成 0x19；与 V25 同低 7 位 25、同槽 1、帧距 2"},
+  {"name":"N_inert","f":2270,"slot":1,"mode":"to0","note":"空腿：基线该趟本就 bit7=0 ⇒ 写入同值 ⇒ 全流必须逐字节相同"}
+ ],
+ "2": [
+  {"name":"V18","f":7220,"slot":0,"mode":"to1","note":"基线 raw=0x12(bit7=0)＝缺口；翻成 0x92；键 (C12,18) 窗口体签名＝1 笔 ang 写 ph$181bd"},
+  {"name":"U18","f":7222,"slot":0,"mode":"to0","note":"基线 raw=0x92(bit7=1)→typepos_jsr_stub_8283；翻成 0x12；与 V18 同低 7 位 18、同槽 0、帧距 2"},
+  {"name":"N_inert","f":7220,"slot":0,"mode":"to0","note":"空腿：与 V18 同帧同槽，写入同值"}
+ ],
+ "3": [
+  {"name":"V25","f":3083,"slot":0,"mode":"to1","note":"基线 raw=0x19(bit7=0)＝缺口；翻成 0x99"},
+  {"name":"U25","f":3085,"slot":0,"mode":"to0","note":"基线 raw=0x99(bit7=1)→rts_lander_82f4；翻成 0x19；与 V25 同低 7 位 25、同槽 0、帧距 2"},
+  {"name":"N_inert","f":3083,"slot":0,"mode":"to0","note":"空腿：与 V25 同帧同槽，写入同值"}
+ ]
+}

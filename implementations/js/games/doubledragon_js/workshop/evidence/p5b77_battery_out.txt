@@ -1,0 +1,3 @@
+  M16_vacuous      VACUOUS  []
+TOTAL {'CAUGHT': 19, 'VACUOUS': 1}
+电池红在判据集合≠指定集合的条目数= 0

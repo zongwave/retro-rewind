@@ -1,0 +1,15 @@
+带 1 A 拷贝保真：基线腿两件 sha256 全 SAME（与 P5b70/P5b75 同一份钉档）；p5b69 跨批证人 diff 空
+  1·V25      f2270  s1 to1 读 raw 0x19→0x99  窗口 0→1 rts_lander_82f4          窗口体 V +0  残差 前0/同帧2/后0  θ 对 0  meta69非空
+  1·U25      f2272  s1 to0 读 raw 0x99→0x19  窗口 1→0 rts_lander_82f4          窗口体 V +0  残差 前0/同帧2/后0  θ 对 0  meta69非空
+  1·N_inert  f2270  s1 to0 读 raw 0x19→0x19  窗口 0→0 -                        窗口体 V +0  残差 前0/同帧0/后0  θ 对 0  meta69空
+带 2 A 拷贝保真：基线腿两件 sha256 全 SAME（与 P5b70/P5b75 同一份钉档）；p5b69 跨批证人 diff 空
+  2·V18      f7220  s0 to1 读 raw 0x12→0x92  窗口 0→1 typepos_jsr_stub_8283    窗口体 V +1  残差 前0/同帧3/后6  θ 对 1  meta69非空
+  2·U18      f7222  s0 to0 读 raw 0x92→0x12  窗口 1→0 typepos_jsr_stub_8283    窗口体 V -1  残差 前0/同帧3/后6  θ 对 1  meta69非空
+  2·N_inert  f7220  s0 to0 读 raw 0x12→0x12  窗口 0→0 -                        窗口体 V +0  残差 前0/同帧0/后0  θ 对 0  meta69空
+带 3 A 拷贝保真：基线腿两件 sha256 全 SAME（与 P5b70/P5b75 同一份钉档）；p5b69 跨批证人 diff 空
+  3·V25      f3083  s0 to1 读 raw 0x19→0x99  窗口 0→1 rts_lander_82f4          窗口体 V +0  残差 前0/同帧2/后0  θ 对 0  meta69非空
+  3·U25      f3085  s0 to0 读 raw 0x99→0x19  窗口 1→0 rts_lander_82f4          窗口体 V +0  残差 前0/同帧2/后0  θ 对 0  meta69非空
+  3·N_inert  f3083  s0 to0 读 raw 0x19→0x19  窗口 0→0 -                        窗口体 V +0  残差 前0/同帧0/后0  θ 对 0  meta69空
+J.batch 跨带符号模式：to1 ⇒ 窗口/winOpen12 +1 且 earlyBpl −1、to0 反号、空腿全零；三带 × 两种方向全覆盖 ⇒ PASS
+FAILtags= []
+FAIL= 0

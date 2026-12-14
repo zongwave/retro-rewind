@@ -1,0 +1,32 @@
+# P5b77 校验和（干预腿的 jsonl 不入库 ⇒ 靠本文件钉住；三条带的基线流沿用 P5b70/P5b75 的同一份钉档）
+# input: 行被 evidence/p5b77_witness.py 的 A.copy 判据读取（它读 p5b75_checksums.txt；此处只声明本批判的三条带，
+#        b0 不在本批射程 ⇒ 不重复声明）；同时供 runs.sh 第②步与第⑦步使用
+# leg:   行＝九条干预腿事件流（不入库），首跑产物；p5b77_runs.sh 第⑦步对这些哈希做**本次产物**自对账
+input: 4e1d561d95d0444ef832b2b681fbdd1e4f64616d9c93ee8d07808ee3906ea9ef  /tmp/p70_run/b1.jsonl
+input: 125436f6b5dba9d0f5a660092ab73c497be227a63d5e3475ede5d286d1ce5994  /tmp/p70_run/b2.jsonl
+input: 8a80ef65a0309cc291cadd9822dc704a7e8ce98f7cfa6b180bf23ed6d4b0b2e0  /tmp/p70_run/b3.jsonl
+input: 7f514d48a0f7c2738911c0505dc3f0c1e5415e06d1e47cb9b256f236255d3c3e  /tmp/p70_run/b1.json
+input: 0c40304af7d8fb7477e14230e064671d3d9b27299fe7f9b7f1cc8c1ddce1e2be  /tmp/p70_run/b2.json
+input: 828bf2fac97d9082f662387c90ffbb39f3806bf40b27611c6d273bea9e1dc018  /tmp/p70_run/b3.json
+leg: a8ece922979df7a6e616695b1b913f2e220878a4b1907e1adcb106cd7a653db0  /tmp/p77/b1_V25.jsonl
+leg: 798bf0bd9ad2855202ffed27206a9a7fa5f14bfbbf6c8c1de526212bf7607598  /tmp/p77/b1_U25.jsonl
+leg: 4e1d561d95d0444ef832b2b681fbdd1e4f64616d9c93ee8d07808ee3906ea9ef  /tmp/p77/b1_N_inert.jsonl
+leg: d87135788b028dc06dac7f4fdef57ee0f72ab269386b1a1e19a6fefa0fad913e  /tmp/p77/b2_V18.jsonl
+leg: 7b4b07cf9908ee128b18bff78e0e64ff16d410228be1b73938fd675a4e9c2b49  /tmp/p77/b2_U18.jsonl
+leg: 125436f6b5dba9d0f5a660092ab73c497be227a63d5e3475ede5d286d1ce5994  /tmp/p77/b2_N_inert.jsonl
+leg: 19c03e8afd2a8c1cb034d3eab823dde406807f6bef1e8fbda83f94ab2ffdc7bb  /tmp/p77/b3_V25.jsonl
+leg: 395445f020e436227b77596a86547333db96e9c08df7d527b7c1c08f376af36b  /tmp/p77/b3_U25.jsonl
+leg: 8a80ef65a0309cc291cadd9822dc704a7e8ce98f7cfa6b180bf23ed6d4b0b2e0  /tmp/p77/b3_N_inert.jsonl
+# 本批入库件（相对 workshop 根；runs.sh 第⑦步逐件对撞）
+# 注：本批**没有新工具**——采集器直接复用 P5b76 的 tools/p5b76_bit7_intervene.js，
+#     其 sha 与零改动证据登记在 evidence/p5b76_checksums.txt（runs.sh 第①步现算比对）。
+faae7a6212db22561d0047494adebdc2ce3721c4d747935bbdd30ad2bacccd66  evidence/p5b77_legs.json
+b3ab1a2cc952090d7c24e6914c8a02eda400109f40831f9d0eec272b91363b4e  evidence/p5b77_witness.py
+03d2b2d7d7eea1f62aae74d0a523fcc174d02ac82ba1f6bf205d2145347db27d  evidence/p5b77_battery.py
+ba84c903ab0760436b482037af758cb9ad17e97093910846bfb477568802fd8f  evidence/p5b77_runs.sh
+a8fe6886473094aced3beca83f3b476e4e8cbcb7df7f5763d33a3f435ef7a266  evidence/p5b77_witness_out.txt
+3af45950b3ad166a4260066803d2380ed609ccd35c741863911e5b40b5c64a90  evidence/p5b77_battery_out.txt
+5643799e1c4c3f0a0b32e3d34b350799937be7874104b986a26b5d1006d80f56  evidence/p5b77_pin_legs.json
+4dfa1f5400474b41e1c29194364afd26e260aa77c6e24a623dd79d3642855834  evidence/p5b77_tables.md
+9108511218240142a6c2b0100930c2542e46cff7eaa58c17c7ba725ec2da71e1  evidence/p5b77_bit7_l3_xband.md
+
