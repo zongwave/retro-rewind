@@ -374,6 +374,7 @@ mod restart_tests {
             score: Bcd16::new(0x34, 0x12),
             high_score: Bcd16::new(0x56, 0x78),
             restart_pending: true,
+            printout: None, // the restart path authors no printout
             // Set on purpose: `$5D5A` clears this byte on the restart path, so
             // a seeded snapshot has to start lit for the clear to be a claim
             // rather than a no-op.

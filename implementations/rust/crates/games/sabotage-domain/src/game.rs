@@ -43,7 +43,7 @@ use crate::restart::{
 use crate::rules::promote_high_score;
 use crate::score::Bcd16;
 use crate::screen::{BombDrawLog, Screen};
-use crate::state::DomainSnapshot;
+use crate::state::{DomainSnapshot, Printout};
 use crate::text::TextPage;
 
 /// One game session: the world a frame acts on, **owned**.
@@ -64,9 +64,14 @@ pub struct Game {
     /// caller, a `JSR` at `$402C` in warm init, and neither the frame body nor the
     /// restart path calls it. A session adopted mid-game by [`Game::new`] therefore
     /// reports `None` — on the machine that page still holds the title screen as
-    /// printed at boot, including the score digits as they read *then*, which no
-    /// mid-game snapshot can reconstruct. That staleness is a machine fact, pinned
-    /// by `sabotage-semantic`'s `domain_title_screen_tests`.
+    /// printed at boot. 【P90a】that page is **reconstructable** after all, and
+    /// from two bytes: the boot printout's authoring pair is `(0, restored high)`
+    /// and the restored high is already in the snapshot, so
+    /// [`DomainSnapshot::printout`] carries the claim and an adoption that is
+    /// handed one gets its page from [`Game::new`] onward. An adoption handed no
+    /// claim stays pageless because it has nothing to claim — and the machine
+    /// convention pins `None` as **unobserved**, never as "the board is blank"
+    /// (`domain_title_screen_tests`, P83a's store census).
     ///
     /// 【P84a】printing has a **second arrival**: [`Game::warm_init`] reprints
     /// this page at game-over from the score as it stands — and a session
@@ -97,11 +102,24 @@ pub struct OpeningInput {
 impl Game {
     /// Open a session on a snapshot and a page - in practice the state a booted
     /// machine holds at a frame boundary.
+    ///
+    /// 【P90a】when the snapshot carries a [`DomainSnapshot::printout`] claim the
+    /// session **starts with that page**, rebuilt through
+    /// [`TextPage::print_title`] — the claim, not the live score, authors it, and
+    /// no page bytes cross the boundary. A claim-free snapshot stays pageless.
+    /// The claim is the caller's statement (see the field docs for who may make
+    /// it); this constructor honours it and never invents one.
     pub fn new(snapshot: DomainSnapshot, page: Screen) -> Self {
+        let printout = snapshot.printout;
+        let text = printout.map(|pair| {
+            let mut text = TextPage::new();
+            text.print_title(pair.score, pair.high_score);
+            text
+        });
         Self {
             snapshot,
             page,
-            text: None,
+            text,
         }
     }
 
@@ -130,6 +148,10 @@ impl Game {
     pub fn attract(high_score: Bcd16) -> Self {
         let snapshot = DomainSnapshot {
             high_score,
+            printout: Some(Printout {
+                score: Bcd16::ZERO,
+                high_score,
+            }),
             ..DomainSnapshot::default()
         };
         let mut text = TextPage::new();
@@ -198,6 +220,10 @@ impl Game {
             promote_high_score(self.snapshot.score, self.snapshot.high_score);
         let mut text = TextPage::new();
         text.print_title(self.snapshot.score, self.snapshot.high_score);
+        self.snapshot.printout = Some(Printout {
+            score: self.snapshot.score,
+            high_score: self.snapshot.high_score,
+        });
         self.text = Some(text);
     }
 
@@ -421,6 +447,34 @@ mod warm_init_tests {
             game.text(),
             Some(&expected),
             "the printed high-score digits are the promoted ones — the copy precedes the print"
+        );
+    }
+
+    /// 【P90a】the save game carries the printout as a **claim**, and the
+    /// adoption honours it: the page comes back from the pair alone — no page
+    /// bytes crossed the boundary. The pair deliberately disagrees with the
+    /// snapshot's own `score` field: the printout is not derived from the live
+    /// pair, it is what was last printed.
+    #[test]
+    fn an_adopted_session_rebuilds_the_page_from_the_claimed_pair() {
+        let claimed = Bcd16::new(0x00, 0x05);
+        let snapshot = DomainSnapshot {
+            score: Bcd16::new(0x12, 0x34),
+            high_score: Bcd16::new(0x34, 0x12),
+            restart_pending: true,
+            printout: Some(Printout {
+                score: claimed,
+                high_score: Bcd16::new(0x34, 0x12),
+            }),
+            ..DomainSnapshot::default()
+        };
+        let game = Game::new(snapshot, Screen::default());
+        let mut expected = TextPage::new();
+        expected.print_title(claimed, Bcd16::new(0x34, 0x12));
+        assert_eq!(
+            game.text(),
+            Some(&expected),
+            "the claim, not the live score, authors the page an adoption shows"
         );
     }
 

@@ -34,7 +34,7 @@ use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, quiet_input, 
 use crate::domain_title_screen_tests::displayed_of;
 use crate::{SemanticMachine, KEYLOOP, MAIN, WARM_INIT};
 use sabotage_domain::{
-    Bcd16, Game, LateEntryInput, RestartInput, RestartOutcome, Screen, TextPage,
+    Bcd16, Game, LateEntryInput, Printout, RestartInput, RestartOutcome, Screen, TextPage,
 };
 
 const SCORE_LO: u16 = 0x42eb;
@@ -93,6 +93,44 @@ fn a_losing_death_prints_the_live_score_and_keeps_the_high() {
         game.text().expect("page").displayed().to_vec(),
         displayed_of(&m).to_vec(),
         "cell by cell against the machine: the reprint is a printout of the run, not the boot page"
+    );
+}
+
+/// 【P90a】the save game of a **scoring** death: 0500 is the score the boot page
+/// cannot show, so equality here is the distinction P89a's 0-score ride could not
+/// draw — reprint-fresh versus page-stale, decided at the *adoption* boundary,
+/// before any tick and with no page bytes in the snapshot. The claim is the death
+/// pair `(0500, 1234)`; the pair the boot would claim `(0000, 1234)` prints a
+/// different page (this very file pins that above).
+#[test]
+fn a_adopted_finished_board_prints_from_the_death_claim() {
+    let score = Bcd16::new(0x00, 0x05); // 0500 < 1234: the copy must not fire
+    let (m, _frames) = ride_to_death(1_234, score);
+    let mut snapshot = m.domain_snapshot();
+    snapshot.printout = Some(Printout {
+        score,
+        high_score: HIGH_1234,
+    });
+    let game = Game::new(
+        snapshot,
+        Screen::from_page(&page_of(&m)).expect("a page-sized buffer"),
+    );
+    let printed = game.text().expect("the claim authors a page");
+    assert_eq!(
+        printed.displayed().to_vec(),
+        displayed_of(&m).to_vec(),
+        "the death claim did not rebuild the page the finished board shows"
+    );
+    let boot_claim = Printout {
+        score: Bcd16::ZERO,
+        high_score: HIGH_1234,
+    };
+    let mut boot_page = TextPage::new();
+    boot_page.print_title(boot_claim.score, boot_claim.high_score);
+    assert_ne!(
+        boot_page.displayed(),
+        printed.displayed(),
+        "a 0500 page identical to the boot page would not pin which pair was claimed"
     );
 }
 

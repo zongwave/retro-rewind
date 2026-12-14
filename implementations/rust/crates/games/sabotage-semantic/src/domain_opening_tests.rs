@@ -119,21 +119,26 @@ fn the_domain_attracts_where_the_booted_machine_sits() {
             "score {score}: the domain's attract state should equal the machine at {KEYLOOP:#06x}, got {diffs:?}"
         );
 
-        // Nothing but the high score separates an untouched snapshot from this
-        // boundary: no field is a boot residue the domain would have to know.
+        // Nothing but the high score and the **printout claim** separate an
+        // untouched snapshot from this boundary: no field is a boot residue the
+        // domain would have to know. 【P90a】`printout` joins the list — the
+        // attract page is domain state the RAM export cannot show, so a default
+        // snapshot (claim: nothing) and an attract snapshot (claim: 0 / restored
+        // high) differ there even at score 0.
         let from_default = diff_fields(&DomainSnapshot::default(), attract.snapshot());
         let names: Vec<&str> = from_default
             .iter()
             .map(|entry| entry.split(':').next().unwrap_or_default())
             .collect();
         let expected_names: Vec<&str> = if score == 0 {
-            vec![]
+            vec!["printout"]
         } else {
-            vec!["high_score"]
+            vec!["high_score", "printout"]
         };
         assert_eq!(
             names, expected_names,
-            "score {score}: only the restored high score may separate default from attract"
+            "score {score}: only the restored high score and the printout claim may
+             separate default from attract"
         );
 
         // And the page agrees: the machine has drawn nothing on HIRES yet, and

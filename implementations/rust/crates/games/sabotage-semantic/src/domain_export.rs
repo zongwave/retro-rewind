@@ -98,6 +98,10 @@ pub fn snapshot(bus: &Apple2Bus) -> DomainSnapshot {
         high_score: Bcd16::new(ram[HIGH_SCORE], ram[HIGH_SCORE + 1]),
         // The restart flag is domain-only — no RAM byte feeds it.
         restart_pending: false,
+        // 【P90a】so is the printout claim: this export reads RAM only, and the
+        // 40-column page is not RAM state this contract maps. A claim is a
+        // rider's knowledge (boot pair / death pair), never an export's guess.
+        printout: None,
 
         difficulty: ram[DIFFICULTY],
         desired_gun_angle: ram[DESIRED_GUN_ANGLE],

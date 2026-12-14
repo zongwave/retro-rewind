@@ -55,6 +55,19 @@ pub const GROUND_BASELINE: i16 = 180;
 /// Each ground-height unit raises the landing row by five pixels.
 pub const GROUND_STEP: i16 = 5;
 
+/// The pair the 40-column page was last **authored** from.
+///
+/// The reprint at `$6D8C` is a function of exactly two bytes, and the walk
+/// state (`$76`-`$7E`) it leaves is the same for every pair - which is why
+/// [`crate::text::TextPage::print_title`] returns `()`: the pair *determines*
+/// the page. So the printout needs no page bytes to survive a save: the pair
+/// is the lossless form of any page an author made. 【P90a】
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Printout {
+    pub score: Bcd16,
+    pub high_score: Bcd16,
+}
+
 /// Complete game state exported by the compatibility backend.
 ///
 /// This is a data contract, not an emulator snapshot: it contains no CPU
@@ -73,6 +86,16 @@ pub struct DomainSnapshot {
     /// score, no slot and no page byte — its whole in-domain effect is
     /// [`crate::Game::warm_init`]'s reprint; the board reset is the restart's.
     pub restart_pending: bool,
+    /// What the 40-column page last showed, when an authoring event
+    /// (boot-attract, or a death's `$400E` reprint) made it. 【P90a】
+    /// `Some(pair)` means the page is exactly `print_title` of that pair —
+    /// the pair, not the live score, is what a save must carry for the page
+    /// to be reproducible. `None` means **unobserved** (a [`crate::Game::new`]
+    /// adoption from a machine export, which reads RAM only): not "the board
+    /// is blank" — mid-life the board shows the boot-attract printout, which
+    /// a rider that knows its boot may claim, because nothing in a life
+    /// reprints (P83a's store census).
+    pub printout: Option<Printout>,
 
     pub difficulty: u8,
     pub desired_gun_angle: u8,
@@ -171,6 +194,7 @@ impl Default for DomainSnapshot {
             score: Bcd16::ZERO,
             high_score: Bcd16::ZERO,
             restart_pending: false,
+            printout: None,
             difficulty: 0,
             desired_gun_angle: 0,
             current_gun_angle: 0,

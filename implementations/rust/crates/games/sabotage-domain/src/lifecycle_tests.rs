@@ -360,7 +360,10 @@ const PIN_MODE_COUNTER: u16 = 699;
 /// The whole frame-boundary state at the end of the ride, and how many of the
 /// 6,000 boundaries were distinct. The count is the witness's own non-vacuity:
 /// a reading that changed only on the 6 restarts would pin nothing.
-const PIN_FINAL_STATE: u64 = 4_011_990_053_542_839_233;
+// 【P90a】re-pinned: `DomainSnapshot` gained `printout`, and the reading hashes
+// the snapshot's Debug — the pre-P90a value (4_011_990_053_542_839_233) is not
+// reproducible under the extended contract.
+const PIN_FINAL_STATE: u64 = 7_851_826_885_677_602_913;
 const PIN_DISTINCT_STATES: usize = 5_982;
 /// Frame boundaries where the printout the session holds is not what the live
 /// score pair prints — i.e. the 40-column page is **stale memory**, exactly as the
@@ -474,12 +477,11 @@ fn a_board_free_ride_replays_itself_state_after_state() {
     /// Deliberately before the first death (the latch rises at frame 1046), so the
     /// tail crosses it.
     const FORK_AT: u32 = 1_000;
-    /// How many boundaries the dropped printout stays visible for: from the fork to
-    /// the tick that rebuilds it, which is the death frame's reprint, not the frame
-    /// where the scripted player answers the key loop (that is three frames later,
-    /// because [`ride`] parks on the latch three times before answering).
-    const PIN_PRINT_LOSS_FRAMES: usize = 46;
-    const PIN_PRINT_LOSS_LAST: u32 = 1_045;
+    /// 【P90a】The dropped printout is no longer droppable: the fork instant's
+    /// snapshot carries the attract claim, so the re-seated session shows the
+    /// same page from the first boundary. Zero lost frames *is* the claim's
+    /// teeth — the pre-P90a pin here was 46 (the fork to the death reprint).
+    const PIN_PRINT_LOSS_FRAMES: usize = 0;
 
     let mut whole = cold_open();
     let first = ride(&mut whole, REPLAY_FRAMES, 0);
@@ -549,19 +551,20 @@ fn a_board_free_ride_replays_itself_state_after_state() {
         first.snapshots[FORK_AT as usize..],
         "a session re-seated at frame {FORK_AT} drifted in state the page cannot show"
     );
-    // The boundary loses exactly one thing, and the loss is measured rather than
-    // argued away: the 40-column printout is not in the snapshot, so a session
-    // re-seated from a snapshot starts pageless - which is what [`Game::new`] says
-    // it does. The unbroken session keeps showing the last thing it printed; the
-    // re-seated one shows nothing until the death boundary rebuilds the printout
-    // from the live pair, after which the two are indistinguishable again.
+    // 【P90a】the boundary loses nothing any more, and the claim is measured, not
+    // argued: the snapshot carries the attract pair, [`Game::new`] rebuilds the
+    // page from it, and the rebuilt page equals the page the unbroken session
+    // carried - byte for byte over the displayed cells. If `Game::new` ignored
+    // the claim this equality is the first thing to go red (the pre-P90a witness
+    // asserted the opposite here: a pageless adoption and a 46-frame loss).
     assert!(
         carried_text.is_some(),
         "the unbroken session should have carried a printout into the fork"
     );
-    assert!(
-        reseeded_text.is_none(),
-        "adopting a mid-game snapshot was expected to start pageless"
+    assert_eq!(
+        reseeded_text.as_ref(),
+        carried_text.as_ref(),
+        "adoption did not rebuild the claimed page from the snapshot"
     );
     let lost: Vec<u32> = (0..after.states.len())
         .filter(|i| after.states[*i] != first.states[FORK_AT as usize + *i])
@@ -575,8 +578,8 @@ fn a_board_free_ride_replays_itself_state_after_state() {
     );
     assert_eq!(
         (lost.first().copied(), lost.last().copied()),
-        (Some(FORK_AT), Some(PIN_PRINT_LOSS_LAST)),
-        "the printout loss should start at the fork itself and end at the death reprint"
+        (None, None),
+        "with an empty census there can be no first or last lost frame"
     );
     assert_eq!(
         after.deaths.len(),

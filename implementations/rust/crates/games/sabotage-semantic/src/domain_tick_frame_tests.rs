@@ -149,6 +149,19 @@ pub(crate) fn diff_fields(domain: &DomainSnapshot, machine: &DomainSnapshot) -> 
     cmp_scalar!(is_steerable);
     cmp_scalar!(active_bomber_count);
     cmp_scalar!(active_bomb_count);
+    // 【P90a】not `cmp_scalar!`: the machine export always says `None`
+    // (unobserved — it reads RAM only), and an unobserved field cannot
+    // contradict anyone. `Some` on the machine side only appears when a
+    // witness states the pair the board is known to show; then the domain's
+    // claim must agree.
+    if let Some(expected) = &machine.printout {
+        if domain.printout.as_ref() != Some(expected) {
+            diffs.push(format!(
+                "printout: domain={:?} machine={:?}",
+                domain.printout, expected
+            ));
+        }
+    }
     // Not `cmp_scalar!`: the Debug of a `[u8; 2]` carries `[`, which the
     // classifier's `split_once('[')` would read as a slot marker.
     if domain.sound_pair != machine.sound_pair {

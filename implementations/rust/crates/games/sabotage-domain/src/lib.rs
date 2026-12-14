@@ -81,7 +81,7 @@ pub use spawn::{
     VEL_MASK, XPOS_HALF, XPOS_MASK, YPOS_HALF, YPOS_MASK,
 };
 pub use state::{
-    DomainSnapshot, GameState, SaboteurWalk, BOMB_SLOTS, FLIER_SLOTS, GROUND_BASELINE,
+    DomainSnapshot, GameState, Printout, SaboteurWalk, BOMB_SLOTS, FLIER_SLOTS, GROUND_BASELINE,
     GROUND_COLUMNS, GROUND_STEP, PARA_SLOTS, SHELL_SLOTS, SHRAPNEL_SLOTS,
 };
 pub use text::{

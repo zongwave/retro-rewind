@@ -1,4 +1,12 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
+## 2026-12-14 P90a（**印张进契约：`Printout` 两字节入 DomainSnapshot，P87a 的 46 帧无页洞闭合**）：
+★契约扩展＝`DomainSnapshot.printout: Option<Printout{score,high_score}>`（最后一次的作者对；`$6D8C` 重印只由这两个字节决定，所以两字节是任何作者页的无损形式——存档不再需要页面字节）；作者只有两处：`attract` 记 `(0,restored high)`、`warm_init` 在 promote 之后记 `(live,high)`；`Game::new` 见到声明就用 `print_title` 重建页面（**声明而非现分数**决定页面），没有声明保持无页；RAM 导出恒 `None`＝**未观测**，绝不是"板面是空白"；`diff_fields` 约定＝机侧 `None` 不与他人矛盾、机侧 `Some` 钉死域的声明。
+★板侧证人三条＋一条 should_panic＝① 停在 `$4044` 的板（boot 恢复 1234）被声明 `(0000,1234)` 后，重建页与板的 960 显示单元逐格相等，且导出自己承认 `printout==None`（导出不得虚构声明）；② 0500 分死亡的板被声明 `(0500,1234)` 后， adoption 边界即印出 0500——这正是 P89a 那条 0 分 ride 分不出的"重印新鲜 vs 页面陈旧"，现在在**存档边界**就判开，并断言 boot 声明 `(0000,1234)` 印出的是**另一页**；③ 换掉声明高位的半个 nibble ⇒ 960 格差 2 格，当场红；
+★牙齿＝变异重建路径（`Game::new` 里把声明高位清零）恰好红 4 条重建证人（域单测、fork 证人、①②），其余 370 域证人＋465 语义证人全绿——证人认得出自己那口牙；恢复后 game.rs 与远端 blob 无残留；
+★口径更新＝P87a fork 证人从"adopt 必须无页＋残差 46 帧"改成"重建页与被携带页整体相等＋残差 0 帧"（`PIN_PRINT_LOSS_FRAMES 46→0`，`PIN_FINAL_STATE` 因 Debug 串变化重钉，旧值写进注释）；`the_domain_attracts_where_the_booted_machine_sits` 的 default-vs-attract 名单加入 `printout`（分数为 0 时 attract 也带声明）；
+★闸门＝domain 372 passed／semantic 466 passed+13 ignored／fmt --check 净／clippy 自家路径 0 条；
+★没证＝显示单元之外的 64 字节与光标状态不经契约（`Game::new` 重建的光标是 `print_title` 走完的默认值；fork 证人的整体 `TextPage` 相等只覆盖同作者页的情形）；机侧自动观测页面并合成声明仍未做——声明仍是骑手知识（boot 对/死亡对），不是导出能力；6,000 帧轨迹与 bomber 阶段照旧开放。
+
 ## 2026-12-14 P89a（**无板 ride 的前 1,046 帧在板上逐步复现：设备读数=无板闩锁，页面/文本/字段三轴到死亡帧、穿 8 帧停车、跨过 $40DD 闩锁**）：★新证人 `the_board_free_script_rides_the_board_to_its_first_death`（`domain_opening_tests`）——域从 `domain_opening` 自己起步，每帧先断言 `m.device_readings()` 逐字段等于 `board_free_latch(frame)` 预测的 `GunInput`，再 `game.tick`；每个边界比 8,192 字节 HIRES 全页 + `TextAxis` 的 960 格 40 列文本页 + `diff_fields` 全字段（共 1,107 个边界）；
 ★结果全绿＝板在无板脚本第 1,046 帧离开 MAIN（= P87a 钉的死帧 1,050 − 起骑前预跑 3 − 起骑边界自身 1），死时分数 0、页累计变化字节 68,430；随后 8 帧停车里 `restart_frame` 恒 `StillWaiting` 且死亡帧残页逐边界纹丝不动；`$40DD` 闩锁 (46, $FF, $34) 与 ride 硬编码相等；`restart_frame` 进 `Restarted` 后 life two 再同步 60 帧；
 ★牙齿（P87b 规矩）＝给 `warm_init` 重印参数植入 99/99 后本证人当场红在 `frame 1046: the printout left the machine's 40-column page`（差异恰为分数行 4 字符），同时 5 条既有域内证人一起红；

@@ -64,11 +64,12 @@
 //!   stream, stay a machine-side detail by model choice (see `text.rs`).
 
 use crate::domain_ground_band_tests::page_of;
+use crate::domain_tick_frame_tests::diff_fields;
 use crate::domain_tick_frame_tests::{boot_quiet_game, seed_bomber_wave};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
-    text_line_addr, Bcd16, Game, TextPage, DISPLAYED_CELLS, OFF_SCREEN_BYTES, TEXT_COLS, TEXT_ROWS,
-    TITLE_CLEAR_GLYPH,
+    text_line_addr, Bcd16, Game, Printout, Screen, TextPage, DISPLAYED_CELLS, OFF_SCREEN_BYTES,
+    TEXT_COLS, TEXT_ROWS, TITLE_CLEAR_GLYPH,
 };
 
 /// The one boundary the title screen is printed for: warm init parked in the key
@@ -454,5 +455,75 @@ fn the_axis_reds_when_the_board_prints_while_the_domain_is_pageless() {
         &game,
         &m,
         "admission: the board printed while the domain had nothing to compare",
+    );
+}
+
+/// 【P90a】the other half of the save-game hole P87a measured: a session adopted
+/// from a board snapshot used to start **pageless** for want of the pair, and the
+/// `None` arm of [`TextAxis`] could only promise that the board's page sat still —
+/// never what it *showed*. With [`Printout`] in the contract a rider that knows
+/// its boot can state the page: this board parked at `$4044` after a boot that
+/// restored 1234 shows the attract printout `(0000, 1234)` — and nothing in a life
+/// will reprint it (P83a's store census), so the claim holds from the first frame.
+#[test]
+fn an_adopted_session_prints_from_the_claim_alone() {
+    let m = booted(1_234, false);
+    let board_pair = Printout {
+        score: Bcd16::ZERO,
+        high_score: Bcd16::new(0x34, 0x12),
+    };
+    let mut snapshot = m.domain_snapshot();
+    assert_eq!(
+        snapshot.printout, None,
+        "the RAM export must not claim a printout it never read"
+    );
+    snapshot.printout = Some(board_pair);
+    let stated = snapshot.clone();
+    let game = Game::new(
+        snapshot,
+        Screen::from_page(&crate::domain_ground_band_tests::page_of(&m))
+            .expect("a page-sized buffer"),
+    );
+    let printed = game.text().expect("the claim authors a page");
+    assert_eq!(
+        printed.displayed(),
+        displayed_of(&m),
+        "the page rebuilt from two bytes left the board's 960 displayed cells"
+    );
+    // The state axis honours the same convention: an unobserved machine field
+    // contradicts no one, a stated one pins the domain's claim.
+    let claimed = game.snapshot().clone();
+    assert!(diff_fields(&claimed, &stated).is_empty(), "claim vs stated");
+    let mut lying = claimed.clone();
+    lying.printout = None;
+    assert!(
+        diff_fields(&lying, &stated)
+            .iter()
+            .any(|d| d.starts_with("printout:")),
+        "a stated printout was not compared"
+    );
+}
+
+/// 【P90a】the claim is checked against the board, not waved through: one swapped
+/// nibble in the pair rebuilds a *different* page and the cell comparison must be
+/// the thing that reds.
+#[test]
+#[should_panic(expected = "the claim was wrong and the board's page still disagrees")]
+fn a_wrong_claim_prints_a_page_the_board_does_not_show() {
+    let m = booted(1_234, false);
+    let mut snapshot = m.domain_snapshot();
+    snapshot.printout = Some(Printout {
+        score: Bcd16::ZERO,
+        high_score: Bcd16::new(0x43, 0x12),
+    });
+    let game = Game::new(
+        snapshot,
+        Screen::from_page(&crate::domain_ground_band_tests::page_of(&m))
+            .expect("a page-sized buffer"),
+    );
+    assert_eq!(
+        game.text().expect("the claim authors a page").displayed(),
+        displayed_of(&m),
+        "the claim was wrong and the board's page still disagrees"
     );
 }
