@@ -1258,16 +1258,24 @@ fn board_ride_from_seed(seed: u16, cap: u32) -> (u32, u16, usize) {
     panic!("seed {seed:#06x}: the board never left MAIN within {cap} frames");
 }
 
-/// Three foreign power-on words, each ridden to **its own** game over.
+/// Four foreign power-on words, each ridden to **its own** game over.
 ///
 /// What this buys over the boot-word ride is not more frames: it is evidence that
 /// the whole-game agreement comes from the model rather than from one lucky
 /// trajectory. Each case re-runs the boot-word ride's four axes from a different
 /// `$42E4/$42E5`, and the games are visibly different games — the exits land 2,426
-/// / 3,772 / 5,446 frames after the opening, against the boot word's 5,128
+/// / 3,772 / 5,068 / 5,446 frames after the opening, against the boot word's 5,128
 /// ([`the_board_ride_holds_through_the_whole_game`]), which is also what keeps
 /// this test honest: if the word did not reach the draws, all four numbers would
 /// be the same number and the last assertion below would fail.
+///
+/// The `$291B` case is the fourth for a reason: it is the word that **broke**.
+/// Under P94b it rode clean for 4,370 frames and then broke the page by 11 bytes
+/// in column 34, rows 179-189, and that residue is what led to P95a's reading of
+/// `$4B2F`/`$4B38` (the collateral body comes off the height the record *found*,
+/// not the dug height — see `the_collateral_spray_row_uses_the_pre_dig_height`).
+/// It now rides to its own game over, so it stays in the gate as a regression
+/// witness for that reading.
 ///
 /// The word itself is not re-pinned here —
 /// `the_opening_frame_steps_the_rng_word_by_a_fixed_amount` owns that, together
@@ -1275,9 +1283,14 @@ fn board_ride_from_seed(seed: u16, cap: u32) -> (u32, u16, usize) {
 /// fields, page and text cells for every word). What is pinned here is the whole
 /// game that follows.
 #[test]
-fn the_board_ride_holds_for_three_foreign_power_on_seeds() {
+fn the_board_ride_holds_for_four_foreign_power_on_seeds() {
     /// `(word, the frame the board leaves MAIN)`, both measured.
-    const CASES: [(u16, u32); 3] = [(0x0001, 5_446), (0x1234, 3_772), (0x8ACE, 2_426)];
+    const CASES: [(u16, u32); 4] = [
+        (0x0001, 5_446),
+        (0x1234, 3_772),
+        (0x291b, 5_068),
+        (0x8ACE, 2_426),
+    ];
     /// The boot word's own length, owned by the ride above; used only to state
     /// that these seeds are not that run repeated.
     const BOOT_WORD_GAME_OVER: u32 = 5_128;
@@ -1314,23 +1327,4 @@ fn the_power_on_word_sweep_reports_its_own_lengths() {
         let (frames, pc, touched) = board_ride_from_seed(seed, 8_000);
         println!("word {seed:#06x}: exit frame {frames} at {pc:#06x}, bytes touched {touched}");
     }
-}
-
-/// P94c's open residue, registered rather than hidden: the power-on word `$291B`
-/// rides clean for 4,371 frames and then the page breaks by **11 bytes, all of
-/// them in column 34, rows 179 through 189** — a burst in flight (`shards` at
-/// columns 33-35, rows 171-182) whose machine-side tail keeps a fourth byte the
-/// domain leaves at zero (`$27F2 d[3E,3E,3E,00] m[3E,3E,3E,3E]`,
-/// `$2BF2 d[5D,5D,5D,00] m[5D,5D,5D,5D]`), on top of five earlier rows whose
-/// bytes differ in value rather than presence.
-///
-/// This test is **expected to fail** until that residue closes: it asserts nothing
-/// of its own, it just runs the ride so the panic carries the attribution
-/// (`page_break_report`) instead of a bare byte count. The three seeds above are
-/// what this batch claims; this word is what the next batch has to explain.
-#[test]
-#[ignore = "P94c open residue: seed $291B breaks the page at frame 4371 (11 bytes, column 34, rows 179-189)"]
-fn the_word_291b_breaks_the_ride_at_frame_4371() {
-    let (frames, pc, touched) = board_ride_from_seed(0x291b, 6_200);
-    println!("unexpectedly clean: exit frame {frames} at {pc:#06x}, bytes touched {touched}");
 }

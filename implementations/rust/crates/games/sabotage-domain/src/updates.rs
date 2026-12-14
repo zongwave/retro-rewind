@@ -818,26 +818,31 @@ pub const PARA_STOP_ROW: [u8; 16] = [
     0xb4, 0xaf, 0xaa, 0xa5, 0xa0, 0x9b, 0x96, 0x91, 0x8c, 0x87, 0x82, 0x7d, 0x01, 0x02, 0x04, 0x08,
 ];
 
-/// `$4B38`: the row the collateral branch paints its own body sprite at —
-/// `LDA/DEC $43E5,X` leaves the dug height in `A`, `TAY`/`DEY` step one above
-/// it, and `LDX $4D4A,Y` reads the stop-row table with a **byte** index. That
-/// makes the read wrap for a column at height 1: `Y` becomes `$FF`, the address
-/// is `$4D4A + $FF` = `$4DE9`, and the byte there is entry 139 of the `$4D5E`
-/// hires row-hi table rather than a stop row. The wrap is the machine's, so it
-/// is reproduced rather than clamped: the sprite lands high in the page, which
-/// is exactly the smear a crash at a flat column leaves behind.
+/// `$4B38`: the row the collateral branch merges its own body sprite at, given
+/// the ground height the record **found** (`$4B22`'s load, before the dig).
 ///
-/// Heights at or past the 16-entry table are outside the `ParaWorld` contract
-/// (the same bound [`update_paras`] asserts for the landing check itself), so
-/// the two arms below are the only reachable ones.
-fn para_collateral_spray_row(dug: u8) -> u8 {
-    let index = dug.wrapping_sub(1);
-    match usize::from(index) {
-        row if row < PARA_STOP_ROW.len() => PARA_STOP_ROW[row],
-        // $4DE9 = $4D5E + 139.
-        0xff => crate::screen::HIRES_ROW_HI[139],
-        other => unreachable!("ground height {dug} indexes $4D4A+{other} past the table"),
-    }
+/// `DEC $43E5,X` at `$4B2F` is a read-modify-write on RAM: it lowers the ground
+/// column and leaves `A` holding what `$4B22` loaded, so `TAY`/`DEY` step off
+/// the **pre-dig** height and `LDX $4D4A,Y` reads the stop-row table with
+/// `height - 1` as a **byte** index — one table entry *shallower* than the dug
+/// height the branch stores back. Machine witness: seed `$291B`, frame 4371,
+/// column 34 at height 2 — `$4B38` leaves `X = $4D4A+1 = $AF` (175), so the body
+/// rows are 179-184. Reading `A` as the dug height instead (the earlier wording
+/// of this note) double-counts the step and puts the sprite one table entry —
+/// five pixel rows — too low, which is what broke the seed `$291B` board ride at
+/// that frame; the routine witness
+/// `the_collateral_spray_row_uses_the_pre_dig_height` (in `sabotage-semantic`'s
+/// `domain_para_landing_tests.rs`) pins the reading on the machine.
+///
+/// The index cannot run off the table: `$4B25` turns a zero-height column away
+/// before the dig, and heights at or past the 16 entries are outside the
+/// `ParaWorld` contract (the same bound [`update_paras`] asserts for the landing
+/// check itself), so `height - 1` is always `0..=14`.
+fn para_collateral_spray_row(height_found: u8) -> u8 {
+    let index = usize::from(height_found.wrapping_sub(1));
+    PARA_STOP_ROW.get(index).copied().unwrap_or_else(|| {
+        panic!("ground height {height_found} indexes $4D4A+{index} past the table")
+    })
 }
 
 /// The state the `$4ABE` landing branch touches beyond the para records.
@@ -1107,12 +1112,15 @@ fn update_paras_inner(
                     let mut collateral = None;
                     if ground_height != 0 && para.x != 16 && para.x != 21 {
                         // $4B2F-$4B3D collateral: the ground falls by one, the
-                        // branch paints one body sprite of its own ($7E is `$1`, so
+                        // branch merges one body sprite of its own ($7E is `$1`, so
                         // that store runs no collision check), then score and the
                         // first burst (the order is observable through the RNG).
+                        // The sprite row comes off the height the record *found*,
+                        // not the dug height: `DEC` leaves `A` untouched, so
+                        // `$4B32`/`$4B33` step from `ground_height`.
                         let dug = ground_height.wrapping_sub(1);
                         world.ground[column] = dug;
-                        collateral = Some(para_collateral_spray_row(dug));
+                        collateral = Some(para_collateral_spray_row(ground_height));
                         increase_para_score_with_page(&mut page, world);
                         spawn_para_shrapnel(world, para, 0);
                     }

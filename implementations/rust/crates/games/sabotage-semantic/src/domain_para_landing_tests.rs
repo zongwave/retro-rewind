@@ -19,7 +19,8 @@
 
 use crate::SemanticMachine;
 use sabotage_domain::{
-    update_paras, Bcd16, Para, ParaWorld, Shrapnel, GROUND_COLUMNS, PARA_SLOTS, SHRAPNEL_SLOTS,
+    hires_line, update_paras, update_paras_with_page, Bcd16, Para, ParaWorld, Screen, Shrapnel,
+    GROUND_COLUMNS, HIRES_PAGE_BASE, HIRES_PAGE_SIZE, PARA_SLOTS, SHRAPNEL_SLOTS,
 };
 
 const SENTINEL: u16 = 0x02ff;
@@ -382,4 +383,86 @@ fn a_far_para_leaves_the_world_alone() {
     assert_eq!(world.score, before_score, "score untouched");
     assert_eq!(world.rng, before_rng, "rng untouched");
     assert_eq!(world.cursor, before_cursor, "cursor untouched");
+}
+
+/// P94c: the collateral body at `$4B3D` merges at the row `$4B38` left in `X`,
+/// which is `PARA_STOP_ROW[height_found - 1]` — the height the record **found**
+/// at `$4B22`, not the dug height it stores back. `DEC $43E5,X` at `$4B2F` is a
+/// read-modify-write on RAM: it lowers the column and leaves `A` alone, so
+/// `TAY`/`DEY` step from the value the branch arrived with.
+///
+/// Three heights are run because the index is what is at stake: `height - 1`
+/// must be `0`, `1` and `5`, not `height - 2`. The `$291B` ride only ever
+/// reached `height = 2`, where a `height - 2` reading drops the body one table
+/// entry — five pixel rows — and that offset is what broke that ride's page at
+/// frame 4371 (column 34, rows 179-189). The `height = 1` case is what retires
+/// the same misreading's other consequence: with `A` believed to hold the dug
+/// height, `Y` becomes `$00 - 1`, so `$4B38` was thought to read `$4D4A + $FF`
+/// = `$4DE9`, a byte of the `$4D5E` hires row-hi table; the machine never gets
+/// there, because `$4B25` turns a zero-height column away **before** the dig and
+/// `$4B2F` does not change `A`, so the index cannot leave `0..=14`.
+///
+/// Each case is a routine-scope page differential: the record's own erase leg
+/// runs at `old_y = $A5`, so it owns rows 169-174 and no spray band here
+/// overlaps it, and the whole 8 KiB page must come back equal on both sides.
+#[test]
+fn the_collateral_spray_row_uses_the_pre_dig_height() {
+    /// `(height found at $4B22, first spray row)` — the second is
+    /// `PARA_STOP_ROW[height - 1] + 4`, the four `INX` of `$4BCB`.
+    const CASES: [(u8, u8); 3] = [(1, 184), (2, 179), (6, 159)];
+    for (height, first_spray_row) in CASES {
+        let mut slots = inactive_slots();
+        slots[0] = Para {
+            status: 0xff,
+            old_status: 0xff,
+            x: 34,
+            // Post-motion y is $B0 + 3 = $B3 (free fall adds three): every
+            // height in `CASES` puts this column's stop row strictly below it
+            // (`$4B0D` compares against the *post*-motion record), so the
+            // record lands and the collateral branch runs.
+            y: 0xb0,
+            old_y: 0xa5,
+        };
+        let mut world = LandingWorld::new();
+        world.ground[34] = height;
+
+        let mut m = SemanticMachine::new();
+        seed_paras(&mut m, &slots);
+        world.seed_machine(&mut m);
+        for addr in HIRES_PAGE_BASE..HIRES_PAGE_BASE + HIRES_PAGE_SIZE as u16 {
+            m.poke(addr, 0);
+        }
+
+        run_routine(&mut m);
+        let machine_page: Vec<u8> = (HIRES_PAGE_BASE..HIRES_PAGE_BASE + HIRES_PAGE_SIZE as u16)
+            .map(|addr| m.peek(addr))
+            .collect();
+        // The two `increase_score` calls redraw the scoreboard digits, so the
+        // census stays inside the band the two sprite legs can reach.
+        let merged_rows: Vec<u8> = (150u8..192)
+            .filter(|&row| {
+                let addr = usize::from(hires_line(row) + 34 - HIRES_PAGE_BASE);
+                machine_page[addr] != 0
+            })
+            .collect();
+        let mut expected_rows: Vec<u8> = (169u8..=174)
+            .chain(first_spray_row..first_spray_row + 6)
+            .collect();
+        expected_rows.sort_unstable();
+        assert_eq!(
+            merged_rows, expected_rows,
+            "height {height}: column 34 rows the pass merged (169-174 is the erase leg)"
+        );
+
+        let mut expected = slots;
+        let mut screen = Screen::new();
+        update_paras_with_page(&mut expected, &mut world.para_world(), &mut screen);
+        assert_eq!(read_paras(&m), expected, "height {height}: para records");
+        world.assert_matches(&m, &format!("height {height}"));
+        assert_eq!(
+            machine_page.as_slice(),
+            screen.page(),
+            "height {height}: the whole 8 KiB page"
+        );
+    }
 }
