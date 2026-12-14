@@ -1,0 +1,359 @@
+{
+ "schema": "dd2-e2-roster/v1",
+ "tape": "tape_2p",
+ "frames": 11000,
+ "window": [
+  226,
+  232
+ ],
+ "staticFile": "p85_e2_static.json",
+ "readSites": [
+  100065,
+  104506,
+  130454,
+  98695,
+  98706,
+  98713,
+  98838,
+  98848,
+  98876,
+  98886,
+  98989,
+  99019,
+  99049
+ ],
+ "writeRoster": {
+  "ph$1fd9c sty $e2,X @oam_shadow_merge [own]": 13670,
+  "ph$1dedd sta $e7 @camera_scroll_metrics [scalar]": 7977,
+  "ph$1df25 sta $e6 @camera_scroll_metrics [scalar]": 7977,
+  "ph$1fce7 sta $e8 @e8_bit20_clear_fce3 [scalar]": 11,
+  "ph$1effc sta $e8 @attract_park_loop_ef1f [scalar]": 10,
+  "ph$1f02b sta $e8 @e8_mask_helpers_f027 [scalar]": 3,
+  "ph$1cdbe sta $e8 @cmd_script_exec_cd20 [scalar]": 2,
+  "ph$1d86f sta $e8 @e8_2bit_set_dead_d865 [scalar]": 2,
+  "ph$1f679 sta $00dc,X @zp_dc_clear_f675 [alias]": 2,
+  "ph$1c118 sta $e8 @boot_scroll_init_c020 [scalar]": 1,
+  "ph$1ff95 sta $e8 @soft_reset_ff85 [scalar]": 1,
+  "ph$1ffa4 stx $e7 @soft_reset_ff85 [scalar]": 1,
+  "ph$1ffa6 stx $e6 @soft_reset_ff85 [scalar]": 1,
+  "ph$1ffa8 stx $e5 @soft_reset_ff85 [scalar]": 1,
+  "ph$1ffaf sta $e4 @soft_reset_ff85 [scalar]": 1
+ },
+ "famCnt": {
+  "scalar": 15988,
+  "alias": 2,
+  "own": 13670
+ },
+ "aliasSites": {
+  "ph$1f679 sta $00dc,X @zp_dc_clear_f675": 2
+ },
+ "readRoster": {
+  "ph$1fd96 @oam_shadow_merge": 13670,
+  "ph$186e1 @slot_script_index_86df": 7930
+ },
+ "readSlot": {
+  "0": 10800,
+  "1": 10800
+ },
+ "srcTable": {
+  "ph$1c118": {
+   "kind": "rmwOra",
+   "val": 24,
+   "cap": null,
+   "src": null,
+   "zp": null,
+   "imm": null,
+   "path": null,
+   "dataHit": null
+  },
+  "ph$1cdbe": {
+   "kind": "rmwOra",
+   "val": 24,
+   "cap": null,
+   "src": null,
+   "zp": null,
+   "imm": null,
+   "path": null,
+   "dataHit": null
+  },
+  "ph$1d86f": {
+   "kind": "aluPath",
+   "val": null,
+   "cap": null,
+   "src": null,
+   "zp": null,
+   "imm": null,
+   "path": [
+    {
+     "op": "and",
+     "md": "i",
+     "val": 249,
+     "ip": "ph$1d86d",
+     "via": "fall",
+     "viaSite": "ph$1d86f"
+    },
+    {
+     "op": "ora",
+     "md": "i",
+     "val": 2,
+     "ip": "ph$1d867",
+     "via": "bne",
+     "viaSite": "ph$1d869"
+    }
+   ],
+   "dataHit": 377
+  },
+  "ph$1dedd": {
+   "kind": "copyAbs",
+   "val": null,
+   "cap": null,
+   "src": "ph$000d0",
+   "zp": null,
+   "imm": null,
+   "path": null,
+   "dataHit": null
+  },
+  "ph$1df25": {
+   "kind": "sbcZp",
+   "val": null,
+   "cap": null,
+   "src": null,
+   "zp": 42,
+   "imm": 239,
+   "path": null,
+   "dataHit": null
+  },
+  "ph$1effc": {
+   "kind": "aluPath",
+   "val": null,
+   "cap": null,
+   "src": null,
+   "zp": null,
+   "imm": null,
+   "path": [
+    {
+     "op": "eor",
+     "md": "i",
+     "val": 8,
+     "ip": "ph$1effa",
+     "via": "fall",
+     "viaSite": "ph$1effc"
+    }
+   ],
+   "dataHit": 448
+  },
+  "ph$1f02b": {
+   "kind": "aluPath",
+   "val": null,
+   "cap": null,
+   "src": null,
+   "zp": null,
+   "imm": null,
+   "path": [
+    {
+     "op": "and",
+     "md": "i",
+     "val": 231,
+     "ip": "ph$1f029",
+     "via": "fall",
+     "viaSite": "ph$1f02b"
+    },
+    {
+     "op": "ora",
+     "md": "i",
+     "val": 24,
+     "ip": "ph$1f030",
+     "via": "bne",
+     "viaSite": "ph$1f032"
+    },
+    {
+     "op": "and",
+     "md": "i",
+     "val": 239,
+     "ip": "ph$1f036",
+     "via": "jmp",
+     "viaSite": "ph$1f038"
+    },
+    {
+     "op": "ora",
+     "md": "i",
+     "val": 16,
+     "ip": "ph$1f03d",
+     "via": "bne",
+     "viaSite": "ph$1f03f"
+    },
+    {
+     "op": "and",
+     "md": "i",
+     "val": 247,
+     "ip": "ph$1f043",
+     "via": "jmp",
+     "viaSite": "ph$1f045"
+    },
+    {
+     "op": "ora",
+     "md": "i",
+     "val": 8,
+     "ip": "ph$1f04a",
+     "via": "bne",
+     "viaSite": "ph$1f04c"
+    }
+   ],
+   "dataHit": 445
+  },
+  "ph$1f679": {
+   "kind": "imm",
+   "val": 0,
+   "cap": null,
+   "src": null,
+   "zp": null,
+   "imm": null,
+   "path": null,
+   "dataHit": null
+  },
+  "ph$1fce7": {
+   "kind": "aluPath",
+   "val": null,
+   "cap": null,
+   "src": null,
+   "zp": null,
+   "imm": null,
+   "path": [
+    {
+     "op": "and",
+     "md": "i",
+     "val": 231,
+     "ip": "ph$1fce5",
+     "via": "fall",
+     "viaSite": "ph$1fce7"
+    },
+    {
+     "op": "ora",
+     "md": "i",
+     "val": 24,
+     "ip": "ph$1fcef",
+     "via": "bne",
+     "viaSite": "ph$1fcf1"
+    },
+    {
+     "op": "and",
+     "md": "i",
+     "val": 239,
+     "ip": "ph$1fcf5",
+     "via": "jmp",
+     "viaSite": "ph$1fcf7"
+    },
+    {
+     "op": "ora",
+     "md": "i",
+     "val": 16,
+     "ip": "ph$1fcfc",
+     "via": "bne",
+     "viaSite": "ph$1fcfe"
+    },
+    {
+     "op": "and",
+     "md": "i",
+     "val": 247,
+     "ip": "ph$1fd02",
+     "via": "jmp",
+     "viaSite": "ph$1fd04"
+    },
+    {
+     "op": "ora",
+     "md": "i",
+     "val": 8,
+     "ip": "ph$1fd09",
+     "via": "bne",
+     "viaSite": "ph$1fd0b"
+    }
+   ],
+   "dataHit": 445
+  },
+  "ph$1fd9c": {
+   "kind": "yFromE0",
+   "val": null,
+   "cap": "ph$1fd93",
+   "src": null,
+   "zp": null,
+   "imm": null,
+   "path": null,
+   "dataHit": null
+  },
+  "ph$1fde8": {
+   "kind": "padAlias",
+   "val": null,
+   "cap": null,
+   "src": null,
+   "zp": null,
+   "imm": null,
+   "path": null,
+   "dataHit": null
+  },
+  "ph$1ff95": {
+   "kind": "imm",
+   "val": 6,
+   "cap": null,
+   "src": null,
+   "zp": null,
+   "imm": null,
+   "path": null,
+   "dataHit": null
+  },
+  "ph$1ffa4": {
+   "kind": "fillX",
+   "val": null,
+   "cap": null,
+   "src": null,
+   "zp": null,
+   "imm": null,
+   "path": null,
+   "dataHit": null
+  },
+  "ph$1ffa6": {
+   "kind": "fillX",
+   "val": null,
+   "cap": null,
+   "src": null,
+   "zp": null,
+   "imm": null,
+   "path": null,
+   "dataHit": null
+  },
+  "ph$1ffa8": {
+   "kind": "fillX",
+   "val": null,
+   "cap": null,
+   "src": null,
+   "zp": null,
+   "imm": null,
+   "path": null,
+   "dataHit": null
+  },
+  "ph$1ffaf": {
+   "kind": "imm",
+   "val": 255,
+   "cap": null,
+   "src": null,
+   "zp": null,
+   "imm": null,
+   "path": null,
+   "dataHit": null
+  }
+ },
+ "loadSites": [
+  "ph$1dedd",
+  "ph$1df25"
+ ],
+ "aluLoadHits": {
+  "ph$1d86d": 2,
+  "ph$1effa": 10,
+  "ph$1f030": 1,
+  "ph$1f04a": 2,
+  "ph$1fce5": 7,
+  "ph$1fcef": 1,
+  "ph$1fcfc": 1,
+  "ph$1fd09": 2
+ },
+ "unknown": []
+}

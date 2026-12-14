@@ -1,0 +1,22 @@
+# P5b85 checksums（入库件 sha256 ＋ input: 行钉外部输入 sha256；由 evidence/p5b85_runs.sh ①⑧ 步消费）
+b0afa377c8b0d7dd4fa9b6d6d832c84e8a6f5ab5b4abe87d3d5045f455b1c5c7  tools/p85_e2_static.js
+99ad971b3e20e789f8f9ddd6e8a044863b25df4e88661a4b94e711c7ac44b4bd  tools/p85_e2_writes.js
+31e0fdd1fb42bda3755c73ee3bb5d72c331ab5b975ed078e08217e3f85d17c9a  evidence/p85_e2_static.json
+27892e50eebfeff4532cce77ed81a08474014964828993a8439d22aaf136fc95  evidence/p85_attribute.py
+e40ca4f59a7d79792b5258d67b2f57190964bd83fa4156c5663e377b9725e1e0  evidence/p85_battery.py
+aa7889f162760dcc35404931c5d941e93a0366e4275d728113ee60040d284ac7  evidence/p5b85_runs.sh
+e6b33e395bbd6f63e37a538d04e30187f0717492f137ebaa461c50a9ae1342e9  evidence/p5b85_e2_static.md
+f6556b5d0a90c2facc3b89397506d3f3414f3d1c70cf4dee4f8f4f4fcb4e012e  evidence/p85_roster_tape_advL4.json
+fc747241cf837b563900a5a888c0fad66c18d754f57fae41b208ec9f2d60d158  evidence/p85_roster_tape_play_l12.json
+06ba1e90858c69c8599af7ef34a82bcb62e409c9aa71608da1523cd0febfb68c  evidence/p85_roster_tape_2p.json
+da4b88680e6b16ce03b001f7a177e1c44e9238e69437e6d2649a4c21c52d68c3  evidence/p85_judge_out.txt
+809971fc3744fd20d84921e5aabe63a95cff1aa5ccfa3ec0186319f42f74abc4  evidence/p85_battery_out.txt
+input: 05fc7bc070c6597100e7ed8abffaed67454334dd77118f17c4569bc92a55c86a  x_tape_advL4.jsonl（tools/p85_e2_writes.js --tape tape_advL4 --frames 11200 现产；两跑逐字节同＝确定性钉值，11 MB 量级不入库）
+input: aef2bf6feae2289444e39d852659e73dd000a45b802f45ae12f24571ee958a15  x_tape_play_l12.jsonl（同上，--frames 13200）
+input: edbd488def7ea6fdfe6771028ec89c2cad4aa83e688008a482e0b0d531120e9e  x_tape_2p.jsonl（同上，--frames 11000）
+input: 63a578323e0cacae808f282c481ac365d296c00c793ee3023c5374b79a0964b4  ylet_tape_advL4.jsonl（跨工具证人档＝tools/p84_ylet_writes.js --tape tape_advL4 --frames 11200 现产，不入库；sha 与 p5b84_checksums.txt 的钉值逐字相同＝两批之间 P5b84 的采集器与带子都没漂移）
+input: 6ef9402a2393192c4f739d1fd59a664fdd9a6ac632f02103107135674e5625e1  ylet_tape_play_l12.jsonl（同上，--frames 13200）
+input: 61a2ada783893384650ac9b1fe43287423ac184ff5e52bbd4e1207cefb3ac557  ylet_tape_2p.jsonl（同上，--frames 11000）
+input: 42c633e4d96260e2d47afd8ae9ce59dace4359aada270dd27b5a22a2bd6e3831  tapes/tape_advL4.json（录像带原件，①步按本行校验）
+input: 691ef77ce56645fe7b559ea00f361f9c6fa3ba504ea0aeb476b9af8a10f2919a  tapes/tape_play_l12.json（同上）
+input: 4f5aaf2580131a5b3a8b64c41f7a2d995385e7b4af2930b3c26b20deb36e602b  tapes/tape_2p.json（同上）

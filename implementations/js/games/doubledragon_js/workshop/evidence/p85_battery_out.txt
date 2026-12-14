@@ -1,0 +1,26 @@
+BASE     judge  base      绿
+CAUGHT   judge  droprow   ['[tape_advL4] L0 流序号连续（事件 73462 条，洞 1）']
+CAUGHT   judge  dropL     ['[tape_advL4] L2 内存源腿每笔都有装填时刻证人（缺席 1）']
+CAUGHT   judge  dropR     ['[tape_advL4] L4 恒等 [R]@ph$1fd96(15913) == own [W](15914)']
+CAUGHT   judge  dropw     ['[tape_advL4] L3 恒等 [L]@ph$1fd93(15914) == own [W](15913)']
+CAUGHT   judge  lvalpoison ['[tape_advL4] L2 值源独立复算 值不符=0（复算 27400 笔，无证人 0 笔）']
+CAUGHT   judge  chanfix   ['[tape_advL4] L1 形态独立重算==事件 chan（不符 1）']
+CAUGHT   judge  ipswap    ['[tape_advL4] L1 名册未覆盖写手=0（本站写手 16 站）']
+CAUGHT   judge  vpoison   ['[tape_advL4] L2 值源独立复算 值不符=0（复算 27400 笔，无证人 0 笔）']
+CAUGHT   judge  curpoison ['[tape_advL4] L4 [R].cur == 重放现场值（不符 1）']
+CAUGHT   judge  tailpoison ['[tape_advL4] L2 共享尾写值必落在名册入边的变换集合内（越界 1）']
+CAUGHT   judge  sd0poison ['[tape_advL4] L2 标量腿写时刻快照==装填证人（不符 1）']
+REGISTER judge  vpoison-nol2 摘一条腿另一条仍红：['[tape_advL4] L4 [R].lastW/lastV == 判据重放的最近一笔（不符 1／[R] 18769）']
+REGISTER judge  vpoison-nol4 摘一条腿另一条仍红：['[tape_advL4] L2 值源独立复算 值不符=0（复算 27400 笔，无证人 0 笔）']
+REGISTER judge  dropL-nol2 摘一条腿另一条仍红：['[tape_advL4] L3 恒等 [L]@ph$1fd93(15913) == own [W](15914)']
+REGISTER judge  chanfix-nochan 摘腿后确实转绿（这条腿不是摆设）
+CAUGHT   tool   tool-scan1 ['[tape_advL4] L1 反解未决=0（[W] 15138 笔）']
+CAUGHT   tool   tool-dropread ['[tape_advL4] L4 恒等 [R]@ph$1fd96(0) == own [W](8156)']
+CAUGHT   tool   tool-noreads ['[tape_advL4] L4 恒等 [R]@ph$1fd96(0) == own [W](8156)']
+CAUGHT   tool   tool-nocap ['[tape_advL4] L2 内存源腿每笔都有装填时刻证人（缺席 15098）']
+VACUOUS  tool   tool-nounk 流与干净档逐字节相同＝按构造看不见
+VACUOUS  tool   tool-nopoke 流与干净档逐字节相同＝按构造看不见
+CAUGHT   judge  e2poison  ['[tape_advL4] X 跨工具证人 X1：p84 的 e2 == p85 重放现值（比对 2828 笔，不符 1）']
+REGISTER judge  e2poison-nocross 摘腿后确实转绿（这条腿不是摆设）
+[电池] BASE=1 CAUGHT=16 REGISTER=5 VACUOUS=2
+[结论] BAD/MISSED=0

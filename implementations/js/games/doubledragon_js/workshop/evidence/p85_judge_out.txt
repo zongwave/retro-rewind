@@ -1,0 +1,117 @@
+── 汇总 ──
+三带合计 {"L": 89632, "R": 62502, "W": 89876, "own": 48068}
+  tape_advL4 {"L": 27294, "R": 18769, "W": 27400, "nowrite": 0, "own": 15914, "rdSites": 6, "rosterSt": 15, "tail": {"ph$1d86f+True": 2, "ph$1effc+True": 10, "ph$1f02b+True": 13, "ph$1fce7+True": 50}}
+  tape_play_l12 {"L": 32714, "R": 22133, "W": 32816, "nowrite": 0, "own": 18484, "rdSites": 5, "rosterSt": 15, "tail": {"ph$1d86f+True": 2, "ph$1effc+True": 10, "ph$1f02b+True": 13, "ph$1fce7+True": 47}}
+  tape_2p {"L": 29624, "R": 21600, "W": 29660, "nowrite": 0, "own": 13670, "rdSites": 2, "rosterSt": 15, "tail": {"ph$1d86f+True": 2, "ph$1effc+True": 10, "ph$1f02b+True": 3, "ph$1fce7+True": 11}}
+PASS [tape_advL4] L0 meta 首行＋schema
+PASS [tape_advL4] L0 meta tape/frames 与带配置对（tape_advL4/11200）
+PASS [tape_advL4] L0 窗口 $E2..$E8
+PASS [tape_advL4] L0 读站表 13 站入档
+PASS [tape_advL4] L0 流序号连续（事件 73463 条，洞 0）
+PASS [tape_advL4] L0 事件类型只有 W/L/R（杂类 []）
+PASS [tape_advL4] L0 帧号不越界（max f=11199 < 11200）
+PASS [tape_advL4] L1 反解未决=0（[W] 27400 笔）
+PASS [tape_advL4] L1 名册未覆盖写手=0（本站写手 15 站）
+PASS [tape_advL4] L1 事件 txt/例程名 == 名册同行（不符 0）
+PASS [tape_advL4] L1 事件 chan == 名册同行（不符 0）
+PASS [tape_advL4] L1 形态独立重算==事件 chan（不符 0）
+PASS [tape_advL4] L1 slot==addr−$E2（不符 0）
+PASS [tape_advL4] L1 写地址全在窗口内（越界 0）
+PASS [tape_advL4] L2 每笔非 poke 写都有值源模型（缺口 0／可算 27400）
+PASS [tape_advL4] L2 内存源腿每笔都有装填时刻证人（缺席 0）
+PASS [tape_advL4] L2 值源独立复算 值不符=0（复算 27400 笔，无证人 0 笔）
+PASS [tape_advL4] L2 共享尾写值必落在名册入边的变换集合内（越界 0）
+PASS [tape_advL4] L2 两套模型（采集器 SRC／判据复算）预测逐笔相符（不符 0）
+PASS [tape_advL4] L2 标量腿写时刻快照==装填证人（不符 0）
+PASS [tape_advL4] L3 own 笔 slot∈{0,1} 且 kx==slot（不符 0／own 15914）
+PASS [tape_advL4] L3 恒等 [L]@ph$1fd93(15914) == own [W](15914)
+PASS [tape_advL4] L3 别名腿站＋笔数==名册（流 {'ph$1f679': 2}／名册 {'ph$1f679': 2}）
+PASS [tape_advL4] L3 别名腿都是变址写（不符 0）
+PASS [tape_advL4] L4 [R].lastW/lastV == 判据重放的最近一笔（不符 0／[R] 18769）
+PASS [tape_advL4] L4 [R].cur == 重放现场值（不符 0）
+PASS [tape_advL4] L4 gap== 重算的读前已改写笔数（不符 0）
+PASS [tape_advL4] L4 有写手的读全部 gap==0（读到的就是最近一笔）
+PASS [tape_advL4] L4 恒等 [R]@ph$1fd96(15914) == own [W](15914)
+[OBS] [tape_advL4] L4 无写手可读 0 笔（单列，不判红）；读站实际执行 6/13 站
+PASS [tape_advL4] X 跨工具证人 X1：p84 的 e2 == p85 重放现值（比对 2828 笔，不符 0）
+PASS [tape_advL4] X 跨工具证人 X1 比对笔数>0（2828）
+PASS [tape_advL4] X 跨工具证人 X2：p84 [K] 与 p85 [R]@ph$186e1 的 (帧,槽) 集合双向恒等（不对称 0）
+PASS [tape_advL4] X 跨工具证人 X2 配对唯一（同 (帧,槽) 出现多笔 0）
+PASS [tape_advL4] X 跨工具证人 X2：邻指令同格取值相等（比对 2828 笔，不符 0）
+[OBS] [tape_advL4] X 比对 X1 2828 笔（该格未被 p85 写过 0）／X2 2828 对；p84 带 e2 被剔除的行 6441（全是 W）
+[OBS] [tape_advL4] X2 两挂点 ic 间隔分布 [(1, 2826), (508, 1), (1067, 1)]（间隔>1＝两条指令之间被 NMI/IRQ 隔开）
+PASS [tape_play_l12] L0 meta 首行＋schema
+PASS [tape_play_l12] L0 meta tape/frames 与带配置对（tape_play_l12/13200）
+PASS [tape_play_l12] L0 窗口 $E2..$E8
+PASS [tape_play_l12] L0 读站表 13 站入档
+PASS [tape_play_l12] L0 流序号连续（事件 87663 条，洞 0）
+PASS [tape_play_l12] L0 事件类型只有 W/L/R（杂类 []）
+PASS [tape_play_l12] L0 帧号不越界（max f=13199 < 13200）
+PASS [tape_play_l12] L1 反解未决=0（[W] 32816 笔）
+PASS [tape_play_l12] L1 名册未覆盖写手=0（本站写手 15 站）
+PASS [tape_play_l12] L1 事件 txt/例程名 == 名册同行（不符 0）
+PASS [tape_play_l12] L1 事件 chan == 名册同行（不符 0）
+PASS [tape_play_l12] L1 形态独立重算==事件 chan（不符 0）
+PASS [tape_play_l12] L1 slot==addr−$E2（不符 0）
+PASS [tape_play_l12] L1 写地址全在窗口内（越界 0）
+PASS [tape_play_l12] L2 每笔非 poke 写都有值源模型（缺口 0／可算 32816）
+PASS [tape_play_l12] L2 内存源腿每笔都有装填时刻证人（缺席 0）
+PASS [tape_play_l12] L2 值源独立复算 值不符=0（复算 32816 笔，无证人 0 笔）
+PASS [tape_play_l12] L2 共享尾写值必落在名册入边的变换集合内（越界 0）
+PASS [tape_play_l12] L2 两套模型（采集器 SRC／判据复算）预测逐笔相符（不符 0）
+PASS [tape_play_l12] L2 标量腿写时刻快照==装填证人（不符 0）
+PASS [tape_play_l12] L3 own 笔 slot∈{0,1} 且 kx==slot（不符 0／own 18484）
+PASS [tape_play_l12] L3 恒等 [L]@ph$1fd93(18484) == own [W](18484)
+PASS [tape_play_l12] L3 别名腿站＋笔数==名册（流 {'ph$1f679': 2}／名册 {'ph$1f679': 2}）
+PASS [tape_play_l12] L3 别名腿都是变址写（不符 0）
+PASS [tape_play_l12] L4 [R].lastW/lastV == 判据重放的最近一笔（不符 0／[R] 22133）
+PASS [tape_play_l12] L4 [R].cur == 重放现场值（不符 0）
+PASS [tape_play_l12] L4 gap== 重算的读前已改写笔数（不符 0）
+PASS [tape_play_l12] L4 有写手的读全部 gap==0（读到的就是最近一笔）
+PASS [tape_play_l12] L4 恒等 [R]@ph$1fd96(18484) == own [W](18484)
+[OBS] [tape_play_l12] L4 无写手可读 0 笔（单列，不判红）；读站实际执行 5/13 站
+PASS [tape_play_l12] X 跨工具证人 X1：p84 的 e2 == p85 重放现值（比对 3530 笔，不符 0）
+PASS [tape_play_l12] X 跨工具证人 X1 比对笔数>0（3530）
+PASS [tape_play_l12] X 跨工具证人 X2：p84 [K] 与 p85 [R]@ph$186e1 的 (帧,槽) 集合双向恒等（不对称 0）
+PASS [tape_play_l12] X 跨工具证人 X2 配对唯一（同 (帧,槽) 出现多笔 0）
+PASS [tape_play_l12] X 跨工具证人 X2：邻指令同格取值相等（比对 3530 笔，不符 0）
+[OBS] [tape_play_l12] X 比对 X1 3530 笔（该格未被 p85 写过 0）／X2 3530 对；p84 带 e2 被剔除的行 8227（全是 W）
+[OBS] [tape_play_l12] X2 两挂点 ic 间隔分布 [(1, 3530)]（间隔>1＝两条指令之间被 NMI/IRQ 隔开）
+PASS [tape_2p] L0 meta 首行＋schema
+PASS [tape_2p] L0 meta tape/frames 与带配置对（tape_2p/11000）
+PASS [tape_2p] L0 窗口 $E2..$E8
+PASS [tape_2p] L0 读站表 13 站入档
+PASS [tape_2p] L0 流序号连续（事件 80884 条，洞 0）
+PASS [tape_2p] L0 事件类型只有 W/L/R（杂类 []）
+PASS [tape_2p] L0 帧号不越界（max f=10999 < 11000）
+PASS [tape_2p] L1 反解未决=0（[W] 29660 笔）
+PASS [tape_2p] L1 名册未覆盖写手=0（本站写手 15 站）
+PASS [tape_2p] L1 事件 txt/例程名 == 名册同行（不符 0）
+PASS [tape_2p] L1 事件 chan == 名册同行（不符 0）
+PASS [tape_2p] L1 形态独立重算==事件 chan（不符 0）
+PASS [tape_2p] L1 slot==addr−$E2（不符 0）
+PASS [tape_2p] L1 写地址全在窗口内（越界 0）
+PASS [tape_2p] L2 每笔非 poke 写都有值源模型（缺口 0／可算 29660）
+PASS [tape_2p] L2 内存源腿每笔都有装填时刻证人（缺席 0）
+PASS [tape_2p] L2 值源独立复算 值不符=0（复算 29660 笔，无证人 0 笔）
+PASS [tape_2p] L2 共享尾写值必落在名册入边的变换集合内（越界 0）
+PASS [tape_2p] L2 两套模型（采集器 SRC／判据复算）预测逐笔相符（不符 0）
+PASS [tape_2p] L2 标量腿写时刻快照==装填证人（不符 0）
+PASS [tape_2p] L3 own 笔 slot∈{0,1} 且 kx==slot（不符 0／own 13670）
+PASS [tape_2p] L3 恒等 [L]@ph$1fd93(13670) == own [W](13670)
+PASS [tape_2p] L3 别名腿站＋笔数==名册（流 {'ph$1f679': 2}／名册 {'ph$1f679': 2}）
+PASS [tape_2p] L3 别名腿都是变址写（不符 0）
+PASS [tape_2p] L4 [R].lastW/lastV == 判据重放的最近一笔（不符 0／[R] 21600）
+PASS [tape_2p] L4 [R].cur == 重放现场值（不符 0）
+PASS [tape_2p] L4 gap== 重算的读前已改写笔数（不符 0）
+PASS [tape_2p] L4 有写手的读全部 gap==0（读到的就是最近一笔）
+PASS [tape_2p] L4 恒等 [R]@ph$1fd96(13670) == own [W](13670)
+[OBS] [tape_2p] L4 无写手可读 0 笔（单列，不判红）；读站实际执行 2/13 站
+PASS [tape_2p] X 跨工具证人 X1：p84 的 e2 == p85 重放现值（比对 7930 笔，不符 0）
+PASS [tape_2p] X 跨工具证人 X1 比对笔数>0（7930）
+PASS [tape_2p] X 跨工具证人 X2：p84 [K] 与 p85 [R]@ph$186e1 的 (帧,槽) 集合双向恒等（不对称 0）
+PASS [tape_2p] X 跨工具证人 X2 配对唯一（同 (帧,槽) 出现多笔 0）
+PASS [tape_2p] X 跨工具证人 X2：邻指令同格取值相等（比对 7930 笔，不符 0）
+[OBS] [tape_2p] X 比对 X1 7930 笔（该格未被 p85 写过 0）／X2 7930 对；p84 带 e2 被剔除的行 15900（全是 W）
+[OBS] [tape_2p] X2 两挂点 ic 间隔分布 [(1, 7930)]（间隔>1＝两条指令之间被 NMI/IRQ 隔开）
+[结论] FAIL=0
