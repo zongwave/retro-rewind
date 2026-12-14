@@ -11,6 +11,7 @@
 - **没证**：paddle 轴的 `paddle_count`（非 parked 需前端时序模型，`device_readings` 直接断言拒绝）；`$C010` 由帧体哪条腿读的没量（本批只要求"每帧恰好一次 `$5DEA` 到访"）；被拒开火是否武装声音对（`$5E69` 尾在 `$5DFF` 之后 ⇒ 静态推论"不武装"，**未测**）；paddle 开火按钮那条腿仍属 `domain_button_tests`；本批无重启边界（属 `domain_game_restart_tests`）。
 - **门禁**：fmt `--check` 净／clippy 两 crate 我名下 0／**domain 350**／**semantic 431 pass＋13 ignored**（P77y 新增 3 条）／`golden`·`smoke`·`tape_digest` 各 1。远端 SHA 见 tmux。
 - **勘正口径**：用户提示的"screen.rs 顶部仍写 160-byte pair"经核**不存在**——第 31 行已是 `192-byte pair at $4D5E/$4E1E`；文件内余下的 160 全是历史叙述（P72a 的误判、P72b 把深行当越界），不属陈旧断言。
+- **仓库根目录悬挂件处置（协调者点名）**：`sabotage-p59-domain.patch … sabotage-p67-domain.patch` 九个导出快照**不入仓库**——它们是我早期跨会话搬运用的中间产物，内容对应的 commit 全在 `origin/main` 上，入库只会留一份会过期的第二真相。已移出共享工作区到 `/tmp/apple-patch-archive/`（本机留档，机器重启即失，需要时从历史重导），共享根目录不再有 sabotage 名下的未跟踪文件。
 - **下一刀候选**：① 反用注入实验，把 P77x 的 17,383 vs 17,264 页面残差归到具体存活项；② pageless 场景族逐条接页（`$5491` shrapnel-para、para 家族、`check_fall_hit` 标记链），**指标＝页面残差下降**；③ 把本批的"腿内采样"量具用于擦腿/画腿，检查是否存在"轨迹对上了、画腿没跑"的静默跳腿。
 
 ## 2026-12-14 P77x（**长程推到任意一局＋携带者勘正**）：五局四重启全骑到自然终局；重启留下的不是模式计数器，是 RNG 锁存
