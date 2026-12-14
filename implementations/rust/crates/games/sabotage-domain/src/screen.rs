@@ -188,9 +188,59 @@ pub static HIRES_ROW_LO: [u8; HIRES_ROWS] = [
 ///
 /// # Panics
 ///
-/// Panics when `row >= HIRES_ROWS` (192). Such a row would use the low table's own
-/// entries as a high byte and read a line nothing intends; the routine cannot
-/// produce one, because it retires the shell at `y_hi >= $BE` (190) first.
+/// Panics when `row >= HIRES_ROWS` (192), because every caller of this form is a
+/// routine that retires the record first — `update_shells` stops at
+/// `y_hi >= $BE` (190) before its pixel pass. A row past the table is **not** a
+/// bus error and not a garbage pointer: the two tables butt together
+/// (`$4D5E + 192 == $4E1E == $4EDE - 192`), so the machine keeps reading real
+/// bytes and merges into a real address that is simply off the page. That read is
+/// [`line_address_raw`], which [`Screen::shrapnel_pass`] uses because the shrapnel
+/// frame is five rows tall and the `$53E0` retirement lets it reach the table's
+/// last rows with a row or two already past it.
+/// The machine's row-address law, **unclamped** — `$5439 LDA $4D5E,X` /
+/// `$543E LDA $4E1E,X`, which index the two line tables with a record's row byte
+/// and never range-check it.
+///
+/// A row at or past [`HIRES_ROWS`] is therefore not an overrun the 6502 notices:
+/// the high byte keeps walking into the **low** table (because `$4D5E + 192 ==
+/// $4E1E`) and the low byte into the `$4EDE` pixel-to-column table (because
+/// `$4E1E + 192 == $4EDE`). The pair still names a real address, and the merge
+/// still writes there — it is simply no longer a line of the HIRES page. Whether
+/// the address is on the page is a question the caller has to ask, which is what
+/// [`is_hires_address`] is for; [`Screen::shrapnel_pass`] and
+/// [`Screen::shrapnel_gate`] ask it per row, because a fragment retiring at the
+/// bottom edge (`$53E0` retires at `y >= $BE` = 190 while the frame is five rows
+/// tall) reaches the last four rows of the table with the fifth already past it.
+///
+/// This is the read a shell never performs — `update_shells` retires at
+/// `y_hi >= $BE` before its own pixel pass — and one the shrapnel frame does
+/// perform in natural play, which is why it lives beside [`hires_line`] instead
+/// of replacing it.
+pub fn line_address_raw(row: u8) -> u16 {
+    let index = usize::from(row);
+    let (hi, lo) = if index < HIRES_ROWS {
+        (HIRES_ROW_HI[index], HIRES_ROW_LO[index])
+    } else {
+        let over = index - HIRES_ROWS;
+        (
+            HIRES_ROW_LO[over],
+            crate::rules::x_pixel_to_column(
+                u16::try_from(over).expect("a row byte overshoots the table by at most 63"),
+            ),
+        )
+    };
+    u16::from(hi) << 8 | u16::from(lo)
+}
+
+/// Whether an address the machine computed lands on this page (`$2000..=$3FFF`).
+///
+/// Off-page is not "nowhere": the 6502 still reads and writes that RAM. It is
+/// only off-page for [`Screen`], which carries the page and nothing else.
+#[must_use]
+pub const fn is_hires_address(addr: u16) -> bool {
+    addr >= HIRES_PAGE_BASE && addr < HIRES_PAGE_BASE + HIRES_PAGE_SIZE as u16
+}
+
 pub fn hires_line(row: u8) -> u16 {
     assert!(
         (row as usize) < HIRES_ROWS,
@@ -645,19 +695,18 @@ impl Screen {
     ///
     /// # Panics
     ///
-    /// Panics when the frame's last row leaves the line table
-    /// (`row + 4 >= HIRES_ROWS`) or when `color_set` puts the mask index
-    /// past [`crate::rules::SHRAPNEL_COLOR_MASKS`]. The machine guards
-    /// neither — `$5439`/`$543e` index the row tables with the `$84` byte
-    /// register — but the `$53E0`/`$53F0` retirement and the spawner's
-    /// `COLOR_SETS` keep real records inside both. A left column of 39 is
-    /// **not** a panic: the right byte lands at `line + 40`, inside the page
-    /// like any other byte (same law as [`Self::bomb_pass`]).
+    /// Panics only when `color_set` puts the mask index past
+    /// [`crate::rules::SHRAPNEL_COLOR_MASKS`] — the spawner's `COLOR_SETS` keep
+    /// real records inside it. Rows are **not** a panic: `$5439`/`$543E` index
+    /// the row tables with the `$84` byte register and never check it, so a frame
+    /// at the bottom edge walks off the table through [`line_address_raw`] and the
+    /// rows whose address leaves the page merge nowhere this page can see. That
+    /// is the natural-play case the `$53E0` bottom retirement (`y >= $BE` with a
+    /// five-row frame) actually produces; P77g found it by hanging the legs in a
+    /// frame and letting eight natural seeds run. A left column of 39 is
+    /// **not** a panic either: the right byte lands at `line + 40`, inside the
+    /// page like any other byte (same law as [`Self::bomb_pass`]).
     pub fn shrapnel_pass(&mut self, row: u8, col: u8, bits: &[u8; 10], color_set: u8) -> bool {
-        assert!(
-            usize::from(row) + 4 < HIRES_ROWS,
-            "a frame whose top row is {row} runs off the {HIRES_ROWS}-row line table"
-        );
         let base = usize::from(col & 1) + usize::from(color_set);
         assert!(
             base + 1 < crate::rules::SHRAPNEL_COLOR_MASKS.len(),
@@ -670,15 +719,77 @@ impl Screen {
         let mut touched = false;
         for (row_off, pair) in bits.as_chunks::<2>().0.iter().enumerate() {
             let offset = u8::try_from(row_off).expect("five rows per frame");
-            let line = hires_line(row + offset);
+            // `$5443 INC $84` bumps a byte, so the fifth row of a frame at the
+            // very bottom wraps exactly the way the machine's does.
+            let line = line_address_raw(row.wrapping_add(offset));
             for (side, &byte) in pair.iter().enumerate() {
                 let side = u8::try_from(side).expect("two bytes per row");
                 let masked = byte & masks[usize::from(side)];
+                let addr = line.wrapping_add(u16::from(col) + u16::from(side));
+                if !is_hires_address(addr) {
+                    // Past the table the merge still happens — into RAM that is
+                    // not this page. `Screen` carries the page, so the page's
+                    // bytes and the attribution both stop here; see the module
+                    // note on `line_address_raw`.
+                    continue;
+                }
                 touched |= masked != 0;
-                self.xor_draw(line + u16::from(col) + u16::from(side), &[masked]);
+                self.xor_draw(addr, &[masked]);
             }
         }
         touched
+    }
+
+    /// `$5460-$548x`: the shrapnel fragment\'s collision gate — the same
+    /// 5 rows x 2 columns frame as [`Screen::shrapnel_pass`], asked as a
+    /// question instead of a merge:
+    /// `any(bits[k] & $7F & page[row + k / 2][col + k % 2])`.
+    ///
+    /// Two differences from the merge matter, and both are the machine\'s:
+    ///
+    /// - the mask is **`$7F`**, not the `$5646` colour masks and not "no mask".
+    ///   The gate leg drops the colour bit before the AND, so a fragment whose
+    ///   merge would be masked away entirely can still open the gate, and a
+    ///   page byte lit only in bit 7 does not open it. That is the same split
+    ///   the module doc records for the bomb family\'s two contact tests;
+    ///   [`Screen::strip_hits`] is the linear-strip form of this question, and
+    ///   this is the form whose addresses step a **row** every two bytes.
+    /// - `bits` is the **unmasked** `$76` window — what `$5402` copied — because
+    ///   the colour masks are applied inside `$5420`, after the gate has already
+    ///   answered.
+    ///
+    /// The gate is read-only: it answers and changes nothing, which is why the
+    /// frame can ask it while holding the page mutably for the legs.
+    ///
+    /// # Panics
+    ///
+    /// Rows are not a panic, exactly as in [`Screen::shrapnel_pass`]: a row past
+    /// the line table reads a [`line_address_raw`] address, and the ones that
+    /// leave the page answer "dark" because `Screen` carries no other RAM (an
+    /// open item, pinned by behaviour in the eight-seed page sweep). Column 39 is
+    /// not a panic — the right byte reads `line + 40`, inside the page.
+    pub fn shrapnel_gate(&self, row: u8, col: u8, bits: &[u8; 10]) -> bool {
+        for (row_off, pair) in bits.as_chunks::<2>().0.iter().enumerate() {
+            let offset = u8::try_from(row_off).expect("five rows per frame");
+            let line = line_address_raw(row.wrapping_add(offset));
+            for (side, &byte) in pair.iter().enumerate() {
+                let side = u8::try_from(side).expect("two bytes per row");
+                let addr = line.wrapping_add(u16::from(col) + u16::from(side));
+                if !is_hires_address(addr) {
+                    // The gate reads RAM off the page for those rows, and
+                    // `Screen` does not carry it. Answering "dark" is the
+                    // modelling choice, and it is pinned by behaviour rather than
+                    // assumed: `page_carrying_frame_closes_the_bomb_contact_family`
+                    // walks eight natural seeds where this happens and no gate
+                    // answer diverges. Recorded as an open item in the HANDOFF.
+                    continue;
+                }
+                if self.byte_at(addr) & 0x7f & byte != 0 {
+                    return true;
+                }
+            }
+        }
+        false
     }
 
     /// `$5C12-$5C9B`: one scoreboard pass — four BCD digits XORed into rows

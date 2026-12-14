@@ -101,7 +101,7 @@
 //! keeps the motion-only slice and registers the difference.
 
 use crate::input::{check_button_step, turret_input_step, ButtonWorld, GunInput, TurretInputWorld};
-use crate::rules::{gun_turn_step, promote_high_score, FLIER_SUB_IMAGE};
+use crate::rules::{gun_turn_step, promote_high_score, FLIER_BMP_WINDOW, FLIER_SUB_IMAGE};
 use crate::screen::Screen;
 use crate::sound::{advance_sound, SoundGate};
 use crate::state::{DomainSnapshot, BOMB_SLOTS, FLIER_SLOTS};
@@ -109,9 +109,10 @@ use crate::updates::{
     bomb_detonation_step, bomb_frame_with_screen, check_sabotage, fire_shell_step, frame_head_step,
     gun_timer_step, update_bomb_drop, update_bombs, update_flier_create, update_fliers,
     update_para_drop, update_paras, update_shells, update_shells_with_page_and_tails,
-    update_shrapnel, BombDetonationWorld, BombScreenFrame, FireWorld, FrameHeadWorld,
-    GunTimerOutcome, GunTimerWorld, ParaDropWorld, ParaWorld, ShellCollisionWorld, ShellTailReport,
-    ShellTails,
+    update_shrapnel, update_shrapnel_with_page_and_tails, BombDetonationWorld, BombScreenFrame,
+    FireWorld, FrameHeadWorld, GunTimerOutcome, GunTimerWorld, ParaDropWorld, ParaWorld,
+    ShellCollisionWorld, ShellTailReport, ShellTails, ShrapnelPageWorld, ShrapnelTailReport,
+    ShrapnelTails,
 };
 
 /// Advance the domain model by one fixed-step frame.
@@ -218,12 +219,15 @@ use crate::updates::{
 /// for it — that is what makes the probe *fresh* inside the frame (see
 /// [`update_shells_with_page_and_tails`]).
 ///
-/// `flier_bitmaps` is the one input the page itself does not contain. The
-/// shell's flier parity test (`$68C2-$68D8`) reads the **sprite bytes** of each
-/// flier slot, addressed by `flier_addrs` (`$641F`) plus `flier_bmp_off`
-/// (`$6418`) indexed by the slot's `old_x_pixel`: RAM the domain does not model
-/// and cannot rebuild from the records. The caller resolves the four windows
-/// exactly as `$68C2-$68D8` does, before the frame.
+/// `flier_bitmaps` is the one input the page itself does not contain. Two
+/// parity tests read the **sprite bytes** of each flier slot, addressed by
+/// `flier_addrs` (`$641F`) plus `flier_bmp_off` (`$6418`) indexed by the slot's
+/// `old_x_pixel`: RAM the domain does not model and cannot rebuild from the
+/// records. The caller resolves the four windows once, in the **wide
+/// [`FLIER_BMP_WINDOW`]-byte form** the shrapnel test (`$5552`) walks; the
+/// shell's `$68C2-$68D8` test reads the [`FLIER_SUB_IMAGE`]-byte prefix of the
+/// same pointer, which `shell_flier_sub_images` takes. Pinned against RAM by
+/// `sabotage-semantic`'s `flier_windows::the_sub_image_is_the_prefix_the_shell_reads`.
 ///
 /// # Why there is no zero-filled default
 ///
@@ -235,19 +239,36 @@ use crate::updates::{
 pub struct PageFrame<'a> {
     /// The persisted `$2000-$3FFF` page.
     pub page: &'a mut Screen,
-    /// The four resolved `$68C2` flier sprite windows.
-    pub flier_bitmaps: &'a [[u8; FLIER_SUB_IMAGE]; FLIER_SLOTS],
+    /// The four resolved flier sprite windows, in the wide `$5552` form; the
+    /// shell's `$68C2` test reads their [`FLIER_SUB_IMAGE`]-byte prefix.
+    pub flier_bitmaps: &'a [[u8; FLIER_BMP_WINDOW]; FLIER_SLOTS],
 }
 
 /// The window table [`PageFrame::no_fliers`] stands on: no slot has a live
 /// record, so no window is ever read.
-static NO_FLIER_BITMAPS: [[u8; FLIER_SUB_IMAGE]; FLIER_SLOTS] = [[0; FLIER_SUB_IMAGE]; FLIER_SLOTS];
+static NO_FLIER_BITMAPS: [[u8; FLIER_BMP_WINDOW]; FLIER_SLOTS] =
+    [[0; FLIER_BMP_WINDOW]; FLIER_SLOTS];
+
+/// The shell's `$68C2-$68D8` parity window is the **prefix** of the wide
+/// `$5552` window: both routines form the same pointer and the sub-image walk
+/// stops after [`FLIER_SUB_IMAGE`] bytes. That equality is machine-pinned in
+/// `sabotage-semantic`'s `flier_windows` tests, so one resolved table feeds both
+/// legs of the frame instead of two tables that can disagree.
+fn shell_flier_sub_images(
+    windows: &[[u8; FLIER_BMP_WINDOW]; FLIER_SLOTS],
+) -> [[u8; FLIER_SUB_IMAGE]; FLIER_SLOTS] {
+    std::array::from_fn(|slot| {
+        let mut sub = [0u8; FLIER_SUB_IMAGE];
+        sub.copy_from_slice(&windows[slot][..FLIER_SUB_IMAGE]);
+        sub
+    })
+}
 
 impl<'a> PageFrame<'a> {
     /// The frame inputs for a caller that resolved the sprite windows from RAM.
     pub fn new(
         page: &'a mut Screen,
-        flier_bitmaps: &'a [[u8; FLIER_SUB_IMAGE]; FLIER_SLOTS],
+        flier_bitmaps: &'a [[u8; FLIER_BMP_WINDOW]; FLIER_SLOTS],
     ) -> Self {
         Self {
             page,
@@ -431,13 +452,13 @@ fn frame_body(
     // leaves it lit, because `$5FBB` writes the record only.
     match page_frame.as_mut() {
         Some(pf) => {
-            let flier_bitmaps = pf.flier_bitmaps;
+            let flier_bitmaps = shell_flier_sub_images(pf.flier_bitmaps);
             let page = &mut *pf.page;
             let mut world = ShellCollisionWorld {
                 paras: &mut snapshot.paras,
                 bombs: &mut snapshot.bombs,
                 fliers: &mut snapshot.fliers,
-                flier_bitmaps,
+                flier_bitmaps: &flier_bitmaps,
             };
             let mut tails = ShellTails {
                 shrapnel: &mut snapshot.shrapnel,
@@ -569,11 +590,42 @@ fn frame_body(
     // `$52EE` runs last in the machine's frame (inside `do_updates`, after
     // the `$412F` group), so it sees the fragments `update_paras` spawned
     // this frame — and the RNG they left behind — exactly like the machine.
-    update_shrapnel(
-        &mut snapshot.shrapnel,
-        &mut snapshot.rng_state,
-        snapshot.exploding_gun_counter,
-    );
+    // With a page in the frame (P77g) the routine runs **whole**: the `$52F2`
+    // erase pass over the `old_*` mirrors, then per slot the `$5402` reload,
+    // the `$5460` gate against the page the earlier slots have already drawn
+    // on, the para/flier parity legs and their tails (burst, score with its
+    // `$5C12` digit passes), the `$5362` draw and the physics. Without one it
+    // stays the P46 motion-only slice, which sees neither the page nor the
+    // collisions — that difference is a registered divergence, not a bug.
+    match page_frame.as_mut() {
+        Some(pf) => {
+            let flier_bitmaps = pf.flier_bitmaps;
+            let page = &mut *pf.page;
+            let mut world = ShrapnelPageWorld {
+                paras: &mut snapshot.paras,
+                fliers: &mut snapshot.fliers,
+                flier_bitmaps,
+            };
+            let mut tails = ShrapnelTails {
+                score: &mut snapshot.score,
+                shrapnel_cursor: &mut snapshot.shrapnel_cursor,
+                report: ShrapnelTailReport::default(),
+            };
+            update_shrapnel_with_page_and_tails(
+                &mut snapshot.shrapnel,
+                &mut snapshot.rng_state,
+                snapshot.exploding_gun_counter,
+                &mut world,
+                &mut tails,
+                page,
+            );
+        }
+        None => update_shrapnel(
+            &mut snapshot.shrapnel,
+            &mut snapshot.rng_state,
+            snapshot.exploding_gun_counter,
+        ),
+    }
 
     // `$4157-$415C`: the gun redraw — while the gun-destroy timer is zero the
     // machine calls `redraw_gun` (`$4624`), whose tail is `LDA $42EA; STA $42E9`:

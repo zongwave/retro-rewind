@@ -40,8 +40,8 @@ const BITMAP_ENTRY: u16 = 0x5402;
 /// `$5420`: the masked merge — a fused arm, one step per call.
 const MERGE_ENTRY: u16 = 0x5420;
 /// `$52EE`: the whole two-pass frame — also fused.
-const FRAME_ENTRY: u16 = 0x52ee;
-const RETURN_STUB: u16 = 0x0300;
+pub(crate) const FRAME_ENTRY: u16 = 0x52ee;
+pub(crate) const RETURN_STUB: u16 = 0x0300;
 const PULLED_RETURN: u16 = RETURN_STUB - 1;
 
 /// The shrapnel **field tables**: one 14-entry contiguous table per field
@@ -61,13 +61,13 @@ const T_OLD_Y: u16 = 0x58ce;
 const T_OLD_STATUS: u16 = 0x58dc;
 const T_OLD_COLOR: u16 = 0x58ea;
 /// Half-open span covering every field table (all 14 slots).
-const RECORD_SPAN: std::ops::Range<u16> = 0x5850..(0x58ea + 14);
+pub(crate) const RECORD_SPAN: std::ops::Range<u16> = 0x5850..(0x58ea + 14);
 
 /// `$42E4`: the RNG the frame advances per slot; `$42E8`: gun-exploding timer.
-const RNG: u16 = 0x42e4;
-const GUN_EXPLODING: u16 = 0x42e8;
+pub(crate) const RNG: u16 = 0x42e4;
+pub(crate) const GUN_EXPLODING: u16 = 0x42e8;
 
-fn step_until(m: &mut SemanticMachine, target: u16, cap: u32) -> u32 {
+pub(crate) fn step_until(m: &mut SemanticMachine, target: u16, cap: u32) -> u32 {
     let mut steps = 0u32;
     while m.cpu.pc != target {
         m.step();
@@ -82,7 +82,7 @@ fn step_until(m: &mut SemanticMachine, target: u16, cap: u32) -> u32 {
 }
 
 /// Stack a `jsr`-shaped return and park `pc` at `entry`.
-fn arm_call(m: &mut SemanticMachine, entry: u16) {
+pub(crate) fn arm_call(m: &mut SemanticMachine, entry: u16) {
     m.cpu.crashed = false;
     m.cpu.reset_pending = false;
     m.cpu.pending_nmi = false;
@@ -93,13 +93,13 @@ fn arm_call(m: &mut SemanticMachine, entry: u16) {
     m.cpu.pc = entry;
 }
 
-fn page_bytes(m: &SemanticMachine) -> Vec<u8> {
+pub(crate) fn page_bytes(m: &SemanticMachine) -> Vec<u8> {
     (0..HIRES_PAGE_SIZE)
         .map(|k| m.peek(HIRES_PAGE_BASE + k as u16))
         .collect()
 }
 
-fn dark_page(m: &mut SemanticMachine) {
+pub(crate) fn dark_page(m: &mut SemanticMachine) {
     for addr in HIRES_PAGE_BASE..HIRES_PAGE_BASE + HIRES_PAGE_SIZE as u16 {
         m.poke(addr, 0);
     }
@@ -159,7 +159,7 @@ fn sprite_assets_match_the_machine() {
 /// A page that is neither dark nor blank: high bits, palette bits, zeros and
 /// ones in a fixed mix, so masked-away bytes, `&$7f`-style accidents and the
 /// `$5646` masks are all exercised on real neighbours.
-fn pattern_byte(addr: u16) -> u8 {
+pub(crate) fn pattern_byte(addr: u16) -> u8 {
     let mixed = (addr as usize).wrapping_mul(2654435761);
     (mixed >> 13) as u8
 }
@@ -218,7 +218,7 @@ fn draw_shrap_frag_leg_matches_the_machine() {
 /// physics walks, and the fixture stays clear of the retired zones
 /// (`y + 4 < 192`, columns inside 1..=39).
 #[allow(clippy::too_many_arguments)]
-fn rec(
+pub(crate) fn rec(
     status: u8,
     color: u8,
     column: u8,
@@ -250,7 +250,7 @@ fn rec(
 /// **dead** record whose `old_status` still holds a picture (P77e's erase
 /// attribution), one erase/draw coincidence at the same place (net zero — the
 /// frame's idempotent pair), and blank slots that must still run their legs.
-fn fixture() -> [Shrapnel; SHRAPNEL_SLOTS] {
+pub(crate) fn fixture() -> [Shrapnel; SHRAPNEL_SLOTS] {
     let mut slots = [Shrapnel::default(); SHRAPNEL_SLOTS];
     slots[0] = rec(3, 3, 5, 2, 20, 4, 4, 7, 4, 24);
     slots[1] = rec(1, 4, 8, 0, 33, 1, 4, 8, 0, 33);
@@ -261,7 +261,7 @@ fn fixture() -> [Shrapnel; SHRAPNEL_SLOTS] {
     slots
 }
 
-fn poke_record(m: &mut SemanticMachine, index: usize, s: &Shrapnel) {
+pub(crate) fn poke_record(m: &mut SemanticMachine, index: usize, s: &Shrapnel) {
     let slot = index as u16;
     let mut field = |base: u16, value: u8| m.poke(base + slot, value);
     field(T_XLO, s.x_pixel_x8);

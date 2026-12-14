@@ -87,6 +87,8 @@ mod domain_shell_tests;
 mod domain_shrapnel_chain_tests;
 #[cfg(test)]
 mod domain_shrapnel_draw_tests;
+#[cfg(test)]
+mod domain_shrapnel_page_frame_tests;
 
 #[cfg(test)]
 mod domain_shrapnel_tests;

@@ -28,7 +28,7 @@
 //!    operand on the dirty page — the residual is the shrapnel drawer the domain
 //!    does not model, not a redraw bug, so the erase identity itself is pinned here.
 use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, quiet_input, seed_bomber_wave};
-use crate::flier_windows::flier_sub_images;
+use crate::flier_windows::flier_bmp_windows;
 use crate::{SemanticMachine, MAIN};
 use sabotage_domain::{
     hires_line, tick_with_screen, PageFrame, Screen, GUN_FIRST_COLUMN, GUN_FIRST_ROW, GUN_ROWS,
@@ -83,11 +83,11 @@ fn page_carrying_frame_closes_the_bomb_contact_family() {
         let mut exact_frames = 0u32;
         let mut domain_bytes = 0usize;
         let mut foreign_bytes = 0usize;
-        let mut domain_row_min = u16::MAX;
-        let mut domain_row_max = 0u16;
+        let mut debt_cells: std::collections::BTreeSet<(u16, usize)> =
+            std::collections::BTreeSet::new();
 
         for frame in 0..SPAN {
-            let windows = flier_sub_images(&mut |addr| m.peek(addr), &snap.fliers);
+            let windows = flier_bmp_windows(&mut |addr| m.peek(addr), &snap.fliers);
             let before = page.page().to_vec();
             {
                 let mut frame_page = PageFrame::new(&mut page, &windows);
@@ -114,9 +114,7 @@ fn page_carrying_frame_closes_the_bomb_contact_family() {
                 count += 1;
                 if touched[index] {
                     domain_bytes += 1;
-                    let row = rows[index].unwrap_or(u16::MAX);
-                    domain_row_min = domain_row_min.min(row);
-                    domain_row_max = domain_row_max.max(row);
+                    debt_cells.insert((rows[index].unwrap_or(u16::MAX), (index % 1024) / 40));
                 } else {
                     foreign_bytes += 1;
                 }
@@ -127,22 +125,37 @@ fn page_carrying_frame_closes_the_bomb_contact_family() {
                 first_diff.get_or_insert(frame);
             }
         }
+        // P77g's claim, one notch stronger than P77e's band exclusion. P77e could
+        // only say "whatever the domain owes sits on the bomb's own fall band, and
+        // never on a band an unmodelled drawer owns", because the fragment family
+        // painted nothing and its pixels counted as foreign. With the `$52EE` erase
+        // and draw legs in the frame the residual has a **shape**: every page byte
+        // the domain wrote and the machine still disagrees with lies in the
+        // six-row window of the one named drawer left outside the domain —
+        // `draw_gun_base $6C31`, the turret base on rows 169-174, columns 18-20.
+        // Nothing is owed on the rotor strip (5-12), the flier sprite strip
+        // (49-56), the scoreboard or the ground.
+        let outside_base: Vec<(u16, usize)> = debt_cells
+            .iter()
+            .filter(|(row, col)| !(169..=174).contains(row) || !(18..=20).contains(col))
+            .copied()
+            .collect();
         assert!(
-            domain_bytes > 0 && foreign_bytes > 5_000,
+            outside_base.is_empty(),
+            "seed {seed}: domain debt outside the `draw_gun_base` window: {outside_base:?}"
+        );
+        // The same collapse as a number. P77e measured 6,921-9,963 foreign bytes
+        // per seed across these 120 frames; the fragment painter now explains a
+        // slice of them, so the ceiling is the P77e floor. `foreign_bytes > 0`
+        // stays: the family is open (rotor, flier sprite, saboteur, base, ground
+        // and the text page are all still outside), and a future painter that
+        // regresses back above the old floor trips this line.
+        assert!(
+            domain_bytes > 0 && foreign_bytes > 0 && foreign_bytes < 6_921,
             "seed {seed}: domain_bytes={domain_bytes} foreign_bytes={foreign_bytes}"
         );
         assert_eq!(first_diff, Some(1), "seed {seed}");
         assert_eq!(exact_frames, 1, "seed {seed}");
-        // The debt stays clear of every band owned by an unmodelled drawer:
-        // the rotor strip (5-12), the flier sprite strip (49-56) and the turret
-        // base band (169-174, `draw_gun_base`). Whatever the domain owes sits on
-        // the bomb's own fall-to-ground band.
-        assert!(
-            (13..=48).chain(57..=168).any(|r| r == domain_row_min)
-                && (13..=48).chain(57..=168).any(|r| r == domain_row_max),
-            "seed {seed}: domain debt landed on an unmodelled drawer's band: \
-             {domain_row_min}..={domain_row_max}"
-        );
     }
 }
 
@@ -162,7 +175,7 @@ fn the_reshoot_page_oracle_blames_only_the_explode_overlay() {
         let mut page = Screen::from_page(&machine_page(&m)).expect("a page-sized buffer");
         // Frame 1 on a fresh quiet game: neither side has moved a pixel yet.
         let before_page = machine_page(&m);
-        let windows = flier_sub_images(&mut |addr| m.peek(addr), &snap.fliers);
+        let windows = flier_bmp_windows(&mut |addr| m.peek(addr), &snap.fliers);
         {
             let mut frame_page = PageFrame::new(&mut page, &windows);
             tick_with_screen(&mut snap, &mut frame_page, quiet_input());
@@ -189,7 +202,7 @@ fn the_reshoot_page_oracle_blames_only_the_explode_overlay() {
             let mut page = Screen::from_page(&machine_page(&m)).expect("a page-sized buffer");
             let before_page = machine_page(&m);
             let pre_timer = snap.exploding_gun_counter;
-            let windows = flier_sub_images(&mut |addr| m.peek(addr), &snap.fliers);
+            let windows = flier_bmp_windows(&mut |addr| m.peek(addr), &snap.fliers);
             {
                 let mut frame_page = PageFrame::new(&mut page, &windows);
                 tick_with_screen(&mut snap, &mut frame_page, quiet_input());
@@ -317,7 +330,7 @@ fn print_page_drift_histograms() {
         let mut touched = vec![false; SCREEN_LEN];
         let mut foreign_hist: BTreeMap<u16, usize> = BTreeMap::new();
         for _ in 0..SPAN {
-            let windows = flier_sub_images(&mut |addr| m.peek(addr), &snap.fliers);
+            let windows = flier_bmp_windows(&mut |addr| m.peek(addr), &snap.fliers);
             let before = page.page().to_vec();
             {
                 let mut frame_page = PageFrame::new(&mut page, &windows);

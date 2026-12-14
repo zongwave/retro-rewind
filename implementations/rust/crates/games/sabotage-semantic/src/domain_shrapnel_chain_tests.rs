@@ -68,26 +68,26 @@ const SHR_OLD_Y: u16 = 0x58ce;
 const SHR_OLD_STATUS: u16 = 0x58dc;
 const SHR_OLD_COLOR: u16 = 0x58ea;
 const SHR_FOOTPRINT: u16 = 14 * 12;
-const RNG_LO: u16 = 0x42e4;
-const RNG_HI: u16 = 0x42e5;
-const GUN_TIMER: u16 = 0x42e8;
-const SCORE_LO: u16 = 0x42eb;
-const SCORE_HI: u16 = 0x42ec;
+pub(crate) const RNG_LO: u16 = 0x42e4;
+pub(crate) const RNG_HI: u16 = 0x42e5;
+pub(crate) const GUN_TIMER: u16 = 0x42e8;
+pub(crate) const SCORE_LO: u16 = 0x42eb;
+pub(crate) const SCORE_HI: u16 = 0x42ec;
 const SOUND_NUM: u16 = 0x6cd5;
 const SOUND_CTR: u16 = 0x6cd6;
 const PARA_BASE: u16 = 0x436d;
 const FLIER_BASE: u16 = 0x4345;
-const PREV_SLOT: u16 = 0x52e5;
+pub(crate) const PREV_SLOT: u16 = 0x52e5;
 const SHRAP_ADDRS: u16 = 0x5658;
 const SHRAP_OFFSETS: u16 = 0x5651;
-const FLIER_ADDRS: u16 = 0x641f;
-const FLIER_BMP_OFF: u16 = 0x6418;
-const HIRES_ROW_HI: u16 = 0x4d5e;
-const HIRES_ROW_LO: u16 = 0x4e1e;
-const SCREEN_BASE: u16 = 0x2000;
-const SCREEN_LEN: u16 = 0x2000;
+pub(crate) const FLIER_ADDRS: u16 = 0x641f;
+pub(crate) const FLIER_BMP_OFF: u16 = 0x6418;
+pub(crate) const HIRES_ROW_HI: u16 = 0x4d5e;
+pub(crate) const HIRES_ROW_LO: u16 = 0x4e1e;
+pub(crate) const SCREEN_BASE: u16 = 0x2000;
+pub(crate) const SCREEN_LEN: u16 = 0x2000;
 
-fn run_routine(m: &mut SemanticMachine, entry: u16) {
+pub(crate) fn run_routine(m: &mut SemanticMachine, entry: u16) {
     m.cpu.sp = 0xfd;
     m.bus.ram[0x01fe] = (SENTINEL & 0xff) as u8;
     m.bus.ram[0x01ff] = (SENTINEL >> 8) as u8;
@@ -127,7 +127,7 @@ fn seed_shrapnel(m: &mut SemanticMachine, slots: &[Shrapnel; SHRAPNEL_SLOTS]) {
     }
 }
 
-fn read_slots(m: &SemanticMachine) -> [Shrapnel; SHRAPNEL_SLOTS] {
+pub(crate) fn read_slots(m: &SemanticMachine) -> [Shrapnel; SHRAPNEL_SLOTS] {
     std::array::from_fn(|slot| {
         let i = slot as u16;
         Shrapnel {
@@ -147,11 +147,11 @@ fn read_slots(m: &SemanticMachine) -> [Shrapnel; SHRAPNEL_SLOTS] {
     })
 }
 
-fn read_rng(m: &SemanticMachine) -> u16 {
+pub(crate) fn read_rng(m: &SemanticMachine) -> u16 {
     (u16::from(m.peek(RNG_HI)) << 8) | u16::from(m.peek(RNG_LO))
 }
 
-fn write_paras(m: &mut SemanticMachine, paras: &[Para; PARA_SLOTS]) {
+pub(crate) fn write_paras(m: &mut SemanticMachine, paras: &[Para; PARA_SLOTS]) {
     for slot in 0..PARA_SLOTS as u16 {
         for field in 0..5u16 {
             m.poke(PARA_BASE + slot * 5 + field, 0);
@@ -167,7 +167,7 @@ fn write_paras(m: &mut SemanticMachine, paras: &[Para; PARA_SLOTS]) {
     }
 }
 
-fn read_paras(m: &SemanticMachine) -> [Para; PARA_SLOTS] {
+pub(crate) fn read_paras(m: &SemanticMachine) -> [Para; PARA_SLOTS] {
     std::array::from_fn(|slot| {
         let base = PARA_BASE + slot as u16 * 5;
         Para {
@@ -180,7 +180,7 @@ fn read_paras(m: &SemanticMachine) -> [Para; PARA_SLOTS] {
     })
 }
 
-fn write_fliers(m: &mut SemanticMachine, fliers: &[Flier; FLIER_SLOTS]) {
+pub(crate) fn write_fliers(m: &mut SemanticMachine, fliers: &[Flier; FLIER_SLOTS]) {
     for slot in 0..FLIER_SLOTS as u16 {
         for field in 0..10u16 {
             m.poke(FLIER_BASE + slot * 10 + field, 0);
@@ -201,7 +201,7 @@ fn write_fliers(m: &mut SemanticMachine, fliers: &[Flier; FLIER_SLOTS]) {
     }
 }
 
-fn read_fliers(m: &SemanticMachine) -> [Flier; FLIER_SLOTS] {
+pub(crate) fn read_fliers(m: &SemanticMachine) -> [Flier; FLIER_SLOTS] {
     std::array::from_fn(|slot| {
         let base = FLIER_BASE + slot as u16 * 10;
         Flier {
@@ -222,7 +222,7 @@ fn read_fliers(m: &SemanticMachine) -> [Flier; FLIER_SLOTS] {
 /// The resting fragment: column `$0A`-family positions, `x_pixel_x8` 0
 /// (sub-image 0 — the sprite-constants test pins the bytes the geometry
 /// depends on), zero velocities.
-fn frag(status: u8, xcol: u8, y: u8) -> Shrapnel {
+pub(crate) fn frag(status: u8, xcol: u8, y: u8) -> Shrapnel {
     Shrapnel {
         x_pixel_x8: 0x00,
         x_column: xcol,
@@ -235,7 +235,7 @@ fn frag(status: u8, xcol: u8, y: u8) -> Shrapnel {
     }
 }
 
-fn para(old_status: u8, x: u8, old_y: u8) -> Para {
+pub(crate) fn para(old_status: u8, x: u8, old_y: u8) -> Para {
     Para {
         status: old_status,
         old_status,
@@ -245,7 +245,7 @@ fn para(old_status: u8, x: u8, old_y: u8) -> Para {
     }
 }
 
-fn flier(old_status: u8, old_y: u8, old_x_column: u8, status: u8) -> Flier {
+pub(crate) fn flier(old_status: u8, old_y: u8, old_x_column: u8, status: u8) -> Flier {
     Flier {
         old_status,
         old_y,
@@ -256,7 +256,7 @@ fn flier(old_status: u8, old_y: u8, old_x_column: u8, status: u8) -> Flier {
     }
 }
 
-fn slots_with(index: usize, slot: Shrapnel) -> [Shrapnel; SHRAPNEL_SLOTS] {
+pub(crate) fn slots_with(index: usize, slot: Shrapnel) -> [Shrapnel; SHRAPNEL_SLOTS] {
     let mut slots = [Shrapnel::default(); SHRAPNEL_SLOTS];
     slots[index] = slot;
     slots
@@ -265,7 +265,7 @@ fn slots_with(index: usize, slot: Shrapnel) -> [Shrapnel; SHRAPNEL_SLOTS] {
 /// Resolves one slot's fragment window exactly as `GetShrapnelBitmap`
 /// (`$5402`) does: the image set by status through `$5658`, the sub-image
 /// by `x_pixel_x8 >> 3` through `$5651`, copied back-reversed.
-fn resolve_frag_bitmap(m: &SemanticMachine, status: u8, xpix: u8) -> [u8; 10] {
+pub(crate) fn resolve_frag_bitmap(m: &SemanticMachine, status: u8, xpix: u8) -> [u8; 10] {
     let index = u16::from(status) * 2;
     let ptr =
         u16::from(m.peek(SHRAP_ADDRS + index)) | (u16::from(m.peek(SHRAP_ADDRS + index + 1)) << 8);

@@ -50,7 +50,7 @@ use sabotage_domain::{
     bomb_frame_with_screen, bomb_frame_with_screen_and_scan, hires_line, tick, tick_with_screen,
     Bcd16, Bomb, BombDetonationWorld, BombFrameWorld, BombScanFrame, BombScanWindow,
     BombScreenFrame, DomainSnapshot, GunInput, PageFrame, ScanRecord, Screen, Shrapnel,
-    BOMB_SCAN_SLOTS, BOMB_SLOTS, HIRES_PAGE_SIZE, SHRAPNEL_SLOTS,
+    BOMB_SCAN_SLOTS, BOMB_SLOTS, HIRES_PAGE_BASE, HIRES_PAGE_SIZE, SHRAPNEL_SLOTS,
 };
 
 /// The whole `$69D6-$6A86` routine as the backend exports it: one step, one
@@ -971,33 +971,99 @@ fn a_fall_through_the_tick_leaves_the_page_exactly_as_it_found_it() {
             .into_iter()
             .map(|(addr, value)| (usize::from(addr) - 0x2000, value))
             .collect();
-        // There is only one bomb, so anything lit outside this sprite is a ghost.
+        // There is only one bomb, so anything lit outside this sprite is a ghost —
+        // with one legitimate exception, which P77g created. The `$52EE` legs now
+        // run inside the frame, so on the frame the tail places its fragments the
+        // page carries them too, in that same frame. The exception is stated as a
+        // geometry, not as a free list: a byte is forgiven only where a live
+        // fragment's own 5x2 frame can reach, with the row addresses taken
+        // through the machine's unclamped law (`$5439`/`$543E` index the line
+        // tables with a row byte that is never checked, and the rows whose
+        // address leaves `$2000-$3FFF` merge nowhere the page can see).
         let actual: Vec<(usize, u8)> = page
             .page()
             .iter()
             .enumerate()
             .filter_map(|(index, byte)| (*byte != 0).then_some((index, *byte)))
             .collect();
-        assert_eq!(
-            actual.len(),
-            expected.len(),
-            "frame {frames}: the page carries {} bytes, the sprite is {}",
-            actual.len(),
-            expected.len()
-        );
+        let sprite_window: std::collections::BTreeSet<usize> =
+            expected.iter().map(|(index, _)| *index).collect();
+        let mut fragment_window: std::collections::BTreeSet<usize> =
+            std::collections::BTreeSet::new();
+        for slot in &snapshot.shrapnel {
+            // Both legs, because both run in the frame: the live record draws at
+            // `(y, x_column)` and whatever the slot's `old_*` mirror holds gets
+            // erased at `(old_y, old_x_column)` — which is where the three bytes
+            // this fixture first tripped on actually sit.
+            for (status, row, col) in [
+                (slot.status, slot.y, slot.x_column),
+                (slot.old_status, slot.old_y, slot.old_x_column),
+            ] {
+                if status == 0 {
+                    continue;
+                }
+                for row_off in 0..5u8 {
+                    let line = sabotage_domain::line_address_raw(row.wrapping_add(row_off));
+                    for side in 0..2u16 {
+                        let addr = line.wrapping_add(u16::from(col) + side);
+                        if sabotage_domain::is_hires_address(addr) {
+                            fragment_window
+                                .insert(usize::from(addr) - usize::from(HIRES_PAGE_BASE));
+                        }
+                    }
+                }
+            }
+        }
+        for (index, byte) in &actual {
+            assert!(
+                sprite_window.contains(index) || fragment_window.contains(index),
+                "frame {frames}: byte ${index:04X} = {byte:#04X} is neither the bomb's sprite nor                  inside a live fragment's frame",
+            );
+        }
         for (index, value) in expected {
             assert_eq!(page.page()[index], value, "frame {frames}: sprite byte");
         }
     }
-    // The detonation frame retired the record; one more frame runs its erase.
-    tick_with_screen(
-        &mut snapshot,
-        &mut PageFrame::no_fliers(&mut page),
-        GunInput::default(),
-    );
+    // The detonation frame retired the bomb, and the fragments its tail placed are
+    // alive on the page. Run until the field is empty — a retired record is one
+    // whose `status` *and* `old_status` are both clear, which is the domain's own
+    // statement that its erase debt is paid — and then two frames more, so a debt
+    // that is never collected cannot hide behind the loop condition.
+    //
+    // From P77g this frame is no longer only the bomb's: a fragment that smears or
+    // ghosts also fails here, because the page is asked to be dark with the whole
+    // fragment family having lived and died on it.
+    let mut settle = 0;
+    while settle < 240
+        && snapshot
+            .shrapnel
+            .iter()
+            .any(|slot| slot.status | slot.old_status != 0)
+    {
+        tick_with_screen(
+            &mut snapshot,
+            &mut PageFrame::no_fliers(&mut page),
+            GunInput::default(),
+        );
+        settle += 1;
+    }
+    assert!(settle < 240, "the fragment family never settled");
+    for _ in 0..2 {
+        tick_with_screen(
+            &mut snapshot,
+            &mut PageFrame::no_fliers(&mut page),
+            GunInput::default(),
+        );
+    }
+    let residue: Vec<(usize, u8)> = page
+        .page()
+        .iter()
+        .enumerate()
+        .filter_map(|(index, byte)| (*byte != 0).then_some((index, *byte)))
+        .collect();
     assert!(
-        page.page().iter().all(|byte| *byte == 0),
-        "a retired bomb left its sprite on the page"
+        residue.is_empty(),
+        "a retired bomb or fragment left its sprite on the page: {residue:?}"
     );
 }
 

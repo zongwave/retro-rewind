@@ -3364,7 +3364,25 @@ pub fn update_shrapnel_with_collisions(
     world: &mut ShrapnelCollisionWorld<'_>,
     mut probe: impl FnMut(&[u8; 10], u8, u8) -> bool,
 ) {
-    shrapnel_frame(slots, rng, exploding_gun_counter, world, None, &mut probe);
+    let ShrapnelCollisionWorld {
+        paras,
+        fliers,
+        frag_bitmaps,
+        flier_bitmaps,
+    } = world;
+    shrapnel_frame(
+        slots,
+        rng,
+        exploding_gun_counter,
+        paras,
+        fliers,
+        flier_bitmaps,
+        None,
+        ShrapnelFrameFeed::Resolver {
+            board: frag_bitmaps,
+            probe: &mut probe,
+        },
+    );
 }
 
 /// Out-of-target state the two `$52EE` hit tails write, threaded through one
@@ -3468,28 +3486,81 @@ impl<'a> ShrapnelTails<'a> {
     }
 }
 
+/// Where one `$52EE` frame gets its `$5460` gate answers — and whether it paints.
+///
+/// The shrapnel twin of [`FrameFeed`], with the same two postures and the same
+/// reason for splitting them:
+///
+/// - [`ShrapnelFrameFeed::Resolver`] states the gate answer **and** the `$76`
+///   fragment windows from outside. That is the posture of the routine-level
+///   differential harness, which captures what the machine's own `$5402` loaded
+///   and what its own `$5460` read; with no page in the frame the two
+///   [`crate::screen::Screen::shrapnel_pass`] legs do not run.
+/// - [`ShrapnelFrameFeed::Page`] puts the page in the routine. The gate reads it
+///   through [`crate::screen::Screen::shrapnel_gate`], the draw leg merges into
+///   it, and the frame-start erase pass has already run (see
+///   [`update_shrapnel_with_page_and_tails`], the only caller that gets that
+///   order right). Nothing is captured, so nothing can go stale: slot *i*'s gate
+///   sees slot *i-1*'s draw.
+enum ShrapnelFrameFeed<'a> {
+    /// Caller-resolved `$5460` answers and `$76` windows; no page, so no legs.
+    Resolver {
+        /// The per-slot `$76` windows **at each slot's own gate**.
+        board: &'a [[u8; 10]; SHRAPNEL_SLOTS],
+        probe: &'a mut dyn FnMut(&[u8; 10], u8, u8) -> bool,
+    },
+    /// The live page: the gate reads it, both legs write it.
+    Page(&'a mut Screen),
+}
+
+impl ShrapnelFrameFeed<'_> {
+    /// `$5460`, on whatever this feed answers from.
+    fn gate(&mut self, bits: &[u8; 10], row: u8, col: u8) -> bool {
+        match self {
+            Self::Resolver { probe, .. } => probe(bits, row, col),
+            Self::Page(page) => page.shrapnel_gate(row, col, bits),
+        }
+    }
+
+    /// `$5362-$5370`: the live record's draw leg; a no-op while the page is
+    /// outside. Runs on **every** path through the collision leg, which is why
+    /// the caller hands over the slot rather than a "did it hit" flag.
+    fn draw(&mut self, slot: &Shrapnel) {
+        if let Self::Page(page) = self {
+            shrapnel_draw_leg(page, slot);
+        }
+    }
+
+    /// `$5BB8`: the tail's score, redrawing the scoreboard digits when the page
+    /// is in the frame (the same `IncreaseScore` fact [`tail_score`] records for
+    /// the shell family — `$5BC4` draws the old value, `$5BDC` the new one).
+    fn score(&mut self, rng: &mut u16, score: &mut Bcd16, delta: u8) {
+        match self {
+            Self::Page(page) => increase_score_with_screen(page, rng, score, delta),
+            Self::Resolver { .. } => increase_score(rng, score, delta),
+        }
+    }
+}
+
 /// `$52EE`-`$5401`: the fourteen-slot frame — per-slot RNG step, collision
-/// leg and motion — shared by [`update_shrapnel_with_collisions`] and
-/// [`update_shrapnel_with_tails`].
+/// leg, draw leg and motion — shared by [`update_shrapnel_with_collisions`],
+/// [`update_shrapnel_with_tails`] and [`update_shrapnel_with_page_and_tails`].
 ///
 /// The collision leg reads the **live** record: a burst that landed in a slot
-/// the loop has not reached yet is gated, tested, mirrored and moved by that
-/// slot's own pass, exactly as the machine does, because the frame walks
+/// the loop has not reached yet is gated, tested, drawn, mirrored and moved by
+/// that slot's own pass, exactly as the machine does, because the frame walks
 /// `slots` in place.
+#[allow(clippy::too_many_arguments)]
 fn shrapnel_frame(
     slots: &mut [Shrapnel; SHRAPNEL_SLOTS],
     rng: &mut u16,
     exploding_gun_counter: u8,
-    world: &mut ShrapnelCollisionWorld<'_>,
+    paras: &mut [Para; PARA_SLOTS],
+    fliers: &mut [Flier; FLIER_SLOTS],
+    flier_bitmaps: &[[u8; FLIER_BMP_WINDOW]; FLIER_SLOTS],
     mut tails: Option<&mut ShrapnelTails<'_>>,
-    probe: &mut dyn FnMut(&[u8; 10], u8, u8) -> bool,
+    mut feed: ShrapnelFrameFeed<'_>,
 ) {
-    let ShrapnelCollisionWorld {
-        paras,
-        fliers,
-        frag_bitmaps,
-        flier_bitmaps,
-    } = world;
     for index in 0..SHRAPNEL_SLOTS {
         // Slot 0 enters the carry chain with C=1 (pass 1's exit compare);
         // every other slot with C=0.
@@ -3500,13 +3571,23 @@ fn shrapnel_frame(
         };
         *rng = rng.wrapping_add(step);
 
+        // `$5402 GetShrapnelBitmap`: the window this slot's gate and draw use.
+        // With the page in the frame the domain reloads it from the **live**
+        // record — which is what makes a burst the tails dropped in this slot
+        // earlier in the frame visible to this slot's own pass. The resolver
+        // feed carries the caller's bytes for exactly that slot.
+        let bits = match &feed {
+            ShrapnelFrameFeed::Resolver { board, .. } => board[index],
+            ShrapnelFrameFeed::Page(_) => {
+                shrapnel_bitmap(slots[index].status, slots[index].x_pixel_x8 >> 3)
+            }
+        };
+
         // `$534A`-`$5360`: the collision leg runs at the pre-motion
         // position, before the `$5373` old_* mirror. The `$5354` compare
         // skips the parity rules for small fragments.
-        if slots[index].status >= 3
-            && probe(&frag_bitmaps[index], slots[index].y, slots[index].x_column)
-        {
-            if let Some(hit) = shrapnel_hits_para(&slots[index], paras, &frag_bitmaps[index]) {
+        if slots[index].status >= 3 && feed.gate(&bits, slots[index].y, slots[index].x_column) {
+            if let Some(hit) = shrapnel_hits_para(&slots[index], paras, &bits) {
                 match hit {
                     // `$5504-$5511`: a chute-row hit strips the chute —
                     // status $FF, the para survives as free fall. The write
@@ -3541,7 +3622,7 @@ fn shrapnel_frame(
                             paras[slot as usize].status = 0;
                         }
                         if let Some(tails) = tails.as_mut() {
-                            increase_score(rng, tails.score, 2);
+                            feed.score(rng, tails.score, 2);
                             let para = paras[slot as usize];
                             tails.burst(
                                 slots,
@@ -3559,7 +3640,7 @@ fn shrapnel_frame(
                     }
                 }
             } else if let Some(flier_slot) =
-                shrapnel_hits_flier(&slots[index], fliers, &frag_bitmaps[index], flier_bitmaps)
+                shrapnel_hits_flier(&slots[index], fliers, &bits, flier_bitmaps)
             {
                 // `$560B-$560F`: the flier retires; old_status stays.
                 let flier = fliers[flier_slot as usize];
@@ -3583,10 +3664,15 @@ fn shrapnel_frame(
                             ..ShrapnelSpawn::default()
                         },
                     );
-                    increase_score(rng, tails.score, 5);
+                    feed.score(rng, tails.score, 5);
                 }
             }
         }
+
+        // `$5362-$5370`: the draw leg, after the tails and before the mirror
+        // sync, on every path — including the one where a tail just rewrote
+        // this very slot.
+        feed.draw(&slots[index]);
 
         shrapnel_motion_slot(&mut slots[index], rng, exploding_gun_counter);
     }
@@ -3644,14 +3730,106 @@ pub fn update_shrapnel_with_tails(
     tails: &mut ShrapnelTails<'_>,
     mut probe: impl FnMut(&[u8; 10], u8, u8) -> bool,
 ) {
+    let ShrapnelCollisionWorld {
+        paras,
+        fliers,
+        frag_bitmaps,
+        flier_bitmaps,
+    } = world;
     shrapnel_frame(
         slots,
         rng,
         exploding_gun_counter,
-        world,
+        paras,
+        fliers,
+        flier_bitmaps,
         Some(tails),
-        &mut probe,
+        ShrapnelFrameFeed::Resolver {
+            board: frag_bitmaps,
+            probe: &mut probe,
+        },
     );
+}
+
+/// The page-carrying `$52EE` frame's world view: the two target families and
+/// the flier sprite windows.
+///
+/// Deliberately **narrower** than [`ShrapnelCollisionWorld`]: it has no
+/// `frag_bitmaps` field, because a page-carrying frame reloads every slot's
+/// `$76` window through `$5402` from the live record (that reload is what makes
+/// a burst ahead of the loop get drawn this frame). A board passed in from
+/// outside would be a second, staler answer to a question the frame already
+/// asks — P71's `stale_gate_flipped` in window form.
+///
+/// `flier_bitmaps` must hold the **`$5552` 95-byte** windows
+/// ([`crate::rules::FLIER_BMP_WINDOW`]), dark where a slot holds no sprite — not
+/// the shell's 40-byte sub-images. A dark window for a live flier answers
+/// "missed" for a kill the page cannot show, the same silent-zero trap
+/// [`crate::clock::PageFrame::no_fliers`] documents.
+pub struct ShrapnelPageWorld<'a> {
+    /// The `$436D` records (stride `$05`, eight slots).
+    pub paras: &'a mut [Para; PARA_SLOTS],
+    /// The `$4345` records (stride `$0A`, four slots).
+    pub fliers: &'a mut [Flier; FLIER_SLOTS],
+    /// The resolved `$5552` sprite windows, one per flier slot.
+    pub flier_bitmaps: &'a [[u8; FLIER_BMP_WINDOW]; FLIER_SLOTS],
+}
+
+/// `$52EE`-`$5401` **with the page in the frame**: P77f's two proven legs hung
+/// in the machine's order, so a shrapnel frame now *paints* instead of only
+/// moving records.
+///
+/// The order is the machine's, and each edge of it is load-bearing:
+///
+/// 1. **`$52F2-$5351` first, all fourteen slots, before anything else.**
+///    [`shrapnel_erase_pass`] takes every record off the page through its
+///    `old_*` mirror; the pass is unconditional, and a retired record's mirror
+///    is the only place its last pixels can come from.
+/// 2. **Then per slot, ascending:** the RNG step → `$5402` reload from the
+///    *live* record → the [`crate::screen::Screen::shrapnel_gate`] test →
+///    the para/flier parity legs and their tails (burst, score — which now
+///    redraws its own digits, `ShrapnelFrameFeed::score`) →
+///    `$5362` draw of the live record → the `$5373` mirror → the physics.
+///    Slot *i*'s gate therefore reads a page that already carries slot
+///    *i−1*'s draw: there is no captured snapshot to go stale, which is the
+///    whole difference from [`update_shrapnel_with_tails`]'s fed probe.
+/// 3. **A burst that lands in a slot the loop has not reached is drawn this
+///    frame**, by that slot's own pass, because step 2 re-derives the window and
+///    the position from the record the tail just wrote.
+///
+/// # Contracts
+///
+/// Same record/RNG/cursor contracts as [`update_shrapnel_with_tails`], plus the
+/// [`ShrapnelPageWorld`] window contract.
+///
+/// The return value is [`shrapnel_erase_pass`]'s per-slot attribution, kept for
+/// page-drift attribution (P77e's band accounting); the draws themselves are
+/// attributable from the page diff.
+pub fn update_shrapnel_with_page_and_tails(
+    slots: &mut [Shrapnel; SHRAPNEL_SLOTS],
+    rng: &mut u16,
+    exploding_gun_counter: u8,
+    world: &mut ShrapnelPageWorld<'_>,
+    tails: &mut ShrapnelTails<'_>,
+    page: &mut Screen,
+) -> [bool; SHRAPNEL_SLOTS] {
+    let erased = shrapnel_erase_pass(page, slots);
+    let ShrapnelPageWorld {
+        paras,
+        fliers,
+        flier_bitmaps,
+    } = world;
+    shrapnel_frame(
+        slots,
+        rng,
+        exploding_gun_counter,
+        paras,
+        fliers,
+        flier_bitmaps,
+        Some(tails),
+        ShrapnelFrameFeed::Page(page),
+    );
+    erased
 }
 
 /// `$6277`: the flier row table indexed by the wave counter — every entry
