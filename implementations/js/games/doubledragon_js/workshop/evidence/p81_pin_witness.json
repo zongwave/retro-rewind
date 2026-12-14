@@ -1,0 +1,172 @@
+{
+ "bands": {
+  "0": {
+   "aHist": {
+    "a2": 535,
+    "a3": 601
+   },
+   "bHist": {
+    "b0": 1136
+   },
+   "baseBrackets": 532,
+   "baseIv": 0,
+   "bit0": 0,
+   "bracketsIv": 1136,
+   "exitHist": {
+    "kE149/1": 1136
+   },
+   "ivEvents": 1136,
+   "legHist": {
+    "kB1550": 1136,
+    "kB15F0": 1136,
+    "kB1630": 1136,
+    "kB16C1": 1136
+   },
+   "matchLeg": 0,
+   "naturalHi": 0,
+   "sawLeg": 0,
+   "setHist": {},
+   "target": {
+    "baseBrB155": [
+     "B1551"
+    ],
+    "cfExit": "E20C/0",
+    "entSame": true,
+    "frames": [
+     3313,
+     3313,
+     3421,
+     3739
+    ],
+    "obsExit": "E149/1",
+    "prefixAllowed": 1,
+    "prefixDiff": 1,
+    "prefixFieldBad": 0,
+    "prefixLines": 2529,
+    "prefixOther": 0,
+    "prefixSame": true,
+    "w6dbad": 0
+   },
+   "w1bBad": 0,
+   "w2bad": 0,
+   "w3bad": 0,
+   "w4sameAsCounterfactual": 0,
+   "w5bad": 0
+  },
+  "1": {
+   "aHist": {
+    "a2": 892,
+    "a3": 643
+   },
+   "bHist": {
+    "b0": 643,
+    "b1": 892
+   },
+   "baseBrackets": 604,
+   "baseIv": 0,
+   "bit0": 0,
+   "bracketsIv": 1535,
+   "exitHist": {
+    "kE149/1": 1535
+   },
+   "ivEvents": 1535,
+   "legHist": {
+    "kB1550": 1535,
+    "kB15F0": 1535,
+    "kB1630": 1535,
+    "kB16C0": 892,
+    "kB16C1": 643,
+    "kB1771": 892,
+    "kB1800": 892,
+    "kB1820": 892,
+    "kB1860": 892,
+    "kB18A1": 892
+   },
+   "matchLeg": 0,
+   "naturalHi": 0,
+   "sawLeg": 0,
+   "setHist": {},
+   "w1bBad": 0,
+   "w2bad": 0,
+   "w3bad": 0,
+   "w4sameAsCounterfactual": 0,
+   "w5bad": 0
+  },
+  "2": {
+   "aHist": {
+    "a2": 961,
+    "a3": 755
+   },
+   "bHist": {
+    "b0": 1716
+   },
+   "baseBrackets": 1304,
+   "baseIv": 0,
+   "bit0": 0,
+   "bracketsIv": 1716,
+   "exitHist": {
+    "kE149/1": 1444,
+    "kE20C/0": 7,
+    "kE20E/1": 265
+   },
+   "ivEvents": 1716,
+   "legHist": {
+    "kB1550": 1716,
+    "kB15F0": 1716,
+    "kB1630": 1716,
+    "kB16C0": 272,
+    "kB16C1": 1444,
+    "kB1771": 272,
+    "kB1801": 272,
+    "kB1A51": 272,
+    "kB1B30": 7,
+    "kB1B31": 265,
+    "kB1BF0": 7,
+    "kB1BF1": 265
+   },
+   "matchLeg": 0,
+   "naturalHi": 0,
+   "sawLeg": 0,
+   "setHist": {
+    "sph$0b1b9": 7
+   },
+   "w1bBad": 0,
+   "w2bad": 0,
+   "w3bad": 0,
+   "w4sameAsCounterfactual": 0,
+   "w5bad": 0
+  },
+  "3": {
+   "aHist": {
+    "a2": 2907,
+    "a3": 2791
+   },
+   "bHist": {
+    "b0": 5698
+   },
+   "baseBrackets": 2527,
+   "baseIv": 0,
+   "bit0": 0,
+   "bracketsIv": 5698,
+   "exitHist": {
+    "kE149/1": 5698
+   },
+   "ivEvents": 5698,
+   "legHist": {
+    "kB1550": 5698,
+    "kB15F0": 5698,
+    "kB1630": 5698,
+    "kB16C1": 5698
+   },
+   "matchLeg": 0,
+   "naturalHi": 0,
+   "sawLeg": 0,
+   "setHist": {},
+   "w1bBad": 0,
+   "w2bad": 0,
+   "w3bad": 0,
+   "w4sameAsCounterfactual": 0,
+   "w5bad": 0
+  }
+ }
+}

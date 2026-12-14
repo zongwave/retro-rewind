@@ -1,0 +1,213 @@
+--- a/tools/hitgate_carry.js
++++ b/tools/p81_hislot_intervene.js
+@@ -1,5 +1,27 @@
+ "use strict";
+-/* P5b79 `hit_target_gate_b14b` 的返回值（进位）：由什么决定、被谁消费
++/* ── P5b81 副本说明 ────────────────────────────────────────────────────────
++ * 本工具由 P5b79 的 tools/hitgate_carry.js 派生（基线逻辑一字未动），新增只有七处：
++ *   ① IV 规格与开关　② predict(st,forceHi) 多一个形参　③ closeCall 按 bk.forceHi 选模型
++ *   并给 rec 打 forceHi／low 反证字段　④ ph$0b155 最外层干预钩　⑤ C12　⑥ S13　⑦ pin.iv
++ * 不带 --interv 时：stdout／json／jsonl／pin 四件与 P5b79 归档逐字节相同
++ * （所有新打印与新字段只在 IV 打开时出现）＝本批工具自身的惰性自证。
++ *
++ * ★本批只答一条问题：高槽支路（$1a>=4）、高槽匹配腿 B19D、置 bit0 站 ph$0b1ab 在真实现场下
++ *   走哪条腿、从哪个出口返回、置不置位——P5b79 四带 0 样本，整段只有静态阅读（开放项②③④）。
++ * ★手段＝L3 定点干预：ph$0b155 `bcc $0b1c4` 执行前把 C 从 0 翻成 1 ⇒ 分支不跳 ⇒ 落穿高槽段。
++ *   零 RAM 写、不动 $1a、分支指令不改标志 ⇒ orig 之后把 c.c 还原成翻位前的值
++ *   ⇒ 唯一变量＝这一条分支的控制流方向（干预写入→决策前现场→分支执行→还原→后续只看真实现场）。
++ * ★模型 predict(st,forceHi) 用**原始入口现场**走高段体：高段读的一切数据（$43,x／$044a,x／
++ *   $ad93 表／$0034／$03e0/$03ee/$03c1）都是低槽趟的真实现场值，不额外造数据。
++ * 新增开关（只给本批与电池用）：
++ *   --interv all|frames=f1,f2,...   强制落穿高段（all＝窗口内每一趟低槽趟；frames＝靶臂，
++ *                                   帧号必须整项是纯十进制或 0x 十六进制，"12x" 这种一律启动即抛）
++ *   --mv-inert        装钩但不翻位、不发 iv 事件 ⇒ 输出必须≡基线（惰性自证）
++ *   --mv-forge        登记成强制却不翻位 ⇒ C5／C12 必红（干预开关有牙证人）
++ *   --mv-model-hilow  强制趟仍用低段模型 ⇒ C5／C12 必红（模型选路有牙证人）
++ *   --mv-norestore    翻位后不还原 ⇒ 看高段体里有没有人读 C（预期不可见＝如实登记）
++ * 其余口径、判据 C1..C11、站点名册、读数一律沿用 P5b79，见 evidence/p5b79_hitgate_carry.md。*/
++/* P5b81 高槽支路定点干预（派生自 P5b79）：`hit_target_gate_b14b` 的返回值（进位）：由什么决定、被谁消费
+  * （纯取证，零规则落地：不命名 R-MOVE-2／R-MOVE-3，不接 Game::tick()，
+  *  implementations/rust/** 零改动，golden／idiom／契约／已发表判据工具一字未动，sabotage 区零改动零 stage）。
+  *
+@@ -254,10 +276,32 @@
+ /* ── 链3 模型：只吃入口现场，复算整趟路径＋$0004 读写笔数 ────────────────
+  * 前提三条（入口 ph$0b14f 把 bit0..2 清零）：判零只看本趟置过的位／写笔＝1+置位数／
+  * 高位（bit3..7）不参与判零。三个 --mv-model-* 开关各自故意破坏一条前提，用来证明判据有牙。*/
++/* ── P5b81 干预规格与开关（缺省＝完全关闭；关闭时与 P5b79 完全同口径）────────
++ * 三条控制写在下钩处：决策点有中断待处理＝放弃这一趟；天然 C==1（$1a>=4）＝不算干预样本；
++ * 分支执行后 pc/sp 不落在预期落穿点＝判污染（ivDirty），C12 直接红。*/
++const IV=(()=>{ const s=arg("--interv","");
++  const o={on:false,all:false,frames:null,inert:MV("--mv-inert"),forge:MV("--mv-forge"),
++    norestore:MV("--mv-norestore"),modelLow:MV("--mv-model-hilow"),spec:s};
++  if(s===""||s==="off") return o;
++  o.on=true;
++  if(s==="all"){ o.all=true; }
++  else{ const kv=s.split("=");
++    if(kv.length!==2||kv[0]!=="frames")
++      throw new Error("--interv 只接受 all 或 frames=f1,f2,...（收到「"+s+"」）");
++    /* [P5b81 量具自纠] 首版用 NUM=parseInt，"12x" 会被静默截成 12 ⇒ 靶臂打的帧不是规格里写的帧。
++     * 帧号必须整项匹配纯十进制或 0x 十六进制，否则启动即抛（runs.sh ① 的三种坏规格之一）。*/
++    const list=kv[1].split(",").filter((x)=>x!=="").map((x)=>{ const t=String(x).trim();
++      if(!/^(?:0x[0-9a-fA-F]+|[0-9]+)$/.test(t))
++        throw new Error("--interv frames 项「"+x+"」不是纯十进制或 0x 十六进制帧号（不许 12x 这种被截断的写法）");
++      return NUM(t); });
++    if(!list.length) throw new Error("--interv frames= 为空（要么给帧号，要么用 all）");
++    o.frames=new Set(list); }
++  o.doForge=(!o.inert&&!o.forge)?1:0;
++  return o; })();
+ const MODEL_STALE=MV("--mv-model-stale");
+ const MODEL_MASK=mvOn("--mv-model-mask")?NUM(arg("--mv-model-mask","0")):0;
+ const MODEL_NOMATCH=MV("--mv-model-nomatch");
+-function predict(st){
++function predict(st,forceHi){
+   const p=[]; const push=(id,t)=>{ p.push(id+(t?1:0)); return t; };
+   const sets=[]; let lo=0, nR=1;                        // nR＝本趟 $0004 数据读笔数（含 ph$0b14b lda）
+   const view=MODEL_MASK?((st.v4&~MODEL_MASK)&0xff):st.v4;
+@@ -270,7 +314,7 @@
+     nR++;                                              // ph$0b1bb lda $0004
+     const z=zeroTest(lo); push("B1BF",z);
+     return {path:p,lo:lo&7,sets,nR,nW:1+sets.length,exit:z?"E20E":"E20C",c:z?1:0,seg:"置位段"}; };
+-  if(st.s1a<4){ push("B155",true); nR++;                // ph$0b1c4 lda $0004
++  if(st.s1a<4&&!forceHi){ push("B155",true); nR++;                // ph$0b1c4 lda $0004
+     if(push("B1CA",(view&0x90)!==0x90)===false){        // 落穿＝bit7&bit4 都置 ⇒ 才走 bit2 那条比较
+       if(push("B1D3",st.e3e0_1a!==st.s19)){ lo|=4; sets.push(0x0b1e3); nR++; }         // 闸门不放行⇒置 bit2
+       else if(push("B1DD",mt(st.e3ee_1a===st.c3c1_19))===false){ lo|=4; sets.push(0x0b1e3); nR++; } }
+@@ -334,7 +378,7 @@
+     e3e0_19:mem(0x03e0+s19),e3e0_1a:mem(0x03e0+s1a),e3ee_19:mem(0x03ee+s19),e3ee_1a:mem(0x03ee+s1a),
+     c3c1_19:mem(0x03c1+s19),c3c1_1a:mem(0x03c1+s1a),v4post:null,
+     ret:((m[0x100+((c.sp+2)&0xff)]<<8)|m[0x100+((c.sp+1)&0xff)]),a:c.a,x:c.x,y:c.y,sp:c.sp}; };
+-function closeCall(bk,eid,rtsPh,C){ const mdl=predict(bk.st);
++function closeCall(bk,eid,rtsPh,C){ const mdl=predict(bk.st,IV.modelLow?0:(bk.forceHi?1:0));
+   sumAll.R+=bk.nR; sumAll.W+=bk.nW; for(const k of Object.keys(bk.byPost)) bump(sumByPost,k);
+   const obsOk=(bk.obs.join(",")===mdl.path.join(","));
+   const exitOk=(eid===mdl.exit&&C===mdl.c);
+@@ -344,6 +388,10 @@
+     obsOk,exitOk,setsOk,exit:eid,exitC:C,mdlExit:mdl.exit,mdlC:mdl.c,
+     setsObs:bk.setsObs.map(H5),setsMdl:mdl.sets.map(H5),loMdl:mdl.lo,early:mdl.early||null,match:!!mdl.match,
+     nRMdl:mdl.nR,nWMdl:mdl.nW,nRBus:bk.nR,nWBus:bk.nW,sus:bk.sus};
++  if(bk.forceHi){ rec.forceHi=1; rec.iv=bk.iv;
++    const lw=predict(bk.st,0);
++    rec.low={path:lw.path,seg:lw.seg||null,early:lw.early||null,exit:lw.exit,c:lw.c,lo:lw.lo,
++      nR:lw.nR,nW:lw.nW,sets:lw.sets.map(H5),match:!!lw.match}; }
+   bcsQ.push(own(bk)?rec:null);
+   if(!own(bk)) return;
+   calls.push(rec); bump(exitWin,eid);
+@@ -424,6 +472,34 @@
+   const tag=(q===undefined)?-2:(q===null?-1:q.s);
+   bcsPair.push({s:tag,c:C,taken:tk?1:0,f:frame});
+   if(tag>=0||inWin(frame)) EV({t:"bcs",s:tag,f:frame,ph:H5(CALLBCS),c:C,taken:tk?1:0}); });  // 有括号可配＝无条件发（括号的帧口径与 bcs 的帧口径可以差一帧）
++/* ── [P5b81] 定点干预钩：ph$0b155 `bcc $0b1c4` 决策前翻 C ────────────────────
++ * 注册在全部站点钩之后＝包装序最外层（hookAt 的注册序＝包装序），于是：
++ *   本钩先翻位 → 内层 B155 观察者在 orig 之后读到的就是**机器实际方向**（P5b76 口径①）
++ *   → 本钩把 c.c 还原 ⇒ 分支之后的指令看到的就是真实现场的标志位。
++ * 干预只写一个字段 c.c（不是整字节 status）⇒ 其余六个标志位逐位不动。*/
++const B155PH=0x0b155, FALL155=0x0b157;      // FALL155＝bcc 不跳时的落穿下一条
++const ivList=[], ivSkipped={pend:0,natural:0,outwin:0,nobr:0,noframe:0};
++let ivDirty=0;
++if(IV.on){ hookAt(B155PH,(c,orig)=>{
++  if(IV.inert) return orig(c);                             // 惰性档：装钩、不动机器、不发事件
++  if(!(IV.all||IV.frames.has(frame))){ ivSkipped.noframe++; return orig(c); }
++  const bk=top(); if(!bk||!bk.open){ ivSkipped.nobr++; return orig(c); }
++  if(!own(bk)){ ivSkipped.outwin++; return orig(c); }
++  if(c.c!==0){ ivSkipped.natural++; return orig(c); }       // 天然高段＝对照组，不是干预样本
++  if(c.pendingNmi||c.pendingIrq||(c.blockStop&&c.blockStop())){ ivSkipped.pend++; return orig(c); }
++  const preC=c.c, preSp=c.sp, preStatus=c.status;           // 决策前现场（此刻尚未写任何东西）
++  if(IV.doForge) c.c=1;                                     // ★唯一的写入：C 0→1
++  orig(c);                                                  // 分支真正执行（内层钩记机器实际方向）
++  const forgedC=c.c, postStatus=c.status;
++  const dirty=(c.pc!==FALL155||c.sp!==preSp)?1:0;           // 窗口内进了中断＝污染这一趟
++  if(dirty) ivDirty++;
++  if(!IV.norestore) c.c=preC;
++  const restStatus=c.status;                                // [P5b81] 还原后现场（应与决策前逐位相同）；还原＝翻位只影响这一条分支
++  const rec={t:"iv",s:bk.s,f:frame,cf:bk.cf,ph:H5(B155PH),mn:"bcc",
++    s1a:bk.st.s1a,s19:bk.st.s19,i43:bk.st.i43,v4:bk.st.v4,
++    preC,postC:forgedC,restC:c.c,preStatus,postStatus,restStatus,dirty,
++    forged:IV.doForge,restored:IV.norestore?0:1};
++  ivList.push(rec); bk.forceHi=1; bk.iv=rec; EV(rec); }); }
+ /* 总线观察者：$0004（与站点钩互不 import 的第二条通道） */
+ const busW={n:0,inCall:0,outside:0,byPostAll:{},byPostIn:{}}, busR={n:0,inCall:0,outside:0};
+ const busS={W:0,R:0};
+@@ -550,6 +626,52 @@
+   ck("C11 C=0 链落穿恒等（bcs 不跳→$ad9b→$b210→$adc6→lda $43,Y→bpl 逐站对齐）",bad.length===0,
+     `bcs 不跳 ${bcsC.n}／$0ad70 ${n70}／$0ad73 ${n73}／$0ad78 ${n78}／$0ad7b ${n7b}／$0ad7d ${n7d}／$0ad80 ${n80}`
+     +(bad.length?"　违例 "+"／".join(bad):""),(n70===0&&bcsC.n===0)); }
++/* [P5b81] 强制趟集合（IV 关闭时恒空＝四件产物与 P5b79 逐字节同） */
++const forcedRecs=calls.filter((c)=>c.forceHi===1);
++const concatSets=(rs)=>{ const out=[]; for(const r of rs){ for(const k of (r.setsObs||[])) out.push(k); } return out; };
++const c12Bad=[];
++if(IV.on&&!IV.inert){
++  const byS2=new Map(forcedRecs.map((c)=>[c.s,c]));
++  if(ivList.length!==forcedRecs.length)
++    c12Bad.push("iv 事件 "+ivList.length+"≠强制趟 "+forcedRecs.length);
++  for(const r of ivList){ const c=byS2.get(r.s);
++    if(!c){ c12Bad.push("s"+r.s+" 有 iv 事件却没有收口括号"); continue; }
++    const o0=(c.obs||[])[0];
++    if(o0!=="B1550") c12Bad.push("s"+r.s+" 观测首笔 "+String(o0)+"≠B1550＝机器其实没落穿高段");
++    if(!c.obsOk) c12Bad.push("s"+r.s+" 高段模型路径与观测不符");
++    if(!c.exitOk) c12Bad.push("s"+r.s+" 出口／C 与高段模型不符");
++    if(!c.setsOk) c12Bad.push("s"+r.s+" 置位站序列与高段模型不符");
++    if(["E149","E20C","E20E"].indexOf(c.exit)<0) c12Bad.push("s"+r.s+" 出口 "+c.exit+" 不在高段三出口内");
++    if(c.low&&String(c.low.path)===String(c.obs)&&c.low.exit===c.exit&&c.low.c===c.exitC
++       &&String(c.low.sets)===String(c.setsObs))
++      c12Bad.push("s"+r.s+" 高段读数与低段反证逐字段全同＝干预没有后果，读数不能归因"); }
++  ck("C12 定点干预自证：iv 事件≡强制趟≡高段出口，且每趟观测首笔＝B1550＋路径／出口／置位逐笔≡高段模型",
++    c12Bad.length===0&&ivDirty===0,
++    `强制 ${forcedRecs.length} 趟／iv 事件 ${ivList.length}／窗口污染 ${ivDirty}／放弃（中断待处理 ${ivSkipped.pend}／窗口外 ${ivSkipped.outwin}／天然高段 ${ivSkipped.natural}／规格外帧 ${ivSkipped.noframe}）；违例 ${c12Bad.length}（${c12Bad.slice(0,3).join(" ／ ")||"无"}）`,
++    forcedRecs.length===0);
++  L("[S13] 定点干预读数（★强制＝翻 C 让 bcc 不跳；还原后其余代码只看真实现场）"+LBL);
++  L("     规格 「"+IV.spec+"」 开关 inert="+IV.inert+" forge="+IV.forge+" norestore="+IV.norestore+" model-hilow="+IV.modelLow);
++  L("     强制趟 "+forcedRecs.length+"／iv 事件 "+ivList.length+"／窗口污染 "+ivDirty+"（orig 之后 pc/sp 不在落穿点）");
++  L("     强制趟出口分布："+JSON.stringify(histOf(forcedRecs.map((c)=>c.exit+"/"+c.exitC))));
++  L("     强制趟段落分布："+JSON.stringify(histOf(forcedRecs.map((c)=>String(c.seg))))
++    +"  早退腿："+JSON.stringify(histOf(forcedRecs.filter((c)=>c.early).map((c)=>c.early))));
++  L("     强制趟置位站命中："+JSON.stringify(histOf(concatSets(forcedRecs),"s"))
++    +"　★bit0 站 ph$0b1ab 命中 "+concatSets(forcedRecs).filter((k)=>k==="ph$0b1ab").length+" 趟");
++  L("     ★高槽匹配腿 B19D：命中（obs 含 B19D1）"+forcedRecs.filter((c)=>c.match).length
++    +" 趟／走到过 B19D 这一判（obs 含 B19D0 或 B19D1）"
++    +forcedRecs.filter((c)=>(c.obs||[]).some((x)=>x==="B19D0"||x==="B19D1")).length+" 趟");
++  L("     强制趟 $1a 分布："+JSON.stringify(histOf(forcedRecs.map((c)=>c.s1a),"a"))
++    +"  $43,x 分布："+JSON.stringify(histOf(forcedRecs.map((c)=>c.i43),"i")));
++  L("     反证（同一入口现场若不翻位、低段模型会怎么走）出口分布："+JSON.stringify(histOf(forcedRecs.map((c)=>c.low?c.low.exit+"/"+c.low.c:"?"))));
++  L("     两模型出口或 C 不同的强制趟 "+forcedRecs.filter((c)=>c.low&&(c.low.exit!==c.exit||c.low.c!==c.exitC)).length
++    +"／置位集合不同的 "+forcedRecs.filter((c)=>c.low&&String(c.low.sets)!==String(c.setsObs)).length
++    +"／读写笔数不同的 "+forcedRecs.filter((c)=>c.low&&(c.low.nR!==c.nRMdl||c.low.nW!==c.nWMdl)).length+" 趟");
++  L("     翻位现场 preC→postC→restC 直方："+JSON.stringify(histOf(ivList.map((r)=>r.preC+">"+r.postC+">"+r.restC),"c"))
++    +"　preStatus≡restStatus（还原后逐位相同）的趟 "
++       +ivList.filter((r)=>r.restStatus===r.preStatus).length+"/"+ivList.length
++    +"；postStatus 只 bit0 不同的趟 "+ivList.filter((r)=>((r.postStatus^r.preStatus)===1)).length+"/"+ivList.length);
++  L("     前 8 个强制帧："+forcedRecs.slice(0,8).map((c)=>"f"+c.f+"(s"+c.s+","+c.exit+")").join(" "));
++}
+ /* [S12] 上下文与负面证据（只打印，不判红） */
+ L("[S12] 上下文与负面证据（★样本 0 是归属结论，不是失败）"+LBL);
+ L("     入口 $0004 全字节直方："+JSON.stringify(histOf(calls.map((c)=>c.v4),"v")));
+@@ -571,7 +693,29 @@
+   model:{calls:calls.length,badPath:badPathN.length,badCmp:badCmp.length,badC,noPair,bcsOrphan:orphanBcs,
+     bcsLeft:bcsQ.length,badClr:badClr.length,badSets:badSets.length,badRW:badRW.length,
+     segHist:histOf(calls.map((c)=>c.seg||"高槽早退")),exitHist:histOf(calls.map((c)=>c.exit+"/"+c.exitC)),
+-    loHist:histOf(calls.map((c)=>c.loMdl),"lo"),retHist:histOf(calls.map((c)=>"0x"+c.ret.toString(16)))}};
++    loHist:histOf(calls.map((c)=>c.loMdl),"lo"),retHist:histOf(calls.map((c)=>"0x"+c.ret.toString(16)))}};if(IV.on&&!IV.inert) pin.iv={spec:IV.spec,
++  switches:{inert:IV.inert?1:0,forge:IV.forge?1:0,norestore:IV.norestore?1:0,modelLow:IV.modelLow?1:0},
++  doForge:IV.doForge,forced:forcedRecs.length,ivEvents:ivList.length,dirty:ivDirty,
++  skipped:{pend:ivSkipped.pend,natural:ivSkipped.natural,outwin:ivSkipped.outwin,
++    nobr:ivSkipped.nobr,noframe:ivSkipped.noframe},
++  exitHist:histOf(forcedRecs.map((c)=>c.exit+"/"+c.exitC)),
++  segHist:histOf(forcedRecs.map((c)=>String(c.seg))),
++  legHist:histOf(forcedRecs.filter((c)=>c.early).map((c)=>c.early)),
++  setHist:histOf(concatSets(forcedRecs),"s"),
++  bit0:concatSets(forcedRecs).filter((k)=>k==="ph$0b1ab").length,
++  matchB19D:forcedRecs.filter((c)=>c.match).length,
++  sawB19D:forcedRecs.filter((c)=>(c.obs||[]).some((x)=>x==="B19D0"||x==="B19D1")).length,
++  aHist:histOf(forcedRecs.map((c)=>c.s1a),"a"),i43Hist:histOf(forcedRecs.map((c)=>c.i43),"i"),
++  lowExitHist:histOf(forcedRecs.map((c)=>c.low?c.low.exit+"/"+c.low.c:"?")),
++  exitDiffCalls:forcedRecs.filter((c)=>c.low&&(c.low.exit!==c.exit||c.low.c!==c.exitC)).length,
++  setDiffCalls:forcedRecs.filter((c)=>c.low&&String(c.low.sets)!==String(c.setsObs)).length,
++  rwDiffCalls:forcedRecs.filter((c)=>c.low&&(c.low.nR!==c.nRMdl||c.low.nW!==c.nWMdl)).length,
++  statusStableCalls:ivList.filter((r)=>r.preStatus===r.postStatus).length,
++  firstFrames:forcedRecs.slice(0,8).map((c)=>"f"+c.f+"(s"+c.s+","+c.exit+")").join(" "),
++  statusRestEq:ivList.filter((r)=>r.restStatus===r.preStatus).length,
++  statusPostBit0Only:ivList.filter((r)=>((r.postStatus^r.preStatus)===1)).length,
++  c12Bad:c12Bad.length,c12Tags:c12Bad.slice(0,8).join(" ｜ ")};
++
+ const assertPinShape=(o,pth)=>{ if(o&&typeof o==="object") for(const k of Object.keys(o)){
+   if(/^\d+$/.test(k)) throw new Error("钉档键是全数字（JSON 往返会变类型＝P5b78 假红教训）："+pth+"."+k);
+   assertPinShape(o[k],pth+"."+k); } };

@@ -1,0 +1,20 @@
+T01_forge          want=CAUGHT   got_tool=C12|C5|C8|C9   got_wit=W1|W2|W3|W4      rc=1
+T02_model_hilow    want=REGISTER got_tool=C12|C5|C8|C9   got_wit=-                rc=1
+T03_inert          want=REGISTER got_tool=-              got_wit=-                rc=0
+T04_norestore      want=CAUGHT   got_tool=-              got_wit=W3               rc=0
+T05_dropbr_b155    want=CAUGHT   got_tool=C12|C5         got_wit=W1|W2            rc=1
+T06_dropexit_e149  want=CAUGHT   got_tool=C4|C6          got_wit=W1|W2|W5         rc=1
+T07_inverttaken    want=CAUGHT   got_tool=C12|C5         got_wit=W1|W2            rc=1
+T08_bad_iv_spec    want=THROW    got_tool=THROW          got_wit=-                thrown
+S01_drop_iv        want=CAUGHT   got_tool=-              got_wit=W1b              删掉首个 iv 事件行（第 1407 行）
+S02_postc0         want=CAUGHT   got_tool=-              got_wit=W3               首个 iv 的 postC 改 0
+S03_ent_i43        want=CAUGHT   got_tool=-              got_wit=W2               某强制括号的 ent.i43 改成 $6f（模型会预测 B15F 命中）
+S04_clr_post       want=CAUGHT   got_tool=-              got_wit=W2               某强制括号的入口清位 post 低位置 1（清位恒等必须红）
+S05_tv_prefix      want=CAUGHT   got_tool=-              got_wit=W6a              靶臂第 4 行（首个 iv 之前）改一个字段 ⇒ 前缀对拍必须红
+S07_drop_br155     want=CAUGHT   got_tool=-              got_wit=W1|W2            删掉某强制括号的 B155 走向行
+S08_dup_ent        want=CAUGHT   got_tool=-              got_wit=W2|W5            在 iv 之前插一条重复 ent（括号嵌套／未闭合）
+S09_natural_hi     want=CAUGHT   got_tool=-              got_wit=W0               往基线塞一条 s1a=5 的天然高段 ent（W0 必须红）
+W01_leg1_invert    want=CAUGHT   got_tool=-              got_wit=W2|W6d           
+W02_bit0_leg_invert want=VACUOUS  got_tool=-              got_wit=-                
+TOTAL {"CAUGHT": 14, "REGISTER": 2, "THROW": 1, "VACUOUS": 1}
+SRC 原件完整性：未漂移
