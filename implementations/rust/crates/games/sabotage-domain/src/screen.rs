@@ -473,6 +473,29 @@ pub const INIT_BOX_LAST_ROW: u8 = 0xbd;
 /// A `score_pass` rehearsed on an empty page predicts different bytes.
 pub const INIT_BOX_BYTES: [u8; 6] = [0x7e, 0x7f, 0x7f, 0x7f, 0x7f, 0x3f];
 
+/// `$4BE0` (a chute para) paints **ten literal bytes in one page column**: six
+/// from its own body (`$4BEA` `$1C`, `$4BFD` `$3E`, `$4C0E` `$7F`, `$4C1F` `$41`,
+/// `$4C30` `$2A`, `$4C41` `$3E`) plus the four that both legs share at the tail,
+/// `$4C8E`'s `$5D`/`$1C`/`$14`/`$22`.
+///
+/// Both legs end in the same tail, which is why one table describes the sprite:
+/// `$4BE0` falls through into the shared stores, `$4BCB` jumps straight to the
+/// first shared store at `$4C32`. The row index is X, and every store is
+/// preceded by `INX` — the sprite is ten **consecutive rows** of one column, not
+/// ten columns of one row, which is what makes an un-modelled paratrooper show up
+/// in a whole-page diff as a six- or ten-byte vertical band.
+pub const PARA_CHUTE_MASKS: [u8; 10] = [0x1c, 0x3e, 0x7f, 0x41, 0x2a, 0x3e, 0x5d, 0x1c, 0x14, 0x22];
+
+/// `$4BCB` (a free-falling para): the same tail, and nothing above it. The leg
+/// opens with four `INX`, so its first byte — the `$4BDB` `$08` head — lands on
+/// [`PARA_BODY_ROW_OFFSET`]'s row below the record's, and the four canopy rows
+/// stay untouched.
+pub const PARA_BODY_MASKS: [u8; 6] = [0x08, 0x3e, 0x5d, 0x1c, 0x14, 0x22];
+
+/// How far below the record's row the no-chute leg's first store lands: the four
+/// opening `INX` of `$4BCB`.
+pub const PARA_BODY_ROW_OFFSET: u8 = 4;
+
 /// `$6368`'s flier sprite is **10 rows of 4 page columns** = 40 bytes, which is
 /// [`FLIER_SUB_IMAGE`] read row-major. The row count is not a constant the
 /// routine stores anywhere: `$636A`/`$6373`/`$637C`/`$6385` read the four art
@@ -886,6 +909,69 @@ impl Screen {
             }
         }
         false
+    }
+
+    /// `$4BCB`/`$4BE0`: paint one falling paratrooper, choosing the leg from the
+    /// status byte's **bit 7** exactly as `$4B86` (erase) and `$4BA3` (draw) do.
+    ///
+    /// A zero status renders nothing: both call sites branch around the sprite JSR
+    /// and buy the 168-cycle `delay_168` busy-wait instead (`$4B84`/`$4B94`,
+    /// `$4B9F`/`$4BB1`). That asymmetry is the whole erase story — a record that
+    /// died last frame still erases, because the erase leg reads `old_status`,
+    /// while its draw is skipped.
+    ///
+    /// Both legs are pure XOR of the literal bytes, so **the pass is its own
+    /// inverse** and erase and draw are the same call; the pair only cancels when
+    /// the record changed neither leg, nor column, nor row band in between. A para
+    /// whose countdown (`$4AF9 DEC $436D,X`) walks `$82` down through `$80` to
+    /// `$7F` crosses bit 7 back to the chute leg, so that frame erases six body
+    /// rows and draws ten: two canopy rows light without any canopy-only store
+    /// ever running, and a whole-page diff shows the band growing from six bytes
+    /// to ten on exactly that frame.
+    ///
+    /// What the two legs do **not** share is a side effect: the draw leg runs
+    /// `$4C8E`, which asks `jsr $4CE6` (`check_fall_hit`) before a store whose
+    /// target byte is lit. That question is modelled as the state scan in
+    /// [`crate::updates::update_paras`], not as a page question here — the scan's
+    /// window decides today, and the module note there records what a page-gated
+    /// reading would change.
+    ///
+    /// The return value is attribution, not a machine flag: whether the merge
+    /// reached this page at all. A sprite parked entirely below the page answers
+    /// `false` and leaves the bytes alone.
+    ///
+    /// # Panics
+    ///
+    /// Rows are not a panic: `$4BCF`/`$4BD4` index the line tables with the X byte
+    /// and never range-check it, so a para near the bottom walks off the table
+    /// through [`line_address_raw`] and the rows whose address leaves the page
+    /// merge into RAM this [`Screen`] does not carry — the same law
+    /// [`Screen::shrapnel_pass`] documents. A column past 39 is not a panic
+    /// either: `($76),Y` with Y the record's column byte simply lands in the next
+    /// line's bytes, as in [`Screen::bomb_pass`].
+    pub fn para_sprite_pass(&mut self, status: u8, row: u8, column: u8) -> bool {
+        if status == 0 {
+            return false;
+        }
+        let (masks, row_offset) = if status & 0x80 != 0 {
+            (PARA_BODY_MASKS.as_slice(), PARA_BODY_ROW_OFFSET)
+        } else {
+            (PARA_CHUTE_MASKS.as_slice(), 0)
+        };
+        let mut reached_page = false;
+        for (index, &mask) in masks.iter().enumerate() {
+            let index = u8::try_from(index).expect("a para sprite is at most ten rows");
+            // `$4BCB`'s four INX then one INX per store: X is a byte register, so
+            // the walk past row 255 wraps exactly like the machine's.
+            let addr = line_address_raw(row.wrapping_add(row_offset).wrapping_add(index))
+                .wrapping_add(u16::from(column));
+            if !is_hires_address(addr) {
+                continue;
+            }
+            reached_page = true;
+            self.xor_draw(addr, &[mask]);
+        }
+        reached_page
     }
 
     /// `$5C12-$5C9B`: one scoreboard pass — four BCD digits XORed into rows

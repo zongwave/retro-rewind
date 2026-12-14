@@ -814,6 +814,28 @@ pub const PARA_STOP_ROW: [u8; 16] = [
     0xb4, 0xaf, 0xaa, 0xa5, 0xa0, 0x9b, 0x96, 0x91, 0x8c, 0x87, 0x82, 0x7d, 0x01, 0x02, 0x04, 0x08,
 ];
 
+/// `$4B38`: the row the collateral branch paints its own body sprite at —
+/// `LDA/DEC $43E5,X` leaves the dug height in `A`, `TAY`/`DEY` step one above
+/// it, and `LDX $4D4A,Y` reads the stop-row table with a **byte** index. That
+/// makes the read wrap for a column at height 1: `Y` becomes `$FF`, the address
+/// is `$4D4A + $FF` = `$4DE9`, and the byte there is entry 139 of the `$4D5E`
+/// hires row-hi table rather than a stop row. The wrap is the machine's, so it
+/// is reproduced rather than clamped: the sprite lands high in the page, which
+/// is exactly the smear a crash at a flat column leaves behind.
+///
+/// Heights at or past the 16-entry table are outside the `ParaWorld` contract
+/// (the same bound [`update_paras`] asserts for the landing check itself), so
+/// the two arms below are the only reachable ones.
+fn para_collateral_spray_row(dug: u8) -> u8 {
+    let index = dug.wrapping_sub(1);
+    match usize::from(index) {
+        row if row < PARA_STOP_ROW.len() => PARA_STOP_ROW[row],
+        // $4DE9 = $4D5E + 139.
+        0xff => crate::screen::HIRES_ROW_HI[139],
+        other => unreachable!("ground height {dug} indexes $4D4A+{other} past the table"),
+    }
+}
+
 /// The state the `$4ABE` landing branch touches beyond the para records.
 ///
 /// These are the shared resources a landing consumes: the ground table
@@ -939,19 +961,70 @@ pub struct ParaWorld<'a> {
 /// Note: the JS idiom comment "five para records" is stale — the loop bound
 /// `$28` with stride 5 walks eight records, matching `PARA_SLOTS`.
 pub fn update_paras(paras: &mut [Para; PARA_SLOTS], world: &mut ParaWorld) {
+    update_paras_inner(paras, world, None);
+}
+
+/// `$4ABE` with the **page in hand**, so the two sprite legs run at the
+/// machine's own two moments: the erase at `$4B7A` (before the draw, reading
+/// `old_status`/`old_ypos`) and the draw at `$4B97` (reading the frame-head
+/// status latch `$79` and the `$7D` row latch, which the landing branch clamps to
+/// the stop row).
+///
+/// This is the entry a page-carrying frame calls; [`update_paras`] is the same
+/// walk with the legs silent, and both branches — the record that landed this
+/// frame and the record that died last frame (`$4AE8`, motion skipped) — still
+/// run them, because the machine's erase leg does not care whether the record
+/// moved. Nothing in the state half reads the page, so the two entries produce
+/// identical records byte for byte: what differs is only the page.
+///
+/// # Panics
+///
+/// As [`update_paras`].
+pub fn update_paras_with_page(
+    paras: &mut [Para; PARA_SLOTS],
+    world: &mut ParaWorld,
+    page: &mut Screen,
+) {
+    update_paras_inner(paras, world, Some(page));
+}
+
+fn update_paras_inner(
+    paras: &mut [Para; PARA_SLOTS],
+    world: &mut ParaWorld,
+    mut page: Option<&mut Screen>,
+) {
     for index in 0..PARA_SLOTS {
         // $4AC2-$4BC2: mirror the record, advance it one frame and resolve
-        // a landing. The block yields the draw leg's $7D row latch: the
-        // pre-motion y, clamped to the stop row when the record lands.
-        let draw_row = {
+        // a landing. The block yields what the two sprite legs consume:
+        //   * `erase_status`/`erase_row` — `$7A`/`$7C`, latched from the
+        //     *previous* frame's record at `$4AC4`/`$4AD3`, so both have to be
+        //     read before the two mirror stores below overwrite them;
+        //   * `draw_status`/`draw_row` — `$79`/`$7D`. These are **not** simply
+        //     the pre-motion record: the landing branch overwrites the status
+        //     latch (`$4B66` stores `$00`, `$4B78` stores `$FF`) and clamps the
+        //     row latch to the stop row (`$4B12`), so a record that landed paints
+        //     something else than the record that is still falling;
+        //   * `collateral` — the one extra body sprite the collateral branch
+        //     paints for itself at `$4B3D`, which no leg ever erases.
+        let (draw_status, draw_row, erase_status, erase_row, collateral) = {
             let para = &mut paras[index];
+            // The erase leg reads `$7A`/`$7C`, both latched from the *previous*
+            // frame's record at `$4AC4`/`$4AD3`, so the leg's byte and row have to
+            // be read before the two mirror stores below overwrite them.
+            let erase_status = para.old_status;
+            let erase_row = para.old_y;
             para.old_y = para.y;
             let pre_status = para.status;
             para.old_status = pre_status;
             if pre_status == 0 {
                 // $4AE8: inactive records jump straight to the erase/draw
                 // legs, which render only — the draw leg's Inactive branch
-                // ($4BB1) skips the body JSR, so no scan runs for them.
+                // ($4BB1) skips the body JSR, so no scan runs for them. The
+                // erase still runs: a record that died last frame is erased by
+                // its old_status, and nothing draws it again.
+                if let Some(page) = &mut page {
+                    page.para_sprite_pass(erase_status, erase_row, para.x);
+                }
                 continue;
             }
             // $4AD1: the $7D latch takes the record's pre-motion y; the
@@ -980,8 +1053,9 @@ pub fn update_paras(paras: &mut [Para; PARA_SLOTS], world: &mut ParaWorld) {
             );
             let stop_row = PARA_STOP_ROW[ground_height as usize];
             if stop_row >= para.y {
-                // $4B0D: the record keeps flying; $7D stays the pre-motion y.
-                pre_motion_y
+                // $4B0D: the record keeps flying; $79/$7D keep the pre-motion
+                // status and the pre-motion y, and no extra sprite runs.
+                (pre_status, pre_motion_y, erase_status, erase_row, None)
             } else {
                 // $4B12: clear the record. The stop row only goes into the
                 // zero-page draw latch ($7D, rendering domain); the record
@@ -997,12 +1071,24 @@ pub fn update_paras(paras: &mut [Para; PARA_SLOTS], world: &mut ParaWorld) {
                     // legs ran reports the later slot's leg through the pair.
                     *world.sound = [0, 0];
                     world.ground[column] = ground_height.wrapping_add(1);
+                    // $4B76-$4B78: the draw latch becomes `$FF`, so the record
+                    // that landed **under an open chute** paints the no-chute
+                    // body at the stop row, not the ten-row chute it fell with.
+                    // (The `$4BCB` body tail is identical to the `$4BE0` chute
+                    // tail, so the two readings differ on five head rows plus
+                    // the head byte — which is how an unmodelled latch shows up
+                    // in a page diff.)
+                    (0xff, stop_row, erase_status, erase_row, None)
                 } else {
+                    let mut collateral = None;
                     if ground_height != 0 && para.x != 16 && para.x != 21 {
-                        // $4B2F collateral: the ground falls by one, then
-                        // score and the first burst (the order is observable
-                        // through the RNG).
-                        world.ground[column] = ground_height.wrapping_sub(1);
+                        // $4B2F-$4B3D collateral: the ground falls by one, the
+                        // branch paints one body sprite of its own ($7E is `$1`, so
+                        // that store runs no collision check), then score and the
+                        // first burst (the order is observable through the RNG).
+                        let dug = ground_height.wrapping_sub(1);
+                        world.ground[column] = dug;
+                        collateral = Some(para_collateral_spray_row(dug));
                         increase_para_score(world);
                         spawn_para_shrapnel(world, para, 0);
                     }
@@ -1016,12 +1102,37 @@ pub fn update_paras(paras: &mut [Para; PARA_SLOTS], world: &mut ParaWorld) {
                     // one more burst, then the second score add.
                     spawn_para_shrapnel(world, para, 0);
                     increase_para_score(world);
+                    // $4B66-$4B68: the free-fall landing stores `$00` into the draw
+                    // latch, so the draw leg takes the `$4BB1` delay branch — no
+                    // sprite, and therefore no check_fall_hit scan either. The
+                    // record's last pixels are the erase leg's alone.
+                    (0x00, stop_row, erase_status, erase_row, collateral)
                 }
-                // The landed record still draws (at the stop row), so its
-                // draw leg's scan runs below.
-                stop_row
             }
         };
+
+        // $4B3D, $4B7A, $4B97 in that order: the collateral spray first (it
+        // belongs to the landing branch, ahead of the erase), then erase where
+        // the sprite was, then draw where it is — all three ahead of the scan,
+        // because the machine runs `check_fall_hit` inside the draw leg's own
+        // stores, so a mark made here can only affect a *later* slot's legs
+        // (each slot latches its own `$79`/`$7A` at its loop head). A `0` status
+        // is the machine's own "no drawer, delay instead" reading, so the two
+        // legs need no extra branch.
+        if let Some(page) = &mut page {
+            if let Some(row) = collateral {
+                page.para_sprite_pass(0xff, row, paras[index].x);
+            }
+            page.para_sprite_pass(erase_status, erase_row, paras[index].x);
+            page.para_sprite_pass(draw_status, draw_row, paras[index].x);
+        }
+
+        if draw_status == 0 {
+            // $4BB1: the draw leg ran `delay_168` instead of a drawer, so the
+            // scan that lives inside the drawer's stores never ran. Only the
+            // `$4AE8` early-continue record and a free-fall landing get here.
+            continue;
+        }
 
         // $4C9C: the draw leg's check_fall_hit scan ($4CE6). Slot order,
         // the drawer's own record excluded; the machine's loop does not

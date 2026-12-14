@@ -929,6 +929,35 @@ and fresh-page equality is one transition on one key rather than a long run. `pr
 warm_init calls before the key loop, stays out of the domain — it writes `$400-$7FF` and never the
 HIRES page, which is why the whole-page diff is unaffected by ignoring it.
 
+### P77l: the paratrooper paints itself — two legs per record, and a latch a landing overwrites
+
+`update_paras` was the last routine in the frame loop that advanced records while leaving the page
+alone. `update_paras_with_page` runs the same state walk and paints the sprite at the machine's two
+moments — the erase at `$4B7A` (reading `old_status`/`old_ypos`, the *previous* frame's record) and
+the draw at `$4B97` (reading the `$79`/`$7D` latches) — both ahead of the `$4C9C` scan. The drawer
+itself is `Screen::para_sprite_pass`: **one page column**, ten rows from the record's row through
+`PARA_CHUTE_MASKS` when bit 7 of the status is clear, or six rows from
+`row + PARA_BODY_ROW_OFFSET` through `PARA_BODY_MASKS` when it is set — the four
+opening `INX` of `$4BCB` are the whole difference between the two legs.
+
+The part a leg-by-leg reading misses is that **the landing branch overwrites the draw latch**.
+`$79` does not hold the status the record entered the loop with once the record lands: a record
+landing under an open chute gets `$FF` (`$4B78`) and therefore paints the **body** at the stop row,
+not the ten-row chute it fell with, and a free-falling record gets `$00` (`$4B66`) so the draw leg
+takes its `$4BB1` delay branch — painting nothing and running no `check_fall_hit` scan, because the
+scan lives inside the drawer's stores. Since the chute's tail five bytes are the body's tail five
+bytes, misreading the latch only shows on the five head rows plus the head byte, which is exactly
+the shape the residual had before this was modelled.
+
+What the machine evidence now says (`domain_restart_tests`, `domain_page_long_sweep_tests`): with
+these legs in the frame the post-restart whole-page sweep drifts on **zero** of its 240 frames
+(it broke on frame 51 before), the quiet eight-seed sweep drifts on **no frame at all**, and a
+restarted game holds its page for its whole 500-frame span. `ParaWorld`'s collateral branch also
+paints one body sprite of its own (`$4B2F-$4B3D`, with `$7E = 1` so it runs no check) at
+`$4D4A,Y` with a **byte** index — which wraps into the `$4D5E` row table for a column at height 1,
+wrap and all. That spray is coded from the listing and **has no witness**: deleting it changes
+nothing in any seed currently pinned here.
+
 ## Snapshot shape
 
 - scores: raw BCD pairs plus decoded decimal values;

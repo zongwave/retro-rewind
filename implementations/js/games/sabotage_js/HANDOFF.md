@@ -1,5 +1,19 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-14 P77l sabotage-domain D4 第八十片（**域内有改动**：伞兵两腿接进帧循环）：**重启后整页锁步 240 帧残差 189 帧 → 0 帧**，静默局八种子 600 帧、重启后第二局 500 帧**整页逐字节相同**——伞兵画手一族闭合（域 +1 公共 API＋3 常量；语义 4 条钉值用例重钉、+4 ignored 探针）
+
+- **上一批远端**：P77j-a ＝ `95594e8`（长程/阶段两轴对账入库）。入库路线不变（私有 clone `/tmp/apple-clone`）。
+- **动机（P77k 候选 (a)，本批就是那张靶子）**：`update_paras` 此前只算状态不碰页面，P77k 把首处漂移逐字节钉到 `$4BCB draw_para_no_chute`。本批把这条例程的**两腿**接进帧循环：`Screen::para_sprite_pass(status,row,column)`（bit7→无伞身 6 字节自 `row+4`，否则有伞 10 字节自 `row`，逐行 `line_address_raw`＋越表判定、`xor_draw` 单字节）＋ `update_paras_with_page`（擦在 `$4B7A`、画在 `$4B97`，两腿都在 `$4C9C` 扫描之前），`clock.rs` 在 `$4132` 那一步按有无页分派。
+- ★**头号证据＝残差塌缩到零，不是一点**：`post_restart_sweep(240)` 从 P77k 的"帧 51 起 189 帧漂移"变成**0 帧漂移、状态分歧恒空**；`domain_page_long_sweep_tests` 静默局八种子从"第 `[92,92,113,197,71,92,50,92]` 帧破页"变成**每一帧整页逐字节相同**（每种子仍有 ≥2000 笔域内写，静默不是空转）；重启后第二局从"114 帧后破页"变成**500 帧整页相同**。于是本批删掉了那四张首破钉值表（`QUIET_FIRST_DIFF`/`QUIET_FIRST_COLUMN`/`QUIET_GROUND_FRAME`/`QUIET_FOREIGN_LAST`）与 `PARA_BODY_*` 证人——**没有首破可钉了**，伞兵不再"域知情却不画"。
+- ★**机器新事实一（最关键，也是本批中途 5 字节残差的来历）：落地分支会覆写画图闩 `$79`**，画腿读的不是进入循环时的 status：安全落地（有伞，`$4B20 BPL`）在 `$4B78` 存 `$FF` ⇒ 画腿走 **`$4BCB` 无伞身**、行取 `$7D`＝stop row，**不是**它掉下来时那 10 行伞；自由落体落地在 `$4B66` 存 `$00` ⇒ 画腿走 `$4BB1 delay`，**既不画也不跑 `check_fall_hit` 扫描**（扫描住在 `$4C8E` 的存字节里）。因为伞腿尾 5 字节与身腿尾 5 字节相同，错读只体现在**头 5 行＋头字节**——正是中途那 5 字节 `1C/3E/7F/41/2A`（行 180-184 单列）的指纹。扫描相应改成 `draw_status == 0` 不跑；域内 340 条用例不变绿 ⇒ 状态侧在既有夹具里没被动到。
+- ★**机器新事实二（按表写、本批无证人）**：碰撞落地分支自己多画一笔身（`$4B2F-$4B3D`：`DEC $43E5,X` 后 `Y←h-2`、`X←$4D4A,Y`、`$7E←1` ⇒ 不走 check）。`$4D4A,Y` 是**字节索引**，地面高度 1 时 `Y=$FF` ⇒ 读到 `$4DE9`＝`$4D5E` 行 hi 表第 139 项（回绕是机器行为，按原样复现而不是钳掉）。**把这笔删掉，两粒深阶段种子一个字节都不变** ⇒ 这两条跑里没有任何一帧落到"既被挖又非保护列"，故此画手**无证**，只在文档与代码注释里标"未证"。
+- ★**深阶段重钉（P77j-a 第四轴换了结论）**：离场帧 822/864 不变；钉帧 770/862 整页差 **35/36 字节**（debt 23/24＋foreign 12/12），行带仍**全在 169-189**、18-23 反向断言仍干净。★**debt 翻正是账本性质，不是模型被否决**：`touched` 按整轮累积，域只要在地面带写过一笔就永远算 debt，而机器的地面带随后自己会动。真正裁决模型的是**同帧账本**（新增断言）：seed7 整条生命 **35,584** 笔域内写、seed0 **31,283** 笔，**机器在同帧否决 0 笔**——域画的每一格在它被画的那一帧都就是机器的答案。逐字节证人（ignored 探针 `observe_cell_history`）：`row 187 col 24` 那格域最后写在帧 372（`1C`），机器同帧也是 `1C`，此后从帧 681 起自己走 `1C 0E 07 03 01 00`、帧 697 起再走 `40 60 70 38 1C 11 00`＝一位一位平移的动画 ⇒ 属未建模的地面带画手（`$5A6B draw_walking_para` 是候选，**未点名**）。
+- 门禁：**domain lib 340**／**semantic lib 389 pass＋7 ignored**（389 条默认跑不变；ignored 3→7＝本批 4 条打印探针）／`golden`·`smoke`·`tape_digest` 各 1／`cargo fmt --check` 净（含 `clock.rs` 一处 `&mut pf.page`→`pf.page` 的 needless-borrow，我名下引入）／clippy 两 crate 我名下 0。
+- 本批**不**证明：★**collateral 落地那笔 spray 无证**（见上）；★深阶段那 35/36 字节**没有点名归属**，只证到"域从未在同帧被否决"这一层；★`$4C9C check_fall_hit` 的**页面门控**仍按窗口规则（`rules::para_pair_collision`）实现，`updates.rs` 里"Residual (pending evidence)"那段没闭合——本批只把它从"无条件扫描"改成"画腿真跑才扫描"；★地面带、箱体侧、基座、行走破坏者照旧无画手；★文本页（`$0400-$07FF`）仍在比较窗外；★`domain_tick_frame_tests` 的 8 种子自然玩法照旧走 pageless `tick`。
+- **下一批候选（P77m）**：(a) **点名地面带那位动画画手**（先按 `$5A6B` 的图样/时钟取证人：一位平移的 `08 3E 5D 1C 14 22` 与 `40 60 70 38` 两条序列，看是同一个画手还是两个）；(b) 把 `check_fall_hit` 的**页面门控**换成真读 `Screen`（本批起页面在帧内已可信）；(c) `domain_tick_frame_tests` 8 种子族整体搬到 `tick_with_screen`；(d) collateral spray 找一条能进那条分支的激励（否则删或降级为文档）。
+- **写集**：`sabotage-domain/src/{screen.rs,updates.rs,clock.rs,lib.rs}`（新 API＋3 常量＋接帧）＋ `sabotage-domain/README.md`（一节）＋ `sabotage-semantic/src/{domain_restart_tests.rs,domain_page_long_sweep_tests.rs,lib.rs}`（重钉＋探针）＋ 评估文档 P77l 段＋本段。**没碰** `doubledragon_js/**`、`double-dragon-ii/**`、仓库根 `HANDOFF.md`、`crates/machine/**`。
+
+
 ## 2026-12-14 P77k sabotage-domain D4 第七十九片（**域内零改动**，纯语义侧）：**重启后"第一帧起"整页锁步 240 帧**——状态账本全程为空，第一处页面漂移被逐字节归因到 `$4BCB` 的无伞伞兵身（语义 +1 用例＋1 ignored 探针）
 
 - **上一批远端**：P77j ＝ `7c686d5`（`init_game` 页面尾巴进域，整页由域自造）。入库路线不变（私有 clone `/tmp/apple-clone`；共享 checkout 的 `.git` 对本会话只读 ⇒ 验字节在 clone 里比 `origin/main:路径` 与共享区文件的 `git hash-object`）。

@@ -561,17 +561,9 @@ fn post_restart_sweep(span: u32) -> (Vec<DriftFrame>, Vec<(u32, Vec<String>)>) {
     (drift, state_diffs)
 }
 
-/// The six bytes the no-chute para leg `$4BCB` paints: `$08` at the row its
-/// four opening `INX` land on (the head, `$4BDB`), `$3E` one row lower
-/// (`$4C41`), then `$4C8E` — the draw leg's collision-checked tail — with
-/// `$5D`/`$1C`/`$14`/`$22`. All six sit in **one page column** on six
-/// consecutive rows, which is why an un-modelled para shows up as exactly this
-/// shape in a page diff.
-const PARA_BODY_MASKS: [u8; 6] = [0x08, 0x3e, 0x5d, 0x1c, 0x14, 0x22];
-
-/// Discovery probe for the post-restart sweep. Left ignored on purpose: it
-/// prints the first drift frames with their witness, and the pinned test below
-/// carries the reading.
+/// Discovery probe for the post-restart sweep. Left ignored on purpose: it prints
+/// the drift frames (there are none since P77l) beside the state diff, and the
+/// pinned test below carries the reading.
 #[test]
 #[ignore = "P77k discovery: prints where the post-restart page first drifts"]
 fn observe_the_post_restart_page_drift() {
@@ -598,19 +590,24 @@ fn observe_the_post_restart_page_drift() {
     println!("state-diff frames: {state_diffs:?}");
 }
 
-/// P77k headline: the page the restart **built** (P77j) stays the machine's page
-/// byte for byte for fifty-one frames of live play, and the first byte that
-/// moves is not a state bug — the state fields never disagree in the whole
-/// sweep. It is a writer the domain does not have yet, and the witness pins
-/// which one: the six bytes sit in one page column on six consecutive rows
-/// starting four rows below the row the live free-falling paratrooper entered
-/// the frame on, each exactly the machine's byte against a byte the domain left
-/// untouched, with the `$4BCB` mask table (`$08/$3E/$5D/$1C/$14/$22`) as the
-/// xor. So the drawer to build next is `draw_para_no_chute` and nothing else,
-/// and its geometry — one column, six rows, entry row plus four — is not a
-/// guess.
+/// P77l headline. P77k read this same harness as breaking on frame 51 on the six
+/// `$4BCB` bytes of a free-falling paratrooper, and used them to name the drawer to
+/// build. `update_paras_with_page` now builds it: the erase at `$4B7A` off the
+/// `old_status`/`old_ypos` latch, the draw at `$4B97` off the `$79`/`$7D` latch, and
+/// the landing branch's overwrite of that status latch (`$4B78` stores `$FF`, so a
+/// record landing **under an open chute** paints the no-chute body at the stop row
+/// rather than the ten-row chute it fell with — `$4B66` stores `$00`, so a
+/// free-falling record paints nothing at all and its last pixels are the erase's).
+/// The sweep now holds **all 240 frames** with an empty page diff and an empty state
+/// diff: the first window in this project where the domain owns a live page through
+/// a whole family of writers and the machine never contradicts a byte of it.
+///
+/// What this does **not** prove: 240 frames is one game's opening. The ground band's
+/// own writer — the thing [`crate::domain_page_long_sweep_tests`] is left holding —
+/// stays out of this window because nothing has dug the ground yet, not because the
+/// domain has it.
 #[test]
-fn the_post_restart_page_holds_until_a_paratrooper_draws_itself() {
+fn the_post_restart_page_holds_for_the_whole_sweep_with_the_para_legs_running() {
     let (drift, state_diffs) = post_restart_sweep(240);
     assert!(
         state_diffs.is_empty(),
@@ -618,52 +615,10 @@ fn the_post_restart_page_holds_until_a_paratrooper_draws_itself() {
         state_diffs.iter().map(|entry| entry.0).collect::<Vec<_>>(),
         state_diffs.first()
     );
-    let probe = drift
-        .first()
-        .expect("no page drift in 240 frames would mean the para drawers are already modelled");
-    assert_eq!(
-        probe.frame,
-        51,
-        "first drift frame moved; earlier frames: {:?}",
-        drift.iter().map(|entry| entry.frame).collect::<Vec<_>>()
+    assert!(
+        drift.is_empty(),
+        "the post-restart page drifted on frames {:?}; first drift: {:?}",
+        drift.iter().map(|entry| entry.frame).collect::<Vec<_>>(),
+        drift.first()
     );
-    assert_eq!(
-        probe.cells.len(),
-        PARA_BODY_MASKS.len(),
-        "the first drift is {:?} — expected the six-byte para body",
-        probe.cells
-    );
-    let no_chute: Vec<[u8; 5]> = probe
-        .paras
-        .iter()
-        .filter(|record| record[0] & 0x80 != 0)
-        .cloned()
-        .collect();
-    assert_eq!(
-        no_chute,
-        // status / old_status / x_column / y / old_y, read out of the machine at
-        // that exact frame: one free-falling para (`$84` has bit 7 set, so the
-        // leg that runs is `$4BCB`, not `$4BE0`), column 7, and it entered the
-        // frame at row 14 — `old_y` is what `para_old_ypos` holds afterwards,
-        // because `$4ADB` restacks the ypos it just advanced into `y`.
-        [[0x84, 0x85, 7, 17, 14]],
-        "the attribution needs exactly one free-falling para in the machine at the first drift"
-    );
-    let [status, old_status, column, _y, entry_row] = no_chute[0];
-    for (index, &(row, page_column, machine_byte, domain_byte)) in probe.cells.iter().enumerate() {
-        assert_eq!(
-            (row, page_column),
-            (
-                u16::from(entry_row) + 4 + u16::try_from(index).expect("six rows fit a u16"),
-                u16::from(column)
-            ),
-            "drift cell {index} is off the para's body column: status {status:02X} old {old_status:02X}"
-        );
-        assert_eq!(
-            machine_byte,
-            domain_byte ^ PARA_BODY_MASKS[index],
-            "row {row} does not carry the $4BCB mask for offset {}",
-            index + 4
-        );
-    }
 }

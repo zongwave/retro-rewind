@@ -108,11 +108,11 @@ use crate::state::{DomainSnapshot, BOMB_SLOTS, FLIER_SLOTS};
 use crate::updates::{
     bomb_detonation_step, bomb_frame_with_screen, check_sabotage, fire_shell_step, frame_head_step,
     gun_timer_step, update_bomb_drop, update_bombs, update_flier_create, update_fliers,
-    update_para_drop, update_paras, update_shells, update_shells_with_page_and_tails,
-    update_shrapnel, update_shrapnel_with_page_and_tails, BombDetonationWorld, BombScreenFrame,
-    FireWorld, FrameHeadWorld, GunTimerOutcome, GunTimerWorld, ParaDropWorld, ParaWorld,
-    ShellCollisionWorld, ShellTailReport, ShellTails, ShrapnelPageWorld, ShrapnelTailReport,
-    ShrapnelTails,
+    update_para_drop, update_paras, update_paras_with_page, update_shells,
+    update_shells_with_page_and_tails, update_shrapnel, update_shrapnel_with_page_and_tails,
+    BombDetonationWorld, BombScreenFrame, FireWorld, FrameHeadWorld, GunTimerOutcome,
+    GunTimerWorld, ParaDropWorld, ParaWorld, ShellCollisionWorld, ShellTailReport, ShellTails,
+    ShrapnelPageWorld, ShrapnelTailReport, ShrapnelTails,
 };
 
 /// Advance the domain model by one fixed-step frame.
@@ -450,17 +450,31 @@ fn frame_body(
     // landing legs write straight into it at the machine's moment — `$4B50`/
     // `$4B57` (`7/0` free fall) or `$4B6D`/`$4B70` (`0/0` safe landing), both
     // ahead of call A below.
-    update_paras(
-        &mut snapshot.paras,
-        &mut ParaWorld {
-            ground: &mut snapshot.ground,
-            shrapnel: &mut snapshot.shrapnel,
-            score: &mut snapshot.score,
-            rng: &mut snapshot.rng_state,
-            shrapnel_cursor: &mut snapshot.shrapnel_cursor,
-            sound: &mut snapshot.sound_pair,
-        },
-    );
+    match page_frame.as_mut() {
+        Some(pf) => update_paras_with_page(
+            &mut snapshot.paras,
+            &mut ParaWorld {
+                ground: &mut snapshot.ground,
+                shrapnel: &mut snapshot.shrapnel,
+                score: &mut snapshot.score,
+                rng: &mut snapshot.rng_state,
+                shrapnel_cursor: &mut snapshot.shrapnel_cursor,
+                sound: &mut snapshot.sound_pair,
+            },
+            pf.page,
+        ),
+        None => update_paras(
+            &mut snapshot.paras,
+            &mut ParaWorld {
+                ground: &mut snapshot.ground,
+                shrapnel: &mut snapshot.shrapnel,
+                score: &mut snapshot.score,
+                rng: &mut snapshot.rng_state,
+                shrapnel_cursor: &mut snapshot.shrapnel_cursor,
+                sound: &mut snapshot.sound_pair,
+            },
+        ),
+    }
     // `$4135`: check_button #1 — the `$4263` group's call, right after
     // `update_paras` (the machine's `make_sounds`/`update_shells` follow;
     // make_sounds touches no modelled byte). A fire request runs the
