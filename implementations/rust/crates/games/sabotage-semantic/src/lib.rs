@@ -50,6 +50,8 @@ mod domain_gun_swing_tests;
 #[cfg(test)]
 mod domain_gun_timer_tests;
 #[cfg(test)]
+mod domain_page_long_sweep_tests;
+#[cfg(test)]
 mod domain_para_drop_tests;
 #[cfg(test)]
 mod domain_para_landing_tests;

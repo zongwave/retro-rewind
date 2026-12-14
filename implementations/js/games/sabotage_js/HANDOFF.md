@@ -14,6 +14,18 @@
 - **写集**：`sabotage-semantic/src/domain_restart_tests.rs`（`DriftFrame` 证人＋`post_restart_sweep` 改双账＋1 钉值用例＋1 ignored 探针）＋ `domain_gun_timer_tests.rs`（仅 fmt）＋评估文档 P77k 段＋本段。**没碰** `doubledragon_js/**`、`double-dragon-ii/**`、仓库根 `HANDOFF.md`、`crates/machine/**`；域 crate 与 README 一字未动（本批无域内 API）。
 
 
+## 2026-12-14 P77j-a sabotage-domain D4 第七十八片乙（sidecar Darwin 交付，主线复核入库）：**把"整页零漂移"推到长度轴与阶段轴**——八种子骑到机器离场＋停泊八帧仍逐字节相同、全程 debt=0，残差只在阶段换了之后回来，且回来时是同一块六字节（语义 +4 用例，全默认跑）
+
+- **上一批远端**：P77k ＝ `868fa3d`（重启后第一帧起持页锁步＋首处漂移归因 `$4BCB`）。入库路线不变（私有 clone `/tmp/apple-clone`）。
+- **动机（P77j 候选 (a)）**：P77i 的"整页残差归零"只有 8 种子 × 120 帧的读数，长程与未测阶段两个口子开着。本批专门堵这两个口子，**域内零改动**，只新增 `sabotage-semantic/src/domain_page_long_sweep_tests.rs`（760 行）＋ `lib.rs` 一行 `mod`。
+- **口径（值得单独记）**：整页 8 KiB 每帧分两本账——**debt**＝域写过而机器不认（已建模画手画错）／**foreign**＝域从未写过（缺画手）；`touched` 整轮累积。于是"离交付还多远"第一次变成两个可分别计数的量。
+- **四条用例钉住的事实**：① 长度轴＝边界帧 `[137,213,213,137,137,137,137,137]`、每帧整页 exact、debt=foreign=0，离场后停泊 8 帧（pc 恒 `$4044`）页面仍 exact ⇒ 键循环不动比较窗；唯一状态分歧钉在边界帧的 `restart_pending`（域先一步）。② 阶段轴＝撤弹波后首破页帧 `[92,92,113,197,71,92,50,92]`，首帧恒 **debt=0／foreign=6**、行带 18-23、单列（0-4＝列 6，5-7＝列 7），机器 `08 3E 5D 1C 14 22`／域全 `00`，同帧状态空且 `$436D` 有 `status $84 / y $11` 活记录；六条种子骑满 600 帧 **debt_total 恒 0**。③ 第二局＝seed2 生命一 exact 到底→按 Y（机器边界 pc=`$40B4`）→重启帧整页 exact＋状态空→再 500 帧，首破在重启后第 **114** 帧、同一块 18-23 指纹（`touched` 在重启边界清零是记账口径，不清零会记成 debt=6——这条也钉了）。④ 深阶段＝两粒种子骑到真离场（822／864 帧），钉帧上断言 `$5B27≠0`，整页差 53／35 字节**全 foreign**、行带全在 **169-189**，而 18-23 此时已干净（反向断言）。
+- ★**主线复核勘正一处机器引用（原文写错，未入库过）**：原文把这块六字节说成 `updates.rs` 自述"rendering, outside the domain model"的那两笔 JSR `$59F9`/`$5A67`——**不对**：那两笔进的是 `draw_walking_para` `$5A6B`，图样取自 RAM `$5B58-$5B5B`、x 取自 `parwalk_x_lo` 翻倍，与本指纹不同源；本指纹属于 **`$4BCB draw_para_no_chute`**（`update_paras` 里擦 `$4B88`／画 `$4BA5` 两 reach，mask `$4BDB $08`＋`$4C41 $3E`＋`$4C8E $5D/$1C/$14/$22`），依据是 P77k 的逐字节证人。`$5A6B` 降级为"地面带 169-189 残差的候选"，仍未点名。
+- ★**口径级结论**：所有长程残差**一次 debt 都没有** ⇒ 已建模画手在 8 种子 × 最长 864 帧里没被机器否决过一笔；剩下的工作量是"缺哪些画手"的**广度**问题，不是"画错了"的**深度**问题。这直接支撑评估文档里"实体规则成熟／图形子系统在过渡"那句判断。
+- 门禁：**semantic lib 389 pass＋3 ignored（385+4）**／本批 4 条全默认跑、ignored 0 条／`rustfmt` 净／`clippy -p sabotage-semantic --all-targets` 本批名下 0 warning／domain 340 不变（域内零改动）。
+- 本批**不**证明：★文本页**构造性不可见**（比较窗 `$2000-$3FFF`，文本页 `$0400-$07FF`）——正面半边只有"停泊 8 帧窗内 0 字节变化"；★页面一律帧 0 从机器播种（重启帧除外），冷页自收敛未测；★169-189 那族只归到"未建模画手"一层，未逐个点名；★`restart_pending` 的早晚一步只钉现象不释义；★1500 帧探索读数（ever-diff 329…1407 字节）除两条 exit 外未进断言。
+- **写集**：`sabotage-semantic/src/domain_page_long_sweep_tests.rs`（新）＋ `sabotage-semantic/src/lib.rs`（一行 `mod`）＋评估文档 P77j-a 段＋本段。**没碰** `doubledragon_js/**`、`double-dragon-ii/**`、仓库根 `HANDOFF.md`、`crates/machine/**`；`sabotage-domain/**` 与 `domain_bomb_page_sweep_tests.rs` 一字未动。
+
 ## 2026-12-14 P77j sabotage-domain D4 第七十八片：**新游戏页面的四个写入者一起进域**——`init_game` 的页面尾巴 `$5D8B-$5DE6` 变成 `Screen::init_page_pass`＋`restart_step_with_page`，头号证据＝**整页 8 KiB 由域自造并与机器逐字节相同**（域 +4／语义 +2）
 
 - **上一批远端**：P77i ＝ `c008969`（flier 两腿接帧，foreign 归零）。入库路线不变（私有 clone `/tmp/apple-clone`；共享 checkout 的 `.git` 对本会话只读，连 `git fetch` 都写不进 FETCH_HEAD ⇒ 验字节一律在 clone 里比 `origin/main:路径` 与共享区文件的 `git hash-object`）。
