@@ -1,4 +1,14 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
+## 2026-12-14 P93a（板骑 2,130→3,112 帧：`$5552` 的 flier 子图取错"时刻"，不是没接线；第一条分歧从「字段+页面」缩成「纯页面 17 字节」）
+
+- ★**勘正 P92b 那句"断点是一个已知未接线的门"——不成立**。`$5491`/`$5552` 早已在页面帧里跑：`Game::tick`→`tick_with_screen`→`update_shrapnel_with_page_and_tails`，闸门就是机器的 `$5460`（领域侧 `Screen::shrapnel_gate`）。rules.rs 里五段 "Wiring status: not wired into the tick" 全是 P46/P60/P61 时代旧账（当时 `Screen` 还不存在，"页面探针无领域契约"这条理由已随 P72a 失效），本批逐条改写，并把"接线＝什么、剩余的Routine 级探针姿态＝`update_*_with_collisions`"分清。
+- **真因（取证链，不是猜）**：`$5552` 的精灵指针 `$55B4 LDA $4345,X` / `$55C2 LDY $4348,X` 读的是 **`old_*` 镜像**，而 `update_fliers` 在 `$52EE` **之前**就把 `status`/`x_pixel` 重抄进镜像；领域在 `Game::tick` 帧入口一次性解好四路子图递给破片段 ⇒ 破片测试读的是**上一帧**的子图（`old_x_pixel` 几乎每帧都动）。排除法钉住"机器那一帧杀直升机的是 `$5552` 不是 `$688A`"：`$6912/$6914` 必写声音 `$6CD5=8`，而断点帧的字段差里没有声音项 ⇒ 只能是 `$560B`（不写声音）。临时 `SAB_SHRP_TRACE` 门控轨迹已回退，未入库。
+- **修法**：`ShrapnelFrameFeed::Resolver` 增 `flier_windows`（harness 捕获机器自己 `$55B4/$55C2` 走过的字节，"问一个已被捕获的问题"这一点不变）；`Page` 变体在**测试自己提问的那一刻**用 `flier_art::flier_bitmaps(live records)` 现解。`shrapnel_frame` 去掉位置参数 `flier_bitmaps`，`ShrapnelPageWorld` 去掉同名字段（"域内没有"的两条理由重写为两条更窄的），`PageFrame::flier_bitmaps` 保留——弹壳侧 `$688A` 需要它，因为 `$5ECA` 跑在 `$628A` 之前，帧入口镜像正是机器当时读到的那份。
+- **证了什么**：板骑 2,130 → **3,112 帧四轴全清**，页面累计改动 170,868 → **265,074** 字节；断点帧 **17 个页面字节、`diff_fields` 空**（score 两侧同 0004；直升机判死、`+5`、burst、碎片池全复现）⇒ 这条骑乘的**第一条分歧现在是纯页面分歧**，比 P92b 的断言强。测试改名 `the_board_ride_holds_to_the_first_page_only_break`（旧名 "unwired" 是假账），新钉 `RIDE_HOLDS_TO=3112`／`PAGE_BREAK_BYTES=17`／`FIRST_BREAK_FIELDS=""`／`FIRST_BREAK_ROWS`，并加"两侧共同的实体清点"（无伞兵/无飞艇/无炸弹、两枚 status=2 碎片、同分）。
+- **没证什么（下一步的靶子）**：那 17 字节本身没诊断。形状＝**全部落在字节列 0**，两带 {1,2,3,6,7,9,10} 与 {47,48,49,50,53,54,55,56,57,63}，地址聚在 `$2300`/`$2380`/`$2400`，且两侧都有"我方多写"和"对方多写"两种方向。实体/分数/RNG/游标/声音/文本全对 ⇒ 这是"某一笔落在了另一方不用的地址上"，不是"少一条规则"；P93b 找这 17 笔的作者（右边缘越界／地址算法差异，两个候选都还没排除）。
+- **连带重钉**：域内骑乘 `the_bot_rides_the_domain_into_the_bomber_phase` 死亡帧 5,302 → **5,128**（fired 1,005→975、vanished 43→39、score_peak 18→19）。方向是**变短**，而它不是退步：一次击杀要烧 RNG，整条出生/投放日程跟着重排，所以骑乘长度是击杀规则的**后果**而不是它的度量——能度量模型的那条轴（板骑）同一批改完是**变长**。调参台账 `the_policy_variant_sweep` 十行重测：只有 p=16（4,774→2,775）与 shipped/p=20（5,302→5,128）动，排序不变，p=20 仍最优，表里 P92a 旧值并列保留。
+- 门：`cargo fmt --check` FMT_OK；clippy 对 `crates/games/sabotage*` 0 条；`cargo test -p sabotage-domain` 375 绿；`cargo test -p sabotage-semantic` 477 绿 + 14 ignored；`cargo doc -p sabotage-domain` 无新增 broken link（顺手把本批两处指向私有项 `ShrapnelFrameFeed` 的文档链改成散文，`fire_shell_step` 那条断链是旧账未动）。
+
 ## 2026-12-14 P92b（板骑上线：页面轴 545→2130 帧；补上伞兵落地 +2 的两笔记分牌；断点钉在 $5491/$5552 未接线）
 
 - 量具：板骑证人改名 `the_board_ride_holds_until_the_unwired_shrapnel_test`（原名"骑到同一死亡帧"已不成立，名字不能留假账）。每帧比四条轴：BotView 两读者、latch⇄`device_readings`、整页 8 KiB、960 格文本轴，外加 `diff_fields`；另备一份 `page_break_report`（cells 逐格 r/c + windows 邻字节 + tails 前四帧两侧读数 + 实体读数），只在断帧生成、上限 64 格——整页 dump 烧过一次终端。

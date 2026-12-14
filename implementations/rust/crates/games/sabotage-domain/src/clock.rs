@@ -219,15 +219,26 @@ use crate::updates::{
 /// for it — that is what makes the probe *fresh* inside the frame (see
 /// [`update_shells_with_page_and_tails`]).
 ///
-/// `flier_bitmaps` is the one input the page itself does not contain. Two
-/// parity tests read the **sprite bytes** of each flier slot, addressed by
-/// `flier_addrs` (`$641F`) plus `flier_bmp_off` (`$6418`) indexed by the slot's
-/// `old_x_pixel`: RAM the domain does not model and cannot rebuild from the
-/// records. The caller resolves the four windows once, in the **wide
-/// [`FLIER_BMP_WINDOW`]-byte form** the shrapnel test (`$5552`) walks; the
-/// shell's `$68C2-$68D8` test reads the [`FLIER_SUB_IMAGE`]-byte prefix of the
-/// same pointer, which `shell_flier_sub_images` takes. Pinned against RAM by
-/// `sabotage-semantic`'s `flier_windows::the_sub_image_is_the_prefix_the_shell_reads`.
+/// `flier_bitmaps` is the one input the page itself does not contain, and it
+/// feeds **one** of the two tests that read sprite bytes. Both address the art
+/// through `flier_addrs` (`$641F`) plus `flier_bmp_off` (`$6418`) indexed by the
+/// slot's `old_x_pixel`/`old_status`, but they ask at different moments:
+///
+/// - the shell's `$68C2-$68D8` runs inside `$5ECA`, which the machine calls
+///   **before** `$628A`, so the mirror it reads is the one the frame entered
+///   with — a supply resolved at the frame entry is exactly right, and
+///   `shell_flier_sub_images` takes its [`FLIER_SUB_IMAGE`]-byte prefix here;
+/// - the shrapnel's `$5552` runs inside `$52EE`, which closes the frame **after**
+///   `$628A` copied `status`/`x_pixel` into the mirrors, so it must resolve the
+///   pointer at its own moment from the live records. The frame does that itself
+///   by the flier-window step of the shrapnel feed in updates.rs, which reads
+///   [`crate::flier_art`] and is byte-identical to the RAM the board reads);
+///   handing it down this field instead would name **last frame's**
+///   sub-image, which is the P93a bug this paragraph now documents.
+///
+/// Pinned against RAM by `sabotage-semantic`'s
+/// `flier_windows::the_sub_image_is_the_prefix_the_shell_reads` and
+/// `the_records_only_supply_matches_the_board_frame_after_frame`.
 ///
 /// `flier_legs` is the **same two tables read a second way**, and it exists
 /// because the parity tests and the sprite drawer ask different questions. The
@@ -251,8 +262,11 @@ use crate::updates::{
 pub struct PageFrame<'a> {
     /// The persisted `$2000-$3FFF` page.
     pub page: &'a mut Screen,
-    /// The four resolved flier sprite windows, in the wide `$5552` form; the
-    /// shell's `$68C2` test reads their [`FLIER_SUB_IMAGE`]-byte prefix.
+    /// The four flier sprite windows resolved at the **frame entry**, in the wide
+    /// [`FLIER_BMP_WINDOW`] form. Consumed by the shell's `$68C2` parity test
+    /// alone (its prefix, via [`shell_flier_sub_images`]), which the machine runs
+    /// before `$628A` re-mirrors the pose; the shrapnel's `$5552` resolves its own
+    /// windows mid-frame and ignores this field. See the type-level law above.
     pub flier_bitmaps: &'a [[u8; FLIER_BMP_WINDOW]; FLIER_SLOTS],
     /// The per-slot art the `$6368` sprite legs merge, one entry per leg.
     pub flier_legs: &'a [FlierLegArt; FLIER_SLOTS],
@@ -326,7 +340,9 @@ impl<'a> PageFrame<'a> {
     /// `FLIER_SLOTS` record set, or a frame in which no flier can be probed).
     /// Calling this with a live flier is a modelling bug, not a shortcut: the
     /// shell's flier parity test would read a dark window and let a flier the
-    /// machine shoots down keep flying.
+    /// machine shoots down keep flying. (The shrapnel's `$5552` no longer reads
+    /// this table at all — see [`PageFrame::flier_bitmaps`] — so the dark fill
+    /// can only bite the shell leg and the `$6368` legs here.)
     pub fn no_fliers(page: &'a mut Screen) -> Self {
         Self {
             page,
@@ -714,12 +730,10 @@ fn frame_body(
     // collisions — that difference is a registered divergence, not a bug.
     match page_frame.as_mut() {
         Some(pf) => {
-            let flier_bitmaps = pf.flier_bitmaps;
             let page = &mut *pf.page;
             let mut world = ShrapnelPageWorld {
                 paras: &mut snapshot.paras,
                 fliers: &mut snapshot.fliers,
-                flier_bitmaps,
             };
             let mut tails = ShrapnelTails {
                 score: &mut snapshot.score,

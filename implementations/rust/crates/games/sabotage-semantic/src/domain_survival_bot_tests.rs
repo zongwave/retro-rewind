@@ -37,7 +37,7 @@
 //! * that is why the policy is threat-blind on purpose. A single-target
 //!   intercept tracker (angle from an inverted flight law, code since removed)
 //!   died at 1,118 frames with score 0, while an open triangle sweep of the
-//!   whole fan with a fire cadence rode **5,302 frames** — see
+//!   whole fan with a fire cadence rode **5,128 frames** (5,302 before P93a) — see
 //!   `the_policy_variant_sweep`, the tuning ledger. The game rewards *area
 //!   coverage by a moving wall of shells*, so [`decide`] sweeps the fan and
 //!   fires on cadence, and is closed-loop only where the machine forces it:
@@ -50,7 +50,7 @@
 //! What this module does **not** prove. Not that the policy is *good* — only
 //! that it is deterministic, state-driven, and long-lived enough to reach the
 //! bomber phase (`the_bot_rides_the_domain_into_the_bomber_phase` pins death at
-//! frame 5,302 with `bomber_mode` reaching `$64`). Not that the same ride holds
+//! frame 5,128 with `bomber_mode` reaching `$64`). Not that the same ride holds
 //! on the board: the board reader, the per-tick [`BotView`] equality, and
 //! `device_readings()` against this latch are the next batch, so the two-reader
 //! machinery asserted here is the *promise* that ride will be able to make, not
@@ -87,9 +87,11 @@ const KEY_LOWER: u8 = 0x46;
 /// trigger rates both died earlier (`the_policy_variant_sweep`).
 const FIRE_COOLDOWN: u32 = 2;
 /// Quarter-period of the triangle sweep, in frames. The ledger measured
-/// p = 16/20/24/28/32/40 at 4,774/**5,302**/4,509/4,021/3,151/3,348 frames — 20
-/// is the best of the six, and all six outlived every aiming variant and the
-/// triggerless control (`the_policy_variant_sweep` holds the table).
+/// p = 16/20/24/28/32/40 at 2,775/**5,128**/4,509/4,021/3,151/3,348 frames (the
+/// p = 16 row was 4,774 and the leader 5,302 before P93a changed the flier-kill
+/// moment, which re-rolls the RNG stream the spawn schedule is drawn from) — 20
+/// is still the best of the six, and all six outlived every aiming variant and
+/// the triggerless control (`the_policy_variant_sweep` holds the table).
 const SWEEP_QUARTER: u32 = 20;
 /// Pixels per HIRES byte column: `$4EDE` puts byte column `c` at pixel
 /// `7·(c−1)`. It is what bounds the reach of one angle — the vertical volley
@@ -416,12 +418,23 @@ fn the_latch_strobes_once_per_issued_key() {
 /// the bomber phase — the `$4113` wave flip writes `bomber_mode = $64`, and a
 /// ride that dies before it cannot witness a bomb being dropped at all.
 ///
-/// Measured on this seed: death at **5,302** frames (the same number the ledger's
-/// `decide()` row produces, so the ride and the ledger agree), 1,005 shells
-/// pulled, 43 para records cleared while one of ours was in the air, and a score
-/// high-water mark of **18** — the volley's own shot cost keeps the pair near its
+/// Measured on this seed: death at **5,128** frames (the same number the ledger's
+/// `decide()` row produces, so the ride and the ledger agree), 975 shells pulled,
+/// 39 para records cleared while one of ours was in the air, and a score
+/// high-water mark of **19** — the volley's own shot cost keeps the pair near its
 /// clamp. `bomber_mode` reaches `$64` and a bomb is live: this is the first ride
 /// in the crate that gets to see the bomber phase at all.
+///
+/// 【P93a】this pin moved **down** 5,302 → 5,128, and it moved because the model
+/// got closer to the board, not further: `$5552` now reads the flier sub-image at
+/// the moment the test asks, so a fragment kills a flier the domain used to fly
+/// through — and every kill reorders the RNG stream that the spawn schedule and
+/// the para drops are drawn from. So the ride length is a **consequence** of the
+/// kill rule, not a measure of it: the direction here says nothing, and the axis
+/// that does is the board ride
+/// ([`the_board_ride_holds_to_the_first_page_only_break`]), which the same fix
+/// moved **up** 2,130 → 3,112. Re-pin this number whenever a rule changes the
+/// kill schedule; do not steer the rule to keep the number.
 ///
 /// What this does **not** witness: that the same ride holds on the board. That
 /// claim needs the machine reader, and it is the next batch (`BotView` equality
@@ -445,8 +458,9 @@ fn the_bot_rides_the_domain_into_the_bomber_phase() {
         ride.death_frame
     );
     assert_eq!(
-        ride.death_frame, 5_302,
-        "regression pin: the ride and the ledger's decide() row must die on the same frame"
+        ride.death_frame, 5_128,
+        "regression pin: the ride and the ledger's decide() row must die on the same frame\
+         (P93a moved it 5,302 → 5,128: the flier kill moved with the moment law)"
     );
     assert_eq!(
         ride.max_bomber_mode, 0x64,
@@ -461,7 +475,7 @@ fn the_bot_rides_the_domain_into_the_bomber_phase() {
     );
     // The score is reported, not asserted: `fire_shell_step` charges a point per
     // shot (`$5E7B`, clamped at zero) and the volley fires on every second
-    // frame, so a spray ride sits at the clamp: 1,005 shots leave the score at
+    // frame, so a spray ride sits at the clamp: 975 shots leave the score at
     // its floor no matter how many paras clear. That economy is measured, not
     // assumed — `the_vertical_stream_kills_a_para_parked_in_it` pins the +2/−1
     // arithmetic of one hit frame.
@@ -474,15 +488,18 @@ fn the_bot_rides_the_domain_into_the_bomber_phase() {
 /// domain seed, so the rows are comparable to each other and to the ride
 /// witness below.
 ///
-/// Rows measured for P92a on this seed (death frame, domain-only, cap 6,000):
+/// Rows re-measured after P93a on this seed (death frame, domain-only, cap
+/// 6,000). P93a changed when a fragment kills a flier, and a kill burns RNG, so
+/// two rows moved and the ordering did not — which is the honest shape of a
+/// regression pin that sits on top of a stochastic schedule:
 ///
-/// | row | shape | death |
-/// |---|---|---|
-/// | 0 | spray only, no steering | 1,318 |
-/// | 1 | spray + fixed p=24 sweep | 4,509 |
-/// | 2 | the shipped `decide()` | **5,302** |
-/// | 3…8 | sweep quarter-period 16/20/24/28/32/40 | 4,774 / **5,302** / 4,509 / 4,021 / 3,151 / 3,348 |
-/// | 9 | sweep the fan, **never pull the trigger** | 719 |
+/// | row | shape | death | P92a |
+/// |---|---|---|---|
+/// | 0 | spray only, no steering | 1,318 | 1,318 |
+/// | 1 | spray + fixed p=24 sweep | 4,509 | 4,509 |
+/// | 2 | the shipped `decide()` | **5,128** | 5,302 |
+/// | 3…8 | sweep quarter-period 16/20/24/28/32/40 | 2,775 / **5,128** / 4,509 / 4,021 / 3,151 / 3,348 | 4,774 / 5,302 / 4,509 / 4,021 / 3,151 / 3,348 |
+/// | 9 | sweep the fan, **never pull the trigger** | 719 | 719 |
 ///
 /// Row 9 is the control that makes the volley the load-bearing part: sweeping
 /// the barrel with no shells dies at 719, *below* the scripted open-loop
@@ -704,40 +721,53 @@ fn page_break_report(
 /// * **The page and every exported field agree**, frame after frame, plus the
 ///   960-cell text axis ([`TextAxis`]).
 ///
-/// The ride stops at [`RIDE_HOLDS_TO`] because that is where the board first does
-/// something the domain cannot: the machine retires the helicopter in slot 0 and
-/// bursts fragments over it (score `8` against the domain's `3`,
-/// `shrapnel_cursor` `7` against `12`), while the domain still flies it. The
-/// collision that did it is the shrapnel→para test `$5491` and its flier sibling
-/// `$5552`, both unwired in the frame — their window arithmetic exists
-/// ([`sabotage_domain::shrapnel_hits_para`], [`sabotage_domain::shrapnel_hits_flier`])
-/// but no shrapnel pass asks a flier record, so the domain has no path from a live
-/// fragment to a helicopter. The 52-byte page break on the same frame is that one
-/// event seen from the page: the board erases the helicopter's three rightmost byte
-/// columns and draws its fresh burst, and the domain instead redraws the ground
-/// fragments it should have retired.
+/// The ride stops at [`RIDE_HOLDS_TO`] because that is where the page first
+/// disagrees while **every exported field still agrees**: the first divergence in
+/// this ride is a page-only divergence, which is a stronger claim than the pin
+/// that stood here before P93a.
 ///
-/// Every pin below is evidence about **one open gate**, not a pass to keep: wire
-/// `$5491`/`$5552` and this test fails by holding longer, which is the only
-/// correct way for these numbers to move. The domain-only ride
+/// The weaker pin had a real cause behind it, and P93a found it. Up to frame 2130
+/// the domain lost the machine's shrapnel→flier kill (`$5552`) outright: the
+/// flier sub-image windows that test reads were resolved once at frame entry,
+/// while `update_fliers` re-mirrors `old_status`/`old_x_pixel` mid-frame *before*
+/// `$52EE` runs — so the collision test was handed a one-frame-stale sprite (the
+/// mirror steps nearly every frame). The feed
+/// ([`sabotage_domain::ShrapnelFrameFeed`]) now resolves those bytes at the moment
+/// the test asks for them, and the ride moved 2130 → 3112 on that fix alone: the
+/// kill, its `+5`, its burst and the fragment pool the burst was written into all
+/// reproduce, which is why `FIRST_BREAK_FIELDS` is empty below.
+///
+/// What is left at the break belongs to the **drawing** side, and its shape is the
+/// evidence: all [`PAGE_BREAK_BYTES`] differing bytes sit at byte column 0 of a
+/// board row, in two row bands clustered around `$2300`/`$2380`/`$2400`. Nothing
+/// entity-like, score-like, RNG-, cursor-, sound- or text-like differs. So the
+/// residue is a stroke landing at an address one side does not use, not a rule one
+/// side lacks — a different gate from the one this test used to pin, and the pins
+/// below are evidence about *that* gate: they move when the author of those
+/// strokes is found, not when another rule gets wired. The domain-only ride
 /// ([`the_bot_rides_the_domain_into_the_bomber_phase`]) still runs to its own death
 /// frame, because nothing there needs the page.
 #[test]
-fn the_board_ride_holds_until_the_unwired_shrapnel_test() {
+fn the_board_ride_holds_to_the_first_page_only_break() {
     const SAVED_HIGH: u32 = 3_412;
     /// The first frame where the board and the domain part company, measured, not
-    /// assumed: the loop asserts both axes clean strictly below it.
-    const RIDE_HOLDS_TO: u32 = 2_130;
+    /// assumed: the loop asserts both axes clean strictly below it. P93a moved this
+    /// number 2130 → 3112 by handing the shrapnel→flier test (`$5552`) the flier
+    /// sub-image window at the moment the test reads it instead of at frame entry.
+    const RIDE_HOLDS_TO: u32 = 3_112;
     /// How many page bytes that one frame differs by.
-    const PAGE_BREAK_BYTES: usize = 52;
-    /// The exported fields the break touches, in `diff_fields` order. Fixed as a
-    /// string because the **shape** is the claim: a score the domain never awarded,
-    /// the RNG and cursor its burst consumed, one flier record, and the fragment
-    /// pool the burst was written into. Nothing about the gun, the ground, the
-    /// bombs, the sound pair or the text axis is in this list.
-    const FIRST_BREAK_FIELDS: &str = "score,rng_state,shrapnel_cursor,fliers[0],shrapnel[1],\
-shrapnel[2],shrapnel[3],shrapnel[5],shrapnel[6],shrapnel[7],shrapnel[8],shrapnel[9],\
-shrapnel[10],shrapnel[11],shrapnel[12],shrapnel[13]";
+    const PAGE_BREAK_BYTES: usize = 17;
+    /// The exported fields the break touches: **none**. That empty string is the
+    /// strongest pin in this test — the frame where the page first moves on its own
+    /// is a frame where score, RNG, cursor, every entity record, the sound pair and
+    /// the text axis still agree. What remains is a page-address question.
+    const FIRST_BREAK_FIELDS: &str = "";
+    /// Every differing byte sits at byte column 0, in these two bands. Column 0 is
+    /// the claim: a stroke whose address one side computes differently, or a draw
+    /// running off the right edge of a row, leaves exactly this shape — a missing
+    /// sprite would leave a rectangle somewhere in the middle of the board instead.
+    const FIRST_BREAK_ROWS: [u16; 17] =
+        [1, 2, 3, 6, 7, 9, 10, 47, 48, 49, 50, 53, 54, 55, 56, 57, 63];
     let mut m = booted_machine(SAVED_HIGH);
     let attract = m.domain_snapshot();
     let mut text = TextAxis::new();
@@ -761,6 +791,7 @@ shrapnel[10],shrapnel[11],shrapnel[12],shrapnel[13]";
     let mut break_report = String::new();
     let mut field_names = String::new();
     let mut page_diff_bytes = 0usize;
+    let mut break_cells: Vec<(u16, u16)> = Vec::new();
     let mut machine_at_break = attract.clone();
     for frame in 0..=RIDE_HOLDS_TO {
         let domain_view = BotView::from_snapshot(game.snapshot());
@@ -829,6 +860,7 @@ shrapnel[10],shrapnel[11],shrapnel[12],shrapnel[13]";
             .collect::<Vec<String>>()
             .join(",");
         page_diff_bytes = diff.len();
+        break_cells = diff.iter().map(|(addr, _, _)| page_cell(*addr)).collect();
         machine_at_break = m.domain_snapshot();
         break_report = page_break_report(domain_page, &diff, &recent, game.snapshot());
     }
@@ -847,23 +879,42 @@ shrapnel[10],shrapnel[11],shrapnel[12],shrapnel[13]";
         field_names, FIRST_BREAK_FIELDS,
         "the break frame's field shape moved; report: {break_report}"
     );
-    // The event itself, read off both sides: the board killed the helicopter.
-    assert_eq!(
-        machine.fliers[0].status, 0,
-        "the board did not retire slot 0, so the break is no longer the unwired \
-         shrapnel test; report: {break_report}"
+    // The shape of the break, read off the board cells instead of trusted out of
+    // the report string: column 0 everywhere, and the two pinned row bands.
+    assert!(
+        break_cells.iter().all(|(_, column)| *column == 0),
+        "the break is column-0 no longer, so it is a sprite again and not an \
+         address question: {break_cells:?}; report: {break_report}"
     );
-    assert_eq!(domain.fliers[0].status, 4, "the domain still flies slot 0");
+    let mut rows: Vec<u16> = break_cells.iter().map(|(row, _)| *row).collect();
+    rows.sort_unstable();
     assert_eq!(
-        u16::from_be_bytes([machine.score.hi, machine.score.lo]),
-        8,
-        "the board's score at the break: {break_report}"
+        rows, FIRST_BREAK_ROWS,
+        "the break frame's row bands moved; report: {break_report}"
     );
-    assert_eq!(
-        u16::from_be_bytes([domain.score.hi, domain.score.lo]),
-        3,
-        "the domain's score at the break — the kill bounty it never awarded"
-    );
+    // And what is alive at the break, on both sides: no air entity left, two live
+    // fragments, the same score. That agreement is what makes the residue page-only.
+    for (name, snap) in [("the board", machine), ("the domain", domain)] {
+        assert!(
+            snap.fliers.iter().all(|flier| !flier.is_active())
+                && snap.paras.iter().all(|para| !para.is_active())
+                && snap.bombs.iter().all(|bomb| !bomb.is_active()),
+            "{name} still has an air entity at the break: {break_report}"
+        );
+        assert_eq!(
+            snap.shrapnel
+                .iter()
+                .filter(|shard| shard.is_active())
+                .count(),
+            2,
+            "{name} does not hold the two live fragments the break reports: {break_report}"
+        );
+        assert_eq!(
+            u16::from_be_bytes([snap.score.hi, snap.score.lo]),
+            4,
+            "{name} score at the break: {break_report}"
+        );
+    }
     assert!(
         touched > 30_000,
         "a ride that never moved the page proves nothing: {touched}"

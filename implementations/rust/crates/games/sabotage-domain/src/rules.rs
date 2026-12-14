@@ -276,19 +276,19 @@ pub fn para_pair_collision(drawn: &Para, drawn_offset: u8, other: &Para, other_o
 /// `$4371`) because that is the sprite currently on screen. Free-falling
 /// paratroopers (`old_status` bit 7 set) only collide from row offset 4 down.
 ///
-/// Wiring status (P46 contract decision): deliberately not wired into the
-/// tick. The machine's hit test reads the rendered HIRES/sprite buffer (the
-/// `$5EAC` screen probe), which has no domain contract, so `update_shells`
-/// stays pure motion and the tick leaves the probe-hit leg unwired — a
-/// registered frame-level divergence with its same-frame witnesses. The
-/// frame-level composition
+/// Wiring status (the P46 decision below it is **superseded**; corrected P93a):
+/// this test runs inside the tick. `Game::tick` hands the page to
+/// [`update_shells_with_page_and_tails`](crate::updates::update_shells_with_page_and_tails),
+/// which runs the three ordered shell tests in the machine's order (`$6018`
+/// → `$5FCF` → `$688A`) against it. The reason the P46 note gave for leaving
+/// the leg out — that the machine's `$5EAC` screen probe has no domain contract
+/// — stopped holding when [`crate::screen::Screen`] became the page model, so
+/// keeping the leg out would have been a missing rule, not a conservative choice.
 /// [`update_shells_with_collisions`](crate::updates::update_shells_with_collisions)
-/// wires the three ordered tests behind a caller-resolved probe (P63).
-/// These rules remain the
-/// reference implementation of the machine's window arithmetic — oracle-
-/// aligned at the routine level (`$6018`) — and wiring a geometric
-/// approximation into the tick would substitute a different rule from the
-/// machine's probe, against the oracle principle.
+/// survives as the **routine-level** posture, where the harness hands over the
+/// probe's own answer instead of a page; that split is what keeps this rule a
+/// window-arithmetic reference oracle-aligned at `$6018` rather than a geometric
+/// guess.
 pub fn shell_hits_para(shell_x_pixel: u16, shell_y: u8, para: &Para) -> bool {
     if para.old_status == 0 {
         return false;
@@ -312,12 +312,12 @@ pub fn shell_hits_para(shell_x_pixel: u16, shell_y: u8, para: &Para) -> bool {
 /// original computes the sprite index without clamping, so this mirrors the
 /// 8-bit wrapping arithmetic.
 ///
-/// Wiring status: the same contract decision as `shell_hits_para` — not
-/// wired into the tick (the screen probe is out of domain), oracle-aligned
-/// at the routine level (`$5FCF`), with the probe-hit leg kept as a
-/// registered frame-level divergence; the frame-level composition
-/// [`update_shells_with_collisions`](crate::updates::update_shells_with_collisions)
-/// wires the ordered tests behind a caller-resolved probe (P63).
+/// Wiring status: wired into the tick exactly where [`shell_hits_para`] is, in
+/// its ordered slot between `$6018` and `$688A` (see that rule's note for what
+/// superseded the P46 decision and why); the routine-level posture with a
+/// caller-resolved probe remains
+/// [`update_shells_with_collisions`](crate::updates::update_shells_with_collisions).
+/// The arithmetic here stays the oracle-aligned reference pinned at `$5FCF`.
 pub fn shell_hits_bomb(shell_x_pixel: u16, shell_y: u8, bomb: &Bomb) -> bool {
     if bomb.old_status | bomb.status == 0 {
         return false;
@@ -385,16 +385,17 @@ pub enum ShrapnelParaHit {
 /// the shrapnel survives its hit. The scan stops at the first clashing
 /// slot, unlike the para-pair scan, which marks every candidate.
 ///
-/// Wiring status: the same P46 contract decision as `shell_hits_para` —
-/// not wired into the tick. The update loop runs this routine only behind
-/// the `$5460` screen probe (fragment pixels against the rendered HIRES)
-/// plus the `status >= 3` large-fragment gate (`$5354`); the probe has no
-/// domain contract, so the probe-hit leg stays a registered frame-level
-/// divergence. The frame-level composition
+/// Wiring status (the P46 decision below it is **superseded**; corrected P93a):
+/// the tick runs this test. A page-carrying frame reaches it through
+/// [`update_shrapnel_with_page_and_tails`](crate::updates::update_shrapnel_with_page_and_tails),
+/// behind [`crate::screen::Screen::shrapnel_gate`] — which *is* the machine's
+/// `$5460` probe, now a domain contract — and behind the `status >= 3`
+/// large-fragment gate (`$5354`). The probe is no longer outside the domain, so
+/// the probe-hit leg is no longer a registered frame-level divergence;
 /// [`update_shrapnel_with_collisions`](crate::updates::update_shrapnel_with_collisions)
-/// wires the two ordered tests behind a caller-resolved probe (P64). The
-/// rule is the oracle-aligned reference of the routine's window
-/// arithmetic, pinned at the routine level (`$5491`).
+/// survives as the routine-level posture with a caller-supplied gate answer. The
+/// rule here stays the oracle-aligned reference of the window arithmetic, pinned
+/// at `$5491`.
 pub fn shrapnel_hits_para(
     shrapnel: &Shrapnel,
     paras: &[Para; PARA_SLOTS],
@@ -489,14 +490,25 @@ pub const FLIER_BMP_WINDOW: usize = 95;
 /// flier's `x_velocity`, zero vertical velocity); the return is the
 /// clashing flier record (0..4).
 ///
-/// Wiring status: the same P46/P60 contract decision — not wired into the
-/// tick. The screen probe and the `status >= 3` gate have no domain
-/// contract, so the probe-hit leg stays a registered frame-level divergence;
-/// the frame-level composition
+/// Wiring status (superseded; corrected P93a): the tick runs this test behind
+/// [`crate::screen::Screen::shrapnel_gate`] in the same page-carrying pass as
+/// [`shrapnel_hits_para`], and
 /// [`update_shrapnel_with_collisions`](crate::updates::update_shrapnel_with_collisions)
-/// wires the two ordered tests behind a caller-resolved probe (P64); the
-/// rule is the oracle-aligned reference of the routine's window
-/// arithmetic, pinned at the routine level (`$5552`).
+/// remains the routine-level posture with a caller-resolved probe.
+///
+/// **The moment law (P93a).** Both `$55B4` and `$55C2` build the sprite pointer
+/// from the **mirror** pair `old_status`/`old_x_pixel`, and `update_fliers`
+/// re-mirrors that pair mid-frame — before `$52EE` runs. A caller that resolves
+/// the four windows once at frame entry therefore hands this test a sprite that is
+/// one frame stale (`old_x_pixel` steps nearly every frame), and the kill simply
+/// does not happen for reasons nothing in the frame can see.
+/// the flier-window step of the shrapnel feed (updates.rs) resolves them at the
+/// moment the test asks, which is what the board's own pointer walk reads; on a bot-driven
+/// board ride that single moment was worth 982 frames of agreement (the first
+/// divergence moved from frame 2130 to frame 3112, and from a field-and-page break
+/// to a page-only one). The shell-side sibling `$688A` needs **no** such care:
+/// `$5ECA` runs ahead of `$628A`, so there the frame-entry windows already are what
+/// the machine reads.
 pub fn shrapnel_hits_flier(
     shrapnel: &Shrapnel,
     fliers: &[Flier; FLIER_SLOTS],
@@ -607,13 +619,15 @@ pub const FLIER_SUB_IMAGE: usize = 40;
 /// (`$5F91` BCC → `@DisableShell`) — the routine never writes the shell
 /// record.
 ///
-/// Wiring status: the same P46/P60/P61 contract decision — not wired into
-/// the tick. The screen probe has no domain contract, so the probe-hit leg
-/// stays a registered frame-level divergence; the rule is the
-/// oracle-aligned reference of the routine's window arithmetic, pinned at
-/// the routine level (`$688A`). The frame-level composition
-/// [`update_shells_with_collisions`](crate::updates::update_shells_with_collisions)
-/// wires the three ordered tests behind a caller-resolved probe (P63).
+/// Wiring status: wired into the tick with its two shell siblings (see
+/// [`shell_hits_para`] for what superseded the P46/P60/P61 decision), last of the
+/// three ordered tests; the routine-level posture with a caller-resolved probe
+/// remains
+/// [`update_shells_with_collisions`](crate::updates::update_shells_with_collisions).
+/// Unlike its shrapnel sibling `$5552` this test is safe to answer from
+/// **frame-entry** sprite windows, because `$5ECA` runs before `$628A` re-mirrors
+/// `old_status`/`old_x_pixel`; the rule is the oracle-aligned reference of the
+/// window arithmetic, pinned at `$688A`.
 pub fn shell_hits_flier(
     shell_x_pixel: u16,
     shell_y: u8,

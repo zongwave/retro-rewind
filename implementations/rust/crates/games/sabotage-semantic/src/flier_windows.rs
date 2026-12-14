@@ -1,11 +1,16 @@
 //! P77d: resolving the machine's flier sprite windows out of RAM.
 //!
-//! The domain's frame takes those windows as a **caller-resolved** input
-//! (`PageFrame::flier_bitmaps`): the shell's parity test `$68C2-$68D8` reads them
-//! through a pointer the routine builds from two RAM tables, and nothing in the
-//! records lets the domain rebuild it. Three fixtures resolved that pointer by
-//! hand; this is that law in one place, so a frame harness that actually flies
-//! things can build a `PageFrame` without copying it a fourth time.
+//! Two parity tests build this pointer from two RAM tables — the shell's
+//! `$68C2-$68D8` and the shrapnel's `$5552` — and three frame fixtures used to
+//! resolve it by hand, so the law lives here once and a harness that actually
+//! flies things can build a `PageFrame` without copying it a fourth time.
+//!
+//! Resolving it **from RAM** is the point of this module: the domain carries its
+//! own copy of the same art (`sabotage_domain::flier_art`, P77s) and its frame
+//! now rebuilds the pointer from the live records, so a window read out of the
+//! board here is the independent answer the differential needs — and
+//! `the_records_only_supply_matches_the_board_frame_after_frame` is what keeps
+//! the two copies byte-identical frame after frame.
 //!
 //! The law, from the machine:
 //!
@@ -16,7 +21,13 @@
 //!
 //! The `old_*` mirror is what makes this a *sprite* window rather than a picture of
 //! the record's current pose: the routine reads the art it drew last frame, which
-//! is also why the pointer moves whenever `old_x_pixel` steps.
+//! is also why the pointer moves whenever `old_x_pixel` steps. That stepping is
+//! also why **when** the window is resolved matters: `$628A` re-mirrors the pose
+//! before `$52EE` runs, so a window built at the frame entry names last frame's
+//! sub-image, and the `$5552` test would read art of a pose the flier no longer
+//! holds (P93a — the domain's shrapnel leg resolves live for exactly that reason,
+//! while the shell's `$68C2`, which runs before `$628A`, still takes the
+//! frame-entry supply).
 //!
 //! A slot with `status == 0` or `old_status == 0` has **no** window: the machine
 //! never forms the pointer for it, so [`flier_sprite_ptr`] says `None` and the

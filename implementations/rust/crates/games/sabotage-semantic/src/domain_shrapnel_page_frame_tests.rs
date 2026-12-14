@@ -86,7 +86,6 @@ fn domain_frame(
     let mut world = ShrapnelPageWorld {
         paras: &mut paras,
         fliers: &mut fliers,
-        flier_bitmaps: &NO_FLIER_WINDOWS,
     };
     let mut tails = ShrapnelTails {
         score: &mut score,

@@ -3667,10 +3667,10 @@ pub fn update_shrapnel_with_collisions(
         exploding_gun_counter,
         paras,
         fliers,
-        flier_bitmaps,
         None,
         ShrapnelFrameFeed::Resolver {
             board: frag_bitmaps,
+            flier_windows: flier_bitmaps,
             probe: &mut probe,
         },
     );
@@ -3794,10 +3794,15 @@ impl<'a> ShrapnelTails<'a> {
 ///   order right). Nothing is captured, so nothing can go stale: slot *i*'s gate
 ///   sees slot *i-1*'s draw.
 enum ShrapnelFrameFeed<'a> {
-    /// Caller-resolved `$5460` answers and `$76` windows; no page, so no legs.
+    /// Caller-resolved `$5460` answers, `$76` windows and flier sprite windows;
+    /// no page, so no legs.
     Resolver {
         /// The per-slot `$76` windows **at each slot's own gate**.
         board: &'a [[u8; 10]; SHRAPNEL_SLOTS],
+        /// The `$5552` windows **as the board loaded them**, per flier slot: the
+        /// harness captures what the machine's own `$55B4`/`$55C2` pointer
+        /// walked, because asking it a *captured* question is the point.
+        flier_windows: &'a [[u8; FLIER_BMP_WINDOW]; FLIER_SLOTS],
         probe: &'a mut dyn FnMut(&[u8; 10], u8, u8) -> bool,
     },
     /// The live page: the gate reads it, both legs write it.
@@ -3819,6 +3824,34 @@ impl ShrapnelFrameFeed<'_> {
     fn draw(&mut self, slot: &Shrapnel) {
         if let Self::Page(page) = self {
             shrapnel_draw_leg(page, slot);
+        }
+    }
+
+    /// `$55B2-$55CB`: the sprite windows the `$5552` flier test reads.
+    ///
+    /// The two postures resolve the pointer differently **on purpose**, and the
+    /// difference is the machine's own.
+    ///
+    /// - `Resolver`: the caller hands over the windows it captured from the
+    ///   board's own pointer traffic at the slot's own test. That is the
+    ///   routine-level harness, which must be able to ask the sweep a question
+    ///   the board itself answered.
+    /// - `Page`: resolve from the **live** records, here, now. `$55B4` indexes
+    ///   `flier_addrs` with `$4345` and `$55C2` indexes `flier_bmp_off` with
+    ///   `$4348` — the `old_*` mirror — and `$52EE` runs **after** `$628A`
+    ///   re-mirrored it this frame ([`update_fliers`] copies `status`/`x_pixel`
+    ///   into the mirrors before moving them). A supply resolved at the frame
+    ///   entry therefore names **last frame's** sub-image, and `old_x_pixel`
+    ///   steps almost every frame, so the test would read the art of the wrong
+    ///   pose. The frame-entry supply stays correct for the shell's `$68C2`
+    ///   test only because `$5ECA` runs before `$628A`.
+    fn flier_windows(
+        &self,
+        fliers: &[Flier; FLIER_SLOTS],
+    ) -> [[u8; FLIER_BMP_WINDOW]; FLIER_SLOTS] {
+        match self {
+            Self::Resolver { flier_windows, .. } => **flier_windows,
+            Self::Page(_) => crate::flier_art::flier_bitmaps(fliers),
         }
     }
 
@@ -3848,7 +3881,6 @@ fn shrapnel_frame(
     exploding_gun_counter: u8,
     paras: &mut [Para; PARA_SLOTS],
     fliers: &mut [Flier; FLIER_SLOTS],
-    flier_bitmaps: &[[u8; FLIER_BMP_WINDOW]; FLIER_SLOTS],
     mut tails: Option<&mut ShrapnelTails<'_>>,
     mut feed: ShrapnelFrameFeed<'_>,
 ) {
@@ -3931,7 +3963,7 @@ fn shrapnel_frame(
                     }
                 }
             } else if let Some(flier_slot) =
-                shrapnel_hits_flier(&slots[index], fliers, &bits, flier_bitmaps)
+                shrapnel_hits_flier(&slots[index], fliers, &bits, &feed.flier_windows(fliers))
             {
                 // `$560B-$560F`: the flier retires; old_status stays.
                 let flier = fliers[flier_slot as usize];
@@ -4033,37 +4065,42 @@ pub fn update_shrapnel_with_tails(
         exploding_gun_counter,
         paras,
         fliers,
-        flier_bitmaps,
         Some(tails),
         ShrapnelFrameFeed::Resolver {
             board: frag_bitmaps,
+            flier_windows: flier_bitmaps,
             probe: &mut probe,
         },
     );
 }
 
-/// The page-carrying `$52EE` frame's world view: the two target families and
-/// the flier sprite windows.
+/// The page-carrying `$52EE` frame's world view: the two target families.
 ///
-/// Deliberately **narrower** than [`ShrapnelCollisionWorld`]: it has no
-/// `frag_bitmaps` field, because a page-carrying frame reloads every slot's
-/// `$76` window through `$5402` from the live record (that reload is what makes
-/// a burst ahead of the loop get drawn this frame). A board passed in from
-/// outside would be a second, staler answer to a question the frame already
-/// asks — P71's `stale_gate_flipped` in window form.
+/// Deliberately **narrower** than [`ShrapnelCollisionWorld`], twice over, and
+/// both times for the same reason — a page-carrying frame already asks these
+/// questions itself, so a board passed in from outside would be a second,
+/// staler answer (P71's `stale_gate_flipped` in window form):
 ///
-/// `flier_bitmaps` must hold the **`$5552` 95-byte** windows
-/// ([`crate::rules::FLIER_BMP_WINDOW`]), dark where a slot holds no sprite — not
-/// the shell's 40-byte sub-images. A dark window for a live flier answers
-/// "missed" for a kill the page cannot show, the same silent-zero trap
-/// [`crate::clock::PageFrame::no_fliers`] documents.
+/// - no `frag_bitmaps`: `$5402` reloads every slot's `$76` window from the
+///   **live** record, which is what lets a burst ahead of the loop be drawn
+///   this frame;
+/// - no `flier_bitmaps`: `$55B4`/`$55C2` build the `$5552` sprite pointer from
+///   `$4345`/`$4348`, the `old_*` mirror, and `$52EE` runs **after** `$628A`
+///   re-mirrored it this frame — so the windows the flier test reads must be
+///   resolved from the live records at the test's own moment
+///   ([`ShrapnelFrameFeed::flier_windows`], which uses
+///   [`crate::flier_art::flier_bitmaps`]). Resolving them at the frame entry
+///   hands the test **last frame's** sub-image: `update_fliers` copies
+///   `status`/`x_pixel` into the mirrors before moving them, and `old_x_pixel`
+///   steps nearly every frame, so the art read belongs to a pose the flier no
+///   longer holds. The frame-entry supply in [`crate::clock::PageFrame`] stays
+///   correct for the shell's `$68C2` test only because `$5ECA` runs before
+///   `$628A`.
 pub struct ShrapnelPageWorld<'a> {
     /// The `$436D` records (stride `$05`, eight slots).
     pub paras: &'a mut [Para; PARA_SLOTS],
     /// The `$4345` records (stride `$0A`, four slots).
     pub fliers: &'a mut [Flier; FLIER_SLOTS],
-    /// The resolved `$5552` sprite windows, one per flier slot.
-    pub flier_bitmaps: &'a [[u8; FLIER_BMP_WINDOW]; FLIER_SLOTS],
 }
 
 /// `$52EE`-`$5401` **with the page in the frame**: P77f's two proven legs hung
@@ -4105,18 +4142,13 @@ pub fn update_shrapnel_with_page_and_tails(
     page: &mut Screen,
 ) -> [bool; SHRAPNEL_SLOTS] {
     let erased = shrapnel_erase_pass(page, slots);
-    let ShrapnelPageWorld {
-        paras,
-        fliers,
-        flier_bitmaps,
-    } = world;
+    let ShrapnelPageWorld { paras, fliers } = world;
     shrapnel_frame(
         slots,
         rng,
         exploding_gun_counter,
         paras,
         fliers,
-        flier_bitmaps,
         Some(tails),
         ShrapnelFrameFeed::Page(page),
     );
