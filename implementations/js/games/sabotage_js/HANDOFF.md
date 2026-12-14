@@ -1,5 +1,18 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-14 P85a（**生命周期第一次被一条 ride 走完：文本页进整帧差分，残影与临终印页原样进第二命**）：★同一个 `Game` 依次 `tick×138 → warm_init → keyloop×8 → restart_frame → tick×200`，**每个**帧边界要求 HIRES 整页 byte-equal ＋ 文本页 960 显示单元 byte-equal ＋ `diff_fields` 全空，全 ride 唯一例外是死亡帧那一条 `restart_pending`；★三件此前是推断的事现在是钉住的机器事实（印的是本命临终分数 `0500` 且 `≠`boot 页／死亡帧 HIRES 残影站过 keyloop 并原样是第二命的第一页／`init_game` 不重印⇒第二命头顶仍挂上一命的分数）；`$40DD` 闩锁在**第九条**边界复现 `(46, X=$FF, A=$34)`
+
+- **为什么是这一刀**：用户口径"每新增一条实体规则必须进域帧循环并参与整帧差分"此前只在**一命之内**执行过。P77t 的 `game_ride` 在死亡帧 `break`；`domain_game_restart_tests` 骑满两命但没有文本页可对；P83a 的"play 期零 store"与 P84a 的重印契约都是在**停着的板**上证的。缺的不是又一条画手规则，而是**生命周期跨界**——HANDOFF P85a 候选①里"死亡骑乘的页面残影必须原样进第二命初值"那半句在本批落地。
+- **① 证人一条**（`domain_game_over_tests::a_rebooted_ride_prints_its_own_score_and_carries_both_pages_into_the_second_life`，0.4 s）：`boot_quiet_game(1234)`＋RNG poke＋`seed_bomber_wave`＋poke `0500` 活分数 ⇒ `Game::new`（中局收编，`text().is_none()` 当场钉住）→ 逐帧 `tick` vs `run_frame`，第 **138** 帧 pc=`$4044`，**该帧页面仍 byte-equal**、`diff_fields` 只剩 `restart_pending` → `game.warm_init()` 后 960 显示单元 == `displayed_of(&m)`，再 `assert_ne!` boot 页（boot 印 `0000`）⇒ 证人不是"重印恰好等于 boot 页"的同义反复，而是**印了这一个 0500**。
+- **② 停车 8 帧**：机器每帧返回 KEYLOOP、HIRES 整页不动、文本页不动；域每帧 `restart_frame(keyboard:0)` → `StillWaiting` 且**不写任何字节**。"残影站住"在域侧没有独立模型，只有这条逐帧 byte-equal——它同时是断言和实现，这正是想要的形状。
+- **③ `Y` 重启**：`m.key_down(b'Y')` → `run_until(pc==$40DD)` **实测**闩锁 `(46, X=$FF, A=$34)`；`run_frame` 落在 `$40b4`；`restart_frame` 用刚测的三个值得 `Restarted`，整页 byte-equal、`diff_fields` 全空、**文本页仍不动**。restart 线的八个边界钉值在第九个边界上原样复现，配方可外推。
+- **④ 第二命 200 帧**：全程 MAIN、整页 byte-equal、文本页 byte-equal、`diff_fields` 全空；活性对照 `second_life_writes=5,438` 次页面字节翻转（防"两边一起停住"的空转证人）。**残影进第二命不需要残影账**：整页 byte-equal 跨过边界连续成立就是那条陈述的全部形式。
+- **⑤ 机器事实（动态侧新证）**：**`init_game` 不重印**（P82a 只给过静态形式：`$6D8C` 全反汇编唯一调用点在 `$402C`）⇒ 活着的第二命头顶挂着**上一命的临终分数**；此前这只能从"446 个帧边界文本页哈希不动"反面看见，本批有了"印的是什么"的正面钉值。
+- **没证**：`warm_init` 仍由调用方**显式**触发，`Game::tick` 在 flag 置起后不自动驱动该边界（P86a 的目标）；机器在死亡帧**内部**就完成重印，域把它放在帧边界之后——**帧内顺序不声称**；第二次死亡／多命串联不在本批；`$CE`/`$D9` 之外按键仍归 restart 线；`Game::opening` 那条 boot 路径不经过本批的 `warm_init`。
+- **⑥ 术语自查（会话答复违反了自己定的受控表）**：上一批答复把 `$4B7A`/`$4B97` 称作"擦腿/画腿"，按 evaluation §0 的表它们是**擦遍/画遍**（判据＝一次入口到一次返回），真正的腿是它们内部诸如 `$4C48 BEQ $4C8E` 劈出的带/不带 `check_fall_hit` 两侧。已在 §0 末段记一笔：答复与文档同罪，用词以表为准。
+- **门禁**：fmt `--check` 净／clippy 两 crate 我名下 0 警告／**domain 366**（±0，本批零域代码改动）／**semantic 460 pass＋13 ignored**（+1）／`golden`·`smoke`·`tape_digest` 各 1。
+- **下一刀候选**：① **P86a＝`Game::tick` 在 `restart_pending` 置起的那一帧自己调用 `warm_init`**（取消调用方持有的边界，用户口径的"自主帧循环"）；② 带开火输入的 ride（shells 画手进整帧差分）；③ `$81`/`$7F` 碰撞读时刻与声音门控。
+
 ## 2026-12-14 P84a（**game-over 边界 `$400E` 进域：`Game::warm_init` 落地，并勘正 P83a 的一处推断**）：★机器契约三段＝BCD 比较拷高分（`$400E-$4029`）→`JSR $6D8C` 重印标题页（`$402C`）→keyloop（`$4044`）；★**不清分数、不清实体槽、HIRES 页面一字节不动**（defused 从首站 `$400E` 到 keyloop 页面 hash 未动，上一帧残影站过 keyloop）；★勘正＝"重印结果＝boot 页"只因 P83a rides 全是 0 分死亡，机器从不"先清分数"——0500 分死亡印出 `print_title(0500,1234)`≠boot 页，9999 分死亡拷贝先于打印
 
 - **为什么是这一刀**：P83a 抓到 game-over 重印后，`DomainSnapshot::restart_pending` 的注释仍把这块写作 pending slice；反汇编就在 `$400E-$4044`，量具（`domain_game_over_tests`）与死亡骑乘在 P83a 后都已现成。

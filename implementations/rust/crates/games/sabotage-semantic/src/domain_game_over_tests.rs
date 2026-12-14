@@ -29,10 +29,13 @@
 //! `$402F-$4041` — out of domain by design.
 
 use crate::domain_export;
-use crate::domain_tick_frame_tests::{boot_quiet_game, seed_bomber_wave};
+use crate::domain_ground_band_tests::page_of;
+use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, quiet_input, seed_bomber_wave};
 use crate::domain_title_screen_tests::displayed_of;
 use crate::{SemanticMachine, KEYLOOP, MAIN, WARM_INIT};
-use sabotage_domain::{Bcd16, Game, Screen, TextPage};
+use sabotage_domain::{
+    Bcd16, Game, LateEntryInput, RestartInput, RestartOutcome, Screen, TextPage,
+};
 
 const SCORE_LO: u16 = 0x42eb;
 const SCORE_HI: u16 = 0x42ec;
@@ -150,5 +153,230 @@ fn warm_init_writes_no_byte_of_the_hires_page() {
         m.hash(0x2000, 0x4000),
         page,
         "from $400E to the key loop the HIRES page did not move: the last frame's residue stands"
+    );
+}
+
+/// Frames the key loop is spun before the steer key arrives — the same count
+/// `domain_game_restart_tests` parks at.
+const PARKED_FRAMES: u32 = 8;
+/// How deep the second life is ridden after the restart frame.
+const LIFE_TWO_FRAMES: u32 = 200;
+const RNG_LO: u16 = 0x42E4;
+const RNG_HI: u16 = 0x42E5;
+/// `$40DD` / `$40b4` / the strobe byte for `$D9`, as measured across the eight
+/// boundaries of `domain_game_restart_tests`; that module owns the witness, this
+/// one only reuses the recipe.
+const LATE_ENTRY: u16 = 0x40DD;
+const RESTART_ENTRY: u16 = 0x40b4;
+const STEER_KEY: u8 = 0xd9;
+
+/// P85a: one ride that crosses **every** lifecycle boundary in machine order,
+/// with the text page in the per-frame差分 for the first time.
+///
+/// P77t rode life one and broke at the death frame; `domain_game_restart_tests`
+/// rode life one, the park, the restart and life two, but it drives a session
+/// that never had to explain its text page. P83a proved at the store level that
+/// nothing writes `$0400-$07FF` while a game plays, and P84a proved what the
+/// death frame's reprint prints — both from a stopped board. This witness is the
+/// grown transition: the same `Game` value rides through
+///
+/// `tick × n → warm_init → key loop × 8 → restart_frame → tick × n`,
+///
+/// and at **every** frame boundary both pages must be byte-equal to the board's
+/// and every field must agree, with exactly one exception on exactly one frame
+/// (the death frame's `restart_pending`, which the machine cannot show because
+/// it is a domain latch). Three things that were inference before are pinned
+/// here:
+///
+/// * the printout is **the finished run's own score** — the ride carries a live
+///   `0500`, so the reprint must not and does not equal the boot page (which
+///   printed `0000`), and the domain authors it without being told;
+/// * the death frame's HIRES residue **stands through the key loop** and is the
+///   second life's opening page — byte-equal across the park and the restart
+///   frame is the whole claim, no separate residue model;
+/// * the printout **hangs over the second life**: `init_game` does not reprint,
+///   so the score board of a live game shows the score the last run died with.
+///
+/// What this does **not** prove: that `warm_init` is called automatically by
+/// [`Game::tick`] (it is not — the caller still owns the boundary, and P86a's
+/// job is to remove that); what the key loop does with any key other than
+/// `$CE`/`$D9` (`domain_game_restart_tests`); and any second death — the second
+/// life is ridden 200 frames, not to a boundary.
+#[test]
+fn a_rebooted_ride_prints_its_own_score_and_carries_both_pages_into_the_second_life() {
+    let score = Bcd16::new(0x00, 0x05); // 0500 < 1234: the copy must not fire
+    let mut m = boot_quiet_game(1_234);
+    m.poke(
+        RNG_LO,
+        1_234_u32.wrapping_mul(0x21).wrapping_add(0x13) as u8,
+    );
+    m.poke(
+        RNG_HI,
+        1_234_u32.wrapping_mul(0x5f).wrapping_add(0x7b) as u8,
+    );
+    seed_bomber_wave(&mut m);
+    m.poke(SCORE_LO, score.lo);
+    m.poke(SCORE_HI, score.hi);
+    let mut game = Game::new(
+        m.domain_snapshot(),
+        Screen::from_page(&page_of(&m)).expect("a page-sized buffer"),
+    );
+    assert!(
+        game.text().is_none(),
+        "a session adopted mid-game has no printout before the reboot"
+    );
+
+    // Life one, up to the frame that raises the restart latch. The page check
+    // runs on that frame too: the death frame paints, and what it paints is the
+    // picture the key loop will stand in front of.
+    let mut death_frame = 0u32;
+    loop {
+        death_frame += 1;
+        game.tick(quiet_input());
+        let pc = m.run_frame(400_000);
+        assert_eq!(
+            game.page().page(),
+            page_of(&m).as_slice(),
+            "life one frame {death_frame}: the page left the machine's"
+        );
+        let diffs = diff_fields(game.snapshot(), &m.domain_snapshot());
+        if pc != MAIN {
+            assert_eq!(pc, KEYLOOP, "left the main loop at {pc:#06x}");
+            assert_eq!(
+                diffs,
+                vec!["restart_pending: domain=true machine=false".to_string()],
+                "frame {death_frame}: the death frame opened more than the restart latch"
+            );
+            break;
+        }
+        assert!(
+            diffs.is_empty(),
+            "life one frame {death_frame}: the state disagreed: {diffs:?}"
+        );
+        assert!(death_frame < 600, "the bomber wave never ended the life");
+    }
+
+    // The reboot's printout, authored by the domain on the machine's own frame.
+    game.warm_init();
+    let printed = game
+        .text()
+        .expect("warm init leaves a printout")
+        .displayed();
+    assert_eq!(
+        printed,
+        displayed_of(&m),
+        "the reprint after frame {death_frame} left the machine's text page"
+    );
+    let mut boot = TextPage::new();
+    boot.print_title(Bcd16::ZERO, HIGH_1234);
+    assert_ne!(
+        printed,
+        boot.displayed(),
+        "a 0500 printout identical to the boot page would not pin which score was printed"
+    );
+
+    // The key loop: the machine spins, the printout stands, and so does the
+    // death frame's residue.
+    for park in 1..=PARKED_FRAMES {
+        assert_eq!(m.run_frame(400_000), KEYLOOP, "park {park} left the loop");
+        assert_eq!(
+            game.page().page(),
+            page_of(&m).as_slice(),
+            "park {park}: the death frame's residue did not stand still"
+        );
+        assert_eq!(
+            game.text().expect("the printout exists").displayed(),
+            displayed_of(&m),
+            "park {park}: the printout moved with no print routine running"
+        );
+        assert_eq!(
+            game.restart_frame(
+                RestartInput {
+                    keyboard: 0,
+                    paddle_counts: [0, 0],
+                },
+                LateEntryInput { x: 0, a: 0 },
+                quiet_input(),
+            ),
+            RestartOutcome::StillWaiting,
+            "park {park}: the domain ran a frame body the key loop never entered"
+        );
+    }
+
+    // The steer key, measured on the board and answered in the domain.
+    m.key_down(b'Y');
+    let steps = m
+        .run_until(|pc| pc == LATE_ENTRY, 200_000)
+        .expect("the restart path never reached the late-entry header");
+    let latch = (steps, m.cpu.x, m.cpu.a);
+    let latch_steps = latch.0;
+    let pc = m.run_frame(400_000);
+    m.key_up();
+    assert_eq!(pc, RESTART_ENTRY, "the key did not enter the restart path");
+    assert_eq!(
+        game.restart_frame(
+            RestartInput {
+                keyboard: STEER_KEY,
+                paddle_counts: [0, 0],
+            },
+            LateEntryInput {
+                x: latch.1,
+                a: latch.2,
+            },
+            quiet_input(),
+        ),
+        RestartOutcome::Restarted,
+        "the restart arrived {latch_steps} instructions after the key loop"
+    );
+    assert_eq!(
+        game.page().page(),
+        page_of(&m).as_slice(),
+        "the restart frame left the machine's page"
+    );
+    assert_eq!(
+        game.text().expect("the printout survives").displayed(),
+        displayed_of(&m),
+        "the restart frame moved the text page: `init_game` prints, and the model does not"
+    );
+    let diffs = diff_fields(game.snapshot(), &m.domain_snapshot());
+    assert!(
+        diffs.is_empty(),
+        "the restart frame opened the state: {diffs:?}"
+    );
+
+    // Life two rides on the residue and under the old printout.
+    let mut second_life_writes = 0usize;
+    for frame in 1..=LIFE_TWO_FRAMES {
+        let before = game.page().page().to_vec();
+        game.tick(quiet_input());
+        second_life_writes += before
+            .iter()
+            .zip(game.page().page().iter())
+            .filter(|(was, now)| *was != *now)
+            .count();
+        let pc = m.run_frame(400_000);
+        assert_eq!(
+            pc, MAIN,
+            "life two frame {frame}: the machine left the loop"
+        );
+        assert_eq!(
+            game.page().page(),
+            page_of(&m).as_slice(),
+            "life two frame {frame}: the page drifted"
+        );
+        assert_eq!(
+            game.text().expect("the printout survives").displayed(),
+            displayed_of(&m),
+            "life two frame {frame}: the text page moved during play"
+        );
+        let diffs = diff_fields(game.snapshot(), &m.domain_snapshot());
+        assert!(
+            diffs.is_empty(),
+            "life two frame {frame}: the state disagreed: {diffs:?}"
+        );
+    }
+    assert!(
+        second_life_writes > 0,
+        "the second life painted nothing, so the page checks proved nothing"
     );
 }
