@@ -5609,7 +5609,7 @@ pub enum ChainCriterion {
 /// page-12 chain, slot 0, four pinned points, one bit at a time, restored before
 /// the handler ran. Nothing in this crate reproduces that: the poke lands on
 /// `ph$18084`, a station no channel this crate reads is hooked at, so the routing
-/// half of every leg is cited, and [`BIT7_INTERVENTION_LEGS`] carries only the
+/// half of every leg is cited, and [`INTERVENTION_LEGS`] carries only the
 /// input side, which the `rw` channel does let this crate check.
 ///
 /// What the gate gates is **scan routing**, not motion: the kernel's entry is
@@ -5741,12 +5741,17 @@ pub const DISPATCH_CHAINS: &[DispatchChain] = &[
                         routine returns without consulting the vector table",
             samples: 9_289,
             violations: 0,
-            level: "L2 for the population (P5b75 §1, 9,289 events, zero exceptions); L3 for \
-                    the reach P5b76 §8 pinned — band 0, this chain, slot 0, four points, one \
-                    bit, restored before the handler. The intervention is cited, not measured \
-                    here: no channel this crate has is hooked at the poked station. Not a \
-                    statement about motion: routing a scan and entering the motion kernel are \
-                    different conditions (P5b57, P5b76 §9)",
+            level: "L2 for the population (P5b75 §1, 9,289 events, zero exceptions); L3 inside the \
+                    reach P5b76 §8 pinned — band 0, this chain, slot 0, four points, one bit, \
+                    restored before the handler — and, with the tool unchanged, on bands 1/2/3 as well \
+                    (P5b77 §4: six active legs, the same signed window deltas, three control legs \
+                    byte-identical to their own baselines), so the intervention reach now covers four bands, \
+                    ten points, slots 0 and 1. Cited rather than measured here, and now on both halves: only \
+                    band 0 has a golden in `tapes/`, so bands 1/2/3 have no input to replay either, which is \
+                    why those rows sit in the contrast register ([`tape_channel_for_band`]) instead of being \
+                    merged with the legs that do have bytes to check. Not a statement about motion: routing a \
+                    scan and entering the motion kernel are different conditions (P5b57, P5b76 §9, \
+                    P5b77 §8 rule 2),",
         },
         cites: "P5b69 §2.2 + §4.1 + §6 rule 18, p5b69_pin_band0.json meta.windows; bit-7 role and \
                 the 9,289-event prediction from P5b75 §1; the intervention legs from P5b76 \
@@ -6087,6 +6092,526 @@ pub fn intervention_findings(
                 present: "set",
             });
         }
+    }
+    findings
+}
+
+/// What a handler body does inside the window that the bit-7 gate opened.
+///
+/// The two classes, not the count, are the point. P5b77 ran the same poke on two
+/// different handlers and got two different *kinds* of outcome: on
+/// `rts_lander_82f4` the routing flipped exactly as the gate predicts and the only
+/// residue in the stream was the bracket pair itself, so routing happened and
+/// nothing else did; on `typepos_jsr_stub_8283` the flip also reached one write of
+/// the angle byte, so the next kernel entry read a different angle (P5b77 §6).
+///
+/// The red line that comes with this: no variant may name the distance field. What
+/// the gate reaches on band 2 is `$030f,x`, the angle. The distance has its own
+/// load stations (P5b70) and a lifecycle that is not closed (R-MOVE-2 unnamed), and
+/// P5b77's own §13 refuses the reading "bit 7 decides the motion parameter". The
+/// test suite turns that refusal into a check on the strings below.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BodyClass {
+    /// Body is a bare `rts`: flipping the flag changes which handler runs, and
+    /// nothing else in the tape.
+    BareReturn,
+    /// Body writes one byte of a named field at a named station, so a flip can
+    /// reach that field. Whether it landed on a given leg is a separate number
+    /// below, never implied by this variant.
+    WritesField {
+        /// The station doing the write, as the forensic line labels it.
+        station: &'static str,
+        /// Which field it writes. Naming the distance field is a finding in the
+        /// test suite, not a style preference.
+        field: &'static str,
+    },
+}
+
+/// Which end of a contrast a leg is, named by what the write does to the flag.
+///
+/// P5b77 ran three legs per band, and the third is the one implementations skip:
+/// writing the byte the station already holds. That leg is what separates "the
+/// flag moved the routing" from "the poke machinery moved something of its own",
+/// and on all three bands its stream came back byte-identical to the baseline
+/// (`inert_stream_same`, and the `leg:` pins in P5b77's checksums). A register
+/// that let a band drop it would keep the claim and lose the control, so
+/// [`intervention_contrast_findings`] asks for one leg of each role.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ContrastRole {
+    /// Bit 7 written 0 -> 1: the leg that should open a handler window.
+    Set,
+    /// Bit 7 written 1 -> 0: the leg that should close one.
+    Clear,
+    /// Same byte in and out: the control leg, whose whole stream must be
+    /// indistinguishable from the baseline run.
+    Inert,
+}
+
+impl ContrastRole {
+    /// The three roles, in the order a contrast lists them.
+    pub const ALL: [ContrastRole; 3] =
+        [ContrastRole::Set, ContrastRole::Clear, ContrastRole::Inert];
+
+    /// Label a finding can name without formatting an enum.
+    pub const fn label(self) -> &'static str {
+        match self {
+            ContrastRole::Set => "set",
+            ContrastRole::Clear => "clear",
+            ContrastRole::Inert => "inert",
+        }
+    }
+
+    /// The window delta this role owes: a set opens one pass, a clear closes one,
+    /// a control opens nothing. Signed on purpose - the two active roles differ
+    /// only in sign, and unsigned subtraction would panic.
+    pub const fn owed_window_delta(self) -> isize {
+        match self {
+            ContrastRole::Set => 1,
+            ContrastRole::Clear => -1,
+            ContrastRole::Inert => 0,
+        }
+    }
+}
+
+/// One poke of a cross-band contrast, copied out of the forensic line's leg pins.
+///
+/// No field here is recomputed by this crate: bands 1/2/3 have no channel in
+/// `tapes/`, so there is nothing to recompute against. What the fields buy is a
+/// shape a mutation cannot quietly break - see the register's own doc.
+#[derive(Clone, Copy, Debug)]
+pub struct ContrastLeg {
+    /// Leg label as the forensic line names it (`V25`, `U18`, `N_inert`).
+    pub id: &'static str,
+    /// Which end of the contrast.
+    pub role: ContrastRole,
+    /// Frame bucket the poke landed in.
+    pub frame: u64,
+    /// Slot whose routing byte was poked. Not always slot 0: band 1 poked slot 1,
+    /// which is the only slot-1 reach this whole line has.
+    pub slot: usize,
+    /// Byte held at the station before the write.
+    pub prior: u8,
+    /// Byte written.
+    pub written: u8,
+    /// Handler windows that pass opened in the baseline.
+    pub windows_before: usize,
+    /// ... and in the leg's own run.
+    pub windows_after: usize,
+}
+
+/// One band's bit-7 contrast, held as a citation rather than a measurement.
+///
+/// This is the register P5b77 hands over, and the reason it is a separate one from
+/// [`INTERVENTION_LEGS`]: band 0's legs have their input side re-derived here from
+/// the `rw` channel ([`replayed_pre_byte`]), and bands 1/2/3 have no channel in
+/// `tapes/` at all - their traces live in the forensic line's own run directories
+/// (P5b56 §复算: `domain_trace.js --tape tapes/tape_long.json ... --contract v6`,
+/// written to `/tmp`). Filing them together would let the cited half of a band 0
+/// leg and a cited-only band 2 leg be counted as one kind of evidence, which is
+/// the confusion [`tape_channel_for_band`] exists to keep apart. So a contrast with
+/// a channel this crate can read is a finding, not a convenience
+/// ([`ContrastFinding::ContrastBandHasAChannel`]): when a band 1/2/3 golden lands,
+/// the right move is to retire that row into the measured register, not to park it
+/// here and quote it as checked.
+///
+/// The reading worth keeping is the split P5b77 §4 point 3 makes measurable: the
+/// same gate, on a handler whose body writes nothing, flips routing and leaves the
+/// stream otherwise untouched (bands 1 and 3); on a handler whose body writes the
+/// angle byte, the same flip moves that write and therefore the angle the next
+/// kernel entry reads (band 2, both directions). Routing is one thing, state is
+/// another, and this register carries both shapes so neither can be read as the
+/// whole answer.
+#[derive(Clone, Copy, Debug)]
+pub struct InterventionContrast {
+    /// Band number as the forensic line numbers them: 1 `tape_long`, 2
+    /// `tape_advance_p1`, 3 `tape_bot9`. Never 0 - see the register doc.
+    pub band: usize,
+    /// Slot poked on that band (the `poke.slot` of its legs).
+    pub slot: usize,
+    /// Low seven bits of the routing byte, held fixed across the three legs. This
+    /// is the whole point of a contrast: same handler, both flag values.
+    pub low7: u8,
+    /// Handler that low seven bits routes to on the page-12 chain, as the forensic
+    /// line labels it.
+    pub handler: &'static str,
+    /// What the handler's body does with the window the flag opens.
+    pub body: BodyClass,
+    /// The three legs: one setting the flag, one clearing it, one writing the same
+    /// byte it already held.
+    pub legs: [ContrastLeg; 3],
+    /// Stream differences outside the poked bracket pair, read off the leg whose
+    /// body writes something (P5b77's `resid.after`). Band 2's six are the angle
+    /// chain of P5b77 §4 point 3; bands 1 and 3 report none.
+    pub state_secondary_diffs: usize,
+    /// Whether the control leg's stream was compared against that band's baseline
+    /// and found identical. Proven by hash there; repeated as a claim here.
+    pub inert_stream_identical: bool,
+    /// Document, section, and pin keys the row is copied from.
+    pub cites: &'static str,
+}
+
+/// The three cross-band contrasts P5b77 ran, with its tool unchanged from P5b76.
+pub const INTERVENTION_CONTRASTS: &[InterventionContrast] = &[
+    InterventionContrast {
+        band: 1,
+        slot: 1,
+        low7: 25,
+        handler: "rts_lander_82f4",
+        body: BodyClass::BareReturn,
+        legs: [
+            ContrastLeg {
+                id: "V25",
+                role: ContrastRole::Set,
+                frame: 2_270,
+                slot: 1,
+                prior: 0x19,
+                written: 0x99,
+                windows_before: 0,
+                windows_after: 1,
+            },
+            ContrastLeg {
+                id: "U25",
+                role: ContrastRole::Clear,
+                frame: 2_272,
+                slot: 1,
+                prior: 0x99,
+                written: 0x19,
+                windows_before: 1,
+                windows_after: 0,
+            },
+            ContrastLeg {
+                id: "N_inert",
+                role: ContrastRole::Inert,
+                frame: 2_270,
+                slot: 1,
+                prior: 0x19,
+                written: 0x19,
+                windows_before: 0,
+                windows_after: 0,
+            },
+        ],
+        state_secondary_diffs: 0,
+        inert_stream_identical: true,
+        cites:
+            "P5b77 §4 (routing flipped, zero state residue) and §6; pins 1.V25 / 1.U25 / 1.N_inert",
+    },
+    InterventionContrast {
+        band: 2,
+        slot: 0,
+        low7: 18,
+        handler: "typepos_jsr_stub_8283",
+        body: BodyClass::WritesField {
+            station: "ph$181bd",
+            field: "$030f (angle)",
+        },
+        legs: [
+            ContrastLeg {
+                id: "V18",
+                role: ContrastRole::Set,
+                frame: 7_220,
+                slot: 0,
+                prior: 0x12,
+                written: 0x92,
+                windows_before: 0,
+                windows_after: 1,
+            },
+            ContrastLeg {
+                id: "U18",
+                role: ContrastRole::Clear,
+                frame: 7_222,
+                slot: 0,
+                prior: 0x92,
+                written: 0x12,
+                windows_before: 1,
+                windows_after: 0,
+            },
+            ContrastLeg {
+                id: "N_inert",
+                role: ContrastRole::Inert,
+                frame: 7_220,
+                slot: 0,
+                prior: 0x12,
+                written: 0x12,
+                windows_before: 0,
+                windows_after: 0,
+            },
+        ],
+        // The six are the angle chain, not the distance: P5b77 §8 rule 3 refuses
+        // the reading "bit 7 decides the motion parameter", and the test suite
+        // reddens any row whose field string names the distance table.
+        state_secondary_diffs: 6,
+        inert_stream_identical: true,
+        cites: "P5b77 §4 point 3 (both directions, theta 64 to 0 at f7221 and 0 to 64 at f7223) \
+                and §8 rule 3 (d plays no part in routing); pins 2.V18 / 2.U18 / 2.N_inert",
+    },
+    InterventionContrast {
+        band: 3,
+        slot: 0,
+        low7: 25,
+        handler: "rts_lander_82f4",
+        body: BodyClass::BareReturn,
+        legs: [
+            ContrastLeg {
+                id: "V25",
+                role: ContrastRole::Set,
+                frame: 3_083,
+                slot: 0,
+                prior: 0x19,
+                written: 0x99,
+                windows_before: 0,
+                windows_after: 1,
+            },
+            ContrastLeg {
+                id: "U25",
+                role: ContrastRole::Clear,
+                frame: 3_085,
+                slot: 0,
+                prior: 0x99,
+                written: 0x19,
+                windows_before: 1,
+                windows_after: 0,
+            },
+            ContrastLeg {
+                id: "N_inert",
+                role: ContrastRole::Inert,
+                frame: 3_083,
+                slot: 0,
+                prior: 0x19,
+                written: 0x19,
+                windows_before: 0,
+                windows_after: 0,
+            },
+        ],
+        state_secondary_diffs: 0,
+        inert_stream_identical: true,
+        cites: "P5b77 §4 (same shape as band 1, slot 0) and §6; pins 3.V25 / 3.U25 / 3.N_inert",
+    },
+];
+
+/// The channel, if any, this crate can read for a band's contrast.
+///
+/// Band 0 is `tape_play1` and it is the only band with a golden under `tapes/`, so
+/// it is the only band whose bytes this crate can replay. Bands 1/2/3 are recorded
+/// by the forensic line into its own run directory and never land here, which is
+/// why their rows are citations. The function returns `None` for them so the
+/// register's separation is one predicate rather than prose, and
+/// `tests/intervention_audit.rs` checks it against the directory itself: a
+/// `tape_long` / `tape_bot9` / `tape_advance_p1` golden appearing in `tapes/` turns
+/// the corresponding contrast rows red through
+/// [`ContrastFinding::ContrastBandHasAChannel`], which is the intended retirement
+/// trigger — move the row into [`INTERVENTION_LEGS`], where its bytes get checked.
+pub fn tape_channel_for_band(band: usize) -> Option<&'static str> {
+    match band {
+        0 => Some("rw"),
+        _ => None,
+    }
+}
+
+/// One way the cross-band contrast register can be wrong.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ContrastFinding {
+    /// A contrast is filed for a band this crate has a channel for. Nothing is
+    /// wrong with the band; the row is in the wrong register, where its cited
+    /// numbers would be quoted as if they had been checked.
+    ContrastBandHasAChannel {
+        /// Band number.
+        band: usize,
+    },
+    /// A band the forensic line ran is missing from the register. P5b77's own claim
+    /// is "four bands", and the value of the cross-band set is that the same poke
+    /// moved the same way on all of them: dropping one leaves the claim standing on
+    /// the rows that remain.
+    ContrastBandMissing {
+        /// Band number that has no row.
+        band: usize,
+    },
+    /// Only one of the two body classes is registered, which lets a one-sided
+    /// reading through: with only a writing body present the gate looks like a
+    /// state effect, with only a bare one it looks like it moves nothing at all.
+    /// P5b77 §4 has both, which is what makes "routing is not state" a measured
+    /// split rather than a preference.
+    ContrastBodyClassMissing {
+        /// The class with no row.
+        class: &'static str,
+    },
+    /// A contrast is missing one of its three legs, so it is no longer set / clear
+    /// / control. The control leg going is the damaging one: it is the only reading
+    /// that says the poke machinery itself moved nothing.
+    ContrastLegMissing {
+        /// Band number.
+        band: usize,
+        /// Role with no leg: `set`, `clear`, or `inert`.
+        role: &'static str,
+    },
+    /// A leg's bytes contradict its role: filed as a flag set but not writing bit 7
+    /// set, filed as a control but writing a different byte, or filed as a clear
+    /// and clearing nothing.
+    ContrastRoleMismatch {
+        /// Band number.
+        band: usize,
+        /// Role the leg is filed under.
+        role: &'static str,
+        /// Bit 7 of the byte it actually wrote.
+        bit_set: bool,
+    },
+    /// A leg moved something besides bit 7. Same claim as
+    /// [`InterventionFinding::LegFlipsMoreThanBit7`] on the other register: the low
+    /// seven bits are the handler, so swapping them is a different experiment
+    /// (P5b74 §3).
+    ContrastFlagNotTheOnlyDelta {
+        /// Band number.
+        band: usize,
+        /// Role of the leg.
+        role: &'static str,
+        /// Exclusive-or of the two bytes.
+        xor: u8,
+    },
+    /// A leg's window count moved the wrong way, or by the wrong amount, against
+    /// the flag it wrote. Cited half, still coherent-checkable — see
+    /// [`InterventionFinding::RoutingAgainstTheFlag`] for the same argument.
+    ContrastRoutingAgainstTheFlag {
+        /// Band number.
+        band: usize,
+        /// Role of the leg.
+        role: &'static str,
+        /// Windows before.
+        before: usize,
+        /// ... and after.
+        after: usize,
+    },
+    /// A bare-return body carrying state differences, or a writing body whose
+    /// effect is not attributed to a named station and field. A number with no
+    /// author turns "the routing flipped" into "something changed, trust us".
+    ContrastEffectWithoutAuthor {
+        /// Band number.
+        band: usize,
+        /// Differences on record.
+        diffs: usize,
+    },
+    /// The control leg's stream is not marked as proven identical to that band's
+    /// baseline, so nothing separates the intervention from its own instrumentation.
+    ContrastInertNotProven {
+        /// Band number.
+        band: usize,
+    },
+}
+
+/// The bands the contrast register must cover: P5b77's batch ran bands 1, 2, and 3
+/// and its own acceptance step (`J.batch` in its witness) fails if a band produces
+/// nothing. The register carries the same demand, so a row deleted here cannot
+/// quietly narrow the claim the citation makes.
+pub const CONTRAST_BANDS: [usize; 3] = [1, 2, 3];
+
+/// Check the cross-band contrast register against its own shape.
+///
+/// No argument is a tape: there is nothing to read for these bands, and pretending
+/// otherwise would be the exact thing this register separates itself from. What is
+/// checked instead is that each row still says what P5b77 said — three legs, one
+/// flag bit, both body classes present across the set, the control leg's
+/// byte-identity claim kept, and state differences only where a station and field
+/// are named as their author.
+pub fn intervention_contrast_findings(contrasts: &[InterventionContrast]) -> Vec<ContrastFinding> {
+    let mut findings = Vec::new();
+    let mut seen_bands: Vec<usize> = Vec::new();
+    let mut seen_bare = false;
+    let mut seen_writer = false;
+    for row in contrasts {
+        // Separation first: this register is for bands with nothing to re-derive
+        // against. A row for a band that has a golden belongs in the measured one.
+        if tape_channel_for_band(row.band).is_some() {
+            findings.push(ContrastFinding::ContrastBandHasAChannel { band: row.band });
+        }
+        if !seen_bands.contains(&row.band) {
+            seen_bands.push(row.band);
+        }
+        match row.body {
+            BodyClass::BareReturn => {
+                seen_bare = true;
+                // A bare `rts` body has nothing in the window that could author a
+                // state difference, so a non-zero count here is unexplained.
+                if row.state_secondary_diffs != 0 {
+                    findings.push(ContrastFinding::ContrastEffectWithoutAuthor {
+                        band: row.band,
+                        diffs: row.state_secondary_diffs,
+                    });
+                }
+            }
+            BodyClass::WritesField { station, field } => {
+                seen_writer = true;
+                if station.trim().is_empty() || field.trim().is_empty() {
+                    findings.push(ContrastFinding::ContrastEffectWithoutAuthor {
+                        band: row.band,
+                        diffs: row.state_secondary_diffs,
+                    });
+                }
+            }
+        }
+        if !row.inert_stream_identical {
+            findings.push(ContrastFinding::ContrastInertNotProven { band: row.band });
+        }
+        for role in ContrastRole::ALL {
+            if !row.legs.iter().any(|leg| leg.role == role) {
+                findings.push(ContrastFinding::ContrastLegMissing {
+                    band: row.band,
+                    role: role.label(),
+                });
+            }
+        }
+        for leg in &row.legs {
+            let xor = leg.prior ^ leg.written;
+            let bit_set = leg.written & 0x80 != 0;
+            if leg.role == ContrastRole::Inert {
+                // The control leg is inert by definition: same byte out as in, so a
+                // non-zero xor says it is a different kind of leg than filed.
+                if xor != 0 {
+                    findings.push(ContrastFinding::ContrastFlagNotTheOnlyDelta {
+                        band: row.band,
+                        role: leg.role.label(),
+                        xor,
+                    });
+                }
+            } else {
+                if xor != 0x80 {
+                    findings.push(ContrastFinding::ContrastFlagNotTheOnlyDelta {
+                        band: row.band,
+                        role: leg.role.label(),
+                        xor,
+                    });
+                }
+                let expects_bit = leg.role == ContrastRole::Set;
+                if bit_set != expects_bit {
+                    findings.push(ContrastFinding::ContrastRoleMismatch {
+                        band: row.band,
+                        role: leg.role.label(),
+                        bit_set,
+                    });
+                }
+            }
+            let delta = leg.windows_after as isize - leg.windows_before as isize;
+            if delta != leg.role.owed_window_delta() {
+                findings.push(ContrastFinding::ContrastRoutingAgainstTheFlag {
+                    band: row.band,
+                    role: leg.role.label(),
+                    before: leg.windows_before,
+                    after: leg.windows_after,
+                });
+            }
+        }
+    }
+    for band in CONTRAST_BANDS {
+        if !seen_bands.contains(&band) {
+            findings.push(ContrastFinding::ContrastBandMissing { band });
+        }
+    }
+    if !seen_bare {
+        findings.push(ContrastFinding::ContrastBodyClassMissing {
+            class: "bare-return body",
+        });
+    }
+    if !seen_writer {
+        findings.push(ContrastFinding::ContrastBodyClassMissing {
+            class: "body writing a named field",
+        });
     }
     findings
 }
@@ -7844,21 +8369,25 @@ pub const DIST_READ_ROWS: &[LifecycleRow] = &[
     },
     LifecycleRow {
         id: "D-8",
-        behaviour: "the one pinned causal chain this crate has been handed runs **through the \
-                    angle and not through this parameter**: flipping bit 7 of the routing byte at \
-                    the page-12 decision station (four points, slot 0, band 0) moves whether that \
-                    scan opens a handler window, which moves whether the handler body's angle \
-                    write executes, which moves the angle the next kernel entry reads. All six \
-                    secondary differences P5b76 §6 attributes to `V_ang` carry d = 0, so no \
-                    coordinate moved: the flag reached the angle's load time and stopped there",
-        band: "band 0 (`tape_play1`) only, slot 0 only, four pinned points: P5b76 §8 states the \
-               reach and it is not wider. The input side of those four points is recomputed here \
-               from the `rw` channel (`replayed_pre_byte`, five legs for five); the routing side \
-               is cited, because no channel in `tapes/` is hooked at the poked station",
+        behaviour: "the one pinned causal chain this crate has been handed runs **through the angle and not \
+                    through this parameter**: flipping bit 7 of the routing byte at the page-12 decision \
+                    station moves whether that scan opens a handler window, which moves whether the handler \
+                    body's angle write executes, which moves the angle the next kernel entry reads. All six \
+                    secondary differences P5b76 §6 attributes to `V_ang` carry d = 0, and P5b77 read \
+                    the same chain in both directions on band 2 (angle 64 to 0, then 0 back to 64), so in \
+                    every pinned case the flag reached the angle load and stopped there",
+        band: "four bands, ten points, slots 0 and 1 — but only one of them measurable here. Band 0's \
+               four points at slot 0 (P5b76 §8) have their input side re-derived from the `rw` \
+               channel by `replayed_pre_byte`; bands 1/2/3 (P5b77) have no golden in `tapes/`, so even \
+               their prior bytes are citations. The two kinds of reach stay in separate registers so a \
+               cited byte can never be counted as a replayed one: [`INTERVENTION_LEGS`] replays, \
+               [`INTERVENTION_CONTRASTS`] cites ([`tape_channel_for_band`])",
         citation: "P5b76 §4 (the legs), §6 (the six secondary differences, all d = 0), §8 (the \
-                   reach, and that the level is L3 only inside it), §9 (routing a scan and \
-                   entering the motion kernel are different conditions, with P5b57 for the tail \
-                   that decides the kernel's entry)",
+                   reach, and that the level is L3 only inside it), §9 (routing a scan and entering the \
+                   motion kernel are different conditions, with P5b57 for the tail that decides the kernel's \
+                   entry); P5b77 §4 point 3 and §8 rules 2 and 3 (the same poke on bands 1/2/3 read in \
+                   both directions on band 2, and its refusal to let the flag be read as reaching the \
+                   distance)",
         status: RowStatus::Unmodelled {
             why_not: "the half of the chain that makes it causal sits on a station no channel \
                       this crate reads is hooked at, and rebuilding the bracket stack to reach it \

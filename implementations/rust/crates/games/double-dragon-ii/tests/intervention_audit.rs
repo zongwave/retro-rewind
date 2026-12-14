@@ -28,16 +28,26 @@
 //!   tested is scan routing, while the kernel's entry is decided by whether the
 //!   handler body carries a motion tail (P5b57). The six secondary differences on
 //!   `V_ang` are angle-writer effects with `d == 0` — nothing moved on screen.
-//! * anything about bands 1/2/3, or about slots other than slot 0: no leg exists
-//!   there, and the register says so.
+//! * anything about bands 1/2/3 **from the register above**: no leg there has bytes
+//!   this crate can replay, so those readings live in
+//!   [`double_dragon_ii::golden_audit::INTERVENTION_CONTRASTS`] as citations, and
+//!   section 7 of this file checks them for shape only. The split is the point: band 0
+//!   legs have their input side re-derived from `rw`, and a cited byte must never be
+//!   counted as a replayed one ([`tape_channel_for_band`] keeps the two registers
+//!   apart, and [`no_contrast_band_has_a_channel_and_the_directory_agrees`] watches
+//!   `tapes/` so that a golden landing for band 1/2/3 turns that split red instead of
+//!   letting the citation quietly become a measurement). What those cited rows say,
+//!   and what they refuse to say, is section 7's business; slot 1 appears only there.
 //! * why the flag holds the value it does: the writers of bit 7 are P5b76's own
 //!   next question, unasked here.
 //! * that the golden is a faithful recording. The byte replay is a relation
 //!   between channels of one file.
 
 use double_dragon_ii::golden_audit::{
-    intervention_findings, replayed_pre_byte, InterventionFinding, InterventionLeg,
-    DISPATCH_CHAINS, INTERVENTION_LEGS,
+    intervention_contrast_findings, intervention_findings, replayed_pre_byte,
+    tape_channel_for_band, tapes_dir, BodyClass, ContrastFinding, ContrastRole,
+    InterventionContrast, InterventionFinding, InterventionLeg, CONTRAST_BANDS, DISPATCH_CHAINS,
+    INTERVENTION_CONTRASTS, INTERVENTION_LEGS,
 };
 use double_dragon_ii::trace::{default_trace_v6_path, read_index_channel, IndexChannel};
 use std::sync::OnceLock;
@@ -398,4 +408,464 @@ fn every_leg_names_its_source_and_stays_inside_the_pinned_reach() {
             leg.id
         );
     }
+}
+
+// ---------------------------------------------------------------------------
+// 7. the cross-band contrast register (P5c32, on P5b77's readings)
+// ---------------------------------------------------------------------------
+//
+// Everything below is about a register this crate cannot measure: bands 1/2/3 have
+// no golden in `tapes/`, so the legs are copied out of the forensic line's own pin
+// file and their numbers are citations. That is precisely why the tests here check
+// *shape and separation* rather than bytes, and why one of them
+// ([`no_contrast_band_has_a_channel_and_the_directory_agrees`]) watches the
+// directory itself: the day a `tape_long` / `tape_bot9` / `tape_advance_p1` golden
+// lands, those rows stop being citations and have to move to the register whose
+// bytes get replayed.
+
+/// Does this `tapes/` file name look like a recorded golden for one of the
+/// contrast bands? Kept as a function so the test can show the watchlist has teeth
+/// against names it cannot wait for, instead of only asserting that today's
+/// directory happens to be quiet.
+fn band_golden_name(name: &str) -> bool {
+    let n = name.to_ascii_lowercase();
+    n.ends_with(".jsonl") && (n.contains("long") || n.contains("bot9") || n.contains("advance"))
+}
+
+/// Helper: the register with one row's band replaced and the original kept, so the
+/// band set still covers 1/2/3 and only the separation rule can fire.
+fn with_extra_contrast_on_band(band: usize, new_band: usize) -> Vec<InterventionContrast> {
+    let mut out: Vec<InterventionContrast> = INTERVENTION_CONTRASTS.to_vec();
+    let row = INTERVENTION_CONTRASTS
+        .iter()
+        .find(|row| row.band == band)
+        .copied()
+        .expect("the register carries a row for that band");
+    out.push(InterventionContrast {
+        band: new_band,
+        ..row
+    });
+    out
+}
+
+/// Helper: the register without one band's row.
+fn without_contrast_band(band: usize) -> Vec<InterventionContrast> {
+    INTERVENTION_CONTRASTS
+        .iter()
+        .copied()
+        .filter(|row| row.band != band)
+        .collect()
+}
+
+/// Helper: one row's body replaced.
+fn with_contrast_body(band: usize, body: BodyClass, diffs: usize) -> Vec<InterventionContrast> {
+    INTERVENTION_CONTRASTS
+        .iter()
+        .map(|row| {
+            if row.band == band {
+                InterventionContrast {
+                    body,
+                    state_secondary_diffs: diffs,
+                    ..*row
+                }
+            } else {
+                *row
+            }
+        })
+        .collect()
+}
+
+/// Helper: one row's control leg no longer proven.
+fn without_inert_proof(band: usize) -> Vec<InterventionContrast> {
+    INTERVENTION_CONTRASTS
+        .iter()
+        .map(|row| {
+            if row.band == band {
+                InterventionContrast {
+                    inert_stream_identical: false,
+                    ..*row
+                }
+            } else {
+                *row
+            }
+        })
+        .collect()
+}
+
+/// Helper: one leg's bytes replaced inside its row's register.
+fn with_contrast_leg_bytes(
+    band: usize,
+    id: &str,
+    prior: u8,
+    written: u8,
+) -> Vec<InterventionContrast> {
+    INTERVENTION_CONTRASTS
+        .iter()
+        .map(|row| {
+            if row.band != band {
+                return *row;
+            }
+            let mut legs = row.legs;
+            for leg in legs.iter_mut() {
+                if leg.id == id {
+                    leg.prior = prior;
+                    leg.written = written;
+                }
+            }
+            InterventionContrast { legs, ..*row }
+        })
+        .collect()
+}
+
+/// Helper: one leg's role relabelled.
+fn with_contrast_leg_role(band: usize, id: &str, role: ContrastRole) -> Vec<InterventionContrast> {
+    INTERVENTION_CONTRASTS
+        .iter()
+        .map(|row| {
+            if row.band != band {
+                return *row;
+            }
+            let mut legs = row.legs;
+            for leg in legs.iter_mut() {
+                if leg.id == id {
+                    leg.role = role;
+                }
+            }
+            InterventionContrast { legs, ..*row }
+        })
+        .collect()
+}
+
+/// The register as shipped: quiet, three bands, three legs apiece.
+#[test]
+fn the_cross_band_register_ships_quiet_and_covers_every_band() {
+    assert!(
+        intervention_contrast_findings(INTERVENTION_CONTRASTS).is_empty(),
+        "baseline: {:?}",
+        intervention_contrast_findings(INTERVENTION_CONTRASTS)
+    );
+    let mut bands: Vec<usize> = INTERVENTION_CONTRASTS.iter().map(|row| row.band).collect();
+    bands.sort_unstable();
+    assert_eq!(bands, CONTRAST_BANDS.to_vec(), "the register's band set");
+    for row in INTERVENTION_CONTRASTS {
+        assert_eq!(row.legs.len(), 3, "band {} leg count", row.band);
+    }
+}
+
+/// The separation this register exists for, checked two ways: the predicate says a
+/// contrast band has nothing to replay, and the directory agrees that nothing is
+/// there to replay. A golden for one of these bands turns the second half red,
+/// which is the intended retirement trigger for the row.
+#[test]
+fn no_contrast_band_has_a_channel_and_the_directory_agrees() {
+    assert_eq!(tape_channel_for_band(0), Some("rw"));
+    for band in CONTRAST_BANDS {
+        assert_eq!(
+            tape_channel_for_band(band),
+            None,
+            "band {} must have no channel while it sits in the contrast register",
+            band
+        );
+    }
+    let names: Vec<String> = std::fs::read_dir(tapes_dir())
+        .expect("tapes dir readable")
+        .filter_map(|entry| entry.ok())
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|name| band_golden_name(name))
+        .collect();
+    assert!(
+        names.is_empty(),
+        "a band 1/2/3 golden has landed ({names:?}): those contrast rows are no longer \
+         citations, move them into INTERVENTION_LEGS where their bytes get replayed"
+    );
+    // The watchlist needs teeth of its own: the names such a golden would arrive
+    // under are matched, while the files that are really in that directory - band 0's
+    // goldens and the recorder inputs for these same three bands - are not.
+    for landed in [
+        "trace_long_v6.jsonl",
+        "trace_bot9_v6.jsonl",
+        "tape_advance_p1_v6.jsonl",
+    ] {
+        assert!(band_golden_name(landed), "watchlist misses {landed}");
+    }
+    for live in [
+        "trace_play1_v6.jsonl",
+        "tape_play1.json",
+        "tape_long.json",
+        "tape_bot9.json",
+        "tape_advance_p1.json",
+    ] {
+        assert!(
+            !band_golden_name(live),
+            "watchlist would fire on {live}, which is not a recorded band golden"
+        );
+    }
+}
+
+/// Both body classes have to be on the register. With only the writing body the
+/// gate reads as a state effect; with only the bare one it reads as moving nothing.
+/// P5b77 has both, and that is what makes "routing is not state" measured.
+#[test]
+fn both_body_classes_are_registered() {
+    let bare = INTERVENTION_CONTRASTS
+        .iter()
+        .filter(|row| row.body == BodyClass::BareReturn)
+        .count();
+    let writer = INTERVENTION_CONTRASTS
+        .iter()
+        .filter(|row| matches!(row.body, BodyClass::WritesField { .. }))
+        .count();
+    assert!(bare >= 1 && writer >= 1, "bare {bare}, writer {writer}");
+    assert!(
+        intervention_contrast_findings(&with_contrast_body(
+            2,
+            BodyClass::BareReturn,
+            INTERVENTION_CONTRASTS[1].state_secondary_diffs,
+        ))
+        .contains(&ContrastFinding::ContrastBodyClassMissing {
+            class: "body writing a named field"
+        }),
+        "deleting the only writing body must be caught"
+    );
+}
+
+/// The red line P5b77 §8 rule 3 draws: what the gate reaches is the angle. No
+/// string in a contrast may name the distance field, because the distance has its
+/// own load stations and its lifecycle is not closed (R-MOVE-2 unnamed).
+#[test]
+fn a_writing_body_never_names_the_distance_field() {
+    for row in INTERVENTION_CONTRASTS {
+        if let BodyClass::WritesField { station, field } = row.body {
+            for text in [station, field, row.cites] {
+                let low = text.to_ascii_lowercase();
+                assert!(
+                    !low.contains("0316") && !low.contains("dist"),
+                    "band {} cites the distance ({:?}): the pinned chain moves the angle only",
+                    row.band,
+                    text
+                );
+            }
+        }
+    }
+    let mut seen_writer = false;
+    for row in INTERVENTION_CONTRASTS {
+        if let BodyClass::WritesField { field, .. } = row.body {
+            seen_writer = true;
+            assert!(
+                field.contains("030f"),
+                "the writing body should name the angle byte, got {field}"
+            );
+        }
+    }
+    assert!(
+        seen_writer,
+        "at least one row must name what its window writes"
+    );
+}
+
+/// Three legs per band, each role exactly once. The control leg is not optional:
+/// it is the only reading saying the poke machinery moved nothing of its own.
+#[test]
+fn every_contrast_carries_set_clear_and_inert_exactly_once() {
+    for row in INTERVENTION_CONTRASTS {
+        for role in ContrastRole::ALL {
+            let hits = row.legs.iter().filter(|leg| leg.role == role).count();
+            assert_eq!(hits, 1, "band {} role {}", row.band, role.label());
+        }
+    }
+    let findings =
+        intervention_contrast_findings(&with_contrast_leg_role(2, "U18", ContrastRole::Set));
+    assert!(
+        findings.contains(&ContrastFinding::ContrastLegMissing {
+            band: 2,
+            role: "clear"
+        }),
+        "losing the clear leg must be caught: {findings:?}"
+    );
+}
+
+/// Each leg moves the flag and nothing else: xor 0x80 on the active legs, xor 0 on
+/// the control, and every leg's low seven bits are the row's. A leg that changed
+/// the low bits changed the handler, which is a different experiment (P5b74 §3).
+#[test]
+fn the_leg_shape_is_the_flag_and_the_rows_low_bits() {
+    for row in INTERVENTION_CONTRASTS {
+        for leg in &row.legs {
+            let xor = leg.prior ^ leg.written;
+            let owed = if leg.role == ContrastRole::Inert {
+                0
+            } else {
+                0x80
+            };
+            assert_eq!(xor, owed, "band {} leg {} xor", row.band, leg.id);
+            assert_eq!(
+                leg.written & 0x7f,
+                row.low7,
+                "band {} leg {} handler bits",
+                row.band,
+                leg.id
+            );
+            assert_eq!(leg.slot, row.slot, "band {} leg {} slot", row.band, leg.id);
+        }
+    }
+    let findings = intervention_contrast_findings(&with_contrast_leg_bytes(2, "V18", 0x12, 0x93));
+    assert_eq!(
+        findings,
+        vec![ContrastFinding::ContrastFlagNotTheOnlyDelta {
+            band: 2,
+            role: "set",
+            xor: 0x81,
+        }],
+        "a leg moving two bits must be caught alone"
+    );
+}
+
+/// Routing direction against the flag: a set owes one window more, a clear one
+/// less, a control none. Cited numbers, still coherent-checked.
+#[test]
+fn routing_moves_the_way_the_role_owes() {
+    for row in INTERVENTION_CONTRASTS {
+        for leg in &row.legs {
+            let delta = leg.windows_after as isize - leg.windows_before as isize;
+            assert_eq!(
+                delta,
+                leg.role.owed_window_delta(),
+                "band {} leg {}",
+                row.band,
+                leg.id
+            );
+        }
+    }
+}
+
+/// The control legs are marked proven, and each sits on the same frame and slot as
+/// its own set leg (P5b77 §1: same frame, same slot, same value in).
+#[test]
+fn control_legs_are_proven_and_share_the_set_legs_frame() {
+    for row in INTERVENTION_CONTRASTS {
+        assert!(row.inert_stream_identical, "band {}", row.band);
+        let inert = row
+            .legs
+            .iter()
+            .find(|leg| leg.role == ContrastRole::Inert)
+            .unwrap();
+        let set = row
+            .legs
+            .iter()
+            .find(|leg| leg.role == ContrastRole::Set)
+            .unwrap();
+        assert_eq!(inert.frame, set.frame, "band {} control frame", row.band);
+        assert_eq!(inert.slot, set.slot, "band {} control slot", row.band);
+        assert_eq!(inert.prior, set.prior, "band {} control byte", row.band);
+    }
+    let findings = intervention_contrast_findings(&without_inert_proof(3));
+    assert_eq!(
+        findings,
+        vec![ContrastFinding::ContrastInertNotProven { band: 3 }],
+        "an unproven control must be caught alone"
+    );
+}
+
+/// A bare `rts` window has nothing that could author a state difference, so bands 1
+/// and 3 report zero. Band 2's six are attributed to a named station and field.
+#[test]
+fn bare_bodies_carry_no_state_effect_and_a_writers_effect_has_an_author() {
+    for row in INTERVENTION_CONTRASTS {
+        match row.body {
+            BodyClass::BareReturn => assert_eq!(row.state_secondary_diffs, 0, "band {}", row.band),
+            BodyClass::WritesField { station, field } => {
+                assert!(
+                    !station.is_empty() && !field.is_empty(),
+                    "band {}",
+                    row.band
+                );
+            }
+        }
+    }
+    let findings = intervention_contrast_findings(&with_contrast_body(1, BodyClass::BareReturn, 6));
+    assert_eq!(
+        findings,
+        vec![ContrastFinding::ContrastEffectWithoutAuthor { band: 1, diffs: 6 }],
+        "an effect with no author must be caught alone"
+    );
+}
+
+/// Wiring witness for the cross-band leg: delete one band's row and exactly the
+/// coverage finding appears, nothing else. P5b77's claim is four bands agreeing, so
+/// a register narrowed to two must not be quotable as that claim.
+#[test]
+fn dropping_a_band_reddens_the_coverage_leg_alone() {
+    for band in CONTRAST_BANDS {
+        let findings = intervention_contrast_findings(&without_contrast_band(band));
+        if band == 2 {
+            // Band 2 is also the only writing body, so dropping it costs two things;
+            // the coverage leg still has to be one of them.
+            assert!(
+                findings.contains(&ContrastFinding::ContrastBandMissing { band: 2 }),
+                "dropping band 2: {findings:?}"
+            );
+            continue;
+        }
+        assert_eq!(
+            findings,
+            vec![ContrastFinding::ContrastBandMissing { band }],
+            "dropping band {}",
+            band
+        );
+    }
+}
+
+/// Wiring witness for the separation leg: the same row filed for band 0 - where a
+/// golden exists and its bytes are replayable - reddens only the separation check.
+/// Nothing is wrong with the numbers; they are simply in the register that does not
+/// check them.
+#[test]
+fn a_row_on_a_band_with_a_channel_reddens_the_separation_leg_alone() {
+    for band in CONTRAST_BANDS {
+        assert_eq!(
+            intervention_contrast_findings(&with_extra_contrast_on_band(band, 0)),
+            vec![ContrastFinding::ContrastBandHasAChannel { band: 0 }],
+            "moving band {} to band 0",
+            band
+        );
+    }
+}
+
+/// A leg whose role label disagrees with the byte it wrote is caught, even though
+/// its xor and window delta are untouched.
+#[test]
+fn a_role_label_off_its_bytes_reddens() {
+    let findings = intervention_contrast_findings(&with_contrast_leg_bytes(1, "U25", 0x19, 0x99));
+    assert!(
+        findings.contains(&ContrastFinding::ContrastRoleMismatch {
+            band: 1,
+            role: "clear",
+            bit_set: true,
+        }),
+        "a clear leg writing bit 7 set must be caught: {findings:?}"
+    );
+}
+
+/// The routing direction is checked, not just the flag: a leg whose window moved
+/// the other way than its role owes is a leg whose numbers were transcribed wrong.
+#[test]
+fn a_window_count_off_the_roles_direction_reddens() {
+    let mut rows = INTERVENTION_CONTRASTS.to_vec();
+    let row = rows.iter_mut().find(|row| row.band == 1).unwrap();
+    for leg in row.legs.iter_mut() {
+        if leg.role == ContrastRole::Set {
+            leg.windows_after = 0;
+        }
+    }
+    let findings = intervention_contrast_findings(&rows);
+    assert_eq!(
+        findings,
+        vec![ContrastFinding::ContrastRoutingAgainstTheFlag {
+            band: 1,
+            role: "set",
+            before: 0,
+            after: 0,
+        }],
+        "a set leg opening nothing must be caught alone"
+    );
 }

@@ -3046,3 +3046,112 @@ golden／tapes／manifest／idiom／契约／采集器一字未动，sabotage �
   三帧回放出同一个字节 ⇒ **同值区间内的帧漂移对字节回放不可见**。这不是判据坏了，
   是它的射程边界，所以与 C09 成对登记：把 `V_ang` 的帧号挪到跨过 f3797 那笔改值写
   ⇒ 8 红。取证线在 P5b76 §4 的 M16 上是同一条形状。
+
+## P5c32（领域线）跨带干预读数登记成**引用寄存器**：与实测寄存器分家、两类 handler 体都在场、红线做成字符串检查（2026-12-14；**零规则扩展**：不命名 `R-*`、不接 `Game::tick()`、不建模扫描器／间接跳转表、`R-MOVE-1`／`R-PARAM-1` 一字未改、golden／tapes／采集器／契约字段／idiom 一字未动）
+
+取证线 P5b77 把 P5b76 那条 bit7 干预从带 0 推到四条带（工具一字未改，`evidence/p5b77_runs.sh` 七步全绿）。
+本批把它的九条腿读进 Rust，做的**不是**再证一遍，而是决定它们以什么身份进账本。
+
+### ① 为什么另立一张寄存器，而不是并进 `INTERVENTION_LEGS`
+
+`tapes/` 里只有带 0 的 golden（`trace_play*_v6.jsonl`）；带 1/2/3 的 v6 流是取证线在自己的跑目录里现产的
+（`domain_trace.js --tape tapes/tape_long.json ... --out /tmp/...`，见 P5b56 复算段），从未入库。
+⇒ 那三条带**连输入侧都没有可回放的对象**，而 P5c31 那张 `INTERVENTION_LEGS` 的判据要拿 `rw` 通道逐腿回放字节。
+把两种东西放进同一张表，就等于让「引用」与「复算」被当成同一类证据 —— 正是上一批分立两段文档要避免的事。
+
+于是新增 `INTERVENTION_CONTRASTS`（纯引用）与 `tape_channel_for_band(band) -> Option<&str>`
+（带 0 = `Some("rw")`，带 1/2/3 = `None`），并加一条判据：**对照寄存器里出现有通道的带即红**
+（`ContrastBandHasAChannel`）。它的方向是**退休触发器**：哪天带 1/2/3 的 golden 进了 `tapes/`，
+那一行必须搬去 `INTERVENTION_LEGS` 让字节被回放，而不是继续留在这里被引成「已核」。
+目录侧还有一条独立的牙：`band_golden_name` 盯 `tapes/` 里带 1/2/3 的 `.jsonl` 命名，一落地就红；
+这条监视列表自己也不许空转 —— 同一测试用三个假想名（`trace_long_v6.jsonl` 等）证明它会命中、
+用五个真实在盘的文件（含带 0 golden 与三条带的**录制输入** `tape_long.json`/`tape_bot9.json`/`tape_advance_p1.json`）
+证明它不误伤（电池 C15 把名单改窄 ⇒ 只红这一条）。
+
+### ② 两类 handler 体都必须在场（`BodyClass`）
+
+| 带 | 槽 | 低 7 位 | handler | 体 | 体外次生差 |
+|---|---|---|---|---|---|
+| 1 | 1 | 25 | `rts_lander_82f4` | 纯 `rts` | **0** |
+| 2 | 0 | 18 | `typepos_jsr_stub_8283` | `ph$181bd sta $030f,X`（源 `ph$181b7 ldy $042c,X`／`ph$181ba lda $81ec,Y`） | **6** |
+| 3 | 0 | 25 | `rts_lander_82f4` | 纯 `rts` | **0** |
+
+只留含写体，门会被读成「状态效果」；只留裸返回，门会被读成「什么都不动」。
+P5b77 两处都有独立读数（带 1/3 是正例、带 2 是反例），所以判据 `ContrastBodyClassMissing`
+要求**两类同时在场**，测试 `both_body_classes_are_registered` 另跑一遍「把带 2 改成裸返回」看它是否只红这一条。
+
+### ③ 每条对照的三条腿与形状判据
+
+三条腿 = `set`（bit7 0→1）／`clear`（1→0）／`inert`（写入同值，空腿）。判据九条：
+带集必须覆盖 {1,2,3}（`ContrastBandMissing`，对齐取证线证人 `J.batch` 的跨带牙）；
+两类体都在；三角色各恰一条（`ContrastLegMissing`）；角色与字节相符（`ContrastRoleMismatch`）；
+变化量只有 bit7 —— 活动腿 xor 恒 `0x80`、空腿恒 0（`ContrastFlagNotTheOnlyDelta`）；
+路由按角色给的方向动且只动一格（`ContrastRoutingAgainstTheFlag`）；
+空腿的「与基线逐字节相同」必须标成已证（`ContrastInertNotProven`）；
+**裸返回体若带次生差 ⇒ 判为无主效果**（`ContrastEffectWithoutAuthor`）；带 0 出现在本表即红。
+`BareReturn ⇒ 次生差=0` 只单向成立：**不许反推**「含写体必然 >0」，因为装载值本身可能中性。
+
+### ④ 红线做成字符串检查
+
+带 2 那条链动的是**角度**装载，不是距离。任何对照行的 `station`／`field`／`cites` 出现 `0316` 或 `dist`
+⇒ 测试 `a_writing_body_never_names_the_distance_field` 红；电池 C11 把带 2 的 field 改成
+`$0316 (distance)` ⇒ 只红那一条。理由引取证线原话（P5b77 §8 规则 3）：d 不参与路由，
+「bit7 决定运动参数」是被明确拒绝的读法，而 d 自己的装载站另有其站、生命周期仍未闭合。
+
+### ⑤ 门禁数字（零规则扩展的机器形式）
+
+测试条数只作对照、不作判据，但增量必须能逐套件解释：
+基线（P5c31 入库件原样重跑）＝ 25 个测试目标（24 个 lib/bin/test 目标 ＋ 1 个 doctest）
+**429 passed ／ 0 failed ／ 1 ignored**；本批＝ **442 passed ／ 0 failed ／ 1 ignored**。
+逐套件比对两份完整输出：差异只有 `intervention_audit.rs` 一条，`11 → 24`（＋13），
+其余 24 个目标条数一字不变 ⇒ 本批没有给任何既有规则加断言、也没有把引用升成断言。
+`cargo fmt --check` 净；`cargo clippy --all-targets` warning 0。
+
+### ⑥ 变异电池（16 格）：BASE=1 CAUGHT=13 VACUOUS=3 MISSED=0 BAD=0，FINAL 442 passed／0 failed
+
+每格都是「先碰源码再跑**空自检**（只跑本套件＋硬断言出现 `Compiling double-dragon-ii`）→ 变异 → 全套 → 还原」
+⇒ 静默＝这副字节真过，不是构建系统缓存的旧二进制；还原用 `copyfile`＋当前 mtime（**禁 `copy2`**，
+取证线 P5b62 的教训：mtime 往回走＝cargo 认为没变过＝下一格拿上一格的二进制），跑完逐件 sha 复验回本。
+格子锚点一律从 `cargo fmt` 之后的文件里切出（不手抄），锚点计数 ≠1 直接中止。
+
+| 格 | 变异 | 红了谁 |
+|---|---|---|
+| C01 | 改写带 0 某腿的 `cites` 散文 | **静默（预期）**＝永久空变异自检：`cites` 是出处，不是判据 |
+| C02 | 删掉跨带覆盖循环 | `dropping_a_band_reddens_the_coverage_leg_alone` |
+| C03 | 删掉「两类体都在」判据 | `both_body_classes_are_registered` |
+| C04 | 让有通道的带留在引用表 | `a_row_on_a_band_with_a_channel_reddens_the_separation_leg_alone` |
+| C05 | 删掉三角色在场判据 | `every_contrast_carries_set_clear_and_inert_exactly_once` |
+| C06 | 活动腿接受任意 xor | `the_leg_shape_is_the_flag_and_the_rows_low_bits` |
+| C07 | 删掉「角色标签须与字节相符」 | `a_role_label_off_its_bytes_reddens` |
+| C08 | 删掉「窗口数须按角色方向动」 | `a_window_count_off_the_roles_direction_reddens` |
+| C09 | 删掉「空腿须标成已证＋与 set 腿同帧」 | `control_legs_are_proven_and_share_the_set_legs_frame` |
+| C10 | 删掉「裸返回体不许带次生差」 | `bare_bodies_carry_no_state_effect_and_a_writers_effect_has_an_author` |
+| C11 | 把带 2 的 field 写成 `$0316 (distance)`（红线靶） | `a_writing_body_never_names_the_distance_field` |
+| C12 | 改写对照行的 `cites` 散文 | **静默（预期）**＝同上，出处不是判据 |
+| C13 | 把带 1 的空腿挪到 clear 腿那帧 | `control_legs_are_proven_and_share_the_set_legs_frame` |
+| C14 | 交换带 3 行内两条活动腿的书写顺序 | **静默（预期）**＝表是集合不是序列，判据不认顺序 |
+| C15 | 把 `tapes/` 监视名单改窄 | `no_contrast_band_has_a_channel_and_the_directory_agrees` |
+| C16 | 从出货表里删掉带 3 整行（接线证人） | **7 条同时红**（见下） |
+
+**C16 的 7 条红不是「删了它就只红它」**，这条如实登记：删一整行同时红 7 条
+（覆盖／分离／形状／方向／空腿配对／作者／出货静默）＝这张表被七条腿各自消费，删除不可能静默。
+「只红它」那条形状在**表内**证：C02 只红 `dropping_a_band_reddens_the_coverage_leg_alone` 一条，
+而那条测试内部做的是「把一行从寄存器里摘掉再喂给判据函数」，断言红的**恰好只有**覆盖腿。
+⇒ 两种证人各管一件事：表内测试证「这条腿单独有牙」，C16 证「出货表真被消费、不是死数据」。
+
+### ⑦ 证了什么／没证什么，以及三层不得互冒充
+
+**证了**：形状层面的四件事 —— ① 跨带对照不会与复算混装（带集与通道互斥，双向都有牙）；
+② 两类 handler 体（纯 `rts`／含写体）不能只留一类，否则门会被单侧读成「状态效果」或「什么都不动」；
+③ bit7 是**唯一**变化量（活动腿 xor 恒 `0x80`、空腿恒 0，且低 7 位与槽号不许动）；
+④ 裸返回体带次生差 ⇒ 无主效果，直接红。
+
+**没证**：bit7 由谁写入、置位/清零的触发条件；装载站的调用条件；`$03c1,x` 的读者；
+`$808a cmp #$7f` 的 beq 支路；任何索引值的玩法语义；**d 的生命周期（R-MOVE-2 未闭合）**；
+状态转换条件（R-MOVE-3 未闭合）；bit5。带 1/2/3 在本 crate 里连输入侧都不是复算对象。
+
+**三层分工**（本批把这条写死，因为对照寄存器与实测寄存器第一次同表并存）：
+- 带 0 ＝ **复算级**：`INTERVENTION_LEGS` 拿 `tapes/trace_play*_v6.jsonl` 的 `rw` 通道逐腿回放字节；
+- 带 1/2/3 ＝ **引用级**：`INTERVENTION_CONTRASTS` 只登记取证线读数与出处，不回放任何字节；
+- 两者之上 ＝ **判据级**：`intervention_contrast_findings` 是纯形状检查，吃这张表本身，不吃 tape。
+⇒ 一层不得冒充另一层：引用级不许被写成「已在 Rust 侧核过」，判据级静默也不等于取证线复算过。
