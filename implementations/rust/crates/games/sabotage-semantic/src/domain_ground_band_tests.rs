@@ -24,8 +24,9 @@
 //! - Its art is the ROM table at `$5B64..$5BBB` (7 twelve-byte frames), reached
 //!   through the pointer table `$5B4A + 2 * $5B2A`; `$5B2A` is the animation
 //!   index, and it counts **down** while the walker moves left. The "bit
-//!   shift" is that table marching across a fixed byte, not a shift
-//!   instruction: the routine's only arithmetic is the pointer index.
+//!   shift" is that table marching across a fixed byte: the only shift the
+//!   routine performs is `ASL A` on `$5B2A`, scaling the table index — it
+//!   never shifts a pixel, and `$5A6B..$5B25` holds no `LSR`/`ASR` at all.
 //! - Frame 0 of that table has `08 3E 5D 1C 14 22` in its left column —
 //!   byte-identical to the para body mask of `$4BCB`/`$4C32` — so that
 //!   six-byte fingerprint on its own does **not** tell the para drawer and the
