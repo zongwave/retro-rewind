@@ -1979,6 +1979,11 @@ fn the_para_family_runs_divergence_free_across_the_eight_seed_sweep() {
 /// regimes (spawned rightward, spawned leftward, backed off on both sides,
 /// backed off in one and spawned in the other) in one sweep, so the
 /// correspondence can never go vacuous.
+///
+/// 【P77o-b】这张 fork 表随页面进帧而塌成一致：[`the_flier_create_gate_reads_the_same_word_when_the_page_is_in_the_frame`]
+/// 在同一个 `$619A` trace 点钉住机器的 post-burst 词（`GATE_WORDS_WITH_PAGE`），
+/// 并证域自己的 flier 记录**就是**用这个词跑 `update_flier_create` 的输出。
+/// 本条钉 pageless `tick`，fork 表原值不动。
 #[test]
 fn the_flier_create_gate_matches_its_rng_word_across_the_eight_seed_sweep() {
     const RNG_LO: u16 = 0x42e4;
@@ -3485,6 +3490,31 @@ const CONTACT_RETIREMENTS: [u32; 8] = [1, 2, 2, 1, 1, 1, 1, 1];
 /// the gun-timer tail), counted machine-side.
 const CONTACT_GUN_EXPLOSIONS: [u32; 8] = [1, 2, 2, 1, 1, 1, 1, 1];
 
+/// The machine's RNG word traced at the `$619A` gate entry on frame 38 of the
+/// bomb-wave stimulus, with the page inside the frame (P77o-b). Pinned so the
+/// agreement below cannot be an unmeasured constant: these are the *machine's*
+/// post-burst words, and the domain now hands the gate exactly these.
+const GATE_WORDS_WITH_PAGE: [u16; 8] = [
+    0xE6A8, 0x45C9, 0x43E0, 0xA301, 0x632C, 0xC24D, 0xF0E9, 0xEF00,
+];
+/// Slot 1's status at the frame-38 boundary, domain side then machine side.
+/// P49's fork table `(0,0) (0,6) (0,8) (8,0) (6,0) (6,6) (8,8) (0,0)` collapsed to
+/// agreement on the **machine's** column, which is the interesting direction: the
+/// page-less tick was not merely uncertain here, it was wrong twice over — it
+/// dropped the two bombers the machine really spawned (seeds 1/2) and spawned two
+/// the machine never spawned (seeds 3/4). The pinned pairs keep both spawn regimes
+/// (rightward 6, leftward 8) live, so the agreement cannot mean "nobody spawns".
+const FORK_CLOSED_STATUSES: [(u8, u8); 8] = [
+    (0, 0),
+    (6, 6),
+    (8, 8),
+    (0, 0),
+    (0, 0),
+    (6, 6),
+    (8, 8),
+    (0, 0),
+];
+
 /// The HIRES page as the machine holds it, for the P77o page-bearing ride.
 fn page_bytes(m: &SemanticMachine) -> Vec<u8> {
     (0..0x2000u16).map(|index| m.peek(0x2000 + index)).collect()
@@ -3741,4 +3771,127 @@ fn the_aimed_fire_family_closes_when_the_page_is_in_the_frame() {
         m.domain_snapshot(),
         "the span did not end in lockstep"
     );
+}
+
+/// P77o-b: the P49 flier-create-gate trace, ridden with the page in the frame.
+///
+/// P49 traced the machine into `$619A` on frame 38 of the bomb-wave stimulus and
+/// pinned the fork: the machine's contact detonation spent the burst's RNG
+/// **before** the gate read, so its gate word was ahead of the domain's
+/// (`frame-start word + the constant shrapnel step`), and the spawn decision came
+/// apart seed by seed — `(0,0) (0,6) (0,8) (8,0) (6,0) (6,6) (8,8) (0,0)`,
+/// domain side then machine side. Nothing about the spawn rule was wrong (P47);
+/// only the word it read was, and the word was wrong because the domain had no
+/// page to detonate on.
+///
+/// So this span keeps the same stimulus, the same frame-38 trace point and the
+/// same reference replay, and asks the one question the closure turns on: does
+/// the domain now hand the gate **the machine's word**? The replay at the
+/// machine's traced word must reproduce the domain's own flier records, the fork
+/// table must collapse to agreement on all eight seeds, and the machine must
+/// still burn the burst before its gate (otherwise the agreement would just mean
+/// the bomb stopped falling).
+#[test]
+fn the_flier_create_gate_reads_the_same_word_when_the_page_is_in_the_frame() {
+    const RNG_LO: u16 = 0x42e4;
+    const RNG_HI: u16 = 0x42e5;
+    const FLIER_CREATE_GATE: u16 = 0x619a;
+    const SHRAPNEL_FRAME_RNG: u16 = (SHRAPNEL_SLOTS as u16)
+        .wrapping_mul(SHRAPNEL_RNG_STEP)
+        .wrapping_add(1);
+
+    for seed in 0..8u32 {
+        let mut m = boot_quiet_game(seed);
+        m.poke(RNG_LO, seed.wrapping_mul(0x21).wrapping_add(0x13) as u8);
+        m.poke(RNG_HI, seed.wrapping_mul(0x5f).wrapping_add(0x7b) as u8);
+        seed_bomber_wave(&mut m);
+        let mut snap = m.domain_snapshot();
+        let mut page = Screen::from_page(&page_bytes(&m)).expect("a page-sized buffer");
+        let input = quiet_input();
+        // Frames 0..38 with the page in the frame: the lockstep premise, now
+        // carrying the page as well as the state.
+        for frame in 0..38u32 {
+            let windows = flier_bmp_windows(&mut |addr| m.peek(addr), &snap.fliers);
+            let legs = flier_leg_art(&mut |addr| m.peek(addr), &snap.fliers);
+            {
+                let mut frame_page = PageFrame::new(&mut page, &windows, &legs);
+                tick_with_screen(&mut snap, &mut frame_page, input);
+            }
+            let pc = m.run_frame(400_000);
+            assert_eq!(
+                pc, MAIN,
+                "seed {seed} frame {frame}: the machine left the loop at pc=${pc:04X}"
+            );
+            let diffs = diff_fields(&snap, &m.domain_snapshot());
+            assert!(
+                diffs.is_empty(),
+                "seed {seed} frame {frame}: the lockstep premise broke: {diffs:?}"
+            );
+            assert_eq!(
+                page.page(),
+                page_bytes(&m).as_slice(),
+                "seed {seed} frame {frame}: the page the frame painted is not the machine's"
+            );
+        }
+        let frame_start_word = snap.rng_state;
+        assert!(
+            m.run_until(|pc| pc == FLIER_CREATE_GATE, 400_000).is_ok(),
+            "seed {seed}: the machine never reached the flier-create gate on frame 38"
+        );
+        let at_gate = m.domain_snapshot();
+        let machine_gate_word = at_gate.rng_state;
+        let pc = m.run_frame(400_000);
+        assert_eq!(
+            pc, MAIN,
+            "seed {seed}: the machine left the loop at pc=${pc:04X}"
+        );
+        let machine_final = m.domain_snapshot();
+        let windows = flier_bmp_windows(&mut |addr| m.peek(addr), &snap.fliers);
+        let legs = flier_leg_art(&mut |addr| m.peek(addr), &snap.fliers);
+        {
+            let mut frame_page = PageFrame::new(&mut page, &windows, &legs);
+            tick_with_screen(&mut snap, &mut frame_page, input);
+        }
+        // The machine's word is still ahead of the constant shrapnel step: the
+        // burst is being spent before the gate, so the agreement below cannot be
+        // the bomb having stopped falling.
+        assert_ne!(
+            machine_gate_word,
+            frame_start_word.wrapping_add(SHRAPNEL_FRAME_RNG),
+            "seed {seed}: the machine's burst no longer reaches its create gate — the span went vacuous"
+        );
+        // The reference replay, now run at the **machine's** traced word: if the
+        // domain reads that same word, its own records must be the replay's output.
+        let mut fliers = at_gate.fliers;
+        let mut rng = machine_gate_word;
+        update_flier_create(
+            &mut fliers,
+            &mut rng,
+            at_gate.sabotage_side,
+            at_gate.delay_counter,
+            at_gate.bomber_mode,
+            at_gate.wave_counter,
+            at_gate.flier_create_threshold,
+        );
+        assert_eq!(
+            fliers, snap.fliers,
+            "seed {seed}: the domain's spawn is not the replay at the machine's gate word"
+        );
+        assert_eq!(
+            snap.fliers[1].status, machine_final.fliers[1].status,
+            "seed {seed}: the fork survived — domain ${:02X} vs machine ${:02X}",
+            snap.fliers[1].status, machine_final.fliers[1].status
+        );
+        assert_eq!(snap, machine_final, "seed {seed}: frame 38 did not close");
+        assert_eq!(
+            machine_gate_word,
+            GATE_WORDS_WITH_PAGE[usize::try_from(seed).unwrap()],
+            "seed {seed}: the machine's traced gate word moved"
+        );
+        assert_eq!(
+            (snap.fliers[1].status, machine_final.fliers[1].status),
+            FORK_CLOSED_STATUSES[usize::try_from(seed).unwrap()],
+            "seed {seed}: the agreed fork outcome moved"
+        );
+    }
 }

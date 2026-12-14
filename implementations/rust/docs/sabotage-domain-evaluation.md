@@ -1630,6 +1630,13 @@ P42（炸弹接触）与 P41（瞄准开火）从 P42/P49 起就被登记为**�
 ★**量具勘正（本批最该记住的一条）**：`ProbeEvidence` 里 `bomb_retired`/`shell_retired`/`flier_retired`/`score_up`/`gun_exploded` 全是**单侧定义**（"域还持有而机器掉了"）。家族闭合时它们**必然**变 0——**不能拿它们当非空证人**，否则一条已经修好的规则会被读成"场景空转"。本批改从**帧初状态**自己数两侧（机器侧与域侧分别数），并把这条写进字段文档。
 ★**口径不动的部分**：pageless `tick` 仍是公开入口，P41/P42/P49 的钉值与判据**一字不改**（它们钉的是 pageless 行为，那条入口仍然存在并被别的用例覆盖）；本批只在旧条目上加【P77o】勘正，指明那条家族是缺页面而非缺规则。
 门禁：**domain 350**／**semantic 405 pass＋9 ignored**／`golden`·`smoke`·`tape_digest` 各 1／fmt `--check` 净／clippy 两 crate 我名下 0 warning。
+
+**—P77o-b 落地（`$619A` flier-create 门的 RNG 词：机器 trace 到的词就是域读到的词，P49 的 fork 表塌成一致）**：
+同一份激励、同一个 trace 点、同一份 `update_flier_create` 参考 replay，只把帧入口换成 `tick_with_screen`；前 38 帧**状态与整页双双逐字节相同**。机器侧 post-burst 门词按种子钉 `GATE_WORDS_WITH_PAGE`，并证**用这个词 replay 出来的 flier 记录就是域自己的记录**（八种子全中）。
+★**方向值得单独记一句**：闭合值等于机器那一侧 ⇒ pageless 的帧此前**错在两头**——种子 1/2 漏掉机器真生成的两架轰炸机，种子 3/4 凭空生成机器从未生成的两架。钉表 `FORK_CLOSED_STATUSES` 保留右行 6 与左行 8 两种体制，所以"一致"不是"都不生成"。
+★**反空转**：`machine_gate_word != frame_start + SHRAPNEL_FRAME_RNG` 仍成立 ⇒ 机器的爆炸照旧在门之前烧 RNG；一致是域也烧了同一笔。
+本批**不**证明：pageless `tick` 的 P49 fork 表照旧有效（那条入口仍在，钉值不动）；也不覆盖 flier 精灵**画手**的词——那仍是 `PageFrame::flier_legs` 这个调用方输入（去模拟器依赖的下一刀）。
+
 本批**不**证明：★其余仍走 pageless 的场景族（P43 重启边界、P44/P45 帧头路径、para 家族、freefall collateral、`check_fall_hit` 标记链、saboteur 链）没有逐条重骑，**闭合与否未知**；★`$5491` shrapnel-para 与 `$5552` flier 那两个读页面的判定仍未接线；★文本页照旧在窗外；★"分叉为 0"是这两条场景的读数，不是"帧模型已无未建模副作用"。
 
 本批**不**证明：★开场那张图仍由 `restart_step_with_page` 画**一次**，不在帧里；★collateral spray 仍无证；★8 种子 `domain_tick_frame_tests` 族仍跑 pageless `tick`，未搬到 `tick_with_screen`；★`walk_y` 的 `dug` 侧公式、`$6C06`/`$427A` 两个写手不给新结论；★文本页（`$0400-$07FF`）照旧在比较窗之外。

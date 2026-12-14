@@ -1,5 +1,16 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-14 P77o-b（语义侧新用例，零规则改动）：`$619A` flier-create 门的 RNG 词——机器 trace 到的那个词，现在**就是**域读到的词；P49 的 fork 表塌成一致
+
+- **远端**：P77o ＝ `f38fa29`（两条注册分歧家族带页重骑归零）。本批＝`domain_tick_frame_tests.rs` 新增 `the_flier_create_gate_reads_the_same_word_when_the_page_is_in_the_frame` ＋ P49 条目上一处【P77o-b】勘正。
+- **口径**：同一条激励（八种子＋RNG poke＋`seed_bomber_wave`）、同一个 trace 点 `$619A`、同一份 `update_flier_create` 参考 replay，只把帧入口换成 `tick_with_screen`；前 38 帧**状态与整页双双逐字节相同**（页面也进断言，不只是状态）。
+- ★**读数**：机器的 post-burst 门词按种子钉 `GATE_WORDS_WITH_PAGE = [E6A8,45C9,43E0,A301,632C,C24D,F0E9,EF00]`；**用这个词跑参考 replay 得到的 flier 记录 == 域自己的记录**（八种子全中）；slot 1 的 fork 表从 P49 的 `(0,0)(0,6)(0,8)(8,0)(6,0)(6,6)(8,8)(0,0)` 塌成 `FORK_CLOSED_STATUSES`。
+- ★**方向是"域此前是错的"而不只是"分歧消失了"**：闭合值等于**机器那一侧**。也就是说 pageless 的帧在种子 1/2 漏掉了机器真生成的两架轰炸机，在种子 3/4 **凭空生成**了机器从未生成的两架。钉表里 6（右行）与 8（左行）两种生成体制都还活着，所以"一致"不等于"都不生成"。
+- ★**反空转证人**：`machine_gate_word != frame_start + SHRAPNEL_FRAME_RNG` 仍成立 ⇒ 机器的爆炸依旧在门之前烧 RNG（炸弹没有停止下落），一致是域也烧了同一笔，不是场景安静下来。
+- 门禁：fmt 净／clippy 我名下 0／`the_flier_create_gate*` 两条同绿（pageless 那条钉值不动）。
+- 现场状态：sidecar Darwin 交付了 `domain_collateral_spray_tests.rs`（collateral spray 激励取证），我评审中，未入库。
+
+
 ## 2026-12-14 P77o（**语义侧新用例，零规则改动**）：把 P41 与 P42/P49 两条**注册分歧家族**用带页的帧重骑——`[38]` 与"两帧分叉"双双归零，证人换成双侧计数
 
 - **远端**：上一批 P77n 见下一段（`54acd92` 代码／`5befdb3` 文档）。本批＝`domain_tick_frame_tests.rs` 新增两条用例＋三处【P77o】勘正。
