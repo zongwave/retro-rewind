@@ -40,6 +40,7 @@
 //! Tests never write it: a re-recorded golden must be re-pinned by a deliberate
 //! command and named in the commit message.
 
+use crate::trace::{FlowKernel, LoadWrite};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
@@ -2663,9 +2664,12 @@ pub const PARAM_REQUIREMENTS: &[AxisRequirement] = &[
     },
 ];
 
-/// One load site's cited in-band write count and value-change count.
+/// One station's cited in-band write count and value-change count.
 ///
-/// Cited from `workshop/evidence/p5b51_pin_b0_r1.json` (`siteS` / `siteChg`). The
+/// Cited from `workshop/evidence/p5b51_pin_b0_r1.json` (`siteS` / `siteChg`),
+/// which counts writes of the **arm byte** `$4a,x`; see
+/// [`PARAM_LOAD_SITES_BAND0`] for the P5c29 correction that says so in as many
+/// words. The
 /// crate does not read that file: it lives outside the audited golden dirs, and
 /// consuming it would need a reader, a channel registration and the forensic line's
 /// claim. Citing the pair and pinning the **relationship** between the two numbers
@@ -2675,7 +2679,9 @@ pub struct ParamSiteWrites {
     /// The site, as the forensic line names it. A machine address: a citation, not
     /// a domain concept.
     pub site: &'static str,
-    /// Times the site wrote the parameter in-band.
+    /// Times the station wrote its byte in-band. Which byte: see
+    /// [`PARAM_LOAD_SITES_BAND0`]'s correction — the arm byte, not the distance
+    /// parameter.
     pub writes: usize,
     /// Times one of those writes actually changed the value.
     pub value_changes: usize,
@@ -2685,6 +2691,18 @@ pub struct ParamSiteWrites {
 /// v3 golden). Bands 1/2/3 of that batch are other tapes with **no golden in
 /// `tapes/`**, so nothing here can be cross-checked against them, and no band-0
 /// conclusion may be quoted as if it covered them.
+///
+/// **What byte this is (P5c29 correction).** All seven stations are
+/// `sta $4a,X` — the *arm byte* whose set/clear sites are P5b51's own subject
+/// (`siteS` / `siteChg` in its pin files) — and **not** writes of the distance
+/// parameter. Re-derived from the ROM with `tools/dis_span.js` over each
+/// station's own addressing. The distance parameter's roster is the `we` channel
+/// P5b53 §3 C1 publishes (19 stations, 879 writes, 0 off-roster), registered in
+/// [`DIST_READ_ROWS`] row `D-6` and recomputed in `tests/distance_channel_state.rs`.
+/// The const's name predates that distinction; renaming it would move a pinned
+/// name between batches for no gain, so the correction lives here and in the
+/// test's doc, and any sentence that reads these numbers as the distance
+/// parameter's own is wrong.
 pub const PARAM_LOAD_SITES_BAND0: &[ParamSiteWrites] = &[
     ParamSiteWrites {
         site: "ph$083c9",
@@ -3790,8 +3808,10 @@ pub fn param_clock_findings(snapshot: &[SourceFile]) -> Vec<ClockFinding> {
 ///
 /// The frame-end channel of `$0316,x` samples a *value*, so it sees value changes
 /// and never writes: of the halving tail's 721 executions in the window it shows
-/// the 60 that changed something and hides the 661 that did not (row L-6, and the
-/// 12-writes/5-changes gap in [`PARAM_LOAD_SITES_BAND0`]). The four rows below are
+/// the 60 that changed something and hides the 661 that did not (row L-6). The
+/// 12-writes/5-changes gap in [`PARAM_LOAD_SITES_BAND0`] is the *same shape* on a
+/// different byte — the arm byte — and is quoted here only as the shape, never as
+/// a distance reading (P5c29 correction). The four rows below are
 /// the transitions whose writer the forensic line names, so a Rust reader that
 /// re-measures them is comparing two instruments over the same band — and, just as
 /// importantly, is shown the gap between them.
@@ -5900,6 +5920,41 @@ pub const WRITE_CLAIMS: &[WriteClaim] = &[
                           today, so the bracket assignment cannot even be attempted from the \
                           current fields",
     },
+    WriteClaim {
+        id: "W-11",
+        claim: "the distance a kernel call carries is the byte its slot last had written to the \
+                parameter",
+        family: Some("dist"),
+        basis: ClaimBasis::OrdinalOrder,
+        carries_rule: false,
+        cites: "P5b71 §2 (15,163 reads, 0 exceptions, four bands), \
+                tests/distance_channel_state.rs (recomputed on band 0: 1620 of 1620 in the \
+                window, 1623 of 1623 whole-tape, 0 untraced)",
+        restatement_exit: "",
+    },
+    WriteClaim {
+        id: "W-12",
+        claim: "the window that loaded the parameter is the window whose kernel call read that \
+                load",
+        family: Some("dist"),
+        basis: ClaimBasis::WindowRestated,
+        carries_rule: false,
+        cites: "P5b71 §不可交, which **refutes** it: 56 same-window repeat writes across the \
+                four bands, one of which loads 4 and clears it on the next event (row D-4)",
+        restatement_exit: "",
+    },
+    WriteClaim {
+        id: "W-13",
+        claim: "angle and distance are loaded by different handler families, in different \
+                windows",
+        family: Some("ang"),
+        basis: ClaimBasis::WindowRestated,
+        carries_rule: false,
+        cites: "P5b71 §3 (the angle preset family's windows never reach the kernel) — a \
+                grouping of stations, and the preset table's contents are unexamined, so it \
+                carries no meaning and no rule",
+        restatement_exit: "",
+    },
 ];
 
 /// One way the claim register can be wrong.
@@ -6545,3 +6600,736 @@ pub fn ledger_self_hosted_rows(claims: &[RomClaim], snapshot: &[SourceFile]) -> 
     }
     hosted
 }
+
+// ===========================================================================
+// P5c29 — the parameter as the machine holds it: a cell whose content is the
+// last write, which the kernel reads and leaves alone.
+// ===========================================================================
+//
+// P5b71 asked what value the motion kernel is actually handed, and answered it
+// write by write: across four bands every kernel read is the value that slot's
+// last parameter write produced, 15,163 reads with no exception. Two things
+// follow for a model, and they are the only two this batch lands.
+//
+// 1. The parameter is an ordinary overwritable quantity: the cell holds the last
+//    write's result, and the kernel neither consumes nor adjusts it. The domain
+//    layer therefore has no business keeping a parameter cell of its own, and
+//    [`crate::motion`] does not: a [`crate::motion::Move`] carries its distance
+//    in as a value and nothing reads it back out.
+//    [`distance_cell_findings`] makes that shape a check rather than a comment.
+// 2. A write is not an event the kernel owes anything to, and a read is not a
+//    consumption of one: 69 writes from the table-load station sit behind 612
+//    kernel reads in the window (`D-3`). "Load then move" as a paired, once-each
+//    step is not what the band shows.
+//
+// What P5b71 hands over *cannot* be modelled, and the rows below say so in the
+// register rather than in a commit message: window atomicity is refuted (56
+// same-window repeat writes across four bands, one of which loads 4 and clears
+// it on the next event), "the parameter changed between windows" is refuted for
+// the index byte (78 same-window changes), and the one-per-window kernel
+// property is a bracket-stack reading this crate is not allowed to rebuild —
+// rebuilding open/close brackets would model the scanner, which the crate's
+// standing ruling refuses. None of it touches who decides a handler runs:
+// `R-MOVE-2`/`R-MOVE-3` stay unnamed and no phase reaches [`crate::Game::tick`].
+//
+// One correction belongs to this block, because the batch that needed it is the
+// batch that found it: `PARAM_LOAD_SITES_BAND0` counts writes of the **arm byte**
+// `$4a,x` — P5b51's own subject — not of the distance parameter. The distance
+// parameter's roster is the `we` channel P5b53 §3 C1 publishes (19 stations,
+// 879 writes, 0 off-roster), and that roster is what [`DIST_READ_ROWS`] and
+// `tests/distance_channel_state.rs` speak about.
+
+/// A kernel call whose parameter cannot be traced back to a hooked write.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct UntracedKernel {
+    /// Position on the shared `@n` line.
+    pub ordinal: u64,
+    /// Frame bucket the event was recorded in.
+    pub frame: u64,
+    /// Slot the kernel ran for.
+    pub slot: usize,
+    /// The distance the event carries.
+    pub dist: u8,
+}
+
+/// A kernel call whose parameter is not the value its slot last had written.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct KernelReadMismatch {
+    /// Position on the shared `@n` line.
+    pub ordinal: u64,
+    /// Frame bucket of the kernel event.
+    pub frame: u64,
+    /// Slot the kernel ran for.
+    pub slot: usize,
+    /// The distance the event carries.
+    pub dist: u8,
+    /// The station of the last prior write to that slot's parameter.
+    pub writer_site: String,
+    /// That write's position on the `@n` line.
+    pub writer_ordinal: u64,
+    /// The value that write left in the cell.
+    pub written: u8,
+}
+
+/// Two kernel calls on one slot with no hooked parameter write between them.
+///
+/// The pair is the unit of the completeness reading: if some writer the channel
+/// does not carry had touched the cell in between, `held` would be false.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct KernelReadGap {
+    /// The earlier call's ordinal.
+    pub from: u64,
+    /// The later call's ordinal.
+    pub to: u64,
+    /// Slot both calls ran for.
+    pub slot: usize,
+    /// Whether the distance the later call carries is the one the earlier call
+    /// carried.
+    pub held: bool,
+    /// Whether the angle changed over the same stretch. This contract carries no
+    /// write events for the angle — the `we` roster covers the distance family
+    /// only — so this is the half of the pair that is *expected* to move, and it
+    /// is what keeps the `held` count from being a tautology about a frozen tape.
+    /// P5b73 measures those angle writers upstream (θ is loaded independently of
+    /// `d`, is rewritten 1..5 times inside one journey, and can even jump back
+    /// `A -> B -> A`), so "no write channel" is a statement about the contract's
+    /// fields, not about the machine.
+    pub angle_moved: bool,
+}
+
+/// A kernel call for a slot the domain model does not have.
+///
+/// The modelled roster is [`crate::EntityTable::COUNT`] slots, and the last-write
+/// statement is licensed for exactly those: P5b72 measures kernel calls for slots
+/// 7/12/56 on bands 1/2/3 (172 of them, band 2 two of them with `d == 192`) that
+/// have no same-slot writer in the distance family, so for those slots there is no
+/// "last write" to compare against. Recording them is the honest reading: indexing
+/// a seven-entry table with them would either panic or, worse, fold them onto a
+/// modelled slot and silently invent an attribution.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct OutOfModelKernel {
+    /// Position on the shared `@n` line.
+    pub ordinal: u64,
+    /// Frame bucket of the kernel event.
+    pub frame: u64,
+    /// Slot the kernel ran for, past the modelled roster.
+    pub slot: usize,
+    /// The distance the event carries.
+    pub dist: u8,
+}
+
+/// One station's share of the kernel reads it accounts for.
+pub type KernelWriterCensus = (String, usize);
+
+/// What the golden's two channels say about the kernel's parameter reads.
+#[derive(Clone, Debug, Default)]
+pub struct KernelReadReport {
+    /// Kernel calls examined.
+    pub kernels: usize,
+    /// Calls with no prior write to that slot at all.
+    pub untraced: Vec<UntracedKernel>,
+    /// Calls reading something other than the last write's result.
+    pub mismatches: Vec<KernelReadMismatch>,
+    /// Read-to-read gaps with no hooked write between them.
+    pub gaps: Vec<KernelReadGap>,
+    /// Per-station census of the writes that kernel calls actually read, most
+    /// frequent first, ties broken by label.
+    pub writers: Vec<KernelWriterCensus>,
+    /// Kernel calls for a slot past the modelled roster, ordinal order. They are
+    /// counted in [`KernelReadReport::kernels`] and excluded from every other
+    /// class: see [`OutOfModelKernel`].
+    pub out_of_model: Vec<OutOfModelKernel>,
+    /// Writes to a slot past the modelled roster. Tracked as a count only: the
+    /// census of writing stations is a seven-slot reading, and a wider roster
+    /// would change what the census means rather than add a row to it.
+    pub out_of_model_writes: usize,
+}
+
+impl KernelReadReport {
+    /// Kernel calls that are neither untraced, mismatched, nor past the slot
+    /// roster: the calls the last-write statement actually reached.
+    #[must_use]
+    pub fn traced(&self) -> usize {
+        self.kernels - self.untraced.len() - self.mismatches.len() - self.out_of_model.len()
+    }
+
+    /// Gaps whose distance held across them.
+    #[must_use]
+    pub fn held_gaps(&self) -> usize {
+        self.gaps.iter().filter(|g| g.held).count()
+    }
+
+    /// Gaps whose angle moved across them, the live half of the same pair.
+    #[must_use]
+    pub fn angle_moved_gaps(&self) -> usize {
+        self.gaps.iter().filter(|g| g.angle_moved).count()
+    }
+}
+
+/// Recompute what each kernel call read, from the golden's own two channels.
+///
+/// Per slot, events are walked in `@n` order — never by frame bucket, which
+/// splits one logical chain across two buckets (P5b50, and the 22 cases P5b55
+/// lists as false absences when buckets are used as the pairing key). A kernel
+/// call is explained by the last write to the same slot before it; a call with
+/// no such write is [`KernelReadReport::untraced`], not a silent zero.
+///
+/// Input order is not assumed: both slices are re-sorted by ordinal here.
+pub fn kernel_distance_reads(kernels: &[FlowKernel], writes: &[LoadWrite]) -> KernelReadReport {
+    let slots = crate::EntityTable::COUNT;
+    let mut report = KernelReadReport {
+        kernels: kernels.len(),
+        ..Default::default()
+    };
+    let mut kernel_order: Vec<usize> = (0..kernels.len()).collect();
+    kernel_order.sort_by_key(|&i| kernels[i].ordinal);
+
+    let mut writers: Vec<KernelWriterCensus> = Vec::new();
+    let mut last_write: Vec<Option<(u8, String, u64)>> = vec![None; slots];
+    let mut prev_kernel: Vec<Option<(u64, u8, u8)>> = vec![None; slots];
+    let mut wrote_since = vec![false; slots];
+    let mut ordered: Vec<usize> = (0..writes.len()).collect();
+    ordered.sort_by_key(|&i| writes[i].ordinal);
+    let mut cursor = 0usize;
+
+    for &k in &kernel_order {
+        let kernel = &kernels[k];
+        let slot = usize::from(kernel.slot);
+        // The drain comes before the roster guard: a write happened at its place
+        // on the ordinal line whether or not this call can be attributed, and a
+        // later in-roster call must see the same history.
+        while cursor < ordered.len() && writes[ordered[cursor]].ordinal < kernel.ordinal {
+            let w = &writes[ordered[cursor]];
+            let slot = usize::from(w.slot);
+            if slot >= slots {
+                // Past the roster: consumed so the cursor keeps moving, but it
+                // feeds no slot's state.
+                report.out_of_model_writes += 1;
+                cursor += 1;
+                continue;
+            }
+            last_write[slot] = Some((w.post, w.site.clone(), w.ordinal));
+            wrote_since[slot] = true;
+            cursor += 1;
+        }
+        if slot >= slots {
+            report.out_of_model.push(OutOfModelKernel {
+                ordinal: kernel.ordinal,
+                frame: kernel.frame,
+                slot,
+                dist: kernel.dist,
+            });
+            continue;
+        }
+        match &last_write[slot] {
+            None => report.untraced.push(UntracedKernel {
+                ordinal: kernel.ordinal,
+                frame: kernel.frame,
+                slot,
+                dist: kernel.dist,
+            }),
+            Some((written, site, site_ordinal)) => {
+                if *written != kernel.dist {
+                    report.mismatches.push(KernelReadMismatch {
+                        ordinal: kernel.ordinal,
+                        frame: kernel.frame,
+                        slot,
+                        dist: kernel.dist,
+                        writer_site: site.clone(),
+                        writer_ordinal: *site_ordinal,
+                        written: *written,
+                    });
+                }
+                match writers.iter_mut().find(|(name, _)| name == site) {
+                    Some(row) => row.1 += 1,
+                    None => writers.push((site.clone(), 1)),
+                }
+            }
+        }
+        if let Some((from, prev_theta, prev_dist)) = prev_kernel[slot] {
+            // The gap is the stretch with nothing written in between: that is
+            // the only interval over which the channel licenses saying the cell
+            // could not have moved.
+            if !wrote_since[slot] {
+                report.gaps.push(KernelReadGap {
+                    from,
+                    to: kernel.ordinal,
+                    slot,
+                    held: prev_dist == kernel.dist,
+                    angle_moved: prev_theta != kernel.theta,
+                });
+            }
+        }
+        prev_kernel[slot] = Some((kernel.ordinal, kernel.theta, kernel.dist));
+        wrote_since[slot] = false;
+    }
+    writers.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    report.writers = writers;
+    report
+}
+
+/// Something the kernel/parameter chain does not explain.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DistanceReadFinding {
+    /// A kernel call whose slot had never had the parameter written.
+    KernelUntraced {
+        /// Position on the `@n` line.
+        ordinal: u64,
+        /// Slot.
+        slot: usize,
+        /// The distance it carries.
+        dist: u8,
+    },
+    /// A kernel call reading something other than the last write's result.
+    KernelReadMismatch {
+        /// Position on the `@n` line.
+        ordinal: u64,
+        /// Slot.
+        slot: usize,
+        /// The distance the call carries.
+        dist: u8,
+        /// The value the last write left in the cell.
+        written: u8,
+        /// The station that left it there.
+        site: String,
+    },
+    /// A kernel call for a slot the seven-slot model does not have, so the
+    /// last-write statement does not reach it. Not a violation of the reading:
+    /// a scope breach, loud instead of silent.
+    KernelOutsideModel {
+        /// Position on the `@n` line.
+        ordinal: u64,
+        /// Slot, past [`crate::EntityTable::COUNT`].
+        slot: usize,
+        /// The distance it carries.
+        dist: u8,
+    },
+    /// The distance moved between two calls with no hooked write between them:
+    /// either an unhooked writer exists, or the channel dropped a write.
+    DistanceMovedOverGap {
+        /// The earlier call.
+        from: u64,
+        /// The later call.
+        to: u64,
+        /// Slot.
+        slot: usize,
+        /// Distance at the earlier call.
+        before: u8,
+        /// Distance at the later call.
+        after: u8,
+    },
+}
+
+/// The verdict over one [`KernelReadReport`].
+///
+/// The gap half needs the kernel events themselves, because a report records that
+/// a gap exists, not the bytes at its ends. An empty result is what this crate
+/// reports for the live golden; each class has its own planted fixture in
+/// `tests/distance_channel_state.rs`, so removing a class from this function
+/// reddens that fixture and nothing else.
+///
+/// **A coupling worth naming rather than hiding** — the same kind of derived
+/// dependency P5c28 registered for the census rates: once every read is
+/// consistent with the last write, a gap that did not hold *is* a mismatch,
+/// because the cell was not written in between and so the byte the later call
+/// carries differs from the same written value. `DistanceMovedOverGap` therefore
+/// adds no detection power over `KernelReadMismatch`. It exists because what it
+/// states is about a stretch of the execution line — no unhooked writer over it —
+/// which a per-event class cannot express, and the fixture says so by expecting
+/// both.
+#[must_use]
+pub fn distance_read_findings(
+    report: &KernelReadReport,
+    kernels: &[FlowKernel],
+) -> Vec<DistanceReadFinding> {
+    let mut findings = Vec::new();
+    for kernel in &report.out_of_model {
+        findings.push(DistanceReadFinding::KernelOutsideModel {
+            ordinal: kernel.ordinal,
+            slot: kernel.slot,
+            dist: kernel.dist,
+        });
+    }
+    for kernel in &report.untraced {
+        findings.push(DistanceReadFinding::KernelUntraced {
+            ordinal: kernel.ordinal,
+            slot: kernel.slot,
+            dist: kernel.dist,
+        });
+    }
+    for mismatch in &report.mismatches {
+        findings.push(DistanceReadFinding::KernelReadMismatch {
+            ordinal: mismatch.ordinal,
+            slot: mismatch.slot,
+            dist: mismatch.dist,
+            written: mismatch.written,
+            site: mismatch.writer_site.clone(),
+        });
+    }
+    for gap in report.gaps.iter().filter(|gap| !gap.held) {
+        let at = |ordinal: u64| {
+            kernels
+                .iter()
+                .find(|kernel| kernel.ordinal == ordinal && usize::from(kernel.slot) == gap.slot)
+                .map_or(0, |kernel| kernel.dist)
+        };
+        findings.push(DistanceReadFinding::DistanceMovedOverGap {
+            from: gap.from,
+            to: gap.to,
+            slot: gap.slot,
+            before: at(gap.from),
+            after: at(gap.to),
+        });
+    }
+    findings
+}
+
+/// How kernel calls sit inside the recorder's frame buckets.
+///
+/// A bucket is a container, not an execution unit (see
+/// [`crate::trace::FlowKernel::frame`]), so this is a statement about the
+/// channel's population. It is registered next to [`DIST_READ_ROWS`] row `D-5`
+/// precisely because it is *not* the window statement: a window can straddle two
+/// buckets (P5b50), so the two counts are independent, and the weaker one must
+/// never be quoted in place of the stronger one.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct KernelBucketCensus {
+    /// Buckets holding at least one kernel call.
+    pub buckets: usize,
+    /// Highest number of calls one slot has inside one bucket.
+    pub max_per_slot: usize,
+    /// `(bucket, slot)` pairs holding more than one call.
+    pub slot_repeats: usize,
+    /// Buckets holding calls for more than one slot.
+    pub multi_slot_buckets: usize,
+}
+
+/// Count kernel calls per frame bucket, and per slot inside a bucket.
+#[must_use]
+pub fn kernel_bucket_census(kernels: &[FlowKernel]) -> KernelBucketCensus {
+    let mut per_cell: BTreeMap<(u64, usize), usize> = BTreeMap::new();
+    let mut frames: BTreeSet<u64> = BTreeSet::new();
+    for kernel in kernels {
+        *per_cell
+            .entry((kernel.frame, usize::from(kernel.slot)))
+            .or_insert(0) += 1;
+        frames.insert(kernel.frame);
+    }
+    let mut census = KernelBucketCensus {
+        buckets: frames.len(),
+        ..Default::default()
+    };
+    for count in per_cell.values() {
+        census.max_per_slot = census.max_per_slot.max(*count);
+        if *count > 1 {
+            census.slot_repeats += 1;
+        }
+    }
+    census.multi_slot_buckets = frames
+        .iter()
+        .filter(|frame| {
+            per_cell
+                .iter()
+                .filter(|((seen, _), _)| seen == *frame)
+                .count()
+                > 1
+        })
+        .count();
+    census
+}
+
+/// First and last station label of the motion kernel's published span, as the
+/// page-6 ledger row records it (`ROM_CLAIMS`, re-derived from the ROM by
+/// `tools/dis_span.js`). Labels are compared as numbers, never as text.
+pub const KERNEL_SPAN: (&str, &str) = ("ph$09e38", "ph$09e90");
+
+/// A station label as the number it names, or `None` when it is not a `ph$`
+/// label. A machine address used to key a published count, not a domain input.
+#[must_use]
+pub fn station_label(label: &str) -> Option<u32> {
+    let digits = label.strip_prefix("ph$")?;
+    u32::from_str_radix(digits, 16).ok()
+}
+
+/// Writes whose station label falls inside [`KERNEL_SPAN`].
+///
+/// The motion kernel reads the distance parameter and — if the roster is what
+/// the forensic line says it is — never writes it. This counts the writes that
+/// would refute that, and an empty result is the reading the batch reports. It
+/// is a *negative* witness with a named limit: it can only see writes the channel
+/// carries, so its strength is the roster's completeness (P5b53 §3 C7's chain
+/// identity), which this crate cites and does not re-derive.
+#[must_use]
+pub fn writes_inside_kernel_span(writes: &[LoadWrite]) -> Vec<&LoadWrite> {
+    let (first, last) = KERNEL_SPAN;
+    let (first, last) = (station_label(first), station_label(last));
+    writes
+        .iter()
+        .filter(|w| match (station_label(&w.site), first, last) {
+            (Some(value), Some(first), Some(last)) => value >= first && value <= last,
+            _ => false,
+        })
+        .collect()
+}
+
+/// Domain modules that must not hold a per-slot distance cell.
+pub const DISTANCE_CELL_MODULES: [&str; 2] = ["motion", "param"];
+
+/// How the "no parameter cell" shape can be broken.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DistanceCellFinding {
+    /// A scanned module holds a byte array indexed by slot.
+    SlotIndexedBytes {
+        /// The module.
+        module: String,
+        /// The field or local the declaration names, best effort.
+        binding: String,
+    },
+    /// A scanned module declares a method that reads or writes distance state.
+    DistanceAccessor {
+        /// The module.
+        module: String,
+        /// The owning type.
+        type_name: String,
+        /// The method.
+        method: String,
+    },
+    /// Neither module was in the snapshot, so a silence would have been vacuous.
+    EmptyScan,
+}
+
+/// Words that would name a distance accessor on one of the motion types.
+const DISTANCE_WORDS: [&str; 3] = ["dist", "distance", "parameter"];
+
+/// Types whose method surface is scanned for a distance accessor.
+const DISTANCE_CELL_TYPES: [&str; 6] = [
+    "MotionTable",
+    "MotionCounts",
+    "Step",
+    "Move",
+    "ParamArm",
+    "SlotArm",
+];
+
+/// Check that the domain layer still models distance as an input value.
+///
+/// The claim is narrow and structural: nothing in [`DISTANCE_CELL_MODULES`]
+/// stores one distance byte per slot, and none of the motion or parameter types
+/// exposes a method that names one. Comments and string literals are stripped
+/// first, so prose about the parameter is not evidence — which is also why a
+/// comment mentioning the forbidden shape stays silent (a fixture for exactly
+/// that silence is pinned in `tests/distance_channel_state.rs`).
+///
+/// It proves no behaviour: the golden leg of the same property is
+/// [`kernel_distance_reads`].
+#[must_use]
+pub fn distance_cell_findings(snapshot: &[SourceFile]) -> Vec<DistanceCellFinding> {
+    let mut findings = Vec::new();
+    let mut scanned = 0usize;
+    for (module, src) in snapshot {
+        if !DISTANCE_CELL_MODULES.contains(module) {
+            continue;
+        }
+        scanned += 1;
+        // Comments and literals go first — prose about the parameter is not a
+        // field — and whitespace goes second, so a declaration spaced any way at
+        // all still matches. The scan keys on the slot-count *constant*, not on
+        // its value: a hand-written `[u8; 7]` would not be caught here.
+        let stripped = strip_comments_and_literals(src);
+        let code: String = stripped.chars().filter(|c| !c.is_whitespace()).collect();
+        for needle in ["[u8;crate::EntityTable::COUNT]", "[u8;EntityTable::COUNT]"] {
+            for (pos, _) in code.match_indices(needle) {
+                let binding = code[..pos]
+                    .rsplit([';', '{', '}'])
+                    .next()
+                    .unwrap_or_default()
+                    .to_string();
+                findings.push(DistanceCellFinding::SlotIndexedBytes {
+                    module: (*module).to_string(),
+                    binding,
+                });
+            }
+        }
+        for type_name in DISTANCE_CELL_TYPES {
+            for method in impl_method_names(src, type_name) {
+                // Snake-case segments, matched whole: `load_d` is not a distance
+                // accessor, `distance_of` is, and neither is a method that merely
+                // mentions one inside a longer word.
+                if method.name.split('_').any(|segment| {
+                    DISTANCE_WORDS
+                        .iter()
+                        .any(|word| segment.eq_ignore_ascii_case(word))
+                }) {
+                    findings.push(DistanceCellFinding::DistanceAccessor {
+                        module: (*module).to_string(),
+                        type_name: (*type_name).to_string(),
+                        method: method.name,
+                    });
+                }
+            }
+        }
+    }
+    if scanned == 0 {
+        findings.push(DistanceCellFinding::EmptyScan);
+    }
+    findings
+}
+
+/// The parameter readings P5c29 registers, in the shape
+/// [`PARAM_LIFECYCLE_ROWS`] uses and [`lifecycle_findings`] checks.
+pub const DIST_READ_ROWS: &[LifecycleRow] = &[
+    LifecycleRow {
+        id: "D-1",
+        behaviour: "every kernel call is handed the value its slot's last parameter \
+                    write produced: 1620 of 1620 calls in the published window and 1623 of \
+                    1623 over the whole tape, 0 calls with no prior write, 0 mismatches; \
+                    the forensic line's four-band form of the same statement is 15,163 reads \
+                    and 0 exceptions",
+        band: "band 0 (`tape_play1`), recomputed here from `tapes/trace_play1_v6.jsonl` over \
+               the `mev` and `we` channels; bands 1/2/3 have no golden in `tapes/`, so their \
+               half of the reading is cited, never measured",
+        citation: "P5b71 §2 (kernel reads the last write, 15163 / 0), P5b53 §3 C1 (the `we` \
+                   roster this recomputation re-derives)",
+        status: RowStatus::Modelled { by: "motion::Move" },
+    },
+    LifecycleRow {
+        id: "D-2",
+        behaviour: "the kernel reads the cell and leaves it alone: 0 of 879 window writes come \
+                    from a station inside the kernel's published span, and across the 808 \
+                    read-to-read gaps with no hooked write between them the byte never moved \
+                    (808 held, 0 moved) while the angle — a byte this contract carries no write \
+                    events for, though P5b73 measures its writers upstream and independently of \
+                    the distance loads — moved in 14 of the same gaps",
+        band: "band 0 (`tape_play1`, window f3227..5599 and its whole-tape superset)",
+        citation: "P5b71 §2 (reads, does not consume), P5b53 §3 C7 (the chain identity that \
+                   makes the roster's completeness somebody's reading and not this crate's), \
+                   ROM_CLAIMS for the span",
+        status: RowStatus::Unmodelled {
+            why_not: "a negative about a station list is not a behaviour: the model has no cell \
+                      to leave alone, so there is nothing here for the reading to attach to \
+                      (`distance_cell_findings` is the structural half, `kernel_distance_reads` \
+                      the measured half, and neither is a rule)",
+            closes: ClosingRef::Reading(
+                "a write event whose station falls inside the kernel span, which would make the \
+                 negative positive and would also mean the published roster is not closed",
+            ),
+        },
+    },
+    LifecycleRow {
+        id: "D-3",
+        behaviour: "one write feeds many reads: the table-load station wrote the parameter 69 \
+                    times in the window and is the station behind 612 kernel reads, while the \
+                    halving station wrote 724 times whole-tape and backs 721; seven stations \
+                    account for all 1620 reads in the window, where 18 wrote the byte",
+        band: "band 0 (window f3227..5599); the same cut on the whole tape moves only the \
+               halving station, 721 to 724",
+        citation: "P5b71 §4 (self 41.5% / same-handler 58.1% / cross-handler 59 of 15,163), \
+                   P5b13 §4 h2 row (the 69-write table load)",
+        status: RowStatus::Unmodelled {
+            why_not: "the pairing this would need is a station-to-handler map, and the \
+                      station-side half of it is dispatch territory (unnamed R-MOVE-2); the \
+                      reuse ratio itself has no modelled counterpart, since no cell exists",
+            closes: ClosingRef::Requirement("A-6"),
+        },
+    },
+    LifecycleRow {
+        id: "D-4",
+        behaviour: "an execution window is not an atomic writer-and-consumer of the parameter: \
+                    the same family written twice inside one window happens 56 times across the \
+                    four bands (i43 0/48/3/30, ang 0/0/3/1, dist 1/0/1/0), including one window \
+                    that loads 4 and clears it to 0 on the next event",
+        band: "all four bands, cited; this crate has no bracket reader and does not re-derive \
+               any of it",
+        citation: "P5b71 §不可交 (the refutation of the atomic reading, with its T3a table and \
+                   the f3315 example)",
+        status: RowStatus::Unmodelled {
+            why_not: "it refutes a shape rather than supplying one, and the shape it refutes is \
+                      the one a queue-per-window model would silently assume; the register keeps \
+                      it open so the assumption has to be argued against this row, not around it",
+            closes: ClosingRef::Reading(
+                "the same 56 rows restated station by station inside their brackets, which would \
+                 say which of the two writes the kernel read instead of both being in one window",
+            ),
+        },
+    },
+    LifecycleRow {
+        id: "D-5",
+        behaviour: "at most one kernel call per execution window: of 15,163 windows containing a \
+                    kernel, none contains two (the distribution is 0/1 with no third bucket). \
+                    What this crate measures instead is weaker and independent: on band 0 no \
+                    slot is solved twice inside one frame bucket (0 buckets with two, maximum 1 \
+                    per slot per bucket, 581 buckets hold more than one slot's call)",
+        band: "four bands for the bracket reading; band 0 for the frame-bucket reading, which \
+               is a container reading about the channel and not about windows",
+        citation: "P5b71 §1 (15163 windows, 0/1 distribution)",
+        status: RowStatus::Unmodelled {
+            why_not: "the bucket count neither implies nor is implied by the window count — a \
+                      window can straddle a bucket boundary (P5b50) — so landing the bucket count \
+                      as a rule would pass off the weaker statement for the stronger one, and \
+                      rebuilding the brackets to land the stronger one would model the scanner",
+            closes: ClosingRef::Reading(
+                "a bracket-stack reader in Rust, which the standing ruling on 6502 scanners \
+                 refuses until somebody rules otherwise in the contract document",
+            ),
+        },
+    },
+    LifecycleRow {
+        id: "D-6",
+        behaviour: "the parameter's write roster is closed on band 0: 879 writes at 19 stations \
+                    whole-tape, 869 of them inside the window at 18 stations, 0 off-roster, and \
+                    11 of the 18 stations never become the value a kernel reads. The \
+                    cross-family variant-addressed station P5b70 flags by name writes seven \
+                    times only, all at frame 4, one slot each, every one `ff -> 00`: that is \
+                    row L-10's boot fill seen from the write channel, which is why it backs no \
+                    kernel read",
+        band: "band 0 (`tape_play1`): whole tape for the 879/19 roster, the published window \
+               f3227..5599 for the 869/18 cut and for the read census",
+        citation: "P5b53 §3 C1 (19 stations / 879 writes / 0 off-roster) and its §3 C7 chain \
+                   identity, P5b70 §口径 (that station is a cross-family indexed site, so its \
+                   family label is a first sighting, not a membership), P5b8 §2 (the frame-4 \
+                   fill, seen there from the frame end and here from the write side)",
+        status: RowStatus::Unmodelled {
+            why_not: "a census, not a behaviour: it is registered so that the per-station \
+                      numbers quoted from P5b13/P5b51 are compared against this roster and not \
+                      against each other",
+            closes: ClosingRef::Reading(
+                "nothing closes it; its witness is the recomputation in \
+                 `tests/distance_channel_state.rs`, and a future golden that moves the census is \
+                 a finding for whoever reads it",
+            ),
+        },
+    },
+    LifecycleRow {
+        id: "D-7",
+        behaviour: "the range the last-write statement is licensed for: seven modelled slots. \
+                    Inside the golden's recorded kernel range (`mev` starts at f3225) band 0 calls \
+                    touch three of them (slots 0, 2, 3) and no recorded call or write falls past \
+                    the roster. That silence is a statement about the recorder's range, not about \
+                    the band: P5b72 measures **20 out-of-roster kernel calls on band 0 itself** \
+                    (bands 1/3 20 each, band 2 112, 172 in all, band 2 two of them carrying \
+                    d = 192) sitting in the prehistory the golden does not record, each with no \
+                    same-slot writer in the distance family, so for those slots there is no last \
+                    write to be equal to. The reader in this crate reports them \
+                    (`KernelReadReport::out_of_model`) rather than indexing a seven-entry table",
+        band: "band 0 (`tape_play1`): the in-roster half is recomputed here over the golden's \
+               recorded range f3225..5599; the out-of-roster half is P5b72's reading over its own \
+               full-flow archive, which includes the f<3225 prehistory `tapes/` does not carry \
+               (bands 1/2/3 have no golden here at all), cited and never measured here",
+        citation: "P5b72 §不可交 (slots 7/12/56 enter the kernel with no same-slot family writer; \
+                   the reach is slots 0..6; P5b73 §口径 measures the same out-of-roster index set \
+                   on the angle side, 20/20/112/20, which is why the guard here keys on the slot \
+                   and not on the family), P5b71 §2 for the in-roster statement",
+        status: RowStatus::Unmodelled {
+            why_not: "it bounds a statement rather than describing a behaviour, and the slots it \
+                      bounds are outside the model: giving them a modelled counterpart would be \
+                      inventing slots the domain model does not have and the contract does not \
+                      carry. The guard exists so that landing a wider golden cannot quietly \
+                      reinterpret them as seven slots",
+            closes: ClosingRef::Reading(
+                "a golden whose `mev` range starts before f3225 (band 0's own prehistory would \
+                 already make the out-of-model class non-empty), or a golden for band 1/2/3 in \
+                 `tapes/`; either turns the cited half of this row into a measurement",
+            ),
+        },
+    },
+];

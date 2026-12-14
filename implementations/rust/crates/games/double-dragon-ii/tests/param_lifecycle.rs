@@ -297,12 +297,17 @@ fn the_sampled_state_key_cannot_carry_the_once_per_residency_rule() {
     assert_eq!(whole_band, 2, "two slots hold one state byte all band");
 }
 
-/// A frame-end reader cannot count loads, and the cited pin table is the witness:
-/// writes are never fewer than value changes, and one site is strictly above.
+/// A frame-end reader cannot count writes, and the cited pin table is the witness:
+/// writes are never fewer than value changes, and one station is strictly above.
 ///
-/// Proves the cited table is arithmetically coherent and keeps at least one site
-/// where writes outnumber changes (here twelve against five, so seven writes are
-/// invisible). Does not prove the table is right — it is a citation from the
+/// Proves the cited table is arithmetically coherent and keeps at least one
+/// station where writes outnumber changes (here twelve against five, so seven
+/// writes are invisible to any value-sampling reader). The shape is what this leg
+/// tests, and it is the shape the distance parameter has too (`P5b53`: 869
+/// in-window writes compress into 166 frame-end-visible changes) — but the seven
+/// stations themselves write the **arm byte** `$4a,x`, not the parameter
+/// (`PARAM_LOAD_SITES_BAND0`'s P5c29 correction), so no distance number is taken
+/// from this table. Does not prove the table is right — it is a citation from the
 /// forensic line's pin file, which this crate deliberately does not read.
 #[test]
 fn a_frame_end_reader_cannot_count_loads() {

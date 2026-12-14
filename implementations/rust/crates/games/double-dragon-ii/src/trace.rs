@@ -634,3 +634,97 @@ pub fn read_index_channel<P: AsRef<Path>>(path: P) -> IndexChannel {
     }
     IndexChannel { rows }
 }
+
+// ---------------------------------------------------------------------------
+// dd2-trace/v6, third view: the load-write channel typed (`we`)
+// ---------------------------------------------------------------------------
+//
+// The same file again, opened for a second measurement purpose: what value the
+// motion kernel is entitled to read. The `we` key carries one bus write to the
+// distance parameter per token — the writing station, the byte before, the byte
+// after — so the parameter can be treated the way the machine treats it: a cell
+// whose content is the last write's result. That is a *different* instrument
+// from the frame-end `dist` snapshot `tests/param_identity.rs` pairs kernel
+// events against, and the two must not be confused (P5b53's own caution: the
+// window's 869 in-frame writes compress into 166 frame-end-visible changes).
+//
+// As with the index keys, opening these payloads retires nothing. Requirement
+// A-6 asks for load writes as events *so that a residency rule can be diffed
+// against them*; reading them into a struct decides no rule, and
+// [`crate::golden_audit::PARAM_REQUIREMENTS`] still says `None` for a reason
+// stated in `golden_audit`'s P5c29 block.
+
+/// One write to a slot's distance parameter: `we` token
+/// `W<slot>:ph$<site>:<pre>><post>`.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct LoadWrite {
+    /// Frame bucket the write was recorded in — **not** an execution instant
+    /// (see [`FlowKernel::frame`]).
+    pub frame: u64,
+    /// Slot whose parameter byte was written (`0..COUNT`).
+    pub slot: u8,
+    /// The forensic line's site label, e.g. `ph$08204`. A machine address used
+    /// to key a published count, never a domain input.
+    pub site: String,
+    /// Byte before the write.
+    pub prior: u8,
+    /// Byte after the write — the value the cell holds from here on.
+    pub post: u8,
+    /// Position on the shared `@n` line.
+    pub ordinal: u64,
+}
+
+/// Parse one `we` token after the `@n` has been split off.
+fn parse_load_write(payload: &str, frame: u64, ordinal: u64) -> Result<LoadWrite, String> {
+    let bad = || format!("unparsable we token {payload:?}");
+    let mut fields = payload.split(':');
+    let head = fields.next().ok_or_else(bad)?;
+    if !head.starts_with('W') {
+        return Err(bad());
+    }
+    let slot = event_slot(head, payload)?;
+    let site = fields.next().ok_or_else(bad)?;
+    if !site.starts_with("ph$") {
+        return Err(bad());
+    }
+    let edges = fields.next().ok_or_else(bad)?;
+    if fields.next().is_some() {
+        return Err(bad());
+    }
+    let (prior, post) = edges.split_once('>').ok_or_else(bad)?;
+    Ok(LoadWrite {
+        frame,
+        slot,
+        site: site.to_string(),
+        prior: hex_byte(prior, payload)?,
+        post: hex_byte(post, payload)?,
+        ordinal,
+    })
+}
+
+/// Every `we` write of a v6 golden, ascending by ordinal.
+///
+/// A malformed token is a corrupt golden and panics, as in the other two views.
+pub fn read_load_writes<P: AsRef<Path>>(path: P) -> Vec<LoadWrite> {
+    let path = path.as_ref();
+    let text = std::fs::read_to_string(path).expect("v6 flow golden present");
+    let mut writes = Vec::new();
+    for line in text.lines().filter(|l| !l.is_empty()) {
+        let v: serde_json::Value = serde_json::from_str(line).expect("valid json line");
+        let frame = v["f"].as_u64().expect("v6 row carries f");
+        let stream = v
+            .get("we")
+            .and_then(|s| s.as_str())
+            .unwrap_or_else(|| panic!("{}: v6 row carries no we", path.display()));
+        for token in stream.split(';').filter(|t| !t.is_empty()) {
+            let (payload, ordinal) =
+                split_ordinal(token).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            writes.push(
+                parse_load_write(payload, frame, ordinal)
+                    .unwrap_or_else(|e| panic!("{}: frame {frame}: {e}", path.display())),
+            );
+        }
+    }
+    writes.sort_by_key(|w| w.ordinal);
+    writes
+}
