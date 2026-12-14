@@ -7788,3 +7788,26 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 - **本批自己的一处审计缺陷，落地前已修**（记下来是因为它会静默失效）：新写的 `distance_home_findings` 绑定名提取原先在冒号前就停下 ⇒ 结构体字段（`distance: [Option<u8>; …]`）的绑定名解析成空串，"载体不再持有那张格子"这一格永远不会红（只认 `let` 形态）。加 `trim_end_matches(':')` 修掉，并配一格变异（S2）钉住：这条如果哪天被"顺手清理"掉，S2 与"干净快照必须空发现"两条一起红。
 - **段落落地基线**＝`52d6f73`（sabotage P92c，只动 `implementations/rust/docs/sabotage-domain-evaluation.md`，与本批写域无交集）。追加前重新 `git fetch`，实测远端 `HANDOFF.md` blob 与共享区文件逐字节相同（＝严格前缀关系成立，首失配字节不存在），本段直接追加其后，不走 `cp -a`。
 - **⑦ 落地与复算**＝代码件远端 `17bb27e`（基线 `1fd544a`＝sabotage P92a，**11 路径逐文件 blob 比对 11/11 SAME**，新件 1 个＝`src/distcell.rs` 188 行，余 10 件为改动件）；契约段＝`specs/gamediff/README.md` 的 **P5c34 ①..⑩**（同一笔提交内纯追加 15,083 字节，严格前缀关系实测＝远端 354,102 → 本地 369,185，首失配字节不存在）。复算入口＝`cd implementations/rust && cargo test -p double-dragon-ii --offline --no-fail-fast`（467 passed／0 failed／1 ignored）＋`cargo fmt --check`＋`cargo clippy -p double-dragon-ii --all-targets`（warning 0）；电池 12 格与两格声明性空变异的逐格红腿见契约 ⑦ 段与 `log/battery_final.out`。本段纯追加、零删除。
+
+
+## 第七十五段（本批＝P5b83 `$030F` 角度单元的写手归属＝把领域线 L3 那 358 笔「两次被建模写入之间有别的写手」逐站归名：27 个指令起始站／15 个已证例程，`na=0`、空区间=0、名册未归属=0；★决定现场值的只 5 个例程，`typepos_table_81b7` 一家 282/358＝78.8%；证据件远端 fed22a9，基线 origin/main 52d6f73，取证线上一次＝P5b82 `d1f3ec9`；10 个路径全在 `implementations/js/games/doubledragon_js/workshop/**`）
+
+**① 问题拆成三条独立账**（不把「找到写手」当成「解释完运动」）＝(a) 谁在这两次建模写之间动了这一格；(b) 现场那个值是谁**最后**定的；(c) 采集通道自己可不可信。答：(a) 27 站／15 例程，全通道 52 站名册覆盖 52/52；(b) 只 5 个例程（`typepos_table_81b7` 282／`flip_setter_net_b23c` 55／`behave_main_a994` 17／`sub_geom_band_b075` 3／`facing_store_pos_b0ab` 1）⇒ **358 这个数字主要出自装载侧不是运动侧**；(c) 五层证人＋18 格电池。
+
+**② 量具**＝`tools/p83_anglewrites.js`（由领域线 `tools/rowhandler.js` 派生，会话机制 `[E]/[X]/[CONT]/[XABAND]/[INT]/[D]` 与八个站钩一字未动，只加 `[W]`（`$030F..$0316` 总线写＋post-PC 回看 1..4 字节按寻址形态复算**指令起始址**，`na` 单列；每笔带真实会话 k 与深度）＋`[E]` 的 `ang` 14 字节快照＋meta 换名）。三带共 12,188 笔 `[W]`（3,852/4,359/3,977），**`na` 全通道 0 笔**；`pokes` 走 `m[a]=v` 不经 `bus.write` ⇒ 种植写天然不入流。
+
+**③ 五层证人（两条独立流是同一站点流的确定性重放，不是两套近似实现）**＝W1 条数与逐带 k 直方逐项同（109/281/634，中断站 0/2/0）；W2 有序 zip 逐位 `(frame,k)` 1,024/1,024 零错位；W3 十字段 `adv/st/sp/xtgt/head/p29/p2a/p2b/p2c/pg/saddr` 零失配；W4 他 `inp` 的 `cv7==我 ang[x11]`、`cv6==我 ang[x12]`、`x11/x12/f0f` 同 ⇒ **角度单元＝`$030F+x11` 由两条通道对出来，不靠 `meta.cvSlots` 标签名**（实测 index6↔`x12`／index7↔`x11` 与标签顺序不同）；W5 写面数逐位同（总 234≡`head.sum.faceSites`）。★**勘正**：他的 `xsite` 对非 k0 行也记 `"rts@k0"`，**不是站点指纹**，首版按它做双射因此对不上。
+
+**④ L3 三计数独立复算逐带命中**＝(54,49,6)／(176,99,6)／(419,210,5)，总 **(649,358,17)**≡领域线 `TOTAL`；⑥步还从 `implementations/rust/…/tests/model_vs_trace.rs` **现读** `PER_TAPE/TOTAL` 对账（读不到就红，不退化成"我自己抄的数"）。★**同值写口径被数据逼出**：k12/k13 判据行 309 站每站恰写自己那一格一笔，其中 **144 笔 `post==pre`**；把同值写当"没写"则总三计数变 (571,419,34) ⇒ 领域线模型是**总线写口径**不是"值变化口径"，其差即他 `head.sum.sameEscape=144`。电池 `samevalapply` 钉住方向。
+
+**⑤ 归属与值链**＝358 行窗口内共 7,247 笔对该格写（多笔窗口 330；站外 7,243／站内 4，那 4 笔是别的 k12 会话写到我这格）；比归属更强的一条＝**1,007 个有 prior 的判据行里窗口非空的 470 个，470/470 都是「区间最后一笔 `post`＝入口现场值」**，match 行另有 537 个窗口干净。
+
+**⑥ 负面证据与两条 NOGRIP（口径边界，不是缺陷）**＝`k` 直方无 `k14/k16` ⇒ `$12` 侧支路「本三带不启用」有证人（≠不存在）；`dupsame` 实测删窗口里较早那笔**同值**写仍绿 ⇒ 值链只钉最后一笔，**同值折叠不可见**；`winopen` 实测开下界后全体统计位移但仍不红 ⇒ 下界开闭没牙（判定不变的原因明确：值链看最后一笔，模型自己那笔在最前）。
+
+**⑦ 电池 18 格＝`BASE1/CAUGHT8/REGISTER2/VACUOUS2/NOGRIP2/THROW3`，`BAD/MISSED=0`**＝CAUGHT `dropw/droprow/swapframe/angpoison/cvpoison/samevalapply/nastric/hix`；REGISTER＝`cvpoison` 摘 W4 腿**转绿**（W4 是唯一承重腿）、`angpoison` 摘 W4 腿**仍红**（三计数腿冗余）——两条腿的分工是被测出来的不是声明的；THROW＝live golden 缺文件／roster 坏 JSON／名册工具缺参三处启动即抛（不静默返 0）。
+
+**⑧ 量具自纠十条**（证据文 §7）＝(1) `xsite` 不是指纹；(2) `cv` 下标与标签顺序不一致，只按互校取格；(3) 首版把 `cur/anchor/ws` 三带共用 ⇒ 各带 `s` 从 0 重起造出 (650,366,8) 假读数＋8 个假"空区间"，**带隔离**（同他每带一个 `Game::default()`）后逐项命中；(4) 全部窗口写(14,747) 与 mismatch 窗口写(7,247) 一开始混成一个数；(5) `nastric` 首版抹窗口外那笔 ⇒ 变异自己没牙；(6) 判据／电池抬头印了运行目录 ⇒ 归档跨目录必然逐字节不同，且电池只认 `--src` 不认 `P83_SRC` 会**静默跑成缺省目录**；(7) `winopen` 预期 VACUOUS 实测 NOGRIP，归类按实测改；(8) `p83_roster.js` 首版 stderr 汇总行误用 `.replace` ⇒ `ERR_UNKNOWN_ENCODING` 崩；(9) 电池 VACUOUS 判据要求"stdout 逐字节同"时被档名回显行卡住 ⇒ 改比"读数本体"；(10) `runs.sh` ⑥步 `RUSTTEST` 少算一级 `../` ⇒ 守卫当场红并带文案。
+
+**⑨ 并行线与操作留痕**＝领域线（Bacon）最新 P5c33＝HANDOFF 第七十二段（`R-FACE-1`）；本批台账已回给他（要求：别把 15 个例程塞进 `mlayer`，本批只答"谁写的"不答"为什么写这个值"；并在 L3 注释补"总线写口径含 144 笔同值写"一句）。sabotage 与本批零交集、零 stage（`git diff --cached` 命中 0），10 路径逐文件 blob 比对 10/10 SAME。`evidence/p5b83_checksums.txt`＝9 入库件＋9 行 `input:`（三带现产事件流 sha／live golden／三条带本体／领域线测试文件 sha）。验收九步端到端 `ALL STEPS PASS`（`bash evidence/p5b83_runs.sh <目录>`，②步两跑逐字节同，④⑤步与入库件逐字节同）。**交领域线口径**＝358 笔归属已闭合，但"升 L3 归属腿"只到"谁写的"这一层；要往下走需要各装载例程的装载条件取证，不构成任何运动派发结论。本段纯追加、零删除。纪律不变：R-MOVE-2／R-MOVE-3 不命名、`Game::tick()` 不连、sabotage 零改动零 stage、`implementations/rust/**` 属领域线。
+
+- **跨线字钉漂移留痕（不改变任何读数）**＝`evidence/p5b83_checksums.txt` 第八条 `input:` 钉的是 `implementations/rust/crates/games/double-dragon-ii/tests/model_vs_trace.rs` 的**采集时字节** `b6e2af3b5bd6…`；领域线后续提交已把该文件换成 `efa821462b34…`（本批收尾时 `git show origin/main:…` 实测），而 ⑥步在现跑验收里仍 PASS ⇒ 跨语言证人是 `PER_TAPE`/`TOTAL` 的**常数读数**，那条 `input:` 只作出处留痕，不要求与远端字节相等，也不因领域线正常提交而变红。
