@@ -9,18 +9,27 @@
 //! the domain copy stops being board-free and this file goes red.
 
 use crate::data::DATA;
-use crate::domain_tick_frame_tests::boot_quiet_game;
-use crate::flier_windows::{flier_leg_ptr, flier_sprite_window};
+use crate::domain_tick_frame_tests::{boot_quiet_game, seed_bomber_wave};
+use crate::flier_windows::{flier_bmp_windows, flier_leg_art, flier_leg_ptr, flier_sprite_window};
 use sabotage_domain::{
-    flier_sprite_ptr, flier_sprite_window as domain_window, FLIER_ADDRS_TABLE, FLIER_ART,
-    FLIER_ART_BASE, FLIER_ART_BYTES, FLIER_BMP_OFF_TABLE, FLIER_BMP_WINDOW, FLIER_SUB_IMAGE,
+    flier_bitmaps, flier_leg_arts, flier_sprite_ptr, flier_sprite_window as domain_window,
+    FLIER_ADDRS_TABLE, FLIER_ART, FLIER_ART_BASE, FLIER_ART_BYTES, FLIER_BMP_OFF_TABLE,
+    FLIER_BMP_WINDOW, FLIER_SUB_IMAGE,
 };
 
-/// Inclusive-exclusive bounds of the carried run, matching the P77q pin.
-const RUN: (u16, u16) = (0x642A, 0x6691);
+/// Inclusive-exclusive bounds of the carried run: the four art blocks, ending
+/// at the first code byte (`$688A`, the start of `$688A..$6923` in
+/// `data::CODE_RANGES`). The P77q reachability pin for quiet rides
+/// (`$642A..$6691`) is a strict subset of this.
+const RUN: (u16, u16) = (0x642A, 0x688A);
+/// The RNG poke addresses of the eight-seed stimulus (P77i recipe).
+const RNG_LO: u16 = 0x42E4;
+const RNG_HI: u16 = 0x42E5;
 const SEEDS: [u32; 8] = [0, 1, 2, 3, 4, 5, 6, 7];
 /// Frames per seed for the table-drift witness; the P77q pose rides used 900.
 const DRIFT_FRAMES: u32 = 300;
+/// Frames per seed for the supply witness; 900 clears both deep lives (P77q).
+const SUPPLY_FRAMES: u32 = 900;
 
 /// Rebuild a RAM byte from the sparse boot-seed triples: the seed omits zero
 /// bytes, so a byte the seed does not carry reads as zero. That this is the
@@ -60,7 +69,7 @@ fn the_art_copy_equals_the_board_and_the_seed_data() {
         );
     }
     assert_eq!(
-        implied_zero, 231,
+        implied_zero, 468,
         "the sparse-seed omission of the run changed shape"
     );
     assert_eq!(RUN.1 - RUN.0, FLIER_ART_BYTES as u16);
@@ -149,15 +158,17 @@ fn the_domain_resolver_matches_the_board_over_the_reachable_domain() {
             }
         }
     }
-    // The named holes, so a future widening of the run is a decision, not an
-    // accident. Status 6 starts at `$665A` and the carried run ends at `$6691`
-    // - 55 bytes - so only slot 0's 40-byte window is inside; every 95-byte
-    // read there and everything from status 8's `$6772` is outside by design.
-    assert!(domain_window(6, 0, FLIER_SUB_IMAGE).is_some());
-    assert!(domain_window(6, 0, FLIER_BMP_WINDOW).is_none());
-    assert!(domain_window(6, 1, FLIER_SUB_IMAGE).is_none());
-    assert!(domain_window(6, 6, FLIER_SUB_IMAGE).is_none());
-    assert!(domain_window(8, 0, FLIER_SUB_IMAGE).is_none());
+    // The named holes after the P77s widening. The run ends at `$688A`, the
+    // first code byte: status 6's widest ask ((6, 6) wide -> `$67A9`) stays
+    // inside, status 8's last 40-byte leg ((8, 6) -> `$6862..$688A`) lands
+    // exactly on the boundary, and only status 8's wide reads from slot 5 up
+    // (`$6899`, `$68BF`) would cross into code - those stay refused.
+    assert!(domain_window(6, 6, FLIER_SUB_IMAGE).is_some());
+    assert!(domain_window(6, 6, FLIER_BMP_WINDOW).is_some());
+    assert!(domain_window(8, 4, FLIER_BMP_WINDOW).is_some());
+    assert!(domain_window(8, 6, FLIER_SUB_IMAGE).is_some());
+    assert!(domain_window(8, 5, FLIER_BMP_WINDOW).is_none());
+    assert!(domain_window(8, 6, FLIER_BMP_WINDOW).is_none());
 }
 
 /// The bound itself: status 9 (whose high byte is the helicopter counter) and
@@ -168,4 +179,53 @@ fn outside_the_bound_the_resolver_refuses() {
     assert_eq!(flier_sprite_ptr(10, 3), None);
     assert_eq!(flier_sprite_ptr(0, 7), None);
     assert_eq!(domain_window(9, 0, FLIER_SUB_IMAGE), None);
+}
+
+/// P77s source-switch witness. The frame loops in `domain_ground_band_tests`
+/// and `domain_page_long_sweep_tests` now feed `PageFrame` from
+/// [`flier_bitmaps`]/[`flier_leg_arts`] - records in, bytes out, no `peek` -
+/// so the page-diff families ride on the domain copy. This is the witness that
+/// made that legal: at every frame boundary of every deep ride the records-only
+/// supply is byte-identical to the board supply, windows and both legs, and
+/// the sky was not empty the whole way (some frame held a live flier, or the
+/// equality was vacuous and this test says so).
+#[test]
+fn the_records_only_supply_matches_the_board_frame_after_frame() {
+    let mut lit_frames = 0u32;
+    for seed in SEEDS {
+        let mut m = boot_quiet_game(seed);
+        // The seeded bomber wave (P50 stimulus): parks a status-8 helicopter,
+        // the pose the quiet rides never reach and the reason P77s widened
+        // the carried run from 615 to 1120 bytes.
+        m.poke(RNG_LO, seed.wrapping_mul(0x21).wrapping_add(0x13) as u8);
+        m.poke(RNG_HI, seed.wrapping_mul(0x5f).wrapping_add(0x7b) as u8);
+        seed_bomber_wave(&mut m);
+        for frame in 0..SUPPLY_FRAMES {
+            let snap = m.domain_snapshot();
+            let mut read = |addr| m.peek(addr);
+            assert_eq!(
+                flier_bitmaps(&snap.fliers),
+                flier_bmp_windows(&mut read, &snap.fliers),
+                "seed {seed} frame {frame}: bitmap supply diverged from the board"
+            );
+            assert_eq!(
+                flier_leg_arts(&snap.fliers),
+                flier_leg_art(&mut read, &snap.fliers),
+                "seed {seed} frame {frame}: leg supply diverged from the board"
+            );
+            lit_frames += u32::from(
+                snap.fliers
+                    .iter()
+                    .any(|f| f.status != 0 && f.old_status != 0),
+            );
+            if m.run_frame(400_000) != crate::MAIN {
+                break;
+            }
+        }
+    }
+    assert!(
+        lit_frames > 0,
+        "no ride ever flew a flier with both poses live - the supply equality above is vacuous"
+    );
+    println!("lit flier frames across eight rides: {lit_frames}");
 }

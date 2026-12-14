@@ -33,7 +33,6 @@
 //!   walking trooper apart. The second column does.
 
 use crate::domain_tick_frame_tests::{boot_quiet_game, quiet_input};
-use crate::flier_windows::{flier_bmp_windows, flier_leg_art};
 use crate::{SemanticMachine, MAIN};
 use sabotage_domain::{tick_with_screen, DomainSnapshot, PageFrame, Screen};
 use std::collections::BTreeMap;
@@ -173,9 +172,13 @@ fn seed_rng(m: &mut SemanticMachine, seed: u32) {
     m.poke(RNG_HI, seed.wrapping_mul(0x5f).wrapping_add(0x7b) as u8);
 }
 
-fn domain_frame(m: &SemanticMachine, snap: &mut DomainSnapshot, page: &mut Screen) {
-    let windows = flier_bmp_windows(&mut |addr| m.peek(addr), &snap.fliers);
-    let legs = flier_leg_art(&mut |addr| m.peek(addr), &snap.fliers);
+fn domain_frame(_m: &SemanticMachine, snap: &mut DomainSnapshot, page: &mut Screen) {
+    // P77s source switch: the flier windows come out of the domain's own ROM
+    // copy now (flier_art.rs), records in, bytes out - no `peek` on this path.
+    // Frame-after-frame equality against the board supply is pinned by
+    // `domain_flier_art_copy_tests::the_records_only_supply_matches_the_board_frame_after_frame`.
+    let windows = sabotage_domain::flier_bitmaps(&snap.fliers);
+    let legs = sabotage_domain::flier_leg_arts(&snap.fliers);
     let mut frame_page = PageFrame::new(page, &windows, &legs);
     tick_with_screen(snap, &mut frame_page, quiet_input());
 }

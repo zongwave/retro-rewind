@@ -1656,11 +1656,19 @@ sidecar 取证 `domain_collateral_spray_tests.rs` 入库（机器侧 only，`$4A
 
 **—P77r 落地（去模拟器依赖第一刀：flier 美术＋两张指针表进域，三方逐字节闭合）**：
 新域模块 `sabotage-domain/src/flier_art.rs`＝ROM 副本三份：`FLIER_BMP_OFF_TABLE`（`$6418..$641E`，7B）＋`FLIER_ADDRS_TABLE`（`$641F..$6428`，10B）＋`FLIER_ART`（`$642A..$6691`，**615B**），并落自持解析器 `flier_sprite_ptr`（重叠对＋slot 偏移＋进位，先例 `WALK_ART`）与 `flier_sprite_window`（块外＝`None`）。`status 9` 明确域外（高字节是 `$6429` 直升机计数器，活状态不是美术）。
-★**机器证人（`domain_flier_art_copy_tests`，4 条全绿）**：①三方逐字节相等——boot 活板 `peek` ＝ 域 static ＝ 「boot-seed 稀疏三元组重建、**缺字节⇒0**」，且缺省数钉 `231/615`（稀疏省略规则首次被机器背书）；②**表稳定**：8 种子×300 帧逐帧边界读 `$6418..$6428` 全 17B 不动（`$6429` 除外，它是计数器）——"ROM 副本会不会被运行时改写"这条风险闭合；③**等价证人**：`{0,2,4,6,8}×0..=6` 全部 35 个 pose 上域指针＝板 `flier_leg_ptr`，块内窗口与板读字节逐字节相同；可达域 `{0,2,4}` 两宽度全 `Some`（覆盖非空）；④边界拒绝：status 9/slot 7＝`None` 而非野指针。
+★**机器证人（`domain_flier_art_copy_tests`，4 条全绿）**：①三方逐字节相等——boot 活板 `peek` ＝ 域 static ＝ 「boot-seed 稀疏三元组重建、**缺字节⇒0**」，且缺省数钉 `231/615`（稀疏省略规则首次被机器背书）【P77s 勘正：切源电池证明波次激励可达 status 8，携带块已扩为 `$642A..$688A`＝1120 B、缺省零数重钉 468，见下文 P77s 段】；②**表稳定**：8 种子×300 帧逐帧边界读 `$6418..$6428` 全 17B 不动（`$6429` 除外，它是计数器）——"ROM 副本会不会被运行时改写"这条风险闭合；③**等价证人**：`{0,2,4,6,8}×0..=6` 全部 35 个 pose 上域指针＝板 `flier_leg_ptr`，块内窗口与板读字节逐字节相同；可达域 `{0,2,4}` 两宽度全 `Some`（覆盖非空）；④边界拒绝：status 9/slot 7＝`None` 而非野指针。
 ★**勘正一条本批自错**：首版把 status 6 的覆盖口数错（以为 slot 6 的 40B 在块内）；实算 `$6691-$665A=55` 字节 ⇒ status 6 只有 `(6,0)` 的 40B 窗口在携带块内，95B 全在外。断言按真实地图钉死，覆盖口的边被写进文档，"将来扩块"必须是决定不是事故。
 ★**含义**：`PageFrame::flier_bitmaps`/`FlierLegArt` 这两路"调用方从 RAM 取字节"的输入，其**可达域部分**现在可以不碰模拟器就重建——域侧第一次持有画手数据本体。
 本批**不**证明：帧接线未动（`tick_with_screen` 的 flier 输入仍由 semantic 侧从板解析，域解析器暂只被证人消费，未进帧）；`$6429` 计数器的运行时写不写 `$6428` 只按帧边界观测；status 6/8 域外未测；40B/95B 之外的宽度未定义。
 门禁：**domain 350**／**semantic 423 pass＋13 ignored**／`golden`·`smoke`·`tape_digest` 各 1／fmt `--check` 净／clippy 两 crate 我名下 0。
+
+**—P77s 落地（flier 画手供给切源：帧不再从板取 flier 字节；切源电池把携带块从 615 B 逼到 1120 B）**：
+`domain_ground_band_tests::ride()` 与 `domain_page_long_sweep_tests::domain_frame()` 的 `PageFrame` flier 输入（95 B parity 窗＋40 B 双腿美术）改由**域自持** `flier_bitmaps`/`flier_leg_arts`（record 进、字节出，路径上零 `peek`）供给；整套页面电池照旧全绿——**深相位逐帧整页逐字节相同**这条头号证据现在跑在板外供给上。
+★**切源买到的第一条机器事实**：首版切源当天电池就红——`seed_bomber_wave` 停的是 **status 8** 直升机（frame 1 顶带 23 cell，rows 49-56）。P77q 的可达域 `{0,2,4}` 是**静默深骑**的边界，不是波次激励的边界 ⇒ 携带块从 `$642A..$6691`（615 B）扩到 `$642A..$688A`（**1120 B＝四块美术**，止于首个代码字节 `$688A`，`data::CODE_RANGES` 的 `$688A..$6923` 之前），三方证人（板＝static＝稀疏重建）在 1120 B 上重钉，缺省零数 468。status 8 的 40 B 腿在 slot 6 正好踩到 `$688A` 边界不越界。
+★**第二条机器事实（越读语义）**：status 8 槽 ≥5 的 **95 B 宽读**跨过 `$688A` 进擦除代码区，本机读回 **0xFF 填充**——parity 窗供给必须镜像它（`fill_window`＝美术前缀＋`$FF` 尾），否则 shrapnel `$5552` 测试拿到的字节与板不同；严格 getter `flier_sprite_window` 仍拒绝越读。已知分叉照写：真 ROM 该处是代码字节，本机的 `$FF` 是 JS 编译擦除步的产物；验收口径钉语义机，此分叉与 code-range 语义同族。
+★**供给证人**：`the_records_only_supply_matches_the_board_frame_after_frame`——8 种子×900 帧、静默＋播种轰炸机波两种激励，每个帧边界 records-only 供给与板供给**逐字节相同**（窗＋双腿），并数亮帧防空洞。勘正两条本批自错：helper 插入隔断了 doc、域内首版对越读填暗（板填 `$FF`）。
+本批**不**证明：其余 pageless 场景族（P43 重启边界、P44/P45 帧头、para 家族、freefall collateral、`check_fall_hit` 标记链、saboteur 链）的供给仍未搬；真 ROM 在 `$688A` 的代码字节未验证；奇数 status 域外；`PageFrame` 仍由测试驱动拼装（域自主整帧在下一层）。
+门禁：**domain 350**／**semantic 424 pass＋13 ignored**／`golden`·`smoke`·`tape_digest` 各 1／fmt `--check` 净／clippy 两 crate 我名下 0。
 
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。

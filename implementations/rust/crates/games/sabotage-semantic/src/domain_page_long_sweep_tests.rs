@@ -133,9 +133,13 @@ fn seed_rng(m: &mut SemanticMachine, seed: u32) {
 
 /// One domain frame with the page in it, the same three arguments P77i settled:
 /// the flier's two art windows resolved from RAM the way `$6292` latches them.
-fn domain_frame(m: &SemanticMachine, snap: &mut DomainSnapshot, page: &mut Screen) {
-    let windows = flier_bmp_windows(&mut |addr| m.peek(addr), &snap.fliers);
-    let legs = flier_leg_art(&mut |addr| m.peek(addr), &snap.fliers);
+fn domain_frame(_m: &SemanticMachine, snap: &mut DomainSnapshot, page: &mut Screen) {
+    // P77s source switch: the flier windows come out of the domain's own ROM
+    // copy now (flier_art.rs), records in, bytes out - no `peek` on this path.
+    // Frame-after-frame equality against the board supply is pinned by
+    // `domain_flier_art_copy_tests::the_records_only_supply_matches_the_board_frame_after_frame`.
+    let windows = sabotage_domain::flier_bitmaps(&snap.fliers);
+    let legs = sabotage_domain::flier_leg_arts(&snap.fliers);
     let mut frame_page = PageFrame::new(page, &windows, &legs);
     tick_with_screen(snap, &mut frame_page, quiet_input());
 }

@@ -34,8 +34,8 @@ pub use clock::{
 };
 pub use entities::{Bomb, Flier, Para, Shell, Shrapnel};
 pub use flier_art::{
-    flier_sprite_ptr, flier_sprite_window, FLIER_ADDRS_TABLE, FLIER_ART, FLIER_ART_BASE,
-    FLIER_ART_BYTES, FLIER_BMP_OFF_TABLE,
+    flier_bitmaps, flier_leg_arts, flier_sprite_ptr, flier_sprite_window, FLIER_ADDRS_TABLE,
+    FLIER_ART, FLIER_ART_BASE, FLIER_ART_BYTES, FLIER_BMP_OFF_TABLE,
 };
 pub use input::{
     check_button_step, read_paddle_value, turret_input_step, ButtonWorld, GunInput,

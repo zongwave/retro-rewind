@@ -1,5 +1,16 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-14 P77s（**flier 画手供给切源**）：`PageFrame` 的 flier 窗/双腿改由域自持供给，页面电池全绿跑在板外供给上；切源把携带块从 615 B 逼到 1120 B
+
+- **切源点**：`domain_ground_band_tests::ride()` 与 `domain_page_long_sweep_tests::domain_frame()` 用 `sabotage_domain::flier_bitmaps`/`flier_leg_arts`（record 进、字节出、零 `peek`）；深相位逐帧整页逐字节相同照旧成立。
+- **切源电池抓到的真缺口**：`seed_bomber_wave` 停 **status 8**（frame 1 顶带 23 cell 红）⇒ P77q 可达域 `{0,2,4}` 只是静默深骑的边界。`FLIER_ART` 扩为 `$642A..$688A`＝**1120 B（四块美术）**，止于首个代码字节；三方证人重钉（缺省零 468）。status 8 的 40 B 腿 slot 6 恰踩 `$688A` 不越界。
+- **越读语义（机器新事实）**：status 8 槽 ≥5 的 95 B 宽读进擦除代码区，本机读回 **0xFF**；供给层 `fill_window` 镜像（美术前缀＋`$FF` 尾），严格 getter 仍拒绝。真 ROM 该处是代码字节——已知分叉，与 code-range 语义同族，写入评估。
+- **新证人**：`the_records_only_supply_matches_the_board_frame_after_frame`（8 种子×900 帧×静默＋波次，窗＋双腿逐字节同，亮帧计数防空洞）。域 lib re-export 增 `flier_bitmaps`/`flier_leg_arts`。
+- **本批自错两条（已勘正）**：helper 插入隔断 doc；越读首版填暗而板填 `$FF`。
+- **没证**：其余 pageless 场景族供给未搬；真 ROM `$688A` 字节未验证；奇数 status 域外；`PageFrame` 仍由测试驱动拼装。
+- **下一刀候选**：把其余 pageless 场景族逐条搬进 `tick_with_screen`（供给直接吃新域解析器），或 `PageFrame` 拼装进域（`Game::tick()` 自主整帧的前置）。
+- 门禁：**domain 350**／**semantic 424 pass＋13 ignored**／golden·smoke·tape_digest 各 1／fmt 净／clippy 名下 0。
+
 ## 2026-12-14 P77r（**域内 ROM 副本，画手数据去模拟器依赖第一刀**）：flier 美术 615 B＋两张指针表进 `sabotage-domain`，三方（活板／域 static／boot-seed 重建）逐字节闭合
 
 - **新增** `sabotage-domain/src/flier_art.rs`：`FLIER_BMP_OFF_TABLE`(`$6418..` 7B)＋`FLIER_ADDRS_TABLE`(`$641F..` 10B)＋`FLIER_ART`(`$642A..$6691` **615B**)＋自持 `flier_sprite_ptr`（重叠对＋slot 偏移＋进位）/`flier_sprite_window`（块外 `None`）；lib.rs 注册＋re-export。status 9 明确域外（高字节＝`$6429` 直升机计数器）。
