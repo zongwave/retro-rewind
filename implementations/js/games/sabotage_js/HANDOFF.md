@@ -1,4 +1,26 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
+## P94a（本批）：炸弹 merge 遍的列也是字节寄存器——域内最后一条 16 位列算术闭合
+
+**证了什么。** 机器律：`$6A87` 炸弹 sprite 遍的页面地址是 `($7D),Y`，`Y` 由 `$6AAF iny` 步进，
+所以每行第二个字节按**回绕后的列**落位——左列 255 时右字节落在**同一行的第 0 列**，不是
+`line + 256`。读侧同源：`eor ($7D),Y` 也按回绕列取字节，所以 `$81` 的接触问题问的是第 0 列
+那个字节。两条证人（`domain_bomb_screen_tests`，逐条对拍融合 `draw_bomb`，整页 + `$81`）：
+`a_column_at_255_wraps_into_its_own_line`（暗页；列 254/255 × 行 40/46/100/150 × 帧 0/1/2/3/5/6）
+与 `the_contact_question_reads_the_wrapped_byte_too`（把点亮位置放在回绕地址与 `line+256`
+两处各跑一次，钉住"到底读了哪个字节"——这是写侧对拍看不到的那一半）。
+dump 现场：row 40 col 255 frame 0 机器落 `$2280/$237F, $2680/$277F, $2A80/$2B7F, $2E80/$2F7F`，
+即每行 (line+255, line+0)；col 254 落 `line+254/line+255`（不涉回绕，两侧同形，作对照）。
+
+**修了什么。** `Screen::bomb_pass_contacts` 原先按 16 位 `line + col + side` 算地址，这是域里
+最后一条 16 位列算术（flier 族 P77、破片段 P93b、walking trooper 遍都已是回绕字节寄存器）。
+同一函数里 `SpriteContact.column` 早写成 `col.wrapping_add(side)`——地址不回绕、列回绕，本身
+不自洽，本批把两侧对齐。现场动因：bomber 以 `x_column=255` 退役并在该列丢弹，故此分支可达。
+
+**没证什么。** ① 对拍对象是 `sabotage-semantic` 的指令级融合转写 `draw_bomb`（其总线级等价由
+它自身既有用例承担），本批没再另起原 ROM 复核这条列律；② 没有钉住"本 seed 的整局 ride 里
+哪一帧真的走到 col=255 的右字节"——修复前后 board ride（5128 帧）与语义全量 480 项（14 ignored）均零
+diff，说明这条分支在该 ride 中未被页面差分捕获，本批的证据是 routine 级而非整局级；
+③ 弹族其余部分（起爆尾、破片生成、`$6AE2` 弹体碰撞扫掠）不在本批范围，未改动。
 
 ## P93b（已推）：越界列在行内回绕——board ride 从 3112 断裂推进到整局游戏终局
 

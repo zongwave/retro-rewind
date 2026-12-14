@@ -1252,8 +1252,14 @@ impl Screen {
     /// `#$04` rows, the line address re-read from the same `$4D5E`/`$4E1E` pair
     /// the probe uses (`$6A92`/`$6A97`) and `$77` stepped once per row
     /// (`$6A9C inc $77`), so the four rows are **consecutive**; the two sprite
-    /// bytes of each row land at `line + Y` and `line + Y + 1`
-    /// (`$6AA3`/`$6AA5`, then `$6AAF iny` and `$6AB3`/`$6AB5`).
+    /// bytes of each row land at `line + Y` and `line + (Y + 1)`
+    /// (`$6AA3`/`$6AA5`, then `$6AAF iny` and `$6AB3`/`$6AB5`) — and `Y` is a
+    /// **byte register**, so the second address is the wrapped byte, not a
+    /// 16-bit sum: a left column of 255 merges its right byte at column 0 of
+    /// the same line, the same law the flier family and the shrapnel merge
+    /// follow (`a_column_at_255_wraps_into_its_own_line` runs the leg at both
+    /// edge columns and compares the whole page). It matters in play because a
+    /// bomber retires at column 255 and drops its bomb there.
     ///
     /// The return value is the leg's contact question — `$6AA7 cmp $6BCE,X` on
     /// the **stored** byte, whole and unmasked — folded over all eight bytes.
@@ -1317,7 +1323,13 @@ impl Screen {
             let row_after = row.wrapping_add(offset).wrapping_add(1);
             for (side, &byte) in pair.iter().enumerate() {
                 let side = u8::try_from(side).expect("two bytes per row");
-                if self.xor_draw(line + u16::from(col) + u16::from(side), &[byte]) {
+                // `Y` is a byte register and `$6AAF iny` steps it, so the right
+                // byte of a column-255 sprite lands at column 0 of the same
+                // line. P94a pinned this against the leg itself.
+                if self.xor_draw(
+                    line.wrapping_add(u16::from(col.wrapping_add(side))),
+                    &[byte],
+                ) {
                     log.push(SpriteContact {
                         row_after,
                         column: col.wrapping_add(side),

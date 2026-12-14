@@ -773,3 +773,103 @@ fn an_eighth_frame_index_is_outside_the_contract() {
     };
     bomb_sprite_passes(&mut page, &[bomb, Bomb::default()]);
 }
+
+#[test]
+fn a_column_at_255_wraps_into_its_own_line() {
+    // P94a: does the merge leg's column byte wrap in-line the way the flier
+    // family's does, or does it step 16 bits? The leg computes its page address
+    // as `($7D),Y` with `Y` a byte register stepped by `$6AAF iny`, so a left
+    // column of 255 puts the right byte back at column 0 of the same line — and
+    // this is reachable in play, because a bomber retires at column 255 and
+    // drops its bomb there. Pin both columns next to the edge.
+    for (row, col, frame) in [
+        (40u8, 255u8, 0u8),
+        (46, 255, 3),
+        (100, 255, 6),
+        (46, 254, 1),
+        (100, 254, 5),
+        (150, 255, 2),
+    ] {
+        let image = &BOMB_IMAGES[usize::from(frame)];
+        let mut m = boot();
+        m.poke(0x0077, row);
+        m.poke(DRAW_ARM, 1);
+        m.poke(VIDEO_CONTACT, 0);
+        m.cpu.crashed = false;
+        m.cpu.pc = MERGE_ENTRY;
+        m.cpu.x = frame;
+        m.cpu.y = col;
+        m.cpu.sp = 0xfd;
+        m.poke(0x01fe, PULLED_RETURN as u8);
+        m.poke(0x01ff, (PULLED_RETURN >> 8) as u8);
+        m.step();
+        assert_eq!(
+            m.cpu.pc, RETURN_STUB,
+            "row {row} column {col} frame {frame}: the leg never returned"
+        );
+
+        let mut domain = Screen::new();
+        let contact = domain.bomb_pass(row, col, image);
+        assert_eq!(
+            m.peek(VIDEO_CONTACT) != 0,
+            contact,
+            "row {row} column {col} frame {frame}: the leg's $81 vs the domain's answer"
+        );
+        pages_agree(
+            &m,
+            &domain,
+            &format!("row {row} column {col} frame {frame}"),
+        );
+    }
+}
+
+#[test]
+fn the_contact_question_reads_the_wrapped_byte_too() {
+    // The write side is only half the law: `eor ($7D),Y` reads through the same
+    // wrapped `Y`, so the contact question is asked about column 0 of the line,
+    // not about `line + 256`. Both readings are pinned here, because the two
+    // models differ in *which* page byte they even look at.
+    for (row, frame, lit_wrapped, expect) in [
+        (40u8, 0u8, true, true),
+        (40, 0, false, false),
+        (100, 3, true, true),
+        (100, 3, false, false),
+    ] {
+        let image = &BOMB_IMAGES[usize::from(frame)];
+        // The address the *16-bit* model would have used, and the one the byte
+        // register actually produces.
+        let wrapped = sabotage_domain::hires_line(row);
+        let unwrapped = wrapped + 256;
+        let lit = if lit_wrapped { wrapped } else { unwrapped };
+        let mut m = boot();
+        light(&mut m, lit, 0x11);
+        let mut domain = page_with(&[(lit, 0x11)]);
+        m.poke(0x0077, row);
+        m.poke(DRAW_ARM, 1);
+        m.poke(VIDEO_CONTACT, 0);
+        m.cpu.crashed = false;
+        m.cpu.pc = MERGE_ENTRY;
+        m.cpu.x = frame;
+        m.cpu.y = 255;
+        m.cpu.sp = 0xfd;
+        m.poke(0x01fe, PULLED_RETURN as u8);
+        m.poke(0x01ff, (PULLED_RETURN >> 8) as u8);
+        m.step();
+
+        let contact = domain.bomb_pass(row, 255, image);
+        assert_eq!(
+            m.peek(VIDEO_CONTACT) != 0,
+            expect,
+            "row {row} frame {frame} lit at ${lit:04X}: what the leg raised"
+        );
+        assert_eq!(
+            contact, expect,
+            "row {row} frame {frame} lit at ${lit:04X}: the domain read the same byte"
+        );
+        pages_agree(
+            &m,
+            &domain,
+            &format!("row {row} frame {frame} lit at ${lit:04X}"),
+        );
+    }
+}
