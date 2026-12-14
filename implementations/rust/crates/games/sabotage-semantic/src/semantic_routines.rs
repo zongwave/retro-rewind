@@ -4423,6 +4423,8 @@ fn update_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
     // `$52EE` call. Off by default; see `domain_screenfeed_tests`.
     #[cfg(test)]
     crate::domain_screenfeed_tests::routine_entry(bus);
+    #[cfg(test)]
+    crate::domain_shrapnel_gate_freshness_tests::segment_entry(bus);
     ldx_imm(c, bus, 0x00);
     stx_zp(c, bus, 0x85);
     loop {
@@ -4486,6 +4488,8 @@ fn update_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
         let gate_pre = crate::domain_gate_forensics_tests::capture_pre(c, bus);
         #[cfg(test)]
         let feed_pre = crate::domain_screenfeed_tests::gate_pre(c, bus);
+        #[cfg(test)]
+        let fresh_pre = crate::domain_shrapnel_gate_freshness_tests::gate_pre(c, bus);
         if !jsr_to(c, bus, 0x60, 0x54, 0x534D) {
             return;
         }
@@ -4493,6 +4497,8 @@ fn update_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
         crate::domain_gate_forensics_tests::capture_post(c, bus, gate_pre);
         #[cfg(test)]
         crate::domain_screenfeed_tests::gate_post(c, bus, feed_pre);
+        #[cfg(test)]
+        crate::domain_shrapnel_gate_freshness_tests::gate_post(c, fresh_pre);
         let no_coll = c.c;
         if !branch_rel(c, bus, 0xB0, 0x13, no_coll, 0xA6) {
             ldx_zp(c, bus, 0x85);

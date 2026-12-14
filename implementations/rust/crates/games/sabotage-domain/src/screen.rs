@@ -258,6 +258,9 @@ pub struct Screen {
     /// Inert until [`Screen::arm_bomb_draw_log`]; excluded from equality below,
     /// because two pages with the same bytes are the same page whoever drew them.
     draw_log: BombDrawLog,
+    /// Observability again: the `$5460` gate stream. Inert until
+    /// [`Screen::arm_gate_probe`], and likewise excluded from page equality.
+    gate_probe: GateProbe,
 }
 
 /// A cheap, stable digest of a page: 32-bit FNV-1a over the bytes.
@@ -278,6 +281,39 @@ pub fn page_digest_of(bytes: &[u8]) -> u32 {
     for &byte in bytes {
         hash ^= u32::from(byte);
         hash = hash.wrapping_mul(0x0100_0193);
+    }
+    hash
+}
+
+/// One `$5460` gate answer folded into a running value, so a whole ride's gate
+/// stream fits in one `u32`.
+///
+/// Both halves of the differential fold their own stream with this same
+/// function — the domain inside [`Screen::shrapnel_gate`], the machine harness at
+/// its `jsr $534D` boundary — so two equal folds mean the two sides asked the
+/// **same questions of the same page in the same order**, which is the freshness
+/// claim; equal frame-boundary pages alone cannot say it. Chained on
+/// [`page_digest_of`]'s FNV-1a, so a caller can seed it with any running value.
+///
+/// Like the page digest this is a pointer, not a checksum: a 32-bit collision
+/// loosens the witness, it cannot make a wrong stream look right.
+#[must_use]
+pub fn gate_probe_fold(prev: u32, row: u8, col: u8, opened: bool, page_digest: u32) -> u32 {
+    let fields = [
+        row,
+        col,
+        u8::from(opened),
+        (page_digest >> 24) as u8,
+        (page_digest >> 16) as u8,
+        (page_digest >> 8) as u8,
+        page_digest as u8,
+    ];
+    let mut hash = prev;
+    let mut index = 0;
+    while index < fields.len() {
+        hash ^= u32::from(fields[index]);
+        hash = hash.wrapping_mul(0x0100_0193);
+        index += 1;
     }
     hash
 }
@@ -384,6 +420,40 @@ impl BombDrawLog {
     pub fn overflow(&self) -> usize {
         self.overflow
     }
+}
+
+/// What one [`Screen`] was asked at its `$5460` gates, and what it answered.
+///
+/// [`Screen::shrapnel_gate`] is the only place a fragment's collision leg can see
+/// the page, and its answer is a function of the page **at that instant**: slot
+/// *i*'s gate sees slot *i-1*'s draw, and the frame-start erase pass has already
+/// taken the frame's own fragments down. This accumulator is how a witness tells
+/// a live-page feed from a once-per-frame feed without keeping every page: each
+/// call folds `(row, column, answer, page digest)` through
+/// [`gate_probe_fold`]. Opt-in like [`Screen::bomb_draw_log`] — unarmed it
+/// writes nothing, so ordinary callers pay no digest.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct GateProbe {
+    /// Whether calls are being folded. Reading a disarmed probe is silence, not
+    /// evidence, which is why [`GateProbe::armed`] is visible.
+    pub armed: bool,
+    /// Gate calls answered.
+    pub calls: u32,
+    /// Of those, how many opened (`any(bitmap[k] & $7F & page[k])` non-zero).
+    pub opened: u32,
+    /// The order-sensitive fold over every call, per [`gate_probe_fold`].
+    pub fold: u32,
+}
+
+impl GateProbe {
+    /// A fresh, disarmed probe. A `const` of its own so [`Screen::new`] can stay
+    /// a `const fn` on the project's MSRV, where `Default::default` is not.
+    pub const EMPTY: Self = Self {
+        armed: false,
+        calls: 0,
+        opened: 0,
+        fold: 0,
+    };
 }
 
 impl Default for Screen {
@@ -861,6 +931,7 @@ impl Screen {
         Screen {
             page: [0; HIRES_PAGE_SIZE],
             draw_log: BombDrawLog::EMPTY,
+            gate_probe: GateProbe::EMPTY,
         }
     }
 
@@ -875,6 +946,7 @@ impl Screen {
         Some(Screen {
             page,
             draw_log: BombDrawLog::EMPTY,
+            gate_probe: GateProbe::EMPTY,
         })
     }
 
@@ -919,6 +991,40 @@ impl Screen {
             page_digest: self.page_digest(),
         };
         self.draw_log.len += 1;
+    }
+
+    /// Start folding this page's `$5460` gate stream. Changes no byte and no
+    /// game state; see [`GateProbe`].
+    pub fn arm_gate_probe(&mut self) {
+        self.gate_probe.armed = true;
+    }
+
+    /// Zero the counters and the fold, staying armed — the per-ride reset, so a
+    /// witness can compare a ride's fold against a machine-side fold accumulated
+    /// over the same span.
+    pub fn reset_gate_probe(&mut self) {
+        self.gate_probe.calls = 0;
+        self.gate_probe.opened = 0;
+        self.gate_probe.fold = 0;
+    }
+
+    /// What has been folded so far. See [`GateProbe`].
+    #[must_use]
+    pub fn gate_probe(&self) -> GateProbe {
+        self.gate_probe
+    }
+
+    /// The recorder's one write, from inside [`Screen::shrapnel_gate`] — the
+    /// only place the gate's own answer and the page it was answered from are
+    /// both in hand.
+    fn record_gate_probe(&mut self, row: u8, col: u8, opened: bool) {
+        if !self.gate_probe.armed {
+            return;
+        }
+        self.gate_probe.calls += 1;
+        self.gate_probe.opened += u32::from(opened);
+        self.gate_probe.fold =
+            gate_probe_fold(self.gate_probe.fold, row, col, opened, self.page_digest());
     }
 
     /// The page as bytes, for a renderer or a diff.
@@ -1197,7 +1303,15 @@ impl Screen {
     /// leave the page answer "dark" because `Screen` carries no other RAM (an
     /// open item, pinned by behaviour in the eight-seed page sweep). Column 39 is
     /// not a panic — the right byte reads `line + 40`, inside the page.
-    pub fn shrapnel_gate(&self, row: u8, col: u8, bits: &[u8; 10]) -> bool {
+    pub fn shrapnel_gate(&mut self, row: u8, col: u8, bits: &[u8; 10]) -> bool {
+        let opened = self.peek_shrapnel_gate(row, col, bits);
+        self.record_gate_probe(row, col, opened);
+        opened
+    }
+
+    /// The test itself, with no recorder in the way.
+    #[must_use]
+    fn peek_shrapnel_gate(&self, row: u8, col: u8, bits: &[u8; 10]) -> bool {
         for (row_off, pair) in bits.as_chunks::<2>().0.iter().enumerate() {
             let offset = u8::try_from(row_off).expect("five rows per frame");
             let line = line_address_raw(row.wrapping_add(offset));
@@ -2649,5 +2763,99 @@ mod tests {
         assert_eq!(walk_art(0), Some(&WALK_ART[0]));
         assert!(walk_art(7).is_none());
         assert!(walk_art(u8::MAX).is_none());
+    }
+
+    /// The gate probe records the answer **and the page it was answered from**
+    /// (P80a), and watching changes nothing: the same calls on an unwatched page
+    /// return the same answers and leave the same bytes.
+    #[test]
+    fn the_gate_probe_folds_the_answer_and_the_page_it_came_from() {
+        // `bits[2]` is the block byte at (row + 1, column): the byte this test
+        // lights, so the gate question and the paint agree by construction.
+        let mut bits = [0u8; 10];
+        bits[2] = 0x0f;
+        let mut watched = Screen::new();
+        watched.arm_gate_probe();
+        let mut plain = Screen::new();
+
+        assert_eq!(
+            watched.shrapnel_gate(40, 9, &bits),
+            plain.shrapnel_gate(40, 9, &bits),
+            "a dark page answers the same whether or not anyone is folding it"
+        );
+        let probe = watched.gate_probe();
+        assert_eq!((probe.calls, probe.opened), (1, 0));
+        let dark_digest = watched.page_digest();
+        let dark_fold = gate_probe_fold(0, 40, 9, false, dark_digest);
+        assert_eq!(
+            probe.fold, dark_fold,
+            "the fold is the caller's own gate_probe_fold over the same fields"
+        );
+
+        watched.xor_draw(hires_line(41) + 9, &[0x0f]);
+        plain.xor_draw(hires_line(41) + 9, &[0x0f]);
+        assert!(watched.shrapnel_gate(40, 9, &bits));
+        assert!(plain.shrapnel_gate(40, 9, &bits));
+        let probe = watched.gate_probe();
+        assert_eq!((probe.calls, probe.opened), (2, 1));
+        assert_eq!(
+            probe.fold,
+            gate_probe_fold(dark_fold, 40, 9, true, watched.page_digest()),
+            "the chain continues: the second call folds onto the first call's value"
+        );
+        assert_eq!(
+            probe.fold,
+            gate_probe_fold(
+                gate_probe_fold(0, 40, 9, false, dark_digest),
+                40,
+                9,
+                true,
+                watched.page_digest()
+            ),
+            "and a caller holding the two digests can rebuild it without the recorder"
+        );
+        assert_eq!(watched, plain, "the recorder wrote no byte");
+        let quiet = plain.gate_probe();
+        assert!(!quiet.armed);
+        assert_eq!((quiet.calls, quiet.opened, quiet.fold), (0, 0, 0));
+    }
+
+    /// The fold is about the page under each call, not the answers alone: the
+    /// same question on two pages folds differently, and asking it twice moves
+    /// the fold again even when nothing between the calls is visible to it.
+    #[test]
+    fn the_gate_probe_fold_pins_the_page_under_each_call() {
+        let mut bits = [0u8; 10];
+        bits[0] = 0x0f;
+        let mut dark = Screen::new();
+        dark.arm_gate_probe();
+        let mut lit = Screen::new();
+        lit.arm_gate_probe();
+        lit.xor_draw(hires_line(30) + 3, &[0x0f]);
+        assert!(!dark.shrapnel_gate(30, 3, &bits));
+        assert!(lit.shrapnel_gate(30, 3, &bits));
+        assert_ne!(
+            dark.gate_probe().fold,
+            lit.gate_probe().fold,
+            "one open, one shut, on pages that differ by one byte"
+        );
+
+        let mut again = lit;
+        again.reset_gate_probe();
+        assert_eq!(
+            again.gate_probe(),
+            GateProbe {
+                armed: true,
+                ..GateProbe::EMPTY
+            }
+        );
+        again.shrapnel_gate(30, 3, &bits);
+        let once = again.gate_probe().fold;
+        again.shrapnel_gate(30, 3, &bits);
+        assert_ne!(
+            again.gate_probe().fold,
+            once,
+            "the same call twice must move the fold, or a ride could lose calls unseen"
+        );
     }
 }
