@@ -7397,3 +7397,27 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 ⑥ **交领域线**（子代理 Bacon）：可交＝装载站名册（折半／表装载／状态立即数三族）、值预测 100% 命中这一事实、写后流向口径（写入与生效是两个事件；PENDING 只在开机与带尾）、折半是 `2→1→0` 收尾且 2/3 来自不同立即数站。不可交＝派发闸门与「谁把槽路由到含运动尾 handler」（候选模型仍只有 L1＋干预证据，**不命名**）、状态转换与 x=63 因果、「装载站＝领域参数设定者」（只认最近一条 def，一条值可能多站接力）、家族归属的语义性。
 
 ⑦ **入库件**（全部在 `implementations/js/games/doubledragon_js/workshop/**`）：`tools/window_valuesrc.js`、`evidence/p5b70_{witness.py,fillpin.py,tables.py,tables.md,runs.sh,battery.py,battery_out.txt,param_source.md,checksums.txt}`；`b*.jsonl`／`b*.json` 不入库。本段纯追加、零删除。纪律不变：R-MOVE-2/3 不命名、`Game::tick()` 不连、sabotage 零改动零 stage、`implementations/rust/**` 属领域线。
+
+## 第五十八段（本批＝P5b71 handler 级运动参数生命周期＝每个 handler（链＋`$43,x`＋例程名）在自己执行窗内对运动参数做了什么；纯取证零规则落地；基线 origin/main `d2d0680`（P5b70），输入＝P5b70 已钉事件流（sha256 钉在 `evidence/p5b71_checksums.txt` 的 `input:` 行），本批不重跑机器、事件流不入库、`implementations/rust/**` 零改动）：
+
+① **本批只答一条问题**：每个 handler 组在自己的执行窗内对三族运动参数（`$43..$49` 路由索引／`$030F..$0315` 角度／`$0316..$031C` 距离）做了什么——从哪条指令取得、是否修改、改完流向哪里。不答派发闸门、状态转换条件、玩法语义。口径三条可分开证伪：窗＝事件 `O` 开括号，闭合用 LIFO 栈并对每条 `X` 逐笔校验 `chain/idx/slot` 与栈顶一致；写作 `V`（剔 RMW 回读）与内核入口 `K` 按事件自带的 `ws` 归窗（`ws` 在事件发生时刻取自栈顶，与配对无关）；d 来源五类＝`self`（本窗自装）／`sameH`（同 handler 组早先窗装）／`otherH`（别的 handler 窗装）／`outside`（窗外装载）／`none`（查无来源）。
+
+② **结构恒等（四带逐带现算＝p5b70 发表数）**：窗数 3222/6117/7851/16129、含内核窗 1623/2042/3800/7698（合计 **15163**＝`kernel.win`）、窗内写作 1432/2492/2754/7009（发布窗 1422/2492/2754/7009＝`writes.inWindow`）；硬零七项＝悬空 V、悬空 K、无 handler 窗、未闭合、`X` 键位失配、`X` 落空、★内核 d ≠ 同槽最近一笔 dist 写 post。闭合配对由 P5b69 的「最近未闭合窗」启发式升级为 LIFO＋逐笔键位校验，四带 33319 窗失配 0／落空 0，span 复算上界四带全等于 p5b70 钉的 `spanMax6/spanMax12`＝1/1。
+
+③ **★每窗至多一次运动内核（四带成立）**：每窗内核入口数分布只有 0/1 两档（0:1599/4075/4051/8431，1:1623/2042/3800/7698），**15163 个含内核窗无一窗两次入口**；62 个 handler 组（键含链）里含内核尾的 18 组，主力组（`slot_decay_tail_81ca`／`slot_restart_tail_81f2`／`slot_timer_preset_825c`）上「窗数＝含内核窗数」恒等。
+
+④ **★否证两条带 0 单带措辞**：(a)「每窗每族至多写一次」带 0 成立、四带不成立——>1 的窗 i43＝0/48/3/30、ang＝0/0/3/1、dist＝1/0/1/0，56 例全列 T3a，两类形态＝同窗先装载再改写（`slot_pre_state1_8164` 先 `ph$1816d 128→1` 再 `ph$184af 1→45`）与装载后立刻清零（带 0/带 2 同一帧 f3315 `slot_init_tail_b_83ad` 槽 0 `ph$083b9 0→4` 紧跟 `ph$083d9 4→0`，窗内内核吃到的 d＝0 ⇒ ★窗内装了 d ≠ 内核吃到 d，两个读数不能互代）；(b)「参数换人 100% 发生在窗外」被 **i43 同窗换人 78 例**（带 1/2/3）否证。换人三桶合计 1526＝p5b70 `consumedTot` 的 `|O` 合计（证人独立重放 pending 机制逐键相等），大头仍是同站相邻两窗各装一次（`ph$181bd→ph$181bd` 372 例）。
+
+⑤ **★内核吃到的 d 从哪里来（本批核心读数）**：四带 15163 例来源分布 `self` 6291（41.5%）／`sameH` 8813（58.1%）／`otherH` 45／`outside` 14／`none` 0；**`d == 同槽最近一笔 dist 有效写的 post` 违例 0**（内核读它、不改它）；跨 handler 传值只有 59 例，窗外装载站只有 `ph$102b1`（11 例，喂 `pose7scale_b_8803`）与 `ph$1048d`（3 例，喂 `pose7_refresh2_88ff`）⇒ 跨 handler 传值在观测带内是罕见事件、不是常态通道；`sameH` 主体是 `slot_restart_tail_81f2` 的 6332 例（装一次后连续多窗复用同一 d）——与 P5b12 滑行「进状态时装一次、之后靠 handler 重入维持」同构，但本批只到「值存活到下一窗」这一层。
+
+⑥ **装载语义三类＋角的装载者**：距离＝立即数/表配速（`ph$08201 lda $8240,Y`，619 窗装／6332 窗吃 sameH）、`lsr` 折半（`ph$081cd/$081ce`，`slot_decay_tail_81ca` 5517 窗全 self）、`lda #$0` 清零（`state15_init_8d91` 117 窗、`slot_stream_arm_8c86` 187 窗，两族窗内不调内核）；角度＝集中在 C12 预置族（`slot_pre_state0_8176`／`slot_pre_state1_8164`／`typepos_jsr_stub_8283`，装载站同为 `ph$181ba lda $81ec,Y`）且这些窗**不调运动内核** ⇒ 角度与距离由不同 handler 族在不同窗分别装载。另有 **18 组纯通过 handler**（不含内核尾且窗内完全不碰三族：`clear_visible_bits`／`rts_lander_82f4`／`target_gate_stub_8172` 等）只占窗数。
+
+⑦ **证人与电池**：判据 A–I（流自洽／括号栈重放／归窗包含性（闭合后复查）／跨批计数恒等／pending 独立重放／内核 d 恒等＋来源五类／分组恒等／装载站多重集／钉档对账）四带 `FAILtags={}`、`FAIL= []`；★两通道（分析器 vs 证人）逐组比对违例 0，这条比对本身就是抓到证人首版算错的证人。电池 19 条变异 **BASE=1 CAUGHT=19 RED=0 BAD=0**（射程仅带 0，逐条 want＝got）。
+
+⑧ **量具自纠第 34～42 条**（详见 `evidence/p5b71_handler_life.md` §10）：34 证人 `self` 腿写 `p["ws"] == w.get("ws")` 而自己的窗表没有 `ws` 键 ⇒ 右值恒 `None`、self 恒 0 全误判成 sameH，是两通道逐组比对第一次跑就抓到 35 组不符（⇒独立复算件之间必须做一次逐组比对，否则「证人全绿」掩盖证人自己算错）；35 依赖未来的检查不能写在流循环里（闭括号未到 `cf` 未知⇒检查被整体跳过，M18 首跑全绿＝没牙）；36 变异必须真的改变事实（改 `R.raw` 不改变最终类别⇒BAD，改被消费那笔的 `post` 才是真变异）；37 picker 要按发布窗过滤；38 stdout 末行带 `--json` 路径⇒两跑逐字节假红；39 闭合配对升级为 LIFO＋逐笔校验；40 中文表头串占位符不成对（两次 `TypeError` 同一类写法）；41 ★`runs.sh` 第④步比 `$RUN/pin`，而证人 `P71_PINOUT=1` 写进 `argv[1]`＝**输入**目录 ⇒ 只有两目录碰巧同名才绿；42 ★`runs.sh` 第②步残留 `for k,p in (("windows","windows","total"),...)` 三元组解包进两个变量，一进循环即 `ValueError`。41/42 的元教训＝**「三个件各自手动跑绿」≠「验收串跑跑过」**：本批五步串跑第一次执行即在②④抛出，修完才全绿；随后全量跑两遍（输出目录分别 `/tmp/p71_run` 与 `/tmp/p71_run2`）判定行逐行相同、三份归档与第二遍重跑输出 `cmp` 逐字节相同、`evidence/p5b71_*` 两遍之间 sha256 全等（第二遍只读）。
+
+⑨ **交领域线**（子代理 Bacon，已送达）：可交＝一次执行窗至多一次运动内核（若领域模型按「一次状态动作＝一次运动求解」建模与本读数一致，但**不能反推什么时候会运动**）、距离参数是只被显式写覆盖不被内核消耗的普通状态量、距离装载三语义与角装载集中在预置族（可作 R-MOVE-2/3 取证分组依据，语义归属仍需逐站证明）、18 组纯通过 handler 不必在领域模型里留位置。不可交＝「handler 是原子的参数写入者＋运动消费者」（被 ④ 否证）、「参数换人 100% 在窗外」、「每窗每族至多写一次」、任何关于**谁决定这条路径被走到**的结论、把 `lda $81ec,Y` 直接解释成走路朝向表（表内容未取证）。
+
+⑩ **本批不证明**：四带是四张特定录像带（`play1`/`long`/`advance_p1`/`bot9`），带 2 与带 0 在 `f<4000` 段同源 ⇒ 按半独立带记权重；「d＝最近写」是**取值**恒等，不解释为什么是这张表或这个立即数；不给 `slot_pre_state*` 预置族、`clear_visible_bits`、`rts_lander_82f4` 等任何组玩法语义；不证明派发条件（窗为什么被打开属 P5b9–P5b12 与后续调度线）；不证明 handler 之间不存在观测带外的传值通道（`otherH`＋`outside` 共 59 例＝**罕见**不是**无**）。并行线＝领域线最新 `f1edbed`（P5c28 HANDOFF，代码件 `7caa177`）、sabotage 最新 `8ba636f`（P77f，本批对 sabotage 区零改动零 stage）。
+
+⑪ **入库件**（全部在 `implementations/js/games/doubledragon_js/workshop/**`）：`evidence/p5b71_{handler_life.py,witness.py,battery.py,runs.sh,handler_life.md,tables.md,witness_out.txt,battery_out.txt,checksums.txt,pin_band0.json,pin_band1.json,pin_band2.json,pin_band3.json}`；`b*.jsonl`／`b*.json` 不入库，由 `checksums.txt` 的 `input:` 行与四份钉档钉住。本段纯追加、零删除。纪律不变：R-MOVE-2/3 不命名、`Game::tick()` 不连、sabotage 零改动零 stage、`implementations/rust/**` 属领域线。
