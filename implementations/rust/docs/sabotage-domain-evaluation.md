@@ -1578,6 +1578,12 @@ P77k 把首处漂移逐字节钉给 `$4BCB`，本批照单施工：`Screen::para
 门禁：**domain 340**／**semantic 389 pass＋7 ignored**（新增 4 条打印探针）／fmt、clippy 我名下净。
 本批**不**证明：★collateral spray 无证；★深阶段残差未点名；★`check_fall_hit` 仍按窗口规则门控（页面自 P77l 起在帧内已可信，把它换成真读 `Screen` 是下一刀）；★地面带/箱体/基座/行走破坏者仍无画手；★文本页仍域外。
 
+**—P77m 落地（`check_fall_hit` 的门从窗口规则换成真读页面：域多了一个页面问题的入口，窗口口径被证明会 over-mark）**：
+P77l 留下的那一刀：伞兵碰撞判定 `$4CE6 check_fall_hit` 自 P57 起就住在域里，但它前面那道闸在机器里**不属于记录，属于存储**。`$4C46 LDA $7E`/`$4C48 BEQ $4C8E` 把画手切成两半——头几笔（有伞腿六个伞顶行到 `$4C41`；无伞腿 `$08`/`$3E`）**无条件合**，尾四笔 `$5D/$1C/$14/$22` 每笔前都是 `LDA ($76),Y`/`BEQ`/`JSR $4CE6`：扫描只在"目标字节本来就亮"的那一笔上跑，一帧一条记录最多四次；擦腿走 `$4C4A` 孪生块，同样四笔，**任何路径都没有比较**。
+★**域内形状**：`Screen::para_sprite_pass_probed`（同一次合并，多回报四个门）＋ `ParaDrawProbe{reached_page, gates[4], gate_off_page}`＋`any_gate_open()`＋常量 `PARA_PROBE_STORES=4`；`para_sprite_pass` 改成薄封装（擦腿与落地 spray 用它）。`update_paras_with_page` 取画腿的 `any_gate_open()`，四门全暗 ⇒ 扫描**一次都不跑**（不是"跑了但没标"）。pageless `update_paras` 无从发问，保持窗口口径，并被文档明确标注**会 over-mark**。
+★**头号证据（不是"接上了"，而是两件可判定的事）**：(1) `a_dark_page_shuts_the_gate_and_the_machine_marks_nobody`——窗口满足＋页面全黑，机器不标，域与机器在记录/ground/score/rng/cursor/sound/14 槽 shrapnel/**整页 8 KiB** 上逐字节相等；同一条夹具走 pageless 入口**确实多写一个 `$FF`**，即本批消掉的就是这条真实分歧。(2) `four_lit_tail_rows_spawn_exactly_one_burst`——"跑一次而不是最多四次"是**等价**而非近似：一趟扫描按槽序把窗口候选全标掉，被标者持 `$FF` 被 `$4D16/$4D1B` 跳过，故四盏灯全开与只开一盏的碎片数、cursor 步数、RNG 链**逐字节相同**。另三条把门的**位置**钉死：亮六个头行不开门（`the_six_head_rows_never_gate`）、擦腿读亮字节却不问（`the_erase_leg_reads_lit_bytes_without_asking`）、`SemanticMachine::step` 那条 fused 路（所有长程 sweep 走的路）同样关门（`the_fused_arm_shuts_the_gate_too`）。取证一律绕开 fused arm（`generated::dispatch`＋`cpu.step`），页面逐字节由测试自己 poke。
+★**回归面（诚实口径）**：P77l 那三条长程锁步（重启后 240 帧、静默局八种子 600 帧、第二局 500 帧整页相同）与深阶段同帧账本**全绿不变**——门控改动在自然玩法里没有可观察差别，这与 P58 的读数一致（最近同列间隔 21 行，始终在窗口之上）。**本批的裁决力目前只存在于 poke 出来的页面上**；它的价值是把"页面在帧内可信"这件事第一次接到一条**状态**规则上，而不是又接一个画手。
+门禁：**domain lib 343 pass（+3：门的形状三条）**／**semantic lib 399 pass＋9 ignored**（本批 +6 条，全默认跑）／`golden`·`smoke`·`tape_digest` 各 1／fmt `--check` 净／clippy 两 crate 0 warning。
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。
 

@@ -939,23 +939,43 @@ pub struct ParaWorld<'a> {
 /// record's pre-motion y, clamped to the stop row when it lands this frame
 /// (`$4B12`).
 ///
-/// Residual (pending evidence): the probe runs per non-zero body pixel of
-/// the drawer's sprite, so the machine gates it on the screen; the domain
-/// has no screen. The 58-observation probe sweep (catch-up, below-start,
-/// free-fall-candidate and chute-drawer families) found the gate open in
-/// every tested state — the drawer's own sprite writes the checked rows —
-/// so here the window alone decides; a fixture state that closed the gate
-/// would diverge (over-mark). Natural play cannot settle it either: the P58
-/// long-band sweep (eight seeds × 450 frames of the para wave) froze the
-/// closest same-column gap at 21 rows — the drop gate's 21-frame cadence
-/// plus the row-0 countdown's 12-row catch-up hold every same-column pair
-/// above the window — so the gate stays exercised only by the direct poke.
-/// The screen-gated shrapnel-para test (`$5491`)
-/// shares the `$FF` chute-loss signature and stays unwired for the same
-/// missing-screen reason; its window arithmetic is the routine-level
-/// reference [`shrapnel_hits_para`]. Its
-/// flier sibling (`$5552`, run only on a para miss behind the same probe
-/// chain) stays unwired for the same reason; its window arithmetic is
+/// The gate belongs to the screen, and a page-carrying frame asks the screen.
+///
+///
+/// P77m closed the residual this paragraph used to record. The probe is not a
+/// per-record question but a per-**store** one: `$4C8E` asks `jsr $4CE6` only
+/// before a store whose target byte is already lit, and only for the drawer's
+/// four tail bytes ([`crate::PARA_PROBE_STORES`]).
+/// [`Screen::para_sprite_pass_probed`] performs the merge and hands those four
+/// readings back, and the scan below runs only when at least one of them was
+/// open. Running the scan once rather than up to four times is not an
+/// approximation: one pass marks every window candidate in slot order, and a
+/// marked record holds `$FF`, which `$4D16`/`$4D1B` skip — so a second call in
+/// the same pass marks nobody and spawns no burst.
+///
+/// [`update_paras`] keeps the window-only reading because it has no page to
+/// ask, and that reading **over-marks** precisely where the window is
+/// satisfied while all four tail bytes are dark. Only tests and a frame built
+/// without a page take that path; every `tick_with_screen` frame asks.
+///
+/// Before this the gate was open in every state anyone had reached: the
+/// 58-observation probe sweep found it open throughout, and the P58 long-band
+/// sweep (eight seeds × 450 frames of the para wave) froze the closest
+/// same-column gap at 21 rows — the drop gate's 21-frame cadence plus the
+/// row-0 countdown's 12-row catch-up hold every pair above the window — so
+/// natural play never pressed it and only the direct poke could.
+/// `sabotage-semantic`'s `domain_para_gate_tests` now pokes the page itself:
+/// a lit tail row marks the window, the same fixture lit only over the six
+/// head rows or only over the erase band marks nobody, and the machine agrees
+/// with the domain on records, shared world and the whole 8 KiB page.
+///
+/// The screen-gated shrapnel-para test (`$5491`) shares the `$FF` chute-loss
+/// signature and is still unwired — not for a missing page (the frame has one
+/// since P77l) but because the shrapnel leg that would ask the question is
+/// not wired to the para records yet; its window arithmetic is the
+/// routine-level reference [`shrapnel_hits_para`]. Its flier sibling
+/// (`$5552`, run only on a para miss behind the same probe chain) is unwired
+/// for the same breadth reason; its window arithmetic is
 /// [`shrapnel_hits_flier`].
 ///
 /// Note: the JS idiom comment "five para records" is stale — the loop bound
@@ -1119,18 +1139,33 @@ fn update_paras_inner(
         // (each slot latches its own `$79`/`$7A` at its loop head). A `0` status
         // is the machine's own "no drawer, delay instead" reading, so the two
         // legs need no extra branch.
+        let mut gate_open = true;
         if let Some(page) = &mut page {
             if let Some(row) = collateral {
+                // $4B3D runs with $7E set, so this one is an erase-kind merge:
+                // the report is read for nothing, and no scan follows it.
                 page.para_sprite_pass(0xff, row, paras[index].x);
             }
             page.para_sprite_pass(erase_status, erase_row, paras[index].x);
-            page.para_sprite_pass(draw_status, draw_row, paras[index].x);
+            gate_open = page
+                .para_sprite_pass_probed(draw_status, draw_row, paras[index].x)
+                .any_gate_open();
         }
 
         if draw_status == 0 {
             // $4BB1: the draw leg ran `delay_168` instead of a drawer, so the
             // scan that lives inside the drawer's stores never ran. Only the
             // `$4AE8` early-continue record and a free-fall landing get here.
+            continue;
+        }
+
+        if !gate_open {
+            // $4C9A/$4CB0/$4CC6/$4CDA: every one of this drawer's four gated
+            // stores landed on a dark byte, so `check_fall_hit` never ran this
+            // frame. The window may well have been satisfied — the screen owns
+            // the question, and with a page in hand it outvotes the window.
+            // Without a page `gate_open` stays `true`, the documented
+            // window-only fallback of [`update_paras`].
             continue;
         }
 

@@ -958,6 +958,42 @@ paints one body sprite of its own (`$4B2F-$4B3D`, with `$7E = 1` so it runs no c
 wrap and all. That spray is coded from the listing and **has no witness**: deleting it changes
 nothing in any seed currently pinned here.
 
+### P77m: the para collision scan is gated on the page — four `BEQ`s in the drawer's tail
+
+`check_fall_hit` (`$4CE6`) marks a same-column, in-window paratrooper `$FF` and explodes it, and
+since P57 the domain ran that scan whenever its **window** was satisfied. The machine asks a second
+question first, per **store**: `$4C46 LDA $7E` / `$4C48 BEQ $4C8E` splits the drawer in half, so the
+head stores (the chute leg's six canopy rows through `$4C41`, the no-chute leg's `$08`/`$3E` pair)
+merge unconditionally, while the four shared tail stores — `$5D`/`$1C`/`$14`/`$22` — each run
+`LDA ($76),Y` / `BEQ` / `JSR $4CE6`. The scan therefore runs only for a tail store whose target byte
+was **already lit**, at most four times per record per frame, and never in the erase leg: the
+`$7E != 0` twin block at `$4C4A` performs the same four stores with no compare on any path.
+
+`Screen::para_sprite_pass_probed` performs the merge and reports those four answers
+([`ParaDrawProbe`]: `reached_page`, `gates[PARA_PROBE_STORES]`, and `gate_off_page` for a tail whose
+address left the line table — the machine still reads `($76),Y` there, this page cannot).
+`para_sprite_pass` is now a thin wrapper over it, which is what the erase leg and the landing's
+collateral spray call. `update_paras_with_page` runs the scan only when a gate was open; the
+pageless `update_paras` keeps the window-only reading because it has nothing to ask, and the module
+note now says plainly that this **over-marks** — and a fixture proves the difference: same records,
+dark page, the machine marks nobody while the pageless entry writes `$FF`.
+
+Two consequences worth having in writing, both witnessed by `sabotage-semantic`'s
+`domain_para_gate_tests` against the instruction stream (records, ground, score, RNG, cursor, sound
+pair, the whole shrapnel pool, and the whole 8 KiB page):
+
+- **one call instead of up to four is exact, not an approximation.** A pass marks every window
+  candidate in slot order, and a marked record holds `$FF`, which `$4D16`/`$4D1B` skip — so lighting
+  all four tail bytes spawns exactly what lighting one spawns: same fragments, same cursor walk,
+  same RNG chain.
+- **the gate reads the page before its own store.** The drawer's head rows are at other addresses
+  and never open its gates; a tail byte that the store is about to *clear* (page byte equal to the
+  mask) opens its gate anyway.
+
+Rows past the 192-row line table cannot be answered from this page, so an off-page tail is reported
+rather than guessed. Natural play should not reach it — the `$7D` stop-row latch caps the drawer at
+row 180 and its tail ends at 189 — but that argument is table arithmetic, not a witness.
+
 ## Snapshot shape
 
 - scores: raw BCD pairs plus decoded decimal values;

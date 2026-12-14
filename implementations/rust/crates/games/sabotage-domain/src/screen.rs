@@ -496,6 +496,59 @@ pub const PARA_BODY_MASKS: [u8; 6] = [0x08, 0x3e, 0x5d, 0x1c, 0x14, 0x22];
 /// opening `INX` of `$4BCB`.
 pub const PARA_BODY_ROW_OFFSET: u8 = 4;
 
+/// How many stores of the para drawer carry a collision question: the four
+/// shared tail bytes (`$5D`/`$1C`/`$14`/`$22`) of either leg.
+///
+/// `$4C46 LDA $7E` / `$4C48 BEQ $4C8E` splits the drawer **after** its head
+/// stores (`$4BE0`'s six canopy rows through `$4C41`, or `$4BCB`'s `$08`/`$3E`
+/// pair): the head merges unconditionally, while the tail runs the `$4C8E`
+/// block, where each of the four stores is preceded by `LDA ($76),Y` / `BEQ` /
+/// `JSR $4CE6` — one `check_fall_hit` per **lit** target byte. `$4C4A`, the
+/// `$7E != 0` (erase) twin of the block, runs the same four stores with no
+/// compare on any path.
+pub const PARA_PROBE_STORES: usize = 4;
+
+/// What one [`Screen::para_sprite_pass_probed`] call leaves behind: whether the
+/// leg reached this page at all, and what the four `$4C8E` `BEQ` gates saw.
+///
+/// The four gates are **not** a single yes/no for the sprite: each is taken at
+/// its own moment, so a store's gate sees the drawer's own earlier stores in
+/// this same pass and the erase leg that ran before it. It happens not to
+/// matter for the state side — see [`ParaDrawProbe::any_gate_open`] — but it is
+/// why the reading is a page question rather than a window question.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ParaDrawProbe {
+    /// Whether any store of the leg merged into this page — the answer
+    /// [`Screen::para_sprite_pass`] returns.
+    pub reached_page: bool,
+    /// The `$4C9A`/`$4CB0`/`$4CC6`/`$4CDA` answers in mask order: `true` = the
+    /// page byte at that store's address was **non-zero before the store**, so
+    /// the machine called `check_fall_hit` at that moment.
+    pub gates: [bool; PARA_PROBE_STORES],
+    /// Whether one of the four gated rows had an address this page does not
+    /// carry (a para at the bottom edge walks its tail off the line table).
+    /// The machine reads `($76),Y` there whatever it points at; this [`Screen`]
+    /// cannot answer, so the gate stays closed and the gap is recorded here.
+    /// [`crate::updates::update_paras_with_page`]'s callers cannot reach it in
+    /// natural play, because the stop-row latch caps the drawer at row 180 and
+    /// the tail ends at row 189.
+    pub gate_off_page: bool,
+}
+
+impl ParaDrawProbe {
+    /// Whether the machine would have run `check_fall_hit` at least once during
+    /// the pass — and the only answer the state side needs.
+    ///
+    /// Running the scan once instead of up to four times is not an
+    /// approximation: the scan marks every window candidate in slot order
+    /// without stopping, and a record it marked holds `$FF`, which `$4D16
+    /// CMP #$FF`/`$4D1B BEQ` skips. So a second, third or fourth call inside
+    /// the same pass marks nobody and spawns no burst — it only burns cycles.
+    pub fn any_gate_open(&self) -> bool {
+        self.gates.iter().any(|&lit| lit)
+    }
+}
+
 /// `$6368`'s flier sprite is **10 rows of 4 page columns** = 40 bytes, which is
 /// [`FLIER_SUB_IMAGE`] read row-major. The row count is not a constant the
 /// routine stores anywhere: `$636A`/`$6373`/`$637C`/`$6385` read the four art
@@ -931,10 +984,11 @@ impl Screen {
     ///
     /// What the two legs do **not** share is a side effect: the draw leg runs
     /// `$4C8E`, which asks `jsr $4CE6` (`check_fall_hit`) before a store whose
-    /// target byte is lit. That question is modelled as the state scan in
-    /// [`crate::updates::update_paras`], not as a page question here — the scan's
-    /// window decides today, and the module note there records what a page-gated
-    /// reading would change.
+    /// target byte is lit, and the erase leg (`$4C4A`) never asks. The question
+    /// is answered here, by the page: [`Screen::para_sprite_pass_probed`]
+    /// performs the same merge and reports the four tail gates, and
+    /// [`crate::updates::update_paras_with_page`] runs its state scan only when
+    /// one of them was open.
     ///
     /// The return value is attribution, not a machine flag: whether the merge
     /// reached this page at all. A sprite parked entirely below the page answers
@@ -950,28 +1004,60 @@ impl Screen {
     /// either: `($76),Y` with Y the record's column byte simply lands in the next
     /// line's bytes, as in [`Screen::bomb_pass`].
     pub fn para_sprite_pass(&mut self, status: u8, row: u8, column: u8) -> bool {
+        self.para_sprite_pass_probed(status, row, column)
+            .reached_page
+    }
+
+    /// The same merge as [`Screen::para_sprite_pass`], reporting the four
+    /// `$4C8E` gate readings a **draw** pass would take.
+    ///
+    /// The merge itself is identical for both legs — `$7E` only decides whether
+    /// the block asks its collision question, and `LDA ($76),Y` runs either way
+    /// — so this is a faithful reading for an erase pass too; what an erase pass
+    /// would not do is act on it. Callers that want the pixel answer only use
+    /// [`Screen::para_sprite_pass`].
+    ///
+    /// Each gate reads the page **before its own store**, which is what makes
+    /// the reading useful: a para whose erase leg overlapped its own draw band
+    /// (a one-row descent erases nine of the ten rows it is about to redraw)
+    /// sees the bytes its own erase just cleared, and the gate closes on them.
+    ///
+    /// # Panics
+    ///
+    /// As [`Screen::para_sprite_pass`] — rows and columns are machine law, not
+    /// panics.
+    pub fn para_sprite_pass_probed(&mut self, status: u8, row: u8, column: u8) -> ParaDrawProbe {
+        let mut probe = ParaDrawProbe::default();
         if status == 0 {
-            return false;
+            return probe;
         }
         let (masks, row_offset) = if status & 0x80 != 0 {
             (PARA_BODY_MASKS.as_slice(), PARA_BODY_ROW_OFFSET)
         } else {
             (PARA_CHUTE_MASKS.as_slice(), 0)
         };
-        let mut reached_page = false;
+        let tail = masks.len() - PARA_PROBE_STORES;
         for (index, &mask) in masks.iter().enumerate() {
-            let index = u8::try_from(index).expect("a para sprite is at most ten rows");
+            let gated = index >= tail;
+            let row_index = u8::try_from(index).expect("a para sprite is at most ten rows");
             // `$4BCB`'s four INX then one INX per store: X is a byte register, so
             // the walk past row 255 wraps exactly like the machine's.
-            let addr = line_address_raw(row.wrapping_add(row_offset).wrapping_add(index))
+            let addr = line_address_raw(row.wrapping_add(row_offset).wrapping_add(row_index))
                 .wrapping_add(u16::from(column));
             if !is_hires_address(addr) {
+                if gated {
+                    probe.gate_off_page = true;
+                }
                 continue;
             }
-            reached_page = true;
+            probe.reached_page = true;
+            let lit = self.byte_at(addr) != 0;
+            if gated {
+                probe.gates[index - tail] = lit;
+            }
             self.xor_draw(addr, &[mask]);
         }
-        reached_page
+        probe
     }
 
     /// `$5C12-$5C9B`: one scoreboard pass — four BCD digits XORed into rows
@@ -2005,5 +2091,79 @@ mod tests {
             );
         }
         assert_ne!(fresh.page(), alone.page(), "the two orderings must differ");
+    }
+
+    /// `$4C46`/`$4C48`: the drawer's collision question sits only on the four
+    /// shared tail stores, so only those four get a reading — and the reading
+    /// is positional, not "the sprite touched light page somewhere".
+    #[test]
+    fn the_para_probe_reads_gates_only_on_the_four_tail_stores() {
+        let mut screen = Screen::new();
+        for row in 100..106 {
+            screen.xor_draw(hires_line(row) + 10, &[0x7f]);
+        }
+        let probe = screen.para_sprite_pass_probed(0x7f, 100, 10);
+        assert!(probe.reached_page, "the chute leg reached the page");
+        assert_eq!(
+            probe.gates, [false; PARA_PROBE_STORES],
+            "six lit head rows open no gate — the compare lives past `$4C45`"
+        );
+
+        let mut screen = Screen::new();
+        screen.xor_draw(hires_line(107) + 10, &[0x7f]);
+        let probe = screen.para_sprite_pass_probed(0x7f, 100, 10);
+        assert_eq!(
+            probe.gates,
+            [false, true, false, false],
+            "gate index 1 is the `$1C` store at `$4CAE`, three rows into the tail"
+        );
+        assert!(probe.any_gate_open(), "one lit tail byte is enough");
+    }
+
+    /// The no-chute leg opens with four `INX`, so its four gated stores sit at
+    /// [`PARA_BODY_ROW_OFFSET`] + 2..: rows 106-109 for a record at row 100,
+    /// the same page rows the chute leg gates on. And each gate reads the byte
+    /// **before** its own store — a byte the store is about to erase still
+    /// opens it.
+    #[test]
+    fn the_para_probe_gates_the_body_leg_at_its_own_rows_and_before_its_store() {
+        let mut screen = Screen::new();
+        for row in 100..106 {
+            screen.xor_draw(hires_line(row) + 10, &[0x7f]);
+        }
+        let probe = screen.para_sprite_pass_probed(0xff, 100, 10);
+        assert_eq!(
+            probe.gates, [false; PARA_PROBE_STORES],
+            "the body leg's head is rows 104-105 and its tail is 106-109"
+        );
+
+        // A byte that equals the mask would be erased by the store it gates on,
+        // and the machine still calls `check_fall_hit` for it: the `LDA
+        // ($76),Y`/`BEQ` pair runs ahead of the `EOR`/`STA`.
+        let mut screen = Screen::new();
+        screen.xor_draw(hires_line(106) + 10, &[PARA_CHUTE_MASKS[6]]);
+        let probe = screen.para_sprite_pass_probed(0x7f, 100, 10);
+        assert!(
+            probe.gates[0],
+            "a store that clears the byte opened its gate"
+        );
+        assert_eq!(
+            screen.byte_at(hires_line(106) + 10),
+            0,
+            "and the store did clear it — the gate is not the store's answer"
+        );
+    }
+
+    /// A para at the bottom edge walks the tail off the 192-row line table.
+    /// The head stores still land on this page; the four gates read RAM this
+    /// [`Screen`] does not carry, so they stay closed and the gap is flagged
+    /// rather than guessed at.
+    #[test]
+    fn an_off_page_tail_flags_the_gate_it_cannot_answer() {
+        let mut screen = Screen::new();
+        let probe = screen.para_sprite_pass_probed(0x7f, 186, 10);
+        assert!(probe.reached_page, "rows 186-191 are on the page");
+        assert!(probe.gate_off_page, "rows 192-195 are not");
+        assert!(!probe.any_gate_open(), "an unanswered gate never opens");
     }
 }

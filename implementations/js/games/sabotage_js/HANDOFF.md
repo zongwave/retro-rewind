@@ -1,5 +1,21 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-14 P77m sabotage-domain D4 第八十一片（**域内有改动**：`check_fall_hit` 的门改成真读 `Screen`）：**伞兵碰撞判定从"窗口规则"升级为"页面门控"**——机器把这道闸放在画手的**存储**上而不是记录上，窗口口径被实测证明会 over-mark（域 +1 公共 API＋1 结构体＋1 常量；语义 +6 条对拍）
+
+- **上一批远端**：P77l ＝ `cd77db3`（伞兵两腿接帧，重启后整页锁步残差归零）。入库路线不变（私有 clone `/tmp/apple-clone`；共享 checkout 的 `.git` 对本会话只读）。
+- **动机（P77l 候选 (b)）**：`updates.rs` 里那段 "Residual (pending evidence)" 从 P57 挂到今天——域按 `rules::para_pair_collision` 的窗口决定要不要扫描，机器却在**每一笔存储**前面问一次页面。P77l 起页面在帧内已可信（同帧否决 0 笔），本批就把这个问题交还给页面。
+- ★**机器新事实一（门是逐存字节的，不在记录级）**：`$4C46 LDA $7E`/`$4C48 BEQ $4C8E` 把画手切成两半——**头几笔无条件合**（有伞腿 `$4BEA/$4BFD/$4C0E/$4C1F/$4C30/$4C41` 六个伞顶行；无伞腿 `$08`/`$3E` 两笔），**尾四笔 `$5D/$1C/$14/$22` 每笔前都是 `LDA ($76),Y`/`BEQ`/`JSR $4CE6`** ⇒ 扫描只在"目标字节本来就亮"的那一笔上跑，一帧一条记录最多四次。擦腿走 `$4C4A` 孪生块：同样四笔、同样读页面，**任何路径都没有比较**。
+- ★**机器新事实二（跑一次＝跑四次，是等价不是近似）**：一趟扫描按槽序把窗口里的候选**全**标掉，被标者持 `$FF`，`$4D16 CMP #$FF`/`$4D1B BEQ` 跳过 ⇒ 同一趟画腿里第二/三/四次调用不标人、不 spawn、只烧周期。用例 `four_lit_tail_rows_spawn_exactly_one_burst` 把这条钉成断言：四盏门全开 vs 只开一盏，**碎片数、cursor 步数、RNG 链、记录、整页逐字节相同**。域只跑一次，所以这条等价是本批正确性的承重墙。
+- ★**机器新事实三（门读的是自己那一笔之前的页面）**：所以画手自己的头行永远开不了自己的门（不同地址，`the_six_head_rows_never_gate`），而一笔**会把该字节清掉**的存储（页面字节 == mask）照样开门（域内 `the_para_probe_gates_the_body_leg_at_its_own_rows_and_before_its_store` 钉住）；无伞腿四个 `INX` 之后它的门落在 `row+6..row+9`，与有伞腿同。
+- **域内形状**：`Screen::para_sprite_pass_probed(status,row,column) -> ParaDrawProbe{reached_page, gates[PARA_PROBE_STORES], gate_off_page}`＋`any_gate_open()`；`para_sprite_pass` 变成薄封装（擦腿与落地 collateral spray 用它，它们本就不该问）。`update_paras_inner` 里画腿取 `any_gate_open()`，四门全暗 ⇒ `continue`（扫描**一次都不跑**，而不是"跑了但没标"）。pageless `update_paras` 无从发问 ⇒ 保留窗口口径，文档明写它**会 over-mark**。
+- ★**头号证据（两件可判定的事，不是一句"接上了"）**：①`a_dark_page_shuts_the_gate_and_the_machine_marks_nobody`——窗口满足＋页面全黑：机器**不标**（候选停在 `$7F`，不 spawn、cursor 不动、RNG 不烧），域与机器在**记录＋ground＋score＋rng＋cursor＋sound＋14 槽 shrapnel 全字段＋整页 8 KiB** 上逐字节相等；**同一夹具走 pageless 入口确实多写一个 `$FF`** ⇒ 本批消掉的是一条真实存在的分歧，不是假想。②`one_lit_tail_byte_opens_the_gate`——亮一格 ⇒ 标 `$FF`＋burst＋RNG 烧＋cursor 动，域同样逐字节相同。另加 `the_erase_leg_reads_lit_bytes_without_asking`（擦腿亮、画腿暗 ⇒ 不问）与 `the_fused_arm_shuts_the_gate_too`（`SemanticMachine::step` 那条 fused 路——**所有长程 sweep 走的路**——同样关门）。
+- **取证手段**：绕开 fused arm（`step_instruction` ＝ `generated::dispatch`＋`cpu.step`，与 `domain_flier_draw_tests` 同法），页面逐字节由测试自己 poke；比较面是整页与全状态，不是"看它标没标"。
+- ★**回归面（诚实口径）**：P77l 那三条长程锁步（重启后 240 帧、静默局八种子 600 帧、第二局 500 帧整页相同）与深阶段同帧账本**全绿不变**——门控改动在自然玩法里没有可观察差别，与 P58 读数一致（最近同列间隔 21 行，恒在窗口之上）。**本批的裁决力目前只在 poke 出来的页面上**；它的意义在于第一次把"页面在帧内可信"接到一条**状态规则**（击杀）上，而不只是又一个画手。
+- 门禁（提交前实跑）：**domain lib 343 pass（+3）**／**semantic lib 399 pass＋9 ignored（本批 +6 条对拍；ignored 含本批 0 条、sidecar P77m-α 的打印探针）**／`golden`·`smoke`·`tape_digest` 各 1／`cargo fmt --check` 两 crate 净／clippy `-p sabotage-domain -p sabotage-semantic --all-targets` 0 warning。
+- 本批**不**证明：★`gate_off_page` 那一档（尾行越 192 行表）机器读的是页外 RAM，域按"关"处理并打标记；自然玩法应当到不了（`$7D` stop row 闩把画手钳在 180、尾行最多 189），但那是 `PARA_STOP_ROW` 表的算术，**没有证人**；★"一趟与四趟等价"只在**同一趟画腿内**成立并已测；跨槽复合（本帧标掉的后继槽自己又被门控再扫）依赖槽序与 `$FF` 跳过，**无单独用例**；★`$5491` shrapnel-para 与 `$5552` flier 那两个同样读页面的判定仍未接线——现在缺的是画手接线，不再是"没有页面"，`updates.rs` 的注释已照此改写；★地面带画手仍未接入（sidecar 正在点名）；★collateral spray 照旧无证。
+- **下一批候选（P77n）**：(a) 收 sidecar 的地面带点名 ⇒ 把那位画手接进帧（验收＝深阶段同帧否决仍为 0、foreign 塌缩）；(b) `domain_tick_frame_tests` 8 种子族整体搬到 `tick_with_screen`（本批起，页面门控只在持页帧生效，这一步做完自然玩法才会**真的**压到这条门）；(c) `$5491` 接线；(d) collateral spray 找激励或降级为纯文档。
+- **写集**：`sabotage-domain/src/{screen.rs,updates.rs,lib.rs}`＋`sabotage-domain/README.md`（P77m 一节）＋ `sabotage-semantic/src/domain_para_gate_tests.rs`（新，6 条）＋ `sabotage-semantic/src/lib.rs`（mod 行）＋ 评估文档 P77m 段＋本段。同一批另带 sidecar（sub-agent）的 `sabotage-semantic/src/domain_ground_band_tests.rs`（地面带画手点名，它自己写自己修，由我代提交）。**没碰** `doubledragon_js/**`、`double-dragon-ii/**`、仓库根 `HANDOFF.md`、`crates/machine/**`。
+
 ## 2026-12-14 P77l sabotage-domain D4 第八十片（**域内有改动**：伞兵两腿接进帧循环）：**重启后整页锁步 240 帧残差 189 帧 → 0 帧**，静默局八种子 600 帧、重启后第二局 500 帧**整页逐字节相同**——伞兵画手一族闭合（域 +1 公共 API＋3 常量；语义 4 条钉值用例重钉、+4 ignored 探针）
 
 - **上一批远端**：P77j-a ＝ `95594e8`（长程/阶段两轴对账入库）。入库路线不变（私有 clone `/tmp/apple-clone`）。
