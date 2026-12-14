@@ -1,12 +1,24 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-14 P77x（**长程推到任意一局＋携带者勘正**）：五局四重启全骑到自然终局；重启留下的不是模式计数器，是 RNG 锁存
+
+- **证人换血**：`the_domain_game_rides_three_restarts_and_four_lives` → **`the_domain_game_rides_four_restarts_and_five_rides`**；seed 0 = **137/850/850/1335/843**、seed 2 = **213/1359/1003/1496/1016**，**每一局都骑到自己的终局**（`pc=$4044`，没有 +300 尾巴），两种子约 **9,100 个帧边界**整页 8 KiB 逐字节同、diff 空（离场帧仅 `restart_pending`）；页面写 seed 0 = 6,868/43,683/30,171/42,112/27,004，seed 2 = 10,603/57,142/49,726/50,793/36,290。**锁存八次全同**（46 步／X=`$FF`／A=`$34`）。
+- ★**重启后普查 `assert_post_restart`**（八次边界全同）：mode←1、wave←0、difficulty←0、delay←0、阈值←80/64、`drop_event`/`flier_create`←29、`bomb_drop`←52(A=`$34`)、score←0；**唯一没被清的关键项是 RNG 锁存 `$42E5:$42E4`**，八次八个值（seed 0 `bf0d/b1cd/5f3e/da20`，seed 2 `7252/d8a3/a3f6/1fbf`）；saboteur 行走记录、high score、sound 锁存也存活。普查把"RNG 读数重复"写成硬失败，携带者一旦失效证人立刻红，不会跟着长度改常量。
+- ★★**注入证人 `the_restarted_ride_is_a_function_of_the_rng_latch_it_starts_with`**：重启帧之后、下一局首帧之前，把 `$42E5:$42E4` **两侧同时**钉成 `$BEEF`（机器 poke；域 `into_parts()`→改 `rng_state`→`Game::new` 重坐。本证人证"状态决定行为"，不证"一个会话骑到底"，所以刻意重坐），逐帧仍要求整页＋全字段一致。结果：**六局注入骑乘（3 边界×2 种子）全部结束在第 493 帧**，而未注入时同一位置是 850/850/1335/843 与 1359/1003/1496/1016。⇒ **重启开出的那一局＝起始 RNG 锁存的函数**，域不需要记历史，注入的历史域逐帧跟得住。
+- ★**勘正 P77w（已在原段就地标注）**：`$40F0` 携带寿命差异＝否；`init_game` 清零后 `$40F0` 只把 `0`→`1`，八次读数恒 `1`。现象（seed 0 两局等长／seed 2 不等）保留，机制改成上面被正面证明的那条。
+- **新开放残差（不糊）**：六条注入骑乘长度与终态全同、页面写数却不同（17,383/17,264/17,281 与 17,242/17,166/17,206）⇒ 存活的非 RNG 项**改像素不改生死**，谁负责残差未定。另：`init_game` 每次清 score、状态里无命数字段 ⇒ "第 N 条命还是第 N 局"观测不可判，两种读法都留着。
+- **没证**：第五次重启；按住 paddle／键循环另一点按下的锁存；RNG 是否唯一存活者；设备读数仍 handed-in；开场态仍取自已开机的机器；pageless 场景族未接页。
+- **门禁**：fmt `--check` 净／clippy 两 crate 我名下 0／**domain 350**／**semantic 428 pass＋13 ignored**／`golden`·`smoke`·`tape_digest` 各 1。远端 SHA 见 tmux。
+- **下一刀候选**：① 把注入实验反过来用——在重启边界钉 RNG 后**逐帧比页面残差**，把 17,383 vs 17,264 的差归到具体存活项（顺手就是"存活项→页面作者"的取证）；② pageless 场景族逐条接页（`$5491` shrapnel-para、P43 重启边界、para 家族、freefall collateral、`check_fall_hit` 标记链），**指标是页面残差下降**，不是新增孤立证人。
+
+
 ## 2026-12-14 P77w（**状态收编**）：`Game` 从借用改成持有——构造一次骑到底，四局三重启跑在同一个 `Game` 上
 
 - **形状变化**：`Game<'a>{&'a mut …}` → `Game{DomainSnapshot, Screen}`；`new(snapshot, page)` 收所有权，`tick`/`restart_frame` 就地改自己的世界，`snapshot()`/`page()` 是取证的借用窗口，`into_parts()` 才结束会话。帧与帧之间不再把世界交回调用方。
 - **改动面**：`game.rs` 重写；`ground_band::ride()` 返回 `(SemanticMachine, Game)`（连带 collateral/walk_draw 的 4 处解构）；`page_long_sweep` 的 `domain_frame(&m, &mut snap, &mut page)` → `domain_frame(&mut game)`（9 处调用＋8 处 state 构造）；`game_tick`/`game_restart` 每帧临时 `Game::new` 全删。
 - ★**四局三重启证人**（取代 P77v 证人，改名 `the_domain_game_rides_three_restarts_and_four_lives`）：seed 0/2 各 137/850/850/+300 与 213/1359/1003/+300，两种子约 **5,000 边界**整页逐字节同＋diff 空；写事件 6868/43683/30171/9703 与 10603/57142/49726/9339。
 - ★**六次锁存全同**：2 种子×3 重启在 `$40DD` 中途读数 ⇒ 恒 **46 指令 / X=`$FF` / A=`$34`**；测试改为现场量取喂 `restart_frame` 并钉死这组值。
-- ★**新机器事实**：seed 0 第二命＝第三命＝850，seed 2 却是 1359→1003 —— `$40F0` 的 `heli_mode_counter` **跨重启存活**并改变机器寿命；域逐帧跟着这两条曲线。
+- ★**新机器事实**：seed 0 第二命＝第三命＝850，seed 2 却是 1359→1003 —— `$40F0` 的 `heli_mode_counter` **跨重启存活**并改变机器寿命；域逐帧跟着这两条曲线。【P77x 勘正：机制错。`init_game` 先清零，`$40F0` 只把 `0`→`1`，八次重启边界读数恒为 `1`；携带者是 `init_game` 不清的 RNG 锁存 `$42E5:$42E4`（见本文件 P77x 段）。现象保留。】
 - **离"自主运行"剩下的两块**（已写进 `game.rs` 模块文档）：设备态由调用方量取传入；**开场态仍取自已开机的机器**（域建模游戏，不建模 boot）。
 - **没证**：第四次重启；末命只 300 帧未到终局；pageless 场景族未接页；`init_game` 之外的其它页面作者来源。
 - **下一刀候选**：第三命/末命骑到自然终局并再叠重启（把"多局长程"变成"任意局"）；或把 pageless 场景族逐条接页（`$5491` shrapnel-para、freefall collateral、`check_fall_hit` 标记链）。

@@ -76,10 +76,14 @@ impl Game {
     /// frame body `$412A`. So the restart frame takes the body **without** the
     /// frame head: the head's mode counters do not run on it, which is the one
     /// `heli_mode_counter` step that separates this from [`Game::tick`] (pinned
-    /// by the frame-level restart test in `sabotage-semantic`). It also means a
-    /// restart is not a clean slate: `$40F0` increments the mode counter, which
-    /// is why the life after a restart does not have to repeat the one before it
-    /// (see `domain_game_restart_tests` for both a repeat and a divergence).
+    /// by the frame-level restart test in `sabotage-semantic`). A restart is also
+    /// not a clean slate, but not in the way it first looks: `init_game` zeroes
+    /// the mode counter and the late entry's `INC $42E2` puts it back to `1`, so
+    /// every restart leaves `1` and the counter carries nothing. What survives
+    /// the clear is the RNG latch `$42E5:$42E4` (and with it the shape of the
+    /// next ride), plus the saboteur's walk record, the high score and the sound
+    /// latch; `domain_game_restart_tests` censuses all eight restart boundaries it
+    /// rides and pins the latch so that two restarted rides come out identical.
     ///
     /// The two inputs are device state, not board data - the same kind of thing
     /// [`GunInput`] carries. `restart` is the `$C000` strobe byte and the two
