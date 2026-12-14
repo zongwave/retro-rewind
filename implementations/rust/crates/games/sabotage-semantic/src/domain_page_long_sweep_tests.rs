@@ -33,6 +33,9 @@
 //! 3. **a restart resumes the same silence.** The page-owning restart
 //!    (`restart_step_with_page`, P77j-c) repaints the init screen, and the second
 //!    life now holds its page for the whole 500-frame span instead of 114 frames.
+//!    Since P77u that restart frame is one [`sabotage_domain::Game::restart_frame`]
+//!    call, so the whole test - both lives and the restart between them - runs on
+//!    the domain's own frame entries with no board reads inside a frame.
 //! 4. **the last ground-band writer is closed, and it was a domain write all
 //!    along.** Two seeds ridden to game over (822 and 864 frames) with the saboteur
 //!    walking used to differ on 35 and 36 bytes, all of them in rows 169-189, split
@@ -74,11 +77,9 @@
 //!   matching P77i. The restart test resets that set at the restart boundary so the
 //!   second life is charged on its own ledger.
 use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, quiet_input, seed_bomber_wave};
-use crate::flier_windows::{flier_bmp_windows, flier_leg_art};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
-    hires_line, late_entry_step, restart_step_with_page, update_game_with_screen, DomainSnapshot,
-    LateEntryInput, PageFrame, RestartInput, RestartOutcome, Screen,
+    hires_line, DomainSnapshot, LateEntryInput, RestartInput, RestartOutcome, Screen,
 };
 use std::collections::BTreeMap;
 
@@ -420,30 +421,26 @@ fn a_restarted_game_resumes_zero_drift_then_repeats_the_para_residual() {
         "the parked page drifted before the restart"
     );
 
-    // The restart itself. The machine runs the restart frame on a `Y` press; the
-    // domain answers with the page-owning transition plus the late-entry latch,
-    // then the shared frame tail. Order matters: this is the order that was
-    // measured, and the page-owning form is what makes the frame exact.
+    // The restart itself, as one domain frame. The machine runs the restart frame
+    // on a `Y` press: the key loop, `init_game` and its page, the late-entry
+    // latch, then the frame body without the frame head. P77u put that whole
+    // shape behind `Game::restart_frame`, so the harness no longer assembles the
+    // flier supply from the board here — after P77t's ordinary frames this was the
+    // last `peek`-fed `PageFrame` in the file. The key/paddle/register values the
+    // call takes are measured device state (strobe `$D9`, X=`$FF`, A=`$34`).
     m.key_down(b'Y');
     let pc = m.run_frame(400_000);
     m.key_up();
     assert_eq!(pc, RESTART_ENTRY, "the key did not enter the restart path");
-    let outcome = restart_step_with_page(
-        &mut snap,
+    let outcome = sabotage_domain::Game::new(&mut snap, &mut page).restart_frame(
         RestartInput {
             keyboard: 0xd9,
             paddle_counts: [0, 0],
         },
-        &mut page,
+        LateEntryInput { x: 0xff, a: 0x34 },
+        quiet_input(),
     );
     assert_eq!(outcome, RestartOutcome::Restarted);
-    late_entry_step(&mut snap, LateEntryInput { x: 0xff, a: 0x34 });
-    {
-        let windows = flier_bmp_windows(&mut |addr| m.peek(addr), &snap.fliers);
-        let legs = flier_leg_art(&mut |addr| m.peek(addr), &snap.fliers);
-        let mut frame_page = PageFrame::new(&mut page, &windows, &legs);
-        update_game_with_screen(&mut snap, &mut frame_page, quiet_input());
-    }
     let restart_tally = tally_page(&page, &machine_page(&m), &touched, &rows);
     assert_eq!(
         restart_tally.total(),

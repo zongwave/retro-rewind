@@ -1,5 +1,14 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-14 P77u（**重启吞并进域**）：`Game::restart_frame()` 使机器两种帧形状都在域入口后面；最后一处板拼 `PageFrame` 消失
+
+- **新增** `Game::restart_frame(RestartInput, LateEntryInput, input)`（`game.rs`）＝键循环一趟（`restart_step_with_page`，含 `init_game` 的开场页）→ `late_entry_step` → **不带帧头的帧体**（`update_game_with_screen`）。机器的形状：reload 尾落进 `$40DD` 再贯穿 `$412A`，帧头计数器这一帧不跑（与 `tick` 差一个 `heli_mode_counter` 步）。非转舵键 ⇒ `StillWaiting` 且不跑帧体。调用方只供设备态（strobe `$D9`、paddle 计数、X=`$FF`/A=`$34`），性质同 `GunInput`。
+- **切源收尾**：`domain_page_long_sweep_tests` 重启帧改走 `Game::restart_frame`；该文件里 `peek` 供窗/双腿的段落＋四个 import 删除 ⇒ **两条命＋中间的重启全在域入口上**，板只剩取证。
+- **标记证人** 新文件 `domain_game_restart_tests.rs`（lib.rs 已注册）`one_domain_game_rides_a_life_a_restart_and_the_life_after`：seed 0/2 各 命1→137/213 帧 → 8 帧停摆 → `Y` → 重启帧 → 命2 整 300 帧，逐帧整页 8 KiB 逐字节同＋diff 空；命2 写事件 7351／10474 防空洞。
+- **没证**：**第二次重启**（其 `$40DD` 锁存值未量过，不猜同值）；设备读数由调用方给定，域不推导；pageless 场景族仍未接页；`Game` 借用而非持有状态。
+- **下一刀候选**：二次重启取证（在 `$40DD` 量 X/A，需要语义机开寄存器读口）→ 多局长程；或状态收编（`Game` 持有 snapshot+screen）。
+- 门禁：**domain 350**／**semantic 426 pass＋13 ignored**／golden·smoke·tape_digest 各 1／fmt 净／clippy 名下 0。
+
 ## 2026-12-14 P77t（**帧拼装进域**）：`Game::tick()` 成为域自持帧入口，页面电池跑在该入口上，板只剩取证职责
 
 - **新增** `sabotage-domain/src/game.rs`：`Game<'a>` 借用 `(DomainSnapshot, Screen)`；`tick(input)` 内部＝flier 窗/双腿解析（域 ROM 副本）＋`PageFrame` 拼装＋`tick_with_screen`。帧入口路径零调用方、零板。lib.rs 注册＋re-export `Game`。

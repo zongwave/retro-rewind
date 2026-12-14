@@ -1678,6 +1678,13 @@ sidecar 取证 `domain_collateral_spray_tests.rs` 入库（机器侧 only，`$4A
 本批**不**证明：pageless 场景族（P43/P44/P45、para 家族、freefall collateral、`check_fall_hit` 标记链、saboteur 链）未接页；重启/晚进路径未经 `Game`。
 门禁：**domain 350**／**semantic 425 pass＋13 ignored**／`golden`·`smoke`·`tape_digest` 各 1／fmt `--check` 净／clippy 两 crate 我名下 0。
 
+**—P77u 落地（重启边界吞并进 `Game`：机器两种帧形状都在域入口后面）**：
+新 API `Game::restart_frame(RestartInput, LateEntryInput, input)`：键循环一趟（`restart_step_with_page`）→ `init_game` 及其页面写 → 晚入锁存（`late_entry_step`）→ **不带帧头的帧体**（`update_game_with_screen`）。这不是便捷封装，是机器的形状：`$4044` 等键，`$CE`/`$D9` 走 `init_game`，reload 尾落进 `$40DD`，再贯穿到 `$412A`——帧头的模式计数器在这一帧不跑，与 `Game::tick` 差一个 `heli_mode_counter` 步（semantic 的帧级重启证人钉着这一点）。非转舵键返回 `StillWaiting` 且不跑帧体，机器同样不跑。调用方只供**设备态**（`$C000` 选通字节、两路 paddle 计数、`$40DD` 的 X/A＝实测 `$FF`/`$34`），性质同 `GunInput`，不是板数据。
+★**最后一处板拼 `PageFrame` 消失**：`domain_page_long_sweep_tests` 的重启帧改走 `Game::restart_frame`，该文件里 `peek` 供窗/双腿的段落连同四个 import 一起删除——此后这个测试的两条命加中间那次重启全部跑在域入口上，板只在帧边界 `run_frame`＋`peek` 作证人。
+★**新标记证人** `domain_game_restart_tests::one_domain_game_rides_a_life_a_restart_and_the_life_after`：seed 0/2 各跑「命1（`Game::tick` 到钉住的 137/213 帧）→ 8 帧键循环停摆（页面一字节不许漂）→ `Y` 键 → `restart_frame` → 命2 整 300 帧」，每个边界整页 8 KiB 与机器逐字节相同、状态 diff 空（离场帧仅 `restart_pending` 一条）；命2 页面写事件 7351／10474 防空洞——重启画出来的开场页是一幅能干活的画，不是碰巧的空白。
+本批**不**证明：**第二次重启**——第一次的 `$40DD` 锁存值（X=`$FF`、A=`$34`）是量出来的，第二次按键后没人量过，故本批止于一次重启而不猜同值；两个设备读数仍是 handed-in 常量，域不自行推导；两粒种子都带播种轰炸机波，相位覆盖面继承 `domain_page_long_sweep_tests` 的刺激表；pageless 场景族（P43/P44/P45、para 家族、freefall collateral、`check_fall_hit` 标记链、saboteur 链）仍未接页。
+门禁：**domain 350**／**semantic 426 pass＋13 ignored**／`golden`·`smoke`·`tape_digest` 各 1／fmt `--check` 净／clippy 两 crate 我名下 0。
+
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。
 

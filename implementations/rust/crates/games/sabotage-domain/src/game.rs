@@ -10,14 +10,20 @@
 //! `sabotage-semantic` ride this entry; `domain_game_tick_tests` is the
 //! marker that proves it equals the machine frame after frame.
 //!
-//! Scope kept honest: this is the frame body with domain-resolved flier
-//! supply - the restart boundary (`restart_step_with_page`) and the
-//! late-entry poke paths stay the caller's, because on the machine they run
-//! *around* the frame, not inside it.
+//! Scope kept honest: since P77u both machine frame shapes are here - the
+//! ordinary [`Game::tick`] (head + body) and the restart frame
+//! ([`Game::restart_frame`]: key loop + `init_game` + late entry + body without
+//! the head). What still stays the caller's is the *device* state - the strobe
+//! byte, the paddle counts, the `$40DD` register values - which the machine
+//! reads from hardware rather than from the program, and which the caller hands
+//! in as measured values exactly like [`GunInput`].
 
-use crate::clock::{tick_with_screen, PageFrame};
+use crate::clock::{tick_with_screen, update_game_with_screen, PageFrame};
 use crate::flier_art::{flier_bitmaps, flier_leg_arts};
 use crate::input::GunInput;
+use crate::restart::{
+    late_entry_step, restart_step_with_page, LateEntryInput, RestartInput, RestartOutcome,
+};
 use crate::screen::Screen;
 use crate::state::DomainSnapshot;
 
@@ -46,6 +52,46 @@ impl<'a> Game<'a> {
         let legs = flier_leg_arts(&self.snapshot.fliers);
         let mut frame = PageFrame::new(self.page, &bitmaps, &legs);
         tick_with_screen(self.snapshot, &mut frame, input);
+    }
+
+    /// The restart frame: the key-loop pass, the late-entry latch, and the
+    /// frame body - one call, with the same domain-resolved flier supply
+    /// [`Game::tick`] uses.
+    ///
+    /// This is the machine's shape, not a convenience. `$4044` spins in the key
+    /// loop until a steer key arrives; on `$CE`/`$D9` it runs `init_game` (which
+    /// is the only author a fresh game's opening page has), the reload tail
+    /// falls into the late-entry header `$40DD`, and *that* falls through to the
+    /// frame body `$412A`. So the restart frame takes the body **without** the
+    /// frame head: the head's mode counters do not run on it, which is the one
+    /// `heli_mode_counter` step that separates this from [`Game::tick`] (pinned
+    /// by the frame-level restart test in `sabotage-semantic`).
+    ///
+    /// The two inputs are device state, not board data - the same kind of thing
+    /// [`GunInput`] carries. `restart` is the `$C000` strobe byte and the two
+    /// paddle counter counts the calibration reads; `late` is the X and A the
+    /// reload tail leaves at `$40DD` (X=`$FF`, A = the last paddle reading). A
+    /// caller reproducing a machine run supplies the measured values.
+    ///
+    /// A pass that accepts no steer key returns [`RestartOutcome::StillWaiting`]
+    /// and runs nothing after the key loop, because the machine does not: the
+    /// loop spins without writing, and there is no frame body that frame.
+    pub fn restart_frame(
+        &mut self,
+        restart: RestartInput,
+        late: LateEntryInput,
+        input: GunInput,
+    ) -> RestartOutcome {
+        let outcome = restart_step_with_page(self.snapshot, restart, self.page);
+        if outcome != RestartOutcome::Restarted {
+            return outcome;
+        }
+        late_entry_step(self.snapshot, late);
+        let bitmaps = flier_bitmaps(&self.snapshot.fliers);
+        let legs = flier_leg_arts(&self.snapshot.fliers);
+        let mut frame = PageFrame::new(self.page, &bitmaps, &legs);
+        update_game_with_screen(self.snapshot, &mut frame, input);
+        outcome
     }
 
     /// The snapshot for between-frame inspection (the diff witnesses).
