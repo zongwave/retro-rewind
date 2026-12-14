@@ -837,8 +837,57 @@ and spent, and asserts that the two pages differ on exactly the eighteen pedesta
 Not covered: `$5DDB`'s own paint is still outside the domain (`restart_step` owns records and
 zero page, not a screen), so the pedestal a fresh game shows has no author inside the model —
 only its flag-clearing does; the eight `domain_tick_frame_tests` seeds still run page-less; and
-of the remaining residual 69.5% is the flier sprite (rows 49-56, exactly 3,601 bytes on every
-seed, i.e. a drawer whose output does not depend on the seed at all) and 30.5% the rotor.
+of the remaining residual 69.5% was the flier sprite (rows 49-56, exactly 3,601 bytes on every
+seed) and 30.5% the band labelled rotor — P77i moved both inside; see the P77i section.
+
+
+### P77i: the flier drawer, and the day the residual reached zero
+
+`$6368-$6417` is now `Screen::flier_swing_pass(erase, draw)`, hung inside the frame between the
+prologue's mirrors and the motion. On the eight page-carrying seeds over 120 frames the sweep now
+reports **no debt and no foreign bytes at all**: every page byte of every frame equals the
+machine's, which is the first time this repository can say that about a whole page evolved by the
+domain alone. The foreign ledger reads **44,070 (P77g) -> 41,445 (P77h) -> 0 (P77i)**.
+
+What the machine says, pinned against the machine (eight cases, whole 8 KiB page each, on a
+*patterned* page rather than a dark one):
+
+- **one drawer, two legs, two independent gates.** `$63AC lda $79 / beq` closes only the erase leg
+  and `$63DD lda $7A / beq` only the draw leg, so a retiring record (`status == 0`,
+  `old_status != 0`) erases without drawing and a freshly created one draws without erasing. Both
+  legs are bare `eor`/`sta`: no colour mask, no `$7f` clearing, self-inverse.
+- **the sprite is 10 rows x 4 page columns, and the row count is nowhere stored.** The loop reads
+  `($76),Y`/`($7B),Y` at offsets 0..3, saves the stride in `$84`, and exits on `$6410 cpy #$26` —
+  a test on the **art offset**, not on a row counter, so the walk stops at the first multiple of
+  four reaching 38: ten rows, 40 bytes, exactly `FLIER_SUB_IMAGE`.
+- **page columns 38 and 39 are immune, byte by byte.** Every one of the eight stores is preceded
+  by `cpy #$26`/`bcs`, so a leg started at 36 keeps columns 36-37 and a leg started at 38 or 39
+  stores nothing. This is the drawer's own bound and belongs to no other family's protected
+  columns.
+- **the guard sees only wrapped columns.** `iny` steps a byte register, so a leg started at column
+  254 drops 254 and 255, rolls to 0, and writes columns 0 and 1 of the same line. Clamping is the
+  tempting wrong reading; the machine is pinned on the wrap.
+- **rows walk off the line table exactly as the shrapnel rows do.** `$6390`/`$6397` index
+  `$4D5E`/`$4E1E` with the `$7E` byte and never check it, so a block started near the bottom keeps
+  merging into addresses that are real but off the page (see `line_address_raw`).
+- **the frame order is load-bearing and is now pinned end to end.** The latches (`$6294`, `$62C5`,
+  `$62E7`, `$62F4`) are read *before* the mirrors (`$62A4`, `$62D8`, `$62EC`, `$62F9`) overwrite
+  them, the drawer is `jsr`'d at `$6301`, and the velocity integration at `$6304+` runs only after
+  its `rts` — so the erase pose is the `old_*` mirror, the draw pose is the pre-motion record, and
+  the mirror is the drawer's own work. The domain paints before `update_fliers` for that reason.
+
+**A label corrected.** Rows 5-12 were carried in these files as "rotor". They are not: wave row 0
+of `FLIER_ROWS` is `$04`, and this sprite is ten rows tall, so a flier at the topmost wave covers
+rows 4-13. One drawer owned both bands, and the "rotor" entry in the ledger was the same flier
+drawn high. What the domain still does not model (text page, saboteur, a real rotor) therefore has
+**no bytes in these frames**, which means its absence is no longer measurable here rather than
+being measured as zero — it stays an open item.
+
+`PageFrame` gained `flier_legs` (`FlierLegArt { erase, draw }`, one pair of resolved art windows
+per slot) rather than reusing `flier_bitmaps`: the parity tables are one window per slot gated on
+"would a parity test probe this slot", the drawer needs two windows gated per leg, and those two
+questions disagree exactly on a retiring record — where a combined gate would paint nothing over
+pixels the machine is clearing, and the ghost would then poison every later probe.
 
 ## Snapshot shape
 

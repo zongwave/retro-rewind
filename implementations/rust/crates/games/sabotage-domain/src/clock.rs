@@ -102,7 +102,7 @@
 
 use crate::input::{check_button_step, turret_input_step, ButtonWorld, GunInput, TurretInputWorld};
 use crate::rules::{gun_turn_step, promote_high_score, FLIER_BMP_WINDOW, FLIER_SUB_IMAGE};
-use crate::screen::Screen;
+use crate::screen::{FlierPose, Screen};
 use crate::sound::{advance_sound, SoundGate};
 use crate::state::{DomainSnapshot, BOMB_SLOTS, FLIER_SLOTS};
 use crate::updates::{
@@ -229,6 +229,18 @@ use crate::updates::{
 /// same pointer, which `shell_flier_sub_images` takes. Pinned against RAM by
 /// `sabotage-semantic`'s `flier_windows::the_sub_image_is_the_prefix_the_shell_reads`.
 ///
+/// `flier_legs` is the **same two tables read a second way**, and it exists
+/// because the parity tests and the sprite drawer ask different questions. The
+/// parity tables above are one window per slot, resolved through the `old_*`
+/// mirror and dark for any slot the parity tests would not probe. The drawer
+/// `$6368` runs **two** legs per slot with two independent gates and two
+/// pointers — erase through `old_status`/`old_x_pixel`, draw through
+/// `status`/`x_pixel` — so a retiring record still erases at its last pose even
+/// though no parity test would read its window. `FlierLegArt` carries both
+/// poses' art so the frame can honour each gate on its own terms; see
+/// [`Screen::flier_swing_pass`] and
+/// `sabotage-semantic`'s `domain_flier_draw_tests`.
+///
 /// # Why there is no zero-filled default
 ///
 /// A dark window answers "no hit" for a flier the machine kills, and the miss
@@ -242,12 +254,44 @@ pub struct PageFrame<'a> {
     /// The four resolved flier sprite windows, in the wide `$5552` form; the
     /// shell's `$68C2` test reads their [`FLIER_SUB_IMAGE`]-byte prefix.
     pub flier_bitmaps: &'a [[u8; FLIER_BMP_WINDOW]; FLIER_SLOTS],
+    /// The per-slot art the `$6368` sprite legs merge, one entry per leg.
+    pub flier_legs: &'a [FlierLegArt; FLIER_SLOTS],
+}
+
+/// The two art windows one flier slot's sprite legs need, both
+/// [`FLIER_SUB_IMAGE`] bytes and both resolved by the caller out of RAM.
+///
+/// Two entries rather than one because `$6368` builds two pointers: `$76:$77`
+/// from `flier_addrs[old_status] + flier_bmp_off[old_x_pixel]` for the erase leg
+/// and `$7B:$7C` from the same tables indexed by `status`/`x_pixel` for the draw
+/// leg. They differ whenever a flier changed art or sub-image since the last
+/// frame, which is most frames.
+///
+/// A dark array is a real answer only where the matching gate is closed: the
+/// frame asks [`Screen::flier_swing_pass`] with each leg behind its own
+/// `Option`, so `erase` is read when `old_status != 0` and `draw` when
+/// `status != 0`. Handing a dark array to an open gate paints nothing where the
+/// machine paints a sprite — the same silent-zero trap
+/// [`PageFrame::no_fliers`] documents for the parity tables.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FlierLegArt {
+    /// The `$76:$77` window: art under the `old_*` mirror (erase leg).
+    pub erase: [u8; FLIER_SUB_IMAGE],
+    /// The `$7B:$7C` window: art under the live record (draw leg).
+    pub draw: [u8; FLIER_SUB_IMAGE],
 }
 
 /// The window table [`PageFrame::no_fliers`] stands on: no slot has a live
 /// record, so no window is ever read.
 static NO_FLIER_BITMAPS: [[u8; FLIER_BMP_WINDOW]; FLIER_SLOTS] =
     [[0; FLIER_BMP_WINDOW]; FLIER_SLOTS];
+
+/// The leg-art table [`PageFrame::no_fliers`] stands on; see
+/// [`NO_FLIER_BITMAPS`] for why zero is honest only with an empty sky.
+static NO_FLIER_LEGS: [FlierLegArt; FLIER_SLOTS] = [FlierLegArt {
+    erase: [0; FLIER_SUB_IMAGE],
+    draw: [0; FLIER_SUB_IMAGE],
+}; FLIER_SLOTS];
 
 /// The shell's `$68C2-$68D8` parity window is the **prefix** of the wide
 /// `$5552` window: both routines form the same pointer and the sub-image walk
@@ -269,10 +313,12 @@ impl<'a> PageFrame<'a> {
     pub fn new(
         page: &'a mut Screen,
         flier_bitmaps: &'a [[u8; FLIER_BMP_WINDOW]; FLIER_SLOTS],
+        flier_legs: &'a [FlierLegArt; FLIER_SLOTS],
     ) -> Self {
         Self {
             page,
             flier_bitmaps,
+            flier_legs,
         }
     }
 
@@ -285,6 +331,7 @@ impl<'a> PageFrame<'a> {
         Self {
             page,
             flier_bitmaps: &NO_FLIER_BITMAPS,
+            flier_legs: &NO_FLIER_LEGS,
         }
     }
 }
@@ -555,6 +602,32 @@ fn frame_body(
             &mut snapshot.bombs,
             &mut snapshot.bomb_drop_counter,
         );
+    }
+    // `$6368` runs **inside** `update_fliers`, per slot, between the prologue's
+    // latches/mirrors and the velocity integration at `$6304`. The prologue
+    // copies current into `old_*` itself (`$62A4`/`$62D8`/`$62EC`/`$62F9`) after
+    // latching the erase pose from the old fields, and only the drawer's `rts`
+    // is followed by motion — so the page side has to run before
+    // [`update_fliers`], whose own mirror is that prologue and whose motion is
+    // `$6304+`. Slots ascend exactly as the routine's `X` does (0, 10, 20, 30),
+    // and each slot's two legs land before the next slot's.
+    if let Some(pf) = page_frame.as_mut() {
+        for (slot, flier) in snapshot.fliers.iter().enumerate() {
+            let legs = pf.flier_legs[slot];
+            // The routine's two gates, independently: `$63AC lda $79 / beq` and
+            // `$63DD lda $7A / beq`.
+            let erase = (flier.old_status != 0).then_some(FlierPose {
+                row: flier.old_y,
+                column: flier.old_x_column,
+                art: &legs.erase,
+            });
+            let draw = (flier.status != 0).then_some(FlierPose {
+                row: flier.y,
+                column: flier.x_column,
+                art: &legs.draw,
+            });
+            let _ = pf.page.flier_swing_pass(erase, draw);
+        }
     }
     let frame = update_fliers(&mut snapshot.fliers);
     snapshot.active_bomber_count = frame.bomber_count;

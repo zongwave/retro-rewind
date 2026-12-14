@@ -28,7 +28,9 @@ pub mod spawn;
 pub mod state;
 pub mod updates;
 
-pub use clock::{tick, tick_with_screen, update_game, update_game_with_screen, PageFrame};
+pub use clock::{
+    tick, tick_with_screen, update_game, update_game_with_screen, FlierLegArt, PageFrame,
+};
 pub use entities::{Bomb, Flier, Para, Shell, Shrapnel};
 pub use input::{
     check_button_step, read_paddle_value, turret_input_step, ButtonWorld, GunInput,
@@ -44,13 +46,14 @@ pub use rules::{
 };
 pub use score::{Bcd16, Fixed8x8};
 pub use screen::{
-    hires_line, is_hires_address, line_address_raw, Screen, SpriteContact, SpriteContacts,
-    BOMB_SPRITE_BYTES, GUN_ADDRS_TABLE, GUN_ANGLES, GUN_BASE_FIRST_COLUMN, GUN_BASE_FIRST_ROW,
-    GUN_BASE_MASKS, GUN_BASE_ROWS, GUN_ERASE_IMAGE, GUN_FIRST_COLUMN, GUN_FIRST_ROW,
-    GUN_IMAGE_BASE, GUN_ROWS, GUN_ROW_OFF, GUN_ROW_OFF_TABLE, GUN_SPRITES, GUN_SPRITE_BYTES,
-    GUN_SPRITE_COUNT, GUN_SPRITE_STRIDE, HIRES_PAGE_BASE, HIRES_PAGE_SIZE, HIRES_ROWS,
-    HIRES_ROW_HI, HIRES_ROW_LO, SCORE_DIGITS, SCORE_FIRST_COLUMN, SCORE_FIRST_ROW, SCORE_GLYPHS,
-    SCORE_GLYPH_ROWS, SCORE_ROW_BASES, SCREEN_X_PIXELS,
+    hires_line, is_hires_address, line_address_raw, FlierPose, Screen, SpriteContact,
+    SpriteContacts, BOMB_SPRITE_BYTES, FLIER_ART_ROWS, FLIER_PAGE_COLUMN_LIMIT, GUN_ADDRS_TABLE,
+    GUN_ANGLES, GUN_BASE_FIRST_COLUMN, GUN_BASE_FIRST_ROW, GUN_BASE_MASKS, GUN_BASE_ROWS,
+    GUN_ERASE_IMAGE, GUN_FIRST_COLUMN, GUN_FIRST_ROW, GUN_IMAGE_BASE, GUN_ROWS, GUN_ROW_OFF,
+    GUN_ROW_OFF_TABLE, GUN_SPRITES, GUN_SPRITE_BYTES, GUN_SPRITE_COUNT, GUN_SPRITE_STRIDE,
+    HIRES_PAGE_BASE, HIRES_PAGE_SIZE, HIRES_ROWS, HIRES_ROW_HI, HIRES_ROW_LO, SCORE_DIGITS,
+    SCORE_FIRST_COLUMN, SCORE_FIRST_ROW, SCORE_GLYPHS, SCORE_GLYPH_ROWS, SCORE_ROW_BASES,
+    SCREEN_X_PIXELS,
 };
 pub use sound::{
     advance_sound, sound_tone, SoundGate, SoundTick, SOUND_BOMBER_ROAR, SOUND_IDLE,

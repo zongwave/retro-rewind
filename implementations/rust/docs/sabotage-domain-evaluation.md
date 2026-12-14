@@ -1532,6 +1532,15 @@ P77g 把 debt 收成"行 169–174 × 列 18 的 6 格"这一个形状并指名�
 门禁：**domain lib 331（327+4）**／**semantic lib 373 pass＋2 ignored**／`golden`/`smoke`/`tape_digest` 各 1／fmt 净／clippy 两 crate 我名下 **0**／doc warnings **20**＝基线。
 本批**不**证明：★`$5DDB` 的**初画**仍未建模（`restart_step` 无页面柄）⇒"新游戏页面已亮底座"在域内仍无作者，quirk 前半是 listing 阅读而非域产出；★8 种子族其余成员仍 pageless；★页外 RAM 真写、旋翼/flier/伞兵身体/破坏者/地面/文本页照旧域外；★整页证据为 120 帧，非长程。剩余 foreign 的 **69.5%** 是 flier 精灵（行 49–56，逐种子恒 3,601 字节＝与种子无关的确定性画手），30.5% 是旋翼（5–12）。
 
+**—P77i 落地（flier 精灵画手 `$6368` 两腿接进帧：`Screen::flier_swing_pass`＋按腿独立闸门的 `FlierLegArt`；头号证据＝整页残差归零）**：
+P77h 清掉 debt 之后 foreign 是唯一剩下的账（41,445），其中 69.5% 是 flier 精灵。本批把它接进 `frame_body`，于是页面账本第一次**整页归零**：8 种子 × 120 帧 `tick_with_screen`，`debt == 0` 且 `foreign == 0`、`exact_frames == 120`——每一帧的整页 8 KiB 与机器逐字节相同（`print_page_drift_histograms` 现在 8 颗种子全打印 `{}`）。
+★**两腿各有独立闸门＝本批最容易答错的一条**：`$63AC lda $79`（旧 status）与 `$63DD lda $7A`（新 status）是两个独立分支，退休帧"只擦旧姿态"是机器常态。`flier_windows` 里那个 `status==0||old_status==0` 的合并门是**parity 测试**的口径，误用为绘制门会让域对退休帧回答"暗"而机器在擦精灵 ⇒ 鬼影。因此拆成 `flier_leg_ptr`（只算指针）＋ `flier_leg_art`（每腿按自己的 status 与自己的 x_pixel 开门），并把 drawer 放在 `update_fliers`**之前**（四个镜像 `$62A4/$62D8/$62EC/$62F9` 全在锁存之后、`jsr $6368` 在 `$6301`、速度积分在 `$6304+` ⇒ 帧内序＝drawer → motion）。
+★**画手自身带边界**：精灵＝10 行 × 4 页列＝40 字节，行计数不在任何表里，靠 `$6410 cpy #$26` 判**精灵内偏移**（Y 步长 4）收尾；8 个 store 每个前面都有 `cpy #$26/bcs` ⇒ **列 38/39 对本画手免疫**（与弹壳/破片的受保护列**不同源**，不可合并）；`iny` 是字节寄存器 ⇒ 列 254/255 被挡后滚到 0/1 **环绕写入**，clamp 是错的读法；行号 `ldx $7E lda $4D5E,X` 直索引＋每趟 `inc $7E` ⇒ 越表行走 `line_address_raw`、越页跳过。两腿全 `eor/sta`、无掩码无 `$7f` 清位 ⇒ 合起来自逆，同姿态跑一趟净零（实测 80 次 store、页面复原）。
+★**一次标签勘正改变了证据的口径**：行 5–12 从前记作"rotor"，实为**同一个 flier 精灵**画在最高波次行（`FLIER_ROWS[0]=$04`＋10 行＝4–13）。⇒ 本批之后，"仍未建模的画手（文本页/破坏者/真旋翼）"在这 8×120 帧里**没有字节**，它们的缺席**不再可测**——是开放项，不能读成"已证为 0"。同理，归零证的是"从精确起算帧起 120 帧不漂移"，不是冷页收敛、不是长程；反空转 `write_events >= 2_000` 因此保留。
+★**图指针是相邻两条字节表** `$641F`(lo)/`$6420`(hi) ⇒ 偶数 status 恰好成对（2→`$642A`、4→`$6542`、6→`$665A`、8→`$6772`）；`flier_bmp_off @ $6418`＝`40*x_pixel`。奇数 status 会跨读——未取证，开放项。记录布局 `$4345`（stride `$0A`）逐条复核为 `+0 old_status/+1 old_y/+2 old_x_column/+3 old_x_pixel/+4 status/+5 y/+6 x_column/+7 x_pixel/+8 x_velocity/+9 y_velocity`。
+门禁：**domain lib 336（331+5）**／**semantic lib 382 pass＋2 ignored（373+9）**／`golden`/`smoke`/`tape_digest` 各 1／fmt 净／clippy 两 crate 我名下 **0**／doc warnings **20**＝基线／`check_generated.sh` 两 OK。
+本批**不**证明：★奇数 status 指针语义；★文本页/破坏者/真旋翼只是本窗口无字节，仍域外；★`$5DDB` 底座初画与页外 RAM 真写照旧；★`domain_tick_frame_tests` 8 种子族仍 pageless；★整页一致只有 120 帧，长程与多阶段（text page／game over）未验。
+
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。
 

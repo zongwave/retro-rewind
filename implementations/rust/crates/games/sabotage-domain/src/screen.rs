@@ -87,7 +87,7 @@
 //! Out of the domain: which bytes the drawers actually wrote (that is what the
 //! erase/draw legs do, and they are still out) and whether `$7F` was armed.
 
-use crate::rules::{x_pixel_mask, x_pixel_to_column};
+use crate::rules::{x_pixel_mask, x_pixel_to_column, FLIER_SUB_IMAGE};
 use crate::score::Bcd16;
 
 /// `$2000` — the page's first byte. The machine reads it through the zero-page
@@ -435,6 +435,45 @@ pub const GUN_BASE_FIRST_COLUMN: u8 = 0x12;
 /// `$6C46 lda #$D5`, `$6C4D lda #$80`. They are **immediates in the code**, not
 /// RAM bytes, so unlike [`SCORE_GLYPHS`] they cannot drift at runtime.
 pub const GUN_BASE_MASKS: [u8; 3] = [0xaa, 0xd5, 0x80];
+
+/// `$6368`'s flier sprite is **10 rows of 4 page columns** = 40 bytes, which is
+/// [`FLIER_SUB_IMAGE`] read row-major. The row count is not a constant the
+/// routine stores anywhere: `$636A`/`$6373`/`$637C`/`$6385` read the four art
+/// bytes of a row through `($76),Y` with Y stepping 0..3, `sty $84` saves that
+/// stride, and the loop-exit test at `$6410` is `cpy #$26` on **the art offset**,
+/// so the walk stops at the first multiple of four reaching 38 — after row 9.
+pub const FLIER_ART_ROWS: usize = 10;
+
+/// `$63B2`/`$63BD`/`$63C8`/`$63D3` on the erase leg and
+/// `$63E3`/`$63EE`/`$63F9`/`$6404` on the draw leg: **every single byte store**
+/// in the flier drawer is preceded by `cpy #$26` / `bcs`, so a flier can never
+/// write page column 38 or 39.
+///
+/// This bound is the drawer's own and belongs to no other family. The shell and
+/// the shrapnel routines protect columns for their own reasons and at their own
+/// edges; merging them into one "protected column" rule would let a flier be
+/// drawn at a column the machine never draws it at (and the reverse), and the
+/// page would only show that where a sprite actually reaches the right edge.
+pub const FLIER_PAGE_COLUMN_LIMIT: u8 = 0x26;
+
+/// One flier leg's pose at the moment `$6368` merges it: where its 10x4 block
+/// lands, and which 40 art bytes to merge.
+///
+/// `art` is a resolved `$641F`/`$6418` window — the caller reads it out of RAM,
+/// because the pointer is `flier_addrs[status] + flier_bmp_off[x_pixel]` and
+/// neither table is domain state. The two legs use **different** poses and
+/// different art pointers, so a caller that hands one pose to both would draw a
+/// flier that never erases its own old pixels.
+#[derive(Clone, Copy, Debug)]
+pub struct FlierPose<'a> {
+    /// `$7E` (erase) / `$7F` (draw) at entry: the block's top row. The leg walks
+    /// down with `inc $7E` / `inc $7F`, one row per pass.
+    pub row: u8,
+    /// `$80` (erase) / `$81` (draw): the block's left page column.
+    pub column: u8,
+    /// The 40 art bytes, row-major, four per row.
+    pub art: &'a [u8; FLIER_SUB_IMAGE],
+}
 
 /// The two table addresses the pin test re-reads from the machine.
 pub const GUN_ROW_OFF_TABLE: u16 = 0x469d;
@@ -980,6 +1019,77 @@ impl Screen {
         written
     }
 
+    /// `$6368-$6417`: the flier's two sprite legs, in the machine's order —
+    /// erase the old pose, then draw the new one — both over the same
+    /// [`FLIER_ART_ROWS`] x 4 block.
+    ///
+    /// Both legs are plain `eor`/`sta` with **no colour mask and no `$7f`
+    /// clearing** (`$63B8`/`$63BA` and `$63E9`/`$63EB`), so unlike
+    /// [`Screen::shrapnel_pass`] the art reaches the page exactly as stored and
+    /// the merge is its own inverse. The legs are unrolled four columns deep and
+    /// each of the eight stores carries its own `cpy #$26` guard, which is what
+    /// [`FLIER_PAGE_COLUMN_LIMIT`] is for.
+    ///
+    /// `Option` is the machine's two gates, and they are **independent**: `$63AC
+    /// lda $79 / beq $63DD` closes only the erase leg and `$63DD lda $7A / beq
+    /// $640E` closes only the draw leg. So a retiring record (`status == 0`,
+    /// `old_status != 0`) erases without drawing, and a record the spawner just
+    /// filled draws without erasing — the two cases the shell and the shrapnel
+    /// parity tests do *not* distinguish, which is why this takes two poses
+    /// rather than one resolved sprite.
+    ///
+    /// Rows past [`HIRES_ROWS`] are not a panic, exactly as in
+    /// [`Screen::shrapnel_pass`]: `$6390`/`$6397` index the row tables with the
+    /// `$7E` byte and never range-check, so the leg walks off the table through
+    /// [`line_address_raw`]; a row whose address leaves the page merges into RAM
+    /// this page does not carry, and is skipped. Column arithmetic also wraps as
+    /// a byte register does — a leg starting at column 254 lands its last two
+    /// bytes at columns 0 and 1 of the same line, because `iny` rolls 255 to 0
+    /// and only *then* meets the `cpy #$26` guard.
+    ///
+    /// The return value is attribution, not a machine flag: how many page bytes
+    /// the two legs **stored to** — every store that passed the column guard and
+    /// landed on the page, including one whose art byte is zero, because the
+    /// 6502 runs `eor`/`sta` on those too. A leg fully guarded away, and a closed
+    /// gate, answer 0. It is deliberately *not* "how many bytes changed": the two
+    /// legs overlap whenever a flier moves less than four columns, and on a parity
+    /// surface an overlap cancels, so a leg can store 80 bytes and leave the page
+    /// exactly as it was. [`Screen::flier_swing_pass`]'s caller needs the store
+    /// count to know the drawer ran; whether the page moved is readable from the
+    /// page itself.
+    pub fn flier_swing_pass(
+        &mut self,
+        erase: Option<FlierPose<'_>>,
+        draw: Option<FlierPose<'_>>,
+    ) -> usize {
+        let mut stores = 0usize;
+        for pose in erase.into_iter().chain(draw) {
+            for (row_off, group) in pose.art.as_chunks::<4>().0.iter().enumerate() {
+                let offset = u8::try_from(row_off).expect("ten rows per flier sprite");
+                // `$639C inc $7E` / `$63AA inc $7F` step a byte register, so a
+                // block started near the bottom wraps exactly like the machine's.
+                let line = line_address_raw(pose.row.wrapping_add(offset));
+                for (k, &byte) in group.iter().enumerate() {
+                    let column = pose
+                        .column
+                        .wrapping_add(u8::try_from(k).expect("four page columns per row"));
+                    if column >= FLIER_PAGE_COLUMN_LIMIT {
+                        continue;
+                    }
+                    let addr = line.wrapping_add(u16::from(column));
+                    if !is_hires_address(addr) {
+                        // Past the line table the store still happens, into RAM
+                        // that is not this page; see `line_address_raw`.
+                        continue;
+                    }
+                    self.xor_draw(addr, &[byte]);
+                    stores += 1;
+                }
+            }
+        }
+        stores
+    }
+
     /// Wipe the page (the game's own init, and the fixture reset).
     pub fn clear(&mut self) {
         self.page = [0; HIRES_PAGE_SIZE];
@@ -1439,5 +1549,152 @@ mod tests {
             screen.page().iter().all(|&byte| byte == 0),
             "the pedestal survived its second draw"
         );
+    }
+
+    /// A fixture pose: ten rows of four non-zero bytes, so every store the legs
+    /// are allowed to make is a visible one.
+    fn flier_art() -> [u8; FLIER_SUB_IMAGE] {
+        std::array::from_fn(|k| 0x80 + k as u8)
+    }
+
+    /// The block is 10 rows x 4 page columns starting at the pose's own row and
+    /// column, the merge is a pure XOR, and re-merging the same pose is exactly
+    /// an erase: this is what lets the drawer clear a sprite without owning a
+    /// background.
+    #[test]
+    fn a_flier_pose_paints_ten_rows_and_cancels_itself() {
+        let art = flier_art();
+        let mut screen = Screen::new();
+        let pose = FlierPose {
+            row: 40,
+            column: 5,
+            art: &art,
+        };
+        assert_eq!(
+            screen.flier_swing_pass(None, Some(pose)),
+            FLIER_SUB_IMAGE,
+            "one open leg performs 10 x 4 stores"
+        );
+        let painted = screen.page().to_vec();
+        assert_eq!(
+            painted.iter().filter(|&&byte| byte != 0).count(),
+            FLIER_SUB_IMAGE,
+            "every art byte is non-zero, so every store must show"
+        );
+        for row in 0..FLIER_ART_ROWS {
+            let line = hires_line((40 + row) as u8);
+            for column in 0..4u16 {
+                let offset = usize::from(line - HIRES_PAGE_BASE) + usize::from(5 + column);
+                assert_eq!(
+                    painted[offset],
+                    art[row * 4 + usize::from(column)],
+                    "row {row} column {column} of the block"
+                );
+            }
+        }
+        // Erase leg at the same pose: back to a dark page, and still 40 stores.
+        let mut screen = Screen::from_page(&painted).expect("the painted page");
+        assert_eq!(screen.flier_swing_pass(Some(pose), None), FLIER_SUB_IMAGE);
+        assert!(
+            screen.page().iter().all(|&byte| byte == 0),
+            "re-merging the same pose must clear it byte for byte"
+        );
+    }
+
+    /// Each of the eight stores carries its own `cpy #$26`/`bcs`, so a block
+    /// reaching the right edge loses columns one byte at a time and a block
+    /// started at 38 or 39 never writes at all.
+    #[test]
+    fn fliers_leave_page_columns_38_and_39_alone() {
+        let art = flier_art();
+        let mut screen = Screen::new();
+        let pose = FlierPose {
+            row: 50,
+            column: 36,
+            art: &art,
+        };
+        assert_eq!(
+            screen.flier_swing_pass(Some(pose), None),
+            FLIER_ART_ROWS * 2,
+            "from column 36 only 36 and 37 pass the guard"
+        );
+        let line = usize::from(hires_line(50) - HIRES_PAGE_BASE);
+        for column in [36u16, 37] {
+            assert_ne!(screen.page()[line + usize::from(column)], 0);
+        }
+        for column in [38u16, 39] {
+            assert_eq!(
+                screen.page()[line + usize::from(column)],
+                0,
+                "column {column} is immune"
+            );
+        }
+        let mut screen = Screen::new();
+        let pose = FlierPose {
+            row: 50,
+            column: 38,
+            art: &art,
+        };
+        assert_eq!(
+            screen.flier_swing_pass(Some(pose), None),
+            0,
+            "a leg fully inside the immune pair stores nothing"
+        );
+        assert!(screen.page().iter().all(|&byte| byte == 0));
+    }
+
+    /// `iny` steps a byte register and the guard only ever sees the wrapped
+    /// value, so a leg started at column 254 rolls over and writes columns 0 and
+    /// 1 of the same line. Pinned because the alternative reading — clamp at the
+    /// table's edge — is what a careful reimplementation would write.
+    #[test]
+    fn a_flier_column_wraps_rather_than_clamping() {
+        let art = flier_art();
+        let mut screen = Screen::new();
+        let pose = FlierPose {
+            row: 60,
+            column: 254,
+            art: &art,
+        };
+        assert_eq!(
+            screen.flier_swing_pass(Some(pose), None),
+            FLIER_ART_ROWS * 2,
+            "254/255 are guarded away, then the roll to 0 and 1 passes"
+        );
+        let line = usize::from(hires_line(60) - HIRES_PAGE_BASE);
+        assert_eq!(screen.page()[line], art[2]);
+        assert_eq!(screen.page()[line + 1], art[3]);
+    }
+
+    /// Rows past the line table are not a panic and not a clamp: the walk keeps
+    /// indexing through [`line_address_raw`], and the rows whose address leaves
+    /// the page store into RAM this page does not carry.
+    #[test]
+    fn rows_past_the_line_table_store_off_this_page() {
+        let art = flier_art();
+        let mut screen = Screen::new();
+        let pose = FlierPose {
+            row: 188,
+            column: 4,
+            art: &art,
+        };
+        assert_eq!(
+            screen.flier_swing_pass(Some(pose), None),
+            4 * 4,
+            "rows 188-191 are the only page rows of a block started at 188; 192 and              past are off the page"
+        );
+        assert!(is_hires_address(line_address_raw(191)));
+        assert!(!is_hires_address(line_address_raw(192)));
+    }
+
+    /// A closed gate is not a dark sprite: it is no leg at all, and the frame
+    /// passes `None` for it. Two `None`s must leave the page untouched and report
+    /// zero stores, so a retiring record's erase leg cannot be silently replaced
+    /// by a draw leg that never ran.
+    #[test]
+    fn a_closed_gate_runs_no_leg_at_all() {
+        let mut screen = Screen::from_page(&[0xa5; HIRES_PAGE_SIZE]).expect("a full page");
+        assert_eq!(screen.flier_swing_pass(None, None), 0);
+        assert!(screen.page().iter().all(|&byte| byte == 0xa5));
     }
 }

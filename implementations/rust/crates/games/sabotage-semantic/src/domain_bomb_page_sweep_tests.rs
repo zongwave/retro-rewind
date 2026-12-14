@@ -29,7 +29,7 @@
 //!    operand on the dirty page — the residual is the shrapnel drawer the domain
 //!    does not model, not a redraw bug, so the erase identity itself is pinned here.
 use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, quiet_input, seed_bomber_wave};
-use crate::flier_windows::flier_bmp_windows;
+use crate::flier_windows::{flier_bmp_windows, flier_leg_art};
 use crate::{SemanticMachine, MAIN};
 use sabotage_domain::{
     hires_line, tick_with_screen, PageFrame, Screen, GUN_FIRST_COLUMN, GUN_FIRST_ROW, GUN_ROWS,
@@ -66,11 +66,19 @@ fn page_rows() -> Vec<Option<u16>> {
     rows
 }
 
-/// The P77h foreign ledger, per seed: differing page bytes over `SPAN` frames at
-/// addresses the domain's own painters never wrote. Total 41,445 (P77g: 44,070).
-/// This is a residual, not a floor — every drawer that enters the domain should
-/// shrink it, and the batch that shrinks it is expected to re-pin this table.
-const P77H_FOREIGN_BYTES: [usize; 8] = [4_563, 6_050, 5_179, 4_765, 4_563, 5_429, 6_543, 4_353];
+/// The foreign ledger's history, so the shape of the last three batches stays
+/// readable: **P77g 44,070 -> P77h 41,445 -> P77i 0**. Per seed at P77h it was
+/// `4,563 / 6,050 / 5,179 / 4,765 / 4,563 / 5,429 / 6,543 / 4,353`; P77i took
+/// 3,601 bytes per seed out of it (the flier drawer's own rows, 49-56) **and**
+/// the rest with it, because the band this file had been labelling "rotor,
+/// rows 5-12" was never the rotor: wave row 0 of [sabotage_domain::FLIER_ROWS]
+/// is $04, and a 10-row sprite hung there covers rows 4-13. One drawer owned
+/// both bands, and it is inside the frame now.
+///
+/// The table is gone rather than kept as eight zeros: the assertion below states
+/// zero directly, and a future painter that starts disagreeing should fail with a
+/// number in its face rather than a diff against an array of zeros.
+const _LEDGER_HISTORY: () = ();
 
 /// The eight-seed bomb wave with the page seeded once and then evolved by the
 /// domain: the state family closes, the first page is exact, and every byte of
@@ -98,7 +106,10 @@ fn page_carrying_frame_closes_the_bomb_contact_family() {
             let windows = flier_bmp_windows(&mut |addr| m.peek(addr), &snap.fliers);
             let before = page.page().to_vec();
             {
-                let mut frame_page = PageFrame::new(&mut page, &windows);
+                // The drawer's two art windows per slot, resolved the way `$6292` latches them
+                // (erase through the `old_*` mirror, draw through the live record).
+                let legs = flier_leg_art(&mut |addr| m.peek(addr), &snap.fliers);
+                let mut frame_page = PageFrame::new(&mut page, &windows, &legs);
                 tick_with_screen(&mut snap, &mut frame_page, quiet_input());
             }
             for (index, (was, now)) in before.iter().zip(page.page().iter()).enumerate() {
@@ -158,17 +169,27 @@ fn page_carrying_frame_closes_the_bomb_contact_family() {
             write_events >= 2_000,
             "seed {seed}: only {write_events} domain writes — a painter went missing"
         );
-        // The residual, pinned per seed instead of bounded. P77g measured
-        // 4,824 / 6,146 / 5,617 / 5,268 / 4,843 / 6,095 / 6,642 / 4,635 foreign
-        // bytes; the pedestal pass took 2,625 off the total (44,070 -> 41,445).
-        // A painter that lands differently moves these numbers and has to answer
-        // for the move here.
+        // P77i's claim, and the reason this file exists: with the flier drawer
+        // $6368 hung in the frame there is **no residual left at all** on these
+        // eight seeds - neither debt (a byte the domain wrote that the machine
+        // overruled, asserted zero above) nor foreign (a byte the machine wrote
+        // that the domain never paints). With the snapshot diff already required
+        // empty, that makes every one of the SPAN frames byte-exact, which is the
+        // first time this sweep can say it. Read the scope with care: the page is
+        // seeded from the machine's RAM at frame 0 and evolved by the domain
+        // alone from there, so what is proven is *no drift from an exact start
+        // over 120 frames*, not convergence from a cold page, and not any phase
+        // these seeds never reach (the text page, game over, the saboteur's own
+        // walk, or a rotor drawer that would own rows if one ever drew there).
         assert_eq!(
-            foreign_bytes, P77H_FOREIGN_BYTES[seed as usize],
-            "seed {seed}: the foreign residual moved off the P77h ledger"
+            foreign_bytes, 0,
+            "seed {seed}: foreign page bytes remain, owned by a drawer the domain does not model"
         );
-        assert_eq!(first_diff, Some(1), "seed {seed}");
-        assert_eq!(exact_frames, 1, "seed {seed}");
+        assert_eq!(first_diff, None, "seed {seed}: the page drifted");
+        assert_eq!(
+            exact_frames, SPAN,
+            "seed {seed}: only {exact_frames} of {SPAN} frames were byte-exact"
+        );
     }
 }
 
@@ -190,7 +211,10 @@ fn the_reshoot_page_oracle_blames_only_the_explode_overlay() {
         let before_page = machine_page(&m);
         let windows = flier_bmp_windows(&mut |addr| m.peek(addr), &snap.fliers);
         {
-            let mut frame_page = PageFrame::new(&mut page, &windows);
+            // The drawer's two art windows per slot, resolved the way `$6292` latches them
+            // (erase through the `old_*` mirror, draw through the live record).
+            let legs = flier_leg_art(&mut |addr| m.peek(addr), &snap.fliers);
+            let mut frame_page = PageFrame::new(&mut page, &windows, &legs);
             tick_with_screen(&mut snap, &mut frame_page, quiet_input());
         }
         m.run_frame(400_000);
@@ -217,7 +241,10 @@ fn the_reshoot_page_oracle_blames_only_the_explode_overlay() {
             let pre_timer = snap.exploding_gun_counter;
             let windows = flier_bmp_windows(&mut |addr| m.peek(addr), &snap.fliers);
             {
-                let mut frame_page = PageFrame::new(&mut page, &windows);
+                // The drawer's two art windows per slot, resolved the way `$6292` latches them
+                // (erase through the `old_*` mirror, draw through the live record).
+                let legs = flier_leg_art(&mut |addr| m.peek(addr), &snap.fliers);
+                let mut frame_page = PageFrame::new(&mut page, &windows, &legs);
                 tick_with_screen(&mut snap, &mut frame_page, quiet_input());
             }
             let reloads = pre_timer == 0 && snap.exploding_gun_counter == 0x63;
@@ -346,7 +373,10 @@ fn print_page_drift_histograms() {
             let windows = flier_bmp_windows(&mut |addr| m.peek(addr), &snap.fliers);
             let before = page.page().to_vec();
             {
-                let mut frame_page = PageFrame::new(&mut page, &windows);
+                // The drawer's two art windows per slot, resolved the way `$6292` latches them
+                // (erase through the `old_*` mirror, draw through the live record).
+                let legs = flier_leg_art(&mut |addr| m.peek(addr), &snap.fliers);
+                let mut frame_page = PageFrame::new(&mut page, &windows, &legs);
                 tick_with_screen(&mut snap, &mut frame_page, quiet_input());
             }
             for (index, (was, now)) in before.iter().zip(page.page().iter()).enumerate() {
