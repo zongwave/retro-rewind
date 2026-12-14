@@ -2,6 +2,8 @@
 *.po
 *.dsk
 *.nib
+*.do
+*.DO
 *.zip
 # HGR 画廊成品（构建期可再生成）
 gallery/
