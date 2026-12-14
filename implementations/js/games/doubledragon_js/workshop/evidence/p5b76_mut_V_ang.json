@@ -1,0 +1,26 @@
+{
+ "spec": {
+  "f": 3797,
+  "slot": 0,
+  "mode": "to1"
+ },
+ "poke": {
+  "f": 3797,
+  "slot": 0,
+  "addr": "$43",
+  "pre": 18,
+  "post": 146,
+  "inert": 0,
+  "win": 1,
+  "rEventS": 4972,
+  "pokePh": "ph$18084",
+  "pokeOp": "lda $43,X（执行前写入）",
+  "restore": {
+   "restorePh": "ph$18086",
+   "restoreOp": "bpl $180a3（执行前写回）",
+   "cur": 146,
+   "clobber": 0,
+   "intrInside": 0
+  }
+ }
+}

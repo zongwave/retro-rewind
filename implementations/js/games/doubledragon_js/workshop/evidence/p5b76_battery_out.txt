@@ -1,0 +1,5 @@
+  M16_vacuous      VACUOUS  []
+  M17_badspec      THROW    []
+  M18_nomiss       THROW    []
+TOTAL {'CAUGHT': 16, 'VACUOUS': 1, 'THROW': 2}
+电池红在判据集合≠指定集合的条目数= 0

@@ -1,0 +1,87 @@
+--- a/tools/window_valuesrc.js
++++ b/tools/p5b76_bit7_intervene.js
+@@ -1,4 +1,27 @@
+ "use strict";
++/* P5b76 定点干预实验（因果层 L3；**只用于定机制，不作为 golden 的一部分**）。
++ * 本文件＝tools/window_valuesrc.js（P5b70 已发表采集器）的**最小改动拷贝**：
++ *   差异全集钉在 evidence/p5b76_tool_diff.txt；不带 --mut 时 stdout／--json／--jsonl 三件
++ *   与 P5b70 入库事件流逐字节相同（sha256＝evidence/p5b75_checksums.txt 的 input: 行）——
++ *   这条「拷贝没改坏机器」的自证是本批所有干预读数的地基。
++ * 只答一条问题：在 C12 路由决策点**单变量**翻 $43,x 的 bit7，路由是否随之翻转（正反两向）。
++ *   P5b75 只到 L1/L2（静态机制＋动态全集一致＋逐笔预测，无干预）；本批补 L3。
++ * 干预点（P5b75 §③ 静态腿）：
++ *   ph$18084 `lda $43,X` **执行前**翻位 → ph$18086 `bpl $180a3` **执行前**还原。
++ *   还原点在 handler 入口之前 ⇒ handler 拿到的是原样的状态向量，唯一差异只剩 bpl 的分支方向；
++ *   一次 poke 只作用一趟（还原就在紧邻的下一条指令），即便同帧该槽有多趟也不会串台。
++ * 观测口径三条（写死在码里防止误读）：
++ *   ① 本 hook 装在本文件全部采集 hook **之后** ⇒ 包在最外层先跑 ⇒ R 事件记的是机器真正读到的值。
++ *   ② 还原先于 ph$180a0 的开窗 hook ⇒ 窗口对象的 raw7 记的是还原后的现场；但 O/X 事件只带 idx，
++ *      低 7 位不受翻位影响 ⇒ 事件流里不产生口径残差（现场证人另记在 mutlog.restore）。
++ *   ③ consumeRoute 的 pending.i43 消费判据拿 RAM 现值比对 ⇒ 干预那一趟会少一次 "R" 消费标记。
++ *      这是观察通道的记账副作用、不是机器行为 ⇒ witness 把 consumed 字段排除在事件同一性之外。
++ * 用法:
++ *   node tools/p5b76_bit7_intervene.js --band 0 --frames 6000 \
++ *        --json /tmp/p76/baseline.json --jsonl /tmp/p76/baseline.jsonl
++ *   node tools/p5b76_bit7_intervene.js --band 0 --mut 3760:0:to0 --json ... --jsonl ... \
++ *        --mutlog /tmp/p76/U_land.json
++ * 进程纪律沿用 P5b10：一个进程只起一个 Machine，跑完 dump 成文件，基线与干预腿分进程比较。*/
+ /* P5b70 取证（一）：窗口内运动参数写的「取值来源」逐例归属＋写后流向（纯取证，零规则落地：
+  * 不命名 R-MOVE-2／R-MOVE-3，不接 Game::tick()，implementations/rust/** 零改动，
+  * golden／idiom／契约／已发表判据工具一字未动，sabotage 区零改动零 stage）。
+@@ -40,6 +63,13 @@
+ const H5=(n)=>"ph$"+Number(n).toString(16).padStart(5,"0");
+ const H4=(n)=>"$"+Number(n).toString(16).padStart(4,"0");
+ const H2=(n)=>"$"+Number(n).toString(16).padStart(2,"0");
++/* ── P5b76 干预规格：--mut 帧:槽:to1|to0；不带 --mut 时与 P5b70 采集器逐字节等价 ───────── */
++const MUTSPEC=(()=>{ const v=arg("--mut",null); if(v===null||v==="") return null;
++  const mm=/^(\d+):(\d+):(to1|to0)$/.exec(String(v).trim());
++  if(!mm) throw new Error("--mut 需 帧:槽:to1|to0 实得 "+v);
++  return {f:+mm[1],slot:+mm[2],mode:mm[3]}; })();
++const MUTLOG={spec:MUTSPEC,poke:null};
++let mutAssert=null;
+ /* ── 机器 ─────────────────────────────────────────────────────────────────── */
+ const {Machine}=require(path.join(W,"boards/dd2/machine.js"));
+ const ours=new Machine(require("./rom_image.js").readRom([]));
+@@ -393,6 +423,27 @@
+       if(fk) bump(fk,S.fk); }
+   }
+   return ow(addr,value); };
++/* ── P5b76 干预腿（装在全部采集 hook 之后 ⇒ 最外层先跑，见文件头口径①）──────────────── */
++if(MUTSPEC){
++  const a=0x43+MUTSPEC.slot;
++  let done=false, restored=false, intr0=0;
++  hook2(ST.head12,(c)=>{ const x=c.x&0xff;
++    if(done||frame!==MUTSPEC.f||x!==MUTSPEC.slot) return;
++    const pre=m[a]&0xff, post=(MUTSPEC.mode==="to1")?((pre|0x80)&0xff):((pre&0x7f)&0xff);
++    m[a]=post; intr0=nmiEnter+irqEnter; done=true;
++    MUTLOG.poke={f:frame,slot:x,addr:H2(a),pre,post,inert:(pre===post)?1:0,
++      win:inWin(frame)?1:0,rEventS:seq,
++      pokePh:H5(ST.head12),pokeOp:"lda $43,X（执行前写入）"}; });
++  hook2(ST.bpl12,()=>{ if(!done||restored) return;
++    const cur=m[a]&0xff, P=MUTLOG.poke;
++    P.restore={restorePh:H5(ST.bpl12),restoreOp:"bpl $180a3（执行前写回）",cur,
++      clobber:(cur!==P.post)?1:0,intrInside:(nmiEnter+irqEnter)-intr0};
++    m[a]=P.pre; restored=true; });
++  mutAssert=()=>{ if(!done) throw new Error("干预没命中：帧 "+MUTSPEC.f+" 槽 "+MUTSPEC.slot
++      +" 上 ph$18084 从未带着 X="+MUTSPEC.slot+" 到站 ⇒ 选站与事件流不符，本次读数作废");
++    if(!restored) throw new Error("干预没还原：poke 之后 ph$18086 未执行 ⇒ 机器带着改写位继续跑，读数作废");
++    if(!MUTLOG.poke.restore) throw new Error("mutlog 缺 restore 现场"); };
++}
+ /* ── 跑带 ─────────────────────────────────────────────────────────────────── */
+ const tapeDoc=JSON.parse(fs.readFileSync(path.join(W,"tapes/"+TAPE+".json"),"utf8"));
+ const pokes=new Map((tapeDoc.pokes||[]).map((p)=>[p.frame,p.writes]));
+@@ -400,6 +451,7 @@
+   ours.bus.setButtons(1,(f<tapeDoc.frames.length?tapeDoc.frames[f]:0)|0);
+   const pk=pokes.get(f); if(pk) for(const [a,v] of pk) m[a]=v;
+   ours.frame(); }
++if(mutAssert) mutAssert();   // P5b76：poke 必须命中且必须还原，否则本次读数作废
+ WSTAT.unclosedAtEnd=wstack.length;
+ /* 站点 consumed 分布在 siteRows 构造处现算（consumed 字段在跑带期间被消费/换人事件逐笔改写）*/
+ /* ── 跨批证人：windows 汇总必须与已入库 p5b69 逐带钉档逐字段相等 ───────────── */
+@@ -488,3 +540,6 @@
+ L.sort((a,b)=>{ const A=JSON.parse(a), B=JSON.parse(b);
+   return A.s!==B.s ? A.s-B.s : RANK[A.t]-RANK[B.t]; });
+   fs.writeFileSync(arg("--jsonl"),L.join("\n")+"\n"); }
++/* P5b76 输出：mutlog 单独成档；缺省腿（无 --mut）的 stdout 与 P5b70 逐字节相同。*/
++if(arg("--mutlog")) fs.writeFileSync(arg("--mutlog"),JSON.stringify(MUTLOG,null,1));
++if(MUTLOG.spec) console.log("MUT "+JSON.stringify(MUTLOG.poke));

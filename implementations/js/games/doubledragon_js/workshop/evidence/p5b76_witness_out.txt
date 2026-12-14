@@ -1,0 +1,8 @@
+A 拷贝保真：基线 jsonl/json 与 P5b70 钉档 两件 sha256 全 SAME（干预读数才有地基）
+  U_land   f3760 s0 to0  读 raw 0x99→0x19  窗口 1→0 rts_lander_82f4  窗口体 V +0  残差 前0/同帧2/后0  θ 对 0  meta69非空
+  V_land   f3758 s0 to1  读 raw 0x19→0x99  窗口 0→1 rts_lander_82f4  窗口体 V +0  残差 前0/同帧2/后0  θ 对 0  meta69非空
+  U_ang    f3360 s0 to0  读 raw 0x92→0x12  窗口 1→0 typepos_jsr_stub_8283  窗口体 V -1  残差 前0/同帧3/后0  θ 对 0  meta69非空
+  V_ang    f3797 s0 to1  读 raw 0x12→0x92  窗口 0→1 typepos_jsr_stub_8283  窗口体 V +1  残差 前0/同帧3/后6  θ 对 1  meta69非空
+  N_inert  f3758 s0 to0  读 raw 0x19→0x19  窗口 0→0 -  窗口体 V +0  残差 前0/同帧0/后0  θ 对 0  meta69空
+FAILtags= []
+FAIL= 0
