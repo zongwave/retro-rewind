@@ -20,7 +20,8 @@
 use crate::SemanticMachine;
 use sabotage_domain::{
     hires_line, update_paras, update_paras_with_page, Bcd16, Para, ParaWorld, Screen, Shrapnel,
-    GROUND_COLUMNS, HIRES_PAGE_BASE, HIRES_PAGE_SIZE, PARA_SLOTS, SHRAPNEL_SLOTS,
+    GROUND_COLUMNS, HIRES_PAGE_BASE, HIRES_PAGE_SIZE, PARA_BODY_ROW_OFFSET, PARA_SLOTS,
+    SHRAPNEL_SLOTS,
 };
 
 const SENTINEL: u16 = 0x02ff;
@@ -463,6 +464,143 @@ fn the_collateral_spray_row_uses_the_pre_dig_height() {
             machine_page.as_slice(),
             screen.page(),
             "height {height}: the whole 8 KiB page"
+        );
+    }
+}
+
+/// P95b: the SafeLanding latch at `$4B76`-`$4B78` decides what the **last** paint
+/// of a landing pass looks like.
+///
+/// A chute record that reaches its column's stop row takes the `$4B6B` leg: the
+/// pair `$6CD5/$6CD6` is silenced (`$4B6D`/`$4B70`), the ground column is raised
+/// (`$4B73`), and `$4B76-$4B78` stores `$FF` into the draw latch. So the frame's
+/// own draw leg (`$4B97`) paints the **no-chute body** at the stop row — six rows
+/// starting `PARA_BODY_ROW_OFFSET` below it — and not the ten-row canopy the
+/// record fell with. Both legs share the erase: the `$4B7A` erase runs first, at
+/// `old_y`, and clears the canopy drawn one row above.
+///
+/// The three heights put the landed body at different depths, so a reading that
+/// mixed up the latch (`pre_status` instead of `$FF` — a ten-row canopy at the
+/// stop row) or dropped the paint entirely (the `$4BB1` delay branch, which is
+/// what the **free-fall** leg takes via its `$00` store) both show up red here,
+/// not just as a row offset.
+#[test]
+fn a_safe_landing_erases_its_chute_and_paints_the_landed_body() {
+    /// `(the height the record found, its column's stop row)`.
+    const CASES: [(u8, u8); 3] = [(0, 0xb4), (2, 0xaa), (4, 0xa0)];
+    const COLUMN: u8 = 30;
+    /// How many chute frames the descent needs: the record starts four rows
+    /// above its stop row and the chute descends one row per pass (`$4AF9`).
+    const DESCENT_FRAMES: u32 = 6;
+
+    for (height, stop_row) in CASES {
+        let mut slots = inactive_slots();
+        slots[0] = Para {
+            // A countdown-free chute status: stays `6`, so every frame of the
+            // descent draws the canopy and the landing branch takes the
+            // `(pre_status as i8) >= 0` SafeLanding side.
+            status: 6,
+            old_status: 6,
+            x: COLUMN,
+            y: stop_row - 4,
+            old_y: stop_row - 5,
+        };
+        let mut world = LandingWorld::new();
+        world.ground[usize::from(COLUMN)] = height;
+
+        let mut m = SemanticMachine::new();
+        seed_paras(&mut m, &slots);
+        world.seed_machine(&mut m);
+        for addr in HIRES_PAGE_BASE..HIRES_PAGE_BASE + HIRES_PAGE_SIZE as u16 {
+            m.poke(addr, 0);
+        }
+
+        let mut expected = slots;
+        let mut screen = Screen::new();
+        let mut landing: Option<(u32, Vec<u8>)> = None;
+        for frame in 0..DESCENT_FRAMES {
+            run_routine(&mut m);
+            let page: Vec<u8> = (HIRES_PAGE_BASE..HIRES_PAGE_BASE + HIRES_PAGE_SIZE as u16)
+                .map(|addr| m.peek(addr))
+                .collect();
+            update_paras_with_page(&mut expected, &mut world.para_world(), &mut screen);
+            assert_eq!(
+                read_paras(&m),
+                expected,
+                "height {height} frame {frame}: para records"
+            );
+            world.assert_matches(&m, &format!("height {height} frame {frame}"));
+            assert_eq!(
+                page.as_slice(),
+                screen.page(),
+                "height {height} frame {frame}: the whole 8 KiB page"
+            );
+            if expected[0].status == 0 {
+                assert_eq!(
+                    expected[0].y,
+                    stop_row + 1,
+                    "height {height}: post-motion y"
+                );
+                landing = Some((frame, page));
+                break;
+            }
+        }
+        let (frame, page) = landing.unwrap_or_else(|| panic!("height {height}: never landed"));
+
+        // The leg's own signature, read off the machine, not off the domain.
+        assert_eq!(
+            [m.peek(SOUND_NUM), m.peek(SOUND_CTR)],
+            [0, 0],
+            "height {height}: the SafeLanding pair ($4B6D/$4B70)"
+        );
+        assert_eq!(
+            m.peek(GROUND_BASE + u16::from(COLUMN)),
+            height + 1,
+            "height {height}: the ground the leg raised ($4B73)"
+        );
+        assert_eq!(
+            world.ground[usize::from(COLUMN)],
+            height + 1,
+            "height {height}: domain ground after the leg"
+        );
+
+        // The shape of the last paint, taken over the **whole** page: a
+        // SafeLanding moves no score and spawns no fragment, so the only bytes
+        // that may be lit are the six body cells, four rows below the stop row.
+        // A `$4B76` latch read as the record's own status would light ten canopy
+        // rows from the stop row instead; read as the free fall's `$00`, the
+        // page would come back empty.
+        let lit: Vec<(u8, u8)> = (0u8..192)
+            .flat_map(|row| (0u8..40).map(move |column| (row, column)))
+            .filter(|&(row, column)| {
+                let addr = usize::from(hires_line(row) + u16::from(column) - HIRES_PAGE_BASE);
+                page[addr] != 0
+            })
+            .collect();
+        assert_eq!(
+            lit,
+            (stop_row - 5..stop_row + PARA_BODY_ROW_OFFSET + 6)
+                .map(|row| (row, COLUMN))
+                .collect::<Vec<(u8, u8)>>(),
+            "height {height} frame {frame}: the lit cells of the whole page after the landing"
+        );
+
+        // The landed body is terrain: the next pass finds an inactive record,
+        // whose erase leg has no drawer (`$4BB1`'s status-0 branch), so the page
+        // must not move.
+        run_routine(&mut m);
+        let after: Vec<u8> = (HIRES_PAGE_BASE..HIRES_PAGE_BASE + HIRES_PAGE_SIZE as u16)
+            .map(|addr| m.peek(addr))
+            .collect();
+        update_paras_with_page(&mut expected, &mut world.para_world(), &mut screen);
+        assert_eq!(
+            screen.page(),
+            after.as_slice(),
+            "height {height}: the domain's page after the frame following the landing"
+        );
+        assert_eq!(
+            after, page,
+            "height {height}: the frame after a SafeLanding redrew the landed body"
         );
     }
 }
