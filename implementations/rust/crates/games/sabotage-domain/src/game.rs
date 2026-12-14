@@ -43,6 +43,7 @@ use crate::restart::{
 use crate::score::Bcd16;
 use crate::screen::{BombDrawLog, Screen};
 use crate::state::DomainSnapshot;
+use crate::text::TextPage;
 
 /// One game session: the world a frame acts on, **owned**.
 ///
@@ -55,6 +56,17 @@ use crate::state::DomainSnapshot;
 pub struct Game {
     snapshot: DomainSnapshot,
     page: Screen,
+    /// The 40-column text page, when this session has one to show.
+    ///
+    /// `Some` only for a session opened at the **attract** boundary, because that
+    /// is the one place the machine prints the page: `$6D8C` has exactly one
+    /// caller, a `JSR` at `$402C` in warm init, and neither the frame body nor the
+    /// restart path calls it. A session adopted mid-game by [`Game::new`] therefore
+    /// reports `None` — on the machine that page still holds the title screen as
+    /// printed at boot, including the score digits as they read *then*, which no
+    /// mid-game snapshot can reconstruct. That staleness is a machine fact, pinned
+    /// by `sabotage-semantic`'s `domain_title_screen_tests`.
+    text: Option<TextPage>,
 }
 
 /// What the opening frame reads from the outside world.
@@ -78,7 +90,11 @@ impl Game {
     /// Open a session on a snapshot and a page - in practice the state a booted
     /// machine holds at a frame boundary.
     pub fn new(snapshot: DomainSnapshot, page: Screen) -> Self {
-        Self { snapshot, page }
+        Self {
+            snapshot,
+            page,
+            text: None,
+        }
     }
 
     /// The machine's **attract** boundary, authored by the domain: an empty
@@ -99,15 +115,33 @@ impl Game {
     /// genuinely inherits rather than computes, and the reason it is an
     /// argument instead of a constant. It is not drawn *here* - at this
     /// boundary the machine's HIRES page is dark, and the score board lives on
-    /// the text page (`$0400-$07FF`), which the domain does not model.
+    /// the text page (`$0400-$07FF`) — which P82a put into the domain: this call
+    /// prints `$6D8C`'s screen into [`Game::text`], and
+    /// `domain_title_screen_tests` checks all 960 displayed cells against the
+    /// machine.
     pub fn attract(high_score: Bcd16) -> Self {
+        let snapshot = DomainSnapshot {
+            high_score,
+            ..DomainSnapshot::default()
+        };
+        let mut text = TextPage::new();
+        text.print_title(snapshot.score, snapshot.high_score);
         Self {
-            snapshot: DomainSnapshot {
-                high_score,
-                ..DomainSnapshot::default()
-            },
+            snapshot,
             page: Screen::default(),
+            text: Some(text),
         }
+    }
+
+    /// The text page this session shows, if it has one.
+    ///
+    /// See the field docs: authored at the attract boundary ([`Game::attract`],
+    /// [`Game::opening`]), `None` for a session [`Game::new`] adopted from a
+    /// mid-game snapshot. Nothing in a frame writes it — the machine's page is the
+    /// boot-time title screen for the whole life, which is why carrying it costs no
+    /// per-frame work.
+    pub fn text(&self) -> Option<&TextPage> {
+        self.text.as_ref()
     }
 
     /// The first frame boundary of a fresh game, produced without a board.

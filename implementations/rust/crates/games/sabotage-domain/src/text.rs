@@ -29,11 +29,14 @@
 //! `sabotage-semantic::domain_text_page_tests` pins both the in-row and the
 //! spilling cases.
 //!
-//! Not modelled here, on purpose: `$6D8C print_title` (it calls these routines
-//! internally rather than through the dispatch, so it needs its own witness and its
-//! inline strings as data) and the `$7A/$7B` cursor, which is a **code-stream**
+//! Not modelled here, on purpose: the `$7A/$7B` cursor, which is a **code-stream**
 //! address — the domain takes the string as bytes instead, so those two zero-page
 //! bytes are deliberately absent from this object.
+//!
+//! P82a added the caller this module was missing: [`crate::title`] holds
+//! `$6D8C`'s script as data and [`TextPage::print_title`] replays it, so the title
+//! and attract screen is now authored here rather than being something only the
+//! machine could produce.
 
 /// `$0400`: the first byte of the text page.
 pub const TEXT_PAGE_BASE: u16 = 0x0400;
@@ -206,6 +209,60 @@ impl TextPage {
         }
         spilled.extend(self.print_digit(lo & 0x0F));
         spilled
+    }
+
+    /// Fill one text row's own [`TEXT_COLS`] bytes with `glyph`, walking columns from
+    /// 39 down to 0 - the shape of `$6D9C`'s `DEY`/`BPL` loop, which is `$6D8C`'s
+    /// screen clear (see [`crate::title`]).
+    ///
+    /// Deliberately not `output_char` in a loop: the fill stores `($76),Y` with the
+    /// row address loaded straight out of `$71A3/$71A4`, so it neither reads nor
+    /// moves `$78`, and 40 bytes from a table row base cannot leave the page.
+    /// Returns `false` for a row the table does not cover, writing nothing.
+    pub fn fill_row(&mut self, row: u8, glyph: u8) -> bool {
+        if row >= TEXT_ROWS {
+            return false;
+        }
+        let base = usize::from(text_line_addr(row) - TEXT_PAGE_BASE);
+        self.bytes[base..base + usize::from(TEXT_COLS)].fill(glyph);
+        true
+    }
+
+    /// The page as the display shows it: the 24 rows × [`TEXT_COLS`] columns of the
+    /// row table, in display order (row 0 first).
+    ///
+    /// That is 960 of the page's 1,024 bytes. `apple2-machine`'s `render_text`
+    /// (`crates/machine/apple2-machine/src/video.rs:103`) reads exactly these and
+    /// no others, which is why [`TextPage::off_screen`] exists: a front end that
+    /// wants to draw what an Apple II drew asks for this, not for the raw page.
+    pub fn displayed(&self) -> [u8; crate::title::DISPLAYED_CELLS] {
+        let mut out = [0u8; crate::title::DISPLAYED_CELLS];
+        for row in 0..TEXT_ROWS {
+            let base = usize::from(text_line_addr(row) - TEXT_PAGE_BASE);
+            let start = usize::from(row) * usize::from(TEXT_COLS);
+            out[start..start + usize::from(TEXT_COLS)]
+                .copy_from_slice(&self.bytes[base..base + usize::from(TEXT_COLS)]);
+        }
+        out
+    }
+
+    /// The bytes of `$0400-$07FF` that **no** row of `$71A3` covers: 8 bytes at the
+    /// end of each of the page's eight 128-byte bands, 64 in all.
+    ///
+    /// The hardware never shows them and no address the printing routines can form
+    /// reaches them — a row base plus a column of at most 40 stops short of the
+    /// next band, so even [`TextPage::output_char`]'s worst spill walks into
+    /// another row, not here. They are the only part of the page this model can
+    /// hold but not author, so they are readable separately rather than folded into
+    /// [`TextPage::displayed`].
+    pub fn off_screen(&self) -> [u8; crate::title::OFF_SCREEN_BYTES] {
+        let mut out = [0u8; crate::title::OFF_SCREEN_BYTES];
+        for (band, group) in out.chunks_mut(8).enumerate() {
+            for (tail, cell) in group.iter_mut().enumerate() {
+                *cell = self.bytes[usize::from(0x78 + band as u16 * 0x80 + tail as u16)];
+            }
+        }
+        out
     }
 
     /// `$7166`: point at `row`/`column`, then print bytes until the first `$00`.

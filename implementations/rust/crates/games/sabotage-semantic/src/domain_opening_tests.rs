@@ -26,13 +26,19 @@
 //!    through the device ports from that self-authored first boundary, 600
 //!    frames hold the whole 8 KiB page and every field.
 //!
-//! What this module does **not** prove: the attract *screen* is not modelled —
-//! at this boundary the machine has lit nothing on HIRES, so darkness is all
-//! there is to agree on, and the text page (`$0400-$07FF`), where the score
-//! board lives, is not in the domain at all. And a life opened this way does
-//! not end on its own inside 600 frames: with no board injected nothing destroys
-//! the gun, so the end-of-life exit stays [`crate::domain_device_ride_tests`]
-//! ground (which injects a bomber wave to get one).
+//! What this module does **not** prove: a life opened this way does not end on its
+//! own inside 600 frames — with no board injected nothing destroys the gun, so the
+//! end-of-life exit stays [`crate::domain_device_ride_tests`] ground (which injects
+//! a bomber wave to get one).
+//!
+//! 【P82a】the first item of this list used to read "the attract *screen* is not
+//! modelled … the text page (`$0400-$07FF`), where the score board lives, is not in
+//! the domain at all". That is no longer true: `sabotage-domain` carries the text
+//! page (`text.rs`), `$6D8C`'s script (`title.rs`) and prints it from
+//! [`Game::attract`], and `domain_title_screen_tests` compares all 960 displayed
+//! cells — plus `$78`/`$7E` — against the machine at this same boundary, with the
+//! fused layer both on and off. What stays as it was: at this boundary the machine
+//! has lit nothing on HIRES, so darkness is all there is to agree on there.
 
 use crate::domain_device_ride_tests::scripted_key;
 use crate::domain_ground_band_tests::page_of;

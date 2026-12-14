@@ -25,14 +25,21 @@
 //!    string, a byte that already carries bit 7, and a run long enough to spill into
 //!    the next band.
 //!
-//! What this module does **not** prove: `$6D8C print_title` is still unmodelled — it
-//! calls the routines above *internally* (Rust calls inside one dispatch arm), so a
-//! dispatch-level witness cannot see those visits, and its inline strings would have
-//! to enter the domain as data; nothing here puts a text write inside `Game::tick`,
-//! so no frame of gameplay draws text yet; `$7A/$7B`, the string cursor the machine
-//! keeps in the **caller's instruction stream**, is deliberately not modelled (the
-//! domain is handed bytes instead), so those two zero-page bytes are excluded from
-//! the comparisons below.
+//! What this module does **not** prove: nothing here puts a text write inside
+//! `Game::tick`, so no frame of gameplay draws text; `$7A/$7B`, the string cursor
+//! the machine keeps in the **caller's instruction stream**, is deliberately not
+//! modelled (the domain is handed bytes instead), so those two zero-page bytes are
+//! excluded from the comparisons below; and the page's **author census** is still
+//! open — the four routines above are proved equal to the machine, and P82a proved
+//! one caller of them, not that nothing else writes `$0400-$07FF`.
+//!
+//! 【P82a】this list used to lead with "`$6D8C print_title` is still unmodelled". It
+//! is now: `sabotage-domain`'s `title.rs` carries the routine's script, its 24
+//! inline strings having entered the domain as data, and
+//! `domain_title_screen_tests` checks the whole screen the machine prints with the
+//! fused layer on and off. The reason it needed its own witness is the one named
+//! here — `print_title` calls these routines *internally* (Rust calls inside one
+//! dispatch arm), so a dispatch-level witness never sees those visits.
 
 use crate::SemanticMachine;
 use sabotage_domain::{text_line_addr, TextPage, TEXT_PAGE_BASE, TEXT_PAGE_SIZE, TEXT_ROWS};

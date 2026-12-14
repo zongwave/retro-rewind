@@ -29,6 +29,7 @@ pub mod sound;
 pub mod spawn;
 pub mod state;
 pub mod text;
+pub mod title;
 pub mod updates;
 
 pub use clock::{
@@ -86,6 +87,9 @@ pub use state::{
 pub use text::{
     text_line_addr, TextPage, DIGIT_GLYPH_OFFSET, TEXT_COLS, TEXT_PAGE_BASE, TEXT_PAGE_SIZE,
     TEXT_ROWS,
+};
+pub use title::{
+    ScoreSlot, TitleOp, DISPLAYED_CELLS, OFF_SCREEN_BYTES, TITLE_CLEAR_GLYPH, TITLE_OPS,
 };
 pub use updates::{
     bomb_detonation_step, bomb_frame_with_screen, bomb_frame_with_screen_and_scan,
