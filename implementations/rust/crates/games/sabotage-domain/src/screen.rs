@@ -1362,7 +1362,11 @@ impl Screen {
     /// five-row frame) actually produces; P77g found it by hanging the legs in a
     /// frame and letting eight natural seeds run. A left column of 39 is
     /// **not** a panic either: the right byte lands at `line + 40`, inside the
-    /// page like any other byte (same law as [`Self::bomb_pass`]).
+    /// page like any other byte (same law as [`Self::bomb_pass`]). Neither is a
+    /// left column of 255, which a burst spawned at a retiring flier's own
+    /// column really produces: the column byte steps 255→0, so the right byte
+    /// lands at **column 0 of the same line** and the whole leg stays on-page
+    /// (P93b, `a_leg_at_column_255_wraps_into_its_own_line`).
     pub fn shrapnel_pass(&mut self, row: u8, col: u8, bits: &[u8; 10], color_set: u8) -> bool {
         let base = usize::from(col & 1) + usize::from(color_set);
         assert!(
@@ -1382,7 +1386,16 @@ impl Screen {
             for (side, &byte) in pair.iter().enumerate() {
                 let side = u8::try_from(side).expect("two bytes per row");
                 let masked = byte & masks[usize::from(side)];
-                let addr = line.wrapping_add(u16::from(col) + u16::from(side));
+                // The column is a byte register that `iny`/`inc` steps, so the
+                // right byte of a leg started at 255 lands at **column 0 of the
+                // same line** — the address is recomputed from the wrapped byte,
+                // not stepped 16-bit. Pinned by the routine-level witness
+                // `a_leg_at_column_255_wraps_into_its_own_line` (P93b), the same
+                // law the flier family's [`Self::flier_swing_pass`] proved at
+                // P77. Only a leg whose **row** leaves the table merges nowhere
+                // this page can see; a leg whose column wrapped always lands
+                // inside its own line.
+                let addr = line.wrapping_add(u16::from(col.wrapping_add(side)));
                 if !is_hires_address(addr) {
                     // Past the table the merge still happens — into RAM that is
                     // not this page. `Screen` carries the page, so the page's
@@ -1439,7 +1452,13 @@ impl Screen {
             let line = line_address_raw(row.wrapping_add(offset));
             for (side, &byte) in pair.iter().enumerate() {
                 let side = u8::try_from(side).expect("two bytes per row");
-                let addr = line.wrapping_add(u16::from(col) + u16::from(side));
+                // Same byte-wrapped column as the merge it mirrors: the gate
+                // asks the question about the **bytes the merge would touch**,
+                // including a wrapped leg whose right byte sits at column 0.
+                // The merge side of this law is machine-proven (P93b); a probe
+                // that opens the gate **through a wrapped byte specifically**
+                // was not reachable in that batch (see HANDOFF open item).
+                let addr = line.wrapping_add(u16::from(col.wrapping_add(side)));
                 if !is_hires_address(addr) {
                     // The gate reads RAM off the page for those rows, and
                     // `Screen` does not carry it. Answering "dark" is the

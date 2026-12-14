@@ -456,3 +456,64 @@ fn the_bottom_edge_gate_answers_as_the_machine_does_with_a_para_under_it() {
         assert_frame_matches(&m, &out, &format!("bottom-edge gate at row {row}"));
     }
 }
+
+/// The merge's column is a **byte register** that `iny` steps, and the store
+/// recomputes `line + column` from the wrapped byte — so a leg whose left
+/// column is 255 paints its right byte at **column 0 of the same line**, not
+/// one line lower. P93b found this at the exact frame where a flier retires
+/// off the right edge and its burst spawns fragments at the flier's own
+/// column 255 (board ride frame 3112): the machine wrapped into the legs' own
+/// lines, the domain's 16-bit `line + 255 + side` stepped into other rows.
+/// The witness seeds the burst's own shapes — a dead record whose `old_*`
+/// mirror still holds set 3/1/6 at column 255 (what frame 3113's unconditional
+/// erase pass walks), a live fragment at 255 and one at 254 — and asks the
+/// fused `$52EE` the whole question three times over, three depths:
+/// [`assert_frame_matches`] excuses nothing (page, all fourteen records, RNG,
+/// score, cursor). That the wrap reaches the page at all is the same law the
+/// flier family proved at P77 for [`Screen::flier_swing_pass`]
+/// (`a_column_byte_wraps_into_the_window_rather_than_clamping`); what was
+/// unproven here was whether the shrapnel merge shares it, and it does.
+#[test]
+fn a_leg_at_column_255_wraps_into_its_own_line() {
+    for row in [46u8, 48, 100] {
+        // (a) a retired burst fragment: only the `old_*` mirror paints.
+        {
+            let mut m = SemanticMachine::new();
+            let mut slots = [Shrapnel::default(); SHRAPNEL_SLOTS];
+            slots[0] = Shrapnel {
+                old_status: 3,
+                old_y: row,
+                old_x_column: 255,
+                old_color: 8,
+                ..Shrapnel::default()
+            };
+            let paras = [Para::default(); PARA_SLOTS];
+            let fliers = [Flier::default(); FLIER_SLOTS];
+            seed(&mut m, &slots, &paras, &fliers, 0x4711, 0);
+            let before = page_bytes(&m);
+            run_routine(&mut m, 0x52ee);
+            let out = domain_frame(&before, &slots, &paras, &fliers, 0x4711, 0, 0);
+            assert_frame_matches(&m, &out, &format!("mirrored leg at row {row}"));
+        }
+        // (b) the live leg at 255, and its neighbour at 254: both draw, and
+        // only the wrap keeps the right byte inside the leg's own line.
+        for column in [255u8, 254] {
+            let mut m = SemanticMachine::new();
+            let mut slots = [Shrapnel::default(); SHRAPNEL_SLOTS];
+            slots[0] = Shrapnel {
+                status: 3,
+                y: row,
+                x_column: column,
+                color: 8,
+                ..Shrapnel::default()
+            };
+            let paras = [Para::default(); PARA_SLOTS];
+            let fliers = [Flier::default(); FLIER_SLOTS];
+            seed(&mut m, &slots, &paras, &fliers, 0x4711, 0);
+            let before = page_bytes(&m);
+            run_routine(&mut m, 0x52ee);
+            let out = domain_frame(&before, &slots, &paras, &fliers, 0x4711, 0, 0);
+            assert_frame_matches(&m, &out, &format!("live leg row {row} column {column}"));
+        }
+    }
+}

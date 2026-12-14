@@ -1,4 +1,35 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
+
+## P93b（已推）：越界列在行内回绕——board ride 从 3112 断裂推进到整局游戏终局
+
+**证了什么。** 机器律：`$5420` 破片 merge 的列是 `iny` 步进的**字节寄存器**，存储地址按
+**回绕后的字节**重算——左列 255 的腿，右字节落在**同一行的第 0 列**，不是下一行。
+routine 级证人 `domain_shrapnel_page_frame_tests::a_leg_at_column_255_wraps_into_its_own_line`
+（P93b 新增）：old_镜像列 255（retired burst 在下一帧的无条件擦遍里走到的形态）、live 列 255、
+live 列 254，三行深 46/48/100，全部整页+全 14 记录+RNG+分数+游标对拍融合 `$52EE`。
+这与 P77 已证的 flier 族律（`a_column_byte_wraps_into_the_window_rather_than_clamping`）同源。
+
+**根因与现场。** 旧 17 字节 page-only 断裂（帧 3112）＝flier 以 `x_column=255` 从右缘退役，
+击杀 burst 把 14 枚破片 spawn 在 flier 自己的列上（color=8，old_/live 列 254/255/0），
+域的 `line.wrapping_add(u16(col)+u16(side))` 让右字节按 16 位跨进别的行基（D 侧 base+256），
+机器写 base+0。修 `Screen::shrapnel_pass` 列字节回绕后该帧收敛为 0 字节。
+
+**board ride 终局。** 断裂闭合后 ride 一路推到**游戏结束**：
+`the_board_ride_holds_through_the_whole_game`（改名自 first_page_only_break）钉
+GAME_OVER_FRAME=5,128（机器离开 MAIN → 0x4044，与 domain-only ride 长期钉死的同一死亡帧重合）、
+GAME_OVER_PC=0x4044、最后干净边界分数 BCD $20（十进制读数 20）、终局棋盘安静
+（shells 0 / shards 0）、全程 page_bytes_touched=420,439，5,128 个边界页/字段/文本轴零分歧。
+这不再是"局部规则对"而是**一局完整游戏的逐帧逐字节一致**。
+
+**没证什么／开放项。** ① `$5460` 门按同一字节律回绕是**建模选择**（与 merge 问同一个 5×2 问题的既有论断+地址一致性），
+不是行为证人：三种点亮构型（col 0 回绕列／line+256／col 255）都开不了击杀路径，门经回绕字节开门的行为证人仍缺，
+已在 `peek_shrapnel_gate` 注释登记。② `bomb_pass_contacts`/`SpriteContact` 仍是 16 位加——炸弹家族没有
+col≥249 的机器证人，未改，开放。③ game over 之后 attract 重绘不建模，ride 止于 GAME_OVER_PC。
+
+**重测无漂移。** domain 375 全过；semantic 478+14 ignored 全过；ledger（ignored）v0..v9 =
+1318/4509/5128/2775/5128/4509/4021/3151/3348/719 与 P93a 钉表逐字相同；fmt/clippy(0)/doc 无新增告警。
+
+
 ## 2026-12-14 P93a（板骑 2,130→3,112 帧：`$5552` 的 flier 子图取错"时刻"，不是没接线；第一条分歧从「字段+页面」缩成「纯页面 17 字节」）
 
 - ★**勘正 P92b 那句"断点是一个已知未接线的门"——不成立**。`$5491`/`$5552` 早已在页面帧里跑：`Game::tick`→`tick_with_screen`→`update_shrapnel_with_page_and_tails`，闸门就是机器的 `$5460`（领域侧 `Screen::shrapnel_gate`）。rules.rs 里五段 "Wiring status: not wired into the tick" 全是 P46/P60/P61 时代旧账（当时 `Screen` 还不存在，"页面探针无领域契约"这条理由已随 P72a 失效），本批逐条改写，并把"接线＝什么、剩余的Routine 级探针姿态＝`update_*_with_collisions`"分清。

@@ -721,53 +721,45 @@ fn page_break_report(
 /// * **The page and every exported field agree**, frame after frame, plus the
 ///   960-cell text axis ([`TextAxis`]).
 ///
-/// The ride stops at [`RIDE_HOLDS_TO`] because that is where the page first
-/// disagrees while **every exported field still agrees**: the first divergence in
-/// this ride is a page-only divergence, which is a stronger claim than the pin
-/// that stood here before P93a.
+/// The ride now runs to the **end of the game**: frame [`GAME_OVER_FRAME`], where
+/// the board leaves MAIN through the game-over path. Until that frame no axis
+/// diverges even once — no page byte, no exported field, no text cell. P93b got
+/// here by closing the ride's last residue: at frame 3112 a flier retires off the
+/// right edge at `x_column = 255` and the kill burst spawns its fragments at the
+/// flier's own column, so the `$5420` merge ran on a column byte of 255. The
+/// machine's merge steps that byte (`iny`) and recomputes `line + column` from
+/// the **wrapped** value, landing the right byte at column 0 of the leg's own
+/// line; the domain had been adding 16-bit and stepping into other rows — the
+/// 17 column-0 bytes of the old break. [`Screen::shrapnel_pass`] now follows the
+/// byte law (witnessed at routine level by
+/// `a_leg_at_column_255_wraps_into_its_own_line`), and with it the break frame
+/// closed to zero bytes and the ride kept going all the way to game over, at the
+/// same frame the domain-only ride
+/// ([`the_bot_rides_the_domain_into_the_bomber_phase`]) has always pinned for the
+/// same policy's death.
 ///
-/// The weaker pin had a real cause behind it, and P93a found it. Up to frame 2130
-/// the domain lost the machine's shrapnel→flier kill (`$5552`) outright: the
-/// flier sub-image windows that test reads were resolved once at frame entry,
-/// while `update_fliers` re-mirrors `old_status`/`old_x_pixel` mid-frame *before*
-/// `$52EE` runs — so the collision test was handed a one-frame-stale sprite (the
-/// mirror steps nearly every frame). The feed
-/// ([`sabotage_domain::ShrapnelFrameFeed`]) now resolves those bytes at the moment
-/// the test asks for them, and the ride moved 2130 → 3112 on that fix alone: the
-/// kill, its `+5`, its burst and the fragment pool the burst was written into all
-/// reproduce, which is why `FIRST_BREAK_FIELDS` is empty below.
-///
-/// What is left at the break belongs to the **drawing** side, and its shape is the
-/// evidence: all [`PAGE_BREAK_BYTES`] differing bytes sit at byte column 0 of a
-/// board row, in two row bands clustered around `$2300`/`$2380`/`$2400`. Nothing
-/// entity-like, score-like, RNG-, cursor-, sound- or text-like differs. So the
-/// residue is a stroke landing at an address one side does not use, not a rule one
-/// side lacks — a different gate from the one this test used to pin, and the pins
-/// below are evidence about *that* gate: they move when the author of those
-/// strokes is found, not when another rule gets wired. The domain-only ride
-/// ([`the_bot_rides_the_domain_into_the_bomber_phase`]) still runs to its own death
-/// frame, because nothing there needs the page.
+/// Two claims sit at the end of the loop, both measured: the last clean boundary
+/// (frame [`GAME_OVER_FRAME`] − 1) is recorded in [`LAST_BOUNDARY_*`] pins, and
+/// the board's exit lands on the pinned game-over path [`GAME_OVER_PC`] — a frame
+/// the ride deliberately does **not** compare, because past game over the board
+/// repaints the attract screen and the domain stops integrating.
 #[test]
-fn the_board_ride_holds_to_the_first_page_only_break() {
+fn the_board_ride_holds_through_the_whole_game() {
     const SAVED_HIGH: u32 = 3_412;
-    /// The first frame where the board and the domain part company, measured, not
-    /// assumed: the loop asserts both axes clean strictly below it. P93a moved this
-    /// number 2130 → 3112 by handing the shrapnel→flier test (`$5552`) the flier
-    /// sub-image window at the moment the test reads it instead of at frame entry.
-    const RIDE_HOLDS_TO: u32 = 3_112;
-    /// How many page bytes that one frame differs by.
-    const PAGE_BREAK_BYTES: usize = 17;
-    /// The exported fields the break touches: **none**. That empty string is the
-    /// strongest pin in this test — the frame where the page first moves on its own
-    /// is a frame where score, RNG, cursor, every entity record, the sound pair and
-    /// the text axis still agree. What remains is a page-address question.
-    const FIRST_BREAK_FIELDS: &str = "";
-    /// Every differing byte sits at byte column 0, in these two bands. Column 0 is
-    /// the claim: a stroke whose address one side computes differently, or a draw
-    /// running off the right edge of a row, leaves exactly this shape — a missing
-    /// sprite would leave a rectangle somewhere in the middle of the board instead.
-    const FIRST_BREAK_ROWS: [u16; 17] =
-        [1, 2, 3, 6, 7, 9, 10, 47, 48, 49, 50, 53, 54, 55, 56, 57, 63];
+    /// The frame the board leaves MAIN — game over, measured, not assumed: every
+    /// frame strictly below it asserts both axes clean, and it is the same frame
+    /// the domain-only ride's own pin reports for this policy's death (5,128).
+    const GAME_OVER_FRAME: u32 = 5_128;
+    /// Where the board lands on that frame: the game-over path out of MAIN.
+    const GAME_OVER_PC: u16 = 0x4044;
+    /// The last clean boundary, measured on the board: the score there, and a
+    /// board that has run **quiet** — no shells, no fragments still flying when
+    /// the last life ends. Those zeros are the shape of the ending, pinned so a
+    /// future drift in who dies when shows up here instead of silently moving
+    /// the game-over frame.
+    const LAST_BOUNDARY_SCORE: u16 = 20;
+    const LAST_BOUNDARY_SHELLS: usize = 0;
+    const LAST_BOUNDARY_SHARDS: usize = 0;
     let mut m = booted_machine(SAVED_HIGH);
     let attract = m.domain_snapshot();
     let mut text = TextAxis::new();
@@ -787,13 +779,8 @@ fn the_board_ride_holds_to_the_first_page_only_break() {
     let mut recent: std::collections::VecDeque<(Vec<u8>, Vec<u8>)> =
         std::collections::VecDeque::new();
     let mut touched = 0usize;
-    // What the break frame leaves behind, for the pins after the loop.
-    let mut break_report = String::new();
-    let mut field_names = String::new();
-    let mut page_diff_bytes = 0usize;
-    let mut break_cells: Vec<(u16, u16)> = Vec::new();
-    let mut machine_at_break = attract.clone();
-    for frame in 0..=RIDE_HOLDS_TO {
+    let mut game_over_pc = MAIN;
+    for frame in 0..=GAME_OVER_FRAME {
         let domain_view = BotView::from_snapshot(game.snapshot());
         let machine_view = BotView::from_snapshot(&m.domain_snapshot());
         assert_eq!(
@@ -815,9 +802,15 @@ fn the_board_ride_holds_to_the_first_page_only_break() {
         latch.advance();
         let pc = m.run_frame(400_000);
         m.key_up();
+        if frame == GAME_OVER_FRAME {
+            game_over_pc = pc;
+            break;
+        }
         assert_eq!(
-            pc, MAIN,
-            "frame {frame}: the board left MAIN at {pc:#06x} before the pinned break"
+            pc,
+            MAIN,
+            "frame {frame}: the board left MAIN {} frames before the pinned game over",
+            GAME_OVER_FRAME - frame
         );
         let page = page_of(&m);
         touched += page
@@ -839,82 +832,48 @@ fn the_board_ride_holds_to_the_first_page_only_break() {
             .collect();
         previous_page = page;
         let diffs = diff_fields(game.snapshot(), &m.domain_snapshot());
-        if frame < RIDE_HOLDS_TO {
-            assert!(
-                diffs.is_empty(),
-                "frame {frame}: the fields broke {} frames early: {diffs:?}",
-                RIDE_HOLDS_TO - frame
-            );
-            assert!(
-                diff.is_empty(),
-                "frame {frame}: the page broke {} frames early by {} bytes: {}",
-                RIDE_HOLDS_TO - frame,
-                diff.len(),
-                page_break_report(domain_page, &diff, &recent, game.snapshot()),
-            );
-            continue;
-        }
-        field_names = diffs
-            .iter()
-            .map(|entry| entry.split(':').next().unwrap_or(entry).to_string())
-            .collect::<Vec<String>>()
-            .join(",");
-        page_diff_bytes = diff.len();
-        break_cells = diff.iter().map(|(addr, _, _)| page_cell(*addr)).collect();
-        machine_at_break = m.domain_snapshot();
-        break_report = page_break_report(domain_page, &diff, &recent, game.snapshot());
-    }
-    let domain = game.snapshot();
-    let machine = &machine_at_break;
-    eprintln!(
-        "board ride: {RIDE_HOLDS_TO} boundaries clean, page_bytes_touched={touched}; \
-         break at frame {}: {page_diff_bytes} page bytes; fields {field_names}",
-        RIDE_HOLDS_TO,
-    );
-    assert_eq!(
-        page_diff_bytes, PAGE_BREAK_BYTES,
-        "the break frame's page width moved; report: {break_report}"
-    );
-    assert_eq!(
-        field_names, FIRST_BREAK_FIELDS,
-        "the break frame's field shape moved; report: {break_report}"
-    );
-    // The shape of the break, read off the board cells instead of trusted out of
-    // the report string: column 0 everywhere, and the two pinned row bands.
-    assert!(
-        break_cells.iter().all(|(_, column)| *column == 0),
-        "the break is column-0 no longer, so it is a sprite again and not an \
-         address question: {break_cells:?}; report: {break_report}"
-    );
-    let mut rows: Vec<u16> = break_cells.iter().map(|(row, _)| *row).collect();
-    rows.sort_unstable();
-    assert_eq!(
-        rows, FIRST_BREAK_ROWS,
-        "the break frame's row bands moved; report: {break_report}"
-    );
-    // And what is alive at the break, on both sides: no air entity left, two live
-    // fragments, the same score. That agreement is what makes the residue page-only.
-    for (name, snap) in [("the board", machine), ("the domain", domain)] {
         assert!(
-            snap.fliers.iter().all(|flier| !flier.is_active())
-                && snap.paras.iter().all(|para| !para.is_active())
-                && snap.bombs.iter().all(|bomb| !bomb.is_active()),
-            "{name} still has an air entity at the break: {break_report}"
+            diffs.is_empty(),
+            "frame {frame}: the fields broke {} frames early: {diffs:?}",
+            GAME_OVER_FRAME - frame
         );
-        assert_eq!(
-            snap.shrapnel
-                .iter()
-                .filter(|shard| shard.is_active())
-                .count(),
-            2,
-            "{name} does not hold the two live fragments the break reports: {break_report}"
+        assert!(
+            diff.is_empty(),
+            "frame {frame}: the page broke {} frames early by {} bytes: {}",
+            GAME_OVER_FRAME - frame,
+            diff.len(),
+            page_break_report(domain_page, &diff, &recent, game.snapshot()),
         );
-        assert_eq!(
-            u16::from_be_bytes([snap.score.hi, snap.score.lo]),
-            4,
-            "{name} score at the break: {break_report}"
-        );
+        if frame == GAME_OVER_FRAME - 1 {
+            let snap = m.domain_snapshot();
+            assert_eq!(
+                u16::from_be_bytes([snap.score.hi, snap.score.lo]),
+                LAST_BOUNDARY_SCORE,
+                "the score on the last clean boundary moved: {snap:?}"
+            );
+            assert_eq!(
+                snap.shells.iter().filter(|shell| shell.is_active()).count(),
+                LAST_BOUNDARY_SHELLS,
+                "the shell count on the last clean boundary moved"
+            );
+            assert_eq!(
+                snap.shrapnel
+                    .iter()
+                    .filter(|shard| shard.is_active())
+                    .count(),
+                LAST_BOUNDARY_SHARDS,
+                "the fragment count on the last clean boundary moved"
+            );
+        }
     }
+    assert_eq!(
+        game_over_pc, GAME_OVER_PC,
+        "the ride ended on {game_over_pc:#06x}, not the pinned game-over path"
+    );
+    eprintln!(
+        "board ride: {} boundaries clean through game over, page_bytes_touched={touched}",
+        GAME_OVER_FRAME
+    );
     assert!(
         touched > 30_000,
         "a ride that never moved the page proves nothing: {touched}"
