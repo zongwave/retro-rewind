@@ -280,6 +280,177 @@ fn the_whole_band_reads_as_the_published_counts() {
 }
 
 // ---------------------------------------------------------------------------
+// 2b. which bit-7 values the dispatch site actually reads (P5b75 §3's population)
+// ---------------------------------------------------------------------------
+
+/// The population P5b75 §3 needs to make its point: reads taken at this station
+/// with bit 7 **low** are routed anyway, so this chain does not qualify on the
+/// bit. Pinned on both cuts — 237 of 2,479 over the tape, 233 of 2,361 inside the
+/// window — and floored as a minority: a count of zero would refute nothing, and a
+/// count equal to the reads would mean this channel never sees the bit set, which
+/// would make every bit-7 measurement in this file vacuous.
+///
+/// What this does **not** witness: that those 237 reads reached a handler. Routing
+/// is P5b75's reading from brackets this crate cannot open (no 6502 scanner, by
+/// standing ruling); what is measured here is only that the reads exist and carry
+/// the bit low, which is the half a channel can show on its own.
+#[test]
+fn reads_taken_with_bit7_clear_are_a_minority_of_the_channel() {
+    let all = index_channel_measures(&live().rows, 0);
+    assert_eq!(all.reads_bit7_clear, 237, "P5b75 §3, band 0, whole tape");
+    assert_eq!(
+        window().reads_bit7_clear,
+        233,
+        "the same cut inside the window"
+    );
+    assert!(all.reads_bit7_clear > 0, "a zero count refutes nothing");
+    assert!(
+        all.reads_bit7_clear * 2 < all.reads,
+        "{} of {} is not a minority: the channel would be all one bit value, and \
+         the bit-7 mismatch classes above would be reading noise",
+        all.reads_bit7_clear,
+        all.reads
+    );
+    // Six of them sit before the window, which is also why the register cites the
+    // whole-tape number: the two cuts are different populations.
+    assert!(
+        all.reads_bit7_clear > window().reads_bit7_clear,
+        "the window cut swallowed the whole-tape difference"
+    );
+}
+
+/// Every low-seven value this channel holds appears under **both** bit-7 values:
+/// 20 distinct values, 20 seen both ways over the tape, and 19/19 inside the
+/// window. On this chain the bit does not narrow the domain.
+///
+/// The contrast is a citation, not a measurement: P5b75 §2 counts the same shape
+/// for the other chain and gets 4/4/5/5 per band, because there the bit is what
+/// qualifies a read for routing. This crate has no events for that chain (see the
+/// blind-spot register in `tests/attribution_audit.rs`), so the two counts are not
+/// two views of one quantity and must never be averaged, minuted, or restated as
+/// "how often the bit is set".
+#[test]
+fn every_low_seven_value_here_appears_under_both_bit7_values() {
+    let all = index_channel_measures(&live().rows, 0);
+    assert_eq!(all.low7_distinct, 20, "low-seven values this channel holds");
+    assert_eq!(
+        all.low7_seen_under_both_bit7, all.low7_distinct,
+        "the domain statement is no longer 'every value': the bit narrows it here"
+    );
+    assert_eq!(
+        window().low7_distinct,
+        19,
+        "inside the window one value drops out"
+    );
+    assert_eq!(
+        window().low7_seen_under_both_bit7,
+        window().low7_distinct,
+        "and the window cut stops covering every value"
+    );
+    assert!(
+        all.low7_distinct > 1,
+        "one value could be seen both ways by luck"
+    );
+}
+
+/// The two counters above are contingent on data, not on how they are written: a
+/// fixture whose reads all carry the bit set gives zero for both, and a fixture
+/// where one value appears only with the bit set gives a smaller "both" count than
+/// the denominator. Without this, "every value seen under both bit-7 values" could
+/// be an artefact of counting the same read twice.
+#[test]
+fn the_bit7_counters_can_move_on_a_fixture() {
+    let set_only = vec![row(10, &[(0, 0x14)], vec![read(0, 0x94, 1)], vec![])];
+    let m = index_channel_measures(&set_only, 0);
+    assert_eq!(m.reads_bit7_clear, 0, "one read, bit set");
+    assert_eq!(m.low7_distinct, 1, "the value is still counted");
+    assert_eq!(
+        m.low7_seen_under_both_bit7, 0,
+        "but only under one bit value"
+    );
+
+    let both = vec![
+        row(10, &[(0, 0x14)], vec![read(0, 0x94, 1)], vec![]),
+        row(11, &[(0, 0x14)], vec![read(0, 0x14, 2)], vec![]),
+        row(12, &[(0, 0x2a)], vec![read(0, 0x2a, 3)], vec![]),
+    ];
+    let m = index_channel_measures(&both, 0);
+    assert_eq!(m.reads_bit7_clear, 2);
+    assert_eq!(m.low7_distinct, 2);
+    assert_eq!(
+        m.low7_seen_under_both_bit7, 1,
+        "0x14 appears both ways, 0x2a only with the bit low"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 2c. what the reader does with a slot past the table (the bound's wiring leg)
+// ---------------------------------------------------------------------------
+
+/// A per-process scratch directory that deletes itself, panic included. Same shape
+/// as the one in `tests/param_identity.rs`: a mutated copy of a golden is a copy,
+/// never the file under `tapes/`.
+struct Scratch(std::path::PathBuf);
+
+impl Scratch {
+    fn new(tag: &str) -> Self {
+        let dir = std::env::temp_dir().join(format!("dd2-idx-{tag}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("temp scratch dir");
+        Self(dir)
+    }
+
+    fn path(&self, name: &str) -> std::path::PathBuf {
+        self.0.join(name)
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// One v6 line with `rd` naming slot `slot`; `rt` must carry one byte per modelled
+/// slot, which is what makes the seven-entry frame-end array a real boundary.
+fn line_naming(slot: u8) -> String {
+    format!(
+        r#"{{"f":3300,"rt":"{}","rd":"R{}:14@7","rw":"","we":""}}"#,
+        "00".repeat(7),
+        slot
+    )
+}
+
+/// Control leg: a slot inside the table reads through the same copy path, so the
+/// leg below fails on the slot and not on the fixture.
+#[test]
+fn a_slot_inside_the_table_reads_from_a_written_copy() {
+    let scratch = Scratch::new("inside");
+    let path = scratch.path("inside.jsonl");
+    std::fs::write(&path, line_naming(6)).expect("write copy");
+    let channel = read_index_channel(&path);
+    assert_eq!(channel.rows.len(), 1, "one bucket");
+    assert_eq!(index_channel_measures(&channel.rows, 0).reads, 1);
+}
+
+/// Wiring leg for the bound in `trace::event_slot`: a routing-index token naming a
+/// slot past the table stops the reader instead of folding it into a modelled slot.
+/// This is the opposite failure mode from the kernel channel, which *reports*
+/// over-wide slots (`KernelReadReport::out_of_model`, witnessed in
+/// `tests/distance_channel_state.rs`), and the difference is deliberate: P5b74 §4
+/// measured these two families' writers inside slots 0..6 on all four bands with
+/// zero prehistory, while P5b72 measured the kernel's own index reaching 7/12/56.
+/// A wider golden must not be able to reinterpret one as the other silently — if
+/// that day comes, the decision belongs in front of a human, here.
+#[test]
+#[should_panic(expected = "names slot 7")]
+fn an_index_token_naming_a_slot_past_the_table_stops_the_reader() {
+    let scratch = Scratch::new("past");
+    let path = scratch.path("past.jsonl");
+    std::fs::write(&path, line_naming(7)).expect("write copy");
+    let _ = read_index_channel(&path);
+}
+
+// ---------------------------------------------------------------------------
 // 3. the published write census
 // ---------------------------------------------------------------------------
 

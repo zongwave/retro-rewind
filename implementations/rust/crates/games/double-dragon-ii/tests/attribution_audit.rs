@@ -47,9 +47,10 @@
 
 use double_dragon_ii::golden_audit::UnexplainedKernel;
 use double_dragon_ii::golden_audit::{
-    dispatch_scope_findings, kernel_dispatch_pairing, ledger_self_hosted_rows, rate_tenths,
-    rom_citation_tokens, rom_claim_findings, unexplained_kernels, window_attribution_findings,
-    write_claim_findings, ChainCriterion, ClaimBasis, ClaimFinding, DispatchChain, PairingMeasure,
+    bit7_gate_findings, dispatch_scope_findings, index_channel_measures, kernel_dispatch_pairing,
+    ledger_self_hosted_rows, rate_tenths, rom_citation_tokens, rom_claim_findings,
+    unexplained_kernels, window_attribution_findings, write_claim_findings, Bit7Gate,
+    ChainCriterion, ClaimBasis, ClaimFinding, DispatchChain, IndexMeasures, PairingMeasure,
     RomClaim, RomFinding, RomVerdict, ScopeFinding, SourceFile, WindowFamily, WindowFinding,
     WriteClaim, BLIND_SPOT_RATE_TENTHS, DISPATCH_CHAINS, ROM_CLAIMS, ROM_SCAN_ALLOWLIST,
     WINDOW_BANDS, WINDOW_FAMILIES, WINDOW_MISMATCH_RATES, WRITE_CLAIMS,
@@ -220,6 +221,45 @@ fn chain(key: &str) -> &'static DispatchChain {
         .iter()
         .find(|c| c.key == key)
         .unwrap_or_else(|| panic!("the chain register has no {key} row"))
+}
+
+/// The whole-tape cut of the routing-index channel: the cut the bit-7 register is
+/// cited on. Taking the window cut instead is itself a mistake worth a test, so it
+/// is one below.
+fn rd_band() -> &'static IndexMeasures {
+    static M: OnceLock<IndexMeasures> = OnceLock::new();
+    M.get_or_init(|| index_channel_measures(&tape().rows, 0))
+}
+
+fn mutate_bit7(key: &str, gate: Bit7Gate) -> Vec<DispatchChain> {
+    DISPATCH_CHAINS
+        .iter()
+        .map(|c| {
+            if c.key == key {
+                DispatchChain {
+                    bit7_gate: gate,
+                    ..*c
+                }
+            } else {
+                *c
+            }
+        })
+        .collect()
+}
+
+fn not_gating() -> Bit7Gate {
+    Bit7Gate::DoesNotGate {
+        band_clear_reads: [237, 480, 1_352, 1_277],
+    }
+}
+
+fn gating() -> Bit7Gate {
+    Bit7Gate::Gates {
+        mechanism: "lda $43,X then bpl past the table lookup",
+        samples: 9_289,
+        violations: 0,
+        level: "L1/L2, no intervention",
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -866,6 +906,244 @@ fn an_unnamed_second_criterion_reds_by_itself() {
         ))
         .len(),
         1
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 2c. bit 7 is measured per chain, not once for the byte (P5b75)
+// ---------------------------------------------------------------------------
+
+/// The register's own claim: the two chains do not share a bit-7 role, and the
+/// chain this crate can read is the one that does **not** gate. Baseline quiet, and
+/// the cited band-0 count of bit-7-low reads (237) is checked against what the
+/// channel says, so the row cannot drift away from the golden it cites.
+///
+/// What this does not witness: that any of those reads routed to a handler (that is
+/// P5b75's bracket reading, from a channel this crate does not have), and anything
+/// about what bit 7 *means* or who writes it — both are outside the evidence.
+#[test]
+fn the_two_chains_carry_different_bit7_roles() {
+    assert!(
+        bit7_gate_findings(DISPATCH_CHAINS, rd_band()).is_empty(),
+        "baseline: {:?}",
+        bit7_gate_findings(DISPATCH_CHAINS, rd_band())
+    );
+    assert_eq!(
+        chain("C6").bit7_gate.role(),
+        "does not gate",
+        "the page-6 chain routes reads with the bit low: P5b75 §3"
+    );
+    assert_eq!(
+        chain("C12").bit7_gate.role(),
+        "gates routing",
+        "the page-12 chain reaches the table only with the bit set: P5b75 §1"
+    );
+    let Bit7Gate::DoesNotGate { band_clear_reads } = chain("C6").bit7_gate else {
+        panic!("C6 must carry the measured population, not a placeholder");
+    };
+    assert_eq!(
+        band_clear_reads[0],
+        rd_band().reads_bit7_clear,
+        "the cited band-0 count and the channel no longer agree"
+    );
+    assert_eq!(band_clear_reads, [237, 480, 1_352, 1_277], "P5b75 §3");
+    let Bit7Gate::Gates {
+        samples,
+        violations,
+        ..
+    } = chain("C12").bit7_gate
+    else {
+        panic!("C12's gate reading must stay a gate reading");
+    };
+    assert_eq!((samples, violations), (9_289, 0), "P5b75 §1");
+}
+
+/// Unify the two roles and the role leg reddens — in both directions, with the
+/// exact finding set pinned rather than "some finding fired". This is the leg that
+/// makes "bit 7 is the routing bit" impossible to write down: whichever variant the
+/// two rows are unified to, the role leg fires, and the only other finding it can
+/// come with is the one that exists because the page-6 row now claims a gate on a
+/// channel that can measure it.
+#[test]
+fn a_unified_bit7_role_reddens_the_role_leg() {
+    let clean = bit7_gate_findings(DISPATCH_CHAINS, rd_band());
+    assert!(clean.is_empty(), "baseline: {clean:?}");
+
+    // Down to the page-6 role: C12 has no observer, so nothing else moves.
+    let rows = mutate_bit7("C12", not_gating());
+    assert_eq!(
+        bit7_gate_findings(&rows, rd_band()),
+        vec![ScopeFinding::Bit7RoleUnified {
+            role: "does not gate"
+        }],
+        "unifying to the page-6 role must move the role leg and nothing else"
+    );
+
+    // Up to the page-12 role: the page-6 row keeps its observer, so the
+    // cited-but-observable leg fires alongside it. Both, exactly, in that order.
+    let rows = mutate_bit7("C6", gating());
+    assert_eq!(
+        bit7_gate_findings(&rows, rd_band()),
+        vec![
+            ScopeFinding::Bit7RoleUnified {
+                role: "gates routing"
+            },
+            ScopeFinding::Bit7GateCitedButObservable {
+                chain: "C6",
+                observer: "rd"
+            },
+        ],
+        "unifying to the page-12 role lost the role leg, or doubled something else"
+    );
+}
+
+/// The gate row is a citation with conditions attached, and each condition has a
+/// leg: a mechanism-less gate, a gate with no samples behind it, a gate with
+/// exceptions in its own samples, and — the retirement trigger — a gate on a chain
+/// this crate can see, at which point citing it is no longer honest.
+#[test]
+fn a_gate_reading_without_its_conditions_reddens_by_itself() {
+    let clean = bit7_gate_findings(DISPATCH_CHAINS, rd_band());
+    assert!(clean.is_empty(), "baseline: {clean:?}");
+
+    let rows = mutate_bit7(
+        "C12",
+        Bit7Gate::Gates {
+            mechanism: "  ",
+            samples: 9_289,
+            violations: 0,
+            level: "L1/L2",
+        },
+    );
+    let findings = bit7_gate_findings(&rows, rd_band());
+    assert_eq!(
+        findings,
+        vec![ScopeFinding::Bit7GateUnsourced { chain: "C12" }],
+        "a gate with no mechanism is prose"
+    );
+
+    let rows = mutate_bit7(
+        "C12",
+        Bit7Gate::Gates {
+            mechanism: "lda $43,X then bpl",
+            samples: 0,
+            violations: 0,
+            level: "L1/L2",
+        },
+    );
+    assert_eq!(
+        bit7_gate_findings(&rows, rd_band()),
+        vec![ScopeFinding::Bit7GateUnsourced { chain: "C12" }],
+        "a gate with no events behind it is prose"
+    );
+
+    let rows = mutate_bit7(
+        "C12",
+        Bit7Gate::Gates {
+            mechanism: "lda $43,X then bpl",
+            samples: 9_289,
+            violations: 3,
+            level: "L1/L2",
+        },
+    );
+    assert_eq!(
+        bit7_gate_findings(&rows, rd_band()),
+        vec![ScopeFinding::Bit7GateNotExceptionless {
+            chain: "C12",
+            violations: 3
+        }],
+        "exceptions inside the gate's own samples make it a tendency, and the row may not hide that"
+    );
+
+    // The retirement leg: give the gating chain an observer and the cited-only
+    // registration stops being honest.
+    let rows: Vec<DispatchChain> = DISPATCH_CHAINS
+        .iter()
+        .map(|c| {
+            if c.key == "C12" {
+                DispatchChain {
+                    observed_by: Some("rd"),
+                    opens: RD_ALL,
+                    opens_in_window: RD_WINDOW,
+                    ..*c
+                }
+            } else {
+                *c
+            }
+        })
+        .collect();
+    assert_eq!(
+        bit7_gate_findings(&rows, rd_band()),
+        vec![ScopeFinding::Bit7GateCitedButObservable {
+            chain: "C12",
+            observer: "rd"
+        }],
+        "a gate this crate could measure must not stay cited-only"
+    );
+}
+
+/// The non-gating population is checked against the **whole-tape** cut, because
+/// that is the cut the cited number is on. Feed the published-window cut, whose
+/// 233 differs from the cited 237, and the check fires: the register cannot quietly
+/// change what its own number means.
+#[test]
+fn the_bit7_population_check_is_on_the_whole_tape_cut() {
+    let rows = mutate_bit7(
+        "C6",
+        Bit7Gate::DoesNotGate {
+            band_clear_reads: [233, 480, 1_352, 1_277],
+        },
+    );
+    let findings = bit7_gate_findings(&rows, rd_band());
+    assert_eq!(
+        findings,
+        vec![ScopeFinding::Bit7ClearCountDiffers {
+            chain: "C6",
+            cited: 233,
+            measured: 237
+        }],
+        "a restated count slipped through the whole-tape check"
+    );
+
+    let window_cut = index_channel_measures(&band0().rows, BAND_FROM);
+    assert_eq!(
+        window_cut.reads_bit7_clear, 233,
+        "the window population is a different size, which is the point of this test"
+    );
+    assert!(
+        bit7_gate_findings(DISPATCH_CHAINS, &window_cut)
+            == vec![ScopeFinding::Bit7ClearCountDiffers {
+                chain: "C6",
+                cited: 237,
+                measured: 233
+            }],
+        "passing the window cut to a whole-tape check must not read as agreement"
+    );
+}
+
+/// An unmeasured role is allowed only with a reason attached, so "we do not know"
+/// stays a claim with a shape rather than a blank. Registering the page-6 chain as
+/// unmeasured is legal (the roles still differ, so nothing else fires); registering
+/// it with an empty reason is not.
+#[test]
+fn an_unmeasured_role_must_say_what_is_missing() {
+    let rows = mutate_bit7(
+        "C6",
+        Bit7Gate::Unmeasured {
+            why: "this crate reads the station, not the brackets",
+        },
+    );
+    assert_eq!(
+        bit7_gate_findings(&rows, rd_band()),
+        Vec::<ScopeFinding>::new(),
+        "a sourced 'unmeasured' on one chain is a legitimate registration"
+    );
+    let rows = mutate_bit7("C6", Bit7Gate::Unmeasured { why: "  " });
+    let findings = bit7_gate_findings(&rows, rd_band());
+    assert_eq!(
+        findings,
+        vec![ScopeFinding::Bit7GateUnsourced { chain: "C6" }],
+        "a blank reason passed"
     );
 }
 

@@ -505,6 +505,23 @@ pub struct IndexChannel {
 }
 
 /// Slots are named by a single decimal digit in every one of these tokens.
+///
+/// The bound at [`crate::EntityTable::COUNT`] is a decision, not a type
+/// accident, and it is licensed per channel rather than once for the file. These
+/// three tokens (`rd` / `rw` / `we`) name the seven indexed bytes of the two
+/// families, and on those families the bound has a witness: P5b74 §4 measures the
+/// routing-index family's writer slot domain inside `0..=6` on all four bands with
+/// the family's prehistory reading zero, and P5b72 §口径 finds no same-slot writer
+/// of the distance family past slot 6 either — the over-wide indices it counts are
+/// *kernel-entry* indices, not writers.
+///
+/// The kernel channel deliberately does not use this function: `MotionEvent::parse`
+/// reads its slot with a bound-free closure, because that is the one index domain
+/// measured wider than the table (P5b72's slots 7/12/56, 20 of them on band 0
+/// itself). So the two sides fail differently on a wider golden on purpose: an
+/// over-wide kernel slot is reported ([`crate::golden_audit::KernelReadReport`]),
+/// while an over-wide byte of these two families stops the reader here. Do not
+/// unify them, and do not read the bound here as a claim about the kernel.
 fn event_slot(head: &str, token: &str) -> Result<u8, String> {
     let slot = head[1..]
         .parse::<u8>()

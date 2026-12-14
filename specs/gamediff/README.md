@@ -2875,3 +2875,85 @@ P5b68 §1c 给了一个机器理由让**真实事件可以不在通道里**（�
 ### ⑩ 门禁
 
 `cargo test -p double-dragon-ii --offline --no-fail-fast` **24 套件 408 passed／0 failed／1 ignored**（新套件 `distance_channel_state` 26 条；其余 23 套件与 P5c28 **逐套件条数相同**＝零规则扩展的形状检查）；`cargo fmt -p double-dragon-ii -- --check` 净；`cargo clippy -p double-dragon-ii --offline --all-targets` warning **0**。
+
+---
+
+## P5c30（领域线）bit7 逐链登记＋上一批三处口径收窄（2026-12-14）
+
+来路：取证线 P5b74（路由索引账）与 P5b75（C12 路由资格＝`$43,x` bit7）。本批零规则：
+不命名 `R-MOVE-2/R-MOVE-3`、`Game::tick()` 不接相位、不建模扫描器或间接跳转表、
+`R-MOVE-1`/`R-PARAM-1` 断言一字未改。改动＝三处口径（措辞/射程）＋一条新证人（10 条测试）。
+
+### ① bit7 不是「一条位」，是逐链的两条读数（`DISPATCH_CHAINS.bit7_gate`）
+
+`DISPATCH_CHAINS` 每行多一个字段 `bit7_gate: Bit7Gate`，三档 `Gates / DoesNotGate / Unmeasured`。
+登记形状本身就是判据：**两行同档即红**（`ScopeFinding::Bit7RoleUnified`），因为「bit7＝统一的路由位／
+有效位」这个抽象已被 P5b75 §3 否证。
+
+| 链 | bit7 的角色 | 读数 | 出处 | 本 crate 的角色 |
+|---|---|---|---|---|
+| C6（page 6，站 `ph$080c7`） | **不参与路由资格** | bit7=0 的派发读 **237/480/1352/1277**（带 0/1/2/3）仍照常路由 | P5b75 §3 | **复算**（`rd` 通道） |
+| C12（page 12，站 `ph$180a0`） | 参与资格：bit7=1 才查表 | 逐笔预测 9289 笔违例 0；静态机制 `lda $43,X`→`bpl` | P5b75 §1 | **引用**（本 crate 无 C12 事件） |
+
+`Gates` 行带三条附带腿：机制为空或样本为 0 ⇒ `Bit7GateUnsourced`；自身样本里有违例 ⇒
+`Bit7GateNotExceptionless`（不许把 gate 悄悄降级成趋势）；一旦该链变成可观测 ⇒
+`Bit7GateCitedButObservable`（**退休触发**：能测了就不许再只写引用）。
+`band_clear_reads[0]` 与 `rd` 通道现算值不符 ⇒ `Bit7ClearCountDiffers`，且**只比全带口径**
+（引用值就是全带口径；递进窗切 233 会红，这条本身是测试）。
+
+### ② 新证人：`rd` 通道的 bit7 分布（P5b75 §3 的母群，我这侧独立复算）
+
+`IndexMeasures` 多三格，全部现算自 `tapes/trace_play1_v6.jsonl`（v6 只读，一字未动）：
+
+| 量 | 全带 | 发布窗 f≥3227 |
+|---|---|---|
+| `reads` | 2479 | 2361 |
+| `reads_bit7_clear` | **237** | 233 |
+| `low7_distinct` | 20 | 19 |
+| `low7_seen_under_both_bit7` | **20**（＝每一个值都在两种 bit7 下出现过） | 19（＝全部） |
+
+**237 与 P5b75 报的带 0「bit7=0 的 C6 读」逐字相同**，而两处是同一记录流上的两种数法
+（他们从括号层数，我从 `rd` token 数）——这是「`rd` 就是 C6 那一站」的第三次吻合
+（前两次：括号总数 2479／窗内 2361，见 ②段与 P5c28）。
+
+### ③ 三处口径收窄（都不动断言语义）
+
+1. **`src/param.rs` 措辞勘正**：原文把 `HandlerBlock` 说成「low seven bits 的替身」。按 P5b74 §3
+   （同一低 7 位在两条链上落到不同入口）与 P5b75 §1（C12 侧还要 bit7=1），**任何字节值都不能当
+   替身**；现改为「替身＝装载块（一条 handler 入口自己的装载点），不是字节值」，
+   `load_d`／`SlotArm`／全部 grid 断言一字未动。
+2. **七槽界的许可证写进代码**：`trace::event_slot` 拒收 slot≥7 的 `rd/rw/we` token（→读盘即停），
+   而内核 `mev` 的槽**不设界**（越界走 `KernelReadReport::out_of_model` 报告）。两侧失效模式**故意不同**，
+   许可证分别是 P5b74 §4（路由族写手槽域四带恒 ⊆0..6、本族 prehistory 恒 0）与 P5b72（内核索引
+   可达 7/12/56）。`DIST_READ_ROWS` 的 **D-7** 引用段已把这条许可证挂上，并在
+   `tests/index_channel_audit.rs` 加了对称接线腿：`R7:…` ⇒ 读者停机（`should_panic`），
+   `R6:…` ⇒ 正常读（控制腿）；内核侧「报告不折叠」的对应腿在 `tests/distance_channel_state.rs`。
+3. **②段的「两条独立计数」措辞按 P5b74★ 收窄**（本段为准，不回头改原文）：C6 括号数与 `rd` 事件数
+   是**同一记录流上的两种数法，共享采集器**，不独立于采集器。凡本档其余「0 例外」同理读作
+   「挂钩事件之中、该采集器之下 0 例外」。
+
+### ④ 证什么／没证什么
+
+- **证**：`rd` 通道里确实有 237（窗内 233）笔 bit7=0 的派发读；这站上 20 个低 7 值**全部**在两种
+  bit7 取值下出现过（⇒ 就这条链而言该位不缩小定义域）；登记表的两行**不同档**，写成同档只红这一条腿。
+- **没证**：这 237 笔**是否路由到了 handler**（那是取证线括号层的读数，本 crate 不建括号栈）；
+  bit7 的**语义**、由谁写入、为何写入（P5b75 §边界明确未证）；C12 侧任何数字（本 crate 无其事件，
+  9289/0 是引用）；「bit7＝路由位」在别的字节上成立——它与 `$0446..$044c` 的准入位、`$35` bit7、
+  `$E0` bit4 依旧**不得互替**；同一字节的三种读法（本档装载块守护位 P5b51／状态谓词站点 P5b37／
+  本段 C12 路由资格 P5b75）互不派生。
+- **因果等级**：C12 那条停在 L1/L2（静态机制＋观测全集一致，无定点干预），故 `Gates` 行的
+  `level` 字段把这句话写进了数据里，不当因果结论用。
+
+### ⑤ 门禁
+
+`cargo test -p double-dragon-ii --offline --no-fail-fast` **24 套件 418 passed／0 failed／1 ignored**
+（基线 P5c29＝408，**+10**：`index_channel_audit` 32→37、`attribution_audit` 23→28，其余 22 套件
+逐套件条数不变＝零规则扩展的形状检查）；`cargo fmt -- --check` 净；
+`cargo clippy --all-targets` warning **0**。golden／tapes／manifest／idiom／契约／通道四件一字未动，
+sabotage 零改动。
+
+变异电池 11 条＝`BASE 1／CAUGHT 10／设计空 1（M10）／BAD 0`，每条先过空变异自检、改后按 sha256 逐字回原。
+其中 **M1**（删掉「两行同档即红」那条腿）＝「删了它就只红它」的接线证人；**M11**（把域映射的 key 从
+`byte & 0x7f` 换成整字节）专打 `every_low_seven_value_here_appears_under_both_bit7_values`；
+**M10** 是永久空变异自检（只改一处 `cites` 措辞，必须静默）。
+一条如实登记的半空：`a_slot_inside_the_table_reads_from_a_written_copy` 是控制腿，按设计不该被任何变异打红。

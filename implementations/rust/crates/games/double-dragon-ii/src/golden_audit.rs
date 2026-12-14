@@ -4240,6 +4240,22 @@ pub struct IndexMeasures {
     pub writes: usize,
     /// Distinct sites those writes come from.
     pub write_sites: usize,
+    /// Reads taken with bit 7 **low**. This is the size of the population P5b75
+    /// §3 needs to show that the chain these reads belong to does not gate on the
+    /// bit: a chain that skipped bit-7-low reads would leave this count at zero.
+    /// A partition with [`Self::reads`] minus it, so it is pinned, not derived.
+    pub reads_bit7_clear: usize,
+    /// How many distinct low-seven values appear in this cut under **both** bit-7
+    /// values. On the observed chain this is every value the cut holds (20 of 20
+    /// whole-tape, 19 of 19 in the window), which is the domain statement that
+    /// pairs with P5b75 §2's number for the other chain — and it is only a domain
+    /// statement: the bit means something different on the two chains, so the two
+    /// counts are not comparable as behaviour.
+    pub low7_seen_under_both_bit7: usize,
+    /// Distinct low-seven values this cut holds: the denominator that makes
+    /// [`Self::low7_seen_under_both_bit7`] a statement about *every* value rather
+    /// than a bare count.
+    pub low7_distinct: usize,
 }
 
 /// The buckets of a band: every frame from `from` on.
@@ -4251,12 +4267,27 @@ fn band_buckets(rows: &[crate::trace::IndexRow], from: u64) -> Vec<&crate::trace
 pub fn index_channel_measures(rows: &[crate::trace::IndexRow], from: u64) -> IndexMeasures {
     let mut out = IndexMeasures::default();
     let mut sites = std::collections::BTreeSet::new();
+    // low seven bits -> bit-7 values seen for it in this cut.
+    let mut bit7_by_low7: std::collections::BTreeMap<u8, (bool, bool)> =
+        std::collections::BTreeMap::new();
     for row in band_buckets(rows, from) {
         out.buckets += 1;
         out.writes += row.writes.len();
         sites.extend(row.writes.iter().map(|w| w.site.clone()));
         for read in &row.reads {
             out.reads += 1;
+            let set = read.byte & 0x80 != 0;
+            if !set {
+                out.reads_bit7_clear += 1;
+            }
+            let seen = bit7_by_low7
+                .entry(read.byte & 0x7f)
+                .or_insert((false, false));
+            if set {
+                seen.1 = true;
+            } else {
+                seen.0 = true;
+            }
             let end = row.frame_end[usize::from(read.slot)];
             if end == read.byte {
                 out.frame_end_equal += 1;
@@ -4289,6 +4320,11 @@ pub fn index_channel_measures(rows: &[crate::trace::IndexRow], from: u64) -> Ind
         }
     }
     out.write_sites = sites.len();
+    out.low7_distinct = bit7_by_low7.len();
+    out.low7_seen_under_both_bit7 = bit7_by_low7
+        .values()
+        .filter(|(clear, set)| *clear && *set)
+        .count();
     out
 }
 
@@ -5548,6 +5584,63 @@ pub enum ChainCriterion {
     },
 }
 
+/// What bit 7 of the routing byte does **on one chain**, as measured.
+///
+/// This is a per-chain field on purpose. P5b75 measured the two chains apart and
+/// the answer differs: on the page-12 chain a scan read reaches a handler only
+/// with the bit set, on the page-6 chain reads with the bit low are routed like
+/// any other. So "bit 7 is the routing bit", or "bit 7 is the validity bit", as a
+/// single statement over both chains is refuted by the page-6 population, and a
+/// register that let both rows carry the same role would be stating the refuted
+/// thing (`bit7_gate_findings` reddens it).
+///
+/// The distinction is also why this crate keeps three separate readings of the one
+/// bit and derives none from another: here it is a routing qualifier; in
+/// [`crate::param`] bit 7 is the guard of a handler's own initialisation block
+/// (P5b51); in [`crate::state_pred`] it is one station of an unrelated six-byte
+/// filter (P5b37). P5b75's §边界 is explicit that the bit's meaning, and who writes
+/// it, is not evidenced, and its causal level stops at L1/L2: static mechanism
+/// plus agreement over every observed event, with no pinned intervention.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Bit7Gate {
+    /// Bit 7 qualifies this chain's scan reads for routing.
+    Gates {
+        /// The static mechanism, station by station.
+        mechanism: &'static str,
+        /// Per-event predictions the reading covers.
+        samples: usize,
+        /// Exceptions among them. Non-zero would make the gate a tendency, which
+        /// the register may not quietly downgrade to.
+        violations: usize,
+        /// How the claim was earned, spelled out rather than implied.
+        level: &'static str,
+    },
+    /// Bit 7 does not qualify this chain's reads: the bit-low population routes
+    /// anyway, which is what makes the population worth counting.
+    DoesNotGate {
+        /// Bit-7-low reads per band, in the order bands 0/1/2/3 are numbered.
+        /// Band 0 is the one entry this crate can check against its own channel,
+        /// because it is the only band with a golden in `tapes/`.
+        band_clear_reads: [usize; WINDOW_BANDS],
+    },
+    /// Measured by nobody, so far.
+    Unmeasured {
+        /// What is missing.
+        why: &'static str,
+    },
+}
+
+impl Bit7Gate {
+    /// Which of the three roles, as a label a finding can name.
+    pub const fn role(&self) -> &'static str {
+        match self {
+            Bit7Gate::Gates { .. } => "gates routing",
+            Bit7Gate::DoesNotGate { .. } => "does not gate",
+            Bit7Gate::Unmeasured { .. } => "unmeasured",
+        }
+    }
+}
+
 /// One handler-dispatching chain of the original program, and what this crate's
 /// channels can see of it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -5576,6 +5669,9 @@ pub struct DispatchChain {
     pub blind_spot: &'static str,
     /// How a window is attributed to this chain.
     pub criterion: ChainCriterion,
+    /// What bit 7 of the routing byte does on this chain, measured per chain.
+    /// Two rows carrying the same role is a finding: see [`Bit7Gate`].
+    pub bit7_gate: Bit7Gate,
     /// Document and section the row is read from.
     pub cites: &'static str,
 }
@@ -5598,7 +5694,10 @@ pub const DISPATCH_CHAINS: &[DispatchChain] = &[
             criterion: "jsr $80ad opens, the handler's rts lands on the pla that closes it",
             corroboration: "open == close == jsr count on all four bands",
         },
-        cites: "P5b69 §2.1 + T0, p5b69_pin_band0.json meta.windows",
+        bit7_gate: Bit7Gate::DoesNotGate {
+            band_clear_reads: [237, 480, 1_352, 1_277],
+        },
+        cites: "P5b69 §2.1 + T0, p5b69_pin_band0.json meta.windows; bit-7 role from P5b75 §3",
     },
     DispatchChain {
         key: "C12",
@@ -5618,7 +5717,16 @@ pub const DISPATCH_CHAINS: &[DispatchChain] = &[
             corroboration: "rts == jsr, and jsr == early-exits + opens, on all four bands, with \
                             earlyUnexplained / rtsNoCtx / alias sites all zero",
         },
-        cites: "P5b69 §2.2 + §4.1 + §6 rule 18, p5b69_pin_band0.json meta.windows",
+        bit7_gate: Bit7Gate::Gates {
+            mechanism: "lda $43,X then bpl past the table lookup: with the bit clear the \
+                        routine returns without consulting the vector table",
+            samples: 9_289,
+            violations: 0,
+            level: "L1/L2 — static mechanism plus every observed event, no pinned intervention \
+                    (P5b75 §边界), so this is not a causal claim",
+        },
+        cites: "P5b69 §2.2 + §4.1 + §6 rule 18, p5b69_pin_band0.json meta.windows; bit-7 role and \
+                the 9,289-event prediction from P5b75 §1, cited and not measured here",
     },
 ];
 
@@ -5626,6 +5734,71 @@ pub const DISPATCH_CHAINS: &[DispatchChain] = &[
 /// share of all brackets inside band 0's published window, in tenths of a
 /// percent (742 of 3,103).
 pub const BLIND_SPOT_RATE_TENTHS: u32 = 239;
+/// Check the per-chain bit-7 roles against each other and, for the chain this
+/// crate can actually read, against the golden.
+///
+/// `measured_whole_tape` must be the whole-tape cut
+/// (`index_channel_measures(rows, 0)`) rather than the published window: the cited
+/// band-0 count is a whole-tape reading, and comparing a window cut with it would
+/// register a difference that is only the cut.
+pub fn bit7_gate_findings(
+    chains: &[DispatchChain],
+    measured_whole_tape: &IndexMeasures,
+) -> Vec<ScopeFinding> {
+    let mut findings = Vec::new();
+    if chains.len() == 2 && chains[0].bit7_gate.role() == chains[1].bit7_gate.role() {
+        findings.push(ScopeFinding::Bit7RoleUnified {
+            role: chains[0].bit7_gate.role(),
+        });
+    }
+    for chain in chains {
+        match &chain.bit7_gate {
+            Bit7Gate::Gates {
+                mechanism,
+                samples,
+                violations,
+                level: _,
+            } => {
+                if mechanism.trim().is_empty() || *samples == 0 {
+                    findings.push(ScopeFinding::Bit7GateUnsourced { chain: chain.key });
+                }
+                if *violations != 0 {
+                    findings.push(ScopeFinding::Bit7GateNotExceptionless {
+                        chain: chain.key,
+                        violations: *violations,
+                    });
+                }
+                if let Some(observer) = chain.observed_by {
+                    if !observer.trim().is_empty() {
+                        findings.push(ScopeFinding::Bit7GateCitedButObservable {
+                            chain: chain.key,
+                            observer,
+                        });
+                    }
+                }
+            }
+            Bit7Gate::DoesNotGate { band_clear_reads } => {
+                // Only a chain with an observer can be checked here: the count is
+                // what this crate's own channel says, not what the row believes.
+                if chain.observed_by == Some("rd")
+                    && band_clear_reads[0] != measured_whole_tape.reads_bit7_clear
+                {
+                    findings.push(ScopeFinding::Bit7ClearCountDiffers {
+                        chain: chain.key,
+                        cited: band_clear_reads[0],
+                        measured: measured_whole_tape.reads_bit7_clear,
+                    });
+                }
+            }
+            Bit7Gate::Unmeasured { why } => {
+                if why.trim().is_empty() {
+                    findings.push(ScopeFinding::Bit7GateUnsourced { chain: chain.key });
+                }
+            }
+        }
+    }
+    findings
+}
 
 /// One way the dispatch scope register can be wrong.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -5682,6 +5855,48 @@ pub enum ScopeFinding {
     CrossValidationUnnamed {
         /// Chain key.
         chain: &'static str,
+    },
+    /// Both chains were registered with the same bit-7 role. P5b75 §3 measured the
+    /// two apart — the chain that does not gate routes 237/480/1,352/1,277 reads
+    /// with the bit low — so a shared role is the unified-bit abstraction that
+    /// reading refutes, whichever of the two variants it was unified to.
+    Bit7RoleUnified {
+        /// The role both rows now carry.
+        role: &'static str,
+    },
+    /// A chain registered as gating on bit 7 without a mechanism or without
+    /// samples: the gate would then be prose with no reading behind it.
+    Bit7GateUnsourced {
+        /// Chain key.
+        chain: &'static str,
+    },
+    /// A chain registered as gating on bit 7 with exceptions in its own samples,
+    /// which makes it a tendency rather than a gate.
+    Bit7GateNotExceptionless {
+        /// Chain key.
+        chain: &'static str,
+        /// Exceptions the row itself reports.
+        violations: usize,
+    },
+    /// A chain registered as not gating, on a channel this crate can read, whose
+    /// cited bit-7-low count no longer matches what this crate measures. Either
+    /// the golden moved or the cited reading was restated.
+    Bit7ClearCountDiffers {
+        /// Chain key.
+        chain: &'static str,
+        /// The cited band-0 count in the row.
+        cited: usize,
+        /// Bit-7-low reads recomputed from the golden over the whole tape.
+        measured: usize,
+    },
+    /// The chain that gates on bit 7 is one this crate observes, so its gate could
+    /// be measured rather than cited. Registering it as cited-only would hide a
+    /// claim that has become checkable: the row must be re-derived, not kept.
+    Bit7GateCitedButObservable {
+        /// Chain key.
+        chain: &'static str,
+        /// The channel that now sees it.
+        observer: &'static str,
     },
 }
 
@@ -7318,7 +7533,11 @@ pub const DIST_READ_ROWS: &[LifecycleRow] = &[
         citation: "P5b72 §不可交 (slots 7/12/56 enter the kernel with no same-slot family writer; \
                    the reach is slots 0..6; P5b73 §口径 measures the same out-of-roster index set \
                    on the angle side, 20/20/112/20, which is why the guard here keys on the slot \
-                   and not on the family), P5b71 §2 for the in-roster statement",
+                   and not on the family), P5b74 §4 (the routing-index family is the other \
+                   half of the licence: its writer slot domain stays inside 0..=6 on all four \
+                   bands and its prehistory reads zero, so the bound the `rt`/`rd`/`rw`/`we` \
+                   reader keeps in `trace::event_slot` has a witness of its own and is not \
+                   borrowed from this row), P5b71 §2 for the in-roster statement",
         status: RowStatus::Unmodelled {
             why_not: "it bounds a statement rather than describing a behaviour, and the slots it \
                       bounds are outside the model: giving them a modelled counterpart would be \

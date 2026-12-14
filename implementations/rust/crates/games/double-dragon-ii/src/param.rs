@@ -49,9 +49,17 @@
 //! machine checks `$43,x` bit 7 and reaches the block through a dispatch table;
 //! modelling the scanner or the jump table would be simulating the 6502, which the
 //! crate's standing ruling forbids. The numeric routing index of each block is
-//! unsampled today (requirement A-5 of P5c19), so [`HandlerBlock`] stands in for
-//! "the low seven bits, as far as the evidence lets us name them", and the grid
-//! tests quantify over blocks rather than over byte values.
+//! unsampled today (requirement A-5 of P5c19).
+//!
+//! What [`HandlerBlock`] therefore stands in for is a **load block** — one handler
+//! entry's own load site, named as far as the evidence lets us name it — and *not*
+//! a byte value. Two readings of the routing byte make a byte-valued stand-in
+//! unsafe, both of them later than this module was first written: the same low
+//! seven bits reach different entries on the two scan chains (P5b74 §3, and its
+//! `(chain, low-seven-bits)` key is what a future A-5 must be keyed on), and on the
+//! page-12 chain routing additionally requires bit 7 to be set (P5b75 §1, at L1/L2
+//! and without intervention). So the grid tests quantify over blocks, never over
+//! byte values, and no number in this module may be read as a routing index.
 
 use crate::domain::EntityTable;
 
@@ -59,7 +67,9 @@ use crate::domain::EntityTable;
 ///
 /// The variants are the five blocks whose load was read inside the observed bands.
 /// They are **not** the whole set of handlers, and the numeric routing index of
-/// each one is unsampled (A-5): see the module docs.
+/// each one is unsampled (A-5). A variant is not a byte value either, so a mapping
+/// from a low seven bits to a variant would be unsupported in both directions: see
+/// the module docs, P5b74 §3 and P5b75 §1.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum HandlerBlock {
     /// Loads `d = 2` (P5b51 §9).
