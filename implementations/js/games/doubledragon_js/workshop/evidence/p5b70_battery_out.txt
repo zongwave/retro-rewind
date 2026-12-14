@@ -1,0 +1,28 @@
+BASE     BASE 基线（应全绿）                                                     want=- got=[]
+CAUGHT   M01 删一条 X（A 开闭笔数账＋B★ 嵌套开括号/流尾未配对＋C★ 现算总数漂＋I xTot 列；
+       首跑归因：K 事件没动 ⇒ G 不该红，原 want 里的 G 是凭直觉加的） want=['A', 'B★', 'C★', 'I'] got=['A', 'B★', 'C★', 'I']
+CAUGHT   M02 改一条 X 槽号（B★ 同槽弹回）                                            want=['B★'] got=['B★']
+CAUGHT   M03 窗内 K 的 d 改 0（G 内核 d0/winD0 现算＋消费重放 ang 漂；
+       首跑归因：I 的 kWinD0 取自 json 发表数，变异只改事件流 ⇒ I 不红，want 去掉 I） want=['G'] got=['G']
+CAUGHT   M04 删一条 K（A K 笔数对不上发表 entries＋G 计数与消费；
+       首跑归因：同 M03，kEntries 取发表数 ⇒ I 不红） want=['A', 'G'] got=['A', 'G']
+CAUGHT   M05 HIT_DEF 的 post+1（D★ 分类复算；首跑归因两条：hitDef 钉值取 json 发表数 ⇒ I 不红；站表 J 腿只比「分类＋消费分布」，不含写入值本身 ⇒ 改 post 不动 J，值级变异归 D★ 逐笔复算管） want=['D★'] got=['D★']
+CAUGHT   M06 dd.ph 挪一字节（D★ ROM 字节 mn/模式对不上）                               want=['D★'] got=['D★']
+CAUGHT   M07 登记 pv 漂移（D★ pv 复算＋分类复算）                                      want=['D★'] got=['D★']
+CAUGHT   M08 RAM 操作数 ov 漂移（D★ pv 复算）                                      want=['D★'] got=['D★']
+CAUGHT   M09 RMW 回写事件 pre 漂移（E★ post==pre）                                want=['E★'] got=['E★']
+CAUGHT   M10 consumed K→R（G 逐笔消费重放）                                       want=['G'] got=['G']
+CAUGHT   M11 删一条 R（G 消费重放 O/R 漂移＋I rTot 列——rTot 由事件流现算，是流规模本身的钉子）         want=['G', 'I'] got=['G', 'I']
+CAUGHT   M12 nmiInside 手改（C★ 跨批恒等）                                        want=['C★'] got=['C★']
+CAUGHT   M13 defBad 手改（F 硬零）                                              want=['F'] got=['F']
+CAUGHT   M14 kernel.winD0 手改（G K 现算对不上发表数＋I 钉档：改发表数必然撞钉）                  want=['G', 'I'] got=['G', 'I']
+CAUGHT   M15 站级 cls 计数手改（J 工具 vs 现算）                                      want=['J'] got=['J']
+CAUGHT   M16 writes.all 手改（A V 笔数对不上发表数＋I vAll 列撞钉）                       want=['A', 'I'] got=['A', 'I']
+CAUGHT   M17 V win 旗标翻转（A 现算＋J winLd＋G?不涉及）                               want=['A', 'J'] got=['A', 'J']
+CAUGHT   M18 HIT_DEF 去掉 dd（D★ 无 dd 报错）                                    want=['D★'] got=['D★']
+CAUGHT   M19 复制一条 V（A s 重复＋账目）                                            want=['A'] got=['A']
+CAUGHT   M20 fam dist→ang（G 消费重放错槽；
+       首跑归因：站表 fam 列口径＝首见家族，且变址写站天然跨族（ph$1fd7b 同写 ang＋dist），
+       改一笔 fam 不改首见事件 ⇒ J 判不出，J 腿只保留「工具登记的族必须真出现过」这条弱口径） want=['G'] got=['G']
+TOTAL {'BASE': 1, 'CAUGHT': 20, 'RED': 0, 'REGISTER': 0, 'VACUOUS': 0, 'BAD': 0}
+电池红在判据集合≠指定集合的条目数= 0
