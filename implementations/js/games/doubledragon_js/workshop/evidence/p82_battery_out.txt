@@ -1,0 +1,24 @@
+THROW T01_badlist            名册挪一字节＝逐字节自检启动即抛 〔启动即抛（实测 wt=THROW，证人未开庭）〕
+REGISTER T02_tabshift           模型把类别表整体移位：工具 C8 红；证人 T 从 ROM 独立取表必须保持绿（两通道分家正证） 〔工具 ['C8'] vs 期望 ['C8']；证人 [] vs 期望 []〕
+REGISTER T03_joffset            模型首对起点偏移：C6b 红；事件流真实 ⇒ 证人绿 〔工具 ['C6b'] vs 期望 ['C6b']；证人 [] vs 期望 []〕
+REGISTER T04_ignoreroom         模型只跑 2 外圈：探档实测红 {C3c,C6a,C11}（红集合宽＝连带面大，钉「非空」而不是钉具体集合，否则会退化成把观测抄一遍）；证人绿 〔工具侧红（集合宽，登记 ['C11', 'C3c', 'C6a']）／证人必须全绿（实测 []）〕
+CAUGHT T05_nocursor1a         游标钩 $1a 不上报：探档实测＝工具 {C11,C5b} 且证人 W5 同红（不是「只坏一条通道」：括号恒等与游标递推各拿这条通道当唯一证人） 〔工具 ['C11', 'C5b'] vs 期望 ['C11', 'C5b']；证人 ['W5'] vs 期望 ['W5']〕
+CAUGHT T06_nocursor19         同上，$19 侧：工具 {C11,C5a}＋证人 W5 〔工具 ['C11', 'C5a'] vs 期望 ['C11', 'C5a']；证人 ['W5'] vs 期望 ['W5']〕
+REGISTER T07_nobus              总线观察者摘除：C5c 必须显式判红；证人不用总线通道＝绿 〔工具 ['C5c'] vs 期望 ['C5c']；证人 [] vs 期望 []〕
+CAUGHT T08_dropbr_d52         D52 分支站对模型与事件流同时失明：工具 C8 与证人 W3 同红（双通道）；短窗内 D52 无 taken 样本⇒C4b 不红，如实登记 〔工具 ['C8'] vs 期望 ['C8']；证人 ['W3'] vs 期望 ['W3']〕
+THROW T08b_dropbr_notal      靶址不是分支站＝变异无靶 ⇒ 启动即抛（这一档就是上面那条空变异的反证） 〔启动即抛（实测 wt=THROW，证人未开庭）〕
+CAUGHT T09_dropwrap           发起面上报摘除：工具 C2d 红＋证人 W1 红（wrap≡call 破坏） 〔工具 ['C2d'] vs 期望 ['C2d']；证人 ['W1'] vs 期望 ['W1']〕
+CAUGHT T10_inverttaken        走向取反：探档实测工具 {C4a,C4b,C4d,C8}＋证人 {W3,W4}（期望按短窗实测钉＝本条是「两通道同红」的形状证人，红集合宽窄随窗口变，跨窗口复现由 runs.sh 的全量电池档负责） 〔工具 ['C4a', 'C4b', 'C4d', 'C8'] vs 期望 ['C4a', 'C4b', 'C4d', 'C8']；证人 ['W3', 'W4'] vs 期望 ['W3', 'W4']〕
+REGISTER T11_xcheck             跨批对拍目标篡改：published 窗口才有牙（本条跑带 0 全窗） 〔工具 ['C10a'] vs 期望 ['C10a']；证人 [] vs 期望 []〕
+VACUOUS T12_label              只改措辞不动计数＝构造性空变异（两通道全绿是正确行为） 〔两通道全绿〕
+CAUGHT S01_drop_pair          删一笔 pair 事件：游标恒等 inc $1a≡槽对−D80 破＝W5 红 〔证人 ['W5'] vs 期望 ['W5']〕
+CAUGHT S02_flip_d40           D40 走向翻转：bit6 与 taken 矛盾＝W3 红 〔证人 ['W3'] vs 期望 ['W3']〕
+CAUGHT S03_drop_cursor        删一笔 $1a 游标事件＝W5 红 〔证人 ['W5'] vs 期望 ['W5']〕
+CAUGHT S04_drop_glo           删一笔内核入口快照＝W6 三通道恒等破 〔证人 ['W6'] vs 期望 ['W6']〕
+CAUGHT S05_drop_callend       删一笔收口＝W2 括号恒等破 〔证人 ['W2'] vs 期望 ['W2']〕
+CAUGHT S06_drop_wrap          删一笔发起＝W1 红 〔证人 ['W1'] vs 期望 ['W1']〕
+CAUGHT S07_pair_i_shift       槽对 i 篡改：类别表比对＋模型不符＝W3 红 〔证人 ['W3'] vs 期望 ['W3']〕
+CAUGHT W01_d40_bit            证人把 D40 的判定腿抄成看 bit5＝W3 必须红（★跑带 2：带 0 里 bit5 零样本＝空变异，探档实测已否证带 0 档） 〔证人副本（带 2）红集合 ['W3'] vs 期望 ['W3']〕
+CAUGHT W02_d46_cond           证人把 D46 条件抄成 j==2＝W3 必须红 〔证人副本（带 0）红集合 ['W3'] vs 期望 ['W3']〕
+NOGRIP W03_wrap_ret           摘判据型变异（撤掉返回址校验）⇒设计性无红：证人不会自己指控自己被摘掉的那条腿。登记为不可抓，与 P5b81 MA12/MA14/MA15 同档；返回址那条腿的真证人＝S06（删 wrap 事件让 W1 红）与 C2c 的动态快照 〔证人副本（带 0）红集合 [] vs 期望 []〕
+TOTAL {'THROW': 2, 'REGISTER': 5, 'CAUGHT': 14, 'VACUOUS': 1, 'NOGRIP': 1} 未漂移
