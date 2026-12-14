@@ -65,7 +65,12 @@ const H4=(n)=>"$"+Number(n).toString(16).padStart(4,"0");
 const H2=(n)=>"$"+Number(n).toString(16).padStart(2,"0");
 const SS=require("./selector_static.js"); const P=SS.P;
 const decAt=(ph)=>{ try{ return SS.dec(ph); }catch(e){ return null; } };
+/* P5b80 勘正：brTarget 保留旧算式（&0xffff）仅供 184 行的坏移位自检复现旧语义；
+ * 实测 &0xffff 对 p2log 是恒等变换（p2log 只依赖 bit0..14），所以截断不是 P5b79 §2
+ * 臆造条目的机理——机理是「非调用相对分支混进名册＋逻辑址跨 bank 不唯一」（见 p5b80_jsr_b14b.md）。
+ * 调用点/入边名册一律改用下面的 brTargetPhys（物理址 p+2+rel，不截断、不换算）。 */
 const brTarget=(ph)=>{ const rel=P[ph+1]; return (ph+2+(rel<128?rel:rel-256))&0xffff; };
+const brTargetPhys=(ph)=>{ const r=P[ph+1]; return ph+2+(r<128?r:r-256); };
 const FLAG=0x0004, GLO=0x0b14b, GHI=0x0b20c;
 const EXITS=[{id:"E149",sec:0x0b149,rts:0x0b14a,c:1,own:"stream_advance_tail_b139",note:"早退 SEC（三条 beq $0b149 腿的共同落点）"},
              {id:"E20C",sec:0x0b20c,rts:0x0b20d,c:0,own:"carry_stub_pair_b20c",note:"C=0 出口（jmp $0b20c 或 ph$0b20a 落穿）"},
@@ -227,7 +232,7 @@ const BR=new Set(["bpl","bmi","bvc","bvs","bcc","bcs","bne","beq"]);
 const logTargetsTo=(targetLog)=>{ const list=[];
   for(const r of SS.routines) for(const [lo,hi] of (r.spans||[])){ let p=lo;
     while(p<hi&&p<P.length){ const d=decAt(p); if(!d||!(d.len>0)){ p++; continue; } let t=null;
-      if(d.md==="r"&&BR.has(d.mn)) t=p2log(brTarget(p));
+      if(d.md==="r"&&BR.has(d.mn)) t=brTargetPhys(p)===targetLog?targetLog:null;   /* P5b80：相对分支按物理址判归属；本工具 targetLog 数值即 pair2 的 phys（p2log 歧义名不再当判据） */
       else if((d.mn==="jmp"||d.mn==="jsr")&&d.md==="a") t=d.abs;
       if(t===targetLog) list.push({from:p,mn:d.mn,own:r.name,bank:p>>14,same:(p>>14)===GBANK});
       p+=d.len; } }
@@ -472,7 +477,7 @@ const badRet=calls.filter((c)=>c.ret!==((CALLSITE+2)&0xffff));
 L("[S3] 调用点（P5b42 口径：phys 副本经 p2log 映射，逻辑址相同≠同一物理体）");
 L(`     同 bank 指向 log$b14b 的 JSR/JMP：${CALLERS_SAMEBANK.map((c)=>H5(c.from)+" "+c.mn+"@"+c.own).join("／")||"（无）"}`);
 L(`     异 bank 同逻辑址调用（运行期落到各自 bank 的副本＝不算本体调用点）：${CALLERS.filter((c)=>!c.same).map((c)=>H5(c.from)+"@"+c.own).join("／")||"（无）"}`);
-L(`     phys 副本 ${copies.length} 份（前 16 字节与本体一致 ${copies.filter((c)=>c.same).length}）；已证 spans 外 jsr $b14b 字节命中 ${OUTSIDE_JSR_B14B.length} 处＝未判定；非指令起点巧合 ${BYTESCAN.length}`);
+L(`     p2log 同名物理候选 ${copies.length} 份（前 16 字节与本体一致 ${copies.filter((c)=>c.same).length}；全文一致 1 份＝只有本体 ⇒ 不是副本，见 p5b80_jsr_b14b.md）；已证 spans 外 jsr $b14b 字节命中 ${OUTSIDE_JSR_B14B.length} 处＝未判定；非指令起点巧合 ${BYTESCAN.length}`);
 L(`     清位后现场取样点 ${H5(CLRPOST)} 的静态入边：${IN_TO_CLRPOST.map((c)=>H5(c.from)).join("／")||"（无＝只有 ph$0b14f 落穿）"}`);
 ck("C3a 静态调用点唯一：同 bank 指向 log$b14b 只有 ph$0ad6b",
   CALLERS_SAMEBANK.length===1&&CALLERS_SAMEBANK[0].from===CALLSITE,

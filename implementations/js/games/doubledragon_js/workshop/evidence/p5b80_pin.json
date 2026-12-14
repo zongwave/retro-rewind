@@ -1,0 +1,28 @@
+{
+ "body": "ph$0b14b",
+ "bodyLen": 193,
+ "byteHits": 1,
+ "byteAligned": 1,
+ "byteCoincide": 0,
+ "absRoster": 1,
+ "relRoster": 0,
+ "absNear": 0,
+ "oldRoster": 6,
+ "bogus": 5,
+ "bogusSites": [
+  "ph$1f112",
+  "ph$1f118",
+  "ph$1f11e",
+  "ph$1f124",
+  "ph$1f142"
+ ],
+ "cands": 16,
+ "sameFull": 1,
+ "pre16": 1,
+ "relTot": 2536,
+ "relTrunc": 1960,
+ "truncMismatch": 0,
+ "bogusTgtFake": 5,
+ "disBody": 94,
+ "disSame": "包含"
+}

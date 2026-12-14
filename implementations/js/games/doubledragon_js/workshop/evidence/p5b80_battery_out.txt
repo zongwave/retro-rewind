@@ -1,0 +1,9 @@
+CASE oldbranch CAUGHT 红了 C3
+CASE pinnumkey THROW 启动即抛（守卫有牙）
+CASE partial16 VACUOUS 16 字节口径同样只剩 1 份＝构造性空变异（它证明根因不是比对长度）
+CASE drop_c3 REGISTER 摘 C3 后全绿⇒两套推导互证只此一处（C1/C2 只钉字节型腿）
+CASE drop_c4 REGISTER 摘 C4 后全绿⇒相对分支不指向本体只此一处证人
+CASE drop_c5 REGISTER 摘 C5 后全绿⇒臆造 5 条的性状（beq/bne＋宿主＋目标＋0B）只此一处证人
+CASE drop_c6 REGISTER 摘 C6 后全绿⇒五址逐址相同只此一处证人
+CASE drop_c8 REGISTER 摘 C8 后全绿⇒「16 字节口径也只剩 1 份」只此一处证人
+CASE drop_c9 REGISTER 摘 C9 后全绿⇒截断恒等（0/1960）只此一处证人
