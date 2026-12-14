@@ -1,5 +1,21 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-14 P77n 落地（**域内有改动**：行走破坏者画手 `$5A6B draw_walking_para` 进域并接进帧）：**深阶段两条生命的整页残差 35/36 字节 → 0**，seed7 822 帧／seed0 864 帧**每帧整页 8 KiB 与机器逐字节相同**
+
+- **远端**：P77n-a `9cca634`（地面带取证文件措辞勘正）／P77n-b `02347c9`（术语收口，回答"为什么叫腿不叫迹"）／P77n-c `15b6911`（`Screen::walking_para_pass`＋`WALK_ART`＋`walk_art()`，域 7 测＋语义 4 测）／**P77n-d `54acd92`**（画遍接进 `check_sabotage` 与 `frame_body`，深阶段残差归零）。入库路线不变（私有 clone `/tmp/apple-clone`；共享 checkout 的 `.git` 对本会话只读）。
+- ★**充分性在前，建模在后**：sidecar 的 `domain_ground_band_tests` 先证明"这一帧地面带那块位移，只由两次 `$5A6B` 调用（擦＋画）就能逐字节复现，中间没有别的例程"，才允许把这笔接进域——避免把别人写的字节认领成自己的。
+- ★**机器新事实**：`$5B2A` **一身两职**（页列的 1/7 相位 ＋ 动画索引），`ASL A/TAX` → `$5B4A,X/$5B4B,X` → `LDY #$0B` 拷 **12 字节**进零页草稿 `$5B58..$5B63`；`LDX $5B2B` 行／`LDY $5B29` 页列；**六次展开**，行 r 用 `$4D5E+r`/`$4E1E+r`（16 位地址加，非字节回绕）→ `($76),Y ^ $5B58+2r`、`INY` 后 `^ $5B58+2r+1`。**裸 XOR、无 mask、不管 bit7、没有 flier 那种 `cpy #$26` 右边界守卫（第 39 列右字节写进第 40 字节）、整段无任何比较** ⇒ 这个画手不产生接触判定，故不需要 P77m 那种探测门。
+- ★**图样是从机器自己的指针表读回来的**：`$5B64..$5BBB`＝7 帧 × 12B 入库 `WALK_ART`，逐指针回读钉住（指针==$5B64+12i）；frame 0 左列==`PARA_BODY_MASKS`、右列全 0；七帧＝**同一张表窗平移**（左列 `08 10 20 40 00 00 00`）。⇒ **P77l 那个悬案就地结案**：机器独自把残差格走完 `1C 0E 07 03 01 00` 就是这张表在单字节上平移，那块地面带**本来就是域内该写的**，不是外来写手。
+- ★**步进律把索引锁死在 0..=6**：`$59FC` 起 side1 `INC`，==7 ⇒ `INC $5B29` 并归 0；side≠1 `DEC`，`BPL` 否则 `DEC $5B29` 置 6。⇒ 越界不是"另一种画法"而是**状态机违约**，`walker_draw_pass` 直接 **panic**（机器的越界答案是"把上次那张草稿再画一遍"，域拒绝静默复现）。
+- ★**帧内次序与那条不画的分支**：`$58FE` 探测 → `extra_drop | horizontal_mvmt != 0` 判中段 → 非中段先重摆（`$59B4 PrepAnim`→`$59C1 DEC 地面[X]`→`$59D2 extra_drop=(h-3)*5`→`$59EC SimpleMove walk_y=PARA_STOP_ROW[dug]+4`）→ **擦遍 `$59F9` 在重摆之后** → 动画步进 → **画遍 `$5A67`**。`$5993/$5998 ExplodeGun` 一路 `RTS`，**两个 JSR 都不跑** ⇒ `sabo_cycle_reseat` 返回 `bool`，false 时域在页上一笔都不许画（写错就是**可达的假绘制**，不是风格问题）。
+- **域内形状**：`check_sabotage_with_screen`（8 args）带页入口；pageless `check_sabotage` 退成薄封装；`frame_body` 按有无页分派；画遍走 `walker_draw_pass → walk_art(walk_x_lo) → Screen::walking_para_pass`。
+- ★**验收口径（照用户常令：证"残差塌缩"，不证"接上了"）**：`the_deep_phase_page_closes_when_the_walker_draws` 新增 `worst:(frame,debt,foreign)` 跟踪**整条生命最差帧**并断言 `== (0,0,0)`；late tally `(0,0)`；同帧否决仍 0；同帧写笔数钉值改 36,132／32,551（P77l 35,584／31,283），**变大正因为画手开始画了**。
+- **文档连带修正**：`clock.rs` 顶部那份手写"页外画手"清单已删（枪座/flier/破片/伞兵/底座早在 P77c/P77i/P77h/P77l 就进帧，手写清单漂了），改成指向 `frame_body` 里真正交出页面的 match 分支；`README.md` 的 P72a 段那句"Nothing in `clock::tick` uses it yet"同样作废并改写；新增 README `### P77n` 一节与评估文档 P77n 条目。
+- 门禁（提交前实跑）：**domain 350**／**semantic 403 pass＋9 ignored**／`golden`·`smoke`·`tape_digest` 各 1／fmt `--check` 净／clippy 两 crate 0 warning（顺带修掉本批新增 panic 串 `{:#02X}` 的无效宽度告警）。
+- 本批**不**证明：★开场那张图仍由 `restart_step_with_page` 画**一次**，不在帧里；★collateral spray 仍无证；★8 种子 `domain_tick_frame_tests` 族仍跑 pageless `tick`（**下一批的头一件事**就是把它搬到 `tick_with_screen`）；★`walk_y` 的 `dug` 侧公式与 `$6C06`/`$427A` 两个写手不给新结论；★文本页照旧在比较窗之外。
+- 下一批候选：①把 8 种子族搬到 `tick_with_screen`；②`$5491` shrapnel-para 接线；③collateral spray 找激励；④复查 Darwin 提的 walk=0 阶段残差与 `$6C06`/`$427A` 是否随行走画手接入而消失。
+
+
 ## 2026-12-14 P77n-b 纯文档批次：**术语收口**（回答用户"为什么叫腿，不叫迹"）——零代码改动，`sabotage-domain/README.md` 加 Naming 表、评估文档加第 0 节、P77b 标题加一处【】标注
 
 - **五个受控术语**（判据＝名字能在某个地址上被机器判定真假）：**腿**＝一条具名条件分支的一侧（必须配地址）／**段**＝帧体内按机器次序排的一个实体子步（弹壳段、伞兵段、flier 段、破片段、枪座段；由帧体的 JSR 站点决定）／**遍**＝对整个槽位池的一次完整扫描（擦遍 `$4B7A`、画遍 `$4B97`）／**笔**＝页面上一条字节级读-改-写（`LDA (ptr),Y`→EOR/OR→`STA`）／**轨迹**＝某个读数的时间序列（残差格轨迹 `1C→0E→07→03→01→00`）。

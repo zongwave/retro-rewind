@@ -251,12 +251,14 @@ tokens adds no machine fact); the table above is the normative reading.
 
 `screen.rs` puts the machine's HIRES page inside the domain: a `[u8; 0x2000]`
 page at `$2000`, the row table the machine indexes, the XOR merge, and the two
-contact tests the machine distinguishes. **Nothing in `clock::tick` uses it
-yet** — the tick still runs motion-only shells and still hands
-`update_shells_with_collisions` `[false; BOMB_SLOTS]` — so a probe remains a
-caller-resolved closure. What changes is that the thing a caller resolves now
-has a domain-side shape, which is the "pixel model inside the domain" option of
-the evaluation doc, taken one step at a time.
+contact tests the machine distinguishes. P72a closed that paragraph with
+"**Nothing in `clock::tick` uses it yet**", which was true of that commit and
+stopped being true at P74c/P77b: `clock::tick_with_screen` now hands the page to
+every routine the machine draws with inside a frame, and `clock::tick` is the
+page-less entry a caller picks on purpose (its docs say what it gives up). What
+P72a contributed is the thing that made the wiring possible — the page acquired
+a domain-side shape, the "pixel model inside the domain" option of the
+evaluation doc, taken one step at a time.
 
 - **geometry is a table that happens to have a closed form** (**P73a corrects
   P72a's "160"**): `$4D5E`/`$4E1E` give **192** line addresses — pinned
@@ -1017,6 +1019,49 @@ pair, the whole shrapnel pool, and the whole 8 KiB page):
 Rows past the 192-row line table cannot be answered from this page, so an off-page tail is reported
 rather than guessed. Natural play should not reach it — the `$7D` stop-row latch caps the drawer at
 row 180 and its tail ends at 189 — but that argument is table arithmetic, not a witness.
+
+### P77n: the walking saboteur paints itself — a seven-frame table read through the machine's own pointers
+
+`$5A6B-$5B25 draw_walking_para` is the last drawer the deep-phase residual was
+waiting on. `domain_walk_draw_tests` reads its art the way the routine does,
+then `Screen::walking_para_pass` reproduces the store, and `check_sabotage` calls
+it — the headline is not "wired" but **the two deep-phase lives went from
+35/36 residual bytes to zero, every frame byte-identical over the whole 8 KiB**.
+
+- **the animation index is the page column's phase, in the same byte.** `$5B2A`
+  feeds both: `$5A6B lda $5B2A / asl a / tax` indexes the pointer pair at
+  `$5B4A,x`/`$5B4B,x`, and `ldy #$0b` copies **twelve bytes** into the routine's
+  scratch page at `$5B58-$5B63`. The step law at `$59FC` is what keeps it legal:
+  side 1 `inc`s it and rolls `INC $5B29` (the page column) at 7; the other side
+  `dec`s it and rolls `DEC $5B29` to 6 under `BPL`. So the index is 0..=6 by
+  construction, and `walker_draw_pass` **panics** outside that range: the
+  machine's answer there is "draw last frame's scratch copy", which the domain
+  refuses to reproduce silently.
+- **the art is read back, not pasted.** `WALK_ART` (84 bytes = 7 frames x 12) is
+  pinned against the machine's own `$5B4A` pointer table (each pointer equals
+  `$5B64 + 12 * i`), frame 0's left column equals `PARA_BODY_MASKS` and its right
+  column is empty, and the seven frames are one window sliding across the table
+  (left column `08 10 20 40 00 00 00`). That slide is exactly what P77l watched a
+  residual byte do — `1C 0E 07 03 01 00` — which is why that byte belonged to the
+  domain all along and was never a foreign writer.
+- **six rows, two adjacent page columns, raw XOR.** Row *r* comes from
+  `$4D5E+r`/`$4E1E+r` (a 16-bit address add, not a byte wrap), the two bytes of a
+  row are `$5B58+2r` then `$5B58+2r+1` across an `INY`. No mask table, no bit-7
+  rule, **no `cpy #$26` right-edge guard** (column 39 writes the 40th byte), and
+  **no comparison anywhere** — this drawer cannot raise a contact flag, so unlike
+  the para body it has no probe.
+- **the erase pass runs after the reseat, and the explode branch draws nothing.**
+  The frame order is detect (`$58FE`) → mid-walk test
+  (`extra_drop | horizontal_mvmt != 0`) → otherwise reseat (`$59B4 PrepAnim`,
+  `$59C1 DEC ground[X]`, `$59D2 extra_drop = (h-3)*5`, `$59EC SimpleMove`
+  `walk_y = PARA_STOP_ROW[dug] + 4`) → **erase at `$59F9`** → animation step →
+  **draw at `$5A67`**. `$5993 ExplodeGun` reaches `RTS` before both `JSR`s, so
+  `sabo_cycle_reseat` returns `false` there and the domain must not touch the
+  page at all — drawing on that branch was a reachable bug, not a style point.
+- **not proved here**: the opening picture is painted once by
+  `restart_step_with_page`, not by the frame; collateral spray still has no
+  witness; the eight-seed `domain_tick_frame_tests` family still runs the
+  page-less `tick`; `$6C06`/`$427A` and the `dug` side of `walk_y` are untouched.
 
 ## Snapshot shape
 

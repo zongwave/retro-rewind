@@ -1612,6 +1612,18 @@ P77l 留下的那一刀：伞兵碰撞判定 `$4CE6 check_fall_hit` 自 P57 起�
 ★**头号证据（不是"接上了"，而是两件可判定的事）**：(1) `a_dark_page_shuts_the_gate_and_the_machine_marks_nobody`——窗口满足＋页面全黑，机器不标，域与机器在记录/ground/score/rng/cursor/sound/14 槽 shrapnel/**整页 8 KiB** 上逐字节相等；同一条夹具走 pageless 入口**确实多写一个 `$FF`**，即本批消掉的就是这条真实分歧。(2) `four_lit_tail_rows_spawn_exactly_one_burst`——"跑一次而不是最多四次"是**等价**而非近似：一趟扫描按槽序把窗口候选全标掉，被标者持 `$FF` 被 `$4D16/$4D1B` 跳过，故四盏灯全开与只开一盏的碎片数、cursor 步数、RNG 链**逐字节相同**。另三条把门的**位置**钉死：亮六个头行不开门（`the_six_head_rows_never_gate`）、擦腿读亮字节却不问（`the_erase_leg_reads_lit_bytes_without_asking`）、`SemanticMachine::step` 那条 fused 路（所有长程 sweep 走的路）同样关门（`the_fused_arm_shuts_the_gate_too`）。取证一律绕开 fused arm（`generated::dispatch`＋`cpu.step`），页面逐字节由测试自己 poke。
 ★**回归面（诚实口径）**：P77l 那三条长程锁步（重启后 240 帧、静默局八种子 600 帧、第二局 500 帧整页相同）与深阶段同帧账本**全绿不变**——门控改动在自然玩法里没有可观察差别，这与 P58 的读数一致（最近同列间隔 21 行，始终在窗口之上）。**本批的裁决力目前只存在于 poke 出来的页面上**；它的价值是把"页面在帧内可信"这件事第一次接到一条**状态**规则上，而不是又接一个画手。
 门禁：**domain lib 343 pass（+3：门的形状三条）**／**semantic lib 399 pass＋9 ignored**（本批 +6 条，全默认跑）／`golden`·`smoke`·`tape_digest` 各 1／fmt `--check` 净／clippy 两 crate 0 warning。
+
+**—P77n 落地（行走破坏者画手 `$5A6B` 进域并接进帧：深阶段两条生命的整页残差 **35/36 字节 → 0**，每帧整页 8 KiB 与机器逐字节相同）**：
+P77j-a 与 P77l 两次写下"地面带残差的候选是 `$5A6B draw_walking_para`，本批不点名"，这批点名并把它消掉。取证分两层：sidecar 的 `domain_ground_band_tests` 证明**充分性**（一帧地面带的位移只由两次 `$5A6B` 调用复现，中间没有别的例程在动那块页），`domain_walk_draw_tests` 把画例程本身的寻址与图样逐字节读出来，P77n-c 落 `Screen::walking_para_pass`，P77n-d 接进 `check_sabotage`。
+★**机器新事实一（动画号与页列是同一个字节的两个职务）**：`$5A6B LDA $5B2A / ASL A / TAX` 用 `$5B2A` 索引 `$5B4A,X`/`$5B4B,X` 指针对，`LDY #$0B` 把 **12 字节**拷进例程自己的零页草稿 `$5B58..$5B63`；同一个 `$5B2A` 又是页列的 1/7 相位。把它锁在 0..=6 的是 `$59FC` 的步进律（side1 `INC`，==7 ⇒ `INC $5B29` 并归 0；side≠1 `DEC`，`BPL` 否则 `DEC $5B29` 置 6）。⇒ 越界不是"另一种画法"，而是**状态机违约**，所以 `walker_draw_pass` 直接 panic：机器的越界答案是"把上一次那张草稿再画一遍"，域不复现。
+★**机器新事实二（图样是从机器自己的指针表读出来的，不是抄字节）**：`$5B64..$5BBB`＝7 帧 × 12 字节入库为 `WALK_ART`，每个指针经机器 `$5B4A` 表回读钉住（指针==$5B64+12i）；frame 0 左列==`PARA_BODY_MASKS`、右列全 0，七帧是**同一张表窗平移**（左列 `08 10 20 40 00 00 00`）。★这条直接解释掉 P77l 那个悬案：机器独自把残差格走完 `1C 0E 07 03 01 00` 就是这张表在单字节上平移 ⇒ 那块地面带**本来就是域内该写的**，不是外来写手。
+★**机器新事实三（六行两列、裸 XOR、无比较）**：行 r 取 `$4D5E+r`/`$4E1E+r`（**16 位地址加**，不是字节回绕），一行两字节是 `$5B58+2r` 与 `INY` 后的 `$5B58+2r+1`；无 mask 表、不管 bit7、**没有** flier 那种 `cpy #$26` 右边界守卫（第 39 列的右字节写进第 40 字节）、**整段没有任何比较** ⇒ 这个画手不产生接触判定，因此它不需要 P77m 那种探测门。
+★**机器新事实四（次序与那条不画的分支）**：帧内是 `$58FE` 探测 → `extra_drop | horizontal_mvmt != 0` 判中段 → 非中段先重摆（`$59B4 PrepAnim` → `$59C1 DEC 地面[X]` → `$59D2 extra_drop=(h-3)*5` → `$59EC SimpleMove walk_y=PARA_STOP_ROW[dug]+4`）→ **擦遍 `$59F9` 在重摆之后** → 动画步进 → **画遍 `$5A67`**。`$5993/$5998 ExplodeGun` 一路 `RTS`，**两个 JSR 都不跑** ⇒ `sabo_cycle_reseat` 返回 bool，false 时域在页上一笔都不许画（这条若写错是**可达的**假绘制，不是风格问题）。
+★**头号证据＝残差塌缩**：`the_deep_phase_page_closes_when_the_walker_draws`（原名 `...is_a_ground_band_writer_not_a_domain_write`）——seed 7 整条生命 **822 帧**、seed 0 **864 帧**，**每一帧整页 8 KiB 与机器逐字节相同**；新增 `worst:(frame,debt,foreign)` 跟踪整条生命**最差帧**并断言 `== (0,0,0)`，late tally `(0,0)`，同帧否决仍为 0。同帧写笔数钉值改 36,132／32,551（P77l 是 35,584／31,283），**变大正因为画手开始画了**。这是"缺画手的广度"第二次被真的消掉而不是解释掉。
+★**API 形状**：`check_sabotage_with_screen`（8 args）是带页入口，pageless `check_sabotage` 退成薄封装，`frame_body` 按有无页分派；顺带把 `clock.rs` 顶部那份手写"页外画手"清单删掉——枪座/flier/破片/伞兵/底座早在 P77c/P77i/P77h/P77l 就已进帧，手写清单已经漂了，改成指向 `frame_body` 里真正交出页面的 match 分支。
+门禁：**domain 350**／**semantic 403 pass＋9 ignored**／`golden`·`smoke`·`tape_digest` 各 1／fmt `--check` 净／clippy 两 crate 0 warning。
+本批**不**证明：★开场那张图仍由 `restart_step_with_page` 画**一次**，不在帧里；★collateral spray 仍无证；★8 种子 `domain_tick_frame_tests` 族仍跑 pageless `tick`，未搬到 `tick_with_screen`；★`walk_y` 的 `dug` 侧公式、`$6C06`/`$427A` 两个写手不给新结论；★文本页（`$0400-$07FF`）照旧在比较窗之外。
+
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。
 

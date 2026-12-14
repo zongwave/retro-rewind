@@ -25,7 +25,8 @@ pub struct SaboteurWalk {
     /// machine's update loop reads it as the y-move table index (old value
     /// minus one) before decrementing it.
     pub horizontal_mvmt: u8,
-    /// `$5B27`: walk-in-progress flag. 1 from the moment [`check_sabotage`]
+    /// `$5B27`: walk-in-progress flag. 1 from the moment
+    /// [`check_sabotage`](crate::updates::check_sabotage)
     /// arms the walk until the snapshot is reset; the routine skips ground
     /// detection while it is set.
     pub walk_in_progress: u8,
