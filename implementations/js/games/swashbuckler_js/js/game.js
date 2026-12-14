@@ -157,6 +157,12 @@ function makeZP() {
     $09DE: 0xFF,        // 本局进行旗（$1805=$FF，$137D=0 → game over）
   };
 }
+// P19 视觉层状态：只影响 render，不参与 tick/计分/确定性。
+// 原机 r0A8F 一次主循环可出多帧；网页每 tick 只 render 一次，命中序列会被压成一帧。
+// 这里把“刺中那一刻”保留下来，并把倒地拆成 DEAD1→DEAD2 两段显示。
+function makeFx() {
+  return { hit: null, deathR: null, deathL: null, player: null };
+}
 function makeWorld(seed) {            // P12：真表后世界与 seed 无关（实机无 RNG），签名保留兼容
   const s = seed || 1; void s;
   return {
@@ -175,14 +181,14 @@ function makeWorld(seed) {            // P12：真表后世界与 seed 无关（
     bootChar: 0,
     poseHold: 0,                       // P15：攻击姿态已连续保持的无键帧数
     hitLog: [],                        // 验证用事件流水（确定性）
-    flash: 0,                          // 被刺/击杀的视觉反馈帧
+    fx: makeFx(),                      // P19 视觉层：命中火花/刺姿保持/倒地残影（不改模拟状态）
     drawFrames: 0,                     // $0A8F 出帧次数（原机一迭代可出多帧）
   };
 }
 function restart(w) {   // $16B0 → $1803：新开局（保留 best）
   if (score(w) > w.best) { w.best = score(w); writeBest(w.best); }
   w.z = makeZP(); w.cycles = 0; w.wait = 0; w.keyQueue.length = 0;
-  w.speed = 0x09; w.poseHold = 0; w.hitLog = []; w.frame = 0; w.flash = 0; w.drawFrames = 0;
+  w.speed = 0x09; w.poseHold = 0; w.hitLog = []; w.frame = 0; w.fx = makeFx(); w.drawFrames = 0;
   w.state = 'playing';
 }
 function score(w) { return w.z.$09C1 * 256 + w.z.$09C0; }   // $09C1:$09C0
@@ -237,6 +243,7 @@ function r0C1B(w, k) {
   const z = w.z;
   const faceR = () => (z.$E3 & 0x40) !== 0;
   z.$FE = k; z.$09CB = 0; w.poseHold = 0;                      // $0C1E-$0C25
+  if (w.fx) w.fx.player = null;                                // P19：新按键立即取消刺姿保持
   z.$EC &= 0x7F; z.$E3 &= 0x7F;                // $0AB3 有键支路清 bit7
   switch (k) {
     case KEYMAP.S:                             // $0C2A 转身：翻 $E3 bit6 + 该面待机姿态
@@ -416,6 +423,7 @@ function r165D(w) {                                // M'(姿态 $0B) 杀右低�
   const z = w.z;
   if (!(z.$09CE & 0x80)) return;
   if (z.$E8 !== POSE.LOW_R || z.$08D9 > 6) return;
+  spawnLowHitFx(w, 'R', z.$08D2);                  // P19：低位生物只给命中火花
   r11C7(w); r11F1(w);                              // $166F/$1672
   z.$09CE = 0; z.$08D2 = 0x23;                     // 撤出场
 }
@@ -423,6 +431,7 @@ function r1680(w) {                                // M(姿态 $05) 杀左低位
   const z = w.z;
   if (!(z.$09CF & 0x80)) return;
   if (z.$E8 !== POSE.LOW_L || z.$08DA > 5) return;
+  spawnLowHitFx(w, 'L', z.$08D3);                  // P19：左低位生物只给命中火花
   r11C7(w);
   z.$09CF = 0; z.$08D3 = 0;
 }
@@ -457,6 +466,7 @@ function r1167(w) {                                // 面向右 J'($0C) 打右�
 function r111B(w) {                                // 击杀右人形（$111B-$1149）
   const z = w.z;
   z.$08DE = APOSE.R_DEAD1; z.$09C5++;              // $111B/$1120
+  spawnHumanoidHitFx(w, 'R', z.$08D0, z.$E8);      // P19：命中帧保留刺姿 + 受击/倒地残影
   r0A8F(w); r11C7(w); tone(w, 5);                  // $1123-$1129
   if (r11F1(w)) return;                            // 分数 +1（命中里程碑 → 直接重开本回合）
   z.$08DE = APOSE.R_DEAD2; z.$E8 = POSE.HIGH_R; r0A8F(w);   // $112F-$1138
@@ -466,6 +476,7 @@ function r111B(w) {                                // 击杀右人形（$111B-$1
 function r1402(w) {                                // 击杀左人形（$1402-$1430）
   const z = w.z;
   z.$09D1 = APOSE.L_DEAD1; z.$09D5++;              // $1402/$1407
+  spawnHumanoidHitFx(w, 'L', z.$08D1, z.$E8);      // P19：左镜像
   r0A8F(w); r11C7(w); tone(w, 5);
   if (r11F1(w)) return;
   z.$09D1 = APOSE.L_DEAD2; z.$E8 = POSE.HIGH_L; r0A8F(w);
@@ -475,6 +486,26 @@ function r1402(w) {                                // 击杀左人形（$1402-$1
 function r114F(w) {                                // $114F：分数 $17 送一条命 + 派发下一个敌人
   if (score(w) === EXTRA_LIFE_AT) w.z.$09C2++;     // $115A
   r1854(w);
+}
+
+// ---------- 9b. P19 命中呈现（视觉层；不改 z、不改时序、不进 hitLog） ----------
+function ageFx(w) {
+  const fx = w.fx; if (!fx) return;
+  if (fx.hit && ++fx.hit.age >= fx.hit.ttl) fx.hit = null;
+  if (fx.player && ++fx.player.age >= fx.player.ttl) fx.player = null;
+  if (fx.deathR && ++fx.deathR.age >= fx.deathR.ttl) fx.deathR = null;
+  if (fx.deathL && ++fx.deathL.age >= fx.deathL.ttl) fx.deathL = null;
+}
+function spawnHumanoidHitFx(w, side, pos, attackPose) {
+  const fx = w.fx; if (!fx) return;
+  fx.hit = { side, x: pos * 7 + 28, y: 104, age: 0, ttl: 3 };
+  fx.player = { pose: attackPose, age: 0, ttl: 2 };
+  if (side === 'R') fx.deathR = { pos, age: 0, ttl: 8 };
+  else fx.deathL = { pos, age: 0, ttl: 8 };
+}
+function spawnLowHitFx(w, side, pos) {
+  const fx = w.fx; if (!fx) return;
+  fx.hit = { side, x: pos * 7 + 21, y: 116, age: 0, ttl: 3 };
 }
 function r13BB(w) {                                // $13BB 向左出招的顿帧（$1186 左镜像，P11 实断"无效果"作废）
   const z = w.z;
@@ -585,6 +616,7 @@ function r154A(w) {                                // 左低位生物贴到 4 �
 function r1340(w) {                                // 被刺：定格 → 铃声 → 命数-1 → 重开本回合
   const z = w.z;
   if (w.abort) return;
+  if (w.fx) w.fx.player = null;                    // P19：被刺时不保留刺姿
   z.$E8 = POSE.STRUCK; r0A8F(w);                   // $1340-$1344
   r0303(w, 0x28, 0xC8); tone(w, 5);                // $1347/$134A
   z.$E8 = POSE.BLANK; z.$09DF = 0; r0A8F(w);       // $134D-$1354
@@ -674,6 +706,7 @@ function r1800(w) {                                 // $1800 新游戏 → 直�
 }
 function r180D(w) {                                 // $180D 回合初始化（不清分数/命数）
   const z = w.z;
+  w.fx = makeFx();                                   // P19：换回合清掉上一回合的视觉残影
   z.$08D1 = 0; z.$09CE = 0; z.$09CF = 0; z.$08D3 = 0;
   z.$08D0 = 0x20; z.$08D2 = 0x20;
   z.$ED = 0x10;                                     // 玩家回中间
@@ -702,6 +735,7 @@ function tick(w) {
     return;
   }
   const z = w.z;
+  ageFx(w);                                         // P19：视觉层按 tick 老化（不推进模拟）
   w.abort = false;
   if (w.wait > 0) { w.wait--; return; }             // 原机阻塞在 JSR $0303 里：不读键也不推进脚本
   r0C16(w);
@@ -848,6 +882,27 @@ const GREEN_ON = [120, 255, 120];
 const GREEN_DIM = [40, 90, 40];
 const AMBER = [255, 170, 60];
 const FOOT = 128;
+// P19：命中/倒地呈现。DEAD1 = 受击站姿，DEAD2 = 倒地；先白闪一帧再转绿。
+function drawDeathGhost(buf, sheet, d, pose1, pose2) {
+  const pose = d.age < 2 ? pose1 : pose2;
+  const color = d.age === 0 ? WHITE : d.age < 2 ? GREEN_ON : GREEN_DIM;
+  drawPose(buf, sheet, pose, d.pos, color);
+}
+function drawHitSpark(buf, h) {
+  const c = h.age === 0 ? WHITE : h.age === 1 ? AMBER : GREEN_DIM;
+  const r = h.age === 0 ? 6 : h.age === 1 ? 4 : 2;
+  for (let i = -r; i <= r; i++) {
+    setPx(buf, h.x + i, h.y, c);
+    setPx(buf, h.x, h.y + i, c);
+  }
+  const d = Math.max(2, r - 2);
+  for (let i = 1; i <= d; i++) {
+    setPx(buf, h.x + i, h.y + i, c);
+    setPx(buf, h.x + i, h.y - i, c);
+    setPx(buf, h.x - i, h.y + i, c);
+    setPx(buf, h.x - i, h.y - i, c);
+  }
+}
 // P10：x 不再需要 PX() 拟合——精灵自带 (pos-xoff)*7 的原机口径；
 // FOOT=128 = 人形带终止行 row1=$80（实测 pose1/5/… 头 [.., $50, $80]）。
 function render(world, buf) {
@@ -889,22 +944,26 @@ function render(world, buf) {
   if (!z.$09C3) drawText(buf, 'THRUST LOCKED', 170, 14, AMBER);   // $09C3=0 ⇒ L 键退化成 J
   // 真实精灵：pose = $1700 索引（actor pose 字节 &0x1F），字节列 = pos（$F9=pos-xoff），y = pose.row0
   const sheet = spriteSheet();
-  if (z.$00E9 & 0x80) drawPose(buf, sheet, z.$08DE, z.$08D0, (z.$00E9 & 0x40) ? GREEN_DIM : GREEN_ON);  // 右人形
-  if (z.$09CD & 0x80) drawPose(buf, sheet, z.$09D1, z.$08D1, (z.$09CD & 0x40) ? GREEN_DIM : GREEN_ON);  // 左人形
+  const fx = world.fx || {};
+  // P19：先画死亡残影（DEAD1→DEAD2），再画活体；同侧仍是被击杀标记时不再重复画一次。
+  if (fx.deathR) drawDeathGhost(buf, sheet, fx.deathR, APOSE.R_DEAD1, APOSE.R_DEAD2);
+  if (fx.deathL) drawDeathGhost(buf, sheet, fx.deathL, APOSE.L_DEAD1, APOSE.L_DEAD2);
+  if ((z.$00E9 & 0x80) && !(fx.deathR && (z.$00E9 & 0x40)))
+    drawPose(buf, sheet, z.$08DE, z.$08D0, (z.$00E9 & 0x40) ? GREEN_DIM : GREEN_ON);  // 右人形
+  if ((z.$09CD & 0x80) && !(fx.deathL && (z.$09CD & 0x40)))
+    drawPose(buf, sheet, z.$09D1, z.$08D1, (z.$09CD & 0x40) ? GREEN_DIM : GREEN_ON);  // 左人形
   if (z.$09CE & 0x80) drawPose(buf, sheet, z.$09D2, z.$08D2, GREEN_ON);                                 // 右低位生物
   if (z.$09CF & 0x80) drawPose(buf, sheet, z.$09D3, z.$08D3, GREEN_ON);                                 // 左低位生物
+  // P19：命中帧保留玩家刺姿 2 tick；之后才回到模拟里的 $E8（击杀后是 HIGH_R/L）。
   const struck = z.$E8 === POSE.STRUCK;
-  drawPose(buf, sheet, z.$E8, z.$ED, struck ? WHITE : GREEN_ON);                                        // 玩家
-  // 剑尖提示（射程可视化）：人形带 row0=80 ⇒ 平刺 y=104 / 低刺 y=124 / 高刺 y=88 起斜线
-  const faceR = (z.$E8 & 0x08) !== 0;                     // 右向 pose 组 $08-$0E
-  const tipX = z.$ED * 7 + 28;                            // 玩家 8 字节精灵的水平中柱
-  if ([0x04, 0x0A, 0x03, 0x0C].indexOf(z.$E8) >= 0) {
-    for (let i = 0; i < 22; i++) setPx(buf, tipX + (faceR ? 1 : -1) * (6 + i), 104, GREEN_ON);
-  } else if (z.$E8 === 0x05 || z.$E8 === 0x0B) {
-    for (let i = 0; i < 18; i++) setPx(buf, tipX + (faceR ? 1 : -1) * (6 + i), 124, GREEN_ON);
-  } else if (z.$E8 === 0x02 || z.$E8 === 0x0E) {
-    for (let i = 0; i < 12; i++) setPx(buf, tipX + (faceR ? 1 : -1) * (4 + i), 88 + (i >> 1), GREEN_ON);
+  let playerPose = z.$E8, playerColor = struck ? WHITE : GREEN_ON;
+  if (fx.player && world.state === 'playing' && !struck) {
+    playerPose = fx.player.pose;
+    playerColor = fx.player.age === 0 ? WHITE : GREEN_ON;
   }
+  drawPose(buf, sheet, playerPose, z.$ED, playerColor);                                                 // 玩家
+  // P19：命中火花画在最上层，明确回答“这一剑有没有刺中”。
+  if (fx.hit) drawHitSpark(buf, fx.hit);
   if (world.state === 'over') {
     drawText(buf, 'GAME OVER', 106, 80, GREEN_ON);
     drawText(buf, 'PRESS ANY KEY TO RETRY', 70, 94, GREEN_DIM);
