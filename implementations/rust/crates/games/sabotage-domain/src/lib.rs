@@ -28,6 +28,7 @@ pub mod screen;
 pub mod sound;
 pub mod spawn;
 pub mod state;
+pub mod text;
 pub mod updates;
 
 pub use clock::{
@@ -81,6 +82,10 @@ pub use spawn::{
 pub use state::{
     DomainSnapshot, GameState, SaboteurWalk, BOMB_SLOTS, FLIER_SLOTS, GROUND_BASELINE,
     GROUND_COLUMNS, GROUND_STEP, PARA_SLOTS, SHELL_SLOTS, SHRAPNEL_SLOTS,
+};
+pub use text::{
+    text_line_addr, TextPage, DIGIT_GLYPH_OFFSET, TEXT_COLS, TEXT_PAGE_BASE, TEXT_PAGE_SIZE,
+    TEXT_ROWS,
 };
 pub use updates::{
     bomb_detonation_step, bomb_frame_with_screen, bomb_frame_with_screen_and_scan,

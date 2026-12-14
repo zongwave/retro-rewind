@@ -24,6 +24,8 @@ mod domain_bomb_drop_tests;
 mod domain_bomb_freshness_tests;
 #[cfg(test)]
 mod domain_shrapnel_gate_freshness_tests;
+#[cfg(test)]
+mod domain_text_page_tests;
 
 #[cfg(test)]
 mod domain_bomb_frame_tests;
