@@ -1723,6 +1723,16 @@ P77w/P77x 的账上一直挂着"设备读数仍 handed-in"——测试自己写�
 ★★**"5 个槽"这条假线索的注销（本批最值钱的方法论）**：探针在开局窗口量到机器 shell 状态字节长期为 `[1,1,1,1,1,0,0,0]` 且开火 strobe 仍在继续，一度判成"机器只用 5 槽／域声明 8 槽"的不一致——而两侧逐帧 diff 却一直是空的。真相是**帧边界采样看不见同一帧内的"先死后生"**：`update_shells` 在帧体内先退掉一发，随后的 `$5DEA` 就把那条记录当空槽取走，边界上永远只剩 5 个 1。把量具改成**把步循环停在 `$5DEA` 入口、比较例程前后的八个状态字节**之后，池宽与拒绝行为才第一次可观测。⇒ 口径新增一条：**要证某条腿自己的决定，采样点必须在腿内**；帧边界相等只说明"净效果相同"，不说明"腿没被跳过"——这正是本项目头号残差（轨迹对上了、画腿没跑）的同一家族。
 本批**不**证明：paddle 轴的 `paddle_count`（非 parked 需前端时序模型，入口直接断言拒绝）；`$C010` 由帧体哪条腿读（只断言每帧恰好一次 `$5DEA` 到访）；**被拒开火是否武装 `$6CD5/$6CD6`**（静态上 `$5E69` 尾在 `$5DFF` 之后 ⇒ 推论"不武装"，**未测**）；paddle 开火按钮腿属 `domain_button_tests`；本批不含重启边界与长程多局（P77x 的地盘）。
 
+**—P77z 落地（开场态改由域自产，不再取自已开机的机器：attract 边界＝default 快照＋high score，冷开场与重启是同一条转移）**：
+此前每条骑乘的起点都是 `boot_quiet_game`——先把 CPU 开进主循环、把状态读回来、再用 `Game::new` 递给域，于是**一局的第一个帧边界始终落在模型外面**：一个想脱离 Apple II 开局的前端没有起点。本批补上这个入口并把它钉住。新入口在 `sabotage-domain/src/game.rs`：`Game::attract(high_score)`（attract 边界）与 `Game::opening(high_score, OpeningInput { restart, late, frame })`（自产的第一个帧边界；`lib.rs` 新增导出 `OpeningInput`）。新文件 `sabotage-semantic/src/domain_opening_tests.rs` 三条证人。
+★**attract 边界就是域的空态**：`boot_to_title(Some(hs))` 把 CPU 停在键循环 `$4044`，`Game::attract` 与之**全字段 diff 空**；`DomainSnapshot::default()` 与 attract 快照之间**最多只差 `high_score` 一条**（hs=1_234 → `$42E6=$34`／`$42E7=$12`；hs=0 时连这条都不差），两侧 HIRES **亮点 0 个**、整页 8 KiB 相同。⇒ "default 快照＋空白页"不是替 boot 站位置的占位，它**就是** attract 态；boot 真正交出来的只有一个电池备份高分，其余字段没有需要域去记的 boot 残留。
+★★**冷开场与重启是同一条机器转移，且页面由域自己写出来**：机器侧一键 `$D9`＋一帧 ⇒ `pc=$40b4`（帧体内部收尾）；域侧 `Game::opening` 从自己的 attract 出发 ⇒ **全字段 diff 空＋整页 8 KiB 残差 0 字节**，而机器该帧点亮 **228** 个字节（地面／炮座／记分线，故比较不空泛）。RNG 锁存两侧同为 **`$291b`**，且**两种 high score 下是同一个字**——域侧从头到尾没被 poke 过，所以这条相等是域**算**出来的而不是交进来的。机理＝离开键循环的那一帧与离开被炸毁的炮的那一帧走同一段代码（`$4044` → `init_game $5CEC` → reload 尾 → 晚入头 `$40DD` → 帧体**无头**），所以 `restart_frame` 的既有证人在开场处原样成立，不需要第二套规则。
+★**从域自产的第一边界起跑的 600 帧骑乘**：仍只经设备口（复用 `domain_device_ride_tests::scripted_key` 的 8 帧脚本）⇒ **600 个帧边界整页逐字节同＋全字段 diff 空**；反空泛普查 strobes **375**／fire strobes **75**／分配 **5**／并发上限 **2**／`current_gun_angle` `{4,6,8,10,12}`／gun-timer 帧 **0**／页面扰动 **49,803** 字节（钉死值）。
+★**顺手勘正自己**：attract 边界上机器**一个 HIRES 字节都没点**，高分是画在文本页 `$0400-$07FF` 的——`Game::attract` 注释里那句"它被画在页面上"已就地改成"不在 HIRES 上，文本页不在域内"；文本页这条页轴至今完全没建模，仍是开放项。
+本批**不**证明：attract／标题画面本身（文本页未建模，HIRES 上只有黑暗可对齐）；**这条自产开局不会自己走到终局**（无注入板 ⇒ 600 帧内 `exploding_gun_counter` 恒 0，终局与重启边界仍属注入板的 `domain_device_ride_tests`／`domain_game_restart_tests`）；`$43BD` 预置地面数组与软开关仍不属域；`OpeningInput.late` 那对寄存器（X=`$FF`／A=`$34`）仍是机器量来的常数——写错整页就对不上（证人会红），但"为什么恰是这两个值"没有推出。
+门禁：fmt `--check` 净／clippy 两 crate 我名下 0 警告／**domain 350**／**semantic 434 pass＋13 ignored**（P77z 新增 3 条）／`golden`·`smoke`·`tape_digest` 各 1。
+
+
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。
 

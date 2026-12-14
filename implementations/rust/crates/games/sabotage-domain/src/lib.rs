@@ -38,7 +38,7 @@ pub use flier_art::{
     flier_bitmaps, flier_leg_arts, flier_sprite_ptr, flier_sprite_window, FLIER_ADDRS_TABLE,
     FLIER_ART, FLIER_ART_BASE, FLIER_ART_BYTES, FLIER_BMP_OFF_TABLE,
 };
-pub use game::Game;
+pub use game::{Game, OpeningInput};
 pub use input::{
     check_button_step, read_paddle_value, turret_input_step, ButtonWorld, GunInput,
     TurretInputWorld,

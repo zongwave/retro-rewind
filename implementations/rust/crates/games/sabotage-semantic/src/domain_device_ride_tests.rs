@@ -49,7 +49,7 @@ const FIRE_ENTRY: u16 = 0x5dea;
 /// The key script both rides run: two frames of left, two of right, one space
 /// (the fire key), three frames of nothing — an eight-frame cycle that keeps the
 /// gun swinging and asks for a shell every cycle.
-fn scripted_key(frame: u32) -> Option<u8> {
+pub(crate) fn scripted_key(frame: u32) -> Option<u8> {
     match frame % 8 {
         0 | 1 => Some(0x44),
         2 | 3 => Some(0x46),

@@ -1,5 +1,17 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-14 P77z（**开场态收进域内**）：attract 边界＝`DomainSnapshot::default()`＋高分；★冷开场与重启是同一条机器转移，开场帧整页 8 KiB 残差 0 字节
+
+- **新入口（`sabotage-domain/src/game.rs`，`lib.rs` 导出 `OpeningInput`）**：`Game::attract(high_score)` = 机器停在键循环 `$4044` 的那个边界；`Game::opening(high_score, OpeningInput { restart, late, frame })` = **域自己产出的第一个帧边界**，不再需要一台已开机的机器当起点。此前每条骑乘都从 `boot_quiet_game` 起步（开机→读回状态→`Game::new`），**一局的第一个边界一直在模型外面**，脱离模拟器的前端没有开局处——这笔账本批清掉。
+- **新文件 `sabotage-semantic/src/domain_opening_tests.rs`（3 条证人）**：
+  - **`the_domain_attracts_where_the_booted_machine_sits`**：`boot_to_title(Some(hs))` 停在 `$4044`，`Game::attract` 与之**全字段 diff 空**；`DomainSnapshot::default()` 到 attract 的差异**最多一条 `high_score`**（hs=1_234 → `$42E6=$34`／`$42E7=$12`；hs=0 连这条都没有）；两侧 HIRES **亮点 0**、整页相同。⇒ 空态不是占位，就是 attract 态；**boot 只交出一个值＝电池备份高分**，没有别的 boot 残留要域去记。
+  - ★★**`the_cold_open_and_the_restart_are_the_same_transition`**：机器侧一键 `$D9`＋一帧 ⇒ `pc=$40b4`；域侧 `Game::opening` ⇒ **diff 空＋整页残差 0 字节**，而机器该帧点亮 **228** 字节（地面／炮座／记分线 ⇒ 比较不空泛）。RNG 锁存两侧同为 **`$291b`** 且**两种 high score 下同一个字**，**域侧从不被 poke** ⇒ 这条锁存是域算出来的。机理＝出键循环那一帧与出被炸炮那一帧是同一段码（`$4044`→`init_game $5CEC`→reload 尾→晚入头 `$40DD`→**帧体无头**），所以 `restart_frame` 的证人原样覆盖开场，不必有第二套规则。
+  - **`a_ride_from_the_domains_own_opening_holds_the_page`**：从上面那个自产边界起跑，仍只经设备口（复用 `scripted_key` 8 帧脚本）跑 **600 帧**＝**每个边界整页 8 KiB 逐字节同＋全字段 diff 空**；普查 strobes **375**／fire strobes **75**／分配 **5**／并发 **2**／角度 `{4,6,8,10,12}`／gun-timer 帧 **0**／页面扰动 **49,803** 字节（钉死值，非下界）。
+- **顺手勘正自己**：`Game::attract` 注释原写"高分被画在页面上"——实测 attract 边界 HIRES **一字节未点**，高分在**文本页 `$0400-$07FF`**；已就地改成"不在 HIRES 上，文本页不在域内"。**文本页这条页轴至今完全没建模**（下一刀候选④升优先级）。
+- **没证**：attract/标题画面本身（文本页未建模，HIRES 处只有黑暗可对齐）；**这条自产开局不会自己终局**（无注入板 ⇒ 600 帧内 `exploding_gun_counter` 恒 0，终局/重启边界仍属注入板的 `domain_device_ride_tests`）；`$43BD` 预置地面数组与软开关不属域；`OpeningInput.late` 的 X=`$FF`／A=`$34` 仍是机器量来的常数（写错整页就红，但"为何恰是这两个值"未推）。
+- **门禁**：fmt `--check` 净／clippy 两 crate 我名下 0／**domain 350**／**semantic 434 pass＋13 ignored**（P77z 新增 3）／`golden`·`smoke`·`tape_digest` 各 1。远端 SHA 见 tmux。
+- **下一刀候选**：① 反用注入实验归因 P77x 的 17,383 vs 17,264 页面残差；② pageless 场景族逐条接页（`$5491` shrapnel-para、para 家族、`check_fall_hit` 标记链），**指标＝页面残差下降**；③ 腿内采样量具用于擦腿/画腿查静默跳腿；④ **文本页 `$0400-$07FF` 建模**（本批新暴露：高分/记分线在此，`Game::attract` 的"画"这一半才有对象）；⑤ 把开场与重启合成单一 `Game::start` 入口（同一转移已证，接线属集成）。
+
 ## 2026-12-14 P77y（**输入换成"设备读数"＋弹壳池宽度取证**）：键驱动的局骑到自己的终局；★"机器只用 5 个弹壳槽"是帧边界采样的假象，池确实是 8 条记录
 
 - **新入口 `SemanticMachine::device_readings()`**（`sabotage-semantic/src/lib.rs`）：域的 `GunInput` 不再是测试手写的常数，而是**从总线读出来的**——`keyboard` = `$C000` 的锁存字节（读它无副作用、不耗 cycle ⇒ 帧间调用安全），`paddle_buttons` = `$C061/$C062`，`paddle_count` = **0 是导出值**（`$C064` 是时序读数，paddle 停在 `0.0` 时忙等第一次读就退出），paddle 离开静止位就 `debug_assert` 拒绝而不是编数。⇒ P77w/x 的"设备读数仍 handed-in"这笔账，键盘与按钮两条轴本批清掉。

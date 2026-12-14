@@ -15,13 +15,24 @@
 //! Scope kept honest: both machine frame shapes are here - the ordinary
 //! [`Game::tick`] (head + body) and the restart frame ([`Game::restart_frame`]:
 //! key loop + `init_game` + late entry + body without the head). Two things
-//! still stay the caller's. One is the **device** state - the strobe byte, the
-//! paddle counts, the `$40DD` register values - which the machine reads from
-//! hardware rather than from the program, and which the caller hands in as
-//! measured values exactly like [`GunInput`]. The other is the **opening**
-//! state: a session starts from a [`DomainSnapshot`] and page that a booted
-//! machine supplies, because the domain models the game, not the boot code.
-//! That is the remaining distance to a standalone executable.
+//! still stay the caller's: the **device** state - the strobe byte, the paddle
+//! counts, the `$40DD` register values - which the machine reads from hardware
+//! rather than from the program, and which the caller hands in as measured
+//! values exactly like [`GunInput`].
+//!
+//! What used to be the second one is closed. Until P77z a session started from
+//! a [`DomainSnapshot`] and a page that **a booted machine supplied**, on the
+//! reading that the domain models the game and not the boot code. That reading
+//! was wrong about the opening: warm init parks in the same key loop a restart
+//! returns to, so the cold open runs `init_game` and the reload tail exactly as
+//! [`Game::restart_frame`] does, and `sabotage-semantic`'s
+//! `domain_opening_tests` measures the machine at both boundaries and finds the
+//! domain's own blank slate equal - every field, and all 8 KiB of the page.
+//! [`Game::attract`] and [`Game::opening`] are that state, produced by the
+//! domain rather than copied. The only fact boot still contributes is the
+//! **high score**, which is not game state at all but the score the machine
+//! restores from battery-backed RAM before the attract loop - a saved game, in
+//! other words, and a parameter of [`Game::attract`] accordingly.
 
 use crate::clock::{tick_with_screen, update_game_with_screen, PageFrame};
 use crate::flier_art::{flier_bitmaps, flier_leg_arts};
@@ -29,6 +40,7 @@ use crate::input::GunInput;
 use crate::restart::{
     late_entry_step, restart_step_with_page, LateEntryInput, RestartInput, RestartOutcome,
 };
+use crate::score::Bcd16;
 use crate::screen::Screen;
 use crate::state::DomainSnapshot;
 
@@ -45,11 +57,92 @@ pub struct Game {
     page: Screen,
 }
 
+/// What the opening frame reads from the outside world.
+///
+/// All three are the same kind of thing [`GunInput`] is: hardware readings the
+/// program takes without producing them. `restart` is the `$C000` strobe byte
+/// the key loop accepts plus the two paddle calibration counts, `late` is the
+/// X and A the reload tail leaves at `$40DD`, and `frame` is that frame's
+/// in-frame readings.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OpeningInput {
+    /// The key-loop pass: the accepted steer key and the paddle counts.
+    pub restart: RestartInput,
+    /// The register values `late_entry_step` enters with.
+    pub late: LateEntryInput,
+    /// The readings the frame body sees.
+    pub frame: GunInput,
+}
+
 impl Game {
     /// Open a session on a snapshot and a page - in practice the state a booted
     /// machine holds at a frame boundary.
     pub fn new(snapshot: DomainSnapshot, page: Screen) -> Self {
         Self { snapshot, page }
+    }
+
+    /// The machine's **attract** boundary, authored by the domain: an empty
+    /// world, a dark page, and the one thing boot hands over.
+    ///
+    /// `DomainSnapshot::default()` plus a blank [`Screen`] is not a placeholder
+    /// standing in for the real boot - measured against the machine parked at
+    /// `$4044` it is equal field for field, and the page it draws has no lit
+    /// byte, which is what the machine's HIRES page looks like there too
+    /// (`domain_opening_tests`, both restored high scores). Everything `cold_init`/`warm_init`
+    /// touches before the key loop either lands in a field `init_game` clears
+    /// again on the first steer key, or is out of domain (soft switches, the
+    /// two `delay_41k` calls, the `$43BD` pre-ground array), so none of it
+    /// reaches a frame the domain has to reproduce.
+    ///
+    /// `high_score` is the score the boot restores from battery-backed RAM
+    /// (`$42E6/$42E7`) before the attract loop: the single value the opening
+    /// genuinely inherits rather than computes, and the reason it is an
+    /// argument instead of a constant. It is not drawn *here* - at this
+    /// boundary the machine's HIRES page is dark, and the score board lives on
+    /// the text page (`$0400-$07FF`), which the domain does not model.
+    pub fn attract(high_score: Bcd16) -> Self {
+        Self {
+            snapshot: DomainSnapshot {
+                high_score,
+                ..DomainSnapshot::default()
+            },
+            page: Screen::default(),
+        }
+    }
+
+    /// The first frame boundary of a fresh game, produced without a board.
+    ///
+    /// This is not a convenience wrapper around [`Game::attract`]: it is the
+    /// machine's own shape. The frame that leaves the attract loop is the frame
+    /// that leaves a destroyed gun - `$4044` key loop, `init_game` (`$5CEC`),
+    /// the reload tail, the late-entry header `$40DD`, and the frame body
+    /// **without the frame head**,
+    /// (`update_game_with_screen`, no head) - so one code path opens both a
+    /// first game and a restarted one, and the witnesses that hold for
+    /// [`Game::restart_frame`] hold here for the same reason.
+    ///
+    /// # Panics
+    ///
+    /// If `input.restart` does not carry a key the loop accepts (`$CE`/`$D9`
+    /// with bit 7 set): asking to open a game while declining to press the
+    /// steer key has no machine counterpart. The waiting case is
+    /// [`Game::attract`] plus [`Game::restart_frame`], which reports
+    /// [`RestartOutcome::StillWaiting`].
+    pub fn opening(high_score: Bcd16, input: OpeningInput) -> Self {
+        let mut game = Self::attract(high_score);
+        let OpeningInput {
+            restart,
+            late,
+            frame,
+        } = input;
+        assert_eq!(
+            game.restart_frame(restart, late, frame),
+            RestartOutcome::Restarted,
+            "opening() needs a key the key loop accepts; with a key it declines the
+             machine keeps spinning in the key loop, so the caller wants
+             Game::attract plus Game::restart_frame instead"
+        );
+        game
     }
 
     /// One machine frame: the domain resolves the flier windows and leg art
