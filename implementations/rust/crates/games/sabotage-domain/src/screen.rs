@@ -261,6 +261,9 @@ pub struct Screen {
     /// Observability again: the `$5460` gate stream. Inert until
     /// [`Screen::arm_gate_probe`], and likewise excluded from page equality.
     gate_probe: GateProbe,
+    /// Observability again: the `$4C8E` para gate stream. Inert until
+    /// [`Screen::arm_para_gate_probe`], and likewise excluded from page equality.
+    para_gate_probe: ParaGateProbe,
 }
 
 /// A cheap, stable digest of a page: 32-bit FNV-1a over the bytes.
@@ -302,6 +305,41 @@ pub fn gate_probe_fold(prev: u32, row: u8, col: u8, opened: bool, page_digest: u
     let fields = [
         row,
         col,
+        u8::from(opened),
+        (page_digest >> 24) as u8,
+        (page_digest >> 16) as u8,
+        (page_digest >> 8) as u8,
+        page_digest as u8,
+    ];
+    let mut hash = prev;
+    let mut index = 0;
+    while index < fields.len() {
+        hash ^= u32::from(fields[index]);
+        hash = hash.wrapping_mul(0x0100_0193);
+        index += 1;
+    }
+    hash
+}
+
+/// One `$4C8E` para gate reading folded into a running value.
+///
+/// The para drawer's four tail stores each ask their question of **one byte at a
+/// known page address** (`LDA ($76),Y` before `EOR`/`STA`), so this stream keys on
+/// that address rather than on the `(row, column)` pair [`gate_probe_fold`] keys
+/// the `$5460` stream on: the address is what both sides hold independently — the
+/// machine has `$76:$77` plus `Y`, a [`Screen`] recomputes it through
+/// [`line_address_raw`] — and it also pins the row-table resolution, which a
+/// `(row, column)` pair would not.
+///
+/// The fold starts with a `'P'` tag byte so a para stream can never look equal to
+/// an shrapnel stream by accident. Like the other folds this is a pointer, not a
+/// checksum: a collision loosens the witness, it cannot make a wrong stream right.
+#[must_use]
+pub fn para_gate_fold(prev: u32, addr: u16, opened: bool, page_digest: u32) -> u32 {
+    let fields = [
+        b'P',
+        (addr >> 8) as u8,
+        addr as u8,
         u8::from(opened),
         (page_digest >> 24) as u8,
         (page_digest >> 16) as u8,
@@ -452,6 +490,51 @@ impl GateProbe {
         armed: false,
         calls: 0,
         opened: 0,
+        fold: 0,
+    };
+}
+
+/// What one [`Screen`] was asked at its `$4C8E` para gates, and what it answered.
+///
+/// [`Screen::para_sprite_pass_probed`] is the only place a falling paratrooper's
+/// draw leg can ask `check_fall_hit`'s question, and each of its four readings is
+/// taken **before that store writes**, so gate *k* sees the drawer's own earlier
+/// stores, its own erase leg, and every record whose legs ran earlier in the same
+/// segment. Each reading folds `(page address, answered-open, page digest)` through
+/// [`para_gate_fold`], so a witness can tell a live-page feed from a
+/// once-per-frame feed without holding every page. Opt-in like [`GateProbe`]:
+/// unarmed it writes nothing.
+///
+/// The erase leg is deliberately **not** in this stream — `$4C4A` runs the same
+/// four stores with no compare on any path — which is why
+/// [`Screen::para_sprite_pass`] (the entry a frame uses for `$4B7A`) never folds,
+/// and [`Screen::para_sprite_pass_probed`] (the entry it uses for `$4B97`) does.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ParaGateProbe {
+    /// Whether readings are being folded. Reading a disarmed probe is silence, not
+    /// evidence.
+    pub armed: bool,
+    /// Gated stores whose byte this page answered — four per draw pass whose leg
+    /// reached the page, fewer when a row's address left it.
+    pub calls: u32,
+    /// Of those, how many read a **non-zero** byte, i.e. how many times the machine
+    /// would have run `jsr $4CE6`.
+    pub opened: u32,
+    /// Gated stores whose address this page does not carry. The domain cannot
+    /// answer those, and folds them as closed: a non-zero count says the stream is
+    /// only conditionally equal, so a witness reads this before it trusts `fold`.
+    pub off_page: u32,
+    /// The order-sensitive fold over every reading, per [`para_gate_fold`].
+    pub fold: u32,
+}
+
+impl ParaGateProbe {
+    /// A fresh, disarmed probe; see [`GateProbe::EMPTY`] for why this is a `const`.
+    pub const EMPTY: Self = Self {
+        armed: false,
+        calls: 0,
+        opened: 0,
+        off_page: 0,
         fold: 0,
     };
 }
@@ -932,6 +1015,7 @@ impl Screen {
             page: [0; HIRES_PAGE_SIZE],
             draw_log: BombDrawLog::EMPTY,
             gate_probe: GateProbe::EMPTY,
+            para_gate_probe: ParaGateProbe::EMPTY,
         }
     }
 
@@ -947,6 +1031,7 @@ impl Screen {
             page,
             draw_log: BombDrawLog::EMPTY,
             gate_probe: GateProbe::EMPTY,
+            para_gate_probe: ParaGateProbe::EMPTY,
         })
     }
 
@@ -1025,6 +1110,43 @@ impl Screen {
         self.gate_probe.opened += u32::from(opened);
         self.gate_probe.fold =
             gate_probe_fold(self.gate_probe.fold, row, col, opened, self.page_digest());
+    }
+
+    /// Start folding this page's `$4C8E` para-gate stream. Changes no byte and no
+    /// game state; see [`ParaGateProbe`].
+    pub fn arm_para_gate_probe(&mut self) {
+        self.para_gate_probe.armed = true;
+    }
+
+    /// Zero the counters and the fold, staying armed — the per-ride reset.
+    pub fn reset_para_gate_probe(&mut self) {
+        self.para_gate_probe.calls = 0;
+        self.para_gate_probe.opened = 0;
+        self.para_gate_probe.off_page = 0;
+        self.para_gate_probe.fold = 0;
+    }
+
+    /// What has been folded so far. See [`ParaGateProbe`].
+    #[must_use]
+    pub fn para_gate_probe(&self) -> ParaGateProbe {
+        self.para_gate_probe
+    }
+
+    /// The recorder's one write, from inside the para merge — the only place the
+    /// gate's own reading and the page it was read from are both in hand. Off-page
+    /// readings are folded as closed, and counted, because the machine still reads
+    /// `($76),Y` wherever it points and this page cannot say what it found there.
+    fn record_para_gate_probe(&mut self, addr: u16, opened: bool, on_page: bool) {
+        if !self.para_gate_probe.armed {
+            return;
+        }
+        self.para_gate_probe.calls += 1;
+        self.para_gate_probe.opened += u32::from(opened);
+        if !on_page {
+            self.para_gate_probe.off_page += 1;
+        }
+        self.para_gate_probe.fold =
+            para_gate_fold(self.para_gate_probe.fold, addr, opened, self.page_digest());
     }
 
     /// The page as bytes, for a renderer or a diff.
@@ -1375,8 +1497,7 @@ impl Screen {
     /// either: `($76),Y` with Y the record's column byte simply lands in the next
     /// line's bytes, as in [`Screen::bomb_pass`].
     pub fn para_sprite_pass(&mut self, status: u8, row: u8, column: u8) -> bool {
-        self.para_sprite_pass_probed(status, row, column)
-            .reached_page
+        self.para_merge(status, row, column, false).reached_page
     }
 
     /// The same merge as [`Screen::para_sprite_pass`], reporting the four
@@ -1397,7 +1518,20 @@ impl Screen {
     ///
     /// As [`Screen::para_sprite_pass`] — rows and columns are machine law, not
     /// panics.
+    ///
+    /// Arming [`Screen::arm_para_gate_probe`] turns this entry into the recorder of
+    /// the machine's `$4C8E` stream: the four readings below are folded into
+    /// [`Screen::para_gate_probe`] as they are taken. That is the right entry for
+    /// the **draw** leg only — the machine reads `($76),Y` in both legs but only
+    /// the `$4C8E` block branches on it, so [`Screen::para_sprite_pass`] (the entry
+    /// a frame uses for the `$4B7A` erase) folds nothing.
     pub fn para_sprite_pass_probed(&mut self, status: u8, row: u8, column: u8) -> ParaDrawProbe {
+        self.para_merge(status, row, column, true)
+    }
+
+    /// The merge both entries share. `asks` says whether the four tail readings go
+    /// into [`Screen::para_gate_probe`]; it changes no byte.
+    fn para_merge(&mut self, status: u8, row: u8, column: u8, asks: bool) -> ParaDrawProbe {
         let mut probe = ParaDrawProbe::default();
         if status == 0 {
             return probe;
@@ -1418,6 +1552,9 @@ impl Screen {
             if !is_hires_address(addr) {
                 if gated {
                     probe.gate_off_page = true;
+                    if asks {
+                        self.record_para_gate_probe(addr, false, false);
+                    }
                 }
                 continue;
             }
@@ -1425,6 +1562,11 @@ impl Screen {
             let lit = self.byte_at(addr) != 0;
             if gated {
                 probe.gates[index - tail] = lit;
+                if asks {
+                    // Folded before the store below: this is the byte the machine's
+                    // `BEQ` saw, on the page as it stands at this instant.
+                    self.record_para_gate_probe(addr, lit, true);
+                }
             }
             self.xor_draw(addr, &[mask]);
         }
@@ -2597,6 +2739,129 @@ mod tests {
         assert!(probe.reached_page, "rows 186-191 are on the page");
         assert!(probe.gate_off_page, "rows 192-195 are not");
         assert!(!probe.any_gate_open(), "an unanswered gate never opens");
+    }
+
+    /// The recorder's claim, pinned without a machine: **each reading is folded
+    /// with the page as it stands at that reading**, four times per pass — not once
+    /// per pass, and not with the byte the store is about to write. The replay
+    /// below folds the caller's own chain through [`para_gate_fold`] over a page it
+    /// walks store by store, so an implementation that digested the page once at
+    /// the pass entry, or after each store, reddens it.
+    #[test]
+    fn the_para_gate_probe_folds_each_reading_before_its_own_store() {
+        let mut watched = Screen::new();
+        // The chute leg's tail is rows 112-115 of a record at row 106: light the
+        // first tail byte only, so the stream carries both answers.
+        watched.xor_draw(hires_line(112) + 10, &[0x7f]);
+        let start = watched.page().as_slice().to_vec();
+
+        watched.arm_para_gate_probe();
+        let probe_read = watched.para_sprite_pass_probed(0x7f, 106, 10);
+        let probe = watched.para_gate_probe();
+
+        let mut replay = Screen::from_page(&start).expect("a page-sized buffer");
+        let mut expected_fold = 0u32;
+        for (index, &mask) in PARA_CHUTE_MASKS.iter().enumerate() {
+            let addr = hires_line(106 + index as u8) + 10;
+            if index + PARA_PROBE_STORES >= PARA_CHUTE_MASKS.len() {
+                expected_fold = para_gate_fold(
+                    expected_fold,
+                    addr,
+                    replay.byte_at(addr) != 0,
+                    replay.page_digest(),
+                );
+            }
+            replay.xor_draw(addr, &[mask]);
+        }
+
+        assert_eq!(
+            (probe.armed, probe.calls, probe.opened, probe.off_page),
+            (true, 4, 1, 0),
+            "four gated stores, one of them on a lit byte"
+        );
+        assert_eq!(
+            probe.fold, expected_fold,
+            "the fold is not the caller's own chain over the same readings"
+        );
+
+        // The tooth: a once-per-frame feed — this page's digest taken at the pass
+        // entry, folded under the same four answers — is a different number, which
+        // is exactly the difference the census is built to see.
+        let entry_digest = page_digest_of(&start);
+        let mut stale_fold = 0u32;
+        for index in PARA_CHUTE_MASKS.len() - PARA_PROBE_STORES..PARA_CHUTE_MASKS.len() {
+            let addr = hires_line(106 + index as u8) + 10;
+            stale_fold = para_gate_fold(
+                stale_fold,
+                addr,
+                probe_read.gates[index - (PARA_CHUTE_MASKS.len() - PARA_PROBE_STORES)],
+                entry_digest,
+            );
+        }
+        assert_ne!(
+            probe.fold, stale_fold,
+            "the fold would not notice a page fed once per frame, so it could not witness freshness"
+        );
+    }
+
+    /// The erase entry is `$4C4A`'s twin and must stay out of the stream: the
+    /// machine reads `($76),Y` there too, but no `BEQ` acts on it, so a frame that
+    /// folded those readings would count four gate calls the machine never asked.
+    #[test]
+    fn the_erase_entry_folds_no_para_gate_readings() {
+        let mut watched = Screen::new();
+        for row in 106..110 {
+            watched.xor_draw(hires_line(row) + 10, &[0x7f]);
+        }
+        watched.arm_para_gate_probe();
+        let probe_before = watched.para_gate_probe();
+        assert!(watched.para_sprite_pass(0x7f, 106, 10), "the merge ran");
+        assert_eq!(
+            watched.para_gate_probe(),
+            probe_before,
+            "the `$4B7A` entry folded readings `$4C4A` never asks"
+        );
+        let _ = watched.para_sprite_pass_probed(0x7f, 120, 12);
+        assert_eq!(
+            watched.para_gate_probe().calls,
+            4,
+            "the stream is the draw entry's, and only the draw entry's"
+        );
+    }
+
+    /// The fold keys on the **page**, not on the four bytes it read: two pages
+    /// identical everywhere the para band touches still fold apart, because each
+    /// reading carries the whole page's digest. Without this the witness would only
+    /// ever prove the four bytes, and the freshness claim is about the page.
+    #[test]
+    fn a_para_fold_carries_the_whole_page_not_only_the_bytes_it_read() {
+        let mut far = Screen::new();
+        let mut clean = Screen::new();
+        far.xor_draw(hires_line(40) + 3, &[0x7f]);
+        let mut folded_far = 0u32;
+        let mut folded_clean = 0u32;
+        for _ in 0..1 {
+            far.arm_para_gate_probe();
+            clean.arm_para_gate_probe();
+            let _ = far.para_sprite_pass_probed(0x7f, 106, 10);
+            let _ = clean.para_sprite_pass_probed(0x7f, 106, 10);
+            folded_far = far.para_gate_probe().fold;
+            folded_clean = clean.para_gate_probe().fold;
+        }
+        assert_eq!(
+            far.para_gate_probe().calls,
+            clean.para_gate_probe().calls,
+            "same pass, same answers"
+        );
+        assert_eq!(
+            far.para_gate_probe().opened,
+            clean.para_gate_probe().opened,
+            "same pass, same answers"
+        );
+        assert_ne!(
+            folded_far, folded_clean,
+            "a reading folded with the page it read must change when an unrelated byte moves"
+        );
     }
 
     /// `$5A6B`'s band, read off the routine's own addressing: six consecutive

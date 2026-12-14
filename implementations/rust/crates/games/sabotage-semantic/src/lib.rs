@@ -84,6 +84,8 @@ mod domain_page_long_sweep_tests;
 #[cfg(test)]
 mod domain_para_drop_tests;
 #[cfg(test)]
+mod domain_para_gate_freshness_tests;
+#[cfg(test)]
 mod domain_para_gate_tests;
 #[cfg(test)]
 mod domain_para_landing_tests;

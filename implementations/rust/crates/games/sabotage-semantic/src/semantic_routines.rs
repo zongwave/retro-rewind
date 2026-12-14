@@ -2857,6 +2857,11 @@ fn delay_168<B: Bus>(c: &mut Cpu, bus: &mut B) {
 /// and repaints erase-old plus draw-new through the drawing helpers. The
 /// helpers whose routines are still instruction-level run through `run_to`.
 fn update_paras<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    // P91a forensic hooks (test-only): the para segment's entry page. Everything
+    // the frame's earlier work has done to the page is in it and nothing the para
+    // legs are about to do is, which is the second of the census' three feeds.
+    #[cfg(test)]
+    crate::domain_para_gate_freshness_tests::segment_entry(bus);
     ldx_imm(c, bus, 0x00);
     stx_zp(c, bus, 0x78);
     loop {
@@ -4072,6 +4077,12 @@ fn draw_para_body_check<B: Bus>(c: &mut Cpu, bus: &mut B) {
         sta_zp(c, bus, 0x76);
         lda_ind_y(c, bus, 0x76);
         let zero = c.z;
+        // P91a forensic hooks (test-only): `LDA ($76),Y` has run and the store
+        // that follows has not, so the page read here is the page this gate read,
+        // `!zero` is the answer its `BEQ` gave, and `$76:$77` plus `Y` still hold
+        // the address it asked about. Off by default; only the P91a census arms it.
+        #[cfg(test)]
+        crate::domain_para_gate_freshness_tests::note_gate(c, bus, !zero);
         let _ = branch_rel(c, bus, 0xF0, 0x03, zero, 0x20);
         if !zero && !jsr_to(c, bus, 0xE6, 0x4C, RET[i]) {
             return;
@@ -4103,6 +4114,11 @@ fn draw_para_no_chute<B: Bus>(c: &mut Cpu, bus: &mut B) {
 /// column/row window. On a hit the record is marked `$FF` and `explode_para`
 /// is called; the routine then returns to the dispatcher at the `jsr` target.
 fn check_fall_hit<B: Bus>(c: &mut Cpu, bus: &mut B) {
+    // P91a forensic hooks (test-only): the scan's own entry count, which the
+    // census checks against the gates it logged — if the two disagree, the census
+    // is not standing where the machine's `JSR $4CE6` stands.
+    #[cfg(test)]
+    crate::domain_para_gate_freshness_tests::note_scan();
     pha(c, bus, 0x8A);
     txa(c, bus, 0x48);
     pha(c, bus, 0xA2);
