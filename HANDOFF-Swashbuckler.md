@@ -26,7 +26,7 @@ Swashbuckler 是 Apple II（1981 前后）剑斗游戏，唯一镜像是一张�
 
 ## 2. 磁盘取证关键结论（别再重推，已实测）
 - **两个镜像，`.dsk` 才是正主**：
-  - `workshop/Swashbuckler (19xx)(-).zip`（42,200 B，planetemu 源）内含 `Swashbuckler (19xx)(-).dsk`（143,360 B，md5 `6F44D0AB68EBCC8C72B8082E15DBA419`）——开头是 6502 代码（`A5 27 C9 09...6C 3E 00`），**干净、可用**。
+  - `workshop/archive/Swashbuckler (19xx)(-).zip`（42,200 B，planetemu 源）内含 `Swashbuckler (19xx)(-).dsk`（143,360 B，md5 `6F44D0AB68EBCC8C72B8082E15DBA419`）——开头是 6502 代码（`A5 27 C9 09...6C 3E 00`），**干净、可用**。
   - `workshop/Swashbuckler.po`（从远程 `10.9.11.30:/tmp/swash/` 拉的，md5 `011F6553...`）是“nibble→PO 半破转储”，与 `.dsk` 字节差异 ~55%；用它解出的图全是噪声，**弃用**（历史参考留档）。
 - **`d5 aa` 不是磁盘标记，是 HGR 灰度抖动纹理**：全盘 `d5 aa` 高度集中在 T05–08/T19–22；`d5 96 0 个`、`de aa eb 0 个` ⇒ 无标准 DOS 扇区前/尾。按 7 位像素读，`d5`=`1101010`、`aa`=`1010101` = 斜条灰度填充。别再用“nibble 残留”解释它。
 - **HGR 映射已验证正确**（与 `implementations/rust/crates/machine/apple2-machine/src/video.rs` 同式，Sabotage 对拍过）：
@@ -56,13 +56,13 @@ implementations/js/games/swashbuckler_js/
   docs/{ANALYSIS.md,sector_map.txt,strings.txt}   # 取证报告（唯一权威证据）
   workshop/
     Swashbuckler (19xx)(-).zip    # 原始 zip（gitignore）
-    _unzip_probe/… .dsk           # 正主镜像（gitignore）
+    workshop/Swashbuckler.dsk     # 正主镜像（gitignore，2026-12-14 改名提升）
     Swashbuckler.po               # 半破 .po（gitignore，弃用参考）
     gallery_dsk_straight/         # 34 窗口 straight PNG；t07_8 最接近完整图
     gallery_best/ gallery_dsk/ gallery/   # 历史尝试（噪声，可删）
     tools/                        # 全部解码探针/hgr 工具（见下）
 ```
-`workshop/.gitignore` 已把 `*.po/*.dsk/*.nib/*.zip` 与全部 `gallery*`、`_unzip_probe/` 拉黑 ⇒ 原始镜像/解码产物**永不入库**（版权卫生，仓库铁律）。**别 `git add` 这些。**
+`workshop/.gitignore` 已把 `*.po/*.dsk/*.nib/*.zip` 与全部 `gallery*`、`_unzip_probe/`、`archive/` 拉黑 ⇒ 原始镜像/解码产物**永不入库**（版权卫生，仓库铁律）。**别 `git add` 这些。**
 
 tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用/删）：
 - `hgr_decode.js`（直/dos 两种顺序整页 PNG）、`hgr_best.js`、`hgr_fit.js`、`hgr_fit2.js`（按平滑度选最优顺序）、`hgr_dsk_gallery.js`（straight 全窗口）

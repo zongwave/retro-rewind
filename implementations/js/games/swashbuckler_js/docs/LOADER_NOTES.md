@@ -1,6 +1,6 @@
 ﻿# 盘结构与启动链取证(P7,2026-12-09 深夜)
 
-镜像:`workshop/_unzip_probe/Swashbuckler (19xx)(-).dsk`(=主镜像,nested_1 同物,md5 前批已录)。
+镜像:`workshop/Swashbuckler.dsk`(=正主镜像,2026-12-14 提升;其余变体已移 workshop/archive/,见 IMAGES.md)。
 所有结论只描述结构与派生表示,不复制原始盘字节序列。
 
 ## 1. 全盘布局(线性 .do,560 扇区)

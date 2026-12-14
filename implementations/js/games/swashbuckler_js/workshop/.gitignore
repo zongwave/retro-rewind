@@ -8,6 +8,8 @@ gallery/
 gallery_*/
 _unzip_probe/
 _unzip_en/
+# 归档:其余镜像变体(正主 workshop/Swashbuckler.dsk)
+archive/
 *.gif
 framestrip/
 

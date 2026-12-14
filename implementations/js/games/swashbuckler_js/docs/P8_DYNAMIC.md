@@ -160,7 +160,7 @@ $0A30  列循环：LDA src / ORA dest,X / STA dest,X / INC src / INX / DEC $08C3
 
 ## 7. 玩法铁证（P9 定稿，2026-12-10）
 
-取证口径：`workshop/_unzip_probe` 母盘在 apple2js 内跑到 `$1B49` 死等点 → 每 25M+ cycles 取一次
+取证口径：`workshop/Swashbuckler.dsk` 母盘在 apple2js 内跑到 `$1B49` 死等点 → 每 25M+ cycles 取一次
 `$0000-$C000` 内存导出（本会话 5 份独立 dump）→ `sabotage_js/workshop/tools/disasm6502.js` 反汇编。
 **只有 5 份 dump 逐字节一致的字节才当静态数据用**；判读片段入库在
 `workshop/evidence/p9_disasm_excerpts.txt`（内存 dump 本身不入库）。
@@ -433,7 +433,7 @@ node js/game.js --headless 1500 <seed>：五 seed {1, 7, 42, 99, 2024} 全部同
 留待拿到说明书扫描后再钉。
 > 2026-12-11 复核：本机 clash 代理仅放行 `github.com`/`raw.githubusercontent.com`，archive.org /
 > mobygames / wikipedia / google-books / myabandonware 均连接超时（000/failed handshake）——外部检索
-> 通道仍不可达，本条继续挂起；同时确认 `workshop/_unzip_en/` 仅有 3 张盘镜像 + 2 张 GIF，无说明书扫描件。
+> 通道仍不可达，本条继续挂起；同时确认 `workshop/archive/_unzip_en/` 仅有 3 张盘镜像 + 2 张 GIF，无说明书扫描件。
 
 ### 7.19 盘内真表与全机确定性（P12，2026-12-10）：$1D00/$1E80 结案 + "挂机不死"实断
 

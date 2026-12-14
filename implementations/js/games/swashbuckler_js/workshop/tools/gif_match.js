@@ -2,7 +2,7 @@
 const W="C:/Zong/Code/retro-rewind/implementations/js/games/swashbuckler_js/workshop";
 const dots=fs.readFileSync(W+"/tools/dots1.txt","utf8").split("\n").map(r=>r.trim()).filter(r=>r.length>0);
 const DW=dots[0].length, DH=dots.length;
-const disk=fs.readFileSync(W+"/_unzip_probe/Swashbuckler (19xx)(-).dsk");
+const disk=fs.readFileSync(W+"/Swashbuckler.dsk");
 function hiresPos(off){ // byte offset in page -> [line, col0]
   const y=((off&0x3FF)>>8)>>3 ? 0:0; // unused
   const seg=(off>>10)&3, b1=(off>>8)&3? 0:0;

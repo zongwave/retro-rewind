@@ -1,7 +1,7 @@
 ﻿const fs=require("fs");
 const W="C:/Zong/Code/retro-rewind/implementations/js/games/swashbuckler_js/workshop";
 const dots=fs.readFileSync(W+"/tools/dots1.txt","utf8").split("\n").map(r=>r.trim()).filter(r=>r.length>0);
-const disk=fs.readFileSync(W+"/_unzip_probe/Swashbuckler (19xx)(-).dsk");
+const disk=fs.readFileSync(W+"/Swashbuckler.dsk");
 const LIT=new Set(["W","B","O","G","M","w"]);
 function lineBytes(bx,by,y){
   const out=[];

@@ -2,7 +2,7 @@ const fs=require("fs");
 const W="C:/Zong/Code/retro-rewind/implementations/js/games/swashbuckler_js/workshop";
 const dots=fs.readFileSync(W+"/tools/dots1.txt","utf8").split("\n").map(r=>r.trim()).filter(r=>r.length>0);
 const DW=dots[0].length,DH=dots.length;
-const disk=fs.readFileSync(W+"/_unzip_probe/Swashbuckler (19xx)(-).dsk");
+const disk=fs.readFileSync(W+"/Swashbuckler.dsk");
 function hiresIndex(y){return (y&7)*0x400+((y>>3)&7)*0x80+(y>>6)*0x28;}
 const page=Buffer.alloc(8192);
 for(let i=0;i<32;i++)disk.copy(page,i*256,(112+i)*256,(112+i)*256+256);

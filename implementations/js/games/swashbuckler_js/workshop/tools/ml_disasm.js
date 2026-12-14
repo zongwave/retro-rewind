@@ -5,7 +5,7 @@
 const fs = require("fs");
 const path = require("path");
 const { MN, MD, LEN, operandText } = require("../../../sabotage_js/workshop/tools/disasm6502.js");
-const DSK = path.join(__dirname, "..", "_unzip_probe", "Swashbuckler (19xx)(-).dsk");
+const DSK = path.join(__dirname, "..", "Swashbuckler.dsk");
 const imgBuf = fs.readFileSync(DSK);
 function imgFor(diskOff, base) {
   return { read(addr) { return imgBuf[diskOff + (addr - base)]; } };

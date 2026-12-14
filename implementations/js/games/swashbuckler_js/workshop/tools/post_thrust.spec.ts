@@ -8,7 +8,7 @@ import DiskII from "js/cards/disk2";
 import RAM from "js/ram";
 import MMU from "js/mmu";
 import Apple2ROM from "js/roms/system/apple2e";
-const DSK = "C:/Zong/Code/retro-rewind/implementations/js/games/swashbuckler_js/workshop/_unzip_probe/Swashbuckler (19xx)(-).dsk";
+const DSK = "C:/Zong/Code/retro-rewind/implementations/js/games/swashbuckler_js/workshop/Swashbuckler.dsk";
 const OUT = "C:/Zong/q/a2sim/thrust_/";
 jest.setTimeout(3000000);
 function mockVm() { return new Proxy({} as any, { get(t, k) { if (k === "getState") return () => ({}); return k in t ? (t as any)[k] : () => false; } }); }

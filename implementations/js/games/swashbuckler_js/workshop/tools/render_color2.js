@@ -1,6 +1,6 @@
 ﻿const fs=require("fs"),zlib=require("zlib");
 const W="C:/Zong/Code/retro-rewind/implementations/js/games/swashbuckler_js/workshop";
-const disk=fs.readFileSync(W+"/_unzip_probe/Swashbuckler (19xx)(-).dsk");
+const disk=fs.readFileSync(W+"/Swashbuckler.dsk");
 function hiresIndex(y){return (y&7)*0x400+((y>>3)&7)*0x80+(y>>6)*0x28;}
 function crc32of(buf){const t=new Uint32Array(256);for(var n=0;n<256;n++){var c=n;for(var k=0;k<8;k++)c=(c&1)?(0xedb88320^(c>>>1)):(c>>>1);t[n]=c>>>0;}let x=0xffffffff;for(const b of buf)x=t[(x^b)&255]^(x>>>8);return (x^0xffffffff)>>>0;}
 function chk(ty,d){const l=Buffer.alloc(4);l.writeUInt32BE(d.length);const cr=Buffer.alloc(4);cr.writeUInt32BE(crc32of(Buffer.concat([Buffer.from(ty),d])));return Buffer.concat([l,Buffer.from(ty),d,cr]);}
