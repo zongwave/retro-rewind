@@ -7363,3 +7363,21 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 ⑫ 本批不证明＝判据牙齿只在带 0（`tape_play1` 发布窗 3227 帧）完整，带 1／带 3 是全带、带 2 是半独立带；`$003C,x` bit5 带内无正反样本、窗口口径不裁决它；窗口归属只说「写发生在谁的区间内」不说「handler 为什么写」（参数语义仍属 R-MOVE-2 取证）；不证明括号闭合性对所有 bank／所有 handler 成立（外推边界＝见过的 62 个 `(链,idx)` 键与 128＋96 个表项覆盖的例程集合）；不裁决 `ang` 高失配的**原因**，只登记失配率本身。
 
 ⑬ 纪律与并行线＝本批只写 `workshop/tools/**`＋`workshop/evidence/**`＋本段 `HANDOFF.md`；`implementations/rust/**` 属领域线（Bacon，§⑩ 三条已转达），sabotage 区（tmux `apple-87`）零改动零 stage，`specs/gamediff/**` 与 jsonl／`__pycache__` 不入库；不命名 R-MOVE-2／R-MOVE-3、不接 `Game::tick()`、golden／idiom／契约／已发表判据工具一字未动；本地 HEAD 陈旧（`98de300`）造成的 rust／sabotage／specs 的 M 与旧批次件 `??` 属噪声，唯一可信校验＝逐文件 `origin/main` blob 对比。
+
+## 第五十六段（本批＝领域线 P5c28 把 P5b69 的三条口径做成 Rust 侧每次都会跑的证人＝**窗口归属 vs ambient 归属**＋**通道射程**＋**ROM 引用必须现算**；代码件＝`src/golden_audit.rs` 追加归属层（+1297/0）＋新建 `tests/attribution_audit.rs`（23 条）＋`specs/gamediff/README.md` 纯追加 69/0，远端代码件 `7caa177`（基线 origin/main `8ba636f`，逐文件 blob 3/3 SAME，ls-remote 复述同值）；零规则扩展＝不命名 `R-*`、不接 `Game::tick()`、不建模扫描器／间接跳转表、**一个断言值与阈值都没动**、`R-MOVE-1`／`R-PARAM-1` 一字未改、golden／tapes／采集器／契约字段／idiom 一字未动）
+
+① 任务来源＝取证线 P5b69（`workshop/evidence/p5b69_handler_window.md`，远端 `cfc8c65`）交出三条口径：判断「这段状态是不是某个 handler 写的」要看写是否落在该 handler 的**执行窗口**内、不能看「同槽最近一次派发是谁」；失配率本身＝同一 ambient 口径对不同状态族解释力差两到三个数量级；证据文自身反汇编 8 处与 ROM 不符 ⇒ 凡引指令语义以现算为准。本批把这三条落成可执行登记，**不新增规则**。**分母口径先钉死**＝该族在该带发布窗内的写事件数（钉档 `win`），P5b69 T1 打印的 `n`/`winLd` 是另外两个数、引用时不得当分母。
+
+② 三层读数都可复算（不是抄来的表）：`WINDOW_FAMILIES` 每族每带满足「agree＋ambient 指另一链＋窗口属别槽＋无括号 == 分母」12/12，率由分类现算 ⇒ ang 932/911/921/999‰、i43 382/377/431/387‰、dist 0/5/3/4‰，并把「每一带上 ang 的失配份额至少是 dist 的一百倍」钉成断言，于是**只有 dist 一族的 ambient 读数可用作论证**（P5b66/67/68 挂在 handler 上的 ang 配对在窗口口径重述前不得移植）；`DISPATCH_CHAINS` 把 `rd` 的人口与 page 6 链括号数在两个切口上对齐（2479／窗内 2361，Rust 复算与 P5b69 钉档两刀全等），page 12 桥 743／742、**96 槽**、`observed_by=None`，盲区份额钉成 **742/3103=239‰**；配对按 `@n` 判、帧桶只报不判＝全带 1623 笔内核调用 → 同桶 **1601**＋前一桶 **22**＋更前 **0**＋无先行读 **0**（带 0 窗内 1620＝1598+22），同一数据按帧桶配对会造出 **22 笔假「内核没有派发」**。
+
+③ 两条纪律登记成红测试：C12 的返回定类只有**一条**机器判据（`sp == 开括号 sp+2`）＋计数恒等式，故登记为 `ChainCriterion::Single{criterion, corroboration}`，谁把它改写成未命名的 `CrossValidated` 就红（P5b69 §6 第 18 条＝那条「互证」是虚的）；两链**形状相同、字节不同** ⇒ `page` 列必填、开括号站点不得重名（P5b68 §8）。ROM 账 14 行／28 标记：每条指令级引用必须带**页＋站点＋现算工具＋phys 区间**，`FromEvidenceDoc`（抄文档）一律判红；扫描器覆盖 `$80/$81/$9e/$9f`、豁免 `$8000`、排除 `ph$…` 站点标签与更长十六进制串；两个方向都查（有引用无行＝红，有行而引用从该模块消失／模块名不存在＝红）；**自证豁免被计数并钉为 2 行**（只被账本自身引用的行，对这两行账本是登记本不是证人）。
+
+④ 归属声明登记 `WRITE_CLAIMS` W-1..W-10 ＝承重律不得建立在 ambient-only 上／不得有律建立在 `ang` 族上／ambient-only 声明必须写明重述出口。当前 W-9（`i43`）／W-10（`ang`）＝ambient-only 被拒并各带出口，承重的只有 W-1（装载一次律）与 W-2（装载守卫读路由索引字节）且都不建在 ang 上；`ang` 今天连写事件通道都没有 ⇒ 它的窗口重述**连尝试都做不了**。
+
+⑤ 电池 **M0..M14**（每条先过空变异自检＝编辑必须单点命中且真改变被比较值；还原按 sha256 复验＋`touch`）：M0 只改 `ang.holds` 的**散文措辞**必须静默（23 条全绿＝牙齿咬的是被比较值不是任何改动）；M1 census 一格／M2 引用率一格／M3 C6 opens／M4 盲区引用／M6 账本行指向不存在模块／M7 源码里塞未登记的 `$80d0`／M8 让 C12 声称有观察者／M9 让 W-4（ang）承重／M10 W-3 丢引用／M11 W-10 指向不存在的族／M13 配对距离恒置 0／M14 扫描前缀换成 `$8zz` ⇒ **全 CAUGHT**；**M5**（把配对的「前一桶」臂折进「同桶」）＝接线证人，三条配对腿全红；**M12 首版 MISSED**（把 `unexplained_kernels` 掏成恒空无人能抓）⇒ 当场补 `the_unexplained_witness_can_fire`（合成夹具：一笔无先行读＋一笔九桶之前）后 **CAUGHT 且只红它**。另**如实登记一条派生耦合**（不是漏判据）：引用率由分类算出 ⇒ 「删掉整个类别」会同时红 census 腿与率腿，两腿只在**保持失配总数不变**的编辑下可分离，这条写进断言说明而不是假装第二个红是漏洞。
+
+⑥ 本批不证明＝不证 golden 本身正确（只读它，哈希未动）；**不证未挂钩的 C12 链不触及运动内核**（其内核调用会落进与 page 6 读同一帧桶，本层不可分辨——`observed_by=None` 是射程声明不是豁免）；不证窗口位置＝因果（括号只说写发生在这个执行区间里）；不证 bands 1..3（`tapes/` 只有带 0 有 golden，其余三带是引用）；不证那 14 行是正确反汇编（本层**不重跑反汇编器**，数值级现算在 `tests/machine_grid.rs`）；不证失配率成因（ang 为何几乎全窗、i43 的 38% 由谁贡献）；不证任何派发**由谁决定**；`$0446..$044c` 准入位／`$35` bit7／`$E0` bit4 三条不得互相替换；不给 `Game::tick()` 接相位、不命名 `R-MOVE-2/R-MOVE-3`、不改任何既有断言值与阈值。
+
+⑦ 门禁与远端事实＝`cargo test -p double-dragon-ii --offline --no-fail-fast` **23 套件 382 passed／0 failed／1 ignored**，其余 22 套件与 P5c27 **逐套件条数完全相同**（纯新增套件的预期形状；某套件条数变了就说明我动了断言）；`cargo fmt -p double-dragon-ii -- --check` 净；`cargo clippy -p double-dragon-ii --offline --all-targets` **0 warning**（先 `cargo clean -p`，并跑正对照＝临时注入 `iter_nth` 探针确会报警，随后按 sha256 逐字还原）。开工与提交前 `git fetch`＋`ls-remote` 复述＝`8ba636f`（sabotage P77f）⇒ 代码件落 `7caa177`；`specs/gamediff/README.md` 追加对远端**删除 0／新增 69**，`HANDOFF.md` 追加前 `cmp` 与远端逐字节相同（严格前缀成立）。
+
+本段纯追加、零删除。纪律不变：R-MOVE-2／R-MOVE-3 不命名、`Game::tick()` 不连、sabotage 零改动零 stage、`implementations/js/**` 只读。
