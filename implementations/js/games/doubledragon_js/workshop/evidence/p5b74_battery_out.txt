@@ -1,0 +1,50 @@
+BASE BASE 未变异：判据集合=[]（应为空）
+CAUGHT  M01 一条 C6 入口的 idx 改成另一个 7 位值（连带「不同 idx 数」发表数锚）（want=['B', 'G', 'I', 'P'] got=['B', 'G', 'I', 'P']）
+        明细：P:- ★违例 不同 idx 数(C6) == meta.windows.distinctIdx6：分析器=21 发表=20 ‖ B.O 恒等违例 1[0] ‖ G.不同 idx(C6) != distinctIdx6[0]
+CAUGHT  M02 一条入口的 idx 被写成带 bit7（掩码后仍等于装载值 ⇒ 只有 bit7 子判据能抓）（want=['B', 'G', 'I', 'P'] got=['B', 'G', 'I', 'P']）
+        明细：P:- ★违例 不同 idx 数(C6) == meta.windows.distinctIdx6：分析器=21 发表=20 ‖ B.O 恒等违例 1[0] ‖ B.O.idx 带 bit7 共 1 次[0]
+CAUGHT  M03 一条扫描环读值 +1（只打 R 腿恒等，别的腿不知道 R.raw 的存在）（want=['B', 'I'] got=['B', 'I']）
+        明细：B.R 恒等违例 1[0] ‖ I:证人钉档与入库件逐字节不符
+CAUGHT  M04 一条入口改到别的槽（该槽装载值不同 ⇒ 恒等腿）（want=['B', 'I'] got=['B', 'I']）
+        明细：B.O 恒等违例 1[0] ‖ I:证人钉档与入库件逐字节不符
+CAUGHT  M05 删一条入口（只有发表数交叉核对与 G 腿知道总数）（want=['G', 'I', 'P'] got=['G', 'I', 'P']）
+        明细：P:- ★违例 handler 入口 O == meta.windows.total：分析器=3221 发表=3222 ‖ P:- ★违例 O(C6) == wstat.close6：分析器=2478 发表=2479 ‖ P:- ★违例 R−O == wstat.earlyBpl：分析器=46 发表=45
+CAUGHT  M06 删一笔「名下有入口、前一笔索引低 7 位不同、同 tick 无 X」的装载（入口改归到别的 7 位值 ⇒ 恒等腿＋发表数＋钉档三处齐红；三个选站条件各见 rich_write/own_map 注释）（want=['B', 'G', 'I', 'P'] got=['B', 'G', 'I', 'P']）
+        明细：P:- ★违例 i43 有效写 == writes.byFamCls 的 i43|* 全类求和：分析器=493 发表=494 ‖ P:- ★违例 i43 有效写 == writes.consumedTot 的 i43|* 全类求和：分析器=493 发表=494 ‖ B.O 恒等违例 1[0]
+CAUGHT  M06b 删整条流第一笔装载（它名下没有入口、且是首笔 ⇒ 恒等腿与段归属腿确实无从可红，只有计数腿红＝对 M06 的显式对照）（want=['G', 'I', 'P'] got=['G', 'I', 'P']）
+        明细：P:- ★违例 i43 有效写 == writes.byFamCls 的 i43|* 全类求和：分析器=493 发表=494 ‖ P:- ★违例 i43 有效写 == writes.consumedTot 的 i43|* 全类求和：分析器=493 发表=494 ‖ G.i43 写 != byFamCls 全类求和[0]
+CAUGHT  M07 一笔「名下有入口」的装载索引低 7 位 +1（bit7 保留 ⇒ 该段入口恒等必红）（want=['B', 'I'] got=['B', 'I']）
+        明细：B.O 恒等违例 1[0] ‖ B.R 恒等违例 1[0] ‖ I:证人钉档与入库件逐字节不符
+CAUGHT  M08 一条出口的 s 改小 1（文件序 s 倒退；分析器的子集守卫不该被惊动）（want=['A'] got=['A']）
+        明细：A.文件序 s 倒退[0]
+THROW   M09 让紧随装载的 W/R/O 与装载同 tick（归属歧义 ⇒ 分析器必须启动即抛）（want=[] got=[]）
+        明细：抛错摘要 ledragon_js/workshop/evidence/p5b74_route_traj.py", line 218, in <module>
+    A = analyze(bi)
+  File "/home/ft/wzong/workspace/retro-rewind/implementations/js/games/doubledragon_js/workshop/evidence/p
+CAUGHT  M10 一条 R 的 s 倒退 1000（改到全部装载之前 ⇒ 无段可归＋段内 R 之和红；A 红是「往回流里挪事件」的构造性副作用，不是独立判据）（want=['A', 'B', 'C', 'I'] got=['A', 'B', 'C', 'I']）
+        明细：A.文件序 s 倒退[0] ‖ B.R 无段可归 1 笔（槽 [2]）[0] ‖ C.段内 R 之和 3266 != nR 3267[0]
+CAUGHT  M11 在已有 {R,X} 的 tick 上再插一笔 X（同 tick 组必须恰为两笔）（want=['A', 'G', 'I', 'P'] got=['A', 'G', 'I', 'P']）
+        明细：P:- ★违例 出口 X == 入口 O：分析器=3223 发表=3222 ‖ A.出现不含 X 或含多于两笔的同 tick 组：[(27, ['R', 'X', 'X'])][0] ‖ G.出口 X 3223 != 入口 O 3222[0]
+CAUGHT  M12 一条 C12 入口的链改成 C6（两链计数＋函数性＋段内 handler 分布＋钉档红；X 红的原因见本文件 docstring 教训 ⑤「两通道定义分叉」）（want=['F', 'G', 'H', 'I', 'P', 'X'] got=['F', 'G', 'H', 'I', 'P', 'X']）
+        明细：P:- ★违例 O(C6) == wstat.close6：分析器=2480 发表=2479 ‖ P:- ★违例 O(C12) == wstat.close12ok：分析器=742 发表=743 ‖ P:★违例：存在一对多键 [('C6', 0)]
+CAUGHT  M13 让同一 (链,idx) 出现第二个 handler 名（函数性＋段内分布＋分析器自查＋钉档红；X 同 M12）（want=['F', 'H', 'I', 'P', 'X'] got=['F', 'H', 'I', 'P', 'X']）
+        明细：P:★违例：存在一对多键 [('C6', 0)] ‖ F.(链,idx)→(handler,tgt) 存在一对多：35 行 vs 34 键[0] ‖ H.段内 handler 数分布 != 段内键数分布[0]
+CAUGHT  M14 单独改分析器导出件的一个绝对读数（两通道件独有牙；本例不评 P 腿）（want=['X'] got=['X']）
+        明细：X:band0 abs.nO 分析器=3225 证人=3222
+CAUGHT  M15 删一条 C12 扫描环读值（R−O == earlyBpl；同时让它配对的出口变成流中无伴 X）（want=['A', 'G', 'I', 'P'] got=['A', 'G', 'I', 'P']）
+        明细：P:- ★违例 R−O == wstat.earlyBpl：分析器=44 发表=45 ‖ A.无伴 X 不在流尾[0] ‖ G.R−O 44 != wstat.earlyBpl 45[0]
+CAUGHT  M16 一笔装载写到槽 9（写手槽域必须 ⊆ 0..6）（want=['E', 'I'] got=['E', 'I']）
+        明细：E.i43 写手槽域越界 0..6：[0, 1, 2, 3, 4, 5, 6, 9][0] ‖ I:证人钉档与入库件逐字节不符
+CAUGHT  M17 把一条入口的帧号改到比前一条更小（帧号沿 s 单调不减）（want=['A', 'I'] got=['A', 'I']）
+        明细：A.O 帧号沿 s 倒退[0] ‖ I:证人钉档与入库件逐字节不符
+CAUGHT  M18 改一笔装载的站点名（没有判据 judges 站点名 ⇒ 只有钉档有牙＝钉档的独立价值）（want=['I'] got=['I']）
+        明细：I:证人钉档与入库件逐字节不符
+CAUGHT  M19 篡改 b0.json 的发表总数（发表数交叉核对必须红；★钉档不红＝钉值只由事件流导出，本例没动流 ⇒ I 并非无差别全红）（want=['G', 'P'] got=['G', 'P']）
+        明细：P:- ★违例 handler 入口 O == meta.windows.total：分析器=3222 发表=3229 ‖ G.O 3222 != meta.windows.total 3229[0]
+THROW   M20 事件流第 6 行截断成坏 JSON（两件必须启动即抛）（want=[] got=[]）
+        明细：抛错摘要 python3.13/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ft/miniconda3/lib/python3.13/
+电池红在判据集合≠指定集合的条目数= 0
+TOTAL {'BASE': 1, 'CAUGHT': 19, 'THROW': 2}
