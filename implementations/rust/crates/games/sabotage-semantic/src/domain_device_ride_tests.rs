@@ -34,6 +34,7 @@
 
 use crate::domain_ground_band_tests::page_of;
 use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, seed_bomber_wave};
+use crate::domain_title_screen_tests::TextAxis;
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 
 const RNG_LO: u16 = 0x42e4;
@@ -156,6 +157,7 @@ fn a_device_driven_ride_holds_the_page_to_the_end_of_the_life() {
         let mut explosions = 0u32;
         let mut touched = 0usize;
         let mut previous_page = page_of(&m);
+        let mut text = TextAxis::new();
         let mut exit_pc = MAIN;
         let mut end_frame = 0u32;
         for frame in 0..3_000u32 {
@@ -207,18 +209,24 @@ fn a_device_driven_ride_holds_the_page_to_the_end_of_the_life() {
                     "seed {seed} frame {frame}: fields diverged: {diffs:?}"
                 );
             } else {
-                // The one documented lag, and it is a whole-frame one: the frame
-                // whose gun-timer DEC reaches zero leaves the machine for
-                // `warm_init` ($400E) through the key loop, so at this boundary
-                // the domain — which cannot jump anywhere and mirrors warm
-                // init's first deterministic action instead — already carries
-                // the sticky restart flag while the machine snapshot read at
-                // `KEYLOOP` does not. Every other field, and the whole page,
-                // still have to agree on the exiting frame.
+                // 【P88a 勘正】This is no longer a lag. Since P86a `Game::tick` runs
+                // the warm-init boundary itself on the rising edge of
+                // `restart_pending`, i.e. **inside** the frame whose gun-timer `DEC`
+                // reaches zero — which is where the machine is too: it leaves `MAIN`
+                // for `$400E` and parks in the key loop. So the only field that can
+                // differ at this boundary is the flag the domain has already raised
+                // while the machine snapshot read at `KEYLOOP` has already cleared it
+                // by other means; every other field, the whole page, **and the
+                // printout** still have to agree on the exiting frame.
                 assert_eq!(
                     diffs,
                     vec![String::from("restart_pending: domain=true machine=false")],
                     "seed {seed} frame {frame}: the exiting frame should differ only by the restart flag the domain already raised"
+                );
+                text.boundary(
+                    &game,
+                    &m,
+                    &format!("seed {seed} frame {frame} (the death frame)"),
                 );
                 exit_pc = pc;
                 end_frame = frame;
@@ -229,6 +237,7 @@ fn a_device_driven_ride_holds_the_page_to_the_end_of_the_life() {
                 page_of(&m).as_slice(),
                 "seed {seed} frame {frame}: the domain page and the machine page differ"
             );
+            text.boundary(&game, &m, &format!("seed {seed} frame {frame}"));
         }
         assert_ne!(exit_pc, MAIN, "seed {seed}: the ride never ended");
         assert_eq!(

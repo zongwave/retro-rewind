@@ -1846,6 +1846,13 @@ P77t 骑到死亡帧就 `break`；`domain_game_restart_tests` 骑满两命但没
 本批**不**证明：上述任何一条与 Apple II 相符（板侧 rides 只骑一两百帧，长程机器侧逐帧对账未做）；文本页进存档未做。
 门禁：fmt `--check` 净／clippy 我名下 0／**domain 371**（+2）／**semantic 460 pass＋13 ignored**（±0）／`golden`·`smoke`·`tape_digest` 各 1。
 
+**—P88a 落地（文本轴进最长的那几条板侧 ride：P87a 那个洞的板侧前提被逐帧钉住）**：
+P87a 量出"文本页是状态而 `DomainSnapshot` 不带它"，但域里 pageless 的中局收编（`Game::new`）要忠实，需要一个板侧前提：play 期板子自己不往 `$0400-$07FF` 写。该前提此前只有 store 普查（P83a）与 P85a 一条短 ride 支持，restart 线（~2,500 边界/seed×2 seed 加三条 injected ride）与 device ride 从没比过文本轴。新量具 `TextAxis` 只有两臂：域有印张 → 与板的 960 显示单元逐格相等；域没有印张 → 板的页面必须等于**上一个边界**的（逐边界 delta：与起点比会漏"动一次又动回来"，也会在正确长 ride 上因 boot 页 ≠ 死亡印页而假红）。接进 `ride_life`／`ride_frames`／`park_and_restart`（含 8 个停车帧与 restart 帧——`init_game` 不重印，两壁挂同一张临终印张）／`ride_injected`／`ride_injected_pinned`（restart 后**重新收编**那段正好落在第二臂）／device ride。全绿 ⇒ 板上 play 期文本页逐帧不动，且死亡帧域自己跑的 `$400E` 重印与板逐格相同（P86a 的边沿触发在 2,500 边界规模上成立）。
+**入门检验按 P87b 立的规矩补齐**：两条臂各一条 `#[should_panic]`（域印 `7856` vs 板 `1234`；两边界之间 poke 一笔 `$0400`），另把 `warm_init` 的 `print_title(score, high)` 植入成 `print_title(high, high)` ⇒ 四条 restart ride 红在 `frame 213 (the death frame): the printout left the machine's 40-column page`。
+**勘正**：`domain_device_ride_tests` 把 `restart_pending` 的差异描述成"域滞后一帧、只镜像 warm init 的第一个确定性动作"——P86a 后不成立，注释改为"该边界唯一允许差的字段是旗，其余字段、整页与印张都必须相同"。
+本批**不**证明：死亡帧**帧内**重印与页面写入的先后（帧边界对账看不见帧内顺序）；`$0400-$07FF` 不被任何行覆盖的 64 字节；**文本页进存档仍未做**——P87a 的洞原样在，本批只证明它在 play 期不咬人。
+门禁：fmt `--check` 净／clippy 我名下 0／**domain 371**（±0）／**semantic 462 pass＋13 ignored**（+2，整套 129.8 s）。
+
 中期：若出现第 2 节的触发条件，按第 5 节从“状态快照 + 只读镜像”开始，
 先证明字段映射，再迁移规则。
 

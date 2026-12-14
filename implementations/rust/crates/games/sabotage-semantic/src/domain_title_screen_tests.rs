@@ -30,6 +30,13 @@
 //!    pass, and also why a session adopted mid-game reports `None`: what the machine
 //!    shows there is the boot-time screen, whose score digits are as old as boot.
 //!
+//! Besides the three witnesses, this module owns [`TextAxis`], the harness piece
+//! that grades the 40-column axis at **every** frame boundary of the long board
+//! rides (`domain_game_restart_tests`, `domain_device_ride_tests`). Two
+//! `#[should_panic]` admission tests at the foot of the file plant the two failures
+//! it exists to catch, because a witness nobody has seen fail is a claim about the
+//! test framework, not about the game.
+//!
 //! What this module does **not** prove:
 //!
 //! - The 64 bytes of `$0400-$07FF` that no row of `$71A3` covers are **not**
@@ -56,6 +63,7 @@
 //!   them); `$7A/$7B`, the print_string cursor into the caller's own instruction
 //!   stream, stay a machine-side detail by model choice (see `text.rs`).
 
+use crate::domain_ground_band_tests::page_of;
 use crate::domain_tick_frame_tests::{boot_quiet_game, seed_bomber_wave};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
@@ -91,6 +99,59 @@ pub(crate) fn displayed_of(m: &SemanticMachine) -> [u8; DISPLAYED_CELLS] {
         }
     }
     out
+}
+
+/// The 40-column page, checked at **every** boundary of a ride.
+///
+/// A ride that adopted its session with [`Game::new`] is pageless on purpose, and
+/// the reason that is allowed to be true is a machine fact: while a life plays,
+/// nothing stores into `$0400-$07FF` (`domain_text_author_tests`, P83a). That is a
+/// two-sided claim, so this checks both sides at every frame boundary rather than
+/// at one hand-picked one:
+///
+/// * the session **has** a printout → it equals the machine's 960 displayed cells
+///   byte for byte. This is the axis that goes live on the death frame, whose
+///   `$400E` reprint the domain has run inside its own `tick` since P86a;
+/// * the session has **none** → the machine's page must equal the *previous*
+///   boundary's. A page that moves while the domain is blind is the save-game hole
+///   `sabotage-domain`'s `lifecycle_tests` measures (the printout is state the
+///   snapshot does not carry), opened on the board's side - and it would mean the
+///   pageless adoption is not faithful after all.
+///
+/// The check is a per-boundary delta, not a comparison against the ride's start, so
+/// a reprint in the wrong frame is caught at that frame, not at the end.
+#[derive(Default)]
+pub(crate) struct TextAxis {
+    previous: Option<[u8; DISPLAYED_CELLS]>,
+}
+
+impl TextAxis {
+    /// A fresh axis: the first boundary it sees only records the board's page.
+    #[must_use]
+    pub(crate) fn new() -> Self {
+        Self::default()
+    }
+
+    /// One frame boundary. `tag` names the ride and the frame.
+    pub(crate) fn boundary(&mut self, game: &Game, m: &SemanticMachine, tag: &str) {
+        let shown = displayed_of(m);
+        match game.text() {
+            Some(printed) => assert_eq!(
+                printed.displayed(),
+                shown,
+                "{tag}: the printout left the machine's 40-column page"
+            ),
+            None => {
+                if let Some(previous) = self.previous {
+                    assert_eq!(
+                        shown, previous,
+                        "{tag}: the machine moved its text page while the domain was pageless"
+                    );
+                }
+            }
+        }
+        self.previous = Some(shown);
+    }
 }
 
 /// The 64 bytes no row covers, band by band.
@@ -358,5 +419,40 @@ fn nothing_prints_over_the_title_screen() {
         high,
         Bcd16::new(0x34, 0x12),
         "and the high score it printed is the one boot restored"
+    );
+}
+
+/// Admission test for the **printout** arm of [`TextAxis`]: a session whose page
+/// disagrees with the board by a score digit has to be caught at the boundary it is
+/// checked at - not somewhere down the ride, and not never at all.
+#[test]
+#[should_panic(expected = "left the machine's 40-column page")]
+fn the_axis_reds_when_the_printout_disagrees_with_the_board() {
+    let m = booted(1_234, false);
+    // The board shows a 1234 high score; the domain prints a 7856 one.
+    let game = Game::attract(Bcd16::new(0x56, 0x78));
+    TextAxis::new().boundary(&game, &m, "admission: the printout arm");
+}
+
+/// Admission test for the **pageless** arm, which is the half that keeps the
+/// save-game hole honest: `sabotage-domain`'s `lifecycle_tests` (P87a) measured that
+/// the printout is **state** the snapshot does not carry, so a mid-game adoption is
+/// only faithful while the board's text page sits still. One store into `$0400`
+/// between two boundaries has to be caught at the second one.
+#[test]
+#[should_panic(expected = "moved its text page while the domain was pageless")]
+fn the_axis_reds_when_the_board_prints_while_the_domain_is_pageless() {
+    let mut m = booted(1_234, false);
+    let game = sabotage_domain::Game::new(
+        m.domain_snapshot(),
+        sabotage_domain::Screen::from_page(&page_of(&m)).expect("a page-sized buffer"),
+    );
+    let mut axis = TextAxis::new();
+    axis.boundary(&game, &m, "admission: the first boundary only records");
+    m.poke(0x0400, b'@' | 0x80);
+    axis.boundary(
+        &game,
+        &m,
+        "admission: the board printed while the domain had nothing to compare",
     );
 }

@@ -91,6 +91,7 @@
 
 use crate::domain_ground_band_tests::page_of;
 use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, quiet_input, seed_bomber_wave};
+use crate::domain_title_screen_tests::TextAxis;
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
     Bcd16, DomainSnapshot, Game, LateEntryInput, RestartInput, RestartOutcome, Screen,
@@ -264,6 +265,7 @@ const LATE_ENTRY_STEPS: u64 = 46;
 /// leaves `MAIN`, which must be frame `pin`. Returns the domain's page writes.
 fn ride_life(m: &mut SemanticMachine, game: &mut Game, pin: u32, limit: u32, tag: &str) -> usize {
     let mut writes = 0usize;
+    let mut text = TextAxis::new();
     for frame in 0..limit {
         let before = game.page().page().to_vec();
         game.tick(quiet_input());
@@ -286,6 +288,9 @@ fn ride_life(m: &mut SemanticMachine, game: &mut Game, pin: u32, limit: u32, tag
                 vec!["restart_pending: domain=true machine=false".to_string()],
                 "{tag} frame {frame}: the leaving frame opened more than the restart latch"
             );
+            // The axis that goes live on this very frame: the machine ran `$400E`
+            // inside it, and so did `Game::tick` (P86a).
+            text.boundary(game, m, &format!("{tag} frame {frame} (the death frame)"));
             assert_eq!(frame, pin, "{tag}: the life ended on a different frame");
             return writes;
         }
@@ -293,6 +298,7 @@ fn ride_life(m: &mut SemanticMachine, game: &mut Game, pin: u32, limit: u32, tag
             diffs.is_empty(),
             "{tag} frame {frame}: the state family opened: {diffs:?}"
         );
+        text.boundary(game, m, &format!("{tag} frame {frame}"));
     }
     panic!("{tag}: the life never ended within {limit} frames");
 }
@@ -301,6 +307,7 @@ fn ride_life(m: &mut SemanticMachine, game: &mut Game, pin: u32, limit: u32, tag
 /// `MAIN` required on every frame. Returns the domain's page writes.
 fn ride_frames(m: &mut SemanticMachine, game: &mut Game, frames: u32, tag: &str) -> usize {
     let mut writes = 0usize;
+    let mut text = TextAxis::new();
     for frame in 1..=frames {
         let before = game.page().page().to_vec();
         game.tick(quiet_input());
@@ -321,6 +328,7 @@ fn ride_frames(m: &mut SemanticMachine, game: &mut Game, frames: u32, tag: &str)
             diffs.is_empty(),
             "{tag} frame {frame}: the state disagreed: {diffs:?}"
         );
+        text.boundary(game, m, &format!("{tag} frame {frame}"));
     }
     writes
 }
@@ -330,6 +338,7 @@ fn ride_frames(m: &mut SemanticMachine, game: &mut Game, frames: u32, tag: &str)
 /// `Game::restart_frame` fed by the values just measured (the strobe byte is the
 /// one the key produces, `$D9`). Returns `(steps, x, a)` for the pinning test.
 fn park_and_restart(m: &mut SemanticMachine, game: &mut Game, tag: &str) -> (u64, u8, u8) {
+    let mut text = TextAxis::new();
     for park in 1..=PARKED_FRAMES {
         assert_eq!(m.run_frame(400_000), KEYLOOP, "{tag}: park {park}");
         assert_eq!(
@@ -337,6 +346,9 @@ fn park_and_restart(m: &mut SemanticMachine, game: &mut Game, tag: &str) -> (u64
             page_of(m).as_slice(),
             "{tag}: the parked page drifted before the restart (park {park})"
         );
+        // The printout the death frame made stands through the key loop, cell for
+        // cell - on both sides.
+        text.boundary(game, m, &format!("{tag}: park {park}"));
     }
     m.key_down(b'Y');
     let steps = m
@@ -371,6 +383,9 @@ fn park_and_restart(m: &mut SemanticMachine, game: &mut Game, tag: &str) -> (u64
         diffs.is_empty(),
         "{tag}: the restart frame opened the state: {diffs:?}"
     );
+    // `init_game` prints nothing (P82a: the only `$6D8C` call site is `$402C`), so
+    // the restart frame leaves the death frame's printout hanging on both sides.
+    text.boundary(game, m, &format!("{tag}: the restart frame"));
     latch
 }
 
@@ -502,8 +517,10 @@ const INJECTED_END: u32 = 493;
 /// everything (that is the witness above), and it is the only way to hand the
 /// domain an RNG latch the machine was poked to.
 fn ride_injected(m: &mut SemanticMachine, mut game: Game, tag: &str) -> (Game, usize) {
+    let mut text = TextAxis::new();
     for park in 1..=PARKED_FRAMES {
         assert_eq!(m.run_frame(400_000), KEYLOOP, "{tag}: park {park}");
+        text.boundary(&game, m, &format!("{tag}: park {park}"));
     }
     m.key_down(b'Y');
     let steps = m
@@ -528,6 +545,7 @@ fn ride_injected(m: &mut SemanticMachine, mut game: Game, tag: &str) -> (Game, u
         latch,
         quiet_input(),
     );
+    text.boundary(&game, m, &format!("{tag}: the restart frame"));
     m.poke(RNG_LO, RNG_INJECT as u8);
     m.poke(RNG_HI, (RNG_INJECT >> 8) as u8);
     let (mut snapshot, page) = game.into_parts();
@@ -537,6 +555,8 @@ fn ride_injected(m: &mut SemanticMachine, mut game: Game, tag: &str) -> (Game, u
         m.domain_snapshot().rng_state,
         "{tag}: the two sides disagree about what the latch bytes mean"
     );
+    // Re-adopting drops the printout on purpose ([`Game::new`] starts pageless):
+    // from here the axis is graded as "the board's text page must not move".
     let mut game = Game::new(snapshot, page);
     let mut writes = 0usize;
     for frame in 0..LIFE_LIMIT {
@@ -565,9 +585,11 @@ fn ride_injected(m: &mut SemanticMachine, mut game: Game, tag: &str) -> (Game, u
                 vec!["restart_pending: domain=true machine=false".to_string()],
                 "{tag} frame {frame}: the leaving frame opened more than the restart latch"
             );
+            text.boundary(&game, m, &format!("{tag} frame {frame} (the death frame)"));
             return (game, writes);
         }
         assert!(diffs.is_empty(), "{tag} frame {frame}: {diffs:?}");
+        text.boundary(&game, m, &format!("{tag} frame {frame}"));
     }
     panic!("{tag}: the injected ride never ended within {LIFE_LIMIT} frames");
 }
@@ -783,8 +805,10 @@ fn ride_injected_pinned(
     extra: Extra<'_>,
     mut trace: Trace<'_>,
 ) -> usize {
+    let mut text = TextAxis::new();
     for park in 1..=PARKED_FRAMES {
         assert_eq!(m.run_frame(400_000), KEYLOOP, "{tag}: park {park}");
+        text.boundary(game, m, &format!("{tag}: park {park}"));
     }
     m.key_down(b'Y');
     let steps = m
@@ -809,6 +833,7 @@ fn ride_injected_pinned(
         latch,
         quiet_input(),
     );
+    text.boundary(game, m, &format!("{tag}: the restart frame"));
     m.poke(RNG_LO, RNG_INJECT as u8);
     m.poke(RNG_HI, (RNG_INJECT >> 8) as u8);
     for (address, value) in extra.pokes() {
@@ -862,9 +887,11 @@ fn ride_injected_pinned(
                 vec!["restart_pending: domain=true machine=false".to_string()],
                 "{tag} frame {frame}: the leaving frame opened more than the restart latch"
             );
+            text.boundary(game, m, &format!("{tag} frame {frame} (the death frame)"));
             return writes;
         }
         assert!(diffs.is_empty(), "{tag} frame {frame}: {diffs:?}");
+        text.boundary(game, m, &format!("{tag} frame {frame}"));
     }
     panic!("{tag}: the injected ride never ended within {LIFE_LIMIT} frames");
 }
