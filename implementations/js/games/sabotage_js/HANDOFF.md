@@ -1,5 +1,16 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## 2026-12-14 P77v（**二次重启取证＋三局长程**）：`$40DD` 锁存改成现场量取；第二次重启的 `init_game` 要清掉四万～五万七千次写事件的页
+
+- **取证手法**（零新工具）：`SemanticMachine::cpu` 是 pub、`run_until(pred, max)` 停在指令前 ⇒ 可在**重启帧中途**停在 `$40DD` 读 X/A，再 `run_frame` 跑完该帧（边界仍 `$40b4`，与不中断路径同一点）。
+- ★**四组测量全同**：seed 0/2 × 重启 1/2 ⇒ 键循环→`$40DD` 恒 **46 条指令**、恒 **X=`$FF`/A=`$34`**（SP=`$FD`）⇒ 第二次重启无需新值；测试改为**现场量取**喂给 `Game::restart_frame`（并钉住该常量）。
+- ★**新证人** `domain_game_restart_tests::the_domain_game_rides_two_restarts_and_three_lives`：seed 0/2 各「播种命 137/213 → 重启 → **自然第二命 850/1359** → 重启 → 第三命 300 帧」，每种子约 3,200 边界整页 8 KiB 逐字节同＋diff 空（离场帧仅 `restart_pending` 一条）；写事件 6868/43683/6605 与 10603/57142/5535。
+- ★**第二条机器事实**：重启后播种波消失 ⇒ 第二命跑**自然终局**（850/1359 帧，pc=`$4044`），不是播种的 137/213。
+- 文件内新增共用 `ride_life`/`ride_frames`/`park_and_restart` 三个 harness 函数（P77u 的原测试原样保留，零回归）。
+- **没证**：第三次重启（锁存只在两种子两局上量过；按住 paddle／键循环另一点按下未量）；第三命只 300 帧未到终局；设备读数仍由调用方给定；pageless 场景族未接页；`Game` 仍借用状态。
+- **下一刀候选**：状态收编（`Game` 持有 snapshot+screen，取证口保住）；或 `init_game` 之外的第三命跑到终局（顺带看四局锁存是否仍 46 步）。
+- 门禁：**domain 350**／**semantic 427 pass＋13 ignored**／golden·smoke·tape_digest 各 1／fmt 净／clippy 名下 0。
+
 ## 2026-12-14 P77u（**重启吞并进域**）：`Game::restart_frame()` 使机器两种帧形状都在域入口后面；最后一处板拼 `PageFrame` 消失
 
 - **新增** `Game::restart_frame(RestartInput, LateEntryInput, input)`（`game.rs`）＝键循环一趟（`restart_step_with_page`，含 `init_game` 的开场页）→ `late_entry_step` → **不带帧头的帧体**（`update_game_with_screen`）。机器的形状：reload 尾落进 `$40DD` 再贯穿 `$412A`，帧头计数器这一帧不跑（与 `tick` 差一个 `heli_mode_counter` 步）。非转舵键 ⇒ `StillWaiting` 且不跑帧体。调用方只供设备态（strobe `$D9`、paddle 计数、X=`$FF`/A=`$34`），性质同 `GunInput`。

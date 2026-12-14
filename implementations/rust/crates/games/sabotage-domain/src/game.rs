@@ -71,7 +71,10 @@ impl<'a> Game<'a> {
     /// [`GunInput`] carries. `restart` is the `$C000` strobe byte and the two
     /// paddle counter counts the calibration reads; `late` is the X and A the
     /// reload tail leaves at `$40DD` (X=`$FF`, A = the last paddle reading). A
-    /// caller reproducing a machine run supplies the measured values.
+    /// caller reproducing a machine run supplies the measured values, and for a
+    /// **second** restart the same ones: `domain_game_restart_tests` measures the
+    /// latch mid-frame on two restarts of two seeds and reads the same 46
+    /// instructions with `X=$FF`/`A=$34` every time.
     ///
     /// A pass that accepts no steer key returns [`RestartOutcome::StillWaiting`]
     /// and runs nothing after the key loop, because the machine does not: the
