@@ -2701,3 +2701,72 @@ P5b68 §1c 给了一个机器理由让**真实事件可以不在通道里**（�
 ### ⑥ 门禁
 
 `cargo test -p double-dragon-ii --offline --no-fail-fast` **22 套件 359 passed／0 failed／1 ignored**（与 P5c26 逐套件同数＝纯注释与说明文字改动的预期形状）；`cargo fmt -p double-dragon-ii -- --check` 净；`cargo clippy -p double-dragon-ii --offline --all-targets` warning 0（先 `cargo clean -p`）。
+
+## P5c28 归属口径、通道射程与「反汇编必须现算」＝把 P5b69 的三条口径变成每次都会跑的证人（2026-12-14；**零规则扩展**：不命名 `R-*`、不接 `Game::tick()`、不建模扫描器／间接跳转表、不新增断言语义与阈值、`R-MOVE-1`／`R-PARAM-1` 一字未改、golden／tapes／采集器／契约字段／idiom 一字未动）
+
+取证线 P5b69（`workshop/evidence/p5b69_handler_window.md`，远端 `cfc8c65`）第一次给出**机器级可闭合的 handler 执行窗口**，并交出三条口径：① 判断「这段状态是不是某个 handler 写的」要看写是否落在该 handler 的执行窗口内，**不能**看「同槽最近一次派发是谁」；② 失配率本身（同一 ambient 口径对不同状态族的解释力差两到三个数量级）；③ 证据文自身的反汇编有 8 处与 ROM 不符、已被现算纠正 ⇒ 凡引指令语义须以现算为准。本批＝把这三条**登记成 Rust 侧可执行证人**（`src/golden_audit.rs` 追加归属层＋新建 `tests/attribution_audit.rs`），**不新增任何规则、不给 `Game::tick()` 接相位**。
+
+### ① 窗口 census ＝ 同一批写事件、两种归属法（`WINDOW_FAMILIES`）
+
+分母口径先写清：**分母＝该族在该带发布窗内的写事件数（钉档里的 `win`）**，P5b69 T1 打印的 `n`／`winLd` 是另外两个数，引用时不要拿它们当分母。四类互斥归属＝ambient 与窗口给出同一链／ambient 指向另一条链／窗口在但属于别的槽／**根本没有括号在生效**；不变式「agree + 其余三类 == 分母」12/12 成立（`the_window_census_accounts_for_every_write`）。
+
+| 族 | 分母（带 0/1/2/3） | ambient 与窗口一致 | ambient 指另一链 | 窗口属别槽 | 无括号 | 失配率（‰，一位小数） |
+|---|---|---|---|---|---|---|
+| `ang` `$030F..$0315` | 675／627／1114／4974 | 46／56／88／4 | 189／221／192／2411 | 0／0／6／4 | 440／350／828／2555 | **932／911／921／999** |
+| `dist` `$0316..$031C` | 869／1395／2758／2679 | 869／1388／2749／2668 | 0／0／0／0 | 0／0／0／0 | 0／7／9／11 | **0／5／3／4** |
+| `i43` `$43..$49` | 476／1042／743／2606 | 294／649／423／1598 | 24／178／25／318 | 0／0／6／6 | 158／215／289／684 | **382／377／431／387** |
+
+读数不是装饰：`the_gap_between_families_is_two_orders_of_magnitude` 钉住「每一带上 `ang` 的失配份额至少是 `dist` 的一百倍」，于是**只有 `dist` 一族的 ambient 读数在本 crate 可用作论证**，`ang` 的 ambient 配对（P5b66/67/68 里挂在 handler 上的那些）在窗口口径重述前**不得移植**。
+
+### ② 通道射程＝`rd` 只钩 page 6 一个站，page 12 是量化的盲区（`DISPATCH_CHAINS`）
+
+- C6（page 6，开括号 `ph$080c7`／闭 `ph$08068 pla`，表基址 `$80ca`、128 槽）：括号 2479／窗内 2361，与 Rust 侧从 v6 golden 复算的 `rd` 事件数**两刀全等**（`RD_ALL` 2479／`RD_WINDOW` 2361，另与 P5b69 钉档 `meta.windows.c6`/`winC6` 同值＝两条独立计数）。
+- C12（page 12，开括号 `ph$180a0`＝手工压返回址 `$80a2` 后 `jmpi ($0029)`，闭 `ph$180a3 rts`，表基址 `$80a4`、**96 槽**）：括号 743／窗内 742，`observed_by = None` ⇒ 本 crate 读到的任何通道都看不见它。盲区份额钉成 **742／(2361+742) = 239‰（23.9%）**。
+- 判据登记：C12 的返回定类只有**一条**机器判据（`sp == 开括号 sp+2`），其余是**计数恒等式**（`rts`==`jsr`、`jsr`==早退+开窗、`earlyUnexplained`/`rtsNoCtx`/别名站全零），因此 `ChainCriterion::Single{criterion, corroboration}`；若有人把它改写成 `CrossValidated` 而不命名第二判据，`an_unnamed_second_criterion_reds_by_itself` 变红（P5b69 §6 第 18 条：那条「互证」是虚的）。
+- 两链**形状相同、字节不同**，故 `page` 列必填、开括号站点不得重名（`a_station_collision_reds_the_page_leg_alone`＝P5b68 §8「不带页的派发站引用不算引用」）。
+
+### ③ 内核↔派发配对＝按 `@n` 判、帧桶只报不判（`kernel_dispatch_pairing`）
+
+全带 1623 笔内核调用：同桶 **1601** ＋ 前一桶 **22** ＋ 更前桶 **0** ＋ 无先行读 **0**；带 0 窗内 1620 笔＝同桶 1598＋前一桶 22。同一份数据若按**帧桶**配对，会出现 **22 笔「内核没有派发」**的假缺失（`a_bucket_only_pairing_would_invent_missing_dispatches` 同时钉住 22 与「这 22 笔恰是前一桶那批」，并断言 22>0 以防该腿自己变空）。⇒ 任何「每帧必有派发」的口径都必须写清是**按执行流序号**还是**按帧桶**。
+
+### ④ 归属声明登记（`WRITE_CLAIMS` W-1..W-10）与 ambient 拒用规则
+
+每条声明必须写「依据档位／引用出处」，最弱两档（`CoOccurrence`／`AmbientOnly`）受三条硬规则约束：**承重律不得建立在 ambient-only 上**；**不得有律建立在 `ang` 族上**；**ambient-only 声明必须写明重述出口**。当前 W-9（`i43`）／W-10（`ang`）＝ambient-only、被拒、各带重述出口；承重的只有 W-1（装载一次律）与 W-2（装载守卫读路由索引字节），两者都不建立在 `ang` 上。`ang` 今天连写事件通道都没有 ⇒ 它的窗口重述**连尝试都做不了**。
+
+### ⑤ ROM 引用账（`ROM_CLAIMS`，14 行／28 个地址标记）
+
+本批把 P5b69 第 19 条纪律落成表：每条指令级引用必须写明 **页＋站点＋现算工具＋phys 区间**，`FromEvidenceDoc`（抄文档）一律判红；扫描器覆盖 `$80/$81/$9e/$9f` 前缀、把 `$8000`（网格 goldens 的视口基址／`i16` 自反值）列入豁免，并把 `ph$…` 站点标签与更长十六进制串排除在外。两个方向都查：源码里有引用而无行 ⇒ 红（`M7` 实测）；有行而引用已从该模块消失或模块名不存在 ⇒ 红（`M6` 实测）。**自证豁免被计数**＝`ledger_self_hosted_rows` 当前 **2 行**（只被账本自身文本引用的行，对这两行账本是登记本、不是证人），条目数被 `the_self_hosted_exemption_is_pinned` 钉住，不许悄悄长大。
+
+### ⑥ 三层分工扩成四层
+
+1. **JS 侧**＝配对与次序**存在**；2. **`param_identity`**＝给定 θ/d 的**数值律**；3. **`index_channel_audit`**＝**时刻归属／身份归属**（帧末≠派发时刻、谁改的低 7）；4. **本批层**＝**归属口径**（窗口 vs ambient）**＋通道射程**（`rd` 只见 page 6）**＋引用出处纪律**（现算 vs 抄文档）。第四层不复核 1、不替代 2、不重述 3，也不给任何一条**因果**。
+
+### ⑦ 变异电池（每条先过空变异自检：编辑必须单点命中且真改变被比较值；还原按 sha256 复验＋`touch`）
+
+| 变异 | 结果 | 红了谁 |
+|---|---|---|
+| M0 只改 `ang.holds` 的**散文措辞** | **必须静默**＝22→23 全绿 | 无（永久空变异自检：证明牙齿咬的是被比较值，不是任何改动） |
+| M1 census `ang` 带 0「无括号」440→441 | CAUGHT 4 | census 完备／引用率／两条 fixture 前置断言 |
+| M2 引用表 `ang` 带 0 932→933 | CAUGHT 3 | 只红率腿一族一带 |
+| M3 C6 `opens` 2479→2478 | CAUGHT 4 | 人口腿（＋三条 fixture 前置） |
+| M4 盲区引用 239→240‰ | CAUGHT 4 | 盲区腿 |
+| M5 配对接线：把「前一桶」臂折进「同桶」 | CAUGHT 3 | 三条配对证人全红＝**接线证人** |
+| M6 账本行的 `cited_in` 指向不存在的模块 | CAUGHT 3 | 行腿 |
+| M7 在被扫描源码里塞一条未登记的 `$80d0` | CAUGHT 3 | 扫描腿（干净基线必须静默＝非空自检） |
+| M8 让 C12 声称有观察者 `rd` | CAUGHT 5 | 人口腿＋盲区腿 |
+| M9 让 W-4（`ang`）开始承重一条律 | CAUGHT 2 | 族腿 |
+| M10 W-3 丢掉引用 | CAUGHT 2 | 引用腿 |
+| M11 W-10 指向 census 里没有的族 | CAUGHT 2 | 族名两条腿 |
+| M12 把 `unexplained_kernels` 掏成恒空 | **首版 MISSED ⇒ 当场补腿** | 补 `the_unexplained_witness_can_fire`（合成夹具：一笔无先行读、一笔九桶之前）后 **CAUGHT 1**，且只红它 |
+| M13 配对距离恒置 0 | CAUGHT 4 | 三条配对证人＋合成夹具 |
+| M14 把扫描前缀换成 `$8zz` | CAUGHT 2 | 扫描非空证人 |
+
+登记一条**派生耦合**（不是漏判据）：引用率是**由分类算出来的**，所以「删掉整个类别」这种编辑会同时红 census 腿与率腿；两腿只有在**保持失配总数不变**的编辑下才可分离，`a_dropped_class_reds_the_census_leg_and_says_what_else_follows` 把这一点写进断言而不是假装第二个红是漏洞。
+
+### ⑧ 本批不证明
+
+不证明 golden 本身正确（哈希未动、只读它）；**不证明未挂钩的 C12 链不触及运动内核**——page 12 造成的内核调用会落进与 page 6 读同一帧桶，在本层**不可分辨**，`observed_by = None` 记的是射程不是豁免；不证明窗口位置＝因果（括号只说「写发生在这个执行区间里」）；不证明 bands 1..3——**`tapes/` 里只有带 0 有 golden**，其余三带数字是引用而非本 crate 复测；不证明 ROM 账本那 14 行是正确反汇编（它记的是「做过哪一次现算」，Rust 侧**不重跑反汇编器**；数值级现算在 `tests/machine_grid.rs`，那里才是执行现场）；不证明失配率的**成因**（`ang` 为何几乎全窗、`i43` 的 38% 由谁贡献）；不证明 `$0446..$044c` 准入位、`$35` bit7、`$E0` bit4 与这里任何一条互相替换；不给 `Game::tick()` 接相位、不命名 `R-MOVE-2/R-MOVE-3`、不改任何既有断言值与阈值。
+
+### ⑨ 门禁
+
+`cargo test -p double-dragon-ii --offline --no-fail-fast` **23 套件 382 passed／0 failed／1 ignored**（新套件 `attribution_audit` 23 条；其余 22 套件与 P5c27 **逐套件条数相同**＝零规则扩展的形状检查）；`cargo fmt -p double-dragon-ii -- --check` 净；`cargo clippy -p double-dragon-ii --offline --all-targets` warning 0（先 `cargo clean -p`，正对照＝临时注入一个 `iter_nth` 探针确实报警，随后按 sha256 原样还原）。

@@ -5248,3 +5248,1300 @@ pub const INDEX_LOAD_ROWS: &[LifecycleRow] = &[
         },
     },
 ];
+
+// ===========================================================================
+// P5c28 — what may be attributed to what: window attribution, ambient
+// attribution, the dispatch station a channel actually covers, and which
+// instruction-level claims in this crate were recomputed rather than copied.
+// ===========================================================================
+//
+// P5b69 answered one question about the machine and the answer lands here: *is
+// this state change inside that handler's execution?* Two dispatch chains were
+// turned into closed brackets (33,319 pairs across four bands, every closure
+// counter zero), and the same write events were then attributed twice — once by
+// the bracket the write falls inside, once by the old ambient rule "the handler
+// this slot was dispatched to most recently". The two answers differ by two to
+// three decimal orders of magnitude depending on which byte the write touches
+// (`WINDOW_FAMILIES` below), which is the reason this crate may not treat
+// "who was dispatched last" as "who wrote this".
+//
+// Three consequences, each one a register with its own findings, not prose:
+//
+// 1. [`WINDOW_FAMILIES`] pins the census itself — population, the agreeing
+//    half, and the three ways a write can fail to belong to the ambient answer —
+//    and the split must be *exhaustive*: agree + mismatch == population on every
+//    family and band. A quoted rate lives in a separate table so that editing
+//    the quote without the numbers (or the numbers without the quote) reddens.
+// 2. [`DISPATCH_CHAINS`] says which dispatching station the `rd` channel covers.
+//    It covers one: page 6's `jmp ($0029)`. The `rd` counts recomputed from the
+//    golden must equal page 6's bracket count on both cuts, and page 12's bridge
+//    stays a **quantified** blind spot rather than an unmeasured worry.
+// 3. [`ROM_CLAIMS`] is a ledger of every instruction-level citation in this
+//    crate's sources. P5b69 §6 rule 19 is that an evidence document's own
+//    disassembly had eight sites wrong and must be re-derived from the ROM
+//    (`tools/dis_span.js`); P5b68 §8 is that two same-shaped dispatchers live in
+//    different pages, so a citation without a page is not a citation. The ledger
+//    makes "copied from a document" and "cited without a page" *findings*, and
+//    makes a citation that has vanished from the sources a finding too.
+//
+// [`WRITE_CLAIMS`] is where this crate's own attribution claims are declared,
+// each with the basis it rests on. The rule the findings enforce is the one
+// P5b69 §5 draws: a claim whose only basis is ambient may not carry a rule, and
+// the angle family may not carry a rule at all — angle writes are a global
+// action, and giving one a per-slot identity is what the census measured 91% to
+// 99.9% of the time to be false.
+//
+// What none of this proves, stated here so it is not inferred later: the census
+// is the forensic line's reading of four tapes, quoted with its document; the
+// bracket closure says nothing about *why* a handler ran; `rd` matching page 6's
+// bracket count proves the channel's population, not that the unhooked chain
+// never reaches the motion kernel (a kernel call from that chain would land in
+// the same frame bucket as a page-6 read and be indistinguishable here); and the
+// ROM ledger records that a recomputation was done with a named tool and range,
+// it does not re-run the disassembler — where a claim is machine-executed in CI
+// the row says so in `machine_shape`, and `tests/machine_grid.rs` is the place
+// the kernel's constants are actually re-derived from ROM bytes.
+//
+// No `R-*` name is created here, no phase reaches [`crate::Game::tick`], and no
+// address participates in a domain comparison: the addresses in this block are
+// citations of published counts.
+
+/// Bands the forensic window census was measured on: band 0 is `tape_play1` from
+/// f3227 (the only band this crate has a golden for), bands 1..3 are the three
+/// tapes P5b56/P5b69 re-ran the ordinal and window gauges on.
+pub const WINDOW_BANDS: usize = 4;
+
+/// How many tenths of a percent `num` is of `den`, rounded to one decimal.
+/// `None` for an empty population: a rate over nothing is not zero percent.
+pub fn rate_tenths(num: usize, den: usize) -> Option<u32> {
+    if den == 0 {
+        return None;
+    }
+    Some(((num * 2000 + den) / (2 * den)) as u32)
+}
+
+/// One address family of P5b69's window-vs-ambient census.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WindowFamily {
+    /// Census key: `dist`, `i43` or `ang`.
+    pub key: &'static str,
+    /// What those bytes hold, in domain words.
+    pub holds: &'static str,
+    /// Write events of this family inside the band's published window: the
+    /// denominator every rate below uses.
+    pub window_writes: [usize; WINDOW_BANDS],
+    /// Writes whose ambient answer and bracket answer name the same chain: the
+    /// agreeing half of the population.
+    pub ambient_agrees: [usize; WINDOW_BANDS],
+    /// Ambient names a chain whose bracket was not the one in force.
+    pub ambient_names_other_chain: [usize; WINDOW_BANDS],
+    /// A bracket was in force, but for a different slot.
+    pub window_belongs_to_other_slot: [usize; WINDOW_BANDS],
+    /// No bracket of either chain was in force when the write happened.
+    pub no_window_at_all: [usize; WINDOW_BANDS],
+    /// Why this crate may or may not read this family's ambient attributions.
+    pub consequence: &'static str,
+}
+
+impl WindowFamily {
+    /// Writes the ambient column cannot stand for, on one band.
+    pub fn mismatch(&self, band: usize) -> usize {
+        self.ambient_names_other_chain[band]
+            + self.window_belongs_to_other_slot[band]
+            + self.no_window_at_all[band]
+    }
+
+    /// The rate quoted in the evidence document, as a lookup key.
+    pub fn rate(&self, band: usize) -> Option<u32> {
+        rate_tenths(self.mismatch(band), self.window_writes[band])
+    }
+}
+
+/// The census, as published: `evidence/p5b69_handler_window.md` §4.2 and T1,
+/// against the archived per-band pins `p5b69_pin_band{0..3}.json`
+/// (`meta.writes.byFam`).
+pub const WINDOW_FAMILIES: &[WindowFamily] = &[
+    WindowFamily {
+        key: "ang",
+        holds: "the polar angle the motion kernel reads",
+        window_writes: [675, 627, 1_114, 4_974],
+        ambient_agrees: [46, 56, 88, 4],
+        ambient_names_other_chain: [189, 221, 192, 2_411],
+        window_belongs_to_other_slot: [0, 0, 6, 4],
+        no_window_at_all: [440, 350, 828, 2_555],
+        consequence: "angle loading is a global action: nine hundred and ninety-nine per mille of \
+                      band 3's writes sit outside the handler they would be attributed to, so no \
+                      per-handler angle rule may be written from this byte's history",
+    },
+    WindowFamily {
+        key: "dist",
+        holds: "the motion distance parameter R-PARAM-1 loads",
+        window_writes: [869, 1_395, 2_758, 2_679],
+        ambient_agrees: [869, 1_388, 2_749, 2_668],
+        ambient_names_other_chain: [0, 0, 0, 0],
+        window_belongs_to_other_slot: [0, 0, 0, 0],
+        no_window_at_all: [0, 7, 9, 11],
+        consequence: "the only family whose ambient reading survives the bracket restatement \
+                      (0 per mille on band 0, at worst 5 per mille elsewhere, and every in-window \
+                      write inside a page-6 bracket) — which is why R-PARAM-1's load rows are the \
+                      crate's one rule resting on handler-scoped writes",
+    },
+    WindowFamily {
+        key: "i43",
+        holds: "the routing index byte itself",
+        window_writes: [476, 1_042, 743, 2_606],
+        ambient_agrees: [294, 649, 423, 1_598],
+        ambient_names_other_chain: [24, 178, 25, 318],
+        window_belongs_to_other_slot: [0, 0, 6, 6],
+        no_window_at_all: [158, 215, 289, 684],
+        consequence:
+            "nearly two writes in five are not the dispatched handler's: about two thirds \
+                      of the mismatches happen with no bracket in force at all (the bit-7 set \
+                      sites among them), so a handler-index change may not be inferred from \
+                      'that slot was dispatched to h'",
+    },
+];
+
+/// The rates the evidence document quotes, kept apart from the census rows so a
+/// one-sided edit reddens. Tenths of a percent, [`WINDOW_FAMILIES`] order not
+/// implied — keyed by family key.
+pub const WINDOW_MISMATCH_RATES: &[(&str, [u32; WINDOW_BANDS])] = &[
+    ("ang", [932, 911, 921, 999]),
+    ("dist", [0, 5, 3, 4]),
+    ("i43", [382, 377, 431, 387]),
+];
+
+/// One way the window census register can be wrong.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum WindowFinding {
+    /// agree + mismatch != population: the three mismatch classes no longer
+    /// account for the whole census.
+    SplitNotExhaustive {
+        /// Family key.
+        family: &'static str,
+        /// Band index.
+        band: usize,
+        /// Population the rate divides by.
+        population: usize,
+        /// What the classes account for.
+        accounted: usize,
+    },
+    /// The quoted rate no longer follows from the numbers.
+    QuotedRateDisagrees {
+        /// Family key.
+        family: &'static str,
+        /// Band index.
+        band: usize,
+        /// Quoted tenths of a percent.
+        quoted: u32,
+        /// Recomputed tenths of a percent.
+        recomputed: u32,
+    },
+    /// The rate table quotes a family the census does not contain.
+    RateForUnknownFamily {
+        /// The orphan key.
+        family: &'static str,
+    },
+    /// A census family has no quoted rate: it cannot be cited in prose then.
+    FamilyWithoutQuotedRate {
+        /// The unquoted key.
+        family: &'static str,
+    },
+    /// A band whose population is empty: any rate over it would be invented.
+    BandWithoutPopulation {
+        /// Family key.
+        family: &'static str,
+        /// Band index.
+        band: usize,
+    },
+}
+
+/// Check the census against its own quoted rates.
+pub fn window_attribution_findings(families: &[WindowFamily]) -> Vec<WindowFinding> {
+    let mut findings = Vec::new();
+    for family in families {
+        for band in 0..WINDOW_BANDS {
+            let population = family.window_writes[band];
+            if population == 0 {
+                findings.push(WindowFinding::BandWithoutPopulation {
+                    family: family.key,
+                    band,
+                });
+                continue;
+            }
+            let accounted = family.ambient_agrees[band] + family.mismatch(band);
+            if accounted != population {
+                findings.push(WindowFinding::SplitNotExhaustive {
+                    family: family.key,
+                    band,
+                    population,
+                    accounted,
+                });
+            }
+        }
+        match WINDOW_MISMATCH_RATES
+            .iter()
+            .find(|(key, _)| *key == family.key)
+        {
+            None => findings.push(WindowFinding::FamilyWithoutQuotedRate { family: family.key }),
+            Some((_, quoted)) => {
+                for (band, quote) in quoted.iter().enumerate() {
+                    if let Some(recomputed) = family.rate(band) {
+                        if *quote != recomputed {
+                            findings.push(WindowFinding::QuotedRateDisagrees {
+                                family: family.key,
+                                band,
+                                quoted: *quote,
+                                recomputed,
+                            });
+                        }
+                    }
+                }
+            }
+        }
+    }
+    for (key, _) in WINDOW_MISMATCH_RATES {
+        if !families.iter().any(|f| f.key == *key) {
+            findings.push(WindowFinding::RateForUnknownFamily { family: key });
+        }
+    }
+    findings
+}
+
+/// How a dispatch chain's windows are classified. P5b69 §4.1 is explicit that
+//  the page-12 chain has **one** machine criterion, corroborated by counting
+//  identities: corroboration is not a second independent criterion, and a row
+//  may not claim otherwise without naming the second.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChainCriterion {
+    /// One machine criterion, plus what corroborates the count.
+    Single {
+        /// The criterion.
+        criterion: &'static str,
+        /// Counting identities that agree with it.
+        corroboration: &'static str,
+    },
+    /// Two independent criteria, both named.
+    CrossValidated {
+        /// The two criteria, and what makes them independent.
+        criteria: &'static str,
+    },
+}
+
+/// One handler-dispatching chain of the original program, and what this crate's
+/// channels can see of it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DispatchChain {
+    /// Census key: `C6` or `C12`.
+    pub key: &'static str,
+    /// Which page the chain's code sits in. Required, never empty: two chains
+    /// have the same shape and different physical instructions.
+    pub page: &'static str,
+    /// Where a bracket opens, as the forensic line labels the station.
+    pub open_station: &'static str,
+    /// Where the handler returns to.
+    pub close_station: &'static str,
+    /// The vector table the chain reads, page-qualified.
+    pub vector_table: &'static str,
+    /// Slots the table really has: past that the chain reads code bytes.
+    pub slots: usize,
+    /// Brackets opened over the whole tape of band 0.
+    pub opens: usize,
+    /// Brackets opened inside band 0's published window.
+    pub opens_in_window: usize,
+    /// Which of this crate's channels observes this chain, if any.
+    pub observed_by: Option<&'static str>,
+    /// For an unobserved chain: what its size costs this crate. Empty is a
+    /// finding, because "we cannot see it" without a magnitude is a mood.
+    pub blind_spot: &'static str,
+    /// How a window is attributed to this chain.
+    pub criterion: ChainCriterion,
+    /// Document and section the row is read from.
+    pub cites: &'static str,
+}
+
+/// The two chains, as P5b69 §2 and its pins describe them
+/// (`meta.windows`: band 0 `c6` 2,479 / `winC6` 2,361, `c12` 743 / `winC12` 742).
+pub const DISPATCH_CHAINS: &[DispatchChain] = &[
+    DispatchChain {
+        key: "C6",
+        page: "page 6 (phys base $08000)",
+        open_station: "ph$080c7",
+        close_station: "ph$08068 (pla)",
+        vector_table: "page-6 table base $80ca, 128 slots",
+        slots: 128,
+        opens: 2_479,
+        opens_in_window: 2_361,
+        observed_by: Some("rd"),
+        blind_spot: "",
+        criterion: ChainCriterion::Single {
+            criterion: "jsr $80ad opens, the handler's rts lands on the pla that closes it",
+            corroboration: "open == close == jsr count on all four bands",
+        },
+        cites: "P5b69 §2.1 + T0, p5b69_pin_band0.json meta.windows",
+    },
+    DispatchChain {
+        key: "C12",
+        page: "page 12 (phys base $18000)",
+        open_station: "ph$180a0 (jmpi $0029 after a hand-pushed return address)",
+        close_station: "ph$180a3 (rts)",
+        vector_table: "page-12 table base $80a4, 96 slots",
+        slots: 96,
+        opens: 743,
+        opens_in_window: 742,
+        observed_by: None,
+        blind_spot: "742 dispatches inside band 0's published window that no channel this crate \
+                     reads records: about a quarter of the dispatch activity, and the reason no \
+                     'every dispatch' statement may be made from rd",
+        criterion: ChainCriterion::Single {
+            criterion: "sp == open.sp + 2 at the rts — one machine criterion",
+            corroboration: "rts == jsr, and jsr == early-exits + opens, on all four bands, with \
+                            earlyUnexplained / rtsNoCtx / alias sites all zero",
+        },
+        cites: "P5b69 §2.2 + §4.1 + §6 rule 18, p5b69_pin_band0.json meta.windows",
+    },
+];
+
+/// Blind-spot magnitude quoted in prose: an unobserved chain's brackets as a
+/// share of all brackets inside band 0's published window, in tenths of a
+/// percent (742 of 3,103).
+pub const BLIND_SPOT_RATE_TENTHS: u32 = 239;
+
+/// One way the dispatch scope register can be wrong.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ScopeFinding {
+    /// The channel said to observe a chain counts a different number of events
+    /// than that chain's brackets: the population is not what the register says.
+    ChannelPopulationDiffers {
+        /// Chain key.
+        chain: &'static str,
+        /// Which cut the comparison is on.
+        cut: &'static str,
+        /// Brackets the register cites.
+        cited: usize,
+        /// Events the channel recorded.
+        channel: usize,
+    },
+    /// A chain claims an observer but names none.
+    ObserverWithoutName {
+        /// Chain key.
+        chain: &'static str,
+    },
+    /// An unobserved chain carries no magnitude for its blind spot.
+    BlindSpotUnquantified {
+        /// Chain key.
+        chain: &'static str,
+    },
+    /// An unobserved chain reports zero brackets, which would erase the gap the
+    /// register exists to record.
+    UnobservedChainWithoutBrackets {
+        /// Chain key.
+        chain: &'static str,
+    },
+    /// Two chains opened at the same physical station, which is what the page
+    /// column exists to prevent.
+    StationSharedByTwoChains {
+        /// The station label.
+        station: &'static str,
+        /// The two chain keys.
+        chains: (&'static str, &'static str),
+    },
+    /// A chain row names no page.
+    ChainWithoutPage {
+        /// Chain key.
+        chain: &'static str,
+    },
+    /// The quoted blind-spot share no longer follows from the rows.
+    BlindSpotRateDisagrees {
+        /// Quoted tenths of a percent.
+        quoted: u32,
+        /// Recomputed tenths of a percent.
+        recomputed: u32,
+    },
+    /// A cross-validated criterion that does not name its second criterion.
+    CrossValidationUnnamed {
+        /// Chain key.
+        chain: &'static str,
+    },
+}
+
+/// Check the chain register against the `rd` population recomputed from the
+/// golden, and against itself.
+pub fn dispatch_scope_findings(
+    chains: &[DispatchChain],
+    rd_all: usize,
+    rd_window: usize,
+) -> Vec<ScopeFinding> {
+    let mut findings = Vec::new();
+    for chain in chains {
+        if chain.page.trim().is_empty() {
+            findings.push(ScopeFinding::ChainWithoutPage { chain: chain.key });
+        }
+        match chain.observed_by {
+            Some(name) if name.trim().is_empty() => {
+                findings.push(ScopeFinding::ObserverWithoutName { chain: chain.key });
+            }
+            Some("rd") => {
+                if chain.opens != rd_all {
+                    findings.push(ScopeFinding::ChannelPopulationDiffers {
+                        chain: chain.key,
+                        cut: "whole tape",
+                        cited: chain.opens,
+                        channel: rd_all,
+                    });
+                }
+                if chain.opens_in_window != rd_window {
+                    findings.push(ScopeFinding::ChannelPopulationDiffers {
+                        chain: chain.key,
+                        cut: "published window",
+                        cited: chain.opens_in_window,
+                        channel: rd_window,
+                    });
+                }
+            }
+            Some(other) => {
+                // An observer this function knows nothing about cannot be
+                // checked here; saying so is a finding, not a silence.
+                findings.push(ScopeFinding::ChannelPopulationDiffers {
+                    chain: chain.key,
+                    cut: other,
+                    cited: chain.opens,
+                    channel: 0,
+                });
+            }
+            None => {
+                if chain.blind_spot.trim().is_empty() {
+                    findings.push(ScopeFinding::BlindSpotUnquantified { chain: chain.key });
+                }
+                if chain.opens_in_window == 0 {
+                    findings
+                        .push(ScopeFinding::UnobservedChainWithoutBrackets { chain: chain.key });
+                }
+            }
+        }
+        if let ChainCriterion::CrossValidated { criteria } = chain.criterion {
+            if criteria.trim().is_empty() {
+                findings.push(ScopeFinding::CrossValidationUnnamed { chain: chain.key });
+            }
+        }
+    }
+    for (index, first) in chains.iter().enumerate() {
+        for second in &chains[index + 1..] {
+            if first.open_station == second.open_station {
+                findings.push(ScopeFinding::StationSharedByTwoChains {
+                    station: first.open_station,
+                    chains: (first.key, second.key),
+                });
+            }
+        }
+    }
+    let observed = chains
+        .iter()
+        .filter(|c| c.observed_by.is_some())
+        .map(|c| c.opens_in_window)
+        .sum::<usize>();
+    let unobserved = chains
+        .iter()
+        .filter(|c| c.observed_by.is_none())
+        .map(|c| c.opens_in_window)
+        .sum::<usize>();
+    if let Some(recomputed) = rate_tenths(unobserved, observed + unobserved) {
+        if recomputed != BLIND_SPOT_RATE_TENTHS {
+            findings.push(ScopeFinding::BlindSpotRateDisagrees {
+                quoted: BLIND_SPOT_RATE_TENTHS,
+                recomputed,
+            });
+        }
+    }
+    findings
+}
+
+/// What a write-attribution claim in this crate rests on. The order runs from
+/// strongest to weakest; the findings below act on the weakest two.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClaimBasis {
+    /// The write is inside the actor's own machine-level bracket (P5b69).
+    WindowRestated,
+    /// The actor's own code contains the write: a static property, not a co-occurrence.
+    StaticContainment,
+    /// The claim names the writing station and says nothing about who caused it.
+    SiteLevel,
+    /// The claim is about a value a snapshot holds, not about who wrote it.
+    SnapshotIdentity,
+    /// The claim is an ordering on the shared `@n` event line.
+    OrdinalOrder,
+    /// Two things were observed near each other. Nothing more.
+    CoOccurrence,
+    /// "The handler this slot was dispatched to most recently" — the attribution
+    /// P5b69 measured to be wrong 38% to 99.9% of the time depending on family.
+    AmbientOnly,
+}
+
+/// One attribution claim this crate makes, in code or in a document.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WriteClaim {
+    /// Row id.
+    pub id: &'static str,
+    /// The claim.
+    pub claim: &'static str,
+    /// Which census family it speaks about, if any.
+    pub family: Option<&'static str>,
+    /// What it rests on.
+    pub basis: ClaimBasis,
+    /// Whether a landed rule (`R-*` or a domain type) depends on it.
+    pub carries_rule: bool,
+    /// Document and section.
+    pub cites: &'static str,
+    /// For an ambient-only claim: what would let it be restated under brackets.
+    /// Required for those rows, so a refused claim cannot become a shrug.
+    pub restatement_exit: &'static str,
+}
+
+/// The crate's own claims, including the two it refuses to port.
+pub const WRITE_CLAIMS: &[WriteClaim] = &[
+    WriteClaim {
+        id: "W-1",
+        claim: "five handler initialisation blocks load the distance parameter once per residency",
+        family: Some("dist"),
+        basis: ClaimBasis::StaticContainment,
+        carries_rule: true,
+        cites: "P5b51 §9 + P5b52 §0.3, and the family's bracket restatement in P5b69 T1 (dist: \
+                0 per mille mismatch on band 0, every in-window write inside a page-6 bracket)",
+        restatement_exit: "",
+    },
+    WriteClaim {
+        id: "W-2",
+        claim: "the guard that admits a load block reads the slot's routing index byte",
+        family: Some("i43"),
+        basis: ClaimBasis::StaticContainment,
+        carries_rule: true,
+        cites: "P5b52 §0.3 (lda $43,X / bmi at the block head, four bands, FP = FN = 0)",
+        restatement_exit: "",
+    },
+    WriteClaim {
+        id: "W-3",
+        claim: "the decay tail's halving runs inside the dispatch of the index it is named for \
+                (724 executions of one are 724 dispatches of the other)",
+        family: Some("dist"),
+        basis: ClaimBasis::WindowRestated,
+        carries_rule: false,
+        cites: "P5b57 (the halving is that handler's own entry section, so the two counts are two \
+                ways of counting the same brackets), P5b8 §halving",
+        restatement_exit: "",
+    },
+    WriteClaim {
+        id: "W-4",
+        claim: "a kernel event's angle is the value its slot's frame-end angle byte holds",
+        family: Some("ang"),
+        basis: ClaimBasis::SnapshotIdentity,
+        carries_rule: false,
+        cites: "tests/param_identity.rs (recomputed here from the tapes' own fields), P5b69 §4.2 \
+                for what this says nothing about",
+        restatement_exit: "",
+    },
+    WriteClaim {
+        id: "W-5",
+        claim: "two high-frequency sites write the routing index byte and change its low seven \
+                bits zero times (a bit-7 action, not a handler change)",
+        family: Some("i43"),
+        basis: ClaimBasis::SiteLevel,
+        carries_rule: false,
+        cites: "P5b58 §③, P5b67 §④(a), INDEX_SITE_IDENTITY",
+        restatement_exit: "",
+    },
+    WriteClaim {
+        id: "W-6",
+        claim: "the identity a load installs is the byte that slot's next dispatch read holds",
+        family: Some("i43"),
+        basis: ClaimBasis::OrdinalOrder,
+        carries_rule: false,
+        cites: "P5b56 §② (C34, four bands), P5c26 (220 / 6 / 0 on the window)",
+        restatement_exit: "",
+    },
+    WriteClaim {
+        id: "W-7",
+        claim: "a load and the dispatch that reads it are usually a few buckets apart",
+        family: Some("i43"),
+        basis: ClaimBasis::CoOccurrence,
+        carries_rule: false,
+        cites: "P5b67 §③ latency table, INDEX_LOAD_ROWS I-1",
+        restatement_exit: "",
+    },
+    WriteClaim {
+        id: "W-8",
+        claim: "a dispatch read is explained by that slot's previous write of the byte",
+        family: Some("i43"),
+        basis: ClaimBasis::OrdinalOrder,
+        carries_rule: false,
+        cites: "P5b58 §① (C34: four bands, 0 exceptions), P5b69 §5 (same relation, bracket side)",
+        restatement_exit: "",
+    },
+    WriteClaim {
+        id: "W-9",
+        claim: "the dispatched handler wrote this slot's routing index byte",
+        family: Some("i43"),
+        basis: ClaimBasis::AmbientOnly,
+        carries_rule: false,
+        cites: "the ambient reading of P5b66/67/68, restated by P5b69 §4.2 as 38.2/37.7/43.1/38.7 \
+                per cent wrong",
+        restatement_exit: "P5b69's bracket census re-run with the write's station assigned: the \
+                          claim is portable per row once the write is shown inside that handler's \
+                          bracket; the register refuses it until then",
+    },
+    WriteClaim {
+        id: "W-10",
+        claim: "the dispatched handler wrote this slot's angle byte",
+        family: Some("ang"),
+        basis: ClaimBasis::AmbientOnly,
+        carries_rule: false,
+        cites: "the ambient reading of P5b66/67/68, restated by P5b69 §4.2 as 93.2/91.1/92.1/99.9 \
+                per cent wrong",
+        restatement_exit: "same as W-9, and the angle family has no write-event channel at all \
+                          today, so the bracket assignment cannot even be attempted from the \
+                          current fields",
+    },
+];
+
+/// One way the claim register can be wrong.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ClaimFinding {
+    /// A claim names a family the census does not contain, so its rate is unknown.
+    UnknownFamily {
+        /// Row id.
+        claim: &'static str,
+        /// The orphan family key.
+        family: &'static str,
+    },
+    /// A landed rule rests on the ambient reading alone.
+    RuleOnAmbientOnly {
+        /// Row id.
+        claim: &'static str,
+    },
+    /// A landed rule rests on the angle family, which the census says has no
+    /// per-actor reading at all.
+    RuleOnAngleFamily {
+        /// Row id.
+        claim: &'static str,
+    },
+    /// An ambient-only claim with no stated way to restate it.
+    AmbientWithoutExit {
+        /// Row id.
+        claim: &'static str,
+    },
+    /// A claim with no citation: a reading nobody can go and re-check.
+    ClaimWithoutCitation {
+        /// Row id.
+        claim: &'static str,
+    },
+    /// A census family no claim speaks about: the census is then decoration.
+    FamilyNeverClaimed {
+        /// The unused family key.
+        family: &'static str,
+    },
+}
+
+/// Check the claim register against the census.
+pub fn write_claim_findings(claims: &[WriteClaim], families: &[WindowFamily]) -> Vec<ClaimFinding> {
+    let mut findings = Vec::new();
+    for claim in claims {
+        if let Some(family) = claim.family {
+            if !families.iter().any(|f| f.key == family) {
+                findings.push(ClaimFinding::UnknownFamily {
+                    claim: claim.id,
+                    family,
+                });
+            }
+            if claim.carries_rule && family == "ang" {
+                findings.push(ClaimFinding::RuleOnAngleFamily { claim: claim.id });
+            }
+        }
+        if claim.carries_rule && claim.basis == ClaimBasis::AmbientOnly {
+            findings.push(ClaimFinding::RuleOnAmbientOnly { claim: claim.id });
+        }
+        if claim.basis == ClaimBasis::AmbientOnly && claim.restatement_exit.trim().is_empty() {
+            findings.push(ClaimFinding::AmbientWithoutExit { claim: claim.id });
+        }
+        if claim.cites.trim().is_empty() {
+            findings.push(ClaimFinding::ClaimWithoutCitation { claim: claim.id });
+        }
+    }
+    for family in families {
+        if !claims.iter().any(|c| c.family == Some(family.key)) {
+            findings.push(ClaimFinding::FamilyNeverClaimed { family: family.key });
+        }
+    }
+    findings
+}
+
+/// How much machine work stands behind an instruction-level citation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RomVerdict {
+    /// Re-derived from the ROM image with a named tool over a named range.
+    Recomputed {
+        /// The tool, by its name in the producer's tree.
+        tool: &'static str,
+        /// The phys range it was run over.
+        range: &'static str,
+    },
+    /// Copied from a document. That is a finding, not a verdict: P5b69 §6 rule 19
+    /// is that its own evidence document had eight disassembly sites wrong.
+    FromEvidenceDoc {
+        /// Which document.
+        doc: &'static str,
+    },
+}
+
+/// One instruction-level citation family in this crate's sources.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RomClaim {
+    /// The address tokens this row covers, as spelled in the sources
+    /// (hex case-insensitive).
+    pub tokens: &'static [&'static str],
+    /// Which page the cited code lives in. Never empty: page 6 and page 12 hold
+    /// dispatchers of the same shape (P5b68 §8), so a bare `$80xx` is ambiguous.
+    pub page: &'static str,
+    /// The physical station(s), as the forensic line labels them.
+    pub station: &'static str,
+    /// The machine shape as recomputed, and where CI re-derives it if it does.
+    pub machine_shape: &'static str,
+    /// The module whose sources must still carry at least one of the tokens.
+    pub cited_in: &'static str,
+    /// How it was established.
+    pub verdict: RomVerdict,
+}
+
+/// Every ROM-side citation in the crate, with its page and its recomputation.
+/// The scan in [`rom_claim_findings`] covers the address ranges these rows live
+/// in, so a new citation has to be registered here before it can be written.
+pub const ROM_CLAIMS: &[RomClaim] = &[
+    RomClaim {
+        tokens: &["$9E38", "$9E3F"],
+        page: "page 6",
+        station: "ph$09e38 / ph$09e3f",
+        machine_shape: "ldy $19 / lda $0316,y / bne / rts — d == 0 returns before a coordinate \
+                        moves. CI re-derives the behaviour, not the text: \
+                        tests/machine_grid.rs executes the routine over all 65,536 input pairs \
+                        from the golden's ROM bytes and kernel_grid records which exit site ran",
+        cited_in: "motion",
+        verdict: RomVerdict::Recomputed {
+            tool: "tools/dis_span.js",
+            range: "0x09e38-0x09e90",
+        },
+    },
+    RomClaim {
+        tokens: &["$9E48", "$9E53", "$9E5D", "$9E5F", "$9E67"],
+        page: "page 6",
+        station: "ph$09e48..ph$09e67",
+        machine_shape: "lda $9eef,X twice, the second index from lda #$40 / sec / sbc $1b (so 64, \
+                        not 63), then and #$40 / bne around a three-instruction coefficient swap",
+        cited_in: "motion",
+        verdict: RomVerdict::Recomputed {
+            tool: "tools/dis_span.js",
+            range: "0x09e40-0x09e67",
+        },
+    },
+    RomClaim {
+        tokens: &["$9EEF", "$9F2F"],
+        page: "page 6",
+        station: "ph$09eef..ph$09f2f",
+        machine_shape: "the quarter-sine table: 65 bytes, the same bytes as motion::SINE_TABLE, \
+                        and motion's own tests compare the table against the grid golden",
+        cited_in: "motion",
+        verdict: RomVerdict::Recomputed {
+            tool: "tools/dis_span.js",
+            range: "0x09eef-0x09f30 (bytes read, not disassembled)",
+        },
+    },
+    RomClaim {
+        tokens: &["$9EE7", "$9EE8"],
+        page: "page 6",
+        station: "ph$09eb3..ph$09ec8",
+        machine_shape: "a fresh lda $030f,Y, five lsr, and #$e, then lda $9ee7,X / lda $9ee8,X / \
+                       jmpi ($0029): the arm vector is indexed by 2*(theta>>6), which is why \
+                       motion's quadrant sign tables are four entries",
+        cited_in: "motion",
+        verdict: RomVerdict::Recomputed {
+            tool: "tools/dis_span.js",
+            range: "0x09eb3-0x09ec9",
+        },
+    },
+    RomClaim {
+        tokens: &["$9ED1", "$9ED8", "$9EDF", "$9EE6"],
+        page: "page 6",
+        station: "ph$09ecb..ph$09ee6",
+        machine_shape: "four two-jsr arms ending in rts: (+,+) (+,-) (-,-) (-,+). The exit site \
+                       reached per input pair is recorded by the grid producer, so the quadrant \
+                       claim is checked against the machine rather than read off a listing",
+        cited_in: "kernel_grid",
+        verdict: RomVerdict::Recomputed {
+            tool: "tools/kernel_grid.js",
+            range: "0x09ecb-0x09ee6 (exit site per point)",
+        },
+    },
+    RomClaim {
+        tokens: &["$9F30"],
+        page: "page 6",
+        station: "ph$09f30",
+        machine_shape: "X add chain: $A4 += $2F, then $77 += $30, then $80 with the carry — a \
+                       24-bit chain, which is why a delta is not in traced integer pixels",
+        cited_in: "trace",
+        verdict: RomVerdict::Recomputed {
+            tool: "tools/dis_span.js",
+            range: "0x09f30-0x09f64",
+        },
+    },
+    RomClaim {
+        tokens: &["$9F4A"],
+        page: "page 6",
+        station: "ph$09f4a",
+        machine_shape: "Y add chain: $89 += $2B, then $92 += $2C, then $9B with the carry",
+        cited_in: "trace",
+        verdict: RomVerdict::Recomputed {
+            tool: "tools/dis_span.js",
+            range: "0x09f4a-0x09f7e",
+        },
+    },
+    RomClaim {
+        tokens: &["$9F64"],
+        page: "page 6",
+        station: "ph$09f64",
+        machine_shape: "X subtract chain: the same three bytes through sec / sbc",
+        cited_in: "motion",
+        verdict: RomVerdict::Recomputed {
+            tool: "tools/dis_span.js",
+            range: "0x09f64-0x09f7e",
+        },
+    },
+    RomClaim {
+        tokens: &["$9F7E"],
+        page: "page 6",
+        station: "ph$09f7e",
+        machine_shape: "Y subtract chain: the same three bytes through sec / sbc",
+        cited_in: "motion",
+        verdict: RomVerdict::Recomputed {
+            tool: "tools/dis_span.js",
+            range: "0x09f7e-0x09f98",
+        },
+    },
+    RomClaim {
+        tokens: &["$80AD", "$80B0", "$80B9"],
+        page: "page 6",
+        station: "ph$080ad / ph$080b0 / ph$080b9",
+        machine_shape: "sta $19 / tax / lda $43,X / bmi / inc $03c1,X / lda $43,X / asl A: one \
+                       shift, so a vector entry is two bytes. The jsr that reaches this body is \
+                       unique in the ROM as a byte pattern",
+        cited_in: "tests/advtail_grid",
+        verdict: RomVerdict::Recomputed {
+            tool: "tools/dis_span.js",
+            range: "0x080ad-0x080ca, plus --scan 20 ad 80",
+        },
+    },
+    RomClaim {
+        tokens: &["$80CA", "$80CB"],
+        page: "page 6",
+        station: "ph$080bb / ph$080c0",
+        machine_shape: "lda $80ca,Y / lda $80cb,Y: the page-6 vector table, 128 entries; past \
+                       that address the chain would read the routine header that follows it",
+        cited_in: "tests/advtail_grid",
+        verdict: RomVerdict::Recomputed {
+            tool: "tools/dis_span.js",
+            range: "0x080bb-0x080ca",
+        },
+    },
+    RomClaim {
+        tokens: &["$80C7"],
+        page: "page 6",
+        station: "ph$080c7",
+        machine_shape: "jmp ($0029): the station the rd channel hooks, and the reason rd counts \
+                       page 6's dispatches only (DISPATCH_CHAINS)",
+        cited_in: "golden_audit",
+        verdict: RomVerdict::Recomputed {
+            tool: "tools/dis_span.js",
+            range: "0x080ad-0x080ca",
+        },
+    },
+    RomClaim {
+        tokens: &["$8081"],
+        page: "page 12",
+        station: "ph$18081",
+        machine_shape: "the second dispatcher, same shape as page 6's and no byte in common with \
+                       it; its handler return is classified by one stack-depth criterion plus a \
+                       counting identity, which is not two independent criteria (P5b69 §4.1)",
+        cited_in: "golden_audit",
+        verdict: RomVerdict::Recomputed {
+            tool: "tools/dis_span.js",
+            range: "0x18081-0x180a4",
+        },
+    },
+    RomClaim {
+        tokens: &["$80A4", "$80A5"],
+        page: "page 12",
+        station: "ph$18090 / ph$18095",
+        machine_shape: "lda $80a4,Y / lda $80a5,Y: the page-12 vector table, 96 entries before \
+                       the code that follows it — reading it 128 wide yields code bytes that \
+                       look like pointers",
+        cited_in: "golden_audit",
+        verdict: RomVerdict::Recomputed {
+            tool: "tools/dis_span.js",
+            range: "0x18081-0x180a4",
+        },
+    },
+];
+
+/// Address prefixes the citation scan covers: the two pages whose code this crate
+/// cites instructions from. Data addresses (`$030F`, `$0316`, …) are domain
+/// vocabulary, not instruction citations, and stay outside the scan.
+pub const ROM_SCAN_PREFIXES: &[&str] = &["$80", "$81", "$9e", "$9f"];
+
+/// Tokens in those ranges that are not instruction citations: `$8000` is the
+/// logical viewport base of the grid goldens and, in the predicate/ring tests, an
+/// `i16` value that is its own negation. Both are spelled like an address and
+/// mean neither.
+pub const ROM_SCAN_ALLOWLIST: &[&str] = &["$8000"];
+
+/// One way the ROM citation ledger can be wrong.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RomFinding {
+    /// Sources cite an address in a scanned range that has no ledger row.
+    CitationWithoutRow {
+        /// The token, lower-cased.
+        token: String,
+        /// Which module cites it.
+        module: String,
+    },
+    /// A row's module no longer carries any of its tokens: the citation moved or
+    /// was deleted, and the row is now describing nothing in that file.
+    RowWithoutCitation {
+        /// The row's tokens.
+        tokens: &'static [&'static str],
+        /// The module the row names.
+        cited_in: &'static str,
+    },
+    /// A row names a module that is not in the snapshot it is checked against.
+    RowNamesUnknownModule {
+        /// The row's tokens.
+        tokens: &'static [&'static str],
+        /// The module the row names.
+        cited_in: &'static str,
+    },
+    /// A token of a row is cited nowhere in the covered sources.
+    TokenCitedNowhere {
+        /// The token.
+        token: &'static str,
+    },
+    /// A citation established by copying a document rather than reading the ROM.
+    CitationFromDocument {
+        /// The row's tokens.
+        tokens: &'static [&'static str],
+        /// The document it was copied from.
+        doc: &'static str,
+    },
+    /// A citation with no page, which after P5b68 §8 is not a citation.
+    CitationWithoutPage {
+        /// The row's tokens.
+        tokens: &'static [&'static str],
+    },
+    /// A "recomputed" citation that does not say what was run over what.
+    RecomputationUnspecified {
+        /// The row's tokens.
+        tokens: &'static [&'static str],
+    },
+}
+
+/// Is `bytes[i]` a hex digit?
+fn is_hex(byte: u8) -> bool {
+    byte.is_ascii_digit() || byte.is_ascii_hexdigit() && !byte.is_ascii_alphabetic() || {
+        let lower = byte.to_ascii_lowercase();
+        (b'a'..=b'f').contains(&lower)
+    }
+}
+
+/// Is `bytes[i]` part of an identifier or a longer hex run?
+fn is_hex_or_word(byte: u8) -> bool {
+    is_hex(byte) || byte == b'_'
+}
+
+/// The `$xxxx` address tokens in one source, lower-cased, that fall inside a
+/// scanned prefix and are not embedded in a longer hex run.
+pub fn rom_citation_tokens(src: &str) -> Vec<String> {
+    let bytes = src.as_bytes();
+    let mut found: Vec<String> = Vec::new();
+    for i in 0..bytes.len() {
+        if bytes[i] != b'$' {
+            continue;
+        }
+        if i >= 1 && is_hex_or_word(bytes[i - 1]) {
+            continue;
+        }
+        let end = i + 5;
+        if end > bytes.len() || !bytes[i + 1..end].iter().all(|b| is_hex(*b)) {
+            continue;
+        }
+        if bytes.get(end).is_some_and(|b| is_hex(*b)) {
+            continue;
+        }
+        let token = bytes[i..end]
+            .iter()
+            .map(|b| (b.to_ascii_lowercase() as char).to_string())
+            .collect::<String>();
+        if !ROM_SCAN_PREFIXES.iter().any(|p| token.starts_with(p)) {
+            continue;
+        }
+        if !found.iter().any(|seen| seen == &token) {
+            found.push(token);
+        }
+    }
+    found.sort();
+    found
+}
+
+/// Check the ledger against the sources it covers.
+///
+/// Both directions are checked: a citation with no row (the scan), and a row
+/// whose citation has moved or vanished (the module check). `snapshot` should
+/// cover every tree the crate's prose lives in — `src/` alone would let a
+/// citation appear in a test comment and go unregistered.
+pub fn rom_claim_findings(claims: &[RomClaim], snapshot: &[SourceFile]) -> Vec<RomFinding> {
+    let mut findings = Vec::new();
+    for claim in claims {
+        match claim.verdict {
+            RomVerdict::FromEvidenceDoc { doc } => {
+                findings.push(RomFinding::CitationFromDocument {
+                    tokens: claim.tokens,
+                    doc,
+                });
+            }
+            RomVerdict::Recomputed { tool, range } => {
+                if tool.trim().is_empty() || range.trim().is_empty() {
+                    findings.push(RomFinding::RecomputationUnspecified {
+                        tokens: claim.tokens,
+                    });
+                }
+            }
+        }
+        if claim.page.trim().is_empty() {
+            findings.push(RomFinding::CitationWithoutPage {
+                tokens: claim.tokens,
+            });
+        }
+        match snapshot
+            .iter()
+            .find(|(module, _)| *module == claim.cited_in)
+        {
+            None => findings.push(RomFinding::RowNamesUnknownModule {
+                tokens: claim.tokens,
+                cited_in: claim.cited_in,
+            }),
+            Some((_, src)) => {
+                if !claim.tokens.iter().any(|t| cites_token(src, t)) {
+                    findings.push(RomFinding::RowWithoutCitation {
+                        tokens: claim.tokens,
+                        cited_in: claim.cited_in,
+                    });
+                }
+            }
+        }
+        for token in claim.tokens {
+            if !snapshot.iter().any(|(_, src)| cites_token(src, token)) {
+                findings.push(RomFinding::TokenCitedNowhere { token });
+            }
+        }
+    }
+    for (module, src) in snapshot {
+        for token in rom_citation_tokens(src) {
+            let registered = ROM_SCAN_ALLOWLIST.iter().any(|allowed| *allowed == token)
+                || claims
+                    .iter()
+                    .any(|claim| claim.tokens.iter().any(|t| t.eq_ignore_ascii_case(&token)));
+            if !registered {
+                findings.push(RomFinding::CitationWithoutRow {
+                    token,
+                    module: (*module).to_string(),
+                });
+            }
+        }
+    }
+    findings
+}
+
+/// Does one source contain the address token, ignoring hex case? Only whole
+/// tokens match: `$9E3` must not be satisfied by a `$9E38` elsewhere.
+fn cites_token(src: &str, token: &str) -> bool {
+    rom_citation_tokens_all(src)
+        .iter()
+        .any(|seen| seen.eq_ignore_ascii_case(token))
+}
+
+/// Every `$xxxx` token in a source, whatever range. [`cites_token`] needs the
+/// full set because the ledger's own rows cite addresses outside the scan ranges
+/// only in prose, but a row's citation check must not be range-limited.
+fn rom_citation_tokens_all(src: &str) -> Vec<String> {
+    let bytes = src.as_bytes();
+    let mut found: Vec<String> = Vec::new();
+    for i in 0..bytes.len() {
+        if bytes[i] != b'$' {
+            continue;
+        }
+        if i >= 1 && is_hex_or_word(bytes[i - 1]) {
+            continue;
+        }
+        let mut end = i + 1;
+        while end < bytes.len() && is_hex(bytes[end]) {
+            end += 1;
+        }
+        if end == i + 1 || bytes.get(end).is_some_and(|b| *b == b'_') {
+            continue;
+        }
+        let token = src[i..end].to_ascii_lowercase();
+        if !found.contains(&token) {
+            found.push(token);
+        }
+    }
+    found
+}
+
+/// How far the page-6 dispatch channel explains the kernel calls of a tape.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PairingMeasure {
+    /// Kernel events counted.
+    pub kernels: usize,
+    /// A same-slot dispatch read precedes the call inside its own frame bucket.
+    pub same_bucket: usize,
+    /// The nearest preceding read of that slot sits one bucket earlier: the
+    /// frame boundary cut one logical tick in two (P5b50 §4, P5b55 §4).
+    pub previous_bucket: usize,
+    /// The nearest preceding read is further back than that.
+    pub further_bucket: usize,
+    /// No earlier read of that slot exists at all.
+    pub without_read: usize,
+}
+
+impl PairingMeasure {
+    /// Calls the channel cannot pair with a dispatch read, either because none
+    /// precedes the call or because the nearest one is too far back to be
+    /// believed as the same chain.
+    pub fn unexplained(&self) -> usize {
+        self.further_bucket + self.without_read
+    }
+}
+
+/// One kernel call the dispatch channel does not explain.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct UnexplainedKernel {
+    /// Its position on the shared `@n` line.
+    pub ordinal: u64,
+    /// Its frame bucket.
+    pub frame: u64,
+    /// Its slot.
+    pub slot: u8,
+}
+
+/// How far back the nearest earlier same-slot dispatch read of a kernel call is,
+/// in frame buckets. `None`: the slot has no earlier read at all.
+fn pair_against_reads(kernel: &crate::trace::FlowKernel, reads: &[(u64, u64)]) -> Option<i64> {
+    let index = reads.partition_point(|(ordinal, _)| *ordinal < kernel.ordinal);
+    let (_, frame) = index.checked_sub(1).map(|i| reads[i])?;
+    Some(kernel.frame as i64 - frame as i64)
+}
+
+/// Every slot's dispatch reads, as `(ordinal, frame bucket)` ascending. Built
+/// once per tape: the pairing walks 1,623 kernel calls and must not re-scan
+/// 6,000 buckets for each of them.
+fn reads_by_slot(
+    rows: &[crate::trace::IndexRow],
+) -> std::collections::BTreeMap<u8, Vec<(u64, u64)>> {
+    let mut by_slot: std::collections::BTreeMap<u8, Vec<(u64, u64)>> =
+        std::collections::BTreeMap::new();
+    for row in rows {
+        for read in &row.reads {
+            by_slot
+                .entry(read.slot)
+                .or_default()
+                .push((read.ordinal, row.frame));
+        }
+    }
+    for reads in by_slot.values_mut() {
+        reads.sort_unstable();
+    }
+    by_slot
+}
+
+/// Pair every kernel call with the nearest *earlier* same-slot dispatch read on
+/// the shared `@n` line.
+///
+/// Whether a pairing exists is decided on ordinals only; frame buckets are
+/// reported, never used to decide. A logical tick cut by a vblank boundary puts
+/// the dispatch read in the previous bucket, and a bucket-only test would read
+/// that as a kernel call with no dispatch at all (P5b50 §4 measured the cut,
+/// P5b55 §4 measured how many pairs it produces).
+pub fn kernel_dispatch_pairing(
+    kernels: &[crate::trace::FlowKernel],
+    rows: &[crate::trace::IndexRow],
+) -> PairingMeasure {
+    let by_slot = reads_by_slot(rows);
+    let empty: Vec<(u64, u64)> = Vec::new();
+    let mut measure = PairingMeasure::default();
+    for kernel in kernels {
+        measure.kernels += 1;
+        let reads = by_slot.get(&kernel.slot).unwrap_or(&empty);
+        match pair_against_reads(kernel, reads) {
+            None => measure.without_read += 1,
+            Some(0) => measure.same_bucket += 1,
+            Some(1) => measure.previous_bucket += 1,
+            Some(_) => measure.further_bucket += 1,
+        }
+    }
+    measure
+}
+
+/// The kernel calls [`kernel_dispatch_pairing`] cannot explain, so that a witness
+/// can show its emptiness rather than assert it.
+pub fn unexplained_kernels(
+    kernels: &[crate::trace::FlowKernel],
+    rows: &[crate::trace::IndexRow],
+) -> Vec<UnexplainedKernel> {
+    let by_slot = reads_by_slot(rows);
+    let empty: Vec<(u64, u64)> = Vec::new();
+    let mut unexplained = Vec::new();
+    for kernel in kernels {
+        let reads = by_slot.get(&kernel.slot).unwrap_or(&empty);
+        let explained =
+            pair_against_reads(kernel, reads).is_some_and(|delta| (0..=1).contains(&delta));
+        if !explained {
+            unexplained.push(UnexplainedKernel {
+                ordinal: kernel.ordinal,
+                frame: kernel.frame,
+                slot: kernel.slot,
+            });
+        }
+    }
+    unexplained
+}
+
+/// The module that hosts [`ROM_CLAIMS`] itself.
+pub const LEDGER_MODULE: &str = "golden_audit";
+
+/// Rows whose only citation is the ledger's own text.
+///
+/// Naming them is the point: a self-hosted row satisfies its own
+/// [`RomFinding::RowWithoutCitation`] and [`RomFinding::TokenCitedNowhere`] checks,
+/// so for those rows the ledger is a register, not a witness. The count is pinned
+/// in `tests/attribution_audit.rs` so the exemption cannot quietly grow, and the
+/// citation-without-a-row scan (the direction that catches a *new* unregistered
+/// citation) is unaffected: it never reads the ledger's own token lists as
+/// permission to cite.
+pub fn ledger_self_hosted_rows(claims: &[RomClaim], snapshot: &[SourceFile]) -> Vec<&'static str> {
+    let mut hosted = Vec::new();
+    for claim in claims {
+        if claim.cited_in != LEDGER_MODULE {
+            continue;
+        }
+        let cited_elsewhere = snapshot.iter().any(|(module, src)| {
+            *module != LEDGER_MODULE && claim.tokens.iter().any(|token| cites_token(src, token))
+        });
+        if !cited_elsewhere {
+            hosted.push(claim.station);
+        }
+    }
+    hosted
+}
