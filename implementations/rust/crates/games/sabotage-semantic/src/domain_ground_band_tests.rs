@@ -74,17 +74,17 @@ type Placement = (u8, u8, u8);
 
 /// One frame's witness: what the machine did, and the two placements that
 /// explain it.
-struct Witness {
-    seed: u32,
-    frame: u32,
+pub(crate) struct Witness {
+    pub(crate) seed: u32,
+    pub(crate) frame: u32,
     /// `$5B26 | $5B2D` at frame entry: non-zero means `check_sabotage` goes
     /// straight to its `$59F9 JSR $5A6B` erase, zero means it reseats the
     /// walker first.
-    mover: u8,
+    pub(crate) mover: u8,
     /// Coordinates the machine itself holds when the frame starts.
-    entry: Placement,
-    erase: Placement,
-    draw: Placement,
+    pub(crate) entry: Placement,
+    pub(crate) erase: Placement,
+    pub(crate) draw: Placement,
     /// How many distinct page cells the two bands cover together.
     band_cells: usize,
     /// The frame's entire page diff, in address order.
@@ -156,7 +156,7 @@ fn band(m: &SemanticMachine, p: Placement) -> Vec<u16> {
         .collect()
 }
 
-fn page_of(m: &SemanticMachine) -> Vec<u8> {
+pub(crate) fn page_of(m: &SemanticMachine) -> Vec<u8> {
     m.ram()[PAGE..PAGE + PAGE_LEN].to_vec()
 }
 
@@ -183,7 +183,7 @@ fn domain_frame(m: &SemanticMachine, snap: &mut DomainSnapshot, page: &mut Scree
 /// Boot, seed and ride `frames` machine frames with the domain page alongside,
 /// exactly as the page-long sweep does. Deterministic: the same call returns the
 /// same machine, which is what lets a replay run on a second copy.
-fn ride(seed: u32, frames: u32) -> (SemanticMachine, DomainSnapshot, Screen) {
+pub(crate) fn ride(seed: u32, frames: u32) -> (SemanticMachine, DomainSnapshot, Screen) {
     let mut m = boot_quiet_game(seed);
     seed_rng(&mut m, seed);
     let mut snap = m.domain_snapshot();
@@ -343,6 +343,12 @@ fn witnesses() -> Vec<Witness> {
             ],
         },
     ]
+}
+
+/// Every witness this module pins, straight-path and reseat alike, for the
+/// domain-side replay in `domain_walk_draw_tests`.
+pub(crate) fn all_witnesses() -> Vec<Witness> {
+    witnesses().into_iter().chain(reseat_witnesses()).collect()
 }
 
 /// The reseat witnesses: `$5B26 | $5B2D = 0`, so `check_sabotage` recomputes the

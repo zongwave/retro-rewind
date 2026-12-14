@@ -112,6 +112,8 @@ mod domain_sound_wiring_tests;
 mod domain_tick_frame_tests;
 #[cfg(test)]
 mod domain_turret_input_tests;
+#[cfg(test)]
+mod domain_walk_draw_tests;
 
 #[cfg(test)]
 mod flier_windows;

@@ -549,6 +549,81 @@ impl ParaDrawProbe {
     }
 }
 
+/// `$5B4A..$5B57`: the walking trooper's animation pointer table — seven words
+/// read as `$5B4A + 2 * $5B2A` (`$5A6B LDA $5B2A` / `$5A6E ASL A` / `$5A6F TAX`).
+pub const WALK_ART_POINTER_TABLE: u16 = 0x5b4a;
+
+/// How many animation frames the walking trooper has. The table holds seven and
+/// `check_sabotage` keeps the index inside them with its own wrap law — walking
+/// right `$5A34 INC $5B2A` / `$5A3A CMP #$07` / `$5A3E INC $5B29` / `$5A43 STA #$00`,
+/// walking left `$5A49 DEC $5B2A` / `$5A4C BPL` / `$5A4E DEC $5B29` / `$5A51 LDA #$06`
+/// — so **one page column of travel costs a full cycle of the seven frames**.
+pub const WALK_ART_FRAMES: usize = 7;
+
+/// The twelve art bytes of one frame: [`WALK_ART_ROWS`] rows of **two** page
+/// columns, stored interleaved (left, right). `$5A7A LDY #$0B` copies them
+/// verbatim into `$5B58..$5B63`, and row `r` then merges `$5B58+2r` at the
+/// block's own column and `$5B58+2r+1` one column to its right.
+pub const WALK_ART_BYTES: usize = 12;
+
+/// Six rows tall — the routine is unrolled six times over `$4D5E..$4D63` and
+/// `$4E1E..$4E23` indexed by `X = $5B2B` (`$5A84 LDX $5B2B`).
+pub const WALK_ART_ROWS: usize = 6;
+
+/// `$5B64..$5BBB`: the walking trooper's art, seven frames of twelve bytes — the
+/// domain's own copy of the ROM table, so the model can draw a walker with no
+/// emulator under it.
+///
+/// Two readings worth having before using this: frame 0's **left** column is
+/// `08 3e 5d 1c 14 22`, byte-identical to [`PARA_BODY_MASKS`], so that
+/// six-byte fingerprint alone does not tell the para drawer and the walking
+/// trooper apart (its right column is all zeros, and that half does); and the
+/// art is a **left-to-right march** — each successive frame shifts the lit
+/// pixels one column right within these two columns, which is why the machine
+/// needs no pixel-shifting instruction to animate a walk.
+///
+/// `sabotage-semantic`'s `domain_walk_draw_tests` re-reads all 84 bytes through
+/// the machine's own `$5B4A` pointer table, so this copy is pinned to the ROM
+/// rather than trusted.
+pub const WALK_ART: [[u8; WALK_ART_BYTES]; WALK_ART_FRAMES] = [
+    [
+        0x08, 0x00, 0x3e, 0x00, 0x5d, 0x00, 0x1c, 0x00, 0x14, 0x00, 0x22, 0x00,
+    ],
+    [
+        0x10, 0x00, 0x7c, 0x00, 0x3a, 0x01, 0x38, 0x00, 0x28, 0x00, 0x48, 0x00,
+    ],
+    [
+        0x20, 0x00, 0x78, 0x01, 0x74, 0x02, 0x70, 0x00, 0x50, 0x00, 0x48, 0x00,
+    ],
+    [
+        0x40, 0x00, 0x70, 0x03, 0x68, 0x05, 0x60, 0x01, 0x20, 0x01, 0x20, 0x02,
+    ],
+    [
+        0x00, 0x01, 0x60, 0x07, 0x50, 0x0b, 0x40, 0x03, 0x40, 0x02, 0x20, 0x02,
+    ],
+    [
+        0x00, 0x02, 0x40, 0x0f, 0x20, 0x17, 0x00, 0x07, 0x00, 0x05, 0x00, 0x09,
+    ],
+    [
+        0x00, 0x04, 0x00, 0x1f, 0x40, 0x2e, 0x00, 0x0e, 0x00, 0x0a, 0x00, 0x11,
+    ],
+];
+
+/// The art for one animation index, `None` past the seventh frame.
+///
+/// The machine has no such `None`: `$5B4A + 2 * index` past index 6 lands on
+/// `$5B58`, the routine's own scratch copy, and merges **the frame it drew last
+/// time**. Reaching that state would take breaking the `INC`/`DEC` wrap law
+/// above, so callers treat `None` as out of contract rather than as a frame.
+#[must_use]
+pub const fn walk_art(frame: u8) -> Option<&'static [u8; WALK_ART_BYTES]> {
+    if (frame as usize) < WALK_ART_FRAMES {
+        Some(&WALK_ART[frame as usize])
+    } else {
+        None
+    }
+}
+
 /// `$6368`'s flier sprite is **10 rows of 4 page columns** = 40 bytes, which is
 /// [`FLIER_SUB_IMAGE`] read row-major. The row count is not a constant the
 /// routine stores anywhere: `$636A`/`$6373`/`$637C`/`$6385` read the four art
@@ -1378,6 +1453,67 @@ impl Screen {
         stores
     }
 
+    /// `$5A6B..$5B25`: one walking-trooper pass — six rows by two **adjacent**
+    /// page columns of raw XOR, which `check_sabotage` calls twice per frame:
+    /// `$59F9` at the coordinates the walker already holds (the erase pass) and
+    /// `$5A67` at the ones it just computed (the draw pass).
+    ///
+    /// The geometry is the walker's own zero page and nothing else: `$5A84 LDX
+    /// $5B2B` gives the top row, `$5A87 LDY $5B29` the left page column, and the
+    /// six unrolled blocks read their line address from `$4D5E+r`/`$4E1E+r` at
+    /// that same index, so the six rows are **consecutive**. Each block merges
+    /// `($76),Y ^ $5B58+2r` then `($76),Y+1 ^ $5B58+2r+1` — see
+    /// [`WALK_ART`] for where the twelve bytes come from.
+    ///
+    /// Three things this pass deliberately does **not** do, because the routine
+    /// does not do them:
+    ///
+    /// - no mask and no colour bit: a bare `eor`/`sta` pair per byte, so bit 7
+    ///   flips like any other bit, and a pass over a byte whose art byte is zero
+    ///   is a read-modify-write that changes nothing (still counted);
+    /// - no column guard: unlike the flier drawer's `cpy #$26`, nothing protects
+    ///   the right edge, so a block started at column 39 stores into byte 40 of
+    ///   the line, exactly as [`Screen::bomb_pass`] lets a column of 40 through;
+    /// - no contact question: no path in `$5A6B..$5B25` compares a stored byte,
+    ///   so there is nothing like the bomb leg's `$6AA7 cmp` to report — the
+    ///   trooper's collision rules live in `check_sabotage`, not here.
+    ///
+    /// The return value is attribution, not a machine flag: how many of the
+    /// twelve stores landed on this page (12 whenever the band is on it).
+    ///
+    /// # Panics
+    ///
+    /// Panics only if the row index passes what the two line tables can be
+    /// indexed with at all (`$5B2B + 5 > 255`). Rows **on** the table's last
+    /// entries and rows past it are not panics: the six unrolled blocks add
+    /// `r` to the *address* `$4D5E`/`$4E1E`, so an index past 191 keeps reading
+    /// the tables that physically follow them ([`line_address_raw`]) and merges
+    /// into a real address that is simply off this page, and such a row is
+    /// skipped — the same law [`Screen::shrapnel_pass`] documents.
+    pub fn walking_para_pass(&mut self, row: u8, column: u8, art: &[u8; WALK_ART_BYTES]) -> usize {
+        let mut stores = 0usize;
+        for (row_off, pair) in art.as_chunks::<2>().0.iter().enumerate() {
+            let offset = u8::try_from(row_off).expect("a walking trooper is six rows tall");
+            // `$4D5E,X` .. `$4D63,X`: a 16-bit address add, not a byte register
+            // that wraps at 255.
+            let index = u16::from(row) + u16::from(offset);
+            let line = line_address_raw(
+                u8::try_from(index).expect("$5B2B + 5 walked past what the row tables can index"),
+            );
+            for (k, &byte) in pair.iter().enumerate() {
+                // `LDY $5B29` then `INY`/`DEY`: a byte register, unguarded.
+                let col = column.wrapping_add(u8::try_from(k).expect("two page columns per row"));
+                let addr = line.wrapping_add(u16::from(col));
+                if !is_hires_address(addr) {
+                    continue;
+                }
+                self.xor_draw(addr, &[byte]);
+                stores += 1;
+            }
+        }
+        stores
+    }
+
     /// Wipe the page (the game's own init, and the fixture reset).
     pub fn clear(&mut self) {
         self.page = [0; HIRES_PAGE_SIZE];
@@ -2165,5 +2301,171 @@ mod tests {
         assert!(probe.reached_page, "rows 186-191 are on the page");
         assert!(probe.gate_off_page, "rows 192-195 are not");
         assert!(!probe.any_gate_open(), "an unanswered gate never opens");
+    }
+
+    /// `$5A6B`'s band, read off the routine's own addressing: six consecutive
+    /// rows from `$5B2B`, and **two** page columns from `$5B29`, with the art
+    /// interleaved left/right. Nothing else on the page moves.
+    #[test]
+    fn a_walking_trooper_pass_merges_six_rows_of_two_columns() {
+        let mut screen = Screen::new();
+        let art = WALK_ART[3];
+        assert_eq!(
+            screen.walking_para_pass(100, 10, &art),
+            12,
+            "every store of a mid-page band lands on the page"
+        );
+        for row in 0..WALK_ART_ROWS {
+            let line = hires_line(100 + row as u8);
+            assert_eq!(
+                screen.byte_at(line + 10),
+                art[row * 2],
+                "row {row} left column"
+            );
+            assert_eq!(
+                screen.byte_at(line + 11),
+                art[row * 2 + 1],
+                "row {row} right column"
+            );
+        }
+        // One row above/below the band and one column outside it stay dark.
+        assert_eq!(screen.byte_at(hires_line(99) + 10), 0);
+        assert_eq!(screen.byte_at(hires_line(106) + 10), 0);
+        assert_eq!(screen.byte_at(hires_line(100) + 9), 0);
+        assert_eq!(screen.byte_at(hires_line(100) + 12), 0);
+    }
+
+    /// Bare `eor`/`sta` with no latch and no mask: the pass is its own inverse,
+    /// which is the whole reason `check_sabotage` can erase a walker by drawing
+    /// it again at its old coordinates.
+    #[test]
+    fn the_walking_trooper_pass_is_its_own_inverse() {
+        let mut screen = Screen::new();
+        // A lit page underneath, so this is not just "XOR twice on zeros".
+        for row in 100..110 {
+            for column in 8..14 {
+                let _ = screen.xor_draw(hires_line(row) + column, &[0x2a]);
+            }
+        }
+        let before = screen.page().to_vec();
+        screen.walking_para_pass(100, 10, &WALK_ART[5]);
+        assert_ne!(screen.page(), before.as_slice(), "the band moved");
+        screen.walking_para_pass(100, 10, &WALK_ART[5]);
+        assert_eq!(screen.page(), before.as_slice(), "and came back");
+    }
+
+    /// Frame 0's left column **is** [`PARA_BODY_MASKS`], and its right column is
+    /// empty: the fingerprint that cannot tell the two drawers apart, and the
+    /// half that can. Pinned so a future "deduplicate the tables" edit cannot
+    /// merge them and lose the difference.
+    #[test]
+    fn walk_frame_zero_shares_the_para_body_mask_in_one_column_only() {
+        assert_eq!(
+            [
+                WALK_ART[0][0],
+                WALK_ART[0][2],
+                WALK_ART[0][4],
+                WALK_ART[0][6],
+                WALK_ART[0][8],
+                WALK_ART[0][10]
+            ],
+            PARA_BODY_MASKS,
+            "the left column of walk frame 0 is the para body mask byte for byte"
+        );
+        assert_eq!(
+            [
+                WALK_ART[0][1],
+                WALK_ART[0][3],
+                WALK_ART[0][5],
+                WALK_ART[0][7],
+                WALK_ART[0][9],
+                WALK_ART[0][11]
+            ],
+            [0; 6],
+            "and the right column of that frame is dark, which the para mask has no equivalent of"
+        );
+    }
+
+    /// The art is a march, not a shift: consecutive frames move the lit pixels
+    /// rightwards through the two columns, so the machine needs no pixel shift
+    /// to animate a step (and the drawer's only `ASL` scales a pointer).
+    #[test]
+    fn the_walk_frames_march_left_to_right_across_the_two_columns() {
+        let lit_in_column = |frame: usize, side: usize| -> u32 {
+            (0..WALK_ART_ROWS)
+                .map(|row| u32::from(WALK_ART[frame][row * 2 + side] != 0))
+                .sum()
+        };
+        // Left column empties out as the right column fills up: frames 0 -> 6.
+        assert_eq!((lit_in_column(0, 0), lit_in_column(0, 1)), (6, 0));
+        assert_eq!((lit_in_column(3, 0), lit_in_column(3, 1)), (6, 5));
+        assert_eq!((lit_in_column(6, 0), lit_in_column(6, 1)), (1, 6));
+        // and the march is monotone in the byte values it pushes leftwards.
+        assert_eq!(
+            [
+                WALK_ART[0][0],
+                WALK_ART[1][0],
+                WALK_ART[2][0],
+                WALK_ART[3][0],
+                WALK_ART[4][0],
+                WALK_ART[5][0],
+                WALK_ART[6][0]
+            ],
+            [0x08, 0x10, 0x20, 0x40, 0x00, 0x00, 0x00],
+            "row 0 of the left column doubles each frame until it leaves the byte"
+        );
+    }
+
+    /// No `cpy #$26` in this routine: a block started at the last visible column
+    /// stores into byte 40 of the line — inside the page, outside the 40 visible
+    /// columns — exactly as the bomb leg lets a column of 40 through.
+    #[test]
+    fn a_walk_band_at_the_right_edge_runs_past_column_39() {
+        let mut screen = Screen::new();
+        assert_eq!(screen.walking_para_pass(100, 39, &WALK_ART[1]), 12);
+        for row in 0..WALK_ART_ROWS {
+            let line = hires_line(100 + row as u8);
+            assert_eq!(screen.byte_at(line + 39), WALK_ART[1][row * 2]);
+            assert_eq!(
+                screen.byte_at(line + 40),
+                WALK_ART[1][row * 2 + 1],
+                "the right byte of row {row} crossed the visible edge"
+            );
+        }
+    }
+
+    /// A walker at the bottom edge runs the unrolled blocks off the 192-row
+    /// table; the rows whose address leaves the page are skipped rather than
+    /// invented, and the store count says so.
+    #[test]
+    fn a_walk_band_near_the_bottom_drops_the_rows_that_leave_the_page() {
+        let mut screen = Screen::new();
+        let art = WALK_ART[2];
+        assert_eq!(
+            screen.walking_para_pass(190, 10, &art),
+            4,
+            "rows 190-191 are lines, rows 192-195 are not"
+        );
+        assert_eq!(screen.byte_at(hires_line(190) + 10), art[0]);
+        assert_eq!(screen.byte_at(hires_line(191) + 11), art[3]);
+        assert!(screen.page().iter().enumerate().all(|(offset, &byte)| {
+            let addr = HIRES_PAGE_BASE + offset as u16;
+            byte == 0
+                || addr == hires_line(190) + 10
+                || addr == hires_line(190) + 11
+                || addr == hires_line(191) + 10
+                || addr == hires_line(191) + 11
+        }));
+    }
+
+    /// The index law lives in `check_sabotage`, not in the table: past the
+    /// seventh frame the machine would read its own scratch copy, so the domain
+    /// hands back `None` and lets the caller treat that as out of contract.
+    #[test]
+    fn the_walk_art_table_ends_after_seven_frames() {
+        assert!(walk_art(6).is_some());
+        assert_eq!(walk_art(0), Some(&WALK_ART[0]));
+        assert!(walk_art(7).is_none());
+        assert!(walk_art(u8::MAX).is_none());
     }
 }
