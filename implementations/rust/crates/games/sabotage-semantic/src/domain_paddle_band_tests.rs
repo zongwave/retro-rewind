@@ -132,6 +132,17 @@
 //! cannot be seen there at all), and the two armed bands also end on byte-identical pages
 //! although their targets are twelve apart — both guns *ended* at `$14`, because the
 //! picture is drawn from `$42E2` and never looks at `$42E1`.
+//!
+//! ## 【P141a】the four-unit turn is an upper bound: the arriving frame moves the remainder
+//!
+//! [`the_gun_lands_on_the_target_instead_of_stepping_past_it`] runs two fifteen-frame bands
+//! to the end of a slew instead of letting go mid-way. `$04 → $2A` arrives as eight frames
+//! of `+4` and a ninth of `+2`; when the target is flipped mid-slew the gun stops on the
+//! new byte with a `+3`. Both landings are inside the pinned `current` columns, so the
+//! domain's `clamp(-4, 4)` turn law is now witnessed by the board rather than only by its
+//! own unit tests — and the settled frames after each landing keep `$42DE` at 1, which is
+//! the [`crate::domain_turret_input_tests`] law ("the sel flag gates the flip") riding a
+//! real corpus for the first time.
 
 use crate::domain_ground_band_tests::page_of;
 use crate::domain_opening_tests::booted_machine;
@@ -1075,5 +1086,271 @@ fn the_dead_band_is_exactly_one_pixel_wide() {
         differ("one pixel down", "two pixels down"),
         ARMED_VS_DEAD_PAGE_BYTES,
         "the armed band stopped reaching the picture by the measured number of bytes"
+    );
+}
+
+/// 【P141a】The four-unit turn is an **upper bound**: the frame that arrives at the target
+/// moves only the remainder, and the gun settles there.
+///
+/// [`sabotage_domain::gun_turn_step`] implements the turn as
+/// `current + (desired - current).clamp(-4, 4)`, which the ledger had only ever seen in
+/// unit tests — every riding corpus so far either stayed at rest or let go of the port
+/// while the gun was still mid-slew ([`the_dead_band_is_exactly_one_pixel_wide`] stops at
+/// `$14` with the target twelve units further on). Two bands of fifteen frames each run the
+/// slew to its end: the first holds the port long enough for `$04 → $2A` to arrive (the
+/// last step is `+2`, not `+4`), the second flips the target *mid-slew* so the gun has to
+/// land on the new one from the other side (`$14 → $17`, `+3`). Thirty boundaries of
+/// per-field and whole-page agreement, and the longest non-resting input window in the
+/// ledger.
+#[test]
+fn the_gun_lands_on_the_target_instead_of_stepping_past_it() {
+    /// One band: where port 1 sits per frame and what the board leaves per frame.
+    struct SlewBand {
+        label: &'static str,
+        /// `bus.paddle[1]` per frame (port 0 stays parked throughout).
+        ports: [f64; FRAMES],
+        /// `(port, count)` of that frame's single `read_paddle` call, read at `$4225`.
+        calls: [(u8, u8); FRAMES],
+        /// `$42DF` per frame.
+        sel: [u8; FRAMES],
+        /// `$42E1` per frame.
+        desired: [u8; FRAMES],
+        /// `$42E2` per frame.
+        current: [u8; FRAMES],
+        /// `$42DE` per frame.
+        num: [u8; FRAMES],
+        /// `paddle_prev[1]` (`$42DD`) per frame; `paddle_prev[0]` stays `$34`.
+        prev1: [u8; FRAMES],
+    }
+    const FRAMES: usize = 15;
+    const DOWN: f64 = 0.3;
+
+    let bands = [
+        // `$04 → $2A` is 38 units, so nine frames of four plus a final frame of two.
+        SlewBand {
+            label: "runs to the target and lands",
+            ports: [
+                0.6, 0.6, 0.6, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN,
+                DOWN,
+            ],
+            calls: [
+                (1, 150),
+                (0, 0),
+                (1, 150),
+                (0, 0),
+                (1, 75),
+                (1, 75),
+                (1, 75),
+                (1, 75),
+                (1, 75),
+                (1, 75),
+                (1, 75),
+                (1, 75),
+                (1, 75),
+                (1, 75),
+                (1, 75),
+            ],
+            sel: [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+            desired: [
+                4, 4, 4, 4, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a,
+            ],
+            current: [
+                4, 4, 4, 4, 8, 0x0c, 0x10, 0x14, 0x18, 0x1c, 0x20, 0x24, 0x28, 0x2a, 0x2a,
+            ],
+            num: [0, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+            prev1: [
+                0x17, 0x17, 0x17, 0x17, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a,
+                0x2a,
+            ],
+        },
+        // The target flips while the gun is mid-slew: it was climbing toward `$2A` from
+        // `$14` and now has to stop on `$17`, three units ahead.
+        SlewBand {
+            label: "target flips mid-slew",
+            ports: [
+                0.6, 0.6, 0.6, DOWN, DOWN, DOWN, DOWN, DOWN, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6,
+            ],
+            calls: [
+                (1, 150),
+                (0, 0),
+                (1, 150),
+                (0, 0),
+                (1, 75),
+                (1, 75),
+                (1, 75),
+                (1, 75),
+                (1, 150),
+                (1, 150),
+                (1, 150),
+                (1, 150),
+                (1, 150),
+                (1, 150),
+                (1, 150),
+            ],
+            sel: [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+            desired: [
+                4, 4, 4, 4, 0x2a, 0x2a, 0x2a, 0x2a, 0x17, 0x17, 0x17, 0x17, 0x17, 0x17, 0x17,
+            ],
+            current: [
+                4, 4, 4, 4, 8, 0x0c, 0x10, 0x14, 0x17, 0x17, 0x17, 0x17, 0x17, 0x17, 0x17,
+            ],
+            num: [0, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+            prev1: [
+                0x17, 0x17, 0x17, 0x17, 0x2a, 0x2a, 0x2a, 0x2a, 0x17, 0x17, 0x17, 0x17, 0x17, 0x17,
+                0x17,
+            ],
+        },
+    ];
+
+    /// Frame 13 of the first band lands on `$2A` from `$28`: two units. Frame 8 of the
+    /// second lands on `$17` from `$14`: three. Both are shorter than the four-unit step,
+    /// which is the whole claim — a blind `+4` would have put the gun *past* the byte the
+    /// paddle asked for, and the board would have drawn the barrel there.
+    const FIRST_LANDING_STEP: u8 = 2;
+    const SECOND_LANDING_STEP: u8 = 3;
+
+    let mut last_pages: Vec<(String, Vec<u8>)> = Vec::new();
+    for band in &bands {
+        let mut m = booted_machine(0);
+        m.defuse_routines(true);
+        m.set_paddle(0, 0.0);
+        m.set_paddle(1, band.ports[0]);
+        m.key_down(STEER_KEY);
+
+        let mut game = Option::<Game>::None;
+        for frame in 0..FRAMES {
+            m.set_paddle(0, 0.0);
+            m.set_paddle(1, band.ports[frame]);
+            if frame == 0 {
+                assert!(
+                    m.run_until(|pc| pc == LATE_ENTRY, 100_000).is_ok(),
+                    "{}: the steer key never reached the late-entry header",
+                    band.label
+                );
+            } else {
+                m.step();
+            }
+            let mut calls = Vec::new();
+            while m
+                .run_until(|pc| pc == COUNT_EXIT || pc == MAIN, 100_000)
+                .is_ok()
+            {
+                if m.cpu.pc != COUNT_EXIT {
+                    break;
+                }
+                calls.push((m.cpu.x, m.cpu.y));
+                m.step();
+            }
+            assert_eq!(
+                calls,
+                vec![band.calls[frame]],
+                "{}: frame {frame} is not the pinned single read_paddle call",
+                band.label
+            );
+            let board = m.domain_snapshot();
+            assert_eq!(
+                (
+                    board.paddle_sel_flag,
+                    board.desired_gun_angle,
+                    board.current_gun_angle,
+                    board.paddle_num,
+                    board.paddle_prev[1],
+                    board.paddle_prev[0],
+                ),
+                (
+                    band.sel[frame],
+                    band.desired[frame],
+                    band.current[frame],
+                    band.num[frame],
+                    band.prev1[frame],
+                    0x34,
+                ),
+                "{}: frame {frame} of the board's own slewing moved",
+                band.label
+            );
+            let count = band.calls[frame].1;
+            let input = sabotage_domain::GunInput {
+                paddle_count: count,
+                ..quiet_input()
+            };
+            let game = game.get_or_insert_with(|| {
+                Game::opening_after_keyloop(
+                    Bcd16::ZERO,
+                    RestartInput {
+                        keyboard: STEER_KEY,
+                        paddle_counts: [0, 150],
+                    },
+                    input,
+                )
+            });
+            if frame > 0 {
+                game.tick(input);
+            }
+            let diffs = diff_fields(game.snapshot(), &board);
+            assert!(
+                diffs.is_empty(),
+                "{}: frame {frame}: the domain turned the gun differently: {diffs:?}",
+                band.label
+            );
+            let page = page_of(&m);
+            assert_eq!(
+                game.page().page(),
+                page.as_slice(),
+                "{}: frame {frame}: the domain's page is not the board's",
+                band.label
+            );
+            if frame + 1 == FRAMES {
+                last_pages.push((band.label.to_string(), page));
+            }
+        }
+    }
+
+    /// Where the two settled bands' final pages differ: the barrels are twelve units
+    /// apart, and this time the picture shows it — at twenty byte positions.
+    const LANDED_VS_FLIPPED_PAGE_BYTES: usize = 20;
+
+    let landed = &bands[0];
+    assert_eq!(
+        landed.current[13].wrapping_sub(landed.current[12]),
+        FIRST_LANDING_STEP,
+        "the first band's last step stopped being the remainder"
+    );
+    assert_eq!(
+        landed.current[13], landed.desired[13],
+        "the first band never settled on the byte the paddle asked for"
+    );
+    let flipped = &bands[1];
+    assert_eq!(
+        flipped.current[8].wrapping_sub(flipped.current[7]),
+        SECOND_LANDING_STEP,
+        "the second band's reversal stopped landing on the new target"
+    );
+    // Teeth for the claim above: a full four-unit step would have overshot both targets.
+    assert_ne!(
+        landed.current[12] + 4,
+        landed.desired[13],
+        "the landing band became indistinguishable from a blind four-unit step"
+    );
+    assert_ne!(
+        flipped.current[7] + 4,
+        flipped.desired[8],
+        "the reversal band became indistinguishable from a blind four-unit step"
+    );
+
+    let page_of_label = |label: &str| {
+        last_pages
+            .iter()
+            .find(|(l, _)| l == label)
+            .unwrap_or_else(|| panic!("no band named {label}"))
+            .1
+            .clone()
+    };
+    let a = page_of_label("runs to the target and lands");
+    let b = page_of_label("target flips mid-slew");
+    let differ = a.iter().enumerate().filter(|(i, v)| **v != b[*i]).count();
+    // The two bands end with the gun twelve units apart, and this time the picture says so.
+    assert_eq!(
+        differ, LANDED_VS_FLIPPED_PAGE_BYTES,
+        "two settled guns twelve units apart stopped showing up on the page"
     );
 }

@@ -3,6 +3,18 @@
 从 `HANDOFF.md` 分层搬出的历史批次块，** newest 在上 **，内容逐字未改（append-only 台账，只搬地方）。
 最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`。
 
+## P135a（本批）：**录制件自己**发不发现在一对递错的重启寄存器——量出来的答案是画面一个字节都不动、全靠状态轴，于是顺手改正了 `diff_fields` 的标签倒置
+
+- 承接：【P134a】把 latch 从"递给域"改成"域自己导出"之后，`domain_standalone_replay_tests.rs` 里还挂着最后一枚机器常数 `LATE_ENTRY_LATCH = {x:$FF, a:$34}`——"无机器重放"这句话此前其实是"无机器，外加两个从机器抄来的字节"。删它之前先问一句（不问就是把"会发现"当默认）：**如果域自己的推导错了，这份录制件会不会发现？在哪条轴上发现？**
+- 做法（零规则改动）：`replay_the_stream` 加一个**只给证人用**的末位参数 `handed: Option<LateEntryInput>`（`None`＝诚实路，`Some(pair)`＝往里插一对），四个调用点全部传 `None`；新证人 `the_recorded_truth_notices_a_wrong_restart_latch` 把一条短 spray 带（0x8ACE／938 死／40 帧尾，与【P121a】同形）骑一次、按**四种**方式重放（`catch_unwind`＋临时静音 panic hook），插错的两次分别拿 `$00` 顶掉 X 与 A，其余一字与板上那对相同。
+- ★**读数一（这批最该记住的一句）：画面这一轴对那对字节完全失明。**979 个逐边界比过整页 8,192 字节的证人上，插错 X 或插错 A 都**没让页面动过一个字节**——两条插错的重放一路绿灯走到报告行，最后是在**末尾的状态轴**（`diff_fields`）上被拦下。原因可算：重启落在 980 个边界的第 939 个，画面只有 **40** 个边界能看见它，而【P132a】量过复位之后交通要 ≈4,608 帧才回得来——两个世界都画不出一艘飞艇或一颗炸弹。于是这个数被钉成 `PICTURE_BOUNDARIES_AFTER_RESTART = 40`（带形一变先红这条，防止"画面看不见"这句悄悄换掉适用域）。
+- ★**读数二：状态轴把两半都钉住了，而且两半落在互不相交的字段上。**插错 X（`$00`→晚入头 `INX`→难度 1）报 `difficulty` ＋两个门限字段；插错 A（`$00` 顶掉 `read_paddle_value(0)` 武装的下落预算）只报 `bomb_drop_counter`。断言比的是**解析出来的字段行集合**（新增 `diff_lines`），不是"消息里含某个子串"；期望值逐 entry 取自域自己的 `rules::PARA_THRESHOLDS`/`FLIER_THRESHOLDS`，难度那格由 `POKED_X + 1` 现算（＝把 `INX` 那条律在测试侧复述一遍），A 那格用 `read_paddle_value(0)`——没有一个重抄的数字。
+- ★**结论对终局的意义：末尾那条状态比对是"无机器"这句话的承重点**，不是形式上的附加。把它删掉，一对递错的重启寄存器会安静地通过 979 个画面边界。所以删 latch 这一步不只是少一枚常数，它还反过来量出了这份录制件真正的牙长在哪里。
+- ★顺带修了一处**标签倒置**（不是风格问题）：`replay_the_stream` 末尾原本写 `diff_fields(ridden, replay.snapshot())`，而 `diff_fields` 把第一个参数标成 `domain`、第二个标成 `machine`——Phase B 里**重放那条才是域**，ridden 那条只是"被板子逐边界对过"的替身。两条路此前恒等所以看不出来；本批把两者拨开之后，消息会写成 `difficulty: domain=0 machine=1`，而手里拿着 1 的其实是重放，等于把下一个读者指向文件的另一半。参数顺序已换正（`diff_fields(replay.snapshot(), ridden)`），现在消息自证。
+- 顺手（闸门口径修正，写给下一个会话）：这条批次的 clippy 口径**别再按"9 类集合"读**——那 9 类里除 `domain_standalone_replay_tests.rs` 那条 `frame` used as loop counter 之外全在 `apple2-machine`/`mos6502-core`（依赖 crate），它们出不出取决于那次跑有没有重编依赖。可核对的口径是**本 crate 内**恰好这一条。为守住它做了两处小重构：把四路重放用的骑乘从"就地调用的闭包"提成 `fn ride_a_short_spray_stream(seed)`（否则 `redundant_closure_call` 会凭风格进集合），并把调用方的两条自陈（`report`＋`crossings`）并成 `StreamClaims`（否则加了 `handed` 的 `replay_the_stream` 撞 `too_many_arguments`）。
+- 没证：① 只对**重启落在尾部**的带形成立——重启早、后面长的带（【P133a】梯子那种形状）画面有没有牙，本批没量，是下一条最自然的证人；② 两个字节是**一个一个**插的，另外 255×255 对没测；③ Phase B 的状态轴**只在末尾问一次**——录制件里没有 ridden 的逐边界快照，要逐边界问得先把整份 snapshot 录进带里（代价是录制件膨胀一个数量级）；④ 残差一分未减（零规则改动，`PIN_FINAL_STATE` 未重钉）；⑤ 老三条（`spkr_toggles` 一次调用内九笔顺序、`$5EAC` 命中尾、`flier_art` 的 `status >= 6 且 slot >= 5` 宽读）原样。
+- 闸门：semantic 默认门 **518 passed / 22 ignored**（+1 默认测试：那条四路证人）；domain **388**（本批未动 `sabotage-domain`）；`cargo fmt --check` 干净；`clippy --all-targets`（强制重 lint）本 crate 内**仍只有原来那一条**，本批两条新增（`redundant_closure_call`、`too_many_arguments 8/7`）都在提交前消解掉，未扩集合。
+
 ## P134a（本批）：**重启不再需要 6502**——`$40DD` 那对 X/A 由域**自己导出**，板子上每次跨命从"喂进去"改成"对得上"
 
 - 承接：P129a→P131a→P132a→P133a 把同一条 `$40C9`→`$40DD` 挖穿了，但**跨完之后的那一步一直是机器在替域做**：`cross_the_boundary` 把板子停在 `$40DD`，读 `m.cpu.x`/`m.cpu.a`，再把这个 `LateEntryInput` **递给** `Game::restart_frame`。也就是说，域侧公开 API 里"重启一局"这件事**要求调用方手里有一台活着的 6502**——这正是去模拟器终态要消掉的东西，而且它是最后一处（`Game::tick` 只吃 `GunInput`；flier 美术自 P77r 起在域里）。本批问一句：**这对寄存器，域自己的状态里有没有？**
