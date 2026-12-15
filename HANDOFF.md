@@ -8049,3 +8049,17 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 ⑨ 本批不证明：191 站中其余写手站的读取方归属（handler 在 `$80C5 LDX $19` 之后用 X 的读点归 P5b47／P5b53 的 caller 通道）；`$1a` 的语义（夹写家族同时压栈复位它，本批只随括号记账）；mirror_sort 家族在别的带里有没有不经 `ph$1d136` 的出口；干预后机器走岔的全带差额；θ/d→乘积的数值复算；d 的参数生命周期（R-MOVE-2）；状态转换条件（R-MOVE-3）；玩法后果；观测带 2/33。不据此命名 R-MOVE-2／R-MOVE-3。
 
 ⑩ 下一批候选＝bank7 `log$EC00–$ECFF` 谁发起逻辑 tick（调度层）、其余 `$0316` 写手站的参数生命周期（R-MOVE-2）、`$43,x` 的更新规则与状态转换（R-MOVE-3），三者保持独立不并条。并行线现查＝领域线最新 `2c42b85`（P5c42，第九十二段它已用掉，本段起第九十三段）、sabotage 最新 `06ba738`（P132a），本批零触碰两者写域；swashbuckler 线在共享 `machines/apple2-golden/` 上的改动与本线无关。共享区本地 main 停在旧提交属既有状态，提交唯一路径＝`sab_commit.sh`（临时 worktree 基 origin/main，逐文件 blob 复核，push 后 `ls-remote` 复述新 tip）。本段纯追加、零删除；纪律照旧：R-MOVE-2／R-MOVE-3 不命名、`Game::tick()` 不连、sabotage 零改动零 stage、`implementations/rust/**` 属领域线。
+
+## 第九十四段（本批＝首页配图换图＋取图量具 `tools/shot_knockdown.js`（表现层批，零规则落地：不命名 R-MOVE-2／R-MOVE-3、不接 `Game::tick()`、`implementations/rust/**` 零改动、p5b／p83-p95 的 tools／evidence 一字未动、sabotage 零改动零 stage）：代码件远端 `6057a65`（4 路径逐文件 blob 4/4 SAME，基线 origin/main `c4f2c2c`＝swashbuckler P26））
+
+① 换图＝`docs/games/dd2.png` 由「玩家被打倒」帧换成「敌人被玩家踢翻」帧，514×482（2x ＋ 1px 黑边，与旧图同框）。新图 md5 `5e7af0d2…`；旧图 md5 `1517dca0…`，与 `doubledragon_js/docs/fight1.png` 同物（现查逐字节相同）。`fight1.png` 本批未动——它是 dd2 README 图集里另一处，是否同换待用户定夺。`README.md` 只改该图的 alt 一行。
+
+② 新图出处＝零 ROM 语义运行时重放 `tapes/tape_play_l12.json` 第 3388 帧，非人工摆位。选帧判据由 `tools/shot_knockdown.js --kick` 现算：f3346-3350 输入只有 `B` 无 `A`；f3348 槽 3 `$43,x` `0x7f→0x9e`，前视 14 帧该槽被推开 28 像元；此后索引 `0x9e→0x19→0xa6`、X 像元 28→91；f3360-3364 那次 `A` 未引起任何索引变化；HUD 上 P2 `×0` 不在场 ⇒ 地上那具只能属敌人槽。
+
+③ 量具增量（同批入库）＝`--kick`（命中＋前视＋同遍出图，省一遍重放）／`--quick`（单遍出图，跳过半带时间线）／`--poke=帧:地址:值` 逐槽消隐探针／逐槽表补 24 位纵坐标 `$9B:$92:$89`／渲染路径抽成 `emit()`。`--dump` 产物与旧版逐字节相同（f3340 md5 `3d7d330e…`）。
+
+④ 负面与未闭合三条：a) 逐槽消隐探针没给出可判读结果——把槽 3 的 `$80,x` 改 `0xFF` 后画面没少人，故「地上那具＝槽 3」只有索引族＋位移两条账加排除法撑着，没有直接消隐证人；b) 实体 24 位纵坐标不跟随被打飞的画面高度（l4 段 Y 恒 23436 而精灵腾空），`--air` 判据在这条带上筛不出东西（`tape_bot_l5c_short` 33,000 帧 0 事件）；c) 通道序＝`boards/dd2/video.js` 的 NTSC 表与 jsnes 调色板都是字面 `0xRRGGBB`，而 `index.html` 的 `render()` 与 jsnes `Display` 把缓冲按小端 `0x00BBGGRR` 写画布，相对调色板字面 R/B 互换。本批沿用页面口径、未改 `index.html`；是否改并重拍 `{title,menu,intro,fight1}.png` 待用户定夺，已记入 `doubledragon_js/docs/SCREENSHOTS.md` §4。
+
+⑤ 本批不证明：帧 3388 的踢击命中关系（无命中判定证人，只有索引变化＋位移两笔账）；地上实体与槽 3 的绑定；索引族 `0x7f→0x9e→0x19→0xa6` 的状态语义（属 R-MOVE-3 射程）；画面与调色板谁的通道序正确；观测带 1/33。
+
+⑥ 并行线现查＝领域线最新 `2c42b85`（P5c42）、sabotage 最新 `c8a57a9`（P134a）、swashbuckler 最新 `c4f2c2c`（P26，本批基线）；基线及其前两条 sabotage 提交逐条核过不碰本批四路径（`README.md`／`docs/games/dd2.png`／`doubledragon_js/docs/SCREENSHOTS.md`／`workshop/tools/shot_knockdown.js`）。共享区本地 main 停在旧提交属既有状态，提交唯一路径＝`sab_commit.sh`（临时 worktree 基 origin/main，逐文件 blob 复核，push 后 `ls-remote` 复述新 tip）。本段纯追加、零删除；纪律照旧：R-MOVE-2／R-MOVE-3 不命名、`Game::tick()` 不连、sabotage 零改动零 stage、`implementations/rust/**` 属领域线。下一批候选仍＝bank7 `log$EC00–$ECFF` 谁发起逻辑 tick（调度层）／其余 `$0316` 写手站的参数生命周期（R-MOVE-2）／`$43,x` 的更新规则与状态转换（R-MOVE-3），三者独立不并条。
