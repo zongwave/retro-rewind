@@ -881,13 +881,29 @@ struct PerturbedRide {
     /// Boundaries where the band forced the bomber phase on both sides (【P126a】; zero on
     /// every band that does not use the lever).
     phases_poked: u32,
-    /// Boundaries where `$42DA` was nonzero on a band that **never** pokes it: a wave the
-    /// player earned rather than was handed (【P127a】).
+    /// Boundaries where `$42DA` was nonzero on a boundary the harness did **not** poke: a
+    /// wave the player earned rather than was handed (【P127a】).
     ///
-    /// Counted only while `Band::phase` is off — on a lever band the same counter would
-    /// record the harness, which is exactly why it is a different number from
-    /// [`PerturbedRide::phases_poked`] and why the two are never added together.
+    /// Counted per **boundary**, not per band (【P128a】): the question is what the game did
+    /// to its own phase byte where the harness did nothing, and on a lever band the warmup
+    /// boundaries are just as unforced as any boundary of a quiet band. It is still a
+    /// different number from [`PerturbedRide::phases_poked`] and the two are never added.
     natural_phase: u32,
+    /// 【P128a】How many **separate** self-earned waves that was: boundaries where the phase
+    /// byte went from zero to nonzero with no poke. P127a counted boundaries covered by a
+    /// wave; this counts the waves, which is the number the "can the player reach a wave"
+    /// debt actually needs.
+    waves_started: u32,
+    /// 【P128a】The other half of a cycle: runs that fell back to zero on their own, i.e. the
+    /// game's own clear (`$40C9`) observed from a ride that never hands the byte. A ride that
+    /// starts waves but never sees one clear has watched a wave **start** and never watched
+    /// one **end** — the exact difference between touching a wave and finishing one.
+    phase_clears: u32,
+    /// 【P128a】Longest run of consecutive boundaries carrying a self-earned nonzero phase.
+    /// Counted within one life and **whether or not the run ever ended** — on both quiet bands
+    /// the measured run did not end, which is the finding, not a missing measurement. A run a
+    /// death interrupts stays claimed.
+    longest_phase_run: u32,
     /// The highest phase byte seen on such a boundary. `0x64` is what the game's own
     /// wave-progress block at `$4118-$411D` stores, so a band that pokes nothing and still
     /// peaks there has watched that block run for real (【P127a】).
@@ -918,9 +934,16 @@ struct PerturbedRide {
 /// time; none of them is handed to either side.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct WaveShape {
-    /// Boundaries where the player's own play left `$42DA` nonzero. Zero on a lever band by
-    /// construction: the harness writes that byte first there.
+    /// Boundaries where the player's own play left `$42DA` nonzero. Only ever zero on a lever
+    /// band past its warmup, because there the harness writes that byte first (【P128a】).
     natural_phase: u32,
+    /// 【P128a】Separate self-earned waves, self-earned waves that ended on their own, and the
+    /// longest of those runs — the wave **cycle**, not just the wave surface. A ride can score
+    /// a large `natural_phase` out of a handful of long runs or out of hundreds of one-boundary
+    /// flickers, and only the second pair of numbers can tell those apart.
+    waves_started: u32,
+    phase_clears: u32,
+    longest_phase_run: u32,
     /// The highest phase byte seen there — `0x64` names `$4118-$411D` as the writer.
     natural_phase_peak: u8,
     /// Boundaries with a live bomber (`$42D5 != 0`).
@@ -939,6 +962,9 @@ impl PerturbedRide {
         WaveShape {
             natural_phase: self.natural_phase,
             natural_phase_peak: self.natural_phase_peak,
+            waves_started: self.waves_started,
+            phase_clears: self.phase_clears,
+            longest_phase_run: self.longest_phase_run,
             bomber_frames: self.bomber_frames,
             bomb_frames: self.bomb_frames,
             busy_pages: self.busy_pages_compared,
@@ -1084,6 +1110,13 @@ const CLOBBERED_291B: u32 = 5_356;
 const QUIET_WAVE_8ACE: WaveShape = WaveShape {
     natural_phase: 663,
     natural_phase_peak: 0x64,
+    // 【P128a】One run, zero ends, and the run is the whole surface: the phase is a latch, not
+    // a cycle. `phase_clears == 0` is pinned, not absent — if the game's own clear ever takes
+    // the byte down in a ride that never hands it, this const has to move and someone has to
+    // go and look at what changed.
+    waves_started: 1,
+    phase_clears: 0,
+    longest_phase_run: 663,
     bomber_frames: 502,
     bomb_frames: 72,
     busy_pages: 502,
@@ -1096,6 +1129,11 @@ const QUIET_WAVE_8ACE: WaveShape = WaveShape {
 const QUIET_WAVE_291B: WaveShape = WaveShape {
     natural_phase: 432,
     natural_phase_peak: 0x64,
+    // 【P128a】Same cycle shape on the second trajectory: one latch, no release, and the
+    // surface shrinks (663 → 432) while the cycle itself does not change at all.
+    waves_started: 1,
+    phase_clears: 0,
+    longest_phase_run: 432,
     bomber_frames: 279,
     bomb_frames: 74,
     busy_pages: 279,
@@ -1353,13 +1391,17 @@ fn perturb_one_life(
     out: &mut PerturbedRide,
 ) -> u32 {
     let opened = frame;
+    // 【P128a】Length of the self-earned phase run in progress; per life, so a run a death
+    // interrupts is never claimed as a wave length.
+    let mut run = 0u32;
     loop {
         assert!(
             frame - opened < cap,
             "seed {seed:#06x}: the ride never died within {cap} frames of the boundary at \
              {opened}"
         );
-        if phase && frame - opened > WARMUP_FRAMES {
+        let poked = phase && frame - opened > WARMUP_FRAMES;
+        if poked {
             // The one byte the game's own wave dispatch writes at `$4118-$411D`. Both sides
             // get it at the same boundary; the two gate bytes stay untouched (they are what
             // the ride is measuring).
@@ -1368,11 +1410,26 @@ fn perturb_one_life(
             out.phases_poked += 1;
         }
         let gate = gates(m);
-        if !phase {
-            let byte = m.peek(BOMBER_PHASE);
-            if byte != 0 {
+        // 【P128a】The wave cycle, read at the boundary and only where the harness kept its
+        // hands off the byte: start, run length, and — the part no ride has ever watched —
+        // the game clearing its own phase byte.
+        let phase_byte = m.peek(BOMBER_PHASE);
+        if !poked {
+            if phase_byte != 0 {
                 out.natural_phase += 1;
-                out.natural_phase_peak = out.natural_phase_peak.max(byte);
+                out.natural_phase_peak = out.natural_phase_peak.max(phase_byte);
+                if run == 0 {
+                    out.waves_started += 1;
+                }
+                run += 1;
+                // Recorded as it grows, not when it ends: the measurement that came back
+                // 【P128a】 is a run that **never** ended, and a longest-run that only counts
+                // closed runs would report that as 0 — a zero that means "never finalised"
+                // is exactly the kind of number a later batch misreads.
+                out.longest_phase_run = out.longest_phase_run.max(run);
+            } else if run > 0 {
+                out.phase_clears += 1;
+                run = 0;
             }
         }
         if gate.idle_arm != 0 {
@@ -2085,4 +2142,43 @@ fn the_bomber_phase_opens_the_branches_no_bot_reaches() {
     println!(
         "[sound-ride] busy-page share per mille — quiet {quiet_share:?}, lever {lever_share:?}"
     );
+}
+
+/// 【P128a】The wave **cycle**, read off the two pinned quiet shapes: no ride, no fresh
+/// measurement, so the claim cannot drift from the numbers it argues about.
+///
+/// P127a settled that the quiet bands earn a phase without help, but a boundary count says
+/// nothing about *what kind of thing* was earned. It is not a wave in any periodic sense. On
+/// 0x8ACE 663 boundaries carry a nonzero `$42DA` — and they are **one** run of 663, inside one
+/// life, that never ended; 0x291B is the same shape at 432. The game latches the byte once,
+/// never releases it, and in neither of the two later lives of either ride does the byte come
+/// back. ★So the "let a wave end on its own terms" debt is now stated more sharply than
+/// P127a left it: across 23,879 boundaries ridden without ever touching `$42DA`, nobody has
+/// watched that byte **fall back to zero** — including on bands that assert every frame that
+/// the game's own clear at `$40C9` still runs.
+#[test]
+fn a_self_earned_phase_is_a_latch_that_never_releases() {
+    for row in [("0x8ACE", QUIET_WAVE_8ACE), ("0x291B", QUIET_WAVE_291B)] {
+        let (label, quiet) = row;
+        assert_eq!(
+            quiet.waves_started, 1,
+            "{label} saw {} phase latches on a band that pokes nothing; the pinned reading is \
+             exactly one per ride, so a second latch means the wave became periodic and every \
+             busy-world number in this file needs re-reading",
+            quiet.waves_started
+        );
+        assert_eq!(
+            quiet.phase_clears, 0,
+            "{label} watched a self-earned phase fall back to zero {} times — that is the game \
+             releasing the latch, which no ride has ever observed; the debt wording has to \
+             change before this number is allowed to stay",
+            quiet.phase_clears
+        );
+        assert_eq!(
+            quiet.longest_phase_run, quiet.natural_phase,
+            "{label}'s phase surface ({}) is no longer one contiguous run (longest {}): the \
+             latch broke into cycles, so the one-latch-per-ride reading is dead",
+            quiet.natural_phase, quiet.longest_phase_run
+        );
+    }
 }
