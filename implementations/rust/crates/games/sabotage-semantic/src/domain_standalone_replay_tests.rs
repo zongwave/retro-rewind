@@ -25,14 +25,13 @@
 //! RAM never read.
 
 use crate::domain_ground_band_tests::page_of;
+use crate::domain_opening_tests::domain_opening_seeded;
 use crate::domain_survival_bot_tests::{
-    bot_life_to_death, bot_ride_frame, cross_the_boundary, start_a_bot_ride, RideTap,
+    bot_life_to_death, bot_ride_frame, cross_the_boundary, sound_of, start_a_bot_ride, FrameTruth,
+    RideTap,
 };
-use crate::domain_tick_frame_tests::diff_fields;
-use crate::domain_tick_frame_tests::quiet_input;
-use sabotage_domain::{
-    DomainSnapshot, Game, GunInput, LateEntryInput, RestartInput, RestartOutcome, Screen,
-};
+use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
+use sabotage_domain::{DomainSnapshot, GunInput, LateEntryInput, RestartInput, RestartOutcome};
 
 const SEED: u16 = 0x8ACE;
 const LIFE3_FRAMES: u32 = 400;
@@ -42,12 +41,14 @@ const LIFE3_FRAMES: u32 = 400;
 const LATE_ENTRY_LATCH: LateEntryInput = LateEntryInput { x: 0xFF, a: 0x34 };
 
 /// One recorded frame boundary: the input the domain consumed (`None` marks a
-/// restart frame), and the machine's page hash where the ride asserted
-/// equality (always present on restart frames).
+/// restart frame), and the machine's page/text/sound truth where the ride
+/// asserted equality (always present on restart frames).
 #[derive(Debug)]
 struct ReplayFrame {
     tick: Option<GunInput>,
-    machine_page_hash: Option<u64>,
+    page_hash: Option<u64>,
+    text_hash: Option<u64>,
+    sound: Option<[u8; 4]>,
 }
 
 fn fnv1a64(bytes: &[u8]) -> u64 {
@@ -65,16 +66,20 @@ struct Recorder {
 }
 
 impl RideTap for Recorder {
-    fn bot_frame(&mut self, input: GunInput, machine_page: Option<&[u8]>) {
+    fn bot_frame(&mut self, input: GunInput, truth: Option<FrameTruth<'_>>) {
         self.frames.push(ReplayFrame {
             tick: Some(input),
-            machine_page_hash: machine_page.map(fnv1a64),
+            page_hash: truth.map(|truth| fnv1a64(truth.page)),
+            text_hash: truth.map(|truth| fnv1a64(&truth.text)),
+            sound: truth.map(|truth| truth.sound),
         });
     }
-    fn restart_frame(&mut self, machine_page: &[u8]) {
+    fn restart_frame(&mut self, truth: FrameTruth<'_>) {
         self.frames.push(ReplayFrame {
             tick: None,
-            machine_page_hash: Some(fnv1a64(machine_page)),
+            page_hash: Some(fnv1a64(truth.page)),
+            text_hash: Some(fnv1a64(&truth.text)),
+            sound: Some(truth.sound),
         });
     }
 }
@@ -143,10 +148,16 @@ fn the_three_life_ride_replays_with_no_machine() {
         boundaries
     );
 
-    // ---- Phase B: no machine, only inputs and hashes.
-    let mut replay = Game::new(
-        attract.clone(),
-        Screen::from_page(&opening_page).expect("a page-sized buffer"),
+    // ---- Phase B: no machine, only inputs and hashes. The session is built
+    // the way the ridden one was built — from the plain attract high score and
+    // the boot seed, through the domain's own opening constructor — so it
+    // carries the authored text page too, and the recorded text truth has a
+    // domain side to meet.
+    let mut replay = domain_opening_seeded(attract.high_score, SEED);
+    assert_eq!(
+        replay.page().page(),
+        opening_page.as_slice(),
+        "the replayed session did not even open on the machine's opening page"
     );
     let mut pending_seen = false;
     let mut replays = 0usize;
@@ -156,7 +167,7 @@ fn the_three_life_ride_replays_with_no_machine() {
                 replay.tick(input);
                 if replay.snapshot().restart_pending {
                     pending_seen = true;
-                    if recorded.machine_page_hash.is_some() {
+                    if recorded.page_hash.is_some() {
                         // An ordinary frame may carry the death's partial page;
                         // the ride only hashes asserted frames, and a tick that
                         // raised the latch left MAIN, so it is unhashed.
@@ -186,11 +197,24 @@ fn the_three_life_ride_replays_with_no_machine() {
                 replays += 1;
             }
         }
-        if let Some(hash) = recorded.machine_page_hash {
+        if let Some(hash) = recorded.page_hash {
             assert_eq!(
                 fnv1a64(replay.page().page()),
                 hash,
                 "replay frame {index}: the machine-free session left the machine's recorded page"
+            );
+            let printed = replay
+                .text()
+                .unwrap_or_else(|| panic!("replay frame {index}: the replay lost its text page"));
+            assert_eq!(
+                fnv1a64(&printed.displayed()),
+                recorded.text_hash.expect("truth frames carry text"),
+                "replay frame {index}: the machine-free session left the machine's recorded 40-column page"
+            );
+            assert_eq!(
+                sound_of(replay.snapshot()),
+                recorded.sound.expect("truth frames carry sound"),
+                "replay frame {index}: the machine-free session's sound words moved off the machine's"
             );
         }
     }

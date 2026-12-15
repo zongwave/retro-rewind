@@ -62,7 +62,7 @@ use crate::domain_opening_tests::{
     booted_machine, booted_machine_seeded, domain_opening, domain_opening_seeded,
 };
 use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
-use crate::domain_title_screen_tests::TextAxis;
+use crate::domain_title_screen_tests::{displayed_of, TextAxis};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
     Bcd16, DomainSnapshot, Game, GunInput, LateEntryInput, RestartInput, RestartOutcome,
@@ -1462,25 +1462,48 @@ fn cross_a_restart(seed: u16, min_death: u32) -> (u32, usize) {
     (death_frame, state.touched)
 }
 
+/// The machine's own words at one asserted boundary, as the ride saw them:
+/// the HIRES page, the 960 displayed text cells, and the four sound bytes —
+/// `$6CD5:$6CD6` (pair), `$6CD7` (mute gate), `$6429` (rotor word). Only
+/// frames the ride itself cross-checked byte-for-byte get a truth; pinning a
+/// replay to a frame it never asserted would over-claim.
+#[derive(Clone, Copy)]
+pub(crate) struct FrameTruth<'a> {
+    pub(crate) page: &'a [u8],
+    pub(crate) text: [u8; sabotage_domain::title::DISPLAYED_CELLS],
+    /// `[effect, step, mute gate, rotor word]`.
+    pub(crate) sound: [u8; 4],
+}
+
+/// The machine's sound-bearing snapshot fields, in the replay's byte order.
+pub(crate) fn sound_of(snapshot: &DomainSnapshot) -> [u8; 4] {
+    [
+        snapshot.sound_pair[0],
+        snapshot.sound_pair[1],
+        snapshot.active_bomb_count,
+        snapshot.helicopter_count,
+    ]
+}
+
 /// Recording seam for standalone replay ([`crate::domain_standalone_replay_tests`]).
 /// A ride taps out exactly what a machine-free replay needs: the input byte each
-/// `Game::tick` consumed, and the machine page at the boundaries where the ride
-/// itself asserted byte equality — a hash recorded at an unasserted frame would
-/// pin the replay to something the ride never claimed.
+/// `Game::tick` consumed, and the machine's page/text/sound truth at the
+/// boundaries where the ride itself asserted byte equality.
 pub(crate) trait RideTap {
-    /// One ordinary bot frame finished. `machine_page` is present when the ride
-    /// asserted page equality this frame, absent on a frame that left MAIN.
-    fn bot_frame(&mut self, input: GunInput, machine_page: Option<&[u8]>);
-    /// One restart frame finished, page and fields byte-equal on both sides.
-    fn restart_frame(&mut self, machine_page: &[u8]);
+    /// One ordinary bot frame finished. The truth is present when the ride
+    /// asserted equality this frame, absent on a frame that left MAIN (the
+    /// machine only ran part of the frame body).
+    fn bot_frame(&mut self, input: GunInput, truth: Option<FrameTruth<'_>>);
+    /// One restart frame finished, page, text and fields byte-equal on both sides.
+    fn restart_frame(&mut self, truth: FrameTruth<'_>);
 }
 
 /// The tap every gate ride passes: records nothing.
 pub(crate) struct NoTap;
 
 impl RideTap for NoTap {
-    fn bot_frame(&mut self, _input: GunInput, _machine_page: Option<&[u8]>) {}
-    fn restart_frame(&mut self, _machine_page: &[u8]) {}
+    fn bot_frame(&mut self, _input: GunInput, _truth: Option<FrameTruth<'_>>) {}
+    fn restart_frame(&mut self, _truth: FrameTruth<'_>) {}
 }
 
 /// The ride contract's fixed preamble, shared by every ride that crosses a
@@ -1626,7 +1649,12 @@ pub(crate) fn cross_the_boundary(
     state
         .text
         .boundary(game, m, &format!("seed {seed:#06x}: the restart frame"));
-    tap.restart_frame(&page_of(m));
+    let truth_page = page_of(m);
+    tap.restart_frame(FrameTruth {
+        page: &truth_page,
+        text: displayed_of(m),
+        sound: sound_of(&m.domain_snapshot()),
+    });
     frame
 }
 
@@ -1803,7 +1831,14 @@ pub(crate) fn bot_ride_frame(
         .filter(|(index, byte)| **byte != page[*index])
         .map(|(index, byte)| (0x2000 + index, *byte, page[index]))
         .collect();
-    tap.bot_frame(input, Some(&page));
+    tap.bot_frame(
+        input,
+        Some(FrameTruth {
+            page: &page,
+            text: displayed_of(m),
+            sound: sound_of(&m.domain_snapshot()),
+        }),
+    );
     state.previous_page = page;
     let diffs = diff_fields(game.snapshot(), &m.domain_snapshot());
     assert!(

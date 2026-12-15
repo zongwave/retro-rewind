@@ -1,4 +1,12 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
+## P101a（本批）：录制流从页面一轴扩到**页+文本+声音三轴**——无机器复放 8,129 边界同时钉住 HIRES 页、960 文本格、4 声音字节
+- **动机**：P100a 的复放只对了 HIRES 页；文本/声音轴的机器真值没进录制流，"自主运行"的证据就只有一条轴。本批把 FrameTruth 扩成三轴，复放半同时踩三条线。
+- **改了什么**：骑乘 helper 的 `RideTap` 缝改收 `FrameTruth{page,text,sound}`（text=displayed_of 960 格，sound=[effect, step, mute gate $6CD7, rotor $6429]，取自 `sound_of(&DomainSnapshot)`——**只在骑乘断言过逐字节相等的边界给 truth**，死亡半帧仍是 None 的纪律不变）；`cross_the_boundary` 的重启帧同样给三轴真值。复放半构造函数从 `Game::new(attract,机器页)` 换成 `domain_opening_seeded(attract.high_score, seed)`——与骑乘会话**同一条构造路**（纯域代码+明数据），这样复放会话带上 authoring 文本页，文本真值才有域侧可会；并新增开局页断言（复放会话开在机器记录的那一页上，先过这关才进循环）。
+- **证了什么**：`the_three_life_ride_replays_with_no_machine`（ignored，16.2s）重跑：8,129 个帧边界上，无机器 `Game` 的 HIRES 页哈希、960 格文本哈希、4 声音字节**同时**与机器记录相同；两次重开仍由域自发升起 `restart_pending` 触发；末态 diff_fields 空。声音轴（含 $6CD7 mute 门与 $6429 旋翼词）至此**首次在独立运行口径下**被逐帧钉住。
+- **代价**：truth 三轴在 NoTap 骑乘的成功路径上也构造（displayed_of 960 peek + snapshot 4 字节）——语义套件时长 +~1s，可接受；未做 wants() 短路（等真痛了再加）。
+- **没证什么**：仍是 0x8ACE 单轨迹；哈希为 64 位 FNV（文本/页面轴；声音是全字节直比）；文本页 off-screen 64 字节（`$0478+$80·band` 尾部）未入真值；死亡时 `$400E` 重印发生在机器侧重启路里、由 restart 帧真值覆盖，但**生命中途**若出现文本改动，本流只能以哈希失配报警、不能定位（可接受：P83a 已证生命内不重印）。
+- **gate**：fmt OK、clippy 0、domain 377、semantic 487 passed / 19 ignored。
+- **下游**：评测文档独立运行验收条目（页+文本+声音三轴复放 + 零依赖 + 账本）；多种子复放；off-screen 64 字节入真值。
 ## P100a（本批）：独立复放——三生命骑乘录输入，**无机器**的 Game 复放 8,129 个帧边界，页面哈希与机器记录逐帧相同；两次重开全由域自己判死自触发
 - **动机**：bot 骑乘逐帧对照机器，但每帧也在**走机器**——怀疑者可以问域的演化是否偷偷倚赖板子。最终验收的"脱离模拟器自主运行"要的是方向性证据：**输入进、世界出、RAM 从不读**。本批把两半拆开：骑乘半（有机器，负责产出真值）与复放半（无机器，只吃录好的输入字节与页面哈希）。
 - **怎么录**：骑乘 helper 开出 `RideTap` 缝（`bot_frame(input, Option<&page>)`/`restart_frame(&page)`，gate 骑乘传 `NoTap` 零开销）。**哈希只在骑乘自己断言过逐字节相等的边界上录**（死亡帧机器只跑了半个帧体，录它的页哈希会把复放钉在骑乘从未主张的东西上——刻意不录）。`start_a_bot_ride`/`bot_life_to_death`/`cross_the_boundary`/`bot_ride_frame`/`RideState` 升 pub(crate) 供复放复用；lib.rs 加 `mod domain_standalone_replay_tests`。
