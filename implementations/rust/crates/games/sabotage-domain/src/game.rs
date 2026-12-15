@@ -363,6 +363,14 @@ impl Game {
         &self.page
     }
 
+    /// Ask the page to fold the shell probe's `$5F70` readings
+    /// ([`Screen::shell_probe`]) for the frames that follow. Folding writes no page
+    /// byte and no state field, so a session stays byte-identical with the machine
+    /// whether or not this was called; it only costs a page digest per reading.
+    pub fn arm_shell_probe(&mut self) {
+        self.page.arm_shell_probe();
+    }
+
     /// Ask the page to record the bomb drawer's merge passes
     /// ([`Screen::bomb_draw_log`]) for the frames that follow. Recording writes
     /// no page byte and no state field, so a session stays byte-identical with

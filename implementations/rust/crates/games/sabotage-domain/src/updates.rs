@@ -2088,10 +2088,16 @@ pub enum FrameFeed<'a> {
 
 impl FrameFeed<'_> {
     /// `$5F70 and ($76),Y`, on whatever this feed answers from.
+    ///
+    /// The [`FrameFeed::Page`] arm goes through [`Screen::shell_probe_pixel`], not
+    /// [`Screen::probe_pixel`]: a witness watching a ride needs the reading stream
+    /// this routine actually produced, in this order, and the only place that is
+    /// certain of all three is the page itself. Unarmed, that entry is
+    /// `probe_pixel` with one branch added.
     fn lit(&mut self, x_hi: u8, y_hi: u8) -> bool {
         match self {
             Self::Resolver(resolve) => resolve(x_hi, y_hi),
-            Self::Page(page) => page.probe_pixel(y_hi, u16::from(x_hi)),
+            Self::Page(page) => page.shell_probe_pixel(y_hi, u16::from(x_hi)),
         }
     }
 

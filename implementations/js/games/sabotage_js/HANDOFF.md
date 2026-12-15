@@ -1,4 +1,13 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
+## P110a（本批）：弹壳探针 `$5F58` 的**逐读数新鲜度普查**——域侧探针从此必须在机器读的那一刻读那一页（P91a 账上挂着的 `$5F58` 结清）
+- **改了什么**：新取证文件 `sabotage-semantic/src/domain_shell_probe_freshness_tests.rs`（三条测试 + 一条 ignored 打印跑）；`sabotage-domain/src/screen.rs` 加 `ShellProbe` 状态与 `shell_probe_pixel()`（在 `probe_pixel` 同一笔读取处折 `shell_probe_fold`）、`game.rs` 加 `arm_shell_probe()`、`lib.rs` 导出、`updates.rs` 的 `FrameFeed::lit` Page 支改走 `shell_probe_pixel`；`sabotage-semantic/src/semantic_routines.rs` 的 `update_shells` 加五条 `#[cfg(test)]` 钩子（段入口页／`$5ECA` 擦笔／`$5F70` 读数／`JSR $5F7D` para 测试／`$5F9B` 画笔），缺省关死。
+- **为什么这么放**：`$5F58` 的探针不在程序边界上——它夹在弹壳段自己的两笔单像素 XOR（`$5ECA` 擦、`$5F9B` 画）中间，帧边界同步一次页面再问答案，问的就不是机器吃下的那一页。所以域侧不许"帧初取一页"，改成**每次探针读取就地折页**，两侧折同一个 `shell_probe_fold(页地址, 答案, 整页 digest)`。
+- **证了什么（2 条 bot ride／800 帧／47,557 个读数，全部钉在 `PIN_CENSUS`）**：① 逐帧折子相等，末值 2,005,419,266；域侧 calls/opened/off_page == 机侧 47,557／15／0；独立交叉核对 `JSR $5F7D` 计数 == 开门数（**15＝15**）。② 47,557 条读数**每条**都单独验 `$4FF6,x` mask 恰一位且 `byte & mask` 等于记录的答案（防"两边一起算错"）。③ **100%** 的读数落在帧边界之后已被移动的页面上。④ 改按帧边界喂页：折子变 3,363,509,675，163 个答案翻掉＝**丢 8 个真开门（共 15）＋造 155 个幻影开门**。⑤ 163 处归因全闭合：**段前 15／自己那笔擦除 148／更早槽位 0／无解释 0**，判据＝记录下来的画笔 + XOR 律。
+- **一条勘正（首版被否证后修正）**：归因比的是**段入口那一页**（`entry == live ^ mask`），不是帧边界那一页——seed 0x5566 第 372 帧 `$394A`（边界 0x7E／入口 0x40／现页 0x00）证明本段自己先擦过一笔，按边界页判据会把这类别有因子的翻掉记成无解释。
+- **诚实的边界**：开门支**内部**的语义仍归 P71／P64 的证人，本批只回答"读的是哪一页"；`EarlierSlotPaint` 在自然流量里为空，判据由合成窗口 `the_flip_classes_are_decided_by_the_recorded_paints_and_the_xor_law` 钉住；样本只有 2 条 ride，四种子打印跑（1,600 帧／95,329 读数／19 开门／317 翻）ignored 不进门禁。
+- **口径**：本批不新增画手，因此不动页面残差；它收紧的是读时刻契约——至此第 3 关的四个具名页面读者（`$81`／破片段／伞兵段／弹壳探针）全有逐读数证人。另按 §0 判据给自家新写的东西正名：`JSR $5F7D` 计数 `note_para_leg`→`note_para_test`（那是**段**），单像素 XOR 的注释 legs→strokes（**笔**）；已发表的历史措辞不改写。
+- **门禁**：`cargo fmt --check` 干净；`cargo clippy -p sabotage-domain -p sabotage-semantic` 本批文件 0 命中（9 条既有命中在 `domain_survival_bot_tests.rs`／`domain_standalone_replay_tests.rs`）；`cargo test -p sabotage-domain -p sabotage-semantic` 见下条提交信息。
+
 ## P109a（本批）：声音门控做**定向扰动**——`$6C5C` 的每条分支被强迫到下限以上，同一帧上四件东西互相咬合（§5-A 欠账"未做定向扰动"关闭）
 - **改了什么**：新取证文件 `sabotage-semantic/src/domain_sound_gate_probe_tests.rs`（十个具名目标 + 两条门测试）；`domain_sound_wiring_tests` 的 `gates`/`pair`/`gun_input`/`retire_witness` 升 `pub(crate)` 复用（不复制第二套量具）；`lib.rs` 注册 mod。零规则改动：`sabotage-domain` 一行未动。
 - **为什么要新一条带**：P69b–P70b 的布线带只报告自然玩**顺路**走到了哪条分支（`stepped`/`frozen`/`rearmed` 是观测计数），走不到不会红。本批反过来：每帧在 `$40B4` 把一个指定的 `[$6CD5, $6CD6]` 放进机器，**要求**每条分支与每处分支次序被强迫到声明过的下限以上。

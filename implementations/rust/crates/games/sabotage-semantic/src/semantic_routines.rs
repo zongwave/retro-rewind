@@ -6590,6 +6590,11 @@ fn update_shells<B: Bus>(c: &mut Cpu, bus: &mut B) {
     // `$5EAC` call. Off by default; see `domain_shell_chain_feed_tests`.
     #[cfg(test)]
     crate::domain_shell_chain_feed_tests::routine_entry(bus);
+    // P110a freshness census hooks (test-only): the `$5EAC` entry page, the two
+    // shell paint strokes, each `$5F70` reading and the para-test JSR that only an
+    // open gate reaches. Off by default; see `domain_shell_probe_freshness_tests`.
+    #[cfg(test)]
+    crate::domain_shell_probe_freshness_tests::note_segment_entry(bus);
     ldy_imm(c, bus, 0x00);
     loop {
         sty_zp(c, bus, 0x78);
@@ -6605,6 +6610,8 @@ fn update_shells<B: Bus>(c: &mut Cpu, bus: &mut B) {
             ldx_abs_y(c, bus, 0x42F6);
             ldy_abs_x(c, bus, 0x4EDE);
             lda_abs_x(c, bus, 0x4FF6);
+            #[cfg(test)]
+            crate::domain_shell_probe_freshness_tests::note_erase(c, bus);
             eor_ind_y(c, bus, 0x76);
             sta_ind_y(c, bus, 0x76);
 
@@ -6697,6 +6704,8 @@ fn update_shells<B: Bus>(c: &mut Cpu, bus: &mut B) {
                 // frame the tests feed.
                 #[cfg(test)]
                 crate::domain_shell_chain_feed_tests::probe_post(c, bus);
+                #[cfg(test)]
+                crate::domain_shell_probe_freshness_tests::note_probe(c, bus, !no_hit);
                 if !branch_rel(c, bus, 0xF0, 0x23, no_hit, 0x86) {
                     stx_zp(c, bus, 0x85);
                     sty_zp(c, bus, 0x86);
@@ -6708,6 +6717,8 @@ fn update_shells<B: Bus>(c: &mut Cpu, bus: &mut B) {
                     crate::domain_shell_screenfeed_tests::note_para(c);
                     #[cfg(test)]
                     crate::domain_shell_chain_feed_tests::note_para(c);
+                    #[cfg(test)]
+                    crate::domain_shell_probe_freshness_tests::note_para_test();
                     let para_miss = !c.c;
                     if branch_rel(c, bus, 0x90, 0x3C, para_miss, 0x20) {
                         disable = true;
@@ -6750,6 +6761,8 @@ fn update_shells<B: Bus>(c: &mut Cpu, bus: &mut B) {
                     continue;
                 }
                 lda_abs_x(c, bus, 0x4FF6);
+                #[cfg(test)]
+                crate::domain_shell_probe_freshness_tests::note_draw(c, bus);
                 eor_ind_y(c, bus, 0x76);
                 sta_ind_y(c, bus, 0x76);
                 ldy_zp(c, bus, 0x78);

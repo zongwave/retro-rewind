@@ -264,6 +264,9 @@ pub struct Screen {
     /// Observability again: the `$4C8E` para gate stream. Inert until
     /// [`Screen::arm_para_gate_probe`], and likewise excluded from page equality.
     para_gate_probe: ParaGateProbe,
+    /// Observability again: the shell probe's `$5F70` stream. Inert until
+    /// [`Screen::arm_shell_probe`], and likewise excluded from page equality.
+    shell_probe: ShellProbe,
 }
 
 /// A cheap, stable digest of a page: 32-bit FNV-1a over the bytes.
@@ -338,6 +341,44 @@ pub fn gate_probe_fold(prev: u32, row: u8, col: u8, opened: bool, page_digest: u
 pub fn para_gate_fold(prev: u32, addr: u16, opened: bool, page_digest: u32) -> u32 {
     let fields = [
         b'P',
+        (addr >> 8) as u8,
+        addr as u8,
+        u8::from(opened),
+        (page_digest >> 24) as u8,
+        (page_digest >> 16) as u8,
+        (page_digest >> 8) as u8,
+        page_digest as u8,
+    ];
+    let mut hash = prev;
+    let mut index = 0;
+    while index < fields.len() {
+        hash ^= u32::from(fields[index]);
+        hash = hash.wrapping_mul(0x0100_0193);
+        index += 1;
+    }
+    hash
+}
+
+/// One `$5F70` shell-probe reading folded into a running value.
+///
+/// The shell frame reads the page at **every step of every live record**, so this
+/// stream is the widest of the three folded readers and the one P71 measured going
+/// stale from outside the routine: `$5F58` steps the record and only *then* probes,
+/// and the routine paints the page itself (`$5ECA` erases the record's entry pixel
+/// before its step loop, `$5F9B` draws a survivor's exit pixel after it). Keyed on
+/// the page address like [`para_gate_fold`] — the machine has `$76:$77` plus `Y`, a
+/// [`Screen`] recomputes the same address through [`hires_line`] and the x tables —
+/// so equal folds say the two sides read **the same bytes of the same page in the
+/// same order**, which is exactly the freshness claim equal frame-boundary pages
+/// cannot make.
+///
+/// The tag byte is `'A'` (the probe is literally `and ($76),Y`), so a shell stream
+/// can never look equal to a para (`'P'`) or shrapnel stream by accident. Like the
+/// other folds this is a pointer, not a checksum.
+#[must_use]
+pub fn shell_probe_fold(prev: u32, addr: u16, opened: bool, page_digest: u32) -> u32 {
+    let fields = [
+        b'A',
         (addr >> 8) as u8,
         addr as u8,
         u8::from(opened),
@@ -1007,6 +1048,49 @@ impl SpriteContacts {
     }
 }
 
+/// What one [`Screen`] was asked at the shell probe's `$5F70` gates, and what it
+/// answered.
+///
+/// `crate::updates::shell_frame` reads the page once per step of every live shell
+/// through [`FrameFeed::lit`], and that answer is a function of the page **at that
+/// instant**: step *k* of slot *i* sees slot *i*'s own `$5ECA` entry erase and every
+/// earlier slot's `$5F9B` exit draw, none of the later ones. Each reading folds
+/// `(page address, answered-open, page digest)` through [`shell_probe_fold`], so a
+/// witness can tell a live-page feed from a once-per-frame feed without holding every
+/// page — the claim P71 could only measure from *outside* the routine.
+///
+/// Opt-in like [`GateProbe`]: unarmed it writes nothing, so the ordinary frame path
+/// pays no digest. Read a disarmed probe and you get silence, not evidence, which is
+/// why [`ShellProbe::armed`] is visible.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ShellProbe {
+    /// Whether readings are being folded.
+    pub armed: bool,
+    /// Probe readings this page answered — one per step that got past both boundary
+    /// checks, for every live record.
+    pub calls: u32,
+    /// Of those, how many read a lit bit, i.e. how many ran the para/bomb/flier
+    /// test chain at `$5F7A`.
+    pub opened: u32,
+    /// Readings whose address this page does not carry. The domain cannot answer
+    /// those and folds them as closed, so a non-zero count says the stream is only
+    /// conditionally equal.
+    pub off_page: u32,
+    /// The order-sensitive fold over every reading, per [`shell_probe_fold`].
+    pub fold: u32,
+}
+
+impl ShellProbe {
+    /// A fresh, disarmed probe; see [`GateProbe::EMPTY`] for why this is a `const`.
+    pub const EMPTY: Self = Self {
+        armed: false,
+        calls: 0,
+        opened: 0,
+        off_page: 0,
+        fold: 0,
+    };
+}
+
 impl Screen {
     /// An all-dark page, which is what the game's own init leaves (`data.rs`
     /// omits the hi-res page precisely because init clears it).
@@ -1016,6 +1100,7 @@ impl Screen {
             draw_log: BombDrawLog::EMPTY,
             gate_probe: GateProbe::EMPTY,
             para_gate_probe: ParaGateProbe::EMPTY,
+            shell_probe: ShellProbe::EMPTY,
         }
     }
 
@@ -1032,6 +1117,7 @@ impl Screen {
             draw_log: BombDrawLog::EMPTY,
             gate_probe: GateProbe::EMPTY,
             para_gate_probe: ParaGateProbe::EMPTY,
+            shell_probe: ShellProbe::EMPTY,
         })
     }
 
@@ -1147,6 +1233,47 @@ impl Screen {
         }
         self.para_gate_probe.fold =
             para_gate_fold(self.para_gate_probe.fold, addr, opened, self.page_digest());
+    }
+
+    /// Start folding this page's `$5F70` shell-probe stream. Changes no byte and no
+    /// game state; see [`ShellProbe`].
+    pub fn arm_shell_probe(&mut self) {
+        self.shell_probe.armed = true;
+    }
+
+    /// Zero the counters and the fold, staying armed — the per-ride reset.
+    pub fn reset_shell_probe(&mut self) {
+        self.shell_probe.calls = 0;
+        self.shell_probe.opened = 0;
+        self.shell_probe.off_page = 0;
+        self.shell_probe.fold = 0;
+    }
+
+    /// What has been folded so far. See [`ShellProbe`].
+    #[must_use]
+    pub fn shell_probe(&self) -> ShellProbe {
+        self.shell_probe
+    }
+
+    /// `$5F70 and ($76),Y`, answered **and recorded**: the same question
+    /// [`Screen::probe_pixel`] asks, plus one fold of the page it was answered from.
+    /// This is the entry `crate::updates::shell_frame` uses when the page is domain
+    /// state, so the readings a witness compares are the routine's own, not a
+    /// caller's summary of them. Unarmed it is `probe_pixel` with no bookkeeping.
+    pub fn shell_probe_pixel(&mut self, row: u8, x_pixel: u16) -> bool {
+        let opened = self.probe_pixel(row, x_pixel);
+        if self.shell_probe.armed {
+            let addr = Self::pixel_addr(row, x_pixel);
+            let on_page = is_hires_address(addr);
+            self.shell_probe.calls += 1;
+            self.shell_probe.opened += u32::from(opened);
+            if !on_page {
+                self.shell_probe.off_page += 1;
+            }
+            self.shell_probe.fold =
+                shell_probe_fold(self.shell_probe.fold, addr, opened, self.page_digest());
+        }
+        opened
     }
 
     /// The page as bytes, for a renderer or a diff.
@@ -2770,6 +2897,59 @@ mod tests {
         assert!(probe.reached_page, "rows 186-191 are on the page");
         assert!(probe.gate_off_page, "rows 192-195 are not");
         assert!(!probe.any_gate_open(), "an unanswered gate never opens");
+    }
+
+    /// The shell probe's recorder, pinned without a machine: **each reading is folded
+    /// with the page as it stands at that reading**, so a paint between two readings of
+    /// the same cell separates their folds. An implementation that digested the page
+    /// once per routine, or read the byte but folded the answer against the entry page,
+    /// reddens this — and that is exactly the difference the shell frame is meant to
+    /// make, since `$5ECA` erases and `$5F9B` draws on the bytes the probe then reads.
+    #[test]
+    fn the_shell_probe_folds_the_page_as_it_stands_at_each_reading() {
+        let mut watched = Screen::new();
+        let (row, x) = (12u8, 77u16);
+        let addr = Screen::pixel_addr(row, x);
+        let mask = x_pixel_mask(x);
+        assert!(
+            !watched.shell_probe_pixel(row, x),
+            "a fresh page answers dark, as `and ($76),Y` does on an erased screen"
+        );
+        assert_eq!(
+            watched.shell_probe(),
+            ShellProbe::EMPTY,
+            "unarmed, the entry is a read and nothing else"
+        );
+        watched.arm_shell_probe();
+        assert!(!watched.shell_probe_pixel(row, x));
+        let dark = watched.shell_probe();
+        assert_eq!((dark.calls, dark.opened, dark.off_page), (1, 0, 0));
+        let expected = shell_probe_fold(0, addr, false, watched.page_digest());
+        assert_eq!(dark.fold, expected, "the first reading folds the dark page");
+        // Light the very cell the way the routine's draw leg does, and ask again.
+        watched.xor_draw(addr, &[mask]);
+        assert!(
+            watched.shell_probe_pixel(row, x),
+            "the probe takes bit 7 seriously, and this cell is lit"
+        );
+        let lit = watched.shell_probe();
+        assert_eq!((lit.calls, lit.opened, lit.off_page), (2, 1, 0));
+        assert_eq!(
+            lit.fold,
+            shell_probe_fold(expected, addr, true, watched.page_digest()),
+            "the second reading must fold the page **after** the paint, not the page the \
+             routine started with"
+        );
+        assert_ne!(
+            lit.fold, expected,
+            "two readings of two pages cannot fold alike"
+        );
+        watched.reset_shell_probe();
+        let reset = watched.shell_probe();
+        assert!(
+            reset.armed && reset.calls == 0 && reset.opened == 0 && reset.fold == 0,
+            "the per-ride reset zeroes the stream and stays armed"
+        );
     }
 
     /// The recorder's claim, pinned without a machine: **each reading is folded

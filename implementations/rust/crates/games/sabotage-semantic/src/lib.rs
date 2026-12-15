@@ -118,6 +118,8 @@ mod domain_shell_frame_tests;
 #[cfg(test)]
 mod domain_shell_page_tests;
 #[cfg(test)]
+mod domain_shell_probe_freshness_tests;
+#[cfg(test)]
 mod domain_shell_screenfeed_tests;
 #[cfg(test)]
 mod domain_shell_tails_tests;
