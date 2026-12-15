@@ -1,0 +1,10 @@
+# 版权卫生（2026-12-15）：原始盘镜像与破解产物一律不入库。
+# 顶部 archive/ 存放历史小游戏归档；凡盘二进制（.dsk/.po/.nib/.do/.DO/.zip）与
+# Swashbuckler 破解包（含 4am crack 转储）都在黑名单，git add -A 也不会带上。
+*.dsk
+*.po
+*.nib
+*.do
+*.DO
+*.zip
+Swashbuckler_crack/

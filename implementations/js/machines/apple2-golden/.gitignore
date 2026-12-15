@@ -1,0 +1,5 @@
+# 构建/依赖（setup_golden.sh 一键重建，勿入库）
+vendor/
+node_modules/
+build/
+*.trace.json
