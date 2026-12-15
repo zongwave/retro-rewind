@@ -83,6 +83,17 @@ const SOUND_EFFECT: u16 = 0x6cd5;
 const SOUND_STEP: u16 = 0x6cd6;
 /// `$42DA` — the bomber-phase byte, poked exactly as the wiring band does.
 const BOMBER_PHASE: u16 = 0x42da;
+/// The bomber wave's **drop budget** `$42DB` — the byte the release condition reads. The
+/// machine reaches its bomber reset at `$40C9` only when `$42DA != 0` **and** this byte has
+/// run down to zero (【P129a】), so a latch that never releases is a statement about `$42DB`.
+/// The domain exports the same byte as `DomainSnapshot::bomb_drop_counter`, so every boundary
+/// in these rides already diffs it; nothing here is a private reading.
+const BOMB_DROP_BUDGET: u16 = 0x42db;
+/// Difficulty `$42E0` — the byte the late entry at `$40DD` raises, and `$40DD` is reached only
+/// **through** the bomber reset at `$40C9` (【P129a】). So this byte reports whether a ride ever
+/// spent a wave: a ride that never empties `$42DB` never raises the difficulty either, and
+/// every shape it pins is then a shape of one single difficulty level.
+const DIFFICULTY_BYTE: u16 = 0x42e0;
 /// The idle marker the rollover parks (`$6C9D-$6C9F`).
 const IDLE: u8 = 0xff;
 /// [`sabotage_domain::SOUND_BOMBER_ROAR`], spelled out here so the transcription
@@ -899,6 +910,25 @@ struct PerturbedRide {
     /// starts waves but never sees one clear has watched a wave **start** and never watched
     /// one **end** — the exact difference between touching a wave and finishing one.
     phase_clears: u32,
+    /// 【P129a】The drop budget `$42DB` as seen at the boundary where a self-earned latch came
+    /// up. This is the input the machine's release condition reads, so it is the first number
+    /// to look at when a latch never lets go.
+    budget_at_latch: u8,
+    /// 【P129a】Lowest budget seen anywhere inside a self-earned latch run (`None` if the ride
+    /// never earned one — 0 is a real budget value, so "never sampled" has to be sayable).
+    /// Folded while the run is in progress, so a run that never ends is still covered.
+    budget_min_while_latched: Option<u8>,
+    /// 【P129a】Boundaries inside a self-earned latch where the budget had in fact reached zero
+    /// — the boundaries on which the release at `$40C9` was *permitted* and still did not
+    /// happen. Zero here means the latch never even got to the gate.
+    budget_zero_while_latched: u32,
+    /// 【P129a】The highest difficulty `$42E0` the ride ever saw, on **any** boundary. The late
+    /// entry that raises it is reachable only through the bomber reset, so this is the ride's
+    /// coverage claim about itself: 0 means the whole corpus was measured at difficulty zero.
+    difficulty_max: u8,
+    /// 【P129a】The ride frame on which the first self-earned latch came up (0 when none did):
+    /// how long a world has to survive before the game arms bombers by itself.
+    latch_frame: u32,
     /// 【P128a】Longest run of consecutive boundaries carrying a self-earned nonzero phase.
     /// Counted within one life and **whether or not the run ever ended** — on both quiet bands
     /// the measured run did not end, which is the finding, not a missing measurement. A run a
@@ -944,6 +974,18 @@ struct WaveShape {
     waves_started: u32,
     phase_clears: u32,
     longest_phase_run: u32,
+    /// 【P129a】The release condition read at the source: budget at the latch, its floor inside
+    /// the run, the boundaries where it had actually reached zero, and when the latch came up.
+    /// P128a could only say the byte never falls; these four say **why** it never got the
+    /// chance, and they are the machine's own byte, already inside the per-frame diff.
+    budget_at_latch: u8,
+    budget_min_while_latched: Option<u8>,
+    budget_zero_while_latched: u32,
+    latch_frame: u32,
+    /// 【P129a】Highest difficulty seen anywhere in the ride — the reset that raises it is the
+    /// one thing these rides never reach, so this says which difficulty level the whole corpus
+    /// of pinned shapes belongs to.
+    difficulty_max: u8,
     /// The highest phase byte seen there — `0x64` names `$4118-$411D` as the writer.
     natural_phase_peak: u8,
     /// Boundaries with a live bomber (`$42D5 != 0`).
@@ -965,6 +1007,11 @@ impl PerturbedRide {
             waves_started: self.waves_started,
             phase_clears: self.phase_clears,
             longest_phase_run: self.longest_phase_run,
+            budget_at_latch: self.budget_at_latch,
+            budget_min_while_latched: self.budget_min_while_latched,
+            budget_zero_while_latched: self.budget_zero_while_latched,
+            latch_frame: self.latch_frame,
+            difficulty_max: self.difficulty_max,
             bomber_frames: self.bomber_frames,
             bomb_frames: self.bomb_frames,
             busy_pages: self.busy_pages_compared,
@@ -1117,6 +1164,14 @@ const QUIET_WAVE_8ACE: WaveShape = WaveShape {
     waves_started: 1,
     phase_clears: 0,
     longest_phase_run: 663,
+    // 【P129a】Why the latch never lets go: the wave's drop budget `$42DB` arms at 4, spends
+    // down to 2 and **never reaches zero**, so the frame head never even permits the reset.
+    // The latch came up at ride frame 7,066 — in the ride's **second** life, not the first.
+    budget_at_latch: 4,
+    budget_min_while_latched: Some(2),
+    budget_zero_while_latched: 0,
+    latch_frame: 7_066,
+    difficulty_max: 0,
     bomber_frames: 502,
     bomb_frames: 72,
     busy_pages: 502,
@@ -1134,6 +1189,13 @@ const QUIET_WAVE_291B: WaveShape = WaveShape {
     waves_started: 1,
     phase_clears: 0,
     longest_phase_run: 432,
+    // 【P129a】Same shape on the second trajectory, one drop further spent (4 → 1) and still
+    // never empty; latch at ride frame 4,637.
+    budget_at_latch: 4,
+    budget_min_while_latched: Some(1),
+    budget_zero_while_latched: 0,
+    latch_frame: 4_637,
+    difficulty_max: 0,
     bomber_frames: 279,
     bomb_frames: 74,
     busy_pages: 279,
@@ -1272,6 +1334,15 @@ const GATES_BOMBER_291B: (u32, u32, u32, u8, u8) = (3_446, 2_814, 755, 4, 2);
 /// Not derivable from the two gate counters: on 0x8ACE 14 of these 3,842 boundaries had a
 /// falling bomb with no bomber left on screen, and on 0x291B the falling-bomb boundaries were
 /// a subset of the bomber ones, so its busy count equals its bomber count exactly.
+/// 【P129a】The highest difficulty `$42E0` each **forced** band ever saw: **zero on both**.
+/// The only writer that raises it is the late entry at `$40DD`, and that is reachable only by
+/// falling through the bomber reset at `$40C9` — so this zero is the shadow of a path that
+/// never ran, read off a byte the per-frame diff already compares. Together with
+/// `difficulty_max` on the two quiet shapes it says the reset chain has never fired on any of
+/// the four bands this file rides, quiet or forced: **the whole corpus is one difficulty**.
+const DIFFICULTY_MAX_BOMBER_8ACE: u8 = 0;
+/// 【P129a】The same reading on the second world — see [`DIFFICULTY_MAX_BOMBER_8ACE`].
+const DIFFICULTY_MAX_BOMBER_291B: u8 = 0;
 const BUSY_PAGES_BOMBER_8ACE: u32 = 3_842;
 const BUSY_PAGES_BOMBER_291B: u32 = 2_814;
 
@@ -1394,6 +1465,7 @@ fn perturb_one_life(
     // 【P128a】Length of the self-earned phase run in progress; per life, so a run a death
     // interrupts is never claimed as a wave length.
     let mut run = 0u32;
+    let mut run_min = 0xFFu8;
     loop {
         assert!(
             frame - opened < cap,
@@ -1410,6 +1482,7 @@ fn perturb_one_life(
             out.phases_poked += 1;
         }
         let gate = gates(m);
+        out.difficulty_max = out.difficulty_max.max(m.peek(DIFFICULTY_BYTE));
         // 【P128a】The wave cycle, read at the boundary and only where the harness kept its
         // hands off the byte: start, run length, and — the part no ride has ever watched —
         // the game clearing its own phase byte.
@@ -1418,9 +1491,22 @@ fn perturb_one_life(
             if phase_byte != 0 {
                 out.natural_phase += 1;
                 out.natural_phase_peak = out.natural_phase_peak.max(phase_byte);
+                let budget = m.peek(BOMB_DROP_BUDGET);
                 if run == 0 {
                     out.waves_started += 1;
+                    out.budget_at_latch = budget;
+                    out.latch_frame = frame;
+                    run_min = budget;
+                } else {
+                    run_min = run_min.min(budget);
                 }
+                if budget == 0 {
+                    out.budget_zero_while_latched += 1;
+                }
+                out.budget_min_while_latched = match out.budget_min_while_latched {
+                    None => Some(run_min),
+                    Some(best) => Some(best.min(run_min)),
+                };
                 run += 1;
                 // Recorded as it grows, not when it ends: the measurement that came back
                 // 【P128a】 is a run that **never** ended, and a longest-run that only counts
@@ -2000,6 +2086,18 @@ fn the_bomber_phase_opens_the_branches_no_bot_reaches() {
         eight.max_bombers,
         eight.max_bombs,
     );
+    // 【P129a】The shadow of the bomber reset. Forcing the phase byte at every boundary hands
+    // the frame head exactly the shape that reaches `$40C9` — a nonzero `$42DA` over an unarmed
+    // `$42DB` — and yet the byte that reset is the only writer of stays at 0 on both worlds. So
+    // "nobody has watched the phase fall back to zero" is not an artefact of only sampling that
+    // byte at boundaries: there is no reset shadow anywhere either.
+    assert_eq!(
+        eight.difficulty_max, DIFFICULTY_MAX_BOMBER_8ACE,
+        "the forced 0x8ACE band raised the difficulty to {} — that means the late entry at \
+         `$40DD` ran, i.e. the bomber reset finally fired, and every difficulty-0 reading in \
+         this file (the censuses, the latch shapes, the wave shares) needs re-measuring",
+        eight.difficulty_max
+    );
     assert_eq!(
         eight.busy_pages_compared, BUSY_PAGES_BOMBER_8ACE,
         "the number of whole-page comparisons made with a bomber or a bomb live moved: {} \
@@ -2046,6 +2144,13 @@ fn the_bomber_phase_opens_the_branches_no_bot_reaches() {
         other.bomb_frames,
         other.max_bombers,
         other.max_bombs,
+    );
+    assert_eq!(
+        other.difficulty_max, DIFFICULTY_MAX_BOMBER_291B,
+        "the forced 0x291B band raised the difficulty to {} — it was pinned at the same zero as \
+         0x8ACE, and a second world reaching the reset would break the whole-corpus-is-\
+         difficulty-0 claim",
+        other.difficulty_max
     );
     assert_eq!(
         other.busy_pages_compared, BUSY_PAGES_BOMBER_291B,
@@ -2180,5 +2285,38 @@ fn a_self_earned_phase_is_a_latch_that_never_releases() {
              latch broke into cycles, so the one-latch-per-ride reading is dead",
             quiet.natural_phase, quiet.longest_phase_run
         );
+        // 【P129a】And the reason: the release at `$40C9` is gated on the wave's drop budget
+        // running out, and it never ran out.
+        assert_eq!(
+            quiet.budget_zero_while_latched, 0,
+            "{label} let its whole drop budget run out {} times inside a self-earned latch — \
+             the bomber reset at `$40C9` became *permitted*, which no boundary of this ledger \
+             has ever seen; find out what emptied `$42DB` before this number is allowed to stay",
+            quiet.budget_zero_while_latched
+        );
+        assert!(
+            quiet.budget_min_while_latched.unwrap() < quiet.budget_at_latch,
+            "{label}'s budget floor ({:?}) is not under its arming value ({}): the wave armed \
+             and never spent a bomb, so the drop path is not what holds the latch open",
+            quiet.budget_min_while_latched,
+            quiet.budget_at_latch
+        );
+        assert_eq!(
+            quiet.difficulty_max, 0,
+            "{label} rode up to difficulty {} — the late entry at `$40DD` ran, and with it dies \
+             the claim that this ledger's whole corpus sits at difficulty 0",
+            quiet.difficulty_max
+        );
     }
+    // The whole-file reading in one expression: the four bands ride 33,869 boundaries between
+    // them and not one of them ever reached the bomber reset.
+    assert_eq!(
+        QUIET_WAVE_8ACE.difficulty_max
+            + QUIET_WAVE_291B.difficulty_max
+            + DIFFICULTY_MAX_BOMBER_8ACE
+            + DIFFICULTY_MAX_BOMBER_291B,
+        0,
+        "some band in this file finally reached the bomber reset — re-read the difficulty-0 \
+         corpus claim in the §5-A debt list before trusting any pinned census"
+    );
 }
