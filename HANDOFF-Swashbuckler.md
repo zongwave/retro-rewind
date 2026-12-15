@@ -670,3 +670,31 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
   转录与 mem.bin 逐字节核对一致）。
 - **写域**：`js/game.js`（2 行初值+注释）+ 本段 HANDOFF + p27 证据目录；archive crack.dsk 已 gitignore 不入库。
 - **提交**：sab_commit.sh —— game.js + p27 证据 4 件 + HANDOFF-Swashbuckler.md（本段）。
+
+## 15y. 新会话复核：D-move 310 判定 + P26/P27 + README 双翼独立复核全绿，磁盘==origin/main（2026-12-15 本会话）✅
+- **接管语境**：接 §15x 后新起（不 resume）。先贴 pwd+git log 自证（见会话回复）。写域（swashbuckler_js 子树
+  + HANDOFF）磁盘 blob 与 origin/main 逐字节一致——本地 main 停在 680a1c1 属既有落后，M/?? 为同 blob 显示差；
+  origin/main 最新 swash 提交 d2cb6d5（P27），其后为 DD2 P5b97 90e417c 等非本支线提交。
+- **§15o 分叉复核（判脚本 p25_recount.js 复跑 exit 0，裁断按 §15o 决断树）**：RAW diff=310 → 按非线性
+  HGR 映射重清实体列(c9-15/17-23/32-37)后**背景差异=0/8192（不是 310）** → <310 档走"查左人形" → c9-15
+  列带差异=0（排除左人形）→ 310 全在 y64-127 实体带 c17-23(玩家134)+c32-37(右敌176)、方向全 idle 有值/
+  D 侧 0x00、512 空洞两文件全等 ⇒ **310=进实战首帧 f0 空带帧位差（抓帧帧号伪影），跨 run 采集差解释成立，
+  非渲染 bug、非左人形**（与 §15q/15u/15v/15w 判定逐字一致）。
+- **p27_compare.js（正式对拍 exit 0）**：D-move renderHires **0/8192**（df1==f1、df3==f3、df4..df10==f5..f11、
+  稳定帧 df11..13==f11，9 帧断言+3 稳定帧）+ **idle 28/28 全字段逐帧全等**（恒异字段无，$09C8/$09C9 残值
+  对齐在位）；golden sha 与归档逐项吻合（f0=70a14c2e…/f1=e6f65360…/f3=b42f7ba1…/f5=f11=a85f6d67…）。
+- **zp_page_audit.js（exit 0）**：页0 数据层建模字段 **5/8 逐帧字节对齐**（$4E/$E8/$00E9/$ED/$FE），
+  3 惯性差（$E3 bit7/$EB/$EC）+5 未建模（$EF/$F9/$FB/$FC/$FD）为记录性缺口、不参与渲染 ⇒ PASS。
+- **README 双翼（用户任务：右帧换"左右两侧都有敌人进攻"）**：scan_wing.js 复跑 **f=2262 首选**
+  （ed20 rr28 ll12 dR8=dL8、rp0x11 lp0x19 pp0x08、双活无低位）；`docs/games/swashbuckler.png`
+  blob=**620ca086f…** == origin/main 同 blob（568×192）；独立像素复核右半**三簇亮绿
+  [379-406]mass=496 / [441-470]mass=454 / [509-537]mass=491，簇间距≥34px 无粘连** ⇒
+  "左敌进攻/玩家居中/右敌进攻"双翼夹击成立；左半标题页独立渲染；README.md 亦与 origin/main 同 blob。
+- **回归门全绿**：`_smoke` PASS hash=**a779d9c3**、`_flowsim` PASS（含低位生物贴脸四条）、`_fx` PASS、
+  `_tone` [5,2]、`_bot` 27 runs 0 掉命。
+- **open 项（维持 §15x 遗留 #3）**：低位生物贴脸钳位 golden 帧 e2e 待办——捕获设施已解封（archive
+  crack.dsk + build-run.js src/swash_record.ts 在位），需构造"贴脸场景"确定性 tape 另开会话做；
+  本批仅复核、零引擎改动。下一棒不必复跑本文列出的脚本（结果即本节）。
+- **/tmp 处置**：本批复核纯只读，无自建 scratch；未触碰他人运行物。
+- **写域**：仅 HANDOFF-Swashbuckler.md；引擎/证据/README 均零改动。
+- **提交**：sab_commit.sh —— 本段（HANDOFF-Swashbuckler.md）。
