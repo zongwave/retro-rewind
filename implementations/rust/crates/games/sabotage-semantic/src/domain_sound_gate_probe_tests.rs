@@ -931,7 +931,9 @@ fn perturbed_pair_ride(seed: u16, mispark: bool) -> PerturbedRide {
             &mut out,
         );
         if life + 1 < LIFE_CAPS.len() {
-            frame = cross_the_boundary(&mut m, &mut game, &mut state, frame, seed, &mut tap);
+            frame = cross_the_boundary(
+                &mut m, &mut game, &mut latch, &mut state, frame, seed, &mut tap,
+            );
         }
     }
     out.targets_seen = out.fired.iter().filter(|&&hits| hits > 0).count();

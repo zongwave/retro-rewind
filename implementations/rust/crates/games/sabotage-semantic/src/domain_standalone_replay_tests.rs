@@ -35,8 +35,8 @@
 use crate::domain_ground_band_tests::page_of;
 use crate::domain_opening_tests::domain_opening_seeded;
 use crate::domain_survival_bot_tests::{
-    bot_life_to_death, bot_ride_frame, cross_the_boundary, sound_of, start_a_bot_ride, FrameTruth,
-    RideTap,
+    bot_life_to_death, bot_ride_frame, cross_the_boundary, sound_of, start_a_bot_ride, BotPolicy,
+    FrameTruth, RideTap,
 };
 use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
 use sabotage_domain::{
@@ -215,7 +215,15 @@ fn four_lives_then_replay(seed: u16, floor1: u32, floor2: u32, floor3: u32) -> (
         12_000,
         &mut recorder,
     );
-    let frame = cross_the_boundary(&mut m, &mut game, &mut state, frame, seed, &mut recorder);
+    let frame = cross_the_boundary(
+        &mut m,
+        &mut game,
+        &mut latch,
+        &mut state,
+        frame,
+        seed,
+        &mut recorder,
+    );
     let (death2, frame) = bot_life_to_death(
         &mut m,
         &mut game,
@@ -228,7 +236,15 @@ fn four_lives_then_replay(seed: u16, floor1: u32, floor2: u32, floor3: u32) -> (
         60_000,
         &mut recorder,
     );
-    let frame = cross_the_boundary(&mut m, &mut game, &mut state, frame, seed, &mut recorder);
+    let frame = cross_the_boundary(
+        &mut m,
+        &mut game,
+        &mut latch,
+        &mut state,
+        frame,
+        seed,
+        &mut recorder,
+    );
     let (death3, frame) = bot_life_to_death(
         &mut m,
         &mut game,
@@ -241,7 +257,15 @@ fn four_lives_then_replay(seed: u16, floor1: u32, floor2: u32, floor3: u32) -> (
         60_000,
         &mut recorder,
     );
-    let mut frame = cross_the_boundary(&mut m, &mut game, &mut state, frame, seed, &mut recorder);
+    let mut frame = cross_the_boundary(
+        &mut m,
+        &mut game,
+        &mut latch,
+        &mut state,
+        frame,
+        seed,
+        &mut recorder,
+    );
     // Life four: a short ride, allowed to end early — a fourth latch at the
     // tail of the stream is a legal ending (the replay meets it via
     // diff_fields on restart_pending, not via a fixed "still waiting" claim).
@@ -274,140 +298,20 @@ fn four_lives_then_replay(seed: u16, floor1: u32, floor2: u32, floor3: u32) -> (
         boundaries
     );
 
-    // ---- Phase B: no machine, only inputs and hashes. The session is built
-    // the way the ridden one was built — from the plain attract high score and
-    // the boot seed, through the domain's own opening constructor — so it
-    // carries the authored text page too, and the recorded text truth has a
-    // domain side to meet.
-    let mut replay = domain_opening_seeded(attract.high_score, seed);
-    assert_eq!(
-        replay.page().page(),
-        opening_page.as_slice(),
-        "the replayed session did not even open on the machine's opening page"
-    );
-    let mut pending_seen = false;
-    let mut replays = 0usize;
-    // 【P118a】The speaker axis of the replayed session: totals the machine-free
-    // run predicted on the boundaries the ride byte-compared, plus the count of
-    // boundaries that made any sound at all. Compared per frame below; these
-    // totals are only for the report line.
-    let mut replay_spkr_reads = 0u64;
-    let mut replay_spkr_boundaries = 0usize;
-    for (index, recorded) in recorder.frames.iter().enumerate() {
-        match recorded.tick {
-            Some(input) => {
-                replay.tick(input);
-                if replay.snapshot().restart_pending {
-                    pending_seen = true;
-                    if recorded.page_bytes.is_some() {
-                        // An ordinary frame may carry the death's partial page;
-                        // the ride only records truth on asserted frames, and a
-                        // tick that raised the latch left MAIN, so it carries none.
-                        panic!(
-                            "replay frame {index}: the latch raised on an ordinary frame that carried truth"
-                        );
-                    }
-                }
-            }
-            None => {
-                assert!(
-                    pending_seen,
-                    "replay frame {index}: a restart arrived without the domain ever raising restart_pending"
-                );
-                let outcome = replay.restart_frame(
-                    RestartInput {
-                        keyboard: 0xd9,
-                        paddle_counts: [0, 0],
-                    },
-                    LATE_ENTRY_LATCH,
-                    quiet_input(),
-                );
-                assert_eq!(
-                    outcome,
-                    RestartOutcome::Restarted,
-                    "replay frame {index}: the standalone session refused the recorded restart"
-                );
-                pending_seen = false;
-                replays += 1;
-            }
-        }
-        if let Some(recorded_page) = &recorded.page_bytes {
-            let tag = format!("replay frame {index}");
-            assert_page_truth(replay.page().page(), recorded_page.as_slice(), &tag);
-            let printed = replay
-                .text()
-                .unwrap_or_else(|| panic!("{tag}: the replay lost its text page"));
-            let shown = printed.displayed();
-            let recorded_text = recorded.text.as_ref().expect("truth frames carry text");
-            assert_text_truth(&shown, recorded_text.as_slice(), &tag);
-            assert_eq!(
-                sound_of(replay.snapshot()),
-                recorded.sound.expect("truth frames carry sound"),
-                "replay frame {index}: the machine-free session's sound words moved off the machine's"
-            );
-            let shown_spkr = replay.frame_sound().map(|sound| sound.spkr_reads());
-            assert_spkr_truth(shown_spkr, recorded.spkr_reads, &tag);
-            if let Some(reads) = shown_spkr {
-                replay_spkr_reads += reads;
-                replay_spkr_boundaries += usize::from(reads > 0);
-            }
-        }
-    }
-    assert_eq!(
-        replays, 3,
-        "seed {seed:#06x}: the replay re-opened {} lives",
-        replays
-    );
-    // Every recorded frame carries the byte truth except the frames that left
-    // MAIN — one per life, the frame whose machine half-frame the ride could not
-    // claim. Naming that ceiling keeps "byte-compared" honest: it is every frame
-    // the ride asserted, not a sample of them.
-    let byte_compared = recorder
-        .frames
-        .iter()
-        .filter(|recorded| recorded.page_bytes.is_some())
-        .count();
-    let unrecorded = recorder.frames.len() - byte_compared;
-    assert!(
-        unrecorded <= 4,
-        "seed {seed:#06x}: {} recorded frames carry no truth, more than the one per life that leaves MAIN",
-        unrecorded
-    );
-    // A speaker leg that predicted nothing everywhere would pass every
-    // comparison above by accident. The ride's own shape (P114a: about 97% of
-    // boundaries strobe at all) says that is not what this stream looks like, so
-    // demand more than half before the report line is allowed to boast about it.
-    assert!(
-        replay_spkr_boundaries * 2 > byte_compared,
-        "seed {seed:#06x}: only {}/{} byte-compared boundaries made a sound — the \
-         speaker leg of this replay is too quiet to have been tested",
-        replay_spkr_boundaries,
-        byte_compared,
-    );
-    println!(
-        "seed {seed:#06x}: rode deaths at {death1}/{death2}/{death3}{}; replayed {} frame boundaries with no machine, {} restarts, {byte_compared} of them byte-compared on all {} page bytes and all {} text cells plus the speaker axis ({replay_spkr_boundaries} of them sounding, {replay_spkr_reads} reads predicted by the session alone) ({unrecorded} death frames carry no truth by design), final score {:?}",
+    let report = format!(
+        "seed {seed:#06x}: rode deaths at {death1}/{death2}/{death3}{}",
         fourth_exit
             .map(|d| format!(" with life four ending at {d}"))
             .unwrap_or_default(),
-        recorder.frames.len(),
-        replays,
-        HIRES_PAGE_SIZE,
-        DISPLAYED_CELLS,
-        replay.snapshot().score
     );
-    println!(
-        "seed {seed:#06x}: text axis closed {} boundaries as a two-sided prediction          (domain's own 960 cells against the board's), {} with no page mounted",
-        state.text.predicted, state.text.pageless
-    );
-    // The ridden session and the machine-free session end as the same state:
-    // the ride's final snapshot is the one the machine cross-checked every
-    // frame, so field equality here is transitively machine equality. The
-    // comparison is the ride's own `diff_fields`, so it asks exactly the
-    // fields the ride ever claimed — no more.
-    let diffs = diff_fields(game.snapshot(), replay.snapshot());
-    assert!(
-        diffs.is_empty(),
-        "the replay ended somewhere else: {diffs:?}"
+    let (replay_spkr_boundaries, replay_spkr_reads) = replay_the_stream(
+        seed,
+        &attract,
+        opening_page.as_slice(),
+        &recorder,
+        game.snapshot(),
+        3,
+        &report,
     );
     // 【P120a】The text axis of this ride was a **prediction**, not a watch, at every
     // single boundary: the session mounted a printout from its opening frame, so the
@@ -421,6 +325,10 @@ fn four_lives_then_replay(seed: u16, floor1: u32, floor2: u32, floor3: u32) -> (
         "seed {seed:#06x}: {}/{} of this ride's boundaries were closed with no printout          mounted, so the text axis there was a one-sided watch, not a prediction",
         state.text.pageless,
         state.text.predicted + state.text.pageless,
+    );
+    println!(
+        "seed {seed:#06x}: text axis closed {} boundaries as a two-sided prediction          (domain's own 960 cells against the board's), {} with no page mounted",
+        state.text.predicted, state.text.pageless
     );
     (
         replay_spkr_boundaries,
@@ -578,4 +486,315 @@ fn the_byte_level_truth_comparison_bites() {
         "the speaker report did not say which side ran no frame body: {spkr_missing}"
     );
     println!("byte comparison bites: page names 0x3234, text names row 3 column 7, speaker names 31 against 30");
+}
+
+/// Phase B on its own: **no machine, only the recorded inputs and the recorded truth
+/// images**. Extracted in P121a so a second policy can push its own stream through the
+/// same machine-free contract instead of the replay being welded to one ride — every
+/// replay number the ledger prints comes out of here.
+///
+/// `crossings` is how many restart frames the stream carries (the ledger rides three; a
+/// shorter stream rides fewer), `report` prefixes the report line so a reader knows
+/// which policy and seed produced the stream, and `ridden` is the session the machine
+/// cross-checked frame by frame — the machine-free session has to land on that state.
+fn replay_the_stream(
+    seed: u16,
+    attract: &DomainSnapshot,
+    opening_page: &[u8],
+    recorder: &Recorder,
+    ridden: &DomainSnapshot,
+    crossings: usize,
+    report: &str,
+) -> (usize, u64) {
+    // ---- Phase B: no machine, only inputs and hashes. The session is built
+    // the way the ridden one was built — from the plain attract high score and
+    // the boot seed, through the domain's own opening constructor — so it
+    // carries the authored text page too, and the recorded text truth has a
+    // domain side to meet.
+    let mut replay = domain_opening_seeded(attract.high_score, seed);
+    assert_eq!(
+        replay.page().page(),
+        opening_page,
+        "the replayed session did not even open on the machine's opening page"
+    );
+    let mut pending_seen = false;
+    let mut replays = 0usize;
+    // 【P118a】The speaker axis of the replayed session: totals the machine-free
+    // run predicted on the boundaries the ride byte-compared, plus the count of
+    // boundaries that made any sound at all. Compared per frame below; these
+    // totals are only for the report line.
+    let mut replay_spkr_reads = 0u64;
+    let mut replay_spkr_boundaries = 0usize;
+    for (index, recorded) in recorder.frames.iter().enumerate() {
+        match recorded.tick {
+            Some(input) => {
+                replay.tick(input);
+                if replay.snapshot().restart_pending {
+                    pending_seen = true;
+                    if recorded.page_bytes.is_some() {
+                        // An ordinary frame may carry the death's partial page;
+                        // the ride only records truth on asserted frames, and a
+                        // tick that raised the latch left MAIN, so it carries none.
+                        panic!(
+                            "replay frame {index}: the latch raised on an ordinary frame that carried truth"
+                        );
+                    }
+                }
+            }
+            None => {
+                assert!(
+                    pending_seen,
+                    "replay frame {index}: a restart arrived without the domain ever raising restart_pending"
+                );
+                let outcome = replay.restart_frame(
+                    RestartInput {
+                        keyboard: 0xd9,
+                        paddle_counts: [0, 0],
+                    },
+                    LATE_ENTRY_LATCH,
+                    quiet_input(),
+                );
+                assert_eq!(
+                    outcome,
+                    RestartOutcome::Restarted,
+                    "replay frame {index}: the standalone session refused the recorded restart"
+                );
+                pending_seen = false;
+                replays += 1;
+            }
+        }
+        if let Some(recorded_page) = &recorded.page_bytes {
+            let tag = format!("replay frame {index}");
+            assert_page_truth(replay.page().page(), recorded_page.as_slice(), &tag);
+            let printed = replay
+                .text()
+                .unwrap_or_else(|| panic!("{tag}: the replay lost its text page"));
+            let shown = printed.displayed();
+            let recorded_text = recorded.text.as_ref().expect("truth frames carry text");
+            assert_text_truth(&shown, recorded_text.as_slice(), &tag);
+            assert_eq!(
+                sound_of(replay.snapshot()),
+                recorded.sound.expect("truth frames carry sound"),
+                "replay frame {index}: the machine-free session's sound words moved off the machine's"
+            );
+            let shown_spkr = replay.frame_sound().map(|sound| sound.spkr_reads());
+            assert_spkr_truth(shown_spkr, recorded.spkr_reads, &tag);
+            if let Some(reads) = shown_spkr {
+                replay_spkr_reads += reads;
+                replay_spkr_boundaries += usize::from(reads > 0);
+            }
+        }
+    }
+    assert_eq!(
+        replays, crossings,
+        "seed {seed:#06x}: the replay re-opened {} lives, the ride crossed {crossings}",
+        replays
+    );
+    // Every recorded frame carries the byte truth except the frames that left
+    // MAIN — one per life, the frame whose machine half-frame the ride could not
+    // claim. Naming that ceiling keeps "byte-compared" honest: it is every frame
+    // the ride asserted, not a sample of them.
+    let byte_compared = recorder
+        .frames
+        .iter()
+        .filter(|recorded| recorded.page_bytes.is_some())
+        .count();
+    let unrecorded = recorder.frames.len() - byte_compared;
+    assert!(
+        unrecorded <= crossings + 1,
+        "seed {seed:#06x}: {} recorded frames carry no truth, more than the one per life that leaves MAIN",
+        unrecorded
+    );
+    // A speaker leg that predicted nothing everywhere would pass every
+    // comparison above by accident. The ride's own shape (P114a: about 97% of
+    // boundaries strobe at all) says that is not what this stream looks like, so
+    // demand more than half before the report line is allowed to boast about it.
+    assert!(
+        replay_spkr_boundaries * 2 > byte_compared,
+        "seed {seed:#06x}: only {}/{} byte-compared boundaries made a sound — the \
+         speaker leg of this replay is too quiet to have been tested",
+        replay_spkr_boundaries,
+        byte_compared,
+    );
+    println!(
+        "{report}: replayed {} frame boundaries with no machine, {replays} restarts, \
+         {byte_compared} of them byte-compared on all {} page bytes and all {} text cells plus \
+         the speaker axis ({replay_spkr_boundaries} of them sounding, {replay_spkr_reads} reads \
+         predicted by the session alone) ({unrecorded} death frames carry no truth by design), \
+         final score {:?}",
+        recorder.frames.len(),
+        HIRES_PAGE_SIZE,
+        DISPLAYED_CELLS,
+        replay.snapshot().score
+    );
+    // The ridden session and the machine-free session end as the same state:
+    // the ride's final snapshot is the one the machine cross-checked every
+    // frame, so field equality here is transitively machine equality. The
+    // comparison is the ride's own `diff_fields`, so it asks exactly the
+    // fields the ride ever claimed — no more.
+    let diffs = diff_fields(ridden, replay.snapshot());
+    assert!(
+        diffs.is_empty(),
+        "the replay ended somewhere else: {diffs:?}"
+    );
+    (replay_spkr_boundaries, replay_spkr_reads)
+}
+
+/// 【P121a】The byte-level contract with a **second policy** in the loop.
+///
+/// Everything in this file until now was measured with one policy — the shipped
+/// cadence-and-sweep — so the honest reading of "68,366 boundaries replayed with
+/// no machine" was "…for the one world that policy happens to build". This ride
+/// puts [`BotPolicy::Spray`] (tuning-ledger row 0: pull the trigger on cadence,
+/// **never** steer, and no hands-off rule for the explode countdown) through the
+/// identical machinery: the same [`bot_ride_frame`] per frame against the board,
+/// the same recorder, and then [`replay_the_stream`] with the machine never
+/// stepped again.
+///
+/// The point is not that spray play survives — it dies far earlier, which is
+/// exactly why it reaches a *different* world: different spawn draws, different
+/// shell schedules, different frames where the gun explodes in the player's
+/// hand. If a contract only closes for the policy it was tuned under, it is a
+/// recording, not a model.
+/// 【P121a】The spray ride's own shape, pinned exactly the way the five-seed
+/// ledger pins its speaker and text shapes. Measured on this batch's run: three
+/// deaths at 938/1,776/2,872 (against the shipped cadence's 2,426/7,729/12,144 on
+/// the same seed — the worse policy really does die 2.6脳 faster), 2,870 recorded
+/// boundaries of which 2,867 carry truth, and a machine-free session that handed
+/// itself 93,467 `$C030` reads over 2,573 sounding boundaries.
+///
+/// Pinning a *worse* player's numbers matters more than pinning the good one's:
+/// these frames are a different world (different spawn draws, the gun exploding in
+/// the player's hand at different moments, a saboteur that never moves the barrel),
+/// so a regression that only shows up off the tuned trajectory has somewhere to be
+/// caught.
+const SPRAY_SHAPE: ([u32; 3], usize, (usize, u64), u64) =
+    ([938, 1_776, 2_872], 2_870, (2_573, 93_467), 2_873);
+
+#[test]
+#[ignore = "second-policy ride: three lives on the board with the spray shape, then standalone"]
+fn a_second_policy_rides_the_contract_and_replays_with_no_machine() {
+    let seed = 0x8ACEu16;
+    let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(seed);
+    let attract: DomainSnapshot = m.domain_snapshot();
+    let opening_page = page_of(&m);
+    // The seam: nothing else about the ride changes.
+    state.policy = BotPolicy::Spray;
+    let mut recorder = Recorder::default();
+
+    let (death1, frame) = bot_life_to_death(
+        &mut m,
+        &mut game,
+        &mut latch,
+        &mut history,
+        &mut state,
+        0,
+        seed,
+        600,
+        12_000,
+        &mut recorder,
+    );
+    let frame = cross_the_boundary(
+        &mut m,
+        &mut game,
+        &mut latch,
+        &mut state,
+        frame,
+        seed,
+        &mut recorder,
+    );
+    let (death2, frame) = bot_life_to_death(
+        &mut m,
+        &mut game,
+        &mut latch,
+        &mut history,
+        &mut state,
+        frame,
+        seed,
+        1_400,
+        60_000,
+        &mut recorder,
+    );
+    let frame = cross_the_boundary(
+        &mut m,
+        &mut game,
+        &mut latch,
+        &mut state,
+        frame,
+        seed,
+        &mut recorder,
+    );
+    let (death3, frame) = bot_life_to_death(
+        &mut m,
+        &mut game,
+        &mut latch,
+        &mut history,
+        &mut state,
+        frame,
+        seed,
+        2_200,
+        60_000,
+        &mut recorder,
+    );
+    let _frame = cross_the_boundary(
+        &mut m,
+        &mut game,
+        &mut latch,
+        &mut state,
+        frame,
+        seed,
+        &mut recorder,
+    );
+
+    let report = format!(
+        "seed {seed:#06x} riding {:?}: rode deaths at {death1}/{death2}/{death3}",
+        state.policy,
+    );
+    let (boundaries, reads) = replay_the_stream(
+        seed,
+        &attract,
+        opening_page.as_slice(),
+        &recorder,
+        game.snapshot(),
+        3,
+        &report,
+    );
+    assert_eq!(
+        state.text.pageless,
+        0,
+        "the spray ride closed {}/{} boundaries with no printout mounted, so its text axis \
+         was a one-sided watch there",
+        state.text.pageless,
+        state.text.predicted + state.text.pageless,
+    );
+    let (death_pin, boundaries_pin, (sounding_pin, reads_pin), text_pin) = SPRAY_SHAPE;
+    assert_eq!(
+        [death1, death2, death3],
+        death_pin,
+        "the spray ride's deaths moved: measured {death1}/{death2}/{death3}"
+    );
+    assert_eq!(
+        recorder.frames.len(),
+        boundaries_pin,
+        "the spray ride recorded {} boundaries, not the pinned {boundaries_pin}",
+        recorder.frames.len(),
+    );
+    assert_eq!(
+        (boundaries, reads),
+        (sounding_pin, reads_pin),
+        "the machine-free spray session predicted {boundaries} sounding boundaries and \
+         {reads} reads, not the pinned {sounding_pin}/{reads_pin}"
+    );
+    assert_eq!(
+        state.text.predicted, text_pin,
+        "the spray ride's text axis closed {} boundaries as a prediction, not the pinned \
+         {text_pin}",
+        state.text.predicted,
+    );
+    println!(
+        "spray ride shape: deaths {death1}/{death2}/{death3} · {} boundaries replayed · \
+         speaker {boundaries}/{reads} · text predictions {} (all of it pinned in SPRAY_SHAPE)",
+        recorder.frames.len(),
+        state.text.predicted,
+    );
 }

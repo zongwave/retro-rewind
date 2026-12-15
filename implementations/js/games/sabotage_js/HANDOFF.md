@@ -1,5 +1,17 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## P121a（本批）：第二条策略骑上同一份逐字节契约——顺带量出**跨死亡边界时设备模型落后于设备本身**
+
+- 欠账原文（§5-A 判定句）：**广度**＝"复放 5 种子 1 策略四命、扰动带 1 条轨迹三命"。本批动**策略**那一维，不动种子那一维。
+- 接缝：`BotPolicy { Cadenced（缺省）| Spray }` ＋ `RideState.policy`，`bot_ride_frame` 从此问 `state.policy.decide(...)`，不再直接问自由函数 `decide`（此前策略是焊死在骑乘体里的，别的形状只能在 `bot_ride_variant` 那个不带任何判据的一次性循环里量）。`Spray` ＝调参台账第 0 行：按节律扣扳机、**完全不转向**、爆炸倒数期间也不停手。扳机键 `0x20` 具名 `SHELL_KEY`。
+- ★**第一跑就红，而且红得有货**：`frame 1780: the device ports did not hand over the byte the latch predicts`，机器 `$59`、模型 `$20`。根因不在策略，在**记账**：`cross_the_boundary` 自己在 `$4044` 按键循环上按了重启键 `'Y'`，而设备的锁存规则是"按下写 `key|$80`，读或写 `$C010` 花掉 bit7，此后那个字节一直是裸 ASCII"——设备停在 `$59`，`Latch` 却还记着弹道上最后一发 `$20`。**缺省策略看不见这条**：它跨完界的下一帧必然再按一个键，陈旧值在"被喂给 `Game::tick`"之前一帧就被覆盖掉——P120a 之前 499 条全绿正是这件事的账本证据（没有 settle、也没有边界断言的状态就是 P120a 的状态）。**第一条会跨自己的死亡边界 idle 的策略一上来就撞上骑乘自己的设备断言。**
+- 修法：`Latch::settle_after_harness_key(ascii)` 把设备刚拿到的字节交还给模型，并在**当下**与设备对账（新断言就在重启键那一帧之后）；`cross_the_boundary` 因此多一个 `latch: &mut Latch` 形参（9 个调用点跟着改）。
+- 证了：① **spray 三命 938/1,776/2,872**（同种子缺省策略是 2,426/7,729/12,144——更差的玩法确实早死 2.6 倍），2,870 个记录边界里 2,867 个逐字节（页 8,192 ＋ 文本 960 ＋ 扬声器读数），**无模拟器复放**自算 2,573 个发声边界／**93,467** 笔 `$C030`、文本双边预测 2,873，`pageless` 仍是 0——五件全部钉进 `SPRAY_SHAPE`；② 模型证人 `the_latch_rests_on_the_key_the_harness_pressed_last`：按下帧 `$A0`、idle 帧 `$20`、跨界后 `$59`、再按又回 `$A0`；③ **变异证人**（跑完还原并 `touch`）：把 `settle` 掏空 ⇒ 模型证人红、spray 红且报 `device handed over 59 while the latch model predicted 20`、缺省三命骑乘也红（新的边界断言比"喂给域的字节"更严，它要求跨界那一刻模型就等於设备）；④ **缺省策略一字未动**：五条复放流死亡帧 2426/7729/12144 等十五个读数、`SPEAKER_SHAPE` 五对、`TEXT_PREDICTED_SHAPE` 合计 **68,381** 全部逐字复算（152.55 s），domain **388**、semantic **500 passed／22 ignored**、fmt 干净、clippy 仍只有那条已允许的 `frame is used as a loop counter`（行号移到 `:273`）。
+- ★**口径新增（本批实得，值得所有 harness 记住）**：模型不是"策略的记忆"，是**设备的记忆**。harness 每按一个键都必须告诉模型，哪怕那个键是策略看不见的（重启键，以后的按钮）。否则陈旧值不会立刻红，它会等到某个 idle 帧才爆，而那时红的是策略，不是记账。
+- 没证：**残差一分未减**——本批零规则改动，`PIN_FINAL_STATE`（`7,318,575,651_520_553_909`）未重钉；`Spray` 只是**更差的玩家**，不是新的规则路径（它不引入新画手、新写手或新分支），广度剩下的那一维是**种子与轨迹**（扰动带仍 0x8ACE 一条）；`spkr_toggles` 逐笔时序、录像瘦身两条欠账原样。
+- 跨线口径随记：fuzz 录像工具链（`tape.js`/`setup_golden.sh`）已由 swashbuckler 线抬到共享层 `implementations/js/machines/apple2-golden/`（仓库内唯一源，远端 648ab3e）；sabotage 侧 `a2_golden.ts`/`a2_xcheck.js`/`coverage.js` 的 `loadTape` 改引相对路径，本文件里的两处路径口径已随其更新（本批实测：Rust 门禁与该移动零交集，domain 388／semantic 500 原样）；原始盘与 sabotage 本地 vendor（gitignored）照旧不入库。
+- 处置登记（此前承诺）：`implementations/js/games/sabotage_js/workshop/_t_ws.ts`（3 行 console.log 探针，12-03 起未跟踪）**明确不入库**，每批推送清单里显式排除，不做删除（它可能是下次取证的起点）。
+
 ## P120a（本批）：文本页从"边界之间没动过"升级为**域侧事件**——长程骑乘 68,381 个文本边界全是双边预测，0 个无页边界
 
 - 欠账原文（台账 §5-A 第 2 条）：`生命内文本不重印沿用 P83a 结论：骑乘侧对文本页只断言"与上一边界相同"，机器真在中途改文本时它会报警（P107a 起复放侧还能报出第一个不同的格），但"文本被中途改写"仍未被当成一种可追踪事件建模`。本批先量清楚这条欠账到底还剩多少肉，再把它关到能关的地方：`TextAxis::boundary` 早就在**域侧挂着打印件**时逐格比两侧（`game.text()` 是 `Some` 就走双边），只有一处例外——`Game::new` 中途收养的会话没页可挂，那一格才退化成"机器与上一边界相同"。而所有长程骑乘都自己开第一帧（`start_a_bot_ride` → `Game::opening`），所以那条退化路径**在账本里从没走过**：本批把它从"读代码才知道"变成钉住的读数。

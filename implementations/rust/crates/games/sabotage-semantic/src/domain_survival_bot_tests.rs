@@ -86,6 +86,10 @@ const UP_ANGLE: i32 = 28;
 /// angle, not by the key cap.
 const KEY_RAISE: u8 = 0x44;
 const KEY_LOWER: u8 = 0x46;
+/// The trigger itself: `$4044` reads space (`$20`) as the fire key, and
+/// `fire_shell_step` charges one point for every strobe of it — so the key is
+/// named by what it buys, not by the key cap.
+pub(crate) const SHELL_KEY: u8 = 0x20;
 /// Trigger cooldown in frames. With the decrement-then-test in [`decide`] this
 /// makes the volley strobe **every second frame** (fire, steer, fire, steer,
 /// …), which the variant sweep measured as the survivor: sparser and denser
@@ -183,6 +187,27 @@ impl Latch {
         self.strobe_pending = true;
     }
 
+    /// 【P121a】The harness pressed a key the **policy** never issued: the restart
+    /// `'Y'` a death boundary types at the `$4044` key loop. Nothing in the model
+    /// knew, so the latch kept predicting the bot's last command while the device
+    /// had moved on to the byte it was actually shown.
+    ///
+    /// The device's own rule (`$C000`/`$C010` on the bus): a press writes `key | $80`,
+    /// and reading `$C010` — or writing it — spends bit 7; nothing else changes the
+    /// byte. So after a crossing the resting byte is the released `'Y'`, and that is
+    /// the byte the next frame has to be played with, not the volley key.
+    ///
+    /// A policy that presses a key on **every** frame after a restart never notices:
+    /// [`decide`] re-issues before the byte is read, so a stale resting value is
+    /// overwritten one frame early and the domain is never fed it. That is what made
+    /// this a latent gap in the harness rather than a failing test — the first policy
+    /// that goes idle across its own restart ([`BotPolicy::Spray`]) walks straight
+    /// into it, and this line is what it found.
+    pub(crate) fn settle_after_harness_key(&mut self, ascii: u8) {
+        self.command = ascii;
+        self.strobe_pending = false;
+    }
+
     pub(crate) fn input(&self) -> GunInput {
         let keyboard = if self.strobe_pending {
             0x80 | self.command
@@ -218,12 +243,94 @@ pub(crate) fn decide(view: &BotView, history: &mut BotHistory, frame: u32) -> Op
     }
     if history.fire_cooldown == 0 {
         history.fire_cooldown = FIRE_COOLDOWN;
-        return Some(0x20);
+        return Some(SHELL_KEY);
     }
     Some(match (frame / SWEEP_QUARTER) % 4 {
         0 | 1 => KEY_LOWER,
         _ => KEY_RAISE,
     })
+}
+
+/// What the device model owes the device on a frame the policy does not press.
+///
+/// Three readings of one latch, no machine needed: a press answers `$C000` as the
+/// key with bit 7 set (`$A0` = space, strobed), the next frame answers it bare, and
+/// after the harness presses the restart `'Y'` the resting byte is `'Y'` — **not**
+/// the volley key the bot last issued. That last one is what a policy that idles
+/// across a restart gets fed, and it is the byte the board actually reads:
+/// [`cross_the_boundary`] checks it against the device at every crossing.
+#[test]
+fn the_latch_rests_on_the_key_the_harness_pressed_last() {
+    let mut latch = Latch::new(b'Y');
+    latch.issue(SHELL_KEY);
+    assert_eq!(
+        latch.input().keyboard,
+        SHELL_KEY | 0x80,
+        "the issue frame must hand over the strobed key"
+    );
+    latch.advance();
+    assert_eq!(
+        latch.input().keyboard,
+        SHELL_KEY,
+        "an idle frame rests on the last key the policy issued"
+    );
+    // The crossing presses `'Y'` at the key loop; the policy never sees that press.
+    latch.settle_after_harness_key(b'Y');
+    assert_eq!(
+        latch.input().keyboard,
+        b'Y',
+        "after a crossing the resting byte must follow the device, not the volley"
+    );
+    // And a policy key issued after the settle wins again, strobed as usual.
+    latch.issue(SHELL_KEY);
+    assert_eq!(latch.input().keyboard, SHELL_KEY | 0x80);
+}
+
+/// 【P121a】A **policy shape** a ride can be played with — the variant sweep's
+/// rows promoted from a throwaway loop into the ride itself.
+///
+/// Before this seam `bot_ride_frame` called the one free [`decide`] directly, so
+/// every long ride in the ledger — and every replay number underneath it — was
+/// measured with a **single** policy. The other shapes could only be measured by
+/// [`bot_ride_variant`], which steps the domain alone and carries none of the
+/// ride's checks: no board, no page bytes, no text cells, no speaker reads.
+///
+/// The seam exists so the byte-level contract can be asked to hold for a world
+/// the shipped steering never visits. The second shape below is deliberately the
+/// **worse** player (tuning-ledger row 0: 1,318 frames against the shipped
+/// 5,128) — a replay contract that only closes for the policy that happened to
+/// produce it is not a contract about the world, it is a recording of one run.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum BotPolicy {
+    /// The shipped shape: pull the trigger on [`FIRE_COOLDOWN`], steer the
+    /// triangle sweep in between, and keep both hands off any frame the explode
+    /// countdown owns.
+    #[default]
+    Cadenced,
+    /// Tuning-ledger row 0 — the cadence only. No steering at all, and no
+    /// hands-off rule for the explode countdown: the barrel stays wherever the
+    /// game left it and the volley fires into one column forever.
+    Spray,
+}
+
+impl BotPolicy {
+    /// One frame of this shape, on the same clock as [`decide`]: `frame` is the
+    /// **latch** frame counter, so a policy that steers keeps its phase inside
+    /// the bot's own state and the two-reader equality still covers it.
+    pub(crate) fn decide(self, view: &BotView, history: &mut BotHistory, frame: u32) -> Option<u8> {
+        match self {
+            BotPolicy::Cadenced => decide(view, history, frame),
+            BotPolicy::Spray => {
+                if history.fire_cooldown == 0 {
+                    history.fire_cooldown = FIRE_COOLDOWN;
+                    Some(SHELL_KEY)
+                } else {
+                    history.fire_cooldown = history.fire_cooldown.saturating_sub(1);
+                    None
+                }
+            }
+        }
+    }
 }
 
 /// The board-free survival ride: the domain alone, policy in the loop, until
@@ -1512,7 +1619,9 @@ fn cross_a_restart(seed: u16, min_death: u32) -> (u32, usize) {
         12_000,
         &mut NoTap,
     );
-    frame = cross_the_boundary(&mut m, &mut game, &mut state, frame, seed, &mut NoTap);
+    frame = cross_the_boundary(
+        &mut m, &mut game, &mut latch, &mut state, frame, seed, &mut NoTap,
+    );
 
     // Life two, same policy, same checks, every frame.
     let mut second_exit: Option<(u32, u16)> = None;
@@ -1664,9 +1773,15 @@ pub(crate) fn bot_life_to_death(
 /// registers at `$40DD` are read from the machine and handed to the domain,
 /// not assumed; the restarted session lands on the machine's fresh page with
 /// the fields open. Returns the frame after the restart frame.
+///
+/// 【P121a】`latch` is a parameter because this boundary presses a key of its own
+/// (`b'Y'` at the key loop), and a device model that is not told about a press stops
+/// being a model of the device: see [`Latch::settle_after_harness_key`].
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn cross_the_boundary(
     m: &mut SemanticMachine,
     game: &mut Game,
+    latch: &mut Latch,
     state: &mut RideState,
     mut frame: u32,
     seed: u16,
@@ -1736,6 +1851,21 @@ pub(crate) fn cross_the_boundary(
     assert_eq!(
         pc, MAIN,
         "seed {seed:#06x}: the steer key did not enter the restart path"
+    );
+    // 【P121a】Hand the byte the harness just pressed back to the device model, and
+    // check it against the device **here**, not one frame later when the next policy
+    // frame happens to press something. Before this line the model still held the
+    // bot's last volley key while the board held the released `'Y'`.
+    latch.settle_after_harness_key(b'Y');
+    assert_eq!(
+        m.device_readings(),
+        latch.input(),
+        "seed {seed:#06x}: after the restart key the device handed over {:02X} while the \
+         latch model predicted {:02X} — the model is resting on a key the board no longer \
+         holds, so the first frame the policy leaves idle would feed the domain a byte the \
+         board never read",
+        m.device_readings().keyboard,
+        latch.input().keyboard,
     );
     assert_eq!(
         (late.x, late.a),
@@ -1836,7 +1966,9 @@ fn the_survival_bot_rides_three_lives() {
         12_000,
         &mut NoTap,
     );
-    let frame = cross_the_boundary(&mut m, &mut game, &mut state, frame, SEED, &mut NoTap);
+    let frame = cross_the_boundary(
+        &mut m, &mut game, &mut latch, &mut state, frame, SEED, &mut NoTap,
+    );
     let (death2, frame) = bot_life_to_death(
         &mut m,
         &mut game,
@@ -1849,7 +1981,9 @@ fn the_survival_bot_rides_three_lives() {
         40_000,
         &mut NoTap,
     );
-    let mut frame = cross_the_boundary(&mut m, &mut game, &mut state, frame, SEED, &mut NoTap);
+    let mut frame = cross_the_boundary(
+        &mut m, &mut game, &mut latch, &mut state, frame, SEED, &mut NoTap,
+    );
     let mut third_exit: Option<(u32, u16)> = None;
     for _ in 0..LIFE3_FRAMES {
         if let Some(pc) = bot_ride_frame(
@@ -1965,6 +2099,11 @@ pub(crate) struct RideState {
     /// equality is the witness, these numbers tell a reader how loud the ride was.
     pub(crate) spkr_boundaries: u64,
     pub(crate) spkr_reads: u64,
+    /// 【P121a】Which policy this ride plays with. [`bot_ride_frame`] asks the
+    /// **state** instead of the free [`decide`], so a ride can carry a second
+    /// shape through the identical per-frame contract. Every existing ride leaves
+    /// it on [`BotPolicy::Cadenced`], which is why all pinned shapes reproduce.
+    pub(crate) policy: BotPolicy,
 }
 
 impl RideState {
@@ -1977,6 +2116,7 @@ impl RideState {
             touched: 0,
             spkr_boundaries: 0,
             spkr_reads: 0,
+            policy: BotPolicy::default(),
         }
     }
 }
@@ -2002,7 +2142,7 @@ pub(crate) fn bot_ride_frame(
         domain_view, machine_view,
         "frame {frame}: the two readers disagree about what the policy is allowed to see"
     );
-    if let Some(key) = decide(&domain_view, history, latch.frame) {
+    if let Some(key) = state.policy.decide(&domain_view, history, latch.frame) {
         m.key_down(key);
         latch.issue(key);
     }
