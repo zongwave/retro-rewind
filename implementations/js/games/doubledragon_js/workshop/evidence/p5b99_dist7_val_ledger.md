@@ -29,35 +29,40 @@ P5b97 把写归到例程，P5b98 把 caller（返回址键）取到手。剩下�
 
 ## 3 站级值算式表
 
-| 站址 | 例程 | 写手指令（def） | 值算式桶 | fuzz_long | advL4 | play1 | 写入值直方（play1） |
+| 站址 | 例程 | 写手指令（def） | 值算式桶 | 笔数 f/a/p | 值直方 fuzz_long | 值直方 advL4 | 值直方 play1 |
 |---|---|---|---|---|---|---|---|
-| `ph$081ce` | slot_decay_tail_81ca | `ph$081cd lsr` | shift | 230 | 166 | 724 | 0←692 1←32 |
-| `ph$08204` | slot_restart_tail_81f2 | `ph$08201 lda` | mem:rom | 34 | 61 | 69 | 2←56 4←13 |
-| `ph$0826e` | slot_timer_preset_825c | `ph$0826d tya` | tx | 4 | 18 | 10 | 5←10 |
-| `ph$0834f` | slot_init_tail_a_8343 | `ph$0834d lda` | imm | 3 | 0 | 0 | — |
-| `ph$083b9` | slot_init_tail_b_83ad | `ph$083b7 lda` | imm | 3 | 0 | 1 | 4←1 |
-| `ph$083db` | slot_init_tail_b_83ad | `ph$083d9 lda` | imm | 0 | 0 | 1 | 0←1 |
-| `ph$08674` | anim6_timer_866b | `ph$08672 lda` | imm | 5 | 2 | 12 | 0←12 |
-| `ph$086bb` | anim7_timer_86b2 | `ph$086b9 lda` | imm | 2 | 3 | 3 | 0←3 |
-| `ph$086e0` | anim8_timer_86d7 | `ph$086de lda` | imm | 4 | 5 | 3 | 0←3 |
-| `ph$08703` | anim7_relay18_86fa | `ph$08701 lda` | imm | 0 | 1 | 3 | 0←3 |
-| `ph$08726` | anim8_relay18_871d | `ph$08724 lda` | imm | 0 | 3 | 3 | 0←3 |
-| `ph$08749` | anim9_hold_8740 | `ph$08747 lda` | imm | 0 | 4 | 6 | 0←6 |
-| `ph$08774` | state26_gate_876b | `ph$08772 lda` | imm | 3 | 5 | 7 | 0←7 |
-| `ph$087ce` | pose7scale_a_87bf | `ph$087cc lda` | imm | 0 | 1 | 4 | 2←4 |
-| `ph$08812` | pose7scale_b_8803 | `ph$08810 lda` | imm | 1 | 2 | 3 | 3←3 |
-| `ph$088ac` | pose7_bfstate_889d | `ph$088aa lda` | imm | 0 | 1 | 0 | — |
-| `ph$0890e` | pose7_refresh2_88ff | `ph$0890c lda` | imm | 0 | 1 | 0 | — |
-| `ph$089b5` | pose7_timer_c_89a6 | `ph$089b3 lda` | imm | 2 | 0 | 0 | — |
-| `ph$08c94` | slot_stream_arm_8c86 | `ph$08c92 lda` | imm | 12 | 15 | 13 | 0←13 |
-| `ph$08d52` | state13_flip_8d49 | `ph$08d50 lda` | imm | 0 | 1 | 0 | — |
-| `ph$08d9d` | state15_init_8d91 | `ph$08d9b lda` | imm | 10 | 13 | 5 | 0←5 |
-| `ph$08e5a` | knockback_state19_8e4c | `ph$08e58 lda` | imm | 0 | 1 | 4 | 3←4 |
-| `ph$09250` | state06_watch_9247 | `ph$0924e lda` | imm | 2 | 0 | 1 | 0←1 |
-| `ph$09336` | state28_partnerlock_9321 | `ph$09334 lda` | imm | 0 | 1 | 0 | — |
-| `ph$1fd7b` | page4_fill_shift | `ph$1fd6e pha` | carryIn | 7 | 7 | 7 | 0←7 |
+| `ph$081ce` | slot_decay_tail_81ca | `ph$081cd lsr` | shift | 230/166/724 | 0←213 1←11 2←6 | 0←151 1←10 2←5 | 0←692 1←32 |
+| `ph$08204` | slot_restart_tail_81f2 | `ph$08201 lda` | mem:rom | 34/61/69 | 2←23 4←11 | 2←33 4←28 | 2←56 4←13 |
+| `ph$0826e` | slot_timer_preset_825c | `ph$0826d tya` | tx | 4/18/10 | 5←4 | 5←18 | 5←10 |
+| `ph$0834f` | slot_init_tail_a_8343 | `ph$0834d lda` | imm | 3/0/0 | 0←3 | — | — |
+| `ph$083b9` | slot_init_tail_b_83ad | `ph$083b7 lda` | imm | 3/0/1 | 4←3 | — | 4←1 |
+| `ph$083db` | slot_init_tail_b_83ad | `ph$083d9 lda` | imm | 0/0/1 | — | — | 0←1 |
+| `ph$08674` | anim6_timer_866b | `ph$08672 lda` | imm | 5/2/12 | 0←5 | 0←2 | 0←12 |
+| `ph$086bb` | anim7_timer_86b2 | `ph$086b9 lda` | imm | 2/3/3 | 0←2 | 0←3 | 0←3 |
+| `ph$086e0` | anim8_timer_86d7 | `ph$086de lda` | imm | 4/5/3 | 0←4 | 0←5 | 0←3 |
+| `ph$08703` | anim7_relay18_86fa | `ph$08701 lda` | imm | 0/1/3 | — | 0←1 | 0←3 |
+| `ph$08726` | anim8_relay18_871d | `ph$08724 lda` | imm | 0/3/3 | — | 0←3 | 0←3 |
+| `ph$08749` | anim9_hold_8740 | `ph$08747 lda` | imm | 0/4/6 | — | 0←4 | 0←6 |
+| `ph$08774` | state26_gate_876b | `ph$08772 lda` | imm | 3/5/7 | 0←3 | 0←5 | 0←7 |
+| `ph$087ce` | pose7scale_a_87bf | `ph$087cc lda` | imm | 0/1/4 | — | 2←1 | 2←4 |
+| `ph$08812` | pose7scale_b_8803 | `ph$08810 lda` | imm | 1/2/3 | 3←1 | 3←2 | 3←3 |
+| `ph$088ac` | pose7_bfstate_889d | `ph$088aa lda` | imm | 0/1/0 | — | 7←1 | — |
+| `ph$0890e` | pose7_refresh2_88ff | `ph$0890c lda` | imm | 0/1/0 | — | 2←1 | — |
+| `ph$089b5` | pose7_timer_c_89a6 | `ph$089b3 lda` | imm | 2/0/0 | 5←2 | — | — |
+| `ph$08c94` | slot_stream_arm_8c86 | `ph$08c92 lda` | imm | 12/15/13 | 0←12 | 0←15 | 0←13 |
+| `ph$08d52` | state13_flip_8d49 | `ph$08d50 lda` | imm | 0/1/0 | — | 0←1 | — |
+| `ph$08d9d` | state15_init_8d91 | `ph$08d9b lda` | imm | 10/13/5 | 0←10 | 0←13 | 0←5 |
+| `ph$08e5a` | knockback_state19_8e4c | `ph$08e58 lda` | imm | 0/1/4 | — | 3←1 | 3←4 |
+| `ph$09250` | state06_watch_9247 | `ph$0924e lda` | imm | 2/0/1 | 0←2 | — | 0←1 |
+| `ph$09336` | state28_partnerlock_9321 | `ph$09334 lda` | imm | 0/1/0 | — | 0←1 | — |
+| `ph$1fd7b` | page4_fill_shift | `ph$1fd6e pha` | carryIn | 7/7/7 | 0←7 | 0←7 | 0←7 |
 
-「值直方」写法＝`写入值←笔数`。`ph$0826e`（`slot_timer_preset_825c`）三带写入值恒 5；
+「值直方」写法＝`写入值←笔数`；`—`＝该带未跑到该站。逐带各列自己的直方，不合并。
+
+**多值站**（同带内同站写入过多个值）：`ph$081ce`（fuzz 0←213 1←11 2←6／adv 0←151 1←10 2←5／play 0←692 1←32）、`ph$08204`（fuzz 2←23 4←11／adv 2←33 4←28／play 2←56 4←13）
+
+**静态多值站**（站内写手指令之前的 ROM 静态可能值多于带内读数）：`ph$0826e`（`slot_timer_preset_825c`,`tya`）前有两支 `ldy #$5`/`ldy #$8`，按 `$bf,X==$0f` 二选一；三带带内值域只观察到 {5}，`#$8` 支带内零样本。⇒ 站→值非一对一，带内值集合≠ROM 可能值域（ROM 表址侧同理见 §5）。
+
 `ph$1fd7b`（`page4_fill_shift`）走 `sta ($4),Y` 间接寻址，`ea` 取采集器指针值（本件不复算指针），值恒 0。
 写手名册 24 条（`meta.writersList`），三带各跑到 15／20／19 站；没跑到的站记在 `meta.writersIdle`。
 
