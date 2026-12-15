@@ -14,7 +14,7 @@ use crate::rules::{
     FLIER_SUB_IMAGE, FLIER_THRESHOLDS, PARA_THRESHOLDS,
 };
 use crate::score::{Bcd16, Fixed8x8};
-use crate::screen::{Screen, SpriteContact};
+use crate::screen::{PageWriter, Screen, SpriteContact};
 use crate::spawn::{add_shrapnel, ShrapnelSpawn, COUNT_TAB};
 use crate::state::{
     SaboteurWalk, BOMB_SLOTS, FLIER_SLOTS, GROUND_COLUMNS, PARA_SLOTS, SHELL_SLOTS, SHRAPNEL_SLOTS,
@@ -442,6 +442,7 @@ pub fn bomb_sprite_passes(page: &mut Screen, bombs: &[Bomb; BOMB_SLOTS]) -> [boo
         // `$69E3`/`$69F4`: erase where the record was drawn last frame.
         if bomb.old_status != 0 {
             let image = bomb_image(bomb.old_x_lo);
+            page.set_writer(PageWriter::BombErase);
             page.record_bomb_draw(false, bomb.old_y, bomb.old_x_hi, image);
             let contacts = page.bomb_pass_contacts(bomb.old_y, bomb.old_x_hi, image);
             page.record_bomb_contacts(false, &contacts);
@@ -449,6 +450,7 @@ pub fn bomb_sprite_passes(page: &mut Screen, bombs: &[Bomb; BOMB_SLOTS]) -> [boo
         // `$69FF`/`$6A0F`: draw where the record stands now, armed.
         if bomb.status != 0 {
             let image = bomb_image(bomb.x_lo);
+            page.set_writer(PageWriter::BombDraw);
             page.record_bomb_draw(true, bomb.y, bomb.x_hi, image);
             let contacts = page.bomb_pass_contacts(bomb.y, bomb.x_hi, image);
             page.record_bomb_contacts(true, &contacts);
@@ -1030,6 +1032,7 @@ pub fn bomb_frame_with_screen_and_scan(
         // would silently report an empty frame.
         if bomb.old_status != 0 {
             let image = bomb_image(bomb.old_x_lo);
+            page.set_writer(PageWriter::BombErase);
             page.record_bomb_draw(false, bomb.old_y, bomb.old_x_hi, image);
             let contacts = page.bomb_pass_contacts(bomb.old_y, bomb.old_x_hi, image);
             // The erase pass keeps no answer: with `$7F` clear the machine raises no
@@ -1045,6 +1048,7 @@ pub fn bomb_frame_with_screen_and_scan(
         if gate != 0 {
             // `$6A01 inc $7F` arms this pass; the leg's answer is per byte.
             let image = bomb_image(bomb.x_lo);
+            page.set_writer(PageWriter::BombDraw);
             page.record_bomb_draw(true, bomb.y, bomb.x_hi, image);
             let contacts = page.bomb_pass_contacts(bomb.y, bomb.x_hi, image);
             page.record_bomb_contacts(true, &contacts);
@@ -1585,6 +1589,7 @@ fn increase_para_score_with_page(page: &mut Option<&mut Screen>, world: &mut Par
 /// x tables or a row outside the line table. The muzzle tables the game indexes with
 /// a `4..=52` gun angle stay inside both.
 pub fn muzzle_flash_pass(page: &mut Screen, muzzle_x_hi: u8, muzzle_y_hi: u8) -> bool {
+    page.set_writer(PageWriter::MuzzleFlash);
     let x = u16::from(muzzle_x_hi);
     page.xor_draw(Screen::pixel_addr(muzzle_y_hi, x), &[x_pixel_mask(x)])
 }
@@ -2336,6 +2341,7 @@ fn tail_score(feed: &mut FrameFeed<'_>, tails: &mut ShellTails<'_>, kind: ShellT
 /// runs on whatever the record holds, and [`update_shells_with_page`] documents
 /// what that means for an out-of-contract record.
 pub fn shell_pixel_pass(page: &mut Screen, x_hi: u8, y_hi: u8) -> bool {
+    page.set_writer(PageWriter::ShellPixel);
     let x = u16::from(x_hi);
     page.xor_draw(Screen::pixel_addr(y_hi, x), &[x_pixel_mask(x)])
 }

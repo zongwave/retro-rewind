@@ -90,8 +90,8 @@ use crate::domain_tick_frame_tests::diff_fields;
 use crate::MAIN;
 use sabotage_domain::SHELL_SLOTS;
 use sabotage_domain::{
-    shell_record_bytes, twin_target, zero_shell_twin, BombKill, BombScanWindow, Shell, ShellField,
-    TwinTarget, BOMB_SCAN_SLOTS, SHELL_RECORD_STRIDE, SHELL_TABLE_BASE,
+    line_address_raw, shell_record_bytes, twin_target, zero_shell_twin, BombKill, BombScanWindow,
+    Shell, ShellField, TwinTarget, BOMB_SCAN_SLOTS, SHELL_RECORD_STRIDE, SHELL_TABLE_BASE,
 };
 use std::cell::{Cell, RefCell};
 
@@ -185,6 +185,22 @@ fn take_hooks() -> Hooks {
     }
 }
 
+/// 【P116a】The one erase-pass contact of the pinned rides that a self-erase story cannot
+/// explain, spelled out as the address it sits at: `seed 0x3344` frame 4,791, the pass
+/// whose top row was 39 with `Y = 12`, sprite byte index 7 — three rows down and the
+/// right byte of that row's pair. Same address law as the leg itself, so the
+/// witness asks about the byte the leg merged, not about its own idea of one.
+const MIXED_ROW: u8 = 39;
+const MIXED_COLUMN: u8 = 12;
+const MIXED_BYTE: usize = 7;
+
+fn mixed_watch_addr() -> u16 {
+    let rows = u8::try_from(MIXED_BYTE / 2).expect("four rows per sprite");
+    let side = u8::try_from(MIXED_BYTE % 2).expect("two bytes per row");
+    line_address_raw(MIXED_ROW.wrapping_add(rows))
+        .wrapping_add(u16::from(MIXED_COLUMN.wrapping_add(side)))
+}
+
 /// What one ride of the census measured.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct Census {
@@ -232,6 +248,12 @@ struct Census {
     erase_mixed_first_frame: u32,
     /// Executions of the kill store.
     kills: u32,
+    /// 【P116a】Frames on which some **lit** page byte carried no drawer's stamp —
+    /// a writer the ledger does not know. Zero is the statement "every lit byte on
+    /// this page has a named painter", measured per frame rather than inventoried.
+    untagged_lit_frames: u32,
+    /// 【P116a】The first such frame, `frame + 1` so that zero means "none".
+    first_untagged_frame: u32,
     /// Frames whose derived window disagreed with RAM somewhere in the 24 read
     /// bytes (status / pixel / row of all eight slots).
     read_mismatches: u32,
@@ -269,6 +291,12 @@ impl Census {
             (mine, other) => mine.min(other),
         };
         self.kills += other.kills;
+        self.untagged_lit_frames += other.untagged_lit_frames;
+        self.first_untagged_frame = match (self.first_untagged_frame, other.first_untagged_frame) {
+            (0, other) => other,
+            (mine, 0) => mine,
+            (mine, other) => mine.min(other),
+        };
         self.read_mismatches += other.read_mismatches;
         self.twin_mismatches += other.twin_mismatches;
         self.table_mismatches += other.table_mismatches;
@@ -284,9 +312,12 @@ impl Census {
 /// held byte-equal on the way, the way every ride in this crate holds them.
 /// Ride one seed and census it. `notes` collects the **mixed** erase-pass contacts as
 /// byte-level sentences (【P115a】), so the pinned witness can name the residue instead
-/// of only counting it; a caller that does not care passes a scratch `Vec`.
-fn ride(seed: u16, cap: u32, notes: &mut Vec<String>) -> Census {
+/// of only counting it; `owners` names **who lit that byte** (【P116a】) from the
+/// domain's own last-writer ledger, read when the frame opened rather than after the
+/// erase stamped it. A caller that does not care passes a scratch `Vec`.
+fn ride(seed: u16, cap: u32, notes: &mut Vec<String>, owners: &mut Vec<String>) -> Census {
     let (mut m, mut game, mut latch, mut history, _state) = start_a_bot_ride(seed);
+    let watch = mixed_watch_addr();
     let mut census = Census::default();
     // The domain's own per-pass contact counts: recorded only while armed, and it
     // changes no byte of the page or the state.
@@ -309,6 +340,11 @@ fn ride(seed: u16, cap: u32, notes: &mut Vec<String>) -> Census {
             latch.issue(key);
         }
         let input = latch.input();
+        // 【P116a】Whoever held this byte lit when the frame opened is the drawer the
+        // erase pass is about to cancel. Read before `tick`, because the frame's own
+        // erase stamps the byte with its own name and the answer would be lost.
+        let opened_byte = game.page().byte_at(watch);
+        let opened_owner = game.page().last_writer_at(watch);
         game.clear_bomb_draw_log();
         game.tick(input);
         latch.advance();
@@ -320,6 +356,17 @@ fn ride(seed: u16, cap: u32, notes: &mut Vec<String>) -> Census {
             page_of(&m).as_slice(),
             "seed {seed:#06x} frame {frame}: the Game-driven page left the machine's"
         );
+
+        // 【P116a】The page's own accounting for the frame that just ran: a lit byte
+        // with no drawer's stamp is a writer the ledger never met, and `begin_frame`
+        // makes sure such a leg is reported rather than wearing its neighbour's name.
+        let untagged = game.page().untagged_lit();
+        if untagged > 0 {
+            census.untagged_lit_frames += 1;
+            if census.first_untagged_frame == 0 {
+                census.first_untagged_frame = frame + 1;
+            }
+        }
 
         let derived =
             BombScanWindow::from_shell_records(&game.snapshot().shells, m.peek(TWIN_TAIL));
@@ -401,6 +448,29 @@ fn ride(seed: u16, cap: u32, notes: &mut Vec<String>) -> Census {
                 }
             }
         }
+        // 【P116a】Ask the page **who** lit the byte this erase is cancelling. The
+        // ledger answers at merge time (`mixed.owner`, read before the merge stamped
+        // its own name); the same address is also read when the frame opens
+        // (`opened_owner`). If the two names differ, the residue was painted
+        // **inside this frame**, by a leg running ahead of the bomb's.
+        if let Some(mixed) = log.mixed_erase() {
+            if owners.is_empty() {
+                let watch_row = MIXED_ROW + u8::try_from(MIXED_BYTE / 2).expect("four rows");
+                let watch_col = MIXED_COLUMN + u8::try_from(MIXED_BYTE % 2).expect("two bytes");
+                owners.push(format!(
+                    "seed {seed:#06x} frame {frame} erase merged {:#04x} into row {watch_row}/col \
+                     {watch_col} (record row {MIXED_ROW}/col {MIXED_COLUMN} byte {MIXED_BYTE}, \
+                     contact row {}): the page held {:#04x} there, lit by {}, residual {:#04x}; \
+                     at frame open the same byte held {opened_byte:#04x}, lit by {}",
+                    mixed.sprite_byte,
+                    mixed.row_after,
+                    mixed.lit_before,
+                    mixed.owner.name(),
+                    mixed.lit_before ^ mixed.sprite_byte,
+                    opened_owner.name(),
+                ));
+            }
+        }
         if pc != MAIN {
             break;
         }
@@ -443,6 +513,8 @@ const PINNED_CENSUS: Census = Census {
     draw_mixed: 5,
     split_mismatches: 0,
     erase_mixed_first_frame: 4_792,
+    untagged_lit_frames: 0,
+    first_untagged_frame: 0,
     kills: 0,
     read_mismatches: 0,
     twin_mismatches: 0,
@@ -456,6 +528,23 @@ const PINNED_CENSUS: Census = Census {
 /// byte's lit value was not only this record's last-frame draw — the residual `$20`
 /// belongs to somebody else's pixels in the same byte column. Who is this batch's open
 /// end; the byte, the frame and the pose are not.
+/// 【P116a】Who the domain's own ledger says lit that byte. Same contact as
+/// [`ERASE_MIXED_NOTES`], a different question: P115a pinned the **residue** (`$20` over
+/// the record's own `$83`); this names the drawer whose pixels put it there. The name is
+/// read at the merge (`SpriteContact::owner_before`), with the frame-open reading kept
+/// beside it as the control, and the two differ: the byte held `$83` held by
+/// `bomb-draw` when frame 4791 opened, and `$a3` held by `shell-pixel` when the erase
+/// merged. So the `$20` was painted **inside that frame**, ahead of the bomb's passes —
+/// `clock::frame_body` runs the shell frame (and with it `shell_pixel_pass`, via
+/// `FrameFeed::paint`) before `bomb_frame_with_screen_and_scan`. The one mixed erase
+/// contact in 8,630 frames is the bomb's erase cancelling a live shell's pixel: the same
+/// class of byte the `$6AE2` kill scan then tests.
+const MIXED_BYTE_OWNERS: [&str; 1] = [
+    "seed 0x3344 frame 4791 erase merged 0x83 into row 42/col 13 (record row 39/col 12 \
+     byte 7, contact row 43): the page held 0xa3 there, lit by shell-pixel, residual 0x20; \
+     at frame open the same byte held 0x83, lit by bomb-draw",
+];
+
 const ERASE_MIXED_NOTES: [&str; 1] = [
     "seed 0x3344 frame 4791 erase row 39/col 12 byte 7 (3 row down, right side): \
      page held 0xa3, sprite was 0x83, residual 0x20",
@@ -467,8 +556,9 @@ const ERASE_MIXED_NOTES: [&str; 1] = [
 fn the_kill_window_is_the_shells_the_frame_already_carries() {
     let mut total = Census::default();
     let mut mixed_notes: Vec<String> = Vec::new();
+    let mut mixed_owners: Vec<String> = Vec::new();
     for (seed, cap) in PINNED_RIDES {
-        let one = ride(seed, cap, &mut mixed_notes);
+        let one = ride(seed, cap, &mut mixed_notes, &mut mixed_owners);
         assert_eq!(
             one.read_mismatches, 0,
             "seed {seed:#06x}: the derived window's status/pixel/row disagreed with RAM"
@@ -573,6 +663,26 @@ fn the_kill_window_is_the_shells_the_frame_already_carries() {
     assert_eq!(
         mixed_notes, ERASE_MIXED_NOTES,
         "the mixed erase contact moved: {mixed_notes:?}"
+    );
+    // 【P116a】The page's own accounting: every lit byte of both rides carries a
+    // drawer's stamp on every frame boundary. This is the completeness half — without
+    // it the owner answer below could be silence from a ledger that never saw the
+    // writer, rather than a name.
+    assert_eq!(
+        total.untagged_lit_frames, 0,
+        "{} frames carried a lit byte no drawer claimed (first at frame {}), so the ledger's \
+         \"every writer declares itself\" is not yet true",
+        total.untagged_lit_frames, total.first_untagged_frame
+    );
+    // 【P116a】The question P115a left open — who lit the byte the one mixed erase
+    // contact cancelled — answered from the domain's own last-writer ledger at the merge,
+    // with the frame-open reading as the control. Non-vacuous by the same 1-in-8,630
+    // contact that pins the residue, and by the stamp being a name rather than
+    // `untagged`. The answer is a *same-frame* author: `shell-pixel` painted the `$20`
+    // between this frame's start and the bomb's erase.
+    assert_eq!(
+        mixed_owners, MIXED_BYTE_OWNERS,
+        "the drawer that held the mixed byte moved: {mixed_owners:?}"
     );
     assert_eq!(total, PINNED_CENSUS, "the ride census moved: {total:?}");
 }
@@ -724,7 +834,7 @@ fn a_kill_costs_a_flying_shells_byte() {
 #[ignore = "P111a print: run with --nocapture for the per-seed line"]
 fn p111a_census_print() {
     for seed in [0x33_44u16, 0x55_66, 0x77_88] {
-        let one = ride(seed, RIDE_CAP, &mut Vec::new());
+        let one = ride(seed, RIDE_CAP, &mut Vec::new(), &mut Vec::new());
         println!("seed {seed:#06x} {one:?}");
     }
 }

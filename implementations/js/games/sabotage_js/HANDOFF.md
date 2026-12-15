@@ -1,5 +1,15 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## P116a（本批）：页面第一次能回答"**谁**把这个字节点亮的"——`$20` 的作者是**同一帧里排在炸弹前面的弹壳像素遍**
+
+- 域侧：`Screen` 多一本**每字节最后写手账本** `last_writer: [PageWriter; HIRES_PAGE_SIZE]` 与一个"当前画手" `painter`。章只在**两个真正改字节的原语**上盖（`Screen::xor_draw` 与 screen.rs 那处直接 `store_byte`），所以覆盖面等于写页面的面，不需要逐个画手去补。`begin_frame` 每帧清 `painter` ⇒ 忘记自报的画手落在 `untagged`，不会冒充邻家的名字；`untagged_lit()` 把"每个亮字节都有具名画手"从清点变成可测断言。画手在各自入口自报（`shrapnel_pass`／`para_merge`／`score_pass`／`gun_swing_pass`／`gun_base_pass`／`flier_swing_pass`／`walking_para_pass`／`init_ground_pass`／`init_box_pass`），炸弹两遍由 `updates.rs` 在每遍前分别设 `BombErase`／`BombDraw`，弹壳像素与枪口闪各自有名。`clock::tick_with_screen` 的第一句就是 `page.begin_frame()`。
+- 接触的另一半：`SpriteContact.owner_before` 在合并**前**读账本（与 `lit_before` 同一时刻，早于本遍给自己盖章）；`MixedContact{row_after,column,lit_before,sprite_byte,owner}` 加 `BombDrawLog::mixed_erase()` 把"第一个被擦掉、却不是自己点亮的字节"整条交给测试，`clear_bomb_draw_log` 一并复位。
+- 证了：① **完备性**——两条钉住 ride 共 8,630 个帧边界上 `untagged_lit == 0`（已钉进 `PINNED_CENSUS`），页里每一个亮字节都带具名画手，域自报的画手集合对这些 ride 是穷尽的；② **P115a 那个开放项被答**——唯一一个混合擦遍接触里，`$20` 的作者是 `shell-pixel`；③ 而且它是**同帧作者**，不是上一帧的邻居：帧开时该字节是 `$83`／`bomb-draw`，擦遍合并时是 `$a3`／`shell-pixel`，与 `clock::frame_body` 的次序吻合（`update_shells_with_page_and_tails` 在 `bomb_frame_with_screen_and_scan` 之前）；④ 这条反例的含义比计数有用：擦遍 496 个接触里唯一不自擦的那一个，是**炸弹擦掉了一枚活的弹壳像素**——正是 `$6AE2` 扫描随后要拿去比的那类字节。
+- 零规则改动，且被账本背书：`PageWriter` 不进 `DomainSnapshot`，`last_writer`／`painter` 排除在 `Screen` 的相等之外（页面相等仍是逐字节 `page == page`），`PIN_FINAL_STATE`（`7,318,575,651,520,553,909`）未重钉、原样复现。门禁：`cargo test -p sabotage-domain` **383 passed**、semantic **496 passed／21 ignored**、`cargo fmt --check` 干净。
+- 没证：账本是**归因**不是机器状态——6502 不带这种标签，机器只看 `merged != sprite`；`Shrapnel` 这类名字标到腿标不到遍（`UpdateShrapnel` 的两遍共用同一实体）；混合擦遍样本在钉住 ride 上只有 1 例，"`$20` 每次都只可能来自弹壳"要更长或多 seed 的 ride 才敢说；机器侧没单独对弹壳像素遍做逐字节写手对账（这名字出自域自己的账本，机器侧写手名册仍是 `domain_page_writer_census_tests` 那 68 个 store 站）；`check_fall_hit` 配对窗口、`Game::tick()` 全帧差分、去模拟器长程运行（第 4／5 关）本批未动，第 4 关页面残差一分未减——本批减的是**归因的缺口**，不是残差本身。
+- **口径新增（用户 2026-12-15 常令，P117a 落实）**：**域内生产代码不留裸十六进制地址字面量**，一律换成带出处的具名常量或语义函数；字节手术用的掩码魔数（`$ff00`/`$00ff` 这类）同样具名。先划清**测量规则**再报数字，否则数字没有可比性：只数 `.rs` 里**注释之外、内联 `#[cfg(test)]` 模块之外**的代码位点，只数**三位及以上**的十六进制字面量。按这条规则现测 `sabotage-domain`＝代码位点 **32**，其中 **19** 落在具名常量定义里（ROM 出处本来就该写在那儿）、**7** 是具名常量数组的元素（`SCORE_ROW_BASES` 的七个行基址），**真正的内联 offender 只有 6 处**：`screen.rs:2146` 的 `$5c9d`（数字字形 ROM 基址，出现在 panic 诊断里）、`updates.rs:1507`／`updates.rs:4694`／`restart.rs:284` 的 `$ff00` 与 `updates.rs:4602` 的 `$00ff`（RNG 高低字节手术掩码）、`updates.rs:4876` 的 `$0043`（`$61A3` 那个 RNG 步长）。**两位**字面量（`0x80`/`0xff` 这类逐像素、逐奇偶掩码）域内同规则下有 4,412 处，**不在本条标准内**——那里的十六进制就是一个字节的形状，逐个具名会把语义埋进噪音里；这条边界随闸门测试一起写明。取证层同样不在标准内：`sabotage-semantic` 的 `generated.rs` 7,129 处、`data.rs` 97 处，那里的十六进制**就是被复刻的数据**。P117a 的做法＝6 处具名化 + 一个逐文件计数、预算只会收紧的闸门测试（计数规则随测试入库，免得换人换出一套数字）。
+- ★实现陷阱两则（本批实踩，都便宜）：① `cargo fmt` 会重排 import 与表达式换行 ⇒ 按文本锚点打的补丁必须从**当前**文件重取锚点，别拿旧快照的锚点；② 外层结构 `#[derive(Default)]` 会要求新枚举字段自己 `Default`——在枚举自己的"空"变体上标 `#[default]`，别让编译器替领域挑默认画手。
+
 ## P115a（本批）：给接触加**因果**——擦遍 496 个接触里 495 个是**自擦**，画遍 6 个里 5 个是**混合**
 
 - 问题：P113a 把接触按遍分完（擦遍 496／画遍 6）之后，下一问只能是“这个字节为什么亮”。

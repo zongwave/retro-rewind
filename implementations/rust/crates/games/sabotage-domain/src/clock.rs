@@ -500,6 +500,13 @@ fn frame_body(
     mut page_frame: Option<&mut PageFrame<'_>>,
     input: GunInput,
 ) -> FrameSound {
+    // 【P116a】A frame opens with **no declared painter**: the ledger inside `Screen`
+    // stamps every byte a leg merges, and a leg that forgets to declare itself lands
+    // on `PageWriter::Untagged` rather than inheriting the previous leg's name.
+    // Changes no page byte, so nothing here moves.
+    if let Some(pf) = page_frame.as_mut() {
+        pf.page.begin_frame();
+    }
     // `$58F8` runs first in the machine's main-loop group (`$412F`, before
     // `update_paras` and the `do_updates` flier recount), so it sees the
     // ground, para records and the two flier counters exactly as the previous

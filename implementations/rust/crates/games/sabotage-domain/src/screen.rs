@@ -267,6 +267,94 @@ pub struct Screen {
     /// Observability again: the shell probe's `$5F70` stream. Inert until
     /// [`Screen::arm_shell_probe`], and likewise excluded from page equality.
     shell_probe: ShellProbe,
+    /// 【P116a】Observability again: **who last wrote each page byte**, stamped by
+    /// the two primitives that can change a byte ([`Screen::xor_draw`] for every
+    /// `eor`/`sta` sprite leg, [`Screen::store_byte`] for the init passes' plain
+    /// `sta`). Excluded from page equality like the other observers, because two
+    /// pages with the same bytes are the same page whoever drew them.
+    last_writer: [PageWriter; HIRES_PAGE_SIZE],
+    /// The drawer currently allowed to paint. Deliberately *not* sticky across a
+    /// frame: [`Screen::begin_frame`] clears it back to [`PageWriter::Untagged`], so
+    /// a drawer that forgets to declare itself is counted as unattributed instead of
+    /// inheriting the previous drawer's name.
+    painter: PageWriter,
+}
+
+/// 【P116a】Who last wrote a page byte, as the domain's own drawers declare it.
+///
+/// The page cannot say who lit a byte: once `$6AA7`'s compare has run, the page
+/// holds one byte and "this record's own sprite" looks exactly like "somebody
+/// else's pixel plus my sprite". So the two primitives that can change a byte stamp
+/// it with whoever said they were painting, and a byte nobody claimed stays
+/// [`PageWriter::Untagged`] where [`Screen::untagged_lit`] can count it. That turns
+/// "every lit byte has a named painter" into a measured claim rather than an
+/// inventory — the page-side twin of what
+/// `sabotage-semantic`'s `domain_page_writer_census_tests` does with the ROM's own
+/// store sites.
+///
+/// Attribution, not machine state: the 6502 carries no such tag, it is not in
+/// [`crate::DomainSnapshot`], and it is excluded from [`Screen`]'s equality.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PageWriter {
+    /// No drawer claimed the write. A drawer that forgets to declare itself lands
+    /// here rather than on a neighbour's name, because [`Screen::begin_frame`]
+    /// clears the label at the frame's start.
+    #[default]
+    Untagged,
+    /// `$69E3`/`$69F4` into `$6A87`: the bomb drawer's **erase** pass, the one that
+    /// runs with `$7F` clear.
+    BombErase,
+    /// `$69FF`/`$6A0F` into `$6A87`: the bomb drawer's **draw** pass — the pass whose
+    /// contacts can raise `$81` and run the kill scan.
+    BombDraw,
+    /// `$5420-$545F`: a shrapnel fragment leg. Both of `UpdateShrapnel`'s passes run
+    /// this body, so the ledger names the leg, not which of its two passes.
+    Shrapnel,
+    /// `$4BEE`/`$4C43`: the para's chute and body sprite legs.
+    Para,
+    /// `$5C12` `do_draw_score`: the scoreboard's seven-byte glyphs.
+    Score,
+    /// `$4665`/`$4673`/`$4681`/`$468F`: `redraw_gun`'s swing legs.
+    GunSwing,
+    /// The gun pedestal's base block.
+    GunBase,
+    /// `$6368-$6417`: the flier's two sprite legs.
+    Flier,
+    /// The walking trooper's body leg.
+    WalkingPara,
+    /// `$5DDB`'s muzzle pixel: one byte that, because the machine only XORs it,
+    /// survives until the same gun angle fires again.
+    MuzzleFlash,
+    /// `$5EAC`'s entry-erase / exit-draw pixel of one shell step.
+    ShellPixel,
+    /// `init_game`'s ground band, through the plain-`sta` primitive.
+    GroundInit,
+    /// `init_game`'s box, through the plain-`sta` primitive.
+    BoxInit,
+}
+
+impl PageWriter {
+    /// The name a witness prints, as a `&'static str` so a pin can hold it without
+    /// formatting.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Untagged => "untagged",
+            Self::BombErase => "bomb-erase",
+            Self::BombDraw => "bomb-draw",
+            Self::Shrapnel => "shrapnel",
+            Self::Para => "para",
+            Self::Score => "score",
+            Self::GunSwing => "gun-swing",
+            Self::GunBase => "gun-base",
+            Self::Flier => "flier",
+            Self::WalkingPara => "walking-para",
+            Self::MuzzleFlash => "muzzle-flash",
+            Self::ShellPixel => "shell-pixel",
+            Self::GroundInit => "ground-init",
+            Self::BoxInit => "box-init",
+        }
+    }
 }
 
 /// A cheap, stable digest of a page: 32-bit FNV-1a over the bytes.
@@ -491,6 +579,9 @@ pub struct BombDrawLog {
     contacts_erase_mixed: u32,
     contacts_draw_own: u32,
     contacts_draw_mixed: u32,
+    /// 【P116a】The first **mixed** erase-pass contact of this window, if any: the one
+    /// byte the frame's erase cancelled that its own record did not light.
+    mixed_erase: Option<MixedContact>,
 }
 
 impl BombDrawLog {
@@ -505,6 +596,7 @@ impl BombDrawLog {
         contacts_erase_mixed: 0,
         contacts_draw_own: 0,
         contacts_draw_mixed: 0,
+        mixed_erase: None,
     };
 
     /// The frame's passes in the order they were issued.
@@ -571,6 +663,14 @@ impl BombDrawLog {
     #[must_use]
     pub fn contacts_draw_own(&self) -> u32 {
         self.contacts_draw_own
+    }
+
+    /// The first mixed erase-pass contact this window recorded, if any. 【P116a】
+    /// This is the one byte the frame's erase cancelled that the erasing record
+    /// did not light itself, and [`MixedContact::owner`] names who did.
+    #[must_use]
+    pub fn mixed_erase(&self) -> Option<MixedContact> {
+        self.mixed_erase
     }
 
     /// 【P115a】The armed pass's contacts that shared their byte with another
@@ -1103,6 +1203,35 @@ pub struct SpriteContact {
     /// sprite - every other writer's parity on that byte is dark. Anything else is
     /// [`SpriteContacts::mixed`]: somebody else's pixels are in the byte too.
     pub lit_before: u8,
+    /// 【P116a】Who the page's own ledger says held this byte **before** this merge —
+    /// read at the same moment as [`SpriteContact::lit_before`], so before this pass
+    /// stamped its own name on it. This is the contact's other half: `lit_before`
+    /// says what was in the byte, this says whose pixels put it there. On a self-erase
+    /// it reads [`PageWriter::BombDraw`] (last frame's own draw), and on a [`Self::mixed`]
+    /// contact it names the leg whose residue this pass is cancelling.
+    pub owner_before: PageWriter,
+}
+
+/// 【P116a】One **mixed** erase-pass contact, kept whole so the page can answer for it:
+/// the pose the leg merged at, what the byte held, what the leg's own sprite byte
+/// was, and who held the byte before.
+///
+/// This is the shape the self-erase story cannot explain — an erase pass that cancels
+/// more than its own record laid down. The frame keeps the first such contact because
+/// the question is "does this happen, and to whom", and a ride where it happens twice
+/// would report the second one the moment the first stopped being pinned.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MixedContact {
+    /// The contact's own pose, same meaning as [`SpriteContact::row_after`]/`column`.
+    pub row_after: u8,
+    /// The column the merged byte landed in.
+    pub column: u8,
+    /// What the byte held before this merge.
+    pub lit_before: u8,
+    /// The sprite byte this pass merged.
+    pub sprite_byte: u8,
+    /// The ledger's name for whoever lit it.
+    pub owner: PageWriter,
 }
 
 /// The contacts of one [`Screen::bomb_pass_contacts`] call, in machine order.
@@ -1214,6 +1343,8 @@ impl Screen {
             gate_probe: GateProbe::EMPTY,
             para_gate_probe: ParaGateProbe::EMPTY,
             shell_probe: ShellProbe::EMPTY,
+            last_writer: [PageWriter::Untagged; HIRES_PAGE_SIZE],
+            painter: PageWriter::Untagged,
         }
     }
 
@@ -1231,7 +1362,56 @@ impl Screen {
             gate_probe: GateProbe::EMPTY,
             para_gate_probe: ParaGateProbe::EMPTY,
             shell_probe: ShellProbe::EMPTY,
+            // An adopted page arrives with no history: the Screen did not paint
+            // these bytes, so it must not claim it knows who did.
+            last_writer: [PageWriter::Untagged; HIRES_PAGE_SIZE],
+            painter: PageWriter::Untagged,
         })
+    }
+
+    /// 【P116a】Declare who is painting from here until the next declaration or the
+    /// next [`Screen::begin_frame`], whichever comes first. Only the two store
+    /// primitives read it; see [`PageWriter`].
+    pub fn set_writer(&mut self, writer: PageWriter) {
+        self.painter = writer;
+    }
+
+    /// Start a frame: the painter label returns to [`PageWriter::Untagged`] so a
+    /// drawer that forgets to declare itself shows up as unattributed rather than as
+    /// the previous drawer. Changes no page byte and no state.
+    pub fn begin_frame(&mut self) {
+        self.painter = PageWriter::Untagged;
+    }
+
+    /// Who last wrote the byte at `addr`, according to the stamps the drawers left.
+    /// A byte the domain never painted — an adopted page, or one `clear`ed under
+    /// someone else's hands — reads as the label that was current when the domain
+    /// last touched it, which is why [`Screen::from_page`] and [`Screen::clear`]
+    /// both wipe the ledger rather than keep a story they did not witness.
+    ///
+    /// # Panics
+    ///
+    /// On an address outside the page, like every other page accessor here.
+    #[must_use]
+    pub fn last_writer_at(&self, addr: u16) -> PageWriter {
+        assert!(
+            is_hires_address(addr),
+            "last-writer lookup at ${addr:04X} is outside the HIRES page"
+        );
+        self.last_writer[usize::from(addr - HIRES_PAGE_BASE)]
+    }
+
+    /// How many **lit** bytes no drawer claimed. Zero over a ride is the statement
+    /// "every lit byte on this page has a named painter"; a non-zero count names a
+    /// writer the ledger does not know about, which is a registered gap rather than a
+    /// rounding error.
+    #[must_use]
+    pub fn untagged_lit(&self) -> usize {
+        self.page
+            .iter()
+            .zip(self.last_writer.iter())
+            .filter(|(&byte, &writer)| byte != 0 && writer == PageWriter::Untagged)
+            .count()
     }
 
     /// Start recording the bomb drawer's merge passes. The recorder changes no
@@ -1252,6 +1432,7 @@ impl Screen {
         self.draw_log.contacts_erase_mixed = 0;
         self.draw_log.contacts_draw_own = 0;
         self.draw_log.contacts_draw_mixed = 0;
+        self.draw_log.mixed_erase = None;
     }
 
     /// What the current window recorded. See [`BombDrawLog`].
@@ -1315,6 +1496,19 @@ impl Screen {
         let total = u32::try_from(contacts.len()).expect("a frame cannot exceed a u32 of contacts");
         let own = u32::try_from(contacts.own_sprite()).expect("own <= total");
         let mixed = total - own;
+        if !arm && self.draw_log.mixed_erase.is_none() {
+            // 【P116a】Keep the residue with its author while the page still knows
+            // both: the ledger stamp is about to be overwritten by this very merge.
+            self.draw_log.mixed_erase = contacts.iter().find_map(|contact| {
+                (contact.lit_before != contact.sprite_byte).then_some(MixedContact {
+                    row_after: contact.row_after,
+                    column: contact.column,
+                    lit_before: contact.lit_before,
+                    sprite_byte: contact.sprite_byte,
+                    owner: contact.owner_before,
+                })
+            });
+        }
         if arm {
             self.draw_log.contacts_draw += total;
             self.draw_log.contacts_draw_own += own;
@@ -1530,6 +1724,7 @@ impl Screen {
             // $6AA7 cmp <sprite> / $6AAA beq: equal means the page was dark.
             contact |= merged != bit;
             self.page[offset] = merged;
+            self.last_writer[offset] = self.painter;
         }
         contact
     }
@@ -1619,12 +1814,14 @@ impl Screen {
                 // Read before the merge: [`Screen::byte_at`] checks the same range
                 // [`Screen::xor_draw`] does, so this moves no panic - only its line.
                 let lit_before = self.byte_at(addr);
+                let owner_before = self.last_writer[usize::from(addr - HIRES_PAGE_BASE)];
                 if self.xor_draw(addr, &[byte]) {
                     log.push(SpriteContact {
                         row_after,
                         column: col.wrapping_add(side),
                         sprite_byte: byte,
                         lit_before,
+                        owner_before,
                     });
                 }
             }
@@ -1671,6 +1868,8 @@ impl Screen {
     /// lands at **column 0 of the same line** and the whole leg stays on-page
     /// (P93b, `a_leg_at_column_255_wraps_into_its_own_line`).
     pub fn shrapnel_pass(&mut self, row: u8, col: u8, bits: &[u8; 10], color_set: u8) -> bool {
+        // 【P116a】This leg owns every byte it merges until the next declaration.
+        self.painter = PageWriter::Shrapnel;
         let base = usize::from(col & 1) + usize::from(color_set);
         assert!(
             base + 1 < crate::rules::SHRAPNEL_COLOR_MASKS.len(),
@@ -1854,6 +2053,8 @@ impl Screen {
     /// The merge both entries share. `asks` says whether the four tail readings go
     /// into [`Screen::para_gate_probe`]; it changes no byte.
     fn para_merge(&mut self, status: u8, row: u8, column: u8, asks: bool) -> ParaDrawProbe {
+        // 【P116a】This leg owns every byte it merges until the next declaration.
+        self.painter = PageWriter::Para;
         let mut probe = ParaDrawProbe::default();
         if status == 0 {
             return probe;
@@ -1915,6 +2116,8 @@ impl Screen {
     /// `X = nibble * 8` past the 79-byte [`SCORE_GLYPHS`] and XOR `init_game`'s
     /// opcodes into the scoreboard; the domain refuses rather than reproduces that.
     pub fn score_pass(&mut self, score: Bcd16) {
+        // 【P116a】This leg owns every byte it merges until the next declaration.
+        self.painter = PageWriter::Score;
         // The machine shifts the `$5BE1:$5BE0` pair left through the carry, so the
         // first nibble out is `$42EC`'s high one: most significant digit, leftmost
         // column (`$5C27-$5C42`, then `$5C43-$5C45` for the ×8).
@@ -2009,6 +2212,8 @@ impl Screen {
     ///
     /// Through [`Screen::gun_sprite_index`] on an angle past [`GUN_ANGLES`].
     pub fn gun_swing_pass(&mut self, old_angle: u8, new_angle: u8) -> bool {
+        // 【P116a】This leg owns every byte it merges until the next declaration.
+        self.painter = PageWriter::GunSwing;
         if old_angle == new_angle {
             return false;
         }
@@ -2048,6 +2253,8 @@ impl Screen {
     /// A domain that models only "draw the pedestal" rather than "toggle it"
     /// gets the second half of every game wrong.
     pub fn gun_base_pass(&mut self) -> usize {
+        // 【P116a】This leg owns every byte it merges until the next declaration.
+        self.painter = PageWriter::GunBase;
         let mut written = 0;
         for row in 0..GUN_BASE_ROWS {
             for (column, &mask) in GUN_BASE_MASKS.iter().enumerate() {
@@ -2071,6 +2278,8 @@ impl Screen {
     /// Returns the store count, which the machine always spends in full:
     /// 2 rows x 36 columns = 72.
     pub fn init_ground_pass(&mut self) -> usize {
+        // 【P116a】This leg owns every byte it merges until the next declaration.
+        self.painter = PageWriter::GroundInit;
         let mut written = 0;
         for &row in &INIT_GROUND_ROWS {
             let line = hires_line(row);
@@ -2093,6 +2302,8 @@ impl Screen {
     ///
     /// Returns the store count, always 15 rows x 6 bytes = 90.
     pub fn init_box_pass(&mut self) -> usize {
+        // 【P116a】This leg owns every byte it merges until the next declaration.
+        self.painter = PageWriter::BoxInit;
         let mut written = 0;
         for row in INIT_BOX_FIRST_ROW..=INIT_BOX_LAST_ROW {
             let line = hires_line(row);
@@ -2139,7 +2350,9 @@ impl Screen {
             is_hires_address(addr),
             "plain store at ${addr:04X} is outside the HIRES page"
         );
-        self.page[usize::from(addr - HIRES_PAGE_BASE)] = byte;
+        let offset = usize::from(addr - HIRES_PAGE_BASE);
+        self.page[offset] = byte;
+        self.last_writer[offset] = self.painter;
     }
 
     /// `$6368-$6417`: the flier's two sprite legs, in the machine's order —
@@ -2185,6 +2398,8 @@ impl Screen {
         erase: Option<FlierPose<'_>>,
         draw: Option<FlierPose<'_>>,
     ) -> usize {
+        // 【P116a】This leg owns every byte it merges until the next declaration.
+        self.painter = PageWriter::Flier;
         let mut stores = 0usize;
         for pose in erase.into_iter().chain(draw) {
             for (row_off, group) in pose.art.as_chunks::<4>().0.iter().enumerate() {
@@ -2251,6 +2466,8 @@ impl Screen {
     /// into a real address that is simply off this page, and such a row is
     /// skipped — the same law [`Screen::shrapnel_pass`] documents.
     pub fn walking_para_pass(&mut self, row: u8, column: u8, art: &[u8; WALK_ART_BYTES]) -> usize {
+        // 【P116a】This leg owns every byte it merges until the next declaration.
+        self.painter = PageWriter::WalkingPara;
         let mut stores = 0usize;
         for (row_off, pair) in art.as_chunks::<2>().0.iter().enumerate() {
             let offset = u8::try_from(row_off).expect("a walking trooper is six rows tall");
@@ -2277,6 +2494,7 @@ impl Screen {
     /// Wipe the page (the game's own init, and the fixture reset).
     pub fn clear(&mut self) {
         self.page = [0; HIRES_PAGE_SIZE];
+        self.last_writer = [PageWriter::Untagged; HIRES_PAGE_SIZE];
     }
 }
 
