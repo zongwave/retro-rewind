@@ -14,7 +14,7 @@ const fs = require("fs");
 const path = require("path");
 const { execFileSync } = require("child_process");
 const { SabotageMachine } = require("../boards/sabotage/machine.js");
-const { loadTape } = require("./tape.js");
+const { loadTape } = require("../../../../machines/apple2-golden/tape.js");
 
 const args = process.argv.slice(2);
 function arg(name, def) { const i = args.indexOf(name); return i >= 0 && i + 1 < args.length ? args[i + 1] : def; }

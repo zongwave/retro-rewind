@@ -11,7 +11,7 @@ import { CPU6502, FLAVOR_6502 } from '@whscullin/cpu6502';
 import RAM from '../vendor/apple2js/js/ram';
 import Apple2IO from '../vendor/apple2js/js/apple2io';
 import fs from 'node:fs';
-import { loadTape } from './tape.js';
+import { loadTape } from '../../../../machines/apple2-golden/tape.js';
 
 const args = process.argv.slice(2);
 function arg(name: string, def: string): string {

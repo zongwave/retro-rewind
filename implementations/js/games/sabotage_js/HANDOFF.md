@@ -3011,7 +3011,7 @@ warm-init 入口路径补充。）
 - `sabotage_js/workshop/translated/layout.json` — 48 code ranges, 535 labels, main loop `$40B4`, key loop `$4044`.
 - `sabotage_js/workshop/gen/sabotage.prg.gen.js` — generated JS translation.
 - `sabotage_js/workshop/gen/sabotage.code.ranges.json` — erase ranges.
-- `sabotage_js/workshop/tools/tape.js` — deterministic fuzz tape generator/loader.
+- `machines/apple2-golden/tape.js` — deterministic fuzz tape generator/loader（共享层唯一源；sabotage 侧经相对路径引用）
 - `sabotage_js/workshop/tools/coverage.js` — code coverage + data-ref tracing (`--tape`, `--inject`, `--data-out`).
 - `sabotage_js/workshop/tools/make_survival_tape.js` — deterministic aim/fire tape generator.
 - `sabotage_js/idiom/` — semantic routine shells and domain registry.
@@ -3072,7 +3072,7 @@ SABOTAGE_BIN=/tmp/sabotage_zip/Sabotage node tools/a2_xcheck.js \
   --compiled --tape evidence/tape.fuzz20000.json
 
 # make fuzz tape
-node -e "const {makeTape}=require('./tools/tape.js');const fs=require('fs');\
+node -e "const {makeTape}=require('../../../machines/apple2-golden/tape.js');const fs=require('fs');\
 fs.writeFileSync('evidence/tape.fuzz20000.json',JSON.stringify(makeTape(20000,987654)))"
 ```
 
