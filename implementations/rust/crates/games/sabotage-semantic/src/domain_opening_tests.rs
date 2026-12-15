@@ -55,7 +55,7 @@ use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
 use crate::domain_title_screen_tests::TextAxis;
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
-    Bcd16, DomainSnapshot, Game, GunInput, LateEntryInput, OpeningInput, RestartInput,
+    restart_late_entry, Bcd16, DomainSnapshot, Game, GunInput, LateEntryInput, RestartInput,
     RestartOutcome,
 };
 
@@ -66,6 +66,13 @@ const STEER_KEY: u8 = 0xd9;
 /// frame that leaves the key loop: `X` after the reload tail's walk, `A` from
 /// the last paddle reading. Fixed by the code path, not by the score or the
 /// seed — pin 2 checks them by failing the whole page if they are wrong.
+///
+/// ★【P136a】this stopped being an **input** and became the **pin**. Both constructors below
+/// derive the pair the way a restart does ([`Game::opening_after_keyloop`] /
+/// [`Game::restart_after_death`]) and then assert the byte that reached the drop budget
+/// (`$42DB`) is `LATE_AT_OPENING.a`, so "the value has not drifted" and "the model computes
+/// it" remain two separate claims — and the board-compared openings in this file are
+/// themselves witnesses for the derivation, because a wrong derivation now moves their page.
 const LATE_AT_OPENING: LateEntryInput = LateEntryInput { x: 0xff, a: 0x34 };
 
 /// The one boundary a booted machine offers before a game exists: `boot_to_title`
@@ -86,17 +93,21 @@ pub(crate) fn booted_machine(high_score: u32) -> SemanticMachine {
 
 /// The domain's own opening frame, for the same steer key and parked paddles.
 pub(crate) fn domain_opening(high_score: Bcd16) -> Game {
-    Game::opening(
+    let game = Game::opening_after_keyloop(
         high_score,
-        OpeningInput {
-            restart: RestartInput {
-                keyboard: STEER_KEY,
-                paddle_counts: [0, 0],
-            },
-            late: LATE_AT_OPENING,
-            frame: quiet_input(),
+        RestartInput {
+            keyboard: STEER_KEY,
+            paddle_counts: [0, 0],
         },
-    )
+        quiet_input(),
+    );
+    assert_eq!(
+        game.snapshot().bomb_drop_counter,
+        LATE_AT_OPENING.a,
+        "the opening latch the session derived for itself no longer arms $42DB with the \
+         byte the board leaves there, so the pin above has stopped describing this path"
+    );
+    game
 }
 
 /// `$42E4`/`$42E5`: the game's RNG word, and the step the frame body adds to it.
@@ -140,16 +151,21 @@ pub(crate) fn domain_opening_seeded(high_score: Bcd16, rng_seed: u16) -> Game {
     snapshot.rng_state = rng_seed;
     let mut game = Game::new(snapshot, page);
     assert_eq!(
-        game.restart_frame(
+        game.restart_after_death(
             RestartInput {
                 keyboard: STEER_KEY,
                 paddle_counts: [0, 0],
             },
-            LATE_AT_OPENING,
             quiet_input(),
         ),
         RestartOutcome::Restarted,
         "a seeded opening still needs the steer key the loop accepts"
+    );
+    assert_eq!(
+        game.snapshot().bomb_drop_counter,
+        LATE_AT_OPENING.a,
+        "the seeded opening's derived latch armed $42DB with something other than the byte \
+         the board leaves there"
     );
     game
 }
@@ -518,12 +534,11 @@ fn the_board_free_script_rides_the_board_to_its_first_death() {
     for park in 1..=PARKED_FRAMES {
         assert_eq!(m.run_frame(400_000), KEYLOOP, "park {park} left the loop");
         assert_eq!(
-            game.restart_frame(
+            game.restart_after_death(
                 RestartInput {
                     keyboard: 0,
                     paddle_counts: [0, 0],
                 },
-                LATE_AT_OPENING,
                 quiet_input(),
             ),
             RestartOutcome::StillWaiting,
@@ -554,16 +569,26 @@ fn the_board_free_script_rides_the_board_to_its_first_death() {
         "the late-entry latch the board-free ride hard-codes moved at this boundary"
     );
     assert_eq!(
-        game.restart_frame(
+        game.restart_after_death(
             RestartInput {
                 keyboard: STEER_KEY,
                 paddle_counts: [0, 0],
             },
-            latch,
             quiet_input(),
         ),
         RestartOutcome::Restarted,
         "the steer key was refused at the key loop"
+    );
+    // ★【P136a】the pair above is still read off the CPU at `$40DD`, but it is no longer what
+    // the session is handed: the session derived its own, and this is where the opening's
+    // derivation is checked against the board's registers instead of being compared with a
+    // copied constant. (The old `OPEN_LATE_ENTRY` pin still says the board's own bytes did
+    // not move, which is the other half of the claim.)
+    assert_eq!(
+        restart_late_entry(game.snapshot()),
+        latch,
+        "the session derived a different $40DD pair than the one the board left at the \
+         opening boundary"
     );
     assert_eq!(
         game.page().page(),

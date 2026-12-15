@@ -37,8 +37,10 @@
 //! long-run verdict against the machine is still open.
 
 use crate::game::{Game, OpeningInput};
-use crate::input::GunInput;
-use crate::restart::{LateEntryInput, RestartInput, RestartOutcome};
+use crate::input::{read_paddle_value, GunInput};
+use crate::restart::{
+    restart_late_entry, LateEntryInput, RestartInput, RestartOutcome, RESTART_LATE_ENTRY_X,
+};
 use crate::score::Bcd16;
 use crate::state::DomainSnapshot;
 use crate::text::TextPage;
@@ -69,18 +71,127 @@ fn scripted_key(frame: u32) -> Option<u8> {
 }
 
 /// The opening frame of a cold game, produced by the domain alone.
+///
+/// ★【P136a】 it is built by [`Game::opening_after_keyloop`], i.e. from a latch the session
+/// derived for itself, so every board-free ride in this module starts without anyone
+/// handing it a 6502. The pinned pair [`PARKED_LATE`] is still what the board shows at
+/// `$40DD`; [`the_opening_frame_needs_no_cpu_registers`] is where the two readings are
+/// compared, and it is the reason flipping this constructor is a witness rather than a
+/// silent swap of constants.
 fn cold_open() -> Game {
-    Game::opening(
+    Game::opening_after_keyloop(
+        SAVED_HIGH,
+        RestartInput {
+            keyboard: STEER_KEY,
+            paddle_counts: [0, 0],
+        },
+        GunInput::default(),
+    )
+}
+
+/// A paddle count that is **not** parked: [`read_paddle_value`] maps it to a reading
+/// different from the resting `$34`, which is what lets the third reading below tell the
+/// tail’s *second* calibration reading apart from cold init’s resting byte.
+const POKED_PADDLE_COUNT: u8 = 0x40;
+
+/// ★【P136a】The first frame of the first game needs no CPU registers either.
+///
+/// 【P134a】 deleted the handed latch from the **restart**; the opening kept one, and it was
+/// the load-bearing copy: [`Game::opening`] is how every board-free session in this
+/// workspace begins, so each of them started life with two bytes of an absent machine.
+/// Three readings, all of them board-free, say the deriving constructor is the same frame:
+///
+/// 1. **derived vs handed**: same snapshot, same 8,192 page bytes.
+/// 2. **the derived A landed where the machine puts A**: the late-entry header stores it at
+///    `$42DB`, the first wave’s drop budget, and that byte is the pinned [`PARKED_LATE`]
+///    reading (and therefore `read_paddle_value(0)`, 【P131a】’s arming byte) — plus the
+///    `INX` law 【P134a】 pinned: `RESTART_LATE_ENTRY_X + 1` is the difficulty the opening
+///    leaves.
+/// 3. **where the A half is read from**, which parked paddles cannot express: the reload
+///    tail calibrates paddle 0 *then* paddle 1 and hands the **second** reading to `A`, so
+///    with an uneven count pair the opening’s drop budget has to follow paddle 1’s
+///    reading. A derivation that took the resting byte from [`Game::attract`]’s snapshot,
+///    or the first reading, passes readings 1 and 2 and dies here.
+#[test]
+fn the_opening_frame_needs_no_cpu_registers() {
+    let parked = RestartInput {
+        keyboard: STEER_KEY,
+        paddle_counts: [0, 0],
+    };
+    // Reading 1: the two constructors open one and the same session.
+    let derived = Game::opening_after_keyloop(SAVED_HIGH, parked, GunInput::default());
+    let handed = Game::opening(
         SAVED_HIGH,
         OpeningInput {
-            restart: RestartInput {
-                keyboard: STEER_KEY,
-                paddle_counts: [0, 0],
-            },
+            restart: parked,
             late: PARKED_LATE,
             frame: GunInput::default(),
         },
-    )
+    );
+    assert_eq!(
+        derived.snapshot(),
+        handed.snapshot(),
+        "deriving the opening latch moved a state field against the handed latch"
+    );
+    assert_eq!(
+        derived.page().page(),
+        handed.page().page(),
+        "deriving the opening latch moved the page against the handed latch"
+    );
+    // Reading 2: the derived A is the byte the header stores at $42DB, and it is the
+    // pinned reading rather than a restatement of whatever the code now computes.
+    assert_eq!(derived.snapshot().bomb_drop_counter, PARKED_LATE.a);
+    assert_eq!(
+        derived.snapshot().bomb_drop_counter,
+        read_paddle_value(0),
+        "the opening arms its first drop budget with the resting paddle reading"
+    );
+    assert_eq!(
+        derived.snapshot().difficulty,
+        RESTART_LATE_ENTRY_X.wrapping_add(1),
+        "the late-entry header opens with INX, so the latch is one below the difficulty \
+         the opening leaves"
+    );
+    // ★Where the latch may **not** be read from, measured rather than argued: the attract
+    // snapshot's `paddle_prev` is still zero there, because no `read_paddle` has run yet —
+    // cold init authors no resting reading into it. So "derive it once, from the state the
+    // constructor starts with" is not a quieter equivalent of this constructor, it is a
+    // different frame, and it arms the first drop budget with **0** — which 【P132a】 showed
+    // is itself a legal but *different* world (an empty budget lets the bomber reset run on
+    // the frame body, so the opening would land on difficulty 1). This pin keeps that move
+    // from ever looking like a simplification.
+    assert_ne!(
+        restart_late_entry(Game::attract(SAVED_HIGH).snapshot()),
+        PARKED_LATE,
+        "the attract snapshot is expected NOT to carry the latch yet — it reads paddle_prev \
+         as zero until the reload tail calibrates"
+    );
+    assert_eq!(
+        Game::attract(SAVED_HIGH).snapshot().paddle_prev,
+        [0, 0],
+        "the reading above is about the tail not having run yet, not about a value drifting"
+    );
+    // Reading 3: poke the counts apart.
+    assert_ne!(
+        read_paddle_value(POKED_PADDLE_COUNT),
+        read_paddle_value(0),
+        "the poke is no longer a different reading, so this witness asks nothing"
+    );
+    let uneven = Game::opening_after_keyloop(
+        SAVED_HIGH,
+        RestartInput {
+            keyboard: STEER_KEY,
+            paddle_counts: [0, POKED_PADDLE_COUNT],
+        },
+        GunInput::default(),
+    );
+    assert_eq!(
+        uneven.snapshot().bomb_drop_counter,
+        read_paddle_value(POKED_PADDLE_COUNT),
+        "the tail reads paddle 0 then paddle 1 and leaves the SECOND reading in A, so an \
+         uneven count pair must arm the drop budget with paddle 1’s reading; anything \
+         else here means the latch was read from the resting byte or from the first reading"
+    );
 }
 
 /// One life's end, as the run itself reports it.

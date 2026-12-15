@@ -270,6 +270,51 @@ impl Game {
         game
     }
 
+    /// ★【P136a】The opening frame a **player** can be given: the same frame as
+    /// [`Game::opening`], but with the late-entry latch **derived** the way
+    /// [`Game::restart_after_death`] derives it ([`crate::restart_late_entry`]) instead of
+    /// handed in by a caller holding a live 6502.
+    ///
+    /// This closes 【P134a】’s sibling gap on the side that mattered more: [`Game::opening`]
+    /// is how **every** board-free session in this workspace is built
+    /// (`domain_opening_tests::domain_opening` and `domain_opening_seeded`, and through
+    /// them every pure-domain ride and the standalone replay), and until now each of those
+    /// began by being handed `{ x: $FF, a: $34 }` — two bytes of a machine that was not
+    /// there. The two constructors now differ only in where the latch comes from, which is
+    /// what makes their agreement a witness instead of a tautology
+    /// (`lifecycle_tests::the_opening_frame_needs_no_cpu_registers`).
+    ///
+    /// Note **when** the A half is read: after the key loop accepted the steer key and the
+    /// reload tail ran its paddle calibration, which is where the machine’s `A` comes
+    /// from. This is not a detail a caller may move earlier: [`Game::attract`]’s snapshot
+    /// has `paddle_prev` = `[0, 0]` there, because no `read_paddle` has run yet, so a latch
+    /// read from the state the constructor *starts* with would arm the first drop budget
+    /// with 0 — 【P132a】 measured that an empty budget lets the bomber reset run on the
+    /// frame body, i.e. it opens the game on difficulty 1. Both halves of that are pinned in
+    /// `lifecycle_tests::the_opening_frame_needs_no_cpu_registers`, which also pokes uneven
+    /// paddle counts to show the header takes the **second** calibration reading.
+    ///
+    /// # Panics
+    ///
+    /// Exactly as [`Game::opening`] does: a key the loop declines has no machine
+    /// counterpart here, and the waiting shape is [`Game::attract`] plus
+    /// [`Game::restart_after_death`].
+    pub fn opening_after_keyloop(
+        high_score: Bcd16,
+        restart: RestartInput,
+        frame: GunInput,
+    ) -> Self {
+        let mut game = Self::attract(high_score);
+        assert_eq!(
+            game.restart_after_death(restart, frame),
+            RestartOutcome::Restarted,
+            "opening_after_keyloop() needs a key the key loop accepts; with a key it
+             declines the machine keeps spinning at $4044, so the caller wants
+             Game::attract plus Game::restart_after_death instead"
+        );
+        game
+    }
+
     /// One machine frame: the domain resolves the flier windows and leg art
     /// from its own tables and art (records in, bytes out - see
     /// [`crate::flier_art`]), assembles the [`PageFrame`], and runs
