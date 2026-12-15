@@ -156,7 +156,7 @@ impl TextAxis {
 }
 
 /// The 64 bytes no row covers, band by band.
-fn off_screen_of(m: &SemanticMachine) -> [u8; OFF_SCREEN_BYTES] {
+pub(crate) fn off_screen_of(m: &SemanticMachine) -> [u8; OFF_SCREEN_BYTES] {
     let mut out = [0u8; OFF_SCREEN_BYTES];
     for (band, group) in out.chunks_mut(8).enumerate() {
         for (tail, cell) in group.iter_mut().enumerate() {
@@ -164,6 +164,52 @@ fn off_screen_of(m: &SemanticMachine) -> [u8; OFF_SCREEN_BYTES] {
         }
     }
     out
+}
+
+/// The page's 64 uncovered bytes, watched across a ride (P106a).
+///
+/// [`TextPage::off_screen`] states the split: the domain holds these dark, the
+/// machine holds post-boot RAM residue there, and the display never reads them.
+/// That split can only be *ignored* by a replay if nothing ever moves them —
+/// otherwise a page-axis claim covers 960 of the page's 1,024 bytes and the rest
+/// is unwatched drift. This axis is that watch: the first boundary anchors the
+/// tail, and every later boundary must hand back the same 64 bytes, through the
+/// steer frame, live play, the death frame, the parked passes, the restart frame
+/// and the next life.
+#[derive(Default)]
+pub(crate) struct OffScreenAxis {
+    anchor: Option<[u8; OFF_SCREEN_BYTES]>,
+    /// Boundaries watched after the anchor, i.e. boundaries that had to match.
+    pub(crate) checked: u64,
+}
+
+impl OffScreenAxis {
+    /// A fresh axis: the first boundary it sees only anchors the tail.
+    #[must_use]
+    pub(crate) fn new() -> Self {
+        Self::default()
+    }
+
+    /// One frame boundary. `tag` names the ride and the frame.
+    pub(crate) fn boundary(&mut self, m: &SemanticMachine, tag: &str) {
+        let tail = off_screen_of(m);
+        if let Some(anchor) = self.anchor {
+            let moved: Vec<String> = anchor
+                .iter()
+                .zip(tail.iter())
+                .enumerate()
+                .filter(|(_, (before, now))| before != now)
+                .map(|(index, (before, now))| format!("{index}:{before:#04X}->{now:#04X}"))
+                .collect();
+            assert!(
+                moved.is_empty(),
+                "{tag}: the 64 off-screen bytes moved: {moved:?}"
+            );
+            self.checked += 1;
+        } else {
+            self.anchor = Some(tail);
+        }
+    }
 }
 
 /// The screen the domain prints for the score pair the machine carries, with the

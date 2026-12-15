@@ -1,4 +1,12 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
+## P106a（本批）：文本页尾 64 字节入轴——"off-screen 未入真值"这条欠账以实测关闭（残影不动，复放不携带不丢信息）
+- **欠账原文**：`$0400-$07FF` 里 `$71A3` 行表覆盖不到的 64 字节（每条 128 字节带尾 8 字节，`$0478+$80·band`）从未进过任何真值轴——页轴只管 HIRES，文本轴只管显示读到的 960 格。域侧 `TextPage::off_screen` 按模型选择留暗，机器侧留 post-boot 残影，于是这 64 字节一直是"没人看的角落"。
+- **证了什么**：新门测试 **`the_text_page_tail_is_residue_that_never_moves`**——机器停在 attract 键循环时的尾部读数与骑满 **600 帧活局**后的读数**逐字节相同**（599 个断言边界零漂移），且 **63/64 字节确实非暗**（确为残影，所以"显示器读不到"不等于"不携带状态"）。量具＝`domain_title_screen_tests::OffScreenAxis`（首个边界锚定，其后每边界必须交回同样的 64 字节，失败报告 `index:old->new`）。
+- **接入面（不是一条孤立测试）**：该轴挂进 `RideState`，于是 `bot_ride_frame` 的每个断言帧、`cross_the_boundary` 的 2 个 park 帧与 restart 帧全都重验；另两条 board 骑乘循环（`bot_ride`／`board_ride_from_seed`）也各挂一条。因此 `the_survival_bot_rides_through_a_restart`（两种子跨重启，13.7s）、`the_board_ride_holds_through_the_whole_game`＋`the_board_ride_holds_for_five_foreign_power_on_seeds`（40.7s）、四生命账本 `the_four_life_ride_replays_with_no_machine`（**68,366 个边界、三个重启**，133.2s）现在每次跑都在重验这条不变量，全部通过。
+- **口径**：关闭的问题是"这 64 字节是否携带每次运行的信息"，实测答案为零 ⇒ 复放端不携带它们不丢信息；**不是**"域能生成它们"（没有地址能到那里，域侧仍留暗）。`text.rs::off_screen` 文档补上这条机器侧实测。
+- **台账同步**：§5-A 第 3 条新增"文本尾轴"子条目（含四个具名测试与边界数）；欠账清单划掉 off-screen 一条，剩三条（FNV 哈希粒度、声音门控无定向扰动、生命内文本中途改动只报警）；判定句里的覆盖广度项同步改写。
+- **没证什么**：残影本身随 power-on 词而变的分布未测（每粒种子只锚一次）；park/restart 之外的 attract 重印路径（game over → 标题重画）不在这几条骑乘的行走范围内；其余三条欠账原样。
+- **gate**：fmt OK、clippy 0、domain 377、semantic 488 passed / 19 ignored。
 ## P105a（本批）：独立复放扩到四生命三边界——欠账"第三段重启未复放"关闭（合计 68,366 个帧边界，三轴同机器）
 - **证了什么**：`the_three_life_ride_replays_with_no_machine` 改名 **`the_four_life_ride_replays_with_no_machine`**，每粒种子从"骑两生命跨一次重启"扩到**骑四生命跨三次重启**：新增的第三段（生命 3 → 死 → 第三次 restart）是 P102a 以来一直欠的那条——**域把已经重开过两次的生命再重开一次，复放端在没有棋盘的情况下同样重开**。五种子新增死亡（cumulative）实测 **0x8ACE 12,144 · 0x1234 14,087 · 0x0001 10,950 · 0x291B 11,739 · 0xA5A5 17,456**，边界数 **12,542 / 14,485 / 11,348 / 12,137 / 17,854，合计 68,366**，三轴（页哈希 8192B／960 格文本／4 声音字节）逐帧同机器，收尾仍以 `diff_fields` 空集为准。账本 134.4s（`--ignored`）。
 - **floor 口径**：第三次死亡的地板值按实测下方留余量逐个钉死 **10_000 / 12_000 / 9_000 / 10_000 / 15_000**（不是 1）；注释里十五次死亡全列。生命 4 只跑 `LIFE4_FRAMES`＝400 帧且允许提前结束：流尾再来一次闩锁是合法结局，复放靠 `restart_pending` 相遇，不靠固定的"仍在等键"断言。

@@ -946,6 +946,19 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
    - 页写者普查账本（`--ignored`，8 行）：五种子骑到 game over + 两条单重启
      + 一条双重启（61/68 站点开火），**全部 unexplained=0**——HIRES 页的每个
      字节变化都被 68 个静态站点中的具名画手认领。
+   - 文本尾轴（P106a）：`$0400-$07FF` 里 `$71A3` 行表覆盖不到的那 64 字节
+     （`$0478+$80·band`，每条 128 字节带尾 8 字节）不再是无人看的角落。门测试
+     `the_text_page_tail_is_residue_that_never_moves`：机器停在 attract 键循环时的
+     尾部读数，与骑满 600 帧活局后的读数逐字节相同（599 个边界零漂移），
+     且 63/64 字节确实带着 post-boot 残影（不是暗的，所以"没读"不等于"没状态"）。
+     同一条轴挂在骑乘状态的每个断言边界上（`bot_ride_frame`、park 帧、restart 帧）
+     与两条 board 骑乘循环里，因此 `the_survival_bot_rides_through_a_restart`、
+     `the_board_ride_holds_through_the_whole_game`、
+     `the_board_ride_holds_for_five_foreign_power_on_seeds` 与四生命账本
+     `the_four_life_ride_replays_with_no_machine`（68,366 个边界、三个重启）
+     全都在每次运行时重验这条不变量。域侧那 64 字节按模型选择保持暗
+     （`TextPage::off_screen`），复放端从不携带——欠账问的是"这 64 字节是否携带
+     每次运行的信息"，实测答案为零，故复放不携带它们不丢信息。
 3. **无机器复放**（独立半，输入进、世界出、RAM 从不读）。
    `the_four_life_ride_replays_with_no_machine`：先上板骑四生命并录
    ①每帧 `Game::tick` 消费的设备输入 ②骑乘**自己断言过逐字节相等**的帧边界上
@@ -967,15 +980,14 @@ D4 的对拍夹具在 `sabotage-semantic/src/domain_flier_tests.rs`、
 
 - 页面/文本真值是 64 位 FNV 哈希（声音为全字节直比）——复放口径下的
   逐字节比较在断言帧外退化为哈希级；
-- 文本页 off-screen 64 字节（`$0478+$80·band` 尾部）未入真值；
 - 声音特殊门控（拒发装填等）只在这两条轨迹的自然覆盖内被钉，未做定向扰动；
 - 生命内文本不重印沿用 P83a 结论，复放流对文本中途改动只能报警不能定位。
 
 ### 判定
 
 "去掉运行时对 Apple II 模拟器的依赖"已从主张变成**有机器对账的已测行为**
-（第 1、3 条合取）；剩余缺口全部是覆盖广度（种子、生命深度、off-screen、
-哈希粒度），不是形状缺陷——每一条都在上面登记为可关的欠账，关闭条件是一条
+（第 1、3 条合取）；剩余缺口全部是覆盖广度（页/文本真值在断言帧外的哈希粒度、
+声音门控未做定向扰动、生命内文本中途改动的定位），不是形状缺陷——每一条都在上面登记为可关的欠账，关闭条件是一条
 命名测试。本台账每批增改须同步 HANDOFF 与 commit 正文，引用测试用函数名，
 不用日期不用形容词。
 

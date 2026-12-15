@@ -62,10 +62,11 @@ use crate::domain_opening_tests::{
     booted_machine, booted_machine_seeded, domain_opening, domain_opening_seeded,
 };
 use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
-use crate::domain_title_screen_tests::{displayed_of, TextAxis};
+use crate::domain_title_screen_tests::{displayed_of, off_screen_of, OffScreenAxis, TextAxis};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
     Bcd16, DomainSnapshot, Game, GunInput, LateEntryInput, RestartInput, RestartOutcome,
+    OFF_SCREEN_BYTES,
 };
 
 /// The gun's screen position: the walker boundary sits at ground columns 16/21
@@ -767,6 +768,7 @@ fn the_board_ride_holds_through_the_whole_game() {
     let mut m = booted_machine(SAVED_HIGH);
     let attract = m.domain_snapshot();
     let mut text = TextAxis::new();
+    let mut off_screen = OffScreenAxis::new();
     // `$D9` = 'Y' with the strobe bit: the key that opens the game.
     m.key_down(0xd9);
     assert_eq!(
@@ -823,6 +825,7 @@ fn the_board_ride_holds_through_the_whole_game() {
             .filter(|(index, byte)| **byte != previous_page[*index])
             .count();
         text.boundary(&game, &m, &format!("frame {frame}"));
+        off_screen.boundary(&m, &format!("frame {frame}"));
         let domain_page = game.page().page();
         recent.push_back((domain_page.to_vec(), page.clone()));
         while recent.len() > 4 {
@@ -1195,6 +1198,7 @@ fn board_ride_from_seed(seed: u16, cap: u32) -> (u32, u16, usize) {
         "seed {seed:#06x}: the opening frame stepped the word differently on the two sides"
     );
     text.boundary(&game, &m, &format!("seed {seed:#06x}: the opening frame"));
+    let mut off_screen = OffScreenAxis::new();
     let mut latch = Latch::new(0x59);
     let mut history = BotHistory::default();
     let mut previous_page = page_of(&m);
@@ -1233,6 +1237,7 @@ fn board_ride_from_seed(seed: u16, cap: u32) -> (u32, u16, usize) {
             .filter(|(index, byte)| **byte != previous_page[*index])
             .count();
         text.boundary(&game, &m, &format!("seed {seed:#06x} frame {frame}"));
+        off_screen.boundary(&m, &format!("seed {seed:#06x} frame {frame}"));
         let domain_page = game.page().page();
         recent.push_back((domain_page.to_vec(), page.clone()));
         while recent.len() > 4 {
@@ -1597,6 +1602,9 @@ pub(crate) fn cross_the_boundary(
         state
             .text
             .boundary(game, m, &format!("seed {seed:#06x}: park {park}"));
+        state
+            .off_screen
+            .boundary(m, &format!("seed {seed:#06x}: park {park}"));
         frame += 1;
     }
 
@@ -1649,6 +1657,9 @@ pub(crate) fn cross_the_boundary(
     state
         .text
         .boundary(game, m, &format!("seed {seed:#06x}: the restart frame"));
+    state
+        .off_screen
+        .boundary(m, &format!("seed {seed:#06x}: the restart frame"));
     let truth_page = page_of(m);
     tap.restart_frame(FrameTruth {
         page: &truth_page,
@@ -1752,11 +1763,74 @@ fn the_survival_bot_rides_three_lives() {
     );
 }
 
+/// P106a: the 64 bytes of `$0400-$07FF` that no row of `$71A3` covers are
+/// **boot residue, not world state** — measured, not assumed.
+///
+/// The standalone replay ([`crate::domain_standalone_replay_tests`]) hashes the
+/// 960 cells the display reads, and this tail was the one part of the text page
+/// no axis watched. The claim the ledger needs is not "the domain authors them"
+/// (it cannot — [`sabotage_domain::TextPage::off_screen`] stays dark by model
+/// choice, since no address the printing routines can form reaches them) but
+/// "**nothing ever moves them**": only then does replaying without them lose no
+/// per-run information. So the tail is sampled at every boundary — the steer
+/// frame, live play here; the death frame, the parked passes and the restart
+/// frame through [`cross_the_boundary`], which the four-life ledger rides three
+/// times.
+#[test]
+fn the_text_page_tail_is_residue_that_never_moves() {
+    const SEED: u16 = 0x8ACE;
+    const RIDE_FRAMES: u32 = 600;
+    // The tail while the board is still parked in the attract key loop, before
+    // any of this ride's own keys were strobed.
+    let title_tail = off_screen_of(&booted_machine_seeded(RIDE_HIGH_SCORE, SEED));
+    let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(SEED);
+    let mut rode = 0;
+    for frame in 0..RIDE_FRAMES {
+        if bot_ride_frame(
+            &mut m,
+            &mut game,
+            &mut latch,
+            &mut history,
+            &mut state,
+            frame,
+            &mut NoTap,
+        )
+        .is_some()
+        {
+            break;
+        }
+        rode += 1;
+    }
+    assert_eq!(
+        rode, RIDE_FRAMES,
+        "the ride died at frame {rode}, too short to watch the tail through a life"
+    );
+    // The first boundary only anchors, so `checked` is one behind the frames rode.
+    assert_eq!(
+        state.off_screen.checked,
+        u64::from(RIDE_FRAMES) - 1,
+        "the tail axis watched {} boundaries over {RIDE_FRAMES} frames",
+        state.off_screen.checked
+    );
+    assert_eq!(
+        off_screen_of(&m),
+        title_tail,
+        "the 64 bytes no row covers moved between the attract key loop and frame {RIDE_FRAMES}"
+    );
+    println!(
+        "off-screen tail: {}/{} bytes carry post-boot residue; {} boundaries watched across {RIDE_FRAMES} live frames, zero drift",
+        title_tail.iter().filter(|&&byte| byte != 0).count(),
+        OFF_SCREEN_BYTES,
+        state.off_screen.checked,
+    );
+}
+
 /// The per-frame furniture a bot ride carries across frames: the text axis, the
 /// previous boundary's page, the four-frame context window that [`page_break_report`]
 /// reads when a page breaks, and the touched-byte counter.
 pub(crate) struct RideState {
     pub(crate) text: TextAxis,
+    pub(crate) off_screen: OffScreenAxis,
     pub(crate) previous_page: Vec<u8>,
     recent: std::collections::VecDeque<(Vec<u8>, Vec<u8>)>,
     pub(crate) touched: usize,
@@ -1766,6 +1840,7 @@ impl RideState {
     pub(crate) fn new(m: &SemanticMachine) -> Self {
         Self {
             text: TextAxis::new(),
+            off_screen: OffScreenAxis::new(),
             previous_page: page_of(m),
             recent: std::collections::VecDeque::new(),
             touched: 0,
@@ -1820,6 +1895,7 @@ pub(crate) fn bot_ride_frame(
         .filter(|(before, now)| *before != *now)
         .count();
     state.text.boundary(game, m, &format!("frame {frame}"));
+    state.off_screen.boundary(m, &format!("frame {frame}"));
     let domain_page = game.page().page();
     state.recent.push_back((domain_page.to_vec(), page.clone()));
     while state.recent.len() > 4 {

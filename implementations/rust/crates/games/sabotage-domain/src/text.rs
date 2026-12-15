@@ -255,6 +255,13 @@ impl TextPage {
     /// another row, not here. They are the only part of the page this model can
     /// hold but not author, so they are readable separately rather than folded into
     /// [`TextPage::displayed`].
+    ///
+    /// The board's side of that split is measured, not assumed:
+    /// `sabotage-semantic`'s `the_text_page_tail_is_residue_that_never_moves`
+    /// (P106a) samples the machine's 64 bytes at every asserted boundary of a
+    /// ride - the attract key loop, 600 live frames, and the parked and restart
+    /// frames of the longer ledgers - and they never move. So the domain holding
+    /// them dark costs a replay no per-run information.
     pub fn off_screen(&self) -> [u8; crate::title::OFF_SCREEN_BYTES] {
         let mut out = [0u8; crate::title::OFF_SCREEN_BYTES];
         for (band, group) in out.chunks_mut(8).enumerate() {
