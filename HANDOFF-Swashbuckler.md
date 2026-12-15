@@ -589,3 +589,25 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
 - **验证**：新审计 PASS；p26_compare D-move 0/8192 + 稳定帧 OK + idle 26/28 复跑全绿；_smoke a779d9c3 不变
   （零引擎改动故基线不动）。
 - **提交**：sab_commit.sh —— zp_page_audit.js + HANDOFF-Swashbuckler.md（本段）。
+
+## 15v. 新会话收尾复核：P25/P26/README 双翼/__zp 全绿灯 + /tmp 处置（2026-12-15 本会话）✅
+- **会话脉络**：§15o 因 512K 溢出报废后，本会话新起不 resume；P25 判定（§15q）→ P26（§15r）→
+  README 双翼 f2262（§15p/§15s）→ P26b __zp 审计（§15u）均已在死亡会话内完成并落入 origin/main
+  （链 ea59a62→757a75a→be615f7→c4f2c2c→71ed6cc→28e0641→f7e85f9）。本段=收尾复核全绿 + /tmp 清场。
+- **复核（当前工作树＝origin/main 内容上复跑，全部 PASS）**：
+  - `p25_recount.js`：RAW diff=310 → 非线性重清实体列后背景差异=**0/8192**；310 全在 y64-127 实体带
+    c17-23(玩家134)+c32-37(右敌176)，方向全 idle 有值/D 侧 0x00，c9-15 左人形带 0 差异 ⇒
+    进实战首帧 f0 空带帧位差（§15q 结论一致：非渲染 bug、非左人形）。
+  - `p26_compare.js`：D-move renderHires **0/8192**（df1==f1、df3==f3、df4..11==f5..11、稳定帧
+    df11..13==f11）；golden sha 与归档全吻合；idle 26/28（恒差仍仅 $09C8/$09C9）。
+  - `zp_page_audit.js`：页0 数据层建模字段 5/8 逐帧字节对齐（$4E/$E8/$00E9/$ED/$FE），
+    3 惯性差（$E3/$EB/$EC）+5 未建模为记录性缺口，不参与渲染 ⇒ PASS。
+  - 回归门全绿：`_smoke` PASS hash=**a779d9c3**、`_flowsim` PASS、`_fx` PASS、`_tone` [5,2]、
+    `_bot` 27 runs 0 掉命。
+- **/tmp 清场**：证据类 scratch（hr.hires_fN / dv.hires_fN / dv_zp / idle_zp __zp json / cand_*.png /
+  glowpoke* / scan2.js / dv_tape.json / swash_page.html 等）——归档件已核对 SAME（sha256 逐件等于
+  workshop/evidence/p25_bgcross_1215/ 与 p25_renderhires_1215/golden/），运行期 scratch 无唯一证据
+  价值，已清理；/tmp/golden_0b40.bin + /tmp/disa.js（r0B43 反汇编输入，来自 share 层，可重生成）
+  一并清理。未触碰其它 agent 的 /tmp 运行物（sabwt*/swpush/shot_knockdown 输出等）。
+- **写域**：本段仅改 HANDOFF-Swashbuckler.md；引擎/证据/README 均无改动（复核零改动已在 §15t 做过）。
+- **提交**：sab_commit.sh —— 本段（HANDOFF-Swashbuckler.md）。
