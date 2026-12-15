@@ -322,21 +322,21 @@ impl Band {
     }
 }
 
-fn gates(m: &SemanticMachine) -> SoundGate {
+pub(crate) fn gates(m: &SemanticMachine) -> SoundGate {
     SoundGate {
         mute: m.peek(MUTE_GATE),
         idle_arm: m.peek(BOMBER_GATE),
     }
 }
 
-fn pair(m: &SemanticMachine) -> [u8; 2] {
+pub(crate) fn pair(m: &SemanticMachine) -> [u8; 2] {
     [m.peek(SOUND_NUM), m.peek(SOUND_CTR)]
 }
 
 /// The frame's input, read off the board rather than invented: `$416C` reads
 /// `$C000` (which returns the bus key byte, strobe bit included) and `$423F`
 /// reads `$C061,X` for the two paddle buttons.
-fn gun_input(m: &SemanticMachine) -> GunInput {
+pub(crate) fn gun_input(m: &SemanticMachine) -> GunInput {
     GunInput {
         keyboard: m.bus.key,
         paddle_count: 0,
@@ -358,7 +358,7 @@ fn classify(band: &mut Band, tick: SoundTick) {
 /// flier retired) or `bomb_retired`. Because the snapshot is adopted from RAM at
 /// the frame start, `prev` *is* the machine's frame-start state, which is what
 /// makes "active before, gone after" the same signature that file uses.
-fn retire_witness(prev: &DomainSnapshot, now: &DomainSnapshot) -> bool {
+pub(crate) fn retire_witness(prev: &DomainSnapshot, now: &DomainSnapshot) -> bool {
     (0..SHELL_SLOTS).any(|i| prev.shells[i].is_active() && !now.shells[i].is_active())
         || (0..PARA_SLOTS).any(|i| prev.paras[i].is_active() && !now.paras[i].is_active())
         || (0..FLIER_SLOTS).any(|i| prev.fliers[i].is_active() && !now.fliers[i].is_active())

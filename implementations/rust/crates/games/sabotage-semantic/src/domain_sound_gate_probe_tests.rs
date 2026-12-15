@@ -1,0 +1,814 @@
+//! D5 follow-up: **directed perturbation** of the sound pair, so every branch of
+//! the player `$6C5C` is *forced* at the frame boundary instead of being waited for.
+//!
+//! **The debt this closes.** [`domain_sound_wiring_tests`] runs the pair through
+//! natural play and reports which branches the game itself reached (`stepped` /
+//! `frozen` / `rearmed`, `muted` / `bomber_open`). That is coverage by accident: a
+//! branch the eight seeds never happen to combine stays untested, and nothing in
+//! that file goes red if the combination never shows up. This file parks a chosen
+//! `[$6CD5, $6CD6]` at the frame boundary every frame and requires each branch to
+//! be reached a declared number of times.
+//!
+//! **Only the pair is poked — the gates are waited for, never written.**
+//! `$6CD7` (mute) and `$42D5` (idle-arm) are recomputed from the world records
+//! every frame (`$69D6` recounts live bombs into `$6CD7`, `$628A` recounts
+//! `status >= 6` fliers into `$42D5`), and the domain recounts the same records
+//! inside [`tick`]. A byte-level poke of either gate would therefore be a poke of
+//! *one* side's past: it survives to call A on both sides (nothing rewrites them
+//! ahead of `$4138`, which [`gate_never_moves_before_the_first_call`] turns into a
+//! claim) but the two call-B gates would then be recomputed from a world that no
+//! longer matches the byte — a harness artefact wearing a differential's clothes.
+//! So a target declares which **honest** gate state it needs ([`GateNeed`]) and
+//! only fires on a frame that already has it. The price is that some combinations
+//! need luck (a falling bomb *and* a bomber on screen), which is exactly what the
+//! per-target floors in [`TARGETS`] refuse to forgive: if the band never provides
+//! the state, the test fails rather than quietly narrowing itself. What *is*
+//! poked is `$6CD5:$6CD6` — pure state with a single reader, adopted identically
+//! by both sides at the boundary.
+//!
+//! **Effects `$0A..=$7F` are deliberately never poked.** The pointer fetch at
+//! `$6CA6` (`ASL A` / `TAX`, no range check) walks off the ten-entry table at
+//! `$6D78` for those, and the byte behind the resulting pointer sits in the
+//! erased-code image — a reconstruction artefact, not a machine fact, exactly as
+//! [`sabotage_domain::sound_tone`] documents. `domain_sound_tests` pins the
+//! pointer *arithmetic* for that gap instead. Everything poked here is a value a
+//! writer in the game can arm (`1`, `3`, `6`, `9`), the idle marker `$FF`, or
+//! another member of the idle *class* (`$80`, `$81`) that the `$6C7E` `BPL` test
+//! treats identically and that natural play never produces.
+//!
+//! **Each target is a transcription of the listing, and the machine is the
+//! referee.** `want_pair` / `want_reads` are written out by hand from the branch
+//! map in [`sabotage_domain::advance_sound`] (`$6C6A`/`$6C6F` mute, `$6C7E`/`$6C83`
+//! idle class, `$6C88-$6C8A` re-arm, `$6C8D-$6CB7` step), never computed from the
+//! model. At call A the test then compares three things against each other: the
+//! transcription, the model's own verdict, and the machine's RAM pair plus its
+//! `$C030` read count. A row byte I mis-transcribed goes red on the machine; a
+//! model that agrees with the machine but not with my reading of the listing goes
+//! red on the transcription.
+//!
+//! **What this does *not* do.** It does not test the natural rhythm — forcing the
+//! pair every frame erases the arming/tail sequence that file pins, and the three
+//! pair writers ahead of call A (the two `$4ABE` landing legs and the `$5DEA` fire
+//! arm) are still free to overwrite a poke; those frames are counted
+//! (`clobber_para_free` / `clobber_para_safe` / `clobber_fire_arm`) and excluded
+//! from the branch claims, never reinterpreted. The `$5EAC` hit tails and the
+//! screen-gated (`$81`) contact routes are still outside `tick`, so a frame-end
+//! mismatch is licensed by exactly the same two witnesses as there
+//! ([`retire_witness`] or a pair write inside the `$5EAC` window) and anything
+//! else is hard. And the bomber-phase poke (`$42DA`) is inherited from that file
+//! unchanged: its keys and paddles never complete a wave, and the wave-progress
+//! block at `$4113` is what arms the bomber wave that opens the gates at all.
+
+use crate::domain_gate_forensics_tests::{apply, make_tape};
+use crate::domain_sound_wiring_tests::{gates, gun_input, pair, retire_witness};
+use crate::{SemanticMachine, KEYLOOP, MAIN};
+use sabotage_domain::{advance_sound, tick, DomainSnapshot, SoundGate, SoundTick};
+
+/// `$4138` — call A, the only player entry a PC probe can see.
+const PLAYER: u16 = 0x6c5c;
+/// `$4132` — the para frame step: a pair writer *ahead* of call A.
+const PARAS: u16 = 0x4abe;
+/// `$4135` / `$415C` — `check_button`, which can reach the fire arm early.
+const BUTTON: u16 = 0x423f;
+/// `$413B` — the shell frame, whose hit tails are outside `tick`.
+const SHELLS: u16 = 0x5eac;
+/// `$419E` — the keyboard fire, after call B.
+const FIRE: u16 = 0x5dea;
+/// `$4151` -> `$427A` — `do_updates`, which hides call B inside one outer step.
+const UPDATES: u16 = 0x427a;
+/// `$40DD` — `late_entry`, the frame shape that swallows both calls.
+const LATE: u16 = 0x40dd;
+
+const SOUND_EFFECT: u16 = 0x6cd5;
+const SOUND_STEP: u16 = 0x6cd6;
+/// `$42DA` — the bomber-phase byte, poked exactly as the wiring band does.
+const BOMBER_PHASE: u16 = 0x42da;
+/// The idle marker the rollover parks (`$6C9D-$6C9F`).
+const IDLE: u8 = 0xff;
+/// [`sabotage_domain::SOUND_BOMBER_ROAR`], spelled out here so the transcription
+/// in [`TARGETS`] cannot borrow the model's constant by accident.
+const ROAR: u8 = 9;
+
+/// The honest gate state a target waits for. `mute` is `$6CD7` (live bomb count),
+/// `idle_arm` is `$42D5` (live bomber count).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum GateNeed {
+    /// `$6CD7 != 0`: the mute gate is closed over everything but effect `6`.
+    Muted,
+    /// Both gates open — the pair is idle-class, the re-arm *wants* to fire, and
+    /// the mute test has to win. Only reachable while a bomber wave is dropping.
+    MutedWithBomber,
+    /// `$6CD7 == 0`: the stepping leg is live.
+    Quiet,
+    /// `$6CD7 == 0` and `$42D5 != 0`: an idle pair gets re-armed with row 9.
+    QuietWithBomber,
+    /// Both gates shut: an idle pair must refuse to arm at all.
+    BothShut,
+}
+
+fn holds(need: GateNeed, gate: SoundGate) -> bool {
+    match need {
+        GateNeed::Muted => gate.mute != 0,
+        GateNeed::MutedWithBomber => gate.mute != 0 && gate.idle_arm != 0,
+        GateNeed::Quiet => gate.mute == 0,
+        GateNeed::QuietWithBomber => gate.mute == 0 && gate.idle_arm != 0,
+        GateNeed::BothShut => gate.mute == 0 && gate.idle_arm == 0,
+    }
+}
+
+/// One forced frame: a pair to park, the gate state it needs, and what the
+/// listing says the machine must then show at call A's exit.
+#[derive(Clone, Copy, Debug)]
+struct Target {
+    name: &'static str,
+    need: GateNeed,
+    /// what to store into `[$6CD5, $6CD6]` at the frame boundary.
+    poke: [u8; 2],
+    /// the pair the machine must hold when `$6CCE` pulls the registers back.
+    want_pair: [u8; 2],
+    /// how many times the call must have read `$C030` (nine per period batch,
+    /// zero exactly when the `$79` delay byte came out zero).
+    want_reads: u64,
+    /// whether `$6CD5:$6CD6` moved at all — the branch's own signature, kept
+    /// separate from the pair value so `Frozen { tone: 5 }` and
+    /// `Frozen { tone: 0 }` cannot be confused by a pair that happens to be idle.
+    want_moved: bool,
+    /// minimum times the sweep must get to fire this target.
+    floor: u64,
+    /// why natural play does not hand this to the wiring band.
+    why: &'static str,
+}
+
+/// The ten branches/branch-orderings the pair can be forced into.
+///
+/// Row bytes come from `$6CD8-$6D77` as pinned by `domain_sound_tests`: row `3`
+/// starts `$08,$08,...`, row `4` starts `$01,$01,$04,...`, row `6` starts
+/// `$01,$06,...`, and row `9` (the roar) is `$01,$01,$00,$04,$04,$00,$01,$01,$01,
+/// $00,$02,$02,$00,$01,$01,$00` — so `row9[$02]` and `row9[$0F]` are silent while
+/// `row9[$00]` is not, which is what gives the two re-arm targets *opposite* read
+/// counts.
+const N_TARGETS: usize = 10;
+#[rustfmt::skip]
+const TARGETS: [Target; N_TARGETS] = [
+    Target {
+        name: "mute-buzz-steps-nothing",
+        need: GateNeed::Muted,
+        poke: [3, 0x00],
+        want_pair: [3, 0x00],
+        want_reads: 9,
+        want_moved: false,
+        floor: 20,
+        why: "a live effect behind the mute gate: $6C6A/$6C6F buzzes $79=$05 nine times and leaves both bytes alone",
+    },
+    Target {
+        name: "detonation-passes-the-mute-gate",
+        need: GateNeed::Muted,
+        poke: [6, 0x00],
+        want_pair: [6, 0x01],
+        want_reads: 9,
+        want_moved: true,
+        floor: 20,
+        why: "effect 6 is the detonation the gate mutes *for* ($6C6F CMP #$06 / BEQ $6C8D): it must step while row 3 freezes",
+    },
+    Target {
+        name: "mute-is-tested-before-the-idle-class",
+        need: GateNeed::Muted,
+        poke: [IDLE, 0x07],
+        want_pair: [IDLE, 0x07],
+        want_reads: 9,
+        want_moved: false,
+        floor: 20,
+        why: "nine reads on an idle pair is only right if $6C6A runs ahead of $6C7E; the idle leg alone would read $C030 never",
+    },
+    Target {
+        name: "mute-outranks-the-re-arm",
+        need: GateNeed::MutedWithBomber,
+        poke: [IDLE, 0x07],
+        want_pair: [IDLE, 0x07],
+        want_reads: 9,
+        want_moved: false,
+        floor: 1,
+        why: "with $42D5 open the same poke must NOT become [09,08]: the mute gate is tested first. Needs a bomb falling while a bomber is alive",
+    },
+    Target {
+        name: "an-idle-pair-refuses-to-arm",
+        need: GateNeed::BothShut,
+        poke: [IDLE, 0x00],
+        want_pair: [IDLE, 0x00],
+        want_reads: 0,
+        want_moved: false,
+        floor: 20,
+        why: "the re-arm refusal proper: $6C7E/$6C83 leave $79=0, so nine periods run without one $C030 read",
+    },
+    Target {
+        name: "the-idle-class-is-bit7-not-the-literal-ff",
+        need: GateNeed::BothShut,
+        poke: [0x81, 0x03],
+        want_pair: [0x81, 0x03],
+        want_reads: 0,
+        want_moved: false,
+        floor: 5,
+        why: "no writer in the game ever parks $81; only a $BPL test behaves the same as $FF, and the pointer table has a row for 3",
+    },
+    Target {
+        name: "the-re-arm-sounds-row-9-not-the-row-of-the-idle-byte",
+        need: GateNeed::QuietWithBomber,
+        poke: [IDLE, 0x02],
+        want_pair: [ROAR, 0x03],
+        want_reads: 0,
+        want_moved: true,
+        floor: 5,
+        why: "$6C93 reloads $6CD5 after the $6C88-$6C8A store, so the tone is row9[$02]=$00 (silent, 0 reads); row 0 would give $08 and 9 reads",
+    },
+    Target {
+        name: "a-re-arm-on-the-last-step-parks-row-9-but-still-sounds-it",
+        need: GateNeed::QuietWithBomber,
+        poke: [0x80, 0x0F],
+        want_pair: [IDLE, 0x00],
+        want_reads: 0,
+        want_moved: true,
+        floor: 1,
+        why: "the reload precedes the rollover store, so [$80,$0F] with the gate open exits [FF,00] having sounded row9[$0F]=$00",
+    },
+    Target {
+        name: "the-step-counter-is-masked-to-its-low-nibble",
+        need: GateNeed::Quiet,
+        poke: [4, 0x10],
+        want_pair: [4, 0x11],
+        want_reads: 9,
+        want_moved: true,
+        floor: 20,
+        why: "$6C90 AND #$0F is invisible to natural play, which never leaves a row past $0F: $10 must sound row4[$00]=$01 (9 reads) and exit $11, not roll over",
+    },
+    Target {
+        name: "the-mute-gate-holds-for-a-non-ff-idle-byte",
+        need: GateNeed::Muted,
+        poke: [0x81, 0x03],
+        want_pair: [0x81, 0x03],
+        want_reads: 9,
+        want_moved: false,
+        floor: 5,
+        why: "the same byte as target 6 behind the mute gate: 9 reads, not 0 — the two gates are tested in order and only one of them looks at the byte",
+    },
+];
+
+/// One band's tallies. The `wrong_*` / `*_off` counters are the branch verdicts;
+/// the `clobber_*` / `gate_moved_*` counters are the forcing method's own health.
+#[derive(Default)]
+struct Probe {
+    seed: u32,
+    frames: u64,
+    dropped: u64,
+    late_frames: u64,
+    /// frames where no target's precondition was met, so nothing was poked.
+    no_target: u64,
+    /// frames where a poke was parked.
+    poked: u64,
+    /// ... and survived to `$6C5C` unchanged, gate included.
+    applied: u64,
+    /// ... but the pair reached call A holding one of the three pre-call writers.
+    clobber_para_free: u64,
+    clobber_para_safe: u64,
+    clobber_fire_arm: u64,
+    /// A pre-call-A pair write sighted at `$4ABE` (a landing leg) or at
+    /// `$423F`/`$5DEA` (the fire arm). These two sightings are what licenses the
+    /// value-based attribution in the clobber match below.
+    pre_writer_para: u64,
+    pre_writer_fire: u64,
+    /// A clobber whose value named a writer the band did not sight ahead of call
+    /// A — i.e. a pair writer outside the known three. Hard zero.
+    clobber_unattributed: u64,
+    /// `do_updates` sightings, i.e. frames where call B could be witnessed.
+    calls_b: u64,
+    /// ... or some other value. Hard zero unless the frame ran through `$40DD`.
+    clobber_other: u64,
+    clobber_other_late: u64,
+    /// `$6CD7`/`$42D5` had moved between `$40B4` and `$4138`.
+    gate_moved: u64,
+    gate_moved_late: u64,
+    /// call A was parked but never sighted in that frame.
+    call_a_unseen: u64,
+    hits: [u64; N_TARGETS],
+    /// the machine disagreed with the transcription. Hard zero.
+    wrong_pair: u64,
+    wrong_reads: u64,
+    wrong_moved: u64,
+    /// the model disagreed with the machine, or with the transcription, or picked
+    /// a branch whose pair does not move when the listing says it moves.
+    model_pair_off: u64,
+    model_reads_off: u64,
+    model_want_off: u64,
+    model_shape_off: u64,
+    /// SoundTick shape across the applied frames, for the coverage story.
+    frozen: u64,
+    stepped: u64,
+    rearmed: u64,
+    /// frame-end pair disagreements with RAM, by witness.
+    mismatch: u64,
+    obs_tail: u64,
+    obs_retire: u64,
+    mm_visible: u64,
+    samples: Vec<String>,
+}
+
+impl Probe {
+    fn fold(&mut self, o: &Probe) {
+        self.frames += o.frames;
+        self.dropped += o.dropped;
+        self.late_frames += o.late_frames;
+        self.no_target += o.no_target;
+        self.poked += o.poked;
+        self.applied += o.applied;
+        self.clobber_para_free += o.clobber_para_free;
+        self.clobber_para_safe += o.clobber_para_safe;
+        self.clobber_fire_arm += o.clobber_fire_arm;
+        self.pre_writer_para += o.pre_writer_para;
+        self.pre_writer_fire += o.pre_writer_fire;
+        self.clobber_unattributed += o.clobber_unattributed;
+        self.calls_b += o.calls_b;
+        self.clobber_other += o.clobber_other;
+        self.clobber_other_late += o.clobber_other_late;
+        self.gate_moved += o.gate_moved;
+        self.gate_moved_late += o.gate_moved_late;
+        self.call_a_unseen += o.call_a_unseen;
+        for (mine, theirs) in self.hits.iter_mut().zip(&o.hits) {
+            *mine += theirs;
+        }
+        self.wrong_pair += o.wrong_pair;
+        self.wrong_reads += o.wrong_reads;
+        self.wrong_moved += o.wrong_moved;
+        self.model_pair_off += o.model_pair_off;
+        self.model_reads_off += o.model_reads_off;
+        self.model_want_off += o.model_want_off;
+        self.model_shape_off += o.model_shape_off;
+        self.frozen += o.frozen;
+        self.stepped += o.stepped;
+        self.rearmed += o.rearmed;
+        self.mismatch += o.mismatch;
+        self.obs_tail += o.obs_tail;
+        self.obs_retire += o.obs_retire;
+        self.mm_visible += o.mm_visible;
+    }
+
+    fn report(&self, band: &str) {
+        println!(
+            "[sound-probe] band={band} seed={} frames={} dropped={} late={} no_target={} poked={} applied={} \
+             clobber(para_free/para_safe/fire/other/other_late)={}/{}/{}/{}/{} gate_moved={}/{} unseen_call_a={} \
+             calls_b={} pre_writer(para/fire)={}/{} unattributed={} \
+             shape(frozen/stepped/rearmed)={}/{}/{} frame_end(mismatch={} tail={} retire={} unlicensed={})",
+            self.seed,
+            self.frames,
+            self.dropped,
+            self.late_frames,
+            self.no_target,
+            self.poked,
+            self.applied,
+            self.clobber_para_free,
+            self.clobber_para_safe,
+            self.clobber_fire_arm,
+            self.clobber_other,
+            self.clobber_other_late,
+            self.gate_moved,
+            self.gate_moved_late,
+            self.call_a_unseen,
+            self.calls_b,
+            self.pre_writer_para,
+            self.pre_writer_fire,
+            self.clobber_unattributed,
+            self.frozen,
+            self.stepped,
+            self.rearmed,
+            self.mismatch,
+            self.obs_tail,
+            self.obs_retire,
+            self.mm_visible,
+        );
+        for (i, t) in TARGETS.iter().enumerate() {
+            println!(
+                "[sound-probe]   {:<50} hits={:<5} {}",
+                t.name, self.hits[i], t.why
+            );
+        }
+        for sm in &self.samples {
+            println!("[sound-probe]   ! {sm}");
+        }
+    }
+
+    /// The hard claims, per band.
+    fn assert_band(&self, label: &str, min_frames: u64) {
+        let seed = self.seed;
+        assert!(
+            self.frames >= min_frames,
+            "{label} seed {seed}: only {} frames compared, too short to force anything",
+            self.frames
+        );
+        assert_eq!(
+            self.wrong_pair, 0,
+            "{label} seed {seed}: {} forced calls whose exit pair disagreed with the transcription of the branch map",
+            self.wrong_pair
+        );
+        assert_eq!(
+            self.wrong_reads, 0,
+            "{label} seed {seed}: {} forced calls whose $C030 read count disagreed with the transcription",
+            self.wrong_reads
+        );
+        assert_eq!(
+            self.wrong_moved, 0,
+            "{label} seed {seed}: {} forced calls whose pair moved when the listing says the branch freezes, or the other way round",
+            self.wrong_moved
+        );
+        assert_eq!(
+            self.model_pair_off, 0,
+            "{label} seed {seed}: {} forced calls where advance_sound's pair disagreed with RAM at call A's exit",
+            self.model_pair_off
+        );
+        assert_eq!(
+            self.model_reads_off, 0,
+            "{label} seed {seed}: {} forced calls where the model's $C030 count disagreed with the machine's",
+            self.model_reads_off
+        );
+        assert_eq!(
+            self.model_want_off, 0,
+            "{label} seed {seed}: {} forced calls where the model agreed with neither the machine nor the transcription",
+            self.model_want_off
+        );
+        assert_eq!(
+            self.model_shape_off, 0,
+            "{label} seed {seed}: {} forced calls where the model's frozen/stepped shape disagreed with the transcription",
+            self.model_shape_off
+        );
+        assert_eq!(
+            self.gate_moved, 0,
+            "{label} seed {seed}: {} frames where $6CD7 or $42D5 had already moved by the time call A read them, on a frame that never sighted $40DD",
+            self.gate_moved
+        );
+        assert_eq!(
+            self.clobber_other, 0,
+            "{label} seed {seed}: {} pokes that reached call A holding something other than the two landing legs' or the fire arm's value, without $40DD to explain it",
+            self.clobber_other
+        );
+        assert_eq!(
+            self.clobber_unattributed, 0,
+            "{label} seed {seed}: {} clobbers whose stored pair named a writer the band never sighted \
+             ahead of call A, so there is a fourth pre-call writer this file does not know about",
+            self.clobber_unattributed
+        );
+        assert_eq!(
+            self.mm_visible, 0,
+            "{label} seed {seed}: {} forced frames whose frame-end pair disagreed with RAM with no tail and no retirement to license it",
+            self.mm_visible
+        );
+    }
+}
+
+/// Park one target's pair at the boundary, run the frame, grade call A.
+///
+/// `bomber_phase` is the wiring band's poke, unchanged: [`make_tape`]'s keys and
+/// paddles never complete a wave, and the wave-progress block at `$4113` is what
+/// arms the bomber wave - without it neither gate ever opens, no target that needs
+/// a gate can fire, and the para landing legs get to run (they are refused while a
+/// bomber wave is live). The two bands therefore cover different halves of the
+/// clobber attribution, which is why the lifetime test runs both.
+fn probe(seed: u32, frames_want: u64, bomber_phase: bool) -> Probe {
+    let tape = make_tape(frames_want, seed);
+    let mut m = SemanticMachine::new();
+    m.boot_to_title(None);
+
+    let mut p = Probe {
+        seed,
+        ..Probe::default()
+    };
+    let mut pending: Option<(u64, DomainSnapshot, [u8; 2])> = None;
+    // This frame's parked target, and the gate state it was chosen for.
+    let mut target: Option<usize> = None;
+    let mut frame_gate = SoundGate::default();
+    let mut had_late = false;
+    let mut frame_tails = 0u32;
+    // Which writers ahead of call A actually ran this frame: attribution by
+    // sighting, not by guessing from the value.
+    let mut frame_para_wrote = false;
+    let mut frame_fire_wrote = false;
+    let mut injected = false;
+    let mut restart_key = false;
+    let mut idx = 0u64;
+
+    for _ in 0..500_000_000u64 {
+        let pc = m.cpu.pc;
+        if pc == KEYLOOP {
+            if pending.take().is_some() {
+                p.dropped += 1;
+            }
+            if !injected {
+                m.key_down(b'Y');
+                injected = true;
+            } else if !restart_key {
+                m.key_down(0xd9);
+                restart_key = true;
+            }
+        } else if pc == MAIN {
+            if restart_key {
+                m.key_up();
+                restart_key = false;
+            }
+            if let Some((f, prev, dom)) = pending.take() {
+                let ram = pair(&m);
+                let now = m.domain_snapshot();
+                p.frames += 1;
+                let bad = dom != ram;
+                p.mismatch += u64::from(bad);
+                let retired = retire_witness(&prev, &now);
+                if bad && frame_tails > 0 {
+                    p.obs_tail += 1;
+                } else if bad && retired {
+                    p.obs_retire += 1;
+                } else if bad {
+                    p.mm_visible += 1;
+                    if p.samples.len() < 8 {
+                        p.samples.push(format!(
+                            "f{f} frame_end model={dom:02x?} ram={ram:02x?} gates={:02x}/{:02x} tails={frame_tails} late={had_late} retired={retired}",
+                            now.active_bomb_count, now.active_bomber_count
+                        ));
+                    }
+                }
+            }
+            p.late_frames += u64::from(had_late);
+            target = None;
+            had_late = false;
+            frame_tails = 0;
+            frame_para_wrote = false;
+            frame_fire_wrote = false;
+            if idx >= frames_want {
+                break;
+            }
+            if let Some(ev) = tape.get(&idx) {
+                apply(&mut m, ev);
+            }
+            if bomber_phase && idx > 40 {
+                m.poke(BOMBER_PHASE, 1);
+            }
+            // Choose a target for the gates the machine honestly holds right now,
+            // rotating the start index so no target starves behind an earlier one.
+            frame_gate = gates(&m);
+            let start = (idx as usize) % N_TARGETS;
+            let pick = (0..N_TARGETS)
+                .map(|k| (start + k) % N_TARGETS)
+                .find(|&i| holds(TARGETS[i].need, frame_gate));
+            if let Some(i) = pick {
+                m.poke(SOUND_EFFECT, TARGETS[i].poke[0]);
+                m.poke(SOUND_STEP, TARGETS[i].poke[1]);
+                target = Some(i);
+                p.poked += 1;
+            } else {
+                p.no_target += 1;
+            }
+            let input = gun_input(&m);
+            let adopted = m.domain_snapshot();
+            let mut snap = adopted.clone();
+            tick(&mut snap, input);
+            pending = Some((idx, adopted, snap.sound_pair));
+            idx += 1;
+        } else if pc == LATE {
+            had_late = true;
+        } else if pc == PLAYER {
+            let gate = gates(&m);
+            let entered = pair(&m);
+            let spkr = m.bus.spkr;
+            let mut predicted = entered;
+            let verdict = advance_sound(&mut predicted, gate);
+            m.step();
+            let exit = pair(&m);
+            let reads = m.bus.spkr - spkr;
+            if let Some(i) = target.take() {
+                let t = &TARGETS[i];
+                if gate != frame_gate {
+                    // The forcing method's own limit, reported rather than
+                    // argued away: on this frame the gate the target was chosen
+                    // for was gone before call A.
+                    if had_late {
+                        p.gate_moved_late += 1;
+                    } else {
+                        p.gate_moved += 1;
+                    }
+                    if p.samples.len() < 8 {
+                        p.samples.push(format!(
+                            "f{idx} {} gate_moved {frame_gate:?}->{gate:?} pair={entered:02x?}->{exit:02x?}",
+                            t.name
+                        ));
+                    }
+                } else if entered != t.poke {
+                    // A pre-call writer got there first. Which one is decided by
+                    // the value it stored, not by guesswork.
+                    match entered {
+                        [7, 0] => {
+                            p.clobber_para_free += 1;
+                            p.clobber_unattributed += u64::from(!frame_para_wrote);
+                        }
+                        [0, 0] => {
+                            p.clobber_para_safe += 1;
+                            p.clobber_unattributed += u64::from(!frame_para_wrote);
+                        }
+                        [1, 0] => {
+                            p.clobber_fire_arm += 1;
+                            p.clobber_unattributed += u64::from(!frame_fire_wrote);
+                        }
+                        other => {
+                            if had_late {
+                                p.clobber_other_late += 1;
+                            } else {
+                                p.clobber_other += 1;
+                            }
+                            if p.samples.len() < 8 {
+                                p.samples.push(format!(
+                                    "f{idx} {} clobber poke={:02x?} at_call_a={other:02x?}",
+                                    t.name, t.poke
+                                ));
+                            }
+                        }
+                    }
+                } else {
+                    p.applied += 1;
+                    p.hits[i] += 1;
+                    let moved = exit != entered;
+                    p.wrong_pair += u64::from(exit != t.want_pair);
+                    p.wrong_reads += u64::from(reads != t.want_reads);
+                    p.wrong_moved += u64::from(moved != t.want_moved);
+                    p.model_pair_off += u64::from(predicted != exit);
+                    p.model_reads_off += u64::from(verdict.spkr_reads() != reads);
+                    p.model_want_off += u64::from(predicted != t.want_pair);
+                    p.model_shape_off += u64::from(verdict.frozen() != !t.want_moved);
+                    match verdict {
+                        SoundTick::Frozen { .. } => p.frozen += 1,
+                        SoundTick::Stepped { .. } => p.stepped += 1,
+                        SoundTick::Rearmed { .. } => p.rearmed += 1,
+                    }
+                    let off = exit != t.want_pair || reads != t.want_reads || predicted != exit;
+                    if off && p.samples.len() < 24 {
+                        p.samples.push(format!(
+                            "f{idx} {} gate={gate:?} poke={:02x?} want={:02x?}/{}reads got={exit:02x?}/{reads}reads \
+                             model={predicted:02x?} verdict={verdict:?}",
+                            t.name, t.poke, t.want_pair, t.want_reads
+                        ));
+                    }
+                }
+            }
+            continue;
+        } else if pc == PARAS || pc == BUTTON || pc == FIRE {
+            // The only two pair writers that can sit *ahead* of call A: the
+            // `$4ABE` landing legs and the fire arm reachable from `$423F`/`$5DEA`.
+            // `target.is_some()` is the "ahead of call A" flag, since call A takes
+            // the target; the `$415C`/`$419E` sightings come after it and count
+            // nowhere.
+            let before = pair(&m);
+            m.step();
+            if pair(&m) != before && target.is_some() {
+                if pc == PARAS {
+                    p.pre_writer_para += 1;
+                    frame_para_wrote = true;
+                } else {
+                    p.pre_writer_fire += 1;
+                    frame_fire_wrote = true;
+                }
+            }
+            continue;
+        } else if pc == UPDATES {
+            m.step();
+            p.calls_b += 1;
+            continue;
+        } else if pc == SHELLS {
+            // A pair write inside the `$5EAC` window *is* a hit tail running:
+            // `$4ABE`, `$69D6` and `$628A` all sit outside this sighting.
+            let before = pair(&m);
+            m.step();
+            if pair(&m) != before {
+                frame_tails += 1;
+            }
+            continue;
+        }
+        m.step();
+    }
+    if target.take().is_some() {
+        p.call_a_unseen += 1;
+    }
+    p
+}
+
+const SEEDS: [u32; 6] = [987_654, 1, 2, 3, 7, 13];
+const BAND_FRAMES: u64 = 1_500;
+
+fn sweep(label: &str, bomber_phase: bool, seeds: &[u32]) -> Probe {
+    let mut totals = Probe::default();
+    for seed in seeds {
+        let p = probe(*seed, BAND_FRAMES, bomber_phase);
+        p.assert_band(label, BAND_FRAMES - 500);
+        p.report(label);
+        totals.fold(&p);
+    }
+    totals.report(label);
+    totals
+}
+
+/// The point of the whole file: **each** branch of `$6C5C` was forced, a declared
+/// number of times, and on every one of those frames the machine's exit pair, its
+/// `$C030` read count, the model's verdict and the hand-written transcription all
+/// agreed. A target that never fired is a failure, not an observation.
+#[test]
+fn every_branch_of_the_sound_player_is_forced_and_agrees_with_the_machine() {
+    let totals = sweep("phase", true, &SEEDS);
+    println!(
+        "[sound-probe] sweep: {} frames, {} pokes, {} applied, {} clobbers \
+         ({} para_free {} para_safe {} fire, {} other), {} late frames, {} frames with no available gate state",
+        totals.frames,
+        totals.poked,
+        totals.applied,
+        totals.clobber_para_free + totals.clobber_para_safe + totals.clobber_fire_arm + totals.clobber_other,
+        totals.clobber_para_free,
+        totals.clobber_para_safe,
+        totals.clobber_fire_arm,
+        totals.clobber_other,
+        totals.late_frames,
+        totals.no_target,
+    );
+    totals.report("sweep");
+    assert_eq!(
+        totals.wrong_pair + totals.wrong_reads + totals.wrong_moved,
+        0,
+        "see the counters above"
+    );
+    assert_eq!(
+        totals.model_pair_off
+            + totals.model_reads_off
+            + totals.model_want_off
+            + totals.model_shape_off,
+        0,
+        "see the counters above"
+    );
+    for (i, t) in TARGETS.iter().enumerate() {
+        assert!(
+            totals.hits[i] >= t.floor,
+            "target {} ({}: {}) fired {} times, below its floor of {}: the branch it forces was not \
+             exercised by this sweep, so the claim below about it is unsupported",
+            i,
+            t.name,
+            t.why,
+            totals.hits[i],
+            t.floor
+        );
+    }
+    assert!(
+        totals.frozen > 0 && totals.stepped > 0 && totals.rearmed > 0,
+        "the forced calls only ever reached one branch shape: frozen={} stepped={} rearmed={}",
+        totals.frozen,
+        totals.stepped,
+        totals.rearmed
+    );
+}
+
+/// The claim the forcing method rests on: between `$40B4` (where the band parks
+/// its pair) and `$4138` (call A) nothing writes `$6CD7` or `$42D5`, so the gate
+/// the target was chosen for is still the gate `$6C6A`/`$6C83` read. The two
+/// recompute sites are `$413E` and inside `do_updates`, both behind call A.
+#[test]
+fn gate_never_moves_before_the_first_call() {
+    let phase = sweep("phase-life", true, &[987_654, 1]);
+    let tape = sweep("tape-life", false, &[987_654, 1]);
+    for (label, totals) in [("phase", &phase), ("tape", &tape)] {
+        println!(
+            "[sound-probe] gate lifetime band={label}: moved {} on non-late frames, {} on $40DD frames, \
+             over {} pokes; clobbers para_free={} para_safe={} fire={}",
+            totals.gate_moved,
+            totals.gate_moved_late,
+            totals.poked,
+            totals.clobber_para_free,
+            totals.clobber_para_safe,
+            totals.clobber_fire_arm
+        );
+        assert_eq!(
+            totals.gate_moved, 0,
+            "{label}: a gate byte moved ahead of call A"
+        );
+        // The pair writers ahead of call A are exactly the two landing legs and the
+        // fire arm; anything else would mean the attribution is incomplete.
+        assert_eq!(
+            totals.clobber_other, 0,
+            "{label}: an unidentified pair writer ahead of call A"
+        );
+        assert_eq!(
+            totals.clobber_unattributed, 0,
+            "{label}: a clobber whose value named a writer the band never sighted ahead of call A"
+        );
+    }
+    // Each band is supposed to reach a different writer: the live bomber wave
+    // refuses paras (so only the fire arm gets there), a pure tape runs the landing
+    // legs. Neither half of the attribution may sit untested.
+    assert!(
+        phase.clobber_fire_arm > 0,
+        "the fire arm never reached a poked pair on the bomber-wave band"
+    );
+    assert!(
+        tape.clobber_para_free + tape.clobber_para_safe > 0,
+        "neither landing leg ever reached a poked pair on a pure tape band (para_free={} \
+         para_safe={}): the leg half of the clobber attribution would be untested",
+        tape.clobber_para_free,
+        tape.clobber_para_safe
+    );
+}

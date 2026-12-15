@@ -141,6 +141,8 @@ mod domain_shrapnel_update_tests;
 #[cfg(test)]
 mod domain_snapshot_tests;
 #[cfg(test)]
+mod domain_sound_gate_probe_tests;
+#[cfg(test)]
 mod domain_sound_tests;
 #[cfg(test)]
 mod domain_sound_wiring_tests;
