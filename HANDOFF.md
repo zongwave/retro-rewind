@@ -8245,3 +8245,15 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 ⑩ 交领域线：值算式已落件（每笔写带 def 指令址＋源桶＋`pe`/`ea`/`srcReg`），sha 与 counts 见 `evidence/p99_checksums.txt`；`rp`／ret 站键仍在 p98 三件里（你们 P5c46 已重钉），本批 `v3` 现产流的 k 行带整数 `ra/phRa/tgtPh`，键可由源流整数复算，join 仍用 `ks`；`$9B` 读数仍挂我队列，未动。下一批候选不变（不并条）：装载语义与派发条件（`bit5` 需换带取正反）→ 才谈 `R-MOVE-2`／bank7 逻辑 tick 发起方／`$43,x` 更新与状态转换（`R-MOVE-3`）／`tx` 的 Y 上游。
 
 ⑪ 顺带修掉一条线上事故（不属于本批读数，但它挡住了已发表的产物）：GitHub Pages 自 16:24 起连续构建失败（25 次红），线上停在旧产物，于是第一百段那次首页贴图换帧（`docs/games/dd2.png`＝`2e77832`，本地⇄`origin/main` blob 同值 `7dbd5ba1`）在 `zongwave.github.io` 上一直读不到。根因在共享的 `.github/workflows/pages.yml`：swashbuckler 页面引用 `gen/hires_bg.gen.js`，而组装步骤只显式拷 `assets.gen.js`/`sprites.gen.js`，被本文件自己那条「页面引用的每个本地脚本必须真实存在于 `_site`」守卫 `exit 1`。改成 `gen/` 整目录拷（`c6b80bd`，基线 `90607a4`），守卫照旧保留。教训记一条：**组装清单是逐文件白名单时，新增生成物必须同时改清单**，否则红的是整条流水线，报错位置却离事故文件很远。
+
+## 第一百零五段（本批＝P5b100 tx 站 Y 上游＝32 笔 `tya` 写的 Y 由 ROM 两条 `ldy` 支的哪一条定义（取证批，零规则落地：不命名 `R-MOVE-2`／`R-MOVE-3`、候选派发模型措辞不动、不接 `Game::tick()`、`implementations/rust/**` 一字未动、`p5b`／`p83-p99` 的 tools／evidence 一字未动、`sabotage` 零改动零 stage、`machines/apple2-golden` 零接触：代码件远端 `6b4916d`（11 路径逐文件 blob 11/11 SAME，基线 origin/main `08bd275`＝swashbuckler P28））
+
+① **问题**：P5b99 把 tx 站（`ph$0826e`＝`slot_timer_preset_825c`，`sta $0316,X`）写入寄存器 A 定到 `tya`（`srcReg=y`），Y 本身没追。ROM 里 Y 两条定义支：`ph$08263 ldy #$5`（默认）／`ph$0826b ldy #$8`（仅 `$bf,X==$0f`）。件＝`tools/p100_tx_y_channel.js`（schema `dd2-txy/v1`）：在 v3 环上把每笔写裁成「最近本例程 E 行→写行」段，段内 q 连续逐段核（嵌套／抢占会红不猜）。
+
+② **读数（三带 32 笔）**：32/32 走 `ldy #$5` 支；`#$8` 支带内零样本（**静态可达≠死代码**）。`lda $bf,X` 读数恒 2，与「bne 恒取道⇄826b 不在段」互证（T4）。`jsr $a026` 32/32 不踩 Y（入口 Y=4→`$8263` 处 y=4），A 32/32 被踩成 255（只登记：本站写值不经 A 旧值）。入口 `$43,X` 恒 2（bit7=0）、post 恒 5、槽只落 2/3、通路签名带内单值。台账＝`evidence/p5b100_tx_y_ledger.md`（§5 写明没证明什么：`$bf,X` 写手不追、d=5 玩法语义不归属、别的 `$43,X` 值不外推）。
+
+③ **闸门与证人**：T1..T7（T2＝tx 子集⇄已入库 p99 通道件逐条全等＝机器行为没变的跨工具证人）；独立复算 `p100_recount.py`（python 自读 ROM 字节＋自己裁段）PASS；电池钉 `格=6 BASE=1 CAUGHT=5 VACUOUS=0 BAD=0`（五注入各打一条腿）；流 A/B 逐字节且与 P5b99 验收跑**跨跑逐字节**。跑＝`bash evidence/p100_runs.sh <目录>`。
+
+④ **段前另两笔**：`77ae0ea`＝P5b99 §3 站表扩成逐站三带值直方＋多值站（`ph$081ce`／`ph$08204`）／静态多值站（`ph$0826e` 两支 ldy）说明；`c6b80bd` 修 Pages 组装后已验上线恢复（e502d2e 构建 success，首页 `dd2.png` 新帧 md5 `8e377c3e…` 已生效）。
+
+⑤ **下一批候选（P5b101，仍不并条）**：(a) `$bf,X` 的写手站（tx 支路判定的上游）；(b) imm 常量 0/2/3/4/5 的语义归属取证；(c) bank7 `log$EC00–$ECFF` 谁发起逻辑 tick；(d) `$43,x` 更新与状态转换（R-MOVE-3 面）；`$9B` 在飞读数仍挂我队列。Bacon 侧：P5c46 已重钉 p98，D-9.closes 已闭合；无欠账。
