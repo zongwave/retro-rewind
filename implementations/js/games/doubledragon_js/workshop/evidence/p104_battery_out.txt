@@ -1,0 +1,14 @@
+PASS BASE 基准格（未突变流必须过）  wrote DIR/mut_out.jsonl  读=52694 实例=35481 站=69（data=38 dummy=31 ptr=0）G6a rmw读站=0/rmw写站=0 G6b 校核=35478 失配(非校写帧)=0 校写帧单计=
+CAUGHT   M1 ip→ph$0ffff（ip 不在已证指令边界）                期望 G3 | FAIL G3：ip 不在已证指令边界：ph$0ffff
+CAUGHT   M2 ip→null（未归属读）                           期望 G2 | FAIL G2：1 笔未归属：i=1
+CAUGHT   M3 cell→$0316（窗口外格）                        期望 G1 | FAIL G1：i=1 cell=$0316 slot=2
+CAUGHT   M4 mn 篡改成 cmp（解码不符）                        期望 G4 | FAIL G4：i=1 ip 处 ROM 解码与行不符：lda/z/lda $c1 vs 行 cmp/z/lda $c1
+CAUGHT   M5 role→cons（序列角色不符）                       期望 G4 | FAIL G4：i=1 序列第 0 项角色=data ≠ 行 role=cons
+CAUGHT   M6 data 行 val→15（值不落 p101 写事件值线）           期望 G6b | FAIL G6b：1 笔读值不在 p101 写事件值线内（非校写帧）
+CAUGHT   M7 删一条 data 事件（序断裂＋rReads）                 期望 G5 | FAIL G5：事件序断裂：行 1 i=2
+CAUGHT   M8 kl 长度 +1（序列长度不符）                        期望 G4 | FAIL G4：i=1 序列序号/长度不符：k=0/2 复算长=1
+CAUGHT   M9 sum.rReads +1（sum 自洽）                   期望 G5 | FAIL G5：rReads=52695 ≠ 行数=52694
+CAUGHT   M10 sum.nRole.data +1（sum 自洽）              期望 G5 | FAIL G5：nRole 重放不符：{"data":35478,"dummy":17216,"ptr":0}
+CAUGHT   M11 合成 p101 件多一个 rmw 写站（站级对偶正对照）           期望 G6a | FAIL G6a：p101 rmw 写站不在本件读站集：ph$09999
+电池格=12 BASE=1 CAUGHT=11 VACUOUS=0 BAD=0
+PASS 电池：基准过／10 道突变全落在指定闸／G6a 空转腿另有正对照
