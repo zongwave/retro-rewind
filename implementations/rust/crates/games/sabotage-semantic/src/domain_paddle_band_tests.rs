@@ -144,6 +144,30 @@
 //! the [`crate::domain_turret_input_tests`] law ("the sel flag gates the flip") riding a
 //! real corpus for the first time.
 //!
+//! ## 【P145a】the dead band is one pixel wide at the clamps too, and a clamp byte is only ever reached from inside it
+//!
+//! P140a measured the ±1 from a single anchor (`$17`) and named the clamps as the gap.
+//! [`the_dead_band_is_still_one_pixel_wide_at_both_clamps`] reaches both clamp bytes without
+//! poking memory — whatever port 1 sits on while the restart tail runs becomes
+//! `paddle_prev[1]`, so parking it anchors `$34` and `clamp_band_port(224)` anchors `$04` —
+//! and from each anchor feeds the neighbouring byte and the one beyond it. Six bands × ten
+//! frames = 60 boundaries, `diff_fields` empty and the page byte-identical throughout:
+//! `±1` never arms and never stores (`$34→$33`, `$04→$05`), `±2` arms on the first frame the
+//! loop reads port 1 (`$34→$32`, `$04→$06`), so the width is bracketed at **both ends of the
+//! travel** and not only at `$17`. It is also the first dead-band batch that never defuses
+//! `read_paddle`: P144a's [`read_paddle_count_in_window`] supplies every count, so all sixty
+//! boundaries ride with the fused layer on.
+//!
+//! Two readings came along. Arming and landing can be the same frame — anchor `$04`, feed
+//! `$06`, and the gun moves `+2` already onto its target — and one band arms on `$05` then
+//! finds **both** neighbours dead, `$04` below and `$06` above: a clamp byte is never a
+//! target, only a place to be standing. That band is also the page axis's best witness here:
+//! its gun really sits on `$05`, one unit off the parked `$04`, and the page is byte-identical
+//! (`CLAMP_DEAD_VS_PARKED_PAGE_BYTES`), while the same gun on `$06` shows at
+//! `CLAMP_ARMED_BOTTOM_PAGE_BYTES` = 7 positions. The drawing's own step at the bottom clamp
+//! happens to be as wide as the input dead band — worth remembering before anyone reads
+//! "invisible" as "did not happen".
+//!
 //! ## 【P144a】the count stops coming from the board: `position → window → count → angle`
 //!
 //! Every band above *measures* its per-frame count by defusing `read_paddle` and stopping the
@@ -2308,4 +2332,283 @@ fn the_paddle_count_the_frame_loop_needs_no_longer_comes_from_the_board() {
         "frame 13 stopped being a remainder landing"
     );
     assert_eq!(CURRENT[FRAMES - 1], DESIRED[FRAMES - 1]);
+}
+
+/// Frames per band in 【P145a】.
+const CLAMP_BAND_FRAMES: usize = 10;
+/// Six bands (five plans plus a parked control) x ten frames, each boundary scored on both
+/// axes (`diff_fields` over every field, plus the whole 8,192-byte page).
+const CLAMP_BAND_TOTAL_BOUNDARIES: usize = 60;
+/// A dead band has no image at either clamp — and band E is the strong form of that claim:
+/// its gun really sits on `$05`, one unit off the parked `$04`, and the page does not move.
+const CLAMP_DEAD_VS_PARKED_PAGE_BYTES: usize = 0;
+/// The armed bottom band parks the gun on `$06`, two units out, and the page answers at 7
+/// byte positions. Together with the line above that says the page's own step size at the
+/// bottom clamp is the same width as the input dead band — a coincidence, not a law.
+const CLAMP_ARMED_BOTTOM_PAGE_BYTES: usize = 7;
+/// The armed top band was still slewing (`$1c`) when its band ended: 18 byte positions.
+const CLAMP_ARMED_TOP_PAGE_BYTES: usize = 18;
+
+/// Aim at the **middle** of a count's band: count `c` needs `window` in `[11c, 11c + 10]`
+/// (P144a), and aiming at the edge lets f64 rounding drop a whole count.
+fn clamp_band_port(count: u32) -> f64 {
+    f64::from(11 * count + 5) / apple2_machine::bus::PADDLE_SCALE
+}
+
+/// Byte positions where two pages disagree.
+fn differ_positions(a: &[u8], b: &[u8]) -> usize {
+    a.iter().enumerate().filter(|(i, v)| **v != b[*i]).count()
+}
+
+/// What one clamp band leaves behind: the five input columns plus the last page.
+struct ClampBandCols {
+    sel: [u8; CLAMP_BAND_FRAMES],
+    des: [u8; CLAMP_BAND_FRAMES],
+    cur: [u8; CLAMP_BAND_FRAMES],
+    num: [u8; CLAMP_BAND_FRAMES],
+    prev1: [u8; CLAMP_BAND_FRAMES],
+    page: Vec<u8>,
+    boundaries: usize,
+}
+
+/// Ride one band with the **fused layer on**: each frame's count comes out of
+/// [`read_paddle_count_in_window`] (P144a) instead of a `$4225` stop, so the machine is only
+/// ever asked for state and picture. Both axes are asserted per frame here, which is what
+/// makes every band below a witness rather than a printout.
+///
+/// The band's `ports[0]` doubles as the restart tail's port-1 position, so it also picks the
+/// anchor the movement gate compares against: `0.0` leaves `paddle_prev[1] = $34`, and
+/// `clamp_band_port(224)` leaves `$04` — the two clamp bytes, reached without touching memory.
+fn ride_clamp_band(ports: &[f64; CLAMP_BAND_FRAMES]) -> ClampBandCols {
+    let count_of = |pos: f64| {
+        let window = (pos * apple2_machine::bus::PADDLE_SCALE).floor() as u32;
+        read_paddle_count_in_window(window)
+    };
+    let mut m = booted_machine(0);
+    m.set_paddle(0, 0.0);
+    m.set_paddle(1, ports[0]);
+    m.key_down(STEER_KEY);
+    let mut game = Option::<Game>::None;
+    let mut cols = ClampBandCols {
+        sel: [0; CLAMP_BAND_FRAMES],
+        des: [0; CLAMP_BAND_FRAMES],
+        cur: [0; CLAMP_BAND_FRAMES],
+        num: [0; CLAMP_BAND_FRAMES],
+        prev1: [0; CLAMP_BAND_FRAMES],
+        page: Vec::new(),
+        boundaries: 0,
+    };
+    for frame in 0..CLAMP_BAND_FRAMES {
+        m.set_paddle(0, 0.0);
+        m.set_paddle(1, ports[frame]);
+        if frame == 0 {
+            m.run_frame(400_000);
+        } else {
+            m.step();
+            m.run_frame(400_000);
+        }
+        let num_before = game.as_ref().map_or(1, |g| g.snapshot().paddle_num);
+        let count = count_of(if num_before == 1 { ports[frame] } else { 0.0 });
+        let input = sabotage_domain::GunInput {
+            paddle_count: count,
+            ..quiet_input()
+        };
+        let game = game.get_or_insert_with(|| {
+            Game::opening_after_keyloop(
+                Bcd16::ZERO,
+                RestartInput {
+                    keyboard: STEER_KEY,
+                    paddle_counts: [count_of(0.0), count_of(ports[0])],
+                },
+                input,
+            )
+        });
+        if frame > 0 {
+            game.tick(input);
+        }
+        let board = m.domain_snapshot();
+        let diffs = diff_fields(game.snapshot(), &board);
+        assert!(
+            diffs.is_empty(),
+            "frame {frame} of a clamp band desynchronised the domain: {diffs:?}"
+        );
+        let page = game.page().page().to_vec();
+        assert_eq!(
+            page.as_slice(),
+            page_of(&m).as_slice(),
+            "frame {frame} of a clamp band drew a different page"
+        );
+        cols.sel[frame] = board.paddle_sel_flag;
+        cols.des[frame] = board.desired_gun_angle;
+        cols.cur[frame] = board.current_gun_angle;
+        cols.num[frame] = board.paddle_num;
+        cols.prev1[frame] = board.paddle_prev[1];
+        cols.page = page;
+        cols.boundaries += 1;
+    }
+    cols
+}
+
+/// 【P145a】the dead band is still exactly one pixel wide at **both clamps**, and the clamp
+/// byte itself is only ever approached from inside the band.
+///
+/// P140a measured the ±1 symmetry from one anchor (`$17`) and left the clamps as a named gap.
+/// This band shape reaches them without poking memory: whatever port 1 sits on while the
+/// restart tail runs becomes `paddle_prev[1]`, so parking the port anchors `$34` and putting
+/// it on count 224 anchors `$04` — the two bytes the paddle can express but never step past
+/// (P143a). From each anchor the band feeds the neighbouring byte (`±1`, the only one that
+/// exists on that side) and the byte beyond it (`±2`).
+///
+/// Because P144a made the count derivable, this is the first dead-band batch that never
+/// defuses `read_paddle`: the fused layer stays on for all sixty boundaries.
+#[test]
+fn the_dead_band_is_still_one_pixel_wide_at_both_clamps() {
+    /// The byte plan above, as frames: park (and anchor), then move.
+    const MOVE_FROM_FRAME: usize = 3;
+    let c36 = clamp_band_port(36); // $33 — one off the top clamp
+    let c40 = clamp_band_port(40); // $32 — two off
+    let c216 = clamp_band_port(216); // $06 — two off the bottom clamp
+    let c220 = clamp_band_port(220); // $05 — one off
+    let c224 = clamp_band_port(224); // $04 — the bottom clamp itself (the anchor)
+
+    let parked = ride_clamp_band(&[0.0; CLAMP_BAND_FRAMES]);
+    let mut top_dead = [0.0; CLAMP_BAND_FRAMES];
+    top_dead[MOVE_FROM_FRAME..].fill(c36);
+    let mut top_armed = [0.0; CLAMP_BAND_FRAMES];
+    top_armed[MOVE_FROM_FRAME..].fill(c40);
+    let bottom_anchor = [c224; CLAMP_BAND_FRAMES];
+    let mut bottom_dead = bottom_anchor;
+    bottom_dead[MOVE_FROM_FRAME..].fill(c220);
+    let mut bottom_armed = bottom_anchor;
+    bottom_armed[MOVE_FROM_FRAME..].fill(c216);
+    // Anchor `$34`, arm on `$05` (a 47-unit jump), then probe both neighbours of `$05`: `$04`
+    // (down into the clamp) and `$06` (back up). Both must be dead.
+    let into_clamp = ride_clamp_band(&[0.0, 0.0, c220, c220, c220, c224, c224, c224, c216, c216]);
+    let top_dead = ride_clamp_band(&top_dead);
+    let top_armed = ride_clamp_band(&top_armed);
+    let bottom_dead = ride_clamp_band(&bottom_dead);
+    let bottom_armed = ride_clamp_band(&bottom_armed);
+
+    for band in [
+        &parked,
+        &top_dead,
+        &top_armed,
+        &bottom_dead,
+        &bottom_armed,
+        &into_clamp,
+    ] {
+        assert_eq!(band.boundaries, CLAMP_BAND_FRAMES, "band frame budget");
+    }
+    let total = parked.boundaries
+        + top_dead.boundaries
+        + top_armed.boundaries
+        + bottom_dead.boundaries
+        + bottom_armed.boundaries
+        + into_clamp.boundaries;
+    assert_eq!(total, CLAMP_BAND_TOTAL_BOUNDARIES, "boundary budget");
+
+    // ---- the anchors really are the clamp bytes ----
+    assert_eq!(parked.prev1, [0x34; CLAMP_BAND_FRAMES]);
+    assert_eq!(top_dead.prev1, [0x34; CLAMP_BAND_FRAMES]);
+    assert_eq!(
+        bottom_dead.prev1, [0x04; CLAMP_BAND_FRAMES],
+        "the bottom anchor is not the clamp byte"
+    );
+
+    // ---- ±1 at a clamp is still a small move: nothing arms, nothing is stored ----
+    const FLIP: [u8; CLAMP_BAND_FRAMES] = [0, 1, 0, 1, 0, 1, 0, 1, 0, 1];
+    for band in [&parked, &top_dead, &bottom_dead] {
+        assert_eq!(
+            band.sel, [0; CLAMP_BAND_FRAMES],
+            "$42DF lifted inside a dead band"
+        );
+        assert_eq!(band.num, FLIP, "$42DE stopped flipping inside a dead band");
+        assert_eq!(band.des, [0x04; CLAMP_BAND_FRAMES]);
+        assert_eq!(band.cur, [0x04; CLAMP_BAND_FRAMES]);
+    }
+    // The two teeth that keep those columns from being an empty claim: had the small-move arm
+    // stored the reading, `paddle_prev[1]` would carry it by now.
+    assert_ne!(
+        top_dead.prev1[CLAMP_BAND_FRAMES - 1],
+        0x33,
+        "the small-move arm wrote paddle_prev[1] at the top clamp"
+    );
+    assert_ne!(
+        bottom_dead.prev1[CLAMP_BAND_FRAMES - 1],
+        0x05,
+        "the small-move arm wrote paddle_prev[1] at the bottom clamp"
+    );
+
+    // ---- ±2 at a clamp arms on the first frame the loop reads port 1 ----
+    const ARMED: [u8; CLAMP_BAND_FRAMES] = [0, 0, 0, 0, 1, 1, 1, 1, 1, 1];
+    for band in [&top_armed, &bottom_armed] {
+        assert_eq!(
+            band.sel, ARMED,
+            "$42DF did not lift for a two-pixel move at a clamp"
+        );
+        assert_eq!(
+            band.num,
+            [0, 1, 0, 1, 1, 1, 1, 1, 1, 1],
+            "$42DE kept flipping after arming"
+        );
+    }
+    assert_eq!(top_armed.des[MOVE_FROM_FRAME + 1], 0x32);
+    assert_eq!(top_armed.prev1[CLAMP_BAND_FRAMES - 1], 0x32);
+    assert_eq!(bottom_armed.des[MOVE_FROM_FRAME + 1], 0x06);
+    assert_eq!(bottom_armed.prev1[CLAMP_BAND_FRAMES - 1], 0x06);
+    // Width, bracketed: 1 is inside the band (columns above), 2 is outside it (these
+    // columns), at both ends of the travel. That is exactly the ±1 P140a measured at `$17`.
+    assert_eq!(top_dead.sel[MOVE_FROM_FRAME + 1], 0);
+    assert_eq!(bottom_dead.sel[MOVE_FROM_FRAME + 1], 0);
+
+    // ---- arming and landing can be the same frame, and the remainder can be one unit ----
+    // Bottom: anchor `$04`, arm on `$06` — `+2` in the arming frame, straight onto the target.
+    assert_eq!(bottom_armed.cur[MOVE_FROM_FRAME + 1], 0x06);
+    // Into the clamp: arm on `$05` from `$04` — `+1`, the smallest remainder in this ledger.
+    assert_eq!(
+        into_clamp.cur[2], 0x05,
+        "arming from the parked angle stopped landing on the remainder"
+    );
+    // Both neighbours of `$05` are inside the band: the clamp byte `$04` never becomes the
+    // desired angle, and neither does `$06`. The clamp is only ever approached from inside.
+    assert_eq!(
+        into_clamp.prev1,
+        [0x34, 0x34, 0x05, 0x05, 0x05, 0x05, 0x05, 0x05, 0x05, 0x05],
+        "a one-pixel nudge past $05 moved the stored byte"
+    );
+    assert_eq!(
+        into_clamp.des,
+        [0x04, 0x04, 0x05, 0x05, 0x05, 0x05, 0x05, 0x05, 0x05, 0x05],
+        "a one-pixel nudge past $05 moved the desired angle"
+    );
+
+    // ---- the page axis: invisible at the dead width, visible one step further out ----
+    assert_eq!(
+        differ_positions(&top_dead.page, &parked.page),
+        CLAMP_DEAD_VS_PARKED_PAGE_BYTES,
+        "a dead band at the top clamp grew an image"
+    );
+    assert_eq!(
+        differ_positions(&bottom_dead.page, &parked.page),
+        CLAMP_DEAD_VS_PARKED_PAGE_BYTES,
+        "a dead band at the bottom clamp grew an image"
+    );
+    // The strong form: this gun is *not* parked, it sits one unit away on `$05`, and the page
+    // is still byte-identical to parked. So "the page cannot see it" is about the drawing's
+    // own step, not about the gun having stayed put.
+    assert_eq!(
+        differ_positions(&into_clamp.page, &parked.page),
+        CLAMP_DEAD_VS_PARKED_PAGE_BYTES,
+        "the page started distinguishing $05 from $04"
+    );
+    assert_eq!(
+        differ_positions(&bottom_armed.page, &parked.page),
+        CLAMP_ARMED_BOTTOM_PAGE_BYTES,
+        "the gun two units out stopped showing up"
+    );
+    assert_eq!(
+        differ_positions(&top_armed.page, &parked.page),
+        CLAMP_ARMED_TOP_PAGE_BYTES,
+        "the slewing gun stopped showing up"
+    );
 }
