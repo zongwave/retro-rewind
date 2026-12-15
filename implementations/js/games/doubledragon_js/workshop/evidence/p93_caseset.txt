@@ -1,0 +1,20 @@
+# P5b93 跑名册：一行一个跑，列＝带 帧预算 模式 op 槽 门读序号
+# base＝不干预的对照基准；ctrl＝钩子照挂、把原值写回原处（机制中性）；int＝真翻一位
+# ★落点不是手挑的：由 evidence/p93_case_scan.py 的规则从同带 base 流现算推出
+#   R0 隔离（该拍只有这一个槽被路由）／R1 setb5 向（内核入口 d>0＋当拍有 Δ≠0 写回）
+#   ／R2 clrb5 向（门读被 bit5 挡住＋句柄∈base 的 100% 内核句柄表）
+#   ／R3 每带三条＝R1 最早＋R1 次形状＋R2 最早；验收第⑥步现算复核对，多一条少一条都红
+tape_fuzz_long 2600 base - - -
+tape_fuzz_long 2600 ctrl - 0 577
+tape_fuzz_long 2600 int setb5 0 577
+tape_fuzz_long 2600 ctrl - 0 581
+tape_fuzz_long 2600 int setb5 0 581
+tape_fuzz_long 2600 ctrl - 6 547
+tape_fuzz_long 2600 int clrb5 6 547
+tape_advL4 4200 base - - -
+tape_advL4 4200 ctrl - 0 636
+tape_advL4 4200 int setb5 0 636
+tape_advL4 4200 ctrl - 0 637
+tape_advL4 4200 int setb5 0 637
+tape_advL4 4200 ctrl - 6 642
+tape_advL4 4200 int clrb5 6 642

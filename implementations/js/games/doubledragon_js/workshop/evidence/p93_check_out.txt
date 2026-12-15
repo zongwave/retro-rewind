@@ -1,0 +1,66 @@
+[P5b93 判据] 流数=14 组数=2 内核预测命中=6 位移输出命中=4
+  tape_advL4/base_tape_advL4_f4200.jsonl mode=base 拍950 路由2197 内核1461(d>0 1310) 变换件入口2620(arm 2620/非 arm 0) 收口2620 Δ≠0 1588 Δ=0 1032
+  tape_fuzz_long/base_tape_fuzz_long_f2600.jsonl mode=base 拍655 路由1483 内核715(d>0 486) 变换件入口972(arm 972/非 arm 0) 收口972 Δ≠0 577 Δ=0 395
+  tape_advL4/ctrl_tape_advL4_f4200_s0a636.jsonl mode=ctrl 拍950 路由2197 内核1461(d>0 1310) 变换件入口2620(arm 2620/非 arm 0) 收口2620 Δ≠0 1588 Δ=0 1032
+  tape_advL4/ctrl_tape_advL4_f4200_s0a637.jsonl mode=ctrl 拍950 路由2197 内核1461(d>0 1310) 变换件入口2620(arm 2620/非 arm 0) 收口2620 Δ≠0 1588 Δ=0 1032
+  tape_advL4/ctrl_tape_advL4_f4200_s6a642.jsonl mode=ctrl 拍950 路由2197 内核1461(d>0 1310) 变换件入口2620(arm 2620/非 arm 0) 收口2620 Δ≠0 1588 Δ=0 1032
+  tape_fuzz_long/ctrl_tape_fuzz_long_f2600_s0a577.jsonl mode=ctrl 拍655 路由1483 内核715(d>0 486) 变换件入口972(arm 972/非 arm 0) 收口972 Δ≠0 577 Δ=0 395
+  tape_fuzz_long/ctrl_tape_fuzz_long_f2600_s0a581.jsonl mode=ctrl 拍655 路由1483 内核715(d>0 486) 变换件入口972(arm 972/非 arm 0) 收口972 Δ≠0 577 Δ=0 395
+  tape_fuzz_long/ctrl_tape_fuzz_long_f2600_s6a547.jsonl mode=ctrl 拍655 路由1483 内核715(d>0 486) 变换件入口972(arm 972/非 arm 0) 收口972 Δ≠0 577 Δ=0 395
+  tape_advL4/int_clrb5_tape_advL4_f4200_s6a642.jsonl mode=int 拍950 路由2212 内核1476(d>0 1310) 变换件入口2620(arm 2620/非 arm 0) 收口2620 Δ≠0 1588 Δ=0 1032
+  tape_fuzz_long/int_clrb5_tape_fuzz_long_f2600_s6a547.jsonl mode=int 拍655 路由1510 内核742(d>0 486) 变换件入口972(arm 972/非 arm 0) 收口972 Δ≠0 577 Δ=0 395
+  tape_advL4/int_setb5_tape_advL4_f4200_s0a636.jsonl mode=int 拍950 路由1666 内核1046(d>0 926) 变换件入口1852(arm 1852/非 arm 0) 收口1852 Δ≠0 1119 Δ=0 733
+  tape_advL4/int_setb5_tape_advL4_f4200_s0a637.jsonl mode=int 拍950 路由1667 内核1047(d>0 927) 变换件入口1854(arm 1854/非 arm 0) 收口1854 Δ≠0 1121 Δ=0 733
+  tape_fuzz_long/int_setb5_tape_fuzz_long_f2600_s0a577.jsonl mode=int 拍655 路由1404 内核673(d>0 472) 变换件入口944(arm 944/非 arm 0) 收口944 Δ≠0 553 Δ=0 391
+  tape_fuzz_long/int_setb5_tape_fuzz_long_f2600_s0a581.jsonl mode=int 拍655 路由1408 内核677(d>0 476) 变换件入口952(arm 952/非 arm 0) 收口952 Δ≠0 561 Δ=0 391
+  tape_advL4 f4200 base 句柄→同拍内核二分表：100% [0,1,2,26,27,30,31,56]｜0% [18,20,21,22,23,24,25,38,45,47,49,51,61,78,79,80,87,89,127]｜混合（不预测） 无
+    ctrl ctrl_tape_advL4_f4200_s0a636.jsonl：钩子照挂＋原值写回原处 → 13878 条事件（含 T）与 base 逐条相同＝机制中性
+    ctrl ctrl_tape_advL4_f4200_s0a637.jsonl：钩子照挂＋原值写回原处 → 13878 条事件（含 T）与 base 逐条相同＝机制中性
+    ctrl ctrl_tape_advL4_f4200_s6a642.jsonl：钩子照挂＋原值写回原处 → 13878 条事件（含 T）与 base 逐条相同＝机制中性
+    tape_advL4 int[clrb5 s6a642]：前 9727 条与 base 逐条相同；首差异＝tk641 f3582 s6 第 642 次门读 $a0→$80
+      C6 tape_advL4 int[clrb5 s6a642]：句柄表 h0 166/166 ⇒ 预测内核 1，int 新路由 实测 1（命中）
+      C8 tape_advL4 int[clrb5 s6a642]：决策拍现场逐字符相同（干预点在指纹采样之后）
+      C8 tape_advL4 int[clrb5 s6a642]：tk0≤641 的七槽 24 位坐标快照与 base 逐槽相同
+      C11 tape_advL4 int[clrb5 s6a642]：clrb5 放行后当拍出现内核入口但 d=0 ⇒ 无写回（这一向没造出位移；与 base 句柄表给出的 d 分布一致）
+      Δ 全带：门读 0 放行 15 路由 15 内核 15 写回 0 拍数 0
+    tape_advL4 int[setb5 s0a636]：前 9645 条与 base 逐条相同；首差异＝tk635 f3570 s0 第 636 次门读 $80→$a0
+      C6 tape_advL4 int[setb5 s0a636]：句柄表 h1 863/863 ⇒ 预测内核 1，base 被删路由 实测 1（命中）
+      C8 tape_advL4 int[setb5 s0a636]：决策拍现场抹掉被干预位后逐字符相同
+      C8 tape_advL4 int[setb5 s0a636]：tk0≤635 的七槽 24 位坐标快照与 base 逐槽相同
+      ★C11 tape_advL4 int[setb5 s0a636]：base 当拍内核 d=4 写回 2 次（Δ=362,362；θ=20,20；轴向 X+,Y+）→ int 侧路由／内核／写回全部消失＝翻这一位挡掉的是 2 次真位移
+      Δ 全带：门读 0 放行 -531 路由 -531 内核 -415 写回 -768 拍数 0
+    tape_advL4 int[setb5 s0a637]：前 9657 条与 base 逐条相同；首差异＝tk636 f3572 s0 第 637 次门读 $80→$a0
+      C6 tape_advL4 int[setb5 s0a637]：句柄表 h1 863/863 ⇒ 预测内核 1，base 被删路由 实测 1（命中）
+      C8 tape_advL4 int[setb5 s0a637]：决策拍现场抹掉被干预位后逐字符相同
+      C8 tape_advL4 int[setb5 s0a637]：tk0≤636 的七槽 24 位坐标快照与 base 逐槽相同
+      ★C11 tape_advL4 int[setb5 s0a637]：base 当拍内核 d=4 写回 2 次（Δ=510,0；θ=40,40；轴向 X+,Y-）→ int 侧路由／内核／写回全部消失＝翻这一位挡掉的是 1 次真位移
+      Δ 全带：门读 0 放行 -530 路由 -530 内核 -414 写回 -766 拍数 0
+  tape_fuzz_long f2600 base 句柄→同拍内核二分表：100% [0,1,2,8,19,27,34,53]｜0% [6,13,18,20,21,25,38,45,51,57,59,75,89]｜混合（不预测） 无
+    ctrl ctrl_tape_fuzz_long_f2600_s0a577.jsonl：钩子照挂＋原值写回原处 → 8410 条事件（含 T）与 base 逐条相同＝机制中性
+    ctrl ctrl_tape_fuzz_long_f2600_s0a581.jsonl：钩子照挂＋原值写回原处 → 8410 条事件（含 T）与 base 逐条相同＝机制中性
+    ctrl ctrl_tape_fuzz_long_f2600_s6a547.jsonl：钩子照挂＋原值写回原处 → 8410 条事件（含 T）与 base 逐条相同＝机制中性
+    tape_fuzz_long int[clrb5 s6a547]：前 7348 条与 base 逐条相同；首差异＝tk546 f2159 s6 第 547 次门读 $a0→$80
+      C6 tape_fuzz_long int[clrb5 s6a547]：句柄表 h0 230/230 ⇒ 预测内核 1，int 新路由 实测 1（命中）
+      C8 tape_fuzz_long int[clrb5 s6a547]：决策拍现场逐字符相同（干预点在指纹采样之后）
+      C8 tape_fuzz_long int[clrb5 s6a547]：tk0≤546 的七槽 24 位坐标快照与 base 逐槽相同
+      C11 tape_fuzz_long int[clrb5 s6a547]：clrb5 放行后当拍出现内核入口但 d=0 ⇒ 无写回（这一向没造出位移；与 base 句柄表给出的 d 分布一致）
+      Δ 全带：门读 0 放行 27 路由 27 内核 27 写回 0 拍数 0
+    tape_fuzz_long int[setb5 s0a577]：前 7630 条与 base 逐条相同；首差异＝tk576 f2259 s0 第 577 次门读 $80→$a0
+      C6 tape_fuzz_long int[setb5 s0a577]：句柄表 h1 178/178 ⇒ 预测内核 1，base 被删路由 实测 1（命中）
+      C8 tape_fuzz_long int[setb5 s0a577]：决策拍现场抹掉被干预位后逐字符相同
+      C8 tape_fuzz_long int[setb5 s0a577]：tk0≤576 的七槽 24 位坐标快照与 base 逐槽相同
+      ★C11 tape_fuzz_long int[setb5 s0a577]：base 当拍内核 d=4 写回 2 次（Δ=362,-362；θ=60,60；轴向 X+,Y-）→ int 侧路由／内核／写回全部消失＝翻这一位挡掉的是 2 次真位移
+      Δ 全带：门读 0 放行 -79 路由 -79 内核 -42 写回 -28 拍数 0
+    tape_fuzz_long int[setb5 s0a581]：前 7678 条与 base 逐条相同；首差异＝tk580 f2283 s0 第 581 次门读 $80→$a0
+      C6 tape_fuzz_long int[setb5 s0a581]：句柄表 h0 230/230 ⇒ 预测内核 1，base 被删路由 实测 1（命中）
+      C8 tape_fuzz_long int[setb5 s0a581]：决策拍现场抹掉被干预位后逐字符相同
+      C8 tape_fuzz_long int[setb5 s0a581]：tk0≤580 的七槽 24 位坐标快照与 base 逐槽相同
+      ★C11 tape_fuzz_long int[setb5 s0a581]：base 当拍内核 d=2 写回 2 次（Δ=181,-181；θ=60,60；轴向 X+,Y-）→ int 侧路由／内核／写回全部消失＝翻这一位挡掉的是 2 次真位移
+      Δ 全带：门读 0 放行 -75 路由 -75 内核 -38 写回 -20 拍数 0
+  [OBS] C8 tape_advL4 int[clrb5 s6a642] 坐标快照首个分岔拍 tk656（f3612）；逐槽首分岔 s6@tk656｜全带 Δ路由 15 Δ内核 15 Δ写回 0（超出当拍一条的差额＝机器自己走岔，本批不归因）
+  [OBS] C8 tape_advL4 int[setb5 s0a636] 坐标快照首个分岔拍 tk636（f3572）；逐槽首分岔 s0@tk636 s2@tk842 s3@tk842｜全带 Δ路由 -531 Δ内核 -415 Δ写回 -768（超出当拍一条的差额＝机器自己走岔，本批不归因）
+  [OBS] C8 tape_advL4 int[setb5 s0a637] 坐标快照首个分岔拍 tk637（f3574）；逐槽首分岔 s0@tk637 s2@tk842 s3@tk842｜全带 Δ路由 -530 Δ内核 -414 Δ写回 -766（超出当拍一条的差额＝机器自己走岔，本批不归因）
+  [OBS] C8 tape_fuzz_long int[clrb5 s6a547] 坐标快照首个分岔拍 tk573（f2253）；逐槽首分岔 s6@tk573｜全带 Δ路由 27 Δ内核 27 Δ写回 0（超出当拍一条的差额＝机器自己走岔，本批不归因）
+  [OBS] C8 tape_fuzz_long int[setb5 s0a577] 坐标快照首个分岔拍 tk577（f2261）；逐槽首分岔 s0@tk577｜全带 Δ路由 -79 Δ内核 -42 Δ写回 -28（超出当拍一条的差额＝机器自己走岔，本批不归因）
+  [OBS] C8 tape_fuzz_long int[setb5 s0a581] 坐标快照首个分岔拍 tk581（f2285）；逐槽首分岔 s0@tk581｜全带 Δ路由 -75 Δ内核 -38 Δ写回 -20（超出当拍一条的差额＝机器自己走岔，本批不归因）
+[总计] FAIL=0 OBS=6 流数=14 组数=2

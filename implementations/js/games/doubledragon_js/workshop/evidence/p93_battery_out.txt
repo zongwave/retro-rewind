@@ -1,0 +1,19 @@
+[BASE] BA01 原样交付流（不变异，判据必须 FAIL=0）｜红集=空
+[CAUGHT] BA02 int(clrb5) 删掉干预拍新出现的那条路由（翻转后果被抹）｜红集=C4｜预期=C4
+[CAUGHT] BA03 int(clrb5) 删掉干预拍那条内核入口（K 跟随句柄的证人被抹）｜红集=C6｜预期=C6
+[CAUGHT] BA04 int(clrb5) 把干预那次门读的读数改回 base 值（读数说谎）｜红集=C3｜预期=C3
+[CAUGHT] BA05 int(clrb5) 谎称干预没落地（applied=false 的空干预）｜红集=C3｜预期=C3
+[CAUGHT] BA06 int(clrb5) 的分支腿 tya 计数 +1（腿与位读数分家）｜红集=C10｜预期=C10
+[CAUGHT] BA07 ctrl 流末尾多出一条事件（机制中性对照被污染）｜红集=C7｜预期=C7
+[CAUGHT] BA08 ctrl 汇总 routes.bySlot 多一键（汇总第二条腿）｜红集=C7｜预期=C7
+[CAUGHT] BA09 base 的录像带原件 sha 被改（换带必须红）｜红集=C9｜预期=C9
+[CAUGHT] BA10 ctrl 的挂点名册少一个变换件入口｜红集=C1｜预期=C1
+[CAUGHT] BA11 int(setb5) 把本该消失的路由塞回干预拍｜红集=C4｜预期=C4
+[CAUGHT] BA12 ★int(setb5) 把 base 当拍的坐标写回照抄过来（挡住路由却留住位移）｜红集=C11｜预期=C11
+[CAUGHT] BA13 ★int(clrb5/advL4) 一条决策点之后写回的乘积字节清零、Δ 不动（Δ 与乘积脱钩）｜红集=C12｜预期=C12
+[CAUGHT] BA14 ★int(clrb5/advL4) 一条决策点之后内核入口 d 改成 0、写回却还在（写回失去内核来源）｜红集=C11｜预期=C11
+[CAUGHT] BA15 int(clrb5) 的 transform.unclosed 报 1（T 配对通道漏收口）｜红集=C1｜预期=C1
+[REGISTER] BA16 base 的自报带长 -1（判据不读 framesFull；带身份由 C9 的原件 sha 逐条现算）｜红集=空
+[VACUOUS] BA17 ctrl 的 sigFields／coordFields 标签改字（判据不读它们）｜红集=空
+[THROW] BA18 目录里塞一条坏 JSON 行 ⇒ 判据读不动输入即崩（不静默半跑）｜红集=空
+[总计] BASE 1 / CAUGHT 14 / REGISTER 1 / VACUOUS 1 / THROW 1 / BAD 0
