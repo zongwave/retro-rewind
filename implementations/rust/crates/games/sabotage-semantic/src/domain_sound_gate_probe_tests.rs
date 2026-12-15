@@ -881,6 +881,17 @@ struct PerturbedRide {
     /// Boundaries where the band forced the bomber phase on both sides (【P126a】; zero on
     /// every band that does not use the lever).
     phases_poked: u32,
+    /// Boundaries where `$42DA` was nonzero on a band that **never** pokes it: a wave the
+    /// player earned rather than was handed (【P127a】).
+    ///
+    /// Counted only while `Band::phase` is off — on a lever band the same counter would
+    /// record the harness, which is exactly why it is a different number from
+    /// [`PerturbedRide::phases_poked`] and why the two are never added together.
+    natural_phase: u32,
+    /// The highest phase byte seen on such a boundary. `0x64` is what the game's own
+    /// wave-progress block at `$4118-$411D` stores, so a band that pokes nothing and still
+    /// peaks there has watched that block run for real (【P127a】).
+    natural_phase_peak: u8,
     /// Boundaries where the game's **own** writers had filled a gate: `$42D5 != 0` (a live
     /// bomber) and `$6CD7 != 0` (a falling bomb), plus the highest count of each the ride
     /// saw. The phase byte is handed to both sides; these four numbers are not.
@@ -894,6 +905,47 @@ struct PerturbedRide {
     /// How long each life actually ran, in the order ridden — 【P125a】, because the
     /// band's floors are per life and the worse player's lives are ~2.6x shorter.
     life_frames: Vec<u32>,
+}
+
+/// The wave half of a ride as one value: how much bomber world it had, and how much of
+/// that world it compared whole pages inside.
+///
+/// 【P127a】This shape exists because two sentences 【P126a】 published about the **quiet**
+/// bands were false, and a correction that stays in prose can be re-oversold by the next
+/// batch. Pinned as a shape, the quiet bands say for themselves that they already had a
+/// wave and already audited pages inside it; the lever bands are then judged honestly, as
+/// concentration rather than as access. Every field is read off the machine at boundary
+/// time; none of them is handed to either side.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct WaveShape {
+    /// Boundaries where the player's own play left `$42DA` nonzero. Zero on a lever band by
+    /// construction: the harness writes that byte first there.
+    natural_phase: u32,
+    /// The highest phase byte seen there — `0x64` names `$4118-$411D` as the writer.
+    natural_phase_peak: u8,
+    /// Boundaries with a live bomber (`$42D5 != 0`).
+    bomber_frames: u32,
+    /// Boundaries with a falling bomb (`$6CD7 != 0`).
+    bomb_frames: u32,
+    /// Boundaries whose whole-page comparison happened with a bomber or a bomb live.
+    busy_pages: u32,
+    peak_bombers: u8,
+    peak_bombs: u8,
+}
+
+impl PerturbedRide {
+    /// 【P127a】The wave this ride actually had.
+    fn wave_shape(&self) -> WaveShape {
+        WaveShape {
+            natural_phase: self.natural_phase,
+            natural_phase_peak: self.natural_phase_peak,
+            bomber_frames: self.bomber_frames,
+            bomb_frames: self.bomb_frames,
+            busy_pages: self.busy_pages_compared,
+            peak_bombers: self.max_bombers,
+            peak_bombs: self.max_bombs,
+        }
+    }
 }
 
 /// One trajectory the band can ride: the seed, the per-life `(cap, floor)` the ride has
@@ -923,8 +975,12 @@ struct Band {
     /// 【P126a】Force the bomber-phase byte `$42DA` on **both** sides at every boundary.
     ///
     /// 【P125a】localised the seven branches no bot reaches: they all wait for a gate that
-    /// only a busy world opens, and no ride driven by keys or paddles ever completes a wave
-    /// (【P109a】: 3 seeds x 8,000 frames never moved `$42DA`, `$42D5` or `$6CD7` off zero).
+    /// only a busy world opens, and 【P109a】 measured 3 seeds x 8,000 frames of the plain
+    /// survival bot without ever moving `$42DA`, `$42D5` or `$6CD7` off zero. 【P127a】 cut
+    /// back the over-claim that reading invited: a **perturbed** band on the shipped policy
+    /// does earn waves on its own — `$42DA` nonzero at 663 / 432 boundaries, see
+    /// [`QUIET_WAVE_8ACE`] — it just earns far too few of them to reach those branches, which
+    /// is what makes this lever a concentrator rather than a back door.
     /// This lever is the one honest way in: `$42DA` is a byte the game's own wave-progress
     /// dispatch writes, and once it is nonzero the game fills *both* gates through its own
     /// writers — `inc $6CD7` per falling bomb, `inc $42D5` per `status >= 6` flier. The
@@ -989,6 +1045,12 @@ const HITS_8ACE_P119A: [u32; N_TARGETS] = [7, 6, 6, 7, 6_763, 1_129, 347, 41, 3_
 /// prose; the survival-share claim in 【P125a】 needs them next to the other three bands.
 const SHAPE_8ACE_P119A: (u32, u32, u32) = (11_779, 5_861, 5_915);
 
+/// 【P127a】Frames the quiet 0x8ACE band rides over its three lives. The census and the latch
+/// shape already pinned this band from the inside, but the wave-share ratio in
+/// `the_bomber_phase_opens_the_branches_no_bot_reaches` divides by it — and a ratio whose
+/// denominator floats is not a ratio, so the denominator gets pinned and asserted too.
+const FRAMES_8ACE: u32 = 12_142;
+
 /// 【measured on this batch's run】The 0x291B band's shape: 11,737 frames over three lives
 /// (the ledger's 11,739 less the two frames the crossings account for differently, so the
 /// deaths are the same deaths), the per-target census, and how the parked pairs fared —
@@ -1007,6 +1069,39 @@ const HITS_291B: [u32; N_TARGETS] = [7, 7, 7, 8, 6_656, 1_110, 163, 21, 3_350, 4
 const POKES_291B: u32 = 11_374;
 const SURVIVED_291B: u32 = 6_015;
 const CLOBBERED_291B: u32 = 5_356;
+
+/// 【P127a 勘正】The wave the two **quiet** bands already had — these bands contain no poke
+/// of `$42DA` at all. 【P126a】 published the opposite twice: that "the domain's own
+/// `$4118-$411D` writer path has never been reached by any ride", and that its lever band
+/// was "the first time a ride has carried a bomber wave through the page axis". Both are
+/// false, and measured rather than re-worded: on the shipped policy the player earns a live
+/// phase at **663** of 12,142 boundaries on 0x8ACE and **432** of 11,737 on 0x291B, peaking
+/// at exactly **`0x64`** — the value `$4118-$411D` stores — inside the same per-frame
+/// contract (whole page, text, `$C030`, every exported field including `bomber_mode`); and
+/// those quiet bands already compared a whole page **502** / **279** times with a bomber or
+/// a bomb live. So the lever's value is concentration, not access: see
+/// `the_bomber_phase_opens_the_branches_no_bot_reaches` for the ratio this makes possible.
+const QUIET_WAVE_8ACE: WaveShape = WaveShape {
+    natural_phase: 663,
+    natural_phase_peak: 0x64,
+    bomber_frames: 502,
+    bomb_frames: 72,
+    busy_pages: 502,
+    peak_bombers: 3,
+    peak_bombs: 1,
+};
+/// 【P127a 勘正】The same shape on the second trajectory — see [`QUIET_WAVE_8ACE`]. Note the
+/// wave is not a fixed property of the seed family: the bomber share is nearly halved
+/// (502 → 279) and the peak bomb count doubled.
+const QUIET_WAVE_291B: WaveShape = WaveShape {
+    natural_phase: 432,
+    natural_phase_peak: 0x64,
+    bomber_frames: 279,
+    bomb_frames: 74,
+    busy_pages: 279,
+    peak_bombers: 3,
+    peak_bombs: 2,
+};
 
 /// The two trajectories this band rides, in order: the P119a world and the P124a one.
 const BAND_8ACE: Band = Band {
@@ -1273,6 +1368,13 @@ fn perturb_one_life(
             out.phases_poked += 1;
         }
         let gate = gates(m);
+        if !phase {
+            let byte = m.peek(BOMBER_PHASE);
+            if byte != 0 {
+                out.natural_phase += 1;
+                out.natural_phase_peak = out.natural_phase_peak.max(byte);
+            }
+        }
         if gate.idle_arm != 0 {
             out.bomber_frames += 1;
             out.max_bombers = out.max_bombers.max(gate.idle_arm);
@@ -1424,6 +1526,12 @@ fn assert_band_census(band: &Band, ride: &PerturbedRide) {
 fn the_perturbed_pair_rides_the_full_frame_contract() {
     let ride = perturbed_pair_ride(&BAND_8ACE, false);
     assert_band_census(&BAND_8ACE, &ride);
+    assert_eq!(
+        ride.frames, FRAMES_8ACE,
+        "the 0x8ACE band rode {} frames, not the pinned {FRAMES_8ACE}: a death moved, so the \
+         trajectory the wave shares are divided by is not the one that was measured",
+        ride.frames
+    );
     // The P119a census, kept as data so the second trajectory has something to be
     // different from and a reader can see by how much.
     assert_eq!(
@@ -1439,6 +1547,13 @@ fn the_perturbed_pair_rides_the_full_frame_contract() {
         ride.pokes,
         ride.survived,
         ride.clobbered,
+    );
+    // 【P127a】The wave shape joins the two pins as an equality. This band pokes nothing, so
+    // every number here is a wave the player earned — which is what P126a said was impossible.
+    assert_eq!(
+        ride.wave_shape(),
+        QUIET_WAVE_8ACE,
+        "the quiet 0x8ACE band's wave shape moved; pinned {QUIET_WAVE_8ACE:?}. A peak of 0x64          means the game's own wave-progress block at `$4118-$411D` ran without any help from          the harness, so a change here is a change in when the game starts a wave."
     );
 }
 
@@ -1477,6 +1592,13 @@ fn a_second_trajectory_rides_the_perturbed_pair_too() {
         ride.pokes,
         ride.survived,
         ride.clobbered
+    );
+    // 【P127a】Same shape claim on the second trajectory: a wave earned without the lever,
+    // and a smaller one than 0x8ACE's — the quiet wave is not a constant of the seed family.
+    assert_eq!(
+        ride.wave_shape(),
+        QUIET_WAVE_291B,
+        "the quiet 0x291B band's wave shape moved; pinned {QUIET_WAVE_291B:?}"
     );
     // The point of the batch in one line: this is not the same world counted twice.
     assert_ne!(
@@ -1753,8 +1875,20 @@ fn a_parked_phase_lets_the_game_open_both_gates_itself() {
 /// goes 347 → 2,315 and `a-re-arm-on-the-last-step` 41 → 290. The measured gate traffic says
 /// the world really was busy — 3,828 boundaries with a live bomber (peak 4) and 947 with a
 /// falling bomb (peak 2) on 0x8ACE — and every one of those boundaries compared a whole page
-/// while it was, which is the first time a ride has carried a bomber wave through the page
-/// axis at all.
+/// while it was.
+///
+/// ★【P127a 勘正】That last sentence used to end "…which is the first time a ride has carried
+/// a bomber wave through the page axis at all", and the same batch also claimed the game's own
+/// `$4118-$411D` writer path had never been reached by a ride. Both were false about the
+/// **quiet** bands, and the counter-evidence was already in this file: with no poke anywhere,
+/// the shipped player earns a live `$42DA` at **663 / 432** boundaries — peaking at exactly
+/// `0x64`, the value `$4118-$411D` stores — and compares a whole page inside a live wave
+/// **502 / 279** times ([`QUIET_WAVE_8ACE`] / [`QUIET_WAVE_291B`], now equality pins in the
+/// two quiet-band tests). So this band is judged for what it changes: **concentration**, not
+/// access. The busy-page share goes 41‰ → 690‰ on 0x8ACE and 23‰ → 635‰ on 0x291B (asserted
+/// below from the pinned consts, never off a fresh ride), and the four door-order branches go
+/// from 6-8 hits to 93-97. The lever concentrates a wave the player already earns; it does
+/// not invent one.
 ///
 /// ★The latch reading gets a correction from it too. 【P125a】 found the share of parked
 /// boundaries whose pair survives a whole frame to be player-independent (48.8%-52.8%). Under
@@ -1903,4 +2037,52 @@ fn the_bomber_phase_opens_the_branches_no_bot_reaches() {
          said it would: {busy:?}"
     );
     println!("[sound-ride] survival share per mille — quiet {quiet:?}, busy {busy:?}");
+
+    // ★【P127a 勘正】What the lever is actually worth, stated as a ratio instead of as a
+    // discovery. P126a presented this band as the first ride to carry a wave through the page
+    // axis; the quiet bands had already done that 502 / 279 times. The honest claim is how
+    // much of a ride sits **inside** a live wave. Both sides come from pinned consts, so the
+    // claim cannot drift away from the numbers it quotes and costs no extra ride.
+    let quiet_share = [
+        QUIET_WAVE_8ACE.busy_pages * 1_000 / FRAMES_8ACE,
+        QUIET_WAVE_291B.busy_pages * 1_000 / FRAMES_291B,
+    ];
+    let lever_share = [
+        BUSY_PAGES_BOMBER_8ACE * 1_000 / FRAMES_BOMBER_8ACE,
+        BUSY_PAGES_BOMBER_291B * 1_000 / FRAMES_BOMBER_291B,
+    ];
+    for row in [
+        ("0x8ACE", quiet_share[0], lever_share[0]),
+        ("0x291B", quiet_share[1], lever_share[1]),
+    ] {
+        let (label, quiet, lever) = row;
+        assert!(
+            lever >= quiet * 10,
+            "the lever was supposed to concentrate a state the player already earns, not top a \
+             quiet world up a little: {} busy-page share {} per mille is not an order of \
+             magnitude over the quiet band's {}",
+            label,
+            lever,
+            quiet
+        );
+    }
+    // The earned wave tops out at the byte the game's own writer stores — on both worlds, and
+    // it has to be earned at all, or the wave-progress block is unreachable again.
+    for row in [("0x8ACE", QUIET_WAVE_8ACE), ("0x291B", QUIET_WAVE_291B)] {
+        let (label, quiet) = row;
+        assert!(
+            quiet.natural_phase > 0,
+            "{label} earned no wave at all on a band that pokes nothing — the wave-progress \
+             block at `$4118-$411D` is unreachable again"
+        );
+        assert_eq!(
+            quiet.natural_phase_peak, 0x64,
+            "{label} saw ${:02X} in the phase byte with no poke anywhere; `$4118-$411D` stores \
+             $64, so either that block changed or something else owns the byte",
+            quiet.natural_phase_peak
+        );
+    }
+    println!(
+        "[sound-ride] busy-page share per mille — quiet {quiet_share:?}, lever {lever_share:?}"
+    );
 }
