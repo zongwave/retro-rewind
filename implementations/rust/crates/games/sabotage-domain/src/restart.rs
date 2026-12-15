@@ -71,7 +71,7 @@ use crate::entities::{Flier, Shell};
 use crate::input::read_paddle_value;
 use crate::score::Bcd16;
 use crate::screen::Screen;
-use crate::state::{DomainSnapshot, FLIER_SLOTS, SHELL_SLOTS};
+use crate::state::{store_low_byte, DomainSnapshot, FLIER_SLOTS, SHELL_SLOTS};
 
 /// The paratrooper drop thresholds (`$440D`, 6 entries for difficulty
 /// 0..5) and the flier creation thresholds (`$4413`, 6 entries). The
@@ -281,7 +281,7 @@ pub fn late_entry_step(snapshot: &mut DomainSnapshot, input: LateEntryInput) {
     snapshot.flier_create_threshold = FLIER_THRESHOLDS[x as usize % 6];
     // `$40F0`: INC $42E2 (heli_mode lo ← +1).
     let lo = ((snapshot.heli_mode_counter & 0xFF) as u8).wrapping_add(1);
-    snapshot.heli_mode_counter = (snapshot.heli_mode_counter & 0xFF00) | lo as u16;
+    snapshot.heli_mode_counter = store_low_byte(snapshot.heli_mode_counter, lo);
     // `$40F3`: BNE $412A — if lo != 0 the wave logic is skipped.
     if lo != 0 {
         return;

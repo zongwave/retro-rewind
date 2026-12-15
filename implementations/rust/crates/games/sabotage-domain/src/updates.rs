@@ -17,7 +17,8 @@ use crate::score::{Bcd16, Fixed8x8};
 use crate::screen::{PageWriter, Screen, SpriteContact};
 use crate::spawn::{add_shrapnel, ShrapnelSpawn, COUNT_TAB};
 use crate::state::{
-    SaboteurWalk, BOMB_SLOTS, FLIER_SLOTS, GROUND_COLUMNS, PARA_SLOTS, SHELL_SLOTS, SHRAPNEL_SLOTS,
+    store_high_byte, store_low_byte, SaboteurWalk, BOMB_SLOTS, FLIER_SLOTS, GROUND_COLUMNS,
+    PARA_SLOTS, SHELL_SLOTS, SHRAPNEL_SLOTS,
 };
 
 /// Counters `$628A` recomputes from scratch at the start of every frame.
@@ -1504,7 +1505,7 @@ fn increase_score(rng: &mut u16, score: &mut Bcd16, delta: u8) {
 
 /// `$5BBE`/`$5BC1`: the score delta's low byte XOR-ed into the RNG low byte.
 fn score_xor_rng(rng: &mut u16, delta: u8) {
-    *rng = (*rng & 0xff00) | u16::from(*rng as u8 ^ delta);
+    *rng = store_low_byte(*rng, *rng as u8 ^ delta);
 }
 
 /// `$5BC7-$5BDB`: `SED` / `CLC` / two `ADC` — the packed-BCD add itself.
@@ -3672,6 +3673,13 @@ fn saboteur_update_anim(side: u8, walk: &mut SaboteurWalk) {
 /// enters with C=1 (see [`update_shrapnel`]), the other thirteen with C=0.
 pub const SHRAPNEL_RNG_STEP: u16 = 0x39CB;
 
+/// `$61A3`: the addend `UpdateFlierCreate` adds to the RNG before its spawn draw
+/// (`ADC #$43` on the low byte, so the carry rides into the high byte). The shrapnel
+/// pool's own step is [`SHRAPNEL_RNG_STEP`]; this is the flier-create one, a different
+/// number doing the same job in a different routine — which is the whole reason both
+/// carry names instead of appearing where they are used.
+pub const FLIER_CREATE_RNG_STEP: u16 = 0x0043;
+
 /// `$539F`/`$53AB`: the x-pixel wrap threshold — `x_pixel_x8` counts seven
 /// sub-columns of eight pixels, so a sum at or past `$38` wraps into the next
 /// column.
@@ -4599,7 +4607,9 @@ pub fn update_para_drop(
         // into `drop_para`'s `ADC #$57`.
         let high = (*world.rng >> 8) & 0xFF;
         let rotated = ((high << 1) | (high >> 7)) & 0xFF;
-        *world.rng = (*world.rng & 0x00FF) | (rotated << 8);
+        // The mask above is what makes this narrowing lossless: `rotated` is a byte.
+        let rotated = rotated as u8;
+        *world.rng = store_high_byte(*world.rng, rotated);
 
         let record = records[slot as usize];
         let row = record.row;
@@ -4691,7 +4701,7 @@ fn drop_para(
     let low = (*world.rng as u8)
         .wrapping_add(0x57)
         .wrapping_add(carry as u8);
-    *world.rng = (*world.rng & 0xFF00) | u16::from(low);
+    *world.rng = store_low_byte(*world.rng, low);
     let high = ((*world.rng >> 8) & 0xFF) as u8;
     if low ^ high >= world.para_drop_threshold {
         return;
@@ -4873,7 +4883,7 @@ pub fn update_flier_create(
     }
 
     // `$61A3`: the `$43` step — the carry rides into the high byte.
-    *rng = rng.wrapping_add(0x0043);
+    *rng = rng.wrapping_add(FLIER_CREATE_RNG_STEP);
     let rng_lo = (*rng & 0xFF) as u8;
     // `$61B1`: the spawn draw — at or above the threshold the gate backs
     // off, but the RNG step already happened.

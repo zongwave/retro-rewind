@@ -16,6 +16,38 @@ pub const SHELL_SLOTS: usize = 8;
 /// Naming it here keeps the arithmetic in [`crate::twin_target`] one expression
 /// shorter and lets a witness that mirrors RAM reuse the same number.
 pub const SHELL_TABLE_BASE: u16 = 0x42f5;
+/// The bits a **one-byte store into a little-endian byte pair** leaves alone: the
+/// high half. Named rather than written inline because the machine literally cannot
+/// do what a 16-bit assignment does — `STA $42E2` changes the low byte of the
+/// `$42E2/$42E3` pair and has no way to disturb `$42E3`.
+pub const HIGH_BYTE_BITS: u16 = 0xff00;
+/// The other half of [`HIGH_BYTE_BITS`]: the bits a store to the **high** byte of a
+/// pair leaves alone.
+pub const LOW_BYTE_BITS: u16 = 0x00ff;
+
+/// `STA` into the **low** byte of a zero-page pair: replace the low byte, keep the
+/// high byte's bits exactly as they were. The domain keeps such pairs as one `u16`
+/// (there is no byte-addressable RAM here), so without this helper every one of
+/// these sites would spell the mask out and read like a 16-bit write. Ordinary
+/// functions rather than `const` ones: `u16::from` is not const on this toolchain,
+/// and neither helper is needed in a const context.
+///
+/// Sites seen so far: `$40F0` `INC $42E2`/its `STA` equivalents on `heli_mode`,
+/// `$5BC1`'s score-delta XOR into the RNG low byte, and `$44EC`'s `ADC #$57` into
+/// the RNG low byte.
+#[must_use]
+pub fn store_low_byte(word: u16, value: u8) -> u16 {
+    (word & HIGH_BYTE_BITS) | u16::from(value)
+}
+
+/// `STA` into the **high** byte of a zero-page pair: the mirror image of
+/// [`store_low_byte`]. Seen at `$44D1`'s LDA/PHA/ROL/PLA/ROL rotate, which rebuilds
+/// the RNG high byte while the PLA hands the low byte back untouched.
+#[must_use]
+pub fn store_high_byte(word: u16, value: u8) -> u16 {
+    (word & LOW_BYTE_BITS) | (u16::from(value) << 8)
+}
+
 pub const FLIER_SLOTS: usize = 4;
 pub const PARA_SLOTS: usize = 8;
 pub const BOMB_SLOTS: usize = 2;

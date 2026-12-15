@@ -1,5 +1,15 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## P117a（本批）：把域里的**裸地址清零**——11 处具名化 + 一道零预算闸门 `hex_budget_tests`
+
+- 口径（用户 2026-12-15 常令；P116a 记下，本批落实）：域内生产代码不留裸十六进制地址字面量，一律改为**带出处的具名常量**或**说出机器惯用法的函数**。
+- 先定义"位点"，否则数字不可比（规则随闸门入库，写在 `sabotage-domain/src/hex_budget_tests.rs` 头上）：`src/*.rs` 里、注释之外、`#[cfg(test)] mod` 之外的**三位及以上**十六进制字面量；**允许**的唯一条件是引入它的语句以 `const`/`pub const`/`static`/`pub static` 开头（跨行数组算一条语句，`[u8; 79]` 里的分号不算句尾）；`_` 分组**不豁免**（`0x811c_9dc5` 照样是位点，分组是可读性手段不是免检）；两位掩码（`0x80`/`0xff` 那类逐像素逐奇偶，同规则下 4,412 处）**不在标准内**——那个量级的十六进制就是一个字节的形状，逐个具名会把语义埋进噪音里。
+- 清了 11 处：`$5C9D`→`SCORE_GLYPH_ROM_BASE`；三处 `$FF00` 与一处 `$00FF`（RNG 与 `heli_mode` 的高低字节手术）→`store_low_byte`/`store_high_byte`（配 `HIGH_BYTE_BITS`/`LOW_BYTE_BITS`）——**惯用法本身有了名字**（一条 `STA` 只能写字节对的一个字节），而不是新增四个常量；`$0043`→`FLIER_CREATE_RNG_STEP`；FNV-1a 两个参数的 5 处使用→`FNV_OFFSET_BASIS`/`FNV_PRIME`。
+- 证了：① 闸门读数 **16 个生产文件／32 个位点／32 个在具名定义内／0 裸**（`p117a hex census` 一行由测试自己打印）；② **闸门有牙**——真往 `sound.rs` 塞一个 `pub fn probe(){ 0x1234 }`，立刻红并指到 `sound.rs:518 0x1234`，跑完即还原；③ **计数规则本身被钉**（`the_counter_has_teeth`）：跨行 `pub const` 数组算具名、`[u8; 79]` 的分号不结束语句、`#[cfg(test)] mod` 整段跳过（含其内层闭合括号，两处正反判据）、注释里的 `0x1234` 不算、文件首行的裸位点算；④ 地板判据 `named >= 32` 禁止用"删掉具名常量"交差——这是棘轮的另一半；⑤ **零规则改动**：`PIN_FINAL_STATE`（`7,318,575,651,520,553,909`）与 semantic 全部逐帧判据原样复现，门禁 domain **385 passed**（+2 条闸门证人）／semantic **496 passed／21 ignored**／fmt 干净／clippy 本批 0 新命中。
+- 没证：标准只管 `sabotage-domain` 的生产代码——`sabotage-semantic` 的 `generated.rs`（同规则 7,129 处）／`data.rs`（97）与各 `domain_*_tests.rs` 里的 ROM 见证**不在闸门内**，那里的十六进制就是被复刻的数据；这条边界是我下的判断，不是机器事实，要改口径请明说。两位掩码原样留着；JS 线本批未动。
+- **勘正 P116a 追加段里的数**：那段"32 处位点／26 具名／内联 6"是用一次性 grep 量的，两处不可信——一次是 `#[cfg(test)]` 剥离脚本漏跳模块（把测试里的 `$1234` 也算进生产码），一次是 `\b` 让 `0x811c_9dc5` 整类分组字面量逃过。按闸门自己的规则，本批实际清掉 **11** 处。已发表文字不回改，勘正记在本段。
+- ★陷阱两则（本批实踩）：① **数量类断言入库前必须用随批入库的计数代码复算**，别用一次性 grep／正则（上一条就是代价）；② 别把新常量插在**函数文档与函数签名之间**——文档会被常量吃掉、函数丢文档并冒出 4 条 `doc list item without indentation`；要么插在文档块之前，要么放到同类常量旁边（本批最终放在 `SHRAPNEL_RNG_STEP` 旁）；③ 植完变异证人还原后照旧 `touch` 源文件（P115a 那条 mtime 陷阱）。
+
 ## P116a（本批）：页面第一次能回答"**谁**把这个字节点亮的"——`$20` 的作者是**同一帧里排在炸弹前面的弹壳像素遍**
 
 - 域侧：`Screen` 多一本**每字节最后写手账本** `last_writer: [PageWriter; HIRES_PAGE_SIZE]` 与一个"当前画手" `painter`。章只在**两个真正改字节的原语**上盖（`Screen::xor_draw` 与 screen.rs 那处直接 `store_byte`），所以覆盖面等于写页面的面，不需要逐个画手去补。`begin_frame` 每帧清 `painter` ⇒ 忘记自报的画手落在 `untagged`，不会冒充邻家的名字；`untagged_lit()` 把"每个亮字节都有具名画手"从清点变成可测断言。画手在各自入口自报（`shrapnel_pass`／`para_merge`／`score_pass`／`gun_swing_pass`／`gun_base_pass`／`flier_swing_pass`／`walking_para_pass`／`init_ground_pass`／`init_box_pass`），炸弹两遍由 `updates.rs` 在每遍前分别设 `BombErase`／`BombDraw`，弹壳像素与枪口闪各自有名。`clock::tick_with_screen` 的第一句就是 `page.begin_frame()`。

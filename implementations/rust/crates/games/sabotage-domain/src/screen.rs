@@ -369,12 +369,22 @@ impl PageWriter {
 ///
 /// [`Screen::page_digest`] is this over the screen's own page, so the domain's
 /// reading and a test's reading of the machine's RAM are the same function.
+/// FNV-1a's two 32-bit parameters: the offset basis and the prime. They are not
+/// addresses and not machine bytes — they belong to the digest algorithm the page
+/// witnesses fold with — and the no-bare-hex gate (`hex_budget_tests`) deliberately
+/// makes no exception for that, because the question it asks of any wide literal is
+/// "where does this number come from", and that question has a good answer here.
+const FNV_OFFSET_BASIS: u32 = 0x811c_9dc5;
+/// The FNV-1a prime, [`FNV_OFFSET_BASIS`]'s partner; see that constant for why a
+/// non-address literal is named too.
+const FNV_PRIME: u32 = 0x0100_0193;
+
 #[must_use]
 pub fn page_digest_of(bytes: &[u8]) -> u32 {
-    let mut hash = 0x811c_9dc5_u32;
+    let mut hash = FNV_OFFSET_BASIS;
     for &byte in bytes {
         hash ^= u32::from(byte);
-        hash = hash.wrapping_mul(0x0100_0193);
+        hash = hash.wrapping_mul(FNV_PRIME);
     }
     hash
 }
@@ -406,7 +416,7 @@ pub fn gate_probe_fold(prev: u32, row: u8, col: u8, opened: bool, page_digest: u
     let mut index = 0;
     while index < fields.len() {
         hash ^= u32::from(fields[index]);
-        hash = hash.wrapping_mul(0x0100_0193);
+        hash = hash.wrapping_mul(FNV_PRIME);
         index += 1;
     }
     hash
@@ -441,7 +451,7 @@ pub fn para_gate_fold(prev: u32, addr: u16, opened: bool, page_digest: u32) -> u
     let mut index = 0;
     while index < fields.len() {
         hash ^= u32::from(fields[index]);
-        hash = hash.wrapping_mul(0x0100_0193);
+        hash = hash.wrapping_mul(FNV_PRIME);
         index += 1;
     }
     hash
@@ -479,7 +489,7 @@ pub fn shell_probe_fold(prev: u32, addr: u16, opened: bool, page_digest: u32) ->
     let mut index = 0;
     while index < fields.len() {
         hash ^= u32::from(fields[index]);
-        hash = hash.wrapping_mul(0x0100_0193);
+        hash = hash.wrapping_mul(FNV_PRIME);
         index += 1;
     }
     hash
@@ -780,6 +790,14 @@ impl Default for Screen {
 ///
 /// `sabotage-semantic`'s `domain_screen_pin_tests` pins every byte against the
 /// machine's RAM at `$5C9D`.
+/// `$5C9D`: the address the machine's own digit-glyph table sits at, and the base
+/// `do_draw_score` indexes as `$5C9D + digit * 8`. The domain holds the table's
+/// *bytes* in [`SCORE_GLYPHS`]; this names where in ROM those bytes live, so a
+/// diagnostic can say which address the machine would read without spelling the
+/// number out at the call site. Pinned byte-for-byte against machine RAM at
+/// `$5C9D` by `sabotage-semantic`'s `domain_screen_pin_tests`.
+pub const SCORE_GLYPH_ROM_BASE: u16 = 0x5c9d;
+
 #[rustfmt::skip]
 pub static SCORE_GLYPHS: [u8; 79] = [
     // 0            1            2            3
@@ -2143,7 +2161,7 @@ impl Screen {
                 digit <= 9,
                 "score nibble {digit:02X} is not decimal: the machine would read \
                  ${:04X}, past the {}-byte glyph table at $5C9D",
-                0x5c9d + u16::from(digit) * 8,
+                SCORE_GLYPH_ROM_BASE + u16::from(digit) * 8,
                 SCORE_GLYPHS.len(),
             );
             let column = u16::from(SCORE_FIRST_COLUMN + index as u8);
