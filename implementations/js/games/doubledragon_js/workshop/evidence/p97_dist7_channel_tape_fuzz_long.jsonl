@@ -1,0 +1,1038 @@
+{"t":"meta","schema":"dd2-dist7-channel/v1","tape":"tape_fuzz_long","budget":2600,"srcSchema":"dd2-dist7-stream/v1","srcSha256":"70ea12907463aa43e060cce22324bc2744fa1728a983d6742538e7af9d4706c8","window":{"lo":"$0316","hi":"$031c","base":"$0316","slots":7,"slotNote":"$0316,x＝距离单元，x＝槽号"},"defIndex":"selector_static.buildDefIndex()","classifier":"派生自 tools/p88_dist_channel.js（A 定义链＋档位表＋预测表）","attrib":"SS.routineAt(站址).name === SS.routineAt(向量表项).name 的同一条例程（口径同 trace7_index_ledger/motionTailOf）","rosterFile":"evidence/p83_roster.json","rosterSha256":"89bec24a5102036745cc9f31d402740aace9e817bc787272949f81e7059d18e6","rosterEntries":52,"vecTable":"$80ca","vecN":128,"vecDistinctRoutines":120,"fillSite":"ph$1fd7b","fillRoutine":"page4_fill_shift","counts":{"w":322,"k":715,"kOk":715,"kBad":0,"kNone":0},"bySlotWrites":[205,1,78,35,1,1,1],"bySlotPost":[{"0":179,"1":6,"2":6,"4":14},{"0":1},{"0":57,"1":2,"2":16,"5":3},{"0":21,"1":3,"2":7,"3":1,"5":3},{"0":1},{"0":1},{"0":1}],"kernelDHist":{"0":229,"1":11,"2":148,"3":16,"4":97,"5":214},"classes":{"fill":7,"self:LSR":230,"load":34,"xfer:tya":4,"imm":47},"sites":{"ph$081ce":{"ip":"ph$081ce","rout":"slot_decay_tail_81ca","hidx":[0],"handler":"$81ca","cls":"self:LSR","leg":"ph$081ca","legRom":null,"inRoster":true,"n":230,"vals":{"0":213,"1":11,"2":6},"slots":{"0":163,"2":48,"3":19},"predBad":0,"note":"lda 自读 lsr"},"ph$08204":{"ip":"ph$08204","rout":"slot_restart_tail_81f2","hidx":[1],"handler":"$81f2","cls":"load","leg":"ph$08201","legRom":"$8240,Y","inRoster":true,"n":34,"vals":{"2":23,"4":11},"slots":{"0":11,"2":16,"3":7},"predBad":0,"note":"lda 取 $8240,Y"},"ph$0826e":{"ip":"ph$0826e","rout":"slot_timer_preset_825c","hidx":[2],"handler":"$825c","cls":"xfer:tya","leg":"ph$0826d","legRom":null,"inRoster":false,"n":4,"vals":{"5":4},"slots":{"2":2,"3":2},"predBad":0,"note":"tya"},"ph$08c94":{"ip":"ph$08c94","rout":"slot_stream_arm_8c86","hidx":[45],"handler":"$8c86","cls":"imm","leg":"ph$08c92","legRom":null,"inRoster":true,"n":12,"vals":{"0":12},"slots":{"0":6,"2":5,"3":1},"predBad":0,"note":"lda #00"},"ph$083b9":{"ip":"ph$083b9","rout":"slot_init_tail_b_83ad","hidx":[8],"handler":"$83ad","cls":"imm","leg":"ph$083b7","legRom":null,"inRoster":false,"n":3,"vals":{"4":3},"slots":{"0":3},"predBad":0,"note":"lda #04"},"ph$08674":{"ip":"ph$08674","rout":"anim6_timer_866b","hidx":[18],"handler":"$866b","cls":"imm","leg":"ph$08672","legRom":null,"inRoster":true,"n":5,"vals":{"0":5},"slots":{"0":5},"predBad":0,"note":"lda #00"},"ph$08d9d":{"ip":"ph$08d9d","rout":"state15_init_8d91","hidx":[51],"handler":"$8d91","cls":"imm","leg":"ph$08d9b","legRom":null,"inRoster":true,"n":10,"vals":{"0":10},"slots":{"0":10},"predBad":0,"note":"lda #00"},"ph$086e0":{"ip":"ph$086e0","rout":"anim8_timer_86d7","hidx":[21],"handler":"$86d7","cls":"imm","leg":"ph$086de","legRom":null,"inRoster":true,"n":4,"vals":{"0":4},"slots":{"0":2,"2":2},"predBad":0,"note":"lda #00"},"ph$086bb":{"ip":"ph$086bb","rout":"anim7_timer_86b2","hidx":[20],"handler":"$86b2","cls":"imm","leg":"ph$086b9","legRom":null,"inRoster":true,"n":2,"vals":{"0":2},"slots":{"0":1,"3":1},"predBad":0,"note":"lda #00"},"ph$0834f":{"ip":"ph$0834f","rout":"slot_init_tail_a_8343","hidx":[6],"handler":"$8343","cls":"imm","leg":"ph$0834d","legRom":null,"inRoster":false,"n":3,"vals":{"0":3},"slots":{"0":3},"predBad":0,"note":"lda #00"},"ph$09250":{"ip":"ph$09250","rout":"state06_watch_9247","hidx":[75],"handler":"$9247","cls":"imm","leg":"ph$0924e","legRom":null,"inRoster":false,"n":2,"vals":{"0":2},"slots":{"2":2},"predBad":0,"note":"lda #00"},"ph$08812":{"ip":"ph$08812","rout":"pose7scale_b_8803","hidx":[27],"handler":"$8803","cls":"imm","leg":"ph$08810","legRom":null,"inRoster":true,"n":1,"vals":{"3":1},"slots":{"3":1},"predBad":0,"note":"lda #03"},"ph$08774":{"ip":"ph$08774","rout":"state26_gate_876b","hidx":[25],"handler":"$876b","cls":"imm","leg":"ph$08772","legRom":null,"inRoster":true,"n":3,"vals":{"0":3},"slots":{"2":1,"3":2},"predBad":0,"note":"lda #00"},"ph$089b5":{"ip":"ph$089b5","rout":"pose7_timer_c_89a6","hidx":[34],"handler":"$89a6","cls":"imm","leg":"ph$089b3","legRom":null,"inRoster":false,"n":2,"vals":{"5":2},"slots":{"2":1,"3":1},"predBad":0,"note":"lda #05"}},"fills":{"ph$1fd7b":{"ip":"ph$1fd7b","rout":"page4_fill_shift","hidx":null,"handler":null,"cls":"fill","leg":null,"legRom":null,"inRoster":true,"n":7,"vals":{"0":7},"slots":{"0":1,"1":1,"2":1,"3":1,"4":1,"5":1,"6":1},"predBad":0,"note":"sta ($4),Y 整页填充，落点由运行期间址决定"}}}
+{"t":"w","i":1,"f":4,"cell":"$031c","slot":6,"pre":255,"post":0,"ip":"ph$1fd7b","mn":"sta","txt":"sta ($4),Y","hidx":null,"handler":null,"rout":"page4_fill_shift","inRoster":true,"cls":"fill","leg":null,"pred":null,"tyaDomain":null}
+{"t":"w","i":2,"f":4,"cell":"$031b","slot":5,"pre":255,"post":0,"ip":"ph$1fd7b","mn":"sta","txt":"sta ($4),Y","hidx":null,"handler":null,"rout":"page4_fill_shift","inRoster":true,"cls":"fill","leg":null,"pred":null,"tyaDomain":null}
+{"t":"w","i":3,"f":4,"cell":"$031a","slot":4,"pre":255,"post":0,"ip":"ph$1fd7b","mn":"sta","txt":"sta ($4),Y","hidx":null,"handler":null,"rout":"page4_fill_shift","inRoster":true,"cls":"fill","leg":null,"pred":null,"tyaDomain":null}
+{"t":"w","i":4,"f":4,"cell":"$0319","slot":3,"pre":255,"post":0,"ip":"ph$1fd7b","mn":"sta","txt":"sta ($4),Y","hidx":null,"handler":null,"rout":"page4_fill_shift","inRoster":true,"cls":"fill","leg":null,"pred":null,"tyaDomain":null}
+{"t":"w","i":5,"f":4,"cell":"$0318","slot":2,"pre":255,"post":0,"ip":"ph$1fd7b","mn":"sta","txt":"sta ($4),Y","hidx":null,"handler":null,"rout":"page4_fill_shift","inRoster":true,"cls":"fill","leg":null,"pred":null,"tyaDomain":null}
+{"t":"w","i":6,"f":4,"cell":"$0317","slot":1,"pre":255,"post":0,"ip":"ph$1fd7b","mn":"sta","txt":"sta ($4),Y","hidx":null,"handler":null,"rout":"page4_fill_shift","inRoster":true,"cls":"fill","leg":null,"pred":null,"tyaDomain":null}
+{"t":"w","i":7,"f":4,"cell":"$0316","slot":0,"pre":255,"post":0,"ip":"ph$1fd7b","mn":"sta","txt":"sta ($4),Y","hidx":null,"handler":null,"rout":"page4_fill_shift","inRoster":true,"cls":"fill","leg":null,"pred":null,"tyaDomain":null}
+{"t":"w","i":1162,"f":369,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":1163,"ks":1,"f":369,"kf":369,"s":0,"theta":0,"d":0,"dv":[0,0,0,0,0,0,0],"wI":1162,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":1169,"f":369,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":1170,"ks":2,"f":369,"kf":369,"s":2,"theta":0,"d":0,"dv":[0,0,0,0,0,0,0],"wI":1169,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":1175,"f":369,"cell":"$0319","slot":3,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":1176,"ks":3,"f":369,"kf":369,"s":3,"theta":0,"d":0,"dv":[0,0,0,0,0,0,0],"wI":1175,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":1184,"f":371,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":1185,"ks":4,"f":371,"kf":371,"s":0,"theta":0,"d":0,"dv":[0,0,0,0,0,0,0],"wI":1184,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":1191,"f":371,"cell":"$0318","slot":2,"pre":0,"post":2,"ip":"ph$08204","mn":"sta","txt":"sta $0316,X","hidx":[1],"handler":"$81f2","rout":"slot_restart_tail_81f2","inRoster":true,"cls":"load","leg":"ph$08201","pred":2,"tyaDomain":null}
+{"t":"k","i":1192,"ks":5,"f":371,"kf":371,"s":2,"theta":160,"d":2,"dv":[0,0,2,0,0,0,0],"wI":1191,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":1200,"f":371,"cell":"$0319","slot":3,"pre":0,"post":2,"ip":"ph$08204","mn":"sta","txt":"sta $0316,X","hidx":[1],"handler":"$81f2","rout":"slot_restart_tail_81f2","inRoster":true,"cls":"load","leg":"ph$08201","pred":2,"tyaDomain":null}
+{"t":"k","i":1201,"ks":6,"f":371,"kf":371,"s":3,"theta":192,"d":2,"dv":[0,0,2,2,0,0,0],"wI":1200,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":1212,"f":373,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":1213,"ks":7,"f":373,"kf":373,"s":0,"theta":0,"d":0,"dv":[0,0,2,2,0,0,0],"wI":1212,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":1219,"ks":8,"f":373,"kf":373,"s":2,"theta":160,"d":2,"dv":[0,0,2,2,0,0,0],"wI":1191,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":1227,"ks":9,"f":373,"kf":373,"s":3,"theta":224,"d":2,"dv":[0,0,2,2,0,0,0],"wI":1200,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":1238,"f":375,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":1239,"ks":10,"f":375,"kf":375,"s":0,"theta":0,"d":0,"dv":[0,0,2,2,0,0,0],"wI":1238,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":1245,"ks":11,"f":375,"kf":375,"s":2,"theta":160,"d":2,"dv":[0,0,2,2,0,0,0],"wI":1191,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":1253,"ks":12,"f":375,"kf":375,"s":3,"theta":224,"d":2,"dv":[0,0,2,2,0,0,0],"wI":1200,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":1264,"f":377,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":1265,"ks":13,"f":377,"kf":377,"s":0,"theta":0,"d":0,"dv":[0,0,2,2,0,0,0],"wI":1264,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":1271,"f":377,"cell":"$0318","slot":2,"pre":2,"post":5,"ip":"ph$0826e","mn":"sta","txt":"sta $0316,X","hidx":[2],"handler":"$825c","rout":"slot_timer_preset_825c","inRoster":false,"cls":"xfer:tya","leg":"ph$0826d","pred":null,"tyaDomain":[5,8]}
+{"t":"k","i":1272,"ks":14,"f":377,"kf":377,"s":2,"theta":176,"d":5,"dv":[0,0,5,2,0,0,0],"wI":1271,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":1280,"f":377,"cell":"$0319","slot":3,"pre":2,"post":5,"ip":"ph$0826e","mn":"sta","txt":"sta $0316,X","hidx":[2],"handler":"$825c","rout":"slot_timer_preset_825c","inRoster":false,"cls":"xfer:tya","leg":"ph$0826d","pred":null,"tyaDomain":[5,8]}
+{"t":"k","i":1281,"ks":15,"f":377,"kf":377,"s":3,"theta":208,"d":5,"dv":[0,0,5,5,0,0,0],"wI":1280,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":1292,"f":379,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$08c94","mn":"sta","txt":"sta $0316,X","hidx":[45],"handler":"$8c86","rout":"slot_stream_arm_8c86","inRoster":true,"cls":"imm","leg":"ph$08c92","pred":0,"tyaDomain":null}
+{"t":"k","i":1298,"ks":16,"f":379,"kf":379,"s":2,"theta":176,"d":5,"dv":[0,0,5,5,0,0,0],"wI":1271,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1306,"ks":17,"f":379,"kf":379,"s":3,"theta":208,"d":5,"dv":[0,0,5,5,0,0,0],"wI":1280,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1322,"ks":18,"f":382,"kf":382,"s":2,"theta":176,"d":5,"dv":[0,0,5,5,0,0,0],"wI":1271,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1330,"ks":19,"f":382,"kf":382,"s":3,"theta":208,"d":5,"dv":[0,0,5,5,0,0,0],"wI":1280,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1346,"ks":20,"f":384,"kf":384,"s":2,"theta":176,"d":5,"dv":[0,0,5,5,0,0,0],"wI":1271,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1354,"ks":21,"f":384,"kf":384,"s":3,"theta":208,"d":5,"dv":[0,0,5,5,0,0,0],"wI":1280,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1370,"ks":22,"f":385,"kf":385,"s":2,"theta":176,"d":5,"dv":[0,0,5,5,0,0,0],"wI":1271,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1378,"ks":23,"f":386,"kf":386,"s":3,"theta":208,"d":5,"dv":[0,0,5,5,0,0,0],"wI":1280,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1394,"ks":24,"f":388,"kf":388,"s":2,"theta":176,"d":5,"dv":[0,0,5,5,0,0,0],"wI":1271,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1402,"ks":25,"f":388,"kf":388,"s":3,"theta":208,"d":5,"dv":[0,0,5,5,0,0,0],"wI":1280,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1418,"ks":26,"f":389,"kf":389,"s":2,"theta":176,"d":5,"dv":[0,0,5,5,0,0,0],"wI":1271,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1426,"ks":27,"f":389,"kf":389,"s":3,"theta":208,"d":5,"dv":[0,0,5,5,0,0,0],"wI":1280,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1442,"ks":28,"f":392,"kf":392,"s":2,"theta":176,"d":5,"dv":[0,0,5,5,0,0,0],"wI":1271,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1450,"ks":29,"f":392,"kf":392,"s":3,"theta":208,"d":5,"dv":[0,0,5,5,0,0,0],"wI":1280,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1466,"ks":30,"f":425,"kf":425,"s":2,"theta":176,"d":5,"dv":[0,0,5,5,0,0,0],"wI":1271,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1474,"ks":31,"f":426,"kf":426,"s":3,"theta":208,"d":5,"dv":[0,0,5,5,0,0,0],"wI":1280,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":1485,"f":427,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":1486,"ks":32,"f":427,"kf":427,"s":0,"theta":0,"d":0,"dv":[0,0,5,5,0,0,0],"wI":1485,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":1492,"ks":33,"f":427,"kf":427,"s":2,"theta":176,"d":5,"dv":[0,0,5,5,0,0,0],"wI":1271,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1500,"ks":34,"f":427,"kf":427,"s":3,"theta":208,"d":5,"dv":[0,0,5,5,0,0,0],"wI":1280,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":1511,"f":429,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":1512,"ks":35,"f":429,"kf":429,"s":0,"theta":0,"d":0,"dv":[0,0,5,5,0,0,0],"wI":1511,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":1518,"ks":36,"f":429,"kf":429,"s":2,"theta":176,"d":5,"dv":[0,0,5,5,0,0,0],"wI":1271,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1526,"ks":37,"f":429,"kf":429,"s":3,"theta":208,"d":5,"dv":[0,0,5,5,0,0,0],"wI":1280,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":1537,"f":431,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":1538,"ks":38,"f":431,"kf":431,"s":0,"theta":0,"d":0,"dv":[0,0,5,5,0,0,0],"wI":1537,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":1544,"ks":39,"f":431,"kf":431,"s":2,"theta":176,"d":5,"dv":[0,0,5,5,0,0,0],"wI":1271,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1552,"ks":40,"f":432,"kf":432,"s":3,"theta":208,"d":5,"dv":[0,0,5,5,0,0,0],"wI":1280,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":1563,"f":433,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":1564,"ks":41,"f":433,"kf":433,"s":0,"theta":0,"d":0,"dv":[0,0,5,5,0,0,0],"wI":1563,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":1570,"ks":42,"f":433,"kf":433,"s":2,"theta":176,"d":5,"dv":[0,0,5,5,0,0,0],"wI":1271,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1578,"ks":43,"f":433,"kf":433,"s":3,"theta":208,"d":5,"dv":[0,0,5,5,0,0,0],"wI":1280,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":1589,"f":435,"cell":"$0316","slot":0,"pre":0,"post":4,"ip":"ph$083b9","mn":"sta","txt":"sta $0316,X","hidx":[8],"handler":"$83ad","rout":"slot_init_tail_b_83ad","inRoster":false,"cls":"imm","leg":"ph$083b7","pred":4,"tyaDomain":null}
+{"t":"k","i":1590,"ks":44,"f":435,"kf":435,"s":0,"theta":192,"d":4,"dv":[4,0,5,5,0,0,0],"wI":1589,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":1599,"ks":45,"f":436,"kf":436,"s":2,"theta":176,"d":5,"dv":[4,0,5,5,0,0,0],"wI":1271,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1607,"ks":46,"f":436,"kf":436,"s":3,"theta":208,"d":5,"dv":[4,0,5,5,0,0,0],"wI":1280,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1618,"ks":47,"f":437,"kf":437,"s":0,"theta":192,"d":4,"dv":[4,0,5,5,0,0,0],"wI":1589,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":1627,"ks":48,"f":437,"kf":437,"s":2,"theta":176,"d":5,"dv":[4,0,5,5,0,0,0],"wI":1271,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1635,"ks":49,"f":437,"kf":437,"s":3,"theta":208,"d":5,"dv":[4,0,5,5,0,0,0],"wI":1280,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1646,"ks":50,"f":439,"kf":439,"s":0,"theta":192,"d":4,"dv":[4,0,5,5,0,0,0],"wI":1589,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":1655,"ks":51,"f":440,"kf":440,"s":2,"theta":176,"d":5,"dv":[4,0,5,5,0,0,0],"wI":1271,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1663,"ks":52,"f":440,"kf":440,"s":3,"theta":208,"d":5,"dv":[4,0,5,5,0,0,0],"wI":1280,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1674,"ks":53,"f":441,"kf":441,"s":0,"theta":192,"d":4,"dv":[4,0,5,5,0,0,0],"wI":1589,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":1683,"ks":54,"f":441,"kf":441,"s":2,"theta":176,"d":5,"dv":[4,0,5,5,0,0,0],"wI":1271,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1691,"ks":55,"f":441,"kf":441,"s":3,"theta":208,"d":5,"dv":[4,0,5,5,0,0,0],"wI":1280,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1702,"ks":56,"f":443,"kf":443,"s":0,"theta":192,"d":4,"dv":[4,0,5,5,0,0,0],"wI":1589,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":1711,"ks":57,"f":444,"kf":444,"s":2,"theta":176,"d":5,"dv":[4,0,5,5,0,0,0],"wI":1271,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1719,"ks":58,"f":444,"kf":444,"s":3,"theta":208,"d":5,"dv":[4,0,5,5,0,0,0],"wI":1280,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1730,"ks":59,"f":445,"kf":445,"s":0,"theta":192,"d":4,"dv":[4,0,5,5,0,0,0],"wI":1589,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":1739,"ks":60,"f":445,"kf":445,"s":2,"theta":176,"d":5,"dv":[4,0,5,5,0,0,0],"wI":1271,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1747,"ks":61,"f":445,"kf":445,"s":3,"theta":208,"d":5,"dv":[4,0,5,5,0,0,0],"wI":1280,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1758,"ks":62,"f":447,"kf":447,"s":0,"theta":192,"d":4,"dv":[4,0,5,5,0,0,0],"wI":1589,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":1767,"ks":63,"f":447,"kf":447,"s":2,"theta":176,"d":5,"dv":[4,0,5,5,0,0,0],"wI":1271,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1775,"ks":64,"f":448,"kf":448,"s":3,"theta":208,"d":5,"dv":[4,0,5,5,0,0,0],"wI":1280,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1786,"ks":65,"f":449,"kf":449,"s":0,"theta":192,"d":4,"dv":[4,0,5,5,0,0,0],"wI":1589,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":1795,"ks":66,"f":449,"kf":449,"s":2,"theta":176,"d":5,"dv":[4,0,5,5,0,0,0],"wI":1271,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1803,"ks":67,"f":449,"kf":449,"s":3,"theta":208,"d":5,"dv":[4,0,5,5,0,0,0],"wI":1280,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1814,"ks":68,"f":451,"kf":451,"s":0,"theta":192,"d":4,"dv":[4,0,5,5,0,0,0],"wI":1589,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":1823,"ks":69,"f":451,"kf":451,"s":2,"theta":176,"d":5,"dv":[4,0,5,5,0,0,0],"wI":1271,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":1831,"f":451,"cell":"$0319","slot":3,"pre":5,"post":2,"ip":"ph$08204","mn":"sta","txt":"sta $0316,X","hidx":[1],"handler":"$81f2","rout":"slot_restart_tail_81f2","inRoster":true,"cls":"load","leg":"ph$08201","pred":2,"tyaDomain":null}
+{"t":"k","i":1832,"ks":70,"f":451,"kf":451,"s":3,"theta":192,"d":2,"dv":[4,0,5,2,0,0,0],"wI":1831,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":1843,"ks":71,"f":453,"kf":453,"s":0,"theta":192,"d":4,"dv":[4,0,5,2,0,0,0],"wI":1589,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":1852,"ks":72,"f":453,"kf":453,"s":2,"theta":176,"d":5,"dv":[4,0,5,2,0,0,0],"wI":1271,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1867,"ks":73,"f":456,"kf":456,"s":0,"theta":192,"d":4,"dv":[4,0,5,2,0,0,0],"wI":1589,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":1876,"ks":74,"f":456,"kf":456,"s":2,"theta":176,"d":5,"dv":[4,0,5,2,0,0,0],"wI":1271,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1891,"ks":75,"f":457,"kf":457,"s":0,"theta":192,"d":4,"dv":[4,0,5,2,0,0,0],"wI":1589,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":1900,"ks":76,"f":457,"kf":457,"s":2,"theta":176,"d":5,"dv":[4,0,5,2,0,0,0],"wI":1271,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1915,"ks":77,"f":460,"kf":460,"s":0,"theta":192,"d":4,"dv":[4,0,5,2,0,0,0],"wI":1589,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":1924,"ks":78,"f":460,"kf":460,"s":2,"theta":176,"d":5,"dv":[4,0,5,2,0,0,0],"wI":1271,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1939,"ks":79,"f":461,"kf":461,"s":0,"theta":192,"d":4,"dv":[4,0,5,2,0,0,0],"wI":1589,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":1948,"ks":80,"f":461,"kf":461,"s":2,"theta":176,"d":5,"dv":[4,0,5,2,0,0,0],"wI":1271,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1963,"ks":81,"f":463,"kf":463,"s":0,"theta":192,"d":4,"dv":[4,0,5,2,0,0,0],"wI":1589,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":1972,"ks":82,"f":464,"kf":464,"s":2,"theta":176,"d":5,"dv":[4,0,5,2,0,0,0],"wI":1271,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":1987,"ks":83,"f":465,"kf":465,"s":0,"theta":192,"d":4,"dv":[4,0,5,2,0,0,0],"wI":1589,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":1996,"ks":84,"f":465,"kf":465,"s":2,"theta":176,"d":5,"dv":[4,0,5,2,0,0,0],"wI":1271,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":2011,"ks":85,"f":468,"kf":468,"s":0,"theta":192,"d":4,"dv":[4,0,5,2,0,0,0],"wI":1589,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":2020,"ks":86,"f":468,"kf":468,"s":2,"theta":176,"d":5,"dv":[4,0,5,2,0,0,0],"wI":1271,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":2035,"ks":87,"f":470,"kf":470,"s":0,"theta":192,"d":4,"dv":[4,0,5,2,0,0,0],"wI":1589,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":2044,"ks":88,"f":470,"kf":470,"s":2,"theta":176,"d":5,"dv":[4,0,5,2,0,0,0],"wI":1271,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":2059,"ks":89,"f":472,"kf":472,"s":0,"theta":192,"d":4,"dv":[4,0,5,2,0,0,0],"wI":1589,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":2068,"ks":90,"f":472,"kf":472,"s":2,"theta":176,"d":5,"dv":[4,0,5,2,0,0,0],"wI":1271,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":2083,"ks":91,"f":529,"kf":529,"s":0,"theta":192,"d":4,"dv":[4,0,5,2,0,0,0],"wI":1589,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"w","i":2092,"f":530,"cell":"$0318","slot":2,"pre":5,"post":2,"ip":"ph$08204","mn":"sta","txt":"sta $0316,X","hidx":[1],"handler":"$81f2","rout":"slot_restart_tail_81f2","inRoster":true,"cls":"load","leg":"ph$08201","pred":2,"tyaDomain":null}
+{"t":"k","i":2093,"ks":92,"f":530,"kf":530,"s":2,"theta":192,"d":2,"dv":[4,0,2,2,0,0,0],"wI":2092,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":2108,"f":531,"cell":"$0316","slot":0,"pre":4,"post":0,"ip":"ph$08674","mn":"sta","txt":"sta $0316,X","hidx":[18],"handler":"$866b","rout":"anim6_timer_866b","inRoster":true,"cls":"imm","leg":"ph$08672","pred":0,"tyaDomain":null}
+{"t":"w","i":2237,"f":547,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":2238,"ks":93,"f":547,"kf":547,"s":0,"theta":0,"d":0,"dv":[0,0,2,2,0,0,0],"wI":2237,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":2255,"f":549,"cell":"$0316","slot":0,"pre":0,"post":4,"ip":"ph$08204","mn":"sta","txt":"sta $0316,X","hidx":[1],"handler":"$81f2","rout":"slot_restart_tail_81f2","inRoster":true,"cls":"load","leg":"ph$08201","pred":4,"tyaDomain":null}
+{"t":"k","i":2256,"ks":94,"f":549,"kf":549,"s":0,"theta":192,"d":4,"dv":[4,0,2,2,0,0,0],"wI":2255,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":2276,"ks":95,"f":552,"kf":552,"s":0,"theta":192,"d":4,"dv":[4,0,2,2,0,0,0],"wI":2255,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":2296,"ks":96,"f":618,"kf":618,"s":0,"theta":192,"d":4,"dv":[4,0,2,2,0,0,0],"wI":2255,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":2316,"f":620,"cell":"$0316","slot":0,"pre":4,"post":0,"ip":"ph$08d9d","mn":"sta","txt":"sta $0316,X","hidx":[51],"handler":"$8d91","rout":"state15_init_8d91","inRoster":true,"cls":"imm","leg":"ph$08d9b","pred":0,"tyaDomain":null}
+{"t":"w","i":2461,"f":637,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":2462,"ks":97,"f":637,"kf":637,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":2461,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":2479,"f":640,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":2480,"ks":98,"f":640,"kf":640,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":2479,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":2497,"f":642,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":2498,"ks":99,"f":642,"kf":642,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":2497,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":2515,"f":643,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$08d9d","mn":"sta","txt":"sta $0316,X","hidx":[51],"handler":"$8d91","rout":"state15_init_8d91","inRoster":true,"cls":"imm","leg":"ph$08d9b","pred":0,"tyaDomain":null}
+{"t":"w","i":2660,"f":685,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":2661,"ks":100,"f":685,"kf":685,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":2660,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":2678,"f":688,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":2679,"ks":101,"f":688,"kf":688,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":2678,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":2696,"f":689,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":2697,"ks":102,"f":689,"kf":689,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":2696,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":2714,"f":692,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":2715,"ks":103,"f":692,"kf":692,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":2714,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":2732,"f":693,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":2733,"ks":104,"f":693,"kf":693,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":2732,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":2750,"f":695,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":2751,"ks":105,"f":695,"kf":695,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":2750,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":2768,"f":698,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":2769,"ks":106,"f":698,"kf":698,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":2768,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":2786,"f":700,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":2787,"ks":107,"f":700,"kf":700,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":2786,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":2804,"f":701,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":2805,"ks":108,"f":701,"kf":701,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":2804,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":2822,"f":704,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":2823,"ks":109,"f":704,"kf":704,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":2822,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":2840,"f":706,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":2841,"ks":110,"f":706,"kf":706,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":2840,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":2858,"f":708,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":2859,"ks":111,"f":708,"kf":708,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":2858,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":2876,"f":709,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":2877,"ks":112,"f":709,"kf":709,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":2876,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":2894,"f":712,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":2895,"ks":113,"f":712,"kf":712,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":2894,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":2912,"f":730,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":2913,"ks":114,"f":730,"kf":730,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":2912,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":2930,"f":732,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$08d9d","mn":"sta","txt":"sta $0316,X","hidx":[51],"handler":"$8d91","rout":"state15_init_8d91","inRoster":true,"cls":"imm","leg":"ph$08d9b","pred":0,"tyaDomain":null}
+{"t":"w","i":3016,"f":741,"cell":"$0318","slot":2,"pre":2,"post":1,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":1,"tyaDomain":null}
+{"t":"k","i":3017,"ks":115,"f":741,"kf":741,"s":2,"theta":64,"d":1,"dv":[0,0,1,2,0,0,0],"wI":3016,"wPost":1,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":3037,"f":743,"cell":"$0318","slot":2,"pre":1,"post":2,"ip":"ph$08204","mn":"sta","txt":"sta $0316,X","hidx":[1],"handler":"$81f2","rout":"slot_restart_tail_81f2","inRoster":true,"cls":"load","leg":"ph$08201","pred":2,"tyaDomain":null}
+{"t":"k","i":3038,"ks":116,"f":743,"kf":743,"s":2,"theta":192,"d":2,"dv":[0,0,2,2,0,0,0],"wI":3037,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":3058,"ks":117,"f":746,"kf":746,"s":2,"theta":192,"d":2,"dv":[0,0,2,2,0,0,0],"wI":3037,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":3078,"ks":118,"f":748,"kf":748,"s":2,"theta":192,"d":2,"dv":[0,0,2,2,0,0,0],"wI":3037,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":3093,"f":749,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":3094,"ks":119,"f":749,"kf":749,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":3093,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":3100,"ks":120,"f":749,"kf":749,"s":2,"theta":192,"d":2,"dv":[0,0,2,2,0,0,0],"wI":3037,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":3115,"f":751,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":3116,"ks":121,"f":751,"kf":751,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":3115,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":3122,"ks":122,"f":751,"kf":751,"s":2,"theta":192,"d":2,"dv":[0,0,2,2,0,0,0],"wI":3037,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":3137,"f":753,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":3138,"ks":123,"f":753,"kf":753,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":3137,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":3144,"ks":124,"f":753,"kf":753,"s":2,"theta":192,"d":2,"dv":[0,0,2,2,0,0,0],"wI":3037,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":3159,"f":756,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":3160,"ks":125,"f":756,"kf":756,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":3159,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":3166,"ks":126,"f":756,"kf":756,"s":2,"theta":192,"d":2,"dv":[0,0,2,2,0,0,0],"wI":3037,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":3181,"f":757,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":3182,"ks":127,"f":757,"kf":757,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":3181,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":3188,"ks":128,"f":757,"kf":757,"s":2,"theta":192,"d":2,"dv":[0,0,2,2,0,0,0],"wI":3037,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":3203,"f":760,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":3204,"ks":129,"f":760,"kf":760,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":3203,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":3210,"ks":130,"f":760,"kf":760,"s":2,"theta":192,"d":2,"dv":[0,0,2,2,0,0,0],"wI":3037,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":3225,"f":761,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":3226,"ks":131,"f":761,"kf":761,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":3225,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":3232,"ks":132,"f":761,"kf":761,"s":2,"theta":192,"d":2,"dv":[0,0,2,2,0,0,0],"wI":3037,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":3247,"f":763,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$08d9d","mn":"sta","txt":"sta $0316,X","hidx":[51],"handler":"$8d91","rout":"state15_init_8d91","inRoster":true,"cls":"imm","leg":"ph$08d9b","pred":0,"tyaDomain":null}
+{"t":"w","i":3253,"f":763,"cell":"$0318","slot":2,"pre":2,"post":1,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":1,"tyaDomain":null}
+{"t":"k","i":3254,"ks":133,"f":763,"kf":763,"s":2,"theta":192,"d":1,"dv":[0,0,1,2,0,0,0],"wI":3253,"wPost":1,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":3274,"f":766,"cell":"$0318","slot":2,"pre":1,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":3275,"ks":134,"f":766,"kf":766,"s":2,"theta":192,"d":0,"dv":[0,0,0,2,0,0,0],"wI":3274,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":3292,"f":768,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":3293,"ks":135,"f":768,"kf":768,"s":2,"theta":192,"d":0,"dv":[0,0,0,2,0,0,0],"wI":3292,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":3310,"f":770,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":3311,"ks":136,"f":770,"kf":770,"s":2,"theta":192,"d":0,"dv":[0,0,0,2,0,0,0],"wI":3310,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":3328,"f":772,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":3329,"ks":137,"f":772,"kf":772,"s":2,"theta":192,"d":0,"dv":[0,0,0,2,0,0,0],"wI":3328,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":3346,"f":773,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":3347,"ks":138,"f":773,"kf":773,"s":2,"theta":192,"d":0,"dv":[0,0,0,2,0,0,0],"wI":3346,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":3364,"f":776,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":3365,"ks":139,"f":776,"kf":776,"s":2,"theta":192,"d":0,"dv":[0,0,0,2,0,0,0],"wI":3364,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":3382,"f":778,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$08c94","mn":"sta","txt":"sta $0316,X","hidx":[45],"handler":"$8c86","rout":"slot_stream_arm_8c86","inRoster":true,"cls":"imm","leg":"ph$08c92","pred":0,"tyaDomain":null}
+{"t":"w","i":3403,"f":780,"cell":"$0319","slot":3,"pre":2,"post":1,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":1,"tyaDomain":null}
+{"t":"k","i":3404,"ks":140,"f":780,"kf":780,"s":3,"theta":64,"d":1,"dv":[0,0,0,1,0,0,0],"wI":3403,"wPost":1,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":3415,"f":781,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":3416,"ks":141,"f":781,"kf":781,"s":0,"theta":96,"d":0,"dv":[0,0,0,1,0,0,0],"wI":3415,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":3426,"f":781,"cell":"$0319","slot":3,"pre":1,"post":2,"ip":"ph$08204","mn":"sta","txt":"sta $0316,X","hidx":[1],"handler":"$81f2","rout":"slot_restart_tail_81f2","inRoster":true,"cls":"load","leg":"ph$08201","pred":2,"tyaDomain":null}
+{"t":"k","i":3427,"ks":142,"f":781,"kf":781,"s":3,"theta":128,"d":2,"dv":[0,0,0,2,0,0,0],"wI":3426,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":3438,"f":784,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":3439,"ks":143,"f":784,"kf":784,"s":0,"theta":96,"d":0,"dv":[0,0,0,2,0,0,0],"wI":3438,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":3449,"ks":144,"f":784,"kf":784,"s":3,"theta":128,"d":2,"dv":[0,0,0,2,0,0,0],"wI":3426,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":3460,"f":810,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$086e0","mn":"sta","txt":"sta $0316,X","hidx":[21],"handler":"$86d7","rout":"anim8_timer_86d7","inRoster":true,"cls":"imm","leg":"ph$086de","pred":0,"tyaDomain":null}
+{"t":"k","i":3470,"ks":145,"f":810,"kf":810,"s":3,"theta":128,"d":2,"dv":[0,0,0,2,0,0,0],"wI":3426,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":3490,"ks":146,"f":812,"kf":812,"s":3,"theta":128,"d":2,"dv":[0,0,0,2,0,0,0],"wI":3426,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":3510,"ks":147,"f":813,"kf":813,"s":3,"theta":128,"d":2,"dv":[0,0,0,2,0,0,0],"wI":3426,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":3530,"ks":148,"f":815,"kf":815,"s":3,"theta":128,"d":2,"dv":[0,0,0,2,0,0,0],"wI":3426,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":3550,"ks":149,"f":817,"kf":817,"s":3,"theta":128,"d":2,"dv":[0,0,0,2,0,0,0],"wI":3426,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":3570,"ks":150,"f":819,"kf":819,"s":3,"theta":128,"d":2,"dv":[0,0,0,2,0,0,0],"wI":3426,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":3581,"f":821,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":3582,"ks":151,"f":821,"kf":821,"s":0,"theta":192,"d":0,"dv":[0,0,0,2,0,0,0],"wI":3581,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":3592,"ks":152,"f":821,"kf":821,"s":3,"theta":128,"d":2,"dv":[0,0,0,2,0,0,0],"wI":3426,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":3603,"f":824,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":3604,"ks":153,"f":824,"kf":824,"s":0,"theta":192,"d":0,"dv":[0,0,0,2,0,0,0],"wI":3603,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":3621,"f":857,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":3622,"ks":154,"f":857,"kf":857,"s":0,"theta":192,"d":0,"dv":[0,0,0,2,0,0,0],"wI":3621,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":3628,"f":857,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":3629,"ks":155,"f":857,"kf":857,"s":2,"theta":192,"d":0,"dv":[0,0,0,2,0,0,0],"wI":3628,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":3641,"f":860,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":3642,"ks":156,"f":860,"kf":860,"s":0,"theta":192,"d":0,"dv":[0,0,0,2,0,0,0],"wI":3641,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":3648,"f":860,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":3649,"ks":157,"f":860,"kf":860,"s":2,"theta":192,"d":0,"dv":[0,0,0,2,0,0,0],"wI":3648,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":3661,"f":861,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":3662,"ks":158,"f":861,"kf":861,"s":0,"theta":192,"d":0,"dv":[0,0,0,2,0,0,0],"wI":3661,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":3668,"f":861,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":3669,"ks":159,"f":861,"kf":861,"s":2,"theta":192,"d":0,"dv":[0,0,0,2,0,0,0],"wI":3668,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":3681,"f":864,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":3682,"ks":160,"f":864,"kf":864,"s":0,"theta":192,"d":0,"dv":[0,0,0,2,0,0,0],"wI":3681,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":3688,"f":864,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":3689,"ks":161,"f":864,"kf":864,"s":2,"theta":192,"d":0,"dv":[0,0,0,2,0,0,0],"wI":3688,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":3701,"f":866,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":3702,"ks":162,"f":866,"kf":866,"s":0,"theta":192,"d":0,"dv":[0,0,0,2,0,0,0],"wI":3701,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":3708,"f":866,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":3709,"ks":163,"f":866,"kf":866,"s":2,"theta":192,"d":0,"dv":[0,0,0,2,0,0,0],"wI":3708,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":3721,"f":867,"cell":"$0316","slot":0,"pre":0,"post":4,"ip":"ph$08204","mn":"sta","txt":"sta $0316,X","hidx":[1],"handler":"$81f2","rout":"slot_restart_tail_81f2","inRoster":true,"cls":"load","leg":"ph$08201","pred":4,"tyaDomain":null}
+{"t":"k","i":3722,"ks":164,"f":867,"kf":867,"s":0,"theta":128,"d":4,"dv":[4,0,0,2,0,0,0],"wI":3721,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":3731,"f":868,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":3732,"ks":165,"f":868,"kf":868,"s":2,"theta":192,"d":0,"dv":[4,0,0,2,0,0,0],"wI":3731,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":3744,"ks":166,"f":869,"kf":869,"s":0,"theta":128,"d":4,"dv":[4,0,0,2,0,0,0],"wI":3721,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":3753,"f":869,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":3754,"ks":167,"f":869,"kf":869,"s":2,"theta":192,"d":0,"dv":[4,0,0,2,0,0,0],"wI":3753,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":3766,"ks":168,"f":872,"kf":872,"s":0,"theta":128,"d":4,"dv":[4,0,0,2,0,0,0],"wI":3721,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":3775,"f":872,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":3776,"ks":169,"f":872,"kf":872,"s":2,"theta":192,"d":0,"dv":[4,0,0,2,0,0,0],"wI":3775,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":3788,"ks":170,"f":898,"kf":898,"s":0,"theta":128,"d":4,"dv":[4,0,0,2,0,0,0],"wI":3721,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":3797,"f":898,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":3798,"ks":171,"f":898,"kf":898,"s":2,"theta":192,"d":0,"dv":[4,0,0,2,0,0,0],"wI":3797,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":3810,"f":899,"cell":"$0316","slot":0,"pre":4,"post":0,"ip":"ph$08d9d","mn":"sta","txt":"sta $0316,X","hidx":[51],"handler":"$8d91","rout":"state15_init_8d91","inRoster":true,"cls":"imm","leg":"ph$08d9b","pred":0,"tyaDomain":null}
+{"t":"w","i":3816,"f":899,"cell":"$0318","slot":2,"pre":0,"post":2,"ip":"ph$08204","mn":"sta","txt":"sta $0316,X","hidx":[1],"handler":"$81f2","rout":"slot_restart_tail_81f2","inRoster":true,"cls":"load","leg":"ph$08201","pred":2,"tyaDomain":null}
+{"t":"k","i":3817,"ks":172,"f":899,"kf":899,"s":2,"theta":128,"d":2,"dv":[0,0,2,2,0,0,0],"wI":3816,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":3837,"ks":173,"f":902,"kf":902,"s":2,"theta":128,"d":2,"dv":[0,0,2,2,0,0,0],"wI":3816,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":3857,"ks":174,"f":904,"kf":904,"s":2,"theta":128,"d":2,"dv":[0,0,2,2,0,0,0],"wI":3816,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":3877,"ks":175,"f":905,"kf":905,"s":2,"theta":128,"d":2,"dv":[0,0,2,2,0,0,0],"wI":3816,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":3897,"ks":176,"f":907,"kf":907,"s":2,"theta":128,"d":2,"dv":[0,0,2,2,0,0,0],"wI":3816,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":3917,"ks":177,"f":909,"kf":909,"s":2,"theta":128,"d":2,"dv":[0,0,2,2,0,0,0],"wI":3816,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":3937,"ks":178,"f":911,"kf":911,"s":2,"theta":128,"d":2,"dv":[0,0,2,2,0,0,0],"wI":3816,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":3957,"ks":179,"f":913,"kf":913,"s":2,"theta":128,"d":2,"dv":[0,0,2,2,0,0,0],"wI":3816,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":3965,"f":913,"cell":"$0319","slot":3,"pre":2,"post":1,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":1,"tyaDomain":null}
+{"t":"k","i":3966,"ks":180,"f":913,"kf":913,"s":3,"theta":64,"d":1,"dv":[0,0,2,1,0,0,0],"wI":3965,"wPost":1,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":3982,"f":915,"cell":"$0318","slot":2,"pre":2,"post":2,"ip":"ph$08204","mn":"sta","txt":"sta $0316,X","hidx":[1],"handler":"$81f2","rout":"slot_restart_tail_81f2","inRoster":true,"cls":"load","leg":"ph$08201","pred":2,"tyaDomain":null}
+{"t":"k","i":3983,"ks":181,"f":915,"kf":915,"s":2,"theta":64,"d":2,"dv":[0,0,2,1,0,0,0],"wI":3982,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":3991,"f":915,"cell":"$0319","slot":3,"pre":1,"post":2,"ip":"ph$08204","mn":"sta","txt":"sta $0316,X","hidx":[1],"handler":"$81f2","rout":"slot_restart_tail_81f2","inRoster":true,"cls":"load","leg":"ph$08201","pred":2,"tyaDomain":null}
+{"t":"k","i":3992,"ks":182,"f":915,"kf":915,"s":3,"theta":0,"d":2,"dv":[0,0,2,2,0,0,0],"wI":3991,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":4003,"f":917,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":4004,"ks":183,"f":917,"kf":917,"s":0,"theta":32,"d":0,"dv":[0,0,2,2,0,0,0],"wI":4003,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":4010,"ks":184,"f":917,"kf":917,"s":2,"theta":64,"d":2,"dv":[0,0,2,2,0,0,0],"wI":3982,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":4018,"f":917,"cell":"$0319","slot":3,"pre":2,"post":2,"ip":"ph$08204","mn":"sta","txt":"sta $0316,X","hidx":[1],"handler":"$81f2","rout":"slot_restart_tail_81f2","inRoster":true,"cls":"load","leg":"ph$08201","pred":2,"tyaDomain":null}
+{"t":"k","i":4019,"ks":185,"f":917,"kf":917,"s":3,"theta":192,"d":2,"dv":[0,0,2,2,0,0,0],"wI":4018,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":4030,"f":919,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":4031,"ks":186,"f":919,"kf":919,"s":0,"theta":32,"d":0,"dv":[0,0,2,2,0,0,0],"wI":4030,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":4037,"ks":187,"f":920,"kf":920,"s":2,"theta":64,"d":2,"dv":[0,0,2,2,0,0,0],"wI":3982,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":4045,"ks":188,"f":920,"kf":920,"s":3,"theta":192,"d":2,"dv":[0,0,2,2,0,0,0],"wI":4018,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":4056,"f":921,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":4057,"ks":189,"f":921,"kf":921,"s":0,"theta":32,"d":0,"dv":[0,0,2,2,0,0,0],"wI":4056,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":4063,"ks":190,"f":921,"kf":921,"s":2,"theta":64,"d":2,"dv":[0,0,2,2,0,0,0],"wI":3982,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":4071,"ks":191,"f":922,"kf":922,"s":3,"theta":64,"d":2,"dv":[0,0,2,2,0,0,0],"wI":4018,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":4082,"f":924,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":4083,"ks":192,"f":924,"kf":924,"s":0,"theta":32,"d":0,"dv":[0,0,2,2,0,0,0],"wI":4082,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":4089,"ks":193,"f":924,"kf":924,"s":2,"theta":64,"d":2,"dv":[0,0,2,2,0,0,0],"wI":3982,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":4097,"ks":194,"f":924,"kf":924,"s":3,"theta":64,"d":2,"dv":[0,0,2,2,0,0,0],"wI":4018,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":4108,"f":925,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":4109,"ks":195,"f":925,"kf":925,"s":0,"theta":32,"d":0,"dv":[0,0,2,2,0,0,0],"wI":4108,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":4115,"ks":196,"f":925,"kf":925,"s":2,"theta":64,"d":2,"dv":[0,0,2,2,0,0,0],"wI":3982,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":4123,"ks":197,"f":925,"kf":925,"s":3,"theta":64,"d":2,"dv":[0,0,2,2,0,0,0],"wI":4018,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":4134,"f":928,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":4135,"ks":198,"f":928,"kf":928,"s":0,"theta":32,"d":0,"dv":[0,0,2,2,0,0,0],"wI":4134,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":4141,"ks":199,"f":928,"kf":928,"s":2,"theta":64,"d":2,"dv":[0,0,2,2,0,0,0],"wI":3982,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":4149,"ks":200,"f":928,"kf":928,"s":3,"theta":64,"d":2,"dv":[0,0,2,2,0,0,0],"wI":4018,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":4160,"f":954,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":4161,"ks":201,"f":954,"kf":954,"s":0,"theta":32,"d":0,"dv":[0,0,2,2,0,0,0],"wI":4160,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":4167,"ks":202,"f":954,"kf":954,"s":2,"theta":64,"d":2,"dv":[0,0,2,2,0,0,0],"wI":3982,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":4175,"ks":203,"f":954,"kf":954,"s":3,"theta":64,"d":2,"dv":[0,0,2,2,0,0,0],"wI":4018,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":4186,"f":955,"cell":"$0316","slot":0,"pre":0,"post":4,"ip":"ph$08204","mn":"sta","txt":"sta $0316,X","hidx":[1],"handler":"$81f2","rout":"slot_restart_tail_81f2","inRoster":true,"cls":"load","leg":"ph$08201","pred":4,"tyaDomain":null}
+{"t":"k","i":4187,"ks":204,"f":955,"kf":955,"s":0,"theta":96,"d":4,"dv":[4,0,2,2,0,0,0],"wI":4186,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":4196,"ks":205,"f":956,"kf":956,"s":2,"theta":64,"d":2,"dv":[4,0,2,2,0,0,0],"wI":3982,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":4204,"ks":206,"f":956,"kf":956,"s":3,"theta":64,"d":2,"dv":[4,0,2,2,0,0,0],"wI":4018,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":4215,"ks":207,"f":957,"kf":957,"s":0,"theta":96,"d":4,"dv":[4,0,2,2,0,0,0],"wI":4186,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":4224,"ks":208,"f":958,"kf":958,"s":2,"theta":64,"d":2,"dv":[4,0,2,2,0,0,0],"wI":3982,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":4232,"ks":209,"f":958,"kf":958,"s":3,"theta":64,"d":2,"dv":[4,0,2,2,0,0,0],"wI":4018,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":4243,"ks":210,"f":959,"kf":959,"s":0,"theta":96,"d":4,"dv":[4,0,2,2,0,0,0],"wI":4186,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":4252,"ks":211,"f":960,"kf":960,"s":2,"theta":64,"d":2,"dv":[4,0,2,2,0,0,0],"wI":3982,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":4260,"ks":212,"f":960,"kf":960,"s":3,"theta":64,"d":2,"dv":[4,0,2,2,0,0,0],"wI":4018,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":4271,"ks":213,"f":961,"kf":961,"s":0,"theta":96,"d":4,"dv":[4,0,2,2,0,0,0],"wI":4186,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":4280,"ks":214,"f":961,"kf":961,"s":2,"theta":128,"d":2,"dv":[4,0,2,2,0,0,0],"wI":3982,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":4288,"ks":215,"f":961,"kf":961,"s":3,"theta":64,"d":2,"dv":[4,0,2,2,0,0,0],"wI":4018,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":4299,"f":963,"cell":"$0316","slot":0,"pre":4,"post":2,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":2,"tyaDomain":null}
+{"t":"k","i":4300,"ks":216,"f":963,"kf":963,"s":0,"theta":96,"d":2,"dv":[2,0,2,2,0,0,0],"wI":4299,"wPost":2,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":4309,"ks":217,"f":963,"kf":963,"s":2,"theta":128,"d":2,"dv":[2,0,2,2,0,0,0],"wI":3982,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":4317,"ks":218,"f":963,"kf":963,"s":3,"theta":64,"d":2,"dv":[2,0,2,2,0,0,0],"wI":4018,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":4328,"f":965,"cell":"$0316","slot":0,"pre":2,"post":1,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":1,"tyaDomain":null}
+{"t":"k","i":4329,"ks":219,"f":965,"kf":965,"s":0,"theta":96,"d":1,"dv":[1,0,2,2,0,0,0],"wI":4328,"wPost":1,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":4338,"ks":220,"f":965,"kf":965,"s":2,"theta":128,"d":2,"dv":[1,0,2,2,0,0,0],"wI":3982,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":4346,"ks":221,"f":965,"kf":965,"s":3,"theta":64,"d":2,"dv":[1,0,2,2,0,0,0],"wI":4018,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":4357,"f":967,"cell":"$0316","slot":0,"pre":1,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":4358,"ks":222,"f":967,"kf":967,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":4357,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":4364,"ks":223,"f":967,"kf":967,"s":2,"theta":128,"d":2,"dv":[0,0,2,2,0,0,0],"wI":3982,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":4372,"ks":224,"f":967,"kf":967,"s":3,"theta":128,"d":2,"dv":[0,0,2,2,0,0,0],"wI":4018,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":4383,"f":969,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":4384,"ks":225,"f":969,"kf":969,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":4383,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":4390,"ks":226,"f":969,"kf":969,"s":2,"theta":128,"d":2,"dv":[0,0,2,2,0,0,0],"wI":3982,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":4398,"f":969,"cell":"$0319","slot":3,"pre":2,"post":2,"ip":"ph$08204","mn":"sta","txt":"sta $0316,X","hidx":[1],"handler":"$81f2","rout":"slot_restart_tail_81f2","inRoster":true,"cls":"load","leg":"ph$08201","pred":2,"tyaDomain":null}
+{"t":"k","i":4399,"ks":227,"f":969,"kf":969,"s":3,"theta":64,"d":2,"dv":[0,0,2,2,0,0,0],"wI":4398,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":4410,"f":971,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":4411,"ks":228,"f":971,"kf":971,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":4410,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":4417,"ks":229,"f":972,"kf":972,"s":2,"theta":128,"d":2,"dv":[0,0,2,2,0,0,0],"wI":3982,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":4425,"ks":230,"f":972,"kf":972,"s":3,"theta":64,"d":2,"dv":[0,0,2,2,0,0,0],"wI":4398,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":4436,"f":973,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":4437,"ks":231,"f":973,"kf":973,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":4436,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":4443,"ks":232,"f":973,"kf":973,"s":2,"theta":128,"d":2,"dv":[0,0,2,2,0,0,0],"wI":3982,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":4451,"ks":233,"f":973,"kf":973,"s":3,"theta":64,"d":2,"dv":[0,0,2,2,0,0,0],"wI":4398,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":4462,"f":975,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":4463,"ks":234,"f":975,"kf":975,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":4462,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":4469,"f":975,"cell":"$0318","slot":2,"pre":2,"post":2,"ip":"ph$08204","mn":"sta","txt":"sta $0316,X","hidx":[1],"handler":"$81f2","rout":"slot_restart_tail_81f2","inRoster":true,"cls":"load","leg":"ph$08201","pred":2,"tyaDomain":null}
+{"t":"k","i":4470,"ks":235,"f":975,"kf":975,"s":2,"theta":0,"d":2,"dv":[0,0,2,2,0,0,0],"wI":4469,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":4478,"ks":236,"f":975,"kf":975,"s":3,"theta":64,"d":2,"dv":[0,0,2,2,0,0,0],"wI":4398,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":4489,"f":977,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":4490,"ks":237,"f":977,"kf":977,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":4489,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":4496,"ks":238,"f":977,"kf":977,"s":2,"theta":0,"d":2,"dv":[0,0,2,2,0,0,0],"wI":4469,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":4504,"ks":239,"f":977,"kf":977,"s":3,"theta":64,"d":2,"dv":[0,0,2,2,0,0,0],"wI":4398,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":4515,"f":980,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":4516,"ks":240,"f":980,"kf":980,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":4515,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":4522,"ks":241,"f":980,"kf":980,"s":2,"theta":0,"d":2,"dv":[0,0,2,2,0,0,0],"wI":4469,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":4530,"ks":242,"f":980,"kf":980,"s":3,"theta":64,"d":2,"dv":[0,0,2,2,0,0,0],"wI":4398,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":4541,"f":981,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":4542,"ks":243,"f":981,"kf":981,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":4541,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":4548,"ks":244,"f":981,"kf":981,"s":2,"theta":0,"d":2,"dv":[0,0,2,2,0,0,0],"wI":4469,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":4556,"ks":245,"f":981,"kf":981,"s":3,"theta":64,"d":2,"dv":[0,0,2,2,0,0,0],"wI":4398,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":4567,"f":983,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":4568,"ks":246,"f":983,"kf":983,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":4567,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":4574,"ks":247,"f":983,"kf":983,"s":2,"theta":0,"d":2,"dv":[0,0,2,2,0,0,0],"wI":4469,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":4582,"ks":248,"f":983,"kf":983,"s":3,"theta":64,"d":2,"dv":[0,0,2,2,0,0,0],"wI":4398,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":4593,"f":1025,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":4594,"ks":249,"f":1025,"kf":1025,"s":0,"theta":96,"d":0,"dv":[0,0,2,2,0,0,0],"wI":4593,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":4600,"ks":250,"f":1025,"kf":1025,"s":2,"theta":0,"d":2,"dv":[0,0,2,2,0,0,0],"wI":4469,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":4608,"ks":251,"f":1025,"kf":1025,"s":3,"theta":64,"d":2,"dv":[0,0,2,2,0,0,0],"wI":4398,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":4619,"f":1027,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$08c94","mn":"sta","txt":"sta $0316,X","hidx":[45],"handler":"$8c86","rout":"slot_stream_arm_8c86","inRoster":true,"cls":"imm","leg":"ph$08c92","pred":0,"tyaDomain":null}
+{"t":"k","i":4625,"ks":252,"f":1027,"kf":1027,"s":2,"theta":0,"d":2,"dv":[0,0,2,2,0,0,0],"wI":4469,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":4633,"f":1027,"cell":"$0319","slot":3,"pre":2,"post":1,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":1,"tyaDomain":null}
+{"t":"k","i":4634,"ks":253,"f":1027,"kf":1027,"s":3,"theta":64,"d":1,"dv":[0,0,2,1,0,0,0],"wI":4633,"wPost":1,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":4650,"ks":254,"f":1030,"kf":1030,"s":2,"theta":0,"d":2,"dv":[0,0,2,1,0,0,0],"wI":4469,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":4658,"f":1030,"cell":"$0319","slot":3,"pre":1,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":4659,"ks":255,"f":1030,"kf":1030,"s":3,"theta":64,"d":0,"dv":[0,0,2,0,0,0,0],"wI":4658,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":4672,"ks":256,"f":1032,"kf":1032,"s":2,"theta":0,"d":2,"dv":[0,0,2,0,0,0,0],"wI":4469,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":4680,"f":1032,"cell":"$0319","slot":3,"pre":0,"post":0,"ip":"ph$086bb","mn":"sta","txt":"sta $0316,X","hidx":[20],"handler":"$86b2","rout":"anim7_timer_86b2","inRoster":true,"cls":"imm","leg":"ph$086b9","pred":0,"tyaDomain":null}
+{"t":"w","i":4693,"f":1033,"cell":"$0318","slot":2,"pre":2,"post":5,"ip":"ph$0826e","mn":"sta","txt":"sta $0316,X","hidx":[2],"handler":"$825c","rout":"slot_timer_preset_825c","inRoster":false,"cls":"xfer:tya","leg":"ph$0826d","pred":null,"tyaDomain":[5,8]}
+{"t":"k","i":4694,"ks":257,"f":1033,"kf":1033,"s":2,"theta":192,"d":5,"dv":[0,0,5,0,0,0,0],"wI":4693,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":4714,"ks":258,"f":1036,"kf":1036,"s":2,"theta":192,"d":5,"dv":[0,0,5,0,0,0,0],"wI":4693,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":4734,"ks":259,"f":1037,"kf":1037,"s":2,"theta":192,"d":5,"dv":[0,0,5,0,0,0,0],"wI":4693,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":4754,"ks":260,"f":1039,"kf":1039,"s":2,"theta":192,"d":5,"dv":[0,0,5,0,0,0,0],"wI":4693,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":4774,"ks":261,"f":1041,"kf":1041,"s":2,"theta":192,"d":5,"dv":[0,0,5,0,0,0,0],"wI":4693,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":4789,"f":1043,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":4790,"ks":262,"f":1043,"kf":1043,"s":0,"theta":96,"d":0,"dv":[0,0,5,0,0,0,0],"wI":4789,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":4796,"ks":263,"f":1043,"kf":1043,"s":2,"theta":192,"d":5,"dv":[0,0,5,0,0,0,0],"wI":4693,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":4804,"f":1043,"cell":"$0319","slot":3,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":4805,"ks":264,"f":1043,"kf":1043,"s":3,"theta":64,"d":0,"dv":[0,0,5,0,0,0,0],"wI":4804,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":4813,"f":1045,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":4814,"ks":265,"f":1045,"kf":1045,"s":0,"theta":96,"d":0,"dv":[0,0,5,0,0,0,0],"wI":4813,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":4820,"ks":266,"f":1045,"kf":1045,"s":2,"theta":192,"d":5,"dv":[0,0,5,0,0,0,0],"wI":4693,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":4828,"f":1045,"cell":"$0319","slot":3,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":4829,"ks":267,"f":1045,"kf":1045,"s":3,"theta":64,"d":0,"dv":[0,0,5,0,0,0,0],"wI":4828,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":4837,"f":1047,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":4838,"ks":268,"f":1047,"kf":1047,"s":0,"theta":96,"d":0,"dv":[0,0,5,0,0,0,0],"wI":4837,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":4844,"ks":269,"f":1047,"kf":1047,"s":2,"theta":192,"d":5,"dv":[0,0,5,0,0,0,0],"wI":4693,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":4852,"f":1048,"cell":"$0319","slot":3,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":4853,"ks":270,"f":1048,"kf":1048,"s":3,"theta":64,"d":0,"dv":[0,0,5,0,0,0,0],"wI":4852,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":4861,"f":1049,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":4862,"ks":271,"f":1049,"kf":1049,"s":0,"theta":96,"d":0,"dv":[0,0,5,0,0,0,0],"wI":4861,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":4868,"ks":272,"f":1049,"kf":1049,"s":2,"theta":192,"d":5,"dv":[0,0,5,0,0,0,0],"wI":4693,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":4876,"f":1049,"cell":"$0319","slot":3,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":4877,"ks":273,"f":1049,"kf":1049,"s":3,"theta":64,"d":0,"dv":[0,0,5,0,0,0,0],"wI":4876,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":4885,"f":1052,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":4886,"ks":274,"f":1052,"kf":1052,"s":0,"theta":96,"d":0,"dv":[0,0,5,0,0,0,0],"wI":4885,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":4892,"ks":275,"f":1052,"kf":1052,"s":2,"theta":192,"d":5,"dv":[0,0,5,0,0,0,0],"wI":4693,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":4900,"f":1052,"cell":"$0319","slot":3,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":4901,"ks":276,"f":1052,"kf":1052,"s":3,"theta":64,"d":0,"dv":[0,0,5,0,0,0,0],"wI":4900,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":4909,"f":1053,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":4910,"ks":277,"f":1053,"kf":1053,"s":0,"theta":96,"d":0,"dv":[0,0,5,0,0,0,0],"wI":4909,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":4916,"ks":278,"f":1053,"kf":1053,"s":2,"theta":192,"d":5,"dv":[0,0,5,0,0,0,0],"wI":4693,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":4924,"f":1053,"cell":"$0319","slot":3,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":4925,"ks":279,"f":1053,"kf":1053,"s":3,"theta":64,"d":0,"dv":[0,0,5,0,0,0,0],"wI":4924,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":4933,"f":1055,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":4934,"ks":280,"f":1055,"kf":1055,"s":0,"theta":96,"d":0,"dv":[0,0,5,0,0,0,0],"wI":4933,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":4940,"ks":281,"f":1056,"kf":1056,"s":2,"theta":192,"d":5,"dv":[0,0,5,0,0,0,0],"wI":4693,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":4948,"f":1056,"cell":"$0319","slot":3,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":4949,"ks":282,"f":1056,"kf":1056,"s":3,"theta":64,"d":0,"dv":[0,0,5,0,0,0,0],"wI":4948,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":4957,"f":1057,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":4958,"ks":283,"f":1057,"kf":1057,"s":0,"theta":96,"d":0,"dv":[0,0,5,0,0,0,0],"wI":4957,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":4964,"ks":284,"f":1057,"kf":1057,"s":2,"theta":192,"d":5,"dv":[0,0,5,0,0,0,0],"wI":4693,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":4972,"f":1058,"cell":"$0319","slot":3,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":4973,"ks":285,"f":1058,"kf":1058,"s":3,"theta":64,"d":0,"dv":[0,0,5,0,0,0,0],"wI":4972,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":4981,"f":1059,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$0834f","mn":"sta","txt":"sta $0316,X","hidx":[6],"handler":"$8343","rout":"slot_init_tail_a_8343","inRoster":false,"cls":"imm","leg":"ph$0834d","pred":0,"tyaDomain":null}
+{"t":"k","i":4987,"ks":286,"f":1059,"kf":1059,"s":2,"theta":192,"d":5,"dv":[0,0,5,0,0,0,0],"wI":4693,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":4995,"f":1060,"cell":"$0319","slot":3,"pre":0,"post":0,"ip":"ph$08c94","mn":"sta","txt":"sta $0316,X","hidx":[45],"handler":"$8c86","rout":"slot_stream_arm_8c86","inRoster":true,"cls":"imm","leg":"ph$08c92","pred":0,"tyaDomain":null}
+{"t":"k","i":5008,"ks":287,"f":1061,"kf":1061,"s":2,"theta":192,"d":5,"dv":[0,0,5,0,0,0,0],"wI":4693,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":5028,"ks":288,"f":1064,"kf":1064,"s":2,"theta":192,"d":5,"dv":[0,0,5,0,0,0,0],"wI":4693,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":5048,"ks":289,"f":1146,"kf":1146,"s":2,"theta":192,"d":5,"dv":[0,0,5,0,0,0,0],"wI":4693,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":5068,"f":1148,"cell":"$0318","slot":2,"pre":5,"post":2,"ip":"ph$08204","mn":"sta","txt":"sta $0316,X","hidx":[1],"handler":"$81f2","rout":"slot_restart_tail_81f2","inRoster":true,"cls":"load","leg":"ph$08201","pred":2,"tyaDomain":null}
+{"t":"k","i":5069,"ks":290,"f":1148,"kf":1148,"s":2,"theta":192,"d":2,"dv":[0,0,2,0,0,0,0],"wI":5068,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":5089,"ks":291,"f":1149,"kf":1149,"s":2,"theta":64,"d":2,"dv":[0,0,2,0,0,0,0],"wI":5068,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":5109,"ks":292,"f":1152,"kf":1152,"s":2,"theta":128,"d":2,"dv":[0,0,2,0,0,0,0],"wI":5068,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":5129,"ks":293,"f":1154,"kf":1154,"s":2,"theta":128,"d":2,"dv":[0,0,2,0,0,0,0],"wI":5068,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":5149,"ks":294,"f":1156,"kf":1156,"s":2,"theta":128,"d":2,"dv":[0,0,2,0,0,0,0],"wI":5068,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":5169,"ks":295,"f":1157,"kf":1157,"s":2,"theta":128,"d":2,"dv":[0,0,2,0,0,0,0],"wI":5068,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":5189,"ks":296,"f":1160,"kf":1160,"s":2,"theta":128,"d":2,"dv":[0,0,2,0,0,0,0],"wI":5068,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":5209,"f":1161,"cell":"$0318","slot":2,"pre":2,"post":0,"ip":"ph$09250","mn":"sta","txt":"sta $0316,X","hidx":[75],"handler":"$9247","rout":"state06_watch_9247","inRoster":false,"cls":"imm","leg":"ph$0924e","pred":0,"tyaDomain":null}
+{"t":"w","i":5230,"f":1163,"cell":"$0319","slot":3,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":5231,"ks":297,"f":1163,"kf":1163,"s":3,"theta":192,"d":0,"dv":[0,0,0,0,0,0,0],"wI":5230,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":5248,"f":1165,"cell":"$0319","slot":3,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":5249,"ks":298,"f":1165,"kf":1165,"s":3,"theta":192,"d":0,"dv":[0,0,0,0,0,0,0],"wI":5248,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":5266,"f":1167,"cell":"$0319","slot":3,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":5267,"ks":299,"f":1167,"kf":1167,"s":3,"theta":192,"d":0,"dv":[0,0,0,0,0,0,0],"wI":5266,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":5284,"f":1233,"cell":"$0319","slot":3,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":5285,"ks":300,"f":1233,"kf":1233,"s":3,"theta":192,"d":0,"dv":[0,0,0,0,0,0,0],"wI":5284,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":5293,"ks":301,"f":1235,"kf":1235,"s":0,"theta":0,"d":0,"dv":[0,0,0,0,0,0,0],"wI":4981,"wPost":0,"wIp":"ph$0834f","verdict":"ok"}
+{"t":"w","i":5303,"f":1235,"cell":"$0319","slot":3,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":5304,"ks":302,"f":1235,"kf":1235,"s":3,"theta":192,"d":0,"dv":[0,0,0,0,0,0,0],"wI":5303,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":5312,"ks":303,"f":1237,"kf":1237,"s":0,"theta":0,"d":0,"dv":[0,0,0,0,0,0,0],"wI":4981,"wPost":0,"wIp":"ph$0834f","verdict":"ok"}
+{"t":"w","i":5322,"f":1237,"cell":"$0319","slot":3,"pre":0,"post":3,"ip":"ph$08812","mn":"sta","txt":"sta $0316,X","hidx":[27],"handler":"$8803","rout":"pose7scale_b_8803","inRoster":true,"cls":"imm","leg":"ph$08810","pred":3,"tyaDomain":null}
+{"t":"k","i":5323,"ks":304,"f":1237,"kf":1237,"s":3,"theta":64,"d":3,"dv":[0,0,0,3,0,0,0],"wI":5322,"wPost":3,"wIp":"ph$08812","verdict":"ok"}
+{"t":"k","i":5334,"ks":305,"f":1239,"kf":1239,"s":0,"theta":0,"d":0,"dv":[0,0,0,3,0,0,0],"wI":4981,"wPost":0,"wIp":"ph$0834f","verdict":"ok"}
+{"t":"k","i":5344,"ks":306,"f":1239,"kf":1239,"s":3,"theta":64,"d":3,"dv":[0,0,0,3,0,0,0],"wI":5322,"wPost":3,"wIp":"ph$08812","verdict":"ok"}
+{"t":"k","i":5355,"ks":307,"f":1241,"kf":1241,"s":0,"theta":0,"d":0,"dv":[0,0,0,3,0,0,0],"wI":4981,"wPost":0,"wIp":"ph$0834f","verdict":"ok"}
+{"t":"k","i":5365,"ks":308,"f":1241,"kf":1241,"s":3,"theta":64,"d":3,"dv":[0,0,0,3,0,0,0],"wI":5322,"wPost":3,"wIp":"ph$08812","verdict":"ok"}
+{"t":"w","i":5376,"f":1243,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$08674","mn":"sta","txt":"sta $0316,X","hidx":[18],"handler":"$866b","rout":"anim6_timer_866b","inRoster":true,"cls":"imm","leg":"ph$08672","pred":0,"tyaDomain":null}
+{"t":"k","i":5386,"ks":309,"f":1243,"kf":1243,"s":3,"theta":64,"d":3,"dv":[0,0,0,3,0,0,0],"wI":5322,"wPost":3,"wIp":"ph$08812","verdict":"ok"}
+{"t":"k","i":5406,"ks":310,"f":1245,"kf":1245,"s":3,"theta":64,"d":3,"dv":[0,0,0,3,0,0,0],"wI":5322,"wPost":3,"wIp":"ph$08812","verdict":"ok"}
+{"t":"w","i":5422,"f":1247,"cell":"$0318","slot":2,"pre":0,"post":2,"ip":"ph$08204","mn":"sta","txt":"sta $0316,X","hidx":[1],"handler":"$81f2","rout":"slot_restart_tail_81f2","inRoster":true,"cls":"load","leg":"ph$08201","pred":2,"tyaDomain":null}
+{"t":"k","i":5423,"ks":311,"f":1247,"kf":1247,"s":2,"theta":128,"d":2,"dv":[0,0,2,3,0,0,0],"wI":5422,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":5431,"ks":312,"f":1247,"kf":1247,"s":3,"theta":64,"d":3,"dv":[0,0,2,3,0,0,0],"wI":5322,"wPost":3,"wIp":"ph$08812","verdict":"ok"}
+{"t":"k","i":5447,"ks":313,"f":1249,"kf":1249,"s":2,"theta":128,"d":2,"dv":[0,0,2,3,0,0,0],"wI":5422,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":5455,"ks":314,"f":1249,"kf":1249,"s":3,"theta":64,"d":3,"dv":[0,0,2,3,0,0,0],"wI":5322,"wPost":3,"wIp":"ph$08812","verdict":"ok"}
+{"t":"k","i":5471,"ks":315,"f":1251,"kf":1251,"s":2,"theta":128,"d":2,"dv":[0,0,2,3,0,0,0],"wI":5422,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":5479,"ks":316,"f":1251,"kf":1251,"s":3,"theta":64,"d":3,"dv":[0,0,2,3,0,0,0],"wI":5322,"wPost":3,"wIp":"ph$08812","verdict":"ok"}
+{"t":"k","i":5495,"ks":317,"f":1253,"kf":1253,"s":2,"theta":128,"d":2,"dv":[0,0,2,3,0,0,0],"wI":5422,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":5503,"ks":318,"f":1253,"kf":1253,"s":3,"theta":64,"d":3,"dv":[0,0,2,3,0,0,0],"wI":5322,"wPost":3,"wIp":"ph$08812","verdict":"ok"}
+{"t":"w","i":5519,"f":1255,"cell":"$0318","slot":2,"pre":2,"post":2,"ip":"ph$08204","mn":"sta","txt":"sta $0316,X","hidx":[1],"handler":"$81f2","rout":"slot_restart_tail_81f2","inRoster":true,"cls":"load","leg":"ph$08201","pred":2,"tyaDomain":null}
+{"t":"k","i":5520,"ks":319,"f":1255,"kf":1255,"s":2,"theta":192,"d":2,"dv":[0,0,2,3,0,0,0],"wI":5519,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":5528,"ks":320,"f":1255,"kf":1255,"s":3,"theta":64,"d":3,"dv":[0,0,2,3,0,0,0],"wI":5322,"wPost":3,"wIp":"ph$08812","verdict":"ok"}
+{"t":"k","i":5544,"ks":321,"f":1257,"kf":1257,"s":2,"theta":192,"d":2,"dv":[0,0,2,3,0,0,0],"wI":5519,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":5552,"ks":322,"f":1257,"kf":1257,"s":3,"theta":64,"d":3,"dv":[0,0,2,3,0,0,0],"wI":5322,"wPost":3,"wIp":"ph$08812","verdict":"ok"}
+{"t":"w","i":5563,"f":1259,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":5564,"ks":323,"f":1259,"kf":1259,"s":0,"theta":128,"d":0,"dv":[0,0,2,3,0,0,0],"wI":5563,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":5570,"ks":324,"f":1259,"kf":1259,"s":2,"theta":64,"d":2,"dv":[0,0,2,3,0,0,0],"wI":5519,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":5578,"ks":325,"f":1259,"kf":1259,"s":3,"theta":64,"d":3,"dv":[0,0,2,3,0,0,0],"wI":5322,"wPost":3,"wIp":"ph$08812","verdict":"ok"}
+{"t":"w","i":5589,"f":1261,"cell":"$0316","slot":0,"pre":0,"post":4,"ip":"ph$08204","mn":"sta","txt":"sta $0316,X","hidx":[1],"handler":"$81f2","rout":"slot_restart_tail_81f2","inRoster":true,"cls":"load","leg":"ph$08201","pred":4,"tyaDomain":null}
+{"t":"k","i":5590,"ks":326,"f":1261,"kf":1261,"s":0,"theta":0,"d":4,"dv":[4,0,2,3,0,0,0],"wI":5589,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":5599,"f":1261,"cell":"$0318","slot":2,"pre":2,"post":2,"ip":"ph$08204","mn":"sta","txt":"sta $0316,X","hidx":[1],"handler":"$81f2","rout":"slot_restart_tail_81f2","inRoster":true,"cls":"load","leg":"ph$08201","pred":2,"tyaDomain":null}
+{"t":"k","i":5600,"ks":327,"f":1261,"kf":1261,"s":2,"theta":192,"d":2,"dv":[4,0,2,3,0,0,0],"wI":5599,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":5608,"ks":328,"f":1261,"kf":1261,"s":3,"theta":64,"d":3,"dv":[4,0,2,3,0,0,0],"wI":5322,"wPost":3,"wIp":"ph$08812","verdict":"ok"}
+{"t":"k","i":5619,"ks":329,"f":1263,"kf":1263,"s":0,"theta":0,"d":4,"dv":[4,0,2,3,0,0,0],"wI":5589,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":5628,"ks":330,"f":1263,"kf":1263,"s":2,"theta":192,"d":2,"dv":[4,0,2,3,0,0,0],"wI":5599,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":5636,"ks":331,"f":1264,"kf":1264,"s":3,"theta":64,"d":3,"dv":[4,0,2,3,0,0,0],"wI":5322,"wPost":3,"wIp":"ph$08812","verdict":"ok"}
+{"t":"k","i":5647,"ks":332,"f":1281,"kf":1281,"s":0,"theta":0,"d":4,"dv":[4,0,2,3,0,0,0],"wI":5589,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":5656,"ks":333,"f":1281,"kf":1281,"s":2,"theta":64,"d":2,"dv":[4,0,2,3,0,0,0],"wI":5599,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":5664,"ks":334,"f":1281,"kf":1281,"s":3,"theta":64,"d":3,"dv":[4,0,2,3,0,0,0],"wI":5322,"wPost":3,"wIp":"ph$08812","verdict":"ok"}
+{"t":"w","i":5675,"f":1283,"cell":"$0316","slot":0,"pre":4,"post":0,"ip":"ph$08d9d","mn":"sta","txt":"sta $0316,X","hidx":[51],"handler":"$8d91","rout":"state15_init_8d91","inRoster":true,"cls":"imm","leg":"ph$08d9b","pred":0,"tyaDomain":null}
+{"t":"w","i":5681,"f":1283,"cell":"$0318","slot":2,"pre":2,"post":2,"ip":"ph$08204","mn":"sta","txt":"sta $0316,X","hidx":[1],"handler":"$81f2","rout":"slot_restart_tail_81f2","inRoster":true,"cls":"load","leg":"ph$08201","pred":2,"tyaDomain":null}
+{"t":"k","i":5682,"ks":335,"f":1283,"kf":1283,"s":2,"theta":192,"d":2,"dv":[0,0,2,3,0,0,0],"wI":5681,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":5690,"ks":336,"f":1283,"kf":1283,"s":3,"theta":64,"d":3,"dv":[0,0,2,3,0,0,0],"wI":5322,"wPost":3,"wIp":"ph$08812","verdict":"ok"}
+{"t":"k","i":5706,"ks":337,"f":1285,"kf":1285,"s":2,"theta":192,"d":2,"dv":[0,0,2,3,0,0,0],"wI":5681,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":5714,"f":1285,"cell":"$0319","slot":3,"pre":3,"post":0,"ip":"ph$08774","mn":"sta","txt":"sta $0316,X","hidx":[25],"handler":"$876b","rout":"state26_gate_876b","inRoster":true,"cls":"imm","leg":"ph$08772","pred":0,"tyaDomain":null}
+{"t":"k","i":5727,"ks":338,"f":1287,"kf":1287,"s":2,"theta":64,"d":2,"dv":[0,0,2,0,0,0,0],"wI":5681,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":5747,"f":1289,"cell":"$0318","slot":2,"pre":2,"post":2,"ip":"ph$08204","mn":"sta","txt":"sta $0316,X","hidx":[1],"handler":"$81f2","rout":"slot_restart_tail_81f2","inRoster":true,"cls":"load","leg":"ph$08201","pred":2,"tyaDomain":null}
+{"t":"k","i":5748,"ks":339,"f":1289,"kf":1289,"s":2,"theta":192,"d":2,"dv":[0,0,2,0,0,0,0],"wI":5747,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":5763,"f":1291,"cell":"$0316","slot":0,"pre":0,"post":4,"ip":"ph$083b9","mn":"sta","txt":"sta $0316,X","hidx":[8],"handler":"$83ad","rout":"slot_init_tail_b_83ad","inRoster":false,"cls":"imm","leg":"ph$083b7","pred":4,"tyaDomain":null}
+{"t":"k","i":5764,"ks":340,"f":1291,"kf":1291,"s":0,"theta":192,"d":4,"dv":[4,0,2,0,0,0,0],"wI":5763,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":5773,"ks":341,"f":1291,"kf":1291,"s":2,"theta":192,"d":2,"dv":[4,0,2,0,0,0,0],"wI":5747,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":5788,"ks":342,"f":1293,"kf":1293,"s":0,"theta":192,"d":4,"dv":[4,0,2,0,0,0,0],"wI":5763,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":5797,"ks":343,"f":1293,"kf":1293,"s":2,"theta":64,"d":2,"dv":[4,0,2,0,0,0,0],"wI":5747,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":5812,"ks":344,"f":1295,"kf":1295,"s":0,"theta":192,"d":4,"dv":[4,0,2,0,0,0,0],"wI":5763,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":5821,"ks":345,"f":1295,"kf":1295,"s":2,"theta":64,"d":2,"dv":[4,0,2,0,0,0,0],"wI":5747,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":5836,"ks":346,"f":1313,"kf":1313,"s":0,"theta":192,"d":4,"dv":[4,0,2,0,0,0,0],"wI":5763,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"w","i":5845,"f":1313,"cell":"$0318","slot":2,"pre":2,"post":0,"ip":"ph$09250","mn":"sta","txt":"sta $0316,X","hidx":[75],"handler":"$9247","rout":"state06_watch_9247","inRoster":false,"cls":"imm","leg":"ph$0924e","pred":0,"tyaDomain":null}
+{"t":"k","i":5857,"ks":347,"f":1315,"kf":1315,"s":0,"theta":192,"d":4,"dv":[4,0,0,0,0,0,0],"wI":5763,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":5877,"ks":348,"f":1317,"kf":1317,"s":0,"theta":192,"d":4,"dv":[4,0,0,0,0,0,0],"wI":5763,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":5897,"ks":349,"f":1319,"kf":1319,"s":0,"theta":192,"d":4,"dv":[4,0,0,0,0,0,0],"wI":5763,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":5917,"ks":350,"f":1321,"kf":1321,"s":0,"theta":192,"d":4,"dv":[4,0,0,0,0,0,0],"wI":5763,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":5937,"ks":351,"f":1323,"kf":1323,"s":0,"theta":192,"d":4,"dv":[4,0,0,0,0,0,0],"wI":5763,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":5957,"ks":352,"f":1325,"kf":1325,"s":0,"theta":192,"d":4,"dv":[4,0,0,0,0,0,0],"wI":5763,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":5977,"ks":353,"f":1327,"kf":1327,"s":0,"theta":192,"d":4,"dv":[4,0,0,0,0,0,0],"wI":5763,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":5997,"ks":354,"f":1385,"kf":1385,"s":0,"theta":192,"d":4,"dv":[4,0,0,0,0,0,0],"wI":5763,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":6017,"ks":355,"f":1387,"kf":1387,"s":0,"theta":192,"d":4,"dv":[4,0,0,0,0,0,0],"wI":5763,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":6037,"ks":356,"f":1389,"kf":1389,"s":0,"theta":192,"d":4,"dv":[4,0,0,0,0,0,0],"wI":5763,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":6057,"ks":357,"f":1391,"kf":1391,"s":0,"theta":192,"d":4,"dv":[4,0,0,0,0,0,0],"wI":5763,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":6077,"ks":358,"f":1393,"kf":1393,"s":0,"theta":192,"d":4,"dv":[4,0,0,0,0,0,0],"wI":5763,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":6097,"ks":359,"f":1395,"kf":1395,"s":0,"theta":192,"d":4,"dv":[4,0,0,0,0,0,0],"wI":5763,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":6117,"ks":360,"f":1397,"kf":1397,"s":0,"theta":192,"d":4,"dv":[4,0,0,0,0,0,0],"wI":5763,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":6137,"ks":361,"f":1399,"kf":1399,"s":0,"theta":192,"d":4,"dv":[4,0,0,0,0,0,0],"wI":5763,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":6157,"ks":362,"f":1401,"kf":1401,"s":0,"theta":192,"d":4,"dv":[4,0,0,0,0,0,0],"wI":5763,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":6177,"ks":363,"f":1403,"kf":1403,"s":0,"theta":192,"d":4,"dv":[4,0,0,0,0,0,0],"wI":5763,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"w","i":6197,"f":1405,"cell":"$0316","slot":0,"pre":4,"post":0,"ip":"ph$08674","mn":"sta","txt":"sta $0316,X","hidx":[18],"handler":"$866b","rout":"anim6_timer_866b","inRoster":true,"cls":"imm","leg":"ph$08672","pred":0,"tyaDomain":null}
+{"t":"w","i":6235,"f":1433,"cell":"$0318","slot":2,"pre":0,"post":2,"ip":"ph$08204","mn":"sta","txt":"sta $0316,X","hidx":[1],"handler":"$81f2","rout":"slot_restart_tail_81f2","inRoster":true,"cls":"load","leg":"ph$08201","pred":2,"tyaDomain":null}
+{"t":"k","i":6236,"ks":364,"f":1433,"kf":1433,"s":2,"theta":64,"d":2,"dv":[0,0,2,0,0,0,0],"wI":6235,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":6256,"ks":365,"f":1435,"kf":1435,"s":2,"theta":64,"d":2,"dv":[0,0,2,0,0,0,0],"wI":6235,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":6276,"ks":366,"f":1437,"kf":1437,"s":2,"theta":64,"d":2,"dv":[0,0,2,0,0,0,0],"wI":6235,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":6296,"ks":367,"f":1439,"kf":1439,"s":2,"theta":64,"d":2,"dv":[0,0,2,0,0,0,0],"wI":6235,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":6316,"ks":368,"f":1441,"kf":1441,"s":2,"theta":64,"d":2,"dv":[0,0,2,0,0,0,0],"wI":6235,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":6336,"ks":369,"f":1443,"kf":1443,"s":2,"theta":64,"d":2,"dv":[0,0,2,0,0,0,0],"wI":6235,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":6351,"f":1445,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":6352,"ks":370,"f":1445,"kf":1445,"s":0,"theta":0,"d":0,"dv":[0,0,2,0,0,0,0],"wI":6351,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":6358,"ks":371,"f":1445,"kf":1445,"s":2,"theta":64,"d":2,"dv":[0,0,2,0,0,0,0],"wI":6235,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":6373,"f":1447,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":6374,"ks":372,"f":1447,"kf":1447,"s":0,"theta":0,"d":0,"dv":[0,0,2,0,0,0,0],"wI":6373,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":6380,"ks":373,"f":1447,"kf":1447,"s":2,"theta":64,"d":2,"dv":[0,0,2,0,0,0,0],"wI":6235,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":6395,"f":1449,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":6396,"ks":374,"f":1449,"kf":1449,"s":0,"theta":0,"d":0,"dv":[0,0,2,0,0,0,0],"wI":6395,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":6402,"ks":375,"f":1449,"kf":1449,"s":2,"theta":64,"d":2,"dv":[0,0,2,0,0,0,0],"wI":6235,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":6417,"f":1451,"cell":"$0316","slot":0,"pre":0,"post":4,"ip":"ph$08204","mn":"sta","txt":"sta $0316,X","hidx":[1],"handler":"$81f2","rout":"slot_restart_tail_81f2","inRoster":true,"cls":"load","leg":"ph$08201","pred":4,"tyaDomain":null}
+{"t":"k","i":6418,"ks":376,"f":1451,"kf":1451,"s":0,"theta":160,"d":4,"dv":[4,0,2,0,0,0,0],"wI":6417,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":6427,"ks":377,"f":1451,"kf":1451,"s":2,"theta":64,"d":2,"dv":[4,0,2,0,0,0,0],"wI":6235,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":6442,"ks":378,"f":1453,"kf":1453,"s":0,"theta":160,"d":4,"dv":[4,0,2,0,0,0,0],"wI":6417,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":6451,"ks":379,"f":1453,"kf":1453,"s":2,"theta":64,"d":2,"dv":[4,0,2,0,0,0,0],"wI":6235,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":6466,"ks":380,"f":1455,"kf":1455,"s":0,"theta":160,"d":4,"dv":[4,0,2,0,0,0,0],"wI":6417,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":6475,"f":1455,"cell":"$0318","slot":2,"pre":2,"post":0,"ip":"ph$08c94","mn":"sta","txt":"sta $0316,X","hidx":[45],"handler":"$8c86","rout":"slot_stream_arm_8c86","inRoster":true,"cls":"imm","leg":"ph$08c92","pred":0,"tyaDomain":null}
+{"t":"k","i":6487,"ks":381,"f":1457,"kf":1457,"s":0,"theta":160,"d":4,"dv":[4,0,0,0,0,0,0],"wI":6417,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":6507,"f":1459,"cell":"$0316","slot":0,"pre":4,"post":2,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":2,"tyaDomain":null}
+{"t":"k","i":6508,"ks":382,"f":1459,"kf":1459,"s":0,"theta":160,"d":2,"dv":[2,0,0,0,0,0,0],"wI":6507,"wPost":2,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":6528,"f":1461,"cell":"$0316","slot":0,"pre":2,"post":1,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":1,"tyaDomain":null}
+{"t":"k","i":6529,"ks":383,"f":1461,"kf":1461,"s":0,"theta":160,"d":1,"dv":[1,0,0,0,0,0,0],"wI":6528,"wPost":1,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":6549,"f":1463,"cell":"$0316","slot":0,"pre":1,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":6550,"ks":384,"f":1463,"kf":1463,"s":0,"theta":160,"d":0,"dv":[0,0,0,0,0,0,0],"wI":6549,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":6567,"f":1465,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":6568,"ks":385,"f":1465,"kf":1465,"s":0,"theta":160,"d":0,"dv":[0,0,0,0,0,0,0],"wI":6567,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":6578,"f":1465,"cell":"$0319","slot":3,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":6579,"ks":386,"f":1465,"kf":1465,"s":3,"theta":64,"d":0,"dv":[0,0,0,0,0,0,0],"wI":6578,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":6587,"f":1467,"cell":"$0316","slot":0,"pre":0,"post":4,"ip":"ph$08204","mn":"sta","txt":"sta $0316,X","hidx":[1],"handler":"$81f2","rout":"slot_restart_tail_81f2","inRoster":true,"cls":"load","leg":"ph$08201","pred":4,"tyaDomain":null}
+{"t":"k","i":6588,"ks":387,"f":1467,"kf":1467,"s":0,"theta":96,"d":4,"dv":[4,0,0,0,0,0,0],"wI":6587,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":6601,"f":1467,"cell":"$0319","slot":3,"pre":0,"post":5,"ip":"ph$0826e","mn":"sta","txt":"sta $0316,X","hidx":[2],"handler":"$825c","rout":"slot_timer_preset_825c","inRoster":false,"cls":"xfer:tya","leg":"ph$0826d","pred":null,"tyaDomain":[5,8]}
+{"t":"k","i":6602,"ks":388,"f":1467,"kf":1467,"s":3,"theta":192,"d":5,"dv":[4,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":6613,"ks":389,"f":1469,"kf":1469,"s":0,"theta":96,"d":4,"dv":[4,0,0,5,0,0,0],"wI":6587,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":6626,"ks":390,"f":1469,"kf":1469,"s":3,"theta":192,"d":5,"dv":[4,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":6637,"ks":391,"f":1471,"kf":1471,"s":0,"theta":96,"d":4,"dv":[4,0,0,5,0,0,0],"wI":6587,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":6650,"ks":392,"f":1472,"kf":1472,"s":3,"theta":192,"d":5,"dv":[4,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":6661,"ks":393,"f":1473,"kf":1473,"s":0,"theta":96,"d":4,"dv":[4,0,0,5,0,0,0],"wI":6587,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":6674,"ks":394,"f":1473,"kf":1473,"s":3,"theta":192,"d":5,"dv":[4,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":6685,"f":1475,"cell":"$0316","slot":0,"pre":4,"post":2,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":2,"tyaDomain":null}
+{"t":"k","i":6686,"ks":395,"f":1475,"kf":1475,"s":0,"theta":96,"d":2,"dv":[2,0,0,5,0,0,0],"wI":6685,"wPost":2,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":6699,"ks":396,"f":1475,"kf":1475,"s":3,"theta":192,"d":5,"dv":[2,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":6710,"f":1477,"cell":"$0316","slot":0,"pre":2,"post":1,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":1,"tyaDomain":null}
+{"t":"k","i":6711,"ks":397,"f":1477,"kf":1477,"s":0,"theta":96,"d":1,"dv":[1,0,0,5,0,0,0],"wI":6710,"wPost":1,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":6724,"ks":398,"f":1477,"kf":1477,"s":3,"theta":192,"d":5,"dv":[1,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":6735,"f":1479,"cell":"$0316","slot":0,"pre":1,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":6736,"ks":399,"f":1479,"kf":1479,"s":0,"theta":96,"d":0,"dv":[0,0,0,5,0,0,0],"wI":6735,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":6742,"f":1479,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":6743,"ks":400,"f":1479,"kf":1479,"s":2,"theta":192,"d":0,"dv":[0,0,0,5,0,0,0],"wI":6742,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":6748,"ks":401,"f":1479,"kf":1479,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":6759,"f":1546,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":6760,"ks":402,"f":1546,"kf":1546,"s":0,"theta":96,"d":0,"dv":[0,0,0,5,0,0,0],"wI":6759,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":6766,"f":1546,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":6767,"ks":403,"f":1546,"kf":1546,"s":2,"theta":192,"d":0,"dv":[0,0,0,5,0,0,0],"wI":6766,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":6772,"ks":404,"f":1546,"kf":1546,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":6783,"f":1547,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$08d9d","mn":"sta","txt":"sta $0316,X","hidx":[51],"handler":"$8d91","rout":"state15_init_8d91","inRoster":true,"cls":"imm","leg":"ph$08d9b","pred":0,"tyaDomain":null}
+{"t":"w","i":6789,"f":1547,"cell":"$0318","slot":2,"pre":0,"post":2,"ip":"ph$08204","mn":"sta","txt":"sta $0316,X","hidx":[1],"handler":"$81f2","rout":"slot_restart_tail_81f2","inRoster":true,"cls":"load","leg":"ph$08201","pred":2,"tyaDomain":null}
+{"t":"k","i":6790,"ks":405,"f":1547,"kf":1547,"s":2,"theta":128,"d":2,"dv":[0,0,2,5,0,0,0],"wI":6789,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":6798,"ks":406,"f":1547,"kf":1547,"s":3,"theta":192,"d":5,"dv":[0,0,2,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":6814,"ks":407,"f":1549,"kf":1549,"s":2,"theta":128,"d":2,"dv":[0,0,2,5,0,0,0],"wI":6789,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":6822,"ks":408,"f":1549,"kf":1549,"s":3,"theta":192,"d":5,"dv":[0,0,2,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":6838,"ks":409,"f":1551,"kf":1551,"s":2,"theta":128,"d":2,"dv":[0,0,2,5,0,0,0],"wI":6789,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":6846,"ks":410,"f":1551,"kf":1551,"s":3,"theta":192,"d":5,"dv":[0,0,2,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":6862,"ks":411,"f":1553,"kf":1553,"s":2,"theta":128,"d":2,"dv":[0,0,2,5,0,0,0],"wI":6789,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":6870,"ks":412,"f":1553,"kf":1553,"s":3,"theta":192,"d":5,"dv":[0,0,2,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":6886,"ks":413,"f":1555,"kf":1555,"s":2,"theta":128,"d":2,"dv":[0,0,2,5,0,0,0],"wI":6789,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":6894,"ks":414,"f":1555,"kf":1555,"s":3,"theta":192,"d":5,"dv":[0,0,2,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":6910,"ks":415,"f":1557,"kf":1557,"s":2,"theta":128,"d":2,"dv":[0,0,2,5,0,0,0],"wI":6789,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":6918,"ks":416,"f":1557,"kf":1557,"s":3,"theta":192,"d":5,"dv":[0,0,2,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":6934,"ks":417,"f":1559,"kf":1559,"s":2,"theta":128,"d":2,"dv":[0,0,2,5,0,0,0],"wI":6789,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":6942,"ks":418,"f":1559,"kf":1559,"s":3,"theta":192,"d":5,"dv":[0,0,2,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":6958,"ks":419,"f":1561,"kf":1561,"s":2,"theta":128,"d":2,"dv":[0,0,2,5,0,0,0],"wI":6789,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":6966,"ks":420,"f":1561,"kf":1561,"s":3,"theta":192,"d":5,"dv":[0,0,2,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":6982,"f":1563,"cell":"$0318","slot":2,"pre":2,"post":2,"ip":"ph$08204","mn":"sta","txt":"sta $0316,X","hidx":[1],"handler":"$81f2","rout":"slot_restart_tail_81f2","inRoster":true,"cls":"load","leg":"ph$08201","pred":2,"tyaDomain":null}
+{"t":"k","i":6983,"ks":421,"f":1563,"kf":1563,"s":2,"theta":64,"d":2,"dv":[0,0,2,5,0,0,0],"wI":6982,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":6991,"ks":422,"f":1564,"kf":1564,"s":3,"theta":192,"d":5,"dv":[0,0,2,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":7002,"f":1565,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":7003,"ks":423,"f":1565,"kf":1565,"s":0,"theta":32,"d":0,"dv":[0,0,2,5,0,0,0],"wI":7002,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":7009,"ks":424,"f":1565,"kf":1565,"s":2,"theta":64,"d":2,"dv":[0,0,2,5,0,0,0],"wI":6982,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":7017,"ks":425,"f":1565,"kf":1565,"s":3,"theta":192,"d":5,"dv":[0,0,2,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":7028,"f":1568,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":7029,"ks":426,"f":1568,"kf":1568,"s":0,"theta":32,"d":0,"dv":[0,0,2,5,0,0,0],"wI":7028,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":7035,"ks":427,"f":1568,"kf":1568,"s":2,"theta":64,"d":2,"dv":[0,0,2,5,0,0,0],"wI":6982,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":7043,"ks":428,"f":1568,"kf":1568,"s":3,"theta":192,"d":5,"dv":[0,0,2,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":7054,"f":1569,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":7055,"ks":429,"f":1569,"kf":1569,"s":0,"theta":32,"d":0,"dv":[0,0,2,5,0,0,0],"wI":7054,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":7061,"ks":430,"f":1569,"kf":1569,"s":2,"theta":64,"d":2,"dv":[0,0,2,5,0,0,0],"wI":6982,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":7069,"ks":431,"f":1569,"kf":1569,"s":3,"theta":192,"d":5,"dv":[0,0,2,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":7080,"f":1571,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$08c94","mn":"sta","txt":"sta $0316,X","hidx":[45],"handler":"$8c86","rout":"slot_stream_arm_8c86","inRoster":true,"cls":"imm","leg":"ph$08c92","pred":0,"tyaDomain":null}
+{"t":"k","i":7086,"ks":432,"f":1571,"kf":1571,"s":2,"theta":64,"d":2,"dv":[0,0,2,5,0,0,0],"wI":6982,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":7094,"ks":433,"f":1572,"kf":1572,"s":3,"theta":192,"d":5,"dv":[0,0,2,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":7110,"ks":434,"f":1573,"kf":1573,"s":2,"theta":64,"d":2,"dv":[0,0,2,5,0,0,0],"wI":6982,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":7118,"ks":435,"f":1574,"kf":1574,"s":3,"theta":192,"d":5,"dv":[0,0,2,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":7134,"f":1576,"cell":"$0318","slot":2,"pre":2,"post":0,"ip":"ph$086e0","mn":"sta","txt":"sta $0316,X","hidx":[21],"handler":"$86d7","rout":"anim8_timer_86d7","inRoster":true,"cls":"imm","leg":"ph$086de","pred":0,"tyaDomain":null}
+{"t":"k","i":7139,"ks":436,"f":1576,"kf":1576,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":7159,"ks":437,"f":1578,"kf":1578,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":7179,"ks":438,"f":1580,"kf":1580,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":7199,"ks":439,"f":1581,"kf":1581,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":7219,"ks":440,"f":1583,"kf":1583,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":7239,"ks":441,"f":1585,"kf":1585,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":7250,"f":1587,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":7251,"ks":442,"f":1587,"kf":1587,"s":0,"theta":32,"d":0,"dv":[0,0,0,5,0,0,0],"wI":7250,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":7257,"f":1587,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":7258,"ks":443,"f":1587,"kf":1587,"s":2,"theta":64,"d":0,"dv":[0,0,0,5,0,0,0],"wI":7257,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":7263,"ks":444,"f":1587,"kf":1587,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":7274,"f":1589,"cell":"$0316","slot":0,"pre":0,"post":4,"ip":"ph$08204","mn":"sta","txt":"sta $0316,X","hidx":[1],"handler":"$81f2","rout":"slot_restart_tail_81f2","inRoster":true,"cls":"load","leg":"ph$08201","pred":4,"tyaDomain":null}
+{"t":"k","i":7275,"ks":445,"f":1589,"kf":1589,"s":0,"theta":32,"d":4,"dv":[4,0,0,5,0,0,0],"wI":7274,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":7284,"f":1589,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":7285,"ks":446,"f":1589,"kf":1589,"s":2,"theta":64,"d":0,"dv":[4,0,0,5,0,0,0],"wI":7284,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":7290,"ks":447,"f":1589,"kf":1589,"s":3,"theta":192,"d":5,"dv":[4,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":7301,"ks":448,"f":1591,"kf":1591,"s":0,"theta":32,"d":4,"dv":[4,0,0,5,0,0,0],"wI":7274,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":7310,"f":1592,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":7311,"ks":449,"f":1592,"kf":1592,"s":2,"theta":64,"d":0,"dv":[4,0,0,5,0,0,0],"wI":7310,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":7316,"ks":450,"f":1592,"kf":1592,"s":3,"theta":192,"d":5,"dv":[4,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":7327,"ks":451,"f":1593,"kf":1593,"s":0,"theta":32,"d":4,"dv":[4,0,0,5,0,0,0],"wI":7274,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":7336,"f":1593,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":7337,"ks":452,"f":1593,"kf":1593,"s":2,"theta":64,"d":0,"dv":[4,0,0,5,0,0,0],"wI":7336,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":7342,"ks":453,"f":1593,"kf":1593,"s":3,"theta":192,"d":5,"dv":[4,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":7353,"f":1595,"cell":"$0316","slot":0,"pre":4,"post":2,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":2,"tyaDomain":null}
+{"t":"k","i":7354,"ks":454,"f":1595,"kf":1595,"s":0,"theta":32,"d":2,"dv":[2,0,0,5,0,0,0],"wI":7353,"wPost":2,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":7363,"f":1595,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":7364,"ks":455,"f":1595,"kf":1595,"s":2,"theta":64,"d":0,"dv":[2,0,0,5,0,0,0],"wI":7363,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":7369,"ks":456,"f":1595,"kf":1595,"s":3,"theta":192,"d":5,"dv":[2,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":7380,"f":1597,"cell":"$0316","slot":0,"pre":2,"post":1,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":1,"tyaDomain":null}
+{"t":"k","i":7381,"ks":457,"f":1597,"kf":1597,"s":0,"theta":32,"d":1,"dv":[1,0,0,5,0,0,0],"wI":7380,"wPost":1,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":7390,"f":1597,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":7391,"ks":458,"f":1597,"kf":1597,"s":2,"theta":64,"d":0,"dv":[1,0,0,5,0,0,0],"wI":7390,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":7396,"ks":459,"f":1597,"kf":1597,"s":3,"theta":192,"d":5,"dv":[1,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":7407,"f":1600,"cell":"$0316","slot":0,"pre":1,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":7408,"ks":460,"f":1600,"kf":1600,"s":0,"theta":32,"d":0,"dv":[0,0,0,5,0,0,0],"wI":7407,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":7414,"f":1600,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":7415,"ks":461,"f":1600,"kf":1600,"s":2,"theta":64,"d":0,"dv":[0,0,0,5,0,0,0],"wI":7414,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":7420,"ks":462,"f":1600,"kf":1600,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":7431,"f":1601,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":7432,"ks":463,"f":1601,"kf":1601,"s":0,"theta":32,"d":0,"dv":[0,0,0,5,0,0,0],"wI":7431,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":7438,"f":1601,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":7439,"ks":464,"f":1601,"kf":1601,"s":2,"theta":64,"d":0,"dv":[0,0,0,5,0,0,0],"wI":7438,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":7444,"ks":465,"f":1601,"kf":1601,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":7455,"f":1603,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$08d9d","mn":"sta","txt":"sta $0316,X","hidx":[51],"handler":"$8d91","rout":"state15_init_8d91","inRoster":true,"cls":"imm","leg":"ph$08d9b","pred":0,"tyaDomain":null}
+{"t":"w","i":7461,"f":1603,"cell":"$0318","slot":2,"pre":0,"post":2,"ip":"ph$08204","mn":"sta","txt":"sta $0316,X","hidx":[1],"handler":"$81f2","rout":"slot_restart_tail_81f2","inRoster":true,"cls":"load","leg":"ph$08201","pred":2,"tyaDomain":null}
+{"t":"k","i":7462,"ks":466,"f":1603,"kf":1603,"s":2,"theta":64,"d":2,"dv":[0,0,2,5,0,0,0],"wI":7461,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":7470,"ks":467,"f":1604,"kf":1604,"s":3,"theta":192,"d":5,"dv":[0,0,2,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":7486,"ks":468,"f":1605,"kf":1605,"s":2,"theta":64,"d":2,"dv":[0,0,2,5,0,0,0],"wI":7461,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":7494,"ks":469,"f":1606,"kf":1606,"s":3,"theta":192,"d":5,"dv":[0,0,2,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":7510,"ks":470,"f":1608,"kf":1608,"s":2,"theta":64,"d":2,"dv":[0,0,2,5,0,0,0],"wI":7461,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":7518,"ks":471,"f":1608,"kf":1608,"s":3,"theta":192,"d":5,"dv":[0,0,2,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":7534,"ks":472,"f":1609,"kf":1609,"s":2,"theta":64,"d":2,"dv":[0,0,2,5,0,0,0],"wI":7461,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":7542,"ks":473,"f":1610,"kf":1610,"s":3,"theta":192,"d":5,"dv":[0,0,2,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":7558,"ks":474,"f":1612,"kf":1612,"s":2,"theta":64,"d":2,"dv":[0,0,2,5,0,0,0],"wI":7461,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":7566,"ks":475,"f":1612,"kf":1612,"s":3,"theta":192,"d":5,"dv":[0,0,2,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":7582,"ks":476,"f":1613,"kf":1613,"s":2,"theta":64,"d":2,"dv":[0,0,2,5,0,0,0],"wI":7461,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":7590,"ks":477,"f":1613,"kf":1613,"s":3,"theta":192,"d":5,"dv":[0,0,2,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":7606,"f":1615,"cell":"$0318","slot":2,"pre":2,"post":0,"ip":"ph$08c94","mn":"sta","txt":"sta $0316,X","hidx":[45],"handler":"$8c86","rout":"slot_stream_arm_8c86","inRoster":true,"cls":"imm","leg":"ph$08c92","pred":0,"tyaDomain":null}
+{"t":"k","i":7611,"ks":478,"f":1615,"kf":1615,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":7631,"ks":479,"f":1618,"kf":1618,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":7651,"ks":480,"f":1620,"kf":1620,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":7662,"f":1621,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":7663,"ks":481,"f":1621,"kf":1621,"s":0,"theta":128,"d":0,"dv":[0,0,0,5,0,0,0],"wI":7662,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":7673,"ks":482,"f":1621,"kf":1621,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":7684,"f":1623,"cell":"$0316","slot":0,"pre":0,"post":4,"ip":"ph$08204","mn":"sta","txt":"sta $0316,X","hidx":[1],"handler":"$81f2","rout":"slot_restart_tail_81f2","inRoster":true,"cls":"load","leg":"ph$08201","pred":4,"tyaDomain":null}
+{"t":"k","i":7685,"ks":483,"f":1623,"kf":1623,"s":0,"theta":128,"d":4,"dv":[4,0,0,5,0,0,0],"wI":7684,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":7698,"ks":484,"f":1624,"kf":1624,"s":3,"theta":192,"d":5,"dv":[4,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":7709,"f":1666,"cell":"$0316","slot":0,"pre":4,"post":0,"ip":"ph$086bb","mn":"sta","txt":"sta $0316,X","hidx":[20],"handler":"$86b2","rout":"anim7_timer_86b2","inRoster":true,"cls":"imm","leg":"ph$086b9","pred":0,"tyaDomain":null}
+{"t":"k","i":7719,"ks":485,"f":1666,"kf":1666,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":7739,"ks":486,"f":1668,"kf":1668,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":7759,"ks":487,"f":1669,"kf":1669,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":7779,"ks":488,"f":1672,"kf":1672,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":7799,"ks":489,"f":1673,"kf":1673,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":7819,"ks":490,"f":1675,"kf":1675,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":7830,"f":1677,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":7831,"ks":491,"f":1677,"kf":1677,"s":0,"theta":192,"d":0,"dv":[0,0,0,5,0,0,0],"wI":7830,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":7841,"ks":492,"f":1677,"kf":1677,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":7852,"f":1679,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":7853,"ks":493,"f":1679,"kf":1679,"s":0,"theta":192,"d":0,"dv":[0,0,0,5,0,0,0],"wI":7852,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":7859,"f":1679,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":7860,"ks":494,"f":1679,"kf":1679,"s":2,"theta":192,"d":0,"dv":[0,0,0,5,0,0,0],"wI":7859,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":7865,"ks":495,"f":1679,"kf":1679,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":7876,"f":1681,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":7877,"ks":496,"f":1681,"kf":1681,"s":0,"theta":192,"d":0,"dv":[0,0,0,5,0,0,0],"wI":7876,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":7883,"f":1681,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":7884,"ks":497,"f":1681,"kf":1681,"s":2,"theta":192,"d":0,"dv":[0,0,0,5,0,0,0],"wI":7883,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":7889,"ks":498,"f":1682,"kf":1682,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":7900,"f":1684,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":7901,"ks":499,"f":1684,"kf":1684,"s":0,"theta":192,"d":0,"dv":[0,0,0,5,0,0,0],"wI":7900,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":7907,"f":1684,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":7908,"ks":500,"f":1684,"kf":1684,"s":2,"theta":192,"d":0,"dv":[0,0,0,5,0,0,0],"wI":7907,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":7913,"ks":501,"f":1684,"kf":1684,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":7924,"f":1685,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":7925,"ks":502,"f":1685,"kf":1685,"s":0,"theta":192,"d":0,"dv":[0,0,0,5,0,0,0],"wI":7924,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":7931,"f":1685,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":7932,"ks":503,"f":1685,"kf":1685,"s":2,"theta":192,"d":0,"dv":[0,0,0,5,0,0,0],"wI":7931,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":7937,"ks":504,"f":1685,"kf":1685,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":7948,"f":1688,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":7949,"ks":505,"f":1688,"kf":1688,"s":0,"theta":192,"d":0,"dv":[0,0,0,5,0,0,0],"wI":7948,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":7955,"f":1688,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":7956,"ks":506,"f":1688,"kf":1688,"s":2,"theta":192,"d":0,"dv":[0,0,0,5,0,0,0],"wI":7955,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":7961,"ks":507,"f":1688,"kf":1688,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":7972,"f":1689,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":7973,"ks":508,"f":1689,"kf":1689,"s":0,"theta":192,"d":0,"dv":[0,0,0,5,0,0,0],"wI":7972,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":7979,"f":1689,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":7980,"ks":509,"f":1689,"kf":1689,"s":2,"theta":192,"d":0,"dv":[0,0,0,5,0,0,0],"wI":7979,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":7985,"ks":510,"f":1690,"kf":1690,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":7996,"f":1692,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":7997,"ks":511,"f":1692,"kf":1692,"s":0,"theta":192,"d":0,"dv":[0,0,0,5,0,0,0],"wI":7996,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":8003,"f":1692,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":8004,"ks":512,"f":1692,"kf":1692,"s":2,"theta":192,"d":0,"dv":[0,0,0,5,0,0,0],"wI":8003,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":8009,"ks":513,"f":1692,"kf":1692,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":8020,"f":1694,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":8021,"ks":514,"f":1694,"kf":1694,"s":0,"theta":192,"d":0,"dv":[0,0,0,5,0,0,0],"wI":8020,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":8027,"f":1694,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":8028,"ks":515,"f":1694,"kf":1694,"s":2,"theta":192,"d":0,"dv":[0,0,0,5,0,0,0],"wI":8027,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":8033,"ks":516,"f":1694,"kf":1694,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":8044,"f":1696,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":8045,"ks":517,"f":1696,"kf":1696,"s":0,"theta":192,"d":0,"dv":[0,0,0,5,0,0,0],"wI":8044,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":8051,"f":1696,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":8052,"ks":518,"f":1696,"kf":1696,"s":2,"theta":192,"d":0,"dv":[0,0,0,5,0,0,0],"wI":8051,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":8057,"ks":519,"f":1696,"kf":1696,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":8068,"f":1697,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":8069,"ks":520,"f":1697,"kf":1697,"s":0,"theta":192,"d":0,"dv":[0,0,0,5,0,0,0],"wI":8068,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":8075,"f":1697,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$08c94","mn":"sta","txt":"sta $0316,X","hidx":[45],"handler":"$8c86","rout":"slot_stream_arm_8c86","inRoster":true,"cls":"imm","leg":"ph$08c92","pred":0,"tyaDomain":null}
+{"t":"k","i":8080,"ks":521,"f":1697,"kf":1697,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":8091,"f":1700,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":8092,"ks":522,"f":1700,"kf":1700,"s":0,"theta":192,"d":0,"dv":[0,0,0,5,0,0,0],"wI":8091,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":8102,"ks":523,"f":1700,"kf":1700,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":8113,"f":1702,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":8114,"ks":524,"f":1702,"kf":1702,"s":0,"theta":192,"d":0,"dv":[0,0,0,5,0,0,0],"wI":8113,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":8124,"ks":525,"f":1702,"kf":1702,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":8135,"f":1704,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":8136,"ks":526,"f":1704,"kf":1704,"s":0,"theta":192,"d":0,"dv":[0,0,0,5,0,0,0],"wI":8135,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":8146,"ks":527,"f":1704,"kf":1704,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":8157,"f":1706,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$086e0","mn":"sta","txt":"sta $0316,X","hidx":[21],"handler":"$86d7","rout":"anim8_timer_86d7","inRoster":true,"cls":"imm","leg":"ph$086de","pred":0,"tyaDomain":null}
+{"t":"k","i":8167,"ks":528,"f":1706,"kf":1706,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":8187,"ks":529,"f":1708,"kf":1708,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":8207,"ks":530,"f":1709,"kf":1709,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":8227,"ks":531,"f":1711,"kf":1711,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":8247,"ks":532,"f":1713,"kf":1713,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":8267,"ks":533,"f":1716,"kf":1716,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":8278,"f":1717,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":8279,"ks":534,"f":1717,"kf":1717,"s":0,"theta":192,"d":0,"dv":[0,0,0,5,0,0,0],"wI":8278,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":8289,"ks":535,"f":1717,"kf":1717,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":8300,"f":1720,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":8301,"ks":536,"f":1720,"kf":1720,"s":0,"theta":192,"d":0,"dv":[0,0,0,5,0,0,0],"wI":8300,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":8311,"ks":537,"f":1720,"kf":1720,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":8322,"f":1721,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":8323,"ks":538,"f":1721,"kf":1721,"s":0,"theta":192,"d":0,"dv":[0,0,0,5,0,0,0],"wI":8322,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":8329,"f":1721,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":8330,"ks":539,"f":1721,"kf":1721,"s":2,"theta":192,"d":0,"dv":[0,0,0,5,0,0,0],"wI":8329,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":8335,"ks":540,"f":1721,"kf":1721,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":8346,"f":1723,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$08c94","mn":"sta","txt":"sta $0316,X","hidx":[45],"handler":"$8c86","rout":"slot_stream_arm_8c86","inRoster":true,"cls":"imm","leg":"ph$08c92","pred":0,"tyaDomain":null}
+{"t":"w","i":8352,"f":1723,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":8353,"ks":541,"f":1723,"kf":1723,"s":2,"theta":192,"d":0,"dv":[0,0,0,5,0,0,0],"wI":8352,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":8358,"ks":542,"f":1724,"kf":1724,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":8374,"f":1726,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":8375,"ks":543,"f":1726,"kf":1726,"s":2,"theta":192,"d":0,"dv":[0,0,0,5,0,0,0],"wI":8374,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":8380,"ks":544,"f":1726,"kf":1726,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":8396,"f":1728,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$086e0","mn":"sta","txt":"sta $0316,X","hidx":[21],"handler":"$86d7","rout":"anim8_timer_86d7","inRoster":true,"cls":"imm","leg":"ph$086de","pred":0,"tyaDomain":null}
+{"t":"k","i":8401,"ks":545,"f":1728,"kf":1728,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":8421,"ks":546,"f":1730,"kf":1730,"s":3,"theta":192,"d":5,"dv":[0,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":8432,"f":1731,"cell":"$0316","slot":0,"pre":0,"post":4,"ip":"ph$083b9","mn":"sta","txt":"sta $0316,X","hidx":[8],"handler":"$83ad","rout":"slot_init_tail_b_83ad","inRoster":false,"cls":"imm","leg":"ph$083b7","pred":4,"tyaDomain":null}
+{"t":"k","i":8433,"ks":547,"f":1731,"kf":1731,"s":0,"theta":192,"d":4,"dv":[4,0,0,5,0,0,0],"wI":8432,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":8446,"ks":548,"f":1732,"kf":1732,"s":3,"theta":192,"d":5,"dv":[4,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":8457,"ks":549,"f":1733,"kf":1733,"s":0,"theta":192,"d":4,"dv":[4,0,0,5,0,0,0],"wI":8432,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":8470,"ks":550,"f":1733,"kf":1733,"s":3,"theta":192,"d":5,"dv":[4,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":8481,"ks":551,"f":1735,"kf":1735,"s":0,"theta":192,"d":4,"dv":[4,0,0,5,0,0,0],"wI":8432,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":8494,"ks":552,"f":1736,"kf":1736,"s":3,"theta":192,"d":5,"dv":[4,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":8505,"ks":553,"f":1737,"kf":1737,"s":0,"theta":192,"d":4,"dv":[4,0,0,5,0,0,0],"wI":8432,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":8518,"ks":554,"f":1737,"kf":1737,"s":3,"theta":192,"d":5,"dv":[4,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":8529,"ks":555,"f":1739,"kf":1739,"s":0,"theta":192,"d":4,"dv":[4,0,0,5,0,0,0],"wI":8432,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"w","i":8538,"f":1739,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":8539,"ks":556,"f":1739,"kf":1739,"s":2,"theta":64,"d":0,"dv":[4,0,0,5,0,0,0],"wI":8538,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":8544,"ks":557,"f":1739,"kf":1739,"s":3,"theta":192,"d":5,"dv":[4,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":8555,"ks":558,"f":1741,"kf":1741,"s":0,"theta":192,"d":4,"dv":[4,0,0,5,0,0,0],"wI":8432,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"w","i":8564,"f":1741,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":8565,"ks":559,"f":1741,"kf":1741,"s":2,"theta":64,"d":0,"dv":[4,0,0,5,0,0,0],"wI":8564,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":8570,"ks":560,"f":1741,"kf":1741,"s":3,"theta":192,"d":5,"dv":[4,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":8581,"ks":561,"f":1744,"kf":1744,"s":0,"theta":192,"d":4,"dv":[4,0,0,5,0,0,0],"wI":8432,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"w","i":8590,"f":1744,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":8591,"ks":562,"f":1744,"kf":1744,"s":2,"theta":64,"d":0,"dv":[4,0,0,5,0,0,0],"wI":8590,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":8596,"ks":563,"f":1744,"kf":1744,"s":3,"theta":192,"d":5,"dv":[4,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":8607,"ks":564,"f":1802,"kf":1802,"s":0,"theta":192,"d":4,"dv":[4,0,0,5,0,0,0],"wI":8432,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"w","i":8616,"f":1802,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":8617,"ks":565,"f":1802,"kf":1802,"s":2,"theta":64,"d":0,"dv":[4,0,0,5,0,0,0],"wI":8616,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":8622,"ks":566,"f":1802,"kf":1802,"s":3,"theta":192,"d":5,"dv":[4,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":8638,"f":1804,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":8639,"ks":567,"f":1804,"kf":1804,"s":2,"theta":64,"d":0,"dv":[4,0,0,5,0,0,0],"wI":8638,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":8644,"ks":568,"f":1804,"kf":1804,"s":3,"theta":192,"d":5,"dv":[4,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":8660,"f":1805,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":8661,"ks":569,"f":1805,"kf":1805,"s":2,"theta":64,"d":0,"dv":[4,0,0,5,0,0,0],"wI":8660,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":8666,"ks":570,"f":1806,"kf":1806,"s":3,"theta":192,"d":5,"dv":[4,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":8682,"f":1808,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":8683,"ks":571,"f":1808,"kf":1808,"s":2,"theta":64,"d":0,"dv":[4,0,0,5,0,0,0],"wI":8682,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":8688,"ks":572,"f":1808,"kf":1808,"s":3,"theta":192,"d":5,"dv":[4,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":8704,"f":1810,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":8705,"ks":573,"f":1810,"kf":1810,"s":2,"theta":64,"d":0,"dv":[4,0,0,5,0,0,0],"wI":8704,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"k","i":8710,"ks":574,"f":1810,"kf":1810,"s":3,"theta":192,"d":5,"dv":[4,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":8726,"f":1812,"cell":"$0318","slot":2,"pre":0,"post":0,"ip":"ph$08c94","mn":"sta","txt":"sta $0316,X","hidx":[45],"handler":"$8c86","rout":"slot_stream_arm_8c86","inRoster":true,"cls":"imm","leg":"ph$08c92","pred":0,"tyaDomain":null}
+{"t":"k","i":8731,"ks":575,"f":1812,"kf":1812,"s":3,"theta":192,"d":5,"dv":[4,0,0,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"w","i":8747,"f":1814,"cell":"$0318","slot":2,"pre":0,"post":5,"ip":"ph$089b5","mn":"sta","txt":"sta $0316,X","hidx":[34],"handler":"$89a6","rout":"pose7_timer_c_89a6","inRoster":false,"cls":"imm","leg":"ph$089b3","pred":5,"tyaDomain":null}
+{"t":"k","i":8748,"ks":576,"f":1814,"kf":1814,"s":2,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8747,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":8756,"ks":577,"f":1814,"kf":1814,"s":3,"theta":192,"d":5,"dv":[4,0,5,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":8772,"ks":578,"f":1816,"kf":1816,"s":2,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8747,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":8780,"ks":579,"f":1816,"kf":1816,"s":3,"theta":192,"d":5,"dv":[4,0,5,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":8796,"ks":580,"f":1817,"kf":1817,"s":2,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8747,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":8804,"ks":581,"f":1818,"kf":1818,"s":3,"theta":192,"d":5,"dv":[4,0,5,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":8820,"ks":582,"f":1820,"kf":1820,"s":2,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8747,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":8828,"ks":583,"f":1820,"kf":1820,"s":3,"theta":192,"d":5,"dv":[4,0,5,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":8844,"ks":584,"f":1821,"kf":1821,"s":2,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8747,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":8852,"ks":585,"f":1821,"kf":1821,"s":3,"theta":192,"d":5,"dv":[4,0,5,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":8868,"ks":586,"f":1824,"kf":1824,"s":2,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8747,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":8876,"ks":587,"f":1824,"kf":1824,"s":3,"theta":192,"d":5,"dv":[4,0,5,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":8892,"ks":588,"f":1826,"kf":1826,"s":2,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8747,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":8900,"ks":589,"f":1826,"kf":1826,"s":3,"theta":192,"d":5,"dv":[4,0,5,5,0,0,0],"wI":6601,"wPost":5,"wIp":"ph$0826e","verdict":"ok"}
+{"t":"k","i":8916,"ks":590,"f":1827,"kf":1827,"s":2,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8747,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"w","i":8924,"f":1827,"cell":"$0319","slot":3,"pre":5,"post":2,"ip":"ph$08204","mn":"sta","txt":"sta $0316,X","hidx":[1],"handler":"$81f2","rout":"slot_restart_tail_81f2","inRoster":true,"cls":"load","leg":"ph$08201","pred":2,"tyaDomain":null}
+{"t":"k","i":8925,"ks":591,"f":1827,"kf":1827,"s":3,"theta":192,"d":2,"dv":[4,0,5,2,0,0,0],"wI":8924,"wPost":2,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":8941,"ks":592,"f":1830,"kf":1830,"s":2,"theta":64,"d":5,"dv":[4,0,5,2,0,0,0],"wI":8747,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"w","i":8949,"f":1830,"cell":"$0319","slot":3,"pre":2,"post":5,"ip":"ph$089b5","mn":"sta","txt":"sta $0316,X","hidx":[34],"handler":"$89a6","rout":"pose7_timer_c_89a6","inRoster":false,"cls":"imm","leg":"ph$089b3","pred":5,"tyaDomain":null}
+{"t":"k","i":8950,"ks":593,"f":1830,"kf":1830,"s":3,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8949,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":8966,"ks":594,"f":1831,"kf":1831,"s":2,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8747,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":8974,"ks":595,"f":1831,"kf":1831,"s":3,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8949,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":8990,"ks":596,"f":1857,"kf":1857,"s":2,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8747,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":8998,"ks":597,"f":1857,"kf":1857,"s":3,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8949,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":9014,"ks":598,"f":1859,"kf":1859,"s":2,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8747,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":9022,"ks":599,"f":1859,"kf":1859,"s":3,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8949,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":9033,"ks":600,"f":1861,"kf":1861,"s":0,"theta":192,"d":4,"dv":[4,0,5,5,0,0,0],"wI":8432,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":9042,"ks":601,"f":1861,"kf":1861,"s":2,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8747,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":9050,"ks":602,"f":1861,"kf":1861,"s":3,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8949,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":9061,"ks":603,"f":1863,"kf":1863,"s":0,"theta":192,"d":4,"dv":[4,0,5,5,0,0,0],"wI":8432,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":9070,"ks":604,"f":1863,"kf":1863,"s":2,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8747,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":9078,"ks":605,"f":1863,"kf":1863,"s":3,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8949,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":9089,"ks":606,"f":1865,"kf":1865,"s":0,"theta":192,"d":4,"dv":[4,0,5,5,0,0,0],"wI":8432,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":9098,"ks":607,"f":1865,"kf":1865,"s":2,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8747,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":9106,"ks":608,"f":1865,"kf":1865,"s":3,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8949,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":9117,"ks":609,"f":1867,"kf":1867,"s":0,"theta":192,"d":4,"dv":[4,0,5,5,0,0,0],"wI":8432,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":9126,"ks":610,"f":1867,"kf":1867,"s":2,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8747,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":9134,"ks":611,"f":1867,"kf":1867,"s":3,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8949,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":9145,"ks":612,"f":1869,"kf":1869,"s":0,"theta":192,"d":4,"dv":[4,0,5,5,0,0,0],"wI":8432,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":9154,"ks":613,"f":1869,"kf":1869,"s":2,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8747,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":9162,"ks":614,"f":1869,"kf":1869,"s":3,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8949,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":9173,"ks":615,"f":1871,"kf":1871,"s":0,"theta":192,"d":4,"dv":[4,0,5,5,0,0,0],"wI":8432,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":9182,"ks":616,"f":1871,"kf":1871,"s":2,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8747,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":9190,"ks":617,"f":1871,"kf":1871,"s":3,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8949,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":9201,"ks":618,"f":1897,"kf":1897,"s":0,"theta":192,"d":4,"dv":[4,0,5,5,0,0,0],"wI":8432,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":9210,"ks":619,"f":1897,"kf":1897,"s":2,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8747,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":9218,"ks":620,"f":1897,"kf":1897,"s":3,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8949,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":9229,"ks":621,"f":1899,"kf":1899,"s":0,"theta":192,"d":4,"dv":[4,0,5,5,0,0,0],"wI":8432,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":9238,"ks":622,"f":1899,"kf":1899,"s":2,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8747,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":9246,"ks":623,"f":1899,"kf":1899,"s":3,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8949,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":9257,"ks":624,"f":1901,"kf":1901,"s":0,"theta":192,"d":4,"dv":[4,0,5,5,0,0,0],"wI":8432,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":9266,"ks":625,"f":1901,"kf":1901,"s":2,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8747,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":9274,"ks":626,"f":1901,"kf":1901,"s":3,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8949,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":9285,"ks":627,"f":1903,"kf":1903,"s":0,"theta":192,"d":4,"dv":[4,0,5,5,0,0,0],"wI":8432,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":9294,"ks":628,"f":1903,"kf":1903,"s":2,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8747,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":9302,"ks":629,"f":1903,"kf":1903,"s":3,"theta":64,"d":5,"dv":[4,0,5,5,0,0,0],"wI":8949,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":9313,"ks":630,"f":1905,"kf":1905,"s":0,"theta":192,"d":4,"dv":[4,0,5,5,0,0,0],"wI":8432,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"w","i":9322,"f":1905,"cell":"$0318","slot":2,"pre":5,"post":0,"ip":"ph$08774","mn":"sta","txt":"sta $0316,X","hidx":[25],"handler":"$876b","rout":"state26_gate_876b","inRoster":true,"cls":"imm","leg":"ph$08772","pred":0,"tyaDomain":null}
+{"t":"k","i":9327,"ks":631,"f":1905,"kf":1905,"s":3,"theta":64,"d":5,"dv":[4,0,0,5,0,0,0],"wI":8949,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":9338,"ks":632,"f":1907,"kf":1907,"s":0,"theta":192,"d":4,"dv":[4,0,0,5,0,0,0],"wI":8432,"wPost":4,"wIp":"ph$083b9","verdict":"ok"}
+{"t":"k","i":9351,"ks":633,"f":1907,"kf":1907,"s":3,"theta":64,"d":5,"dv":[4,0,0,5,0,0,0],"wI":8949,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"w","i":9362,"f":1909,"cell":"$0316","slot":0,"pre":4,"post":0,"ip":"ph$08674","mn":"sta","txt":"sta $0316,X","hidx":[18],"handler":"$866b","rout":"anim6_timer_866b","inRoster":true,"cls":"imm","leg":"ph$08672","pred":0,"tyaDomain":null}
+{"t":"k","i":9372,"ks":634,"f":1909,"kf":1909,"s":3,"theta":64,"d":5,"dv":[0,0,0,5,0,0,0],"wI":8949,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":9392,"ks":635,"f":1911,"kf":1911,"s":3,"theta":64,"d":5,"dv":[0,0,0,5,0,0,0],"wI":8949,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":9412,"ks":636,"f":1913,"kf":1913,"s":3,"theta":64,"d":5,"dv":[0,0,0,5,0,0,0],"wI":8949,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":9432,"ks":637,"f":1915,"kf":1915,"s":3,"theta":64,"d":5,"dv":[0,0,0,5,0,0,0],"wI":8949,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":9452,"ks":638,"f":1917,"kf":1917,"s":3,"theta":64,"d":5,"dv":[0,0,0,5,0,0,0],"wI":8949,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"k","i":9472,"ks":639,"f":1919,"kf":1919,"s":3,"theta":64,"d":5,"dv":[0,0,0,5,0,0,0],"wI":8949,"wPost":5,"wIp":"ph$089b5","verdict":"ok"}
+{"t":"w","i":9492,"f":1921,"cell":"$0319","slot":3,"pre":5,"post":0,"ip":"ph$08774","mn":"sta","txt":"sta $0316,X","hidx":[25],"handler":"$876b","rout":"state26_gate_876b","inRoster":true,"cls":"imm","leg":"ph$08772","pred":0,"tyaDomain":null}
+{"t":"w","i":9516,"f":1925,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":9517,"ks":640,"f":1925,"kf":1925,"s":0,"theta":0,"d":0,"dv":[0,0,0,0,0,0,0],"wI":9516,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":9534,"f":1927,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":9535,"ks":641,"f":1927,"kf":1927,"s":0,"theta":0,"d":0,"dv":[0,0,0,0,0,0,0],"wI":9534,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":9552,"f":1929,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":9553,"ks":642,"f":1929,"kf":1929,"s":0,"theta":0,"d":0,"dv":[0,0,0,0,0,0,0],"wI":9552,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":9570,"f":1931,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$0834f","mn":"sta","txt":"sta $0316,X","hidx":[6],"handler":"$8343","rout":"slot_init_tail_a_8343","inRoster":false,"cls":"imm","leg":"ph$0834d","pred":0,"tyaDomain":null}
+{"t":"k","i":9971,"ks":643,"f":2053,"kf":2053,"s":0,"theta":0,"d":0,"dv":[0,0,0,0,0,0,0],"wI":9570,"wPost":0,"wIp":"ph$0834f","verdict":"ok"}
+{"t":"k","i":9988,"ks":644,"f":2055,"kf":2055,"s":0,"theta":0,"d":0,"dv":[0,0,0,0,0,0,0],"wI":9570,"wPost":0,"wIp":"ph$0834f","verdict":"ok"}
+{"t":"k","i":10005,"ks":645,"f":2089,"kf":2089,"s":0,"theta":0,"d":0,"dv":[0,0,0,0,0,0,0],"wI":9570,"wPost":0,"wIp":"ph$0834f","verdict":"ok"}
+{"t":"k","i":10022,"ks":646,"f":2091,"kf":2091,"s":0,"theta":0,"d":0,"dv":[0,0,0,0,0,0,0],"wI":9570,"wPost":0,"wIp":"ph$0834f","verdict":"ok"}
+{"t":"k","i":10039,"ks":647,"f":2093,"kf":2093,"s":0,"theta":0,"d":0,"dv":[0,0,0,0,0,0,0],"wI":9570,"wPost":0,"wIp":"ph$0834f","verdict":"ok"}
+{"t":"k","i":10053,"ks":648,"f":2095,"kf":2095,"s":0,"theta":0,"d":0,"dv":[0,0,0,0,0,0,0],"wI":9570,"wPost":0,"wIp":"ph$0834f","verdict":"ok"}
+{"t":"k","i":10067,"ks":649,"f":2097,"kf":2097,"s":0,"theta":0,"d":0,"dv":[0,0,0,0,0,0,0],"wI":9570,"wPost":0,"wIp":"ph$0834f","verdict":"ok"}
+{"t":"k","i":10081,"ks":650,"f":2099,"kf":2099,"s":0,"theta":0,"d":0,"dv":[0,0,0,0,0,0,0],"wI":9570,"wPost":0,"wIp":"ph$0834f","verdict":"ok"}
+{"t":"k","i":10095,"ks":651,"f":2101,"kf":2101,"s":0,"theta":0,"d":0,"dv":[0,0,0,0,0,0,0],"wI":9570,"wPost":0,"wIp":"ph$0834f","verdict":"ok"}
+{"t":"k","i":10109,"ks":652,"f":2103,"kf":2103,"s":0,"theta":0,"d":0,"dv":[0,0,0,0,0,0,0],"wI":9570,"wPost":0,"wIp":"ph$0834f","verdict":"ok"}
+{"t":"k","i":10123,"ks":653,"f":2105,"kf":2105,"s":0,"theta":0,"d":0,"dv":[0,0,0,0,0,0,0],"wI":9570,"wPost":0,"wIp":"ph$0834f","verdict":"ok"}
+{"t":"k","i":10137,"ks":654,"f":2107,"kf":2107,"s":0,"theta":0,"d":0,"dv":[0,0,0,0,0,0,0],"wI":9570,"wPost":0,"wIp":"ph$0834f","verdict":"ok"}
+{"t":"w","i":10151,"f":2109,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$08674","mn":"sta","txt":"sta $0316,X","hidx":[18],"handler":"$866b","rout":"anim6_timer_866b","inRoster":true,"cls":"imm","leg":"ph$08672","pred":0,"tyaDomain":null}
+{"t":"w","i":10312,"f":2165,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":10313,"ks":655,"f":2165,"kf":2165,"s":0,"theta":160,"d":0,"dv":[0,0,0,0,0,0,0],"wI":10312,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10324,"f":2167,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":10325,"ks":656,"f":2167,"kf":2167,"s":0,"theta":160,"d":0,"dv":[0,0,0,0,0,0,0],"wI":10324,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10336,"f":2169,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":10337,"ks":657,"f":2169,"kf":2169,"s":0,"theta":160,"d":0,"dv":[0,0,0,0,0,0,0],"wI":10336,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10348,"f":2171,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$08c94","mn":"sta","txt":"sta $0316,X","hidx":[45],"handler":"$8c86","rout":"slot_stream_arm_8c86","inRoster":true,"cls":"imm","leg":"ph$08c92","pred":0,"tyaDomain":null}
+{"t":"w","i":10429,"f":2203,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":10430,"ks":658,"f":2203,"kf":2203,"s":0,"theta":192,"d":0,"dv":[0,0,0,0,0,0,0],"wI":10429,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10441,"f":2205,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":10442,"ks":659,"f":2205,"kf":2205,"s":0,"theta":192,"d":0,"dv":[0,0,0,0,0,0,0],"wI":10441,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10453,"f":2207,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":10454,"ks":660,"f":2207,"kf":2207,"s":0,"theta":192,"d":0,"dv":[0,0,0,0,0,0,0],"wI":10453,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10465,"f":2209,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":10466,"ks":661,"f":2209,"kf":2209,"s":0,"theta":192,"d":0,"dv":[0,0,0,0,0,0,0],"wI":10465,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10477,"f":2211,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":10478,"ks":662,"f":2211,"kf":2211,"s":0,"theta":192,"d":0,"dv":[0,0,0,0,0,0,0],"wI":10477,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10489,"f":2213,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":10490,"ks":663,"f":2213,"kf":2213,"s":0,"theta":192,"d":0,"dv":[0,0,0,0,0,0,0],"wI":10489,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10501,"f":2215,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":10502,"ks":664,"f":2215,"kf":2215,"s":0,"theta":192,"d":0,"dv":[0,0,0,0,0,0,0],"wI":10501,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10513,"f":2241,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":10514,"ks":665,"f":2241,"kf":2241,"s":0,"theta":192,"d":0,"dv":[0,0,0,0,0,0,0],"wI":10513,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10525,"f":2243,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":10526,"ks":666,"f":2243,"kf":2243,"s":0,"theta":192,"d":0,"dv":[0,0,0,0,0,0,0],"wI":10525,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10537,"f":2245,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":10538,"ks":667,"f":2245,"kf":2245,"s":0,"theta":192,"d":0,"dv":[0,0,0,0,0,0,0],"wI":10537,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10549,"f":2247,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":10550,"ks":668,"f":2247,"kf":2247,"s":0,"theta":192,"d":0,"dv":[0,0,0,0,0,0,0],"wI":10549,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10561,"f":2249,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":10562,"ks":669,"f":2249,"kf":2249,"s":0,"theta":192,"d":0,"dv":[0,0,0,0,0,0,0],"wI":10561,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10573,"f":2251,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":10574,"ks":670,"f":2251,"kf":2251,"s":0,"theta":192,"d":0,"dv":[0,0,0,0,0,0,0],"wI":10573,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10585,"f":2253,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":10586,"ks":671,"f":2253,"kf":2253,"s":0,"theta":192,"d":0,"dv":[0,0,0,0,0,0,0],"wI":10585,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10597,"f":2255,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":10598,"ks":672,"f":2255,"kf":2255,"s":0,"theta":192,"d":0,"dv":[0,0,0,0,0,0,0],"wI":10597,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10609,"f":2257,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":10610,"ks":673,"f":2257,"kf":2257,"s":0,"theta":192,"d":0,"dv":[0,0,0,0,0,0,0],"wI":10609,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10621,"f":2259,"cell":"$0316","slot":0,"pre":0,"post":4,"ip":"ph$08204","mn":"sta","txt":"sta $0316,X","hidx":[1],"handler":"$81f2","rout":"slot_restart_tail_81f2","inRoster":true,"cls":"load","leg":"ph$08201","pred":4,"tyaDomain":null}
+{"t":"k","i":10622,"ks":674,"f":2259,"kf":2259,"s":0,"theta":96,"d":4,"dv":[4,0,0,0,0,0,0],"wI":10621,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":10636,"ks":675,"f":2261,"kf":2261,"s":0,"theta":96,"d":4,"dv":[4,0,0,0,0,0,0],"wI":10621,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":10650,"ks":676,"f":2263,"kf":2263,"s":0,"theta":96,"d":4,"dv":[4,0,0,0,0,0,0],"wI":10621,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":10664,"ks":677,"f":2281,"kf":2281,"s":0,"theta":96,"d":4,"dv":[4,0,0,0,0,0,0],"wI":10621,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":10678,"f":2283,"cell":"$0316","slot":0,"pre":4,"post":2,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":2,"tyaDomain":null}
+{"t":"k","i":10679,"ks":678,"f":2283,"kf":2283,"s":0,"theta":96,"d":2,"dv":[2,0,0,0,0,0,0],"wI":10678,"wPost":2,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10693,"f":2285,"cell":"$0316","slot":0,"pre":2,"post":1,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":1,"tyaDomain":null}
+{"t":"k","i":10694,"ks":679,"f":2285,"kf":2285,"s":0,"theta":96,"d":1,"dv":[1,0,0,0,0,0,0],"wI":10693,"wPost":1,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10708,"f":2287,"cell":"$0316","slot":0,"pre":1,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":10709,"ks":680,"f":2287,"kf":2287,"s":0,"theta":96,"d":0,"dv":[0,0,0,0,0,0,0],"wI":10708,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10720,"f":2289,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":10721,"ks":681,"f":2289,"kf":2289,"s":0,"theta":96,"d":0,"dv":[0,0,0,0,0,0,0],"wI":10720,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10732,"f":2291,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$08c94","mn":"sta","txt":"sta $0316,X","hidx":[45],"handler":"$8c86","rout":"slot_stream_arm_8c86","inRoster":true,"cls":"imm","leg":"ph$08c92","pred":0,"tyaDomain":null}
+{"t":"w","i":10813,"f":2307,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":10814,"ks":682,"f":2307,"kf":2307,"s":0,"theta":224,"d":0,"dv":[0,0,0,0,0,0,0],"wI":10813,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10825,"f":2309,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":10826,"ks":683,"f":2309,"kf":2309,"s":0,"theta":224,"d":0,"dv":[0,0,0,0,0,0,0],"wI":10825,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10837,"f":2311,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":10838,"ks":684,"f":2311,"kf":2311,"s":0,"theta":224,"d":0,"dv":[0,0,0,0,0,0,0],"wI":10837,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10849,"f":2329,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":10850,"ks":685,"f":2329,"kf":2329,"s":0,"theta":224,"d":0,"dv":[0,0,0,0,0,0,0],"wI":10849,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10861,"f":2331,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":10862,"ks":686,"f":2331,"kf":2331,"s":0,"theta":224,"d":0,"dv":[0,0,0,0,0,0,0],"wI":10861,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10873,"f":2333,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":10874,"ks":687,"f":2333,"kf":2333,"s":0,"theta":224,"d":0,"dv":[0,0,0,0,0,0,0],"wI":10873,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10885,"f":2335,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":10886,"ks":688,"f":2335,"kf":2335,"s":0,"theta":224,"d":0,"dv":[0,0,0,0,0,0,0],"wI":10885,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10897,"f":2337,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":10898,"ks":689,"f":2337,"kf":2337,"s":0,"theta":224,"d":0,"dv":[0,0,0,0,0,0,0],"wI":10897,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10909,"f":2339,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":10910,"ks":690,"f":2339,"kf":2339,"s":0,"theta":224,"d":0,"dv":[0,0,0,0,0,0,0],"wI":10909,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10921,"f":2341,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":10922,"ks":691,"f":2341,"kf":2341,"s":0,"theta":224,"d":0,"dv":[0,0,0,0,0,0,0],"wI":10921,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10933,"f":2343,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":10934,"ks":692,"f":2343,"kf":2343,"s":0,"theta":224,"d":0,"dv":[0,0,0,0,0,0,0],"wI":10933,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10945,"f":2401,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":10946,"ks":693,"f":2401,"kf":2401,"s":0,"theta":224,"d":0,"dv":[0,0,0,0,0,0,0],"wI":10945,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":10957,"f":2403,"cell":"$0316","slot":0,"pre":0,"post":4,"ip":"ph$08204","mn":"sta","txt":"sta $0316,X","hidx":[1],"handler":"$81f2","rout":"slot_restart_tail_81f2","inRoster":true,"cls":"load","leg":"ph$08201","pred":4,"tyaDomain":null}
+{"t":"k","i":10958,"ks":694,"f":2403,"kf":2403,"s":0,"theta":224,"d":4,"dv":[4,0,0,0,0,0,0],"wI":10957,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":10972,"ks":695,"f":2405,"kf":2405,"s":0,"theta":224,"d":4,"dv":[4,0,0,0,0,0,0],"wI":10957,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":10986,"ks":696,"f":2407,"kf":2407,"s":0,"theta":224,"d":4,"dv":[4,0,0,0,0,0,0],"wI":10957,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":11000,"ks":697,"f":2409,"kf":2409,"s":0,"theta":224,"d":4,"dv":[4,0,0,0,0,0,0],"wI":10957,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":11014,"f":2411,"cell":"$0316","slot":0,"pre":4,"post":0,"ip":"ph$08d9d","mn":"sta","txt":"sta $0316,X","hidx":[51],"handler":"$8d91","rout":"state15_init_8d91","inRoster":true,"cls":"imm","leg":"ph$08d9b","pred":0,"tyaDomain":null}
+{"t":"w","i":11105,"f":2429,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":11106,"ks":698,"f":2429,"kf":2429,"s":0,"theta":64,"d":0,"dv":[0,0,0,0,0,0,0],"wI":11105,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":11117,"f":2431,"cell":"$0316","slot":0,"pre":0,"post":4,"ip":"ph$08204","mn":"sta","txt":"sta $0316,X","hidx":[1],"handler":"$81f2","rout":"slot_restart_tail_81f2","inRoster":true,"cls":"load","leg":"ph$08201","pred":4,"tyaDomain":null}
+{"t":"k","i":11118,"ks":699,"f":2431,"kf":2431,"s":0,"theta":128,"d":4,"dv":[4,0,0,0,0,0,0],"wI":11117,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"k","i":11132,"ks":700,"f":2433,"kf":2433,"s":0,"theta":128,"d":4,"dv":[4,0,0,0,0,0,0],"wI":11117,"wPost":4,"wIp":"ph$08204","verdict":"ok"}
+{"t":"w","i":11146,"f":2435,"cell":"$0316","slot":0,"pre":4,"post":2,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":2,"tyaDomain":null}
+{"t":"k","i":11147,"ks":701,"f":2435,"kf":2435,"s":0,"theta":128,"d":2,"dv":[2,0,0,0,0,0,0],"wI":11146,"wPost":2,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":11161,"f":2437,"cell":"$0316","slot":0,"pre":2,"post":1,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":1,"tyaDomain":null}
+{"t":"k","i":11162,"ks":702,"f":2437,"kf":2437,"s":0,"theta":128,"d":1,"dv":[1,0,0,0,0,0,0],"wI":11161,"wPost":1,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":11176,"f":2439,"cell":"$0316","slot":0,"pre":1,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":11177,"ks":703,"f":2439,"kf":2439,"s":0,"theta":128,"d":0,"dv":[0,0,0,0,0,0,0],"wI":11176,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":11188,"f":2481,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":11189,"ks":704,"f":2481,"kf":2481,"s":0,"theta":128,"d":0,"dv":[0,0,0,0,0,0,0],"wI":11188,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":11200,"f":2483,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$08d9d","mn":"sta","txt":"sta $0316,X","hidx":[51],"handler":"$8d91","rout":"state15_init_8d91","inRoster":true,"cls":"imm","leg":"ph$08d9b","pred":0,"tyaDomain":null}
+{"t":"w","i":11291,"f":2533,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":11292,"ks":705,"f":2533,"kf":2533,"s":0,"theta":96,"d":0,"dv":[0,0,0,0,0,0,0],"wI":11291,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":11303,"f":2535,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":11304,"ks":706,"f":2535,"kf":2535,"s":0,"theta":96,"d":0,"dv":[0,0,0,0,0,0,0],"wI":11303,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":11315,"f":2537,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":11316,"ks":707,"f":2537,"kf":2537,"s":0,"theta":96,"d":0,"dv":[0,0,0,0,0,0,0],"wI":11315,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":11327,"f":2539,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":11328,"ks":708,"f":2539,"kf":2539,"s":0,"theta":96,"d":0,"dv":[0,0,0,0,0,0,0],"wI":11327,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":11339,"f":2541,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":11340,"ks":709,"f":2541,"kf":2541,"s":0,"theta":96,"d":0,"dv":[0,0,0,0,0,0,0],"wI":11339,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":11351,"f":2543,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":11352,"ks":710,"f":2543,"kf":2543,"s":0,"theta":96,"d":0,"dv":[0,0,0,0,0,0,0],"wI":11351,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":11363,"f":2545,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":11364,"ks":711,"f":2545,"kf":2545,"s":0,"theta":96,"d":0,"dv":[0,0,0,0,0,0,0],"wI":11363,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":11375,"f":2547,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":11376,"ks":712,"f":2547,"kf":2547,"s":0,"theta":96,"d":0,"dv":[0,0,0,0,0,0,0],"wI":11375,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":11387,"f":2549,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":11388,"ks":713,"f":2549,"kf":2549,"s":0,"theta":96,"d":0,"dv":[0,0,0,0,0,0,0],"wI":11387,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":11399,"f":2551,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":11400,"ks":714,"f":2551,"kf":2551,"s":0,"theta":96,"d":0,"dv":[0,0,0,0,0,0,0],"wI":11399,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":11411,"f":2577,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$081ce","mn":"sta","txt":"sta $0316,X","hidx":[0],"handler":"$81ca","rout":"slot_decay_tail_81ca","inRoster":true,"cls":"self:LSR","leg":"ph$081ca","pred":0,"tyaDomain":null}
+{"t":"k","i":11412,"ks":715,"f":2577,"kf":2577,"s":0,"theta":96,"d":0,"dv":[0,0,0,0,0,0,0],"wI":11411,"wPost":0,"wIp":"ph$081ce","verdict":"ok"}
+{"t":"w","i":11423,"f":2579,"cell":"$0316","slot":0,"pre":0,"post":0,"ip":"ph$0834f","mn":"sta","txt":"sta $0316,X","hidx":[6],"handler":"$8343","rout":"slot_init_tail_a_8343","inRoster":false,"cls":"imm","leg":"ph$0834d","pred":0,"tyaDomain":null}
