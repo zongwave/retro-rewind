@@ -1,0 +1,5 @@
+# P5b100 跑名册：带名 帧预算 跨工具对照件
+# 第三列 p99＝tx 子集对照走已入库的 evidence/p99_dist7_val_channel_<带>.jsonl（上一批件，只读）
+tape_fuzz_long 2600 p99
+tape_advL4 4200 p99
+tape_play1 6000 p99

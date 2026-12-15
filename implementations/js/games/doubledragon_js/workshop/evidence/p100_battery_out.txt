@@ -1,0 +1,6 @@
+  M1  CAUGHT   
+  M2  CAUGHT   
+  M3  CAUGHT   
+  M4  CAUGHT   
+  M5  CAUGHT   
+格=6 BASE=1 CAUGHT=5 VACUOUS=0 BAD=0
