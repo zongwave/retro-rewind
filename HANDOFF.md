@@ -8289,3 +8289,19 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 **④ 验收**：`evidence/p101_runs.sh` 复跑 ALL STEPS PASS；独立复算（`p101_recount.py` 自读 ROM）钉「42 笔写＋末态回放＋tx 跨批腿 32/32」；电池 `p101_battery.py` 钉 `格=6 BASE=1 CAUGHT=5 VACUOUS=0 BAD=0`；流与验收跑跨跑逐字节。
 
 **⑤ 队列**：`$9B` 在 fuzz/advL4 是否曾非零——仍在我侧，P5b102 或一次性探针先清。其余候选（一批一问）：imm 常量 0/2/3/4/5 语义归属／bank7 `log$EC00–$ECFF` 逻辑 tick 发起者／`$43,x` 更新规则／`$bf` 读者名册闭合。零规则：不命名 R-MOVE-2/R-MOVE-3，`Game::tick()` 不接，rust 零改动，sabotage 零改动零阶段。本段纯追加零删除。
+
+---
+
+## 第一百零八段（DD2 取证线 · P5b102 交付：$9B,x 三带读数）
+
+代码件 `9696de2`（12 路径 12/12 SAME）。
+
+**① 答案（领域线 D-9 挂账闭合）**：$9B..$A1（$9B,x 槽 0..6，Y 坐标高字节）三带读数——3034 笔写（fuzz 655／advL4 1406／play1 973，na=0，pokeHit=0）**全部 post=0**：指令级非零写=0；帧末非零值只出现在 f=-1 复位行（0xFF 初值），三带全程帧末恒 0、末态全 0。表述边界：这是观测带读数，不外推；准确说法＝「Y 高字节在三带内从不进位／从不非零装载」。
+
+**② 站名册**（dynIps 13/13/11，静态 31 址空转 24）：大头＝`ph$09f60 coord_offset_add_alt_9f4a`（252/689/418）与 `ph$09f94 coord_offset_sub_alt_9f7e`（234/621/493），写形态＝`sta $009b,Y`（SS.dec 标 md="B"）——即 $9E38 内核尾 Y 轴 24 位加/减写回。与 R-MOVE-1 交叉互证：观测带内该写回恒写 0。其余 11 站（清零环/spawn/copy/tbl_add/dispatch/midpoint/anchor/attract/handoff）均 ≤98 笔，全写 0。
+
+**③ 方法勘正（跨批引用注意）**：(a) p101 的 WOPS/PAT 缺 rmw 的 zp,X 六形态（0xf6/0xd6/0x16/0x56/0x36/0x76）与 `sta abs,Y`（0x99）——本批 ph$1967e `lsr $9b,X` 与 ph$09f60 各暴露一个；本批三件已补齐，p101 观测窗带内无该形态命中、其读数不受影响。(b) runs.sh ②c 循环缺 `< "$BANDS"`＝空循环直冲 PASS、②d 缺件才暴露——脚本量具通用坑，后续批的 runs.sh 模板注意。
+
+**④ 验收**：`evidence/p102_runs.sh` 六步 ALL STEPS PASS（流 A/B 逐字节×3 带；复算钉「PASS 复算 $9B 写 3034 笔（指令级非零写 0）＋全链重放＋perSlot 双口径＋三带答案钉」；电池钉 `格=7 BASE=1 CAUGHT=6 VACUOUS=0 BAD=0`）。
+
+**⑤ 队列**（一批一问）：imm 常量 0/2/3/4/5 语义归属／bank7 `log$EC00–$ECFF` 逻辑 tick 发起者／`$43,x` 更新规则／`$bf` 读者名册。零规则：不命名 R-MOVE-2/R-MOVE-3，`Game::tick()` 不接，rust 零改动，sabotage 零改动零 stage。本段纯追加零删除。
