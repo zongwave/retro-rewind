@@ -1,0 +1,13 @@
+PASS BASE 基准格（未突变输入必须过）  wrote DIR/base.jsonl  读=89016 写=5414 实例=67121 ext(读/写)=36322/5402 家族站=125 见证=61727(跨家族=33761 配对=66) G5 校核=6172
+CAUGHT   M1 首笔旧窗 data 行 val+0x37（值线在 G4a 先红）            期望 G4a | FAIL G4a
+CAUGHT   M2 删一笔旧窗写行（⇄p101 写件）                           期望 G4b | FAIL G4b
+CAUGHT   M3 删一笔旧窗 data 读行（⇄p104 名册）                     期望 G4a | FAIL G4a
+CAUGHT   M4 $c1,X 读行 X→3（读序列址复算）                        期望 G3 | FAIL G3
+CAUGHT   M5 $00c1 data 行 cell→$00c2（复算址失配）              期望 G3 | FAIL G3
+CAUGHT   M6 首笔 data 行 txt lda→ldy（解码⇄行）                 期望 G3 | FAIL G3
+CAUGHT   M7 首笔旧窗写行 pre+1（⇄p101 写件）                      期望 G4b | FAIL G4b
+CAUGHT   M8 首笔旧窗写行 ip→ph$0ffff（指令边界）                    期望 G3 | FAIL G3
+CAUGHT   M9 首笔扩窗 data 行 val+0x37（值线）                    期望 G5 | FAIL G5
+CAUGHT   M10 工具副本 PINS.witTot+1（答案钉）                    期望 P | FAIL P
+电池格=11 BASE=1 CAUGHT=10 VACUOUS=0 BAD=0
+PASS 电池：基准过／10 道突变全落在指定闸
