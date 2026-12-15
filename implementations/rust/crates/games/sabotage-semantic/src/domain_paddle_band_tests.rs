@@ -144,6 +144,41 @@
 //! the [`crate::domain_turret_input_tests`] law ("the sel flag gates the flip") riding a
 //! real corpus for the first time.
 //!
+//! ## 【P149a】the fire button joins the differential, and the shells change when the gun dies
+//!
+//! Every whole-frame witness in this file — and every one in the ledger — has kept
+//! `$C061`/`$C062` at rest, so the standing caveat "键盘与 `$C061`/`$C062` 照旧静止" never
+//! moved, and the P126a–P133a debt ("the wave has to be *produced* by the player, not handed
+//! over by the test") stayed where it was. [`domain_button_tests`] has the debounce law, but
+//! only at routine level: no board band had ever ridden it.
+//! [`firing_the_button_buys_the_gun_four_hundred_and_eighty_more_frames`] presses the button
+//! once every four frames from frame 20 — same steering plan, same derived counts, fused layer
+//! on, no `$4225` stop, nothing taken off the CPU — and rides the board for **1,201
+//! boundaries** with `diff_fields` empty on every one and the page byte-identical on every one.
+//! The button axis is inside the differential now.
+//!
+//! Three laws come out of the board rather than off a probe register:
+//!
+//! * the cadence is the machine's. `check_button_step` runs up to three times a frame (`$4135`,
+//!   `$427D`, `$415C`) and a live `$42D8` burns one tick per call, so under a one-frame press
+//!   every four frames the boundary value walks `10, 11, 12` — and the **fourth** press, which
+//!   finds three ticks still burning, spends all three calls decrementing and is never seen at
+//!   all. A press is worth a shot only when the debounce has emptied inside that frame.
+//! * the wake order is the find loop's. Each landed press takes the first free record of the
+//!   eight: the slot vector walks `[1,0,…] → [1,1,0,…] → [1,1,1,0,…] → [1,1,1,1,0,…]`, and on
+//!   the swallowed frame the census does not move even though four records were free.
+//! * the shells do the game's work. At frame 91 the player's own shell brings down a flier:
+//!   the census 3 → 2, twelve fragments, sound effect 8, and the BCD score `0 → 5` —
+//!   [`sabotage_domain::ShellTailKind::Flier`]'s own delta. The next press pays the shot's own
+//!   point (`$5E7B JSR $5BE6 reduce_score`): `5 → 4`. Shell records, score, fragments, sound
+//!   pair and page all agree on both sides.
+//!
+//! And the axis has a **consequence**. The same seed and the same steering plan with the
+//! buttons at rest dies at frame 720 — the control ride re-measures P142a's pinned frame inside
+//! this test — while with the presses live it dies at frame **1,200**, on a byte-identical
+//! death scene (`$42DF/$42E1/$42EA/$42DE/$42DB` all the same). Shooting does not change how the
+//! gun dies in this corpus; it changes how long it takes.
+//!
 //! ## 【P148a】a second death, and the third life reads like the second
 //!
 //! One life closed at P147a; the item left in the ledger was the second one. Every witness in
@@ -3533,4 +3568,277 @@ fn a_second_death_and_the_third_life_also_run_on_derived_counts() {
         DEATH_BOARD_SECOND.0, 1,
         "the second life died unarmed, so nothing was being steered"
     );
+}
+
+/// 【P149a】the fire button joins the whole-frame differential, and the player's own shells
+/// change when the gun dies.
+///
+/// [`a_second_death_and_the_third_life_also_run_on_derived_counts`] is the widest ride in the
+/// repo and it never touched `$C061`/`$C062`: every ride in the ledger kept the buttons at
+/// rest, so the fire axis had only ever been witnessed at routine level
+/// ([`crate::domain_button_tests`]) and the P126a–P133a debt — the wave has to be *produced*
+/// by the player — had never moved.
+///
+/// Here the same steering plan, the same derived counts and the same fused layer carry a
+/// press every four frames from frame 20, and the ride runs until the board dies. **1,201
+/// boundaries, `diff_fields` empty on all of them, page byte-identical on all of them** — with
+/// the button live, which is the point: the press enters through `GunInput::paddle_buttons`
+/// exactly like the machine's `LDA $C061,X`, and everything it causes is the board's.
+///
+/// What the board says, pinned below: the press cadence walks the debounce counter
+/// `$42D8` over `10, 11, 12, 0` because `check_button_step` is polled up to three times a
+/// frame (`$4135`/`$427D`/`$415C`) and a live counter burns one tick per call — so the fourth
+/// press is **never seen** and wakes no record even though four records are free; each press
+/// that is seen wakes the first free record of the eight, in order; and the shells then do the
+/// game's work — frame 91 is a flier the player shot down (census 3→2, 12 fragments, sound
+/// effect 8, score `0 → 5`, the `ShellTailKind::Flier` delta), frame 92 pays the shot's own
+/// point (`$5E7B JSR $5BE6`: `5 → 4`).
+///
+/// The consequence is the headline: this seed with these buttons at rest dies at frame 720
+/// (the control ride below re-measures P142a's pinned frame, on the same five death bytes);
+/// with the presses live the same plan dies at frame 1,200 on a **byte-identical death scene**.
+///
+/// What this does **not** prove: the press pattern is authored, not derived — there is still
+/// no player model, so the wave's *timing* is the test's even though everything downstream is
+/// the board's; one seed, one port plan; the residual has not shrunk; the keyboard axis
+/// (`$C000`) is still at rest, and a shot's cost being visible only once the score is above
+/// zero is pinned here only for the one frame where it is.
+#[test]
+fn firing_the_button_buys_the_gun_four_hundred_and_eighty_more_frames() {
+    /// The five bytes a death leaves behind: `$42DF`, `$42E1`, `$42EA`, `$42DE`, `$42DB`,
+    /// with the frame it was read on.
+    type Death = (u32, (u8, u8, u8, u8, [u8; 2]));
+
+    /// Released until the gate is armed (frame 4), then a one-frame press every four frames.
+    const FIRST_PRESS_FRAME: u32 = 20;
+    const PRESS_EVERY: u32 = 4;
+    /// `$42D8` at the frame boundary for the first four presses: `12` minus the polls the
+    /// frame has left after the reload — and `0` for the press that finds three ticks still
+    /// burning, which all three polls spend decrementing.
+    const PRESS_COUNTERS: [u8; 4] = [10, 11, 12, 0];
+    /// The eight shell records across those frames and the press after them: one record per
+    /// press that was seen, the first free slot each time, and nothing at all on the frame
+    /// whose press was swallowed.
+    const SHELL_VECTORS: [(u32, [u8; 8]); 5] = [
+        (20, [1, 0, 0, 0, 0, 0, 0, 0]),
+        (24, [1, 1, 0, 0, 0, 0, 0, 0]),
+        (28, [1, 1, 1, 0, 0, 0, 0, 0]),
+        (32, [1, 1, 1, 0, 0, 0, 0, 0]),
+        (36, [1, 1, 1, 1, 0, 0, 0, 0]),
+    ];
+    /// The first flier the player's own shell brings down.
+    const FIRST_KILL_FRAME: u32 = 91;
+    const FLIER_TAIL_SCORE: u16 = 5;
+    const FLIER_TAIL_FRAGS: usize = 12;
+    const FLIER_CENSUS_AT_KILL: (usize, usize) = (3, 2);
+    const FLIER_TAIL_SOUND: [u8; 2] = [8, 1];
+    /// `fire_shell`'s own `$5E7B JSR $5BE6 reduce_score`: a shot costs one BCD unit.
+    const SHOT_COST_FRAME: u32 = 92;
+    const SCORE_AFTER_SHOT: u16 = 4;
+    /// P142a's `DEATH_FRAME_FIRST` / P148a's `DEATH_BOARD_FIRST`, re-measured as the control.
+    const DEATH_FRAME_SILENT: u32 = 720;
+    /// Both deaths leave these five bytes (`$42DF`, `$42E1`, `$42EA`, `$42DE`, `$42DB`).
+    const DEATH_BOARD: (u8, u8, u8, u8, [u8; 2]) = (1, 0x17, 0x23, 1, [0x34, 0x17]);
+    /// The same plan with the presses live: the same death scene, 480 frames later.
+    const DEATH_FRAME_FIRING: u32 = 1_200;
+    const TOTAL_BOUNDARIES: usize = 1_201;
+
+    let count_of = |pos: f64| {
+        let window = (pos * apple2_machine::bus::PADDLE_SCALE).floor() as u32;
+        read_paddle_count_in_window(window)
+    };
+    let port_for = |num: u8, pos: f64| if num == 1 { pos } else { 0.0 };
+    let pressed_at = |frame: u32| frame >= FIRST_PRESS_FRAME && frame.is_multiple_of(PRESS_EVERY);
+
+    // ── the control: the same plan, the buttons at rest ──────────────────────────────
+    let silent = {
+        let mut m = booted_machine(0);
+        m.set_paddle(0, 0.0);
+        m.set_paddle(1, steer_zigzag_port(0));
+        m.key_down(STEER_KEY);
+        assert!(m.run_until(|pc| pc == LATE_ENTRY, 100_000).is_ok());
+        let mut frame = 0u32;
+        loop {
+            m.button_down(0, false);
+            m.button_down(1, false);
+            let pc = ride_life_frame_fused(&mut m, steer_zigzag_port(frame));
+            if pc == KEYLOOP {
+                let b = m.domain_snapshot();
+                break (
+                    frame,
+                    (
+                        b.paddle_sel_flag,
+                        b.desired_gun_angle,
+                        b.current_gun_angle,
+                        b.paddle_num,
+                        b.paddle_prev,
+                    ),
+                );
+            }
+            frame += 1;
+            assert!(
+                frame < 6_000,
+                "the button-at-rest ride stopped dying at all"
+            );
+        }
+    };
+    assert_eq!(
+        silent.0, DEATH_FRAME_SILENT,
+        "the control ride no longer dies where P142a pinned the first death"
+    );
+    assert_eq!(
+        silent.1, DEATH_BOARD,
+        "the control ride's death scene is no longer the byte pattern P148a pinned"
+    );
+
+    // ── the ride: the same plan with the fire button live ────────────────────────────
+    let mut m = booted_machine(0);
+    m.set_paddle(0, 0.0);
+    m.set_paddle(1, steer_zigzag_port(0));
+    m.key_down(STEER_KEY);
+    assert!(m.run_until(|pc| pc == LATE_ENTRY, 100_000).is_ok());
+
+    let mut game = Option::<Game>::None;
+    let mut boundaries = 0usize;
+    let mut death: Option<Death> = None;
+    let mut counters: Vec<u8> = Vec::new();
+    let mut vectors: Vec<(u32, [u8; 8])> = Vec::new();
+    let mut kill = Option::<(u16, u16, usize, usize, usize, [u8; 2])>::None;
+    let mut score_after_shot = Option::<u16>::None;
+    let mut prev_fliers = 0usize;
+    let mut prev_score = 0u16;
+
+    let mut frame = 0u32;
+    while frame < 6_000 {
+        let pressed = pressed_at(frame);
+        m.button_down(0, pressed);
+        m.button_down(1, pressed);
+        let port = steer_zigzag_port(frame);
+        let num_before = game.as_ref().map_or(1, |g| g.snapshot().paddle_num);
+        let count = count_of(port_for(num_before, port));
+        let pc = ride_life_frame_fused(&mut m, port);
+        let input = sabotage_domain::GunInput {
+            paddle_count: count,
+            paddle_buttons: [pressed, pressed],
+            ..quiet_input()
+        };
+        let game = game.get_or_insert_with(|| {
+            Game::opening_after_keyloop(
+                Bcd16::ZERO,
+                RestartInput {
+                    keyboard: STEER_KEY,
+                    paddle_counts: [count_of(0.0), count_of(steer_zigzag_port(0))],
+                },
+                input,
+            )
+        });
+        if frame > 0 {
+            game.tick(input);
+        }
+        let board = m.domain_snapshot();
+        let diffs = diff_fields(game.snapshot(), &board);
+        assert_eq!(
+            game.page().page(),
+            page_of(&m).as_slice(),
+            "frame {frame}: the domain's page is not the board's"
+        );
+        boundaries += 1;
+        if pc == KEYLOOP {
+            assert_eq!(
+                diffs,
+                vec![String::from("restart_pending: domain=true machine=false")],
+                "frame {frame}: the death frame carried something besides the latch"
+            );
+            death = Some((
+                frame,
+                (
+                    board.paddle_sel_flag,
+                    board.desired_gun_angle,
+                    board.current_gun_angle,
+                    board.paddle_num,
+                    board.paddle_prev,
+                ),
+            ));
+            break;
+        }
+        assert!(
+            diffs.is_empty(),
+            "frame {frame}: a press steered the board differently: {diffs:?}",
+        );
+
+        if pressed && counters.len() < PRESS_COUNTERS.len() {
+            counters.push(board.button_fire_counter);
+        }
+        if SHELL_VECTORS.iter().any(|(f, _)| *f == frame) {
+            vectors.push((
+                frame,
+                board
+                    .shells
+                    .iter()
+                    .map(|s| s.active)
+                    .collect::<Vec<u8>>()
+                    .try_into()
+                    .expect("eight shell records"),
+            ));
+        }
+        let fliers = board.fliers.iter().filter(|f| f.is_active()).count();
+        let score = board.score.value();
+        if frame == FIRST_KILL_FRAME {
+            kill = Some((
+                prev_score,
+                score,
+                prev_fliers,
+                fliers,
+                board.shrapnel.iter().filter(|s| s.is_active()).count(),
+                board.sound_pair,
+            ));
+        }
+        if frame == SHOT_COST_FRAME {
+            score_after_shot = Some(score);
+        }
+        prev_fliers = fliers;
+        prev_score = score;
+        frame += 1;
+    }
+    let (death_frame, death_board) = death.expect("the firing ride never died");
+
+    assert_eq!(
+        counters, PRESS_COUNTERS,
+        "the debounce no longer burns the machine's three polls per frame"
+    );
+    assert_eq!(
+        vectors, SHELL_VECTORS,
+        "the shell find loop no longer wakes the first free record per press"
+    );
+    let (score_before, score_at_kill, fliers_before, fliers_after, frags, sound) =
+        kill.expect("the kill frame was never reached");
+    assert_eq!(
+        (fliers_before, fliers_after),
+        FLIER_CENSUS_AT_KILL,
+        "frame {FIRST_KILL_FRAME} is no longer a flier leaving the census"
+    );
+    assert_eq!(
+        (score_before, score_at_kill),
+        (0, FLIER_TAIL_SCORE),
+        "the kill no longer pays the flier tail's own BCD delta"
+    );
+    assert_eq!(
+        frags, FLIER_TAIL_FRAGS,
+        "the kill no longer spawns its own twelve fragments"
+    );
+    assert_eq!(sound, FLIER_TAIL_SOUND, "the kill's sound effect moved");
+    assert_eq!(
+        score_after_shot,
+        Some(SCORE_AFTER_SHOT),
+        "the next press no longer pays the shot's own point"
+    );
+    assert_eq!(
+        death_frame, DEATH_FRAME_FIRING,
+        "the presses no longer buy the gun 480 frames"
+    );
+    assert_eq!(
+        death_board, DEATH_BOARD,
+        "the firing ride's death scene is no longer identical to the silent one"
+    );
+    assert_eq!(boundaries, TOTAL_BOUNDARIES, "the corpus changed size");
 }
