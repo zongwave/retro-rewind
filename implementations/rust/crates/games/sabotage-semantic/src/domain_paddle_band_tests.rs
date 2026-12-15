@@ -7879,6 +7879,15 @@ fn port_count(pos: f64) -> u8 {
     read_paddle_count_in_window(window)
 }
 
+/// 【P163b】's reading: the emulator-free ride on the boot's own power-on RNG word.
+///
+/// 【P164a】split the seed out of it so the same claim can be tested where no ledger number exists;
+/// this is [`domain_ride_with_policy_seeded`] at `rng_seed = 0`, which is the case every
+/// 【P147a】–【P154a】 number was measured on.
+fn domain_ride_with_policy(aim: AimLaw, trigger: TriggerLaw) -> PolicyRide {
+    domain_ride_with_policy_seeded(0, aim, trigger)
+}
+
 /// 【P163b】The 【P147a】 ride with **no emulator in the room**.
 ///
 /// Why this is an observation and not a tautology: every death frame this file quotes was
@@ -7893,7 +7902,7 @@ fn port_count(pos: f64) -> u8 {
 /// frame's input, and a hand that has seen nothing has not made a decision. Its count is built by
 /// the same wiring with `$42DE` read as the steering port, which is the convention the paired
 /// ride uses for the boundary before a domain exists (`map_or(1, …)`).
-fn domain_ride_with_policy(aim: AimLaw, trigger: TriggerLaw) -> PolicyRide {
+fn domain_ride_with_policy_seeded(rng_seed: u16, aim: AimLaw, trigger: TriggerLaw) -> PolicyRide {
     let first = sabotage_domain::policy_input_for(
         GUN_ANGLE_AT_FIRST_BOUNDARY,
         sabotage_domain::STEERING_PADDLE,
@@ -7901,7 +7910,7 @@ fn domain_ride_with_policy(aim: AimLaw, trigger: TriggerLaw) -> PolicyRide {
         false,
     );
     let mut game = opening_after_keyloop_seeded(
-        0,
+        rng_seed,
         Bcd16::ZERO,
         RestartInput {
             keyboard: STEER_KEY,
@@ -8074,5 +8083,300 @@ fn p163_probe_domain_only_law_matrix() {
                 ride.max_score
             );
         }
+    }
+}
+
+// ── 【P164a】玩家住在域里，板子照跑：长程逐帧差分 ────────────────────────────
+
+/// The port position whose one-shot window makes the 6502's own poll loop leave `count` in `Y`.
+///
+/// [`paddle_window_for_count`](sabotage_domain::paddle_window_for_count) says which window
+/// answers a count (P144a's `11 × count + 5`), and the divide is the bus's
+/// [`PADDLE_SCALE`](apple2_machine::bus::PADDLE_SCALE). This is [`port_for_angle`]'s second half,
+/// split out because 【P164a】 starts from a count the **domain** chose rather than from an angle
+/// the harness translated.
+fn port_for_count(count: u8) -> f64 {
+    f64::from(sabotage_domain::paddle_window_for_count(count)) / apple2_machine::bus::PADDLE_SCALE
+}
+
+/// 【P164a】The 【P147a】 ride to the death frame with the **player inside the domain**.
+///
+/// The hand and the trigger are the domain's own laws, the readings they take are the domain's
+/// own snapshot, and the frame's [`GunInput`](sabotage_domain::GunInput) comes from
+/// [`Game::policy_input`] — the function [`Game::tick_with_policy`] uses, called here in two
+/// steps only because the board needs the same input before the domain consumes it. The port the
+/// 6502 is handed is then the window that count names, so the machine is steered by a number the
+/// domain invented.
+///
+/// Every boundary still asserts what every other ride asserts: `diff_fields` empty and the whole
+/// 8,192-byte page byte-identical, the death frame included. What changed is only who decided the
+/// input — which is what makes that assertion worth repeating 5,220 times here: an ask the domain
+/// invented but the bus could not answer (a count whose window the emulator's one-shot cannot
+/// hold) would put the barrel off the ask within a few frames and fail on the spot.
+///
+/// Frame 0 is the opening seam's, as in [`ride_with_laws_seeded`]: its count is the boot's angle
+/// held at the steering port, its press is nothing, and the machine's restored `$42DC/$42DD`
+/// still mirror the ports as the late entry found them.
+fn ride_with_domain_policy_seeded(rng_seed: u16, aim: AimLaw, trigger: TriggerLaw) -> PolicyRide {
+    let first = sabotage_domain::policy_input_for(
+        GUN_ANGLE_AT_FIRST_BOUNDARY,
+        sabotage_domain::STEERING_PADDLE,
+        None,
+        false,
+    );
+    let mut m = booted_machine_seeded(0, rng_seed);
+    m.set_paddle(0, 0.0);
+    m.set_paddle(1, steer_zigzag_port(0));
+    m.key_down(STEER_KEY);
+    assert!(m.run_until(|pc| pc == LATE_ENTRY, 100_000).is_ok());
+    let mut game = opening_after_keyloop_seeded(
+        rng_seed,
+        Bcd16::ZERO,
+        RestartInput {
+            keyboard: STEER_KEY,
+            paddle_counts: [port_count(0.0), port_count(steer_zigzag_port(0))],
+        },
+        first,
+    );
+    let mut out = PolicyRide {
+        death_frame: 0,
+        aimed: 0,
+        on_target: 0,
+        worst_error: 0,
+        presses: 0,
+        max_score: 0,
+    };
+    let mut asked: Option<u8> = None;
+    let mut frame = 0u32;
+    loop {
+        // The boundary the hand reads is the domain's own state — except at frame 0, where the
+        // seam already consumed the opening and there is nothing on screen yet.
+        let (asking, input) = if frame == 0 {
+            (None, first)
+        } else {
+            let asking = game.snapshot().boundary_sighting().aim_with(aim);
+            let pressed = trigger(&game.snapshot().trigger_sight());
+            (asking, game.policy_input(asking, pressed))
+        };
+        m.button_down(0, input.paddle_buttons[0]);
+        m.button_down(1, input.paddle_buttons[1]);
+        let pc = ride_life_frame_fused(&mut m, port_for_count(input.paddle_count));
+        if frame > 0 {
+            game.tick(input);
+        }
+        let board = m.domain_snapshot();
+        let diffs = diff_fields(game.snapshot(), &board);
+        assert_eq!(
+            game.page().page(),
+            page_of(&m).as_slice(),
+            "frame {frame}: a policy-driven frame left the domain's page unlike the board's"
+        );
+        if input.paddle_buttons[0] {
+            out.presses += 1;
+        }
+        if asking.is_some() {
+            out.aimed += 1;
+        }
+        if let Some(wanted) = asked {
+            let got = board.current_gun_angle;
+            if wanted == got {
+                out.on_target += 1;
+            }
+            out.worst_error = out.worst_error.max(wanted.abs_diff(got));
+        }
+        asked = asking;
+        out.max_score = out.max_score.max(board.score.value());
+        if pc == KEYLOOP {
+            assert_eq!(
+                diffs,
+                vec![String::from("restart_pending: domain=true machine=false")],
+                "frame {frame}: the death frame carried something besides the latch"
+            );
+            out.death_frame = frame;
+            break;
+        }
+        assert!(
+            diffs.is_empty(),
+            "frame {frame}: the domain's own policy steered the board differently: {diffs:?}"
+        );
+        frame += 1;
+        assert!(
+            frame < 20_000,
+            "the policy-driven ride stopped dying at all"
+        );
+    }
+    out
+}
+
+/// 【P164a】Three ways of riding one law, one answer.
+///
+/// The same aiming law and trigger rule, ridden three ways: (a) 【P153a】's paired ride, where a
+/// harness hand computes a port; (b) this batch's paired ride, where the **domain** computes the
+/// input and the harness only turns that count into a window; (c) 【P163b】's ride with no
+/// emulator at all. (a)'s numbers are the ones the ledger quotes — death 5,219, aimed 3,950,
+/// on_target 1,952, worst 34, measured with a 6502 in the room. That (b) reproduces them means
+/// the domain's policy is **executable against the machine**: the count it invents is a count the
+/// emulator's paddle one-shot really answers, and the board then plays the same 5,220-boundary
+/// life with its page byte-identical at every one of them. That (c) reproduces them means the
+/// same life needs no machine to be played.
+#[test]
+fn p164_the_domains_policy_is_the_same_player_on_the_board_and_off_it() {
+    let from_the_domain = ride_with_domain_policy_seeded(
+        0,
+        sabotage_domain::lead_nearest_threat,
+        sabotage_domain::press_while_steerable,
+    );
+    assert_eq!(
+        from_the_domain.death_frame, 5_219,
+        "a board steered by the domain's own policy no longer dies where 【P153a】's hand died: {from_the_domain:?}"
+    );
+    assert_eq!(
+        from_the_domain.aimed, 3_950,
+        "the policy aimed differently: {from_the_domain:?}"
+    );
+    assert_eq!(
+        from_the_domain.on_target, 1_952,
+        "the barrel stopped settling on the domain's ask as often: {from_the_domain:?}"
+    );
+    assert_eq!(
+        from_the_domain.worst_error, 34,
+        "the widest miss moved: {from_the_domain:?}"
+    );
+
+    // Seed axis: the same claim where no ledger number exists, judged by agreement between the
+    // board ride and the emulator-free ride. A drift on any of the six readings would say the
+    // domain's count and the bus's answer are no longer the same fact. The pinned numbers under
+    // each pair come from the board ride, which asserts `diff_fields` empty plus a byte-identical
+    // page at every one of its boundaries — so quoting them quotes the board, not this model.
+    for (seed, pinned_death, pinned_readings) in [
+        (1u16, SEED_ONE_DEATH_FRAME, SEED_ONE_READINGS),
+        (2u16, SEED_TWO_DEATH_FRAME, SEED_TWO_READINGS),
+    ] {
+        let board = ride_with_domain_policy_seeded(
+            seed,
+            sabotage_domain::lead_nearest_threat,
+            sabotage_domain::press_while_steerable,
+        );
+        let alone = domain_ride_with_policy_seeded(
+            seed,
+            sabotage_domain::lead_nearest_threat,
+            sabotage_domain::press_while_steerable,
+        );
+        assert!(
+            board.death_frame > 1_000,
+            "seed {seed} died too early to be a ride: {board:?}"
+        );
+        assert_eq!(
+            board.death_frame, alone.death_frame,
+            "seed {seed}: the same policy dies on a different frame with no 6502 in the room
+             (board {board:?}) (domain alone {alone:?})"
+        );
+        assert_eq!(
+            board.aimed, alone.aimed,
+            "seed {seed}: the same policy aimed a different number of times off the board
+             (board {board:?}) (domain alone {alone:?})"
+        );
+        assert_eq!(
+            board.on_target, alone.on_target,
+            "seed {seed}: the barrel settled on the domain's ask a different number of times
+             off the board (board {board:?}) (domain alone {alone:?})"
+        );
+        assert_eq!(
+            board.worst_error, alone.worst_error,
+            "seed {seed}: the widest miss differs off the board
+             (board {board:?}) (domain alone {alone:?})"
+        );
+        assert_eq!(
+            board.presses, alone.presses,
+            "seed {seed}: the trigger rule pressed a different number of times off the board
+             (board {board:?}) (domain alone {alone:?})"
+        );
+        assert_eq!(
+            board.max_score, alone.max_score,
+            "seed {seed}: the ride banked a different score off the board
+             (board {board:?}) (domain alone {alone:?})"
+        );
+        // Pinned as well, so a later change to the domain has to move these on purpose: the six
+        // asserts above only say the two rides agree, and both could drift together.
+        assert_eq!(
+            board.death_frame, pinned_death,
+            "seed {seed}'s policy-driven life stopped being the pinned one: {board:?}"
+        );
+        assert_eq!(
+            (
+                board.aimed,
+                board.on_target,
+                board.worst_error,
+                board.presses,
+                board.max_score
+            ),
+            pinned_readings,
+            "seed {seed}'s policy-driven life stopped being the pinned one: {board:?}"
+        );
+    }
+}
+
+/// 【P164a】The board ride on `rng_seed = 1`, pinned. Where it came from:
+/// [`p164_probe_seeded_lives`] rode the board and the emulator-free model side by side on seeds
+/// 1–5 and printed both; these are seed 1's board readings, and the two rides agreed on all six
+/// readings for every seed that probe ran.
+const SEED_ONE_DEATH_FRAME: u32 = 5_072;
+
+/// The same life's other five readings, in the order [`PolicyRide`] declares them.
+const SEED_ONE_READINGS: (usize, usize, u8, u32, u16) = (4_064, 1_956, 35, 5_072, 16);
+
+/// 【P164a】The same pair for `rng_seed = 2`.
+const SEED_TWO_DEATH_FRAME: u32 = 10_361;
+
+/// The same life's other five readings, in the order [`PolicyRide`] declares them.
+const SEED_TWO_READINGS: (usize, usize, u8, u32, u16) = (8_482, 3_947, 36, 10_361, 31);
+
+/// 【P164a】The seed sweep behind the pins: ride each seed twice — once with the board in the
+/// room, once with nothing but the domain — and print both readings.
+///
+/// Ignored because it is a measurement, not a gate: a few board rides at ~4 s each with every
+/// boundary still carrying the full `diff_fields` and page compare. It is the answer to "how much
+/// of this is only true on the seed the ledger happens to use", and it is where
+/// [`SEED_ONE_DEATH_FRAME`] and [`SEED_ONE_READINGS`] were read off.
+#[test]
+#[ignore = "several board rides; run with --nocapture to read the table"]
+fn p164_probe_seeded_lives() {
+    for seed in 1u16..=5 {
+        let board = ride_with_domain_policy_seeded(
+            seed,
+            sabotage_domain::lead_nearest_threat,
+            sabotage_domain::press_while_steerable,
+        );
+        let alone = domain_ride_with_policy_seeded(
+            seed,
+            sabotage_domain::lead_nearest_threat,
+            sabotage_domain::press_while_steerable,
+        );
+        assert_eq!(
+            board.death_frame, alone.death_frame,
+            "seed {seed} disagrees: board {board:?} / alone {alone:?}"
+        );
+        assert_eq!(
+            board.aimed, alone.aimed,
+            "seed {seed} disagrees: board {board:?} / alone {alone:?}"
+        );
+        assert_eq!(
+            board.on_target, alone.on_target,
+            "seed {seed} disagrees: board {board:?} / alone {alone:?}"
+        );
+        assert_eq!(
+            board.worst_error, alone.worst_error,
+            "seed {seed} disagrees: board {board:?} / alone {alone:?}"
+        );
+        assert_eq!(
+            board.presses, alone.presses,
+            "seed {seed} disagrees: board {board:?} / alone {alone:?}"
+        );
+        assert_eq!(
+            board.max_score, alone.max_score,
+            "seed {seed} disagrees: board {board:?} / alone {alone:?}"
+        );
+        println!("seed {seed:2}  board  {board:?}");
+        println!("seed {seed:2}  alone  {alone:?}");
     }
 }
