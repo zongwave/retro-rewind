@@ -3949,6 +3949,12 @@ fn add_bomb_shrapnel<B: Bus>(c: &mut Cpu, bus: &mut B) {
 /// JSR from `draw_bomb`; returns `false` when the `bomb_shot_fx` tail does not
 /// return to `$6B0C` (the caller then bails out to the dispatcher).
 fn check_bomb_coll<B: Bus>(c: &mut Cpu, bus: &mut B, entry: u16) -> bool {
+    // P111a kill census (test-only): this helper is entered once per merged byte
+    // whose stored value was non-zero, whether or not `$7F` is armed; arrivals with
+    // `$7F` clear leave at the `$6AD6 BEQ $6B1C` below and never reach the scan.
+    // Off by default; see `domain_shell_window_owner_tests`.
+    #[cfg(test)]
+    crate::domain_shell_window_owner_tests::note_contact();
     if entry == 0x6AC9 {
         lda_abs_x(c, bus, 0x6BCE);
         jmp_abs(c, bus, 0x6AD2);
@@ -3967,6 +3973,12 @@ fn check_bomb_coll<B: Bus>(c: &mut Cpu, bus: &mut B, entry: u16) -> bool {
     sta_zp(c, bus, 0x81);
     stx_zp(c, bus, 0x7A);
     sty_zp(c, bus, 0x7B);
+    // P111a kill census (test-only): this point is the armed side of
+    // `$6AD6 BEQ $6B1C`, reached once per contacted byte with `$7F` set — the only
+    // way the `$6AE2` scan below can run at all.
+    // Off by default; see `domain_shell_window_owner_tests`.
+    #[cfg(test)]
+    crate::domain_shell_window_owner_tests::note_armed_scan();
     ldx_imm(c, bus, 0x00);
     loop {
         ldy_abs_x(c, bus, 0x42F5);
@@ -3990,6 +4002,12 @@ fn check_bomb_coll<B: Bus>(c: &mut Cpu, bus: &mut B, entry: u16) -> bool {
                     let _ = branch_rel(c, bus, 0xF0, 0x10, zero, 0xA9);
                     if !zero {
                         lda_imm(c, bus, 0x00);
+                        // P111a kill census (test-only): the byte about to be
+                        // zeroed is `$431D + X`, and X is one of `0,5,…,35`, so
+                        // which shell record owns it is the stride law of
+                        // `twin_target`; see `domain_shell_window_owner_tests`.
+                        #[cfg(test)]
+                        crate::domain_shell_window_owner_tests::note_kill(c.x);
                         sta_abs_x(c, bus, 0x431D);
                         ldx_zp(c, bus, 0x76);
                         sta_abs_x(c, bus, 0x6B51);

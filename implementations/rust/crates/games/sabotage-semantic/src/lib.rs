@@ -126,6 +126,8 @@ mod domain_shell_tails_tests;
 #[cfg(test)]
 mod domain_shell_tests;
 #[cfg(test)]
+mod domain_shell_window_owner_tests;
+#[cfg(test)]
 mod domain_shrapnel_chain_tests;
 #[cfg(test)]
 mod domain_shrapnel_draw_tests;

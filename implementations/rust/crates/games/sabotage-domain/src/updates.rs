@@ -595,6 +595,266 @@ pub struct BombScanWindow {
     pub slots: [ScanRecord; BOMB_SCAN_SLOTS],
 }
 
+/// The record stride the two shell writers use: `$42F5 + 9*i`.
+///
+/// `FireShell` writes all nine bytes of a slot (`$5E02 STA $42F5,X` through
+/// `$5E41 STA $42F8,X`) and `UpdateShells` writes five of them
+/// (`$5FA6 STA $42F6,Y` through `$5FBF STA $42F5,Y`), both with the index
+/// already scaled by nine. The nine bytes are [`Shell`]'s own field order —
+/// status, `x.hi`, `x.lo`, `y.hi`, `y.lo`, `dx.hi`, `dx.lo`, `dy.hi`, `dy.lo` —
+/// which is what lets [`shell_table_bytes`] lay a modelled record down without
+/// copying it from RAM.
+pub const SHELL_RECORD_STRIDE: usize = 9;
+
+/// How far the kill scan's twin window sits from the record base:
+/// `$431D - $42F5 == $28`. Forty is not outside the shell table — eight records
+/// of nine bytes reach offset 71 — so the byte a kill zeroes with
+/// `$6B01 STA $431D,X` **is a shell record's byte**. See [`twin_target`].
+pub const BOMB_SCAN_TWIN_OFFSET: usize = 0x28;
+
+/// The stride the kill scan walks: `$6B11 adc #$05`, stopped by
+/// `$6B14 cpx #$28`, so the eight reads land on offsets `0,5,…,35`.
+pub const BOMB_SCAN_STRIDE: usize = 5;
+
+/// Which byte of a shell record a scan offset names, for the stride table's
+/// field order (see [`SHELL_RECORD_STRIDE`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ShellField {
+    /// `+0` — `$42F5 + 9*i`, the status the scan's first gate reads.
+    Active,
+    /// `+1` — `x.hi`, the pixel the scan feeds `$4EDE`/`$4FF6`.
+    XHi,
+    /// `+2` — `x.lo`.
+    XLo,
+    /// `+3` — `y.hi`, the row the scan compares against `$77`.
+    YHi,
+    /// `+4` — `y.lo`.
+    YLo,
+    /// `+5` — `dx.hi`.
+    DxHi,
+    /// `+6` — `dx.lo`.
+    DxLo,
+    /// `+7` — `dy.hi`.
+    DyHi,
+    /// `+8` — `dy.lo`.
+    DyLo,
+}
+
+impl ShellField {
+    /// The byte's offset inside one record.
+    #[must_use]
+    pub const fn offset(self) -> usize {
+        match self {
+            Self::Active => 0,
+            Self::XHi => 1,
+            Self::XLo => 2,
+            Self::YHi => 3,
+            Self::YLo => 4,
+            Self::DxHi => 5,
+            Self::DxLo => 6,
+            Self::DyHi => 7,
+            Self::DyLo => 8,
+        }
+    }
+}
+
+/// Where one scan offset actually lands: a slot and field of the shell table.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ScanAlias {
+    /// Which shell record the byte belongs to.
+    pub slot: usize,
+    /// Which byte of that record.
+    pub field: ShellField,
+}
+
+/// The shell record and field a scan offset names: `slot = offset / 9`,
+/// `field = offset % 9`.
+///
+/// # Why the scan's window is a **view**, not a second table
+///
+/// The scan `$6AE2` walks five bytes at a time over a table its authors fill nine bytes at
+/// a time, so only offset `0` — scan slot `0`'s status — names a status byte. The
+/// other seven slots straddle: slot `1` reads one shell's `dx.hi`/`dx.lo`/`dy.lo`
+/// as if they were status/pixel/row, slot `2` reads the next shell's `x.hi` as a
+/// status and its `y.lo` as a row, and so on (`5 * i % 9` cycles through every
+/// field). The window's bytes therefore have exactly one owner — the shell
+/// records — and a [`ScanRecord`] is what the same bytes look like to a reader
+/// with the wrong stride. `sabotage-semantic`'s `domain_shell_window_owner_tests`
+/// pins this against the machine, listing by listing and riding by riding; before
+/// it, [`ScanRecord`] was an argument no caller could honestly fill.
+#[must_use]
+pub const fn scan_alias(offset: usize) -> ScanAlias {
+    ScanAlias {
+        slot: offset / SHELL_RECORD_STRIDE,
+        field: match offset % SHELL_RECORD_STRIDE {
+            0 => ShellField::Active,
+            1 => ShellField::XHi,
+            2 => ShellField::XLo,
+            3 => ShellField::YHi,
+            4 => ShellField::YLo,
+            5 => ShellField::DxHi,
+            6 => ShellField::DxLo,
+            7 => ShellField::DyHi,
+            _ => ShellField::DyLo,
+        },
+    }
+}
+
+/// The three offsets scan slot `i` reads: status, pixel, row (`+0`, `+1`, `+3`).
+///
+/// All three stay inside the shell table for every slot the scan walks — the
+/// largest is slot `7`'s row at offset `3 * 5 + 3 == 38`, and the table reaches
+/// offset `71`. The twins are the part that does not fit; see [`twin_target`].
+#[must_use]
+pub const fn scan_slot_aliases(scan_slot: usize) -> [ScanAlias; 3] {
+    let base = scan_slot * BOMB_SCAN_STRIDE;
+    [scan_alias(base), scan_alias(base + 1), scan_alias(base + 3)]
+}
+
+/// Where a kill's twin store goes: `$431D + 5*i`, i.e. record-base offset
+/// [`BOMB_SCAN_TWIN_OFFSET`] + `5*i`.
+///
+/// For slots `0..=6` that is a live byte of another shell record — slot `0`'s
+/// twin is shell `4`'s `y.lo`, slot `6`'s is shell `7`'s `x.hi` — so the machine's
+/// `$6B01` retires a bomb by **zeroing a field of a shell that is still flying**.
+/// Only slot `7`'s twin (offset `40 + 35 == 75`) falls past the table's last
+/// byte (offset `71`), at `$4340`, and that byte belongs to no record: it is the
+/// one twin a caller has to carry.
+#[must_use]
+pub const fn twin_target(scan_slot: usize) -> TwinTarget {
+    let offset = BOMB_SCAN_TWIN_OFFSET + scan_slot * BOMB_SCAN_STRIDE;
+    let last = SHELL_RECORD_STRIDE * crate::state::SHELL_SLOTS;
+    if offset < last {
+        let alias = scan_alias(offset);
+        TwinTarget::Shell {
+            slot: alias.slot,
+            field: alias.field,
+        }
+    } else {
+        TwinTarget::Outside {
+            address: crate::state::SHELL_TABLE_BASE + offset as u16,
+        }
+    }
+}
+
+/// Where [`twin_target`] says the byte is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TwinTarget {
+    /// A field of a live shell record, `Shell { slot: 4, field: YLo }` for scan
+    /// slot `0`.
+    Shell {
+        /// Which record.
+        slot: usize,
+        /// Which byte of it.
+        field: ShellField,
+    },
+    /// The one byte outside the table (`$4340` for scan slot `7`).
+    Outside {
+        /// Its address, so a caller that mirrors RAM can name it.
+        address: u16,
+    },
+}
+
+/// The nine bytes of one record, in the order the two writers leave them.
+#[must_use]
+pub const fn shell_record_bytes(shell: &Shell) -> [u8; SHELL_RECORD_STRIDE] {
+    [
+        shell.active,
+        shell.x.hi,
+        shell.x.lo,
+        shell.y.hi,
+        shell.y.lo,
+        shell.dx.hi,
+        shell.dx.lo,
+        shell.dy.hi,
+        shell.dy.lo,
+    ]
+}
+
+/// The whole table as the board holds it: `$42F5..=$433C`, offset `9*i + field`.
+#[must_use]
+pub fn shell_table_bytes(
+    shells: &[Shell; crate::state::SHELL_SLOTS],
+) -> [u8; SHELL_RECORD_STRIDE * crate::state::SHELL_SLOTS] {
+    let mut bytes = [0u8; SHELL_RECORD_STRIDE * crate::state::SHELL_SLOTS];
+    let mut slot = 0;
+    while slot < crate::state::SHELL_SLOTS {
+        let record = shell_record_bytes(&shells[slot]);
+        let mut field = 0;
+        while field < SHELL_RECORD_STRIDE {
+            bytes[slot * SHELL_RECORD_STRIDE + field] = record[field];
+            field += 1;
+        }
+        slot += 1;
+    }
+    bytes
+}
+
+impl BombScanWindow {
+    /// The window `$6AE2` sees, read out of the shell records the caller already
+    /// carries — the stride-5 view of [`shell_table_bytes`], plus the one twin
+    /// byte that lives past the table.
+    ///
+    /// This is the answer to the question [`ScanRecord`]'s docs left open: the
+    /// window has no owner of its own, so a frame does not have to invent one.
+    /// `tail` supplies the byte at `$4340` (scan slot `7`'s twin), which is the
+    /// only twin not already inside the shell table; a caller that has no reason
+    /// to track it passes what RAM holds there.
+    #[must_use]
+    pub fn from_shell_records(shells: &[Shell; crate::state::SHELL_SLOTS], tail: u8) -> Self {
+        let bytes = shell_table_bytes(shells);
+        Self {
+            slots: std::array::from_fn(|slot| {
+                let base = slot * BOMB_SCAN_STRIDE;
+                let twin = BOMB_SCAN_TWIN_OFFSET + base;
+                ScanRecord {
+                    status: bytes[base],
+                    pixel: bytes[base + 1],
+                    row: bytes[base + 3],
+                    twin: if twin < bytes.len() {
+                        bytes[twin]
+                    } else {
+                        tail
+                    },
+                }
+            }),
+        }
+    }
+}
+
+/// Apply one kill's `$6B01 STA $431D,X` to the records, and say what it cost.
+///
+/// The machine's store has no branch in it: whichever shell field the offset
+/// names becomes zero, and for seven of the eight slots that field is
+/// `y.lo`/`x.lo`/`dx`/`dy` of a record that is still flying. Returns the target so
+/// a caller can report it — and so the frame can refuse to pretend a kill is
+/// free. The outside byte goes through `tail`, which is the caller's mirror of
+/// `$4340`.
+pub fn zero_shell_twin(
+    shells: &mut [Shell; crate::state::SHELL_SLOTS],
+    tail: &mut u8,
+    scan_slot: usize,
+) -> TwinTarget {
+    let target = twin_target(scan_slot);
+    if let TwinTarget::Shell { slot, field } = target {
+        let store = match field {
+            ShellField::Active => &mut shells[slot].active,
+            ShellField::XHi => &mut shells[slot].x.hi,
+            ShellField::XLo => &mut shells[slot].x.lo,
+            ShellField::YHi => &mut shells[slot].y.hi,
+            ShellField::YLo => &mut shells[slot].y.lo,
+            ShellField::DxHi => &mut shells[slot].dx.hi,
+            ShellField::DxLo => &mut shells[slot].dx.lo,
+            ShellField::DyHi => &mut shells[slot].dy.hi,
+            ShellField::DyLo => &mut shells[slot].dy.lo,
+        };
+        *store = 0;
+    } else {
+        *tail = 0;
+    }
+    target
+}
+
 /// `$6AE2-$6B0F`: one contacted byte's walk over the window.
 ///
 /// Four gates, in the machine's order, and each is its own reason a contact is
@@ -9817,5 +10077,198 @@ mod bomb_draw_log_tests {
             armed.page_digest(),
             "the digest is taken before the merge, so it cannot be the page this pass leaves"
         );
+    }
+}
+
+/// P111a: the stride law the kill scan and the two shell writers disagree about,
+/// and what that costs a kill.
+#[cfg(test)]
+mod shell_window_owner_tests {
+    use super::{
+        scan_alias, scan_slot_aliases, shell_record_bytes, shell_table_bytes, twin_target,
+        zero_shell_twin, ScanAlias, ShellField, TwinTarget, BOMB_SCAN_STRIDE,
+        BOMB_SCAN_TWIN_OFFSET, SHELL_RECORD_STRIDE,
+    };
+    use crate::entities::Shell;
+    use crate::score::Fixed8x8;
+    use crate::state::SHELL_SLOTS;
+
+    fn record(fill: u8) -> Shell {
+        Shell {
+            active: fill,
+            x: Fixed8x8::new(fill.wrapping_add(1), fill.wrapping_add(2)),
+            y: Fixed8x8::new(fill.wrapping_add(3), fill.wrapping_add(4)),
+            dx: Fixed8x8::new(fill.wrapping_add(5), fill.wrapping_add(6)),
+            dy: Fixed8x8::new(fill.wrapping_add(7), fill.wrapping_add(8)),
+        }
+    }
+
+    const fn alias(slot: usize, field: ShellField) -> ScanAlias {
+        ScanAlias { slot, field }
+    }
+
+    /// Every scan slot's three reads, named. This is the whole attribution in one
+    /// table: the scan walks `$42F5 + 5*i` over a table its authors fill nine bytes
+    /// at a time, so **only slot 0 reads a record** — the other seven read motion
+    /// deltas and a neighbour's position as if they were status, pixel and row.
+    #[test]
+    fn seven_of_the_eight_scan_slots_read_a_straddle_not_a_record() {
+        use ShellField::{Active, DxHi, DxLo, DyHi, DyLo, XHi, XLo, YHi, YLo};
+        let expected: [[ScanAlias; 3]; 8] = [
+            [alias(0, Active), alias(0, XHi), alias(0, YHi)],
+            [alias(0, DxHi), alias(0, DxLo), alias(0, DyLo)],
+            [alias(1, XHi), alias(1, XLo), alias(1, YLo)],
+            [alias(1, DxLo), alias(1, DyHi), alias(2, Active)],
+            [alias(2, XLo), alias(2, YHi), alias(2, DxHi)],
+            [alias(2, DyHi), alias(2, DyLo), alias(3, XHi)],
+            [alias(3, YHi), alias(3, YLo), alias(3, DxLo)],
+            [alias(3, DyLo), alias(4, Active), alias(4, XLo)],
+        ];
+        for (slot, want) in expected.iter().enumerate() {
+            assert_eq!(scan_slot_aliases(slot), *want, "scan slot {slot}");
+        }
+        // Two consequences the frame has to live with, straight off the table.
+        let coherent = expected
+            .iter()
+            .filter(|triple| **triple == [alias(0, Active), alias(0, XHi), alias(0, YHi)])
+            .count();
+        assert_eq!(coherent, 1, "only offset 0 names a status byte");
+        // The walk reaches offset 3*5+3 == 38 at most, so it never sees past
+        // shell record 4 — five of the board's eight shells can be killed at all.
+        let highest = (0..8)
+            .flat_map(|slot| scan_slot_aliases(slot).map(|a| a.slot))
+            .max()
+            .expect("eight slots");
+        assert_eq!(highest, 38 / SHELL_RECORD_STRIDE);
+        assert_eq!(
+            7 * BOMB_SCAN_STRIDE + 3,
+            38,
+            "the walk's last read; the table itself reaches {}",
+            SHELL_RECORD_STRIDE * SHELL_SLOTS - 1
+        );
+    }
+
+    /// The twin window `$431D + 5*i` is `$42F5 + 40 + 5*i`: seven of the eight
+    /// bytes a kill may zero belong to a shell record that is still flying, and
+    /// one of those seven is a record's **status** byte.
+    #[test]
+    fn a_kills_twin_is_another_shells_byte_seven_times_in_eight() {
+        use ShellField::{Active, DxHi, DxLo, DyHi, XHi, XLo, YLo};
+        let expected: [TwinTarget; 8] = [
+            TwinTarget::Shell {
+                slot: 4,
+                field: YLo,
+            },
+            TwinTarget::Shell {
+                slot: 5,
+                field: Active,
+            },
+            TwinTarget::Shell {
+                slot: 5,
+                field: DxHi,
+            },
+            TwinTarget::Shell {
+                slot: 6,
+                field: XHi,
+            },
+            TwinTarget::Shell {
+                slot: 6,
+                field: DxLo,
+            },
+            TwinTarget::Shell {
+                slot: 7,
+                field: XLo,
+            },
+            TwinTarget::Shell {
+                slot: 7,
+                field: DyHi,
+            },
+            TwinTarget::Outside { address: 0x4340 },
+        ];
+        for (slot, want) in expected.iter().enumerate() {
+            assert_eq!(twin_target(slot), *want, "scan slot {slot}");
+            assert_eq!(
+                BOMB_SCAN_TWIN_OFFSET + slot * BOMB_SCAN_STRIDE,
+                match twin_target(slot) {
+                    TwinTarget::Shell { slot, field } =>
+                        SHELL_RECORD_STRIDE * slot + field.offset(),
+                    TwinTarget::Outside { address } => usize::from(address - 0x42f5),
+                },
+                "the twin's offset must be the address arithmetic and the table's, same number"
+            );
+        }
+    }
+
+    /// And the store has no branch in it: whatever byte the offset names becomes
+    /// zero, so a kill really does switch a flying shell off (slot 1's twin) or
+    /// erase a sub-pixel of its position (slot 0's, slot 6's).
+    #[test]
+    fn zeroing_a_twin_writes_the_shell_record_the_table_names() {
+        let base: [_; SHELL_SLOTS] = std::array::from_fn(|slot| record(0x10 * slot as u8 + 1));
+        for slot in 0..8 {
+            let mut shells = base;
+            let mut tail = 0xff;
+            let target = zero_shell_twin(&mut shells, &mut tail, slot);
+            assert_eq!(target, twin_target(slot));
+            match target {
+                TwinTarget::Shell { slot: s, field } => {
+                    let bytes = shell_record_bytes(&shells[s]);
+                    assert_eq!(bytes[field.offset()], 0, "{target:?} did not zero");
+                    for (other, before) in base.iter().enumerate() {
+                        if other == s {
+                            let changed = (0..SHELL_RECORD_STRIDE)
+                                .filter(|f| {
+                                    shell_record_bytes(&shells[s])[*f]
+                                        != shell_record_bytes(before)[*f]
+                                })
+                                .collect::<Vec<_>>();
+                            assert_eq!(changed, vec![field.offset()], "{target:?} wrote more");
+                        } else {
+                            assert_eq!(&shells[other], before, "{target:?} strayed");
+                        }
+                    }
+                }
+                TwinTarget::Outside { .. } => {
+                    assert_eq!(tail, 0, "{target:?} left the outside byte");
+                    assert_eq!(shells, base, "{target:?} wrote into the table");
+                }
+            }
+        }
+    }
+
+    /// The derivation the frame needs: laying the modelled records down at nine
+    /// and reading them back at five reproduces the window byte for byte, and the
+    /// only byte that cannot come from the table is slot 7's twin.
+    #[test]
+    fn the_window_is_the_record_table_read_at_stride_five() {
+        let shells: [Shell; SHELL_SLOTS] =
+            std::array::from_fn(|slot| record(0x0f * slot as u8 + 0x07));
+        let bytes = shell_table_bytes(&shells);
+        assert_eq!(bytes.len(), SHELL_RECORD_STRIDE * SHELL_SLOTS);
+        for (slot, want) in shells.iter().enumerate() {
+            assert_eq!(&bytes[slot * 9..slot * 9 + 9], shell_record_bytes(want));
+        }
+        let window = super::BombScanWindow::from_shell_records(&shells, 0xa5);
+        for (slot, seen) in window.slots.iter().enumerate() {
+            let base = slot * BOMB_SCAN_STRIDE;
+            assert_eq!(seen.status, bytes[base]);
+            assert_eq!(seen.pixel, bytes[base + 1]);
+            assert_eq!(seen.row, bytes[base + 3]);
+            let twin = BOMB_SCAN_TWIN_OFFSET + base;
+            assert_eq!(
+                seen.twin,
+                if twin < bytes.len() {
+                    bytes[twin]
+                } else {
+                    0xa5
+                }
+            );
+        }
+        // Slot 0 alone reads a live record's own triple; check it reads record 0's
+        // status, x.hi and y.hi rather than anything the alias table would deny.
+        assert_eq!(scan_alias(0), alias(0, ShellField::Active));
+        assert_eq!(window.slots[0].status, shells[0].active);
+        assert_eq!(window.slots[0].pixel, shells[0].x.hi);
+        assert_eq!(window.slots[0].row, shells[0].y.hi);
     }
 }

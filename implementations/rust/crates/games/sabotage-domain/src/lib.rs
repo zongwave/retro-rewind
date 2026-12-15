@@ -82,7 +82,7 @@ pub use spawn::{
 };
 pub use state::{
     DomainSnapshot, GameState, Printout, SaboteurWalk, BOMB_SLOTS, FLIER_SLOTS, GROUND_BASELINE,
-    GROUND_COLUMNS, GROUND_STEP, PARA_SLOTS, SHELL_SLOTS, SHRAPNEL_SLOTS,
+    GROUND_COLUMNS, GROUND_STEP, PARA_SLOTS, SHELL_SLOTS, SHELL_TABLE_BASE, SHRAPNEL_SLOTS,
 };
 pub use text::{
     text_line_addr, TextPage, DIGIT_GLYPH_OFFSET, TEXT_COLS, TEXT_PAGE_BASE, TEXT_PAGE_SIZE,
@@ -94,21 +94,24 @@ pub use title::{
 pub use updates::{
     bomb_detonation_step, bomb_frame_with_screen, bomb_frame_with_screen_and_scan,
     bomb_sprite_passes, check_sabotage, check_sabotage_with_screen, fire_shell_step,
-    frame_head_step, gun_timer_step, muzzle_flash_pass, reduce_score_with_screen, shell_pixel_pass,
-    shrapnel_draw_leg, shrapnel_erase_pass, update_bomb_drop, update_bombs, update_flier_create,
+    frame_head_step, gun_timer_step, muzzle_flash_pass, reduce_score_with_screen, scan_alias,
+    scan_slot_aliases, shell_pixel_pass, shell_record_bytes, shell_table_bytes, shrapnel_draw_leg,
+    shrapnel_erase_pass, twin_target, update_bomb_drop, update_bombs, update_flier_create,
     update_fliers, update_para_drop, update_paras, update_paras_with_page, update_shells,
     update_shells_with_collisions, update_shells_with_page, update_shells_with_screen,
     update_shells_with_tails, update_shrapnel, update_shrapnel_with_collisions,
-    update_shrapnel_with_page_and_tails, update_shrapnel_with_tails, BombDetonationWorld,
-    BombFrame, BombFrameWorld, BombKill, BombScanFrame, BombScanWindow, BombScreenFrame, FireWorld,
-    FlierFrame, FrameFeed, FrameHeadWorld, GunTimerOutcome, GunTimerWorld, ParaDropWorld,
-    ParaWorld, ScanRecord, ShellCollisionWorld, ShellTailEvent, ShellTailKind, ShellTailReport,
-    ShellTails, ShrapnelCollisionWorld, ShrapnelPageWorld, ShrapnelTailReport, ShrapnelTails,
-    BOMB_CONTACT_FLOOR, BOMB_DX, BOMB_DY, BOMB_GUN_FLOOR, BOMB_KILLS_PER_FRAME, BOMB_SCAN_SLOTS,
-    BOMB_VELOCITY_STEPS, FLIER_ROWS, FLIER_TYPE_TABLE, LANE_WINDOW_HI, LANE_WINDOW_LO,
-    PARA_FALL_DIST, PARA_STOP_ROW, PARA_YMOVE_0, PARA_YMOVE_1, PARA_YMOVE_2, PARA_YMOVE_3,
-    SHELL_DELTA_TABLE, SHELL_MUZZLE_ANGLE_TABLE, SHELL_MUZZLE_SCREEN_HI_TABLE,
-    SHELL_MUZZLE_SCREEN_LO_TABLE, SHELL_MUZZLE_X_TABLE, SHELL_MUZZLE_Y_TABLE, SHRAPNEL_RNG_STEP,
+    update_shrapnel_with_page_and_tails, update_shrapnel_with_tails, zero_shell_twin,
+    BombDetonationWorld, BombFrame, BombFrameWorld, BombKill, BombScanFrame, BombScanWindow,
+    BombScreenFrame, FireWorld, FlierFrame, FrameFeed, FrameHeadWorld, GunTimerOutcome,
+    GunTimerWorld, ParaDropWorld, ParaWorld, ScanAlias, ScanRecord, ShellCollisionWorld,
+    ShellField, ShellTailEvent, ShellTailKind, ShellTailReport, ShellTails, ShrapnelCollisionWorld,
+    ShrapnelPageWorld, ShrapnelTailReport, ShrapnelTails, TwinTarget, BOMB_CONTACT_FLOOR, BOMB_DX,
+    BOMB_DY, BOMB_GUN_FLOOR, BOMB_KILLS_PER_FRAME, BOMB_SCAN_SLOTS, BOMB_SCAN_STRIDE,
+    BOMB_SCAN_TWIN_OFFSET, BOMB_VELOCITY_STEPS, FLIER_ROWS, FLIER_TYPE_TABLE, LANE_WINDOW_HI,
+    LANE_WINDOW_LO, PARA_FALL_DIST, PARA_STOP_ROW, PARA_YMOVE_0, PARA_YMOVE_1, PARA_YMOVE_2,
+    PARA_YMOVE_3, SHELL_DELTA_TABLE, SHELL_MUZZLE_ANGLE_TABLE, SHELL_MUZZLE_SCREEN_HI_TABLE,
+    SHELL_MUZZLE_SCREEN_LO_TABLE, SHELL_MUZZLE_X_TABLE, SHELL_MUZZLE_Y_TABLE, SHELL_RECORD_STRIDE,
+    SHRAPNEL_RNG_STEP,
 };
 
 #[cfg(test)]

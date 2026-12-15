@@ -5,6 +5,17 @@ use crate::score::Bcd16;
 
 pub const GROUND_COLUMNS: usize = 40;
 pub const SHELL_SLOTS: usize = 8;
+
+/// `$42F5`: where the shell table starts in RAM.
+///
+/// The domain does not address RAM, but this base is the address two facts are
+/// stated at: the kill scan walks `SHELL_TABLE_BASE + 5*i`
+/// ([`crate::BOMB_SCAN_STRIDE`]) where the two shell writers fill
+/// `SHELL_TABLE_BASE + 9*i` ([`crate::SHELL_RECORD_STRIDE`]), and the twin a kill
+/// zeroes sits at `SHELL_TABLE_BASE + $28` ([`crate::BOMB_SCAN_TWIN_OFFSET`]).
+/// Naming it here keeps the arithmetic in [`crate::twin_target`] one expression
+/// shorter and lets a witness that mirrors RAM reuse the same number.
+pub const SHELL_TABLE_BASE: u16 = 0x42f5;
 pub const FLIER_SLOTS: usize = 4;
 pub const PARA_SLOTS: usize = 8;
 pub const BOMB_SLOTS: usize = 2;

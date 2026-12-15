@@ -43,10 +43,10 @@ use sabotage_domain::{
 /// The standing fixture: one fresh bomb at `(100, 20)` in sprite frame 0, whose
 /// first merged byte is `$b8` — pixel bits `3..=5` in the left column, so the
 /// scan's pixel gate can pass — at `row_off` 0.
-const ROW: u8 = 100;
-const COL: u8 = 20;
-const SPRITE: u8 = 0;
-const ROW_OFF: u8 = 0;
+pub(crate) const ROW: u8 = 100;
+pub(crate) const COL: u8 = 20;
+pub(crate) const SPRITE: u8 = 0;
+pub(crate) const ROW_OFF: u8 = 0;
 /// The record's own bytes, so the assertions read as addresses and not as the
 /// domain's field names.
 const RECORD_STATUS: u16 = SHELL_WINDOW;
@@ -69,25 +69,25 @@ const MIRROR: u16 = 0x6b49;
 
 /// The sprite byte the leg merges for `sprite` at `row_off`, on the left (`side`
 /// 0) or right (`side` 1) column.
-fn sprite_byte(sprite: u8, row_off: u8, side: u8) -> u8 {
+pub(crate) fn sprite_byte(sprite: u8, row_off: u8, side: u8) -> u8 {
     BOMB_IMAGES[usize::from(sprite)][usize::from(row_off) * 2 + usize::from(side)]
 }
 
 /// The page byte that sprite byte is about to be XORed onto.
-fn page_byte(row: u8, col: u8, row_off: u8, side: u8) -> u16 {
+pub(crate) fn page_byte(row: u8, col: u8, row_off: u8, side: u8) -> u16 {
     hires_line(row.wrapping_add(row_off)) + u16::from(col) + u16::from(side)
 }
 
 /// The row the scan's second gate tests for a contact on `row_off`: `$6A9C inc $77`
 /// runs before the merge, so it is one past the row whose byte was merged.
-fn scanned_row(row: u8, row_off: u8) -> u8 {
+pub(crate) fn scanned_row(row: u8, row_off: u8) -> u8 {
     row.wrapping_add(row_off).wrapping_add(1)
 }
 
 /// A pixel in `column` whose `$4FF6` mask overlaps `byte`, so the scan's last gate
 /// can pass. `None` when the byte carries no pixel bit at all — which is exactly
 /// the right-hand column of these sprites, whose bytes are `$80` and up.
-fn overlapping_pixel(column: u8, byte: u8) -> Option<u8> {
+pub(crate) fn overlapping_pixel(column: u8, byte: u8) -> Option<u8> {
     (0..7u8).find(|bit| byte & (1u8 << bit) != 0).map(|bit| {
         let pixel = u16::from(column - 1) * 7 + u16::from(bit);
         assert_eq!(x_pixel_to_column(pixel), column);
