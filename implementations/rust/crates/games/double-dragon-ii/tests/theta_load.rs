@@ -319,6 +319,83 @@ fn every_load_is_followed_by_the_store_it_predicts() {
 }
 
 // ---------------------------------------------------------------------------
+// 3b. The load station's two legs are the same events on these bands
+// ---------------------------------------------------------------------------
+
+/// Bus writes recorded at the load station itself, per band. Equal to the load
+/// row count, and equal to the `L` column the forensic line's own band map
+/// (P5b90) quotes for these three bands.
+const WRITES_AT_LOAD_STATION: [u32; 3] = [1935, 1454, 1030];
+
+/// The forensic line's band map registers (§9, §12) that a station which is
+/// *also* an idiom routine entry gives a station leg counting routine entries,
+/// not per-execution accesses — their worked case is `ph$1d0b7`: 2,944 station
+/// hits with `X` always 6 against 41,216 bus-side accesses with `X` = 0..6. A
+/// count read off such a station is not per-event coverage.
+///
+/// This leg is how the load law shows it is not in that class rather than
+/// asserting it is not: `ph$181bd` sits *inside* `typepos_table_81b7`, whose
+/// shell entry is `ph$181b7`, and on all three bands the bus leg of that same
+/// address holds exactly one write per load row, with nothing left over in
+/// either direction. So the law's per-load claims are per-event claims.
+///
+/// Counted twice — through the report, and straight off the rows — because the
+/// claim is about the rows, and a report that quietly redefined "a station run"
+/// should not be able to certify itself.
+#[test]
+fn the_load_stations_bus_leg_has_one_write_per_load_row() {
+    for (band, (name, channel)) in band_channels().into_iter().enumerate() {
+        let law = &all_bands()[band].law;
+        let station = channel.meta.load_ip.as_str();
+        assert_eq!(
+            law.writes_at_load_station, WRITES_AT_LOAD_STATION[band],
+            "{name}: bus writes recorded at {station}"
+        );
+        assert_eq!(
+            law.writes_at_load_station, law.loads,
+            "{name}: {station}'s bus leg and its load rows count different runs"
+        );
+        assert_eq!(
+            law.stores_without_load, 0,
+            "{name}: {station} ran on the bus with no load row accounting for it"
+        );
+        assert_eq!(
+            law.store_not_immediate, 0,
+            "{name}: a load row has no store event after it"
+        );
+        let mut bus = 0u32;
+        let mut unpaired = 0u32;
+        for (position, event) in channel.events.iter().enumerate() {
+            let BindEvent::Write(write) = event else {
+                continue;
+            };
+            if write.ip != station {
+                continue;
+            }
+            bus += 1;
+            let previous = position
+                .checked_sub(1)
+                .and_then(|earlier| channel.events.get(earlier));
+            if !matches!(previous, Some(BindEvent::Load(_))) {
+                unpaired += 1;
+            }
+        }
+        assert_eq!(
+            bus, law.writes_at_load_station,
+            "{name}: the rows and the report disagree about {station}'s bus leg"
+        );
+        assert_eq!(
+            unpaired, 0,
+            "{name}: {name}'s bus leg holds {unpaired} station writes no load row claims"
+        );
+        assert_eq!(
+            bus, CENSUS[band].2,
+            "{name}: the station's bus leg is not the census load count"
+        );
+    }
+}
+
+// ---------------------------------------------------------------------------
 // 4. The two zeroes
 // ---------------------------------------------------------------------------
 

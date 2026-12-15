@@ -612,6 +612,22 @@ pub struct LoadLawReport {
     pub store_station_mismatch: u32,
     /// Those stores whose `post` is not the angle the law predicts.
     pub store_value_mismatch: u32,
+    /// Bus writes recorded at the load station's own address (`meta.load_ip`).
+    ///
+    /// This is the *bus* leg of the same station the load rows come from, and
+    /// `tests/theta_load.rs` pins it equal to [`LoadLawReport::loads`]. The
+    /// forensic line's own note on the band map (P5b90 §9/§12) is that this
+    /// equality is **not** general: 14 of their 82 roster stations are also idiom
+    /// routine entries, and on such a station the station hook counts routine
+    /// *entries* while the body leaves one bus access per inner iteration
+    /// (`ph$1d0b7`: 2,944 entries against 41,216 bus reads). On these three bands
+    /// the load station is not such a station, and this field is how that claim
+    /// stays checked instead of assumed.
+    pub writes_at_load_station: u32,
+    /// Bus writes at the load station that no load row accounts for: the bus saw
+    /// the station run, the station leg has nothing to show for it. The
+    /// contrapositive direction of [`LoadLawReport::store_not_immediate`].
+    pub stores_without_load: u32,
     /// Loads whose angle is zero because the index is zero.
     pub theta_zero_no_index: u32,
     /// Loads whose angle is zero because the table entry is zero.
@@ -638,6 +654,20 @@ pub fn load_law_report(channel: &BindChannel) -> LoadLawReport {
     let mut seen_index = [false; TABLE_LEN];
     let mut seen_nibble = [false; TABLE_LEN];
     for (position, event) in channel.events.iter().enumerate() {
+        // The write leg first, so a station run with no load row is counted
+        // rather than skipped by the `Load` filter below.
+        if let BindEvent::Write(write) = event {
+            if write.ip == channel.meta.load_ip {
+                report.writes_at_load_station += 1;
+                let preceded_by_load = matches!(
+                    position.checked_sub(1).and_then(|p| channel.events.get(p)),
+                    Some(BindEvent::Load(_))
+                );
+                if !preceded_by_load {
+                    report.stores_without_load += 1;
+                }
+            }
+        }
         let BindEvent::Load(load) = event else {
             continue;
         };
