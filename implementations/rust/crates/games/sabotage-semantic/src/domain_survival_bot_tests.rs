@@ -65,8 +65,8 @@ use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
 use crate::domain_title_screen_tests::{off_screen_of, OffScreenAxis, TextAxis};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
-    text_line_addr, Bcd16, DomainSnapshot, Game, GunInput, LateEntryInput, RestartInput,
-    RestartOutcome, OFF_SCREEN_BYTES, TEXT_COLS,
+    restart_late_entry, text_line_addr, Bcd16, DomainSnapshot, Game, GunInput, LateEntryInput,
+    RestartInput, RestartOutcome, OFF_SCREEN_BYTES, TEXT_COLS,
 };
 
 /// The gun's screen position: the walker boundary sits at ground columns 16/21
@@ -1776,8 +1776,10 @@ pub(crate) fn bot_life_to_death(
 
 /// Death to parked key loop to steer key to restart frame, with the gate's
 /// assertions: the parked passes hold the page and the printout still; the
-/// registers at `$40DD` are read from the machine and handed to the domain,
-/// not assumed; the restarted session lands on the machine's fresh page with
+/// registers at `$40DD` are read from the machine — ★【P134a】 as a **witness**, not as
+/// an input: the domain derives that pair from its own state
+/// ([`restart_late_entry`]) and the two are compared, on every death of every band;
+/// the restarted session lands on the machine's fresh page with
 /// the fields open. Returns the frame after the restart frame.
 ///
 /// 【P121a】`latch` is a parameter because this boundary presses a key of its own
@@ -1878,18 +1880,29 @@ pub(crate) fn cross_the_boundary(
         (0xFF, 0x34),
         "seed {seed:#06x}: the `$40DD` latch moved at this boundary"
     );
-    let outcome = game.restart_frame(
+    // ★【P134a】The domain restarts itself here: the pair it enters `$40DD` with is
+    // **derived from the session's own state**, and the board's registers — read above,
+    // and never fed in — are what it is checked against. Before this line every band in
+    // this ledger handed the machine's registers to the domain, so the latch was a copied
+    // constant; from here every death of every band is a board witness that the
+    // derivation is the machine's own value.
+    let outcome = game.restart_after_death(
         RestartInput {
             keyboard: 0xd9,
             paddle_counts: [0, 0],
         },
-        late,
         quiet_input(),
     );
     assert_eq!(
         outcome,
         RestartOutcome::Restarted,
         "seed {seed:#06x}: the domain did not restart with the board"
+    );
+    assert_eq!(
+        restart_late_entry(game.snapshot()),
+        late,
+        "seed {seed:#06x}: the domain derived {:?} for `$40DD` while the board sat there with          {late:?} — the derivation is what runs on every death of every band now, so this is          the witness that keeps it honest",
+        restart_late_entry(game.snapshot())
     );
     let spkr_delta = m.bus.spkr - spkr_before;
     let predicted = game

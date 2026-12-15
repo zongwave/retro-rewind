@@ -246,6 +246,47 @@ fn restart_inner(
     RestartOutcome::Restarted
 }
 
+/// ★【P134a】The X the reload tail hands the late-entry header at `$40DD`.
+///
+/// Measured mid-frame on **every** restart boundary of both ride seeds
+/// (`domain_game_restart_tests` reads the same 46 instructions with `X=$FF` each time,
+/// and `cross_the_boundary` pins it on every death of every band), and the value the
+/// standalone replay has always had to be **handed** as part of its latch. The reason a
+/// caller can stop reading it off a CPU is that the domain already models what it
+/// belongs to: the header's first instruction is `INX`, and the restart leaves
+/// [`DomainSnapshot::difficulty`] at 0 — so this byte is exactly one below the
+/// difficulty the restart leaves behind, which is what [`restart_late_entry`] checks
+/// rather than assumes.
+pub const RESTART_LATE_ENTRY_X: u8 = 0xff;
+
+/// ★【P134a】Derive the late-entry latch from the session's **own** state, so that restarting
+/// a game is no longer an operation that requires a 6502 to be standing next to it.
+///
+/// Every caller of [`crate::Game::restart_frame`] had to arrive holding the X and A
+/// registers of a live CPU: the harness read them mid-frame at `$40DD` and handed them
+/// over, so the pair was a measured latch (the replay's `LATE_ENTRY_LATCH = { x: $FF,
+/// a: $34 }`) rather than something the model could produce. Both halves are already
+/// the domain's own business:
+///
+/// * **X** is [`RESTART_LATE_ENTRY_X`]; its doc says why it is one below the difficulty
+///   the restart stores.
+/// * **A** is the **last** `read_paddle` of the calibration pair at `$4094-$40A9`, which
+///   [`restart_inner`] stores into [`DomainSnapshot::paddle_prev`] — paddle 1, because
+///   the tail reads paddle 0 first and paddle 1 second, and `A` keeps the second
+///   reading. That is the same byte 【P131a】 found arming the drop budget on 18 of 18
+///   crossings: at a resting paddle it is `read_paddle_value(0)` = `$34`, and the
+///   restart's `$40E1` store is what makes it the new wave's first drop budget.
+///
+/// Read it **after** the restart step (that is when the calibration pair exists), which
+/// is how [`crate::Game::restart_after_death`] uses it.
+#[must_use]
+pub fn restart_late_entry(snapshot: &DomainSnapshot) -> LateEntryInput {
+    LateEntryInput {
+        x: RESTART_LATE_ENTRY_X,
+        a: snapshot.paddle_prev[1],
+    }
+}
+
 /// What the late-entry header consumes: the X and A register values at
 /// `$40DD` entry. The restart tail leaves X=`$FF` and A = the last
 /// `read_paddle` result; the difficulty-progression path leaves

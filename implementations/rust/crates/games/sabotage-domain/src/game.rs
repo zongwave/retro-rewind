@@ -37,6 +37,7 @@
 use crate::clock::{tick_with_screen, update_game_with_screen, FrameSound, PageFrame};
 use crate::flier_art::{flier_bitmaps, flier_leg_arts};
 use crate::input::GunInput;
+use crate::restart::restart_late_entry;
 use crate::restart::{
     late_entry_step, restart_step_with_page, LateEntryInput, RestartInput, RestartOutcome,
 };
@@ -335,7 +336,9 @@ impl Game {
     /// caller reproducing a machine run supplies the measured values, and they do
     /// not change from one restart to the next: `domain_game_restart_tests`
     /// measures the latch mid-frame on every restart of two seeds and reads the
-    /// same 46 instructions with `X=$FF`/`A=$34` each time.
+    /// same 46 instructions with `X=$FF`/`A=$34` each time. ★【P134a】A caller that is not
+    /// reproducing a machine run — which is what the 去模拟器 end state is about — reaches for
+    /// [`Game::restart_after_death`] instead and lets the session derive that pair itself.
     ///
     /// A pass that accepts no steer key returns [`RestartOutcome::StillWaiting`]
     /// and runs nothing after the key loop, because the machine does not: the
@@ -350,6 +353,40 @@ impl Game {
         if outcome != RestartOutcome::Restarted {
             return outcome;
         }
+        self.finish_restart(late, input)
+    }
+
+    /// ★【P134a】The restart a **player** can be given: the same restart frame as
+    /// [`Game::restart_frame`], but with the late-entry latch derived from the session's
+    /// own state ([`restart_late_entry`]) instead of handed in by a caller who read it off
+    /// a live 6502.
+    ///
+    /// This is the seam the 去模拟器 end state needs, because it is the last place in the
+    /// public API where restarting a game required CPU registers: [`Game::tick`] already
+    /// takes nothing but [`GunInput`], and the flier art has been domain-owned since
+    /// P77r. After this call a session is a program again — attract, play, die, restart,
+    /// play — with no emulator behind it. The pair it derives is the measured latch
+    /// (`{ x: $FF, a: $34 }` at a resting paddle), and `domain_game_restart_tests`
+    /// witnesses that deriving it and handing it produce one and the same session, while
+    /// `cross_the_boundary` checks the derivation against the board's own registers on
+    /// every death of every band.
+    pub fn restart_after_death(
+        &mut self,
+        restart: RestartInput,
+        input: GunInput,
+    ) -> RestartOutcome {
+        let outcome = restart_step_with_page(&mut self.snapshot, restart, &mut self.page);
+        if outcome != RestartOutcome::Restarted {
+            return outcome;
+        }
+        let late = restart_late_entry(&self.snapshot);
+        self.finish_restart(late, input)
+    }
+
+    /// The half of a restart that runs once the key loop has accepted a steer key: the
+    /// late-entry header, then the frame body — with no frame head, which is the machine's
+    /// shape (see [`Game::restart_frame`]).
+    fn finish_restart(&mut self, late: LateEntryInput, input: GunInput) -> RestartOutcome {
         late_entry_step(&mut self.snapshot, late);
         let bitmaps = flier_bitmaps(&self.snapshot.fliers);
         let legs = flier_leg_arts(&self.snapshot.fliers);
@@ -359,7 +396,7 @@ impl Game {
             &mut frame,
             input,
         ));
-        outcome
+        RestartOutcome::Restarted
     }
 
     /// The speaker axis of the last frame body this session ran.

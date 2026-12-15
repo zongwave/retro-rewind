@@ -47,8 +47,8 @@ pub use input::{
     TurretInputWorld,
 };
 pub use restart::{
-    late_entry_step, restart_step, restart_step_with_page, LateEntryInput, RestartInput,
-    RestartOutcome,
+    late_entry_step, restart_late_entry, restart_step, restart_step_with_page, LateEntryInput,
+    RestartInput, RestartOutcome, RESTART_LATE_ENTRY_X,
 };
 pub use rules::{
     add_score, adjust_gun_angle, bomb_drop_gate_open, flier_create_gate_open, gun_turn_step,

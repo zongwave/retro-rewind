@@ -90,11 +90,13 @@
 //!   and this file inherits that limit.
 
 use crate::domain_ground_band_tests::page_of;
+use crate::domain_opening_tests::domain_opening_seeded;
 use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, quiet_input, seed_bomber_wave};
 use crate::domain_title_screen_tests::TextAxis;
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
-    Bcd16, DomainSnapshot, Game, LateEntryInput, RestartInput, RestartOutcome, Screen,
+    read_paddle_value, restart_late_entry, Bcd16, DomainSnapshot, Game, LateEntryInput,
+    RestartInput, RestartOutcome, Screen, RESTART_LATE_ENTRY_X,
 };
 
 const SEEDS: [u32; 2] = [0, 2];
@@ -1237,3 +1239,202 @@ fn pinned_boundary(seed: u32, pins: &[u32; 5], cursor: u8) -> (SemanticMachine, 
     let game = Game::new(snapshot, page);
     (m, game)
 }
+
+/// ★【P134a】Restarting a game **without a 6502 standing next to it**.
+///
+/// Until this batch every caller of a restart had to arrive holding the X and A registers
+/// of a live CPU: the harness stopped the board mid-restart at `$40DD`, read the two
+/// registers, and handed them over — that measured pair is [`LATE_ENTRY_X`]/[`LATE_ENTRY_A`],
+/// and it is what every ride in this file has been fed. A model you cannot restart without
+/// wiring an emulator to it is not yet a game, so this batch asks the smaller question the
+/// 去模拟器 end state turns on: **can the session produce that pair from its own state?**
+///
+/// There is no board in this test. Two identical machine-free sessions — `domain_opening_seeded`
+/// plus [`Game::warm_init`], the same pair 【P132a】 rode without a board — are walked to a death
+/// with the phase seam, and each is then restarted with the *same* device bytes:
+///
+/// * the **derived** session gets [`Game::restart_after_death`], which asks
+///   [`crate::restart::restart_late_entry`] what the reload tail left in X and A;
+/// * the **handed** session gets [`Game::restart_frame`] with the measured latch, i.e. the
+///   behaviour this file has pinned for fifty-odd batches.
+///
+/// Both halves of the derivation are pinned against the session's own bytes rather than
+/// assumed: [`RESTART_LATE_ENTRY_X`] is exactly one below the difficulty the restart leaves
+/// (the header's first instruction is `INX`), and the A the restart stores as the new wave's
+/// first drop budget is 【P131a】's arming byte — `read_paddle_value(0)`, the last reading of the
+/// `$4094-$40A9` calibration pair, which the restart keeps in the snapshot.
+///
+/// What this does **not** prove: that the derivation matches a *board* — that is
+/// [`crate::domain_survival_bot_tests::cross_the_boundary`], which now cross-checks the derived
+/// pair against the machine's own registers on every death of every band; and a paddle that is
+/// not resting, where the A half stops being `read_paddle_value(0)` by construction of the
+/// calibration pair.
+#[test]
+fn a_restart_needs_no_cpu_registers() {
+    let mut derived = domain_opening_seeded(Bcd16::new(0x34, 0x12), 0x8ACE);
+    let mut handed = domain_opening_seeded(Bcd16::new(0x34, 0x12), 0x8ACE);
+    derived.warm_init();
+    handed.warm_init();
+    assert_eq!(
+        diff_fields(derived.snapshot(), handed.snapshot()),
+        Vec::<String>::new(),
+        "two machine-free openings on one seed must be identical before the restart, or the \
+         comparison below proves nothing"
+    );
+
+    // Walk to a death with no board: the phase seam 【P132a】 used, nothing else. Both
+    // sessions keep their own drop budget, so this is that batch's *control* shape, which
+    // died on frame 【RELEASE_WINDOW_TICKS】 — the same world, reached here twice.
+    let mut ticks = 0u32;
+    while ticks < DEATH_TICK_CAP {
+        if derived.snapshot().restart_pending {
+            break;
+        }
+        derived.park_bomber_phase(1);
+        handed.park_bomber_phase(1);
+        derived.tick(quiet_input());
+        handed.tick(quiet_input());
+        ticks += 1;
+    }
+    assert!(
+        derived.snapshot().restart_pending,
+        "no death inside {DEATH_TICK_CAP} machine-free ticks — the ride changed shape, so the \
+         restart below is not the one this witness was written against"
+    );
+    assert_eq!(
+        ticks, DEATH_TICK_8ACE,
+        "the machine-free session died on tick {ticks} instead of {DEATH_TICK_8ACE} — the death \
+         this witness restarts is no longer 【P132a】's control death, and the pins after it \
+         describe a different world"
+    );
+    assert!(
+        handed.snapshot().restart_pending,
+        "the two machine-free sessions diverged before either died"
+    );
+
+    // The key loop runs no frame body: a press the loop refuses must leave the session
+    // exactly where it was, page included, even through the new entry point.
+    let page_before = derived.page().page().to_vec();
+    let snapshot_before = derived.snapshot().clone();
+    assert_eq!(
+        derived.restart_after_death(
+            RestartInput {
+                keyboard: 0x00,
+                paddle_counts: [0, 0],
+            },
+            quiet_input(),
+        ),
+        RestartOutcome::StillWaiting,
+        "a pass with no strobed key must sit in the key loop"
+    );
+    assert_eq!(
+        derived.snapshot(),
+        &snapshot_before,
+        "a refused restart ran something after the key loop"
+    );
+    assert_eq!(
+        derived.page().page(),
+        page_before.as_slice(),
+        "a refused restart wrote to a page the machine leaves alone"
+    );
+
+    let derived_outcome = derived.restart_after_death(
+        RestartInput {
+            keyboard: STEER_KEY,
+            paddle_counts: [0, 0],
+        },
+        quiet_input(),
+    );
+    let handed_outcome = handed.restart_frame(
+        RestartInput {
+            keyboard: STEER_KEY,
+            paddle_counts: [0, 0],
+        },
+        LateEntryInput {
+            x: LATE_ENTRY_X,
+            a: LATE_ENTRY_A,
+        },
+        quiet_input(),
+    );
+    assert_eq!(
+        (derived_outcome, handed_outcome),
+        (RestartOutcome::Restarted, RestartOutcome::Restarted),
+        "one of the two restart paths stopped restarting: derived {derived_outcome:?}, handed \
+         {handed_outcome:?}"
+    );
+
+    // ★The two halves of the derivation, read off the restarted session.
+    assert_eq!(
+        restart_late_entry(derived.snapshot()),
+        LateEntryInput {
+            x: RESTART_LATE_ENTRY_X,
+            a: read_paddle_value(0),
+        },
+        "the session's own state no longer yields the measured latch — X should be \
+         {RESTART_LATE_ENTRY_X:#04X} and A should be the resting paddle reading \
+         {:#04X}",
+        read_paddle_value(0)
+    );
+    assert_eq!(
+        RESTART_LATE_ENTRY_X.wrapping_add(1),
+        derived.snapshot().difficulty,
+        "X is supposed to be one below the difficulty the late entry stores (the header opens \
+         with INX): the constant says {}, the session read {}",
+        RESTART_LATE_ENTRY_X.wrapping_add(1),
+        derived.snapshot().difficulty
+    );
+    assert_eq!(
+        derived.snapshot().bomb_drop_counter,
+        read_paddle_value(0),
+        "the restart's `$40E1` store is what arms a new wave's first drop budget (【P131a】: 52 \
+         on 18 of 18 crossings); the derived path left {:#04X} instead of {:#04X}",
+        derived.snapshot().bomb_drop_counter,
+        read_paddle_value(0)
+    );
+
+    // ★Derived vs handed: one and the same session, on the restart frame and for the
+    // whole ride after it.
+    let diffs = diff_fields(derived.snapshot(), handed.snapshot());
+    assert!(
+        diffs.is_empty(),
+        "deriving the latch opened the state against the measured latch: {diffs:?}"
+    );
+    assert_eq!(
+        derived.page().page(),
+        handed.page().page(),
+        "the derived restart painted a page the measured restart did not"
+    );
+    let mut frames = 0u32;
+    while frames < POST_RESTART_QUIET_FRAMES {
+        if derived.snapshot().restart_pending || handed.snapshot().restart_pending {
+            break;
+        }
+        derived.tick(quiet_input());
+        handed.tick(quiet_input());
+        frames += 1;
+        let diffs = diff_fields(derived.snapshot(), handed.snapshot());
+        assert!(
+            diffs.is_empty(),
+            "frame {frames} after the restart the two paths split: {diffs:?}"
+        );
+        assert_eq!(
+            derived.page().page(),
+            handed.page().page(),
+            "frame {frames} after the restart the two paths painted different pages"
+        );
+    }
+    assert_eq!(
+        frames, POST_RESTART_QUIET_FRAMES,
+        "the restarted machine-free ride died after {frames} frames instead of riding \
+         {POST_RESTART_QUIET_FRAMES} — shorten the pin, or say why the ride got shorter"
+    );
+}
+
+/// How long to walk the machine-free session looking for its death.
+const DEATH_TICK_CAP: u32 = 600;
+
+/// The tick 【P132a】's control session — same seed, same seam, budget left alone — died on.
+const DEATH_TICK_8ACE: u32 = 284;
+
+/// Frames ridden after the restart before the witness stops comparing.
+const POST_RESTART_QUIET_FRAMES: u32 = 300;
