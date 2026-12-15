@@ -45,13 +45,13 @@
 //!     input) are three different things and are never compared with each other.
 
 use double_dragon_ii::golden_audit::{
-    bit_frames_by_slot, calibre_findings, changed_frames, default_manifest_path,
+    bit_domain, bit_frames_by_slot, calibre_findings, changed_frames, default_manifest_path,
     frozen_coordinate_frames, gap_histogram, golden_field_keys, mev_frames, pad_bit_edges,
     pad_bit_frames, reconcile_axis_reads, resolve, runs_of_consecutive_frames, station_gap_delta,
     AxisFinding, AxisReading, AxisRequirement, AxisRows, ContractField, TickAxisCalibre, AXIS_BAND,
     AXIS_FIELD_CONTRACT, AXIS_OPEN_BAND_FROM, AXIS_REQUIREMENTS, CHANNELS, MOTION_GATE_BIT,
-    PAD_FLIP_BIT, SCAN_GATE_BIT, TICK_AXIS_AUTHORITY_FRAMES, TICK_AXIS_AUTHORITY_GAPS,
-    TICK_AXIS_AUTHORITY_RING_EVENTS, TICK_AXIS_AUTHORITY_SLOT_READS,
+    PAD_FLIP_BIT, SCAN_GATE_BIT, SCAN_GATE_BIT5, TICK_AXIS_AUTHORITY_FRAMES,
+    TICK_AXIS_AUTHORITY_GAPS, TICK_AXIS_AUTHORITY_RING_EVENTS, TICK_AXIS_AUTHORITY_SLOT_READS,
     TICK_AXIS_BOOT_PREFIX_LAST_FRAME, TICK_AXIS_CALIBRES, TICK_AXIS_JUMP_FRAMES,
     TICK_AXIS_JUMP_GAPS, TICK_AXIS_SPLIT_TICKS, TICK_AXIS_STATION_GAP_DELTA,
 };
@@ -1326,4 +1326,61 @@ fn non_authority(findings: &[AxisFinding]) -> Vec<String> {
         .filter(|finding| !is_authority(finding))
         .map(AxisFinding::describe)
         .collect()
+}
+
+/// P5c40 — the bit P5b92 poked has **no samples** on this band outside the rows
+/// the machine starts in.
+///
+/// The forensic line's bit-5 result is L3: a single-variable flip at
+/// `ph$0805A`, both directions, on `tape_fuzz_long` and `tape_advL4`. Neither tape
+/// has a golden here, so before accepting "we cannot check that" as an excuse this
+/// file measures the one band it does have: over 6,000 frames x 7 slots of the v2
+/// golden the frame-end `$003C,x` byte takes exactly four values, bit 5 is set on
+/// 28 samples, and all 28 fall in the four rows f0..f3 where **every** sampled byte
+/// of the row — all seven slots, `mflg`, `sflg`, `beat`, `st`, and `mode` — reads
+/// 0xFF, which is the value the emulated RAM resets to and not a value the original
+/// program wrote. Inside [`AXIS_BAND`] the count is zero. The v3 file gives the
+/// same reading, which is a second reader over the same machine rather than a
+/// second machine.
+///
+/// What this does **not** prove, and the reason it cannot refute anything:
+///   * it samples at **frame end**, after `frame()` returns, while the forensic
+///     reading is taken at the gate instruction inside the frame — a bit set
+///     briefly in between is invisible here. This is the same calibre caveat
+///     [`occ_bit7_is_collinear_with_the_slot_number`] carries for `pad`, and it is
+///     why the reading is quoted as "no samples on this band", never as "bit 5 is
+///     never set";
+///   * nothing about bit 5's meaning, writer, or behaviour on the two tapes the
+///     experiment ran on (`tests/intervention_audit.rs` section 8 files those
+///     readings as citations, and refuses to promote them);
+///   * nothing about bit 7, which the neighbouring test pins, nor about any other
+///     field of this byte: the four-value domain is `occ` alone.
+#[test]
+fn occ_bit5_never_leaves_the_reset_rows() {
+    let reading = bit_domain(&live().v2.rows, |row| row.occ, SCAN_GATE_BIT5, AXIS_BAND);
+    assert_eq!(
+        reading.values,
+        vec![0x00, 0x80, 0x81, 0xff],
+        "the whole byte domain of $003C,x on this band"
+    );
+    assert_eq!(reading.set_samples, 28, "bit-5 samples over 6000 frames");
+    assert_eq!(
+        reading.set_frames,
+        vec![0, 1, 2, 3],
+        "the frames carrying them"
+    );
+    assert_eq!(
+        reading.set_frames, reading.fill_frames,
+        "bit 5 appears exactly on the rows where every slot reads 0xFF, so there is \
+         no frame where bit 5 is a value the program chose"
+    );
+    assert_eq!(reading.set_in_band, 0, "zero bit-5 samples inside the band");
+    // Second reader: the v3 file, same machine, different field set.
+    let again = bit_domain(&live().v3.rows, |row| row.occ, SCAN_GATE_BIT5, AXIS_BAND);
+    assert_eq!(reading, again, "v2 and v3 must agree on $003C,x");
+    // And the bit this band *does* carry, so the reading above cannot be quietly
+    // re-pointed at another bit: bit 7 has samples inside the band, bit 5 has none.
+    let bit7 = bit_domain(&live().v2.rows, |row| row.occ, SCAN_GATE_BIT, AXIS_BAND);
+    assert!(bit7.set_in_band > 1_000, "bit 7 must stay measurable here");
+    assert_eq!(bit7.values, reading.values, "same byte, same domain");
 }

@@ -44,10 +44,12 @@
 //!   between channels of one file.
 
 use double_dragon_ii::golden_audit::{
-    intervention_contrast_findings, intervention_findings, replayed_pre_byte,
-    tape_channel_for_band, tapes_dir, BodyClass, ContrastFinding, ContrastRole,
-    InterventionContrast, InterventionFinding, InterventionLeg, CONTRAST_BANDS, DISPATCH_CHAINS,
-    INTERVENTION_CONTRASTS, INTERVENTION_LEGS,
+    gate_read_channel_for_tape, intervention_contrast_findings, intervention_findings,
+    replayed_pre_byte, scan_gate_bit5_findings, tape_channel_for_band, tapes_dir, Bit5Poke,
+    Bit5ScanSet, BodyClass, ContrastFinding, ContrastRole, InterventionContrast,
+    InterventionFinding, InterventionLeg, ScanGateBit5Finding, CONTRAST_BANDS, DISPATCH_CHAINS,
+    INTERVENTION_CONTRASTS, INTERVENTION_LEGS, SCAN_GATE_BIT5, SCAN_GATE_BIT5_SETS,
+    SCAN_GATE_BIT5_TAPES,
 };
 use double_dragon_ii::trace::{default_trace_v6_path, read_index_channel, IndexChannel};
 use std::sync::OnceLock;
@@ -868,4 +870,296 @@ fn a_window_count_off_the_roles_direction_reddens() {
         }],
         "a set leg opening nothing must be caught alone"
     );
+}
+
+// ---------------------------------------------------------------------------
+// Section 8 (P5c40): the bit-5 register — a citation that cannot be promoted,
+// checked against itself because there is nothing here to check it against.
+// ---------------------------------------------------------------------------
+
+/// The name a golden would have to arrive under before a bit-5 row could stop
+/// being a citation on the frame-golden side.
+fn bit5_golden_name(name: &str) -> bool {
+    let n = name.to_ascii_lowercase();
+    n.ends_with(".jsonl") && (n.contains("fuzz_long") || n.contains("advl4"))
+}
+
+/// Helper: one bit-5 leg's two bytes replaced, everything else kept.
+fn with_bit5_leg_bytes(tape: &str, id: &str, prior: u8, written: u8) -> Vec<Bit5ScanSet> {
+    SCAN_GATE_BIT5_SETS
+        .iter()
+        .map(|set| {
+            if set.tape != tape {
+                return *set;
+            }
+            let mut legs = set.legs;
+            for leg in legs.iter_mut() {
+                if leg.id == id {
+                    leg.prior = prior;
+                    leg.written = written;
+                }
+            }
+            Bit5ScanSet { legs, ..*set }
+        })
+        .collect()
+}
+
+/// The register as shipped: coherent, both tapes, two pokes apiece.
+///
+/// "Coherent" here means exactly one thing — the rows still tell one story
+/// ([`scan_gate_bit5_findings`] is empty). No byte in it was re-derived from a
+/// golden: see [`no_bit5_tape_has_a_gate_channel_and_the_directory_agrees`].
+#[test]
+fn the_bit5_register_ships_quiet_and_covers_both_tapes() {
+    assert!(
+        scan_gate_bit5_findings(SCAN_GATE_BIT5_SETS).is_empty(),
+        "baseline: {:?}",
+        scan_gate_bit5_findings(SCAN_GATE_BIT5_SETS)
+    );
+    let mut tapes: Vec<&str> = SCAN_GATE_BIT5_SETS.iter().map(|set| set.tape).collect();
+    let mut wanted: Vec<&str> = SCAN_GATE_BIT5_TAPES.to_vec();
+    tapes.sort_unstable();
+    wanted.sort_unstable();
+    assert_eq!(tapes, wanted, "the register's tape set");
+    for set in SCAN_GATE_BIT5_SETS {
+        assert_eq!(set.legs.len(), 2, "{} leg count", set.tape);
+        // Both directions are on every tape, so neither polarity is the only one
+        // this crate has ever recorded.
+        for poke in Bit5Poke::ALL {
+            assert!(
+                set.legs.iter().any(|leg| leg.poke == poke),
+                "{} has no {} leg",
+                set.tape,
+                poke.label()
+            );
+        }
+    }
+}
+
+/// The four case letters are pinned one by one, and every row keeps the two
+/// citations that bound its reach: §7 (writer unknown, no displacement read) and
+/// the divergence at the next beat. A row whose citation was trimmed to §4 alone
+/// would read as "bit 5 decides routing".
+#[test]
+fn bit5_ids_and_citations_are_pinned() {
+    let mut rows: Vec<(&str, Vec<&str>)> = SCAN_GATE_BIT5_SETS
+        .iter()
+        .map(|set| (set.tape, set.legs.iter().map(|leg| leg.id).collect()))
+        .collect();
+    rows.sort_unstable();
+    assert_eq!(
+        rows,
+        vec![
+            ("tape_advL4", vec!["B", "D"]),
+            ("tape_fuzz_long", vec!["A", "C"]),
+        ],
+        "the four cases P5b92 §4 ran"
+    );
+    for set in SCAN_GATE_BIT5_SETS {
+        assert!(
+            set.cites.contains("§7"),
+            "{} drops the reach caveat",
+            set.tape
+        );
+        assert!(
+            set.cites.contains("§6"),
+            "{} drops the control-flow citation",
+            set.tape
+        );
+        assert!(!set.writer_evidenced, "{} claims a writer", set.tape);
+        assert!(set.control_stream_identical);
+    }
+}
+
+/// Why these rows stay citations, measured two ways: the predicate says no tape
+/// has a gate-read channel, and the directory agrees that the only frame goldens
+/// in `tapes/` belong to `tape_play1` — the band where bit 5 never leaves the
+/// reset rows (`tests/tick_axis_audit.rs::occ_bit5_never_leaves_the_reset_rows`).
+///
+/// A golden for either tape turns the second half red. That is the intended
+/// retirement trigger for the frame-golden half only: even then the frame-end
+/// `occ` sample is not a gate read, so promoting a row still needs a channel
+/// hooked at `ph$0805A`, which is what `gate_read_channel_for_tape` exists to say.
+#[test]
+fn no_bit5_tape_has_a_gate_channel_and_the_directory_agrees() {
+    for tape in SCAN_GATE_BIT5_TAPES {
+        assert_eq!(
+            gate_read_channel_for_tape(tape),
+            None,
+            "{tape} must have no gate-read channel while its row is a citation"
+        );
+    }
+    let dir = tapes_dir();
+    let landed: Vec<String> = std::fs::read_dir(&dir)
+        .expect("tapes dir readable")
+        .filter_map(|entry| entry.ok())
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|name| bit5_golden_name(name))
+        .collect();
+    assert!(
+        landed.is_empty(),
+        "a golden for a bit-5 tape has landed ({landed:?}) in {}: the row is no \
+         longer beyond reach, and needs an explicit decision about the frame-end \
+         versus gate-read calibre before it is quoted as checked",
+        dir.display()
+    );
+    let goldens: Vec<String> = std::fs::read_dir(&dir)
+        .expect("tapes dir readable")
+        .filter_map(|entry| entry.ok())
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|name| name.starts_with("trace_") && name.ends_with(".jsonl"))
+        .collect();
+    assert!(!goldens.is_empty());
+    for name in &goldens {
+        assert!(
+            name.contains("play1"),
+            "{name} is a frame golden for a band other than play1, so the reach \
+             statement above needs re-measuring"
+        );
+    }
+    // The watchlist needs its own teeth: names such a golden would arrive under
+    // match, the recorder inputs for the same tapes do not.
+    for hypothetical in ["trace_fuzz_long_v6.jsonl", "trace_advL4_v2.jsonl"] {
+        assert!(
+            bit5_golden_name(hypothetical),
+            "watchlist misses {hypothetical}"
+        );
+    }
+    for live in [
+        "tape_advL4.json",
+        "tape_fuzz_long.json",
+        "trace_play1_v6.jsonl",
+    ] {
+        assert!(
+            !bit5_golden_name(live),
+            "watchlist would fire on {live}, which is not a new bit-5 golden"
+        );
+    }
+}
+
+/// What the four legs do and do not say, stated as data: bit 7 is held fixed
+/// (the xor is bit 5 alone), every leg's decision beat has `d == 0`, and no leg
+/// carries a transform reading. That is the whole reason this register is not a
+/// rule: the flip moves a route and a kernel **entry**, and the entry takes R-MOVE-1's
+/// proven early return, so nothing on screen moved.
+#[test]
+fn bit5_legs_move_bit5_alone_and_claim_no_displacement() {
+    for set in SCAN_GATE_BIT5_SETS {
+        for leg in &set.legs {
+            assert_eq!(
+                leg.prior ^ leg.written,
+                SCAN_GATE_BIT5,
+                "leg {} moved more than bit 5",
+                leg.id
+            );
+            assert_eq!(
+                leg.prior & 0x80,
+                leg.written & 0x80,
+                "leg {} moved bit 7, which is the other register's bit",
+                leg.id
+            );
+            assert_eq!(leg.distance_at_beat, 0, "leg {} has d > 0", leg.id);
+            assert!(
+                leg.transform_events.is_none(),
+                "leg {} claims a transform reading: this register has never read \
+                 what a flipped beat moved, so a leg that did belongs somewhere else",
+                leg.id
+            );
+            assert_eq!(leg.first_divergent_tick, leg.tick + 1);
+        }
+    }
+}
+
+/// A leg that wrote back the byte it found is caught twice over: the poke moved
+/// nothing, so its xor is not bit 5 alone, and its role label no longer matches the
+/// byte it wrote.
+#[test]
+fn a_bit5_leg_moving_more_than_the_bit_reddens() {
+    let findings = scan_gate_bit5_findings(&with_bit5_leg_bytes("tape_fuzz_long", "A", 0xa0, 0xa0));
+    assert!(
+        findings.contains(&ScanGateBit5Finding::Bit5NotTheOnlyDelta {
+            tape: "tape_fuzz_long",
+            id: "A",
+            xor: 0,
+        }),
+        "a leg that moved no bit at all must be caught: {findings:?}"
+    );
+    assert!(
+        findings.contains(&ScanGateBit5Finding::Bit5RoleMismatch {
+            tape: "tape_fuzz_long",
+            id: "A",
+            bit_set: true,
+        }),
+        "and a clear leg still carrying bit 5 must be caught with it: {findings:?}"
+    );
+    // The xor half on its own: a leg that clears bit 5 *and* bit 7 keeps a correct
+    // role label, so only the xor rule stands between it and a quiet row.
+    let both = scan_gate_bit5_findings(&with_bit5_leg_bytes("tape_fuzz_long", "A", 0xa0, 0x00));
+    assert_eq!(
+        both,
+        vec![ScanGateBit5Finding::Bit5NotTheOnlyDelta {
+            tape: "tape_fuzz_long",
+            id: "A",
+            xor: 0xa0,
+        }],
+        "bit 7 moved as well, and nothing else on the row disagrees: {both:?}"
+    );
+}
+
+/// The handle a leg predicts has to come from that band's base table. P5b92 §3 is
+/// explicit that the prediction is read off base observations rather than off a
+/// static `jsr $9E38` span scan (the P5b9 lesson), so a leg predicting a handle the
+/// table does not list has no source — and a kernel count that disagrees with the
+/// table's class is caught on its own.
+#[test]
+fn a_bit5_prediction_without_a_base_table_reddens() {
+    let mut rows = SCAN_GATE_BIT5_SETS.to_vec();
+    let row = rows
+        .iter_mut()
+        .find(|set| set.tape == "tape_fuzz_long")
+        .unwrap();
+    for leg in row.legs.iter_mut() {
+        leg.predicted_handle = 42;
+        leg.predicted_handle_rate = "h42 3/3";
+    }
+    let findings = scan_gate_bit5_findings(&rows);
+    assert_eq!(
+        findings.len(),
+        2,
+        "both legs of that tape only: {findings:?}"
+    );
+    for (id, delta) in [("A", 1isize), ("C", -1isize)] {
+        assert!(
+            findings.contains(&ScanGateBit5Finding::Bit5KernelAgainstTheTable {
+                tape: "tape_fuzz_long",
+                id,
+                handle: 42,
+                delta,
+            }),
+            "leg {id} predicting an unlisted handle must be caught: {findings:?}"
+        );
+    }
+}
+
+/// The polarity is the reading, so it is checked as a reading: bit 5 is a veto,
+/// and its two legs move the pass the opposite way round from a bit-7 leg. A
+/// future edit that "simplifies" the two registers into one expectation inverts
+/// all four legs, which is the single most expensive mistake available here.
+#[test]
+fn bit5_moves_the_pass_opposite_to_bit7() {
+    assert_eq!(Bit5Poke::Clear.owed_route_delta(), 1);
+    assert_eq!(Bit5Poke::Set.owed_route_delta(), -1);
+    assert_eq!(ContrastRole::Set.owed_window_delta(), 1);
+    assert_eq!(ContrastRole::Clear.owed_window_delta(), -1);
+    for set in SCAN_GATE_BIT5_SETS {
+        for leg in &set.legs {
+            let delta = leg.kernel_at_beat.1 as isize - leg.kernel_at_beat.0 as isize;
+            assert_eq!(
+                delta,
+                leg.poke.owed_route_delta(),
+                "leg {} must move route and kernel together",
+                leg.id
+            );
+        }
+    }
 }

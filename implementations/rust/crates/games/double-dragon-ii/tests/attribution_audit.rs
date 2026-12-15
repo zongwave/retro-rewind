@@ -1235,12 +1235,20 @@ fn no_rom_claim_is_a_document_copy() {
 
 /// The self-hosted exemption is counted: rows the ledger cites to itself are a
 /// known, pinned set, not a hole in the witness.
+///
+/// Three, as of P5c40. The third is the scan-ring row (`$8065`), whose prose lives
+/// in the bit-5 register in the same module that owns the ledger — nothing outside
+/// `golden_audit` quotes the dispatch `jsr`, because no channel here is hooked at
+/// the gate (`gate_read_channel_for_tape`). The row is `Recomputed`, not copied:
+/// the shape was re-derived with `tools/dis_span.js 0x08048-0x08078`, which is also
+/// what makes "bit 5 is a veto, bit 7 a permission" a ROM reading rather than a
+/// restatement of P5b92's table. Growing this number stays a deliberate edit.
 #[test]
 fn the_self_hosted_exemption_is_pinned() {
     let hosted = ledger_self_hosted_rows(ROM_CLAIMS, SNAPSHOT);
     assert_eq!(
         hosted.len(),
-        2,
+        3,
         "self-hosted rows grew: the ledger now vouches for {hosted:?} by citing itself"
     );
 }

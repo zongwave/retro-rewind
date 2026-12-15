@@ -1877,6 +1877,70 @@ pub fn bit_frames_by_slot(rows: &[AxisRow], field: SlotField, bit: u8) -> Vec<(u
         .collect()
 }
 
+/// Which byte values one per-slot field actually took, and where one bit of it
+/// ever appeared.
+///
+/// Deliberately a second reader next to [`bit_frames_by_slot`]: that one answers
+/// "how often is this bit set", which on `$003C,x` bit 5 answers "28 samples" and
+/// leaves the impression the bit is live state on this band. This one keeps the
+/// two facts that make the reading honest — the **domain** the byte took, and
+/// whether the set samples are the frames where the whole field reads 0xFF (the
+/// value the emulated RAM starts in, which no instruction of the original program
+/// wrote; the same origin P5b63 §3 names for `$0446,x`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BitDomainReading {
+    /// Distinct byte values the field took over the slice, ascending.
+    pub values: Vec<u8>,
+    /// `(frame, slot)` samples with `bit` set.
+    pub set_samples: usize,
+    /// Frames carrying at least one such sample, ascending.
+    pub set_frames: Vec<u64>,
+    /// Frames where **every** slot of the field read 0xFF.
+    pub fill_frames: Vec<u64>,
+    /// Samples with `bit` set inside `band`.
+    pub set_in_band: usize,
+}
+
+/// Measure [`BitDomainReading`] for one bit of one field over a slice of rows.
+pub fn bit_domain(
+    rows: &[AxisRow],
+    field: SlotField,
+    bit: u8,
+    band: (u64, u64),
+) -> BitDomainReading {
+    let mut values: BTreeSet<u8> = BTreeSet::new();
+    let mut set_samples = 0usize;
+    let mut set_in_band = 0usize;
+    let mut set_frames = Vec::new();
+    let mut fill_frames = Vec::new();
+    for row in rows {
+        let bytes = field(row);
+        let mut hits = 0usize;
+        for byte in bytes.iter() {
+            values.insert(*byte);
+            if *byte & bit != 0 {
+                hits += 1;
+            }
+        }
+        set_samples += hits;
+        if hits > 0 {
+            set_frames.push(row.frame);
+            if row.frame >= band.0 && row.frame <= band.1 {
+                set_in_band += hits;
+            }
+        }
+        if bytes.iter().all(|byte| *byte == 0xff) {
+            fill_frames.push(row.frame);
+        }
+    }
+    BitDomainReading {
+        values: values.into_iter().collect(),
+        set_samples,
+        set_frames,
+        fill_frames,
+        set_in_band,
+    }
+}
 /// Histogram of the gaps between consecutive frames of an increasing list: the
 /// quantity a candidate tick axis has to reproduce, next to its frame count.
 pub fn gap_histogram(frames: &[u64]) -> BTreeMap<u64, usize> {
@@ -6697,6 +6761,718 @@ pub fn intervention_contrast_findings(contrasts: &[InterventionContrast]) -> Vec
     findings
 }
 
+/// The bit P5b92 poked in `$003C,x`. **Not** [`SCAN_GATE_BIT`]: that one is the
+/// pass condition the [`INTERVENTION_LEGS`] register is about, and it lives at the
+/// `BPL` after the same load. Bit 5 is tested one instruction later, by
+/// `ph$0805F and #$20`, on a byte that already carries bit 7 — two bits of one
+/// byte, two different questions, and P5b92 keeps them apart by holding bit 7
+/// fixed in every leg (`prior` and `written` below both carry it).
+pub const SCAN_GATE_BIT5: u8 = 1 << 5;
+
+/// Which way a bit-5 leg moved that bit.
+///
+/// Named for what the leg **wrote**, never for what the gate owes: the two are
+/// opposite here, and a name that smuggled the outcome into the role would make
+/// the polarity finding in [`ScanGateBit5Finding::Bit5RouteAgainstTheBit`]
+/// unreachable.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Bit5Poke {
+    /// Bit 5 written 0 -> 1.
+    Set,
+    /// Bit 5 written 1 -> 0.
+    Clear,
+}
+
+impl Bit5Poke {
+    /// Both pokes, in the order a set lists them.
+    pub const ALL: [Bit5Poke; 2] = [Bit5Poke::Set, Bit5Poke::Clear];
+
+    /// Label a finding can name without formatting an enum.
+    pub const fn label(self) -> &'static str {
+        match self {
+            Bit5Poke::Set => "set",
+            Bit5Poke::Clear => "clear",
+        }
+    }
+
+    /// Whether the byte the leg wrote carries bit 5.
+    pub const fn bit_written(self) -> bool {
+        matches!(self, Bit5Poke::Set)
+    }
+
+    /// What the same-beat route count owes.
+    ///
+    /// **Opposite sign to [`ContrastRole::owed_window_delta`]**, on purpose: bit 5
+    /// is a veto in front of the handler table, so clearing it opens a pass
+    /// (P5b92 §4 legs A/B) and setting it closes one (legs C/D). Reusing the bit-7
+    /// expectation would invert all four legs, which is the mistake this register
+    /// exists to make impossible.
+    pub const fn owed_route_delta(self) -> isize {
+        match self {
+            Bit5Poke::Clear => 1,
+            Bit5Poke::Set => -1,
+        }
+    }
+}
+
+/// One bit-5 poke, as P5b92 §4 files it.
+///
+/// No field is recomputed by this crate — see [`SCAN_GATE_BIT5_SETS`] for why
+/// there is nothing here to recompute against.
+#[derive(Clone, Copy, Debug)]
+pub struct Bit5ScanLeg {
+    /// The forensic line's own case letter.
+    pub id: &'static str,
+    /// Which way the bit moved.
+    pub poke: Bit5Poke,
+    /// Slot whose `$003C,x` byte was written.
+    pub slot: usize,
+    /// Scan beat (`tk`), counted per slot-0 gate read.
+    pub tick: u64,
+    /// Video frame of that beat.
+    pub frame: u64,
+    /// Which gate read of that slot the poke rode (1-based, `gate.readIndex`).
+    pub gate_read_index: usize,
+    /// Byte the CPU actually read back before the poke.
+    pub prior: u8,
+    /// Byte the CPU read back after it.
+    pub written: u8,
+    /// That beat's route count for that slot, before and after.
+    pub routes_at_beat: (usize, usize),
+    /// Same for motion-kernel entries on that slot.
+    pub kernel_at_beat: (usize, usize),
+    /// Handler the base table predicts for the route that appears or disappears,
+    /// as `$43,slot & 0x7f`.
+    pub predicted_handle: u8,
+    /// That handle's base rate, quoted verbatim (`"h0 230/230"`), so the
+    /// prediction is visibly read off base observations and not off a static
+    /// `jsr $9E38` span scan — which is exactly the P5b9 lesson P5b92 §3 restates.
+    pub predicted_handle_rate: &'static str,
+    /// Events identical to the baseline before the poke (`C2`).
+    pub prefix_events_identical: usize,
+    /// Beat where the masked state fingerprint first diverges. `tick + 1` in all
+    /// four cases: the single-variable claim holds for the decision beat only.
+    pub first_divergent_tick: u64,
+    /// `$0316,slot` on the decision beat.
+    pub distance_at_beat: u8,
+    /// Coordinate-transform events the leg moved. `None` means **not read**, which
+    /// is different from zero: no leg in this register observed a displacement.
+    pub transform_events: Option<usize>,
+}
+
+/// One band's bit-5 experiment: base structure, the handle table that predicts it,
+/// the control flow, and the two pokes.
+#[derive(Clone, Copy, Debug)]
+pub struct Bit5ScanSet {
+    /// Tape name — never a band index. This crate's band numbering (0 play1,
+    /// 1 long, 2 advance_p1, 3 bot9) does not contain either tape, and reusing
+    /// those small integers for `tape_fuzz_long` / `tape_advL4` would put two
+    /// different numbering systems in one column.
+    pub tape: &'static str,
+    /// Frames the run was cut to (`--frames`).
+    pub frame_budget: u64,
+    /// Scan beats observed.
+    pub ticks: usize,
+    /// Gate reads at `ph$0805A`.
+    pub gate_reads: usize,
+    /// Gate reads with bit 7 set.
+    pub bit7_reads: usize,
+    /// Gate reads with bit 5 set.
+    pub bit5_reads: usize,
+    /// Passes reaching `ph$08063`.
+    pub passes: usize,
+    /// Routes issued.
+    pub routes: usize,
+    /// Motion-kernel entries.
+    pub kernel_entries: usize,
+    /// The only slot where bit 5 and bit 7 are set together naturally.
+    pub natural_bit5_slot: usize,
+    /// Handles whose routes carry a kernel entry in the same beat 100% of the time.
+    pub handles_with_kernel: &'static [u8],
+    /// ... and the handles that never carry one.
+    pub handles_without_kernel: &'static [u8],
+    /// Handles seen in both states. Zero is the whole point of the table.
+    pub mixed_handles: usize,
+    /// Distinct handles routed at all on this band.
+    pub routed_handles: usize,
+    /// Events in one control flow, whose stream was compared to its baseline.
+    pub control_stream_events: usize,
+    /// Whether that control flow was found identical to its baseline.
+    pub control_stream_identical: bool,
+    /// Whether the bit's **writer** was ever observed. False in the source, and a
+    /// finding if it ever reads true here: P5b92 wrote this bit, it did not catch
+    /// the original program writing it (§7 point 1), which is why no Rust condition
+    /// may read it.
+    pub writer_evidenced: bool,
+    /// The two pokes: one clearing, one setting.
+    pub legs: [Bit5ScanLeg; 2],
+    /// Document, section, and pin keys the row is copied from.
+    pub cites: &'static str,
+}
+
+/// The two bit-5 sets P5b92 ran, filed as citations.
+///
+/// Why this is a third register next to [`INTERVENTION_LEGS`] and
+/// [`INTERVENTION_CONTRASTS`], and not a row in either of them: both of those are
+/// about **bit 7 of the page-12 routing byte**, and their legs carry `low7`, a
+/// handler name, and a body class. A bit-5 leg has none of those — the handler is
+/// the *answer* here (it is what appears when the veto is lifted), the byte is
+/// `$003C,x`, and the gate is a different instruction. Filing it there would have
+/// meant inventing a `low7` and a handler for the leg itself.
+///
+/// Why the numbers stay citations rather than becoming measurements: this crate
+/// has no channel that samples `$003C,x` at the gate read on **any** tape
+/// ([`gate_read_channel_for_tape`]), and the frame-end golden it does have covers
+/// neither tape. P5c40 measured that gap instead of asserting it — see
+/// [`bit_domain`], whose reading on band 0 is that bit 5 is set on 28 samples and
+/// all 28 of them are the 0xFF the emulated RAM starts in, zero inside
+/// [`AXIS_BAND`]. So the honest statement is not "we could not check it" but "the
+/// bit the citation is about has no samples at all on the band this crate's model
+/// is differentially tested against".
+///
+/// What the register still buys, with no tape involved: the rows have to stay
+/// mutually coherent. `gate_reads == 7 * ticks`, `passes == routes`, the handle
+/// lists partitioning `routed_handles` with nothing mixed, and every leg's
+/// predicted handle having to appear in one of those two lists. An edit that
+/// copies one number and mistypes another reddens here even though nothing is
+/// re-derived from a golden.
+pub const SCAN_GATE_BIT5_SETS: &[Bit5ScanSet] = &[
+    Bit5ScanSet {
+        tape: "tape_fuzz_long",
+        frame_budget: 2_600,
+        ticks: 655,
+        gate_reads: 4_585,
+        bit7_reads: 1_571,
+        bit5_reads: 88,
+        passes: 1_483,
+        routes: 1_483,
+        kernel_entries: 715,
+        natural_bit5_slot: 6,
+        handles_with_kernel: &[0, 1, 2, 8, 19, 27, 34, 53],
+        handles_without_kernel: &[6, 13, 18, 20, 21, 25, 38, 45, 51, 57, 59, 75, 89],
+        mixed_handles: 0,
+        routed_handles: 21,
+        control_stream_events: 7_438,
+        control_stream_identical: true,
+        writer_evidenced: false,
+        legs: [
+            Bit5ScanLeg {
+                id: "A",
+                poke: Bit5Poke::Clear,
+                slot: 6,
+                tick: 546,
+                frame: 2_159,
+                gate_read_index: 547,
+                prior: 0xa0,
+                written: 0x80,
+                routes_at_beat: (0, 1),
+                kernel_at_beat: (0, 1),
+                predicted_handle: 0,
+                predicted_handle_rate: "h0 230/230",
+                prefix_events_identical: 6_404,
+                first_divergent_tick: 547,
+                distance_at_beat: 0,
+                transform_events: None,
+            },
+            Bit5ScanLeg {
+                id: "C",
+                poke: Bit5Poke::Set,
+                slot: 0,
+                tick: 115,
+                frame: 369,
+                gate_read_index: 116,
+                prior: 0x80,
+                written: 0xa0,
+                routes_at_beat: (1, 0),
+                kernel_at_beat: (1, 0),
+                predicted_handle: 0,
+                predicted_handle_rate: "h0 230/230",
+                prefix_events_identical: 1_036,
+                first_divergent_tick: 116,
+                distance_at_beat: 0,
+                transform_events: None,
+            },
+        ],
+        cites: "P5b92 §2 (C10 structure), §3 (handle table), §4 legs A and C, §5 \
+                (divergence at the next beat), §6 (control flow), §7 points 1-2 \
+                (writer unknown, no displacement read); pins A / C meta",
+    },
+    Bit5ScanSet {
+        tape: "tape_advL4",
+        frame_budget: 4_200,
+        ticks: 950,
+        gate_reads: 6_650,
+        bit7_reads: 2_257,
+        bit5_reads: 60,
+        passes: 2_197,
+        routes: 2_197,
+        kernel_entries: 1_461,
+        natural_bit5_slot: 6,
+        handles_with_kernel: &[0, 1, 2, 26, 27, 30, 31, 56],
+        handles_without_kernel: &[
+            18, 20, 21, 22, 23, 24, 25, 38, 45, 47, 49, 51, 61, 78, 79, 80, 87, 89, 127,
+        ],
+        mixed_handles: 0,
+        routed_handles: 27,
+        control_stream_events: 11_258,
+        control_stream_identical: true,
+        writer_evidenced: false,
+        legs: [
+            Bit5ScanLeg {
+                id: "B",
+                poke: Bit5Poke::Clear,
+                slot: 6,
+                tick: 641,
+                frame: 3_582,
+                gate_read_index: 642,
+                prior: 0xa0,
+                written: 0x80,
+                routes_at_beat: (0, 1),
+                kernel_at_beat: (0, 1),
+                predicted_handle: 0,
+                predicted_handle_rate: "h0 166/166",
+                prefix_events_identical: 7_861,
+                first_divergent_tick: 642,
+                distance_at_beat: 0,
+                transform_events: None,
+            },
+            Bit5ScanLeg {
+                id: "D",
+                poke: Bit5Poke::Set,
+                slot: 0,
+                tick: 115,
+                frame: 2_530,
+                gate_read_index: 116,
+                prior: 0x80,
+                written: 0xa0,
+                routes_at_beat: (1, 0),
+                kernel_at_beat: (1, 0),
+                predicted_handle: 0,
+                predicted_handle_rate: "h0 166/166",
+                prefix_events_identical: 1_036,
+                first_divergent_tick: 116,
+                distance_at_beat: 0,
+                transform_events: None,
+            },
+        ],
+        cites: "P5b92 §2, §3, §4 legs B and D, §5, §6, §7 points 1-2; the frame \
+                budget is 4200 of the tape's 11200, so P5b89's whole-band anchors do \
+                not apply to this row",
+    },
+];
+
+/// The tapes the bit-5 register must cover. P5b92's own acceptance step runs both,
+/// and the value of the pair is that the same poke moved the same way on both.
+pub const SCAN_GATE_BIT5_TAPES: [&str; 2] = ["tape_fuzz_long", "tape_advL4"];
+
+/// The channel, if any, this crate could re-derive a bit-5 leg from.
+///
+/// `None` for every tape, and that is a measured statement rather than a shrug:
+/// the only channel this crate has for `$003C,x` is the **frame-end** `occ` field
+/// of the `dd2-trace/v*` goldens, which samples once per frame after `frame()`
+/// returns. A gate read happens inside the frame, so a bit set briefly there is
+/// invisible — and on the one band such a golden exists (`tape_play1`) bit 5 is set
+/// on 28 samples, all of them the 0xFF reset fill of frames 0..3 and none inside
+/// [`AXIS_BAND`]. Two consequences, both intended:
+///
+///   * a bit-5 row can never be filed for band 0 — there is nothing to poke, which
+///     is why this register is keyed by tape name instead of joining
+///     [`INTERVENTION_CONTRASTS`]' band numbering;
+///   * if the forensic line ever lands a gate-read channel for one of these two
+///     tapes, this function should start returning it, and the row moves into the
+///     register whose bytes get checked.
+pub fn gate_read_channel_for_tape(tape: &str) -> Option<&'static str> {
+    let _ = tape;
+    None
+}
+
+/// One way the bit-5 register can be wrong.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ScanGateBit5Finding {
+    /// A set is filed for a tape nobody ran the experiment on.
+    Bit5UnknownTape {
+        /// Tape in the row.
+        tape: &'static str,
+    },
+    /// A tape P5b92 ran has no row. Dropping one quietly narrows the cross-tape
+    /// claim the citation makes.
+    Bit5TapeMissing {
+        /// Tape with no row.
+        tape: &'static str,
+    },
+    /// A set is missing one of its two pokes. With only a clear leg the bit looks
+    /// like a switch that can only open things; with only a set leg, the opposite.
+    Bit5PokeMissing {
+        /// Tape.
+        tape: &'static str,
+        /// Poke with no leg.
+        poke: &'static str,
+    },
+    /// A leg wrote a byte whose bit 5 contradicts its role.
+    Bit5RoleMismatch {
+        /// Tape.
+        tape: &'static str,
+        /// Case letter.
+        id: &'static str,
+        /// Bit 5 of the byte it actually wrote.
+        bit_set: bool,
+    },
+    /// A leg moved more than bit 5. The low seven bits of `$003C,x` and bit 7 are
+    /// not the leg's business: holding them fixed is what makes the beat readable
+    /// as single-variable (P5b92 §4, xor must be exactly `$20`).
+    Bit5NotTheOnlyDelta {
+        /// Tape.
+        tape: &'static str,
+        /// Case letter.
+        id: &'static str,
+        /// Exclusive-or of the two bytes.
+        xor: u8,
+    },
+    /// The beat's route count moved against the bit, or by the wrong amount.
+    Bit5RouteAgainstTheBit {
+        /// Tape.
+        tape: &'static str,
+        /// Case letter.
+        id: &'static str,
+        /// Before.
+        before: usize,
+        /// After.
+        after: usize,
+    },
+    /// The kernel count did not follow the route count the way the band's own
+    /// handle table says it must. A handle in the 100% list owes a kernel entry
+    /// with the route, a handle in the 0% list owes none, and a handle in neither
+    /// list means the leg's prediction has no source at all — which is the "guess
+    /// from a static span scan" move P5b92 §3 refuses.
+    Bit5KernelAgainstTheTable {
+        /// Tape.
+        tape: &'static str,
+        /// Case letter.
+        id: &'static str,
+        /// Handle the row predicts.
+        handle: u8,
+        /// Kernel delta actually filed.
+        delta: isize,
+    },
+    /// The published gate identity `gate_reads == 7 * ticks` no longer holds, so
+    /// the row no longer describes one gate read per slot per beat.
+    Bit5GateIdentityBroken {
+        /// Tape.
+        tape: &'static str,
+        /// Gate reads filed.
+        gate_reads: usize,
+        /// Seven times the beats filed.
+        expected: usize,
+    },
+    /// `ph$08063` passes and issued routes are no longer equal, which is P5b91's
+    /// branch-leg identity (`ph$08063 = JSR $8065 = passes = routes`).
+    Bit5PassRouteSplit {
+        /// Tape.
+        tape: &'static str,
+        /// Passes filed.
+        passes: usize,
+        /// Routes filed.
+        routes: usize,
+    },
+    /// A count that cannot be reached through the gate: more passes than reads with
+    /// bit 7 set, or more kernel entries than routes issued.
+    Bit5OrderingImpossible {
+        /// Tape.
+        tape: &'static str,
+        /// The pair that is out of order, as filed.
+        pair: &'static str,
+    },
+    /// The handle lists are not a partition of the routed handles, or something is
+    /// mixed. `mixed == 0` is the reading the register exists to carry: on these
+    /// two bands the beat's kernel entry is decided by the handle, not the slot.
+    Bit5HandleTableNotBipartite {
+        /// Tape.
+        tape: &'static str,
+        /// Mixed handles filed.
+        mixed: usize,
+        /// Handles the two lists cover.
+        listed: usize,
+        /// Handles the row says were routed.
+        routed: usize,
+    },
+    /// A leg has no isolated prefix, so nothing separates the poke from the run it
+    /// was taken out of.
+    Bit5NoPrefixIsolation {
+        /// Tape.
+        tape: &'static str,
+        /// Case letter.
+        id: &'static str,
+    },
+    /// The first divergent beat is not the beat after the decision. That is what
+    /// makes "single variable" a statement about one beat, and a row that loses it
+    /// would silently claim a wider isolation than P5b92 measured.
+    Bit5DivergenceNotTheNextBeat {
+        /// Tape.
+        tape: &'static str,
+        /// Case letter.
+        id: &'static str,
+        /// Decision beat.
+        tick: u64,
+        /// Beat filed as the first divergence.
+        divergent: u64,
+    },
+    /// A leg carries a non-zero distance and no transform reading: the case P5b92
+    /// has not produced yet (all four legs are `d == 0`, so the kernel took its
+    /// proven early return). A `d > 0` leg belongs here only once someone has read
+    /// what it moved.
+    Bit5DistanceWithoutTransform {
+        /// Tape.
+        tape: &'static str,
+        /// Case letter.
+        id: &'static str,
+        /// Distance filed.
+        distance: u8,
+    },
+    /// The register claims the bit's writer was observed. It was not: the run wrote
+    /// the bit, which is not the same evidence, and this is the field that keeps a
+    /// future reader from turning bit 5 into a Rust condition.
+    Bit5WriterFiledAsEvidenced {
+        /// Tape.
+        tape: &'static str,
+    },
+    /// The control flow's byte-identity claim was dropped, so nothing separates the
+    /// poke from its own instrumentation.
+    Bit5ControlNotProven {
+        /// Tape.
+        tape: &'static str,
+    },
+    /// A leg's quoted base rate names a different handle than the one the leg
+    /// predicts, so the prediction is copied from somewhere else.
+    Bit5RateNamesAnotherHandle {
+        /// Tape.
+        tape: &'static str,
+        /// Case letter.
+        id: &'static str,
+        /// Handle the leg predicts.
+        handle: u8,
+        /// Rate string on the row.
+        rate: &'static str,
+    },
+    /// A leg's gate-read ordinal is not `tick + 1`. That equality is C10's
+    /// "every slot gets one gate read per beat" read one slot at a time; a leg
+    /// where it fails is either mis-transcribed or is not riding a scan-ring read.
+    Bit5GateReadIndexOffBeat {
+        /// Tape.
+        tape: &'static str,
+        /// Case letter.
+        id: &'static str,
+        /// Scan beat.
+        tick: u64,
+        /// Gate-read ordinal filed.
+        gate_read_index: usize,
+    },
+    /// The clearing leg pokes a slot other than the one where bit 5 and bit 7 are
+    /// set together naturally. Clearing a bit that was never set there would make
+    /// the leg a second set leg in disguise, and the pair would stop being a
+    /// contrast (P5b91/P5b92 both measure that slot as 6, on both bands).
+    Bit5ClearOutsideNaturalSlot {
+        /// Tape.
+        tape: &'static str,
+        /// Slot the leg pokes.
+        slot: usize,
+        /// Slot the natural samples sit on.
+        natural: usize,
+    },
+    /// A set is filed for a tape this crate can now re-derive. Nothing is wrong
+    /// with the tape; the row is in the wrong register.
+    Bit5ChannelAvailable {
+        /// Tape.
+        tape: &'static str,
+    },
+}
+
+/// Check the bit-5 register against itself.
+///
+/// No tape is read: there is no channel to read
+/// ([`gate_read_channel_for_tape`]). What is checked is that the rows still tell
+/// one coherent story — both tapes, both pokes, one bit moved, the route and kernel
+/// counts moving with the bit and with the band's own handle table, the published
+/// gate identities intact, the control flow kept, the writer claim kept false, and
+/// no leg pretending to have seen a displacement.
+pub fn scan_gate_bit5_findings(sets: &[Bit5ScanSet]) -> Vec<ScanGateBit5Finding> {
+    let mut findings = Vec::new();
+    let mut seen: Vec<&str> = Vec::new();
+    for set in sets {
+        if !SCAN_GATE_BIT5_TAPES.contains(&set.tape) {
+            findings.push(ScanGateBit5Finding::Bit5UnknownTape { tape: set.tape });
+        }
+        if !seen.contains(&set.tape) {
+            seen.push(set.tape);
+        }
+        if gate_read_channel_for_tape(set.tape).is_some() {
+            findings.push(ScanGateBit5Finding::Bit5ChannelAvailable { tape: set.tape });
+        }
+        // Base structure: the identities P5b91/P5b92 published as C10.
+        let expected_reads = set.ticks.saturating_mul(7);
+        if set.gate_reads != expected_reads {
+            findings.push(ScanGateBit5Finding::Bit5GateIdentityBroken {
+                tape: set.tape,
+                gate_reads: set.gate_reads,
+                expected: expected_reads,
+            });
+        }
+        if set.passes != set.routes {
+            findings.push(ScanGateBit5Finding::Bit5PassRouteSplit {
+                tape: set.tape,
+                passes: set.passes,
+                routes: set.routes,
+            });
+        }
+        if set.ticks == 0 || (set.ticks as u64) > set.frame_budget {
+            findings.push(ScanGateBit5Finding::Bit5OrderingImpossible {
+                tape: set.tape,
+                pair: "beats > frame budget",
+            });
+        }
+        for (pair, low, high) in [
+            ("bit7_reads < passes", set.bit7_reads, set.passes),
+            ("routes < kernel_entries", set.routes, set.kernel_entries),
+        ] {
+            if low < high {
+                findings.push(ScanGateBit5Finding::Bit5OrderingImpossible {
+                    tape: set.tape,
+                    pair,
+                });
+            }
+        }
+        if set.bit5_reads == 0 {
+            findings.push(ScanGateBit5Finding::Bit5OrderingImpossible {
+                tape: set.tape,
+                pair: "no natural bit-5 read",
+            });
+        }
+        // The handle table has to stay the bipartition the legs predict from.
+        let listed = set.handles_with_kernel.len() + set.handles_without_kernel.len();
+        let overlaps = set
+            .handles_with_kernel
+            .iter()
+            .any(|handle| set.handles_without_kernel.contains(handle));
+        if set.mixed_handles != 0 || overlaps || listed != set.routed_handles {
+            findings.push(ScanGateBit5Finding::Bit5HandleTableNotBipartite {
+                tape: set.tape,
+                mixed: set.mixed_handles,
+                listed,
+                routed: set.routed_handles,
+            });
+        }
+        if set.writer_evidenced {
+            findings.push(ScanGateBit5Finding::Bit5WriterFiledAsEvidenced { tape: set.tape });
+        }
+        if !set.control_stream_identical || set.control_stream_events == 0 {
+            findings.push(ScanGateBit5Finding::Bit5ControlNotProven { tape: set.tape });
+        }
+        // Legs.
+        for poke in Bit5Poke::ALL {
+            if !set.legs.iter().any(|leg| leg.poke == poke) {
+                findings.push(ScanGateBit5Finding::Bit5PokeMissing {
+                    tape: set.tape,
+                    poke: poke.label(),
+                });
+            }
+        }
+        for leg in &set.legs {
+            let bit_set = leg.written & SCAN_GATE_BIT5 != 0;
+            if bit_set != leg.poke.bit_written() {
+                findings.push(ScanGateBit5Finding::Bit5RoleMismatch {
+                    tape: set.tape,
+                    id: leg.id,
+                    bit_set,
+                });
+            }
+            let xor = leg.prior ^ leg.written;
+            if xor != SCAN_GATE_BIT5 {
+                findings.push(ScanGateBit5Finding::Bit5NotTheOnlyDelta {
+                    tape: set.tape,
+                    id: leg.id,
+                    xor,
+                });
+            }
+            let route_delta = leg.routes_at_beat.1 as isize - leg.routes_at_beat.0 as isize;
+            if route_delta != leg.poke.owed_route_delta() {
+                findings.push(ScanGateBit5Finding::Bit5RouteAgainstTheBit {
+                    tape: set.tape,
+                    id: leg.id,
+                    before: leg.routes_at_beat.0,
+                    after: leg.routes_at_beat.1,
+                });
+            }
+            let kernel_delta = leg.kernel_at_beat.1 as isize - leg.kernel_at_beat.0 as isize;
+            let owed = if set.handles_with_kernel.contains(&leg.predicted_handle) {
+                Some(route_delta)
+            } else if set.handles_without_kernel.contains(&leg.predicted_handle) {
+                Some(0)
+            } else {
+                None
+            };
+            if owed != Some(kernel_delta) {
+                findings.push(ScanGateBit5Finding::Bit5KernelAgainstTheTable {
+                    tape: set.tape,
+                    id: leg.id,
+                    handle: leg.predicted_handle,
+                    delta: kernel_delta,
+                });
+            }
+            if leg.prefix_events_identical == 0 {
+                findings.push(ScanGateBit5Finding::Bit5NoPrefixIsolation {
+                    tape: set.tape,
+                    id: leg.id,
+                });
+            }
+            if leg.first_divergent_tick != leg.tick + 1 {
+                findings.push(ScanGateBit5Finding::Bit5DivergenceNotTheNextBeat {
+                    tape: set.tape,
+                    id: leg.id,
+                    tick: leg.tick,
+                    divergent: leg.first_divergent_tick,
+                });
+            }
+            if leg.distance_at_beat != 0 && leg.transform_events.is_none() {
+                findings.push(ScanGateBit5Finding::Bit5DistanceWithoutTransform {
+                    tape: set.tape,
+                    id: leg.id,
+                    distance: leg.distance_at_beat,
+                });
+            }
+            if !leg
+                .predicted_handle_rate
+                .starts_with(&format!("h{} ", leg.predicted_handle))
+            {
+                findings.push(ScanGateBit5Finding::Bit5RateNamesAnotherHandle {
+                    tape: set.tape,
+                    id: leg.id,
+                    handle: leg.predicted_handle,
+                    rate: leg.predicted_handle_rate,
+                });
+            }
+            if leg.gate_read_index != leg.tick as usize + 1 {
+                findings.push(ScanGateBit5Finding::Bit5GateReadIndexOffBeat {
+                    tape: set.tape,
+                    id: leg.id,
+                    tick: leg.tick,
+                    gate_read_index: leg.gate_read_index,
+                });
+            }
+            if leg.poke == Bit5Poke::Clear && leg.slot != set.natural_bit5_slot {
+                findings.push(ScanGateBit5Finding::Bit5ClearOutsideNaturalSlot {
+                    tape: set.tape,
+                    slot: leg.slot,
+                    natural: set.natural_bit5_slot,
+                });
+            }
+        }
+    }
+    for tape in SCAN_GATE_BIT5_TAPES {
+        if !seen.contains(&tape) {
+            findings.push(ScanGateBit5Finding::Bit5TapeMissing { tape });
+        }
+    }
+    findings
+}
 /// One way the dispatch scope register can be wrong.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ScopeFinding {
@@ -7301,6 +8077,24 @@ pub const ROM_CLAIMS: &[RomClaim] = &[
         verdict: RomVerdict::Recomputed {
             tool: "tools/dis_span.js",
             range: "0x080ad-0x080ca, plus --scan 20 ad 80",
+        },
+    },
+    RomClaim {
+        tokens: &["$8065"],
+        page: "page 6",
+        station: "ph$08058..ph$0806d (the scan ring; ph$08065 is its jsr)",
+        machine_shape: "ldy #$0 / lda $003c,Y / bpl next / and #$20 / bne next / tya / pha / jsr \
+                        $80ad / pla / tay / next: iny / cpy #$7 / bcc back-to-the-load: one pass \
+                        issues exactly seven reads, Y never leaves 0..6, **bit 7 clear** skips the \
+                        slot and **bit 5 set** skips it too — bit 7 is a permission, bit 5 a veto, \
+                        which is why Bit5Poke::owed_route_delta and ContrastRole::owed_window_delta \
+                        carry opposite signs; the callee is the page-6 dispatcher the $80AD row \
+                        covers. Recomputed with the tool named below rather than copied out of \
+                        P5b91/P5b92's prose, per P5b69 §6 rule 19",
+        cited_in: "golden_audit",
+        verdict: RomVerdict::Recomputed {
+            tool: "tools/dis_span.js",
+            range: "0x08048-0x08078",
         },
     },
     RomClaim {

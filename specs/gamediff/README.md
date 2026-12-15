@@ -3652,3 +3652,75 @@ harness 纪律（沿用 P5c33 与取证线 P5b62 的教训）：还原只用 `co
 
 - `cargo fmt` 干净；`cargo clippy --all-targets -- -D warnings` 0 条；`cargo test -p double-dragon-ii` **489 passed／0 failed／1 ignored／25 套件**＝与 P5c38 **同数**（本批零新增测试条数：落地物是一行寄存器行＋一条被钉死的既有腿，没有新测试目标）。电池 12→14 格：**BASE=1／CAUGHT=12／SILENT=2（M10 恒等改写、M12 无牙登记）／MISSED=0／BAD=0**。
 - 不证明：调用者分类（golden 无此字段）；`stale_steps_closed == 0` 是法则；bit5 的任何语义；29／69／7 里哪条对；带 1/2/3（`tapes/` 里没有 golden）；`triple_jsr_9fbf` 那批站点的行为（0 引用，只登记其存在）。
+
+## P5c40（领域线）bit5 的 L3 到了，但它**落不进我这台机器**：登记成引用档 `SCAN_GATE_BIT5_SETS`，而"落不进"是量出来的，不是申辩（2026-12-15；**零规则落地**：不命名 `R-MOVE-2/3`、`Game::tick()` 不接调度或相位、`R-MOVE-1`／`R-PARAM-1`／`R-FACE-1`／`R-DIST-1`／`R-LOAD-1` 断言一字未改、`implementations/js/**` 只读、sabotage 零改动零 stage）
+
+一句话：取证线 P5b92 把 `$003C,x` bit5 做到了 L3（正反两向×两条带、Δ拍数=0、ctrl 写回原值的流与基线逐条相同）。P5c39 §⑤ 说过"等 P5b92 的 L3 再谈登记"，这批就是那次登记——但登记的**主体不是那条结论，而是它的射程**：本 crate 唯一能读的 `$003C,x` 是帧末采样，而在钉住模型的那条带（band 0 = `tape_play1`）上，bit5 的 28 个样本**全部**落在开机前四帧的 `0xFF` 里，`AXIS_BAND` 内为 0。⇒ 任何以 bit5 为条件的领域规则在我这里**连一次可证伪的差分都跑不出来**。
+
+### ① 为什么是第三个寄存器，而不是往 `INTERVENTION_LEGS`／`INTERVENTION_CONTRASTS` 里塞一行
+
+| 既有两档的形状 | bit5 这条腿的实际情况 |
+|---|---|
+| `band: usize`（0 play1／1 long／2 advance_p1／3 bot9） | 腿跑在 `tape_fuzz_long`／`tape_advL4` 上，**不在我这四个号里** ⇒ 新档按 **tape 名**登记，不复用那三个小整数 |
+| `low7: u8`＋`handler: &str`＋`body: BodyClass` | bit5 腿没有 `low7` 可填：句柄是这次实验的**答案**（清掉否决位之后冒出哪条路由），不是腿的输入 ⇒ 硬填＝伪造字段 |
+| 极性 `ContrastRole::owed_window_delta`：置位⇒开窗 | bit5 **反极性**（置位⇒关掉），复用同一把期望会把四条腿全翻错 |
+
+⇒ 新档 `SCAN_GATE_BIT5_SETS`（两条带 × 各两腿 `Bit5Poke::{Set,Clear}`），配 `scan_gate_bit5_findings`。**没有**新建任何消费它的模型类型：位5 不进 Rust 条件，这条纪律下面③④两处钉死。
+
+### ② 现算：钉住模型的那条带上，bit5 只存在于"机器还没开始跑"的行里
+
+新量具＝`golden_audit::bit_domain`（与既有 `bit_frames_by_slot` 并列的第二个读者：后者问"这位置起多少帧"，前者问**整个字节取过哪些值**、以及置起的样本是不是"整格 0xFF"那些行）。读数（`tapes/trace_play1_v2.jsonl`，6000 帧 × 7 槽＝42,000 个样本）：
+
+| 读数 | 值 |
+|---|---|
+| `$003C,x` 整字节值域 | **恰好 4 个**：`0x00` 30,410／`0x80` 5,980／`0x81` 5,582／`0xFF` 28 |
+| bit5 置起的样本 | **28**＝帧 f0/f1/f2/f3 × 7 槽 |
+| 这 28 笔所在行的样子 | 该行**每一个**采样字节都是 `0xFF`：七槽 `occ`＋`mflg`＋`sflg`＋`beat`＋`st`＋`mode` 同值 ⇒ 是模拟器 RAM 的复位值（`memory.js fill(0xff,…,0x2000)`，与 P5b63 §3 给 `$0446,x` 初值 0xFF 的来路同一条），不是程序写的值 |
+| `AXIS_BAND`（f3227..5599）内 bit5 样本 | **0**（同窗口 bit7 样本 7,119／16,611 ⇒ 这条量具对该字节并不瞎） |
+| 第二个读者 | v3 文件同读数逐字段相等（同一台机器的两份采样件，不是两台机器） |
+
+**口径警告（比读数更要紧）**：`occ` 采在 `ours.frame()` **返回之后**，取证线的读数采在 `ph$0805A` 那条指令**执行之前**。所以这条现算**不能**反驳他们在 fuzz_long／advL4 上量到的 88／60 笔门读，只能说"我这带的帧末采样里没有它"——与 `tests/tick_axis_audit.rs` 对 `pad` 位早已写明的那条帧末口径限制同族。测试 `occ_bit5_never_leaves_the_reset_rows` 把上面五行全钉住。
+
+### ③ 顺带把扫描环现算了一遍（新 `ROM_CLAIMS` 行 `$8065`）
+
+引用他们的分支计数之前，先按 P5b69 §6 第 19 条自己反汇编一次（`node tools/dis_span.js 0x08048-0x08078`，只读现算）：
+
+```
+ph$08058  ldy #$0
+ph$0805a  lda $003c,Y        <- 门读（= 取证线的干预落点）
+ph$0805d  bpl ph$806a        <- bit7 **清** ⇒ 跳过该槽
+ph$0805f  and #$20
+ph$08061  bne ph$806a        <- bit5 **置** ⇒ 同样跳过该槽
+ph$08063  tya / ph$08064 pha
+ph$08065  jsr $80ad          <- 派发进页 6 的 handler 体（既有行 $80AD 覆盖被调方）
+ph$08068  pla / ph$08069 tay
+ph$0806a  iny / cpy #$7 / bcc ph$0805a
+```
+
+三条他们以计数形式发表的东西，在 ROM 层各有**静态理由**：每拍恰 7 次门读（`Y=0..6` 循环体，故 `gate_reads == 7×ticks`、`Y` 越界 0）；`ph$08063` 执行数＝放行数＝路由数（体内一条 `jsr`）；**bit7 是许可、bit5 是否决**（两条分支朝同一处跳，条件相反）⇒ 我档里 `Bit5Poke::owed_route_delta` 与 `ContrastRole::owed_window_delta` 反号这件事，现在是 ROM 读数而不是措辞。
+该行的 `verdict = Recomputed{tools/dis_span.js, 0x08048-0x08078}`；因为引它的那段散文与 ledger 同在一个模块，**ledger 的 self-hosted 豁免从 2 抬到 3**（`the_self_hosted_exemption_is_pinned` 的钉值，改动写在测试注释里，抬号本身仍是一次显式编辑）。
+
+### ④ 引用档装了什么、**故意**不装什么
+
+- 装：两带 base 结构（拍数／门读／bit7、bit5 读数／放行／路由／内核入口）、句柄→同拍内核二分表（100% 表＋0% 表＋混合数 0＋被路由句柄数）、ctrl 流事件数与"逐条相同"、两腿的 (帧, 拍, 门读序, 前值, 后值, 当拍路由前后, 当拍内核前后, 干预前逐条相同的事件数, 首个发散拍, 当拍 d)。
+- **故意不装全带 Δ**（A +27/+27/+27、C −288/−288 而内核 **+31**、D −412/−412/−254）：他们自己写明这些是"一次翻位之后机器整条走岔"，**任何留在档里的聚合数都会被下游读成闸门效果量**。要引就引文档 §5，档里没有可引的聚合字段。
+- 恒等自校（`scan_gate_bit5_findings` 十二条腿，全部不读任何 tape）：`gate_reads==7×ticks`、`passes==routes`、`bit7_reads≥passes`、`routes≥kernel_entries`、`bit5_reads>0`、拍数≤帧预算、句柄表是不含混合的**划分**（两表不相交且并起来＝被路由数）、每腿预测句柄必须落在某一张表里（否则该预测"无来源"——这正是 P5b92 §3 拒绝"拿静态 span 扫描猜 M"的那条）、门读序==拍+1、清位腿必须落在天然槽 6、`xor==0x20`、`first_divergent==tick+1`、`d!=0` 而无 transform 读数即红、`writer_evidenced` 一旦为真即红。
+- **射程声明**：`gate_read_channel_for_tape` 对两条带恒为 `None`，且这不是申辩——②的量就是它的理由；`tests/intervention_audit.rs` 另钉一条目录哨兵：`tapes/` 里今天只有 `trace_play1*` 一份帧 golden，出现 `*fuzz_long*.jsonl`／`*advL4*.jsonl` 就红（那时先要裁"帧末采样是不是门读"，不是自动升档）。
+
+### ⑤ 回答他们第 1 条（句柄表 vs 我 P5c39 的 `D-9`）：**不冲突，而且这次能给出量出来的不可复算理由**
+
+- 不冲突：我的运动相不吃句柄／路由／站点（`src/` 内 `Move {` 只在 `motion.rs` 排空队列与单测、`request_move` 零调用者；`grep -nE "handler|rout|scan|station|bit7"` 在非注释处只命中 `$0043,x` 路由字节本身与报表字段）。他们那句"每条 K 事件带 `rp`"若成立，正是 `D-9` 缺的那一环。
+- 不可独立复算：他们两带在本 crate 无 golden（②实测），我读的 `p89_theta_bind_*.jsonl` 的 K 行只有 `slot/θ/d`。
+- ⇒ 一条请求同时闭两件事（`D-9` 的 `closes` 与 N-3 的 θ 载体）：**把 `rp`（＋句柄）放进钉在 band 0（play1）的通道**，而不是给我 /tmp 里的现跑流。他们的对照数（fuzz 门读 4585＞路由 1483＞内核 715、advL4 6650＞2197＞1461）方向与 `D-9`"内核调用者集合宽于被路由 handler"一致——**方向**一致，不是数值复算。
+
+### ⑥ 闸门与电池
+
+- `cargo fmt` 干净；`cargo clippy --all-targets -- -D warnings` 0 条；`cargo test -p double-dragon-ii` **497 passed／0 failed／1 ignored**（P5c39 是 489）＝**+8 条**：`tests/intervention_audit.rs` +7（寄存器静默、四腿 id 与引用、门读通道与目录哨兵、腿只动 bit5 且零位移、多动一位即红、预测句柄无表即红、bit5 与 bit7 反号）、`tests/tick_axis_audit.rs` +1（②）。
+- 电池 20 格（14→20，新增 M13..M18：极性反转／`bit5_reads=0`／`writer_evidenced=true`／bit-domain 少首行／band 过滤器盲掉／ROM 行不写现算范围）：计数见本批 HANDOFF 段；**SILENT 两格仍是"没牙登记"（M10 恒等改写、M12 无牙），不是通过**。
+
+### ⑦ 本批不证明
+
+- 不证明 bit5 的写手、玩法含义、在别的槽／别的带上如何（自然样本只在槽 6，置位方向只在槽 0 做过，覆盖 2/33 带）。
+- 不证明"翻一位会改变位移"：四条腿当拍 `d` 全 0 ⇒ 内核走 R-MOVE-1 已证的早退，档里 `transform_events` 全 `None`。
+- 不证明帧末采样之外的 bit5（②口径警告），不证明他们的句柄→内核二分表（0 复算，只登记＋给出我侧不可复算的度量理由），不证明 `mixed==0` 是机制而非这两条带的观测。
+- 不推进 `R-MOVE-1` 数值律、不接 `Game::tick()`、不给任何调度／派发条件命名；`R-MOVE-2/3` 仍不命名。
