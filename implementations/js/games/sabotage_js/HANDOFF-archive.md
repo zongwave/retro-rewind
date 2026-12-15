@@ -3,6 +3,16 @@
 从 `HANDOFF.md` 分层搬出的历史批次块，** newest 在上 **，内容逐字未改（append-only 台账，只搬地方）。
 最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`。
 
+## P134a（本批）：**重启不再需要 6502**——`$40DD` 那对 X/A 由域**自己导出**，板子上每次跨命从"喂进去"改成"对得上"
+
+- 承接：P129a→P131a→P132a→P133a 把同一条 `$40C9`→`$40DD` 挖穿了，但**跨完之后的那一步一直是机器在替域做**：`cross_the_boundary` 把板子停在 `$40DD`，读 `m.cpu.x`/`m.cpu.a`，再把这个 `LateEntryInput` **递给** `Game::restart_frame`。也就是说，域侧公开 API 里"重启一局"这件事**要求调用方手里有一台活着的 6502**——这正是去模拟器终态要消掉的东西，而且它是最后一处（`Game::tick` 只吃 `GunInput`；flier 美术自 P77r 起在域里）。本批问一句：**这对寄存器，域自己的状态里有没有？**
+- 答：两半都在。新接缝三条（`restart.rs`＋`game.rs`＋`lib.rs` 导出）：[`RESTART_LATE_ENTRY_X`]＝`$FF`、[`restart_late_entry(&DomainSnapshot) -> LateEntryInput`]、[`Game::restart_after_death(RestartInput, GunInput)`]。**X** 不是抄来的常数：晚入头第一条是 `INX`，而重启把难度存成 0，所以它是"复位留下的难度减一"——这句现在是**断言**不是解释。**A** 是 `$4094-$40A9` 那对校准读数的**第二次**（尾巴先读 paddle 0 再读 paddle 1，A 留后者），而 `restart_inner` 本来就把这对写进 `snapshot.paddle_prev` —— 也就是【P131a】量到的、18/18 次跨命把下落预算武装成 **52** 的那枚字节。
+- ★**纯域证人**（`domain_game_restart_tests::a_restart_needs_no_cpu_registers`，**无板**）：两条同种子的机器外会话（`domain_opening_seeded`＋`warm_init`）都只靠相位缝走到死——**第 284 拍**，正是【P132a】那条对照会话的死点（已钉等号，防止这条证人偷偷换了世界）；一条走 `restart_after_death`（自己导出 latch），一条走 `restart_frame`（递实测 latch `{x:$FF,a:$34}`）。钉的四件事：① 拒绝接受的按键盘（bit7 清）返回 `StillWaiting` 且**快照与页面一字不动**；② 重启帧上 `diff_fields` **为空**且 8,192 字节页面**逐字节相同**——导出与实测**不可区分**；③ 两条内部律就地钉死：`RESTART_LATE_ENTRY_X + 1 == difficulty`（`INX` 那句）、`bomb_drop_counter == read_paddle_value(0)`（【P131a】的武装，现在从**导出**那条读出来）；④ 重启后再安静骑 **300 帧**，逐帧仍无 diff、页面仍相同。
+- ★**板上证人换了方向**（`cross_the_boundary`，本文件每条带的每一次跨命都走它）：寄存器**照旧从板子读**（`{x:m.cpu.x, a:m.cpu.a}`），但不再喂给域——域走 `restart_after_death`，然后断言 `restart_late_entry(game.snapshot()) == late`。于是这本台账**每一条带、每一粒种子、每一次死亡**（含静局两条、相位两条、递预算一条、梯子两条，以及各条 bot 门）都成了这条推导的**机器证人**；原来的 `(0xFF, 0x34)` 等号钉**原样保留**，所以"值本身没漂"和"域能自己算出来"是两条独立断言。
+- 顺带（不白自动静局带）：`restart_after_death` 与 `restart_frame` 共用新抽出的私有 `finish_restart`（晚入头 → 帧体，不带帧头），两条路径的差别**只剩 latch 从哪来**，别的都同一份代码——这条本身就是"两路不可区分"能当证人的前提。域侧新增的具名常量 `RESTART_LATE_ENTRY_X` 是**两位**字面量，按 `hex_budget_tests` 的口径（≥3 位才算 site）不进入那本账，裸址仍 0。
+- 没证：① **只在静止手柄下与板子对过**——A 按构造等于 `paddle_prev[1]`，静止时它就是 `read_paddle_value(0)`＝`$34`；手柄被推动时二者仍然恒等（同一个来源），所以这条欠账不是"值会算错"，而是**`paddle_prev` 两读顺序写反这类错只有非静止语料能暴露**，本台账没有这种语料（与 `$C064` 硬件真值那条同源）。② 推导只覆盖**重启路**：`late_entry_step` 的另一类调用方（难度进阶那条把 X 当难度用）不走也不该走它。③ **可玩层仍未接**：`sabotage_domain` 在 `crates/frontends/**` 里出现 **0 次**，两个前端各自 `use sabotage_semantic::SemanticMachine`——API 通了，路径没接；接进前端要动的目录在本任务写权限之外，需要先要口径。④ 残差一分未减（零规则改动，`PIN_FINAL_STATE` 未重钉）。⑤ `flier_art` 的 `status >= 6 且 slot >= 5` 宽读、`spkr_toggles` 一次调用内九笔顺序、`$5EAC` 命中尾三条原样。
+- 闸门：semantic 默认门 **517 passed / 22 ignored**（+1 默认测试：那条无板证人；板上证人挂在既有骑乘上，不加条数）；domain **388**；`cargo fmt --check` 干净；`clippy --all-targets`（强制重 lint 口径见速览）与 origin/main **同一 9 类集合，一类未新增**。
+
 ## P133a（本批）：**难度梯子上板**——同一条 `$40C9`→`$40DD` 一条命里跑五遍，两张 ROM 门限表**六枚 entry 全部**有了机器证人；`$40D9` 的天花板另在纯域里被骑了 492 次
 
 - 承接：P132a 只买到**一次**复位——杠杆在难度离开 0 的那一帧就撒手，于是本台账有 entry 1 的板上证人，没有 entry 2..5，也没人知道 `$40D9`"难度 5 跳过自增"这道闸真兜不兜得住。本批把**同一个**空预算**一直递到天花板**：复位每跑一次就自己把延时重装成 `LDA #$64`，≈101 个边界后又被允许一次——不用延长任何一条命，梯子自己在一条命里爬到 5。

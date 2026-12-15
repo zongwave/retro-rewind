@@ -118,6 +118,20 @@
 //!   `$04 → $08 → $0A → $06` as the target went `$1D → $0A → $04`).
 //! * unlike P135a's and P137a's latches, **this corpus does reach the picture**: the held
 //!   and the dropped bands leave different pages, pinned to an exact byte count.
+//!
+//! ## 【P140a】the gate's dead band is one pixel wide, and the inert arm writes nothing
+//!
+//! [`the_dead_band_is_exactly_one_pixel_wide`] walks the movement gate from both edges:
+//! `$17 → $16` and `$17 → $18` (one pixel either way) stay **inert** — no `$42DF`, no
+//! `desired_gun_angle`, and `paddle_num` keeps alternating — while `$17 → $15` and
+//! `$17 → $19` (two pixels either way) arm it. The creep band is what makes those edges
+//! mean something: it steps `-1` on one port-1 frame and `-2` on the next, and the latch
+//! **does** fire, which is only possible if the inert arm left `paddle_prev[1]` holding
+//! `$17` rather than latching the `$16` it had just read. Two more shape facts fall out of
+//! the page axis: the two one-pixel bands end on byte-identical pages (the dead band
+//! cannot be seen there at all), and the two armed bands also end on byte-identical pages
+//! although their targets are twelve apart — both guns *ended* at `$14`, because the
+//! picture is drawn from `$42E2` and never looks at `$42E1`.
 
 use crate::domain_ground_band_tests::page_of;
 use crate::domain_opening_tests::booted_machine;
@@ -774,5 +788,292 @@ fn the_gun_chases_a_paddle_that_moves_between_frames() {
     assert_eq!(
         bytes, HELD_VS_DROPPED_PAGE_BYTES,
         "the moved gun stopped moving the picture by the measured number of bytes"
+    );
+}
+
+/// 【P140a】The movement gate's dead band, measured from both edges.
+///
+/// [`crate::domain_turret_input_tests`] says the domain's rule is: compare the frame's
+/// reading with `paddle_prev[paddle_num]`, treat a difference of `0`, `+1` or `-1` as "no
+/// move" (flip `paddle_num` when the sel flag is still clear), and treat everything else
+/// as a real move (latch the reading, drive `desired_gun_angle`, set `$42DF`). Until this
+/// band the *board* had only ever been seen at difference `0`. Four edges plus a creep:
+/// `-1`/`+1` stay inert, `-2`/`+2` arm, and the creep band proves the inert arm does not
+/// write `paddle_prev` — because a `-1` that was silently latched would make the later
+/// `-2` look like `-1` and the latch would never fire.
+#[test]
+fn the_dead_band_is_exactly_one_pixel_wide() {
+    /// One band: where port 1 sits per frame and what the board leaves per frame.
+    struct DeadBand {
+        label: &'static str,
+        /// `bus.paddle[1]` per frame, in the ≈250-counts-per-unit-travel scale measured by
+        /// [`the_paddle_behind_the_restart_latch`] — the counts below are the board's own.
+        ports: [f64; FRAMES],
+        /// `(port, count)` of that frame's single `read_paddle` call, read at `$4225`.
+        calls: [(u8, u8); FRAMES],
+        /// `$42DF` per frame.
+        sel: [u8; FRAMES],
+        /// `$42E1` per frame.
+        desired: [u8; FRAMES],
+        /// `$42E2` per frame.
+        current: [u8; FRAMES],
+        /// `$42DE` per frame.
+        num: [u8; FRAMES],
+        /// `paddle_prev[1]` (`$42DD`) per frame. `paddle_prev[0]` stays `$34` throughout.
+        prev1: [u8; FRAMES],
+    }
+    const FRAMES: usize = 8;
+    /// Port positions in the scale above; `read_paddle_value` of these counts is
+    /// `$17` (150), `$16` (152), `$18` (145), `$15` (156), `$19` (140).
+    const C_150: f64 = 0.6;
+    const C_152: f64 = 152.0 / 250.0;
+    const C_145: f64 = 145.0 / 250.0;
+    const C_156: f64 = 156.0 / 250.0;
+    const C_140: f64 = 140.0 / 250.0;
+
+    let bands = [
+        // One pixel down: `$17 → $16`. Inert — and `paddle_prev[1]` still holds `$17`
+        // after three reads of `$16`, which is what makes the creep band below bite.
+        DeadBand {
+            label: "one pixel down",
+            ports: [C_150, C_150, C_150, C_150, C_152, C_152, C_152, C_152],
+            calls: [
+                (1, 150),
+                (0, 0),
+                (1, 150),
+                (0, 0),
+                (1, 152),
+                (0, 0),
+                (1, 152),
+                (0, 0),
+            ],
+            sel: [0; FRAMES],
+            desired: [4; FRAMES],
+            current: [4; FRAMES],
+            num: [0, 1, 0, 1, 0, 1, 0, 1],
+            prev1: [0x17; FRAMES],
+        },
+        // One pixel up: the gate is symmetric, and `+1` is inert too.
+        DeadBand {
+            label: "one pixel up",
+            ports: [C_150, C_150, C_150, C_150, C_145, C_145, C_145, C_145],
+            calls: [
+                (1, 150),
+                (0, 0),
+                (1, 150),
+                (0, 0),
+                (1, 145),
+                (0, 0),
+                (1, 145),
+                (0, 0),
+            ],
+            sel: [0; FRAMES],
+            desired: [4; FRAMES],
+            current: [4; FRAMES],
+            num: [0, 1, 0, 1, 0, 1, 0, 1],
+            prev1: [0x17; FRAMES],
+        },
+        // Two pixels down: the first difference that arms.
+        DeadBand {
+            label: "two pixels down",
+            ports: [C_150, C_150, C_150, C_150, C_156, C_156, C_156, C_156],
+            calls: [
+                (1, 150),
+                (0, 0),
+                (1, 150),
+                (0, 0),
+                (1, 156),
+                (1, 156),
+                (1, 156),
+                (1, 156),
+            ],
+            sel: [0, 0, 0, 0, 1, 1, 1, 1],
+            desired: [4, 4, 4, 4, 0x15, 0x15, 0x15, 0x15],
+            current: [4, 4, 4, 4, 8, 0x0c, 0x10, 0x14],
+            num: [0, 1, 0, 1, 1, 1, 1, 1],
+            prev1: [0x17, 0x17, 0x17, 0x17, 0x15, 0x15, 0x15, 0x15],
+        },
+        DeadBand {
+            label: "two pixels up",
+            ports: [C_150, C_150, C_150, C_150, C_140, C_140, C_140, C_140],
+            calls: [
+                (1, 150),
+                (0, 0),
+                (1, 150),
+                (0, 0),
+                (1, 140),
+                (1, 140),
+                (1, 140),
+                (1, 140),
+            ],
+            sel: [0, 0, 0, 0, 1, 1, 1, 1],
+            desired: [4, 4, 4, 4, 0x19, 0x19, 0x19, 0x19],
+            current: [4, 4, 4, 4, 8, 0x0c, 0x10, 0x14],
+            num: [0, 1, 0, 1, 1, 1, 1, 1],
+            prev1: [0x17, 0x17, 0x17, 0x17, 0x19, 0x19, 0x19, 0x19],
+        },
+        // The band that gives the four above their teeth: the port creeps `-1` at frame 4
+        // (inert) and only `-2` *measured from the still-unwritten `$17`* at frame 6. Were
+        // the inert arm to latch `$16`, the frame-6 difference would be `-1` and `$42DF`
+        // would still be 0 at the end of this band.
+        DeadBand {
+            label: "creep past the edge",
+            ports: [C_150, C_150, C_150, C_150, C_152, C_156, C_156, C_156],
+            calls: [
+                (1, 150),
+                (0, 0),
+                (1, 150),
+                (0, 0),
+                (1, 152),
+                (0, 0),
+                (1, 156),
+                (1, 156),
+            ],
+            sel: [0, 0, 0, 0, 0, 0, 1, 1],
+            desired: [4, 4, 4, 4, 4, 4, 0x15, 0x15],
+            current: [4, 4, 4, 4, 4, 4, 8, 0x0c],
+            num: [0, 1, 0, 1, 0, 1, 1, 1],
+            prev1: [0x17, 0x17, 0x17, 0x17, 0x17, 0x17, 0x15, 0x15],
+        },
+    ];
+
+    let mut last_pages: Vec<(String, Vec<u8>)> = Vec::new();
+    for band in &bands {
+        let mut m = booted_machine(0);
+        m.defuse_routines(true);
+        m.set_paddle(0, 0.0);
+        m.set_paddle(1, band.ports[0]);
+        m.key_down(STEER_KEY);
+
+        let mut game = Option::<Game>::None;
+        for frame in 0..FRAMES {
+            m.set_paddle(0, 0.0);
+            m.set_paddle(1, band.ports[frame]);
+            if frame == 0 {
+                assert!(
+                    m.run_until(|pc| pc == LATE_ENTRY, 100_000).is_ok(),
+                    "{}: the steer key never reached the late-entry header",
+                    band.label
+                );
+            } else {
+                m.step();
+            }
+            let mut calls = Vec::new();
+            while m
+                .run_until(|pc| pc == COUNT_EXIT || pc == MAIN, 100_000)
+                .is_ok()
+            {
+                if m.cpu.pc != COUNT_EXIT {
+                    break;
+                }
+                calls.push((m.cpu.x, m.cpu.y));
+                m.step();
+            }
+            assert_eq!(
+                calls,
+                vec![band.calls[frame]],
+                "{}: frame {frame} is not the pinned single read_paddle call",
+                band.label
+            );
+            let board = m.domain_snapshot();
+            assert_eq!(
+                (
+                    board.paddle_sel_flag,
+                    board.desired_gun_angle,
+                    board.current_gun_angle,
+                    board.paddle_num,
+                    board.paddle_prev[1],
+                    board.paddle_prev[0],
+                ),
+                (
+                    band.sel[frame],
+                    band.desired[frame],
+                    band.current[frame],
+                    band.num[frame],
+                    band.prev1[frame],
+                    0x34,
+                ),
+                "{}: frame {frame} of the board's own steering moved",
+                band.label
+            );
+            let count = band.calls[frame].1;
+            let input = sabotage_domain::GunInput {
+                paddle_count: count,
+                ..quiet_input()
+            };
+            let game = game.get_or_insert_with(|| {
+                Game::opening_after_keyloop(
+                    Bcd16::ZERO,
+                    RestartInput {
+                        keyboard: STEER_KEY,
+                        paddle_counts: [0, 150],
+                    },
+                    input,
+                )
+            });
+            if frame > 0 {
+                game.tick(input);
+            }
+            let diffs = diff_fields(game.snapshot(), &board);
+            assert!(
+                diffs.is_empty(),
+                "{}: frame {frame}: the domain steered the game differently: {diffs:?}",
+                band.label
+            );
+            let page = page_of(&m);
+            assert_eq!(
+                game.page().page(),
+                page.as_slice(),
+                "{}: frame {frame}: the domain's page is not the board's",
+                band.label
+            );
+            if frame + 1 == FRAMES {
+                last_pages.push((band.label.to_string(), page));
+            }
+        }
+    }
+
+    let page_of_label = |label: &str| {
+        last_pages
+            .iter()
+            .find(|(l, _)| l == label)
+            .unwrap_or_else(|| panic!("no band named {label}"))
+            .1
+            .clone()
+    };
+    let differ = |a: &str, b: &str| -> usize {
+        let a = page_of_label(a);
+        let b = page_of_label(b);
+        a.iter().enumerate().filter(|(i, v)| **v != b[*i]).count()
+    };
+
+    /// Where the two one-pixel bands' final pages differ: nowhere. The dead band is
+    /// invisible on the picture axis, so the pins above are the only witness it has.
+    const DEAD_BAND_PAGE_BYTES: usize = 0;
+    /// Where the two armed bands' final pages differ: nowhere, because both guns ended
+    /// with `current` at `$14` while their *targets* were `$15` and `$19`. The page is
+    /// drawn from `$42E2`; it cannot see `$42E1`.
+    const SAME_CURRENT_PAGE_BYTES: usize = 0;
+    /// Where the armed band's page parts from the dead band's: 17 positions — the barrel.
+    const ARMED_VS_DEAD_PAGE_BYTES: usize = 17;
+    // The dead band never reached the picture at all, from either edge.
+    assert_eq!(
+        differ("one pixel down", "one pixel up"),
+        DEAD_BAND_PAGE_BYTES,
+        "a one-pixel move is supposed to be invisible on the page"
+    );
+    // Both armed edges end with `current` at `$14`, so the gun is drawn in the same place
+    // even though the two bands' *targets* (`$15` vs `$19`) are twelve apart: the page
+    // reads `$42E2`, never `$42E1`.
+    assert_eq!(
+        differ("two pixels down", "two pixels up"),
+        SAME_CURRENT_PAGE_BYTES,
+        "the page stopped agreeing with itself for two bands whose gun ended in one place"
+    );
+    // And once the gate fires, the picture does move.
+    assert_eq!(
+        differ("one pixel down", "two pixels down"),
+        ARMED_VS_DEAD_PAGE_BYTES,
+        "the armed band stopped reaching the picture by the measured number of bytes"
     );
 }
