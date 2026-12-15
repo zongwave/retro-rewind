@@ -77,6 +77,11 @@ const BOMB_Y: usize = 0x6b57;
 const BOMB_VELOCITY_INDEX: usize = 0x6b59;
 
 #[cfg(test)]
+/// `$42E8` — the gun-destroy timer: 【P151a】's 99-frame countdown, loaded `$FF` by whatever
+/// retired the bomb and counted down by the frame's late entry until it hits zero and the
+/// machine goes round `warm_init`.
+const GUN_DESTROY_TIMER: usize = 0x42e8;
+
 /// 【P156a】The byte ranges a store-tracing witness may watch to ask **"who wrote this
 /// record"**.
 ///
@@ -96,6 +101,12 @@ pub(crate) const SHELL_RANGE: std::ops::Range<usize> = SHELL_BASE..FLIER_BASE;
 /// `velocity_index` slot — one contiguous block, so a watch covers a record by covering it.
 pub(crate) const BOMB_RANGE: std::ops::Range<usize> =
     BOMB_OLD_STATUS..BOMB_VELOCITY_INDEX + sabotage_domain::BOMB_SLOTS;
+
+/// The gun-destroy timer as a one-byte range, so a traced frame can be asked **"who armed the
+/// death countdown"** in the same log as "who retired the record" — the two events are the same
+/// store's consequences, and a log that names one by record and the other by address invites a
+/// reader to think they are unrelated.
+pub(crate) const GUN_TIMER_RANGE: std::ops::Range<usize> = GUN_DESTROY_TIMER..GUN_DESTROY_TIMER + 1;
 
 /// Which record field a byte inside [`SHELL_RANGE`] or [`BOMB_RANGE`] belongs to.
 ///
@@ -180,6 +191,12 @@ pub(crate) fn record_field(addr: usize) -> Option<RecordField> {
         shell_field(addr)
     } else if BOMB_RANGE.contains(&addr) {
         bomb_field(addr)
+    } else if GUN_TIMER_RANGE.contains(&addr) {
+        Some(RecordField {
+            record: "gun",
+            slot: 0,
+            field: "destroy_timer",
+        })
     } else {
         None
     }

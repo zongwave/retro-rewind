@@ -6375,6 +6375,18 @@ fn p156_live_shells(game: &Game) -> Vec<(usize, i16, i16)> {
         .collect()
 }
 
+/// Every byte a traced frame is watched on: the two record blocks plus the gun-destroy timer
+/// ( [`crate::domain_export::GUN_TIMER_RANGE`]). One function so the witness and any later trace
+/// agree on what "watched" means, and so a byte outside it cannot quietly be forgotten.
+fn p156_watched_bytes(ram: &[u8]) -> Vec<(usize, u8)> {
+    crate::domain_export::SHELL_RANGE
+        .clone()
+        .chain(crate::domain_export::BOMB_RANGE.clone())
+        .chain(crate::domain_export::GUN_TIMER_RANGE.clone())
+        .map(|addr| (addr, ram[addr]))
+        .collect()
+}
+
 /// 【P156a】run the frame that retires a bomb record **above** the contact floor one step at a
 /// time, and ask which `pc` wrote the byte.
 ///
@@ -6421,11 +6433,7 @@ fn p156_trace_frame(
 
     let watch = |m: &SemanticMachine| -> Vec<(usize, u8)> {
         let ram = m.ram();
-        crate::domain_export::SHELL_RANGE
-            .clone()
-            .chain(crate::domain_export::BOMB_RANGE.clone())
-            .map(|addr| (addr, ram[addr]))
-            .collect()
+        p156_watched_bytes(ram)
     };
     m.set_paddle(0, 0.0);
     m.set_paddle(1, command.port);
@@ -6798,5 +6806,269 @@ fn p156_the_shell_clash_tail_is_who_clears_the_bomb_record() {
         "the retirement frame did not pay the clash tail's award: the domain read {} -> {}",
         trace.score_before,
         trace.score_after
+    );
+}
+
+/// 【P157a】the other way a bomb record stops being live: it reaches the gun. Same machinery as
+/// [`p156_trace_frame`], the other side of the row gate.
+///
+/// 【P151a】 established what the arming means for the player — the ride dies on the arming frame
+/// plus the countdown — and 【P153a】 that the machine, not the saboteur, loaded `$42E8` in this
+/// law's life. Both readings come from the domain's own model. This reads the frame: which `pc`
+/// retires the record, which `pc` arms the timer, and what the frame's late entry then does to
+/// that byte before the next boundary.
+#[test]
+#[ignore = "P157a probe"]
+fn p157_probe_who_detonates_the_bomb() {
+    /// The first detonation of 【P154a】's bomb-first ride at word `$0000`/seed 0: row **156**,
+    /// one row past the contact floor, and the ride's `arms` reading puts the boundary byte at
+    /// 99.
+    const DETONATION_FRAME: u32 = 5_054;
+
+    let trace = p156_trace_frame(
+        0,
+        DETONATION_FRAME,
+        p156_bombs_first_hand,
+        p156_dense_trigger,
+    );
+    println!(
+        "boundary f{DETONATION_FRAME}: pressed {} port {} aimed {:?} paddle_count {}",
+        trace.pressed, trace.port, trace.aimed, trace.paddle_count
+    );
+    println!(
+        "   live bombs (slot, y, x_hi, old_y) {:?}",
+        trace.bombs_before
+    );
+    println!(
+        "   frame traced: {} steps, ends at {:#06x}",
+        trace.steps, trace.end_pc
+    );
+    println!("   --- every watched byte that moved this frame ---");
+    for write in &trace.writes {
+        println!("   {}", write.describe());
+    }
+    println!("   --- bomb and gun writes only ---");
+    for write in trace
+        .writes_to("bomb")
+        .into_iter()
+        .chain(trace.writes_to("gun"))
+    {
+        println!("   {}", write.describe());
+    }
+    println!(
+        "   score {} -> {}; next boundary live bombs {:?}",
+        trace.score_before, trace.score_after, trace.bombs_after
+    );
+}
+
+/// 【P157a】the silent witness for the other retirement: a bomb that reaches the gun is retired
+/// by the bomb loop's own reach test, the same store arms the death countdown, and the frame's
+/// late entry spends two more writes on that byte before the next boundary.
+///
+/// 【P156a】 pinned the one retirement that happens *above* [`BOMB_CONTACT_FLOOR`]. This is the
+/// other side of the same gate, and the pair is what the ledger has been missing: a bomb record
+/// stops being live in exactly two ways that matter to the player, and the frame tells them apart
+/// on four counts — who writes `status` (shell leg `$6010` versus the bomb leg's own reach test
+/// [`BOMB_GUN_REACH_STATUS_STORE`]), whether `old_status` moves in that frame (it does for the hit, it does not
+/// for the reach, because the reach happens *after* the frame-tail mirror — which is the case
+/// `updates.rs` describes as "`old_status` keeps the pre-kill status"), whether the record is
+/// still moving that frame (a hit stops it dead, the reach moves it once more), and what the
+/// frame pays (the hit pays 【P147a】's `+$19`; the reach pays **nothing** and instead arms the
+/// countdown 【P151a】's death rides on).
+///
+/// The arming is the reading this batch exists for. 【P151a】 derived the death rule from the
+/// domain's own model, 【P153a】 from the ride's boundary readings; neither had a `pc`. Now the
+/// log has the whole of it inside one frame: the detonation's own `LDA #$FF`/`STA $42E8`
+/// ([`GUN_DESTROY_TIMER_ARM`]), then the late entry seeing the `$FF` edge, calling
+/// `explode_gun` and reloading 100 ([`GUN_TIMER_RELOAD`]), then the tick that makes the boundary
+/// read 99 ([`GUN_TIMER_DEC`]) — 【P151a】's "装 `$64` 再 DEC ⇒ 边界上 `$63`", written out as
+/// three stores in the order they happen.
+///
+/// What is **not** proven: one word, one law, one detonation. The row the reach test compares
+/// against (`$6A61`'s `#$9B`, and `$6A6B`'s `#$AC` when the `$81` contact latch reads zero) is
+/// 【P153a】's evidence and is *inferred* here from the fact that the frame's new row is past
+/// `#$9B` and short of `#$AC`; `$81` itself was not watched. `explode_gun`'s own page writes are
+/// 【P142a】 onward's territory, and the page-diff residual is unchanged.
+#[test]
+fn p157_a_bomb_that_reaches_the_gun_is_retired_by_its_own_reach_test() {
+    /// The first detonation of 【P154a】's bomb-first ride at word `$0000`/seed 0.
+    const DETONATION_FRAME: u32 = 5_054;
+    /// The record the ride reported: slot 1, last row seen **156** — one row past the floor, and
+    /// it is the *new* row (`$A1` below) that the reach test compares.
+    const BOMB_SLOT: usize = 1;
+    const LAST_ROW_SEEN: u8 = 156;
+    const BOMB_AT_REACH: (u8, u8, u8) = (LAST_ROW_SEEN, 17, 151);
+    /// The row the record moves to this frame (`0x9c + 5`), past the reach test's `#$9B` and
+    /// short of the `#$AC` the test demands when `$81` reads zero.
+    const ROW_AFTER_REACH: u8 = 0xa1;
+    /// `$6A6F` — `STA $6B51,X` at `UpdateBombs_HitGun`, `A = 0` from `LDA #$00` at `$6A6D`
+    /// (`DISASSEMBLY.md:4498-4506`). What follows it in the same tail is the burst
+    /// (`JSR $6B2F`, 【P147a】's type-3 shrapnel) and the arming below.
+    const BOMB_GUN_REACH_STATUS_STORE: u16 = 0x6A6F;
+    /// `$6A79` — `STA $42E8`, the detonation tail's third write: 【P151a】's `$FF`.
+    const GUN_DESTROY_TIMER_ARM: u16 = 0x6A79;
+    /// `$41F9` — `STA $42E8` at `LateEntry_Explode`, `A = #$64` from `$41F7`, reached because the
+    /// byte read `$FF` at `$41F0` and `JSR $6C06` (`explode_gun`) ran first
+    /// (`DISASSEMBLY.md:508-512`).
+    const GUN_TIMER_RELOAD: u16 = 0x41F9;
+    /// `$41FC` — `DEC $42E8` at `LateEntry_NotNew`: the tick that turns 100 into the **99** every
+    /// ride reading has been quoting (`DISASSEMBLY.md:514`).
+    const GUN_TIMER_DEC: u16 = 0x41FC;
+    /// `$6A57`/`$6A5E` — `STA $6B4F,X`/`STA $6B57,X`: the record's row and old row, written by
+    /// the motion that puts it into reach two instructions before the reach test.
+    const BOMB_OLD_ROW_STORE: u16 = 0x6A57;
+    const BOMB_ROW_STORE: u16 = 0x6A5E;
+    const LIVE_BOMB_STATUS: u8 = 0x03;
+    const RETIRED: u8 = 0x00;
+    /// The countdown before anything arms it: zero means "no death pending", which is also what
+    /// the late entry counts down *to* when the last 99 finishes.
+    const TIMER_UNARMED: u8 = 0x00;
+    const TIMER_ARMED: u8 = 0xff;
+    const TIMER_RELOADED: u8 = 0x64;
+    /// 100 minus the one DEC the same frame already spends: the byte a boundary reads.
+    const TIMER_AT_BOUNDARY: u8 = 0x63;
+
+    let trace = p156_trace_frame(
+        0,
+        DETONATION_FRAME,
+        p156_bombs_first_hand,
+        p156_dense_trigger,
+    );
+
+    // 边界读数：这一枚是**地板下方**退役的那一类 —— 与 P156a 恰好分居闸门两侧。
+    assert_eq!(
+        trace.bombs_before,
+        vec![(BOMB_SLOT, BOMB_AT_REACH.0, BOMB_AT_REACH.1, BOMB_AT_REACH.2)],
+        "the frame traced is not the detonation the ride reported: the boundary held these live \
+         bombs"
+    );
+    assert!(
+        LAST_ROW_SEEN >= BOMB_CONTACT_FLOOR,
+        "row {LAST_ROW_SEEN} is back above the contact floor {BOMB_CONTACT_FLOOR}, so this frame \
+         is 【P156a】's case and not the detonation"
+    );
+
+    // ★主读数一：写 status 的是炸弹段自己的可达判据，全帧只这一笔。
+    let bomb_writes = trace.writes_to("bomb");
+    let status_writes: Vec<&P156Write> = bomb_writes
+        .iter()
+        .copied()
+        .filter(|w| w.at.field == "status")
+        .collect();
+    assert_eq!(
+        status_writes.len(),
+        1,
+        "more than one store retired a bomb this frame: {}",
+        trace.show(&status_writes)
+    );
+    let reach = status_writes[0];
+    assert_eq!(
+        (reach.pc, reach.at.slot, reach.old, reach.new),
+        (
+            BOMB_GUN_REACH_STATUS_STORE,
+            BOMB_SLOT,
+            LIVE_BOMB_STATUS,
+            RETIRED
+        ),
+        "the store that retired the bomb was not the bomb leg's own reach test: {}",
+        reach.describe()
+    );
+
+    // ★主读数二：`old_status` 这一帧**没动** —— 帧尾镜像跑在可达判据之前，所以它留着击杀前的
+    // 状态，下一帧的擦除遍还得按旧行再擦一遍。P156a 那一帧它归零，两帧正好是 updates.rs 那两句
+    // 的两条路径。
+    assert!(
+        bomb_writes.iter().all(|w| w.at.field != "old_status"),
+        "the detonation frame also moved `old_status`, which is 【P156a】's order rather than \
+         this one's: {}",
+        trace.show(&bomb_writes)
+    );
+
+    // 记录这一帧还在动：先动行（旧行/新行），随后才是不久之后的可达判据。
+    let old_row = bomb_writes
+        .iter()
+        .copied()
+        .find(|w| w.at.field == "old_y")
+        .unwrap_or_else(|| {
+            panic!(
+                "the record did not move its old row: {}",
+                trace.show(&bomb_writes)
+            )
+        });
+    let new_row = bomb_writes
+        .iter()
+        .copied()
+        .find(|w| w.at.field == "y")
+        .unwrap_or_else(|| {
+            panic!(
+                "the record did not move its row: {}",
+                trace.show(&bomb_writes)
+            )
+        });
+    assert_eq!(
+        (
+            old_row.pc,
+            new_row.pc,
+            old_row.new,
+            new_row.old,
+            new_row.new
+        ),
+        (
+            BOMB_OLD_ROW_STORE,
+            BOMB_ROW_STORE,
+            BOMB_AT_REACH.0,
+            BOMB_AT_REACH.0,
+            ROW_AFTER_REACH
+        ),
+        "the row that reached the gun is not the row the ride reported: {} then {}",
+        old_row.describe(),
+        new_row.describe()
+    );
+
+    // ★主读数三：装死神的三笔写在同一帧里，顺序就是 P151a 那句话的顺序。
+    let gun_writes = trace.writes_to("gun");
+    assert_eq!(
+        gun_writes
+            .iter()
+            .map(|w| (w.pc, w.old, w.new))
+            .collect::<Vec<_>>(),
+        vec![
+            (GUN_DESTROY_TIMER_ARM, TIMER_UNARMED, TIMER_ARMED),
+            (GUN_TIMER_RELOAD, TIMER_ARMED, TIMER_RELOADED),
+            (GUN_TIMER_DEC, TIMER_RELOADED, TIMER_AT_BOUNDARY),
+        ],
+        "the death countdown is no longer armed, reloaded and ticked in that order: {}",
+        trace.show(&gun_writes)
+    );
+
+    // 顺序：可达判据 → 装 `$FF` → 晚入口重装 100 → DEC。装定时器在退役之后，行写在退役之前。
+    let order_of = |pc: u16| {
+        trace
+            .writes
+            .iter()
+            .position(|w| w.pc == pc)
+            .unwrap_or_else(|| panic!("pc {pc:#06x} wrote nothing this frame"))
+    };
+    let motion = order_of(BOMB_ROW_STORE);
+    let reach_order = order_of(BOMB_GUN_REACH_STATUS_STORE);
+    let arm = order_of(GUN_DESTROY_TIMER_ARM);
+    let reload = order_of(GUN_TIMER_RELOAD);
+    let tick = order_of(GUN_TIMER_DEC);
+    assert!(
+        motion < reach_order && reach_order < arm && arm < reload && reload < tick,
+        "the frame's order moved: motion {motion} / reach {reach_order} / arm {arm} / reload \
+         {reload} / tick {tick}"
+    );
+
+    // 引爆不付分：命中付 +$19（P156a），引爆只把炮换成一枚倒计时。
+    assert_eq!(
+        trace.score_after, trace.score_before,
+        "the detonation tail paid score this frame, which the hit is supposed to own: {} -> {}",
+        trace.score_before, trace.score_after
+    );
+    assert!(
+        trace.bombs_after.is_empty(),
+        "the record survived its own reach test: {:?}",
+        trace.bombs_after
     );
 }
