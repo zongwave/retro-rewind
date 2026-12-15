@@ -252,10 +252,18 @@ fn three_lives_then_replay(seed: u16, floor1: u32, floor2: u32) {
 #[test]
 #[ignore = "long ride: three lives on the board for two seeds, then standalone"]
 fn the_three_life_ride_replays_with_no_machine() {
-    // Floors below the measured deaths (cumulative frames): 0x8ACE dies at
-    // 2,426 / 7,729, 0x1234 at 3,772 / 8,823 — a younger death would be a
-    // different world, and the recorded floors below would not hold.
-    for (seed, floor1, floor2) in [(0x8ACEu16, 2_000u32, 4_000u32), (0x1234, 3_000, 6_000)] {
+    // Floors below the measured deaths (cumulative frames) — a younger death
+    // would be a different world, and the recorded floors below would not
+    // hold — all ten deaths measured (life one / life two, cumulative):
+    // 0x8ACE 2,426/7,729 · 0x1234 3,772/8,823 · 0x0001 5,446/7,095 ·
+    // 0x291B 5,068/8,360 · 0xA5A5 6,706/12,450.
+    for (seed, floor1, floor2) in [
+        (0x8ACEu16, 2_000u32, 4_000u32),
+        (0x1234, 3_000, 6_000),
+        (0x0001, 4_000, 6_000),
+        (0x291B, 4_000, 7_000),
+        (0xA5A5, 5_000, 10_000),
+    ] {
         three_lives_then_replay(seed, floor1, floor2);
     }
 }
