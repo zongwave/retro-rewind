@@ -6156,3 +6156,647 @@ fn p155_probe_seed_axis() {
         );
     }
 }
+
+/// 【P156a】the P147a ride **parked at a boundary**: the same seeded ride, the same two laws,
+/// the same per-frame contract, stopped at the boundary *before* frame `stop_frame`, handing
+/// the board and the domain back so one witness can run that single frame itself.
+///
+/// A deliberate fork of [`ride_with_laws_seeded`] rather than a flag on it: that ride's job is
+/// to count a whole life, and a witness that wants the machine mid-life would have to drag a
+/// `Ride` through it. Fidelity is not assumed — the frame the caller runs afterwards is checked
+/// against the domain's own `tick` on the same [`sabotage_domain::GunInput`], under the standing
+/// contract (`diff_fields` empty, the whole 8,192-byte page byte-identical), so a fork that
+/// drifted would fail there rather than silently measure a different frame.
+///
+/// Returns the board, the domain, the port plan and the press the laws chose for `stop_frame`,
+/// the input the ride would have fed it, and the frame number it parked on.
+fn p156_ride_to_boundary(
+    rng_seed: u16,
+    stop_frame: u32,
+    hand: impl Fn(&HandView) -> Command,
+    rule: impl Fn(TriggerView) -> bool,
+) -> (
+    SemanticMachine,
+    Game,
+    Command,
+    bool,
+    sabotage_domain::GunInput,
+    u32,
+) {
+    let count_of = |pos: f64| {
+        let window = (pos * apple2_machine::bus::PADDLE_SCALE).floor() as u32;
+        read_paddle_count_in_window(window)
+    };
+    let port_for = |num: u8, pos: f64| if num == 1 { pos } else { 0.0 };
+
+    let mut m = booted_machine_seeded(0, rng_seed);
+    m.set_paddle(0, 0.0);
+    m.set_paddle(1, steer_zigzag_port(0));
+    m.key_down(STEER_KEY);
+    assert!(m.run_until(|pc| pc == LATE_ENTRY, 100_000).is_ok());
+
+    let mut game = Option::<Game>::None;
+    let mut view = TriggerView {
+        gun_under_paddle_control: false,
+        shells_in_flight: 0,
+    };
+    let mut hand_view = HandView {
+        frame: 0,
+        gun_angle: 4,
+        descending: Vec::new(),
+        aircraft: Vec::new(),
+        bombs: Vec::new(),
+    };
+    let mut frame = 0u32;
+    loop {
+        let pressed = rule(view);
+        m.button_down(0, pressed);
+        m.button_down(1, pressed);
+        let command = hand(&hand_view);
+        let num_before = game.as_ref().map_or(1, |g| g.snapshot().paddle_num);
+        let count = count_of(port_for(num_before, command.port));
+        let input = sabotage_domain::GunInput {
+            paddle_count: count,
+            paddle_buttons: [pressed, pressed],
+            ..quiet_input()
+        };
+        if frame == stop_frame {
+            let game = game
+                .take()
+                .expect("the opening frame is long past by any boundary this is asked for");
+            return (m, game, command, pressed, input, frame);
+        }
+        let pc = ride_life_frame_fused(&mut m, command.port);
+        assert_ne!(
+            pc, KEYLOOP,
+            "the ride died at frame {frame}, before the frame asked for"
+        );
+        let game = game.get_or_insert_with(|| {
+            opening_after_keyloop_seeded(
+                rng_seed,
+                Bcd16::ZERO,
+                RestartInput {
+                    keyboard: STEER_KEY,
+                    paddle_counts: [count_of(0.0), count_of(steer_zigzag_port(0))],
+                },
+                input,
+            )
+        });
+        if frame > 0 {
+            game.tick(input);
+        }
+        let board = m.domain_snapshot();
+        let diffs = diff_fields(game.snapshot(), &board);
+        assert!(
+            diffs.is_empty(),
+            "frame {frame}: the parked ride steered the board differently: {diffs:?}",
+        );
+        assert_eq!(
+            game.page().page(),
+            page_of(&m).as_slice(),
+            "frame {frame}: the domain's page is not the board's"
+        );
+        let census = board.shells.iter().filter(|s| s.active != 0).count();
+        view = TriggerView {
+            gun_under_paddle_control: board.paddle_sel_flag != 0,
+            shells_in_flight: census,
+        };
+        hand_view = HandView {
+            frame: frame + 1,
+            gun_angle: board.current_gun_angle,
+            descending: board
+                .paras
+                .iter()
+                .filter(|p| p.is_active() && (p.is_chute() || p.is_freefall()))
+                .map(|p| (p.x, p.y, p.y.wrapping_sub(p.old_y) as i8))
+                .collect(),
+            aircraft: board
+                .fliers
+                .iter()
+                .filter(|f| f.is_active())
+                .map(|f| (f.x_column, f.y, f.y.wrapping_sub(f.old_y) as i8))
+                .collect(),
+            bombs: board
+                .bombs
+                .iter()
+                .filter(|b| b.is_active())
+                .map(|b| (b.x_hi, b.y, b.y.wrapping_sub(b.old_y) as i8))
+                .collect(),
+        };
+        frame += 1;
+    }
+}
+
+/// One record byte that moved during 【P156a】's traced frame: which `pc`'s store moved it,
+/// which record field it landed on, and the byte before and after.
+struct P156Write {
+    pc: u16,
+    at: crate::domain_export::RecordField,
+    old: u8,
+    new: u8,
+}
+
+impl P156Write {
+    /// The log form: `pc 0x6010 bomb[1].status 0x03->0x00`.
+    fn describe(&self) -> String {
+        format!(
+            "pc {:#06x} {} {:#04x}->{:#04x}",
+            self.pc, self.at, self.old, self.new
+        )
+    }
+}
+
+/// What 【P156a】's trace of one frame saw: every record write in the order it happened, plus
+/// the boundary readings on either side of it so a witness can say what the writes mean.
+struct P156Frame {
+    /// every byte of the two watched record blocks that moved, in order
+    writes: Vec<P156Write>,
+    /// instructions the machine took to finish the frame
+    steps: u64,
+    /// where the frame ended — [`MAIN`], which [`p156_trace_frame`] asserts
+    end_pc: u16,
+    /// live bombs at the boundary before the frame: `(slot, y, x_hi, old_y)`
+    bombs_before: Vec<(usize, u8, u8, u8)>,
+    /// live shells at the boundary before the frame: `(slot, x_whole, y_whole)`
+    shells_before: Vec<(usize, i16, i16)>,
+    /// the same two censuses after the frame, taken from the domain's side
+    bombs_after: Vec<(usize, u8, u8, u8)>,
+    shells_after: Vec<(usize, i16, i16)>,
+    /// the score on either side of the frame, from the domain's own state
+    score_before: u16,
+    score_after: u16,
+    /// what the laws handed the frame: the trigger, the port, whether the gun was aimed, and
+    /// the paddle count the ride fed the domain
+    pressed: bool,
+    port: f64,
+    aimed: Option<u8>,
+    paddle_count: u8,
+}
+
+impl P156Frame {
+    /// The writes that landed on one record block (`"bomb"` or `"shell"`).
+    fn writes_to(&self, record: &str) -> Vec<&P156Write> {
+        self.writes
+            .iter()
+            .filter(|w| w.at.record == record)
+            .collect()
+    }
+
+    /// Failure-message form of a set of writes.
+    fn show(&self, writes: &[&P156Write]) -> String {
+        writes
+            .iter()
+            .map(|w| w.describe())
+            .collect::<Vec<_>>()
+            .join("; ")
+    }
+}
+
+/// Live bomb records, as the boundary wants to report them.
+fn p156_live_bombs(game: &Game) -> Vec<(usize, u8, u8, u8)> {
+    game.snapshot()
+        .bombs
+        .iter()
+        .enumerate()
+        .filter(|(_, b)| b.is_active())
+        .map(|(slot, b)| (slot, b.y, b.x_hi, b.old_y))
+        .collect()
+}
+
+/// Live shell records. `whole()` is signed on purpose: a shell parked off the left edge reads
+/// negative, and printing it as a byte would hide that.
+fn p156_live_shells(game: &Game) -> Vec<(usize, i16, i16)> {
+    game.snapshot()
+        .shells
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| s.active != 0)
+        .map(|(slot, s)| (slot, s.x.whole(), s.y.whole()))
+        .collect()
+}
+
+/// 【P156a】run the frame that retires a bomb record **above** the contact floor one step at a
+/// time, and ask which `pc` wrote the byte.
+///
+/// 【P154a】/【P155a】 both left the same sentence in their "not proven": a live bomb record
+/// stops being live at a row the detonation tail is not even allowed to read (`<
+/// [`BOMB_CONTACT_FLOOR`]`), the same frame the score rises, and the frame is in neither the
+/// para nor the flier kill list — so the shell was blamed **by elimination**. Elimination is not
+/// a witness. This traces the frame instead of inferring it: it parks the ride at the boundary
+/// before `stop_frame`, runs that one frame with the fused layer off
+/// ([`SemanticMachine::defuse_routines`]) so the stores are attributed to real per-instruction
+/// addresses rather than to a routine entry, and compares the two record blocks
+/// ([`crate::domain_export::SHELL_RANGE`], [`crate::domain_export::BOMB_RANGE`]) around every
+/// step.
+///
+/// Three things it has to establish before the log means anything, and all three are asserted
+/// here rather than assumed, so no caller can trust an unvalidated trace:
+///
+/// * the frame ended where a frame ends — [`MAIN`], not `KEYLOOP` and not a mid-frame exit, so
+///   the writes below are a whole frame's worth and not half of one;
+/// * the frame it traced **is** the ride's frame — afterwards the domain's own `tick` on the
+///   same input still leaves `diff_fields` empty and the whole page byte-identical, so taking
+///   the fused layer off mid-life preserves the frame (this is also the ledger's first witness
+///   that defusing is a mid-ride switch, not a boot-time one);
+/// * the record block was read through the projection that owns it
+///   ([`crate::domain_export::record_field`]), so the log names record fields and the witness
+///   can assert on them instead of re-deriving an address.
+fn p156_trace_frame(
+    rng_seed: u16,
+    stop_frame: u32,
+    hand: impl Fn(&HandView) -> Command,
+    rule: impl Fn(TriggerView) -> bool,
+) -> P156Frame {
+    let (mut m, mut game, command, pressed, input, frame) =
+        p156_ride_to_boundary(rng_seed, stop_frame, hand, rule);
+    assert_eq!(frame, stop_frame);
+    assert_eq!(
+        m.cpu.pc, MAIN,
+        "the parked ride is not sitting on the frame head"
+    );
+
+    let bombs_before = p156_live_bombs(&game);
+    let shells_before = p156_live_shells(&game);
+    let score_before = game.snapshot().score.value();
+
+    let watch = |m: &SemanticMachine| -> Vec<(usize, u8)> {
+        let ram = m.ram();
+        crate::domain_export::SHELL_RANGE
+            .clone()
+            .chain(crate::domain_export::BOMB_RANGE.clone())
+            .map(|addr| (addr, ram[addr]))
+            .collect()
+    };
+    m.set_paddle(0, 0.0);
+    m.set_paddle(1, command.port);
+    let defused_before = m.defuse_routines(true);
+    assert!(
+        !defused_before,
+        "the ride parks with the fused layer on, i.e. `defused` false"
+    );
+    let mut previous = watch(&m);
+    let mut writes: Vec<P156Write> = Vec::new();
+    let mut steps = 0u64;
+    let end_pc = loop {
+        let pc = m.cpu.pc;
+        m.step();
+        steps += 1;
+        let now = watch(&m);
+        for ((addr, was), (_, is)) in previous.iter().zip(now.iter()) {
+            if was != is {
+                if let Some(at) = crate::domain_export::record_field(*addr) {
+                    writes.push(P156Write {
+                        pc,
+                        at,
+                        old: *was,
+                        new: *is,
+                    });
+                }
+            }
+        }
+        previous = now;
+        let pc = m.cpu.pc;
+        assert!(steps < 2_000_000, "no frame boundary after {steps} steps");
+        if pc == MAIN || pc == KEYLOOP {
+            break pc;
+        }
+    };
+    m.defuse_routines(defused_before);
+    assert_eq!(
+        end_pc, MAIN,
+        "the trace ended at {end_pc:#06x} rather than on the frame head after {steps} steps: \
+         what was logged is not one whole frame"
+    );
+
+    game.tick(input);
+    let diffs = diff_fields(game.snapshot(), &m.domain_snapshot());
+    assert!(
+        diffs.is_empty(),
+        "the defused frame is not the domain's frame: {diffs:?}"
+    );
+    assert_eq!(
+        game.page().page(),
+        page_of(&m).as_slice(),
+        "the defused frame's page is not the domain's"
+    );
+
+    P156Frame {
+        writes,
+        steps,
+        end_pc,
+        bombs_before,
+        shells_before,
+        bombs_after: p156_live_bombs(&game),
+        shells_after: p156_live_shells(&game),
+        score_before,
+        score_after: game.snapshot().score.value(),
+        pressed,
+        port: command.port,
+        aimed: command.aimed,
+        paddle_count: input.paddle_count,
+    }
+}
+
+/// 【P156a】print the trace: the boundary, every record byte that moved, and the next boundary.
+///
+/// Kept alongside [`p156_the_shell_clash_tail_is_who_clears_the_bomb_record`] rather than
+/// replaced by it, for the standing reason: the witness pins the reading, the probe shows the
+/// frame it came from.
+#[test]
+#[ignore = "P156a probe"]
+fn p156_probe_who_clears_the_bomb_record() {
+    /// The retirement 【P154a】/【P155a】 both attributed to the shell by elimination: word
+    /// `$0000`, bomb-first law, last row seen **137** — eighteen rows above the floor.
+    const RETIREMENT_FRAME: u32 = 4_966;
+
+    let trace = p156_trace_frame(
+        0,
+        RETIREMENT_FRAME,
+        p156_bombs_first_hand,
+        p156_dense_trigger,
+    );
+    println!(
+        "boundary f{RETIREMENT_FRAME}: pressed {} port {} aimed {:?} paddle_count {}",
+        trace.pressed, trace.port, trace.aimed, trace.paddle_count
+    );
+    println!(
+        "   live bombs (slot, y, x_hi, old_y) {:?}",
+        trace.bombs_before
+    );
+    println!(
+        "   live shells (slot, x_whole, y_whole) {:?}",
+        trace.shells_before
+    );
+    println!(
+        "   frame traced: {} steps, ends at {:#06x}",
+        trace.steps, trace.end_pc
+    );
+    println!("   --- every record byte that moved this frame ---");
+    for write in &trace.writes {
+        println!("   {}", write.describe());
+    }
+    println!("   --- bomb writes only ---");
+    for write in trace.writes_to("bomb") {
+        println!("   {}", write.describe());
+    }
+    println!(
+        "   score {} -> {} across the frame",
+        trace.score_before, trace.score_after
+    );
+    println!(
+        "   next boundary: live bombs {:?}, live shells {:?} (the defused frame agreed with the \
+         domain on every field and all 8,192 page bytes)",
+        trace.bombs_after, trace.shells_after
+    );
+}
+
+/// The bomb-first hand of 【P154a】/【P155a】, spelled once so the probe and its witness aim the
+/// same gun at the same frame.
+fn p156_bombs_first_hand(view: &HandView) -> Command {
+    match shoot_the_bombs_first(view) {
+        Some(angle) => Command {
+            port: port_for_angle(angle),
+            aimed: Some(angle),
+        },
+        None => Command {
+            port: port_for_angle(view.gun_angle),
+            aimed: None,
+        },
+    }
+}
+
+/// The dense trigger of 【P150a】 onward: fire whenever the gun is under paddle control.
+fn p156_dense_trigger(view: TriggerView) -> bool {
+    view.gun_under_paddle_control
+}
+
+/// 【P156a】the silent witness: the frame that retires a bomb record eighteen rows above the
+/// contact floor is written by the shell's clash tail, and by nothing else.
+///
+/// This closes the sentence 【P154a】 and 【P155a】 both had to leave open. Both watched a live
+/// bomb record stop being live at a row the detonation tail cannot read (`<
+/// [`BOMB_CONTACT_FLOOR`]`), on the same frame the score rose, in a frame belonging to neither
+/// the para nor the flier kill list — and blamed the shell **by elimination**. Elimination only
+/// rules out the suspects the ledger had already named. [`p156_trace_frame`] reads the frame
+/// instead, and the frame says the same thing with the suspect's name on it: exactly one store
+/// touches any bomb `status` byte all frame, it comes from the clash tail of `test_bomb_shot`
+/// ([`BOMB_CLASH_STATUS_STORE`]), and it clears the slot that was live at the boundary.
+///
+/// Three adjacent readings come free with the trace and are pinned here because they are the
+/// halves and the order of one store that a reader most easily conflates:
+///
+/// * the shell that landed the hit retires itself at [`BOMB_SHELL_DISABLE_STORE`] in the same
+///   frame — the hit costs the player a shell, which is why the shell census on the next
+///   boundary is one short;
+/// * `old_status` is **not** written by the tail: it is mirrored from `status` later in the same
+///   frame by [`BOMB_OLD_STATUS_MIRROR`], and the mirror lands *after* the clash, so this record
+///   loses both bytes together. That is the order the shell leg gives: `updates.rs` says of a
+///   kill inside the bomb draw that "`old_status` keeps the pre-kill status, because the copy
+///   happens before the draw" — true of that path, and the other order is what a shell-leg kill
+///   pays, which is why the next frame's erase pass skips the record instead of drawing a ghost;
+/// * with the mirror last, the frame's two bomb writes are the whole story: the record was
+///   erased at its old row (the erase pass reads `old_status`, still live when it ran) and never
+///   redrawn (`BEQ` after the mirror), which is exactly what the byte-identical page requires.
+///
+/// [`sabotage_domain`] states the first two halves at `updates.rs` "bomb (`$600E-$6010`):
+/// `status <- 0` — `old_status` stays"; this is the first time the machine has been made to
+/// agree on the pc doing it and on which order the frame paid.
+///
+/// What is **not** proven: only this one word, this one law, this one retirement; the hit test's
+/// own geometry (it reads `old_x_hi`/`old_y` while the burst reads live geometry) is
+/// 【P154a】's evidence and was not re-measured here; the identity of the frame-tail mirror is
+/// the disassembly's, cited below, not re-derived; the page-diff residual is unchanged; and the
+/// law still lives in the test, not the domain.
+#[test]
+fn p156_the_shell_clash_tail_is_who_clears_the_bomb_record() {
+    /// The retirement 【P154a】/【P155a】 both attributed to the shell by elimination: word
+    /// `$0000`, bomb-first law, seed 0, last row seen **137** — eighteen rows above the floor.
+    const RETIREMENT_FRAME: u32 = 4_966;
+    const LAST_ROW_SEEN: u8 = 137;
+    /// The slot 【P154a】 reported, and the geometry the boundary reads for it.
+    const BOMB_SLOT: usize = 1;
+    const BOMB_AT_HIT: (u8, u8, u8) = (LAST_ROW_SEEN, 20, 132);
+    /// The shell that lands the hit: live at the boundary, retired by the same frame.
+    const SHELL_SLOT: usize = 4;
+    /// `$6010` — `STA $6B51,X` at `TestBombShot_Clash`, with `A = 0` from the `LDA #$00` at
+    /// `$600E` and `X` still the bomb slot the loop is testing (`DISASSEMBLY.md:3588-3592`).
+    /// The only store in the routine that clears a bomb record; what follows it, `JSR $6B1D`,
+    /// is the burst and sound tail 【P147a】's shell-chain witnesses already pin.
+    const BOMB_CLASH_STATUS_STORE: u16 = 0x6010;
+    /// `$5FBF` — `STA $42F5,Y` at `UpdateShells_DisableShell`, the shell loop's own retirement
+    /// of the current record (`DISASSEMBLY.md:3537-3540`).
+    const BOMB_SHELL_DISABLE_STORE: u16 = 0x5FBF;
+    /// `$69FC` — `STA $6B49,X` at `UpdateBombs_SkipErase`: after the erase pass has run (or
+    /// been skipped) the bomb loop copies `status` into `old_status` before deciding whether to
+    /// move and redraw the record (`DISASSEMBLY.md:4449-4453`).
+    const BOMB_OLD_STATUS_MIRROR: u16 = 0x69FC;
+    /// A live bomb record reads non-zero, and the sign bit picks the side
+    /// ([`sabotage_domain::Bomb::is_left`] and its mirror); `3` is the falling record the boundary
+    /// reported.
+    const LIVE_BOMB_STATUS: u8 = 0x03;
+    const RETIRED: u8 = 0x00;
+    const LIVE_SHELL: u8 = 0x01;
+    /// The clash tail's award: the `+$19` 【P147a】 pins for
+    /// [`sabotage_domain::ShellTailKind::Bomb`], paid through `increase_score_with_screen` and
+    /// read back here as BCD digits, so 19. Pinned as a reading rather than as this batch's
+    /// claim — it is what turns 【P154a】's "the score rises the same frame" into a number.
+    const SCORE_AWARD: u16 = 19;
+
+    let trace = p156_trace_frame(
+        0,
+        RETIREMENT_FRAME,
+        p156_bombs_first_hand,
+        p156_dense_trigger,
+    );
+
+    // 边界读数：全场只一枚活炸弹，行 137 —— 正是 P154a/P155a 报的那一枚。
+    assert_eq!(
+        trace.bombs_before,
+        vec![(BOMB_SLOT, BOMB_AT_HIT.0, BOMB_AT_HIT.1, BOMB_AT_HIT.2)],
+        "the frame that was traced is not the retirement frame P154a reported: the boundary held \
+         these live bombs"
+    );
+    assert!(
+        trace.bombs_before[0].1 < BOMB_CONTACT_FLOOR,
+        "row {} is no longer above the contact floor, so this frame is back in the detonation \
+         tail's reach and the elimination it was meant to close is not the one being closed",
+        trace.bombs_before[0].1
+    );
+
+    // ★主读数：整帧只有这一笔写任何一枚 bomb 的 status。
+    let bomb_writes = trace.writes_to("bomb");
+    let status_writes: Vec<&P156Write> = bomb_writes
+        .iter()
+        .copied()
+        .filter(|w| w.at.field == "status")
+        .collect();
+    assert_eq!(
+        status_writes.len(),
+        1,
+        "more than one store cleared a bomb record this frame, so the retirement is not a \
+         single witness: {}",
+        trace.show(&status_writes)
+    );
+    let hit = status_writes[0];
+    assert_eq!(
+        hit.pc,
+        BOMB_CLASH_STATUS_STORE,
+        "the store that retired the bomb did not come from the shell's clash tail: {}",
+        hit.describe()
+    );
+    assert_eq!(
+        (hit.at.slot, hit.old, hit.new),
+        (BOMB_SLOT, LIVE_BOMB_STATUS, RETIRED),
+        "the clash tail cleared a different record than the one that was live at the boundary: \
+         {}",
+        hit.describe()
+    );
+
+    // 同一帧，那枚弹壳自己退役：$5FBF，写的是命中它的那一发。
+    let shell_retires: Vec<&P156Write> = trace
+        .writes_to("shell")
+        .iter()
+        .copied()
+        .filter(|w| w.at.field == "active")
+        .collect();
+    assert_eq!(
+        shell_retires.len(),
+        1,
+        "the frame retired {} shell records, not the one that landed the hit: {}",
+        shell_retires.len(),
+        trace.show(&shell_retires)
+    );
+    let retired_shell = shell_retires[0];
+    assert_eq!(
+        (retired_shell.pc, retired_shell.at.slot),
+        (BOMB_SHELL_DISABLE_STORE, SHELL_SLOT),
+        "the shell that retired was not the shell loop disabling its current record: {}",
+        retired_shell.describe()
+    );
+    assert_eq!(
+        (retired_shell.old, retired_shell.new),
+        (LIVE_SHELL, RETIRED),
+        "the shell did not go from live to retired: {}",
+        retired_shell.describe()
+    );
+    assert!(
+        trace
+            .shells_before
+            .iter()
+            .any(|(slot, _, _)| *slot == SHELL_SLOT),
+        "shell {SHELL_SLOT} was not even live at the boundary, so it cannot have landed the hit: \
+         {:?}",
+        trace.shells_before
+    );
+
+    // `old_status` 不是命中尾写的：帧尾镜像，且发生在命中之后。
+    let old_status: Vec<&P156Write> = bomb_writes
+        .iter()
+        .copied()
+        .filter(|w| w.at.field == "old_status")
+        .collect();
+    assert_eq!(
+        old_status.len(),
+        1,
+        "expected exactly one `old_status` write, from the frame-tail mirror: {}",
+        trace.show(&old_status)
+    );
+    assert_eq!(
+        (
+            old_status[0].pc,
+            old_status[0].at.slot,
+            old_status[0].old,
+            old_status[0].new
+        ),
+        (BOMB_OLD_STATUS_MIRROR, BOMB_SLOT, LIVE_BOMB_STATUS, RETIRED),
+        "the frame-tail mirror is not what moved `old_status`: {}",
+        old_status[0].describe()
+    );
+    let bomb_field_order = |field: &str| {
+        trace
+            .writes
+            .iter()
+            .position(|w| w.at.record == "bomb" && w.at.field == field)
+    };
+    let hit_order = bomb_field_order("status").expect("the clash write is in the log");
+    let mirror_order = bomb_field_order("old_status").expect("the mirror write is in the log");
+    assert!(
+        hit_order < mirror_order,
+        "`old_status` was mirrored before the clash cleared `status`, so the erase pass would \
+         still have drawn the bomb this frame"
+    );
+
+    // 整帧对 bomb 记录的写就这两笔：别的字段（几何、速度档）一笔都没有 —— 命中之后这枚炸弹
+    // 既不擦也不画也不下落。
+    assert_eq!(
+        bomb_writes.len(),
+        2,
+        "the bomb records took {} writes this frame, not the clash store plus the frame-tail \
+         mirror: {}",
+        bomb_writes.len(),
+        trace.show(&bomb_writes)
+    );
+
+    // 下一边界：记录确实没了，弹壳也没了，分数在同一帧上涨。
+    assert!(
+        trace.bombs_after.is_empty(),
+        "the record survived the frame the clash tail cleared it: {:?}",
+        trace.bombs_after
+    );
+    assert!(
+        !trace
+            .shells_after
+            .iter()
+            .any(|(slot, _, _)| *slot == SHELL_SLOT),
+        "shell {SHELL_SLOT} came back live at the next boundary: {:?}",
+        trace.shells_after
+    );
+    // P154a 那句"分数在同一帧上涨"在这里有了数额：命中尾的那一笔 +$19。
+    assert_eq!(
+        trace.score_after - trace.score_before,
+        SCORE_AWARD,
+        "the retirement frame did not pay the clash tail's award: the domain read {} -> {}",
+        trace.score_before,
+        trace.score_after
+    );
+}

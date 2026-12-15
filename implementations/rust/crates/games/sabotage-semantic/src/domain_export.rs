@@ -76,6 +76,115 @@ const BOMB_X_HI: usize = 0x6b55;
 const BOMB_Y: usize = 0x6b57;
 const BOMB_VELOCITY_INDEX: usize = 0x6b59;
 
+#[cfg(test)]
+/// 【P156a】The byte ranges a store-tracing witness may watch to ask **"who wrote this
+/// record"**.
+///
+/// The whole projection below is `#[cfg(test)]`: it exists so a witness can ask the module that
+/// owns the layout which record a traced store landed on, and nothing in the shipped frame loop
+/// reads record bytes out of RAM any more. The gate keeps that honest — an instrument that only
+/// tests use should not be shipped as if it were part of the domain — and the day a runtime
+/// caller wants it, lifting the gate is the change.
+///
+/// The addresses stay here, in the projection that owns them (module doc): a witness that
+/// traces stores asks *this module* which record an address belongs to rather than keeping a
+/// second copy of the layout. A second copy would be a second thing to get wrong, and the
+/// whole point of P156a is that an attribution has exactly one source.
+pub(crate) const SHELL_RANGE: std::ops::Range<usize> = SHELL_BASE..FLIER_BASE;
+#[cfg(test)]
+/// The nine one-byte-per-slot bomb arrays, from `$6B49` (`old_status`) through the last
+/// `velocity_index` slot — one contiguous block, so a watch covers a record by covering it.
+pub(crate) const BOMB_RANGE: std::ops::Range<usize> =
+    BOMB_OLD_STATUS..BOMB_VELOCITY_INDEX + sabotage_domain::BOMB_SLOTS;
+
+/// Which record field a byte inside [`SHELL_RANGE`] or [`BOMB_RANGE`] belongs to.
+///
+/// Structured rather than pre-formatted, because 【P156a】's witness has to *assert* on the
+/// record — "the write to `status` on bomb slot 1" — and a witness that parsed its own log
+/// line back apart would be reading a string instead of the projection. [`Display`] renders the
+/// name the log prints, so the name still has exactly one definition.
+#[cfg(test)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub(crate) struct RecordField {
+    /// Which block of records the byte sits in: `shell` or `bomb`.
+    pub record: &'static str,
+    /// Which record inside that block.
+    pub slot: usize,
+    /// Which field inside that record: `active`, `status`, `y_hi`, …
+    pub field: &'static str,
+}
+
+#[cfg(test)]
+impl core::fmt::Display for RecordField {
+    fn fmt(&self, out: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(out, "{}[{}].{}", self.record, self.slot, self.field)
+    }
+}
+
+/// The shell record covering `addr`: nine bytes per record — active, then `x`/`y`/`dx`/`dy` as
+/// fixed-point pairs.
+///
+/// [`SHELL_RANGE`] runs to [`FLIER_BASE`], which is past the last shell record: the scan-slot
+/// twin bytes at [`SHELL_WINDOW_TAIL`] sit in the same interval and belong to no shell. Naming
+/// them `shell[8].…` would attribute a store to a record that does not exist, so anything past
+/// [`sabotage_domain::SHELL_SLOTS`] records answers `None` and the witness reports it as a bare
+/// address instead.
+#[cfg(test)]
+fn shell_field(addr: usize) -> Option<RecordField> {
+    let offset = addr - SHELL_BASE;
+    let slot = offset / SHELL_STRIDE;
+    let names = [
+        "active", "x_lo", "x_hi", "y_lo", "y_hi", "dx_lo", "dx_hi", "dy_lo", "dy_hi",
+    ];
+    let field = *names.get(offset % SHELL_STRIDE)?;
+    (slot < sabotage_domain::SHELL_SLOTS).then_some(RecordField {
+        record: "shell",
+        slot,
+        field,
+    })
+}
+
+/// The bomb array covering `addr` (one byte per slot, nine arrays).
+#[cfg(test)]
+fn bomb_field(addr: usize) -> Option<RecordField> {
+    let arrays: [(&str, usize); 9] = [
+        ("old_status", BOMB_OLD_STATUS),
+        ("old_x_lo", BOMB_OLD_X_LO),
+        ("old_x_hi", BOMB_OLD_X_HI),
+        ("old_y", BOMB_OLD_Y),
+        ("status", BOMB_STATUS),
+        ("x_lo", BOMB_X_LO),
+        ("x_hi", BOMB_X_HI),
+        ("y", BOMB_Y),
+        ("velocity_index", BOMB_VELOCITY_INDEX),
+    ];
+    for (field, base) in arrays {
+        if addr >= base && addr < base + sabotage_domain::BOMB_SLOTS {
+            return Some(RecordField {
+                record: "bomb",
+                slot: addr - base,
+                field,
+            });
+        }
+    }
+    None
+}
+
+/// The record a traced store landed on — `bomb[1].status`, `shell[4].active` — or `None`
+/// outside the two watched ranges. Written for 【P156a】's store log: the point is that a log
+/// line says *which record field* a `pc` wrote rather than quoting a bare address, and the
+/// addresses behind that answer live only here (module doc).
+#[cfg(test)]
+pub(crate) fn record_field(addr: usize) -> Option<RecordField> {
+    if SHELL_RANGE.contains(&addr) {
+        shell_field(addr)
+    } else if BOMB_RANGE.contains(&addr) {
+        bomb_field(addr)
+    } else {
+        None
+    }
+}
+
 const SHRP_X_PIXEL_X8: usize = 0x5850;
 const SHRP_X_COLUMN: usize = 0x585e;
 const SHRP_X_VELOCITY: usize = 0x586c;
