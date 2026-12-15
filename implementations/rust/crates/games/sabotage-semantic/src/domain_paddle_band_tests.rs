@@ -161,6 +161,41 @@
 //! the walker on side-2's boundary column **21**. Still 0 difficulty, still one seed, and the
 //! hand lags (49.8% of aimed boundaries land on the asked angle; the barrel moves 4/frame).
 
+//! ## 【P153a】the hand learns to lead: 2,033 frames becomes 5,219, and the wave arming lands
+//!
+//! P152a left the hand **lagging** — 49.8% of aimed boundaries reach the asked angle, worst 40
+//! units — and asked what that lag costs. [`leading_the_falling_row_reaches_the_wave_flip_the_player_caused`]
+//! changes the crosshair only: aim where the target **will** be, using the record's own
+//! previous-row mirror for its speed and [`PIXELS_PER_FLIGHT_FRAME`] for the shell's flight
+//! time (the harness's estimate, not the machine's integrator). The target chooser is
+//! P152a's, word for word, so one variable moves: the held ride lives 2,033 → **5,219** frames
+//! and becomes the first ride in this file to outlive the wave arming it shares with the quiet
+//! bands — **f4,637** `$42DA = $64`, `$42EF` 1, budget `(0+1)*4` = 4, first live bomb f4,922,
+//! zero `park_*` calls. ★That frame is not something a hand buys: V2 and V3 die 147 frames
+//! apart and arm on the **same** frame, which is also 【P129a】's quiet-band frame and where
+//! 【P132a】's `3×256×6` arithmetic puts it. ★What the ride newly *dies of* is new: the bomb's
+//! own detonation tail loads `$42E8` twice (f5,072/f5,120 — the first countdown never finished,
+//! so death is the **last** detonation + 99), where P151a had only the walking saboteur.
+//!
+//! ## 【P154a】shooting the bombs spends the wave's whole budget, and the head lifts the difficulty
+//!
+//! [`a_player_that_shoots_the_bombs_spends_the_whole_drop_budget_and_lifts_the_difficulty`] is
+//! P153a's ride with the **target order** changed: [`shoot_the_bombs_first`] points at the
+//! lowest live bomb first and only then falls back to the para law, sharing [`led_angle`] with
+//! it so the two rides differ in one variable. ★The frames are the small part (5,219 → 5,282).
+//! ★What the ledger had never seen without handing it over: the drop budget reads **0** at
+//! f5,132, and the very next boundary `$42E0` reads **1** — with `$42DA` back at 0 and both
+//! drop thresholds reloaded from the tables at the new difficulty, the shape 【P132a】 measured
+//! on a budget it had parked itself. 【P129a】's gate had never been *allowed*; 【P131a】 read
+//! 33,869 boundaries with this byte never at 0. The mechanism runs backwards from intuition:
+//! the budget is spent when a bomb is **dropped**, not when it lands, so what the bomb-shooting
+//! law buys is life, and a longer life is exactly what spends all four drops of a wave.
+//! ★A bomb cannot be dodged: the detonation gate reads the record's **row** and the `$81`
+//! page-contact flag, never a column or a distance — the ride still dies on the last detonation
+//! + 99 (5,183 + 99 = 5,282). ★What it can do is retire one above the floor: a record went
+//! inactive at row **137**, where that gate does not even read the slot, paying points on the
+//! frame and appearing in neither kill list — elimination, not page-contact evidence.
+//!
 //! ## 【P151a】the frame every whole-life witness dies on stops being a magic number
 //!
 //! 720 (【P142a】/【P147a】/【P149a】), 1,737 (【P148a】), 1,200 (【P149a】), 704 and 1,340
@@ -380,6 +415,7 @@ use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
     read_paddle_count_in_window, read_paddle_value, Bcd16, DomainSnapshot, Game, RestartInput,
+    BOMB_CONTACT_FLOOR, BOMB_SLOTS,
 };
 
 /// The steer key the key loop accepts: `$D9` ("Y").
@@ -3937,6 +3973,28 @@ struct Ride {
     /// bomb — both produced by the frame head's own wave flip, never by `park_bomber_phase`.
     first_bomber_phase: Option<u32>,
     first_bomb: Option<u32>,
+    /// 【P154a】Live bomb records that stopped being live while the row they were last seen at
+    /// was **above** [`BOMB_CONTACT_FLOOR`]. Up there the detonation tail cannot read the
+    /// record at all (its first gate returns on `y < BOMB_CONTACT_FLOOR`), so this is the
+    /// count the bomb-shooting law is judged on: `(frame, last row seen)`. ★The row is the one
+    /// the **previous** boundary showed — the row the hand could have aimed at, not a row
+    /// measured inside the frame body.
+    bombs_shot_down: Vec<(u32, u8, u16)>,
+    /// 【P154a】Live bomb records that stopped being live at or below [`BOMB_CONTACT_FLOOR`],
+    /// i.e. wherever the detonation tail is allowed to read them. ★Attribution stays open: a
+    /// row past the floor makes the tail **able** to retire the record, it does not prove the
+    /// tail did.
+    bombs_detonated: Vec<(u32, u8)>,
+    /// 【P154a】The first boundary that read the drop budget at 0. 【P129a】named the gate this
+    /// byte opens — `$42DA` nonzero **and** the wave's budget spent — and never saw it close;
+    /// 【P131a】read 33,869 boundaries with this byte never at 0; 【P132a】only reached 0 by
+    /// handing the domain an empty budget. ★`255` until the ride sees one.
+    first_budget_zero: Option<u32>,
+    /// 【P154a】Every boundary on which `$42E0` went up: `(frame, the byte it rose to)`. The
+    /// only writer of a higher difficulty is the late entry at `$40DD`, which the frame head
+    /// reaches only through the budget gate — so one entry here is one boundary where that
+    /// whole chain ran on its own.
+    difficulty_steps: Vec<Lift>,
     /// 【P153a】`$42EF` and `$42DB` read **on** the boundary that first saw the bomber phase:
     /// the wave flip's own two writes, caught before anything downstream spends them.
     wave_at_phase: Option<u8>,
@@ -3958,6 +4016,25 @@ struct Ride {
     /// end; more than one means something **re-armed** it mid-countdown.
     arms: Vec<Boom>,
     death: Death,
+}
+
+/// 【P154a】Everything the boundary that lifted `$42E0` shows, so a difficulty step reads as
+/// the whole `$40BF → $40C9 → $40DD` chain instead of as one byte changing. 【P132a】saw that
+/// chain on a board it had **handed** an empty budget and measured what the late entry leaves
+/// on the same boundary: the bomber phase back at 0 and both drop thresholds reloaded from
+/// their tables at the *new* difficulty. A ride that earns the step by staying alive can be
+/// compared against that shape entry for entry.
+#[derive(Clone, Copy, Debug)]
+struct Lift {
+    frame: u32,
+    /// `$42E0` after the late entry wrote it.
+    difficulty: u8,
+    /// `$42DA` on the same boundary — the wave the reset cleared.
+    bomber_mode: u8,
+    /// `$42EF` on the same boundary.
+    wave: u8,
+    para_threshold: u8,
+    flier_threshold: u8,
 }
 
 /// Everything visible about the boundary on which `explode_gun` ran.
@@ -3995,6 +4072,16 @@ struct HandView {
     descending: Vec<(u8, u8, i8)>,
     /// (column, row) of every live aircraft.
     aircraft: Vec<(u8, u8, i8)>,
+    /// 【P154a】(column, row, last frame's row change) of every live bomb. The column is the
+    /// record's `x_hi`, which the drop gate at `$696F` fills straight from the dropping
+    /// aircraft's column, so it is the same column space as [`HandView::aircraft`]. The row is
+    /// what decides whether a bomb is still in reach: the detonation tail only lets a record
+    /// retire itself at [`BOMB_CONTACT_FLOOR`] (touching something already drawn) or at
+    /// [`BOMB_GUN_FLOOR`](sabotage_domain::BOMB_GUN_FLOOR), and either way the third of its
+    /// three writes arms the gun-destroy timer. ★That test reads the **row** and the `$81`
+    /// flag only — no column, no distance from the gun — so on the evidence available a hand
+    /// cannot dodge a bomb, it can only try to reach one before it reaches the floor.
+    bombs: Vec<(u8, u8, i8)>,
 }
 
 /// What the hand decided for the next frame: where port 1 goes, and — for an aiming law —
@@ -4128,20 +4215,58 @@ fn aim_at_the_nearest_threat(view: &HandView) -> Option<u8> {
 /// clamp only keeps the estimate inside one shell's life, and the row itself stays on the
 /// playfield ([`HIRES_ROWS`](sabotage_domain::HIRES_ROWS) minus one).
 fn lead_the_nearest_threat(view: &HandView) -> Option<u8> {
+    let muzzle = muzzle_at(view.gun_angle)?;
     let (column, row, drow) = view
         .descending
         .iter()
         .max_by_key(|(_, row, _)| *row)
         .or_else(|| view.aircraft.iter().max_by_key(|(_, row, _)| *row))
         .copied()?;
+    led_angle(muzzle, column, row, drow)
+}
+
+/// The crosshair, split off the target chooser so two laws can differ in **one** variable.
+/// 【P153a】wrote this arithmetic for a paratrooper; 【P154a】reuses it byte for byte for a
+/// bomb, which is what lets a bomb-shooting ride be read as a single-difference experiment
+/// against P153a's V2 rather than as a new player model. The estimate is the harness's own
+/// (see [`PIXELS_PER_FLIGHT_FRAME`]); the machine still owns the shell.
+fn led_angle(muzzle: (u16, u16), column: u8, row: u8, drow: i8) -> Option<u8> {
     let pixel = column_centre_pixel(column);
-    let muzzle = muzzle_at(view.gun_angle)?;
     let travel = i32::from(pixel) - i32::from(muzzle.0);
     let rise = i32::from(row) - i32::from(muzzle.1);
     let frames = ((travel.abs() + rise.abs()) / PIXELS_PER_FLIGHT_FRAME).clamp(0, MAX_LEAD_FRAMES);
     let last_row = i32::try_from(sabotage_domain::HIRES_ROWS).unwrap_or(192) - 1;
     let led = (i32::from(row) + i32::from(drow) * frames).clamp(0, last_row);
     angle_aimed_at(muzzle, (pixel, u16::try_from(led).unwrap_or(0)))
+}
+
+/// 【P154a】P153a's crosshair, with the **target order** changed: a falling bomb comes before
+/// anything falling slower.
+///
+/// Why a hand should care at all is a machine reading, not a guess: [`Ride::arms`] of P153a
+/// caught the bomb's own detonation tail arming the gun-destroy timer twice, and the tail's
+/// gate ([`bomb_detonation_step`](sabotage_domain::bomb_detonation_step)) tests the record's
+/// **row** against [`BOMB_CONTACT_FLOOR`]/[`BOMB_GUN_FLOOR`](sabotage_domain::BOMB_GUN_FLOOR)
+/// plus the `$81` page-contact flag — never a column, never a distance from the gun. So the
+/// bomb that reaches the floor is the thing that kills the gun, and the ledger's one open
+/// question about it is whether a shell can retire the record first
+/// ([`shell_hits_bomb`](sabotage_domain::shell_hits_bomb) exists; the bomb's own `$6B01` hit
+/// leg was already measured). This law buys the ride the chance to answer that; whether the
+/// answer is worth any frames is the measurement.
+///
+/// A bomb already below the muzzle line cannot be aimed at, and neither can a second one
+/// hiding behind it, so the law walks the live bombs lowest-row-first and takes the first one
+/// an angle reaches. With no bomb in sight it **is** [`lead_the_nearest_threat`].
+fn shoot_the_bombs_first(view: &HandView) -> Option<u8> {
+    let muzzle = muzzle_at(view.gun_angle)?;
+    let mut bombs: Vec<(u8, u8, i8)> = view.bombs.clone();
+    bombs.sort_by_key(|(_, row, _)| std::cmp::Reverse(*row));
+    for (column, row, drow) in bombs {
+        if let Some(angle) = led_angle(muzzle, column, row, drow) {
+            return Some(angle);
+        }
+    }
+    lead_the_nearest_threat(view)
 }
 
 /// 【P147a】's fused ride with **both** player laws handed in: `hand` chooses the port for
@@ -4181,6 +4306,10 @@ fn ride_with_laws(
         max_bombs: 0,
         first_bomber_phase: None,
         first_bomb: None,
+        bombs_shot_down: Vec::new(),
+        bombs_detonated: Vec::new(),
+        first_budget_zero: None,
+        difficulty_steps: Vec::new(),
         wave_at_phase: None,
         drop_budget_at_phase: None,
         gains: Vec::new(),
@@ -4210,8 +4339,13 @@ fn ride_with_laws(
         gun_angle: 4,
         descending: Vec::new(),
         aircraft: Vec::new(),
+        bombs: Vec::new(),
     };
     let mut asked: Option<u8> = None;
+    // 【P154a】Per-slot memory of which bomb records were live and the row each was last seen
+    // at, so a retirement can be split by the row the tail is or is not allowed to read.
+    let mut bombs_before: Vec<(bool, u8)> = Vec::new();
+    let mut last_difficulty = 0u8;
     let mut prev_score = 0u16;
     let mut frags_before = 0usize;
     let mut paras_before = 0usize;
@@ -4343,7 +4477,41 @@ fn ride_with_laws(
         out.max_wave = out.max_wave.max(board.wave_counter);
         out.max_bomber_mode = out.max_bomber_mode.max(board.bomber_mode);
         out.min_drop_budget = out.min_drop_budget.min(board.bomb_drop_counter);
-        let bombs_now = board.bombs.iter().filter(|b| b.is_active()).count();
+        if board.bomb_drop_counter == 0 && out.first_budget_zero.is_none() {
+            out.first_budget_zero = Some(frame);
+        }
+        if board.difficulty > last_difficulty {
+            out.difficulty_steps.push(Lift {
+                frame,
+                difficulty: board.difficulty,
+                bomber_mode: board.bomber_mode,
+                wave: board.wave_counter,
+                para_threshold: board.para_drop_threshold,
+                flier_threshold: board.flier_create_threshold,
+            });
+        }
+        last_difficulty = board.difficulty;
+        let bombs_live: Vec<(bool, u8)> =
+            board.bombs.iter().map(|b| (b.is_active(), b.y)).collect();
+        let bombs_now = bombs_live.iter().filter(|(live, _)| *live).count();
+        if bombs_before.len() == bombs_live.len() {
+            for slot in 0..BOMB_SLOTS {
+                let (was_live, last_row) = bombs_before[slot];
+                let (is_live, _) = bombs_live[slot];
+                if was_live && !is_live {
+                    if last_row >= BOMB_CONTACT_FLOOR {
+                        out.bombs_detonated.push((frame, last_row));
+                    } else {
+                        out.bombs_shot_down.push((
+                            frame,
+                            last_row,
+                            board.score.value().saturating_sub(prev_score),
+                        ));
+                    }
+                }
+            }
+        }
+        bombs_before = bombs_live;
         out.max_bombs = out.max_bombs.max(bombs_now);
         if board.bomber_mode != 0 && out.first_bomber_phase.is_none() {
             out.first_bomber_phase = Some(frame);
@@ -4378,6 +4546,12 @@ fn ride_with_laws(
                 .iter()
                 .filter(|f| f.is_active())
                 .map(|f| (f.x_column, f.y, f.y.wrapping_sub(f.old_y) as i8))
+                .collect(),
+            bombs: board
+                .bombs
+                .iter()
+                .filter(|b| b.is_active())
+                .map(|b| (b.x_hi, b.y, b.y.wrapping_sub(b.old_y) as i8))
                 .collect(),
         };
         asked = command.aimed;
@@ -5162,7 +5336,8 @@ fn leading_the_falling_row_reaches_the_wave_flip_the_player_caused() {
         first_arm.bombs, 1,
         "the first arm no longer happens with a bomb live: {first_arm:?}"
     );
-    // 死亡现场跟着换：P152a 那五枚 `(1,$04,$04,1,[$34,$04])` 在这一批成了 `(1,$24,$24,1,[$52,$24])`。
+    // 死亡现场跟着换：P152a 那五枚 `(1,$04,$04,1,[$34,$04])` 在这一批成了 `(1,$18,$18,1,[$34,$18])`
+    // ——炮一直在追伞兵，不再停在 `$04`（port 仍钳在 `$34`）。
     assert_eq!(
         ride.death.1, SCENE_LED,
         "the led death scene moved off the one the bomb-armed ride leaves"
@@ -5218,10 +5393,21 @@ fn leading_the_falling_row_reaches_the_wave_flip_the_player_caused() {
     );
     assert_eq!(ride.max_bombs, MAX_LIVE_BOMBS, "the live bomb census moved");
 
-    // ★读数五：难度这条轴**仍然**没被摸到——这正是预算只有 4 这一档的原因。
+    // ★读数五：难度这条轴**仍然**没被摸到——这正是预算只有 4 这一档的原因。【P154a】的三枚
+    // 控制都挂在这里：不先打炸弹的那条律既没把下落预算花到底，也没让 `$42E0` 抬起来，而打上
+    // 炸弹的那条两条都做到了——变的只有"先打谁"这一个变量。
     assert_eq!(
         ride.max_difficulty, 0,
-        "a player finally reached $40C9's difficulty step, which the ledger has never seen"
+        "the un-bombed ride lifted $42E0, which only the bomb-shooting law has done"
+    );
+    assert_eq!(
+        ride.first_budget_zero, None,
+        "the un-bombed ride spent the drop budget to 0, which is what opens $40C9"
+    );
+    assert!(
+        ride.difficulty_steps.is_empty(),
+        "the un-bombed ride ran the $40C9->$40DD chain: {:?}",
+        ride.difficulty_steps
     );
 
     // ★读数六：战果与那条没被治好的滞后。
@@ -5260,6 +5446,217 @@ fn leading_the_falling_row_reaches_the_wave_flip_the_player_caused() {
         notes.on_target * 2 < notes.aimed,
         "the led barrel suddenly lands on more than half its asks, which the P141a \
          4-per-frame slew forbids: {}/{}",
+        notes.on_target,
+        notes.aimed
+    );
+}
+
+/// 【P154a】P153a's V2 ride with **one** variable changed — the hand points at a falling bomb
+/// before it points at anything else ([`shoot_the_bombs_first`]) — and the ride that finally
+/// answers the question 【P129a】 left open: what does it take for the drop budget to bottom
+/// out, which is the only thing that ever lets the frame head lift the difficulty?
+///
+/// | ride | what the hand does first | death | budget floor | `$42E0` |
+/// | --- | --- | --- | --- | --- |
+/// | 【P153a】V2 | the lowest falling para | 5,219 | 1 | 0 |
+/// | 【P154a】V4 | the lowest live **bomb** | **5,282** | **0** at f5,132 | **1** at f5,133 |
+///
+/// ★The headline is not the 63 frames. ★It is that the budget reached 0 and `$40DD` ran one
+/// boundary later **on a player's own hands**: 【P129a】 named the gate and never saw it close,
+/// 【P131a】 read 33,869 boundaries with the budget never at 0, and 【P132a】 only got the step
+/// by handing the domain [`park_bomb_drop_budget`](sabotage_domain::Game::park_bomb_drop_budget)
+/// — nothing here parks anything. ★The mechanism is worth spelling out because it runs
+/// backwards from intuition: shooting a bomb does **not** save the budget (the byte is spent
+/// when the bomb is dropped, not when it lands), so what the bomb-shooting law buys is life,
+/// and a longer life is precisely what spends all four drops of a wave.
+#[test]
+fn a_player_that_shoots_the_bombs_spends_the_whole_drop_budget_and_lifts_the_difficulty() {
+    /// Death is the last detonation plus the gun timer, 【P151a】's rule, re-witnessed here.
+    const GUN_TIMER_FRAMES: u32 = 99;
+    const DEATH_FRAME_BOMB_FIRST: u32 = 5_282;
+    /// The widest band the ledger has ridden: 5,282 frames plus the death boundary.
+    const BOUNDARIES_BOMB_FIRST: usize = 5_283;
+    /// 【P153a】's V2 death, quoted as the control: the bomb-first law buys 63 frames, which is
+    /// **not** what this witness is for.
+    const DEATH_FRAME_LED_P153A: u32 = 5_219;
+    /// The wave armed on the frame the frame head's own counter puts it on — the same frame
+    /// 【P129a】 measured on a quiet board and 【P153a】 measured on the player's hands. Pointing
+    /// at bombs does not buy it, and cannot.
+    const FIRST_BOMBER_PHASE_FRAME: u32 = 4_637;
+    const FIRST_BOMB_FRAME: u32 = 4_922;
+    /// ★The boundary the drop budget read 0, and the boundary the late entry answered it on.
+    /// One frame apart: the frame head reads the gate, the next frame head falls through it.
+    const FIRST_BUDGET_ZERO_FRAME: u32 = 5_132;
+    const DIFFICULTY_LIFT_FRAME: u32 = 5_133;
+    const DIFFICULTY_REACHED: u8 = 1;
+    /// 【P132a】 measured these two bytes on a parked boundary: the tables at difficulty 1. The
+    /// constants come from the domain's own tables, so the equation pins table against board.
+    const PARA_THRESHOLD_AT_DIFFICULTY_ONE: u8 = sabotage_domain::rules::PARA_THRESHOLDS[1];
+    const FLIER_THRESHOLD_AT_DIFFICULTY_ONE: u8 = sabotage_domain::rules::FLIER_THRESHOLDS[1];
+    /// The bomb the hand reached before the floor did. 【P152a】's column arithmetic and
+    /// 【P153a】's lead are what made that possible; the row is the last one the boundary showed.
+    const BOMB_SHOT_DOWN_FRAME: u32 = 4_966;
+    const BOMB_SHOT_DOWN_LAST_ROW: u8 = 137;
+    /// What the wave flip armed the budget with at difficulty 0 — `(difficulty + 1) * 4`. The
+    /// retirement lists are counted against it so that "the wave spent its whole budget" stays a
+    /// statement about records, not only about the byte.
+    const DROP_BUDGET_AT_DIFFICULTY_ZERO: u8 = 4;
+    /// What the boundary paid on the frame the bomb record disappeared. ★Not the bomb's own
+    /// bounty: the score hovers near zero because each shot costs a point, so this is "the
+    /// boundary paid", witnessed only to show a retirement that paid is not the detonation
+    /// leg's silence. The probe checks the frame is in neither kill list.
+    const BOMB_SHOT_DOWN_PAYMENT: u16 = 19;
+    /// The live-bomb census the bomb-first law holds the screen to. V2, aiming at paras, let
+    /// two live bombs share the screen; this law never did.
+    const MAX_LIVE_BOMBS: usize = 1;
+    /// The lag 【P152a】/【P153a】 never cured, now measured against a target that moves sideways.
+    const WORST_ANGLE_ERROR: u8 = 52;
+    /// The death scene this law leaves: `$42DF`,`$42E1`,`$42EA`,`$42DE`,`$42DB`.
+    const SCENE_BOMB_FIRST: (u8, u8, u8, u8, [u8; 2]) = (1, 0x10, 0x10, 1, [0x34, 0x10]);
+
+    let dense = |v: TriggerView| v.gun_under_paddle_control;
+    let (ride, notes) = ride_with_laws(
+        |view| match shoot_the_bombs_first(view) {
+            Some(angle) => Command {
+                port: port_for_angle(angle),
+                aimed: Some(angle),
+            },
+            None => Command {
+                port: port_for_angle(view.gun_angle),
+                aimed: None,
+            },
+        },
+        dense,
+    );
+
+    // ★读数一（本台账第一次：玩家自己把下落预算花到底，帧头自己抬起了难度）。
+    assert_eq!(
+        ride.first_budget_zero,
+        Some(FIRST_BUDGET_ZERO_FRAME),
+        "$42DB no longer bottoms out on the ride that shoots bombs: it floor-ed at {}",
+        ride.min_drop_budget
+    );
+    assert_eq!(
+        ride.min_drop_budget, 0,
+        "the drop budget is no longer spent to zero"
+    );
+    assert_eq!(
+        ride.difficulty_steps.len(),
+        1,
+        "the late entry ran a different number of times: {:?}",
+        ride.difficulty_steps
+    );
+    let lift = ride.difficulty_steps[0];
+    assert_eq!(
+        (lift.frame, lift.difficulty),
+        (DIFFICULTY_LIFT_FRAME, DIFFICULTY_REACHED),
+        "$42E0 no longer rises on the boundary right after the budget empties"
+    );
+    assert_eq!(
+        lift.frame,
+        FIRST_BUDGET_ZERO_FRAME + 1,
+        "the step is no longer one boundary after the budget read 0"
+    );
+    // The shape 【P132a】 measured on a parked boundary, now earned: the same boundary clears
+    // the wave it was standing on and reloads both thresholds at the new difficulty.
+    assert_eq!(
+        (lift.bomber_mode, lift.wave),
+        (0, 0),
+        "the late entry no longer cleared the wave it lifted the difficulty from: {lift:?}"
+    );
+    assert_eq!(
+        (lift.para_threshold, lift.flier_threshold),
+        (
+            PARA_THRESHOLD_AT_DIFFICULTY_ONE,
+            FLIER_THRESHOLD_AT_DIFFICULTY_ONE
+        ),
+        "the lift no longer loads the tables' entry 1: {lift:?}"
+    );
+
+    // ★读数二（弹壳能在引爆地板之上把一枚活炸弹抹掉——引爆尾的第一道门在那里根本不读记录）。
+    assert_eq!(
+        ride.bombs_shot_down.as_slice(),
+        &[(
+            BOMB_SHOT_DOWN_FRAME,
+            BOMB_SHOT_DOWN_LAST_ROW,
+            BOMB_SHOT_DOWN_PAYMENT,
+        )][..],
+        "the bomb the hand reached before the floor moved"
+    );
+    assert!(
+        ride.bombs_shot_down
+            .iter()
+            .all(|(_, row, _)| *row < BOMB_CONTACT_FLOOR),
+        "a bomb the law is credited with retiring was already at or below the floor: {:?}",
+        ride.bombs_shot_down
+    );
+    assert!(
+        ride.bombs_detonated
+            .iter()
+            .all(|(_, row)| *row >= BOMB_CONTACT_FLOOR),
+        "a bomb retired itself below the floor the detonation tail gates on: {:?}",
+        ride.bombs_detonated
+    );
+    // The wave's four drops, counted where the ledger can see them: one above the floor, three
+    // at or below it. The budget says four; the two lists agree.
+    assert_eq!(
+        ride.bombs_shot_down.len() + ride.bombs_detonated.len(),
+        usize::from(DROP_BUDGET_AT_DIFFICULTY_ZERO),
+        "the wave's bomb retirements no longer add up to the budget the flip armed: {:?}",
+        (
+            &ride.bombs_shot_down,
+            &ride.bombs_detonated,
+            ride.min_drop_budget
+        )
+    );
+
+    // ★读数三（躲是躲不掉的：这条律仍然死在引爆之后的第 99 帧上）。
+    let last_arm = ride
+        .arms
+        .last()
+        .unwrap_or_else(|| panic!("the bomb-first ride died without any detonation"));
+    assert_eq!(
+        ride.death.0,
+        last_arm.frame + GUN_TIMER_FRAMES,
+        "death is no longer the last detonation plus the gun timer"
+    );
+    assert_eq!(
+        ride.death.0, DEATH_FRAME_BOMB_FIRST,
+        "the bomb-first ride's death moved"
+    );
+    assert!(
+        ride.arms.len() > 1,
+        "a single detonation makes the countdown rule unfalsifiable"
+    );
+    assert_eq!(ride.death.1, SCENE_BOMB_FIRST, "the death scene moved");
+    assert_eq!(ride.boundaries, BOUNDARIES_BOMB_FIRST, "band width moved");
+    assert!(
+        ride.death.0 > DEATH_FRAME_LED_P153A,
+        "pointing at bombs no longer beats pointing at paras: {} vs {DEATH_FRAME_LED_P153A}",
+        ride.death.0
+    );
+    assert_eq!(ride.max_bombs, MAX_LIVE_BOMBS, "the live bomb census moved");
+
+    // ★读数四（武装帧仍然不是卖的东西——与【P153a】/【P129a】/【P132a】同一帧）。
+    assert_eq!(
+        ride.first_bomber_phase,
+        Some(FIRST_BOMBER_PHASE_FRAME),
+        "the arming frame moved, which no hand has ever bought"
+    );
+    assert_eq!(
+        ride.first_bomb,
+        Some(FIRST_BOMB_FRAME),
+        "the first live bomb moved, which means the wave machinery moved"
+    );
+
+    // ★读数五（滞后没被治好，而且打横着走的目标让它更难看）。
+    assert_eq!(
+        notes.worst_error, WORST_ANGLE_ERROR,
+        "the worst lag against a bomb is no longer what the probe recorded"
+    );
+    assert!(
+        notes.on_target * 2 < notes.aimed,
+        "the barrel suddenly lands on more than half its asks: {}/{}",
         notes.on_target,
         notes.aimed
     );
@@ -5357,4 +5754,88 @@ fn p153_probe_sharper_hand() {
     run("V1 reachable", v1);
     run("V2 lead", lead_the_nearest_threat);
     run("V3 both", v3);
+}
+
+/// 【P154a】the bomb-shooting law against P153a's, kept `#[ignore]` so the gate pays for one
+/// ride instead of two. The two rides differ in **one** variable — which falling record the
+/// hand points at first — and share [`led_angle`], the trigger rule, the seed, and the whole
+/// per-frame contract.
+///
+/// What it prints, in order: how long the life was; whether the bomb ever came down on the gun
+/// (`arms`, and the row each bomb was last seen at); whether a shell can retire a bomb record
+/// before the floor (`bombs_shot_down`, which the detonation tail cannot write); and the two
+/// numbers the ledger has never had from a player's own hands — the floor of the drop budget
+/// and any difficulty above 0 (`$42E0`).
+#[test]
+#[ignore = "P154a probe"]
+fn p154_probe_shoot_the_bombs() {
+    let dense = |v: TriggerView| v.gun_under_paddle_control;
+    let run = |name: &str, law: fn(&HandView) -> Option<u8>| {
+        let (ride, notes) = ride_with_laws(
+            |view| match law(view) {
+                Some(angle) => Command {
+                    port: port_for_angle(angle),
+                    aimed: Some(angle),
+                },
+                None => Command {
+                    port: port_for_angle(view.gun_angle),
+                    aimed: None,
+                },
+            },
+            dense,
+        );
+        println!(
+            "{name}: death {} boundaries {} shots {} para_kills {} flier_kills {} score {} on_target {}/{} worst {}",
+            ride.death.0,
+            ride.boundaries,
+            ride.shots.len(),
+            ride.para_kills.len(),
+            ride.flier_kills.len(),
+            ride.max_score,
+            notes.on_target,
+            notes.aimed,
+            notes.worst_error
+        );
+        println!(
+            "   wave {} mode {:#06x} bomber_phase {} budget_min {} max_bombs {} max_diff {} phase@{:?} bomb@{:?}",
+            ride.max_wave,
+            ride.max_mode_counter,
+            ride.max_bomber_mode,
+            ride.min_drop_budget,
+            ride.max_bombs,
+            ride.max_difficulty,
+            ride.first_bomber_phase,
+            ride.first_bomb
+        );
+        println!(
+            "   budget_zero@{:?} gains_count {}",
+            ride.first_budget_zero,
+            ride.gains.len()
+        );
+        for lift in &ride.difficulty_steps {
+            println!("   lift {lift:?}");
+        }
+        for (frame, row, paid) in &ride.bombs_shot_down {
+            println!(
+                "   bomb_retired_above_floor f{frame} row {row} (contact floor {BOMB_CONTACT_FLOOR})                  paid {paid} para_kill_frame {} flier_kill_frame {}",
+                ride.para_kills.contains(frame),
+                ride.flier_kills.contains(frame)
+            );
+        }
+        println!(
+            "   bombs_shot_down {} {:?}\n   bombs_detonated {} {:?}\n   arms {:?}\n   gains_last {:?}\n   death_scene {:?}",
+            ride.bombs_shot_down.len(),
+            ride.bombs_shot_down,
+            ride.bombs_detonated.len(),
+            ride.bombs_detonated,
+            ride.arms
+                .iter()
+                .map(|a| (a.frame, a.timer, a.bombs, a.side, a.walker_column))
+                .collect::<Vec<_>>(),
+            &ride.gains[ride.gains.len().saturating_sub(3)..],
+            ride.death
+        );
+    };
+    run("V2 lead (P153a)", lead_the_nearest_threat);
+    run("V4 bombs-first", shoot_the_bombs_first);
 }
