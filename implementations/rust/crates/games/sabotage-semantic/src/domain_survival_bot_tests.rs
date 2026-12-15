@@ -1424,8 +1424,9 @@ fn cross_a_restart(seed: u16, min_death: u32) -> (u32, usize) {
         seed,
         min_death,
         12_000,
+        &mut NoTap,
     );
-    frame = cross_the_boundary(&mut m, &mut game, &mut state, frame, seed);
+    frame = cross_the_boundary(&mut m, &mut game, &mut state, frame, seed, &mut NoTap);
 
     // Life two, same policy, same checks, every frame.
     let mut second_exit: Option<(u32, u16)> = None;
@@ -1437,6 +1438,7 @@ fn cross_a_restart(seed: u16, min_death: u32) -> (u32, usize) {
             &mut history,
             &mut state,
             frame,
+            &mut NoTap,
         ) {
             second_exit = Some((frame, pc));
             break;
@@ -1460,10 +1462,31 @@ fn cross_a_restart(seed: u16, min_death: u32) -> (u32, usize) {
     (death_frame, state.touched)
 }
 
+/// Recording seam for standalone replay ([`crate::domain_standalone_replay_tests`]).
+/// A ride taps out exactly what a machine-free replay needs: the input byte each
+/// `Game::tick` consumed, and the machine page at the boundaries where the ride
+/// itself asserted byte equality — a hash recorded at an unasserted frame would
+/// pin the replay to something the ride never claimed.
+pub(crate) trait RideTap {
+    /// One ordinary bot frame finished. `machine_page` is present when the ride
+    /// asserted page equality this frame, absent on a frame that left MAIN.
+    fn bot_frame(&mut self, input: GunInput, machine_page: Option<&[u8]>);
+    /// One restart frame finished, page and fields byte-equal on both sides.
+    fn restart_frame(&mut self, machine_page: &[u8]);
+}
+
+/// The tap every gate ride passes: records nothing.
+pub(crate) struct NoTap;
+
+impl RideTap for NoTap {
+    fn bot_frame(&mut self, _input: GunInput, _machine_page: Option<&[u8]>) {}
+    fn restart_frame(&mut self, _machine_page: &[u8]) {}
+}
+
 /// The ride contract's fixed preamble, shared by every ride that crosses a
 /// death boundary: the same boot and opening as the gate ride, the same latch,
 /// the same history window and the same ride state.
-fn start_a_bot_ride(seed: u16) -> (SemanticMachine, Game, Latch, BotHistory, RideState) {
+pub(crate) fn start_a_bot_ride(seed: u16) -> (SemanticMachine, Game, Latch, BotHistory, RideState) {
     let mut m = booted_machine_seeded(RIDE_HIGH_SCORE, seed);
     let attract = m.domain_snapshot();
     m.key_down(0xd9);
@@ -1483,7 +1506,7 @@ fn start_a_bot_ride(seed: u16) -> (SemanticMachine, Game, Latch, BotHistory, Rid
 /// is the youngest death that may carry a claim; `cap` is a hang guard, not a
 /// play rule.
 #[allow(clippy::too_many_arguments)]
-fn bot_life_to_death(
+pub(crate) fn bot_life_to_death(
     m: &mut SemanticMachine,
     game: &mut Game,
     latch: &mut Latch,
@@ -1493,9 +1516,10 @@ fn bot_life_to_death(
     seed: u16,
     floor: u32,
     cap: u32,
+    tap: &mut dyn RideTap,
 ) -> (u32, u32) {
     loop {
-        match bot_ride_frame(m, game, latch, history, state, frame) {
+        match bot_ride_frame(m, game, latch, history, state, frame, tap) {
             None => {
                 frame += 1;
                 assert!(
@@ -1523,12 +1547,13 @@ fn bot_life_to_death(
 /// registers at `$40DD` are read from the machine and handed to the domain,
 /// not assumed; the restarted session lands on the machine's fresh page with
 /// the fields open. Returns the frame after the restart frame.
-fn cross_the_boundary(
+pub(crate) fn cross_the_boundary(
     m: &mut SemanticMachine,
     game: &mut Game,
     state: &mut RideState,
     mut frame: u32,
     seed: u16,
+    tap: &mut dyn RideTap,
 ) -> u32 {
     const PARKED: u32 = 2;
     const LATE_ENTRY: u16 = 0x40DD;
@@ -1601,6 +1626,7 @@ fn cross_the_boundary(
     state
         .text
         .boundary(game, m, &format!("seed {seed:#06x}: the restart frame"));
+    tap.restart_frame(&page_of(m));
     frame
 }
 
@@ -1644,8 +1670,9 @@ fn the_survival_bot_rides_three_lives() {
         SEED,
         2_000,
         12_000,
+        &mut NoTap,
     );
-    let mut frame = cross_the_boundary(&mut m, &mut game, &mut state, frame, SEED);
+    let frame = cross_the_boundary(&mut m, &mut game, &mut state, frame, SEED, &mut NoTap);
     let (death2, frame) = bot_life_to_death(
         &mut m,
         &mut game,
@@ -1656,8 +1683,9 @@ fn the_survival_bot_rides_three_lives() {
         SEED,
         4_000,
         40_000,
+        &mut NoTap,
     );
-    let mut frame = cross_the_boundary(&mut m, &mut game, &mut state, frame, SEED);
+    let mut frame = cross_the_boundary(&mut m, &mut game, &mut state, frame, SEED, &mut NoTap);
     let mut third_exit: Option<(u32, u16)> = None;
     for _ in 0..LIFE3_FRAMES {
         if let Some(pc) = bot_ride_frame(
@@ -1667,6 +1695,7 @@ fn the_survival_bot_rides_three_lives() {
             &mut history,
             &mut state,
             frame,
+            &mut NoTap,
         ) {
             third_exit = Some((frame, pc));
             break;
@@ -1698,15 +1727,15 @@ fn the_survival_bot_rides_three_lives() {
 /// The per-frame furniture a bot ride carries across frames: the text axis, the
 /// previous boundary's page, the four-frame context window that [`page_break_report`]
 /// reads when a page breaks, and the touched-byte counter.
-struct RideState {
-    text: TextAxis,
-    previous_page: Vec<u8>,
+pub(crate) struct RideState {
+    pub(crate) text: TextAxis,
+    pub(crate) previous_page: Vec<u8>,
     recent: std::collections::VecDeque<(Vec<u8>, Vec<u8>)>,
-    touched: usize,
+    pub(crate) touched: usize,
 }
 
 impl RideState {
-    fn new(m: &SemanticMachine) -> Self {
+    pub(crate) fn new(m: &SemanticMachine) -> Self {
         Self {
             text: TextAxis::new(),
             previous_page: page_of(m),
@@ -1721,13 +1750,15 @@ impl RideState {
 /// ports against the latch, the byte-for-byte page, every exported field, the
 /// text axis. The one difference: leaving MAIN is **reported** as `Some(pc)`
 /// instead of ending the ride, so a caller can keep playing past a death.
-fn bot_ride_frame(
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn bot_ride_frame(
     m: &mut SemanticMachine,
     game: &mut Game,
     latch: &mut Latch,
     history: &mut BotHistory,
     state: &mut RideState,
     frame: u32,
+    tap: &mut dyn RideTap,
 ) -> Option<u16> {
     let domain_view = BotView::from_snapshot(game.snapshot());
     let machine_view = BotView::from_snapshot(&m.domain_snapshot());
@@ -1744,11 +1775,13 @@ fn bot_ride_frame(
         latch.input(),
         "frame {frame}: the device ports did not hand over the byte the latch predicts"
     );
-    game.tick(latch.input());
+    let input = latch.input();
+    game.tick(input);
     latch.advance();
     let pc = m.run_frame(400_000);
     m.key_up();
     if pc != MAIN {
+        tap.bot_frame(input, None);
         return Some(pc);
     }
     let page = page_of(m);
@@ -1770,6 +1803,7 @@ fn bot_ride_frame(
         .filter(|(index, byte)| **byte != page[*index])
         .map(|(index, byte)| (0x2000 + index, *byte, page[index]))
         .collect();
+    tap.bot_frame(input, Some(&page));
     state.previous_page = page;
     let diffs = diff_fields(game.snapshot(), &m.domain_snapshot());
     assert!(

@@ -130,6 +130,8 @@ mod domain_shrapnel_draw_tests;
 #[cfg(test)]
 mod domain_shrapnel_page_frame_tests;
 #[cfg(test)]
+mod domain_standalone_replay_tests;
+#[cfg(test)]
 mod domain_survival_bot_tests;
 
 #[cfg(test)]

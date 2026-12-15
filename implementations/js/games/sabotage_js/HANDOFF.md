@@ -1,4 +1,11 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
+## P100a（本批）：独立复放——三生命骑乘录输入，**无机器**的 Game 复放 8,129 个帧边界，页面哈希与机器记录逐帧相同；两次重开全由域自己判死自触发
+- **动机**：bot 骑乘逐帧对照机器，但每帧也在**走机器**——怀疑者可以问域的演化是否偷偷倚赖板子。最终验收的"脱离模拟器自主运行"要的是方向性证据：**输入进、世界出、RAM 从不读**。本批把两半拆开：骑乘半（有机器，负责产出真值）与复放半（无机器，只吃录好的输入字节与页面哈希）。
+- **怎么录**：骑乘 helper 开出 `RideTap` 缝（`bot_frame(input, Option<&page>)`/`restart_frame(&page)`，gate 骑乘传 `NoTap` 零开销）。**哈希只在骑乘自己断言过逐字节相等的边界上录**（死亡帧机器只跑了半个帧体，录它的页哈希会把复放钉在骑乘从未主张的东西上——刻意不录）。`start_a_bot_ride`/`bot_life_to_death`/`cross_the_boundary`/`bot_ride_frame`/`RideState` 升 pub(crate) 供复放复用；lib.rs 加 `mod domain_standalone_replay_tests`。
+- **证了什么**：`the_three_life_ride_replays_with_no_machine`（ignored，16.0s）：0x8ACE 三生命骑乘（死 2426/7729）录 8,129 个帧边界；复放半 `Game::new(attract快照, 开局页)` 后**机器零步进**，逐帧 `tick(input)`，页面 FNV-64 哈希与机器记录**每帧相同**；两次生命重开不是照抄步号——是复放里域的快照**自己**升起 `restart_pending`，在录制流恰有重启帧处喂入闩锁常数 ($FF,$34) 得 `Restarted`（"没有机器它也知道死了"）；末态与骑乘会话 diff_fields 空（骑乘末态逐帧被机器验过，传递=与机器同）。依赖方向坐实：领域演化只消费输入字节。
+- **没证什么**：只复放 0x8ACE 这一条轨迹（多种子复放未做）；策略好坏不在本题；哈希是 64 位 FNV（复放对拍级别，不是全页逐字节比较——断言等价的帧上骑乘本身已逐字节比过）；复放半没跑 TextAxis/声音轴对账（那些轴的机器真值没进录制流）；"长程独立运行"的评测文档验收条目仍未写。
+- **gate**：fmt OK、clippy 0、domain 377、semantic 487 passed / 19 ignored。
+- **下游**：把"零依赖 + 三生命独立复放"写成评测文档的独立运行验收条目；声音/文本轴进录制流；多种子复放。
 ## P99a（本批）：三生命长程骑乘——0x8ACE 一_session 跨两个死亡边界，生命 2 实测 5300 帧；普查账本加双重启行（61/68 站点，unexplained=0）
 - **动机**：最终验收说的是"持续、逐帧对账的长程运行"，P97a/P98a 都只跨**一个**边界。"重启路径第一次能过"与"会话能反复跨界继续跑"是两种强度——第二个边界还顺带否证"闩锁/park 是一次性性质"。
 - **证了什么（bot 侧）**：`cross_a_restart` 拆为可复用三件套 `start_a_bot_ride`/`bot_life_to_death`/`cross_the_boundary`（gate 体重跑仍绿）；新账本 `the_survival_bot_rides_three_lives`（ignored）：0x8ACE 死一 2426 → 过界 → **生命 2 在纯 bot 策略下又跑 5,300 帧死于 7,729** → 第二次过界（park=2、闩锁 ($FF,$34) 在**第二个**边界复测成立）→ 生命 3 骑 401 帧，全程完整契约（策略+双读者+设备闩锁+页面逐字节+全字段+TextAxis），touched **582,646** 页字节，>300k 下限入断言。单测 13.7s。
