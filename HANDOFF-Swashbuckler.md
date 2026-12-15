@@ -611,3 +611,31 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
   一并清理。未触碰其它 agent 的 /tmp 运行物（sabwt*/swpush/shot_knockdown 输出等）。
 - **写域**：本段仅改 HANDOFF-Swashbuckler.md；引擎/证据/README 均无改动（复核零改动已在 §15t 做过）。
 - **提交**：sab_commit.sh —— 本段（HANDOFF-Swashbuckler.md）。
+
+## 15w. 新会话续查：P25/P26/README/__zp 独立复核全绿 + 阻塞项镜像复查（/tmp/swash 有盘但三序不可引导）（2026-12-15 本会话）
+- **接管**：接 §15v 后新起（不 resume）。先贴 pwd+git log 自证；工作树写域 6 文件 blob 与
+  origin/main 逐字节一致（本地 main 落后 origin/main 属既有状态，M/?? 为同 blob 显示差），无悬空改动。
+- **独立复核（工作树=origin/main 内容复跑，全 PASS）**：
+  - `p25_recount.js`：RAW diff=310 → 非线性重清实体列后背景差异=**0/8192**；310 全在 y64-127 带
+    c17-23(玩家134)+c32-37(右敌176)，方向全 idle 有值/D 侧 0x00，c9-15 左人形带 0 差异（§15q 判定一致）。
+  - `p26_compare.js`：D-move renderHires **0/8192**（9 帧断言+3 稳定帧），golden sha 命中（f0=70a14c2e…/
+    f1=e6f65360…/f3=b42f7ba1…/f5=a85f6d67…）；idle 26/28（恒差仅 $09C8/$09C9）。
+  - `zp_page_audit.js`：页0 数据层 5/8 字节对齐 PASS（$4E/$E8/$00E9/$ED/$FE；3 惯性差+5 未建模）。
+  - README 双翼：`scan_wing.js` f=2262 首选（ed20 rr28 ll12 dR8=dL8、双活无低位）；home_shot **FRAME=2263**；
+    origin/main `docs/games/swashbuckler.png` blob=**620ca086f…** sha256=8cc6a215…（9658B）命中提交 28e0641。
+  - 全仓 status 878 条 M/??（含写域 6 条同 blob）与 §15t/§15v 前态一致，未扰动他人运行物。
+- **阻塞项新证据（已实证，勿再重测）**：§15u 遗留（$09C8/$09C9 残值 + 低位钳位 e2e）原判"本机无镜像"，本次浅层补扫发现
+  `/tmp/swash/Swashbuckler (19xx)(-)[po].po`（143360B=35×16×256；sha256=d4757ec7…；strings 含
+  "INSTRUCTIONS - COMPLIMENTS OF THE SMASHING SLEDGEHAMMER" 破解标记 + D/A/L/M 键控 + 1683/Pirate
+  Captain/Spanish Main 文案 ⇒ 确为 Swashbuckler 游戏盘；VTOC 有效）。
+- **引导三序测试（apple2-golden build-run.js 管线，fmt="do" 硬编码；po/phys 经换序等价验证）**：
+  ① DOS 序（源 .po 直读）；② ProDOS 序（po→dsk）；③ 物理序（phys→dsk）——全部无法 park $1B49，
+  最终 PC 落 monitor（$FC75/$FC87/$FC7A/$FC7F）；游戏串（PRESS ANY KEY/WELCOME ABOARD/YOUR SCORE/
+  SWASHBUCKLER/SPANISH MAIN）均未载入 RAM ⇒ 引导早期即失败（boot0 有效、$0800 载入正确，后续扇区读/流程崩）。
+- **结论**：/tmp/swash 此 .po 不应再投入时间（三序已实证）——**非 golden crack.dsk 的可替代品**；
+  §15u 遗留 #1/#3 维持阻塞（需可引导的 Swashbuckler_crack.dsk / share 层镜像）。证据连同测试矩阵已归档
+  `workshop/evidence/p26_dsk_reexam_1215/`。**下次会话勿再对 /tmp/swash/*.po 复测**。
+- **/tmp 处置**：自建 scratch `/tmp/swashrun/`（转换镜像+scratch 脚本，无唯一证据价值）已清；
+  `/tmp/swash/` 为 12-03 他机分析遗留，未触碰（原文件留待拥有者处置）。
+- **写域**：仅 HANDOFF-Swashbuckler.md + `workshop/evidence/p26_dsk_reexam_1215/README.md`；引擎零改动。
+- **提交**：sab_commit.sh —— 本段（HANDOFF + 证据说明）。
