@@ -544,6 +544,20 @@ impl Game {
         &self.page
     }
 
+    /// 【P167a】Ask the page to record **this frame's** page-change stream
+    /// ([`Screen::page_changes`]). Writes no byte, folds no state: the ride stays
+    /// byte-identical. Cleared every frame by [`Screen::begin_frame`], so tick once and read.
+    pub fn arm_page_change_log(&mut self) {
+        self.page.arm_page_change_log();
+    }
+
+    /// This frame's page-change stream, oldest first — the domain's own answer to "in what
+    /// order did the page get painted", which a boundary snapshot cannot express.
+    #[must_use]
+    pub fn page_changes(&self) -> &[crate::PageChange] {
+        self.page.page_changes()
+    }
+
     /// Ask the page to fold the shell probe's `$5F70` readings
     /// ([`Screen::shell_probe`]) for the frames that follow. Folding writes no page
     /// byte and no state field, so a session stays byte-identical with the machine

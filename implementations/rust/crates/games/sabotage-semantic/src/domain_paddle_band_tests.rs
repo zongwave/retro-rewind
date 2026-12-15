@@ -8770,3 +8770,338 @@ fn the_draw_pass_kill_store_runs_in_no_frame_of_a_whole_life() {
         found.kill_frames
     );
 }
+
+// ── 【P167a】把页面搬进**帧内**观察集：两条页内改动流，逐条对齐 ────────────────
+
+/// 【P167a】One page byte the **machine** really changed inside one frame, with the `pc` whose
+/// store did it.
+///
+/// The domain's side of this pair is [`sabotage_domain::PageChange`]; this is the board's side, and
+/// the two are only comparable because both are *streams* — a boundary snapshot cannot say which
+/// of the two arrived first, and the boundary is byte-identical by construction since 【P147a】.
+#[derive(Clone, Copy, Debug)]
+struct P167MachineWrite {
+    /// Zero-based step index inside the traced frame.
+    step: u64,
+    /// The instruction whose store moved the byte. ★This is only knowable with the read layer
+    /// unfused — 【P166a】's witness is the standing warning.
+    pc: u16,
+    /// Absolute page address.
+    addr: u16,
+    before: u8,
+    after: u8,
+}
+
+/// How the two streams of one frame line up. The numbers are the residual this line is asked to
+/// shrink, so they are defined in the plainest possible way:
+///
+/// * [`Self::common_prefix`] — how many changes both sides produced **in the same order** before
+///   they first disagree. A model that paints the right pixels in the wrong order scores `0` here
+///   and would still be byte-identical at the boundary, which is the gap the metric exists for.
+/// * [`Self::missing`] / [`Self::extra`] — multiset differences on the `(addr, after)` pairs, i.e.
+///   changes the other side never made at all. These say "a writer is absent/extra"; the prefix
+///   says "the writers are ordered differently".
+#[derive(Clone, Debug, Default)]
+struct P167Alignment {
+    machine: usize,
+    domain: usize,
+    common_prefix: usize,
+    missing: usize,
+    extra: usize,
+    /// Where the two orders first part company, as `(index, machine side, domain side)`.
+    first_divergence: Option<(usize, String, String)>,
+}
+
+/// Compare the two streams on the projection `(addr, after)`.
+///
+/// `before` is deliberately not part of the key: it is implied by the previous change to the same
+/// address, so comparing it again would double-count one divergence. What the projection *cannot*
+/// see is a side that reads the page and writes the same value back — that is why the domain's
+/// recorder refuses to log `before == after` at all (its own unit witness pins that).
+fn p167_align(
+    machine: &[P167MachineWrite],
+    domain: &[sabotage_domain::PageChange],
+) -> P167Alignment {
+    let key_machine = |w: &P167MachineWrite| (w.addr, w.after);
+    let key_domain = |c: &sabotage_domain::PageChange| (c.addr, c.after);
+    let mut out = P167Alignment {
+        machine: machine.len(),
+        domain: domain.len(),
+        ..Default::default()
+    };
+    while out.common_prefix < machine.len()
+        && out.common_prefix < domain.len()
+        && key_machine(&machine[out.common_prefix]) == key_domain(&domain[out.common_prefix])
+    {
+        out.common_prefix += 1;
+    }
+    if out.common_prefix < machine.len() || out.common_prefix < domain.len() {
+        let i = out.common_prefix;
+        let m = machine.get(i).map_or_else(String::new, |w| {
+            format!("${:04X}<-${:02X}", w.addr, w.after)
+        });
+        let d = domain.get(i).map_or_else(String::new, |c| {
+            format!("${:04X}<-${:02X}", c.addr, c.after)
+        });
+        out.first_divergence = Some((i, m, d));
+    }
+    let mut left: std::collections::BTreeMap<(u16, u8), i32> = Default::default();
+    for w in &machine[out.common_prefix..] {
+        *left.entry(key_machine(w)).or_default() += 1;
+    }
+    for c in &domain[out.common_prefix..] {
+        *left.entry(key_domain(c)).or_default() -= 1;
+    }
+    for (_, n) in left {
+        if n > 0 {
+            out.missing += n as usize;
+        } else {
+            out.extra += (-n) as usize;
+        }
+    }
+    out
+}
+
+/// Both in-frame streams for one frame of 【P154a】's ride: the board's page writes (unfused, so
+/// every `STA` is its own step) and the domain's own page-change stream for the same tick.
+///
+/// Both sides start from the **same boundary state** — [`p156_ride_to_boundary`] hands over the
+/// parked machine and the domain beside it — and the domain's tick is the ordinary
+/// [`Game::tick`], not a hand-call of individual passes: the point of the end state is that the
+/// domain runs the frame itself, so the comparison is only worth anything if nothing outside it
+/// decided what order to run anything in.
+fn p167_frame_streams(
+    rng_seed: u16,
+    stop_frame: u32,
+) -> (Vec<P167MachineWrite>, Vec<sabotage_domain::PageChange>) {
+    let (mut m, mut game, command, _pressed, input, frame) = p156_ride_to_boundary(
+        rng_seed,
+        stop_frame,
+        p156_bombs_first_hand,
+        p156_dense_trigger,
+    );
+    assert_eq!(frame, stop_frame);
+    assert_eq!(m.cpu.pc, MAIN, "the ride is not sitting on the frame head");
+
+    // ── the board's stream ────────────────────────────────────────────────────
+    m.set_paddle(0, 0.0);
+    m.set_paddle(1, command.port);
+    let fused_before = m.defuse_routines(true);
+    assert!(!fused_before, "the ride parks with the fused layer on");
+    let size = sabotage_domain::HIRES_PAGE_SIZE;
+    let mut previous = [0u8; 8192];
+    assert_eq!(size, previous.len());
+    previous.copy_from_slice(&page_of(&m));
+    let mut machine: Vec<P167MachineWrite> = Vec::new();
+    let mut steps = 0u64;
+    loop {
+        let pc = m.cpu.pc;
+        m.step();
+        steps += 1;
+        let now = page_of(&m);
+        for (index, (&was, &is)) in previous.iter().zip(now.iter()).enumerate() {
+            if was != is {
+                machine.push(P167MachineWrite {
+                    step: steps - 1,
+                    pc,
+                    addr: sabotage_domain::HIRES_PAGE_BASE + index as u16,
+                    before: was,
+                    after: is,
+                });
+            }
+        }
+        previous.copy_from_slice(&now);
+        assert!(steps < 2_000_000, "no frame boundary after {steps} steps");
+        if m.cpu.pc == MAIN || m.cpu.pc == KEYLOOP {
+            break;
+        }
+    }
+    m.defuse_routines(fused_before);
+
+    // ── the domain's stream, same boundary, one ordinary tick ─────────────────
+    game.arm_page_change_log();
+    game.tick(input);
+    let domain = game.page().page_changes().to_vec();
+
+    // The boundary law still holds after both streams, or the two sides were not tracing the same
+    // frame at all — and this is also the reading that says the residual is about *order*, not
+    // about content.
+    assert_eq!(
+        game.page().page(),
+        page_of(&m).as_slice(),
+        "frame {stop_frame}: the boundary page diverged, so this is not one frame's two streams"
+    );
+    (machine, domain)
+}
+
+/// 【P167a】probe: how much of the board's in-frame page timeline does the domain reproduce?
+#[test]
+#[ignore = "P167a probe"]
+fn p167_probe_compare_the_two_inframe_page_streams() {
+    /// Frames worth asking: an early quiet frame, 【P157a】's shell-ate-first frame, the draw
+    /// contact frame, and the two later retirements.
+    const FRAMES: [u32; 5] = [1_000, 4_966, 5_054, 5_117, 5_183];
+    /// Which frame to also dump entry by entry around its first divergence.
+    const DUMP_FROM: Option<u32> = None;
+    const DUMP_BACK: usize = 2;
+    const DUMP_LEN: usize = 34;
+    for frame in FRAMES {
+        let (machine, domain) = p167_frame_streams(0, frame);
+        let hit = p167_align(&machine, &domain);
+        println!(
+            "f{frame:5}  机器改动 {:5}  域改动 {:5}  同序前缀 {:5}  域缺 {:5}  域多 {:5}",
+            hit.machine, hit.domain, hit.common_prefix, hit.missing, hit.extra
+        );
+        if let Some((i, m, d)) = &hit.first_divergence {
+            println!("             第一处分岔 @ {i}: 机器 {m} / 域 {d}");
+            if let Some(w) = machine.get(*i) {
+                println!(
+                    "               机器那一步：步 {:6} pc {:04X}  ${:04X} {:02X}->{:02X}",
+                    w.step, w.pc, w.addr, w.before, w.after
+                );
+            }
+            if let Some(c) = domain.get(*i) {
+                println!(
+                    "               域那一步：   {} 写 ${:04X} {:02X}->{:02X}",
+                    c.writer.name(),
+                    c.addr,
+                    c.before,
+                    c.after
+                );
+            }
+        }
+        if DUMP_FROM == Some(frame) {
+            let start = hit.common_prefix.saturating_sub(DUMP_BACK);
+            println!("             ── 机器流 {start}.. ──");
+            for w in machine.iter().skip(start).take(DUMP_LEN) {
+                println!(
+                    "               {:04X}  ${:04X} {:02X}->{:02X}",
+                    w.pc, w.addr, w.before, w.after
+                );
+            }
+            println!("             ── 域流 {start}.. ──");
+            for c in domain.iter().skip(start).take(DUMP_LEN) {
+                println!(
+                    "               {:<10} ${:04X} {:02X}->{:02X}",
+                    c.writer.name(),
+                    c.addr,
+                    c.before,
+                    c.after
+                );
+            }
+        }
+        let mut by_pc: std::collections::BTreeMap<u16, usize> = Default::default();
+        for w in machine.iter().skip(hit.common_prefix) {
+            *by_pc.entry(w.pc).or_default() += 1;
+        }
+        if !by_pc.is_empty() {
+            let top: Vec<(u16, usize)> =
+                by_pc.iter().rev().take(6).map(|(k, v)| (*k, *v)).collect();
+            println!("             未对齐的机器写手按 pc：{top:?}");
+        }
+        let mut by_writer: std::collections::BTreeMap<&'static str, usize> = Default::default();
+        for c in domain.iter().skip(hit.common_prefix) {
+            *by_writer.entry(c.writer.name()).or_default() += 1;
+        }
+        if !by_writer.is_empty() {
+            println!("             未对齐的域写手按名字：{by_writer:?}");
+        }
+    }
+}
+
+/// The three unrolled `STA` addresses of the gun-base erase, from 【P160a】's writer census. They
+/// only appear in 【P167a】's second witness, as the fingerprint of the residual.
+const GUN_BASE_ERASE_STORE_PCS: [u16; 3] = [0x6C43, 0x6C4A, 0x6C51];
+
+/// 【P167a】witness · 一帧的页面时间线被**按序**复现。
+///
+/// 证了什么：帧 4,966 里机器一共动了 212 笔页面字节，域在同一条边界状态上跑**一次普通
+/// [`sabotage_domain::Game::tick`]** 也动了 212 笔，而且两侧的前 212 笔逐笔同地址同字节 ——
+/// 也就是说这一帧的**帧内顺序**被完整复现了，不再只是"边界终页相同"。
+///
+/// 没证什么：只测了这一帧、这一个种子（`rng_seed = 0`）。另一帧（5,054）仍有顺序残差，见
+/// [`the_inframe_page_residual_is_order_not_content`]；跨帧的顺序、以及其他种子尚未纳入。
+#[test]
+fn the_domain_replays_one_frames_page_writes_in_the_boards_order() {
+    let (machine, domain) = p167_frame_streams(0, 4_966);
+    let hit = p167_align(&machine, &domain);
+    assert!(
+        hit.machine >= 200,
+        "this frame must actually carry page work, or the assertion below is vacuous: {}",
+        hit.machine
+    );
+    assert_eq!(
+        hit.machine, hit.domain,
+        "both sides must move the same number of page bytes; first divergence {:?}",
+        hit.first_divergence
+    );
+    assert_eq!(
+        hit.missing, 0,
+        "the domain never makes a page write the board skipped"
+    );
+    assert_eq!(
+        hit.extra, 0,
+        "the board never makes a page write the domain skipped"
+    );
+    assert_eq!(
+        hit.common_prefix, hit.machine,
+        "frame 4,966's whole in-frame page timeline should agree in order; first divergence {:?}",
+        hit.first_divergence
+    );
+    assert!(
+        hit.first_divergence.is_none(),
+        "an ordered replay has no place to part company: {:?}",
+        hit.first_divergence
+    );
+}
+
+/// 【P167a】witness · 剩下的残差是**顺序**残差，不是**内容**残差。
+///
+/// 证了什么：帧 5,054 两侧各 258 笔页面改动，`(地址, 新字节)` 多重集完全相等（域缺 0 / 域多 0），
+/// 所以差的只是先后：同序前缀停在 240。分岔之后剩下的 18 笔，域侧全出自 `gun-base` 一名，机器
+/// 侧全出自 [`GUN_BASE_ERASE_STORE_PCS`] 三条存储 —— 也就是【P167a】之后唯一的帧内顺序缺口就是
+/// **枪座底座擦除遍在帧里的位置**。
+///
+/// 没证什么：没证枪座底座*应该*排在哪一步（那是下一批的事），也没证这 18 笔的顺序残差在别的帧
+/// 不出现。同序前缀只按下限钉：修好枪座底座后它应升到 258，那时这条证人仍然通过，请把残差断言
+/// 一并删掉。
+#[test]
+fn the_inframe_page_residual_is_order_not_content() {
+    let (machine, domain) = p167_frame_streams(0, 5_054);
+    let hit = p167_align(&machine, &domain);
+    assert_eq!(
+        hit.machine, hit.domain,
+        "same frame, same number of page writes expected on both sides"
+    );
+    assert_eq!(
+        hit.missing, 0,
+        "a page write the domain never made means a missing writer, not an ordering gap"
+    );
+    assert_eq!(
+        hit.extra, 0,
+        "a page write the board never made means an extra writer, not an ordering gap"
+    );
+    assert!(
+        hit.common_prefix >= 240,
+        "the ordered prefix regressed below the 240/258 【P167a】 reading: {:?}",
+        hit.first_divergence
+    );
+    let domain_writers: std::collections::BTreeSet<&str> = domain
+        .iter()
+        .skip(hit.common_prefix)
+        .map(|c| c.writer.name())
+        .collect();
+    assert!(
+        domain_writers.is_empty() || domain_writers == std::collections::BTreeSet::from(["gun-base"]),
+        "after 【P167a】 the only writer allowed to be out of order is the gun base: {domain_writers:?}"
+    );
+    let machine_pcs: std::collections::BTreeSet<u16> = machine
+        .iter()
+        .skip(hit.common_prefix)
+        .map(|w| w.pc)
+        .collect();
+    assert!(
+        machine_pcs.is_empty() || machine_pcs == std::collections::BTreeSet::from(GUN_BASE_ERASE_STORE_PCS),
+        "the machine side of the same residual should be the gun-base erase stores: {machine_pcs:?}"
+    );
+}

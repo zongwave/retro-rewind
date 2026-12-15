@@ -277,7 +277,43 @@ pub struct Screen {
     /// frame: [`Screen::begin_frame`] clears it back to [`PageWriter::Untagged`], so
     /// a drawer that forgets to declare itself is counted as unattributed instead of
     /// inheriting the previous drawer's name.
+    /// The drawer currently allowed to paint. Deliberately *not* sticky across a
+    /// frame: [`Screen::begin_frame`] clears it back to [`PageWriter::Untagged`], so
+    /// a drawer that forgets to declare itself is counted as unattributed instead of
+    /// inheriting the previous drawer's name.
     painter: PageWriter,
+    /// 【P167a】Observability again: **this frame's page bytes that actually changed,
+    /// in the order the drawers asked for them**. Inert until
+    /// [`Screen::arm_page_change_log`], cleared by [`Screen::begin_frame`], and
+    /// excluded from page equality like every other observer here.
+    page_changes: Vec<PageChange>,
+    /// Whether 【P167a】's recorder is on. Off means the two store primitives do one
+    /// extra branch and allocate nothing.
+    page_changes_armed: bool,
+}
+
+/// 【P167a】One page byte really changing, in the order the drawers asked for it.
+///
+/// Why a **stream** and not another snapshot: at a frame boundary the domain's page and the
+/// machine's page are already byte-identical — that has been the standing assert since
+/// 【P147a】's rides — so a boundary snapshot cannot say whether the two arrived in the same
+/// order. "Does the bomb's erase pass run before its draw pass, and both before the shell's?" is
+/// a question about the sequence, and a sequence is only observable if the drawers say what they
+/// changed. `before`/`after` are both kept (not just `after`) so a drawer that paints a value and
+/// later paints it back can be told apart from one that never touched the byte — which is exactly
+/// where the machine's erase-then-draw pairs differ from a model that coalesces them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PageChange {
+    /// The absolute address (`$2000`-`$3FFF`), so a caller can line a change up against the
+    /// machine's own `STA` without re-deriving line addresses.
+    pub addr: u16,
+    /// The byte before this write.
+    pub before: u8,
+    /// The byte after it.
+    pub after: u8,
+    /// Who declared themselves painting, from the same [`PageWriter`] the per-byte
+    /// [`Screen::last_writer_at`] carries.
+    pub writer: PageWriter,
 }
 
 /// 【P116a】Who last wrote a page byte, as the domain's own drawers declare it.
@@ -1363,6 +1399,8 @@ impl Screen {
             shell_probe: ShellProbe::EMPTY,
             last_writer: [PageWriter::Untagged; HIRES_PAGE_SIZE],
             painter: PageWriter::Untagged,
+            page_changes: Vec::new(),
+            page_changes_armed: false,
         }
     }
 
@@ -1384,6 +1422,8 @@ impl Screen {
             // these bytes, so it must not claim it knows who did.
             last_writer: [PageWriter::Untagged; HIRES_PAGE_SIZE],
             painter: PageWriter::Untagged,
+            page_changes: Vec::new(),
+            page_changes_armed: false,
         })
     }
 
@@ -1399,6 +1439,43 @@ impl Screen {
     /// the previous drawer. Changes no page byte and no state.
     pub fn begin_frame(&mut self) {
         self.painter = PageWriter::Untagged;
+        self.page_changes.clear();
+    }
+
+    /// 【P167a】Start recording **this frame's** page changes
+    /// ([`Screen::page_changes`]). Like every observer here it writes no byte and folds no
+    /// state, so the same rides stay byte-identical with and without it. It is opt-in because
+    /// an ordinary frame changes hundreds of page bytes and a front end that never compares
+    /// timelines should not pay for a vector.
+    pub fn arm_page_change_log(&mut self) {
+        self.page_changes_armed = true;
+    }
+
+    /// This frame's recorded changes, oldest first. Empty unless
+    /// [`Screen::arm_page_change_log`] was called, and cleared by [`Screen::begin_frame`] —
+    /// so one arm plus one tick is a statement about one frame.
+    #[must_use]
+    pub fn page_changes(&self) -> &[PageChange] {
+        &self.page_changes
+    }
+
+    /// Take this frame's changes, leaving the recorder armed and the window empty.
+    pub fn take_page_changes(&mut self) -> Vec<PageChange> {
+        std::mem::take(&mut self.page_changes)
+    }
+
+    /// The recorder's one write path, shared by both store primitives so the `eor`/`sta`
+    /// sprites and the plain `sta` passes cannot drift apart.
+    fn record_page_change(&mut self, addr: u16, before: u8, after: u8) {
+        if !self.page_changes_armed || before == after {
+            return;
+        }
+        self.page_changes.push(PageChange {
+            addr,
+            before,
+            after,
+            writer: self.painter,
+        });
     }
 
     /// Who last wrote the byte at `addr`, according to the stamps the drawers left.
@@ -1741,6 +1818,7 @@ impl Screen {
             let merged = self.page[offset] ^ bit;
             // $6AA7 cmp <sprite> / $6AAA beq: equal means the page was dark.
             contact |= merged != bit;
+            self.record_page_change(at, self.page[offset], merged);
             self.page[offset] = merged;
             self.last_writer[offset] = self.painter;
         }
@@ -2363,12 +2441,13 @@ impl Screen {
     /// # Panics
     ///
     /// On an address outside the page, like every other writer here.
-    fn store_byte(&mut self, addr: u16, byte: u8) {
+    pub(crate) fn store_byte(&mut self, addr: u16, byte: u8) {
         assert!(
             is_hires_address(addr),
             "plain store at ${addr:04X} is outside the HIRES page"
         );
         let offset = usize::from(addr - HIRES_PAGE_BASE);
+        self.record_page_change(addr, self.page[offset], byte);
         self.page[offset] = byte;
         self.last_writer[offset] = self.painter;
     }
@@ -2383,6 +2462,12 @@ impl Screen {
     /// the merge is its own inverse. The legs are unrolled four columns deep and
     /// each of the eight stores carries its own `cpy #$26` guard, which is what
     /// [`FLIER_PAGE_COLUMN_LIMIT`] is for.
+    ///
+    /// ★The two legs are **interleaved per row**, not run as two whole passes: the routine is
+    /// unrolled once per row and each block holds that row's erase stores followed by that row's
+    /// draw stores ([`Self::flier_swing_pass`]'s body says how that was measured). Anything that
+    /// reads the page *between* rows — nothing in this routine does, but a front end painting the
+    /// frame does — sees a different picture from two whole passes.
     ///
     /// `Option` is the machine's two gates, and they are **independent**: `$63AC
     /// lda $79 / beq $63DD` closes only the erase leg and `$63DD lda $7A / beq
@@ -2419,8 +2504,29 @@ impl Screen {
         // 【P116a】This leg owns every byte it merges until the next declaration.
         self.painter = PageWriter::Flier;
         let mut stores = 0usize;
-        for pose in erase.into_iter().chain(draw) {
-            for (row_off, group) in pose.art.as_chunks::<4>().0.iter().enumerate() {
+        // 【P167a】The unrolling is per **row**, and each unrolled block carries *both passes*'
+        // stores for that row. The board's own in-frame page stream says so: a real frame runs
+        // `$63BA`/`$63C5`/`$63D0`/`$63DB` (that row's four erase stores) and then, before the next
+        // block starts at `$63BA` again, `$63EB`/`$63F6`/`$6401`/`$640C` (that row's four draw
+        // stores) — see `sabotage-semantic`'s
+        // `domain_paddle_band_tests::p167_probe_compare_the_two_inframe_page_streams`, which is
+        // what caught the shape this function used to have (erase every row, then draw every row).
+        // That shape left the page and the store count unchanged — XOR merges commute — which is
+        // exactly why no boundary witness ever saw it.
+        let erase_rows = erase.as_ref().map(|pose| pose.art.as_chunks::<4>().0);
+        let draw_rows = draw.as_ref().map(|pose| pose.art.as_chunks::<4>().0);
+        let rows = erase_rows
+            .map_or(0, |rows| rows.len())
+            .max(draw_rows.map_or(0, |rows| rows.len()));
+        for row_off in 0..rows {
+            for (pose, rows) in erase
+                .iter()
+                .zip(erase_rows)
+                .chain(draw.iter().zip(draw_rows))
+            {
+                let Some(group) = rows.get(row_off) else {
+                    continue;
+                };
                 let offset = u8::try_from(row_off).expect("ten rows per flier sprite");
                 // `$639C inc $7E` / `$63AA inc $7F` step a byte register, so a
                 // block started near the bottom wraps exactly like the machine's.
@@ -2975,6 +3081,79 @@ mod tests {
     /// are allowed to make is a visible one.
     fn flier_art() -> [u8; FLIER_SUB_IMAGE] {
         std::array::from_fn(|k| 0x80 + k as u8)
+    }
+
+    /// 【P167a】★The two passes interleave **per row**. This is the law the in-frame page-stream
+    /// comparison caught: with the two passes run as two whole passes the finished page, the store
+    /// count, and every boundary witness stay identical — only the order of the writes differs —
+    /// so the order needs its own assertion. It is checked without a board by giving the two passes
+    /// different bits and asking, of every recorded change, whether the erase bit was already down
+    /// (so this is an erase) or up (so this is a draw).
+    #[test]
+    fn the_flier_passes_interleave_per_row_rather_than_as_two_whole_passes() {
+        let erase_art = [0x10u8; FLIER_SUB_IMAGE];
+        let draw_art = [0x01u8; FLIER_SUB_IMAGE];
+        let mut screen = Screen::new();
+        screen.arm_page_change_log();
+        let erase = FlierPose {
+            row: 40,
+            column: 5,
+            art: &erase_art,
+        };
+        let draw = FlierPose {
+            row: 40,
+            column: 5,
+            art: &draw_art,
+        };
+        assert_eq!(
+            screen.flier_swing_pass(Some(erase), Some(draw)),
+            2 * FLIER_SUB_IMAGE
+        );
+        let changes = screen.page_changes();
+        assert_eq!(
+            changes.len(),
+            2 * FLIER_SUB_IMAGE,
+            "every row of both passes changes, so the stream should hold both passes in full"
+        );
+        for (index, change) in changes.iter().enumerate() {
+            let is_draw = change.before & 0x10 != 0;
+            assert_eq!(
+                is_draw,
+                index % 8 >= 4,
+                "stream entry {index}: expected {}, the board's unrolled block puts one row's four \
+                 erase stores before that row's four draw stores",
+                if index % 8 >= 4 { "a draw" } else { "an erase" }
+            );
+        }
+        for row in 0..FLIER_ART_ROWS {
+            let first = row * 8;
+            let base = changes[first].addr;
+            for col in 0..4 {
+                assert_eq!(
+                    changes[first + col].addr,
+                    base + col as u16,
+                    "row {row}'s erase stores walk four **consecutive** page columns of one line"
+                );
+            }
+            for col in 0..4 {
+                assert_eq!(
+                    changes[first + 4 + col].addr,
+                    base + col as u16,
+                    "row {row}'s draw store for column {col} lands on the **same** address as that \
+                     row's erase store; a whole-pass ordering would park the draw pass at the end of \
+                     the stream instead"
+                );
+            }
+            if row + 1 < FLIER_ART_ROWS {
+                assert_ne!(
+                    changes[first + 8].addr,
+                    base + 4,
+                    "row {} starts a new line, so the stream must not simply walk four bytes past \
+                     row {row}'s last column",
+                    row + 1
+                );
+            }
+        }
     }
 
     /// The block is 10 rows x 4 page columns starting at the pose's own row and

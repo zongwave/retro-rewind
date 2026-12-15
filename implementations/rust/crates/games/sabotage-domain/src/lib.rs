@@ -79,8 +79,8 @@ pub use score::{Bcd16, Fixed8x8};
 pub use screen::{
     gate_probe_fold, hires_line, is_hires_address, line_address_raw, page_digest_of,
     para_gate_fold, shell_probe_fold, walk_art, BombDrawArrival, BombDrawLog, FlierPose, GateProbe,
-    MixedContact, PageWriter, ParaDrawProbe, ParaGateProbe, Screen, ShellProbe, SpriteContact,
-    SpriteContacts, BOMB_DRAW_LOG_CAPACITY, BOMB_SPRITE_BYTES, FLIER_ART_ROWS,
+    MixedContact, PageChange, PageWriter, ParaDrawProbe, ParaGateProbe, Screen, ShellProbe,
+    SpriteContact, SpriteContacts, BOMB_DRAW_LOG_CAPACITY, BOMB_SPRITE_BYTES, FLIER_ART_ROWS,
     FLIER_PAGE_COLUMN_LIMIT, GUN_ADDRS_TABLE, GUN_ANGLES, GUN_BASE_FIRST_COLUMN,
     GUN_BASE_FIRST_ROW, GUN_BASE_MASKS, GUN_BASE_ROWS, GUN_ERASE_IMAGE, GUN_FIRST_COLUMN,
     GUN_FIRST_ROW, GUN_IMAGE_BASE, GUN_ROWS, GUN_ROW_OFF, GUN_ROW_OFF_TABLE, GUN_SPRITES,
@@ -139,3 +139,5 @@ pub use updates::{
 mod hex_budget_tests;
 #[cfg(test)]
 mod lifecycle_tests;
+#[cfg(test)]
+mod page_stream_tests;
