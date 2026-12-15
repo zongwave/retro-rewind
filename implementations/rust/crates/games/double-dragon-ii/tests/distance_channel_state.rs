@@ -110,6 +110,16 @@ const TABLE_LOAD_READS: usize = 612;
 /// belongs to the carrier R-DIST-1 landed (`distcell`).
 const MODELLED_ROWS: [&str; 2] = ["D-1", "D-2"];
 
+/// Every row the read register carries, in order. An **open gap must not be able
+/// to disappear**: a `Modelled` row cannot be deleted while the register names
+/// its item (the test below), but nothing pinned the `Unmodelled` ones, so
+/// dropping a row — the register's whole reason for existing — was invisible
+/// (P5c39, after P5b91 §3 added a caller-side gap nobody had asked for). Pinned
+/// as ids, not as a count, so renumbering cannot pass by keeping the width.
+const REGISTER_ROWS: [&str; 9] = [
+    "D-1", "D-2", "D-3", "D-4", "D-5", "D-6", "D-7", "D-8", "D-9",
+];
+
 /// The motion and parameter sources, the two modules forbidden a distance cell.
 const DOMAIN_SNAPSHOT: &[SourceFile] = &[
     ("motion", include_str!("../src/motion.rs")),
@@ -699,7 +709,12 @@ fn lifecycle(rows: &[LifecycleRow]) -> Vec<LifecycleFinding> {
 /// exists, on a named band, with a named exit" means.
 #[test]
 fn the_read_register_is_silent_and_wide_enough() {
-    assert!(DIST_READ_ROWS.len() >= 6, "{} rows", DIST_READ_ROWS.len());
+    let ids: Vec<&str> = DIST_READ_ROWS.iter().map(|row| row.id).collect();
+    assert_eq!(
+        ids,
+        REGISTER_ROWS.to_vec(),
+        "the read register's rows, pinned by id: an open gap may not be dropped"
+    );
     assert_eq!(lifecycle(DIST_READ_ROWS), Vec::new());
     let modelled: Vec<&str> = DIST_READ_ROWS
         .iter()

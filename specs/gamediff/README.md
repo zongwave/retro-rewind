@@ -3606,3 +3606,49 @@ harness 纪律（沿用 P5c33 与取证线 P5b62 的教训）：还原只用 `co
 - 不证明内核入口腿在别的带上不漏计；不把 ④ 的两层证人读成两个独立世界的互证。
 - 不证明 bit5、装载时机、槽 2..6、`obj` 腿、`$E2,x` 高四位、任何角度玩法语义——本批对上述全部 0 改动 0 引用。
 - 不推进 `R-MOVE-1` 的数值律：θ 进内核之后到坐标位移那一步，射程与证人仍是 P5c33/P5c34 那套，一字未动。
+
+## P5c39（领域线）内核的**调用者比被路由的 handler 宽**：登记成读寄存器行 `D-9`，并补上此前真正没牙的一处——**开放缺口不许静默消失**（2026-12-15；零规则落地：不命名 `R-MOVE-2/3`、`Game::tick()` 不接调度或相位、`R-MOVE-1`／`R-PARAM-1`／`R-FACE-1`／`R-DIST-1`／`R-LOAD-1` 断言一字未改、`implementations/js/**` 只读、sabotage 零改动零 stage）
+
+一句话：取证线 P5b91 §3 交来的警告比 bit5 要紧——**内核入口有一批调用者不在任何被路由 handler 的入口例程里**，而"某个 handler 是否含运动尾"这个静态问题三条口径互不相容（29／69／7）。本批＝按它的点名做自查（口径可复跑、命中数逐文件给）＋把警告登记成行 `D-9`＋把自查里唯一一处"没牙"补上牙。
+
+### ① 自查口径与命中数（"没有"是量出来的）
+
+口径一（谓词层）：`grep -nE "handler|rout|scan|station|bit7"` 打在运动侧六个模块上，命中逐条读回上下文分类。
+
+| 文件 | 命中 | 非注释命中 | 那几处是什么 |
+|---|---|---|---|
+| `src/motion.rs` | 2 | 0 | 全在模块 doc 里指 ROM 例程本身 |
+| `src/game.rs` | 10 | 0 | 全在 doc 与三个 `request_*` 的边界说明；`tick()` 体内只有四行**相位注释**，无判定 |
+| `src/distcell.rs` | 5 | 0 | doc：`it does not name a station … a field carrying one would invite the reading` |
+| `src/mlayer.rs` | 39 | 11 | 全是 `$0043,x` 那个**路由索引字节本身**（`zp_route()` 地址、`applied_route` 计数、`route` 槽数组）与 `Member::K*` 成员名 ⇒ 是被写的状态量，不是判定条件 |
+| `src/angletable.rs` | 27 | 8 | 全是报表字段名与计数（`writes_at_load_station`／`store_station_mismatch`／`masked_bit7_set`）⇒ 计数，不是条件 |
+| `src/prgimage.rs` | 0 | 0 | — |
+
+口径二（发起层）：`grep -rn "Move {" src/*.rs` ⇒ 除 `motion.rs` 自己把**已入队的**一笔开成 in-flight step（`run_pending` 排空队列）与单元测试之外，`src/` 里**没有任何一处构造 `Move`**；`grep -rn "request_move" src/*.rs` ⇒ 只有定义与 doc 引用，**没有调用者**。⇒ 模型一个运动事件都不自己发。
+
+结论：`P5b91 §3` 那四类站点（`triple_jsr_9fbf`／`slot_timer_clear_8397`／`slot_init_tail_b_cold_83de`／`pose7scale_a_87bf`）在我这边**既不会被漏掉也不会被重复计入**——它们与别的入口走同一条队列，而队列由调用方灌。这条不是空话，是 `tests/model_vs_trace.rs::model_runs_the_motion_phase` 已经钉死的 census：带上**每一笔**内核行按 `@n` 序号线交给模型，`1623` 入口／`712` 笔 `d==0`／开步 `911` 收步 `911`（`773` 同帧内闭合、`138` 被帧边界切断）／`1822` 次写回＝`2×911`／`refused_write_backs == 0`／`stale_steps_closed == 0`。
+
+### ② 另一条容易混的界线（自查时顺手钉住）
+
+本 crate 唯一"handler 形状"的事件是 `R-FACE-1` 的 `AttrEvent::Run{ member, window }`，它的 handler ＝ **行解释器重派发头 `$AE66` 的八个表成员**（`K0/K5/K6/K12/K13/K14/K15/K16`），与 P5b91 说的 **page-12 扫描路由 handler 不是同一个派发器**；而且 `mlayer` 写出的角度**刻意不接** `Game::request_move`（`src/mlayer.rs:36`、`src/game.rs:109` 两处都写明：接了就等于模型自己决定什么时候动）。⇒ 两个"handler"不得互相冒充，也不得拿成员数（8）去对 P5b9 动态反查的运动尾数（7）或静态的 29／69。
+
+### ③ 新登记：`DIST_READ_ROWS` 行 **`D-9`**（`Unmodelled`）
+
+- `behaviour` 两半，**不许合并**：站点清单与 29／69／7 三个静态读数是**引用**（P5b91 自己那 12 条带上的读数，本 crate 一次也没量过）；消费 census 是**现算**（只有 band 0：`tapes/trace_play1_v3.jsonl`，锚点行 3226 起跑到 6000 帧）。
+- `why_not`：按调用者分类需要 golden 里没有的字段——一条内核行只有 `slot/θ/d`，模型分不清"被路由 handler 调的"与"`triple_jsr_9fbf` 调的"；硬造一个 handler 归属谓词＝把派发器建模进来（`R-MOVE-2` 的空座位），而且会顺带判定"那批站不产生位移"，正好与 P5b91 量到的相反。
+- `closes`：内核行带**调用者站**字段的 golden，或 P5b91 的站级调用者通道钉在 band 0（唯一有 golden 的带）⇒ 那时 census 可以按调用者分类拆开，refusal 归属也才有口径。
+- ★射程里写死一句：**`stale_steps_closed == 0` 是这条带的 census，不是法则**。它只说 play1 从没在同一槽一步未闭合时给过第二次入口；refusal 路径今天只有那条单轴单元测试走到。以后接更宽的 golden，"一次动作至多一次运动求解"（P5b71 §1 的窗口说法）不能反过来当成**生成**内核调用的许可。
+
+### ④ 本批真正的落地物：`D-*` 行名册从"条数下界"改成"逐个钉 id"
+
+自查时发现一处与 P5c24 那条"未建模不许隐式补 0"同族的漏洞：读寄存器此前只要求 `DIST_READ_ROWS.len() >= 6`，`Modelled` 行有"符号必须存在"的检查，**`Unmodelled` 行连名字都没有** ⇒ 删掉一行开放缺口不红。行没了＝缺口的另一种隐式补 0。修法＝`REGISTER_ROWS` 按 **id 逐个**钉（`D-1..D-9`），钉 id 不钉条数（改号不能靠保持宽度蒙过去）。牙＝电池两格：`N1` 把 `D-9` 改名 ⇒ 红；`N2` 整行删除 ⇒ 红（锚点是开跑时从 pristine 文件里切出的整行文本，不手写第二份行文本）。
+
+### ⑤ bit5 与地图引用口径（继续不入 Rust）
+
+- P5b91 的同状态同 d 正反对照（`advance_p1 s2 h0 d0`：bit5=0 侧 352 次全路由／bit5=1 侧 7 次零路由，证人字节 `$81` 与 `$a1` 只差 bit5）**只当引用**：无定点干预、bit5 写手未取 ⇒ 不新建行、不接 `Game::tick()`。等 P5b92 的 L3 再谈登记。
+- 引用 P5b90 地图 bit5 栏时改口径：那一栏含 `bit7=0` 的门读（`poke_lvl2` 14、`advance_p1` 21），P5b91 只数 `BPL` 落穿之后的（7、14）⇒ **"读到过" ≠ "参与了判定"**。P5c38 ⑤ 表里 bit5 那一行以后按 P5b91 的口径引。
+
+### ⑥ 闸门与本批不证明
+
+- `cargo fmt` 干净；`cargo clippy --all-targets -- -D warnings` 0 条；`cargo test -p double-dragon-ii` **489 passed／0 failed／1 ignored／25 套件**＝与 P5c38 **同数**（本批零新增测试条数：落地物是一行寄存器行＋一条被钉死的既有腿，没有新测试目标）。电池 12→14 格：**BASE=1／CAUGHT=12／SILENT=2（M10 恒等改写、M12 无牙登记）／MISSED=0／BAD=0**。
+- 不证明：调用者分类（golden 无此字段）；`stale_steps_closed == 0` 是法则；bit5 的任何语义；29／69／7 里哪条对；带 1/2/3（`tapes/` 里没有 golden）；`triple_jsr_9fbf` 那批站点的行为（0 引用，只登记其存在）。

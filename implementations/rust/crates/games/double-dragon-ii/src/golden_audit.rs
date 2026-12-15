@@ -8638,6 +8638,54 @@ pub const DIST_READ_ROWS: &[LifecycleRow] = &[
             ),
         },
     },
+    LifecycleRow {
+        id: "D-9",
+        behaviour: "the kernel's callers are **wider than the routed handlers**, so no reading of the \
+                    form \"a handler holding a motion tail ran, therefore the kernel ran\" covers the \
+                    calls this register is about: P5b91 §3 lists stack-return stations that sit inside no \
+                    routed handler's entry routine (`triple_jsr_9fbf`, up to 905 events on one band, plus \
+                    `slot_timer_clear_8397`, `slot_init_tail_b_cold_83de`, `pose7scale_a_87bf`), and the \
+                    static question \"does this handler contain the motion tail\" has three mutually \
+                    inconsistent answers — 29 routing indices by scanning idiom spans for `jsr $9E38`, 69 \
+                    by walking linearly to the first `rts`, 7 by P5b9's dynamic reverse lookup — so neither \
+                    static reading may be used to derive kernel entries. What this crate does instead is \
+                    take the calls as they come: on band 0's golden every recorded entry is handed to the \
+                    motion phase in stream order, and the census closes without residue — 1623 entries, 712 \
+                    of them at `d == 0`, 911 steps opened and 911 closed (773 inside one frame, 138 cut by a \
+                    frame boundary), 1822 write-backs = 2 x 911, `refused_write_backs == 0`, \
+                    `stale_steps_closed == 0`. Nothing is filtered by caller, because the model has no \
+                    caller to filter by, and nothing is added by the model, because it never moves a slot on \
+                    its own initiative",
+        band: "two halves that must not be merged. The station list and the three static handler-tail \
+               counts are P5b91's readings over its own twelve bands, cited and never measured here. The \
+               consumption census is measured here, on band 0 only: `tapes/trace_play1_v3.jsonl`, driven \
+               from the anchor at row 3226 through frame 6000, by \
+               `tests/model_vs_trace.rs::model_runs_the_motion_phase`. Bands 1/2/3 have no golden in \
+               `tapes/`, and `stale_steps_closed == 0` says only that *this* band never gave a slot a \
+               second call while a step was still open — it is not a law about callers, and the refusal \
+               path it leaves unexercised is witnessed only by the synthetic unit test on one axis",
+        citation: "P5b91 §3 (the out-of-handler stations, and the 29 / 69 / 7 disagreement between the \
+                   three static readings), P5b9 (the dynamic 7, the only one of the three read off executed \
+                   code), P5b57 (the tail that decides a kernel entry, which is why the question was asked), \
+                   P5b71 §1 (one kernel at most per handler window — the converse direction, which stays a \
+                   window statement and is not a licence to generate calls from windows), P5b72 §不可交 \
+                   (the calls whose slot has no same-family writer at all, reported by the reader rather \
+                   than indexed)",
+        status: RowStatus::Unmodelled {
+            why_not: "splitting the census by caller class needs a caller field the golden does not \
+                      carry: a recorded kernel row holds slot, angle and distance and nothing else, so the \
+                      model cannot tell a routed-handler call from a `triple_jsr_9fbf` call even if it \
+                      wanted to. Inventing a handler-membership predicate to separate them would model the \
+                      dispatcher — R-MOVE-2's unlanded seat — and would silently decide that the \
+                      out-of-handler stations move nothing, which is the opposite of what P5b91 measured",
+            closes: ClosingRef::Reading(
+                "a golden whose kernel rows carry the calling station, or P5b91's station-level caller \
+                 channel pinned on band 0 (the one band with a golden here); either would let \
+                 `model_runs_the_motion_phase` split its 1623-entry census by caller class and show which \
+                 class any future refusal belongs to",
+            ),
+        },
+    },
 ];
 
 // ===========================================================================
