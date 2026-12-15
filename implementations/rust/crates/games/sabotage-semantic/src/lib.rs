@@ -82,6 +82,8 @@ mod domain_opening_tests;
 #[cfg(test)]
 mod domain_page_long_sweep_tests;
 #[cfg(test)]
+mod domain_page_writer_census_tests;
+#[cfg(test)]
 mod domain_para_drop_tests;
 #[cfg(test)]
 mod domain_para_gate_freshness_tests;

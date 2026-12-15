@@ -122,7 +122,7 @@ pub(crate) struct BotView {
 impl BotView {
     /// The domain reader: everything the policy reads, out of the snapshot the
     /// domain integrated itself.
-    fn from_snapshot(snapshot: &DomainSnapshot) -> Self {
+    pub(crate) fn from_snapshot(snapshot: &DomainSnapshot) -> Self {
         Self {
             paras: snapshot
                 .paras
@@ -149,7 +149,7 @@ impl BotView {
 /// The bot's own memory between frames: what it last issued and the trigger
 /// cooldown. Not world state — the policy is deterministic given (view, history).
 #[derive(Clone, Copy, Default, Debug)]
-struct BotHistory {
+pub(crate) struct BotHistory {
     fire_cooldown: u32,
 }
 
@@ -158,16 +158,16 @@ struct BotHistory {
 /// next issue. `view` is read **before** `advance` so a decision can never see
 /// a latch state it did not itself set.
 #[derive(Debug)]
-struct Latch {
+pub(crate) struct Latch {
     command: u8,
     strobe_pending: bool,
     /// Frames issued so far — the sweep clock. Part of the latch (not of the
     /// world) precisely so both readers carry it identically.
-    frame: u32,
+    pub(crate) frame: u32,
 }
 
 impl Latch {
-    fn new(initial: u8) -> Self {
+    pub(crate) fn new(initial: u8) -> Self {
         Self {
             command: initial,
             strobe_pending: false,
@@ -175,12 +175,12 @@ impl Latch {
         }
     }
 
-    fn issue(&mut self, key: u8) {
+    pub(crate) fn issue(&mut self, key: u8) {
         self.command = key;
         self.strobe_pending = true;
     }
 
-    fn input(&self) -> GunInput {
+    pub(crate) fn input(&self) -> GunInput {
         let keyboard = if self.strobe_pending {
             0x80 | self.command
         } else {
@@ -193,7 +193,7 @@ impl Latch {
         }
     }
 
-    fn advance(&mut self) {
+    pub(crate) fn advance(&mut self) {
         self.strobe_pending = false;
         self.frame += 1;
     }
@@ -208,7 +208,7 @@ impl Latch {
 /// state and the two-reader equality the rides assert still covers it. The
 /// countdown branch decrements the cooldown before returning, so the volley
 /// resumes on the first frame the gun can be aimed again.
-fn decide(view: &BotView, history: &mut BotHistory, frame: u32) -> Option<u8> {
+pub(crate) fn decide(view: &BotView, history: &mut BotHistory, frame: u32) -> Option<u8> {
     history.fire_cooldown = history.fire_cooldown.saturating_sub(1);
     if view.exploding_gun_counter != 0 {
         return None;
@@ -1155,7 +1155,7 @@ mod flight_probe_tests {
 
 /// The high score the whole-game ride pins with, reused here so that the **only**
 /// input a P94b case varies is the power-on RNG word.
-const RIDE_HIGH_SCORE: u32 = 3_412;
+pub(crate) const RIDE_HIGH_SCORE: u32 = 3_412;
 
 /// Where a ride ends when the player loses: the game-over path out of MAIN, the
 /// same exit [`the_board_ride_holds_through_the_whole_game`] pins for the boot word.

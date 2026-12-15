@@ -1,4 +1,17 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
+## P96a（本批）：页写者普查（page-writer census）——68 个静态 store 站点钉住 HIRES 页的**全部**写者；五局全程逐帧完备性 unexplained=0
+- **动机**："还有画手没进帧循环／各实体绘制还剩多少"此前只能靠读帧体＋信 `clock::tick_with_screen` 文档的清单来答，这是覆盖问题的错误证据形状：帧没跑过的例程和帧忘掉的例程长得一模一样。本批把它变成对真实对局的可计数陈述。新文件 `sabotage-semantic/src/domain_page_writer_census_tests.rs`。
+- **静态一侧**：`DISASSEMBLY.md` 自己的行——全部 61 个 `STA (zp),Y` 页写站点＋`do_draw_score` 的 7 个 `abs,Y` 绝对写＝**68 站点全部纳入监视，不抽样**，按列表的范围表归属例程，并给每个站点标注域画手名。
+- **动态一侧**：骑板时 `defuse_routines(true)` 把融合派发剥掉（融合层一个 `step()` 吞整条例程，体内 store 不可见），**逐指令**在 pc 上查表；命中站点就按活状态算写入目标（`ram[zp]|ram[zp+1]<<8`＋Y，或 abs 基＋Y），按目标分类页内/页外——归属由它**真正写向哪里**判定，不由例程名判定。
+- **完备性判据是精确的，不是抽样的**：每个帧边界把"板子本页字节相对上一边界的改动"对照本帧站点写集——**每个改动字节必须有表内站点认领**。静态清单漏一个站点藏不住：它的字节会变而无人认领。五粒种子（0x0001/0x1234/0x291B/0x8ACE/0xA5A5）**骑到各自 game over（2426/3772/5068/5446/6706 帧，全部退 `0x4044`）unexplained 恒 0**。
+- **门测试**（进常规跑，0.5s）：`every_page_byte_the_board_changes_has_a_watched_writer`——seed 0x1234×300 帧，unexplained=0、≥8 条例程上页、≥12 站点开火、且**任何开火站点的画手名不得为 UNMATCHED**（表被删站点或出现域没建模的新写者，秒级变红）。
+- **台账档**（`#[ignore]`，`--ignored --nocapture`，33.9s）：五局逐例程 store 数。跨五局共 **11 条例例上页**：`draw_shrap_frag`（每局最大头，51.7 万–147.4 万）、`erase_draw_flier`、`redraw_gun`、`update_shells`、`draw_para_body`、`draw_para_no_chute`、`do_draw_score`、`fire_shell` 八条局局开火；`draw_bomb` 在 0x0001/0x291B/0xA5A5 三局开火（1216/1616/1552 stores）、`draw_walking_para` 在 0x1234/0x8ACE/0xA5A5 三局开火（5208/3864/4776）、`draw_gun_base` 五局**各自恰好 18 stores**（3 站点×6 字节，整局只画一次）。开火站点数 43–55/68。
+- **★两个原判 UNMATCHED 的站点改判并落名**（静态读 `DISASSEMBLY.md` $4266/$42BC 条目＋五局全程静默）：`$4270` = `self_destruct` **拷贝保护自毁路径**（把程序覆写 $00 死循环）——它若开火是 ROM 拷贝坏了，不是"缺画手"，两回事；`$42C8` = `erase_and_start` **开局 stub**（清 $1D00-$1FFF 后 `JMP $4000` cold_init），普查窗口从开局之后才开，天然不可达。二者五局内页写 0、页外写也 0，drawer 串已改为准确注记。`print_title`/`output_char` 开火但**只写文本页**（960/690 stores，页外）——已有真名可指：`TextPage::print_title`（title.rs）/`TextPage::output_char`；`text_dup` 五局从未跑过，域内确无模型，串里如实写明。`fill_holes`/`init_game` 窗口前（boot/attract）跑，窗口内静默符合预期。
+- **本批证明了**：HIRES 页写者的**分母**是闭合的——68 站点表在五局全程逐帧解释每一个页字节改动；"每个开火的写者都有具名域画手"从盘点变成了受检陈述（门测试守住）。这也给 P8x 那次静态的"17 个页作者全部可达"补上了**对偶方向**的动态证据：不仅域画手都在帧循环里，机器侧自然玩法里开火的写者也全部在域的画手名册内。
+- **本批不证明**：域画手算出的**字节对不对**（字节轴的对拍 owns 这个，普查只看地址归属）；这五粒种子、这一条 bot 策略、到 game-over keyloop 为止的窗口之外的覆盖面——**窗口从不跨过 restart**，`erase_and_start` 结构性不可达，`self_destruct` 在本策略下从未触发；`draw_bomb`/`draw_walking_para` 的两局静默是策略性可达性而非规则结论；文本页的同类普查未做（本表只对 HIRES 目标分类）；`draw_gun_base` 每局恰好 18 stores 的"谁在此局调它"未钉。
+- **成本实测**：剥壳逐指令骑乘 ≈2.4s/1500 帧；门 0.5s；全台账 33.9s。表可再生（读 `DISASSEMBLY.md` 范围表的生成脚本模式，产物已在文件注释里注明）。
+- **测试计数**：domain 377 passed；semantic **485 passed / 17 ignored**（+1 门、+1 台账 ignore）。fmt/clippy 门全绿。
+- **下游**：把"五局 43–55/68"当分母推进 P71 页面新鲜度与页碰撞时序闭合；restart-跨窗骑乘（测 `erase_and_start` 与第二局开局页）在排期；`self_destruct` 无新工单（健康运行不可达，门已兜底）。
 ## P95e（本批）：`$5552` 不共享 `$5491` 的 `$87` quirk（静态逐行读完 `$5552-$5645`）；顺带钉住"本遍槽号 `$85` 在 `$52EE` 内没有写者"⇒ 14 槽当普通循环是有据的
 
 **问题（P95d 留下的同族疑问）。** `$5491` 会把"首个过列门记录的 dx"覆写进被减数 `$87`；兄弟例程 `$5552 test_shrp_hit_flier` 是否也跨记录复用零页？域现在两边都逐记录重算，所以答案是"否"才自洽——但这条之前只是巧合，没有证人。
