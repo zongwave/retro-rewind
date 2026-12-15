@@ -151,6 +151,8 @@ mod domain_sound_tests;
 #[cfg(test)]
 mod domain_sound_wiring_tests;
 #[cfg(test)]
+mod domain_spkr_leg_tests;
+#[cfg(test)]
 mod domain_tick_frame_tests;
 #[cfg(test)]
 mod domain_turret_input_tests;
