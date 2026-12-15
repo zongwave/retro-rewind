@@ -191,10 +191,11 @@
 //! the budget is spent when a bomb is **dropped**, not when it lands, so what the bomb-shooting
 //! law buys is life, and a longer life is exactly what spends all four drops of a wave.
 //! ★A bomb cannot be dodged: the detonation gate reads the record's **row** and the `$81`
-//! page-contact flag, never a column or a distance — the ride still dies on the last detonation
-//! + 99 (5,183 + 99 = 5,282). ★What it can do is retire one above the floor: a record went
-//! inactive at row **137**, where that gate does not even read the slot, paying points on the
-//! frame and appearing in neither kill list — elimination, not page-contact evidence.
+//! page-contact flag, never a column or a distance — the ride still dies on the last
+//! detonation + 99 (5,183 + 99 = 5,282). ★What it can do is retire one above the floor: a
+//! record went inactive at row **137**, where that gate does not even read the slot, paying
+//! points on the frame and appearing in neither kill list — elimination, not page-contact
+//! evidence.
 //!
 //! ## 【P151a】the frame every whole-life witness dies on stops being a magic number
 //!
@@ -410,12 +411,12 @@
 //!   all of them and the death frame carries only the standing `restart_pending` difference.
 
 use crate::domain_ground_band_tests::page_of;
-use crate::domain_opening_tests::booted_machine;
+use crate::domain_opening_tests::{booted_machine, booted_machine_seeded, RNG_STEP};
 use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
     read_paddle_count_in_window, read_paddle_value, Bcd16, DomainSnapshot, Game, RestartInput,
-    BOMB_CONTACT_FLOOR, BOMB_SLOTS,
+    RestartOutcome, BOMB_CONTACT_FLOOR, BOMB_SLOTS,
 };
 
 /// The steer key the key loop accepts: `$D9` ("Y").
@@ -3973,6 +3974,11 @@ struct Ride {
     /// bomb — both produced by the frame head's own wave flip, never by `park_bomber_phase`.
     first_bomber_phase: Option<u32>,
     first_bomb: Option<u32>,
+    /// 【P155a】The column the first live bomb arrived in. 【P153a】/【P154a】 quoted the
+    /// *frame* a bomb appeared on and never its position; this is the paired half — the frame
+    /// belongs to the frame head's counters, the column belongs to the power-on RNG word.
+    /// `None` until the ride sees a live bomb.
+    first_bomb_column: Option<u8>,
     /// 【P154a】Live bomb records that stopped being live while the row they were last seen at
     /// was **above** [`BOMB_CONTACT_FLOOR`]. Up there the detonation tail cannot read the
     /// record at all (its first gate returns on `y < BOMB_CONTACT_FLOOR`), so this is the
@@ -4269,6 +4275,45 @@ fn shoot_the_bombs_first(view: &HandView) -> Option<u8> {
     lead_the_nearest_threat(view)
 }
 
+/// 【P155a】the domain's opening frame with the power-on RNG word parked at `rng_seed`.
+///
+/// Not a second opening: 【P94b】's seam, reused — the seed goes onto the state the opening
+/// frame **consumes**, never over the state it produced (seeding afterwards breaks the machine
+/// and the domain together, because the frame body draws from the word before it steps; the
+/// sibling [`domain_opening_tests::domain_opening_seeded`] documents the same hole).
+///
+/// ★For `rng_seed == 0` this is `Game::opening_after_keyloop` verbatim, and that is measured
+/// rather than assumed: the word [`Game::attract`] carries is the one the boot leaves at
+/// `$42E4`, so the seed-0 branch hands on the same snapshot. Every number 【P147a】–【P154a】
+/// quoted comes out of that branch, unchanged.
+fn opening_after_keyloop_seeded(
+    rng_seed: u16,
+    high_score: Bcd16,
+    restart: RestartInput,
+    frame: sabotage_domain::GunInput,
+) -> Game {
+    let attract = Game::attract(high_score);
+    assert_eq!(
+        attract.snapshot().rng_state,
+        0,
+        "the unseeded opening no longer carries the power-on word the boot leaves at $42E4, so
+         seed 0 stops being this ride's zeroth case and every number above it needs re-quoting"
+    );
+    let mut game = if rng_seed == 0 {
+        attract
+    } else {
+        let (mut snapshot, page) = attract.into_parts();
+        snapshot.rng_state = rng_seed;
+        Game::new(snapshot, page)
+    };
+    assert_eq!(
+        game.restart_after_death(restart, frame),
+        RestartOutcome::Restarted,
+        "a seeded opening still needs the key the loop accepts"
+    );
+    game
+}
+
 /// 【P147a】's fused ride with **both** player laws handed in: `hand` chooses the port for
 /// frame `f` and `rule` chooses whether frame `f` presses, each decided from the boundary at
 /// `f - 1` the way a player reads the screen, and each decision reaches the board through
@@ -4277,7 +4322,8 @@ fn shoot_the_bombs_first(view: &HandView) -> Option<u8> {
 /// position, the port choice from the **domain's** `paddle_num`, the fused layer stays on,
 /// and the ride ends at the first `KEYLOOP`. Every boundary still carries the full
 /// `diff_fields` plus the 8,192-byte page.
-fn ride_with_laws(
+fn ride_with_laws_seeded(
+    rng_seed: u16,
     hand: impl Fn(&HandView) -> Command,
     rule: impl Fn(TriggerView) -> bool,
 ) -> (Ride, HandNotes) {
@@ -4287,7 +4333,7 @@ fn ride_with_laws(
     };
     let port_for = |num: u8, pos: f64| if num == 1 { pos } else { 0.0 };
 
-    let mut m = booted_machine(0);
+    let mut m = booted_machine_seeded(0, rng_seed);
     m.set_paddle(0, 0.0);
     m.set_paddle(1, steer_zigzag_port(0));
     m.key_down(STEER_KEY);
@@ -4306,6 +4352,7 @@ fn ride_with_laws(
         max_bombs: 0,
         first_bomber_phase: None,
         first_bomb: None,
+        first_bomb_column: None,
         bombs_shot_down: Vec::new(),
         bombs_detonated: Vec::new(),
         first_budget_zero: None,
@@ -4365,7 +4412,8 @@ fn ride_with_laws(
             ..quiet_input()
         };
         let game = game.get_or_insert_with(|| {
-            Game::opening_after_keyloop(
+            opening_after_keyloop_seeded(
+                rng_seed,
                 Bcd16::ZERO,
                 RestartInput {
                     keyboard: STEER_KEY,
@@ -4520,6 +4568,7 @@ fn ride_with_laws(
         }
         if bombs_now != 0 && out.first_bomb.is_none() {
             out.first_bomb = Some(frame);
+            out.first_bomb_column = board.bombs.iter().find(|b| b.is_active()).map(|b| b.x_hi);
         }
         let score = board.score.value();
         if score > prev_score {
@@ -4559,6 +4608,18 @@ fn ride_with_laws(
         assert!(frame < 20_000, "the derived ride stopped dying at all");
     }
     (out, notes)
+}
+
+/// 【P155a】[`ride_with_laws_seeded`] at the word the emulator's boot leaves at `$42E4`
+/// (`$0000`). ★Every number the ledger quotes — 【P147a】's 2,046 boundaries through
+/// 【P154a】's 5,283 — comes from this call, and the batch that opened the seed axis changed no
+/// constant in this file, so the unchanged seed-0 rides doubling as the regression guard is
+/// the point of keeping the wrapper.
+fn ride_with_laws(
+    hand: impl Fn(&HandView) -> Command,
+    rule: impl Fn(TriggerView) -> bool,
+) -> (Ride, HandNotes) {
+    ride_with_laws_seeded(0, hand, rule)
 }
 
 /// 【P147a】's fused ride with the trigger handed to `rule`: the press for frame `f` is
@@ -5838,4 +5899,260 @@ fn p154_probe_shoot_the_bombs() {
     };
     run("V2 lead (P153a)", lead_the_nearest_threat);
     run("V4 bombs-first", shoot_the_bombs_first);
+}
+
+/// 【P155a】the bomb-shooting law ridden on a **second** power-on RNG word, and the wave clock
+/// does not move.
+///
+/// Until now this file had ridden exactly one value of the game's dice: `$42E4`/`$42E5`, the
+/// word the frame body adds `$291B` to every frame (【P94b】), and the emulator's boot leaves
+/// `$0000` there — so every ride from 【P147a】 to 【P154a】 is seed 0.
+/// [`booted_machine_seeded`] and [`opening_after_keyloop_seeded`] park a different word on both
+/// sides at the one seam the machine parks it at, which turns "is the wave the dice or the
+/// frame head's counter?" into a measurement instead of an argument.
+///
+/// ★Word `$0000` and word `$291B` arm the bomber phase on the **same frame**, f4,637 — the frame
+/// 【P129a】 measured on a quiet board and 【P153a】 inferred from V2 and V3 arming on that frame
+/// although their deaths were 147 frames apart. Now it holds across the seed axis, not just the
+/// law axis: the phase comes from the frame head's own counter (【P132a】's `3 × 256 × 6` plus a
+/// remainder) and no power-on word can move it.
+///
+/// ★What the word *does* own is the drop and everything downstream of it. The first live bomb
+/// arrives on f4,922 in column `$0A` on word `$0000` and on **f5,111 in column `$09`** on word
+/// `$291B` — 189 frames later, i.e. 【P154a】's "first bomb f4,922" was a seed-0 datum, not a
+/// law, and this batch is what separates the two halves of that sentence. Downstream, on this
+/// word the ride dies at the first detonation (f5,159 + the gun timer's 99 = **f5,258**) before
+/// the wave can spend its budget, so the budget floors at 3 and `$42E0` never rises:
+/// 【P154a】's difficulty lift needs the word as well as the law, and this is the honest
+/// correction to make while that batch's numbers are still fresh.
+///
+/// The [`Ride`] harness contract is unchanged and applies to every boundary of this ride too:
+/// [`diff_fields`] empty and the whole 8,192-byte page byte-identical to the board, with the
+/// standing `restart_pending` difference alone on the death frame.
+#[test]
+fn a_second_power_on_word_moves_the_dice_not_the_wave_clock() {
+    /// The word this ride parks: 【P94b】's per-frame step used as the power-on value, so the
+    /// second case is a named quantity rather than an arbitrary bit pattern.
+    const SEED: u16 = RNG_STEP;
+    /// The arming frame, identical on every word the probe (`p155_probe_seed_axis`) rode —
+    /// `$0000`, `$291B`, `$8ACE`, `$FFFF` — and identical to 【P129a】/【P153a】's quiet-board
+    /// measurement. ★This is the reading this witness exists to hold.
+    const FIRST_BOMBER_PHASE_FRAME: u32 = 4_637;
+    /// The seeded half: when and where the first bomb arrives. Word `$0000` (the control, ridden
+    /// live in 【P154a】's witness with these same two numbers pinned) vs. word `$291B`.
+    const FIRST_BOMB_FRAME_SEED_ZERO: u32 = 4_922;
+    const FIRST_BOMB_FRAME: u32 = 5_111;
+    const FIRST_BOMB_COLUMN: u8 = 0x09;
+    const FIRST_BOMB_COLUMN_SEED_ZERO: u8 = 0x0a;
+    /// The death the word buys instead: one detonation, then the gun timer, 【P151a】's rule
+    /// re-witnessed on a word nobody has ridden before.
+    const DETONATION_FRAME: u32 = 5_159;
+    const DETONATION_ROW: u8 = 156;
+    const GUN_TIMER_FRAMES: u32 = 99;
+    const DEATH_FRAME: u32 = DETONATION_FRAME + GUN_TIMER_FRAMES;
+    const BOUNDARIES: usize = 5_259;
+    /// The death scene: `$42DF`,`$42E1`,`$42EA`,`$42DE`,`$42DB`. The barrel sits at `$12` here
+    /// where 【P154a】's word left it at `$10` — the shape of the scene is the same, the angle it
+    /// is pinned at is the word's.
+    const SCENE: (u8, u8, u8, u8, [u8; 2]) = (1, 0x12, 0x12, 1, [0x34, 0x12]);
+    /// The wave spends at most one drop per detonation and this word's life ends after one, so
+    /// the budget this ride leaves unspent is the ledger's evidence that the lift was not owed
+    /// to the law alone.
+    const BUDGET_FLOOR: u8 = 3;
+    /// Two numbers quoted to show the ride is the *same* ride and not a shorter game: the
+    /// trigger cadence 【P150a】 measured as the board's ceiling, and the score's peak.
+    const SHELLS_FIRED: usize = 965;
+    const MAX_SCORE: u16 = 14;
+
+    let dense = |v: TriggerView| v.gun_under_paddle_control;
+    let (ride, _) = ride_with_laws_seeded(
+        SEED,
+        |view| match shoot_the_bombs_first(view) {
+            Some(angle) => Command {
+                port: port_for_angle(angle),
+                aimed: Some(angle),
+            },
+            None => Command {
+                port: port_for_angle(view.gun_angle),
+                aimed: None,
+            },
+        },
+        dense,
+    );
+
+    // ★读数一（本台账的主轴）：波次时钟不随骰子走。
+    assert_eq!(
+        ride.first_bomber_phase,
+        Some(FIRST_BOMBER_PHASE_FRAME),
+        "the bomber phase moved off f{FIRST_BOMBER_PHASE_FRAME} when the power-on word changed: \
+         $42DA first came alive at {:?}, so the wave clock is not the frame head's counter after \
+         all",
+        ride.first_bomber_phase
+    );
+
+    // ★读数二（被骰子搬走的那一半）：第一枚活炸弹的帧与列都换了主人。
+    assert_eq!(
+        (ride.first_bomb, ride.first_bomb_column),
+        (Some(FIRST_BOMB_FRAME), Some(FIRST_BOMB_COLUMN)),
+        "the drop is no longer where this word put it (word $0000 put it at \
+         f{FIRST_BOMB_FRAME_SEED_ZERO} column {FIRST_BOMB_COLUMN_SEED_ZERO:#04x}): got \
+         {:?} column {:?}",
+        ride.first_bomb,
+        ride.first_bomb_column
+    );
+    assert_ne!(
+        ride.first_bomb,
+        Some(FIRST_BOMB_FRAME_SEED_ZERO),
+        "the second word produced the seed-0 drop frame, so the seed axis is vacuous and the \
+         dice are doing nothing"
+    );
+
+    // ★读数三：这条命在第一枚引爆后就被枪的计时表带走，波次来不及花完预算。
+    assert_eq!(
+        ride.bombs_detonated,
+        vec![(DETONATION_FRAME, DETONATION_ROW)],
+        "the detonation tail retired a different set of records: {:?}",
+        ride.bombs_detonated
+    );
+    assert_eq!(
+        ride.arms.len(),
+        1,
+        "the gun-destroy timer was armed a different number of times: {:?}",
+        ride.arms
+            .iter()
+            .map(|a| (a.frame, a.timer))
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(
+        (ride.death.0, ride.death.1),
+        (DEATH_FRAME, SCENE),
+        "the life no longer ends at the detonation plus the gun timer"
+    );
+    assert_eq!(
+        ride.death.0,
+        DETONATION_FRAME + GUN_TIMER_FRAMES,
+        "【P151a】's death rule (last detonation + {GUN_TIMER_FRAMES}) no longer holds on this word"
+    );
+    assert_eq!(
+        ride.boundaries, BOUNDARIES,
+        "the ride is no longer the death frame plus the death boundary"
+    );
+
+    // 预算与难度：这条命的地板是 3，$42E0 一动不动 —— P154a 的那一步不是律独自买到的。
+    assert_eq!(
+        ride.min_drop_budget, BUDGET_FLOOR,
+        "$42DB no longer floors at {BUDGET_FLOOR} on this word: the wave got as far as {:?}",
+        ride.first_budget_zero
+    );
+    assert!(
+        ride.first_budget_zero.is_none(),
+        "the drop budget bottomed out on a word that was never going to reach it: f{:?}",
+        ride.first_budget_zero
+    );
+    assert!(
+        ride.difficulty_steps.is_empty(),
+        "$42E0 rose on a ride whose wave never spent its budget: {:?}",
+        ride.difficulty_steps
+    );
+    assert_eq!(
+        ride.max_difficulty, 0,
+        "the difficulty is no longer flat on this word"
+    );
+
+    // 同一条 ride，不是一局更短的游戏：板自己的射击天花板与分数峰值。
+    assert_eq!(
+        ride.shots.len(),
+        SHELLS_FIRED,
+        "the board fired a different number of shells, so this is not the same ride"
+    );
+    assert_eq!(
+        ride.max_score, MAX_SCORE,
+        "the score peak moved with the word"
+    );
+    assert_eq!(
+        ride.max_bombs, 1,
+        "the same screen ever carried {} live bombs, where every word so far held one",
+        ride.max_bombs
+    );
+}
+
+/// 【P155a】the bomb-shooting law ridden on several power-on RNG words, kept `#[ignore]` so
+/// the gate pays for one ride instead of four.
+///
+/// The word at `$42E4`/`$42E5` is the game's only dice, and until now this file had ridden
+/// exactly one value of it: the emulator's boot leaves `$0000`, so 【P147a】 through 【P154a】
+/// are all seed 0. [`booted_machine_seeded`] and [`opening_after_keyloop_seeded`] park a
+/// different word on both sides at the one seam the machine parks it at, which turns the
+/// question into a measurement:
+///
+/// * **what the seed cannot move** — if the wave clock is the frame head's own counter, as
+///   【P153a】 argued from V2 and V3 arming on the same frame 147 frames apart in death, then
+///   the bomber phase, the first live bomb, the boundary the drop budget reads 0 and the
+///   boundary `$42E0` rises must all sit on the same frames for every word. Those four frames
+///   are arithmetic (`3 × 256 × 6` plus a remainder, 【P132a】/【P153a】), not dice.
+/// * **what the seed does move** — where the bomb arrives (column) and therefore how the life
+///   plays out to its death frame. If a second word changed nothing at all the seed axis would
+///   be vacuous and the "one seed" caveat would still be owed.
+#[test]
+#[ignore = "P155a probe"]
+fn p155_probe_seed_axis() {
+    let dense = |v: TriggerView| v.gun_under_paddle_control;
+    for seed in [0u16, RNG_STEP, 0x8ace, 0xffff] {
+        let (ride, notes) = ride_with_laws_seeded(
+            seed,
+            |view| match shoot_the_bombs_first(view) {
+                Some(angle) => Command {
+                    port: port_for_angle(angle),
+                    aimed: Some(angle),
+                },
+                None => Command {
+                    port: port_for_angle(view.gun_angle),
+                    aimed: None,
+                },
+            },
+            dense,
+        );
+        let (scene_sel, scene_desired, scene_current, scene_num, scene_prev) = ride.death.1;
+        println!(
+            "seed {seed:#06x}: death {} boundaries {} phase@{:?} bomb@{:?} col {:#04x} \
+             budget_zero@{:?} lifts {:?} budget_min {} max_bombs {} score {} \
+             para {} flier {} shots {} on_target {}/{} worst {}
+             scene {:#04x} {:#04x} {:#04x} {:#04x} [{:#04x},{:#04x}]",
+            ride.death.0,
+            ride.boundaries,
+            ride.first_bomber_phase,
+            ride.first_bomb,
+            ride.first_bomb_column.unwrap_or(0),
+            ride.first_budget_zero,
+            ride.difficulty_steps
+                .iter()
+                .map(|l| (l.frame, l.difficulty, l.para_threshold, l.flier_threshold))
+                .collect::<Vec<_>>(),
+            ride.min_drop_budget,
+            ride.max_bombs,
+            ride.max_score,
+            ride.para_kills.len(),
+            ride.flier_kills.len(),
+            ride.shots.len(),
+            notes.on_target,
+            notes.aimed,
+            notes.worst_error,
+            scene_sel,
+            scene_desired,
+            scene_current,
+            scene_num,
+            scene_prev[0],
+            scene_prev[1]
+        );
+        println!(
+            "    bombs_detonated {:?} arms {:?} shot_down {:?} gains_last {:?}",
+            ride.bombs_detonated,
+            ride.arms
+                .iter()
+                .map(|a| (a.frame, a.timer, a.bombs, a.frags_at, a.side))
+                .collect::<Vec<_>>(),
+            ride.bombs_shot_down,
+            &ride.gains[ride.gains.len().saturating_sub(3)..]
+        );
+    }
 }
