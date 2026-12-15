@@ -919,3 +919,16 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
 - **遗留（维持 §16m）**：低位生物贴脸钳位 golden 帧 e2e —— 捕获设施解封在位，需**用户明确启动指令后另开会话**再做；未建模 ZP 字段维持 §15u 记录。
 - **写域**：仅 ./HANDOFF-Swashbuckler.md（本段）；引擎/证据/README 零改动。
 - **提交**：sab_commit.sh —— 本段（HANDOFF-Swashbuckler.md）。
+
+## 16o. 新会话独立复核：D-move 310 判定 + P27/P28 + README 双翼全绿，写域 130 件==origin/main，无待办（2026-12-15 本会话）✅
+- **接管**：接 §16n 后新起（不 resume 旧会话）。自证：pwd=/home/ft/wzong/workspace/retro-rewind；本地 HEAD=680a1c1（既有落后，未变，禁 pull/rebase/reset/stash/merge）；fetch 后远端 tip 新高=d278096，diff --name-only c906142..origin/main 仅 implementations/rust/docs/sabotage-domain-evaluation.md（未触写域）；swash 支线提交 28e0641(P26-f2262)→…→08bd275(P28) 均已在 origin/main 历史。
+- **写域核对**：swashbuckler_js 子树 + README.md + docs/games/swashbuckler.png + HANDOFF-Swashbuckler.md 共 **130 件磁盘 blob==origin/main（0 失配、0 缺失）**（本会话 python 逐件 git hash-object 对拍 total=130 ok=130）；docs/games/swashbuckler.png 磁盘 sha256=`8cc6a215c2345ba42cf9aef8807a97c97aeec909690f115272db16ee4129d50b`（f2262 双翼帧 blob 620ca08），home_shot.js 注释 FRAME=2262 / const FRAME=2263 在位。
+- **§15o 分叉复核（p25_recount.js 本会话复跑 exit 0）**：RAW diff=310（310 实像素、0 空洞）→ 按非线性 HGR 映射 `(y&7)*0x400+((y>>3)&7)*0x80+(y>>6)*0x28+col` 重清实体列后**背景差异=0/8192**（旧 bg_chk.js 线性掩列实际未清任何字节，310=原始全量差）→ 310 全在 y64-127 实体带 c17-23(玩家 134)+c32-37(右敌 176)、idle 侧有值/D 侧 0x00 计 310 反向 0（实体带非零 idle=310/D=0）、c9-15 左人形差异=0 ⇒ **310=进实战首帧 f0 空带 vs f1 已画精灵的帧位伪影（跨 run 采集差），非渲染 bug、非左人形**（与 §16n 判定逐字一致）。
+- **p27_compare.js（exit 0）**：D-move renderHires **0/8192**（df1..df10 九断言 + 稳定帧 df11..13==f11 全 OK）+ **idle 28/28**（$09C8/$09C9 残值 0xD2/0x01 对齐）；golden sha 全命中（f0=70a14c2e/f1=e6f65360/f3=b42f7ba1/f5=f11=a85f6d67）。
+- **P28 低姿态直查（p28_cmp_right3.js exit 0）**：[FIXED] 0/8192 firstIdx=-1；[OLD-BUG &0x1F] 104/8192 firstIdx=839（修复必需性复证）；[unclamped] 89/8192。
+- **README 双翼（用户任务：右帧=左右两侧敌人进攻）**：scan_wing.js 复跑 **704 候选 exit 0**（f=2262 score=0 首选：ed20 rr28 ll12 dR8=dL8 sym=0 全对称、rp0x11 lp0x19 pp0x08、双活无低位；备选 f=2265/2807/3043…；同 §16n）；右帧 png 磁盘==origin/main（8cc6a215…）。
+- **回归门**：本会话零引擎改动、四脚本均只读无写盘；本段仅追加 HANDOFF。
+- **/tmp**：本会话无自建留存 scratch；未触碰他人运行物（/tmp/swash/、/tmp/sabwt.*、/tmp/golden_*、apple2-golden 共享进程等）。
+- **遗留（维持 §16n）**：低位生物贴脸钳位 golden 帧 e2e —— 捕获设施解封在位，需**用户明确启动指令后另开会话**再做；未建模 ZP 字段维持 §15u 记录。
+- **写域**：仅 ./HANDOFF-Swashbuckler.md（本段）；引擎/证据/README 零改动。
+- **提交**：sab_commit.sh —— 本段（HANDOFF-Swashbuckler.md）。
