@@ -261,6 +261,21 @@ pub const CHANNELS: &[Channel] = &[
         reader: "tests/dispatch_channel_audit.rs",
     },
     Channel {
+        helper: "kernel_callers::default_rp_channel_play1_path",
+        file: "p98_dist7_rp_channel_tape_play1.jsonl",
+        reader: "tests/kernel_caller_audit.rs",
+    },
+    Channel {
+        helper: "kernel_callers::default_rp_channel_advl4_path",
+        file: "p98_dist7_rp_channel_tape_advL4.jsonl",
+        reader: "tests/kernel_caller_audit.rs",
+    },
+    Channel {
+        helper: "kernel_callers::default_rp_channel_fuzz_long_path",
+        file: "p98_dist7_rp_channel_tape_fuzz_long.jsonl",
+        reader: "tests/kernel_caller_audit.rs",
+    },
+    Channel {
         helper: "kernel_grid::default_kernel_grid_path",
         file: "dd2_kernel_grid_v1.jsonl",
         reader: "tests/machine_grid.rs",
@@ -430,9 +445,9 @@ pub const AUDITED_EXTENSIONS: &[&str] = &["jsonl"];
 /// treats as a finding rather than a silent skip.
 pub fn resolve(helper: &str) -> Option<PathBuf> {
     use crate::{
-        advtail_grid, angletable, dispatch_channel, gate_grid, hitgate_grid, kernel_grid,
-        nest_grid, postgate_grid, predicate_grid, prgimage, record_grid, rowhandler_grid,
-        rowinterp_grid, state_pred_grid, trace,
+        advtail_grid, angletable, dispatch_channel, gate_grid, hitgate_grid, kernel_callers,
+        kernel_grid, nest_grid, postgate_grid, predicate_grid, prgimage, record_grid,
+        rowhandler_grid, rowinterp_grid, state_pred_grid, trace,
     };
     Some(match helper {
         "trace::default_trace_path" => trace::default_trace_path(),
@@ -486,6 +501,15 @@ pub fn resolve(helper: &str) -> Option<PathBuf> {
         }
         "dispatch_channel::default_dispatch_channel_fuzz_long_path" => {
             dispatch_channel::default_dispatch_channel_fuzz_long_path()
+        }
+        "kernel_callers::default_rp_channel_play1_path" => {
+            kernel_callers::default_rp_channel_play1_path()
+        }
+        "kernel_callers::default_rp_channel_advl4_path" => {
+            kernel_callers::default_rp_channel_advl4_path()
+        }
+        "kernel_callers::default_rp_channel_fuzz_long_path" => {
+            kernel_callers::default_rp_channel_fuzz_long_path()
         }
         _ => return None,
     })
@@ -547,6 +571,9 @@ pub const EXTRA_AUDITED_FILES: &[&str] = &[
     "implementations/js/games/doubledragon_js/workshop/evidence/p96_dispatch_channel_tape_play1.jsonl",
     "implementations/js/games/doubledragon_js/workshop/evidence/p96_dispatch_channel_tape_advL4.jsonl",
     "implementations/js/games/doubledragon_js/workshop/evidence/p96_dispatch_channel_tape_fuzz_long.jsonl",
+    "implementations/js/games/doubledragon_js/workshop/evidence/p98_dist7_rp_channel_tape_play1.jsonl",
+    "implementations/js/games/doubledragon_js/workshop/evidence/p98_dist7_rp_channel_tape_advL4.jsonl",
+    "implementations/js/games/doubledragon_js/workshop/evidence/p98_dist7_rp_channel_tape_fuzz_long.jsonl",
 ];
 
 /// Whether a repository-relative path is allow-listed outside the audited
@@ -10245,10 +10272,17 @@ pub const DIST_READ_ROWS: &[LifecycleRow] = &[
                       dispatcher — R-MOVE-2's unlanded seat — and would silently decide that the \
                       out-of-handler stations move nothing, which is the opposite of what P5b91 measured",
             closes: ClosingRef::Reading(
-                "a golden whose kernel rows carry the calling station, or P5b91's station-level caller \
-                 channel pinned on band 0 (the one band with a golden here); either would let \
-                 `model_runs_the_motion_phase` split its 1623-entry census by caller class and show which \
-                 class any future refusal belongs to",
+                "delivered as a reading and re-pinned here without crossing the line: their P5b98 \
+                 channel `dd2-dist7-channel/v2` puts a level-zero calling station on every kernel row \
+                 — 1623 rows on band 0, 712 of them at `d == 0` — and band 0's file is pinned in \
+                 `golden-manifest.sha256.txt`, so `tests/kernel_caller_audit.rs` recomputes the census \
+                 from bytes instead of citing prose: six stations closing over 1623, 1491 calls made \
+                 from inside the handler the scan routed to, 132 from three stations outside it. The \
+                 row stays open on purpose, because the field lives in *their* channel and not in the \
+                 `dd2-trace` golden — `model_runs_the_motion_phase` still receives the same unlabelled \
+                 1623 calls, so the model cannot split its own census by caller class, and no caller \
+                 class may become an input to a rule while `R-MOVE-2`'s seat is empty. What would close \
+                 it: the calling station on the golden's own kernel rows",
             ),
         },
     },

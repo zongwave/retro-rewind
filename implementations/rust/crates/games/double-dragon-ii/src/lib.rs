@@ -214,6 +214,21 @@
 //! bands give three sets, intersection `{0, 1, 2, 27}`), and no `R-*` name or phase in
 //! [`Game::tick`] comes out of it.
 //!
+//! The **fourteenth** channel is the forensic line's distance channel with the
+//! calling station attached (`dd2-dist7-channel/v2`, their P5b98), read on three
+//! bands by [`kernel_callers`]. Its only new field is the one register row `D-9`
+//! asked for: every kernel row now names its level-zero caller, so the census that
+//! until now could only be *cited* — 1,623 kernel entries on band 0 behind six
+//! calling stations, `721/612/113/90/64/20` inside the published window, and 132 of
+//! the 1,623 called from outside the handler body the scan landed on — is a
+//! recomputation from a pinned file. Two readings ship with their rival definition
+//! counted next to them, because the definition is what was disputed: writes that
+//! never reach any kernel entry (`64/60/46` over the three bands), and reuse peaks
+//! counted per *write* rather than per consecutive run. `tape_advL4` and
+//! `tape_fuzz_long` carry no golden here, so they witness the caller set and those
+//! two write readings and nothing else. No field of this channel reaches
+//! [`Game::tick`]: no `R-*` name comes out of it, and a routine label stays a label.
+//!
 //! Verification plumbing, **not** a rule channel: [`golden_audit`] pins the
 //! *identity* of every golden this crate reads — the path helpers in the
 //! modules above are the inventory, `golden-manifest.sha256.txt` records
@@ -264,6 +279,7 @@ pub mod gate_grid;
 pub mod golden_audit;
 pub mod hitgate;
 pub mod hitgate_grid;
+pub mod kernel_callers;
 pub mod kernel_grid;
 pub mod mlayer;
 pub mod motion;
