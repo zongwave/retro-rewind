@@ -750,3 +750,16 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
   解封在位，需构造"贴脸场景"确定性 tape 另开会话做；未建模 ZP 字段维持 §15u 记录。
 - **写域**：仅 ./HANDOFF-Swashbuckler.md（本段）；引擎/证据/README 零改动。
 - **提交**：sab_commit.sh —— 本段（HANDOFF-Swashbuckler.md）。
+
+## 16b. 新会话独立复核：D-move 310 判定 + P27/P28 + README 双翼全绿，磁盘==origin/main，无待办（2026-12-15 本会话）✅
+- **接管**：接 §16a 后新起（不 resume）。自证：pwd=/home/ft/wzong/workspace/retro-rewind；子树 log：origin/main 最新 swash 提交 08bd275(P28)+0c63df4(§16a)，其后为 DD2 P5b102 6be679a 等非本支线提交；本地 HEAD=680a1c1 属既有落后（写域提交走 sab_commit.sh）。
+- **写域核对**：swashbuckler_js 子树 + README.md + docs/games/swashbuckler.png + HANDOFF-Swashbuckler.md 共 **130 件磁盘 blob==origin/main（0 失配、0 缺失）**；工作区 962 条 M/?? 属同 blob 显示差与他机运行物，未触碰。
+- **§15o 分叉复核（p25_recount.js 复跑 exit 0，裁断按 §15o 决断树）**：RAW diff=310 → 按非线性 HGR 映射重清实体列(c9-15/17-23/32-37)后**背景差异=0/8192** → <310 档查左人形 → c9-15 带差异=0（排除）→ 310 全在 y64-127 实体带 c17-23(玩家134)+c32-37(右敌176)、方向全 idle 有值/D 侧 0x00、512 空洞两文件全等 ⇒ **310=进实战首帧 f0 空带帧位差（抓帧帧号伪影），跨 run 采集差解释成立，非渲染 bug、非左人形**（与 §15q/16a 判定逐字一致）。
+- **p27_compare.js（exit 0）**：D-move renderHires **0/8192**（df1==f1、df3==f3、df4..df10==f5..f11、稳定帧 df11..13==f11，9 帧断言+3 稳定帧）+ **idle 28/28 全字段逐帧全等**（恒异字段无）；golden sha 全命中（f0=70a14c2e…/f1=e6f65360…/f3=b42f7ba1…/f5=f11=a85f6d67…）。
+- **P28 低姿态直查（p28_cmp_right3.js exit 0）**：[FIXED] JS f12-state(pose=0x20,pos=0x1e) vs f0013_p20 → **0/8192**；[OLD-BUG] sheet[pose&0x1F] → 104/8192 firstIdx=839；[unclamped pos=0x20] → 89/8192 —— 与 §15z/§16a 定一致。
+- **README 双翼（用户任务：右帧=左右两侧敌人进攻）**：scan_wing.js 复跑 **704 候选、f=2262 score=0 首选**（ed20 rr28 ll12 dR8=dL8、rp0x11 lp0x19 pp0x08、双活无低位）；`docs/games/swashbuckler.png` blob=**620ca086f…**、568×192 == origin/main；独立 python 像素解码右半四带 on-px 质量 [294-346]165 / [378-412]521 / [441-482]474 / [491-537]575（左敌/玩家/右敌/右敌边缘，带隙≥8px 无粘连）⇒ 左右夹击成立；README.md blob==origin/main。
+- **回归门**：`_smoke` PASS hash=**a779d9c3**、`_flowsim` FLOWSIM PASS（含低位生物贴脸四条）——引擎零改动，基线未漂移。
+- **/tmp**：本会话无自建留存 scratch（png_check*.py 为只读校验临时件，已清）；未触碰他人运行物。
+- **遗留（维持 §16a）**：低位生物贴脸钳位 golden 帧 e2e——捕获设施（archive crack.dsk + build-run.js swash_record.ts）解封在位，需构造"贴脸场景"确定性 tape 另开会话做；未建模 ZP 字段维持 §15u 记录。
+- **写域**：仅 ./HANDOFF-Swashbuckler.md（本段）；引擎/证据/README 零改动。
+- **提交**：sab_commit.sh —— 本段（HANDOFF-Swashbuckler.md）。
