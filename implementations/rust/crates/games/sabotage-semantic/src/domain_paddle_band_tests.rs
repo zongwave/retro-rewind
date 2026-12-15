@@ -8380,3 +8380,393 @@ fn p164_probe_seeded_lives() {
         println!("seed {seed:2}  alone  {alone:?}");
     }
 }
+
+// ── 【P166a】绘制遍自己的击杀存储：在自然骑行里找它真的跑起来的那一帧 ──────────
+
+/// 【P166a】`$6ADA STA $81` — the store that proves the draw pass' contact branch ran and its
+/// scan is about to run. 【P159a】/【P160a】 saw *this* one on a real ride.
+const P166_LATCH_STORE: u16 = 0x6ADA;
+/// 【P166a】`$6B01 STA $431D,X` — the scan nominated a shell slot and that slot's twin byte pays.
+const P166_TWIN_STORE: u16 = 0x6B01;
+/// 【P166a】`$6B06 STA $6B51,X` — the draw pass retiring the bomb record on its own authority.
+/// ★【P159a】 looked for this in a hand-picked roster of four kill frames and did not find it;
+/// ★【P160a】 explained the mechanism (the shell pass tests the bomb's *old* geometry first and
+/// owns every overlap both passes could see) but still had no real frame for it. This batch stops
+/// guessing frames and searches whole lives for it.
+const P166_KILL_STORE: u16 = 0x6B06;
+
+/// What one searched ride found. Frames are deduplicated (a store can run several times in one
+/// frame — the scan runs once per pass) and the raw run counts are kept beside them, because
+/// 【P160a】's correction was exactly that "执行次数" and "改动次数" are two numbers.
+#[derive(Debug, Default)]
+struct P166Search {
+    /// Boundaries the ride crossed before the restart latch.
+    boundaries: u32,
+    death_frame: u32,
+    latch_frames: Vec<u32>,
+    twin_frames: Vec<u32>,
+    kill_frames: Vec<u32>,
+    latch_runs: u32,
+    twin_runs: u32,
+    kill_runs: u32,
+}
+
+/// Ride one seed to death on 【P154a】's hand (`shoot_bombs_first`, the law that aims at bombs and
+/// presses the densest) with the frame stepper told to stop on the draw pass' three stores **as
+/// well** as on the frame head, so a nomination can neither be missed nor inferred from a byte
+/// that moved.
+///
+/// Everything else is the paired ride, unchanged and deliberately as expensive: same two laws,
+/// same `diff_fields` assert at every boundary, same whole-8,192-byte page compare. A search that
+/// rode a different world than the ledger's would find nothing and look like a negative result.
+fn p166_search_seeded(rng_seed: u16, fuse: bool) -> P166Search {
+    const WATCH_PCS: [u16; 3] = [P166_LATCH_STORE, P166_TWIN_STORE, P166_KILL_STORE];
+    let count_of = |pos: f64| {
+        let window = (pos * apple2_machine::bus::PADDLE_SCALE).floor() as u32;
+        read_paddle_count_in_window(window)
+    };
+    let port_for = |num: u8, pos: f64| if num == 1 { pos } else { 0.0 };
+
+    let mut found = P166Search::default();
+    let mut m = booted_machine_seeded(0, rng_seed);
+    m.set_paddle(0, 0.0);
+    m.set_paddle(1, steer_zigzag_port(0));
+    m.key_down(STEER_KEY);
+    assert!(m.run_until(|pc| pc == LATE_ENTRY, 100_000).is_ok());
+    // ★The switch this whole batch turns on: `false` runs ROM instructions one at a time, so the
+    // pcs below can actually be sat on. With the fused layer **on** they never are — see
+    // `p166_a_fused_ride_never_sits_on_the_draw_pass_stores_it_is_searching_for`.
+    m.defuse_routines(!fuse);
+
+    let mut game = Option::<Game>::None;
+    let mut view = TriggerView {
+        gun_under_paddle_control: false,
+        shells_in_flight: 0,
+    };
+    let mut hand_view = HandView {
+        frame: 0,
+        sight: sabotage_domain::Sighting::new(GUN_ANGLE_AT_FIRST_BOUNDARY),
+    };
+    let mut frame = 0u32;
+    loop {
+        let pressed = p156_dense_trigger(view);
+        m.button_down(0, pressed);
+        m.button_down(1, pressed);
+        let command = p156_bombs_first_hand(&hand_view);
+        let num_before = game.as_ref().map_or(1, |g| g.snapshot().paddle_num);
+        let count = count_of(port_for(num_before, command.port));
+        let input = sabotage_domain::GunInput {
+            paddle_count: count,
+            paddle_buttons: [pressed, pressed],
+            ..quiet_input()
+        };
+
+        // The frame body, with the three stores added to the stop set. Each stop is followed by
+        // exactly one instruction so the same pc cannot stop the ride twice in a row.
+        m.set_paddle(0, 0.0);
+        m.set_paddle(1, command.port);
+        m.step();
+        let mut resumes = 0u32;
+        let pc = loop {
+            assert!(
+                m.run_until(
+                    |pc| pc == MAIN || pc == KEYLOOP || WATCH_PCS.contains(&pc),
+                    400_000
+                )
+                .is_ok(),
+                "seed {rng_seed} frame {frame}: the fused frame body outlived its step budget"
+            );
+            let stopped = m.cpu.pc;
+            if !WATCH_PCS.contains(&stopped) {
+                break stopped;
+            }
+            resumes += 1;
+            assert!(
+                resumes < 20_000,
+                "seed {rng_seed} frame {frame}: stuck on a watched pc"
+            );
+            let slot = |frames: &mut Vec<u32>| {
+                if frames.last() != Some(&frame) {
+                    frames.push(frame);
+                }
+            };
+            match stopped {
+                P166_LATCH_STORE => {
+                    found.latch_runs += 1;
+                    slot(&mut found.latch_frames);
+                }
+                P166_TWIN_STORE => {
+                    found.twin_runs += 1;
+                    slot(&mut found.twin_frames);
+                }
+                _ => {
+                    found.kill_runs += 1;
+                    slot(&mut found.kill_frames);
+                }
+            }
+            m.step();
+        };
+
+        let game = game.get_or_insert_with(|| {
+            opening_after_keyloop_seeded(
+                rng_seed,
+                Bcd16::ZERO,
+                RestartInput {
+                    keyboard: STEER_KEY,
+                    paddle_counts: [count_of(0.0), count_of(steer_zigzag_port(0))],
+                },
+                input,
+            )
+        });
+        if frame > 0 {
+            game.tick(input);
+        }
+        let board = m.domain_snapshot();
+        let diffs = diff_fields(game.snapshot(), &board);
+        assert_eq!(
+            game.page().page(),
+            page_of(&m).as_slice(),
+            "seed {rng_seed} frame {frame}: the domain's page is not the board's"
+        );
+        found.boundaries += 1;
+        if pc == KEYLOOP {
+            assert_eq!(
+                diffs,
+                vec![String::from("restart_pending: domain=true machine=false")],
+                "seed {rng_seed}: frame {frame} carried something besides the latch"
+            );
+            found.death_frame = frame;
+            break;
+        }
+        assert!(
+            diffs.is_empty(),
+            "seed {rng_seed} frame {frame}: the rule steered the board differently: {diffs:?}",
+        );
+        view = TriggerView {
+            gun_under_paddle_control: board.paddle_sel_flag != 0,
+            shells_in_flight: board.shells.iter().filter(|s| s.active != 0).count(),
+        };
+        hand_view = HandView {
+            frame: frame + 1,
+            sight: board.boundary_sighting(),
+        };
+        frame += 1;
+        assert!(
+            frame < 20_000,
+            "seed {rng_seed}: the searched ride stopped dying at all"
+        );
+    }
+    found
+}
+
+/// 【P166a】probe: search whole lives — not hand-picked kill frames — for the draw pass nominating
+/// someone itself.
+#[test]
+#[ignore = "P166a probe"]
+fn p166_probe_search_natural_rides_for_the_draw_pass_kill() {
+    for seed in 0..8u16 {
+        let found = p166_search_seeded(seed, true);
+        let head = |v: &Vec<u32>| -> Vec<u32> { v.iter().copied().take(6).collect() };
+        println!(
+            "seed {seed:2}  boundaries {:5}  death {:5}  latch $6ADA {:4}次/{}帧  twin $6B01 {:3}次/{}帧  kill $6B06 {:3}次/{}帧",
+            found.boundaries,
+            found.death_frame,
+            found.latch_runs,
+            found.latch_frames.len(),
+            found.twin_runs,
+            found.twin_frames.len(),
+            found.kill_runs,
+            found.kill_frames.len(),
+        );
+        if !found.latch_frames.is_empty() {
+            println!("             摸墨帧 {:?} ...", head(&found.latch_frames));
+        }
+        if !found.twin_frames.is_empty() {
+            println!(
+                "             ★交人帧(twin) {:?} ...",
+                head(&found.twin_frames)
+            );
+        }
+        if !found.kill_frames.is_empty() {
+            println!(
+                "             ★击杀帧($6B06) {:?} ...",
+                head(&found.kill_frames)
+            );
+        }
+    }
+}
+
+/// 【P166a】probe: the same search with the fused layer **off** — one ROM instruction at a time, so
+/// the three stores can actually be sat on. Also the reading that says the unfused search is
+/// searching the same world: its death frame must equal the fused ride's.
+#[test]
+#[ignore = "P166a probe"]
+fn p166_probe_search_unfused_for_the_draw_pass_kill() {
+    for seed in 0..4u16 {
+        let fused = p166_search_seeded(seed, true);
+        let started = std::time::Instant::now();
+        let unfused = p166_search_seeded(seed, false);
+        println!(
+            "seed {seed:2}  融合 death {:5} (latch/twin/kill = {}/{}/{})   \
+             逐条 death {:5} (latch/twin/kill = {}/{}/{})  耗时 {:.1}s",
+            fused.death_frame,
+            fused.latch_runs,
+            fused.twin_runs,
+            fused.kill_runs,
+            unfused.death_frame,
+            unfused.latch_runs,
+            unfused.twin_runs,
+            unfused.kill_runs,
+            started.elapsed().as_secs_f64(),
+        );
+        assert_eq!(
+            unfused.death_frame, fused.death_frame,
+            "seed {seed}: unfusing the read layer changed the world the player died in"
+        );
+        println!(
+            "             摸墨帧($6ADA) {:?} ...",
+            unfused
+                .latch_frames
+                .iter()
+                .copied()
+                .take(12)
+                .collect::<Vec<_>>()
+        );
+        if !unfused.twin_frames.is_empty() {
+            println!(
+                "             ★孪生字节被 $6B01 归零的帧 {:?}",
+                unfused.twin_frames
+            );
+        }
+        if !unfused.kill_frames.is_empty() {
+            println!(
+                "             ★绘制遍自己退役炸弹的帧 {:?}",
+                unfused.kill_frames
+            );
+        }
+    }
+}
+
+/// 【P166a】★A pc-watch on a **fused** ride is not a witness for the pc — it is a witness that the
+/// fused layer does not stop there.
+///
+/// Why this is worth a permanent line and not just a comment: the obvious way to hunt for the
+/// draw pass' own kill store (【P159a】's open question, candidate A) is to add its `pc` to the
+/// ride's stop set and ride many lives. Done that way it comes back clean — ★**eight whole lives,
+/// 63,843 frame boundaries, zero hits on all three stores** (`p166_probe_search_natural_rides_for_the_draw_pass_kill`)
+/// — and that "clean" would be read as "$6B06 never runs", which is a **false** negative. The
+/// fused layer replaces whole ROM routines with hand-written equivalents, so the individual pcs
+/// inside them are never the machine's `pc`; 【P159a】/【P160a】 only ever saw `$6ADA` because
+/// `p156_trace_frame_watched` calls `defuse_routines(true)` for the traced frame.
+///
+/// The two halves below are the trap and its proof, on the same seed and the same law: the fused
+/// search reports nothing for the whole life, while the defused trace of one frame inside that
+/// life (【P157a】's f5,054, where the draw pass touched page ink) counts the latch store several
+/// times. The stores themselves are still unaccounted for — that hunt continues in the unfused
+/// probe, and this witness is deliberately about the measuring instrument, not about the answer.
+#[test]
+fn p166_a_fused_ride_never_sits_on_the_draw_pass_stores_it_is_searching_for() {
+    /// 【P154a】's death frame for this ride, restated here so a silent change of law or seed
+    /// cannot turn "no hits" into "no bombs at all".
+    const DEATH_FRAME: u32 = 5_282;
+    /// The frame 【P157a】/【P159a】 traced, inside this same life, where the draw pass' contact
+    /// branch really ran.
+    const DRAW_CONTACT_FRAME: u32 = 5_054;
+
+    let fused = p166_search_seeded(0, true);
+    assert_eq!(
+        fused.death_frame, DEATH_FRAME,
+        "the searched ride is not 【P154a】's ride, so its silence would mean nothing"
+    );
+    assert!(
+        fused.boundaries > 5_000,
+        "a search this short cannot say anything about a store that needs a live bomb and a live shell"
+    );
+    assert_eq!(
+        (fused.latch_runs, fused.twin_runs, fused.kill_runs),
+        (0, 0, 0),
+        "the fused layer surfaced one of the draw pass' pcs; this witness's premise has changed"
+    );
+
+    // The same life, one frame, defused: the latch store is there, several times over.
+    let (_trace, scan) = p160_trace_scan(0, DRAW_CONTACT_FRAME);
+    assert!(
+        scan.latch_stores > 1,
+        "f{DRAW_CONTACT_FRAME} should run the latch store more than once (【P160a】's reading)"
+    );
+    assert!(
+        scan.latch_step.is_some(),
+        "f{DRAW_CONTACT_FRAME} should raise the contact latch at least once"
+    );
+}
+
+/// 【P166a】★Candidate A, searched instead of sampled: the draw pass retires a bomb with its own
+/// store (`$6B06`) in **no frame of a whole life** — and the pass it loses to is now counted, not
+/// assumed.
+///
+/// 【P159a】 answered this from a roster of four frames (the four retirements 【P154a】's witness
+/// happened to pin) and was careful to say so: *"not proven: that no ride anywhere retires a bomb
+/// through `$6B06` — one word, one law, this roster of four"*. 【P160a】 supplied the mechanism
+/// (the shell pass tests the bomb's *old* geometry first, with a four-row window and a two-byte
+/// column tolerance, and owns every overlap both passes could see). What was missing was a search.
+///
+/// This is one, run instruction by instruction over 【P154a】's whole life: every frame the machine
+/// ran, checked for the three draw-pass stores. The numbers it leaves behind are the ledger's:
+///
+/// * `$6ADA` (contact latch raised, i.e. the draw pass found ink under the sprite it was drawing)
+///   ran ★**nine** times in this life — so the branch is not exotic; a life touches page ink many
+///   times, and 【P157a】's f5,054 was one of nine, not a curiosity;
+/// * `$6B01` (a scanned shell slot pays with its twin byte) ran **zero** times;
+/// * `$6B06` (the draw pass retiring the record) ran **zero** times.
+///
+/// ★The ride is also the fusion check for free: the same laws, same seeded opening, same page
+/// asserts, machine unfused — and it dies on the same frame as the fused ride (`5_282`, 【P154a】's
+/// number). Defusing the read layer to look at individual instructions does not change the world
+/// the player died in; that is what licenses reading the three counts as being about the board.
+///
+/// Cost, stated plainly: ~14 s for the life (5,283 frames at ~2.6 ms per frame unfused, against
+/// ~8 s / ~1.5 ms per frame for the same ride fused — so looking costs about 1.7×, not the order
+/// of magnitude one would fear). It buys a searched negative over 5,283 frames where the ledger
+/// had a sampled one over four.
+///
+/// What is **not** proven: that no seed or no law ever lets the draw pass win — the other three
+/// searched lives are in [`p166_probe_search_unfused_for_the_draw_pass_kill`] (0 hits there too,
+/// over 32,040 boundaries and 80 latch runs together), and a different hand, difficulty 1, or a
+/// bomb spawned on top of a live shell remains unsearched; that the scan's three tests are *why*
+/// (【P160a】's verdicts cover one frame, not this life); and the standing list — page bytes the
+/// erase and draw legs write are still outside the frame's observation set, so no residual in the
+/// whole-frame diff closed here.
+#[test]
+fn the_draw_pass_kill_store_runs_in_no_frame_of_a_whole_life() {
+    /// 【P154a】's death frame, from the fused ride. The unfused search below must die here too.
+    const DEATH_FRAME: u32 = 5_282;
+    /// How often the draw pass touched page ink in this life — pinned so a future change to the
+    /// bomb's geometry or to the law that produced this life re-measures the search rather than
+    /// silently shrinking it.
+    const LATCH_RUNS_THIS_LIFE: u32 = 9;
+
+    let found = p166_search_seeded(0, false);
+    assert_eq!(
+        found.death_frame, DEATH_FRAME,
+        "the unfused ride is not 【P154a】's life, so its counts would be about some other world"
+    );
+    assert_eq!(
+        found.latch_runs, LATCH_RUNS_THIS_LIFE,
+        "the number of draw-pass ink contacts in this life moved; re-measure before quoting it"
+    );
+    assert!(
+        found.latch_frames.len() <= found.latch_runs as usize && !found.latch_frames.is_empty(),
+        "the latch runs should map onto a few distinct frames, not one long stretch"
+    );
+    assert!(
+        found.twin_frames.is_empty() && found.twin_runs == 0,
+        "the draw pass' scan nominated a shell slot ({:?}) — the ordering story needs rewriting",
+        found.twin_frames
+    );
+    assert!(
+        found.kill_frames.is_empty() && found.kill_runs == 0,
+        "the draw pass retired a bomb itself ({:?}) — candidate A finally has a real frame; \
+         trace it and write the ordering down",
+        found.kill_frames
+    );
+}
