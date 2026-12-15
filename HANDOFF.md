@@ -8221,3 +8221,27 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 ⑥ 闸门＝fmt／clippy（`--all-targets -D warnings`）绿、`cargo test -p double-dragon-ii --no-fail-fast` **526 通过／0 失败／1 ignored**（P5c45 的 517＋本批 9）。电池 `/tmp/p5c46/battery.py`（7 文件入 pristine 表＝2 个 src＋4 个 test＋manifest；四套件同跑；不可编译的突变记 BAD 不记没牙）＝**BASE=1／CAUGHT=17／SILENT=0／DECLARED-NOGRIP=4／BAD=0**，`/tmp/p5c46/run2.txt`。四格声明没牙各写理由：N1 让 `unfed_writes()` 直接读 `meta.counts`（那条腿与"我重算 vs 他们的计数器"比的是同一个数，本 crate 内动一个必动另一个，只有手写 fixture 档能证）；N2 删 `rival > expected`（定义互换已被 K6 抓走，它只见证"两定义在这批数据上不同"）；N3 删 census 求和腿（逐站钉表已经先红）；N4 把"无路由记录"算作路由内（三带每一行都有 `hdlRout`，他们 `meta.kNone=0` ⇒ 该支路在钉档上不可达，不声称能见证）。
 
 ⑦ 口径与并行线：他们 §⑥ 自降的两条（V9 键形状＝构造恒等、通道③ 的 X 比较只登记）我这侧**无一条腿依赖**（`cX` 从未进过我的比较）；`ra1`（第 1 层帧）一律不读；`WriteRow.pre` 与 `KernelRow.angle` 带着不判并写明理由（值→值属他们折半账 P5b88，θ 的律属 θ 通道 `tests/theta_load.rs`）；`cell` 是字节地址不是槽号。本段纯追加零删除（`git diff --numstat origin/main -- HANDOFF.md`＝N/0）。我这侧下一批仍按原队列：只看已闭合的小行为，`$9B` 在 fuzz／advL4 是否曾非零由他们排；调度层（bank7 逻辑 tick）未闭合前 `Game::tick()` 不接、R-MOVE-2／R-MOVE-3 不命名。
+
+## 第一百零四段（本批＝P5b99 每一笔 `$0316` 写入的**值算式**＝那个值是哪条指令、从哪个源算出来的（取证批，零规则落地：不命名 `R-MOVE-2`／`R-MOVE-3`、候选派发模型措辞不动、不接 `Game::tick()`、`implementations/rust/**` 一字未动、`p5b`／`p83-p98` 的 tools／evidence 一字未动、`sabotage` 零改动零 stage、`machines/apple2-golden` 零接触：代码件远端 `9960328`（14 路径逐文件 blob 14/14 SAME，基线 origin/main `c00b162`＝sabotage P157a/P158a 台账段））
+
+① 问题与口径：P5b97 把每笔距离写归到写手站所在例程，P5b98 把「谁调用这条例程」（`rp`）取到手，剩一问没有证人：**写进去的那个值是哪条指令、从哪个源算出来**。本批口径＝一笔写记成（def 指令，源算式）二元组，二者都由裁剪器在现产流 `tr` 窗口内现算，不采信采集器的结论字段；再配一条既不经判据也不经裁剪器代码的独立复算（`evidence/p99_recount.py` 自己读 ROM 字节）。采集器 `tools/p99_dist7_val_stream.js` 由已入库的 `tools/p98_dist7_rp_stream.js` 派生：15 个执行钩、`bus.write` 观察口、第 0 层 `rp` 通道、帧号／事件序号／拍号口径一字未动，只加「24 条写手例程体内指令边界装钩＋`w` 行 `tr` 字段」；`v3` 通道件与 `v2` 入库件逐行对拍（V98，1623/1623 四字段同值）⇒ 加环之后机器行为没变由上一批入库读数背书。
+
+② 三带读数（fuzz_long／advL4／play1）：写 322／311／879，内核 715／1461／1623。值算式桶 `imm` 47／59／69、`mem:rom` 34／61／69、`shift` 230／166／724、`tx` 4／18／10、`carryIn` 7／7／7，三带合计 1512 笔（`imm` 175＋`mem:rom` 164＋`shift` 1120＋`tx` 32＋`carryIn` 21）。`meta.ramCells={}`（三带皆空）⇒ **没有一笔值来自别的 RAM 单元**，距离参数的值只有这五条来路。A／B 两跑逐字节相同。
+
+③ 五个桶的机器定义（值从哪来）：`imm`＝ROM 里 `lda #imm`，值＝`ROM[def+1]`；`mem:rom`＝`lda 绝对,Y`，`ea`＝ROM 两字节基址＋Y、值＝`ROM[pe]`（逐笔与仓库 ROM 字节对拍 164/164）；`shift`＝`lsr A`，值＝`A>>1` 且喂它的 A 必须＝本格 `pre`；`tx`＝`tya`/`txa`/`tay`，寄存器由 ROM 操作码挑；`carryIn`＝入口指令本身（`def.p＝en.p`），值＝入口快照的对应寄存器。ROM 表读全部出自同一站 `ph$08204`（`slot_restart_tail_81f2`），表址 `ph$08240`→4、`ph$08242`→2、`ph$08243`→2（$8243 只在 advL4 出现）。
+
+④ 站面：写手名册 24 条（`meta.writersList`），三带各跑到 15／20／19 站，没跑到的记在 `writersIdle`；每站的 def 指令址、桶、写入值直方逐站钉成常量（表见 `evidence/p5b99_dist7_val_ledger.md §3`）。`ph$0826e`（`slot_timer_preset_825c`，`tya`）三带写入值恒 5；`ph$1fd7b`（`page4_fill_shift`，`sta ($4),Y`）走间接寻址，`ea` 取采集器指针值、值恒 0。
+
+⑤ 本批最重要的一条勘正（先否掉自己上一版的读数）：三带原本报 `noop=1` 若干笔，被记成「重入空入口」。定点插桩（`pcAfter＝入口＋入口指令长度`、续跑在壳外）证明**真因是 idiom 壳在指令边界返回**，不是重入。现按「pc 有没有走」分三类登记：`noop=1`＝pc 未动的真重入（三带 **0 笔**）；`split=1`＋`a1eSrc="shellReturn"`＝壳只跑了入口指令那一条就返回，该 E 行现场就是入口指令那条的结果（0／3／1 笔）；其余＝壳跑过体内若干条后返回，入口现场由环里同例程下一条补写 `a1e/x1e/y1e`（补不到＝`entry:noBackfill`，三带 0 笔）。折半腿落在拆分入口上的有 0／1／1 笔。判据把这三类钉成常量，跨带合计 `[拆分入口 4，折半入口侧 2，def 侧 0，空入口 0]`。
+
+⑥ 自家量具里揪出的四处「工具说谎」，全部先修再交读数：（1）V7 闸门原读 `noEntry`，而该变量从声明起没有一处递增 ⇒ 闸门空转，改读真正记账的 `enMissing`。（2）电池 `J24_dropRow` 用 `R[:2]+R[3:]` 造新表却没赋回 ⇒ 该变异从不生效（电池如实报 VACUOUS），改成原地删。（3）`C08`/`C17`/`C18` 三处靶原先靠「第一条某站写行」猜靶，打不到 def 行（play1 的 def 全是绝对,Y，改 X 无感；`pe` 加 1 常撞同值字节），改为按通道件自身分类（`kind`⇄`def.q`）定位 ⇒ `V5`／`V7`／`V6` 三条腿各自有牙。（4）判据 stdout 带 `件=<路径>`，A／B 两档必然不同 ⇒ 去掉路径、档位横幅改走 stderr，第④步才是真逐字节比较。
+
+⑦ 与领域线对账剩一处不一致（不采用他们的数）：「复用峰值」本件口径＝同一条写行喂给内核的总笔数，三带 top3 为 fuzz `100/32/22`、advL4 `107/87/80`、play1 `37/32/29`；同一算式在已入库 p98 件上现算得同一组数。他们报的 play1 `20/32/37`、fuzz `21/32/100` 前两名一致、第三名不一致（29／22），差异未解释，台账只写本件口径与本件数。
+
+⑧ 验收：判据 `evidence/p99_dist7_val_check.py` 114 条腿 `FAIL=0`；变异电池 `evidence/p99_battery.py` 62 格 `BASE=1 CAUGHT=57 REGISTER=4 VACUOUS=0 THROW=0 BAD=0`（两份 stdout 入库）；`evidence/p99_runs.sh` 八步 `ALL STEPS PASS`。第⑥步独立复算不经判据也不经裁剪器代码：1512 笔写逐笔按 ROM 字节自己算（imm 立即数字节／`ROM[pe]`⇄`v`／`pre>>1`⇄`post` 且 `A＝pre`／`tx` 按操作码挑寄存器／`carryIn` 入口寄存器），站表三直方＋ROM 表址⇄笔数⇄值⇄`ea`＋配对三计数＋`unfed` 全部现算，与件内 meta 逐项相等；ROM md5 `b83eaf48d6047101ad604c830ba44e3a`。
+
+⑨ 本批不证明：（1）`tx` 桶的值来自 Y，但 **Y 从哪条指令来没追**（`ph$0826d tya` 上游），恒 5 的原因未证。（2）`imm` 只观察到 0／2／3／4／5，**各自的玩法语义未证**。（3）**装载时机与派发条件未证**：说清了这一笔值怎么算出来，没说清哪一帧由哪条控制流让这条写手跑到。（3b）`$9E38` 内核入口上游未闭合（bank7 `log$EC00–$ECFF` 谁发起逻辑 tick 仍未取证）。（4）带不外推；play1 的 `f>=3227` 窗口只属 play1（同式 advL4 得 707、fuzz_long 得 0），引「窗内 1620」必须连带号。（5）R-MOVE-1 数值律正确 ≠ Rust 已能复现行走／滑行：数值律、参数来源、派发条件是三条独立证据链。
+
+⑩ 交领域线：值算式已落件（每笔写带 def 指令址＋源桶＋`pe`/`ea`/`srcReg`），sha 与 counts 见 `evidence/p99_checksums.txt`；`rp`／ret 站键仍在 p98 三件里（你们 P5c46 已重钉），本批 `v3` 现产流的 k 行带整数 `ra/phRa/tgtPh`，键可由源流整数复算，join 仍用 `ks`；`$9B` 读数仍挂我队列，未动。下一批候选不变（不并条）：装载语义与派发条件（`bit5` 需换带取正反）→ 才谈 `R-MOVE-2`／bank7 逻辑 tick 发起方／`$43,x` 更新与状态转换（`R-MOVE-3`）／`tx` 的 Y 上游。
+
+⑪ 顺带修掉一条线上事故（不属于本批读数，但它挡住了已发表的产物）：GitHub Pages 自 16:24 起连续构建失败（25 次红），线上停在旧产物，于是第一百段那次首页贴图换帧（`docs/games/dd2.png`＝`2e77832`，本地⇄`origin/main` blob 同值 `7dbd5ba1`）在 `zongwave.github.io` 上一直读不到。根因在共享的 `.github/workflows/pages.yml`：swashbuckler 页面引用 `gen/hires_bg.gen.js`，而组装步骤只显式拷 `assets.gen.js`/`sprites.gen.js`，被本文件自己那条「页面引用的每个本地脚本必须真实存在于 `_site`」守卫 `exit 1`。改成 `gen/` 整目录拷（`c6b80bd`，基线 `90607a4`），守卫照旧保留。教训记一条：**组装清单是逐文件白名单时，新增生成物必须同时改清单**，否则红的是整条流水线，报错位置却离事故文件很远。
