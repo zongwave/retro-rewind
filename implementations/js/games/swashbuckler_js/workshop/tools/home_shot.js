@@ -1,9 +1,11 @@
 // home_shot.js — README 首页 Swashbuckler 宣传拼图生成器
 //   左 = 标题页 HGR 静态渲染（gen/assets.gen.js 真盘面）
 //   右 = 实战战斗帧（bot seed 7 @ FRAME）
-//   FRAME=7819 步 = 扫描帧号 7818（2026-12-15 用户指令：右帧由 f3412 换成“左右两侧都有敌人进攻”）：
-//     玩家居中待机（$E8=0x08 IDLE_R），右人形 0x11 起手 + 左人形 0x19 逼近，
-//     双敌存活（$00E9/$09CD bit6=0）、无特效/低位生物/死亡定格（选帧依据见 f7818 校验）。
+//   FRAME=2262（2026-12-15 用户指令：右帧换成“左右两侧都有敌人进攻”）
+//     玩家居中待机（$E8=0x08 IDLE_R，ed=20 正中），右人形 0x11 起手 @28 + 左人形 0x19 逼近 @12，
+//     双距 8=8 完全对称、双敌存活（$00E9/$09CD bit6=0）、无特效/低位生物/死亡定格。
+//     注：P26 后 r0B43 补全钳位使旧 f7818 帧态漂移成“双敌已被击杀(尸体)”，重扫当前引擎最对称
+//     双翼帧 f2262（score=0 首选），选帧依据见 f2262 校验。
 //   依赖 gen/*.gen.js 与 js/game.js；ROOT 由硬编码 Windows 绝对路径改为 __dirname 相对解析（Linux/Win 通用）。
 const fs = require('fs');
 const zlib = require('zlib');
@@ -12,7 +14,7 @@ const SW_ROOT = path.resolve(__dirname, '..', '..');            // workshop/tool
 const REPO_ROOT = path.resolve(__dirname, '..', '..', '..', '..', '..', '..');  // → retro-rewind 仓库根
 const Swash = require(path.join(SW_ROOT, 'js', 'game.js'));
 const ASSETS = require(path.join(SW_ROOT, 'gen', 'assets.gen.js'));
-const FRAME = 7819;            // 播放步数 = 与 scan2 口径的帧号差 1（scan2 记录 f = 第 f+1 步后状态，故扫描帧号 7818 ≡ 此处 7819 步）
+const FRAME = 2263;            // 播放步数（scan 帧号 2262 = 第 2263 步后状态，同 scan2 差 1 口径；bot seed7 = 双翼夹击最对称帧）
 function crc32(b) { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } let r = 0xffffffff; for (const x of b) r = t[(r ^ x) & 255] ^ (r >>> 8); return (r ^ 0xffffffff) >>> 0; }
 function chunk(type, data) { const l = Buffer.alloc(4); l.writeUInt32BE(data.length); const td = Buffer.concat([Buffer.from(type, 'ascii'), data]); const c = Buffer.alloc(4); c.writeUInt32BE(crc32(td)); return Buffer.concat([l, td, c]); }
 function writePng(file, rgb, w, h) {

@@ -513,3 +513,29 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
   + p26_compare.js（正式对拍脚本，exit 0 即 PASS）。证据 sha256：dv_hires_f0=70a14c2e…、f1=e6f65360…、f3=b42f7ba1…、
   f5=f11=a85f6d67…（稳定帧同 sha，跨帧成员完整性）。
 - **遗留**：`$09C8/$09C9` 右人形步进段残值对齐、`__zp` 页逐字节对齐、低位生物贴脸钳位 e2e（有 flowsim 单测无 golden 帧）。
+
+## 15s. P26-f2262：README 右帧换"双翼夹击"新选帧（2026-12-15 本会话续 §15p）✅
+- **起因**：§15p（ea59a62）交付的 f7818 双翼图在 **P26（71ed6cc）之后不可复现**——P26 改 game.js
+  （makeZP 初姿 `$08DE 0x11→0x12`/`$09D1 0x18→0x19` + r0B43 补全五段钳位）驱动同一 7819 步演化漂移：
+  现引擎 f=7819 `./workshop/evidence/p26_f2262_wing_1215/scan_wing.js` 复核 `E9/09CD=0xc0`（bit6=1）
+  **双敌均已死**，亮绿仅玩家 648px、双敌=GREEN_DIM 尸体 ⇒ 现引擎需重选帧才能满足
+  "左右两侧都有敌人进攻"。
+- **重扫（确定性无 RNG）**：bot seed7、80k 步、step-then-label（候选 f=第 f+1 步后状态）；
+  过滤=双敌存活 `($00E9/$09CD&0xC0)==0x80`、真两翼（rr≥ed≥ll）、双距∈[3,16]、无 hit/fx/struck/死亡定格/低位。
+  score=sym*2+offCenter+max(0,dR-11)+max(0,dL-11)+起手/逼近姿惩罚 ⇒ **704 候选**；
+  **首选 f=2262 score=0**：`ed20 rr28 ll12 dR8=dL8` 完全对称玩家正中、`rp0x11 lp0x19 pp0x08`
+  （右起手/左逼近/居中待机）、`E9/09CD=0x80` 双活、低位 false/false。备用 f2265/f3043/f3023。
+- **口径**：scan 候选 f=2262=第 2263 步后状态 ⇒ home_shot 用 **FRAME=2263**（同 scan2 差 1 先例）。
+- **改动**：`workshop/tools/home_shot.js` FRAME 7819→2263 + 注释 P26 漂移与选帧依据；
+  `docs/games/swashbuckler.png` 重生成 568×192，blob=**620ca086f…**（旧 8c901acf…），两次运行确定性同 blob。
+- **验收（纯文本+像素，未用多模态图）**：通道级对拍（PIL 解码 PNG vs 内存逐像素 RGBA 三通道 raw，
+  规避 subarray 混入 alpha 错位 bug）——PNG 左半 vs 内存 title raw **0 diff**、右半 vs 内存 right raw **0 diff**、
+  新左半 vs 旧左半 **0 diff**（标题页未动）、新右半 vs 旧右半 637218 diff（确为换帧）。
+  render_verify 交叉核对 f=2262：三体亮绿簇 `[90,124]=521px/[153,194]=474px(玩家)/[203,249]=575px`，
+  间隔≥29px 无重叠；每帧恒定顶部横幅簇 `[6,10,22]/[12,34,100]/[40,45,19]`=竞技场顶端装饰件。
+  ASCII（ascii2262.js FRAME=2263）确认左敌 0x19 逼近、玩家居中待机、右敌 0x11 起手，三体清晰。
+- **证据归档**：`workshop/evidence/p26_f2262_wing_1215/` = scan_wing.js（重扫选帧，运行出 f2262 score=0）+
+  ascii2262.js（FRAME=2263 ASCII 定帧）+ p26_f2262_wing_notes.md（选帧依据/口径/验证 sha256）。
+- **提交**：docs/games/swashbuckler.png + workshop/tools/home_shot.js + HANDOFF-Swashbuckler.md（本段）；
+  README.md 未动（alt 文本仍准确）；sab_commit.sh push。
+- **遗留**：f7818 在现引擎下已退化（P26 后帧态漂移为"双敌被击杀"），如需复刻同构图需另跑 scan_wing 重选。
