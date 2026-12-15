@@ -144,6 +144,19 @@
 //! the [`crate::domain_turret_input_tests`] law ("the sel flag gates the flip") riding a
 //! real corpus for the first time.
 //!
+//! ## 【P143a】the remainder has a sign: `$34→$31` is `−3`, and both clamp bytes are landed on
+//!
+//! [`the_gun_lands_on_the_remainder_going_down_and_on_both_clamps`] finishes what P141a left
+//! named: two 36-frame bands (72 boundaries, per-field plus whole page) in which one gun arms
+//! at the top clamp, lands on it, and then comes down in **three short steps** —
+//! `$34→$31` (`−3`), `$2D→$2C` (`−1`), `$30→$2E` (`−2`) — climbs back onto `$34` with `+1` from
+//! `$33`, walks all the way to `$06`, and stops on `$04` with `−2`. Two `assert_ne!` per landing
+//! say a blind four-unit step would have walked past the byte, and no frame ever puts
+//! `$42E2` outside `[$04, $34]`, so both ends of the travel are now witnessed as *stops* rather
+//! than as arithmetic limits. The page axis has teeth again: the two bands' last pages differ at
+//! 19 byte positions (`CLAMP_VS_CLAMP_PAGE_BYTES`) — fewer than P141a's 20 for a three-times-
+//! smaller gun gap, which is why that constant is a shape pin and not a ruler.
+//!
 //! ## 【P142a】death while the paddle is live: the reload tail re-calibrates, the restart wipes
 //!
 //! Every band in this module so far lives inside one life. [`the_reload_tail_re_calibrates_the_paddle_and_wipes_the_gun`]
@@ -1774,5 +1787,346 @@ fn the_reload_tail_re_calibrates_the_paddle_and_wipes_the_gun() {
         band.current[POST_FRAMES - 1].wrapping_sub(band.desired[POST_FRAMES - 1]),
         6,
         "the post-restart band landed, which this witness does not claim"
+    );
+}
+
+/// Frames in each of the P143a landing bands.
+const LANDING_FRAMES: usize = 36;
+
+/// 【P143a】One frame of the walking-down band: the port, what the board answered, and where
+/// the two gun bytes ended up.
+struct LandingBand {
+    label: &'static str,
+    /// `bus.paddle[1]` per frame (port 0 stays parked).
+    ports: [f64; LANDING_FRAMES],
+    /// `(port, count)` of that frame's single `read_paddle` call, read at `$4225`.
+    calls: [(u8, u8); LANDING_FRAMES],
+    sel: [u8; LANDING_FRAMES],
+    desired: [u8; LANDING_FRAMES],
+    current: [u8; LANDING_FRAMES],
+    num: [u8; LANDING_FRAMES],
+    prev1: [u8; LANDING_FRAMES],
+}
+
+/// Where a landing happened and how far the last step actually was:
+/// `(frame, current[frame] - current[frame-1])`.
+const DOWN_LANDINGS: [(usize, i16); 4] = [(16, -3), (18, -1), (24, -2), (35, -2)];
+const UP_LANDINGS: [(usize, i16); 2] = [(19, 3), (21, 1)];
+
+/// 【P143a】The remainder has a **sign**: `$34→$31` is `−3`, `$2D→$2C` is `−1`, `$30→$2E` is
+/// `−2`, and both bytes the paddle cannot express beyond (`$34` above, `$04` below) are
+/// reached from inside the range instead of stepped through.
+///
+/// P141a closed the *positive* remainder (`+2`, `+3`) and left the other sign as a named gap;
+/// P142a walked three full `−4` steps after a restart and let go six units short. This band
+/// finishes the job: one 36-frame corpus that arms at the top clamp, lands on the clamp,
+/// comes down in three short steps, goes back up onto the clamp with `+1`, and then walks all
+/// the way to `$04` and stops there with `−2`.
+#[test]
+fn the_gun_lands_on_the_remainder_going_down_and_on_both_clamps() {
+    /// The two bytes the normalizer saturates at, and therefore the two bytes the gun can be
+    /// asked to reach but never pass: `$34` at rest, `$04` at the bottom of the travel (where
+    /// the busy-wait's `Y` overflows into 255 counts).
+    const ANGLE_TOP: u8 = 0x34;
+    const ANGLE_BOTTOM: u8 = 0x04;
+    /// Boundaries compared: two bands × 36 frames.
+    const TOTAL_BOUNDARIES: usize = 72;
+    /// Where the two bands' last pages differ: barrels `$04` against `$34`. Read this as a
+    /// shape pin, not a ruler — P141a measured **20** positions for a twelve-unit gap and the
+    /// full forty-eight-unit gap here measures **19**, because the barrel sprite's own pixels
+    /// overlap differently near the two ends of its travel.
+    const CLAMP_VS_CLAMP_PAGE_BYTES: usize = 19;
+
+    let down = LandingBand {
+        label: "down to the bottom clamp",
+        ports: [
+            0.60, 0.60, 0.60, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00,
+            0.00, 0.00, 0.18, 1.60, 0.26, 0.21, 0.00, 0.00, 0.00, 0.225, 0.225, 1.60, 1.60, 1.60,
+            1.60, 1.60, 1.60, 1.60, 1.60, 1.60, 1.60, 1.60,
+        ],
+        calls: [
+            (1, 150),
+            (0, 0),
+            (1, 150),
+            (0, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 45),
+            (1, 255),
+            (1, 65),
+            (1, 52),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 56),
+            (1, 56),
+            (1, 255),
+            (1, 255),
+            (1, 255),
+            (1, 255),
+            (1, 255),
+            (1, 255),
+            (1, 255),
+            (1, 255),
+            (1, 255),
+            (1, 255),
+            (1, 255),
+        ],
+        sel: [
+            0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+            1, 1, 1, 1, 1, 1, 1,
+        ],
+        desired: [
+            0x04, 0x04, 0x04, 0x04, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34,
+            0x34, 0x34, 0x31, 0x04, 0x2c, 0x2f, 0x34, 0x34, 0x34, 0x2e, 0x2e, 0x04, 0x04, 0x04,
+            0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04,
+        ],
+        current: [
+            0x04, 0x04, 0x04, 0x04, 0x08, 0x0c, 0x10, 0x14, 0x18, 0x1c, 0x20, 0x24, 0x28, 0x2c,
+            0x30, 0x34, 0x31, 0x2d, 0x2c, 0x2f, 0x33, 0x34, 0x34, 0x30, 0x2e, 0x2a, 0x26, 0x22,
+            0x1e, 0x1a, 0x16, 0x12, 0x0e, 0x0a, 0x06, 0x04,
+        ],
+        num: [
+            0, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+            1, 1, 1, 1, 1, 1, 1,
+        ],
+        prev1: [
+            0x17, 0x17, 0x17, 0x17, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34,
+            0x34, 0x34, 0x31, 0x04, 0x2c, 0x2f, 0x34, 0x34, 0x34, 0x2e, 0x2e, 0x04, 0x04, 0x04,
+            0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04,
+        ],
+    };
+    let up = LandingBand {
+        label: "stays on the top clamp",
+        ports: [
+            0.60, 0.60, 0.60, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00,
+            0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00,
+            0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00,
+        ],
+        calls: [
+            (1, 150),
+            (0, 0),
+            (1, 150),
+            (0, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+            (1, 0),
+        ],
+        sel: [
+            0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+            1, 1, 1, 1, 1, 1, 1,
+        ],
+        desired: [
+            0x04, 0x04, 0x04, 0x04, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34,
+            0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34,
+            0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34,
+        ],
+        current: [
+            0x04, 0x04, 0x04, 0x04, 0x08, 0x0c, 0x10, 0x14, 0x18, 0x1c, 0x20, 0x24, 0x28, 0x2c,
+            0x30, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34,
+            0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34,
+        ],
+        num: [
+            0, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+            1, 1, 1, 1, 1, 1, 1,
+        ],
+        prev1: [
+            0x17, 0x17, 0x17, 0x17, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34,
+            0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34,
+            0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34, 0x34,
+        ],
+    };
+
+    let mut last_pages: Vec<(String, Vec<u8>)> = Vec::new();
+    let mut boundaries = 0usize;
+    for band in [&down, &up] {
+        let mut m = booted_machine(0);
+        m.defuse_routines(true);
+        m.set_paddle(0, 0.0);
+        m.set_paddle(1, band.ports[0]);
+        m.key_down(STEER_KEY);
+        assert!(
+            m.run_until(|pc| pc == LATE_ENTRY, 100_000).is_ok(),
+            "{}: the steer key never reached the late-entry header",
+            band.label
+        );
+        let mut game = Option::<Game>::None;
+        for frame in 0..LANDING_FRAMES {
+            let (calls, _pc) = ride_one_frame(&mut m, band.ports[frame]);
+            assert_eq!(
+                calls,
+                vec![band.calls[frame]],
+                "{}: frame {frame} is not the pinned single read_paddle call",
+                band.label
+            );
+            let board = m.domain_snapshot();
+            assert_eq!(
+                (
+                    board.paddle_sel_flag,
+                    board.desired_gun_angle,
+                    board.current_gun_angle,
+                    board.paddle_num,
+                    board.paddle_prev[1],
+                    board.paddle_prev[0],
+                ),
+                (
+                    band.sel[frame],
+                    band.desired[frame],
+                    band.current[frame],
+                    band.num[frame],
+                    band.prev1[frame],
+                    0x34,
+                ),
+                "{}: frame {frame} of the board's own landing walk moved",
+                band.label
+            );
+            let input = sabotage_domain::GunInput {
+                paddle_count: calls[0].1,
+                ..quiet_input()
+            };
+            let game = game.get_or_insert_with(|| {
+                Game::opening_after_keyloop(
+                    Bcd16::ZERO,
+                    RestartInput {
+                        keyboard: STEER_KEY,
+                        paddle_counts: [0, 150],
+                    },
+                    input,
+                )
+            });
+            if frame > 0 {
+                game.tick(input);
+            }
+            let diffs = diff_fields(game.snapshot(), &board);
+            assert!(
+                diffs.is_empty(),
+                "{}: frame {frame}: the domain landed the gun differently: {diffs:?}",
+                band.label
+            );
+            let page = page_of(&m);
+            assert_eq!(
+                game.page().page(),
+                page.as_slice(),
+                "{}: frame {frame}: the domain's page is not the board's",
+                band.label
+            );
+            boundaries += 1;
+            if frame + 1 == LANDING_FRAMES {
+                last_pages.push((band.label.to_string(), page));
+            }
+        }
+    }
+    assert_eq!(boundaries, TOTAL_BOUNDARIES, "the corpus changed size");
+
+    // The step into each pinned landing, read back out of the pinned columns.
+    for (frame, step) in DOWN_LANDINGS.iter().chain(UP_LANDINGS.iter()) {
+        let from = down.current[frame - 1] as i16;
+        let to = down.current[*frame] as i16;
+        assert_eq!(
+            to - from,
+            *step,
+            "frame {frame} stopped being a landing step"
+        );
+        assert_eq!(
+            down.current[*frame], down.desired[*frame],
+            "frame {frame} never settled on the byte the paddle asked for"
+        );
+    }
+    // The teeth: a blind four-unit step would have walked past every one of those bytes, so
+    // "it landed" cannot be read as "it kept turning four a frame and the band ended early".
+    for (frame, _) in DOWN_LANDINGS.iter().chain(UP_LANDINGS.iter()) {
+        assert_ne!(
+            down.current[frame - 1].wrapping_sub(4),
+            down.desired[*frame],
+            "the negative landing at frame {frame} became indistinguishable from a full step"
+        );
+        assert_ne!(
+            down.current[frame - 1] + 4,
+            down.desired[*frame],
+            "the landing at frame {frame} became indistinguishable from a full step"
+        );
+    }
+    // Both clamp bytes are reached *from inside* the range: one unit short of `$34` and two
+    // short of `$04`, neither of which a four-unit step could stop on.
+    assert_eq!(
+        down.current[20], 0x33,
+        "the climb stopped one unit short of the top clamp"
+    );
+    assert_eq!(
+        down.current[21], ANGLE_TOP,
+        "the top clamp was not landed on with a remainder"
+    );
+    assert_eq!(
+        down.current[34], 0x06,
+        "the walk down stopped two units off the bottom clamp"
+    );
+    assert_eq!(
+        down.current[35], ANGLE_BOTTOM,
+        "the bottom clamp was not landed on with a remainder"
+    );
+    // And the gun never once sat outside the range the paddle can express.
+    for band in [&down, &up] {
+        assert!(
+            band.current
+                .iter()
+                .all(|c| (ANGLE_BOTTOM..=ANGLE_TOP).contains(c)),
+            "{}: the gun left the expressible range",
+            band.label
+        );
+    }
+
+    let page_for = |label: &str| {
+        last_pages
+            .iter()
+            .find(|(l, _)| l == label)
+            .unwrap_or_else(|| panic!("no band named {label}"))
+            .1
+            .clone()
+    };
+    let a = page_for("down to the bottom clamp");
+    let b = page_for("stays on the top clamp");
+    let differ = a.iter().enumerate().filter(|(i, v)| **v != b[*i]).count();
+    assert_eq!(
+        differ, CLAMP_VS_CLAMP_PAGE_BYTES,
+        "two guns on opposite clamps stopped showing up on the page"
     );
 }
