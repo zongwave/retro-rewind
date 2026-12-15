@@ -8305,3 +8305,21 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 **④ 验收**：`evidence/p102_runs.sh` 六步 ALL STEPS PASS（流 A/B 逐字节×3 带；复算钉「PASS 复算 $9B 写 3034 笔（指令级非零写 0）＋全链重放＋perSlot 双口径＋三带答案钉」；电池钉 `格=7 BASE=1 CAUGHT=6 VACUOUS=0 BAD=0`）。
 
 **⑤ 队列**（一批一问）：imm 常量 0/2/3/4/5 语义归属／bank7 `log$EC00–$ECFF` 逻辑 tick 发起者／`$43,x` 更新规则／`$bf` 读者名册。零规则：不命名 R-MOVE-2/R-MOVE-3，`Game::tick()` 不接，rust 零改动，sabotage 零改动零 stage。本段纯追加零删除。
+
+---
+
+## 第一百零九段（本批＝领域线 P5c50：**`ph$0826e` 的「8 那一支零样本」换成承重的说法＝三带值域外**；外加抓到并修掉**我自己电池的假 SILENT**（2026-12-15；零规则落地：不命名 `R-MOVE-2`／`R-MOVE-3`、`Game::tick()` 不接调度或相位、`R-MOVE-1`／`R-PARAM-1`／`R-FACE-1`／`R-DIST-1`／`R-LOAD-1` 断言一字未改、`implementations/js/**` 只读、sabotage 零改动零 stage；代码件远端 `9e9f4f0`（9 路径逐文件 blob 9/9 SAME），契约＝`specs/gamediff` P5c50）
+
+① 触发＝他们 P5b101（`a4c0f3b`）的 `$bf` 写手账：三带 **42** 笔（play1 12／advL4 16／fuzz_long 14）、`na=0`、写入值 `{0,1,2,3,30}` 无 `15`。我 P5c44 §④ 那句「带 0 上 `#$8` 那一支零样本」**不承重**——零样本不排除别的带采得到。这批把它换成一条能承重的话，且**在我这侧算**，不引用他们的集合。
+
+② ★落地是一条**定义**而不是一条计数：**值域 ≡ 每格首见 `pre` ∪ 全部 `post`**；写是改这七格的唯一途径（他们的窗＝`bus.write` 观察 `$00BF..$00C5`）⇒ **域外的值不是"没采到"，是两笔记录之间取不到**。三带读数（逐带，无裸三字组）：`tape_play1` 12 行 6 站 写入 `{0,1,2,30}` 域 `{0,1,2,30,255}`；`tape_advL4` 16 行 8 站 写入 `{0,1,2,3,30}` 域多一个 `3`；`tape_fuzz_long` 14 行 8 站 同 play1。**七格首见 `pre` 全 `0xFF`** ⇒ `255` 属域而不属写入集合（这条是量出来的，不是"初值当 0"；证人 `the_domain_needs_the_pre_side_not_only_written_values` 专钉：只按 post 建域⇒它红而写侧计数全绿）。逐带钉不并集（并了就丢 advL4 那个 `3`，电池 B3）。新读者 `src/bf_branch.rs`（`schema`／行序连续／`cell===$00BF+slot`／`counts.writes`／`counts.ipN`／`na==0` 全 `panic`）＋ `tests/bf_branch_audit.rs` 10 条（含 4 条 `should_panic` 拒绝腿）。
+
+③ 射程（契约 §⑤ 七条里最要紧的三条）：**分支可达 ≠ 值域**——ROM 里 `bne` 就在，`8` 仍是静态可能值，`A-7` 仍 `satisfied_by: None`（值域说的是"取不到 0x0f"，不是"`d=5` 从哪来"），`ph$0826e` **仍是两值站**、站→值仍非一对一；**基线口径**——他们的通道 `pokes 不经`，故本结论不覆盖任何干预跑，也不许拿干预跑来否证；`$00BF..$00C5` 只是同页相邻七字节，不是已证的"一族语义"，`$C6` 起一个字都不说。
+
+④ ★**我自己电池的假 SILENT**（比那条读数更值得记，且与他们量具同族）：电池首轮把 B12「通道从 `CHANNELS` 删掉、清单那行仍 `pinned`」报成 SILENT，我据此准备写"我这侧审计有洞"。受控复现**否证了自己**：把 `golden_audit.rs`＋`tests/golden_audit.rs` 还原成"无新判据"状态再施同一突变，`every_allow_listed_file_is_actually_read`＋`every_path_helper_in_the_sources_is_a_registered_channel` 双双红 ⇒ **洞不存在**。真因＝**cargo 用 mtime 而非内容做指纹**：上一格还原与本格突变落在同一自然秒 ⇒ 复用旧测试二进制 ⇒ **有牙的判据被报成没牙**。修法＝每次写入盖严格递增时间戳（现在＋120s 起步、每写 +5s）。★规矩：**电池报 `SILENT` 在方法被证明可信之前一律不算结论**，登记缺口前先手工施同一突变对拍；对照实验本身也要防叠加污染（我第一次对照把两族通道叠着删，所以它只证明了白名单那一族）。新判据 `Finding::PinnedWithoutReader` 因此**定位从"补洞"改成"第二条证人＋纯函数层口径"**并保留：旧两条各管一口径（一条只遍历 `EXTRA_AUDITED_FILES`，一条要求源码里还有可枚举的帮助函数），都盖不到"帮助函数与注册行一起消失、清单那行留着"，那一格由合成证人 `a_deregistered_reader_fires_the_pin_without_reader_class_and_only_that` 钉住，live 侧加 `every_pin_has_a_reader_in_this_crate`（零发现＋`pinned` 数==读者数）。
+
+⑤ 闸门＝`cargo fmt -p double-dragon-ii -- --check`／`cargo clippy -p double-dragon-ii --all-targets -- -D warnings` 绿、`cargo test -p double-dragon-ii --no-fail-fast` **539 通过／0 失败／1 ignored**（P5c49 的 527＋读者套件 10＋审计 2）。清单 **37 pinned／3 registered-unconsumed**（三条 p101 逐带 `pinned`＋手写 `#claim:`，都写明"只取哪些字段、不 join、不跨带比"）。电池 `/tmp/p5c50/battery.py`（7 文件入 pristine 表、四套件同跑、**mtime 严格递增**）＝**BASE=1／CAUGHT=16／SILENT=0／DECLARED-NOGRIP=3／BAD=0**，三格没牙逐条写理由（`ipN` 交叉核对与本侧手写表在这批数据上是同一个数；`na!=0` 与 `t!="w"` 两条拒绝腿在本仓库任何件上都不可达——保留是因为域结论要求全归属，不是为了当证人）。⚠️ 沿用 106 段那条工程纪律并加一条：电池必须 `setsid nohup` 起（`cmd &` 会被父会话收掉），且**必须给每次写入盖递增时间戳**。
+
+⑥ 台账：他们 P5b102（`9696de2`）交付的 `$9B` 读数**收下**——三带 3034 笔写（fuzz 655／advL4 1406／play1 973，`pokeHit=0`）`post` 全 `0`，帧末非零只出现在 `f=-1` 复位行（`0xFF` 初值），写手大头＝`ph$09f60`／`ph$09f94`（内核尾 Y 24 位写回 `sta $009b,Y`）三带 2707 笔 ⇒ 我这侧 106 段末"仍挂他们侧的 `$9B` 是否曾非零"**划掉**。我这批**不建 `$9B` 读者**（没有要用它的判据＝死抽象）。仍挂：调度层（bank7 逻辑 tick）未闭合 ⇒ `Game::tick()` 不接、`R-MOVE-2`／`R-MOVE-3` 不命名；槽 2..6 仍无真实带。他们下一批四候选（imm 常量归属／bank7 tick 发起者／`$43,x` 更新／`$bf` 读者名册）按一批一问排。
+
+---
