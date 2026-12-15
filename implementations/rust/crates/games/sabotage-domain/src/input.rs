@@ -39,9 +39,10 @@
 ///
 /// `paddle_count` is the value the `$C064`/`$C065` busy-wait loop leaves in
 /// Y when it exits (the count the backend observes after triggering the
-/// paddle through `$C070`), capped at `$FF` when the count wraps. The
-/// domain does not model the loop's timing — [`read_paddle_value`]
-/// consumes the count the way `$4225` does.
+/// paddle through `$C070`), capped at `$FF` when the count wraps. Since
+/// 【P144a】 the loop's timing is modelled too: [`read_paddle_count_in_window`]
+/// turns a paddle *position*'s one-shot window into that count, and
+/// [`read_paddle_value`] consumes the count the way `$4225` does.
 ///
 /// `paddle_buttons` carries the `$C061`/`$C062` button states (bit 7 set =
 /// pressed); [`check_button_step`] reads the entry the selected paddle
@@ -81,6 +82,46 @@ pub fn read_paddle_value(count: u8) -> u8 {
     let normalized = if lowered >= 0x31 { 0x30 } else { lowered };
     // `$4237-$423C`: $30 - normalized + 3 + carry(1).
     0x34 - normalized
+}
+
+/// Bus accesses one pass of the game's paddle poll loop at `$4220-$4224` costs: `LDA $C064,X`
+/// (4), `BPL` with the branch not taken (2), `INY` (2), `BNE` back to `$4220` (3).
+///
+/// This is the ROM's own shape, not a calibration: it is why the ledger's measured
+/// "≈250 counts per unit of paddle travel" is exactly `2756 / 11`.
+pub const PADDLE_POLL_LOOP_ACCESS: u32 = 11;
+
+/// The count the busy-wait can never leave.
+///
+/// At full travel the line stays high for 2,756 accesses, which is only 250 spins, so the
+/// ceiling is reached at `255 * 11 / 2756 ≈ 1.018` of full travel — a position the bus model
+/// accepts (`set_paddle` is not clamped, and P137a rode 1.60). **On a real 6502 the `INY`
+/// would wrap the count to 0 instead**; this saturating form is what this emulator's
+/// busy-wait leaves in Y when it breaks out on overflow, and it has not been compared with
+/// hardware.
+pub const PADDLE_COUNT_CEILING: u8 = 0xff;
+
+/// `$4212`–`$4224`: the **timing** half of read_paddle — turn the one-shot window into the
+/// count the poll loop leaves in Y, which is what [`read_paddle_value`] consumes.
+///
+/// `$C070` (PTRIG) re-arms the paddle one-shots; `$C064,X` then answers with bit 7 set until
+/// the timer for paddle `X` runs out while the loop at `$4220` counts the polls. The argument
+/// is that timeout in **bus accesses** — `apple2-machine`'s bus holds the line high while
+/// `accesses - trigger < position × PADDLE_SCALE`, with `PADDLE_SCALE = 2756` at full travel —
+/// so a caller that knows where the paddle is can complete the whole chain
+/// `position → window → count → angle` without a machine to read the answer from.
+///
+/// 【P144a】Calibrated against the board: every port position in
+/// `sabotage-semantic`'s `domain_paddle_band_tests` (where the count is *measured* by stopping
+/// the 6502 at `$4225`) reproduces under this one integer division, and the same batch rode a
+/// twenty-frame band on derived counts alone — fused layer on, nothing read off the CPU — with
+/// `diff_fields` empty and the page byte-identical on every frame. The pairs pinned in the
+/// tests below are that measurement, reduced to `(window, count)`.
+pub fn read_paddle_count_in_window(window_access: u32) -> u8 {
+    // `$4220-$4224` spins until bit 7 clears: whole polls only, so the remainder of the
+    // window is the last partial iteration the loop never charges itself for.
+    let spins = window_access / PADDLE_POLL_LOOP_ACCESS;
+    spins.min(u32::from(PADDLE_COUNT_CEILING)) as u8
 }
 
 /// The state the turret input ports own: the desired angle the keyboard and
@@ -318,6 +359,54 @@ mod tests {
         assert_eq!(read_paddle_value(228), 0x04);
         // count $FF: 63 - 8 = 55 → clamped → $04.
         assert_eq!(read_paddle_value(0xff), 0x04);
+    }
+
+    // ---- read_paddle_count_in_window ----
+
+    /// The twelve windows the board has actually offered across P137a-P143a, measured by
+    /// stopping the 6502 at `$4225` and reading Y. Reducing those rides to `(window, count)`
+    /// pairs is what 【P144a】 derives instead of measuring.
+    #[test]
+    fn every_window_the_board_offered_divides_into_the_count_it_left() {
+        const WITNESSED: [(u32, u8); 12] = [
+            (0, 0),      // port parked at 0.00
+            (275, 25),   // 0.10
+            (496, 45),   // 0.18
+            (578, 52),   // 0.21
+            (620, 56),   // 0.225
+            (716, 65),   // 0.26
+            (826, 75),   // 0.30 — P142a's reload tail read this one
+            (1102, 100), // 0.40
+            (1653, 150), // 0.60
+            (2204, 200), // 0.80
+            (2480, 225), // 0.90
+            (4409, 255), // 1.60 — past the ceiling, see below
+        ];
+        for (window, count) in WITNESSED {
+            assert_eq!(
+                read_paddle_count_in_window(window),
+                count,
+                "window {window} accesses"
+            );
+        }
+    }
+
+    #[test]
+    fn the_window_to_angle_chain_closes_without_the_machine() {
+        // The point of the split: a front end that knows where the paddle is never needs a
+        // CPU to find out what angle the frame will see. Window 1653 is the one P141a/P143a
+        // rode as port 0.60; the angle below is the byte those bands pinned.
+        assert_eq!(read_paddle_count_in_window(1653), 150);
+        assert_eq!(read_paddle_value(read_paddle_count_in_window(1653)), 0x17);
+        // P142a: the reload tail's second reading, window 826 -> 75 -> $2A.
+        assert_eq!(read_paddle_value(read_paddle_count_in_window(826)), 0x2a);
+        // P143a's over-travelled port: the count ceiling bites, the angle is the clamp.
+        assert_eq!(read_paddle_count_in_window(4409), PADDLE_COUNT_CEILING);
+        assert_eq!(read_paddle_count_in_window(4409 + 11), PADDLE_COUNT_CEILING);
+        assert_eq!(read_paddle_value(read_paddle_count_in_window(4409)), 0x04);
+        // A window shorter than one poll leaves the loop before it ever spins.
+        assert_eq!(read_paddle_count_in_window(PADDLE_POLL_LOOP_ACCESS - 1), 0);
+        assert_eq!(read_paddle_count_in_window(PADDLE_POLL_LOOP_ACCESS), 1);
     }
 
     // ---- turret_input_step: the keyboard section ----

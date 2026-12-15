@@ -144,6 +144,24 @@
 //! the [`crate::domain_turret_input_tests`] law ("the sel flag gates the flip") riding a
 //! real corpus for the first time.
 //!
+//! ## 【P144a】the count stops coming from the board: `position → window → count → angle`
+//!
+//! Every band above *measures* its per-frame count by defusing `read_paddle` and stopping the
+//! 6502 at `$4225`. [`the_paddle_count_the_frame_loop_needs_no_longer_comes_from_the_board`]
+//! is the first ride here that does not: the fused layer stays ON, there is no stop and no
+//! `m.cpu.y` read anywhere. Its `GunInput::paddle_count` is **derived** — the port position
+//! times the bus's own `PADDLE_SCALE`, divided by the eleven accesses one pass of the poll
+//! loop at `$4220-$4224` costs (`PADDLE_POLL_LOOP_ACCESS`) — through
+//! [`read_paddle_count_in_window`]. Twenty boundaries later the five pinned columns are the
+//! bytes P141a's band-1 measured, 150 and 75 included, with `diff_fields` empty and the page
+//! byte-identical on every frame. So `$4212` is now modelled on both halves — this division
+//! for the timing, [`read_paddle_value`] for the normalization — and a front end that knows
+//! where the paddle is no longer needs a CPU to find out what the frame will see.
+//!
+//! What that does *not* buy: `PADDLE_SCALE` is this emulator's one-shot model, not hardware,
+//! and the `FF` ceiling saturates where a real 6502's `INY` would wrap; the ride covers one
+//! port plan inside one life, with the keyboard and `$C061`/`$C062` still at rest.
+//!
 //! ## 【P143a】the remainder has a sign: `$34→$31` is `−3`, and both clamp bytes are landed on
 //!
 //! [`the_gun_lands_on_the_remainder_going_down_and_on_both_clamps`] finishes what P141a left
@@ -184,7 +202,9 @@ use crate::domain_ground_band_tests::page_of;
 use crate::domain_opening_tests::booted_machine;
 use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
-use sabotage_domain::{read_paddle_value, Bcd16, DomainSnapshot, Game, RestartInput};
+use sabotage_domain::{
+    read_paddle_count_in_window, read_paddle_value, Bcd16, DomainSnapshot, Game, RestartInput,
+};
 
 /// The steer key the key loop accepts: `$D9` ("Y").
 const STEER_KEY: u8 = 0xd9;
@@ -2129,4 +2149,163 @@ fn the_gun_lands_on_the_remainder_going_down_and_on_both_clamps() {
         differ, CLAMP_VS_CLAMP_PAGE_BYTES,
         "two guns on opposite clamps stopped showing up on the page"
     );
+}
+
+/// 【P144a】The per-frame count the frame loop needs no longer has to be read off the board.
+///
+/// Every band above *measures* its paddle count: it defuses `read_paddle` and stops the 6502
+/// at `$4225` to read Y, frame by frame. That only ever proved the **normalization** half of
+/// `$4212` (count → angle). A front end that has to hand `GunInput::paddle_count` to
+/// `Game::tick` still needed a machine to tell it what to feed — the same dependency the
+/// whole ledger carries.
+///
+/// [`read_paddle_count_in_window`] models the other half: the busy-wait at `$4220` counting
+/// polls until the one-shot line drops, `window / 11` because the loop's own instruction
+/// shape costs eleven bus accesses a spin. This ride therefore **leaves the fused layer ON**
+/// — nothing is read off the CPU at all. Each frame's count is derived from the port position
+/// through `position → window → count`, and the ride still matches the board byte for byte on
+/// every boundary: the first moving multi-frame band the domain has ridden with the machine
+/// demoted to a page oracle.
+#[test]
+fn the_paddle_count_the_frame_loop_needs_no_longer_comes_from_the_board() {
+    /// Port 1 for the whole ride: P141a's band-1 plan — three frames on 0.60, then held on
+    /// 0.30 so the gun has a `$2a` target to land on. Port 0 parks.
+    const FRAMES: usize = 20;
+    const PORTS: [f64; FRAMES] = [
+        0.60, 0.60, 0.60, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30,
+        0.30, 0.30, 0.30, 0.30, 0.30,
+    ];
+    const PORT0: f64 = 0.0;
+    /// One per frame: `diff_fields` plus the whole 8,192-byte page.
+    const TOTAL_BOUNDARIES: usize = 20;
+    /// What the derived chain hands `Game::tick`, frame by frame. Frames 1 and 3 are `0`
+    /// because `$42DE` is still flipping there and the loop is reading **port 0**: the
+    /// derivation follows the board's multiplexer, not the port this test moves.
+    const DERIVED_COUNTS: [u8; FRAMES] = [
+        150, 0, 150, 0, 75, 75, 75, 75, 75, 75, 75, 75, 75, 75, 75, 75, 75, 75, 75, 75,
+    ];
+    /// The six board columns those twenty feeds produce, pinned as equalities. They are
+    /// P141a's band-1 columns — which is the point: a count *derived* from the position and
+    /// a count *measured* out of Y leave the same bytes behind.
+    const SEL: [u8; FRAMES] = [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1];
+    const DESIRED: [u8; FRAMES] = [
+        0x04, 0x04, 0x04, 0x04, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a,
+        0x2a, 0x2a, 0x2a, 0x2a, 0x2a,
+    ];
+    const CURRENT: [u8; FRAMES] = [
+        0x04, 0x04, 0x04, 0x04, 0x08, 0x0c, 0x10, 0x14, 0x18, 0x1c, 0x20, 0x24, 0x28, 0x2a, 0x2a,
+        0x2a, 0x2a, 0x2a, 0x2a, 0x2a,
+    ];
+    const NUM: [u8; FRAMES] = [0, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1];
+    const PREV1: [u8; FRAMES] = [
+        0x17, 0x17, 0x17, 0x17, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a,
+        0x2a, 0x2a, 0x2a, 0x2a, 0x2a,
+    ];
+
+    // The chain a machine-free front end would run: where the paddle is -> how long the
+    // one-shot line stays high -> how many polls the loop counted. `PADDLE_SCALE` comes from
+    // the bus model itself rather than being copied here.
+    let count_of = |pos: f64| {
+        let window = (pos * apple2_machine::bus::PADDLE_SCALE).floor() as u32;
+        read_paddle_count_in_window(window)
+    };
+
+    let mut m = booted_machine(0);
+    // NOTE: the fused layer stays ON for this whole ride — there is no `$4225` stop, and no
+    // `m.cpu.y` read, anywhere below.
+    m.set_paddle(0, PORT0);
+    m.set_paddle(1, PORTS[0]);
+    m.key_down(STEER_KEY);
+    let mut game = Option::<Game>::None;
+    let mut fed: Vec<u8> = Vec::with_capacity(FRAMES);
+    let mut sel_col = [0u8; FRAMES];
+    let mut des_col = [0u8; FRAMES];
+    let mut cur_col = [0u8; FRAMES];
+    let mut num_col = [0u8; FRAMES];
+    let mut prev_col = [0u8; FRAMES];
+    let mut boundaries = 0usize;
+    for frame in 0..FRAMES {
+        m.set_paddle(0, PORT0);
+        m.set_paddle(1, PORTS[frame]);
+        if frame == 0 {
+            m.run_frame(400_000);
+        } else {
+            // Leave the frame boundary first: `run_until`/`run_frame` test before stepping.
+            m.step();
+            m.run_frame(400_000);
+        }
+        let num_before = game.as_ref().map_or(1, |g| g.snapshot().paddle_num);
+        let count = count_of(if num_before == 1 { PORTS[frame] } else { PORT0 });
+        let input = sabotage_domain::GunInput {
+            paddle_count: count,
+            ..quiet_input()
+        };
+        let game = game.get_or_insert_with(|| {
+            Game::opening_after_keyloop(
+                Bcd16::ZERO,
+                RestartInput {
+                    keyboard: STEER_KEY,
+                    paddle_counts: [count_of(PORT0), count_of(PORTS[0])],
+                },
+                input,
+            )
+        });
+        if frame > 0 {
+            game.tick(input);
+        }
+        fed.push(count);
+        let board = m.domain_snapshot();
+        sel_col[frame] = board.paddle_sel_flag;
+        des_col[frame] = board.desired_gun_angle;
+        cur_col[frame] = board.current_gun_angle;
+        num_col[frame] = board.paddle_num;
+        prev_col[frame] = board.paddle_prev[1];
+        assert!(
+            diff_fields(game.snapshot(), &board).is_empty(),
+            "frame {frame}: derived count {count} desynchronised the domain: {:?}",
+            diff_fields(game.snapshot(), &board)
+        );
+        assert_eq!(
+            game.page().page(),
+            page_of(&m).as_slice(),
+            "frame {frame}: derived count {count} drew a different page"
+        );
+        boundaries += 1;
+    }
+
+    assert_eq!(boundaries, TOTAL_BOUNDARIES, "boundary budget");
+    assert_eq!(fed, DERIVED_COUNTS, "the derived count column moved");
+    assert_eq!(sel_col, SEL, "the sel column moved");
+    assert_eq!(des_col, DESIRED, "the desired-angle column moved");
+    assert_eq!(cur_col, CURRENT, "the gun-angle column moved");
+    assert_eq!(num_col, NUM, "the paddle-num column moved");
+    assert_eq!(prev_col, PREV1, "the paddle_prev[1] column moved");
+
+    // Cross-link with the measurement this batch replaces: 150 and 75 are exactly the counts
+    // P141a read out of Y at `$4225` for port 0.60 and 0.30 on this same plan, and 150 is the
+    // tail reading P142a pinned. The division reproduces the board, it does not agree with
+    // itself.
+    assert_eq!(
+        [DERIVED_COUNTS[0], DERIVED_COUNTS[4]],
+        [150, 75],
+        "the counts P141a/P142a measured at $4225 are no longer reproduced"
+    );
+    // The multiplexer tooth: frames 1 and 3 fed the **parked** port. Had the chain followed
+    // the port this test moves instead of `$42DE`, those frames would have handed the frame a
+    // completely different angle.
+    for frame in [1usize, 3] {
+        assert_ne!(
+            read_paddle_value(fed[frame]),
+            read_paddle_value(count_of(PORTS[frame])),
+            "frame {frame} fed the port $42DE does not select"
+        );
+    }
+    // The landing tooth, now on derived counts: a blind four-unit step from frame 12's angle
+    // walks past the byte the paddle is asking for, and this ride still lands on `$2a`.
+    assert_ne!(
+        CURRENT[12] + 4,
+        DESIRED[13],
+        "frame 13 stopped being a remainder landing"
+    );
+    assert_eq!(CURRENT[FRAMES - 1], DESIRED[FRAMES - 1]);
 }

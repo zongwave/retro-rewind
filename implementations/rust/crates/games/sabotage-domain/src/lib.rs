@@ -43,8 +43,8 @@ pub use flier_art::{
 };
 pub use game::{Game, OpeningInput};
 pub use input::{
-    check_button_step, read_paddle_value, turret_input_step, ButtonWorld, GunInput,
-    TurretInputWorld,
+    check_button_step, read_paddle_count_in_window, read_paddle_value, turret_input_step,
+    ButtonWorld, GunInput, TurretInputWorld, PADDLE_COUNT_CEILING, PADDLE_POLL_LOOP_ACCESS,
 };
 pub use restart::{
     late_entry_step, restart_late_entry, restart_step, restart_step_with_page, LateEntryInput,
