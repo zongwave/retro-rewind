@@ -3,6 +3,16 @@
 从 `HANDOFF.md` 分层搬出的历史批次块，** newest 在上 **，内容逐字未改（append-only 台账，只搬地方）。
 最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`。
 
+## P136a（本批）：**第一局的第一帧也不再需要 6502**——`Game::opening` 的 `$40DD` latch 改由域自己导出；顺手量到"这条 latch 不能从哪里读"
+
+- 承接：【P134a】把**重启**那句 `restart_frame(..., LateEntryInput, ...)` 改成域自己导出，但**开局**那句没动：`Game::opening(high_score, OpeningInput{ late: {x:$FF,a:$34}, .. })` 仍要调用方递一对寄存器。而这一处比重启那处更吃紧——`domain_opening_tests::domain_opening`/`domain_opening_seeded` 是**整个纯域台账的入口**（每一条无板骑乘、standalone replay 的那条重放会话都从这里生），也就是说每一条机器外的会话**出生那一刻**就被人塞了两个不属于它的字节。P77z 欠的那句"为什么恰是这两个值没有推出"到这里才算有个说法。
+- 做法（零规则改动）：新接缝 [`Game::opening_after_keyloop(high_score, restart, frame)`]——`attract` → `restart_after_death`，latch 走【P134a】的 `restart_late_entry`。两个构造子现在**只差 latch 从哪来**（`opening` 收手抄的、`opening_after_keyloop` 自己算），于是"两条路出来是同一局"从同义反复变成了证人。同时把台账入口翻过去：`domain_opening` 与 `domain_opening_seeded` 走导出路，`LATE_AT_OPENING` 从**输入**降级成**钉子**（两条构造路各钉一条"落进 `$42DB` 的那枚字节仍是板子那枚"），板侧那条开局骑乘里 `$40DD` 的寄存器照读，但改成断言 `restart_late_entry(game.snapshot()) == latch`——**每一条带板开局都成了这条推导的证人**（与【P134a】对 `cross_the_boundary` 做的同一手翻转）。
+- ★**红得有道理的一次**（记下来给后人看钉子的牙）：写下证人时我先断言"从 `attract` 的快照读 latch 也等于 `PARKED_LATE`"——**当场红**：那里 `paddle_prev == [0, 0]`，`read_paddle` 还一笔没跑。这条猜错反而量到一批最有用的一句：**这条 latch 不能从构造子起始状态读**，读出来 A=0，而 A=0 就是【P132a】那条"空预算"世界（帧体内立刻允许 bomber 复位 ⇒ 开局落在难度 1）。于是断言换成 `assert_ne!` 并加一条 `paddle_prev == [0, 0]` 的钉，把"时机"这件事钉死在测试里，防止后来人把它当冗余简化掉。
+- ★**第三读（parked 手柄表达不出的那一半）**：晚入尾巴先校准 paddle 0 再校准 paddle 1，`A` 留**第二次**读数——静止手柄下"第一次/第二次/静止值"三者恒等，谁也分不出谁（【P134a】记的就是这笔账）。本批在**域内**把它分开了：递 `paddle_counts = [0, $40]`（`read_paddle_value($40)=0x2C ≠ 0x34`），开局那局的 `$42DB` 必须等于 `read_paddle_value($40)`；取第一次读数或取静止残值的那两种写法都能过前两读、死在这第三条。**注意口径**：这钉的是"域读哪一半"，不是"板子读哪一半"——见下条。
+- ★无板证人 `lifecycle_tests::the_opening_frame_needs_no_cpu_registers`（三条读数）：① 导出与手抄两条开局**快照全等、页面 8,192 字节全等**；② 导出的 A 落在晚入头该落的地方（`$42DB`＝`PARKED_LATE.a`＝`read_paddle_value(0)`）且 `difficulty == RESTART_LATE_ENTRY_X + 1`（`INX` 那条律在开局这条路上也成立）；③ 上面那条非静止计数探针。另外 `cold_open()`（本模块整条 6,000 帧无板骑乘台账的开局）一并翻到导出路。
+- 没证：① **板子那一半仍未对过**——台账里每一条带板开局都是 `set_paddle(0, 0.0)`/`set_paddle(1, 0.0)` 的静止手柄，"尾巴读的是第二次、且是 paddle 1"在**机器侧**依旧只有代码形状作证据（与【P134a】的呆账同源，且更硬的那半句"`$C064` 首次采样即放电"是模拟器输入模型口径，硬件真值未对）；② `Game::opening` 仍留在 API 上（证人要用它作对照），域侧公开面上还剩它一处要求调用方持有 latch——它现在只是证人，不是路；③ 开局**页面**对那对字节的可见性没重测（【P135a】刚量过：带尾重启时画面看不见难度，开局这一帧差多少是另一条带形）；④ 残差一分未减（零规则改动，`PIN_FINAL_STATE` 未重钉）；⑤ 老三条（`spkr_toggles` 九笔顺序、`$5EAC` 命中尾、`flier_art` 的 `status >= 6 且 slot >= 5` 宽读）原样。
+- 闸门：domain **389**（+1：那条三读证人；旧口径 388 作废）；semantic 默认门 **518 passed / 22 ignored**（条数不变——本批改的是既有构造子，翻转后每条既有骑乘自动换向）；`cargo fmt --check` 干净；`clippy --all-targets`（强制重 lint）两个 crate 内**仍只有原来那一条**（`domain_standalone_replay_tests.rs` 的 `frame` used as loop counter），未扩集合。
+
 ## P135a（本批）：**录制件自己**发不发现在一对递错的重启寄存器——量出来的答案是画面一个字节都不动、全靠状态轴，于是顺手改正了 `diff_fields` 的标签倒置
 
 - 承接：【P134a】把 latch 从"递给域"改成"域自己导出"之后，`domain_standalone_replay_tests.rs` 里还挂着最后一枚机器常数 `LATE_ENTRY_LATCH = {x:$FF, a:$34}`——"无机器重放"这句话此前其实是"无机器，外加两个从机器抄来的字节"。删它之前先问一句（不问就是把"会发现"当默认）：**如果域自己的推导错了，这份录制件会不会发现？在哪条轴上发现？**

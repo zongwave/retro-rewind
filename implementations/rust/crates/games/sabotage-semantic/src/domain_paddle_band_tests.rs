@@ -143,11 +143,34 @@
 //! own unit tests — and the settled frames after each landing keep `$42DE` at 1, which is
 //! the [`crate::domain_turret_input_tests`] law ("the sel flag gates the flip") riding a
 //! real corpus for the first time.
+//!
+//! ## 【P142a】death while the paddle is live: the reload tail re-calibrates, the restart wipes
+//!
+//! Every band in this module so far lives inside one life. [`the_reload_tail_re_calibrates_the_paddle_and_wipes_the_gun`]
+//! rides the same seam across a death: port 1 zigzags every four frames for 720 frames, so
+//! the gun is arming or slewing when the board finally lands in the key loop, and the whole
+//! ride is compared per frame (734 boundaries, whole page included). Four things the board
+//! then says about the restart itself:
+//!
+//! * **the tail's calibration byte comes from wherever the paddle actually is.** `$40DD`'s
+//!   `A` on this ride is `$2A` — `read_paddle_value(75)`, the second tail reading of a port
+//!   that had moved — where every parked band pinned `$34`. P137a's ordering law holds; its
+//!   *value* was an artifact of parked paddles.
+//! * **the restart re-calibrates `paddle_prev[1]` from that tail** (`$17` → `$2A`) and wipes
+//!   `paddle_sel_flag`, both gun angles and `paddle_num`. So P139a's "arming never
+//!   un-latches" is true only *within* a life: the reload tail sends `$42DE` back to 0 and
+//!   the next frame body reads port 0 again — the first port-0 body read since frame 3.
+//! * **the restart frame is inert for the opening frame's reason**: it reads port 1, and the
+//!   byte it reads is the byte the tail just stored (`$2A`, no bus jitter), so
+//!   `paddle_sel_flag` stays 0 and the gun stays where the restart put it. `RestartInput` +
+//!   `GunInput` is the same seam as the opening, on a non-parked ride.
+//! * **`restart_after_death` needed no rule change**: 734 boundaries, `diff_fields` empty on
+//!   all of them and the death frame carries only the standing `restart_pending` difference.
 
 use crate::domain_ground_band_tests::page_of;
 use crate::domain_opening_tests::booted_machine;
 use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
-use crate::{SemanticMachine, MAIN};
+use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{read_paddle_value, Bcd16, DomainSnapshot, Game, RestartInput};
 
 /// The steer key the key loop accepts: `$D9` ("Y").
@@ -1352,5 +1375,404 @@ fn the_gun_lands_on_the_target_instead_of_stepping_past_it() {
     assert_eq!(
         differ, LANDED_VS_FLIPPED_PAGE_BYTES,
         "two settled guns twelve units apart stopped showing up on the page"
+    );
+}
+/// 【P142a】Port 1 for the long pre-death ride: four frames per notch, so the movement gate
+/// re-arms and the gun is nearly always slewing when the world kills the player.
+fn steer_zigzag_port(frame: u32) -> f64 {
+    match frame % 16 {
+        0..=3 => 0.60,
+        4..=7 => 0.30,
+        8..=11 => 0.80,
+        _ => 0.10,
+    }
+}
+
+/// Park port 0, set port 1, leave the current frame boundary, and run one frame body while
+/// counting its `read_paddle` calls. Stops at `MAIN`, or at `KEYLOOP` on a death frame.
+fn ride_one_frame(m: &mut SemanticMachine, port: f64) -> (Vec<(u8, u8)>, u16) {
+    m.set_paddle(0, 0.0);
+    m.set_paddle(1, port);
+    m.step();
+    let mut calls = Vec::new();
+    while m
+        .run_until(
+            |pc| pc == COUNT_EXIT || pc == MAIN || pc == KEYLOOP,
+            200_000,
+        )
+        .is_ok()
+    {
+        if m.cpu.pc == COUNT_EXIT {
+            calls.push((m.cpu.x, m.cpu.y));
+            m.step();
+            continue;
+        }
+        break;
+    }
+    (calls, m.cpu.pc)
+}
+
+/// 【P142a】The first death caught with the paddle axis **live**, and what the reload tail
+/// does about it.
+///
+/// Until now every death in the ledger was reached with both paddles parked at `0.0`, so the
+/// restart's re-calibration could not be told apart from "nothing happened", and the paddle
+/// state at the moment of dying was always the resting one. This ride steers for 720 frames
+/// and dies mid-slew.
+#[test]
+fn the_reload_tail_re_calibrates_the_paddle_and_wipes_the_gun() {
+    /// The ride dies on this frame. Anything that moves the world's clock moves this too,
+    /// and then the pins below go loud rather than quiet.
+    const DEATH_FRAME: u32 = 720;
+    /// The last pre-death frame whose frame body read port 0. From the next frame on the
+    /// armed `$42DF` holds `paddle_num` at 1, so the axis is single-port for the rest of the
+    /// life — which is what makes reading port 0 again after the restart a statement.
+    const LAST_PORT0_BEFORE_DEATH: u32 = 3;
+    /// `(X, $42DE)` and `(A, the normalised reading)` stopped at `$40DD` on the restart
+    /// frame. `A` is `read_paddle_value(75)` = `$2A`, **not** the parked `$34` that
+    /// [`the_paddle_behind_the_restart_latch`] and every other ride in the repo pinned.
+    const RESTART_LATCH: (u8, u8) = (LATE_X, 0x2a);
+    /// The tail's own two calibration calls, in order.
+    const TAIL_CALLS: [(u8, u8); 2] = [(0, 0), (1, 75)];
+    /// The restart frame's frame-body read: one call, port 1, the same count the tail got.
+    const RESTART_BODY_CALL: (u8, u8) = (1, 75);
+    /// `$42DF` / `$42E1` / `$42E2` / `$42DE` / `paddle_prev` on the death frame: armed, with
+    /// a target twelve units ahead of a gun that was still climbing.
+    const DEATH_BOARD: (u8, u8, u8, u8, [u8; 2]) = (1, 0x17, 0x23, 1, [0x34, 0x17]);
+    /// The same five, right after `restart_after_death` returns: wiped to the resting bytes,
+    /// with a fresh calibration in `paddle_prev[1]` and the alternation handed back.
+    const RESTART_BOARD: (u8, u8, u8, u8, [u8; 2]) = (0, 0x04, 0x04, 0, [0x34, 0x2a]);
+    /// Where port 1 sits while the board sits in the key loop waiting for the steer key. The
+    /// player *can* move the paddle on the press-fire screen; this is a harness move, not a
+    /// game one — the key loop has no frame body, so the domain does not tick here.
+    const PARK_PORT: f64 = 0.30;
+    /// Boundaries this witness is expected to compare: 721 frames of the life (the death
+    /// frame included) + 2 parked passes + the restart frame + 10 frames of the new life.
+    const TOTAL_BOUNDARIES: usize = 734;
+
+    /// One frame of the first post-restart life: what was asked of the paddle, what the
+    /// board answered, and what the five paddle bytes then were.
+    struct RestartBand {
+        /// `bus.paddle[1]` for that frame (port 0 stays parked).
+        ports: [f64; POST_FRAMES],
+        /// `(port, count)` of that frame's single `read_paddle` call, read at `$4225`.
+        calls: [(u8, u8); POST_FRAMES],
+        sel: [u8; POST_FRAMES],
+        desired: [u8; POST_FRAMES],
+        current: [u8; POST_FRAMES],
+        num: [u8; POST_FRAMES],
+        /// `paddle_prev[1]`; `paddle_prev[0]` never leaves `$34` anywhere in this witness.
+        prev1: [u8; POST_FRAMES],
+    }
+    const POST_FRAMES: usize = 10;
+    let band = RestartBand {
+        ports: [0.30, 0.60, 0.60, 0.60, 0.10, 0.10, 0.10, 0.80, 0.80, 0.80],
+        calls: [
+            (0, 0),
+            (1, 150),
+            (1, 150),
+            (1, 150),
+            (1, 25),
+            (1, 25),
+            (1, 25),
+            (1, 200),
+            (1, 200),
+            (1, 200),
+        ],
+        sel: [0, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+        desired: [0x04, 0x17, 0x17, 0x17, 0x34, 0x34, 0x34, 0x0a, 0x0a, 0x0a],
+        current: [0x04, 0x08, 0x0c, 0x10, 0x14, 0x18, 0x1c, 0x18, 0x14, 0x10],
+        num: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+        prev1: [0x2a, 0x17, 0x17, 0x17, 0x34, 0x34, 0x34, 0x0a, 0x0a, 0x0a],
+    };
+
+    // ── the life: steer until the board falls back into the key loop ──────────────────
+    let mut m = booted_machine(0);
+    m.defuse_routines(true);
+    m.set_paddle(0, 0.0);
+    m.set_paddle(1, steer_zigzag_port(0));
+    m.key_down(STEER_KEY);
+    assert!(
+        m.run_until(|pc| pc == LATE_ENTRY, 100_000).is_ok(),
+        "the steer key never reached the late-entry header"
+    );
+
+    let mut game = Option::<Game>::None;
+    let mut boundaries = 0usize;
+    let mut last_port0 = 0u32;
+    let mut frame = 0u32;
+    let death_calls;
+    loop {
+        let (calls, pc) = ride_one_frame(&mut m, steer_zigzag_port(frame));
+        let count = calls.last().map(|(_, c)| *c).unwrap_or(0);
+        let input = sabotage_domain::GunInput {
+            paddle_count: count,
+            ..quiet_input()
+        };
+        let game = game.get_or_insert_with(|| {
+            Game::opening_after_keyloop(
+                Bcd16::ZERO,
+                RestartInput {
+                    keyboard: STEER_KEY,
+                    paddle_counts: [0, 150],
+                },
+                input,
+            )
+        });
+        if frame > 0 {
+            game.tick(input);
+        }
+        let board = m.domain_snapshot();
+        let diffs = diff_fields(game.snapshot(), &board);
+        if pc == KEYLOOP {
+            assert_eq!(
+                diffs,
+                vec![String::from("restart_pending: domain=true machine=false")],
+                "frame {frame}: the death frame carried something besides the latch"
+            );
+        } else {
+            assert!(
+                diffs.is_empty(),
+                "frame {frame}: the domain turned the gun differently: {diffs:?}",
+            );
+        }
+        assert_eq!(
+            game.page().page(),
+            page_of(&m).as_slice(),
+            "frame {frame}: the domain's page is not the board's"
+        );
+        boundaries += 1;
+        if let Some((0, _)) = calls.last() {
+            last_port0 = frame;
+        }
+        if pc == KEYLOOP {
+            death_calls = calls;
+            break;
+        }
+        frame += 1;
+        assert!(frame < 4_000, "no death inside 4,000 steering frames");
+    }
+    assert_eq!(
+        frame, DEATH_FRAME,
+        "the steering ride stopped dying on the frame it was pinned to"
+    );
+    assert_eq!(
+        last_port0, LAST_PORT0_BEFORE_DEATH,
+        "the armed ride started reading port 0 again before it died"
+    );
+    let board = m.domain_snapshot();
+    assert_eq!(
+        death_calls,
+        vec![(1, 150)],
+        "the death frame is not the pinned single read_paddle call"
+    );
+    assert_eq!(
+        (
+            board.paddle_sel_flag,
+            board.desired_gun_angle,
+            board.current_gun_angle,
+            board.paddle_num,
+            board.paddle_prev,
+        ),
+        DEATH_BOARD,
+        "the player did not die mid-slew, so this witness is asking a different question"
+    );
+
+    // ── the key loop: two parked passes, page standing still, domain not ticking ──────
+    m.set_paddle(0, 0.0);
+    m.set_paddle(1, PARK_PORT);
+    for park in 1..=2u32 {
+        assert_eq!(
+            m.run_frame(400_000),
+            KEYLOOP,
+            "park {park} left the key loop"
+        );
+        let game = game.as_mut().expect("game");
+        assert_eq!(
+            game.page().page(),
+            page_of(&m).as_slice(),
+            "park {park}: the parked page drifted"
+        );
+        boundaries += 1;
+    }
+
+    // ── the steer key, the reload tail, and the restart frame ─────────────────────────
+    m.key_down(STEER_KEY);
+    m.step();
+    let mut tail_calls = Vec::new();
+    while m
+        .run_until(|pc| pc == COUNT_EXIT || pc == LATE_ENTRY, 200_000)
+        .is_ok()
+    {
+        if m.cpu.pc == COUNT_EXIT {
+            tail_calls.push((m.cpu.x, m.cpu.y));
+            m.step();
+            continue;
+        }
+        break;
+    }
+    assert_eq!(
+        tail_calls, TAIL_CALLS,
+        "the reload tail stopped calibrating in the pinned order"
+    );
+    let latch = (m.cpu.x, m.cpu.a);
+    assert_eq!(
+        latch, RESTART_LATCH,
+        "$40DD no longer carries the tail's second reading of a moved paddle"
+    );
+    // The mechanism, stated once so the `$2A` above is not a magic byte: it is the domain's
+    // own normalizer applied to the count the board's busy-wait produced.
+    assert_eq!(
+        read_paddle_value(tail_calls[1].1),
+        RESTART_LATCH.1,
+        "A at $40DD is no longer the domain's own normalizer applied to the tail's count"
+    );
+
+    let mut body_calls = Vec::new();
+    while m
+        .run_until(|pc| pc == COUNT_EXIT || pc == MAIN, 200_000)
+        .is_ok()
+    {
+        if m.cpu.pc == COUNT_EXIT {
+            body_calls.push((m.cpu.x, m.cpu.y));
+            m.step();
+            continue;
+        }
+        break;
+    }
+    m.key_up();
+    assert_eq!(
+        body_calls,
+        vec![RESTART_BODY_CALL],
+        "the restart frame stopped reading the paddle once, on port 1"
+    );
+    let game = game.as_mut().expect("game");
+    let outcome = game.restart_after_death(
+        RestartInput {
+            keyboard: STEER_KEY,
+            paddle_counts: [tail_calls[0].1, tail_calls[1].1],
+        },
+        sabotage_domain::GunInput {
+            paddle_count: RESTART_BODY_CALL.1,
+            ..quiet_input()
+        },
+    );
+    assert_eq!(
+        outcome,
+        sabotage_domain::RestartOutcome::Restarted,
+        "the domain did not restart"
+    );
+    let board = m.domain_snapshot();
+    assert_eq!(
+        diff_fields(game.snapshot(), &board),
+        Vec::<String>::new(),
+        "the restart frame with a live paddle left a difference behind"
+    );
+    assert_eq!(
+        game.page().page(),
+        page_of(&m).as_slice(),
+        "the restart frame's page is not the board's"
+    );
+    boundaries += 1;
+    assert_eq!(
+        (
+            board.paddle_sel_flag,
+            board.desired_gun_angle,
+            board.current_gun_angle,
+            board.paddle_num,
+            board.paddle_prev,
+        ),
+        RESTART_BOARD,
+        "the restart stopped wiping the gun and re-calibrating from the tail"
+    );
+    // The restart frame is inert the way the opening frame is inert: the frame body re-read
+    // the byte the tail had just stored, so there was no difference for the gate to bite on.
+    assert_eq!(
+        tail_calls[1].1, RESTART_BODY_CALL.1,
+        "the bus started jittering between the tail and the frame body"
+    );
+    assert_ne!(
+        read_paddle_value(RESTART_BODY_CALL.1),
+        0x34,
+        "the restart frame's reading became the resting one, so its inertness proves nothing"
+    );
+
+    // ── the new life: alternation resumes, and the gun slews both ways ────────────────
+    for post in 0..POST_FRAMES {
+        let (calls, _pc) = ride_one_frame(&mut m, band.ports[post]);
+        assert_eq!(
+            calls,
+            vec![band.calls[post]],
+            "post-restart frame {post} is not the pinned single read_paddle call"
+        );
+        game.tick(sabotage_domain::GunInput {
+            paddle_count: calls[0].1,
+            ..quiet_input()
+        });
+        let board = m.domain_snapshot();
+        assert_eq!(
+            (
+                board.paddle_sel_flag,
+                board.desired_gun_angle,
+                board.current_gun_angle,
+                board.paddle_num,
+                board.paddle_prev[1],
+            ),
+            (
+                band.sel[post],
+                band.desired[post],
+                band.current[post],
+                band.num[post],
+                band.prev1[post],
+            ),
+            "post-restart frame {post} of the board's own slewing moved"
+        );
+        assert_eq!(
+            board.paddle_prev[0], 0x34,
+            "paddle_prev[0] moved off its resting byte"
+        );
+        assert_eq!(
+            diff_fields(game.snapshot(), &board),
+            Vec::<String>::new(),
+            "post-restart frame {post}: the domain turned the gun differently"
+        );
+        assert_eq!(
+            game.page().page(),
+            page_of(&m).as_slice(),
+            "post-restart frame {post}: the domain's page is not the board's"
+        );
+        boundaries += 1;
+    }
+    assert_eq!(boundaries, TOTAL_BOUNDARIES, "the corpus changed size");
+
+    // Teeth for the two claims that are not otherwise distinguishable from a no-op.
+    // ① the wipe is not "nothing happened": the stored calibration byte really changed.
+    assert_ne!(
+        RESTART_BOARD.4[1], DEATH_BOARD.4[1],
+        "paddle_prev survived the restart, so the tail's re-calibration is not being seen"
+    );
+    // ② the alternation really resumed: the new life reads port 0 on its first frame body,
+    //    which the armed life had not done since frame 3.
+    assert_eq!(
+        band.calls[0].0, 0,
+        "the new life never went back to reading port 0, so arming survived the restart"
+    );
+    // ③ the negative direction is being walked, and only walked: the band is let go while
+    //    the gun is still four units above the target, so the negative *remainder* is still
+    //    unwitnessed (candidate ① in the ledger stays open).
+    const FOUR_DOWN: u8 = 0u8.wrapping_sub(4);
+    let descending = band
+        .current
+        .windows(2)
+        .filter(|w| w[1].wrapping_sub(w[0]) == FOUR_DOWN)
+        .count();
+    assert_eq!(
+        descending, 3,
+        "the new life stopped stepping the gun downwards"
+    );
+    assert_eq!(
+        band.current[POST_FRAMES - 1].wrapping_sub(band.desired[POST_FRAMES - 1]),
+        6,
+        "the post-restart band landed, which this witness does not claim"
     );
 }
