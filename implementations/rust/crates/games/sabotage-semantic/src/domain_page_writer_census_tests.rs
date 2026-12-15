@@ -910,9 +910,11 @@ fn the_page_writer_census_survives_a_restart() {
 #[test]
 #[ignore = "ledger census: rides five seeds to game over and prints the per-routine page-write table"]
 fn the_page_writer_census_reports_which_drawers_a_ride_actually_uses() {
-    // Five rides to game over, then two that keep playing across a restart so
-    // the printout also shows which drawers only ever run behind the key loop,
-    // on two different death seeds (P98a).
+    // Five rides to game over, then rides that keep playing across restarts so
+    // the printout also shows which drawers only ever run behind the key loop:
+    // two single crossings on different death seeds (P98a) and one double
+    // crossing (P99a — 0x8ACE dies again at frame 7,729, so 8,500 rides a
+    // restart, a second life, a second restart, and the start of life three).
     let rides = [
         (0x0001u16, 8_000, 0usize),
         (0x1234, 8_000, 0),
@@ -921,6 +923,7 @@ fn the_page_writer_census_reports_which_drawers_a_ride_actually_uses() {
         (0xA5A5, 8_000, 0),
         (0x8ACE, 4_000, 1),
         (0x291B, 5_400, 1),
+        (0x8ACE, 8_500, 2),
     ];
     for (seed, cap, restarts) in rides {
         let ledger = census(seed, cap, restarts);
@@ -964,5 +967,10 @@ fn the_page_writer_census_reports_which_drawers_a_ride_actually_uses() {
         }
 
         assert_eq!(ledger.unexplained, 0, "seed {seed:#06x}");
+        assert!(
+            ledger.restarts >= restarts,
+            "seed {seed:#06x}: the ride budgeted {restarts} restart(s) but crossed {}",
+            ledger.restarts
+        );
     }
 }

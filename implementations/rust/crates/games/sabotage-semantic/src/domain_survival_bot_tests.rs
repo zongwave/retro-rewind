@@ -1409,14 +1409,61 @@ fn the_power_on_word_sweep_finds_the_next_break() {
 /// same bot keeps playing life two exactly like life one. The registers at
 /// `$40DD` are re-measured here, not imported from the restart file.
 fn cross_a_restart(seed: u16, min_death: u32) -> (u32, usize) {
-    const CAP: u32 = 12_000;
     /// Frames of life two ridden after the restart frame. Enough to be a ride,
     /// short enough to keep the gate cheap; the two family seeds' life one
     /// measured 2,426 (0x8ACE) and 3,772 (0x1234).
     const LIFE2_FRAMES: u32 = 800;
-    const PARKED: u32 = 2;
-    const LATE_ENTRY: u16 = 0x40DD;
+    let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(seed);
+    let (death_frame, mut frame) = bot_life_to_death(
+        &mut m,
+        &mut game,
+        &mut latch,
+        &mut history,
+        &mut state,
+        0,
+        seed,
+        min_death,
+        12_000,
+    );
+    frame = cross_the_boundary(&mut m, &mut game, &mut state, frame, seed);
 
+    // Life two, same policy, same checks, every frame.
+    let mut second_exit: Option<(u32, u16)> = None;
+    for _ in 0..LIFE2_FRAMES {
+        if let Some(pc) = bot_ride_frame(
+            &mut m,
+            &mut game,
+            &mut latch,
+            &mut history,
+            &mut state,
+            frame,
+        ) {
+            second_exit = Some((frame, pc));
+            break;
+        }
+        frame += 1;
+    }
+    assert!(
+        second_exit.is_none(),
+        "seed {seed:#06x}: life two died after {} frames at {second_exit:?}",
+        frame - death_frame - 3
+    );
+    // The snapshot of a restarted session is the fresh one, not the death state:
+    // the score rode back to zero and the world opened again.
+    let fresh = game.snapshot();
+    assert!(!fresh.restart_pending, "a restarted session still waits");
+    assert!(
+        state.touched > 50_000,
+        "seed {seed:#06x}: the ride touched only {} page bytes across the boundary",
+        state.touched
+    );
+    (death_frame, state.touched)
+}
+
+/// The ride contract's fixed preamble, shared by every ride that crosses a
+/// death boundary: the same boot and opening as the gate ride, the same latch,
+/// the same history window and the same ride state.
+fn start_a_bot_ride(seed: u16) -> (SemanticMachine, Game, Latch, BotHistory, RideState) {
     let mut m = booted_machine_seeded(RIDE_HIGH_SCORE, seed);
     let attract = m.domain_snapshot();
     m.key_down(0xd9);
@@ -1426,26 +1473,34 @@ fn cross_a_restart(seed: u16, min_death: u32) -> (u32, usize) {
         "seed {seed:#06x}: the steer key should open a game"
     );
     m.key_up();
-    let mut game = domain_opening_seeded(attract.high_score, seed);
-    let mut latch = Latch::new(0x59);
-    let mut history = BotHistory::default();
-    let mut state = RideState::new(&m);
+    let game = domain_opening_seeded(attract.high_score, seed);
+    let state = RideState::new(&m);
+    (m, game, Latch::new(0x59), BotHistory::default(), state)
+}
 
-    let mut frame = 0u32;
-    let death_frame = loop {
-        match bot_ride_frame(
-            &mut m,
-            &mut game,
-            &mut latch,
-            &mut history,
-            &mut state,
-            frame,
-        ) {
+/// Ride bot frames until the board leaves MAIN, every frame under the full
+/// checks of [`bot_ride_frame`]. Returns `(death_frame, next_frame)`. `floor`
+/// is the youngest death that may carry a claim; `cap` is a hang guard, not a
+/// play rule.
+#[allow(clippy::too_many_arguments)]
+fn bot_life_to_death(
+    m: &mut SemanticMachine,
+    game: &mut Game,
+    latch: &mut Latch,
+    history: &mut BotHistory,
+    state: &mut RideState,
+    mut frame: u32,
+    seed: u16,
+    floor: u32,
+    cap: u32,
+) -> (u32, u32) {
+    loop {
+        match bot_ride_frame(m, game, latch, history, state, frame) {
             None => {
                 frame += 1;
                 assert!(
-                    frame < CAP,
-                    "seed {seed:#06x}: the bot never died within {CAP} frames"
+                    frame < cap,
+                    "seed {seed:#06x}: the bot never died within {cap} frames"
                 );
             }
             Some(pc) => {
@@ -1454,13 +1509,29 @@ fn cross_a_restart(seed: u16, min_death: u32) -> (u32, usize) {
                     "seed {seed:#06x} frame {frame}: left MAIN to {pc:#06X}, not the key loop"
                 );
                 assert!(
-                    frame >= min_death,
-                    "seed {seed:#06x}: a death at frame {frame} is below the family floor {min_death}"
+                    frame >= floor,
+                    "seed {seed:#06x}: a death at frame {frame} is below the floor {floor}"
                 );
-                break frame + 1;
+                return (frame, frame + 1);
             }
         }
-    };
+    }
+}
+
+/// Death to parked key loop to steer key to restart frame, with the gate's
+/// assertions: the parked passes hold the page and the printout still; the
+/// registers at `$40DD` are read from the machine and handed to the domain,
+/// not assumed; the restarted session lands on the machine's fresh page with
+/// the fields open. Returns the frame after the restart frame.
+fn cross_the_boundary(
+    m: &mut SemanticMachine,
+    game: &mut Game,
+    state: &mut RideState,
+    mut frame: u32,
+    seed: u16,
+) -> u32 {
+    const PARKED: u32 = 2;
+    const LATE_ENTRY: u16 = 0x40DD;
 
     // Parked passes: the key loop writes nothing — the page stands and the
     // death frame's printout hangs on both sides.
@@ -1472,12 +1543,12 @@ fn cross_a_restart(seed: u16, min_death: u32) -> (u32, usize) {
         );
         assert_eq!(
             game.page().page(),
-            page_of(&m).as_slice(),
+            page_of(m).as_slice(),
             "seed {seed:#06x}: the parked page drifted before the restart (park {park})"
         );
         state
             .text
-            .boundary(&game, &m, &format!("seed {seed:#06x}: park {park}"));
+            .boundary(game, m, &format!("seed {seed:#06x}: park {park}"));
         frame += 1;
     }
 
@@ -1519,7 +1590,7 @@ fn cross_a_restart(seed: u16, min_death: u32) -> (u32, usize) {
     frame += 1;
     assert_eq!(
         game.page().page(),
-        page_of(&m).as_slice(),
+        page_of(m).as_slice(),
         "seed {seed:#06x}: the restart frame left the machine's page"
     );
     let diffs = diff_fields(game.snapshot(), &m.domain_snapshot());
@@ -1529,39 +1600,8 @@ fn cross_a_restart(seed: u16, min_death: u32) -> (u32, usize) {
     );
     state
         .text
-        .boundary(&game, &m, &format!("seed {seed:#06x}: the restart frame"));
-
-    // Life two, same policy, same checks, every frame.
-    let mut second_exit: Option<(u32, u16)> = None;
-    for _ in 0..LIFE2_FRAMES {
-        if let Some(pc) = bot_ride_frame(
-            &mut m,
-            &mut game,
-            &mut latch,
-            &mut history,
-            &mut state,
-            frame,
-        ) {
-            second_exit = Some((frame, pc));
-            break;
-        }
-        frame += 1;
-    }
-    assert!(
-        second_exit.is_none(),
-        "seed {seed:#06x}: life two died after {} frames at {second_exit:?}",
-        frame - death_frame - PARKED - 1
-    );
-    // The snapshot of a restarted session is the fresh one, not the death state:
-    // the score rode back to zero and the world opened again.
-    let fresh = game.snapshot();
-    assert!(!fresh.restart_pending, "a restarted session still waits");
-    assert!(
-        state.touched > 50_000,
-        "seed {seed:#06x}: the ride touched only {} page bytes across the boundary",
-        state.touched
-    );
-    (death_frame, state.touched)
+        .boundary(game, m, &format!("seed {seed:#06x}: the restart frame"));
+    frame
 }
 
 /// The gate: the bot's death-to-life-two crossing, on a seed family.
@@ -1578,6 +1618,81 @@ fn the_survival_bot_rides_through_a_restart() {
             "seed {seed:#06x}: died at frame {death_frame}, crossed the restart, touched {touched} page bytes"
         );
     }
+}
+/// P99a: **three lives on one session, across two death boundaries.**
+///
+/// The gate crosses one boundary; the final acceptance talks about a session
+/// that keeps riding. This ledger ride plays 0x8ACE through life one to game
+/// over, crosses, rides life two under the same policy to a *second* game over,
+/// crosses again, and rides life three — every frame under the full contract
+/// (policy, two readers, device latch, byte-for-byte page, every field, text
+/// axis). The second crossing also says the `$40DD` latch and the two-frame
+/// park are not a once-only property of the first restart.
+#[test]
+#[ignore = "long ride: 0x8ACE rides three lives across two restart boundaries"]
+fn the_survival_bot_rides_three_lives() {
+    const SEED: u16 = 0x8ACE;
+    const LIFE3_FRAMES: u32 = 400;
+    let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(SEED);
+    let (death1, frame) = bot_life_to_death(
+        &mut m,
+        &mut game,
+        &mut latch,
+        &mut history,
+        &mut state,
+        0,
+        SEED,
+        2_000,
+        12_000,
+    );
+    let mut frame = cross_the_boundary(&mut m, &mut game, &mut state, frame, SEED);
+    let (death2, frame) = bot_life_to_death(
+        &mut m,
+        &mut game,
+        &mut latch,
+        &mut history,
+        &mut state,
+        frame,
+        SEED,
+        4_000,
+        40_000,
+    );
+    let mut frame = cross_the_boundary(&mut m, &mut game, &mut state, frame, SEED);
+    let mut third_exit: Option<(u32, u16)> = None;
+    for _ in 0..LIFE3_FRAMES {
+        if let Some(pc) = bot_ride_frame(
+            &mut m,
+            &mut game,
+            &mut latch,
+            &mut history,
+            &mut state,
+            frame,
+        ) {
+            third_exit = Some((frame, pc));
+            break;
+        }
+        frame += 1;
+    }
+    assert!(
+        third_exit.is_none(),
+        "seed {SEED:#06x}: life three died after {} frames at {third_exit:?}",
+        frame - death2 - 3
+    );
+    assert!(
+        !game.snapshot().restart_pending,
+        "the thrice-opened session still waits"
+    );
+    assert!(
+        state.touched > 300_000,
+        "three lives touched only {} page bytes — the ride would certify too little to mean",
+        state.touched
+    );
+    println!(
+        "seed {SEED:#06x}: death one at frame {death1}, death two at {death2} (life two rode {} frames), life three rode {} frames, touched {} page bytes",
+        death2 - death1 - 3,
+        frame - death2 - 3,
+        state.touched
+    );
 }
 
 /// The per-frame furniture a bot ride carries across frames: the text axis, the

@@ -1,4 +1,12 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
+## P99a（本批）：三生命长程骑乘——0x8ACE 一_session 跨两个死亡边界，生命 2 实测 5300 帧；普查账本加双重启行（61/68 站点，unexplained=0）
+- **动机**：最终验收说的是"持续、逐帧对账的长程运行"，P97a/P98a 都只跨**一个**边界。"重启路径第一次能过"与"会话能反复跨界继续跑"是两种强度——第二个边界还顺带否证"闩锁/park 是一次性性质"。
+- **证了什么（bot 侧）**：`cross_a_restart` 拆为可复用三件套 `start_a_bot_ride`/`bot_life_to_death`/`cross_the_boundary`（gate 体重跑仍绿）；新账本 `the_survival_bot_rides_three_lives`（ignored）：0x8ACE 死一 2426 → 过界 → **生命 2 在纯 bot 策略下又跑 5,300 帧死于 7,729** → 第二次过界（park=2、闩锁 ($FF,$34) 在**第二个**边界复测成立）→ 生命 3 骑 401 帧，全程完整契约（策略+双读者+设备闩锁+页面逐字节+全字段+TextAxis），touched **582,646** 页字节，>300k 下限入断言。单测 13.7s。
+- **证了什么（普查侧）**：账本第 8 行 (0x8ACE, 8_500, 2)：restarts=2、**61/68 站点开火**（全部骑乘中最高——双重启把 keyloop 后画手再洗出一批）、unexplained=0；账本循环加 `ledger.restarts >= budget` 断言，八行全过（55.4s）。
+- **顺带钉住的两条结构事实**：`sabotage-domain` 的 `[dependencies]` 为空——领域 crate 结构上零模拟器依赖（"机器只活在测试里"已是编译事实，不是意图）；`fill_holes` 两站点（$1D32/$1D6C）是 boot 期 ROM 拷贝例程，账本 [never ran] 即闭合，非缺口。
+- **没证什么**：三生命只在 0x8ACE 一个种子（0x1234 未做双重启）；生命 3 只骑 401 帧、未骑到第四死亡；死亡时刻/生命长度的种子分布未刻画；声音/分数的长程漂移未查（两种子全程 diff_fields 空是强证据但只覆盖这两条轨迹）。
+- **gate**：fmt OK、clippy 0、domain 377、semantic 487 passed / 18 ignored（三生命入 ignored）。
+- **下游**：文本页普查、声音特殊门控（$6CD7 mute、拒发装填）、帧循环集成收口、独立运行验收（依赖事实已钉，验收陈述待写进评测文档）。
 ## P98a（本批）：重启边界从单一子升为种子族——普查与 bot 两条骑乘各用 0x8ACE+0x1234 过界，闩锁/开局画面/park 帧数两种子全同
 - **动机**：P97a 的两条重启骑乘都钉在 0x8ACE 上。"过界成立"与"这一条轨迹过界成立"是两种强度的陈述——种子族才配叫性质。本批把普查 gate 与 bot gate 各扩成双种子（0x8ACE 死于 2426/0x1234 死于 3772，不同死亡时刻、不同第二生命轨迹）。
 - **证了什么（普查侧）**：`the_page_writer_census_survives_a_restart` 现在跑 (0x8ACE,3600)+(0x1234,4200)：两种子 restarts=1、unexplained=0，`$40DD` 闩锁 (x,a)=($FF,$34) 在**第二条 census 轨迹**上复测成立（累计：bomber-wave 八边界 + census 两种子 = 至少 4 种子成立）；init_game 两种子都是 **8354 stores、6/6 站点全开火**——同一高分种子下开局画面逐 store 确定，与 P78a"重启骑乘是闩锁的函数"同向。账本 `--ignored` 增第 7 行 (0x291B,5400,1)：49/68 站点、unexplained=0，七行账本全 0。
