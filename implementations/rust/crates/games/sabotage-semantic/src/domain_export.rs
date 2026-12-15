@@ -392,3 +392,38 @@ fn shrapnel(ram: &[u8], slot: usize) -> Shrapnel {
         old_color: ram[SHRP_OLD_COLOR + slot],
     }
 }
+
+/// 【P160a】the layout the **draw pass' own shell scan** reads (`$6AE2-$6B0F`, inside
+/// `DrawBomb_CheckComm`).
+///
+/// The scan is a second view over the *same* bytes as [`SHELL_RANGE`], taken five bytes at a time
+/// instead of nine: `$6AE2 LDY $42F5,X` asks whether the slot is live, `$6AE7`/`$6AEE` read its
+/// `y_hi`/`x_hi`, and `$6B01` pays for a credited slot out of a twin array that starts one window
+/// past the eight slots. Naming the offsets here keeps a witness from re-deriving the stride —
+/// and the stride mismatch with the nine-byte records is not a typo to fix but the machine's own
+/// quirk, which `sabotage_domain`'s `BombScanWindow::from_shell_records` reproduces.
+#[cfg(test)]
+pub(crate) const SHELL_SCAN_STRIDE: usize = 5;
+/// `$42F5` — slot 0's live byte; `+1` is `x_hi`, `+3` is `y_hi` (stride [`SHELL_SCAN_STRIDE`]).
+#[cfg(test)]
+pub(crate) const SHELL_SCAN_BASE: usize = SHELL_BASE;
+/// `$431D` — slot 0's twin byte, which `$6B01 STA $431D,X` zeroes when the scan credits a shell.
+#[cfg(test)]
+pub(crate) const SHELL_SCAN_TWIN_BASE: usize = 0x431d;
+/// `$4EDE` — column-to-byte-index table; the scan takes the shell's at `$6AF1`.
+#[cfg(test)]
+pub(crate) const XC_TO_BYTE_TABLE: usize = 0x4ede;
+/// `$4FF6` — column-to-pixel-mask table; the scan takes the shell's at `$6AF8`.
+#[cfg(test)]
+pub(crate) const XC_TO_PIXEL_TABLE: usize = 0x4ff6;
+/// `$0077` — the row the sprite pass is standing on when it found the contact.
+#[cfg(test)]
+pub(crate) const SCAN_ROW_ZP: usize = 0x0077;
+/// `$007B` — the byte index the sprite pass saved at `$6ADE`, which the shell's column is compared
+/// with at `$6AF4`.
+#[cfg(test)]
+pub(crate) const SCAN_BYTE_ZP: usize = 0x007b;
+/// `$007C` — the sprite byte that collided (saved at `$6AD2`); the shell's pixel mask is ANDed
+/// with it at `$6AFB`.
+#[cfg(test)]
+pub(crate) const SCAN_MASK_ZP: usize = 0x007c;

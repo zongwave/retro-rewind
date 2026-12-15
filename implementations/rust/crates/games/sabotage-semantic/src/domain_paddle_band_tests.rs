@@ -6434,7 +6434,14 @@ fn p156_trace_frame(
     hand: impl Fn(&HandView) -> Command,
     rule: impl Fn(TriggerView) -> bool,
 ) -> P156Frame {
-    p156_trace_frame_watched(rng_seed, stop_frame, hand, rule, p156_watched_bytes)
+    p156_trace_frame_watched(
+        rng_seed,
+        stop_frame,
+        hand,
+        rule,
+        p156_watched_bytes,
+        &mut |_, _, _| {},
+    )
 }
 
 /// 【P159a】the same trace with the watch set handed in. 【P156a】/【P157a】/【P158a】 ask "which
@@ -6449,6 +6456,11 @@ fn p156_trace_frame_watched(
     hand: impl Fn(&HandView) -> Command,
     rule: impl Fn(TriggerView) -> bool,
     watch_bytes: impl Fn(&[u8]) -> Vec<(usize, u8)>,
+    // 【P160a】`tap` runs before every step with the machine, the `pc` that step is about to run,
+    // and the step index. A byte watch can only report a byte that **moved**; "what did the scan
+    // compare, and which of its tests sent it away?" is a question about values that did *not*
+    // change, so the trace needs a tap as well as a watch.
+    tap: &mut dyn FnMut(&SemanticMachine, u16, u64),
 ) -> P156Frame {
     let (mut m, mut game, command, pressed, input, frame) =
         p156_ride_to_boundary(rng_seed, stop_frame, hand, rule);
@@ -6479,6 +6491,7 @@ fn p156_trace_frame_watched(
     let mut steps = 0u64;
     let end_pc = loop {
         let pc = m.cpu.pc;
+        tap(&m, pc, steps);
         m.step();
         steps += 1;
         let now = watch(&m);
@@ -7298,7 +7311,14 @@ fn p159_trace_frame(
     hand: impl Fn(&HandView) -> Command,
     rule: impl Fn(TriggerView) -> bool,
 ) -> P156Frame {
-    p156_trace_frame_watched(rng_seed, stop_frame, hand, rule, p159_watched_bytes)
+    p156_trace_frame_watched(
+        rng_seed,
+        stop_frame,
+        hand,
+        rule,
+        p159_watched_bytes,
+        &mut |_, _, _| {},
+    )
 }
 
 /// Every frame in which the ride retired a bomb record.
@@ -7502,7 +7522,10 @@ fn p159_the_draw_pass_raises_its_latch_in_a_real_frame_and_still_retires_nothing
         "the frame that was supposed to be a gun-reach retirement retired something else: {}",
         contact.show(&contact.writes.iter().collect::<Vec<_>>()),
     );
-    // ★真实帧里绘制遍真的跑到了 `DrawBomb_CheckComm`：整帧把闩抬到 1 的只有一笔，pc 就是它。
+    // ★真实帧里绘制遍真的跑到了 `DrawBomb_CheckComm`：整帧把接触闩这个字节从 0 抬到 1 的**改动**
+    // 只有一笔，pc 就是 `DrawBomb_CheckComm` 的头。【P160a】勘正措辞：`raises` 读的是逐字节差分，
+    // 只报"字节动了"；`STA $81` 这一笔在帧里其实**执行多次**（每摸到一次墨、扫描跑一遍就跑一次），
+    // 只有第一次把 0 抬到 1。"执行次数"与"改动次数"是两个数，见 p160_ 证人与 `P160Scan::latch_stores`。
     assert_eq!(
         raises(&contact),
         vec![(DRAW_LATCH_RAISE, RETIRED)],
@@ -7570,5 +7593,319 @@ fn p159_the_draw_pass_raises_its_latch_in_a_real_frame_and_still_retires_nothing
         other.score_after, other.score_before,
         "a detonation paid score on a frame that already had a wreck counting: {} -> {}",
         other.score_before, other.score_after
+    );
+}
+
+/// 绘制遍扫描本体 `$6AE2-$6B0F`：逐槽判据的循环、命中路径、以及跳下一槽那一步。`$6B18`（Bail）与
+/// `$6B1C`（Return）会把 X 换回精灵索引，故意排除在外。
+const SCAN_FIRST_PC: u16 = 0x6AE2;
+/// 见 [`SCAN_FIRST_PC`]。
+const SCAN_LAST_PC: u16 = 0x6B0F;
+
+/// `$6AE7 CPY $77` 这一笔所在处 —— 扫描的第二关：把那一槽在扫描视图里的行与绘制遍
+/// 摸到墨时脚下那一行（`$0077`，[`crate::domain_export::SCAN_ROW_ZP`]）比。行不同即送走。
+const SCAN_GATE_ROW_PC: u16 = 0x6AE7;
+/// `$6AEE` 这一笔所在处 —— 第三关的入口：拿扫描那一列去查 `$4EDE` 表，再和 `$007B`
+/// （[`crate::domain_export::SCAN_BYTE_ZP`]，绘制遍存下的字节下标）比。
+const SCAN_GATE_COLUMN_PC: u16 = 0x6AEE;
+/// `$6AF8` 这一笔所在处 —— 列也对上了，正要做 `$4FF6` 像素掩码与 `$007C`
+/// （[`crate::domain_export::SCAN_MASK_ZP`]）的 AND。
+const SCAN_GATE_PIXEL_PC: u16 = 0x6AF8;
+/// `$6AFF` 这一笔所在处 —— 四关全过：扫描把这个槽记成了凶手（随后 `$6B01` 归零孪生字节）。
+const SCAN_KILL_PC: u16 = 0x6AFF;
+/// `$6ADA STA $81` —— `DrawBomb_CheckComm` 的头，绘制遍摸到墨时把接触闩写 1。本批数它**执行了几次**
+/// （每摸到一次墨、扫描跑一遍就跑一次），与"字节改动了几次"是两码事（见 [`P160Scan::latch_stores`]）。
+const DRAW_PASS_LATCH_STORE_PC: u16 = 0x6ADA;
+/// `$6A6F` —— 绘制遍里退役炸弹记录那一笔的所在处，用来把扫描和退役排进同一帧内顺序。
+const DRAW_PASS_RETIRE_PC: u16 = 0x6A6F;
+
+/// 【P160a】一步落在绘制遍扫描里的全部读数：槽号、那个槽的三个字节、以及绘制遍存在零页上的
+/// 三条判据对象。
+///
+/// 这些值**不需要变化**就能决定分支走哪边，所以逐字节差分（`P156Write`）永远看不见它们——这正是
+/// [`p156_trace_frame_watched`] 的 `tap` 存在的理由。
+#[derive(Debug, Copy, Clone)]
+struct P160ScanStep {
+    step: u64,
+    pc: u16,
+    slot: usize,
+    /// `$42F5,X` —— 扫描自己那一份"这一槽活不活"的字节。**别读成弹壳记录的 `active`**：扫描按
+    /// 五字节一槽走，记录是九字节一条，同一个字节在两个视图里落在不同字段上（域里
+    /// `BombScanWindow::from_shell_records` 记的就是这件事）。本批只报机器读到什么。
+    slot_byte: u8,
+    /// `$42F6,X` —— 扫描拿来查两张表的列（`$6AEE`）。同样**不等于**记录的 `x_hi`。
+    window_x: u8,
+    /// `$42F8,X` —— 扫描拿来和 `$0077` 比的那一行（`$6AE7`）。同样**不等于**记录的 `y_hi`。
+    window_row: u8,
+    /// `$431D,X` —— 孪生字节，命中时由 `$6B01` 归零。
+    twin: u8,
+    /// `$0077` —— 绘制遍摸到墨时脚下那一行。
+    row: u8,
+    /// `$007B` —— 绘制遍存下的字节下标，`$6AF4` 拿扫描那一列去比它。
+    byte_scratch: u8,
+    /// `$007C` —— 撞上的那个精灵字节，`$6AFB` 把弹壳的像素掩码与它 AND。
+    mask: u8,
+    /// `$4EDE[扫描那一列]` —— 表里查出来的字节列。
+    column: u8,
+    /// `$4FF6[扫描那一列]` —— 表里查出来的像素掩码。
+    pixel: u8,
+}
+
+/// 【P160a】一帧里绘制遍扫描跑过没有、跑成什么样、以及在步轴上的哪一段。
+#[derive(Debug, Default)]
+struct P160Scan {
+    steps: Vec<P160ScanStep>,
+    /// 帧里**第一次**把接触闩从 0 抬到 1 的步号；`None` ＝ 这一帧字节从没被抬起来过。
+    latch_step: Option<u64>,
+    /// 帧里 `$6ADA` 这个 `STA $81` **执行了几次**。★差分只报"字节动了"，扫描却每摸到一次墨就跑
+    /// 一遍：把"写了几次"和"改动了几次"分成两个数，是【P159a】那句措辞换来的教训。
+    latch_stores: usize,
+    /// 退役记录那一笔（`$6A6F`）的步号，用来把扫描和退役排进同一个帧内顺序。
+    retire_step: Option<u64>,
+    /// 扫描本体跑了多少遍（`$6AE2` 的访问数 / 槽数）。
+    passes: usize,
+}
+
+impl P160Scan {
+    /// 把录下的步切成一次次访问（一次访问从 `$6AE2` 起），并说这次访问最远走到了哪条判据。
+    ///
+    /// 判据的顺序就是机器写死的顺序：槽活着吗（`$6AE5`）→ 行对不对（`$6AEC`）→ 字节列对不对
+    /// （`$6AF6`）→ 像素掩码与不为零（`$6AFD`）。四关全过才有 `$6AFF` 那一支。
+    fn verdicts(&self) -> Vec<(usize, &'static str, P160ScanStep)> {
+        let mut out: Vec<(usize, &'static str, P160ScanStep)> = Vec::new();
+        let mut visit: Vec<&P160ScanStep> = Vec::new();
+        for step in &self.steps {
+            if step.pc == SCAN_FIRST_PC && !visit.is_empty() {
+                out.push(classify(&visit));
+                visit.clear();
+            }
+            visit.push(step);
+        }
+        if !visit.is_empty() {
+            out.push(classify(&visit));
+        }
+        out
+    }
+
+    /// 扫描跑了几遍（八槽一圈算一遍）。
+    fn pass_count(&self) -> usize {
+        self.verdicts().len() / sabotage_domain::SHELL_SLOTS
+    }
+}
+
+/// 一次访问的判决：走得越远，说的越多。
+fn classify(visit: &[&P160ScanStep]) -> (usize, &'static str, P160ScanStep) {
+    let reached = |pc: u16| visit.iter().any(|s| s.pc == pc);
+    let outcome = if reached(SCAN_KILL_PC) {
+        "★四关全过：扫描把这个槽记成了凶手"
+    } else if reached(SCAN_GATE_PIXEL_PC) {
+        "行对、列对，像素掩码 AND 为零"
+    } else if reached(SCAN_GATE_COLUMN_PC) {
+        "行对上了，字节列对不上"
+    } else if reached(SCAN_GATE_ROW_PC) {
+        "第一关过、第二关退：行对不上（`$6AE7 CPY $77` 不相等）"
+    } else {
+        "第一关就退：`$42F5,X` 读到零"
+    };
+    let last = **visit.last().expect("a visit has at least one step");
+    (last.slot, outcome, last)
+}
+
+/// 【P160a】把一帧的绘制遍扫描整个读下来：每一步比的是什么、每一条判据把谁送走了。
+fn p160_trace_scan(rng_seed: u16, stop_frame: u32) -> (P156Frame, P160Scan) {
+    let mut scan = P160Scan::default();
+    let trace = p156_trace_frame_watched(
+        rng_seed,
+        stop_frame,
+        p156_bombs_first_hand,
+        p156_dense_trigger,
+        p159_watched_bytes,
+        &mut |m, pc, step| {
+            if pc == DRAW_PASS_LATCH_STORE_PC {
+                if scan.latch_step.is_none() {
+                    scan.latch_step = Some(step);
+                }
+                scan.latch_stores += 1;
+            }
+            if pc == DRAW_PASS_RETIRE_PC {
+                scan.retire_step = Some(step);
+            }
+            if !(SCAN_FIRST_PC..=SCAN_LAST_PC).contains(&pc) {
+                return;
+            }
+            let slot = usize::from(m.cpu.x) / crate::domain_export::SHELL_SCAN_STRIDE;
+            if slot >= sabotage_domain::SHELL_SLOTS {
+                return;
+            }
+            let ram = m.ram();
+            let window = crate::domain_export::SHELL_SCAN_BASE
+                + slot * crate::domain_export::SHELL_SCAN_STRIDE;
+            let twin = crate::domain_export::SHELL_SCAN_TWIN_BASE
+                + slot * crate::domain_export::SHELL_SCAN_STRIDE;
+            let window_x = ram[window + 1];
+            scan.steps.push(P160ScanStep {
+                step,
+                pc,
+                slot,
+                slot_byte: ram[window],
+                window_x,
+                window_row: ram[window + 3],
+                twin: ram[twin],
+                row: ram[crate::domain_export::SCAN_ROW_ZP],
+                byte_scratch: ram[crate::domain_export::SCAN_BYTE_ZP],
+                mask: ram[crate::domain_export::SCAN_MASK_ZP],
+                column: ram[crate::domain_export::XC_TO_BYTE_TABLE + usize::from(window_x)],
+                pixel: ram[crate::domain_export::XC_TO_PIXEL_TABLE + usize::from(window_x)],
+            });
+        },
+    );
+    scan.passes = scan.pass_count();
+    (trace, scan)
+}
+
+/// 【P160a】探针：摸到墨的那一帧，扫描每一遍到底比了什么、谁被哪一关送走。
+#[test]
+#[ignore = "P160a probe"]
+fn p160_probe_what_the_draw_pass_scan_compared() {
+    for frame in [5_054u32, 4_966, 5_117, 5_183] {
+        let (trace, scan) = p160_trace_scan(0, frame);
+        println!(
+            "--- f{frame}: {} steps | $6ADA 执行 {} 次（首次步号 {:?}）| 扫描 {} 遍 {} 步 | 退役 $6A6F 步号 {:?}",
+            trace.steps,
+            scan.latch_stores,
+            scan.latch_step,
+            scan.passes,
+            scan.steps.len(),
+            scan.retire_step,
+        );
+        let verdicts = scan.verdicts();
+        let mut outcomes: std::collections::BTreeMap<&str, usize> = Default::default();
+        for (_, outcome, _) in &verdicts {
+            *outcomes.entry(outcome).or_default() += 1;
+        }
+        println!("    判决分布: {outcomes:?}");
+        // 每一遍的三个判据对象（行／字节下标／掩码）＋那一遍里离命中最近的槽
+        let mut by_pass: Vec<(u64, u8, u8, u8, Vec<String>)> = Vec::new();
+        for (n, (slot, outcome, last)) in verdicts.iter().enumerate() {
+            let key = (last.row, last.byte_scratch, last.mask);
+            if n % sabotage_domain::SHELL_SLOTS == 0 {
+                by_pass.push((
+                    last.step,
+                    last.row,
+                    last.byte_scratch,
+                    last.mask,
+                    Vec::new(),
+                ));
+            }
+            by_pass
+                .last_mut()
+                .expect("a pass is pushed before its slots")
+                .4
+                .push(format!(
+                    "slot {slot} {outcome}｜槽字节 {:#04x} 孪生 {:#04x} 窗列 {:#04x}｜行 {:#04x} vs {:#04x}                     ｜列表 {:#04x} vs {:#04x}｜像素 {:#04x}&{:#04x}={:#04x}",
+                    last.slot_byte,
+                    last.twin,
+                    last.window_x,
+                    last.window_row,
+                    last.row,
+                    last.column,
+                    last.byte_scratch,
+                    last.pixel,
+                    last.mask,
+                    last.pixel & last.mask
+                ));
+            let _ = key;
+        }
+        for (step, row, byte, mask, slots) in by_pass {
+            println!(
+                "    pass 起于步 {step}：行 {:#04x} 字节下标 {:#04x} 掩码 {:#04x}",
+                row, byte, mask
+            );
+            for line in slots {
+                println!("      {line}");
+            }
+        }
+    }
+}
+
+/// 【P160a·证人】摸到墨的那一帧（f5,054），绘制遍的接触扫描到底比了什么、谁被哪一关送走，
+/// 并据此勘正【P159a】那句"整帧把闩抬到 1 的只有一笔"的口径。
+///
+/// 用 seed 0／词 `$0000`／炸弹优先律／dense 扳机（与探针同一路骑法）跑到第 5,054 帧，逐步 tap：
+/// - `$6ADA`（[`DRAW_PASS_LATCH_STORE_PC`]，`STA $81`）**执行 6 次**，恰好等于扫描跑的遍数；
+///   但接触闩这个字节**只在第一次**被从 0 抬到 1（[`P160Scan::latch_step`] 给首次步号）。
+///   ★这就是勘正：【P159a】的逐字节差分只报"字节动了"，于是读起来像"只发生一次"；真相是
+///   每摸到一次墨扫描就跑一遍、`$6ADA` 就跑一次，**执行次数与改动次数是两个数**。
+/// - 扫描跑了 6 遍 × [`sabotage_domain::SHELL_SLOTS`] 槽 ＝ 48 次访问，**没有一次被记成凶手**：
+///   每槽要么 `$42F5,X` 读到零（空槽）当场退，要么过了活着的关却死在
+///   `$6AE7 CPY $77`（[`SCAN_GATE_ROW_PC`]，行对不上）。没有一槽走到列／像素关，更没人过四关。
+/// - 因此 `$6B01`/`$6B06` 都没跑，记录最后仍由 `$6A6F`（[`DRAW_PASS_RETIRE_PC`]）退役，
+///   退役步号晚于首次抬闩（同一帧内的先后）。
+/// - 对照帧 f4,966（弹壳先吃掉那一帧）：绘制遍连 `CheckComm` 分支都没进 —— `$6ADA` **执行 0 次**、
+///   扫描 **0 遍**、接触闩从没被抬起来过。
+///
+/// 没证什么：只证了 seed 0／这一趟／这两帧；其它词、难度 1、更多颗的世界下扫描会不会真交人，本批没碰。
+/// 代价：两次整程骑法到第 5,054／4,966 帧并全程 tap，约十秒级。
+#[test]
+fn p160_the_draw_pass_scan_runs_every_pass_and_nominates_no_one() {
+    // ── 摸到墨的那一帧：扫描跑了多遍，一笔都没把人记成凶手 ──────────────────
+    let (_, scan) = p160_trace_scan(0, 5_054);
+    assert!(
+        scan.latch_step.is_some(),
+        "f5,054 should raise the contact latch at least once (draw pass touched page ink)"
+    );
+    assert!(
+        scan.passes >= 2,
+        "f5,054's scan should loop more than once; saw {} passes",
+        scan.passes
+    );
+    // ★勘正：执行次数 == 遍数（每摸墨一遍跑一遍），但字节只被改动一次 —— 两个数要分开立。
+    assert_eq!(
+        scan.latch_stores, scan.passes,
+        "the latch store runs once per scan pass (执行次数), not once per byte change (改动次数)"
+    );
+    assert!(
+        scan.latch_stores > 1,
+        "the correction is that $6ADA executes repeatedly while the byte changes once; saw {} stores",
+        scan.latch_stores
+    );
+
+    let verdicts = scan.verdicts();
+    assert_eq!(
+        verdicts.len(),
+        scan.passes * sabotage_domain::SHELL_SLOTS,
+        "each pass visits every shell slot once"
+    );
+    assert!(
+        !verdicts.iter().any(|(_, o, _)| o.contains('★')),
+        "the draw-pass scan must NOT nominate any slot as the killer on this frame"
+    );
+    // 每一槽都死在前两关：空槽当场退，活槽死在行判据。
+    assert!(
+        verdicts
+            .iter()
+            .all(|(_, o, _)| { o.contains("第一关就退") || o.contains("行对不上") }),
+        "every slot should be turned away at the liveness gate or the row gate; \
+         none should reach the column/pixel gates"
+    );
+    // 退役排在抬闩之后（同一帧内）。
+    assert!(
+        scan.retire_step.is_some() && scan.retire_step > scan.latch_step,
+        "the bomb record retires ($6A6F) after the draw pass first raised its latch"
+    );
+
+    // ── 对照帧：弹壳先吃掉，绘制遍根本没进 CheckComm ────────────────────────
+    let (_, other) = p160_trace_scan(0, 4_966);
+    assert_eq!(
+        other.latch_stores, 0,
+        "on the frame the shell ate first, the draw pass never reached CheckComm ($6ADA)"
+    );
+    assert_eq!(
+        other.passes, 0,
+        "no scan pass ran at all on the shell-eaten frame"
+    );
+    assert!(
+        other.latch_step.is_none(),
+        "the contact latch was never raised on the shell-eaten frame"
     );
 }
