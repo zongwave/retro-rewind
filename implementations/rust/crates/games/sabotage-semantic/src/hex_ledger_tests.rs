@@ -1,0 +1,452 @@
+//! 【P165a】the **no-bare-address ledger** for `sabotage-semantic`'s production files.
+//!
+//! The standard is the user's standing order (2026-12-15): a 16-bit address in Rust code
+//! gets a name whose documentation says where it came from. `sabotage-domain` has held its
+//! production code at zero bare sites since 【P117a】 (`hex_budget_tests` there); this crate
+//! — the one that spells ROM addresses more often than any other — had no gate, so the
+//! standard was enforced by whoever remembered it. This module makes it measured.
+//!
+//! # The rule, stated so the number is reproducible
+//!
+//! A *site* is a `0x…` literal of **three or more** hex digits in a production source,
+//! outside comments and outside a `#[cfg(test)]` region, and it is **allowed** only when the
+//! statement introducing it begins with `const`, `pub const`, `pub(crate) const`, `static`
+//! or `pub static`. Two digits (`0x80`, `0xff`) is not a site: at that size the hex is the
+//! shape of one byte. Same rule as `sabotage-domain`, with one extension — this crate spells
+//! its layout constants `pub(crate) const`, and leaving that form out would flag every one
+//! of them as an offender, which is the fastest way to teach everyone to distrust a gate.
+//!
+//! **Production files** are the modules `src/lib.rs` declares *without* `#[cfg(test)]`, plus
+//! `lib.rs` itself. So a witness file is out because the harness says it is a test, not
+//! because of its name — and for a witness, quoting `$6B06` at the machine is the whole job.
+//!
+//! One production file is **excluded by rule**: `generated.rs`. Its numbers are the 6502's
+//! own instruction semantics, one match arm per opcode, transcribed rather than chosen;
+//! naming them would rename the ISA. The exclusion is a list that
+//! [`generated_is_the_only_excluded_production_file`] keeps honest, so it cannot grow by
+//! accretion, and it fails if the file it names stops being a transcription.
+//!
+//! # Why a budget instead of zero
+//!
+//! `semantic_routines` — the fused routine layer, which reproduces each ROM routine's bus
+//! accesses instruction for instruction — carried **986** bare sites before this batch and
+//! reads **674** now: the 28 addresses its routines write inline most often are spelled once
+//! in [`crate::ram_map`], which removed **312** sites. `lib.rs` went from **9** to **zero**
+//! (the HIRES and text windows its hash walks, the main-RAM window, the size of the erase
+//! mask, FNV-1a's prime), and `domain_export` handed **16** of its own literals to the
+//! registry, so an address the routine layer and the RAM projection both walk is written
+//! down once. What is left sits on a **per-file budget** pinned at today's number: the gate
+//! fails on any *new* inline address, and lowering a number is the intended edit. A claim of
+//! zero here would have meant a 674-site mechanical patch in one commit, in the one layer
+//! where a wrong digit is a silently wrong emulation — the debt is named instead, and it
+//! cannot grow.
+//!
+//! # The trap this gate nearly fell into
+//!
+//! The counter tracks `#[cfg(test)]` regions by brace depth. This crate declares its
+//! witnesses braceless — `#[cfg(test)] mod domain_bomb_tests;` — and a naive depth machine
+//! never closes that line, so **every line after the first such declaration reads as test
+//! code**: the gate goes silent and green. The first draft of this file measured 576 bare
+//! sites that way and the real number is 674; [`the_counter_survives_a_braceless_cfg_test`]
+//! pins the case, because a gate that reads source is a gate that can silently read nothing.
+
+use std::path::Path;
+
+/// Three or more hex digits, bounded on each side by something that is not a letter or a
+/// digit. Prose (`$5C9D`) and a byte mask (`0x5c`) are not sites; a digit-grouped literal
+/// (`0x0100_0193`) is, because grouping is a readability device, not an exemption.
+fn find_sites(line: &str) -> Vec<String> {
+    let bytes = line.as_bytes();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i + 3 < bytes.len() {
+        if bytes[i] == b'0' && (bytes[i + 1] == b'x' || bytes[i + 1] == b'X') {
+            let mut j = i + 2;
+            while j < bytes.len() && (bytes[j] as char).is_ascii_hexdigit() {
+                j += 1;
+            }
+            let digits = j - (i + 2);
+            let after_ok = j >= bytes.len() || !(bytes[j] as char).is_ascii_alphanumeric();
+            let before_ok = i == 0 || !(bytes[i - 1] as char).is_ascii_alphanumeric();
+            if digits >= 3 && after_ok && before_ok {
+                out.push(line[i..j].to_string());
+            }
+            i = j;
+            continue;
+        }
+        i += 1;
+    }
+    out
+}
+
+/// What one source contributes: the sites outside a named definition (the offenders) and
+/// the count inside one (the provenance the floor in [`production_bare_addresses_stay_under_budget`]
+/// guards, so meeting a budget can never be done by deleting the names).
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Scan {
+    bare: Vec<(usize, String)>,
+    named: usize,
+}
+
+/// Does this (comment-free) line begin a named definition?
+fn opens_named_definition(trimmed: &str) -> bool {
+    [
+        "const ",
+        "pub const ",
+        "pub(crate) const ",
+        "static ",
+        "pub static ",
+        "pub(crate) static ",
+    ]
+    .iter()
+    .any(|prefix| trimmed.starts_with(prefix))
+}
+
+/// Read one source the way the standard reads it.
+///
+/// A **statement**, not a line, gets named: naming is inherited down a continuation and
+/// dropped at `;`, `{` or `}`, so a `const` cannot launder the function body after it. A
+/// `#[cfg(test)]` region is skipped, and a braceless `#[cfg(test)] mod x;` closes
+/// immediately instead of swallowing the file — the difference [`the_gate_reads_this_crate`]
+/// relies on having.
+fn scan(src: &str) -> Scan {
+    let mut out = Scan::default();
+    let mut named = false;
+    let mut block_comment = false;
+    let mut test_depth: Option<usize> = None;
+    let mut pending_test = false;
+    let mut depth = 0usize;
+    for (index, raw) in src.lines().enumerate() {
+        let mut line = String::new();
+        let mut chars = raw.chars().peekable();
+        while let Some(c) = chars.next() {
+            if block_comment {
+                if c == '*' && chars.peek() == Some(&'/') {
+                    chars.next();
+                    block_comment = false;
+                }
+            } else if c == '/' && chars.peek() == Some(&'/') {
+                break;
+            } else if c == '/' && chars.peek() == Some(&'*') {
+                chars.next();
+                block_comment = true;
+            } else {
+                line.push(c);
+            }
+        }
+        let trimmed = line.trim();
+        let braces = line.matches('{').count() as isize - line.matches('}').count() as isize;
+        if let Some(opened) = test_depth {
+            depth = (depth as isize + braces).max(0) as usize;
+            if depth <= opened && braces < 0 {
+                test_depth = None;
+            }
+            continue;
+        }
+        if pending_test {
+            pending_test = false;
+            if trimmed.is_empty() {
+                continue;
+            }
+            if !trimmed.contains('{') {
+                // `#[cfg(test)] mod witness_tests;` — a declaration, not a region. The file
+                // it names is decided by lib.rs, and this one keeps being production code.
+                if trimmed.ends_with(';') {
+                    continue;
+                }
+            } else {
+                test_depth = Some(depth);
+                depth = (depth as isize + braces).max(0) as usize;
+                named = false;
+                continue;
+            }
+        }
+        if trimmed.starts_with("#[cfg(test)]") {
+            pending_test = true;
+            named = false;
+            continue;
+        }
+        let sites = find_sites(&line);
+        let here = opens_named_definition(trimmed) || named;
+        for site in sites {
+            if here {
+                out.named += 1;
+            } else {
+                out.bare.push((index + 1, site));
+            }
+        }
+        let mut bracket = 0i32;
+        let mut ends_statement = false;
+        for c in line.chars() {
+            match c {
+                '(' | '[' | '{' => bracket += 1,
+                ')' | ']' | '}' => bracket -= 1,
+                ';' if bracket <= 0 => ends_statement = true,
+                _ => {}
+            }
+        }
+        let block_edge = trimmed.ends_with('{') || trimmed.ends_with('}');
+        named = here && !ends_statement && !block_edge;
+        depth = (depth as isize + braces).max(0) as usize;
+    }
+    out
+}
+
+/// Production files: `lib.rs` plus every module `lib.rs` declares without `#[cfg(test)]`,
+/// minus [`EXCLUDED`].
+fn production_files() -> Vec<std::path::PathBuf> {
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let lib = std::fs::read_to_string(src.join("lib.rs")).expect("lib.rs reads");
+    let mut tested = false;
+    let mut names: Vec<String> = vec!["lib".to_string()];
+    for line in lib.lines() {
+        let trimmed = line.trim();
+        if trimmed == "#[cfg(test)]" {
+            tested = true;
+            continue;
+        }
+        if let Some(rest) = trimmed
+            .strip_prefix("mod ")
+            .or_else(|| trimmed.strip_prefix("pub(crate) mod "))
+            .or_else(|| trimmed.strip_prefix("pub mod "))
+        {
+            if let Some(name) = rest.trim().strip_suffix(';') {
+                if !name.contains("::") && !tested {
+                    names.push(name.to_string());
+                }
+            }
+        }
+        if !trimmed.is_empty() && !trimmed.starts_with('#') && !trimmed.starts_with(']') {
+            tested = false;
+        }
+    }
+    let mut files: Vec<_> = names
+        .into_iter()
+        .filter(|name| !EXCLUDED.contains(&name.as_str()))
+        .map(|name| src.join(format!("{name}.rs")))
+        .collect();
+    files.sort();
+    files
+}
+
+/// Production files the standard does not apply to, with the reason in the ledger entry:
+/// `generated` is one match arm per 6502 opcode — its wide literals are the ISA, not
+/// addresses the project chose.
+const EXCLUDED: [&str; 1] = ["generated"];
+
+/// The per-file ceiling on bare sites, pinned at the number 【P165a】 left behind.
+/// Lowering a number is the intended edit; raising one needs a sentence about why an
+/// address could not be named in [`crate::ram_map`].
+const BUDGET: [(&str, usize); 6] = [
+    ("cpu_ext", 0),
+    ("data", 0),
+    ("domain_export", 0),
+    ("lib", 0),
+    ("ram_map", 0),
+    ("semantic_routines", 674),
+];
+
+/// Every production file is inside its budget, and the named sites have not been deleted to
+/// get there.
+#[test]
+fn production_bare_addresses_stay_under_budget() {
+    let files = production_files();
+    assert!(
+        files.len() >= BUDGET.len(),
+        "the gate is reading {} production files, which is not this crate's module list: {} files are on the ledger",
+        files.len(),
+        BUDGET.len()
+    );
+    let mut offenders: Vec<String> = Vec::new();
+    let mut named_total = 0usize;
+    let mut seen: Vec<(String, usize)> = Vec::new();
+    for path in &files {
+        let stem = path
+            .file_stem()
+            .expect("a stem")
+            .to_string_lossy()
+            .into_owned();
+        let text = std::fs::read_to_string(path).expect("a source file of this crate reads");
+        let found = scan(&text);
+        seen.push((stem.clone(), found.bare.len()));
+        offenders.extend(
+            found
+                .bare
+                .into_iter()
+                .map(|(line, site)| format!("{stem}.rs:{line} {site}")),
+        );
+        named_total += found.named;
+    }
+    let mut reported: Vec<String> = Vec::new();
+    for (stem, bare) in &seen {
+        let budget = BUDGET.iter().find(|(name, _)| name == stem);
+        let why = match budget {
+            None => Some("not in the ledger"),
+            Some((_, max)) if bare > max => Some("over budget"),
+            Some((_, max)) if bare < max => Some("below budget: lower the number"),
+            Some(_) => None,
+        };
+        if let Some(why) = why {
+            reported.push(format!("{stem}: {bare} bare, {why}"));
+        }
+    }
+    eprintln!(
+        "p165a hex ledger: {} production files, {named_total} sites inside a named definition, \
+         bare = {:?}",
+        files.len(),
+        seen.iter()
+            .map(|(stem, bare)| format!("{stem}={bare}"))
+            .collect::<Vec<_>>()
+    );
+    assert!(
+        reported.is_empty(),
+        "the ledger does not match the source: {reported:?}\n\
+         a new inline address needs a name in ram_map (with the ROM site in its doc), and a \
+         file that got cleaner should have its budget lowered in the same commit\n\
+         bare sites: {offenders:?}",
+    );
+    // The floor is the other half of the ratchet: a budget can be met by naming addresses or
+    // by deleting them. Measured the same way after 【P165a】: 198 named sites across the six production files, of which 23
+    // are the registry this batch introduced.
+    assert!(
+        named_total >= 198,
+        "only {named_total} hex literals sit in named definitions across {} production files: \
+         the budget is being met by deleting provenance, not by naming addresses",
+        files.len()
+    );
+}
+
+/// The exclusion list points at real production files, and only at them.
+#[test]
+fn generated_is_the_only_excluded_production_file() {
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    for name in EXCLUDED {
+        assert!(
+            src.join(format!("{name}.rs")).is_file(),
+            "the exclusion list names {name}.rs, which is not a source file: the exclusion is \
+             pointing at nothing and hiding a file that was renamed"
+        );
+    }
+    let files = production_files();
+    assert!(
+        !files
+            .iter()
+            .any(|p| p.file_stem().is_some_and(|s| s == "generated")),
+        "generated.rs is both excluded and read — the exclusion does nothing"
+    );
+    // Its size is the reason the exclusion matters: an order of magnitude more literals than
+    // everything else in the crate put together. If it ever shrinks to a hand-written file,
+    // the exclusion has to be argued away rather than quietly kept.
+    let text = std::fs::read_to_string(src.join("generated.rs")).expect("generated.rs reads");
+    assert!(
+        scan(&text).bare.len() > 3_000,
+        "generated.rs reads smaller than the transcription this exclusion is about"
+    );
+}
+
+/// The counter itself, including the case that would have silenced the whole gate.
+#[test]
+fn the_counter_survives_a_braceless_cfg_test() {
+    // A bare site is a bare site.
+    assert_eq!(scan("let v = lda_abs(c, bus, 0x42E4);").bare.len(), 1);
+    // Naming it, in any of this crate's spellings, is what the standard asks for.
+    assert_eq!(scan("pub(crate) const RNG: u16 = 0x42e4;").bare.len(), 0);
+    assert_eq!(scan("const RNG: u16 = 0x42e4;").bare.len(), 0);
+    // A comment is not code, and neither is a byte-shaped literal.
+    assert_eq!(scan("// see $42E4 / 0x42e4 in the listing").bare.len(), 0);
+    assert_eq!(scan("let mask: u8 = 0xff;").bare.len(), 0);
+    // A `const` does not launder the body that follows it.
+    let s = scan("const BASE: u16 = 0x4345;\nfn f() { lda(bus, 0x4346); }");
+    assert_eq!((s.bare.len(), s.named), (1, 1));
+    // An inline test module is skipped…
+    let s = scan("#[cfg(test)]\nmod tests {\n    const X: u16 = 0x4d5e;\n    fn t() { go(0x4e1e); }\n}\nfn p() { go(0x6b51); }");
+    assert_eq!(s.bare, vec![(6, "0x6b51".to_string())]);
+    // …and a **braceless** declaration does not swallow the rest of the file.
+    let s = scan("#[cfg(test)]\nmod witness_tests;\nfn p() { go(0x6b51); }");
+    assert_eq!(
+        s.bare,
+        vec![(3, "0x6b51".to_string())],
+        "a braceless #[cfg(test)] mod declaration silenced the rest of the file"
+    );
+}
+
+/// The gate reads the file list the way the crate is actually built.
+#[test]
+fn the_gate_reads_this_crate() {
+    let files = production_files();
+    let stems: Vec<String> = files
+        .iter()
+        .map(|p| {
+            p.file_stem()
+                .expect("a stem")
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    for expected in ["lib", "ram_map", "semantic_routines", "domain_export"] {
+        assert!(
+            stems.iter().any(|s| s == expected),
+            "{expected}.rs is production code and the gate is not reading it: {stems:?}"
+        );
+    }
+    assert!(
+        !stems.iter().any(|s| s.ends_with("_tests")),
+        "a witness file reached the production list: {stems:?}"
+    );
+    // And it reads them as *code*: a crate with 5 production files' worth of statements
+    // cannot come back with zero sites in named definitions.
+    let named: usize = files
+        .iter()
+        .map(|p| scan(&std::fs::read_to_string(p).expect("a source reads")).named)
+        .sum();
+    assert!(
+        named > 100,
+        "the scan found {named} named sites: it is reading nothing"
+    );
+}
+
+/// One address, one name. The registry is the single place a machine address is spelled, so
+/// two entries with the same value would mean the drift the registry exists to prevent.
+#[test]
+fn the_registry_spells_no_address_twice() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("src")
+        .join("ram_map.rs");
+    let text = std::fs::read_to_string(path).expect("ram_map.rs reads");
+    let mut seen: Vec<(String, u32)> = Vec::new();
+    for raw in text.lines() {
+        let trimmed = raw.trim();
+        let Some(rest) = trimmed.strip_prefix("pub(crate) const ") else {
+            continue;
+        };
+        // Only the literal spellings are comparable; `FLIER_OLD_Y: u16 = FLIER_BASE + 1` is a
+        // deliberate restatement of a layout offset, and its value is checked by the compiler.
+        let Some((name_part, after_eq)) = rest.split_once('=') else {
+            continue;
+        };
+        let value = after_eq.trim().trim_end_matches(';');
+        if !value.starts_with("0x") {
+            continue;
+        }
+        let _ = name_part;
+        let name = rest.split(':').next().expect("a name").to_string();
+        seen.push((
+            name,
+            u32::from_str_radix(&value[2..].replace('_', ""), 16).expect("hex"),
+        ));
+    }
+    assert!(
+        seen.len() > 15,
+        "the registry reads as {} entries",
+        seen.len()
+    );
+    for i in 0..seen.len() {
+        for j in i + 1..seen.len() {
+            assert_ne!(
+                seen[i].1, seen[j].1,
+                "{} and {} spell the same machine address: fold them into one name",
+                seen[i].0, seen[j].0
+            );
+        }
+    }
+}

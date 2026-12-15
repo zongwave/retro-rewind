@@ -16,6 +16,7 @@ mod cpu_ext;
 mod data;
 mod domain_export;
 mod generated;
+mod ram_map;
 mod semantic_routines;
 
 #[cfg(test)]
@@ -32,6 +33,8 @@ mod domain_text_author_tests;
 mod domain_text_page_tests;
 #[cfg(test)]
 mod domain_title_screen_tests;
+#[cfg(test)]
+mod hex_ledger_tests;
 
 #[cfg(test)]
 mod domain_bomb_frame_tests;
@@ -183,12 +186,34 @@ pub const HIGH_HI: u16 = 0x42e7;
 pub const CUR_LO: u16 = 0x42eb;
 pub const CUR_HI: u16 = 0x42ec;
 
+/// One main-RAM byte past the last address the machine can hold: the erased-code mask
+/// window covers `$0000-$BFFF`, which is what [`SemanticMachine::hash`] walks and what
+/// the boot's erase step in [`crate::data::CODE_RANGES`] ranges over.
+const MAIN_RAM_TOP: usize = 0xc000;
+
+/// The HIRES page's first byte, `$2000` — the window [`SemanticMachine::hash`] calls
+/// `hires`. Same address [`sabotage_domain::HIRES_PAGE_BASE`] names; restated here
+/// because the machine-side window is a bus range, not a domain law.
+const HIRES_WINDOW: (usize, usize) = (0x2000, 0x4000);
+
+/// The 40-column text page's window, `$0400-$07FF` — the other page the hash walks, and
+/// the reason a HIRES-only comparison cannot see the scoreboard.
+const TEXT_WINDOW: (usize, usize) = (0x0400, 0x0800);
+
+/// The whole main-RAM window the hash walks, `$0000-$BFFF`, erased ranges skipped.
+const MAIN_RAM_WINDOW: (usize, usize) = (0x0000, 0xc000);
+
+/// FNV-1a's prime — the multiplier the hash folds each masked byte with. The same
+/// parameter [`fnv1a`] uses inside `apple2-machine`; restated here because [`SemanticMachine::hash`]
+/// needs the fold with a mask inside the loop, which the whole-slice helper cannot express.
+const FNV_PRIME: u32 = 0x0100_0193;
+
 /// A Sabotage machine running the generated semantic instruction stream.
 pub struct SemanticMachine {
     pub cpu: Cpu,
     pub bus: Apple2Bus,
     fb: Vec<u8>,
-    code_mask: Box<[u8; 0xc000]>,
+    code_mask: Box<[u8; MAIN_RAM_TOP]>,
     /// Observation switch: when set, [`SemanticMachine::step`] skips the fused
     /// routine layer and runs every routine out of RAM through the generated
     /// stream and the interpreter. Same RAM, same page, same instructions — the
@@ -213,7 +238,7 @@ impl SemanticMachine {
             let addr = (t[0] as u16) | ((t[1] as u16) << 8);
             bus.ram[addr as usize] = t[2];
         }
-        let mut code_mask = Box::new([0u8; 0xc000]);
+        let mut code_mask = Box::new([0u8; MAIN_RAM_TOP]);
         for &(lo, hi) in data::CODE_RANGES {
             bus.ram[lo as usize..hi as usize].fill(0xff);
             code_mask[lo as usize..hi as usize].fill(1);
@@ -309,7 +334,7 @@ impl SemanticMachine {
         for a in lo..hi {
             if self.code_mask[a] == 0 {
                 h ^= self.bus.ram[a] as u32;
-                h = h.wrapping_mul(0x0100_0193);
+                h = h.wrapping_mul(FNV_PRIME);
             }
         }
         h
@@ -324,9 +349,9 @@ impl SemanticMachine {
             sp: self.cpu.sp,
             s: self.cpu.status() & !0x10,
             cycles: self.bus.accesses,
-            hires: self.hash(0x2000, 0x4000),
-            text: self.hash(0x0400, 0x0800),
-            ram: self.hash(0x0000, 0xc000),
+            hires: self.hash(HIRES_WINDOW.0, HIRES_WINDOW.1),
+            text: self.hash(TEXT_WINDOW.0, TEXT_WINDOW.1),
+            ram: self.hash(MAIN_RAM_WINDOW.0, MAIN_RAM_WINDOW.1),
             spkr: self.bus.spkr,
             video: self.bus.video,
         }

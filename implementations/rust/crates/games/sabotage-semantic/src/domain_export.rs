@@ -16,7 +16,7 @@ const ACTIVE_BOMBER_COUNT: usize = 0x42d5;
 const DROP_EVENT_COUNTER: usize = 0x42d6;
 const FLIER_CREATE_COUNTER: usize = 0x42d7;
 const BUTTON_FIRE_COUNTER: usize = 0x42d8;
-const DELAY_COUNTER: usize = 0x42d9;
+const DELAY_COUNTER: usize = crate::ram_map::DELAY_COUNTER as usize;
 const BOMBER_MODE: usize = 0x42da;
 const BOMB_DROP_COUNTER: usize = 0x42db;
 const SABOTAGE_SIDE: usize = 0x5b28;
@@ -27,7 +27,7 @@ const PARWALK_X_HI: usize = 0x5b29;
 const PARWALK_X_LO: usize = 0x5b2a;
 const PARWALK_Y: usize = 0x5b2b;
 const SABO_ANIM_MODE: usize = 0x5b2c;
-const PARA_EXTRA_DROP: usize = 0x5b2d;
+const PARA_EXTRA_DROP: usize = crate::ram_map::PARA_EXTRA_DROP as usize;
 /// `$6429`: helicopter count — `$58F8` defers the saboteur walk while it is
 /// nonzero, so it belongs to the domain contract (see `FlierFrame`).
 const HELICOPTER_COUNT: usize = 0x6429;
@@ -36,8 +36,8 @@ const HELICOPTER_COUNT: usize = 0x6429;
 const ACTIVE_BOMB_COUNT: usize = 0x6cd7;
 /// `$6CD5:$6CD6`: the sound pair — effect/voice byte and step byte. See
 /// [`sabotage_domain::advance_sound`] for the player's three exits.
-const SOUND_EFFECT: usize = 0x6cd5;
-const SOUND_STEP: usize = 0x6cd6;
+const SOUND_EFFECT: usize = crate::ram_map::SOUND_EFFECT as usize;
+const SOUND_STEP: usize = crate::ram_map::SOUND_STEP as usize;
 const DIFFICULTY: usize = 0x42e0;
 const DESIRED_GUN_ANGLE: usize = 0x42e1;
 /// `$42DC`/`$42DD`: the last paddle reading per paddle, indexed by
@@ -46,31 +46,31 @@ const PADDLE_PREV: usize = 0x42dc;
 const PADDLE_NUM: usize = 0x42de;
 const PADDLE_SEL_FLAG: usize = 0x42df;
 const HELI_MODE_COUNTER: usize = 0x42e2;
-const RNG_STATE: usize = 0x42e4;
-const EXPLODING_GUN_COUNTER: usize = 0x42e8;
+const RNG_STATE: usize = crate::ram_map::RNG_WORD_LO as usize;
+const EXPLODING_GUN_COUNTER: usize = crate::ram_map::GUN_DESTROY_TIMER as usize;
 const OLD_GUN_ANGLE: usize = 0x42e9;
-const CURRENT_GUN_ANGLE: usize = 0x42ea;
+const CURRENT_GUN_ANGLE: usize = crate::ram_map::CURRENT_GUN_ANGLE as usize;
 /// `$60AD`: shell guidance mode (stored launch vector vs live gun angle).
 const IS_STEERABLE: usize = 0x60ad;
 const PARA_DROP_THRESHOLD: usize = 0x42ed;
 const FLIER_CREATE_THRESHOLD: usize = 0x42ee;
-const WAVE_COUNTER: usize = 0x42ef;
+const WAVE_COUNTER: usize = crate::ram_map::WAVE_COUNTER as usize;
 
 const SHELL_BASE: usize = 0x42f5;
 /// `$4340`: scan slot 7's twin byte — outside the eight nine-byte records, so it
 /// exports as its own field rather than as part of a shell (see P111a).
 const SHELL_WINDOW_TAIL: usize = 0x4340;
 const SHELL_STRIDE: usize = 9;
-const FLIER_BASE: usize = 0x4345;
-const FLIER_STRIDE: usize = 10;
-const PARA_BASE: usize = 0x436d;
-const PARA_STRIDE: usize = 5;
-const GROUND_BASE: usize = 0x43e5;
+const FLIER_BASE: usize = crate::ram_map::FLIER_BASE as usize;
+pub(crate) const FLIER_STRIDE: usize = 10;
+const PARA_BASE: usize = crate::ram_map::PARA_BASE as usize;
+pub(crate) const PARA_STRIDE: usize = 5;
+const GROUND_BASE: usize = crate::ram_map::GROUND_BASE as usize;
 const BOMB_OLD_STATUS: usize = 0x6b49;
 const BOMB_OLD_X_LO: usize = 0x6b4b;
 const BOMB_OLD_X_HI: usize = 0x6b4d;
 const BOMB_OLD_Y: usize = 0x6b4f;
-const BOMB_STATUS: usize = 0x6b51;
+const BOMB_STATUS: usize = crate::ram_map::BOMB_STATUS as usize;
 const BOMB_X_LO: usize = 0x6b53;
 const BOMB_X_HI: usize = 0x6b55;
 const BOMB_Y: usize = 0x6b57;
@@ -80,7 +80,7 @@ const BOMB_VELOCITY_INDEX: usize = 0x6b59;
 /// retired the bomb and counted down by the frame's late entry until it hits zero and the
 /// machine goes round `warm_init`.
 #[cfg(test)]
-const GUN_DESTROY_TIMER: usize = 0x42e8;
+const GUN_DESTROY_TIMER: usize = crate::ram_map::GUN_DESTROY_TIMER as usize;
 
 /// 【P156a】The byte ranges a store-tracing witness may watch to ask **"who wrote this
 /// record"**.
@@ -415,7 +415,7 @@ pub(crate) const SHELL_SCAN_TWIN_BASE: usize = 0x431d;
 pub(crate) const XC_TO_BYTE_TABLE: usize = 0x4ede;
 /// `$4FF6` — column-to-pixel-mask table; the scan takes the shell's at `$6AF8`.
 #[cfg(test)]
-pub(crate) const XC_TO_PIXEL_TABLE: usize = 0x4ff6;
+pub(crate) const XC_TO_PIXEL_TABLE: usize = crate::ram_map::XC_TO_PIXEL_TABLE as usize;
 /// `$0077` — the row the sprite pass is standing on when it found the contact.
 #[cfg(test)]
 pub(crate) const SCAN_ROW_ZP: usize = 0x0077;
