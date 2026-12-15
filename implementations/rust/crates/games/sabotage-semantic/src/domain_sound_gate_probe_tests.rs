@@ -837,7 +837,7 @@ fn gate_never_moves_before_the_first_call() {
 // live-bomb count, and a bot's first life never has a bomb on screen (measured:
 // 0x8ACE dies at frame 2,426 with the mute gate open the whole way), so riding one
 // life would silently drop every mute-gate target from the claim. Riding to a
-// bomber wave is what makes all ten reachable, and [`RIDE_FLOORS`] is what keeps
+// bomber wave is what makes all ten reachable, and each band's floors are what keep
 // that from being a story instead of a check.
 //
 // **No exemption is wired here, on purpose.** The module head keeps the `$5EAC`
@@ -857,8 +857,8 @@ use crate::domain_survival_bot_tests::{
 };
 use sabotage_domain::Game;
 
-/// One perturbed ride. Plain counters: the census is printed, and [`RIDE_FLOORS`]
-/// is what stops it passing by never firing.
+/// One perturbed ride. Plain counters: the census is printed, and the riding band's
+/// [`Band::floors`] is what stops it passing by never firing.
 #[derive(Default, Debug)]
 struct PerturbedRide {
     frames: u32,
@@ -878,12 +878,27 @@ struct PerturbedRide {
     lives_ridden: u32,
 }
 
+/// One trajectory the band can ride: the seed, the per-life `(cap, floor)` the ride has
+/// to stay inside, and the per-target hit floors **measured on that trajectory**.
+///
+/// 【P124a】This exists because the band's honest shortcoming was never the poke or the
+/// latch — it was that everything it measured was one world. 【P121a】opened the
+/// **policy** dimension for the byte-level replay contract; what stayed open in §5-A was
+/// **seeds and trajectories**, so the second entry below is a different seed, not the
+/// same seed played worse. A second trajectory is the only shape that can tell "the gate
+/// needs this" from "this world happened to make it easy".
+struct Band {
+    seed: u16,
+    lives: [(u32, u32); 3],
+    floors: [(usize, u32); N_TARGETS],
+}
+
 /// Lives to play through, as `(cap, floor)` per life. The floors sit just under the
 /// life lengths the ledger measures for this seed family (0x8ACE dies at cumulative
 /// 2,426 / 7,729 / 12,144, so the three lives run 2,426 / ~5,300 / ~4,410 frames);
 /// a life that outlives its cap or ends short of its floor fails the band instead
 /// of riding on with a different world under it.
-const LIFE_CAPS: [(u32, u32); 3] = [(12_000, 2_000), (60_000, 5_000), (60_000, 4_000)];
+const LIFE_CAPS_8ACE: [(u32, u32); 3] = [(12_000, 2_000), (60_000, 5_000), (60_000, 4_000)];
 
 /// A poke this early in a life lands before the world has anything in it; the opening
 /// frames are all quiet-gate frames and would starve every other target.
@@ -893,7 +908,7 @@ const WARMUP_FRAMES: u32 = 120;
 /// P119a: 7 / 6 / 6 / 7 / 6,763 / 1,129 / 347 / 41 / 3,427 / 46 hits in 12,142
 /// frames. A target the ride stops reaching is a branch this band no longer covers,
 /// so it goes red rather than being dropped from the list.
-const RIDE_FLOORS: [(usize, u32); N_TARGETS] = [
+const RIDE_FLOORS_8ACE: [(usize, u32); N_TARGETS] = [
     (0, 5),
     (1, 4),
     (2, 4),
@@ -906,16 +921,70 @@ const RIDE_FLOORS: [(usize, u32); N_TARGETS] = [
     (9, 30),
 ];
 
+/// 【P124a】The second trajectory: **seed 0x291B**, one of the five ledger seeds (dies at
+/// cumulative 5,068 / 8,360 / 11,739, so the three lives run ~5,070 / ~3,290 / ~3,380
+/// frames). Per-target floors are **measured then pinned at equality** — the band rides
+/// deterministically, so a floor here is the census itself, and any life that moves trips
+/// it rather than sliding underneath.
+const RIDE_FLOORS_291B: [(usize, u32); N_TARGETS] = [
+    (0, 7),
+    (1, 7),
+    (2, 7),
+    (3, 8),
+    (4, 6_656),
+    (5, 1_110),
+    (6, 163),
+    (7, 21),
+    (8, 3_350),
+    (9, 45),
+];
+
+/// 【measured】The 0x8ACE band's census as pinned at 【P119a】 (floors are one-sided; this
+/// is the two-sided version, kept so the second trajectory has something to differ from).
+const HITS_8ACE_P119A: [u32; N_TARGETS] = [7, 6, 6, 7, 6_763, 1_129, 347, 41, 3_427, 46];
+
+/// 【measured on this batch's run】The 0x291B band's shape: 11,737 frames over three lives
+/// (the ledger's 11,739 less the two frames the crossings account for differently, so the
+/// deaths are the same deaths), the per-target census, and how the parked pairs fared —
+/// 11,374 boundaries poked, 6,015 of them still holding the pair at the frame end, 5,356
+/// taken over by a writer of the game.
+///
+/// Put next to 0x8ACE (7 / 6 / 6 / 7 / 6,763 / 1,129 / 347 / 41 / 3,427 / 46 and 5,861 of
+/// 11,779 surviving), the two readings that matter are: **the rare branches stay rare on
+/// both trajectories** (the four gate-order targets hit 6-8 times either way), so that
+/// rarity is a property of how the bot plays, not of one lucky draw; and the mix is
+/// genuinely a different world (re-arm-on-the-last-step 41 → 21, row-9-not-idle-row 347 →
+/// 163, survival share 49.8% → 52.9%), which is what makes "the pair survived 6,015
+/// frames" a statement about the rule rather than about seed 0x8ACE.
+const FRAMES_291B: u32 = 11_737;
+const HITS_291B: [u32; N_TARGETS] = [7, 7, 7, 8, 6_656, 1_110, 163, 21, 3_350, 45];
+const POKES_291B: u32 = 11_374;
+const SURVIVED_291B: u32 = 6_015;
+const CLOBBERED_291B: u32 = 5_356;
+
+/// The two trajectories this band rides, in order: the P119a world and the P124a one.
+const BAND_8ACE: Band = Band {
+    seed: 0x8ACE,
+    lives: LIFE_CAPS_8ACE,
+    floors: RIDE_FLOORS_8ACE,
+};
+const BAND_291B: Band = Band {
+    seed: 0x291B,
+    lives: [(12_000, 4_000), (60_000, 2_500), (60_000, 2_500)],
+    floors: RIDE_FLOORS_291B,
+};
+
 /// Ride three lives on `seed`, parking a qualifying target's pair on both sides at
 /// every boundary after the warmup. `mispark` is the teeth switch: the model gets a
 /// pair the machine was **not** given, which is the one difference the ride has to
 /// catch.
-fn perturbed_pair_ride(seed: u16, mispark: bool) -> PerturbedRide {
+fn perturbed_pair_ride(band: &Band, mispark: bool) -> PerturbedRide {
+    let seed = band.seed;
     let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(seed);
     let mut tap = NoTap;
     let mut out = PerturbedRide::default();
     let mut frame = 0u32;
-    for (life, (cap, floor)) in LIFE_CAPS.into_iter().enumerate() {
+    for (life, (cap, floor)) in band.lives.into_iter().enumerate() {
         frame = perturb_one_life(
             &mut m,
             &mut game,
@@ -930,7 +999,7 @@ fn perturbed_pair_ride(seed: u16, mispark: bool) -> PerturbedRide {
             floor,
             &mut out,
         );
-        if life + 1 < LIFE_CAPS.len() {
+        if life + 1 < band.lives.len() {
             frame = cross_the_boundary(
                 &mut m, &mut game, &mut latch, &mut state, frame, seed, &mut tap,
             );
@@ -1033,11 +1102,13 @@ fn perturb_one_life(
 /// **perturbed and unadopted**: each one went through the ride's whole per-frame
 /// contract afterwards, page included, with the game's own writers free to take the
 /// latch over.
-#[test]
-fn the_perturbed_pair_rides_the_full_frame_contract() {
-    const SEED: u16 = 0x8ACE;
-    let ride = perturbed_pair_ride(SEED, false);
-    for (target, floor) in RIDE_FLOORS {
+/// The census every band ride has to answer for, whatever trajectory it rode: each
+/// target still reached at least as often as that band's floors, no perturbed frame
+/// lost from the tally, no more early exits than deaths, and at least one parked pair
+/// **taken over** by a writer of the game (the difference between testing the poke and
+/// testing the evolution).
+fn assert_band_census(band: &Band, ride: &PerturbedRide) {
+    for (target, floor) in band.floors {
         assert!(
             ride.fired[target] >= floor,
             "target {} fired {} times in {} frames, below the floor {floor} — the gates it \
@@ -1086,7 +1157,63 @@ fn the_perturbed_pair_rides_the_full_frame_contract() {
         ride.clobbered,
         ride.ended_early,
         ride.targets_seen,
-        seed = SEED,
+        seed = band.seed,
+    );
+}
+
+#[test]
+fn the_perturbed_pair_rides_the_full_frame_contract() {
+    let ride = perturbed_pair_ride(&BAND_8ACE, false);
+    assert_band_census(&BAND_8ACE, &ride);
+    // The P119a census, kept as data so the second trajectory has something to be
+    // different from and a reader can see by how much.
+    assert_eq!(
+        ride.fired, HITS_8ACE_P119A,
+        "the 0x8ACE band's own census moved; the floors are one-sided, this is not"
+    );
+}
+
+/// 【P124a】The same band on a **second trajectory**: seed 0x291B, a different set of RNG
+/// draws, a different bomber schedule, different frames where the gun explodes in the
+/// player's hand. Nothing in the ride changed except the seed and the life table — same
+/// ten targets, same warmup, same per-frame contract, no exemption wired.
+///
+/// Why this is the debt's remaining dimension: 【P119a】closed the perturbed pair **on the
+/// full frame contract** and 【P121a】put a second *policy* on the byte-level replay
+/// contract, but every number this band printed still came from one world. A gate that
+/// reads "the latch survived 5,861 frames" off one seed cannot tell "the rule needs this"
+/// from "this seed happened to leave the pair alone". Two censuses can: where they agree
+/// the shape is not a coincidence of the draw, and where they disagree §5-A has a number
+/// for how much of the band's coverage was luck.
+#[test]
+fn a_second_trajectory_rides_the_perturbed_pair_too() {
+    let ride = perturbed_pair_ride(&BAND_291B, false);
+    assert_band_census(&BAND_291B, &ride);
+    assert_eq!(
+        ride.frames, FRAMES_291B,
+        "the 0x291B band rode {} frames, not the pinned {FRAMES_291B} — a death moved, so \
+         the trajectory this band measured is not the one the ledger rides",
+        ride.frames
+    );
+    assert_eq!(
+        ride.fired, HITS_291B,
+        "the 0x291B census moved (pinned {HITS_291B:?}) — these are equality pins, so a \
+         target being reached more often is as much a finding as being reached less"
+    );
+    assert_eq!(
+        (ride.pokes, ride.survived, ride.clobbered),
+        (POKES_291B, SURVIVED_291B, CLOBBERED_291B),
+        "the 0x291B latch shape moved: {} parked / {} survived a frame / {} taken over, \
+         pinned {POKES_291B} / {SURVIVED_291B} / {CLOBBERED_291B}",
+        ride.pokes,
+        ride.survived,
+        ride.clobbered
+    );
+    // The point of the batch in one line: this is not the same world counted twice.
+    assert_ne!(
+        ride.fired, HITS_8ACE_P119A,
+        "the second trajectory produced the 0x8ACE census exactly — either the seed stopped \
+         reaching the world or one of the two censuses was copied"
     );
 }
 
@@ -1097,7 +1224,7 @@ fn the_perturbed_pair_rides_the_full_frame_contract() {
 fn the_ride_notices_a_latch_the_model_parked_wrong() {
     let previous_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(|_| {}));
-    let caught = std::panic::catch_unwind(|| perturbed_pair_ride(0x8ACE, true));
+    let caught = std::panic::catch_unwind(|| perturbed_pair_ride(&BAND_8ACE, true));
     std::panic::set_hook(previous_hook);
     let message = caught
         .err()
