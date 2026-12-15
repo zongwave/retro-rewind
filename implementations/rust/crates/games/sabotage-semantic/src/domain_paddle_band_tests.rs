@@ -144,6 +144,27 @@
 //! the [`crate::domain_turret_input_tests`] law ("the sel flag gates the flip") riding a
 //! real corpus for the first time.
 //!
+//! ## 【P148a】a second death, and the third life reads like the second
+//!
+//! One life closed at P147a; the item left in the ledger was the second one. Every witness in
+//! this file died exactly once, so "the restart wipes the gun and re-calibrates from the tail"
+//! had never been seen happening twice — and nothing in the corpus said whether the board,
+//! after a second death, parks in the key loop again or shows a game-over screen.
+//! [`a_second_death_and_the_third_life_also_run_on_derived_counts`] keeps
+//! [`steer_zigzag_port`] running across the first restart, so the second life is steered by
+//! the plan already in use: it dies **again** at frame 1737 (1,017 frames later), armed and
+//! 21 units from its target. 1,754 boundaries — life 1 + parks + restart + life 2 + parks +
+//! restart + ten frames of life 3 — fused layer on throughout, no `$4225` stop, no count taken
+//! off the CPU, `diff_fields` empty everywhere except the two death frames' standing口径, and
+//! the page byte-identical on all of them.
+//!
+//! The second restart is **indistinguishable from the first**: same derived tail pair
+//! `[(0,0),(1,75)]`, same `X`/`A` latch, same five board bytes afterwards, and the ten frames
+//! that follow come out byte-identical to the column P142a measured off `$4225` for the life
+//! after the *first* death. Both deaths also park in `KEYLOOP`, so two lives are spent without
+//! the game ending, and `$42E0` plus the score are still `0` at boundary 1,754 — this corpus is
+//! still the difficulty-0 shape the rest of the ledger is labelled with.
+//!
 //! ## 【P147a】a whole life, steered by the reading model alone
 //!
 //! [`the_reload_tail_re_calibrates_the_paddle_and_wipes_the_gun`] is the widest paddle
@@ -3146,5 +3167,370 @@ fn a_whole_life_rides_on_derived_counts_alone() {
         read_paddle_value(body_pair.1),
         0x34,
         "the restart frame's reading became the resting one, so its inertness proves nothing"
+    );
+}
+
+/// 【P148a】two deaths in a row, a third life, and still not one count taken off the CPU.
+///
+/// [`a_whole_life_rides_on_derived_counts_alone`] closed one life. The ledger's open item was
+/// the *second* one: every witness in this file dies exactly once, so "the restart wipes the
+/// gun and re-calibrates from the tail" had never been seen happening twice, and nothing in
+/// the corpus said whether the board asks for the steer key again after a second death or
+/// shows a game-over screen instead.
+///
+/// The same derived-count ride answers that. Port 1 keeps the [`steer_zigzag_port`] cycle
+/// running across the boundary, so the second life is steered by the plan the player was
+/// already using: it dies **again**, 1,017 frames later, armed and mid-slew. Total corpus
+/// 1,754 boundaries (life 1 + parks + restart + life 2 + parks + restart + ten frames of life
+/// 3), fused layer on throughout, no `$4225` stop, `diff_fields` empty on every boundary
+/// except the two death frames' standing口径, and the page byte-identical on all of them.
+///
+/// ★ What the second restart adds: it is **indistinguishable from the first**. Same tail pair
+/// `(0,0)/(1,75)` derived from the same parked ports, same `X`/`A` latch, same five board
+/// bytes afterwards — and the ten frames that follow come out byte-identical to the column
+/// P142a measured for the life *after the first* death. The wipe and the re-calibration are
+/// not "the thing that happens once", and the world has not moved underneath them: `$42E0`
+/// and the score are still `0` after 1,754 boundaries.
+#[test]
+fn a_second_death_and_the_third_life_also_run_on_derived_counts() {
+    /// Where port 1 sits while the board waits for the steer key, both times.
+    const PARK_PORT: f64 = 0.30;
+    const POST_FRAMES: usize = 10;
+
+    /// --- P142a's / P147a's pins for the **first** death, restated as anchors.
+    const DEATH_FRAME_FIRST: u32 = 720;
+    const DEATH_BOARD_FIRST: (u8, u8, u8, u8, [u8; 2]) = (1, 0x17, 0x23, 1, [0x34, 0x17]);
+    const RESTART_BOARD: (u8, u8, u8, u8, [u8; 2]) = (0, 0x04, 0x04, 0, [0x34, 0x2a]);
+    const RESTART_LATCH: (u8, u8) = (LATE_X, 0x2a);
+    const TAIL_CALLS: [(u8, u8); 2] = [(0, 0), (1, 75)];
+    const RESTART_BODY_CALL: (u8, u8) = (1, 75);
+    /// What P147a's one-life ride compared (721 + 2 parks + restart + 10 = 734): this ride is
+    /// that corpus with a second death spliced in, and 721 + 2 + 1 of it is walked here too.
+    const BOUNDARIES_FIRST_LIFE: usize = 734;
+    /// Boundaries before the third life starts: life 1 (721) + 2 parks + restart, then life 2
+    /// (1,017) + 2 parks + restart.
+    const BOUNDARIES_BEFORE_THIRD_LIFE: usize = 724 + 1_017 + 3;
+
+    /// ★ The second death: same steering plan, 1,017 frames later, still armed and slewing
+    /// (`$42DF = 1`, and `current` still 21 units away from `desired` the other way).
+    const DEATH_FRAME_SECOND: u32 = 1737;
+    const DEATH_BOARD_SECOND: (u8, u8, u8, u8, [u8; 2]) = (1, 0x0a, 0x1f, 1, [0x34, 0x0a]);
+    /// The new life's port plan, and the column P142a measured off the CPU for the life after
+    /// the **first** death. Here it is what the life after the **second** death produces.
+    const POST_PORTS: [f64; POST_FRAMES] =
+        [0.30, 0.60, 0.60, 0.60, 0.10, 0.10, 0.10, 0.80, 0.80, 0.80];
+    const POST_COLS_MEASURED_BY_P142A: [(u8, u8); POST_FRAMES] = [
+        (0, 0),
+        (1, 150),
+        (1, 150),
+        (1, 150),
+        (1, 25),
+        (1, 25),
+        (1, 25),
+        (1, 200),
+        (1, 200),
+        (1, 200),
+    ];
+    const POST_DESIRED: [u8; POST_FRAMES] =
+        [0x04, 0x17, 0x17, 0x17, 0x34, 0x34, 0x34, 0x0a, 0x0a, 0x0a];
+    const POST_CURRENT: [u8; POST_FRAMES] =
+        [0x04, 0x08, 0x0c, 0x10, 0x14, 0x18, 0x1c, 0x18, 0x14, 0x10];
+    const POST_PREV1: [u8; POST_FRAMES] =
+        [0x2a, 0x17, 0x17, 0x17, 0x34, 0x34, 0x34, 0x0a, 0x0a, 0x0a];
+    /// ... plus the ten frames of the third life: the widest paddle corpus in the repo.
+    const TOTAL_BOUNDARIES: usize = BOUNDARIES_BEFORE_THIRD_LIFE + POST_FRAMES;
+
+    let count_of = |pos: f64| {
+        let window = (pos * apple2_machine::bus::PADDLE_SCALE).floor() as u32;
+        read_paddle_count_in_window(window)
+    };
+    // Which port the frame body is about to read, according to the domain's own alternation.
+    let port_for = |num: u8, pos: f64| if num == 1 { pos } else { 0.0 };
+
+    let mut m = booted_machine(0);
+    m.set_paddle(0, 0.0);
+    m.set_paddle(1, steer_zigzag_port(0));
+    m.key_down(STEER_KEY);
+    assert!(
+        m.run_until(|pc| pc == LATE_ENTRY, 100_000).is_ok(),
+        "the steer key never reached the late-entry header"
+    );
+
+    let mut game = Option::<Game>::None;
+    let mut boundaries = 0usize;
+    let mut frame = 0u32;
+    for death in 0..2usize {
+        // ── a life: steer until the board falls back into the key loop ────────────────
+        let death_frame;
+        let death_board;
+        loop {
+            let port = steer_zigzag_port(frame);
+            let num_before = game.as_ref().map_or(1, |g| g.snapshot().paddle_num);
+            let pair = (num_before, count_of(port_for(num_before, port)));
+            let pc = ride_life_frame_fused(&mut m, port);
+            let input = sabotage_domain::GunInput {
+                paddle_count: pair.1,
+                ..quiet_input()
+            };
+            let game = game.get_or_insert_with(|| {
+                Game::opening_after_keyloop(
+                    Bcd16::ZERO,
+                    RestartInput {
+                        keyboard: STEER_KEY,
+                        paddle_counts: [count_of(0.0), count_of(steer_zigzag_port(0))],
+                    },
+                    input,
+                )
+            });
+            if frame > 0 {
+                game.tick(input);
+            }
+            let board = m.domain_snapshot();
+            let diffs = diff_fields(game.snapshot(), &board);
+            assert_eq!(
+                game.page().page(),
+                page_of(&m).as_slice(),
+                "death {death}, frame {frame}: the domain's page is not the board's"
+            );
+            assert_eq!(
+                board.difficulty, 0,
+                "death {death}, frame {frame}: this corpus is no longer the difficulty-0 shape"
+            );
+            boundaries += 1;
+            if pc == KEYLOOP {
+                assert_eq!(
+                    diffs,
+                    vec![String::from("restart_pending: domain=true machine=false")],
+                    "death {death}, frame {frame}: the death frame carried something besides the latch"
+                );
+                death_frame = frame;
+                death_board = (
+                    board.paddle_sel_flag,
+                    board.desired_gun_angle,
+                    board.current_gun_angle,
+                    board.paddle_num,
+                    board.paddle_prev,
+                );
+                break;
+            }
+            assert!(
+                diffs.is_empty(),
+                "death {death}, frame {frame}: a derived count steered the gun differently: {diffs:?}",
+            );
+            frame += 1;
+            assert!(
+                frame < 6_000,
+                "no second death inside 6,000 steering frames"
+            );
+        }
+        match death {
+            0 => {
+                assert_eq!(
+                    death_frame, DEATH_FRAME_FIRST,
+                    "the first death moved off the frame P142a pinned"
+                );
+                assert_eq!(
+                    death_board, DEATH_BOARD_FIRST,
+                    "the first death stopped happening mid-slew"
+                );
+            }
+            _ => {
+                assert_eq!(
+                    death_frame, DEATH_FRAME_SECOND,
+                    "the second death moved, so the second life is no longer this long"
+                );
+                assert_eq!(
+                    death_board, DEATH_BOARD_SECOND,
+                    "the player did not die armed and slewing the second time either"
+                );
+                // Teeth: this is a second death, not the first one printed twice.
+                assert_ne!(
+                    death_frame, DEATH_FRAME_FIRST,
+                    "the second life died on the first life's frame"
+                );
+                assert_ne!(
+                    death_board, DEATH_BOARD_FIRST,
+                    "the two deaths left the same five bytes, so one of them is not being seen"
+                );
+            }
+        }
+
+        // ── the key loop, twice, after **both** deaths ────────────────────────────────
+        // Teeth for the question this batch exists to answer: after the second death the
+        // board still parks in the key loop and still waits for the steer key, i.e. there is
+        // no game-over screen in the way yet.
+        m.set_paddle(0, 0.0);
+        m.set_paddle(1, PARK_PORT);
+        for park in 1..=2u32 {
+            assert_eq!(
+                m.run_frame(400_000),
+                KEYLOOP,
+                "death {death}, park {park}: the board stopped waiting for the steer key"
+            );
+            let game = game.as_mut().expect("game");
+            assert_eq!(
+                game.page().page(),
+                page_of(&m).as_slice(),
+                "death {death}, park {park}: the parked page drifted"
+            );
+            boundaries += 1;
+        }
+
+        // ── the steer key, the reload tail, and the restart frame ─────────────────────
+        m.key_down(STEER_KEY);
+        m.step();
+        assert!(
+            m.run_until(|pc| pc == LATE_ENTRY, 200_000).is_ok(),
+            "death {death}: the reload tail never reached its latch"
+        );
+        let tail = [(0u8, count_of(0.0)), (1, count_of(PARK_PORT))];
+        assert_eq!(
+            tail, TAIL_CALLS,
+            "death {death}: the derived tail pair is no longer the pair the tail performed"
+        );
+        assert_eq!(
+            (m.cpu.x, m.cpu.a),
+            RESTART_LATCH,
+            "death {death}: $40DD no longer carries the tail's second reading"
+        );
+        assert_eq!(
+            read_paddle_value(tail[1].1),
+            RESTART_LATCH.1,
+            "death {death}: the derived tail count no longer predicts the latch byte"
+        );
+        let num_before = game.as_ref().expect("game").snapshot().paddle_num;
+        let body_pair = (num_before, count_of(port_for(num_before, PARK_PORT)));
+        assert!(
+            m.run_until(|pc| pc == MAIN, 200_000).is_ok(),
+            "death {death}: the restart frame body never began"
+        );
+        m.key_up();
+        assert_eq!(
+            vec![body_pair],
+            vec![RESTART_BODY_CALL],
+            "death {death}: the derived restart-frame pair moved"
+        );
+        let game = game.as_mut().expect("game");
+        let outcome = game.restart_after_death(
+            RestartInput {
+                keyboard: STEER_KEY,
+                paddle_counts: [tail[0].1, tail[1].1],
+            },
+            sabotage_domain::GunInput {
+                paddle_count: body_pair.1,
+                ..quiet_input()
+            },
+        );
+        assert_eq!(
+            outcome,
+            sabotage_domain::RestartOutcome::Restarted,
+            "death {death}: the domain did not restart"
+        );
+        let board = m.domain_snapshot();
+        assert_eq!(
+            diff_fields(game.snapshot(), &board),
+            Vec::<String>::new(),
+            "death {death}: the restart frame left a difference behind"
+        );
+        assert_eq!(
+            game.page().page(),
+            page_of(&m).as_slice(),
+            "death {death}: the restart frame's page is not the board's"
+        );
+        assert_eq!(
+            (
+                board.paddle_sel_flag,
+                board.desired_gun_angle,
+                board.current_gun_angle,
+                board.paddle_num,
+                board.paddle_prev,
+            ),
+            RESTART_BOARD,
+            "death {death}: the restart stopped wiping the gun the same way"
+        );
+        // The wipe is visible against whichever death preceded it: the stored calibration byte
+        // is the tail's, not the one the life died holding.
+        assert_ne!(
+            RESTART_BOARD.4[1], death_board.4[1],
+            "death {death}: paddle_prev survived the restart"
+        );
+        boundaries += 1;
+        frame += 1;
+    }
+    assert_eq!(
+        boundaries, BOUNDARIES_BEFORE_THIRD_LIFE,
+        "the corpus up to the third life changed size"
+    );
+    assert_eq!(
+        BOUNDARIES_FIRST_LIFE - POST_FRAMES + 1_017 + 3,
+        BOUNDARIES_BEFORE_THIRD_LIFE,
+        "this ride is no longer P147a's life plus one more death"
+    );
+
+    // ── the third life: the same column the first restart produced ────────────────────
+    let mut post_pairs = Vec::new();
+    for (post, &pos) in POST_PORTS.iter().enumerate() {
+        let num_before = game.as_ref().expect("game").snapshot().paddle_num;
+        let pair = (num_before, count_of(port_for(num_before, pos)));
+        ride_life_frame_fused(&mut m, pos);
+        let game = game.as_mut().expect("game");
+        game.tick(sabotage_domain::GunInput {
+            paddle_count: pair.1,
+            ..quiet_input()
+        });
+        let board = m.domain_snapshot();
+        assert_eq!(
+            diff_fields(game.snapshot(), &board),
+            Vec::<String>::new(),
+            "third-life frame {post}: the domain turned the gun differently"
+        );
+        assert_eq!(
+            game.page().page(),
+            page_of(&m).as_slice(),
+            "third-life frame {post}: the domain's page is not the board's"
+        );
+        assert_eq!(
+            (
+                board.desired_gun_angle,
+                board.current_gun_angle,
+                board.paddle_prev[1],
+            ),
+            (POST_DESIRED[post], POST_CURRENT[post], POST_PREV1[post],),
+            "third-life frame {post} of the board's own slewing moved"
+        );
+        assert_eq!(
+            board.paddle_prev[0], 0x34,
+            "paddle_prev[0] moved off its resting byte"
+        );
+        assert_eq!(
+            board.difficulty, 0,
+            "third-life frame {post}: the second restart moved the difficulty byte"
+        );
+        post_pairs.push(pair);
+        boundaries += 1;
+    }
+    assert_eq!(
+        post_pairs, POST_COLS_MEASURED_BY_P142A,
+        "the life after the SECOND death no longer reads like the life after the first"
+    );
+    assert_eq!(boundaries, TOTAL_BOUNDARIES, "the corpus changed size");
+
+    // Teeth for the two claims that a no-op could otherwise satisfy.
+    // ① the derivation still discriminates between the four ports this ride uses.
+    assert_eq!(
+        [
+            count_of(0.0),
+            count_of(0.10),
+            count_of(0.60),
+            count_of(0.80)
+        ],
+        [0, 25, 150, 200],
+        "the reading model stopped discriminating between port positions"
+    );
+    // ② the second life was really steered: its death is armed, which a parked paddle never
+    //    reaches (P145a: ±1 from the resting byte does not even arm the gate).
+    assert_eq!(
+        DEATH_BOARD_SECOND.0, 1,
+        "the second life died unarmed, so nothing was being steered"
     );
 }
