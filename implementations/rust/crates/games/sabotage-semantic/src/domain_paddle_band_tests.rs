@@ -144,6 +144,29 @@
 //! the [`crate::domain_turret_input_tests`] law ("the sel flag gates the flip") riding a
 //! real corpus for the first time.
 //!
+//! ## 【P147a】a whole life, steered by the reading model alone
+//!
+//! [`the_reload_tail_re_calibrates_the_paddle_and_wipes_the_gun`] is the widest paddle
+//! witness in the crate — 734 boundaries, a death mid-slew, a restart, a second life — and
+//! also the most instrumented: it defuses the fused read layer so `$4225` can be stopped on,
+//! feeds the domain the count it stopped and read, reads `X`/`A` for the tail and the latch,
+//! and hardcodes `[0, 150]` for the opening. It proved the movement gate against the board;
+//! it could not say whether the board was also the source of the domain's input.
+//! [`a_whole_life_rides_on_derived_counts_alone`] rides the same port plan with the fused
+//! layer **on**, no `$4225` stop, and no count taken off the CPU: each frame's pair comes
+//! from the harness's own port position through [`read_paddle_count_in_window`], and the port
+//! comes from the **domain's** `paddle_num` — if the two models ever disagree about `$42DE`,
+//! the frame is fed the wrong port's count and goes loud on that same frame. The pairs P142a
+//! measured are reproduced byte for byte: the tail's `[(0,0),(1,75)]`, the restart body's
+//! `(1,75)`, the death frame's `(1,150)`, all ten of the new life's, and the opening's
+//! `[0, 150]`, which is derived here instead of hardcoded. `diff_fields` empty and the page
+//! byte-identical on all 734 boundaries; the one CPU read left, `$40DD`'s `X`/`A`, is an
+//! oracle the derivation predicts one line before looking.
+//!
+//! This is the shape the rest of the project is aimed at: for one whole life the machine is
+//! asked only for state and picture, and the paddle axis from knob to gun — position, bus
+//! window, count, normalized angle, movement gate — is closed inside the domain.
+//!
 //! ## 【P146a】the page cannot tell the top clamp byte from one unit below it
 //!
 //! P145a's bottom-clamp finding (a gun on `$05` draws exactly like one on `$04`) had no
@@ -2771,5 +2794,357 @@ fn the_page_cannot_tell_the_top_clamp_byte_from_one_unit_below() {
         differ_positions(&one_below.page, &still.page),
         TOP_GUN_VS_STILL_PAGE_BYTES,
         "the $33 gun is not the same picture as the $34 gun, relative to parked"
+    );
+}
+/// Ride one frame with the **fused layer on** and report the PC the frame body ended on
+/// (`MAIN`, or `KEYLOOP` on a death frame). Unlike [`ride_one_frame`] this never stops at
+/// [`COUNT_EXIT`], so the caller cannot see a single CPU register for the frame it is about
+/// to steer.
+fn ride_life_frame_fused(m: &mut SemanticMachine, port: f64) -> u16 {
+    m.set_paddle(0, 0.0);
+    m.set_paddle(1, port);
+    m.step();
+    let _ = m.run_until(|pc| pc == MAIN || pc == KEYLOOP, 400_000);
+    m.cpu.pc
+}
+
+/// 【P147a】a whole life — steering, dying, the key loop, the reload tail, and a new life —
+/// fed **only** by [`read_paddle_count_in_window`].
+///
+/// [`the_reload_tail_re_calibrates_the_paddle_and_wipes_the_gun`] is the repo's widest
+/// paddle witness: 734 frame boundaries, a death mid-slew, a restart, a second life. It was
+/// also the most instrumented ride in the crate. It defused the fused read layer so that
+/// `$4225` could be stopped on, and it fed the domain the count it read there — plus `X` and
+/// `A` for the tail and the latch, and a hardcoded `[0, 150]` for the opening. So that
+/// witness proved the domain's *movement gate* against the board; it did not prove that the
+/// board was the source of the domain's input.
+///
+/// This is the same ride with the instrumentation taken away: the fused layer stays **on**
+/// for all 734 boundaries, there is no `$4225` stop, and every count the domain is fed comes
+/// out of the port position through the domain's own reading model — the port itself comes
+/// out of the domain's [`DomainSnapshot::paddle_num`], never out of `$42DE`. The paddle axis
+/// is now closed end to end: `position → bus window → count → normalized angle → gate`, with
+/// the machine kept only as the page and state oracle it should have been.
+///
+/// The cross-link is the point: the `(port, count)` pairs P142a *measured* at `$4225` are
+/// reproduced here byte for byte by pairs that were never measured anywhere — the tail's, the
+/// restart body's, the death frame's, and all ten of the new life's.
+#[test]
+fn a_whole_life_rides_on_derived_counts_alone() {
+    /// Where port 1 sits while the board waits in the key loop. Same harness move as P142a:
+    /// the key loop has no frame body, so the domain does not tick here, but the position is
+    /// what the reload tail will read when the steer key arrives.
+    const PARK_PORT: f64 = 0.30;
+    const POST_FRAMES: usize = 10;
+
+    // Everything below is what P142a wrote down after stopping at `$4225`. Here it is the
+    // cross-link target, and nothing in the ride reads a CPU register to produce it.
+    /// --- P142a's pins, restated here as the cross-link target. Both witnesses write them
+    /// by hand on purpose: if the two lists ever disagree, one of them is measuring a
+    /// different board.
+    const DEATH_FRAME_P142A: u32 = 720;
+    const LAST_PORT0_P142A: u32 = 3;
+    const RESTART_LATCH_P142A: (u8, u8) = (LATE_X, 0x2a);
+    const TAIL_CALLS_P142A: [(u8, u8); 2] = [(0, 0), (1, 75)];
+    const RESTART_BODY_CALL_P142A: (u8, u8) = (1, 75);
+    const DEATH_BOARD_P142A: (u8, u8, u8, u8, [u8; 2]) = (1, 0x17, 0x23, 1, [0x34, 0x17]);
+    const RESTART_BOARD_P142A: (u8, u8, u8, u8, [u8; 2]) = (0, 0x04, 0x04, 0, [0x34, 0x2a]);
+    const BOUNDARIES_P142A: usize = 734;
+
+    /// The new life's port plan, and the `(port, count)` column P142a measured for it.
+    const POST_PORTS: [f64; POST_FRAMES] =
+        [0.30, 0.60, 0.60, 0.60, 0.10, 0.10, 0.10, 0.80, 0.80, 0.80];
+    const POST_CALLS_MEASURED_BY_P142A: [(u8, u8); POST_FRAMES] = [
+        (0, 0),
+        (1, 150),
+        (1, 150),
+        (1, 150),
+        (1, 25),
+        (1, 25),
+        (1, 25),
+        (1, 200),
+        (1, 200),
+        (1, 200),
+    ];
+    /// The first six and last six frames of the life itself, same form. These are the only
+    /// parts of the 721-frame column worth pinning; the middle is the same four-port cycle.
+    const LIFE_HEAD: [(u8, u8); 6] = [(1, 150), (0, 0), (1, 150), (0, 0), (1, 75), (1, 75)];
+    const LIFE_TAIL: [(u8, u8); 6] = [(1, 200), (1, 25), (1, 25), (1, 25), (1, 25), (1, 150)];
+    /// The opening frame's calibration pair, which P142a hardcoded as `[0, 150]`.
+    const OPENING_COUNTS_MEASURED_BY_P142A: [u8; 2] = [0, 150];
+
+    let count_of = |pos: f64| {
+        let window = (pos * apple2_machine::bus::PADDLE_SCALE).floor() as u32;
+        read_paddle_count_in_window(window)
+    };
+    // Which port the frame body is about to read, according to the **domain's** copy of the
+    // alternation. If the two models ever disagree about `$42DE`, the count fed here is the
+    // count for the wrong port and the differential goes loud on that same frame.
+    let port_for = |num: u8, pos: f64| if num == 1 { pos } else { 0.0 };
+
+    let mut m = booted_machine(0);
+    m.set_paddle(0, 0.0);
+    m.set_paddle(1, steer_zigzag_port(0));
+    m.key_down(STEER_KEY);
+    assert!(
+        m.run_until(|pc| pc == LATE_ENTRY, 100_000).is_ok(),
+        "the steer key never reached the late-entry header"
+    );
+
+    let mut game = Option::<Game>::None;
+    let mut boundaries = 0usize;
+    let mut life_pairs = Vec::new();
+    let mut last_port0 = 0u32;
+    let mut frame = 0u32;
+    let mut death_pair = None;
+    loop {
+        let port = steer_zigzag_port(frame);
+        let num_before = game.as_ref().map_or(1, |g| g.snapshot().paddle_num);
+        let pair = (num_before, count_of(port_for(num_before, port)));
+        let pc = ride_life_frame_fused(&mut m, port);
+        let input = sabotage_domain::GunInput {
+            paddle_count: pair.1,
+            ..quiet_input()
+        };
+        let game = game.get_or_insert_with(|| {
+            Game::opening_after_keyloop(
+                Bcd16::ZERO,
+                RestartInput {
+                    keyboard: STEER_KEY,
+                    paddle_counts: [count_of(0.0), count_of(steer_zigzag_port(0))],
+                },
+                input,
+            )
+        });
+        if frame > 0 {
+            game.tick(input);
+        }
+        let board = m.domain_snapshot();
+        let diffs = diff_fields(game.snapshot(), &board);
+        assert_eq!(
+            game.page().page(),
+            page_of(&m).as_slice(),
+            "frame {frame}: the domain's page is not the board's"
+        );
+        if pc == KEYLOOP {
+            assert_eq!(
+                diffs,
+                vec![String::from("restart_pending: domain=true machine=false")],
+                "frame {frame}: the death frame carried something besides the latch"
+            );
+            death_pair = Some(pair);
+        } else {
+            assert!(
+                diffs.is_empty(),
+                "frame {frame}: a derived count steered the gun differently: {diffs:?}",
+            );
+        }
+        boundaries += 1;
+        life_pairs.push(pair);
+        if pair.0 == 0 {
+            last_port0 = frame;
+        }
+        if pc == KEYLOOP {
+            break;
+        }
+        frame += 1;
+        assert!(frame < 4_000, "no death inside 4,000 steering frames");
+    }
+    assert_eq!(
+        frame, DEATH_FRAME_P142A,
+        "the same port plan stopped dying on the frame P142a pinned it to"
+    );
+    assert_eq!(
+        last_port0, LAST_PORT0_P142A,
+        "the derived alternation lost port 0 at a different frame than the board did"
+    );
+    assert_eq!(
+        life_pairs[..LIFE_HEAD.len()],
+        LIFE_HEAD,
+        "the head of the life's derived (port, count) column moved"
+    );
+    assert_eq!(
+        life_pairs[life_pairs.len() - LIFE_TAIL.len()..],
+        LIFE_TAIL,
+        "the tail of the life's derived (port, count) column moved"
+    );
+    let board = m.domain_snapshot();
+    assert_eq!(
+        (
+            board.paddle_sel_flag,
+            board.desired_gun_angle,
+            board.current_gun_angle,
+            board.paddle_num,
+            board.paddle_prev,
+        ),
+        DEATH_BOARD_P142A,
+        "the player did not die mid-slew, so this witness is asking a different question"
+    );
+    // The death frame's pair, against the one P142a measured at `$4225`.
+    assert_eq!(
+        vec![death_pair.expect("the ride never recorded a death frame")],
+        vec![(1, 150)],
+        "the derived death-frame pair is no longer the one the board actually used"
+    );
+
+    // ── the key loop: two parked passes, page standing still, domain not ticking ──────
+    m.set_paddle(0, 0.0);
+    m.set_paddle(1, PARK_PORT);
+    for park in 1..=2u32 {
+        assert_eq!(
+            m.run_frame(400_000),
+            KEYLOOP,
+            "park {park} left the key loop"
+        );
+        let game = game.as_mut().expect("game");
+        assert_eq!(
+            game.page().page(),
+            page_of(&m).as_slice(),
+            "park {park}: the parked page drifted"
+        );
+        boundaries += 1;
+    }
+
+    // ── the steer key, the reload tail, and the restart frame ─────────────────────────
+    m.key_down(STEER_KEY);
+    m.step();
+    assert!(
+        m.run_until(|pc| pc == LATE_ENTRY, 200_000).is_ok(),
+        "the reload tail never reached its latch with the fused layer on"
+    );
+    // The tail reads port 0, then port 1. Both positions are set by this harness, so both
+    // counts are derived — and they must still be the pair P142a measured.
+    let tail = [(0u8, count_of(0.0)), (1, count_of(PARK_PORT))];
+    assert_eq!(
+        tail, TAIL_CALLS_P142A,
+        "the derived tail pair is no longer the pair the tail performed"
+    );
+    // The latch is the one CPU read left in this witness, and it is an oracle, not an input:
+    // the derivation predicts it before looking.
+    assert_eq!(
+        (m.cpu.x, m.cpu.a),
+        RESTART_LATCH_P142A,
+        "$40DD no longer carries the tail's second reading of a moved paddle"
+    );
+    assert_eq!(
+        read_paddle_value(tail[1].1),
+        RESTART_LATCH_P142A.1,
+        "the derived tail count no longer predicts the latch byte"
+    );
+    let num_before = game.as_ref().expect("game").snapshot().paddle_num;
+    let body_pair = (num_before, count_of(port_for(num_before, PARK_PORT)));
+    assert!(
+        m.run_until(|pc| pc == MAIN, 200_000).is_ok(),
+        "the restart frame body never began"
+    );
+    m.key_up();
+    assert_eq!(
+        vec![body_pair],
+        vec![RESTART_BODY_CALL_P142A],
+        "the derived restart-frame pair is no longer the read the frame body performed"
+    );
+    let game = game.as_mut().expect("game");
+    let outcome = game.restart_after_death(
+        RestartInput {
+            keyboard: STEER_KEY,
+            paddle_counts: [tail[0].1, tail[1].1],
+        },
+        sabotage_domain::GunInput {
+            paddle_count: body_pair.1,
+            ..quiet_input()
+        },
+    );
+    assert_eq!(
+        outcome,
+        sabotage_domain::RestartOutcome::Restarted,
+        "the domain did not restart"
+    );
+    let board = m.domain_snapshot();
+    assert_eq!(
+        diff_fields(game.snapshot(), &board),
+        Vec::<String>::new(),
+        "the restart frame with a live paddle left a difference behind"
+    );
+    assert_eq!(
+        game.page().page(),
+        page_of(&m).as_slice(),
+        "the restart frame's page is not the board's"
+    );
+    boundaries += 1;
+    assert_eq!(
+        (
+            board.paddle_sel_flag,
+            board.desired_gun_angle,
+            board.current_gun_angle,
+            board.paddle_num,
+            board.paddle_prev,
+        ),
+        RESTART_BOARD_P142A,
+        "the restart stopped wiping the gun and re-calibrating from the tail"
+    );
+
+    // ── the new life: alternation resumes, and the gun slews both ways ────────────────
+    let mut post_pairs = Vec::new();
+    for (post, &pos) in POST_PORTS.iter().enumerate() {
+        let num_before = game.snapshot().paddle_num;
+        let pair = (num_before, count_of(port_for(num_before, pos)));
+        ride_life_frame_fused(&mut m, pos);
+        game.tick(sabotage_domain::GunInput {
+            paddle_count: pair.1,
+            ..quiet_input()
+        });
+        let board = m.domain_snapshot();
+        assert_eq!(
+            diff_fields(game.snapshot(), &board),
+            Vec::<String>::new(),
+            "post-restart frame {post}: the domain turned the gun differently"
+        );
+        assert_eq!(
+            game.page().page(),
+            page_of(&m).as_slice(),
+            "post-restart frame {post}: the domain's page is not the board's"
+        );
+        assert_eq!(
+            board.paddle_prev[0], 0x34,
+            "paddle_prev[0] moved off its resting byte"
+        );
+        post_pairs.push(pair);
+        boundaries += 1;
+    }
+    assert_eq!(
+        post_pairs, POST_CALLS_MEASURED_BY_P142A,
+        "the new life's derived column is no longer the column P142a measured"
+    );
+    assert_eq!(boundaries, BOUNDARIES_P142A, "the corpus changed size");
+
+    // Teeth, so that "identical to P142a" cannot be satisfied by a ride that never steered.
+    // ① the derivation is not a constant: the same function returns three different counts
+    //    for the three ports this ride actually uses.
+    assert_eq!(
+        [
+            count_of(0.0),
+            count_of(0.10),
+            count_of(0.60),
+            count_of(0.80)
+        ],
+        [0, 25, 150, 200],
+        "the reading model stopped discriminating between port positions"
+    );
+    // ② the opening calibration is derived, and it is still the pair P142a hardcoded.
+    assert_eq!(
+        [count_of(0.0), count_of(steer_zigzag_port(0))],
+        OPENING_COUNTS_MEASURED_BY_P142A,
+        "the derived opening pair moved off P142a's hardcoded one"
+    );
+    // ③ the ride really steered: the derived column contains both clamps' neighbours and a
+    //    port-0 read, so neither axis collapsed to "the paddle sat still".
+    assert!(
+        post_pairs.iter().any(|(port, _)| *port == 0),
+        "the new life never went back to reading port 0, so arming survived the derivation"
+    );
+    assert_ne!(
+        read_paddle_value(body_pair.1),
+        0x34,
+        "the restart frame's reading became the resting one, so its inertness proves nothing"
     );
 }
