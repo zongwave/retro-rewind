@@ -94,6 +94,11 @@ const BOMB_DROP_BUDGET: u16 = 0x42db;
 /// spent a wave: a ride that never empties `$42DB` never raises the difficulty either, and
 /// every shape it pins is then a shape of one single difficulty level.
 const DIFFICULTY_BYTE: u16 = 0x42e0;
+/// The frame head's **delay gate** `$42D9` (【P131a】): a nonzero value decrements and sends the
+/// frame straight to the update group, so the bomber gate at `$40BF` — and with it the reset at
+/// `$40C9` — is not even looked at. Together with [`BOMB_DROP_BUDGET`] this is the second of the
+/// two inputs that decide whether a release is possible, and until now no band read it at all.
+const DELAY_COUNTER: u16 = 0x42d9;
 /// The idle marker the rollover parks (`$6C9D-$6C9F`).
 const IDLE: u8 = 0xff;
 /// [`sabotage_domain::SOUND_BOMBER_ROAR`], spelled out here so the transcription
@@ -868,7 +873,7 @@ use crate::domain_survival_bot_tests::{
     RideState, RideTap,
 };
 use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
-use sabotage_domain::{Bcd16, Game};
+use sabotage_domain::{read_paddle_value, Bcd16, Game};
 
 /// One perturbed ride. Plain counters: the census is printed, and the riding band's
 /// [`Band::floors`] is what stops it passing by never firing.
@@ -922,6 +927,34 @@ struct PerturbedRide {
     /// — the boundaries on which the release at `$40C9` was *permitted* and still did not
     /// happen. Zero here means the latch never even got to the gate.
     budget_zero_while_latched: u32,
+    /// 【P131a】Boundaries with an empty delay `$42D9` — i.e. boundaries whose frame body does
+    /// not jump from `$40B4` straight to the update group, so the bomber gate actually runs.
+    delay_zero_boundaries: u32,
+    /// 【P131a】Boundaries with an empty drop budget `$42DB`, counted on **every** boundary and
+    /// not only inside a latch run. On a forced band this is the byte that decides whether the
+    /// harness's own poked phase lands on an armed wave or on an empty one.
+    budget_zero_boundaries: u32,
+    /// 【P131a】The largest budget seen anywhere in the ride (0 means the wave was never armed
+    /// on this band at all).
+    budget_max_overall: u8,
+    /// 【P131a】The drop budget as the **next life opens** — read right after the boundary was
+    /// crossed, before that life spends a single bomb. This is the restart-time late entry's
+    /// store showing through: the domain's `late_entry_step` writes `$42DB` ← the last paddle
+    /// reading at `$40E1`, while the wave flip arms the same byte with `(difficulty + 1) * 4`.
+    /// So the value here says **which of the two armed the wave the life then rode**.
+    /// Min/max over every restart the ride made, so the reading does not depend on how many
+    /// lives the band happened to have; `None` with a `restarts_read` of 0 means never sampled.
+    budget_at_restart_min: Option<u8>,
+    /// 【P131a】See [`PerturbedRide::budget_at_restart_min`].
+    budget_at_restart_max: u8,
+    /// 【P131a】How many life crossings this ride read the budget at (3 lives → 2 restarts).
+    restarts_read: u32,
+    /// 【P131a】Boundaries carrying the exact conjunction the bomber reset needs: empty delay,
+    /// empty budget, nonzero phase. The domain's `frame_head_step` says the frame that follows
+    /// such a boundary falls through `$40BF` into `$40C9` — and `$40C9` is the only road to the
+    /// late entry that raises the difficulty. So this number and `difficulty_max` are supposed
+    /// to move together, and the pair is a law rather than a pin.
+    release_gate_boundaries: u32,
     /// 【P129a】The highest difficulty `$42E0` the ride ever saw, on **any** boundary. The late
     /// entry that raises it is reachable only through the bomber reset, so this is the ride's
     /// coverage claim about itself: 0 means the whole corpus was measured at difficulty zero.
@@ -1017,6 +1050,85 @@ impl PerturbedRide {
             busy_pages: self.busy_pages_compared,
             peak_bombers: self.max_bombers,
             peak_bombs: self.max_bombs,
+        }
+    }
+}
+
+/// The two inputs to the `$40C9` bomber reset folded over a whole ride, plus the byte that
+/// decides whether the reset is allowed to run at all.
+///
+/// 【P131a】P129a ended at "the drop budget `$42DB` never bottoms out", which left two suspects
+/// standing: the frame head reads the delay `$42D9` *before* it ever looks at the budget, so a
+/// delay that is always busy would hide an armed budget behind it and a ride could not tell
+/// "blocked at the delay" from "blocked at the budget". This shape separates them. Its last
+/// three fields then name **which writer** armed the budget, which is where the finding is.
+///
+/// Every field is read off the **machine** at boundary time, and `budget_at_restart` inside the
+/// life-crossing itself, before the new life spends a bomb — so none of them is handed to either
+/// side, and all of them are bytes the per-frame diff already compares.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct ReleaseGate {
+    /// Boundaries ridden. This is the same number the ride's frame-count pin asserts, so a gate
+    /// measured on a different trajectory cannot pass as this one.
+    frames: u32,
+    /// Boundaries whose next frame falls through the delay gate instead of jumping over the
+    /// whole update group. If this were small the budget count below would be unreadable: the
+    /// reset would be blocked upstream, and for a different reason than the one being claimed.
+    delay_zero: u32,
+    /// Boundaries where the budget had in fact emptied — the boundaries the reset was *permitted*
+    /// on. Zero here alongside a large [`ReleaseGate::delay_zero`] is the finding: the delay let
+    /// the frame head through and the budget was the only thing still in the way.
+    budget_zero: u32,
+    /// Highest budget the ride ever saw. `4` would say every wave was armed by the wave flip at
+    /// difficulty 0; anything larger names the other writer of that byte (see
+    /// [`ReleaseGate::budget_at_restart`]).
+    budget_max: u8,
+    /// Boundaries carrying the full conjunction the reset needs: empty delay, empty budget, live
+    /// phase byte. The prediction this makes about the *next* frame is the difficulty law asserted
+    /// by the const-only witness `the_bomber_reset_is_locked_by_the_drop_budget_not_by_the_delay`.
+    gate_permitted: u32,
+    /// Highest difficulty `$42E0` seen anywhere in the ride — the shadow of the late entry, which
+    /// only the reset can reach.
+    difficulty_max: u8,
+    /// The budget as the next life **opens**. Min and max over the ride's restarts collapse into
+    /// one field because every restart on all four bands read the same byte; `restarts_read` says
+    /// how many that was, and `None` means the ride never crossed a life boundary.
+    budget_at_restart: Option<u8>,
+    /// How many life crossings the budget was read at.
+    restarts_read: u32,
+}
+
+impl PerturbedRide {
+    /// 【P131a】The release gate this ride actually had.
+    fn release_gate(&self) -> ReleaseGate {
+        let budget_at_restart = match (self.budget_at_restart_min, self.budget_at_restart_max) {
+            (None, unseen_max) => {
+                assert_eq!(
+                    unseen_max, 0,
+                    "a ride read no restart yet its maximum restart budget is {unseen_max}: the \
+                     min and the max are folded from the same sample, so one of them is wired wrong"
+                );
+                None
+            }
+            (Some(low), high) => {
+                assert_eq!(
+                    low, high,
+                    "this ride's restarts armed the drop budget with two different values \
+                     ({low} then {high}) — the release gate's one-field claim stopped being true \
+                     and [`ReleaseGate`] has to become a range again"
+                );
+                Some(high)
+            }
+        };
+        ReleaseGate {
+            frames: self.frames,
+            delay_zero: self.delay_zero_boundaries,
+            budget_zero: self.budget_zero_boundaries,
+            budget_max: self.budget_max_overall,
+            gate_permitted: self.release_gate_boundaries,
+            difficulty_max: self.difficulty_max,
+            budget_at_restart,
+            restarts_read: self.restarts_read,
         }
     }
 }
@@ -1346,6 +1458,73 @@ const DIFFICULTY_MAX_BOMBER_291B: u8 = 0;
 const BUSY_PAGES_BOMBER_8ACE: u32 = 3_842;
 const BUSY_PAGES_BOMBER_291B: u32 = 2_814;
 
+/// 【measured · P131a】The budget every life restart armed the wave with, on every restart of
+/// every band: `$34`, i.e. exactly what the domain's own paddle normalisation returns for a
+/// paddle line that reads discharged on the first sample (`read_paddle_value(0)`). Named instead
+/// of written inline because the question this batch answers is **who** wrote that byte.
+const NEUTRAL_PADDLE_BUDGET: u8 = 52;
+
+/// 【P131a】What the two release gates looked like on the four bands this file rides, folded off
+/// the same trajectories the frame-count pins above already fix — `frames` *is* one of those
+/// pinned counts, not a fifth ride.
+///
+/// All four agree, and the agreement is the batch:
+///
+/// - **the delay is not the blocker.** Between 98.5% (quiet) and 99.8% (forced) of boundaries
+///   had an empty delay `$42D9`, so the frame head fell through `$40B4` and reached the bomber
+///   gate almost every frame;
+/// - **the budget is the blocker.** Across 33,869 ridden boundaries — the four bands added —
+///   `$42DB` was empty **zero** times, so `$40C9` was never permitted, `gate_permitted` is 0 and
+///   `difficulty_max` is 0 exactly as the reset shadow says it must be;
+/// - **the armer is the restart tail, not the wave flip.** Every one of the ride's 18 life
+///   crossings opened the next life with `$34` in the budget, while the wave flip arms the same
+///   byte with `(difficulty + 1) * 4` = 4 at difficulty 0 — which is still what a *first* life
+///   latches at (both quiet shapes say `budget_at_latch: 4`).
+const GATE_QUIET_8ACE: ReleaseGate = ReleaseGate {
+    frames: FRAMES_8ACE,
+    delay_zero: 11_961,
+    budget_zero: 0,
+    budget_max: NEUTRAL_PADDLE_BUDGET,
+    gate_permitted: 0,
+    difficulty_max: 0,
+    budget_at_restart: Some(NEUTRAL_PADDLE_BUDGET),
+    restarts_read: 2,
+};
+/// 【P131a】The second world, same shape: see [`GATE_QUIET_8ACE`].
+const GATE_QUIET_291B: ReleaseGate = ReleaseGate {
+    frames: FRAMES_291B,
+    delay_zero: 11_556,
+    budget_zero: 0,
+    budget_max: NEUTRAL_PADDLE_BUDGET,
+    gate_permitted: 0,
+    difficulty_max: 0,
+    budget_at_restart: Some(NEUTRAL_PADDLE_BUDGET),
+    restarts_read: 2,
+};
+/// 【P131a】The lever bands, where the harness hands the phase byte to both sides — and the gate
+/// still never opens, because the harness never touches the budget. See [`GATE_QUIET_8ACE`].
+const GATE_FORCED_8ACE: ReleaseGate = ReleaseGate {
+    frames: FRAMES_BOMBER_8ACE,
+    delay_zero: 5_550,
+    budget_zero: 0,
+    budget_max: NEUTRAL_PADDLE_BUDGET,
+    gate_permitted: 0,
+    difficulty_max: DIFFICULTY_MAX_BOMBER_8ACE,
+    budget_at_restart: Some(NEUTRAL_PADDLE_BUDGET),
+    restarts_read: 7,
+};
+/// 【P131a】See [`GATE_FORCED_8ACE`].
+const GATE_FORCED_291B: ReleaseGate = ReleaseGate {
+    frames: FRAMES_BOMBER_291B,
+    delay_zero: 4_414,
+    budget_zero: 0,
+    budget_max: NEUTRAL_PADDLE_BUDGET,
+    gate_permitted: 0,
+    difficulty_max: DIFFICULTY_MAX_BOMBER_291B,
+    budget_at_restart: Some(NEUTRAL_PADDLE_BUDGET),
+    restarts_read: 7,
+};
+
 /// Widen the three reached branches into the ten-slot floor table the band contract wants.
 const fn spray_floors(reached: [(usize, u32); 3]) -> [(usize, u32); N_TARGETS] {
     let mut out = [(0usize, 0u32); N_TARGETS];
@@ -1437,6 +1616,14 @@ fn perturbed_pair_ride(band: &Band, mispark: bool) -> PerturbedRide {
             frame = cross_the_boundary(
                 &mut m, &mut game, &mut latch, &mut state, frame, seed, &mut tap,
             );
+            // 【P131a】The budget as the new life opens — before it spends a bomb.
+            let at_restart = m.peek(BOMB_DROP_BUDGET);
+            out.budget_at_restart_min = match out.budget_at_restart_min {
+                None => Some(at_restart),
+                Some(low) => Some(low.min(at_restart)),
+            };
+            out.budget_at_restart_max = out.budget_at_restart_max.max(at_restart);
+            out.restarts_read += 1;
         }
     }
     out.targets_seen = out.fired.iter().filter(|&&hits| hits > 0).count();
@@ -1487,6 +1674,22 @@ fn perturb_one_life(
         // hands off the byte: start, run length, and — the part no ride has ever watched —
         // the game clearing its own phase byte.
         let phase_byte = m.peek(BOMBER_PHASE);
+        // 【P131a】Both release-gate inputs, sampled unconditionally — the forced bands included.
+        // On a forced band `phase_byte` is the byte the harness itself just armed, which is
+        // exactly what that band's frame head is about to read, so the conjunction below is a
+        // prediction about the next frame rather than a report about the last one.
+        let delay = m.peek(DELAY_COUNTER);
+        let budget = m.peek(BOMB_DROP_BUDGET);
+        out.budget_max_overall = out.budget_max_overall.max(budget);
+        if delay == 0 {
+            out.delay_zero_boundaries += 1;
+        }
+        if budget == 0 {
+            out.budget_zero_boundaries += 1;
+        }
+        if delay == 0 && budget == 0 && phase_byte != 0 {
+            out.release_gate_boundaries += 1;
+        }
         if !poked {
             if phase_byte != 0 {
                 out.natural_phase += 1;
@@ -1686,7 +1889,7 @@ fn the_perturbed_pair_rides_the_full_frame_contract() {
     assert_eq!(
         (ride.pokes, ride.survived, ride.clobbered),
         SHAPE_8ACE_P119A,
-        "the 0x8ACE latch shape moved: {} parked / {} survived a frame / {} taken over,          pinned {SHAPE_8ACE_P119A:?}",
+        "the 0x8ACE latch shape moved: {} parked / {} survived a frame / {} taken over, pinned {SHAPE_8ACE_P119A:?}",
         ride.pokes,
         ride.survived,
         ride.clobbered,
@@ -1696,7 +1899,16 @@ fn the_perturbed_pair_rides_the_full_frame_contract() {
     assert_eq!(
         ride.wave_shape(),
         QUIET_WAVE_8ACE,
-        "the quiet 0x8ACE band's wave shape moved; pinned {QUIET_WAVE_8ACE:?}. A peak of 0x64          means the game's own wave-progress block at `$4118-$411D` ran without any help from          the harness, so a change here is a change in when the game starts a wave."
+        "the quiet 0x8ACE band's wave shape moved; pinned {QUIET_WAVE_8ACE:?}. A peak of 0x64 means the game's own wave-progress block at          `$4118-$411D` ran without any help from the harness, so a change here is a change in when the game starts a wave."
+    );
+
+    // 【P131a】The release gate joins the pins. This ride is the evidence that the *delay* is not
+    // what keeps the bomber reset closed: it stood open on 11,961 of these 12,142 boundaries and
+    // the reset still was never permitted, because the drop budget never emptied.
+    assert_eq!(
+        ride.release_gate(),
+        GATE_QUIET_8ACE,
+        "the quiet 0x8ACE release gate moved; pinned {GATE_QUIET_8ACE:?}. A nonzero budget_zero or gate_permitted here would be a bomber reset that finally fired, and every difficulty-0 reading in this file would need re-measuring."
     );
 }
 
@@ -1748,6 +1960,14 @@ fn a_second_trajectory_rides_the_perturbed_pair_too() {
         ride.fired, HITS_8ACE_P119A,
         "the second trajectory produced the 0x8ACE census exactly — either the seed stopped \
          reaching the world or one of the two censuses was copied"
+    );
+
+    // 【P131a】The gate on the second world: same verdict, different trajectory — 11,556 open
+    // delay boundaries, zero permitted resets, and the next life armed with the paddle reading.
+    assert_eq!(
+        ride.release_gate(),
+        GATE_QUIET_291B,
+        "the quiet 0x291B release gate moved; pinned {GATE_QUIET_291B:?}"
     );
 }
 
@@ -2104,6 +2324,15 @@ fn the_bomber_phase_opens_the_branches_no_bot_reaches() {
          (pinned {BUSY_PAGES_BOMBER_8ACE})",
         eight.busy_pages_compared,
     );
+
+    // 【P131a】On the lever band the harness hands out the phase byte and never touches the
+    // budget, and the gate stays shut for exactly the same reason: 5,550 open delay boundaries,
+    // zero boundaries with an empty budget, zero permitted resets.
+    assert_eq!(
+        eight.release_gate(),
+        GATE_FORCED_8ACE,
+        "the forced 0x8ACE release gate moved; pinned {GATE_FORCED_8ACE:?}. A permitted reset here would mean forcing the phase byte was enough after all, and P129a's budget verdict was the wrong half of the story."
+    );
     assert!(
         eight.targets_seen == N_TARGETS,
         "the lever was supposed to open every branch; {} of {N_TARGETS} were reached",
@@ -2156,6 +2385,13 @@ fn the_bomber_phase_opens_the_branches_no_bot_reaches() {
         other.busy_pages_compared, BUSY_PAGES_BOMBER_291B,
         "the busy-page count moved on 0x291B: {} (pinned {BUSY_PAGES_BOMBER_291B})",
         other.busy_pages_compared,
+    );
+
+    // 【P131a】And on its second world.
+    assert_eq!(
+        other.release_gate(),
+        GATE_FORCED_291B,
+        "the forced 0x291B release gate moved; pinned {GATE_FORCED_291B:?}"
     );
     assert_eq!(
         other.targets_seen, N_TARGETS,
@@ -2319,4 +2555,107 @@ fn a_self_earned_phase_is_a_latch_that_never_releases() {
         "some band in this file finally reached the bomber reset — re-read the difficulty-0 \
          corpus claim in the §5-A debt list before trusting any pinned census"
     );
+}
+
+/// 【P131a】The const-only witness: the bomber reset is locked by the **drop budget**, and the
+/// delay standing in front of it is innocent.
+///
+/// Read the four gate shapes as one claim. Before the frame head will run the bomber reset it asks
+/// two questions — is the delay empty, and is the drop budget empty — and 【P129a】could only
+/// answer "the budget never empties", leaving the first question unasked. Both are answered here on
+/// all four bands: the delay was empty on at least 98% of every band's boundaries, the budget was
+/// empty on none of the 33,869 boundaries ridden, and the conjunction the reset needs never held.
+///
+/// The second half is where the mechanism is. The byte keeping the lock is not a difficulty number:
+/// it is the **paddle reading** the restart tail stores into the budget — the last `read_paddle`
+/// result of the restart's calibration, `$34` for a paddle line that reads discharged — while the
+/// wave flip arms the same byte with `(difficulty + 1) * 4`, which is 4 at difficulty 0 and is still
+/// what a *first* life latches at. So how many bombs a life must drop before its wave may end is
+/// set by the input model rather than by the difficulty curve. That is a faithful copy of the
+/// machine, and it is also the honest reason this whole corpus contains exactly one difficulty.
+///
+/// What this does **not** prove: that a real Apple II hands the game the same value. The emulator's
+/// paddle line reads discharged on the first sample and the domain inherits whatever its input model
+/// says; nothing here was measured against hardware. And no band in this file has ever *opened* the
+/// gate — the difficulty law at the end of the loop is written for the first ride that does, and is
+/// right now unexercised.
+#[test]
+fn the_bomber_reset_is_locked_by_the_drop_budget_not_by_the_delay() {
+    /// What the wave flip arms the budget with at difficulty 0: `(difficulty + 1) * 4`.
+    const WAVE_FLIP_ARMING: u8 = 4;
+    // The pinned literal above is the domain's own normalisation, not a number this file invented.
+    assert_eq!(
+        NEUTRAL_PADDLE_BUDGET,
+        read_paddle_value(0),
+        "the budget the restarts armed is no longer what read_paddle returns for a discharged \
+         paddle line — either the normalisation moved or the restart tail stopped storing the \
+         paddle reading, and the attribution this test is named after is void either way"
+    );
+    for (label, gate) in [
+        ("quiet 0x8ACE", GATE_QUIET_8ACE),
+        ("quiet 0x291B", GATE_QUIET_291B),
+        ("forced 0x8ACE", GATE_FORCED_8ACE),
+        ("forced 0x291B", GATE_FORCED_291B),
+    ] {
+        // 1 · The delay gate stands open nearly all the time, so it cannot be the blocker.
+        assert!(
+            gate.delay_zero * 10 >= gate.frames * 9,
+            "{label}: only {} of {} boundaries had an empty delay — the reset would be blocked \
+             upstream of the budget, and the attribution in this test's name is void",
+            gate.delay_zero,
+            gate.frames
+        );
+        // 2 · The budget is what blocks it: never empty anywhere in the corpus.
+        assert_eq!(
+            gate.budget_zero, 0,
+            "{label}: the drop budget emptied on {} boundaries — that is a permitted bomber \
+             reset, so P128a's latch-never-releases finding and every difficulty-0 reading in \
+             this file need re-measuring",
+            gate.budget_zero
+        );
+        // 3 · And the conjunction the reset actually reads never held either.
+        assert_eq!(
+            gate.gate_permitted, 0,
+            "{label}: {} boundaries carried empty delay, empty budget and a live phase byte — the \
+             frame head should have run the reset on each of them, so the difficulty law at the \
+             end of this loop has something to say about it",
+            gate.gate_permitted
+        );
+        // 4 · Who armed the budget the life then rode.
+        let armed = gate.budget_at_restart.expect(
+            "every band in this file rides more than one life, so a ride that read no restart \
+             boundary has stopped crossing lives and can say nothing about who arms the budget",
+        );
+        assert_ne!(
+            armed, WAVE_FLIP_ARMING,
+            "{label}: the next life opened on the wave flip's own arming value, so the paddle \
+             store at the end of the restart tail is no longer the writer that wins"
+        );
+        assert_eq!(
+            armed, NEUTRAL_PADDLE_BUDGET,
+            "{label}: the next life opened with {armed} in the budget instead of the neutral \
+             paddle reading {NEUTRAL_PADDLE_BUDGET} — a third writer of that byte has appeared"
+        );
+        // 5 · Nothing in the ride outgrew the arming it was handed.
+        assert_eq!(
+            gate.budget_max, NEUTRAL_PADDLE_BUDGET,
+            "{label}: the budget peaked at {}, outside both known armers ({WAVE_FLIP_ARMING} from \
+             the wave flip at difficulty 0, {NEUTRAL_PADDLE_BUDGET} from the restart's paddle \
+             store) — difficulty_max is {} and a nonzero there would explain a larger arming",
+            gate.budget_max, gate.difficulty_max
+        );
+        // 6 · The law: a permitted reset raises the difficulty, because the reset falls through
+        // into the late entry and nothing else writes that byte. One masking case exists — the
+        // restart itself zeroes the difficulty — so a gate landing in a life's final frame loses
+        // its rise along with the life, which is what `restarts_read` licenses here.
+        if gate.gate_permitted != 0 {
+            assert!(
+                gate.difficulty_max != 0 || gate.restarts_read != 0,
+                "{label}: {} boundaries permitted the bomber reset, yet the difficulty never left \
+                 0 and the ride never restarted — the model's reset-to-late-entry chain is not \
+                 the machine's chain",
+                gate.gate_permitted
+            );
+        }
+    }
 }
