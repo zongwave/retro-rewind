@@ -1258,13 +1258,13 @@ fn board_ride_from_seed(seed: u16, cap: u32) -> (u32, u16, usize) {
     panic!("seed {seed:#06x}: the board never left MAIN within {cap} frames");
 }
 
-/// Four foreign power-on words, each ridden to **its own** game over.
+/// Five foreign power-on words, each ridden to **its own** game over.
 ///
 /// What this buys over the boot-word ride is not more frames: it is evidence that
 /// the whole-game agreement comes from the model rather than from one lucky
 /// trajectory. Each case re-runs the boot-word ride's four axes from a different
 /// `$42E4/$42E5`, and the games are visibly different games — the exits land 2,426
-/// / 3,772 / 5,068 / 5,446 frames after the opening, against the boot word's 5,128
+/// / 3,772 / 5,068 / 5,446 / 6,706 frames after the opening, against the boot word's 5,128
 /// ([`the_board_ride_holds_through_the_whole_game`]), which is also what keeps
 /// this test honest: if the word did not reach the draws, all four numbers would
 /// be the same number and the last assertion below would fail.
@@ -1277,26 +1277,38 @@ fn board_ride_from_seed(seed: u16, cap: u32) -> (u32, u16, usize) {
 /// It now rides to its own game over, so it stays in the gate as a regression
 /// witness for that reading.
 ///
+/// The `$A5A5` case is the fifth for the same reason: under P95c it rode 3,478
+/// frames and then broke the **field** axis on a shrapnel spawn (`rng_state` and
+/// four fragments' motion plus one slot's `old_*` mirrors at once). P95d read it
+/// as `$5491` reusing zero page `$87`: `$5498` parks the fragment's column there,
+/// `$54B5` overwrites it with the dx of the first para that passes the `CMP #$02`
+/// column gate, and nothing reloads it, so every later record in the same call is
+/// measured against a stale 0/1 (`shrapnel_hits_para` and its `$A5A5` pin test).
+/// It now rides to its own game over at frame 6,706 -- the longest ride here, and
+/// 573,357 page bytes touched -- so it witnesses both the stale-register reading
+/// and the fact that a *spawn* disagreement, not an integration one, was all it was.
+///
 /// The word itself is not re-pinned here —
 /// `the_opening_frame_steps_the_rng_word_by_a_fixed_amount` owns that, together
 /// with the fact that the opening **boundary** is word-independent (identical
 /// fields, page and text cells for every word). What is pinned here is the whole
 /// game that follows.
 #[test]
-fn the_board_ride_holds_for_four_foreign_power_on_seeds() {
+fn the_board_ride_holds_for_five_foreign_power_on_seeds() {
     /// `(word, the frame the board leaves MAIN)`, both measured.
-    const CASES: [(u16, u32); 4] = [
+    const CASES: [(u16, u32); 5] = [
         (0x0001, 5_446),
         (0x1234, 3_772),
         (0x291b, 5_068),
         (0x8ACE, 2_426),
+        (0xA5A5, 6_706),
     ];
     /// The boot word's own length, owned by the ride above; used only to state
     /// that these seeds are not that run repeated.
     const BOOT_WORD_GAME_OVER: u32 = 5_128;
     let mut exits = Vec::new();
     for (seed, measured_exit) in CASES {
-        let (frames, pc, touched) = board_ride_from_seed(seed, 6_200);
+        let (frames, pc, touched) = board_ride_from_seed(seed, 8_000);
         assert_eq!(
             pc, RIDE_GAME_OVER_PC,
             "seed {seed:#06x}: the ride ended somewhere other than the game-over path"
@@ -1329,38 +1341,10 @@ fn the_power_on_word_sweep_reports_its_own_lengths() {
     }
 }
 
-/// Registered residue, found by [`the_power_on_word_sweep_finds_the_next_break`].
-///
-/// Word `$A5A5` rides **3,478 frames** of whole-game agreement and then breaks the
-/// **field** axis at frame 3479, on the same frame as the RNG: `rng_state`
-/// `domain=9606 / machine=43437`, and shrapnel slots 3, 4, 6 and 12 disagree in
-/// `x_pixel_x8`/`x_velocity`/`y`/`y_velocity`/`color`, with slot 12 also disagreeing
-/// in its four `old_*` mirrors (`domain 0/9/63/1`, `machine 7/38/37/0`).
-///
-/// That shape is a spawn, not an integration: the `old_*` mirrors are what a spawn
-/// copies in, so the two sides did not agree about which slot a burst went into,
-/// and `color` plus the RNG step count are the two readings a different number of
-/// `JSR $5BB8`/RNG steps would leave behind. Slots 3/4/6 keep identical `old_*` and
-/// differ only downstream of that, which is why the page axis never got to speak:
-/// the field assert runs first.
-///
-/// The test does not assert anything of its own - it rides the word and lets the
-/// in-ride panic carry the attribution. Registered rather than fixed, so the sweep
-/// can keep sweeping: see the P94b handling of `$291B` for the same bookkeeping
-/// (that one was root-caused and then folded back into the gate as a fourth case).
-#[test]
-#[ignore = "registered residue: word $A5A5 breaks the field axis at frame 3479"]
-fn the_word_a5a5_breaks_the_ride_at_frame_3479() {
-    let (frames, pc, touched) = board_ride_from_seed(0xa5a5, 6_200);
-    // Reached only if the residue is fixed underneath this test; the numbers are
-    // printed so the fixer can fold the word into the gate with a measured exit.
-    println!("word $A5a5 rode to {frames} at {pc:#06x}, {touched} page bytes touched");
-}
-
 /// The residue hunt: the same whole-game ride over a wider spread of power-on
 /// words, reported instead of asserted.
 ///
-/// The gate ([`the_board_ride_holds_for_four_foreign_power_on_seeds`]) is a
+/// The gate ([`the_board_ride_holds_for_five_foreign_power_on_seeds`]) is a
 /// witness: the first word that breaks must stop the run. That is the wrong
 /// shape for a **hunt**, where one bad word would hide every word behind it, so
 /// each word is ridden inside [`std::panic::catch_unwind`] and its first
@@ -1386,7 +1370,7 @@ fn the_power_on_word_sweep_finds_the_next_break() {
     std::panic::set_hook(Box::new(|_| {}));
     let mut broke = Vec::new();
     for seed in WORDS {
-        let outcome = std::panic::catch_unwind(|| board_ride_from_seed(seed, 6_200));
+        let outcome = std::panic::catch_unwind(|| board_ride_from_seed(seed, 8_000));
         match outcome {
             Ok((frames, pc, touched)) => println!(
                 "word {seed:#06x}: rode to {frames} at {pc:#06x}, {touched} page bytes touched"

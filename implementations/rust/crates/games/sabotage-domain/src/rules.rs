@@ -367,7 +367,11 @@ pub enum ShrapnelParaHit {
 ///
 /// Window arithmetic (all 8-bit wrapping):
 /// - slot gates: `status != 0` and `old_status != 0`;
-/// - `dx = para.x - shrapnel.x_column` must be 0 or 1;
+/// - `dx = para.x - column` must be 0 or 1, where `column` starts at
+///   `shrapnel.x_column` but becomes the **previous passing record's `dx`**
+///   from the first gate pass onwards (`$87` is scratch: `$5498` seeds it,
+///   `$54B5` overwrites it, nothing reloads it). This is a machine quirk, not
+///   a modelling shortcut, and it is what makes the scan order-dependent;
 /// - `dy = shrapnel.y - para.old_y`: a chute para (`old_status` bit 7
 ///   clear) windows `[0, 9] ∪ [$FC, $FF]`, a free-falling para (`old_status`
 ///   bit 7 set) only `[0, 9]` (negative `dy` wraps to `>= $FB` and fails
@@ -401,14 +405,25 @@ pub fn shrapnel_hits_para(
     paras: &[Para; PARA_SLOTS],
     frag_bitmap: &[u8; 10],
 ) -> Option<ShrapnelParaHit> {
+    // `$5498` parks the fragment's column in `$87`, and `$54B5` overwrites that
+    // same zero page with the dx of the first record that passes the column gate.
+    // Nothing reloads it, so every **later** record in this call is measured
+    // against that stale 0/1 instead of the fragment's column: a record that is
+    // really within one column of the fragment is skipped once an earlier record
+    // has already passed the gate. Pinned by the `$A5A5` frame-3479 case in the
+    // tests below, which is the answer the machine gives and no per-record
+    // recompute can produce.
+    let mut column = shrapnel.x_column;
     for (slot, para) in paras.iter().enumerate() {
         if para.status == 0 || para.old_status == 0 {
             continue;
         }
-        let dx = para.x.wrapping_sub(shrapnel.x_column);
+        let dx = para.x.wrapping_sub(column);
         if dx >= 2 {
             continue;
         }
+        // `$54B5 STA $87`: the register now holds dx, not the fragment column.
+        column = dx;
         let dy = shrapnel.y.wrapping_sub(para.old_y);
         let (xrow, yrow) = if para.old_status & 0x80 != 0 {
             if dy >= 10 {
@@ -1033,6 +1048,53 @@ mod tests {
         assert_eq!(
             shrapnel_hits_para(&shrp, &paras, &bitmap),
             Some(ShrapnelParaHit::ChutePop { slot: 1 })
+        );
+    }
+
+    #[test]
+    fn a_para_that_passes_the_column_gate_steals_the_column_from_the_records_behind_it() {
+        // Machine evidence: word `$A5A5`, frame 3479, the `$52EE` update pass at
+        // cursor `$52E5 = $04`. The fragment in slot 13's burst sits at column
+        // `$07`, row `$3d`; the para table at that instant read
+        // `$436D..$4371` = status, old_status, x, y, old_y.
+        //
+        // 证了什么: `$5498` parks the fragment column in `$87`, and `$54B5`
+        // re-parks the *dx of the first record that passed the `CMP #$02` gate*
+        // there. Para 0 passes the gate with dx = 0 and only then fails the dy
+        // window, but the store has already happened, so para 2 -- one column
+        // away from the fragment, with a real clash in its window -- is measured
+        // against the stale 0 and skipped. The machine answers **no hit** here.
+        // 没证什么: not the burst's slot allocation or the fragment bitmap (the
+        // window bytes below are the machine's own `$76..$7F` read, byte for
+        // byte); not the `$5552` flier sibling, which may share this quirk and
+        // has not been measured.
+        let bits = [0x80, 0x80, 0x80, 0x8d, 0x80, 0x8e, 0x80, 0x8c, 0x80, 0x80];
+        let frag = Shrapnel {
+            status: 4,
+            x_pixel_x8: 0x33,
+            ..shrapnel(0x07, 0x3d)
+        };
+        let mut paras = [Para::default(); PARA_SLOTS];
+        paras[0] = para(0x7f, 0x7f, 0x07, 0x8e, 0x8d);
+        paras[1] = para(0x7f, 0x7f, 0x18, 0x79, 0x78);
+        paras[2] = para(0x87, 0x88, 0x08, 0x3f, 0x3c);
+        paras[3] = para(0x7f, 0x7f, 0x19, 0x64, 0x63);
+        // Arm A: the machine's answer for this exact frame.
+        assert_eq!(shrapnel_hits_para(&frag, &paras, &bits), None);
+        // Arm B: retire para 0 and the *same* para 2 clashes -- chute row 2,
+        // `bits[3] = $8d & $60AE+2 = $7f = $0d`. So the mechanism is the stale
+        // register, not "this fragment never hits".
+        paras[0] = Para::default();
+        assert_eq!(
+            shrapnel_hits_para(&frag, &paras, &bits),
+            Some(ShrapnelParaHit::ChutePop { slot: 2 })
+        );
+        // Arm C: the old_status gate at `$54AC` sits *before* the store, so a
+        // para that dies there leaves the fragment column intact for the rest.
+        paras[0] = para(0x7f, 0x00, 0x07, 0x8e, 0x8d);
+        assert_eq!(
+            shrapnel_hits_para(&frag, &paras, &bits),
+            Some(ShrapnelParaHit::ChutePop { slot: 2 })
         );
     }
 
