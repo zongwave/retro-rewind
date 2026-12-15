@@ -1,0 +1,68 @@
+# P27 反汇编摘录（走-share 层 archive crack.dsk，mem @ran 开局帧全内存 dump，disasm_mem.js）
+
+## $0B00 wave 生成例程（$09D0 写入处）
+$0B00  08  php 
+$0B01  8d d3 08  sta $08D3
+$0B04  8d e9 00  sta $00E9
+$0B07  8d cd 09  sta $09CD
+$0B0A  8d ce 09  sta $09CE
+$0B0D  8d cf 09  sta $09CF
+$0B10  8d d0 09  sta $09D0
+$0B13  a9 1f  lda $1F
+$0B15  8d d0 08  sta $08D0
+$0B18  8d d2 08  sta $08D2
+$0B1B  a9 ff  lda $FF
+$0B1D  8d c3 09  sta $09C3
+$0B20  ad 50 c0  lda $C050
+$0B23  ad 52 c0  lda $C052
+$0B26  ad 57 c0  lda $C057
+$0B29  ad 54 c0  lda $C054
+$0B2C  a9 40  lda $40
+$0B2E  85 e3  sta $E3
+$0B30  a9 08  lda $08
+$0B32  85 e8  sta $E8
+$0B34  a9 11  lda $11
+
+## $1209-$1260 右人形步进段（$09C8/$09C9 唯一写入两处）
+$1209  2c c4 09  bit $09C4
+$120C  70 10  bvs $10
+$120E  a9 40  lda $40
+$1210  0d c4 09  ora $09C4
+$1213  8d c4 09  sta $09C4
+$1216  20 52 12  jsr $1252
+$1219  a9 08  lda $08
+$121B  8d c9 09  sta $09C9
+$121E  ce c9 09  dec $09C9
+$1221  d0 0b  bne $0B
+$1223  a9 bf  lda $BF
+$1225  2d c4 09  and $09C4
+$1228  8d c4 09  sta $09C4
+$122B  4c ae 10  jmp $10AE
+$122E  ac c7 09  ldy $09C7
+$1231  b9 80 1e  lda $1E80
+$1234  8d c8 09  sta $09C8
+$1237  29 1f  and $1F
+$1239  8d de 08  sta $08DE
+$123C  2c c8 09  bit $09C8
+$123F  10 0b  bpl $0B
+$1241  50 06  bvc $06
+$1243  ce d0 08  dec $08D0
+$1246  4c 4c 12  jmp $124C
+$1249  ee d0 08  inc $08D0
+$124C  ce c7 09  dec $09C7
+$124F  4c de 10  jmp $10DE
+$1252  a4 4e  ldy $4E
+$1254  b9 00 1d  lda $1D00
+$1257  29 07  and $07
+$1259  a8  tay 
+$125A  b9 40 1e  lda $1E40
+$125D  8d c7 09  sta $09C7
+$1260  60  rts 
+
+## 开局帧关键字节（mem dump）
+09C0-09D3: 1a 00 03 80 c0 0c 6d 00 d2 01 00 00 04 80 00 00 00 19 1f 21
+08C0-08D3: ff ff 08 00 40 0b 8d 33 08 b9 00 08 8d e4 08 8d 1d 02 1e 00
+$08DE=
+12
+$1E80 步进表头 16B:
+d3d2d1d1d2d1d1d19394939291919191

@@ -639,3 +639,34 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
   `/tmp/swash/` 为 12-03 他机分析遗留，未触碰（原文件留待拥有者处置）。
 - **写域**：仅 HANDOFF-Swashbuckler.md + `workshop/evidence/p26_dsk_reexam_1215/README.md`；引擎零改动。
 - **提交**：sab_commit.sh —— 本段（HANDOFF + 证据说明）。
+
+## 15x. P27 解封捕获设施：archive crack.dsk 引导成功 + $09C8/$09C9 残值对齐（idle 26/28→28/28）✅（2026-12-15 本会话）
+- **接 §15u/#§15w 最大阻塞项（捕获设施）**：找到可引导的 golden 源盘 = 仓库 `archive/Swashbuckler_crack/Swashbuckler_crack).dsk`
+  （注意文件名带 `)`；sha256=852198e4…；`archive/.gitignore:10` 已 ignore，不入库）。4am crack 文本
+  （`archive/Swashbuckler_crack.txt`）确认 "disk boots and no patches are required"。
+- **引导 + 身份门三重命中（fresh capture 逐字节 == 归档 golden sha）**：copyn 到 /tmp/swashrun2 干净路径后
+  `SWASHBUCKLER_DSK=... node build-run.js src/swash_record.ts`（`--boundary 0a8f`）引导成功
+  （parked $1B49 + waitGameplay found=true）；D-move 口径锁定 **tape=["D"]（frame0 注入）**复现归档 dv 抓帧。
+  身份门：f0=70a14c2e…、f1=e6f65360…、f3=b42f7ba1…、f5/f11=a85f6d67…（dv*/dv2*.hires_fN.bin 逐字节同归档
+  golden，5 件抽查全命中）⇒ **archive crack.dsk 即 golden 源盘**，§15u 遗留 #1/#3 的"无镜像"阻塞解除。
+- **$09C8/$09C9 残值对齐（§15u 遗留 #1）——idle 26/28 → 28/28**：
+  - 反汇编（很全内存 dump `precap_mem.bin`，`node /tmp/.../disasm_mem.js`）：`$1234 STA $09C8` 唯一写入
+    （`$122E LDY $09C7 / $1231 LDA $1E80,Y`，`$1237 AND #$1F` 派生 $08DE=步长字节同源）；`$121B STA $09C9`
+    唯一写入（`$121E DEC / $1221 BNE` 段计时）。**两处均只写不读、不参与渲染/分支**。
+  - 24 份归档 golden 帧（idle+dv × f00..f11）确认 C8=210($D2)/C9=1($01)/C7=0 全程恒冻结（段未激活）。开局帧
+    09C0-09D3 行：`1a 00 03 80 c0 0c 6d 00 d2 01 00 00 04 80 00 00 00 19 1f 21`（C8=d2 C9=01 在列），$08DE=12。
+  - 改动：`js/game.js` makeWorld 初始化 `$09C8: 0→0xD2`、`$09C9: 0→0x01`（先例=$08DE 0x11→0x12 开局真值）。
+- **p26_compare.js 笔误修正（潜在缺陷清除）**：ZP_MAP `'09d0':'$09C9'` 错误 → 正确 `'09d0':'$09D0'`
+  （$09D0 是 wave 生成例程 $0B10 写入的场旗，JS 已在 r0ADF 建模 =0；原映射因两者当时皆 0 而对上，属假阳性匹配，
+  掩住了真实字段映射 —— 修正后 28 字段语义才正确）。正式对拍升级为 `p27_compare.js`（exit 0=PASS）。
+- **回归门全绿（game.js 改动后复跑）**：`_smoke` PASS hash=**a779d9c3**（未漂移——C8/C9 非渲染字段）、
+  `_flowsim` PASS（改动 3 处断言同 §15r）、`_fx` PASS、`_tone` [5,2]、`_bot` 27 runs 0 掉命；
+  `p27_compare.js`：**D-move renderHires 0/8192**（9 帧断言+3 稳定帧）+ **idle 28/28 全字段逐帧全等**（恒异字段无），
+  golden sha 与归档逐项吻合。
+- **遗留（§15u #3 低位生物贴脸钳位 e2e）**：捕获设施已解封，可构造"低位生物贴脸"黄金帧抓帧做 e2e（flowsim
+  已有单测，缺 golden 帧成对）；需构造贴脸场景另开会话做。
+- **证据归档**：`workshop/evidence/p27_c8c9_residue_1215/` = p27_compare.js（正式对拍）+ precap.ts（抓帧脚本）+
+  precap_mem.bin（全内存 48KB dump，sha256=72b30168…，反汇编原始输入）+ disasm_excerpts.txt（反汇编摘录，
+  转录与 mem.bin 逐字节核对一致）。
+- **写域**：`js/game.js`（2 行初值+注释）+ 本段 HANDOFF + p27 证据目录；archive crack.dsk 已 gitignore 不入库。
+- **提交**：sab_commit.sh —— game.js + p27 证据 4 件 + HANDOFF-Swashbuckler.md（本段）。
