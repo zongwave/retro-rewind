@@ -33,7 +33,6 @@ use crate::domain_survival_bot_tests::{
 use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
 use sabotage_domain::{DomainSnapshot, GunInput, LateEntryInput, RestartInput, RestartOutcome};
 
-const SEED: u16 = 0x8ACE;
 const LIFE3_FRAMES: u32 = 400;
 /// The late-entry latch measured at every boundary of this ride family
 /// (`domain_survival_bot_tests::cross_the_boundary` re-asserts it per crossing;
@@ -84,13 +83,11 @@ impl RideTap for Recorder {
     }
 }
 
-/// The ledger: ride 0x8ACE through two deaths with the machine, then replay
-/// the whole stream with no machine at all, byte-hashed against the ride.
-#[test]
-#[ignore = "long ride: three lives on the board, then the same three lives standalone"]
-fn the_three_life_ride_replays_with_no_machine() {
+/// One seed: ride through two deaths with the machine, then replay the whole
+/// stream with no machine at all, three axes hashed against the ride.
+fn three_lives_then_replay(seed: u16, floor1: u32, floor2: u32) {
     // ---- Phase A: the ride, machine-cross-checked every asserted frame.
-    let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(SEED);
+    let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(seed);
     // An un-stepped machine: the attract state and opening page the replay
     // starts from, as plain exported data.
     let attract: DomainSnapshot = m.domain_snapshot();
@@ -104,12 +101,12 @@ fn the_three_life_ride_replays_with_no_machine() {
         &mut history,
         &mut state,
         0,
-        SEED,
-        2_000,
+        seed,
+        floor1,
         12_000,
         &mut recorder,
     );
-    let frame = cross_the_boundary(&mut m, &mut game, &mut state, frame, SEED, &mut recorder);
+    let frame = cross_the_boundary(&mut m, &mut game, &mut state, frame, seed, &mut recorder);
     let (death2, frame) = bot_life_to_death(
         &mut m,
         &mut game,
@@ -117,14 +114,15 @@ fn the_three_life_ride_replays_with_no_machine() {
         &mut history,
         &mut state,
         frame,
-        SEED,
-        4_000,
-        40_000,
+        seed,
+        floor2,
+        60_000,
         &mut recorder,
     );
-    let mut frame = cross_the_boundary(&mut m, &mut game, &mut state, frame, SEED, &mut recorder);
+    let mut frame = cross_the_boundary(&mut m, &mut game, &mut state, frame, seed, &mut recorder);
+    let mut third_death: Option<u32> = None;
     for _ in 0..LIFE3_FRAMES {
-        if let Some(pc) = bot_ride_frame(
+        if bot_ride_frame(
             &mut m,
             &mut game,
             &mut latch,
@@ -132,8 +130,11 @@ fn the_three_life_ride_replays_with_no_machine() {
             &mut state,
             frame,
             &mut recorder,
-        ) {
-            panic!("seed {SEED:#06x}: life three died at frame {frame} ({pc:#06X})");
+        )
+        .is_some()
+        {
+            third_death = Some(frame);
+            break;
         }
         frame += 1;
     }
@@ -153,7 +154,7 @@ fn the_three_life_ride_replays_with_no_machine() {
     // the boot seed, through the domain's own opening constructor — so it
     // carries the authored text page too, and the recorded text truth has a
     // domain side to meet.
-    let mut replay = domain_opening_seeded(attract.high_score, SEED);
+    let mut replay = domain_opening_seeded(attract.high_score, seed);
     assert_eq!(
         replay.page().page(),
         opening_page.as_slice(),
@@ -218,13 +219,16 @@ fn the_three_life_ride_replays_with_no_machine() {
             );
         }
     }
-    assert_eq!(replays, 2, "the replay re-opened {} lives", replays);
-    assert!(
-        !replay.snapshot().restart_pending,
-        "the replayed session waits where the ridden one did not"
+    assert_eq!(
+        replays, 2,
+        "seed {seed:#06x}: the replay re-opened {} lives",
+        replays
     );
     println!(
-        "seed {SEED:#06x}: rode deaths at {death1}/{death2}; replayed {} frame boundaries with no machine, {} restarts, final score {:?}",
+        "seed {seed:#06x}: rode deaths at {death1}/{death2}{}; replayed {} frame boundaries with no machine, {} restarts, final score {:?}",
+        third_death
+            .map(|d| format!(", life three died at {d}"))
+            .unwrap_or_default(),
         recorder.frames.len(),
         replays,
         replay.snapshot().score
@@ -239,4 +243,19 @@ fn the_three_life_ride_replays_with_no_machine() {
         diffs.is_empty(),
         "the replay ended somewhere else: {diffs:?}"
     );
+}
+
+/// The ledger: two seeds, each ridden three lives on the board and replayed
+/// standalone. P102a: the replay is a property of the domain, not of one
+/// trajectory — 0x8ACE and 0x1234 die at different frames, under different
+/// bomber waves, and both replay.
+#[test]
+#[ignore = "long ride: three lives on the board for two seeds, then standalone"]
+fn the_three_life_ride_replays_with_no_machine() {
+    // Floors below the measured deaths (cumulative frames): 0x8ACE dies at
+    // 2,426 / 7,729, 0x1234 at 3,772 / 8,823 — a younger death would be a
+    // different world, and the recorded floors below would not hold.
+    for (seed, floor1, floor2) in [(0x8ACEu16, 2_000u32, 4_000u32), (0x1234, 3_000, 6_000)] {
+        three_lives_then_replay(seed, floor1, floor2);
+    }
 }

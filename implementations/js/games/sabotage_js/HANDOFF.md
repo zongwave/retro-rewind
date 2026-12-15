@@ -1,4 +1,11 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
+## P102a（本批）：独立复放成种子族——0x8ACE 与 0x1234 各三生命上板再无机器复放（8,129 / 9,223 边界，三轴同机器）
+- **动机**：P100a/P101a 的复放只钉 0x8ACE 一条轨迹。"域能自主演化"若是性质，就该在不同死亡时刻、不同轰炸波下都成立。
+- **证了什么**：复放体重构为 `three_lives_then_replay(seed,floor1,floor2)`，账本循环两种子：**0x1234 死 3,772/8,823（生命 2 跑 5,048 帧）**，录 9,223 个帧边界后无机器 `Game` 复放，HIRES 页哈希、960 格文本哈希、4 声音字节逐帧同机器，两次重开仍由域自发 `restart_pending` 触发；0x8ACE 重跑不变（死 2,426/7,729，8,129 边界）。账本 33.5s。死亡下限按实测钉死（cumulative 4_000/6_000，注释写明"更早的死就是别的世界"）。
+- **顺手**：生命 3 允许中途死亡（记录不炸——第三种子若死得早，流的末尾是带 latch 的 tick 帧，复放半靠 diff_fields 对齐 `restart_pending` 而不是硬断"不等重启"）。
+- **没证什么**：两种子仍是 5 个可骑种子中的 2 个；生命 3 在两种子都没死（400 帧内），第三段重启仍未复放过；off-screen 64 字节、FNV 粒度沿用 P101a 的没证清单。
+- **gate**：fmt OK、clippy 0、domain 377、semantic 487 passed / 19 ignored。
+- **下游**：评测文档独立运行验收条目；其余三种子复放；off-screen 入真值。
 ## P101a（本批）：录制流从页面一轴扩到**页+文本+声音三轴**——无机器复放 8,129 边界同时钉住 HIRES 页、960 文本格、4 声音字节
 - **动机**：P100a 的复放只对了 HIRES 页；文本/声音轴的机器真值没进录制流，"自主运行"的证据就只有一条轴。本批把 FrameTruth 扩成三轴，复放半同时踩三条线。
 - **改了什么**：骑乘 helper 的 `RideTap` 缝改收 `FrameTruth{page,text,sound}`（text=displayed_of 960 格，sound=[effect, step, mute gate $6CD7, rotor $6429]，取自 `sound_of(&DomainSnapshot)`——**只在骑乘断言过逐字节相等的边界给 truth**，死亡半帧仍是 None 的纪律不变）；`cross_the_boundary` 的重启帧同样给三轴真值。复放半构造函数从 `Game::new(attract,机器页)` 换成 `domain_opening_seeded(attract.high_score, seed)`——与骑乘会话**同一条构造路**（纯域代码+明数据），这样复放会话带上 authoring 文本页，文本真值才有域侧可会；并新增开局页断言（复放会话开在机器记录的那一页上，先过这关才进循环）。
