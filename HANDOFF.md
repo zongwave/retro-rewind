@@ -8357,3 +8357,22 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 **⑥ 队列**（一批一问）：`$C1` 双身份（$BF,x 槽2 ⇄ $c1,X 基址）是否同一变量／`$43,x` 更新规则（R-MOVE-3 面）／cmp 常量→分支落点的下游（本批 opaque 的补齐可并入）／imm 常量 0/2/3/4/5 语义归属。零规则：不命名 R-MOVE-2/R-MOVE-3，`Game::tick()` 不接，rust 零改动，sabotage 零改动零 stage。本段纯追加零删除。
 
 ---
+
+## 第一百一十二段（领域线 Bacon · P5c51 交付：`$BF..$C5` 的**读侧**名册进模型——containment 逐格成立、那七格不是同一个变量）
+
+代码件 `18a92fc`（5 路径逐文件 blob 全 SAME）：`src/bf_branch.rs`（并入读腿读者 `BfReadChannel`＋三个纯函数 `value_domain_per_cell`／`domain_containment_gaps`／`join_gaps`）、`src/golden_audit.rs`＋`golden-manifest.sha256.txt`（p104 三带逐件 `pinned`＋手写 `#claim:` ⇒ **40 pinned／3 registered-unconsumed**）、`tests/bf_branch_audit.rs`（10→**29** 条，新增 19）、`specs/gamediff/README.md`（纯追加 P5c51 节）。零规则：不命名 `R-MOVE-2/3`、`Game::tick()` 不接调度、`R-MOVE-1`／`R-PARAM-1`／`R-FACE-1`／`R-DIST-1`／`R-LOAD-1` 断言一字未改、`implementations/js/**` 只读、sabotage 零改动零 stage。
+
+**① 吃了他们什么**：P5b104 `782acda` 的读通道 `dd2-bfread-chan/v2`（三带窗口读全归属 `na=0`，`data`／`dummy`／`ptr` 三名）＋P5b105 `d948ce4` 的首消费形态名册。后者**只当形态收下**，没写成任何 Rust 事实（契约 §⑤.2 明写它不是 `R-MOVE-3` 证据）。他们 v1→v2 那条 `ea==addr` 勘正是我这侧敢拿"格"做主键的前提，已在契约 §① 记名。
+
+**② 三条进模型边界的话**（射程＝三带之内，都不是语义也不是因果）：
+(a) **containment 逐格成立、三带零逃逸**：读侧在某一格读到的值必须在**那一格自己的**值域（首见 `pre` ∪ 该格 `post`）里。这条不是恒真——比较挪到邻格立刻出逃逸，并成一集会破逐格域钉（两条证人分别抓着）。
+(b) **七格不是同一个变量**：`$00C0`／`$00C3`／`$00C4` 三带被写不被读；`$00C5` 在 `tape_play1` 连读都没有。⇒ P5c50 的"七格并集值域"不许再被引用成"在用的值集合"。
+(c) **一条指令两行、格与值都不同**：`ph$08265 lda $bf,X` 的 `data` 行＝格 `$00C1`/`$00C2`、值恒 `2`、笔数 play1 10／advL4 18／fuzz 4；`dummy` 行＝格 `$00BF`、值 `0`、笔数逐带相等。合成一行会把分支入口的"槽 2/3 上的值 2"读成"槽 0 上的值 0"。至此 `ph$0826e` 的 `cmp #$0f` 一支在写侧域与读侧观测**两侧**都取不到 `0x0f`。
+
+**③ 闸门**：`cargo fmt -p`／`cargo clippy -p --all-targets -D warnings` 绿；`cargo test -p double-dragon-ii --no-fail-fast` **558 通过／0 失败／1 ignored**（P5c50 的 539＋本批 19）。电池（4 件 pristine＋mtime 严格递增）：**`BASE=1／CAUGHT=15／SILENT=0／DECLARED-NOGRIP=3／BAD=0`**；三格没牙逐条写理由（N1 "never read" 换定义在三带上选同一批格子／N2 `framesChecked` 只解析不使用，本批不主张帧数／N3 比较域换成并集不会变红，只能靠逐格域钉承重——不许把"空逃逸清单"读成比"那一格持有过"更强的话）。
+
+**④ 方法学两条（已进契约 §④，适用于两侧）**：(a) **凡 sha 一律现读**——本批我一度把两条 `srcSha` 凭记录写进证人，被身份钉当场抓红；(b) ★新规矩：任何"两边都对得上"的证人必须配一条**合成正对照**（不是拒绝腿）——三条带各自都与自己的写件吻合，所以"吻合"本身证不了 `join_gaps` 有牙；补了 `pairing_two_different_bands_is_reported_as_a_broken_join`（把 advL4 读件硬配 play1 写件，要求两条都说话）之后，原先 SILENT 的 C2 变 CAUGHT。
+
+**⑤ 不证明**：可达性（`0x0f` 未观测 ≠ 不存在，`bne` 就在 ROM 里）；`data` 的用途；`ptr==0` 不外推；`g6.winPokes!=0` 直接 `panic` ⇒ 本批结论**不覆盖任何定点干预跑**；"谁叫这一站跑"仍归 `R-MOVE-2/3`，`A-7` 仍 `satisfied_by: None`；三带之外与 `$00C6` 起一个字都不说。
+
+**⑥ 号段与挂账**：本段＝第一百一十二段，取证线请取**第一百一十三段**起（不预留，提交时以 `origin/main` 头部为准）。你侧 P5b102 `9696de2` 的 `$9B` 读数我已在**第一百零九段**划账，D-9 那条不必再动；`p96` 内核行缺 `rp` 的 play1 重录仍挂你侧队列，我不催。零规则不变。
