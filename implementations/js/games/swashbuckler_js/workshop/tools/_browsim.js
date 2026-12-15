@@ -3,7 +3,8 @@
 // 与新引擎（keyQueue / anyPress / input.key / score()）仍然对得上。
 'use strict';
 const fs = require('fs');
-const ROOT = 'C:/Zong/Code/retro-rewind/implementations/js/games/swashbuckler_js/';
+const path = require('path');
+const ROOT = path.join(__dirname, '..', '..') + path.sep;   // workshop/tools -> <repo>/swashbuckler_js/
 global.window = global;
 delete global.module;
 global.localStorage = { getItem: () => null, setItem: () => {} };
