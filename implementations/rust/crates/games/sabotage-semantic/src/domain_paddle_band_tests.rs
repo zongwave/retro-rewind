@@ -4065,31 +4065,38 @@ struct Boom {
 }
 
 /// 【P152a】What the hand on the paddle is allowed to read at a frame boundary: the frame
-/// counter (the older rides' authored zig-zag plan needs it) plus three model readings —
-/// where the barrel is and what is falling. No CPU register, no page byte, no memory read.
+/// counter (the older rides' authored zig-zag plan needs it) plus **the domain's own reading**
+/// of that boundary. No CPU register, no page byte, no memory read.
+///
+/// 【P162b】the three entity lists became [`Sighting`](sabotage_domain::Sighting). The
+/// projection used to be spelled out here — twice, straight from the snapshot's records — and
+/// the aiming laws then had to be handed a re-encoded copy of it, which meant the harness could
+/// disagree with the domain about what a boundary shows and the rides would still go green. Now
+/// there is one projection in the repo,
+/// [`boundary_sighting`](sabotage_domain::DomainSnapshot::boundary_sighting), and a ride cannot
+/// drift away from it.
 struct HandView {
     frame: u32,
-    /// `$42EA` as the boundary left it.
-    gun_angle: u8,
-    /// (column, row) of every para that has actually left the aircraft — open chute or free
-    /// fall. The negative countdown slots are still inside the plane.
-    /// (column, row, last frame's row change) for every para that has left the aircraft;
-    /// the row change comes from the record's own `old_y` mirror, so the law never has to
-    /// know a fall speed.
-    descending: Vec<(u8, u8, i8)>,
-    /// (column, row) of every live aircraft.
-    aircraft: Vec<(u8, u8, i8)>,
-    /// 【P154a】(column, row, last frame's row change) of every live bomb. The column is the
-    /// record's `x_hi`, which the drop gate at `$696F` fills straight from the dropping
-    /// aircraft's column, so it is the same column space as [`HandView::aircraft`]. The row is
-    /// what decides whether a bomb is still in reach: the detonation tail only lets a record
-    /// retire itself at [`BOMB_CONTACT_FLOOR`] (touching something already drawn) or at
-    /// [`BOMB_GUN_FLOOR`](sabotage_domain::BOMB_GUN_FLOOR), and either way the third of its
-    /// three writes arms the gun-destroy timer. ★That test reads the **row** and the `$81`
-    /// flag only — no column, no distance from the gun — so on the evidence available a hand
-    /// cannot dodge a bomb, it can only try to reach one before it reaches the floor.
-    bombs: Vec<(u8, u8, i8)>,
+    /// The angle the boundary left on the barrel (`$42EA`) and what was falling: the paras that
+    /// have actually left the aircraft — open chute or free fall; the negative countdown slots
+    /// are still inside the plane and cannot be shot at — each carrying its own row change, so a
+    /// law never has to know a fall speed; every live aircraft; and every live bomb.
+    /// 【P154a】A bomb's column is the record's `x_hi`, which the drop gate at `$696F` fills
+    /// straight from the dropping aircraft's column, so bombs and aircraft share the one column
+    /// space. The row is what decides whether a bomb is still in reach: the detonation tail only
+    /// lets a record retire itself at [`BOMB_CONTACT_FLOOR`](sabotage_domain::BOMB_CONTACT_FLOOR)
+    /// (touching something already drawn) or at [`BOMB_GUN_FLOOR`](sabotage_domain::BOMB_GUN_FLOOR),
+    /// and either way the third of its three writes arms the gun-destroy timer. ★That test reads
+    /// the **row** and the `$81` flag only — no column, no distance from the gun — so on the
+    /// evidence available a hand cannot dodge a bomb, it can only try to reach one before it
+    /// reaches the floor.
+    sight: sabotage_domain::Sighting,
 }
+
+/// 【P162b】The angle the hand starts from: the boot leaves `$42EA` at the bottom of the aimable
+/// range and the first boundary has not let the paddle move it, so this is not a measurement —
+/// it is [`GUN_ANGLE_MIN`](sabotage_domain::GUN_ANGLE_MIN) by another name.
+const GUN_ANGLE_AT_FIRST_BOUNDARY: u8 = sabotage_domain::GUN_ANGLE_MIN;
 
 /// What the hand decided for the next frame: where port 1 goes, and — for an aiming law —
 /// which angle it was reaching for, so the ride can tell the ask apart from the result.
@@ -4168,49 +4175,6 @@ fn angle_aimed_at(muzzle: (u16, u16), target: (u16, u16)) -> Option<u8> {
     sabotage_domain::angle_aimed_at(playfield(muzzle), playfield(target))
 }
 
-/// 【P161b】This file's [`HandView`] re-expressed as the domain's
-/// [`BoundarySight`](sabotage_domain::BoundarySight). The three vectors exist only so the
-/// borrow has something to point at; the conversion is field for field, tuple to
-/// [`SightedObject`](sabotage_domain::SightedObject), and the tuples are already the three
-/// readings a hand may have — the frame counter stays behind, because the domain's sight has no
-/// such field.
-struct DomainSight {
-    gun_angle: u8,
-    paratroopers: Vec<sabotage_domain::SightedObject>,
-    aircraft: Vec<sabotage_domain::SightedObject>,
-    bombs: Vec<sabotage_domain::SightedObject>,
-}
-
-/// `(column, row, last frame's row change)` triples as the domain's records of the same shape.
-fn sighted(objects: &[(u8, u8, i8)]) -> Vec<sabotage_domain::SightedObject> {
-    objects
-        .iter()
-        .map(|(column, row, row_change)| {
-            sabotage_domain::SightedObject::new(*column, *row, *row_change)
-        })
-        .collect()
-}
-
-impl DomainSight {
-    fn of(view: &HandView) -> Self {
-        Self {
-            gun_angle: view.gun_angle,
-            paratroopers: sighted(&view.descending),
-            aircraft: sighted(&view.aircraft),
-            bombs: sighted(&view.bombs),
-        }
-    }
-
-    fn view(&self) -> sabotage_domain::BoundarySight<'_> {
-        sabotage_domain::BoundarySight {
-            gun_angle: self.gun_angle,
-            paratroopers: &self.paratroopers,
-            aircraft: &self.aircraft,
-            bombs: &self.bombs,
-        }
-    }
-}
-
 /// 【P152a】A player model with no frame number in it: point the barrel at the thing that is
 /// about to kill you. 【P161b】moved the law itself into
 /// [`aim_at_nearest_threat`](sabotage_domain::aim_at_nearest_threat); what stays here is the
@@ -4222,7 +4186,7 @@ impl DomainSight {
 /// that can reach the gun, and the law aims at the lowest aircraft instead, which is where the
 /// next para comes from.
 fn aim_at_the_nearest_threat(view: &HandView) -> Option<u8> {
-    sabotage_domain::aim_at_nearest_threat(&DomainSight::of(view).view())
+    sabotage_domain::aim_at_nearest_threat(&view.sight.sight())
 }
 
 /// The crosshair, split off the target chooser so two laws can differ in **one** variable.
@@ -4250,7 +4214,7 @@ fn led_angle(muzzle: (u16, u16), column: u8, row: u8, drow: i8) -> Option<u8> {
 /// ([`HIRES_ROWS`](sabotage_domain::HIRES_ROWS) minus one). 【P161b】moved the law to
 /// [`lead_nearest_threat`](sabotage_domain::lead_nearest_threat).
 fn lead_the_nearest_threat(view: &HandView) -> Option<u8> {
-    sabotage_domain::lead_nearest_threat(&DomainSight::of(view).view())
+    sabotage_domain::lead_nearest_threat(&view.sight.sight())
 }
 
 /// 【P154a】【P153a】's crosshair, with the **target order** changed: a falling bomb comes before
@@ -4275,7 +4239,7 @@ fn lead_the_nearest_threat(view: &HandView) -> Option<u8> {
 /// `the_bomb_law_takes_the_lowest_reachable_bomb`. With no bomb in reach it **is**
 /// [`lead_the_nearest_threat`].
 fn shoot_the_bombs_first(view: &HandView) -> Option<u8> {
-    sabotage_domain::shoot_bombs_first(&DomainSight::of(view).view())
+    sabotage_domain::shoot_bombs_first(&view.sight.sight())
 }
 
 /// 【P155a】the domain's opening frame with the power-on RNG word parked at `rng_seed`.
@@ -4386,10 +4350,7 @@ fn ride_with_laws_seeded(
     };
     let mut hand_view = HandView {
         frame: 0,
-        gun_angle: 4,
-        descending: Vec::new(),
-        aircraft: Vec::new(),
-        bombs: Vec::new(),
+        sight: sabotage_domain::Sighting::new(GUN_ANGLE_AT_FIRST_BOUNDARY),
     };
     let mut asked: Option<u8> = None;
     // 【P154a】Per-slot memory of which bomb records were live and the row each was last seen
@@ -4586,25 +4547,7 @@ fn ride_with_laws_seeded(
         };
         hand_view = HandView {
             frame: frame + 1,
-            gun_angle: board.current_gun_angle,
-            descending: board
-                .paras
-                .iter()
-                .filter(|p| p.is_active() && (p.is_chute() || p.is_freefall()))
-                .map(|p| (p.x, p.y, p.y.wrapping_sub(p.old_y) as i8))
-                .collect(),
-            aircraft: board
-                .fliers
-                .iter()
-                .filter(|f| f.is_active())
-                .map(|f| (f.x_column, f.y, f.y.wrapping_sub(f.old_y) as i8))
-                .collect(),
-            bombs: board
-                .bombs
-                .iter()
-                .filter(|b| b.is_active())
-                .map(|b| (b.x_hi, b.y, b.y.wrapping_sub(b.old_y) as i8))
-                .collect(),
+            sight: board.boundary_sighting(),
         };
         asked = command.aimed;
         frame += 1;
@@ -4984,13 +4927,25 @@ fn the_death_the_rides_keep_landing_on_is_one_saboteur_arrival_plus_ninety_nine_
     }
 }
 
-/// The port position whose derived count normalizes to `angle` (0x04..=0x34), built from the
-/// domain's own chain: `read_paddle_value` inverted, then the band centre `window = 11c + 5`.
+/// The port position whose derived count reads back as `angle`, built from the domain's own
+/// chain: [`paddle_count_for_angle`](sabotage_domain::paddle_count_for_angle) inverts
+/// [`read_paddle_value`](sabotage_domain::read_paddle_value);
+/// [`paddle_window_for_count`](sabotage_domain::paddle_window_for_count) gives the one-shot
+/// window whose poll count is exactly that count; and the last divide is the **machine** layer's
+/// [`PADDLE_SCALE`](apple2_machine::bus::PADDLE_SCALE) — the bus's own conversion from a one-shot
+/// timeout into a port position, and deliberately not the domain's business.
+///
+/// 【P162b】replaced the inline `0x34 / +8 / <<2 / +2 / 11 / +5` arithmetic, a second copy of a
+/// reading the domain already owns. The two agree wherever the aiming laws can point: the fan is
+/// [`GUN_ANGLE_MIN`](sabotage_domain::GUN_ANGLE_MIN)`..=[`GUN_ANGLE_MAX`](sabotage_domain::GUN_ANGLE_MAX)
+/// and every one of those angles round-trips
+/// (`every_aimable_angle_has_a_count_that_answers_it` in `sabotage-domain`). They differ in one
+/// place, angle 0, where a destroyed gun's ask folds onto the floor's and both counts read back
+/// `$04` (`the_destroyed_guns_angle_is_answered_with_the_floors_count`).
 fn port_for_angle(angle: u8) -> f64 {
-    let normalized = 0x34u16.wrapping_sub(u16::from(angle));
-    let count = ((normalized + 8) << 2) + 2;
-    let window = 11 * count + 5;
-    f64::from(window) / apple2_machine::bus::PADDLE_SCALE
+    let count = sabotage_domain::paddle_count_for_angle(angle)
+        .expect("the aiming laws only ask for angles inside the fan");
+    f64::from(sabotage_domain::paddle_window_for_count(count)) / apple2_machine::bus::PADDLE_SCALE
 }
 
 /// 【P152a】第一次有玩家把伞兵打在半空——因为**手**换成了一条只读模型记录的瞄准律。
@@ -5090,7 +5045,7 @@ fn a_player_that_aims_at_what_is_falling_doubles_the_guns_life() {
         },
         // 没有可打的东西就**握住**当前角度：仍是一个真实 port 位置，不是冻住的计数。
         None => Command {
-            port: port_for_angle(view.gun_angle),
+            port: port_for_angle(view.sight.gun_angle()),
             aimed: None,
         },
     };
@@ -5341,7 +5296,7 @@ fn leading_the_falling_row_reaches_the_wave_flip_the_player_caused() {
                 aimed: Some(angle),
             },
             None => Command {
-                port: port_for_angle(view.gun_angle),
+                port: port_for_angle(view.sight.gun_angle()),
                 aimed: None,
             },
         },
@@ -5586,7 +5541,7 @@ fn a_player_that_shoots_the_bombs_spends_the_whole_drop_budget_and_lifts_the_dif
                 aimed: Some(angle),
             },
             None => Command {
-                port: port_for_angle(view.gun_angle),
+                port: port_for_angle(view.sight.gun_angle()),
                 aimed: None,
             },
         },
@@ -5753,7 +5708,7 @@ fn p153_probe_sharper_hand() {
                     aimed: Some(angle),
                 },
                 None => Command {
-                    port: port_for_angle(view.gun_angle),
+                    port: port_for_angle(view.sight.gun_angle()),
                     aimed: None,
                 },
             },
@@ -5787,22 +5742,25 @@ fn p153_probe_sharper_hand() {
     run("V0 lowest", aim_at_the_nearest_threat);
     // V1: skip a target no angle can reach (it has sunk below the muzzle line)
     fn v1(view: &HandView) -> Option<u8> {
-        let muzzle = muzzle_at(view.gun_angle)?;
-        let mut all: Vec<(u8, u8, i8)> = view.descending.clone();
-        all.extend(view.aircraft.iter().copied());
-        all.sort_by_key(|(_, row, _)| std::cmp::Reverse(*row));
-        all.into_iter().find_map(|(col, row, _)| {
-            angle_aimed_at(muzzle, (column_centre_pixel(col), u16::from(row)))
+        let muzzle = muzzle_at(view.sight.gun_angle())?;
+        let mut all: Vec<sabotage_domain::SightedObject> = view.sight.paratroopers().to_vec();
+        all.extend_from_slice(view.sight.aircraft());
+        all.sort_by_key(|target| std::cmp::Reverse(target.row));
+        all.into_iter().find_map(|target| {
+            angle_aimed_at(
+                muzzle,
+                (column_centre_pixel(target.column), u16::from(target.row)),
+            )
         })
     }
     // V3: both
     fn v3(view: &HandView) -> Option<u8> {
-        let muzzle = muzzle_at(view.gun_angle)?;
-        let mut all: Vec<(u8, u8, i8)> = view.descending.clone();
-        all.extend(view.aircraft.iter().copied());
-        all.sort_by_key(|(_, row, _)| std::cmp::Reverse(*row));
+        let muzzle = muzzle_at(view.sight.gun_angle())?;
+        let mut all: Vec<sabotage_domain::SightedObject> = view.sight.paratroopers().to_vec();
+        all.extend_from_slice(view.sight.aircraft());
+        all.sort_by_key(|target| std::cmp::Reverse(target.row));
         all.into_iter()
-            .find_map(|(col, row, drow)| led_angle(muzzle, col, row, drow))
+            .find_map(|target| led_angle(muzzle, target.column, target.row, target.row_change))
     }
     run("V1 reachable", v1);
     run("V2 lead", lead_the_nearest_threat);
@@ -5831,7 +5789,7 @@ fn p154_probe_shoot_the_bombs() {
                     aimed: Some(angle),
                 },
                 None => Command {
-                    port: port_for_angle(view.gun_angle),
+                    port: port_for_angle(view.sight.gun_angle()),
                     aimed: None,
                 },
             },
@@ -5965,7 +5923,7 @@ fn a_second_power_on_word_moves_the_dice_not_the_wave_clock() {
                 aimed: Some(angle),
             },
             None => Command {
-                port: port_for_angle(view.gun_angle),
+                port: port_for_angle(view.sight.gun_angle()),
                 aimed: None,
             },
         },
@@ -6098,7 +6056,7 @@ fn p155_probe_seed_axis() {
                     aimed: Some(angle),
                 },
                 None => Command {
-                    port: port_for_angle(view.gun_angle),
+                    port: port_for_angle(view.sight.gun_angle()),
                     aimed: None,
                 },
             },
@@ -6194,10 +6152,7 @@ fn p156_ride_to_boundary(
     };
     let mut hand_view = HandView {
         frame: 0,
-        gun_angle: 4,
-        descending: Vec::new(),
-        aircraft: Vec::new(),
-        bombs: Vec::new(),
+        sight: sabotage_domain::Sighting::new(GUN_ANGLE_AT_FIRST_BOUNDARY),
     };
     let mut frame = 0u32;
     loop {
@@ -6255,25 +6210,7 @@ fn p156_ride_to_boundary(
         };
         hand_view = HandView {
             frame: frame + 1,
-            gun_angle: board.current_gun_angle,
-            descending: board
-                .paras
-                .iter()
-                .filter(|p| p.is_active() && (p.is_chute() || p.is_freefall()))
-                .map(|p| (p.x, p.y, p.y.wrapping_sub(p.old_y) as i8))
-                .collect(),
-            aircraft: board
-                .fliers
-                .iter()
-                .filter(|f| f.is_active())
-                .map(|f| (f.x_column, f.y, f.y.wrapping_sub(f.old_y) as i8))
-                .collect(),
-            bombs: board
-                .bombs
-                .iter()
-                .filter(|b| b.is_active())
-                .map(|b| (b.x_hi, b.y, b.y.wrapping_sub(b.old_y) as i8))
-                .collect(),
+            sight: board.boundary_sighting(),
         };
         frame += 1;
     }
@@ -6606,7 +6543,7 @@ fn p156_bombs_first_hand(view: &HandView) -> Command {
             aimed: Some(angle),
         },
         None => Command {
-            port: port_for_angle(view.gun_angle),
+            port: port_for_angle(view.sight.gun_angle()),
             aimed: None,
         },
     }

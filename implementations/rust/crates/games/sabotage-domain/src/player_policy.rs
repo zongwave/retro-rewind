@@ -738,6 +738,21 @@ mod tests {
         assert!(sight.paratroopers().is_empty());
         assert_eq!(sight.aim_with(lead_nearest_threat), None);
     }
+
+    #[test]
+    fn an_empty_reading_keeps_only_the_angle_it_was_built_with() {
+        // 【P162b】The constructor a front end uses before anything has been dropped: the angle
+        // survives, the three piles do not exist, and "empty" holds for the laws rather than
+        // only for the accessors that print it.
+        let sight = Sighting::new(GUN_ANGLE_MIN);
+        assert_eq!(sight.gun_angle(), GUN_ANGLE_MIN);
+        assert!(sight.paratroopers().is_empty());
+        assert!(sight.aircraft().is_empty());
+        assert!(sight.bombs().is_empty());
+        assert_eq!(sight.aim_with(aim_at_nearest_threat), None);
+        assert_eq!(sight.aim_with(lead_nearest_threat), None);
+        assert_eq!(sight.aim_with(shoot_bombs_first), None);
+    }
 }
 
 /// The row one record moved since **its own** previous frame, in the sign a law reads
@@ -763,6 +778,19 @@ pub struct Sighting {
 }
 
 impl Sighting {
+    /// 【P162b】A reading that sees nothing yet, at the angle the boundary left the barrel.
+    ///
+    /// A front end needs this before the first frame has run — nothing has been dropped, so the
+    /// only thing the boundary can hand on is the angle — and it should be able to build one
+    /// without reaching into these fields. The ride harness used to spell the same starting
+    /// state out of three empty vectors and the angle literal.
+    pub fn new(gun_angle: u8) -> Self {
+        Self {
+            gun_angle,
+            ..Self::default()
+        }
+    }
+
     /// The same reading as a borrow, which is what the laws of this module take.
     pub fn sight(&self) -> BoundarySight<'_> {
         BoundarySight {
