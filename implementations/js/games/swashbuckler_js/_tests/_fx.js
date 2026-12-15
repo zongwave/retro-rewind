@@ -124,4 +124,46 @@ function hash(w) { Swash.render(w, buf); return Swash.hash16(buf); }
   assert.notStrictEqual(hHit, hNo, '命中火花必须改变渲染结果');
 }
 
+
+// 9) P19b：偶数分击杀后新右人形立即占位——同侧尸体残影必须撤掉，且不能“尸体站起来”
+{
+  const w = live(); freeze(w); face(w, true); w.z.$09C0 = 1;   // 击杀后 score=2（偶数）→ $1854 只派右人形
+  w.z.$08DE = 0x12; distR(w, 8);
+  press(w, 'L');
+  assert.strictEqual(Swash.score(w), 2);
+  assert.strictEqual(w.z.$00E9 & 0xC0, 0x80, '新右人形已在场且未被标记击杀');
+  assert.strictEqual(w.fx.deathR, null, '新右人形占位时同侧尸体残影必须撤掉');
+  const stale = w.z.$08DE;
+  assert.ok(stale === A.R_DEAD1 || stale === A.R_DEAD2, '模拟层确实暂时继承尸体姿态（原机 $1854 不写 pose）');
+  const hStale = hash(w);
+  w.z.$08DE = A.R_WIND;
+  const hWind = hash(w);
+  assert.strictEqual(hStale, hWind, '渲染层必须把活体的 DEAD 姿态顶替成起手姿态');
+}
+
+// 10) P19b：双开时两侧尸体残影都清掉；左人形继承 L_DEAD2 时同样顶替
+{
+  const r = live(); freeze(r); face(r, true); r.z.$09C0 = 2;   // 击杀后 score=3 → 双开
+  r.z.$08DE = 0x12; distR(r, 8);
+  press(r, 'L');
+  assert.strictEqual(r.z.$00E9 & 0xC0, 0x80);
+  assert.strictEqual(r.z.$09CD & 0xC0, 0x80);
+  assert.strictEqual(r.fx.deathR, null, '双开：右残影清空');
+  assert.strictEqual(r.fx.deathL, null, '双开：左残影清空');
+  const hR = hash(r);
+  r.z.$08DE = A.R_WIND;
+  assert.strictEqual(hR, hash(r), '双开右活体不得画成尸体');
+
+  const l = live(); freeze(l); face(l, false); l.z.$09C0 = 2;
+  l.z.$00E9 = 0; l.z.$09CD = 0x80; l.z.$09D1 = 0x18; distL(l, 8);
+  press(l, 'L');
+  assert.strictEqual(l.z.$09CD & 0xC0, 0x80, '左新敌在场');
+  assert.strictEqual(l.z.$00E9 & 0xC0, 0x80, '双开右新敌也在场');
+  assert.strictEqual(l.fx.deathL, null, '双开：左残影清空');
+  const staleL = l.z.$09D1;
+  assert.ok(staleL === A.L_DEAD1 || staleL === A.L_DEAD2, '左新敌暂时继承尸体姿态');
+  const hL = hash(l);
+  l.z.$09D1 = 0x18;
+  assert.strictEqual(hL, hash(l), '双开左活体不得画成尸体');
+}
 console.log('FX PASS  命中火花/刺姿保持/DEAD1→DEAD2 残影/零模拟改动/换回合清空 全绿');

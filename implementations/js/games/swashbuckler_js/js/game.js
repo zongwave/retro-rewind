@@ -507,6 +507,10 @@ function spawnLowHitFx(w, side, pos) {
   const fx = w.fx; if (!fx) return;
   fx.hit = { side, x: pos * 7 + 21, y: 116, age: 0, ttl: 3 };
 }
+function clearDeathGhost(w, side) {
+  if (!w.fx) return;
+  if (side === 'R') w.fx.deathR = null; else w.fx.deathL = null;
+}
 function r13BB(w) {                                // $13BB 向左出招的顿帧（$1186 左镜像，P11 实断"无效果"作废）
   const z = w.z;
   r0303(w, 0x3C, 0x3C); z.$4E = (z.$4E + 1) & 0xFF; z.$09CB++; z.$08D1--;   // $13BB-$13C7 击退左人形
@@ -650,13 +654,14 @@ function r1854(w) {                                // $1854 击杀后派发下�
   const z = w.z;
   if (z.$09C1 !== 0) { z.$09DD = 0x3C; r1A04(w); return; }        // 分数 >= 256
   if (z.$09C0 < 2) {                                                // 开局两个击杀：一次只来一个人形
-    if (z.$09C0 & 1) { z.$08D1 = 0; z.$00E9 = 0; z.$09CD = 0x80; z.$09D1 = 0x18; }
-    else { z.$08D0 = 0x20; z.$09CD = 0; z.$00E9 = 0x80; z.$08DE = APOSE.R_WIND; }
+    if (z.$09C0 & 1) { z.$08D1 = 0; z.$00E9 = 0; z.$09CD = 0x80; z.$09D1 = 0x18; clearDeathGhost(w, 'L'); }
+    else { z.$08D0 = 0x20; z.$09CD = 0; z.$00E9 = 0x80; z.$08DE = APOSE.R_WIND; clearDeathGhost(w, 'R'); }
     r0A8F(w); return;
   }
   if ((z.$00E9 & 0xC0) === 0x80) { r0A8F(w); return; }             // 右人形还在场
   if ((z.$09CD & 0xC0) === 0x80) { r0A8F(w); return; }             // 左人形还在场
   z.$00E9 = 0x80; z.$09CD = 0x80;                                  // $1898 双开
+  clearDeathGhost(w, 'R'); clearDeathGhost(w, 'L');                // P19b：新敌已占位，撤掉同侧尸体残影
   r1A78(w);
 }
 function r1A78(w) {                                // $1A78 双开出生间距分档（P11b 逐字节实断，旧表方向反了）
@@ -948,10 +953,15 @@ function render(world, buf) {
   // P19：先画死亡残影（DEAD1→DEAD2），再画活体；同侧仍是被击杀标记时不再重复画一次。
   if (fx.deathR) drawDeathGhost(buf, sheet, fx.deathR, APOSE.R_DEAD1, APOSE.R_DEAD2);
   if (fx.deathL) drawDeathGhost(buf, sheet, fx.deathL, APOSE.L_DEAD1, APOSE.L_DEAD2);
+  // P19b：新派敌人可能暂时继承上一具尸体的 DEAD 姿态（$1854 双开分支不写 pose）；
+  // 只要它已是活体（bit7 且 !bit6），渲染层用起手姿态顶替，避免“尸体站起来”。
+  let rPose = z.$08DE, lPose = z.$09D1;
+  if (!(z.$00E9 & 0x40) && (rPose === APOSE.R_DEAD1 || rPose === APOSE.R_DEAD2)) rPose = APOSE.R_WIND;
+  if (!(z.$09CD & 0x40) && (lPose === APOSE.L_DEAD1 || lPose === APOSE.L_DEAD2)) lPose = 0x18;
   if ((z.$00E9 & 0x80) && !(fx.deathR && (z.$00E9 & 0x40)))
-    drawPose(buf, sheet, z.$08DE, z.$08D0, (z.$00E9 & 0x40) ? GREEN_DIM : GREEN_ON);  // 右人形
+    drawPose(buf, sheet, rPose, z.$08D0, (z.$00E9 & 0x40) ? GREEN_DIM : GREEN_ON);  // 右人形
   if ((z.$09CD & 0x80) && !(fx.deathL && (z.$09CD & 0x40)))
-    drawPose(buf, sheet, z.$09D1, z.$08D1, (z.$09CD & 0x40) ? GREEN_DIM : GREEN_ON);  // 左人形
+    drawPose(buf, sheet, lPose, z.$08D1, (z.$09CD & 0x40) ? GREEN_DIM : GREEN_ON);  // 左人形
   if (z.$09CE & 0x80) drawPose(buf, sheet, z.$09D2, z.$08D2, GREEN_ON);                                 // 右低位生物
   if (z.$09CF & 0x80) drawPose(buf, sheet, z.$09D3, z.$08D3, GREEN_ON);                                 // 左低位生物
   // P19：命中帧保留玩家刺姿 2 tick；之后才回到模拟里的 $E8（击杀后是 HIGH_R/L）。
