@@ -470,6 +470,8 @@ pub struct BombDrawLog {
     len: usize,
     armed: bool,
     overflow: usize,
+    contacts_erase: u32,
+    contacts_draw: u32,
 }
 
 impl BombDrawLog {
@@ -478,6 +480,8 @@ impl BombDrawLog {
         len: 0,
         armed: false,
         overflow: 0,
+        contacts_erase: 0,
+        contacts_draw: 0,
     };
 
     /// The frame's passes in the order they were issued.
@@ -498,6 +502,27 @@ impl BombDrawLog {
     #[must_use]
     pub fn overflow(&self) -> usize {
         self.overflow
+    }
+
+    /// Merged bytes whose stored value came out non-zero on an **erase** pass, which
+    /// is exactly what makes the machine enter the collision helper `$6AC9`: the
+    /// erase pass runs with `$7F` clear, so every one of these arrivals leaves at
+    /// `$6AD6 BEQ $6B1C` and never reaches the `$6AE2` scan.
+    ///
+    /// Counted per pass rather than per arrival, and unlike
+    /// [`BombDrawLog::arrivals`] these two counters are not capped by
+    /// [`BOMB_DRAW_LOG_CAPACITY`] — a witness that only needs the totals cannot be
+    /// blinded by a window that filled up. Recorded only while armed.
+    #[must_use]
+    pub fn contacts_erase(&self) -> u32 {
+        self.contacts_erase
+    }
+
+    /// The same count for the armed **draw** pass (`$6A01 inc $7F`), whose arrivals
+    /// are the only ones that can reach the kill scan.
+    #[must_use]
+    pub fn contacts_draw(&self) -> u32 {
+        self.contacts_draw
     }
 }
 
@@ -1133,6 +1158,8 @@ impl Screen {
     pub fn clear_bomb_draw_log(&mut self) {
         self.draw_log.len = 0;
         self.draw_log.overflow = 0;
+        self.draw_log.contacts_erase = 0;
+        self.draw_log.contacts_draw = 0;
     }
 
     /// What the current window recorded. See [`BombDrawLog`].
@@ -1162,6 +1189,21 @@ impl Screen {
             page_digest: self.page_digest(),
         };
         self.draw_log.len += 1;
+    }
+
+    /// Count the contacts one pass merged, from the caller that knows which pass it
+    /// is. A merge onto dark page counts nothing, and an unarmed recorder keeps its
+    /// zeros, so a witness that forgot to arm itself still reads silence.
+    pub(crate) fn record_bomb_contacts(&mut self, arm: bool, contacts: usize) {
+        if !self.draw_log.armed || contacts == 0 {
+            return;
+        }
+        let contacts = u32::try_from(contacts).expect("a frame cannot exceed a u32 of contacts");
+        if arm {
+            self.draw_log.contacts_draw += contacts;
+        } else {
+            self.draw_log.contacts_erase += contacts;
+        }
     }
 
     /// Start folding this page's `$5460` gate stream. Changes no byte and no

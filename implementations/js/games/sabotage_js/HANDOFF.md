@@ -1,5 +1,14 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## P113a（本批）：把 P111a 起就挂着的 **496 次碰撞落空归因到遍**——机侧读 `$7F`、域侧读记录门，两条来路逐帧对上
+- **改了什么**：`semantic_routines.rs` 的 `check_bomb_coll` 在 `$6AD4-$6AD6`（`lda $7F` 之后、`BEQ $6B1C` 之前）加一条 `#[cfg(test)] note_contact_phase(bool)`，缺省关死；`sabotage-domain/screen.rs` 的 `BombDrawLog` 增逐遍接触计数 `contacts_erase()`/`contacts_draw()`（与到达表不同，不受 `BOMB_DRAW_LOG_CAPACITY` 截断）与写入口 `record_bomb_contacts`；`updates.rs` 四处喂它（交织入口擦/画、相位拆分版擦/画；擦遍改取 `bomb_pass_contacts` 的逐笔结果，`bomb_pass` 本就是它的折叠）。
+- **证了什么**：① 两条来路独立分类同一批到达——机侧＝`$6AD6` 读到的闩锁值，域侧＝选择这条遍的记录门（擦 `old_status != 0`／画 `status != 0`），**域侧不看闩锁**。② 两条 pinned ride／8,630 帧上 `phase_mismatches = 0`、首处不一致＝无，总量 **擦 496／画 6**，与到达总数 502 闭合，且 `contacts_draw == armed_scans == 6`（"只有画遍的到达够得着 `$6AE2`"从此是被测出的，不是从 `BEQ` 措辞读出的）。③ 把擦遍谎报成画遍时被判红的恰为 62 帧 ⇒ 带擦遍接触的就是这 62 帧——证人骑在这 62 帧上，等式仍逐帧判。④ 新计数自己先证明有牙：把交织入口擦遍那处谎报成 `true` ⇒ census 报 `disagreed about the pass on 62 frames, starting at frame 4777`（`left: 62/right: 0`），改回即绿；合成帧另钉 `(erase, draw) == (0, contacts)`。
+- **零规则改动，且这条零被账本背书**：生命周期账本 `PIN_FINAL_STATE`（P112a 刚重钉的 `7,318_575,651,520,553,909`）与 P111a 的窗口/孪生/整表零失配全部原样复现 ⇒ 记账不动页面、不动状态。
+- **诚实的边界**：归因只回答"这笔到达属于哪条遍"，**不是**"这个字节为什么亮"（页面因归因未做）；自然玩法仍 0 击杀，第 4 关残差本批不动；机侧读的是闩锁**值**，它与画遍的等价来自 `$6A01 inc $7F` 只在画遍支这一条静态事实——本批证人否证的是"别的写手在擦遍期间留着闩锁"（真发生即两侧不等）。
+- **口径**：本批新增措辞按 §0 用**遍**（擦遍/画遍＝一次入口到一次返回），"腿"只留给条件跳转两侧（`$6AD6 BEQ $6B1C`）；已发表措辞不回改（该文件模块头里 P111a 那句照原样留着，另加一段【P113a addendum】）。
+- **门禁**：`cargo fmt -p sabotage-domain -p sabotage-semantic -- --check` 干净；`clippy --all-targets` 本批 0 命中（既有命中仍只在 `domain_standalone_replay_tests.rs:219`）；`cargo test -p sabotage-domain` **382 passed／0 failed**；`cargo test -p sabotage-semantic` **496 passed／21 ignored**。
+
+
 ## P112a（本批）：炸弹段的击杀扫描 `$6AE2` **接进帧模型**——`clock::frame_body` 带页面那一支改跑机器自己的交织（P111a 第⑦条欠的那一步）
 - **改了什么**：`clock.rs` 的 `Some(pf)` 分支由 `bomb_frame_with_screen`（空窗口、永不击杀）换成 `bomb_frame_with_screen_and_scan`，窗口在**段入口**由 `BombScanWindow::from_shell_records(&snapshot.shells, snapshot.shell_window_tail)` 现导出，返回的 `killed()` 逐条走 `zero_shell_twin`；`state.rs` 为此加快照字段 `shell_window_tail`（RAM `$4340`，八元孪生里唯一在 `$42F5..$433C` 表外的字节），`domain_export.rs` 从 RAM 取它，`domain_tick_frame_tests` 的逐帧字段普查带它同乘，`restart.rs` 夹具种 `0xa5` 并验 `$5CF0` 的清零带够不着它；`updates.rs` 的交织入口补上 `record_bomb_draw`（擦/画各一笔）。
 - **精确性论证（不是近似）**：扫描读偏移 `0..=38`、击杀写偏移 `40..=75`，两段不相交，且八个孪生字节 `40+5i` 互不相同 ⇒ 入口算一次窗口 + 事后统一清零与机器边扫边写逐字节同果；写进了 `clock.rs` 的注释。

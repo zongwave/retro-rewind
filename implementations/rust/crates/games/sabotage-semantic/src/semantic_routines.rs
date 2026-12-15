@@ -3964,6 +3964,14 @@ fn check_bomb_coll<B: Bus>(c: &mut Cpu, bus: &mut B, entry: u16) -> bool {
     sta_zp(c, bus, 0x7C);
     lda_zp(c, bus, 0x7F);
     let zero = c.z;
+    // P113a pass census (test-only): the latch this instruction loads is what tells
+    // the two passes of `$69D6` apart at this point — the erase pass runs with `$7F`
+    // clear and leaves below, the armed draw pass goes on to the `$6AE2` scan. Read
+    // here rather than guessed from the call site, because the helper cannot tell who
+    // called it: both passes JSR to the same `$6AC9`.
+    // Off by default; see `domain_shell_window_owner_tests`.
+    #[cfg(test)]
+    crate::domain_shell_window_owner_tests::note_contact_phase(!zero);
     let _ = branch_rel(c, bus, 0xF0, 0x44, zero, 0xA9);
     if zero {
         do_rts(c, bus, 0x60, 0x20);

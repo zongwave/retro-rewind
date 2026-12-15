@@ -49,6 +49,19 @@
 //! and the counters beside that store prove the helper, the armed scan, and the store
 //! each really ran — so the rides' zero kills is a measurement, not a dead instrument.
 //!
+//! # 【P113a addendum】the 496 have a name, and the frame runs the scan now
+//!
+//! Two of the caveats below have since closed, and the wording above is left as it was
+//! written: the 496 fall-throughs are now attributed by reading the latch `$6AD4-$6AD6`
+//! loads (`note_contact_phase`), and on the pinned rides they are **496 erase-pass
+//! arrivals and 6 draw-pass ones** — the same split as [`Census::armed_scans`], with the
+//! domain's own per-pass counts ([`sabotage_domain::BombDrawLog::contacts_erase`])
+//! agreeing on every frame ([`Census::phase_mismatches`] = 0). And `clock::frame_body`
+//! runs [`sabotage_domain::bomb_frame_with_screen_and_scan`] with a window derived from
+//! the frame's own shell records since P112a, so the first bullet below no longer
+//! holds; the kill store is applied to the records by
+//! [`sabotage_domain::zero_shell_twin`] inside the frame.
+
 //! # What this does not prove
 //!
 //! * **Not that the frame runs the scan yet.** `clock::frame_body` still calls
@@ -110,11 +123,30 @@ thread_local! {
     /// Executions of the kill store `$6B01 STA $431D,X`, with `X` (the scan offset,
     /// so `X / 5` is the slot and [`twin_target`] names the byte it zeroed).
     static KILLS: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    /// 【P113a】Contacts read at `$6AD6` with the latch **clear**: the erase pass of
+    /// `$69D6`, which raises no `$81` and runs no scan. The 496 arrivals P111a left
+    /// unattributed are claimed here.
+    static CONTACTS_ERASE: Cell<u32> = const { Cell::new(0) };
+    /// 【P113a】Contacts read at `$6AD6` with `$7F` set: the armed draw pass, the only
+    /// arrivals that can reach `$6AE2`.
+    static CONTACTS_DRAW: Cell<u32> = const { Cell::new(0) };
 }
 
 /// Hook: the collision helper `$6AC9` was entered (armed or not).
 pub(crate) fn note_contact() {
     CONTACTS.with(|count| count.set(count.get() + 1));
+}
+
+/// Hook: the collision helper was entered and `$6AD4-$6AD6` then read `$7F`, which
+/// is the latch that says **which pass of `$69D6` this arrival belongs to**. Counted
+/// beside [`note_contact`] rather than in place of it, so the two halves have to add
+/// up to the entries on their own.
+pub(crate) fn note_contact_phase(armed: bool) {
+    if armed {
+        CONTACTS_DRAW.with(|count| count.set(count.get() + 1));
+    } else {
+        CONTACTS_ERASE.with(|count| count.set(count.get() + 1));
+    }
 }
 
 /// Hook: `$6AD6 BEQ $6B1C` fell through, so the `$6AE2` scan ran.
@@ -127,12 +159,30 @@ pub(crate) fn note_kill(offset: u8) {
     KILLS.with(|kills| kills.borrow_mut().push(offset));
 }
 
-/// Take all three counters, leaving them zero for the next window.
-fn take_hooks() -> (u32, u32, Vec<u8>) {
-    let contacts = CONTACTS.with(|count| count.replace(0));
-    let armed = ARMED_SCANS.with(|count| count.replace(0));
-    let kills = KILLS.with(|kills| std::mem::take(&mut *kills.borrow_mut()));
-    (contacts, armed, kills)
+/// One window's readings of the four counters beside the collision helper.
+#[derive(Clone, Debug, Default)]
+struct Hooks {
+    /// Entries into `$6AC9`, either pass.
+    contacts: u32,
+    /// Entries that went on to the `$6AE2` scan.
+    armed: u32,
+    /// Executions of the kill store, with the scan offset.
+    kills: Vec<u8>,
+    /// Entries that read `$7F` clear at `$6AD6`: the erase pass.
+    erase: u32,
+    /// Entries that read `$7F` set: the armed draw pass.
+    draw: u32,
+}
+
+/// Take the counters, leaving them zero for the next window.
+fn take_hooks() -> Hooks {
+    Hooks {
+        contacts: CONTACTS.with(|count| count.replace(0)),
+        armed: ARMED_SCANS.with(|count| count.replace(0)),
+        kills: KILLS.with(|kills| std::mem::take(&mut *kills.borrow_mut())),
+        erase: CONTACTS_ERASE.with(|count| count.replace(0)),
+        draw: CONTACTS_DRAW.with(|count| count.replace(0)),
+    }
 }
 
 /// What one ride of the census measured.
@@ -149,6 +199,16 @@ struct Census {
     contacts: u32,
     /// Contacts with the scan armed.
     armed_scans: u32,
+    /// 【P113a】Contacts read at `$6AD6` with `$7F` clear — the erase pass, the half
+    /// P111a left unattributed.
+    contacts_erase: u32,
+    /// 【P113a】Contacts with `$7F` set — the armed draw pass.
+    contacts_draw: u32,
+    /// 【P113a】Frames on which the machine's per-pass counts disagreed with the
+    /// domain's own per-pass counts (`Screen::bomb_draw_log`).
+    phase_mismatches: u32,
+    /// 【P113a】The first disagreeing frame, `frame + 1` so that zero means "none".
+    first_phase_mismatch: u32,
     /// Executions of the kill store.
     kills: u32,
     /// Frames whose derived window disagreed with RAM somewhere in the 24 read
@@ -168,6 +228,14 @@ impl Census {
         self.bomb_frames += other.bomb_frames;
         self.contacts += other.contacts;
         self.armed_scans += other.armed_scans;
+        self.contacts_erase += other.contacts_erase;
+        self.contacts_draw += other.contacts_draw;
+        self.phase_mismatches += other.phase_mismatches;
+        self.first_phase_mismatch = match (self.first_phase_mismatch, other.first_phase_mismatch) {
+            (0, other) => other,
+            (mine, 0) => mine,
+            (mine, other) => mine.min(other),
+        };
         self.kills += other.kills;
         self.read_mismatches += other.read_mismatches;
         self.twin_mismatches += other.twin_mismatches;
@@ -185,6 +253,9 @@ impl Census {
 fn ride(seed: u16, cap: u32) -> Census {
     let (mut m, mut game, mut latch, mut history, _state) = start_a_bot_ride(seed);
     let mut census = Census::default();
+    // The domain's own per-pass contact counts: recorded only while armed, and it
+    // changes no byte of the page or the state.
+    game.arm_bomb_draw_log();
     take_hooks();
 
     for frame in 0..cap {
@@ -203,6 +274,7 @@ fn ride(seed: u16, cap: u32) -> Census {
             latch.issue(key);
         }
         let input = latch.input();
+        game.clear_bomb_draw_log();
         game.tick(input);
         latch.advance();
         let pc = m.run_frame(400_000);
@@ -236,10 +308,24 @@ fn ride(seed: u16, cap: u32) -> Census {
             }
         }
 
-        let (contacts, armed, kills) = take_hooks();
-        census.contacts += contacts;
-        census.armed_scans += armed;
-        census.kills += u32::try_from(kills.len()).expect("a ride cannot overflow");
+        let hooks = take_hooks();
+        census.contacts += hooks.contacts;
+        census.armed_scans += hooks.armed;
+        census.contacts_erase += hooks.erase;
+        census.contacts_draw += hooks.draw;
+        census.kills += u32::try_from(hooks.kills.len()).expect("a ride cannot overflow");
+        // 【P113a】The question P111a left open — which pass did the 496 fall-throughs
+        // belong to — answered twice over on the same frame: the machine's answer is
+        // the latch `$6AD4-$6AD6` loads, the domain's answer is the gate that chose the
+        // pass (`old_status != 0` for the erase pass, `status != 0` for the armed one).
+        // Neither reads the other, so an agreement is a fact about the program.
+        let log = game.bomb_draw_log();
+        if (log.contacts_erase(), log.contacts_draw()) != (hooks.erase, hooks.draw) {
+            census.phase_mismatches += 1;
+            if census.first_phase_mismatch == 0 {
+                census.first_phase_mismatch = frame + 1;
+            }
+        }
         if pc != MAIN {
             break;
         }
@@ -272,6 +358,10 @@ const PINNED_CENSUS: Census = Census {
     bomb_frames: 63,
     contacts: 502,
     armed_scans: 6,
+    contacts_erase: 496,
+    contacts_draw: 6,
+    phase_mismatches: 0,
+    first_phase_mismatch: 0,
     kills: 0,
     read_mismatches: 0,
     twin_mismatches: 0,
@@ -323,6 +413,32 @@ fn the_kill_window_is_the_shells_the_frame_already_carries() {
         total.armed_scans > 0,
         "{} contacts never once arrived with `$7F` armed, so the scan itself was not measured",
         total.contacts
+    );
+    // 【P113a】The two halves of the entry count are the pass attribution, and they
+    // close on it three ways: they add up to the entries, the armed half equals the
+    // armed scans, and the domain's own per-pass counts never disagreed.
+    assert_eq!(
+        total.contacts_erase + total.contacts_draw,
+        total.contacts,
+        "the pass census lost or invented entries: {} erase + {} draw against {} entries",
+        total.contacts_erase,
+        total.contacts_draw,
+        total.contacts
+    );
+    assert_eq!(
+        total.contacts_draw, total.armed_scans,
+        "the draw pass counted {} contacts but the scan ran {} times, so the latch does \
+         not separate the two passes the way `$6AD6 BEQ $6B1C` says it does",
+        total.contacts_draw, total.armed_scans
+    );
+    assert_eq!(
+        total.phase_mismatches, 0,
+        "the two sides disagreed about the pass on {} frames, starting at frame {}",
+        total.phase_mismatches, total.first_phase_mismatch
+    );
+    assert!(
+        total.contacts_erase > 0,
+        "no contact was ever attributed to the erase pass: the latch was read set every          time, so the 496 fall-throughs are still unexplained",
     );
     assert_eq!(total, PINNED_CENSUS, "the ride census moved: {total:?}");
 }
@@ -389,7 +505,8 @@ fn a_kill_costs_a_flying_shells_byte() {
     );
     take_hooks();
     machine_frame(&mut armed);
-    let (contacts, armed_scans, kills) = take_hooks();
+    let hooks = take_hooks();
+    let (contacts, armed_scans, kills) = (hooks.contacts, hooks.armed, hooks.kills);
     assert_eq!(
         armed.peek(twin),
         0,
@@ -409,6 +526,15 @@ fn a_kill_costs_a_flying_shells_byte() {
     assert!(
         armed_scans >= 1,
         "the helper ran {contacts} times but never with `$7F` armed, so the scan never ran"
+    );
+    // The phase hook has to be able to say "draw", or the ride's 496-to-6 split is
+    // just a constant. This frame has one record, live, drawn once: every arrival is
+    // an armed one, so the erase half must stay empty.
+    assert_eq!(
+        (hooks.erase, hooks.draw),
+        (0, contacts),
+        "the latch read clear for {} of this frame's contacts, so the phase hook counts          an erase pass that this frame never ran",
+        hooks.erase
     );
     assert_eq!(
         kills,
@@ -431,7 +557,12 @@ fn a_kill_costs_a_flying_shells_byte() {
     let mut control = control_case.boot();
     take_hooks();
     machine_frame(&mut control);
-    let (control_contacts, control_armed, control_kills) = take_hooks();
+    let control_hooks = take_hooks();
+    let (control_contacts, control_armed, control_kills) = (
+        control_hooks.contacts,
+        control_hooks.armed,
+        control_hooks.kills,
+    );
     assert!(
         control_contacts >= 1 && control_armed >= 1,
         "the control never reached the armed scan (contacts {control_contacts}, armed          {control_armed}), so it proves nothing about the kill branch"

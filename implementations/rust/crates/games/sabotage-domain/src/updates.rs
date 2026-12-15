@@ -443,13 +443,16 @@ pub fn bomb_sprite_passes(page: &mut Screen, bombs: &[Bomb; BOMB_SLOTS]) -> [boo
         if bomb.old_status != 0 {
             let image = bomb_image(bomb.old_x_lo);
             page.record_bomb_draw(false, bomb.old_y, bomb.old_x_hi, image);
-            page.bomb_pass(bomb.old_y, bomb.old_x_hi, image);
+            let contacts = page.bomb_pass_contacts(bomb.old_y, bomb.old_x_hi, image);
+            page.record_bomb_contacts(false, contacts.len());
         }
         // `$69FF`/`$6A0F`: draw where the record stands now, armed.
         if bomb.status != 0 {
             let image = bomb_image(bomb.x_lo);
             page.record_bomb_draw(true, bomb.y, bomb.x_hi, image);
-            flags[slot] = page.bomb_pass(bomb.y, bomb.x_hi, image);
+            let contacts = page.bomb_pass_contacts(bomb.y, bomb.x_hi, image);
+            page.record_bomb_contacts(true, contacts.len());
+            flags[slot] = !contacts.is_empty();
         }
     }
     flags
@@ -1028,7 +1031,11 @@ pub fn bomb_frame_with_screen_and_scan(
         if bomb.old_status != 0 {
             let image = bomb_image(bomb.old_x_lo);
             page.record_bomb_draw(false, bomb.old_y, bomb.old_x_hi, image);
-            page.bomb_pass(bomb.old_y, bomb.old_x_hi, image);
+            let contacts = page.bomb_pass_contacts(bomb.old_y, bomb.old_x_hi, image);
+            // The erase pass keeps no answer: with `$7F` clear the machine raises no
+            // `$81` and runs no scan, so these contacts only ever reach the page. They
+            // are counted for 【P113a】's pass attribution and thrown away otherwise.
+            page.record_bomb_contacts(false, contacts.len());
         }
         // `$69FF`: the gate, read once, and kept: the kill below rewrites the
         // record's status and this frame still owes the slot its count, mirrors
@@ -1040,6 +1047,7 @@ pub fn bomb_frame_with_screen_and_scan(
             let image = bomb_image(bomb.x_lo);
             page.record_bomb_draw(true, bomb.y, bomb.x_hi, image);
             let contacts = page.bomb_pass_contacts(bomb.y, bomb.x_hi, image);
+            page.record_bomb_contacts(true, contacts.len());
             for hit in contacts.iter() {
                 contact = true;
                 let Some(scan_slot) = scan_for_kill(window, hit) else {
