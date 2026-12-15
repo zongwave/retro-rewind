@@ -33,7 +33,7 @@ use crate::domain_survival_bot_tests::{
 use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
 use sabotage_domain::{DomainSnapshot, GunInput, LateEntryInput, RestartInput, RestartOutcome};
 
-const LIFE3_FRAMES: u32 = 400;
+const LIFE4_FRAMES: u32 = 400;
 /// The late-entry latch measured at every boundary of this ride family
 /// (`domain_survival_bot_tests::cross_the_boundary` re-asserts it per crossing;
 /// the replay has no machine registers to read, so it replays the constant).
@@ -83,9 +83,9 @@ impl RideTap for Recorder {
     }
 }
 
-/// One seed: ride through two deaths with the machine, then replay the whole
+/// One seed: ride through three deaths with the machine, then replay the whole
 /// stream with no machine at all, three axes hashed against the ride.
-fn three_lives_then_replay(seed: u16, floor1: u32, floor2: u32) {
+fn four_lives_then_replay(seed: u16, floor1: u32, floor2: u32, floor3: u32) {
     // ---- Phase A: the ride, machine-cross-checked every asserted frame.
     let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(seed);
     // An un-stepped machine: the attract state and opening page the replay
@@ -119,9 +119,25 @@ fn three_lives_then_replay(seed: u16, floor1: u32, floor2: u32) {
         60_000,
         &mut recorder,
     );
+    let frame = cross_the_boundary(&mut m, &mut game, &mut state, frame, seed, &mut recorder);
+    let (death3, frame) = bot_life_to_death(
+        &mut m,
+        &mut game,
+        &mut latch,
+        &mut history,
+        &mut state,
+        frame,
+        seed,
+        floor3,
+        60_000,
+        &mut recorder,
+    );
     let mut frame = cross_the_boundary(&mut m, &mut game, &mut state, frame, seed, &mut recorder);
-    let mut third_death: Option<u32> = None;
-    for _ in 0..LIFE3_FRAMES {
+    // Life four: a short ride, allowed to end early — a fourth latch at the
+    // tail of the stream is a legal ending (the replay meets it via
+    // diff_fields on restart_pending, not via a fixed "still waiting" claim).
+    let mut fourth_exit: Option<u32> = None;
+    for _ in 0..LIFE4_FRAMES {
         if bot_ride_frame(
             &mut m,
             &mut game,
@@ -133,7 +149,7 @@ fn three_lives_then_replay(seed: u16, floor1: u32, floor2: u32) {
         )
         .is_some()
         {
-            third_death = Some(frame);
+            fourth_exit = Some(frame);
             break;
         }
         frame += 1;
@@ -144,8 +160,8 @@ fn three_lives_then_replay(seed: u16, floor1: u32, floor2: u32) {
         .filter(|recorded| recorded.tick.is_none())
         .count();
     assert_eq!(
-        boundaries, 2,
-        "the ride recorded {} restart frames, expected the two crossings",
+        boundaries, 3,
+        "the ride recorded {} restart frames, expected the three crossings",
         boundaries
     );
 
@@ -220,14 +236,14 @@ fn three_lives_then_replay(seed: u16, floor1: u32, floor2: u32) {
         }
     }
     assert_eq!(
-        replays, 2,
+        replays, 3,
         "seed {seed:#06x}: the replay re-opened {} lives",
         replays
     );
     println!(
-        "seed {seed:#06x}: rode deaths at {death1}/{death2}{}; replayed {} frame boundaries with no machine, {} restarts, final score {:?}",
-        third_death
-            .map(|d| format!(", life three died at {d}"))
+        "seed {seed:#06x}: rode deaths at {death1}/{death2}/{death3}{}; replayed {} frame boundaries with no machine, {} restarts, final score {:?}",
+        fourth_exit
+            .map(|d| format!(" with life four ending at {d}"))
             .unwrap_or_default(),
         recorder.frames.len(),
         replays,
@@ -245,25 +261,27 @@ fn three_lives_then_replay(seed: u16, floor1: u32, floor2: u32) {
     );
 }
 
-/// The ledger: two seeds, each ridden three lives on the board and replayed
-/// standalone. P102a: the replay is a property of the domain, not of one
-/// trajectory — 0x8ACE and 0x1234 die at different frames, under different
-/// bomber waves, and both replay.
+/// The ledger: every rideable seed, four lives on the board (three death
+/// boundaries), then the whole stream replayed with no machine. P105a: the
+/// third crossing is what this file was waiting for — the domain re-opens a
+/// life it has already re-opened twice, and the replay does it again without
+/// the board.
 #[test]
-#[ignore = "long ride: three lives on the board for two seeds, then standalone"]
-fn the_three_life_ride_replays_with_no_machine() {
+#[ignore = "long ride: four lives on the board for five seeds, then standalone"]
+fn the_four_life_ride_replays_with_no_machine() {
     // Floors below the measured deaths (cumulative frames) — a younger death
     // would be a different world, and the recorded floors below would not
-    // hold — all ten deaths measured (life one / life two, cumulative):
-    // 0x8ACE 2,426/7,729 · 0x1234 3,772/8,823 · 0x0001 5,446/7,095 ·
-    // 0x291B 5,068/8,360 · 0xA5A5 6,706/12,450.
-    for (seed, floor1, floor2) in [
-        (0x8ACEu16, 2_000u32, 4_000u32),
-        (0x1234, 3_000, 6_000),
-        (0x0001, 4_000, 6_000),
-        (0x291B, 4_000, 7_000),
-        (0xA5A5, 5_000, 10_000),
+    // hold — all fifteen deaths measured (life one / life two / life three,
+    // cumulative): 0x8ACE 2,426/7,729/12,144 · 0x1234 3,772/8,823/14,087 ·
+    // 0x0001 5,446/7,095/10,950 · 0x291B 5,068/8,360/11,739 ·
+    // 0xA5A5 6,706/12,450/17,456.
+    for (seed, floor1, floor2, floor3) in [
+        (0x8ACEu16, 2_000u32, 4_000u32, 10_000u32),
+        (0x1234, 3_000, 6_000, 12_000),
+        (0x0001, 4_000, 6_000, 9_000),
+        (0x291B, 4_000, 7_000, 10_000),
+        (0xA5A5, 5_000, 10_000, 15_000),
     ] {
-        three_lives_then_replay(seed, floor1, floor2);
+        four_lives_then_replay(seed, floor1, floor2, floor3);
     }
 }
