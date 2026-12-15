@@ -495,6 +495,22 @@ pub const FLIER_BMP_WINDOW: usize = 95;
 /// on the live Y register. The first non-zero AND wins, and the scan stops
 /// at the first clashing flier.
 ///
+/// **The `$87` family stops here (P95e).** `$5491` reuses its subtrahend across
+/// records and can be poisoned by an earlier one; `$5552` cannot. It parks the
+/// fragment's row and column in `$84`/`$87` **once**, at `$5557`/`$555C`, before
+/// the flier loop, and the loop only ever *reads* `$87` (`$5570 SBC $4347,X`);
+/// every per-record scratch (`$88`/`$82`/`$8B`/`$8C`/`$89`/`$8A`) is written
+/// before its first read inside the same record. The clash tail cannot leak
+/// either, because `$5645` returns from the routine: the `JSR $510E` burst at
+/// `$5628` never sees a later record. What the burst *does* cost is the pair the
+/// tail reloads before returning — `$5632 LDX $85`, `$563A`/`$5641` rebuild
+/// `$83`/`$86` from the **live** fragment record and re-run `$5402` — because
+/// `add_shrapnel` walks slots through X. `$85` itself has no writer inside
+/// `$52EE` (its only stores are `$52F0`, `$5313 INC`, `$531D`, `$5F74`, `$636C`,
+/// and none of those run inside the pass), which is why the frame may walk slots
+/// as a plain loop. Pinned by the rules test
+/// `the_flier_test_measures_every_record_against_the_fragment_s_own_column`.
+///
 /// The flier bitmap is record-determined: `flier_addrs` (`$641F`, indexed
 /// by `old_status` — 2 heli right, 4 heli left, 6 bomber right, 8 bomber
 /// left) plus `flier_bmp_off` (`$6418`, indexed by `old_x_pixel` 0..=6 —
@@ -1276,6 +1292,44 @@ mod tests {
         assert_eq!(
             shrapnel_hits_flier(&shrapnel(2, 50), &fliers, &bitmap, &[win; FLIER_SLOTS]),
             Some(0)
+        );
+    }
+
+    #[test]
+    fn the_flier_test_measures_every_record_against_the_fragment_s_own_column() {
+        // The witness against generalising P95d's `$5491` fix to its sibling.
+        //
+        // 证了什么: an earlier flier that passes the x gate does **not** move the
+        // column the later records are measured against — `$87` is stored once at
+        // `$555C`, before the loop, and nothing in the loop rewrites it. Under the
+        // `$5491` behaviour both arms below would answer `None`, because the first
+        // record parks `1` and `$5575 CMP #$04` then rejects the second.
+        // 没证什么: not the shell's `$68C2` sibling (different pointer traffic, and
+        // its own art moment is pinned elsewhere), and not the caller's slot walk —
+        // see the routine's doc for why `$85` survives a burst.
+        let mut bits = [0u8; 10];
+        bits[0] = 0x1c;
+        let frag = shrapnel(5, 60);
+        let mut fliers = [Flier::default(); FLIER_SLOTS];
+        // Slot 0 passes the x gate (dx = 1) and only then dies in the y window
+        // (dy = 11): the machine's `$5580 STA $8B` runs, `$87` does not.
+        fliers[0] = flier(2, 49, 4, 0, 2);
+        // Slot 1 sits one column closer: dx = 0 and dy = 0 pair fragment byte 0
+        // with window byte 0.
+        fliers[1] = flier(2, 60, 5, 0, 2);
+        let mut windows = [[0u8; FLIER_BMP_WINDOW]; FLIER_SLOTS];
+        windows[1][0] = 0x1c;
+        assert_eq!(
+            shrapnel_hits_flier(&frag, &fliers, &bits, &windows),
+            Some(1)
+        );
+        // Arm B: slot 0 now passes both gates and fails only because its sprite
+        // window is dark — the sweep runs and finds nothing, and slot 1 is still
+        // measured against the fragment's own column.
+        fliers[0] = flier(2, 60, 4, 0, 2);
+        assert_eq!(
+            shrapnel_hits_flier(&frag, &fliers, &bits, &windows),
+            Some(1)
         );
     }
 
