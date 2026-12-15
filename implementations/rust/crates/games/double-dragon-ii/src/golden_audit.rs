@@ -5262,6 +5262,291 @@ pub fn latency_within(measured: &std::collections::BTreeMap<u64, usize>, limit: 
         .sum()
 }
 
+// ===========================================================================
+// P5c43 — the slot the dispatch read names is the slot the kernel runs for.
+//
+// P5b95 measured the machine side of a hop this crate has had to leave implicit:
+// the motion kernel at `ph$09e38` opens with `LDY $19`, so "which entity this
+// motion event acts on" is an index the machine was handed, not a slot some
+// scanner happens to be visiting. Its own evidence is station-level and reaches
+// L3 — the last write of `$19` before a kernel entry comes from the dispatch
+// station `ph$080ad` or the stack-restore station `ph$1d136`, the dispatch→kernel
+// pairing is 715/715 and 1461/1461, and poking `$19` before that `LDY` moves
+// where the displacement lands. Not one of those stations has a channel here.
+//
+// What the v6 golden does carry is **two samples of that one register** at two
+// stations: `rd` samples `$19` at the page-6 dispatch site and labels the read
+// with the slot it read, and `mev`'s `K` token samples `$19` at the kernel entry
+// and labels the event with the slot it read (their `workshop/tools/domain_trace.js`,
+// read-only here: `wrap(0x09e38, … m[0x19])` and `hook4(0x080c7, … mm[0x19])`).
+// So what [`kernel_slot_handoff`] can decide is strictly **weaker** than their §2:
+// does the dispatch read *immediately* before a kernel entry name that entry's
+// slot. On band 0's golden — 1623 of 1623 with 0 exceptions, 856 dispatch reads
+// with no kernel behind them, and none with two.
+//
+// ★ The calibre limit, which has to be read before the reading is used:
+//  * both slot tags sample the same register at two instants, so a value written
+//    and restored **between** them is invisible here. Zero mismatches is a
+//    statement about what survived the gap, not proof that nothing wrote `$19`
+//    inside it — this module names no writer, which is the whole difference from
+//    their station ledger.
+//  * the `rd` hook drops `$19 >= 7`, so an index past the seven-slot table would
+//    reach this crate as an orphan kernel, never as a wide index. An orphan count
+//    of 0 therefore does **not** prove the kernel was never entered with a wide
+//    index; it proves the tape's two tags never disagreed and never had nothing to
+//    agree with.
+//  * neither tag can distinguish "the dispatch station wrote it" from "somebody
+//    else wrote the same value earlier", so nothing here is evidence about the
+//    dispatch condition, and it is no kind of per-slot polling evidence either.
+// ===========================================================================
+
+/// The dispatch read one kernel call is attributed to.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct HandoffRead {
+    /// Position in the tape's ordered dispatch reads — the key of
+    /// [`KernelSlotHandoff::per_window`], because "one dispatch window" means one
+    /// read and everything after it up to the next.
+    index: usize,
+    /// Its `@n` on the shared ordinal line.
+    ordinal: u64,
+    /// The slot it names — the `$19` it sampled.
+    slot: u8,
+    /// Its frame bucket, never an execution instant.
+    frame: u64,
+}
+
+/// One kernel call plus the last dispatch read strictly before it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct HandoffPair {
+    /// The call's `@n`.
+    ordinal: u64,
+    /// Its frame bucket.
+    frame: u64,
+    /// The slot it names — the `$19` it sampled.
+    slot: u8,
+    /// The last dispatch read before the call, if the tape has one at all.
+    read: Option<HandoffRead>,
+}
+
+/// The tape's dispatch reads in `@n` order, plus every kernel call attributed to
+/// the read that precedes it.
+///
+/// One pairing serves [`kernel_slot_handoff`] and [`kernel_slot_handoff_findings`],
+/// so a pinned histogram and the law that fires on it cannot drift apart — the same
+/// reason [`load_pairs`] exists. The cut is deliberately **whole-tape**: every
+/// band-local cut in this crate would turn the three kernel calls that precede
+/// [`AXIS_BAND`] into manufactured orphans, because the tape's first dispatch read
+/// (ordinal 18, frame 20) is earlier than its first kernel call (ordinal 144, frame
+/// 3225) but the cut would drop that read while keeping the calls near the boundary.
+fn kernel_handoff(
+    kernels: &[FlowKernel],
+    rows: &[crate::trace::IndexRow],
+) -> (Vec<HandoffRead>, Vec<HandoffPair>) {
+    let mut sampled: Vec<(u64, u8, u64)> = rows
+        .iter()
+        .flat_map(|row| {
+            row.reads
+                .iter()
+                .map(move |read| (read.ordinal, read.slot, row.frame))
+        })
+        .collect();
+    sampled.sort_by_key(|(ordinal, _, _)| *ordinal);
+    let reads: Vec<HandoffRead> = sampled
+        .into_iter()
+        .enumerate()
+        .map(|(index, (ordinal, slot, frame))| HandoffRead {
+            index,
+            ordinal,
+            slot,
+            frame,
+        })
+        .collect();
+    let ordinals: Vec<u64> = reads.iter().map(|read| read.ordinal).collect();
+    let mut calls: Vec<&FlowKernel> = kernels.iter().collect();
+    calls.sort_by_key(|kernel| kernel.ordinal);
+    let pairs = calls
+        .iter()
+        .map(|kernel| {
+            let index = ordinals.partition_point(|ordinal| *ordinal < kernel.ordinal);
+            HandoffPair {
+                ordinal: kernel.ordinal,
+                frame: kernel.frame,
+                slot: kernel.slot,
+                read: index.checked_sub(1).map(|i| reads[i]),
+            }
+        })
+        .collect();
+    (reads, pairs)
+}
+
+/// What the dispatch→kernel handoff of the slot index does over one tape.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct KernelSlotHandoff {
+    /// `rd` events on the tape. The same 2,479 band 0's index channel publishes —
+    /// this reader does not re-cut it, it re-uses it against a second event key.
+    pub reads: usize,
+    /// Kernel calls counted. Whole-tape, so 1,623 here and 1,620 inside
+    /// [`AXIS_BAND`]; the in-band count is pinned by `tests/param_identity.rs`.
+    pub kernels: usize,
+    /// Calls with no dispatch read before them at all. Pinned at zero, and see the
+    /// calibre limit above for what a zero here cannot say.
+    pub orphan_kernels: usize,
+    /// Calls whose immediately preceding dispatch read names a **different** slot.
+    /// Pinned at zero; that zero is this module's whole point.
+    pub slot_mismatch: usize,
+    /// Paired calls whose read sits in a different frame bucket than the call — the
+    /// frame boundary cutting one logical tick, 22 here and the same 22 that a
+    /// bucket-only pairing would report as misses ([`kernel_dispatch_pairing`]).
+    pub straddle: usize,
+    /// Kernel calls per dispatch read, including the reads with none. A key of 2 or
+    /// more is a dispatch window this crate has to explain, which is the same
+    /// "one motion solve per action" statement P5b71 measures per handler window —
+    /// measured here on the dispatch axis instead.
+    pub per_window: BTreeMap<usize, usize>,
+    /// Calls per distance in `@n` from their dispatch read. The distance is the
+    /// instrument's own interleaving, not a latency: the same `@n` line carries the
+    /// `rw` and `we` writes and the `T` transform events between the two tags.
+    pub gap: BTreeMap<u64, usize>,
+    /// `(slot, reads, calls)` for every slot either tag names, ascending — the
+    /// per-slot shape of the same pairing, so a channel that lost a slot reddens
+    /// even if the totals happened to survive.
+    pub per_slot: Vec<(u8, usize, usize)>,
+}
+
+/// Pair and count the handoff. See the block comment above for what the numbers
+/// mean, and for the two ways a zero in here is weaker than it looks.
+pub fn kernel_slot_handoff(
+    kernels: &[FlowKernel],
+    rows: &[crate::trace::IndexRow],
+) -> KernelSlotHandoff {
+    let (reads, pairs) = kernel_handoff(kernels, rows);
+    let mut out = KernelSlotHandoff {
+        reads: reads.len(),
+        kernels: pairs.len(),
+        ..KernelSlotHandoff::default()
+    };
+    let mut per_read = vec![0usize; reads.len()];
+    let mut slot_reads: BTreeMap<u8, usize> = BTreeMap::new();
+    for read in &reads {
+        *slot_reads.entry(read.slot).or_default() += 1;
+    }
+    let mut slot_calls: BTreeMap<u8, usize> = BTreeMap::new();
+    for pair in &pairs {
+        *slot_calls.entry(pair.slot).or_default() += 1;
+        let Some(read) = pair.read else {
+            out.orphan_kernels += 1;
+            continue;
+        };
+        if read.slot != pair.slot {
+            out.slot_mismatch += 1;
+        }
+        if read.frame != pair.frame {
+            out.straddle += 1;
+        }
+        *out.gap.entry(pair.ordinal - read.ordinal).or_default() += 1;
+        per_read[read.index] += 1;
+    }
+    for count in per_read {
+        *out.per_window.entry(count).or_default() += 1;
+    }
+    out.per_slot = slot_reads
+        .keys()
+        .chain(slot_calls.keys())
+        .copied()
+        .collect::<BTreeSet<u8>>()
+        .into_iter()
+        .map(|slot| {
+            (
+                slot,
+                slot_reads.get(&slot).copied().unwrap_or_default(),
+                slot_calls.get(&slot).copied().unwrap_or_default(),
+            )
+        })
+        .collect();
+    out
+}
+
+/// One way the handoff stops holding.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum KernelHandoffFinding {
+    /// A kernel entry whose immediately preceding dispatch read names another slot:
+    /// the index changed between the two samples, which is the read-side form of
+    /// their pairing identity failing.
+    SlotNotNamedByTheDispatch {
+        /// The call's `@n`.
+        kernel_ordinal: u64,
+        /// Its frame bucket.
+        kernel_frame: u64,
+        /// Slot the call names.
+        kernel_slot: u8,
+        /// `@n` of the dispatch read before it.
+        read_ordinal: u64,
+        /// Slot that read names.
+        read_slot: u8,
+    },
+    /// A kernel entry with no dispatch read before it on the shared `@n` line. On
+    /// band 0's golden this class cannot be reached by reordering the file, because
+    /// the tape's first read precedes its first call — the planted fixture below is
+    /// what gives this class teeth.
+    KernelWithoutPrecedingDispatch {
+        /// The call's `@n`.
+        ordinal: u64,
+        /// Its frame bucket.
+        frame: u64,
+        /// Slot the call names.
+        slot: u8,
+    },
+    /// One dispatch read with two or more kernel calls attributed to it.
+    DispatchWindowWithTwoKernels {
+        /// `@n` of that dispatch read.
+        read_ordinal: u64,
+        /// Slot it names.
+        read_slot: u8,
+        /// Calls in its window.
+        kernels: usize,
+    },
+}
+
+/// Find the three ways [`kernel_slot_handoff`] can be wrong, from the same pairing.
+pub fn kernel_slot_handoff_findings(
+    kernels: &[FlowKernel],
+    rows: &[crate::trace::IndexRow],
+) -> Vec<KernelHandoffFinding> {
+    let (reads, pairs) = kernel_handoff(kernels, rows);
+    let mut findings = Vec::new();
+    let mut per_read: BTreeMap<usize, usize> = BTreeMap::new();
+    for pair in &pairs {
+        let Some(read) = pair.read else {
+            findings.push(KernelHandoffFinding::KernelWithoutPrecedingDispatch {
+                ordinal: pair.ordinal,
+                frame: pair.frame,
+                slot: pair.slot,
+            });
+            continue;
+        };
+        if read.slot != pair.slot {
+            findings.push(KernelHandoffFinding::SlotNotNamedByTheDispatch {
+                kernel_ordinal: pair.ordinal,
+                kernel_frame: pair.frame,
+                kernel_slot: pair.slot,
+                read_ordinal: read.ordinal,
+                read_slot: read.slot,
+            });
+        }
+        *per_read.entry(read.index).or_default() += 1;
+    }
+    for (index, count) in per_read {
+        if count > 1 {
+            findings.push(KernelHandoffFinding::DispatchWindowWithTwoKernels {
+                read_ordinal: reads[index].ordinal,
+                read_slot: reads[index].slot,
+                kernels: count,
+            });
+        }
+    }
+    findings
+}
+
 /// One way the identity attribution or the load/effect law stops holding.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum IdentityFinding {
@@ -6994,6 +7279,15 @@ pub struct Bit5ScanSet {
     pub writer_evidenced: bool,
     /// The two stations that move bit 5 at runtime, verbatim from P5b94 §2:
     /// `ph$188aa` sets it, `ph$188b8` clears it.
+    /// P5b95 §2's dispatch→kernel pairing identity for this tape, as
+    /// `(paired, kernel entries)`. They publish the two identities as an ordered
+    /// pair — `715/715` and `1461/1461` — **without naming the tapes**, so the
+    /// attribution is made here by arithmetic: the second element has to equal this
+    /// row's own [`Bit5ScanSet::kernel_entries`], which P5b92 published per tape, and
+    /// a reversed assignment fires
+    /// [`ScanGateBit5Finding::Bit5DispatchPairDisagrees`]. Still a citation — this
+    /// crate has no channel that samples `$19`.
+    pub dispatch_pair_cited: (usize, usize),
     pub writer_stations_cited: [&'static str; 2],
     /// Which cell those stations write. Cited, but not inert: it names a slot
     /// through [`SCAN_GATE_FIELD_BASE`], and the row's own
@@ -7058,6 +7352,7 @@ pub const SCAN_GATE_BIT5_SETS: &[Bit5ScanSet] = &[
         control_stream_events: 7_438,
         control_stream_identical: true,
         writer_evidenced: false,
+        dispatch_pair_cited: (715, 715),
         writer_stations_cited: ["ph$188aa", "ph$188b8"],
         writer_cell_cited: 0x0042,
         writer_host_cited: "p1_service_8897",
@@ -7109,7 +7404,8 @@ pub const SCAN_GATE_BIT5_SETS: &[Bit5ScanSet] = &[
         ],
         cites: "P5b92 §2 (C10 structure), §3 (handle table), §4 legs A and C, §5 \
                 (divergence at the next beat), §6 (control flow), §7 points 1-2 \
-                (writer unknown, no displacement read); pins A / C meta",
+                (writer unknown, no displacement read); pins A / C meta. Pairing \
+                identity from P5b95 §2 (their first tape, 715 kernel entries).",
     },
     Bit5ScanSet {
         tape: "tape_advL4",
@@ -7131,6 +7427,7 @@ pub const SCAN_GATE_BIT5_SETS: &[Bit5ScanSet] = &[
         control_stream_events: 11_258,
         control_stream_identical: true,
         writer_evidenced: false,
+        dispatch_pair_cited: (1_461, 1_461),
         writer_stations_cited: ["ph$188aa", "ph$188b8"],
         writer_cell_cited: 0x0042,
         writer_host_cited: "p1_service_8897",
@@ -7182,7 +7479,8 @@ pub const SCAN_GATE_BIT5_SETS: &[Bit5ScanSet] = &[
         ],
         cites: "P5b92 §2, §3, §4 legs B and D, §5, §6, §7 points 1-2; the frame \
                 budget is 4200 of the tape's 11200, so P5b89's whole-band anchors do \
-                not apply to this row",
+                not apply to this row. Pairing identity from P5b95 §2 (their second \
+                tape, 1461 kernel entries).",
     },
 ];
 
@@ -7360,6 +7658,20 @@ pub enum ScanGateBit5Finding {
         /// Tape.
         tape: &'static str,
     },
+    /// The cited dispatch→kernel pairing identity is not `n/n` with `n` this row's
+    /// own kernel-entry count. Because P5b95 publishes its two identities without
+    /// naming the tapes, this join is the only thing in the crate that says which
+    /// identity belongs to which tape, so it has to stay exact in both elements.
+    Bit5DispatchPairDisagrees {
+        /// Tape.
+        tape: &'static str,
+        /// Paired leg of the cited identity.
+        paired: usize,
+        /// Total leg of the cited identity.
+        total: usize,
+        /// This row's kernel entries, as P5b92 published them.
+        kernel_entries: usize,
+    },
     /// The cited bit-5 writer cell no longer names the slot this row says bit 5 sits
     /// on naturally. The two numbers come from different documents — the slot from
     /// P5b91/P5b92's gate reads, the cell from P5b94 §2's writer ledger — so this
@@ -7521,6 +7833,18 @@ pub fn scan_gate_bit5_findings(sets: &[Bit5ScanSet]) -> Vec<ScanGateBit5Finding>
                 cell: set.writer_cell_cited,
                 slot: cell_slot,
                 natural: set.natural_bit5_slot,
+            });
+        }
+        // The pairing identity has to land on this row's own kernel count. Nothing
+        // here re-derives it — the check exists so the tape attribution cannot be
+        // flipped, which is the only claim this citation carries in Rust.
+        let (paired, total) = set.dispatch_pair_cited;
+        if paired != total || total != set.kernel_entries {
+            findings.push(ScanGateBit5Finding::Bit5DispatchPairDisagrees {
+                tape: set.tape,
+                paired,
+                total,
+                kernel_entries: set.kernel_entries,
             });
         }
         if !set.control_stream_identical || set.control_stream_events == 0 {

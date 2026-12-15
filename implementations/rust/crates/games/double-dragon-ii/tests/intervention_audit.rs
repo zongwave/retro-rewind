@@ -936,10 +936,11 @@ fn the_bit5_register_ships_quiet_and_covers_both_tapes() {
     }
 }
 
-/// The four case letters are pinned one by one, and every row keeps the two
-/// citations that bound its reach: §7 (writer unknown, no displacement read) and
-/// the divergence at the next beat. A row whose citation was trimmed to §4 alone
-/// would read as "bit 5 decides routing".
+/// The four case letters are pinned one by one, and every row keeps the three
+/// citations that bound its reach: §7 (writer unknown, no displacement read), the
+/// divergence at the next beat, and P5b95 §2's pairing identity joined to this row's
+/// own kernel count. A row whose citation was trimmed to §4 alone would read as
+/// "bit 5 decides routing".
 #[test]
 fn bit5_ids_and_citations_are_pinned() {
     let mut rows: Vec<(&str, Vec<&str>)> = SCAN_GATE_BIT5_SETS
@@ -989,7 +990,35 @@ fn bit5_ids_and_citations_are_pinned() {
                 set.tape
             );
         }
+        // P5b95 §2's pairing identity, filed as a citation. It publishes two
+        // identities (`715/715` and `1461/1461`) **without naming the tapes**, so
+        // the only thing that attributes either one in this crate is that its total
+        // equals this row's own kernel-entry count — the number P5b92 published per
+        // tape. Pin the join, and pin that it is a join: the two rows have to name
+        // different totals, or a reversed assignment would read as correct.
+        assert_eq!(
+            set.dispatch_pair_cited,
+            (set.kernel_entries, set.kernel_entries),
+            "{}'s pairing identity is not n/n over its own kernel count",
+            set.tape
+        );
+        assert!(
+            set.cites.contains("P5b95"),
+            "{} drops the pairing citation",
+            set.tape
+        );
     }
+    let mut totals: Vec<usize> = SCAN_GATE_BIT5_SETS
+        .iter()
+        .map(|set| set.dispatch_pair_cited.1)
+        .collect();
+    totals.sort_unstable();
+    assert_eq!(
+        totals,
+        vec![715, 1_461],
+        "the two identities P5b95 §2 published, and the only reason either can be \
+         attributed to a tape"
+    );
 }
 
 /// Helper: one row's cited writer cell moved, everything else kept.
@@ -1269,4 +1298,71 @@ fn bit5_moves_the_pass_opposite_to_bit7() {
             );
         }
     }
+}
+
+/// Helper: one row's cited pairing identity moved, everything else kept.
+fn with_bit5_dispatch_pair(tape: &str, pair: (usize, usize)) -> Vec<Bit5ScanSet> {
+    SCAN_GATE_BIT5_SETS
+        .iter()
+        .map(|set| {
+            if set.tape != tape {
+                return *set;
+            }
+            Bit5ScanSet {
+                dispatch_pair_cited: pair,
+                ..*set
+            }
+        })
+        .collect()
+}
+
+/// The join that attributes P5b95's unlabeled pairing identities to tapes has teeth
+/// in both directions: an identity whose two elements differ, and one whose total is
+/// the other tape's kernel count, each fire the class alone. The second is the
+/// reversed assignment — the mistake that would happen if somebody lined the pair up
+/// in the order they read it instead of by kernel count.
+#[test]
+fn a_bit5_pairing_that_ignores_the_kernel_count_reddens() {
+    let rows = with_bit5_dispatch_pair("tape_fuzz_long", (715, 716));
+    assert_eq!(
+        scan_gate_bit5_findings(&rows),
+        vec![ScanGateBit5Finding::Bit5DispatchPairDisagrees {
+            tape: "tape_fuzz_long",
+            paired: 715,
+            total: 716,
+            kernel_entries: 715,
+        }],
+        "an identity that is not n/n has to say so by itself"
+    );
+    let rows = with_bit5_dispatch_pair("tape_fuzz_long", (1_461, 1_461));
+    assert_eq!(
+        scan_gate_bit5_findings(&rows),
+        vec![ScanGateBit5Finding::Bit5DispatchPairDisagrees {
+            tape: "tape_fuzz_long",
+            paired: 1_461,
+            total: 1_461,
+            kernel_entries: 715,
+        }],
+        "the other tape's identity filed here"
+    );
+    // Both rows swapped at once: a reversal has to redden twice, not cancel out.
+    let rows: Vec<Bit5ScanSet> = SCAN_GATE_BIT5_SETS
+        .iter()
+        .map(|set| {
+            let pair = if set.tape == "tape_fuzz_long" {
+                (1_461, 1_461)
+            } else {
+                (715, 715)
+            };
+            Bit5ScanSet {
+                dispatch_pair_cited: pair,
+                ..*set
+            }
+        })
+        .collect();
+    let findings = scan_gate_bit5_findings(&rows);
+    assert_eq!(findings.len(), 2, "one per row: {:?}", findings);
+    assert!(findings
+        .iter()
+        .all(|f| matches!(f, ScanGateBit5Finding::Bit5DispatchPairDisagrees { .. })));
 }

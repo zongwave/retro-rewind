@@ -1647,3 +1647,242 @@ fn the_load_register_is_wellformed_and_stays_open() {
         .iter()
         .all(|row| row.satisfied_by.is_none()));
 }
+
+// ===========================================================================
+// P5c43 — the dispatch read names the slot the kernel runs for.
+//
+// P5b95's §2 is a station-level claim: the last write of the target-slot register
+// before a kernel entry comes from the dispatch station or the stack-restore
+// station, and their dispatch→kernel pairing is 715/715 and 1461/1461. This crate
+// has no channel for that register, but the v6 golden carries two *samples* of it —
+// `rd` at the dispatch site, `mev`'s `K` at the kernel entry — so what can be
+// measured here is the weaker, third-tape form of the same identity: the dispatch
+// read immediately before a call names that call's slot. 1623 of 1623 on band 0.
+//
+// Read [`double_dragon_ii::golden_audit::kernel_slot_handoff`]'s calibre note
+// before treating any zero below as evidence about writers or about the dispatch
+// condition. Nothing here says when a kernel runs, which is R-MOVE-2's open row,
+// and the two planted classes exist because band 0's own file cannot reach them.
+// ===========================================================================
+
+use double_dragon_ii::golden_audit::{
+    kernel_dispatch_pairing, kernel_slot_handoff, kernel_slot_handoff_findings,
+    KernelHandoffFinding, KernelSlotHandoff, PairingMeasure,
+};
+use double_dragon_ii::trace::{read_flow_trace, FlowKernel, FlowTrace};
+
+/// Kernel calls on the whole tape, the count `tests/param_identity.rs` and
+/// `tests/attribution_audit.rs` both pin; the in-band 1,620 is not this cut.
+const KERNELS_ALL: usize = 1_623;
+
+/// The tape's kernel events with their ordinals, read once for this section.
+fn flow() -> &'static FlowTrace {
+    static FLOW: OnceLock<FlowTrace> = OnceLock::new();
+    FLOW.get_or_init(|| read_flow_trace(default_trace_v6_path()))
+}
+
+/// The whole-tape handoff measures.
+fn handoff() -> &'static KernelSlotHandoff {
+    static M: OnceLock<KernelSlotHandoff> = OnceLock::new();
+    M.get_or_init(|| kernel_slot_handoff(&flow().kernels, &live().rows))
+}
+
+/// A kernel call, for the planted fixtures: θ and d play no part in this pairing.
+fn call(ordinal: u64, frame: u64, slot: u8) -> FlowKernel {
+    FlowKernel {
+        frame,
+        ordinal,
+        slot,
+        theta: 0,
+        dist: 0,
+    }
+}
+
+/// Two buckets, each with one dispatch read and one call naming the same slot.
+fn handoff_fixture() -> (Vec<FlowKernel>, Vec<IndexRow>) {
+    let rows = vec![
+        row(10, &[(0, 0x14)], vec![read(0, 0x14, 100)], vec![]),
+        row(11, &[(1, 0x16)], vec![read(1, 0x16, 110)], vec![]),
+    ];
+    (vec![call(101, 10, 0), call(111, 11, 1)], rows)
+}
+
+/// The pinned reading: every kernel call sits behind a dispatch read that names its
+/// slot, at most one call ever sits behind one read, and the reads without a call
+/// are counted rather than assumed away.
+#[test]
+fn every_kernel_entry_follows_the_dispatch_read_that_named_it() {
+    let m = handoff();
+    assert_eq!(m.reads, 2_479, "the rd channel this pairing runs over");
+    assert_eq!(m.kernels, KERNELS_ALL);
+    assert_eq!(
+        m.slot_mismatch, 0,
+        "a call whose immediately preceding dispatch read named another slot"
+    );
+    assert_eq!(
+        m.orphan_kernels, 0,
+        "a call with no dispatch read before it at all"
+    );
+    assert_eq!(
+        m.per_window,
+        std::collections::BTreeMap::from([(0, 856), (1, 1_623)]),
+        "one dispatch window carrying two calls, or the 856 empty ones moving"
+    );
+    assert!(
+        m.per_window.keys().all(|kernels| *kernels <= 1),
+        "at most one motion solve per dispatch action: {:?}",
+        m.per_window
+    );
+    assert_eq!(
+        m.gap,
+        std::collections::BTreeMap::from([(1, 808), (2, 646), (3, 168), (4, 1)]),
+        "the instrument's own interleaving between the two samples of the register"
+    );
+    assert_eq!(
+        m.straddle, 22,
+        "paired calls whose read sits in an earlier bucket: a frame boundary cutting one \
+         logical tick (P5b50 §4, P5b55 §4)"
+    );
+    assert_eq!(
+        m.per_slot,
+        vec![(0, 788, 401), (2, 903, 649), (3, 788, 573)],
+        "reads and calls per slot — the two tags agree on which slots the tape visits"
+    );
+    // Self-consistency: every call is attributed exactly once, and no slot is lost.
+    assert_eq!(m.per_window.values().sum::<usize>(), m.reads);
+    assert_eq!(m.per_window.values().sum::<usize>(), 2_479);
+    assert_eq!(
+        m.per_window.get(&1).copied().unwrap_or_default() + m.orphan_kernels,
+        m.kernels,
+        "calls are either attributed to a read or orphans, never neither"
+    );
+    assert_eq!(m.per_slot.iter().map(|(_, r, _)| r).sum::<usize>(), m.reads);
+    assert_eq!(
+        m.per_slot.iter().map(|(_, _, k)| k).sum::<usize>(),
+        m.kernels
+    );
+    assert_eq!(
+        m.gap.values().sum::<usize>(),
+        m.kernels - m.orphan_kernels,
+        "the gap histogram covers every paired call"
+    );
+    assert_eq!(
+        kernel_slot_handoff_findings(&flow().kernels, &live().rows),
+        Vec::new()
+    );
+    // The tape's own order, which is why the orphan class cannot be reached by
+    // reordering this file and needs a planted fixture.
+    let first_read = live()
+        .rows
+        .iter()
+        .flat_map(|r| r.reads.iter().map(|read| read.ordinal))
+        .min()
+        .expect("the channel has reads");
+    let first_call = flow()
+        .kernels
+        .first()
+        .expect("the tape has kernel calls")
+        .ordinal;
+    assert_eq!((first_read, first_call), (18, 144));
+    assert!(first_read < first_call);
+}
+
+/// The 22 calls whose read sits in an earlier bucket are exactly the ones P5c28's
+/// same-slot pairing classes as `previous_bucket` — and that agreement is not a
+/// coincidence to be admired but an implication: while the identity above holds,
+/// the nearest earlier read of the call's own slot **is** the preceding read of any
+/// slot, so the two pairings are the same read. Break the identity and these two
+/// numbers can part.
+#[test]
+fn the_two_pairings_of_the_kernel_calls_agree_where_the_identity_holds() {
+    let m = handoff();
+    let pairing = kernel_dispatch_pairing(&flow().kernels, &live().rows);
+    assert_eq!(
+        pairing,
+        PairingMeasure {
+            kernels: KERNELS_ALL,
+            same_bucket: 1_601,
+            previous_bucket: 22,
+            further_bucket: 0,
+            without_read: 0,
+        }
+    );
+    assert_eq!(
+        m.straddle, pairing.previous_bucket,
+        "the same-slot pairing says 22 calls cross one bucket boundary; the \
+         any-slot pairing has to agree while the identity holds"
+    );
+}
+
+/// The clean fixture is silent, so the three classes below cannot be bought by an
+/// implementation that always fires or never fires.
+#[test]
+fn the_handoff_fixture_is_silent() {
+    let (kernels, rows) = handoff_fixture();
+    assert_eq!(kernel_slot_handoff_findings(&kernels, &rows), Vec::new());
+    let m = kernel_slot_handoff(&kernels, &rows);
+    assert_eq!(m.per_window.values().sum::<usize>(), 2);
+    assert_eq!(m.per_window.get(&1), Some(&2));
+    assert_eq!(m.per_slot, vec![(0, 1, 1), (1, 1, 1)]);
+}
+
+/// A call whose preceding read names another slot fires that class alone. Without
+/// this leg `slot_mismatch` could be computed against a constant and the pinned zero
+/// above would still pass — on band 0's golden the class has no live sample, so the
+/// fixture is its only teeth.
+#[test]
+fn a_kernel_whose_preceding_dispatch_read_names_another_slot_fires_that_class() {
+    let (_, rows) = handoff_fixture();
+    let kernels = vec![call(101, 10, 1)];
+    assert_eq!(
+        kernel_slot_handoff_findings(&kernels, &rows),
+        vec![KernelHandoffFinding::SlotNotNamedByTheDispatch {
+            kernel_ordinal: 101,
+            kernel_frame: 10,
+            kernel_slot: 1,
+            read_ordinal: 100,
+            read_slot: 0,
+        }]
+    );
+    let m = kernel_slot_handoff(&kernels, &rows);
+    assert_eq!((m.slot_mismatch, m.orphan_kernels), (1, 0));
+    assert_eq!(m.straddle, 0, "the same bucket: only the slot disagrees");
+}
+
+/// A call before the tape's first read fires the orphan class alone.
+#[test]
+fn a_kernel_before_the_first_dispatch_read_fires_that_class() {
+    let (_, rows) = handoff_fixture();
+    let kernels = vec![call(50, 9, 0)];
+    assert_eq!(
+        kernel_slot_handoff_findings(&kernels, &rows),
+        vec![KernelHandoffFinding::KernelWithoutPrecedingDispatch {
+            ordinal: 50,
+            frame: 9,
+            slot: 0,
+        }]
+    );
+    let m = kernel_slot_handoff(&kernels, &rows);
+    assert_eq!((m.orphan_kernels, m.slot_mismatch, m.kernels), (1, 0, 1));
+    assert!(m.gap.is_empty(), "an orphan has no gap to contribute");
+}
+
+/// Two calls behind one read fire the window class alone, and land in the
+/// histogram the live pin reads.
+#[test]
+fn a_dispatch_window_with_two_kernel_calls_fires_that_class() {
+    let (_, rows) = handoff_fixture();
+    let kernels = vec![call(101, 10, 0), call(102, 10, 0)];
+    assert_eq!(
+        kernel_slot_handoff_findings(&kernels, &rows),
+        vec![KernelHandoffFinding::DispatchWindowWithTwoKernels {
+            read_ordinal: 100,
+            read_slot: 0,
+            kernels: 2,
+        }]
+    );
+    let m = kernel_slot_handoff(&kernels, &rows);
+    assert_eq!(m.per_window.get(&2), Some(&1));
+    assert_eq!(m.per_window.get(&0), Some(&1));
+    assert_eq!(m.gap.values().sum::<usize>(), 2);
+}
