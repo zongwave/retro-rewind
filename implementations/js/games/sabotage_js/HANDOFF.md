@@ -1,4 +1,11 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
+## P98a（本批）：重启边界从单一子升为种子族——普查与 bot 两条骑乘各用 0x8ACE+0x1234 过界，闩锁/开局画面/park 帧数两种子全同
+- **动机**：P97a 的两条重启骑乘都钉在 0x8ACE 上。"过界成立"与"这一条轨迹过界成立"是两种强度的陈述——种子族才配叫性质。本批把普查 gate 与 bot gate 各扩成双种子（0x8ACE 死于 2426/0x1234 死于 3772，不同死亡时刻、不同第二生命轨迹）。
+- **证了什么（普查侧）**：`the_page_writer_census_survives_a_restart` 现在跑 (0x8ACE,3600)+(0x1234,4200)：两种子 restarts=1、unexplained=0，`$40DD` 闩锁 (x,a)=($FF,$34) 在**第二条 census 轨迹**上复测成立（累计：bomber-wave 八边界 + census 两种子 = 至少 4 种子成立）；init_game 两种子都是 **8354 stores、6/6 站点全开火**——同一高分种子下开局画面逐 store 确定，与 P78a"重启骑乘是闩锁的函数"同向。账本 `--ignored` 增第 7 行 (0x291B,5400,1)：49/68 站点、unexplained=0，七行账本全 0。
+- **证了什么（bot 侧）**：`the_survival_bot_rides_through_a_restart` 重构为 helper `cross_a_restart(seed,min_death)`+族循环：0x8ACE 死 2427、0x1234 死 3773，两种子同过 death→2 帧 park→key 0xd9→`$40DD` 闩锁→restart_frame→生命 2 续跑 800 帧，全程页面等值、diff_fields 空、TextAxis、touched 分别 197,583/337,099。**park 帧数=2 不含种子**（keyloop 是定长代码，死亡时刻只影响到达时间）已由两族实测支撑。
+- **没证什么**：仍只有两个 census 种子过界（0x291B 账本行只进 `--ignored`，gate 不跑）；生命 2 仍不骑到再死亡；闩锁对 paddle 读数的依赖未做扰动实验（两种子 paddle 轨迹本就不同，算弱证据）；bomber-wave 族的四种子上限未与 bot 族打通。
+- **gate**：fmt OK、clippy 0、domain 377、semantic 487 passed / 17 ignored；两条改动的 gate 合计从 ~10s 涨到 ~24s，语义套件 ~143s，可接受。
+- **下游**：文本页普查、声音特殊门控（$6CD7 mute、拒发装填）、帧循环集成收口、独立运行验收。
 ## P97a（本批）：普查与 bot 骑乘跨过重启边界——death→park→转向键→restart 全程页面完备性 unexplained=0；init_game（开局画手）拿到动态证据
 - **动机**：P96a 的普查只覆盖"一局之内"。重启边界上 init_game 会整屏重画（清屏+开局画面），这是普查窗口外最大的一段页面写入；若完备性陈述跨不过 death→restart，"68 站点=全部写者"就只在对局中途成立。本批把两条腿（普查骑乘、bot 骑乘）都骑过这个边界。
 - **证了什么（普查侧）**：`census(seed,cap,restarts)` 在退出 KEYLOOP 且余有重启额度时：一次 park 帧（页面原地不动，对照 `game.page()`）→ `key_down(0xd9)` 转向键 → 步进到 `$40DD` 并在闩锁处实测 `(x,a)=(0xFF,0x34)` → 步进回 MAIN → `game.restart_frame(RestartInput{keyboard:0xd9,...}, LateEntryInput{x,a}, quiet_input())` 断言 Restarted。此后完备性账本横跨**死亡帧+park帧+重启帧**：seed 0x8ACE 骑乘 4000 帧、restarts=1，**59/68 站点开火、unexplained=0**；`init_game` 6/6 站点全部开火、8354 stores（映射 `restart_step_with_page` 开局画面）——该画手从"静态在册"升格为"有逐笔动态证据"。

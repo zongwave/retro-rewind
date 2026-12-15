@@ -864,32 +864,45 @@ fn every_page_byte_the_board_changes_has_a_watched_writer() {
 /// (`restart_step_with_page`), which the gate's UNMATCHED guard already covers.
 #[test]
 fn the_page_writer_census_survives_a_restart() {
-    let ledger = census(0x8ACE, 3_600, 1);
-    assert_eq!(
-        ledger.restarts,
-        1,
-        "the ride never reached a restart boundary (frames {}, exit {:04X})",
-        ledger.frames,
-        ledger.exit_pc.unwrap_or(0)
-    );
-    assert_eq!(
-        ledger.unexplained, 0,
-        "the site table does not explain the restart's clear-and-repaint"
-    );
-    let init = SITES
-        .iter()
-        .zip(&ledger.page_hits)
-        .filter(|(site, _)| site.routine == "init_game");
-    let stores: u64 = init.clone().map(|(_, hits)| *hits).sum();
-    let fired = init.filter(|(_, hits)| **hits > 0).count();
-    assert!(
-        stores >= 4_096,
-        "init_game painted only {stores} stores across a restart — a full-page clear is thousands: {fired} of its sites fired"
-    );
-    assert!(
-        fired >= 3,
-        "only {fired} of init_game's six sites fired; the crossing did not ride an opening picture"
-    );
+    // P98a: a seed family, not one seed. Under this ride's own policy 0x8ACE
+    // dies at frame 2426 and 0x1234 at 3772 — different deaths, different
+    // opening pictures on the fresh life. The latch assertion lives inside
+    // `census`: ($ff,$34) at `$40DD` was measured on eight bomber-wave
+    // boundaries (`domain_game_restart_tests`) plus one census crossing; a
+    // second census seed says the latch is a property of the restart path,
+    // not of one trajectory.
+    for (seed, cap) in [(0x8ACEu16, 3_600u32), (0x1234, 4_200)] {
+        let ledger = census(seed, cap, 1);
+        assert_eq!(
+            ledger.restarts,
+            1,
+            "seed {seed:#06x}: the ride never reached a restart boundary (frames {}, exit {:04X})",
+            ledger.frames,
+            ledger.exit_pc.unwrap_or(0)
+        );
+        assert_eq!(
+            ledger.unexplained, 0,
+            "seed {seed:#06x}: the site table does not explain the restart's clear-and-repaint"
+        );
+        let init = SITES
+            .iter()
+            .zip(&ledger.page_hits)
+            .filter(|(site, _)| site.routine == "init_game");
+        let stores: u64 = init.clone().map(|(_, hits)| *hits).sum();
+        let fired = init.filter(|(_, hits)| **hits > 0).count();
+        assert!(
+            stores >= 4_096,
+            "seed {seed:#06x}: init_game painted only {stores} stores across a restart — a full-page clear is thousands: {fired} of its sites fired"
+        );
+        assert!(
+            fired >= 3,
+            "seed {seed:#06x}: only {fired} of init_game's six sites fired; the crossing did not ride an opening picture"
+        );
+        println!(
+            "seed {seed:#06x}: restart at frame {}, init_game {stores} stores over {fired}/6 sites, unexplained {}",
+            ledger.frames, ledger.unexplained
+        );
+    }
 }
 
 /// The ledger, not the gate: which drawers a full-length ride actually uses, and
@@ -897,8 +910,9 @@ fn the_page_writer_census_survives_a_restart() {
 #[test]
 #[ignore = "ledger census: rides five seeds to game over and prints the per-routine page-write table"]
 fn the_page_writer_census_reports_which_drawers_a_ride_actually_uses() {
-    // Five rides to game over, then one that keeps playing across a restart so
-    // the printout also shows which drawers only ever run behind the key loop.
+    // Five rides to game over, then two that keep playing across a restart so
+    // the printout also shows which drawers only ever run behind the key loop,
+    // on two different death seeds (P98a).
     let rides = [
         (0x0001u16, 8_000, 0usize),
         (0x1234, 8_000, 0),
@@ -906,6 +920,7 @@ fn the_page_writer_census_reports_which_drawers_a_ride_actually_uses() {
         (0x8ACE, 8_000, 0),
         (0xA5A5, 8_000, 0),
         (0x8ACE, 4_000, 1),
+        (0x291B, 5_400, 1),
     ];
     for (seed, cap, restarts) in rides {
         let ledger = census(seed, cap, restarts);

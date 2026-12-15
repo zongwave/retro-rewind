@@ -1408,26 +1408,25 @@ fn the_power_on_word_sweep_finds_the_next_break() {
 /// key, and paints a fresh opening picture through `init_game`, and then the
 /// same bot keeps playing life two exactly like life one. The registers at
 /// `$40DD` are re-measured here, not imported from the restart file.
-#[test]
-fn the_survival_bot_rides_through_a_restart() {
+fn cross_a_restart(seed: u16, min_death: u32) -> (u32, usize) {
     const CAP: u32 = 12_000;
     /// Frames of life two ridden after the restart frame. Enough to be a ride,
-    /// short enough to keep the gate cheap; the seed's life one measured 2,426.
+    /// short enough to keep the gate cheap; the two family seeds' life one
+    /// measured 2,426 (0x8ACE) and 3,772 (0x1234).
     const LIFE2_FRAMES: u32 = 800;
     const PARKED: u32 = 2;
     const LATE_ENTRY: u16 = 0x40DD;
-    const SEED: u16 = 0x8ACE;
 
-    let mut m = booted_machine_seeded(RIDE_HIGH_SCORE, SEED);
+    let mut m = booted_machine_seeded(RIDE_HIGH_SCORE, seed);
     let attract = m.domain_snapshot();
     m.key_down(0xd9);
     assert_eq!(
         m.run_frame(400_000),
         MAIN,
-        "seed {SEED:#06x}: the steer key should open a game"
+        "seed {seed:#06x}: the steer key should open a game"
     );
     m.key_up();
-    let mut game = domain_opening_seeded(attract.high_score, SEED);
+    let mut game = domain_opening_seeded(attract.high_score, seed);
     let mut latch = Latch::new(0x59);
     let mut history = BotHistory::default();
     let mut state = RideState::new(&m);
@@ -1446,17 +1445,17 @@ fn the_survival_bot_rides_through_a_restart() {
                 frame += 1;
                 assert!(
                     frame < CAP,
-                    "seed {SEED:#06x}: the bot never died within {CAP} frames"
+                    "seed {seed:#06x}: the bot never died within {CAP} frames"
                 );
             }
             Some(pc) => {
                 assert_eq!(
                     pc, KEYLOOP,
-                    "seed {SEED:#06x} frame {frame}: left MAIN to {pc:#06X}, not the key loop"
+                    "seed {seed:#06x} frame {frame}: left MAIN to {pc:#06X}, not the key loop"
                 );
                 assert!(
-                    frame >= 2_000,
-                    "seed {SEED:#06x}: a death at frame {frame} is too early to carry this claim"
+                    frame >= min_death,
+                    "seed {seed:#06x}: a death at frame {frame} is below the family floor {min_death}"
                 );
                 break frame + 1;
             }
@@ -1469,16 +1468,16 @@ fn the_survival_bot_rides_through_a_restart() {
         assert_eq!(
             m.run_frame(400_000),
             KEYLOOP,
-            "seed {SEED:#06x}: park {park} left the key loop"
+            "seed {seed:#06x}: park {park} left the key loop"
         );
         assert_eq!(
             game.page().page(),
             page_of(&m).as_slice(),
-            "seed {SEED:#06x}: the parked page drifted before the restart (park {park})"
+            "seed {seed:#06x}: the parked page drifted before the restart (park {park})"
         );
         state
             .text
-            .boundary(&game, &m, &format!("seed {SEED:#06x}: park {park}"));
+            .boundary(&game, &m, &format!("seed {seed:#06x}: park {park}"));
         frame += 1;
     }
 
@@ -1486,7 +1485,9 @@ fn the_survival_bot_rides_through_a_restart() {
     // from the machine and handed to the domain, not assumed.
     m.key_down(b'Y');
     m.run_until(|pc| pc == LATE_ENTRY, 200_000)
-        .expect("seed 0x8ACE: the restart path never reached the late-entry header");
+        .unwrap_or_else(|_| {
+            panic!("seed {seed:#06x}: the restart path never reached the late-entry header")
+        });
     let late = LateEntryInput {
         x: m.cpu.x,
         a: m.cpu.a,
@@ -1495,12 +1496,12 @@ fn the_survival_bot_rides_through_a_restart() {
     m.key_up();
     assert_eq!(
         pc, MAIN,
-        "seed {SEED:#06x}: the steer key did not enter the restart path"
+        "seed {seed:#06x}: the steer key did not enter the restart path"
     );
     assert_eq!(
         (late.x, late.a),
         (0xFF, 0x34),
-        "seed {SEED:#06x}: the `$40DD` latch moved at this boundary"
+        "seed {seed:#06x}: the `$40DD` latch moved at this boundary"
     );
     let outcome = game.restart_frame(
         RestartInput {
@@ -1513,22 +1514,22 @@ fn the_survival_bot_rides_through_a_restart() {
     assert_eq!(
         outcome,
         RestartOutcome::Restarted,
-        "seed {SEED:#06x}: the domain did not restart with the board"
+        "seed {seed:#06x}: the domain did not restart with the board"
     );
     frame += 1;
     assert_eq!(
         game.page().page(),
         page_of(&m).as_slice(),
-        "seed {SEED:#06x}: the restart frame left the machine's page"
+        "seed {seed:#06x}: the restart frame left the machine's page"
     );
     let diffs = diff_fields(game.snapshot(), &m.domain_snapshot());
     assert!(
         diffs.is_empty(),
-        "seed {SEED:#06x}: the restart frame opened the state: {diffs:?}"
+        "seed {seed:#06x}: the restart frame opened the state: {diffs:?}"
     );
     state
         .text
-        .boundary(&game, &m, &format!("seed {SEED:#06x}: the restart frame"));
+        .boundary(&game, &m, &format!("seed {seed:#06x}: the restart frame"));
 
     // Life two, same policy, same checks, every frame.
     let mut second_exit: Option<(u32, u16)> = None;
@@ -1548,7 +1549,7 @@ fn the_survival_bot_rides_through_a_restart() {
     }
     assert!(
         second_exit.is_none(),
-        "seed {SEED:#06x}: life two died after {} frames at {second_exit:?}",
+        "seed {seed:#06x}: life two died after {} frames at {second_exit:?}",
         frame - death_frame - PARKED - 1
     );
     // The snapshot of a restarted session is the fresh one, not the death state:
@@ -1557,9 +1558,26 @@ fn the_survival_bot_rides_through_a_restart() {
     assert!(!fresh.restart_pending, "a restarted session still waits");
     assert!(
         state.touched > 50_000,
-        "the ride touched only {} page bytes across the boundary",
+        "seed {seed:#06x}: the ride touched only {} page bytes across the boundary",
         state.touched
     );
+    (death_frame, state.touched)
+}
+
+/// The gate: the bot's death-to-life-two crossing, on a seed family.
+///
+/// P98a: two seeds under the same policy — 0x8ACE dies at frame 2,426 and
+/// 0x1234 at 3,772 — so the crossing is a property of the restart path and
+/// the ride contract, not of one trajectory. The `$40DD` latch and the
+/// two-frame park are asserted identical on both.
+#[test]
+fn the_survival_bot_rides_through_a_restart() {
+    for (seed, min_death) in [(0x8ACEu16, 2_000u32), (0x1234, 3_000)] {
+        let (death_frame, touched) = cross_a_restart(seed, min_death);
+        println!(
+            "seed {seed:#06x}: died at frame {death_frame}, crossed the restart, touched {touched} page bytes"
+        );
+    }
 }
 
 /// The per-frame furniture a bot ride carries across frames: the text axis, the
