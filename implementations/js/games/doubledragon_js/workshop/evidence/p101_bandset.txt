@@ -1,0 +1,6 @@
+# P5b101 跑名册：带名 帧预算 说明
+# 第三列 self＝本批写手账的完备性不靠上一批件：观察完备＝bus.write；归属＝resolveAt＋指令边界核。
+# 跨批腿（tx 读到值⇄本批写）在③复算里跑，用的 p100 件走 evidence/p100_tx_y_channel_<带>.jsonl。
+tape_fuzz_long 2600 self
+tape_advL4 4200 self
+tape_play1 6000 self

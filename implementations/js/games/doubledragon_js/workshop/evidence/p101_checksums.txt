@@ -1,0 +1,38 @@
+# P5b101 校验单（本批只读这些输入；sha256）
+# 现产流不入库，其 sha 是「本次跑」的指纹；入库件＝三条 A 档通道件＋读的录像带＋p99/p100 对照件
+input:  tapes/tape_fuzz_long.json
+input:  evidence/p99_dist7_val_channel_tape_fuzz_long.jsonl
+input:  evidence/p100_tx_y_channel_tape_fuzz_long.jsonl
+input:  /tmp/p101_run/A_bfstream_tape_fuzz_long_f2600.jsonl
+input:  /tmp/p101_run/A_tape_fuzz_long_f2600.jsonl
+input:  evidence/p101_bf_channel_tape_fuzz_long.jsonl
+input:  tapes/tape_advL4.json
+input:  evidence/p99_dist7_val_channel_tape_advL4.jsonl
+input:  evidence/p100_tx_y_channel_tape_advL4.jsonl
+input:  /tmp/p101_run/A_bfstream_tape_advL4_f4200.jsonl
+input:  /tmp/p101_run/A_tape_advL4_f4200.jsonl
+input:  evidence/p101_bf_channel_tape_advL4.jsonl
+input:  tapes/tape_play1.json
+input:  evidence/p99_dist7_val_channel_tape_play1.jsonl
+input:  evidence/p100_tx_y_channel_tape_play1.jsonl
+input:  /tmp/p101_run/A_bfstream_tape_play1_f6000.jsonl
+input:  /tmp/p101_run/A_tape_play1_f6000.jsonl
+input:  evidence/p101_bf_channel_tape_play1.jsonl
+sha256 c8135e41fff8ec13d00572d2bd6643c6a22f2d1bbe153e322cffb81356386d96  tapes/tape_fuzz_long.json
+sha256 4dfb30daa89fb865ea0f1c83bda33ac3728254e040830810f12eff4cf9aa023f  evidence/p99_dist7_val_channel_tape_fuzz_long.jsonl
+sha256 a22f689cb4e749e81f517ba154ffdc0fc885158fd7aa47bb5a42db754297c6e8  evidence/p100_tx_y_channel_tape_fuzz_long.jsonl
+sha256 d8b75a0dffe672aca819536bba664c5eba52f7f26e0ee519ebeb60d8a9e3f0b9  /tmp/p101_run/A_bfstream_tape_fuzz_long_f2600.jsonl
+sha256 9fedc05d6a587f2de34a4b755d7485d52c0daf90df1518ab4369be5ce3fb7457  /tmp/p101_run/A_tape_fuzz_long_f2600.jsonl
+sha256 2805486ea3412f018f72e06eb82b5f457101fedeefb5dd3f64af81e2f46bbba9  evidence/p101_bf_channel_tape_fuzz_long.jsonl
+sha256 42c633e4d96260e2d47afd8ae9ce59dace4359aada270dd27b5a22a2bd6e3831  tapes/tape_advL4.json
+sha256 9698631f2bb9730912e0a5a1e2839c8d558b916fe3cd5d9e175d17e9a131f3e0  evidence/p99_dist7_val_channel_tape_advL4.jsonl
+sha256 dbc04de9b3a5291ae33a876522519ce5feeb80e3fcafda08d0068870a153c416  evidence/p100_tx_y_channel_tape_advL4.jsonl
+sha256 c3ba7c01209f54e41ffbaed82eeed3c5a36cbae2da1f7c3394015ff57b373c20  /tmp/p101_run/A_bfstream_tape_advL4_f4200.jsonl
+sha256 c77ab975a5da78a140295643f505e217cef4358ab7459dda81390afb72c1b856  /tmp/p101_run/A_tape_advL4_f4200.jsonl
+sha256 447a6976532617c9600ca8951a73c13002f501607149cb339ffaa7de78c14c1a  evidence/p101_bf_channel_tape_advL4.jsonl
+sha256 6919a6187a2595dde13ce206fc8bf1abe3c67ce4041a0a090f6684a65cab335e  tapes/tape_play1.json
+sha256 9af72e46770623c6431bdc2bd04accec6b1bfb71dfdedc5a115f6915747bc830  evidence/p99_dist7_val_channel_tape_play1.jsonl
+sha256 e3db17ce2c7fc7099f35d613d1d28195c21923bb7f5ade47313a2a70780e7012  evidence/p100_tx_y_channel_tape_play1.jsonl
+sha256 38bb740d7d2bb4ffb726126995d40ce8b8613454a4ce71f1e69800fab64b5f67  /tmp/p101_run/A_bfstream_tape_play1_f6000.jsonl
+sha256 3a0510b8cb2e9dd9195ece52f35ababa1e2758b37e079e24761d831500939a16  /tmp/p101_run/A_tape_play1_f6000.jsonl
+sha256 3e250d47387c8208c2348a32d9973f699919d43a60e62913260fd56a41fc0f3a  evidence/p101_bf_channel_tape_play1.jsonl
