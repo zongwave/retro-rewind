@@ -144,6 +144,25 @@
 //! the [`crate::domain_turret_input_tests`] law ("the sel flag gates the flip") riding a
 //! real corpus for the first time.
 //!
+//! ## 【P151a】the frame every whole-life witness dies on stops being a magic number
+//!
+//! 720 (【P142a】/【P147a】/【P149a】), 1,737 (【P148a】), 1,200 (【P149a】), 704 and 1,340
+//! (【P150a】) were all pinned and none was ever *explained*. [`the_death_the_rides_keep_landing_on_is_one_saboteur_arrival_plus_ninety_nine_frames`]
+//! explains them on the three rides P150a already runs: each dies **exactly 99 frames after the
+//! frame the gun-destroy timer was armed** (explode edges at 621 / 1,241 / 605), and the arming
+//! is not a collision — no flier, no para, no bomb is alive on that boundary. The walker's ground
+//! scan reaching the gun's boundary column writes `$FF` into `$41E8`; the gun-timer tail runs in
+//! the same frame, zeroes the angle, XORs the pedestal, calls `add_shrapnel` with **its own**
+//! burst (kind 4, `col_hi $12`/`col_lo $2` = the fourteen fragments in columns 18-19, with
+//! **nothing live the frame before** — which is also what rules out the bomb hit leg, the only
+//! other writer of `$FF`, since that one retires a live bomb), reloads `$64` and DEC's it, so the
+//! byte a boundary can see is `$63` and 99 more DEC's end the frame in `warm_init`. The held
+//! ride's walker is caught standing on the side-1 boundary column `16`. Not proven: a live bomb
+//! as the writer (this corpus never gets one), the side-2 boundary column (the exit returns
+//! before the walk re-seeds, so `$5B29` reads `$00` on those two rides), and above all **how a
+//! player would prevent it** — which is what the next batch owes: the rides die to the walking
+//! saboteur, not to the fliers.
+//!
 //! ## 【P150a】the trigger comes from a rule over the model, not from the frame counter
 //!
 //! 【P149a】's presses were `frame % 4 == 0`, so the *timing* of the wave was still the test's
@@ -3863,6 +3882,199 @@ fn firing_the_button_buys_the_gun_four_hundred_and_eighty_more_frames() {
     assert_eq!(boundaries, TOTAL_BOUNDARIES, "the corpus changed size");
 }
 
+/// What the player is allowed to know at a frame boundary: the gun answers to the paddle
+/// (`$42DF` has been written at least once) and how many of the player's own shells are
+/// still in the air. Both come out of the domain's own snapshot — neither is a frame
+/// number, and neither is read off the CPU.
+#[derive(Clone, Copy, Debug)]
+struct TriggerView {
+    gun_under_paddle_control: bool,
+    shells_in_flight: usize,
+}
+
+/// The five bytes a death leaves behind: `$42DF`, `$42E1`, `$42EA`, `$42DE`, `$42DB`.
+type Death = (u32, (u8, u8, u8, u8, [u8; 2]));
+
+/// Everything one derived-cadence ride is judged on.
+struct Ride {
+    boundaries: usize,
+    /// The frames the rule asked for a shot.
+    presses: Vec<u32>,
+    /// The frames a shell record actually woke — the board's answer to those presses.
+    shots: Vec<u32>,
+    max_census: usize,
+    /// Every frame the score went up: `(frame, before, after)`.
+    gains: Vec<(u32, u16, u16)>,
+    max_score: u16,
+    max_difficulty: u8,
+    /// The boundary that armed the gun-destroy timer, if the ride reached one.
+    boom: Option<Boom>,
+    death: Death,
+}
+
+/// Everything visible about the boundary on which `explode_gun` ran.
+#[derive(Clone, Copy, Debug)]
+struct Boom {
+    frame: u32,
+    /// The `$41E8` byte *after* the explode edge reloaded it and the tail DEC'd it.
+    timer: u8,
+    /// Live shrapnel on the frame before / on this frame.
+    frags_before: usize,
+    frags_at: usize,
+    /// The columns the fresh fragments sit in.
+    first_column: u8,
+    last_column: u8,
+    /// `$5B28` and `$5B29` (the walking saboteur's side and column).
+    side: u8,
+    walker_column: u8,
+    fliers: usize,
+    paras: usize,
+    bombs: usize,
+}
+
+/// 【P147a】's fused ride with the trigger handed to `rule`: the press for frame `f` is
+/// decided from the boundary at `f - 1`, the way a player reads the screen, and that one
+/// decision reaches the board through `LDA $C061,X` and the domain through
+/// [`sabotage_domain::GunInput::paddle_buttons`] on the same frame. Counts stay derived
+/// from the port position, the port from the **domain's** `paddle_num`, the fused layer
+/// stays on, and the ride ends at the first `KEYLOOP`.
+fn ride_with_trigger_rule(rule: impl Fn(TriggerView) -> bool) -> Ride {
+    let count_of = |pos: f64| {
+        let window = (pos * apple2_machine::bus::PADDLE_SCALE).floor() as u32;
+        read_paddle_count_in_window(window)
+    };
+    let port_for = |num: u8, pos: f64| if num == 1 { pos } else { 0.0 };
+
+    let mut m = booted_machine(0);
+    m.set_paddle(0, 0.0);
+    m.set_paddle(1, steer_zigzag_port(0));
+    m.key_down(STEER_KEY);
+    assert!(m.run_until(|pc| pc == LATE_ENTRY, 100_000).is_ok());
+
+    let mut game = Option::<Game>::None;
+    let mut out = Ride {
+        boundaries: 0,
+        presses: Vec::new(),
+        shots: Vec::new(),
+        max_census: 0,
+        gains: Vec::new(),
+        max_score: 0,
+        max_difficulty: 0,
+        boom: None,
+        death: (0, (0, 0, 0, 0, [0, 0])),
+    };
+    // At the first boundary the player has seen nothing yet, so the first frame is not
+    // pressed: the rule's own first press is a measurement, not a constant.
+    let mut view = TriggerView {
+        gun_under_paddle_control: false,
+        shells_in_flight: 0,
+    };
+    let mut prev_score = 0u16;
+    let mut frags_before = 0usize;
+    let mut frame = 0u32;
+    loop {
+        let pressed = rule(view);
+        m.button_down(0, pressed);
+        m.button_down(1, pressed);
+        let port = steer_zigzag_port(frame);
+        let num_before = game.as_ref().map_or(1, |g| g.snapshot().paddle_num);
+        let count = count_of(port_for(num_before, port));
+        let pc = ride_life_frame_fused(&mut m, port);
+        let input = sabotage_domain::GunInput {
+            paddle_count: count,
+            paddle_buttons: [pressed, pressed],
+            ..quiet_input()
+        };
+        let game = game.get_or_insert_with(|| {
+            Game::opening_after_keyloop(
+                Bcd16::ZERO,
+                RestartInput {
+                    keyboard: STEER_KEY,
+                    paddle_counts: [count_of(0.0), count_of(steer_zigzag_port(0))],
+                },
+                input,
+            )
+        });
+        if frame > 0 {
+            game.tick(input);
+        }
+        let board = m.domain_snapshot();
+        let diffs = diff_fields(game.snapshot(), &board);
+        assert_eq!(
+            game.page().page(),
+            page_of(&m).as_slice(),
+            "frame {frame}: the domain's page is not the board's"
+        );
+        out.boundaries += 1;
+        if pressed {
+            out.presses.push(frame);
+        }
+        if pc == KEYLOOP {
+            assert_eq!(
+                diffs,
+                vec![String::from("restart_pending: domain=true machine=false")],
+                "frame {frame}: the death frame carried something besides the latch"
+            );
+            out.death = (
+                frame,
+                (
+                    board.paddle_sel_flag,
+                    board.desired_gun_angle,
+                    board.current_gun_angle,
+                    board.paddle_num,
+                    board.paddle_prev,
+                ),
+            );
+            break;
+        }
+        assert!(
+            diffs.is_empty(),
+            "frame {frame}: the rule steered the board differently: {diffs:?}",
+        );
+        if board.exploding_gun_counter != 0 && out.boom.is_none() {
+            let frags: Vec<u8> = board
+                .shrapnel
+                .iter()
+                .filter(|s| s.is_active())
+                .map(|s| s.x_column)
+                .collect();
+            out.boom = Some(Boom {
+                frame,
+                timer: board.exploding_gun_counter,
+                frags_before,
+                frags_at: frags.len(),
+                first_column: frags.iter().min().copied().unwrap_or(0),
+                last_column: frags.iter().max().copied().unwrap_or(0),
+                side: board.sabotage_side,
+                walker_column: board.saboteur.walk_x_hi,
+                fliers: board.fliers.iter().filter(|f| f.is_active()).count(),
+                paras: board.paras.iter().filter(|p| p.is_active()).count(),
+                bombs: board.bombs.iter().filter(|b| b.is_active()).count(),
+            });
+        }
+        frags_before = board.shrapnel.iter().filter(|s| s.is_active()).count();
+        let census = board.shells.iter().filter(|s| s.active != 0).count();
+        if census > view.shells_in_flight {
+            out.shots.push(frame);
+        }
+        out.max_census = out.max_census.max(census);
+        let score = board.score.value();
+        if score > prev_score {
+            out.gains.push((frame, prev_score, score));
+        }
+        out.max_score = out.max_score.max(score);
+        out.max_difficulty = out.max_difficulty.max(board.difficulty);
+        prev_score = score;
+        view = TriggerView {
+            gun_under_paddle_control: board.paddle_sel_flag != 0,
+            shells_in_flight: census,
+        };
+        frame += 1;
+        assert!(frame < 9_000, "the derived ride stopped dying at all");
+    }
+    out
+}
+
 /// 【P150a】the trigger comes from a rule over the model, not from the frame counter.
 ///
 /// 【P149a】 put `$C061`/`$C062` into the whole-frame differential, but its presses were
@@ -3898,153 +4110,6 @@ fn firing_the_button_buys_the_gun_four_hundred_and_eighty_more_frames() {
 /// shrunk (zero rule changes, `PIN_FINAL_STATE` untouched).
 #[test]
 fn a_rule_over_the_guns_own_state_pulls_the_trigger() {
-    /// What the player is allowed to know at a frame boundary: the gun answers to the paddle
-    /// (`$42DF` has been written at least once) and how many of the player's own shells are
-    /// still in the air. Both come out of the domain's own snapshot — neither is a frame
-    /// number, and neither is read off the CPU.
-    #[derive(Clone, Copy, Debug)]
-    struct TriggerView {
-        gun_under_paddle_control: bool,
-        shells_in_flight: usize,
-    }
-
-    /// The five bytes a death leaves behind: `$42DF`, `$42E1`, `$42EA`, `$42DE`, `$42DB`.
-    type Death = (u32, (u8, u8, u8, u8, [u8; 2]));
-
-    /// Everything one derived-cadence ride is judged on.
-    struct Ride {
-        boundaries: usize,
-        /// The frames the rule asked for a shot.
-        presses: Vec<u32>,
-        /// The frames a shell record actually woke — the board's answer to those presses.
-        shots: Vec<u32>,
-        max_census: usize,
-        /// Every frame the score went up: `(frame, before, after)`.
-        gains: Vec<(u32, u16, u16)>,
-        max_score: u16,
-        max_difficulty: u8,
-        death: Death,
-    }
-
-    /// 【P147a】's fused ride with the trigger handed to `rule`: the press for frame `f` is
-    /// decided from the boundary at `f - 1`, the way a player reads the screen, and that one
-    /// decision reaches the board through `LDA $C061,X` and the domain through
-    /// [`sabotage_domain::GunInput::paddle_buttons`] on the same frame. Counts stay derived
-    /// from the port position, the port from the **domain's** `paddle_num`, the fused layer
-    /// stays on, and the ride ends at the first `KEYLOOP`.
-    fn ride(rule: impl Fn(TriggerView) -> bool) -> Ride {
-        let count_of = |pos: f64| {
-            let window = (pos * apple2_machine::bus::PADDLE_SCALE).floor() as u32;
-            read_paddle_count_in_window(window)
-        };
-        let port_for = |num: u8, pos: f64| if num == 1 { pos } else { 0.0 };
-
-        let mut m = booted_machine(0);
-        m.set_paddle(0, 0.0);
-        m.set_paddle(1, steer_zigzag_port(0));
-        m.key_down(STEER_KEY);
-        assert!(m.run_until(|pc| pc == LATE_ENTRY, 100_000).is_ok());
-
-        let mut game = Option::<Game>::None;
-        let mut out = Ride {
-            boundaries: 0,
-            presses: Vec::new(),
-            shots: Vec::new(),
-            max_census: 0,
-            gains: Vec::new(),
-            max_score: 0,
-            max_difficulty: 0,
-            death: (0, (0, 0, 0, 0, [0, 0])),
-        };
-        // At the first boundary the player has seen nothing yet, so the first frame is not
-        // pressed: the rule's own first press is a measurement, not a constant.
-        let mut view = TriggerView {
-            gun_under_paddle_control: false,
-            shells_in_flight: 0,
-        };
-        let mut prev_score = 0u16;
-        let mut frame = 0u32;
-        loop {
-            let pressed = rule(view);
-            m.button_down(0, pressed);
-            m.button_down(1, pressed);
-            let port = steer_zigzag_port(frame);
-            let num_before = game.as_ref().map_or(1, |g| g.snapshot().paddle_num);
-            let count = count_of(port_for(num_before, port));
-            let pc = ride_life_frame_fused(&mut m, port);
-            let input = sabotage_domain::GunInput {
-                paddle_count: count,
-                paddle_buttons: [pressed, pressed],
-                ..quiet_input()
-            };
-            let game = game.get_or_insert_with(|| {
-                Game::opening_after_keyloop(
-                    Bcd16::ZERO,
-                    RestartInput {
-                        keyboard: STEER_KEY,
-                        paddle_counts: [count_of(0.0), count_of(steer_zigzag_port(0))],
-                    },
-                    input,
-                )
-            });
-            if frame > 0 {
-                game.tick(input);
-            }
-            let board = m.domain_snapshot();
-            let diffs = diff_fields(game.snapshot(), &board);
-            assert_eq!(
-                game.page().page(),
-                page_of(&m).as_slice(),
-                "frame {frame}: the domain's page is not the board's"
-            );
-            out.boundaries += 1;
-            if pressed {
-                out.presses.push(frame);
-            }
-            if pc == KEYLOOP {
-                assert_eq!(
-                    diffs,
-                    vec![String::from("restart_pending: domain=true machine=false")],
-                    "frame {frame}: the death frame carried something besides the latch"
-                );
-                out.death = (
-                    frame,
-                    (
-                        board.paddle_sel_flag,
-                        board.desired_gun_angle,
-                        board.current_gun_angle,
-                        board.paddle_num,
-                        board.paddle_prev,
-                    ),
-                );
-                break;
-            }
-            assert!(
-                diffs.is_empty(),
-                "frame {frame}: the rule steered the board differently: {diffs:?}",
-            );
-            let census = board.shells.iter().filter(|s| s.active != 0).count();
-            if census > view.shells_in_flight {
-                out.shots.push(frame);
-            }
-            out.max_census = out.max_census.max(census);
-            let score = board.score.value();
-            if score > prev_score {
-                out.gains.push((frame, prev_score, score));
-            }
-            out.max_score = out.max_score.max(score);
-            out.max_difficulty = out.max_difficulty.max(board.difficulty);
-            prev_score = score;
-            view = TriggerView {
-                gun_under_paddle_control: board.paddle_sel_flag != 0,
-                shells_in_flight: census,
-            };
-            frame += 1;
-            assert!(frame < 9_000, "the derived ride stopped dying at all");
-        }
-        out
-    }
-
     /// The first frame either rule can press at: the arming frame. Derived here (the rule has
     /// no frame number), pinned so that a change to the sel latch is witnessed.
     const FIRST_PRESS_FRAME: u32 = 5;
@@ -4078,7 +4143,7 @@ fn a_rule_over_the_guns_own_state_pulls_the_trigger() {
     };
 
     // ── rule 1: fire only when the barrel is empty ─────────────────────────────────────
-    let empty = ride(|v| v.gun_under_paddle_control && v.shells_in_flight == 0);
+    let empty = ride_with_trigger_rule(|v| v.gun_under_paddle_control && v.shells_in_flight == 0);
     assert_eq!(
         empty.presses.first().copied(),
         Some(FIRST_PRESS_FRAME),
@@ -4134,7 +4199,7 @@ fn a_rule_over_the_guns_own_state_pulls_the_trigger() {
     );
 
     // ── rule 2: hold the trigger down once the gun answers to the paddle ───────────────
-    let held = ride(|v| v.gun_under_paddle_control);
+    let held = ride_with_trigger_rule(|v| v.gun_under_paddle_control);
     assert_eq!(
         held.presses.first().copied(),
         Some(FIRST_PRESS_FRAME),
@@ -4207,4 +4272,143 @@ fn a_rule_over_the_guns_own_state_pulls_the_trigger() {
         TOTAL_BOUNDARIES,
         "the corpus changed size"
     );
+}
+
+/// 【P151a】the ledger's most-quoted frame number stops being a magic number.
+///
+/// Every whole-life witness in this module has died on a frame someone pinned: 720
+/// (【P142a】, re-measured by 【P147a】/【P149a】), 1,737 (【P148a】), 1,200 (【P149a】), 704 and
+/// 1,340 (【P150a】). Nothing in the ledger ever said *why*. This test says why, on the three
+/// rides 【P150a】 already runs: each of them dies exactly **99 frames after the frame the
+/// gun-destroy timer was armed**, and the arming is not a collision — no flier, no para and no
+/// bomb is alive on the frame it happens.
+///
+/// The mechanism, witnessed at the boundary and matching [`crate`]::`sabo_cycle_reseat`'s
+/// `ExplodeGun` exit: the walking saboteur scans the ground towards the gun, and the frame its
+/// scan reaches the gun's boundary column (`16` for side 1 — the held-trigger ride is caught
+/// standing there — `21` for side 2) writes `$FF` into `$41E8`. The gun-timer tail runs in that
+/// same frame: it zeroes the angle, XORs the pedestal once, calls `add_shrapnel` with its own
+/// burst (`kind 4`, `col_hi $12`, `col_lo $2` — the fourteen fragments in columns 18-19 that
+/// appear with **nothing live the frame before**, which is also what rules out the *other*
+/// writer of `$FF`, the bomb hit leg at `$6A6D`, since that one retires a live bomb and would
+/// need one on the previous boundary), reloads the timer with `$64`, and DEC's it — so the byte
+/// a boundary can observe is `$63`, and 99 more frames of DEC end the frame in `warm_init`.
+///
+/// Pinned: explode edges at frames 621 (at rest), 1,241 (held trigger) and 605 (empty barrel),
+/// each with `$63` in the timer and the same fourteen fragments in the same two columns, and
+/// `death == boom + 99` — 720, 1,340, 704 — which is where every one of those numbers the
+/// ledger has been carrying comes from.
+///
+/// What this does **not** prove: that a *live* bomb can be the writer (the ride never gets one:
+/// `max_bombs` stays 0 across this corpus); that the arrival column is 21 for side 2 (the two
+/// side-1 rides are what the boundary shows, and the silent/empty rides read `$00` in `$5B29`
+/// because the exit returns before the walk is re-seeded); that a shell can stop a walker — this
+/// is why the rides die, not how a player would prevent it; and the residual is unchanged (zero
+/// rule changes, `PIN_FINAL_STATE` untouched).
+#[test]
+fn the_death_the_rides_keep_landing_on_is_one_saboteur_arrival_plus_ninety_nine_frames() {
+    /// `$64` minus the DEC the tail runs right after it: the frames between the explode edge
+    /// and the frame that leaves `MAIN` for `warm_init`.
+    const GUN_TIMER_FRAMES: u32 = 99;
+    /// What `$41E8` reads at the boundary of the explode frame, after the reload and the DEC.
+    const GUN_TIMER_AT_BOOM: u8 = 0x63;
+    /// `explode_gun`'s own burst (`$6C1B-$6C30`): fourteen records, columns 18 and 19.
+    const BURST_FRAGMENTS: usize = 14;
+    const BURST_FIRST_COLUMN: u8 = 18;
+    const BURST_LAST_COLUMN: u8 = 19;
+    /// The gun's boundary column a side-1 walker walks into (`$5993`).
+    const GUN_BOUNDARY_COLUMN_SIDE1: u8 = 16;
+    const BOOM_FRAME_SILENT: u32 = 621;
+    const BOOM_FRAME_HELD: u32 = 1_241;
+    const BOOM_FRAME_EMPTY: u32 = 605;
+    const DEATH_FRAME_SILENT: u32 = 720;
+    const DEATH_FRAME_HELD: u32 = 1_340;
+    const DEATH_FRAME_EMPTY: u32 = 704;
+
+    let rides = [
+        (
+            "buttons at rest",
+            ride_with_trigger_rule(|_| false),
+            BOOM_FRAME_SILENT,
+            DEATH_FRAME_SILENT,
+        ),
+        (
+            "held trigger",
+            ride_with_trigger_rule(|v| v.gun_under_paddle_control),
+            BOOM_FRAME_HELD,
+            DEATH_FRAME_HELD,
+        ),
+        (
+            "empty barrel",
+            ride_with_trigger_rule(|v| v.gun_under_paddle_control && v.shells_in_flight == 0),
+            BOOM_FRAME_EMPTY,
+            DEATH_FRAME_EMPTY,
+        ),
+    ];
+
+    for (name, ride, boom_frame, death_frame) in rides {
+        let boom = ride
+            .boom
+            .unwrap_or_else(|| panic!("{name}: the ride never armed the gun-destroy timer"));
+        assert_eq!(
+            boom.frame, boom_frame,
+            "{name}: the saboteur no longer reaches the gun on the frame the ledger carries"
+        );
+        assert_eq!(
+            boom.timer, GUN_TIMER_AT_BOOM,
+            "{name}: the explode edge no longer reloads $64 and DEC's to $63 on the same frame"
+        );
+        assert_eq!(
+            ride.death.0,
+            boom.frame + GUN_TIMER_FRAMES,
+            "{name}: the death is no longer the explode edge plus the timer's {} frames",
+            GUN_TIMER_FRAMES
+        );
+        assert_eq!(
+            ride.death.0, death_frame,
+            "{name}: the death frame the ledger quotes moved"
+        );
+        assert_eq!(
+            boom.frags_before, 0,
+            "{name}: fragments were already alive before the burst, so the burst is not theirs"
+        );
+        assert_eq!(
+            boom.frags_at, BURST_FRAGMENTS,
+            "{name}: explode_gun no longer pushes its own burst"
+        );
+        assert_eq!(
+            (boom.first_column, boom.last_column),
+            (BURST_FIRST_COLUMN, BURST_LAST_COLUMN),
+            "{name}: the burst no longer lands in the gun's own two columns"
+        );
+        assert_eq!(
+            (boom.fliers, boom.paras, boom.bombs),
+            (0, 0, 0),
+            "{name}: something was alive on the explode frame — a bomb retired there would be \
+             the bomb hit leg's $FF, not the walker's"
+        );
+        assert!(
+            (1..=2).contains(&boom.side),
+            "{name}: no saboteur was on the ground, so who armed the timer?"
+        );
+        if name == "held trigger" {
+            assert_eq!(
+                boom.side, 1,
+                "the held-trigger walker is no longer the side-1 arrival"
+            );
+            assert_eq!(
+                boom.walker_column, GUN_BOUNDARY_COLUMN_SIDE1,
+                "the side-1 walk no longer stops the gun's game on column {GUN_BOUNDARY_COLUMN_SIDE1}"
+            );
+        }
+        if name == "buttons at rest" {
+            // The point of the batch, stated as an equation rather than as a pin: the frame
+            // every whole-life witness in this module quotes is the arrival plus the timer.
+            assert_eq!(
+                boom.frame + GUN_TIMER_FRAMES,
+                DEATH_FRAME_SILENT,
+                "P142a's 720 is no longer the arrival plus the gun timer"
+            );
+        }
+    }
 }
