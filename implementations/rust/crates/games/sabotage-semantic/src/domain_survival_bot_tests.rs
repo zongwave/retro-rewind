@@ -62,7 +62,7 @@ use crate::domain_opening_tests::{
     booted_machine, booted_machine_seeded, domain_opening, domain_opening_seeded,
 };
 use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
-use crate::domain_title_screen_tests::{displayed_of, off_screen_of, OffScreenAxis, TextAxis};
+use crate::domain_title_screen_tests::{off_screen_of, OffScreenAxis, TextAxis};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
 use sabotage_domain::{
     text_line_addr, Bcd16, DomainSnapshot, Game, GunInput, LateEntryInput, RestartInput,
@@ -1657,15 +1657,20 @@ fn cross_a_restart(seed: u16, min_death: u32) -> (u32, usize) {
     (death_frame, state.touched)
 }
 
-/// The machine's own words at one asserted boundary, as the ride saw them:
-/// the HIRES page, the 960 displayed text cells, and the four sound bytes —
-/// `$6CD5:$6CD6` (pair), `$6CD7` (mute gate), `$6429` (rotor word). Only
-/// frames the ride itself cross-checked byte-for-byte get a truth; pinning a
-/// replay to a frame it never asserted would over-claim.
+/// The machine's own words at one asserted boundary, as the ride saw them: the HIRES
+/// page and the four sound bytes — `$6CD5:$6CD6` (pair), `$6CD7` (mute gate), `$6429`
+/// (rotor word). Only frames the ride itself cross-checked byte-for-byte get a truth;
+/// pinning a replay to a frame it never asserted would over-claim.
+///
+/// 【P123a】The 960 displayed text cells used to be handed over here for the recorder
+/// to carry. They are gone from this seam, not because the ride stopped comparing
+/// them — [`TextAxis::boundary`] still puts all 960 of the domain's cells against all
+/// 960 of the board's on every asserted frame — but because the printout is a
+/// **claim** the session owns ([`sabotage_domain::Printout`]), so a downstream session
+/// derives them instead of receiving them.
 #[derive(Clone, Copy)]
 pub(crate) struct FrameTruth<'a> {
     pub(crate) page: &'a [u8],
-    pub(crate) text: [u8; sabotage_domain::title::DISPLAYED_CELLS],
     /// `[effect, step, mute gate, rotor word]` — the sound *state* the machine
     /// holds at the boundary.
     pub(crate) sound: [u8; 4],
@@ -1690,14 +1695,15 @@ pub(crate) fn sound_of(snapshot: &DomainSnapshot) -> [u8; 4] {
 
 /// Recording seam for standalone replay ([`crate::domain_standalone_replay_tests`]).
 /// A ride taps out exactly what a machine-free replay needs: the input byte each
-/// `Game::tick` consumed, and the machine's page/text/sound truth at the
-/// boundaries where the ride itself asserted byte equality.
+/// `Game::tick` consumed, and the machine's page/sound truth at the boundaries where
+/// the ride itself asserted byte equality. Text is not part of it (【P123a】): the
+/// replay derives the printout from the session's own claim.
 pub(crate) trait RideTap {
     /// One ordinary bot frame finished. The truth is present when the ride
     /// asserted equality this frame, absent on a frame that left MAIN (the
     /// machine only ran part of the frame body).
     fn bot_frame(&mut self, input: GunInput, truth: Option<FrameTruth<'_>>);
-    /// One restart frame finished, page, text and fields byte-equal on both sides.
+    /// One restart frame finished, page and fields byte-equal on both sides.
     fn restart_frame(&mut self, truth: FrameTruth<'_>);
 }
 
@@ -1917,7 +1923,6 @@ pub(crate) fn cross_the_boundary(
     let truth_page = page_of(m);
     tap.restart_frame(FrameTruth {
         page: &truth_page,
-        text: displayed_of(m),
         sound: sound_of(&m.domain_snapshot()),
         spkr_reads: spkr_delta,
     });
@@ -2207,7 +2212,6 @@ pub(crate) fn bot_ride_frame(
         input,
         Some(FrameTruth {
             page: &page,
-            text: displayed_of(m),
             sound: sound_of(&m.domain_snapshot()),
             spkr_reads: spkr_delta,
         }),

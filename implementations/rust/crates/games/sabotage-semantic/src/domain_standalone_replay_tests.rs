@@ -40,8 +40,8 @@ use crate::domain_survival_bot_tests::{
 };
 use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
 use sabotage_domain::{
-    DomainSnapshot, GunInput, LateEntryInput, RestartInput, RestartOutcome, DISPLAYED_CELLS,
-    HIRES_PAGE_SIZE, TEXT_COLS,
+    Bcd16, DomainSnapshot, GunInput, LateEntryInput, Printout, RestartInput, RestartOutcome,
+    TextPage, DISPLAYED_CELLS, HIRES_PAGE_SIZE, TEXT_COLS,
 };
 
 const LIFE4_FRAMES: u32 = 400;
@@ -51,22 +51,26 @@ const LIFE4_FRAMES: u32 = 400;
 const LATE_ENTRY_LATCH: LateEntryInput = LateEntryInput { x: 0xFF, a: 0x34 };
 
 /// One recorded frame boundary: the input the domain consumed (`None` marks a
-/// restart frame), and the machine's page/text/sound truth **as whole byte
-/// images** where the ride asserted equality (always present on restart frames).
+/// restart frame), and the machine's page/sound truth **as whole byte images**
+/// where the ride asserted equality (always present on restart frames).
 ///
 /// P107a: these used to be 64-bit FNV digests, which made every replay claim a
-/// digest claim. A truth boundary now carries all 8,192 page bytes and all 960
-/// text cells, so the replay compares the very bytes the ride compared and a
-/// mismatch names an address or a cell. The `Option` is what marks "this frame
-/// is a truth boundary": a frame that left MAIN has no truth to carry, and
-/// pinning the replay to one would over-claim.
+/// digest claim. A truth boundary carries all 8,192 page bytes, so the replay
+/// compares the very bytes the ride compared and a mismatch names an address. The
+/// `Option` is what marks "this frame is a truth boundary": a frame that left MAIN
+/// has no truth to carry, and pinning the replay to one would over-claim.
+///
+/// **The 960 text cells are gone (P123a).** 【P90a】`DomainSnapshot::printout`
+/// already says the page is exactly `print_title` of the pair it names, so on a
+/// truth boundary the session derives its own 40-column page instead of being handed
+/// the board's copy — see [`assert_text_claim`]. The ride still compares all 960
+/// cells against the board (that is where machine truth belongs, and 【P120a】 counts
+/// those comparisons); the artifact the replay rides no longer carries them.
 #[derive(Debug)]
 struct ReplayFrame {
     tick: Option<GunInput>,
     /// The machine's whole HIRES page; present on every truth boundary.
     page_bytes: Option<Box<[u8; HIRES_PAGE_SIZE]>>,
-    /// The machine's whole 960-cell text page; present on every truth boundary.
-    text: Option<Box<[u8; DISPLAYED_CELLS]>>,
     sound: Option<[u8; 4]>,
     /// 【P118a】How many `$C030` reads the board made on this frame. The sound
     /// **state** above says what the latch holds; this says how loud the frame
@@ -85,12 +89,12 @@ fn page_array(bytes: &[u8]) -> [u8; HIRES_PAGE_SIZE] {
     })
 }
 
-/// `row R column C: recorded AA, replayed BB` for the first cell that differs,
+/// `row R column C: claimed AA, printed BB` for the first cell that differs,
 /// plus how many cells disagree.
-fn text_break(recorded: &[u8], replayed: &[u8]) -> String {
-    let bad: Vec<usize> = recorded
+fn claim_break(claimed: &[u8], printed: &[u8]) -> String {
+    let bad: Vec<usize> = claimed
         .iter()
-        .zip(replayed.iter())
+        .zip(printed.iter())
         .enumerate()
         .filter(|(_, (before, now))| before != now)
         .map(|(cell, _)| cell)
@@ -98,12 +102,12 @@ fn text_break(recorded: &[u8], replayed: &[u8]) -> String {
     let first = bad[0];
     let columns = usize::from(TEXT_COLS);
     format!(
-        "{} cells differ, first at row {} column {}: recorded {:02X}, replayed {:02X}",
+        "{} cells differ, first at row {} column {}: claimed {:02X}, printed {:02X}",
         bad.len(),
         first / columns,
         first % columns,
-        recorded[first],
-        replayed[first],
+        claimed[first],
+        printed[first],
     )
 }
 
@@ -133,13 +137,34 @@ fn assert_page_truth(shown: &[u8], recorded: &[u8], tag: &str) {
     );
 }
 
-/// The text half: cell-for-cell over all 960 displayed cells, naming the row and
-/// column of the first disagreement.
-fn assert_text_truth(shown: &[u8], recorded: &[u8], tag: &str) {
+/// The 40-column page the session's own state declares: 【P90a】`printout: Some(pair)`
+/// means the page is exactly [`TextPage::print_title`] of that pair. `None` when the
+/// session declares no authoring event at all.
+fn claimed_printout(printout: Option<Printout>) -> Option<[u8; DISPLAYED_CELLS]> {
+    let pair = printout?;
+    let mut page = TextPage::new();
+    page.print_title(pair.score, pair.high_score);
+    Some(page.displayed())
+}
+
+/// The text half of a truth boundary, restated as a **derivation** (【P123a】): the
+/// session's 960 printed cells have to be the printout its own snapshot claims, cell
+/// for cell, first disagreement named by row and column.
+///
+/// This is what let the recorded stream stop carrying 960 machine cells per boundary:
+/// the cells were never the load-bearing part — the *pair* is, and the pair is already
+/// a field the ride cross-checks against the board. A session whose printout drifted
+/// from its page fails here even though nothing machine-derived enters the replay.
+fn assert_text_claim(shown: &[u8], printout: Option<Printout>, tag: &str) {
+    let claimed = claimed_printout(printout).unwrap_or_else(|| {
+        panic!(
+            "{tag}: the session shows a 40-column page but declares no authoring event, so              nothing inside it says what those 960 cells should be"
+        )
+    });
     assert!(
-        shown == recorded,
-        "{tag}: the machine-free session left the machine's 40-column page: {}",
-        text_break(recorded, shown)
+        shown == claimed,
+        "{tag}: the page the session shows is not the printout its own state declares: {}",
+        claim_break(&claimed, shown)
     );
 }
 
@@ -171,7 +196,6 @@ impl RideTap for Recorder {
         self.frames.push(ReplayFrame {
             tick: Some(input),
             page_bytes: truth.map(|truth| Box::new(page_array(truth.page))),
-            text: truth.map(|truth| Box::new(truth.text)),
             sound: truth.map(|truth| truth.sound),
             spkr_reads: truth.map(|truth| truth.spkr_reads),
         });
@@ -180,10 +204,52 @@ impl RideTap for Recorder {
         self.frames.push(ReplayFrame {
             tick: None,
             page_bytes: Some(Box::new(page_array(truth.page))),
-            text: Some(Box::new(truth.text)),
             sound: Some(truth.sound),
             spkr_reads: Some(truth.spkr_reads),
         });
+    }
+}
+
+/// What a stream carries per truth boundary, by field, so the artifact's composition
+/// is a number that can move. The `text` leg exists to read zero: re-adding a machine
+/// text copy would show up in the census rather than in a comment.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct StreamPayload {
+    page: usize,
+    sound: usize,
+    spkr: usize,
+    /// Machine text cells carried by the stream. Zero since 【P123a】.
+    text: usize,
+}
+
+impl ReplayFrame {
+    /// This boundary's machine-derived payload, field by field. **A new truth field
+    /// has to be added here or this census lies.**
+    fn payload(&self) -> StreamPayload {
+        StreamPayload {
+            page: usize::from(self.page_bytes.is_some()) * HIRES_PAGE_SIZE,
+            sound: usize::from(self.sound.is_some()) * 4,
+            spkr: usize::from(self.spkr_reads.is_some()) * std::mem::size_of::<u64>(),
+            // Nothing in the stream carries text cells any more: the printout is
+            // derived from the session's own claim.
+            text: 0,
+        }
+    }
+}
+
+impl Recorder {
+    /// The whole stream's payload, summed field by field.
+    fn payload(&self) -> StreamPayload {
+        self.frames
+            .iter()
+            .fold(StreamPayload::default(), |mut sum, frame| {
+                let here = frame.payload();
+                sum.page += here.page;
+                sum.sound += here.sound;
+                sum.spkr += here.spkr;
+                sum.text += here.text;
+                sum
+            })
     }
 }
 
@@ -193,8 +259,15 @@ impl RideTap for Recorder {
 /// total `$C030` reads it predicted for itself — which the caller checks against
 /// [`SPEAKER_SHAPE`], plus how many of the ride's own boundaries closed as a
 /// **two-sided text prediction** (【P120a】: the other shape, a boundary where the
-/// session had no page mounted, is asserted to never happen here).
-fn four_lives_then_replay(seed: u16, floor1: u32, floor2: u32, floor3: u32) -> (usize, u64, u64) {
+/// session had no page mounted, is asserted to never happen here), plus 【P123a】 how
+/// many times the machine-free session handed its claimed printout to a new pair (the
+/// death reprints, derived rather than recorded).
+fn four_lives_then_replay(
+    seed: u16,
+    floor1: u32,
+    floor2: u32,
+    floor3: u32,
+) -> (usize, u64, u64, u32) {
     // ---- Phase A: the ride, machine-cross-checked every asserted frame.
     let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(seed);
     // An un-stepped machine: the attract state and opening page the replay
@@ -304,7 +377,7 @@ fn four_lives_then_replay(seed: u16, floor1: u32, floor2: u32, floor3: u32) -> (
             .map(|d| format!(" with life four ending at {d}"))
             .unwrap_or_default(),
     );
-    let (replay_spkr_boundaries, replay_spkr_reads) = replay_the_stream(
+    let (replay_spkr_boundaries, replay_spkr_reads, claim_replacements) = replay_the_stream(
         seed,
         &attract,
         opening_page.as_slice(),
@@ -334,6 +407,7 @@ fn four_lives_then_replay(seed: u16, floor1: u32, floor2: u32, floor3: u32) -> (
         replay_spkr_boundaries,
         replay_spkr_reads,
         state.text.predicted,
+        claim_replacements,
     )
 }
 
@@ -374,6 +448,26 @@ const TEXT_PREDICTED_SHAPE: [(u16, u64); 5] = [
     (0xA5A5, 17_857),
 ];
 
+/// 【P123a】The same five streams' **printout claims**: how many times the
+/// machine-free session handed its claimed pair to a new one, counted on the derived
+/// text axis rather than read off a recorded image.
+///
+/// **The reading matters more than the count.** Three of the five streams re-hand the
+/// page to a new pair one or two times across their three deaths; two of them (0x1234,
+/// 0x0001) never do it at all — every one of those deaths reprinted the pair already on
+/// the page, which is 【P84a】's "the restart prints the *live* score" read from the
+/// other side: a run that died scoring nothing reprints nothing. On those two streams
+/// the 960 recorded cells this batch removed were a **constant image**, so what the
+/// machine actually vouched for there was the *pair* (a field the ride diffs every
+/// frame), never the 960 bytes changing — the ledger says so by printing zero.
+const PRINTOUT_CLAIM_SHAPE: [(u16, u32); 5] = [
+    (0x8ACE, 1),
+    (0x1234, 0),
+    (0x0001, 0),
+    (0x291B, 2),
+    (0xA5A5, 2),
+];
+
 #[test]
 #[ignore = "long ride: four lives on the board for five seeds, then standalone"]
 fn the_four_life_ride_replays_with_no_machine() {
@@ -384,7 +478,10 @@ fn the_four_life_ride_replays_with_no_machine() {
     // 0x0001 5,446/7,095/10,950 · 0x291B 5,068/8,360/11,739 ·
     // 0xA5A5 6,706/12,450/17,456.
     let mut predicted_text = 0u64;
-    for (((seed, floor1, floor2, floor3), (_, shape_boundaries, shape_reads)), shape_text) in [
+    for (
+        (((seed, floor1, floor2, floor3), (_, shape_boundaries, shape_reads)), shape_text),
+        shape_claims,
+    ) in [
         (0x8ACEu16, 2_000u32, 4_000u32, 10_000u32),
         (0x1234, 3_000, 6_000, 12_000),
         (0x0001, 4_000, 6_000, 9_000),
@@ -394,8 +491,9 @@ fn the_four_life_ride_replays_with_no_machine() {
     .into_iter()
     .zip(SPEAKER_SHAPE)
     .zip(TEXT_PREDICTED_SHAPE.map(|(_, predicted)| predicted))
+    .zip(PRINTOUT_CLAIM_SHAPE.map(|(_, claims)| claims))
     {
-        let (boundaries, reads, text_predicted) =
+        let (boundaries, reads, text_predicted, claims) =
             four_lives_then_replay(seed, floor1, floor2, floor3);
         assert_eq!(
             (boundaries, reads),
@@ -408,6 +506,12 @@ fn the_four_life_ride_replays_with_no_machine() {
             "seed {seed:#06x}: the text axis closed {text_predicted} boundaries as a \
              two-sided prediction, not the pinned {shape_text} — a life moved, or the \
              axis lost its page somewhere",
+        );
+        assert_eq!(
+            claims, shape_claims,
+            "seed {seed:#06x}: the machine-free session replaced its claimed printout {claims} \
+             times, not the pinned {shape_claims} — the derived text axis saw a different \
+             number of deaths change hands",
         );
         predicted_text += text_predicted;
     }
@@ -438,11 +542,20 @@ fn the_byte_level_truth_comparison_bites() {
     let page_clean = panic_message(|| assert_page_truth(&recorded_page, &recorded_page, "witness"));
     let page_msg = panic_message(|| assert_page_truth(&tampered_page, &recorded_page, "witness"));
 
-    let recorded_text = vec![b'A'; DISPLAYED_CELLS];
-    let mut tampered_text = recorded_text.clone();
-    tampered_text[3 * usize::from(TEXT_COLS) + 7] = b'B';
-    let text_clean = panic_message(|| assert_text_truth(&recorded_text, &recorded_text, "witness"));
-    let text_msg = panic_message(|| assert_text_truth(&tampered_text, &recorded_text, "witness"));
+    // 【P123a】the text half is a **derivation** now: a page authored by the very pair
+    // the session claims passes, one cell off is refused naming the cell, and a session
+    // that shows a page while declaring no authoring event is refused outright — that
+    // last state is exactly what the recorded text copy used to be unable to express.
+    let pair = Printout {
+        score: Bcd16::new(0x00, 0x12),
+        high_score: Bcd16::new(0x34, 0x12),
+    };
+    let claimed_page = claimed_printout(Some(pair)).expect("a claimed pair authors a page");
+    let mut tampered_page = claimed_page;
+    tampered_page[3 * usize::from(TEXT_COLS) + 7] ^= 0x01;
+    let text_clean = panic_message(|| assert_text_claim(&claimed_page, Some(pair), "witness"));
+    let text_msg = panic_message(|| assert_text_claim(&tampered_page, Some(pair), "witness"));
+    let no_claim_msg = panic_message(|| assert_text_claim(&claimed_page, None, "witness"));
 
     // 【P118a】the speaker half: one read off the board's count has to be caught,
     // and the report has to name both numbers (a count mismatch that prints two
@@ -465,10 +578,16 @@ fn the_byte_level_truth_comparison_bites() {
         page_msg.contains("0x3234:A5->5A"),
         "the page report did not name the address: {page_msg}"
     );
-    let text_msg = text_msg.expect("a flipped text cell went unnoticed by the byte comparison");
+    let text_msg = text_msg.expect("a text cell off the session's own claim went unnoticed");
     assert!(
         text_msg.contains("row 3 column 7"),
-        "the text report did not name the cell: {text_msg}"
+        "the derivation report did not name the cell: {text_msg}"
+    );
+    let no_claim_msg =
+        no_claim_msg.expect("a page with no authoring claim was accepted as derived");
+    assert!(
+        no_claim_msg.contains("no authoring event"),
+        "the derivation report did not say the session declared nothing: {no_claim_msg}"
     );
 
     assert!(
@@ -485,7 +604,156 @@ fn the_byte_level_truth_comparison_bites() {
         spkr_missing.contains("none (no frame body)"),
         "the speaker report did not say which side ran no frame body: {spkr_missing}"
     );
-    println!("byte comparison bites: page names 0x3234, text names row 3 column 7, speaker names 31 against 30");
+    println!(
+        "the comparisons bite: page names 0x3234, the derived printout names row 3 column 7 and \
+         refuses a page with no claim, speaker names 31 against 30"
+    );
+}
+
+/// 【measured】The short spray stream in
+/// [`the_replay_stream_carries_no_machine_text_truth`]: the frame its first death lands
+/// on, how many boundaries carried byte truth, the speaker shape the machine-free
+/// session predicted for itself, and how often its claimed printout changed hands.
+const PIN_SHORT_DEATH: u32 = 938;
+const PIN_SHORT_TRUTH_BOUNDARIES: usize = 979;
+const PIN_SHORT_SPEAKER: (usize, u64) = (884, 30_284);
+const PIN_SHORT_CLAIMS: u32 = 0;
+
+/// 【P123a】The named test for the debt 【P120a】 left last: the replay artifact used to
+/// carry the board's 960 text cells on every truth boundary even after the domain could
+/// author them from its own [`Printout`]. This reads the **artifact**, not the prose:
+/// one short ride on the board, then the stream's payload summed field by field.
+///
+/// Three things have to hold together or "no text recorded" is a wording change. The
+/// text leg of the payload reads **zero**; the same boundaries still carry the **whole**
+/// [`HIRES_PAGE_SIZE`]-byte page each, so nothing was traded away to get there; and the
+/// machine-free session still closes every boundary, with the 40-column page it shows
+/// **derived** from its own claim instead of handed to it (that leg runs inside
+/// [`replay_the_stream`, which this calls]).
+#[test]
+fn the_replay_stream_carries_no_machine_text_truth() {
+    const SEED: u16 = 0x8ACE;
+    // Spray play on purpose: it dies at 938 frames on this seed (P121a's ledger row),
+    // and the artifact's shape needs a death reprint, not a long life.
+    let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(SEED);
+    let attract: DomainSnapshot = m.domain_snapshot();
+    let opening_page = page_of(&m);
+    state.policy = BotPolicy::Spray;
+    let mut recorder = Recorder::default();
+    let (death, frame) = bot_life_to_death(
+        &mut m,
+        &mut game,
+        &mut latch,
+        &mut history,
+        &mut state,
+        0,
+        SEED,
+        200,
+        3_000,
+        &mut recorder,
+    );
+    let mut frame = cross_the_boundary(
+        &mut m,
+        &mut game,
+        &mut latch,
+        &mut state,
+        frame,
+        SEED,
+        &mut recorder,
+    );
+    // A short tail of the next life, so the stream also carries ordinary frames
+    // after the reprint.
+    let tail_limit = frame + 40;
+    while frame < tail_limit {
+        if bot_ride_frame(
+            &mut m,
+            &mut game,
+            &mut latch,
+            &mut history,
+            &mut state,
+            frame,
+            &mut recorder,
+        )
+        .is_some()
+        {
+            break;
+        }
+        frame += 1;
+    }
+    let truth = recorder
+        .frames
+        .iter()
+        .filter(|recorded| recorded.page_bytes.is_some())
+        .count();
+    let payload = recorder.payload();
+    // The artifact itself.
+    assert_eq!(
+        payload.text, 0,
+        "the stream carries {} machine text cells; the printout is supposed to be derived from \
+         the session's own claim, not recorded",
+        payload.text
+    );
+    assert_eq!(
+        payload.page,
+        truth * HIRES_PAGE_SIZE,
+        "the page leg stopped being the whole page per boundary: {payload:?} over {truth} \
+         truth boundaries"
+    );
+    assert_eq!(payload.sound, truth * 4, "the sound leg moved: {payload:?}");
+    assert_eq!(
+        payload.spkr,
+        truth * std::mem::size_of::<u64>(),
+        "the speaker leg moved: {payload:?}"
+    );
+    // 【measured】the short stream's own shape, pinned so the census cannot be satisfied
+    // by a ride that stopped early: 979 truth boundaries, one death at 938, and **zero**
+    // printout replacements — this ride's death reprinted the pair already on the page,
+    // which is exactly the constant-image case [`PRINTOUT_CLAIM_SHAPE`] calls out for
+    // two of the five ledger seeds. The changing-pair case is carried by the ledger and
+    // by [`a_second_policy_rides_the_contract_and_replays_with_no_machine`].
+    assert_eq!(
+        truth, PIN_SHORT_TRUTH_BOUNDARIES,
+        "the short ride produced {truth} truth boundaries, not the pinned {PIN_SHORT_TRUTH_BOUNDARIES} (death at {death})"
+    );
+    assert_eq!(
+        death, PIN_SHORT_DEATH,
+        "the spray ride's first death moved to {death}"
+    );
+    // And the stream still replays, with the text axis derived.
+    let report = format!("short spray ride on {SEED:#06x}: death at {death}");
+    let (sounding, reads, claims) = replay_the_stream(
+        SEED,
+        &attract,
+        opening_page.as_slice(),
+        &recorder,
+        game.snapshot(),
+        1,
+        &report,
+    );
+    assert!(
+        sounding > 0 && reads > 0,
+        "the short stream predicted no sound at all ({sounding} sounding boundaries, {reads} \
+         reads) — a session that did nothing cannot demonstrate a derived page either"
+    );
+    assert_eq!(
+        (sounding, reads),
+        PIN_SHORT_SPEAKER,
+        "the machine-free short stream predicted {sounding} sounding boundaries and {reads} reads, not the pinned {PIN_SHORT_SPEAKER:?}"
+    );
+    assert_eq!(
+        claims, PIN_SHORT_CLAIMS,
+        "the short stream handed its claimed printout to a new pair {claims} times, not the pinned {PIN_SHORT_CLAIMS}"
+    );
+    println!(
+        "artifact census: {truth} truth boundaries carry {} page + {} sound + {} speaker bytes \
+         and 0 text — that is {} text cells the board no longer hands over, every one of them \
+         derived by the session itself (claims handed to a new pair: {claims}; sounding \
+         {sounding}, reads {reads})",
+        payload.page,
+        payload.sound,
+        payload.spkr,
+        truth * DISPLAYED_CELLS
+    );
 }
 
 /// Phase B on its own: **no machine, only the recorded inputs and the recorded truth
@@ -505,7 +773,7 @@ fn replay_the_stream(
     ridden: &DomainSnapshot,
     crossings: usize,
     report: &str,
-) -> (usize, u64) {
+) -> (usize, u64, u32) {
     // ---- Phase B: no machine, only inputs and hashes. The session is built
     // the way the ridden one was built — from the plain attract high score and
     // the boot seed, through the domain's own opening constructor — so it
@@ -525,6 +793,12 @@ fn replay_the_stream(
     // totals are only for the report line.
     let mut replay_spkr_reads = 0u64;
     let mut replay_spkr_boundaries = 0usize;
+    // 【P123a】How often the *claimed* printout changed across the boundaries the
+    // session derived: a replacement is the death reprint handing the page a new pair.
+    // Counted here because a derivation that never changed pairs would be a check
+    // against a constant.
+    let mut previous_claim: Option<Printout> = None;
+    let mut claim_replacements = 0u32;
     for (index, recorded) in recorder.frames.iter().enumerate() {
         match recorded.tick {
             Some(input) => {
@@ -570,8 +844,16 @@ fn replay_the_stream(
                 .text()
                 .unwrap_or_else(|| panic!("{tag}: the replay lost its text page"));
             let shown = printed.displayed();
-            let recorded_text = recorded.text.as_ref().expect("truth frames carry text");
-            assert_text_truth(&shown, recorded_text.as_slice(), &tag);
+            // 【P123a】No machine cells arrive for this axis any more: the page has to
+            // be the printout the session's own snapshot declares.
+            assert_text_claim(&shown, replay.snapshot().printout, &tag);
+            let claim = replay.snapshot().printout;
+            if claim != previous_claim {
+                if previous_claim.is_some() {
+                    claim_replacements += 1;
+                }
+                previous_claim = claim;
+            }
             assert_eq!(
                 sound_of(replay.snapshot()),
                 recorded.sound.expect("truth frames carry sound"),
@@ -616,15 +898,27 @@ fn replay_the_stream(
         replay_spkr_boundaries,
         byte_compared,
     );
+    let payload = recorder.payload();
+    assert_eq!(
+        payload.text, 0,
+        "the stream carries {} machine text cells; the printout is supposed to be derived \
+         from the session's own claim, not recorded",
+        payload.text
+    );
     println!(
         "{report}: replayed {} frame boundaries with no machine, {replays} restarts, \
-         {byte_compared} of them byte-compared on all {} page bytes and all {} text cells plus \
-         the speaker axis ({replay_spkr_boundaries} of them sounding, {replay_spkr_reads} reads \
-         predicted by the session alone) ({unrecorded} death frames carry no truth by design), \
-         final score {:?}",
+         {byte_compared} of them byte-compared on all {} page bytes plus the speaker axis \
+         ({replay_spkr_boundaries} of them sounding, {replay_spkr_reads} reads predicted by \
+         the session alone) and their {} text cells **derived** from the session's own \
+         printout ({claim_replacements} times that claim changed hands), with {unrecorded} \
+         death frames carrying no truth by design; stream payload {} page + {} sound + {} \
+         speaker bytes and 0 text, final score {:?}",
         recorder.frames.len(),
         HIRES_PAGE_SIZE,
-        DISPLAYED_CELLS,
+        byte_compared * DISPLAYED_CELLS,
+        payload.page,
+        payload.sound,
+        payload.spkr,
         replay.snapshot().score
     );
     // The ridden session and the machine-free session end as the same state:
@@ -637,7 +931,11 @@ fn replay_the_stream(
         diffs.is_empty(),
         "the replay ended somewhere else: {diffs:?}"
     );
-    (replay_spkr_boundaries, replay_spkr_reads)
+    (
+        replay_spkr_boundaries,
+        replay_spkr_reads,
+        claim_replacements,
+    )
 }
 
 /// 【P121a】The byte-level contract with a **second policy** in the loop.
@@ -656,6 +954,12 @@ fn replay_the_stream(
 /// shell schedules, different frames where the gun explodes in the player's
 /// hand. If a contract only closes for the policy it was tuned under, it is a
 /// recording, not a model.
+/// 【P123a】Printout replacements the machine-free spray session derives: two of its
+/// three deaths handed the page a new pair (the third reprinted bytes it already had
+/// — 【P84a】's "the restart prints the live score", read the other way); the ledger's
+/// counterpart is [`PRINTOUT_CLAIM_SHAPE`].
+const SPRAY_CLAIM_REPLACEMENTS: u32 = 2;
+
 /// 【P121a】The spray ride's own shape, pinned exactly the way the five-seed
 /// ledger pins its speaker and text shapes. Measured on this batch's run: three
 /// deaths at 938/1,776/2,872 (against the shipped cadence's 2,426/7,729/12,144 on
@@ -750,7 +1054,7 @@ fn a_second_policy_rides_the_contract_and_replays_with_no_machine() {
         "seed {seed:#06x} riding {:?}: rode deaths at {death1}/{death2}/{death3}",
         state.policy,
     );
-    let (boundaries, reads) = replay_the_stream(
+    let (boundaries, reads, claim_replacements) = replay_the_stream(
         seed,
         &attract,
         opening_page.as_slice(),
@@ -790,6 +1094,11 @@ fn a_second_policy_rides_the_contract_and_replays_with_no_machine() {
         "the spray ride's text axis closed {} boundaries as a prediction, not the pinned \
          {text_pin}",
         state.text.predicted,
+    );
+    assert_eq!(
+        claim_replacements, SPRAY_CLAIM_REPLACEMENTS,
+        "the machine-free spray session replaced its claimed printout {claim_replacements} \
+         times, not the pinned {SPRAY_CLAIM_REPLACEMENTS}",
     );
     println!(
         "spray ride shape: deaths {death1}/{death2}/{death3} · {} boundaries replayed · \
