@@ -326,3 +326,197 @@ fn third_coordinate_byte_sits_below_x_and_above_y() {
     );
     println!("sub-pixel witnesses (integer held, fraction moved): {sub_pixel}");
 }
+
+/// Anchor of the ladder test: the **same** frame the free-running motion diff
+/// anchors at (`model_vs_trace.rs`'s `ANCHOR`), so the censuses below are the
+/// sample the model is judged on, not a friendlier one.
+const LADDER_ANCHOR: usize = 3226;
+
+/// Y hand-overs from the anchor onward, per occupied slot: 212 + 342 + 357 = 911,
+/// the number of steps the same tape shows closed. X has the same per-slot count
+/// (checked below), so the one-write-back-per-axis pairing is witnessed here
+/// rather than inherited from the model's bookkeeping.
+const Y_EVENTS_PER_SLOT: [(usize, usize); 3] = [(0, 212), (2, 342), (3, 357)];
+
+/// Frame-end Y samples that sit **off** the write-back ladder, per slot. Zero:
+/// every level the Y coordinate holds is a running sum of Y write-backs, and (by
+/// the set-equality below) every running sum is attained at some frame end.
+const Y_OFF_LADDER_FRAMES: usize = 0;
+
+/// The same census on X, which is deliberately *not* clean: `$A4,x` doubles as
+/// the walk animation's accumulator tail (v3 limitation 2), so X sits off the
+/// write-back ladder on these many frame-end samples, holding these many levels
+/// the stream never produced. Pinned so the test cannot be read as "the
+/// write-back stream explains the coordinates" — it explains Y, and the pinned X
+/// numbers are the witness that it would notice if it stopped doing that.
+const X_OFF_LADDER_FRAMES: [(usize, usize); 3] = [(0, 2674), (2, 2548), (3, 2723)];
+const X_OFF_LADDER_LEVELS: [(usize, usize); 3] = [(0, 142), (2, 267), (3, 259)];
+
+/// Size of the ladder sample itself: 3 slots x 2,774 occupied frames x 2 axes,
+/// from the anchor row to the end of the tape. Slots 0/2/3 turn out to be
+/// occupied in *every* frame of that window, which is why blinding the occupancy
+/// filter below changes nothing here — the pin is what notices a reshaped golden.
+const LADDER_SAMPLES: usize = 16_644;
+
+/// The tape's own two channels, with no model in the middle: the write-back
+/// stream (sampled inside a coordinate transform, entry → RTS, v3's `mev`) and
+/// the frame-end coordinate sample. For **Y** they close onto each other —
+/// `{frame-end Y − Y(anchor)}` equals `{running sums of Y deltas}` as sets, per
+/// slot. That is the per-axis-exclusivity claim ("the write-back moved one axis;
+/// the other moved by zero") stated where a per-event bracket cannot reach: if
+/// anything outside the four write-back bodies ever wrote Y, a frame-end sample
+/// would sit off the ladder. The forensic line's P5b93 reports the same identity
+/// per event on two tapes they own (`tape_fuzz_long` 972/972, `tape_advL4`
+/// 2620/2620); this band is not in that set, so the two readings are independent.
+///
+/// What it does not claim: a frame attribution for any single write-back (a rung
+/// may be reached at the event's frame or later — v3 limitation 6 says the stream
+/// is ordered, the frame buckets are not), when the kernel ran, or anything about
+/// X beyond the pinned contamination. In this golden `$9B` (Y's carry-extension
+/// byte) reads 0 in every initialised sample, so every rung here lives in the low
+/// two bytes: the third byte's placement rests on the write-back chains and the
+/// machine grid, not on this test (see `third_coordinate_byte_sits_below_x_and_above_y`).
+#[test]
+fn write_back_ladder_explains_every_y_level_and_no_x_level() {
+    use double_dragon_ii::trace::Axis;
+    use std::collections::BTreeSet;
+
+    let trace = read_motion_trace(default_trace_v3_path());
+    let anchor = &trace.rows[LADDER_ANCHOR];
+    let occupied: Vec<usize> = (0..EntityTable::COUNT)
+        .filter(|s| anchor.entities.slots[*s].occupied)
+        .collect();
+    assert_eq!(
+        occupied,
+        vec![0, 2, 3],
+        "the ladder sample is defined on the slots occupied at the anchor"
+    );
+
+    let mut y_off = 0usize;
+    let mut y_rungs = 0usize;
+    let mut x_off_frames: Vec<(usize, usize)> = Vec::new();
+    let mut x_off_levels: Vec<(usize, usize)> = Vec::new();
+    let mut samples = 0usize;
+
+    for &slot in &occupied {
+        // Channel one: the write-back stream, in stream order, per axis.
+        let mut ladders = [BTreeSet::new(), BTreeSet::new()];
+        let mut sums = [0i32; 2];
+        let mut events = [0usize; 2];
+        for ladder in &mut ladders {
+            ladder.insert(0);
+        }
+        for frame in &trace.events[LADDER_ANCHOR + 1..] {
+            for event in frame {
+                let MotionEvent::Transform {
+                    slot: ev_slot,
+                    axis,
+                    delta,
+                    ..
+                } = *event
+                else {
+                    continue;
+                };
+                if ev_slot as usize != slot {
+                    continue;
+                }
+                let i = usize::from(axis == Axis::Y);
+                events[i] += 1;
+                sums[i] += delta;
+                ladders[i].insert(sums[i]);
+            }
+        }
+        let expected_y = Y_EVENTS_PER_SLOT
+            .iter()
+            .find(|(s, _)| *s == slot)
+            .map(|(_, n)| *n)
+            .unwrap_or(0);
+        assert_eq!(
+            events[1], expected_y,
+            "slot {slot}: the Y hand-overs moved from {expected_y}"
+        );
+        assert_eq!(
+            events[0], events[1],
+            "slot {slot}: a closed step owes one write-back per axis"
+        );
+
+        // Channel two: the frame-end coordinate sample of the same slot. The
+        // anchor row is sampled too — the ladder's zero rung (no write-back yet)
+        // is only attained there.
+        let mut seen = [BTreeSet::new(), BTreeSet::new()];
+        let mut frames_off_x = 0usize;
+        for i in LADDER_ANCHOR..trace.rows.len() {
+            if !trace.rows[i].entities.slots[slot].occupied {
+                continue;
+            }
+            samples += 2;
+            let dx = trace
+                .coord_x(i, slot)
+                .delta_from(trace.coord_x(LADDER_ANCHOR, slot));
+            let dy = trace
+                .coord_y(i, slot)
+                .delta_from(trace.coord_y(LADDER_ANCHOR, slot));
+            seen[0].insert(dx);
+            seen[1].insert(dy);
+            if !ladders[0].contains(&dx) {
+                frames_off_x += 1;
+            }
+        }
+
+        // Y: the two channels close onto each other.
+        let off_y: Vec<i32> = seen[1]
+            .iter()
+            .copied()
+            .filter(|v| !ladders[1].contains(v))
+            .collect();
+        y_off += off_y.len();
+        assert_eq!(
+            seen[1].len(),
+            ladders[1].len(),
+            "slot {slot}: frame-end Y levels and running sums of Y write-backs are \
+             different sets ({} seen vs {} rungs), off-ladder {off_y:?}",
+            seen[1].len(),
+            ladders[1].len()
+        );
+        y_rungs += ladders[1].len();
+
+        // X: the same census must stay contaminated, or this test has gone vacuous.
+        let off_x: Vec<i32> = seen[0]
+            .iter()
+            .copied()
+            .filter(|v| !ladders[0].contains(v))
+            .collect();
+        assert!(
+            !off_x.is_empty(),
+            "slot {slot}: X stopped leaving the write-back ladder — either the walk \
+             animation no longer shares `$A4,x` with the kernel, or this test stopped \
+             sampling it"
+        );
+        x_off_frames.push((slot, frames_off_x));
+        x_off_levels.push((slot, off_x.len()));
+    }
+
+    assert_eq!(
+        y_off, Y_OFF_LADDER_FRAMES,
+        "frame-end Y samples off the write-back ladder"
+    );
+    assert_eq!(
+        x_off_frames,
+        X_OFF_LADDER_FRAMES.to_vec(),
+        "frame-end X samples off the write-back ladder moved: the sample this test \
+         compares Y against changed"
+    );
+    assert_eq!(
+        x_off_levels,
+        X_OFF_LADDER_LEVELS.to_vec(),
+        "X levels the write-back stream never produced"
+    );
+    assert_eq!(
+        samples, LADDER_SAMPLES,
+        "the ladder sample is no longer 3 slots x 2,774 occupied frames x 2 axes"
+    );
+    println!(
+        "y rungs {y_rungs} with {y_off} off-ladder samples; x off-ladder {x_off_frames:?} \
+         frames / {x_off_levels:?} levels; {samples} slot-frame samples"
+    );
+}
