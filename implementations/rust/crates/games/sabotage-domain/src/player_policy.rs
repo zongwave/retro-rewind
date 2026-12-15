@@ -15,14 +15,19 @@
 //!   a shell travels in a frame, calibrated against a measured 21-frame flight. The
 //!   machine's integrator is [`crate::SHELL_DELTA_TABLE`], read here through
 //!   [`flight_vector`], and it keeps owning the actual shell.
-//! * not the trigger. When the hand *presses* (the gun-under-paddle-control test and the
-//!   in-flight-shell census) is measured behaviour that P150a pinned in the harness; it has
-//!   no domain home yet, so nothing here pretends to know it.
+//! * not the trigger's **history**. 【P163a】moved the two trigger rules P150a measured here
+//!   ([`TriggerSight`], [`press_while_steerable`], [`press_when_chamber_clear`]), because a
+//!   front end that can aim and cannot fire cannot play. What stays out is the fire-rate
+//!   ceiling itself: `$42D8`'s twelve ticks burned at up to three polls a frame belong to
+//!   [`crate::rules`], so a policy that presses on every frame still only gets a shell out
+//!   every four to eight frames, and the domain — not the policy — decides that.
 //!
 //! Every number in this file is either a playfield integer named for what it measures or a
 //! lookup of a table the domain already owns, so the crate's no-bare-address ratchet (see
 //! `hex_budget_tests`) reads zero sites here.
 
+use crate::game::Game;
+use crate::input::{paddle_count_for_angle, GunInput};
 use crate::score::Fixed8x8;
 use crate::screen::HIRES_ROWS;
 use crate::state::DomainSnapshot;
@@ -740,6 +745,123 @@ mod tests {
     }
 
     #[test]
+    fn the_trigger_rules_ask_the_two_questions_p150a_measured() {
+        // Before the `$42DF` arming neither rule presses: a shot the barrel cannot steer is not
+        // a shot the hand aimed.
+        let unarmed = TriggerSight {
+            gun_under_paddle_control: false,
+            shells_in_flight: 0,
+        };
+        assert!(!press_while_steerable(&unarmed));
+        assert!(!press_when_chamber_clear(&unarmed));
+        // Armed and empty, the two rules agree.
+        let armed = TriggerSight {
+            gun_under_paddle_control: true,
+            shells_in_flight: 0,
+        };
+        assert!(press_while_steerable(&armed));
+        assert!(press_when_chamber_clear(&armed));
+        // With one of our own shells still in the air they part, and that is the whole
+        // difference between the 1,340-frame ride and the 704-frame one.
+        let busy = TriggerSight {
+            gun_under_paddle_control: true,
+            shells_in_flight: 1,
+        };
+        assert!(press_while_steerable(&busy));
+        assert!(
+            !press_when_chamber_clear(&busy),
+            "the empty-chamber rule stopped waiting for the shell it fired"
+        );
+    }
+
+    #[test]
+    fn the_snapshot_reads_its_own_trigger_sight() {
+        let mut snapshot = crate::state::DomainSnapshot::default();
+        assert_eq!(snapshot.trigger_sight(), TriggerSight::default());
+        snapshot.paddle_sel_flag = 1;
+        snapshot.shells[0].active = 1;
+        snapshot.shells[3].active = 1;
+        let sight = snapshot.trigger_sight();
+        assert!(sight.gun_under_paddle_control);
+        assert_eq!(
+            sight.shells_in_flight, 2,
+            "the census stopped counting the shell records the machine says are live"
+        );
+    }
+
+    #[test]
+    fn the_wiring_lands_the_ask_on_every_other_boundary() {
+        // The steering port carries the ask, and the ask survives the count: read back through
+        // the machine's own normalization it is the angle the law named.
+        for angle in aimable_angles() {
+            let input = policy_input_for(GUN_ANGLE_MIN, STEERING_PADDLE, Some(angle), true);
+            assert_eq!(crate::read_paddle_value(input.paddle_count), angle);
+            assert_eq!(input.paddle_buttons, [true, true]);
+            assert_eq!(
+                input.keyboard, KEYBOARD_AT_REST,
+                "a policy does not press keys"
+            );
+        }
+        // Nothing to point at is not the same as no ask: the hand keeps asking for the angle it
+        // is on, so a held frame reads back the barrel's own angle.
+        for angle in aimable_angles() {
+            let held = policy_input_for(angle, STEERING_PADDLE, None, false);
+            assert_eq!(crate::read_paddle_value(held.paddle_count), angle);
+            assert_eq!(held.paddle_buttons, [false, false]);
+        }
+        // The other half of `$42DE`'s alternation polls the port at rest, and a port at rest is
+        // a hand at the **top** of the fan — `read_paddle_value(0)` is `$34`, not "hold still".
+        let idle = policy_input_for(GUN_ANGLE_MIN, 0, Some(GUN_ANGLE_MIN), true);
+        assert_eq!(idle.paddle_count, PADDLE_COUNT_AT_REST);
+        assert_eq!(
+            crate::read_paddle_value(PADDLE_COUNT_AT_REST),
+            GUN_ANGLE_MAX
+        );
+        // An ask the fan cannot answer is not steered toward either.
+        let above = policy_input_for(
+            GUN_ANGLE_MIN,
+            STEERING_PADDLE,
+            Some(GUN_ANGLE_MAX + 1),
+            false,
+        );
+        assert_eq!(above.paddle_count, PADDLE_COUNT_AT_REST);
+    }
+
+    #[test]
+    fn a_policy_frame_returns_the_input_it_ran_on() {
+        // The seam a front end uses: nothing but the domain, one frame, and the input the frame
+        // actually consumed comes back out rather than having to be re-derived.
+        let mut game = crate::Game::opening_after_keyloop(
+            crate::Bcd16::ZERO,
+            crate::RestartInput {
+                keyboard: 0xd9,
+                paddle_counts: [0, 0],
+            },
+            crate::GunInput::default(),
+        );
+        let before = game.snapshot().clone();
+        let expected = game.policy_input(
+            before.boundary_sighting().aim_with(aim_at_nearest_threat),
+            press_while_steerable(&before.trigger_sight()),
+        );
+        let ran = game.tick_with_policy(aim_at_nearest_threat, press_while_steerable);
+        assert_eq!(
+            ran, expected,
+            "the frame did not run on the input it handed back"
+        );
+        // Which port the opening seam leaves polled decides this reading, and the seam says the
+        // resting one: `$42DE` is 0 there, so the frame gets the rest count whatever the law
+        // asked for — the hand's own port is polled on the *other* half of the alternation.
+        assert_eq!(before.paddle_num, 0, "P136a's alternation, mid-tail");
+        assert_eq!(
+            crate::read_paddle_value(ran.paddle_count),
+            GUN_ANGLE_MAX,
+            "the resting port reads the top of the fan, not a hold"
+        );
+        assert_ne!(game.snapshot(), &before, "the frame did not run at all");
+    }
+
+    #[test]
     fn an_empty_reading_keeps_only_the_angle_it_was_built_with() {
         // 【P162b】The constructor a front end uses before anything has been dropped: the angle
         // survives, the three piles do not exist, and "empty" holds for the laws rather than
@@ -867,5 +989,143 @@ impl DomainSnapshot {
                 .map(|bomb| SightedObject::new(bomb.x_hi, bomb.y, row_change(bomb.y, bomb.old_y)))
                 .collect(),
         }
+    }
+}
+
+/// What the **trigger** half of a hand may read at a frame boundary. 【P163a】
+///
+/// P150a measured two rules over exactly these two readings and pinned what each buys:
+/// firing only when the chamber is empty produces one shot every 21 frames — nobody's choice,
+/// it is the flight time of the shell the rule waits for — and dies at frame **704**, while
+/// holding the button from the arming frame presses on every remaining frame and still only
+/// gets 284 shots out of the board, dying at frame **1,340** on a different scene. Both
+/// numbers came from a ride in which the *rule* lived in the harness, so until now a front end
+/// could aim with this module and could not fire with it.
+///
+/// Deliberately **no frame number**, for the same reason [`BoundarySight`] has none: P150a's
+/// point was that the press comes from the model's own state, not from a counter the test
+/// authors the wave with.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TriggerSight {
+    /// `$42DF` has been written at least once, so the barrel answers to the paddle
+    /// ([`DomainSnapshot::paddle_sel_flag`]). Pressing before that arming buys nothing the gun
+    /// can use, which is why both rules ask this first.
+    pub gun_under_paddle_control: bool,
+    /// How many of the player's own shells are still in the air ([`DomainSnapshot::shells`]
+    /// entries that [`crate::Shell::is_active`]). The one rule that reads it waits for zero.
+    pub shells_in_flight: usize,
+}
+
+/// 【P150a】's **hold** rule: press on every frame the gun answers to the paddle. The densest
+/// thing a hand can do, and still throttled by the machine to a shell every 4–8 frames.
+#[must_use]
+pub fn press_while_steerable(sight: &TriggerSight) -> bool {
+    sight.gun_under_paddle_control
+}
+
+/// 【P150a】's **empty-chamber** rule: one shot at a time — press only when nothing of ours is
+/// still in the air.
+#[must_use]
+pub fn press_when_chamber_clear(sight: &TriggerSight) -> bool {
+    sight.gun_under_paddle_control && sight.shells_in_flight == 0
+}
+
+/// Which of the two paddle ports the hand sits on. `$42DE` (`paddle_num`) alternates inside the
+/// reload tail at `$4094-$40A9` — it writes `paddle_num ← 0`, reads, writes `paddle_num ← 1`,
+/// reads (P136a pins that pair for the opening) — and the game polls the paddle that byte
+/// indexes, so a hand on port 1 lands its ask on **every other** boundary and the polled port
+/// reads rest in between.
+///
+/// This is a **wiring** fact, not a rule of the game: it is how the board is plugged in, and it
+/// is the one thing a front end has to state before [`Game::policy_input`] can turn an ask into
+/// a [`GunInput`].
+pub const STEERING_PADDLE: u8 = 1;
+
+/// The count a resting paddle port answers with, which is what the other half of
+/// [`STEERING_PADDLE`]'s alternation reads. Note what that count means downstream:
+/// [`crate::read_paddle_value`] maps a count of zero to `$34`, the **top** of the fan, not to
+/// "leave the barrel alone" — a port at rest is a hand at the stop, not an absent hand.
+pub const PADDLE_COUNT_AT_REST: u8 = 0;
+
+/// The `$C000` byte for a frame in which no key was stroked and none is held: bit 7 clear is
+/// the machine's "no key" case (`BPL` at `$416F`).
+const KEYBOARD_AT_REST: u8 = 0;
+
+/// Turn a policy's two answers into the frame's [`GunInput`].
+///
+/// `angle_now` (`$42EA`) and `paddle_num` (`$42DE`) are the two snapshot readings the wiring
+/// needs; they are arguments rather than a `&self` so a witness can ask the wiring questions
+/// about a boundary a session would take a ride to reach.
+///
+/// * `ask` of `None` means the aiming law had nothing to point at. The hand does **not** stop
+///   asking — it keeps asking for the angle it is already on, which is what
+///   [`crate::updates`]' steering settles to anyway — so the ask becomes `angle_now`.
+/// * an ask the fan cannot answer (nothing above [`GUN_ANGLE_MAX`] can) is not steered toward;
+///   the polled port reads rest instead, which [`crate::read_paddle_value`] puts at the **top**
+///   of the fan. That is the machine's reading, not a choice made here.
+#[must_use]
+pub fn policy_input_for(angle_now: u8, paddle_num: u8, ask: Option<u8>, pressed: bool) -> GunInput {
+    let angle = ask.unwrap_or(angle_now);
+    let paddle_count = if paddle_num == STEERING_PADDLE {
+        paddle_count_for_angle(angle).unwrap_or(PADDLE_COUNT_AT_REST)
+    } else {
+        PADDLE_COUNT_AT_REST
+    };
+    GunInput {
+        keyboard: KEYBOARD_AT_REST,
+        paddle_count,
+        paddle_buttons: [pressed, pressed],
+    }
+}
+
+impl DomainSnapshot {
+    /// 【P163a】The trigger half of the same boundary a [`BoundarySight`] is read from, so one
+    /// snapshot can answer both of a policy's questions.
+    #[must_use]
+    pub fn trigger_sight(&self) -> TriggerSight {
+        TriggerSight {
+            gun_under_paddle_control: self.paddle_sel_flag != 0,
+            shells_in_flight: self.shells.iter().filter(|shell| shell.is_active()).count(),
+        }
+    }
+}
+
+impl Game {
+    /// The [`GunInput`] that carries a policy's two answers onto the next frame — see
+    /// [`policy_input_for`], which does the work and takes the two snapshot readings by name so
+    /// the wiring can be witnessed without a session.
+    ///
+    /// Built **before** the tick and returned, so a ride can log the decision it made instead
+    /// of guessing it afterwards.
+    #[must_use]
+    pub fn policy_input(&self, ask: Option<u8>, pressed: bool) -> GunInput {
+        policy_input_for(
+            self.snapshot().current_gun_angle,
+            self.snapshot().paddle_num,
+            ask,
+            pressed,
+        )
+    }
+
+    /// One frame with a player in the loop: read this boundary twice
+    /// ([`DomainSnapshot::boundary_sighting`], [`DomainSnapshot::trigger_sight`]), let the two
+    /// laws answer, and tick with what they asked for. Returns the input the frame ran on.
+    ///
+    /// This is the seam the ledger has asked for since P150a ("the rule lives in the harness,
+    /// not in the domain — there is still no `PlayerPolicy` for a frontend to run"): from here a
+    /// session needs no emulator to have a player. Which laws to run is still the caller's
+    /// choice, and neither law is measured *here* — the frame counts they buy were measured on
+    /// the board, in `sabotage-semantic`'s rides.
+    pub fn tick_with_policy(
+        &mut self,
+        aim: fn(&BoundarySight<'_>) -> Option<u8>,
+        trigger: fn(&TriggerSight) -> bool,
+    ) -> GunInput {
+        let sight = self.snapshot().trigger_sight();
+        let pressed = trigger(&sight);
+        let ask = self.snapshot().boundary_sighting().aim_with(aim);
+        let input = self.policy_input(ask, pressed);
+        self.tick(input);
+        input
     }
 }

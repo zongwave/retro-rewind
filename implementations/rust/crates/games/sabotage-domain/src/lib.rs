@@ -59,9 +59,10 @@ pub use input::{
 pub use player_policy::{
     aim_at_nearest_threat, aimable_angles, angle_aimed_at, angle_led_at, column_centre_pixel,
     crosshair_led_for, flight_vector, lead_flight_frames, lead_nearest_threat, muzzle_at,
-    nearest_threat, shoot_bombs_first, BoundarySight, FlightVector, ScreenPoint, SightedObject,
-    Sighting, COLUMN_AIM_OFFSET, GUN_ANGLE_MAX, GUN_ANGLE_MIN, LEAD_MAX_FLIGHT_FRAMES,
-    LEAD_PIXELS_PER_FLIGHT_FRAME, PIXELS_PER_COLUMN,
+    nearest_threat, policy_input_for, press_when_chamber_clear, press_while_steerable,
+    shoot_bombs_first, BoundarySight, FlightVector, ScreenPoint, SightedObject, Sighting,
+    TriggerSight, COLUMN_AIM_OFFSET, GUN_ANGLE_MAX, GUN_ANGLE_MIN, LEAD_MAX_FLIGHT_FRAMES,
+    LEAD_PIXELS_PER_FLIGHT_FRAME, PADDLE_COUNT_AT_REST, PIXELS_PER_COLUMN, STEERING_PADDLE,
 };
 pub use restart::{
     late_entry_step, restart_late_entry, restart_step, restart_step_with_page, LateEntryInput,
