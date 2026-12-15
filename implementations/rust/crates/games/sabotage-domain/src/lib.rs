@@ -33,7 +33,8 @@ pub mod title;
 pub mod updates;
 
 pub use clock::{
-    tick, tick_with_screen, update_game, update_game_with_screen, FlierLegArt, PageFrame,
+    tick, tick_with_screen, update_game, update_game_with_screen, FlierLegArt, FrameSound,
+    PageFrame,
 };
 pub use entities::{Bomb, Flier, Para, Shell, Shrapnel};
 pub use flier_art::{
@@ -73,7 +74,7 @@ pub use screen::{
     WALK_ART_BYTES, WALK_ART_FRAMES, WALK_ART_POINTER_TABLE, WALK_ART_ROWS,
 };
 pub use sound::{
-    advance_sound, sound_tone, SoundGate, SoundTick, SOUND_BOMBER_ROAR, SOUND_IDLE,
+    advance_sound, rotor_strobes, sound_tone, SoundGate, SoundTick, SOUND_BOMBER_ROAR, SOUND_IDLE,
     SOUND_STEP_TABLE,
 };
 pub use spawn::{

@@ -762,6 +762,19 @@ fn the_board_ride_holds_through_the_whole_game() {
     /// the last life ends. Those zeros are the shape of the ending, pinned so a
     /// future drift in who dies when shows up here instead of silently moving
     /// the game-over frame.
+    /// 【P114a】The ride's **speaker shape**, measured on the board and pinned: of
+    /// the 5,127 boundaries below game over, 4,979 strobed `$C030` at all, and the
+    /// frame body's own budget came to 180,247 reads - 63,369 from the two `$6C5C`
+    /// calls and 116,878 from the `$6360` rotor delay, which ran on 4,170 of them
+    /// (about 28 strobes per live-helicopter frame, i.e. one or two fliers down).
+    /// The rotor delay is the **louder** half of the whole game, which is the
+    /// finding: until this batch the domain accounted for less than 36% of the
+    /// speaker's activity while still drawing the page exactly.
+    ///
+    /// Per-frame equality (`bus.spkr` delta == `Game::frame_sound()` total) is the
+    /// real witness and is asserted inside the loop; these numbers only catch the
+    /// ride's shape moving - a life ending earlier, a helicopter living longer.
+    const SPEAKER_CENSUS: (u64, u64, u64, u64, u64) = (4_979, 180_247, 63_369, 4_170, 116_878);
     const LAST_BOUNDARY_SCORE: u16 = 20;
     const LAST_BOUNDARY_SHELLS: usize = 0;
     const LAST_BOUNDARY_SHARDS: usize = 0;
@@ -786,6 +799,17 @@ fn the_board_ride_holds_through_the_whole_game() {
         std::collections::VecDeque::new();
     let mut touched = 0usize;
     let mut game_over_pc = MAIN;
+    // 【P114a】the speaker axis. `bus.spkr` counts every `$C030` read the board
+    // performs, so a frame body that models all of them has to close the delta at
+    // every boundary. The frame has three strobe sources - `$4138` call A, the
+    // `$6360` rotor delay inside the `$628A` flier pass, `$4280` call B - and the
+    // domain accounted for two of them before this batch. The counters below are a
+    // census of who sounded; the shape pins sit after the loop.
+    let mut spkr_boundaries = 0u64;
+    let mut spkr_reads = 0u64;
+    let mut rotor_boundaries = 0u64;
+    let mut rotor_reads = 0u64;
+    let mut player_reads = 0u64;
     for frame in 0..=GAME_OVER_FRAME {
         let domain_view = BotView::from_snapshot(game.snapshot());
         let machine_view = BotView::from_snapshot(&m.domain_snapshot());
@@ -806,6 +830,7 @@ fn the_board_ride_holds_through_the_whole_game() {
         );
         game.tick(input);
         latch.advance();
+        let spkr_before = m.bus.spkr;
         let pc = m.run_frame(400_000);
         m.key_up();
         if frame == GAME_OVER_FRAME {
@@ -818,6 +843,32 @@ fn the_board_ride_holds_through_the_whole_game() {
             "frame {frame}: the board left MAIN {} frames before the pinned game over",
             GAME_OVER_FRAME - frame
         );
+        // The same boundary on a third axis: what the board's speaker counter moved
+        // while `MAIN` ran, against what the frame body says it moved. The game-over
+        // frame is excluded by the `break` above - past `MAIN` the board runs warm
+        // init, which the domain does not fold into a frame body.
+        let spkr_delta = m.bus.spkr - spkr_before;
+        let sound = game
+            .frame_sound()
+            .expect("Game::tick ran a frame body, so the frame has a speaker axis");
+        let predicted = sound.spkr_reads();
+        assert_eq!(
+            spkr_delta,
+            predicted,
+            "frame {frame}: the board strobed the speaker {spkr_delta} times inside `MAIN` \
+             while the frame body predicted {predicted} \
+             (call_a {:?} = {}, call_b {:?} = {}, rotor = {})",
+            sound.call_a,
+            sound.call_a.spkr_reads(),
+            sound.call_b,
+            sound.call_b.spkr_reads(),
+            sound.rotor_strobes,
+        );
+        spkr_boundaries += u64::from(spkr_delta > 0);
+        spkr_reads += spkr_delta;
+        rotor_boundaries += u64::from(sound.rotor_strobes > 0);
+        rotor_reads += u64::from(sound.rotor_strobes);
+        player_reads += sound.call_a.spkr_reads() + sound.call_b.spkr_reads();
         let page = page_of(&m);
         touched += page
             .iter()
@@ -876,6 +927,36 @@ fn the_board_ride_holds_through_the_whole_game() {
     assert_eq!(
         game_over_pc, GAME_OVER_PC,
         "the ride ended on {game_over_pc:#06x}, not the pinned game-over path"
+    );
+    // Measured, not assumed: who sounded across the ride. `spkr_reads` equalling
+    // the predicted total is already pinned per frame above, so these two only
+    // fail when the ride's *shape* moves - a life ending earlier, a helicopter
+    // living longer, the bomber phase arriving on another frame.
+    assert!(
+        rotor_boundaries > 0,
+        "a ride whose rotor delay never ran leaves the third `$C030` reader unwitnessed"
+    );
+    assert_eq!(
+        spkr_reads,
+        player_reads + rotor_reads,
+        "the two `$6C5C` calls plus the rotor delay stopped being the whole `$C030` budget"
+    );
+    assert_eq!(
+        (
+            spkr_boundaries,
+            spkr_reads,
+            player_reads,
+            rotor_boundaries,
+            rotor_reads
+        ),
+        SPEAKER_CENSUS,
+        "the ride's speaker shape moved: boundaries/reads/player/rotor boundaries/rotor reads \
+         read ({spkr_boundaries}, {spkr_reads}, {player_reads}, {rotor_boundaries}, \
+         {rotor_reads}), pinned {SPEAKER_CENSUS:?}"
+    );
+    eprintln!(
+        "speaker census: boundaries={spkr_boundaries} reads={spkr_reads} player={player_reads} \
+         rotor_boundaries={rotor_boundaries} rotor_reads={rotor_reads}"
     );
     eprintln!(
         "board ride: {} boundaries clean through game over, page_bytes_touched={touched}",

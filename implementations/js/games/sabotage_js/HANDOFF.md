@@ -1,5 +1,14 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## P114a（本批）：把**扬声器轴**接进帧模型——`$C030` 原来有**三个**读手，域此前只认两个
+- **改了什么**：`sabotage-domain/sound.rs` 新增纯函数 `rotor_strobes(word)`（`$634F-$6367` 的转子延时：`$6429` ×4 后为零则 `$6357 BEQ $6367` 一笔不读，否则 `$23 - word` 笔，回绕如实报告）；`clock.rs` 新增报告类型 `FrameSound { call_a, call_b, rotor_strobes }` + `spkr_reads()`，`frame_body`/`tick`/`tick_with_screen`/`update_game`/`update_game_with_screen` 返回它；`game.rs` 存 `last_sound` 并给出 `Game::frame_sound()`（不进 `DomainSnapshot`，故不动 fold 账本）；`lib.rs` 导出两者；`domain_survival_bot_tests.rs` 的最强 ride 增加逐帧 `$C030` 判据与 census 钉值。
+- **证了什么**：① 机侧读 `$C030` 的例程是两处而非一处（`$6C5C` 玩家循环；`$628A` 飞艇段尾 `$6360` 转子延时）。② **5,127 个帧边界上 `m.bus.spkr` 增量 == 帧模型预报，0 失配**（第 0 关→game over 那条 ride），顺带否证"`MAIN` 内还有第四个读手"。③ 证人自己有牙：`rotor_strobes` 改成恒 0 ⇒ 第一次红在 `frame 99`（板 31 笔／预报 0 笔；31 = `$23-4`，一架飞艇的字形）。④ census 钉死：4,979 个边界至少响一笔、总额 **180,247** 笔 = 玩家 63,369 + 转子 **116,878**（4,170 个边界）⇒ 转子延时是整局更响的一半，P114a 前域只覆盖扬声器活动的 35.1%。
+- **零规则改动，且这条零被账本背书**：`FrameSound` 只读已更新的状态；生命周期 `PIN_FINAL_STATE`（`7,318_575_651_520_553,909`）未重钉、原样复现；页面/快照两轴判据一字未动。
+- **诚实的边界**：转子只在飞艇段尾真实被跑处建模，未跑帧体的一侧报 `None` 不报 0；读次数是音量代理，`spkr_toggles` 时序轴未接入；分数/声音/RNG/页面仍未合并成一份帧级副作用账本；**第 4 关页面残差本批一分未减**（本批加的是一条新轴，不是给旧残差找因）；`Game::tick()` 全帧差分与去模拟器长程运行未动。
+- **口径**：按 §0——"段"给帧体内的实体子步（`$628A` 飞艇段尾）、"腿"只在引用条件跳转两侧时用（`$6357 BEQ $6367`）、"笔"给逐字节的 `$C030` 读；已发表措辞不回改（`sound.rs` 模块头那句"转子循环留在外面"照原样留着，新事实写在 `rotor_strobes` 自己的文档里）。
+- **门禁**：`cargo fmt -p sabotage-domain -p sabotage-semantic -- --check` 干净；`clippy --all-targets` 本批 0 命中（既有命中仍只在 `domain_standalone_replay_tests.rs:219`）；`cargo test -p sabotage-domain` **383 passed／0 failed**；`cargo test -p sabotage-semantic` **496 passed／21 ignored**。
+
+
 ## P113a（本批）：把 P111a 起就挂着的 **496 次碰撞落空归因到遍**——机侧读 `$7F`、域侧读记录门，两条来路逐帧对上
 - **改了什么**：`semantic_routines.rs` 的 `check_bomb_coll` 在 `$6AD4-$6AD6`（`lda $7F` 之后、`BEQ $6B1C` 之前）加一条 `#[cfg(test)] note_contact_phase(bool)`，缺省关死；`sabotage-domain/screen.rs` 的 `BombDrawLog` 增逐遍接触计数 `contacts_erase()`/`contacts_draw()`（与到达表不同，不受 `BOMB_DRAW_LOG_CAPACITY` 截断）与写入口 `record_bomb_contacts`；`updates.rs` 四处喂它（交织入口擦/画、相位拆分版擦/画；擦遍改取 `bomb_pass_contacts` 的逐笔结果，`bomb_pass` 本就是它的折叠）。
 - **证了什么**：① 两条来路独立分类同一批到达——机侧＝`$6AD6` 读到的闩锁值，域侧＝选择这条遍的记录门（擦 `old_status != 0`／画 `status != 0`），**域侧不看闩锁**。② 两条 pinned ride／8,630 帧上 `phase_mismatches = 0`、首处不一致＝无，总量 **擦 496／画 6**，与到达总数 502 闭合，且 `contacts_draw == armed_scans == 6`（"只有画遍的到达够得着 `$6AE2`"从此是被测出的，不是从 `BEQ` 措辞读出的）。③ 把擦遍谎报成画遍时被判红的恰为 62 帧 ⇒ 带擦遍接触的就是这 62 帧——证人骑在这 62 帧上，等式仍逐帧判。④ 新计数自己先证明有牙：把交织入口擦遍那处谎报成 `true` ⇒ census 报 `disagreed about the pass on 62 frames, starting at frame 4777`（`left: 62/right: 0`），改回即绿；合成帧另钉 `(erase, draw) == (0, contacts)`。

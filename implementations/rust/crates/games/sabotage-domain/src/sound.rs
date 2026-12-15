@@ -275,12 +275,81 @@ pub fn advance_sound(pair: &mut [u8; 2], gate: SoundGate) -> SoundTick {
     }
 }
 
+/// `$634F`-`$6367`: the rotor delay the `$628A` flier pass ends with - the
+/// **third** reader of `$C030`, and the one the player's [`SoundTick`] cannot
+/// see.
+///
+/// The routine's tail, read off the machine:
+///
+/// ```text
+/// $634f  ad 29 64   lda $6429
+/// $6352  0a         asl a
+/// $6353  0a         asl a
+/// $6354  8d 29 64   sta $6429
+/// $6357  f0 0e      beq $6367    <- a sky with no helicopter leaves here
+/// $6359  a9 23      lda #$23
+/// $635b  38         sec
+/// $635c  ed 29 64   sbc $6429    Y = $23 - scaled word (wrapping)
+/// $635f  a8         tay
+/// $6360  2c 30 c0   bit $C030    <- one speaker strobe
+/// $6363  ea         nop
+/// $6364  88         dey
+/// $6365  d0 f9      bne $6360
+/// $6367  60         rts
+/// ```
+///
+/// `word` is `$6429` **after** the `ASL`/`ASL` write-back, which is exactly what
+/// [`DomainSnapshot::helicopter_count`](crate::state::DomainSnapshot::helicopter_count)
+/// projects, so the caller hands in snapshot state and needs no second copy of
+/// the scale. Zero is the one value the subtraction never reaches: `BEQ $6367`
+/// exits before the `LDA #$23`, so an empty sky is silent rather than `$23`
+/// strobes long.
+///
+/// The wrap is arithmetic, not a guard. Four flier records make the reachable
+/// words `0, 4, 8, $0c, $10`, all under `$23`; but `$6429` is a plain RAM byte
+/// and a word of `$24` really would run `$ff` strobes, so the model reports the
+/// machine's own wrap instead of clamping it away.
+///
+/// Unlike the player's loop this one has no delay byte and no row table: it is a
+/// fixed-length busy-wait whose length *is* the volume. That is why the speaker
+/// axis carries a **count** here where the player contributes a
+/// [`SoundTick::spkr_reads`] of its own.
+#[must_use]
+pub const fn rotor_strobes(rotor_word: u8) -> u8 {
+    if rotor_word == 0 {
+        0
+    } else {
+        0x23u8.wrapping_sub(rotor_word)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn tick(pair: &mut [u8; 2], mute: u8, idle_arm: u8) -> SoundTick {
         advance_sound(pair, SoundGate { mute, idle_arm })
+    }
+
+    #[test]
+    fn the_rotor_delay_counts_strobes_from_the_scaled_word() {
+        // A sky with no helicopter: BEQ $6367 leaves before the LDA #$23, so the
+        // subtraction never runs and the speaker is not touched at all.
+        assert_eq!(
+            rotor_strobes(0),
+            0,
+            "silence is a branch, not a zero-length loop"
+        );
+        // One live record arms the word at 1 * 4; $23 - 4 = $1f.
+        assert_eq!(rotor_strobes(4), 0x1f);
+        // Four live records: word $10, $23 - $10 = $13 - shorter than one
+        // helicopter, because the word is a *delay*, not a volume.
+        assert_eq!(rotor_strobes(0x10), 0x13);
+        // The word is RAM, so past $23 the subtraction wraps and the loop runs
+        // most of a frame. Reported, not clamped.
+        assert_eq!(rotor_strobes(0x24), 0xff);
+        // Exactly $23 arms the loop zero times without taking the branch.
+        assert_eq!(rotor_strobes(0x23), 0);
     }
 
     #[test]

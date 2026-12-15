@@ -103,7 +103,7 @@
 use crate::input::{check_button_step, turret_input_step, ButtonWorld, GunInput, TurretInputWorld};
 use crate::rules::{gun_turn_step, promote_high_score, FLIER_BMP_WINDOW, FLIER_SUB_IMAGE};
 use crate::screen::{FlierPose, Screen};
-use crate::sound::{advance_sound, SoundGate};
+use crate::sound::{advance_sound, rotor_strobes, SoundGate, SoundTick};
 use crate::state::{DomainSnapshot, BOMB_SLOTS, FLIER_SLOTS};
 use crate::updates::{
     bomb_detonation_step, bomb_frame_with_screen_and_scan, check_sabotage,
@@ -353,9 +353,49 @@ impl<'a> PageFrame<'a> {
     }
 }
 
-pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) {
+/// One frame body's worth of speaker strobes: every `$C030` read the machine
+/// makes between the frame head and the gun-timer tail, in the order the frame
+/// meets them.
+///
+/// The frame has **three** strobe sources and the domain previously accounted
+/// for two of them. `$4138` and `$4280` each `JSR $6C5C`, and one call
+/// contributes [`SoundTick::spkr_reads`] - nine reads, or none while the voice
+/// byte is zero. The third is the `$628A` flier pass's own tail
+/// ([`rotor_strobes`]), which sounds on the rotor word rather than on the effect
+/// pair and so reports a plain count. In machine order the frame is
+/// call A (`$4138`) - rotor delay (`$6360`, inside `do_updates`) - call B
+/// (`$4280`).
+///
+/// This is a **reporting** type: it reads state the frame already updated and
+/// changes none of it, so it cannot move a state fold. [`Game::frame_sound`]
+/// hands the last one back, which lets a ride compare the emulator's own
+/// `$C030` counter against the frame total at the same boundary where it already
+/// compares the snapshot and the page.
+///
+/// [`Game::frame_sound`]: crate::game::Game::frame_sound
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FrameSound {
+    /// `$4138`: `make_sounds` call A, behind the **previous** frame's gates.
+    pub call_a: SoundTick,
+    /// `$4280`: `make_sounds` call B, inside `do_updates` after the flier pass.
+    pub call_b: SoundTick,
+    /// `$6360`: the rotor delay's strobes, from `$6429` after this frame's
+    /// `ASL`/`ASL` write-back.
+    pub rotor_strobes: u8,
+}
+
+impl FrameSound {
+    /// The frame's total `$C030` reads - how far the speaker counter moves across
+    /// one frame body.
+    #[must_use]
+    pub const fn spkr_reads(self) -> u64 {
+        self.call_a.spkr_reads() + self.call_b.spkr_reads() + self.rotor_strobes as u64
+    }
+}
+
+pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) -> FrameSound {
     frame_head(snapshot);
-    frame_body(snapshot, None, input);
+    frame_body(snapshot, None, input)
 }
 
 /// [`tick`], with the HiRES page the bomb sprite passes mutate.
@@ -394,9 +434,13 @@ pub fn tick(snapshot: &mut DomainSnapshot, input: GunInput) {
 /// `page_frame` matches inside [`frame_body`] — every arm that hands the page to
 /// a routine is inside for that frame. See the `screen` module docs for the
 /// split.
-pub fn tick_with_screen(snapshot: &mut DomainSnapshot, frame: &mut PageFrame<'_>, input: GunInput) {
+pub fn tick_with_screen(
+    snapshot: &mut DomainSnapshot,
+    frame: &mut PageFrame<'_>,
+    input: GunInput,
+) -> FrameSound {
     frame_head(snapshot);
-    frame_body(snapshot, Some(frame), input);
+    frame_body(snapshot, Some(frame), input)
 }
 
 /// `$40B4`: the frame head, shared by [`tick`] and [`tick_with_screen`].
@@ -428,8 +472,8 @@ fn frame_head(snapshot: &mut DomainSnapshot) {
 /// frame-level restart test in `sabotage-semantic` pins that entry against
 /// the machine (the head-vs-body split is the single `heli_mode_counter`
 /// increment the two paths differ by).
-pub fn update_game(snapshot: &mut DomainSnapshot, input: GunInput) {
-    frame_body(snapshot, None, input);
+pub fn update_game(snapshot: &mut DomainSnapshot, input: GunInput) -> FrameSound {
+    frame_body(snapshot, None, input)
 }
 
 /// [`update_game`] with the HiRES page: the frame body, page-carrying. The
@@ -440,8 +484,8 @@ pub fn update_game_with_screen(
     snapshot: &mut DomainSnapshot,
     frame: &mut PageFrame<'_>,
     input: GunInput,
-) {
-    frame_body(snapshot, Some(frame), input);
+) -> FrameSound {
+    frame_body(snapshot, Some(frame), input)
 }
 
 /// The body proper. `page_frame` is `Some` for a caller that owns the HiRES page and
@@ -455,7 +499,7 @@ fn frame_body(
     snapshot: &mut DomainSnapshot,
     mut page_frame: Option<&mut PageFrame<'_>>,
     input: GunInput,
-) {
+) -> FrameSound {
     // `$58F8` runs first in the machine's main-loop group (`$412F`, before
     // `update_paras` and the `do_updates` flier recount), so it sees the
     // ground, para records and the two flier counters exactly as the previous
@@ -545,7 +589,7 @@ fn frame_body(
         mute: snapshot.active_bomb_count,
         idle_arm: snapshot.active_bomber_count,
     };
-    advance_sound(&mut snapshot.sound_pair, gate_a);
+    let call_a = advance_sound(&mut snapshot.sound_pair, gate_a);
     // `$413B`: the shell frame. Without a page the tick keeps its motion-only
     // slice — no probe, no pixel passes — which is the divergence `tick`
     // registers on its own entry. With one it runs the routine's whole `$5EAC`
@@ -723,6 +767,9 @@ fn frame_body(
     // snapshot projects RAM, so the write-back carries the scale; the flier
     // fixture pins the invariant `helicopter_count * 4`.
     snapshot.helicopter_count = frame.helicopter_count.wrapping_mul(4);
+    // The rotor delay below the flier loop reads the byte this just wrote,
+    // so the frame's rotor strobes come from the scaled word (P114a).
+    let rotor = rotor_strobes(snapshot.helicopter_count);
     // `$427D`: check_button #2 — inside `do_updates`, right after
     // `update_fliers` (the machine's `make_sounds`/`update_shrapnel`
     // follow). A fire request runs the `$4258` JSR.
@@ -746,7 +793,7 @@ fn frame_body(
         mute: snapshot.active_bomb_count,
         idle_arm: snapshot.active_bomber_count,
     };
-    advance_sound(&mut snapshot.sound_pair, gate_b);
+    let call_b = advance_sound(&mut snapshot.sound_pair, gate_b);
     // `$52EE` runs last in the machine's frame (inside `do_updates`, after
     // the `$412F` group), so it sees the fragments `update_paras` spawned
     // this frame — and the RNG they left behind — exactly like the machine.
@@ -886,6 +933,12 @@ fn frame_body(
             snapshot.high_score = promote_high_score(snapshot.score, snapshot.high_score);
             snapshot.restart_pending = true;
         }
+    }
+
+    FrameSound {
+        call_a,
+        call_b,
+        rotor_strobes: rotor,
     }
 }
 

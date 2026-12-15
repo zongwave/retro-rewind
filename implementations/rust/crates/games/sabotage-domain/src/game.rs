@@ -34,7 +34,7 @@
 //! restores from battery-backed RAM before the attract loop - a saved game, in
 //! other words, and a parameter of [`Game::attract`] accordingly.
 
-use crate::clock::{tick_with_screen, update_game_with_screen, PageFrame};
+use crate::clock::{tick_with_screen, update_game_with_screen, FrameSound, PageFrame};
 use crate::flier_art::{flier_bitmaps, flier_leg_arts};
 use crate::input::GunInput;
 use crate::restart::{
@@ -80,6 +80,11 @@ pub struct Game {
     /// [`Game::tick`] runs it, so `None` now means "no life has ended yet in this
     /// session", and the page you get is the score the last life died with.
     text: Option<TextPage>,
+    /// The speaker axis of the last frame body this session ran, or `None`
+    /// while it has not run one. See [`FrameSound`]; [`Game::frame_sound`]
+    /// is the read. Deliberately **not** snapshot state: it reports the frame
+    /// rather than carrying any of it, so adding it cannot move a state fold.
+    last_sound: Option<FrameSound>,
 }
 
 /// What the opening frame reads from the outside world.
@@ -120,6 +125,7 @@ impl Game {
             snapshot,
             page,
             text,
+            last_sound: None,
         }
     }
 
@@ -160,6 +166,7 @@ impl Game {
             snapshot,
             page: Screen::default(),
             text: Some(text),
+            last_sound: None,
         }
     }
 
@@ -293,7 +300,7 @@ impl Game {
         let bitmaps = flier_bitmaps(&self.snapshot.fliers);
         let legs = flier_leg_arts(&self.snapshot.fliers);
         let mut frame = PageFrame::new(&mut self.page, &bitmaps, &legs);
-        tick_with_screen(&mut self.snapshot, &mut frame, input);
+        self.last_sound = Some(tick_with_screen(&mut self.snapshot, &mut frame, input));
         if !was_pending && self.snapshot.restart_pending {
             self.warm_init();
         }
@@ -347,8 +354,25 @@ impl Game {
         let bitmaps = flier_bitmaps(&self.snapshot.fliers);
         let legs = flier_leg_arts(&self.snapshot.fliers);
         let mut frame = PageFrame::new(&mut self.page, &bitmaps, &legs);
-        update_game_with_screen(&mut self.snapshot, &mut frame, input);
+        self.last_sound = Some(update_game_with_screen(
+            &mut self.snapshot,
+            &mut frame,
+            input,
+        ));
         outcome
+    }
+
+    /// The speaker axis of the last frame body this session ran.
+    ///
+    /// The frame's whole `$C030` budget - call A, the `$628A` rotor delay, call
+    /// B - so [`FrameSound::spkr_reads`] is exactly how far an emulator's speaker
+    /// counter moves between the two frame boundaries this call sits on. `None`
+    /// means no frame body has run yet in this session; both [`Game::tick`] and a
+    /// passing [`Game::restart_frame`] replace it, which is the same
+    /// frame-body-only boundary [`Game::page`] reports.
+    #[must_use]
+    pub const fn frame_sound(&self) -> Option<FrameSound> {
+        self.last_sound
     }
 
     /// The snapshot for between-frame inspection (the diff witnesses).
