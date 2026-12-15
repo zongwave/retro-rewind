@@ -1,0 +1,6 @@
+# P5b102 跑名册：带名 帧预算 说明
+# 第三列 self＝本批读数完备性不靠上一批件：写观察＝bus.write；帧末可见＝帧末值向量采样（含 pokes 效果）；
+# 跨腿：pokeHit=0 时采样链可被写事件全量重放（通道 G6）。
+tape_fuzz_long 2600 self
+tape_advL4 4200 self
+tape_play1 6000 self

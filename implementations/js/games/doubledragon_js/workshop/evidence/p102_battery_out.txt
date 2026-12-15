@@ -1,0 +1,7 @@
+M1 ip 名册外      CAUGHT   
+M2 ip 未归属      CAUGHT   
+M3 cell 越窗     CAUGHT   
+M4 sta post+1  CAUGHT   
+M5 X 形态 X+1    CAUGHT   
+M6 采样行篡改       CAUGHT   
+格=7 BASE=1 CAUGHT=6 VACUOUS=0 BAD=0

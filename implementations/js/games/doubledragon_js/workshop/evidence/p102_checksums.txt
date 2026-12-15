@@ -1,0 +1,26 @@
+# P5b102 校验单（本批只读这些输入；sha256）
+# 现产流不入库，其 sha 是「本次跑」的指纹；入库件＝三条 A 档通道件＋读的录像带
+input:  tapes/tape_fuzz_long.json
+input:  /tmp/p102_acc/A_9b_tape_fuzz_long.jsonl
+input:  /tmp/p102_acc/B_9b_tape_fuzz_long.jsonl
+input:  evidence/p102_9b_channel_tape_fuzz_long.jsonl
+input:  tapes/tape_advL4.json
+input:  /tmp/p102_acc/A_9b_tape_advL4.jsonl
+input:  /tmp/p102_acc/B_9b_tape_advL4.jsonl
+input:  evidence/p102_9b_channel_tape_advL4.jsonl
+input:  tapes/tape_play1.json
+input:  /tmp/p102_acc/A_9b_tape_play1.jsonl
+input:  /tmp/p102_acc/B_9b_tape_play1.jsonl
+input:  evidence/p102_9b_channel_tape_play1.jsonl
+sha256 c8135e41fff8ec13d00572d2bd6643c6a22f2d1bbe153e322cffb81356386d96  tapes/tape_fuzz_long.json
+sha256 bc5695487d3ea77776eb065ba47d9cc492d73147f33e1aa33ce86796b707b1ca  /tmp/p102_acc/A_9b_tape_fuzz_long.jsonl
+sha256 bc5695487d3ea77776eb065ba47d9cc492d73147f33e1aa33ce86796b707b1ca  /tmp/p102_acc/B_9b_tape_fuzz_long.jsonl
+sha256 58ef623171126d1f94fa682519b15a5987570c0fad88c969da019aec4d0419cd  evidence/p102_9b_channel_tape_fuzz_long.jsonl
+sha256 42c633e4d96260e2d47afd8ae9ce59dace4359aada270dd27b5a22a2bd6e3831  tapes/tape_advL4.json
+sha256 09c48bdcd5bdad4f56812a23930d57db85802780d775b3571639e34cd4a3585d  /tmp/p102_acc/A_9b_tape_advL4.jsonl
+sha256 09c48bdcd5bdad4f56812a23930d57db85802780d775b3571639e34cd4a3585d  /tmp/p102_acc/B_9b_tape_advL4.jsonl
+sha256 5c28ebcb91afe54a7c15581ad8b96fb3e417b2dff6da4959867bdd61a51d6f12  evidence/p102_9b_channel_tape_advL4.jsonl
+sha256 6919a6187a2595dde13ce206fc8bf1abe3c67ce4041a0a090f6684a65cab335e  tapes/tape_play1.json
+sha256 4b951bde4ac205ca22a2dff8ff56c1aa546d399f2d8591ed9007c41601414eb2  /tmp/p102_acc/A_9b_tape_play1.jsonl
+sha256 4b951bde4ac205ca22a2dff8ff56c1aa546d399f2d8591ed9007c41601414eb2  /tmp/p102_acc/B_9b_tape_play1.jsonl
+sha256 1a8e296539fca30fc84a22b306507eabae4371a00e8eb37b29cfbcb5ea2fc9ad  evidence/p102_9b_channel_tape_play1.jsonl
