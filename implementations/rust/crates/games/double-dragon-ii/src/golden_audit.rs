@@ -1941,6 +1941,83 @@ pub fn bit_domain(
         set_in_band,
     }
 }
+
+/// One frame-end change of one slot's byte: the frame whose snapshot first shows
+/// the new value, what it was on the row before, what it became.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ByteTransition {
+    /// Frame whose **frame-end snapshot** first shows `to`.
+    pub frame: u64,
+    /// Value on the previous row.
+    pub from: u8,
+    /// Value on this row.
+    pub to: u8,
+}
+
+/// Every value change of one per-slot byte field, kept **per slot**, next to the
+/// count of changes inside a frame band.
+///
+/// This is the reader [`bit_domain`] lacks. `bit_domain` answers "which values did
+/// this byte ever take", and on `$003C,x` over a whole tape that answer cannot tell
+/// a byte the scanner rewrites every frame apart from a byte the program writes
+/// twice and then leaves alone — both answer "four values". The per-slot ledger can,
+/// and it is the frame-end counterpart of the forensic line's writer ledger
+/// (P5b94 §1-§3), whose statement for slot 0 is "one write, then nothing until the
+/// tape ends".
+///
+/// The reach has to stay in one direction: a green ledger is this crate's frame-end
+/// channel **agreeing** with that shape, never the writer itself. A byte written and
+/// rewritten inside one frame is invisible here, exactly the caveat [`bit_domain`]
+/// carries for bit 5, and the golden's writer attribution is the forensic line's,
+/// not this reader's.
+///
+/// `band` filters the **count**, not the scan: the ledger is built over the whole
+/// slice, so a change on the band's first frame is still measured against the frame
+/// before the band. That is deliberate — [`changed_frames`] takes a pre-sliced
+/// window, which makes its first row unauditable.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ByteTransitionReading {
+    /// What each slot read on the first row: the value the ledger counts from.
+    pub first: SlotBytes,
+    /// Per slot, in slot order, the changes in frame order.
+    pub changes: Vec<Vec<ByteTransition>>,
+    /// Changes whose frame lies inside the band, summed over slots.
+    pub in_band: usize,
+}
+
+/// Measure [`ByteTransitionReading`] for one field over rows.
+pub fn byte_transitions(
+    rows: &[AxisRow],
+    field: SlotField,
+    band: (u64, u64),
+) -> ByteTransitionReading {
+    let mut changes: Vec<Vec<ByteTransition>> = (0..AXIS_SLOTS).map(|_| Vec::new()).collect();
+    let mut in_band = 0usize;
+    for pair in rows.windows(2) {
+        let before = field(&pair[0]);
+        let after = field(&pair[1]);
+        for slot in 0..AXIS_SLOTS {
+            if before[slot] == after[slot] {
+                continue;
+            }
+            let frame = pair[1].frame;
+            changes[slot].push(ByteTransition {
+                frame,
+                from: before[slot],
+                to: after[slot],
+            });
+            if frame >= band.0 && frame <= band.1 {
+                in_band += 1;
+            }
+        }
+    }
+    ByteTransitionReading {
+        first: rows.first().map(field).unwrap_or([0; AXIS_SLOTS]),
+        changes,
+        in_band,
+    }
+}
+
 /// Histogram of the gaps between consecutive frames of an increasing list: the
 /// quantity a candidate tick axis has to reproduce, next to its frame count.
 pub fn gap_histogram(frames: &[u64]) -> BTreeMap<u64, usize> {
@@ -6769,6 +6846,13 @@ pub fn intervention_contrast_findings(contrasts: &[InterventionContrast]) -> Vec
 /// fixed in every leg (`prior` and `written` below both carry it).
 pub const SCAN_GATE_BIT5: u8 = 1 << 5;
 
+/// First byte of the seven-byte scan-gate field, i.e. `$003C` with slot 0 in it and
+/// `$0042` with slot 6. The golden's v2 `occ` field is these seven raw bytes
+/// (P5c17 A3), and the forensic line's writer ledger is keyed by cell, so the only
+/// honest join between the two is this offset — a citation used as arithmetic, not a
+/// measured address, and no domain comparison reads it.
+pub const SCAN_GATE_FIELD_BASE: u16 = 0x003c;
+
 /// Which way a bit-5 leg moved that bit.
 ///
 /// Named for what the leg **wrote**, never for what the gate owes: the two are
@@ -6899,11 +6983,30 @@ pub struct Bit5ScanSet {
     pub control_stream_events: usize,
     /// Whether that control flow was found identical to its baseline.
     pub control_stream_identical: bool,
-    /// Whether the bit's **writer** was ever observed. False in the source, and a
-    /// finding if it ever reads true here: P5b92 wrote this bit, it did not catch
-    /// the original program writing it (§7 point 1), which is why no Rust condition
-    /// may read it.
+    /// Whether a write of this byte was ever observed **by this crate**. False in
+    /// the source, and a finding if it ever reads true here. Two reach limits stay
+    /// separate: P5b92 wrote the bit itself rather than catching the original
+    /// program writing it (§7 point 1), and the forensic line has since pinned the
+    /// runtime writers of the whole field (P5b94 §1-§2, filed in the four fields
+    /// below) — a citation from a document is still not a channel this crate can
+    /// replay, which is why the flag stays false and no Rust condition may read
+    /// bit 5.
     pub writer_evidenced: bool,
+    /// The two stations that move bit 5 at runtime, verbatim from P5b94 §2:
+    /// `ph$188aa` sets it, `ph$188b8` clears it.
+    pub writer_stations_cited: [&'static str; 2],
+    /// Which cell those stations write. Cited, but not inert: it names a slot
+    /// through [`SCAN_GATE_FIELD_BASE`], and the row's own
+    /// [`Bit5ScanSet::natural_bit5_slot`] has to name the same slot, or
+    /// [`ScanGateBit5Finding::Bit5WriterCellOffTheNaturalSlot`] fires.
+    pub writer_cell_cited: u16,
+    /// Host routine of both stations (P5b94 §2).
+    pub writer_host_cited: &'static str,
+    /// The field-wide numbers P5b94 published, quoted with its own reach caveat.
+    /// Deliberately **without** a tape attribution: it publishes its two bands as an
+    /// ordered pair (883 and 1309 base writes; 825 of the 883 from one idempotent
+    /// station) and never says which band is which, so this crate must not guess.
+    pub writer_note_cited: &'static str,
     /// The two pokes: one clearing, one setting.
     pub legs: [Bit5ScanLeg; 2],
     /// Document, section, and pin keys the row is copied from.
@@ -6955,6 +7058,17 @@ pub const SCAN_GATE_BIT5_SETS: &[Bit5ScanSet] = &[
         control_stream_events: 7_438,
         control_stream_identical: true,
         writer_evidenced: false,
+        writer_stations_cited: ["ph$188aa", "ph$188b8"],
+        writer_cell_cited: 0x0042,
+        writer_host_cited: "p1_service_8897",
+        writer_note_cited: concat!(
+            "P5b94 §1-§2: over the whole $003C..$0042 field 26 writer stations are ",
+            "active and 0 writes stay unresolved (883 and 1309 base writes, published ",
+            "as a pair with no tape attribution; 825 of the 883 come from one ",
+            "idempotent station). Runtime moves bits 0, 5 and 7 only, with written ",
+            "values 00/01/80/81/a0. Bit 5's two stations land on the seventh byte and ",
+            "nowhere else. Citation: this crate never observed a write of this byte.",
+        ),
         legs: [
             Bit5ScanLeg {
                 id: "A",
@@ -7017,6 +7131,17 @@ pub const SCAN_GATE_BIT5_SETS: &[Bit5ScanSet] = &[
         control_stream_events: 11_258,
         control_stream_identical: true,
         writer_evidenced: false,
+        writer_stations_cited: ["ph$188aa", "ph$188b8"],
+        writer_cell_cited: 0x0042,
+        writer_host_cited: "p1_service_8897",
+        writer_note_cited: concat!(
+            "P5b94 §1-§2: over the whole $003C..$0042 field 26 writer stations are ",
+            "active and 0 writes stay unresolved (883 and 1309 base writes, published ",
+            "as a pair with no tape attribution; 825 of the 883 come from one ",
+            "idempotent station). Runtime moves bits 0, 5 and 7 only, with written ",
+            "values 00/01/80/81/a0. Bit 5's two stations land on the seventh byte and ",
+            "nowhere else. Citation: this crate never observed a write of this byte.",
+        ),
         legs: [
             Bit5ScanLeg {
                 id: "B",
@@ -7235,6 +7360,21 @@ pub enum ScanGateBit5Finding {
         /// Tape.
         tape: &'static str,
     },
+    /// The cited bit-5 writer cell no longer names the slot this row says bit 5 sits
+    /// on naturally. The two numbers come from different documents — the slot from
+    /// P5b91/P5b92's gate reads, the cell from P5b94 §2's writer ledger — so this
+    /// join is the only load-bearing thing these citations carry here, and an edit
+    /// that moves either half reddens instead of quietly keeping two unrelated rows.
+    Bit5WriterCellOffTheNaturalSlot {
+        /// Tape.
+        tape: &'static str,
+        /// Cited cell.
+        cell: u16,
+        /// Slot the cell names, `None` if it is not part of the field at all.
+        slot: Option<usize>,
+        /// Slot the row says bit 5 appears on naturally.
+        natural: usize,
+    },
     /// The control flow's byte-identity claim was dropped, so nothing separates the
     /// poke from its own instrumentation.
     Bit5ControlNotProven {
@@ -7362,6 +7502,26 @@ pub fn scan_gate_bit5_findings(sets: &[Bit5ScanSet]) -> Vec<ScanGateBit5Finding>
         }
         if set.writer_evidenced {
             findings.push(ScanGateBit5Finding::Bit5WriterFiledAsEvidenced { tape: set.tape });
+        }
+        // The two writer citations have to agree with each other. Both are the
+        // forensic line's, both published independently, and the join is arithmetic
+        // on the field base: `$0042 - $003C` is slot 6, which is the slot the gate
+        // reads found bit 5 and bit 7 set together on. Nothing here is measured.
+        let last_cell = SCAN_GATE_FIELD_BASE + AXIS_SLOTS as u16 - 1;
+        let cell_slot = if set.writer_cell_cited >= SCAN_GATE_FIELD_BASE
+            && set.writer_cell_cited <= last_cell
+        {
+            Some((set.writer_cell_cited - SCAN_GATE_FIELD_BASE) as usize)
+        } else {
+            None
+        };
+        if cell_slot != Some(set.natural_bit5_slot) {
+            findings.push(ScanGateBit5Finding::Bit5WriterCellOffTheNaturalSlot {
+                tape: set.tape,
+                cell: set.writer_cell_cited,
+                slot: cell_slot,
+                natural: set.natural_bit5_slot,
+            });
         }
         if !set.control_stream_identical || set.control_stream_events == 0 {
             findings.push(ScanGateBit5Finding::Bit5ControlNotProven { tape: set.tape });

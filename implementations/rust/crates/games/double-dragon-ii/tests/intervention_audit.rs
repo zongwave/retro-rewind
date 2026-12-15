@@ -49,7 +49,7 @@ use double_dragon_ii::golden_audit::{
     Bit5ScanSet, BodyClass, ContrastFinding, ContrastRole, InterventionContrast,
     InterventionFinding, InterventionLeg, ScanGateBit5Finding, CONTRAST_BANDS, DISPATCH_CHAINS,
     INTERVENTION_CONTRASTS, INTERVENTION_LEGS, SCAN_GATE_BIT5, SCAN_GATE_BIT5_SETS,
-    SCAN_GATE_BIT5_TAPES,
+    SCAN_GATE_BIT5_TAPES, SCAN_GATE_FIELD_BASE,
 };
 use double_dragon_ii::trace::{default_trace_v6_path, read_index_channel, IndexChannel};
 use std::sync::OnceLock;
@@ -968,7 +968,114 @@ fn bit5_ids_and_citations_are_pinned() {
         );
         assert!(!set.writer_evidenced, "{} claims a writer", set.tape);
         assert!(set.control_stream_identical);
+        // P5b94's writer ledger, filed as a citation: two stations, one cell, one
+        // host, and a note that keeps the reach caveat in the same row as the
+        // numbers. Dropping the caveat is how a citation quietly becomes a fact.
+        assert_eq!(
+            set.writer_stations_cited,
+            ["ph$188aa", "ph$188b8"],
+            "{} moves the writer stations",
+            set.tape
+        );
+        assert_eq!(
+            set.writer_host_cited, "p1_service_8897",
+            "{} moves the writer host",
+            set.tape
+        );
+        for key in ["P5b94", "883", "1309", "no tape attribution", "never"] {
+            assert!(
+                set.writer_note_cited.contains(key),
+                "{}'s writer note drops {key:?}",
+                set.tape
+            );
+        }
     }
+}
+
+/// Helper: one row's cited writer cell moved, everything else kept.
+fn with_bit5_writer_cell(tape: &str, cell: u16) -> Vec<Bit5ScanSet> {
+    SCAN_GATE_BIT5_SETS
+        .iter()
+        .map(|set| {
+            if set.tape != tape {
+                return *set;
+            }
+            Bit5ScanSet {
+                writer_cell_cited: cell,
+                ..*set
+            }
+        })
+        .collect()
+}
+
+/// The two writer citations are published by different documents — the slot by
+/// P5b91/P5b92's gate reads, the cell by P5b94 §2 — and they name the same slot:
+/// `$0042 - $003C` is slot 6, the only slot where bit 5 and bit 7 appear together
+/// naturally. That join is the only load-bearing thing the citation carries here, so
+/// it is checked in both directions: moving the cell, and moving the slot.
+///
+/// Neither half is a measurement. What is proven is only that the row cannot be
+/// edited into two unrelated statements about bit 5.
+#[test]
+fn a_bit5_writer_cell_off_the_natural_slot_reddens() {
+    // The cell moved to the field's first byte: slot 0, against a row that says 6.
+    let findings = scan_gate_bit5_findings(&with_bit5_writer_cell("tape_fuzz_long", 0x003c));
+    assert_eq!(
+        findings,
+        vec![ScanGateBit5Finding::Bit5WriterCellOffTheNaturalSlot {
+            tape: "tape_fuzz_long",
+            cell: 0x003c,
+            slot: Some(0),
+            natural: 6,
+        }],
+        "a writer cell on the wrong slot must be caught: {findings:?}"
+    );
+    // The cell moved outside the seven-byte field: now it names no slot at all,
+    // which is a different mistake and has to be reported as one.
+    let outside = scan_gate_bit5_findings(&with_bit5_writer_cell("tape_advL4", 0x0100));
+    assert_eq!(
+        outside,
+        vec![ScanGateBit5Finding::Bit5WriterCellOffTheNaturalSlot {
+            tape: "tape_advL4",
+            cell: 0x0100,
+            slot: None,
+            natural: 6,
+        }],
+        "a writer cell outside $003C..$0042 names no slot: {outside:?}"
+    );
+    // The other half of the join: the cell stays put, the natural slot moves.
+    let mut rows = SCAN_GATE_BIT5_SETS.to_vec();
+    rows.iter_mut()
+        .find(|set| set.tape == "tape_advL4")
+        .unwrap()
+        .natural_bit5_slot = 0;
+    let moved = scan_gate_bit5_findings(&rows);
+    assert_eq!(
+        moved,
+        vec![
+            ScanGateBit5Finding::Bit5WriterCellOffTheNaturalSlot {
+                tape: "tape_advL4",
+                cell: 0x0042,
+                slot: Some(6),
+                natural: 0,
+            },
+            // The slot has a second join already on the books — the clearing leg has
+            // to poke the slot bit 5 sits on naturally — so moving it reddens twice.
+            // Checked as an exact pair so a third, unexpected consequence cannot
+            // hide in the noise.
+            ScanGateBit5Finding::Bit5ClearOutsideNaturalSlot {
+                tape: "tape_advL4",
+                slot: 6,
+                natural: 0,
+            },
+        ],
+        "and moving the slot instead must be caught the same way: {moved:?}"
+    );
+    // The shipped register keeps the join, which is what the baseline test asserts
+    // — restated here so the finding above cannot be satisfied by an empty register.
+    assert!(SCAN_GATE_BIT5_SETS.iter().all(|set| {
+        set.writer_cell_cited == SCAN_GATE_FIELD_BASE + set.natural_bit5_slot as u16
+    }));
 }
 
 /// Why these rows stay citations, measured two ways: the predicate says no tape

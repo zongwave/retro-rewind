@@ -45,13 +45,14 @@
 //!     input) are three different things and are never compared with each other.
 
 use double_dragon_ii::golden_audit::{
-    bit_domain, bit_frames_by_slot, calibre_findings, changed_frames, default_manifest_path,
-    frozen_coordinate_frames, gap_histogram, golden_field_keys, mev_frames, pad_bit_edges,
-    pad_bit_frames, reconcile_axis_reads, resolve, runs_of_consecutive_frames, station_gap_delta,
-    AxisFinding, AxisReading, AxisRequirement, AxisRows, ContractField, TickAxisCalibre, AXIS_BAND,
-    AXIS_FIELD_CONTRACT, AXIS_OPEN_BAND_FROM, AXIS_REQUIREMENTS, CHANNELS, MOTION_GATE_BIT,
-    PAD_FLIP_BIT, SCAN_GATE_BIT, SCAN_GATE_BIT5, TICK_AXIS_AUTHORITY_FRAMES,
-    TICK_AXIS_AUTHORITY_GAPS, TICK_AXIS_AUTHORITY_RING_EVENTS, TICK_AXIS_AUTHORITY_SLOT_READS,
+    bit_domain, bit_frames_by_slot, byte_transitions, calibre_findings, changed_frames,
+    default_manifest_path, frozen_coordinate_frames, gap_histogram, golden_field_keys, mev_frames,
+    pad_bit_edges, pad_bit_frames, reconcile_axis_reads, resolve, runs_of_consecutive_frames,
+    station_gap_delta, AxisFinding, AxisReading, AxisRequirement, AxisRows, ByteTransition,
+    ContractField, TickAxisCalibre, AXIS_BAND, AXIS_FIELD_CONTRACT, AXIS_OPEN_BAND_FROM,
+    AXIS_REQUIREMENTS, AXIS_SLOTS, CHANNELS, MOTION_GATE_BIT, PAD_FLIP_BIT, SCAN_GATE_BIT,
+    SCAN_GATE_BIT5, TICK_AXIS_AUTHORITY_FRAMES, TICK_AXIS_AUTHORITY_GAPS,
+    TICK_AXIS_AUTHORITY_RING_EVENTS, TICK_AXIS_AUTHORITY_SLOT_READS,
     TICK_AXIS_BOOT_PREFIX_LAST_FRAME, TICK_AXIS_CALIBRES, TICK_AXIS_JUMP_FRAMES,
     TICK_AXIS_JUMP_GAPS, TICK_AXIS_SPLIT_TICKS, TICK_AXIS_STATION_GAP_DELTA,
 };
@@ -1383,4 +1384,104 @@ fn occ_bit5_never_leaves_the_reset_rows() {
     let bit7 = bit_domain(&live().v2.rows, |row| row.occ, SCAN_GATE_BIT, AXIS_BAND);
     assert!(bit7.set_in_band > 1_000, "bit 7 must stay measurable here");
     assert_eq!(bit7.values, reading.values, "same byte, same domain");
+}
+
+/// Shorthand for one pinned frame-end change.
+fn tr(frame: u64, from: u8, to: u8) -> ByteTransition {
+    ByteTransition { frame, from, to }
+}
+
+/// P5c42 — the byte that carries the gate bit is written **once and then left
+/// alone** on the one tape this crate has a golden for. The whole seven-slot ledger
+/// is nine changes: seven of them are f4 (the 0xFF the emulated RAM starts in going
+/// to 0x00, the page fill the program itself performs) and the other two are the
+/// byte going occupied, once each, at f20 (slot 2) and f3209 (slot 0). Inside
+/// [`AXIS_BAND`] the count is zero on every slot: during play the scan-gate byte is
+/// **static** state, not per-frame state.
+///
+/// Why that deserves a register of its own: [`bit_domain`] above answers "four
+/// values", which a per-frame-rewritten byte would answer just as well. The ledger
+/// is also the frame-end half of a cross-channel agreement — the forensic line's
+/// writer ledger for the same bytes (P5b94 §1-§3) publishes the same shape from the
+/// machine side: 26 active writer stations over the field, but slot 0's byte written
+/// exactly once (`ph$19609`, `player_spawn_init_95ad`) and then no write until the
+/// tape ends, plus one idempotent station re-storing 0x81 over 0x81 several hundred
+/// times. The two channels are counted differently (theirs counts bus writes, this
+/// one compares frame-end snapshots), so the agreement is a **cross-check, not a
+/// proof**: a byte written and rewritten inside one frame leaves no trace here, and
+/// no writer station is named by anything this file computes.
+///
+/// What follows from the reading, and what does not:
+///   * a domain model that refreshes a per-slot gate/block flag every frame is
+///     modelling a writer that this tape does not have;
+///   * "occupied" is never cleared on this tape: apart from the f4 initialisation no
+///     change takes bit 7 from 1 to 0, which is the frame-end form of P5b94 §3's
+///     "no writer, rather than someone cleared it";
+///   * the byte's domain here is `{0x00, 0x80, 0x81, 0xff}` — the bare 0x01 and the
+///     0xA0 recorded on the forensic bands never appear. Those last two assertions
+///     are **guards on the golden, not teeth on the code**: the pinned domain
+///     already implies them, so a mutation that blinds them stays green, and the
+///     P5c42 battery files that cell as declared no-teeth instead of counting it;
+///   * nothing about *why* the byte holds what it holds, no writer, and no bit-5 or
+///     bit-0 condition. `Game::tick()` gains nothing here, and R-MOVE-2/R-MOVE-3
+///     stay unnamed.
+#[test]
+fn the_scan_gate_byte_is_written_once_and_never_touched_in_band() {
+    let reading = byte_transitions(&live().v2.rows, |row| row.occ, AXIS_BAND);
+    assert_eq!(
+        reading.first,
+        [0xff; AXIS_SLOTS],
+        "the ledger starts on the reset fill, which is why the f4 row counts as a          change and not as an initial value"
+    );
+    let want: Vec<Vec<ByteTransition>> = vec![
+        vec![tr(4, 0xff, 0x00), tr(3_209, 0x00, 0x80)],
+        vec![tr(4, 0xff, 0x00)],
+        vec![tr(4, 0xff, 0x00), tr(20, 0x00, 0x80), tr(3_209, 0x80, 0x81)],
+        vec![tr(4, 0xff, 0x00), tr(3_209, 0x00, 0x81)],
+        vec![tr(4, 0xff, 0x00)],
+        vec![tr(4, 0xff, 0x00)],
+        vec![tr(4, 0xff, 0x00)],
+    ];
+    assert_eq!(reading.changes, want, "the whole per-slot change ledger");
+    assert_eq!(
+        reading.in_band, 0,
+        "the gate byte is static through the band this crate's model is          differentially tested against"
+    );
+    // "Occupied is never cleared": the only bit-7 falling edge on the tape is the
+    // f4 page fill, which is the emulator's RAM losing its 0xFF, not a decision.
+    let cleared: Vec<&ByteTransition> = reading
+        .changes
+        .iter()
+        .flatten()
+        .filter(|change| {
+            change.frame != 4 && change.from & SCAN_GATE_BIT != 0 && change.to & SCAN_GATE_BIT == 0
+        })
+        .collect();
+    assert!(
+        cleared.is_empty(),
+        "a cleared gate bit would be a different story: {cleared:?}"
+    );
+    // Second reader: the v3 file is the same machine recorded with a wider field
+    // set, so it has to carry the same ledger.
+    let again = byte_transitions(&live().v3.rows, |row| row.occ, AXIS_BAND);
+    assert_eq!(reading, again, "v2 and v3 must agree on the $003C,x ledger");
+    // The domain, taken from the neighbouring reader so the two cannot drift apart.
+    let domain = bit_domain(&live().v2.rows, |row| row.occ, SCAN_GATE_BIT, AXIS_BAND);
+    assert_eq!(
+        domain.values,
+        vec![0x00, 0x80, 0x81, 0xff],
+        "four values over 6,000 frames x 7 slots"
+    );
+    // Declared no-teeth (P5c42 battery T5): the forensic bands recorded 0x01 and
+    // 0xA0 for this field, this tape never does. Both follow from the line above,
+    // so these two assertions guard the golden, and blinding them is not a caught
+    // mutation.
+    assert!(
+        !domain.values.contains(&0x01),
+        "bit 0 on its own never appears on this tape"
+    );
+    assert!(
+        !domain.values.contains(&0xa0),
+        "the set-and-stay byte the forensic bands recorded never appears here"
+    );
 }
