@@ -32,9 +32,10 @@
 
 use double_dragon_ii::golden_audit::{
     active_overrides, audit, census, consumed_relative_paths, declared_modules,
-    default_manifest_path, hash_file, path_helpers, probe_world, repo_relative, resolve,
-    sha256_hex, tapes_dir, CensusFinding, Channel, Entry, Finding, Kind, Manifest, World,
-    AUDITED_EXTENSIONS, AUDITOR_MODULE, AUDITOR_PATH_HELPERS, CHANNELS,
+    default_manifest_path, hash_file, is_extra_audited, load_law_findings, names_angle_as_input,
+    path_helpers, probe_world, repo_relative, resolve, sha256_hex, tapes_dir, CensusFinding,
+    Channel, Entry, Finding, Kind, LoadLawFinding, Manifest, World, AUDITED_EXTENSIONS,
+    AUDITOR_MODULE, AUDITOR_PATH_HELPERS, CHANNELS, EXTRA_AUDITED_FILES,
 };
 use std::path::Path;
 use std::sync::OnceLock;
@@ -174,13 +175,27 @@ fn every_reader_helper_points_at_the_file_the_inventory_names() {
             channel.helper,
             channel.file
         );
-        assert_eq!(
-            path.parent().map(repo_relative),
-            Some(repo_relative(&dir)),
-            "{} reads outside the audited directory {}",
-            channel.helper,
-            repo_relative(&dir)
-        );
+        let parent = path
+            .parent()
+            .map(repo_relative)
+            .unwrap_or_else(|| "<no parent>".to_string());
+        if parent != repo_relative(&dir) {
+            // Outside the audited directories the only address a reader may use
+            // is one the allow-list names exactly — same file, same path, no
+            // neighbour rides along. `every_allow_listed_file_is_actually_read`
+            // is the other half: an allow-list entry nobody reads is a finding
+            // too, so the list cannot become a parking lot.
+            assert!(
+                EXTRA_AUDITED_FILES
+                    .iter()
+                    .any(|allowed| *allowed == repo_relative(&path)),
+                "{} reads {}, which is neither in the audited directory {} nor on \
+                 the extra-file allow-list",
+                channel.helper,
+                parent,
+                repo_relative(&dir)
+            );
+        }
     }
     let distinct = consumed_relative_paths().len();
     assert!(
@@ -585,6 +600,256 @@ fn data_outside_the_audited_directories_is_reported_as_off_scope() {
     );
 }
 
+/// The other half of the allow-list: an entry nobody reads is not a registered
+/// golden, it is a licence. Every entry must be the exact file some `CHANNELS`
+/// reader resolves to, and the file must exist.
+#[test]
+fn every_allow_listed_file_is_actually_read() {
+    assert!(
+        !EXTRA_AUDITED_FILES.is_empty(),
+        "an empty allow-list is dead code: delete it rather than keep the exemption shape"
+    );
+    let mut read: Vec<String> = Vec::new();
+    for channel in CHANNELS {
+        if let Some(path) = resolve(channel.helper) {
+            let rel = repo_relative(&path);
+            if !rel.starts_with(&tapes_rel()) {
+                read.push(rel);
+            }
+        }
+    }
+    for allowed in EXTRA_AUDITED_FILES {
+        assert!(
+            read.iter().any(|rel| rel == allowed),
+            "{allowed} is allow-listed but no reader resolves to it; drop the entry              (an unread file outside the audited directories should not be exempted)"
+        );
+        assert!(
+            Path::new(&repo_root_join(allowed)).is_file(),
+            "{allowed} is allow-listed and not on disk: the reader would panic on the              first differential that touches it"
+        );
+    }
+    // And the converse direction, so a new outside reader cannot be added by
+    // editing only the reader: every off-directory path a channel resolves to is
+    // on the list.
+    for rel in read {
+        assert!(
+            is_extra_audited(&rel),
+            "a reader resolves to {rel}, outside the audited directories and absent              from EXTRA_AUDITED_FILES — add the entry deliberately, with the trade written down"
+        );
+    }
+}
+
+/// Repository root joined to a repo-relative path, for existence checks.
+fn repo_root_join(rel: &str) -> std::path::PathBuf {
+    let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    // ../../../../../ from implementations/rust/crates/games/<crate>
+    manifest.join("../../../../../").join(rel)
+}
+
+/// An allow-listed path pinned, present and read is audited like any other: the
+/// exemption is from the *directory* rule, not from the identity checks.
+#[test]
+fn an_allow_listed_file_is_still_hashed_claimed_and_pinned() {
+    let outside = "implementations/js/games/doubledragon_js/workshop/evidence/p89_theta_bind_tape_advL4.jsonl";
+    assert!(is_extra_audited(outside), "fixture drifted from the list");
+    let mut manifest = base_manifest();
+    manifest.pinned.push(Entry {
+        kind: Kind::Pinned,
+        path: outside.to_string(),
+        sha256: pretend_sha("band rows"),
+        bytes: Some(7),
+        note: "proves the angle load law".to_string(),
+    });
+    let world = base_world().with_file(outside, &pretend_sha("band rows"), 7);
+    let mut consumed = base_consumed();
+    consumed.push(outside.to_string());
+    assert_eq!(
+        audit(&manifest, &world, &consumed),
+        Vec::<Finding>::new(),
+        "an allow-listed file must audit silently when it is intact"
+    );
+
+    // Same file, one byte moved: still caught. The exemption buys nothing here.
+    let tampered = base_world().with_file(outside, &pretend_sha("band rows!"), 7);
+    let findings = audit(&manifest, &tampered, &consumed);
+    assert_eq!(
+        findings
+            .iter()
+            .filter(|f| matches!(f, Finding::HashMismatch { .. }))
+            .count(),
+        1,
+        "the allow-list must not soften the hash leg: {findings:?}"
+    );
+    assert!(
+        !findings.iter().any(is_off_dir),
+        "an allow-listed path must not also be reported as off-scope"
+    );
+}
+
+/// The exemption is per exact path, not per directory: the file next to an
+/// allow-listed one is still off-scope. This is the limit the const's doc states,
+/// pinned as a behaviour so the sentence cannot rot into "evidence/ is audited".
+#[test]
+fn a_neighbour_of_an_allow_listed_file_is_still_off_scope() {
+    let neighbour = "implementations/js/games/doubledragon_js/workshop/evidence/p89_theta_bind_tape_advL5.jsonl";
+    assert!(
+        !is_extra_audited(neighbour),
+        "the fixture stopped testing what it claims: {neighbour} is on the list"
+    );
+    let mut manifest = base_manifest();
+    manifest.pinned.push(Entry {
+        kind: Kind::Pinned,
+        path: neighbour.to_string(),
+        sha256: pretend_sha("band rows"),
+        bytes: Some(7),
+        note: "proves nothing yet".to_string(),
+    });
+    let world = base_world().with_file(neighbour, &pretend_sha("band rows"), 7);
+    let mut consumed = base_consumed();
+    consumed.push(neighbour.to_string());
+    assert_eq!(
+        audit(&manifest, &world, &consumed),
+        vec![Finding::OffAuditDirectory {
+            path: neighbour.to_string()
+        }],
+        "dropping the allow-list entry has to leave exactly the off-directory class,          which is what makes the entry load-bearing rather than decorative"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// The load law's shape (R-LOAD-1, P5c37): one home, no inverse, no clock
+// ---------------------------------------------------------------------------
+
+/// Silence over the **real** crate, with its own non-vacuity check: deleting the
+/// home's two table declarations has to redden the same call, so a green run
+/// means "one home holding both tables", not "the scan found nothing".
+#[test]
+fn the_load_law_shape_is_silent_on_the_real_crate() {
+    assert_eq!(
+        load_law_findings(SOURCE_SNAPSHOT),
+        Vec::<LoadLawFinding>::new(),
+        "the load law's shape moved: {:?}",
+        load_law_findings(SOURCE_SNAPSHOT)
+    );
+    let without_tables: Vec<(&'static str, &'static str)> = SOURCE_SNAPSHOT
+        .to_vec()
+        .into_iter()
+        .map(|(module, src)| {
+            if module != "angletable" {
+                return (module, src);
+            }
+            (
+                module,
+                leak(
+                    src.lines()
+                        .filter(|l| {
+                            !(l.trim_start().starts_with("pub const ANGLE_TABLE")
+                                || l.trim_start().starts_with("pub const SCRIPT_INDEX_TABLE"))
+                        })
+                        .collect::<Vec<_>>()
+                        .join("\n"),
+                ),
+            )
+        })
+        .collect();
+    assert_eq!(
+        load_law_findings(&without_tables),
+        vec![LoadLawFinding::HomeWithoutLawTables {
+            module: "angletable".to_string(),
+            found: 0,
+        }],
+        "the positive assertion above would also pass on an empty scan"
+    );
+}
+
+/// A second copy of either table anywhere else in the crate is a second
+/// definition of the rule.
+#[test]
+fn a_second_copy_of_a_law_table_fires_and_only_that() {
+    let mut snapshot: Vec<(&'static str, &'static str)> = SOURCE_SNAPSHOT.to_vec();
+    snapshot.push((
+        "somewhere_else",
+        leak("pub const OTHER_ANGLE_TABLE: [u8; 16] = [0; 16];\n".to_string()),
+    ));
+    assert_eq!(
+        load_law_findings(&snapshot),
+        vec![LoadLawFinding::SecondLawTable {
+            module: "somewhere_else".to_string(),
+            binding: "OTHER_ANGLE_TABLE".to_string(),
+        }]
+    );
+    // The shape has to be a table and a constant: a scalar address named ANGLE_*
+    // (mlayer has two) and a local buffer of the same shape are not copies.
+    let harmless: Vec<(&'static str, &'static str)> = SOURCE_SNAPSHOT
+        .to_vec()
+        .into_iter()
+        .chain(std::iter::once((
+            "harmless",
+            leak(
+                "pub const ANGLE_BASE: u16 = 0x030f;\npub fn f() { let buf = [0u8; 16]; }\n"
+                    .to_string(),
+            ),
+        )))
+        .collect();
+    assert_eq!(
+        load_law_findings(&harmless),
+        Vec::<LoadLawFinding>::new(),
+        "the shape test is matching something that is not a table"
+    );
+}
+
+/// The angle table is not injective, so nothing may offer the way back — in the
+/// law's own module or anywhere else in the crate.
+#[test]
+fn an_inverse_of_the_angle_table_fires_whatever_module_hosts_it() {
+    assert!(names_angle_as_input("script_index_for_angle"));
+    assert!(names_angle_as_input("nibble_from_angle"));
+    assert!(names_angle_as_input("angle_to_index_inverse"));
+    assert!(!names_angle_as_input("angle_for_script_index"));
+    assert!(!names_angle_as_input("angle_for_direction_code"));
+    assert!(!names_angle_as_input("kernel_angle_cell"));
+    let mut snapshot: Vec<(&'static str, &'static str)> = SOURCE_SNAPSHOT.to_vec();
+    snapshot.push((
+        "elsewhere",
+        leak("pub fn script_index_for_angle(angle: u8) -> u8 { angle }\n".to_string()),
+    ));
+    assert_eq!(
+        load_law_findings(&snapshot),
+        vec![LoadLawFinding::InverseExposed {
+            module: "elsewhere".to_string(),
+            function: "script_index_for_angle".to_string(),
+        }],
+        "the inverse leg must scan every module, not only the law's home"
+    );
+}
+
+/// The law answers *what a load computes*. A function in its home whose name
+/// says it runs on a clock, decays something or clears something is the first
+/// sign of a schedule being smuggled in with the tables.
+#[test]
+fn a_clock_named_function_in_the_law_home_fires() {
+    let grown: Vec<(&'static str, &'static str)> = SOURCE_SNAPSHOT
+        .to_vec()
+        .into_iter()
+        .map(|(module, src)| {
+            if module != "angletable" {
+                return (module, src);
+            }
+            (
+                module,
+                leak(format!("{src}\npub fn decay_angle_per_frame() {{}}\n")),
+            )
+        })
+        .collect();
+    assert_eq!(
+        load_law_findings(&grown),
+        vec![LoadLawFinding::LawGrewClock {
+            module: "angletable".to_string(),
+            function: "decay_angle_per_frame".to_string(),
+        }]
+    );
+}
+
 // ---------------------------------------------------------------------------
 // A manifest that quietly skips a bad line stops auditing at that line
 // ---------------------------------------------------------------------------
@@ -643,6 +908,7 @@ fn notes_stay_attached_to_the_entry_they_were_written_under() {
 const SOURCE_SNAPSHOT: &[(&str, &str)] = &[
     ("advtail", include_str!("../src/advtail.rs")),
     ("advtail_grid", include_str!("../src/advtail_grid.rs")),
+    ("angletable", include_str!("../src/angletable.rs")),
     ("distcell", include_str!("../src/distcell.rs")),
     ("domain", include_str!("../src/domain.rs")),
     ("game", include_str!("../src/game.rs")),
@@ -660,6 +926,7 @@ const SOURCE_SNAPSHOT: &[(&str, &str)] = &[
     ("postgate", include_str!("../src/postgate.rs")),
     ("postgate_grid", include_str!("../src/postgate_grid.rs")),
     ("predicate_grid", include_str!("../src/predicate_grid.rs")),
+    ("prgimage", include_str!("../src/prgimage.rs")),
     ("record", include_str!("../src/record.rs")),
     ("record_grid", include_str!("../src/record_grid.rs")),
     ("ring16", include_str!("../src/ring16.rs")),

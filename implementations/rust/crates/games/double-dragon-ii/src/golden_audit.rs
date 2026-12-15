@@ -221,7 +221,9 @@ pub struct Channel {
 
 /// Every golden reader this crate has. Enumerated from the readers, not from a
 /// directory listing: `dd2_nest_grid_v1` and `dd2_rowhandler_live_v1` share a
-/// file across two channels, so 25 helpers cover 24 distinct files.
+/// file across two channels, so 29 helpers cover 28 distinct files. Twenty-five of
+/// them sit in an audited directory; the three theta-binding channels do not,
+/// and [`EXTRA_AUDITED_FILES`] says what that costs.
 pub const CHANNELS: &[Channel] = &[
     Channel {
         helper: "trace::default_trace_path",
@@ -348,6 +350,26 @@ pub const CHANNELS: &[Channel] = &[
         file: "dd2_rowhandler_live_v1.jsonl",
         reader: "tests/nest_grid.rs",
     },
+    Channel {
+        helper: "prgimage::default_prg_image_path",
+        file: "dd2_source_domain_v1.jsonl",
+        reader: "tests/theta_load.rs",
+    },
+    Channel {
+        helper: "angletable::default_theta_bind_advl4_path",
+        file: "p89_theta_bind_tape_advL4.jsonl",
+        reader: "tests/theta_load.rs",
+    },
+    Channel {
+        helper: "angletable::default_theta_bind_play_l12_path",
+        file: "p89_theta_bind_tape_play_l12.jsonl",
+        reader: "tests/theta_load.rs",
+    },
+    Channel {
+        helper: "angletable::default_theta_bind_2p_path",
+        file: "p89_theta_bind_tape_2p.jsonl",
+        reader: "tests/theta_load.rs",
+    },
 ];
 
 /// The path helpers an override would redirect, i.e. the ones that would let a
@@ -377,6 +399,10 @@ pub const OVERRIDE_ENV_VARS: &[&str] = &[
     "DD2_ADVTAIL_LIVE",
     "DD2_ROWHANDLER_GRID",
     "DD2_ROWHANDLER_LIVE",
+    "DD2_PRG_IMAGE",
+    "DD2_THETA_BIND_ADVL4",
+    "DD2_THETA_BIND_PLAY_L12",
+    "DD2_THETA_BIND_2P",
 ];
 
 /// Extensions this crate's readers open. Everything else in an audited
@@ -389,8 +415,9 @@ pub const AUDITED_EXTENSIONS: &[&str] = &["jsonl"];
 /// treats as a finding rather than a silent skip.
 pub fn resolve(helper: &str) -> Option<PathBuf> {
     use crate::{
-        advtail_grid, gate_grid, hitgate_grid, kernel_grid, nest_grid, postgate_grid,
-        predicate_grid, record_grid, rowhandler_grid, rowinterp_grid, state_pred_grid, trace,
+        advtail_grid, angletable, gate_grid, hitgate_grid, kernel_grid, nest_grid, postgate_grid,
+        predicate_grid, prgimage, record_grid, rowhandler_grid, rowinterp_grid, state_pred_grid,
+        trace,
     };
     Some(match helper {
         "trace::default_trace_path" => trace::default_trace_path(),
@@ -430,6 +457,12 @@ pub fn resolve(helper: &str) -> Option<PathBuf> {
         "rowhandler_grid::default_live_path" => rowhandler_grid::default_live_path(),
         "nest_grid::default_grid_path" => nest_grid::default_grid_path(),
         "nest_grid::default_cross_path" => nest_grid::default_cross_path(),
+        "prgimage::default_prg_image_path" => prgimage::default_prg_image_path(),
+        "angletable::default_theta_bind_advl4_path" => angletable::default_theta_bind_advl4_path(),
+        "angletable::default_theta_bind_play_l12_path" => {
+            angletable::default_theta_bind_play_l12_path()
+        }
+        "angletable::default_theta_bind_2p_path" => angletable::default_theta_bind_2p_path(),
         _ => return None,
     })
 }
@@ -457,6 +490,44 @@ pub fn tapes_dir() -> PathBuf {
 /// Directories scanned for present-but-unregistered golden.
 pub fn audited_dirs() -> Vec<PathBuf> {
     vec![tapes_dir()]
+}
+
+/// Individual files **outside** the audited directories that readers here open
+/// anyway, by repository-relative path.
+///
+/// This is a deliberate, and deliberately small, downgrade of the audit, so the
+/// trade is written out rather than buried:
+///
+///   * what it keeps: the sha256, the byte count, the `#claim:` sentence, and the
+///     rule that a reader whose file is not `pinned` is a finding. A whitelisted
+///     file that changes byte-for-byte is still caught, and one that goes missing
+///     is still caught;
+///   * what it loses: a file that appears *next to* a whitelisted one is **not**
+///     reported. Directory discovery (`Unregistered`) is bounded by
+///     [`audited_dirs`], and widening that set is a producer-boundary change this
+///     batch does not make;
+///   * what stops it becoming a free parking lot: every entry must be the file a
+///     `CHANNELS` reader resolves to, asserted by
+///     `tests/golden_audit.rs::every_allow_listed_file_is_actually_read`.
+///
+/// The entries are the three bands of the forensic line's theta binding channel,
+/// which its P5b86..P5b89 batches publish under `workshop/evidence/` (its
+/// evidence folder) rather than `workshop/tapes/` (its golden folder). The
+/// producer's choice of folder is not this crate's to change; refusing to read
+/// the file at all, or quietly `include_bytes!`-ing it into a test, would both
+/// put the bytes outside the audit entirely.
+pub const EXTRA_AUDITED_FILES: &[&str] = &[
+    "implementations/js/games/doubledragon_js/workshop/evidence/p89_theta_bind_tape_advL4.jsonl",
+    "implementations/js/games/doubledragon_js/workshop/evidence/p89_theta_bind_tape_play_l12.jsonl",
+    "implementations/js/games/doubledragon_js/workshop/evidence/p89_theta_bind_tape_2p.jsonl",
+];
+
+/// Whether a repository-relative path is allow-listed outside the audited
+/// directories. Exact match only: a prefix or a suffix match would let a renamed
+/// file inherit its neighbour's exemption.
+#[must_use]
+pub fn is_extra_audited(path: &str) -> bool {
+    EXTRA_AUDITED_FILES.contains(&path)
 }
 
 /// Absolute path -> repository-relative path with `/` separators. Components
@@ -810,6 +881,15 @@ pub fn probe_world(manifest: &Manifest) -> Result<World, String> {
             candidates.push(absolute);
         }
     }
+    // Allow-listed files are audited by definition, whether or not a manifest
+    // happens to mention them yet: the generator has to be able to pin one on
+    // its first run, and an entry that goes missing has to reach `Missing`.
+    for rel in EXTRA_AUDITED_FILES {
+        let absolute = normalize(&repo_root()).join(rel);
+        if !candidates.iter().any(|p| repo_relative(p) == *rel) && absolute.is_file() {
+            candidates.push(absolute);
+        }
+    }
     for path in candidates {
         let (sha256, bytes) =
             hash_file(&path).map_err(|e| format!("cannot hash {}: {e}", path.display()))?;
@@ -878,12 +958,13 @@ impl Finding {
                 format!("{path} is pinned without a claim: write the one sentence saying what it proves")
             }
             Finding::OffAuditDirectory { path } => format!(
-                "{path} is outside the audited directories ({})",
+                "{path} is outside the audited directories ({}) and outside the                  allow-list of {} single file(s)",
                 audited_dirs()
                     .iter()
                     .map(|d| repo_relative(d))
                     .collect::<Vec<_>>()
-                    .join(", ")
+                    .join(", "),
+                EXTRA_AUDITED_FILES.len()
             ),
             Finding::HelperDrift {
                 helper,
@@ -935,7 +1016,7 @@ pub fn audit(manifest: &Manifest, world: &World, consumed: &[String]) -> Vec<Fin
 
     for entry in manifest.entries() {
         let absolute = normalize(&repo_root()).join(&entry.path);
-        if !dirs.iter().any(|d| absolute.starts_with(d)) {
+        if !dirs.iter().any(|d| absolute.starts_with(d)) && !is_extra_audited(&entry.path) {
             findings.push(Finding::OffAuditDirectory {
                 path: entry.path.clone(),
             });
@@ -7272,6 +7353,38 @@ pub const ROM_CLAIMS: &[RomClaim] = &[
             range: "0x18081-0x180a4",
         },
     },
+    RomClaim {
+        tokens: &["$81EC"],
+        page: "page 12 (physical 0x181ec: an even 8K slot, so it sits in the `$8000` window)",
+        station: "ph$181ba / ph$181bd — the read of the table and the store into the slot's \
+                  angle byte",
+        machine_shape: "the polar-angle table, 16 entries, **data and not code**: not injective \
+                        ($40 <- {3, 11, 12, 13}, $C0 <- {7, 15}) and entry 1 is zero. CI re-derives \
+                        all 16 bytes from the physical PRG image and checks the entries the bands \
+                        reach against 4,419 recorded loads (tests/theta_load.rs)",
+        cited_in: "golden_audit",
+        verdict: RomVerdict::Recomputed {
+            tool: "tools/rom_image.js",
+            range: "0x181ec-0x181fb (bytes read, not disassembled; CI re-reads the same 16 bytes \
+                    through prgimage::tables_from_rom)",
+        },
+    },
+    RomClaim {
+        tokens: &["$8705"],
+        page: "page 12 (physical 0x18705: the same `$8000` window as $81ec)",
+        station: "the load path ph$186df..ph$186e9; ph$186e9 is the only in-band writer of the \
+                  slot's script-index byte",
+        machine_shape: "the direction-code -> script-index table, 16 entries, four of them zero \
+                        — also data. Its result is *stored* before the angle lookup runs, so \
+                        the index is a state byte and not a temporary. Re-derived from the same \
+                        PRG image; the bands reach entries for codes 0, 1, 2, 4, 5, 6, 8, 9, 10",
+        cited_in: "golden_audit",
+        verdict: RomVerdict::Recomputed {
+            tool: "tools/rom_image.js",
+            range: "0x18705-0x18714 (bytes read, not disassembled; the same leg reads this one \
+                    too)",
+        },
+    },
 ];
 
 /// Address prefixes the citation scan covers: the two pages whose code this crate
@@ -8825,3 +8938,335 @@ pub fn highslot_probe_golden_name(name: &str) -> bool {
     let low = name.to_ascii_lowercase();
     low.ends_with(".jsonl") && (low.contains("hislot") || low.contains("forced"))
 }
+
+// ---------------------------------------------------------------------------
+// The load law's shape (P5c37, R-LOAD-1)
+// ---------------------------------------------------------------------------
+
+/// The one module allowed to declare the load law's ROM tables.
+///
+/// The law is two lookup tables and a mask, so a second copy of either is a
+/// second definition of the rule: they drift the moment one of them is edited to
+/// match a new reading, and the differential would keep passing on whichever one
+/// the caller happened to be using.
+pub const ANGLE_LAW_HOME: &str = "angletable";
+
+/// Name segments that mark a 16-entry byte table as belonging to the load law.
+///
+/// Matching is by whole snake-case segment, so `ANGLE_BASE` (a scalar address in
+/// `mlayer`) is not a table and `RowhandlerTbl` is not one either: the shape test
+/// has to hit as well. The named limit is the same one [`distance_home_findings`]
+/// states for itself — a table given some other name slips past a name census,
+/// and the backstop there is the register row a batch has to edit.
+const ANGLE_LAW_WORDS: [&str; 4] = ["angle", "script", "81ec", "8705"];
+
+/// Spellings of a 16-entry byte table, after whitespace is removed.
+const ANGLE_LAW_TABLE_NEEDLES: [&str; 3] = ["[u8;TABLE_LEN]", "[u8;16usize]", "[u8;16]"];
+
+/// Function-name segments that would mean "and here is the way back". The angle
+/// table is not injective (`$40 <- {3, 11, 12, 13}`, `$C0 <- {7, 15}`), so no
+/// such function may exist anywhere in this crate — and, unlike the shape
+/// checks, this one scans **every** module, because an inverse is a fact about
+/// the ROM, not about where somebody put it.
+const ANGLE_INVERSE_WORDS: [&str; 5] = ["inverse", "invert", "reverse", "unmap", "backtrack"];
+
+/// Function-name segments that would mean the load law grew a schedule. The law
+/// answers "what does a load compute"; "when does one run" is the caller's and
+/// the crate has no angle byte to schedule against.
+const ANGLE_LAW_CLOCK_WORDS: [&str; 8] = [
+    "tick", "frame", "decay", "advance", "step", "consume", "beat", "clear",
+];
+
+/// How the load law's shape can be broken. Each class has its own fixture.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LoadLawFinding {
+    /// A module outside the home declares a second copy of one of the tables.
+    SecondLawTable {
+        /// The module that declared it.
+        module: String,
+        /// The constant's name, best effort.
+        binding: String,
+    },
+    /// The home no longer declares both tables, so the law is prose.
+    HomeWithoutLawTables {
+        /// The home module.
+        module: String,
+        /// How many tables it still declares.
+        found: usize,
+    },
+    /// The home was not in the snapshot, so the scan would have been silent.
+    HomeNotInSnapshot,
+    /// Something exposes a way from an angle back to an index or nibble.
+    InverseExposed {
+        /// The module.
+        module: String,
+        /// The offending function.
+        function: String,
+    },
+    /// The home grew a function whose name says it runs on a clock.
+    LawGrewClock {
+        /// The module.
+        module: String,
+        /// The offending function.
+        function: String,
+    },
+}
+
+/// Every `pub fn` name declared in one module's source, comments and literals
+/// stripped.
+///
+/// Private functions are not scanned, and that is a stated limit, not an
+/// oversight: a private helper cannot be called from outside its module, so an
+/// inverse nobody can reach is a naming problem rather than an exposed surface.
+///
+/// Deliberately structural rather than prose, for the reason [`path_helpers`]
+/// gives: a name hidden in a comment is not a function, and a function renamed
+/// out of a convention is still a function.
+#[must_use]
+pub fn free_function_names(src: &str) -> Vec<String> {
+    let code = strip_comments_and_literals(src);
+    let b = code.as_bytes();
+    let mut out = Vec::new();
+    let mut i = 0usize;
+    while i + 6 <= b.len() {
+        let starts = &b[i..i + 6] == b"pub fn"
+            && (i == 0 || !is_ident_byte(b[i - 1]))
+            && b.get(i + 6).is_some_and(|c| c.is_ascii_whitespace());
+        if starts {
+            let start = skip_ws(b, i + 6);
+            let end = ident_end(b, start);
+            if end > start {
+                out.push(String::from_utf8_lossy(&b[start..end]).into_owned());
+                i = end;
+                continue;
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
+/// Whether a snake-case name reads as "angle -> index", which is the direction
+/// the ROM cannot answer.
+///
+/// The name is deliberately not `names_angle_backtrack`: the scan covers every
+/// module including this one, so a detector carrying a word from its own
+/// vocabulary would report itself. Naming is the cheapest part of this check to
+/// break, which is why `tests/golden_audit.rs` asserts the scan is silent on the
+/// real crate before it asserts anything fires.
+///
+/// Two shapes fire: an inverse word anywhere ([`ANGLE_INVERSE_WORDS`]), and the
+/// word `angle` reached *from* or *for* something (`nibble_from_angle`,
+/// `script_index_for_angle`) — that preposition reads "angle is the source", which
+/// is the direction the ROM cannot answer.
+///
+/// Both edges of that heuristic are on the record, and `tests/theta_load.rs`
+/// pins them rather than leaving them to be discovered. Missed: anything that
+/// puts `angle` first — `angle_to_index`, `angle_from_theta` — because
+/// `angle_for_direction_code` is a forward name with the same shape. Fired in
+/// error: `index_to_angle`, which is forward; the rename it pushes towards
+/// (`angle_for_index`) is the form this crate already uses, so the false positive
+/// costs a rename rather than a workaround. What backs the missed class up is not
+/// another regex but the table's own collisions: an inverse built in good faith
+/// cannot return *one* index for `$40`, so it fails the value tests rather than
+/// quietly agreeing with the law.
+#[must_use]
+pub fn names_angle_as_input(name: &str) -> bool {
+    let segments: Vec<&str> = name.split('_').collect();
+    if segments.iter().any(|s| {
+        ANGLE_INVERSE_WORDS
+            .iter()
+            .any(|w| s.eq_ignore_ascii_case(w))
+    }) {
+        return true;
+    }
+    segments.windows(2).any(|pair| {
+        let back = |word: &str| pair[0].eq_ignore_ascii_case(word);
+        let angle = pair[1].eq_ignore_ascii_case("angle");
+        angle && (back("for") || back("from") || back("to"))
+    })
+}
+
+/// Check the load law's shape: one home, both tables there, no inverse anywhere,
+/// no clock in the home.
+///
+/// Behaviour lives elsewhere — `tests/theta_load.rs` recomputes the law against
+/// 4,419 recorded loads — so nothing here proves the tables are right; it only
+/// keeps one definition of them and keeps the law a function.
+#[must_use]
+pub fn load_law_findings(snapshot: &[SourceFile]) -> Vec<LoadLawFinding> {
+    let mut findings = Vec::new();
+    let mut home_seen = false;
+    let mut home_tables = 0usize;
+    for (module, src) in snapshot {
+        let stripped = strip_comments_and_literals(src);
+        let code: String = stripped.chars().filter(|c| !c.is_whitespace()).collect();
+        let mut tables = 0usize;
+        for needle in ANGLE_LAW_TABLE_NEEDLES {
+            for (pos, _) in code.match_indices(needle) {
+                let head = code[..pos]
+                    .rsplit([';', '{', '}', '('])
+                    .next()
+                    .unwrap_or_default();
+                // Only a *constant* is a copy of the law; a struct field or a
+                // local with the same shape is somebody's buffer.
+                if !head.contains("const") {
+                    continue;
+                }
+                let tail: String = head
+                    .trim_end_matches(':')
+                    .chars()
+                    .rev()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                    .collect::<String>()
+                    .chars()
+                    .rev()
+                    .collect();
+                let name = tail
+                    .strip_prefix("pubconst")
+                    .or_else(|| tail.strip_prefix("const"))
+                    .unwrap_or(&tail);
+                if !name.split('_').any(|segment| {
+                    ANGLE_LAW_WORDS
+                        .iter()
+                        .any(|word| segment.eq_ignore_ascii_case(word))
+                }) {
+                    continue;
+                }
+                tables += 1;
+                if *module != ANGLE_LAW_HOME {
+                    findings.push(LoadLawFinding::SecondLawTable {
+                        module: (*module).to_string(),
+                        binding: name.to_string(),
+                    });
+                }
+            }
+        }
+        for function in free_function_names(src) {
+            let inverted = names_angle_as_input(&function);
+            let named_clock = *module == ANGLE_LAW_HOME
+                && function.split('_').any(|segment| {
+                    ANGLE_LAW_CLOCK_WORDS
+                        .iter()
+                        .any(|word| segment.eq_ignore_ascii_case(word))
+                });
+            if inverted {
+                findings.push(LoadLawFinding::InverseExposed {
+                    module: (*module).to_string(),
+                    function: function.clone(),
+                });
+            }
+            if named_clock {
+                findings.push(LoadLawFinding::LawGrewClock {
+                    module: (*module).to_string(),
+                    function,
+                });
+            }
+        }
+        if *module == ANGLE_LAW_HOME {
+            home_seen = true;
+            home_tables = tables;
+        }
+    }
+    if !home_seen {
+        findings.push(LoadLawFinding::HomeNotInSnapshot);
+    } else if home_tables < 2 {
+        findings.push(LoadLawFinding::HomeWithoutLawTables {
+            module: ANGLE_LAW_HOME.to_string(),
+            found: home_tables,
+        });
+    }
+    findings
+}
+
+/// The angle side of the parameter register, in the shape [`LifecycleRow`] uses
+/// and [`lifecycle_findings`] checks.
+///
+/// `L-*` is the distance parameter's own numbering, so the angle rows are `N-*`
+/// and no row id is reused: a register where "N-3 is closed" could mean either of
+/// two things is worth nothing.
+pub const ANGLE_LAW_ROWS: &[LifecycleRow] = &[
+    LifecycleRow {
+        id: "N-1",
+        behaviour: "the polar angle a load stores is the script index run through the ROM table \
+                    `$81EC`, not an arithmetic function of it: 4,419 recorded loads, 0 that the \
+                    table's own values contradict",
+        band: "three bands (`tape_advL4` / `tape_play_l12` / `tape_2p`), recomputed here from \
+               `evidence/p89_theta_bind_*.jsonl`; indices 9..=15 occur on no band, so those \
+               entries rest on the ROM image alone",
+        citation: "P5b84 §装载律, P5b86 §4, P5b89 §L3; recomputed by `angletable::load_law_report`",
+        status: RowStatus::Modelled {
+            by: "angletable::angle_for_script_index",
+        },
+    },
+    LifecycleRow {
+        id: "N-2",
+        behaviour: "the script index is itself a table read out of the direction nibble \
+                    (`$8705[nib]`, nib = carrier byte & $0F): 4,419 loads, 0 index-leg \
+                    mismatches, 0 nibble-leg mismatches; the mask is not a no-op — 226 of the \
+                    4,419 loads ran on a byte whose high nibble was non-zero (96 with bit 7 set)",
+        band: "same three bands and the same recomputation as N-1",
+        citation: "P5b84 §装载律 (chain), P5b85 §② (what the carrier byte is not), \
+                  P5b89 §L3; recomputed by `angletable::load_law_report`",
+        status: RowStatus::Modelled {
+            by: "angletable::script_index_for_nibble",
+        },
+    },
+    LifecycleRow {
+        id: "N-3",
+        behaviour: "the angle a kernel call reads is the byte the most recent write to that \
+                    cell left behind: 21,608 kernel entries over three bands, 0 without a prior \
+                    write, 0 value mismatches, 0 chain breaks",
+        band: "three bands, recomputed here by `angletable::value_leg_report`",
+        citation: "P5b73 §② (published), P5b89 §值腿; recomputed in `tests/theta_load.rs`",
+        status: RowStatus::Unmodelled {
+            why_not: "this is the angle's twin of `R-DIST-1` and the evidence is in hand, but the \
+                      bands that carry an angle write channel are not the band that carries the \
+                      distance channel (`tapes/trace_play1_v6.jsonl` is play1, and the angle \
+                      channel has no play1 band). A theta cell landed now could never meet the \
+                      distance cell on one timeline, which is the only joint statement worth \
+                      making; landing it would buy a second carrier and no pairing.",
+            closes: ClosingRef::Reading(
+                "an angle write channel on the same band as the `we` \
+                                         distance channel, sharing one event ordinal",
+            ),
+        },
+    },
+    LifecycleRow {
+        id: "N-4",
+        behaviour: "which slot the load runs for, on which frame, and behind which gate: \
+                    in-band it ran for slot 0 only on two bands and slots 0 and 1 on the 2p \
+                    band, from one physical entry window; the station's own gates cover only \
+                    two of its three call sites",
+        band: "three bands; absence on the remaining slots is a band property, not a rule",
+        citation: "P5b84 §装载律 (gate scope), P5b86 §3, P5b89 §禁令",
+        status: RowStatus::Unmodelled {
+            why_not: "timing, and naming `R-MOVE-2` without it would put a schedule in the model \
+                      that no channel has ever shown; the crate does not model the scanner, the \
+                      trampoline or the jump table",
+            closes: ClosingRef::Requirement("A-6"),
+        },
+    },
+    LifecycleRow {
+        id: "N-5",
+        behaviour: "the reading `angle == (index - 1) << 5` agrees with the ROM table on every \
+                    non-zero index any band exercised (1..=8) and disagrees on 4 of the 15 \
+                    non-zero entries (10, 12, 13, 14) and on index 0, where the machine \
+                    never consults the table; `angle == index << 5` disagrees on 3,763 of the \
+                    4,419 loads and agrees only on the 656 loads whose index is zero",
+        band: "three bands; the surviving arithmetic reading is unfalsified **by band data only** \
+               — the ROM image is what pins the upper half",
+        citation: "recomputed here: `LoadLawReport::naive_shift_contradicted`, plus \
+                   `angletable::table_findings` against `tapes/dd2_source_domain_v1.jsonl`",
+        status: RowStatus::Unmodelled {
+            why_not: "nothing observed reaches an index above 8, so no differential leg in this \
+                      crate can tell the table from the surviving arithmetic form; the rule is \
+                      stated as the table (the ROM's own form), and this row says what the \
+                      bands do not prove",
+            closes: ClosingRef::Reading(
+                "a band whose loads use a script index above 8, or a \
+                                         station-level read of `$042C,x` at the load instant",
+            ),
+        },
+    },
+];

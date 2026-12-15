@@ -237,6 +237,7 @@
 
 pub mod advtail;
 pub mod advtail_grid;
+pub mod angletable;
 pub mod distcell;
 pub mod domain;
 pub mod game;
@@ -254,6 +255,7 @@ pub mod param;
 pub mod postgate;
 pub mod postgate_grid;
 pub mod predicate_grid;
+pub mod prgimage;
 pub mod record;
 pub mod record_grid;
 pub mod ring16;

@@ -1183,7 +1183,9 @@ const SNAPSHOT: &[SourceFile] = &[
     ("kernel_grid", include_str!("../src/kernel_grid.rs")),
     ("trace", include_str!("../src/trace.rs")),
     ("golden_audit", include_str!("../src/golden_audit.rs")),
+    ("angletable", include_str!("../src/angletable.rs")),
     ("tests/advtail_grid", include_str!("advtail_grid.rs")),
+    ("tests/theta_load", include_str!("theta_load.rs")),
     ("tests/machine_grid", include_str!("machine_grid.rs")),
     ("tests/model_vs_trace", include_str!("model_vs_trace.rs")),
 ];

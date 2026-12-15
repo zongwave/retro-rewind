@@ -47,6 +47,7 @@ use std::sync::OnceLock;
 const SOURCE_SNAPSHOT: &[(&str, &str)] = &[
     ("advtail", include_str!("../src/advtail.rs")),
     ("advtail_grid", include_str!("../src/advtail_grid.rs")),
+    ("angletable", include_str!("../src/angletable.rs")),
     ("distcell", include_str!("../src/distcell.rs")),
     ("domain", include_str!("../src/domain.rs")),
     ("game", include_str!("../src/game.rs")),
@@ -64,6 +65,7 @@ const SOURCE_SNAPSHOT: &[(&str, &str)] = &[
     ("postgate", include_str!("../src/postgate.rs")),
     ("postgate_grid", include_str!("../src/postgate_grid.rs")),
     ("predicate_grid", include_str!("../src/predicate_grid.rs")),
+    ("prgimage", include_str!("../src/prgimage.rs")),
     ("record", include_str!("../src/record.rs")),
     ("record_grid", include_str!("../src/record_grid.rs")),
     ("ring16", include_str!("../src/ring16.rs")),

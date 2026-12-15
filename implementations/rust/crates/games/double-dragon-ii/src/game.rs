@@ -145,6 +145,24 @@ impl Game {
         self.distcell.value(slot)
     }
 
+    /// The domain's answer to **R-LOAD-1**: given the direction nibble a slot is
+    /// carrying, which polar angle does a load produce, and which kind of angle
+    /// is it ([`crate::angletable::LoadOrigin`]).
+    ///
+    /// A pure query, deliberately **not** a phase: `tick` never calls it, nothing
+    /// in the model stores its result, and no slot's angle lives in the model at
+    /// all (P5c37 ① records why the angle's carrier stays a gap). It is here, on
+    /// the same facade the caller already uses, for one reason: so that the law is
+    /// the domain's answer rather than a table a caller keeps next to the model —
+    /// and so the differential has exactly one door to walk through.
+    ///
+    /// The caller still owns whether a load happens, for which slot, and when;
+    /// `R-MOVE-2`/`R-MOVE-3` remain unnamed here as elsewhere.
+    #[must_use]
+    pub fn angle_for_direction_code(&self, code: u8) -> crate::angletable::LoadedAngle {
+        crate::angletable::angle_for_direction_code(code)
+    }
+
     /// Hand over one axis of a slot's in-flight step, advancing the model's own
     /// position accumulator by the component the rule computes. `None` means the
     /// model never scheduled that write-back.

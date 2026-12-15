@@ -24,6 +24,12 @@
 # Re-recording a golden is a deliberate act: re-run the generator with --write,
 # rewrite the affected claim, and name the golden in the commit message.
 # No test ever rewrites this file.
+pinned d5b09d7d15a124b3cab7c7c6ba0e32b45193b4ce76e334406f9ac2eddfc040cb 1681798 implementations/js/games/doubledragon_js/workshop/evidence/p89_theta_bind_tape_2p.jsonl
+#claim: theta binding channel (dd2-theta-bind/v1) on tape_2p: 2742 writes / 1030 loads / 9810 kernel entries / 10600 transforms; the only band with a second loaded slot (slot 1) and the source of the 656 loads whose angle is zero because the script index itself is zero.
+pinned c2538a4e8a1f38b33396dc35072246525455b9a39e894f07d124350a0a356de9 1424593 implementations/js/games/doubledragon_js/workshop/evidence/p89_theta_bind_tape_advL4.jsonl
+#claim: theta binding channel (dd2-theta-bind/v1) on tape_advL4: 3550 angle-window writes, 1935 load-station scenes, 4990 motion-kernel entries and 8738 transform returns on one ordinal line; R-LOAD-1 recomputes the two-table load law from its L rows (0 leg mismatches, 0 store mismatches) and the last-write identity from its K rows (0 exceptions of 4990).
+pinned aa6829b218e9d2a9c5cedf332eb427628372903729e70566134674c92ae21054 1567232 implementations/js/games/doubledragon_js/workshop/evidence/p89_theta_bind_tape_play_l12.jsonl
+#claim: theta binding channel (dd2-theta-bind/v1) on tape_play_l12: 3710 writes / 1454 loads / 6808 kernel entries / 9478 transforms; the second band for R-LOAD-1, and where 205 loads show an angle of zero because the table entry is zero rather than because the script index is.
 pinned 899449b396b58d9134c09ad1217fdea8a741eab2ebb5374399cd6b15ca8fe895 249402 implementations/js/games/doubledragon_js/workshop/tapes/dd2_advtail_grid_v1.jsonl
 #claim: Machine execution of the record stream's advance tail $B139, the re-dispatch head $AE66 it jumps into and the stubs $B147/$B149 over planted contexts: pins post = pre + adv (high byte takes only the low byte's carry) and the (head << 1) & $FF index into $AE79.
 pinned 311323b0fee77c6c968a38344746a215cfaeed17d9eb929b694604ab690959da 776302 implementations/js/games/doubledragon_js/workshop/tapes/dd2_advtail_live_v1.jsonl
@@ -60,6 +66,8 @@ pinned e4727563398ece7538c0993d8f713d332c42949fabec4883eb6ea47411bcbccc 215556 i
 #claim: Machine execution of the record-row interpreter's three stations ($AE21 head, $AE38 patch tail, $AE66 re-dispatch head) over 2,898 stratified points incl. dispatch target and node path: machine-level only.
 pinned a9ae68a25a27759a5a7aeb44727c6b4beb4852672eb3e7335f47eb8c9ee29846 6249402 implementations/js/games/doubledragon_js/workshop/tapes/dd2_rowinterp_live_v1.jsonl
 #claim: The 2,651 distinct live entry contexts the three real tapes judge for those three stations (310 dispatch-head, 2,030 attribute-vector, 311 patch-tail).
+pinned 58e92c90336a2b68fd776620f9ac6ae40742bbeaa0e7f5c2f96b67f6af0ae4ee 927992 implementations/js/games/doubledragon_js/workshop/tapes/dd2_source_domain_v1.jsonl
+#claim: Physical PRG image channel (dd2-source-domain/v1): the 256 KiB physical PRG bytes, from which angletable::tables_from_rom reads the two load-law tables at phys $181EC and $18705 - the ROM-side witness that makes R-LOAD-1's table constants checked rather than restated.
 pinned 2f18657334531b3434fcb8f23e83f5d5a56c42c5708b6098ad789d4da2623edc 1165523 implementations/js/games/doubledragon_js/workshop/tapes/dd2_state_predicate_grid_v1.jsonl
 #claim: Machine execution of the six-field state predicate $B394: per-field totality times a sampled conjunction, machine-level only.
 pinned ac01c2e326fdc377c0b0430e792954b8194b960640f08d1a3fad89c05d7b5efa 13810 implementations/js/games/doubledragon_js/workshop/tapes/dd2_state_predicate_live_v1.jsonl
@@ -74,8 +82,6 @@ pinned 093b9fed8f30e31552ef3e72cf3bd79ec710587fcb7f76d87f27d8b84d2d82f6 3099634 
 #claim: dd2-trace/v6 (the v5 record verbatim plus one global monotonic @n ordinal per mev/rd/we/rw event): read here by three views that ask different questions - tests/param_identity.rs pairs each K event's theta/d against the v3 snapshot along the @n line, tests/index_channel_audit.rs measures the gap between the three routing-index keys (rt/rd/rw) and finds the frame-end byte is not the dispatch-instant byte, and tests/model_vs_trace.rs drives the R-DIST-1 carrier over the merged we+mev @n line (1623 kernel reads answered from the modelled cell, 879 writes of which 704 are equal rewrites, 233 routing residencies holding up to 107 writes); the ordinal rules themselves belong to workshop/evidence/p5b55_event_ordinals.md.
 unconsumed - - implementations/js/games/doubledragon_js/workshop/tapes/dd2_arith_grid_v1.jsonl
 #note: P5c15 attribute-vector arithmetic family (dd2-arith-grid/v1, k1..k4): registered so it cannot enter a Rust differential unreviewed; this crate has no reader for it yet.
-unconsumed - - implementations/js/games/doubledragon_js/workshop/tapes/dd2_source_domain_v1.jsonl
-#note: Physical PRG image channel (dd2-source-domain/v1): produced for the JS line and read by no reader in this crate — registered so it cannot enter a Rust differential unreviewed.
 unconsumed - - implementations/js/games/doubledragon_js/workshop/tapes/trace_play1_v4.jsonl
 #note: v4 frame-trace golden (dd2-trace/v4) recorded by the JS forensic line: v3's field tree verbatim plus three new keys (rt, rd, we) whose reading rules belong to workshop/evidence/p5b53_trace_v4_channels.md, not to this crate — no reader here opens it yet, so it is registered for identity only and cannot join a Rust differential unreviewed.
 unconsumed - - implementations/js/games/doubledragon_js/workshop/tapes/trace_play1_v5.jsonl
