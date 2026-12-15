@@ -1,0 +1,39 @@
+[P5b91 判据] 带数=12 门读合计=201977 放行合计=83768 路由合计=83768 内核合计=52728
+  tape_2p              帧 11000 门读 28714 bit7=1:16021 bit5=1:   0 放行16021 路由16021 尾0 腿16021/16021 K 9810 M=[0,1,2,26]
+  tape_L04             帧  8000 门读 10304 bit7=1: 4045 bit5=1:   0 放行 4045 路由 4045 尾0 腿4045/4045 K 3392 M=[0,1,2,26]
+  tape_advL4           帧 11200 门读 20754 bit7=1: 7491 bit5=1: 120 放行 7371 路由 7371 尾0 腿7491/7371 K 4990 M=[0,1,2,26]
+  tape_advance_p1      帧  8000 门读  7679 bit7=1: 3300 bit5=1:  14 放行 3286 路由 3286 尾0 腿3300/3286 K 2170 M=[0,1,2,26]
+  tape_bot6            帧  8000 门读 19950 bit7=1: 6731 bit5=1:  60 放行 6671 路由 6671 尾0 腿6731/6671 K 4465 M=[0,1,2,26]
+  tape_bot9            帧  8000 门读 19950 bit7=1: 7530 bit5=1:  60 放行 7470 路由 7470 尾0 腿7530/7470 K 4960 M=[0,1,2,26,33]
+  tape_fuzz_long       帧  8000 门读 14133 bit7=1: 2935 bit5=1:  88 放行 2847 路由 2847 尾0 腿2935/2847 K 1452 M=[0,1,2,19,34,53,58]
+  tape_play1           帧  8000 门读 10521 bit7=1: 4279 bit5=1:   0 放行 4279 路由 4279 尾0 腿4279/4279 K 2950 M=[0,1,2,26]
+  tape_play2           帧  8000 门读 17521 bit7=1: 7279 bit5=1:   0 放行 7279 路由 7279 尾0 腿7279/7279 K 5073 M=[0,1,2,26]
+  tape_play_l12        帧 13200 门读 25823 bit7=1:13386 bit5=1:  60 放行13326 路由13326 尾0 腿13386/13326 K 6808 M=[0,1,2,26,101]
+  tape_play_l4         帧  8000 门读 16107 bit7=1: 7020 bit5=1:  60 放行 6960 路由 6960 尾0 腿7020/6960 K 3869 M=[0,1,2,26,116]
+  tape_poke_lvl2       帧  8000 门读 10521 bit7=1: 4220 bit5=1:   7 放行 4213 路由 4213 尾0 腿4220/4213 K 2789 M=[0,1,2,26]
+  [OBS] C6 tape_2p 内核入口 905 条的 JSR 站点位于 triple_jsr_9fbf，不是本带任何被路由 handler 的入口例程（经由别的代码路径进入内核，本批不解释）
+  [OBS] C6 tape_L04 内核入口 63 条的 JSR 站点位于 slot_timer_clear_8397，不是本带任何被路由 handler 的入口例程（经由别的代码路径进入内核，本批不解释）
+  [OBS] C6 tape_L04 内核入口 80 条的 JSR 站点位于 triple_jsr_9fbf，不是本带任何被路由 handler 的入口例程（经由别的代码路径进入内核，本批不解释）
+  [OBS] C6 tape_advL4 内核入口 34 条的 JSR 站点位于 slot_timer_clear_8397，不是本带任何被路由 handler 的入口例程（经由别的代码路径进入内核，本批不解释）
+  [OBS] C6 tape_advL4 内核入口 53 条的 JSR 站点位于 triple_jsr_9fbf，不是本带任何被路由 handler 的入口例程（经由别的代码路径进入内核，本批不解释）
+  [OBS] C6 tape_advance_p1 内核入口 20 条的 JSR 站点位于 slot_init_tail_b_cold_83de，不是本带任何被路由 handler 的入口例程（经由别的代码路径进入内核，本批不解释）
+  [OBS] C6 tape_advance_p1 内核入口 32 条的 JSR 站点位于 triple_jsr_9fbf，不是本带任何被路由 handler 的入口例程（经由别的代码路径进入内核，本批不解释）
+  [OBS] C6 tape_bot6 内核入口 69 条的 JSR 站点位于 triple_jsr_9fbf，不是本带任何被路由 handler 的入口例程（经由别的代码路径进入内核，本批不解释）
+  [OBS] C6 tape_bot9 内核入口 137 条的 JSR 站点位于 triple_jsr_9fbf，不是本带任何被路由 handler 的入口例程（经由别的代码路径进入内核，本批不解释）
+  [OBS] C6 tape_fuzz_long 内核入口 16 条的 JSR 站点位于 pose7scale_a_87bf，不是本带任何被路由 handler 的入口例程（经由别的代码路径进入内核，本批不解释）
+  [OBS] C6 tape_fuzz_long 内核入口 100 条的 JSR 站点位于 slot_init_tail_b_cold_83de，不是本带任何被路由 handler 的入口例程（经由别的代码路径进入内核，本批不解释）
+  [OBS] C6 tape_play1 内核入口 20 条的 JSR 站点位于 slot_init_tail_b_cold_83de，不是本带任何被路由 handler 的入口例程（经由别的代码路径进入内核，本批不解释）
+  [OBS] C6 tape_play1 内核入口 176 条的 JSR 站点位于 triple_jsr_9fbf，不是本带任何被路由 handler 的入口例程（经由别的代码路径进入内核，本批不解释）
+  [OBS] C6 tape_play2 内核入口 160 条的 JSR 站点位于 triple_jsr_9fbf，不是本带任何被路由 handler 的入口例程（经由别的代码路径进入内核，本批不解释）
+  [OBS] C6 tape_play_l12 内核入口 34 条的 JSR 站点位于 slot_timer_clear_8397，不是本带任何被路由 handler 的入口例程（经由别的代码路径进入内核，本批不解释）
+  [OBS] C6 tape_play_l12 内核入口 456 条的 JSR 站点位于 triple_jsr_9fbf，不是本带任何被路由 handler 的入口例程（经由别的代码路径进入内核，本批不解释）
+  [OBS] C6 tape_poke_lvl2 内核入口 20 条的 JSR 站点位于 slot_init_tail_b_cold_83de，不是本带任何被路由 handler 的入口例程（经由别的代码路径进入内核，本批不解释）
+  [OBS] C6 tape_poke_lvl2 内核入口 64 条的 JSR 站点位于 triple_jsr_9fbf，不是本带任何被路由 handler 的入口例程（经由别的代码路径进入内核，本批不解释）
+  [OBS] C8 tape_advance_p1 带内同状态对照 ss2 h0 d0｜bit5=0 f3225 byte=$81 路由352/352｜bit5=1 f6438 byte=$a1 路由0/7
+  [OBS] C8 tape_advance_p1 带内同状态对照 ss2 h0 d1｜bit5=0 f3365 byte=$81 路由12/12｜bit5=1 f7500 byte=$a1 路由0/7
+  [OBS] C8 tape_poke_lvl2 带内同状态对照 ss2 h0 d0｜bit5=0 f3225 byte=$81 路由432/432｜bit5=1 f7071 byte=$a1 路由0/7
+  [OBS] C8 跨带同状态对照 ss2 h0 d0 bit5=0×5980（tape_2p,tape_L04,tape_advL4,tape_advance_p1,tape_bot6,tape_bot9,tape_fuzz_long,tape_play1,tape_play2,tape_play_l12,tape_play_l4,tape_poke_lvl2） / bit5=1×14（tape_advance_p1,tape_poke_lvl2）
+  [OBS] C8 跨带同状态对照 ss2 h0 d1 bit5=0×362（tape_2p,tape_L04,tape_advL4,tape_advance_p1,tape_bot6,tape_bot9,tape_fuzz_long,tape_play1,tape_play2,tape_play_l12,tape_play_l4,tape_poke_lvl2） / bit5=1×7（tape_advance_p1）
+  bit5=1 有证人的带：tape_advL4×120, tape_advance_p1×14, tape_bot6×60, tape_bot9×60, tape_fuzz_long×88, tape_play_l12×60, tape_play_l4×60, tape_poke_lvl2×7
+  同状态（同槽同选择子同 d）对照：带内 3 组，跨带 2 组
+[总计] FAIL=0 OBS=23；带数=12 bit5=1 带数=8

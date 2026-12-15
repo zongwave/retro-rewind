@@ -1,0 +1,12 @@
+tape_advL4
+tape_advance_p1
+tape_bot6
+tape_bot9
+tape_fuzz_long
+tape_L04
+tape_poke_lvl2
+tape_play_l4
+tape_play_l12
+tape_play1
+tape_play2
+tape_2p

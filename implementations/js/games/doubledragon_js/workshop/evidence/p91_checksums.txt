@@ -1,0 +1,22 @@
+# P5b91 checksums（入库件 sha256 ＋ input: 行钉外部输入 sha256；由 evidence/p91_runs.sh ⑦ 步生成）
+bf66d616229765c5ab4ef1546ebc986f1f4e778e9a9966a74c8b0ca12d791d34  tools/p91_bit5_gate.js
+4278bf0174bb02e9bd4bac3901ddfb4a64213aed2c05a48284b0bc384e16f7c8  evidence/p91_bit5_check.py
+1a5974cb0641a3280bf317fa4a0af71f62fcdbec7045e8889d094150e2595fb6  evidence/p91_battery.py
+6aaa8cf161c3b2457ace82be9b6a88154bf3ac1fa392ec29162e76ffbbc40592  evidence/p91_runs.sh
+4fd40e596ba1d78a08dc9db14d489cb8d3705ad4c43bb1709d2c4e8048e4b3f3  evidence/p91_bandset.txt
+e41ff57b909fb942d7b6f9c2751f6927014294c86c02ac7a8b321fdc760ef861  evidence/p5b91_bit5_gate.md
+d588f159d4466c9ee481a146fe77fb8cb0140bb78cb306942a79f1ff69930ca2  evidence/p91_check_out.txt
+848fec5c190de2756230f52bc230264f148005595fc9b6a36c1c0dd406a55d59  evidence/p91_battery_out.txt
+input: 42c633e4d96260e2d47afd8ae9ce59dace4359aada270dd27b5a22a2bd6e3831  tapes/tape_advL4.json（观测带原件；名册 12 条全钉，换任何一条带本批读数就该重跑）
+input: 2ee11faf22c7222809fde6184d0ff0161cd1aca3ece065ee92e88591b99e96fc  tapes/tape_advance_p1.json（观测带原件；名册 12 条全钉，换任何一条带本批读数就该重跑）
+input: a5eeead90ad7d18064b2eeac5b6090039c1bc6a2940951be12627a8aef74e7ef  tapes/tape_bot6.json（观测带原件；名册 12 条全钉，换任何一条带本批读数就该重跑）
+input: 17b67c161f5bc12acaa98b42fe5bff16651a5651c9dd6efc8a49f06fdc8c2e89  tapes/tape_bot9.json（观测带原件；名册 12 条全钉，换任何一条带本批读数就该重跑）
+input: c8135e41fff8ec13d00572d2bd6643c6a22f2d1bbe153e322cffb81356386d96  tapes/tape_fuzz_long.json（观测带原件；名册 12 条全钉，换任何一条带本批读数就该重跑）
+input: 2ee47126bd54513ce0ac4dd228990f93f67dc42f4b66266a99bf20d9c0e48b20  tapes/tape_L04.json（观测带原件；名册 12 条全钉，换任何一条带本批读数就该重跑）
+input: 0c49e87b805b103f04640ef2aa506b2722bbad25931c9d3dded3186f0a997ab9  tapes/tape_poke_lvl2.json（观测带原件；名册 12 条全钉，换任何一条带本批读数就该重跑）
+input: 88f9de8264222003a326e22a1ecdecd048aa3c17ca295ece8b3be3cd127ece90  tapes/tape_play_l4.json（观测带原件；名册 12 条全钉，换任何一条带本批读数就该重跑）
+input: 691ef77ce56645fe7b559ea00f361f9c6fa3ba504ea0aeb476b9af8a10f2919a  tapes/tape_play_l12.json（观测带原件；名册 12 条全钉，换任何一条带本批读数就该重跑）
+input: 6919a6187a2595dde13ce206fc8bf1abe3c67ce4041a0a090f6684a65cab335e  tapes/tape_play1.json（观测带原件；名册 12 条全钉，换任何一条带本批读数就该重跑）
+input: 0890d6a3cb6dee65365be3b2c9bdda32cbeaee388bcb8ea03a90c4ff01673e53  tapes/tape_play2.json（观测带原件；名册 12 条全钉，换任何一条带本批读数就该重跑）
+input: 4f5aaf2580131a5b3a8b64c41f7a2d995385e7b4af2930b3c26b20deb36e602b  tapes/tape_2p.json（观测带原件；名册 12 条全钉，换任何一条带本批读数就该重跑）
+input: 6a2f4366c1fe8484145be9eaf1a577b91f67f14f4fe4848b367c6b834bef2528  raw_A.jsonl（第一轮原始计数全量，现产流不入库；②步两跑逐字节相同可复算；行内不带输出目录路径，换目录复跑仍逐字节相同）

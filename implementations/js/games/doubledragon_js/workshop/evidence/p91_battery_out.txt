@@ -1,0 +1,25 @@
+[BASE] BASE                   设计意图＝原始流必须全绿；结果＝FAIL=0
+[CAUGHT] routePlus1             设计意图＝路由数凭空 +1＝路由恒等必须红；结果＝红在 C4
+[CAUGHT] routeMinus1            设计意图＝路由数 −1 同样必须红（恒等是双向的）；结果＝红在 C4
+[CAUGHT] markerTyasDrop         设计意图＝分支腿 ph$08063 少一条＝BNE 落穿读数与位读数分家（路由恒等读的是放行数，
+     不读这条腿，所以只该红 C3——首版把预期写成 C3+C4，是电池自己设计错）；结果＝红在 C3
+[CAUGHT] markerAnd20Drop        设计意图＝分支腿 ph$0805F 少一条＝BPL 落穿读数与位读数分家；结果＝红在 C3
+[CAUGHT] orphanAdd              设计意图＝凭空造一条没门读开启的路由＝必须红；结果＝红在 C4
+[CAUGHT] hMismatchAdd           设计意图＝门读↔路由选择子失配 1 例＝必须红；结果＝红在 C4
+[CAUGHT] tailAdd2               设计意图＝流尾未收口 +2 超过预算切断位＝必须红；结果＝红在 C4
+[CAUGHT] skipB7Drift            设计意图＝skipB7 与 bit7=0 计数分家＝必须红；结果＝红在 C3
+[CAUGHT] passPredDrift          设计意图＝预测放行 +3 同时打断分支腿互校与路由恒等；结果＝红在 C3,C4
+[CAUGHT] slotSkew               设计意图＝某槽门读凭空 +3＝扫描环节拍恒等必须红（内核归因比的是路由数，
+     与门读数无关 ⇒ 不该顺手红 C6）；结果＝红在 C2
+[CAUGHT] kernelSlotBump         设计意图＝槽 0 内核入口远超该槽路由＝必须红；结果＝红在 C6
+[CAUGHT] shaSwap                设计意图＝换带（原件 sha 造假）＝必须红；结果＝红在 C9
+[CAUGHT] sitesDrift             设计意图＝挂点串漂移（逻辑址改成相邻址）＝必须红；结果＝红在 C1
+[CAUGHT] callersAdd             设计意图＝JSR $80AD 冒出第二个 caller＝路由不再是唯一通道；结果＝红在 C1
+[CAUGHT] bit5GroupRouted        设计意图＝bit5=1 的组被记成路由过＝bit5 单侧硬检查必须红；结果＝红在 C5
+[CAUGHT] bit0GroupUnrouted      设计意图＝bit5=0 的组少了路由＝放行必路由恒等必须红（组内计数只被 C5 读，
+     聚合路由数没动 ⇒ 不该红 C4）；结果＝红在 C5
+[VACUOUS] framesFullTouched      设计意图＝带长元数据不参与任何判据：报告必须逐字节不变；结果＝报告逐字节不变（预期）
+[VACUOUS] budgetRuleTouched      设计意图＝预算措辞不参与判据（发表锚核的是 budget 数值，不是这句话）；结果＝报告逐字节不变（预期）
+[REGISTER] dropBand               设计意图＝判据不负责带目录完整性＝runs.sh ⑥ 按带名册逐条核对；结果＝判据静默（预期）
+[VACUOUS] witnessAnchorSilent    设计意图＝内核 d>0 计数属 P5b89/P5b90 口径，本批判据不读它（读了就会与发表锚混账）；结果＝报告逐字节不变（预期）
+[总计] 变异 21 条 ＝ BASE 1 / CAUGHT 16 / REGISTER 1 / VACUOUS 3 / THROW 0 / BAD 0
