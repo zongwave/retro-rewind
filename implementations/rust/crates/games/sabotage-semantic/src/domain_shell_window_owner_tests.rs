@@ -209,6 +209,27 @@ struct Census {
     phase_mismatches: u32,
     /// 【P113a】The first disagreeing frame, `frame + 1` so that zero means "none".
     first_phase_mismatch: u32,
+    /// 【P115a】The erase pass's contacts whose page byte **before** the merge
+    /// equalled the sprite byte this pass merged: that byte's whole lit value was
+    /// this record's own last-frame draw, with no other writer visible in it.
+    erase_own: u32,
+    /// 【P115a】The erase pass's contacts whose byte was lit with something else in
+    /// it too — the residue a "the erase pass only ever sees its own sprite" story
+    /// cannot tell.
+    erase_mixed: u32,
+    /// 【P115a】The armed draw pass's self-caused contacts, same law.
+    draw_own: u32,
+    /// 【P115a】The armed pass's contacts that shared their byte with another
+    /// drawer's pixels. These are what the `$6AE2` scan is actually asked about.
+    draw_mixed: u32,
+    /// 【P115a】Frames where a pass's own/mixed split did not add back up to the
+    /// **machine's** count of that pass's contacts (`note_contact_phase`), so the
+    /// split is tied to the machine's total and not only to the domain's.
+    split_mismatches: u32,
+    /// 【P115a】The first frame carrying a **mixed** erase-pass contact, `frame + 1`
+    /// so that zero means "none in this ride". One frame in 8,630 does, and the byte
+    /// it names is the residue the self-erase story leaves over.
+    erase_mixed_first_frame: u32,
     /// Executions of the kill store.
     kills: u32,
     /// Frames whose derived window disagreed with RAM somewhere in the 24 read
@@ -231,6 +252,17 @@ impl Census {
         self.contacts_erase += other.contacts_erase;
         self.contacts_draw += other.contacts_draw;
         self.phase_mismatches += other.phase_mismatches;
+        self.erase_own += other.erase_own;
+        self.erase_mixed += other.erase_mixed;
+        self.draw_own += other.draw_own;
+        self.draw_mixed += other.draw_mixed;
+        self.split_mismatches += other.split_mismatches;
+        self.erase_mixed_first_frame =
+            match (self.erase_mixed_first_frame, other.erase_mixed_first_frame) {
+                (0, other) => other,
+                (mine, 0) => mine,
+                (mine, other) => mine.min(other),
+            };
         self.first_phase_mismatch = match (self.first_phase_mismatch, other.first_phase_mismatch) {
             (0, other) => other,
             (mine, 0) => mine,
@@ -250,7 +282,10 @@ impl Census {
 /// machine's frame, so a disagreement can only be the domain modelling a shell byte
 /// the machine has not got (or losing one). The page and the rest of the state are
 /// held byte-equal on the way, the way every ride in this crate holds them.
-fn ride(seed: u16, cap: u32) -> Census {
+/// Ride one seed and census it. `notes` collects the **mixed** erase-pass contacts as
+/// byte-level sentences (【P115a】), so the pinned witness can name the residue instead
+/// of only counting it; a caller that does not care passes a scratch `Vec`.
+fn ride(seed: u16, cap: u32, notes: &mut Vec<String>) -> Census {
     let (mut m, mut game, mut latch, mut history, _state) = start_a_bot_ride(seed);
     let mut census = Census::default();
     // The domain's own per-pass contact counts: recorded only while armed, and it
@@ -326,6 +361,46 @@ fn ride(seed: u16, cap: u32) -> Census {
                 census.first_phase_mismatch = frame + 1;
             }
         }
+        // 【P115a】The byte cause of the contacts P113a attributed to a pass. The
+        // split is the domain's own (`SpriteContacts::own_sprite`, read at merge
+        // time), but it is closed against the **machine's** count of that pass, so a
+        // lost or invented contact shows up here rather than hiding inside the split.
+        census.erase_own += log.contacts_erase_own();
+        census.erase_mixed += log.contacts_erase_mixed();
+        census.draw_own += log.contacts_draw_own();
+        census.draw_mixed += log.contacts_draw_mixed();
+        if log.contacts_erase_own() + log.contacts_erase_mixed() != hooks.erase
+            || log.contacts_draw_own() + log.contacts_draw_mixed() != hooks.draw
+        {
+            census.split_mismatches += 1;
+        }
+        // 【P115a】Name the residue instead of counting it: the arrivals still carry
+        // the eight page bytes each pass merged into, so the one erase contact that a
+        // self-erase story cannot explain is reported as a byte, not as a total.
+        if log.contacts_erase_mixed() > 0 && census.erase_mixed_first_frame == 0 {
+            census.erase_mixed_first_frame = frame + 1;
+            for arrival in log.arrivals().iter().filter(|arrival| !arrival.arm) {
+                for (index, (&lit, &sprite)) in arrival
+                    .page_before
+                    .iter()
+                    .zip(arrival.sprite.iter())
+                    .enumerate()
+                {
+                    if lit != 0 && lit != sprite {
+                        notes.push(format!(
+                            "seed {seed:#06x} frame {frame} erase row {}/col {} byte {index} \
+                             ({} row down, {} side): page held {lit:#04x}, sprite was {sprite:#04x}, \
+                             residual {:#04x}",
+                            arrival.row,
+                            arrival.col,
+                            index / 2,
+                            if index % 2 == 0 { "left" } else { "right" },
+                            lit ^ sprite,
+                        ));
+                    }
+                }
+            }
+        }
         if pc != MAIN {
             break;
         }
@@ -362,19 +437,38 @@ const PINNED_CENSUS: Census = Census {
     contacts_draw: 6,
     phase_mismatches: 0,
     first_phase_mismatch: 0,
+    erase_own: 495,
+    erase_mixed: 1,
+    draw_own: 1,
+    draw_mixed: 5,
+    split_mismatches: 0,
+    erase_mixed_first_frame: 4_792,
     kills: 0,
     read_mismatches: 0,
     twin_mismatches: 0,
     table_mismatches: 0,
 };
 
+/// 【P115a】Every **mixed** erase-pass contact of the pinned rides, as the ride
+/// reported it. Exactly one in 8,630 frames: seed `0x3344` frame 4,791, an erase pass
+/// at `$77 = 39`/`Y = 12`, sprite byte index 7 (third row down, right of the pair).
+/// The page held `$a3` there while that record's own sprite byte is `$83`, so the
+/// byte's lit value was not only this record's last-frame draw — the residual `$20`
+/// belongs to somebody else's pixels in the same byte column. Who is this batch's open
+/// end; the byte, the frame and the pose are not.
+const ERASE_MIXED_NOTES: [&str; 1] = [
+    "seed 0x3344 frame 4791 erase row 39/col 12 byte 7 (3 row down, right side): \
+     page held 0xa3, sprite was 0x83, residual 0x20",
+];
+
 /// **The witness**: the scan window is derivable, and the kill branch is not part of
 /// natural play on these rides.
 #[test]
 fn the_kill_window_is_the_shells_the_frame_already_carries() {
     let mut total = Census::default();
+    let mut mixed_notes: Vec<String> = Vec::new();
     for (seed, cap) in PINNED_RIDES {
-        let one = ride(seed, cap);
+        let one = ride(seed, cap, &mut mixed_notes);
         assert_eq!(
             one.read_mismatches, 0,
             "seed {seed:#06x}: the derived window's status/pixel/row disagreed with RAM"
@@ -439,6 +533,46 @@ fn the_kill_window_is_the_shells_the_frame_already_carries() {
     assert!(
         total.contacts_erase > 0,
         "no contact was ever attributed to the erase pass: the latch was read set every          time, so the 496 fall-throughs are still unexplained",
+    );
+    // 【P115a】The two halves of each pass's contacts close on that pass's own total,
+    // and the erase pass is asked to explain itself: 496 contacts is not one story
+    // until the split says how many of them were this record's own last-frame sprite.
+    assert_eq!(
+        total.split_mismatches, 0,
+        "the own/mixed split stopped adding up to the machine's per-pass contact counts"
+    );
+    assert_eq!(
+        total.erase_own + total.erase_mixed,
+        total.contacts_erase,
+        "the erase pass's split ({}/{}) lost or invented contacts against its {} entries",
+        total.erase_own,
+        total.erase_mixed,
+        total.contacts_erase
+    );
+    assert_eq!(
+        total.draw_own + total.draw_mixed,
+        total.contacts_draw,
+        "the draw pass's split ({}/{}) lost or invented contacts against its {} entries",
+        total.draw_own,
+        total.draw_mixed,
+        total.contacts_draw
+    );
+    assert!(
+        total.erase_mixed > 0,
+        "every erase-pass contact was self-caused: then the mixed-residue question has          nothing to explain and the pinned split is vacuous"
+    );
+    eprintln!(
+        "p115a split: erase {} own / {} mixed, draw {} own / {} mixed",
+        total.erase_own, total.erase_mixed, total.draw_own, total.draw_mixed
+    );
+    // 【P115a】The residue, byte for byte: one erase contact in 8,630 frames was not
+    // this record's own sprite. `page ^ sprite = $20` is another drawer's pixel
+    // sharing the same 7-pixel byte column, three rows below that record's top row and
+    // on the right of its pair. Which drawer is this split's open end, not this pin's
+    // claim; the byte, the frame and the pose are.
+    assert_eq!(
+        mixed_notes, ERASE_MIXED_NOTES,
+        "the mixed erase contact moved: {mixed_notes:?}"
     );
     assert_eq!(total, PINNED_CENSUS, "the ride census moved: {total:?}");
 }
@@ -590,7 +724,7 @@ fn a_kill_costs_a_flying_shells_byte() {
 #[ignore = "P111a print: run with --nocapture for the per-seed line"]
 fn p111a_census_print() {
     for seed in [0x33_44u16, 0x55_66, 0x77_88] {
-        let one = ride(seed, RIDE_CAP);
+        let one = ride(seed, RIDE_CAP, &mut Vec::new());
         println!("seed {seed:#06x} {one:?}");
     }
 }

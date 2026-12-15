@@ -1,5 +1,36 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
 
+## P115a（本批）：给接触加**因果**——擦遍 496 个接触里 495 个是**自擦**，画遍 6 个里 5 个是**混合**
+
+- 问题：P113a 把接触按遍分完（擦遍 496／画遍 6）之后，下一问只能是“这个字节为什么亮”。
+- 域侧：`SpriteContact` 多一个 `lit_before`（合并前那一页字节，整字节、不掩码），由
+  `Screen::bomb_pass_contacts` 在 `xor_draw` 之前用 `byte_at(addr)` 读——同一个 addr、同一段范围检查，
+  所以 panic 面只换行不换处；`SpriteContacts::own_sprite()`/`mixed()` 是它的两个读法：
+  `lit_before == sprite_byte` ⇒ 该字节的亮度全是本记录上一帧自己画的，否则归 mixed。
+  `BombDrawArrival` 多 `page_before: [u8; 8]`（`record_bomb_draw` 里用非 assert 的
+  `line_address_raw` 加 `is_hires_address` 守卫读，深行按原样记，不会把记录器提前 panic）；
+  `BombDrawLog` 多 `contacts_erase_own`/`_mixed`、`contacts_draw_own`/`_mixed` 四个计数与访问器，
+  `record_bomb_contacts` 改成收整个 `&SpriteContacts`（updates.rs 的 4 个调用点跟着改）。
+- 机器侧：`arrival_at` 在 `$6A87` 入口用 `m.peek` 读同样 8 个字节（零额外总线周期，不在 idiom 里读），
+  于是原有的 `assert_eq!(machine, log.arrivals())` 顺手多钉这 8 字节每遍；另加
+  `Arrival::contacts()`（`byte != 0`＝机器自己的接触数）与 `Arrival::contacts_own_sprite()`。
+- 证了：① 逐帧四路对账（擦遍接触／擦遍自擦／画遍接触／画遍自擦）——机器的 RAM 与域的 merge
+  在 ride 的每一帧每一路全等；② 劈分闭合且非空转：`own + mixed` 等于机器那一遍的接触数，
+  `split_mismatches = 0`，并且 `erase_mixed > 0` 才让钉值不空转；③ 数字：擦遍 496 = **495 自擦 + 1
+  混合**，画遍 6 = **1 自 + 5 混合**（`erase_mixed_first_frame = 4_792`）；④ 那一个混合接触的字节句子
+  钉进 `ERASE_MIXED_NOTES`：seed 0x3344 frame 4791 擦遍 row 39/col 12 第 7 字节（下三行、右侧），
+  页里是 `$a3`，本记录 sprite 是 `$83`，残差 `$20`。
+- 意义：擦遍接触 99.8% 是自擦 ⇒ “擦遍看见的就是自己的 sprite，所以 `$81` 才被 `$7F` 门掉”这个说法
+  在字节层面几乎全对，`$7F` 门是承重的；反过来会跑 kill scan 的画遍，六次里五次被问的是**共享字节**
+  ——这正是扫描必须逐字节带 `$7C`/`$7B` 像素掩码来筛的理由。
+- 没证：`$20` 残差的**作者**是谁（要每字节最后写手账本或按画手分影子页；页写全过
+  `Screen::xor_draw` 外加 screen.rs 那一处直接 store，在那两处盖写手标签即可全覆盖）；
+  own/mixed 是归因不是机器标志，机器只看 `merged != sprite`；`DomainSnapshot` 折叠字段没动，
+  `PIN_FINAL_STATE` 复现不变。
+- ★陷阱（本批实踩）：用 `cp -a` 还原被牙齿改脏的文件会把 **mtime 一起带回**，cargo 见产物比源新就
+  继续链**旧的 mutation 产物**——修好的红测看着还红、真 bug 看着像绿。还原后必须 `touch` 源文件
+  （或 `cargo clean -p <crate>`）再跑验收。
+
 ## P114a（本批）：把**扬声器轴**接进帧模型——`$C030` 原来有**三个**读手，域此前只认两个
 - **改了什么**：`sabotage-domain/sound.rs` 新增纯函数 `rotor_strobes(word)`（`$634F-$6367` 的转子延时：`$6429` ×4 后为零则 `$6357 BEQ $6367` 一笔不读，否则 `$23 - word` 笔，回绕如实报告）；`clock.rs` 新增报告类型 `FrameSound { call_a, call_b, rotor_strobes }` + `spkr_reads()`，`frame_body`/`tick`/`tick_with_screen`/`update_game`/`update_game_with_screen` 返回它；`game.rs` 存 `last_sound` 并给出 `Game::frame_sound()`（不进 `DomainSnapshot`，故不动 fold 账本）；`lib.rs` 导出两者；`domain_survival_bot_tests.rs` 的最强 ride 增加逐帧 `$C030` 判据与 census 钉值。
 - **证了什么**：① 机侧读 `$C030` 的例程是两处而非一处（`$6C5C` 玩家循环；`$628A` 飞艇段尾 `$6360` 转子延时）。② **5,127 个帧边界上 `m.bus.spkr` 增量 == 帧模型预报，0 失配**（第 0 关→game over 那条 ride），顺带否证"`MAIN` 内还有第四个读手"。③ 证人自己有牙：`rotor_strobes` 改成恒 0 ⇒ 第一次红在 `frame 99`（板 31 笔／预报 0 笔；31 = `$23-4`，一架飞艇的字形）。④ census 钉死：4,979 个边界至少响一笔、总额 **180,247** 笔 = 玩家 63,369 + 转子 **116,878**（4,170 个边界）⇒ 转子延时是整局更响的一半，P114a 前域只覆盖扬声器活动的 35.1%。

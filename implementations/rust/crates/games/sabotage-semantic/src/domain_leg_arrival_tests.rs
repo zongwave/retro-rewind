@@ -50,7 +50,9 @@
 use crate::domain_ground_band_tests::page_of;
 use crate::domain_tick_frame_tests::{boot_quiet_game, diff_fields, quiet_input, seed_bomber_wave};
 use crate::{SemanticMachine, KEYLOOP, MAIN};
-use sabotage_domain::{page_digest_of, BombDrawArrival, Game, Screen};
+use sabotage_domain::{
+    line_address_raw, page_digest_of, BombDrawArrival, Game, Screen, BOMB_SPRITE_BYTES,
+};
 use std::collections::BTreeSet;
 
 /// `$6A87`: the merge body `$69D6` calls twice per live bomb record — `$69F4`
@@ -104,6 +106,19 @@ pub(crate) struct Arrival {
     /// leg merged anything — the freshness half of the comparison, which
     /// `domain_bomb_freshness_tests` develops into its own witness.
     pub(crate) page_digest: u32,
+    /// The machine's own bytes at the leg's eight merge addresses **at the entry**,
+    /// in merge order — 【P115a】's byte-cause half. Read from RAM at the same
+    /// instant as `page_digest` and by the same non-charging `peek` the rest of this
+    /// file uses, so the leg is not handed an extra bus cycle it never had.
+    ///
+    /// The eight addresses are `line_address_raw(row + k) + col` and `... + col + 1`
+    /// for the four rows: the same address law [`sabotage_domain::Screen`] merges
+    /// with, which the page-equality witnesses in this crate already hold to the
+    /// machine's bytes. With these eight bytes the machine answers, per pass, the
+    /// two questions P115a asks — `byte != 0` is the contact the leg's
+    /// `$6AA7 cmp $6BCE,X` raises, and `byte == sprite` is the contact this record's
+    /// own last-frame draw alone explains.
+    pub(crate) page_before: [u8; BOMB_SPRITE_BYTES],
 }
 
 impl Arrival {
@@ -115,7 +130,26 @@ impl Arrival {
             col: self.col,
             sprite: self.sprite,
             page_digest: self.page_digest,
+            page_before: self.page_before,
         }
+    }
+
+    /// 【P115a】How many of this pass's eight merge addresses were **lit** when the
+    /// machine entered `$6A87` — the machine's own contact count, from RAM rather
+    /// than from a hook.
+    pub(crate) fn contacts(&self) -> usize {
+        self.page_before.iter().filter(|&&lit| lit != 0).count()
+    }
+
+    /// 【P115a】Of those, how many were lit with exactly the sprite byte the pass is
+    /// about to merge: the contact the record's own last-frame draw explains, with no
+    /// other writer's parity in the byte.
+    pub(crate) fn contacts_own_sprite(&self) -> usize {
+        self.page_before
+            .iter()
+            .zip(self.sprite.iter())
+            .filter(|(&lit, &sprite)| lit != 0 && lit == sprite)
+            .count()
     }
 }
 
@@ -138,13 +172,24 @@ pub(crate) fn arrival_at(m: &SemanticMachine) -> Arrival {
     for (offset, byte) in sprite.iter_mut().enumerate() {
         *byte = m.peek(base + u16::try_from(offset).expect("an eight-byte sprite"));
     }
+    let top = m.peek(TOP_ROW);
+    let column = m.cpu.y;
+    let mut page_before = [0u8; BOMB_SPRITE_BYTES];
+    for (offset, byte) in page_before.iter_mut().enumerate() {
+        let rows = u8::try_from(offset / 2).expect("four rows per sprite");
+        let side = u8::try_from(offset % 2).expect("two bytes per row");
+        let addr = line_address_raw(top.wrapping_add(rows))
+            .wrapping_add(u16::from(column.wrapping_add(side)));
+        *byte = m.peek(addr);
+    }
     Arrival {
         arm: m.peek(ARM_FLAG) != 0,
-        row: m.peek(TOP_ROW),
-        col: m.cpu.y,
+        row: top,
+        col: column,
         seed,
         sprite,
         page_digest: page_digest_of(&page_of(m)),
+        page_before,
     }
 }
 
@@ -207,6 +252,14 @@ pub(crate) fn defused_pair(seed: u32) -> (SemanticMachine, Game) {
 /// side. Every arrival has its own (`pass`, row, column) triple
 /// ([`DISTINCT_POSES`]), so the census never counted one leg twice at one pose,
 /// and no frame ever overflows the two-record window.
+///
+/// 【P115a】adds two columns to the same comparison. Because each arrival now carries
+/// the machine's **eight page bytes at the merge addresses**, read from RAM at
+/// `$6A87`, the equality above pins those bytes too; and per frame the machine's
+/// contact counts derived from them (`byte != 0`) and their self-caused half
+/// (`byte == sprite`) are compared against the domain's own merge-time counts. So
+/// "this byte was lit, and it was lit with nothing but this record's own last-frame
+/// sprite" is now a statement both sides make independently on the same frames.
 #[test]
 fn the_bomb_drawer_arrives_exactly_where_the_domain_runs_its_bomb_passes() {
     let (mut m, mut game) = defused_pair(0);
@@ -246,6 +299,44 @@ fn the_bomb_drawer_arrives_exactly_where_the_domain_runs_its_bomb_passes() {
             log.arrivals(),
             "frame {frame}: the merge leg's arrivals and the domain's bomb passes diverged"
         );
+        // 【P115a】The same eight bytes answer a second question, and the two sides
+        // answer it from different places: the machine's are read from RAM at
+        // `$6A87` above, the domain's come out of the merge itself
+        // ([`sabotage_domain::SpriteContacts`]), so a per-frame agreement is a fact
+        // about the program and not two uses of one formula. `byte != 0` is the
+        // contact the leg's `$6AA7 cmp $6BCE,X` raises; `byte == sprite` is the
+        // contact this record's own last-frame draw alone explains.
+        let erase = arrivals.iter().filter(|a| !a.arm);
+        let draw = arrivals.iter().filter(|Arrival { arm, .. }| *arm);
+        let (machine_erase, machine_erase_own) = (
+            erase.clone().map(Arrival::contacts).sum::<usize>(),
+            erase.map(Arrival::contacts_own_sprite).sum::<usize>(),
+        );
+        let (machine_draw, machine_draw_own) = (
+            draw.clone().map(Arrival::contacts).sum::<usize>(),
+            draw.map(Arrival::contacts_own_sprite).sum::<usize>(),
+        );
+        for (label, machine, domain) in [
+            ("erase contacts", machine_erase, log.contacts_erase()),
+            (
+                "erase self-caused",
+                machine_erase_own,
+                log.contacts_erase_own(),
+            ),
+            ("draw contacts", machine_draw, log.contacts_draw()),
+            (
+                "draw self-caused",
+                machine_draw_own,
+                log.contacts_draw_own(),
+            ),
+        ] {
+            assert_eq!(
+                u32::try_from(machine).expect("a frame fits in a u32"),
+                domain,
+                "frame {frame}: the machine's RAM and the domain's merge disagreed about the \
+                 {label} of this frame"
+            );
+        }
         assert_eq!(
             game.page().page().as_slice(),
             page_of(&m).as_slice(),

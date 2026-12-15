@@ -446,6 +446,20 @@ pub struct BombDrawArrival {
     /// `domain_bomb_freshness_tests` compares this against a digest of the
     /// machine's RAM at `jsr $6A87`. Recorded only while armed.
     pub page_digest: u32,
+    /// The page bytes sitting at this pass's **eight merge addresses** the moment
+    /// before it merged, in merge order (row-major, left byte then right byte).
+    ///
+    /// 【P115a】`page_digest` says *which page* this pass read; these eight bytes
+    /// say what that page held exactly where the pass was about to write, which is
+    /// the byte-cause half of the same instant. `lit != 0` is the contact condition
+    /// (`$6AA7 cmp $6BCE,X`), and `lit == sprite` says the byte was lit with this
+    /// record's own sprite and nothing else. `sabotage-semantic`'s
+    /// `domain_leg_arrival_tests` fills the same eight bytes from the machine's RAM
+    /// at `jsr $6A87`, so the existing arrival equality pins them too.
+    ///
+    /// An address that leaves the page keeps `0`: [`Screen::xor_draw`] panics on
+    /// the same address a frame later, and no record the game can reach gets there.
+    pub page_before: [u8; BOMB_SPRITE_BYTES],
 }
 
 impl BombDrawArrival {
@@ -455,6 +469,7 @@ impl BombDrawArrival {
         col: 0,
         sprite: [0; 8],
         page_digest: 0,
+        page_before: [0; BOMB_SPRITE_BYTES],
     };
 }
 
@@ -472,6 +487,10 @@ pub struct BombDrawLog {
     overflow: usize,
     contacts_erase: u32,
     contacts_draw: u32,
+    contacts_erase_own: u32,
+    contacts_erase_mixed: u32,
+    contacts_draw_own: u32,
+    contacts_draw_mixed: u32,
 }
 
 impl BombDrawLog {
@@ -482,6 +501,10 @@ impl BombDrawLog {
         overflow: 0,
         contacts_erase: 0,
         contacts_draw: 0,
+        contacts_erase_own: 0,
+        contacts_erase_mixed: 0,
+        contacts_draw_own: 0,
+        contacts_draw_mixed: 0,
     };
 
     /// The frame's passes in the order they were issued.
@@ -523,6 +546,40 @@ impl BombDrawLog {
     #[must_use]
     pub fn contacts_draw(&self) -> u32 {
         self.contacts_draw
+    }
+
+    /// 【P115a】How many of [`BombDrawLog::contacts_erase`] were **self-caused** -
+    /// the page byte before the merge equalled this pass's own sprite byte, so the
+    /// byte held nothing but this record's last-frame draw. By construction
+    /// `own + mixed == contacts_erase`, and [`SpriteContacts::own_sprite`] is the
+    /// per-pass source of the number.
+    #[must_use]
+    pub fn contacts_erase_own(&self) -> u32 {
+        self.contacts_erase_own
+    }
+
+    /// 【P115a】The erase-pass contacts whose byte was lit with something else in it
+    /// too - the residue that "the erase pass just sees its own sprite" would not
+    /// explain.
+    #[must_use]
+    pub fn contacts_erase_mixed(&self) -> u32 {
+        self.contacts_erase_mixed
+    }
+
+    /// 【P115a】[`BombDrawLog::contacts_draw`] split the same way: how many of the
+    /// armed pass's contacts were self-caused.
+    #[must_use]
+    pub fn contacts_draw_own(&self) -> u32 {
+        self.contacts_draw_own
+    }
+
+    /// 【P115a】The armed pass's contacts that shared their byte with another
+    /// drawer's pixels. These are the contacts the `$6AE2` scan actually tests
+    /// against a shell record, so this is the number that says what the kill scan
+    /// is really being asked about.
+    #[must_use]
+    pub fn contacts_draw_mixed(&self) -> u32 {
+        self.contacts_draw_mixed
     }
 }
 
@@ -1038,6 +1095,14 @@ pub struct SpriteContact {
     /// A colour-only byte (`$80`) is a contact but can never pass that test,
     /// which is why the right column can raise `$81` without killing anything.
     pub sprite_byte: u8,
+    /// The page byte at this merge address **before** this pass merged it, whole
+    /// and unmasked. 【P115a】this is the byte-cause question the merge can answer
+    /// on the spot: `$6AA7`'s equality (`merged != sprite`) is exactly
+    /// `lit_before != 0`, so a contact *means* "this byte was lit", and
+    /// `lit_before == sprite_byte` says the whole lit value was this pass's own
+    /// sprite - every other writer's parity on that byte is dark. Anything else is
+    /// [`SpriteContacts::mixed`]: somebody else's pixels are in the byte too.
+    pub lit_before: u8,
 }
 
 /// The contacts of one [`Screen::bomb_pass_contacts`] call, in machine order.
@@ -1065,6 +1130,29 @@ impl SpriteContacts {
     /// How many of the sprite's eight bytes contacted.
     pub fn len(&self) -> usize {
         self.len
+    }
+
+    /// How many of those contacts were **self-caused**: the page byte before the
+    /// merge equalled the sprite byte this pass merged, so that byte's entire lit
+    /// value was this record's own last-frame draw and no other writer's parity is
+    /// visible in it. On an erase pass this is the expected shape - the erase
+    /// cancels what the previous draw laid down - which is precisely why
+    /// [`crate::updates`]' erase-pass contacts must not read as hits. 【P115a】
+    #[must_use]
+    pub fn own_sprite(&self) -> usize {
+        self.iter()
+            .filter(|c| c.lit_before == c.sprite_byte)
+            .count()
+    }
+
+    /// The contacts that were **not** self-caused: the byte was lit with something
+    /// besides this pass's sprite byte in it, so another drawer's pixels share the
+    /// byte (or the sprite byte changed between this record's two passes). How many
+    /// is [`Self::len`] minus [`Self::own_sprite`]; that a residue exists is the
+    /// fact, **which** other drawer left it is a separate witness. 【P115a】
+    #[must_use]
+    pub fn mixed(&self) -> usize {
+        self.len() - self.own_sprite()
     }
 
     fn push(&mut self, contact: SpriteContact) {
@@ -1160,6 +1248,10 @@ impl Screen {
         self.draw_log.overflow = 0;
         self.draw_log.contacts_erase = 0;
         self.draw_log.contacts_draw = 0;
+        self.draw_log.contacts_erase_own = 0;
+        self.draw_log.contacts_erase_mixed = 0;
+        self.draw_log.contacts_draw_own = 0;
+        self.draw_log.contacts_draw_mixed = 0;
     }
 
     /// What the current window recorded. See [`BombDrawLog`].
@@ -1181,12 +1273,28 @@ impl Screen {
             self.draw_log.overflow += 1;
             return;
         }
+        // The eight bytes this pass is about to merge into, read before the merge.
+        // Same address law as [`Screen::bomb_pass_contacts`]: four consecutive
+        // lines from `row`, two byte-adjacent columns from `col`, `Y` a byte
+        // register, and the non-asserting [`line_address_raw`] so that a deep row is
+        // recorded as it is rather than panicking the recorder before the merge can.
+        let mut page_before = [0u8; BOMB_SPRITE_BYTES];
+        for (offset, byte) in page_before.iter_mut().enumerate() {
+            let rows = u8::try_from(offset / 2).expect("four rows per sprite");
+            let side = u8::try_from(offset % 2).expect("two bytes per row");
+            let addr = line_address_raw(row.wrapping_add(rows))
+                .wrapping_add(u16::from(col.wrapping_add(side)));
+            if is_hires_address(addr) {
+                *byte = self.page[usize::from(addr - HIRES_PAGE_BASE)];
+            }
+        }
         self.draw_log.entries[self.draw_log.len] = BombDrawArrival {
             arm,
             row,
             col,
             sprite: *sprite,
             page_digest: self.page_digest(),
+            page_before,
         };
         self.draw_log.len += 1;
     }
@@ -1194,15 +1302,27 @@ impl Screen {
     /// Count the contacts one pass merged, from the caller that knows which pass it
     /// is. A merge onto dark page counts nothing, and an unarmed recorder keeps its
     /// zeros, so a witness that forgot to arm itself still reads silence.
-    pub(crate) fn record_bomb_contacts(&mut self, arm: bool, contacts: usize) {
-        if !self.draw_log.armed || contacts == 0 {
+    ///
+    /// It takes the pass's whole [`SpriteContacts`] rather than a count because
+    /// 【P115a】the same contacts carry their byte cause: the totals split into
+    /// self-caused ([`SpriteContacts::own_sprite`]) and [`SpriteContacts::mixed`],
+    /// and that split is what says whether "the erase pass just sees its own sprite"
+    /// is the whole story.
+    pub(crate) fn record_bomb_contacts(&mut self, arm: bool, contacts: &SpriteContacts) {
+        if !self.draw_log.armed || contacts.is_empty() {
             return;
         }
-        let contacts = u32::try_from(contacts).expect("a frame cannot exceed a u32 of contacts");
+        let total = u32::try_from(contacts.len()).expect("a frame cannot exceed a u32 of contacts");
+        let own = u32::try_from(contacts.own_sprite()).expect("own <= total");
+        let mixed = total - own;
         if arm {
-            self.draw_log.contacts_draw += contacts;
+            self.draw_log.contacts_draw += total;
+            self.draw_log.contacts_draw_own += own;
+            self.draw_log.contacts_draw_mixed += mixed;
         } else {
-            self.draw_log.contacts_erase += contacts;
+            self.draw_log.contacts_erase += total;
+            self.draw_log.contacts_erase_own += own;
+            self.draw_log.contacts_erase_mixed += mixed;
         }
     }
 
@@ -1495,14 +1615,16 @@ impl Screen {
                 // `Y` is a byte register and `$6AAF iny` steps it, so the right
                 // byte of a column-255 sprite lands at column 0 of the same
                 // line. P94a pinned this against the leg itself.
-                if self.xor_draw(
-                    line.wrapping_add(u16::from(col.wrapping_add(side))),
-                    &[byte],
-                ) {
+                let addr = line.wrapping_add(u16::from(col.wrapping_add(side)));
+                // Read before the merge: [`Screen::byte_at`] checks the same range
+                // [`Screen::xor_draw`] does, so this moves no panic - only its line.
+                let lit_before = self.byte_at(addr);
+                if self.xor_draw(addr, &[byte]) {
                     log.push(SpriteContact {
                         row_after,
                         column: col.wrapping_add(side),
                         sprite_byte: byte,
+                        lit_before,
                     });
                 }
             }
