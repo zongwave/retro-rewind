@@ -14,9 +14,15 @@
 //!   plain data — run a fresh `Game` over the recorded inputs. The machine is
 //!   never stepped again; the only oracle is the recorded truth. The domain
 //!   re-opens each life by itself: whenever its own snapshot raises
-//!   `restart_pending`, the replay feeds the measured late-entry latch, and
-//!   the ride's recorded stream is expected to show a restart frame right
-//!   there. If the domain had needed the board mid-life, some recorded truth
+//!   `restart_pending`, the replay calls [`sabotage_domain::Game::restart_after_death`], which
+//!   derives the `$40DD` late-entry pair from the session's own state
+//!   (【P134a】's `restart_late_entry`), and the ride's recorded stream is
+//!   expected to show a restart frame right there. ★【P135a】That deletes the last
+//!   machine-derived constant this file used to hand the domain: until now the
+//!   replay carried a copied `{ x: $FF, a: $34 }`, which made "no machine" mean
+//!   "no machine, plus two bytes of one". Whether the recorded truth would have
+//!   noticed a wrong pair is no longer assumed — 【`the_recorded_truth_notices_a_wrong_restart_latch`】
+//!   measures it. If the domain had needed the board mid-life, some recorded truth
 //!   would move away from the machine's.
 //!
 //! P107a moved the truth off the hash axis as far as the page allows: the text
@@ -39,16 +45,13 @@ use crate::domain_survival_bot_tests::{
     FrameTruth, RideTap,
 };
 use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
+use sabotage_domain::rules::{FLIER_THRESHOLDS, PARA_THRESHOLDS};
 use sabotage_domain::{
-    Bcd16, DomainSnapshot, GunInput, LateEntryInput, Printout, RestartInput, RestartOutcome,
-    TextPage, DISPLAYED_CELLS, HIRES_PAGE_SIZE, TEXT_COLS,
+    read_paddle_value, Bcd16, DomainSnapshot, Game, GunInput, LateEntryInput, Printout,
+    RestartInput, RestartOutcome, TextPage, DISPLAYED_CELLS, HIRES_PAGE_SIZE, TEXT_COLS,
 };
 
 const LIFE4_FRAMES: u32 = 400;
-/// The late-entry latch measured at every boundary of this ride family
-/// (`domain_survival_bot_tests::cross_the_boundary` re-asserts it per crossing;
-/// the replay has no machine registers to read, so it replays the constant).
-const LATE_ENTRY_LATCH: LateEntryInput = LateEntryInput { x: 0xFF, a: 0x34 };
 
 /// One recorded frame boundary: the input the domain consumed (`None` marks a
 /// restart frame), and the machine's page/sound truth **as whole byte images**
@@ -383,8 +386,11 @@ fn four_lives_then_replay(
         opening_page.as_slice(),
         &recorder,
         game.snapshot(),
-        3,
-        &report,
+        &StreamClaims {
+            report: &report,
+            crossings: 3,
+        },
+        None,
     );
     // 【P120a】The text axis of this ride was a **prediction**, not a watch, at every
     // single boundary: the session mounted a printout from its opening frame, so the
@@ -727,8 +733,11 @@ fn the_replay_stream_carries_no_machine_text_truth() {
         opening_page.as_slice(),
         &recorder,
         game.snapshot(),
-        1,
-        &report,
+        &StreamClaims {
+            report: &report,
+            crossings: 1,
+        },
+        None,
     );
     assert!(
         sounding > 0 && reads > 0,
@@ -756,23 +765,290 @@ fn the_replay_stream_carries_no_machine_text_truth() {
     );
 }
 
+/// How many byte-compared boundaries follow the restart in the stream below: the death
+/// sits at frame 938 (【P121a】's pin), the restart is the next boundary, and the ride stops
+/// 40 frames later. This is the **scope** of [`the_recorded_truth_notices_a_wrong_restart_latch`].
+const PICTURE_BOUNDARIES_AFTER_RESTART: usize = 40;
+
+/// Ride one short spray stream on the board — one life, one death boundary, then 40 frames
+/// of tail — and record it the way every ride in this file records. Extracted by 【P135a】 as
+/// a `fn` (it used to be a closure called where it was declared, which is a warning this
+/// crate's known clippy set does not carry) so the borrow of the machine provably ends
+/// before any replay of the stream begins.
+fn ride_a_short_spray_stream(seed: u16) -> (DomainSnapshot, Vec<u8>, Recorder, Game) {
+    let (mut m, mut game, mut latch, mut history, mut state) = start_a_bot_ride(seed);
+    let attract: DomainSnapshot = m.domain_snapshot();
+    let opening_page = page_of(&m);
+    state.policy = BotPolicy::Spray;
+    let mut recorder = Recorder::default();
+    let (_death, frame) = bot_life_to_death(
+        &mut m,
+        &mut game,
+        &mut latch,
+        &mut history,
+        &mut state,
+        0,
+        seed,
+        200,
+        3_000,
+        &mut recorder,
+    );
+    let mut frame = cross_the_boundary(
+        &mut m,
+        &mut game,
+        &mut latch,
+        &mut state,
+        frame,
+        seed,
+        &mut recorder,
+    );
+    let tail_limit = frame + 40;
+    while frame < tail_limit {
+        if bot_ride_frame(
+            &mut m,
+            &mut game,
+            &mut latch,
+            &mut history,
+            &mut state,
+            frame,
+            &mut recorder,
+        )
+        .is_some()
+        {
+            break;
+        }
+        frame += 1;
+    }
+    (attract, opening_page, recorder, game)
+}
+
+/// ★【P135a】Which claim of the recorded artifact would notice a **wrong** `$40DD` pair?
+///
+/// 【P134a】 deleted the copied latch from the honest path, so the question is live rather than
+/// historical: if the session derives the pair and the derivation went wrong, does this file's
+/// "no machine" replay even notice — and **on which axis**? One short spray stream (【P121a】's
+/// shape: seed 0x8ACE, death at 938, a 40-frame tail) is ridden once and replayed four ways,
+/// and the answer is a measurement rather than a confidence:
+///
+/// * the **derived** replay (honest path) and the **board pair** replay (handed the two bytes
+///   `cross_the_boundary` reads at `$40DD` and pins on every crossing) both close every
+///   boundary — 【P134a】's "the two are indistinguishable", read through this artifact;
+/// * a wrong **X** (`$00`, so late-entry `INX` leaves difficulty 1 and both thresholds read
+///   table entry 1) *is* caught, and so is a wrong **A** (`$00` arming the drop budget instead
+///   of `read_paddle_value(0)`) — but ★**neither one moves a byte of the picture** on any of
+///   the 979 boundaries that carry all 8,192 page bytes. Both fail on the **state** axis, once,
+///   at the end, and they trip **disjoint** fields: X names `difficulty` plus the two threshold
+///   fields (whose expected values are read out of the domain's own threshold tables), A names
+///   `bomb_drop_counter` alone.
+///
+/// The scope is part of the finding: only [`PICTURE_BOUNDARIES_AFTER_RESTART`] of those 979
+/// boundaries exist after the restart, and 【P132a】 measured that after a reset the traffic
+/// needs ≈4,608 frames to come back — so no flier and no bomb paints in either world inside
+/// that window. On this artifact, then, **the picture does not pin the restart latch at all:
+/// the state axis does.** That is why the closing [`diff_fields`] comparison inside
+/// [`replay_the_stream`] is load-bearing for the "no machine" claim instead of a formal extra
+/// — delete it and a wrong latch replays green.
+///
+/// What this does **not** prove: that a wrong latch stays page-invisible when the restart sits
+/// early in a long stream (that shape is what 【P133a】's ladder rides look like, and it is the
+/// honest next witness); that the two pokes cover the pair (2 bytes poked one at a time, the
+/// other 255×255 pairs unmeasured); or that Phase B compares fields per boundary — the
+/// recorder carries page/sound/speaker truth, never the ridden snapshot, so the state axis can
+/// only be asked once, at the end.
+#[test]
+fn the_recorded_truth_notices_a_wrong_restart_latch() {
+    /// Run a replay, reporting the panic message when it fails.
+    fn replay_break(probe: impl FnOnce() + std::panic::UnwindSafe) -> Option<String> {
+        std::panic::catch_unwind(probe)
+            .err()
+            .and_then(|payload| payload.downcast_ref::<String>().cloned())
+    }
+    /// The field lines out of a `diff_fields` failure message, so the pins below compare
+    /// **fields** instead of hoping a substring of a debug-formatted list stays unique.
+    fn diff_lines(message: &str) -> Vec<String> {
+        let (_, list) = message
+            .split_once(": [")
+            .unwrap_or_else(|| panic!("not a state-axis failure, so the probe missed: {message}"));
+        let list = list.strip_suffix(']').unwrap_or(list);
+        list.split("\", \"")
+            .map(|line| line.trim_matches('"').to_string())
+            .collect()
+    }
+    // Four replays per stream below; keep the expected panics off the report.
+    let previous_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(|_| {}));
+
+    const SEED: u16 = 0x8ACE;
+    let (attract, opening_page, recorder, ridden) = ride_a_short_spray_stream(SEED);
+    let ridden = ridden.snapshot().clone();
+    // Borrow, do not move: the closure runs four times over one stream.
+    let attract = &attract;
+    let recorder = &recorder;
+    let ridden = &ridden;
+    let opening_page = opening_page.as_slice();
+    let run = |handed: Option<LateEntryInput>, tag: &str| -> Option<String> {
+        let tag = tag.to_string();
+        replay_break(move || {
+            replay_the_stream(
+                SEED,
+                attract,
+                opening_page,
+                recorder,
+                ridden,
+                &StreamClaims {
+                    report: &tag,
+                    crossings: 1,
+                },
+                handed,
+            );
+        })
+    };
+
+    // ★How much of this stream can the pair act on at all? The stream ends 40 byte-compared
+    // boundaries after the restart, which is the whole reason the picture answer below is
+    // "nothing" — record it as a number, not as prose.
+    let restart_at = recorder
+        .frames
+        .iter()
+        .position(|recorded| recorded.tick.is_none())
+        .expect("the ridden stream carries the restart frame it was built with");
+    let after_restart = recorder.frames[restart_at + 1..]
+        .iter()
+        .filter(|recorded| recorded.page_bytes.is_some())
+        .count();
+    assert_eq!(
+        after_restart, PICTURE_BOUNDARIES_AFTER_RESTART,
+        "the scope of the two probes below moved: {after_restart} byte-compared boundaries \
+         follow the restart, not {PICTURE_BOUNDARIES_AFTER_RESTART}"
+    );
+
+    // Two pokes, each one byte off the board's own pair. `POKED_X` is interesting precisely
+    // because the late-entry head starts with `INX`: it leaves the difficulty that byte plus
+    // one, and the two thresholds follow it into the **next** table entry.
+    const POKED_X: u8 = 0x00;
+    const POKED_A: u8 = 0;
+    /// 【P134a】 keeps an equality pin on this pair on **every** crossing of every ride in the
+    /// ledger, so handing it here is handing what the board reported, not a copied guess.
+    const BOARD_PAIR: LateEntryInput = LateEntryInput { x: 0xFF, a: 0x34 };
+    let poked_difficulty = usize::from(POKED_X.wrapping_add(1));
+
+    // All four replays run before the panic hook comes back: the last two are expected to
+    // blow up, and their payloads are the finding.
+    let derived = run(None, "derived latch");
+    let board_pair = run(Some(BOARD_PAIR), "board pair");
+    let wrong_x = run(
+        Some(LateEntryInput {
+            x: POKED_X,
+            ..BOARD_PAIR
+        }),
+        "wrong X",
+    );
+    let wrong_a = run(
+        Some(LateEntryInput {
+            a: POKED_A,
+            ..BOARD_PAIR
+        }),
+        "wrong A",
+    );
+    std::panic::set_hook(previous_hook);
+
+    // ① Honest (derived) and board pair (handed): both close every boundary.
+    assert_eq!(
+        (derived, board_pair),
+        (None, None),
+        "a replay with the session-derived pair, or with the pair the board itself reported, \
+         should close every boundary"
+    );
+    let wrong_x =
+        wrong_x.expect("a restart leaving difficulty 1 instead of 0 changed nothing anywhere");
+    let wrong_a = wrong_a.expect(
+        "a drop budget of 0 instead of the resting paddle reading changed nothing anywhere",
+    );
+
+    // ② ★The finding first, as a negative: on this artifact the picture pins **neither** byte.
+    // Every one of the 979 truth boundaries compares all 8,192 page bytes, and neither probe
+    // trips that assertion.
+    for (tag, message) in [("wrong X", &wrong_x), ("wrong A", &wrong_a)] {
+        assert!(
+            !message.contains("left the machine's page"),
+            "{tag} moved the picture, which these {after_restart} post-restart boundaries were \
+             measured not to do: {message}"
+        );
+    }
+    // ③ The state axis pins both, on disjoint fields, and the expected bytes come from the
+    // domain's own tables rather than from re-typed numbers: a wrong X is pinned by
+    // `difficulty` (the poked byte + 1, which is `INX` read out) and by both thresholds
+    // reading entry `poked_difficulty` where the ridden session reads entry 0; a wrong A is
+    // pinned by the drop budget alone, at `read_paddle_value(0)` on the ridden side.
+    assert_eq!(
+        diff_lines(&wrong_x),
+        vec![
+            format!("difficulty: domain={poked_difficulty} machine=0"),
+            format!(
+                "para_drop_threshold: domain={} machine={}",
+                PARA_THRESHOLDS[poked_difficulty], PARA_THRESHOLDS[0]
+            ),
+            format!(
+                "flier_create_threshold: domain={} machine={}",
+                FLIER_THRESHOLDS[poked_difficulty], FLIER_THRESHOLDS[0]
+            ),
+        ],
+        "a wrong X should trip exactly the difficulty and the two thresholds, nothing else: {wrong_x}"
+    );
+    assert_eq!(
+        diff_lines(&wrong_a),
+        vec![format!(
+            "bomb_drop_counter: domain={POKED_A} machine={}",
+            read_paddle_value(0)
+        )],
+        "a wrong A should trip the drop budget and nothing else: {wrong_a}"
+    );
+    println!(
+        "the artifact's picture pins neither byte of the $40DD pair (only {} of {} byte-compared \
+         boundaries follow the restart); its state axis pins both — X on difficulty plus the two \
+         thresholds, A on the drop budget alone",
+        after_restart,
+        recorder
+            .frames
+            .iter()
+            .filter(|r| r.page_bytes.is_some())
+            .count()
+    );
+}
+
+/// What the caller of [`replay_the_stream`] claims about the stream it hands in: how many
+/// restart frames the ride crossed, and the tag its report line opens with. Both are the
+/// caller's own pins rather than recorded truth, so they travel together — bundled in
+/// 【P135a】 so the witness seam could join the arguments without pushing the function past
+/// clippy's argument budget.
+struct StreamClaims<'a> {
+    report: &'a str,
+    crossings: usize,
+}
+
 /// Phase B on its own: **no machine, only the recorded inputs and the recorded truth
 /// images**. Extracted in P121a so a second policy can push its own stream through the
 /// same machine-free contract instead of the replay being welded to one ride — every
 /// replay number the ledger prints comes out of here.
 ///
-/// `crossings` is how many restart frames the stream carries (the ledger rides three; a
-/// shorter stream rides fewer), `report` prefixes the report line so a reader knows
-/// which policy and seed produced the stream, and `ridden` is the session the machine
-/// cross-checked frame by frame — the machine-free session has to land on that state.
+/// [`StreamClaims`] is what the caller independently pins about the stream: how many
+/// restart frames it carries (the ledger rides three; a shorter stream rides fewer) and the
+/// tag its report line opens with, so a reader knows which policy and seed produced it.
+/// `ridden` is the session the machine cross-checked frame by frame — the machine-free
+/// session has to land on that state.
+///
+/// `handed` is a **witness-only** seam added by 【P135a】: `None` is the honest path (the
+/// session derives its own `$40DD` pair), while `Some(pair)` hands a latch in and exists
+/// only so [`the_recorded_truth_notices_a_wrong_restart_latch`] can ask which claim of the
+/// recorded artifact a *wrong* pair breaks. Every production-shaped caller passes `None`.
 fn replay_the_stream(
     seed: u16,
     attract: &DomainSnapshot,
     opening_page: &[u8],
     recorder: &Recorder,
     ridden: &DomainSnapshot,
-    crossings: usize,
-    report: &str,
+    claims: &StreamClaims<'_>,
+    handed: Option<LateEntryInput>,
 ) -> (usize, u64, u32) {
     // ---- Phase B: no machine, only inputs and hashes. The session is built
     // the way the ridden one was built — from the plain attract high score and
@@ -820,14 +1096,18 @@ fn replay_the_stream(
                     pending_seen,
                     "replay frame {index}: a restart arrived without the domain ever raising restart_pending"
                 );
-                let outcome = replay.restart_frame(
-                    RestartInput {
-                        keyboard: 0xd9,
-                        paddle_counts: [0, 0],
-                    },
-                    LATE_ENTRY_LATCH,
-                    quiet_input(),
-                );
+                let restart = RestartInput {
+                    keyboard: 0xd9,
+                    paddle_counts: [0, 0],
+                };
+                // ★【P135a】The honest path hands in **nothing**: the session says what
+                // the reload tail left at `$40DD`, and the recorded truth below is what
+                // says whether that answer is the machine's. `handed` exists only for
+                // the witness that pokes this seam with a wrong pair.
+                let outcome = match handed {
+                    None => replay.restart_after_death(restart, quiet_input()),
+                    Some(latch) => replay.restart_frame(restart, latch, quiet_input()),
+                };
                 assert_eq!(
                     outcome,
                     RestartOutcome::Restarted,
@@ -868,9 +1148,9 @@ fn replay_the_stream(
         }
     }
     assert_eq!(
-        replays, crossings,
-        "seed {seed:#06x}: the replay re-opened {} lives, the ride crossed {crossings}",
-        replays
+        replays, claims.crossings,
+        "seed {seed:#06x}: the replay re-opened {} lives, the ride crossed {}",
+        replays, claims.crossings
     );
     // Every recorded frame carries the byte truth except the frames that left
     // MAIN — one per life, the frame whose machine half-frame the ride could not
@@ -883,7 +1163,7 @@ fn replay_the_stream(
         .count();
     let unrecorded = recorder.frames.len() - byte_compared;
     assert!(
-        unrecorded <= crossings + 1,
+        unrecorded <= claims.crossings + 1,
         "seed {seed:#06x}: {} recorded frames carry no truth, more than the one per life that leaves MAIN",
         unrecorded
     );
@@ -905,6 +1185,7 @@ fn replay_the_stream(
          from the session's own claim, not recorded",
         payload.text
     );
+    let report = claims.report;
     println!(
         "{report}: replayed {} frame boundaries with no machine, {replays} restarts, \
          {byte_compared} of them byte-compared on all {} page bytes plus the speaker axis \
@@ -926,7 +1207,15 @@ fn replay_the_stream(
     // frame, so field equality here is transitively machine equality. The
     // comparison is the ride's own `diff_fields`, so it asks exactly the
     // fields the ride ever claimed — no more.
-    let diffs = diff_fields(ridden, replay.snapshot());
+    //
+    // Argument order is not cosmetic: `diff_fields` labels its first argument
+    // `domain` and its second `machine`, and in Phase B the *replay* is the
+    // domain while the ridden snapshot stands in for the machine (transitively,
+    // via the ride's per-boundary comparison). 【P135a】 put the replay first
+    // because its witness pokes the two sessions apart, and a message reading
+    // `difficulty: domain=0 machine=1` when the replay is the one holding 1
+    // sends the next reader to the wrong half of the file.
+    let diffs = diff_fields(replay.snapshot(), ridden);
     assert!(
         diffs.is_empty(),
         "the replay ended somewhere else: {diffs:?}"
@@ -1060,8 +1349,11 @@ fn a_second_policy_rides_the_contract_and_replays_with_no_machine() {
         opening_page.as_slice(),
         &recorder,
         game.snapshot(),
-        3,
-        &report,
+        &StreamClaims {
+            report: &report,
+            crossings: 3,
+        },
+        None,
     );
     assert_eq!(
         state.text.pageless,
