@@ -539,3 +539,29 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
 - **提交**：docs/games/swashbuckler.png + workshop/tools/home_shot.js + HANDOFF-Swashbuckler.md（本段）；
   README.md 未动（alt 文本仍准确）；sab_commit.sh push。
 - **遗留**：f7818 在现引擎下已退化（P26 后帧态漂移为"双敌被击杀"），如需复刻同构图需另跑 scan_wing 重选。
+
+## 15t. 新会话复核：P25/P26/README 双翼全部已 push 且独立复核绿灯（2026-12-15 本会话）✅
+- **接管语境**：§15o 会话因 512K 溢出报废，本会话为新起（不 resume）。读 §15o 后接手时发现
+  P25 判定（§15q）→ P26（§15r）→ README f7818（§15p）→ f2262 重选（§15s）已在死亡会话内完成并
+  全部落入 **origin/main**（最新 swash 提交 28e0641，链：ea59a62→757a75a→…→be615f7→c4f2c2c→
+  71ed6cc→28e0641，SAME blob 逐文件核过）。本地 main 停在 680a1c1 属既有落后（写域内提交仍走
+  sab_commit.sh，不在本地 main 上堆提交）。
+- **本会话独立复核（全部在当前工作树＝origin/main:28e0641 内容上复跑）**：
+  - §3 三门：`_smoke` PASS hash=**a779d9c3**、`_flowsim` FLOWSIM PASS、`_browsim` OK（frame=711 playing）；
+    `_bot` =27 runs 0 掉命、`_fx` FX PASS、`_tone` [5,2] 全绿。
+  - §15o 关键分叉落点（判脚本 p25_recount.js）：RAW diff=310 → **非线性重清实体列后背景差异=0/8192**，
+    310 全在 y64-127 实体带 c17-23(玩家134)+c32-37(右敌176)、方向全 idle 有值/D 侧 0x00、c9-15 左人形带 0 差异
+    ⇒ 310=进实战首帧 f0 空带帧位差，非渲染 bug、非左人形（结论与 §15q 一致）。
+  - §15r 对拍（p26_compare.js）：D-move renderHires **0/8192**（df1==f1、df3==f3、df4..df11==f5..f11、
+    稳定帧 df11..13==f11），golden sha 与归档逐项吻合（f0=70a14c2e…、f1=e6f65360…、f3=b42f7ba1…、
+    f5/f11=a85f6d67…）；idle 26/28（恒差仍仅 $09C8/$09C9）。
+  - §15s README 双翼：scan_wing.js 复跑 **704 候选、f=2262 score=0 首选**（ed20 rr28 ll12 dR8=dL8
+    rp0x11 lp0x19 pp0x08，双活无低位）；ascii2262 三体清晰；`docs/games/swashbuckler.png`
+    blob=**620ca086f** == origin/main 同 blob；右半独立像素复核三簇亮绿 `[76,135]/[156,195]/[216,255]`
+    （左攻/中玩家/右攻）带隙分明=双翼夹击成立，左半标题页 0 变。
+- **存档状态**：swashbuckler 子树 49 件证据文件（p25_bgcross_1215/、p25_renderhires_1215/golden/、
+  p26_f2262_wing_1215/、gen/hires_bg.gen.js）本地磁盘与 origin/main 同 blob；本地因 main 落后显示
+  untracked＝正常，勿在本地 main 重复提交。死亡会话遗留的 /tmp golden 抓帧进程已全部退出，/tmp 证据类
+  scratch（gcombat2/e2 候选）未产出最终文件且已归档不需要，已允许清理。
+- **遗留（同 §15r/§15s 未变）**：右人形步进段残值 $09C8/$09C9 对齐、__zp 页逐字节对齐、低位生物贴脸
+  钳位 e2e；f7818 已退化如需复刻另跑 scan_wing。
