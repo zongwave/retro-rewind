@@ -39,13 +39,20 @@
 //! if a drawer painted the right addresses wrongly. Not coverage beyond the seeds
 //! and the length it rides (see the ledger test's own print), and nothing about
 //! writers outside natural play: the title-screen and boot-time sites in the table
-//! are there to be *excluded by measurement*, which is why they stay in it.
+//! are there to be *excluded by measurement*, which is why they stay in it. One
+//! boundary the P96a window could not reach is now inside the family —
+//! [`the_page_writer_census_survives_a_restart`] rides past game over, so
+//! `init_game`'s clear-and-repaint is measured, not assumed away; `erase_and_start`
+//! stays unreachable on purpose, because a *warm* restart re-enters through
+//! `warm_init_key_loop`/`init_game` and never through the power-on stub.
 //!
 
 use crate::domain_ground_band_tests::page_of;
 use crate::domain_opening_tests::{booted_machine_seeded, domain_opening_seeded};
 use crate::domain_survival_bot_tests::{decide, BotHistory, BotView, Latch, RIDE_HIGH_SCORE};
-use crate::{KEYLOOP, MAIN};
+use crate::domain_tick_frame_tests::quiet_input;
+use crate::{SemanticMachine, KEYLOOP, MAIN};
+use sabotage_domain::{LateEntryInput, RestartInput, RestartOutcome};
 
 /// One watched store site: where it is, what it stores through, whose routine it
 /// is, and which domain drawer answers for it. `drawer` = `"UNMATCHED"` is a
@@ -559,7 +566,19 @@ struct Ledger {
     frames: u32,
     /// Game-over pc if the ride ended, else `None`.
     exit_pc: Option<u16>,
+    /// Restart boundaries crossed (only when the caller asked the ride to keep
+    /// playing past a death).
+    restarts: usize,
 }
+
+/// The registers every restart boundary in the repo has reported at `$40DD`:
+/// `X = $FF`, `A = $34` (`domain_game_restart_tests` measured them on eight
+/// boundaries; a crossing census re-measures instead of importing). The step
+/// count is deliberately NOT part of the constant: the 46 there counts in
+/// *fused-dispatch* granularity, and a census rides with the fusion defused,
+/// where `init_game`'s clear alone is tens of thousands of steps.
+const LATE_ENTRY: u16 = 0x40DD;
+const LATE_ENTRY_LATCH: (u8, u8) = (0xFF, 0x34);
 
 /// `pc -> site index` for the watched sites, so the per-instruction test is one
 /// array read.
@@ -571,13 +590,64 @@ fn site_table() -> Vec<i16> {
     table
 }
 
+/// Step the board one instruction at a time, sampling the watched store sites,
+/// until `stop` accepts the pc. Returns the pc that stopped us and the step
+/// count. The per-instruction half of [`census`], extracted so a restart frame —
+/// key loop, `init_game`, late entry, frame body — is sampled under exactly the
+/// same eyes as an ordinary frame.
+fn step_sampled(
+    m: &mut SemanticMachine,
+    table: &[i16],
+    ledger: &mut Ledger,
+    written: &mut [u64],
+    seed: u16,
+    frame: u32,
+    stop: impl Fn(u16, u64) -> bool,
+) -> (u16, u64) {
+    let mut steps = 0u64;
+    let pc = loop {
+        let pc = m.cpu.pc;
+        if stop(pc, steps) {
+            break pc;
+        }
+        let slot = table[pc as usize];
+        if slot >= 0 {
+            let site = &SITES[slot as usize];
+            let y = m.cpu.y as u16;
+            let target = if let Some(zp) = site.zp {
+                let (lo, hi) = {
+                    let ram = m.ram();
+                    (ram[zp as usize] as u16, ram[zp as usize + 1] as u16)
+                };
+                (lo | (hi << 8)).wrapping_add(y)
+            } else {
+                site.abs.expect("abs site has a base").wrapping_add(y)
+            };
+            if (0x2000..0x4000).contains(&target) {
+                ledger.page_hits[slot as usize] += 1;
+                let byte = (target - 0x2000) as usize;
+                written[byte / 64] |= 1u64 << (byte % 64);
+            } else {
+                ledger.other_hits[slot as usize] += 1;
+            }
+        }
+        m.step();
+        steps += 1;
+        assert!(
+            steps < 4_000_000,
+            "seed {seed:#06x} frame {frame}: no frame boundary"
+        );
+    };
+    (pc, steps)
+}
+
 /// Ride one power-on word with instruction-level page-writer sampling.
 ///
 /// The policy, the two-reader check and the device latch are the ride's own
 /// ([`decide`]), so "natural play" here means exactly the play the whole-game gate
 /// rides — the census measures the same trajectories the page axis already
 /// certifies, not a second, easier game.
-fn census(seed: u16, cap: u32) -> Ledger {
+fn census(seed: u16, cap: u32, restarts: usize) -> Ledger {
     let mut m = booted_machine_seeded(RIDE_HIGH_SCORE, seed);
     let attract = m.domain_snapshot();
     m.key_down(0xd9);
@@ -597,7 +667,9 @@ fn census(seed: u16, cap: u32) -> Ledger {
         unexplained: 0,
         frames: 0,
         exit_pc: None,
+        restarts: 0,
     };
+    let mut restarts_left = restarts;
     // A fused routine swallows its own stores in one step(); unfuse so every
     // instruction is sampled at its own pc.
     m.defuse_routines(true);
@@ -624,44 +696,89 @@ fn census(seed: u16, cap: u32) -> Ledger {
         latch.advance();
         // The frame, instruction by instruction. `run_frame`'s shape: at least one
         // instruction, then stop on a boundary pc.
-        let mut steps = 0u64;
-        let pc = loop {
-            let pc = m.cpu.pc;
-            if steps > 0 && (pc == MAIN || pc == KEYLOOP) {
-                break pc;
-            }
-            let slot = table[pc as usize];
-            if slot >= 0 {
-                let site = &SITES[slot as usize];
-                let y = m.cpu.y as u16;
-                let target = if let Some(zp) = site.zp {
-                    let (lo, hi) = {
-                        let ram = m.ram();
-                        (ram[zp as usize] as u16, ram[zp as usize + 1] as u16)
-                    };
-                    (lo | (hi << 8)).wrapping_add(y)
-                } else {
-                    site.abs.expect("abs site has a base").wrapping_add(y)
-                };
-                if (0x2000..0x4000).contains(&target) {
-                    ledger.page_hits[slot as usize] += 1;
-                    let byte = (target - 0x2000) as usize;
-                    written[byte / 64] |= 1u64 << (byte % 64);
-                } else {
-                    ledger.other_hits[slot as usize] += 1;
-                }
-            }
-            m.step();
-            steps += 1;
-            assert!(
-                steps < 4_000_000,
-                "seed {seed:#06x} frame {frame}: no frame boundary"
-            );
-        };
+        let (pc, _) = step_sampled(
+            &mut m,
+            &table,
+            &mut ledger,
+            &mut written,
+            seed,
+            frame,
+            |pc, steps| steps > 0 && (pc == MAIN || pc == KEYLOOP),
+        );
         if pc != MAIN {
-            ledger.exit_pc = Some(pc);
-            ledger.frames = frame;
-            return ledger;
+            assert_eq!(
+                pc, KEYLOOP,
+                "seed {seed:#06x} frame {frame}: left MAIN to {pc:#06X}, which is not the key loop"
+            );
+            if restarts_left == 0 {
+                ledger.exit_pc = Some(pc);
+                ledger.frames = frame + 1;
+                return ledger;
+            }
+            restarts_left -= 1;
+            // One parked pass through the key loop first: the board must stand
+            // still while it waits for a key.
+            let parked = page_of(&m);
+            assert_eq!(
+                m.run_frame(400_000),
+                KEYLOOP,
+                "seed {seed:#06x} frame {frame}: the park left the key loop"
+            );
+            assert_eq!(
+                page_of(&m),
+                parked,
+                "seed {seed:#06x} frame {frame}: a parked frame moved the page"
+            );
+            // The steer key, sampled like every other instruction: the key loop
+            // and `init_game`'s clear-and-repaint between this iteration's
+            // frame boundary and the next, with the latch at `$40DD` re-measured
+            // rather than imported.
+            m.key_down(0xd9);
+            let (_, steps_dd) = step_sampled(
+                &mut m,
+                &table,
+                &mut ledger,
+                &mut written,
+                seed,
+                frame,
+                |pc, _steps| pc == LATE_ENTRY,
+            );
+            let latch = (m.cpu.x, m.cpu.a);
+            let (pc, _) = step_sampled(
+                &mut m,
+                &table,
+                &mut ledger,
+                &mut written,
+                seed,
+                frame,
+                |pc, steps| steps > 0 && pc == MAIN,
+            );
+            m.key_up();
+            assert_eq!(
+                pc, MAIN,
+                "seed {seed:#06x} frame {frame}: the steer key did not enter the restart path"
+            );
+            assert_eq!(
+                latch, LATE_ENTRY_LATCH,
+                "seed {seed:#06x} frame {frame}: the restart latch moved ($40DD reached in {steps_dd} defused steps)"
+            );
+            let outcome = game.restart_frame(
+                RestartInput {
+                    keyboard: 0xd9,
+                    paddle_counts: [0, 0],
+                },
+                LateEntryInput {
+                    x: latch.0,
+                    a: latch.1,
+                },
+                quiet_input(),
+            );
+            assert_eq!(
+                outcome,
+                RestartOutcome::Restarted,
+                "seed {seed:#06x} frame {frame}: the domain did not restart with the board"
+            );
+            ledger.restarts += 1;
         }
         // The exact completeness check: nothing may change a page byte unclaimed.
         let page = page_of(&m);
@@ -711,7 +828,7 @@ fn routine_rows(ledger: &Ledger) -> Vec<(&'static str, &'static str, u64, u64)> 
 /// measures how much of the table natural play uses at all.
 #[test]
 fn every_page_byte_the_board_changes_has_a_watched_writer() {
-    let ledger = census(0x1234, 300);
+    let ledger = census(0x1234, 300, 0);
     assert_eq!(
         ledger.unexplained, 0,
         "the site table does not explain the board's page writes"
@@ -735,19 +852,70 @@ fn every_page_byte_the_board_changes_has_a_watched_writer() {
     );
 }
 
+/// P97a: the census across a **restart**. `init_game` (`$5CEC`) paints the fresh
+/// opening picture — the largest single-frame page event the game performs, and
+/// the one clear that a page the domain has been painting for thousands of
+/// frames has to land on byte-exact. It only runs behind the key loop, so no
+/// ride that stops at game over ever sees it: the P96a ledger recorded
+/// `init_game` as *never ran* on all five rides, honestly, and this test is the
+/// window that window was missing. Crossing the boundary must keep the exact
+/// property — every byte the clear and the opening picture move is still
+/// claimed by a watched site — and the sites that fire belong to a named drawer
+/// (`restart_step_with_page`), which the gate's UNMATCHED guard already covers.
+#[test]
+fn the_page_writer_census_survives_a_restart() {
+    let ledger = census(0x8ACE, 3_600, 1);
+    assert_eq!(
+        ledger.restarts,
+        1,
+        "the ride never reached a restart boundary (frames {}, exit {:04X})",
+        ledger.frames,
+        ledger.exit_pc.unwrap_or(0)
+    );
+    assert_eq!(
+        ledger.unexplained, 0,
+        "the site table does not explain the restart's clear-and-repaint"
+    );
+    let init = SITES
+        .iter()
+        .zip(&ledger.page_hits)
+        .filter(|(site, _)| site.routine == "init_game");
+    let stores: u64 = init.clone().map(|(_, hits)| *hits).sum();
+    let fired = init.filter(|(_, hits)| **hits > 0).count();
+    assert!(
+        stores >= 4_096,
+        "init_game painted only {stores} stores across a restart — a full-page clear is thousands: {fired} of its sites fired"
+    );
+    assert!(
+        fired >= 3,
+        "only {fired} of init_game's six sites fired; the crossing did not ride an opening picture"
+    );
+}
+
 /// The ledger, not the gate: which drawers a full-length ride actually uses, and
 /// which sites in the table natural play never reaches. Run with `-- --nocapture`.
 #[test]
 #[ignore = "ledger census: rides five seeds to game over and prints the per-routine page-write table"]
 fn the_page_writer_census_reports_which_drawers_a_ride_actually_uses() {
-    for seed in [0x0001u16, 0x1234, 0x291B, 0x8ACE, 0xA5A5] {
-        let ledger = census(seed, 8_000);
+    // Five rides to game over, then one that keeps playing across a restart so
+    // the printout also shows which drawers only ever run behind the key loop.
+    let rides = [
+        (0x0001u16, 8_000, 0usize),
+        (0x1234, 8_000, 0),
+        (0x291B, 8_000, 0),
+        (0x8ACE, 8_000, 0),
+        (0xA5A5, 8_000, 0),
+        (0x8ACE, 4_000, 1),
+    ];
+    for (seed, cap, restarts) in rides {
+        let ledger = census(seed, cap, restarts);
         let rows = routine_rows(&ledger);
         let fired = ledger.page_hits.iter().filter(|hits| **hits > 0).count();
         println!(
-            "seed {seed:#06x}: {} frames (exit {:04X}), {} of {} sites wrote the page, unexplained {}",
+            "seed {seed:#06x}: {} frames (exit {:04X}, restarts {}), {} of {} sites wrote the page, unexplained {}",
             ledger.frames,
             ledger.exit_pc.unwrap_or(0),
+            ledger.restarts,
             fired,
             SITES.len(),
             ledger.unexplained

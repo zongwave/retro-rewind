@@ -1,4 +1,12 @@
 # HANDOFF — Sabotage (Apple II, 1981) → JS
+## P97a（本批）：普查与 bot 骑乘跨过重启边界——death→park→转向键→restart 全程页面完备性 unexplained=0；init_game（开局画手）拿到动态证据
+- **动机**：P96a 的普查只覆盖"一局之内"。重启边界上 init_game 会整屏重画（清屏+开局画面），这是普查窗口外最大的一段页面写入；若完备性陈述跨不过 death→restart，"68 站点=全部写者"就只在对局中途成立。本批把两条腿（普查骑乘、bot 骑乘）都骑过这个边界。
+- **证了什么（普查侧）**：`census(seed,cap,restarts)` 在退出 KEYLOOP 且余有重启额度时：一次 park 帧（页面原地不动，对照 `game.page()`）→ `key_down(0xd9)` 转向键 → 步进到 `$40DD` 并在闩锁处实测 `(x,a)=(0xFF,0x34)` → 步进回 MAIN → `game.restart_frame(RestartInput{keyboard:0xd9,...}, LateEntryInput{x,a}, quiet_input())` 断言 Restarted。此后完备性账本横跨**死亡帧+park帧+重启帧**：seed 0x8ACE 骑乘 4000 帧、restarts=1，**59/68 站点开火、unexplained=0**；`init_game` 6/6 站点全部开火、8354 stores（映射 `restart_step_with_page` 开局画面）——该画手从"静态在册"升格为"有逐笔动态证据"。
+- **证了什么（勘正一条旧常数）**："到 $40DD 要 46 步"只是**融合分派（fused dispatch）的步进粒度**，不是 ROM 事实：普查骑乘（去毒开）下 init_game 实测 59,389 步。闩锁常数只钉 `(x,a)=(0xFF,0x34)`，文档与代码注释已同步勘正。`$40DD` 闩锁在第九个死亡边界复测仍成立。
+- **证了什么（bot 侧）**：`the_survival_bot_rides_through_a_restart`：完整骑乘契约（decide 策略＋双读者＋设备读数断言＋TextAxis＋逐帧页面差分＋diff_fields）在 0x8ACE 死亡（2426 帧，第 9 次复现）→ 2 帧 park（页面静止）→ 转向键 `b'Y'`→strobe `0xd9` → `$40DD` 闩锁 → MAIN → `restart_frame` 后**原样续跑生命 2 的 800 帧**：页面等值、diff_fields 空、无第二次退出、restart_pending 假、touched>50,000。即"bot 的帧循环"与"领域的重启"两个已各自验过的部件在死亡边界上咬合。
+- **没证什么**：仅 seed 0x8ACE 一种子；生命 2 只骑 800 帧（未至再死亡）；`erase_and_start` 仍不可骑（上电 boot 残段，warm restart 经 `warm_init_key_loop`/`init_game` 重入，设计上永不达，见 P96a 勘正）；其他种子的 park 帧数与重启闩锁未逐一测；silent 名单里 `fill_holes`/`draw_bomb` 本局仍未跑（draw_bomb 在 P96a 五局中 3/5 开火，非新缺口）。
+- **gate**：fmt OK、clippy 0、domain 377、semantic 487 passed / 17 ignored；账本 `--ignored` 六局（5×(8000,0)+1×(4000,1)）全 unexplained=0。
+- **下游**：重启族种子扩展、文本页普查（print_title/output_char 本局 960/690 非页 store 已录）、声音特殊门控（$6CD7 mute、拒发装填）、帧循环集成收口。
 ## P96a（本批）：页写者普查（page-writer census）——68 个静态 store 站点钉住 HIRES 页的**全部**写者；五局全程逐帧完备性 unexplained=0
 - **动机**："还有画手没进帧循环／各实体绘制还剩多少"此前只能靠读帧体＋信 `clock::tick_with_screen` 文档的清单来答，这是覆盖问题的错误证据形状：帧没跑过的例程和帧忘掉的例程长得一模一样。本批把它变成对真实对局的可计数陈述。新文件 `sabotage-semantic/src/domain_page_writer_census_tests.rs`。
 - **静态一侧**：`DISASSEMBLY.md` 自己的行——全部 61 个 `STA (zp),Y` 页写站点＋`do_draw_score` 的 7 个 `abs,Y` 绝对写＝**68 站点全部纳入监视，不抽样**，按列表的范围表归属例程，并给每个站点标注域画手名。

@@ -61,10 +61,12 @@ use crate::domain_ground_band_tests::page_of;
 use crate::domain_opening_tests::{
     booted_machine, booted_machine_seeded, domain_opening, domain_opening_seeded,
 };
-use crate::domain_tick_frame_tests::diff_fields;
+use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
 use crate::domain_title_screen_tests::TextAxis;
-use crate::MAIN;
-use sabotage_domain::{Bcd16, DomainSnapshot, GunInput};
+use crate::{SemanticMachine, KEYLOOP, MAIN};
+use sabotage_domain::{
+    Bcd16, DomainSnapshot, Game, GunInput, LateEntryInput, RestartInput, RestartOutcome,
+};
 
 /// The gun's screen position: the walker boundary sits at ground columns 16/21
 /// and the muzzle tables centre on `x = 140`, `y = 166`. The vertical trail
@@ -1393,4 +1395,259 @@ fn the_power_on_word_sweep_finds_the_next_break() {
         broke.len(),
         WORDS.len()
     );
+}
+
+/// P97a: the gate ride's contract across a **death**.
+///
+/// [`board_ride_from_seed`] proves one life end to end and stops at the key
+/// loop; `domain_game_restart_tests` proves the restart frame with a quiet
+/// script and pinned boundaries. What neither proves is that **this** shape —
+/// closed-loop policy, two readers agreeing before every decision, the device
+/// ports answering the latch, the 960-cell text axis, byte-for-byte page and
+/// field comparisons — survives the boundary: the board parks, takes the steer
+/// key, and paints a fresh opening picture through `init_game`, and then the
+/// same bot keeps playing life two exactly like life one. The registers at
+/// `$40DD` are re-measured here, not imported from the restart file.
+#[test]
+fn the_survival_bot_rides_through_a_restart() {
+    const CAP: u32 = 12_000;
+    /// Frames of life two ridden after the restart frame. Enough to be a ride,
+    /// short enough to keep the gate cheap; the seed's life one measured 2,426.
+    const LIFE2_FRAMES: u32 = 800;
+    const PARKED: u32 = 2;
+    const LATE_ENTRY: u16 = 0x40DD;
+    const SEED: u16 = 0x8ACE;
+
+    let mut m = booted_machine_seeded(RIDE_HIGH_SCORE, SEED);
+    let attract = m.domain_snapshot();
+    m.key_down(0xd9);
+    assert_eq!(
+        m.run_frame(400_000),
+        MAIN,
+        "seed {SEED:#06x}: the steer key should open a game"
+    );
+    m.key_up();
+    let mut game = domain_opening_seeded(attract.high_score, SEED);
+    let mut latch = Latch::new(0x59);
+    let mut history = BotHistory::default();
+    let mut state = RideState::new(&m);
+
+    let mut frame = 0u32;
+    let death_frame = loop {
+        match bot_ride_frame(
+            &mut m,
+            &mut game,
+            &mut latch,
+            &mut history,
+            &mut state,
+            frame,
+        ) {
+            None => {
+                frame += 1;
+                assert!(
+                    frame < CAP,
+                    "seed {SEED:#06x}: the bot never died within {CAP} frames"
+                );
+            }
+            Some(pc) => {
+                assert_eq!(
+                    pc, KEYLOOP,
+                    "seed {SEED:#06x} frame {frame}: left MAIN to {pc:#06X}, not the key loop"
+                );
+                assert!(
+                    frame >= 2_000,
+                    "seed {SEED:#06x}: a death at frame {frame} is too early to carry this claim"
+                );
+                break frame + 1;
+            }
+        }
+    };
+
+    // Parked passes: the key loop writes nothing — the page stands and the
+    // death frame's printout hangs on both sides.
+    for park in 1..=PARKED {
+        assert_eq!(
+            m.run_frame(400_000),
+            KEYLOOP,
+            "seed {SEED:#06x}: park {park} left the key loop"
+        );
+        assert_eq!(
+            game.page().page(),
+            page_of(&m).as_slice(),
+            "seed {SEED:#06x}: the parked page drifted before the restart (park {park})"
+        );
+        state
+            .text
+            .boundary(&game, &m, &format!("seed {SEED:#06x}: park {park}"));
+        frame += 1;
+    }
+
+    // The steer key, then the restart frame. The registers at `$40DD` are read
+    // from the machine and handed to the domain, not assumed.
+    m.key_down(b'Y');
+    m.run_until(|pc| pc == LATE_ENTRY, 200_000)
+        .expect("seed 0x8ACE: the restart path never reached the late-entry header");
+    let late = LateEntryInput {
+        x: m.cpu.x,
+        a: m.cpu.a,
+    };
+    let pc = m.run_frame(400_000);
+    m.key_up();
+    assert_eq!(
+        pc, MAIN,
+        "seed {SEED:#06x}: the steer key did not enter the restart path"
+    );
+    assert_eq!(
+        (late.x, late.a),
+        (0xFF, 0x34),
+        "seed {SEED:#06x}: the `$40DD` latch moved at this boundary"
+    );
+    let outcome = game.restart_frame(
+        RestartInput {
+            keyboard: 0xd9,
+            paddle_counts: [0, 0],
+        },
+        late,
+        quiet_input(),
+    );
+    assert_eq!(
+        outcome,
+        RestartOutcome::Restarted,
+        "seed {SEED:#06x}: the domain did not restart with the board"
+    );
+    frame += 1;
+    assert_eq!(
+        game.page().page(),
+        page_of(&m).as_slice(),
+        "seed {SEED:#06x}: the restart frame left the machine's page"
+    );
+    let diffs = diff_fields(game.snapshot(), &m.domain_snapshot());
+    assert!(
+        diffs.is_empty(),
+        "seed {SEED:#06x}: the restart frame opened the state: {diffs:?}"
+    );
+    state
+        .text
+        .boundary(&game, &m, &format!("seed {SEED:#06x}: the restart frame"));
+
+    // Life two, same policy, same checks, every frame.
+    let mut second_exit: Option<(u32, u16)> = None;
+    for _ in 0..LIFE2_FRAMES {
+        if let Some(pc) = bot_ride_frame(
+            &mut m,
+            &mut game,
+            &mut latch,
+            &mut history,
+            &mut state,
+            frame,
+        ) {
+            second_exit = Some((frame, pc));
+            break;
+        }
+        frame += 1;
+    }
+    assert!(
+        second_exit.is_none(),
+        "seed {SEED:#06x}: life two died after {} frames at {second_exit:?}",
+        frame - death_frame - PARKED - 1
+    );
+    // The snapshot of a restarted session is the fresh one, not the death state:
+    // the score rode back to zero and the world opened again.
+    let fresh = game.snapshot();
+    assert!(!fresh.restart_pending, "a restarted session still waits");
+    assert!(
+        state.touched > 50_000,
+        "the ride touched only {} page bytes across the boundary",
+        state.touched
+    );
+}
+
+/// The per-frame furniture a bot ride carries across frames: the text axis, the
+/// previous boundary's page, the four-frame context window that [`page_break_report`]
+/// reads when a page breaks, and the touched-byte counter.
+struct RideState {
+    text: TextAxis,
+    previous_page: Vec<u8>,
+    recent: std::collections::VecDeque<(Vec<u8>, Vec<u8>)>,
+    touched: usize,
+}
+
+impl RideState {
+    fn new(m: &SemanticMachine) -> Self {
+        Self {
+            text: TextAxis::new(),
+            previous_page: page_of(m),
+            recent: std::collections::VecDeque::new(),
+            touched: 0,
+        }
+    }
+}
+
+/// One frame of the bot ride — the body [`board_ride_from_seed`] runs every
+/// frame, with the same checks: two readers before the policy acts, the device
+/// ports against the latch, the byte-for-byte page, every exported field, the
+/// text axis. The one difference: leaving MAIN is **reported** as `Some(pc)`
+/// instead of ending the ride, so a caller can keep playing past a death.
+fn bot_ride_frame(
+    m: &mut SemanticMachine,
+    game: &mut Game,
+    latch: &mut Latch,
+    history: &mut BotHistory,
+    state: &mut RideState,
+    frame: u32,
+) -> Option<u16> {
+    let domain_view = BotView::from_snapshot(game.snapshot());
+    let machine_view = BotView::from_snapshot(&m.domain_snapshot());
+    assert_eq!(
+        domain_view, machine_view,
+        "frame {frame}: the two readers disagree about what the policy is allowed to see"
+    );
+    if let Some(key) = decide(&domain_view, history, latch.frame) {
+        m.key_down(key);
+        latch.issue(key);
+    }
+    assert_eq!(
+        m.device_readings(),
+        latch.input(),
+        "frame {frame}: the device ports did not hand over the byte the latch predicts"
+    );
+    game.tick(latch.input());
+    latch.advance();
+    let pc = m.run_frame(400_000);
+    m.key_up();
+    if pc != MAIN {
+        return Some(pc);
+    }
+    let page = page_of(m);
+    state.touched += state
+        .previous_page
+        .iter()
+        .zip(page.iter())
+        .filter(|(before, now)| *before != *now)
+        .count();
+    state.text.boundary(game, m, &format!("frame {frame}"));
+    let domain_page = game.page().page();
+    state.recent.push_back((domain_page.to_vec(), page.clone()));
+    while state.recent.len() > 4 {
+        state.recent.pop_front();
+    }
+    let diff: Vec<(usize, u8, u8)> = domain_page
+        .iter()
+        .enumerate()
+        .filter(|(index, byte)| **byte != page[*index])
+        .map(|(index, byte)| (0x2000 + index, *byte, page[index]))
+        .collect();
+    state.previous_page = page;
+    let diffs = diff_fields(game.snapshot(), &m.domain_snapshot());
+    assert!(
+        diffs.is_empty(),
+        "frame {frame}: the fields broke: {diffs:?}"
+    );
+    assert!(
+        diff.is_empty(),
+        "frame {frame}: the page broke by {} bytes: {}",
+        diff.len(),
+        page_break_report(domain_page, &diff, &state.recent, game.snapshot()),
+    );
+    None
 }
