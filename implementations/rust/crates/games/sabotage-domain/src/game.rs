@@ -398,6 +398,32 @@ impl Game {
         self.snapshot.sound_pair = pair;
     }
 
+    /// Park the bomber-phase byte `$42DA` to whatever a forensics band also poked in the
+    /// machine, so a **wave-forced** board and the model still describe one frame.
+    ///
+    /// [`DomainSnapshot::bomber_mode`] *is* that byte. Inside a frame it has exactly one
+    /// writer — the wave-progress dispatch at `$4118-$411D`, which sets it to `100` when the
+    /// wave counter reaches `6` — one clear at `$40C9` (the bomber reset, taken once the
+    /// wave's drop budget `$42DB` is spent) and warm init's zero. Nothing decrements it per
+    /// frame, so a band that stores a value at the boundary leaves the game free to take the
+    /// byte back on its own terms, exactly like [`Game::park_sound_pair`] leaves the latch.
+    ///
+    /// Why a band needs it at all: bombs exist only while this byte is nonzero
+    /// (`update_bomb_drop` returns at once when it is zero), and no ride driven by keyboard
+    /// or paddles ever completes a wave — 【P109a】's scan: 3 seeds x 8,000 frames never moved
+    /// `$42DA`, `$42D5` or `$6CD7` off zero, and 【P125a】 confirmed it from the other side
+    /// (a worse player, 8 lives, reaches none of the branches that need a busy world).
+    /// Forcing the phase byte is the one honest lever left: the game then fills **both gates
+    /// through its own writers** (`inc $6CD7` once per falling bomb at `$6A12`, `inc $42D5`
+    /// once per `status >= 6` flier record at `$62B7`), so the gates open because a bomb
+    /// fell, not because a test held them open.
+    ///
+    /// **No rule reaches the phase through this.** Every pinned shape in the ledger, the
+    /// standalone replay included, runs a session that never calls it.
+    pub fn park_bomber_phase(&mut self, mode: u8) {
+        self.snapshot.bomber_mode = mode;
+    }
+
     /// The snapshot for between-frame inspection (the diff witnesses).
     #[must_use]
     pub fn snapshot(&self) -> &DomainSnapshot {

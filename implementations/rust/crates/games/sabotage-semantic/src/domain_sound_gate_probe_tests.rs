@@ -851,11 +851,13 @@ fn gate_never_moves_before_the_first_call() {
 // pre-granted exemption.
 // ---------------------------------------------------------------------------
 
+use crate::domain_opening_tests::domain_opening_seeded;
 use crate::domain_survival_bot_tests::{
     bot_ride_frame, cross_the_boundary, start_a_bot_ride, BotHistory, BotPolicy, Latch, NoTap,
     RideState, RideTap,
 };
-use sabotage_domain::Game;
+use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
+use sabotage_domain::{Bcd16, Game};
 
 /// One perturbed ride. Plain counters: the census is printed, and the riding band's
 /// [`Band::floors`] is what stops it passing by never firing.
@@ -876,6 +878,19 @@ struct PerturbedRide {
     fired: [u32; N_TARGETS],
     targets_seen: usize,
     lives_ridden: u32,
+    /// Boundaries where the band forced the bomber phase on both sides (【P126a】; zero on
+    /// every band that does not use the lever).
+    phases_poked: u32,
+    /// Boundaries where the game's **own** writers had filled a gate: `$42D5 != 0` (a live
+    /// bomber) and `$6CD7 != 0` (a falling bomb), plus the highest count of each the ride
+    /// saw. The phase byte is handed to both sides; these four numbers are not.
+    bomber_frames: u32,
+    bomb_frames: u32,
+    max_bombers: u8,
+    max_bombs: u8,
+    /// Boundaries whose page the ride compared while a bomber or a bomb was live — the
+    /// part of the contract that says the drawers kept up, not just the latch.
+    busy_pages_compared: u32,
     /// How long each life actually ran, in the order ridden — 【P125a】, because the
     /// band's floors are per life and the worse player's lives are ~2.6x shorter.
     life_frames: Vec<u32>,
@@ -905,6 +920,17 @@ struct Band {
     policy: BotPolicy,
     lives: &'static [(u32, u32)],
     floors: [(usize, u32); N_TARGETS],
+    /// 【P126a】Force the bomber-phase byte `$42DA` on **both** sides at every boundary.
+    ///
+    /// 【P125a】localised the seven branches no bot reaches: they all wait for a gate that
+    /// only a busy world opens, and no ride driven by keys or paddles ever completes a wave
+    /// (【P109a】: 3 seeds x 8,000 frames never moved `$42DA`, `$42D5` or `$6CD7` off zero).
+    /// This lever is the one honest way in: `$42DA` is a byte the game's own wave-progress
+    /// dispatch writes, and once it is nonzero the game fills *both* gates through its own
+    /// writers — `inc $6CD7` per falling bomb, `inc $42D5` per `status >= 6` flier. The
+    /// harness still never touches a gate byte; it hands the world a wave and lets the rules
+    /// decide what the gates say. Model side: [`sabotage_domain::Game::park_bomber_phase`].
+    phase: bool,
 }
 
 /// Lives to play through, as `(cap, floor)` per life. The floors sit just under the
@@ -988,12 +1014,14 @@ const BAND_8ACE: Band = Band {
     policy: BotPolicy::Cadenced,
     lives: &LIFE_CAPS_8ACE,
     floors: RIDE_FLOORS_8ACE,
+    phase: false,
 };
 const BAND_291B: Band = Band {
     seed: 0x291B,
     policy: BotPolicy::Cadenced,
     lives: &[(12_000, 4_000), (60_000, 2_500), (60_000, 2_500)],
     floors: RIDE_FLOORS_291B,
+    phase: false,
 };
 
 /// 【P125a】The same two worlds played by the **worse player** (tuning-ledger row 0: cadence
@@ -1005,13 +1033,114 @@ const BAND_8ACE_SPRAY: Band = Band {
     policy: BotPolicy::Spray,
     lives: &LIFE_CAPS_SPRAY_8ACE,
     floors: spray_floors(SPRAY_FLOORS_REACHED),
+    phase: false,
 };
 const BAND_291B_SPRAY: Band = Band {
     seed: 0x291B,
     policy: BotPolicy::Spray,
     lives: &LIFE_CAPS_SPRAY_291B,
     floors: spray_floors(SPRAY_FLOORS_REACHED),
+    phase: false,
 };
+
+/// 【P126a】The lever on, the shipped policy, one world each. Eight lives because a live
+/// bomber wave is brutal: the phase band's lives run 280-1,207 frames against the shipped
+/// policy's 2,426+ on the same seed. Per-life floors sit just under the measured lengths;
+/// per-target floors are the measured census (the equality pins below are the two-sided
+/// version of the same claim).
+const BAND_BOMBER_8ACE: Band = Band {
+    seed: 0x8ACE,
+    policy: BotPolicy::Cadenced,
+    lives: &LIFE_CAPS_BOMBER_8ACE,
+    floors: RIDE_FLOORS_BOMBER_8ACE,
+    phase: true,
+};
+const BAND_BOMBER_291B: Band = Band {
+    seed: 0x291B,
+    policy: BotPolicy::Cadenced,
+    lives: &LIFE_CAPS_BOMBER_291B,
+    floors: RIDE_FLOORS_BOMBER_291B,
+    phase: true,
+};
+
+/// 【measured then pinned】Life lengths under a forced wave: 430 / 1,207 / 574 / 1,035 /
+/// 553 / 511 / 364 / 868 on 0x8ACE, 1,099 / 427 / 532 / 385 / 280 / 427 / 553 / 703 on
+/// 0x291B. No life outlives 1,207 frames — a bomber wave kills the shipped player ~2x
+/// faster than a quiet world does.
+const LIFE_CAPS_BOMBER_8ACE: [(u32, u32); 8] = [
+    (2_000, 400),
+    (2_000, 1_150),
+    (2_000, 540),
+    (2_000, 990),
+    (2_000, 520),
+    (2_000, 480),
+    (2_000, 330),
+    (2_000, 830),
+];
+const LIFE_CAPS_BOMBER_291B: [(u32, u32); 8] = [
+    (2_000, 1_050),
+    (2_000, 400),
+    (2_000, 500),
+    (2_000, 360),
+    (2_000, 250),
+    (2_000, 400),
+    (2_000, 520),
+    (2_000, 670),
+];
+
+/// 【measured then pinned】All ten branches on both worlds. The four the quieter rides
+/// managed 6-8 times reach 93-97 here; `the-re-arm-sounds-row-9` goes 347 → 2,315 and
+/// `a-re-arm-on-the-last-step` 41 → 290 on 0x8ACE.
+const RIDE_FLOORS_BOMBER_8ACE: [(usize, u32); N_TARGETS] = [
+    (0, 96),
+    (1, 96),
+    (2, 97),
+    (3, 93),
+    (4, 454),
+    (5, 70),
+    (6, 2_315),
+    (7, 290),
+    (8, 514),
+    (9, 565),
+];
+const RIDE_FLOORS_BOMBER_291B: [(usize, u32); N_TARGETS] = [
+    (0, 77),
+    (1, 77),
+    (2, 77),
+    (3, 76),
+    (4, 386),
+    (5, 61),
+    (6, 1_647),
+    (7, 207),
+    (8, 398),
+    (9, 448),
+];
+
+/// 【measured】The 0x8ACE phase band: 5,563 frames over 8 lives, 4,590 parked boundaries
+/// (1,148 still holding the pair, 3,434 taken over), 4,582 boundaries where the lever was
+/// handed to both sides, and — measured from the game's own gate bytes, which the harness
+/// never writes — 3,828 boundaries with a live bomber on screen (peak 4) and 947 with a
+/// falling bomb (peak 2).
+const FRAMES_BOMBER_8ACE: u32 = 5_563;
+const HITS_BOMBER_8ACE: [u32; N_TARGETS] = [96, 96, 97, 93, 454, 70, 2_315, 290, 514, 565];
+const SHAPE_BOMBER_8ACE: (u32, u32, u32) = (4_590, 1_148, 3_434);
+const GATES_BOMBER_8ACE: (u32, u32, u32, u8, u8) = (4_582, 3_828, 947, 4, 2);
+
+/// 【measured】The same on 0x291B: 4,427 frames / 8 lives / 3,454 parked (915 / 2,531),
+/// 3,446 lever boundaries, 2,814 with a live bomber (peak 4), 755 with a falling bomb
+/// (peak 2).
+const FRAMES_BOMBER_291B: u32 = 4_427;
+const HITS_BOMBER_291B: [u32; N_TARGETS] = [77, 77, 77, 76, 386, 61, 1_647, 207, 398, 448];
+const SHAPE_BOMBER_291B: (u32, u32, u32) = (3_454, 915, 2_531);
+const GATES_BOMBER_291B: (u32, u32, u32, u8, u8) = (3_446, 2_814, 755, 4, 2);
+
+/// 【measured】Boundaries whose **whole page** the ride compared while a bomber or a bomb
+/// was live — the part of the contract that says the drawers kept up and not just the latch.
+/// Not derivable from the two gate counters: on 0x8ACE 14 of these 3,842 boundaries had a
+/// falling bomb with no bomber left on screen, and on 0x291B the falling-bomb boundaries were
+/// a subset of the bomber ones, so its busy count equals its bomber count exactly.
+const BUSY_PAGES_BOMBER_8ACE: u32 = 3_842;
+const BUSY_PAGES_BOMBER_291B: u32 = 2_814;
 
 /// Widen the three reached branches into the ten-slot floor table the band contract wants.
 const fn spray_floors(reached: [(usize, u32); 3]) -> [(usize, u32); N_TARGETS] {
@@ -1093,6 +1222,7 @@ fn perturbed_pair_ride(band: &Band, mispark: bool) -> PerturbedRide {
             &mut state,
             &mut tap,
             seed,
+            band.phase,
             mispark,
             frame,
             cap,
@@ -1120,6 +1250,7 @@ fn perturb_one_life(
     state: &mut RideState,
     tap: &mut dyn RideTap,
     seed: u16,
+    phase: bool,
     mispark: bool,
     mut frame: u32,
     cap: u32,
@@ -1133,7 +1264,26 @@ fn perturb_one_life(
             "seed {seed:#06x}: the ride never died within {cap} frames of the boundary at \
              {opened}"
         );
+        if phase && frame - opened > WARMUP_FRAMES {
+            // The one byte the game's own wave dispatch writes at `$4118-$411D`. Both sides
+            // get it at the same boundary; the two gate bytes stay untouched (they are what
+            // the ride is measuring).
+            m.poke(BOMBER_PHASE, 1);
+            game.park_bomber_phase(1);
+            out.phases_poked += 1;
+        }
         let gate = gates(m);
+        if gate.idle_arm != 0 {
+            out.bomber_frames += 1;
+            out.max_bombers = out.max_bombers.max(gate.idle_arm);
+        }
+        if gate.mute != 0 {
+            out.bomb_frames += 1;
+            out.max_bombs = out.max_bombs.max(gate.mute);
+        }
+        if gate.mute != 0 || gate.idle_arm != 0 {
+            out.busy_pages_compared += 1;
+        }
         let start = (frame as usize).max(1) % N_TARGETS;
         let pick = if frame - opened >= WARMUP_FRAMES {
             (0..N_TARGETS)
@@ -1250,7 +1400,8 @@ fn assert_band_census(band: &Band, ride: &PerturbedRide) {
         "[sound-ride] seed {seed:#06x}: {} frames over {} lives, {} boundaries parked on both \
          sides, {} of them ending the frame still holding the parked pair and {} taken over \
          by a writer of the game; {} perturbed frames died half-run out of `MAIN` and claim \
-         no frame end), {} distinct targets, no exemption wired and none needed (per-life {life:?}): {report:?}",
+         no frame end), {} distinct targets, no exemption wired and none needed (per-life {life:?}); {phase} boundaries forced the bomber phase on both sides, {busy} compared the whole page with a bomber or a bomb live ({bombers} with a live bomber, peak {peak_b}), {bombs} with a falling bomb, peak \
+         {peak_m}): {report:?}",
         ride.frames,
         ride.lives_ridden,
         ride.pokes,
@@ -1260,6 +1411,12 @@ fn assert_band_census(band: &Band, ride: &PerturbedRide) {
         ride.targets_seen,
         seed = band.seed,
         life = ride.life_frames,
+        phase = ride.phases_poked,
+        busy = ride.busy_pages_compared,
+        bombers = ride.bomber_frames,
+        bombs = ride.bomb_frames,
+        peak_b = ride.max_bombers,
+        peak_m = ride.max_bombs,
     );
 }
 
@@ -1484,4 +1641,266 @@ fn a_worse_player_rides_the_same_two_worlds() {
             .map(|(share, band)| format!("{band}={share}"))
             .collect::<Vec<_>>()
     );
+}
+
+/// 【P126a】The seam is a **parking place**, not a licence: parking the phase moves exactly
+/// one field of the snapshot and paints nothing. Same discipline as
+/// [`sabotage_domain::Game::park_sound_pair`]'s witnesses — if a park reached more than the
+/// byte it names, the band below would be able to smuggle a change into a frame.
+#[test]
+fn parking_the_bomber_phase_moves_exactly_one_field() {
+    let parked = domain_opening_seeded(Bcd16::new(0x34, 0x12), 0x8ACE);
+    let control = domain_opening_seeded(Bcd16::new(0x34, 0x12), 0x8ACE);
+    assert_eq!(
+        diff_fields(parked.snapshot(), control.snapshot()),
+        Vec::<String>::new(),
+        "two openings on one seed must start identical, or the diff below proves nothing"
+    );
+    let mut parked = parked;
+    parked.park_bomber_phase(1);
+    let diffs = diff_fields(parked.snapshot(), control.snapshot());
+    assert_eq!(
+        diffs.len(),
+        1,
+        "parking $42DA moved {diffs:?} — it is supposed to move one field"
+    );
+    assert!(
+        diffs[0].starts_with("bomber_mode"),
+        "the one field a phase park moved should be bomber_mode: {diffs:?}"
+    );
+    assert_eq!(
+        parked.page().page(),
+        control.page().page(),
+        "handing a session the phase byte painted a page it had not drawn"
+    );
+}
+
+/// ★The seam reaches the game's **own** gate writers, and nothing else does. Two domain
+/// sessions on one seed, no board anywhere: one is handed `$42DA = 1` at every boundary, the
+/// other is left alone. The parked one gets a live bomber at frame 29 and a falling bomb at
+/// frame 50 — `$42D5` and `$6CD7` filled in by `$62B7` and `$6A12`, which this test never
+/// writes — peaks at 3 bombers / 2 bombs, and dies of the wave at frame 283. The control
+/// stays at 0 / 0 to the same frame, and structurally cannot move: `update_bomb_drop` returns
+/// the moment `bomber_mode` is zero. This is 【P109a】's argument re-run on the model alone,
+/// and it is why 【P125a】's seven missing branches were never a probability problem.
+#[test]
+fn a_parked_phase_lets_the_game_open_both_gates_itself() {
+    let mut parked = domain_opening_seeded(Bcd16::new(0x34, 0x12), 0x8ACE);
+    let mut control = domain_opening_seeded(Bcd16::new(0x34, 0x12), 0x8ACE);
+    parked.warm_init();
+    control.warm_init();
+    let mut first_bomber = None;
+    let mut first_bomb = None;
+    let mut control_peaks = (0u8, 0u8);
+    let mut parked_peaks = (0u8, 0u8);
+    let mut death = None;
+    for frame in 0..900u32 {
+        parked.park_bomber_phase(1);
+        parked.tick(quiet_input());
+        control.tick(quiet_input());
+        let p = parked.snapshot();
+        let c = control.snapshot();
+        if first_bomber.is_none() && p.active_bomber_count > 0 {
+            first_bomber = Some(frame);
+        }
+        if first_bomb.is_none() && p.active_bomb_count > 0 {
+            first_bomb = Some(frame);
+        }
+        control_peaks = (
+            control_peaks.0.max(c.active_bomber_count),
+            control_peaks.1.max(c.active_bomb_count),
+        );
+        parked_peaks = (
+            parked_peaks.0.max(p.active_bomber_count),
+            parked_peaks.1.max(p.active_bomb_count),
+        );
+        if p.restart_pending {
+            death = Some((frame, c.restart_pending));
+            break;
+        }
+    }
+    assert_eq!(
+        (first_bomber, first_bomb, parked_peaks),
+        (Some(29), Some(50), (3, 2)),
+        "the parked session's wave moved: first bomber {first_bomber:?}, first bomb \
+         {first_bomb:?}, peaks {parked_peaks:?}"
+    );
+    assert_eq!(
+        control_peaks,
+        (0, 0),
+        "the untouched session produced a bomber or a bomb ({control_peaks:?}) — then bombs \
+         do not need the phase byte and this whole band argues about nothing"
+    );
+    assert_eq!(
+        death,
+        Some((283, false)),
+        "the wave's lethal shape moved: {death:?} — the parked session should die at 283 \
+         while the control is still playing"
+    );
+}
+
+/// 【P126a】The band 【P125a】 asked for. That batch localised the seven branches no bot
+/// reaches to one door — a gate that only a busy world opens — and said plainly that neither
+/// a third seed nor a third policy would force them. This is the lever instead: hand both
+/// sides the byte the game's own wave dispatch writes (`$42DA`, at every boundary), and let
+/// the game fill **both gates** through its real writers. What the ride then asserts is the
+/// full frame contract, unchanged: whole-page byte equality, the text axis, the `$C030`
+/// budget, every exported field, no exemption wired.
+///
+/// ★Both worlds open all ten branches, and the shape of the census is the same world's shape
+/// twice: the four gate-order targets that managed 6-8 hits on the quiet bands sit at 93-97
+/// here (0x8ACE: 96 / 96 / 97 / 93; 0x291B: 77 / 77 / 77 / 76), `the-re-arm-sounds-row-9`
+/// goes 347 → 2,315 and `a-re-arm-on-the-last-step` 41 → 290. The measured gate traffic says
+/// the world really was busy — 3,828 boundaries with a live bomber (peak 4) and 947 with a
+/// falling bomb (peak 2) on 0x8ACE — and every one of those boundaries compared a whole page
+/// while it was, which is the first time a ride has carried a bomber wave through the page
+/// axis at all.
+///
+/// ★The latch reading gets a correction from it too. 【P125a】 found the share of parked
+/// boundaries whose pair survives a whole frame to be player-independent (48.8%-52.8%). Under
+/// a live wave that share falls to 25.0% / 26.5%: the pair is not being left alone more
+/// often by a worse player, it is being **taken over** by the game's own writers twice as
+/// often because there is finally something happening to sound. So the honest phrasing is
+/// two-tier — in a quiet world the share does not depend on who plays; in a busy one it
+/// depends on how busy the world is, and the busy case is where "testing the evolution rather
+/// than the poke" actually has teeth.
+///
+/// What the lever does *not* buy: the phase byte itself is given to both sides, so nothing on
+/// that byte is judged on a poked boundary — everything downstream is (both gate bytes, the
+/// bomb and flier records, the page, the sound pair, the score). And a band that pokes every
+/// boundary never lets a wave end on its own terms: the game's `$40C9` bomber reset still
+/// runs, and the next boundary hands the byte back. The wave is forced; the gates are not.
+#[test]
+fn the_bomber_phase_opens_the_branches_no_bot_reaches() {
+    let eight = perturbed_pair_ride(&BAND_BOMBER_8ACE, false);
+    assert_band_census(&BAND_BOMBER_8ACE, &eight);
+    assert_eq!(
+        eight.frames, FRAMES_BOMBER_8ACE,
+        "the 0x8ACE wave band rode {} frames over {:?}, not the pinned {FRAMES_BOMBER_8ACE}",
+        eight.frames, eight.life_frames,
+    );
+    assert_eq!(
+        eight.fired, HITS_BOMBER_8ACE,
+        "the 0x8ACE wave census moved (pinned {HITS_BOMBER_8ACE:?})"
+    );
+    assert_eq!(
+        (eight.pokes, eight.survived, eight.clobbered),
+        SHAPE_BOMBER_8ACE,
+        "the 0x8ACE wave latch shape moved: {} parked / {} survived / {} taken over, pinned \
+         {SHAPE_BOMBER_8ACE:?}",
+        eight.pokes,
+        eight.survived,
+        eight.clobbered,
+    );
+    assert_eq!(
+        (
+            eight.phases_poked,
+            eight.bomber_frames,
+            eight.bomb_frames,
+            eight.max_bombers,
+            eight.max_bombs
+        ),
+        GATES_BOMBER_8ACE,
+        "the wave this band forced changed shape on 0x8ACE: {} lever boundaries, {} with a \
+         live bomber, {} with a falling bomb, peaks {}/{} (pinned {GATES_BOMBER_8ACE:?})",
+        eight.phases_poked,
+        eight.bomber_frames,
+        eight.bomb_frames,
+        eight.max_bombers,
+        eight.max_bombs,
+    );
+    assert_eq!(
+        eight.busy_pages_compared, BUSY_PAGES_BOMBER_8ACE,
+        "the number of whole-page comparisons made with a bomber or a bomb live moved: {} \
+         (pinned {BUSY_PAGES_BOMBER_8ACE})",
+        eight.busy_pages_compared,
+    );
+    assert!(
+        eight.targets_seen == N_TARGETS,
+        "the lever was supposed to open every branch; {} of {N_TARGETS} were reached",
+        eight.targets_seen,
+    );
+
+    let other = perturbed_pair_ride(&BAND_BOMBER_291B, false);
+    assert_band_census(&BAND_BOMBER_291B, &other);
+    assert_eq!(
+        other.frames, FRAMES_BOMBER_291B,
+        "the 0x291B wave band rode {} frames over {:?}, not the pinned {FRAMES_BOMBER_291B}",
+        other.frames, other.life_frames,
+    );
+    assert_eq!(
+        other.fired, HITS_BOMBER_291B,
+        "the 0x291B wave census moved (pinned {HITS_BOMBER_291B:?})"
+    );
+    assert_eq!(
+        (other.pokes, other.survived, other.clobbered),
+        SHAPE_BOMBER_291B,
+        "the 0x291B wave latch shape moved: {} parked / {} survived / {} taken over",
+        other.pokes,
+        other.survived,
+        other.clobbered,
+    );
+    assert_eq!(
+        (
+            other.phases_poked,
+            other.bomber_frames,
+            other.bomb_frames,
+            other.max_bombers,
+            other.max_bombs
+        ),
+        GATES_BOMBER_291B,
+        "the wave this band forced changed shape on 0x291B: {} / {} / {} with peaks {}/{}",
+        other.phases_poked,
+        other.bomber_frames,
+        other.bomb_frames,
+        other.max_bombers,
+        other.max_bombs,
+    );
+    assert_eq!(
+        other.busy_pages_compared, BUSY_PAGES_BOMBER_291B,
+        "the busy-page count moved on 0x291B: {} (pinned {BUSY_PAGES_BOMBER_291B})",
+        other.busy_pages_compared,
+    );
+    assert_eq!(
+        other.targets_seen, N_TARGETS,
+        "0x291B reached {} of {N_TARGETS} branches under the lever",
+        other.targets_seen,
+    );
+
+    // ★The batch in one loop: every branch 【P125a】's worse player never reached is reached
+    // here, on both worlds, and reached hundreds of times rather than 6-8.
+    for (index, target) in TARGETS.iter().enumerate() {
+        if HITS_8ACE_SPRAY[index] == 0 {
+            assert!(
+                eight.fired[index] > 0 && other.fired[index] > 0,
+                "target {} is still unreached with a live wave ({} / {}) — the progress-door \
+                 story from P125a would need re-reading",
+                target.name,
+                eight.fired[index],
+                other.fired[index],
+            );
+        }
+    }
+
+    // The two-tier latch reading: player-independent in a quiet world, world-dependent here.
+    let quiet = [
+        SHAPE_8ACE_P119A.1 * 1_000 / SHAPE_8ACE_P119A.0,
+        SURVIVED_291B * 1_000 / POKES_291B,
+        SHAPE_8ACE_SPRAY.1 * 1_000 / SHAPE_8ACE_SPRAY.0,
+        SHAPE_291B_SPRAY.1 * 1_000 / SHAPE_291B_SPRAY.0,
+    ];
+    let busy = [
+        SHAPE_BOMBER_8ACE.1 * 1_000 / SHAPE_BOMBER_8ACE.0,
+        SHAPE_BOMBER_291B.1 * 1_000 / SHAPE_BOMBER_291B.0,
+    ];
+    assert!(
+        quiet.into_iter().min().unwrap() >= 450,
+        "the quiet-world survival share fell below the pinned 48.8%-52.8% band: {quiet:?}"
+    );
+    assert!(
+        busy.into_iter().max().unwrap() <= 300,
+        "under a forced wave the parked pair survived more of its frames than the measurement \
+         said it would: {busy:?}"
+    );
+    println!("[sound-ride] survival share per mille — quiet {quiet:?}, busy {busy:?}");
 }
