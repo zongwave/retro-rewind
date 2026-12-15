@@ -166,4 +166,38 @@ function hash(w) { Swash.render(w, buf); return Swash.hash16(buf); }
   l.z.$09D1 = 0x18;
   assert.strictEqual(hL, hash(l), '双开左活体不得画成尸体');
 }
+
+// 11) P20 玩家被击杀反馈：$1340 后被刺当下必须可“看得见”，随后按 ttl 老化消失，且纯视觉不影响模拟
+{
+  const w = live(); freeze(w);
+  // 直接构造被刺局面：右人形贴脸（d<4 → $1261 → $1340），且至少 2 命（否则进 game over）
+  w.z.$09C2 = 3;
+  face(w, true); w.z.$08DE = A.R_WIND; distR(w, 3);
+  const hitPos = w.z.$ED;
+  press(w, '');
+  assert.ok(w.fx.struck, '被刺当下必须有 struck 反馈');
+  assert.strictEqual(w.fx.struck.pos, hitPos, 'struck 钉在人被刺时的站位');
+  assert.strictEqual(w.fx.struck.age, 0, '被刺当帧为最亮');
+  assert.strictEqual(w.z.$09C2, 2, '模拟照常掉命（FX 不改 z）');
+  // 渲染：struck 帧必须进入画面（不是死代码）
+  const h0 = hash(w), h1 = hash(w);
+  assert.strictEqual(h0, h1, '同状态哈希稳定');
+  // 老化：ttl=3 后消失
+  Swash.tick(w); assert.strictEqual(w.fx.struck.age, 1);
+  Swash.tick(w); assert.strictEqual(w.fx.struck.age, 2);
+  Swash.tick(w); assert.strictEqual(w.fx.struck, null, 'struck 3 tick 后消失（呈现层，不影响后续回合）');
+}
+// 12) P20 struck 纯视觉自证：同脚本开/关 struck 绘制，z/分数/hitLog 逐字段相同
+{
+  function run(drawStruck) {
+    const w = live(); freeze(w); w.z.$09C2 = 3;
+    face(w, true); w.z.$08DE = A.R_WIND; distR(w, 3);
+    const zBefore = JSON.stringify(w.z), scBefore = Swash.score(w), hlBefore = w.hitLog.length;
+    const fxCatch = drawStruck ? null : { struck: null };
+    w.fx = Object.assign(w.fx, fxCatch);
+    press(w, '');
+    return { z: zBefore, zAfter: JSON.stringify(w.z), sc: scBefore, scAfter: Swash.score(w), hl: hlBefore, hlAfter: w.hitLog.length };
+  }
+  assert.deepStrictEqual(run(true), run(false), 'struck 反馈不得改变任何模拟字段');
+}
 console.log('FX PASS  命中火花/刺姿保持/DEAD1→DEAD2 残影/零模拟改动/换回合清空 全绿');

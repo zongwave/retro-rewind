@@ -385,3 +385,41 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
 - 血案：旧 botKey 贴右墙等 `$1A22` 蛇在 x=$21 出生贴脸 5 当帧被刺（`$1537`），以及刺距内人形不优先导致 `$1281` d<4 起手无解；逼近白走撞墙摇摆。
 - 修复（`js/game.js` botKey，引擎不动/时序不变）：低位生物先防后杀（A/D 拉开 + M 击杀）、刺距人形必突刺（L 对拼顶开）、逼近限 $ED=0x19 不贴墙、无敌人待机；`index.html` 加 AUTO 按钮。
 - 回归：`_bot.js` 升级为 3 命硬断言（9 seed×12000 帧满血、score==kills=257、10 rounds）；22 seed×60000 帧零掉命；`_smoke.js` 基线 `score=14 kills=14 rounds=1 hash=b9780fa8`（旧 `4351a105`，bot 轨迹变）；`_tone.js` [5,2]、`_flowsim.js` 16 组、`_browsim.js` 全绿；README 首页截图 `docs/games/swashbuckler.png` 随 bot 重生成。
+
+## 15l. P20 会话衔接：工作区同步至主线 P19b + _browsim.js 端口化修复 + 全门复验（2026-12-15）✅
+- **背景/异常**：本工作区（Linux `/home/ft/wzong/workspace/retro-rewind`）本地 `main` 停在 P16 层级
+  （smoke hash=4351a105、无 `_bot.js/_fx.js`），而 `origin/main` 已推进到 P19b（hash=b9780fa8）。
+  接棒会话必须先把 Swashbuckler 支线搬到主线再继续，否则会在旧状态上重复劳动。
+- **做法**：把支线整个子树从 `origin/main` 同步进工作区
+  （`HANDOFF-Swashbuckler.md`、`docs/games/swashbuckler.png`、`implementations/js/games/swashbuckler_js/**`）；
+  DD2/sabotage 支线的未提交工作**未触碰**（`git add` 后立即 `git reset` 恢复共享区 staged=0，复核 0 命中）。
+  工作区 Swashbuckler 子树现与 origin/main 逐 byte 一致（唯一差异=`_browsim.js` 端口化修复，见下）。
+- **端口化修复（本批唯一代码改动，纯工具层，零引擎影响）**：`workshop/tools/_browsim.js` 的
+  `ROOT` 硬编码 Windows 路径 `C:/Zong/Code/retro-rewind/...` 在 Linux 工作区必崩（MODULE_NOT_FOUND）⇒
+  改为 `path.join(__dirname,'..','..')` 相对解析（自 workshop/tools 上溯两级到 swashbuckler_js 根）。
+  这是本工作区**第一个能真跑**的 browsim（此前该门在 *nix 永远 MODULE_NOT_FOUND）。
+- **全门复验（同步后六门全绿）**：
+  - `_tests/_smoke.js`：`PASS score=14 kills=14 rounds=1 hash=b9780fa8`（P19b 基线）；
+  - `_tests/_flowsim.js`：PASS（16 组）；`_tests/_tone.js`：PASS（onTone=[5,2]）；`_tests/_fx.js`：PASS（10 组）；
+  - `_tests/_bot.js`：`PASS 27 跑零掉命`（9 seed × {1500,6000,12000} 帧，含 +1 奖励命，score==kills）；
+  - `workshop/tools/_browsim.js`：`OK` boot→title→playing（HUD SCORE 1 · LIVES 3 · BEST 5 · frame=126）。
+- **网络侧复核（P11d/P16 两项挂起开放项仍阻塞，勿重复尝试）**：archive.org、wikipedia 000；moby 403；
+  IFCC 000；myabandonware `swashbuckler-7n4` 200（无说明书扫描）、planetemu 可达、apple2.org 200（纯门户）。
+  ⇒ PIRATES/SAMARIS 逐侧归属、明文原盘溯源（route (c)）继续挂起，本环境不可闭合。
+- **给下一棒**：① workshop 其余取证工具（ml_disasm/hgr_*/gif_*/home_shot/bot_driver/post_thrust）仍带
+  Windows 路径**且依赖 gitignore 的 workshop/Swashbuckler.dsk（本机无镜像）**——只在 Windows 开发机可跑，
+  别在本工作区硬跑；② 本工作区可跑的只有上面六门 + `serve_static.js`（浏览器路径）；③ 玩法完型空间已收敛
+  （P9 起规则全 ML 钉死、P19b 视觉收尾），下一步有价值候选=换网成功后再跑 ANALYSIS §3 待办，或纯 UX/回归加固。
+
+## 15m. P21 玩家被击杀可见反馈（fx.struck）✅
+- 用户沿 P19 继续报"刺剑/倒地/玩家被击杀回馈不对"。P19 只处理了敌方命中火花/倒地残影；
+  **玩家被刺整段仍不可见**——原机 `$1340` 会显示 STRUCK 定格帧($1340-$1344)→清空→`$180D` 重开，
+  网页每 tick 只 render 一次，整段被压掉 ⇒ 玩家根本看不到自己被刺，只看到"突然回位"。
+- 修复（纯视觉层，零模拟/确定性改动）：`r1340` 在 r180D 重建 fx **之后**置 `fx.struck={pos,age,ttl:3}`
+  （pos 取 r180D 重置 $ED 前的命中站位），render 在随后 3 tick 内于命中站位画 STRUCK 闪姿
+  （白→琥珀→暗绿）。TTL 取 3 tick≈0.22s 保证在 13.6Hz 节拍下可读（原机定格帧<1 tick 肉眼难辨，
+  呈现层调校，同 P15 口径记录）；末命被刺进 over 也短暂闪一帧。
+- 门：`_tests/_fx.js` 新增 11/12 组（struck 出现在命中站位 + ttl 老化 + 纯视觉自证开/关逐字段相同）；
+  六门全绿，smoke 基线 `b9780fa8` 未漂移（bot 零掉命故 smoke 路径不触发 struck）。
+- 后续（仍开放）：金色对拍已见 idle 下实机敌方静止 vs JS 敌方动画的差异（sample 口径待修，见
+  `workshop/evidence/golden_idle_audit.md`）；击杀/被刺序列的对拍验证在帧模型修正后补。

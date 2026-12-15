@@ -161,7 +161,7 @@ function makeZP() {
 // 原机 r0A8F 一次主循环可出多帧；网页每 tick 只 render 一次，命中序列会被压成一帧。
 // 这里把“刺中那一刻”保留下来，并把倒地拆成 DEAD1→DEAD2 两段显示。
 function makeFx() {
-  return { hit: null, deathR: null, deathL: null, player: null };
+  return { hit: null, deathR: null, deathL: null, player: null, struck: null };
 }
 function makeWorld(seed) {            // P12：真表后世界与 seed 无关（实机无 RNG），签名保留兼容
   const s = seed || 1; void s;
@@ -495,6 +495,7 @@ function ageFx(w) {
   if (fx.player && ++fx.player.age >= fx.player.ttl) fx.player = null;
   if (fx.deathR && ++fx.deathR.age >= fx.deathR.ttl) fx.deathR = null;
   if (fx.deathL && ++fx.deathL.age >= fx.deathL.ttl) fx.deathL = null;
+  if (fx.struck && ++fx.struck.age >= fx.struck.ttl) fx.struck = null;
 }
 function spawnHumanoidHitFx(w, side, pos, attackPose) {
   const fx = w.fx; if (!fx) return;
@@ -620,6 +621,7 @@ function r154A(w) {                                // 左低位生物贴到 4 �
 function r1340(w) {                                // 被刺：定格 → 铃声 → 命数-1 → 重开本回合
   const z = w.z;
   if (w.abort) return;
+  const hitPos = z.$ED;                            // P20：命中站位（r180D 会重置 $ED，先存）
   if (w.fx) w.fx.player = null;                    // P19：被刺时不保留刺姿
   z.$E8 = POSE.STRUCK; r0A8F(w);                   // $1340-$1344
   r0303(w, 0x28, 0xC8); tone(w, 5);                // $1347/$134A
@@ -627,7 +629,13 @@ function r1340(w) {                                // 被刺：定格 → 铃声
   r11FE(w); z.$09C3 = 0x80; tone(w, 2);            // $1357/$135A/$135F
   r136B(w);                                        // 命数 -1
   w.abort = true;                                  // 原机 JMP $180D：本帧余下指令不再执行
-  r180D(w);                                        // 重开本回合（不清分数/命数）
+  r180D(w);                                        // 重开本回合（不清分数/命数；r180D 会 new 一个 fx）
+  // P20：玩家被击杀可见反馈 —— 原机 $1340 先显示 STRUCK 定格帧($1340-$1344)再清空再重开；
+  // 网页每 tick 只 render 一次，整段被压掉 ⇒ 玩家根本看不到自己被刺。
+  // 落在 r180D 重建的 fx 上，render 在随后 ttl tick 内于命中站位画 STRUCK 闪姿（白→琥珀→暗绿）。
+  // 纯视觉层：不改 z、不改时序、不进 hitLog；TTL=3 tick≈0.22s（原机定格帧<1 tick 肉眼难辨，
+  // 取 3 tick 保证可读 —— 呈现层调校，同 P15 口径记录豁免）。末命被刺进 over 也短暂闪一帧。
+  if (w.fx) w.fx.struck = { pos: hitPos, age: 0, ttl: 3 };
 }
 function r136B(w) {                                // $136B 命数-1；归零 → $09DE=0（本局结束）
   const z = w.z;
@@ -974,6 +982,11 @@ function render(world, buf) {
   drawPose(buf, sheet, playerPose, z.$ED, playerColor);                                                 // 玩家
   // P19：命中火花画在最上层，明确回答“这一剑有没有刺中”。
   if (fx.hit) drawHitSpark(buf, fx.hit);
+  // P20：玩家被击杀反馈 —— 在命中站位画 STRUCK 闪姿（在重开后的新回合玩家之上，短暂显示）
+  if (fx.struck) {
+    const c = fx.struck.age === 0 ? WHITE : fx.struck.age === 1 ? AMBER : GREEN_DIM;
+    drawPose(buf, sheet, POSE.STRUCK, fx.struck.pos, c);
+  }
   if (world.state === 'over') {
     drawText(buf, 'GAME OVER', 106, 80, GREEN_ON);
     drawText(buf, 'PRESS ANY KEY TO RETRY', 70, 94, GREEN_DIM);
