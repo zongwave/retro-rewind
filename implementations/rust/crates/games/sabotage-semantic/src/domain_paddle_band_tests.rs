@@ -55,15 +55,49 @@
 //!   band), because `$42DB` only spends itself when the first bomber is picked ~284 ticks
 //!   later. Like P135a's latch probe, this is a state-axis witness and a page differential
 //!   cannot see it.
-//! * that the game *steers* with a moved paddle. The turret-input path is still
-//!   park-only ground (`domain_turret_input_tests`), and the first frame body reads the
-//!   port a third time — that reading, and the move detection around it, are unmeasured.
+//! * that the game *steers* with a moved paddle — see the P138a section below for how
+//!   far that got, and where it still stops.
 //! * anything about the paddle buttons (`$C061`/`$C062`) or the keyboard half of the
 //!   latch.
+//!
+//! ## 【P138a】the same opening, one frame long, with the port moved
+//!
+//! P137a stopped at the latch. This module's second witness,
+//! [`the_opening_frame_holds_with_a_moved_paddle`], rides the whole opening frame with a
+//! moved port and compares **everything**: every field of the snapshot through
+//! [`crate::domain_tick_frame_tests::diff_fields`] and the whole 8,192-byte HIRES page —
+//! the ledger's first full-frame contract on an input corpus that is not at rest. Three
+//! readings come out of it:
+//!
+//! 1. **the first frame body reads the port a third time**, and its count is the same
+//!    number the calibration of that port produced (150 after 150, 75 after 75 — this
+//!    emulator's count has no jitter, so a port position has one count). The call is made
+//!    with `$42DE = 1`, i.e. the tail leaves the paddle index on port 1 and the frame
+//!    body picks up where it stopped.
+//! 2. **one count per frame is exactly the right shape for `GunInput`.** P137a had to
+//!    explain why [`crate::SemanticMachine::device_readings`] cannot name a moved count by
+//!    pointing out that one frame makes two calls with two port indices — which is true of
+//!    the *restart* frame, whose tail calibrates both ports. The frame *body* makes
+//!    exactly one call, so [`sabotage_domain::GunInput::paddle_count`] handed that one
+//!    number is enough to author the frame: on all five bands the domain's snapshot and
+//!    the board's agree field for field, and the page agrees byte for byte. The restart's
+//!    calibration pair rides separately, on
+//!    [`sabotage_domain::RestartInput::paddle_counts`] — the seam between the two inputs
+//!    is not a compromise, it is the machine's own split.
+//! 3. **a moved port does not steer the gun on the opening frame.** `paddle_sel_flag`
+//!    (`$42DF`, "the paddle has driven the gun at least once") stays `0` on every band,
+//!    including the one with the port hard over, and both gun angles stay where the
+//!    restart put them (`$04`/`$04`). The reason is visible in the same data: the
+//!    calibration and the frame body's own reading are the *same* byte, so the movement
+//!    detection has nothing to move on. Arming `$42DF` needs the port to **change between
+//!    frames** — measured as a fact (a port taken from 0.60 to 0.0 between two frames sets
+//!    `$42DF`, puts the reading into `$42E1`, and starts the gun slewing `$04 → $08 → $0C`)
+//!    but not yet compared field-for-field with the domain, which is where this corpus
+//!    goes next.
 
 use crate::domain_ground_band_tests::page_of;
 use crate::domain_opening_tests::booted_machine;
-use crate::domain_tick_frame_tests::quiet_input;
+use crate::domain_tick_frame_tests::{diff_fields, quiet_input};
 use crate::{SemanticMachine, MAIN};
 use sabotage_domain::{read_paddle_value, Bcd16, DomainSnapshot, Game, RestartInput};
 
@@ -329,5 +363,204 @@ fn the_paddle_behind_the_restart_latch() {
         first.late_a,
         "port 0's count no longer normalizes away from the latch, so no band here can \
          tell the first reading from the second"
+    );
+}
+
+/// 【P138a】One opening frame, authored with a moved port and compared with the board on
+/// every axis the ledger has. Pins per band: see the module header's P138a section.
+#[test]
+fn the_opening_frame_holds_with_a_moved_paddle() {
+    /// `$42E1`/`$42E2` after the opening frame with the paddle at rest or hard over: the
+    /// restart's gun angles, unmoved. See the module header, P138a item 3.
+    const GUN_AT_RESTART: (u8, u8) = (4, 4);
+    /// `$42DE` after the opening frame: the tail leaves 1, the frame body's one call flips
+    /// it to 0 (its reading matches the byte the calibration just stored, so the move is
+    /// small, and a small move is an `EOR #$01`).
+    const PADDLE_NUM_AFTER_FRAME: u8 = 0;
+    /// `$42DF` after the opening frame on every band, port moved or not.
+    const SEL_STILL_LOW: u8 = 0;
+
+    struct OpeningBand {
+        label: &'static str,
+        port0: f64,
+        port1: f64,
+        /// The tail's two calibration counts, pinned by [`the_paddle_behind_the_restart_latch`].
+        counts: [u8; 2],
+        /// The first frame body's own count at `$4225`, read with the fused layer off.
+        third: u8,
+        /// `$42DC`/`$42DD` at the frame boundary: the calibration pair, then the frame
+        /// body's own write over index 1.
+        paddle_prev: [u8; 2],
+        /// `$42DB` at the frame boundary — the latch byte from P137a.
+        budget: u8,
+    }
+
+    let bands = [
+        OpeningBand {
+            label: "parked",
+            port0: 0.0,
+            port1: 0.0,
+            counts: [0, 0],
+            third: 0,
+            paddle_prev: [0x34, 0x34],
+            budget: 0x34,
+        },
+        OpeningBand {
+            label: "port 1 at a third",
+            port0: 0.0,
+            port1: 0.30,
+            counts: [0, 75],
+            third: 75,
+            paddle_prev: [0x34, 0x2a],
+            budget: 0x2a,
+        },
+        OpeningBand {
+            label: "port 1 at two thirds",
+            port0: 0.0,
+            port1: 0.60,
+            counts: [0, 150],
+            third: 150,
+            paddle_prev: [0x34, 0x17],
+            budget: 0x17,
+        },
+        OpeningBand {
+            label: "port 1 near the end",
+            port0: 0.0,
+            port1: 0.90,
+            counts: [0, 225],
+            third: 225,
+            paddle_prev: [0x34, 0x04],
+            budget: 0x04,
+        },
+        // The port that moves the latch is the one this frame reads, so the band where the
+        // *other* port is hard over is the one that shows the frame body is not reading it:
+        // its count stays 0 and `$42DC` keeps the calibration's $17 with nothing over it.
+        OpeningBand {
+            label: "port 0 hard over",
+            port0: 0.60,
+            port1: 0.0,
+            counts: [150, 0],
+            third: 0,
+            paddle_prev: [0x17, 0x34],
+            budget: 0x34,
+        },
+    ];
+
+    for band in &bands {
+        // ---- the board, with the fused layer on: the whole opening frame -----------
+        let mut m = booted_machine(0);
+        m.set_paddle(0, band.port0);
+        m.set_paddle(1, band.port1);
+        m.key_down(STEER_KEY);
+        assert!(
+            m.run_until(|pc| pc == LATE_ENTRY, 100_000).is_ok(),
+            "{}: the steer key never reached the late-entry header",
+            band.label
+        );
+        let pc = m.run_frame(400_000);
+        assert_eq!(
+            pc, MAIN,
+            "{}: the opening frame did not land in MAIN",
+            band.label
+        );
+        let board = m.domain_snapshot();
+        assert_eq!(
+            (board.paddle_prev, board.paddle_num, board.paddle_sel_flag),
+            (band.paddle_prev, PADDLE_NUM_AFTER_FRAME, SEL_STILL_LOW),
+            "{}: the board's own paddle state after the opening frame moved",
+            band.label
+        );
+        assert_eq!(
+            (board.desired_gun_angle, board.current_gun_angle),
+            GUN_AT_RESTART,
+            "{}: a moved port steered the gun on the opening frame",
+            band.label
+        );
+
+        // ---- the same frame, authored by the domain with the board's own counts ----
+        let game = Game::opening_after_keyloop(
+            Bcd16::ZERO,
+            RestartInput {
+                keyboard: STEER_KEY,
+                paddle_counts: band.counts,
+            },
+            sabotage_domain::GunInput {
+                paddle_count: band.third,
+                ..quiet_input()
+            },
+        );
+        let diffs = diff_fields(game.snapshot(), &board);
+        assert!(
+            diffs.is_empty(),
+            "{}: the domain authored the opening frame differently from the board: {diffs:?}",
+            band.label
+        );
+        assert_eq!(
+            game.page().page(),
+            page_of(&m).as_slice(),
+            "{}: the domain's opening page is not the board's",
+            band.label
+        );
+
+        // ---- does the number this frame was handed actually enter the model? --------
+        let perturbed = Game::opening_after_keyloop(
+            Bcd16::ZERO,
+            RestartInput {
+                keyboard: STEER_KEY,
+                paddle_counts: band.counts,
+            },
+            sabotage_domain::GunInput {
+                paddle_count: band.third.wrapping_add(0x40),
+                ..quiet_input()
+            },
+        );
+        assert_ne!(
+            perturbed.snapshot().paddle_prev[1],
+            board.paddle_prev[1],
+            "{}: a frame handed a different paddle count authored the same paddle state, \
+             so the agreement above was not this byte's witness",
+            band.label
+        );
+
+        // ---- with the fused layer off: three calls, and the third one's number -----
+        let mut d = booted_machine(0);
+        d.defuse_routines(true);
+        d.set_paddle(0, band.port0);
+        d.set_paddle(1, band.port1);
+        d.key_down(STEER_KEY);
+        let mut calls = Vec::new();
+        for _ in 0..8 {
+            if d.run_until(|pc| pc == COUNT_EXIT || pc == MAIN, 100_000)
+                .is_err()
+            {
+                break;
+            }
+            if d.cpu.pc != COUNT_EXIT {
+                break;
+            }
+            calls.push((d.cpu.x, d.cpu.y));
+            d.step();
+        }
+        assert_eq!(
+            calls,
+            vec![(0, band.counts[0]), (1, band.counts[1]), (1, band.third)],
+            "{}: the opening frame is not the pinned three read_paddle calls",
+            band.label
+        );
+    }
+
+    // Non-vacuity: the bands have to disagree with rest where the test claims they do, or
+    // "the page is the same everywhere" would be the boring reading of it.
+    let parked = &bands[0];
+    for band in bands.iter().skip(1) {
+        assert_ne!(
+            band.paddle_prev, parked.paddle_prev,
+            "{}: this band's paddle state is identical to rest, so it proves nothing",
+            band.label
+        );
+    }
+    assert_ne!(
+        bands[1].budget, bands[4].budget,
+        "the two ports stopped being distinguishable by the drop budget"
     );
 }
