@@ -1,0 +1,21 @@
+# P5b92 checksums（入库件 sha256 ＋ input: 钉外部输入 sha256；由 evidence/p92_runs.sh ⑦ 步生成）
+e22759a230208817e50a579db1fb8a4c554a0f93b040e6d6f16630cf4bcdb082  tools/p92_bit5_intervene.js
+3897938c4338a61ab327cfdd448e0bb8dece8eaf1349f652cc0181c3e7c9cfac  evidence/p92_int_check.py
+2da96ac8d52fd34a8aee44ad3c6a65dba2823b7b93eacc1de8a73b1d9b04c048  evidence/p92_battery.py
+6901caa907fc638604cd39373c6a93dc10edd40df66a35be683669df3f86528b  evidence/p92_runs.sh
+3ba2ba04b12d62e9edee227f497be545a99d7ca438c119efa63e229477820d96  evidence/p92_caseset.txt
+e038f2f78e164cdd2b20cbc1245519c051c0356aa83833429da73ab6c4d8bf55  evidence/p5b92_bit5_intervene.md
+9f10a40b9c929d0a3b6dd5570b869bfc5d305ef44924142fd9f511a03e5242aa  evidence/p92_check_out.txt
+6f4b215851ccb9e987ec4c62e7459024c8ff9803e4c39a8fe42428de771987e6  evidence/p92_battery_out.txt
+input: 42c633e4d96260e2d47afd8ae9ce59dace4359aada270dd27b5a22a2bd6e3831  tapes/tape_advL4.json（观测带原件；换带＝换读数，判据 C9 逐条现算）
+input: c8135e41fff8ec13d00572d2bd6643c6a22f2d1bbe153e322cffb81356386d96  tapes/tape_fuzz_long.json（观测带原件；换带＝换读数，判据 C9 逐条现算）
+input: ae61430c6f71397c6cc7873ee19bc97664b7a3b0be99c0fc68858f2d107b2230  A_base_tape_fuzz_long_f2600.jsonl（A 档原始事件流，现产流不入库；②步 A/B 两跑逐字节相同可复算；行内不带输出目录路径）
+input: 85ac3c306687ad1b65ae21a59d8b30b01dc42a1def4f612e036400a9ac686e12  A_ctrl_tape_fuzz_long_f2600_s6a547.jsonl（A 档原始事件流，现产流不入库；②步 A/B 两跑逐字节相同可复算；行内不带输出目录路径）
+input: 140c92affab7a46475905816d82de48e1930b49c487c8fd442309b3124a75587  A_int_clrb5_tape_fuzz_long_f2600_s6a547.jsonl（A 档原始事件流，现产流不入库；②步 A/B 两跑逐字节相同可复算；行内不带输出目录路径）
+input: 5cdff68837e9852ef6984fd4e156cde9b316bfbc05007c3d73602e124545314b  A_ctrl_tape_fuzz_long_f2600_s0a116.jsonl（A 档原始事件流，现产流不入库；②步 A/B 两跑逐字节相同可复算；行内不带输出目录路径）
+input: 0e6330122a73566e7bfa8ec8d9a45b0e99324ae4d80d62b410160ba892625358  A_int_setb5_tape_fuzz_long_f2600_s0a116.jsonl（A 档原始事件流，现产流不入库；②步 A/B 两跑逐字节相同可复算；行内不带输出目录路径）
+input: d46e5b2ef35296b9ef4a83d2560751ab11701c417e3b0cd5134ab7304b1add76  A_base_tape_advL4_f4200.jsonl（A 档原始事件流，现产流不入库；②步 A/B 两跑逐字节相同可复算；行内不带输出目录路径）
+input: 98c703fe28c5121664d618793f0e12917d64e464ad30526e03450d072d581fc7  A_ctrl_tape_advL4_f4200_s6a642.jsonl（A 档原始事件流，现产流不入库；②步 A/B 两跑逐字节相同可复算；行内不带输出目录路径）
+input: 3e3862ad3676c37300c2364d991151892b9b335d0bc08a7606cbb9f718b96cae  A_int_clrb5_tape_advL4_f4200_s6a642.jsonl（A 档原始事件流，现产流不入库；②步 A/B 两跑逐字节相同可复算；行内不带输出目录路径）
+input: e0ab7d56a1ab6b93e5f6f2c2b590255b8fa07d472b41e014cb4022611cde9620  A_ctrl_tape_advL4_f4200_s0a116.jsonl（A 档原始事件流，现产流不入库；②步 A/B 两跑逐字节相同可复算；行内不带输出目录路径）
+input: 1c5ce28150c6af8e583b82714826351b15f42d0a10a61e4e07fbd92fe90436c6  A_int_setb5_tape_advL4_f4200_s0a116.jsonl（A 档原始事件流，现产流不入库；②步 A/B 两跑逐字节相同可复算；行内不带输出目录路径）

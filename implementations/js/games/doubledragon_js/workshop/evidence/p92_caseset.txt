@@ -1,0 +1,13 @@
+# P5b92 跑名册：一行一个跑，列＝带 帧预算 模式 op 槽 门读序号
+# base＝不干预的对照基准；ctrl＝钩子照挂、把原值写回原处（机制中性）；int＝真翻一位
+# 槽与门读序号都取自同带同预算 base 的读数（判据 C2/C3 会独立复核落点）
+tape_fuzz_long 2600 base - - -
+tape_fuzz_long 2600 ctrl - 6 547
+tape_fuzz_long 2600 int clrb5 6 547
+tape_fuzz_long 2600 ctrl - 0 116
+tape_fuzz_long 2600 int setb5 0 116
+tape_advL4 4200 base - - -
+tape_advL4 4200 ctrl - 6 642
+tape_advL4 4200 int clrb5 6 642
+tape_advL4 4200 ctrl - 0 116
+tape_advL4 4200 int setb5 0 116
