@@ -1,0 +1,19 @@
+# P5b94 checksums（入库件 sha256 ＋ input: 钉外部输入 sha256；由 evidence/p94_runs.sh ⑦ 步生成）
+dcc7854b654b1c0a18227cd1524188cb398197127bbbef5d9cb36e5af5ac6306  tools/p94_gate3c_ledger.js
+97345ece8d70f12759b939b688ce4d36facb9ddacd732a9ef109a61e2a1021c8  evidence/p94_ledger_check.py
+650443e4a9a3005da41c35720e2a403bf8560d1c2c022fcb83b00a2ed3a97875  evidence/p94_battery.py
+1663fd5ea495f5ccff5bc296d2553b8db9cc52ccf4b7a75bb1d93ca85d9c2ccf  evidence/p94_runs.sh
+6c6f993c8a8388cd106638b93c96f6f6b9183d85649e91069d5661ecd5102f89  evidence/p94_caseset.txt
+f5589d553619a1ee3d50c5faa0e892b9f811d25e09d3f8b0b3137f74054e604c  evidence/p5b94_gate3c_writers.md
+aa21dcf6af967794570981737e6ead93e6023793a711a6976a2b252372b6e2e7  evidence/p94_check_out.txt
+8b314b94de64fa09aac0c42ef39b7e1818cfdd0e7ede9582485b89d23311549e  evidence/p94_battery_out.txt
+input: 42c633e4d96260e2d47afd8ae9ce59dace4359aada270dd27b5a22a2bd6e3831  tapes/tape_advL4.json（观测带原件；换带＝换读数，判据 C10 逐条现算）
+input: c8135e41fff8ec13d00572d2bd6643c6a22f2d1bbe153e322cffb81356386d96  tapes/tape_fuzz_long.json（观测带原件；换带＝换读数，判据 C10 逐条现算）
+input: 2e884f0a7adb9d415b317e5ce16238e885dd445aad450ba21ec80bb5e45eb979  A_base_tape_fuzz_long_f2600.jsonl（A 档写手账原始流，现产流不入库；②步 A/B 两跑逐字节相同可复算；行内不带输出目录路径）
+input: e1e855168dfb504ee2b935c628ffe5ec305da7834962976e424e8917fab517ee  A_base_tape_advL4_f4200.jsonl（A 档写手账原始流，现产流不入库；②步 A/B 两跑逐字节相同可复算；行内不带输出目录路径）
+input: 18b73cbef1b53aeceb5501578be7914d1d35e8d65d7268c25d888fa9d3f49137  A_int_setb5_tape_fuzz_long_f2600_s0a577.jsonl（A 档写手账原始流，现产流不入库；②步 A/B 两跑逐字节相同可复算；行内不带输出目录路径）
+input: d92755d12aaedbf117756156f81a81ce39fee64888158961b6f816f85e2f2740  A_int_clrb5_tape_fuzz_long_f2600_s6a547.jsonl（A 档写手账原始流，现产流不入库；②步 A/B 两跑逐字节相同可复算；行内不带输出目录路径）
+input: 6a6cd686d189920b044ff484505d2f9fbc9076428e5270383c6eaeec58fe4788  A_int_setb5_tape_advL4_f4200_s0a636.jsonl（A 档写手账原始流，现产流不入库；②步 A/B 两跑逐字节相同可复算；行内不带输出目录路径）
+input: b09ee215065ea65f23e93e23c63e0e4cec10ff3f2206be94b33da47bf6dba83b  A_ctrl_setb5_tape_fuzz_long_f2600_s0a577.jsonl（A 档写手账原始流，现产流不入库；②步 A/B 两跑逐字节相同可复算；行内不带输出目录路径）
+input: c5c68e5353917e82fec086737c7f50ae6c2a532b5483c5eff0147e4945e48f6c  A_base_tape_fuzz_long_f2600.jsonl（②b 现跑的 P5b93 base 流＝判据 C11 跨批证人；行内不带输出目录路径）
+input: 444874cb110ff67cd3f2c3d3b729caa3cff85211fbc103b26c46c5c3e41ea538  A_base_tape_advL4_f4200.jsonl（②b 现跑的 P5b93 base 流＝判据 C11 跨批证人；行内不带输出目录路径）

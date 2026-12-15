@@ -1,0 +1,9 @@
+# P5b94 跑名册：每行＝带 帧预算 模式 op 槽 门读序号（base 行后三列用 - 占位）
+# 六条流＝两条带各一条 base＋一组正反干预（setb5 反挡/clrb5 正放）＋一条 ctrl 机制对照。
+# 落点沿用 P5b92／P5b93 已发表案例，保持跨批同点，判据 C11 才能拿已发表的门读读数当证人。
+tape_fuzz_long 2600 base - - -
+tape_advL4 4200 base - - -
+tape_fuzz_long 2600 int setb5 0 577
+tape_fuzz_long 2600 int clrb5 6 547
+tape_advL4 4200 int setb5 0 636
+tape_fuzz_long 2600 ctrl setb5 0 577

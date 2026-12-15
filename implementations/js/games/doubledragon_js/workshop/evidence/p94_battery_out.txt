@@ -1,0 +1,18 @@
+[P5b94 电池] 格子=16 流=6
+[BASE] BA01 BASE 宿主=无变异 预期=无红 实得=｜不变异：整份判据必须 FAIL=0
+[CAUGHT] BA02 CAUGHT 宿主=A_base_tape_advL4_f4200.jsonl 预期=C2,C3,C5 实得=C2,C3,C5｜删一笔（宿主选 advL4 base：那组没有 ctrl，中性对照不被顺带打断）→Σ站.n≠事件数(C2)＋Σ通道B≠事件数(C3)＋该站位移计数≠重算(C5)
+[CAUGHT] BA03 CAUGHT 宿主=A_base_tape_advL4_f4200.jsonl 预期=C4 实得=C4｜伪造 ea（0x3F 写成 0x3E）→通道C 重算不等＋slot 与 ea 不再是同一字节(C4)；该站两字节都是同值 0x81->0x81，链与转移不受影响，故只该红 C4
+[CAUGHT] BA04 CAUGHT 宿主=A_base_tape_advL4_f4200.jsonl 预期=C5 实得=C5｜篡 trans 计数→该站转移矩阵重算不等(C5)
+[CAUGHT] BA05 CAUGHT 宿主=A_base_tape_advL4_f4200.jsonl 预期=C2 实得=C2｜unresolved=1→busTotal≠events+unresolved(C2)
+[CAUGHT] BA06 CAUGHT 宿主=A_base_tape_advL4_f4200.jsonl 预期=C5 实得=C5｜抹掉 bit5 置位站的 b5 读数→该站 Σb5≠n 且逐键对不上(C5)；写手集合另有一格 BA16
+[CAUGHT] BA16 CAUGHT 宿主=A_base_tape_advL4_f4200.jsonl 预期=C7 实得=C7｜抹掉登记的 bit5 置位站清单→事件重算的写手集合不等于登记(C7)
+[CAUGHT] BA07 CAUGHT 宿主=A_int_setb5_tape_fuzz_long_f2600_s0a577.jsonl 预期=C11,C8 实得=C11,C8｜iv.after 差两位→异或≠0x20(C8)；setb5 流没有链断裂，故不带红 C6
+[CAUGHT] BA08 CAUGHT 宿主=A_int_clrb5_tape_fuzz_long_f2600_s6a547.jsonl 预期=C11,C6,C8 实得=C11,C6,C8｜clrb5 流上同样伪造→链断裂不再能被干预解释(C6)＋异或≠0x20(C8)
+[CAUGHT] BA09 CAUGHT 宿主=A_int_clrb5_tape_fuzz_long_f2600_s6a547.jsonl 预期=C8 实得=C8｜篡 postWindow→重算≠登记(C8)
+[CAUGHT] BA10 CAUGHT 宿主=A_base_tape_fuzz_long_f2600.jsonl 预期=C10 实得=C10｜篡 srcSha256→带原件现算 sha 不等(C10)
+[CAUGHT] BA11 CAUGHT 宿主=A_base_tape_advL4_f4200.jsonl 预期=C1 实得=C1｜别名站标成 inRoster→别名族归属标志应为 (0,1)(C1)
+[CAUGHT] BA12 CAUGHT 宿主=A_base_tape_advL4_f4200.jsonl 预期=C6 实得=C6｜篡 firstByByte.f→与事件重算不符(C6)；宿主选 advL4 base（那组没有 ctrl，不连带打断中性对照）
+[CAUGHT] BA13 CAUGHT 宿主=A_ctrl_setb5_tape_fuzz_long_f2600_s0a577.jsonl 预期=C8 实得=C8｜ctrl 多一笔同值写（汇总同步补账）→只有「ctrl 与同组 base 逐条相同」这条能看见(C8)
+[REGISTER] BA14 REGISTER 宿主=A_base_tape_advL4_f4200.jsonl 预期=无红 实得=｜改 callers 计数→判据不读它；调用者归属由 P5b47／P5b53 与 P5b93 的 caller 读数负责｜报告逐字节不变
+[VACUOUS] BA15 VACUOUS 宿主=A_base_tape_advL4_f4200.jsonl 预期=无红 实得=｜改 perSite.f1→整份报告应逐字节不变（站级末写帧不作证人）｜报告逐字节不变
+[总计] BASE 1 CAUGHT 13 REGISTER 1 VACUOUS 1 THROW 0 BAD 0

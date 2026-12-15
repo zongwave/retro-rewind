@@ -1,0 +1,8 @@
+[P5b94 判据] 流数=6 组数=2
+  C9 跨带一致：tape_advL4|4200、tape_fuzz_long|2600 的 bit5 置/清=ph$188aa/ph$188b8,ph$1d7fb bit7 置/清=ph$188aa,ph$192f9,ph$19609,ph$1ef69/ph$08ac1,ph$188b8,ph$18f1d,ph$1d7fb 运行期 bit5 落点字节=0x42（含 boot 清块则=0x3c,0x3d,0x3e,0x3f,0x40,0x41,0x42）各带相同
+  ★C11 tape_advL4 门读 6650 条：帧前值命中 6636 同帧有写（帧内次序不定）命中 14 失配 0
+      C11 int_setb5_tape_advL4_f4200_s0a636.jsonl 干预 f3570 之后该槽门读 315 条（帧前值 314 同帧 1）；干预落地后该字节还有人写 0 笔
+  ★C11 tape_fuzz_long 门读 4585 条：帧前值命中 4573 同帧有写（帧内次序不定）命中 12 失配 0
+      C11 int_clrb5_tape_fuzz_long_f2600_s6a547.jsonl 干预 f2159 之后该槽门读 109 条（帧前值 101 同帧 8）；干预落地后该字节还有人写 8 笔
+      C11 int_setb5_tape_fuzz_long_f2600_s0a577.jsonl 干预 f2259 之后该槽门读 79 条（帧前值 78 同帧 1）；干预落地后该字节还有人写 0 笔
+[总计] FAIL=0 OBS=0 流数=6 组数=2
