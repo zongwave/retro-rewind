@@ -16,6 +16,7 @@ export interface RecordOpts {
   parkKey?: string;                     // 在 parkPC 注入的键（默认 'N'）
   verbose?: boolean;                    // 每 5 帧打印一行
   hiresEvery?: number;                  // 每 N 帧带 hires 哈希（0=不带）
+  onFrame?: (f: number) => void;        // 每帧回调（hires 落盘等旁路）
 }
 
 const KEY: Record<string, number> = {
@@ -44,6 +45,7 @@ export function recordFrames(opts: RecordOpts): Record<string, any>[] {
     const s: any = { f: frame };
     if (opts.hiresEvery && frame % opts.hiresEvery === 0) s.h = sys.hiresHash();
     snaps.push(s);
+    if (opts.onFrame) opts.onFrame(frame);
     if (verbose && frame % 5 === 0) console.log(JSON.stringify({ ...s, _state: "frame" + frame }));
     frame++;
     return frame >= frames;

@@ -21,24 +21,28 @@ const DSK = arg("--dsk", "") || process.env.SWASHBUCKLER_DSK || "";
 
 /** 推进机器直到确认进入实战：'N' 离开 $1B49，沿途喂键，直到在任意处观察到 DE=$FF ∧ C2=3。 */
 async function waitGameplay(sys: any, maxCycles: number): Promise<boolean> {
-  let injected = false;
+  // $1B49 = "PRESS ANY KEY" 死等（此时回合变量 DE/C2 可能已就绪）：必须先按一键离开，
+  // 否则永远等不到帧界（$0A8F/$0C16）。
+  sys.io.keyDown(0xce); sys.io.keyUp();
   const start = sys.cpu.getCycles();
   let found = false;
-  const onI = (c: any) => {
-    const pc = c.getPC();
-    if (pc === 0x1b49 && !injected) { sys.io.keyUp(); sys.io.keyDown(0xce); injected = true; return; }
+  const onI = () => {
+    const parked = sys.cpu.getPC() === 0x1b49 || sys.cpu.getPC() === 0x1b4c;
+    if (parked) { sys.io.keyDown(0xce); sys.io.keyUp(); return false; }
     if (sys.latch(0x9de) === 0xff && sys.latch(0x9c2) === 3) { found = true; return true; }
     return false;
   };
   let g = 0;
-  while (!found && (sys.cpu.getCycles() - start) < maxCycles && g++ < 200000) {
+  while (!found && (sys.cpu.getCycles() - start) < maxCycles && g++ < 300000) {
     sys.cpu.stepCyclesDebug(2_000_000, onI);
   }
-  console.error("waitGameplay: found=" + found + " cyc=" + (sys.cpu.getCycles() - start) + " injected=" + injected);
+  console.error("waitGameplay: found=" + found + " cyc=" + (sys.cpu.getCycles() - start));
   return found;
 }
 const PROBE_CYCLES = parseInt(arg("--probe-cycles", "0"), 10);   // 探针模式：固定 cycle 窗口统计出帧
 const BOUNDARY = parseInt(arg("--boundary", "0c16"), 16);        // 帧界（$0A8F 页交换=可见帧 / $0C16 轮询）
+const HIRES_DUMP = parseInt(arg("--hires-dump", "0"), 10);  // 按帧界把整页 $2000-$3FFF 落盘
+const MEM_DUMP = arg("--dump-mem", "");             // 首帧导全内存 $0000-$BFFF
 
 async function main() {
   if (!DSK) { console.error("请给盘：SWASHBUCKLER_DSK=... 或 --dsk ..."); process.exit(2); }
@@ -75,9 +79,24 @@ async function main() {
   }
 
   if (!(await waitGameplay(sys, 80_000_000))) { console.error("未能进入实战"); process.exit(4); }
+  let hdN = 0, memDone = false;
+  const onHires = (f: number) => {
+    if (MEM_DUMP && !memDone) {
+      const m = new Uint8Array(0xc000);
+      for (let a = 0; a < 0xc000; a++) m[a] = latch(a);
+      fs.writeFileSync(MEM_DUMP, Buffer.from(m));
+      memDone = true;
+    }
+    if (HIRES_DUMP > 0 && hdN < HIRES_DUMP) {
+      const out = new Uint8Array(8192);
+      for (let a = 0x2000; a < 0x4000; a++) out[a - 0x2000] = latch(a);
+      fs.writeFileSync(OUT + ".hires_f" + f + ".bin", Buffer.from(out));
+      hdN++;
+    }
+  };
   const snaps = recordFrames({
     sys, frames: FRAMES, tape, boundaryPC: BOUNDARY || 0x0a8f, parkPC: 0, parkKey: "N",
-    verbose: SHOW, hiresEvery: 7,
+    verbose: SHOW, hiresEvery: 7, onFrame: (f_: number) => onHires(f_),
   });
   if (!snaps.length) { console.error("0 帧 —— 检查 $1B49 之后是否进入实战"); process.exit(4); }
   // 语义字段读取（与 js/game.js world.z 同名——对拍时逐字段相等）
