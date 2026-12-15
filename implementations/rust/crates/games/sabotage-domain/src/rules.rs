@@ -13,9 +13,15 @@ use crate::entities::{Bomb, Flier, Para, Shrapnel};
 use crate::score::Bcd16;
 use crate::state::{DomainSnapshot, FLIER_SLOTS, PARA_SLOTS};
 
-/// `$440D`: paratrooper drop probability per difficulty (`/256`).
+/// `$440D`: paratrooper drop probability per difficulty (`/256`), 6 entries for
+/// difficulty 0..5. The table lives in post-boot RAM and the values come from the
+/// sparse RAM image in `sabotage-semantic/src/data.rs`. This is the **one** copy:
+/// both writers — the late entry in [`crate::updates`] and the restart pass in
+/// [`crate::restart`] — read it from here, because two copies of a ROM table are two
+/// chances to disagree with the board.
 pub const PARA_THRESHOLDS: [u8; 6] = [0x50, 0x78, 0xa0, 0xc8, 0xe6, 0xfe];
-/// `$4413`: flier creation probability per difficulty (`/256`).
+/// `$4413`: flier creation probability per difficulty (`/256`), 6 entries. Same
+/// single-copy rule as [`PARA_THRESHOLDS`].
 pub const FLIER_THRESHOLDS: [u8; 6] = [0x40, 0x64, 0x90, 0xae, 0xd6, 0xfe];
 /// `$6277`: minimum flier row per difficulty.
 pub const FLIER_ROWS: [u8; 6] = [0x04, 0x12, 0x20, 0x2e, 0x3c, 0x4a];

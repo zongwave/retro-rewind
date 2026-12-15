@@ -99,6 +99,14 @@ const DIFFICULTY_BYTE: u16 = 0x42e0;
 /// `$40C9` — is not even looked at. Together with [`BOMB_DROP_BUDGET`] this is the second of the
 /// two inputs that decide whether a release is possible, and until now no band read it at all.
 const DELAY_COUNTER: u16 = 0x42d9;
+/// 【P132a】The **runtime copies** of the two difficulty tables: `$42ED` carries the paratrooper
+/// drop threshold, `$42EE` the flier-create one, and the late entry loads both from the ROM
+/// tables at `$440D` / `$4413` at the *new* difficulty. They are what a raised difficulty leaves
+/// behind where the harness cannot reach, so a ride that finally rises reads them to say which
+/// table entry the board actually loaded.
+const PARA_DROP_THRESHOLD: u16 = 0x42ed;
+/// 【P132a】See [`PARA_DROP_THRESHOLD`].
+const FLIER_CREATE_THRESHOLD: u16 = 0x42ee;
 /// The idle marker the rollover parks (`$6C9D-$6C9F`).
 const IDLE: u8 = 0xff;
 /// [`sabotage_domain::SOUND_BOMBER_ROAR`], spelled out here so the transcription
@@ -955,6 +963,23 @@ struct PerturbedRide {
     /// late entry that raises the difficulty. So this number and `difficulty_max` are supposed
     /// to move together, and the pair is a law rather than a pin.
     release_gate_boundaries: u32,
+    /// 【P132a】Boundaries where the harness handed **both sides** an empty drop budget — the
+    /// count of the lever, kept apart from every reading the lever is supposed to explain.
+    budgets_poked: u32,
+    /// 【P132a】Boundaries where `$42DA` read zero on a boundary whose **previous** boundary had
+    /// been phase-poked: the game took the wave back. [`PerturbedRide::phase_clears`] cannot see
+    /// this, because it only counts runs that started unpoked and here the run is the harness's
+    /// own — while inside a frame only the bomber reset writes that zero (warm init apart).
+    forced_phase_cleared: u32,
+    /// 【P132a】Frame of the first such clear (`0` = never). First-ness is what the batch is about,
+    /// so it is kept rather than folded into a count.
+    first_clear_frame: u32,
+    /// 【P132a】Frame of the first boundary that read a nonzero difficulty (`0` = never). Restarts
+    /// re-zero the byte, so this is the ride's **first** rise, not its last.
+    first_rise_frame: u32,
+    /// 【P132a】The two threshold bytes the machine held at that first rise boundary — the table
+    /// entry the late entry loaded (`None` for a ride that never rose).
+    thresholds_at_rise: Option<(u8, u8)>,
     /// 【P129a】The highest difficulty `$42E0` the ride ever saw, on **any** boundary. The late
     /// entry that raises it is reachable only through the bomber reset, so this is the ride's
     /// coverage claim about itself: 0 means the whole corpus was measured at difficulty zero.
@@ -1172,6 +1197,22 @@ struct Band {
     /// harness still never touches a gate byte; it hands the world a wave and lets the rules
     /// decide what the gates say. Model side: [`sabotage_domain::Game::park_bomber_phase`].
     phase: bool,
+    /// 【P132a】Hand the wave an **empty drop budget** (`$42DB` ← 0 on both sides) for as long as
+    /// the game still sits at difficulty 0, and drop *every* poke the moment it does not.
+    ///
+    /// Why this lever and why self-terminating: 【P131a】 proved the bomber reset is unreachable
+    /// because the budget never empties — 33,869 ridden boundaries, none of them armed empty —
+    /// so nothing in this file has ever watched the reset run, watched the game take back its own
+    /// `$42DA`, or read a difficulty above 0. Emptying the budget is the only way in. But a band
+    /// that pokes forever measures only itself, so the poke is gated on the game's own `$42E0`:
+    /// the first frame that raises the difficulty ends the perturbation, and every boundary after
+    /// it is as unforced as a quiet band's — the phase byte included, which is the only reason the
+    /// down-edge the reset writes is visible from a boundary at all.
+    ///
+    /// A restart zeroes `$42E0`, so the lever re-arms once per life. That is the same question put
+    /// to each life, not a second helping of the same poke. Model side:
+    /// [`sabotage_domain::Game::park_bomb_drop_budget`].
+    poke_until_first_rise: bool,
 }
 
 /// Lives to play through, as `(cap, floor)` per life. The floors sit just under the
@@ -1322,6 +1363,7 @@ const BAND_8ACE: Band = Band {
     lives: &LIFE_CAPS_8ACE,
     floors: RIDE_FLOORS_8ACE,
     phase: false,
+    poke_until_first_rise: false,
 };
 const BAND_291B: Band = Band {
     seed: 0x291B,
@@ -1329,6 +1371,7 @@ const BAND_291B: Band = Band {
     lives: &[(12_000, 4_000), (60_000, 2_500), (60_000, 2_500)],
     floors: RIDE_FLOORS_291B,
     phase: false,
+    poke_until_first_rise: false,
 };
 
 /// 【P125a】The same two worlds played by the **worse player** (tuning-ledger row 0: cadence
@@ -1341,6 +1384,7 @@ const BAND_8ACE_SPRAY: Band = Band {
     lives: &LIFE_CAPS_SPRAY_8ACE,
     floors: spray_floors(SPRAY_FLOORS_REACHED),
     phase: false,
+    poke_until_first_rise: false,
 };
 const BAND_291B_SPRAY: Band = Band {
     seed: 0x291B,
@@ -1348,6 +1392,7 @@ const BAND_291B_SPRAY: Band = Band {
     lives: &LIFE_CAPS_SPRAY_291B,
     floors: spray_floors(SPRAY_FLOORS_REACHED),
     phase: false,
+    poke_until_first_rise: false,
 };
 
 /// 【P126a】The lever on, the shipped policy, one world each. Eight lives because a live
@@ -1361,6 +1406,7 @@ const BAND_BOMBER_8ACE: Band = Band {
     lives: &LIFE_CAPS_BOMBER_8ACE,
     floors: RIDE_FLOORS_BOMBER_8ACE,
     phase: true,
+    poke_until_first_rise: false,
 };
 const BAND_BOMBER_291B: Band = Band {
     seed: 0x291B,
@@ -1368,7 +1414,34 @@ const BAND_BOMBER_291B: Band = Band {
     lives: &LIFE_CAPS_BOMBER_291B,
     floors: RIDE_FLOORS_BOMBER_291B,
     phase: true,
+    poke_until_first_rise: false,
 };
+
+/// 【P132a】The band that asks the reset to run: the phase lever **and** an empty drop budget,
+/// both handed to both sides only while the game is still at difficulty 0. Lives and floors are
+/// deliberately wide here — this band's shape is what the batch goes on to measure, and a floor
+/// written before the measurement would be a floor written to match the answer.
+const BAND_RELEASE_8ACE: Band = Band {
+    seed: 0x8ACE,
+    policy: BotPolicy::Cadenced,
+    lives: &LIFE_CAPS_RELEASE_8ACE,
+    floors: RIDE_FLOORS_RELEASE_8ACE,
+    phase: true,
+    poke_until_first_rise: true,
+};
+
+/// 【measured · P132a】The census this ride actually fired: 0 / 0 / 0 / 0 / 6,106 / 1,018 /
+/// 0 / 0 / 3,054 / 0 — only the four branches whose gates need a busy world's absence. That is
+/// not a regression but the point: once the reset has fired the world has no bomber in it again
+/// inside a life (see [`an_empty_drop_budget_opens_the_bomber_reset_on_the_board`]), so the seven
+/// progress-door branches the phase band opens stay shut here. Floors are the measured shape minus
+/// a margin, so a ride that stops covering the quiet branches goes red.
+const RIDE_FLOORS_RELEASE_8ACE: [(usize, u32); N_TARGETS] =
+    spray_floors([(4, 6_000), (5, 1_000), (8, 3_000)]);
+
+/// 【measured · P132a】Three lives of **3,568 / 3,531 / 3,436** frames. The floors sit a little
+/// under each; the caps are the file's usual "this life has to end" bound.
+const LIFE_CAPS_RELEASE_8ACE: [(u32, u32); 3] = [(12_000, 3_400), (60_000, 3_400), (60_000, 3_300)];
 
 /// 【measured then pinned】Life lengths under a forced wave: 430 / 1,207 / 574 / 1,035 /
 /// 553 / 511 / 364 / 868 on 0x8ACE, 1,099 / 427 / 532 / 385 / 280 / 427 / 553 / 703 on
@@ -1606,6 +1679,7 @@ fn perturbed_pair_ride(band: &Band, mispark: bool) -> PerturbedRide {
             &mut tap,
             seed,
             band.phase,
+            band.poke_until_first_rise,
             mispark,
             frame,
             cap,
@@ -1642,6 +1716,7 @@ fn perturb_one_life(
     tap: &mut dyn RideTap,
     seed: u16,
     phase: bool,
+    until_first_rise: bool,
     mispark: bool,
     mut frame: u32,
     cap: u32,
@@ -1653,13 +1728,20 @@ fn perturb_one_life(
     // interrupts is never claimed as a wave length.
     let mut run = 0u32;
     let mut run_min = 0xFFu8;
+    // 【P132a】Whether the previous boundary was a phase-poked one (see the clear counter).
+    let mut poked_before = false;
     loop {
         assert!(
             frame - opened < cap,
             "seed {seed:#06x}: the ride never died within {cap} frames of the boundary at \
              {opened}"
         );
-        let poked = phase && frame - opened > WARMUP_FRAMES;
+        let forcing = phase && frame - opened > WARMUP_FRAMES;
+        // 【P132a】The self-terminating half of the budget lever: every poke this boundary would
+        // make is gated on the game still sitting at difficulty 0, so the first frame that raises
+        // the difficulty ends the perturbation and the rest of the ride is unforced.
+        let still_zero = !until_first_rise || m.peek(DIFFICULTY_BYTE) == 0;
+        let poked = forcing && still_zero;
         if poked {
             // The one byte the game's own wave dispatch writes at `$4118-$411D`. Both sides
             // get it at the same boundary; the two gate bytes stay untouched (they are what
@@ -1667,6 +1749,14 @@ fn perturb_one_life(
             m.poke(BOMBER_PHASE, 1);
             game.park_bomber_phase(1);
             out.phases_poked += 1;
+        }
+        if until_first_rise && forcing && still_zero {
+            // 【P132a】The empty quota: the byte the bomber gate reads before it will fall through
+            // to the reset. Both sides get it, so the reset — if it comes — comes because the
+            // gate let the frame through, not because one side was left holding a different byte.
+            m.poke(BOMB_DROP_BUDGET, 0);
+            game.park_bomb_drop_budget(0);
+            out.budgets_poked += 1;
         }
         let gate = gates(m);
         out.difficulty_max = out.difficulty_max.max(m.peek(DIFFICULTY_BYTE));
@@ -1689,6 +1779,22 @@ fn perturb_one_life(
         }
         if delay == 0 && budget == 0 && phase_byte != 0 {
             out.release_gate_boundaries += 1;
+        }
+        // 【P132a】The two readings the release band exists to produce. The clear is keyed on the
+        // *previous* boundary having been poked: this ride's latch is the harness's, so the run
+        // tracking below cannot see it end, and the only writer of that zero inside a frame is
+        // the bomber reset.
+        if poked_before && phase_byte == 0 {
+            out.forced_phase_cleared += 1;
+            if out.first_clear_frame == 0 {
+                out.first_clear_frame = frame;
+            }
+        }
+        poked_before = poked;
+        if m.peek(DIFFICULTY_BYTE) != 0 && out.first_rise_frame == 0 {
+            out.first_rise_frame = frame;
+            out.thresholds_at_rise =
+                Some((m.peek(PARA_DROP_THRESHOLD), m.peek(FLIER_CREATE_THRESHOLD)));
         }
         if !poked {
             if phase_byte != 0 {
@@ -2578,7 +2684,12 @@ fn a_self_earned_phase_is_a_latch_that_never_releases() {
 /// paddle line reads discharged on the first sample and the domain inherits whatever its input model
 /// says; nothing here was measured against hardware. And no band in this file has ever *opened* the
 /// gate — the difficulty law at the end of the loop is written for the first ride that does, and is
-/// right now unexercised.
+/// right now unexercised **on these four bands**.
+///
+/// 【P132a 补充】It has since been put to a ride: the release band handed both sides an empty
+/// budget, three boundaries carried the conjunction, and the difficulty rose to 1 — see
+/// `an_empty_drop_budget_opens_the_bomber_reset_on_the_board`. So the law is no longer unexercised,
+/// and the masking exception (a reset landing in a life's last frame) still is.
 #[test]
 fn the_bomber_reset_is_locked_by_the_drop_budget_not_by_the_delay() {
     /// What the wave flip arms the budget with at difficulty 0: `(difficulty + 1) * 4`.
@@ -2659,3 +2770,264 @@ fn the_bomber_reset_is_locked_by_the_drop_budget_not_by_the_delay() {
         }
     }
 }
+
+/// 【P132a】The budget seam is a parking place too: handing a session an empty drop quota moves
+/// exactly one field of the snapshot and paints nothing. Same discipline as
+/// [`sabotage_domain::Game::park_bomber_phase`]'s and [`sabotage_domain::Game::park_sound_pair`]'s
+/// witnesses — if a park reached past the byte it names, the band below could smuggle a change
+/// into a frame and the reset finding would be about the seam rather than about the game.
+#[test]
+fn parking_the_drop_budget_moves_exactly_one_field() {
+    let parked = domain_opening_seeded(Bcd16::new(0x34, 0x12), 0x8ACE);
+    let control = domain_opening_seeded(Bcd16::new(0x34, 0x12), 0x8ACE);
+    assert_eq!(
+        diff_fields(parked.snapshot(), control.snapshot()),
+        Vec::<String>::new(),
+        "two openings on one seed must start identical, or the diff below proves nothing"
+    );
+    let mut parked = parked;
+    parked.park_bomb_drop_budget(0);
+    let diffs = diff_fields(parked.snapshot(), control.snapshot());
+    assert_eq!(
+        diffs.len(),
+        1,
+        "parking $42DB moved {diffs:?} — it is supposed to move one field"
+    );
+    assert!(
+        diffs[0].starts_with("bomb_drop_counter"),
+        "the one field a budget park moved should be bomb_drop_counter: {diffs:?}"
+    );
+    assert_eq!(
+        parked.page().page(),
+        control.page().page(),
+        "handing a session a drop quota painted a page it had not drawn"
+    );
+}
+
+/// ★The release chain exists in the model alone — no board, no bot, nothing but the frame head
+/// and a byte handed to it. Two domain sessions on one seed, both handed `$42DA = 1` at every
+/// boundary; only one is also handed an **empty** drop budget `$42DB` (while it still sits at
+/// difficulty 0, the same self-terminating rule the board band uses).
+///
+/// The parked one has its phase byte taken back **in the first frame body** — there is no
+/// half-frame of an armed wave at all — and the same frame body leaves difficulty 1 and both
+/// threshold bytes at table entry 1. The control never has its byte taken back and never leaves
+/// difficulty 0, and it structurally cannot: the bomber gate at `$40BF` falls through to the reset
+/// only when the budget reads zero.
+///
+/// Why this needs to be said without a board: 【P131a】 could only report that the gate was never
+/// *permitted*. This is the other half — given permission, the domain runs the same reset the
+/// listing describes, and the two numbers it leaves behind are the ROM tables' entry 1, which
+/// until this batch no ride had ever asked the machine to load.
+#[test]
+fn a_parked_budget_lets_the_game_clear_its_own_wave() {
+    let mut parked = domain_opening_seeded(Bcd16::new(0x34, 0x12), 0x8ACE);
+    let mut control = domain_opening_seeded(Bcd16::new(0x34, 0x12), 0x8ACE);
+    parked.warm_init();
+    control.warm_init();
+    let mut clear = None;
+    let mut rise = None;
+    let mut control_clear = None;
+    let mut control_difficulty = 0u8;
+    let mut ticks = 0u32;
+    let mut deaths = (false, false);
+    for frame in 0..400u32 {
+        if parked.snapshot().restart_pending || control.snapshot().restart_pending {
+            deaths = (
+                parked.snapshot().restart_pending,
+                control.snapshot().restart_pending,
+            );
+            break;
+        }
+        let at_zero = parked.snapshot().difficulty == 0;
+        parked.park_bomber_phase(1);
+        control.park_bomber_phase(1);
+        if at_zero {
+            parked.park_bomb_drop_budget(0);
+        }
+        parked.tick(quiet_input());
+        control.tick(quiet_input());
+        ticks += 1;
+        let p = parked.snapshot();
+        if p.bomber_mode == 0 && clear.is_none() {
+            clear = Some(frame);
+            rise = Some((
+                p.difficulty,
+                p.para_drop_threshold,
+                p.flier_create_threshold,
+            ));
+        }
+        let c = control.snapshot();
+        if c.bomber_mode == 0 && control_clear.is_none() {
+            control_clear = Some(frame);
+        }
+        control_difficulty = control_difficulty.max(c.difficulty);
+    }
+    assert_eq!(
+        (clear, rise),
+        (Some(0), Some((1, PARA_THRESHOLDS_1, FLIER_THRESHOLDS_1)),),
+        "the parked session's reset moved: byte taken back at {clear:?}, and the frame body left \
+         (difficulty, thresholds) at {rise:?} — pinned difficulty 1 with both thresholds at table \
+         entry 1 ({PARA_THRESHOLDS_1} / {FLIER_THRESHOLDS_1})"
+    );
+    assert_eq!(
+        (control_clear, control_difficulty),
+        (None, 0),
+        "the session that kept its budget had its wave taken back at {control_clear:?} or read a \
+         difficulty of {control_difficulty} — then the budget is not what holds the reset, and the \
+         whole of P129a/P131a's attribution is wrong"
+    );
+    // ★Which session ran out of life says the reset did more than move three bytes: the one that
+    // **kept** its budget is the one that reached the key loop, because its wave was allowed to
+    // build — the same lethal wave 【P126a】 measured at 283. The parked session was still playing
+    // when the window closed: its wave was taken back on the first frame and never came again.
+    assert_eq!(
+        (deaths, ticks),
+        (DEATHS_AT_WINDOW_END, RELEASE_WINDOW_TICKS),
+        "the model-only window closed on {deaths:?} after {ticks} ticks instead of \
+         {DEATHS_AT_WINDOW_END:?} after {RELEASE_WINDOW_TICKS} — the shape of the wave the seam \
+         invited changed, so the frames pinned above are no longer the same world's"
+    );
+}
+
+/// ★The board's answer to the question 【P131a】 left open: it proved the bomber reset was never
+/// *permitted* on any of four bands (33,869 boundaries, not one with an empty drop budget) and
+/// stated the law "a permitted reset raises the difficulty" as a rule no band had exercised. This
+/// band hands the empty budget and the law fires on its first boundary.
+///
+/// ★What the machine did, boundary by boundary: the harness poked `$42DB` ← 0 and `$42DA` ← 1 on
+/// the first boundary after the warmup (**one boundary per life — three lives, three pokes**,
+/// because the poke is gated on the game still sitting at difficulty 0); at the very next boundary
+/// the phase byte read **zero** and the difficulty read **1**. Both halves are the game's own
+/// writes — inside a frame only the bomber reset clears `$42DA`, and only the late entry it falls
+/// through writes `$42E0` — and the two threshold bytes the same frame body loaded are
+/// `$440D[1]`/`$4413[1]`, which no ride in this ledger had ever asked the board to fetch. Every
+/// boundary of this ride ran the unchanged full-frame contract, so the reset path was compared
+/// byte for byte (`difficulty`, `delay_counter`, `bomber_mode`, `bomb_drop_counter`,
+/// `para_drop_threshold`, `flier_create_threshold`, `wave_counter` all ride `diff_fields`): the
+/// transcription of `$40C9` → `$40DD` matches the board.
+///
+/// ★What it costs is the other half of the finding. After the reset the wave never comes back
+/// inside a life: zero boundaries with a live bomber, zero self-earned phase, zero wave starts,
+/// across 10,541 frames. The frame head zeroes the wave counter on the way through `$40C9`, and the
+/// mode counters need three wraps of 256 frames per wave step — six steps is ≈4,608 frames before
+/// the wave flip can arm another bomber, longer than any life here (3,568 / 3,531 / 3,436). The same
+/// arithmetic predicts 【P129a】's quiet latch independently: that one appeared 4,640 frames after
+/// its life opened. So arming a wave empty does not just end it, it ends bomber traffic for the
+/// rest of the life — which is why this band's census has none of the seven progress-door branches.
+#[test]
+fn an_empty_drop_budget_opens_the_bomber_reset_on_the_board() {
+    let ride = perturbed_pair_ride(&BAND_RELEASE_8ACE, false);
+    assert_band_census(&BAND_RELEASE_8ACE, &ride);
+    assert_eq!(
+        (ride.frames, ride.lives_ridden, ride.life_frames.as_slice()),
+        (
+            RELEASE_FRAMES,
+            RELEASE_LIVES,
+            RELEASE_LIFE_FRAMES.as_slice()
+        ),
+        "the release band's trajectory moved: {} frames over {} lives {:?}, pinned {} over {} \
+         lives {:?}",
+        ride.frames,
+        ride.lives_ridden,
+        ride.life_frames,
+        RELEASE_FRAMES,
+        RELEASE_LIVES,
+        RELEASE_LIFE_FRAMES,
+    );
+    // The lever, counted separately from everything it explains: one poke per life, because the
+    // game leaves difficulty 0 on the very frame it is handed the empty quota.
+    assert_eq!(
+        (
+            ride.budgets_poked,
+            ride.phases_poked,
+            ride.release_gate_boundaries
+        ),
+        (3, 3, 3),
+        "the lever's own count moved: {} budget boundaries, {} phase boundaries, {} boundaries \
+         carrying the reset's conjunction — pinned 3 / 3 / 3, one poke per life",
+        ride.budgets_poked,
+        ride.phases_poked,
+        ride.release_gate_boundaries
+    );
+    assert_eq!(
+        (ride.forced_phase_cleared, ride.first_clear_frame),
+        (3, 122),
+        "the game's own clear of a forced wave moved: {} clears, first at frame {} (pinned 3 at \
+         122) — a clear that stops happening means `$40C9` stopped running, and a clear that \
+         starts happening without the lever means P131a's budget verdict was wrong",
+        ride.forced_phase_cleared,
+        ride.first_clear_frame,
+    );
+    assert_eq!(
+        (ride.first_rise_frame, ride.difficulty_max),
+        (122, 1),
+        "the difficulty reading moved: first rise at frame {}, highest value {} (pinned 122 / 1) \
+         — this is the corpus's only difficulty-above-zero coverage, and every other pinned shape \
+         in this file is still difficulty 0",
+        ride.first_rise_frame,
+        ride.difficulty_max,
+    );
+    assert_eq!(
+        ride.first_clear_frame, ride.first_rise_frame,
+        "the clear and the rise landed on different boundaries ({}/{}), so the reset no longer \
+         falls through to the late entry in one frame body",
+        ride.first_clear_frame, ride.first_rise_frame
+    );
+    // ★The tables' other five entries get their first board witness here.
+    assert_eq!(
+        ride.thresholds_at_rise,
+        Some((PARA_THRESHOLDS_1, FLIER_THRESHOLDS_1)),
+        "the two threshold bytes the reset's late entry loaded were {:?}, not table entry 1 \
+         ({PARA_THRESHOLDS_1} / {FLIER_THRESHOLDS_1}) — either the tables are wrong or the index \
+         the late entry used was not the new difficulty",
+        ride.thresholds_at_rise,
+    );
+    // ★The cost: a life that has spent its wave gets no bomber back.
+    assert_eq!(
+        (
+            ride.natural_phase,
+            ride.waves_started,
+            ride.bomber_frames,
+            ride.bomb_frames
+        ),
+        (0, 0, 0, 0),
+        "the world after the reset is no longer empty of bombers: {} boundaries with a self-earned \
+         phase, {} wave starts, {} with a live bomber, {} with a falling bomb (pinned all zero) — \
+         the ≈4,608-frame reading of the mode counters would need re-deriving",
+        ride.natural_phase,
+        ride.waves_started,
+        ride.bomber_frames,
+        ride.bomb_frames,
+    );
+    // ★P131a's law, exercised for the first time: gate permitted ⇒ difficulty rose. Before this
+    // band the law had never been put to a ride at all.
+    assert!(
+        ride.release_gate_boundaries > 0 && ride.difficulty_max > 0,
+        "the law broke: {} boundaries carried the reset's conjunction and the difficulty stayed at \
+         {} — the model's reset-to-late-entry chain is not the board's",
+        ride.release_gate_boundaries,
+        ride.difficulty_max,
+    );
+}
+
+/// 【P132a】`$440D[1]` / `$4413[1]` — the second entry of the two difficulty tables, i.e. what a
+/// difficulty of 1 loads. Taken through the domain's own tables rather than retyped, so the band
+/// above pins the **table** against the board and not a number this file remembered.
+const PARA_THRESHOLDS_1: u8 = sabotage_domain::rules::PARA_THRESHOLDS[1];
+/// 【P132a】See [`PARA_THRESHOLDS_1`].
+const FLIER_THRESHOLDS_1: u8 = sabotage_domain::rules::FLIER_THRESHOLDS[1];
+
+/// 【measured · P132a】The release band's whole ride: 10,541 frames over 3 lives.
+const RELEASE_FRAMES: u32 = 10_541;
+/// 【measured · P132a】See [`RELEASE_FRAMES`].
+const RELEASE_LIVES: u32 = 3;
+/// 【measured · P132a】See [`RELEASE_FRAMES`].
+const RELEASE_LIFE_FRAMES: [u32; 3] = [3_568, 3_531, 3_436];
+/// 【measured · P132a】Which session had reached the key loop when the model-only window closed:
+/// **the control** — the one that kept its budget and so let its wave build — while the parked
+/// session was still playing. The order is the finding, not bookkeeping.
+const DEATHS_AT_WINDOW_END: (bool, bool) = (false, true);
+/// 【measured · P132a】How many ticks that window ran before the control died (【P126a】's
+/// wave-kills-the-player frame, seen one boundary later as the pending flag).
+const RELEASE_WINDOW_TICKS: u32 = 284;

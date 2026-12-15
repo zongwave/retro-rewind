@@ -69,16 +69,10 @@
 
 use crate::entities::{Flier, Shell};
 use crate::input::read_paddle_value;
+use crate::rules::{FLIER_THRESHOLDS, PARA_THRESHOLDS};
 use crate::score::Bcd16;
 use crate::screen::Screen;
 use crate::state::{store_low_byte, DomainSnapshot, FLIER_SLOTS, SHELL_SLOTS};
-
-/// The paratrooper drop thresholds (`$440D`, 6 entries for difficulty
-/// 0..5) and the flier creation thresholds (`$4413`, 6 entries). The
-/// tables live in post-boot RAM; the values come from the sparse RAM
-/// image in `sabotage-semantic/src/data.rs`.
-const PARA_THRESHOLDS: [u8; 6] = [0x50, 0x78, 0xA0, 0xC8, 0xE6, 0xFE];
-const FLIER_THRESHOLDS: [u8; 6] = [0x40, 0x64, 0x90, 0xAE, 0xD6, 0xFE];
 
 /// What one restart pass consumes: the key-loop key and the two paddle
 /// counter counts the calibration reads, in machine order.

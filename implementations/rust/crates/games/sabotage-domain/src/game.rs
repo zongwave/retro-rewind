@@ -424,6 +424,32 @@ impl Game {
         self.snapshot.bomber_mode = mode;
     }
 
+    /// Park the bomber wave's **drop budget** `$42DB` to whatever a forensics band also poked
+    /// in the machine — in other words, hand the wave a drop quota of its own choosing.
+    ///
+    /// [`DomainSnapshot::bomb_drop_counter`] *is* that byte, and the ledger has now read it on
+    /// every boundary of four bands (【P129a】【P131a】): it is the byte the bomber gate at `$40BF`
+    /// asks about before it will fall through to the bomber reset at `$40C9`, and the byte
+    /// [`crate::update_bomb_drop`] refuses to drop a bomb once it reaches zero. Its writers are
+    /// all named in the frame head: the wave flip at `$4113` arms `(difficulty + 1) * 4`, the
+    /// late entry stores the reset's `A` or — on the restart path — the last paddle reading
+    /// (【P131a】 measured that store winning every life crossing with `$34`), the reset path
+    /// zeroes it, and one `DEC` follows each bomb that falls. Nothing else touches it, so a band
+    /// that stores a value at the boundary still leaves the game free to spend it, and the byte
+    /// stays inside the per-frame diff on both sides.
+    ///
+    /// Why a band needs it: with the budget armed, `$40C9` is unreachable — 【P131a】 counted
+    /// **zero** boundaries with an empty budget across 33,869 ridden boundaries on four bands,
+    /// which is why no ride has ever watched the bomber reset run, watched the game clear its own
+    /// `$42DA`, or read a difficulty above 0. This seam is the shortest honest way to ask what
+    /// those three look like.
+    ///
+    /// **No rule reaches the budget through this.** Every pinned shape in the ledger, the
+    /// standalone replay included, runs a session that never calls it.
+    pub fn park_bomb_drop_budget(&mut self, budget: u8) {
+        self.snapshot.bomb_drop_counter = budget;
+    }
+
     /// The snapshot for between-frame inspection (the diff witnesses).
     #[must_use]
     pub fn snapshot(&self) -> &DomainSnapshot {
