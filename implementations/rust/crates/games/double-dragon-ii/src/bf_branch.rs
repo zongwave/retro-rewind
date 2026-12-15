@@ -286,3 +286,639 @@ fn count_map(value: &serde_json::Value, where_: &str) -> BTreeMap<String, u64> {
         })
         .collect()
 }
+// ---------------------------------------------------------------------------
+// The other leg of the same seven cells: who **consumes** them.
+//
+// Reader for the forensic line's `$BF` read channel, `dd2-bfread-chan/v2` (their
+// P5b104, remote `782acda`): every bus read landing in `$00BF..$00C5`, attributed
+// to the instruction that issued it and classified `data` / `dummy` / `ptr`. The
+// write channel above answers "which bytes can these cells ever hold"; this one
+// answers what a domain claim cannot answer alone — "is a value in that domain
+// ever actually consumed, and does any consumer see a value outside it".
+//
+// Why the two legs are read together. [`BfChannel::value_domain`] is a union over
+// all seven cells, the widest honest form of the write-side claim. The roster
+// shows the seven cells are **not one variable**: in all three bands `$00C0`,
+// `$00C3` and `$00C4` are written but never read, and every cell that is read
+// exposes a narrower value set than the union. So [`domain_containment_gaps`]
+// compares **per cell**, which is strictly stronger, and that is what a
+// downstream reader should quote.
+//
+// The tightest thing this buys is about one instruction. `ph$08265 lda $bf,X`
+// sits two bytes before the `cmp #$0f` that picks `5` or `8` for the distance
+// cell. Its `data` row carries the value the branch actually saw; its `dummy` row
+// — the un-indexed operand read that zp,X addressing issues on real 6502 as well —
+// lands on a *different* cell with a *different* value. Merging the two roles
+// would report the branch input as slot 0 / value 0, which is wrong, so the two
+// rows are kept apart here and the split is pinned by tests.
+//
+// What must not be quoted from this: `dummy` reads are not consumers; `0x0f`
+// being absent from a read set is a statement about these recordings, not about
+// reachability; `g6.winPokes == 0` is checked at load precisely because a poke
+// would bypass both channels; and nothing here says who decides that a reader
+// runs — `R-MOVE-2`/`R-MOVE-3` stay unnamed and no value reaches `Game::tick()`.
+// ---------------------------------------------------------------------------
+
+/// Read-channel schema this crate accepts.
+pub const BF_READ_CHANNEL_SCHEMA: &str = "dd2-bfread-chan/v2";
+/// Address the family starts at; the cells are `CELL_BASE + slot`.
+pub const CELL_BASE: u16 = 0x00bf;
+/// How many cells the producer was windowed on (`meta.wRange`).
+pub const CELL_COUNT: usize = 7;
+/// The value reached a register or the ALU: the only role that is a consumer.
+pub const READ_ROLE_DATA: &str = "data";
+/// Ancillary read issued by the addressing mode itself; the value is discarded.
+pub const READ_ROLE_DUMMY: &str = "dummy";
+/// The cell byte was consumed as a pointer byte. Zero rows in three bands — and
+/// the whitelist in [`read_station_row`] is what turns that absence into a reading.
+pub const READ_ROLE_PTR: &str = "ptr";
+/// The three names the producer's `roleCaliber` allows, and this reader enforces.
+pub const READ_ROLES: [&str; 3] = [READ_ROLE_DATA, READ_ROLE_DUMMY, READ_ROLE_PTR];
+/// The instruction that reads the branch input, two bytes before `cmp #$0f`.
+pub const BRANCH_ARM_READ_STATION: &str = "ph$08265";
+
+/// play1 (band 0) read channel.
+#[must_use]
+pub fn default_bf_read_play1_path() -> PathBuf {
+    channel_path(
+        "DD2_BFREAD_CHANNEL_PLAY1",
+        "p104_bf_read_channel_tape_play1.jsonl",
+    )
+}
+
+/// advL4 read channel.
+#[must_use]
+pub fn default_bf_read_advl4_path() -> PathBuf {
+    channel_path(
+        "DD2_BFREAD_CHANNEL_ADVL4",
+        "p104_bf_read_channel_tape_advL4.jsonl",
+    )
+}
+
+/// fuzz_long read channel.
+#[must_use]
+pub fn default_bf_read_fuzz_long_path() -> PathBuf {
+    channel_path(
+        "DD2_BFREAD_CHANNEL_FUZZ_LONG",
+        "p104_bf_read_channel_tape_fuzz_long.jsonl",
+    )
+}
+
+/// What a read channel's `meta` line recorded.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BfReadMeta {
+    /// `dd2-bfread-chan/v2`.
+    pub schema: String,
+    /// Band name, e.g. `tape_play1`.
+    pub tape: String,
+    /// Schema of the stream these rows were cut from.
+    pub src_schema: String,
+    /// sha256 of that **read** stream. Not the write stream: the two legs are
+    /// separate recordings of the same run, joined through
+    /// [`BfReadSummary::write_channel_src_sha`].
+    pub src_sha: String,
+    /// The window the producer was pointed at, verbatim. Checked to be exactly
+    /// `$00bf`..`$00c5`, because "seven cells" is a property of the window.
+    pub window: (String, String),
+}
+
+/// One `(station, role)` row of the roster.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BfReadStationRow {
+    /// Instruction start that issued the reads, physical-address label.
+    pub station: String,
+    /// `data` / `dummy` / `ptr`.
+    pub role: String,
+    /// Mnemonic, e.g. `lda`.
+    pub mnemonic: String,
+    /// Addressing-mode letter as their tool spells it, e.g. `X`.
+    pub mode: String,
+    /// Disassembly text, carried so a row can be named without a second tool.
+    /// Never decoded against ROM here — that is their G3/G4 gates' job.
+    pub text: String,
+    /// Routine the station belongs to. A `null` here panics at load: an
+    /// unattributed station could hide in the roster.
+    pub routine: String,
+    /// Reads attributed to this station in this role.
+    pub reads: u64,
+    /// First frame this station read the family on.
+    pub frame_min: u64,
+    /// Last frame this station read the family on.
+    pub frame_max: u64,
+    /// Which cells it touched, as `slot` -> count.
+    pub cells: BTreeMap<u8, u64>,
+    /// Which values it saw, as value -> count. Not cross-tabulated with `cells`;
+    /// the cross-tabulation lives in [`BfReadSummary::cell_values`].
+    pub values: BTreeMap<u8, u64>,
+}
+
+/// The channel's single `sum` row, recomputed against the roster at load.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BfReadSummary {
+    /// All attributed window reads, every role.
+    pub window_reads: u64,
+    /// Window reads with no station. Must be 0.
+    pub na: u64,
+    /// Reads per role.
+    pub role_reads: BTreeMap<String, u64>,
+    /// Per cell (index = slot) the **data-role** value histogram: the only place
+    /// where cell and value are cross-tabulated.
+    pub cell_values: Vec<BTreeMap<u8, u64>>,
+    /// Station rows in the file, and the same count split by role.
+    pub station_rows: usize,
+    /// See [`BfReadSummary::station_rows`].
+    pub role_station_rows: BTreeMap<String, u64>,
+    /// Reads per cell, every role.
+    pub per_cell_reads: Vec<u64>,
+    /// Reads per cell per role. `cell_values` must sum to the `data` entry here.
+    pub per_cell_role_reads: Vec<BTreeMap<String, u64>>,
+    /// What each cell held at the end of the recording.
+    pub final_cells: Vec<u8>,
+    /// Their gate G6b: how many data reads were checked against the write
+    /// channel's value line, and how many missed. A non-zero miss panics at load,
+    /// because a containment claim here would inherit a broken join.
+    pub value_line_checks: u64,
+    /// See [`BfReadSummary::value_line_checks`].
+    pub value_line_miss: u64,
+    /// Writes that bypassed the bus inside the window. Must be 0: pokes are
+    /// outside both channels, so a non-zero value voids the reading by construction.
+    pub window_pokes: u64,
+    /// Frames their gate walked.
+    pub frames_checked: u64,
+    /// Row count the producer saw in the p101 write channel of the same band.
+    pub write_channel_rows: u64,
+    /// `srcSha` of that write channel's stream — the join key for [`join_gaps`].
+    pub write_channel_src_sha: String,
+}
+
+/// One band's `$BF` read channel.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BfReadChannel {
+    /// The `meta` line.
+    pub meta: BfReadMeta,
+    /// `(station, role)` roster rows, in file order.
+    pub rows: Vec<BfReadStationRow>,
+    /// The `sum` row.
+    pub summary: BfReadSummary,
+}
+
+impl BfReadChannel {
+    /// Load and strictly validate. Every shape rule panics: a quietly skipped row
+    /// would shrink a denominator under the containment leg, and a loosely mapped
+    /// role would let an addressing-mode read pose as a consumer.
+    #[must_use]
+    pub fn load(path: &std::path::Path) -> Self {
+        let where_ = path.display().to_string();
+        let text = std::fs::read_to_string(path)
+            .unwrap_or_else(|error| panic!("cannot read {where_}: {error}"));
+        let mut lines = text.lines().filter(|line| !line.trim().is_empty());
+        let head: serde_json::Value = serde_json::from_str(lines.next().unwrap_or("no rows"))
+            .unwrap_or_else(|error| panic!("{where_}: bad meta line: {error}"));
+        if head["t"] != "meta" {
+            panic!("{where_}: first line is not meta");
+        }
+        let range = head["wRange"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{where_}: meta has no wRange array"));
+        if range.len() != 2 {
+            panic!("{where_}: wRange is not a low/high pair");
+        }
+        let meta = BfReadMeta {
+            schema: text_of(&head, "schema", &where_),
+            tape: text_of(&head, "tape", &where_),
+            src_schema: text_of(&head, "srcSchema", &where_),
+            src_sha: text_of(&head, "srcSha", &where_),
+            window: (
+                text_at(range[0].as_str(), "wRange[0]", &where_),
+                text_at(range[1].as_str(), "wRange[1]", &where_),
+            ),
+        };
+        if meta.schema != BF_READ_CHANNEL_SCHEMA {
+            panic!(
+                "{where_}: schema {} is not {BF_READ_CHANNEL_SCHEMA}",
+                meta.schema
+            );
+        }
+        let low = hex_label(&meta.window.0, &where_);
+        let high = hex_label(&meta.window.1, &where_);
+        if low != CELL_BASE || usize::from(high - low) + 1 != CELL_COUNT {
+            panic!(
+                "{where_}: window {}..{} is not the {CELL_COUNT}-cell family at {CELL_BASE:#06x}",
+                meta.window.0, meta.window.1
+            );
+        }
+        let mut rows: Vec<BfReadStationRow> = Vec::new();
+        let mut summary: Option<serde_json::Value> = None;
+        for line in lines {
+            let row: serde_json::Value = serde_json::from_str(line)
+                .unwrap_or_else(|error| panic!("{where_}: bad row: {error}"));
+            match row["t"].as_str() {
+                Some("sum") if summary.is_none() => summary = Some(row),
+                Some("sum") => panic!("{where_}: more than one sum row"),
+                Some("st") if summary.is_none() => rows.push(read_station_row(&row, &where_)),
+                Some("st") => panic!("{where_}: a st row follows the sum row"),
+                other => panic!("{where_}: row kind {other:?} is neither 'st' nor 'sum'"),
+            }
+        }
+        let summary = summary.unwrap_or_else(|| panic!("{where_}: no sum row"));
+        let channel = Self {
+            meta,
+            rows,
+            summary: read_summary(&summary, &where_),
+        };
+        channel.check(&where_);
+        channel
+    }
+
+    /// Values a consumer actually saw at one cell in this band.
+    #[must_use]
+    pub fn data_values_at(&self, slot: u8) -> BTreeSet<u8> {
+        self.summary.cell_values[usize::from(slot)]
+            .keys()
+            .copied()
+            .collect()
+    }
+
+    /// Cells that were written but never read in this band.
+    #[must_use]
+    pub fn never_read_slots(&self) -> Vec<u8> {
+        (0..CELL_COUNT)
+            .filter(|slot| self.summary.per_cell_reads[*slot] == 0)
+            .map(|slot| u8::try_from(slot).unwrap_or(u8::MAX))
+            .collect()
+    }
+
+    /// One station's row in one role. Deliberately role-qualified: the same
+    /// instruction has a `data` row and a `dummy` row that disagree about both
+    /// the cell and the value, and no caller should be able to merge them.
+    #[must_use]
+    pub fn station(&self, station: &str, role: &str) -> Option<&BfReadStationRow> {
+        self.rows
+            .iter()
+            .find(|row| row.station == station && row.role == role)
+    }
+
+    fn check(&self, where_: &str) {
+        let stated_reads = |role: &str| -> u64 {
+            self.summary
+                .role_reads
+                .get(role)
+                .copied()
+                .unwrap_or_else(|| {
+                    panic!("{where_}: summary has no read count for role {role}");
+                })
+        };
+        let stated_stations = |role: &str| -> u64 {
+            self.summary
+                .role_station_rows
+                .get(role)
+                .copied()
+                .unwrap_or_else(|| {
+                    panic!("{where_}: summary has no station count for role {role}");
+                })
+        };
+        for role in READ_ROLES {
+            let counted_reads: u64 = self
+                .rows
+                .iter()
+                .filter(|row| row.role == role)
+                .map(|row| row.reads)
+                .sum();
+            if stated_reads(role) != counted_reads {
+                panic!(
+                    "{where_}: summary counts {} {role} reads, rows carry {counted_reads}",
+                    stated_reads(role)
+                );
+            }
+            let counted_stations = self.rows.iter().filter(|row| row.role == role).count() as u64;
+            if stated_stations(role) != counted_stations {
+                panic!(
+                    "{where_}: summary names {} {role} stations, rows name {counted_stations}",
+                    stated_stations(role)
+                );
+            }
+        }
+        let total_reads: u64 = self.rows.iter().map(|row| row.reads).sum();
+        if total_reads != self.summary.window_reads {
+            panic!(
+                "{where_}: rows sum to {total_reads} reads, summary says {}",
+                self.summary.window_reads
+            );
+        }
+        if self.summary.station_rows != self.rows.len() {
+            panic!(
+                "{where_}: summary claims {} station rows, file carries {}",
+                self.summary.station_rows,
+                self.rows.len()
+            );
+        }
+        for slot in 0..CELL_COUNT {
+            let histogram_reads: u64 = self.summary.cell_values[slot].values().sum();
+            let stated_data = self.summary.per_cell_role_reads[slot]
+                .get(READ_ROLE_DATA)
+                .copied()
+                .unwrap_or(0);
+            if histogram_reads != stated_data {
+                panic!("{where_}: cell {slot} value histogram sums to {histogram_reads} data reads, byRoleCell says {stated_data}");
+            }
+            let split_reads: u64 = self.summary.per_cell_role_reads[slot].values().sum();
+            if split_reads != self.summary.per_cell_reads[slot] {
+                panic!(
+                    "{where_}: cell {slot} role split sums to {split_reads}, byCell says {}",
+                    self.summary.per_cell_reads[slot]
+                );
+            }
+        }
+        if self.summary.na != 0 {
+            panic!(
+                "{where_}: {} window reads carry no station; the containment leg needs full attribution",
+                self.summary.na
+            );
+        }
+        if self.summary.value_line_miss != 0 {
+            panic!(
+                "{where_}: {} data reads missed the write channel's value line; a containment claim over these rows would inherit a broken join",
+                self.summary.value_line_miss
+            );
+        }
+        if self.summary.window_pokes != 0 {
+            panic!(
+                "{where_}: {} writes bypassed the bus inside the window; both channels describe baseline recordings only",
+                self.summary.window_pokes
+            );
+        }
+    }
+}
+
+/// Values each cell can hold during the recording, **per cell**: that cell's first
+/// observed `pre` plus every `post` written into it. Narrower than
+/// [`BfChannel::value_domain`], which unions all seven cells.
+#[must_use]
+pub fn value_domain_per_cell(write: &BfChannel) -> Vec<BTreeSet<u8>> {
+    let mut out = vec![BTreeSet::new(); CELL_COUNT];
+    for (cell, pre) in write.first_pre_per_cell() {
+        if let Some(slot) = cell_slot(&cell) {
+            out[usize::from(slot)].insert(pre);
+        }
+    }
+    for row in &write.writes {
+        out[usize::from(row.slot)].insert(row.post);
+    }
+    out
+}
+
+/// ★ Per-cell containment: every value a consumer saw at a cell is a value that
+/// cell could hold on the write side. Returns the escaping `(slot, value)` pairs,
+/// which is empty on all three bands. Per cell on purpose — unioned across cells
+/// it would still "hold" while quietly comparing `$00C1`'s reads against
+/// `$00C0`'s domain.
+#[must_use]
+pub fn domain_containment_gaps(write: &BfChannel, read: &BfReadChannel) -> Vec<(u8, u8)> {
+    let domain = value_domain_per_cell(write);
+    let mut gaps = Vec::new();
+    for slot in 0..CELL_COUNT {
+        let slot = u8::try_from(slot).unwrap_or(u8::MAX);
+        for value in read.data_values_at(slot) {
+            if !domain[usize::from(slot)].contains(&value) {
+                gaps.push((slot, value));
+            }
+        }
+    }
+    gaps
+}
+
+/// The two channels are two views of one recording. This lists every way in which
+/// they say they are not: the read channel names the write channel's stream sha
+/// and row count, and both must be what the pinned write file carries.
+#[must_use]
+pub fn join_gaps(write: &BfChannel, read: &BfReadChannel) -> Vec<String> {
+    let mut gaps = Vec::new();
+    if read.summary.write_channel_src_sha != write.meta.src_sha {
+        gaps.push(format!(
+            "read channel {} names write stream {}, the pinned write channel is on {}",
+            read.meta.tape, read.summary.write_channel_src_sha, write.meta.src_sha
+        ));
+    }
+    if read.summary.write_channel_rows != write.writes.len() as u64 {
+        gaps.push(format!(
+            "read channel saw {} write rows, the pinned write channel carries {}",
+            read.summary.write_channel_rows,
+            write.writes.len()
+        ));
+    }
+    gaps
+}
+
+fn cell_slot(cell: &str) -> Option<u8> {
+    let raw = u16::from_str_radix(cell.trim_start_matches('$'), 16).ok()?;
+    u8::try_from(raw.checked_sub(CELL_BASE)?).ok()
+}
+
+fn read_station_row(row: &serde_json::Value, where_: &str) -> BfReadStationRow {
+    let role = text_of(row, "role", where_);
+    if !READ_ROLES.contains(&role.as_str()) {
+        panic!("{where_}: role {role} is outside the producer's three-name caliber");
+    }
+    if row["rout"].is_null() {
+        panic!("{where_}: a station row carries no routine; an unattributed reader would hide in the roster");
+    }
+    let frame_min = num(row, "fmin", where_);
+    let frame_max = num(row, "fmax", where_);
+    if frame_min > frame_max {
+        panic!("{where_}: frame span {frame_min}..{frame_max} runs backwards");
+    }
+    BfReadStationRow {
+        station: text_of(row, "ip", where_),
+        role,
+        mnemonic: text_of(row, "mn", where_),
+        mode: text_of(row, "md", where_),
+        text: text_of(row, "txt", where_),
+        routine: text_of(row, "rout", where_),
+        reads: num(row, "n", where_),
+        frame_min,
+        frame_max,
+        cells: pair_map(&row["slots"], "slots", where_, |key, where_| {
+            let slot = u8::try_from(key)
+                .unwrap_or_else(|_| panic!("{where_}: slot {key} is not a small index"));
+            if usize::from(slot) >= CELL_COUNT {
+                panic!("{where_}: slot {slot} is outside the {CELL_COUNT}-cell window");
+            }
+            slot
+        }),
+        values: pair_map(&row["vals"], "vals", where_, |key, where_| {
+            u8::try_from(key).unwrap_or_else(|_| panic!("{where_}: value {key} is not a byte"))
+        }),
+    }
+}
+
+fn pair_map(
+    raw: &serde_json::Value,
+    key: &str,
+    where_: &str,
+    index: impl Fn(u64, &str) -> u8,
+) -> BTreeMap<u8, u64> {
+    let pairs = raw
+        .as_array()
+        .unwrap_or_else(|| panic!("{where_}: {key} is not an array of pairs"));
+    let mut out = BTreeMap::new();
+    for pair in pairs {
+        let array = pair
+            .as_array()
+            .unwrap_or_else(|| panic!("{where_}: {key} entry is not a [key, count] pair"));
+        if array.len() != 2 {
+            panic!("{where_}: {key} entry is not a [key, count] pair");
+        }
+        let left = array[0]
+            .as_u64()
+            .unwrap_or_else(|| panic!("{where_}: {key} key is not an integer"));
+        let right = array[1]
+            .as_u64()
+            .unwrap_or_else(|| panic!("{where_}: {key} count is not an integer"));
+        if out.insert(index(left, where_), right).is_some() {
+            panic!("{where_}: {key} repeats an entry");
+        }
+    }
+    out
+}
+
+fn string_counts(raw: &serde_json::Value, key: &str, where_: &str) -> BTreeMap<String, u64> {
+    raw.as_object()
+        .unwrap_or_else(|| panic!("{where_}: summary has no {key} object"))
+        .iter()
+        .map(|(name, value)| {
+            (
+                name.clone(),
+                value
+                    .as_u64()
+                    .unwrap_or_else(|| panic!("{where_}: {key}.{name} is not an integer")),
+            )
+        })
+        .collect()
+}
+
+fn value_histograms(raw: &serde_json::Value, key: &str, where_: &str) -> Vec<BTreeMap<u8, u64>> {
+    let cells = raw
+        .as_array()
+        .unwrap_or_else(|| panic!("{where_}: summary has no {key} array"));
+    if cells.len() != CELL_COUNT {
+        panic!(
+            "{where_}: {key} covers {} cells, the window is {CELL_COUNT}",
+            cells.len()
+        );
+    }
+    cells
+        .iter()
+        .map(|cell| {
+            cell.as_array()
+                .unwrap_or_else(|| panic!("{where_}: {key} entry is not a histogram"))
+                .iter()
+                .map(|pair| {
+                    let array = pair.as_array().unwrap_or_else(|| {
+                        panic!("{where_}: {key} entry is not a [value, count] pair")
+                    });
+                    if array.len() != 2 {
+                        panic!("{where_}: {key} entry is not a [value, count] pair");
+                    }
+                    let value = u8::try_from(
+                        array[0]
+                            .as_u64()
+                            .unwrap_or_else(|| panic!("{where_}: {key} value is not an integer")),
+                    )
+                    .unwrap_or_else(|_| panic!("{where_}: {key} value is not a byte"));
+                    let count = array[1]
+                        .as_u64()
+                        .unwrap_or_else(|| panic!("{where_}: {key} count is not an integer"));
+                    (value, count)
+                })
+                .collect()
+        })
+        .collect()
+}
+
+fn byte_vector(raw: &serde_json::Value, key: &str, where_: &str) -> Vec<u8> {
+    raw.as_array()
+        .unwrap_or_else(|| panic!("{where_}: summary has no {key} array"))
+        .iter()
+        .map(|value| {
+            u8::try_from(
+                value
+                    .as_u64()
+                    .unwrap_or_else(|| panic!("{where_}: {key} entry is not an integer")),
+            )
+            .unwrap_or_else(|_| panic!("{where_}: {key} entry is not a byte"))
+        })
+        .collect()
+}
+
+fn number_vector(raw: &serde_json::Value, key: &str, where_: &str) -> Vec<u64> {
+    raw.as_array()
+        .unwrap_or_else(|| panic!("{where_}: summary has no {key} array"))
+        .iter()
+        .map(|value| {
+            value
+                .as_u64()
+                .unwrap_or_else(|| panic!("{where_}: {key} entry is not an integer"))
+        })
+        .collect()
+}
+
+fn read_summary(row: &serde_json::Value, where_: &str) -> BfReadSummary {
+    let per_cell_role_reads = {
+        let cells = row["byRoleCell"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{where_}: summary has no byRoleCell array"));
+        if cells.len() != CELL_COUNT {
+            panic!(
+                "{where_}: byRoleCell covers {} cells, the window is {CELL_COUNT}",
+                cells.len()
+            );
+        }
+        cells
+            .iter()
+            .map(|cell| string_counts(cell, "byRoleCell", where_))
+            .collect::<Vec<_>>()
+    };
+    let per_cell_reads = number_vector(&row["byCell"], "byCell", where_);
+    if per_cell_reads.len() != CELL_COUNT {
+        panic!(
+            "{where_}: byCell covers {} cells, the window is {CELL_COUNT}",
+            per_cell_reads.len()
+        );
+    }
+    let g6 = &row["g6"];
+    BfReadSummary {
+        window_reads: num(row, "rReads", where_),
+        na: num(row, "rNa", where_),
+        role_reads: string_counts(&row["nRole"], "nRole", where_),
+        cell_values: value_histograms(&row["cellVals"], "cellVals", where_),
+        station_rows: usize::try_from(num(row, "stations", where_))
+            .unwrap_or_else(|_| panic!("{where_}: station count out of range")),
+        role_station_rows: [
+            (READ_ROLE_DATA.to_string(), num(row, "nData", where_)),
+            (READ_ROLE_DUMMY.to_string(), num(row, "nDummy", where_)),
+            (READ_ROLE_PTR.to_string(), num(row, "nPtr", where_)),
+        ]
+        .into_iter()
+        .collect(),
+        per_cell_reads,
+        per_cell_role_reads,
+        final_cells: byte_vector(&row["finalCells"], "finalCells", where_),
+        value_line_checks: num(g6, "tlChecks", where_),
+        value_line_miss: num(g6, "tlMiss", where_),
+        window_pokes: num(g6, "winPokes", where_),
+        frames_checked: num(g6, "framesChecked", where_),
+        write_channel_rows: num(g6, "wWrites", where_),
+        write_channel_src_sha: text_of(g6, "p101SrcSha", where_),
+    }
+}
+
+fn text_at(value: Option<&str>, key: &str, where_: &str) -> String {
+    value
+        .unwrap_or_else(|| panic!("{where_}: {key} is not a string"))
+        .to_string()
+}
+
+fn hex_label(label: &str, where_: &str) -> u16 {
+    u16::from_str_radix(label.trim_start_matches('$'), 16)
+        .unwrap_or_else(|_| panic!("{where_}: window bound {label} is not a hex label"))
+}
