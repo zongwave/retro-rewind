@@ -3909,6 +3909,11 @@ struct TriggerView {
     shells_in_flight: usize,
 }
 
+/// What `$42E8` reads at the boundary on which the gun-timer tail saw the `$FF` edge: the tail
+/// reloads `$64` and its own DEC leaves `$63`, so this byte names the arming frame (P151a).
+/// A second `$63` later in the same life means something armed the timer again.
+const TIMER_AFTER_EXPLODE_EDGE: u8 = 0x63;
+
 /// The five bytes a death leaves behind: `$42DF`, `$42E1`, `$42EA`, `$42DE`, `$42DB`.
 type Death = (u32, (u8, u8, u8, u8, [u8; 2]));
 
@@ -3920,6 +3925,22 @@ struct Ride {
     /// The frames a shell record actually woke — the board's answer to those presses.
     shots: Vec<u32>,
     max_census: usize,
+    /// 【P153a】How far the frame head's own wave machinery got: `$42E3:$42E2` packed,
+    /// `$42EF` the wave counter, `$42DA` the bomber phase, `$42DB` the drop budget, and the
+    /// largest live bomb census the ride ever showed.
+    max_mode_counter: u16,
+    max_wave: u8,
+    max_bomber_mode: u8,
+    min_drop_budget: u8,
+    max_bombs: usize,
+    /// 【P153a】The first boundary that saw `$42DA` nonzero, and the first that saw a live
+    /// bomb — both produced by the frame head's own wave flip, never by `park_bomber_phase`.
+    first_bomber_phase: Option<u32>,
+    first_bomb: Option<u32>,
+    /// 【P153a】`$42EF` and `$42DB` read **on** the boundary that first saw the bomber phase:
+    /// the wave flip's own two writes, caught before anything downstream spends them.
+    wave_at_phase: Option<u8>,
+    drop_budget_at_phase: Option<u8>,
     /// Every frame the score went up: `(frame, before, after)`.
     gains: Vec<(u32, u16, u16)>,
     /// 【P152a】Frames on which a live paratrooper stopped being live **and** the score rose
@@ -3932,6 +3953,10 @@ struct Ride {
     max_difficulty: u8,
     /// The boundary that armed the gun-destroy timer, if the ride reached one.
     boom: Option<Boom>,
+    /// 【P153a】Every boundary the explode edge reloaded the gun-destroy timer on (the byte
+    /// reads `$63` on those frames), oldest first. One entry when the countdown runs to its
+    /// end; more than one means something **re-armed** it mid-countdown.
+    arms: Vec<Boom>,
     death: Death,
 }
 
@@ -3964,9 +3989,12 @@ struct HandView {
     gun_angle: u8,
     /// (column, row) of every para that has actually left the aircraft — open chute or free
     /// fall. The negative countdown slots are still inside the plane.
-    descending: Vec<(u8, u8)>,
+    /// (column, row, last frame's row change) for every para that has left the aircraft;
+    /// the row change comes from the record's own `old_y` mirror, so the law never has to
+    /// know a fall speed.
+    descending: Vec<(u8, u8, i8)>,
     /// (column, row) of every live aircraft.
-    aircraft: Vec<(u8, u8)>,
+    aircraft: Vec<(u8, u8, i8)>,
 }
 
 /// What the hand decided for the next frame: where port 1 goes, and — for an aiming law —
@@ -3999,12 +4027,17 @@ struct HandNotes {
 /// [`SHELL_MUZZLE_X_TABLE`](sabotage_domain::SHELL_MUZZLE_X_TABLE)/
 /// [`SHELL_MUZZLE_Y_TABLE`](sabotage_domain::SHELL_MUZZLE_Y_TABLE)). Both bytes are plain
 /// pixel/row integers, so the pair is a place on the playfield.
-fn muzzle_at(angle: u8) -> (u16, u16) {
+fn muzzle_at(angle: u8) -> Option<(u16, u16)> {
+    // The tracking writers clamp into 4..=52; `explode_gun` parks the angle at zero for the
+    // 99-frame countdown, and the tables have no entry there (the gun is destroyed anyway).
+    if !(4..=52).contains(&angle) {
+        return None;
+    }
     let entry = usize::from(sabotage_domain::SHELL_MUZZLE_ANGLE_TABLE[usize::from(angle)]);
-    (
+    Some((
         u16::from(sabotage_domain::SHELL_MUZZLE_X_TABLE[entry]),
         u16::from(sabotage_domain::SHELL_MUZZLE_Y_TABLE[entry]),
-    )
+    ))
 }
 
 /// One gun angle's flight vector in **screen** coordinates (x right, y down):
@@ -4058,6 +4091,13 @@ const ANGLES_AIMABLE: [u8; 49] = [
     29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52,
 ];
 
+/// How many pixels of muzzle-to-target distance the harness charges to one frame of shell
+/// flight when it estimates a lead. Calibrated against P150a's measured 21-frame flight, and
+/// only ever used by the harness's own aiming law.
+const PIXELS_PER_FLIGHT_FRAME: i32 = 8;
+/// The most lead the harness will ask for: past one shell's own life the estimate is noise.
+const MAX_LEAD_FRAMES: i32 = 40;
+
 /// 【P152a】A player model with no frame number in it: point the barrel at the thing that is
 /// about to kill you. P151a settled the death mechanism — the gun dies when a **walking
 /// saboteur** reaches its column, and a walker is what a landed paratrooper becomes — so the
@@ -4068,11 +4108,40 @@ fn aim_at_the_nearest_threat(view: &HandView) -> Option<u8> {
     let target = view
         .descending
         .iter()
-        .max_by_key(|(_, row)| *row)
-        .or_else(|| view.aircraft.iter().max_by_key(|(_, row)| *row))
+        .max_by_key(|(_, row, _)| *row)
+        .or_else(|| view.aircraft.iter().max_by_key(|(_, row, _)| *row))
         .copied()?;
     let pixel = column_centre_pixel(target.0);
-    angle_aimed_at(muzzle_at(view.gun_angle), (pixel, u16::from(target.1)))
+    angle_aimed_at(muzzle_at(view.gun_angle)?, (pixel, u16::from(target.1)))
+}
+
+/// 【P153a】Same target as [`aim_at_the_nearest_threat`], different **crosshair**: aim where
+/// the target will be when the shell gets there, not where it is. Two readings do the work,
+/// both already in the record the law is allowed to read —
+/// * the row **change** (`old_y` is the record's own previous-row mirror, so the law never
+///   hard-codes a fall speed), and
+/// * the muzzle-to-target distance, turned into flight frames by [`PIXELS_PER_FLIGHT_FRAME`].
+///
+/// `PIXELS_PER_FLIGHT_FRAME` is the harness's own ballistics estimate, chosen against the
+/// 21-frame flight P150a measured (a target 8 px away is one frame out, one 320 px away is
+/// forty), **not** the machine's integrator — the machine still owns the actual shell. The
+/// clamp only keeps the estimate inside one shell's life, and the row itself stays on the
+/// playfield ([`HIRES_ROWS`](sabotage_domain::HIRES_ROWS) minus one).
+fn lead_the_nearest_threat(view: &HandView) -> Option<u8> {
+    let (column, row, drow) = view
+        .descending
+        .iter()
+        .max_by_key(|(_, row, _)| *row)
+        .or_else(|| view.aircraft.iter().max_by_key(|(_, row, _)| *row))
+        .copied()?;
+    let pixel = column_centre_pixel(column);
+    let muzzle = muzzle_at(view.gun_angle)?;
+    let travel = i32::from(pixel) - i32::from(muzzle.0);
+    let rise = i32::from(row) - i32::from(muzzle.1);
+    let frames = ((travel.abs() + rise.abs()) / PIXELS_PER_FLIGHT_FRAME).clamp(0, MAX_LEAD_FRAMES);
+    let last_row = i32::try_from(sabotage_domain::HIRES_ROWS).unwrap_or(192) - 1;
+    let led = (i32::from(row) + i32::from(drow) * frames).clamp(0, last_row);
+    angle_aimed_at(muzzle, (pixel, u16::try_from(led).unwrap_or(0)))
 }
 
 /// 【P147a】's fused ride with **both** player laws handed in: `hand` chooses the port for
@@ -4105,12 +4174,22 @@ fn ride_with_laws(
         presses: Vec::new(),
         shots: Vec::new(),
         max_census: 0,
+        max_mode_counter: 0,
+        max_wave: 0,
+        max_bomber_mode: 0,
+        min_drop_budget: 255,
+        max_bombs: 0,
+        first_bomber_phase: None,
+        first_bomb: None,
+        wave_at_phase: None,
+        drop_budget_at_phase: None,
         gains: Vec::new(),
         para_kills: Vec::new(),
         flier_kills: Vec::new(),
         max_score: 0,
         max_difficulty: 0,
         boom: None,
+        arms: Vec::new(),
         death: (0, (0, 0, 0, 0, [0, 0])),
     };
     let mut notes = HandNotes {
@@ -4213,14 +4292,15 @@ fn ride_with_laws(
             diffs.is_empty(),
             "frame {frame}: the rule steered the board differently: {diffs:?}",
         );
-        if board.exploding_gun_counter != 0 && out.boom.is_none() {
+        let armed = board.exploding_gun_counter == TIMER_AFTER_EXPLODE_EDGE;
+        if (board.exploding_gun_counter != 0 && out.boom.is_none()) || armed {
             let frags: Vec<u8> = board
                 .shrapnel
                 .iter()
                 .filter(|s| s.is_active())
                 .map(|s| s.x_column)
                 .collect();
-            out.boom = Some(Boom {
+            let event = Boom {
                 frame,
                 timer: board.exploding_gun_counter,
                 frags_before,
@@ -4232,7 +4312,13 @@ fn ride_with_laws(
                 fliers: board.fliers.iter().filter(|f| f.is_active()).count(),
                 paras: board.paras.iter().filter(|p| p.is_active()).count(),
                 bombs: board.bombs.iter().filter(|b| b.is_active()).count(),
-            });
+            };
+            if armed {
+                out.arms.push(event);
+            }
+            if out.boom.is_none() {
+                out.boom = Some(event);
+            }
         }
         frags_before = board.shrapnel.iter().filter(|s| s.is_active()).count();
         let paras_now = board.paras.iter().filter(|p| p.is_active()).count();
@@ -4253,6 +4339,20 @@ fn ride_with_laws(
             out.shots.push(frame);
         }
         out.max_census = out.max_census.max(census);
+        out.max_mode_counter = out.max_mode_counter.max(board.heli_mode_counter);
+        out.max_wave = out.max_wave.max(board.wave_counter);
+        out.max_bomber_mode = out.max_bomber_mode.max(board.bomber_mode);
+        out.min_drop_budget = out.min_drop_budget.min(board.bomb_drop_counter);
+        let bombs_now = board.bombs.iter().filter(|b| b.is_active()).count();
+        out.max_bombs = out.max_bombs.max(bombs_now);
+        if board.bomber_mode != 0 && out.first_bomber_phase.is_none() {
+            out.first_bomber_phase = Some(frame);
+            out.wave_at_phase = Some(board.wave_counter);
+            out.drop_budget_at_phase = Some(board.bomb_drop_counter);
+        }
+        if bombs_now != 0 && out.first_bomb.is_none() {
+            out.first_bomb = Some(frame);
+        }
         let score = board.score.value();
         if score > prev_score {
             out.gains.push((frame, prev_score, score));
@@ -4271,13 +4371,13 @@ fn ride_with_laws(
                 .paras
                 .iter()
                 .filter(|p| p.is_active() && (p.is_chute() || p.is_freefall()))
-                .map(|p| (p.x, p.y))
+                .map(|p| (p.x, p.y, p.y.wrapping_sub(p.old_y) as i8))
                 .collect(),
             aircraft: board
                 .fliers
                 .iter()
                 .filter(|f| f.is_active())
-                .map(|f| (f.x_column, f.y))
+                .map(|f| (f.x_column, f.y, f.y.wrapping_sub(f.old_y) as i8))
                 .collect(),
         };
         asked = command.aimed;
@@ -4728,8 +4828,9 @@ fn a_player_that_aims_at_what_is_falling_doubles_the_guns_life() {
     assert_eq!(column_centre_pixel(40), 276);
     // ★读数三：律在四个方向上给出机器自己的极限角。`muzzle_at(28)` = (127,156) 是炮口在头顶时
     // 站的地方；正右方水平⇒扇面最平的那格 4，正左方水平⇒52，右前 45°⇒14。
-    let overhead = muzzle_at(28);
+    let overhead = muzzle_at(28).expect("the tracking range has a muzzle");
     assert_eq!(overhead, (127, 156));
+    assert_eq!(muzzle_at(0), None);
     assert_eq!(angle_aimed_at(overhead, (127, 116)), Some(27));
     assert_eq!(angle_aimed_at(overhead, (279, 156)), Some(4));
     assert_eq!(angle_aimed_at(overhead, (0, 156)), Some(52));
@@ -4827,6 +4928,16 @@ fn a_player_that_aims_at_what_is_falling_doubles_the_guns_life() {
             ride.max_difficulty, 0,
             "{name}: the aimed ride reached a difficulty step, which the ledger has never seen"
         );
+        // 【P153a】控制组：没打过提前量的那两条手，波次翻转**从未**武装——`$42DA` 全程 0、
+        // 预算一次没空、没有一枚炸弹活过。新读的两枚字段在这里只当控制用，不额外跑带子。
+        assert_eq!(
+            ride.max_bomber_mode, 0,
+            "{name}: the un-led ride armed the bomber phase, which P153a credits to the lead"
+        );
+        assert_eq!(
+            ride.first_bomb, None,
+            "{name}: the un-led ride produced a live bomb"
+        );
         assert!(
             notes.aimed > notes.held,
             "{name}: the law named a target on fewer boundaries than it held"
@@ -4894,4 +5005,356 @@ fn a_player_that_aims_at_what_is_falling_doubles_the_guns_life() {
         3_317,
         "the aimed corpus is no longer the widest in the ledger"
     );
+}
+
+/// 【P153a】提前量把一条命买过了那条线——这条**手柄语料系**（P137a–P152a）第一次活到波次
+/// 翻转，而杀死这条命的不再是破坏者，是**炸弹自己**。
+///
+/// P152a 承认自己的手是**滞后**的（49.8% 的瞄准边界落在要的角度上，最差差 40 格），并留下一问：
+/// 这条滞后值多少帧。这一批改**只换准星**回答它——挑目标与 P152a 一字不差（行号最大的已离机伞兵，
+/// 没伞才退到最低的飞机），只是把准星从"它现在这行"换成"弹壳**飞到的那一刻**它会在的那行"
+/// （[`lead_the_nearest_threat`]：提前量＝记录自己的行速度 × 弹壳飞行帧数）。扳机律仍是 P150a 的
+/// 按住律，port 仍是 [`port_for_angle`] 的反推 ⇒ 与 P152a 的 dense 带只差一个变量。
+///
+/// 板子答：**一条命 5,219 帧**（P152a 的 2,033 的 2.6 倍；带子在第一枚 `KEYLOOP` 结束，中途没有
+/// 重启 ⇒ "门槛是一条命不断"在这里是构造，不是修辞）：
+/// * `$42E3:$42E2` 爬到 **$02FF**（767）后归零、`$42EF` 走到 **5**，然后在**第 4,637 帧**第一次
+///   翻转出 `$42DA = $64`。P152a 口径修正那笔算术（`$42E2` 走满 256 进 `$42E3` 一格、`$42E3` 到 3
+///   翻一次波次、`$42EF` 到 6 才走 `$4113` 那条武装线 ⇒ 3×256×6＝4,608 个**进帧首的帧**）与实测
+///   只差 29 帧；武装帧上读到的 `$42EF` 就是 **1**、`$42DB` 就是 **4** ＝ `(difficulty+1)*4`，
+///   正是帧首自己那两笔写，而全程**没有任何 `park_*`**；
+/// * ★这条线**不是本台账第一次被跨过**，要先说清：静局 bot 带早就自己挣到过波——【P127a】
+///   `$42DA != 0` 的边界 **663／432**（0x8ACE／0x291B）、峰值恰好 `$64`，【P129a】latch 起在
+///   **f7,066／f4,637**、预算武装 4、游程内最低 2／1。**本批新的是把"玩家自己摇手柄"这条轴接到
+///   那条线上**：`domain_paddle_band_tests` 这一系从 P137a 到 P152a 每一条命都死在 2,033 帧以内，
+///   从没在自己的带子上见过 `$42DA` 非零、没见过预算被花、没见过活炸弹。而这条带的武装帧
+///   **4,637 与【P129a】静局带量到的同一帧**，V2／V3 两条不同玩法也在同一帧武装 ⇒ **武装帧归帧首
+///   自己的计数器**（与【P132a】那笔独立算术互相印证），手只决定**活不活得到那一帧**；
+/// * 这条手柄带上预算第一次被花掉：最低到 **1**，第 **4,922** 帧第一次有**活的炸弹**，同时最多
+///   **2** 枚；
+/// * ★而这条命的死法换了人：`$42E8` 被装过**两次** `$FF`（**5,072／5,120**），第一次的 99 帧
+///   倒数没走完（5,072＋99＝5,171，命却活到 5,219）⇒ 死＝**最后一次**引爆＋99。两次引爆时
+///   `$5B28` 都是 **0**（地上没有破坏者，`$5B29` 也读 0），而第一次引爆的边界上还有一枚**活炸弹**
+///   ——写 `$FF` 的是炸弹自己的引爆尾（[`bomb_detonation_step`](sabotage_domain::bomb_detonation_step)
+///   三笔写里的第三笔）。【P151a】当年只用"引爆帧上 bomb 全 0"**排除**过这条腿，从没正面见过它；
+///   死亡现场也跟着换：P152a 的 `(1,$04,$04,1,[$34,$04])` → `(1,$18,$18,1,[$34,$18])`（炮一直在
+///   追着伞兵转，不再停在 `$04`）。
+///
+/// 916 发、37 个伞兵、82 架飞机，每帧 `diff_fields` 全空＋整页 8,192 字节逐字节相同
+/// （**5,220** 个边界＝本台账最宽的一条，比 P152a 的 3,317 宽一半）。
+///
+/// ★功劳归提前量，不归"打得更小心"：同一批 `#[ignore]` 探针（[`p153_probe_sharper_hand`]）里
+/// 只换挑目标（跳过够不着的）而**不打提前量**⇒ 死在 **1,215**，比 P152a 还**早** 818 帧；
+/// 提前量＋跳目标 ⇒ 5,072。而滞后至今没治好：落在要的角度上仍只有 49.4%，最差差 **34** 格——
+/// 提前量改的是**瞄哪里**，不是炮转得多快（P141a 每帧 4 格）。
+///
+/// 没证：① `$42E0` 难度**仍然全程 0**——**本批没有推翻【P129a】"复位从未被允许"**：预算只花到 1、
+/// 没归零，`$40C9`→`$40DD` 这条链在玩家带子上依然没跑过，预算也因此只有 `(0+1)*4`＝4 这一档；
+/// ② 这条律自己**不躲炸弹**（这条命正是被炸弹收走的）：引爆尾对任何引爆的炸弹都写 `$FF`，本批
+/// 不证机器在别处还有距离／列门，也不证"躲炸弹"值多少帧；③ 一粒种子（`booted_machine(0)`）、
+/// 一套 `RestartInput`；④ 律住在测试里，域里没有 `PlayerPolicy`；⑤ 残差一分未减（零规则改动，
+/// `PIN_FINAL_STATE` 未重钉）；⑥ [`PIXELS_PER_FLIGHT_FRAME`] 是**测试**对着 P150a 那 21 帧飞行挑的
+/// 粗估，不是机器的弹道积分；⑦ 瞄的仍是实体记录，不是页面。
+#[test]
+fn leading_the_falling_row_reaches_the_wave_flip_the_player_caused() {
+    /// 提前量那条律的死帧——P152a 的 2,033 换成 5,219。
+    const DEATH_FRAME_LEAD: u32 = 5_219;
+    /// `explode_gun` 装 `$64` 再由同一帧的尾巴 DEC，99 次之后离开 `MAIN`（P151a）。
+    const GUN_TIMER_FRAMES: u32 = 99;
+    /// 帧首计数器摸到过的最高值：`$42E3:$42E2` = `$02FF`，再走一帧就归零并 `wave++`。
+    const MODE_COUNTER_TOP: u16 = 0x02_ff;
+    /// 算术：`$42E2` 走满 256 帧进 `$42E3` 一格，`$42E3` 到 3 翻一次波次，`$42EF` 到 6 才武装。
+    const HEAD_FRAMES_PER_MODE_BYTE: u32 = 256;
+    const MODE_BYTES_PER_WAVE: u32 = 3;
+    const WAVES_PER_BOMBER_ARM: u32 = 6;
+    const ARITHMETIC_HEAD_FRAMES: u32 =
+        HEAD_FRAMES_PER_MODE_BYTE * MODE_BYTES_PER_WAVE * WAVES_PER_BOMBER_ARM;
+    /// 武装之前波次计数器最高走到 5（武装那一帧它自己被写回 1）。
+    const WAVES_REACHED: u8 = 5;
+    const FIRST_BOMBER_PHASE_FRAME: u32 = 4_637;
+    /// 帧首写进 `$42DA` 的那枚字节。
+    const BOMBER_PHASE_BYTE: u8 = 100;
+    /// 武装帧上 `$42EF`／`$42DB` 读到的正是翻转自己的两笔写：`wave ← 1`、预算 ← `(0+1)*4`。
+    const WAVE_ON_ARM_FRAME: u8 = 1;
+    const DROP_BUDGET_WRITTEN: u8 = 4;
+    /// 预算在这条手柄带上被花到的最低值。【P129a】的静局带量到 2／1，这条量到 1，两处都没归零
+    /// ⇒【P131a】"预算从不见底"这条否定测量在两条轴上都仍然成立。
+    const MIN_DROP_BUDGET_SEEN: u8 = 1;
+    const FIRST_BOMB_FRAME: u32 = 4_922;
+    const MAX_LIVE_BOMBS: usize = 2;
+    const PARA_KILLS: usize = 37;
+    const FLIER_KILLS: usize = 82;
+    const SHOTS: usize = 916;
+    const FIRST_SCORE_FRAME: u32 = 103;
+    /// 最差角差：P152a 是 40，提前量只把它压到 34。
+    const WORST_ANGLE_ERROR: u8 = 34;
+    /// 纯帧首算术与实测之间允许的距离：`$40FD` 每 768 个帧首帧插一次 `delay ← 6`。
+    const ARITHMETIC_SLACK_FRAMES: u32 = 48;
+    /// 这条命上 `$42E8` 被装 `$FF` 的次数（每装一次，边界上读到 `$63`）。
+    const ARMS_ON_LED_RIDE: usize = 2;
+    /// 新的死亡现场：`$42DF`、`$42E1`、`$42EA`、`$42DE`、`$42DB`。P152a 那五条里炮停在
+    /// `$04`（被撞死在原地），这一批停在 `$18`——炮一直在追着伞兵转，只剩 port 还钳在 `$34`。
+    const SCENE_LED: (u8, u8, u8, u8, [u8; 2]) = (1, 0x18, 0x18, 1, [0x34, 0x18]);
+
+    let (ride, notes) = ride_with_laws(
+        |view| match lead_the_nearest_threat(view) {
+            Some(angle) => Command {
+                port: port_for_angle(angle),
+                aimed: Some(angle),
+            },
+            None => Command {
+                port: port_for_angle(view.gun_angle),
+                aimed: None,
+            },
+        },
+        |view| view.gun_under_paddle_control,
+    );
+
+    // ★读数一：一条命活过了那条线。这是**一条命**——带子在第一枚 `KEYLOOP` 上就结束，
+    // 中途没有重启，所以 P152a 说的"门槛是一条命不断"这里不是修辞，是构造。
+    assert_eq!(
+        ride.death.0, DEATH_FRAME_LEAD,
+        "the led ride no longer dies where the board put it"
+    );
+    assert_eq!(
+        ride.boundaries,
+        usize::try_from(DEATH_FRAME_LEAD).unwrap_or(usize::MAX) + 1,
+        "the led ride is no longer one uninterrupted life"
+    );
+    // ★读数七：P151a 那条"死＝引爆＋99"仍然成立，但**引爆的人换了**，而且这条命上第一次
+    // 有一次倒数**没走完**：`$42E8` 在这条带上被装过两次 `$FF`（5,072／5,120），第一次的 99
+    // 次 DEC 还剩 48 帧就被第二次重装 ⇒ 死＝**最后一次**引爆＋99。
+    assert_eq!(
+        ride.arms.len(),
+        ARMS_ON_LED_RIDE,
+        "the led ride is no longer armed twice: {:?}",
+        ride.arms
+    );
+    let fatal = ride
+        .arms
+        .last()
+        .expect("the led ride died without an explode edge");
+    assert_eq!(
+        ride.death.0,
+        fatal.frame + GUN_TIMER_FRAMES,
+        "the led death is no longer the **last** explode edge plus the gun timer"
+    );
+    let first_arm = ride
+        .arms
+        .first()
+        .expect("the led ride never armed the gun timer");
+    assert_ne!(
+        first_arm.frame + GUN_TIMER_FRAMES,
+        ride.death.0,
+        "the first explode edge kills again, which is what P151a/P152a measured"
+    );
+    // 两次引爆都不是 P151a 那个走到炮界列的破坏者：`$5B28` 全程 0（地上没有破坏者）、
+    // 它的列也读 0；而第一次引爆的边界上**还有一枚活炸弹**——写 `$FF` 的是炸弹自己的引爆
+    // 尾巴（[`bomb_detonation_step`](sabotage_domain::bomb_detonation_step) 三笔写里的第三笔）。
+    for arm in &ride.arms {
+        assert_eq!(
+            (arm.side, arm.walker_column),
+            (0, 0),
+            "a saboteur armed the led ride again: {arm:?}"
+        );
+    }
+    assert_eq!(
+        first_arm.bombs, 1,
+        "the first arm no longer happens with a bomb live: {first_arm:?}"
+    );
+    // 死亡现场跟着换：P152a 那五枚 `(1,$04,$04,1,[$34,$04])` 在这一批成了 `(1,$24,$24,1,[$52,$24])`。
+    assert_eq!(
+        ride.death.1, SCENE_LED,
+        "the led death scene moved off the one the bomb-armed ride leaves"
+    );
+
+    // ★读数二：帧首自己的计数器爬到了自己的顶——`$02FF` 再走一帧就是归零＋`wave++`。
+    assert_eq!(
+        ride.max_mode_counter, MODE_COUNTER_TOP,
+        "the frame head's own mode counter no longer reaches its wrap ceiling"
+    );
+    assert_eq!(
+        ride.max_wave, WAVES_REACHED,
+        "the wave counter no longer climbs to {WAVES_REACHED} before the flip writes it back"
+    );
+
+    // ★读数三：波次翻转第一次由玩家打出，且发生帧与那笔算术对得上。
+    assert_eq!(
+        ride.first_bomber_phase,
+        Some(FIRST_BOMBER_PHASE_FRAME),
+        "$42DA no longer leaves zero on the frame the frame head's own flip puts it on"
+    );
+    assert!(
+        (ARITHMETIC_HEAD_FRAMES..ARITHMETIC_HEAD_FRAMES + ARITHMETIC_SLACK_FRAMES)
+            .contains(&FIRST_BOMBER_PHASE_FRAME),
+        "the arm frame drifted off the arithmetic: {FIRST_BOMBER_PHASE_FRAME} outside \
+         {ARITHMETIC_HEAD_FRAMES}..+{ARITHMETIC_SLACK_FRAMES}"
+    );
+    assert_eq!(
+        ride.max_bomber_mode, BOMBER_PHASE_BYTE,
+        "the frame head no longer arms $42DA with $64"
+    );
+    // 武装帧上读到的就是翻转自己的两笔写，而不是任何人的残余。
+    assert_eq!(
+        ride.wave_at_phase,
+        Some(WAVE_ON_ARM_FRAME),
+        "the arm boundary no longer reads the wave byte the flip just wrapped"
+    );
+    assert_eq!(
+        ride.drop_budget_at_phase,
+        Some(DROP_BUDGET_WRITTEN),
+        "the arm boundary no longer reads (difficulty+1)*4 written by the flip itself"
+    );
+
+    // ★读数四：预算被花掉，炸弹真的活了——P131a 那条"预算从不满"的否定测量到此翻案。
+    assert_eq!(
+        ride.min_drop_budget, MIN_DROP_BUDGET_SEEN,
+        "the drop budget is no longer spent down to {MIN_DROP_BUDGET_SEEN}"
+    );
+    assert_eq!(
+        ride.first_bomb,
+        Some(FIRST_BOMB_FRAME),
+        "no live bomb appeared on the led ride"
+    );
+    assert_eq!(ride.max_bombs, MAX_LIVE_BOMBS, "the live bomb census moved");
+
+    // ★读数五：难度这条轴**仍然**没被摸到——这正是预算只有 4 这一档的原因。
+    assert_eq!(
+        ride.max_difficulty, 0,
+        "a player finally reached $40C9's difficulty step, which the ledger has never seen"
+    );
+
+    // ★读数六：战果与那条没被治好的滞后。
+    assert_eq!(
+        ride.para_kills.len(),
+        PARA_KILLS,
+        "the led ride no longer shoots down {PARA_KILLS} paratroopers: {:?}",
+        ride.para_kills
+    );
+    assert_eq!(
+        ride.flier_kills.len(),
+        FLIER_KILLS,
+        "the led ride no longer shoots down {FLIER_KILLS} aircraft"
+    );
+    assert_eq!(
+        ride.shots.len(),
+        SHOTS,
+        "the led ride no longer got {SHOTS} shots out of the board"
+    );
+    assert!(
+        ride.shots
+            .windows(2)
+            .all(|w| w[1].saturating_sub(w[0]) >= 4),
+        "a shot landed inside $42D8's floor on the led ride"
+    );
+    assert_eq!(
+        ride.gains.first().map(|g| g.0),
+        Some(FIRST_SCORE_FRAME),
+        "the first score the led ride earned moved off frame {FIRST_SCORE_FRAME}"
+    );
+    assert_eq!(
+        notes.worst_error, WORST_ANGLE_ERROR,
+        "the lead no longer leaves the barrel's worst lag at {WORST_ANGLE_ERROR}"
+    );
+    assert!(
+        notes.on_target * 2 < notes.aimed,
+        "the led barrel suddenly lands on more than half its asks, which the P141a \
+         4-per-frame slew forbids: {}/{}",
+        notes.on_target,
+        notes.aimed
+    );
+}
+
+/// 【P153a】the four aiming laws side by side, kept `#[ignore]` so the gate pays for one ride
+/// instead of four. Recorded here because the **negative** controls are what attribute the win:
+///
+/// | law | changed against P152a | death | bomber phase armed | first live bomb |
+/// | --- | --- | --- | --- | --- |
+/// | V0 lowest | (P152a's own law) | 2,033 | never | never |
+/// | V1 reachable-only | target choice only — skip what no angle reaches | 1,215 | never | never |
+/// | V2 lead | crosshair only — [`lead_the_nearest_threat`] | **5,219** | **f4,637** | **f4,922** |
+/// | V3 both | both of the above | 5,072 | **f4,637** | f4,838 |
+///
+/// V1 dying *earlier* than V0 says the win is not "aim more carefully": refusing an unreachable
+/// para costs 818 frames. V2 and V3 arm on the **same frame** although their deaths differ by 147
+/// frames — the arming frame belongs to the frame head's own counter, and the hand only decides
+/// whether the life reaches it. It is the same frame 【P129a】's quiet bot bands measured (f4,637),
+/// which is the point: the arming frame is not something this file can buy.
+#[test]
+#[ignore = "P153a probe"]
+fn p153_probe_sharper_hand() {
+    let dense = |v: TriggerView| v.gun_under_paddle_control;
+    let run = |name: &str, law: fn(&HandView) -> Option<u8>| {
+        let (ride, notes) = ride_with_laws(
+            |view| match law(view) {
+                Some(angle) => Command {
+                    port: port_for_angle(angle),
+                    aimed: Some(angle),
+                },
+                None => Command {
+                    port: port_for_angle(view.gun_angle),
+                    aimed: None,
+                },
+            },
+            dense,
+        );
+        println!(
+            "{name}: death {} boom {:?} para_kills {} flier_kills {} shots {} on_target {}/{} worst {}",
+            ride.death.0,
+            ride.boom.map(|b| b.frame),
+            ride.para_kills.len(),
+            ride.flier_kills.len(),
+            ride.shots.len(),
+            notes.on_target,
+            notes.aimed,
+            notes.worst_error
+        );
+        println!(
+            "   wave {} mode {:#06x} bomber_phase {} budget {} bombs {} max_diff {} phase@{:?} (wave {:?} budget {:?}) bomb@{:?} score@{:?}",
+            ride.max_wave, ride.max_mode_counter, ride.max_bomber_mode, ride.min_drop_budget,
+            ride.max_bombs, ride.max_difficulty, ride.first_bomber_phase, ride.wave_at_phase,
+            ride.drop_budget_at_phase, ride.first_bomb, ride.gains.first().map(|g| g.0)
+        );
+        println!("   boom_detail {:?}", ride.boom);
+        println!("   arms {:?} death_scene {:?}", ride.arms, ride.death);
+        println!(
+            "   gains_last {:?}",
+            &ride.gains[ride.gains.len().saturating_sub(3)..]
+        );
+    };
+    // V0 baseline
+    run("V0 lowest", aim_at_the_nearest_threat);
+    // V1: skip a target no angle can reach (it has sunk below the muzzle line)
+    fn v1(view: &HandView) -> Option<u8> {
+        let muzzle = muzzle_at(view.gun_angle)?;
+        let mut all: Vec<(u8, u8, i8)> = view.descending.clone();
+        all.extend(view.aircraft.iter().copied());
+        all.sort_by_key(|(_, row, _)| std::cmp::Reverse(*row));
+        all.into_iter().find_map(|(col, row, _)| {
+            angle_aimed_at(muzzle, (column_centre_pixel(col), u16::from(row)))
+        })
+    }
+    // V3: both
+    fn v3(view: &HandView) -> Option<u8> {
+        let muzzle = muzzle_at(view.gun_angle)?;
+        let mut all: Vec<(u8, u8, i8)> = view.descending.clone();
+        all.extend(view.aircraft.iter().copied());
+        all.sort_by_key(|(_, row, _)| std::cmp::Reverse(*row));
+        for (col, row, drow) in all {
+            let px = column_centre_pixel(col);
+            let dx = i32::from(px) - i32::from(muzzle.0);
+            let dy = i32::from(row) - i32::from(muzzle.1);
+            let frames =
+                ((dx.abs() + dy.abs()) / PIXELS_PER_FLIGHT_FRAME).clamp(0, MAX_LEAD_FRAMES);
+            let last_row = i32::try_from(sabotage_domain::HIRES_ROWS).unwrap_or(192) - 1;
+            let led = (i32::from(row) + i32::from(drow) * frames).clamp(0, last_row);
+            if let Some(angle) = angle_aimed_at(muzzle, (px, u16::try_from(led).unwrap_or(0))) {
+                return Some(angle);
+            }
+        }
+        None
+    }
+    run("V1 reachable", v1);
+    run("V2 lead", lead_the_nearest_threat);
+    run("V3 both", v3);
 }
