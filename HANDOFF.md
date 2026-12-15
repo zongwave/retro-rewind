@@ -8107,3 +8107,23 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 ⑪ 交领域线口径（已投 sub-agent）＝派发层可当纯函数看：输入＝扫描门字节 `$003C,x` 的 b7/b5＋路由索引 `$43,x` 的 raw，输出＝该 handler 是否含运动尾（`ix∈M`，M 带相关、三带交 `{0,1,2,27}`）；d 不参与路由、也不参与内核调用资格，只在内核内部决定早返还是有效计算；bit7 与内核是否执行无关（`rb7×内核` 列联表两向都有内核）。跨线比帧一律 `kf`。
 
 ⑫ 并行线现查＝领域线 `30ab52a`（P5c43 内核槽交接账）、sabotage `edf61a5`（P139a 第一条多帧非静止输入语料）、swashbuckler `28e0641`（P26-f2262 重选帧）；三者的路径本批零改动零 stage。本段纯追加、零删除。纪律不变：R-MOVE-2／R-MOVE-3 不命名、`Game::tick()` 不连、sabotage 零改动零 stage、`implementations/rust/**` 属领域线。
+
+## 第九十七段（本批＝领域线 P5c44：**取证线 P5b96 的派发决策通道与我这侧的内核事件逐笔对撞**——带 0 上两侧各 **1623** 笔内核入口、槽／入口帧／θ／d **四字段零失配**、距离直方图逐项相等；而真正的牙齿是"跨线比帧该用哪个帧号"这条腿；零规则落地：不命名 R-MOVE-2／R-MOVE-3、`Game::tick()` 不接调度或相位、`R-MOVE-1`／`R-PARAM-1`／`R-FACE-1`／`R-DIST-1`／`R-LOAD-1` 断言一字未改、`implementations/js/**` 只读、sabotage 零改动零 stage；代码件远端 `5b2b34f`（10 路径逐文件 blob 10/10 SAME，基线 origin/main `a6ac519`＝sabotage P143a），契约＝`specs/gamediff` P5c44）
+
+① 射程先说死＝这条恒等是**两条流水线之间的身份对账，不是机器的第二次观测**：两侧录的是同一次运行，任一侧挪挂点会两边一起动，所以它不加强任何一侧的因果等级，也不给 R-MOVE-2／R-MOVE-3 添东西。P5c43 那层"同一条 `$19` 的两次采样"在本批升级成两个采集器逐笔配对，但**同一台机器**这一点没变。
+
+② 读数（本批现测，带 0＝`tape_play1`）＝内核入口 1623／1623；槽／入口帧／θ／d 失配 0／0／0／0；两侧 d 直方图逐项相等 `{0:712,1:32,2:532,3:112,4:122,5:113}`；跨帧我这侧 **22**，逐笔判 agree **1623**／disagree **0**（不是比总数）。他们 meta 自报数一并钉下（`gateReads 6321`／`gatePass 2479`／`decisions 6321`／`rows 6321`／`kernels 1623`／`kD0 712`／`T 1822`／`arms 911`／`handlers 20`／`frameStraddle 43`／`ticks 903`／`budget 6000`／`vecTable $80ca`／`vecN 128`）——钉 counts 是为了让"重录而不同步改数"必须红。跨工具恒等三条：他们 `gatePass 2479`＝我这侧 `rd` 整盘 2479（P5b56 起钉）；`kD0 712`＝我这侧 d=0 入口 712；`T 1822 = 2×911`、`arms 911`＝D-9 那条"1623 入口／712 笔 d=0／911 步开合／1822 笔写回"。
+
+③ ★帧号口径（本批新长的牙齿）＝一条决策带 `f/df/rf/jf/kf` 五个帧号，同一批 1623 笔内核按不同字段与 `kf` 比得到 35／30／28／**22**，四条断言含"严格递减"；我这侧 P5c43 的 straddle 数"派发读→内核入口"，而 `rd` 钩就坐在间接跳（`ph$080c7 jmpi ($0029)`）上 ⇒ 可比字段是 **`jf`**，用 `f` 会整批偏 **13** 笔。他们的 `frameStraddle 43` 数的是**决策**被帧界切开，与内核跨帧是两件事。电池 K1／K2／K7 三颗分别把"换成门读帧""两侧 straddle 定义互换""把可比帧钉到不可比字段"打红 ⇒ 这条腿不是把巧合写成常数。
+
+④ d 值域＝**读数不是装载集**：`HandlerBlock::LOAD_VALUES = [1,2,3,4]` 严格在内，外面 `{0, 5}`，`5` 有 **113** 笔（K8 证明抹掉 `5` 会红）；反向钉 `7` 在本带不存在（`7` 是他们 advL4 的读数，冒出来只说明某个采集器漂了）。替他们下一批（5／7 写手归属）现算一条静态事实，用**他们自己的** `node tools/dis_span.js 08260-08280`：`ph$0826e sta $0316,X` 是**两值站**——按 `$bf,X == $0f` 在 `ph$08263 ldy #$5` 与 `ph$0826b ldy #$8` 之间二选一，8 那一支本带零样本 ⇒ "站→值"不是一对一，这类站请单独成档，别并进 `imm 站→立即数` 那张表。
+
+⑤ `mSet` 钉成**带读数** `[0,1,2,8,26,27,56]`，他们三带交 `[0,1,2,27]` 另钉为**真子集**＋形状断言禁止划等号；handler 名只当标签，`kernel_channel_join` 不把 `hn`/`ix` 用于任何判据，D-9"不设 handler 归属谓词"的立场原样保留。
+
+⑥ 新件＝`src/dispatch_channel.rs`（第十三条通道，性质不同：前十二条是我这侧自产的机器档，这一条是**外部账本**；行里**没有 `s` 字段**，`s` 只在 meta 的 `fields` 里当行种标记；读者校 `rows.len() == meta.counts["rows"]`，对不上就拒读）＋`golden_audit::kernel_channel_join`／`KernelChannelJoin`／`enum ChannelJoinFinding` 四类＋`tests/dispatch_channel_audit.rs` 九条（含两条读者拒绝）＋manifest 钉 `p96_dispatch_channel_tape_play1.jsonl`（sha `f69ead6d…`，1 363 765 B，claim 里明写"任何字段都不是规则输入"；现报 29 pinned／3 registered-unconsumed）。四个既有测试文件各加一行 `SOURCE_SNAPSHOT` 条目（它们手抄"lib.rs 声明了哪些模块"，不加就红）；收尾时发现 `tests/golden_audit.rs` 那份被我插成**同一项两遍**，已删——快照带重复项会让逐模块类判据把同一模块数两次，属口径污染。
+
+⑦ 闸门＝fmt／clippy（`--all-targets -D warnings`）／`cargo test -p double-dragon-ii` **516 通过／0 失败／1 ignored**（上批 507，+9 全在新套件）；**没跑**工作区级 `cargo fmt`（sabotage 的 `domain_survival_bot_tests.rs` 本来就红，不属我写域）。电池 `/tmp/p5c44/battery.py`＝**BASE1／CAUGHT8／SILENT0／DECLARED-NOGRIP2／BAD0**（K1 帧口径互换／K2 straddle 定义互换／K3 不再数我这侧 straddle／K4 我方 d 直方改常数／K5 彼方直方编造／K6 读者不再过滤内核行／K7 可比帧钉到不可比字段／K8 抹掉开区间里的 `5`）。两条没牙照登记不计通过：N1 行数腿分不出 `rows`/`decisions`/`gateReads`（这位生产者三个都报 6321）；N2 join 里防御性 `sort_by_key` 在这份已有序 golden 上是空操作。
+
+⑧ 本批不证明＝派发条件／何时运动／状态转换一概未动；通道件的 `b7`/`b5`/`raw`/`ix` 一次没进模型；`mSet`／`kdHist`／`kf` 直方不是规则输入；join 只有一条带（play1），其余带没有我这侧 golden 可对；d 值域是读数不是律。留给取证线：重录请同步改 `meta.counts`（否则我这侧红，不是漂）；`p96_dispatch_channel.md` 里请把 `L6.straddle`（决策 28/31/43）／`X95.straddle`（内核按 `f≠kf` 23/27/35）／外部那位报的 22（`jf≠kf`）三个定义写清；`$9B` 是否曾非 0 的旧请求仍在册（P5c41 §⑥.1）；**`D-9.closes` 仍开着**——p96 内核行没有 `rp`（返回址），我没改 D-9 文本（改了撞它自己的文本钉）。
+
+⑨ 并行线现查＝取证线最新 `e55675a`（P5b96，HANDOFF 第九十六段）＋sabotage `a6ac519`（P143a）；两者路径本批零改动零 stage。本段纯追加、零删除。纪律不变：R-MOVE-2／R-MOVE-3 不命名、`Game::tick()` 不连、`implementations/js/**` 只读、`implementations/rust/**` 属领域线。
