@@ -76,10 +76,10 @@ const BOMB_X_HI: usize = 0x6b55;
 const BOMB_Y: usize = 0x6b57;
 const BOMB_VELOCITY_INDEX: usize = 0x6b59;
 
-#[cfg(test)]
 /// `$42E8` — the gun-destroy timer: 【P151a】's 99-frame countdown, loaded `$FF` by whatever
 /// retired the bomb and counted down by the frame's late entry until it hits zero and the
 /// machine goes round `warm_init`.
+#[cfg(test)]
 const GUN_DESTROY_TIMER: usize = 0x42e8;
 
 /// 【P156a】The byte ranges a store-tracing witness may watch to ask **"who wrote this
@@ -95,10 +95,11 @@ const GUN_DESTROY_TIMER: usize = 0x42e8;
 /// traces stores asks *this module* which record an address belongs to rather than keeping a
 /// second copy of the layout. A second copy would be a second thing to get wrong, and the
 /// whole point of P156a is that an attribution has exactly one source.
-pub(crate) const SHELL_RANGE: std::ops::Range<usize> = SHELL_BASE..FLIER_BASE;
 #[cfg(test)]
+pub(crate) const SHELL_RANGE: std::ops::Range<usize> = SHELL_BASE..FLIER_BASE;
 /// The nine one-byte-per-slot bomb arrays, from `$6B49` (`old_status`) through the last
 /// `velocity_index` slot — one contiguous block, so a watch covers a record by covering it.
+#[cfg(test)]
 pub(crate) const BOMB_RANGE: std::ops::Range<usize> =
     BOMB_OLD_STATUS..BOMB_VELOCITY_INDEX + sabotage_domain::BOMB_SLOTS;
 
@@ -106,6 +107,7 @@ pub(crate) const BOMB_RANGE: std::ops::Range<usize> =
 /// death countdown"** in the same log as "who retired the record" — the two events are the same
 /// store's consequences, and a log that names one by record and the other by address invites a
 /// reader to think they are unrelated.
+#[cfg(test)]
 pub(crate) const GUN_TIMER_RANGE: std::ops::Range<usize> = GUN_DESTROY_TIMER..GUN_DESTROY_TIMER + 1;
 
 /// Which record field a byte inside [`SHELL_RANGE`] or [`BOMB_RANGE`] belongs to.

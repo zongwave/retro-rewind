@@ -6322,6 +6322,11 @@ struct P156Frame {
     /// the same two censuses after the frame, taken from the domain's side
     bombs_after: Vec<(usize, u8, u8, u8)>,
     shells_after: Vec<(usize, i16, i16)>,
+    /// every bomb record's `(status, old_status)` on either side of the frame, **dead records
+    /// included**: 【P158a】 is about a record that is already dead and still on the page, which
+    /// a live-only census cannot even see.
+    bomb_status_before: Vec<(usize, u8, u8)>,
+    bomb_status_after: Vec<(usize, u8, u8)>,
     /// the score on either side of the frame, from the domain's own state
     score_before: u16,
     score_after: u16,
@@ -6387,6 +6392,16 @@ fn p156_watched_bytes(ram: &[u8]) -> Vec<(usize, u8)> {
         .collect()
 }
 
+/// Both status bytes of every bomb record, live or not.
+fn p156_bomb_status_pair(game: &Game) -> Vec<(usize, u8, u8)> {
+    game.snapshot()
+        .bombs
+        .iter()
+        .enumerate()
+        .map(|(slot, b)| (slot, b.status, b.old_status))
+        .collect()
+}
+
 /// 【P156a】run the frame that retires a bomb record **above** the contact floor one step at a
 /// time, and ask which `pc` wrote the byte.
 ///
@@ -6429,6 +6444,7 @@ fn p156_trace_frame(
 
     let bombs_before = p156_live_bombs(&game);
     let shells_before = p156_live_shells(&game);
+    let p156_bomb_status_pair_before = p156_bomb_status_pair(&game);
     let score_before = game.snapshot().score.value();
 
     let watch = |m: &SemanticMachine| -> Vec<(usize, u8)> {
@@ -6496,6 +6512,8 @@ fn p156_trace_frame(
         shells_before,
         bombs_after: p156_live_bombs(&game),
         shells_after: p156_live_shells(&game),
+        bomb_status_before: p156_bomb_status_pair_before,
+        bomb_status_after: p156_bomb_status_pair(&game),
         score_before,
         score_after: game.snapshot().score.value(),
         pressed,
@@ -6943,7 +6961,7 @@ fn p157_a_bomb_that_reaches_the_gun_is_retired_by_its_own_reach_test() {
          bombs"
     );
     assert!(
-        LAST_ROW_SEEN >= BOMB_CONTACT_FLOOR,
+        trace.bombs_before[0].1 >= BOMB_CONTACT_FLOOR,
         "row {LAST_ROW_SEEN} is back above the contact floor {BOMB_CONTACT_FLOOR}, so this frame \
          is 【P156a】's case and not the detonation"
     );
@@ -7070,5 +7088,166 @@ fn p157_a_bomb_that_reaches_the_gun_is_retired_by_its_own_reach_test() {
         trace.bombs_after.is_empty(),
         "the record survived its own reach test: {:?}",
         trace.bombs_after
+    );
+}
+
+/// 【P158a】the frame **after** 【P157a】's detonation: the record is already dead, and the page
+/// still has to be cleaned.
+///
+/// 【P157a】 left one sentence half-written. A bomb the shell leg shoots down loses `status` and
+/// `old_status` in the same frame, so it is never seen again; a bomb that reaches the gun loses
+/// only `status`, because the frame-tail mirror had already run — so `old_status` survives into
+/// the next frame, and the next frame's erase pass is what takes the sprite off the page. The
+/// ledger has been treating those as one event. This reads the follow-up frame: the byte that
+/// keeps the dead bomb on the page, the `pc` that finally clears it, and what the death
+/// countdown does on a frame with no new arming.
+#[test]
+#[ignore = "P158a probe"]
+fn p158_probe_the_frame_after_the_detonation() {
+    /// The detonation 【P157a】 traced, plus one.
+    const ERASE_FRAME: u32 = 5_055;
+
+    let trace = p156_trace_frame(0, ERASE_FRAME, p156_bombs_first_hand, p156_dense_trigger);
+    println!(
+        "boundary f{ERASE_FRAME}: pressed {} port {} aimed {:?} paddle_count {}",
+        trace.pressed, trace.port, trace.aimed, trace.paddle_count
+    );
+    println!(
+        "   live bombs (slot, y, x_hi, old_y) {:?}",
+        trace.bombs_before
+    );
+    println!(
+        "   record bytes at the boundary: {:?}",
+        trace.bomb_status_before
+    );
+    println!(
+        "   frame traced: {} steps, ends at {:#06x}",
+        trace.steps, trace.end_pc
+    );
+    println!("   --- every watched byte that moved this frame ---");
+    for write in &trace.writes {
+        println!("   {}", write.describe());
+    }
+    println!("   --- bomb and gun writes only ---");
+    for write in trace
+        .writes_to("bomb")
+        .into_iter()
+        .chain(trace.writes_to("gun"))
+    {
+        println!("   {}", write.describe());
+    }
+    println!(
+        "   score {} -> {}; next boundary live bombs {:?}",
+        trace.score_before, trace.score_after, trace.bombs_after
+    );
+}
+
+/// 【P158a】the silent witness for the follow-up frame: a bomb that detonated stays on the page
+/// one frame longer than a bomb that was shot down, and one store — the same frame-tail mirror
+/// 【P156a】 caught — is what ends it.
+///
+/// The pair 【P156a】/【P157a】 leaves behind is a **two-frame** lifecycle versus a **one-frame**
+/// one, and this frame is the difference. At its boundary the record reads `status = 0`,
+/// `old_status = 3`: no live census anywhere in this ledger would list it, yet the erase pass at
+/// the head of the bomb loop (`$69E3` reading `old_status`, not `status`) still has a sprite to
+/// take off the page. Then the mirror copies the dead `status` across, the redraw branch is
+/// skipped, and the record is silent for good.
+///
+/// So a shell-leg kill is invisible one frame earlier than a gun-reach kill, and the reason is not
+/// a decoration in the draw code: it is the *order* of two stores in the frame that killed it.
+/// 【P156a】 read the order on the hit frame; this reads the consequence one frame later, on the
+/// only two watched bytes the frame moves at all.
+///
+/// What is **not** proven: that the erase pass actually cleared the page bytes this frame —
+/// `draw_bomb` writes HIRES, which is not in this watch set; what is witnessed here is that the
+/// record asked for exactly one erase pass and then went quiet, plus the standing fidelity claim
+/// (the whole 8,192-byte page matches the domain's own frame, byte for byte). The gate that keeps
+/// the shells at home while the gun is a wreck (`$42E8 == 0` before the fire step, which
+/// `sabotage_domain`'s `clock.rs` records) was not re-derived; this batch only notes that no
+/// shell record byte moved at all this frame.
+#[test]
+fn p158_a_detonated_bomb_takes_one_more_frame_to_leave_the_page() {
+    /// The frame after 【P157a】's detonation.
+    const ERASE_FRAME: u32 = 5_055;
+    /// The dead record, still half alive: `status` retired, `old_status` carrying the pre-kill
+    /// live value 【P157a】's reach test could not reach (`LIVE_BOMB_STATUS` there).
+    const BOMB_SLOT: usize = 1;
+    const PRE_KILL_STATUS: u8 = 0x03;
+    const RETIRED: u8 = 0x00;
+    /// `$69FC` — `STA $6B49,X` at `UpdateBombs_SkipErase`, the same mirror 【P156a】 named, caught
+    /// here doing the *other* job: retiring the record for good.
+    const BOMB_OLD_STATUS_MIRROR: u16 = 0x69FC;
+    /// `$41FC` — `DEC $42E8`: on a frame with nothing to arm, the countdown's write is the only
+    /// thing the gun byte sees.
+    const GUN_TIMER_DEC: u16 = 0x41FC;
+    /// 99 at the previous boundary (【P157a】's reload minus its tick), 98 at this one.
+    const TIMER_AT_LAST_BOUNDARY: u8 = 0x63;
+    const TIMER_THIS_BOUNDARY: u8 = 0x62;
+
+    let trace = p156_trace_frame(0, ERASE_FRAME, p156_bombs_first_hand, p156_dense_trigger);
+
+    // 边界读数：一枚"已经死了但还留在页面上"的记录 —— 活名单里根本没有它。
+    assert!(
+        trace.bombs_before.is_empty(),
+        "the frame traced is not the one after the detonation: the boundary still lists live \
+         bombs {:?}",
+        trace.bombs_before
+    );
+    assert_eq!(
+        trace.bomb_status_before,
+        vec![(0, RETIRED, RETIRED), (BOMB_SLOT, RETIRED, PRE_KILL_STATUS)],
+        "the record that was supposed to be retired-but-erased does not read that way: {:?}",
+        trace.bomb_status_before
+    );
+
+    // ★整帧对 bomb 记录的写只有一笔：帧尾镜像，把 old_status 也带走。
+    let bomb_writes = trace.writes_to("bomb");
+    assert_eq!(
+        bomb_writes
+            .iter()
+            .map(|w| (w.pc, w.at.slot, w.at.field, w.old, w.new))
+            .collect::<Vec<_>>(),
+        vec![(
+            BOMB_OLD_STATUS_MIRROR,
+            BOMB_SLOT,
+            "old_status",
+            PRE_KILL_STATUS,
+            RETIRED
+        )],
+        "the follow-up frame did more than mirror the dead status once: {}",
+        trace.show(&bomb_writes)
+    );
+
+    // 记录不再动（没有行写），也没有第二次退役；擦除遍只跑这一次，此后彻底安静。
+    assert_eq!(
+        trace.bomb_status_after,
+        vec![(0, RETIRED, RETIRED), (BOMB_SLOT, RETIRED, RETIRED)],
+        "the record did not finish retiring this frame: {:?}",
+        trace.bomb_status_after
+    );
+
+    // 死亡倒计时在没有新引爆的这一帧只被 DEC 一次：99 → 98。
+    let gun_writes = trace.writes_to("gun");
+    assert_eq!(
+        gun_writes
+            .iter()
+            .map(|w| (w.pc, w.old, w.new))
+            .collect::<Vec<_>>(),
+        vec![(GUN_TIMER_DEC, TIMER_AT_LAST_BOUNDARY, TIMER_THIS_BOUNDARY)],
+        "the countdown is not ticking down on its own any more: {}",
+        trace.show(&gun_writes)
+    );
+
+    // 观察（不解释成因果）：整帧没有任何弹壳记录字节被写过 —— 枪刚被换成一枚倒计时。
+    assert!(
+        trace.writes_to("shell").is_empty(),
+        "shell records moved on the frame after the detonation, so this frame is not as quiet as \
+         the one 【P157a】 left behind: {}",
+        trace.show(&trace.writes.iter().collect::<Vec<_>>()),
+    );
+    assert_eq!(
+        trace.score_after, trace.score_before,
+        "the erase frame paid score: {} -> {}",
+        trace.score_before, trace.score_after
     );
 }
