@@ -867,7 +867,7 @@ function setPx(buf, x, y, c) {
 }
 // $0A15/$0A30 口径绘一个 pose：字节列 = pos - xoff ⇒ x = (pos-xoff)*7px；行 = row0；bit0=最左像素。
 function drawPose(buf, sheet, pose, pos, color) {
-  const q = sheet && sheet[pose & 0x1F];
+  const q = sheet && sheet[pose];                    // P28: 低姿态 0x20-0x22 原字节直查（&0x1F 会误拆成 0x00-0x02）
   if (!q || !q.rows) return false;
   const x0 = (pos - q.xoff) * 7;
   for (let r = 0; r < q.rows; r++) {
@@ -1051,7 +1051,7 @@ function renderHires(w) {
   const buf = Uint8Array.from(HIRES_BG);   // 真拷贝（Uint8Array.from 深拷贝，防共享底层）
   const sheet = spriteSheet();
   const blit = (pose, pos) => {
-    const q = sheet && sheet[pose & 0x1F];
+    const q = sheet && sheet[pose];                    // P28: 低姿态 0x20-0x22 原字节直查（&0x1F 会误拆成 0x00-0x02）
     if (!q || !q.rows) return;
     const c0 = pos - q.xoff;
     for (let r = 0; r < q.rows; r++) {

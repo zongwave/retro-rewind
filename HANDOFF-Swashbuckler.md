@@ -698,3 +698,32 @@ tools/（都吃 `node <tool> <镜像路径>`，多为一次性探针，可复用
 - **/tmp 处置**：本批复核纯只读，无自建 scratch；未触碰他人运行物。
 - **写域**：仅 HANDOFF-Swashbuckler.md；引擎/证据/README 均零改动。
 - **提交**：sab_commit.sh —— 本段（HANDOFF-Swashbuckler.md）。
+## 15z. P28：低姿态 0x20-0x22 原字节直查修复（sheet[pose]）+ golden 锻造对拍（2026-12-15 本会话）✅
+- **起因**：接 §15y 遗留 #3（低位生物贴脸钳位 e2e）。用已解封捕获设施（archive crack.dsk +
+  apple2-golden build-run.js）构造"右低位生物 pose=0x20"确定性场景做 golden 锻造对拍，审计中发现
+  **渲染层 pose 直查缺陷**：`drawPose`/`renderHires` 用 `sheet[pose & 0x1F]` 把低位生物的姿势字节
+  0x20–0x22 误拆成 0x00–0x02（玩家 idle 姿），被掩在 player idle 姿相似像素下，P26/P27 对拍未暴露。
+- **代码改动（js/game.js，2 行）**：`drawPose` + `renderHires` 均 `sheet[pose & 0x1F] → sheet[pose]`
+  （原字节直查，配注释）。语义=低姿态字节就是 sprite 表内实际下标，不再 &0x1F。
+- **golden 锻造（可复现）**：`p28_forge_r.ts`（P28_FORGE_DRAW=12、P28_RPOSE=0x20、pos poke 0x20，
+  $0B43 物理钳位在抓帧前把 pos 钳回 $1E）抓 archive crack.dsk 实时真渲染 → 归档 4 golden bin
+  （p28_forge_r_hr/f0011_p1f、f0012_p20、f0013_p20、f0014_p20）+ trace p28_forge_r_trace.json（24 行；
+  f12 RCE=0x80 R09=0x20 R08b=0x20）。f0013_p20=sha 53db84e7…为对拍主 golden；f11==f12=e6f65360…
+  （=p27 golden f1）、f13==f14=53db84e7…。
+- **对拍三档（p28_cmp_right3.js 复跑 exit 0，归档版相对路径 ROOT 三层）**：
+  - [FIXED] JS f12-state(pose=0x20,pos 钳位 0x1e) vs f0013_p20 → **0/8192** 修复正确；
+  - [OLD-BUG] 反事实 sheet[pose & 0x1F]（0x20 误拆 sheet[0]）→ **104/8192** firstIdx=839 证明原 bug 真实、修复必需；
+  - [unclamped] 直查但 pos 原始 0x20 未钳位 → **89/8192** 钳位（$0B43 上界 $1E）为独立必要组合项；
+  - 三档相互印证：修复=逐像素零差；旧代码显著失配；钳位单独成立（与 P28 互补）。
+- **回归门全绿（改动后复跑）**：`_smoke` PASS hash=**a779d9c3**（未漂移，renderHires 渲染路径改动但
+  对拍逐字节命中、hash 不变）、`_flowsim` PASS（含低位生物贴脸四条）、`_fx` PASS、`_tone` [5,2]、
+  `_bot` 27 runs 0 掉命；`p27_compare.js` 复跑：D-move renderHires **0/8192** + idle **28/28**。
+- **证据归档**：`workshop/evidence/p28_pose_direct_1215/` = p28_cmp_right3.js（comparator，sha
+  813f0cc7…）+ p28_forge_r.ts（sha 9db24436…）+ p28_forge_r_trace.json（sha 6787c0ac…）+
+  p28_forge_r_hr/{f0011_p1f,f0012_p20,f0013_p20,f0014_p20}.p1.bin（sha：e6f65360…/e6f65360…/
+  53db84e7…/53db84e7…）+ p28_verdict.md（全表）。
+- **/tmp 处置**：forge 抓到 /tmp/p28_forge_r_hr + /tmp/p28_forge_r_trace.json 等本支线 scratch 已归档
+  SAME 后清理（见会话操作）；未触碰他人运行物（/tmp/swash/、/tmp/p99*、/tmp/sabwt.*、/tmp/golden_*）。
+- **写域**：`js/game.js`（2 行）+ 本段 HANDOFF + p28 证据 7 件；不动 p25/p26/p27 证据（已在 origin/main）。
+- **提交**：sab_commit.sh —— game.js + p28 证据目录全件 + HANDOFF-Swashbuckler.md（本段）。
+- **遗留**：无新增阻塞。P28 后低姿态渲染与 golden 逐像素一致；位面架构下"未建模 ZP 字段"维持 §15u/§15y 记录。
