@@ -1,0 +1,33 @@
+BASE     judge  base                 绿
+CAUGHT   judge  droprow              ['[tape_advL4] L0 数据行数==meta.counts.rows（301/302）']
+CAUGHT   judge  countspoison         ['[tape_advL4] L0 数据行数==meta.counts.rows（302/303）']
+CAUGHT   judge  seqback              ['[tape_advL4] L0 s 严格递增（违例 1）']
+CAUGHT   judge  ipoff                ['[tape_advL4] L1 每笔 ip 都在 p83 名册里（名册外 1）']
+CAUGHT   judge  routpoison           ['[tape_advL4] L1 rout==名册名（不符 1）']
+CAUGHT   judge  srcpoison            ['[tape_advL4] L2 站表给的 (档位,装载腿)==件里的 (cls,src)（不符 1）']
+CAUGHT   judge  clspoison            ['[tape_advL4] L2 站表给的 (档位,装载腿)==件里的 (cls,src)（不符 1）']
+CAUGHT   judge  postpoison           ['[tape_advL4] L3 self:LSR 档 post==pre>>1（失配 1）']
+CAUGHT   judge  predpoison           ['[tape_advL4] L3 imm 档 post==站表立即数 且 ==件里 pred（失配 1）']
+CAUGHT   judge  cellout              ['[tape_advL4] L0 cell 恒等于 $0316（越界 1）']
+CAUGHT   judge  metapoison           ['[tape_advL4] L0 meta 声明 cell 是槽 0 的距离单元且本流采不到槽 1..6']
+CAUGHT   judge  srcshaoff            ['[tape_advL4] L6 源流 sha 在 p5b83_checksums.txt 的 input: 行里（000000000000…）']
+CAUGHT   judge  rostershaoff         ['[tape_advL4] L6 名册 sha==在盘 p83_roster.json 实算（888888888888…）']
+REGISTER judge  postpoison-nopin     摘一条腿后另一条独立腿仍红：['[tape_advL4] L3 self:LSR 档 post==pre>>1（失配 1）']
+REGISTER judge  predpoison-nopin     摘一条腿后另一条独立腿仍红：['[tape_advL4] L3 imm 档 post==站表立即数 且 ==件里 pred（失配 1）']
+REGISTER judge  postpoison-nocross   摘一条腿后另一条独立腿仍红：['[tape_advL4] L3 self:LSR 档 post==pre>>1（失配 1）']
+REGISTER judge  cellout-nopin        摘一条腿后另一条独立腿仍红：['[tape_advL4] L0 cell 恒等于 $0316（越界 1）']
+REGISTER judge  srcshaoff-nosrc      摘腿后确实转绿（这条腿不是摆设）
+CAUGHT   tool   tool-ipoff           ['[闸门] V1 名册外=1 V2 na=0 V3 落点/值域/序=0/0/0 V4 sta=1 V5 预测失配=0（可预测 211 笔）']
+CAUGHT   tool   tool-na              ['[闸门] V1 名册外=0 V2 na=1 V3 落点/值域/序=0/0/0 V4 sta=0 V5 预测失配=0（可预测 211 笔）']
+CAUGHT   tool   tool-cellout         ['[闸门] V1 名册外=0 V2 na=0 V3 落点/值域/序=1/0/0 V4 sta=0 V5 预测失配=0（可预测 211 笔）']
+CAUGHT   tool   tool-byteoff         ['[闸门] V1 名册外=0 V2 na=0 V3 落点/值域/序=0/1/0 V4 sta=0 V5 预测失配=0（可预测 211 笔）']
+CAUGHT   tool   tool-seqback         ['[闸门] V1 名册外=0 V2 na=0 V3 落点/值域/序=0/0/1 V4 sta=0 V5 预测失配=0（可预测 211 笔）']
+CAUGHT   tool   tool-postoff         ['[闸门] V1 名册外=0 V2 na=0 V3 落点/值域/序=0/0/0 V4 sta=0 V5 预测失配=1（可预测 211 笔）']
+CAUGHT   tool   tool-wrangel         ['  throw new Error("源流 wRange 不是 030f..0316＝不是 P5b83 那套采集口径："+JSON.stringify(meta.wRange));']
+CAUGHT   tool   tool-thetadown       ['[tape_advL4] L4 笔数==302（实 303）']
+CAUGHT   tool   tool-immoff          ['[闸门] V1 名册外=0 V2 na=0 V3 落点/值域/序=0/0/0 V4 sta=0 V5 预测失配=1（可预测 211 笔）']
+CAUGHT   tool   tool-loaddown        ['[tape_advL4] L4 load 档取值直方=={"4": 90}']
+VACUOUS  tool   tool-unrel-E         产出件数据行逐字节同＋meta 除源流 sha 外同＝通道件只采 [W] 型行，[E] 入口快照按构造看不见
+VACUOUS  tool   tool-unrel-PCLOG     产出件数据行逐字节同＋meta 除源流 sha 外同＝通道件不落 pclog/depth 两栏，写事件发生在哪条指令之后由 ip 单独承载，改这两个字段进不了本件
+[电池] BASE=1 CAUGHT=23 REGISTER=5 VACUOUS=2
+[结论] BAD/MISSED=0

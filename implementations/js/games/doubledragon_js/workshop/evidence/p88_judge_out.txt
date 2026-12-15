@@ -1,0 +1,98 @@
+── 汇总 ──
+  tape_advL4 {"cls": {"fill": 1, "imm": 94, "load": 90, "self:LSR": 117}, "frames": 11200, "post": {"0": 180, "1": 6, "2": 24, "3": 2, "4": 90}, "rows": 302}
+  tape_play_l12 {"cls": {"fill": 1, "imm": 211, "load": 154, "self:LSR": 283}, "frames": 13200, "post": {"0": 395, "1": 33, "2": 62, "3": 5, "4": 154}, "rows": 649}
+  tape_2p {"cls": {"fill": 1, "imm": 230, "load": 27, "self:LSR": 977}, "frames": 11000, "post": {"0": 1140, "1": 8, "2": 35, "3": 25, "4": 27}, "rows": 1235}
+PASS [tape_advL4] L0 meta 首行且 schema=dd2-dist-write-channel/v1
+PASS [tape_advL4] L0 meta.tape/frames==tape_advL4/11200（实 tape_advL4/11200）
+PASS [tape_advL4] L0 数据行数==meta.counts.rows（302/302）
+PASS [tape_advL4] L0 s 严格递增（违例 0）
+PASS [tape_advL4] L0 cell 恒等于 $0316（越界 0）
+PASS [tape_advL4] L0 pre/post 都是 0..255
+PASS [tape_advL4] L0 档位四族完备（实 {"fill": 1, "self:LSR": 117, "load": 90, "imm": 94}）
+PASS [tape_advL4] L0 meta 声明 cell 是槽 0 的距离单元且本流采不到槽 1..6
+PASS [tape_advL4] L1 每笔 ip 都在 p83 名册里（名册外 0）
+PASS [tape_advL4] L1 rout==名册名（不符 0）
+PASS [tape_advL4] L2 每笔 ip 都在判据自带站表里（缺 0）
+PASS [tape_advL4] L2 站表给的 (档位,装载腿)==件里的 (cls,src)（不符 0）
+PASS [tape_advL4] L2 fill 档与 ph$1fd7b 一一对应
+PASS [tape_advL4] L3 imm 档 post==站表立即数 且 ==件里 pred（失配 0）
+PASS [tape_advL4] L3 self:LSR 档 post==pre>>1（失配 0）
+PASS [tape_advL4] L3 fill 档只写 0（实 [0]）
+PASS [tape_advL4] L3 load 档不预测（装载腿读 ROM 表 $8240,Y，[W] 行不带寄存器现场）；本带取值集合==[4]
+PASS [tape_advL4] L4 笔数==302（实 302）
+PASS [tape_advL4] L4 档位直方=={"self:LSR": 117, "imm": 94, "load": 90, "fill": 1}（实 {"fill": 1, "self:LSR": 117, "load": 90, "imm": 94}）
+PASS [tape_advL4] L4 站直方==17 站且逐项相同
+PASS [tape_advL4] L4 post 取值直方=={"0": 180, "1": 6, "2": 24, "3": 2, "4": 90}
+PASS [tape_advL4] L4 可预测笔数==211
+PASS [tape_advL4] L4 load 档取值直方=={"4": 90}
+PASS [tape_advL4] L4 imm 站→立即数集合==14 项且逐项相同
+PASS [tape_advL4] L4 站内/站外=={"out": 302}
+PASS [tape_advL4] L5 源流分解恒等式 Wsrc(3852)==θ 窗口(3550)+$0316(302)
+PASS [tape_advL4] L5 P5b87 的 distExcl(302)==本件行数(302)
+PASS [tape_advL4] L5 两件的行号 s 互不相交（交集 0）
+PASS [tape_advL4] L6 源流 sha 在 p5b83_checksums.txt 的 input: 行里（e990005377d0…）
+PASS [tape_advL4] L6 源流 sha 在 p5b87_checksums.txt 的 input: 行里（e990005377d0…）
+PASS [tape_advL4] L6 名册 sha==在盘 p83_roster.json 实算（89bec24a5102…）
+PASS [tape_play_l12] L0 meta 首行且 schema=dd2-dist-write-channel/v1
+PASS [tape_play_l12] L0 meta.tape/frames==tape_play_l12/13200（实 tape_play_l12/13200）
+PASS [tape_play_l12] L0 数据行数==meta.counts.rows（649/649）
+PASS [tape_play_l12] L0 s 严格递增（违例 0）
+PASS [tape_play_l12] L0 cell 恒等于 $0316（越界 0）
+PASS [tape_play_l12] L0 pre/post 都是 0..255
+PASS [tape_play_l12] L0 档位四族完备（实 {"fill": 1, "self:LSR": 283, "load": 154, "imm": 211}）
+PASS [tape_play_l12] L0 meta 声明 cell 是槽 0 的距离单元且本流采不到槽 1..6
+PASS [tape_play_l12] L1 每笔 ip 都在 p83 名册里（名册外 0）
+PASS [tape_play_l12] L1 rout==名册名（不符 0）
+PASS [tape_play_l12] L2 每笔 ip 都在判据自带站表里（缺 0）
+PASS [tape_play_l12] L2 站表给的 (档位,装载腿)==件里的 (cls,src)（不符 0）
+PASS [tape_play_l12] L2 fill 档与 ph$1fd7b 一一对应
+PASS [tape_play_l12] L3 imm 档 post==站表立即数 且 ==件里 pred（失配 0）
+PASS [tape_play_l12] L3 self:LSR 档 post==pre>>1（失配 0）
+PASS [tape_play_l12] L3 fill 档只写 0（实 [0]）
+PASS [tape_play_l12] L3 load 档不预测（装载腿读 ROM 表 $8240,Y，[W] 行不带寄存器现场）；本带取值集合==[4]
+PASS [tape_play_l12] L4 笔数==649（实 649）
+PASS [tape_play_l12] L4 档位直方=={"self:LSR": 283, "imm": 211, "load": 154, "fill": 1}（实 {"fill": 1, "self:LSR": 283, "load": 154, "imm": 211}）
+PASS [tape_play_l12] L4 站直方==19 站且逐项相同
+PASS [tape_play_l12] L4 post 取值直方=={"0": 395, "1": 33, "2": 62, "3": 5, "4": 154}
+PASS [tape_play_l12] L4 可预测笔数==494
+PASS [tape_play_l12] L4 load 档取值直方=={"4": 154}
+PASS [tape_play_l12] L4 imm 站→立即数集合==16 项且逐项相同
+PASS [tape_play_l12] L4 站内/站外=={"out": 649}
+PASS [tape_play_l12] L5 源流分解恒等式 Wsrc(4359)==θ 窗口(3710)+$0316(649)
+PASS [tape_play_l12] L5 P5b87 的 distExcl(649)==本件行数(649)
+PASS [tape_play_l12] L5 两件的行号 s 互不相交（交集 0）
+PASS [tape_play_l12] L6 源流 sha 在 p5b83_checksums.txt 的 input: 行里（0f925431ec1d…）
+PASS [tape_play_l12] L6 源流 sha 在 p5b87_checksums.txt 的 input: 行里（0f925431ec1d…）
+PASS [tape_play_l12] L6 名册 sha==在盘 p83_roster.json 实算（89bec24a5102…）
+PASS [tape_2p] L0 meta 首行且 schema=dd2-dist-write-channel/v1
+PASS [tape_2p] L0 meta.tape/frames==tape_2p/11000（实 tape_2p/11000）
+PASS [tape_2p] L0 数据行数==meta.counts.rows（1235/1235）
+PASS [tape_2p] L0 s 严格递增（违例 0）
+PASS [tape_2p] L0 cell 恒等于 $0316（越界 0）
+PASS [tape_2p] L0 pre/post 都是 0..255
+PASS [tape_2p] L0 档位四族完备（实 {"fill": 1, "self:LSR": 977, "imm": 230, "load": 27}）
+PASS [tape_2p] L0 meta 声明 cell 是槽 0 的距离单元且本流采不到槽 1..6
+PASS [tape_2p] L1 每笔 ip 都在 p83 名册里（名册外 0）
+PASS [tape_2p] L1 rout==名册名（不符 0）
+PASS [tape_2p] L2 每笔 ip 都在判据自带站表里（缺 0）
+PASS [tape_2p] L2 站表给的 (档位,装载腿)==件里的 (cls,src)（不符 0）
+PASS [tape_2p] L2 fill 档与 ph$1fd7b 一一对应
+PASS [tape_2p] L3 imm 档 post==站表立即数 且 ==件里 pred（失配 0）
+PASS [tape_2p] L3 self:LSR 档 post==pre>>1（失配 0）
+PASS [tape_2p] L3 fill 档只写 0（实 [0]）
+PASS [tape_2p] L3 load 档不预测（装载腿读 ROM 表 $8240,Y，[W] 行不带寄存器现场）；本带取值集合==[4]
+PASS [tape_2p] L4 笔数==1235（实 1235）
+PASS [tape_2p] L4 档位直方=={"self:LSR": 977, "imm": 230, "load": 27, "fill": 1}（实 {"fill": 1, "self:LSR": 977, "imm": 230, "load": 27}）
+PASS [tape_2p] L4 站直方==14 站且逐项相同
+PASS [tape_2p] L4 post 取值直方=={"0": 1140, "1": 8, "2": 35, "3": 25, "4": 27}
+PASS [tape_2p] L4 可预测笔数==1207
+PASS [tape_2p] L4 load 档取值直方=={"4": 27}
+PASS [tape_2p] L4 imm 站→立即数集合==11 项且逐项相同
+PASS [tape_2p] L4 站内/站外=={"out": 1235}
+PASS [tape_2p] L5 源流分解恒等式 Wsrc(3977)==θ 窗口(2742)+$0316(1235)
+PASS [tape_2p] L5 P5b87 的 distExcl(1235)==本件行数(1235)
+PASS [tape_2p] L5 两件的行号 s 互不相交（交集 0）
+PASS [tape_2p] L6 源流 sha 在 p5b83_checksums.txt 的 input: 行里（f72ac5f994a5…）
+PASS [tape_2p] L6 源流 sha 在 p5b87_checksums.txt 的 input: 行里（f72ac5f994a5…）
+PASS [tape_2p] L6 名册 sha==在盘 p83_roster.json 实算（89bec24a5102…）
+[结论] FAIL=0
