@@ -75,13 +75,75 @@ pub struct GunInput {
 /// count of `0`, where every clamp is invisible.
 pub fn read_paddle_value(count: u8) -> u8 {
     // `$4226-$4227`: two logical shifts right.
-    let shifted = count >> 2;
+    let shifted = count >> PADDLE_COUNT_SHIFT;
     // `$4228-$422D`: subtract 8, clamp at zero when the subtraction borrows.
-    let lowered = shifted.saturating_sub(8);
+    let lowered = shifted.saturating_sub(PADDLE_NORMALIZE_DROP);
     // `$422F-$4233`: clamp at $30.
-    let normalized = if lowered >= 0x31 { 0x30 } else { lowered };
+    let normalized = lowered.min(PADDLE_NORMALIZE_CEILING);
     // `$4237-$423C`: $30 - normalized + 3 + carry(1).
-    0x34 - normalized
+    PADDLE_READING_TOP - normalized
+}
+
+/// `$4226-$4227`: how far [`read_paddle_value`] shifts the raw count before it normalizes it
+/// (two `ASLA`-free logical right shifts, so four counts share one answer).
+pub const PADDLE_COUNT_SHIFT: u32 = 2;
+
+/// `$4228-$422D`: how much the normalization drops the shifted count. The subtraction is
+/// `SBC #$08` with the carry already set, so a count below the drop saturates to `0` and the
+/// reading stays at the top of the gun range.
+pub const PADDLE_NORMALIZE_DROP: u8 = 8;
+
+/// `$422F-$4233`: the ceiling the lowered count is clamped to, and therefore the lowest
+/// reading the chain can produce is [`PADDLE_READING_TOP`] minus this.
+pub const PADDLE_NORMALIZE_CEILING: u8 = 0x30;
+
+/// The top of the reading [`read_paddle_value`] returns: `$30 - 0 + 3 + carry(1)` = `$34`,
+/// which is the same byte as [`crate::player_policy::GUN_ANGLE_MAX`] — the paddle's top reading
+/// and the fan's rightmost aimable angle are the one number, and this is where the two modules
+/// meet.
+pub const PADDLE_READING_TOP: u8 = 0x34;
+
+/// The middle of the four counts that share one answer, which is the count the rides drive:
+/// [`PADDLE_COUNT_SHIFT`] throws away two bits, so every answer comes from a band of four
+/// adjacent counts and asking for the middle of the band is what survives a change of
+/// calibration on either side.
+pub const PADDLE_COUNT_BAND_MID: u16 = 2;
+
+/// 【P162a】The inverse of [`read_paddle_value`]: a count whose normalization answers `angle`.
+///
+/// The chain is many-to-one by construction — [`PADDLE_COUNT_SHIFT`] discards two bits and
+/// [`PADDLE_NORMALIZE_CEILING`] folds everything at or above it — so this returns a
+/// **representative**, the middle count of the band
+/// (`(normalized + drop) << shift + [`PADDLE_COUNT_BAND_MID`]`), and the witness below pins
+/// that feeding it back through [`read_paddle_value`] returns the angle for every reachable
+/// angle, which is the round trip `sabotage-semantic`'s rides have been driving since 【P152a】
+/// with the arithmetic written out inline.
+///
+/// `None` above [`PADDLE_READING_TOP`]: no count can answer an angle past the top of the fan.
+/// An ask **below** the floor is answered rather than refused, because that ask is real —
+/// `explode_gun` parks the destroyed gun at `0` for its 99-frame countdown — and the clamp at
+/// [`PADDLE_NORMALIZE_CEILING`] means the honest answer is the floor's own count: the reading
+/// is `$04` whichever count of the folded band the hand holds.
+pub fn paddle_count_for_angle(angle: u8) -> Option<u8> {
+    if angle > PADDLE_READING_TOP {
+        return None;
+    }
+    let normalized = (PADDLE_READING_TOP - angle).min(PADDLE_NORMALIZE_CEILING);
+    let shifted = u16::from(normalized) + u16::from(PADDLE_NORMALIZE_DROP);
+    u8::try_from((shifted << PADDLE_COUNT_SHIFT) + PADDLE_COUNT_BAND_MID).ok()
+}
+
+/// The middle of the window band that makes the poll loop stop on exactly `count`:
+/// [`read_paddle_count_in_window`] divides by [`PADDLE_POLL_LOOP_ACCESS`], so the window band
+/// `11c .. 11(c+1)` answers `c`, and this picks the middle of it for the same reason
+/// [`PADDLE_COUNT_BAND_MID`] does.
+pub const PADDLE_WINDOW_BAND_MID: u32 = 5;
+
+/// 【P162a】The one-shot window (in bus accesses) whose poll count is exactly `count`. With
+/// `apple2-machine`'s bus that window is `position × PADDLE_SCALE`, so a front end completes
+/// `angle → count → window → port position` with nothing but this module and one divide.
+pub fn paddle_window_for_count(count: u8) -> u32 {
+    u32::from(count) * PADDLE_POLL_LOOP_ACCESS + PADDLE_WINDOW_BAND_MID
 }
 
 /// Bus accesses one pass of the game's paddle poll loop at `$4220-$4224` costs: `LDA $C064,X`
@@ -320,6 +382,61 @@ mod tests {
             },
             input,
         )
+    }
+
+    // ---- paddle_count_for_angle / paddle_window_for_count (P162a) ----
+
+    #[test]
+    fn every_aimable_angle_has_a_count_that_answers_it() {
+        for angle in crate::player_policy::aimable_angles() {
+            let count = paddle_count_for_angle(angle).expect("an aimable angle is answerable");
+            assert_eq!(read_paddle_value(count), angle, "count for angle {angle}");
+        }
+        // The representative is the middle count of the four that share the answer, which is
+        // the number sabotage-semantic has driven since P152a with this arithmetic inline.
+        assert_eq!(paddle_count_for_angle(PADDLE_READING_TOP), Some(34));
+        assert_eq!(paddle_count_for_angle(4), Some(226));
+    }
+
+    #[test]
+    fn the_destroyed_guns_angle_is_answered_with_the_floors_count() {
+        // `explode_gun` parks $42EA at 0 for its countdown. The $30 clamp folds that ask onto
+        // the floor's ask, so the honest answer is the floor's own count and the reading is
+        // $04 whichever count of the folded band the hand holds.
+        let asked = paddle_count_for_angle(0).expect("the destroyed gun is a real ask");
+        assert_eq!(
+            read_paddle_value(asked),
+            crate::player_policy::GUN_ANGLE_MIN
+        );
+        assert_eq!(
+            asked,
+            paddle_count_for_angle(crate::player_policy::GUN_ANGLE_MIN)
+                .expect("the floor of the range is answerable"),
+            "the destroyed gun stopped folding onto the floor"
+        );
+        // Above the fan there is nothing to answer.
+        assert_eq!(paddle_count_for_angle(PADDLE_READING_TOP + 1), None);
+    }
+
+    #[test]
+    fn every_count_lands_in_the_window_built_from_it() {
+        for count in 0..=PADDLE_COUNT_CEILING {
+            let window = paddle_window_for_count(count);
+            assert_eq!(
+                read_paddle_count_in_window(window),
+                count,
+                "the window for count {count} answered something else"
+            );
+        }
+        // The whole band works, not just its middle: `11c .. 11(c+1)` all answer `c`.
+        for count in [1u8, 34, 128, 226, 255] {
+            let base = u32::from(count) * PADDLE_POLL_LOOP_ACCESS;
+            assert_eq!(read_paddle_count_in_window(base), count);
+            assert_eq!(
+                read_paddle_count_in_window(base + PADDLE_POLL_LOOP_ACCESS - 1),
+                count
+            );
+        }
     }
 
     // ---- read_paddle_value ----

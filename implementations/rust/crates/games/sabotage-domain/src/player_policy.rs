@@ -25,6 +25,7 @@
 
 use crate::score::Fixed8x8;
 use crate::screen::HIRES_ROWS;
+use crate::state::DomainSnapshot;
 use crate::updates::{
     SHELL_DELTA_TABLE, SHELL_MUZZLE_ANGLE_TABLE, SHELL_MUZZLE_X_TABLE, SHELL_MUZZLE_Y_TABLE,
 };
@@ -646,7 +647,197 @@ mod tests {
         );
     }
 
+    /// Status bytes the entities' own predicates read: an open chute, a bomber, a bomb
+    /// falling on the right-hand side.
+    const PARA_CHUTE_STATUS: u8 = 1;
+    const PARA_COUNTDOWN_STATUS: u8 = 0xfe;
+    const FLIER_BOMBER_RIGHT: u8 = 6;
+    const BOMB_RIGHT: u8 = 1;
+
     fn reachable_at(column: u8) -> SightedObject {
         SightedObject::new(column, 100, 2)
+    }
+
+    #[test]
+    fn the_snapshot_reads_its_own_sight() {
+        let mut snapshot = crate::state::DomainSnapshot {
+            current_gun_angle: 28,
+            ..crate::state::DomainSnapshot::default()
+        };
+        assert_eq!(
+            snapshot.boundary_sighting().gun_angle(),
+            snapshot.current_gun_angle,
+            "the sight stopped reporting the barrel the boundary left"
+        );
+        assert!(snapshot.boundary_sighting().paratroopers().is_empty());
+        assert!(snapshot.boundary_sighting().aircraft().is_empty());
+        assert!(snapshot.boundary_sighting().bombs().is_empty());
+
+        // A para still in the plane is not a target; one on the way down is, with its own row
+        // change attached.
+        let para = &mut snapshot.paras[2];
+        para.status = PARA_CHUTE_STATUS;
+        para.x = 20;
+        para.y = 60;
+        para.old_y = 59;
+        let sight = snapshot.boundary_sighting();
+        assert_eq!(sight.paratroopers(), &[SightedObject::new(20, 60, 1)]);
+
+        // A bomb counts on its own column, and the aircraft keep theirs, in one column space.
+        let bomb = &mut snapshot.bombs[0];
+        bomb.status = BOMB_RIGHT;
+        bomb.x_hi = 31;
+        bomb.y = 140;
+        bomb.old_y = 138;
+        let flier = &mut snapshot.fliers[1];
+        flier.status = FLIER_BOMBER_RIGHT;
+        flier.x_column = 12;
+        flier.y = 20;
+        flier.old_y = 20;
+        let sight = snapshot.boundary_sighting();
+        assert_eq!(sight.bombs(), &[SightedObject::new(31, 140, 2)]);
+        assert_eq!(sight.aircraft(), &[SightedObject::new(12, 20, 0)]);
+        // The reading alone is enough to aim from, with no harness and no machine in sight, and
+        // the two laws still disagree the way the rides measured: the bomb law answers the bomb
+        // (column 31, row 140), the para law answers the lowest para (column 20, row 60).
+        let muzzle = muzzle_at(snapshot.current_gun_angle).expect("an aimable angle has a muzzle");
+        assert!(sight.aim_with(lead_nearest_threat).is_some());
+        assert_eq!(
+            sight.aim_with(shoot_bombs_first),
+            angle_led_at(muzzle, SightedObject::new(31, 140, 2)),
+            "the bomb law stopped preferring the bomb"
+        );
+        assert_eq!(
+            sight.aim_with(lead_nearest_threat),
+            angle_led_at(muzzle, SightedObject::new(20, 60, 1)),
+            "the para law stopped answering the para"
+        );
+        assert_ne!(
+            sight.aim_with(shoot_bombs_first),
+            sight.aim_with(lead_nearest_threat),
+            "the target order stopped mattering"
+        );
+    }
+
+    #[test]
+    fn a_countdown_para_is_not_a_target() {
+        let mut snapshot = crate::state::DomainSnapshot {
+            current_gun_angle: 28,
+            ..crate::state::DomainSnapshot::default()
+        };
+        let para = &mut snapshot.paras[0];
+        para.status = PARA_COUNTDOWN_STATUS;
+        para.x = 20;
+        para.y = 60;
+        para.old_y = 59;
+        assert!(
+            snapshot.paras[0].is_countdown(),
+            "the seeded record is no longer the countdown case"
+        );
+        let sight = snapshot.boundary_sighting();
+        assert!(sight.paratroopers().is_empty());
+        assert_eq!(sight.aim_with(lead_nearest_threat), None);
+    }
+}
+
+/// The row one record moved since **its own** previous frame, in the sign a law reads
+/// (negative is upward). Both halves come from the record itself — `y` and the `old_y` mirror —
+/// so a lead estimate never has to know a fall speed, and a record that has not moved reads 0.
+fn row_change(row: u8, previous_row: u8) -> i8 {
+    row.wrapping_sub(previous_row).cast_signed()
+}
+
+/// A [`BoundarySight`] that owns its records.
+///
+/// [`DomainSnapshot::boundary_sighting`] returns one of these rather than a borrow because the
+/// snapshot stores **records** and a sight is a *projection* of them: the paras that have left
+/// the aircraft, the live aircraft, the live bombs, each reduced to the three integers a law
+/// may use. The projection is a handful of items at most (8 + 4 + 2 slots), so it is built
+/// rather than indexed.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Sighting {
+    gun_angle: u8,
+    paratroopers: Vec<SightedObject>,
+    aircraft: Vec<SightedObject>,
+    bombs: Vec<SightedObject>,
+}
+
+impl Sighting {
+    /// The same reading as a borrow, which is what the laws of this module take.
+    pub fn sight(&self) -> BoundarySight<'_> {
+        BoundarySight {
+            gun_angle: self.gun_angle,
+            paratroopers: &self.paratroopers,
+            aircraft: &self.aircraft,
+            bombs: &self.bombs,
+        }
+    }
+
+    /// Run one of this module's laws over this reading — the single call a front end needs to
+    /// turn the domain's own state into an ask:
+    /// `snapshot.boundary_sighting().aim_with(shoot_bombs_first)`.
+    pub fn aim_with(&self, law: fn(&BoundarySight<'_>) -> Option<u8>) -> Option<u8> {
+        law(&self.sight())
+    }
+
+    /// The barrel's angle as the boundary left it (`$42EA`).
+    pub fn gun_angle(&self) -> u8 {
+        self.gun_angle
+    }
+
+    /// The paras that have left the aircraft.
+    pub fn paratroopers(&self) -> &[SightedObject] {
+        &self.paratroopers
+    }
+
+    /// The live aircraft.
+    pub fn aircraft(&self) -> &[SightedObject] {
+        &self.aircraft
+    }
+
+    /// The live bombs.
+    pub fn bombs(&self) -> &[SightedObject] {
+        &self.bombs
+    }
+}
+
+impl DomainSnapshot {
+    /// 【P162a】Everything a hand may read on this boundary, read **out of the domain's own
+    /// state**. Until now the only producer of a sight was `sabotage-semantic`'s test harness,
+    /// which meant the laws of this module could be *run* by test code but not by a front end
+    /// that has no emulator to ask.
+    ///
+    /// The three filters are the ledger's readings, not conveniences:
+    /// * a para counts only once it has actually left the aircraft — the negative countdown
+    ///   slots are still inside the plane and cannot be shot at ([`crate::Para::is_countdown`]);
+    /// * [`SightedObject::row_change`] comes from each record's own `old_y` mirror, which is
+    ///   what lets [`crosshair_led_for`] extrapolate a fall without hard-coding a speed;
+    /// * a bomb's column is its `x_hi`, which the drop gate fills straight from the dropping
+    ///   aircraft's column, so bombs and aircraft share the one column space
+    ///   [`crate::x_pixel_to_column`] defines.
+    pub fn boundary_sighting(&self) -> Sighting {
+        Sighting {
+            gun_angle: self.current_gun_angle,
+            paratroopers: self
+                .paras
+                .iter()
+                .filter(|para| para.is_active() && (para.is_chute() || para.is_freefall()))
+                .map(|para| SightedObject::new(para.x, para.y, row_change(para.y, para.old_y)))
+                .collect(),
+            aircraft: self
+                .fliers
+                .iter()
+                .filter(|flier| flier.is_active())
+                .map(|flier| {
+                    SightedObject::new(flier.x_column, flier.y, row_change(flier.y, flier.old_y))
+                })
+                .collect(),
+            bombs: self
+                .bombs
+                .iter()
+                .filter(|bomb| bomb.is_active())
+                .map(|bomb| SightedObject::new(bomb.x_hi, bomb.y, row_change(bomb.y, bomb.old_y)))
+                .collect(),
+        }
     }
 }

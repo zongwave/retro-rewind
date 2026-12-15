@@ -50,14 +50,17 @@ pub use flier_art::{
 };
 pub use game::{Game, OpeningInput};
 pub use input::{
-    check_button_step, read_paddle_count_in_window, read_paddle_value, turret_input_step,
-    ButtonWorld, GunInput, TurretInputWorld, PADDLE_COUNT_CEILING, PADDLE_POLL_LOOP_ACCESS,
+    check_button_step, paddle_count_for_angle, paddle_window_for_count,
+    read_paddle_count_in_window, read_paddle_value, turret_input_step, ButtonWorld, GunInput,
+    TurretInputWorld, PADDLE_COUNT_BAND_MID, PADDLE_COUNT_CEILING, PADDLE_COUNT_SHIFT,
+    PADDLE_NORMALIZE_CEILING, PADDLE_NORMALIZE_DROP, PADDLE_POLL_LOOP_ACCESS, PADDLE_READING_TOP,
+    PADDLE_WINDOW_BAND_MID,
 };
 pub use player_policy::{
     aim_at_nearest_threat, aimable_angles, angle_aimed_at, angle_led_at, column_centre_pixel,
     crosshair_led_for, flight_vector, lead_flight_frames, lead_nearest_threat, muzzle_at,
     nearest_threat, shoot_bombs_first, BoundarySight, FlightVector, ScreenPoint, SightedObject,
-    COLUMN_AIM_OFFSET, GUN_ANGLE_MAX, GUN_ANGLE_MIN, LEAD_MAX_FLIGHT_FRAMES,
+    Sighting, COLUMN_AIM_OFFSET, GUN_ANGLE_MAX, GUN_ANGLE_MIN, LEAD_MAX_FLIGHT_FRAMES,
     LEAD_PIXELS_PER_FLIGHT_FRAME, PIXELS_PER_COLUMN,
 };
 pub use restart::{
