@@ -3,6 +3,16 @@
 从 `HANDOFF.md` 分层搬出的历史批次块，** newest 在上 **，内容逐字未改（append-only 台账，只搬地方）。
 最近 6 批仍在 `implementations/js/games/sabotage_js/HANDOFF.md`。
 
+## P144a（本批）：**每帧那个计数不再从板子上读**——`read_paddle_count_in_window` 补上了 `$4212` 的时序那一半，`position → window → count → angle` 整条链在域里闭合；一条二十帧的移动带在**融合层全开、一次都没读 CPU** 的条件下骑完 20 个边界，逐字段零差＋整页逐字节相同
+
+- 承接：【P137a】–【P143a】每一条带都**量**出自己那一帧的计数——先把 `read_paddle` 拆弹、再停在 `$4225` 读 `Y`。那只证过 `$4212` 的**归一化**那一半（计数→炮角）；而任何一个要替 `Game::tick` 递 `GunInput::paddle_count` 的前端，仍然得先有一台机器告诉它这一帧该喂几。这正是台账到今天没拆的那根管子，也是 P139a 明写的欠账③（移动带全靠拆弹才数得出计数，机器同时是 oracle 和仪表）。
+- 做法（域侧**加**一条纯函数，规则零改动）：`sabotage-domain/src/input.rs` 新增 `read_paddle_count_in_window(window_access)`＝`window / PADDLE_POLL_LOOP_ACCESS`，饱和在 `PADDLE_COUNT_CEILING`。`PADDLE_POLL_LOOP_ACCESS = 11` 是 `$4220-$4224` 自己的指令形状（`LDA abs,X` 4＋`BPL` 不跳 2＋`INY` 2＋`BNE` 3），不是标定出来的数——于是【P137a】那句"≈250 计数／单位行程"终于有了算式：`2756 / 11 = 250.5`。测试侧新证人 `the_paddle_count_the_frame_loop_needs_no_longer_comes_from_the_board`：**融合层全程开着**，没有 `$4225` 停点、没有一次 `m.cpu.y`，每帧计数＝`(port × PADDLE_SCALE).floor() ÷ 11`（`PADDLE_SCALE` 直接取 `apple2_machine::bus` 那一枚，不在本地抄一份 2756）。
+- ★**读数一（导出的计数与量出来的计数留下同样的字节）**：二十帧的 `sel`／`desired`／`current`／`paddle_num`／`paddle_prev[1]` 五列**逐字节等于 P141a 那条带量出来的列**，其中 f00＝150、f04＝75 正是 P141a/P142a 在 `$4225` 从 `Y` 里读出的那两枚（port 0.60 与 0.30）。这条除法是在复现板子，不是自己跟自己圆。
+- ★**读数二（导出跟的是板子的多路器，不是我搬的那根 port）**：f01/f03 喂的是 **0**——`$42DE` 还在翻转的那两帧循环读的是 port 0。牙＝这两帧"喂 park 的 port"与"喂我搬的 port"导出的炮角必须**不等**（`$34` 对 `$17`），否则"跟着多路器走"和"跟着我走"在数据上分不开。落位那一帧另配一枚牙：`current[12] + 4 ≠ desired[13]`，盲走四格会越过 `$2a`。
+- ★**读数三（台账第一条融合层开着的移动多帧带）**：此前每条移动带都为了数计数而拆弹；这一批机器只剩画面与内存状态一个用途，仍给出 20 个边界：`diff_fields` 全空＋整页 8,192 字节相同。`$4212` 两半从此都在域里——时序＝这条除法，归一化＝`read_paddle_value`；前端只要知道手柄在哪，就不需要 CPU 来告诉自己帧会看见什么。
+- 没证：① 只有**一种 port 计划、一条命内的二十帧**——不跨死亡，键盘与 `$C061`/`$C062` 照旧静止，`device_readings` 那条形状 assert 未拆；② `PADDLE_SCALE` 是这台模拟器的单稳模型而非硬件，`FF` 天花板是**饱和**（真 6502 的 `INY` 会**回绕**成 0），且天花板只在行程 ≈1.018 之外才咬人；③ 残差一分未减（规则零改动，`PIN_FINAL_STATE` 未重钉）；④ 老三条（`spkr_toggles` 九笔顺序、`$5EAC` 命中尾、`flier_art` 宽读）原样。
+- 闸门：semantic 默认门 **526 passed / 22 ignored**（+1 默认测试；八条手柄证人合跑 0.76 s）；domain **391**（+2：十二对 `(window, count)` 证人＋`window→count→angle` 闭环与饱和证人）；`cargo fmt --check` 干净；`clippy --all-targets`（强制重 lint）两个 crate 内**仍只有原来那一条**（`domain_standalone_replay_tests.rs` 的 `frame` used as loop counter），未扩集合。
+
 ## P143a（本批）：**落位的余数是带符号的**——`$34→$31` 是 −3、`$2D→$2C` 是 −1、`$30→$2E` 是 −2，而 `$34`/`$04` 两枚端点字节是**从区间里面停上去的**；两条带×三十六帧＝72 个边界
 
 - 承接：【P141a】钉了正向余数（`+2`/`+3`）并把**负号**明写成欠账；【P142a】在新命里走了三次完整 −4 步、末帧还差六格撒手。也就是说"落位走余数"这条律到今天只有一半：域里 `gun_turn_step` 写的是对称的 `clamp(-4,4)`，板子却只被证过正的半边。至于两枚端点字节（手柄能表达的极限就是 `$34` 与 `$04`），此前连"停上去"这个动作都没发生过——所有语料的读数都没碰到端点。

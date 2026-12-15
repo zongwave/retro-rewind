@@ -144,6 +144,26 @@
 //! the [`crate::domain_turret_input_tests`] law ("the sel flag gates the flip") riding a
 //! real corpus for the first time.
 //!
+//! ## 【P150a】the trigger comes from a rule over the model, not from the frame counter
+//!
+//! 【P149a】's presses were `frame % 4 == 0`, so the *timing* of the wave was still the test's
+//! even though everything downstream was the board's. [`a_rule_over_the_guns_own_state_pulls_the_trigger`]
+//! hands the trigger to a rule over the domain's own boundary state instead — whether the gun
+//! answers to the paddle (`paddle_sel_flag`) and how many of the player's own shells are still
+//! in the air — with no frame number in the decision at all. Waiting for an **empty barrel**
+//! yields one shot every 21 frames, which nobody chose: it is the flight time of the shell the
+//! rule waits for, one record live at a time, 29 shots across the life, three flier tails paid
+//! — and the ride dies at frame **704**, *sixteen frames before* the button-at-rest control
+//! (720), on the same five death bytes. **Holding the trigger** presses on all 1,336 remaining
+//! frames and still only gets **284** shots out, at gaps of 4, 5 or 8 and never faster:
+//! `$42D8`'s twelve ticks over the frame's three polls floor it at one per four frames, so
+//! P149a's authored cadence was not a choice but the machine's ceiling. That player dies at
+//! **1,340** on a different scene (the gun at its `$34` clamp). 2,046 boundaries, `diff_fields`
+//! empty and the page byte-identical on every one — the ledger's widest corpus, with the wave's
+//! timing now the player's and everything after it the board's. The rule is harness-side (no
+//! `PlayerPolicy` in the domain yet), it reads two bytes rather than the page, and both scores
+//! still end at zero against `$42E0` = 0.
+//!
 //! ## 【P149a】the fire button joins the differential, and the shells change when the gun dies
 //!
 //! Every whole-frame witness in this file — and every one in the ledger — has kept
@@ -3841,4 +3861,350 @@ fn firing_the_button_buys_the_gun_four_hundred_and_eighty_more_frames() {
         "the firing ride's death scene is no longer identical to the silent one"
     );
     assert_eq!(boundaries, TOTAL_BOUNDARIES, "the corpus changed size");
+}
+
+/// 【P150a】the trigger comes from a rule over the model, not from the frame counter.
+///
+/// 【P149a】 put `$C061`/`$C062` into the whole-frame differential, but its presses were
+/// `frame % 4 == 0`: the *timing* of the wave was still authored by the test, which is exactly
+/// the half of the P126a–P133a debt that batch admitted it had left. Here the press is a rule
+/// over the domain's own boundary state — whether the gun answers to the paddle
+/// ([`DomainSnapshot::paddle_sel_flag`]) and how many of the player's own shells are still in
+/// the air — and there is no frame number anywhere in the decision. Two such rules bracket the
+/// cadence space, and both ride the board to its death with `diff_fields` empty and the page
+/// byte-identical on every boundary.
+///
+/// Firing **only when the barrel is empty** produces one shot every 21 frames, which is not a
+/// number anyone chose: it is the flight time of the shell the rule is waiting for, one record
+/// live at a time (max census 1), 29 shots across the life. It kills three fliers (each paying
+/// the tail's own 5) and dies at frame **704** — *sixteen frames before* the button-at-rest
+/// control P149a re-measured at 720 — on the same five death bytes. Shooting sparingly is not
+/// free: the wave the player's own shells produce comes back sooner.
+///
+/// **Holding the trigger down** from the arming frame presses on every remaining frame (1,336
+/// of them) and still only gets **284** shots out of the board, at gaps of 4, 5 or 8 frames and
+/// never faster. That floor is `$42D8`'s: twelve ticks burned by at most three polls a frame.
+/// So P149a's authored every-fourth-frame cadence was not a choice at all — it is the machine's
+/// ceiling — and this denser player dies later (frame **1,340**) on a *different* scene, the
+/// gun pinned at its `$34` clamp. 2,046 boundaries across the two rides, the widest corpus in
+/// the ledger: the wave's timing is now the player's rule, and everything downstream is the
+/// board's.
+///
+/// What this does **not** prove: the rule lives in the harness, not in the domain — there is
+/// still no `PlayerPolicy` for a frontend to run, so a real player model is still missing; the
+/// rule sees only two bytes' worth of the screen, not the page; one seed, one port plan; the
+/// score still ends at zero on both rides (each shot costs a point and only fliers pay) and
+/// `$42E0` never leaves 0, so neither ride reaches a wave transition; the residual has not
+/// shrunk (zero rule changes, `PIN_FINAL_STATE` untouched).
+#[test]
+fn a_rule_over_the_guns_own_state_pulls_the_trigger() {
+    /// What the player is allowed to know at a frame boundary: the gun answers to the paddle
+    /// (`$42DF` has been written at least once) and how many of the player's own shells are
+    /// still in the air. Both come out of the domain's own snapshot — neither is a frame
+    /// number, and neither is read off the CPU.
+    #[derive(Clone, Copy, Debug)]
+    struct TriggerView {
+        gun_under_paddle_control: bool,
+        shells_in_flight: usize,
+    }
+
+    /// The five bytes a death leaves behind: `$42DF`, `$42E1`, `$42EA`, `$42DE`, `$42DB`.
+    type Death = (u32, (u8, u8, u8, u8, [u8; 2]));
+
+    /// Everything one derived-cadence ride is judged on.
+    struct Ride {
+        boundaries: usize,
+        /// The frames the rule asked for a shot.
+        presses: Vec<u32>,
+        /// The frames a shell record actually woke — the board's answer to those presses.
+        shots: Vec<u32>,
+        max_census: usize,
+        /// Every frame the score went up: `(frame, before, after)`.
+        gains: Vec<(u32, u16, u16)>,
+        max_score: u16,
+        max_difficulty: u8,
+        death: Death,
+    }
+
+    /// 【P147a】's fused ride with the trigger handed to `rule`: the press for frame `f` is
+    /// decided from the boundary at `f - 1`, the way a player reads the screen, and that one
+    /// decision reaches the board through `LDA $C061,X` and the domain through
+    /// [`sabotage_domain::GunInput::paddle_buttons`] on the same frame. Counts stay derived
+    /// from the port position, the port from the **domain's** `paddle_num`, the fused layer
+    /// stays on, and the ride ends at the first `KEYLOOP`.
+    fn ride(rule: impl Fn(TriggerView) -> bool) -> Ride {
+        let count_of = |pos: f64| {
+            let window = (pos * apple2_machine::bus::PADDLE_SCALE).floor() as u32;
+            read_paddle_count_in_window(window)
+        };
+        let port_for = |num: u8, pos: f64| if num == 1 { pos } else { 0.0 };
+
+        let mut m = booted_machine(0);
+        m.set_paddle(0, 0.0);
+        m.set_paddle(1, steer_zigzag_port(0));
+        m.key_down(STEER_KEY);
+        assert!(m.run_until(|pc| pc == LATE_ENTRY, 100_000).is_ok());
+
+        let mut game = Option::<Game>::None;
+        let mut out = Ride {
+            boundaries: 0,
+            presses: Vec::new(),
+            shots: Vec::new(),
+            max_census: 0,
+            gains: Vec::new(),
+            max_score: 0,
+            max_difficulty: 0,
+            death: (0, (0, 0, 0, 0, [0, 0])),
+        };
+        // At the first boundary the player has seen nothing yet, so the first frame is not
+        // pressed: the rule's own first press is a measurement, not a constant.
+        let mut view = TriggerView {
+            gun_under_paddle_control: false,
+            shells_in_flight: 0,
+        };
+        let mut prev_score = 0u16;
+        let mut frame = 0u32;
+        loop {
+            let pressed = rule(view);
+            m.button_down(0, pressed);
+            m.button_down(1, pressed);
+            let port = steer_zigzag_port(frame);
+            let num_before = game.as_ref().map_or(1, |g| g.snapshot().paddle_num);
+            let count = count_of(port_for(num_before, port));
+            let pc = ride_life_frame_fused(&mut m, port);
+            let input = sabotage_domain::GunInput {
+                paddle_count: count,
+                paddle_buttons: [pressed, pressed],
+                ..quiet_input()
+            };
+            let game = game.get_or_insert_with(|| {
+                Game::opening_after_keyloop(
+                    Bcd16::ZERO,
+                    RestartInput {
+                        keyboard: STEER_KEY,
+                        paddle_counts: [count_of(0.0), count_of(steer_zigzag_port(0))],
+                    },
+                    input,
+                )
+            });
+            if frame > 0 {
+                game.tick(input);
+            }
+            let board = m.domain_snapshot();
+            let diffs = diff_fields(game.snapshot(), &board);
+            assert_eq!(
+                game.page().page(),
+                page_of(&m).as_slice(),
+                "frame {frame}: the domain's page is not the board's"
+            );
+            out.boundaries += 1;
+            if pressed {
+                out.presses.push(frame);
+            }
+            if pc == KEYLOOP {
+                assert_eq!(
+                    diffs,
+                    vec![String::from("restart_pending: domain=true machine=false")],
+                    "frame {frame}: the death frame carried something besides the latch"
+                );
+                out.death = (
+                    frame,
+                    (
+                        board.paddle_sel_flag,
+                        board.desired_gun_angle,
+                        board.current_gun_angle,
+                        board.paddle_num,
+                        board.paddle_prev,
+                    ),
+                );
+                break;
+            }
+            assert!(
+                diffs.is_empty(),
+                "frame {frame}: the rule steered the board differently: {diffs:?}",
+            );
+            let census = board.shells.iter().filter(|s| s.active != 0).count();
+            if census > view.shells_in_flight {
+                out.shots.push(frame);
+            }
+            out.max_census = out.max_census.max(census);
+            let score = board.score.value();
+            if score > prev_score {
+                out.gains.push((frame, prev_score, score));
+            }
+            out.max_score = out.max_score.max(score);
+            out.max_difficulty = out.max_difficulty.max(board.difficulty);
+            prev_score = score;
+            view = TriggerView {
+                gun_under_paddle_control: board.paddle_sel_flag != 0,
+                shells_in_flight: census,
+            };
+            frame += 1;
+            assert!(frame < 9_000, "the derived ride stopped dying at all");
+        }
+        out
+    }
+
+    /// The first frame either rule can press at: the arming frame. Derived here (the rule has
+    /// no frame number), pinned so that a change to the sel latch is witnessed.
+    const FIRST_PRESS_FRAME: u32 = 5;
+    /// P142a's first death with the buttons at rest, re-pinned by P149a as its control.
+    const DEATH_FRAME_AT_REST: u32 = 720;
+    /// The death scene P142a/P148a/P149a keep landing on.
+    const DEATH_BOARD: (u8, u8, u8, u8, [u8; 2]) = (1, 0x17, 0x23, 1, [0x34, 0x17]);
+    /// `$42D8`'s floor: 12 ticks over at most three polls a frame ⇒ never a shot faster than
+    /// every fourth frame, however hard the trigger is held.
+    const MIN_SHOT_GAP: u32 = 4;
+    /// The shell flight the empty-barrel rule has to wait out.
+    const SHELL_FLIGHT_FRAMES: u32 = 21;
+    /// P149a's authored every-fourth-frame death, which the denser derived rule overtakes.
+    const DEATH_FRAME_AUTHORED_P149A: u32 = 1_200;
+    const DEATH_FRAME_EMPTY_BARREL: u32 = 704;
+    const BOUNDARIES_EMPTY_BARREL: usize = 705;
+    const SHOTS_EMPTY_BARREL: usize = 29;
+    const DEATH_FRAME_HELD: u32 = 1_340;
+    const BOUNDARIES_HELD: usize = 1_341;
+    const SHOTS_HELD: usize = 284;
+    const TOTAL_BOUNDARIES: usize = BOUNDARIES_EMPTY_BARREL + BOUNDARIES_HELD;
+    /// Both lives end on zero: `fire_shell`'s own point against what the tails pay.
+    const PEAK_SCORE_EMPTY_BARREL: u16 = 11;
+    const PEAK_SCORE_HELD: u16 = 9;
+
+    let shot_gaps = |r: &Ride| -> Vec<u32> {
+        r.shots
+            .windows(2)
+            .map(|w| w[1].checked_sub(w[0]).expect("shots in order"))
+            .collect()
+    };
+
+    // ── rule 1: fire only when the barrel is empty ─────────────────────────────────────
+    let empty = ride(|v| v.gun_under_paddle_control && v.shells_in_flight == 0);
+    assert_eq!(
+        empty.presses.first().copied(),
+        Some(FIRST_PRESS_FRAME),
+        "the empty-barrel rule no longer starts pressing on the arming frame"
+    );
+    assert_eq!(
+        empty.shots.first().copied(),
+        Some(FIRST_PRESS_FRAME),
+        "the first press that found an armed gun no longer woke a shell"
+    );
+    assert_eq!(
+        empty.shots.len(),
+        SHOTS_EMPTY_BARREL,
+        "the empty-barrel rule no longer fired {} shells",
+        SHOTS_EMPTY_BARREL
+    );
+    assert_eq!(
+        empty.max_census, 1,
+        "a rule that waits for the barrel to empty let more than one shell live"
+    );
+    let gaps = shot_gaps(&empty);
+    assert!(
+        gaps.iter().all(|g| (19..=25).contains(g)),
+        "the shell flight is no longer ~{SHELL_FLIGHT_FRAMES} frames: {gaps:?}"
+    );
+    assert_eq!(
+        empty.shots[1..8],
+        [30, 51, 72, 93, 114, 135, 156],
+        "the shot cadence is no longer one shell per flight"
+    );
+    assert_eq!(
+        empty.gains,
+        [(175, 0, 5), (215, 3, 8), (255, 6, 11)],
+        "the sparse player's kills are no longer three flier tails"
+    );
+    assert_eq!(
+        empty.death.0, DEATH_FRAME_EMPTY_BARREL,
+        "the empty-barrel ride no longer dies where the board put it"
+    );
+    assert_eq!(
+        empty.death.1, DEATH_BOARD,
+        "the empty-barrel death scene moved off the scene P142a pinned"
+    );
+    assert!(
+        empty.death.0 < DEATH_FRAME_AT_REST,
+        "shooting once per flight no longer costs the gun frames: {} vs the {} it survives at rest",
+        empty.death.0,
+        DEATH_FRAME_AT_REST
+    );
+    assert_eq!(
+        empty.boundaries, BOUNDARIES_EMPTY_BARREL,
+        "the empty-barrel corpus changed size"
+    );
+
+    // ── rule 2: hold the trigger down once the gun answers to the paddle ───────────────
+    let held = ride(|v| v.gun_under_paddle_control);
+    assert_eq!(
+        held.presses.first().copied(),
+        Some(FIRST_PRESS_FRAME),
+        "the held trigger no longer starts on the arming frame"
+    );
+    assert!(
+        held.presses.windows(2).all(|w| w[1] == w[0] + 1),
+        "a held trigger is no longer pressed on every frame after arming"
+    );
+    assert_eq!(
+        held.presses.len(),
+        held.boundaries - FIRST_PRESS_FRAME as usize,
+        "the held trigger no longer covers every frame from the arming frame to the death"
+    );
+    assert_eq!(
+        held.shots.len(),
+        SHOTS_HELD,
+        "the board no longer releases {} shots for a trigger held forever",
+        SHOTS_HELD
+    );
+    let held_gaps = shot_gaps(&held);
+    assert!(
+        held_gaps.iter().all(|g| (MIN_SHOT_GAP..=8).contains(g)),
+        "the debounce floor moved off {MIN_SHOT_GAP} frames: {held_gaps:?}",
+    );
+    assert_eq!(
+        held.max_census, 6,
+        "eight shell records no longer saturate at six live shells"
+    );
+    assert_eq!(
+        held.death.0, DEATH_FRAME_HELD,
+        "the densest derived cadence no longer dies where the board put it"
+    );
+    assert_eq!(
+        held.death.1,
+        (1, 0x34, 0x1b, 1, [0x34, 0x34]),
+        "the held-trigger death scene moved off the top clamp"
+    );
+    assert_ne!(
+        held.death.1, DEATH_BOARD,
+        "the dense ride now dies on the sparse ride's scene: the cadence stopped mattering"
+    );
+    assert!(
+        held.death.0 > DEATH_FRAME_AUTHORED_P149A,
+        "a trigger held forever no longer outlives P149a's authored cadence ({DEATH_FRAME_AUTHORED_P149A})"
+    );
+    assert_eq!(
+        held.boundaries, BOUNDARIES_HELD,
+        "the held-trigger corpus changed size"
+    );
+
+    // ── what neither rule reached, stated as a fact about the corpus ───────────────────
+    assert_eq!(
+        empty.max_difficulty, 0,
+        "the sparse ride left difficulty 0 for the first time"
+    );
+    assert_eq!(
+        held.max_difficulty, 0,
+        "the dense ride left difficulty 0 for the first time"
+    );
+    // Three flier tails (15) against 29 shots spent peaks the sparse ride at 11; 284 shots
+    // against 21 gains peaks the dense one at 9. Both end the life on zero.
+    assert_eq!(
+        (empty.max_score, held.max_score),
+        (PEAK_SCORE_EMPTY_BARREL, PEAK_SCORE_HELD),
+        "the shot economy no longer pins both scores near zero"
+    );
+    assert_eq!(
+        empty.boundaries + held.boundaries,
+        TOTAL_BOUNDARIES,
+        "the corpus changed size"
+    );
 }
