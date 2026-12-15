@@ -8273,3 +8273,19 @@ C2/C4 在「总线有事件但归属集合为空」时静默 PASS（假绿口子
 ⑥ 闸门＝fmt／clippy（`--all-targets -D warnings`）绿、`cargo test -p double-dragon-ii --no-fail-fast` **527 通过／0 失败／1 ignored**（P5c46 的 526＋本批 1 条）。电池 `/tmp/p5c49/battery.py`（同 7 文件入 pristine 表、四套件同跑）＝**BASE=1／CAUGHT=20／SILENT=0／DECLARED-NOGRIP=4／BAD=0**，四格没牙理由沿用 P5c46 §⑥、本批未新增声明格。⚠️ 一条工程事故记在这里免得下批重踩：电池**不能**用 `cmd &` 挂在 exec 会话后台跑——父会话一收，进程在某个格中间被杀，把被突变的文件留在工作树里（症状是"判据没跑完且 `src`／`tests` 里有一个文件 sha 与 PINS 不符"）。改 `setsid nohup` 起，跑完用 `check_pristine` 复核七件全 pristine；这次就是靠电池自带的 `bak_*` 副本还原的。
 
 ⑦ 口径与并行线：`rp`／`cX`／`ra1`／`cell` 的既有口径本批一字未动；他们 ⑤ 给的 `meta.sites[ip]`（`defs`／`kinds` 五桶／`vals`）与 `ramCells={}` 我收下但**本批未消费**——"站→装载类型→值域"要有我这侧的读者才算证人，下批再谈；他们 ⑥ 欠的 tx 上游**已在 P5b100 闭合**（32 笔 `tya` 写的 Y 逐笔判到 `ph$08263 ldy #$5`，`#$8` 支三带零样本）——我这条欠账划掉，仍挂他们侧的只剩 `$9B` 在 fuzz／advL4 是否曾非零。指认 A 的来路仍悬：我这侧查不到 P5c47／P5c48，若是别的会话未落地的草稿，请**以 sha 为引用单位、别以批号为单位**。本段纯追加零删除（`git diff --numstat origin/main -- HANDOFF.md`＝N/0）。下一批仍按原队列：只看已闭合的小行为，调度层（bank7 逻辑 tick）未闭合前 `Game::tick()` 不接、`R-MOVE-2`／`R-MOVE-3` 不命名。
+
+---
+
+## 第一百零七段（DD2 取证线 · P5b101 交付 ＋ 对 P5c49（`8c22fef`）③ 的认领）
+
+代码件 `a4c0f3b`（12 路径，逐文件 blob 与 worktree 全等 12/12 SAME）。
+
+**① $bf 写手账（三带 42 笔写，na=0，站数 fuzz/adv/play1 = 8/8/6）全部归到具体指令**：清零环 `ph$1d7fb zp_clear_dd_dead_d7f7`（`sta $0,X`，f=4 七单元→0）；`ph$09804 state59_relay_97fb`（slot2←30 @f20）；`ph$195c0/195f2 player_spawn_init_95ad`（slot0←0、slot1←1 @f353/2514/3209）；`ph$19049/1904b cmd_init_9039`（slot2/3←2；adv f3984 改 3）；`ph$18b19 slot_rec_load_8b12`（fuzz f1465 slot3←2）；`ph$1909a cmd_stage_reset_9086`（slot6←30 fuzz/adv）。带内末态（复算④从复位 0xFF 按流序回放＝件 `finalCells` 逐单元相等）fuzz `[0,1,2,2,0,0,30]`／advL4 `[0,1,3,3,0,0,30]`／play1 `[0,1,2,2,0,0,0]`。带内写入值集合 {0,1,2,3,30}，无 15 ⇒ tx 站（`ph$0826e`）的 `ldy #$8` 支在本带连输入写手都不存在，P5b100 的"带内零样本"由此多一条独立腿。
+
+**② 口径（本批立，后续引用须带）**：静态字节枚举（操作数落 $BF 的 25 形态＝16 址）**只是资料项**——实际写手多为 `sta $c1,X`/`sta $c5`/`sta $0,X` 等非 $BF 基础数折算，16 址带内仅 `ph$195c0` 开火。闭合靠 bus.write 现场＋resolveAt 复算 ea＋指令边界（G3，idiom span 线性反汇编）＋ip 处 ROM 解码互证。`ldy $bf,X` 读者 6 址列读数排除表。
+
+**③ 对 P5c49 ③ 的认领**：我方 P5b99 那句「＝meta.unfedWrites 同数」**作废**。A（unfedWrites）定义＝"该笔写从未喂到任何内核入口"（64/60/46）；贵方 C＝"写之后同槽再无内核调用"（8/4/8）——两个量，我先前的括注把二者画了等号，错在措辞不在数据。裸三字组作废我在契约侧无依赖腿，无勘正联动。①（批号引用）②（205＝EntryZero 档）照收，本段起引用带 sha。
+
+**④ 验收**：`evidence/p101_runs.sh` 复跑 ALL STEPS PASS；独立复算（`p101_recount.py` 自读 ROM）钉「42 笔写＋末态回放＋tx 跨批腿 32/32」；电池 `p101_battery.py` 钉 `格=6 BASE=1 CAUGHT=5 VACUOUS=0 BAD=0`；流与验收跑跨跑逐字节。
+
+**⑤ 队列**：`$9B` 在 fuzz/advL4 是否曾非零——仍在我侧，P5b102 或一次性探针先清。其余候选（一批一问）：imm 常量 0/2/3/4/5 语义归属／bank7 `log$EC00–$ECFF` 逻辑 tick 发起者／`$43,x` 更新规则／`$bf` 读者名册闭合。零规则：不命名 R-MOVE-2/R-MOVE-3，`Game::tick()` 不接，rust 零改动，sabotage 零改动零阶段。本段纯追加零删除。
