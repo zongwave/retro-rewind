@@ -94,6 +94,30 @@
 //!    `$42DF`, puts the reading into `$42E1`, and starts the gun slewing `$04 → $08 → $0C`)
 //!    but not yet compared field-for-field with the domain, which is where this corpus
 //!    goes next.
+//!
+//! ## 【P139a】frames that *move* the gun: the first multi-frame corpus off the rest
+//!
+//! [`the_gun_chases_a_paddle_that_moves_between_frames`] is that comparison. Four corpora
+//! of five frames each, the port moved (or held) between frames, the board ridden with
+//! the fused layer off so every `read_paddle` call is counted, and the domain driven
+//! beside it — [`Game::opening_after_keyloop`] for the first frame and
+//! [`sabotage_domain::Game::tick`] after it, each frame handed the count the board's own
+//! call of that frame produced. Twenty boundaries, and on every one of them
+//! [`crate::domain_tick_frame_tests::diff_fields`] is empty and the whole 8 KiB page is
+//! byte-identical. What the board adds to the picture:
+//!
+//! * **while the reading does not change, `$42DE` alternates every frame** (port 1, 0, 1,
+//!   0 …): the small-move arm ends in the `EOR #$01` flip, so the game reads the two ports
+//!   on alternate frames. **Once a move is big enough to arm `$42DF`, the alternation
+//!   stops** and the index sticks at 1 — both arms of the movement detection now have
+//!   board witnesses, where before P139a the big-move arm had never been ridden.
+//! * **`$42DF` arms on the first frame whose reading differs from the stored byte**
+//!   (frame 2 of every moved corpus, and never in the held corpus), after which
+//!   `desired_gun_angle` is the reading and `current_gun_angle` slews toward it at four
+//!   steps a frame — and it **reverses** when the target moves past it (`walk up`:
+//!   `$04 → $08 → $0A → $06` as the target went `$1D → $0A → $04`).
+//! * unlike P135a's and P137a's latches, **this corpus does reach the picture**: the held
+//!   and the dropped bands leave different pages, pinned to an exact byte count.
 
 use crate::domain_ground_band_tests::page_of;
 use crate::domain_opening_tests::booted_machine;
@@ -562,5 +586,193 @@ fn the_opening_frame_holds_with_a_moved_paddle() {
     assert_ne!(
         bands[1].budget, bands[4].budget,
         "the two ports stopped being distinguishable by the drop budget"
+    );
+}
+
+/// 【P139a】Five frames per band, the port moved between frames, and the domain driven
+/// beside the board on every one of them. See the module header's P139a section.
+#[test]
+fn the_gun_chases_a_paddle_that_moves_between_frames() {
+    /// One band: where port 1 sits per frame, what the tail's calibration read, and what
+    /// the board leaves per frame. Every per-frame triple is a board reading.
+    struct MovingBand {
+        label: &'static str,
+        /// `bus.paddle[1]` per frame, frame 0 first (port 0 stays parked throughout).
+        ports: [f64; 5],
+        /// The tail's calibration pair, pinned by [`the_paddle_behind_the_restart_latch`].
+        calib: [u8; 2],
+        /// `(port index, count)` of that frame's own `read_paddle` call, at `$4225`.
+        calls: [(u8, u8); 5],
+        /// `$42DF` per frame: the paddle-has-driven-the-gun latch.
+        sel: [u8; 5],
+        /// `$42E1` per frame: the angle the paddle wants.
+        desired: [u8; 5],
+        /// `$42E2` per frame: the angle the gun is at, slewing toward `desired`.
+        current: [u8; 5],
+    }
+
+    let bands = [
+        // Held: the reading never changes, so nothing arms and the index alternates.
+        MovingBand {
+            label: "held",
+            ports: [0.60, 0.60, 0.60, 0.60, 0.60],
+            calib: [0, 150],
+            calls: [(1, 150), (0, 0), (1, 150), (0, 0), (1, 150)],
+            sel: [0, 0, 0, 0, 0],
+            desired: [4, 4, 4, 4, 4],
+            current: [4, 4, 4, 4, 4],
+        },
+        // Dropped once, hard: frame 2 is the first whose reading differs from the stored
+        // byte, and the alternation stops with it.
+        MovingBand {
+            label: "dropped once",
+            ports: [0.60, 0.60, 0.0, 0.0, 0.0],
+            calib: [0, 150],
+            calls: [(1, 150), (0, 0), (1, 0), (1, 0), (1, 0)],
+            sel: [0, 0, 1, 1, 1],
+            desired: [4, 4, 0x34, 0x34, 0x34],
+            current: [4, 4, 8, 12, 16],
+        },
+        MovingBand {
+            label: "walked down",
+            ports: [0.90, 0.70, 0.40, 0.10, 0.0],
+            calib: [0, 225],
+            calls: [(1, 225), (0, 0), (1, 100), (1, 25), (1, 0)],
+            sel: [0, 0, 1, 1, 1],
+            desired: [4, 4, 0x23, 0x34, 0x34],
+            current: [4, 4, 8, 12, 16],
+        },
+        // The target runs past the slewing gun, so the gun has to reverse.
+        MovingBand {
+            label: "walked up",
+            ports: [0.0, 0.25, 0.50, 0.80, 1.0],
+            calib: [0, 0],
+            calls: [(1, 0), (0, 0), (1, 125), (1, 200), (1, 250)],
+            sel: [0, 0, 1, 1, 1],
+            desired: [4, 4, 0x1d, 0x0a, 0x04],
+            current: [4, 4, 8, 10, 6],
+        },
+    ];
+
+    /// Where the page of the held band and the dropped band part at the last frame: the
+    /// barrel is drawn from `$42E2`, so a corpus that slewed the gun draws a different
+    /// picture. Pinned because this is the counter-example to P135a/P137a's "the page
+    /// cannot see it" — on this corpus the page is the axis that sees it first.
+    const HELD_VS_DROPPED_PAGE_BYTES: usize = 15;
+
+    let mut last_pages: Vec<(String, Vec<u8>)> = Vec::new();
+    for band in &bands {
+        let mut m = booted_machine(0);
+        // The fused layer is off so each read_paddle call is visible as a $4225 stop; the
+        // layer changes no semantics (P137a checked the latch through both), and every
+        // field and page below is compared with the domain, not with the other layer.
+        m.defuse_routines(true);
+        m.set_paddle(0, 0.0);
+        m.set_paddle(1, band.ports[0]);
+        m.key_down(STEER_KEY);
+
+        let mut game = Option::<Game>::None;
+        for frame in 0..band.ports.len() {
+            m.set_paddle(0, 0.0);
+            m.set_paddle(1, band.ports[frame]);
+            if frame == 0 {
+                assert!(
+                    m.run_until(|pc| pc == LATE_ENTRY, 100_000).is_ok(),
+                    "{}: the steer key never reached the late-entry header",
+                    band.label
+                );
+            } else {
+                // run_until tests its predicate before stepping: leave the MAIN boundary
+                // the previous frame stopped on, or the loop below stops without stepping.
+                m.step();
+            }
+            let mut calls = Vec::new();
+            while m
+                .run_until(|pc| pc == COUNT_EXIT || pc == MAIN, 100_000)
+                .is_ok()
+            {
+                if m.cpu.pc != COUNT_EXIT {
+                    break;
+                }
+                calls.push((m.cpu.x, m.cpu.y));
+                m.step();
+            }
+            assert_eq!(
+                calls,
+                vec![band.calls[frame]],
+                "{}: frame {frame} is not the pinned single read_paddle call",
+                band.label
+            );
+            let board = m.domain_snapshot();
+            assert_eq!(
+                (
+                    board.paddle_sel_flag,
+                    board.desired_gun_angle,
+                    board.current_gun_angle
+                ),
+                (band.sel[frame], band.desired[frame], band.current[frame]),
+                "{}: frame {frame} of the board's own steering moved",
+                band.label
+            );
+            let count = band.calls[frame].1;
+            let game = game.get_or_insert_with(|| {
+                Game::opening_after_keyloop(
+                    Bcd16::ZERO,
+                    RestartInput {
+                        keyboard: STEER_KEY,
+                        paddle_counts: band.calib,
+                    },
+                    sabotage_domain::GunInput {
+                        paddle_count: count,
+                        ..quiet_input()
+                    },
+                )
+            });
+            if frame > 0 {
+                game.tick(sabotage_domain::GunInput {
+                    paddle_count: count,
+                    ..quiet_input()
+                });
+            }
+            let diffs = diff_fields(game.snapshot(), &board);
+            assert!(
+                diffs.is_empty(),
+                "{}: frame {frame}: the domain steered the game differently: {diffs:?}",
+                band.label
+            );
+            let page = page_of(&m);
+            assert_eq!(
+                game.page().page(),
+                page.as_slice(),
+                "{}: frame {frame}: the domain's page is not the board's",
+                band.label
+            );
+            if frame + 1 == band.ports.len() {
+                last_pages.push((band.label.to_string(), page));
+            }
+        }
+    }
+
+    // The picture has teeth on this corpus: the held barrel and the dropped barrel are
+    // different bytes, so none of the page comparisons above was comparing two stills of
+    // the same drawing.
+    let held = &last_pages
+        .iter()
+        .find(|(l, _)| l == "held")
+        .expect("held band")
+        .1;
+    let dropped = &last_pages
+        .iter()
+        .find(|(l, _)| l == "dropped once")
+        .expect("dropped band")
+        .1;
+    let bytes = held
+        .iter()
+        .enumerate()
+        .filter(|(i, b)| **b != dropped[*i])
+        .count();
+    assert_eq!(
+        bytes, HELD_VS_DROPPED_PAGE_BYTES,
+        "the moved gun stopped moving the picture by the measured number of bytes"
     );
 }
